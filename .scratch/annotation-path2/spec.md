@@ -210,7 +210,7 @@
 - **照这条去掉或并掉的**：
   - 框旁的 `missing`、选中框时的档位行（改成只写由哪个 node 认的 `node` 行）、框悬停里的 `start not compared`；
   - 顶栏 `tiers` 勾选框（早已不控制任何东西）；
-  - 反馈状态 `lost`（基准 node 对不上：新一版没有一个基准 node 的 event 和反馈存下的共用 K 线，或声明的基准 node 换了，或这条反馈没存下起止；[票 16](issues/16-reference-node.md)）：页面上并进 `unmatched`。会话这边照旧分三态，改版报告里写「基准 node 对不上」并逐条交代是改好了还是认法变了；它判为毛病还在的那一处照样挂原因标签，页面上就是 `unmatched` 加标签（会话默认，待验证）；会话看出同一次形状挪了位置还在买时不自己判，先挂原因标签、把那几天交用户逐天定，用户说「还算」的日子当前在买一律朱红（[票 17](issues/17-unreviewed-same-shape-days.md) 结论 4）；
+  - 反馈状态 `lost`（基准 node 对不上：新一版没有一个基准 node 的 event 和反馈存下的共用 K 线，或声明的基准 node 换了，或这条整族反馈没存下起止；一天、一段的反馈没存下起止的只按范围判、不进这一态；[票 16](issues/16-reference-node.md)）：页面上并进 `unmatched`。会话这边照旧分三态，改版报告里写「基准 node 对不上」并逐条交代是改好了还是认法变了；它判为毛病还在的那一处照样挂原因标签，页面上就是 `unmatched` 加标签（会话默认，待验证）；会话看出同一次形状挪了位置还在买时不自己判，先挂原因标签、把那几天交用户逐天定，用户说「还算」的日子当前在买一律朱红（[票 17](issues/17-unreviewed-same-shape-days.md) 结论 4）；
   - 反馈记号悬停里的内部编号；
   - `link tag`（第二段原计划）：不做。
 - **留下并补说明的**：会话原因标签每个取值配一句悬停；`invisible` 改名 `hindsight`（当天看不出、事后才看得出）；band 表头的 `app_only` 加悬停（app 里这一块没有对应你的任何特征）。
@@ -1063,7 +1063,7 @@
 - **状态判法**（沿用 `match tag` 的取值，6.2、6.3；[票 17](issues/17-unreviewed-same-shape-days.md) 改写）：
   - 三种反馈一样：`[start, end]` 内当前 app 有买点，或当前 app 有 hit 的基准 node 的 event 与 `reference.spans` 的某一段共用至少一根 K 线、这个 hit 在用户逐天记成「还算」的日子在买，记 `matched`（朱红）；没有这两样，但这样的 hit 在用户还没评过的日子在买，记 `unreviewed`（浅黄「还没评」，暂名）；用户记成「不算」的日子不计；逐个 hit 判，不按族合并起止；几档同时出现取最重的：朱红 > 浅黄 > 改好了；
   - 都没有、但至少有一段存下的起止当前 app 有与它共用 K 线的基准 event（不论档位、不论在不在 hit 里），记 `unmatched`；
-  - 整族反馈：当前 app 的基准 event 与每一段都不共用 K 线、或 mapping 现在声明的基准 node 与 `reference.node` 不同、或这条反馈没有 `reference` 时，记第三态 `lost`（页面上显示成 `unmatched`；不报错，也不退回按 `family_start` 对）——会话每版在改版报告里对每条交代一句是改好了还是认法变了。会话改了基准 node 的意思（名字没变、指的形状变了；改认法不算）时，在当轮报告写明，这个 app 的全部整族反馈当 `lost` 逐条交代；第三态里用户记成「还算」的日子当前在买，一律朱红（[票 17](issues/17-unreviewed-same-shape-days.md) 结论 4）；
+  - 存了 `reference` 的反馈（整族，以及存了的一天、一段，[票 17](issues/17-unreviewed-same-shape-days.md) 结论 5）：当前 app 的基准 event 与每一段都不共用 K 线、或 mapping 现在声明的基准 node 与 `reference.node` 不同时，记第三态 `lost`；整族反馈没有 `reference` 时也记 `lost`（页面上显示成 `unmatched`；不报错，也不退回按 `family_start` 对）——会话每版在改版报告里对每条交代一句是改好了还是认法变了。会话改了基准 node 的意思（名字没变、指的形状变了；改认法不算）时，在当轮报告写明，这个 app 的全部存了 `reference` 的反馈当 `lost` 逐条交代；第三态里用户记成「还算」的日子当前在买，一律朱红（[票 17](issues/17-unreviewed-same-shape-days.md) 结论 4）；
   - 一天、一段的反馈没有 `reference`（补存前）只按范围判，不进第三态；
   - 其余为 `unmatched`，恢复常色；
   - 状态只看日期，不看是哪一族（同一天可能被两族同时买，如第 3 版 CRNC 01-21、01-22；按日期判不受影响）；
@@ -1360,7 +1360,7 @@
 | 待起的界面名 | 「认错了地方」开关、量特征的四个结论值、M2 悬停的两类措辞、两种链接的格式 | owned（用户要认的词） | 用户（照 `GLOSSARY-MAP.md` 起名，列进完成记录） | 说明书报告第 9 节 |
 | 会话侧的数据墙 | 只靠工具的入口加会话守规矩；不加钩子，不开沙箱 | owned（红线落法） | 用户 | 方案 3.10（提议，作为 cc 默认采用） |
 | 反馈存进标注文件 | 新增 kind `feedback`，加法，旧文件重放不变；没有反馈的股票不出 `feedback` 键 | owned（标注文件） | 用户（本 spec 交付时过目） | 6.13 |
-| 反馈的冲突判法 | 三种对象都是「范围里有买点」；三种都另看同一次形状（基准 event 与存下的共用 K 线的 hit）在没标的日子还买不买，按用户逐天判断分朱红 / 浅黄「还没评」/ 不计；整族反馈基准 node 对不上记第三态 | 已批准（1.11，[票 16](issues/16-reference-node.md)、[票 17](issues/17-unreviewed-same-shape-days.md)） | — | 6.13 |
+| 反馈的冲突判法 | 三种对象都是「范围里有买点」；三种都另看同一次形状（基准 event 与存下的共用 K 线的 hit）在没标的日子还买不买，按用户逐天判断分朱红 / 浅黄「还没评」/ 不计；存了起止的反馈（整族，以及存了的一天、一段）基准 node 对不上记第三态，整族没存起止的也记第三态，一天、一段没存的只按范围判 | 已批准（1.11，[票 16](issues/16-reference-node.md)、[票 17](issues/17-unreviewed-same-shape-days.md)） | — | 6.13 |
 | 反馈存基准 event 的记录形状 | `reference: {node, spans}`，三种反馈都带；新建必带，修改原样保留、原来没有也能存；拖边改起止时按页面当前这一版重取 | owned（标注文件格式；旧文件重放不变） | 用户（[票 16](issues/16-reference-node.md)、[票 17](issues/17-unreviewed-same-shape-days.md) 批准） | 6.13 |
 | 逐天判断的账本项 | 会话段新项，暂作 `verdicts: {反馈编号: {still: [日期], cleared: [日期]}}`，键名照命名规则起 | owned（会话账本格式；没有这一项当空） | 用户（[票 17](issues/17-unreviewed-same-shape-days.md) 批准） | 6.13 |
 | 「还没评」的状态与样子 | 状态值暂作 `unreviewed`；侧栏沿用浅黄那一档、文字写「还没评」；图上记号与常色、朱红、hits 区浅黄底色都分得开，照用户配色规则选 | detail | 用户（用起来看） | 6.13 |
