@@ -1,4 +1,6 @@
 {
+ "code_commit": "b15e291ec2a1ddaa3c5d57dff7b4a9f43f0c5241",
+ "worktree_dirty": false,
  "new_step_app_ver": "32dd64edf923d266",
  "pattern": "new_step",
  "reference": "step",
@@ -59,7 +61,7 @@
  "rendered": [
   "还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错（每天三格：离你标的范围几根；这条译出的条件在你标的那几天挡没挡、这天过没过；按你原话的字面读，这天带不带着这个毛病）：",
   "- [CRNC 2025-01-07～2025-01-30](http://localhost:5171/#symbol=CRNC&date=2025-01-07&pattern=new_step&mode=compare) （落在 new_plat）「较长时间的阴跌，没有一个强势支撑。我觉得应该添加正负性的判断…」（f-pc-74，issue i-pc-1）：还没评 9 天",
-  "  - 译出的条件：`plateau.settled`（from_definition）；在你标的那几天：（待填：挡没挡）",
+  "  - 译出的条件：`plateau.settled`；在你标的那几天：（待填：挡没挡）",
   "  - [2025-02-04](http://localhost:5171/#symbol=CRNC&date=2025-02-04&pattern=new_step&mode=compare)：离你标的范围 +3 根；译出的条件这天：（待填：过没过）；按字面读：（待填：这天带不带着这个毛病）",
   "  - [2025-02-05](http://localhost:5171/#symbol=CRNC&date=2025-02-05&pattern=new_step&mode=compare)：离你标的范围 +4 根；译出的条件这天：（待填：过没过）；按字面读：（待填：这天带不带着这个毛病）",
   "  - [2025-02-07](http://localhost:5171/#symbol=CRNC&date=2025-02-07&pattern=new_step&mode=compare)：离你标的范围 +6 根；译出的条件这天：（待填：过没过）；按字面读：（待填：这天带不带着这个毛病）",
