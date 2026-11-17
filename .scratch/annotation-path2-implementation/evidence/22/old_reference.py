@@ -82,15 +82,17 @@ def hits_buying_in(res, day: list, end_node: str, start: str, end: str) -> list[
 def main(out_path: str) -> None:
     """跑 6 只股票、取各条反馈范围里在买的 hit 的基准 event 起止,写成 out_path(JSON)并打印。
 
-    输出记下代码身份(旧版提交号、工作区有没有改动、app_ver)与数据身份(训练段副本的配置路径与指纹),
-    不记临时 worktree 的绝对路径。"""
+    输出记下代码身份(旧版提交号、旧版已跟踪文件有没有改动、本脚本的 blob id、app_ver)与数据身份(训练段副本的
+    配置路径与指纹),不记临时 worktree 的绝对路径。"""
     repo = Path(path2_web.__file__).resolve().parents[1]
     commit = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"], capture_output=True, text=True,
                             check=True).stdout.strip()
     dirty = subprocess.run(["git", "-C", str(repo), "status", "--porcelain", "--untracked-files=no"],
                            capture_output=True, text=True, check=True).stdout.strip()
     cfg = load_config()
-    out = {"commit": commit, "worktree_dirty": dirty, "app_ver": app_ver(mod),
+    script_blob = subprocess.run(["git", "hash-object", str(Path(__file__).resolve())], capture_output=True,
+                                 text=True, check=True).stdout.strip()
+    out = {"commit": commit, "worktree_dirty": dirty, "script_blob": script_blob, "app_ver": app_ver(mod),
            "train_end": TRAIN_END, "view_dataset_dir": cfg["view_dataset_dir"],
            "data_fingerprint": read_fingerprint(view_dataset_dir(cfg)), "reference_node": REFERENCE,
            "feedback": []}

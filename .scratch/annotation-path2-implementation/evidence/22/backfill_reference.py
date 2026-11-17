@@ -31,7 +31,8 @@ status:6 条在当前 new_step 下的状态——判法的原始四态与按天�
 write:重读标注、重算操作,哈希必须等于 --expect-ops-sha256(送审之后这 6 条被改过、base 变了,就不写);
   写前写后各取一次标注目录的文件清单与 sha256(before_files.json / after_files.json);写完重放核对:已有文件
   一个没变、只多了这一个批次文件;除这 6 条多出 reference 外整个状态逐字不变;冲突、未同步、越界、不合格文件名
-  没有新增;这 6 条的 note、nodes、issue 不变(annotation-round 摘要判「内容改过」只比这三样)。
+  没有新增;这 6 条的 note、nodes、issue 不变(annotation-round 摘要判「内容改过」只比这三样,直接用它的
+  path2_web/annotation/revision.py 的 _REWRITE_PARTS 比)。
 """
 from __future__ import annotations
 
@@ -45,6 +46,7 @@ import tempfile
 from pathlib import Path
 
 from path2_web.annotation import match
+from path2_web.annotation.revision import _REWRITE_PARTS
 from path2_web.annotation.store import append_batch, read_annotations
 from path2_web.app_run import app_buys, run_app
 from path2_web.config import annotation_dir, load_config
@@ -60,8 +62,6 @@ REFERENCE = "step"
 FIRST_DAY = "1900-01-01"      # 全历史区间的起点,同 /feedback/status
 LABEL_HORIZON = 20            # 区间终点后多带的交易日数,同 /feedback/status
 NO_BUY_DAY = "1900-01-02"     # 换范围再判时用的一天:任何 app 都不会在这天买,范围那一支判不出 matched
-# annotation-round 摘要判「内容改过」比的三样(path2_web/annotation/revision.py 的 _REWRITE_PARTS)
-REWRITE_PARTS = (lambda f: f.get("note"), lambda f: sorted(f.get("nodes") or []), lambda f: f.get("issue"))
 
 
 def _sha(obj) -> str:
@@ -117,12 +117,13 @@ def _old_reference() -> dict:
     return {f["id"]: f for f in d["feedback"]}
 
 
-def _old_has_buy(o: dict) -> bool:
-    """旧版在那天或那段里确有买点:point 的当天就是买点日;range 的范围里至少一个买点日。"""
-    days = o["buy_days_in_range"]
-    if o["target"] == "point":
-        return o["start"] == o["end"] and days == [o["start"]]
-    return bool(days) and all(o["start"] <= d <= o["end"] for d in days)
+def _old_has_buy(old_row: dict) -> bool:
+    """旧版在那天或那段里确有买点(old_row 是 old_reference.json 里的一条):point 的当天就是买点日;range 的
+    范围里至少一个买点日。"""
+    days, start, end = old_row["buy_days_in_range"], old_row["start"], old_row["end"]
+    if old_row["target"] == "point":
+        return start == end and days == [start]
+    return bool(days) and all(start <= d <= end for d in days)
 
 
 def build_ops(annotations: dict) -> tuple[list[dict], list[dict]]:
@@ -131,28 +132,29 @@ def build_ops(annotations: dict) -> tuple[list[dict], list[dict]]:
     if _mapping()["reference"] != REFERENCE:
         sys.exit(f"当前 mapping 声明的基准 node 不是 {REFERENCE}")
     old, feedback, ops, rows = _old_reference(), _feedback_by_id(annotations["state"]), [], []
-    for fid, o in old.items():
+    for fid, old_row in old.items():
         if fid not in feedback:
             sys.exit(f"{fid} 不在标注里")
         symbol, fb = feedback[fid]
-        want = {"symbol": o["symbol"], "pattern": APP, "app_id": APP, "app_ver": OLD_APP_VER, "target": o["target"],
-                "source": "picked", "start": o["start"], "end": o["end"]}
+        want = {"symbol": old_row["symbol"], "pattern": APP, "app_id": APP, "app_ver": OLD_APP_VER,
+                "target": old_row["target"], "source": "picked", "start": old_row["start"], "end": old_row["end"]}
         got = {"symbol": symbol, **{k: fb.get(k) for k in want if k != "symbol"}}
         if got != want:
             sys.exit(f"{fid} 前提不符:{got} ≠ {want}")
         if "family_start" in fb or "reference" in fb:
             sys.exit(f"{fid} 带着 family_start 或已经带 reference,不补")
-        if not _old_has_buy(o):
-            sys.exit(f"{fid} 旧版在 [{o['start']}, {o['end']}] 里没有买点(买点日 {o['buy_days_in_range']}),不补")
-        if not o["reference"]["spans"]:
+        if not _old_has_buy(old_row):
+            sys.exit(f"{fid} 旧版在 [{old_row['start']}, {old_row['end']}] 里没有买点"
+                     f"(买点日 {old_row['buy_days_in_range']}),不补")
+        if not old_row["reference"]["spans"]:
             sys.exit(f"{fid} 旧版在买的 hit 里取不到基准 event")
         value = {"id": fb["id"], "symbol": symbol, **{k: v for k, v in fb.items() if k != "id"},
-                 "reference": o["reference"]}
+                 "reference": old_row["reference"]}
         base = annotations["revs"]["feedback"][fid]
         ops.append({"kind": "feedback", "id": fid, "base": base, "value": value})
         rows.append({"id": fid, "symbol": symbol, "target": fb["target"], "range": [fb["start"], fb["end"]],
-                     "base": base, "old_buy_days_in_range": o["buy_days_in_range"], "reference": o["reference"],
-                     "record_sha256_before": _sha(fb)})
+                     "base": base, "old_buy_days_in_range": old_row["buy_days_in_range"],
+                     "reference": old_row["reference"], "record_sha256_before": _sha(fb)})
     return ops, rows
 
 
@@ -212,7 +214,7 @@ def cmd_status(args) -> None:
         rows[fid] = {"symbol": symbol, "target": fb["target"], "range": [fb["start"], fb["end"]],
                      "has_reference": "reference" in fb, "raw": raw, "days": days,
                      "same_shape_hits": len(match.same_shape_hits(fb, buys)),
-                     "shape_recognized": any(a[0] <= b[1] and b[0] <= a[1] for a in buys.ref_spans for b in spans),
+                     "shape_recognized": any(match._overlaps(a, b) for a in buys.ref_spans for b in spans),
                      "raw_without_range_buys": match.feedback_status(
                          {**fb, "start": NO_BUY_DAY, "end": NO_BUY_DAY}, buys, verdicts.get(fid)),
                      "verdict": verdicts.get(fid)}
@@ -258,9 +260,8 @@ def cmd_write(args) -> None:
     after = read_annotations(cfg)
 
     ids = {op["id"] for op in ops}
-    fb_before, fb_after = _feedback_by_id(before["state"]), _feedback_by_id(after["state"])
-    record_before = {i: fb_before[i][1] for i in ids}
-    record_after = {i: fb_after[i][1] for i in ids}
+    record_before = {i: record for i, (_symbol, record) in _feedback_by_id(before["state"]).items() if i in ids}
+    record_after = {i: record for i, (_symbol, record) in _feedback_by_id(after["state"]).items() if i in ids}
     checks = {
         "only_new_file_is_the_batch": sorted(set(after_files) - set(before_files)) == [name],
         "no_file_removed": set(before_files) <= set(after_files),
@@ -275,7 +276,7 @@ def cmd_write(args) -> None:
         "fingerprint_consistent": after["fingerprint"]["consistent"] == before["fingerprint"]["consistent"]
                                   and after["state"]["data_fingerprint"] == before["state"]["data_fingerprint"],
         "note_nodes_issue_unchanged": all(part(record_before[i]) == part(record_after[i])
-                                          for i in ids for part in REWRITE_PARTS),
+                                          for i in ids for _name, part in _REWRITE_PARTS),
     }
     result = {"code": _code_identity(), "annotation_dir_is_real": real, "approved": args.approved,
               "batch_file": name, "batch_sha256": after_files[name]["sha256"], "ops_sha256": _sha(ops),

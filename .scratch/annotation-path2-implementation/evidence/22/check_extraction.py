@@ -25,9 +25,10 @@ import pandas as pd
 
 from path2_web.app_run import app_buys, run_app
 from path2_web.app_version import app_ver
-from path2_web.config import load_config
+from path2_web.config import load_config, view_dataset_dir
 from path2_web.data import TRAIN_END
 from path2_web.discovery import PatternRegistry
+from path2_web.snapshot_fingerprint import read_fingerprint
 
 HERE = Path(__file__).resolve().parent
 APP = "new_step"
@@ -53,7 +54,8 @@ def main(out_path: str) -> None:
                     "tracked_changes": git("status", "--porcelain", "--untracked-files=no"),
                     "old_reference_blob": git("hash-object", str(HERE / "old_reference.py")),
                     "script_blob": git("hash-object", str(Path(__file__).resolve()))},
-           "app_ver": app_ver(mod), "rows": []}
+           "app_ver": app_ver(mod), "view_dataset_dir": cfg["view_dataset_dir"],
+           "data_fingerprint": read_fingerprint(view_dataset_dir(cfg)), "rows": []}
     for symbol, fid, _target, start, end in old.FEEDBACK:
         res, win, meta = run_app(mod, cfg, symbol, old.FIRST_DAY, TRAIN_END, params, old.LABEL_HORIZON)
         day = pd.to_datetime(win["date"]).dt.strftime("%Y-%m-%d").tolist()
