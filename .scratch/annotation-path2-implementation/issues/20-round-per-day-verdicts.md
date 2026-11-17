@@ -1,7 +1,7 @@
 # annotation-round 和改版报告接上逐天判断
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-11-17 parallel-tickets ticket-20 @ worktree impl/20-round-per-day-verdicts
 Blocked by: 19
 
@@ -74,6 +74,61 @@ Blocked by: 19
 
 - V17-1（spec 第 7 节；决策票 17「实施阶段要验证的」）：本票不收口，也不为它单独出证据；由 new_step 第 3 轮的会话在实施票 19～22 全部做完、补存写入之后收口。
 - V16-1：不收口，仍由 new_step 第 3 轮的会话收口。
+
+## 完成记录
+
+- **合回**：`bc59ec1`（`--no-ff` 合回 annotation-path2）；票分支最后一次提交 `982a973`。全套测试测的是 `5a41a9c`，它和分支尖只差 `evidence/20/pytest-after.txt` 一个文件（写结果本身）。开工到合回期间调度分支没有前进（一直是认领提交 c2b581b），合回后的树与票分支尖相同（`git diff --quiet 982a973 HEAD`）。
+- **做出的行为**（决策票 17 结论 2、3、4、7、8、9、10；spec 1.11、1.13、6.13、第 10 节）：
+  - 改版报告（`path2_web/annotation/revision.py`）① 末尾多两段，「无变化」的报告也出：
+    - 「还没评的日子」：凡有「还没评」日子的反馈各一块（按判法 `match.feedback_check` 拆出的 `unjudged` 挑，不按状态、不分 target：范围里还红着、同一次形状上又有没评日子的也列）。每块写这条译出、在 app 里的条件（账本 `conditions` 里 `from` 含它编号、开头词是 `from_definition` / `unmeasured` / `for_tuning` 的行的 `where`；没有写「app 里还没有从这条译出的条件」），点出的 node 含基准 node 时写一句「这条点在基准 node `step` 上」；再逐天一行三格：离用户标的范围几根（代码按交易日算，范围后为正、范围前为负）、译出的条件「在你标的那几天挡没挡」「这天过没过」、「按字面读」——后两格留「待填」给会话（点在基准 node 上的，待填格里提示「说的是形状本身的，写『按字面读，同一次形状上哪天都带着』」）。日子只取 `feedback_check`（新函数 `_unjudged_days`），revision.py 里没有第二份判法。
+    - 「改写过的反馈」：带着逐天判断、上一轮之后 note / 点出的 node / issue 改过的，列出记过的「还算」「不算」日子请用户核对（判断照旧保留）。
+    - 「基准 node 对不上」那段的说明改成：认法变了、同一次形状挪了位置还在买的，逐天写出那几天，交用户逐天定。
+  - 输入摘要（`round_digest`）：各处的买点日改按 `feedback_check` 的四组写（范围里在买 / 你说过还算、还在买 / 同一次形状上还没评 / 你说过不算、不计），取代原来只对整族调 `same_shape_hits` 自算的「同一次形状在范围外还买」；存下的基准 event 起止对三种反馈都写（照票 21 转告放开只认整族的闸）；「内容改过」也认 issue 变化，带逐天判断的注明「以前的逐天判断照旧保留」；issue 一节末尾出同一种「还没评的日子」（出逐天题时照它写题目正文）。
+  - annotation-round skill：
+    - `SKILL.md`：description 加「这几天不算这条的错」「这几天还算」两句触发说法；第 0 步「还没记的决定」也认还不在 `verdicts` 里的逐天判断；第 1 步 `verdicts` 原样保留；第 2、3 步摘要内容、清单内容与完成标志（还没评的日子每条一题、对过「连续两轮没走到改好了」）；第 4 步逐天题答完当场记 `verdicts`；第 7 步 lost 认法变了不替用户判、还没评的日子两格怎么填、逐天题的答案写用户的选项原话、invalidation 一节写会话定的上限根数并和上一份比；第 8 步标签规则（浅黄不挂、对不上那侧挂 `unhandled`），存报告前确认没有「待填」；第 9 步；「对用户怎么说」表。
+    - `references/checklist.md`：第二段多三类（还没评的日子、连续两轮没走到改好了、新加或缩短会话定的上限）；逐天判断和形状起止的用途划死、改写反馈不作废；「出局核对」表上限那一行改成和上一份报告比，新加或缩短进第二段出题、放宽不问；「一条反馈怎样才算改好」按「存没存形状起止」写、加浅黄档、对不上那侧不替用户判；新节「还没评的日子」「几轮不兑现要升级」；「出题」加逐天题和升级题两组固定选项。
+    - `references/ledger.md`：账本四样；新节「`verdicts`」；标签规则；升级题的记法；写法例子与格式说明。
+    - `references/between-rounds.md`：逐天判断也是决定；新小节「逐天判断」（先看那句话有没有回答读法、当场记 `verdicts`、原话记进 `conditions`）。
+    - `references/resume.md`：续跑时补记逐天题答案、重填还没评的待填格。
+  - 说明书 `.scratch/annotation-path2/manual.md`：记号三种样子（朱红、浅黄 `unjudged`、常色）与悬停里按天拆开的来由；侧栏组头分开数 `matched`、`unjudged`，行底浅黄两种意思；会话这边的两种固定题与会话上限要先问；原因标签与逐天判断的用途；改版报告多的两段；「买点往后挪几天」那句改成「为什么还看同一次形状上的 hit，又交你逐天判」；基准 node 对不上一条。
+- **实施时自己定下的做法**（都不是 spec 默认）：
+  - 逐天题的答案在第 4 步当场记进 `verdicts`，不等第 8 步：第 7 步的报告按账本定颜色，晚记会把用户刚答过的日子又列成「还没评」。
+  - 「译出的条件」只算开头词表示条件在 app 里的三种（ledger.md 那张表「条件在不在 app 里」一列）：不在 app 里的谈不上那天挡没挡；也把只为放原话记的行排除（审查 Spec 第 1 条）。
+  - 两轮之间逐天判断的原话（spec 第 10 节「红的来由」只说留在 `conditions` 那一行）：接在 `from` 含这条编号的现有行后面，开头词不动；没有行时，记「还算」的新起 `pending`（`where` 写拟用的名字，下一轮照常实施），记「不算」的新起 `declined`（`where` 写点出的 node，没点写 `none`）。没加键、没造新开头词。
+  - 第三态那侧，在买的那几天用户都答了「不算」：按改好了交代、去掉标签（见下面未安排人审）。
+  - 点在基准 node 上：代码只写这个事实，「按字面读」仍由会话填，待填格带提示。
+- **spec 第 10 节 `detail` 默认的出入**：「连续两轮没走到改好了」怎么数——原值「一个 issue 在相邻两份改版报告之后都还有一处不是改好了（浅蓝），就算；从这条规矩落地后的第一份报告起数」→ 新值：同上（只数写着「还没评」计数的报告），另加出口：用户答过升级题「接受」「这一类当天看不出」的，记在账本这个 issue 的行里，以后不再问（有新标的处、内容改过的除外）；答「换个译法」的从那一轮重新数。不凭标签值放过（`hindsight` 会话自己在第三段就能挂）。理由：不加出口每轮重问（审查 Spec 第 2 条）。
+- **未安排人审**：
+  - 票面那一行照旧：`未安排人审：逐天材料读着顺不顺；原因：只决定报告怎么写，用户在第 3 轮报告里看到就能改，没有 build-on point`
+  - `未安排人审：逐天题由会话照「按字面读」那一格给推荐（带着毛病推荐「还算，没改好」，不带推荐「这几天不算这条的错」，读不出推荐「先放着」）；原因：全局规则要求出题带推荐，决策票 17 只禁止会话凭译出的条件替用户判，照字面读给推荐算不算替他判只有用户判得了；没有 build-on point，第 3 轮出题时用户看得到`
+  - `未安排人审：基准 node 对不上、同一次形状挪了位置在买的那几天，用户全答「不算」之后按改好了交代、去掉标签；原因：spec 与决策票 17 没写这种情形；碰到时用户在报告里看得到，改的只是 skill 文字`
+- **改了的共享机制与先前结论**：
+  - `revision.py`：`_digest_place` 多一个参数 `verdict`；`_family_target_text` 换成 `_target_text`（三种反馈都写存下的起止）；`_fb_label` 改收 link 函数；`_Ctx` 多 `conds`、`reference`。摘要里「同一次形状在范围外还买 N 天」这句没了，改成四组日子。
+  - `tests/path2_web/test_annotation_revision.py` 从 `tests/path2_web/test_annotation_match.py` 导入 `REF`、`_ref_run`，对例子文件 `reference_examples.json` 逐例核「逐天材料的日子 = `feedback_check` 的 unjudged」：票 21 加例子或改这两个名字时，这份测试跟着跑。
+  - 未开始的票 12、22：条文没有变假。在做的票 21 不改条文，已直接告诉它：两处只认整族的闸已放开；说明书里一天、一段那几句按「存没存形状起止」写，票 21 合回时再核一遍。
+- **审查**（`evidence/20/review-standards.md`、`review-spec.md`，审的是 54e1ee0）：
+  - 改了（b15e291、11ff678）：测试文件开头的「钉住的要求」和一条测试说明对齐现在的行为；真数据核对记下代码提交（重跑在 b15e291、工作区干净）；报告不再显示账本开头词（译出的条件只列在 app 里的行的 `where`）；两处重复改成 `_conds_from`、`_said` 共用；skill description 加逐天判断的说法；存原话的行不再被当成译出的条件；升级题加出口；对不上那侧全答不算之后怎么办。
+  - 没改：
+    - 「skill 和说明书写了这条分支上还没有的行为」：文字按「存没存形状起止」写——整族一定存，一天、一段的看写入时带没带——票 21 合回前后都成立（合回前一天、一段都没存，落在「没存」那一行），和票 21 约定由它合回时再核。
+    - 几个参数总是一起传（`link, verdicts, conds, reference`）：只有报告和摘要两处调用，为它另起一个类型收益小。
+    - `_DAY_GROUPS` 写字面量 `"upheld"` 等：那是 `feedback_check` 返回的日子分组键，不是账本键 `mapping.VERDICT_*`（票 19 记过两者同名是有意的）。
+    - 说明书没写作答面板里状态那一格：面板的状态格原本就不在说明书里。
+- **命令与结果**（证据都在 `evidence/20/`）：
+  - 后端：票 worktree 里 `.venv/bin/python -m pytest -q -p no:cacheprovider $(cat evidence/17/pytest_args.txt)`，开工前 727 过 2 跳过（`pytest-baseline.txt`；这次跑的同时在改 `revision.py` 的模块说明，只动了说明文字，数目与票 19 完工数相同），完工后 761 过 2 跳过（`pytest-after.txt`，测的是 5a41a9c）；`tests/path2_apps/new_step` 77 过。
+  - 前端没改，没跑 vitest、e2e。
+  - 真数据只读核对：`real_data_check.py` / `.json`（代码 b15e291，new_step `app_ver` 32dd64edf923d266）。QBTS f-pc-92 不传逐天判断时还没评的日子是 2025-05-08、05-09，离范围 +31、+32 根，与决策票 17「起因」一致；按现账本，new_step 全部反馈列出的日子与 `feedback_check` 相同，只有 CRNC f-pc-74 有 9 天还没评（+3～+24 根，状态是范围里还在买的 `matched`，照样列出）。
+- **验收各条**：
+  - 合成数据上逐天材料与判法给出同一批日子：`test_unjudged_material_same_days_as_the_judge`（从报告读回的日子与对同一份买点调 `feedback_check` 的结果逐条相同，含「无变化」报告与摘要）；`test_unjudged_days_follow_the_judge_on_reference_examples`（例子文件 30 例逐例）；真数据见上。
+  - 改动文件里 grep「毛病还在」只剩「不替用户判毛病还在不在」这类否定说法；「认法变了」只作为会话交代的事实出现。
+  - skill 里 grep 得到结论 7（checklist.md「出局核对」表上限那一行「新加这类上限、或把已有的缩短，进第二段」，SKILL.md 第 7 步 invalidation 一节写根数）和结论 8（checklist.md「几轮不兑现要升级」及「出题」里的升级题）。
+- **交给主会话的**（本票不改 spec、词表、CLAUDE.md）：
+  - spec 1.13 的 `lost` 一条、6.13 的原因标签与 `tags` 两条、6.14 第 8 步、第 10 节「浅黄要不要挂原因标签」等处（spec 里 grep「毛病还在」）还写着会话判「认法变了、原来的毛病还在」再挂标签；同一句还在 `path2_web/annotation/match.py` 的 `shown_tag` 说明、`path2_web/api.py` 第 883 行注释、前端 `path2_web_ui/src/annotate/feedback.ts`（第 260、271 行）和 `components/FeedbackPage.vue`（第 80 行）的注释里——都不是本票的文件，没动。
+  - spec 第 10 节「连续两轮没走到改好了」那一行：按上面「detail 默认的出入」补出口。
+  - 规格缺口：只差门槛、等调参（`for_tuning`）的 issue 两轮后也会被升级题问到，而「换个译法 / 这一类当天看不出 / 接受」三个选项都不贴切，本票没补。
+  - spec 6.13、第 10 节、`path2_web/GLOSSARY.md` 里的暂名 `unreviewed`、`still`（票 19 已交过）。
+- **改动文件里 grep `docs/research`**：只命中审查报告 `review-standards.md` 里「`docs/research` 一处都没被引用」这一句。
+- **共享位置**：真数据核对经真配置读标注（`read_annotations`，标注目录前后都是 304 个文件），读训练段副本跑 new_step，没写任何东西。
+- **验证责任**：V17-1 不收口（由 new_step 第 3 轮的会话收口）；V16-1 不收口。
 
 ## Comments
 
