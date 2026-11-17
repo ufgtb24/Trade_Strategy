@@ -1,0 +1,4 @@
+# e2e 基线:开工时的代码与票 19 合回的代码相同(git diff d2baae3 81b6f3d -- . ':!.scratch' 为空),所以不重跑,
+# 取票 19 完工后在分离的干净 checkout 里跑的结果(evidence/19/e2e-after.txt):
+# 主体(143b81c):12 failed / 1 skipped / 54 passed;依赖旧扫描的一轮(3e4e608):27 failed / 4 did not run。
+# 两组失败清单见 evidence/19/e2e-after.txt 的「143b81c 主体的失败」「3e4e608 依赖旧扫描那一轮的失败」。

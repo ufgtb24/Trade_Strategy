@@ -1,0 +1,4 @@
+# 完工后:票 worktree,提交 e28be3b(审查修复后,即合回的代码)
+# .venv/bin/python -m pytest -q -p no:cacheprovider $(cat evidence/17/pytest_args.txt)
+745 passed, 2 skipped, 5 deselected, 4 warnings in 13.02s
+# tests/path2_apps/new_step:77 passed
