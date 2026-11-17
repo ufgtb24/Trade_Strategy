@@ -1,7 +1,8 @@
 # 已有 6 条一天、一段的反馈补存当时那次形状
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-17 parallel-tickets ticket-22 @ worktree impl/22-backfill-point-range-reference
 Blocked by: 21
 
 ## Purpose
