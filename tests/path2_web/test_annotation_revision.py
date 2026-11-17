@@ -384,6 +384,17 @@ def test_bars_from_range_counts_trading_days_with_sign():
     assert f("2025-01-02", "2025-01-04", "2025-01-07", days) == -2    # 01-04 是周六:按 01-06 算
 
 
+def test_target_text_writes_stored_reference_for_any_target():
+    """摘要里一处的 target:存了基准 event 起止的三种反馈都写出来(不只整族);整族另写起点、没存的注明。"""
+    ref = {"node": "step", "spans": [[D[1], D[2]], [D[5], D[5]]]}
+    f = revision._target_text
+    assert f({"target": "family", "family_start": D[0], "reference": ref}) == \
+        f"`family`（起点 {D[0]}，基准 step：{D[1]}～{D[2]}、{D[5]}）"
+    assert f({"target": "family", "family_start": D[0]}) == f"`family`（起点 {D[0]}，没存基准 event 起止）"
+    assert f({"target": "point", "reference": ref}) == f"`point`（基准 step：{D[1]}～{D[2]}、{D[5]}）"
+    assert f({"target": "range"}) == "`range`"
+
+
 def test_rewritten_feedback_keeps_verdicts_and_asks_to_check(env):
     """带着逐天判断的反馈,上一轮之后 note / 点出的 node / issue 改过:报告列出记过的日子请核对,判断照旧保留
     (状态照旧按它判);没带逐天判断的、没改的不列。摘要那一处写「内容改过，以前的逐天判断照旧保留」。"""

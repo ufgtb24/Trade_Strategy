@@ -1054,12 +1054,16 @@ def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str)
     return lines + [""]
 
 
-def _family_target_text(fb: Mapping) -> str:
-    """整族反馈的起点与存下的基准 event 起止(没存的注明)。"""
+def _target_text(fb: Mapping) -> str:
+    """一处反馈的 target,带上存下的基准 event 起止(有 reference 的,三种反馈都写);整族另写起点,没存起止的注明
+    (整族反馈没存起止就判不了同一次形状;一天、一段的没存是常态,不写)。"""
     ref = fb.get("reference")
-    stored = (f"基准 {ref['node']}：{'、'.join(_span(a, b) for a, b in ref['spans'])}" if ref
-              else "没存基准 event 起止")
-    return f"（起点 {fb['family_start']}，{stored}）"
+    stored = f"基准 {ref['node']}：{'、'.join(_span(a, b) for a, b in ref['spans'])}" if ref else None
+    if fb["target"] == "family":
+        parts = [f"起点 {fb['family_start']}", stored or "没存基准 event 起止"]
+    else:
+        parts = [stored] if stored else []
+    return f"`{fb['target']}`" + (f"（{'，'.join(parts)}）" if parts else "")
 
 
 # 摘要里一处反馈按天拆开的买点日(match.feedback_check 的四组;in_range 一组总是写,其余有日子才写)
@@ -1070,9 +1074,9 @@ _DAY_GROUPS = (("in_range", "范围里在买"), ("upheld", "你说过还算、�
 def _digest_place(fb: Mapping, link: str, status: str, tag: Optional[str], buys: Optional["AppBuys"],
                   verdict: Optional[Mapping], pos_samples: list, since: Optional[str]) -> str:
     """issue 里的一处:链接、target、状态、标签、按天拆开的买点日、范围里用户的正样本、编号与相对上一轮的变化。
-    整族反馈另写存下的基准 event 起止。买点日照判法 match.feedback_check 拆成四组(按这条反馈的逐天判断 verdict):
+    存了基准 event 起止的(整族都存,一天、一段的看写入时带没带)另写起止,整族另写起点。买点日照判法 match.feedback_check 拆成四组(按这条反馈的逐天判断 verdict):
     范围里在买的(总是写,用户说过不算的不在里面)、说过还算的、同一次形状上还没评的、说过不算的,不另算。"""
-    target = f"`{fb['target']}`" + (_family_target_text(fb) if fb["target"] == "family" else "")
+    target = _target_text(fb)
     parts = [f"[{fb['symbol']} {_span(fb['start'], fb['end'])}]({link}) {target} {status}"]
     if tag is not None:
         parts[0] += f"，标签 `{tag}`" + ("（挂了它不算朱红）" if tag == mapping_mod.TAG_REDEFINED else "")
