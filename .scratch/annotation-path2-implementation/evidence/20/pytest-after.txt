@@ -27,5 +27,5 @@ tests/path2_web/test_params_dict.py::TestBoOnlyToDict::test_lenient_drops
     warnings.warn(f"params dict section '{name}' 忽略未知字段: {sorted(unknown)}")
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-761 passed, 2 skipped, 5 deselected, 4 warnings in 14.21s
-tested commit: 3839b544d57d6cdcc734365d34743e0a4a82d359
+761 passed, 2 skipped, 5 deselected, 4 warnings in 13.12s
+tested commit: 11ff6783a96a062cad87b1d68ea0842088d79b57
