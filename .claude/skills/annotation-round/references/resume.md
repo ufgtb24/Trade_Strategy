@@ -24,9 +24,9 @@ uv run python .claude/skills/annotation-round/scripts/round_state.py <R>
 
 从第 6 步接着做之前，先对照 `.plan.md` 逐条看 app 现在的声明（`dag_spec.py`、`params.yaml`、`mapping.yaml`）：清单里要改的每一条做了没有。有没做的就回第 5 步补完，再做第 6 步。`git diff path2_apps/<app>` 只作参考——这一轮新建的 app 还没进 git，diff 是空的。
 
-- 指纹只看 app 包里的 `.py` 和默认参数文件，不含 `mapping.yaml`：指纹没变不等于 mapping 没动，从第 5 步接着做时先对照 `.plan.md` 看一眼 `mapping.yaml` 现在的 `features`、`notes`。
+- 指纹只看 app 包里的 `.py` 和默认参数文件，不含 `mapping.yaml`：指纹没变不等于 mapping 没动，从第 5 步接着做时先对照 `.plan.md` 看一眼 `mapping.yaml` 现在的 `features`、`notes`，以及逐天题的答案记进会话段 `verdicts` 没有（SKILL.md 第 4 步当场记；断在记之前的，照 `.plan.md` 补上）。
 - 第 2 步的摘要、`look.py` 随时可以重跑：摘要固定按 `<R>` 定格时的标注和改之前的买点出，不受中断影响；`look.py` 跑的是现在的 app，app 已经改过时它给的是新版。
 - 用户在中断期间又改的标注不进这一轮（摘要里看不到），照常留给下一轮；他问起时告诉他「这一轮先收尾，你后来改的下一轮处理」。
-- 报告只在记完账之后才存成 `.report.md`。所以「指纹变了」那一行也包括「报告已经出过、账没记完」的情形：照样从第 6 步走，报告重出一遍、`lost` 行重填，再记账、存报告。
+- 报告只在记完账之后才存成 `.report.md`。所以「指纹变了」那一行也包括「报告已经出过、账没记完」的情形：照样从第 6 步走，报告重出一遍、`lost` 行和「还没评的日子」的待填格重填，再记账、存报告。
 - 续跑走到第 8 步时，会话段里可能已经有这一轮记了一半的行和标签。重记之前先看 `mapping.yaml` 现有的 `conditions`、`tags`，对照 `.plan.md` 找出已经记了哪些，只补缺的、改不对的；同一条条件不要记成两行（两行都合规、页面不报错，但下一轮的摘要里会重复）。
 - 用户说「新一轮」而这一轮还没走完，也是先把这一轮收尾（出完报告、记完账），再新开。

@@ -425,7 +425,7 @@ def _lost_lines(ctx: _Ctx, now: Mapping) -> list[str]:
     if not lost:
         return []
     return ["基准 node 对不上的反馈（页面上显示成 `unmatched`），每条请交代一句是改好了、还是认法变了"
-            "（认法变了、同一次形状挪了位置还在买的，写出那几天，照下面「还没评的日子」的格式交你逐天定）：",
+            "（认法变了、同一次形状挪了位置还在买的，逐天写出那几天，交你逐天定）：",
             *[f"- {_fb_label(ctx.link, ctx.f_new[fid])}：（待填：改好了 / 认法变了）" for fid in lost], ""]
 
 
