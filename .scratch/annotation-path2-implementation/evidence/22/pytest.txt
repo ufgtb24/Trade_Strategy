@@ -1,4 +1,4 @@
-# 票 22 分支 29b3b32，已跟踪文件无未提交改动：否
+# 票 22 分支 29b3b32（测试在这一提交上跑，跑前已跟踪文件无未提交改动；本文件随下一提交入库）
 # 产品代码与调度分支分叉点 70e0a7b 相同：git diff --quiet 70e0a7b HEAD -- . ':!.scratch' 退出码 0
 # .venv/bin/python -m pytest -q -p no:cacheprovider tests/path2_web/test_annotation_store.py tests/path2_web/test_annotation_match.py tests/path2_web/test_annotation_revision.py（退出码 0）
 ........................................................................ [ 29%]
