@@ -74,6 +74,9 @@ const run = (symbol = 'AAA') => ({
   scan: { end_node: 'plateau.today', app_ver: 'v1' } as any,
 }) as any
 
+/** 新建一天、一段的反馈(和拖边重取)存下的基准 event 起止:这里在买的两个 hit 都只有阶跃 S2(01-06)。 */
+const REF06 = { node: 'step', spans: [['2025-01-06', '2025-01-06']] as [string, string][] }
+
 const fbRec = (id: string, extra: Record<string, unknown> = {}) => ({
   id, pattern: 'p', app_id: 'app1', app_ver: 'v0', start: '2025-01-08', end: '2025-01-09', target: 'family',
   source: 'picked', answer: 'off_pattern', nodes: ['step'], family_start: '2025-01-02', ...extra }) as any
@@ -88,7 +91,8 @@ function annRead(state: Partial<AnnState> = {}): AnnRead {
   }
 }
 
-/** 标注读好、当前 pattern 为 p、AAA 已打开(还在 annotate);feedback store 已建。 */
+/** 标注读好、当前 pattern 为 p、AAA 已打开(还在 annotate);feedback store 已建。mapping 声明的基准 node 是 step
+ *  (stores/appLink.ts 平时登记它):新建的反馈从在买的 hit 里取 step 的起止(两个 hit 都是 S2,即 01-06 一段)。 */
 async function setup(read: AnnRead = annRead()) {
   fake.read = read
   const ann = useAnnotationStore()
@@ -97,6 +101,7 @@ async function setup(read: AnnRead = annRead()) {
   const view = useViewStore()
   view.symbol = 'AAA'
   view.barDates = DATES
+  view.setSelSources({ referenceNode: () => 'step' })
   const fb = useFeedbackStore()
   await settle()
   return { ann, view, fb }
@@ -214,7 +219,7 @@ describe('状态的重取时机', () => {
     await vi.waitFor(() => expect(fake.calls.length).toBe(n + 1))
     expect(fake.batches.at(-1)[0]).toEqual({ kind: 'feedback', id: 'f-pc-10', base: null,
       value: { id: 'f-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-08',
-               end: '2025-01-08', target: 'point', source: 'picked', note: '太晚' } })
+               end: '2025-01-08', target: 'point', source: 'picked', note: '太晚', reference: REF06 } })
     n = fake.calls.length
     fb.select('f-pc-10')
     fb.remove('f-pc-10')
@@ -252,7 +257,7 @@ describe('作答面板', () => {
     expect(fb.save()).toBe(false)
   })
 
-  it('整族反馈存下的 reference:改 note、node 原样带着(不按当前 app 重算);拖边改成 range 时去掉;以前存下的没有它照样改得了', async () => {
+  it('整族反馈存下的 reference:改 note、node 原样带着(不按当前 app 重算);拖边改成 range 时按当前版重取;以前存下的没有它照样改得了', async () => {
     const stored = { node: 'step', spans: [['2025-01-03', '2025-01-03']] as [string, string][] }
     const r = annRead({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [
       fbRec('f-pc-1', { answer: undefined, note: '追高', reference: stored }),
@@ -276,7 +281,57 @@ describe('作答面板', () => {
     expect(fb.resize('f-pc-1', '2025-01-07', '2025-01-10')).toBe('saved')
     await ann.flushed()
     const v = fake.batches.at(-1)![0].value
-    expect([v.target, 'reference' in v, 'family_start' in v]).toEqual(['range', false, false])
+    expect([v.target, v.reference, 'family_start' in v]).toEqual(['range', REF06, false])
+  })
+
+  it('一天、一段的 reference:新建时取这段日期里在买的 hit 的(跨几次形状几段);改 note 原样带着;以前存下的没有它不补;拖边按当前版重取', async () => {
+    const stored = { node: 'step', spans: [['2025-01-03', '2025-01-03']] as [string, string][] }
+    const r = annRead({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [
+      fbRec('f-pc-1', { answer: undefined, note: '追高', target: 'point', start: '2025-01-09', end: '2025-01-09',
+                        family_start: undefined, reference: stored }),
+      fbRec('f-pc-3', { answer: undefined, note: '旧的', target: 'range', start: '2025-01-08', end: '2025-01-10',
+                        family_start: undefined }),                         // 补存之前写下的,没有它
+    ] }] })
+    r.revs.feedback = { 'f-pc-1': 'pc-batch-0#0', 'f-pc-3': 'pc-batch-0#1' }
+    const { ann, view, fb } = await setup(r)
+    await enterCompare(view)
+    // 新建:一天(只有 h4 在 01-08 买)、一段(h4、h6 都在买,同一个阶跃,去重成一段)
+    expect(fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })).toBe(true)
+    expect(fb.panel?.reference).toEqual(REF06)
+    expect(fb.open({ symbol: 'AAA', start: '2025-01-07', end: '2025-01-09', target: 'range' })).toBe(true)
+    expect(fb.panel?.reference).toEqual(REF06)
+    // 声明的基准 node 不在在买的 hit 里:取不出一段,标出 reference、存不了
+    view.setSelSources({ referenceNode: () => 'other' })
+    expect(fb.open({ symbol: 'AAA', start: '2025-01-07', end: '2025-01-09', target: 'range' })).toBe(true)
+    fb.setNote('追高')
+    expect(fb.panel?.reference).toEqual({ node: 'other', spans: [] })
+    expect(fb.problems).toEqual(['reference'])
+    expect(fb.save()).toBe(false)
+    view.setSelSources({ referenceNode: () => 'step' })
+    // 改已有的:存下的原样带着(不按当前版重算);没有的不补
+    expect(fb.open({ id: 'f-pc-1' })).toBe(true)
+    expect(fb.panel?.reference).toEqual(stored)
+    fb.setNote('追高了')
+    expect(fb.save()).toBe(true)
+    expect(fb.open({ id: 'f-pc-3' })).toBe(true)
+    expect(fb.panel).not.toHaveProperty('reference')
+    fb.setNote('旧的,补一句')
+    expect(fb.problems).toEqual([])
+    expect(fb.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches.map(b => [b[0].id, b[0].value.reference ?? null])).toEqual([['f-pc-1', stored], ['f-pc-3', null]])
+    // 拖边:两条都按当前版重取,旧值丢弃、没有的也取
+    expect(fb.resize('f-pc-1', '2025-01-08', '2025-01-09')).toBe('saved')
+    expect(fb.resize('f-pc-3', '2025-01-09', '2025-01-10')).toBe('saved')
+    await ann.flushed()
+    expect(fake.batches.slice(-2).map(b => [b[0].id, b[0].value.target, b[0].value.reference]))
+      .toEqual([['f-pc-1', 'range', REF06], ['f-pc-3', 'range', REF06]])
+    // 新范围里取不出基准 event(声明的基准 node 不在 hit 里):不改、不存
+    view.setSelSources({ referenceNode: () => 'other' })
+    const n = fake.batches.length
+    expect(fb.resize('f-pc-1', '2025-01-08', '2025-01-10')).toBeNull()
+    await ann.flushed()
+    expect(fake.batches.length).toBe(n)
   })
 
   it('同范围已有反馈:直接打开那条(预填);点记号按编号打开;盲看标记、别的 pattern 的不开', async () => {
@@ -320,7 +375,7 @@ describe('作答面板', () => {
     await ann.flushed()
     expect(fake.batches).toEqual([[{ kind: 'feedback', id: 'f-pc-10', base: null, value: {
       id: 'f-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-08', end: '2025-01-09',
-      target: 'range', source: 'picked', note: '不像' } }]])
+      target: 'range', source: 'picked', note: '不像', reference: REF06 } }]])
     // 点了 node 再写 note:值里带 nodes,照旧没有 answer、dag
     fb.open({ symbol: 'AAA', start: '2025-01-09', end: '2025-01-10', target: 'range' })
     fb.toggleNode('step')
@@ -330,7 +385,7 @@ describe('作答面板', () => {
     await ann.flushed()
     expect(fake.batches[1][0].value).toMatchObject({ note: '阶跃太小', nodes: ['step', 'plateau'] })
     expect(Object.keys(fake.batches[1][0].value)).toEqual(
-      ['id', 'symbol', 'pattern', 'app_id', 'app_ver', 'start', 'end', 'target', 'source', 'note', 'nodes'])
+      ['id', 'symbol', 'pattern', 'app_id', 'app_ver', 'start', 'end', 'target', 'source', 'note', 'nodes', 'reference'])
   })
 
   describe('以前存下的带 answer 的记录', () => {
@@ -394,7 +449,7 @@ describe('作答面板', () => {
       expect('dag' in back).toBe(false)
     })
 
-    it('resize 写了 note 的:直接存,同编号覆盖成不带 answer、dag 的 range', async () => {
+    it('resize 写了 note 的:直接存,同编号覆盖成不带 answer、dag 的 range,带按当前版重取的 reference', async () => {
       const { ann, view, fb } = await setup(olds())
       await enterCompare(view)
       expect(fb.resize('f-pc-3', '2025-01-07', '2025-01-10')).toBe('saved')
@@ -402,7 +457,8 @@ describe('作答面板', () => {
       await ann.flushed()
       expect(fake.batches[0][0]).toMatchObject({ id: 'f-pc-3', base: 'r3' })
       expect(fake.batches[0][0].value).toEqual({ id: 'f-pc-3', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1',
-        start: '2025-01-07', end: '2025-01-10', target: 'range', source: 'picked', note: '关系不对', nodes: ['step'] })
+        start: '2025-01-07', end: '2025-01-10', target: 'range', source: 'picked', note: '关系不对', nodes: ['step'],
+        reference: REF06 })
     })
 
     it('resize 没写 note 的:存不了,在松开处打开它的面板、范围换成新的;补了 note 才存', async () => {
@@ -411,14 +467,14 @@ describe('作答面板', () => {
       expect(fb.resize('f-pc-2', '2025-01-08', '2025-01-10')).toBe('panel')
       expect(fake.batches).toEqual([])
       expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'range',
-                                 editingId: 'f-pc-2', note: '', nodes: ['step'], link: 'f-pc-2' })
+                                 editingId: 'f-pc-2', note: '', nodes: ['step'], link: 'f-pc-2', reference: REF06 })
       expect(fb.problems).toEqual(['note'])
       fb.setNote('阶跃不算数')
       expect(fb.save()).toBe(true)
       await ann.flushed()
       expect(fake.batches[0][0].value).toMatchObject({ id: 'f-pc-2', start: '2025-01-08', end: '2025-01-10',
                                                        target: 'range', note: '阶跃不算数', nodes: ['step'] })
-      expect(Object.keys(fake.batches[0][0].value)).toEqual([...KEYS, 'note', 'nodes'])
+      expect(Object.keys(fake.batches[0][0].value)).toEqual([...KEYS, 'note', 'nodes', 'reference'])
     })
   })
 
@@ -436,7 +492,7 @@ describe('作答面板', () => {
     expect(fb.editRequest).toBeNull()
   })
 
-  it('resize:note、node 不变,同编号覆盖,target 改 range、去掉 family_start;面板正开着这一条时关掉、草稿不存', async () => {
+  it('resize:note、node 不变,同编号覆盖,target 改 range、去掉 family_start、reference 按当前版重取;面板正开着这一条时关掉、草稿不存', async () => {
     const r = twoRecords()
     r.state.charts[0].feedback![0] = { ...r.state.charts[0].feedback![0], note: '不像' }
     r.revs.feedback = { 'f-pc-1': 'pc-batch-0#0' }
@@ -449,7 +505,7 @@ describe('作答面板', () => {
     await ann.flushed()
     expect(fake.batches).toEqual([[{ kind: 'feedback', id: 'f-pc-1', base: 'pc-batch-0#0', value: {
       id: 'f-pc-1', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-07', end: '2025-01-10',
-      target: 'range', source: 'picked', note: '不像', nodes: ['step'] } }]])
+      target: 'range', source: 'picked', note: '不像', nodes: ['step'], reference: REF06 } }]])
   })
 
   it('resize 不存的情形:和另一条同范围(same);不在 compare、盲看标记、别的 pattern 的、找不到的(null)', async () => {
@@ -537,14 +593,15 @@ describe('选中的那一个能不能作答(selTarget)与对它打开(openSelect
     expect(fb.panel).toBeNull()
   })
 
-  it('买点日 → 那一天的 point;openSelected 打开它', async () => {
+  it('买点日 → 那一天的 point;openSelected 打开它,带这一天在买的 hit 的基准 event 起止', async () => {
     const { view, fb } = await setup(withRecords())
     await enterCompare(view)
     view.clickBuyDay(FAM, 4)
     expect(fb.selTarget).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
     const n = fb.opens
     expect(fb.openSelected()).toBe(true)
-    expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point', note: '', nodes: [] })
+    expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point', reference: REF06,
+                               note: '', nodes: [] })
     expect(fb.opens).toBe(n + 1)
   })
 
