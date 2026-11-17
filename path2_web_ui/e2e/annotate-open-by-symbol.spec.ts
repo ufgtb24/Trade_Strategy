@@ -82,10 +82,10 @@ test.describe('按代码打开 · annotate', () => {
     expect(byName.volume.xAxisIndex).toBe(1)
     expect(opt.grid[1].top).toBeGreaterThan(opt.grid[0].top + opt.grid[0].height)
 
-    // 外壳:没有档位控件、诊断侧栏、框选;右侧是三页
+    // 外壳:没有档位控件、诊断侧栏、框选;右侧是四页(feedback 页 annotate 下也有)
     await expect(page.getByTestId('level-control')).toHaveCount(0)
     await expect(page.locator('.brush-toggle-wrap')).toHaveCount(0)
-    await expect(page.getByTestId('annotation-sidebar').getByRole('tab')).toHaveText(['selection', 'features', 'pattern'])
+    await expect(page.getByTestId('annotation-sidebar').getByRole('tab')).toHaveText(['selection', 'features', 'pattern', 'feedback'])
 
     // 副本里没有的代码:not_found,图不动
     await openSymbol(page, ABSENT)

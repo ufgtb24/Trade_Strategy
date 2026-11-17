@@ -30,7 +30,7 @@
  * 合并与拆回:合并是一批操作(改写涉及的框、删掉被并的词)。还能拆回的合并由后端从标注文件里认出来
  * (读结果的 merges),刷新、换机器后照样能拆回;拆回再写一批,把词用原编号放回、把框改回去。
  *
- * 反馈(spec 6.13,只在 compare 用;面板状态、状态接口在 stores/feedback.ts):
+ * 反馈(spec 6.13,在 compare 里作答,侧栏 feedback 页 annotate 下也看得到;面板状态、状态接口在 stores/feedback.ts):
  * - saveFeedback:新建或改一条反馈(都写整条记录)。pattern 取当前 pattern;app_id、app_ver 取这只股票在
  *   compare 下现算的结果(view.linkedRun,app_ver 是单股预览带回的指纹),改的时候也刷新成当前值;
  *   source 恒为 picked。不在 compare、保存条件不满足(annotate/feedback.ts 的 saveProblems)、这只股票还没有
@@ -69,7 +69,7 @@ import { useViewStore } from './view'
 export type Intent = (r: AnnRead) => AnnOp[]
 
 export type LoadStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'load_failed'
-/** 侧栏页签;feedback 只在 compare 下有(components/AnnotationSidebar.vue)。 */
+/** 侧栏页签;四页 annotate、compare 下都有(components/AnnotationSidebar.vue)。 */
 export type SidebarTab = 'selection' | 'features' | 'pattern' | 'feedback'
 /** 顶栏的工具;feedback 只在 compare 出现(拖一段日期,对这段里 app 的买点作答,spec 6.13)。 */
 export type Tool = 'box' | 'point' | 'feedback'

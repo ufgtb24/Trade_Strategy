@@ -1,5 +1,5 @@
 // 侧栏 feedback 页(components/FeedbackPage.vue)与页签(AnnotationSidebar.vue):
-// - 页签 feedback 只在 compare 有;离开 compare 时停在这页就退回 selection;
+// - 页签 feedback 在 annotate、compare 下都有,换档不把页签翻走;annotate 下翻到这页才去取状态,点一行落到 compare;
 // - 当前 pattern 的全部反馈跨股票列出,按接口给的 red 排前、不买了却挂着标签的其次、再按股票日期;行的颜色档(朱红 / 浅蓝 / 浅黄)、状态、
 //   答案 / node / 理由;只列用户自己挑的(盲看标记不列);会话原因标签照接口给的挂(含不红的
 //   redefined);会话段有问题时页头一行;loading;
@@ -19,6 +19,7 @@ const fake = vi.hoisted(() => ({
   batches: [] as any[],
   answer: null as any,
   mappings: [] as any[],
+  statusCalls: 0,
 }))
 
 vi.mock('../src/api', async (orig) => {
@@ -37,8 +38,10 @@ vi.mock('../src/api', async (orig) => {
       fake.read = { ...next, revs }
       return { file: 'x.json', ...structuredClone(fake.read) }
     },
-    getFeedbackStatus: async (): Promise<FeedbackStatusResp> =>
-      structuredClone(fake.answer ?? { app: 'app1', app_ver: 'v1', items: [], reason: null }),
+    getFeedbackStatus: async (): Promise<FeedbackStatusResp> => {
+      fake.statusCalls++
+      return structuredClone(fake.answer ?? { app: 'app1', app_ver: 'v1', items: [], reason: null })
+    },
     getMappings: async () => structuredClone(fake.mappings),
   }
 })
@@ -114,6 +117,7 @@ beforeEach(() => {
   setActivePinia(createPinia())
   fake.read = annRead()
   fake.batches = []
+  fake.statusCalls = 0
   fake.answer = { app: 'app1', app_ver: 'v1', reason: null, items: [
     item('f-pc-1', 'unmatched', false),                   // 常色:不买了,接口不给标签
     item('f-pc-2', 'unmatched', false, 'unhandled'),      // 不买了,但会话说毛病还在(基准 node 对不上、认法变了):接口照给标签
@@ -127,7 +131,7 @@ beforeEach(() => {
 afterEach(() => { useFeedbackStore().$dispose() })
 
 describe('页签', () => {
-  it('feedback 页签只在 compare 有;离开 compare 时停在这页就退回 selection', async () => {
+  it('feedback 页签在 annotate、compare 下都有;离开 compare 时页签留在 feedback', async () => {
     const { view, ann } = await setup()
     const w = mount(AnnotationSidebar)
     const tabs = () => w.findAll('[role="tab"]').map(t => t.text())
@@ -137,21 +141,32 @@ describe('页签', () => {
     expect(w.find('[data-testid="annotation-page-feedback"] [data-testid="feedback-page"]').exists()).toBe(true)
     view.enterAnnotate()
     await nextTick()
-    expect(tabs()).toEqual(['selection', 'features', 'pattern'])
-    expect(ann.tab).toBe('selection')
+    expect(tabs()).toEqual(['selection', 'features', 'pattern', 'feedback'])
+    expect(ann.tab).toBe('feedback')
+    expect(w.find('[data-testid="feedback-page"]').exists()).toBe(true)
     w.unmount()
   })
 
-  it('侧栏重新挂上时也核一次(compare → app → annotate 时侧栏是重挂的)', async () => {
-    const { view, ann } = await setup()
-    ann.tab = 'feedback'
-    view.mode = 'app'
-    await nextTick()
-    view.enterAnnotate()
+  it('annotate 下不开股票也能看:翻到 feedback 页才去取状态,颜色档照出;点一行切进 compare 打开那只股票', async () => {
+    const ann = useAnnotationStore()
+    await ann.load()
+    ann.setCurrentPattern('p')
+    await useAppLinkStore().load()
+    const view = useViewStore()
+    const fb = useFeedbackStore()
+    await settle()
+    expect([view.mode, view.symbol]).toEqual(['annotate', null])
+    expect(fake.statusCalls).toBe(0)                       // 停在 selection 页:列表用不着,不去后端现算
     const w = mount(AnnotationSidebar)
-    await nextTick()
-    expect(ann.tab).toBe('selection')
-    expect(w.find('[data-testid="feedback-page"]').exists()).toBe(false)
+    await w.get('[data-testid="annotation-tab-feedback"]').trigger('click')
+    await settle()
+    expect(fake.statusCalls).toBe(1)
+    const rows = w.findAll('[data-testid="feedback-row"]')
+    expect(rows.map(r => [r.attributes('data-id'), r.attributes('data-tone')]))
+      .toEqual([['f-pc-3', 'red'], ['f-pc-2', 'unsure'], ['f-pc-7', 'fixed'], ['f-pc-5', 'unsure'], ['f-pc-1', 'fixed']])
+    await w.get('[data-testid="feedback-row"][data-id="f-pc-1"]').trigger('click')
+    expect([view.mode, view.symbol]).toEqual(['compare', 'BBB'])
+    expect(fb.selectedId).toBe('f-pc-1')
     w.unmount()
   })
 })

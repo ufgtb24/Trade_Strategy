@@ -88,8 +88,9 @@ function recordsSnapshot(): string {
 
 /** 浏览器存储的快照:localStorage、sessionStorage 的全部键值,以及 IndexedDB 的库名。 */
 async function browserStorageSnapshot(page: Page): Promise<string> {
+  // 刷新后回到上次那只(stores/lastView.ts)只记最后一只、每次覆盖,不是「看过」账本,不算在内
   return page.evaluate(async () => JSON.stringify({
-    local: Object.entries(localStorage).sort(),
+    local: Object.entries(localStorage).filter(([k]) => k !== 'path2_web_ui.last_view.v1').sort(),
     session: Object.entries(sessionStorage).sort(),
     idb: (await indexedDB.databases()).map(d => d.name).sort(),
   }))

@@ -29,7 +29,7 @@ import {
  * 覆盖:
  * 1. 反馈带三种颜色、会话标签(侧栏与悬停)、侧栏排序;以前存下的三种形状在记号悬停、侧栏组头里都不出 answer / dag;
  *    点记号只选中,按住 Enter 打开那条、自动重复不保存;
- *    annotate、app 模式下没有反馈带、工具与侧栏页,Shift+F 只在 compare 生效。截图 ①(三种状态连同 hits 行)。
+ *    annotate 下没有反馈带与工具、侧栏有 feedback 页,app 模式下三样都没有,Shift+F 只在 compare 生效。截图 ①(三种状态连同 hits 行)。
  * 2. 点 ▼、点琥珀格、点族、点记号都只选中、不弹面板;选中后按 Enter 或点显示栏的 feedback 按钮才弹:▼ / 琥珀格得
  *    point 面板,族的命中区得 family 范围、起点和基准 event 起止;存下的基准 event 起止与后端从同一族 hit 取出的
  *    逐段相同,选中它时牵出的 hit 与后端判法收进来的是同一批(后端那一头由 e2e/referenceOf.py 现算);焦点停在别处的按钮上时 Enter 照样开、不「点」那个按钮;
@@ -44,6 +44,8 @@ import {
  *    拖出有买点的范围,松手后面板还在、用一次熄灭;拖选中那条反馈竖带的边改起止:新范围里没有买点不改、提示
  *    no buy in range;有就直接存,以前存下的 family 反馈(带 dag)改成同编号的 range(去掉 family_start,不带 answer、dag)。
  * 4. 侧栏点行跳到 compare(竖线停在范围起点、选中那条);落在 compare 的链接;落不成时提示;行上 delete。
+ * 4b. annotate 下侧栏的 feedback 页:不进 compare 也取到状态,点行切进 compare 打开那只;刷新后回到 compare、那只股票、
+ *    feedback 页。
  * 5. 删样本:有只服务它的框时先问(yes / no / cancel),删除可撤最近一次。
  * 6. 长 note 与 node、记号上的字、卡片的 edit、选中的竖带:note 是多行文本区,长文字换行长高、面板不变宽,
  *    Shift+Enter 换行;记号够宽时写点出的 node 名、窄了不写;卡片的 edit 落过去后打开预填的面板(落点同上);
@@ -450,17 +452,17 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('反馈带三种颜色、会话标签、侧栏排序;annotate 与 app 下没有反馈;Shift+F 只在 compare 生效', async ({ page }, testInfo) => {
+  test('反馈带三种颜色、会话标签、侧栏排序;annotate 下只有侧栏 feedback 页、app 下没有反馈;Shift+F 只在 compare 生效', async ({ page }, testInfo) => {
     const { dates, F } = plan
     await routeTo(page, backend!)
     await page.goto(`/#symbol=${SYMBOL}&date=${plan.red}`)
     await waitChart(page, SYMBOL)
     await pickPattern(page, PATTERN)
 
-    // annotate:没有 feedback 工具、侧栏没有 feedback 页,Shift+F 不点亮
+    // annotate:没有 feedback 工具(侧栏有 feedback 页,列表不看开着哪只),Shift+F 不点亮
     await expect(page.getByTestId('tool-box')).toBeVisible()
     await expect(page.getByTestId('tool-feedback')).toHaveCount(0)
-    await expect(page.getByTestId('annotation-tab-feedback')).toHaveCount(0)
+    await expect(page.getByTestId('annotation-tab-feedback')).toHaveCount(1)
     await blur(page)
     await page.keyboard.press('Shift+F')
     await page.waitForTimeout(200)
@@ -1172,6 +1174,33 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(page.getByTestId('notice-undo')).toHaveAttribute('data-kind', 'feedback')
     await page.getByTestId('notice-undo-ok').click()
     await expect(page.getByTestId('notice-undo')).toHaveCount(0)
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  })
+
+  test('annotate 下侧栏 feedback 页:不进 compare 也取到状态,点行切进 compare;刷新后回到 compare、那只股票、feedback 页', async ({ page }) => {
+    await routeTo(page, backend!)
+    await page.goto('/#symbol=AAPL&date=2024-03-11')
+    await waitChart(page, 'AAPL')
+    await pickPattern(page, PATTERN)
+    await page.getByTestId('annotation-tab-feedback').click()
+    // plain 那条已被上一个测试删掉(点了 ok 放弃撤销),这里用 red 那条
+    const row = page.locator(`[data-testid="feedback-row"][data-id="${RED}"]`)
+    await expect(row).toBeVisible()
+    await expect.poll(async () => (await fbOf(page, 'statusById'))?.[RED]?.status, { timeout: 120_000 }).toBe('matched')
+    await expect(row).toHaveAttribute('data-tone', 'red')
+    expect(await view(page, 'mode')).toBe('annotate')
+    await row.click()
+    await waitChart(page, SYMBOL)
+    await expect.poll(() => view(page, 'mode')).toBe('compare')
+    await expect.poll(() => fbOf(page, 'selectedId')).toBe(RED)
+
+    // 刷新:回到 compare、CRNC、feedback 页(图窗、选中不记)
+    await page.reload()
+    await waitChart(page, SYMBOL)
+    await expect.poll(() => view(page, 'mode'), { timeout: 60_000 }).toBe('compare')
+    await expect(page.getByTestId('annotation-tab-feedback')).toHaveAttribute('aria-selected', 'true')
+    await expect(row).toBeVisible()
+    await expect(row).toHaveAttribute('data-tone', 'red')
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
 

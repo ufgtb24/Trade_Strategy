@@ -728,14 +728,15 @@ export const useViewStore = defineStore('view', () => {
   }
   /** 从扫描列表选股(点行、PageUp / PageDown):看这只股票的扫描结果,在前三档点的也进到 scan 档。
    *  锚-active 解耦:只切股、不动 activePatternId。打开时给定的图窗是别的股票的,一并清掉。
-   *  记作在扫描列表选过股:回前三档时带着这只。 */
-  function selectSymbol(s: string) {
+   *  记作在扫描列表选过股:回前三档时带着这只。picked = false 不记(刷新后回到上次停的那只,stores/lastView.ts:
+   *  那只当时不是在列表里选的)。 */
+  function selectSymbol(s: string, opts: { picked?: boolean } = {}) {
     noteScanEntry()
     mode.value = 'app'
     appSource.value = 'scan'
     symbol.value = s
     scanListSymbol.value = s
-    scanPicked.value = true
+    scanPicked.value = opts.picked ?? true
     viewWindow.value = null
     resetChartState()
     if (previewEnabled.value) void runPreview()

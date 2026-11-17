@@ -27,11 +27,10 @@ describe('ChartArea · annotate', () => {
     expect(w.findComponent({ name: 'DetailSidebar' }).exists()).toBe(false)
   })
 
-  it('右侧栏三页 selection / features / pattern,没有 json 页,annotate 下没有 feedback 页;点页签切页', async () => {
+  it('右侧栏四页 selection / features / pattern / feedback,没有 json 页,annotate 下也有 feedback 页;点页签切页', async () => {
     const w = mountIt()
     const tabs = w.findAll('[role="tab"]')
-    expect(tabs.map(t => t.text())).toEqual(['selection', 'features', 'pattern'])
-    expect(w.find('[data-testid="annotation-tab-feedback"]').exists()).toBe(false)
+    expect(tabs.map(t => t.text())).toEqual(['selection', 'features', 'pattern', 'feedback'])
     expect(w.find('[data-testid="annotation-page-selection"]').exists()).toBe(true)
     await w.get('[data-testid="annotation-tab-features"]').trigger('click')
     expect(w.find('[data-testid="annotation-page-features"]').exists()).toBe(true)

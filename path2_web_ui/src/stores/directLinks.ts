@@ -35,27 +35,27 @@ export type LinkProblem =
 
 type CompareLink = Extract<DirectLink, { kind: 'compare' }>
 
-/** 股票列表;拿不到为 null。 */
-async function symbolSet(): Promise<ReadonlySet<string> | null> {
+/** 股票列表;拿不到为 null。刷新后回到上次的图(stores/lastView.ts)也用它核代码。 */
+export async function symbolSet(): Promise<ReadonlySet<string> | null> {
   try { return new Set(await getSymbols()) } catch { return null }
+}
+
+/** 等标注读完(读成功或读失败都算完)。 */
+export function annotationsSettled(): Promise<void> {
+  const ann = useAnnotationStore()
+  const done = () => ann.status !== 'idle' && ann.status !== 'loading'
+  if (done()) return Promise.resolve()
+  return new Promise(resolve => {
+    const stop = watch(() => ann.status, () => {
+      if (!done()) return
+      stop()
+      resolve()
+    })
+  })
 }
 
 export const useDirectLinkStore = defineStore('directLinks', () => {
   const problem = ref<LinkProblem | null>(null)
-
-  /** 等标注读完(读成功或读失败都算完)。 */
-  function annotationsSettled(): Promise<void> {
-    const ann = useAnnotationStore()
-    const done = () => ann.status !== 'idle' && ann.status !== 'loading'
-    if (done()) return Promise.resolve()
-    return new Promise(resolve => {
-      const stop = watch(() => ann.status, () => {
-        if (!done()) return
-        stop()
-        resolve()
-      })
-    })
-  }
 
   /** 落在 compare 的链接:能落就落在 compare(返回 null),否则打开图落在 annotate 并返回原因(见模块说明)。 */
   async function openCompare(link: CompareLink): Promise<LinkProblem | null> {

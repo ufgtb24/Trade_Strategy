@@ -14,7 +14,7 @@
       <FocusedSamplePanel v-else-if="ann.tab === 'selection' && cmp.focusedSample" />
       <FeaturesPanel v-else-if="ann.tab === 'features' && ann.state" />
       <PatternPanel v-else-if="ann.tab === 'pattern' && ann.state" />
-      <FeedbackPage v-else-if="ann.tab === 'feedback' && view.comparing" />
+      <FeedbackPage v-else-if="ann.tab === 'feedback'" />
       <span v-else-if="!(ann.tab === 'selection' && view.comparing && view.selInfo)" class="empty">empty</span>
     </section>
   </aside>
@@ -22,13 +22,12 @@
 
 <script setup lang="ts">
 /**
- * annotate / compare 的右侧栏。三页:selection(选中的框或样本)、features(词表)、pattern(当前 pattern 总览;
- * 当前 pattern 是 unsorted 时是 unsorted 页);compare 下多一页 feedback(当前 pattern 的全部反馈,FeedbackPage)。
- * 页签由标注 store 管:在图上选中框或样本时自动翻到 selection;离开 compare 时停在 feedback 页就退回 selection
- * (侧栏挂上时也核一次:从 compare 切到 app 再回 annotate,侧栏是重新挂上的)。
+ * annotate / compare 的右侧栏。四页:selection(选中的框或样本)、features(词表)、pattern(当前 pattern 总览;
+ * 当前 pattern 是 unsorted 时是 unsorted 页)、feedback(当前 pattern 的全部反馈,FeedbackPage;列表跨股票、
+ * 不看开着哪只,所以 annotate 下也有,点一行再落到 compare)。
+ * 页签由标注 store 管:在图上选中框或样本时自动翻到 selection;刷新后停在上次那页(stores/lastView.ts)。
  * compare 下 selection 页什么都没选中时,显示进 compare 时默认聚焦的那个样本(FocusedSamplePanel,只读)。
  */
-import { computed, watch } from 'vue'
 import { useAnnotationStore, type SidebarTab } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
@@ -43,11 +42,7 @@ import SelectionCard from './SelectionCard.vue'
 const ann = useAnnotationStore()
 const cmp = useCompareStore()
 const view = useViewStore()
-const TABS = computed<SidebarTab[]>(() => (view.comparing
-  ? ['selection', 'features', 'pattern', 'feedback'] : ['selection', 'features', 'pattern']))
-watch(() => [view.comparing, ann.tab] as const, ([on, tab]) => {
-  if (!on && tab === 'feedback') ann.tab = 'selection'
-}, { immediate: true })
+const TABS: readonly SidebarTab[] = ['selection', 'features', 'pattern', 'feedback']
 </script>
 
 <style scoped>

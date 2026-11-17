@@ -17,6 +17,8 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useDirectLinkStore } from '../stores/directLinks'
 import { useAppLinkStore } from '../stores/appLink'
 import { useFeedbackStore } from '../stores/feedback'
+import { useLastViewStore } from '../stores/lastView'
+import { parseLink } from '../annotate/directLinks'
 import { onColumnKey } from './columnKeys'
 
 // 启动即加载 config,使 loadScanFile 能读到持久化的 last_selected_pattern
@@ -28,10 +30,15 @@ onMounted(() => { void useAppLinkStore().load() })
 // 反馈的状态(stores/feedback.ts):store 一建起来就接好重取的时机(进 compare、换 pattern、存删反馈后、app 重跑、
 // 窗口重新拿到焦点),不等图上或侧栏第一次用到它
 useFeedbackStore()
-// 直达链接(格式见 annotate/directLinks.ts):页面带着链接打开时跟一次,地址的 # 部分变了再跟
+// 直达链接(格式见 annotate/directLinks.ts):页面带着链接打开时跟一次,地址的 # 部分变了再跟。
+// 没带链接时回到上次看的地方(档、股票、侧栏页签,stores/lastView.ts);带着链接时链接优先,只从此开始记
 const _links = useDirectLinkStore()
+const _lastView = useLastViewStore()
 const _follow = () => { void _links.follow(location.hash) }
-onMounted(() => { _follow(); window.addEventListener('hashchange', _follow) })
+onMounted(() => {
+  if (parseLink(location.hash)) { _lastView.keep(); _follow() } else void _lastView.restore()
+  window.addEventListener('hashchange', _follow)
+})
 onBeforeUnmount(() => window.removeEventListener('hashchange', _follow))
 
 // Task 13 · beforeunload 双保险:探索态有未落盘/未固化的脏 WC 时提示确认。

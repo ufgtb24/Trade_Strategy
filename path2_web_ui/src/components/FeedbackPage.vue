@@ -59,7 +59,7 @@
 
 <script setup lang="ts">
 /**
- * 侧栏 feedback 页(spec 6.13,只在 compare 下有):当前 pattern 里用户自己挑的反馈(source = picked),跨股票,
+ * 侧栏 feedback 页(spec 6.13,annotate、compare 下都有,不看开着哪只股票):当前 pattern 里用户自己挑的反馈(source = picked),跨股票,
  * 取自标注(含还没存完的)。盲看标记状态接口不算,不列(以后盲看进这一页时按来源分组另列)。
  *
  * - 按 issue 分组(几处反馈共享的同一份内容:note 与点出的 node;不和谁共享的一处也是一组,结构相同):
@@ -75,7 +75,7 @@
  *   含 redefined:定义改过的那条 matched 了也不红,标签说明为什么不红;unmatched 而挂着标签的,是那一处
  *   不买了、但会话说原来的毛病还在;
  * - 页头:mapping 会话段有形状问题时一行 session ledger: <原因>(悬停写全);状态正在取时 loading;
- * - 点一行:在 compare 里打开那只股票,图窗包住那段日期,当前日竖线停在范围起点,选中那条(图上记号描黑粗边、
+ * - 点一行(annotate 下也一样,先切进 compare;当前 pattern 没有能用的 app 时只在 annotate 里打开那只股票):在 compare 里打开那只股票,图窗包住那段日期,当前日竖线停在范围起点,选中那条(图上记号描黑粗边、
  *   另有一条贯穿主副图的竖带;落点见 stores/landing.ts);行上 edit 同样落过去,落下后在那条记号旁打开作答面板
  *   并预填(等同在图上点了那条记号:面板的锚点要图表算,所以落下后向 stores/feedback.ts 提 requestEdit,
  *   由 KlineChart.vue 接下);行上 delete 只删这一处,同一个 issue 的别的处不动。
@@ -156,7 +156,9 @@ function edit(r: FeedbackRow): void {
 .fb-row.red { background: v-bind(RED_BG); border-color: v-bind(RED_BG); }
 .fb-row.fixed { background: v-bind(FIXED_BG); border-color: v-bind(FIXED_BG); }
 .fb-row.unsure { background: v-bind(UNSURE_BG); border-color: v-bind(UNSURE_BG); }
-.fb-row.on { outline: 2px solid var(--ink); outline-offset: -1px; }
+/* 选中的那一处:黑粗边,粗细同图上选中的反馈记号(render/feedbackStrip.ts 的 FEEDBACK_SELECTED_STROKE_W);
+   一半压在行里、一半在行外,不压字、不碰相邻的行 */
+.fb-row.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
 .fb-tag { padding: 0 4px; border: 1.5px solid v-bind(TAG_EDGE); border-radius: 3px; background: #fff; cursor: help; }
 .fb-node { padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; }
 </style>

@@ -1,11 +1,11 @@
 /**
- * 反馈(feedback,spec 6.13)在 compare 下的状态与作答面板。记录的读写走 stores/annotation.ts(saveFeedback /
+ * 反馈(feedback,spec 6.13)的状态与作答面板(面板只在 compare 下)。记录的读写走 stores/annotation.ts(saveFeedback /
  * deleteFeedback,标注的追加写法);取法与保存条件是 annotate/feedback.ts 的纯函数。
  *
  * 状态(statusById):当前 pattern 的全部反馈在当前 app 下是 matched / unmatched,连同会话写的原因标签
- * tag 与画不画朱红 red,都照后端 GET /feedback/status 给的(朱红与否只在后端判一次)。只在 compare 下去取;
- * 重取的时机:
- * - 进入 compare、换当前 pattern;
+ * tag 与画不画朱红 red,都照后端 GET /feedback/status 给的(朱红与否只在后端判一次)。用得着时才去取(wanted):
+ * compare 下(图上的记号要),或 annotate 下侧栏停在 feedback 页(列表要)。重取的时机:
+ * - 变成用得着(进入 compare、annotate 下翻到 feedback 页)、换当前 pattern;
  * - 反馈存进或删出标注文件之后(后端读结果里反馈的修改记录变了,等还没存完的动作都存完,ann.flushed());
  * - app 重跑之后(view.setLinkedRun 放进新的现算结果:换股票、换 app、切进 compare 都会重跑);
  * - 窗口重新拿到焦点(同 stores/appLink.ts 重读 mapping 的时机:会话改完 app 或会话账本,切回浏览器就生效)。
@@ -97,11 +97,13 @@ export const useFeedbackStore = defineStore('feedback', () => {
 
   // ── 状态 ──
 
+  /** 状态用不用得着:compare 下图上的记号要;annotate 下侧栏停在 feedback 页时列表要。别的时候不去后端现算。 */
+  const wanted = computed(() => view.comparing || (view.mode === 'annotate' && ann.tab === 'feedback'))
   let request = 0                                   // 只认最后一次取的结果
-  /** 取当前 pattern 全部反馈的状态;不在 compare 或没有当前 pattern 时什么都不做。 */
+  /** 取当前 pattern 全部反馈的状态;用不着(见 wanted)或没有当前 pattern 时什么都不做。 */
   async function refresh(): Promise<void> {
     const pattern = ann.currentPattern
-    if (!view.comparing || pattern === null) return
+    if (!wanted.value || pattern === null) return
     const mine = ++request
     loading.value = true
     try {
@@ -131,15 +133,15 @@ export const useFeedbackStore = defineStore('feedback', () => {
    *  不按当前 pattern 筛:换 pattern 由下面另一处触发,这里不跟着再取一次。 */
   const savedSig = computed(() => JSON.stringify(ann.server?.revs.feedback ?? {}))
 
-  watch(() => view.comparing, (on) => { if (on) requestRefresh() }, { immediate: true })
-  watch(() => ann.currentPattern, () => { if (view.comparing) requestRefresh() })
+  watch(wanted, (on) => { if (on) requestRefresh() }, { immediate: true })
+  watch(() => ann.currentPattern, () => { if (wanted.value) requestRefresh() })
   watch(() => view.linkedRun, (run) => { if (run && view.comparing) requestRefresh() })
   watch(savedSig, async () => {
-    if (!view.comparing) return
+    if (!wanted.value) return
     await ann.flushed()
     requestRefresh()
   })
-  function onFocus() { if (view.comparing) requestRefresh() }
+  function onFocus() { if (wanted.value) requestRefresh() }
   window.addEventListener('focus', onFocus)
   onScopeDispose(() => window.removeEventListener('focus', onFocus))
 
