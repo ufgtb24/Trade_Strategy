@@ -1,11 +1,13 @@
 {
  "code": {
-  "commit": "1b4cd24b9452582a2bf50f5e95ec818b033939ba",
+  "commit": "44aea71ff91071460708cd3c9a6d204e929e34a1",
   "tracked_changes": "",
-  "old_reference_blob": "7e2a1f52e27498ed83d9e17cd6d536208ed054a5",
-  "script_blob": "6d04f06a50fcb245cf9ced874da17d9d0d97507e"
+  "old_reference_blob": "72ef1445eda30fa884cfc266495e24e185e1884c",
+  "script_blob": "f7e12f4ff09ecb56169629ab6a44b55c2f3c8f56"
  },
  "app_ver": "32dd64edf923d266",
+ "view_dataset_dir": "datasets/pkls_until_20251231",
+ "data_fingerprint": "40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559",
  "rows": [
   {
    "symbol": "CAPR",
