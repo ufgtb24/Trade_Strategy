@@ -23,7 +23,9 @@ plan:核对前提,算出操作与它的哈希(ops_sha256)。前提:
   - 当前 mapping 声明的基准 node 仍是 step。
   plan.json 只记编号、股票、target、范围、base、要加的 reference、每条记录的哈希,不记 note 等标注原文。
 status:6 条在当前 new_step 下的状态——判法的原始四态与按天拆开的买点日(match.feedback_check,逐天判断取 mapping
-  会话段的 verdicts,同 /feedback/status),以及 GET /feedback/status 页面上显示的状态、朱红与否、原因标签。
+  会话段的 verdicts,同 /feedback/status)、存下的起止当前认不认得出(与当前某个基准 event 共用 K 线)、把范围换成
+  没有买点的一天再判的四态(只看同一次形状那一支:范围里不买了会怎样),以及 GET /feedback/status 页面上显示的
+  状态、朱红与否、原因标签。
   给 --expect-backfilled 时另核 6 条都带 reference;给 --expect-same-as F 时另核各条状态与 F(试写后的 status 输出)
   逐字相同。不过就以非 0 退出。
 write:重读标注、重算操作,哈希必须等于 --expect-ops-sha256(送审之后这 6 条被改过、base 变了,就不写);
@@ -57,6 +59,7 @@ OLD_APP_VER = "1afa716bc5248d4b"
 REFERENCE = "step"
 FIRST_DAY = "1900-01-01"      # 全历史区间的起点,同 /feedback/status
 LABEL_HORIZON = 20            # 区间终点后多带的交易日数,同 /feedback/status
+NO_BUY_DAY = "1900-01-02"     # 换范围再判时用的一天:任何 app 都不会在这天买,范围那一支判不出 matched
 # annotation-round 摘要判「内容改过」比的三样(path2_web/annotation/revision.py 的 _REWRITE_PARTS)
 REWRITE_PARTS = (lambda f: f.get("note"), lambda f: sorted(f.get("nodes") or []), lambda f: f.get("issue"))
 
@@ -205,9 +208,13 @@ def cmd_status(args) -> None:
         res, win, meta = run_app(mod, cfg, symbol, FIRST_DAY, TRAIN_END, params, LABEL_HORIZON)
         buys = app_buys(res, win, meta["end_node"], reference=m["reference"])
         raw, days = match.feedback_check(fb, buys, verdicts.get(fid))
+        spans = fb.get("reference", {}).get("spans") or []
         rows[fid] = {"symbol": symbol, "target": fb["target"], "range": [fb["start"], fb["end"]],
                      "has_reference": "reference" in fb, "raw": raw, "days": days,
                      "same_shape_hits": len(match.same_shape_hits(fb, buys)),
+                     "shape_recognized": any(a[0] <= b[1] and b[0] <= a[1] for a in buys.ref_spans for b in spans),
+                     "raw_without_range_buys": match.feedback_status(
+                         {**fb, "start": NO_BUY_DAY, "end": NO_BUY_DAY}, buys, verdicts.get(fid)),
                      "verdict": verdicts.get(fid)}
     with tempfile.TemporaryDirectory() as outputs:      # 扫描结果目录用不到,给个临时的,不碰 outputs/
         client = TestClient(create_app(config_override=cfg, outputs_root=outputs, use_thread_pool=True))
