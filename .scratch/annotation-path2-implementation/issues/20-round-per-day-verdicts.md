@@ -1,7 +1,8 @@
 # annotation-round 和改版报告接上逐天判断
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-17 parallel-tickets ticket-20 @ worktree impl/20-round-per-day-verdicts
 Blocked by: 19
 
 ## Purpose
