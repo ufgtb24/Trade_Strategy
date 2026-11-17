@@ -957,7 +957,7 @@ def test_as_of_with_gap_replays_only_batches_up_to_the_cut(tmp_path):
     assert store.read_annotations(pc, as_of={"pc": 1, "upc": 3})["state"] == full["state"]
 
 
-# 三种 target 的旧记录(补存之前写下的,不带 reference):整族(票 18 补存之前的 4 条)、一天、一段(票 22 补存的 6 条)
+# 三种 target 的旧记录(补存之前写下的,不带 reference):整族、一天、一段
 _OLD_SHAPES = {
     "family": lambda oid, **kw: _family(oid, **kw),
     "point": lambda oid, **kw: _plain(oid, "2024-03-08", **kw),

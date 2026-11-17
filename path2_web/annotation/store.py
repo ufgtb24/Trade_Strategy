@@ -532,14 +532,14 @@ def _batch_reasons(r: _Replay, ops: list[dict], machine: str) -> list[dict]:
             out.append(_reason("bad_new_id", f"第 {i} 条: 新建的 {oid} 不带本机机器名 {machine}", op=i))
     after = {**r.values, **{(op["kind"], op["id"]): op["value"] for op in ops}}
     fb_touched = {op["id"] for op in ops if op["kind"] == "feedback"}
-    return out + _reference_kept(r, ops) + _causality(after, touched={(op["kind"], op["id"]) for op in ops}) \
+    return out + _reference_save_rules(r, ops) + _causality(after, touched={(op["kind"], op["id"]) for op in ops}) \
         + _issue_diverged(after, fb_touched) + _blind_changes(r.blind, after, touched=fb_touched)
 
 
 _RANGE_KEYS = ("start", "end", "target")     # 这三样有一样变了,就是改了起止(拖竖带的边)
 
 
-def _reference_kept(r: _Replay, ops: list[dict]) -> list[dict]:
+def _reference_save_rules(r: _Replay, ops: list[dict]) -> list[dict]:
     """反馈(picked)的 reference 三条保存规则(模块说明「反馈」):新建(编号从没出现过)的必须带;起止没变的修改,
     原来带着的必须原样带着、原来没有的照样存得进;改了起止的必须带(页面按当前版重取)。删掉之后的写回不查。"""
     out = []
