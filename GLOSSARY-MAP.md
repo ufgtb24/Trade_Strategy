@@ -29,6 +29,7 @@
 3. **组合名 = 修饰词 + 概念。** 阶段修饰词取那一行动作的过去分词；其余修饰词只能取这一格允许的状态词（在该格词条里列出，如 sample 允许 positive / negative、matched / unmatched，event 允许 detected / qualified）。个数不限，顺序固定：越是东西自身、越早定下的属性越靠近名词，即「比较结果 + 判断 + 阶段 + 概念」，如 unmatched positive annotated pattern。短词算作已展开的组合：positive sample = positive annotated pattern。
 4. **短词**：要进界面固定文字、数据字段，或在讨论中反复使用的组合，起短词；短词和组合名并存（node / where 与 mapped feature 指同一格）。讨论中遇到还没命名的格子，可直接用组合名，用到第二次就起短词、进词表。
 5. **词条定义**：第一行写组合名，再写一句英文定语从句，写明动作的主体和条件（如 unmatched sample = unmatched annotated pattern; a sample that no hit matches）；之后用中文补充条件、容差和容易误读的地方。
+6. **词表跟界面走。** 界面上看得到的东西（固定文字、状态值、悬停里的键），词条用界面上的那个词，会话据此从对话找到页面、数据和代码里的同一样东西。界面上没有的概念，先试着用界面上的词说清（如「note 按哪个 node 读」），说不清才另起词条；出局、暂时利空这类判断上的概念照旧收。
 
 ## 不在本 map 内
 

@@ -491,7 +491,8 @@ def _unjudged_block(link, fb: Mapping, buys: AppBuys, verdict: Optional[Mapping]
     shape = reference is not None and reference in (fb.get("nodes") or ())
     if shape:
         lines.append(f"  - 这条点在基准 node `{reference}` 上（这一次形状以它为准）")
-    literal = ("（待填：这天带不带着这个毛病；说的是形状本身的，写「按字面读，同一次形状上哪天都带着」）" if shape
+    literal = ("（待填：这天带不带着这个毛病；说的是形状本身、没明说这样就算这次失败的，按暂时利空写「读不出，要你看图定」，"
+               "可摆事实，不写「同一次形状上哪天都带着」）" if shape
                else "（待填：这天带不带着这个毛病）")
     for d, n in days:
         cond_cell = "译出的条件这天：（待填：过没过）；" if mine else ""

@@ -362,7 +362,7 @@ def test_unjudged_material_same_days_as_the_judge(env):
     block = "\n".join(parts["unjudged"])
     assert "（f-pc-1）：还没评 3 天" in block
     assert "  - 这条点在基准 node `bo` 上（这一次形状以它为准）" in block
-    assert block.count("说的是形状本身的，写「按字面读，同一次形状上哪天都带着」") == 3     # 只在 f-pc-1 的三天
+    assert block.count("说的是形状本身、没明说这样就算这次失败的，按暂时利空写「读不出，要你看图定」") == 3     # 只在 f-pc-1 的三天
     assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（待填：挡没挡）" in block    # f-pc-2
     assert block.count("译出的条件这天：（待填：过没过）") == 1
     assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 2          # f-pc-1(pending)、f-pc-3(declined)

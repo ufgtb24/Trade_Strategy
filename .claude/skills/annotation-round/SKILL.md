@@ -212,7 +212,7 @@ uv run python -c "from path2_web.annotation.revision import revision_report; pri
 |---|---|
 | 1 | 定格命令带上 `no_app=True`：`start_round('<P>', '<R>', no_app=True)`（没有 app 可跑，round 文件里没有买点）。它是你对「真的还没有 app」的一次确认，不是遇到报错就加上的开关：只有第 0 步逐条对下来、停在「还没有 app」那一条时才传。打印的快照先留着，它也存在 `<R>` 里；没有 `mapping.yaml` 可比，不做 `diff`。这时「快照已写进会话段」是 False，属正常 |
 | 2 | 摘要只有定义、样本；没有 issue、没有状态。逐张样本、逐个框看 K 线，认清每个特征在图上是什么：`look.py` 的 app 那一格写 `-`，不跑 app、只出 K 线——`uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --before 30` |
-| 3、4 | 清单只有「照标注怎么做」的条目；只问方向题（两种读法会做出不同的 app 时），不问拓扑、选型、门槛。出局核对只核对你拟写的条件：默认写成能回来的，拟写成回不来的要对上用户明说的那一条，拿不准就问 |
+| 3、4 | 清单只有「照标注怎么做」的条目；只问方向题（定义或框有两种理解、会做出不同的 app 时），不问拓扑、选型、门槛。出局核对只核对你拟写的条件：默认写成能回来的，拟写成回不来的要对上用户明说的那一条，拿不准就问 |
 | 5 | 新建 `path2_apps/<app>/`（app 名自己起：英文短标签，它会直接显示在页面上）、它的测试和 `mapping.yaml`（必有 `reference`，见 checklist.md「一条反馈怎样才算改好」），并把第 1 步的快照写进会话段（之后「快照已写进会话段」应为 True） |
 | 7 | 同一条命令：没有旧版可比，报告只列第一版 app 下各样本的结论；补的那一段、invalidation 一节照写 |
 | 8 | 没有反馈可挂标签；`conditions` 可以为空；报告照样在这一步末尾存下 |

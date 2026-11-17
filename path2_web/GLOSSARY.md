@@ -77,7 +77,7 @@ _Avoid_: 不是 —— 分不出是 `off_pattern` 还是 `neg`。
 
 **feedback / 反馈**：
 = a note the user writes on the app's buy points within a date range, optionally pinned to nodes, while the whole chart is visible.
-用户在图上对 app 已经买了的地方挑刺：选一个买点、一族（hits 行里起点相同、并成一串的那些 hit）或拖一段日期，写一句 note 说这里买有什么不对（必写），可以再点出问题落在哪几个 node 上（可多选；一个都不点，表示不在某一个 node 上或说不清）。只从股票本身说问题：是 app 认得比定义松，还是定义里缺这一条，由会话对照用户的定义判断，用户不用分。只挑刺，不评 `pos`；漏检照旧放正样本。和盲看作答共用一种记录，来源记 `picked`；作答时看得见后续走势，所以不进任何比例，只给会话当线索、给每次改版当核对：反馈的那段日期里 app 还有买点，就显示朱红；同一次形状（按基准 node 认）上用户没标的日子还在买，按用户逐天说的定：还算的朱红，还没评的浅黄「还没评」，不算的不计；都没有就是浅蓝「改好了」。没反馈的买点不是认可，只是还没评。一条 feedback 是一处（某只股票的一段日期）；几处 feedback 可以指向同一个 issue。
+用户在图上对 app 已经买了的地方挑刺：选一个买点、一族（hits 行里起点相同、并成一串的那些 hit）或拖一段日期，写一句 note 说这里买有什么不对（必写），可以再点出问题落在哪几个 node 上（可多选；一个都不点，表示不在某一个 node 上或说不清）。只从股票本身说问题：是 app 认得比定义松，还是定义里缺这一条，由会话对照用户的定义判断，用户不用分。只挑刺，不评 `pos`；漏检照旧放正样本。和盲看作答共用一种记录，来源记 `picked`；作答时看得见后续走势，所以不进任何比例，只给会话当线索、给每次改版当核对：反馈的那段日期里 app 还有买点，就显示朱红；同一次形状（按基准 node 认）上用户没标的日子还在买，按用户逐天说的定：`upheld`（还算）的朱红，还没下判断的浅黄、状态 `unjudged`（还没评），`cleared`（不算）的不计；都没有就是浅蓝、状态 `unmatched`（改好了）。没反馈的买点不是认可，只是还没评。一条 feedback 是一处（某只股票的一段日期）；几处 feedback 可以指向同一个 issue。
 _Avoid_: review —— 已是复核的名字；pos 反馈 —— 反馈没有 `pos`，该买的日子放正样本；neg 反馈、off_pattern 反馈 —— 反馈不分这两种，它们是盲看作答的取值。
 
 **基准 event 起止 / 基准 event 的起止**：
@@ -89,6 +89,10 @@ _Avoid_: 形状起止 —— 「形状」没有定义，会读成整个 hit 从�
 = the note and nodes that one or more feedback share.
 用户对 app 挑出的一个毛病：一句 note，加上点出的 node（可以没有）。可以标在好几处（不同股票、不同日期范围），各处是各自的 feedback，共享同一份内容。改内容时，各处一起改（把同一个 issue 说得更准），或只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按 issue 分组，组头写标了几处、其中几处 app 还在买；会话每轮按 issue 给处理建议。只标了一处的也是一个 issue。
 _Avoid_: 理由 —— 理由只是 issue 里的 note，issue 还包括点出的 node；原因 —— 已是会话原因标签的说法（那一处为什么还红着）。
+
+**upheld、cleared、unjudged / 还算、不算、还没评**：
+= a buy day of a feedback that the user said still counts against it (upheld), no longer counts (cleared), or that is bought on the same shape and the user has not judged yet (unjudged).
+反馈悬停里按天列出的三组买点日（另一组 `in_range` 是标的范围里在买的），`unjudged` 也是页面上反馈的状态（浅黄）；skill 和 spec 里把用户说的 `upheld`、`cleared` 合称逐天判断。只认用户亲口说的：逐天题里他选的，或两轮之间他在对话里直接说的。会话不凭自己译出的条件替他判 `cleared`，也不凭「说的是形状本身」替他判 `upheld`；他选 note 按哪个 node、哪个量来读，不等于对哪一天下了判断。说形状本身的毛病（如阶跃放量不够）、又没明说这样就算这次失败的，按 setback 理解（`path2/GLOSSARY.md`），之后的日子带不带着由他看图定。记下后不随 app 换版失效；只决定反馈的颜色和改版报告，不进 app 的条件、门槛，也不当正样本。
 
 **review / 复核**：
 = the `next` value shown while an app that passed the final check is in provisional use and waits for enough new data to be checked again.

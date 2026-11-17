@@ -250,3 +250,4 @@ Claimed: 2026-11-17 annotation-path2 分支，会话 session_01XubwzL2NLqkzj2CvW
   - 「上方有前高」改判阶跃本身：会话账本记 `pending`，定义已经用户同意写入；
   - 「反馈点了 node 的，译出的条件判那个 node；要换对象先问」：用户要求定成规矩，已写进 annotation-round 的 `references/writing-app.md` 第 3 节第 4 条，以及 `references/checklist.md` 第二段。
 - 2026-11-17 用户批准 Answer（选「批准，发票」）。已同步：spec 1.11、1.13、6.13（记录字段、改起止、配色、状态判法、侧栏、会话账本、检查）、第 7 节 V17-1、第 10 节；地图；项目 CLAUDE.md 边界红线；`path2_web/GLOSSARY.md` feedback 词条；实施票 19～22。spec 上另一会话的未提交改动未动。
+- 2026-11-17（批准后）用户纠正：结论 3「点在形状本身上的，按字面读同一次形状上哪天都带着」与结论 11「QBTS 05-08、05-09 记还算」不成立——用户只选了读法，没对这两天表态；形状本身的毛病没明说出局也按暂时利空（`path2/GLOSSARY.md` setback），之后的日子带不带着由用户看图定。用户说这两天不算，账本已改。生效的规矩以 spec 1.11、6.13 与 annotation-round 的 checklist.md「还没评的日子」为准，本票正文保留当时的样子。
