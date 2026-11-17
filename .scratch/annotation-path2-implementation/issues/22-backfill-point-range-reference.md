@@ -1,7 +1,7 @@
 # 已有 6 条一天、一段的反馈补存当时那次形状
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-11-17 parallel-tickets ticket-22 @ worktree impl/22-backfill-point-range-reference
 Blocked by: 21
 
@@ -55,6 +55,81 @@ Blocked by: 21
 
 - V17-1（spec 第 7 节；决策票 17「实施阶段要验证的」）：本票只提供输入——6 条在当前 new_step 下的状态。V17-1 由 new_step 第 3 轮的会话在实施票 19～22 全部做完、补存写入之后收口，本票不收口；「补存后眼下只有 CAPR 一条出现浅黄」是 V17-1 要核的一句，不是本票的通过线。
 - V16-1：不收口，仍由 new_step 第 3 轮的会话收口。
+
+## 完成记录
+
+- **合回**：`6ccf0d9`（`--no-ff` 合回 annotation-path2）；票分支最后一次提交 `11c429a`，合回后的树与它相同（`git diff --quiet 11c429a HEAD`）。
+  - 人审所审版本：票分支 `331260f`（[Q04](../questions/Q04-backfill-point-range-review.md)，操作哈希 `128277b3e5baa5fb65c4221f025e05d1b6fabf59e4b022d99ada1c704583dcb5`，写入脚本 blob `6a0c04398b19b581935a2cf65a72355bac1151a8`）。
+  - 真写就在这一版上跑：`write/write_result.json` 记的提交、脚本 blob 与送审相同，已跟踪文件无改动；写前重算的操作哈希与送审相同。
+  - 之后只加了写入证据，并合入调度分支（只有票与问题文件），结果没有实质变化。
+- **旧版提交与 app_ver**：`739a2cf`，即票 18 找出、核过的同一个提交。开工时在那一版上按 `path2_web/app_version.py` 重算 new_step 的 `app_ver`，是 `1afa716bc5248d4b`，与 6 条反馈记的相同（`old_reference.json` 也记了）。
+- **怎么算的**（`evidence/22/old_reference.py`，blob `72ef1445…` → `old_reference.json`）：
+  - 临时 `git worktree add --detach` 检出 `739a2cf`，只软链 `datasets`，没建标注目录软链，自己 `uv sync`。
+  - 用那一版自己的 `run_app` 跑 6 只股票：全历史到 TRAIN_END（2025-12-31）、label_horizon 20、`load_params()`。行情读训练段副本 `datasets/pkls_until_20251231`，指纹 `40508e77…`，与票 18 相同。
+  - 在买的 hit：买点日落在反馈 [start, end] 里的全部 hit，不论哪一族（同前端 `hitsBuyingIn` 与 `e2e/referenceOf.py` 的 `range_spans`）。
+  - 基准 event：hit 绑定的事件及其直接子段里 node 是 `step` 的。起止去重、按起止排序、不合并（同前端 `referenceSpansIn`）。
+- **取法核对**（`check_extraction.py` → `check_extraction.json`）：旧版没有 `app_buys`，取法是照抄的。把同一份取法放到当前代码上跑，与当前 `app_buys` 比 6 只股票上全部 109 个在买的 hit，逐个比买点日与阶跃起止，全等。票 21 已逐例核过 `app_buys` 与前端同口径。
+- **写入的内容**（6 条在旧版里都确有买点：4 条一天的当天就是买点日；KULR 那段 7 个买点日，INDO 18 个）：
+
+  | 股票 | 反馈 | 类型与日期 | 补存的 `reference.spans`（node `step`） |
+  |---|---|---|---|
+  | CAPR | f-pc-104 | 一天 2025-12-05 | 2025-12-03～12-03 |
+  | IZM | f-pc-101 | 一天 2024-04-16 | 2024-04-08～04-09；2024-04-08～04-10 |
+  | IXHL | f-pc-94 | 一天 2025-07-25 | 2025-07-18～07-21 |
+  | TNXP | f-pc-93 | 一天 2024-12-30 | 2024-12-19～12-19 |
+  | KULR | f-pc-89 | 一段 2024-04-12～05-20 | 2024-04-02～04-02 |
+  | INDO | f-pc-72 | 一段 2022-03-08～05-03 | 2022-03-02～03-04；2022-03-02～03-07 |
+
+  - IZM、INDO 是同一次阶跃的两个前缀：起点相同、终点不同，同票 18 的 LUMN，不是两次形状。
+- **写入**（Q04 获批后，一次）：
+  - 用 `evidence/22/backfill_reference.py write --approved Q04`，只经 `append_batch`。
+  - 新批次文件 `pc-20261117T140630.597Z-305.json`，sha256 `4d15fd54d2f34507dc8a21378b0de8a1b723ee519c53d57271c07c5ff116551c`。
+  - 每条操作的 value 是这条反馈当时的整条记录加 `reference`；base 取它当时的最后一次修改。
+- **写后机器核对**（`evidence/22/write/write_result.json`，11 项全过）：
+  - 已有的 304 个文件，大小与 sha256 一个没变，只多了这一个（`before_files.json` / `after_files.json`）。
+  - 经 `read_annotations` 重放：去掉这 6 条的 `reference` 后，整份状态与写前逐字相同；6 条的 `reference` 与计划相同。
+  - 冲突、未同步、越界、不合格文件名四份列表与写前相同；数据指纹一致性不变。
+  - 6 条的 note、点出的 node、issue 不变。核对直接用 `path2_web/annotation/revision.py` 的 `_REWRITE_PARTS`，annotation-round 摘要判「内容改过」只比这三样；`path2_web/annotation/changes.py` 不比反馈。所以下一轮摘要不会把这 6 条列成「内容改过」。
+- **6 条在当前 new_step 下的状态**（`app_ver` `32dd64edf923d266`，交 V17-1；`write/status_after.json`，与试写后的 `dry-run/status_after.json` 逐条相同；用户开着的页面后端 8001 写前写后各只读查了一次 `/feedback/status`，与此一致，见 `write/live_backend_status_before.json`、`_after.json`）：
+
+  | 反馈 | 写前（页面） | 写后（判法原始态 / 页面） | 存下的阶跃这一版认不认得出 | 范围里不买了会是 |
+  |---|---|---|---|---|
+  | CAPR f-pc-104 | `unmatched` 常色 | `unjudged` / 浅黄：12-05 不买了，同一次阶跃上 12-10、12-15、12-17、12-18、12-19、12-22、12-24、12-26、12-29、12-31 共 10 天在买、没评过 | 认得出 | `unjudged` |
+  | IZM f-pc-101 | `unmatched` | `unmatched` / 常色（app 在 IZM 一天都不买） | 认得出 | `unmatched` |
+  | IXHL f-pc-94 | `unmatched` | `unmatched` / 常色 | 认得出 | `unmatched` |
+  | TNXP f-pc-93 | `matched` 朱红 | `matched` / 朱红（12-30 还在买） | 认不出：这一版 12-30 那次用的阶跃是 12-12～12-17 | `lost` |
+  | KULR f-pc-89 | `matched` 朱红 | `matched` / 朱红（范围里 5 天在买） | 认得出，但范围里在买的那几次用的是另一次阶跃（03-20～03-26） | `unmatched` |
+  | INDO f-pc-72 | `matched` 朱红 | `matched` / 朱红（范围里 18 天在买；同一次阶跃上的买点日都在范围里） | 认得出 | `unjudged` |
+
+  - 6 条里只有 CAPR 出现浅黄，与决策票 17「拦什么、放什么」表 CAPR 那行一致。「补存后眼下只有 CAPR 一条出现浅黄」说的是全部 10 条，由 V17-1 收口，本票不收口。
+  - 6 条都没有会话账本的逐天判断（`verdicts`），三条朱红都挂着会话的 `unhandled` 原因标签。
+- **试写**：真写前，在标注目录的字节拷贝（scratchpad）上走过同一套 status / plan / write / status。驱动脚本是 `dry_run.sh`，产物在 `dry-run/`。拷贝用完已删。审查修过后重做过一次，操作哈希不变。
+- **独立审查**（`evidence/22/review-standards.md`、`review-spec.md`，审的是 `e4b6663`）：
+  - 改了（`8c8acd7`～`331260f`）：
+    - 旧版结果记脚本 blob；
+    - 取法核对记行情指纹；
+    - 「内容改过」直接用 `revision._REWRITE_PARTS`，判共用 K 线直接用 `match._overlaps`，不再各抄一份；
+    - 改名（`old_row`、拆开 `fb_before[i][1]`）；
+    - 试写驱动脚本入证据；
+    - `pytest.txt` 写明产品代码未改的核验命令与跑测试的提交；
+    - 代码身份不把脚本自己的输出目录算作改动；
+    - 旧版临时 worktree 已删。
+  - 没改：
+    - 三份脚本各写一份记代码身份、写 JSON 的小段：旧版脚本要在旧版代码里单独跑，不能 import 本票脚本；同票 18。
+    - 键名 `worktree_dirty`（旧版 worktree 的状态）与 `tracked_changes`（本票 worktree）分开：说的是两个不同的检出。
+    - Spec 轴（c）「停下报告，不写这一条」与脚本「任一条不过整批不写」：比 spec 严，与票面「核不过就停下报告、不写」一致；6 条都过了前提核对，没有触发。
+- **测试**：本票不改产品代码（`git diff --quiet 70e0a7b HEAD -- . ':!.scratch'` 退出码 0）。存储、判法、改版报告三份测试 248 过：审查修后在 `29b3b32` 上跑过（`evidence/22/pytest.txt`），合入调度分支后在 `11c429a` 上重跑，仍 248 过。
+- **改了的共享机制与先前结论**：
+  - 没改代码。
+  - 共享数据：主目录 `annotations/` 多了上面那一个批次文件（304 → 305）。这 6 条从此带 `reference`。页面上 CAPR 这条从常色变成浅黄「还没评」，其余 5 条显示不变。
+  - 未开始的票：12（两台机器的环境准备）核过，条文没有变假。
+- **临时 worktree**：旧版 worktree（`Trade_Strategy-22-old-739a2cf`）已删：先删 `datasets` 软链，再 `git worktree remove --force`。主目录一直在 annotation-path2、工作区没动，没用 `git stash`。
+- **共享位置与产物**：标注目录只经本票的那一次写入改动（只多一个文件）。试写拷贝在 scratchpad、已删。引用的文件都已入库；`git status --porcelain --ignored` 只剩 `__pycache__`、`.venv` 与两个软链。
+- **要转告用户的一条**：写入时页面后端开着（8001 端口），标注目录只多了一个文件、序号接在 304 后面，说明写入那一刻页面没有并发保存。若页面没刷新、还拿着写入前的这 6 条去改：改 note 或点出的 node，保存会被拒（存储不许去掉已写下的 `reference`），刷新后再改就行；拖边改起止存得进，但会记一条冲突。
+- **验证责任**：
+  - V17-1 不收口：本票交上面 6 条的状态，由 new_step 第 3 轮的会话在实施票 19～22 都做完、补存写入之后收口。
+  - V16-1 不收口。
+- **没有新的「未安排人审」**：本票没定只有用户判得了的值。TNXP 将来范围里不买了会记 `lost`，这个读法是票 21 那一行「未安排人审」，Q04 已向用户说明。
 
 ## Comments
 
