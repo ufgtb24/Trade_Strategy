@@ -50,3 +50,4 @@ e2e/subchart-tooltip-crosshair.spec.ts:189:3 › S3 overlay 贯穿 › hover cha
 e2e/subchart-tooltip-crosshair.spec.ts:206:3 › S3 overlay 贯穿 › 鼠标移出图 → overlay 消失
 e2e/subchart-tooltip-crosshair.spec.ts:62:3 › S1 sub-outer 不再溢出 + tooltip 挂 body › hover 副图 marker → subOuter scrollHeight ≡ clientHeight + tooltip parent = body
 e2e/subchart-tooltip-crosshair.spec.ts:92:3 › S1 sub-outer 不再溢出 + tooltip 挂 body › zoom in 后 hover 副图 marker → tooltip flip 到 marker 上方,完全在 viewport 内
+# e2e 测的是 e28be3b(审查修复后);之后合入票 20(只改 revision.py、annotation-round 的 skill 文字与它们的测试,页面与 e2e 走不到)、改了一个后端单测,e2e 没有再跑。

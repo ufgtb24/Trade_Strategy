@@ -6,3 +6,5 @@
 # 合入调度分支(票 20 合回后,b342fc5)之后:提交 83b2d7b,同一跑法
 787 passed, 2 skipped, 5 deselected, 4 warnings in 13.24s
 # 票 20 只改了 revision.py、annotation-round 的 skill 文字与测试,页面和 e2e 走不到它们(path2_web 的接口不引 revision),e2e 不重跑
+# 最终(提交 bcf294e,合入票 20 并把旧形状读写测试改成真正没存起止的记录之后):
+787 passed, 2 skipped, 5 deselected, 4 warnings in 13.18s
