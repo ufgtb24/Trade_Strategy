@@ -83,6 +83,9 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setattr(revision, "app_buys",
                         lambda res, win, end_node, reference=None: replace(app.buys[res], reference=reference))
     monkeypatch.setattr(revision, "app_ver", lambda mod: app.ver)
+    # 这里的一天、一段反馈照补存之前的旧记录写(不带基准 event 起止,只按范围判):保存时不查「新建必带」等
+    # reference 的保存规则(它们的测试在 test_annotation_store.py),带了的照常查形状
+    monkeypatch.setattr(store, "_reference_kept", lambda r, ops: [])
 
     def write_mapping(pattern="p", session=None, notes=None, reference="bo"):
         doc = {"pattern": pattern, "features": {"w-pc-1": "bo"}}

@@ -72,12 +72,17 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 - pattern 是标注里的 pattern 名;app_id 是 app 模块名;app_ver 是记录时 app 的版本指纹,只记出处,本模块不解释;
 - target:point(一天,start == end)/ family(一族 hit,另存这一族的起点 family_start ≤ start)/
   range(拖出来的一段);只有 family 带 family_start;
-- reference(只许 family 带):{node, spans},node 是写反馈时 mapping 声明的基准 node(非空字符串),spans 是这一族
-  各 hit 的基准 event 起止 [[start, end], …](非空;每段 start ≤ end ≤ 训练段末日)。起止由页面算,本模块只查形状。
-  判状态时拿当前 app 的基准 event 和它比有没有共用 K 线(path2_web/annotation/match.py)。保存时另有两条要看
-  现有标注才查得了(只在保存时查,读文件时不查——旧的整族反馈没有它,读文件要照样读得出):编号从没出现过的
-  (新建的)整族反馈必须带;原来带着它的整族反馈,改完仍是整族的,必须原样带着(之后改 note、nodes、issue
-  不按当前版 app 重算,平移才认得出来)。原来没有的,改的时候照样存得进,也可以补上;
+- reference(三种 target 都可以带,只有 picked 能带):{node, spans},node 是写反馈时 mapping 声明的基准 node
+  (非空字符串),spans 是写反馈时当天、这段日期或这一族在买的各 hit 的基准 event 起止 [[start, end], …](非空;
+  每段 start ≤ end ≤ 训练段末日)。起止由页面算,本模块只查形状。判状态时拿当前 app 的基准 event 和它比有没有
+  共用 K 线(path2_web/annotation/match.py)。保存时另有三条要看现有标注才查得了(只在保存时查,读文件时不查——
+  旧的反馈没有它,读文件要照样读得出),只管 picked:
+  · 编号从没出现过的(新建的)必须带;
+  · 改一条已有的、start、end、target 都没变(改 note、nodes、issue):原来带着的必须原样带着(不按当前版 app
+    重算,挪了位置才认得出来);原来没有的照样存得进,也可以补上(补存走这条路);
+  · 改了 start、end 或 target(拖竖带的边改起止,页面按当前这一版重取新范围里在买的 hit 的起止,旧值丢弃):
+    必须带。
+  删掉之后再写回同一个编号(撤销删除)不算修改,只查形状;
 - source:picked(用户自己挑的,反馈恒为它)或盲看标记的来源 random / added / removed / tuned_added /
   tuned_removed(盲看标记和反馈共用这个 kind,现在只为「创建后不可改」能测);
 - 反馈(picked)的内容是 note 加 nodes:note 是用户写的一句(这里买有什么不对),必须非空;nodes(node_id 数组,
@@ -101,7 +106,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 一批操作整体通过才写文件,否则一条也不写,BatchRejected.reasons 列出全部原因(code、message,以及涉及的
 op 序号或样本、框编号):
 - bad_op:形状不对。每种对象的必填键、可选键、取值类型;日期必须是真实日期且不晚于训练段末日 TRAIN_END;
-  反馈的取值规则(上一节,含 reference 的两条保存规则);删除或基于一个从没出现过的对象;
+  反馈的取值规则(上一节,含 reference 的三条保存规则);删除或基于一个从没出现过的对象;
 - duplicate_op:一批里同一个对象出现了两次(多次修改要合成最后的值再送,否则后一条会和前一条记成冲突);
 - bad_new_id:没出现过的词、框、样本、反馈编号不带本机机器名;
 - id_taken:出现过的(含已删的)词、框、样本、反馈编号被当成新建(base 为 null)再用;
@@ -531,24 +536,33 @@ def _batch_reasons(r: _Replay, ops: list[dict], machine: str) -> list[dict]:
         + _issue_diverged(after, fb_touched) + _blind_changes(r.blind, after, touched=fb_touched)
 
 
+_RANGE_KEYS = ("start", "end", "target")     # 这三样有一样变了,就是改了起止(拖竖带的边)
+
+
 def _reference_kept(r: _Replay, ops: list[dict]) -> list[dict]:
-    """整族反馈的 reference 两条保存规则(模块说明「反馈」):新建(编号从没出现过)的必须带;原来带着的、改完仍是
-    整族的,必须原样带着。原来没有的照样存得进。"""
+    """反馈(picked)的 reference 三条保存规则(模块说明「反馈」):新建(编号从没出现过)的必须带;起止没变的修改,
+    原来带着的必须原样带着、原来没有的照样存得进;改了起止的必须带(页面按当前版重取)。删掉之后的写回不查。"""
     out = []
     for i, op in enumerate(ops):
         v = op["value"]
-        if op["kind"] != "feedback" or not isinstance(v, dict) or v.get("target") != "family":
+        if op["kind"] != "feedback" or not isinstance(v, dict) or v.get("source") != "picked":
             continue
         key = ("feedback", op["id"])
         if key not in r.values:
             if "reference" not in v:
-                out.append(_reason("bad_op", f"第 {i} 条: 新建的整族反馈 {op['id']} 必须带 reference"
-                                             "(这一族基准 event 的起止)", op=i))
+                out.append(_reason("bad_op", f"第 {i} 条: 新建的反馈 {op['id']} 必须带 reference(当天、这段日期或"
+                                             "这一族在买的 hit 的基准 event 起止)", op=i))
             continue
         old = r.values[key]
-        if isinstance(old, dict) and "reference" in old and v.get("reference") != old["reference"]:
-            out.append(_reason("bad_op", f"第 {i} 条: 整族反馈 {op['id']} 的 reference 写下后不能改、不能去掉"
-                                         "(要换成另一段日期就拖竖带的边,改成 range)", op=i))
+        if not isinstance(old, dict):
+            continue
+        if any(v.get(k) != old.get(k) for k in _RANGE_KEYS):
+            if "reference" not in v:
+                out.append(_reason("bad_op", f"第 {i} 条: 反馈 {op['id']} 改了起止,必须带按当前版重取的 reference"
+                                             "(新范围里在买的 hit 的基准 event 起止)", op=i))
+        elif "reference" in old and v.get("reference") != old["reference"]:
+            out.append(_reason("bad_op", f"第 {i} 条: 反馈 {op['id']} 的 reference 写下后不能改、不能去掉"
+                                         "(要换就拖竖带的边改起止,按当前版重取)", op=i))
     return out
 
 
@@ -765,8 +779,8 @@ def _feedback_problems(v: dict, bad) -> None:
     elif "family_start" in v:
         bad("只有 target 为 family 时才有 family_start")
     if "reference" in v:
-        if target != "family":
-            bad("只有 target 为 family 时才有 reference")
+        if source != "picked":
+            bad("盲看标记不能带 reference")
         else:
             _reference_problems(v["reference"], bad)
     nodes = v.get("nodes", [])
@@ -808,7 +822,7 @@ def _feedback_problems(v: dict, bad) -> None:
 
 
 def _reference_problems(ref, bad) -> None:
-    """整族反馈的 reference 的形状:{node: 非空字符串, spans: 非空的 [[start, end], …],每段 start ≤ end ≤ 训练段末日}。"""
+    """反馈的 reference 的形状:{node: 非空字符串, spans: 非空的 [[start, end], …],每段 start ≤ end ≤ 训练段末日}。"""
     if not isinstance(ref, dict) or set(ref) != {"node", "spans"}:
         bad("reference 应为 {node, spans}")
         return

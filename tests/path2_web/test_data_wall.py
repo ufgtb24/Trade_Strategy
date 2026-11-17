@@ -316,7 +316,7 @@ def _feedback_op(oid, symbol, start, end):
     return {"kind": "feedback", "id": oid, "base": None,
             "value": {"id": oid, "symbol": symbol, "pattern": "p", "app_id": "bo_only", "app_ver": "0" * 16,
                       "start": start, "end": end, "target": "range", "source": "picked", "answer": "neg",
-                      "note": "x"}}
+                      "note": "x", "reference": {"node": "bo", "spans": [[start, start]]}}}
 
 
 def test_feedback_status_reads_bars_only_until_train_end(tmp_path, full_dir, monkeypatch):

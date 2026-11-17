@@ -15,6 +15,8 @@
   expected.json 逐条一致。以后改格式时这组文件和期望都不许改,新版要原样读出它们(spec 4.5);
 - 反馈(kind feedback):三种 target 写进去、重放出来原样;每条取值规则各有一例被拒;没有反馈的股票不出
   feedback 键,只有反馈的股票照样在 charts 里;
+- 反馈存下的基准 event 起止(reference,三种 target 一样):新建的必须带;起止没变的修改原样带着,原来没有的照样
+  存得进、也能补上;拖边改起止要带重取的;删掉再写回不查(test_reference_kept_once_written_and_retaken_on_resize);
 - 反馈的两种形状都一直能存、能读:不带 answer 的(note 必写、不许带 dag)和带 answer 的(规则不变);带 answer 的
   记录能被改写成不带的;同一个 issue 的各处只要 pattern、note、nodes 相同就行,answer、dag 不同、形状混着都放行;
 - 盲看标记(source 不是 picked 的反馈)保存时改不了、删不掉,别的操作照常;绕过保存(同步来的)删改,读结果
@@ -86,13 +88,24 @@ def _sample(oid, date, members, symbol="AAPL", pattern="W底", judgment="pos", b
                                "members": members, **extra}, base)
 
 
+# 反馈存下的基准 event 起止(reference):一段、两段(同一族起点相同、终点不同的两个阶跃)
+REF_ONE = {"node": "step", "spans": [["2024-02-26", "2024-02-27"]]}
+REF_TWO = {"node": "step", "spans": [["2024-03-04", "2024-03-04"], ["2024-03-04", "2024-03-05"]]}
+_PICKED_REF = object()      # _feedback 的 reference 缺省:picked 带 REF_ONE(新建的必须带),盲看标记不带
+
+
 def _feedback(oid, start, end=None, target="point", source="picked", answer="neg", note="不该买", symbol="AAPL",
-              base=None, **extra):
-    """一条反馈;缺省是合法的 point / picked / neg。note=None 表示不带 note;extra 可覆盖任何字段。"""
+              base=None, reference=_PICKED_REF, **extra):
+    """一条反馈;缺省是合法的 point / picked / neg,带一段基准 event 起止(新建的 picked 必须带)。note=None 表示
+    不带 note;reference=None 表示不带(补存之前写下的旧记录);extra 可覆盖任何字段。"""
     v = {"id": oid, "symbol": symbol, "pattern": "new_step", "app_id": "new_step", "app_ver": "0123456789abcdef",
          "start": start, "end": end or start, "target": target, "source": source, "answer": answer}
     if note is not None:
         v["note"] = note
+    if reference is _PICKED_REF:
+        reference = REF_ONE if source == "picked" else None
+    if reference is not None:
+        v["reference"] = reference
     return _op("feedback", oid, {**v, **extra}, base)
 
 
@@ -578,17 +591,10 @@ def test_feedback_round_trips_and_is_bucketed_per_chart(tmp_path):
     assert result["violations"] == []
 
 
-# 整族反馈存下的基准 event 起止(reference):一段、两段(同一族起点相同、终点不同的两个阶跃)
-REF_ONE = {"node": "step", "spans": [["2024-02-26", "2024-02-27"]]}
-REF_TWO = {"node": "step", "spans": [["2024-03-04", "2024-03-04"], ["2024-03-04", "2024-03-05"]]}
-
-
 def _family(oid, reference=REF_ONE, base=None, **extra):
     """一条不带 answer 的整族反馈(界面写出的形状);reference=None 表示不带。"""
     v = {"target": "family", "family_start": "2024-02-20", "note": "阶跃太缓", **extra}
-    if reference is not None:
-        v["reference"] = reference
-    return _plain(oid, "2024-03-06", "2024-03-12", base=base, **v)
+    return _plain(oid, "2024-03-06", "2024-03-12", base=base, reference=reference, **v)
 
 
 def _bare(*, source="picked", **drop) -> dict:
@@ -615,7 +621,8 @@ def _bare(*, source="picked", **drop) -> dict:
     (_feedback("f-pc-1", "2024-03-08", "2024-03-12", target="family", family_start="2024-03-09"), "family_start"),
     (_feedback("f-pc-1", "2024-03-08", "2024-03-12", target="family", family_start="2024-02-30"), "family_start"),
     (_feedback("f-pc-1", "2024-03-08", "2024-03-12", target="range", family_start="2024-03-01"), "family_start"),
-    (_feedback("f-pc-1", "2024-03-08", "2024-03-12", target="range", reference=REF_ONE), "只有 target 为 family"),
+    (_feedback("f-pc-1", "2024-03-08", source="random", answer="pos", note=None, reference=REF_ONE),
+     "盲看标记不能带 reference"),
     (_family("f-pc-1", reference={"node": "step"}), "reference 应为 {node, spans}"),
     (_family("f-pc-1", reference={**REF_ONE, "x": 1}), "reference 应为 {node, spans}"),
     (_family("f-pc-1", reference=["step"]), "reference 应为 {node, spans}"),
@@ -627,6 +634,9 @@ def _bare(*, source="picked", **drop) -> dict:
     (_family("f-pc-1", reference={"node": "step", "spans": [["2025-12-30", "2026-01-02"]]}), "2025-12-31"),
     (_family("f-pc-1", reference={"node": "step", "spans": [["2024-02-30", "2024-03-01"]]}), "不是真实日期"),
     (_family("f-pc-1", reference=None), "必须带 reference"),                                 # 新建的整族反馈
+    (_plain("f-pc-1", "2024-03-08", reference=None), "必须带 reference"),                    # 新建的一天
+    (_plain("f-pc-1", "2024-03-06", "2024-03-08", target="range", reference=None), "必须带 reference"),   # 新建的一段
+    (_feedback("f-pc-1", "2024-03-08", reference=None), "必须带 reference"),                 # 旧页面存的带 answer 的也一样
     (_feedback("f-pc-1", "2024-03-08", note=None), "note"),                                   # neg 必须写理由
     (_feedback("f-pc-1", "2024-03-08", note=""), "note"),
     (_feedback("f-pc-1", "2024-03-08", answer="off_pattern", note=None, nodes=[]), "至少点一样"),
@@ -706,7 +716,7 @@ def test_issue_members_must_share_one_content(tmp_path):
         ("f-pc-1", "i-pc-1"), ("f-pc-3", None), ("f-pc-4", None), ("f-pc-5", "i-pc-1")]
     assert "issue" not in charts["MSFT"]["feedback"][0]
     assert list(charts["AAPL"]["feedback"][0]) == ["id", "pattern", "app_id", "app_ver", "start", "end", "target",
-                                                   "source", "answer", "note", "nodes", "issue"]
+                                                   "source", "answer", "note", "nodes", "issue", "reference"]
 
 
 def test_issue_ignores_answer_and_dag_and_mixes_shapes(tmp_path):
@@ -752,9 +762,9 @@ def test_plain_feedback_round_trips_without_answer_key(tmp_path):
     assert list(got["f-pc-2"]) == ["id", "pattern", "app_id", "app_ver", "start", "end", "target", "source",
                                    "note", "nodes", "family_start", "reference"]
     assert list(got["f-pc-3"]) == ["id", "pattern", "app_id", "app_ver", "start", "end", "target", "source",
-                                   "note", "issue"]
+                                   "note", "issue", "reference"]
     assert list(got["f-pc-4"]) == ["id", "pattern", "app_id", "app_ver", "start", "end", "target", "source",
-                                   "answer", "note", "dag"]
+                                   "answer", "note", "dag", "reference"]
 
 
 def test_feedback_with_answer_can_be_rewritten_without_it(tmp_path):
@@ -947,16 +957,28 @@ def test_as_of_with_gap_replays_only_batches_up_to_the_cut(tmp_path):
     assert store.read_annotations(pc, as_of={"pc": 1, "upc": 3})["state"] == full["state"]
 
 
-def test_family_reference_kept_once_written(tmp_path):
-    """整族反馈的 reference(spec 6.13 记录字段,第 10 节「整族反馈存基准 event 的记录形状」):
-    - 新建的必须带(见 test_rejects_malformed_feedback 最后一例);
-    - 没带它的旧整族反馈(直接写文件,模拟票 18 补存之前的那 4 条)读得出,改 note 照样存得进,也能补上;
-    - 带着它的,改 note、nodes 时原样带着就收;改了、去掉了都拒;改起止成 range 时跟着去掉就收;
-    - 删掉再按原值写回(撤销删除:base 是删除那次修改,不算新建)照收。"""
+# 三种 target 的旧记录(补存之前写下的,不带 reference):整族(票 18 补存之前的 4 条)、一天、一段(票 22 补存的 6 条)
+_OLD_SHAPES = {
+    "family": lambda oid, **kw: _family(oid, **kw),
+    "point": lambda oid, **kw: _plain(oid, "2024-03-08", **kw),
+    "range": lambda oid, **kw: _plain(oid, "2024-03-06", "2024-03-12", target="range", **kw),
+}
+
+
+@pytest.mark.parametrize("target", list(_OLD_SHAPES))
+def test_reference_kept_once_written_and_retaken_on_resize(tmp_path, target):
+    """反馈的 reference(spec 6.13 记录字段、改起止,第 10 节「反馈存基准 event 的记录形状」),三种 target 一样:
+    - 新建的必须带(见 test_rejects_malformed_feedback 里「必须带 reference」各例);
+    - 没带它的旧记录(直接写文件)读得出,改 note 照样存得进(不补),也能补上(补存走这条路);
+    - 带着它的,起止没变时改 note、nodes 原样带着就收;改了、去掉了都拒;
+    - 删掉再按原值写回(撤销删除:base 是删除那次修改,不算新建)照收,没带它的旧记录删了再写回也收;
+    - 拖竖带的边改起止(start、end、target 变了,改成 range、去掉 family_start):带着按当前版重取的起止就收,
+      旧值丢弃;不带的拒(没补存过的旧记录拖边也一样要带)。"""
     adir = _adir(tmp_path)
     cfg = _cfg(adir, "pc")
-    _write_raw(adir, "pc", "20261103T090000.000Z", 1, [_family("f-pc-1", reference=None)])
-    assert "reference" not in store.read_annotations(cfg)["state"]["charts"][0]["feedback"][0]
+    make = _OLD_SHAPES[target]
+    _write_raw(adir, "pc", "20261103T090000.000Z", 1, [make("f-pc-1", reference=None), make("f-pc-2", reference=None)])
+    assert all("reference" not in f for f in store.read_annotations(cfg)["state"]["charts"][0]["feedback"])
 
     def rejected(op, fragment):
         before = _hashes(adir)
@@ -966,20 +988,37 @@ def test_family_reference_kept_once_written(tmp_path):
         assert reason["code"] == "bad_op" and fragment in reason["message"]
         assert _hashes(adir) == before
 
-    store.append_batch(cfg, [_family("f-pc-1", reference=None, note="改一句", base=_rev(cfg, "feedback", "f-pc-1"))])
-    store.append_batch(cfg, [_family("f-pc-1", note="改一句", base=_rev(cfg, "feedback", "f-pc-1"))])      # 补上
-    store.append_batch(cfg, [_family("f-pc-1", note="再改", nodes=["step"], base=_rev(cfg, "feedback", "f-pc-1"))])
-    [fb] = store.read_annotations(cfg)["state"]["charts"][0]["feedback"]
-    assert fb["reference"] == REF_ONE and fb["note"] == "再改"
+    def rev(oid):
+        return _rev(cfg, "feedback", oid)
 
-    rejected(_family("f-pc-1", reference=REF_TWO, base=_rev(cfg, "feedback", "f-pc-1")), "写下后不能改")
-    rejected(_family("f-pc-1", reference=None, base=_rev(cfg, "feedback", "f-pc-1")), "写下后不能改")
+    def resized(oid, reference):
+        return _plain(oid, "2024-03-05", "2024-03-14", target="range", note="再改", nodes=["step"],
+                      reference=reference, base=rev(oid))
 
-    store.append_batch(cfg, [_delete("feedback", "f-pc-1", _rev(cfg, "feedback", "f-pc-1"))])
-    store.append_batch(cfg, [_family("f-pc-1", note="再改", nodes=["step"], base=_rev(cfg, "feedback", "f-pc-1"))])
-    assert store.read_annotations(cfg)["state"]["charts"][0]["feedback"][0]["reference"] == REF_ONE
+    def current(oid):
+        return {f["id"]: f for f in store.read_annotations(cfg)["state"]["charts"][0]["feedback"]}[oid]
 
-    store.append_batch(cfg, [_plain("f-pc-1", "2024-03-06", "2024-03-14", target="range", note="再改",
-                                    nodes=["step"], base=_rev(cfg, "feedback", "f-pc-1"))])
-    [fb] = store.read_annotations(cfg)["state"]["charts"][0]["feedback"]
-    assert fb["target"] == "range" and "reference" not in fb and "family_start" not in fb
+    store.append_batch(cfg, [make("f-pc-1", reference=None, note="改一句", base=rev("f-pc-1"))])       # 改 note 不补
+    assert "reference" not in current("f-pc-1")
+    store.append_batch(cfg, [make("f-pc-1", reference=REF_ONE, note="改一句", base=rev("f-pc-1"))])    # 补上
+    store.append_batch(cfg, [make("f-pc-1", reference=REF_ONE, note="再改", nodes=["step"], base=rev("f-pc-1"))])
+    assert current("f-pc-1")["reference"] == REF_ONE and current("f-pc-1")["note"] == "再改"
+
+    rejected(make("f-pc-1", reference=REF_TWO, base=rev("f-pc-1")), "写下后不能改")
+    rejected(make("f-pc-1", reference=None, base=rev("f-pc-1")), "写下后不能改")
+
+    store.append_batch(cfg, [_delete("feedback", "f-pc-1", rev("f-pc-1"))])
+    store.append_batch(cfg, [make("f-pc-1", reference=REF_ONE, note="再改", nodes=["step"], base=rev("f-pc-1"))])
+    assert current("f-pc-1")["reference"] == REF_ONE
+    store.append_batch(cfg, [_delete("feedback", "f-pc-2", rev("f-pc-2"))])                         # 没补存过的
+    store.append_batch(cfg, [make("f-pc-2", reference=None, base=rev("f-pc-2"))])
+    assert "reference" not in current("f-pc-2")
+
+    rejected(resized("f-pc-1", None), "改了起止")
+    rejected(resized("f-pc-2", None), "改了起止")
+    store.append_batch(cfg, [resized("f-pc-1", REF_TWO)])                                           # 重取,旧值丢弃
+    store.append_batch(cfg, [resized("f-pc-2", REF_TWO)])
+    for oid in ("f-pc-1", "f-pc-2"):
+        fb = current(oid)
+        assert (fb["target"], fb["start"], fb["end"], fb["reference"]) == ("range", "2024-03-05", "2024-03-14", REF_TWO)
+        assert "family_start" not in fb
