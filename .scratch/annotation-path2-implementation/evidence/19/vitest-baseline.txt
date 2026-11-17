@@ -1,0 +1,3 @@
+# vitest 基线(开工前,16a382d):npx vitest run
+ Test Files  137 passed (137)
+      Tests  1807 passed (1807)

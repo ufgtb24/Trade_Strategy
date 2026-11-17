@@ -1,0 +1,2 @@
+# pytest 基线(开工前,提交 16a382d,票 worktree):.venv/bin/python -m pytest -q -p no:cacheprovider $(cat evidence/17/pytest_args.txt)
+699 passed, 2 skipped (5 deselected、2 个文件 ignore,同票 17:读 datasets/pkls 越过数据墙,或测会切节点的下载脚本)
