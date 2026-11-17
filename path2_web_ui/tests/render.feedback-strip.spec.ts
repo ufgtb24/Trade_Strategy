@@ -5,8 +5,12 @@ import { buildSubOption, computeEventData, makeRenderBracketLine, makeRenderFeed
 import { computeSubGeometry, BAND_LANE_H, BAND_BOT_PAD, DIVIDER_GAP, FEEDBACK_ROW_H, USER_APP_GAP } from '../src/render/subGeometry'
 import {
   FEEDBACK_SELECTED_EDGE, FEEDBACK_SELECTED_OUTSET, FEEDBACK_SELECTED_STROKE_W, FEEDBACK_SERIES, FEEDBACK_STROKE_W, FEEDBACK_TONE, dateSpanToIdx,
-  feedbackLabelFits, feedbackLabelText, feedbackMarkStyle, feedbackMarks, feedbackRowCount, feedbackTip, feedbackTone,
+  FEEDBACK_UNJUDGED_FILL, daysText, feedbackLabelFits, feedbackLabelText, feedbackMarkStyle, feedbackMarks, feedbackRowCount, feedbackTip,
+  feedbackTone,
 } from '../src/render/feedbackStrip'
+import { HITS_FILL } from '../src/render/subGeometry'
+import { VERMILION } from '../src/render/annotateLanes'
+import { feedbackStatusTip } from '../src/annotate/feedback'
 import type { EventDict, HitDict } from '../src/types'
 import type { AnnFeedback } from '../src/annotate/model'
 
@@ -159,10 +163,20 @@ describe('反馈带的记号', () => {
     expect(feedbackRowCount([])).toBe(0)
     expect(feedbackTone(undefined)).toBe('plain')
     expect(feedbackTone({ status: 'unmatched', tag: 'for_tuning', red: false, reason: null })).toBe('plain')
+    expect(feedbackTone({ status: 'unjudged', tag: null, red: false, reason: null })).toBe('unjudged')
+  })
+
+  it('unjudged 的记号:安全色「5 黄」底、深灰描边黑字;和常色白底、朱红、hits 区浅黄底都不是同一个颜色', () => {
+    expect(FEEDBACK_TONE.unjudged).toEqual({ fill: FEEDBACK_UNJUDGED_FILL, stroke: FEEDBACK_TONE.plain.stroke })
+    expect(FEEDBACK_UNJUDGED_FILL).toBe('#F0E442')
+    const others = [FEEDBACK_TONE.plain.fill, FEEDBACK_TONE.red.fill, VERMILION, HITS_FILL].map(c => c.toLowerCase())
+    expect(others).not.toContain(FEEDBACK_UNJUDGED_FILL.toLowerCase())
+    const st = { u: { status: 'unjudged', tag: null, red: false, reason: null } } as any
+    expect(feedbackMarks([fb('u', DATES[1], DATES[1])], DATES, st, null).map(m => m.tone)).toEqual(['unjudged'])
   })
 
   it('选中的记号:不论哪一档都描黑色粗边(比平常粗一倍以上),底色照旧;没选中的照配色档', () => {
-    for (const tone of ['plain', 'red'] as const) {
+    for (const tone of ['plain', 'red', 'unjudged'] as const) {
       expect(feedbackMarkStyle({ tone, selected: true }))
         .toEqual({ fill: FEEDBACK_TONE[tone].fill, stroke: '#000000', lineWidth: FEEDBACK_SELECTED_STROKE_W })
       expect(feedbackMarkStyle({ tone, selected: false }))
@@ -241,6 +255,35 @@ describe('反馈带的记号', () => {
     expect(bare).not.toContain('pos sample inside')
     expect(bare).not.toContain('note:')
     expect(bare).not.toContain('nodes:')
+  })
+
+  it('悬停写状态的来由:按天拆开的买点日(范围里一天都没有写 none,其余几组有才写),排在 status 之后、tag 之前', () => {
+    const f = fb('f-pc-92', DATES[1], DATES[2], { target: 'family', family_start: DATES[0], note: '放量不够' })
+    const days = { in_range: [], upheld: ['2025-05-08', '2025-05-09'], unjudged: [], cleared: [] }
+    const html = feedbackTip(f, { status: 'matched', tag: 'unhandled', red: true, reason: null, days }, false)
+    expect(html).toContain('in_range: none')
+    expect(html).toContain('upheld: 2025-05-08, 2025-05-09')
+    expect(html).not.toMatch(/unjudged:|cleared:/)
+    const order = ['status: ', 'in_range: ', 'upheld: ', 'tag: '].map(k => html.indexOf(k))
+    expect([...order].sort((x, y) => x - y)).toEqual(order)
+    const all = feedbackTip(f, { status: 'unjudged', tag: null, red: false, reason: null,
+                                 days: { in_range: [], upheld: [], unjudged: ['2025-03-28'], cleared: ['2025-05-08'] } }, false)
+    expect(all).toContain('unjudged: 2025-03-28')
+    expect(all).toContain('cleared: 2025-05-08')
+    const many = ['01', '02', '03', '06', '07', '08'].map(d => `2025-01-${d}`)
+    expect(daysText(many)).toBe('2025-01-01, 2025-01-02, 2025-01-03 +3')
+    expect(daysText(many.slice(0, 4))).toBe('2025-01-01, 2025-01-02, 2025-01-03, 2025-01-06')
+    expect(feedbackTip(f, { status: 'unmatched', tag: null, red: false, reason: null,
+                            days: { in_range: many, upheld: [], unjudged: [], cleared: [] } }, false))
+      .toContain('in_range: 2025-01-01, 2025-01-02, 2025-01-03 +3')
+    // 没取到状态、读不到行情(days 为 null)时没有来由几行
+    expect(feedbackTip(f, { status: null, tag: null, red: false, reason: 'no bars', days: null }, false)).not.toContain('in_range')
+    // 侧栏行与面板里状态那一格的悬停:同样的来由,一行一组;没取到 / 读不到行情写原因
+    expect(feedbackStatusTip({ status: 'matched', tag: null, red: true, reason: null, days }))
+      .toBe('in_range: none\nupheld: 2025-05-08, 2025-05-09')
+    expect(feedbackStatusTip(undefined)).toBe('status not read yet')
+    expect(feedbackStatusTip({ status: null, tag: null, red: false, reason: 'AAA: no bars', days: null })).toBe('AAA: no bars')
+    expect(feedbackStatusTip({ status: 'unmatched', tag: null, red: false, reason: null })).toBe('status under the current app')
   })
 
   it('悬停:以前存下的记录上的 answer、dag 不写,也不出 undefined', () => {

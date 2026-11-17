@@ -188,6 +188,16 @@ def test_session_passes_through_as_written(files):
     ("{conditions: [{where: a.b, from: [], state: 3}]}", "session.conditions must be"),
     ("{tags: [f-pc-1]}", "session.tags must map"),
     ("{tags: {f-pc-1: later, f-pc-2: unhandled}}", "session.tags has unknown tags: later"),
+    ("{verdicts: [f-pc-1]}", "session.verdicts must map"),
+    ("{verdicts: {'': {upheld: []}}}", "session.verdicts must map"),
+    ("{verdicts: {f-pc-1: [2025-05-08]}}", "session.verdicts.f-pc-1 must be a mapping"),
+    ("{verdicts: {f-pc-1: {still: [2025-05-08]}}}", "session.verdicts.f-pc-1 must be a mapping"),
+    ("{verdicts: {f-pc-1: {upheld: 2025-05-08}}}", "session.verdicts.f-pc-1.upheld must be a list of dates"),
+    ("{verdicts: {f-pc-1: {upheld: ['2025-05-32']}}}", "session.verdicts.f-pc-1.upheld must be a list of dates"),
+    ("{verdicts: {f-pc-1: {cleared: [20250508]}}}", "session.verdicts.f-pc-1.cleared must be a list of dates"),
+    ("{verdicts: {f-pc-1: {cleared: [2025-05-08 10:00:00]}}}", "session.verdicts.f-pc-1.cleared must be a list of dates"),
+    ("{verdicts: {f-pc-1: {upheld: [2025-05-08, 2025-05-09], cleared: ['2025-05-09']}}}",
+     "session.verdicts.f-pc-1 has days both upheld and cleared: 2025-05-09"),
 ])
 def test_bad_session_only_goes_to_session_problem(files, session, problem):
     """会话段写坏了:原因只进 session_problem,session 为 None;problem 仍为 None,compare 照常能用这个 mapping。"""
@@ -224,6 +234,23 @@ def test_session_tags_are_one_vocabulary():
 
     assert mapping_mod.SESSION_TAGS == ("unhandled", "for_tuning", "not_worth", "hindsight", "accepted", "redefined")
     assert match.TAG_REDEFINED is mapping_mod.TAG_REDEFINED and mapping_mod.TAG_REDEFINED in mapping_mod.SESSION_TAGS
+
+
+def test_verdicts_pass_through_with_dates_as_text(files):
+    """逐天判断(verdicts)形状对时带出,日期不加引号(YAML 读成日期)、加引号都认,一律转成 YYYY-MM-DD 字符串;
+    upheld、cleared 都可省;只写 verdicts 的会话段也对。判法读的两个键名只在 mapping.py 写一处。"""
+    files("x", "pattern: p\nreference: a\nfeatures: {w-pc-1: a}\n"
+               "session:\n  tags: {f-pc-92: unhandled}\n  verdicts:\n"
+               "    f-pc-92: {upheld: [2025-05-08, '2025-05-09'], cleared: []}\n"
+               "    f-pc-74: {cleared: [2025-01-21]}\n    f-pc-1: {}\n")
+    [m] = mapping_mod.read_mappings(_Registry({"x": _fake("x")}))
+    assert m["problem"] is None and m["session_problem"] is None
+    assert m["session"] == {"tags": {"f-pc-92": "unhandled"},
+                            "verdicts": {"f-pc-92": {"upheld": ["2025-05-08", "2025-05-09"], "cleared": []},
+                                         "f-pc-74": {"cleared": ["2025-01-21"]}, "f-pc-1": {}}}
+    from path2_web.annotation import match
+    assert (match.VERDICT_UPHELD, match.VERDICT_CLEARED) == (mapping_mod.VERDICT_UPHELD, mapping_mod.VERDICT_CLEARED) \
+        == ("upheld", "cleared")
 
 
 def test_unquoted_snapshot_at_is_read_as_text(files):

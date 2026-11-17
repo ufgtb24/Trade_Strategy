@@ -1,0 +1,66 @@
+# e2e 完工后,同一跑法
+# 提交 3e4e608(审查修复前)全套:主体与依赖旧扫描的一轮;提交 143b81c(审查修复后,即合回的代码)再跑主体一轮(修复只动了前端说明、一处函数挪位置和后端变量名)
+# 3e4e608 主体:
+  12 failed
+  1 skipped
+  54 passed (6.7m)
+# 3e4e608 依赖旧扫描的一轮:
+  27 failed
+  4 did not run
+# 143b81c 主体:
+  12 failed
+  1 skipped
+  54 passed (6.6m)
+## 143b81c 主体的失败(与基线逐条相同;多出的 1 条通过是新加的 e2e/feedback-verdicts.spec.ts)
+e2e/dev-ui-replication.spec.ts:132:1 › 2. after pan left, buffer bars visible; grey shading survives hover setOption (Task 8) 
+e2e/dev-ui-replication.spec.ts:313:1 › 4. hover price-point marker shows marker tooltip; path2 event fields present 
+e2e/dev-ui-replication.spec.ts:90:1 › 1. initial viewport: strict window with grey shading — screenshot baseline 
+e2e/flow.spec.ts:138:1 › bidirectional highlight: sidebar candidate row click → selected class + chart screenshot 
+e2e/flow.spec.ts:184:1 › funnel overview: 4 pattern-node rows + 1 bo badge row + expand shows clause table 
+e2e/flow.spec.ts:53:1 › scan → load → 5-node topology → sidebar funnel visible 
+e2e/flow.spec.ts:97:1 › level control: detected → qualified → in_hit active class + screenshot 
+e2e/scan-dialog.spec.ts:100:1 › 5. Start scan → 按钮变红「停止扫描」→ click → cancel + 「扫描 ⚙」enabled 
+e2e/scan-dialog.spec.ts:30:1 › 1. open dialog → rows visible (列 Time/Hits/Size 都渲染) 
+e2e/scan-dialog.spec.ts:40:1 › 2. row click + Open → main view loads scanFile 
+e2e/scan-dialog.spec.ts:50:1 › 3. multi-select 2 rows + Delete → confirm → 行消失 
+e2e/scan-dialog.spec.ts:75:1 › 4. select currentScanTs + Delete → 红字提示 + 删后主视图清空 
+## 3e4e608 依赖旧扫描那一轮的失败(与基线逐条相同)
+e2e/kline-ctrl-wheel-right-anchor.spec.ts:102:1 › E3: 放大后缩小 → start 精确还原(0.85 与 1/0.85 互逆) 
+e2e/kline-ctrl-wheel-right-anchor.spec.ts:112:1 › E4: 真实 Ctrl+wheel → 缩放生效、页面未被浏览器缩放、band zoom 未误触 
+e2e/kline-ctrl-wheel-right-anchor.spec.ts:76:1 › E1: 主图 Ctrl+wheel 放大 → end 不变、start 按 0.85 公式增大、主副同步 
+e2e/kline-ctrl-wheel-right-anchor.spec.ts:90:1 › E2: 副图容器 Ctrl+wheel → 同 E1(副图 → chartMain 单入口链路) 
+e2e/shift-pair-feedback.spec.ts:119:3 › 入口 D shift+click 沉默期反馈 › 场景 1: 第 1 击 → banner + marker 描边 
+e2e/subchart-band-zoom.spec.ts:106:1 › C3: Shift+wheel over sub-outer → factor × 1.1(相对步进) 
+e2e/subchart-band-zoom.spec.ts:130:1 › C4: 主图区 Shift+wheel = noop(readout 不变、页面不滚动) 
+e2e/subchart-band-zoom.spec.ts:146:1 › C5: 持久化 → factor=1.4 set → reload → 保留 
+e2e/subchart-band-zoom.spec.ts:70:1 › C1: 点 + 按钮 → sub-inner height 涨、主图 flex 缩、readout 显示因子 
+e2e/subchart-band-zoom.spec.ts:93:1 › C2: 点 ↺ 按钮 → factor 回 1.0×、sub-inner height 回初始、↺ disabled 
+e2e/subchart-blankclick-yaxis.spec.ts:108:1 › zoom-in 后 Esc 清选中触发全量 render → 主图 y 轴不回跳全窗(波及面同因) 
+e2e/subchart-blankclick-yaxis.spec.ts:73:1 › zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全窗(无留白) 
+e2e/subchart-scroll-drag.spec.ts:116:1 › double-click divider restores auto-fit 
+e2e/subchart-scroll-drag.spec.ts:140:1 › decor graphics survive zoom in (hits / bandLabels / subDivider / zebra remain in option.graphic) 
+e2e/subchart-scroll-drag.spec.ts:169:1 › walk bar sits outside sub-outer and stays put when scrolling 
+e2e/subchart-scroll-drag.spec.ts:210:1 › fit 态无滚动条:常态与选中后(显示栏写出选中的是什么)scrollHeight === clientHeight 
+e2e/subchart-scroll-drag.spec.ts:232:1 › drag 后 shift+wheel:分界线随 zoom 移动、隐藏量守恒;dblclick 回 fit 且 zoom 不变 
+e2e/subchart-scroll-drag.spec.ts:40:1 › main-chart + sub-chart canvases both mount 
+e2e/subchart-scroll-drag.spec.ts:46:1 › initial sub-outer height equals subCanvasH (auto-fit) 
+e2e/subchart-scroll-drag.spec.ts:60:1 › drag divider down compresses sub-outer + shows scrollbar 
+e2e/subchart-scroll-drag.spec.ts:87:1 › drag divider up cannot expand sub-outer beyond subCanvasH (hard cap) 
+e2e/subchart-tooltip-crosshair.spec.ts:142:3 › S2 单 tooltip(无跨图错位) › dispatchAction showTip on chartSub → DOM 仅 1 个可见 tooltip 
+e2e/subchart-tooltip-crosshair.spec.ts:164:3 › S3 overlay 贯穿 › hover chartMain 中部 → overlay 可见 + 高度覆盖 kline-wrap-v2 
+e2e/subchart-tooltip-crosshair.spec.ts:189:3 › S3 overlay 贯穿 › hover chartSub 中部 → overlay 对称可见 
+e2e/subchart-tooltip-crosshair.spec.ts:206:3 › S3 overlay 贯穿 › 鼠标移出图 → overlay 消失 
+e2e/subchart-tooltip-crosshair.spec.ts:62:3 › S1 sub-outer 不再溢出 + tooltip 挂 body › hover 副图 marker → subOuter scrollHeight ≡ clientHeight + tooltip parent = body 
+e2e/subchart-tooltip-crosshair.spec.ts:92:3 › S1 sub-outer 不再溢出 + tooltip 挂 body › zoom in 后 hover 副图 marker → tooltip flip 到 marker 上方,完全在 viewport 内 
+## 反馈相关两个 spec(143b81c)
+  ✓  33 e2e/feedback-verdicts.spec.ts:217:3 › 反馈状态按逐天判断定颜色(new_step + 手写 mapping,CRNC) › 三档:接口、图上记号、悬停、侧栏同一个说法;牵出的 hit 与后端判法同一批 
+  ✓  34 e2e/feedback.spec.ts:455:3 › 反馈(new_step + 手写 mapping,CRNC) › 反馈带三种颜色、会话标签、侧栏排序;annotate 下只有侧栏 feedback 页、app 下没有反馈;Shift+F 只在 compare 生效 
+  ✓  35 e2e/feedback.spec.ts:609:3 › 反馈(new_step + 手写 mapping,CRNC) › 点 ▼ / 格 / 族 / 记号只选中,Enter 或显示栏 feedback 弹面板(竖带、默认落点、拖页头;一打开就是 issues / nodes / note);不抢焦点、Esc 先关面板、点别处关、按钮上 Enter 也保存;只点 node 不写 note 存不了;同范围打开那条、改、删与撤销;选中的框被取消;node 按钮悬停 band 加亮 
+  ✓  36 e2e/feedback.spec.ts:939:3 › 反馈(new_step + 手写 mapping,CRNC) › 双击 ▼ / 族 / 反馈记号 = 选中再按 Enter:直接弹对它的面板;面板开着时双击另一个 ▼ 换成它的;双击 event、K 线不弹(之前选中着 ▼ 也不弹) 
+  ✓  37 e2e/feedback.spec.ts:993:3 › 反馈(new_step + 手写 mapping,CRNC) › feedback 工具:点亮与熄灭;没有买点的范围不弹、提示 no buy in range;拖完松手面板还在;拖竖带的边把以前存下的带 dag 的那条改成 range 
+  ✓  38 e2e/feedback.spec.ts:1107:3 › 反馈(new_step + 手写 mapping,CRNC) › 侧栏点行跳到 compare、竖线停在范围起点并选中那条;落在 compare 的链接;落不成时提示;行上 delete 
+  ✓  39 e2e/feedback.spec.ts:1180:3 › 反馈(new_step + 手写 mapping,CRNC) › annotate 下侧栏 feedback 页:不进 compare 也取到状态,点行切进 compare;刷新后回到 compare、那只股票、feedback 页 
+  ✓  40 e2e/feedback.spec.ts:1207:3 › 反馈(new_step + 手写 mapping,CRNC) › 删样本:有只服务它的框时先问 yes / no / cancel;删除可撤最近一次 
+  ✓  41 e2e/feedback.spec.ts:1264:3 › 反馈(new_step + 手写 mapping,CRNC) › 长 note 与 node:只点 node 不写 note 存不了;note 换行长高;记号上写 node 名;卡片 edit 打开预填面板;选中的竖带 
+  ✓  42 e2e/feedback.spec.ts:1466:3 › 反馈(new_step + 手写 mapping,CRNC) › issue 复用:跨股票挑一条共享(以前存下的也能挑);改字后 all / only this;没写 note 的要先补;再点一次不再共享;侧栏分组 
+  ✓  43 e2e/feedback.spec.ts:1741:3 › 反馈(new_step + 手写 mapping,CRNC) › 以前存下的记录:卡片 edit 改一条(保存后不带 answer);没写 note 的不补存不了;撤销删除照原值或照同一个 issue 的别处写回 

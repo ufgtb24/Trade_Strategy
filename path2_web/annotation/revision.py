@@ -6,7 +6,7 @@
 -----------------------------
 ① start_round(pattern, out_path):用**改之前**的 app 把要看的股票全跑一遍,连同上一轮的定格存进 round 文件;
    它打印一段新快照的 YAML——**立刻**把它写进 `path2_apps/<app>/mapping.yaml` 会话段的 `snapshot`(只替换
-   snapshot,会话段的 conditions、tags 原样保留;mapping 还没有会话段就整段加进去)。这一步就是「开头定格」:
+   snapshot,会话段的 conditions、tags、verdicts 原样保留;mapping 还没有会话段就整段加进去)。这一步就是「开头定格」:
    此后用户再改的标注归下一轮。这个 pattern 还没有 app 时照常定格(不跑买点),快照等建好 app 和 mapping 再写。
 ② round_digest(pattern, round_path):这一轮要看的东西一次读齐(定义、mapping、账本、上一轮以来的变化、
    按 issue 分组的反馈、全部样本),返回给会话读的 Markdown。状态用 round 文件里改之前的买点算。
@@ -56,7 +56,8 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
 - 反馈只看用户自己挑的(来源 picked);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes;
   记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不输出、不拿来分类。
 - issue:带同一个 issue 值的几处反馈是一个 issue,不带的各自一个(用反馈编号当名字)。
-- 判法全部复用 path2_web/annotation/match.py:反馈状态 feedback_status、同一次形状上还在买的 hit same_shape_hits、
+- 判法全部复用 path2_web/annotation/match.py:反馈状态 feedback_status(按 mapping 会话段的逐天判断 verdicts 判;
+  它不随版本变,新旧两版都按现在这份判)、同一次形状上还在买的 hit same_shape_hits、
   朱红 is_red、样本 match 用 sample_match(按 K 线根数算距离);样本级的改动用 path2_web/annotation/changes.py
   的 pattern_changes 取(与 GET /annotations/changes 同一个函数)。
 - 基准 node:跑 app 时把 mapping 声明的基准 node(reference)交给 app_buys,每只股票的买点连同每个 hit 的基准
@@ -69,8 +70,9 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
 报告开头写 app 改没改、对照的是哪两份、没比的股票;mapping 会话段写坏时写一句「会话段读不到」(原因标签没读到,
 朱红按没有标签算),否则 mapping 里的定格不是这一轮开头那份时提醒一句。
 ① 各条反馈的状态新旧对照(只列变了的;一条写成「链接（落在 node）「理由前几个字」（编号，issue 值）」,没点
-   node、没写理由的那一段就没有);随后「各 issue 现在」:有一处还在买、有一处 lost、或这一版有一处状态变了的
-   issue 各一行(标了几处、还在买几处、lost 几处、这一版变了几处),其余只给个数。「变了」= 旧状态 ≠ 新状态,
+   node、没写理由的那一段就没有);随后「各 issue 现在」:有一处还在买、有一处还没评(unjudged)、有一处 lost、
+   或这一版有一处状态变了的 issue 各一行(标了几处、还在买几处、还没评几处、lost 几处、这一版变了几处),
+   其余只给个数。「变了」= 旧状态 ≠ 新状态,
    上一轮没有、这一轮新标的那处也算;这一轮删掉的反馈不属于任何 issue,只在逐条那一段出现。每条现在是 lost
    (报告里写「基准 node 对不上」)的留一行待会话交代「改好了 / 认法变了」;
 ② 反馈范围里砍掉的买点日:只给个数;
@@ -330,7 +332,7 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
         if m["reference"] is None:
             print("# 注意: mapping.yaml 没写基准 node(reference)或写错,这一版的整族反馈都记「基准 node 对不上」;"
                   "改 app 那一步一并补上,不补出不了改版报告")
-        print(f"# 立刻写进 {mapping_mod.mapping_path(mod)}:只替换 session 下的 snapshot,conditions、tags 原样保留")
+        print(f"# 立刻写进 {mapping_mod.mapping_path(mod)}:只替换 session 下的 snapshot,conditions、tags、verdicts 原样保留")
     print(yaml.safe_dump({"session": {"snapshot": snapshot}}, allow_unicode=True, sort_keys=False,
                          default_flow_style=None), end="")
     return rnd
@@ -350,6 +352,7 @@ class _Ctx:
     f_new: dict
     state_new: Mapping         # 新标注的整个状态(查挪走的样本挪到了哪)
     tags: dict                 # mapping 会话段的原因标签
+    verdicts: dict             # mapping 会话段的逐天判断(新旧两版都按它判:它不随版本变)
     ann_changes: dict = field(default_factory=dict)   # {样本编号: 会改变 match 的样本级改动}
 
     def link(self, symbol: str, date: str) -> str:
@@ -387,16 +390,18 @@ def _fb_content(fb: Mapping) -> str:
         (f"「{_short(fb['note'])}」" if fb.get("note") else "")
 
 
-def _fb_status(fb: Optional[Mapping], buys: Mapping) -> str:
-    """反馈在一组买点下的状态;没有这条 → 'absent';这只股票读不到行情 → 'na'。"""
+def _fb_status(fb: Optional[Mapping], buys: Mapping, verdicts: Mapping) -> str:
+    """反馈在一组买点下的状态(按会话段的逐天判断 verdicts 判,见 match.feedback_check);没有这条 → 'absent';
+    这只股票读不到行情 → 'na'。"""
     if fb is None:
         return "absent"
     b = buys.get(fb["symbol"])
-    return "na" if b is None else match.feedback_status(fb, b)
+    return "na" if b is None else match.feedback_status(fb, b, verdicts.get(fb["id"]))
 
 
 def _status_text(s: str) -> str:
-    return {"absent": "（没有这条）", "na": "（读不到行情）", "lost": "基准 node 对不上"}.get(s, f"`{s}`")
+    return {"absent": "（没有这条）", "na": "（读不到行情）", "lost": "基准 node 对不上",
+            "unjudged": "还没评（`unjudged`）"}.get(s, f"`{s}`")
 
 
 def _lost_lines(ctx: _Ctx, now: Mapping) -> list[str]:
@@ -426,22 +431,24 @@ def _issue_groups(fbs: Mapping) -> list[tuple[str, list[str]]]:
 
 
 def _issue_rank(statuses: list[str]) -> int:
-    """issue 的排序档:有处还在买的在前,有 lost 的其次,其余在后。"""
-    return 0 if "matched" in statuses else 1 if "lost" in statuses else 2
+    """issue 的排序档:有处还在买的在前,有处还没评(unjudged)或 lost 的其次,其余在后。"""
+    return 0 if "matched" in statuses else 1 if "unjudged" in statuses or "lost" in statuses else 2
 
 
 def _issue_lines(ctx: _Ctx, now: Mapping, changed: set) -> list[str]:
-    """各 issue 现在怎样:有一处还在买(matched)、有一处 lost、或这一版有一处状态变了的 issue 各一行(标了
-    几处、还在买几处、lost 几处、这一版变了几处),其余只给个数。只有一处的 issue 用那条反馈的编号当名字。
+    """各 issue 现在怎样:有一处还在买(matched)、有一处还没评(unjudged)、有一处 lost、或这一版有一处状态变了的
+    issue 各一行(标了几处、还在买几处、还没评几处、lost 几处、这一版变了几处),其余只给个数。只有一处的 issue 用那条反馈的编号当名字。
     now 是 {反馈编号: 现在的状态};changed 是这一版状态变了的反馈编号(上一轮没有、这一轮新标的也算)。"""
     rows, quiet = [], 0
     for name, ids in _issue_groups({fid: ctx.f_new[fid] for fid in now}):
         statuses = [now[fid] for fid in ids]
         still, lost, moved = statuses.count("matched"), statuses.count("lost"), sum(fid in changed for fid in ids)
-        if not (still or lost or moved):
+        unjudged = statuses.count("unjudged")
+        if not (still or unjudged or lost or moved):
             quiet += 1
             continue
         text = f"- `{name}`{_fb_content(ctx.f_new[ids[0]])}：{len(ids)} 处，还在买 {still} 处"
+        text += (f"，还没评 {unjudged} 处" if unjudged else "")
         text += (f"，基准 node 对不上 {lost} 处" if lost else "") + (f"，这一版变了 {moved} 处" if moved else "")
         rows.append((_issue_rank(statuses), name, text))
     if not rows and not quiet:
@@ -456,12 +463,12 @@ def _section_feedback(ctx: _Ctx) -> tuple[list[str], bool, dict]:
     """① 反馈的状态。返回 (行, 有没有变化, {反馈编号: 现在的状态})。"""
     lines = ["## ① 反馈的状态", ""]
     ids = sorted(ctx.f_old.keys() | ctx.f_new.keys(), key=lambda i: _fb_order(ctx, i))
-    now = {fid: _fb_status(ctx.f_new[fid], ctx.new_buys) for fid in ids if fid in ctx.f_new}
+    now = {fid: _fb_status(ctx.f_new[fid], ctx.new_buys, ctx.verdicts) for fid in ids if fid in ctx.f_new}
     if not ids:
         return lines + ["这个 pattern 还没有反馈。", ""], False, now
     changed, changed_ids = [], set()
     for fid in ids:
-        old = _fb_status(ctx.f_old.get(fid), ctx.old_buys)
+        old = _fb_status(ctx.f_old.get(fid), ctx.old_buys, ctx.verdicts)
         new = now.get(fid, "absent")
         if old != new:
             fb = ctx.f_new.get(fid) or ctx.f_old[fid]
@@ -476,8 +483,9 @@ def _section_feedback(ctx: _Ctx) -> tuple[list[str], bool, dict]:
 def _now_summary(ctx: _Ctx, now: Mapping) -> str:
     """现在各状态几条(朱红按会话的原因标签判,见 match.is_red)。"""
     red = sum(match.is_red(s, ctx.tags.get(i)) for i, s in now.items())
-    n = {k: sum(s == k for s in now.values()) for k in ("lost", "unmatched", "na")}
-    text = f"现在 {len(now)} 条反馈：朱红 {red} 条、基准 node 对不上 {n['lost']} 条、`unmatched` {n['unmatched']} 条"
+    n = {k: sum(s == k for s in now.values()) for k in ("unjudged", "lost", "unmatched", "na")}
+    text = (f"现在 {len(now)} 条反馈：朱红 {red} 条、还没评 {n['unjudged']} 条、基准 node 对不上 {n['lost']} 条、"
+            f"`unmatched` {n['unmatched']} 条")
     return text + (f"、读不到行情 {n['na']} 条。" if n["na"] else "。")
 
 
@@ -787,7 +795,8 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
                s_old=s_old, s_new=s_new,
                f_old={i: f for i, f in f_old.items() if f["source"] == "picked"},
                f_new={i: f for i, f in f_new.items() if f["source"] == "picked"},
-               state_new=state_new, tags=dict(session.get("tags") or {}), ann_changes=changes)
+               state_new=state_new, tags=dict(session.get("tags") or {}),
+               verdicts=dict(session.get("verdicts") or {}), ann_changes=changes)
 
     fb_lines, fb_changed, now = _section_feedback(ctx)
     day_lines, days_changed = _section_days(ctx)
@@ -974,9 +983,10 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
         return lines + ["这个 pattern 还没有反馈。", ""]
     session = (m["session"] or {}) if m is not None else {}
     tags, conds = session.get("tags") or {}, session.get("conditions") or []
+    verdicts = session.get("verdicts") or {}
 
     def status_of(fb: Mapping) -> str:
-        return _fb_status(fb, buys) if has_app else "na"
+        return _fb_status(fb, buys, verdicts) if has_app else "na"
 
     def status_text(s: str) -> str:
         return ("读不到行情" if has_app else "没比") if s == "na" else f"`{s}`"
@@ -984,13 +994,16 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
     now = {fid: status_of(fb) for fid, fb in picked.items()}
     groups = sorted(_issue_groups(picked), key=lambda g: (_issue_rank([now[i] for i in g[1]]), g[0]))
     n_still, n_lost = sum(s == "matched" for s in now.values()), sum(s == "lost" for s in now.values())
+    n_unjudged = sum(s == "unjudged" for s in now.values())
     lines.append(f"共 {len(groups)} 个 issue、{len(picked)} 处；" +
-                 (f"还在买 {n_still} 处、基准 node 对不上 {n_lost} 处。" if has_app else "还没有 app，状态没比。"))
+                 (f"还在买 {n_still} 处、还没评 {n_unjudged} 处、基准 node 对不上 {n_lost} 处。" if has_app
+                  else "还没有 app，状态没比。"))
     lines.append("")
     for name, ids in groups:
         first = picked[ids[0]]
-        still = sum(now[i] == "matched" for i in ids)
-        lines.append(f"### `{name}`（{len(ids)} 处" + (f"，还在买 {still} 处）" if has_app else "）"))
+        still, unjudged = sum(now[i] == "matched" for i in ids), sum(now[i] == "unjudged" for i in ids)
+        counts = f"，还在买 {still} 处" + (f"，还没评 {unjudged} 处" if unjudged else "") if has_app else ""
+        lines.append(f"### `{name}`（{len(ids)} 处{counts}）")
         nodes = first.get("nodes") or []
         lines.append("- 落在：" + ("、".join(nodes) if nodes else "没点 node"))
         lines += ["- note：", *_quoted(first.get("note"), "  ")]

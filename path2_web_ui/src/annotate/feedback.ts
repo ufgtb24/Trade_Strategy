@@ -10,8 +10,8 @@
  *   与图上 ▼、后端判反馈状态同一口径),K 线下标经这只股票的交易日换成日期;
  * - 基准 event 起止(referenceSpans):新建整族反馈时,从这一族的 hit 里取 mapping 声明的基准 node 的 event 起止,
  *   存进记录的 reference(spec 6.13;后端 path2_web/app_run.py 的 reference_events 同口径:hit 绑定的事件及其直接
- *   子段);一条反馈收进来的 hit(feedbackHits)照后端判法(path2_web/annotation/match.py 的 feedback_hits)写。
- *   两者与后端逐例通过同一份例子文件 tests/path2_web/fixtures/reference_examples.json;
+ *   子段);一条反馈收进来的 hit(feedbackHits,连同用户的逐天判断)照后端判法(path2_web/annotation/match.py 的
+ *   feedback_hits)写。两者与后端逐例通过同一份例子文件 tests/path2_web/fixtures/reference_examples.json;
  * - 保存条件(saveProblems):与后端对不带 answer 的反馈的校验一致(path2_web/annotation/store.py 模块说明
  *   「反馈」),不满足的不送:note 必须写(去掉首尾空白后判空,比后端略严:全是空格的理由不算写了);
  *   node 可点可不点(一个都不点 = 问题不在某一块上或说不清,由 note 说);新建的整族反馈必须带 reference
@@ -31,13 +31,14 @@
  *     最大序号加一。不走对象编号的序列(那个序列只按对象编号推进,issue 值不是对象编号);
  *   · 一次保存要动哪些记录(planIssueSave):这一处带不带 issue 值、同一批里还要改哪些别的处。后端要求带同一个
  *     issue 值的各处内容相同,所以改共享内容必须一批改完;
- *   · 侧栏分组的次序(sortIssueGroups):有朱红的组在前、其次有不买了却还挂着原因标签的,其余在后;同档按组里排第一的那一处
+ *   · 侧栏分组的次序(sortIssueGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;同档按组里排第一的那一处
  *     (sortFeedbackRows 的次序),组内各处也按它排。
- * - 侧栏排序(sortFeedbackRows):朱红在前、不买了却还挂着原因标签的其次、其余在后,同档按股票、start、end、编号(同后端状态接口)。
- *   朱红与否只照后端给的 red,前端不自己判。
+ * - 侧栏排序(sortFeedbackRows):朱红在前、其次是 unjudged(同一次形状上还在买你没评过的日子)和不买了却还挂着原因标签的、
+ *   其余在后,同档按股票、start、end、编号(同后端状态接口)。状态与朱红与否只照后端给的 status、red,前端不自己判。
  */
-import type { EventDict, FeedbackStatusItem, HitDict, Topology } from '../types'
+import type { EventDict, FeedbackStatusItem, FeedbackVerdict, HitDict, Topology } from '../types'
 import { buyDaysOf } from '../render/fold'
+import { feedbackDaysLines } from '../render/feedbackStrip'
 import { TRAIN_END } from './directLinks'
 import { copyReference, type AnnChart, type AnnFeedback, type AnnSample, type FeedbackReference, type FeedbackTarget } from './model'
 
@@ -151,22 +152,25 @@ export function referenceSpans(hits: readonly HitDict[], events: readonly EventD
 const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
 
 /**
- * 一条反馈收进来的 hit(选中这条反馈时它牵出的 hit,stores/view.ts):和后端判它朱红同一个口径
- * (path2_web/annotation/match.py 的 feedback_hits)——买点日落在 [start, end] 里的 hit,不论哪一族;整族反馈另加
- * 基准 event 与它存下的某一段共用 K 线、而且在买的 hit(买点日不论在哪:错误买点只是挪了位置,也算没改好),
- * 逐个 hit 判、不按族合并起止。存下的基准 node 不是 refNode(mapping 现在声明的)、或没存时只有前一样,
- * 不退回按 family_start 对。按结果里的先后。
+ * 一条反馈收进来的 hit(选中这条反馈时它牵出的 hit,stores/view.ts):和后端判它的颜色同一个口径
+ * (path2_web/annotation/match.py 的 feedback_hits),即让它朱红或 unjudged 的那些 hit——有一个买点日:
+ * 落在 [start, end] 里;或是用户说「还算」的(verdict.upheld,不论哪一族);或这个 hit 在同一次形状上(整族反馈:
+ * 基准 event 与它存下的某一段共用 K 线;买点日不论在哪)。用户说「不算」的日子(verdict.cleared)一律不计。
+ * 逐个 hit 判、不按族合并起止。存下的基准 node 不是 refNode(mapping 现在声明的)、或没存时没有同一次形状,
+ * 不退回按 family_start 对。verdict 是 mapping 会话段 verdicts 里这条反馈的那一项(没有记录给 null)。按结果里的先后。
  */
 export function feedbackHits(hits: readonly HitDict[], events: readonly EventDict[], endNode: string | null | undefined,
                              dates: readonly string[],
                              fb: { start: string; end: string; target?: FeedbackTarget; reference?: FeedbackReference | null },
-                             refNode: string | null): HitDict[] {
+                             refNode: string | null, verdict: FeedbackVerdict | null): HitDict[] {
   const byId = new Map(events.map(e => [e.instance_id, e]))
   const ref = fb.target === 'family' && fb.reference && refNode !== null && fb.reference.node === refNode
     ? fb.reference.spans : null
+  const upheld = new Set(verdict?.upheld ?? [])
+  const cleared = new Set(verdict?.cleared ?? [])
   return hits.filter(h => {
-    const days = hitBuyDates(h, byId, endNode, dates)
-    if (days.some(d => fb.start <= d && d <= fb.end)) return true
+    const days = hitBuyDates(h, byId, endNode, dates).filter(d => !cleared.has(d))
+    if (days.some(d => upheld.has(d) || (fb.start <= d && d <= fb.end))) return true
     if (!ref || !days.length) return false
     return spansOf(hitReferenceEvents(h, byId, refNode!), dates).some(a => ref.some(b => overlaps(a, b)))
   })
@@ -252,20 +256,24 @@ export function draftToFeedback(d: FeedbackDraft, origin: { id: string; pattern:
   return fb
 }
 
-/** 侧栏里的档:0 朱红、1 不买了却还挂着会话原因标签(认法变了、毛病还在)、2 其余(状态还没取到的算其余)。 */
+/** 侧栏里的档:0 朱红、1 unjudged(同一次形状上还在买你没评过的日子)或不买了却还挂着会话原因标签(认法变了、
+ *  毛病还在)、2 其余(状态还没取到的算其余)。同后端状态接口的排序。 */
 export function feedbackRank(st: FeedbackStatusOf | null | undefined): 0 | 1 | 2 {
-  return st?.red ? 0 : st?.status === 'unmatched' && st.tag ? 1 : 2
+  return st?.red ? 0 : st?.status === 'unjudged' || (st?.status === 'unmatched' && st.tag) ? 1 : 2
 }
 
 /**
  * 侧栏 feedback 页一行的颜色档,只由接口给的 red / status / tag 推出(朱红与否仍只看 red):
- * - red:朱红,app 还在你说不该买的地方买;
+ * - red:朱红,app 还在你说不该买的日子买;
+ * - unjudged:浅黄、状态写 unjudged——同一次形状上还在买你没评过的日子,等你逐天判(和说不准同一种底色,
+ *   状态文字分开写);
  * - fixed:浅蓝,改好了——不买了且会话没挂原因标签,或还在买但定义改过(接口不算红的 matched);
  * - unsure:浅黄,说不准——不买了却挂着会话原因标签(认法变了、毛病还在),或状态还没取到、读不到行情。
  */
-export function feedbackTone(st: FeedbackStatusOf | null | undefined): 'red' | 'fixed' | 'unsure' {
+export function feedbackTone(st: FeedbackStatusOf | null | undefined): 'red' | 'unjudged' | 'fixed' | 'unsure' {
   if (!st || st.status === null) return 'unsure'
   if (st.red) return 'red'
+  if (st.status === 'unjudged') return 'unjudged'
   return feedbackRank(st) === 1 ? 'unsure' : 'fixed'
 }
 
@@ -285,7 +293,16 @@ export function tagHint(tag: string): string {
   return TAG_HINT[tag] ?? 'reason the session gave for this feedback'
 }
 
-/** 侧栏排序:朱红在前、不买了却还挂着原因标签的其次、其余在后;同档按股票、start、end、编号。不改入参。 */
+/** 侧栏行与面板里状态那一格的悬停(纯文字):没取到写 status not read yet;读不到行情写原因;取到了写来由
+ *  (render/feedbackStrip.ts 的 feedbackDaysLines,同图上记号的悬停,一行一组)。 */
+export function feedbackStatusTip(st: FeedbackStatusOf | null | undefined): string {
+  if (!st) return 'status not read yet'
+  if (st.reason) return st.reason
+  return st.days ? feedbackDaysLines(st.days).join('\n') : 'status under the current app'
+}
+
+/** 侧栏排序(feedbackRank 的三档):朱红在前、其次是 unjudged 和不买了却还挂着原因标签的、其余在后;同档按股票、start、
+ *  end、编号。不改入参。 */
 export function sortFeedbackRows(rows: readonly FeedbackRow[],
                                  statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): FeedbackRow[] {
   const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -409,7 +426,7 @@ export function needsIssueChoice(draft: IssueContent, group: IssueGroup | null, 
 
 /**
  * 侧栏的分组与次序:rows 先按 sortFeedbackRows 排(组内各处、同档的组都照它),再按 issue 分组;
- * 有朱红的组在前、其次有「不买了却还挂着原因标签」的,其余在后。不改入参。
+ * 有朱红的组在前、其次有 unjudged 或「不买了却还挂着原因标签」的,其余在后。不改入参。
  */
 export function sortIssueGroups(rows: readonly FeedbackRow[],
                                 statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): IssueGroup[] {

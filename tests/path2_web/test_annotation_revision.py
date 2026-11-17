@@ -260,9 +260,33 @@ def test_feedback_status_changes_lost_and_in_range_count(env):
                       "- `f-pc-1`「不该买」：1 处，还在买 0 处，这一版变了 1 处"]
     assert "另有 1 个 issue 各处都不买了、这一版没变。" in sec        # f-pc-3
     assert "其余 3 条没变" in sec
-    assert "现在 5 条反馈：朱红 1 条、基准 node 对不上 1 条、`unmatched` 2 条。" in sec
+    assert "现在 5 条反馈：朱红 1 条、还没评 0 条、基准 node 对不上 1 条、`unmatched` 2 条。" in sec
     assert "共 3 天。" in _section(_report(env), "② ")
     assert "没有。" in _section(_report(env), "③ ")
+
+
+def test_verdicts_decide_status_in_report_and_digest(env):
+    """逐天判断从 mapping 会话段 verdicts 读,新旧两版都按它判(它不随版本变):同一次形状上范围外在买的日子,没评过的
+    记还没评(unjudged),记了还算的朱红;报告 ① 的总数与「各 issue 现在」、摘要的 issue 一节都数到还没评的。"""
+    _save(env,
+          _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
+          _fb("f-pc-2", "AAA", D[22], D[23], target="family", family_start=D[10], reference=_ref(D[10])))
+    env.write_mapping(session={"verdicts": {"f-pc-2": {"upheld": [D[15], D[16]]}}})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16]]})}
+    _start(env)
+    env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16], D[17]]})}   # 改 app:同一次形状多买一天,状态都不变
+
+    sec = _section(_report(env), "① ")
+    rows, issues, lost = _fb_parts(sec)
+    assert rows == [] and lost == []
+    assert "现在 2 条反馈：朱红 1 条、还没评 1 条、基准 node 对不上 0 条、`unmatched` 0 条。" in sec
+    assert issues == ["- `f-pc-2`「不该买」：1 处，还在买 1 处",
+                      "- `f-pc-1`「不该买」：1 处，还在买 0 处，还没评 1 处"]
+    digest = _section(_digest(env), "issue")
+    assert "还在买 1 处、还没评 1 处、基准 node 对不上 0 处。" in digest
+    assert "### `f-pc-1`（1 处，还在买 0 处，还没评 1 处）" in digest
+    assert "还没评（`unjudged`）" not in digest      # 摘要里状态照写取值
+    assert "`unjudged`" in digest
 
 
 def test_shared_issue_grouped_with_still_bought_count(env):
@@ -305,7 +329,7 @@ def test_feedback_added_and_deleted_and_family_grows(env):
                                                   "「不该买」（f-pc-3）：（没有这条） → `matched`"]
     assert issues == ["- `f-pc-3`「不该买」：1 处，还在买 1 处，这一版变了 1 处"]   # 新标的算变了;删掉的不进这里
     assert "另有 1 个 issue 各处都不买了、这一版没变。" in sec                     # f-pc-2
-    assert "其余 1 条没变。" in sec and "现在 2 条反馈：朱红 1 条、基准 node 对不上 0 条、`unmatched` 1 条。" in sec
+    assert "其余 1 条没变。" in sec and "现在 2 条反馈：朱红 1 条、还没评 0 条、基准 node 对不上 0 条、`unmatched` 1 条。" in sec
     up = _section(report, "④ ")
     assert "共 3 天、1 族。" in up
     assert f"- [AAA {D[100]} 起的一族]({_link(D[103])})：2 天变 5 天" in up
@@ -502,7 +526,7 @@ def test_report_and_digest_take_feedback_with_and_without_answer(env):
     assert "「整体不像」（f-pc-3，issue i-pc-1）：`matched` → `unmatched`" in "\n".join(rows)
     assert "- `i-pc-1`「整体不像」：2 处，还在买 0 处，这一版变了 2 处" in issues
     sec = _section(digest, "issue")
-    assert "共 4 个 issue、5 处；还在买 5 处、基准 node 对不上 0 处。" in sec
+    assert "共 4 个 issue、5 处；还在买 5 处、还没评 0 处、基准 node 对不上 0 处。" in sec
     assert "### `i-pc-1`（2 处，还在买 2 处）" in sec and "### `f-pc-2`（1 处，还在买 1 处）" in sec
     assert "- 落在：bo" in sec and "- 落在：没点 node" in sec and "  > （没写）" in sec
 
@@ -653,7 +677,7 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert "- sample `s-pc-6`（AAA " + D[100] + "）：`judgment`" in _section(digest, "上一轮以来的变化")
 
     sec = _section(digest, "issue")
-    assert "共 2 个 issue、3 处；还在买 2 处、基准 node 对不上 0 处。" in sec
+    assert "共 2 个 issue、3 处；还在买 2 处、还没评 0 处、基准 node 对不上 0 处。" in sec
     assert sec.index("### `f-pc-8`") < sec.index("### `i-pc-1`")       # 同是还在买的,按名字
     assert "### `i-pc-1`（2 处，还在买 1 处）\n- 落在：bo\n- note：\n  > 追高了\n- 账本：还没有条件" in sec
     assert (f"  - [AAA {D[9]}～{D[12]}]({_link(D[9])}) `family`（起点 {D[9]}，基准 bo：{D[9]}） `matched`；"

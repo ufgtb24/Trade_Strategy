@@ -5,9 +5,11 @@
 - 样本 match:sample_match 逐例给出 fixtures/match_examples.json 里写好的答案(前端 compareRead.ts 的 matchOf
   过同一份文件,见 path2_web_ui/tests/annotate.match-examples.spec.ts);距离按 K 线根数算,样本日不是交易日 → unmatched;
 - 反馈状态:point 当天有买点 matched、只有前后一天有 unmatched;range 边界内外;family 按基准 node 认同一次形状:
-  票 16「拦什么、放什么」表逐行一例,连同一条反馈收进来的 hit(feedback_hits)和新建整族反馈要存的基准 event 起止,
-  都照 fixtures/reference_examples.json 写好的答案(前端 annotate/feedback.ts 过同一份文件,见
-  path2_web_ui/tests/annotate.reference-examples.spec.ts);朱红 = matched 且没挂「定义改过」;
+  决策票 16「拦什么、放什么」表逐行一例;用户的逐天判断(还算 upheld / 不算 cleared)按决策票 17 的表逐行、
+  坏的拦住与正常的放过两面各一例(同一次形状上没评过的日子 unjudged、还算的朱红、不算的不计、第三态里还算的
+  朱红、范围里记不算);连同一条反馈收进来的 hit(feedback_hits)、按天拆开的买点日(feedback_check)和新建整族
+  反馈要存的基准 event 起止,都照 fixtures/reference_examples.json 写好的答案(前端 annotate/feedback.ts 过同一份
+  文件,见 path2_web_ui/tests/annotate.reference-examples.spec.ts);朱红 = matched 且没挂「定义改过」;
 - app_ver:改 `.py`、改默认参数文件、增删 `.py` 会变;改 mapping.yaml、另存的参数文件、增删 __pycache__ 不变;
 - app_buys:买点日 = 每个 hit 的买点事件跨度里的每一根(与前端 buyDaysOf 同口径,含 'node.slot' 的写法),
   族按 hit 起点分;每个 hit 的基准 event 取 hit 绑定的事件及其直接子段里基准 node 的,全部基准 event 不论档位、
@@ -85,28 +87,28 @@ def _fb(target, start, end, family_start=None):
 
 
 def test_point_on_buy_day_matched_neighbours_unmatched():
-    assert m.feedback_status(_fb("point", D[6], D[6]), BUYS) == "matched"
-    assert m.feedback_status(_fb("point", D[5], D[5]), BUYS) == "unmatched"   # 买点前一天
-    assert m.feedback_status(_fb("point", D[8], D[8]), BUYS) == "unmatched"   # 买点后一天
+    assert m.feedback_status(_fb("point", D[6], D[6]), BUYS, None) == "matched"
+    assert m.feedback_status(_fb("point", D[5], D[5]), BUYS, None) == "unmatched"   # 买点前一天
+    assert m.feedback_status(_fb("point", D[8], D[8]), BUYS, None) == "unmatched"   # 买点后一天
 
 
 def test_range_boundaries():
-    assert m.feedback_status(_fb("range", D[7], D[10]), BUYS) == "matched"    # 起点正好是买点
-    assert m.feedback_status(_fb("range", D[2], D[6]), BUYS) == "matched"     # 终点正好是买点
-    assert m.feedback_status(_fb("range", D[8], D[15]), BUYS) == "unmatched"  # 紧挨着买点之后
-    assert m.feedback_status(_fb("range", D[1], D[5]), BUYS) == "unmatched"   # 紧挨着买点之前
+    assert m.feedback_status(_fb("range", D[7], D[10]), BUYS, None) == "matched"    # 起点正好是买点
+    assert m.feedback_status(_fb("range", D[2], D[6]), BUYS, None) == "matched"     # 终点正好是买点
+    assert m.feedback_status(_fb("range", D[8], D[15]), BUYS, None) == "unmatched"  # 紧挨着买点之后
+    assert m.feedback_status(_fb("range", D[1], D[5]), BUYS, None) == "unmatched"   # 紧挨着买点之前
 
 
 def test_family_in_range_and_without_reference():
     # 只看日期:范围里有买点就 matched,不管是不是这一族的、存没存基准 event 起止
-    assert m.feedback_status(_fb("family", D[4], D[6], family_start=D[3]), BUYS) == "matched"
+    assert m.feedback_status(_fb("family", D[4], D[6], family_start=D[3]), BUYS, None) == "matched"
     # 范围外起点相同的那一族还在买,但这条没存基准 event 起止(BUYS 也没取基准 event)→ lost,不退回按起点对
-    assert m.feedback_status(_fb("family", D[9], D[11], family_start=D[0]), BUYS) == "lost"
+    assert m.feedback_status(_fb("family", D[9], D[11], family_start=D[0]), BUYS, None) == "lost"
 
 
 def test_feedback_status_bad_input():
     with pytest.raises(ValueError):
-        m.feedback_status(_fb("week", D[1], D[2]), BUYS)
+        m.feedback_status(_fb("week", D[1], D[2]), BUYS, None)
 
 
 # ───────────────────────── 整族反馈按基准 node:例子文件 ─────────────────────────
@@ -142,9 +144,17 @@ def test_reference_examples(case):
     res, win = _ref_run()
     buys = app_buys(res, win, REF["end_node"], reference=case["declared"])
     fb = {"id": "f-pc-1", **case["feedback"]}
-    assert m.feedback_status(fb, buys) == case["expect"]["status"], case["why"]
+    verdict = case.get("verdict")
+    status, days = m.feedback_check(fb, buys, verdict)
+    assert status == case["expect"]["status"], case["why"]
+    assert m.feedback_status(fb, buys, verdict) == status
+    if "days" in case["expect"]:
+        assert days == case["expect"]["days"], case["why"]
     ids = [h["hit_id"] for h in REF["analysis"]["hits"]]
-    assert [ids[i] for i in m.feedback_hits(fb, buys)] == case["expect"]["hits"], case["why"]
+    assert [ids[i] for i in m.feedback_hits(fb, buys, verdict)] == case["expect"]["hits"], case["why"]
+    # 收进来的 hit = 有一个买点日落在 in_range / upheld / unjudged 里的(颜色由它们定,牵出的也是它们)
+    counted = set(days["in_range"]) | set(days["upheld"]) | set(days["unjudged"])
+    assert bool(case["expect"]["hits"]) == bool(counted), case["why"]
 
 
 @pytest.mark.parametrize("fam", REF["families"], ids=[str(f["start"]) for f in REF["families"]])
@@ -163,8 +173,35 @@ def test_reference_examples_cover_the_table():
     assert {"QBTS f-pc-92", "IXHL f-pc-90", "CRNC f-pc-74、LUMN f-pc-95 / 现行规则不变", "起点碰巧同一天",
             "单根阶跃挪开", "reference 从 step 改成别的", "票 18 补存之前的那 4 条", "存了两段",
             "切成两段(V16-1 兜底)", "同起点不同终点"} <= rows
-    assert {c["expect"]["status"] for c in REF["cases"]} == {"matched", "unmatched", "lost"}
+    assert {c["expect"]["status"] for c in REF["cases"]} == {"matched", "unjudged", "unmatched", "lost"}
     assert len({c["name"] for c in REF["cases"]}) == len(REF["cases"])
+
+
+def test_verdict_examples_cover_the_table():
+    """决策票 17「拦什么、放什么」表里关于状态、归本票的各行都有例子,坏的拦住与正常的放过两面都有;
+    一天的反馈也有逐天判断的例子;按天拆开的四组日子各在某个例子里出现过。"""
+    rows = {c["row"] for c in REF["cases"]}
+    assert {"票17 QBTS 两天记还算", "票17 同上没有记录", "票17 两天记不算", "票17 多出一天不在记录里",
+            "票17 范围里记不算", "票17 范围里在买没有记录", "票17 第三态记还算"} <= rows
+    by_row: dict = {}
+    for c in REF["cases"]:
+        by_row.setdefault(c["row"], set()).add(c["expect"]["status"])
+    assert {"matched", "unmatched"} <= by_row["票17 范围里记不算"]          # 记不算的那几天不计,其余照旧朱红
+    assert {"matched", "lost"} <= by_row["票17 第三态记还算"]               # 记还算且在买朱红,不买照旧 lost
+    assert any(c["feedback"]["target"] == "point" and "verdict" in c for c in REF["cases"])
+    for k in ("in_range", "upheld", "unjudged", "cleared"):
+        assert any(c["expect"].get("days", {}).get(k) for c in REF["cases"]), k
+
+
+def test_verdict_cleared_wins_over_upheld_on_the_same_day():
+    """同一天两样都记了(mapping 的形状检查本来不让)时「不算」优先,状态、拆开的日子与收进来的 hit 说法一致。"""
+    res, win = _ref_run()
+    buys = app_buys(res, win, REF["end_node"], reference="step")
+    fb = {"id": "f-pc-1", "target": "point", "start": "2025-01-29", "end": "2025-01-29"}
+    both = {"upheld": ["2025-01-30"], "cleared": ["2025-01-30"]}
+    assert m.feedback_check(fb, buys, both) == ("unmatched", {"in_range": [], "upheld": [], "unjudged": [],
+                                                              "cleared": ["2025-01-30"]})
+    assert m.feedback_hits(fb, buys, both) == []
 
 
 def test_is_red():
@@ -174,8 +211,12 @@ def test_is_red():
     assert not m.is_red("unmatched", None)
     assert not m.is_red("lost", None)
     # 页面上显示的:lost 并进 unmatched;标签只在 matched 或 lost 时挂
-    assert [m.shown_status(x) for x in ("matched", "unmatched", "lost", None)] == ["matched", "unmatched", "unmatched", None]
-    assert [m.shown_tag(x, "for_tuning") for x in ("matched", "lost", "unmatched", None)] == ["for_tuning", "for_tuning", None, None]
+    assert not m.is_red("unjudged", None)
+    assert [m.shown_status(x) for x in ("matched", "unjudged", "unmatched", "lost", None)] == \
+        ["matched", "unjudged", "unmatched", "unmatched", None]
+    # unjudged 不挂原因标签:它等的是用户的判断,不是会话的原因
+    assert [m.shown_tag(x, "for_tuning") for x in ("matched", "lost", "unjudged", "unmatched", None)] == \
+        ["for_tuning", "for_tuning", None, None, None]
     assert m.shown_tag("lost", None) is None
     assert not m.is_red(None, None)       # 行情读不到的股票
 
@@ -279,7 +320,7 @@ def test_app_buys_slot_path_families_and_reference_events():
     assert plain.families == b.families
     # 没声明时一条反馈收进来的仍是范围里买的 hit(与前端 feedbackHits 在没有基准 node 时同口径)
     assert m.feedback_hits({"target": "family", "start": D[6], "end": D[6], "reference": {"node": "step", "spans": [[D[1], D[1]]]}},
-                           plain) == [1]
+                           plain, None) == [1]
     assert m.same_shape_hits({"target": "family", "start": D[6], "end": D[6],
                               "reference": {"node": "step", "spans": [[D[1], D[1]]]}}, plain) == []
 

@@ -222,11 +222,17 @@ describe('侧栏排序', () => {
       .toEqual(['f-pc-1', 'f-pc-5', 'f-pc-6', 'f-pc-4', 'f-pc-3', 'f-pc-2'])
     expect(rows.map(r => r.feedback.id)).toEqual(before)
     expect(feedbackRank(undefined)).toBe(2)
+    // unjudged(同一次形状上还在买你没评过的日子)和不买了却挂着标签的同一档,排在朱红之后
+    expect(feedbackRank({ status: 'unjudged', tag: null, red: false, reason: null })).toBe(1)
+    const st2 = { ...st, 'f-pc-6': { status: 'unjudged' as const, tag: null, red: false, reason: null } }
+    expect(sortFeedbackRows(rows, st2).map(r => r.feedback.id))
+      .toEqual(['f-pc-1', 'f-pc-6', 'f-pc-5', 'f-pc-4', 'f-pc-3', 'f-pc-2'])
   })
 
   it('feedbackTone:朱红 = 接口给的 red;浅蓝 = 不买了没挂标签、或定义改过;浅黄 = 不买了却挂着标签、状态没取到或读不到', () => {
-    const s = (status: 'matched' | 'unmatched' | null, tag: string | null, red: boolean) => ({ status, tag, red, reason: null })
+    const s = (status: 'matched' | 'unjudged' | 'unmatched' | null, tag: string | null, red: boolean) => ({ status, tag, red, reason: null })
     expect(feedbackTone(s('matched', null, true))).toBe('red')
+    expect(feedbackTone(s('unjudged', null, false))).toBe('unjudged')        // 还没评:和说不准分开的一档
     expect(feedbackTone(s('matched', 'for_tuning', true))).toBe('red')         // 会话挂了原因、app 还在买:仍是朱红
     expect(feedbackTone(s('matched', 'redefined', false))).toBe('fixed')
     expect(feedbackTone(s('unmatched', null, false))).toBe('fixed')

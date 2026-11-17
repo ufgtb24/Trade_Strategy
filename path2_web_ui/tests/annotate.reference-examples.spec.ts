@@ -1,7 +1,9 @@
-// 整族反馈按基准 node 认「同一次形状」:前端 annotate/feedback.ts 的 feedbackHits(选中一条反馈时牵出的 hit)与
-// referenceSpans(新建整族反馈时存下的基准 event 起止)逐例通过与后端 path2_web/annotation/match.py(feedback_hits)、
-// path2_web/app_run.py(app_buys)共用的例子文件(唯一的事实来源,不另抄答案;后端那一半见
-// tests/path2_web/test_annotation_match.py)。状态三态只由后端判,前端不判,这里只比收进来的 hit 与存下的起止。
+// 整族反馈按基准 node 认「同一次形状」、按用户的逐天判断(还算 / 不算)定颜色:前端 annotate/feedback.ts 的
+// feedbackHits(选中一条反馈时牵出的 hit,连同逐天判断)与 referenceSpans(新建整族反馈时存下的基准 event 起止)
+// 逐例通过与后端 path2_web/annotation/match.py(feedback_hits)、path2_web/app_run.py(app_buys)共用的例子文件
+// (唯一的事实来源,不另抄答案;后端那一半见 tests/path2_web/test_annotation_match.py)。状态只由后端判,前端不判,
+// 这里只比收进来的 hit 与存下的起止;收进来的 hit 就是让它朱红或 unjudged 的那些,所以状态是 unmatched / lost 的
+// 例子收进来的必为空、matched / unjudged 的必不空(两边对同一组数据给出同一档的前提)。
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -17,8 +19,10 @@ const hits = doc.analysis.hits as HitDict[]
 describe('reference_examples.json:一条反馈收进来的 hit', () => {
   for (const c of doc.cases as any[]) {
     it(`${c.name}`, () => {
-      const got = feedbackHits(hits, events, doc.end_node, days, c.feedback, c.declared).map(h => h.hit_id)
+      const got = feedbackHits(hits, events, doc.end_node, days, c.feedback, c.declared, c.verdict ?? null)
+        .map(h => h.hit_id)
       expect(got, c.why).toEqual(c.expect.hits)
+      expect(got.length > 0, c.why).toBe(c.expect.status === 'matched' || c.expect.status === 'unjudged')
     })
   }
 })

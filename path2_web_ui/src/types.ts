@@ -161,20 +161,32 @@ export interface AppMapping {
   session?: MappingSession | null
   session_problem?: string | null
 }
-/** mapping 的会话段:每轮开头的定格、由反馈等推出的条件、还没改好的反馈的原因标签(反馈编号 → 标签)。 */
+/** mapping 的会话段:每轮开头的定格、由反馈等推出的条件、还没改好的反馈的原因标签(反馈编号 → 标签)、
+ *  用户对反馈的逐天判断(反馈编号 → FeedbackVerdict)。 */
 export interface MappingSession {
   snapshot?: { seen: Record<string, number>; samples: string[]; at?: string }
   conditions?: { where: string; from: string[]; state: string }[]
   tags?: Record<string, string>
+  verdicts?: Record<string, FeedbackVerdict>
 }
-/** 反馈在当前 app 下的状态(GET /feedback/status 的一条):status 读不到行情时为 null,原因在 reason;
- *  tag 是会话段里这条的原因标签(没有为 null);red 是画不画朱红(后端判一次,前端照着画、照着排)。 */
+/** 用户对一条反馈逐天下的判断(mapping 会话段 verdicts 的一项,只记用户的话):upheld 是说「还算」的日子
+ *  (这天 app 在买就还算这条的错),cleared 是说「不算」的日子(不计)。两个键都可能没有(当空)。 */
+export interface FeedbackVerdict { upheld?: string[]; cleared?: string[] }
+/** 一条反馈当前在买的日子按用途拆开(后端 path2_web/annotation/match.py 的 feedback_check;各组升序、互不重叠):
+ *  in_range 范围里在买、用户没说「不算」的;upheld 范围外在买、用户说「还算」的;unjudged 同一次形状上范围外在买、
+ *  用户还没评过的;cleared 本该计进前几组、但用户说「不算」的(只给悬停写来由)。 */
+export interface FeedbackDays { in_range: string[]; upheld: string[]; unjudged: string[]; cleared: string[] }
+/** 反馈在当前 app 下的状态(GET /feedback/status 的一条):status 是 matched(还在买用户说不该买的日子)/
+ *  unjudged(同一次形状上还在买用户没评过的日子)/ unmatched(不买了),读不到行情时为 null,原因在 reason;
+ *  tag 是会话段里这条的原因标签(没有为 null);red 是画不画朱红(后端判一次,前端照着画、照着排);days 是按天
+ *  拆开的买点日(悬停写来由),读不到行情时为 null。 */
 export interface FeedbackStatusItem {
   id: string
-  status: 'matched' | 'unmatched' | null
+  status: 'matched' | 'unjudged' | 'unmatched' | null
   tag: string | null
   red: boolean
   reason: string | null
+  days?: FeedbackDays | null
 }
 /** GET /feedback/status:app 是当前 pattern 的 app(找不到为 null,原因在 reason);items 已按侧栏顺序排好。 */
 export interface FeedbackStatusResp {

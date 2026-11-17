@@ -1,0 +1,298 @@
+{
+ "new_step_app_ver": "32dd64edf923d266",
+ "pattern": "new_step",
+ "ledger_verdicts": {
+  "f-pc-92": {
+   "upheld": [
+    "2025-05-08",
+    "2025-05-09"
+   ],
+   "cleared": []
+  }
+ },
+ "endpoint": {
+  "app": "new_step",
+  "app_ver": "32dd64edf923d266",
+  "reason": null,
+  "items": [
+   {
+    "id": "f-pc-74",
+    "status": "matched",
+    "tag": "unhandled",
+    "red": true,
+    "reason": null,
+    "days": {
+     "in_range": [
+      "2025-01-15",
+      "2025-01-21",
+      "2025-01-22",
+      "2025-01-28",
+      "2025-01-29",
+      "2025-01-30"
+     ],
+     "upheld": [],
+     "unjudged": [
+      "2025-02-04",
+      "2025-02-05",
+      "2025-02-07",
+      "2025-02-10",
+      "2025-02-13",
+      "2025-02-18",
+      "2025-02-28",
+      "2025-03-05",
+      "2025-03-06"
+     ],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-72",
+    "status": "matched",
+    "tag": "unhandled",
+    "red": true,
+    "reason": null,
+    "days": {
+     "in_range": [
+      "2022-03-15",
+      "2022-03-16",
+      "2022-03-17",
+      "2022-03-28",
+      "2022-03-29",
+      "2022-03-30",
+      "2022-04-04",
+      "2022-04-07",
+      "2022-04-08",
+      "2022-04-13",
+      "2022-04-14",
+      "2022-04-18",
+      "2022-04-19",
+      "2022-04-20",
+      "2022-04-22",
+      "2022-04-25",
+      "2022-04-28",
+      "2022-05-03"
+     ],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-89",
+    "status": "matched",
+    "tag": "unhandled",
+    "red": true,
+    "reason": null,
+    "days": {
+     "in_range": [
+      "2024-05-02",
+      "2024-05-09",
+      "2024-05-14",
+      "2024-05-15",
+      "2024-05-20"
+     ],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-95",
+    "status": "matched",
+    "tag": "unhandled",
+    "red": true,
+    "reason": null,
+    "days": {
+     "in_range": [
+      "2024-08-13",
+      "2024-08-14",
+      "2024-08-16",
+      "2024-08-20",
+      "2024-08-23",
+      "2024-08-28",
+      "2024-08-30",
+      "2024-09-04",
+      "2024-09-05",
+      "2024-09-06",
+      "2024-09-11",
+      "2024-09-12",
+      "2024-09-16",
+      "2024-09-18",
+      "2024-09-19",
+      "2024-09-20",
+      "2024-09-23",
+      "2024-09-25",
+      "2024-09-27",
+      "2024-10-02"
+     ],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-92",
+    "status": "matched",
+    "tag": "unhandled",
+    "red": true,
+    "reason": null,
+    "days": {
+     "in_range": [],
+     "upheld": [
+      "2025-05-08",
+      "2025-05-09"
+     ],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-93",
+    "status": "matched",
+    "tag": "unhandled",
+    "red": true,
+    "reason": null,
+    "days": {
+     "in_range": [
+      "2024-12-30"
+     ],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-104",
+    "status": "unmatched",
+    "tag": null,
+    "red": false,
+    "reason": null,
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-94",
+    "status": "unmatched",
+    "tag": null,
+    "red": false,
+    "reason": null,
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-90",
+    "status": "unmatched",
+    "tag": null,
+    "red": false,
+    "reason": null,
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   {
+    "id": "f-pc-101",
+    "status": "unmatched",
+    "tag": null,
+    "red": false,
+    "reason": null,
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   }
+  ]
+ },
+ "qbts_endpoint_ok": true,
+ "feedback": {
+  "start": "2025-03-18",
+  "end": "2025-03-25",
+  "target": "family",
+  "family_start": "2025-02-21",
+  "reference": {
+   "node": "step",
+   "spans": [
+    [
+     "2025-03-14",
+     "2025-03-14"
+    ]
+   ]
+  },
+  "note": "相对成交量不够大",
+  "nodes": [
+   "step"
+  ]
+ },
+ "by_ledger": {
+  "current": {
+   "verdict": {
+    "upheld": [
+     "2025-05-08",
+     "2025-05-09"
+    ],
+    "cleared": []
+   },
+   "status": "matched",
+   "days": {
+    "in_range": [],
+    "upheld": [
+     "2025-05-08",
+     "2025-05-09"
+    ],
+    "unjudged": [],
+    "cleared": []
+   },
+   "want": "matched",
+   "ok": true
+  },
+  "none": {
+   "verdict": null,
+   "status": "unjudged",
+   "days": {
+    "in_range": [],
+    "upheld": [],
+    "unjudged": [
+     "2025-05-08",
+     "2025-05-09"
+    ],
+    "cleared": []
+   },
+   "want": "unjudged",
+   "ok": true
+  },
+  "cleared_two": {
+   "verdict": {
+    "upheld": [],
+    "cleared": [
+     "2025-05-08",
+     "2025-05-09"
+    ]
+   },
+   "status": "unmatched",
+   "days": {
+    "in_range": [],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": [
+     "2025-05-08",
+     "2025-05-09"
+    ]
+   },
+   "want": "unmatched",
+   "ok": true
+  }
+ },
+ "all_ok": true
+}

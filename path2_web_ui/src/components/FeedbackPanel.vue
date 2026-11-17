@@ -91,8 +91,8 @@
  *   下次打开回到默认位置。拖动不关面板、不夺焦点;
  * - 页头:股票、日期范围、target(point / family / range);改一条已有的反馈时多 delete。改起止不在面板里:
  *   点亮 feedback 工具、拖选中那条竖带的左右边(日期范围的悬停写着这句;stores/feedback.ts 的 resize);
- * - 改一条已有的反馈时页头下多一行 status:当前 app 在这段里还买不买(matched / unmatched,还没取到写灰字
- *   null,悬停写取不到的原因),接口给了会话原因标签的后面照着挂(同侧栏 feedback 页,悬停写这个取值的意思)。悬停提示
+ * - 改一条已有的反馈时页头下多一行 status:当前 app 在这段里还买不买(matched / unjudged / unmatched,还没取到
+ *   写灰字 null,悬停写取不到的原因,取到了写按天拆开的来由,同记号悬停),接口给了会话原因标签的后面照着挂(同侧栏 feedback 页,悬停写这个取值的意思)。悬停提示
  *   有的内容面板里都有了,所以面板开着时副图不弹悬停提示(KlineChart.vue);
  * - 范围里有当前 pattern 的正样本时多一行 pos sample inside(不拦);
  * - 一打开就是完整的面板,没有「先选答案」这一步。键值几行从上到下:
@@ -128,7 +128,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
 import type { FeedbackTarget } from '../annotate/model'
-import { tagHint, type FeedbackProblem, type IssueChoice } from '../annotate/feedback'
+import { feedbackStatusTip, tagHint, type FeedbackProblem, type IssueChoice } from '../annotate/feedback'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
   clampToViewport, NOTE_MAX_H, noteHeight, panelKeyAction, placePanel, type PanelAnchor, type Pt, type Size,
@@ -193,7 +193,7 @@ const SPAN_HINT = computed(() => (p.value?.editingId
   : SPAN_HINT_BASE))
 /** 正在改的这条反馈在当前 app 下的状态(新拖的还没存,没有) */
 const status = computed(() => (p.value?.editingId ? fb.statusById[p.value.editingId] ?? null : null))
-const statusTip = computed(() => (status.value ? status.value.reason ?? 'status under the current app' : 'status not read yet'))
+const statusTip = computed(() => feedbackStatusTip(status.value))
 /** 会话原因标签:接口给了就挂(挂不挂后端已判过) */
 const tag = computed(() => status.value?.tag ?? null)
 const picked = computed(() => p.value?.nodes ?? [])

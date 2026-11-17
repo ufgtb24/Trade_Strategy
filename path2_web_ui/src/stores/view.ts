@@ -168,7 +168,7 @@ import { computed, ref, shallowRef, watch, type ComputedRef } from 'vue'
 import type {
   MultiScanResultFile, StockResult, PerPatternResult,
   HitDict, EventDict, Tier, Diagnostics, Level, SerializedPattern, Analysis, ScanMeta,
-  TimeScopeResponse, PairScopeResponse, WorkingCopySlot, ViewWindow,
+  TimeScopeResponse, PairScopeResponse, WorkingCopySlot, ViewWindow, FeedbackVerdict,
 } from '../types'
 import { deriveNodeColors } from '../render/colors'
 import {
@@ -904,6 +904,8 @@ export const useViewStore = defineStore('view', () => {
                         reference?: FeedbackReference | null }[]
     /** mapping 声明的基准 node(整族反馈收进来的 hit 按它认,annotate/feedback.ts 的 feedbackHits) */
     referenceNode?: () => string | null
+    /** mapping 会话段里用户的逐天判断(反馈编号 → {upheld, cleared};一条反馈收进来的 hit 按它减掉、加上日子) */
+    verdicts?: () => Readonly<Record<string, FeedbackVerdict>>
     onAnchor?: (s: Sel) => void
     /** 样本的成员框(图上「选中样本时成员框照常、其余框画淡」用) */
     memberBoxes?: (sampleId: string) => readonly string[]
@@ -944,21 +946,22 @@ export const useViewStore = defineStore('view', () => {
     const hits = effectiveAnalysis.value?.hits ?? []
     const events = effectiveAnalysis.value?.events ?? []
     const src = selSources.value
+    const verdicts = src.verdicts?.() ?? {}
     return {
       hits, hitsById: hitsById.value, byId: byIdMap.value, endNode: endNode.value, hitOrder: hitOrder.value,
       using: usingOf.value, bound, bandOf: bandKeyOf,
       bandFamilies: bandFamiliesCached,
       feedbacks: (src.feedbacks?.() ?? []).map(f => ({
         id: f.id,
-        hitIds: feedbackHits(hits, events, endNode.value, barDates.value, f, referenceNode.value)
-          .map(m => m.hit_id) })),
+        hitIds: feedbackHits(hits, events, endNode.value, barDates.value, f, referenceNode.value,
+                             verdicts[f.id] ?? null).map(m => m.hit_id) })),
       samples: src.samples?.() ?? [],
       boxes: src.boxes?.() ?? [],
       lineDay: currentDay.value,
     }
   })
   const world = computed(() => makeWorld(worldCtx.value))
-  /** 这张图上一条反馈收进来的 hit 编号(annotate/feedback.ts 的 feedbackHits,和后端判朱红同一口径);
+  /** 这张图上一条反馈收进来的 hit 编号(annotate/feedback.ts 的 feedbackHits,和后端判颜色同一口径);
    *  不在这张图上的为空 */
   function feedbackHitIdsOf(id: string): readonly string[] {
     return worldCtx.value.feedbacks.find(f => f.id === id)?.hitIds ?? []

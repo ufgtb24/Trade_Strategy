@@ -59,3 +59,5 @@ session:
     f-pc-89: unhandled
     f-pc-95: unhandled
     f-pc-93: unhandled
+  verdicts:
+    f-pc-92: {upheld: [2025-05-08, 2025-05-09], cleared: []}
