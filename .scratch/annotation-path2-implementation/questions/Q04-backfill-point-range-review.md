@@ -1,6 +1,6 @@
 # 票 22 写入前过目：6 条一天、一段的反馈要补存的当时那次阶跃
 
-Status: open
+Status: resolved
 Blocks: 22
 Raised: 2026-11-17 ticket-22
 Recommended: 批准写入
@@ -112,3 +112,4 @@ Recommended: 批准写入
 ## Comments
 
 - 2026-11-17 ticket-22：提出（票 22 的人审闸）。
+- 2026-11-17 调度会话：用户选「批准写入」，转告 ticket-22 按暂停标记的恢复步骤写入，问题结。
