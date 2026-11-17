@@ -56,10 +56,10 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
 - 反馈只看用户自己挑的(来源 picked);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes;
   记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不输出、不拿来分类。
 - issue:带同一个 issue 值的几处反馈是一个 issue,不带的各自一个(用反馈编号当名字)。
-- 判法全部复用 path2_web/annotation/match.py:反馈状态 feedback_status(按 mapping 会话段的逐天判断 verdicts 判;
-  它不随版本变,新旧两版都按现在这份判)、同一次形状上还在买的 hit same_shape_hits、
-  朱红 is_red、样本 match 用 sample_match(按 K 线根数算距离);样本级的改动用 path2_web/annotation/changes.py
-  的 pattern_changes 取(与 GET /annotations/changes 同一个函数)。
+- 判法全部复用 path2_web/annotation/match.py:反馈状态与按天拆开的买点日 feedback_check(按 mapping 会话段的逐天
+  判断 verdicts 判;它不随版本变,新旧两版都按现在这份判;「还没评」的日子、摘要里各处的四组日子都取它拆出的,
+  不另算)、朱红 is_red、样本 match 用 sample_match(按 K 线根数算距离);样本级的改动用
+  path2_web/annotation/changes.py 的 pattern_changes 取(与 GET /annotations/changes 同一个函数)。
 - 基准 node:跑 app 时把 mapping 声明的基准 node(reference)交给 app_buys,每只股票的买点连同每个 hit 的基准
   event 起止、全部基准 event 的起止存进 round 文件,整族反馈按它判。mapping 没写 reference(或它指向不存在的
   node)时 start_round 照常定格(这时旧版的整族反馈都判不了、记 lost,会打印一句提醒),改版报告拒绝出:改 app
@@ -74,7 +74,14 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
    或这一版有一处状态变了的 issue 各一行(标了几处、还在买几处、还没评几处、lost 几处、这一版变了几处),
    其余只给个数。「变了」= 旧状态 ≠ 新状态,
    上一轮没有、这一轮新标的那处也算;这一轮删掉的反馈不属于任何 issue,只在逐条那一段出现。每条现在是 lost
-   (报告里写「基准 node 对不上」)的留一行待会话交代「改好了 / 认法变了」;
+   (报告里写「基准 node 对不上」)的留一行待会话交代「改好了 / 认法变了」(认法变了、同一次形状挪了位置还在买的,
+   会话不替用户判毛病还在不在,照「还没评的日子」的格式写出那几天,交用户逐天定)。
+   随后「还没评的日子」(决策票 17 结论 3):有「还没评」日子的每条反馈(按 feedback_check 拆出的 unjudged 挑,
+   不按状态挑:范围里还在买、同一次形状上又有没评的日子的也列),写这条译出的条件(账本 conditions 里 from 含它
+   编号的行)、点没点在基准 node 上,再逐天三格:离用户标的范围几根(代码算,范围后为正、范围前为负)、译出的
+   条件在标的那几天挡没挡与在这天过没过、按原话字面读这天带不带着毛病——后两格留「待填」由会话填。最后
+   「改写过的反馈」:带着逐天判断、上一轮之后 note、点出的 node 或 issue 改过的,列出记过的日子请用户核对
+   (判断照旧保留,不作废重问)。这两段在「无变化」的报告里同样出;
 ② 反馈范围里砍掉的买点日:只给个数;
 ③ 反馈范围外砍掉的、④ 新长出来的买点日:按族(hit 起点日期)折叠,每族一行「X 天剩 Y 天」「X 天变 Y 天」和一个
    落在 compare 的链接(链接日期取这一族第一个变了的买点日);两节合起来细看以 FOLD_LIMIT 族为限,按变化
@@ -94,6 +101,7 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
 """
 from __future__ import annotations
 
+import bisect
 import datetime as dt
 import importlib
 import json
@@ -119,6 +127,11 @@ LABEL_HORIZON = 20         # 同上
 FOLD_LIMIT = 12            # ③④ 合起来细看几族
 NOTE_CHARS = 30            # 报告里反馈理由最多显示几个字
 
+# 逐天判断的两个键在报告里的说法
+_VERDICT_WORDS = ((mapping_mod.VERDICT_UPHELD, "还算"), (mapping_mod.VERDICT_CLEARED, "不算"))
+# 反馈改写了哪一样(带着逐天判断的,改了要请用户核对):(说法, 取值)
+_REWRITE_PARTS = (("理由", lambda f: f.get("note")), ("点出的 node", lambda f: sorted(f.get("nodes") or [])),
+                  ("issue", lambda f: f.get("issue")))
 # 会改变样本 match 的样本级改动(pattern_changes 的 change 取值);只改 note、成员框的不算
 _MATCH_CHANGES = frozenset({"added", "moved_in", "judgment", "date", "symbol"})
 _JUDGMENT = {"pos": "正样本", "neg": "负样本"}
@@ -353,6 +366,8 @@ class _Ctx:
     state_new: Mapping         # 新标注的整个状态(查挪走的样本挪到了哪)
     tags: dict                 # mapping 会话段的原因标签
     verdicts: dict             # mapping 会话段的逐天判断(新旧两版都按它判:它不随版本变)
+    conds: list                # mapping 会话段的 conditions(找一条反馈译出的条件)
+    reference: str             # mapping 声明的基准 node
     ann_changes: dict = field(default_factory=dict)   # {样本编号: 会改变 match 的样本级改动}
 
     def link(self, symbol: str, date: str) -> str:
@@ -375,11 +390,11 @@ def _short(text: Optional[str]) -> str:
     return t if len(t) <= NOTE_CHARS else t[:NOTE_CHARS] + "…"
 
 
-def _fb_label(ctx: _Ctx, fb: Mapping) -> str:
+def _fb_label(link, fb: Mapping) -> str:
     """一条反馈的显示:链接(股票 + 日期范围,落在 start)、点出的 node、理由、编号(与别处共享时带上 issue 值)。
-    没点 node 就没有「落在」那个括号,没写理由就没有「」。"""
+    没点 node 就没有「落在」那个括号,没写理由就没有「」。link(股票, 日期) 给落在 compare 的链接。"""
     issue = f"，issue {fb['issue']}" if fb.get("issue") else ""
-    return (f"[{fb['symbol']} {_span(fb['start'], fb['end'])}]({ctx.link(fb['symbol'], fb['start'])}) "
+    return (f"[{fb['symbol']} {_span(fb['start'], fb['end'])}]({link(fb['symbol'], fb['start'])}) "
             f"{_fb_content(fb)}（{fb['id']}{issue}）")
 
 
@@ -409,8 +424,100 @@ def _lost_lines(ctx: _Ctx, now: Mapping) -> list[str]:
     lost = [fid for fid, s in now.items() if s == "lost"]
     if not lost:
         return []
-    return ["基准 node 对不上的反馈（页面上显示成 `unmatched`），每条请交代一句是改好了、还是认法变了：",
-            *[f"- {_fb_label(ctx, ctx.f_new[fid])}：（待填：改好了 / 认法变了）" for fid in lost], ""]
+    return ["基准 node 对不上的反馈（页面上显示成 `unmatched`），每条请交代一句是改好了、还是认法变了"
+            "（认法变了、同一次形状挪了位置还在买的，写出那几天，照下面「还没评的日子」的格式交你逐天定）：",
+            *[f"- {_fb_label(ctx.link, ctx.f_new[fid])}：（待填：改好了 / 认法变了）" for fid in lost], ""]
+
+
+def _bars_from_range(day: str, start: str, end: str, dates) -> int:
+    """day 离反馈范围 [start, end] 几根 K 线:在范围后为正(离 end 几根),在范围前为负(离 start 几根),在范围里为 0。
+    dates 是升序的交易日(AppBuys.dates);范围两端不是交易日时,按范围里最后一根 / 最早一根算。"""
+    i = bisect.bisect_left(dates, day)
+    if day > end:
+        return i - (bisect.bisect_right(dates, end) - 1)
+    if day < start:
+        return i - bisect.bisect_left(dates, start)
+    return 0
+
+
+def _unjudged_days(fb: Mapping, buys: AppBuys, verdict: Optional[Mapping]) -> list[tuple[str, int]]:
+    """一条反馈「还没评」的日子(同一次形状上、用户没标的日子还在买、他还没逐天判过),各带离范围几根。
+
+    日子只取判法 match.feedback_check 拆出的 unjudged(判法只有那一份;它扩到哪种反馈,这里就跟到哪种),
+    按日期升序;距离见 _bars_from_range。verdict 是 mapping 会话段 verdicts 里这条反馈的那一项(没有传 None)。"""
+    days = match.feedback_check(fb, buys, verdict)[1]["unjudged"]
+    return [(d, _bars_from_range(d, fb["start"], fb["end"], buys.dates)) for d in days]
+
+
+def _head_word(state: Optional[str]) -> str:
+    """账本一行 state 的开头词(六个之一;没写为空串)。"""
+    return (state or "").split(maxsplit=1)[0] if (state or "").strip() else ""
+
+
+def _unjudged_block(link, fb: Mapping, buys: AppBuys, verdict: Optional[Mapping], conds: list,
+                    reference: Optional[str]) -> list[str]:
+    """一条反馈的逐天材料(决策票 17 结论 3):一行这条反馈;一行它译出的条件(账本 conditions 里 from 含它编号的
+    行;没有就写没有);点出的 node 含基准 node 时一行写明;再逐天一行三格——离你标的范围几根(代码算)、译出的
+    条件这天过没过(有条件时)、按原话字面读这天带不带着毛病,后两格与「在你标的那几天挡没挡」留「待填」给会话
+    (本模块不求 where 的值,也不读 note 的意思)。没有「还没评」的日子 → 空。link(股票, 日期) 给落在 compare
+    的链接。不放「上一版买不买这天」一类的列:旧版买不买和这天带不带着用户说的毛病无关。"""
+    days = _unjudged_days(fb, buys, verdict)
+    if not days:
+        return []
+    lines = [f"- {_fb_label(link, fb)}：还没评 {len(days)} 天"]
+    mine = [c for c in conds if fb["id"] in (c.get("from") or ())]
+    if mine:
+        conds_text = "；".join(f"`{c['where']}`（{_head_word(c.get('state')) or '没写'}）" for c in mine)
+        lines.append(f"  - 译出的条件：{conds_text}；在你标的那几天：（待填：挡没挡）")
+    else:
+        lines.append("  - 译出的条件：账本里还没有从这条译出的条件")
+    shape = reference is not None and reference in (fb.get("nodes") or ())
+    if shape:
+        lines.append(f"  - 这条点在基准 node `{reference}` 上（这一次形状以它为准）")
+    literal = ("（待填：这天带不带着这个毛病；说的是形状本身的，写「按字面读，同一次形状上哪天都带着」）" if shape
+               else "（待填：这天带不带着这个毛病）")
+    for d, n in days:
+        cond_cell = "译出的条件这天：（待填：过没过）；" if mine else ""
+        lines.append(f"  - [{d}]({link(fb['symbol'], d)})：离你标的范围 {n:+d} 根；{cond_cell}按字面读：{literal}")
+    return lines
+
+
+def _unjudged_section(link, fbs: Mapping, buys: Mapping, verdicts: Mapping, conds: list,
+                      reference: Optional[str], order) -> list[str]:
+    """「还没评的日子」一段:fbs 里有「还没评」日子的每条反馈一块(_unjudged_block),按 order 给的先后;
+    都没有 → 空。buys 是 {股票: AppBuys}(读不到行情的股票跳过)。"""
+    blocks = []
+    for fid in order:
+        b = buys.get(fbs[fid]["symbol"])
+        if b is not None:
+            blocks += _unjudged_block(link, fbs[fid], b, verdicts.get(fid), conds, reference)
+    if not blocks:
+        return []
+    return ["还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错"
+            "（每天三格：离你标的范围几根；这条译出的条件在你标的那几天挡没挡、这天过没过；按你原话的字面读，"
+            "这天带不带着这个毛病）：", *blocks, ""]
+
+
+def _rewritten_lines(ctx: _Ctx) -> list[str]:
+    """带着逐天判断、上一轮之后改写过(note、点出的 node 或 issue 变了)的反馈:判断照旧保留,请用户核对。"""
+    rows = []
+    for fid in sorted(ctx.f_new, key=lambda i: _fb_order(ctx, i)):
+        old, new, v = ctx.f_old.get(fid), ctx.f_new[fid], ctx.verdicts.get(fid) or {}
+        said = "；".join(f"{text} {'、'.join(v[key])}" for key, text in _VERDICT_WORDS if v.get(key))
+        if old is None or not said:
+            continue
+        what = [name for name, part in _REWRITE_PARTS if part(old) != part(new)]
+        if what:
+            rows.append(f"- {_fb_label(ctx.link, new)}：{'、'.join(what)}改过；你记过的逐天判断照旧保留（{said}），"
+                        "不对就告诉我")
+    return ["改写过的反馈（以前记的逐天判断照旧保留，请核对）：", *rows, ""] if rows else []
+
+
+def _verdict_lines(ctx: _Ctx) -> list[str]:
+    """① 末尾的两段:还没评的日子(按现在的买点)、改写过的反馈。"""
+    order = sorted(ctx.f_new, key=lambda i: _fb_order(ctx, i))
+    return (_unjudged_section(ctx.link, ctx.f_new, ctx.new_buys, ctx.verdicts, ctx.conds, ctx.reference, order)
+            + _rewritten_lines(ctx))
 
 
 def _fb_order(ctx: _Ctx, fid: str) -> tuple:
@@ -472,12 +579,13 @@ def _section_feedback(ctx: _Ctx) -> tuple[list[str], bool, dict]:
         new = now.get(fid, "absent")
         if old != new:
             fb = ctx.f_new.get(fid) or ctx.f_old[fid]
-            changed.append(f"- {_fb_label(ctx, fb)}：{_status_text(old)} → {_status_text(new)}")
+            changed.append(f"- {_fb_label(ctx.link, fb)}：{_status_text(old)} → {_status_text(new)}")
             changed_ids.add(fid)
     rest = len(ids) - len(changed)
     lines += (changed + (["", f"其余 {rest} 条没变。"] if rest else [])) if changed else ["状态都没变。"]
     lines += ["", _now_summary(ctx, now), ""]
-    return lines + _issue_lines(ctx, now, changed_ids) + _lost_lines(ctx, now), bool(changed), now
+    return lines + _issue_lines(ctx, now, changed_ids) + _lost_lines(ctx, now) + _verdict_lines(ctx), \
+        bool(changed), now
 
 
 def _now_summary(ctx: _Ctx, now: Mapping) -> str:
@@ -796,7 +904,8 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
                f_old={i: f for i, f in f_old.items() if f["source"] == "picked"},
                f_new={i: f for i, f in f_new.items() if f["source"] == "picked"},
                state_new=state_new, tags=dict(session.get("tags") or {}),
-               verdicts=dict(session.get("verdicts") or {}), ann_changes=changes)
+               verdicts=dict(session.get("verdicts") or {}), conds=list(session.get("conditions") or []),
+               reference=m["reference"], ann_changes=changes)
 
     fb_lines, fb_changed, now = _section_feedback(ctx)
     day_lines, days_changed = _section_days(ctx)
@@ -828,7 +937,7 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
     if not (fb_changed or days_changed or flipped or gone):
         body = ["**无变化**：反馈的状态、买点日、样本结论都和改版前一样。", "",
                 f"样本 {len(s_new)} 张。" + (_now_summary(ctx, now) if now else "这个 pattern 还没有反馈。"), ""]
-        return "\n".join(head + body + _lost_lines(ctx, now))
+        return "\n".join(head + body + _lost_lines(ctx, now) + _verdict_lines(ctx))
     return "\n".join(head + fb_lines + day_lines + flip_lines + gone_lines)
 
 
@@ -953,22 +1062,25 @@ def _family_target_text(fb: Mapping) -> str:
     return f"（起点 {fb['family_start']}，{stored}）"
 
 
+# 摘要里一处反馈按天拆开的买点日(match.feedback_check 的四组;in_range 一组总是写,其余有日子才写)
+_DAY_GROUPS = (("in_range", "范围里在买"), ("upheld", "你说过还算、还在买"),
+               ("unjudged", "同一次形状上还没评"), ("cleared", "你说过不算、不计"))
+
+
 def _digest_place(fb: Mapping, link: str, status: str, tag: Optional[str], buys: Optional["AppBuys"],
-                  pos_samples: list, since: Optional[str]) -> str:
-    """issue 里的一处:链接、target、状态、标签、范围里在买的日子、范围里用户的正样本、编号与相对上一轮的变化。
-    整族反馈另写存下的基准 event 起止,以及同一次形状上还在买的 hit(match.same_shape_hits)在范围外买的日子。"""
+                  verdict: Optional[Mapping], pos_samples: list, since: Optional[str]) -> str:
+    """issue 里的一处:链接、target、状态、标签、按天拆开的买点日、范围里用户的正样本、编号与相对上一轮的变化。
+    整族反馈另写存下的基准 event 起止。买点日照判法 match.feedback_check 拆成四组(按这条反馈的逐天判断 verdict):
+    范围里在买的(总是写,用户说过不算的不在里面)、说过还算的、同一次形状上还没评的、说过不算的,不另算。"""
     target = f"`{fb['target']}`" + (_family_target_text(fb) if fb["target"] == "family" else "")
     parts = [f"[{fb['symbol']} {_span(fb['start'], fb['end'])}]({link}) {target} {status}"]
     if tag is not None:
         parts[0] += f"，标签 `{tag}`" + ("（挂了它不算朱红）" if tag == mapping_mod.TAG_REDEFINED else "")
     if buys is not None:
-        inside = [d for d in buys.buy_days if fb["start"] <= d <= fb["end"]]
-        parts.append(f"范围里在买 {len(inside)} 天" + (f"：{'、'.join(inside)}" if inside else ""))
-        if fb["target"] == "family":
-            outside = sorted({d for i in match.same_shape_hits(fb, buys) for d in buys.hits[i].buy_days
-                              if not fb["start"] <= d <= fb["end"]})
-            if outside:
-                parts.append(f"同一次形状在范围外还买 {len(outside)} 天：{'、'.join(outside)}")
+        days = match.feedback_check(fb, buys, verdict)[1]
+        for key, text in _DAY_GROUPS:
+            if days[key] or key == "in_range":
+                parts.append(f"{text} {len(days[key])} 天" + (f"：{'、'.join(days[key])}" if days[key] else ""))
     if pos_samples:
         parts.append("范围里你的正样本：" + "、".join(f"{s['date']}（{s['id']}）" for s in pos_samples))
     return "  - " + "；".join(parts) + f"（{fb['id']}{'，' + since if since else ''}）"
@@ -977,7 +1089,8 @@ def _digest_place(fb: Mapping, link: str, status: str, tag: Optional[str], buys:
 def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples: Mapping, buys: Mapping,
                    has_app: bool, m: Optional[Mapping]) -> list[str]:
     """「issue」一节:picked 的反馈按 issue 分组(_issue_groups),每组的 nodes、note 全文、账本里指着它的条件、
-    各处的状态。有处还在买的组在前,有 lost 的其次。answer、dag 不输出。"""
+    各处的状态与按天拆开的买点日。有处还在买的组在前,有还没评或 lost 的其次。answer、dag 不输出。末尾是
+    「还没评的日子」(和改版报告同一种写法,按改之前的买点):出题问用户逐天判断时照它写题目正文。"""
     lines = ["## issue", ""]
     if not picked:
         return lines + ["这个 pattern 还没有反馈。", ""]
@@ -1020,12 +1133,16 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
                 was = f_prev.get(fid)
                 if was is None:
                     since = "上一轮之后新标的"
-                elif (was.get("note"), sorted(was.get("nodes") or [])) != \
-                        (fb.get("note"), sorted(fb.get("nodes") or [])):
-                    since = "内容改过"
+                elif any(part(was) != part(fb) for _, part in _REWRITE_PARTS):
+                    kept = any((verdicts.get(fid) or {}).values())
+                    since = "内容改过" + ("，以前的逐天判断照旧保留" if kept else "")
             lines.append(_digest_place(fb, ctx_link(fb["symbol"], fb["start"]), status_text(now[fid]),
-                                       tags.get(fid), buys.get(fb["symbol"]) if has_app else None, pos, since))
+                                       tags.get(fid), buys.get(fb["symbol"]) if has_app else None,
+                                       verdicts.get(fid), pos, since))
         lines.append("")
+    if has_app:
+        order = [fid for _, ids in groups for fid in ids]
+        lines += _unjudged_section(ctx_link, picked, buys, verdicts, conds, m["reference"] if m else None, order)
     return lines
 
 
@@ -1084,9 +1201,10 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     - 账本:会话段现有的 conditions、tags;
     - 上一轮以来的变化:pattern_changes(上一轮定格的状态 → 这一轮定格的状态),没有上一轮时注明;
     - issue:来源是 picked 的反馈按 issue 分组(带同一个 issue 值的为一组,不带的各自一组、用反馈编号当名字)。
-      每组:nodes、note 全文、账本里 from 含它任一处编号的条件;各处:链接、target、状态、会话标签、范围里在买
-      的日子(一族另写同一族在范围外还买的日子)、范围里用户自己的正样本、编号、相对上一轮是新标的还是内容
-      改过。有处还在买的组在前,有 lost 的其次;
+      每组:nodes、note 全文、账本里 from 含它任一处编号的条件;各处:链接、target、状态、会话标签、按天拆开的
+      买点日(判法 feedback_check 的四组:范围里在买、说过还算、同一次形状上还没评、说过不算)、范围里用户自己的
+      正样本、编号、相对上一轮是新标的还是内容(note、点出的 node、issue)改过。有处还在买的组在前,有还没评或
+      lost 的其次。末尾「还没评的日子」与改版报告同一种写法(逐天材料,两格待填);
     - 样本:这个 pattern 的全部样本,和 app 相反的(正样本没买到、负样本买了)排前;每张:结论(一致 / 相反 /
       没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note);
     - 没比的:读不到行情的股票。
