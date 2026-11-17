@@ -61,9 +61,9 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
   不另算)、朱红 is_red、样本 match 用 sample_match(按 K 线根数算距离);样本级的改动用
   path2_web/annotation/changes.py 的 pattern_changes 取(与 GET /annotations/changes 同一个函数)。
 - 基准 node:跑 app 时把 mapping 声明的基准 node(reference)交给 app_buys,每只股票的买点连同每个 hit 的基准
-  event 起止、全部基准 event 的起止存进 round 文件,整族反馈按它判。mapping 没写 reference(或它指向不存在的
-  node)时 start_round 照常定格(这时旧版的整族反馈都判不了、记 lost,会打印一句提醒),改版报告拒绝出:改 app
-  那一步一并补上。旧 round 文件里没有基准 event,读出来按没声明算(不补)。
+  event 起止、全部基准 event 的起止存进 round 文件,存了基准 event 起止的反馈(整族一定有)按它判。mapping 没写
+  reference(或它指向不存在的 node)时 start_round 照常定格(这时旧版里这些反馈都判不了、记 lost,会打印一句提醒),
+  改版报告拒绝出:改 app 那一步一并补上。旧 round 文件里没有基准 event,读出来按没声明算(不补)。
 
 报告的六节
 ----------
