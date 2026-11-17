@@ -62,6 +62,23 @@ def reference_events(events, node: str) -> list:
     return list(seen.values())
 
 
+def hits_buying_in(res, day: list, end_node: str, start: str, end: str) -> list[dict]:
+    """res.hits 里买点日落在 [start, end] 的那些(按 res.hits 的先后):每个记 hit 序号(在 res.hits 里的下标)、
+    起止、基准 event 起止(去重、升序)、全部买点日、落在范围里的买点日。day 是窗口的交易日(下标 → 日期)。
+    当前代码上的 check_extraction.py 拿它与当前 app_buys 逐 hit 比,核这份照抄的取法。"""
+    out = []
+    for i, h in enumerate(res.hits):
+        bd = sorted({d for ev in _resolve_end_events(h, end_node) for d in day[ev.start_idx:ev.end_idx + 1]})
+        in_range = [d for d in bd if start <= d <= end]
+        if not in_range:
+            continue
+        refs = reference_events(h.node_index.values(), REFERENCE)
+        spans = sorted({(day[e.start_idx], day[e.end_idx]) for e in refs})
+        out.append({"index": i, "start": day[h.start_idx], "end": day[h.end_idx], "spans": [list(s) for s in spans],
+                    "buy_days": bd, "buy_days_in_range": in_range})
+    return out
+
+
 def main(out_path: str) -> None:
     """跑 6 只股票、取各条反馈范围里在买的 hit 的基准 event 起止,写成 out_path(JSON)并打印。
 
@@ -81,18 +98,9 @@ def main(out_path: str) -> None:
     for symbol, fid, target, start, end in FEEDBACK:
         res, win, meta = run_app(mod, cfg, symbol, FIRST_DAY, TRAIN_END, params, LABEL_HORIZON)
         day = pd.to_datetime(win["date"]).dt.strftime("%Y-%m-%d").tolist()
-        hits, spans, in_range_days = [], set(), set()
-        for h in res.hits:
-            bd = sorted({d for ev in _resolve_end_events(h, meta["end_node"]) for d in day[ev.start_idx:ev.end_idx + 1]})
-            hit_in_range = [d for d in bd if start <= d <= end]
-            if not hit_in_range:
-                continue
-            refs = reference_events(h.node_index.values(), REFERENCE)
-            hs = sorted({(day[e.start_idx], day[e.end_idx]) for e in refs})
-            hits.append({"start": day[h.start_idx], "end": day[h.end_idx], "spans": [list(s) for s in hs],
-                         "buy_days": bd, "buy_days_in_range": hit_in_range})
-            spans.update(hs)
-            in_range_days.update(hit_in_range)
+        hits = hits_buying_in(res, day, meta["end_node"], start, end)
+        spans = {tuple(s) for h in hits for s in h["spans"]}
+        in_range_days = {d for h in hits for d in h["buy_days_in_range"]}
         out["feedback"].append({
             "symbol": symbol, "id": fid, "target": target, "start": start, "end": end, "end_node": meta["end_node"],
             "window": [meta["win_start"], meta["win_end"]], "n_hits_buying_in_range": len(hits), "hits": hits,
