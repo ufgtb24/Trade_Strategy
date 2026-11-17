@@ -1,7 +1,7 @@
 # 一天、一段的反馈也存当时那次形状
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-11-17 parallel-tickets ticket-21 @ worktree impl/21-point-range-reference
 Blocked by: 19
 
@@ -64,6 +64,44 @@ Blocked by: 19
 
 - V17-1（spec 第 7 节；决策票 17「实施阶段要验证的」）：本票不收口；由 new_step 第 3 轮的会话在实施票 19～22 全部做完、补存写入之后收口。
 - V16-1：不收口，仍由 new_step 第 3 轮的会话收口。
+
+## 完成记录
+
+- **合回**：`e9a718a`（`--no-ff` 合回 annotation-path2）；票分支最后一次提交 `5a75660`，合回后的树与它相同（`git diff --quiet 5a75660 HEAD`）。开工后调度分支前进过两次（票 20 认领、票 20 合回），都在票 worktree 里合入后重跑了测试。
+- **做出的行为**（spec 1.11「核对」、6.13 记录字段 / 改起止 / 状态判法 / 检查，第 10 节；决策票 17 结论 1、5、10、12，「拦什么、放什么」表里点一天的 CAPR、还没补存、新建没带、拖边改起止四行）：
+  - 判法（`path2_web/annotation/match.py`，唯一一份）：`_stored_spans` 不再只认 `target == "family"`，`same_shape_hits`、`feedback_check`、`feedback_hits` 对三种反馈一个口径。一天、一段的反馈带了 `reference`：同一次形状上范围外在买、没评过的日子 → `unjudged`，记还算的 → `matched`，形状认得出都不买 → `unmatched`，存下的起止一段都认不出或基准 node 换了 → `lost`（同整族）。没带 `reference` 的一天、一段（补存之前写下的）只按范围判，不进第三态。函数签名、返回形状都没变。
+  - 存储（`path2_web/annotation/store.py`）：`reference` 三种 target 都可以带，只有 picked 能带（盲看标记不能，原来它只能是 point、本来也带不了）；形状检查读写同用，只放宽。保存时的三条规则（`_reference_save_rules`，原 `_reference_kept`），只管 picked：编号从没出现过的必须带（带 answer 的旧形状新建也一样）；start、end、target 都没变的修改，原来带着的必须原样、原来没有的照样存得进也能补上（票 22 补存走这条路）；改了 start、end 或 target（拖边）必须带。删掉之后写回同一编号（撤销删除）只查形状。
+  - 页面：新建一天、一段的反馈在 `stores/feedback.ts` 的 `open()` 里现取这段日期里在买的 hit 的基准 event 起止（新函数 `annotate/feedback.ts` 的 `referenceSpansIn`，同 `referenceSpans` 去重、不合并，跨几次形状几段）；整族照旧在 `selTarget` 里从这一族的 hit 取。改 note、node、issue 原样带着，原来没有的不补。拖边（`resize`）按当前版从新范围重取、旧值丢弃，没存过的也取；取不出时不改（见局限）；没写 note 的那条打开面板时也带上重取的值。`saveProblems` 对三种 target 一样：新建（及拖边）必带，改已有的可以没有。`draftToFeedback`、`feedbackValue`、`openRecord`、选中模型的 `feedbacks` 来源都去掉了 family 闸。面板 `reference` 的悬停改成不只说 family。
+- **`detail` / `owned` 默认的出入**：无。拖边重取（`owned`）照 spec 做；「一天、一段的形状起止由前端取」（`detail`）照做，由 `open()` 取。
+- **改了的共享机制与先前结论**：
+  1. 存储保存规则：新建的 picked 反馈不论 target、带不带 answer 都必须带 `reference`；没更新的旧页面新建反馈会被拒（同票 17 对整族）。拖边改起止必须带重取的 `reference`（票 17 时是跟着去掉）。
+  2. `match.same_shape_hits`、`feedback_check`、`feedback_hits` 对带 `reference` 的一天、一段生效；先前「一天、一段的反馈只按范围判」现在只对没带的成立。
+  3. 例子文件 `tests/path2_web/fixtures/reference_examples.json`：加 8 例（「票21 …」）和新键 `ranges`（前后端逐例比一天、一段要存的起止）；原「range 不看基准」一例改名「range 没存形状起止:只按范围判」（期望不变）。
+  4. `path2_web_ui/e2e/referenceOf.py` 多输出 `range_spans`。
+  5. 测试夹具：`test_annotation_store.py` 的 `_feedback` 缺省给 picked 带一段起止（`reference=None` 表示旧记录）；`test_annotation_revision.py`（票 20 的测试文件）的 env 夹具加了一行 monkeypatch 关掉 `_reference_save_rules`，让那里的一天、一段反馈照补存之前的旧记录写（只按范围判，保持它们的期望不变）；e2e `feedback.spec.ts` 里以前存下的形状（red、plain、issue 复用与旧记录两条用例的种子）改用新的 `putOld` 直接写批次文件，因为保存接口收不下不带 `reference` 的新建。
+  - 未开始的票：22 核过，条文没有变假。它依赖的两点现在成立：起止不变时给旧的一天、一段反馈补上 `reference` 经 `append_batch` 存得进（`test_reference_kept_once_written_and_retaken_on_resize` 测了 point、range 两种）；取法与前端同口径（买点日落在那天或那段里的 hit，沿事件及其直接子段找声明的 node）。
+- **交给主会话的**（本票不改 spec、词表、CLAUDE.md）：spec 6.13「状态判法」第三条开头「整族反馈：…记第三态 `lost`」和第 10 节「反馈的冲突判法」那行仍只写整族，实现按 1.11 与结论 5 让带 `reference` 的一天、一段也进 `lost`（「没有 `reference` 记 `lost`」仍只限整族）；`path2/GLOSSARY.md:154` 基准 node 词条还写「判断整族反馈说的这一次」。要不要进词表：代码与测试里「基准 event 起止」和「形状起止」两种说法并存，都不在词表里，由用户定。
+- **命令与结果**（证据都在 `evidence/21/`）：
+  - 后端：`.venv/bin/python -m pytest -q -p no:cacheprovider $(cat evidence/17/pytest_args.txt)`，开工前 727 过 2 跳过，完工后 745 过 2 跳过（e28be3b），合入票 20 后 787 过 2 跳过（bcf294e，即合回的代码）；`tests/path2_apps/new_step` 77 过（`pytest-baseline.txt` / `pytest-after.txt`）。
+  - 前端：`npx vitest run` 开工前 1825 全过，完工后 1838 全过（合回的代码上重跑）；`npx vue-tsc --noEmit` 无输出（`vitest-baseline.txt` / `vitest-after.txt`）。
+  - e2e（`e2e-baseline.txt` / `e2e-after.txt`）：开工时代码与票 19 测过的相同，基线取票 19 完工后的结果。反馈两份单独跑 11 过；全套里依赖旧扫描的一轮失败清单与基线逐条相同；主体在分离的干净 checkout（e28be3b，审查修复后）里 12 红 1 跳过 54 过，失败清单与基线逐条相同。票 worktree 里跑主体时多红一条 `annotate-rally-random.spec.ts:199`，原因是 worktree 里有自己的 `.venv`，那条用例列 `git status --ignored` 超过 1 MB 缓冲（ENOBUFS），与本票无关，干净 checkout 里就过。e2e 测的是 e28be3b；之后合入的票 20 只改了 `revision.py`、skill 文字与测试（页面接口不引 `revision`），另改了一个后端单测，e2e 没有再跑。
+- **验收各条**：
+  - 合成数据覆盖结论 5 与拖边：例子文件「票21 …」各例（点一天的 CAPR 两面、一段存了起止两面、认得出不买、一段都认不出 `lost`、基准 node 换了 `lost`、跨两次形状），前后端逐例跑同一份；`ranges` 四例前后端比起止；`test_point_range_reference_examples_cover_the_table`；存储 `test_reference_kept_once_written_and_retaken_on_resize`（family、point、range 三种参数化）与拒收表「必须带 reference」三例；前端 `stores.feedback.spec.ts` 新增「一天、一段的 reference」一条，拖边重取改写进原有几条。
+  - 经页面新建一天、一段与后端逐段相同：e2e `feedback.spec.ts` 里点一天（含改 note、删后撤销原样带着）、拖一段、拖边改起止三处，各与 `referenceOf.py` 的 `range_spans` 比，非空且逐段相同。
+  - 旧标注文件重放不变：`fixtures/annotation_store_v1` 的 golden 重放测试照过；读文件的取值校验只放宽；`test_files_with_every_old_feedback_shape_still_replay_and_can_be_edited` 改成写真正没存起止的旧记录，读得出、改得了，参数化测试另测没存起止的三种 target 读写。
+  - 测试全过、e2e 没有新增失败：见上。
+- **独立审查**（`evidence/21/review-standards.md`、`review-spec.md`，审的是 509b958）：
+  - 改了（e28be3b）：保存规则函数 `_reference_kept` 改名 `_reference_save_rules`（它现在管三条规则）；测试注释不再提还没做的票 22。另照复核把旧形状读写测试改用真正没存起止的记录（bcf294e）。
+  - 没改：
+    - Spec 轴（c）`lost` 口径与 6.13 字面不一致：审查认为实现对、该改 spec，交主会话（见上），记成下面一行未安排人审。
+    - Spec 轴（a）e2e 证据：当时在跑，已补。
+    - 坏味道：revision 测试里 monkeypatch 关掉全部保存规则——它只为让那里的旧记录照旧写，三条规则在存储测试里各有用例；改用 `_write_raw` 要改票 20 同时在改的文件里几十处调用。`saveProblems(d, editing)` 的布尔参数——两处调用、含义写在说明里，拆开要把规则写两遍（票 17 同理）。「买点日落在范围里的 hit 的起止」在 `referenceOf.py` 与后端测试各写一遍——两处都是测试一侧的对照，互不依赖更稳。取 `reference` 的入口分在 `selTarget`（整族要按族挑 hit）、`open()`、`resize()`——口径同一个函数，整族那一处挑的 hit 不同。`_RANGE_KEYS` 含 `target`——旁边写了注释。
+- **局限**：拖边后新范围里有买点、但这些 hit 里取不出声明的基准 node 的 event 时，`resize` 不改也不提示（spec 只定了 `no buy in range`、`same range as another feedback` 两种提示）。mapping 声明的基准 node 在每个 hit 里都有时碰不到（new_step 的每个 hit 都有阶跃）；新建时取不出会在面板上标 `reference`、存不了。
+- **共享位置**：没写用户的标注目录：开工时就删了票 worktree 里指向它的软链，开发、测试、e2e 都用临时标注目录；核过标注目录里没有认领之后新出的文件。e2e 用的分离 checkout 已删（只删链接）。
+- **改动文件里 grep**：`docs/research` 只命中 `path2_web_ui/src/types.ts` 本票之前就有的旧注释。
+- **未安排人审**：
+  - `未安排人审：带了 reference 的一天、一段反馈，存下的起止一段都认不出、或 mapping 声明的基准 node 换了时记 lost（同整族，页面上照常色，会话在改版报告里逐条交代）；6.13 字面只给整族记 lost、其余 unmatched，本票按 1.11 与决策票 17 结论 5 读；原因：这是读法，只有用户判得了；它会流到票 22 要报的 6 条状态里（补存后形状认不出的会是 lost），改的只是 match.py 一处和例子文件`
+- **验证责任**：V17-1 不收口（由 new_step 第 3 轮的会话在票 19～22 都做完、补存写入之后收口）；V16-1 不收口。
 
 ## Comments
 
