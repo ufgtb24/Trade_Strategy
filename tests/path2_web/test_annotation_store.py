@@ -788,20 +788,20 @@ def test_feedback_with_answer_can_be_rewritten_without_it(tmp_path):
 
 def test_files_with_every_old_feedback_shape_still_replay_and_can_be_edited(tmp_path):
     """读文件和保存用的是同一套取值规则:文件里带 answer 的各种写法(neg + note、off_pattern 只点 node、
-    off_pattern + dag + note、三样都有并共享 issue、neg 带 node)原样读得出;每一条都能作为修改的基础,
-    改写成不带 answer 的(没写 note 的那条补上一句),重放出改后的值。"""
+    off_pattern + dag + note、三样都有并共享 issue、neg 带 node,都没存基准 event 起止)原样读得出;每一条都能
+    作为修改的基础,改写成不带 answer 的(没写 note 的那条补上一句;起止没变,不补 reference),重放出改后的值。"""
     adir = _adir(tmp_path)
     cfg = _cfg(adir, "pc")
     olds = [
-        _feedback("f-pc-1", "2024-03-08"),
-        _feedback("f-pc-2", "2024-03-11", answer="off_pattern", note=None, nodes=["plateau"]),
-        _feedback("f-pc-3", "2024-03-12", answer="off_pattern", note="整体都不像", dag=True),
+        _feedback("f-pc-1", "2024-03-08", reference=None),
+        _feedback("f-pc-2", "2024-03-11", answer="off_pattern", note=None, nodes=["plateau"], reference=None),
+        _feedback("f-pc-3", "2024-03-12", answer="off_pattern", note="整体都不像", dag=True, reference=None),
         _feedback("f-pc-4", "2024-03-13", answer="off_pattern", note="阶跃太缓", nodes=["step"], dag=True,
-                  issue="i-pc-1"),
+                  issue="i-pc-1", reference=None),
         _feedback("f-pc-5", "2024-03-14", answer="off_pattern", note="阶跃太缓", nodes=["step"], dag=True,
-                  issue="i-pc-1"),
+                  issue="i-pc-1", reference=None),
         _feedback("f-pc-6", "2024-03-06", "2024-03-07", target="family", family_start="2024-02-20",
-                  nodes=["plateau"]),
+                  nodes=["plateau"], reference=None),
     ]
     _write_raw(adir, "pc", "20261103T090000.000Z", 1, olds)        # 直接写文件:只经过读文件时的校验
     result = store.read_annotations(cfg)
