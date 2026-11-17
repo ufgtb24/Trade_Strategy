@@ -1,0 +1,121 @@
+{
+ "code": {
+  "commit": "1b4cd24b9452582a2bf50f5e95ec818b033939ba",
+  "tracked_changes": "",
+  "old_reference_blob": "7e2a1f52e27498ed83d9e17cd6d536208ed054a5",
+  "script_blob": "6d04f06a50fcb245cf9ced874da17d9d0d97507e"
+ },
+ "app_ver": "32dd64edf923d266",
+ "rows": [
+  {
+   "symbol": "CAPR",
+   "id": "f-pc-104",
+   "range": [
+    "2025-12-05",
+    "2025-12-05"
+   ],
+   "n_hits_in_range": 0,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [],
+   "n_hits_buying_all_history": 24,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "IZM",
+   "id": "f-pc-101",
+   "range": [
+    "2024-04-16",
+    "2024-04-16"
+   ],
+   "n_hits_in_range": 0,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [],
+   "n_hits_buying_all_history": 0,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "IXHL",
+   "id": "f-pc-94",
+   "range": [
+    "2025-07-25",
+    "2025-07-25"
+   ],
+   "n_hits_in_range": 0,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [],
+   "n_hits_buying_all_history": 0,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "TNXP",
+   "id": "f-pc-93",
+   "range": [
+    "2024-12-30",
+    "2024-12-30"
+   ],
+   "n_hits_in_range": 1,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [
+    [
+     "2024-12-12",
+     "2024-12-17"
+    ]
+   ],
+   "n_hits_buying_all_history": 8,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "KULR",
+   "id": "f-pc-89",
+   "range": [
+    "2024-04-12",
+    "2024-05-20"
+   ],
+   "n_hits_in_range": 5,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [
+    [
+     "2024-03-20",
+     "2024-03-26"
+    ]
+   ],
+   "n_hits_buying_all_history": 25,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "INDO",
+   "id": "f-pc-72",
+   "range": [
+    "2022-03-08",
+    "2022-05-03"
+   ],
+   "n_hits_in_range": 29,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [
+    [
+     "2022-02-18",
+     "2022-02-24"
+    ],
+    [
+     "2022-03-02",
+     "2022-03-07"
+    ]
+   ],
+   "n_hits_buying_all_history": 52,
+   "all_hits_same": true
+  }
+ ],
+ "all_ok": true
+}
