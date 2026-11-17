@@ -77,8 +77,8 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
    (报告里写「基准 node 对不上」)的留一行待会话交代「改好了 / 认法变了」(认法变了、同一次形状挪了位置还在买的,
    会话不替用户判毛病还在不在,照「还没评的日子」的格式写出那几天,交用户逐天定)。
    随后「还没评的日子」(决策票 17 结论 3):有「还没评」日子的每条反馈(按 feedback_check 拆出的 unjudged 挑,
-   不按状态挑:范围里还在买、同一次形状上又有没评的日子的也列),写这条译出的条件(账本 conditions 里 from 含它
-   编号的行)、点没点在基准 node 上,再逐天三格:离用户标的范围几根(代码算,范围后为正、范围前为负)、译出的
+   不按状态挑:范围里还在买、同一次形状上又有没评的日子的也列),写这条译出、在 app 里的条件(账本 conditions 里
+   from 含它编号、开头词表示条件在 app 里的行)、点没点在基准 node 上,再逐天三格:离用户标的范围几根(代码算,范围后为正、范围前为负)、译出的
    条件在标的那几天挡没挡与在这天过没过、按原话字面读这天带不带着毛病——后两格留「待填」由会话填。最后
    「改写过的反馈」:带着逐天判断、上一轮之后 note、点出的 node 或 issue 改过的,列出记过的日子请用户核对
    (判断照旧保留,不作废重问)。这两段在「无变化」的报告里同样出;
@@ -129,6 +129,10 @@ NOTE_CHARS = 30            # 报告里反馈理由最多显示几个字
 
 # 逐天判断的两个键在报告里的说法
 _VERDICT_WORDS = ((mapping_mod.VERDICT_UPHELD, "还算"), (mapping_mod.VERDICT_CLEARED, "不算"))
+# 会话账本 conditions 里「条件在 app 里」的三个开头词(annotation-round 的 references/ledger.md 那张表;六个开头词只是
+# 记法的约定,后端不校验)。逐天材料只把这几种行算作「这条反馈译出的条件」:其余的(用户说不加、量过不值得、
+# 两轮之间定下还没实施的、只为放用户原话记的)不在 app 里,谈不上那天挡没挡。
+_IN_APP_HEADS = ("from_definition", "unmeasured", "for_tuning")
 # 反馈改写了哪一样(带着逐天判断的,改了要请用户核对):(说法, 取值)
 _REWRITE_PARTS = (("理由", lambda f: f.get("note")), ("点出的 node", lambda f: sorted(f.get("nodes") or [])),
                   ("issue", lambda f: f.get("issue")))
@@ -449,15 +453,28 @@ def _unjudged_days(fb: Mapping, buys: AppBuys, verdict: Optional[Mapping]) -> li
     return [(d, _bars_from_range(d, fb["start"], fb["end"], buys.dates)) for d in days]
 
 
-def _head_word(state: Optional[str]) -> str:
-    """账本一行 state 的开头词(六个之一;没写为空串)。"""
-    return (state or "").split(maxsplit=1)[0] if (state or "").strip() else ""
+def _conds_from(conds: list, ids) -> list:
+    """账本 conditions 里 from 含 ids 任一个编号的行(原顺序)。"""
+    ids = set(ids)
+    return [c for c in conds if ids & set(c.get("from") or ())]
+
+
+def _in_app(cond: Mapping) -> bool:
+    """这一行条件在不在 app 里:state 以 _IN_APP_HEADS 之一开头。"""
+    words = (cond.get("state") or "").split(maxsplit=1)
+    return bool(words) and words[0] in _IN_APP_HEADS
+
+
+def _said(verdict: Optional[Mapping]) -> str:
+    """一条反馈记过的逐天判断,写成「还算 日期、日期；不算 日期」;没记过为空串。"""
+    v = verdict or {}
+    return "；".join(f"{text} {'、'.join(v[key])}" for key, text in _VERDICT_WORDS if v.get(key))
 
 
 def _unjudged_block(link, fb: Mapping, buys: AppBuys, verdict: Optional[Mapping], conds: list,
                     reference: Optional[str]) -> list[str]:
-    """一条反馈的逐天材料(决策票 17 结论 3):一行这条反馈;一行它译出的条件(账本 conditions 里 from 含它编号的
-    行;没有就写没有);点出的 node 含基准 node 时一行写明;再逐天一行三格——离你标的范围几根(代码算)、译出的
+    """一条反馈的逐天材料(决策票 17 结论 3):一行这条反馈;一行它译出、在 app 里的条件(账本 conditions 里 from 含它编号、
+    开头词是 _IN_APP_HEADS 之一的行的 where;没有就写没有);点出的 node 含基准 node 时一行写明;再逐天一行三格——离你标的范围几根(代码算)、译出的
     条件这天过没过(有条件时)、按原话字面读这天带不带着毛病,后两格与「在你标的那几天挡没挡」留「待填」给会话
     (本模块不求 where 的值,也不读 note 的意思)。没有「还没评」的日子 → 空。link(股票, 日期) 给落在 compare
     的链接。不放「上一版买不买这天」一类的列:旧版买不买和这天带不带着用户说的毛病无关。"""
@@ -465,12 +482,12 @@ def _unjudged_block(link, fb: Mapping, buys: AppBuys, verdict: Optional[Mapping]
     if not days:
         return []
     lines = [f"- {_fb_label(link, fb)}：还没评 {len(days)} 天"]
-    mine = [c for c in conds if fb["id"] in (c.get("from") or ())]
+    mine = [c for c in _conds_from(conds, [fb["id"]]) if _in_app(c)]
     if mine:
-        conds_text = "；".join(f"`{c['where']}`（{_head_word(c.get('state')) or '没写'}）" for c in mine)
-        lines.append(f"  - 译出的条件：{conds_text}；在你标的那几天：（待填：挡没挡）")
+        wheres = "、".join(f"`{c['where']}`" for c in mine)
+        lines.append(f"  - 译出的条件：{wheres}；在你标的那几天：（待填：挡没挡）")
     else:
-        lines.append("  - 译出的条件：账本里还没有从这条译出的条件")
+        lines.append("  - 译出的条件：app 里还没有从这条译出的条件")
     shape = reference is not None and reference in (fb.get("nodes") or ())
     if shape:
         lines.append(f"  - 这条点在基准 node `{reference}` 上（这一次形状以它为准）")
@@ -502,8 +519,7 @@ def _rewritten_lines(ctx: _Ctx) -> list[str]:
     """带着逐天判断、上一轮之后改写过(note、点出的 node 或 issue 变了)的反馈:判断照旧保留,请用户核对。"""
     rows = []
     for fid in sorted(ctx.f_new, key=lambda i: _fb_order(ctx, i)):
-        old, new, v = ctx.f_old.get(fid), ctx.f_new[fid], ctx.verdicts.get(fid) or {}
-        said = "；".join(f"{text} {'、'.join(v[key])}" for key, text in _VERDICT_WORDS if v.get(key))
+        old, new, said = ctx.f_old.get(fid), ctx.f_new[fid], _said(ctx.verdicts.get(fid))
         if old is None or not said:
             continue
         what = [name for name, part in _REWRITE_PARTS if part(old) != part(new)]
@@ -1124,7 +1140,7 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
         nodes = first.get("nodes") or []
         lines.append("- 落在：" + ("、".join(nodes) if nodes else "没点 node"))
         lines += ["- note：", *_quoted(first.get("note"), "  ")]
-        mine = [c for c in conds if set(c["from"]) & set(ids)]
+        mine = _conds_from(conds, ids)
         lines.append("- 账本：" + ("；".join(f"`{c['where']}`（{c['state'] or '没写'}）" for c in mine)
                                    if mine else "还没有条件"))
         lines.append("- 各处：")
@@ -1138,8 +1154,7 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
                 if was is None:
                     since = "上一轮之后新标的"
                 elif any(part(was) != part(fb) for _, part in _REWRITE_PARTS):
-                    kept = any((verdicts.get(fid) or {}).values())
-                    since = "内容改过" + ("，以前的逐天判断照旧保留" if kept else "")
+                    since = "内容改过" + ("，以前的逐天判断照旧保留" if _said(verdicts.get(fid)) else "")
             lines.append(_digest_place(fb, ctx_link(fb["symbol"], fb["start"]), status_text(now[fid]),
                                        tags.get(fid), buys.get(fb["symbol"]) if has_app else None,
                                        verdicts.get(fid), pos, since))

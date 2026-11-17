@@ -10,6 +10,8 @@ read_annotations 读;不写任何东西。
     .venv/bin/python .scratch/annotation-path2-implementation/evidence/20/real_data_check.py
 """
 import json
+import subprocess
+from pathlib import Path
 
 from path2_web.annotation import match, revision
 from path2_web.annotation.store import read_annotations
@@ -38,7 +40,11 @@ def main():
         res, win, meta = run_app(mod, cfg, sym, revision.FIRST_DAY, TRAIN_END, mod.load_params(), revision.LABEL_HORIZON)
         buys[sym] = app_buys(res, win, meta["end_node"], reference=m["reference"])
 
-    out = {"new_step_app_ver": app_ver(mod), "pattern": m["pattern"], "reference": m["reference"],
+    git = ["git", "-C", str(Path(__file__).resolve().parent)]
+    out = {"code_commit": subprocess.run([*git, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip(),
+           "worktree_dirty": bool(subprocess.run([*git, "status", "--porcelain", "--untracked-files=no"],
+                                                 capture_output=True, text=True).stdout.strip()),
+           "new_step_app_ver": app_ver(mod), "pattern": m["pattern"], "reference": m["reference"],
            "ledger_verdicts": verdicts}
     q = picked[QBTS_FID]
     q_days = [[d, n] for d, n in revision._unjudged_days(q, buys[q["symbol"]], None)]

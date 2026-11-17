@@ -10,8 +10,13 @@
 - 第一轮(没有上一轮定格)且 app 没改:报告写「无变化」;mapping 没写新快照时开头提醒;
 - 反馈状态的新旧对照(含上一轮之后新加、删掉的反馈),lost(基准 node 对不上)留一行待会话交代,反馈范围里砍掉的
   买点只给个数;跑 app 时把 mapping 声明的基准 node 交给取数、存进 round 文件;mapping 没声明基准 node 时
-  start_round 照常定格并提醒,改版报告拒绝出;摘要里整族反馈写存下的基准 event 起止和同一次形状在范围外还买的日子;
+  start_round 照常定格并提醒,改版报告拒绝出;摘要里存了基准 event 起止的反馈写出起止(三种反馈都写,整族另写
+  起点),各处的买点日照判法 feedback_check 拆成四组(范围里在买、说过还算、同一次形状上还没评、说过不算);
   会话段写坏时开头说明、原因标签当作没有,不误报「定格没写」;
+- 逐天判断(mapping 会话段 verdicts)新旧两版都按它判;「还没评的日子」:日子与 feedback_check 的 unjudged 是同一批
+  (合成数据与判法例子文件逐例核),按有没有这种日子挑反馈、不按状态,离范围几根按交易日带正负号,译出的条件只算
+  在 app 里的行,点在基准 node 上的写明,两格留待填;「无变化」的报告与摘要末尾同样出;带逐天判断、上一轮之后
+  note / node / issue 改过的反馈,报告列出请用户核对,摘要那一处注明判断照旧保留;
 - 一条反馈写成「（落在 node）「理由」（编号，issue 值）」,不写 answer、dag;「各 issue 现在」列出有一处还在买、
   有一处 lost、或这一版变了的 issue(只有一处的用反馈编号当名字),其余给个数;带 answer 和不带 answer 的反馈
   混在一起时报告与摘要照常出;
@@ -317,8 +322,9 @@ def _unjudged_shown(block_lines: list[str]) -> dict:
 
 def test_unjudged_material_same_days_as_the_judge(env):
     """改版报告的「还没评的日子」:日子与判法 match.feedback_check 拆出的 unjudged 是同一批(按反馈挑的是有没评日子
-    的,不按状态:范围里还红着、又有没评日子的那条也列);离范围几根带正负号;有译出的条件就留两格待填、写出条件,
-    没有就写没有;点在基准 node 上的写明一句;「无变化」的报告同样出这一段;摘要末尾同一种写法。"""
+    的,不按状态:范围里还红着、又有没评日子的那条也列);离范围几根带正负号;有译出、在 app 里的条件就写出 where、
+    留两格待填,没有就写没有(用户说不加的、两轮之间定下还没实施的行不算:它们不在 app 里);点在基准 node 上的
+    写明一句;「无变化」的报告同样出这一段;摘要末尾同一种写法。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10]),
               nodes=["bo"]),                                            # 点在基准 node 上,没有逐天判断
@@ -328,7 +334,13 @@ def test_unjudged_material_same_days_as_the_judge(env):
     verdicts = {"f-pc-2": {"upheld": [D[15]], "cleared": [D[16]]}, "f-pc-3": {"cleared": [D[45]]}}
     env.write_mapping(session={"verdicts": verdicts,
                                "conditions": [{"where": "bo.quiet", "from": ["f-pc-2", "f-pc-9"],
-                                               "state": "for_tuning 2026-11-17 只差门槛"}]})
+                                               "state": "for_tuning 2026-11-17 只差门槛"},
+                                              {"where": "bo.calm", "from": ["f-pc-2"],
+                                               "state": "unmeasured 2026-11-17 用户同意新加"},
+                                              {"where": "bo", "from": ["f-pc-3"],
+                                               "state": "declined 2026-11-17 两轮之间用户说这几天不算"},
+                                              {"where": "bo.late", "from": ["f-pc-1"],
+                                               "state": "pending 2026-11-17 两轮之间用户定，待下一轮实施"}]})
     env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16], D[17]], D[38]: [D[41], D[45], D[50]], D[59]: [D[60]]})}
     _start(env)                                                          # 不改 app:报告「无变化」
 
@@ -348,9 +360,9 @@ def test_unjudged_material_same_days_as_the_judge(env):
     assert "（f-pc-1）：还没评 3 天" in block
     assert "  - 这条点在基准 node `bo` 上（这一次形状以它为准）" in block
     assert block.count("说的是形状本身的，写「按字面读，同一次形状上哪天都带着」") == 3     # 只在 f-pc-1 的三天
-    assert "  - 译出的条件：`bo.quiet`（for_tuning）；在你标的那几天：（待填：挡没挡）" in block    # f-pc-2
+    assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（待填：挡没挡）" in block    # f-pc-2
     assert block.count("译出的条件这天：（待填：过没过）") == 1
-    assert block.count("  - 译出的条件：账本里还没有从这条译出的条件") == 2                     # f-pc-1、f-pc-3
+    assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 2          # f-pc-1(pending)、f-pc-3(declined)
     assert f"  - [{D[17]}]({_link(D[17])})：离你标的范围 -5 根；译出的条件这天：（待填：过没过）；按字面读：" in block
 
     _finish(env)
@@ -859,9 +871,9 @@ def test_round_digest_puts_samples_against_the_app_first(env):
 # ───────────────────────── 基准 node ─────────────────────────
 
 def test_family_judged_by_reference_and_shape_bought_outside_range(env):
-    """整族反馈按基准 event 认同一次形状:改 app 后族起点挪了(D[30] → D[29]),只要基准 event 还与存下的共用 K 线、
-    这个 hit 还在买,就仍是 matched(错误买点只是挪了位置);摘要写存下的基准 event 起止和同一次形状在范围外还买的
-    日子(只算同一次形状上的 hit:另一族在范围里也买、范围外也买的那几天不算进去)。两条存下的基准 event 一条对得上、
+    """整族反馈按基准 event 认同一次形状:改 app 后族起点挪了(D[30] → D[29]),基准 event 还与存下的共用 K 线、
+    范围里另一族还在买,仍是 matched;摘要写存下的基准 event 起止和同一次形状上还没评的日子(只算同一次形状上的
+    hit:另一族在范围里也买、范围外也买的那几天不算进去)。两条存下的基准 event 一条对得上、
     一条对不上:对不上的那条记「基准 node 对不上」。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[31], D[32], target="family", family_start=D[29], reference=_ref(D[30])),
