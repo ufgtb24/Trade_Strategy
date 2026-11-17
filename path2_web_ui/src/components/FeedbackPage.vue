@@ -72,7 +72,7 @@
  * - 排序(annotate/feedback.ts 的 sortIssueGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;
  *   同档的组、组内各处都按这三档,再按股票、日期;
  * - 每处一行:股票、日期范围、状态(后端状态接口给的 matched / unjudged / unmatched;还没取到或读不到行情为 null,
- *   悬停写原因);行底分三档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
+ *   悬停写原因;取到了悬停写按天拆开的来由,同图上记号的悬停);行底分三档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
  *   浅蓝 = 改好了(不买了且没挂原因标签,或定义改过)、浅黄 = 还没评(unjudged:同一次形状上还在买你没评过的日子,
  *   等你逐天判)或说不准(不买了却挂着原因标签、状态没取到;两者状态文字分开写),一律黑字;
  *   接口给了会话原因标签 tag 的行照着挂(白底蓝描边,同 unmapped;挂不挂由后端判,悬停逐个取值写意思)——
@@ -93,6 +93,7 @@ import { feedbackTone, sortIssueGroups, tagHint, type FeedbackRow, type IssueGro
 import { rangeLinkWindow } from '../annotate/directLinks'
 import type { AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
+import { feedbackStatusTip } from '../render/feedbackStrip'
 
 const ann = useAnnotationStore()
 const appLink = useAppLinkStore()
@@ -118,11 +119,8 @@ const st = (r: FeedbackRow) => fb.statusById[r.feedback.id]
 /** 行的颜色档:red 朱红、fixed 浅蓝、unjudged 与 unsure 浅黄(见 feedbackTone)。 */
 const toneOf = (r: FeedbackRow) => feedbackTone(st(r))
 const statusOf = (r: FeedbackRow) => st(r)?.status ?? null
-function statusTip(r: FeedbackRow): string {
-  const s = st(r)
-  if (!s) return 'status not read yet'
-  return s.reason ?? 'status under the current app'
-}
+/** 状态的悬停:没取到、读不到行情的原因,或按天拆开的来由(同图上记号的悬停)。 */
+const statusTip = (r: FeedbackRow): string => feedbackStatusTip(st(r))
 /** 会话原因标签:接口给了就挂(挂不挂后端已判过)。 */
 const tagOf = (r: FeedbackRow): string | null => st(r)?.tag ?? null
 const rangeText = (f: AnnFeedback) => (f.start === f.end ? f.start : `${f.start} – ${f.end}`)

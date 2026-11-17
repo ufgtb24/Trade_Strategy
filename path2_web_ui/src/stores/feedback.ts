@@ -2,8 +2,9 @@
  * 反馈(feedback,spec 6.13)的状态与作答面板(面板只在 compare 下)。记录的读写走 stores/annotation.ts(saveFeedback /
  * deleteFeedback,标注的追加写法);取法与保存条件是 annotate/feedback.ts 的纯函数。
  *
- * 状态(statusById):当前 pattern 的全部反馈在当前 app 下是 matched / unmatched,连同会话写的原因标签
- * tag 与画不画朱红 red,都照后端 GET /feedback/status 给的(朱红与否只在后端判一次)。用得着时才去取(wanted):
+ * 状态(statusById):当前 pattern 的全部反馈在当前 app 下是 matched / unjudged / unmatched,连同会话写的原因标签
+ * tag、画不画朱红 red 与按天拆开的来由 days,都照后端 GET /feedback/status 给的(状态与朱红与否只在后端判一次;
+ * 用户的逐天判断由后端读 mapping 会话段,前端不拿它判状态)。用得着时才去取(wanted):
  * compare 下(图上的记号要),或 annotate 下侧栏停在 feedback 页(列表要)。重取的时机:
  * - 变成用得着(进入 compare、annotate 下翻到 feedback 页)、换当前 pattern;
  * - 反馈存进或删出标注文件之后(后端读结果里反馈的修改记录变了,等还没存完的动作都存完,ann.flushed());

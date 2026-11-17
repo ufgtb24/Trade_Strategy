@@ -264,6 +264,37 @@ describe('页内容', () => {
     w.unmount()
   })
 
+  it('unjudged(同一次形状上还在买你没评过的日子):行底浅黄、状态写 unjudged、不挂标签;组头分开数 matched 与 unjudged;排在朱红之后', async () => {
+    const charts = fake.read.state.charts
+    // f-pc-3(AAA,matched、朱红)与 f-pc-8(AAA,unjudged)共享 i-pc-2;f-pc-9(BBB,unjudged)自成一组
+    charts[1].feedback[0] = { ...charts[1].feedback[0], issue: 'i-pc-2' }
+    charts[1].feedback.push(fbRec('f-pc-8', '2025-01-11', '2025-01-11', { target: 'point', note: 'why f-pc-3', issue: 'i-pc-2' }))
+    charts[0].feedback.push(fbRec('f-pc-9', '2025-01-12', '2025-01-12', { target: 'point', answer: undefined }))
+    fake.answer.items.push(item('f-pc-8', 'unjudged', false), item('f-pc-9', 'unjudged', false))
+    await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    const groups = w.findAll('[data-testid="feedback-group"]')
+    // 有朱红的组在前;其次有 unjudged 或不买了却挂着标签的(同档按组里排第一的那处:BBB 01-02 先于 BBB 01-12);其余
+    expect(groups.map(g => g.attributes('data-key'))).toEqual(['i-pc-2', 'f-pc-2', 'f-pc-9', 'f-pc-7', 'f-pc-5', 'f-pc-1'])
+    const shared = groups[0]
+    expect(shared.findAll('[data-testid="feedback-row"]').map(r => [r.attributes('data-id'), r.attributes('data-tone')]))
+      .toEqual([['f-pc-3', 'red'], ['f-pc-8', 'unjudged']])
+    // 分开数:只剩 unjudged 的组不会显示成 0 处还在买、像是清了
+    expect(shared.get('[data-testid="feedback-group-matched"]').text()).toBe('matched 1')
+    expect(shared.get('[data-testid="feedback-group-unjudged"]').text()).toBe('unjudged 1')
+    expect(shared.get('[data-testid="feedback-group-unjudged"]').attributes('title')).toContain('not judged yet')
+    const alone = groups[2]
+    expect(alone.get('[data-testid="feedback-group-matched"]').text()).toBe('matched 0')
+    expect(alone.get('[data-testid="feedback-group-unjudged"]').text()).toBe('unjudged 1')
+    const row = alone.get('[data-testid="feedback-row"]')
+    expect(row.attributes('data-tone')).toBe('unjudged')
+    expect(row.classes()).toContain('unjudged')
+    expect(row.get('[data-testid="feedback-row-status"]').text()).toBe('unjudged')
+    expect(row.find('[data-testid="feedback-row-tag"]').exists()).toBe(false)
+    w.unmount()
+  })
+
   it('页头:会话段有问题时一行 session ledger(悬停写全);状态正在取时 loading;没有反馈时 empty', async () => {
     fake.mappings = [{ app: 'app1', pattern: 'p', features: {}, problem: null, session: null,
                        session_problem: 'session.tags has unknown tags: wat' }]
@@ -359,17 +390,18 @@ describe('点一行与删除', () => {
     expect(head('f-pc-2')).toEqual([
       ['feedback-row-node', 'plateau'], ['feedback-row-node', 'step'],
       ['feedback-group-places', 'places 1'], ['feedback-group-matched', 'matched 0'],
-      ['feedback-row-note', '缺一段回踩']])
+      ['feedback-group-unjudged', 'unjudged 0'], ['feedback-row-note', '缺一段回踩']])
     expect(head('f-pc-3')).toEqual([
       ['feedback-row-nodes-none', 'none'], ['feedback-group-places', 'places 1'], ['feedback-group-matched', 'matched 1'],
-      ['feedback-row-note', 'why f-pc-3']])
+      ['feedback-group-unjudged', 'unjudged 0'], ['feedback-row-note', 'why f-pc-3']])
     // 以前存下的「点了 node、没写理由」:只有第一行
     expect(head('f-pc-7')).toEqual([
-      ['feedback-row-node', 'step'], ['feedback-group-places', 'places 1'], ['feedback-group-matched', 'matched 1']])
+      ['feedback-row-node', 'step'], ['feedback-group-places', 'places 1'], ['feedback-group-matched', 'matched 1'],
+      ['feedback-group-unjudged', 'unjudged 0']])
     // 界面现在写出的不带 answer 的一条:同一种排法
     expect(head('f-pc-1')).toEqual([
       ['feedback-row-nodes-none', 'none'], ['feedback-group-places', 'places 1'], ['feedback-group-matched', 'matched 0'],
-      ['feedback-row-note', 'why f-pc-1']])
+      ['feedback-group-unjudged', 'unjudged 0'], ['feedback-row-note', 'why f-pc-1']])
     expect(w.find('[data-testid="feedback-row-dag"]').exists()).toBe(false)
     expect(w.find('[data-testid="feedback-row-answer"]').exists()).toBe(false)
     expect(w.text()).not.toMatch(/off_pattern|\bneg\b|answer|dag|undefined/)

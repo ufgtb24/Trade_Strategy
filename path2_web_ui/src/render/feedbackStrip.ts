@@ -134,6 +134,14 @@ export function feedbackLabelText(nodes: readonly string[], widthPx: number): st
   return feedbackLabelFits(short, widthPx) ? short : ''
 }
 
+/** 侧栏行与面板里状态那一格的悬停(纯文字):没取到写 status not read yet;读不到行情写原因;取到了写来由
+ *  (feedbackDaysLines,一行一组)。 */
+export function feedbackStatusTip(st: FeedbackStatusOf | null | undefined): string {
+  if (!st) return 'status not read yet'
+  if (st.reason) return st.reason
+  return st.days ? feedbackDaysLines(st.days).join('\n') : 'status under the current app'
+}
+
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 /** 悬停里一组日子写多少:最多写 DAYS_SHOWN 个,再多的写成「+n」。 */
@@ -146,10 +154,11 @@ export function daysText(days: readonly string[]): string {
 }
 
 /**
- * 状态的来由(后端按天拆开的买点日 days):依次 in_range(范围里在买的;一天都没有写 none)、upheld(范围外在买、
- * 你说过还算的)、unjudged(同一次形状上范围外在买、你还没评的)、cleared(在买、但你说过不算的)。后三行有日子才写。
+ * 状态的来由(后端按天拆开的买点日 days),纯文字的几行:依次 in_range(范围里在买的;一天都没有写 none)、upheld
+ * (范围外在买、你说过还算的)、unjudged(同一次形状上范围外在买、你还没评的)、cleared(在买、但你说过不算的)。
+ * 后三行有日子才写。记号悬停、侧栏行与面板里状态的悬停都照它写。
  */
-function daysRows(days: FeedbackDays): string[] {
+export function feedbackDaysLines(days: FeedbackDays): string[] {
   const rows = [`in_range: ${days.in_range.length ? daysText(days.in_range) : 'none'}`]
   for (const k of ['upheld', 'unjudged', 'cleared'] as const) {
     if (days[k].length) rows.push(`${k}: ${daysText(days[k])}`)
@@ -160,7 +169,7 @@ function daysRows(days: FeedbackDays): string[] {
 /**
  * 悬停文字(HTML,键值排),依次:target、日期范围、family 的起点(一族才有)、`shared: n places`(这条所在的
  * issue 有两处以上才有;places = 几处反馈共享同一份内容)、nodes(点了才有)、note、status、状态的来由(按天拆开的
- * 买点日,见 daysRows;状态取到了才有)、会话写的原因标签、状态取不到的原因、范围里有正样本时一行 `pos sample inside`。
+ * 买点日,见 feedbackDaysLines;状态取到了才有)、会话写的原因标签、状态取不到的原因、范围里有正样本时一行 `pos sample inside`。
  * 键与程序给的值等宽;note 是用户写的,正常字体加浅灰底。字一律黑。记录上以前存下的 answer、dag 不写。
  */
 export function feedbackTip(fb: AnnFeedback, st: FeedbackStatusOf | null | undefined, posInside: boolean,
@@ -175,7 +184,7 @@ export function feedbackTip(fb: AnnFeedback, st: FeedbackStatusOf | null | undef
               + `${esc(fb.note)}</span>`)
   }
   rows.push(`status: ${esc(st?.status ?? 'null')}`)
-  if (st?.days) rows.push(...daysRows(st.days).map(esc))
+  if (st?.days) rows.push(...feedbackDaysLines(st.days).map(esc))
   if (st?.tag) rows.push(`tag: ${esc(st.tag)}`)
   if (st?.reason) rows.push(`reason: ${esc(st.reason)}`)
   if (posInside) rows.push('pos sample inside')
