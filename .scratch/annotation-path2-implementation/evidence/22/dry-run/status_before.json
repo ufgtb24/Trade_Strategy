@@ -1,0 +1,176 @@
+{
+ "code": {
+  "commit": "d8ed2b91ede226fc27a97febfa236eb29ba289a4",
+  "tracked_changes": "",
+  "script_blob": "994ed40d4bcde6d0be7797998fe77a9698c1beae"
+ },
+ "app_ver": "32dd64edf923d266",
+ "reason": null,
+ "rows": {
+  "f-pc-104": {
+   "symbol": "CAPR",
+   "target": "point",
+   "range": [
+    "2025-12-05",
+    "2025-12-05"
+   ],
+   "has_reference": false,
+   "raw": "unmatched",
+   "days": {
+    "in_range": [],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   },
+   "same_shape_hits": 0,
+   "shape_recognized": false,
+   "raw_without_range_buys": "unmatched",
+   "verdict": null,
+   "shown": "unmatched",
+   "red": false,
+   "tag": null
+  },
+  "f-pc-101": {
+   "symbol": "IZM",
+   "target": "point",
+   "range": [
+    "2024-04-16",
+    "2024-04-16"
+   ],
+   "has_reference": false,
+   "raw": "unmatched",
+   "days": {
+    "in_range": [],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   },
+   "same_shape_hits": 0,
+   "shape_recognized": false,
+   "raw_without_range_buys": "unmatched",
+   "verdict": null,
+   "shown": "unmatched",
+   "red": false,
+   "tag": null
+  },
+  "f-pc-94": {
+   "symbol": "IXHL",
+   "target": "point",
+   "range": [
+    "2025-07-25",
+    "2025-07-25"
+   ],
+   "has_reference": false,
+   "raw": "unmatched",
+   "days": {
+    "in_range": [],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   },
+   "same_shape_hits": 0,
+   "shape_recognized": false,
+   "raw_without_range_buys": "unmatched",
+   "verdict": null,
+   "shown": "unmatched",
+   "red": false,
+   "tag": null
+  },
+  "f-pc-93": {
+   "symbol": "TNXP",
+   "target": "point",
+   "range": [
+    "2024-12-30",
+    "2024-12-30"
+   ],
+   "has_reference": false,
+   "raw": "matched",
+   "days": {
+    "in_range": [
+     "2024-12-30"
+    ],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   },
+   "same_shape_hits": 0,
+   "shape_recognized": false,
+   "raw_without_range_buys": "unmatched",
+   "verdict": null,
+   "shown": "matched",
+   "red": true,
+   "tag": "unhandled"
+  },
+  "f-pc-89": {
+   "symbol": "KULR",
+   "target": "range",
+   "range": [
+    "2024-04-12",
+    "2024-05-20"
+   ],
+   "has_reference": false,
+   "raw": "matched",
+   "days": {
+    "in_range": [
+     "2024-05-02",
+     "2024-05-09",
+     "2024-05-14",
+     "2024-05-15",
+     "2024-05-20"
+    ],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   },
+   "same_shape_hits": 0,
+   "shape_recognized": false,
+   "raw_without_range_buys": "unmatched",
+   "verdict": null,
+   "shown": "matched",
+   "red": true,
+   "tag": "unhandled"
+  },
+  "f-pc-72": {
+   "symbol": "INDO",
+   "target": "range",
+   "range": [
+    "2022-03-08",
+    "2022-05-03"
+   ],
+   "has_reference": false,
+   "raw": "matched",
+   "days": {
+    "in_range": [
+     "2022-03-15",
+     "2022-03-16",
+     "2022-03-17",
+     "2022-03-28",
+     "2022-03-29",
+     "2022-03-30",
+     "2022-04-04",
+     "2022-04-07",
+     "2022-04-08",
+     "2022-04-13",
+     "2022-04-14",
+     "2022-04-18",
+     "2022-04-19",
+     "2022-04-20",
+     "2022-04-22",
+     "2022-04-25",
+     "2022-04-28",
+     "2022-05-03"
+    ],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   },
+   "same_shape_hits": 0,
+   "shape_recognized": false,
+   "raw_without_range_buys": "unmatched",
+   "verdict": null,
+   "shown": "matched",
+   "red": true,
+   "tag": "unhandled"
+  }
+ }
+}
