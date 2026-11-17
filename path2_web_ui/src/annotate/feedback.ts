@@ -31,13 +31,14 @@
  *     最大序号加一。不走对象编号的序列(那个序列只按对象编号推进,issue 值不是对象编号);
  *   · 一次保存要动哪些记录(planIssueSave):这一处带不带 issue 值、同一批里还要改哪些别的处。后端要求带同一个
  *     issue 值的各处内容相同,所以改共享内容必须一批改完;
- *   · 侧栏分组的次序(sortIssueGroups):有朱红的组在前、其次有不买了却还挂着原因标签的,其余在后;同档按组里排第一的那一处
+ *   · 侧栏分组的次序(sortIssueGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;同档按组里排第一的那一处
  *     (sortFeedbackRows 的次序),组内各处也按它排。
  * - 侧栏排序(sortFeedbackRows):朱红在前、其次是 unjudged(同一次形状上还在买你没评过的日子)和不买了却还挂着原因标签的、
  *   其余在后,同档按股票、start、end、编号(同后端状态接口)。状态与朱红与否只照后端给的 status、red,前端不自己判。
  */
 import type { EventDict, FeedbackStatusItem, FeedbackVerdict, HitDict, Topology } from '../types'
 import { buyDaysOf } from '../render/fold'
+import { feedbackDaysLines } from '../render/feedbackStrip'
 import { TRAIN_END } from './directLinks'
 import { copyReference, type AnnChart, type AnnFeedback, type AnnSample, type FeedbackReference, type FeedbackTarget } from './model'
 
@@ -292,7 +293,16 @@ export function tagHint(tag: string): string {
   return TAG_HINT[tag] ?? 'reason the session gave for this feedback'
 }
 
-/** 侧栏排序:朱红在前、不买了却还挂着原因标签的其次、其余在后;同档按股票、start、end、编号。不改入参。 */
+/** 侧栏行与面板里状态那一格的悬停(纯文字):没取到写 status not read yet;读不到行情写原因;取到了写来由
+ *  (render/feedbackStrip.ts 的 feedbackDaysLines,同图上记号的悬停,一行一组)。 */
+export function feedbackStatusTip(st: FeedbackStatusOf | null | undefined): string {
+  if (!st) return 'status not read yet'
+  if (st.reason) return st.reason
+  return st.days ? feedbackDaysLines(st.days).join('\n') : 'status under the current app'
+}
+
+/** 侧栏排序(feedbackRank 的三档):朱红在前、其次是 unjudged 和不买了却还挂着原因标签的、其余在后;同档按股票、start、
+ *  end、编号。不改入参。 */
 export function sortFeedbackRows(rows: readonly FeedbackRow[],
                                  statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): FeedbackRow[] {
   const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
@@ -416,7 +426,7 @@ export function needsIssueChoice(draft: IssueContent, group: IssueGroup | null, 
 
 /**
  * 侧栏的分组与次序:rows 先按 sortFeedbackRows 排(组内各处、同档的组都照它),再按 issue 分组;
- * 有朱红的组在前、其次有「不买了却还挂着原因标签」的,其余在后。不改入参。
+ * 有朱红的组在前、其次有 unjudged 或「不买了却还挂着原因标签」的,其余在后。不改入参。
  */
 export function sortIssueGroups(rows: readonly FeedbackRow[],
                                 statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): IssueGroup[] {

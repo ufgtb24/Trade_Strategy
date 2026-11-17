@@ -134,14 +134,6 @@ export function feedbackLabelText(nodes: readonly string[], widthPx: number): st
   return feedbackLabelFits(short, widthPx) ? short : ''
 }
 
-/** 侧栏行与面板里状态那一格的悬停(纯文字):没取到写 status not read yet;读不到行情写原因;取到了写来由
- *  (feedbackDaysLines,一行一组)。 */
-export function feedbackStatusTip(st: FeedbackStatusOf | null | undefined): string {
-  if (!st) return 'status not read yet'
-  if (st.reason) return st.reason
-  return st.days ? feedbackDaysLines(st.days).join('\n') : 'status under the current app'
-}
-
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 /** 悬停里一组日子写多少:最多写 DAYS_SHOWN 个,再多的写成「+n」。 */

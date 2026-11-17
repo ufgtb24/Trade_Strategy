@@ -89,11 +89,10 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useAppLinkStore } from '../stores/appLink'
 import { useFeedbackStore } from '../stores/feedback'
 import { useLandingStore } from '../stores/landing'
-import { feedbackTone, sortIssueGroups, tagHint, type FeedbackRow, type IssueGroup } from '../annotate/feedback'
+import { feedbackStatusTip, feedbackTone, sortIssueGroups, tagHint, type FeedbackRow, type IssueGroup } from '../annotate/feedback'
 import { rangeLinkWindow } from '../annotate/directLinks'
 import type { AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
-import { feedbackStatusTip } from '../render/feedbackStrip'
 
 const ann = useAnnotationStore()
 const appLink = useAppLinkStore()

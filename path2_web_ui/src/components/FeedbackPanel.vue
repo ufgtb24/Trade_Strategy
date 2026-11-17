@@ -128,9 +128,8 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
 import type { FeedbackTarget } from '../annotate/model'
-import { tagHint, type FeedbackProblem, type IssueChoice } from '../annotate/feedback'
+import { feedbackStatusTip, tagHint, type FeedbackProblem, type IssueChoice } from '../annotate/feedback'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
-import { feedbackStatusTip } from '../render/feedbackStrip'
 import {
   clampToViewport, NOTE_MAX_H, noteHeight, panelKeyAction, placePanel, type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'

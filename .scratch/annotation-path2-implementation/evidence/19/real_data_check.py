@@ -25,10 +25,9 @@ from path2_web.data import TRAIN_END
 from path2_web.discovery import PatternRegistry
 from path2_web.mapping import read_mappings
 
-FID, SYMBOL = "f-pc-92", "QBTS"
-
 
 def main():
+    FID, SYMBOL = "f-pc-92", "QBTS"
     cfg = load_config()
     registry = PatternRegistry()
     [m] = [m for m in read_mappings(registry) if m["app"] == "new_step"]

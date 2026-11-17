@@ -5,11 +5,12 @@ import { buildSubOption, computeEventData, makeRenderBracketLine, makeRenderFeed
 import { computeSubGeometry, BAND_LANE_H, BAND_BOT_PAD, DIVIDER_GAP, FEEDBACK_ROW_H, USER_APP_GAP } from '../src/render/subGeometry'
 import {
   FEEDBACK_SELECTED_EDGE, FEEDBACK_SELECTED_OUTSET, FEEDBACK_SELECTED_STROKE_W, FEEDBACK_SERIES, FEEDBACK_STROKE_W, FEEDBACK_TONE, dateSpanToIdx,
-  FEEDBACK_UNJUDGED_FILL, daysText, feedbackStatusTip, feedbackLabelFits, feedbackLabelText, feedbackMarkStyle, feedbackMarks, feedbackRowCount, feedbackTip,
+  FEEDBACK_UNJUDGED_FILL, daysText, feedbackLabelFits, feedbackLabelText, feedbackMarkStyle, feedbackMarks, feedbackRowCount, feedbackTip,
   feedbackTone,
 } from '../src/render/feedbackStrip'
 import { HITS_FILL } from '../src/render/subGeometry'
 import { VERMILION } from '../src/render/annotateLanes'
+import { feedbackStatusTip } from '../src/annotate/feedback'
 import type { EventDict, HitDict } from '../src/types'
 import type { AnnFeedback } from '../src/annotate/model'
 

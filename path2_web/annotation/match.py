@@ -120,12 +120,12 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> 
     start, end = fb["start"], fb["end"]
     upheld, cleared = _verdict_days(verdict)
     in_range = {d for d in buys.buy_days if start <= d <= end}
-    said = {d for d in buys.buy_days if d in upheld} - in_range
-    shape = {d for i in same_shape_hits(fb, buys) for d in buys.hits[i].buy_days} - in_range
+    upheld_out = {d for d in buys.buy_days if d in upheld} - in_range     # 范围外在买、用户说还算的
+    shape_out = {d for i in same_shape_hits(fb, buys) for d in buys.hits[i].buy_days} - in_range   # 同一次形状在范围外买的
     days = {"in_range": sorted(in_range - cleared),
-            "upheld": sorted(said - cleared),
-            "unjudged": sorted(shape - upheld - cleared),
-            "cleared": sorted((in_range | said | shape) & cleared)}
+            "upheld": sorted(upheld_out - cleared),
+            "unjudged": sorted(shape_out - upheld - cleared),
+            "cleared": sorted((in_range | upheld_out | shape_out) & cleared)}
     if days["in_range"] or days["upheld"]:
         return "matched", days
     if days["unjudged"]:
