@@ -13,9 +13,11 @@ unmatched 三种(shown_status 把 lost 并进 unmatched),原因标签挂不挂�
 (path2_web_ui/src/annotate/feedback.ts 的 feedbackHits)照它写,两边逐例通过同一份例子文件
 `tests/path2_web/fixtures/reference_examples.json`。
 
-整族反馈按基准 node 认「同一次形状」(spec 6.13「状态判法」;词条见 path2/GLOSSARY.md 的 reference node):
-反馈记录的 reference = {node, spans} 是写反馈时这一族各 hit 的基准 event 起止;当前 app 的基准 event 与其中一段
-共用至少一根 K 线,就是同一次形状。日期都是交易日,两段日期有交集即共用 K 线。只比日期,不认是哪种走势。
+三种反馈都按基准 node 认「同一次形状」(spec 1.11「核对」、6.13「状态判法」;词条见 path2/GLOSSARY.md 的
+reference node):反馈记录的 reference = {node, spans} 是写反馈时当天、这段日期或这一族在买的各 hit 的基准 event
+起止;当前 app 的基准 event 与其中一段共用至少一根 K 线,就是同一次形状。日期都是交易日,两段日期有交集即共用
+K 线。只比日期,不认是哪种走势。一天、一段的反馈没带 reference(补存之前写下的)只按范围判,不进第三态;整族反馈
+没带的记第三态。
 
 用户的逐天判断(verdict,mapping 会话段 verdicts 里这条反馈的那一项,格式见 path2_web/mapping.py 的模块说明):
 upheld 的日子是用户说「还算」(这天 app 在买就还算这条的错),cleared 是「不算」(这天不计)。判法只比日期、
@@ -52,16 +54,16 @@ def _overlaps(a: Sequence, b: Sequence) -> bool:
 
 
 def _stored_spans(fb: Mapping, buys: "AppBuys") -> Optional[list]:
-    """整族反馈存下的基准 event 起止;认不了时为 None:不是 family、没存 reference、或它存的基准 node 不是
+    """反馈存下的基准 event 起止(三种反馈一样);认不了时为 None:没存 reference、或它存的基准 node 不是
     取 buys 时用的那个(mapping 现在声明的;没声明时 buys.reference 为 None,一样认不了)。"""
-    ref = fb.get("reference") if fb.get("target") == "family" else None
+    ref = fb.get("reference")
     if not ref or buys.reference is None or ref.get("node") != buys.reference:
         return None
     return list(ref.get("spans") or ())
 
 
 def same_shape_hits(fb: Mapping, buys: "AppBuys") -> list[int]:
-    """整族反馈的同一次形状上还在买的 hit(buys.hits 里的下标):基准 event 与存下的某一段共用 K 线、而且在买
+    """反馈的同一次形状上还在买的 hit(buys.hits 里的下标):基准 event 与存下的某一段共用 K 线、而且在买
     (买点日不论在哪)。逐个 hit 判,不按族合并起止;认不了存下的起止时(_stored_spans 为 None)为空。"""
     spans = _stored_spans(fb, buys)
     if not spans:
@@ -93,23 +95,24 @@ def feedback_hits(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> l
 def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> tuple[str, dict]:
     """一条反馈在当前 app 下的状态,连同按天拆开的买点日。
 
-    参数:fb 是重放出的反馈记录(用到 target、start、end,family 另用 reference);buys 是这只股票上
+    参数:fb 是重放出的反馈记录(用到 target、start、end、reference);buys 是这只股票上
     当前 app 的买点(path2_web/app_run.py 的 AppBuys,带着取它时 mapping 声明的基准 node);verdict 是用户对这条
     反馈的逐天判断(mapping 会话段 verdicts[反馈编号],{upheld: [日期], cleared: [日期]};没有记录传 None)。
 
     返回 (状态, 日子)。日子是当前 app 在买的日子,按用途拆成四组(各自升序、互不重叠):
     - in_range:[start, end] 里在买、用户没说「不算」的;
     - upheld:范围外在买、用户说「还算」的(不论是不是同一次形状:用户答过还算的,只要当前在买就算);
-    - unjudged:同一次形状上(same_shape_hits,只有整族反馈有)范围外在买、用户还没评过的;
+    - unjudged:同一次形状上(same_shape_hits,存了 reference 才有)范围外在买、用户还没评过的;
     - cleared:本该计进上面几组、但用户说「不算」的(只给悬停写来由,不计;同一天两样都记了时「不算」优先,
       mapping 的形状检查本来就不让这样记)。
 
     状态('matched' 朱红 / 'unjudged' 还没评 / 'unmatched' 常色 / 'lost' 第三态),几档同时有时取最重的:
     1. in_range 或 upheld 有日子 → matched;
     2. unjudged 有日子 → unjudged;
-    3. point / range → unmatched(一天、一段的反馈只按范围判,不进第三态);
-    4. family:认不了存下的起止(没存 reference、或存的基准 node 不是 mapping 现在声明的)→ lost;存下的至少一段,
-       当前 app 有与它共用 K 线的基准 event(不论档位、不论在不在 hit 里)→ unmatched;其余 → lost。
+    3. point / range 没存 reference(补存之前写下的)→ unmatched:只按范围判,不进第三态;
+    4. 其余(整族反馈,和存了 reference 的一天、一段,一个规矩):认不了存下的起止(整族反馈没存 reference、或存的
+       基准 node 不是 mapping 现在声明的)→ lost;存下的至少一段,当前 app 有与它共用 K 线的基准 event(不论档位、
+       不论在不在 hit 里)→ unmatched;其余 → lost。
        lost = 基准 node 对不上:可能真改好了,也可能同一次形状挪远了还在买,由会话在改版报告里逐条交代;
        不退回按 family_start 对。同一次形状上在买的日子全被用户说了「不算」时,形状还认得出,记 unmatched。
     每个 hit 单独判,不按族合并起止。target 不认得 → ValueError。
@@ -130,7 +133,7 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> 
         return "matched", days
     if days["unjudged"]:
         return "unjudged", days
-    if target != "family":
+    if target != "family" and not fb.get("reference"):
         return "unmatched", days
     spans = _stored_spans(fb, buys)
     if spans and any(_overlaps(a, b) for a in buys.ref_spans for b in spans):

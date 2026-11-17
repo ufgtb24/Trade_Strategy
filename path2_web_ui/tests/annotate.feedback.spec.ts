@@ -117,8 +117,10 @@ describe('node 按钮', () => {
 })
 
 describe('保存条件', () => {
+  const REF = { node: 'step', spans: [['2025-01-02', '2025-01-03']] as [string, string][] }
+  /** 一条草稿;缺省是新建的 range,带基准 event 起止(新建的必须带) */
   const d = (extra: Partial<FeedbackDraft>): FeedbackDraft =>
-    ({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-10', target: 'range', ...extra })
+    ({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-10', target: 'range', reference: REF, ...extra })
 
   it('只有一条:note 必写(全是空白不算);node 可点可不点', () => {
     expect(saveProblems(d({}))).toEqual(['note'])
@@ -144,8 +146,6 @@ describe('保存条件', () => {
     expect(saveProblems(d({ note: 'x', target: 'point', start: '2025-01-10' }))).toEqual([])
   })
 
-  const REF = { node: 'step', spans: [['2025-01-02', '2025-01-03']] as [string, string][] }
-
   it('family 必有起点且不晚于 start;别的 target 不带起点', () => {
     expect(saveProblems(d({ note: 'x', target: 'family', reference: REF }))).toEqual(['family_start'])
     expect(saveProblems(d({ note: 'x', target: 'family', family_start: '2025-01-07', reference: REF }))).toEqual(['family_start'])
@@ -154,24 +154,31 @@ describe('保存条件', () => {
     expect(saveProblems(d({ note: 'x', family_start: '2025-01-02' }))).toEqual(['family_start'])
   })
 
-  it('reference:新建的 family 必带(改已有的可以没有);形状同后端;别的 target 不带', () => {
+  it('reference:三种 target 新建的都必带(改已有的 note、node 可以没有);形状同后端', () => {
     const fam = (extra: Partial<FeedbackDraft>) => d({ note: 'x', target: 'family', family_start: '2025-01-02', ...extra })
-    expect(saveProblems(fam({}))).toEqual(['reference'])                                    // 新建:这一族取不出基准 event
-    expect(saveProblems(fam({}), true)).toEqual([])                                         // 改一条以前存下的、没有它的
+    expect(saveProblems(fam({ reference: undefined }))).toEqual(['reference'])               // 新建:这一族取不出基准 event
+    expect(saveProblems(fam({ reference: undefined }), true)).toEqual([])                    // 改一条以前存下的、没有它的
     expect(saveProblems(fam({ reference: { node: 'step', spans: [] } }))).toEqual(['reference'])
     expect(saveProblems(fam({ reference: { node: '', spans: REF.spans } }))).toEqual(['reference'])
     expect(saveProblems(fam({ reference: { node: 'step', spans: [['2025-01-03', '2025-01-02']] } }))).toEqual(['reference'])
     expect(saveProblems(fam({ reference: { node: 'step', spans: [['2025-12-31', '2026-01-02']] } }))).toEqual(['reference'])
     expect(saveProblems(fam({ reference: { node: 'step', spans: [['2025-12-31', '2025-12-31']] } }))).toEqual([])
     expect(saveProblems(fam({ reference: { node: 'step', spans: [['2025-12-31', '2025-12-31']] } }), true)).toEqual([])
-    expect(saveProblems(d({ note: 'x', reference: REF }))).toEqual(['reference'])
+    for (const target of ['point', 'range'] as const) {
+      const one = (extra: Partial<FeedbackDraft>) => d({ note: 'x', target, start: '2025-01-10', ...extra })
+      expect(saveProblems(one({}))).toEqual([])
+      expect(saveProblems(one({ reference: undefined }))).toEqual(['reference'])            // 新建:在买的 hit 里取不出
+      expect(saveProblems(one({ reference: undefined }), true)).toEqual([])                 // 补存之前写下的,改 note
+      expect(saveProblems(one({ reference: { node: 'step', spans: [] } }))).toEqual(['reference'])
+      expect(saveProblems(one({ reference: { node: 'step', spans: [] } }), true)).toEqual(['reference'])
+    }
   })
 })
 
 describe('草稿转记录', () => {
   const origin = { id: 'f-pc-9', pattern: 'p', app_id: 'app1', app_ver: 'v2' }
 
-  it('不带 answer、不带 dag;理由去掉首尾空白;nodes 点了才带;family_start 只在 family 时带;source 恒为 picked', () => {
+  it('不带 answer、不带 dag;理由去掉首尾空白;nodes 点了才带;family_start 只在 family 时带;reference 有才带;source 恒为 picked', () => {
     const plain = draftToFeedback({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-10', target: 'range',
                                     family_start: '2025-01-02', note: ' 追高 ', nodes: [] }, origin)
     expect(plain).toEqual({ id: 'f-pc-9', pattern: 'p', app_id: 'app1', app_ver: 'v2', start: '2025-01-06',
@@ -185,9 +192,9 @@ describe('草稿转记录', () => {
       .toEqual({ id: 'f-pc-9', pattern: 'p', app_id: 'app1', app_ver: 'v2', start: '2025-01-06', end: '2025-01-10',
                  target: 'family', source: 'picked', note: '不像', nodes: ['step'], issue: 'i-pc-3',
                  family_start: '2025-01-02', reference: { node: 'step', spans: [['2025-01-03', '2025-01-03']] } })
-    expect(draftToFeedback({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-10', target: 'range', note: '不像',
-                             reference: { node: 'step', spans: [['2025-01-03', '2025-01-03']] } }, origin))
-      .not.toHaveProperty('reference')                                                          // 只在 family 时带
+    const ranged = draftToFeedback({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-10', target: 'range', note: '不像',
+                                     reference: { node: 'step', spans: [['2025-01-03', '2025-01-03']] } }, origin)
+    expect(ranged.reference).toEqual({ node: 'step', spans: [['2025-01-03', '2025-01-03']] })   // 三种 target 都带
   })
 
   it('草稿上多出来的 answer、dag(类型之外,旧代码传来的)也不写进记录', () => {

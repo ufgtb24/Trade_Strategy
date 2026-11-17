@@ -1,15 +1,17 @@
 """e2e 专用:后端这一头对同一批 hit 取出的基准 event 起止与一条反馈收进来的 hit,给页面那一头对照。
 
-e2e/feedback.spec.ts 经页面新建一条整族反馈后,用它核对:页面存下的 reference.spans 与后端从同一族 hit 取出的基准
-event 起止逐段相同(起止由页面算,算错会永久留在标注里、页面上看不出);页面选中这条反馈时牵出的 hit
-(annotate/feedback.ts 的 feedbackHits)与后端判法(path2_web/annotation/match.py 的 feedback_hits)是同一批。
+e2e/feedback.spec.ts 经页面新建一条整族、一天或一段的反馈(或拖边改起止)后,用它核对:页面存下的 reference.spans
+与后端从同一批 hit 取出的基准 event 起止逐段相同(起止由页面算,算错会永久留在标注里、页面上看不出);页面选中这条
+反馈时牵出的 hit(annotate/feedback.ts 的 feedbackHits)与后端判法(path2_web/annotation/match.py 的 feedback_hits)
+是同一批。
 
     python path2_web_ui/e2e/referenceOf.py <app> <股票> <基准 node> <族起点日期> <反馈 JSON> [<逐天判断 JSON>]
 
 由测试调起、不给人手动运行,所以从命令行取参数。跑 app 的区间同反馈状态接口(全历史到训练段末日、
 label_horizon 20),行情经 path2_web/app_run.py 的 run_app 读训练段副本。反馈 JSON 给 {} 时只算族的起止。逐天判断
 JSON 是 mapping 会话段 verdicts 里这条反馈的那一项({upheld, cleared}),不给或给 null 即没有记录。打印 JSON:
-{family_spans: [[start, end], …](起点为族起点日期的那些 hit 的基准 event 起止,去重、按起止排序),
+{family_spans: [[start, end], …](起点为族起点日期的那些 hit 的基准 event 起止,去重、按起止排序;族起点给 - 时为空),
+ range_spans: [[start, end], …](买点日落在反馈 [start, end] 里的那些 hit 的基准 event 起止,同上;反馈 JSON 给 {} 时为空),
  feedback_hits: [hit_id, …](按 res.hits 的先后)}。不读也不写标注目录。
 """
 from __future__ import annotations
@@ -38,7 +40,9 @@ def main() -> None:
     buys = app_buys(res, win, meta["end_node"], reference=reference)
     starts = [buys.dates[h.start_idx] for h in res.hits]
     spans = sorted({tuple(sp) for hb, st in zip(buys.hits, starts) if st == family_start for sp in hb.spans})
-    print(json.dumps({"family_spans": [list(sp) for sp in spans],
+    in_range = sorted({tuple(sp) for hb in buys.hits if fb and any(fb["start"] <= d <= fb["end"] for d in hb.buy_days)
+                       for sp in hb.spans})
+    print(json.dumps({"family_spans": [list(sp) for sp in spans], "range_spans": [list(sp) for sp in in_range],
                       "feedback_hits": [res.hits[i].hit_id for i in match.feedback_hits(fb, buys, verdict)] if fb else []}))
 
 

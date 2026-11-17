@@ -174,7 +174,7 @@ const PROBLEM_HINT: Record<FeedbackProblem, string> = {
   after_train_end: 'end must not be after the end of the training range',
   point: 'a point is a single day',
   family_start: 'a family needs its start date',
-  reference: "a family needs the spans of its reference node's events; none found in these hits",
+  reference: "needs the spans of the reference node's events in the hits buying here; none found",
 }
 type Reason = 'app running' | 'app failed' | 'no app_ver' | 'no pattern' | 'not saved'
 const REASON_HINT: Record<Reason, string> = {

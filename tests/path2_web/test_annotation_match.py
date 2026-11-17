@@ -7,8 +7,10 @@
 - 反馈状态:point 当天有买点 matched、只有前后一天有 unmatched;range 边界内外;family 按基准 node 认同一次形状:
   决策票 16「拦什么、放什么」表逐行一例;用户的逐天判断(还算 upheld / 不算 cleared)按决策票 17 的表逐行、
   坏的拦住与正常的放过两面各一例(同一次形状上没评过的日子 unjudged、还算的朱红、不算的不计、第三态里还算的
-  朱红、范围里记不算);连同一条反馈收进来的 hit(feedback_hits)、按天拆开的买点日(feedback_check)和新建整族
-  反馈要存的基准 event 起止,都照 fixtures/reference_examples.json 写好的答案(前端 annotate/feedback.ts 过同一份
+  朱红、范围里记不算);一天、一段的反馈存了形状起止就和整族反馈一个规矩(决策票 17 结论 5:没评过的 unjudged、
+  认不出 lost),没存的只按范围判、不进第三态;连同一条反馈收进来的 hit(feedback_hits)、按天拆开的买点日
+  (feedback_check)和新建整族、一天、一段的反馈要存的基准 event 起止,都照 fixtures/reference_examples.json 写好的
+  答案(前端 annotate/feedback.ts 过同一份
   文件,见 path2_web_ui/tests/annotate.reference-examples.spec.ts);朱红 = matched 且没挂「定义改过」;
 - app_ver:改 `.py`、改默认参数文件、增删 `.py` 会变;改 mapping.yaml、另存的参数文件、增删 __pycache__ 不变;
 - app_buys:买点日 = 每个 hit 的买点事件跨度里的每一根(与前端 buyDaysOf 同口径,含 'node.slot' 的写法),
@@ -167,6 +169,17 @@ def test_reference_spans_of_a_family(fam):
     assert [list(sp) for sp in got] == fam["spans"]
 
 
+@pytest.mark.parametrize("rng", REF["ranges"], ids=[f"{r['start']}~{r['end']}" for r in REF["ranges"]])
+def test_reference_spans_of_a_day_or_range(rng):
+    """后端买点日落在 [start, end] 里的那些 hit 的基准 event 起止,合起来(去重、不合并)= 前端新建一天、一段的反馈
+    (和拖边改起止)时存下的。"""
+    res, win = _ref_run()
+    buys = app_buys(res, win, REF["end_node"], reference=REF["reference"])
+    got = sorted({tuple(sp) for h in buys.hits if any(rng["start"] <= d <= rng["end"] for d in h.buy_days)
+                  for sp in h.spans})
+    assert [list(sp) for sp in got] == rng["spans"], rng["why"]
+
+
 def test_reference_examples_cover_the_table():
     """票 16「拦什么、放什么」表里判法管的每一行都有例子;三态都有,收进来的 hit 有空有不空。"""
     rows = {c["row"] for c in REF["cases"]}
@@ -191,6 +204,26 @@ def test_verdict_examples_cover_the_table():
     assert any(c["feedback"]["target"] == "point" and "verdict" in c for c in REF["cases"])
     for k in ("in_range", "upheld", "unjudged", "cleared"):
         assert any(c["expect"].get("days", {}).get(k) for c in REF["cases"]), k
+
+
+def test_point_range_reference_examples_cover_the_table():
+    """决策票 17 结论 5:一天、一段的反馈存了形状起止就和整族反馈一个规矩(表里点一天的 CAPR 那行,另有一段、跨两次
+    形状、认不出记 lost),没存的只按范围判、不进第三态(表里「还没补存」那行)。两种 target 都有、带与不带都有。"""
+    pr = [c for c in REF["cases"] if c["feedback"]["target"] in ("point", "range")]
+    by_row: dict = {}
+    for c in pr:
+        by_row.setdefault(c["row"], set()).add(c["expect"]["status"])
+    assert {"unjudged", "unmatched"} <= by_row["票21 点一天的 CAPR"]          # 没记录等用户判,记不算就改好了
+    assert {"unjudged", "matched"} <= by_row["票21 一段存了形状起止"]
+    assert {"unmatched", "lost"} <= by_row["票21 存了形状起止的一天一段"]     # 认得出不买 / 认不出交会话
+    assert "票21 跨两次形状" in by_row
+    with_ref = {(c["feedback"]["target"], c["expect"]["status"]) for c in pr if "reference" in c["feedback"]}
+    assert {"point", "range"} == {t for t, _ in with_ref} and "lost" in {s for _, s in with_ref}
+    # 没存的只按范围判:不进第三态,范围外同一次形状在买也不进 unjudged
+    without = {c["expect"]["status"] for c in pr if "reference" not in c["feedback"]}
+    assert without <= {"matched", "unmatched"} and "unmatched" in without
+    assert len(REF["ranges"]) >= 3 and any(len(r["spans"]) > 1 for r in REF["ranges"]) \
+        and any(not r["spans"] for r in REF["ranges"])
 
 
 def test_verdict_cleared_wins_over_upheld_on_the_same_day():

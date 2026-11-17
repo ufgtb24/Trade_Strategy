@@ -453,7 +453,8 @@ describe('选着样本时存了别的东西', () => {
     await nextTick()
     const s1 = [{ kind: 'sample', sampleId: 's1' }]
 
-    expect(ann.saveFeedback({ symbol: 'AAA', start: DATES[7], end: DATES[7], target: 'point', note: 'x' })).not.toBeNull()
+    expect(ann.saveFeedback({ symbol: 'AAA', start: DATES[7], end: DATES[7], target: 'point', note: 'x',
+                              reference: { node: 'step', spans: [[DATES[7], DATES[7]]] } })).not.toBeNull()
     await ann.flushed()
     await nextTick()
     expect(fake.read.state.charts[0].feedback).toHaveLength(1)     // 确实存进去了

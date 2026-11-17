@@ -55,7 +55,7 @@ vi.mock('../../src/api', async (orig) => {
       return { file: `${stem}.json`, ...structuredClone(fake.read) }
     },
     getFeedbackStatus: async () => ({ app: 'app1', app_ver: 'v1', items: [], reason: null }),
-    getMappings: async () => [{ app: 'app1', pattern: 'p', features: {}, problem: null,
+    getMappings: async () => [{ app: 'app1', pattern: 'p', features: {}, problem: null, reference: 'step',
                                 notes: { step: '旧平台里的那一步', plateau: '整体都不像' } }],
     getPreview: async () => {
       if (fake.previewGate) await fake.previewGate
@@ -112,6 +112,8 @@ async function setup(read: AnnRead = annRead()) {
 }
 
 const RANGE = { symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'range' as const }
+/** 新建反馈存下的基准 event 起止:mapping 声明基准 node step,在买的两个 hit 都只有阶跃 S2(01-06) */
+const REF06 = { node: 'step', spans: [['2025-01-06', '2025-01-06']] }
 const featureOf = (n: string) => (n === 'step' ? '一步' : null)
 
 let w: VueWrapper<any> | null = null
@@ -223,7 +225,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(fb.panel).toBeNull()
     expect(fake.batches.at(-1)?.[0].value).toEqual({ id: 'f-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1',
       app_ver: 'v1', start: '2025-01-08', end: '2025-01-10', target: 'range', source: 'picked', note: '阶跃太小',
-      nodes: ['step'] })
+      nodes: ['step'], reference: REF06 })
   })
 
   it('一个 node 都不点、只写 note:能存,值里没有 nodes', async () => {
@@ -561,7 +563,7 @@ describe('FeedbackPanel · 按键', () => {
     expect(fb.panel).toBeNull()
     expect(fake.batches.at(-1)).toEqual([expect.objectContaining({ kind: 'feedback', value: {
       id: 'f-pc-10', symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'range', note: '还在跌',
-      pattern: 'p', app_id: 'app1', app_ver: 'v1', source: 'picked' } })])
+      pattern: 'p', app_id: 'app1', app_ver: 'v1', source: 'picked', reference: REF06 } })])
     expect(ann.tool).toBeNull()
   })
 

@@ -16,7 +16,9 @@
  * - 点图上的东西只选中,不开面板。selTarget 是选中的那一个能作答的对象(买点日或它里面的一次 hit → 那一天;
  *   一族 → 整族;一条反馈 → 那条;别的为 null);openSelected() 对它打开面板(Enter、双击它、显示栏的 feedback 按钮);
  * - open(范围):拖选松手、openSelected 时打开。这只股票、当前 pattern 已有范围完全相同的反馈时直接打开
- *   那条(防重复);open({id}):打开已有的那条(预填,editingId 为它的编号)。盲看标记、不属于当前 pattern 的不打开。
+ *   那条(防重复);新建一天、一段的反馈在这里现取基准 event 起止(这段日期里在买的 hit 的,referenceIn;整族的由
+ *   selTarget 从这一族的 hit 取好);open({id}):打开已有的那条(预填,editingId 为它的编号)。盲看标记、不属于
+ *   当前 pattern 的不打开。
  *   面板开着时再 open 就是关旧开新(switchTo 是它的别名),不存;
  * - 面板没有「先选答案」这一步:一打开就能点 node、写 note。setNote / toggleNode 改草稿;
  *   打开一条以前存下的带 answer(可能还带 dag)的记录时只预填它的 note 与 nodes,保存后那条就改写成不带这两个键的形状;
@@ -45,10 +47,11 @@ import { getFeedbackStatus } from '../api'
 import { chartOf, findFeedback } from '../annotate/model'
 import {
   findSameRange, hitsBuyingIn, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
-  posSamplesInside, referenceSpans, saveProblems, nodeChoices,
+  posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, nodeChoices,
   type FeedbackProblem, type FeedbackRange, type FeedbackStatusOf, type IssueChoice, type IssueGroup,
 } from '../annotate/feedback'
 import { buyDaysOf } from '../render/fold'
+import type { FeedbackReference } from '../annotate/model'
 import type { HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
 import { useViewStore } from './view'
@@ -148,6 +151,16 @@ export const useFeedbackStore = defineStore('feedback', () => {
 
   // ── 作答面板 ──
 
+  /** 这段日期里在买的 hit 的基准 event 起止(新建一天、一段的反馈,和拖边改起止时按当前版重取):mapping 声明的
+   *  基准 node 连同 referenceSpansIn 取出的各段;没声明基准 node、还没有现算结果时为 undefined(新建的存不了)。
+   *  取不出一段时 spans 为空,面板标出 reference 存不了。 */
+  function referenceIn(start: string, end: string): FeedbackReference | undefined {
+    const node = view.referenceNode
+    const a = view.effectiveAnalysis
+    if (node === null || !a) return undefined
+    return { node, spans: referenceSpansIn(a.hits, a.events, view.endNode, view.barDates, start, end, node) }
+  }
+
   /**
    * 打开面板:给范围(选中的一天 / 一族、拖选)或给已有反馈的编号。只在 compare 下;返回开没开
    * (找不到那条、或那条是盲看标记时不开)。面板开着时关旧开新,不存。
@@ -160,7 +173,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if (same) return openRecord(same.id)
     const base: FeedbackPanel = { symbol: what.symbol, start: what.start, end: what.end, target: what.target }
     if (what.target === 'family' && what.family_start) base.family_start = what.family_start
-    if (what.target === 'family' && what.reference) base.reference = what.reference
+    const ref = what.target === 'family' ? what.reference : what.reference ?? referenceIn(what.start, what.end)
+    if (ref) base.reference = ref
     panel.value = { ...base, note: '', nodes: [] }
     opens.value++
     return true
@@ -168,7 +182,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
 
   /** 打开一条已有的反馈:盲看标记、不属于当前 pattern 的不开(存不进去,见 annotation.saveFeedback)。
    *  只预填 note 与 nodes:记录上以前存下的 answer、dag 不进面板(保存后那条就不再带它们);整族反馈存下的
-   *  family_start、reference 原样带着(不按当前版 app 重算,没存过的不补)。 */
+   *  family_start,和三种反馈存下的 reference 原样带着(不按当前版 app 重算,没存过的不补)。 */
   function openRecord(id: string): boolean {
     openedFrom = null
     const hit = ann.state ? findFeedback(ann.state, id) : null
@@ -179,7 +193,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
       editingId: fb.id, note: fb.note ?? '', nodes: [...(fb.nodes ?? [])], link: issueKey(fb),
     }
     if (fb.target === 'family' && fb.family_start) p.family_start = fb.family_start
-    if (fb.target === 'family' && fb.reference) p.reference = fb.reference
+    if (fb.reference) p.reference = fb.reference
     panel.value = p
     opens.value++
     return true
@@ -241,12 +255,14 @@ export const useFeedbackStore = defineStore('feedback', () => {
   }
 
   /**
-   * 改一条已有反馈的起止:note、node、所属的 issue 都不变,target 改为 range、去掉 family_start 与 reference(点或一族拖过边
-   * 就成了一段日期),app_ver 刷新为当前值(同在面板里改)。不经面板,直接存。返回:
+   * 改一条已有反馈的起止:note、node、所属的 issue 都不变,target 改为 range、去掉 family_start(点或一族拖过边
+   * 就成了一段日期),reference 按页面当前这一版重取新范围里在买的 hit 的基准 event 起止(旧值丢弃,没存过的也取;
+   * 用户拖边是对着眼前这一版重新指认),app_ver 刷新为当前值(同在面板里改)。不经面板,直接存。返回:
    * - 'saved':存了;
    * - 'same':这只股票、当前 pattern 已有另一条范围完全相同的反馈,不存(防重复,同 open);
    * - 'panel':那条是以前存下的、没写 note 的,直接存不了:打开它的面板,范围已换成新的,补上 note 再存;
-   * - null:存不了(不在 compare、找不到那条、不是用户自己挑的、不属于当前 pattern、这只股票还没有现算结果)。
+   * - null:存不了(不在 compare、找不到那条、不是用户自己挑的、不属于当前 pattern、这只股票还没有现算结果、
+   *   新范围里取不出基准 event 起止)。
    * 范围里有没有 app 的买点由调用方先查(要现算结果,在图表组件里)。面板正开着这一条时关掉,不存面板里的草稿。
    */
   function resize(id: string, start: string, end: string): ResizeResult | null {
@@ -256,12 +272,15 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const same = findSameRange(hit.chart, ann.currentPattern, start, end)
     if (same && same.id !== id) return 'same'
     const f = hit.feedback
-    const draft = { id, symbol: hit.chart.symbol, start, end, target: 'range' as const,
+    const reference = referenceIn(start, end)
+    const draft = { id, symbol: hit.chart.symbol, start, end, target: 'range' as const, reference,
                     note: f.note, nodes: f.nodes, issue: f.issue }
-    if (saveProblems(draft).includes('note')) {
+    const problems = saveProblems(draft)          // 按新建查:改了起止的必须带重取的 reference
+    if (problems.includes('reference')) return null
+    if (problems.includes('note')) {
       if (!openRecord(id)) return null
       const { family_start: _f, reference: _r, ...rest } = panel.value!
-      panel.value = { ...rest, start, end, target: 'range' }
+      panel.value = { ...rest, start, end, target: 'range', reference }
       return 'panel'
     }
     if (panel.value?.editingId === id) panel.value = null
@@ -287,7 +306,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   })
   view.setSelSources({
     feedbacks: () => chartFeedback.value.map(f => ({
-      id: f.id, start: f.start, end: f.end, target: f.target, reference: f.target === 'family' ? f.reference ?? null : null })),
+      id: f.id, start: f.start, end: f.end, target: f.target, reference: f.reference ?? null })),
     feedbackOf: (id) => {
       const f = chartFeedback.value.find(x => x.id === id)
       return f ? { start: f.start, end: f.end, nodes: f.nodes ?? [],

@@ -902,7 +902,7 @@ export const useViewStore = defineStore('view', () => {
     boxes?: () => AnchorRow[]
     feedbacks?: () => { id: string; start: string; end: string; target?: FeedbackTarget
                         reference?: FeedbackReference | null }[]
-    /** mapping 声明的基准 node(整族反馈收进来的 hit 按它认,annotate/feedback.ts 的 feedbackHits) */
+    /** mapping 声明的基准 node(反馈收进来的 hit 按它认同一次形状,annotate/feedback.ts 的 feedbackHits) */
     referenceNode?: () => string | null
     /** mapping 会话段里用户的逐天判断(反馈编号 → {upheld, cleared};一条反馈收进来的 hit 按它减掉、加上日子) */
     verdicts?: () => Readonly<Record<string, FeedbackVerdict>>

@@ -1,10 +1,11 @@
 {
  "about": [
-  "整族反馈按基准 node 认「同一次形状」的带答案例子(spec 6.13「状态判法」,决策票 16、17「拦什么、放什么」表)。后端 path2_web/annotation/match.py(feedback_check、feedback_hits,经 path2_web/app_run.py 的 app_buys 取数)和前端 path2_web_ui/src/annotate/feedback.ts(feedbackHits、referenceSpans)都要逐例通过;答案手写在这里,测试从这里读,不另抄。",
+  "三种反馈按基准 node 认「同一次形状」的带答案例子(spec 6.13「状态判法」,决策票 16、17「拦什么、放什么」表)。后端 path2_web/annotation/match.py(feedback_check、feedback_hits,经 path2_web/app_run.py 的 app_buys 取数)和前端 path2_web_ui/src/annotate/feedback.ts(feedbackHits、referenceSpans、referenceSpansIn)都要逐例通过;答案手写在这里,测试从这里读,不另抄。",
   "days:K 线下标 → 日期(交易日)。analysis 是单股预览序列化的形状(path2_web/serialize.py):events 先列各条流的事件(top 里的编号,后端当 res.events),再列它们 child 槽里的子段;hits 的 node_index 是 node → 事件编号。",
   "买点 node 是 end_node(plat.today:plat 事件 today 槽里的每个子段,跨度里每一根都是买点日);基准 node 是各例的 declared(mapping 声明的 reference)。",
   "cases:feedback 是一条反馈(日期);verdict 是用户对它的逐天判断(mapping 会话段 verdicts 里这条反馈的那一项,{upheld: 还算的日子, cleared: 不算的日子};没有这个键即没有记录);expect.status 是后端判的状态(matched / unjudged / unmatched / lost),expect.hits 是这条反馈收进来的 hit(选中它时牵出的,前后端都要给出这一批),expect.days(有才比)是后端按天拆开的买点日(feedback_check 的 in_range / upheld / unjudged / cleared)。row 对应决策票 16 或 17(写「票17 …」的)表里的哪一行。",
-  "families:新建整族反馈时,从起点为 start 的那一族 hit 里取出的基准 event 起止(去重、按起止排序,不合并):前端存进 reference.spans 的就是它,后端各 hit 的基准 event 起止合起来也必须是它。"
+  "families:新建整族反馈时,从起点为 start 的那一族 hit 里取出的基准 event 起止(去重、按起止排序,不合并):前端存进 reference.spans 的就是它,后端各 hit 的基准 event 起止合起来也必须是它。",
+  "ranges:新建一天、一段的反馈(和拖边改起止)时,从买点日落在 [start, end] 里的那些 hit 里取出的基准 event 起止(去重、按起止排序,不合并;跨了几次形状就几段):前端存进 reference.spans 的就是它,后端这些 hit 的基准 event 起止合起来也必须是它。"
  ],
  "days": [
   "2025-01-02",
@@ -700,7 +701,7 @@
    "why": "47 是 hJ2 的买点"
   },
   {
-   "name": "range 不看基准",
+   "name": "range 没存形状起止:只按范围判",
    "row": "range",
    "declared": "step",
    "feedback": {
@@ -712,7 +713,7 @@
     "status": "unmatched",
     "hits": []
    },
-   "why": "range 不认基准:范围外同一次形状还在买也不收"
+   "why": "没存 reference 的 range(补存之前写下的)只按范围判:范围外同一次形状还在买也不收,也不进第三态"
   },
   {
    "name": "票17:同一次形状上两天记还算、还在买:matched",
@@ -1233,6 +1234,284 @@
     }
    },
    "why": "一天、一段的反馈(没存形状起止)只按范围判:范围外的买点不进 unjudged,也不进第三态"
+  },
+  {
+   "name": "票21:点一天补存后,当天不买、同一次形状在别处买、没有记录:unjudged",
+   "row": "票21 点一天的 CAPR",
+   "declared": "step",
+   "feedback": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-06",
+       "2025-01-08"
+      ]
+     ]
+    }
+   },
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-01-30",
+      "2025-01-31"
+     ],
+     "cleared": []
+    }
+   },
+   "why": "当天 19 不买;存下的阶跃 2～4 就是当前那个阶跃,它的 hit 在 20、21 买:买点挪到同一次形状的后一天,不显示成改好了,等用户逐天判"
+  },
+  {
+   "name": "票21:点一天存了形状起止,同一次形状上的两天记不算:unmatched",
+   "row": "票21 点一天的 CAPR",
+   "declared": "step",
+   "feedback": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-06",
+       "2025-01-08"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "cleared": [
+     "2025-01-30",
+     "2025-01-31"
+    ]
+   },
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [
+      "2025-01-30",
+      "2025-01-31"
+     ]
+    }
+   },
+   "why": "另一面:用户说同一次形状上这两天不算,形状还认得出、再没别的日子在买:改好了"
+  },
+  {
+   "name": "票21:一段存了形状起止,范围里不买、同一次形状在范围外买:unjudged",
+   "row": "票21 一段存了形状起止",
+   "declared": "step",
+   "feedback": {
+    "target": "range",
+    "start": "2025-02-11",
+    "end": "2025-02-13",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-02-05",
+       "2025-02-10"
+      ]
+     ]
+    }
+   },
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hG2"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-02-14"
+     ],
+     "cleared": []
+    }
+   },
+   "why": "范围 28～30 里不买;存下的 24～27 与阶跃 24～25、24～27 都共用 K 线,只有后者的 hit 在 31 买:逐个 hit 判,收进来的只有它"
+  },
+  {
+   "name": "票21:一段存了形状起止,同一次形状上那天记还算:matched",
+   "row": "票21 一段存了形状起止",
+   "declared": "step",
+   "feedback": {
+    "target": "range",
+    "start": "2025-02-11",
+    "end": "2025-02-13",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-02-05",
+       "2025-02-10"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [
+     "2025-02-14"
+    ]
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hG2"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [
+      "2025-02-14"
+     ],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "同上,用户说 31 还算:朱红"
+  },
+  {
+   "name": "票21:点一天存了形状起止、形状认得出、都不买:unmatched",
+   "row": "票21 存了形状起止的一天一段",
+   "declared": "step",
+   "feedback": {
+    "target": "point",
+    "start": "2025-02-24",
+    "end": "2025-02-24",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-02-20",
+       "2025-02-21"
+      ]
+     ]
+    }
+   },
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "阶跃 34～35 与存下的 35～36 共用 K 线,它的 hit 一天不买:真改好了"
+  },
+  {
+   "name": "票21:一段存了形状起止、一段都对不上:lost",
+   "row": "票21 存了形状起止的一天一段",
+   "declared": "step",
+   "feedback": {
+    "target": "range",
+    "start": "2025-03-13",
+    "end": "2025-03-14",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-03-13",
+       "2025-03-13"
+      ]
+     ]
+    }
+   },
+   "expect": {
+    "status": "lost",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "和整族反馈一个规矩:存下的 50 没有一个基准 event 共用 K 线(起于 49 的那次阶跃是 52～53,还在买 55),认不出是不是同一次形状,交会话逐条交代,不显示成改好了"
+  },
+  {
+   "name": "票21:点一天存了形状起止、mapping 的基准 node 换了:lost",
+   "row": "票21 存了形状起止的一天一段",
+   "declared": "other",
+   "feedback": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-06",
+       "2025-01-08"
+      ]
+     ]
+    }
+   },
+   "expect": {
+    "status": "lost",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "存下的是 step,mapping 现在声明 other:自动结论不信"
+  },
+  {
+   "name": "票21:一段跨两次形状、存了两段,范围里在买:matched",
+   "row": "票21 跨两次形状",
+   "declared": "step",
+   "feedback": {
+    "target": "range",
+    "start": "2025-01-30",
+    "end": "2025-02-14",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-06",
+       "2025-01-08"
+      ],
+      [
+       "2025-02-05",
+       "2025-02-10"
+      ]
+     ]
+    }
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA",
+     "hG2"
+    ],
+    "days": {
+     "in_range": [
+      "2025-01-30",
+      "2025-01-31",
+      "2025-02-14"
+     ],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "范围 20～31 里两次阶跃的 hit 都在买:范围里在买照旧朱红,两族都收进来"
   }
  ],
  "families": [
@@ -1293,6 +1572,55 @@
      "2025-03-18"
     ]
    ]
+  }
+ ],
+ "ranges": [
+  {
+   "start": "2025-01-30",
+   "end": "2025-01-30",
+   "spans": [
+    [
+     "2025-01-06",
+     "2025-01-08"
+    ]
+   ],
+   "why": "点一天:当天在买的只有 hA"
+  },
+  {
+   "start": "2025-01-30",
+   "end": "2025-02-14",
+   "spans": [
+    [
+     "2025-01-06",
+     "2025-01-08"
+    ],
+    [
+     "2025-02-05",
+     "2025-02-10"
+    ]
+   ],
+   "why": "一段跨两次形状:hA、hG2 各一段;hG1 不买,它的阶跃 24～25 不收"
+  },
+  {
+   "start": "2025-03-07",
+   "end": "2025-03-20",
+   "spans": [
+    [
+     "2025-03-05",
+     "2025-03-06"
+    ],
+    [
+     "2025-03-17",
+     "2025-03-18"
+    ]
+   ],
+   "why": "hJ2(47)、hD(55)在买;hJ1 不买不收;没进 hit 的阶跃 57 不收"
+  },
+  {
+   "start": "2025-02-17",
+   "end": "2025-02-27",
+   "spans": [],
+   "why": "范围里没有买点:一段都取不出(页面上这时不弹面板、拖边不改)"
   }
  ]
 }

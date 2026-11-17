@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
-  HERE, REPO, annState, klineY, routeTo, settled, startBackend, stopBackend, xOf, type Backend,
+  HERE, MACHINE, REPO, annState, klineY, routeTo, settled, startBackend, stopBackend, xOf, type Backend,
 } from './annotateHelpers'
 
 /**
@@ -20,19 +20,22 @@ import {
  *   lost  = F 之前一段没有买点的日子上一条 family 反馈,存下的基准 event(阶跃)是那段的第一天,当前没有一个阶跃
  *           与它共用 K 线 → lost(基准 node 对不上),会话标签 unhandled;
  *   另放一个 W底 的正样本在 G 的第二个买点日(pos sample inside),一个框在 lost 那段上(先选中框再点族)。
- * 这几条经后端的批次接口写进临时标注目录(同界面的保存,过同一套校验)。
+ * 样本、框和 lost 经后端的批次接口写进临时标注目录(同界面的保存,过同一套校验);red、plain 是补存基准 event 起止
+ * 之前写下的一天的反馈(不带 reference,只按范围判),新建的反馈现在必须带它、批次接口收不下,所以直接写成一个批次
+ * 文件(putOld,同 putFixture 直接放文件)。
  *
  * 预置的这三条故意用以前存下的形状(带 answer):red 是 neg + note,plain 是 off_pattern + node、没写 note,
  * lost 是 off_pattern + dag + note。界面现在写出的反馈不带 answer、不带 dag;以前存下的照样显示(answer 与 dag
- * 不显示)、能编辑(保存后改写成不带这两个键的)、能被挑去共享。
+ * 不显示)、能编辑(保存后改写成不带这两个键的)、能被挑去共享。界面新建的一天、一段的反馈带这一天、这段日期里在买的
+ * hit 的基准 event 起止,拖边改起止时按当前版重取:都和后端从同一批 hit 取出的逐段相同(e2e/referenceOf.py)。
  *
  * 覆盖:
  * 1. 反馈带三种颜色、会话标签(侧栏与悬停)、侧栏排序;以前存下的三种形状在记号悬停、侧栏组头里都不出 answer / dag;
  *    点记号只选中,按住 Enter 打开那条、自动重复不保存;
  *    annotate 下没有反馈带与工具、侧栏有 feedback 页,app 模式下三样都没有,Shift+F 只在 compare 生效。截图 ①(三种状态连同 hits 行)。
  * 2. 点 ▼、点琥珀格、点族、点记号都只选中、不弹面板;选中后按 Enter 或点显示栏的 feedback 按钮才弹:▼ / 琥珀格得
- *    point 面板,族的命中区得 family 范围、起点和基准 event 起止;存下的基准 event 起止与后端从同一族 hit 取出的
- *    逐段相同,选中它时牵出的 hit 与后端判法收进来的是同一批(后端那一头由 e2e/referenceOf.py 现算);焦点停在别处的按钮上时 Enter 照样开、不「点」那个按钮;
+ *    point 面板,族的命中区得 family 范围、起点和基准 event 起止;存下的基准 event 起止(一天的、一族的)与后端从
+ *    同一批 hit 取出的逐段相同,选中它时牵出的 hit 与后端判法收进来的是同一批(后端那一头由 e2e/referenceOf.py 现算);焦点停在别处的按钮上时 Enter 照样开、不「点」那个按钮;
  *    面板开着时它管的那段日期有贯穿主副图的竖带,面板默认靠在竖带旁、
  *    底边贴住显示栏上沿,按住页头能拖走;面板开着时点另一个 ▼:面板关掉、选中换过去、不开新的;
  *    面板一打开就是 issues / nodes / note 三行
@@ -41,8 +44,9 @@ import {
  *    先选中框再点族,框的选中取消;node 按钮悬停时 band 加亮。截图 ②(鼠标停在一个 node 按钮上)。
  * 2b. 双击 ▼ / 族 / 反馈记号等于选中再按 Enter,直接弹对它的面板;面板开着时双击另一个 ▼ 换成它的;双击 event 不弹。
  * 3. feedback 工具:Shift+F / 按钮点亮、Esc 熄灭、点一下不熄;拖出没有买点的范围不弹、提示 no buy in range;
- *    拖出有买点的范围,松手后面板还在、用一次熄灭;拖选中那条反馈竖带的边改起止:新范围里没有买点不改、提示
- *    no buy in range;有就直接存,以前存下的 family 反馈(带 dag)改成同编号的 range(去掉 family_start,不带 answer、dag)。
+ *    拖出有买点的范围,松手后面板还在、用一次熄灭,存下的基准 event 起止与后端从这段日期里在买的 hit 取出的逐段相同;
+ *    拖选中那条反馈竖带的边改起止:新范围里没有买点不改、提示 no buy in range;有就直接存,以前存下的 family 反馈
+ *    (带 dag)改成同编号的 range(去掉 family_start,不带 answer、dag,基准 event 起止按当前版从新范围重取)。
  * 4. 侧栏点行跳到 compare(竖线停在范围起点、选中那条);落在 compare 的链接;落不成时提示;行上 delete。
  * 4b. annotate 下侧栏的 feedback 页:不进 compare 也取到状态,点行切进 compare 打开那只;刷新后回到 compare、那只股票、
  *    feedback 页。
@@ -348,13 +352,21 @@ async function shot(page: Page, testInfo: TestInfo, name: string, around?: Locat
 
 // ───────────────────────── 后端那一头的基准 event ─────────────────────────
 
-/** 后端对同一批 hit 取出的:族起点为 familyStart 的那一族的基准 event 起止,与反馈 fb 收进来的 hit(e2e/referenceOf.py,
- *  训练段副本上真跑 app)。 */
-function backendReference(familyStart: string, fb: Record<string, unknown>): { family_spans: string[][]; feedback_hits: string[] } {
+/** 后端对同一批 hit 取出的:族起点为 familyStart 的那一族的基准 event 起止、买点日落在反馈 fb 的 [start, end] 里的
+ *  那些 hit 的基准 event 起止,与反馈 fb 收进来的 hit(e2e/referenceOf.py,训练段副本上真跑 app)。 */
+function backendReference(familyStart: string, fb: Record<string, unknown>):
+    { family_spans: string[][]; range_spans: string[][]; feedback_hits: string[] } {
   const py = process.env.PATH2_E2E_PYTHON ? [process.env.PATH2_E2E_PYTHON] : ['uv', 'run', 'python']
   const out = execFileSync(py[0], [...py.slice(1), join(HERE, 'referenceOf.py'), APP, SYMBOL, 'step', familyStart,
                                    JSON.stringify(fb)], { cwd: REPO, encoding: 'utf8' })
   return JSON.parse(out.trim().split('\n').at(-1)!)
+}
+
+/** 后端那一头:一天、一段的反馈(和拖边改起止)要存的基准 event 起止(买点日落在 [start, end] 里的 hit 的),非空。 */
+function backendRangeReference(start: string, end: string): { node: string; spans: string[][] } {
+  const spans = backendReference('-', { target: 'range', start, end }).range_spans
+  expect(spans.length, `${SYMBOL} ${start}~${end} 里在买的 hit 要有阶跃`).toBeGreaterThan(0)
+  return { node: 'step', spans }
 }
 
 /** 页面选中一条反馈时牵出的 hit(view 的选中模型里这条反馈收进来的,annotate/feedback.ts 的 feedbackHits)。 */
@@ -369,6 +381,18 @@ async function putFixture(b: Backend) {
     const doc = JSON.parse(readFileSync(join(GROUPING, f), 'utf8'))
     writeFileSync(join(b.root, 'annotations', f), JSON.stringify({ ...doc, data_fingerprint: local }))
   }
+}
+
+/** 以前存下的记录(补存基准 event 起止之前写下的,一天、一段的反馈不带 reference):不经保存校验,直接写一个本机的
+ *  批次文件,序号接在本机已有的后面(新建的反馈现在必须带 reference,批次接口收不下它们)。 */
+async function putOld(b: Backend, ops: any[]) {
+  const dir = join(b.root, 'annotations')
+  const local = (await (await fetch(`${b.base}/annotations`)).json()).fingerprint.local
+  const seqs = readdirSync(dir).map(f => new RegExp(`^${MACHINE}-.*-(\\d+)\\.json$`).exec(f)?.[1]).filter(Boolean).map(Number)
+  const seq = 1 + Math.max(0, ...seqs)
+  const ts = new Date().toISOString().replace(/[-:]/g, '')
+  writeFileSync(join(dir, `${MACHINE}-${ts}-${seq}.json`), JSON.stringify({
+    schema: 'path2_web.annotation/1', data_fingerprint: local, ops: ops.map(op => ({ ts, machine: MACHINE, ...op })) }))
 }
 
 async function postOps(b: Backend, ops: any[]) {
@@ -426,13 +450,15 @@ async function seed(b: Backend, pl: Plan) {
     value: { id, symbol: SYMBOL, pattern: PATTERN, app_id: APP, app_ver: pl.appVer, source: 'picked', ...v },
   })
   const box = pl.dates[pl.dates.indexOf(pl.lost.start) + 3]
-  // 三条反馈故意用以前存下的形状(带 answer;lost 那条还带 dag),见文件头
+  // 三条反馈故意用以前存下的形状(带 answer;lost 那条还带 dag),见文件头;red、plain 是补存之前写下的一天的反馈
+  await putOld(b, [
+    fb(RED, { start: pl.red, end: pl.red, target: 'point', answer: 'neg', note: '追在阶跃之后太远' }),
+    fb(PLAIN, { start: pl.plain, end: pl.plain, target: 'point', answer: 'off_pattern', nodes: ['plateau'] }),
+  ])
   await postOps(b, [
     { kind: 'sample', id: POS_SAMPLE, base: null,
       value: { id: POS_SAMPLE, symbol: SYMBOL, date: pl.pos, pattern: PATTERN, judgment: 'pos', members: [] } },
     { kind: 'box', id: BOX, base: null, value: { id: BOX, symbol: SYMBOL, feature: 'w-pc-1', start: pl.lost.start, end: box } },
-    fb(RED, { start: pl.red, end: pl.red, target: 'point', answer: 'neg', note: '追在阶跃之后太远' }),
-    fb(PLAIN, { start: pl.plain, end: pl.plain, target: 'point', answer: 'off_pattern', nodes: ['plateau'] }),
     fb(LOST, { start: pl.lost.start, end: pl.lost.end, target: 'family', family_start: pl.lost.start,
                answer: 'off_pattern', note: '这一段不是平台', dag: true,
                reference: { node: 'step', spans: [[pl.lost.start, pl.lost.start]] } }),
@@ -749,9 +775,11 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     expect(saved).toHaveLength(1)
     const pid: string = saved[0].id
     expect(pid).toMatch(/^f-e2e-\d+$/)
-    // 存下的是不带 answer 的形状:没有 answer、没有 dag、没点 node 就没有 nodes
+    // 存下的是不带 answer 的形状:没有 answer、没有 dag、没点 node 就没有 nodes;带这一天在买的 hit 的基准 event 起止,
+    // 与后端从同一批 hit 取出的逐段相同
+    const g0Ref = backendRangeReference(g0Date, g0Date)
     expect(saved[0]).toEqual({ id: pid, pattern: PATTERN, app_id: APP, app_ver: plan.appVer, start: g0Date, end: g0Date,
-                               target: 'point', source: 'picked', note: '放量不够' })
+                               target: 'point', source: 'picked', note: '放量不够', reference: g0Ref })
     await expect.poll(async () => (await stripMarks(page)).map(m => m.id)).toContain(pid)
     await expect.poll(async () => (await fbOf(page, 'statusById'))?.[pid]?.status).toBe('matched')
 
@@ -903,7 +931,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await settled(page)
     expect(feedbackOf(await annState(page)).find(f => f.id === pid)).toEqual(
       { id: pid, pattern: PATTERN, app_id: APP, app_ver: plan.appVer, start: g0Date, end: g0Date, target: 'point',
-        source: 'picked', note: '放量不够,而且离阶跃太远' })
+        source: 'picked', note: '放量不够,而且离阶跃太远', reference: g0Ref })        // 改 note 原样带着,撤销照原值
 
     // ── 在副图里点记号选中它(不开面板),按 Delete 直接删掉(同面板的 delete,可撤);undo 放回 ──
     await clickStrip(page, pid)
@@ -1055,6 +1083,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const rg = feedbackOf(await annState(page)).filter(f => f.target === 'range')
     expect(rg.map(f => [f.start, f.end, f.note, f.nodes, 'dag' in f, 'answer' in f]))
       .toEqual([[dates[b0 - 1], dates[b0 + 1], '阶跃那根太弱', [picked], false, false]])
+    expect(rg[0].reference).toEqual(backendRangeReference(dates[b0 - 1], dates[b0 + 1]))     // 这段日期里在买的 hit 的
 
     // 改起止:点 lost 那条(family;以前存下的 off_pattern + dag + note)的记号选中它、按 Enter 打开(贯穿主副图的竖带);
     // 面板上没有 redraw,日期范围的悬停写怎么改。点亮 feedback(点按钮 = 点在面板外,面板关上、选中留着),拖竖带的边
@@ -1087,7 +1116,8 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await settled(page)
     expect(feedbackOf(await annState(page)).find(f => f.id === LOST)).toMatchObject({ start: dates[li], end: dates[le],
                                                                                     target: 'family' })
-    // 右边往外拖到 lost 之后最近的买点日:直接存成同编号的 range,不弹面板;存下的不带 family_start、reference、answer、dag
+    // 右边往外拖到 lost 之后最近的买点日:直接存成同编号的 range,不弹面板;存下的不带 family_start、answer、dag,
+    // 基准 event 起止按当前版从新范围里在买的 hit 重取(旧值丢弃)
     await feedbackOn(page)
     await page.mouse.move(edgeR - 1, y)
     await page.mouse.down()
@@ -1099,7 +1129,8 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await settled(page)
     const re = feedbackOf(await annState(page)).find(f => f.id === LOST)
     expect(re).toEqual({ id: LOST, pattern: PATTERN, app_id: APP, app_ver: plan.appVer, start: dates[li],
-                         end: dates[nb], target: 'range', source: 'picked', note: '这一段不是平台' })
+                         end: dates[nb], target: 'range', source: 'picked', note: '这一段不是平台',
+                         reference: backendRangeReference(dates[li], dates[nb]) })
     await expect.poll(async () => (await fbOf(page, 'statusById'))?.[LOST]?.status).toBe('matched')
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
@@ -1475,8 +1506,9 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
                                       nodes: ['plateau'], dag: true })
     const bareSeed = seedOf(ISS_BARE, { start: dates[F.buys[0]], end: dates[F.buys[1]], target: 'range', answer: 'off_pattern',
                                         nodes: ['plateau'] })
-    // 三条都是以前存下的形状:neg + note;off_pattern + node + dag + note;off_pattern + node、没写 note
-    await postOps(backend!, [negSeed, dagSeed, bareSeed].map(v => ({ kind: 'feedback', id: v.id, base: null, value: { ...v, symbol: SYMBOL } })))
+    // 三条都是以前存下的形状:neg + note;off_pattern + node + dag + note;off_pattern + node、没写 note(补存之前写下的,
+    // 不带 reference)
+    await putOld(backend!, [negSeed, dagSeed, bareSeed].map(v => ({ kind: 'feedback', id: v.id, base: null, value: { ...v, symbol: SYMBOL } })))
     /** 一条以前存下的记录被界面改写之后的样子:拿掉 answer、dag,换上 extra。 */
     const rewritten = (seed: Record<string, unknown>, extra: Record<string, unknown>) => {
       const { answer: _a, dag: _d, ...rest } = seed
@@ -1744,7 +1776,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const old = (id: string, day: string) => ({ id, pattern: PATTERN, app_id: APP, app_ver: plan.appVer, source: 'picked',
       target: 'point', start: day, end: day, answer: 'off_pattern', nodes: ['plateau'], issue: ISSUE })
     const u1 = old(U1, plan.plain), u2 = old(U2, plan.lost.start)
-    await postOps(backend!, [u1, u2].map(v => ({ kind: 'feedback', id: v.id, base: null, value: { ...v, symbol: SYMBOL } })))
+    await putOld(backend!, [u1, u2].map(v => ({ kind: 'feedback', id: v.id, base: null, value: { ...v, symbol: SYMBOL } })))
     await openCompare(page, plan.red)
     const byId = async (id: string) => feedbackOf(await annState(page)).find(f => f.id === id)
     const onServer = async (id: string) =>

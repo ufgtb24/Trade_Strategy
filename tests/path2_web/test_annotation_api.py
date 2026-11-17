@@ -65,10 +65,12 @@ def _sample(oid, date, members, base=None):
 
 
 def _feedback(oid, start, end, base=None, **extra):
+    """一条 range 反馈(带 answer 的旧形状),带一段基准 event 起止(新建的必须带)。"""
     return {"kind": "feedback", "id": oid, "base": base,
             "value": {"id": oid, "symbol": "AAA", "pattern": "new_step", "app_id": "new_step",
                       "app_ver": "0123456789abcdef", "start": start, "end": end, "target": "range",
-                      "source": "picked", "answer": "off_pattern", "nodes": ["plateau"], **extra}}
+                      "source": "picked", "answer": "off_pattern", "nodes": ["plateau"],
+                      "reference": {"node": "step", "spans": [["2025-11-26", "2025-11-28"]]}, **extra}}
 
 
 def _dates(obj) -> list[str]:
@@ -311,17 +313,22 @@ def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_fil
                             "    f-pc-7: {upheld: [2025-12-03, 2025-12-04], cleared: []}\n"
                             "    f-pc-10: {cleared: ['2025-12-03', '2025-12-04']}\n")
     store.append_batch({"annotation_dir": str(adir), "machine": "pc"}, [
-        _fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point"),           # 当天有买点 → matched
-        _fb("f-pc-2", "AAA", "2025-12-08", "2025-12-10"),                            # 范围里没有 → unmatched
+        _fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point",
+            reference=_ref("2025-12-02")),                                          # 当天有买点 → matched
+        _fb("f-pc-2", "AAA", "2025-12-08", "2025-12-10",
+            reference=_ref("2025-11-12")),                                          # 范围里没有、形状还在不买 → unmatched
         _fb("f-pc-3", "AAA", "2025-12-10", "2025-12-12", target="family",
             family_start="2025-11-20", reference=_ref("2025-11-20")),               # 基准 node 对不上 → 显示 unmatched
         _fb("f-pc-4", "AAA", "2025-12-15", "2025-12-16", target="family",
             family_start="2025-11-10", reference=_ref("2025-11-12")),               # 同一次形状还在、不买 → unmatched
-        _fb("f-pc-5", "AAA", "2025-12-04", "2025-12-04", target="point"),           # matched,但定义改过
-        _fb("f-pc-6", "NOPE", "2025-12-04", "2025-12-04", target="point"),          # 读不到行情
+        _fb("f-pc-5", "AAA", "2025-12-04", "2025-12-04", target="point",
+            reference=_ref("2025-12-02")),                                          # matched,但定义改过
+        _fb("f-pc-6", "NOPE", "2025-12-04", "2025-12-04", target="point",
+            reference=_ref("2025-12-02")),                                          # 读不到行情
         _fb("f-pc-7", "AAA", "2025-12-20", "2025-12-22", target="family",
             family_start="2025-12-01", reference=_ref("2025-12-02")),               # 同一次形状在买、记了还算 → matched
-        _fb("f-pc-8", "AAA", "2025-12-03", "2025-12-03", target="point", pattern="q"),   # 别的 pattern
+        _fb("f-pc-8", "AAA", "2025-12-03", "2025-12-03", target="point", pattern="q",
+            reference=_ref("2025-12-02")),                                          # 别的 pattern
         _fb("f-pc-9", "AAA", "2025-12-23", "2025-12-24", target="family",
             family_start="2025-12-01", reference=_ref("2025-12-02")),               # 同一次形状在买、没评 → unjudged
         _fb("f-pc-10", "AAA", "2025-12-25", "2025-12-26", target="family",
@@ -343,7 +350,8 @@ def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_fil
     days = {i["id"]: i["days"] for i in body["items"]}
     two = ["2025-12-03", "2025-12-04"]
     assert days["f-pc-6"] is None
-    assert days["f-pc-1"] == {"in_range": ["2025-12-03"], "upheld": [], "unjudged": [], "cleared": []}
+    # 一天的反馈存了形状起止:同一次形状上范围外在买的 12-04 进 unjudged,状态取最重的 matched
+    assert days["f-pc-1"] == {"in_range": ["2025-12-03"], "upheld": [], "unjudged": ["2025-12-04"], "cleared": []}
     assert days["f-pc-7"] == {"in_range": [], "upheld": two, "unjudged": [], "cleared": []}
     assert days["f-pc-9"] == {"in_range": [], "upheld": [], "unjudged": two, "cleared": []}
     assert days["f-pc-10"] == {"in_range": [], "upheld": [], "unjudged": [], "cleared": two}
@@ -357,8 +365,8 @@ def test_feedback_status_cache_by_app_version(snapshot, adir, mapping_file, fake
     存的是别的基准 node 的整族反馈随之记 lost(页面上 unmatched)。读不到行情的股票不进缓存。"""
     mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n")
     store.append_batch({"annotation_dir": str(adir), "machine": "pc"}, [
-        _fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point"),
-        _fb("f-pc-2", "AAA", "2025-12-08", "2025-12-10"),
+        _fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point", reference=_ref("2025-12-02")),
+        _fb("f-pc-2", "AAA", "2025-12-08", "2025-12-10", reference=_ref("2025-11-12")),
         _fb("f-pc-3", "AAA", "2025-12-20", "2025-12-22", target="family", family_start="2025-12-01",
             reference=_ref("2025-12-02"))])
     client = _client(snapshot, adir)
@@ -402,7 +410,7 @@ def test_feedback_status_verdicts_reread_and_bad_ledger_counts_as_none(snapshot,
 def test_feedback_status_without_usable_mapping(snapshot, adir, mapping_file, fake_app):
     """没有 mapping、mapping 有问题、两个 app 写了同一个 pattern:app 为 null、没有条目、写明原因,不跑 app。"""
     store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
-                       [_fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point")])
+                       [_fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point", reference=_ref("2025-12-02"))])
     client = _client(snapshot, adir)
 
     def ask():
@@ -428,7 +436,7 @@ def test_preview_and_status_carry_the_same_app_ver(snapshot, adir, mapping_file)
 
     mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n")
     store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
-                       [_fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point")])
+                       [_fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point", reference=_ref("2025-12-02"))])
     client = _client(snapshot, adir)
     r = client.get("/preview", params={"pattern_id": "bo_only", "symbol": "AAA", "start": "1900-01-01",
                                        "end": TRAIN_END, "label_horizon": 20})
@@ -489,6 +497,6 @@ def test_feedback_status_missing_data_dir_is_503(adir, mapping_file, tmp_path):
     """行情目录整个不在:整体 503(同单股预览),不是逐条 status null;真跑 bo_only,不换替身。"""
     mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n")
     store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
-                       [_fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point")])
+                       [_fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point", reference=_ref("2025-12-02"))])
     r = _client(tmp_path / "no_such_dir", adir).get("/feedback/status", params={"pattern": "p"})
     assert r.status_code == 503 and "no_such_dir" in r.json()["detail"]
