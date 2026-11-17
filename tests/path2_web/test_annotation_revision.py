@@ -10,8 +10,13 @@
 - 第一轮(没有上一轮定格)且 app 没改:报告写「无变化」;mapping 没写新快照时开头提醒;
 - 反馈状态的新旧对照(含上一轮之后新加、删掉的反馈),lost(基准 node 对不上)留一行待会话交代,反馈范围里砍掉的
   买点只给个数;跑 app 时把 mapping 声明的基准 node 交给取数、存进 round 文件;mapping 没声明基准 node 时
-  start_round 照常定格并提醒,改版报告拒绝出;摘要里整族反馈写存下的基准 event 起止和同一次形状在范围外还买的日子;
+  start_round 照常定格并提醒,改版报告拒绝出;摘要里存了基准 event 起止的反馈写出起止(三种反馈都写,整族另写
+  起点),各处的买点日照判法 feedback_check 拆成四组(范围里在买、说过还算、同一次形状上还没评、说过不算);
   会话段写坏时开头说明、原因标签当作没有,不误报「定格没写」;
+- 逐天判断(mapping 会话段 verdicts)新旧两版都按它判;「还没评的日子」:日子与 feedback_check 的 unjudged 是同一批
+  (合成数据与判法例子文件逐例核),按有没有这种日子挑反馈、不按状态,离范围几根按交易日带正负号,译出的条件只算
+  在 app 里的行,点在基准 node 上的写明,两格留待填;「无变化」的报告与摘要末尾同样出;带逐天判断、上一轮之后
+  note / node / issue 改过的反馈,报告列出请用户核对,摘要那一处注明判断照旧保留;
 - 一条反馈写成「（落在 node）「理由」（编号，issue 值）」,不写 answer、dag;「各 issue 现在」列出有一处还在买、
   有一处 lost、或这一版变了的 issue(只有一处的用反馈编号当名字),其余给个数;带 answer 和不带 answer 的反馈
   混在一起时报告与摘要照常出;
@@ -29,6 +34,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
@@ -39,8 +45,9 @@ import yaml
 
 import path2_apps.bo_only.dag_spec as bo_only
 from path2_web import mapping
-from path2_web.annotation import revision, store
-from path2_web.app_run import AppBuys, HitBuys, NoSymbol
+from path2_web.annotation import match, revision, store
+from path2_web.app_run import AppBuys, HitBuys, NoSymbol, app_buys
+from tests.path2_web.test_annotation_match import REF, _ref_run
 
 TRAIN_END = "2025-12-31"
 D = pd.bdate_range("2024-01-01", "2025-12-31").strftime("%Y-%m-%d").tolist()   # 合成的交易日
@@ -159,16 +166,26 @@ def _digest(env, pattern="p", name="round.json", **kw):
     return revision.round_digest(pattern, env.round(name), cfg=env.cfg, registry=env.registry, **kw)
 
 
-def _fb_parts(sec: str) -> tuple[list[str], list[str], list[str]]:
-    """① 一节里的三段「- 」行:(逐条的状态变化, 各 issue 现在, lost 待交代)。"""
-    parts, cur = {"rows": [], "issues": [], "lost": []}, "rows"
+_FB_PART_HEADS = (("各 issue 现在", "issues"), ("基准 node 对不上的反馈", "lost"), ("还没评的日子", "unjudged"),
+                  ("改写过的反馈", "rewritten"))
+
+
+def _fb_all_parts(sec: str) -> dict:
+    """① 一节(或「无变化」的报告)按段拆开:{rows, issues, lost, unjudged, rewritten}。unjudged 收这一段的全部
+    「- 」行(含缩进的逐天行),其余段只收顶格的「- 」行。"""
+    parts, cur = {"rows": [], "issues": [], "lost": [], "unjudged": [], "rewritten": []}, "rows"
     for line in sec.splitlines():
-        if line.startswith("各 issue 现在"):
-            cur = "issues"
-        elif line.startswith("基准 node 对不上的反馈"):
-            cur = "lost"
-        elif line.startswith("- "):
+        head = next((key for text, key in _FB_PART_HEADS if line.startswith(text)), None)
+        if head is not None:
+            cur = head
+        elif line.startswith("- ") or (cur == "unjudged" and line.startswith("  - ")):
             parts[cur].append(line)
+    return parts
+
+
+def _fb_parts(sec: str) -> tuple[list[str], list[str], list[str]]:
+    """① 一节里的前三段「- 」行:(逐条的状态变化, 各 issue 现在, lost 待交代)。"""
+    parts = _fb_all_parts(sec)
     return parts["rows"], parts["issues"], parts["lost"]
 
 
@@ -287,6 +304,138 @@ def test_verdicts_decide_status_in_report_and_digest(env):
     assert "### `f-pc-1`（1 处，还在买 0 处，还没评 1 处）" in digest
     assert "还没评（`unjudged`）" not in digest      # 摘要里状态照写取值
     assert "`unjudged`" in digest
+
+
+def _unjudged_shown(block_lines: list[str]) -> dict:
+    """「还没评的日子」一段里每条反馈列出的日子:{反馈编号: [(日期, 离范围几根)]}(从逐天那几行读回)。"""
+    out, cur = {}, None
+    for line in block_lines:
+        if line.startswith("- "):
+            cur = re.search(r"（(f-[a-z]+-\d+)", line).group(1)
+            out[cur] = []
+        else:
+            day = re.match(r"  - \[(\d{4}-\d{2}-\d{2})\]\([^)]*\)：离你标的范围 ([+-]\d+) 根；", line)
+            if day:
+                out[cur].append((day.group(1), int(day.group(2))))
+    return out
+
+
+def test_unjudged_material_same_days_as_the_judge(env):
+    """改版报告的「还没评的日子」:日子与判法 match.feedback_check 拆出的 unjudged 是同一批(按反馈挑的是有没评日子
+    的,不按状态:范围里还红着、又有没评日子的那条也列);离范围几根带正负号;有译出、在 app 里的条件就写出 where、
+    留两格待填,没有就写没有(用户说不加的、两轮之间定下还没实施的行不算:它们不在 app 里);点在基准 node 上的
+    写明一句;「无变化」的报告同样出这一段;摘要末尾同一种写法。"""
+    _save(env,
+          _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10]),
+              nodes=["bo"]),                                            # 点在基准 node 上,没有逐天判断
+          _fb("f-pc-2", "AAA", D[22], D[23], target="family", family_start=D[10], reference=_ref(D[10])),
+          _fb("f-pc-3", "AAA", D[40], D[41], target="family", family_start=D[38], reference=_ref(D[38])),
+          _fb("f-pc-4", "AAA", D[60]))                                  # 一天的反馈,范围里在买
+    verdicts = {"f-pc-2": {"upheld": [D[15]], "cleared": [D[16]]}, "f-pc-3": {"cleared": [D[45]]}}
+    env.write_mapping(session={"verdicts": verdicts,
+                               "conditions": [{"where": "bo.quiet", "from": ["f-pc-2", "f-pc-9"],
+                                               "state": "for_tuning 2026-11-17 只差门槛"},
+                                              {"where": "bo.calm", "from": ["f-pc-2"],
+                                               "state": "unmeasured 2026-11-17 用户同意新加"},
+                                              {"where": "bo", "from": ["f-pc-3"],
+                                               "state": "declined 2026-11-17 两轮之间用户说这几天不算"},
+                                              {"where": "bo.late", "from": ["f-pc-1"],
+                                               "state": "pending 2026-11-17 两轮之间用户定，待下一轮实施"}]})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16], D[17]], D[38]: [D[41], D[45], D[50]], D[59]: [D[60]]})}
+    _start(env)                                                          # 不改 app:报告「无变化」
+
+    report = _report(env)
+    assert "**无变化**" in report
+    parts = _fb_all_parts(report)
+    assert parts["lost"] == [] and parts["rewritten"] == []
+    shown = _unjudged_shown(parts["unjudged"])
+    buys = replace(env.app.buys["AAA"], reference="bo")                  # 跑 app 时交的基准 node(同假 app_buys)
+    fbs = {f["id"]: f for f in revision._pattern_objects(store.read_annotations(env.cfg)["state"], "p")[1].values()}
+    want = {fid: match.feedback_check(fb, buys, verdicts.get(fid))[1]["unjudged"] for fid, fb in fbs.items()}
+    assert {fid: [d for d, _ in days] for fid, days in shown.items()} == {k: v for k, v in want.items() if v}
+    assert shown == {"f-pc-1": [(D[15], -5), (D[16], -4), (D[17], -3)],   # 范围前:负
+                     "f-pc-2": [(D[17], -5)],                              # 还算的 15 朱红、不算的 16 不计;状态 matched 也列
+                     "f-pc-3": [(D[50], 9)]}                               # 范围里 41 在买、45 记了不算
+    block = "\n".join(parts["unjudged"])
+    assert "（f-pc-1）：还没评 3 天" in block
+    assert "  - 这条点在基准 node `bo` 上（这一次形状以它为准）" in block
+    assert block.count("说的是形状本身的，写「按字面读，同一次形状上哪天都带着」") == 3     # 只在 f-pc-1 的三天
+    assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（待填：挡没挡）" in block    # f-pc-2
+    assert block.count("译出的条件这天：（待填：过没过）") == 1
+    assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 2          # f-pc-1(pending)、f-pc-3(declined)
+    assert f"  - [{D[17]}]({_link(D[17])})：离你标的范围 -5 根；译出的条件这天：（待填：过没过）；按字面读：" in block
+
+    _finish(env)
+    _start(env, name="r2.json")
+    digest = _digest(env, name="r2.json")
+    assert _unjudged_shown(_fb_all_parts(_section(digest, "issue"))["unjudged"]) == shown
+    issue = _section(digest, "issue")
+    assert (f"`matched`；范围里在买 0 天；你说过还算、还在买 1 天：{D[15]}；同一次形状上还没评 1 天：{D[17]}；"
+            f"你说过不算、不计 1 天：{D[16]}（f-pc-2") in issue
+    assert f"范围里在买 1 天：{D[41]}；同一次形状上还没评 1 天：{D[50]}；你说过不算、不计 1 天：{D[45]}（f-pc-3" in issue
+
+
+@pytest.mark.parametrize("case", REF["cases"], ids=[c["name"] for c in REF["cases"]])
+def test_unjudged_days_follow_the_judge_on_reference_examples(case):
+    """判法例子文件逐例:逐天材料的日子 = feedback_check 的 unjudged(判法扩到哪种反馈,这里就跟到哪种)。"""
+    res, win = _ref_run()
+    buys = app_buys(res, win, REF["end_node"], reference=case["declared"])
+    fb = {"id": "f-pc-1", **case["feedback"]}
+    want = match.feedback_check(fb, buys, case.get("verdict"))[1]["unjudged"]
+    assert [d for d, _ in revision._unjudged_days(fb, buys, case.get("verdict"))] == want
+
+
+def test_bars_from_range_counts_trading_days_with_sign():
+    """离范围几根按交易日算:范围后离 end、范围前离 start,范围里为 0;两端不是交易日按范围里的最后 / 最早一根。"""
+    days = ("2025-01-02", "2025-01-03", "2025-01-06", "2025-01-07", "2025-01-08", "2025-01-09")
+    f = revision._bars_from_range
+    assert f("2025-01-09", "2025-01-03", "2025-01-06", days) == 3
+    assert f("2025-01-02", "2025-01-06", "2025-01-07", days) == -2
+    assert f("2025-01-06", "2025-01-03", "2025-01-07", days) == 0
+    assert f("2025-01-08", "2025-01-03", "2025-01-05", days) == 3     # 01-05 是周日:按 01-03 算
+    assert f("2025-01-02", "2025-01-04", "2025-01-07", days) == -2    # 01-04 是周六:按 01-06 算
+
+
+def test_target_text_writes_stored_reference_for_any_target():
+    """摘要里一处的 target:存了基准 event 起止的三种反馈都写出来(不只整族);整族另写起点、没存的注明。"""
+    ref = {"node": "step", "spans": [[D[1], D[2]], [D[5], D[5]]]}
+    f = revision._target_text
+    assert f({"target": "family", "family_start": D[0], "reference": ref}) == \
+        f"`family`（起点 {D[0]}，基准 step：{D[1]}～{D[2]}、{D[5]}）"
+    assert f({"target": "family", "family_start": D[0]}) == f"`family`（起点 {D[0]}，没存基准 event 起止）"
+    assert f({"target": "point", "reference": ref}) == f"`point`（基准 step：{D[1]}～{D[2]}、{D[5]}）"
+    assert f({"target": "range"}) == "`range`"
+
+
+def test_rewritten_feedback_keeps_verdicts_and_asks_to_check(env):
+    """带着逐天判断的反馈,上一轮之后 note / 点出的 node / issue 改过:报告列出记过的日子请核对,判断照旧保留
+    (状态照旧按它判);没带逐天判断的、没改的不列。摘要那一处写「内容改过，以前的逐天判断照旧保留」。"""
+    _save(env,
+          _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
+          _fb("f-pc-2", "AAA", D[30]),
+          _fb("f-pc-3", "AAA", D[40]))
+    env.write_mapping(session={"snapshot": {"seen": {"pc": 1}, "samples": []},
+                               "verdicts": {"f-pc-1": {"upheld": [D[15]], "cleared": [D[16]]},
+                                            "f-pc-3": {"upheld": [D[41]]}}})
+    rev = _rev(env, "feedback", "f-pc-1")
+    old = store.read_annotations(env.cfg)["state"]
+    f1 = next(f for c in old["charts"] for f in c["feedback"] if f["id"] == "f-pc-1")
+    f2 = next(f for c in old["charts"] for f in c["feedback"] if f["id"] == "f-pc-2")
+    _save(env, {"kind": "feedback", "id": "f-pc-1", "base": rev,
+                "value": {**{k: v for k, v in f1.items() if k != "symbol"}, "symbol": "AAA", "note": "阶跃放量不够",
+                          "issue": "i-pc-1"}},
+          {"kind": "feedback", "id": "f-pc-2", "base": _rev(env, "feedback", "f-pc-2"),
+           "value": {**f2, "symbol": "AAA", "note": "改了理由"}})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16]], D[40]: [D[41]]})}
+    _start(env)
+
+    parts = _fb_all_parts(_report(env))
+    assert len(parts["rewritten"]) == 1
+    assert "「阶跃放量不够」（f-pc-1，issue i-pc-1）：理由、issue改过；你记过的逐天判断照旧保留" in parts["rewritten"][0]
+    assert f"（还算 {D[15]}；不算 {D[16]}），不对就告诉我" in parts["rewritten"][0]
+    issue = _section(_digest(env), "issue")
+    assert "（f-pc-1，内容改过，以前的逐天判断照旧保留）" in issue
+    assert "（f-pc-2，内容改过）" in issue
 
 
 def test_shared_issue_grouped_with_still_bought_count(env):
@@ -722,9 +871,9 @@ def test_round_digest_puts_samples_against_the_app_first(env):
 # ───────────────────────── 基准 node ─────────────────────────
 
 def test_family_judged_by_reference_and_shape_bought_outside_range(env):
-    """整族反馈按基准 event 认同一次形状:改 app 后族起点挪了(D[30] → D[29]),只要基准 event 还与存下的共用 K 线、
-    这个 hit 还在买,就仍是 matched(错误买点只是挪了位置);摘要写存下的基准 event 起止和同一次形状在范围外还买的
-    日子(只算同一次形状上的 hit:另一族在范围里也买、范围外也买的那几天不算进去)。两条存下的基准 event 一条对得上、
+    """整族反馈按基准 event 认同一次形状:改 app 后族起点挪了(D[30] → D[29]),基准 event 还与存下的共用 K 线、
+    范围里另一族还在买,仍是 matched;摘要写存下的基准 event 起止和同一次形状上还没评的日子(只算同一次形状上的
+    hit:另一族在范围里也买、范围外也买的那几天不算进去)。两条存下的基准 event 一条对得上、
     一条对不上:对不上的那条记「基准 node 对不上」。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[31], D[32], target="family", family_start=D[29], reference=_ref(D[30])),
@@ -749,7 +898,7 @@ def test_family_judged_by_reference_and_shape_bought_outside_range(env):
     _start(env, name="r2.json")
     sec = _section(_digest(env, name="r2.json"), "issue")
     assert (f"`family`（起点 {D[29]}，基准 bo：{D[30]}） `matched`；范围里在买 1 天：{D[32]}；"
-            f"同一次形状在范围外还买 1 天：{D[40]}（f-pc-1") in sec
+            f"同一次形状上还没评 1 天：{D[40]}（f-pc-1") in sec
     assert f"`family`（起点 {D[59]}，基准 bo：{D[60]}） `lost`；范围里在买 0 天（f-pc-2" in sec
 
 
