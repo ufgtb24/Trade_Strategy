@@ -70,12 +70,14 @@ def _sha(obj) -> str:
 
 
 def _code_identity() -> dict:
-    """跑这份输出的代码:本 worktree 的提交号、已跟踪文件有没有未提交的改动、本脚本的 blob id。"""
+    """跑这份输出的代码:本 worktree 的提交号、已跟踪文件有没有未提交的改动(本脚本自己的输出目录 dry-run/、
+    write/ 不算:试写一路上会先改写它们)、本脚本的 blob id。"""
     def git(*args) -> str:
         return subprocess.run(["git", "-C", str(HERE), *args], capture_output=True, text=True,
                               check=True).stdout.strip()
     return {"commit": git("rev-parse", "HEAD"),
-            "tracked_changes": git("status", "--porcelain", "--untracked-files=no"),
+            "tracked_changes": git("status", "--porcelain", "--untracked-files=no", "--", ":/", ":!dry-run",
+                                   ":!write"),
             "script_blob": git("hash-object", str(Path(__file__).resolve()))}
 
 
