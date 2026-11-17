@@ -1,0 +1,123 @@
+{
+ "code": {
+  "commit": "44aea71ff91071460708cd3c9a6d204e929e34a1",
+  "tracked_changes": "",
+  "old_reference_blob": "72ef1445eda30fa884cfc266495e24e185e1884c",
+  "script_blob": "f7e12f4ff09ecb56169629ab6a44b55c2f3c8f56"
+ },
+ "app_ver": "32dd64edf923d266",
+ "view_dataset_dir": "datasets/pkls_until_20251231",
+ "data_fingerprint": "40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559",
+ "rows": [
+  {
+   "symbol": "CAPR",
+   "id": "f-pc-104",
+   "range": [
+    "2025-12-05",
+    "2025-12-05"
+   ],
+   "n_hits_in_range": 0,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [],
+   "n_hits_buying_all_history": 24,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "IZM",
+   "id": "f-pc-101",
+   "range": [
+    "2024-04-16",
+    "2024-04-16"
+   ],
+   "n_hits_in_range": 0,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [],
+   "n_hits_buying_all_history": 0,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "IXHL",
+   "id": "f-pc-94",
+   "range": [
+    "2025-07-25",
+    "2025-07-25"
+   ],
+   "n_hits_in_range": 0,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [],
+   "n_hits_buying_all_history": 0,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "TNXP",
+   "id": "f-pc-93",
+   "range": [
+    "2024-12-30",
+    "2024-12-30"
+   ],
+   "n_hits_in_range": 1,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [
+    [
+     "2024-12-12",
+     "2024-12-17"
+    ]
+   ],
+   "n_hits_buying_all_history": 8,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "KULR",
+   "id": "f-pc-89",
+   "range": [
+    "2024-04-12",
+    "2024-05-20"
+   ],
+   "n_hits_in_range": 5,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [
+    [
+     "2024-03-20",
+     "2024-03-26"
+    ]
+   ],
+   "n_hits_buying_all_history": 25,
+   "all_hits_same": true
+  },
+  {
+   "symbol": "INDO",
+   "id": "f-pc-72",
+   "range": [
+    "2022-03-08",
+    "2022-05-03"
+   ],
+   "n_hits_in_range": 29,
+   "same_hits": true,
+   "same_buy_days_and_spans": true,
+   "same_range_spans": true,
+   "range_spans": [
+    [
+     "2022-02-18",
+     "2022-02-24"
+    ],
+    [
+     "2022-03-02",
+     "2022-03-07"
+    ]
+   ],
+   "n_hits_buying_all_history": 52,
+   "all_hits_same": true
+  }
+ ],
+ "all_ok": true
+}

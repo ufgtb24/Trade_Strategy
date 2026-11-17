@@ -1,0 +1,123 @@
+{
+ "source": "GET http://127.0.0.1:8001/feedback/status?pattern=new_step(用户开着的页面后端,只读),写入后",
+ "app_ver": "32dd64edf923d266",
+ "reason": null,
+ "items": [
+  {
+   "id": "f-pc-72",
+   "status": "matched",
+   "tag": "unhandled",
+   "red": true,
+   "reason": null,
+   "days": {
+    "in_range": [
+     "2022-03-15",
+     "2022-03-16",
+     "2022-03-17",
+     "2022-03-28",
+     "2022-03-29",
+     "2022-03-30",
+     "2022-04-04",
+     "2022-04-07",
+     "2022-04-08",
+     "2022-04-13",
+     "2022-04-14",
+     "2022-04-18",
+     "2022-04-19",
+     "2022-04-20",
+     "2022-04-22",
+     "2022-04-25",
+     "2022-04-28",
+     "2022-05-03"
+    ],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   }
+  },
+  {
+   "id": "f-pc-89",
+   "status": "matched",
+   "tag": "unhandled",
+   "red": true,
+   "reason": null,
+   "days": {
+    "in_range": [
+     "2024-05-02",
+     "2024-05-09",
+     "2024-05-14",
+     "2024-05-15",
+     "2024-05-20"
+    ],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   }
+  },
+  {
+   "id": "f-pc-93",
+   "status": "matched",
+   "tag": "unhandled",
+   "red": true,
+   "reason": null,
+   "days": {
+    "in_range": [
+     "2024-12-30"
+    ],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   }
+  },
+  {
+   "id": "f-pc-104",
+   "status": "unjudged",
+   "tag": null,
+   "red": false,
+   "reason": null,
+   "days": {
+    "in_range": [],
+    "upheld": [],
+    "unjudged": [
+     "2025-12-10",
+     "2025-12-15",
+     "2025-12-17",
+     "2025-12-18",
+     "2025-12-19",
+     "2025-12-22",
+     "2025-12-24",
+     "2025-12-26",
+     "2025-12-29",
+     "2025-12-31"
+    ],
+    "cleared": []
+   }
+  },
+  {
+   "id": "f-pc-94",
+   "status": "unmatched",
+   "tag": null,
+   "red": false,
+   "reason": null,
+   "days": {
+    "in_range": [],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   }
+  },
+  {
+   "id": "f-pc-101",
+   "status": "unmatched",
+   "tag": null,
+   "red": false,
+   "reason": null,
+   "days": {
+    "in_range": [],
+    "upheld": [],
+    "unjudged": [],
+    "cleared": []
+   }
+  }
+ ]
+}
