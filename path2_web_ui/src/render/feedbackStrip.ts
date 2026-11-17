@@ -4,9 +4,10 @@
  * 悬停文字、字放不放得下;画法在 render/chart.ts(makeRenderFeedbackMark),行高与带的顶在 render/subGeometry.ts。
  *
  * - 只画用户自己挑的(source = picked):盲看标记(6.5)不在这里画,也打不开面板(stores/feedback.ts 的 openRecord);
- * - 配色档只照后端状态接口给的 red(朱红与否只在后端判一次):red → 朱红底黑字;其余(含状态还没取到)→ 常色,
- *   白底深灰描边黑字。hits 区底色是浅黄,常色靠描边认,不靠白底。页面上的状态只有 matched / unmatched
- *   (「基准 node 对不上」在后端已并进 unmatched,见 path2_web/annotation/match.py 的 shown_status);
+ * - 配色档只照后端状态接口给的 red 与 status(朱红与否只在后端判一次):red → 朱红底黑字;status 为 unjudged(同一次
+ *   形状上还在买你没评过的日子)→ 黄底黑字;其余(含状态还没取到)→ 常色,白底深灰描边黑字。hits 区底色是浅黄,
+ *   常色靠描边认,不靠白底。页面上的状态只有 matched / unjudged / unmatched(「基准 node 对不上」在后端已并进
+ *   unmatched,见 path2_web/annotation/match.py 的 shown_status);
  * - 选中的那条(feedbackMarkStyle):描边换成黑色并明显加粗(加粗的部分画在记号外侧,不挤字),压在别的记号上面;图上另有一条贯穿主副图的竖带
  *   标出它的日期范围(components/KlineChart.vue);选中的东西在它里面时(它是外层)不描粗边,记号下沿画一道底线;
  * - 记号上的字(feedbackLabelText)是点出的 node 名,逗号连起来;整串放不下时退成「第一个 node 名加 +n」
@@ -16,6 +17,7 @@
  */
 import type { AnnFeedback } from '../annotate/model'
 import type { FeedbackStatusOf } from '../annotate/feedback'
+import type { FeedbackDays } from '../types'
 import { endIndex, startIndex } from '../annotate/boxGeometry'
 import { packLanes } from './geometry'
 import { VERMILION } from './annotateLanes'
@@ -24,8 +26,8 @@ import { MONO } from './fonts'
 /** 反馈带系列名(副图点击按它分流;e2e 也按它找) */
 export const FEEDBACK_SERIES = 'feedback-strip'
 
-/** 配色档:常色 / 朱红(app 和你相反) */
-export type FeedbackTone = 'plain' | 'red'
+/** 配色档:常色 / 朱红(app 还在买你说不该买的日子) / unjudged(同一次形状上还在买你没评过的日子) */
+export type FeedbackTone = 'plain' | 'red' | 'unjudged'
 
 /** 反馈带上的一个记号:K 线下标范围、错行后的行号、点出的 node(记号上的字由它来)、配色档、选没选中。 */
 export interface FeedbackMark {
@@ -42,11 +44,17 @@ export interface FeedbackMark {
   under?: boolean
 }
 
-/** 记号的底色与描边(字一律黑)。常色描边是中等深度的深灰;朱红底也描同一种深灰 */
+/** 记号的底色与描边(字一律黑)。常色描边是中等深度的深灰;朱红底、黄底也描同一种深灰 */
 export const FEEDBACK_EDGE = '#555555'
+/** unjudged 的黄底:取确认过的安全色「5 黄」#F0E442(spec 4.4 的 palette.html),要和三样分开(色值待验证,用户
+ *  看图时判):白底常色(明度 L* 100,差约 11,另差在黄的浓淡)、hits 区浅黄底 HITS_FILL #fffbdb(L* 约 98,
+ *  差约 9;那是很淡的奶油色,这是浓黄)、朱红 #E8875A(L* 约 66,差约 23)。hit 行的琥珀格 #fbbf24(L* 约 81)
+ *  在上面几行,不在反馈带里,记号另有深灰描边。 */
+export const FEEDBACK_UNJUDGED_FILL = '#F0E442'
 export const FEEDBACK_TONE: Record<FeedbackTone, { fill: string; stroke: string }> = {
   plain: { fill: '#ffffff', stroke: FEEDBACK_EDGE },
   red: { fill: VERMILION, stroke: FEEDBACK_EDGE },
+  unjudged: { fill: FEEDBACK_UNJUDGED_FILL, stroke: FEEDBACK_EDGE },
 }
 export const FEEDBACK_STROKE_W = 1.5
 /** 选中的记号:黑色粗边(不论哪一档),比平常的描边粗一倍多 */
@@ -68,9 +76,9 @@ export function feedbackMarkStyle(m: Pick<FeedbackMark, 'tone' | 'selected'>): {
     : { fill: tone.fill, stroke: tone.stroke, lineWidth: FEEDBACK_STROKE_W }
 }
 
-/** 配色档:只照后端给的 red;没取到状态按常色。 */
+/** 配色档:只照后端给的 red 与 status;没取到状态按常色。 */
 export function feedbackTone(st: FeedbackStatusOf | null | undefined): FeedbackTone {
-  return st?.red ? 'red' : 'plain'
+  return st?.red ? 'red' : st?.status === 'unjudged' ? 'unjudged' : 'plain'
 }
 
 /** 日期范围 → K 线下标范围(起点取当天或之后第一根,终点取当天或之前最后一根);整段落在 K 线外时为 null。 */
@@ -128,11 +136,32 @@ export function feedbackLabelText(nodes: readonly string[], widthPx: number): st
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
+/** 悬停里一组日子写多少:最多写 DAYS_SHOWN 个,再多的写成「+n」。 */
+export const DAYS_SHOWN = 4
+
+/** 一组日子 → 悬停里的一串:日期用逗号连起来,超过 DAYS_SHOWN 个时只写前几个、后面写 +n。 */
+export function daysText(days: readonly string[]): string {
+  if (days.length <= DAYS_SHOWN) return days.join(', ')
+  return `${days.slice(0, DAYS_SHOWN - 1).join(', ')} +${days.length - DAYS_SHOWN + 1}`
+}
+
+/**
+ * 状态的来由(后端按天拆开的买点日 days):依次 in_range(范围里在买的;一天都没有写 none)、upheld(范围外在买、
+ * 你说过还算的)、unjudged(同一次形状上范围外在买、你还没评的)、cleared(在买、但你说过不算的)。后三行有日子才写。
+ */
+function daysRows(days: FeedbackDays): string[] {
+  const rows = [`in_range: ${days.in_range.length ? daysText(days.in_range) : 'none'}`]
+  for (const k of ['upheld', 'unjudged', 'cleared'] as const) {
+    if (days[k].length) rows.push(`${k}: ${daysText(days[k])}`)
+  }
+  return rows
+}
+
 /**
  * 悬停文字(HTML,键值排),依次:target、日期范围、family 的起点(一族才有)、`shared: n places`(这条所在的
- * issue 有两处以上才有;places = 几处反馈共享同一份内容)、nodes(点了才有)、note、status、会话写的原因标签、
- * 状态取不到的原因、范围里有正样本时一行 `pos sample inside`。键与程序给的值等宽;
- * note 是用户写的,正常字体加浅灰底。字一律黑。记录上以前存下的 answer、dag 不写。
+ * issue 有两处以上才有;places = 几处反馈共享同一份内容)、nodes(点了才有)、note、status、状态的来由(按天拆开的
+ * 买点日,见 daysRows;状态取到了才有)、会话写的原因标签、状态取不到的原因、范围里有正样本时一行 `pos sample inside`。
+ * 键与程序给的值等宽;note 是用户写的,正常字体加浅灰底。字一律黑。记录上以前存下的 answer、dag 不写。
  */
 export function feedbackTip(fb: AnnFeedback, st: FeedbackStatusOf | null | undefined, posInside: boolean,
                             places = 1): string {
@@ -146,6 +175,7 @@ export function feedbackTip(fb: AnnFeedback, st: FeedbackStatusOf | null | undef
               + `${esc(fb.note)}</span>`)
   }
   rows.push(`status: ${esc(st?.status ?? 'null')}`)
+  if (st?.days) rows.push(...daysRows(st.days).map(esc))
   if (st?.tag) rows.push(`tag: ${esc(st.tag)}`)
   if (st?.reason) rows.push(`reason: ${esc(st.reason)}`)
   if (posInside) rows.push('pos sample inside')

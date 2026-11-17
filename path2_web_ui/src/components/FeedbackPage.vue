@@ -27,7 +27,9 @@
               <span class="ann-k" data-testid="feedback-group-places"
                     title="places sharing this issue (same note and nodes)">places {{ g.rows.length }}</span>
               <span class="ann-k" data-testid="feedback-group-matched"
-                    title="of them, places the app still buys (status matched)">matched {{ matchedOf(g) }}</span>
+                    title="of them, places the app still buys (status matched)">matched {{ countOf(g, 'matched') }}</span>
+              <span class="ann-k" data-testid="feedback-group-unjudged"
+                    title="of them, places the app still buys on days of the same shape you have not judged yet (status unjudged)">unjudged {{ countOf(g, 'unjudged') }}</span>
             </span>
           </div>
           <div v-if="g.note" class="ann-row">
@@ -64,13 +66,15 @@
  *
  * - 按 issue 分组(几处反馈共享的同一份内容:note 与点出的 node;不和谁共享的一处也是一组,结构相同):
  *   组头第一行写点出的 node(一个都没点写灰字 none)、处数 places n、其中 app 还在买的处数 matched k
- *   (状态为 matched 的),第二行写理由(没写的没有这一行);组里每处一行。
+ *   (状态为 matched 的)、同一次形状上还在买你没评过的日子的处数 unjudged k(分开数:只剩 unjudged 的组不会显示成
+ *   0 处还在买、像是清了),第二行写理由(没写的没有这一行);组里每处一行。
  *   以前存下的记录上的 answer、dag 不显示;
- * - 排序(annotate/feedback.ts 的 sortIssueGroups):有朱红的组在前、其次有不买了却还挂着原因标签的,其余在后;
+ * - 排序(annotate/feedback.ts 的 sortIssueGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;
  *   同档的组、组内各处都按这三档,再按股票、日期;
- * - 每处一行:股票、日期范围、状态(后端状态接口给的 matched / unmatched;还没取到或读不到行情为 null,
- *   悬停写原因);行底分三档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买(接口给的 red)、
- *   浅蓝 = 改好了(不买了且没挂原因标签,或定义改过)、浅黄 = 说不准(不买了却挂着原因标签、状态没取到),一律黑字;
+ * - 每处一行:股票、日期范围、状态(后端状态接口给的 matched / unjudged / unmatched;还没取到或读不到行情为 null,
+ *   悬停写原因);行底分三档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
+ *   浅蓝 = 改好了(不买了且没挂原因标签,或定义改过)、浅黄 = 还没评(unjudged:同一次形状上还在买你没评过的日子,
+ *   等你逐天判)或说不准(不买了却挂着原因标签、状态没取到;两者状态文字分开写),一律黑字;
  *   接口给了会话原因标签 tag 的行照着挂(白底蓝描边,同 unmapped;挂不挂由后端判,悬停逐个取值写意思)——
  *   含 redefined:定义改过的那条 matched 了也不红,标签说明为什么不红;unmatched 而挂着标签的,是那一处
  *   不买了、但会话说原来的毛病还在;
@@ -99,19 +103,19 @@ const landing = useLandingStore()
 const RED_BG = VERMILION
 // 改好了的行底:冷色,和朱红冷暖相反;比白底深一档,和组头、理由的白 / 浅灰分得开,仍能放黑字(色值待验证)
 const FIXED_BG = '#9DC8E8'
-// 说不准的行底:中等深度的黄,和朱红同是暖色但亮得多,和浅蓝冷暖相反;不取更淡的奶油黄,那种和理由的浅灰底
-// 深浅相近、分不出来(色值待验证)
+// 说不准、还没评的行底:中等深度的黄,和朱红同是暖色但亮得多,和浅蓝冷暖相反;不取更淡的奶油黄,那种和理由的
+// 浅灰底深浅相近、分不出来(色值待验证)。两者同一种底色,靠状态文字(unjudged / unmatched、null)分开
 const UNSURE_BG = '#F5D76E'
 const TAG_EDGE = UNMAPPED_EDGE
 
 const rows = computed(() => ann.feedbackOfPattern().filter(r => r.feedback.source === 'picked'))
 const groups = computed(() => sortIssueGroups(rows.value, fb.statusById))
-/** 这个 issue 的各处里 app 还在买的有几处(状态为 matched)。 */
-const matchedOf = (g: IssueGroup) => g.rows.filter(r => st(r)?.status === 'matched').length
+/** 这个 issue 的各处里状态为 status 的有几处(matched:app 还在买;unjudged:还没评)。 */
+const countOf = (g: IssueGroup, status: 'matched' | 'unjudged') => g.rows.filter(r => st(r)?.status === status).length
 const sessionProblem = computed(() => appLink.mapping?.session_problem ?? null)
 
 const st = (r: FeedbackRow) => fb.statusById[r.feedback.id]
-/** 行的颜色档:red 朱红、fixed 浅蓝、unsure 浅黄(见 feedbackTone)。 */
+/** 行的颜色档:red 朱红、fixed 浅蓝、unjudged 与 unsure 浅黄(见 feedbackTone)。 */
 const toneOf = (r: FeedbackRow) => feedbackTone(st(r))
 const statusOf = (r: FeedbackRow) => st(r)?.status ?? null
 function statusTip(r: FeedbackRow): string {
@@ -155,7 +159,7 @@ function edit(r: FeedbackRow): void {
 }
 .fb-row.red { background: v-bind(RED_BG); border-color: v-bind(RED_BG); }
 .fb-row.fixed { background: v-bind(FIXED_BG); border-color: v-bind(FIXED_BG); }
-.fb-row.unsure { background: v-bind(UNSURE_BG); border-color: v-bind(UNSURE_BG); }
+.fb-row.unsure, .fb-row.unjudged { background: v-bind(UNSURE_BG); border-color: v-bind(UNSURE_BG); }
 /* 选中的那一处:黑粗边,粗细同图上选中的反馈记号(render/feedbackStrip.ts 的 FEEDBACK_SELECTED_STROKE_W);
    一半压在行里、一半在行外,不压字、不碰相邻的行 */
 .fb-row.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }

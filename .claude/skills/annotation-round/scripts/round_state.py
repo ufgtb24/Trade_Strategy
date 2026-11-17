@@ -20,7 +20,7 @@
 - 定格时的 app 与版本指纹;现在写了这个 pattern 的 app、版本指纹、指纹变没变;app 现在读不出时,指出磁盘上
   哪个目录的 mapping 写了这个 pattern;
 - 快照已写进会话段: True / False(会话段里的 snapshot 是否就是这个 round 文件里那份);
-- 会话段里 conditions 几行、tags 几条(定格前后对一下,防写快照时把它们弄丢);
+- 会话段里 conditions 几行、tags 几条、verdicts 几条(定格前后对一下,防写快照时把它们弄丢);
 - 这一轮有没有处理清单、报告;没注册上的 app 及原因。
 
 读标注只经 read_annotations,读 mapping 只经 read_mappings(磁盘上没注册上的那些只读出它写的 pattern 名)。
@@ -53,12 +53,12 @@ def _disk_mappings(apps_pkg: str) -> dict:
 
 
 def _session_line(m: dict) -> str:
-    """mapping 会话段的概况:有没有快照、conditions 几行、tags 几条。"""
+    """mapping 会话段的概况:有没有快照、conditions 几行、tags 几条、verdicts(逐天判断)几条。"""
     if m["session_problem"] is not None:
         return "会话段读不出"
     s = m["session"] or {}
     return (f"快照 {'有' if s.get('snapshot') else '没有'}、conditions {len(s.get('conditions') or [])} 行、"
-            f"tags {len(s.get('tags') or {})} 条")
+            f"tags {len(s.get('tags') or {})} 条、verdicts {len(s.get('verdicts') or {})} 条")
 
 
 def _unregistered(reg, mappings: list, disk: dict) -> list:

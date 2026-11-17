@@ -873,15 +873,19 @@ def build_router(*, registry, config_path, get_config, set_config,
 
         当前 app = 写了这个 pattern、没有问题的那个 mapping 的 app;找不到(没有、几个 app 都写了、mapping 有问题,
         含没写基准 node reference、或它指向不存在的 node)→ {app: null, app_ver: null, items: [], reason: 原因}。
-        整族反馈按 mapping 声明的基准 node 判(交给 app_buys 取基准 event,判法见 match.feedback_status)。
-        返回 {app, app_ver, items: [{id, status, tag, red, reason}], reason: null}:
-        - status:页面上显示的状态 'matched' / 'unmatched'(path2_web/annotation/match.py 的 feedback_status
-          经 shown_status:基准 node 对不上的 lost 并进 unmatched);这只股票读不到行情(没有这只股票、代码名不合格)
-          时为 null,原因写在这一条的 reason 里,其余条照常;
+        整族反馈按 mapping 声明的基准 node 判(交给 app_buys 取基准 event),用户的逐天判断取 mapping 会话段的
+        verdicts(会话段写坏了当没有),判法见 match.feedback_check。
+        返回 {app, app_ver, items: [{id, status, tag, red, reason, days}], reason: null}:
+        - status:页面上显示的状态 'matched' / 'unjudged' / 'unmatched'(path2_web/annotation/match.py 的
+          feedback_check 经 shown_status:基准 node 对不上的 lost 并进 unmatched);这只股票读不到行情(没有这只股票、
+          代码名不合格)时为 null,原因写在这一条的 reason 里,其余条照常;
         - tag:页面上要挂的原因标签(match.shown_tag):mapping 会话段 tags 里这条的标签,只在 app 还在买、或
           基准 node 对不上而会话挂了标签(认法变了、毛病还在)时给,其余为 null(会话段写坏了也当没有);
         - red:画不画朱红(match.is_red,只在这里判一次,前端照着画、照着排);
-        - items 已按侧栏的顺序排好:朱红在前,不买了却还挂着原因标签的其次,其余在后;同档按股票、start、end、编号。
+        - days:feedback_check 按天拆开的买点日 {in_range, upheld, unjudged, cleared}(悬停照它写来由);
+          读不到行情时为 null;
+        - items 已按侧栏的顺序排好:朱红在前,其次是 unjudged 的和不买了却还挂着原因标签的,其余在后;
+          同档按股票、start、end、编号。
         行情目录不存在 → 503(同单股预览);app 自身出错(声明漂移等)→ 500;标注目录不存在 → 503。"""
         cfg = get_config()
         ms, reason = _mappings_of(pattern)
@@ -892,6 +896,7 @@ def build_router(*, registry, config_path, get_config, set_config,
         m = ms[0]
         app, mod = m["app"], registry.get(m["app"])
         tags = (m["session"] or {}).get("tags") or {}
+        verdicts = (m["session"] or {}).get("verdicts") or {}
         try:
             state = annotation_store.read_annotations(cfg)["state"]
         except (OSError, ValueError) as e:
@@ -909,15 +914,17 @@ def build_router(*, registry, config_path, get_config, set_config,
                 except NoDataDir:
                     raise                     # 行情目录整个不在:整体 503,同单股预览
                 except BarsUnavailable as e:  # 只是这只股票读不到(没有 / 代码名不合格):记在这一条上
-                    status, why = None, f"{symbol}: {e}"
+                    status, days, why = None, None, f"{symbol}: {e}"
                 else:
-                    status, why = annotation_match.feedback_status(fb, buys), None
+                    status, days = annotation_match.feedback_check(fb, buys, verdicts.get(fb["id"]))
+                    why = None
                 red = annotation_match.is_red(status, tags.get(fb["id"]))
                 shown = annotation_match.shown_status(status)
                 tag = annotation_match.shown_tag(status, tags.get(fb["id"]))
-                rank = 0 if red else 1 if shown == "unmatched" and tag else 2
+                rank = 0 if red else 1 if shown == "unjudged" or (shown == "unmatched" and tag) else 2
                 rows.append(((rank, symbol, fb["start"], fb["end"], fb["id"]),
-                             {"id": fb["id"], "status": shown, "tag": tag, "red": red, "reason": why}))
+                             {"id": fb["id"], "status": shown, "tag": tag, "red": red, "reason": why,
+                              "days": days}))
         except NoDataDir as e:
             raise _bars_http_error(e) from None
         except Exception as e:

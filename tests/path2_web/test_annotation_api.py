@@ -296,13 +296,20 @@ def _ref(*days):
 
 
 def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_file, fake_app):
-    """三态各一例(point / range / family 的 matched、unmatched、基准 node 对不上),挂「定义改过」的 matched 不算
-    朱红,读不到行情的股票那一条 status 为 null、其余照常;别的 pattern 的反馈不在内。页面上只给 matched / unmatched:
-    基准 node 对不上的并进 unmatched,会话给它挂了标签的照样带标签(毛病还在);已经不买的(f-pc-2)即使会话段里
-    留着标签也不带。按朱红、不买了却挂着标签的、其余排。
+    """各状态各一例(point / range / family 的 matched、unjudged、unmatched、基准 node 对不上),挂「定义改过」的
+    matched 不算朱红,读不到行情的股票那一条 status 为 null、days 为 null、其余照常;别的 pattern 的反馈不在内。
+    页面上给 matched / unjudged / unmatched:基准 node 对不上的并进 unmatched,会话给它挂了标签的照样带标签
+    (毛病还在);已经不买的(f-pc-2)、还没评的(f-pc-9)即使会话段里留着标签也不带。
+    逐天判断从 mapping 会话段 verdicts 来(日期不加引号也认):同一次形状上范围外在买的日子,用户说还算的朱红
+    (f-pc-7),没评过的 unjudged(f-pc-9),说不算的不计(f-pc-10 形状还认得出 → unmatched);days 写出按天拆开的来由。
+    按朱红、unjudged 与不买了却挂着标签的、其余排。
     跑 app 的区间是全历史到训练段末日、label_horizon 20(与 compare 的图一致);基准 node 照 mapping 声明的交给取数。"""
     mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n"
-                            "session: {tags: {f-pc-5: redefined, f-pc-3: for_tuning, f-pc-2: unhandled}}\n")
+                            "session:\n"
+                            "  tags: {f-pc-5: redefined, f-pc-3: for_tuning, f-pc-2: unhandled, f-pc-9: unhandled}\n"
+                            "  verdicts:\n"
+                            "    f-pc-7: {upheld: [2025-12-03, 2025-12-04], cleared: []}\n"
+                            "    f-pc-10: {cleared: ['2025-12-03', '2025-12-04']}\n")
     store.append_batch({"annotation_dir": str(adir), "machine": "pc"}, [
         _fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point"),           # 当天有买点 → matched
         _fb("f-pc-2", "AAA", "2025-12-08", "2025-12-10"),                            # 范围里没有 → unmatched
@@ -313,8 +320,12 @@ def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_fil
         _fb("f-pc-5", "AAA", "2025-12-04", "2025-12-04", target="point"),           # matched,但定义改过
         _fb("f-pc-6", "NOPE", "2025-12-04", "2025-12-04", target="point"),          # 读不到行情
         _fb("f-pc-7", "AAA", "2025-12-20", "2025-12-22", target="family",
-            family_start="2025-12-01", reference=_ref("2025-12-02")),               # 同一次形状还在买 → matched
+            family_start="2025-12-01", reference=_ref("2025-12-02")),               # 同一次形状在买、记了还算 → matched
         _fb("f-pc-8", "AAA", "2025-12-03", "2025-12-03", target="point", pattern="q"),   # 别的 pattern
+        _fb("f-pc-9", "AAA", "2025-12-23", "2025-12-24", target="family",
+            family_start="2025-12-01", reference=_ref("2025-12-02")),               # 同一次形状在买、没评 → unjudged
+        _fb("f-pc-10", "AAA", "2025-12-25", "2025-12-26", target="family",
+            family_start="2025-12-01", reference=_ref("2025-12-02")),               # 同一次形状在买、记了不算 → unmatched
     ])
     from path2_web.app_version import app_ver
     import path2_apps.bo_only.dag_spec as bo_only
@@ -323,11 +334,19 @@ def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_fil
     assert (body["app"], body["app_ver"], body["reason"]) == ("bo_only", app_ver(bo_only), None)
     got = [(i["id"], i["status"], i["tag"], i["red"]) for i in body["items"]]
     assert got == [("f-pc-1", "matched", None, True), ("f-pc-7", "matched", None, True),
-                   ("f-pc-3", "unmatched", "for_tuning", False),
+                   ("f-pc-3", "unmatched", "for_tuning", False), ("f-pc-9", "unjudged", None, False),
                    ("f-pc-5", "matched", "redefined", False), ("f-pc-2", "unmatched", None, False),
-                   ("f-pc-4", "unmatched", None, False), ("f-pc-6", None, None, False)]
+                   ("f-pc-4", "unmatched", None, False), ("f-pc-10", "unmatched", None, False),
+                   ("f-pc-6", None, None, False)]
     reasons = {i["id"]: i["reason"] for i in body["items"]}
     assert "NOPE" in reasons.pop("f-pc-6") and set(reasons.values()) == {None}
+    days = {i["id"]: i["days"] for i in body["items"]}
+    two = ["2025-12-03", "2025-12-04"]
+    assert days["f-pc-6"] is None
+    assert days["f-pc-1"] == {"in_range": ["2025-12-03"], "upheld": [], "unjudged": [], "cleared": []}
+    assert days["f-pc-7"] == {"in_range": [], "upheld": two, "unjudged": [], "cleared": []}
+    assert days["f-pc-9"] == {"in_range": [], "upheld": [], "unjudged": two, "cleared": []}
+    assert days["f-pc-10"] == {"in_range": [], "upheld": [], "unjudged": [], "cleared": two}
     assert sorted(set(_ran(fake_app))) == [("path2_apps.bo_only.dag_spec", s, "1900-01-01", TRAIN_END, 20)
                                            for s in ("AAA", "NOPE")]
     assert ("reference", "bo") in fake_app
@@ -348,7 +367,7 @@ def test_feedback_status_cache_by_app_version(snapshot, adir, mapping_file, fake
         body = client.get("/feedback/status", params={"pattern": "p"}).json()
         return body, {i["id"]: i["status"] for i in body["items"]}
     first, st = status()
-    assert len(_ran(fake_app)) == 1 and st["f-pc-3"] == "matched"
+    assert len(_ran(fake_app)) == 1 and st["f-pc-3"] == "unjudged"
     assert status()[0] == first
     assert len(_ran(fake_app)) == 1
     monkeypatch.setattr("path2_web.api.app_ver", lambda mod: "ffffffffffffffff")
@@ -358,6 +377,26 @@ def test_feedback_status_cache_by_app_version(snapshot, adir, mapping_file, fake
     _, st = status()
     assert len(_ran(fake_app)) == 3 and fake_app[-1] == ("reference", "pk")
     assert st == {"f-pc-1": "matched", "f-pc-2": "unmatched", "f-pc-3": "unmatched"}
+
+
+def test_feedback_status_verdicts_reread_and_bad_ledger_counts_as_none(snapshot, adir, mapping_file, fake_app):
+    """逐天判断每次请求都重读 mapping(会话改了账本,页面重取就变,不用重跑 app);会话段写坏了(同一天既还算又不算)
+    当没有逐天判断,状态照常给。"""
+    store.append_batch({"annotation_dir": str(adir), "machine": "pc"}, [
+        _fb("f-pc-1", "AAA", "2025-12-20", "2025-12-22", target="family", family_start="2025-12-01",
+            reference=_ref("2025-12-02"))])
+    client = _client(snapshot, adir)
+
+    def status():
+        return {i["id"]: (i["status"], i["red"]) for i in client.get("/feedback/status", params={"pattern": "p"}).json()["items"]}
+    head = "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n"
+    mapping_file("bo_only", head)
+    assert status() == {"f-pc-1": ("unjudged", False)}
+    mapping_file("bo_only", head + "session: {verdicts: {f-pc-1: {upheld: [2025-12-03]}}}\n")
+    assert status() == {"f-pc-1": ("matched", True)}
+    mapping_file("bo_only", head + "session: {verdicts: {f-pc-1: {upheld: [2025-12-03], cleared: [2025-12-03]}}}\n")
+    assert status() == {"f-pc-1": ("unjudged", False)}
+    assert len(_ran(fake_app)) == 1
 
 
 def test_feedback_status_without_usable_mapping(snapshot, adir, mapping_file, fake_app):

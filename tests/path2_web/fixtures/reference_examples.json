@@ -1,9 +1,9 @@
 {
  "about": [
-  "整族反馈按基准 node 认「同一次形状」的带答案例子(spec 6.13「状态判法」,票 16「拦什么、放什么」表)。后端 path2_web/annotation/match.py(feedback_status、feedback_hits,经 path2_web/app_run.py 的 app_buys 取数)和前端 path2_web_ui/src/annotate/feedback.ts(feedbackHits、referenceSpans)都要逐例通过;答案手写在这里,测试从这里读,不另抄。",
+  "整族反馈按基准 node 认「同一次形状」的带答案例子(spec 6.13「状态判法」,决策票 16、17「拦什么、放什么」表)。后端 path2_web/annotation/match.py(feedback_check、feedback_hits,经 path2_web/app_run.py 的 app_buys 取数)和前端 path2_web_ui/src/annotate/feedback.ts(feedbackHits、referenceSpans)都要逐例通过;答案手写在这里,测试从这里读,不另抄。",
   "days:K 线下标 → 日期(交易日)。analysis 是单股预览序列化的形状(path2_web/serialize.py):events 先列各条流的事件(top 里的编号,后端当 res.events),再列它们 child 槽里的子段;hits 的 node_index 是 node → 事件编号。",
   "买点 node 是 end_node(plat.today:plat 事件 today 槽里的每个子段,跨度里每一根都是买点日);基准 node 是各例的 declared(mapping 声明的 reference)。",
-  "cases:feedback 是一条反馈(日期);expect.status 是后端判的三态,expect.hits 是这条反馈收进来的 hit(选中它时牵出的,前后端都要给出这一批)。row 对应票 16 表里的哪一行。",
+  "cases:feedback 是一条反馈(日期);verdict 是用户对它的逐天判断(mapping 会话段 verdicts 里这条反馈的那一项,{upheld: 还算的日子, cleared: 不算的日子};没有这个键即没有记录);expect.status 是后端判的状态(matched / unjudged / unmatched / lost),expect.hits 是这条反馈收进来的 hit(选中它时牵出的,前后端都要给出这一批),expect.days(有才比)是后端按天拆开的买点日(feedback_check 的 in_range / upheld / unjudged / cleared)。row 对应决策票 16 或 17(写「票17 …」的)表里的哪一行。",
   "families:新建整族反馈时,从起点为 start 的那一族 hit 里取出的基准 event 起止(去重、按起止排序,不合并):前端存进 reference.spans 的就是它,后端各 hit 的基准 event 起止合起来也必须是它。"
  ],
  "days": [
@@ -348,7 +348,7 @@
  },
  "cases": [
   {
-   "name": "平移:范围外共用 K 线的 hit 还在买",
+   "name": "平移:范围外共用 K 线的 hit 还在买、没有逐天判断:unjudged",
    "row": "QBTS f-pc-92",
    "declared": "step",
    "feedback": {
@@ -367,12 +367,12 @@
     }
    },
    "expect": {
-    "status": "matched",
+    "status": "unjudged",
     "hits": [
      "hA"
     ]
    },
-   "why": "范围里没买点;存下的阶跃 3 与当前阶跃 2～4 共用 K 线,这个 hit 还在 20、21 买:错误买点只是挪了位置"
+   "why": "范围里没买点;存下的阶跃 3 与当前阶跃 2～4 共用 K 线,这个 hit 还在 20、21 买:同一次形状上用户没标的日子还在买,用户还没评过,等他逐天判(票 17 起不再直接算朱红)"
   },
   {
    "name": "真改好了:共用 K 线的基准 event 还在,不买",
@@ -618,12 +618,12 @@
     }
    },
    "expect": {
-    "status": "matched",
+    "status": "unjudged",
     "hits": [
      "hG2"
     ]
    },
-   "why": "只有阶跃 24～27 的那个 hit 与 26～27 共用 K 线(它在买 31);24～25 那个不共用,不收进来(按族合并起止会把它也连上)"
+   "why": "只有阶跃 24～27 的那个 hit 与 26～27 共用 K 线(它在买 31);24～25 那个不共用,不收进来(按族合并起止会把它也连上);票 17 起:那一天用户没评过,记 unjudged"
   },
   {
    "name": "只与没进 hit 的基准 event 共用:unmatched",
@@ -713,6 +713,526 @@
     "hits": []
    },
    "why": "range 不认基准:范围外同一次形状还在买也不收"
+  },
+  {
+   "name": "票17:同一次形状上两天记还算、还在买:matched",
+   "row": "票17 QBTS 两天记还算",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [
+     "2025-01-30",
+     "2025-01-31"
+    ],
+    "cleared": []
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [
+      "2025-01-30",
+      "2025-01-31"
+     ],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "范围里不买;同一次形状(阶跃 2～4)上 20、21 在买,用户说这两天还算:红色只留给用户判过不该买、app 还在买的日子"
+  },
+  {
+   "name": "票17:同一次形状上两天没有记录:unjudged",
+   "row": "票17 同上没有记录",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-01-30",
+      "2025-01-31"
+     ],
+     "cleared": []
+    }
+   },
+   "why": "同上,账本里没有这两天:用户还没评,显示还没评,不显示朱红"
+  },
+  {
+   "name": "票17:两天记不算、同一次形状上再没别的日子:unmatched",
+   "row": "票17 两天记不算",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [],
+    "cleared": [
+     "2025-01-30",
+     "2025-01-31"
+    ]
+   },
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [
+      "2025-01-30",
+      "2025-01-31"
+     ]
+    }
+   },
+   "why": "用户说这两天不算,同一次形状还认得出、再没别的日子在买:改好了;收进来的 hit 不含只在不算的日子买的"
+  },
+  {
+   "name": "票17:记了不算、同一次形状上多出一天没记:unjudged",
+   "row": "票17 多出一天不在记录里",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "cleared": [
+     "2025-01-30"
+    ]
+   },
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-01-31"
+     ],
+     "cleared": [
+      "2025-01-30"
+     ]
+    }
+   },
+   "why": "20 记了不算,21 不在记录里(下一版多出来的那天):还要用户评;只有 cleared 一个键也认"
+  },
+  {
+   "name": "票17:范围里一天记不算、范围里其余在买的照旧朱红",
+   "row": "票17 范围里记不算",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-30",
+    "end": "2025-01-31",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [],
+    "cleared": [
+     "2025-01-30"
+    ]
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [
+      "2025-01-31"
+     ],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [
+      "2025-01-30"
+     ]
+    }
+   },
+   "why": "用户对范围里的 20 改了主意:那天不计,范围里的 21 照旧朱红;不删也不缩短反馈"
+  },
+  {
+   "name": "票17:范围里在买的日子全记不算:unmatched",
+   "row": "票17 范围里记不算",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-30",
+    "end": "2025-01-31",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "cleared": [
+     "2025-01-30",
+     "2025-01-31"
+    ]
+   },
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [
+      "2025-01-30",
+      "2025-01-31"
+     ]
+    }
+   },
+   "why": "另一面:范围里在买的两天都记了不算、同一次形状上再没别的日子,形状还认得出:改好了"
+  },
+  {
+   "name": "票17:point 当天记不算:unmatched",
+   "row": "票17 范围里记不算",
+   "declared": "step",
+   "feedback": {
+    "target": "point",
+    "start": "2025-01-30",
+    "end": "2025-01-30"
+   },
+   "verdict": {
+    "cleared": [
+     "2025-01-30"
+    ]
+   },
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [
+      "2025-01-30"
+     ]
+    }
+   },
+   "why": "逐天判断对三种反馈都生效:点一天的反馈那天记了不算,那天不计"
+  },
+  {
+   "name": "票17:范围里在买、没有记录:matched",
+   "row": "票17 范围里在买没有记录",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-30",
+    "end": "2025-01-31",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [
+      "2025-01-30",
+      "2025-01-31"
+     ],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "照旧:范围里还在买就是朱红"
+  },
+  {
+   "name": "票17:第三态、挪了位置的两天记还算且在买:matched",
+   "row": "票17 第三态记还算",
+   "declared": "other",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [
+     "2025-01-30",
+     "2025-01-31"
+    ]
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [
+      "2025-01-30",
+      "2025-01-31"
+     ],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "mapping 的基准 node 换了,机器认不出是同一次形状;用户说这两天还算、它们当前在买:一律朱红,不因认不出而降档"
+  },
+  {
+   "name": "票17:第三态、记还算的日子当前不买:lost",
+   "row": "票17 第三态记还算",
+   "declared": "other",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [
+     "2025-01-29"
+    ]
+   },
+   "expect": {
+    "status": "lost",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "另一面:记了还算的那天当前不买,不算朱红;认不出同一次形状,照旧交会话逐条交代"
+  },
+  {
+   "name": "票17:第三态、一段都对不上但记还算的日子在买:matched",
+   "row": "票17 第三态记还算",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-03-13",
+    "end": "2025-03-14",
+    "family_start": "2025-03-12",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-03-13",
+       "2025-03-13"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [
+     "2025-03-20"
+    ]
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hD"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [
+      "2025-03-20"
+     ],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "存下的阶跃一段都对不上(第三态);用户说 3-20 还算、它当前在买:朱红"
+  },
+  {
+   "name": "票17:几档同时出现取最重:一天还算、一天没评 → matched",
+   "row": "票17 取最重",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [
+     "2025-01-30"
+    ]
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [
+      "2025-01-30"
+     ],
+     "unjudged": [
+      "2025-01-31"
+     ],
+     "cleared": []
+    }
+   },
+   "why": "朱红 > 浅黄 > 浅蓝"
+  },
+  {
+   "name": "票17:point 范围外记还算的日子在买:matched",
+   "row": "票17 只看日期",
+   "declared": "step",
+   "feedback": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "verdict": {
+    "upheld": [
+     "2025-01-30"
+    ]
+   },
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [
+      "2025-01-30"
+     ],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "用户答过还算的日子只要当前在买就算,只比日期,不论哪种反馈、不论是不是机器认得出的同一次形状"
+  },
+  {
+   "name": "票17:point 没有同一次形状,范围外在买不算 unjudged",
+   "row": "票17 一天一段只按范围",
+   "declared": "step",
+   "feedback": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": []
+    }
+   },
+   "why": "一天、一段的反馈(没存形状起止)只按范围判:范围外的买点不进 unjudged,也不进第三态"
   }
  ],
  "families": [

@@ -47,11 +47,17 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
         - {where: plateau.no_chase, from: [f-pc-1], state: unmeasured}   # state 是自由文字
       tags:                     # 还红着或 lost 的反馈的原因标签
         f-pc-1: for_tuning
+      verdicts:                 # 用户对反馈逐天说的「还算」「不算」(只记用户的话)
+        f-pc-92: {upheld: [2025-05-08, 2025-05-09], cleared: []}
 
-- 三个子键都可省;snapshot 写了就必须有 seen({机器名: 非负整数})和 samples(编号数组);conditions 每项恰好
+- 四个子键都可省;snapshot 写了就必须有 seen({机器名: 非负整数})和 samples(编号数组);conditions 每项恰好
   where(非空字符串)、from(编号数组)、state(字符串)三个键;tags 是 {反馈编号: 标签},标签取 SESSION_TAGS
   之一:unhandled 还没处理 / for_tuning 留给调参 / not_worth 量过不值得加 / hindsight 当天看不出(事后才看得出) /
   accepted 用户说过接受 / redefined 定义改过(挂了它的反馈不再算朱红,见 path2_web/annotation/match.py 的 is_red);
+- verdicts 是 {反馈编号: {upheld: [日期], cleared: [日期]}}:用户对这条反馈逐天下的判断,upheld 是「还算」(这天 app
+  在买就还算这条的错),cleared 是「不算」(这天不计)。两个键都可省(省了当空);日期写 YYYY-MM-DD,加不加引号都行
+  (不加引号被 YAML 读成日期,带出时转成字符串);同一天不能既 upheld 又 cleared。它只决定反馈的颜色(判法见
+  path2_web/annotation/match.py 的 feedback_check),不进 app 的条件;
 - 形状问题只记进 session_problem(一句英文),不进 problem:会话段写坏了不影响 compare 用这个 mapping;
   这时 session 为 None。没写会话段时 session、session_problem 都是 None;
 - 反馈编号、样本编号在不在标注里由前端核对(后端不读标注);where 不对着 dag 查(推出的条件可能还没写进 app)。
@@ -84,7 +90,11 @@ MAPPING_FILE = "mapping.yaml"
 # 定义改过。TAG_REDEFINED 由反馈的朱红判法读(path2_web/annotation/match.py 的 is_red),只在这里写一处。
 TAG_REDEFINED = "redefined"
 SESSION_TAGS = ("unhandled", "for_tuning", "not_worth", "hindsight", "accepted", TAG_REDEFINED)
-_SESSION_KEYS = {"snapshot", "conditions", "tags"}
+# 会话段 verdicts 每条反馈下的两个键:用户说「还算」/「不算」的日子。反馈的判法(path2_web/annotation/match.py)读它们。
+VERDICT_UPHELD = "upheld"
+VERDICT_CLEARED = "cleared"
+_VERDICT_KEYS = {VERDICT_UPHELD, VERDICT_CLEARED}
+_SESSION_KEYS = {"snapshot", "conditions", "tags", "verdicts"}
 _SNAPSHOT_KEYS = {"seen", "samples", "at"}
 _CONDITION_KEYS = {"where", "from", "state"}
 
@@ -141,10 +151,38 @@ def _str_list(v) -> bool:
     return isinstance(v, list) and all(isinstance(x, str) and x for x in v)
 
 
+def _day(v) -> str | None:
+    """verdicts 里的一天:YAML 读出的日期(不含时刻),或真实日期的 YYYY-MM-DD 字符串 → 字符串;别的为 None。"""
+    if isinstance(v, dt.date) and not isinstance(v, dt.datetime):
+        return v.isoformat()
+    if isinstance(v, str) and len(v) == 10:
+        try:
+            return dt.date.fromisoformat(v).isoformat()
+        except ValueError:
+            return None
+    return None
+
+
+def _verdicts_problem(verdicts) -> str | None:
+    """会话段 verdicts 的形状问题(一句英文);形状对时返回 None。规则见模块说明「会话段」。"""
+    if not isinstance(verdicts, dict) or not all(isinstance(k, str) and k for k in verdicts):
+        return "session.verdicts must map feedback ids to {upheld, cleared}"
+    for fid, v in verdicts.items():
+        if not isinstance(v, dict) or not set(v) <= _VERDICT_KEYS:
+            return f"session.verdicts.{fid} must be a mapping with keys upheld / cleared"
+        for key, days in v.items():
+            if not isinstance(days, list) or any(_day(d) is None for d in days):
+                return f"session.verdicts.{fid}.{key} must be a list of dates (YYYY-MM-DD)"
+        both = sorted({_day(d) for d in v.get(VERDICT_UPHELD) or []} & {_day(d) for d in v.get(VERDICT_CLEARED) or []})
+        if both:
+            return f"session.verdicts.{fid} has days both upheld and cleared: {', '.join(both)}"
+    return None
+
+
 def _session_problem(session) -> str | None:
     """会话段的形状问题(一句英文);形状对时返回 None。规则见模块说明「会话段」。"""
     if not isinstance(session, dict) or not set(session) <= _SESSION_KEYS:
-        return "session must be a mapping with keys snapshot / conditions / tags"
+        return "session must be a mapping with keys snapshot / conditions / tags / verdicts"
     snap = session.get("snapshot")
     if snap is not None:
         if not isinstance(snap, dict) or not {"seen", "samples"} <= set(snap) <= _SNAPSHOT_KEYS:
@@ -170,6 +208,9 @@ def _session_problem(session) -> str | None:
         bad = sorted({str(v) for v in tags.values() if v not in SESSION_TAGS})
         if bad:
             return f"session.tags has unknown tags: {', '.join(bad)}"
+    verdicts = session.get("verdicts")
+    if verdicts is not None:
+        return _verdicts_problem(verdicts)
     return None
 
 
@@ -197,6 +238,9 @@ def _read_one(app: str, mod) -> dict | None:
             at = (session.get("snapshot") or {}).get("at")
             if isinstance(at, dt.date):   # 不加引号的 at: 2026-11-10 被 YAML 读成日期,转回字符串带出
                 session = {**session, "snapshot": {**session["snapshot"], "at": at.isoformat()}}
+            if session.get("verdicts") is not None:   # 不加引号的日期同样转回字符串,和买点日比得上
+                session = {**session, "verdicts": {fid: {k: [_day(d) for d in days] for k, days in v.items()}
+                                                   for fid, v in session["verdicts"].items()}}
             out["session"] = session
     spec = _spec(mod)
     out["reference"], ref_problem = _reference(app, raw, spec)

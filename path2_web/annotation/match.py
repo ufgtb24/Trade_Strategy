@@ -6,15 +6,20 @@
 界面(`path2_web_ui/src/annotate/compareRead.ts` 的 matchOf、pairOn)读的是标注路由带出的同一组值
 (GET /annotations 的 match)。
 
-反馈状态(feedback_status、is_red):唯一实现在这里。后端的反馈状态接口与会话的改版报告都调它,界面只照接口给的
-状态与朱红与否画、排,不另写一套判法。页面上只显示 matched / unmatched 两种(shown_status 把 lost 并进
-unmatched),原因标签挂不挂由 shown_tag 判;三态只留给会话。一条反馈收进来的 hit(feedback_hits)和记号变朱红
-同一口径;前端选中一条反馈时牵出的 hit(path2_web_ui/src/annotate/feedback.ts 的 feedbackHits)照它写,两边逐例
-通过同一份例子文件 `tests/path2_web/fixtures/reference_examples.json`。
+反馈状态(feedback_check / feedback_status、is_red):唯一实现在这里。后端的反馈状态接口与会话的改版报告都调它,
+界面只照接口给的状态、朱红与否、按天拆开的日子画、排、写悬停,不另写一套判法。页面上显示 matched / unjudged /
+unmatched 三种(shown_status 把 lost 并进 unmatched),原因标签挂不挂由 shown_tag 判;lost 只留给会话。一条反馈
+收进来的 hit(feedback_hits)和记号的颜色同一口径:让它朱红或 unjudged 的那些 hit;前端选中一条反馈时牵出的 hit
+(path2_web_ui/src/annotate/feedback.ts 的 feedbackHits)照它写,两边逐例通过同一份例子文件
+`tests/path2_web/fixtures/reference_examples.json`。
 
 整族反馈按基准 node 认「同一次形状」(spec 6.13「状态判法」;词条见 path2/GLOSSARY.md 的 reference node):
 反馈记录的 reference = {node, spans} 是写反馈时这一族各 hit 的基准 event 起止;当前 app 的基准 event 与其中一段
 共用至少一根 K 线,就是同一次形状。日期都是交易日,两段日期有交集即共用 K 线。只比日期,不认是哪种走势。
+
+用户的逐天判断(verdict,mapping 会话段 verdicts 里这条反馈的那一项,格式见 path2_web/mapping.py 的模块说明):
+upheld 的日子是用户说「还算」(这天 app 在买就还算这条的错),cleared 是「不算」(这天不计)。判法只比日期、
+减掉记录里的日子,不认是哪种走势;判断只从会话账本来,这里不替用户判。
 
 样本 match(sample_match):有两份实现——前端 compareRead.ts 的 matchOf(画图用)和这里(给会话的改版报告用),
 两份逐例通过同一份例子文件 `tests/path2_web/fixtures/match_examples.json`,答案只写在那份文件里。
@@ -27,9 +32,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Mapping, Optional, Sequence
 
-# 会话账本里「定义改过」的原因标签:挂了它的 matched 反馈不再算朱红(spec 6.14)。标签取值只在
-# path2_web/mapping.py(mapping 会话段的格式)写一处,这里引用同一个常量。
-from path2_web.mapping import TAG_REDEFINED
+# 会话账本里「定义改过」的原因标签:挂了它的 matched 反馈不再算朱红(spec 6.14);逐天判断的两个键。取值只在
+# path2_web/mapping.py(mapping 会话段的格式)写一处,这里引用同一组常量。
+from path2_web.mapping import TAG_REDEFINED, VERDICT_CLEARED, VERDICT_UPHELD
 
 if TYPE_CHECKING:
     from path2_web.app_run import AppBuys
@@ -65,60 +70,90 @@ def same_shape_hits(fb: Mapping, buys: "AppBuys") -> list[int]:
             if h.buy_days and any(_overlaps(a, b) for a in h.spans for b in spans)]
 
 
-def feedback_hits(fb: Mapping, buys: "AppBuys") -> list[int]:
-    """一条反馈收进来的 hit(buys.hits 里的下标,即 res.hits 的先后;选中这条反馈时它牵出的 hit):
-    买点日落在 [start, end] 里的 hit,不论哪一族;整族反馈另加同一次形状上还在买的 hit(same_shape_hits)。
-    旧 round 文件读出的 buys 没有 hits,结果为空。"""
+def _verdict_days(verdict: Optional[Mapping]) -> tuple[set, set]:
+    """这条反馈的逐天判断:(用户说「还算」的日子, 说「不算」的日子)。没有记录为两个空集。"""
+    v = verdict or {}
+    return set(v.get(VERDICT_UPHELD) or ()), set(v.get(VERDICT_CLEARED) or ())
+
+
+def feedback_hits(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> list[int]:
+    """一条反馈收进来的 hit(buys.hits 里的下标,即 res.hits 的先后;选中这条反馈时它牵出的 hit):让它朱红或
+    unjudged 的那些 hit,即有一个买点日落在 feedback_check 拆出的 in_range / upheld / unjudged 里的 hit——
+    买点日在 [start, end] 里且用户没说「不算」;或买点日是用户说「还算」的(不论哪一族);或它在同一次形状上
+    (same_shape_hits)、这天用户没说「不算」。逐天判断见 feedback_check。旧 round 文件读出的 buys 没有 hits,结果为空。"""
     start, end = fb["start"], fb["end"]
+    upheld, cleared = _verdict_days(verdict)
     shape = set(same_shape_hits(fb, buys))
-    return [i for i, h in enumerate(buys.hits) if i in shape or any(start <= d <= end for d in h.buy_days)]
+
+    def counted(i: int, d: str) -> bool:
+        return d not in cleared and (d in upheld or i in shape or start <= d <= end)
+    return [i for i, h in enumerate(buys.hits) if any(counted(i, d) for d in h.buy_days)]
 
 
-def feedback_status(fb: Mapping, buys: "AppBuys") -> str:
-    """一条反馈在当前 app 下的状态:'matched'(app 仍在买,朱红)/ 'unmatched'(常色)/ 'lost'(第三态)。
+def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> tuple[str, dict]:
+    """一条反馈在当前 app 下的状态,连同按天拆开的买点日。
 
     参数:fb 是重放出的反馈记录(用到 target、start、end,family 另用 reference);buys 是这只股票上
-    当前 app 的买点(path2_web/app_run.py 的 AppBuys,带着取它时 mapping 声明的基准 node)。
+    当前 app 的买点(path2_web/app_run.py 的 AppBuys,带着取它时 mapping 声明的基准 node);verdict 是用户对这条
+    反馈的逐天判断(mapping 会话段 verdicts[反馈编号],{upheld: [日期], cleared: [日期]};没有记录传 None)。
 
-    - point / range:[start, end] 内有买点日 → matched,否则 unmatched;
-    - family(逐个 hit 判,不按族合并起止):
-      1. [start, end] 内有买点日 → matched(不看基准);
-      2. 认不了存下的起止(没存 reference、或存的基准 node 不是 mapping 现在声明的)→ lost;
-      3. 有 hit 的基准 event 与存下的某一段共用 K 线、而且这个 hit 在买(买点日不论在哪)→ matched;
-      4. 存下的至少一段,当前 app 有与它共用 K 线的基准 event(不论档位、不论在不在 hit 里)→ unmatched;
-      5. 其余(每一段都没有共用 K 线的基准 event)→ lost。
-      lost = 基准 node 对不上:可能真改好了,也可能同一次形状挪远了还在买,由会话在改版报告里逐条交代;
-      不退回按 family_start 对。
-    target 不认得 → ValueError。
+    返回 (状态, 日子)。日子是当前 app 在买的日子,按用途拆成四组(各自升序、互不重叠):
+    - in_range:[start, end] 里在买、用户没说「不算」的;
+    - upheld:范围外在买、用户说「还算」的(不论是不是同一次形状:用户答过还算的,只要当前在买就算);
+    - unjudged:同一次形状上(same_shape_hits,只有整族反馈有)范围外在买、用户还没评过的;
+    - cleared:本该计进上面几组、但用户说「不算」的(只给悬停写来由,不计;同一天两样都记了时「不算」优先,
+      mapping 的形状检查本来就不让这样记)。
+
+    状态('matched' 朱红 / 'unjudged' 还没评 / 'unmatched' 常色 / 'lost' 第三态),几档同时有时取最重的:
+    1. in_range 或 upheld 有日子 → matched;
+    2. unjudged 有日子 → unjudged;
+    3. point / range → unmatched(一天、一段的反馈只按范围判,不进第三态);
+    4. family:认不了存下的起止(没存 reference、或存的基准 node 不是 mapping 现在声明的)→ lost;存下的至少一段,
+       当前 app 有与它共用 K 线的基准 event(不论档位、不论在不在 hit 里)→ unmatched;其余 → lost。
+       lost = 基准 node 对不上:可能真改好了,也可能同一次形状挪远了还在买,由会话在改版报告里逐条交代;
+       不退回按 family_start 对。同一次形状上在买的日子全被用户说了「不算」时,形状还认得出,记 unmatched。
+    每个 hit 单独判,不按族合并起止。target 不认得 → ValueError。
     """
     target = fb["target"]
     if target not in FEEDBACK_TARGETS:
         raise ValueError(f"反馈 target 不认得: {target!r}")
     start, end = fb["start"], fb["end"]
-    if any(start <= d <= end for d in buys.buy_days):
-        return "matched"
+    upheld, cleared = _verdict_days(verdict)
+    in_range = {d for d in buys.buy_days if start <= d <= end}
+    said = {d for d in buys.buy_days if d in upheld} - in_range
+    shape = {d for i in same_shape_hits(fb, buys) for d in buys.hits[i].buy_days} - in_range
+    days = {"in_range": sorted(in_range - cleared),
+            "upheld": sorted(said - cleared),
+            "unjudged": sorted(shape - upheld - cleared),
+            "cleared": sorted((in_range | said | shape) & cleared)}
+    if days["in_range"] or days["upheld"]:
+        return "matched", days
+    if days["unjudged"]:
+        return "unjudged", days
     if target != "family":
-        return "unmatched"
+        return "unmatched", days
     spans = _stored_spans(fb, buys)
-    if not spans:
-        return "lost"
-    if same_shape_hits(fb, buys):
-        return "matched"
-    if any(_overlaps(a, b) for a in buys.ref_spans for b in spans):
-        return "unmatched"
-    return "lost"
+    if spans and any(_overlaps(a, b) for a in buys.ref_spans for b in spans):
+        return "unmatched", days
+    return "lost", days
+
+
+def feedback_status(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> str:
+    """一条反馈在当前 app 下的状态(feedback_check 的状态那一半):'matched' / 'unjudged' / 'unmatched' / 'lost'。"""
+    return feedback_check(fb, buys, verdict)[0]
 
 
 def shown_status(status: Optional[str]) -> Optional[str]:
-    """页面上显示的反馈状态:只有 matched(app 还在这里买)/ unmatched(不买了)/ None(读不到行情)。
-    lost 并进 unmatched:「基准 node 对不上」要懂机制才看得懂,对用户来说就是不买了;它是真改好了还是认法变了,
-    由会话在改版报告里逐条交代。会话这边(改版报告、摘要)照旧用 feedback_status 的三态。"""
+    """页面上显示的反馈状态:matched(app 还在买用户说不该买的日子)/ unjudged(同一次形状上还在买用户没评过的
+    日子)/ unmatched(不买了)/ None(读不到行情)。lost 并进 unmatched:「基准 node 对不上」要懂机制才看得懂,
+    对用户来说就是不买了;它是真改好了还是认法变了,由会话在改版报告里逐条交代。会话这边(改版报告、摘要)
+    照旧用 feedback_status 的四个值。"""
     return "unmatched" if status == "lost" else status
 
 
 def shown_tag(status: Optional[str], tag: Optional[str]) -> Optional[str]:
-    """页面上这条反馈挂不挂会话写的原因标签:状态是 matched 或 lost 才挂(status 是 feedback_status 的三态,
-    不是 shown_status 的结果)。lost 而会话挂了标签的,是「认法变了、原来的毛病还在」:页面上显示成 unmatched
+    """页面上这条反馈挂不挂会话写的原因标签:状态是 matched 或 lost 才挂(status 是 feedback_status 的值,
+    不是 shown_status 的结果;unjudged 不挂:它等的是用户的判断,不是会话的原因)。lost 而会话挂了标签的,是「认法变了、原来的毛病还在」:页面上显示成 unmatched
     加原因标签,看得出还没改好。挂不挂只在这里判一次,页面三处(面板、侧栏、图上记号的悬停)照着写。"""
     return tag if status in ("matched", "lost") else None
 
