@@ -80,6 +80,11 @@ _Avoid_: 不是 —— 分不出是 `off_pattern` 还是 `neg`。
 用户在图上对 app 已经买了的地方挑刺：选一个买点、一族（hits 行里起点相同、并成一串的那些 hit）或拖一段日期，写一句 note 说这里买有什么不对（必写），可以再点出问题落在哪几个 node 上（可多选；一个都不点，表示不在某一个 node 上或说不清）。只从股票本身说问题：是 app 认得比定义松，还是定义里缺这一条，由会话对照用户的定义判断，用户不用分。只挑刺，不评 `pos`；漏检照旧放正样本。和盲看作答共用一种记录，来源记 `picked`；作答时看得见后续走势，所以不进任何比例，只给会话当线索、给每次改版当核对：反馈的那段日期里 app 还有买点，就显示朱红；同一次形状（按基准 node 认）上用户没标的日子还在买，按用户逐天说的定：还算的朱红，还没评的浅黄「还没评」，不算的不计；都没有就是浅蓝「改好了」。没反馈的买点不是认可，只是还没评。一条 feedback 是一处（某只股票的一段日期）；几处 feedback 可以指向同一个 issue。
 _Avoid_: review —— 已是复核的名字；pos 反馈 —— 反馈没有 `pos`，该买的日子放正样本；neg 反馈、off_pattern 反馈 —— 反馈不分这两种，它们是盲看作答的取值。
 
+**基准 event 起止 / 基准 event 的起止**：
+= the start and end dates of the reference node's events that a feedback stores when it is written; one span per distinct event among the hits buying in its range.
+写反馈时，页面把当天、那段日期或那一族里在买的各个 hit 的基准 node 的 event 从哪天到哪天，去重后连同基准 node 的名字一起存进这条反馈；每个不同的起止存一段，范围跨了几次形状就几段都存。起点相同、终点差几天的两段也分开存，说的仍是同一次（new_step 里就是同一次阶跃）。用途只有一个：下一版认「同一次形状」——新一版有 hit 的基准 node 的 event 和存下的任一段共用至少一根 K 线，就算同一次（见 `path2/GLOSSARY.md` 的 reference node / 基准 node）。存下后不按当前版重算，改 note、node、issue 都原样保留；只有在页面上拖边改起止时，按当时那一版重取。新建的反馈三种都必带；早先写的没带也照样能改、能存，其中整族的算基准 node 对不上，一天、一段的只按日期范围判。只影响反馈的颜色和改版报告，不进 app 的条件、门槛，也不当正样本。
+_Avoid_: 形状起止 —— 「形状」没有定义，会读成整个 hit 从头到买点的起止，实际只存基准 node 那一段（new_step 里是阶跃）。
+
 **issue / 问题**：
 = the note and nodes that one or more feedback share.
 用户对 app 挑出的一个毛病：一句 note，加上点出的 node（可以没有）。可以标在好几处（不同股票、不同日期范围），各处是各自的 feedback，共享同一份内容。改内容时，各处一起改（把同一个 issue 说得更准），或只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按 issue 分组，组头写标了几处、其中几处 app 还在买；会话每轮按 issue 给处理建议。只标了一处的也是一个 issue。
