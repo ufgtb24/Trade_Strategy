@@ -174,8 +174,12 @@ export interface MappingSession {
 export interface FeedbackVerdict { upheld?: string[]; cleared?: string[] }
 /** 一条反馈当前在买的日子按用途拆开(后端 path2_web/annotation/match.py 的 feedback_check;各组升序、互不重叠):
  *  in_range 范围里在买、用户没说「不算」的;upheld 范围外在买、用户说「还算」的;unjudged 同一次形状上范围外在买、
- *  用户还没评过的;cleared 本该计进前几组、但用户说「不算」的(只给悬停写来由)。 */
-export interface FeedbackDays { in_range: string[]; upheld: string[]; unjudged: string[]; cleared: string[] }
+ *  用户还没评过的;cleared 本该计进前几组、但用户说「不算」的(只给悬停写来由);pos_sample 同一次形状上范围外在买、
+ *  用户还没评过、正好是他在这只股票上放了正样本的那天(当他已判「不算」,不计,只给悬停写来由;键名同后端
+ *  match.POS_SAMPLE)。 */
+export interface FeedbackDays {
+  in_range: string[]; upheld: string[]; unjudged: string[]; cleared: string[]; pos_sample: string[]
+}
 /** 反馈在当前 app 下的状态(GET /feedback/status 的一条):status 是 matched(还在买用户说不该买的日子)/
  *  unjudged(同一次形状上还在买用户没评过的日子)/ unmatched(不买了),读不到行情时为 null,原因在 reason;
  *  tag 是会话段里这条的原因标签(没有为 null);red 是画不画朱红(后端判一次,前端照着画、照着排);days 是按天

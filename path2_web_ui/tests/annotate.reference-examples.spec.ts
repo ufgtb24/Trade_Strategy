@@ -1,6 +1,6 @@
-// 三种反馈按基准 node 认「同一次形状」、按用户的逐天判断(还算 / 不算)定颜色:前端 annotate/feedback.ts 的
-// feedbackHits(选中一条反馈时牵出的 hit,连同逐天判断)、referenceSpans(新建整族反馈时存下的基准 event 起止)与
-// referenceSpansIn(新建一天、一段的反馈和拖边改起止时存下的)
+// 三种反馈按基准 node 认「同一次形状」、按用户的逐天判断(还算 / 不算)和正样本日(按不算算)定颜色:前端
+// annotate/feedback.ts 的 feedbackHits(选中一条反馈时牵出的 hit,连同逐天判断与正样本日)、referenceSpans
+// (新建整族反馈时存下的基准 event 起止)与 referenceSpansIn(新建一天、一段的反馈和拖边改起止时存下的)
 // 逐例通过与后端 path2_web/annotation/match.py(feedback_hits)、path2_web/app_run.py(app_buys)共用的例子文件
 // (唯一的事实来源,不另抄答案;后端那一半见 tests/path2_web/test_annotation_match.py)。状态只由后端判,前端不判,
 // 这里只比收进来的 hit 与存下的起止;收进来的 hit 就是让它朱红或 unjudged 的那些,所以状态是 unmatched / lost 的
@@ -20,7 +20,8 @@ const hits = doc.analysis.hits as HitDict[]
 describe('reference_examples.json:一条反馈收进来的 hit', () => {
   for (const c of doc.cases as any[]) {
     it(`${c.name}`, () => {
-      const got = feedbackHits(hits, events, doc.end_node, days, c.feedback, c.declared, c.verdict ?? null)
+      const got = feedbackHits(hits, events, doc.end_node, days, c.feedback, c.declared, c.verdict ?? null,
+                               c.pos_days ?? [])
         .map(h => h.hit_id)
       expect(got, c.why).toEqual(c.expect.hits)
       expect(got.length > 0, c.why).toBe(c.expect.status === 'matched' || c.expect.status === 'unjudged')

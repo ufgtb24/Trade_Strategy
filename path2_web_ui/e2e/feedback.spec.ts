@@ -124,6 +124,10 @@ const annOf = (page: Page, k: string) => page.evaluate(key => (window as any).__
 const fbOf = (page: Page, k: string) => page.evaluate(key => JSON.parse(JSON.stringify((window as any).__e2e.fb()[key] ?? null)), k)
 const runSymbol = (page: Page) => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null)
 const feedbackOf = (st: any, symbol = SYMBOL): any[] => st.charts.find((c: any) => c.symbol === symbol)?.feedback ?? []
+/** 这张图上当前 pattern 的用户正样本日(选中反馈时牵出的 hit 按「不算」扣掉它们,后端那一头要带同一批)。 */
+const posDaysOf = (st: any, symbol = SYMBOL): string[] =>
+  (st.charts.find((c: any) => c.symbol === symbol)?.samples ?? [])
+    .filter((s: any) => s.pattern === PATTERN && s.judgment === 'pos').map((s: any) => s.date)
 const panel = (page: Page) => page.getByTestId('feedback-panel')
 /** 侧栏里某条反馈所在的那一组(一个 issue:组头写点出的 node 与理由,下面每处一行)。 */
 const groupOf = (page: Page, id: string) => page.locator('[data-testid="feedback-group"]',
@@ -353,12 +357,13 @@ async function shot(page: Page, testInfo: TestInfo, name: string, around?: Locat
 // ───────────────────────── 后端那一头的基准 event ─────────────────────────
 
 /** 后端对同一批 hit 取出的:族起点为 familyStart 的那一族的基准 event 起止、买点日落在反馈 fb 的 [start, end] 里的
- *  那些 hit 的基准 event 起止,与反馈 fb 收进来的 hit(e2e/referenceOf.py,训练段副本上真跑 app)。 */
-function backendReference(familyStart: string, fb: Record<string, unknown>):
+ *  那些 hit 的基准 event 起止,与反馈 fb 收进来的 hit(e2e/referenceOf.py,训练段副本上真跑 app)。posDays 是这张图
+ *  上当前 pattern 的用户正样本日(收进来的 hit 按「不算」扣掉,同页面的 feedbackHits)。 */
+function backendReference(familyStart: string, fb: Record<string, unknown>, posDays: string[] = []):
     { family_spans: string[][]; range_spans: string[][]; feedback_hits: string[] } {
   const py = process.env.PATH2_E2E_PYTHON ? [process.env.PATH2_E2E_PYTHON] : ['uv', 'run', 'python']
   const out = execFileSync(py[0], [...py.slice(1), join(HERE, 'referenceOf.py'), APP, SYMBOL, 'step', familyStart,
-                                   JSON.stringify(fb)], { cwd: REPO, encoding: 'utf8' })
+                                   JSON.stringify(fb), 'null', JSON.stringify(posDays)], { cwd: REPO, encoding: 'utf8' })
   return JSON.parse(out.trim().split('\n').at(-1)!)
 }
 
@@ -874,8 +879,9 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     // 写入这一头:存进标注的基准 event 起止 = 后端从同一族 hit 取出的(逐段相同);选中它时页面牵出的 hit 与后端
     // 判法收进来的是同一批(含与存下的阶跃共用 K 线、在范围外买的 hit);别的几条也一样
     expect(fam[0].reference).toEqual({ node: 'step', spans: gRef.family_spans })
-    for (const f of feedbackOf(await annState(page)).filter(x => x.source === 'picked')) {
-      const back = backendReference(dates[G.start], f)
+    const st = await annState(page)
+    for (const f of feedbackOf(st).filter(x => x.source === 'picked')) {
+      const back = backendReference(dates[G.start], f, posDaysOf(st))
       expect(await pageFeedbackHits(page, f.id), `${f.id} 收进来的 hit`).toEqual(back.feedback_hits)
     }
     expect(await pageFeedbackHits(page, LOST)).toEqual([])

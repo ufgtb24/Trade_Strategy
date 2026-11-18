@@ -1,0 +1,1160 @@
+"""会话账本的写入(path2_web/annotation/ledger.py)、一条命令的定格、抽看回答的写入。
+
+只用合成数据:mapping 写在临时目录(样子照现有账本:长 state、流式映射、折行的快照、嵌套的「」),定格用
+test_annotation_revision 的假 app 与临时标注,不读真实标注、不读行情。
+
+钉住的要求:
+- 每种操作写出的文本(快照、新加条件行、接着写、换开头词、标签、逐天判断、各种固定句),只有被碰的那一小块变了;
+- 第一次在现有样子的账本上写,旧行逐字不动;
+- 会话段不在末尾、写法认不出时拒写;非法开头词、非法标签、半角双引号、同一天两边都记、from 写成 issue 名,都拒写,
+  原文件逐字不变;
+- redefined 找不到用户同意的记录就拒写,账本里或本轮 .plan.md 里有就放行;
+- 写后校验不过(写坏、写错值、碰了别处)不落盘、不留临时文件;
+- mapping 原有的问题(如 features 指向不存在的 node)不拦写入,写入不能让它变;
+- 固定句写进去后认得出(decisions),旧行里写法对得上的也认得出;
+- 定格命令:存原样、写快照、核对;还没有 app 只定格;核对不过用原样恢复;从 round 文件补写快照;
+- 抽看回答只改那一个买点;命令行外壳拒写时以 1 退出、打印原因;
+- 改版报告把 from_choice、by_session 的行算作在 app 里的条件,noted 不算。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import difflib
+import importlib.util
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+import path2_apps.bo_only.dag_spec as bo_only
+from path2_web import mapping as mapping_mod
+from path2_web.annotation import ledger as L
+from path2_web.annotation import plan_marks
+from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
+    D, _buys, _fb, _fb_all_parts, _ref, _report, _sample, _save, _start, env)
+
+ROW1 = ('    - {where: bo.no_chase, from: [f-pc-1], state: "pending 2026-11-16 两轮之间用户定：「「上方有前高」针对的是阶跃」'
+        '「我的本意是：不是近期最强势的走势」；图：AAA 2025-03-11；待下一轮实施"}')
+ROW2 = '    - {where: bo.calm, from: [s-pc-2], state: "from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘"}'
+ROW3 = ('    - {where: bo.today, from: [f-pc-2, f-pc-4], state: "declined 2026-11-17 两轮之间用户说：「这两天「不算」放量不够」'
+        '「后面能盖过前面」；AAA 2025-05-08、AAA 2025-05-09 记不算"}')
+BASE = f"""# compare 用的 mapping(合成)
+pattern: p
+reference: bo    # 基准 node
+features:
+  w-pc-1: bo
+notes:
+  bo: 放量突破
+session:
+  snapshot:
+    seen: {{pc: 12}}
+    samples: [s-pc-1, s-pc-2, s-pc-3, s-pc-4, s-pc-5, s-pc-6, s-pc-7, s-pc-8, s-pc-9, s-pc-10,
+      s-pc-11, s-pc-12]
+    at: '2026-11-16'
+  conditions:
+{ROW1}
+{ROW2}
+{ROW3}
+  # 原因标签
+  tags:
+    f-pc-1: unhandled
+    f-pc-3: unhandled
+  verdicts:
+    f-pc-2: {{upheld: [], cleared: [2025-05-08, 2025-05-09]}}
+"""
+
+
+@pytest.fixture
+def mp(tmp_path):
+    """临时目录里一份 BASE 样子的 mapping 文件。"""
+    p = tmp_path / "mapping.yaml"
+    p.write_text(BASE, encoding="utf-8")
+    return p
+
+
+def _lines():
+    return BASE.split("\n")
+
+
+def _with(replace: dict = None, insert: dict = None, delete=()) -> str:
+    """BASE 换掉 / 插进 / 删掉几行之后的文本:replace {原行: 新行},insert {在这一行之前: [新行]},delete [原行]。"""
+    out = []
+    for l in _lines():
+        out += (insert or {}).get(l, [])
+        if l in delete:
+            continue
+        out.append((replace or {}).get(l, l))
+    return "\n".join(out)
+
+
+def _read(p) -> str:
+    return Path(p).read_text(encoding="utf-8")
+
+
+def _session(p) -> dict:
+    return yaml.safe_load(_read(p))["session"]
+
+
+def _changed(before: str, after: str) -> list:
+    """原文件里被改动的行号(从 1 起;插入记在插入点)。"""
+    out = []
+    for tag, i1, i2, _j1, _j2 in difflib.SequenceMatcher(None, before.split("\n"), after.split("\n")).get_opcodes():
+        if tag != "equal":
+            out += list(range(i1 + 1, max(i2, i1 + 1) + 1)) if tag != "insert" else [i1 + 1]
+    return out
+
+
+def _no_tmp_left(p: Path):
+    assert sorted(x.name for x in p.parent.iterdir() if x.name.endswith(".tmp")) == []
+
+
+# ───────────────────────── 每种操作写出的文本 ─────────────────────────
+
+def test_snapshot_replaces_only_the_snapshot_block(mp):
+    msg = L.write_snapshot(mp, {"seen": {"pc": 20, "upc": 3}, "samples": ["s-pc-1", "s-pc-30"], "at": "2026-11-18"})
+    assert "snapshot" in msg
+    lines = _lines()
+    s = lines.index("  snapshot:")
+    expected = lines[:s + 1] + ["    seen: {pc: 20, upc: 3}", "    samples: [s-pc-1, s-pc-30]", "    at: '2026-11-18'"] \
+        + lines[s + 5:]
+    assert _read(mp) == "\n".join(expected)
+    assert L.write_snapshot(mp, {"seen": {"pc": 20, "upc": 3}, "samples": ["s-pc-1", "s-pc-30"],
+                                 "at": "2026-11-18"}) == "快照已经是这一份,没写"
+
+
+def test_snapshot_added_where_missing(tmp_path):
+    """会话段里没有快照:插在会话段开头;没有会话段:连 session: 加在文件末尾(末尾缺换行就补上)。"""
+    p = tmp_path / "m.yaml"
+    p.write_text(BASE.replace("\n".join(_lines()[8:13]) + "\n", ""), encoding="utf-8")
+    assert "snapshot" not in _session(p)
+    L.write_snapshot(p, {"seen": {"pc": 1}, "samples": []})
+    assert _read(p) == BASE.replace("\n".join(_lines()[9:13]) + "\n", "    seen: {pc: 1}\n    samples: []\n")
+
+    head = "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}"
+    p.write_text(head, encoding="utf-8")         # 末尾没有换行
+    L.write_snapshot(p, {"seen": {"pc": 2}, "samples": ["s-pc-1"], "at": "2026-11-18"})
+    assert _read(p) == head + "\nsession:\n  snapshot:\n    seen: {pc: 2}\n    samples: [s-pc-1]\n    at: '2026-11-18'\n"
+
+
+def test_add_condition_appends_one_canonical_row(mp):
+    L.add_condition(mp, "bo.new", ["f-pc-5", "s-pc-3"], "unmeasured", "用户同意新加：前一天放量长阴", date="2026-11-18")
+    row = '    - {where: bo.new, from: [f-pc-5, s-pc-3], state: "unmeasured 2026-11-18 用户同意新加：前一天放量长阴"}'
+    assert _read(mp) == _with(insert={"  # 原因标签": [row]})
+
+
+def test_append_keeps_where_and_from_bytes_and_can_change_head(mp):
+    L.append_condition(mp, "按新词表重标", where="bo.calm", head="from_choice", date="2026-11-18")
+    new = ROW2.replace('state: "from_definition', 'state: "from_choice')[:-2] + '；2026-11-18 按新词表重标"}'
+    assert _read(mp) == _with(replace={ROW2: new})
+    L.append_condition(mp, "第 3 轮实施", where="bo.no_chase", head="from_choice", date="2026-11-18")
+    assert _session(mp)["conditions"][0]["state"].startswith("from_choice 2026-11-16 两轮之间用户定：「「上方")
+    assert _session(mp)["conditions"][0]["state"].endswith("待下一轮实施；2026-11-18 第 3 轮实施")
+
+
+def test_append_rewrites_a_block_style_row_as_one_line(tmp_path):
+    """写成多行块状的那一行被接着写时重写成标准的一行;别的行不动。"""
+    p = tmp_path / "m.yaml"
+    multi = ["    - where: bo.calm", "      from: [s-pc-2]",
+             '      state: "from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘"']
+    p.write_text(BASE.replace(ROW2, "\n".join(multi)), encoding="utf-8")
+    L.append_condition(p, "补一句", where="bo.calm", date="2026-11-18")
+    assert _read(p) == _with(replace={ROW2: ROW2[:-2] + '；2026-11-18 补一句"}'})
+
+
+def test_tags_set_replace_add_remove(mp):
+    L.set_tag(mp, "f-pc-3", "hindsight")
+    L.set_tag(mp, "f-pc-9", "accepted")
+    assert _read(mp) == _with(replace={"    f-pc-3: unhandled": "    f-pc-3: hindsight"},
+                              insert={"  verdicts:": ["    f-pc-9: accepted"]})
+    assert L.set_tag(mp, "f-pc-9", "accepted") == "f-pc-9 已经挂着 accepted,没写"
+    L.remove_tag(mp, "f-pc-9")
+    L.remove_tag(mp, "f-pc-1")
+    assert _read(mp) == _with(replace={"    f-pc-3: unhandled": "    f-pc-3: hindsight"},
+                              delete=["    f-pc-1: unhandled"])
+    L.remove_tag(mp, "f-pc-3")                        # 最后一条:整块去掉
+    assert _read(mp) == _with(delete=["  tags:", "    f-pc-1: unhandled", "    f-pc-3: unhandled"])
+    assert "tags" not in _session(mp)
+    L.set_tag(mp, "f-pc-1", "unhandled")             # 再挂:按次序插回 verdicts 前面
+    assert _read(mp) == _with(delete=["    f-pc-3: unhandled"])
+
+
+def test_flow_style_block_is_rewritten_when_touched(tmp_path):
+    p = tmp_path / "m.yaml"
+    p.write_text(BASE.replace("  tags:\n    f-pc-1: unhandled\n    f-pc-3: unhandled\n", "  tags: {}\n"),
+                 encoding="utf-8")
+    L.set_tag(p, "f-pc-7", "for_tuning")
+    assert _read(p) == BASE.replace("  tags:\n    f-pc-1: unhandled\n    f-pc-3: unhandled\n",
+                                    "  tags:\n    f-pc-7: for_tuning\n")
+
+
+def test_verdict_record_and_move(mp):
+    L.record_verdict(mp, "f-pc-2", "不算", ["2025-05-12"])
+    L.record_verdict(mp, "f-pc-6", "还算", ["2025-01-03", "2025-01-02"])
+    assert _read(mp) == _with(
+        replace={"    f-pc-2: {upheld: [], cleared: [2025-05-08, 2025-05-09]}":
+                 "    f-pc-2: {upheld: [], cleared: [2025-05-08, 2025-05-09, 2025-05-12]}"}) \
+        + "    f-pc-6: {upheld: [2025-01-02, 2025-01-03], cleared: []}\n"
+    before = _read(mp)
+    with pytest.raises(L.LedgerError, match="已经记在「不算」那边"):
+        L.record_verdict(mp, "f-pc-2", "还算", ["2025-05-08"])
+    assert _read(mp) == before
+    L.record_verdict(mp, "f-pc-2", "还算", ["2025-05-08"], move=True)
+    assert _session(mp)["verdicts"]["f-pc-2"] == {"upheld": [dt.date(2025, 5, 8)],
+                                                  "cleared": [dt.date(2025, 5, 9), dt.date(2025, 5, 12)]}
+
+
+# ───────────────────────── 固定句 ─────────────────────────
+
+def test_outbound_and_cut_sentences_new_and_appended(mp):
+    L.record_outbound(mp, "setback", where="bo.calm", quote="跌回去站回来照样买", how="改成只读当天", date="2026-11-18")
+    assert _session(mp)["conditions"][1]["state"].endswith(
+        "；2026-11-18 出局核对：用户定为 setback，原话「跌回去站回来照样买」；改成只读当天")
+    L.record_outbound(mp, "invalidation", where="bo.max_wait", new=True, date="2026-11-18")
+    L.record_cut(mp, "change", "AAA 2025-01-07、BBB 2025-02-03", where="bo.cut", new=True, from_ids=["f-pc-5"],
+                 date="2026-11-18")
+    rows = _session(mp)["conditions"]
+    assert rows[3] == {"where": "bo.max_wait", "from": [],
+                       "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation"}
+    assert rows[4] == {"where": "bo.cut", "from": ["f-pc-5"],
+                       "state": "from_choice 2026-11-18 切法题：用户定为改切法；涉及 AAA 2025-01-07、BBB 2025-02-03"}
+    with pytest.raises(L.LedgerError, match="已经有 where=bo.calm"):
+        L.record_outbound(mp, "setback", where="bo.calm", new=True)
+    with pytest.raises(L.LedgerError, match="加 --new"):
+        L.record_outbound(mp, "setback", where="bo.typo")
+    assert [d.kind for d in L.decisions(rows[1]["state"])] == ["outbound", "outbound"]
+    d = L.decisions(rows[1]["state"])[1]
+    assert (d.date, d.value, d.quote) == ("2026-11-18", "setback", "跌回去站回来照样买")
+    assert [(d.kind, d.value, d.charts) for d in L.decisions(rows[4]["state"])] == \
+        [("cut", "change", "AAA 2025-01-07、BBB 2025-02-03")]
+
+
+def test_outbound_and_cut_switch_source_heads_to_from_choice(mp, tmp_path):
+    """接在已有行后面:原行开头词是来源词(from_definition、by_session)的自动换成 from_choice;是去向词的不换;
+    给了 head 照给的。新起一行照旧是 from_choice。"""
+    L.record_outbound(mp, "setback", where="bo.calm", date="2026-11-18")               # ROW2 原是 from_definition
+    assert L.head_of(_session(mp)["conditions"][1]["state"]) == "from_choice"
+    L.record_outbound(mp, "invalidation", where="bo.no_chase", date="2026-11-18")       # ROW1 原是 pending:不换
+    assert L.head_of(_session(mp)["conditions"][0]["state"]) == "pending"
+    L.record_outbound(mp, "invalidation", where="bo.today", head="noted", date="2026-11-18")   # 给了 head 照给的
+    assert L.head_of(_session(mp)["conditions"][2]["state"]) == "noted"
+    p = tmp_path / "m.yaml"
+    p.write_text(BASE.replace("state: \"from_definition 2026-11-16 出局核对", "state: \"by_session 2026-11-16 出局核对"),
+                 encoding="utf-8")
+    L.record_cut(p, "keep", "AAA 2025-01-07", where="bo.calm", date="2026-11-18")
+    state = _session(p)["conditions"][1]["state"]
+    assert L.head_of(state) == "from_choice" and state.endswith("；2026-11-18 切法题：用户定为现在的切法对；涉及 AAA 2025-01-07")
+    L.record_cut(p, "change", "AAA 2025-01-07", where="bo.no_chase", date="2026-11-18")   # pending 不换
+    assert L.head_of(_session(p)["conditions"][0]["state"]) == "pending"
+
+
+def test_setback_flag_only_from_its_switch(mp):
+    """「按 setback 理解」是固定标志:between、said 的 setback 开关生成,识别得出;自由文字里写它拒写;旧行里写在
+    别的话中间的不算。"""
+    L.record_between(mp, "这种冲高回落的以后别买", where="bo.spike", charts="AAA 2025-03-11", new=True,
+                     setback=True, date="2026-11-18")
+    state = _session(mp)["conditions"][-1]["state"]
+    assert state == "pending 2026-11-18 两轮之间用户定：「这种冲高回落的以后别买」；图：AAA 2025-03-11；按 setback 理解；待下一轮实施"
+    (d,) = L.decisions(state)
+    assert d.kind == "between" and d.setback
+    L.record_said(mp, "f-pc-1", "AAA", ["2025-05-12"], "不算", "以后这种别买", setback=True, date="2026-11-18")
+    said = [d for d in L.decisions(_session(mp)["conditions"][0]["state"]) if d.kind == "said"]
+    assert [d.setback for d in said] == [True]
+    assert [d.setback for d in L.decisions(ROW1)] == [False]
+    legacy = ('declined 2026-11-17 两轮之间用户说：「不算」；AAA 2025-05-08 记不算；放量不够没被明说成失败，按 setback 理解，'
+              '不为这两天加条件')
+    assert [d.setback for d in L.decisions(legacy)] == [False]
+    text = _read(mp)
+    with pytest.raises(L.LedgerError, match="固定句的开头「按 setback 理解」"):
+        L.record_between(mp, "以后别买", where="bo.spike2", new=True, extra="按 setback 理解")
+    with pytest.raises(L.LedgerError, match="按 setback 理解"):
+        L.add_condition(mp, "bo.x", [], "noted", "这句按 setback 理解")
+    assert _read(mp) == text
+
+
+def test_between_sentence_new_row_and_on_existing_row(mp):
+    L.record_between(mp, "以后「冲高回落」的先别买", where="bo.no_spike", charts="AAA 2025-03-11", new=True,
+                     from_ids=["f-pc-7"], setback=True, date="2026-11-18")
+    row = _session(mp)["conditions"][3]
+    assert row == {"where": "bo.no_spike", "from": ["f-pc-7"],
+                   "state": "pending 2026-11-18 两轮之间用户定：「以后「冲高回落」的先别买」；图：AAA 2025-03-11；"
+                            "按 setback 理解；待下一轮实施"}
+    L.record_between(mp, "改成看收盘", where="bo.calm", head="pending", date="2026-11-18")
+    assert _session(mp)["conditions"][1]["state"] == (
+        "pending 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘；"
+        "2026-11-18 两轮之间用户定：「改成看收盘」；待下一轮实施")
+    (d,) = L.decisions(row["state"])
+    assert (d.kind, d.date, d.quote, d.charts, d.setback) == ("between", "2026-11-18", "以后「冲高回落」的先别买",
+                                                             "AAA 2025-03-11", True)
+
+
+def test_said_writes_verdict_and_quote_in_one_transaction(mp):
+    """两轮之间的逐天判断:verdicts 和条件行一次写好;不算的新起 noted 行;还算的新起 pending 行要给拟改。"""
+    before = _read(mp)
+    L.record_said(mp, "f-pc-2", "AAA", ["2025-05-12"], "不算", "这天也不算", date="2026-11-18")
+    after = _read(mp)
+    rows = _session(mp)["conditions"]
+    assert rows[2]["state"].endswith("；2026-11-18 两轮之间用户说：「这天也不算」；AAA 2025-05-12 记不算")
+    assert [str(d) for d in _session(mp)["verdicts"]["f-pc-2"]["cleared"]] == ["2025-05-08", "2025-05-09", "2025-05-12"]
+    assert len(_changed(before, after)) == 2          # 只动了那一行条件和那一条逐天判断
+
+    L.record_said(mp, "f-pc-8", "BBB", ["2025-02-03"], "不算", "不算这条的错", new=True, date="2026-11-18")
+    assert _session(mp)["conditions"][3] == {
+        "where": "none", "from": ["f-pc-8"],
+        "state": "noted 2026-11-18 两轮之间用户说：「不算这条的错」；BBB 2025-02-03 记不算"}
+    with pytest.raises(L.LedgerError, match="proposal"):
+        L.record_said(mp, "f-pc-9", "CCC", ["2025-02-03"], "还算", "还在阴跌", new=True)
+    L.record_said(mp, "f-pc-9", "CCC", ["2025-02-03"], "还算", "还在阴跌", new=True, where="bo.no_fall",
+                  proposal="跌破前低先不买", date="2026-11-18")
+    row = _session(mp)["conditions"][4]
+    assert row["state"] == ("pending 2026-11-18 两轮之间用户说还算：「还在阴跌」；CCC 2025-02-03 记还算；"
+                            "拟改：跌破前低先不买（会话拟，未经用户同意）")
+    (d,) = L.decisions(row["state"])
+    assert (d.kind, d.value, d.quote, d.charts) == ("said", "upheld", "还在阴跌", "CCC 2025-02-03")
+    (d,) = L.decisions(ROW3.split('state: "')[1][:-2])        # 旧行里连着两段原话的写法
+    assert (d.kind, d.value, d.quote) == ("said", "cleared", "这两天「不算」放量不够」「后面能盖过前面")
+
+
+def test_escalation_four_answers(mp):
+    """升级题:句子里写明答的是哪个 issue(一行的 from 可能跨几个 issue);接在 from 有交集的每一行后面。"""
+    L.record_escalation(mp, "i-pc-1", ["f-pc-2", "f-pc-4"], "accept", date="2026-11-18")
+    assert _session(mp)["conditions"][2]["state"].endswith("；2026-11-18 升级题（i-pc-1）：用户定为接受")
+    L.record_escalation(mp, "f-pc-1", ["f-pc-1"], "mark", charts="AAA 2025-03-11、BBB 2025-04-01", date="2026-11-18")
+    assert _session(mp)["conditions"][0]["state"].endswith(
+        "；2026-11-18 升级题（f-pc-1）：用户选去图上标（AAA 2025-03-11、BBB 2025-04-01）")
+    with pytest.raises(L.LedgerError, match="--new"):
+        L.record_escalation(mp, "i-pc-7", ["f-pc-11"], "hindsight")
+    with pytest.raises(L.LedgerError, match="issue 名"):
+        L.record_escalation(mp, "i pc", ["f-pc-2"], "accept")
+    L.record_escalation(mp, "i-pc-7", ["f-pc-11", "f-pc-12"], "hindsight", where="bo", new=True, date="2026-11-18")
+    with pytest.raises(L.LedgerError, match="head"):
+        L.record_escalation(mp, "f-pc-13", ["f-pc-13"], "retranslate", where="bo.x", new=True)
+    L.record_escalation(mp, "f-pc-13", ["f-pc-13"], "retranslate", where="bo.x", new=True, head="unmeasured",
+                        date="2026-11-18")
+    with pytest.raises(L.LedgerError, match="已经有 where=bo 的行.*--where 或 --row"):    # 新起的行 where 不能重名
+        L.record_escalation(mp, "f-pc-14", ["f-pc-14"], "mark", charts="DDD 2025-01-02", where="bo", new=True)
+    msg = L.record_escalation(mp, "f-pc-14", ["f-pc-14"], "mark", charts="DDD 2025-01-02", where="bo",
+                              date="2026-11-18")       # 指明了那一行就接着写它,from 不含也接,说明里点出
+    assert "from 不含 f-pc-14" in msg
+    rows = _session(mp)["conditions"]
+    assert [(r["where"], r["from"], r["state"]) for r in rows[3:]] == [
+        ("bo", ["f-pc-11", "f-pc-12"], "declined 2026-11-18 升级题（i-pc-7）：用户定为这一类当天看不出"
+                                       "；2026-11-18 升级题（f-pc-14）：用户选去图上标（DDD 2025-01-02）"),
+        ("bo.x", ["f-pc-13"], "unmeasured 2026-11-18 升级题（f-pc-13）：用户定为换个译法")]
+    got = [(d.ids, d.date, d.value, d.charts) for r in rows for d in L.decisions(r["state"]) if d.kind == "escalation"]
+    assert got == [(("f-pc-1",), "2026-11-18", "mark", "AAA 2025-03-11、BBB 2025-04-01"),
+                   (("i-pc-1",), "2026-11-18", "accept", None), (("i-pc-7",), "2026-11-18", "hindsight", None),
+                   (("f-pc-14",), "2026-11-18", "mark", "DDD 2025-01-02"), (("f-pc-13",), "2026-11-18", "retranslate", None)]
+    (d,) = L.decisions("declined 2026-11-16 升级题：用户定为接受")          # 旧写法(没写 issue)照认,ids 为空
+    assert (d.kind, d.value, d.ids) == ("escalation", "accept", ())
+
+
+def test_old_rows_recognized_only_with_the_fixed_sentence():
+    """旧行兼容:写了「出局核对：用户定为」的认得出;只写「出局核对：」或只写「用户定为 invalidation」的认不出。"""
+    assert [d.kind for d in L.decisions("from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读")] == \
+        ["outbound"]
+    assert L.decisions("from_definition 2026-11-16 出局核对：波动小原来从阶跃后第一天累计振幅、回不来") == []
+    assert L.decisions("from_definition 2026-11-16 用户定为 invalidation（第 1 轮交报告后提出）") == []
+    assert L.decisions("from_definition 2026-11-16 两轮之间（第 1 轮交报告后）用户提了四点") == []
+
+
+# ───────────────────────── 拒写 ─────────────────────────
+
+@pytest.mark.parametrize("call, pattern", [
+    (lambda p: L.add_condition(p, "bo.x", ["f-pc-1"], "from_def", "t"), "不在九个之内"),
+    (lambda p: L.add_condition(p, "bo.x", ["f-pc-1"], "noted", '他说 "不买"'), "半角双引号"),
+    (lambda p: L.add_condition(p, "bo.x", ["i-pc-1"], "noted", "t"), "不是 issue 名"),
+    (lambda p: L.add_condition(p, "bo.calm", ["s-pc-2"], "noted", "t"), "已经有 where=bo.calm 的行"),
+    (lambda p: L.add_condition(p, "bo.calm", ["f-pc-9"], "noted", "t"), "已经有 where=bo.calm 的行"),
+    (lambda p: L.append_condition(p, "t", where="bo.calm", head="bogus"), "不在九个之内"),
+    (lambda p: L.append_condition(p, "t", where="bo.nope"), "没有对得上的行"),
+    (lambda p: L.set_tag(p, "f-pc-1", "bogus"), "不在六个之内"),
+    (lambda p: L.set_tag(p, "f-pc-1", "redefined"), "找不到用户同意"),
+    (lambda p: L.record_verdict(p, "f-pc-2", "upheld", ["2025-05-09"]), "同一天不能两边都记"),
+    (lambda p: L.record_verdict(p, "f-pc-2", "不算", ["2025-13-01"]), "不是真实日期"),
+    (lambda p: L.record_between(p, "原话「没收尾", where="bo.y", new=True), "不成对"),
+    (lambda p: L.record_said(p, "f-pc-2", "AAA", ["2025-05-08"], "还算", "x"), "两边都记"),
+    (lambda p: L.write_snapshot(p, {"seen": {"pc": -1}, "samples": []}), "快照形状不对"),
+])
+def test_bad_input_refused_and_file_untouched(mp, call, pattern):
+    with pytest.raises(L.LedgerError, match=pattern):
+        call(mp)
+    assert _read(mp) == BASE
+    _no_tmp_left(mp)
+
+
+def test_append_to_one_word_state(tmp_path):
+    """state 只有一个词(没写日期理由)的旧行:换开头词后接着写,不丢「；日期」。"""
+    p = tmp_path / "m.yaml"
+    p.write_text(BASE.replace('state: "from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘"',
+                              "state: unmeasured"), encoding="utf-8")
+    L.append_condition(p, "量过只差门槛", where="bo.calm", head="for_tuning", date="2026-11-18")
+    assert _session(p)["conditions"][1]["state"] == "for_tuning；2026-11-18 量过只差门槛"
+
+
+def test_append_to_row_with_unknown_head_needs_a_new_head(tmp_path):
+    p = tmp_path / "m.yaml"
+    p.write_text(BASE.replace('state: "from_definition 2026-11-16 出局', 'state: "old_word 2026-11-16 出局'),
+                 encoding="utf-8")
+    with pytest.raises(L.LedgerError, match="原来的开头词 'old_word'"):
+        L.append_condition(p, "t", where="bo.calm")
+    L.append_condition(p, "重标", where="bo.calm", head="from_choice", date="2026-11-18")
+    assert _session(p)["conditions"][1]["state"].startswith("from_choice 2026-11-16 出局核对")
+
+
+@pytest.mark.parametrize("text, pattern", [
+    (BASE.replace("notes:\n  bo: 放量突破\n", "") + "notes:\n  bo: 放量突破\n", "不是 mapping.yaml 最后一个顶层键"),
+    ("pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\nsession: {snapshot: {seen: {pc: 1}, samples: []}}\n", "块状"),
+    (BASE.replace("    f-pc-3: unhandled", "     f-pc-3: unhandled"), "读不出|认不出|缩进"),
+    ("pattern: [p\n", "读不出"),
+])
+def test_unrecognized_layout_refused(tmp_path, text, pattern):
+    p = tmp_path / "m.yaml"
+    p.write_text(text, encoding="utf-8")
+    with pytest.raises(L.LedgerError, match=pattern):
+        L.set_tag(p, "f-pc-1", "accepted")
+    assert _read(p) == text
+
+
+@pytest.mark.parametrize("breaker", ["bad_yaml", "wrong_value", "outside"])
+def test_failed_post_write_check_is_not_written(mp, monkeypatch, breaker):
+    """构造写后校验不过:渲染写坏、写出的值不对、改动落到别处——都不落盘、不留临时文件。"""
+    if breaker == "bad_yaml":
+        monkeypatch.setattr(L, "_row_line", lambda indent, row: " " * indent + '- {where: "x, from: [}')
+        call = lambda: L.add_condition(mp, "bo.x", ["f-pc-1"], "noted", "t")
+    elif breaker == "wrong_value":
+        monkeypatch.setattr(L, "_tag_line", lambda indent, fid, tag: " " * indent + f"{fid}: accepted")
+        call = lambda: L.set_tag(mp, "f-pc-9", "hindsight")
+    else:
+        monkeypatch.setattr(L._Txn, "allowed", lambda self: [(0, 0)])
+        call = lambda: L.set_tag(mp, "f-pc-9", "hindsight")
+    with pytest.raises(L.LedgerError, match="写后校验没过"):
+        call()
+    assert _read(mp) == BASE
+    _no_tmp_left(mp)
+
+
+def test_many_writes_keep_old_rows_byte_for_byte(mp):
+    """在现有样子的账本上写一串:旧的三行条件、嵌套「」的长 state、折行的快照以外,逐字不动。"""
+    L.add_condition(mp, "bo.a", [], "by_session", "门槛由正样本定", date="2026-11-18")
+    L.set_tag(mp, "f-pc-5", "for_tuning")
+    L.record_verdict(mp, "f-pc-5", "不算", ["2025-01-02"])
+    L.record_consent(mp, ["f-pc-3"], "这条不算了", new=True, date="2026-11-18")
+    text = _read(mp)
+    for line in [ROW1, ROW2, ROW3, "    f-pc-1: unhandled", "    f-pc-3: unhandled",
+                 "    f-pc-2: {upheld: [], cleared: [2025-05-08, 2025-05-09]}", "notes:", "  bo: 放量突破",
+                 "    samples: [s-pc-1, s-pc-2, s-pc-3, s-pc-4, s-pc-5, s-pc-6, s-pc-7, s-pc-8, s-pc-9, s-pc-10,"]:
+        assert line in text.split("\n")
+    assert text.startswith("\n".join(_lines()[:_lines().index(ROW3) + 1]))
+
+
+# ───────────────────────── redefined 的把关 ─────────────────────────
+
+PLAN_OK = """# 处理清单
+## 一、我这一版直接改
+1. 「理由」
+<!-- @covers 1: f-pc-1 -->
+## 二、要你定
+2. 「定义放宽后这条还作数吗」
+<!-- @covers 2: f-pc-3 -->
+<!-- @redefined 2: f-pc-3 => 「定义改了，这条不算了」 -->
+## 三、这一轮不改
+没有
+<!-- @outbound -->
+<!-- @end -->
+"""
+
+
+def test_redefined_needs_a_consent_record(mp, tmp_path):
+    with pytest.raises(L.LedgerError, match="找不到用户同意 f-pc-3"):
+        L.set_tag(mp, "f-pc-3", "redefined")
+    plan = tmp_path / "r.plan.md"
+    plan.write_text(PLAN_OK, encoding="utf-8")
+    assert "本轮清单第 2 题" in L.find_redefined_consent(_session(mp), "f-pc-3", plan)
+    assert L.find_redefined_consent(_session(mp), "f-pc-1", plan) is None
+    before = _read(mp)
+    msg = L.set_tag(mp, "f-pc-3", "redefined", plan=plan, date="2026-11-18")
+    assert _session(mp)["tags"]["f-pc-3"] == "redefined" and "本轮清单第 2 题" in msg and "from 不含" not in msg
+    # 清单里的回答在同一次写入里记进账本(f-pc-3 没有条件行:新起 noted 行),从此只认账本
+    assert _session(mp)["conditions"][-1] == {"where": "none", "from": ["f-pc-3"],
+                                              "state": "noted 2026-11-18 用户同意不再作数（f-pc-3）：「定义改了，这条不算了」"}
+    assert "账本 none 那一行" in L.find_redefined_consent(_session(mp), "f-pc-3")
+    assert len(_changed(before, _read(mp))) == 2          # 只加了条件末尾一行、标签末尾一行
+
+    plan.write_text(PLAN_OK.replace("<!-- @end -->\n", ""), encoding="utf-8")     # 标记写错:原样报出
+    with pytest.raises(plan_marks.PlanMarkError, match="没有 @end"):
+        L.set_tag(mp, "f-pc-1", "redefined", plan=plan)
+
+    L.record_consent(mp, ["f-pc-1"], "这条按新定义不算了", date="2026-11-18")      # 接在 from 含它的那一行后面
+    assert _session(mp)["conditions"][0]["state"].endswith("；2026-11-18 用户同意不再作数（f-pc-1）：「这条按新定义不算了」")
+    L.set_tag(mp, "f-pc-1", "redefined")
+    assert _session(mp)["tags"]["f-pc-1"] == "redefined"
+    (d,) = [d for d in L.decisions(_session(mp)["conditions"][0]["state"]) if d.kind == "consent"]
+    assert (d.ids, d.quote) == (("f-pc-1",), "这条按新定义不算了")
+
+
+def test_redefined_from_plan_goes_onto_the_row_of_that_feedback(mp, tmp_path):
+    """清单里同意的那几条反馈已有条件行:接在那一行后面;对得上的行不止一行时要 where 或 row 指明,不写。"""
+    plan = tmp_path / "r.plan.md"
+    plan.write_text(PLAN_OK.replace("f-pc-3", "f-pc-2"), encoding="utf-8")
+    L.set_tag(mp, "f-pc-2", "redefined", plan=plan, date="2026-11-18")
+    assert _session(mp)["conditions"][2]["state"].endswith("；2026-11-18 用户同意不再作数（f-pc-2）：「定义改了，这条不算了」")
+    two = _read(mp).replace("from: [s-pc-2]", "from: [s-pc-2, f-pc-1]")
+    mp.write_text(two, encoding="utf-8")
+    plan.write_text(PLAN_OK.replace("f-pc-3", "f-pc-1"), encoding="utf-8")
+    with pytest.raises(L.LedgerError, match="不止一行,用 --where 或 --row 指明"):
+        L.set_tag(mp, "f-pc-1", "redefined", plan=plan)
+    assert _read(mp) == two
+    L.set_tag(mp, "f-pc-1", "redefined", plan=plan, where="bo.calm", date="2026-11-18")
+    assert "用户同意不再作数（f-pc-1）" in _session(mp)["conditions"][1]["state"]
+
+
+# ───────────────────────── 带 app 模块的校验 ─────────────────────────
+
+def _fake_mod(nodes=("bo",)):
+    topo = SimpleNamespace(nodes=[SimpleNamespace(node_id=n) for n in nodes])
+    specs = [SimpleNamespace(node_id=n, where=(), produced_by=None) for n in nodes]
+    return SimpleNamespace(__name__="path2_apps.fake.dag_spec", load_params=lambda: None,
+                           build_pattern=lambda p: SimpleNamespace(to_topology=lambda: topo, nodes=specs))
+
+
+def test_existing_mapping_problem_does_not_block_and_must_not_change(tmp_path):
+    p = tmp_path / "m.yaml"
+    p.write_text(BASE.replace("  w-pc-1: bo", "  w-pc-1: zz"), encoding="utf-8")
+    mod = _fake_mod()
+    before = mapping_mod._read_one("fake", mod, path=p)
+    assert before["problem"] == "node not in app fake: zz" and before["session_problem"] is None
+    L.write_snapshot(p, {"seen": {"pc": 1}, "samples": []}, mod=mod)
+    after = mapping_mod._read_one("fake", mod, path=p)
+    assert after["problem"] == before["problem"] and after["session"]["snapshot"] == {"seen": {"pc": 1}, "samples": []}
+
+
+# ───────────────────────── 定格 ─────────────────────────
+
+def _mapping_file(env, text: str) -> Path:
+    p = mapping_mod.mapping_path(bo_only)          # 假 env 把它指到临时目录
+    p.write_text(text, encoding="utf-8")
+    return p
+
+
+def test_freeze_saves_original_writes_snapshot_and_checks(env):
+    _save(env, _sample("s-pc-1", "AAA", D[10]), _fb("f-pc-1", "AAA", D[20]))
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    p = _mapping_file(env, BASE)
+    rnd, msg = L.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
+    assert env.round().is_file() and rnd["prev"] == {"seen": {"pc": 12}, "samples": [f"s-pc-{i}" for i in range(1, 13)],
+                                                     "at": "2026-11-16"}
+    assert L.before_path(env.round()).read_text(encoding="utf-8") == BASE
+    snap = _session(p)["snapshot"]
+    assert snap == rnd["snapshot"]
+    lines = _lines()
+    s = lines.index("  snapshot:")
+    new = _read(p).split("\n")
+    assert new[:s + 1] == lines[:s + 1] and new[s + 4:] == lines[s + 5:]   # 只有快照那几行换了
+    assert "# round 文件" in msg and "快照已写进" in msg and "原样存在" in msg
+    _no_tmp_left(p)
+
+
+def test_freeze_without_app_only_freezes(env):
+    _save(env, _sample("s-pc-1", "AAA", D[10]))
+    rnd, msg = L.freeze_round("p", env.round(), no_app=True, cfg=env.cfg, registry=env.registry)
+    assert rnd["app_id"] is None and env.round().is_file()
+    assert not L.before_path(env.round()).exists() and "snapshot" in msg
+
+
+def test_freeze_restores_original_when_check_fails(env, monkeypatch):
+    """写快照时碰了别处:真的写进快照之后又改了一个标签(假装写入函数手滑)。快照本身对,只有「除快照外逐字没变」
+    那一项抓得住它:核对不过,用原样恢复(逐字节相同)、报错;round 文件已在。"""
+    _save(env, _sample("s-pc-1", "AAA", D[10]))
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    p = _mapping_file(env, BASE)
+    real = L.write_snapshot
+
+    def sloppy(path, snapshot, *, mod=None):
+        msg = real(path, snapshot, mod=mod)
+        text = Path(path).read_text(encoding="utf-8")
+        assert yaml.safe_load(text)["session"]["snapshot"] == snapshot     # 快照确实写对了
+        Path(path).write_text(text.replace("    f-pc-3: unhandled", "    f-pc-3: accepted"), encoding="utf-8")
+        return msg
+    monkeypatch.setattr(L, "write_snapshot", sloppy)
+    with pytest.raises(L.LedgerError, match="除快照那一块以外有改动.*已用写之前的原样恢复"):
+        L.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
+    assert p.read_bytes() == BASE.encode("utf-8") and env.round().is_file()
+    assert L.before_path(env.round()).read_bytes() == BASE.encode("utf-8")
+
+
+def test_freeze_refuses_before_freezing_when_snapshot_cannot_be_written(env):
+    """会话段不在末尾:写不进快照,就连定格也不做(不留下定格了、快照却没写的半截)。"""
+    _save(env, _sample("s-pc-1", "AAA", D[10]))
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    text = BASE.replace("notes:\n  bo: 放量突破\n", "") + "notes:\n  bo: 放量突破\n"
+    p = _mapping_file(env, text)
+    with pytest.raises(L.LedgerError, match="还没定格.*最后一个顶层键"):
+        L.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
+    assert not env.round().exists() and not L.before_path(env.round()).exists() and _read(p) == text
+
+
+def test_write_round_snapshot_from_an_existing_round(env):
+    """round 文件已在、快照没写进去(续跑):从 round 文件补写;再写一次不动文件。"""
+    _save(env, _sample("s-pc-1", "AAA", D[10]))
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    p = _mapping_file(env, BASE)
+    rnd = _start(env)
+    msg = L.write_round_snapshot(env.round(), p)
+    assert _session(p)["snapshot"] == rnd["snapshot"] and "快照已写进" in msg
+    assert L.write_round_snapshot(env.round(), p) == "快照已经是这一份,没写"
+    assert L.write_round_snapshot(env.round(), p, save_before=True) == "快照已经是这一份,没写"   # 重跑不存原样
+    assert not L.before_path(env.round()).exists()
+
+
+# ───────────────────────── 改版报告认新开头词 ─────────────────────────
+
+def test_report_counts_from_choice_and_by_session_as_in_app(env):
+    _save(env, _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])))
+    env.write_mapping(session={"conditions": [
+        {"where": "bo.a", "from": ["f-pc-1"], "state": "from_choice 2026-11-18 出局核对：用户定为 setback"},
+        {"where": "bo.b", "from": ["f-pc-1"], "state": "by_session 2026-11-18 门槛由正样本定"},
+        {"where": "bo.c", "from": ["f-pc-1"], "state": "noted 2026-11-18 只记了用户的话"}]})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]]})}
+    _start(env)
+    block = "\n".join(_fb_all_parts(_report(env))["unjudged"])
+    assert "  - 译出的条件：`bo.a`、`bo.b`；在你标的那几天：（待填：挡没挡）" in block
+
+
+# ───────────────────────── 审查后补的 ─────────────────────────
+
+def test_escalation_on_two_adjacent_rows(tmp_path):
+    """升级题命中相邻两行(difflib 把它们并成一个 replace):照写,只动这两行。"""
+    p = tmp_path / "m.yaml"
+    text = BASE.replace("from: [s-pc-2]", "from: [s-pc-2, f-pc-2]")
+    p.write_text(text, encoding="utf-8")
+    L.record_escalation(p, "i-pc-1", ["f-pc-2"], "accept", date="2026-11-18")
+    rows = _session(p)["conditions"]
+    assert [r["state"].endswith("；2026-11-18 升级题（i-pc-1）：用户定为接受") for r in rows] == [False, True, True]
+    before, after = text.split("\n"), _read(p).split("\n")
+    assert [i for i, (a, b) in enumerate(zip(before, after)) if a != b] == [15, 16] and len(before) == len(after)
+
+
+@pytest.mark.parametrize("call", [
+    lambda p: L.add_condition(p, "bo.x", ["f-pc-1"], "noted", "用户同意不再作数（f-pc-1）：「不算了」"),
+    lambda p: L.append_condition(p, "2026-11-18 出局核对：用户定为 setback", where="bo.calm"),
+    lambda p: L.append_condition(p, "升级题：用户定为接受", where="bo.calm"),
+    lambda p: L.record_outbound(p, "setback", where="bo.calm", how="两轮之间用户定：「改」"),
+    lambda p: L.record_outbound(p, "setback", where="bo.calm", how="用户明说这样就算这次失败"),
+    lambda p: L.append_condition(p, "按 setback 理解", where="bo.calm"),
+    lambda p: L.record_between(p, "x", where="bo.calm", extra="两轮之间用户说：「y」"),
+    lambda p: L.record_between(p, "x", where="bo.calm", charts="AAA 2025-01-02 升级题"),
+    lambda p: L.record_said(p, "f-pc-9", "CCC", ["2025-02-03"], "还算", "x", new=True, where="bo.y",
+                            proposal="用户同意不再作数（f-pc-9）：「z」"),
+])
+def test_fixed_sentences_only_from_their_own_command(mp, call):
+    """自由文字里写固定句的开头一律拒写(含手写一句「用户同意不再作数」去放行 redefined 的绕法)。"""
+    with pytest.raises(L.LedgerError, match="固定句只能由专用的子命令写"):
+        call(mp)
+    assert _read(mp) == BASE
+    with pytest.raises(L.LedgerError, match="找不到用户同意 f-pc-1"):
+        L.set_tag(mp, "f-pc-1", "redefined")
+
+
+def test_comments_block_edits_of_their_line_but_trailing_comment_lines_stay(tmp_path):
+    p = tmp_path / "m.yaml"
+    p.write_text(BASE.replace("    f-pc-3: unhandled", "    f-pc-3: unhandled   # 第 2 轮挂的"), encoding="utf-8")
+    with pytest.raises(L.LedgerError, match="带注释.*先把注释挪"):
+        L.set_tag(p, "f-pc-3", "hindsight")
+    with pytest.raises(L.LedgerError, match="带注释"):
+        L.remove_tag(p, "f-pc-3")
+    L.set_tag(p, "f-pc-1", "hindsight")                  # 别的行照写,注释留着
+    assert "    f-pc-3: unhandled   # 第 2 轮挂的" in _read(p).split("\n")
+
+    p.write_text(BASE.replace(ROW2, ROW2 + "  # 第 1 轮定的"), encoding="utf-8")
+    with pytest.raises(L.LedgerError, match="带注释"):
+        L.append_condition(p, "t", where="bo.calm")
+
+    tail = "      # 这条是第 1 轮挂的"                       # 条目末尾的注释行(比条目还深)
+    text = BASE.replace("    f-pc-1: unhandled\n", "    f-pc-1: unhandled\n" + tail + "\n").replace(
+        ROW3 + "\n", ROW3 + "\n      # 条件末尾的注释\n")
+    p.write_text(text, encoding="utf-8")
+    L.remove_tag(p, "f-pc-1")
+    L.add_condition(p, "bo.z", [], "noted", "t", date="2026-11-18")
+    out = _read(p).split("\n")
+    assert tail in out and "    f-pc-1: unhandled" not in out
+    assert out.index("      # 条件末尾的注释") == out.index(ROW3) + 2            # 新行加在注释之前,注释没丢
+
+
+def test_said_new_without_session_writes_one_session_header(tmp_path):
+    p = tmp_path / "m.yaml"
+    head = "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n"
+    p.write_text(head, encoding="utf-8")
+    L.record_said(p, "f-pc-8", "BBB", ["2025-02-03"], "不算", "不算这条的错", new=True, date="2026-11-18")
+    assert _read(p) == head + (
+        "session:\n  conditions:\n"
+        '    - {where: none, from: [f-pc-8], state: "noted 2026-11-18 两轮之间用户说：「不算这条的错」；BBB 2025-02-03 记不算"}\n'
+        "  verdicts:\n    f-pc-8: {upheld: [], cleared: [2025-02-03]}\n")
+
+
+def test_flow_verdicts_missing_a_key_still_written(tmp_path):
+    """流式写法的逐天判断里别的反馈只写了一个键:整块重写时补全两个键,期望值照同一个算法算,不误拒。"""
+    p = tmp_path / "m.yaml"
+    p.write_text(BASE.replace("  verdicts:\n    f-pc-2: {upheld: [], cleared: [2025-05-08, 2025-05-09]}\n",
+                              "  verdicts: {f-pc-2: {cleared: [2025-05-08]}}\n"), encoding="utf-8")
+    L.record_verdict(p, "f-pc-6", "还算", ["2025-01-02"])
+    assert _read(p).endswith("  verdicts:\n    f-pc-2: {upheld: [], cleared: [2025-05-08]}\n"
+                             "    f-pc-6: {upheld: [2025-01-02], cleared: []}\n")
+
+
+@pytest.mark.parametrize("call, pattern", [
+    (lambda p: L.record_outbound(p, "同意这个上限", where="bo.calm"), "只能是 setback / invalidation"),
+    (lambda p: L.record_outbound(p, "set back", where="bo.calm"), "只能是 setback / invalidation"),
+    (lambda p: L.record_escalation(p, "i-pc-1", ["f-pc-2"], "mark", charts="AAA 2025-01-02（阶跃那天）"),
+     "全角括号"),
+    (lambda p: L.add_condition(p, "bo calm", [], "noted", "t"), "标识符"),
+    (lambda p: L.add_condition(p, "bo.a.b", [], "noted", "t"), "标识符"),
+    (lambda p: L.record_between(p, "x", where="冲高回落", new=True), "标识符"),
+    (lambda p: L.record_said(p, "f-pc-9", "CCC", ["2025-02-03"], "还算", "x", new=True, where="bo.calm",
+                             proposal="p"), "已经有 where=bo.calm"),
+])
+def test_choices_charts_and_where_are_restricted(mp, call, pattern):
+    with pytest.raises(L.LedgerError, match=pattern):
+        call(mp)
+    assert _read(mp) == BASE
+
+
+def test_outbound_recognized_only_with_a_fixed_word():
+    assert [d.value for d in L.decisions("from_choice 2026-11-18 出局核对：用户定为 invalidation，原话「从此不买」")] == \
+        ["invalidation"]
+    assert L.decisions("from_choice 2026-11-18 出局核对：用户定为 同意这个上限") == []
+    assert L.decisions("from_choice 2026-11-18 出局核对：用户定为 setbackx") == []
+
+
+def test_ledger_cli_reports_missing_round_file(mp, tmp_path, capsys):
+    cli = _script("ledger")
+    assert cli.main(["p", "--mapping", str(mp), "snapshot", str(tmp_path / "nope.json")]) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("没写：") and "nope.json" in out and out.rstrip().endswith(cli.REREAD)
+    bad = tmp_path / "bad.json"
+    bad.write_text("{", encoding="utf-8")
+    assert cli.main(["p", "--mapping", str(mp), "snapshot", str(bad)]) == 1
+    assert _read(mp) == BASE
+
+
+# ───────────────────────── 抽看的回答 ─────────────────────────
+
+def _pool(tmp_path) -> Path:
+    doc = {"pattern": "p", "app": "a", "app_ver": "abc", "made": "2026-11-18",
+           "scan": {"start": "2020-01-01", "end": "2025-12-31", "stocks": 10, "errors": 0, "buy_stocks": 3, "buy_days": 9},
+           "excluded": {"annotated": 1, "sampled_before": 0},
+           "samples": [{"symbol": s, "date": d, "link": f"http://x/#symbol={s}", "answer": None, "note": None}
+                       for s, d in (("AAA", "2025-01-02"), ("BBB", "2025-02-03"))]}
+    p = tmp_path / "pool" / "2026-11-18-abc.yaml"
+    p.parent.mkdir(parents=True)
+    p.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8")
+    return p
+
+
+def test_pool_answer_changes_only_that_buy_point(tmp_path):
+    p = _pool(tmp_path)
+    before = yaml.safe_load(_read(p))
+    L.record_pool_answer(p, "BBB", "no", "阶跃太短，不像")
+    after = yaml.safe_load(_read(p))
+    before["samples"][1].update(answer="no", note="阶跃太短，不像")
+    assert after == before
+    for bad, pattern in ((("BBB", "nope", None), "yes / no / unsure"), (("BBB", "no", '他说 "不像"'), "半角双引号"),
+                         (("ZZZ", "no", None), "没有 ZZZ")):
+        with pytest.raises(L.LedgerError, match=pattern):
+            L.record_pool_answer(p, *bad)
+        assert yaml.safe_load(_read(p)) == before
+
+
+# ───────────────────────── 命令行外壳 ─────────────────────────
+
+def _script(name: str):
+    path = Path(__file__).resolve().parents[2] / ".claude" / "skills" / "annotation-round" / "scripts" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"_ars_{name}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_ledger_cli_writes_and_refuses(mp, capsys):
+    cli = _script("ledger")
+    assert cli.main(["p", "--mapping", str(mp), "--date", "2026-11-18", "verdict", "f-pc-2", "不算", "2025-05-12"]) == 0
+    out = capsys.readouterr().out
+    assert "f-pc-2 记了「不算」: 2025-05-12" in out and out.rstrip().endswith(cli.REREAD)
+    text = _read(mp)
+    assert cli.main(["p", "--mapping", str(mp), "tag", "f-pc-1", "bogus"]) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("没写：标签 'bogus' 不在六个之内") and _read(mp) == text
+    assert cli.main(["p", "--mapping", str(mp), "--date", "2026-11-18", "escalation", "--issue", "f-pc-1",
+                     "--ids", "f-pc-1", "--answer", "accept"]) == 0
+    assert _session(mp)["conditions"][0]["state"].endswith("；2026-11-18 升级题（f-pc-1）：用户定为接受")
+
+
+def test_freeze_cli_exit_codes(monkeypatch, capsys):
+    cli = _script("freeze")
+
+    def refuse(pattern, round_path, *, no_app=False):
+        raise L.LedgerError("还没定格(没写 round 文件):会话段不是最后一个顶层键")
+    monkeypatch.setattr(L, "freeze_round", refuse)
+    assert cli.main(["p", "r.json"]) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("定格没做成：还没定格") and out.rstrip().endswith(cli.REREAD)
+    monkeypatch.setattr(L, "freeze_round", lambda pattern, round_path, *, no_app=False: ({}, "快照已写进 x"))
+    assert cli.main(["p", "r.json", "--no-app"]) == 0
+    assert capsys.readouterr().out.startswith("快照已写进 x")
+
+
+def test_pool_sample_cli_records_answer(tmp_path, capsys):
+    p = _pool(tmp_path / "p")
+    cli = _script("pool_sample")
+    assert cli.main(["p", "--rounds-dir", str(tmp_path), "--answer", "AAA", "yes", "--note", "是这个样子"]) == 0
+    out = capsys.readouterr().out
+    assert "AAA 2025-01-02 记了 yes（是这个样子）" in out and "1. AAA 2025-01-02  是（是这个样子）" in out
+    assert cli.main(["p", "--rounds-dir", str(tmp_path), "--answer", "AAA", "yes", "--note", 'a"b']) == 1
+    assert yaml.safe_load(_read(p))["samples"][0]["note"] == "是这个样子"
+
+
+# ───────────────────────── 两轮之间明说算失败(--invalidation) ─────────────────────────
+
+def test_invalidation_flag_only_from_its_switch(mp):
+    """between --invalidation 生成固定标志「用户明说这样就算这次失败」;和 --setback 只能给一个;自由文字里写它拒写。"""
+    L.record_between(mp, "冲高回落吃掉一半就算这次失败", where="bo.spike", new=True, invalidation=True,
+                     date="2026-11-18")
+    state = _session(mp)["conditions"][-1]["state"]
+    assert state == "pending 2026-11-18 两轮之间用户定：「冲高回落吃掉一半就算这次失败」；用户明说这样就算这次失败；待下一轮实施"
+    (d,) = L.decisions(state)
+    assert d.kind == "between" and d.invalidation and not d.setback
+    assert [(d.setback, d.invalidation) for d in L.decisions(ROW1)] == [(False, False)]
+    text = _read(mp)
+    with pytest.raises(L.LedgerError, match="只能给一个"):
+        L.record_between(mp, "x", where="bo.spike2", new=True, setback=True, invalidation=True)
+    with pytest.raises(L.LedgerError, match="固定句的开头「用户明说这样就算这次失败」"):
+        L.record_between(mp, "x", where="bo.spike2", new=True, extra="用户明说这样就算这次失败")
+    with pytest.raises(L.LedgerError, match="用户明说这样就算这次失败"):
+        L.add_condition(mp, "bo.x", [], "noted", "用户明说这样就算这次失败")
+    assert _read(mp) == text
+
+
+# ───────────────────────── 原话里的固定句标志 ─────────────────────────
+
+PLATEAU_QUOTE = "「阶跃放量不够」是一个 setback 毛病，好转了照样买"
+
+
+def test_marks_inside_quotes_are_written_and_not_recognized(mp):
+    """用户原话里出现固定句的开头、固定标志照写;识别只看原话以外,原话里的不会被认成固定句或标志。"""
+    L.record_said(mp, "f-pc-2", "AAA", ["2025-05-12"], "不算", PLATEAU_QUOTE, date="2026-11-18")
+    state = _session(mp)["conditions"][2]["state"]
+    said = [d for d in L.decisions(state) if d.kind == "said"]
+    assert [(d.quote, d.setback) for d in said] == [("这两天「不算」放量不够」「后面能盖过前面", False),
+                                                   (PLATEAU_QUOTE, False)]
+    tricky = "按 setback 理解；2026-11-17 出局核对：用户定为 invalidation；用户明说这样就算这次失败"
+    L.record_between(mp, tricky, where="bo.q", new=True, date="2026-11-18")
+    state = _session(mp)["conditions"][-1]["state"]
+    assert state == f"pending 2026-11-18 两轮之间用户定：「{tricky}」；待下一轮实施"
+    (d,) = L.decisions(state)                               # 原话里那句出局核对、两个标志都不算
+    assert (d.kind, d.quote, d.setback, d.invalidation) == ("between", tricky, False, False)
+    L.record_outbound(mp, "setback", where="bo.calm", quote="2026-11-17 两轮之间用户定：「别买」", date="2026-11-18")
+    assert [d.kind for d in L.decisions(_session(mp)["conditions"][1]["state"])] == ["outbound", "outbound"]
+    L.record_consent(mp, ["f-pc-1"], "用户同意不再作数（f-pc-9）：「这句是我引的」", date="2026-11-18")
+    consent = [d for d in L.decisions(_session(mp)["conditions"][0]["state"]) if d.kind == "consent"]
+    assert [d.ids for d in consent] == [("f-pc-1",)]
+
+
+def test_unpaired_open_quote_does_not_hide_later_sentences():
+    """自由文字里多出来的「(没有成对的」)照原样,不遮它后面的字:后面的固定句照认。"""
+    state = ("by_session 2026-11-16 门槛「先这样；2026-11-17 出局核对：用户定为 invalidation；"
+             "2026-11-18 两轮之间用户定：「好」；用户明说这样就算这次失败")
+    ds = L.decisions(state)
+    assert [(d.kind, d.value) for d in ds] == [("outbound", "invalidation"), ("between", None)]
+    assert ds[1].invalidation
+    later_quote = "pending 2026-11-17 两轮之间用户定：「a」；他另说「x；按 setback 理解；用户明说这样就算这次失败；y」"
+    (d,) = L.decisions(later_quote)                    # 标志只认原话以外单独的一段:后面引的话里的不算
+    assert (d.setback, d.invalidation) == (False, False)
+    later_quote = later_quote.replace("两轮之间用户定", "两轮之间用户说").replace("「a」", "「a」；AAA 2025-01-02 记不算")
+    (d,) = L.decisions(later_quote)
+    assert d.kind == "said" and not d.setback
+    quoted = "by_session 2026-11-16 门槛「先这样；2026-11-18 两轮之间用户定：「用户明说这样就算这次失败」"
+    (d,) = L.decisions(quoted)                         # 多出来的「后面,成对的原话照样遮掉
+    assert d.kind == "between" and not d.invalidation
+
+
+# ───────────────────────── where 不重名、--row ─────────────────────────
+
+@pytest.mark.parametrize("call", [
+    lambda p: L.add_condition(p, "bo.calm", ["f-pc-9"], "noted", "t"),
+    lambda p: L.record_outbound(p, "setback", where="bo.calm", new=True),
+    lambda p: L.record_between(p, "x", where="bo.calm", new=True),
+    lambda p: L.record_cut(p, "keep", "AAA 2025-01-07", where="bo.calm", new=True),
+    lambda p: L.record_said(p, "f-pc-9", "CCC", ["2025-02-03"], "还算", "x", new=True, where="bo.calm", proposal="y"),
+    lambda p: L.record_said(p, "f-pc-9", "CCC", ["2025-02-03"], "不算", "x", new=True, where="bo.calm"),
+    lambda p: L.record_consent(p, ["f-pc-9"], "x", new=True, where="bo.calm"),
+    lambda p: L.record_escalation(p, "i-pc-9", ["f-pc-9"], "accept", new=True, where="bo.calm"),
+])
+def test_new_row_where_must_not_repeat(mp, call):
+    with pytest.raises(L.LedgerError, match="已经有 where=bo.calm 的行.*用 --where 或 --row 指明"):
+        call(mp)
+    assert _read(mp) == BASE
+
+
+def test_none_rows_may_repeat_but_not_with_the_same_from(mp):
+    """没点 node 的 none 是占位:几行都写它不算重名;where、from 都一样的仍拒(同一条条件只占一行)。"""
+    L.record_consent(mp, ["f-pc-8"], "不算了", new=True, date="2026-11-18")
+    msg = L.record_said(mp, "f-pc-9", "CCC", ["2025-02-03"], "不算", "这天不算", new=True, date="2026-11-18")
+    assert "from 不含" not in msg                       # 新起的行 from 就是它,不点
+    assert [(r["where"], r["from"]) for r in _session(mp)["conditions"][3:]] == [("none", ["f-pc-8"]),
+                                                                                  ("none", ["f-pc-9"])]
+    with pytest.raises(L.LedgerError, match="已经有 where=none 的行"):
+        L.add_condition(mp, "none", ["f-pc-8"], "noted", "t")
+    with pytest.raises(L.LedgerError, match="不止一行,用 --where 或 --row 指明"):
+        L.append_condition(mp, "t", where="none")
+    L.append_condition(mp, "补一句", row=5, date="2026-11-18")
+    assert _session(mp)["conditions"][4]["state"].endswith("；2026-11-18 补一句")
+
+
+DUP_ROW = '    - {where: bo.calm, from: [f-pc-5], state: "by_session 2026-11-16 门槛先取 3 天"}'
+DUP = BASE.replace(f"{ROW3}\n", f"{ROW3}\n{DUP_ROW}\n")     # 老账本:第 2、4 行 where 都是 bo.calm
+
+
+@pytest.fixture
+def dup(tmp_path):
+    p = tmp_path / "mapping.yaml"
+    p.write_text(DUP, encoding="utf-8")
+    return p
+
+
+def test_row_picks_one_of_the_rows_with_the_same_where(dup):
+    """where 重名的老账本:只给 where 拒写并提示 --where 或 --row;给了 row 就落在那一行,开头词、「待下一轮实施」都
+    按那一行定。"""
+    with pytest.raises(L.LedgerError, match="不止一行,用 --where 或 --row 指明"):
+        L.record_outbound(dup, "setback", where="bo.calm")
+    assert _read(dup) == DUP
+    L.record_outbound(dup, "invalidation", where="bo.calm", row=4, date="2026-11-18")
+    rows = _session(dup)["conditions"]
+    assert rows[3]["state"] == "from_choice 2026-11-16 门槛先取 3 天；2026-11-18 出局核对：用户定为 invalidation"
+    assert rows[1]["state"] == "from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘"
+    L.record_between(dup, "改成看收盘", row=2, head="pending", date="2026-11-18")         # 只给 row 也行
+    assert _session(dup)["conditions"][1]["state"].endswith("；2026-11-18 两轮之间用户定：「改成看收盘」；待下一轮实施")
+    L.record_between(dup, "先这样", where="bo.calm", row=4, date="2026-11-18")           # 那一行不是 pending:不加
+    assert _session(dup)["conditions"][3]["state"].endswith("；2026-11-18 两轮之间用户定：「先这样」")
+    with pytest.raises(L.LedgerError, match="没有对得上的行"):
+        L.record_cut(dup, "keep", "AAA 2025-01-07", where="bo.calm", row=1)           # 第 1 行不是 bo.calm
+
+
+def _cli_mp(cli, dup, *args):
+    return cli.main(["p", "--mapping", str(dup), "--date", "2026-11-18", *args])
+
+
+@pytest.mark.parametrize("args", [
+    ["outbound", "--where", "bo.calm", "--choice", "setback"],
+    ["between", "--where", "bo.calm", "--quote", "x"],
+    ["cut", "--where", "bo.calm", "--choice", "keep", "--charts", "AAA 2025-01-07"],
+    ["said", "f-pc-9", "--symbol", "AAA", "--verdict", "不算", "--days", "2025-01-07", "--quote", "x",
+     "--where", "bo.calm"],
+    ["consent", "--ids", "f-pc-9", "--quote", "x", "--where", "bo.calm"],
+    ["escalation", "--issue", "f-pc-9", "--ids", "f-pc-9", "--answer", "accept", "--where", "bo.calm"],
+    ["append", "--where", "bo.calm", "--text", "t"],
+])
+def test_cli_row_disambiguates_every_subcommand(dup, capsys, args):
+    """每个能接着写已有行的子命令:where 重名时提示「用 --where 或 --row 指明」,照提示加 --row 就写得进。"""
+    cli = _script("ledger")
+    assert _cli_mp(cli, dup, *args) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("没写：对得上的条件行不止一行,用 --where 或 --row 指明") and _read(dup) == DUP
+    assert _cli_mp(cli, dup, *args, "--row", "4") == 0
+    capsys.readouterr()
+    rows = _session(dup)["conditions"]
+    assert rows[3]["state"] != "by_session 2026-11-16 门槛先取 3 天" and rows[1]["state"] == \
+        "from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘"
+
+
+def test_named_rows_prefer_the_one_holding_the_feedback(dup):
+    """--where 指明的几行里,from 含这条反馈的那一行优先(老账本 where 重名时不必再给 --row)。"""
+    msg = L.record_said(dup, "f-pc-5", "AAA", ["2025-01-07"], "不算", "这天不算", where="bo.calm", date="2026-11-18")
+    assert "from 不含" not in msg
+    assert _session(dup)["conditions"][3]["state"].endswith("；2026-11-18 两轮之间用户说：「这天不算」；AAA 2025-01-07 记不算")
+    L.record_consent(dup, ["f-pc-5"], "不算了", where="bo.calm", date="2026-11-18")
+    L.record_escalation(dup, "f-pc-5", ["f-pc-5"], "accept", where="bo.calm", date="2026-11-18")
+    state = _session(dup)["conditions"][3]["state"]
+    assert state.endswith("；2026-11-18 用户同意不再作数（f-pc-5）：「不算了」；2026-11-18 升级题（f-pc-5）：用户定为接受")
+
+
+def _plan_for(tmp_path, fid):
+    R = tmp_path / "2026-11-18-1.json"
+    plan_marks.plan_path(R).write_text(PLAN_OK.replace("f-pc-3", fid), encoding="utf-8")
+    return R
+
+
+@pytest.mark.parametrize("args, note", [
+    (["outbound", "--where", "bo.calm", "--choice", "setback"], False),
+    (["between", "--where", "bo.calm", "--quote", "x"], False),
+    (["cut", "--where", "bo.calm", "--choice", "keep", "--charts", "AAA 2025-01-07"], False),
+    (["said", "f-pc-9", "--symbol", "AAA", "--verdict", "不算", "--days", "2025-01-07", "--quote", "x",
+      "--where", "bo.calm"], True),
+    (["consent", "--ids", "f-pc-9", "--quote", "x", "--where", "bo.calm"], True),
+    (["escalation", "--issue", "f-pc-9", "--ids", "f-pc-9", "--answer", "accept", "--where", "bo.calm"], True),
+])
+def test_cli_follow_the_hint_when_the_where_exists(mp, capsys, args, note):
+    """--new 的 where 已有同名行:拒写并提示接着写那一行;照提示去掉 --new,就接在那一行后面(from 不含这条反馈的,
+    说明里点出)。"""
+    cli = _script("ledger")
+    assert _cli_mp(cli, mp, *args, "--new") == 1
+    out = capsys.readouterr().out
+    assert out.startswith("没写：已经有 where=bo.calm 的行") and "去掉 --new" in out and _read(mp) == BASE
+    assert _cli_mp(cli, mp, *args) == 0
+    out = capsys.readouterr().out
+    assert ("from 不含 f-pc-9" in out) == note
+    rows = _session(mp)["conditions"]
+    assert len(rows) == 3 and rows[1]["state"].split(" ", 1)[1].startswith(
+        "2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘；2026-11-18 ")
+
+
+def test_cli_tag_where_names_a_row_without_that_feedback(mp, tmp_path, capsys):
+    cli = _script("ledger")
+    R = _plan_for(tmp_path, "f-pc-9")
+    assert _cli_mp(cli, mp, "tag", "f-pc-9", "redefined", "--round", str(R), "--where", "bo.calm") == 0
+    assert "from 不含 f-pc-9" in capsys.readouterr().out
+    assert _session(mp)["conditions"][1]["state"].endswith("；2026-11-18 用户同意不再作数（f-pc-9）：「定义改了，这条不算了」")
+
+
+def test_cli_tag_row_for_the_consent_from_the_plan(dup, tmp_path, capsys):
+    """tag --round:清单里的同意记录接在哪一行,from 含它的行不止一行时用 --row 指明。"""
+    cli = _script("ledger")
+    two = DUP.replace("from: [s-pc-2]", "from: [s-pc-2, f-pc-5]")
+    dup.write_text(two, encoding="utf-8")
+    R = tmp_path / "2026-11-18-1.json"
+    plan_marks.plan_path(R).write_text(PLAN_OK.replace("f-pc-3", "f-pc-5"), encoding="utf-8")
+    assert _cli_mp(cli, dup, "tag", "f-pc-5", "redefined", "--round", str(R)) == 1
+    assert "用 --where 或 --row 指明" in capsys.readouterr().out and _read(dup) == two
+    assert _cli_mp(cli, dup, "tag", "f-pc-5", "redefined", "--round", str(R), "--row", "4") == 0
+    capsys.readouterr()
+    assert _session(dup)["conditions"][3]["state"].endswith("；2026-11-18 用户同意不再作数（f-pc-5）：「定义改了，这条不算了」")
+    assert _session(dup)["tags"]["f-pc-5"] == "redefined"
+
+
+def test_cli_setback_and_invalidation_switches_write_their_marks(mp, capsys):
+    """between --setback、said --setback、between --invalidation 经命令行确实写出各自的标志。"""
+    cli = _script("ledger")
+    assert _cli_mp(cli, mp, "between", "--where", "bo.a", "--new", "--quote", "以后别买", "--setback") == 0
+    assert _session(mp)["conditions"][-1]["state"] == \
+        "pending 2026-11-18 两轮之间用户定：「以后别买」；按 setback 理解；待下一轮实施"
+    assert _cli_mp(cli, mp, "said", "f-pc-2", "--symbol", "AAA", "--verdict", "不算", "--days", "2025-05-12",
+                   "--quote", "以后这种别买", "--setback") == 0
+    assert _session(mp)["conditions"][2]["state"].endswith(
+        "；2026-11-18 两轮之间用户说：「以后这种别买」；AAA 2025-05-12 记不算；按 setback 理解")
+    assert _cli_mp(cli, mp, "between", "--where", "bo.b", "--new", "--quote", "跌回去就算这次失败", "--invalidation") == 0
+    state = _session(mp)["conditions"][-1]["state"]
+    assert state == "pending 2026-11-18 两轮之间用户定：「跌回去就算这次失败」；用户明说这样就算这次失败；待下一轮实施"
+    assert L.decisions(state)[0].invalidation
+    assert _cli_mp(cli, mp, "between", "--where", "bo.c", "--new", "--quote", "x", "--setback", "--invalidation") == 1
+    assert "只能给一个" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("call", [
+    lambda p: L.add_condition(p, "none", ["f-pc-9"], "pending", "t"),
+    lambda p: L.record_between(p, "x", where="none", new=True),
+    lambda p: L.record_said(p, "f-pc-9", "CCC", ["2025-02-03"], "还算", "x", new=True, where="none", proposal="y"),
+    lambda p: L.append_condition(p, "t", where="none", head="pending"),
+    lambda p: L.record_between(p, "x", where="none", head="pending"),
+])
+def test_pending_row_where_must_not_be_none(tmp_path, call):
+    """清单里按 pending:<where> 认待办行:写完是 pending 的行 where 不能是 none(新起的、接着写换成 pending 的都拒)。"""
+    p = tmp_path / "m.yaml"
+    text = BASE.replace(f"{ROW3}\n", f'{ROW3}\n    - {{where: none, from: [f-pc-8], state: "noted 2026-11-16 只记下"}}\n')
+    p.write_text(text, encoding="utf-8")
+    with pytest.raises(L.LedgerError, match="pending 行的 where 不能是 none"):
+        call(p)
+    assert _read(p) == text
+    L.record_between(p, "x", where="none", date="2026-11-18")         # 不换成 pending 的照写
+    assert _session(p)["conditions"][3]["state"] == "noted 2026-11-16 只记下；2026-11-18 两轮之间用户定：「x」"
+
+
+# ───────────────────────── 复审补的几处 ─────────────────────────
+
+@pytest.mark.parametrize("call", [
+    lambda p: L.append_condition(p, "用户回「同意，先这样", where="bo.calm"),
+    lambda p: L.record_outbound(p, "setback", where="bo.calm", how="改成「只读当天"),
+    lambda p: L.record_between(p, "x", where="bo.calm", extra="补充」多了一个"),
+    lambda p: L.record_between(p, "x", where="bo.calm", charts="AAA 2025-01-02「"),
+    lambda p: L.add_condition(p, "bo.x", [], "noted", "理由「没收尾"),
+    lambda p: L.record_said(p, "f-pc-9", "CCC", ["2025-02-03"], "还算", "x", new=True, where="bo.y",
+                            proposal="改成「看收盘"),
+])
+def test_free_text_quotes_must_pair(mp, call):
+    """自由文字里的「」也要成对:不成对时识别固定句会把后面真的固定句一起遮掉。"""
+    with pytest.raises(L.LedgerError, match="「」不成对"):
+        call(mp)
+    assert _read(mp) == BASE
+
+
+def test_unpaired_free_text_cannot_hide_a_later_setback(mp):
+    """复审的复现路径:同一行先 invalidation,接着写一段不成对的话,再 setback——不成对那段写不进去,最晚那句仍是
+    setback。"""
+    L.record_outbound(mp, "invalidation", where="bo.calm", date="2026-11-17")
+    with pytest.raises(L.LedgerError, match="不成对"):
+        L.append_condition(mp, "用户回「同意，先这样", where="bo.calm")
+    L.record_outbound(mp, "setback", where="bo.calm", date="2026-11-18")
+    L.append_condition(mp, "补一句", where="bo.calm", date="2026-11-18")
+    ds = [d for d in L.decisions(_session(mp)["conditions"][1]["state"]) if d.kind == "outbound"]
+    assert [(d.date, d.value) for d in ds][-1] == ("2026-11-18", "setback")
+
+
+NONE_ROW = '    - {where: none, from: [f-pc-8], state: "noted 2026-11-16 只记下"}'
+
+
+@pytest.fixture
+def one_none(tmp_path):
+    p = tmp_path / "mapping.yaml"
+    p.write_text(BASE.replace(f"{ROW3}\n", f"{ROW3}\n{NONE_ROW}\n"), encoding="utf-8")   # 第 4 行是 f-pc-8 的 none 行
+    return p
+
+
+@pytest.mark.parametrize("call", [
+    lambda p: L.record_said(p, "f-pc-9", "CCC", ["2025-02-03"], "不算", "x", where="none"),
+    lambda p: L.record_escalation(p, "f-pc-9", ["f-pc-9"], "accept", where="none"),
+    lambda p: L.record_consent(p, ["f-pc-9"], "x", where="none"),
+])
+def test_where_none_does_not_fall_back_to_another_feedbacks_row(one_none, call):
+    """--where none 只有一行(别的反馈的)时不接过去:none 是占位、各管各的;要接就给 --row。"""
+    text = _read(one_none)
+    with pytest.raises(L.LedgerError, match="where=none 的行里没有 from 含 f-pc-9 的.*--row"):
+        call(one_none)
+    assert _read(one_none) == text
+
+
+def test_where_none_with_row_or_own_feedback_is_fine(one_none, tmp_path):
+    L.record_said(one_none, "f-pc-8", "CCC", ["2025-02-03"], "不算", "这天不算", where="none", date="2026-11-18")
+    assert _session(one_none)["conditions"][3]["state"].endswith("；2026-11-18 两轮之间用户说：「这天不算」；CCC 2025-02-03 记不算")
+    msg = L.record_consent(one_none, ["f-pc-9"], "不算了", where="none", row=4, date="2026-11-18")
+    assert "from 不含 f-pc-9" in msg
+    plan = tmp_path / "r.plan.md"                          # tag:--where none 对不上就新起一行 none
+    plan.write_text(PLAN_OK.replace("f-pc-3", "f-pc-7"), encoding="utf-8")
+    L.set_tag(one_none, "f-pc-7", "redefined", plan=plan, where="none", date="2026-11-18")
+    rows = _session(one_none)["conditions"]
+    assert rows[-1] == {"where": "none", "from": ["f-pc-7"],
+                        "state": "noted 2026-11-18 用户同意不再作数（f-pc-7）：「定义改了，这条不算了」"}
+    assert len(rows) == 5
+
+
+def test_not_found_hints_per_subcommand(mp, tmp_path):
+    with pytest.raises(L.LedgerError, match="没有对得上的行.*要新加一行用 add"):
+        L.append_condition(mp, "t", where="bo.nope")
+    plan = tmp_path / "r.plan.md"
+    plan.write_text(PLAN_OK, encoding="utf-8")
+    with pytest.raises(L.LedgerError, match="没有对得上的行.*去掉 --where / --row"):
+        L.set_tag(mp, "f-pc-3", "redefined", plan=plan, row=9)
+    assert _read(mp) == BASE
+
+
+@pytest.mark.parametrize("call", [
+    lambda p: L.record_outbound(p, "invalidation", where="none", new=True),
+    lambda p: L.record_outbound(p, "invalidation", row=4),
+    lambda p: L.record_outbound(p, "setback", where="none", row=4),
+    lambda p: L.record_between(p, "这次就算失败", where="none", new=True, head="noted", invalidation=True),
+    lambda p: L.record_between(p, "这次就算失败", row=4, invalidation=True),
+])
+def test_unreturnable_support_not_on_none_rows(one_none, call):
+    """出局核对、两轮之间明说算失败的话不能落在 none 行上(出局清单按 where 找,none 对不上哪一处)。"""
+    text = _read(one_none)
+    with pytest.raises(L.LedgerError, match="不能记在 where 为 none 的行上"):
+        call(one_none)
+    assert _read(one_none) == text
+    L.record_between(one_none, "先这样", row=4, date="2026-11-18")         # 不带 --invalidation 的照写

@@ -1,0 +1,416 @@
+"""处理清单 .plan.md 里的标记:会话在自己的 .plan.md 里用固定格式写明每条覆盖了哪些编号、每道题怎么答的、
+出局清单,本模块把它们解析成结构化结果(轮次检查据此核对清单漏项;会话账本挂 redefined 前据此找用户同意的记录)。
+
+标记只写在 .plan.md 里,给用户看的清单不带:每个标记是单独一行的 HTML 注释(Markdown 渲染时看不见),以 `<!-- @`
+起头、`-->` 结尾,不跨行,也不和正文写在同一行(写在同一行的报错)。其余文字(清单全文、题目、说明)本模块不读,
+只认三段的段名。
+
+三段的段名
+----------
+清单正文里三行段名,各出现一次、按这个次序:`一、我这一版直接改`、`二、要你定`、`三、这一轮不改`(行首可带 Markdown
+的 # 或 *,后面可跟「(a 条)」之类)。一个标记属于它上面最近的那个段名;中间隔着别的 Markdown 标题(# 开头的行,
+如「## invalidation 一节」)就不再属于任何一段。
+
+标记(N 是清单里那一条的序号,和正文里「N.」一致;编号之间用空格,也可用逗号、顿号)
+------------------------------------------------------------------------------------
+    <!-- @covers N: <编号> <编号> ... -->           第 N 条覆盖了哪些编号;每条一个,写在这一条末尾,必须在某一段里
+    <!-- @answer N: <编号> ... => <所选项或原话> -->  第 N 题的回答:覆盖的编号、他选的那一项(或原话)
+    <!-- @days N: <反馈编号> 还算|不算 <日期> ... --> 逐天题的回答:这条反馈的这几天他答还算 / 不算(一条反馈一种答
+                                                   法一行;同一题可有好几行)
+    <!-- @redefined N: <反馈编号> ... => 「原话」 -->  他在第 N 题同意这几条反馈「不再作数」(redefined 的依据;
+                                                   原话必须用「」括,同账本里那句)
+    <!-- @defer N: <理由> -->                         第 N 条延到下一轮(超出一轮题数上限等)
+    <!-- @withdraw legacy:K: <理由> -->               上一份报告「下一轮要问你的」第 K 条不再成立,撤掉
+    <!-- @outbound -->                                出局清单块开始(全文恰好一个;没有回不来的写法也要写,块里留空)
+    <!-- @out <名字>: definition 「<定义原话>」 -->     一处回不来的写法,撑着它的是 pattern 定义里的这句原话
+    <!-- @out <名字>: ledger <where> -->              撑着它的是账本里 where 为这个的那一行(那一行要有固定句)
+    <!-- @out <名字>: none [<说明>] -->               没有用户的话撑着(会话自己定的上限都属于这一类)
+    <!-- @end -->                                     出局清单块结束
+
+answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的序号(题只出第二段);days、redefined 点名的
+反馈必须在第 N 条的 @covers 里。代码块(``` 围起来的几行)里的标记不解析,段名也不认。
+
+编号的写法(@covers、@answer 里用)
+---------------------------------
+- 反馈 f-<机器>-<n>、样本 s-<机器>-<n>、特征 w-<机器>-<n>(就是摘要里的编号);
+- 账本里的待办行(pending 行):`pending:<那一行的 where>`;
+- 上一份报告「下一轮要问你的」第 K 条(摘要里的遗留题号):`legacy:K`;
+- 该升级的 issue:`escalate:<issue 名>`(issue 名同摘要:带 issue 值的写 issue 值,如 i-pc-1;不带的写它那一处的
+  反馈编号);
+- 抽看(看你没标过的股票)答「不是」的买点:`pool:<股票>/<YYYY-MM-DD>`;
+- 出局清单里要问的那一处:`out:<出局清单里的名字>`。
+出局清单里的名字是会话起的短名(通常就是 where 名,如 plateau.new_hold;detector 的截断写 node 名加短名)。
+
+结构化结果(parse_plan / read_plan 返回 PlanMarks)
+------------------------------------------------
+- sections:{段号 1/2/3: 段名所在行号};
+- items:{序号: Item(number, section 段号, tokens 编号元组, line 行号)};
+- answers:[Answer(item, tokens, choice, line)];
+- days:[DaysAnswer(item, feedback, verdict 'upheld'/'cleared', days 日期元组, line)];
+- redefined:[Redefined(item, feedback 反馈编号元组, said 原话, line)];
+- deferred:{序号: Defer(item, reason, line)};withdrawn:{K: Withdraw(legacy, reason, line)};
+- outbound:[OutEntry(name, kind 'definition'/'ledger'/'none', quote, where, note, line)];
+- 方法 covering(编号) → 覆盖它的 Item 列表;answered(序号) → 第 N 题有没有回答(answer / days / redefined 任一)。
+行号从 1 起。
+
+出错
+----
+标记写错、缺段名、缺出局清单块、编号认不出、序号对不上、同一天既答还算又答不算,都收进 PlanMarkError.problems
+(每项一句「第 L 行:…」或「全文:…」),一次报全。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+SECTIONS = {1: "一、我这一版直接改", 2: "二、要你定", 3: "三、这一轮不改"}
+VERDICTS = {"还算": "upheld", "不算": "cleared", "upheld": "upheld", "cleared": "cleared"}
+
+_MARK = re.compile(r"^<!--\s*@(\S+)\s*(.*?)\s*-->$")
+_HEADING = re.compile(r"^#{1,6}\s")
+_NUM = re.compile(r"^(\d+)\s*:\s*(.*)$")
+_ID = re.compile(r"^[fsw]-[^\s,，、:：/]+-\d+$")
+_FID = re.compile(r"^f-[^\s,，、:：/]+-\d+$")
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<issue 名>、pool:<股票>/<日期>、"
+                "out:<出局清单里的名字>")
+
+
+class PlanMarkError(ValueError):
+    """.plan.md 的标记有错;problems 是每一处的说明。"""
+
+    def __init__(self, problems: list):
+        self.problems = list(problems)
+        super().__init__("处理清单的标记有错:\n" + "\n".join(f"- {p}" for p in self.problems))
+
+
+@dataclass(frozen=True)
+class Item:
+    number: int
+    section: int
+    tokens: tuple
+    line: int
+
+
+@dataclass(frozen=True)
+class Answer:
+    item: int
+    tokens: tuple
+    choice: str
+    line: int
+
+
+@dataclass(frozen=True)
+class DaysAnswer:
+    item: int
+    feedback: str
+    verdict: str
+    days: tuple
+    line: int
+
+
+@dataclass(frozen=True)
+class Redefined:
+    item: int
+    feedback: tuple
+    said: str
+    line: int
+
+
+@dataclass(frozen=True)
+class Defer:
+    item: int
+    reason: str
+    line: int
+
+
+@dataclass(frozen=True)
+class Withdraw:
+    legacy: int
+    reason: str
+    line: int
+
+
+@dataclass(frozen=True)
+class OutEntry:
+    name: str
+    kind: str
+    quote: Optional[str]
+    where: Optional[str]
+    note: Optional[str]
+    line: int
+
+
+@dataclass
+class PlanMarks:
+    sections: dict = field(default_factory=dict)
+    items: dict = field(default_factory=dict)
+    answers: list = field(default_factory=list)
+    days: list = field(default_factory=list)
+    redefined: list = field(default_factory=list)
+    deferred: dict = field(default_factory=dict)
+    withdrawn: dict = field(default_factory=dict)
+    outbound: list = field(default_factory=list)
+
+    def covering(self, token: str) -> list:
+        """覆盖这个编号的各条(按序号)。"""
+        return [it for _, it in sorted(self.items.items()) if token in it.tokens]
+
+    def answered(self, number: int) -> bool:
+        """第 number 题有没有回答(answer / days / redefined 任一)。"""
+        return any(a.item == number for a in (*self.answers, *self.days, *self.redefined))
+
+
+def token_problem(token: str) -> Optional[str]:
+    """一个编号的写法对不对(见模块说明「编号的写法」);对返回 None,否则一句说明。"""
+    if _ID.match(token):
+        return None
+    kind, sep, rest = token.partition(":")
+    if sep and rest:
+        if kind in ("pending", "escalate", "out"):
+            return None
+        if kind == "legacy" and rest.isdigit() and int(rest) > 0:
+            return None
+        if kind == "pool":
+            sym, slash, day = rest.partition("/")
+            if sym and slash and _real_day(day):
+                return None
+    return f"认不出的编号 {token!r}(可写:{_TOKEN_FORMS})"
+
+
+def _real_day(s: str) -> bool:
+    if not _DATE.match(s):
+        return False
+    try:
+        dt.date.fromisoformat(s)
+    except ValueError:
+        return False
+    return True
+
+
+def _split(text: str) -> list:
+    return [t for t in re.split(r"[\s,，、]+", text) if t]
+
+
+def _section_of(line: str) -> Optional[int]:
+    """这一行是不是三段之一的段名。"""
+    body = re.sub(r"^[#*\s]+", "", line)
+    for n, name in SECTIONS.items():
+        if body.startswith(name):
+            return n
+    return None
+
+
+def parse_plan(text: str) -> PlanMarks:
+    """把 .plan.md 的文本解析成 PlanMarks(格式见模块说明);有错时 PlanMarkError,一次列全。"""
+    out, errs = PlanMarks(), []
+    section: Optional[int] = None
+    in_block, blocks = False, 0
+    pending_refs = []    # (种类, 序号, 行号):answer / days / redefined / defer 要对上第二段的某条
+
+    def err(ln: int, msg: str) -> None:
+        errs.append(f"第 {ln} 行:{msg}")
+
+    fenced = False
+    for ln, raw in enumerate(text.split("\n"), 1):
+        line = raw.strip()
+        if line.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if not line.startswith("<!--"):
+            if "<!-- @" in line or "<!--@" in line:
+                err(ln, "标记要单独占一行(这一行里还有别的字)")
+            sec = _section_of(line)
+            if sec is not None:
+                if sec in out.sections:
+                    err(ln, f"段名「{SECTIONS[sec]}」出现了不止一次(第 {out.sections[sec]} 行已有)")
+                out.sections.setdefault(sec, ln)
+                section = sec
+            elif _HEADING.match(line):
+                section = None
+            continue
+        if not line.startswith("<!-- @") and not line.startswith("<!--@"):
+            if "<!-- @" in line or "<!--@" in line:
+                err(ln, "标记要单独占一行(这一行里还有别的字)")
+            continue    # 普通注释
+        m = _MARK.match(line)
+        if not m:
+            err(ln, "标记要单独占一行、以 <!-- @ 起头、--> 结尾")
+            continue
+        kw, rest = m.group(1), m.group(2)
+        if in_block and kw not in ("out", "end"):
+            err(ln, f"出局清单块里只能有 @out,到 @end 结束(这里是 @{kw})")
+            continue
+        if kw == "outbound":
+            if in_block or blocks:
+                err(ln, "出局清单块只能有一个")
+            in_block, blocks = True, blocks + 1
+            continue
+        if kw == "end":
+            if not in_block:
+                err(ln, "@end 前面没有 @outbound")
+            in_block = False
+            continue
+        if kw == "out":
+            if not in_block:
+                err(ln, "@out 要写在 @outbound 与 @end 之间")
+                continue
+            entry = _out(rest, ln, err)
+            if entry is not None:
+                if any(e.name == entry.name for e in out.outbound):
+                    err(ln, f"出局清单里 {entry.name} 写了两次")
+                else:
+                    out.outbound.append(entry)
+            continue
+        if kw == "withdraw":
+            w = re.match(r"^legacy:(\d+)\s*:\s*(.*)$", rest)
+            if not w or not w.group(2).strip():
+                err(ln, "撤掉遗留题的写法是 <!-- @withdraw legacy:K: 理由 -->,理由不能空")
+            elif int(w.group(1)) in out.withdrawn:
+                err(ln, f"遗留题 {w.group(1)} 撤了两次")
+            else:
+                out.withdrawn[int(w.group(1))] = Withdraw(int(w.group(1)), w.group(2).strip(), ln)
+            continue
+        if kw not in ("covers", "answer", "days", "redefined", "defer"):
+            err(ln, f"认不出的标记 @{kw}(只有 covers、answer、days、redefined、defer、withdraw、outbound、out、end)")
+            continue
+        num = _NUM.match(rest)
+        if not num:
+            err(ln, f"@{kw} 后面要先写序号和冒号,如 <!-- @{kw} 4: … -->")
+            continue
+        n, body = int(num.group(1)), num.group(2).strip()
+        if kw == "covers":
+            if section is None:
+                err(ln, "@covers 不在三段的任何一段里(上面最近的标题不是段名)")
+                continue
+            if n in out.items:
+                err(ln, f"第 {n} 条的 @covers 写了两次(第 {out.items[n].line} 行已有)")
+                continue
+            tokens = _split(body)
+            if not tokens:
+                err(ln, f"第 {n} 条的 @covers 没写覆盖哪些编号")
+                continue
+            bad = [p for p in map(token_problem, tokens) if p]
+            for p in bad:
+                err(ln, p)
+            if not bad:
+                out.items[n] = Item(n, section, tuple(tokens), ln)
+            continue
+        pending_refs.append((kw, n, ln))
+        if kw == "answer":
+            left, arrow, choice = body.partition("=>")
+            tokens = _split(left)
+            if not arrow or not tokens or not choice.strip():
+                err(ln, "回答的写法是 <!-- @answer N: 编号 ... => 所选项或原话 -->,编号和回答都不能空")
+                continue
+            bad = [p for p in map(token_problem, tokens) if p]
+            for p in bad:
+                err(ln, p)
+            if not bad:
+                out.answers.append(Answer(n, tuple(tokens), choice.strip(), ln))
+        elif kw == "days":
+            parts = _split(body)
+            if len(parts) < 3 or not _FID.match(parts[0]) or parts[1] not in VERDICTS:
+                err(ln, "逐天题回答的写法是 <!-- @days N: 反馈编号 还算|不算 日期 ... -->")
+                continue
+            bad = [d for d in parts[2:] if not _real_day(d)]
+            if bad:
+                err(ln, f"日期要写成 YYYY-MM-DD 的真实日期: {', '.join(bad)}")
+                continue
+            out.days.append(DaysAnswer(n, parts[0], VERDICTS[parts[1]], tuple(sorted(set(parts[2:]))), ln))
+        elif kw == "redefined":
+            left, arrow, said = body.partition("=>")
+            fids = _split(left)
+            if not arrow or not fids or not said.strip():
+                err(ln, "同意不再作数的写法是 <!-- @redefined N: 反馈编号 ... => 「原话」 -->")
+                continue
+            bad = [f for f in fids if not _FID.match(f)]
+            if bad:
+                err(ln, f"@redefined 只能点名反馈编号: {', '.join(bad)}")
+                continue
+            said = said.strip()
+            if not (said.startswith("「") and said.endswith("」")) or len(said) <= 2:
+                err(ln, "@redefined 的原话要用「」括起来(同账本里「用户同意不再作数」那句的写法)")
+                continue
+            out.redefined.append(Redefined(n, tuple(fids), said, ln))
+        elif kw == "defer":
+            if not body:
+                err(ln, f"第 {n} 条延到下一轮要写理由")
+            elif n in out.deferred:
+                err(ln, f"第 {n} 条的 @defer 写了两次")
+            else:
+                out.deferred[n] = Defer(n, body, ln)
+
+    if in_block:
+        errs.append("全文:出局清单块没有 @end")
+    if not blocks:
+        errs.append("全文:没有出局清单块(<!-- @outbound --> … <!-- @end -->;查过没有回不来的写法也要写,块里留空)")
+    for n, name in SECTIONS.items():
+        if n not in out.sections:
+            errs.append(f"全文:缺段名「{name}」(三段都要写,空的写「没有」)")
+    order = [out.sections[n] for n in sorted(out.sections)]
+    if order != sorted(order):
+        errs.append("全文:三段的次序要是一、二、三")
+    for kw, n, ln in pending_refs:
+        it = out.items.get(n)
+        if it is None:
+            err(ln, f"@{kw} 指的第 {n} 条没有 @covers 标记")
+        elif it.section != 2:
+            err(ln, f"@{kw} 指的第 {n} 条在第{'一二三'[it.section - 1]}段,题和延期只在第二段")
+    for kw, n, fids, ln in [("days", d.item, (d.feedback,), d.line) for d in out.days] + \
+            [("redefined", r.item, r.feedback, r.line) for r in out.redefined]:
+        it = out.items.get(n)
+        missing = [f for f in fids if it is not None and f not in it.tokens]
+        if missing:
+            err(ln, f"@{kw} 点名的 {', '.join(missing)} 不在第 {n} 条的 @covers 里")
+    clash = {}
+    for d in out.days:
+        for day in d.days:
+            clash.setdefault((d.feedback, day), set()).add(d.verdict)
+    for (fid, day), vs in sorted(clash.items()):
+        if len(vs) > 1:
+            errs.append(f"全文:{fid} 的 {day} 既答了还算又答了不算")
+    if errs:
+        raise PlanMarkError(errs)
+    return out
+
+
+def _out(rest: str, ln: int, err) -> Optional[OutEntry]:
+    """@out 那一行的内容 → OutEntry;写错时记错、返回 None。"""
+    name, sep, body = rest.partition(":")
+    name, body = name.strip(), body.strip()
+    if not sep or not name or " " in name:
+        err(ln, "出局清单一条的写法是 <!-- @out 名字: definition 「原话」 | ledger <where> | none [说明] -->")
+        return None
+    kind, _, arg = body.partition(" ")
+    arg = arg.strip()
+    if kind == "definition":
+        if not (arg.startswith("「") and arg.endswith("」")) or len(arg) <= 2:
+            err(ln, f"{name}:definition 后面要写「」括起来的定义原话")
+            return None
+        return OutEntry(name, "definition", arg[1:-1], None, None, ln)
+    if kind == "ledger":
+        if not arg or " " in arg:
+            err(ln, f"{name}:ledger 后面要写账本那一行的 where(一个词)")
+            return None
+        return OutEntry(name, "ledger", None, arg, None, ln)
+    if kind == "none":
+        return OutEntry(name, "none", None, None, arg or None, ln)
+    err(ln, f"{name}:撑着它的只能是 definition / ledger / none(这里是 {kind!r})")
+    return None
+
+
+def read_plan(path) -> PlanMarks:
+    """读 .plan.md 并解析(见 parse_plan)。"""
+    return parse_plan(Path(path).read_text(encoding="utf-8"))
+
+
+def plan_path(round_path) -> Path:
+    """这一轮的处理清单:<round 文件去掉 .json>.plan.md。"""
+    r = Path(round_path)
+    return r.with_name(f"{r.stem}.plan.md")

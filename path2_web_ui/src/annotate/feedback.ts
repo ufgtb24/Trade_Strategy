@@ -11,7 +11,7 @@
  * - 基准 event 起止(referenceSpans、referenceSpansIn):新建反馈时,从在买的 hit 里取 mapping 声明的基准 node 的
  *   event 起止,存进记录的 reference(spec 6.13;后端 path2_web/app_run.py 的 reference_events 同口径:hit 绑定的
  *   事件及其直接子段)。整族反馈取这一族的 hit;一天、一段的反馈(和拖边改起止)取买点日落在这一天、这段日期里的
- *   hit,跨了几次形状就几段。一条反馈收进来的 hit(feedbackHits,连同用户的逐天判断)照后端判法
+ *   hit,跨了几次形状就几段。一条反馈收进来的 hit(feedbackHits,连同用户的逐天判断与正样本日)照后端判法
  *   (path2_web/annotation/match.py 的 feedback_hits)写。都与后端逐例通过同一份例子文件
  *   tests/path2_web/fixtures/reference_examples.json;
  * - 保存条件(saveProblems):与后端对不带 answer 的反馈的校验一致(path2_web/annotation/store.py 模块说明
@@ -166,22 +166,27 @@ const overlaps = (a: readonly [string, string], b: readonly [string, string]): b
  * 一条反馈收进来的 hit(选中这条反馈时它牵出的 hit,stores/view.ts):和后端判它的颜色同一个口径
  * (path2_web/annotation/match.py 的 feedback_hits),即让它朱红或 unjudged 的那些 hit——有一个买点日:
  * 落在 [start, end] 里;或是用户说「还算」的(verdict.upheld,不论哪一族);或这个 hit 在同一次形状上(三种反馈
- * 一样:基准 event 与它存下的某一段共用 K 线;买点日不论在哪)。用户说「不算」的日子(verdict.cleared)一律不计。
+ * 一样:基准 event 与它存下的某一段共用 K 线;买点日不论在哪)、这天不是用户的正样本日。用户说「不算」的日子
+ * (verdict.cleared)一律不计;用户的正样本日(posDays,这只股票上当前 pattern 的正样本的样本日)按「不算」算,
+ * 但只扣同一次形状上、范围外、用户没评过的那几天(范围里的、说过还算的照收,同后端 feedback_check)。
  * 逐个 hit 判、不按族合并起止。存下的基准 node 不是 refNode(mapping 现在声明的)、或没存时没有同一次形状,
  * 不退回按 family_start 对。verdict 是 mapping 会话段 verdicts 里这条反馈的那一项(没有记录给 null)。按结果里的先后。
  */
 export function feedbackHits(hits: readonly HitDict[], events: readonly EventDict[], endNode: string | null | undefined,
                              dates: readonly string[],
                              fb: { start: string; end: string; target?: FeedbackTarget; reference?: FeedbackReference | null },
-                             refNode: string | null, verdict: FeedbackVerdict | null): HitDict[] {
+                             refNode: string | null, verdict: FeedbackVerdict | null,
+                             posDays: readonly string[] = []): HitDict[] {
   const byId = new Map(events.map(e => [e.instance_id, e]))
   const ref = fb.reference && refNode !== null && fb.reference.node === refNode ? fb.reference.spans : null
   const upheld = new Set(verdict?.upheld ?? [])
   const cleared = new Set(verdict?.cleared ?? [])
+  const pos = new Set(posDays)
   return hits.filter(h => {
     const days = hitBuyDates(h, byId, endNode, dates).filter(d => !cleared.has(d))
     if (days.some(d => upheld.has(d) || (fb.start <= d && d <= fb.end))) return true
-    if (!ref || !days.length) return false
+    // 走到这里的日子都在范围外、没说过还算;同一次形状上扣掉正样本日后还剩一天才收
+    if (!ref || !days.some(d => !pos.has(d))) return false
     return spansOf(hitReferenceEvents(h, byId, refNode!), dates).some(a => ref.some(b => overlaps(a, b)))
   })
 }

@@ -4,10 +4,12 @@
  *
  * 状态(statusById):当前 pattern 的全部反馈在当前 app 下是 matched / unjudged / unmatched,连同会话写的原因标签
  * tag、画不画朱红 red 与按天拆开的来由 days,都照后端 GET /feedback/status 给的(状态与朱红与否只在后端判一次;
- * 用户的逐天判断由后端读 mapping 会话段,前端不拿它判状态)。用得着时才去取(wanted):
+ * 用户的逐天判断由后端读 mapping 会话段、正样本日由后端读标注,前端不拿它们判状态)。用得着时才去取(wanted):
  * compare 下(图上的记号要),或 annotate 下侧栏停在 feedback 页(列表要)。重取的时机:
  * - 变成用得着(进入 compare、annotate 下翻到 feedback 页)、换当前 pattern;
  * - 反馈存进或删出标注文件之后(后端读结果里反馈的修改记录变了,等还没存完的动作都存完,ann.flushed());
+ * - 当前 pattern 的正样本落在哪只股票哪一天变了之后(放、删、挪日子、改判正负、挪进挪出这个 pattern;同样只看
+ *   已存进文件的、等都存完):后端把正样本日按「不算」算,所以样本一动反馈的颜色就要跟着变;
  * - app 重跑之后(view.setLinkedRun 放进新的现算结果:换股票、换 app、切进 compare 都会重跑);
  * - 窗口重新拿到焦点(同 stores/appLink.ts 重读 mapping 的时机:会话改完 app 或会话账本,切回浏览器就生效)。
  * 同一轮里几处同时触发只取一次;连着取时只认最后一次的结果。loading 为真时侧栏显示 loading。
@@ -142,6 +144,22 @@ export const useFeedbackStore = defineStore('feedback', () => {
   watch(() => view.linkedRun, (run) => { if (run && view.comparing) requestRefresh() })
   watch(savedSig, async () => {
     if (!wanted.value) return
+    await ann.flushed()
+    requestRefresh()
+  })
+  /** 后端读结果里当前 pattern 的正样本落在哪只股票哪一天(同上只看已存进文件的)。正样本日按「不算」算
+   *  (path2_web/annotation/match.py 的 feedback_check),所以放、删、挪日子、改判正负、挪进挪出这个 pattern
+   *  之后都要重取。换 pattern 时它也跟着变,那一次由上面换 pattern 那处取,这里不再取。 */
+  const posSig = computed(() => {
+    const pattern = ann.currentPattern
+    const days: string[] = []
+    for (const c of ann.server?.state.charts ?? []) {
+      for (const s of c.samples) if (s.pattern === pattern && s.judgment === 'pos') days.push(`${c.symbol} ${s.date}`)
+    }
+    return JSON.stringify(days.sort())
+  })
+  watch([posSig, () => ann.currentPattern] as const, async ([, pattern], [, was]) => {
+    if (!wanted.value || pattern !== was) return
     await ann.flushed()
     requestRefresh()
   })
@@ -304,9 +322,16 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return (c?.feedback ?? []).filter(f => f.source === 'picked' && f.pattern === ann.currentPattern)
       .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.end < b.end ? -1 : a.end > b.end ? 1 : a.id < b.id ? -1 : 1))
   })
+  /** 这张图上当前 pattern 的用户正样本日:一条反馈收进来的 hit 按「不算」扣掉(同后端判颜色)。 */
+  const chartPosDays = computed(() => {
+    const sym = view.symbol
+    const c = sym && ann.state ? chartOf(ann.state, sym) : null
+    return (c?.samples ?? []).filter(s => s.pattern === ann.currentPattern && s.judgment === 'pos').map(s => s.date)
+  })
   view.setSelSources({
     feedbacks: () => chartFeedback.value.map(f => ({
       id: f.id, start: f.start, end: f.end, target: f.target, reference: f.reference ?? null })),
+    posDays: () => chartPosDays.value,
     feedbackOf: (id) => {
       const f = chartFeedback.value.find(x => x.id === id)
       return f ? { start: f.start, end: f.end, nodes: f.nodes ?? [],

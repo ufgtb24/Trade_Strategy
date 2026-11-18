@@ -9,4 +9,10 @@
 - changes:一个 pattern 的样本、成员框、定义在两份重放状态之间改了什么(会话求差与 GET /annotations/changes 共用)。
 - revision:会话侧每轮的定格(start_round)与改版报告(revision_report),会话用 uv run python -c 调;
   一轮的顺序与禁忌写在它的模块说明里。
+- ledger:会话账本(mapping.yaml 的会话段)的写入,只换被碰的那一小块、写后校验;九个开头词、固定句及其识别、
+  一条命令的定格(freeze_round)也在这里。会话经 annotation-round skill 的 ledger.py、freeze.py 调它。
+- plan_marks:处理清单 .plan.md 里标记的格式与解析(每条覆盖哪些编号、每题的回答、出局清单)。
+- round_checks:一轮里答案只取决于磁盘状态的那几样——开头判断(新开 / 续跑从哪一步 / 先修什么 / 问用户什么)、
+  遗留题、升级计数、出局清单与处理清单的核对、自查、走完(全部通过才把报告草稿存成 .report.md)。会话经
+  annotation-round skill 的 round_state.py、check.py 调它;摘要(round_digest)的遗留题、升级两节也出自它。
 """

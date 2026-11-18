@@ -1,0 +1,168 @@
+"""轮次检查的命令行(annotation-round skill):判法与口径全在 path2_web/annotation/round_checks.py 的模块说明,
+这里只是外壳。
+
+    uv run python .claude/skills/annotation-round/scripts/check.py <子命令> <R> [选项]
+
+<R> 是这一轮的 round 文件(outputs/annotation_rounds/<P>/<YYYY-MM-DD>-<n>.json),pattern 从它里面读。子命令:
+
+    legacy <R>        遗留题:上一份改版报告「下一轮要问你的」逐条编号(同摘要「遗留题」一节,清单里写 legacy:<号>)
+    escalation <R>    升级:最近两份改版报告都没走到改好了的 issue(同摘要「升级」一节,清单里写 escalate:<issue 名>)
+    outbound <R>      出局清单核对:.plan.md 出局清单每一条有没有用户的话撑着;撑不住的进没进第二段
+    plan <R>          处理清单漏项(题答完、第 4 步末尾):该有去处的编号都有去处、该在第二段的在第二段、
+                      第二段每条都答了或写明延到下一轮;含出局清单核对
+    plan <R> --before-answers
+                      出题前的处理清单漏项(写完 .plan.md、发清单出题之前):不查第二段每条有没有回答,其余照查
+    selfcheck <R>     第 6 步自查:app 的测试、app 注册上了且 mapping 与会话段没问题、在一只有正样本的股票上跑
+                      look.py、特征都对到了 node 或清单里写明这一轮不对
+    finish <R>        走完(第 8 步末尾):用现在的 app 重跑有反馈的股票(一两分钟),核对账本与报告草稿
+                      <R 去掉 .json>.report.draft.md;全部通过才把草稿存成 .report.md、删掉草稿
+
+选项(写在子命令后面):--mapping(直接给 mapping 文件:同一个 app 换一份 mapping,试跑用)、--apps-pkg(app 所在的
+包,试跑用)、--annotation-dir(标注目录,试跑用)。
+
+输出:通过打印「<哪一项>：通过」和说明,以 0 退出;不通过打印「<哪一项>：没通过，N 项」并逐条列出,再一句怎么办
+(STOP,指向 SKILL 红线 10),以 1 退出;走完时报告已经存在,打印「这一轮已经走完（报告已存在 <路径>）」,什么都不改,
+以 0 退出;round 文件、清单、草稿读不出这类可预期的错(CheckError、清单标记错、yaml 错、文件不存在)打印一句
+「读不出：…」,以 1 退出;走完时用现在的 app 重跑、app 自己抛了异常,打印「app 跑崩了：…」和原样的报错,以 1 退出;别的异常照常
+抛出。legacy、escalation 只列清单,数不了时才以 1 退出。末行固定一句「规则:重读……」(出错时也印)。
+"""
+from __future__ import annotations
+
+import argparse
+import subprocess
+import sys
+import traceback
+from pathlib import Path
+
+import yaml
+
+REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
+STOP = "照 SKILL 红线 10 办：这一轮漏做的就补上、重跑到通过再往下；认为是检查脚本本身错了，停下告诉用户，不自己放行"
+NAMES = {"outbound": "出局清单核对", "plan": "处理清单漏项", "selfcheck": "自查", "finish": "走完"}
+BEFORE = "处理清单漏项（出题前）"
+
+
+def _root() -> Path:
+    return Path(__file__).resolve().parents[4]
+
+
+def _run_tests(root: Path):
+    def run(app_dir: str):
+        path = root / "tests" / "path2_apps" / app_dir
+        if not path.is_dir():
+            return False, f"没有这个 app 的测试目录 tests/path2_apps/{app_dir}"
+        p = subprocess.run([sys.executable, "-m", "pytest", str(path), "-q"], cwd=root, capture_output=True, text=True)
+        return p.returncode == 0, p.stdout + p.stderr
+    return run
+
+
+def _run_look(root: Path, apps_pkg: str):
+    look = Path(__file__).resolve().parent / "look.py"
+
+    def run(app: str, symbol: str, day: str):
+        p = subprocess.run([sys.executable, str(look), app, symbol, day, day, "--no-bars", "--apps-pkg", apps_pkg],
+                           cwd=root, capture_output=True, text=True)
+        return p.returncode == 0, p.stdout + p.stderr
+    return run
+
+
+def _print_outcome(name: str, out) -> int:
+    if out.already is not None:
+        print(f"这一轮已经走完（报告已存在 {out.already}）")
+        return 0
+    if out.ok:
+        print(f"{name}：通过")
+        for x in out.info:
+            print(f"- {x}")
+        if out.saved is not None:
+            print(f"报告存到了 {out.saved}(草稿已删)")
+        return 0
+    print(f"{name}：没通过，{len(out.problems)} 项")
+    for x in out.problems:
+        print(f"- {x}")
+    if out.info:
+        print("另外：")
+        for x in out.info:
+            print(f"- {x}")
+    print(STOP)
+    return 1
+
+
+def run(a) -> int:
+    from path2_web.annotation import round_checks as rc
+    from path2_web.config import load_config
+    from path2_web.discovery import PatternRegistry
+    cfg = load_config()
+    if a.annotation_dir:
+        cfg = {**cfg, "annotation_dir": a.annotation_dir}
+    pattern = rc.load_round(a.round)["pattern"]
+    if a.cmd == "legacy":
+        prev = rc.previous_report(a.round, pattern)
+        qs = rc.legacy_questions(prev.read_text(encoding="utf-8")) if prev is not None else None
+        if prev is None:
+            print("遗留题：没有上一份改版报告")
+        elif qs is None:
+            print(f"遗留题：上一份报告({prev.name})里没有「下一轮要问你的」")
+        else:
+            print(f"遗留题：上一份报告({prev.name})「下一轮要问你的」共 {len(qs)} 条")
+            for k, q in enumerate(qs, 1):
+                print(f"{k}. {q}")
+        return 0
+    reg = PatternRegistry(a.apps_pkg)
+    kw = {"cfg": cfg, "registry": reg, "mapping_file": a.mapping}
+    if a.cmd == "escalation":
+        m, _ = rc._current(pattern, reg, a.mapping)
+        session = (m or {}).get("session") or {}
+        c = rc.escalations(pattern, a.round, cfg=cfg, session=session)
+        print("升级：")
+        for x in rc.escalation_lines(c):
+            print(x)
+        return 1 if c.problems else 0
+    if a.cmd == "outbound":
+        out = rc.outbound(pattern, a.round, **kw)
+    elif a.cmd == "plan":
+        out = rc.check_plan(pattern, a.round, before_answers=a.before_answers, **kw)
+        if a.before_answers:
+            return _print_outcome(BEFORE, out)
+    elif a.cmd == "selfcheck":
+        root = _root()
+        out = rc.self_check(pattern, a.round, run_tests=_run_tests(root), run_look=_run_look(root, a.apps_pkg), **kw)
+    else:
+        out = rc.finish(pattern, a.round, **kw)
+    return _print_outcome(NAMES[a.cmd], out)
+
+
+def main(argv=None) -> int:
+    root = _root()
+    if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
+        sys.path.insert(0, str(root))
+    from path2_web.annotation.plan_marks import PlanMarkError
+    from path2_web.annotation.round_checks import AppCrashed, CheckError
+    try:
+        ap = argparse.ArgumentParser(description="annotation-round 的轮次检查")
+        sub = ap.add_subparsers(dest="cmd", required=True)
+        for name in ("legacy", "escalation", "outbound", "plan", "selfcheck", "finish"):
+            p = sub.add_parser(name)
+            p.add_argument("round", help="这一轮的 round 文件")
+            p.add_argument("--mapping", help="直接给 mapping 文件(试跑用)")
+            p.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
+            p.add_argument("--annotation-dir", help="标注目录(试跑用)")
+            if name == "plan":
+                p.add_argument("--before-answers", action="store_true",
+                               help="出题前用:不要求第二段每条都有回答或 @defer,其余照查")
+        a = ap.parse_args(argv)
+        return run(a)
+    except (CheckError, PlanMarkError, yaml.YAMLError, FileNotFoundError) as e:
+        print(f"读不出：{e}")
+        return 1
+    except AppCrashed as e:
+        cause = e.__cause__ or e
+        print(f"app 跑崩了：{e}")
+        print("".join(traceback.format_exception(type(cause), cause, cause.__traceback__)), end="")
+        return 1
+    finally:
+        print(REREAD)        # 什么情况下都印:压缩后最近的工具输出里仍有这句指针
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
