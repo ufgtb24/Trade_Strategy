@@ -1,0 +1,1222 @@
+"""轮次检查(path2_web/annotation/round_checks.py),连同它的命令行外壳(skill 脚本 check.py、round_state.py 的结论)
+和摘要新加的两节。
+
+只用合成数据:标注、mapping 写在临时目录,假 app 的买点同 test_annotation_revision 的 env;各轮 round 文件、定格前的
+mapping 原样、报告、处理清单都在测试里现造。不读真实标注,不读行情。
+
+钉住的要求:
+- 开头判断:SKILL 第 0 步的十一条、续跑表的每一行,各一个最小场景,结论对得上;
+- 遗留题:新格式(一节)、旧格式(段首一段)都认,逐条编号,子项并进上一条;写着「没有」为空,没有这一节为 None;
+- 升级:新格式数在买、还没评、常色或基准 node 对不上却挂着标签的;旧格式只数范围里在买的;redefined 不算;两份都有
+  才升级;豁免句「接受」之后有新标的处就作废,「换个译法」从答题那一轮重新数;旧写法对一行里各条反馈的 issue 都
+  算数、新写法只管写明的那个;同一天几轮时按清单里的回答认答题那一轮,认不出时宁可多升级;缺定格前的 mapping
+  原样时数不了;
+- 摘要多「遗留题」「升级」两节;
+- 出局清单:三种撑法各一个通过、一个不通过;撑不住的进了第二段就算通过;
+- 清单漏项:每类编号各一个通过、一个不通过;该在第二段的不在第二段、第二段既没答也没延,都不通过;
+- 自查:测试、注册与 mapping、看图、特征对应,各一个通过、一个不通过;
+- 走完:每一项各一个通过、一个不通过;全过时报告存下、草稿删掉,报告已存在就拒绝;
+- 命令行:不通过以 1 退出、逐条打印;读不出打印一句话;末行固定「规则:重读……」。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import importlib.util
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+import path2_apps.bo_only.dag_spec as bo_only
+import path2_apps.new_step.dag_spec as new_step
+from path2_web import mapping as mapping_mod
+from path2_web.annotation import plan_marks, revision
+from path2_web.annotation import round_checks as rc
+from path2_web.annotation import ledger as L
+from path2_web.annotation.ledger import before_path
+from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
+    D, _buys, _digest, _edit_sample, _fb, _ref, _rev, _sample, _save, _section, _start, env)
+
+TODAY = dt.date.today().isoformat()
+NEW = "# p 改版报告\n\n## ① 反馈的状态\n\n现在 1 条反馈：朱红 1 条、还没评 0 条、基准 node 对不上 0 条、`unmatched` 0 条。\n"
+OLD = "# p 改版报告\n\n## ① 反馈的状态\n\n现在 1 条反馈：朱红 1 条、起点认不出 0 条、`unmatched` 0 条。\n"
+
+
+def _pat(definition="横盘后放量突破\n冲高回落吃掉大半就算失败", name="p"):
+    return {"kind": "pattern", "id": name, "base": None, "value": {"name": name, "definition": definition}}
+
+
+def _op(kind, oid, value):
+    return {"kind": kind, "id": oid, "base": None, "value": value}
+
+
+def _mp() -> Path:
+    return mapping_mod.mapping_path(bo_only)       # env 把它指到临时目录
+
+
+OLD_FORMAT = "path2_web.revision_round/1"
+
+
+def _round(env, name, *, report=None, at=None, old=False) -> Path:
+    """定格一轮:先存定格前的 mapping 原样,再 start_round;report 给了就随后写 .report.md(这一轮走完)。
+    at 给了就改写 round 文件里快照的定格日期(造同一天、不同天的几轮);old=True 改成第 1 版的 round 文件(那一轮
+    的报告按旧格式数)。"""
+    R = env.round(f"p/{name}")                     # 各轮目录 = <scratch>/p(round_state 的 --rounds-dir 是 <scratch>)
+    R.parent.mkdir(parents=True, exist_ok=True)
+    before_path(R).write_bytes(_mp().read_bytes())
+    _start(env, name=f"p/{name}")
+    if at is not None or old:
+        rnd = json.loads(R.read_text(encoding="utf-8"))
+        rnd["snapshot"]["at"] = at or rnd["snapshot"]["at"]
+        rnd["format"] = OLD_FORMAT if old else rnd["format"]
+        R.write_text(json.dumps(rnd, ensure_ascii=False), encoding="utf-8")
+    if report is not None:
+        rc.report_path(R).write_text(report, encoding="utf-8")
+    return R
+
+
+def _plan(sec1="", sec2="", sec3="", out="") -> str:
+    return (f"# 清单\n\n## 一、我这一版直接改\n{sec1}\n## 二、要你定\n{sec2}\n## 三、这一轮不改\n{sec3}\n"
+            f"## 出局清单\n<!-- @outbound -->\n{out}\n<!-- @end -->\n")
+
+
+def _write_plan(R: Path, text: str) -> None:
+    plan_marks.plan_path(R).write_text(text, encoding="utf-8")
+
+
+# ───────────────────────── 遗留题 ─────────────────────────
+
+def test_legacy_new_format_section():
+    text = ("# r\n\n## 这一版按清单做了什么\n1. 改了\n\n## 下一轮要问你的\n\n下面几题留到下一轮：\n"
+            "1. 往前找起点要不要加限定\n   - KULR 2024-11（链接）\n2. 「波动小」要不要去掉\n\n## 附\n- 不算\n")
+    assert rc.legacy_questions(text) == ["往前找起点要不要加限定 - KULR 2024-11（链接）", "「波动小」要不要去掉"]
+
+
+def test_legacy_section_skips_subheadings():
+    """子标题跳过、不算条目;同级或更高一级的标题才结束这一节。"""
+    text = "## 下一轮要问你的\n\n### 方向题\n\n- 甲\n- 乙\n\n### 图上标\n\n- 丙\n\n## 附\n\n- 不算\n"
+    assert rc.legacy_questions(text) == ["甲", "乙", "丙"]
+
+
+def test_legacy_old_format_paragraph():
+    text = ("## 这一版按清单做了什么\n\n9. 特征：没对。\n\n下一轮要问你的（方向上的选择）：\n- 第一题\n- 第二题\n"
+            "  接着写的\n- 第三题\n- 第四题\n\n## 这一版的 invalidation\n\n- 阶跃后最多看 40 天\n")
+    assert rc.legacy_questions(text) == ["第一题", "第二题 接着写的", "第三题", "第四题"]
+
+
+def test_legacy_none_and_missing():
+    assert rc.legacy_questions("## 下一轮要问你的\n\n没有。\n") == []
+    assert rc.legacy_questions("正文\n\n下一轮要问你的：没有。\n") == []
+    assert rc.legacy_questions("## ① 反馈的状态\n\n状态都没变。\n") is None
+    assert rc.legacy_questions("## 下一轮要问你的\n\n这一题是一段话，\n没有列表记号。\n\n第二段。\n") == [
+        "这一题是一段话， 没有列表记号。", "第二段。"]
+
+
+def test_previous_report_and_digest_legacy(env):
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    _round(env, "2026-11-16-1.json", report=OLD + "\n下一轮要问你的：\n- 甲\n- 乙\n")
+    _round(env, "2026-11-16-2.json", report=NEW + "\n## 下一轮要问你的\n\n1. 丙\n")
+    r3 = _round(env, "2026-11-17-1.json")
+    assert rc.previous_report(r3, "p").name == "2026-11-16-2.report.md"
+    sec = _section(_digest(env, name="p/2026-11-17-1.json"), "遗留题")
+    assert "上一份报告（2026-11-16-2.report.md）「下一轮要问你的」共 1 条" in sec and "\n1. 丙" in sec
+    first = _section(_digest(env, name="p/2026-11-16-1.json"), "遗留题")
+    assert "没有上一份改版报告。" in first
+
+
+# ───────────────────────── 升级计数 ─────────────────────────
+
+def _two_reports(env, buys2, buys3, *, old=False, session2=None, session3=None, fbs=None):
+    """三轮:第 1、2 轮出过报告,第 3 轮是这一轮。第 1 轮那份报告改完的样子 = 第 2 轮定格时(buys2、session2);
+    第 2 轮那份 = 第 3 轮定格时(buys3、session3)。fbs 缺省一条 i-pc-1 的 point 反馈 AAA D[20]。old:第 1、2 轮是
+    第 1 版的 round 文件(报告按旧格式数)。"""
+    report = OLD if old else NEW
+    _save(env, _pat(), *(fbs or [_fb("f-pc-1", "AAA", D[20], issue="i-pc-1")]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+    _round(env, "2026-11-16-1.json", report=report, old=old)
+    env.write_mapping(session=session2)
+    env.app.buys = buys2
+    _round(env, "2026-11-16-2.json", report=report, old=old)
+    env.write_mapping(session=session3)
+    env.app.buys = buys3
+    return _round(env, "2026-11-17-1.json")
+
+
+BUYING = {"AAA": _buys({D[19]: [D[20]]})}
+NOT_BUYING = {"AAA": _buys({D[30]: [D[31]]})}
+
+
+def test_escalation_matched_in_both_reports(env):
+    r3 = _two_reports(env, BUYING, BUYING)
+    c = rc.escalations("p", r3, cfg=env.cfg, session={})
+    assert [e.issue for e in c.issues] == ["i-pc-1"] and c.reports == (("2026-11-16-1", False), ("2026-11-16-2", False))
+    assert c.issues[0].places[0].reasons == (("2026-11-16-1", "还在买（范围里 1 天）"), ("2026-11-16-2", "还在买（范围里 1 天）"))
+    lines = "\n".join(rc.escalation_lines(c))
+    assert "- `i-pc-1`「不该买」：" in lines and "  - f-pc-1 AAA " in lines and "2026-11-16-2 改完还在买（范围里 1 天）" in lines
+
+
+def test_escalation_needs_both_reports(env):
+    r3 = _two_reports(env, BUYING, NOT_BUYING)
+    assert rc.escalations("p", r3, cfg=env.cfg, session={}).issues == []
+
+
+def test_escalation_counts_tagged_unmatched_new_format_only(env):
+    """不买了却还挂着标签:新格式算没走到改好了,旧格式只数范围里在买的、不算。"""
+    tags = {"tags": {"f-pc-1": "unhandled"}}
+    r3 = _two_reports(env, BUYING, NOT_BUYING, session3=tags)
+    c = rc.escalations("p", r3, cfg=env.cfg, session={})
+    assert c.issues[0].places[0].reasons[1] == ("2026-11-16-2", "不买了，却还挂着 `unhandled`")
+
+
+def test_escalation_old_format_counts_only_in_range(env, tmp_path):
+    tags = {"tags": {"f-pc-1": "unhandled"}}
+    r3 = _two_reports(env, BUYING, NOT_BUYING, session3=tags, old=True)
+    assert rc.escalations("p", r3, cfg=env.cfg, session={}).issues == []
+
+
+def _family(fid="f-pc-1", issue="i-pc-1"):
+    """整族反馈:范围 D[20]～D[21],存下的基准 event 起止是 D[10]。"""
+    return _fb(fid, "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10]), issue=issue)
+
+
+def test_escalation_unjudged_and_lost_with_tag(env):
+    """同一次形状上还没评(新格式数,旧格式不数);基准 node 对不上又挂着标签(新格式数)。"""
+    unjudged = {"AAA": _buys({D[10]: [D[15]]})}          # 同一次形状,范围外买 D[15]
+    lost = {"AAA": _buys({D[30]: [D[31]]})}              # 没有和 D[10] 共用 K 线的基准 event
+    r3 = _two_reports(env, unjudged, lost, session3={"tags": {"f-pc-1": "unhandled"}}, fbs=[_family()])
+    c = rc.escalations("p", r3, cfg=env.cfg, session={})
+    assert c.issues[0].places[0].reasons == (("2026-11-16-1", "同一次形状上还没评 1 天"),
+                                             ("2026-11-16-2", "基准 node 对不上，挂着 `unhandled`"))
+
+
+def test_escalation_old_format_ignores_unjudged(env):
+    unjudged = {"AAA": _buys({D[10]: [D[15]]})}
+    r3 = _two_reports(env, unjudged, unjudged, fbs=[_family()], old=True)
+    assert rc.escalations("p", r3, cfg=env.cfg, session={}).issues == []
+
+
+def test_escalation_skips_redefined(env):
+    red = {"tags": {"f-pc-1": "redefined"}}
+    r3 = _two_reports(env, BUYING, BUYING, session2=red, session3=red)
+    assert rc.escalations("p", r3, cfg=env.cfg, session={}).issues == []
+
+
+def _row(state, fids=("f-pc-1",)):
+    return {"conditions": [{"where": "bo", "from": list(fids), "state": state}]}
+
+
+def test_escalation_accept_exempts_until_new_place(env):
+    r3 = _two_reports(env, BUYING, BUYING)
+    s = _row(f"declined {TODAY} 升级题（i-pc-1）：用户定为接受")
+    c = rc.escalations("p", r3, cfg=env.cfg, session=s)
+    assert c.issues == [] and "用户定为接受" in c.exempt[0] and "不升级" in c.exempt[0]
+    # 答题之后这个 issue 又标了一处:作废,照常升级
+    _save(env, _fb("f-pc-2", "AAA", D[40], issue="i-pc-1"))
+    env.app.buys = BUYING
+    rc.report_path(r3).write_text(NEW, encoding="utf-8")
+    r4 = _round(env, "2026-11-17-2.json")
+    c = rc.escalations("p", r4, cfg=env.cfg, session=s)
+    assert [e.issue for e in c.issues] == ["i-pc-1"] and "新标的 f-pc-2" in c.exempt[0] and "照常升级" in c.exempt[0]
+
+
+def _edit_fb(env, fid, **changes):
+    st = revision.read_annotations(env.cfg)
+    cur = {f["id"]: {**f, "symbol": c["symbol"]} for c in st["state"]["charts"] for f in c.get("feedback", [])}[fid]
+    return {"kind": "feedback", "id": fid, "base": st["revs"]["feedback"][fid], "value": {**cur, **changes}}
+
+
+def test_escalation_names_issues_by_this_round(env):
+    """f-pc-1 两份报告都还在买;第 1 份时没 issue,这一轮定格前用户把它归进 i-pc-1:两份都按这一轮的 i-pc-1 认。"""
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20]))
+    env.write_mapping()
+    env.app.buys = BUYING
+    _round(env, "2026-11-16-1.json", report=NEW)
+    _round(env, "2026-11-16-2.json", report=NEW)
+    _save(env, _edit_fb(env, "f-pc-1", issue="i-pc-1"))
+    r3 = _round(env, "2026-11-17-1.json")
+    assert [e.issue for e in rc.escalations("p", r3, cfg=env.cfg, session={}).issues] == ["i-pc-1"]
+
+
+def test_escalation_first_version_report_is_new_format(env):
+    """第 1 轮定格时还没有 app(第一版报告),用的是新版 round 文件:那份报告按新格式数,还没评的处算没走到改好了。"""
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    r1 = env.round("p/2026-11-16-1.json")
+    revision.start_round("p", r1, no_app=True, cfg=env.cfg, registry=_registry({}))
+    rc.report_path(r1).write_text("# p 改版报告（第一版）\n", encoding="utf-8")
+    env.write_mapping()
+    _save(env, _family())
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]]})}        # 同一次形状上范围外买 D[15]:还没评
+    _round(env, "2026-11-17-1.json", report=NEW)
+    r3 = _round(env, "2026-11-18-1.json")
+    c = rc.escalations("p", r3, cfg=env.cfg, session={})
+    assert c.reports == (("2026-11-16-1", False), ("2026-11-17-1", False)) and [e.issue for e in c.issues] == ["i-pc-1"]
+
+
+def test_escalation_accept_voided_when_content_edited(env):
+    """「接受」之后,这个 issue 某处的理由改了:豁免作废,照常升级。"""
+    r3 = _two_reports(env, BUYING, BUYING)
+    s = _row(f"declined {TODAY} 升级题（i-pc-1）：用户定为接受")
+    _save(env, _edit_fb(env, "f-pc-1", note="改写过的理由"))
+    rc.report_path(r3).write_text(NEW, encoding="utf-8")
+    env.app.buys = BUYING
+    r4 = _round(env, "2026-11-17-2.json")
+    c = rc.escalations("p", r4, cfg=env.cfg, session=s)
+    assert [e.issue for e in c.issues] == ["i-pc-1"] and "改过的 f-pc-1" in c.exempt[0]
+
+
+def test_escalation_mark_recounts_unlike_accept(env):
+    """第 1 轮答的、之后没有新标的处:「接受」不再升级;「去图上标」从第 1 轮起重新数,第 1、2 两份都算,照常升级。"""
+    r3 = _two_reports(env, BUYING, BUYING)
+    _write_plan(env.round("p/2026-11-16-1.json"), _plan(
+        sec2="1. 升级题\n<!-- @covers 1: escalate:i-pc-1 -->\n<!-- @answer 1: escalate:i-pc-1 => 选了 -->"))
+    accept = _row(f"declined {TODAY} 升级题（i-pc-1）：用户定为接受")
+    assert rc.escalations("p", r3, cfg=env.cfg, session=accept).issues == []
+    mark = _row(f"noted {TODAY} 升级题（i-pc-1）：用户选去图上标（AAA {D[20]}）")
+    c = rc.escalations("p", r3, cfg=env.cfg, session=mark)
+    assert [e.issue for e in c.issues] == ["i-pc-1"] and c.exempt == []
+
+
+def test_escalation_retranslate_recounts_from_the_answer_round(env):
+    """「换个译法」在第 2 轮答的:从第 2 轮重新数,第 1、2 份报告里第 1 份不算,不升级;在第 1 轮答的:两份都算。"""
+    r3 = _two_reports(env, BUYING, BUYING)
+    s = _row(f"unmeasured {TODAY} 新译法；{TODAY} 升级题（i-pc-1）：用户定为换个译法")
+    ask = _plan(sec2="1. 升级题\n<!-- @covers 1: escalate:i-pc-1 f-pc-1 -->\n<!-- @answer 1: escalate:i-pc-1 => 换个译法 -->")
+    r1, r2 = env.round("p/2026-11-16-1.json"), env.round("p/2026-11-16-2.json")
+    _write_plan(r2, ask)
+    c = rc.escalations("p", r3, cfg=env.cfg, session=s)
+    assert c.issues == [] and "从 2026-11-16-2 起重新数" in c.exempt[0]
+    plan_marks.plan_path(r2).unlink()
+    _write_plan(r1, ask)
+    assert [e.issue for e in rc.escalations("p", r3, cfg=env.cfg, session=s).issues] == ["i-pc-1"]
+
+
+def test_escalation_old_sentence_covers_every_issue_of_the_row(env):
+    fbs = [_fb("f-pc-1", "AAA", D[20], issue="i-pc-1"), _fb("f-pc-2", "AAA", D[20], note="别的", issue="i-pc-2")]
+    r3 = _two_reports(env, BUYING, BUYING, fbs=fbs)
+    assert [e.issue for e in rc.escalations("p", r3, cfg=env.cfg, session={}).issues] == ["i-pc-1", "i-pc-2"]
+    old = _row(f"declined {TODAY} 升级题：用户定为这一类当天看不出", fids=("f-pc-1", "f-pc-2"))
+    assert rc.escalations("p", r3, cfg=env.cfg, session=old).issues == []
+    new = _row(f"declined {TODAY} 升级题（i-pc-1）：用户定为接受", fids=("f-pc-1", "f-pc-2"))
+    assert [e.issue for e in rc.escalations("p", r3, cfg=env.cfg, session=new).issues] == ["i-pc-2"]
+
+
+def test_escalation_same_day_rounds_use_the_plan_answer(env):
+    """三轮同一天。f-pc-2 在第 2 轮定格前新标、用户在第 2 轮答了「接受」:清单里有回答时认第 2 轮,f-pc-2 不算新标的,
+    不升级;清单里没有回答时认不出是哪一轮,取那天最早的第 1 轮,f-pc-2 算新标的,照常升级(宁可多升级)。"""
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], issue="i-pc-1"))
+    env.write_mapping()
+    env.app.buys = BUYING
+    r1 = _round(env, "2026-11-16-1.json", report=NEW, at="2026-11-16")
+    _save(env, _fb("f-pc-2", "AAA", D[40], issue="i-pc-1"))
+    r2 = _round(env, "2026-11-16-2.json", report=NEW, at="2026-11-16")
+    r3 = _round(env, "2026-11-16-3.json", at="2026-11-16")
+    s = _row("declined 2026-11-16 升级题（i-pc-1）：用户定为接受")
+    assert [e.issue for e in rc.escalations("p", r3, cfg=env.cfg, session=s).issues] == ["i-pc-1"]
+    _write_plan(r2, _plan(sec2="1. 升级\n<!-- @covers 1: escalate:i-pc-1 -->\n<!-- @answer 1: escalate:i-pc-1 => 接受 -->"))
+    assert rc.escalations("p", r3, cfg=env.cfg, session=s).issues == []
+    assert r1.is_file()
+
+
+def test_escalation_cannot_count_without_mapping_before(env):
+    r3 = _two_reports(env, BUYING, BUYING)
+    before_path(r3).unlink()
+    c = rc.escalations("p", r3, cfg=env.cfg, session={})
+    assert c.issues == [] and "2026-11-17-1.mapping-before.yaml" in c.problems[0]
+    assert "数不了" in "\n".join(rc.escalation_lines(c))
+
+
+def test_escalation_fewer_than_two_reports(env):
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], issue="i-pc-1"))
+    env.write_mapping()
+    env.app.buys = BUYING
+    _round(env, "2026-11-16-1.json", report=NEW)
+    r2 = _round(env, "2026-11-16-2.json")
+    c = rc.escalations("p", r2, cfg=env.cfg, session={})
+    assert c.issues == [] and "只有 1 份改版报告" in c.note
+
+
+def test_digest_has_escalation_section(env):
+    _two_reports(env, BUYING, BUYING)
+    sec = _section(_digest(env, name="p/2026-11-17-1.json"), "升级")
+    assert "- `i-pc-1`「不该买」：" in sec and "escalate:<issue 名>" in sec
+
+
+def test_digest_reads_an_explicit_mapping_file(env, tmp_path):
+    """摘要可以显式给一份 mapping 文件(试跑用):账本一节和升级的豁免句都照它,app 仍由注册表找。"""
+    _two_reports(env, BUYING, BUYING)
+    copy = tmp_path / "copy.yaml"
+    copy.write_text(_mp().read_text(encoding="utf-8") + "session:\n  conditions:\n    - {where: bo, from: [f-pc-1], "
+                    f"state: \"declined {TODAY} 升级题（i-pc-1）：用户定为接受\"}}\n", encoding="utf-8")
+    plain = _digest(env, name="p/2026-11-17-1.json")
+    assert "- `i-pc-1`「不该买」：" in _section(plain, "升级")
+    digest = _digest(env, name="p/2026-11-17-1.json", mapping_file=copy)
+    assert "conditions（1 行）" in _section(digest, "账本") and "用户定为接受" in _section(digest, "升级")
+    assert "- `i-pc-1`「不该买」：" not in _section(digest, "升级")
+
+
+# ───────────────────────── 出局清单 ─────────────────────────
+
+OUT_PLAN = _plan(sec2="{sec2}", out="<!-- @out a.def: definition 「冲高回落吃掉大半就算失败」 -->\n"
+                                    "<!-- @out a.led: ledger bo.led -->\n<!-- @out a.cap: none 会话定的 40 天 -->")
+
+
+def _supports(plan_text, definition, conds):
+    marks = plan_marks.parse_plan(plan_text)
+    return marks, {s.entry.name: s for s in rc.outbound_support(marks, definition, conds)}
+
+
+def test_outbound_definition_quote():
+    marks, s = _supports(OUT_PLAN.format(sec2=""), "横盘后放量突破\n冲高回落吃掉\n大半就算失败", [])
+    assert s["a.def"].supported                      # 去掉空白再比:定义折行也认
+    marks, s = _supports(OUT_PLAN.format(sec2=""), "横盘后放量突破", [])
+    assert not s["a.def"].supported
+    assert any("a.def" in p and "定义里找不到" in p for p in rc.check_outbound(marks, list(s.values())))
+
+
+def test_outbound_ledger_row_needs_a_fixed_sentence():
+    ok = [{"where": "bo.led", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation，原话「跌回去就算」"}]
+    _, s = _supports(OUT_PLAN.format(sec2=""), "", ok)
+    assert s["a.led"].supported
+    between = [{"where": "bo.led", "from": [], "state": "pending 2026-11-17 两轮之间用户定：「这次就算失败」；"
+                                                       "用户明说这样就算这次失败；待下一轮实施"}]
+    assert _supports(OUT_PLAN.format(sec2=""), "", between)[1]["a.led"].supported
+    plain = [{"where": "bo.led", "from": [], "state": "from_definition 2026-11-16 用户定为 invalidation"}]
+    assert "没有出局核对或两轮之间的固定句" in _supports(OUT_PLAN.format(sec2=""), "", plain)[1]["a.led"].why
+    later_setback = [{"where": "bo.led", "from": [], "state": "from_choice 2026-11-16 出局核对：用户定为 invalidation；"
+                                                             "2026-11-18 出局核对：用户定为 setback"}]
+    s = _supports(OUT_PLAN.format(sec2=""), "", later_setback)[1]["a.led"]
+    assert s.supported is False and "最晚定的是 setback" in s.why
+    assert "没有 where 为 bo.led" in _supports(OUT_PLAN.format(sec2=""), "", [])[1]["a.led"].why
+
+
+def test_outbound_setback_flag_does_not_support():
+    """账本那一行最晚那句两轮之间的话带着「按 setback 理解」(用户只说了以后别买):撑不住,同最晚一句是 setback。"""
+    flagged = "pending 2026-11-17 两轮之间用户定：「这种以后别买」；按 setback 理解；待下一轮实施"
+    s = _supports(OUT_PLAN.format(sec2=""), "", [{"where": "bo.led", "from": [], "state": flagged}])[1]["a.led"]
+    assert s.supported is False and "按 setback 理解" in s.why
+    said = ("from_choice 2026-11-16 出局核对：用户定为 invalidation；2026-11-17 两轮之间用户说：「以后别买」；"
+            "AAA 2025-05-08 记不算；按 setback 理解")                      # 最晚那句是带标志的逐天的话
+    assert _supports(OUT_PLAN.format(sec2=""), "", [{"where": "bo.led", "from": [], "state": said}])[1]["a.led"].supported is False
+    later = flagged + "；2026-11-18 出局核对：用户定为 invalidation"         # 之后他在题里定了 invalidation
+    assert _supports(OUT_PLAN.format(sec2=""), "", [{"where": "bo.led", "from": [], "state": later}])[1]["a.led"].supported
+
+
+def _led(state):
+    return _supports(OUT_PLAN.format(sec2=""), "", [{"where": "bo.led", "from": [], "state": state}])[1]["a.led"]
+
+
+def test_outbound_ledger_none_never_supports():
+    marks, s = _supports(_plan(out="<!-- @out a.n: ledger none -->"), "", [
+        {"where": "none", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation"}])
+    assert s["a.n"].supported is False and "ledger none" in s["a.n"].why
+
+
+def test_outbound_between_needs_invalidation_flag():
+    """两轮之间的话只有带「用户明说这样就算这次失败」(between --invalidation)才撑得住回不来的写法;没带标志的
+    (哪怕原话听着像)不算,且作为最晚一句时盖过更早的 invalidation;原话里写着标志、固定句的不算。"""
+    flagged = "pending 2026-11-17 两轮之间用户定：「跌回去就算这次失败」；用户明说这样就算这次失败；待下一轮实施"
+    assert _led(flagged).supported
+    plain = "pending 2026-11-17 两轮之间用户定：「这次就算失败」；待下一轮实施"
+    s = _led(plain)
+    assert s.supported is False and "没带「用户明说这样就算这次失败」" in s.why
+    later_plain = ("from_choice 2026-11-16 出局核对：用户定为 invalidation；2026-11-17 两轮之间用户定：「门槛松一点」"
+                   "；待下一轮实施")
+    assert _led(later_plain).supported is False
+    in_quote = "pending 2026-11-17 两轮之间用户定：「用户明说这样就算这次失败」；待下一轮实施"
+    assert _led(in_quote).supported is False                 # 标志写在原话里不算
+    quoted_sentence = ("pending 2026-11-17 两轮之间用户定：「上次 2026-11-16 出局核对：用户定为 invalidation 不对」"
+                       "；待下一轮实施")
+    s = _led(quoted_sentence)                                # 原话里的固定句不算:最晚(也是唯一)一句是没带标志的话
+    assert s.supported is False and "2026-11-17" in s.why
+
+
+def test_outbound_none_must_be_in_second_section():
+    marks, s = _supports(OUT_PLAN.format(sec2=""), "冲高回落吃掉大半就算失败", [
+        {"where": "bo.led", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation"}])
+    probs = rc.check_outbound(marks, list(s.values()))
+    assert len(probs) == 1 and "a.cap" in probs[0] and "第二段里没有哪一条写了 out:a.cap" in probs[0]
+    sec2 = "1. 上限题\n<!-- @covers 1: out:a.cap -->\n<!-- @defer 1: 题数满了 -->"
+    marks, s = _supports(OUT_PLAN.format(sec2=sec2), "冲高回落吃掉大半就算失败", [
+        {"where": "bo.led", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation"}])
+    assert rc.check_outbound(marks, list(s.values())) == []
+
+
+# ───────────────────────── 处理清单漏项 ─────────────────────────
+
+@pytest.fixture
+def one(env):
+    """一轮(之前没有报告):反馈 f-pc-1(在买)、和 app 相反的正样本 s-pc-2(没买到)、用到了没对到 node 的特征
+    w-pc-5 的样本 s-pc-3(一致)、定格前账本里一行 pending、这一版抽看答「不是」的 BBB。"""
+    _save(env, _pat(),
+          _op("feature", "w-pc-5", {"id": "w-pc-5", "name": "底部平稳"}),
+          _op("box", "b-pc-4", {"id": "b-pc-4", "symbol": "AAA", "feature": "w-pc-5", "start": D[5], "end": D[10]}),
+          _fb("f-pc-1", "AAA", D[20]), _sample("s-pc-2", "AAA", D[100]),
+          {**_sample("s-pc-3", "AAA", D[10]), "value": {**_sample("s-pc-3", "AAA", D[10])["value"], "members": ["b-pc-4"]}})
+    env.write_mapping(session={"conditions": [
+        {"where": "bo.todo", "from": [], "state": "pending 2026-11-17 两轮之间用户定：「以后这种别买」；待下一轮实施"}]})
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]], D[19]: [D[20]]})}
+    R = _round(env, "2026-11-18-1.json")
+    rnd = json.loads(R.read_text(encoding="utf-8"))
+    pool = R.parent / "pool"
+    pool.mkdir()
+    (pool / f"2026-11-18-{rnd['app_ver']}.yaml").write_text(
+        f"app_ver: {rnd['app_ver']}\nsamples:\n  - {{symbol: BBB, date: '2025-02-03', answer: no}}\n"
+        "  - {symbol: CCC, date: '2025-02-04', answer: yes}\n", encoding="utf-8")
+    (pool / "2026-11-01-old.yaml").write_text(
+        "app_ver: old\nsamples:\n  - {symbol: DDD, date: '2025-01-01', answer: no}\n", encoding="utf-8")
+    return SimpleNamespace(R=R, env=env)
+
+
+ALL = "f-pc-1 s-pc-2 w-pc-5 pending:bo.todo pool:BBB/2025-02-03"
+
+
+def _check_plan(one, text):
+    _write_plan(one.R, text)
+    return rc.check_plan("p", one.R, cfg=one.env.cfg, registry=one.env.registry)
+
+
+def test_plan_everything_covered_passes(one):
+    out = _check_plan(one, _plan(sec1=f"1. 全部\n<!-- @covers 1: {ALL} -->"))
+    assert out.ok, out.problems
+
+
+@pytest.mark.parametrize("token, words", [
+    ("f-pc-1", "反馈 f-pc-1"), ("s-pc-2", "和 app 相反的样本 s-pc-2"), ("w-pc-5", "还没对到 node 的特征 w-pc-5(底部平稳)"),
+    ("pending:bo.todo", "账本里的待办行 bo.todo"), ("pool:BBB/2025-02-03", "抽看时用户答「不是」的 BBB 2025-02-03")])
+def test_plan_each_kind_of_token_must_be_covered(one, token, words):
+    rest = " ".join(t for t in ALL.split() if t != token)
+    out = _check_plan(one, _plan(sec1=f"1. 其余\n<!-- @covers 1: {rest} -->"))
+    assert len(out.problems) == 1 and words in out.problems[0] and f"@covers 写了 {token}" in out.problems[0]
+
+
+def test_plan_missing_or_broken(one):
+    out = rc.check_plan("p", one.R, cfg=one.env.cfg, registry=one.env.registry)
+    assert out.problems[0].startswith("还没有处理清单 2026-11-18-1.plan.md:每轮都要写")
+    out = _check_plan(one, "# 清单\n")
+    assert out.problems and all(p.startswith("处理清单的标记有错") for p in out.problems)
+
+
+def test_plan_second_section_needs_answer_or_defer(one):
+    sec2 = "2. 一题\n<!-- @covers 2: f-pc-1 -->"
+    out = _check_plan(one, _plan(sec1=f"1. 其余\n<!-- @covers 1: {ALL.replace('f-pc-1 ', '')} -->", sec2=sec2))
+    assert out.problems == ["清单第 2 条在第二段,既没有回答标记(@answer / @days / @redefined),也没写延到下一轮(@defer)"]
+    out = _check_plan(one, _plan(sec1=f"1. 其余\n<!-- @covers 1: {ALL.replace('f-pc-1 ', '')} -->",
+                                 sec2=sec2 + "\n<!-- @answer 2: f-pc-1 => 加上这条 -->"))
+    assert out.ok, out.problems
+
+
+def test_plan_before_answers_skips_only_the_answer_requirement(one):
+    """出题前的模式:第二段的条还没回答不算问题;漏项、该在第二段却不在,照样报。"""
+    sec2 = "2. 一题\n<!-- @covers 2: f-pc-1 -->"
+    text = _plan(sec1=f"1. 其余\n<!-- @covers 1: {ALL.replace('f-pc-1 ', '')} -->", sec2=sec2)
+    _write_plan(one.R, text)
+    before = rc.check_plan("p", one.R, cfg=one.env.cfg, registry=one.env.registry, before_answers=True)
+    assert before.ok, before.problems
+    assert any("出题前的检查" in x for x in before.info)
+    assert not rc.check_plan("p", one.R, cfg=one.env.cfg, registry=one.env.registry).ok
+    _write_plan(one.R, _plan(sec1=f"1. 其余\n<!-- @covers 1: {ALL.replace('f-pc-1 ', '').replace('s-pc-2 ', '')} -->",
+                             sec2=sec2))
+    before = rc.check_plan("p", one.R, cfg=one.env.cfg, registry=one.env.registry, before_answers=True)
+    assert len(before.problems) == 1 and "@covers 写了 s-pc-2" in before.problems[0]
+
+
+def test_plan_unjudged_feedback_must_be_in_second_section(env):
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]]})}          # 同一次形状上范围外买 D[15]:还没评
+    R = _round(env, "2026-11-18-1.json")
+    _write_plan(R, _plan(sec3="1. 不改\n<!-- @covers 1: f-pc-1 -->"))
+    out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 1 and "同一次形状上还有 1 天没评" in out.problems[0] and "第 1 条(第三段)" in out.problems[0]
+    _write_plan(R, _plan(sec2="1. 逐天题\n<!-- @covers 1: f-pc-1 -->\n<!-- @days 1: f-pc-1 不算 " + D[15] + " -->"))
+    assert rc.check_plan("p", R, cfg=env.cfg, registry=env.registry).ok
+
+
+def _three_rounds_with_legacy(env, legacy):
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    _round(env, "2026-11-16-1.json", report=NEW)
+    _round(env, "2026-11-16-2.json", report=NEW + legacy)
+    return _round(env, "2026-11-17-1.json")
+
+
+def test_plan_legacy_questions(env):
+    R = _three_rounds_with_legacy(env, "\n## 下一轮要问你的\n\n1. 甲\n2. 乙\n")
+    check = lambda text: (_write_plan(R, text), rc.check_plan("p", R, cfg=env.cfg, registry=env.registry))[1]  # noqa: E731
+    out = check(_plan(sec2="1. 甲\n<!-- @covers 1: legacy:1 -->\n<!-- @answer 1: legacy:1 => 选了 -->"))
+    assert len(out.problems) == 1 and "第 2 条「乙」" in out.problems[0] and "legacy:2" in out.problems[0]
+    out = check(_plan(sec2="1. 甲\n<!-- @covers 1: legacy:1 -->\n<!-- @answer 1: legacy:1 => 选了 -->",
+                      sec3="2. 乙\n<!-- @covers 2: legacy:2 -->"))
+    assert len(out.problems) == 1 and "要放进第二段" in out.problems[0] and "@withdraw" in out.problems[0]
+    out = check(_plan(sec2="1. 甲\n<!-- @covers 1: legacy:1 -->\n<!-- @answer 1: legacy:1 => 选了 -->",
+                      sec3="2. 乙\n<!-- @covers 2: legacy:2 -->\n<!-- @withdraw legacy:2: 那几张图已经不买了 -->"))
+    assert out.ok, out.problems
+    out = check(_plan(sec2="1. 甲乙\n<!-- @covers 1: legacy:1 legacy:2 -->\n<!-- @defer 1: 题数满了 -->",
+                      sec3="2. x\n<!-- @covers 2: s-pc-1 -->\n<!-- @withdraw legacy:3: 多写了 -->"))
+    assert out.problems == ["撤掉的遗留题第 3 条(.plan.md 第 12 行)不存在:上一份报告只有 2 条"]
+
+
+def test_plan_escalation_and_outbound_tokens(env):
+    _two_reports(env, BUYING, BUYING)
+    R = env.round("p/2026-11-17-1.json")
+    out_block = "<!-- @out bo.cap: none 会话定的上限 -->"
+    _write_plan(R, _plan(sec3="1. x\n<!-- @covers 1: f-pc-1 -->", out=out_block))
+    out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
+    assert any("escalate:i-pc-1" in p for p in out.problems) and any("out:bo.cap" in p for p in out.problems)
+    _write_plan(R, _plan(sec2="1. 升级与上限\n<!-- @covers 1: f-pc-1 escalate:i-pc-1 out:bo.cap -->\n"
+                              "<!-- @answer 1: escalate:i-pc-1 => 接受 -->", out=out_block))
+    assert rc.check_plan("p", R, cfg=env.cfg, registry=env.registry).ok
+
+
+def test_plan_reports_escalation_it_cannot_count(env):
+    _two_reports(env, BUYING, BUYING)
+    R = env.round("p/2026-11-17-1.json")
+    before_path(R).unlink()
+    _write_plan(R, _plan(sec3="1. x\n<!-- @covers 1: f-pc-1 -->"))
+    out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
+    assert any(p.startswith("升级算不出") for p in out.problems)
+
+
+def test_plan_needed_even_when_nothing_to_place(env):
+    """三段都为空也要写清单(空的三段和出局清单块):没有就不过,写了就过。"""
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    R = _round(env, "2026-11-18-1.json")
+    out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 1 and out.problems[0].startswith("还没有处理清单")
+    _write_plan(R, _plan(sec1="没有", sec2="没有", sec3="没有"))
+    assert rc.check_plan("p", R, cfg=env.cfg, registry=env.registry).ok
+
+
+def test_plan_redefined_feedback_need_not_be_asked(env):
+    """同一次形状上有没评日子的反馈挂着 redefined(用户说过它不再作数):不再要求进第二段。"""
+    _save(env, _pat(), _family())
+    env.write_mapping(session={"tags": {"f-pc-1": "redefined"}, "conditions": [
+        {"where": "none", "from": ["f-pc-1"], "state": "noted 2026-11-17 用户同意不再作数（f-pc-1）：「不算了」"}]})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]]})}
+    R = _round(env, "2026-11-18-1.json")
+    _write_plan(R, _plan(sec3="1. 不再作数\n<!-- @covers 1: f-pc-1 -->"))
+    assert rc.check_plan("p", R, cfg=env.cfg, registry=env.registry).ok
+
+
+def test_plan_unreadable_session_at_freeze(one):
+    before_path(one.R).write_text("session: [坏\n", encoding="utf-8")
+    out = _check_plan(one, _plan(sec1=f"1. 全部\n<!-- @covers 1: {ALL} -->"))
+    assert any("定格前存下的 mapping 原样" in p and "会话段读不出" in p for p in out.problems)
+
+
+# ───────────────────────── 自查 ─────────────────────────
+
+def _passing(*_):
+    return True, "1 passed"
+
+
+def test_self_check_all_pass_and_each_failure(one):
+    env, R = one.env, one.R
+    looked = []
+
+    def look(app, sym, day):
+        looked.append((app, sym, day))
+        return True, "ok"
+    _write_plan(R, _plan(sec3="1. 特征不对\n<!-- @covers 1: w-pc-5 -->"))
+    out = rc.self_check("p", R, run_tests=_passing, run_look=look, cfg=env.cfg, registry=env.registry)
+    assert out.ok, out.problems
+    assert looked == [("bo_only", "AAA", D[10])]                 # 挑一张 app 买到了的正样本
+    out = rc.self_check("p", R, run_tests=lambda d: (False, "E   assert 1 == 2\n1 failed"), run_look=look,
+                        cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 1 and "app 的测试没过(tests/path2_apps/bo_only)" in out.problems[0] and "1 failed" in out.problems[0]
+    out = rc.self_check("p", R, run_tests=_passing, run_look=lambda *a: (False, "KeyError: 'x'"),
+                        cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 1 and "看图脚本在 AAA" in out.problems[0]
+    _write_plan(R, _plan(sec1="1. 特征打算对到 bo\n<!-- @covers 1: w-pc-5 -->"))
+    out = rc.self_check("p", R, run_tests=_passing, run_look=look, cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 1 and "特征 w-pc-5(底部平稳)还没对到 node" in out.problems[0]
+
+
+def test_self_check_mapping_and_registration(one):
+    env, R = one.env, one.R
+    _mp().write_text(_mp().read_text(encoding="utf-8").replace("reference: bo", "reference: nope"), encoding="utf-8")
+    out = rc.self_check("p", R, run_tests=_passing, run_look=_passing, cfg=env.cfg, registry=env.registry)
+    assert any("mapping.yaml 有问题" in p for p in out.problems)
+    env.write_mapping(pattern="q")
+    out = rc.self_check("p", R, run_tests=_passing, run_look=_passing, cfg=env.cfg, registry=env.registry)
+    assert out.problems == ["没有已注册的 app 写 pattern p(app 没注册上,或 mapping.yaml 读不出):跑 round_state.py 看总览"]
+
+
+# ───────────────────────── 走完 ─────────────────────────
+
+GOOD_TAIL = "\n## 这一版按清单做了什么\n\n1. 改了。\n2. 你选了先放着。\n\n## 这一版的 invalidation\n\n- 没有。\n\n" \
+            "## 下一轮要问你的\n\n- 清单第 2 条：再问一次。\n"
+FIN_PLAN = _plan(sec1="1. 改\n<!-- @covers 1: f-pc-1 -->",
+                 sec2="2. 逐天\n<!-- @covers 2: f-pc-2 -->\n<!-- @defer 2: 题数满了 -->")
+
+
+@pytest.fixture
+def fin(env):
+    """一轮,改完之后:f-pc-1 还在买(挂 unhandled),f-pc-2 不买了(没标签)。快照已写进会话段,清单、草稿都齐。"""
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20]), _fb("f-pc-2", "AAA", D[40]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[39]: [D[40]]})}
+    R = _round(env, "2026-11-18-1.json")
+    snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+    session = {"snapshot": snap, "tags": {"f-pc-1": "unhandled"}}
+    env.write_mapping(session=session)
+    _write_plan(R, FIN_PLAN)
+    rc.draft_path(R).write_text(NEW + GOOD_TAIL, encoding="utf-8")
+    return SimpleNamespace(R=R, env=env, session=session, snap=snap)
+
+
+def _finish(fin, **kw):
+    return rc.finish("p", fin.R, cfg=fin.env.cfg, registry=fin.env.registry, **kw)
+
+
+def test_finish_passes_saves_report_and_removes_draft(fin):
+    out = _finish(fin)
+    assert out.ok, out.problems
+    assert out.saved == rc.report_path(fin.R) and out.saved.read_text(encoding="utf-8") == NEW + GOOD_TAIL
+    assert not rc.draft_path(fin.R).exists()
+    rc.draft_path(fin.R).write_text("另一份草稿", encoding="utf-8")
+    again = _finish(fin)                       # 报告已经存在:这一轮已经走完,什么都不查、不改
+    assert again.already == rc.report_path(fin.R) and again.ok and again.saved is None
+    assert rc.report_path(fin.R).read_text(encoding="utf-8") == NEW + GOOD_TAIL
+    assert rc.draft_path(fin.R).read_text(encoding="utf-8") == "另一份草稿"
+
+
+def test_finish_refuses_without_draft(fin):
+    rc.draft_path(fin.R).unlink()
+    with pytest.raises(rc.CheckError, match="还没有报告草稿 2026-11-18-1.report.draft.md"):
+        _finish(fin)
+
+
+def _fails(fin, *words):
+    out = _finish(fin)
+    assert not out.ok and out.saved is None and rc.draft_path(fin.R).exists() and not rc.report_path(fin.R).exists()
+    for w in words:
+        assert any(w in p for p in out.problems), (w, out.problems)
+    return out
+
+
+def test_finish_snapshot_must_be_written(fin):
+    fin.env.write_mapping(session={**fin.session, "snapshot": {"seen": {"pc": 0}, "samples": []}})
+    _fails(fin, "会话段里的快照不是这一轮定格那份")
+
+
+def test_finish_matched_needs_a_tag(fin):
+    fin.env.write_mapping(session={"snapshot": fin.snap})
+    _fails(fin, "反馈 f-pc-1(AAA ", "还在买(1 天),没挂原因标签")
+
+
+def test_finish_unmatched_must_not_keep_a_tag(fin):
+    fin.env.write_mapping(session={**fin.session, "tags": {"f-pc-1": "unhandled", "f-pc-2": "hindsight"}})
+    _fails(fin, "反馈 f-pc-2", "已经不买了,却还挂着 `hindsight`:要去掉")
+    fin.env.write_mapping(session={**fin.session, "tags": {"f-pc-1": "unhandled", "f-pc-2": "redefined"},
+                                   "conditions": [{"where": "none", "from": ["f-pc-2"],
+                                                   "state": "noted 2026-11-18 用户同意不再作数（f-pc-2）：「不算了」"}]})
+    assert _finish(fin).ok
+
+
+def test_finish_unjudged_must_not_keep_a_tag(env):
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]]})}
+    R = _round(env, "2026-11-18-1.json")
+    snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+    env.write_mapping(session={"snapshot": snap, "tags": {"f-pc-1": "unhandled"}})
+    rc.draft_path(R).write_text(NEW + GOOD_TAIL.replace("2. 你选了先放着。\n", "").replace("- 清单第 2 条：再问一次。", "没有。"),
+                                encoding="utf-8")
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
+    assert any("同一次形状上还有没评的日子,却还挂着 `unhandled`" in p for p in out.problems), out.problems
+
+
+def test_finish_lost_needs_tag_or_explanation(env):
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
+          _fb("f-pc-11", "AAA", D[60]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[30]: [D[31]]})}            # 基准 event 和存下的 D[10] 不共用 K 线:lost
+    R = _round(env, "2026-11-18-1.json")
+    snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+    env.write_mapping(session={"snapshot": snap})
+    _write_plan(R, _plan(sec3="1. 照旧\n<!-- @covers 1: f-pc-1 f-pc-11 -->"))
+    head = "基准 node 对不上的反馈（页面上显示成 `unmatched`），每条请交代一句是改好了、还是认法变了：\n"
+    tail = GOOD_TAIL.replace("1. 改了。\n2. 你选了先放着。\n", "1. 照旧。\n").replace("- 清单第 2 条：再问一次。", "没有。")
+    rc.draft_path(R).write_text(NEW + head + "- [AAA](x)（f-pc-11）：改好了\n\n" + tail, encoding="utf-8")
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry, save=False)
+    assert any("反馈 f-pc-1(" in p and "它那一行还没交代" in p for p in out.problems)   # f-pc-11 那行不算点到 f-pc-1
+    rc.draft_path(R).write_text(NEW + head + "- [AAA](x)（f-pc-1）：改好了——这一族不再买\n\n" + tail, encoding="utf-8")
+    assert rc.finish("p", R, cfg=env.cfg, registry=env.registry, save=False).ok
+    # 段里空了一行、后面还有一条:照样认得出(那一段到下一段的段首或下一个标题为止)
+    rc.draft_path(R).write_text(NEW + head + "- [AAA](x)（f-pc-11）：改好了\n  - 05-08：离范围 3 根\n\n"
+                                "- [AAA](x)（f-pc-1）：改好了\n\n还没评的日子：……\n- （f-pc-1）（待定）\n\n" + tail,
+                                encoding="utf-8")
+    assert rc.finish("p", R, cfg=env.cfg, registry=env.registry, save=False).ok
+    rc.draft_path(R).write_text(NEW + head + "- [AAA](x)（f-pc-1）：（待填：改好了 / 认法变了）\n\n" + tail, encoding="utf-8")
+    env.write_mapping(session={"snapshot": snap, "tags": {"f-pc-1": "unhandled"}})
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry, save=False)
+    assert [p for p in out.problems if "f-pc-1" in p] == [] and any("还有「待填」" in p for p in out.problems)
+
+
+def test_finish_mapping_and_session_must_be_readable(fin):
+    _mp().write_text(_mp().read_text(encoding="utf-8").replace("reference: bo", "reference: nope"), encoding="utf-8")
+    _fails(fin, "mapping.yaml 有问题(compare 用不了)", "没写基准 node")
+    fin.env.write_mapping(session={**fin.session, "tags": {"f-pc-1": "bogus"}})
+    _fails(fin, "mapping.yaml 的会话段读不出", "会话段里的快照不是这一轮定格那份")
+
+
+def test_finish_needs_a_plan(fin):
+    """每轮都要有处理清单:没有就不过,报告不存。"""
+    plan_marks.plan_path(fin.R).unlink()
+    _fails(fin, "还没有处理清单 2026-11-18-1.plan.md")
+
+
+def test_finish_includes_plan_check(env):
+    """清单漏了上一份报告留下的遗留题:漏项检查不过,走完也不过。"""
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20]))
+    env.write_mapping()
+    env.app.buys = BUYING
+    _round(env, "2026-11-16-1.json", report=NEW + "\n## 下一轮要问你的\n\n1. 甲\n2. 乙\n")
+    R = _round(env, "2026-11-17-1.json")
+    env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"],
+                               "tags": {"f-pc-1": "unhandled"}})
+    _write_plan(R, _plan(sec3="1. 照旧\n<!-- @covers 1: f-pc-1 -->"))
+    rc.draft_path(R).write_text(NEW + "\n## 这一版按清单做了什么\n\n1. 照旧。\n\n## 这一版的 invalidation\n\n- 没有。\n\n"
+                                "## 下一轮要问你的\n\n没有。\n", encoding="utf-8")
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
+    assert not out.ok and out.saved is None and any("legacy:1" in p for p in out.problems)
+
+
+def test_finish_first_version_after_no_app_round(env):
+    """定格时还没有 app 的一轮:建好 app、写好快照之后,走完照常核对、存下报告。"""
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    R = env.round("p/2026-11-18-1.json")
+    revision.start_round("p", R, no_app=True, cfg=env.cfg, registry=_registry({}))
+    env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"]})
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    _write_plan(R, _plan(sec1="1. 照标注做第一版\n<!-- @covers 1: s-pc-1 -->"))
+    rc.draft_path(R).write_text("# p 改版报告（第一版）\n" + GOOD_TAIL.replace("2. 你选了先放着。\n", "")
+                                .replace("- 清单第 2 条：再问一次。", "没有。"), encoding="utf-8")
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
+    assert out.ok and out.saved == rc.report_path(R), out.problems
+
+
+def test_finish_no_todo_left(fin):
+    rc.draft_path(fin.R).write_text(NEW + "- 译出的条件：（待填：挡没挡）\n" + GOOD_TAIL, encoding="utf-8")
+    _fails(fin, "报告草稿里还有「待填」:第 6 行")
+
+
+@pytest.mark.parametrize("title", rc.REPORT_TITLES)
+def test_finish_three_sections(fin, title):
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace(f"## {title}", title), encoding="utf-8")
+    _fails(fin, f"没有「{title}」这一节")
+
+
+def test_finish_every_plan_item_reported(fin):
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace("2. 你选了先放着。", "另：你选了先放着。"), encoding="utf-8")
+    _fails(fin, "清单第 2 条在「这一版按清单做了什么」里没有交代")
+
+
+def test_finish_indented_number_is_not_a_plan_item(fin):
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace("2. 你选了先放着。", "   2. 子项里的第二点"), encoding="utf-8")
+    _fails(fin, "清单第 2 条在「这一版按清单做了什么」里没有交代")
+
+
+def test_finish_deferred_read_like_next_round(fin):
+    """「下一轮要问你的」里有子标题:走完和下一轮读遗留题是同一套读法,条目都认得出。"""
+    text = NEW + GOOD_TAIL.replace("## 下一轮要问你的\n\n- 清单第 2 条：再问一次。\n",
+                                   "## 下一轮要问你的\n\n### 方向题\n\n- 清单第 2 条：再问一次。\n- 甲要不要去掉\n")
+    rc.draft_path(fin.R).write_text(text, encoding="utf-8")
+    assert _finish(fin, save=False).ok and rc.legacy_questions(text) == ["清单第 2 条：再问一次。", "甲要不要去掉"]
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace("- 清单第 2 条：再问一次。", "- 再问一次。")
+                                    + "\n## 附\n\n清单第 2 条写在这一节外面\n", encoding="utf-8")
+    _fails(fin, "清单第 2 条延到了下一轮")
+
+
+def test_finish_deferred_in_next_round_section(fin):
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace("清单第 2 条", "清单第 12 条"), encoding="utf-8")
+    _fails(fin, "清单第 2 条延到了下一轮")
+
+
+def test_finish_day_answers_recorded(fin):
+    _write_plan(fin.R, FIN_PLAN.replace("<!-- @defer 2: 题数满了 -->", f"<!-- @days 2: f-pc-2 不算 {D[41]} -->"))
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace("- 清单第 2 条：再问一次。", "没有。"), encoding="utf-8")
+    _fails(fin, f"清单第 2 题 f-pc-2 的 {D[41]} 用户答了「不算」,逐天判断里还没记")
+    fin.env.write_mapping(session={**fin.session, "verdicts": {"f-pc-2": {"cleared": [D[41]]}}})
+    assert _finish(fin).ok
+
+
+def test_finish_redefined_needs_consent_in_the_ledger(fin):
+    """redefined 只认账本里的同意记录:清单里有 @redefined 回答而账本里没有,走完不过;经 set_tag 挂标签时那句回答
+    随同记进账本,之后(包括下一轮)都认得出。"""
+    _write_plan(fin.R, FIN_PLAN.replace("<!-- @defer 2: 题数满了 -->",
+                                        "<!-- @defer 2: 题数满了 -->\n3. 定义放宽\n<!-- @covers 3: f-pc-1 -->\n"
+                                        "<!-- @redefined 3: f-pc-1 => 「这种不算了」 -->"))
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace("2. 你选了先放着。", "2. 你选了先放着。\n3. 你同意不再作数。"),
+                                    encoding="utf-8")
+    fin.env.write_mapping(session={**fin.session, "tags": {"f-pc-1": "redefined"}})
+    _fails(fin, "f-pc-1 挂了 `redefined`", "账本里找不到用户同意的记录")
+    fin.env.write_mapping(session=fin.session)
+    L.set_tag(_mp(), "f-pc-1", "redefined", plan=plan_marks.plan_path(fin.R), date="2026-11-18")
+    (row,) = yaml.safe_load(_mp().read_text(encoding="utf-8"))["session"]["conditions"]
+    assert row == {"where": "none", "from": ["f-pc-1"], "state": "noted 2026-11-18 用户同意不再作数（f-pc-1）：「这种不算了」"}
+    plan_marks.plan_path(fin.R).write_text(FIN_PLAN, encoding="utf-8")       # 清单里没有那道题了也认:记录在账本
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL, encoding="utf-8")
+    assert _finish(fin).ok
+
+
+# ───────────────────────── 开头判断 ─────────────────────────
+
+def _registry(apps: dict, errors=None):
+    """鸭子类型的注册表:{app 名: 模块};errors 是没注册上的目录 → 原因。"""
+    return SimpleNamespace(ids=lambda: sorted(apps), get=apps.get, errors=lambda: dict(errors or {}))
+
+
+def _open(env, pattern=None, registry=None, disk=None):
+    return rc.opening(pattern, cfg=env.cfg, registry=registry or _registry({"bo_only": bo_only}),
+                      rounds_dir=env.round("x").parent, disk=disk or {}, today="2026-11-18")
+
+
+def test_opening_rule1_which_pattern(env):
+    _save(env, _pat(name="p"), _pat(name="q"))
+    assert _open(env).conclusion == "问用户：标注里有 2 个 pattern(p、q),这次要处理哪个"
+    assert _open(env, "zz").conclusion.startswith("问用户：标注里没有叫 zz 的 pattern")
+
+
+def test_opening_rule2_unfinished_rounds(env):
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    R = _round(env, "2026-11-18-1.json")
+    op = _open(env)
+    assert op.conclusion.startswith("续跑 ") and "2026-11-18-1.json——先补写快照" in op.conclusion
+    extra = env.round("p/2026-11-18-2.json")
+    extra.write_text(R.read_text(encoding="utf-8"), encoding="utf-8")
+    assert _open(env).conclusion.startswith("停下告诉用户：pattern p 有 2 轮都没走完")
+
+
+def test_opening_stops_on_unreadable_round_file(env):
+    _save(env, _pat())
+    env.write_mapping()
+    bad = env.round("p/2026-11-18-1.json")
+    bad.parent.mkdir(parents=True)
+    bad.write_text("{坏", encoding="utf-8")
+    op = _open(env)
+    assert op.conclusion.startswith("停下告诉用户：这个 pattern 的各轮目录") and "2026-11-18-1.json" in op.conclusion
+    with pytest.raises(rc.CheckError, match="读不出、或不是定格写的"):
+        rc.round_files(bad.parent, "p")
+
+
+def test_opening_rule3_unreadable_mapping(env):
+    _save(env, _pat())
+    _mp().write_text("pattern: [坏\n", encoding="utf-8")
+    assert _open(env).conclusion.startswith("先修 ") and "读不出它对哪个 pattern" in _open(env).conclusion
+
+
+def test_opening_rule4_unregistered_app(env, tmp_path):
+    _save(env, _pat())
+    ghost = tmp_path / "ghost" / "mapping.yaml"
+    ghost.parent.mkdir()
+    ghost.write_text("pattern: p\n", encoding="utf-8")
+    reg = _registry({}, errors={"ghost": "ImportError: boom"})
+    op = _open(env, registry=reg, disk={"ghost": (ghost, "p")})
+    assert op.conclusion.startswith("停下告诉用户：目录 ghost 的 app 没注册上(原因:ImportError: boom)")
+    op = _open(env, registry=_registry({}), disk={"ghost": (ghost, None)})
+    assert "注册表没给原因" in op.conclusion and "读不出,可能写的就是它" in op.conclusion
+
+
+def test_opening_rule5_several_apps(env):
+    _save(env, _pat())
+    env.write_mapping()
+    mapping_mod.mapping_path(new_step).write_text("pattern: p\nreference: step\nfeatures: {}\n", encoding="utf-8")
+    op = _open(env, registry=_registry({"bo_only": bo_only, "new_step": new_step}))
+    assert op.conclusion == "停下告诉用户：pattern p 被几个 app 的 mapping 写了(bo_only、new_step),由他定留哪个"
+
+
+def test_opening_rule6_session_broken(env):
+    _save(env, _pat())
+    env.write_mapping(session={"tags": {"f-pc-1": "nope"}})
+    assert _open(env).conclusion.startswith("先修 ") and "的会话段(只动 session 段)" in _open(env).conclusion
+
+
+def test_opening_rule7_snapshot_without_rounds(env):
+    _save(env, _pat())
+    env.write_mapping(session={"snapshot": {"seen": {"pc": 1}, "samples": []}})
+    assert _open(env).conclusion.startswith("问用户：上一次我有没有把改版报告交给你")
+    old = env.round("oldname/2026-11-16-1.json")         # pattern 改名前的各轮:定格时的 app 正是 bo_only、没走完
+    old.parent.mkdir(parents=True)
+    rnd = {"format": "path2_web.revision_round/1", "pattern": "oldname", "app_id": "bo_only", "snapshot": {"seen": {}}}
+    old.write_text(json.dumps({**rnd, "app_id": "other"}), encoding="utf-8")
+    assert _open(env).conclusion.startswith("问用户")     # 别的 app 的旧目录不算
+    old.write_text(json.dumps(rnd), encoding="utf-8")
+    assert _open(env).conclusion.startswith("新开一轮，按「上一次没交过」办")
+
+
+def test_opening_rule8_renamed(env):
+    _save(env, _pat(name="p2"), _fb("f-pc-1", "AAA", D[20], pattern="p2"))
+    env.write_mapping(pattern="p_old")
+    op = _open(env)
+    assert op.conclusion.startswith("问用户：这个 pattern 是不是改过名字,原来叫 p_old")
+    assert "不是 → 停下告诉用户：找不到 p2 的 app" in op.conclusion
+
+
+def test_opening_rule9_feedback_without_app(env):
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20]))
+    op = _open(env, registry=_registry({}))
+    assert op.conclusion.startswith("停下告诉用户：找不到 p 的 app(它有 1 条反馈")
+
+
+def test_opening_rule10_no_app_yet(env):
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    op = _open(env, registry=_registry({}))
+    assert op.conclusion.startswith("新开一轮（还没有 app）") and "--no-app" in op.conclusion
+    assert "2026-11-18-1.json" in op.conclusion
+
+
+def test_opening_rule11_new_round(env):
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    R = _round(env, "2026-11-18-1.json", report=NEW)
+    op = _open(env)
+    assert op.conclusion.startswith("新开一轮：先看你没标过的股票(pool_sample.py p;这一版还没抽)")
+    assert op.conclusion.endswith("2026-11-18-2.json)") and R.is_file()
+
+
+BAD_LAYOUT = "session:\n  tags: {}\npattern: p\nreference: bo\nfeatures:\n  w-pc-1: bo\n"   # 会话段不在末尾
+
+
+def test_opening_stops_when_snapshot_cannot_be_written(env):
+    """mapping 写不进快照(会话段不是最后一个顶层键):开头判断不给「新开一轮」(定格会被拦下、来回打转),给先修。"""
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    _mp().write_text(BAD_LAYOUT, encoding="utf-8")
+    op = _open(env)
+    assert op.conclusion == (f"先修 {_mp()}：会话段不是 mapping.yaml 最后一个顶层键:先把整个 session 段原样挪到"
+                             "文件末尾,再写；修完重跑本命令")
+    assert L.snapshot_problem(_mp()) is not None
+    env.write_mapping(session={"tags": {}})
+    assert _open(env).conclusion.startswith("新开一轮")
+
+
+def test_snapshot_block_comment_does_not_block(env):
+    """快照那一块带注释不拦(定格整块换掉它,不能停在半截):开头判断照常放行。"""
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    text = _mp().read_text(encoding="utf-8") + "session:\n  snapshot:   # 定格写的\n    seen: {pc: 1}\n    samples: []\n"
+    _mp().write_text(text, encoding="utf-8")
+    assert L.snapshot_problem(_mp()) is None
+    assert _open(env).conclusion.startswith("问用户：上一次我有没有把改版报告交给你")
+
+
+def test_resume_stops_when_layout_broken_even_if_snapshot_written(frozen, tmp_path):
+    """快照已经写好,会话段却不在末尾:续跑照样先修(之后记账要它),开头判断走没走完那一轮的分支也一样。"""
+    rest = "pattern: p\nreference: bo\nfeatures:\n  w-pc-1: bo\n"
+    _mp().write_text(yaml.safe_dump({"session": {"snapshot": frozen.snap}}, allow_unicode=True) + rest, encoding="utf-8")
+    c = _resume(frozen.env, frozen.R).conclusion
+    assert c.startswith(f"先修 {_mp()}：会话段不是 mapping.yaml 最后一个顶层键") and c.endswith("；修完重跑本命令")
+    op = _open(frozen.env)
+    assert op.conclusion.startswith("续跑 ") and f"——先修 {_mp()}：会话段不是 mapping.yaml 最后一个顶层键" in op.conclusion
+
+
+def test_resume_stops_when_snapshot_cannot_be_written(frozen):
+    _mp().write_text(BAD_LAYOUT, encoding="utf-8")       # 快照没写进去,且写不进去
+    c = _resume(frozen.env, frozen.R).conclusion
+    assert c.startswith(f"先修 {_mp()}：会话段不是 mapping.yaml 最后一个顶层键") and c.endswith("；修完重跑本命令")
+
+
+# 续跑表
+
+def _resume(env, R, registry=None, disk=None):
+    return rc.resume(R, cfg=env.cfg, registry=registry or _registry({"bo_only": bo_only}), disk=disk or {})
+
+
+@pytest.fixture
+def frozen(env):
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    R = _round(env, "2026-11-18-1.json")
+    snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+    env.write_mapping(session={"snapshot": snap})
+    return SimpleNamespace(env=env, R=R, snap=snap)
+
+
+def test_resume_done(frozen):
+    rc.report_path(frozen.R).write_text(NEW, encoding="utf-8")
+    assert _resume(frozen.env, frozen.R).conclusion.startswith("这一轮已经走完")
+
+
+def test_resume_row1_unreadable_mapping(frozen):
+    _mp().write_text("pattern: [坏\n", encoding="utf-8")
+    assert "读不出它对哪个 pattern" in _resume(frozen.env, frozen.R).conclusion
+
+
+def test_resume_row2_unregistered(frozen, tmp_path):
+    reg = _registry({}, errors={"bo_only": "SyntaxError: x"})
+    disk = {"bo_only": (_mp(), "p")}
+    assert _resume(frozen.env, frozen.R, reg, disk).conclusion.startswith("停下告诉用户：目录 bo_only 的 app 没注册上")
+    _write_plan(frozen.R, _plan(sec2=OPEN_Q))           # 清单写了、题还没问完:app 还没动过,不是这一轮改坏的
+    assert _resume(frozen.env, frozen.R, reg, disk).conclusion.startswith("停下告诉用户：目录 bo_only 的 app 没注册上")
+    _write_plan(frozen.R, _plan())
+    assert _resume(frozen.env, frozen.R, reg, disk).conclusion.startswith("从第 5 步续跑：app 是这一轮改到一半")
+
+
+def test_resume_row3_pattern_line(frozen):
+    frozen.env.write_mapping(pattern="q", session={"snapshot": frozen.snap})
+    assert "pattern 那一行写的是 'q',改回这一轮的 'p'" in _resume(frozen.env, frozen.R).conclusion
+    assert _resume(frozen.env, frozen.R, _registry({})).conclusion.startswith("停下告诉用户：定格时的 app bo_only 现在找不到了")
+
+
+def test_resume_row4_no_app_yet(env):
+    _save(env, _sample("s-pc-1", "AAA", D[10]))
+    R = env.round("p/2026-11-18-1.json")
+    revision.start_round("p", R, no_app=True, cfg=env.cfg, registry=_registry({}))
+    assert _resume(env, R, _registry({})).conclusion == "从第 2 步续跑：定格时还没有 app、app 还没建"
+    _write_plan(R, _plan(sec2=OPEN_Q))
+    assert _resume(env, R, _registry({})).conclusion.startswith("从第 4 步续跑：处理清单写好了,第二段还有 1 条")
+    _write_plan(R, _plan())
+    assert _resume(env, R, _registry({})).conclusion.startswith("从第 5 步续跑：定格时还没有 app")
+    env.write_mapping()                                   # 第一版 app 建好了,快照还没写
+    assert _resume(env, R).conclusion.startswith("先补写快照：ledger.py p snapshot ")
+    env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"]})
+    assert _resume(env, R).conclusion == "从第 6 步续跑：第一版 app 已经建出来"
+    _write_plan(R, _plan(sec2=OPEN_Q))                   # 第一版建出来了、题还没问完:回第 4 步
+    c = _resume(env, R).conclusion
+    assert c.startswith("从第 4 步续跑：") and c.endswith(";第一版 app 已经建出来,先把题问完,再对照清单看 app 建得对不对")
+
+
+def test_resume_session_and_snapshot(frozen):
+    frozen.env.write_mapping(session={"tags": {"f-pc-1": "nope"}})
+    assert "的会话段(只动 session 段)" in _resume(frozen.env, frozen.R).conclusion
+    frozen.env.write_mapping()
+    op = _resume(frozen.env, frozen.R)
+    assert op.conclusion.startswith("先补写快照") and "--save-before" not in op.conclusion   # 原样已存
+    before_path(frozen.R).unlink()
+    assert _resume(frozen.env, frozen.R).conclusion.endswith("--save-before,再重跑本命令")
+
+
+OPEN_Q = "1. 一题\n<!-- @covers 1: f-pc-1 -->\n2. 二题\n<!-- @covers 2: f-pc-2 -->\n<!-- @defer 2: 题数满了 -->"
+
+
+def test_resume_fingerprint_rows(frozen):
+    assert _resume(frozen.env, frozen.R).conclusion == "从第 2 步续跑：app 没改过、还没有处理清单,题要重新问"
+    _write_plan(frozen.R, _plan(sec2=OPEN_Q))           # 清单出题前就写好了:第 1 题没答也没 @defer
+    c = _resume(frozen.env, frozen.R).conclusion
+    assert c.startswith("从第 4 步续跑：处理清单写好了,第二段还有 1 条既没回答也没写延到下一轮(第 1 条)")
+    assert "先把清单重发给他" in c and "补进 @days,不再问" in c
+    _write_plan(frozen.R, _plan(sec2=OPEN_Q + "\n<!-- @defer 1: 用户说下次 -->"))
+    assert _resume(frozen.env, frozen.R).conclusion == "从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改"
+    _write_plan(frozen.R, _plan())                       # 第二段为空:没有要问的,同样算答完
+    assert _resume(frozen.env, frozen.R).conclusion == "从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改"
+    _write_plan(frozen.R, _plan(sec2="1. 一题 <!-- @covers 1: f-pc-1 -->"))     # 标记写错:先修清单,不崩
+    assert _resume(frozen.env, frozen.R).conclusion.startswith("先修 ") and "标记有错" in \
+        _resume(frozen.env, frozen.R).conclusion
+    _write_plan(frozen.R, _plan())
+    frozen.env.app.ver = "bbbbbbbbbbbbbbbb"
+    assert _resume(frozen.env, frozen.R).conclusion.startswith("从第 6 步续跑：app 已经改过")
+    _write_plan(frozen.R, _plan(sec2=OPEN_Q))           # 指纹变了、题还没问完:回第 4 步
+    c = _resume(frozen.env, frozen.R).conclusion
+    assert c.startswith("从第 4 步续跑：处理清单写好了,第二段还有 1 条") and \
+        c.endswith(";app 已经改过（指纹变了），先把题问完，再对照清单看 app 改得对不对")
+
+
+# ───────────────────────── 命令行外壳 ─────────────────────────
+
+def _script(name: str):
+    path = Path(__file__).resolve().parents[2] / ".claude" / "skills" / "annotation-round" / "scripts" / f"{name}.py"
+    spec = importlib.util.spec_from_file_location(f"_ars_{name}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_check_cli_exit_codes(fin, monkeypatch, capsys):
+    cli = _script("check")
+    import path2_web.config as config
+    import path2_web.discovery as discovery
+    monkeypatch.setattr(config, "load_config", lambda: fin.env.cfg)
+    monkeypatch.setattr(discovery, "PatternRegistry", lambda pkg: fin.env.registry)
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace("## 这一版的 invalidation", "invalidation"), encoding="utf-8")
+    assert cli.main(["finish", str(fin.R)]) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("走完：没通过，1 项\n- 报告草稿里没有「这一版的 invalidation」") and cli.STOP in out
+    assert out.rstrip().endswith(cli.REREAD)
+    rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL, encoding="utf-8")
+    assert cli.main(["finish", str(fin.R)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("走完：通过") and f"报告存到了 {rc.report_path(fin.R)}(草稿已删)" in out
+    assert cli.main(["finish", str(fin.R)]) == 0          # 再跑一次:已经走完,不印「读不出」
+    out = capsys.readouterr().out
+    assert out.startswith(f"这一轮已经走完（报告已存在 {rc.report_path(fin.R)}）") and "读不出" not in out
+    assert out.rstrip().endswith(cli.REREAD)
+    assert cli.main(["finish", str(fin.R.with_name("nope.json"))]) == 1
+    assert capsys.readouterr().out.startswith("读不出：round 文件不存在")
+    assert cli.main(["legacy", str(fin.R)]) == 0
+    assert capsys.readouterr().out.startswith("遗留题：没有上一份改版报告")
+
+
+def test_check_cli_plan_before_answers(one, monkeypatch, capsys):
+    """check.py plan --before-answers:出题前的检查用自己的名字报;不带就是完整检查,没通过时印怎么办。"""
+    cli = _script("check")
+    import path2_web.config as config
+    import path2_web.discovery as discovery
+    monkeypatch.setattr(config, "load_config", lambda: one.env.cfg)
+    monkeypatch.setattr(discovery, "PatternRegistry", lambda pkg: one.env.registry)
+    _write_plan(one.R, _plan(sec1=f"1. 其余\n<!-- @covers 1: {ALL.replace('f-pc-1 ', '')} -->",
+                             sec2="2. 一题\n<!-- @covers 2: f-pc-1 -->"))
+    assert cli.main(["plan", str(one.R), "--before-answers"]) == 0
+    assert capsys.readouterr().out.startswith("处理清单漏项（出题前）：通过")
+    assert cli.main(["plan", str(one.R)]) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("处理清单漏项：没通过，1 项") and cli.STOP in out and "不自己放行" in cli.STOP
+
+
+def test_round_state_cli_prints_conclusion(env, monkeypatch, capsys):
+    cli = _script("round_state")
+    import path2_web.config as config
+    import path2_web.discovery as discovery
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    reg = SimpleNamespace(ids=env.registry.ids, get=env.registry.get, errors=lambda: {}, apps_pkg=None)
+    monkeypatch.setattr(config, "load_config", lambda: env.cfg)
+    monkeypatch.setattr(discovery, "PatternRegistry", lambda pkg: reg)
+    monkeypatch.setattr(cli, "overview", lambda *a, **k: "总览\n")
+    assert cli.main(["--rounds-dir", str(env.round("x").parent)]) == 0
+    out = capsys.readouterr().out
+    assert "\n判断依据：\n- 标注里只有一个 pattern:p\n" in out and "\n结论：新开一轮：" in out
+    assert out.rstrip().endswith(cli.REREAD)
+    assert cli.main([str(env.round("nope.json"))]) == 1
+    assert capsys.readouterr().out.startswith("读不出：round 文件不存在")
+
+
+def test_check_cli_app_crash_and_reread_always(fin, monkeypatch, capsys):
+    """app 自己抛错:印「app 跑崩了」和原样的报错,以 1 退出;别的异常照常抛出;参数错;三种情况末行都有重读提示。"""
+    cli = _script("check")
+    import path2_web.config as config
+    import path2_web.discovery as discovery
+    monkeypatch.setattr(config, "load_config", lambda: fin.env.cfg)
+    monkeypatch.setattr(discovery, "PatternRegistry", lambda pkg: fin.env.registry)
+
+    def boom(*a, **k):
+        raise RuntimeError("某只股票上 where 读了没有的字段")
+    monkeypatch.setattr(revision, "_run_all", boom)
+    assert cli.main(["finish", str(fin.R)]) == 1
+    out = capsys.readouterr().out
+    assert out.startswith("app 跑崩了：用现在的 app 重跑有反馈的股票时出错:RuntimeError: 某只股票上 where 读了没有的字段")
+    assert "Traceback" in out and out.rstrip().endswith(cli.REREAD)
+
+    def bug(*a, **k):
+        raise KeyError("不是可预期的错")
+    monkeypatch.setattr(rc, "finish", bug)
+    with pytest.raises(KeyError):
+        cli.main(["finish", str(fin.R)])
+    assert capsys.readouterr().out.rstrip().endswith(cli.REREAD)
+    with pytest.raises(SystemExit):
+        cli.main(["nope"])
+    assert capsys.readouterr().out.rstrip().endswith(cli.REREAD)

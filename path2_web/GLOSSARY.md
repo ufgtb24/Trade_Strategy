@@ -92,7 +92,11 @@ _Avoid_: 理由 —— 理由只是 issue 里的 note，issue 还包括点出的
 
 **upheld、cleared、unjudged / 还算、不算、还没评**：
 = a buy day of a feedback that the user said still counts against it (upheld), no longer counts (cleared), or that is bought on the same shape and the user has not judged yet (unjudged).
-反馈悬停里按天列出的三组买点日（另一组 `in_range` 是标的范围里在买的），`unjudged` 也是页面上反馈的状态（浅黄）；skill 和 spec 里把用户说的 `upheld`、`cleared` 合称逐天判断。只认用户亲口说的：逐天题里他选的，或两轮之间他在对话里直接说的。会话不凭自己译出的条件替他判 `cleared`，也不凭「说的是形状本身」替他判 `upheld`；他选 note 按哪个 node、哪个量来读，不等于对哪一天下了判断。说形状本身的毛病（如阶跃放量不够）、又没明说这样就算这次失败的，按 setback 理解（`path2/GLOSSARY.md`），之后的日子带不带着由他看图定。记下后不随 app 换版失效；只决定反馈的颜色和改版报告，不进 app 的条件、门槛，也不当正样本。
+反馈悬停里按天列出的三组买点日（另有 `in_range`：标的范围里在买的；`pos_sample`：见下条），`unjudged` 也是页面上反馈的状态（浅黄）；skill 和 spec 里把用户说的 `upheld`、`cleared` 合称逐天判断。只认用户亲口说的：逐天题里他选的，或两轮之间他在对话里直接说的。会话不凭自己译出的条件替他判 `cleared`，也不凭「说的是形状本身」替他判 `upheld`；他选 note 按哪个 node、哪个量来读，不等于对哪一天下了判断。说形状本身的毛病（如阶跃放量不够）、又没明说这样就算这次失败的，按 setback 理解（`path2/GLOSSARY.md`），之后的日子带不带着由他看图定。记下后不随 app 换版失效；只决定反馈的颜色和改版报告，不进 app 的条件、门槛，也不当正样本。
+
+**pos_sample / 正样本日**：
+= a buy day of a feedback, on the same shape outside the marked range, that is one of the user's own positive samples, so it no longer counts against the feedback.
+反馈悬停里按天列出的又一组买点日，和 `upheld`、`cleared`、`unjudged` 并列。同一次形状上、反馈标的范围外还在买的日子，当天正好是用户放的正样本，就直接按不算处理：不算进反馈的颜色，也不出逐天题。用户明说过这天「还算」的以明说为准，归 `upheld`，改版报告里点出；正样本删了就自动恢复。反馈标的范围里那天是正样本的不归这一组，照常算在 `in_range` 里。
 
 **review / 复核**：
 = the `next` value shown while an app that passed the final check is in provisional use and waits for enough new data to be checked again.

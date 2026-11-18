@@ -259,22 +259,25 @@ describe('反馈带的记号', () => {
 
   it('悬停写状态的来由:按天拆开的买点日(范围里一天都没有写 none,其余几组有才写),排在 status 之后、tag 之前', () => {
     const f = fb('f-pc-92', DATES[1], DATES[2], { target: 'family', family_start: DATES[0], note: '放量不够' })
-    const days = { in_range: [], upheld: ['2025-05-08', '2025-05-09'], unjudged: [], cleared: [] }
+    const days = { in_range: [], upheld: ['2025-05-08', '2025-05-09'], unjudged: [], cleared: [], pos_sample: [] }
     const html = feedbackTip(f, { status: 'matched', tag: 'unhandled', red: true, reason: null, days }, false)
     expect(html).toContain('in_range: none')
     expect(html).toContain('upheld: 2025-05-08, 2025-05-09')
-    expect(html).not.toMatch(/unjudged:|cleared:/)
+    expect(html).not.toMatch(/unjudged:|cleared:|pos_sample:/)
     const order = ['status: ', 'in_range: ', 'upheld: ', 'tag: '].map(k => html.indexOf(k))
     expect([...order].sort((x, y) => x - y)).toEqual(order)
     const all = feedbackTip(f, { status: 'unjudged', tag: null, red: false, reason: null,
-                                 days: { in_range: [], upheld: [], unjudged: ['2025-03-28'], cleared: ['2025-05-08'] } }, false)
+                                 days: { in_range: [], upheld: [], unjudged: ['2025-03-28'], cleared: ['2025-05-08'],
+                                         pos_sample: ['2025-05-12'] } }, false)
     expect(all).toContain('unjudged: 2025-03-28')
     expect(all).toContain('cleared: 2025-05-08')
+    expect(all).toContain('pos_sample: 2025-05-12')     // 你的正样本日:按不算算,只写来由
+    expect(all.indexOf('cleared: ')).toBeLessThan(all.indexOf('pos_sample: '))
     const many = ['01', '02', '03', '06', '07', '08'].map(d => `2025-01-${d}`)
     expect(daysText(many)).toBe('2025-01-01, 2025-01-02, 2025-01-03 +3')
     expect(daysText(many.slice(0, 4))).toBe('2025-01-01, 2025-01-02, 2025-01-03, 2025-01-06')
     expect(feedbackTip(f, { status: 'unmatched', tag: null, red: false, reason: null,
-                            days: { in_range: many, upheld: [], unjudged: [], cleared: [] } }, false))
+                            days: { in_range: many, upheld: [], unjudged: [], cleared: [], pos_sample: [] } }, false))
       .toContain('in_range: 2025-01-01, 2025-01-02, 2025-01-03 +3')
     // 没取到状态、读不到行情(days 为 null)时没有来由几行
     expect(feedbackTip(f, { status: null, tag: null, red: false, reason: 'no bars', days: null }, false)).not.toContain('in_range')

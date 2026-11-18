@@ -1,7 +1,13 @@
 """一轮走到哪了(annotation-round skill 的只读工具)。只打印事实,不写任何文件。
 
-    uv run python .claude/skills/annotation-round/scripts/round_state.py            # 总览:第 0 步用
-    uv run python .claude/skills/annotation-round/scripts/round_state.py <R>        # 某一轮:定格后核对、续跑时用
+    uv run python .claude/skills/annotation-round/scripts/round_state.py                   # 总览:第 0 步用
+    uv run python .claude/skills/annotation-round/scripts/round_state.py --pattern <P>     # 总览,结论按 <P> 算
+    uv run python .claude/skills/annotation-round/scripts/round_state.py <R>               # 某一轮:定格后核对、续跑时用
+
+输出末尾是「判断依据」几行和一行「结论：…」:新开还是续跑、续跑从哪一步、先修什么、要问用户什么,由脚本判断
+(新开一轮 / 续跑某一轮从第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么;标注里不止一个 pattern 又没给
+--pattern 时结论是问用户哪个),SKILL 只写照结论怎么办。判法在 path2_web/annotation/round_checks.py 的
+opening(总览)、resume(某一轮)。
 
 总览打印
 --------
@@ -25,14 +31,14 @@
 
 读标注只经 read_annotations,读 mapping 只经 read_mappings(磁盘上没注册上的那些只读出它写的 pattern 名)。
 
-参数:--apps-pkg(app 所在的包,默认 path2_apps)、--annotation-dir(标注目录,默认读网页配置)、
---rounds-dir(各轮文件的目录,默认是仓库根下的 outputs/annotation_rounds,不随当前目录变)——三个都只给试跑用。
+参数:--pattern(这次要处理的 pattern;不给时标注里只有一个就是它)、--apps-pkg(app 所在的包,默认 path2_apps)、
+--annotation-dir(标注目录,默认读网页配置)、--rounds-dir(各轮文件的目录,默认是仓库根下的
+outputs/annotation_rounds,不随当前目录变)——后三个只给试跑用。round 文件读不出这类可预期的错(CheckError、清单
+标记错、yaml 错、文件不存在)打印「读不出：…」,以 1 退出;别的异常照常抛出。末行的「规则:重读……」什么情况下都印。
 """
 from __future__ import annotations
 
 import argparse
-import importlib
-import json
 import sys
 from pathlib import Path
 
@@ -41,15 +47,8 @@ import yaml
 
 def _disk_mappings(apps_pkg: str) -> dict:
     """app 包目录下每个 `<目录>/mapping.yaml` 写的 pattern 名:{目录名: (文件路径, pattern 或 None)}。"""
-    out = {}
-    for root in importlib.import_module(apps_pkg).__path__:
-        for f in sorted(Path(root).glob("*/mapping.yaml")):
-            try:
-                raw = yaml.safe_load(f.read_text(encoding="utf-8"))
-            except (OSError, yaml.YAMLError):
-                raw = None
-            out[f.parent.name] = (f, raw.get("pattern") if isinstance(raw, dict) else None)
-    return out
+    from path2_web.annotation.round_checks import disk_mappings
+    return disk_mappings(apps_pkg)
 
 
 def _session_line(m: dict) -> str:
@@ -108,7 +107,7 @@ def _unreadable_lines(mappings: list) -> list:
             for m in mappings if m["pattern"] is None]
 
 
-def overview(cfg: dict, apps_pkg: str, rounds_dir: Path) -> str:
+def overview(cfg: dict, apps_pkg: str, rounds_dir: Path, reg=None) -> str:
     """总览(各项见模块说明)。"""
     from path2_web.annotation.store import read_annotations
     from path2_web.discovery import PatternRegistry
@@ -116,7 +115,7 @@ def overview(cfg: dict, apps_pkg: str, rounds_dir: Path) -> str:
 
     r = read_annotations(cfg)
     patterns = [p["name"] for p in r["state"]["patterns"]]
-    reg = PatternRegistry(apps_pkg)
+    reg = PatternRegistry(apps_pkg) if reg is None else reg
     mappings = read_mappings(reg)
     counts = {p: [0, 0] for p in patterns}
     for c in r["state"]["charts"]:
@@ -166,15 +165,16 @@ def _round_key(f: Path):
     return (date, int(n)) if n.isdigit() else (f.stem, 0)
 
 
-def one_round(round_path: Path, cfg: dict, apps_pkg: str) -> str:
+def one_round(round_path: Path, cfg: dict, apps_pkg: str, reg=None) -> str:
     """某一轮(各项见模块说明)。"""
+    from path2_web.annotation.round_checks import load_round
     from path2_web.app_version import app_ver
     from path2_web.discovery import PatternRegistry
     from path2_web.mapping import read_mappings
 
-    rnd = json.loads(round_path.read_text(encoding="utf-8"))
+    rnd = load_round(round_path)
     pattern, snap = rnd["pattern"], rnd["snapshot"]
-    reg = PatternRegistry(apps_pkg)
+    reg = PatternRegistry(apps_pkg) if reg is None else reg
     mappings = read_mappings(reg)
     mine = [m for m in mappings if m["pattern"] == pattern]
     out = [f"round 文件: {round_path}(pattern {pattern},定格于 {snap.get('at', '?')})",
@@ -209,26 +209,42 @@ REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/ann
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="一轮走到哪了(只读)")
-    ap.add_argument("round", nargs="?", help="round 文件;不给就出总览")
-    ap.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
-    ap.add_argument("--annotation-dir", help="标注目录(试跑用)")
-    ap.add_argument("--rounds-dir", help="各轮文件的目录(试跑用;默认是仓库根下的 outputs/annotation_rounds)")
-    a = ap.parse_args(argv)
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
         sys.path.insert(0, str(root))
+    from path2_web.annotation.plan_marks import PlanMarkError
+    from path2_web.annotation.round_checks import CheckError, opening, resume
     from path2_web.config import load_config
-    cfg = load_config()
-    if a.annotation_dir:
-        cfg = {**cfg, "annotation_dir": a.annotation_dir}
-    if a.round:
-        print(one_round(Path(a.round), cfg, a.apps_pkg), end="")
-    else:
-        rounds = Path(a.rounds_dir) if a.rounds_dir else root / "outputs" / "annotation_rounds"
-        print(overview(cfg, a.apps_pkg, rounds), end="")
-    print(REREAD)   # 压缩后最近的工具输出里仍有这句指针(SKILL.md「上下文被压缩」)
-    return 0
+    from path2_web.discovery import PatternRegistry
+    try:
+        ap = argparse.ArgumentParser(description="一轮走到哪了(只读)")
+        ap.add_argument("round", nargs="?", help="round 文件;不给就出总览")
+        ap.add_argument("--pattern", help="这次要处理的 pattern(总览的结论按它算;不给时标注里只有一个就是它)")
+        ap.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
+        ap.add_argument("--annotation-dir", help="标注目录(试跑用)")
+        ap.add_argument("--rounds-dir", help="各轮文件的目录(试跑用;默认是仓库根下的 outputs/annotation_rounds)")
+        a = ap.parse_args(argv)
+        cfg = load_config()
+        if a.annotation_dir:
+            cfg = {**cfg, "annotation_dir": a.annotation_dir}
+        reg = PatternRegistry(a.apps_pkg)
+        if a.round:
+            print(one_round(Path(a.round), cfg, a.apps_pkg, reg), end="")
+            op = resume(a.round, cfg=cfg, registry=reg)
+        else:
+            rounds = Path(a.rounds_dir) if a.rounds_dir else root / "outputs" / "annotation_rounds"
+            print(overview(cfg, a.apps_pkg, rounds, reg), end="")
+            op = opening(a.pattern, cfg=cfg, registry=reg, rounds_dir=rounds)
+        print("\n判断依据：")
+        for b in op.basis:
+            print(f"- {b}")
+        print(f"结论：{op.conclusion}")
+        return 0
+    except (CheckError, PlanMarkError, yaml.YAMLError, FileNotFoundError) as e:
+        print(f"读不出：{e}")
+        return 1
+    finally:
+        print(REREAD)   # 什么情况下都印:压缩后最近的工具输出里仍有这句指针(SKILL.md「上下文被压缩」)
 
 
 if __name__ == "__main__":

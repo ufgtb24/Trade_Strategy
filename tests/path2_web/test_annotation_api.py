@@ -351,10 +351,11 @@ def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_fil
     two = ["2025-12-03", "2025-12-04"]
     assert days["f-pc-6"] is None
     # 一天的反馈存了形状起止:同一次形状上范围外在买的 12-04 进 unjudged,状态取最重的 matched
-    assert days["f-pc-1"] == {"in_range": ["2025-12-03"], "upheld": [], "unjudged": ["2025-12-04"], "cleared": []}
-    assert days["f-pc-7"] == {"in_range": [], "upheld": two, "unjudged": [], "cleared": []}
-    assert days["f-pc-9"] == {"in_range": [], "upheld": [], "unjudged": two, "cleared": []}
-    assert days["f-pc-10"] == {"in_range": [], "upheld": [], "unjudged": [], "cleared": two}
+    assert days["f-pc-1"] == {"in_range": ["2025-12-03"], "upheld": [], "unjudged": ["2025-12-04"], "cleared": [],
+                              "pos_sample": []}
+    assert days["f-pc-7"] == {"in_range": [], "upheld": two, "unjudged": [], "cleared": [], "pos_sample": []}
+    assert days["f-pc-9"] == {"in_range": [], "upheld": [], "unjudged": two, "cleared": [], "pos_sample": []}
+    assert days["f-pc-10"] == {"in_range": [], "upheld": [], "unjudged": [], "cleared": two, "pos_sample": []}
     assert sorted(set(_ran(fake_app))) == [("path2_apps.bo_only.dag_spec", s, "1900-01-01", TRAIN_END, 20)
                                            for s in ("AAA", "NOPE")]
     assert ("reference", "bo") in fake_app
@@ -405,6 +406,56 @@ def test_feedback_status_verdicts_reread_and_bad_ledger_counts_as_none(snapshot,
     mapping_file("bo_only", head + "session: {verdicts: {f-pc-1: {upheld: [2025-12-03], cleared: [2025-12-03]}}}\n")
     assert status() == {"f-pc-1": ("unjudged", False)}
     assert len(_ran(fake_app)) == 1
+
+
+def test_feedback_status_counts_the_users_pos_samples(snapshot, adir, mapping_file, fake_app):
+    """用户自己的正样本日从同一份现读的标注里取(这个 pattern、这只股票、judgment 为 pos,只取当天):同一次形状上
+    范围外还没评、正好是正样本日的那天进 pos_sample、不计;全被正样本日和「不算」吃掉时 unmatched、不朱红、排在后面;
+    范围里的正样本照旧 matched;说过「还算」的照旧朱红;负样本、别的 pattern 的正样本不算。样本删掉后,那天
+    下次请求就回到 unjudged(不写账本,不用会话撤回)。"""
+    pc = {"annotation_dir": str(adir), "machine": "pc"}
+    mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n"
+                            "session:\n"
+                            "  verdicts:\n"
+                            "    f-pc-2: {cleared: [2025-12-03]}\n"
+                            "    f-pc-4: {upheld: [2025-12-04]}\n")
+    store.append_batch(pc, [
+        _fb("f-pc-1", "AAA", "2025-12-20", "2025-12-22", target="family", family_start="2025-12-01",
+            reference=_ref("2025-12-02")),                                  # 12-04 是正样本日,12-03 还没评
+        _fb("f-pc-2", "AAA", "2025-12-23", "2025-12-24", target="family", family_start="2025-12-01",
+            reference=_ref("2025-12-02")),                                  # 12-03 不算、12-04 正样本日 → unmatched
+        _fb("f-pc-3", "AAA", "2025-12-04", "2025-12-04", target="point",
+            reference=_ref("2025-12-02")),                                  # 正样本在范围里 → 照旧 matched
+        _fb("f-pc-4", "AAA", "2025-12-25", "2025-12-26", target="family", family_start="2025-12-01",
+            reference=_ref("2025-12-02")),                                  # 12-04 说过还算 → 照旧朱红
+        _pos("s-pc-5", "2025-12-04"),
+        _pos("s-pc-6", "2025-12-03", judgment="neg"),                       # 负样本不算
+        _pos("s-pc-7", "2025-12-03", pattern="q")])                         # 别的 pattern 不算
+    client = _client(snapshot, adir)
+
+    def ask():
+        items = client.get("/feedback/status", params={"pattern": "p"}).json()["items"]
+        return [(i["id"], i["status"], i["red"]) for i in items], {i["id"]: i["days"] for i in items}
+    got, days = ask()
+    assert got == [("f-pc-3", "matched", True), ("f-pc-4", "matched", True), ("f-pc-1", "unjudged", False),
+                   ("f-pc-2", "unmatched", False)]
+    assert days["f-pc-1"] == {"in_range": [], "upheld": [], "unjudged": ["2025-12-03"], "cleared": [],
+                              "pos_sample": ["2025-12-04"]}
+    assert days["f-pc-2"] == {"in_range": [], "upheld": [], "unjudged": [], "cleared": ["2025-12-03"],
+                              "pos_sample": ["2025-12-04"]}
+    assert days["f-pc-3"] == {"in_range": ["2025-12-04"], "upheld": [], "unjudged": ["2025-12-03"], "cleared": [],
+                              "pos_sample": []}
+    assert days["f-pc-4"] == {"in_range": [], "upheld": ["2025-12-04"], "unjudged": ["2025-12-03"], "cleared": [],
+                              "pos_sample": []}
+
+    rev = store.read_annotations(pc)["revs"]["sample"]["s-pc-5"]
+    store.append_batch(pc, [{"kind": "sample", "id": "s-pc-5", "base": rev, "value": None}])   # 删掉正样本
+    got, days = ask()
+    assert dict((i, s) for i, s, _ in got) == {"f-pc-1": "unjudged", "f-pc-2": "unjudged", "f-pc-3": "matched",
+                                               "f-pc-4": "matched"}
+    assert days["f-pc-1"]["unjudged"] == ["2025-12-03", "2025-12-04"] and days["f-pc-1"]["pos_sample"] == []
+    assert days["f-pc-2"]["unjudged"] == ["2025-12-04"] and days["f-pc-2"]["pos_sample"] == []
+    assert len(_ran(fake_app)) == 1                                        # 换样本不用重跑 app
 
 
 def test_feedback_status_without_usable_mapping(snapshot, adir, mapping_file, fake_app):

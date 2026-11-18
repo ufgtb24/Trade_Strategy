@@ -11,7 +11,12 @@
   认不出 lost),没存的只按范围判、不进第三态;连同一条反馈收进来的 hit(feedback_hits)、按天拆开的买点日
   (feedback_check)和新建整族、一天、一段的反馈要存的基准 event 起止,都照 fixtures/reference_examples.json 写好的
   答案(前端 annotate/feedback.ts 过同一份
-  文件,见 path2_web_ui/tests/annotate.reference-examples.spec.ts);朱红 = matched 且没挂「定义改过」;
+  文件,见 path2_web_ui/tests/annotate.reference-examples.spec.ts);例子文件里的日子只写四组,用户正样本日那一组
+  (match.POS_SAMPLE)没写的当空;朱红 = matched 且没挂「定义改过」;
+- 用户自己的正样本日(pos_days):范围外、同一次形状上、还没评的那天归正样本日一组、不计(全被吃掉、形状还认得出
+  记 unmatched,不是 lost);范围里的、说过还算的、说过不算的照旧;不传与传空逐字一样;样本删掉(不再传)那天回到
+  unjudged;一天、一段的反馈没存基准 event 起止时这一组恒空;反馈收进来的 hit 同样扣掉正样本日(例子文件里写
+  「正样本日」的几例,前端 feedbackHits 过同一批);
 - app_ver:改 `.py`、改默认参数文件、增删 `.py` 会变;改 mapping.yaml、另存的参数文件、增删 __pycache__ 不变;
 - app_buys:买点日 = 每个 hit 的买点事件跨度里的每一根(与前端 buyDaysOf 同口径,含 'node.slot' 的写法),
   族按 hit 起点分;每个 hit 的基准 event 取 hit 绑定的事件及其直接子段里基准 node 的,全部基准 event 不论档位、
@@ -32,7 +37,7 @@ import pytest
 
 from path2_web import app_run
 from path2_web.annotation import match as m
-from path2_web.app_run import AppBuys, app_buys, run_app, solving_nodes
+from path2_web.app_run import AppBuys, HitBuys, app_buys, run_app, solving_nodes
 from path2_web.app_version import app_ver
 from tests.path2_web.conftest import TRAIN_END, data_cfg
 
@@ -146,14 +151,14 @@ def test_reference_examples(case):
     res, win = _ref_run()
     buys = app_buys(res, win, REF["end_node"], reference=case["declared"])
     fb = {"id": "f-pc-1", **case["feedback"]}
-    verdict = case.get("verdict")
-    status, days = m.feedback_check(fb, buys, verdict)
+    verdict, pos = case.get("verdict"), case.get("pos_days")
+    status, days = m.feedback_check(fb, buys, verdict, pos_days=pos)
     assert status == case["expect"]["status"], case["why"]
-    assert m.feedback_status(fb, buys, verdict) == status
+    assert m.feedback_status(fb, buys, verdict, pos_days=pos) == status
     if "days" in case["expect"]:
-        assert days == case["expect"]["days"], case["why"]
+        assert days == {m.POS_SAMPLE: [], **case["expect"]["days"]}, case["why"]
     ids = [h["hit_id"] for h in REF["analysis"]["hits"]]
-    assert [ids[i] for i in m.feedback_hits(fb, buys, verdict)] == case["expect"]["hits"], case["why"]
+    assert [ids[i] for i in m.feedback_hits(fb, buys, verdict, pos_days=pos)] == case["expect"]["hits"], case["why"]
     # 收进来的 hit = 有一个买点日落在 in_range / upheld / unjudged 里的(颜色由它们定,牵出的也是它们)
     counted = set(days["in_range"]) | set(days["upheld"]) | set(days["unjudged"])
     assert bool(case["expect"]["hits"]) == bool(counted), case["why"]
@@ -206,6 +211,18 @@ def test_verdict_examples_cover_the_table():
         assert any(c["expect"].get("days", {}).get(k) for c in REF["cases"]), k
 
 
+def test_pos_day_examples_cover_the_four_cases():
+    """例子文件里正样本日的几例:范围外未评、范围里、说过还算、说过不算、没存形状起止各有;正样本日一组出现过;
+    只剩正样本日(和不算)的那几例状态 unmatched、收进来的 hit 为空(前端 feedbackHits 过同一批)。"""
+    pos = [c for c in REF["cases"] if "pos_days" in c]
+    assert {c["row"] for c in pos} == {"正样本日 范围外未评", "正样本日 范围里", "正样本日 说过还算",
+                                       "正样本日 说过不算", "正样本日 一天一段只按范围"}
+    assert any(c["expect"]["days"]["pos_sample"] for c in pos)
+    eaten = [c for c in pos if c["expect"]["status"] == "unmatched" and c["expect"]["days"]["pos_sample"]]
+    assert eaten and all(c["expect"]["hits"] == [] for c in eaten)
+    assert {c["expect"]["status"] for c in pos} >= {"matched", "unjudged", "unmatched"}
+
+
 def test_point_range_reference_examples_cover_the_table():
     """决策票 17 结论 5:一天、一段的反馈存了形状起止就和整族反馈一个规矩(表里点一天的 CAPR 那行,另有一段、跨两次
     形状、认不出记 lost),没存的只按范围判、不进第三态(表里「还没补存」那行)。两种 target 都有、带与不带都有。"""
@@ -233,8 +250,106 @@ def test_verdict_cleared_wins_over_upheld_on_the_same_day():
     fb = {"id": "f-pc-1", "target": "point", "start": "2025-01-29", "end": "2025-01-29"}
     both = {"upheld": ["2025-01-30"], "cleared": ["2025-01-30"]}
     assert m.feedback_check(fb, buys, both) == ("unmatched", {"in_range": [], "upheld": [], "unjudged": [],
-                                                              "cleared": ["2025-01-30"]})
+                                                              "cleared": ["2025-01-30"], m.POS_SAMPLE: []})
     assert m.feedback_hits(fb, buys, both) == []
+
+
+# ───────────────────────── 用户自己的正样本日 ─────────────────────────
+# 一族:基准 event 在第 2 根,买点日第 10~13 根(同一次形状);另有一个不在这一族的 hit 在第 20 根买
+PD = pd.bdate_range("2025-03-03", periods=30).strftime("%Y-%m-%d").tolist()
+PBUYS = AppBuys(families={PD[2]: (PD[10], PD[11], PD[12], PD[13]), PD[18]: (PD[20],)}, dates=tuple(PD),
+                hits=(HitBuys(spans=((PD[2], PD[2]),), buy_days=(PD[10], PD[11], PD[12], PD[13])),
+                      HitBuys(spans=((PD[18], PD[18]),), buy_days=(PD[20],))),
+                ref_spans=((PD[2], PD[2]), (PD[18], PD[18])), reference="step")
+
+
+def _pfb(start, end, target="range", ref=True):
+    """一条反馈;ref 为 True 时存下同一次形状(基准 node step,第 2 根那一段)。"""
+    v = {"id": "f-pc-1", "target": target, "start": start, "end": end}
+    if target == "family":
+        v["family_start"] = PD[2]
+    if ref:
+        v["reference"] = {"node": "step", "spans": [[PD[2], PD[2]]]}
+    return v
+
+
+def _days(in_range=(), upheld=(), unjudged=(), cleared=(), pos=()):
+    return {"in_range": list(in_range), "upheld": list(upheld), "unjudged": list(unjudged),
+            "cleared": list(cleared), m.POS_SAMPLE: list(pos)}
+
+
+def test_pos_days_out_of_range_unjudged_go_to_their_own_group():
+    """范围外、同一次形状上、还没评、又是正样本日的日子归正样本日一组、不计;别的没评的日子照旧 unjudged。
+    不在这一次形状上的正样本日(第 20 根那个 hit)与没买的正样本日不进任何一组。"""
+    fb = _pfb(PD[10], PD[10])
+    got = m.feedback_check(fb, PBUYS, None, pos_days=[PD[12], PD[20], PD[25]])
+    assert got == ("matched", _days(in_range=[PD[10]], unjudged=[PD[11], PD[13]], pos=[PD[12]]))
+    # 范围里不买时:剩下还没评的日子定状态
+    fb = _pfb(PD[5], PD[6])
+    assert m.feedback_check(fb, PBUYS, None, pos_days=[PD[12]]) == \
+        ("unjudged", _days(unjudged=[PD[10], PD[11], PD[13]], pos=[PD[12]]))
+
+
+def test_pos_days_and_not_counted_eat_all_open_days_unmatched_not_lost():
+    """同一次形状上在买的日子全被「不算」和正样本日吃掉:形状还认得出 → unmatched(不是 lost),和全被「不算」吃掉
+    一个规矩;整族、一段两种反馈都这样。"""
+    for target in ("family", "range"):
+        fb = _pfb(PD[5], PD[6], target=target)
+        got = m.feedback_check(fb, PBUYS, {"cleared": [PD[10], PD[11]]}, pos_days=[PD[12], PD[13]])
+        assert got == ("unmatched", _days(cleared=[PD[10], PD[11]], pos=[PD[12], PD[13]])), target
+        assert m.feedback_status(fb, PBUYS, {"cleared": [PD[10], PD[11]]}, pos_days=[PD[12], PD[13]]) == "unmatched"
+
+
+def test_pos_day_in_range_stays_in_range():
+    """正样本落在反馈范围里:照旧计「范围里在买」(那是用户自己的两句话在打架,由会话出题问),不进正样本日一组。"""
+    fb = _pfb(PD[11], PD[12])
+    assert m.feedback_check(fb, PBUYS, None, pos_days=[PD[12]]) == \
+        ("matched", _days(in_range=[PD[11], PD[12]], unjudged=[PD[10], PD[13]]))
+
+
+def test_pos_day_said_still_counts_stays_upheld():
+    """用户对那天说过「还算」:以他明说的为准,照旧计还算、朱红,正样本不覆盖它。"""
+    fb = _pfb(PD[5], PD[6])
+    verdict = {"upheld": [PD[12]]}
+    got = m.feedback_check(fb, PBUYS, verdict, pos_days=[PD[12], PD[13]])
+    assert got == ("matched", _days(upheld=[PD[12]], unjudged=[PD[10], PD[11]], pos=[PD[13]]))
+    assert m.is_red(got[0], None)
+
+
+def test_pos_day_said_not_counted_stays_cleared():
+    """用户对那天说过「不算」:照旧计「不算」,不重复进正样本日一组。"""
+    fb = _pfb(PD[5], PD[6])
+    got = m.feedback_check(fb, PBUYS, {"cleared": [PD[12]]}, pos_days=[PD[12]])
+    assert got == ("unjudged", _days(unjudged=[PD[10], PD[11], PD[13]], cleared=[PD[12]]))
+
+
+def test_without_pos_days_nothing_changes_and_removed_sample_reopens_the_day():
+    """不传、传 None、传空逐字一样:状态和原四组不变,正样本日一组为空;样本删掉(不再传那天)那天回到 unjudged。"""
+    fb = _pfb(PD[5], PD[6])
+    plain = m.feedback_check(fb, PBUYS, None)
+    assert plain == ("unjudged", _days(unjudged=[PD[10], PD[11], PD[12], PD[13]]))
+    assert m.feedback_check(fb, PBUYS, None, pos_days=None) == plain
+    assert m.feedback_check(fb, PBUYS, None, pos_days=()) == plain
+    assert m.feedback_check(fb, PBUYS, None, pos_days=[PD[12]])[1][m.POS_SAMPLE] == [PD[12]]
+    assert m.feedback_check(fb, PBUYS, None, pos_days=[PD[13]]) == \
+        ("unjudged", _days(unjudged=[PD[10], PD[11], PD[12]], pos=[PD[13]]))   # 样本挪到 13:12 回到还没评
+
+
+def test_pos_days_need_a_stored_shape():
+    """一天、一段的反馈没存基准 event 起止:只按范围判,没有同一次形状,正样本日一组恒空。"""
+    fb = _pfb(PD[5], PD[6], ref=False)
+    assert m.feedback_check(fb, PBUYS, None, pos_days=[PD[10], PD[12]]) == ("unmatched", _days())
+
+
+def test_feedback_hits_subtract_pos_days_like_the_color():
+    """反馈收进来的 hit 和颜色同一口径:只剩正样本日在买的 hit 不收;范围里、说过还算的正样本日照收;不传正样本时照旧。"""
+    fb = _pfb(PD[5], PD[6])
+    rest = {"cleared": [PD[10], PD[11], PD[13]]}
+    assert m.feedback_check(fb, PBUYS, rest, pos_days=[PD[12]])[0] == "unmatched"
+    assert m.feedback_hits(fb, PBUYS, rest, pos_days=[PD[12]]) == []
+    assert m.feedback_hits(fb, PBUYS, rest) == [0]                                       # 样本删掉:回到还没评,照收
+    assert m.feedback_hits(fb, PBUYS, {"upheld": [PD[12]], **rest}, pos_days=[PD[12]]) == [0]   # 说过还算
+    assert m.feedback_hits(_pfb(PD[12], PD[12]), PBUYS, rest, pos_days=[PD[12]]) == [0]          # 范围里
 
 
 def test_is_red():

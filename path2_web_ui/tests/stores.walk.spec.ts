@@ -304,6 +304,27 @@ describe('view store · 选中与 ← / →、↑ / ↓、Esc', () => {
     expect([...view.selHits.ids].sort()).toEqual(['a14', 'a15', 'b14'])                 // 11-14 说不算:只在那天买的不收
   })
 
+  it('点反馈记号:用户的正样本日照后端口径按「不算」扣:同一次形状上范围外没评过的那天不计;范围里的、说过还算的照收', () => {
+    const view = setup()
+    const ref = (node: string, ...spans: [string, string][]) => ({ node, spans })
+    view.setSelSources({ referenceNode: () => 'step', feedbacks: () => [
+      { id: 'f1', start: '2024-11-14', end: '2024-11-14' },                              // 正样本日在范围里
+      { id: 'f2', start: '2024-11-19', end: '2024-11-20', target: 'family',
+        reference: ref('step', ['2024-11-11', '2024-11-11']) },                          // 同一次形状:a13、a14、a15、b13、b14
+      { id: 'f3', start: '2024-11-19', end: '2024-11-20', target: 'family',
+        reference: ref('step', ['2024-11-11', '2024-11-11']) },                          // 同上,11-14 说过还算
+    ], verdicts: () => ({ f3: { upheld: ['2024-11-14'] } }), posDays: () => ['2024-11-14'] })
+    view.clickFeedback({ id: 'f2' })
+    expect([...view.selHits.ids].sort()).toEqual(['a14', 'a15', 'b14'])                 // 只在 11-14 买的不收
+    view.clickFeedback({ id: 'f1' })
+    expect([...view.selHits.ids].sort()).toEqual(['a13', 'b13'])                         // 范围里的照收
+    view.clickFeedback({ id: 'f3' })
+    expect([...view.selHits.ids].sort()).toEqual(['a13', 'a14', 'a15', 'b13', 'b14'])   // 说过还算的照收
+    view.setSelSources({ posDays: () => [] })                                            // 样本删掉:回到照收
+    view.clickFeedback({ id: 'f2' })
+    expect([...view.selHits.ids].sort()).toEqual(['a13', 'a14', 'a15', 'b13', 'b14'])
+  })
+
   it('反馈收进两个以上买点日:← / → 进到其中一天,Esc 退回这条反馈', () => {
     const view = setup()
     view.setSelSources({ feedbacks: () => [{ id: 'f2', start: '2024-11-14', end: '2024-11-15' }] })

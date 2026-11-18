@@ -1,0 +1,231 @@
+"""写会话账本(mapping.yaml 的会话段)的命令行:annotation-round 的会话写账本只经它。判法与格式全在
+path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),这里只是外壳。
+
+    uv run python .claude/skills/annotation-round/scripts/ledger.py <P> <子命令> ...
+
+<P> 是标注里的 pattern 名,mapping 文件由它找(写了这个 pattern 的那个 app 的 mapping.yaml)。子命令:
+
+    snapshot <R> [--save-before]                       把 round 文件里的快照写进去(续跑补写、还没有 app 那一轮建好 app 后)
+    add --where W --from ID... --head H --text T       新加一条条件行
+    append (--where W | --row N) [--head H] --text T   在已有那一行后面接着写(可换开头词)
+    tag <反馈编号> <标签> [--round R] [--where W | --row N]
+                                                       挂或换原因标签(redefined 要找得到用户同意的记录:账本里有就直接挂;
+                                                       --round 让它也查本轮 .plan.md 的 @redefined 回答,查到就把那句回答
+                                                       在同一次写入里记进账本——接在 from 含那几条反馈的行后面,几行时用
+                                                       --where 或 --row 指明,一行都没有就新起 noted 行)
+    untag <反馈编号>                                    去掉原因标签
+    verdict <反馈编号> 还算|不算 <日期>... [--move]       记逐天判断(某天已在另一边时要 --move 才挪)
+    outbound (--where W | --row N) --choice setback|invalidation [--quote Q] [--how H] [--new [--from ID...]] [--head H]
+                                                       出局核对、上限题的作答(接在已有行后面时,原行开头词是
+                                                       from_definition / by_session 的自动换成 from_choice)
+    between (--where W | --row N) --quote Q [--charts C] [--extra X] [--setback | --invalidation] [--new [--from ID...]]
+            [--head H]                                 两轮之间的决定(--setback:他只说了「以后别买」、没明说这一次
+                                                       从此不买,句中带固定标志「按 setback 理解」;--invalidation:他
+                                                       明说这样就算这次失败,句中带固定标志「用户明说这样就算这次失败」,
+                                                       出局清单核对只认带它的两轮之间的话)
+    said <反馈编号> --symbol S --verdict 还算|不算 --days D... --quote Q [--where W | --row N] [--new] [--proposal P]
+         [--move] [--setback]                          两轮之间对逐天说的话(逐天判断和原话一次记)
+    escalation --issue I --ids ID... --answer accept|hindsight|retranslate|mark [--charts C] [--where W | --row N]
+               [--new] [--head H]                      升级题的作答
+    cut (--where W | --row N) --choice change|keep --charts C [--new [--from ID...]] [--head H]
+                                                       切法题的作答(开头词同 outbound)
+    consent --ids ID... --quote Q [--where W | --row N] [--new]
+                                                       用户同意这几条反馈「不再作数」
+
+接着写已有的行时,where 重名(老账本里可能有)就用 --row 指明(条件的行号,从 1 起;可以和 --where 一起给)。--new
+新起的行 where 不能和已有的行重名(没点 node 的 none 除外)。
+
+全局参数(写在子命令前):--date(记账的日期,缺省今天)、--mapping(直接给 mapping 文件,试跑用:不查注册表,也不做
+mapping 整体那一项校验)、--apps-pkg(app 所在的包,试跑用)。
+写成功打印写了什么、落在哪;拒写打印「没写：<原因>」并以 1 退出,原文件一个字没动。末行固定一句「规则:重读……」。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import yaml
+
+REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/ledger.md"
+ROW_HELP = "条件的行号(从 1 起):where 重名时指明是哪一行"
+
+
+def _parser() -> argparse.ArgumentParser:
+    ap = argparse.ArgumentParser(description="写会话账本(mapping.yaml 的会话段)")
+    ap.add_argument("pattern", help="标注里的 pattern 名")
+    ap.add_argument("--date", help="记账的日期 YYYY-MM-DD(缺省今天)")
+    ap.add_argument("--mapping", help="直接给 mapping 文件(试跑用)")
+    ap.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p = sub.add_parser("snapshot", help="把 round 文件里的快照写进会话段")
+    p.add_argument("round")
+    p.add_argument("--save-before", action="store_true", help="写之前先把 mapping 原样存成 <R>.mapping-before.yaml")
+
+    p = sub.add_parser("add", help="新加一条条件行")
+    p.add_argument("--where", required=True)
+    p.add_argument("--from", dest="from_ids", nargs="*", default=[])
+    p.add_argument("--head", required=True)
+    p.add_argument("--text", required=True)
+
+    p = sub.add_parser("append", help="在已有那一行后面接着写")
+    p.add_argument("--where")
+    p.add_argument("--row", type=int, help=ROW_HELP)
+    p.add_argument("--head")
+    p.add_argument("--text", required=True)
+
+    p = sub.add_parser("tag", help="挂或换原因标签")
+    p.add_argument("fid")
+    p.add_argument("tag")
+    p.add_argument("--round", help="本轮 round 文件(挂 redefined 时也查同名 .plan.md 里的回答,查到就记进账本)")
+    p.add_argument("--where", help="redefined 的同意记录接在哪一行(from 含那几条反馈的行不止一行时)")
+    p.add_argument("--row", type=int, help=ROW_HELP)
+
+    p = sub.add_parser("untag", help="去掉原因标签")
+    p.add_argument("fid")
+
+    p = sub.add_parser("verdict", help="记逐天判断")
+    p.add_argument("fid")
+    p.add_argument("verdict", help="还算 / 不算")
+    p.add_argument("days", nargs="+")
+    p.add_argument("--move", action="store_true", help="这几天已记在另一边时挪过来(用户改了主意)")
+
+    def row_args(p):
+        p.add_argument("--where", help="接着写哪一行;--new 时是新行的 where(不能和已有的行重名)")
+        p.add_argument("--row", type=int, help=ROW_HELP)
+        p.add_argument("--new", action="store_true", help="新起一行(没有这一行时)")
+        p.add_argument("--from", dest="from_ids", nargs="*", default=[])
+        p.add_argument("--head", help="开头词(新起一行时有缺省;接着写时给了才换——outbound、cut 接在来源词的行后面"
+                                      "时自动换成 from_choice)")
+
+    p = sub.add_parser("outbound", help="出局核对、上限题的作答")
+    row_args(p)
+    p.add_argument("--choice", required=True, help="setback / invalidation")
+    p.add_argument("--quote")
+    p.add_argument("--how", help="改法")
+
+    p = sub.add_parser("between", help="两轮之间的决定")
+    row_args(p)
+    p.add_argument("--quote", required=True)
+    p.add_argument("--charts", help="对上的图:股票 日期、股票 日期")
+    p.add_argument("--extra", help="补充(写不下的细节指向哪个文件之类)")
+    p.add_argument("--setback", action="store_true",
+                   help="他只说了「以后别买」、没明说这一次从此不买:句中带固定标志「按 setback 理解」")
+    p.add_argument("--invalidation", action="store_true",
+                   help="他明说这样就算这次失败:句中带固定标志「用户明说这样就算这次失败」(出局清单核对只认带它的)")
+
+    p = sub.add_parser("said", help="两轮之间对逐天说的话")
+    p.add_argument("fid")
+    p.add_argument("--symbol", required=True)
+    p.add_argument("--verdict", required=True, help="还算 / 不算")
+    p.add_argument("--days", nargs="+", required=True)
+    p.add_argument("--quote", required=True)
+    p.add_argument("--where")
+    p.add_argument("--row", type=int, help=ROW_HELP)
+    p.add_argument("--new", action="store_true")
+    p.add_argument("--proposal", help="为「还算」新起的行:会话拟的改法")
+    p.add_argument("--move", action="store_true")
+    p.add_argument("--setback", action="store_true", help="句中带固定标志「按 setback 理解」")
+
+    p = sub.add_parser("escalation", help="升级题的作答")
+    p.add_argument("--issue", required=True, help="issue 名(同摘要:i-pc-1 这种 issue 值,不带的写那一处的反馈编号)")
+    p.add_argument("--ids", nargs="+", required=True, help="这个 issue 各处的反馈编号")
+    p.add_argument("--answer", required=True, choices=["accept", "hindsight", "retranslate", "mark"])
+    p.add_argument("--charts", help="去图上标时:哪几张图")
+    p.add_argument("--where")
+    p.add_argument("--row", type=int, help=ROW_HELP)
+    p.add_argument("--new", action="store_true")
+    p.add_argument("--head")
+
+    p = sub.add_parser("cut", help="切法题的作答")
+    row_args(p)
+    p.add_argument("--choice", required=True, choices=["change", "keep"])
+    p.add_argument("--charts", required=True)
+
+    p = sub.add_parser("consent", help="用户同意这几条反馈「不再作数」")
+    p.add_argument("--ids", nargs="+", required=True)
+    p.add_argument("--quote", required=True)
+    p.add_argument("--where")
+    p.add_argument("--row", type=int, help=ROW_HELP)
+    p.add_argument("--new", action="store_true")
+    return ap
+
+
+def _mapping(a):
+    """(mapping 文件, app 模块或 None)。"""
+    if a.mapping:
+        return Path(a.mapping), None
+    from path2_web.annotation.revision import _find_mapping
+    from path2_web.discovery import PatternRegistry
+    from path2_web.mapping import mapping_path
+    found = _find_mapping(a.pattern, PatternRegistry(a.apps_pkg))
+    if found is None:
+        raise ValueError(f"没有哪个已注册 app 的 mapping.yaml 写了 pattern {a.pattern!r}(还没有 app,或没注册上):"
+                         "跑 round_state.py 看总览")
+    return mapping_path(found[1]), found[1]
+
+
+def run(a) -> str:
+    from path2_web.annotation import ledger as L
+    path, mod = _mapping(a)
+    kw = {"mod": mod}
+    d = {"date": a.date}
+    if a.cmd == "snapshot":
+        rnd = json.loads(Path(a.round).read_text(encoding="utf-8"))
+        if rnd.get("pattern") != a.pattern:
+            raise ValueError(f"round 文件 {a.round} 是 pattern {rnd.get('pattern')!r} 的,不是 {a.pattern!r}")
+        return L.write_round_snapshot(a.round, path, save_before=a.save_before, **kw)
+    if a.cmd == "add":
+        return L.add_condition(path, a.where, a.from_ids, a.head, a.text, **d, **kw)
+    if a.cmd == "append":
+        return L.append_condition(path, a.text, where=a.where, row=a.row, head=a.head, **d, **kw)
+    if a.cmd == "tag":
+        plan = None
+        if a.round:
+            from path2_web.annotation.plan_marks import plan_path
+            plan = plan_path(a.round)
+        return L.set_tag(path, a.fid, a.tag, plan=plan, where=a.where, row=a.row, **d, **kw)
+    if a.cmd == "untag":
+        return L.remove_tag(path, a.fid, **kw)
+    if a.cmd == "verdict":
+        return L.record_verdict(path, a.fid, a.verdict, a.days, move=a.move, **kw)
+    if a.cmd == "outbound":
+        return L.record_outbound(path, a.choice, where=a.where, row=a.row, quote=a.quote, how=a.how, new=a.new,
+                                 from_ids=a.from_ids, head=a.head, **d, **kw)
+    if a.cmd == "between":
+        return L.record_between(path, a.quote, where=a.where, row=a.row, charts=a.charts, extra=a.extra, new=a.new,
+                                from_ids=a.from_ids, head=a.head, setback=a.setback, invalidation=a.invalidation,
+                                **d, **kw)
+    if a.cmd == "said":
+        return L.record_said(path, a.fid, a.symbol, a.days, a.verdict, a.quote, where=a.where, row=a.row,
+                             new=a.new, proposal=a.proposal, move=a.move, setback=a.setback, **d, **kw)
+    if a.cmd == "escalation":
+        return L.record_escalation(path, a.issue, a.ids, a.answer, charts=a.charts, where=a.where, row=a.row,
+                                   new=a.new, head=a.head, **d, **kw)
+    if a.cmd == "cut":
+        return L.record_cut(path, a.choice, a.charts, where=a.where, row=a.row, new=a.new, from_ids=a.from_ids, head=a.head,
+                            **d, **kw)
+    if a.cmd == "consent":
+        return L.record_consent(path, a.ids, a.quote, where=a.where, row=a.row, new=a.new, **d, **kw)
+    raise ValueError(f"认不出的子命令 {a.cmd}")
+
+
+def main(argv=None) -> int:
+    root = Path(__file__).resolve().parents[4]
+    if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
+        sys.path.insert(0, str(root))
+    a = _parser().parse_args(argv)
+    try:
+        print(run(a))
+        code = 0
+    except (ValueError, OSError, yaml.YAMLError) as e:   # LedgerError、PlanMarkError 都是 ValueError
+        print(f"没写：{e}")
+        code = 1
+    print(REREAD)
+    return code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

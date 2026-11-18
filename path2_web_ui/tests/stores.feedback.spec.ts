@@ -1,4 +1,5 @@
-// feedback store:状态的重取时机(进 compare、换 pattern、存删反馈后、app 重跑、窗口拿到焦点;只认最后一次)
+// feedback store:状态的重取时机(进 compare、换 pattern、存删反馈后、正样本放删挪改之后、app 重跑、窗口拿到焦点;
+// 只认最后一次)
 // 与作答面板(查重、打开已有的、草稿、保存、自动关)、拖竖带边改起止(resize)、面板派生量(pos sample inside、node 按钮)。
 // 面板没有「先选答案」:只点 node / 写 note;存出去的值不带 answer、不带 dag。以前存下的带这两个键的记录
 // (fbRec 默认就是这种:off_pattern + node、没写 note)照样打得开、能被挑去共享,保存后改写成不带这两个键的形状。
@@ -6,7 +7,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
-import type { AnnOp, AnnRead, AnnState } from '../src/annotate/model'
+import { baseOf, findSample, sampleValue, type AnnOp, type AnnRead, type AnnState } from '../src/annotate/model'
 import type { EventDict, FeedbackStatusResp, HitDict } from '../src/types'
 
 const fake = vi.hoisted(() => ({
@@ -227,6 +228,83 @@ describe('状态的重取时机', () => {
     await ann.flushed()
     await vi.waitFor(() => expect(fake.calls.length).toBe(n + 1))
     expect(fake.batches.at(-1)).toEqual([{ kind: 'feedback', id: 'f-pc-10', base: 'pc-batch-1#0', value: null }])
+  })
+
+  it('当前 pattern 的正样本放下、挪日子、改判正负、删掉之后都重取(等都存完);换 pattern 只取一次;别的 pattern 的样本不取', async () => {
+    const { ann, view } = await setup()
+    await enterCompare(view)
+    const changed = async (n: number) => {
+      await ann.flushed()
+      await vi.waitFor(() => expect(fake.calls.length).toBe(n + 1))
+      await settle()
+      expect(fake.calls.length).toBe(n + 1)
+    }
+    let n = fake.calls.length
+    const id = ann.placeSample('AAA', '2025-01-08')!                 // 放一个正样本
+    await changed(n)
+    n = fake.calls.length
+    ann.commit((r) => {                                              // 挪到另一天
+      const h = findSample(r.state, id)!
+      return [{ kind: 'sample', id, base: baseOf(r, 'sample', id),
+                value: sampleValue('AAA', { ...h.sample, date: '2025-01-09' }) }]
+    })
+    await changed(n)
+    n = fake.calls.length
+    ann.setJudgment(id, 'neg')                                       // 改成负样本:不再是正样本日
+    await changed(n)
+    n = fake.calls.length
+    ann.setJudgment(id, 'pos')
+    await changed(n)
+    n = fake.calls.length
+    ann.deleteSample(id)                                             // 删掉
+    await changed(n)
+
+    ann.setCurrentPattern('q')                                       // 别的 pattern 里放样本:p 的状态不用重取
+    await settle()
+    const other = ann.placeSample('AAA', '2025-01-06')!
+    ann.setCurrentPattern('p')
+    await ann.flushed()
+    await settle()
+    n = fake.calls.length
+    ann.setJudgment(other, 'neg')
+    await ann.flushed()
+    await settle()
+    expect(fake.calls.length).toBe(n)
+
+    ann.placeSample('AAA', '2025-01-08')                             // p 里又有正样本;再换 pattern 只取一次
+    await changed(fake.calls.length)
+    n = fake.calls.length
+    ann.setCurrentPattern('q')
+    await ann.flushed()
+    await settle()
+    expect(fake.calls.slice(n)).toEqual(['q'])
+  })
+})
+
+describe('选中反馈时牵出的 hit 扣掉正样本日', () => {
+  it('这张图上当前 pattern 的正样本日登记给选中模型:同一次形状上只在正样本日买的 hit 不收;别的 pattern 的正样本不算;删掉样本又收回来', async () => {
+    // 整族反馈在范围外(01-02~01-03),存下阶跃 S2(01-06):h4(01-08 买)、h6(01-09、01-10 买)都在同一次形状上
+    const r = annRead({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [
+      fbRec('f-pc-1', { start: '2025-01-02', end: '2025-01-03', reference: REF06 })] }] as any })
+    r.revs.feedback = { 'f-pc-1': 'r1' }
+    const { ann, view } = await setup(r)
+    await enterCompare(view)
+    expect([...view.feedbackHitIdsOf('f-pc-1')].sort()).toEqual(['h4', 'h6'])
+    ann.setCurrentPattern('q')                                       // q 里 01-08 放正样本:p 的反馈不扣
+    ann.placeSample('AAA', '2025-01-08')
+    ann.setCurrentPattern('p')
+    expect([...view.feedbackHitIdsOf('f-pc-1')].sort()).toEqual(['h4', 'h6'])
+    const id = ann.placeSample('AAA', '2025-01-08')!                 // p 里 01-08 放正样本:h4 只在这天买
+    expect([...view.feedbackHitIdsOf('f-pc-1')]).toEqual(['h6'])
+    ann.setJudgment(id, 'neg')                                       // 负样本不算
+    expect([...view.feedbackHitIdsOf('f-pc-1')].sort()).toEqual(['h4', 'h6'])
+    ann.setJudgment(id, 'pos')
+    ann.setCurrentPattern('q')                                       // 别的 pattern 看不到 p 的反馈,也不扣
+    ann.setCurrentPattern('p')
+    expect([...view.feedbackHitIdsOf('f-pc-1')]).toEqual(['h6'])
+    ann.deleteSample(id)
+    expect([...view.feedbackHitIdsOf('f-pc-1')].sort()).toEqual(['h4', 'h6'])
+    await ann.flushed()
   })
 })
 

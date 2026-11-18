@@ -3,7 +3,7 @@
   "三种反馈按基准 node 认「同一次形状」的带答案例子(spec 6.13「状态判法」,决策票 16、17「拦什么、放什么」表)。后端 path2_web/annotation/match.py(feedback_check、feedback_hits,经 path2_web/app_run.py 的 app_buys 取数)和前端 path2_web_ui/src/annotate/feedback.ts(feedbackHits、referenceSpans、referenceSpansIn)都要逐例通过;答案手写在这里,测试从这里读,不另抄。",
   "days:K 线下标 → 日期(交易日)。analysis 是单股预览序列化的形状(path2_web/serialize.py):events 先列各条流的事件(top 里的编号,后端当 res.events),再列它们 child 槽里的子段;hits 的 node_index 是 node → 事件编号。",
   "买点 node 是 end_node(plat.today:plat 事件 today 槽里的每个子段,跨度里每一根都是买点日);基准 node 是各例的 declared(mapping 声明的 reference)。",
-  "cases:feedback 是一条反馈(日期);verdict 是用户对它的逐天判断(mapping 会话段 verdicts 里这条反馈的那一项,{upheld: 还算的日子, cleared: 不算的日子};没有这个键即没有记录);expect.status 是后端判的状态(matched / unjudged / unmatched / lost),expect.hits 是这条反馈收进来的 hit(选中它时牵出的,前后端都要给出这一批),expect.days(有才比)是后端按天拆开的买点日(feedback_check 的 in_range / upheld / unjudged / cleared)。row 对应决策票 16 或 17(写「票17 …」的)表里的哪一行。",
+  "cases:feedback 是一条反馈(日期);verdict 是用户对它的逐天判断(mapping 会话段 verdicts 里这条反馈的那一项,{upheld: 还算的日子, cleared: 不算的日子};没有这个键即没有记录);pos_days 是这只股票上、这个 pattern 的用户正样本日(只取样本日当天;没有这个键即没有正样本);expect.status 是后端判的状态(matched / unjudged / unmatched / lost),expect.hits 是这条反馈收进来的 hit(选中它时牵出的,前后端都要给出这一批),expect.days(有才比)是后端按天拆开的买点日(feedback_check 的 in_range / upheld / unjudged / cleared,以及有正样本日的例子里的 pos_sample;没写 pos_sample 的当空)。row 对应决策票 16 或 17(写「票17 …」的)表里的哪一行;写「正样本日」的是正样本日按「不算」算的那几例。",
   "families:新建整族反馈时,从起点为 start 的那一族 hit 里取出的基准 event 起止(去重、按起止排序,不合并):前端存进 reference.spans 的就是它,后端各 hit 的基准 event 起止合起来也必须是它。",
   "ranges:新建一天、一段的反馈(和拖边改起止)时,从买点日落在 [start, end] 里的那些 hit 里取出的基准 event 起止(去重、按起止排序,不合并;跨了几次形状就几段):前端存进 reference.spans 的就是它,后端这些 hit 的基准 event 起止合起来也必须是它。"
  ],
@@ -1512,6 +1512,244 @@
     }
    },
    "why": "范围 20～31 里两次阶跃的 hit 都在买:范围里在买照旧朱红,两族都收进来"
+  },
+  {
+   "name": "正样本日:同一次形状上在买的两天都是正样本日、没有记录:unmatched",
+   "row": "正样本日 范围外未评",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "pos_days": [
+    "2025-01-30",
+    "2025-01-31"
+   ],
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [],
+     "pos_sample": [
+      "2025-01-30",
+      "2025-01-31"
+     ]
+    }
+   },
+   "why": "范围外、同一次形状上、还没评、又是用户正样本日的日子当他已判不算:不计;形状还认得出,改好了;只在这两天买的 hA 不收"
+  },
+  {
+   "name": "正样本日:一天是正样本日、一天没评:unjudged",
+   "row": "正样本日 范围外未评",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "pos_days": [
+    "2025-01-30",
+    "2025-03-20"
+   ],
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-01-31"
+     ],
+     "cleared": [],
+     "pos_sample": [
+      "2025-01-30"
+     ]
+    }
+   },
+   "why": "30 是正样本日不计,31 还要用户评;3-20 的正样本不在这一次形状上,不进任何一组;hA 还在 31 买,照收"
+  },
+  {
+   "name": "正样本日:正样本落在反馈范围里:照旧 matched",
+   "row": "正样本日 范围里",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-30",
+    "end": "2025-01-31",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "pos_days": [
+    "2025-01-30"
+   ],
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [
+      "2025-01-30",
+      "2025-01-31"
+     ],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [],
+     "pos_sample": []
+    }
+   },
+   "why": "范围里的日子不受正样本影响:那是用户自己的两句话在打架,由会话出题问"
+  },
+  {
+   "name": "正样本日:说过还算的那天又是正样本日:照旧 matched",
+   "row": "正样本日 说过还算",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "upheld": [
+     "2025-01-30"
+    ]
+   },
+   "pos_days": [
+    "2025-01-30",
+    "2025-01-31"
+   ],
+   "expect": {
+    "status": "matched",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [
+      "2025-01-30"
+     ],
+     "unjudged": [],
+     "cleared": [],
+     "pos_sample": [
+      "2025-01-31"
+     ]
+    }
+   },
+   "why": "用户明说过还算的以他为准,正样本不覆盖;31 没评过、是正样本日,按不算"
+  },
+  {
+   "name": "正样本日:说过不算的那天又是正样本日、另一天也是正样本日:unmatched",
+   "row": "正样本日 说过不算",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "verdict": {
+    "cleared": [
+     "2025-01-31"
+    ]
+   },
+   "pos_days": [
+    "2025-01-30",
+    "2025-01-31"
+   ],
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [
+      "2025-01-31"
+     ],
+     "pos_sample": [
+      "2025-01-30"
+     ]
+    }
+   },
+   "why": "说过不算的照旧记在 cleared,不重复进正样本日;同一次形状上在买的日子全被不算和正样本日吃掉,形状还认得出:改好了,hA 不收"
+  },
+  {
+   "name": "正样本日:point 没存形状起止,范围外的正样本日不进任何一组",
+   "row": "正样本日 一天一段只按范围",
+   "declared": "step",
+   "feedback": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "pos_days": [
+    "2025-01-30"
+   ],
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [],
+     "pos_sample": []
+    }
+   },
+   "why": "没存形状起止的一天、一段只按范围判,没有同一次形状,正样本日一组恒空"
   }
  ],
  "families": [

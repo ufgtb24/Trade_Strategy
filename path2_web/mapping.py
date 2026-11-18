@@ -36,7 +36,8 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
   键是 node_id(说这个 node),或 `node_id.where 名`(说这个 node 上的一条 where;where 名即 NodeSpec.where
   的 clause_id,同名 where 挂在几个 node 上时各写各的)。不写数字(实测值、门槛),说明里只给类别。
 
-会话段(可选,顶层键 session):会话的账本,由会话写,后端原样带给前端(纯投影,同 notes)。
+会话段(可选,顶层键 session):会话的账本,由会话经 path2_web/annotation/ledger.py 写(它要求会话段是文件里最后
+一个顶层键),后端原样带给前端(纯投影,同 notes)。
 
     session:
       snapshot:                 # 每轮开头定格
@@ -44,14 +45,17 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
         samples: [s-pc-3, s-pc-9]   # 这个 pattern 当时的样本编号
         at: "2026-11-10"        # 可选:定格那天(现实日期,不是行情日期;不加引号也行,带出时转成字符串)
       conditions:               # 由反馈、负样本 note、盲看理由推出的条件
-        - {where: plateau.no_chase, from: [f-pc-1], state: unmeasured}   # state 是自由文字
+        - {where: plateau.no_chase, from: [f-pc-1], state: "unmeasured 2026-11-10 用户同意新加"}   # state 见下
       tags:                     # 还红着或 lost 的反馈的原因标签
         f-pc-1: for_tuning
       verdicts:                 # 用户对反馈逐天说的「还算」「不算」(只记用户的话)
         f-pc-92: {upheld: [2025-05-08, 2025-05-09], cleared: []}
 
 - 四个子键都可省;snapshot 写了就必须有 seen({机器名: 非负整数})和 samples(编号数组);conditions 每项恰好
-  where(非空字符串)、from(编号数组)、state(字符串)三个键;tags 是 {反馈编号: 标签},标签取 SESSION_TAGS
+  where(非空字符串)、from(编号数组)、state(字符串)三个键。state 以一个开头词起头,后面跟日期和理由;开头词共
+  九个(from_definition / from_choice / by_session / unmeasured / for_tuning / declined / not_worth / noted /
+  pending),表和各自的意思在 path2_web/annotation/ledger.py 的 HEADS,由会话账本的写入模块校验,本模块不校验
+  (形状检查里 state 只要是字符串);tags 是 {反馈编号: 标签},标签取 SESSION_TAGS
   之一:unhandled 还没处理 / for_tuning 留给调参 / not_worth 量过不值得加 / hindsight 当天看不出(事后才看得出) /
   accepted 用户说过接受 / redefined 定义改过(挂了它的反馈不再算朱红,见 path2_web/annotation/match.py 的 is_red);
 - verdicts 是 {反馈编号: {upheld: [日期], cleared: [日期]}}:用户对这条反馈逐天下的判断,upheld 是「还算」(这天 app
@@ -214,14 +218,16 @@ def _session_problem(session) -> str | None:
     return None
 
 
-def _read_one(app: str, mod) -> dict | None:
+def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
     """读一个 app 的 mapping 文件;没有文件返回 None。
 
     返回 {app, pattern, reference, features, notes, problem, session, session_problem}。会话段和 reference 在
     任何别的检查之前读:pattern、features 等写坏了(problem 非空)也照样带出会话段与合格的 reference(会话的
     改版报告不拦 problem,要靠它判整族反馈);会话段的问题只进 session_problem,reference 的问题进 problem
-    (别的检查没先报问题时)。reference 不合格时为 None。"""
-    path = mapping_path(mod)
+    (别的检查没先报问题时)。reference 不合格时为 None。
+    path 缺省是这个 app 的 mapping 文件;会话账本的写入(path2_web/annotation/ledger.py)传它写好、还没换上去的
+    临时文件,按同一套检查校验。"""
+    path = mapping_path(mod) if path is None else Path(path)
     if not path.is_file():
         return None
     out = {"app": app, "pattern": None, "reference": None, "features": {}, "notes": {}, "problem": None,

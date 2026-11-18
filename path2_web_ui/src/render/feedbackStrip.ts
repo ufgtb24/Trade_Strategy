@@ -147,12 +147,13 @@ export function daysText(days: readonly string[]): string {
 
 /**
  * 状态的来由(后端按天拆开的买点日 days),纯文字的几行:依次 in_range(范围里在买的;一天都没有写 none)、upheld
- * (范围外在买、你说过还算的)、unjudged(同一次形状上范围外在买、你还没评的)、cleared(在买、但你说过不算的)。
- * 后三行有日子才写。记号悬停、侧栏行与面板里状态的悬停都照它写。
+ * (范围外在买、你说过还算的)、unjudged(同一次形状上范围外在买、你还没评的)、cleared(在买、但你说过不算的)、
+ * pos_sample(同一次形状上范围外在买、你还没评、这天是你的正样本,按不算算的)。后四行有日子才写。记号悬停、
+ * 侧栏行与面板里状态的悬停都照它写。
  */
 export function feedbackDaysLines(days: FeedbackDays): string[] {
   const rows = [`in_range: ${days.in_range.length ? daysText(days.in_range) : 'none'}`]
-  for (const k of ['upheld', 'unjudged', 'cleared'] as const) {
+  for (const k of ['upheld', 'unjudged', 'cleared', 'pos_sample'] as const) {
     if (days[k].length) rows.push(`${k}: ${daysText(days[k])}`)
   }
   return rows

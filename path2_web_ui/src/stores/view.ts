@@ -906,6 +906,9 @@ export const useViewStore = defineStore('view', () => {
     referenceNode?: () => string | null
     /** mapping 会话段里用户的逐天判断(反馈编号 → {upheld, cleared};一条反馈收进来的 hit 按它减掉、加上日子) */
     verdicts?: () => Readonly<Record<string, FeedbackVerdict>>
+    /** 这张图上当前 pattern 的用户正样本日(一条反馈收进来的 hit 按「不算」扣掉同一次形状上、范围外没评过的那几天,
+     *  同后端判颜色) */
+    posDays?: () => readonly string[]
     onAnchor?: (s: Sel) => void
     /** 样本的成员框(图上「选中样本时成员框照常、其余框画淡」用) */
     memberBoxes?: (sampleId: string) => readonly string[]
@@ -947,6 +950,7 @@ export const useViewStore = defineStore('view', () => {
     const events = effectiveAnalysis.value?.events ?? []
     const src = selSources.value
     const verdicts = src.verdicts?.() ?? {}
+    const posDays = src.posDays?.() ?? []
     return {
       hits, hitsById: hitsById.value, byId: byIdMap.value, endNode: endNode.value, hitOrder: hitOrder.value,
       using: usingOf.value, bound, bandOf: bandKeyOf,
@@ -954,7 +958,7 @@ export const useViewStore = defineStore('view', () => {
       feedbacks: (src.feedbacks?.() ?? []).map(f => ({
         id: f.id,
         hitIds: feedbackHits(hits, events, endNode.value, barDates.value, f, referenceNode.value,
-                             verdicts[f.id] ?? null).map(m => m.hit_id) })),
+                             verdicts[f.id] ?? null, posDays).map(m => m.hit_id) })),
       samples: src.samples?.() ?? [],
       boxes: src.boxes?.() ?? [],
       lineDay: currentDay.value,

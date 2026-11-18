@@ -21,7 +21,12 @@ K 线。只比日期,不认是哪种走势。一天、一段的反馈没带 refe
 
 用户的逐天判断(verdict,mapping 会话段 verdicts 里这条反馈的那一项,格式见 path2_web/mapping.py 的模块说明):
 upheld 的日子是用户说「还算」(这天 app 在买就还算这条的错),cleared 是「不算」(这天不计)。判法只比日期、
-减掉记录里的日子,不认是哪种走势;判断只从会话账本来,这里不替用户判。
+减掉记录里的日子,不认是哪种走势;逐天判断只从会话账本来,这里不替用户判。
+
+用户自己的正样本日(pos_days,这只股票上、这个 pattern 的正样本的样本日,只取当天):范围外、同一次形状上、
+用户还没评的日子正好是正样本日的,当他已判「不算」,归 POS_SAMPLE 一组(不计,只给悬停写来由)。它不写账本,
+由调用方每次从标注现取现传,样本删掉或挪走那天就自动回到还没评;范围里的日子、用户说过「还算」或「不算」的
+日子不受它影响。反馈收进来的 hit(feedback_hits,前端 feedbackHits 同)同样扣掉这几天,和颜色同一口径。
 
 样本 match(sample_match):有两份实现——前端 compareRead.ts 的 matchOf(画图用)和这里(给会话的改版报告用),
 两份逐例通过同一份例子文件 `tests/path2_web/fixtures/match_examples.json`,答案只写在那份文件里。
@@ -32,7 +37,7 @@ app_buys、前端 render/fold.ts 的 buyDaysOf),所以「样本日落在买点 n
 """
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Iterable, Mapping, Optional, Sequence
 
 # 会话账本里「定义改过」的原因标签:挂了它的 matched 反馈不再算朱红(spec 6.14);逐天判断的两个键。取值只在
 # path2_web/mapping.py(mapping 会话段的格式)写一处,这里引用同一组常量。
@@ -46,6 +51,10 @@ NEG_TOL = 1   # 暂定值,同上:负样本
 SUB_TOL = 2   # 暂定值,同上:子框终点与子段终点相差几根以内算对上
 
 FEEDBACK_TARGETS = ("point", "family", "range")
+
+# feedback_check 按天拆开的买点日里「用户自己的正样本日」那一组的键(状态接口原样带给前端,悬停照它写)。
+# 暂定名,待用户认;改名时前端 types.ts 的 FeedbackDays、render/feedbackStrip.ts 的 feedbackDaysLines 一起改。
+POS_SAMPLE = "pos_sample"
 
 
 def _overlaps(a: Sequence, b: Sequence) -> bool:
@@ -78,33 +87,43 @@ def _verdict_days(verdict: Optional[Mapping]) -> tuple[set, set]:
     return set(v.get(VERDICT_UPHELD) or ()), set(v.get(VERDICT_CLEARED) or ())
 
 
-def feedback_hits(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> list[int]:
+def feedback_hits(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
+                  pos_days: Optional[Iterable[str]] = None) -> list[int]:
     """一条反馈收进来的 hit(buys.hits 里的下标,即 res.hits 的先后;选中这条反馈时它牵出的 hit):让它朱红或
     unjudged 的那些 hit,即有一个买点日落在 feedback_check 拆出的 in_range / upheld / unjudged 里的 hit——
     买点日在 [start, end] 里且用户没说「不算」;或买点日是用户说「还算」的(不论哪一族);或它在同一次形状上
-    (same_shape_hits)、这天用户没说「不算」。逐天判断见 feedback_check。旧 round 文件读出的 buys 没有 hits,结果为空。"""
+    (same_shape_hits)、这天用户没说「不算」、也不是他的正样本日(pos_days,同 feedback_check:只在同一次形状上、
+    范围外、用户没评过的日子扣掉)。逐天判断见 feedback_check。旧 round 文件读出的 buys 没有 hits,结果为空。"""
     start, end = fb["start"], fb["end"]
     upheld, cleared = _verdict_days(verdict)
+    pos = set(pos_days or ())
     shape = set(same_shape_hits(fb, buys))
 
     def counted(i: int, d: str) -> bool:
-        return d not in cleared and (d in upheld or i in shape or start <= d <= end)
+        return d not in cleared and (d in upheld or start <= d <= end or (i in shape and d not in pos))
     return [i for i, h in enumerate(buys.hits) if any(counted(i, d) for d in h.buy_days)]
 
 
-def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> tuple[str, dict]:
+def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
+                   pos_days: Optional[Iterable[str]] = None) -> tuple[str, dict]:
     """一条反馈在当前 app 下的状态,连同按天拆开的买点日。
 
     参数:fb 是重放出的反馈记录(用到 target、start、end、reference);buys 是这只股票上
     当前 app 的买点(path2_web/app_run.py 的 AppBuys,带着取它时 mapping 声明的基准 node);verdict 是用户对这条
-    反馈的逐天判断(mapping 会话段 verdicts[反馈编号],{upheld: [日期], cleared: [日期]};没有记录传 None)。
+    反馈的逐天判断(mapping 会话段 verdicts[反馈编号],{upheld: [日期], cleared: [日期]};没有记录传 None);
+    pos_days 是这只股票上、这个 pattern 的用户正样本的样本日(只取当天;不传或 None 当没有,结果与不带它时
+    逐字相同,只多一个空的 POS_SAMPLE 组)。
 
-    返回 (状态, 日子)。日子是当前 app 在买的日子,按用途拆成四组(各自升序、互不重叠):
-    - in_range:[start, end] 里在买、用户没说「不算」的;
-    - upheld:范围外在买、用户说「还算」的(不论是不是同一次形状:用户答过还算的,只要当前在买就算);
-    - unjudged:同一次形状上(same_shape_hits,存了 reference 才有)范围外在买、用户还没评过的;
+    返回 (状态, 日子)。日子是当前 app 在买的日子,按用途拆成五组(各自升序、互不重叠):
+    - in_range:[start, end] 里在买、用户没说「不算」的(范围里是正样本日的照旧在这里:那是用户自己的两句话
+      在打架,由会话出题问);
+    - upheld:范围外在买、用户说「还算」的(不论是不是同一次形状:用户答过还算的,只要当前在买就算;
+      那天又是正样本日的照旧在这里,以他明说的为准);
+    - unjudged:同一次形状上(same_shape_hits,存了 reference 才有)范围外在买、用户还没评过、又不是正样本日的;
     - cleared:本该计进上面几组、但用户说「不算」的(只给悬停写来由,不计;同一天两样都记了时「不算」优先,
-      mapping 的形状检查本来就不让这样记)。
+      mapping 的形状检查本来就不让这样记);
+    - POS_SAMPLE:同一次形状上范围外在买、用户还没评过、正好是正样本日的(当用户已判「不算」:不计,只给悬停
+      写来由「这天是你的正样本」)。
 
     状态('matched' 朱红 / 'unjudged' 还没评 / 'unmatched' 常色 / 'lost' 第三态),几档同时有时取最重的:
     1. in_range 或 upheld 有日子 → matched;
@@ -114,7 +133,8 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> 
        基准 node 不是 mapping 现在声明的)→ lost;存下的至少一段,当前 app 有与它共用 K 线的基准 event(不论档位、
        不论在不在 hit 里)→ unmatched;其余 → lost。
        lost = 基准 node 对不上:可能真改好了,也可能同一次形状挪远了还在买,由会话在改版报告里逐条交代;
-       不退回按 family_start 对。同一次形状上在买的日子全被用户说了「不算」时,形状还认得出,记 unmatched。
+       不退回按 family_start 对。同一次形状上在买的日子全被用户说了「不算」、或是正样本日时,形状还认得出,
+       记 unmatched。
     每个 hit 单独判,不按族合并起止。target 不认得 → ValueError。
     """
     target = fb["target"]
@@ -122,13 +142,16 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> 
         raise ValueError(f"反馈 target 不认得: {target!r}")
     start, end = fb["start"], fb["end"]
     upheld, cleared = _verdict_days(verdict)
+    pos = set(pos_days or ())
     in_range = {d for d in buys.buy_days if start <= d <= end}
     upheld_out = {d for d in buys.buy_days if d in upheld} - in_range     # 范围外在买、用户说还算的
     shape_out = {d for i in same_shape_hits(fb, buys) for d in buys.hits[i].buy_days} - in_range   # 同一次形状在范围外买的
+    open_days = shape_out - upheld - cleared                               # 同一次形状上用户还没评的
     days = {"in_range": sorted(in_range - cleared),
             "upheld": sorted(upheld_out - cleared),
-            "unjudged": sorted(shape_out - upheld - cleared),
-            "cleared": sorted((in_range | upheld_out | shape_out) & cleared)}
+            "unjudged": sorted(open_days - pos),
+            "cleared": sorted((in_range | upheld_out | shape_out) & cleared),
+            POS_SAMPLE: sorted(open_days & pos)}
     if days["in_range"] or days["upheld"]:
         return "matched", days
     if days["unjudged"]:
@@ -141,9 +164,11 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> 
     return "lost", days
 
 
-def feedback_status(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping]) -> str:
-    """一条反馈在当前 app 下的状态(feedback_check 的状态那一半):'matched' / 'unjudged' / 'unmatched' / 'lost'。"""
-    return feedback_check(fb, buys, verdict)[0]
+def feedback_status(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
+                    pos_days: Optional[Iterable[str]] = None) -> str:
+    """一条反馈在当前 app 下的状态(feedback_check 的状态那一半):'matched' / 'unjudged' / 'unmatched' / 'lost'。
+    pos_days 同 feedback_check。"""
+    return feedback_check(fb, buys, verdict, pos_days=pos_days)[0]
 
 
 def shown_status(status: Optional[str]) -> Optional[str]:

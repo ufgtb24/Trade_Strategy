@@ -1,0 +1,1347 @@
+"""轮次检查:annotation-round 一轮里答案只取决于磁盘状态的那几样,由本模块计算、核对。skill 脚本
+`round_state.py`(开头判断)和 `check.py`(其余各项)是它的命令行外壳;改版报告模块的摘要(round_digest)
+也调这里的遗留题与升级计数。
+
+为什么要有它
+------------
+这些步骤以前由会话照 skill 的文字规则手做,会漏:上一份报告留给这一轮的题没人去读;已经不买的反馈还挂着原因
+标签。答案唯一的,每次照同一个做法算;会话只做翻译、归段、出题这类判断。每项检查的结果只有两种:通过;或者
+列出不通过的每一项,每项一句业务话(哪条反馈、哪个样本、清单第几条、报告哪一节)。没有放行开关:是这一轮漏做
+的,会话补上重跑到通过;会话认为是这里错了,只能停下说明、修好再走。
+
+各项
+----
+- 开头判断 opening(pattern) / resume(round 文件):新开还是续跑、续跑从哪一步、先修什么、要问用户什么,由这里判断,
+  算成一行结论(新开一轮 / 续跑从第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么)和判断依据;SKILL 只写照
+  结论怎么办。只读,不写任何文件。
+- 遗留题 previous_report + legacy_questions:上一份改版报告「下一轮要问你的」逐条编号 1..K(清单里写 legacy:K)。
+- 升级计数 escalations:最近两份改版报告对应的两轮里,都有没走到改好了的处的 issue。
+- 出局清单 outbound_support / check_outbound,处理清单漏项 check_plan(含出局清单核对)。
+- 自查 self_check(第 6 步),走完 finish(第 8 步末尾:全部通过才把报告草稿存成 .report.md)。
+
+各轮的文件(都在 round 文件所在的目录,名字由 round 文件去掉 .json 起)
+-------------------------------------------------------------------
+- `<R>.json` round 文件(revision.start_round 写);各轮按「日期、当天第几轮」排(round_key)。各轮目录里只该有
+  round 文件:有读不出、或不是定格写的 .json 时,读各轮的函数报 CheckError,开头判断给「停下告诉用户」;
+- `<R>.mapping-before.yaml` 定格前存下的 mapping 原样(ledger.freeze_round 写);
+- `<R>.plan.md` 处理清单(会话写,标记格式见 plan_marks)。每轮都必须有:三段都为空也要写,至少有三个段名和出局
+  清单块(这样出局清单每轮都核对得到);没有时清单漏项和走完都报「还没有处理清单」;
+- `<R>.report.draft.md` 报告草稿:会话把第 7 步那份报告(revision_report 的正文加上补写的几节)整份写进它;
+- `<R>.report.md` 走完的报告:只由 finish 在全部检查通过后从草稿存成,随后删掉草稿。有它 = 这一轮走完了。
+
+升级计数的口径
+--------------
+- 取这一轮(round 文件 R)之前、同一目录里最近两份 `.report.md` 对应的两轮。第 j 轮改完的样子,取下一轮(j+1,
+  最新那份的下一轮就是 R 自己)定格时存下的东西:买点取那份 round 文件;标注重放到它快照里的批次;账本(原因
+  标签、逐天判断)取它定格前存下的 `.mapping-before.yaml`。不解析报告里会话写的中文句子。缺 round 文件、缺
+  mapping 原样、会话段读不出 → 数不了(problems),不当成没有。
+- 一处反馈「没走到改好了」(挂着 redefined 的不算):状态是在买(matched);状态是还没评(unjudged);状态是常色
+  或基准 node 对不上,却还挂着原因标签。状态用 match.feedback_check 算(连同用户的正样本日,口径同页面)。
+- 格式旧的报告只数范围里还在买的处。认法看确定的标记,不看报告里的字样:第 j 份报告是新格式,当且仅当第 j 轮
+  的 round 文件是新版本(revision.ROUND_FORMAT,第 2 版);第 1 版定格的各轮(第 1、2 轮)的报告都按旧格式数。
+- 一个 issue 在两份里都有没走到改好了的处,就列进升级。issue 名同摘要(带 issue 值的用它,不带的用反馈编号),
+  两份报告里的处一律按这一轮(R)定格时的标注认 issue;反馈已经删了、这时的标注里没有,才用当时的名字。
+- 豁免读当前账本(mapping 现在的会话段)里的升级题固定句(ledger.escalation_sentence),同一个 issue 取最晚的
+  那句。句子里写了 issue 名的只管那个 issue;旧写法没写的,对那一行 from 里每条反馈所在的 issue 都算数(按这一轮
+  定格时的标注认反馈在哪个 issue)。
+  - 「接受」「这一类当天看不出」:不再升级,除非答题那一轮定格之后,这个 issue 有了新标的处,或某处的理由、点出
+    的 node、issue 改过(和答题那一轮定格时的标注比)。
+  - 「换个译法」「去图上标」:从答题那一轮起重新数,两份报告都是那一轮及以后的才再升级。
+  - 答题那一轮:那句的日期当天或以前定格的各轮里,最晚一轮 `.plan.md` 有 `@answer … escalate:<issue> …` 的那一轮;
+    都找不到(清单没标记的旧轮)时,取这一轮之前、定格日期不晚于那句日期的轮里日期最晚的那天的第一轮——同一天
+    有几轮时取最早的,宁可多升级。
+
+出局清单的核对(.plan.md 的 @outbound 块)
+---------------------------------------
+- definition 「原话」:原话要逐字出现在现在的 pattern 定义里(两边去掉全部空白再比:定义可能折行)。
+- ledger <where>(none 一律撑不住:none 是占位,对不上 app 里的哪一处):账本(mapping 现在的会话段)里 where 为它
+  的行,要有出局核对或两轮之间的固定句(ledger.decisions 认,不认开头词);几句里最晚的那句算数:「出局核对:用户定为 invalidation」,或两轮之间用户定的话带着固定标志
+  「用户明说这样就算这次失败」(between --invalidation),才算撑着;最晚那句是「出局核对:用户定为 setback」、
+  带着「按 setback 理解」的两轮之间的话(between、said)、或两轮之间用户定的话没带任何标志的,都不算撑着——用户
+  选的、说的是好转了照样买,或没明说这样就算这次失败,撑不住回不来的写法。
+- none,以及上面两种核对不过的:必须被第二段某一条以 out:<名字> 覆盖(那一条再出题,或写 @defer 延到下一轮)。
+
+处理清单漏项(check_plan)
+-------------------------
+该有去处的编号(全按这一轮定格时的标注、round 文件里改之前的买点、定格前的账本算,和摘要同一个口径):
+摘要里的每条反馈(来源 picked,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(按 mapping
+现在的 features)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<issue>`、
+出局清单里要问的 `out:<名字>`、这一版抽看答「不是」的 `pool:<股票>/<日期>`(抽样文件按 round 文件的 app_ver 认)。
+每个都要被某一条的 @covers 覆盖。其中遗留题、升级、要问的出局项、同一次形状上有还没评日子的反馈(挂着 redefined
+的除外:用户已经说过它不再作数),要有一条在第二段;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的
+每一条都要有回答标记(@answer / @days / @redefined),或 @defer 写明延到下一轮——出题前的模式(before_answers=True,
+命令行 --before-answers)不查这一项,其余照查,好在发清单、出题之前先查出漏项。定格前那份 mapping 原样的会话段读
+不出时记为问题(不当成空的)。
+
+走完(finish)
+-------------
+报告(.report.md)已经存在时这一轮已经走完:什么都不查、不改,只回报那份报告(命令行印「这一轮已经走完」,以 0 退出)。
+先跑一遍处理清单漏项(check_plan),它的问题全部并进来;再用现在的 app 重跑这一轮标注里有反馈的股票(app 自己
+抛错 → AppCrashed,命令行原样印出),然后核对:快照已写进会话段、mapping 与会话段都没问题;每处反馈的
+标签和状态对得上(在买的必须挂标签;还没评、常色的不挂,redefined 除外;基准 node 对不上的,要么挂标签,要么报告
+「基准 node 对不上的反馈」那一段里它那一行的待填已经填掉);报告里没有「待填」;「这一版按清单做了什么」
+「这一版的 invalidation」「下一轮要问你的」三节都在(Markdown 标题);清单每条的序号都在「这一版按清单做了什么」
+里以不缩进的「N.」起头出现;@defer 的每一条,在草稿按 legacy_questions(下一轮读遗留题的同一套读法)读出的
+「下一轮要问你的」各条里,有一条写着「第 N 条」;逐天题的回答都已记进逐天判断;每个 redefined 在账本里都找得到
+用户同意的记录(只认账本:清单里的 @redefined 回答由 ledger.set_tag 挂标签时随同写进账本)。全过才把草稿存成
+.report.md(已存在就拒绝),再删草稿。
+
+各函数都接受显式的路径(round 文件、mapping 文件),cfg、registry 缺省同 revision。跑 app 一律经
+revision._run_all,mapping 文件经 mapping.mapping_path 现取。
+"""
+from __future__ import annotations
+
+import importlib
+import json
+import os
+import re
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Mapping, Optional
+
+import yaml
+
+from path2_web import mapping as mapping_mod
+from path2_web.annotation import match, plan_marks, revision
+from path2_web.annotation.ledger import (INVALIDATION_MARK, before_path, decisions, find_redefined_consent, head_of,
+                                         snapshot_problem)
+from path2_web.app_run import AppBuys
+
+LEGACY_TITLE = "下一轮要问你的"
+DONE_TITLE = "这一版按清单做了什么"
+INVALIDATION_TITLE = "这一版的 invalidation"
+REPORT_TITLES = (DONE_TITLE, INVALIDATION_TITLE, LEGACY_TITLE)
+LOST_HEAD = "基准 node 对不上的反馈"
+TODO = "待填"
+
+
+class CheckError(ValueError):
+    """要核对的东西读不出(文件不存在、格式不对、分不清是哪个 app):命令行打印成一句话。"""
+
+
+class AppCrashed(Exception):
+    """走完时用现在的 app 重跑股票,app 自己抛了异常:原异常在 __cause__,命令行原样印出它的报错。"""
+
+
+@dataclass
+class Outcome:
+    """一项检查的结果:problems 为空即通过;info 是通过与否都打印的说明;saved 是走完时存下的报告;already 是走完时
+    发现报告已经存在(这一轮已经走完,什么都没查、没改)的那份报告。"""
+    problems: list = field(default_factory=list)
+    info: list = field(default_factory=list)
+    saved: Optional[Path] = None
+    already: Optional[Path] = None
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+
+# ───────────────────────── 各轮的文件 ─────────────────────────
+def round_key(f: Path):
+    """round 文件按「日期、当天第几轮」排(第 10 轮排在第 9 轮后面)。"""
+    date, _, n = Path(f).stem.rpartition("-")
+    return (date, int(n)) if n.isdigit() else (Path(f).stem, 0)
+
+
+def report_path(round_path) -> Path:
+    r = Path(round_path)
+    return r.with_name(f"{r.stem}.report.md")
+
+
+def draft_path(round_path) -> Path:
+    r = Path(round_path)
+    return r.with_name(f"{r.stem}.report.draft.md")
+
+
+def load_round(round_path, pattern: Optional[str] = None) -> dict:
+    """读 round 文件;不存在、读不出、不是定格写的、pattern 对不上 → CheckError。"""
+    p = Path(round_path)
+    try:
+        rnd = json.loads(p.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise CheckError(f"round 文件不存在: {p}") from None
+    except (OSError, ValueError) as e:
+        raise CheckError(f"round 文件读不出: {p}({type(e).__name__})") from None
+    if not isinstance(rnd, dict) or rnd.get("format") not in revision.ROUND_FORMATS:
+        raise CheckError(f"不是定格写的 round 文件: {p}")
+    if pattern is not None and rnd.get("pattern") != pattern:
+        raise CheckError(f"round 文件 {p.name} 是 pattern {rnd.get('pattern')!r} 的,不是 {pattern!r}")
+    return rnd
+
+
+def unreadable_rounds(folder) -> list[Path]:
+    """folder 里读不出、或不是定格写的 .json(各轮目录里只该有 round 文件)。"""
+    folder = Path(folder)
+    out = []
+    for f in sorted(folder.glob("*.json"), key=round_key) if folder.is_dir() else []:
+        try:
+            rnd = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            out.append(f)
+            continue
+        if not isinstance(rnd, dict) or rnd.get("format") not in revision.ROUND_FORMATS:
+            out.append(f)
+    return out
+
+
+def round_files(folder, pattern: str) -> list[Path]:
+    """folder 里这个 pattern 的 round 文件(定格写的、pattern 相同),按 round_key 排。有读不出、或不是定格写的
+    .json → CheckError(不静默跳过:跳过一轮,升级计数就会拿错「下一轮」)。"""
+    folder = Path(folder)
+    bad = unreadable_rounds(folder)
+    if bad:
+        raise CheckError(f"各轮目录 {folder} 里有读不出、或不是定格写的 round 文件: {'、'.join(f.name for f in bad)}")
+    out = []
+    for f in folder.glob("*.json") if folder.is_dir() else []:
+        rnd = json.loads(f.read_text(encoding="utf-8"))
+        if rnd.get("pattern") == pattern:
+            out.append(f)
+    return sorted(out, key=round_key)
+
+
+def _position(files: list, round_path) -> int:
+    target = Path(round_path).resolve()
+    for i, f in enumerate(files):
+        if f.resolve() == target:
+            return i
+    raise CheckError(f"{Path(round_path).name} 不在它所在目录这个 pattern 的各轮里(文件名或 pattern 对不上?)")
+
+
+def _read_session(path) -> tuple[dict, Optional[str]]:
+    """一份 mapping 文件里的会话段(逐天判断的日期转成字符串,同 mapping._read_one):(会话段, 问题)。
+    读不出、会话段形状不对 → ({}, 一句说明);没有会话段 → ({}, None)。"""
+    try:
+        raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as e:
+        return {}, f"读不出({type(e).__name__})"
+    session = raw.get("session") if isinstance(raw, dict) else None
+    if session is None:
+        return {}, None
+    problem = mapping_mod._session_problem(session)
+    if problem is not None:
+        return {}, problem
+    verdicts = {fid: {k: [mapping_mod._day(d) for d in days or []] for k, days in v.items()}
+                for fid, v in (session.get("verdicts") or {}).items()}
+    return {**session, "verdicts": verdicts}, None
+
+
+def _current(pattern: str, registry, mapping_file=None) -> tuple[Optional[dict], object]:
+    """写了这个 pattern 的已注册 app:(mapping 读出的结果, app 模块);没有 → (None, None)。mapping_file 给了就读
+    它(试跑用:同一个 app,换一份 mapping 文件)。几个 app 写了它 → CheckError。"""
+    try:
+        found = revision._find_mapping(pattern, registry)
+    except ValueError as e:
+        raise CheckError(str(e)) from None
+    if found is None:
+        return None, None
+    m, mod = found
+    if mapping_file is not None:
+        m = mapping_mod._read_one(m["app"], mod, path=Path(mapping_file))
+        if m is None:
+            raise CheckError(f"mapping 文件不存在: {mapping_file}")
+    return m, mod
+
+
+def _cfg(cfg):
+    from path2_web.config import load_config
+    return load_config() if cfg is None else cfg
+
+
+def _defaults(cfg, registry):
+    return _cfg(cfg), (revision._registry() if registry is None else registry)
+
+
+def _mentions(text: str, fid: str) -> bool:
+    """text 里点到了这个编号(f-pc-9 不算点到 f-pc-90)。"""
+    return re.search(rf"{re.escape(fid)}(?![0-9])", text) is not None
+
+
+def _state_at(cfg, seen) -> dict:
+    return revision.read_annotations(cfg, as_of=seen)["state"]
+
+
+def _picked(state: Mapping, pattern: str) -> tuple[dict, dict]:
+    samples, fbs = revision._pattern_objects(state, pattern)
+    return samples, {i: f for i, f in fbs.items() if f["source"] == "picked"}
+
+
+def _issue_of(fb: Mapping) -> str:
+    return fb.get("issue") or fb["id"]
+
+
+def _place(fb: Mapping) -> str:
+    return f"{fb['symbol']} {revision._span(fb['start'], fb['end'])}"
+
+
+def _fb_text(fb: Mapping) -> str:
+    """一处反馈的业务说法:编号、股票与日期、理由前几个字。"""
+    note = f"「{revision._short(fb['note'])}」" if fb.get("note") else ""
+    return f"反馈 {fb['id']}({_place(fb)}{note})"
+
+
+# ───────────────────────── 遗留题 ─────────────────────────
+_HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
+_ITEM = re.compile(r"^( *)(?:[-*+]|\d+[.、．)])\s+(.*)$")
+_NONE = {"没有", "无", "暂无"}
+
+
+def previous_report(round_path, pattern: str) -> Optional[Path]:
+    """这一轮之前、同一目录里最近一份 .report.md;没有为 None。"""
+    files = round_files(Path(round_path).parent, pattern)
+    i = _position(files, round_path)
+    for f in reversed(files[:i]):
+        if report_path(f).is_file():
+            return report_path(f)
+    return None
+
+
+def _is_none(text: str) -> bool:
+    return text.strip().rstrip("。.") in _NONE
+
+
+def _items(body: list) -> list[str]:
+    """「下一轮要问你的」那一节 / 那一段的正文 → 逐条。有列表记号(- * + 或 1.)的按最外一层的记号分条(缩进最少的
+    那一层),更深的子项和续行并进上一条,第一条之前的引子不算;没有记号的按空行分段,一段一条。写着「没有」的
+    不算一条。"""
+    marks = [len(it.group(1)) for x in body if (it := _ITEM.match(x))]
+    if marks:
+        top = min(marks)
+        items, cur = [], None
+        for x in body:
+            it = _ITEM.match(x)
+            if it and len(it.group(1)) == top:
+                if cur is not None:
+                    items.append(cur)
+                cur = it.group(2).strip()
+            elif x.strip() and cur is not None:
+                cur += " " + x.strip()
+        if cur is not None:
+            items.append(cur)
+    else:
+        items, buf = [], []
+        for x in body + [""]:
+            if x.strip():
+                buf.append(x.strip())
+            elif buf:
+                items.append(" ".join(buf))
+                buf = []
+    return [x for x in items if not _is_none(x)]
+
+
+def legacy_questions(text: str) -> Optional[list[str]]:
+    """改版报告里「下一轮要问你的」逐条(编号 = 下标 + 1);报告里没有这一节 / 这一段 → None;写着「没有」→ []。
+
+    两种格式都认:新格式是以它开头的 Markdown 标题(如 `## 下一轮要问你的`),正文到同级或更高一级的下一个标题为止,
+    中间更深一级的子标题跳过、不算条目;旧格式是段首
+    写着这几个字的一段(如「下一轮要问你的(方向上的选择):」,冒号后面可以接着写),到空行或下一个标题为止。
+    几处都有时取最后一处(补写的几节在报告末尾)。"""
+    lines = text.split("\n")
+    body = None
+    for i, l in enumerate(lines):
+        h = _HEADING.match(l.strip())
+        if h and h.group(2).strip().startswith(LEGACY_TITLE):
+            body = []
+            for x in lines[i + 1:]:
+                hx = _HEADING.match(x.strip())
+                if hx and len(hx.group(1)) <= len(h.group(1)):
+                    break
+                if hx is None:          # 更深一级的子标题跳过,不算条目
+                    body.append(x)
+    if body is None:
+        for i, l in enumerate(lines):
+            s = l.strip()
+            if not s.startswith(LEGACY_TITLE):
+                continue
+            rest = re.sub(rf"^{LEGACY_TITLE}[^：:]*[：:]?", "", s).strip()
+            body, started = ([rest], True) if rest else ([], False)
+            for x in lines[i + 1:]:
+                if _HEADING.match(x.strip()):
+                    break
+                if not x.strip():
+                    if started:
+                        break
+                    continue
+                started = True
+                body.append(x)
+    return None if body is None else _items(body)
+
+
+def _legacy(round_path, pattern: str) -> list[str]:
+    """这一轮的遗留题(上一份报告「下一轮要问你的」逐条);没有上一份报告、或它没有这一节时为空。"""
+    prev = previous_report(round_path, pattern)
+    if prev is None:
+        return []
+    try:
+        return legacy_questions(prev.read_text(encoding="utf-8")) or []
+    except OSError as e:
+        raise CheckError(f"上一份报告读不出: {prev.name}({type(e).__name__})") from None
+
+
+# ───────────────────────── 升级计数 ─────────────────────────
+@dataclass(frozen=True)
+class BadPlace:
+    """一处没走到改好了的反馈:reasons 是 ((报告名, 原因), ...),报告名是 round 文件名去掉 .json。"""
+    fid: str
+    place: str
+    reasons: tuple
+
+
+@dataclass(frozen=True)
+class Escalation:
+    issue: str
+    content: str        # 同报告的写法:「(落在 node)「理由前几个字」」
+    places: tuple       # BadPlace
+
+
+@dataclass
+class EscalationCount:
+    reports: tuple = ()                            # ((报告名, 格式旧与否), ...),数的那两份
+    issues: list = field(default_factory=list)     # Escalation
+    exempt: list = field(default_factory=list)     # 用户答过升级题、这次不升级的说明
+    problems: list = field(default_factory=list)   # 数不了的原因
+    note: Optional[str] = None                     # 不到两份报告等,不数的原因
+
+
+def _bad_reason(status: str, days: Mapping, tag: Optional[str], old: bool) -> Optional[str]:
+    """一处反馈在那一份报告改完时为什么还没走到改好了;走到了 → None。"""
+    if tag == mapping_mod.TAG_REDEFINED:
+        return None
+    if old:
+        return f"范围里还在买 {len(days['in_range'])} 天" if days["in_range"] else None
+    if status == "matched":
+        parts = [f"范围里 {len(days['in_range'])} 天"] if days["in_range"] else []
+        parts += [f"你说过还算的 {len(days['upheld'])} 天"] if days["upheld"] else []
+        return f"还在买（{'、'.join(parts)}）"
+    if status == "unjudged":
+        return f"同一次形状上还没评 {len(days['unjudged'])} 天"
+    if tag is not None:
+        return f"不买了，却还挂着 `{tag}`" if status == "unmatched" else f"基准 node 对不上，挂着 `{tag}`"
+    return None
+
+
+def _after_state(pattern: str, report_file: Path, nxt: Path, cfg, rounds: dict, old: bool) -> dict:
+    """那份报告改完的样子(取下一轮 nxt 定格时存下的):{反馈编号: (那时的反馈, 原因)},只含没走到改好了的。old:那份
+    报告是旧格式(只数范围里还在买的处)。"""
+    if not report_file.is_file():
+        raise CheckError(f"报告不在: {report_file.name}")
+    rnd = rounds[nxt]
+    if rnd.get("app_id") is None:
+        raise CheckError(f"下一轮 {nxt.stem} 定格时没有 app,没有买点")
+    before = before_path(nxt)
+    if not before.is_file():
+        raise CheckError(f"下一轮 {nxt.stem} 定格前没存 mapping 原样({before.name}),读不到那时的账本")
+    session, problem = _read_session(before)
+    if problem is not None:
+        raise CheckError(f"{before.name} 的会话段读不出:{problem}")
+    samples, picked = _picked(_state_at(cfg, rnd["snapshot"]["seen"]), pattern)
+    pos = revision._pos_samples(samples)
+    buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
+    tags, verdicts = session.get("tags") or {}, session.get("verdicts") or {}
+    out = {}
+    for fid, fb in picked.items():
+        b = buys.get(fb["symbol"])
+        if b is None:
+            continue
+        status, days = match.feedback_check(fb, b, verdicts.get(fid), pos_days=pos.get(fb["symbol"]))
+        why = _bad_reason(status, days, tags.get(fid), old)
+        if why is not None:
+            out[fid] = (fb, why)
+    return out
+
+
+def _answers(session: Mapping, issue_of: Mapping) -> dict:
+    """当前账本里的升级题固定句:{issue 名: (Decision, 排序键)},同一个 issue 取最晚的那句。"""
+    out = {}
+    for ri, row in enumerate(session.get("conditions") or []):
+        for pi, d in enumerate(decisions(row.get("state"))):
+            if d.kind != "escalation":
+                continue
+            names = set(d.ids) if d.ids else {issue_of.get(f, f) for f in row.get("from") or [] if f.startswith("f-")}
+            key = (d.date, ri, pi)
+            for name in names:
+                if name not in out or out[name][1] < key:
+                    out[name] = (d, key)
+    return out
+
+
+def _answer_round(files: list, upto: int, issue: str, date: str, rounds: dict) -> int:
+    """答升级题的那一轮(files 里的下标,不晚于 upto;口径见模块说明)。"""
+    cands = [k for k in range(upto + 1) if (rounds[files[k]]["snapshot"].get("at") or "") <= date]
+    for k in reversed(cands):
+        p = plan_marks.plan_path(files[k])
+        if not p.is_file():
+            continue
+        try:
+            marks = plan_marks.read_plan(p)
+        except (plan_marks.PlanMarkError, OSError):
+            continue
+        if any(f"escalate:{issue}" in a.tokens for a in marks.answers):
+            return k
+    earlier = [k for k in cands if k < upto] or cands
+    if not earlier:
+        return 0
+    top = max(rounds[files[k]]["snapshot"].get("at") or "" for k in earlier)
+    return min(k for k in earlier if (rounds[files[k]]["snapshot"].get("at") or "") == top)
+
+
+def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping] = None,
+                mapping_file=None) -> EscalationCount:
+    """这一轮(round_path)该升级的 issue(口径见模块说明「升级计数的口径」)。session 是当前账本(mapping 现在的会话
+    段,读豁免句);不给就读 mapping_file;两个都没有当作空。round 文件读不出 → CheckError。"""
+    cfg = _cfg(cfg)
+    folder = Path(round_path).parent
+    files = round_files(folder, pattern)
+    i = _position(files, round_path)
+    rounds = {f: load_round(f) for f in files}
+    out = EscalationCount()
+    if session is None:
+        session = _read_session(mapping_file)[0] if mapping_file is not None else {}
+    if rounds[files[i]].get("app_id") is None:
+        out.note = "这一轮定格时还没有 app，不数"
+        return out
+    reported = [k for k in range(i) if report_path(files[k]).is_file()]
+    if len(reported) < 2:
+        out.note = f"这一轮之前只有 {len(reported)} 份改版报告，连续两份还数不了"
+        return out
+    pair = reported[-2:]
+    per, fmts = [], []
+    for k in pair:
+        old = rounds[files[k]]["format"] != revision.ROUND_FORMAT
+        fmts.append((files[k].stem, old))
+        try:
+            bad = _after_state(pattern, report_path(files[k]), files[k + 1], cfg, rounds, old)
+        except CheckError as e:
+            out.problems.append(f"{files[k].stem} 那份报告改完的样子数不了：{e}")
+            continue
+        per.append((files[k].stem, bad))
+    out.reports = tuple(fmts)
+    if out.problems:
+        return out
+    _, now = _picked(_state_at(cfg, rounds[files[i]]["snapshot"]["seen"]), pattern)
+    by_issue = [{} for _ in per]       # 每份报告:{issue: {fid: (反馈, 原因)}};issue 一律按这一轮定格时的标注认
+    for n, (_, bad) in enumerate(per):
+        for fid, (fb, why) in bad.items():
+            by_issue[n].setdefault(_issue_of(now.get(fid, fb)), {})[fid] = (fb, why)
+    both = sorted(set(by_issue[0]) & set(by_issue[1]))
+    if not both:
+        return out
+    answers = _answers(session, {fid: _issue_of(fb) for fid, fb in now.items()})
+    for issue in both:
+        ans = answers.get(issue)
+        if ans is not None:
+            d = ans[0]
+            k = _answer_round(files, i, issue, d.date, rounds)
+            said = {"accept": "接受", "hindsight": "这一类当天看不出", "retranslate": "换个译法",
+                    "mark": "去图上标"}[d.value]
+            if d.value in ("accept", "hindsight"):
+                _, base = _picked(_state_at(cfg, rounds[files[k]]["snapshot"]["seen"]), pattern)
+                was = {fid: fb for fid, fb in base.items() if _issue_of(fb) == issue}
+                cur = {fid: fb for fid, fb in now.items() if _issue_of(fb) == issue}
+                fresh = sorted(set(cur) - set(was))
+                edited = sorted(fid for fid in set(cur) & set(was)
+                                if any(part(was[fid]) != part(cur[fid]) for _, part in revision._REWRITE_PARTS))
+                if not fresh and not edited:
+                    out.exempt.append(f"`{issue}`：{d.date} 升级题用户定为{said}，{files[k].stem} 定格之后没有新标的处、"
+                                      "各处内容也没改过，不升级")
+                    continue
+                why = "、".join(([f"新标的 {'、'.join(fresh)}"] if fresh else [])
+                               + ([f"改过的 {'、'.join(edited)}"] if edited else []))
+                out.exempt.append(f"`{issue}`：{d.date} 升级题用户定为{said}，但 {files[k].stem} 定格之后有{why}，照常升级")
+            elif pair[0] < k:
+                out.exempt.append(f"`{issue}`：{d.date} 升级题用户选了{said}，从 {files[k].stem} 起重新数，"
+                                  "那以后的报告还不到两份，不升级")
+                continue
+        places = {}
+        for n, (name, _) in enumerate(per):
+            for fid, (fb, why) in sorted(by_issue[n].get(issue, {}).items()):
+                places.setdefault(fid, (fb, []))[1].append((name, why))
+        first = now.get(sorted(places)[0]) or next(iter(places.values()))[0]
+        out.issues.append(Escalation(issue, revision._fb_content(first), tuple(
+            BadPlace(fid, _place(fb), tuple(rs)) for fid, (fb, rs) in sorted(places.items()))))
+    return out
+
+
+def escalation_lines(c: EscalationCount) -> list[str]:
+    """升级计数写成摘要里的几行(不含节标题)。"""
+    if c.problems:
+        return ["数不了（这一轮的清单检查也会因此不过）：", *[f"- {p}" for p in c.problems]]
+    if c.note is not None:
+        return [c.note + "。"]
+    fmt = "、".join(f"{name}（{'格式旧：只数范围里还在买的处' if old else '新格式'}）" for name, old in c.reports)
+    lines = [f"最近两份改版报告：{fmt}。"]
+    if c.issues:
+        lines.append("两份里都有没走到改好了的处的 issue，这一轮进第二段问用户（清单里写 escalate:<issue 名>）：")
+        for e in c.issues:
+            lines.append(f"- `{e.issue}`{e.content}：")
+            lines += [f"  - {p.fid} {p.place}：" + "；".join(f"{name} 改完{why}" for name, why in p.reasons)
+                      for p in e.places]
+    else:
+        lines.append("没有两份里都没走到改好了的 issue。")
+    if c.exempt:
+        lines += ["用户答过升级题的：", *[f"- {x}" for x in c.exempt]]
+    return lines
+
+
+# ───────────────────────── 出局清单 ─────────────────────────
+@dataclass(frozen=True)
+class OutSupport:
+    entry: plan_marks.OutEntry
+    supported: bool
+    why: str            # 撑着它的是什么 / 为什么撑不住
+
+
+def _squash(text: Optional[str]) -> str:
+    return re.sub(r"\s+", "", text or "")
+
+
+def outbound_support(marks: plan_marks.PlanMarks, definition: Optional[str], conditions) -> list[OutSupport]:
+    """出局清单每一条有没有用户的话撑着(口径见模块说明「出局清单的核对」)。definition 是现在的 pattern 定义原文,
+    conditions 是账本现在的 conditions。"""
+    out = []
+    for e in marks.outbound:
+        if e.kind == "definition":
+            ok = bool(_squash(e.quote)) and _squash(e.quote) in _squash(definition)
+            out.append(OutSupport(e, ok, f"定义原话「{e.quote}」" if ok
+                                  else f"引的定义原话「{e.quote}」在现在的 pattern 定义里找不到"))
+        elif e.kind == "ledger" and e.where == "none":
+            out.append(OutSupport(e, False, "ledger none 撑不住回不来的写法:none 是占位,对不上 app 里的哪一处"))
+        elif e.kind == "ledger":
+            rows = [r for r in conditions or [] if r.get("where") == e.where]
+            found = [(d.date, ri, pi, d) for ri, r in enumerate(rows)
+                     for pi, d in enumerate(decisions(r.get("state")))
+                     if d.kind in ("outbound", "between") or (d.kind == "said" and d.setback)]
+            if not rows:
+                out.append(OutSupport(e, False, f"账本里没有 where 为 {e.where} 的行"))
+            elif not found:
+                out.append(OutSupport(e, False, f"账本 {e.where} 那一行没有出局核对或两轮之间的固定句"))
+            else:
+                last = max(found, key=lambda x: x[:3])[3]
+                if last.kind == "outbound" and last.value == "setback":
+                    out.append(OutSupport(e, False, f"账本 {e.where} 那一行最晚定的是 setback({last.date}:好转了照样买),"
+                                                    "撑不住回不来的写法"))
+                elif last.setback:
+                    out.append(OutSupport(e, False, f"账本 {e.where} 那一行最晚那句两轮之间的话是按 setback 理解的"
+                                                    f"({last.date}:用户没明说这一次从此不买),撑不住回不来的写法"))
+                elif last.kind == "between" and not last.invalidation:
+                    out.append(OutSupport(e, False, f"账本 {e.where} 那一行最晚那句两轮之间的话({last.date})没带"
+                                                    f"「{INVALIDATION_MARK}」:用户没明说这样就算这次失败,撑不住回不来的写法"))
+                else:
+                    what = (f"出局核对:用户定为 {last.value}" if last.kind == "outbound"
+                            else "两轮之间用户明说这样就算这次失败的话")
+                    out.append(OutSupport(e, True, f"账本 {e.where} 那一行 {last.date} 的{what}"))
+        else:
+            out.append(OutSupport(e, False, "没有用户的话撑着" + (f"({e.note})" if e.note else "")))
+    return out
+
+
+def check_outbound(marks: plan_marks.PlanMarks, supports: list) -> list[str]:
+    """撑不住的每一条都要被第二段某一条以 out:<名字> 覆盖;不然列为问题。"""
+    problems = []
+    for s in supports:
+        if s.supported:
+            continue
+        if not any(it.section == 2 for it in marks.covering(f"out:{s.entry.name}")):
+            problems.append(f"出局清单「{s.entry.name}」(.plan.md 第 {s.entry.line} 行):{s.why};它要进第二段出题问用户,"
+                            f"或写明延到下一轮——第二段里没有哪一条写了 out:{s.entry.name}")
+    return problems
+
+
+def _definition(cfg, pattern: str) -> Optional[str]:
+    state = revision.read_annotations(cfg)["state"]
+    pat = next((p for p in state["patterns"] if p["name"] == pattern), None)
+    return None if pat is None else pat.get("definition")
+
+
+def outbound(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=None) -> Outcome:
+    """出局清单核对(命令 check.py outbound):读这一轮的 .plan.md 与现在的定义、账本。"""
+    cfg, registry = _defaults(cfg, registry)
+    load_round(round_path, pattern)
+    out = Outcome()
+    marks = _plan(round_path, out)
+    if marks is None:
+        return out
+    m, _ = _current(pattern, registry, mapping_file)
+    supports = outbound_support(marks, _definition(cfg, pattern), ((m or {}).get("session") or {}).get("conditions"))
+    out.problems += check_outbound(marks, supports)
+    for s in supports:
+        if s.supported:
+            out.info.append(f"「{s.entry.name}」:{s.why}")
+        elif any(it.section == 2 for it in marks.covering(f"out:{s.entry.name}")):
+            out.info.append(f"「{s.entry.name}」:{s.why};进了第二段")
+    if not marks.outbound:
+        out.info.append("出局清单是空的(查过没有回不来的写法)")
+    return out
+
+
+def _plan(round_path, out: Outcome) -> Optional[plan_marks.PlanMarks]:
+    """读这一轮的 .plan.md;没有或标记有错时记进 out.problems,返回 None。"""
+    p = plan_marks.plan_path(round_path)
+    if not p.is_file():
+        out.problems.append(f"还没有处理清单 {p.name}:每轮都要写,三段都为空也要写(三个段名写「没有」,外加出局清单块)")
+        return None
+    try:
+        return plan_marks.read_plan(p)
+    except plan_marks.PlanMarkError as e:
+        out.problems += [f"处理清单的标记有错:{x}" for x in e.problems]
+    except OSError as e:
+        out.problems.append(f"处理清单读不出:{p.name}({type(e).__name__})")
+    return None
+
+
+# ───────────────────────── 处理清单漏项 ─────────────────────────
+def _unmapped(samples: Mapping, state: Mapping, m: Optional[Mapping]) -> dict:
+    """这一轮标注里样本收的框用到的特征(当特征或当属性)里,mapping 现在还没对到 node 的:{编号: 名字}。同摘要。"""
+    boxes = {b["id"]: b for c in state["charts"] for b in c["boxes"]}
+    used = set()
+    for s in samples.values():
+        for bid in s["members"]:
+            box = boxes.get(bid)
+            if box is not None:
+                used |= {box["feature"], *box.get("attrs", {})} - {None}
+    names = {f["id"]: f["name"] for f in state["features"]}
+    mapped = set((m or {}).get("features") or {})
+    return {w: names.get(w, "词表里没有") for w in sorted(used - mapped)}
+
+
+def _pool_no(round_path, rnd: Mapping) -> list[tuple[str, str]]:
+    """这一版(round 文件的 app_ver)抽看时用户答「不是」的买点:[(股票, 日期)]。"""
+    folder = Path(round_path).parent / "pool"
+    out = []
+    for f in sorted(folder.glob("*.yaml")) if folder.is_dir() and rnd.get("app_ver") else []:
+        try:
+            doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError) as e:
+            raise CheckError(f"抽样文件读不出: {f.name}({type(e).__name__})") from None
+        if doc.get("app_ver") != rnd["app_ver"]:
+            continue
+        for x in doc.get("samples") or []:
+            ans = x.get("answer")
+            ans = {True: "yes", False: "no"}.get(ans, ans) if isinstance(ans, bool) else ans
+            if ans == "no":
+                out.append((str(x.get("symbol")), str(x.get("date"))))
+    return out
+
+
+def unanswered(marks: plan_marks.PlanMarks) -> list[int]:
+    """第二段里既没有回答标记(@answer / @days / @redefined)、也没写延到下一轮(@defer)的各条序号:处理清单漏项与
+    续跑判断(题问完了没有)共用这一个口径。"""
+    return [n for n, it in sorted(marks.items.items())
+            if it.section == 2 and not marks.answered(n) and n not in marks.deferred]
+
+
+def check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=None,
+               before_answers: bool = False) -> Outcome:
+    """处理清单漏项,连同出局清单核对(命令 check.py plan;口径见模块说明「处理清单漏项」)。before_answers:出题前
+    的模式,不要求第二段每条都有回答或 @defer(题还没问),其余照查。"""
+    return _check_plan(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file,
+                       before_answers=before_answers)[0]
+
+
+def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=None,
+                before_answers: bool = False) -> tuple[Outcome, Optional[plan_marks.PlanMarks]]:
+    """check_plan 的本体:(结果, 解析出的清单;没有或标记有错时为 None)。走完也调它(总是完整检查)。"""
+    cfg, registry = _defaults(cfg, registry)
+    rnd = load_round(round_path, pattern)
+    out = Outcome()
+    m, _ = _current(pattern, registry, mapping_file)
+    now = (m or {}).get("session") or {}
+    before = before_path(round_path)
+    at_freeze = now
+    if before.is_file():
+        at_freeze, problem = _read_session(before)
+        if problem is not None:
+            out.problems.append(f"定格前存下的 mapping 原样({before.name})的会话段读不出:{problem};待办行、还没评的"
+                                "日子按它算,数不了")
+    red = {fid for sess in (at_freeze, now) for fid, t in (sess.get("tags") or {}).items()
+           if t == mapping_mod.TAG_REDEFINED}
+    state = _state_at(cfg, rnd["snapshot"]["seen"])
+    samples, picked = _picked(state, pattern)
+    buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
+    has_app = rnd.get("app_id") is not None
+    pos = revision._pos_samples(samples)
+    expected, second = {}, {}            # 编号 → 来历;第二段才行的编号 → 来历
+    for fid, fb in sorted(picked.items(), key=lambda x: (_issue_of(x[1]), x[1]["symbol"], x[1]["start"], x[0])):
+        expected[fid] = _fb_text(fb)
+        b = buys.get(fb["symbol"])
+        if b is not None:
+            days = match.feedback_check(fb, b, (at_freeze.get("verdicts") or {}).get(fid),
+                                        pos_days=pos.get(fb["symbol"]))[1]
+            if days["unjudged"] and fid not in red:      # 用户说过不再作数的,不再要求出逐天题
+                second[fid] = f"{_fb_text(fb)}同一次形状上还有 {len(days['unjudged'])} 天没评"
+    for sid, s in sorted(samples.items(), key=lambda x: (x[1]["symbol"], x[1]["date"], x[0])):
+        v = revision._verdict(s, buys) if has_app else None
+        if v is not None and not v[1]:
+            expected[sid] = f"和 app 相反的样本 {sid}({s['symbol']} {s['date']},{revision._JUDGMENT[s['judgment']]})"
+    for w, name in _unmapped(samples, state, m).items():
+        expected[w] = f"还没对到 node 的特征 {w}({name})"
+    for row in at_freeze.get("conditions") or []:
+        if head_of(row.get("state")) == "pending":
+            expected[f"pending:{row['where']}"] = f"账本里的待办行 {row['where']}"
+    qs = _legacy(round_path, pattern)
+    for k, q in enumerate(qs, 1):
+        expected[f"legacy:{k}"] = second[f"legacy:{k}"] = f"上一份报告「下一轮要问你的」第 {k} 条「{revision._short(q)}」"
+    esc = escalations(pattern, round_path, cfg=cfg, session=now)
+    out.problems += [f"升级算不出:{p}" for p in esc.problems]
+    for e in esc.issues:
+        expected[f"escalate:{e.issue}"] = second[f"escalate:{e.issue}"] = \
+            f"连续两份报告都没走到改好了的 issue {e.issue}{e.content}"
+    for sym, day in _pool_no(round_path, rnd):
+        expected[f"pool:{sym}/{day}"] = f"抽看时用户答「不是」的 {sym} {day}"
+
+    marks = _plan(round_path, out)
+    if marks is None:
+        return out, None
+    supports = outbound_support(marks, _definition(cfg, pattern), now.get("conditions"))
+    for s in supports:
+        if not s.supported:
+            expected[f"out:{s.entry.name}"] = second[f"out:{s.entry.name}"] = \
+                f"出局清单「{s.entry.name}」({s.why})"
+    for t, why in expected.items():
+        if not marks.covering(t):
+            out.problems.append(f"{why}:没有去处——清单里没有哪一条的 @covers 写了 {t}")
+    for t, why in second.items():
+        cov = marks.covering(t)
+        if not cov or any(it.section == 2 for it in cov):
+            continue
+        if t.startswith("legacy:") and int(t.split(":")[1]) in marks.withdrawn:
+            continue
+        where = "、".join(f"第 {it.number} 条(第{'一二三'[it.section - 1]}段)" for it in cov)
+        alt = ",或用 @withdraw 写明撤掉的理由" if t.startswith("legacy:") else ""
+        out.problems.append(f"{why}:要放进第二段(出题,或写明延到下一轮){alt};现在在{where}")
+    for n in [] if before_answers else unanswered(marks):
+        out.problems.append(f"清单第 {n} 条在第二段,既没有回答标记(@answer / @days / @redefined),"
+                            "也没写延到下一轮(@defer)")
+    for k, w in sorted(marks.withdrawn.items()):
+        if not 1 <= k <= len(qs):
+            out.problems.append(f"撤掉的遗留题第 {k} 条(.plan.md 第 {w.line} 行)不存在:上一份报告只有 {len(qs)} 条")
+    out.info.append(f"该有去处的 {len(expected)} 项,其中要在第二段的 {len(second)} 项;清单 {len(marks.items)} 条")
+    if before_answers:
+        out.info.append("出题前的检查:没查第二段每条有没有回答;题答完后不带 --before-answers 再跑一次完整检查")
+    return out, marks
+
+
+# ───────────────────────── 自查(第 6 步) ─────────────────────────
+def _tail(text: str, n: int = 8) -> str:
+    lines = [l for l in (text or "").splitlines() if l.strip()]
+    return "\n".join("    " + l for l in lines[-n:])
+
+
+def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Callable, cfg=None, registry=None,
+               mapping_file=None) -> Outcome:
+    """第 6 步自查,依次:这个 app 的测试(run_tests(app 目录名) → (过没过, 输出));app 注册上了、mapping 与会话段
+    都没问题;在一只有正样本的股票上跑看图脚本(run_look(app, 股票, 日期) → (跑没跑通, 输出));这一轮标注里用到的
+    特征都对到了 node,或清单第二、三段有一条覆盖它(写明这一轮不对)。"""
+    cfg, registry = _defaults(cfg, registry)
+    rnd = load_round(round_path, pattern)
+    out = Outcome()
+    m, mod = _current(pattern, registry, mapping_file)
+    if m is None:
+        out.problems.append(f"没有已注册的 app 写 pattern {pattern}(app 没注册上,或 mapping.yaml 读不出):"
+                            "跑 round_state.py 看总览")
+        return out
+    app_dir = Path(mod.__file__).parent.name
+    ok, text = run_tests(app_dir)
+    if ok:
+        out.info.append(f"app 的测试过了(tests/path2_apps/{app_dir})")
+    else:
+        out.problems.append(f"app 的测试没过(tests/path2_apps/{app_dir}):\n{_tail(text)}")
+    if m["problem"] is not None:
+        out.problems.append(f"mapping.yaml 有问题(compare 用不了):{m['problem']}")
+    if m["session_problem"] is not None:
+        out.problems.append(f"mapping.yaml 的会话段读不出:{m['session_problem']}")
+    state = _state_at(cfg, rnd["snapshot"]["seen"])
+    samples, _ = _picked(state, pattern)
+    buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
+    pos = sorted((s for s in samples.values() if s["judgment"] == "pos"),
+                 key=lambda s: (revision._verdict(s, buys) != ("matched", True), s["symbol"], s["date"], s["id"]))
+    if not pos:
+        out.info.append("这个 pattern 没有正样本,看图那一项跳过")
+    else:
+        s = pos[0]
+        ok, text = run_look(m["app"], s["symbol"], s["date"])
+        if ok:
+            out.info.append(f"看图脚本在 {s['symbol']} {s['date']}(正样本 {s['id']})上跑通了")
+        else:
+            out.problems.append(f"看图脚本在 {s['symbol']} {s['date']}(正样本 {s['id']})上跑不通:\n{_tail(text)}")
+    unmapped = _unmapped(samples, state, m)
+    if unmapped:
+        p = plan_marks.plan_path(round_path)
+        marks = None
+        if p.is_file():
+            try:
+                marks = plan_marks.read_plan(p)
+            except (plan_marks.PlanMarkError, OSError):
+                marks = None
+        for w, name in unmapped.items():
+            cov = [it for it in (marks.covering(w) if marks else []) if it.section in (2, 3)]
+            if not cov:
+                out.problems.append(f"特征 {w}({name})还没对到 node,清单第二、三段也没有哪一条写明这一轮不对它"
+                                    + ("" if marks else "(处理清单没有或读不出)"))
+    return out
+
+
+# ───────────────────────── 走完(第 8 步末尾) ─────────────────────────
+def _sections(text: str) -> dict:
+    """报告里的 Markdown 标题 → 正文各行(到同级或更高一级的下一个标题为止)。同名的取最后一个。"""
+    lines, out = text.split("\n"), {}
+    for i, l in enumerate(lines):
+        h = _HEADING.match(l.strip())
+        if not h:
+            continue
+        level, body = len(h.group(1)), []
+        for x in lines[i + 1:]:
+            hx = _HEADING.match(x.strip())
+            if hx and len(hx.group(1)) <= level:
+                break
+            body.append(x)
+        out[h.group(2).strip()] = body
+    return out
+
+
+def _section(sections: Mapping, title: str) -> Optional[list]:
+    hits = [k for k in sections if k.startswith(title)]
+    return sections[hits[-1]] if hits else None
+
+
+_AFTER_LOST = ("还没评的日子", "还算与正样本冲突的日子", "改写过的反馈")   # 改版报告里紧跟在它后面的几段的段首
+
+
+def _lost_lines(text: str) -> list[str]:
+    """报告「基准 node 对不上的反馈」那一段的各行:段首那行之后,到下一段的段首(_AFTER_LOST)或下一个标题为止。
+    中间的空行不算结束:会话在每条下面逐天补写时可能空行。"""
+    lines, out = text.split("\n"), []
+    for i, l in enumerate(lines):
+        if l.startswith(LOST_HEAD):
+            for x in lines[i + 1:]:
+                if x.startswith(_AFTER_LOST) or _HEADING.match(x.strip()):
+                    break
+                out.append(x)
+    return out
+
+
+def _save_report(draft: Path, target: Path) -> bool:
+    """草稿原样存成报告:先写同目录临时文件,再硬链接成目标,最后删草稿;返回 True。目标已存在(检查期间别处存下了)
+    就不覆盖、不删草稿,返回 False。"""
+    data = draft.read_bytes()
+    fd, tmp = tempfile.mkstemp(dir=target.parent, prefix=f".{target.name}.", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.link(tmp, target)
+    except FileExistsError:
+        return False
+    finally:
+        os.unlink(tmp)
+    draft.unlink()
+    return True
+
+
+def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=None, save: bool = True) -> Outcome:
+    """走完(命令 check.py finish;核对的各项见模块说明「走完」)。全部通过且 save 时把草稿存成 .report.md、删掉草稿,
+    Outcome.saved 是存下的路径。报告已存在 → 什么都不查、不改,Outcome.already 是那份报告;草稿不存在 → CheckError。"""
+    cfg, registry = _defaults(cfg, registry)
+    rnd = load_round(round_path, pattern)
+    target, draft = report_path(round_path), draft_path(round_path)
+    if target.exists():
+        return Outcome(already=target)
+    try:
+        text = draft.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        raise CheckError(f"还没有报告草稿 {draft.name}:先把第 7 步那份报告(连同补写的几节)整份写进它") from None
+    out = Outcome()
+    m, mod = _current(pattern, registry, mapping_file)
+    session = {}
+    if m is None:
+        out.problems.append(f"没有已注册的 app 写 pattern {pattern}(app 没注册上,或 mapping.yaml 读不出)")
+    else:
+        if m["problem"] is not None:
+            out.problems.append(f"mapping.yaml 有问题(compare 用不了):{m['problem']}")
+        if m["session_problem"] is not None:
+            out.problems.append(f"mapping.yaml 的会话段读不出:{m['session_problem']}")
+        session = m["session"] or {}
+        written = session.get("snapshot") or {}
+        snap = rnd["snapshot"]
+        if (written.get("seen"), written.get("samples")) != (snap["seen"], snap["samples"]):
+            out.problems.append("会话段里的快照不是这一轮定格那份:用 ledger.py 的 snapshot 从 round 文件补写")
+    tags, verdicts = session.get("tags") or {}, session.get("verdicts") or {}
+
+    # 处理清单:漏项检查(含出局清单)的全部问题并进来
+    plan_out, marks = _check_plan(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file)
+    out.problems += plan_out.problems
+
+    # 每处反馈的标签和状态
+    state = _state_at(cfg, rnd["snapshot"]["seen"])
+    samples, picked = _picked(state, pattern)
+    if picked and m is not None:
+        if m["reference"] is None:
+            out.problems.append("mapping.yaml 没写基准 node(reference)或它指向不存在的 node:反馈的状态判不了")
+        else:
+            try:
+                buys, missing = revision._run_all(mod, cfg, {fb["symbol"] for fb in picked.values()}, m["reference"])
+            except Exception as e:      # app 自己的错:命令行原样印出
+                raise AppCrashed(f"用现在的 app 重跑有反馈的股票时出错:{type(e).__name__}: {e}") from e
+            pos = revision._pos_samples(samples)
+            lost_lines = _lost_lines(text)
+            for fid, fb in sorted(picked.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[0])):
+                b = buys.get(fb["symbol"])
+                if b is None:
+                    out.info.append(f"{_fb_text(fb)}:读不到行情,没核对标签")
+                    continue
+                status, days = match.feedback_check(fb, b, verdicts.get(fid), pos_days=pos.get(fb["symbol"]))
+                tag = tags.get(fid)
+                if status == "matched" and tag is None:
+                    n = len(days["in_range"]) + len(days["upheld"])
+                    out.problems.append(f"{_fb_text(fb)}还在买({n} 天),没挂原因标签")
+                elif status in ("unjudged", "unmatched") and tag not in (None, mapping_mod.TAG_REDEFINED):
+                    now = "同一次形状上还有没评的日子" if status == "unjudged" else "已经不买了"
+                    out.problems.append(f"{_fb_text(fb)}{now},却还挂着 `{tag}`:要去掉")
+                elif status == "lost" and tag is None:
+                    mine = [l for l in lost_lines if _mentions(l, fid)]
+                    if not mine or any(TODO in l for l in mine):
+                        out.problems.append(f"{_fb_text(fb)}基准 node 对不上、没挂标签,报告「{LOST_HEAD}」那一段里"
+                                            "它那一行还没交代是改好了还是认法变了")
+            if missing:
+                out.info.append(f"读不到行情的股票:{'、'.join(sorted(missing))}")
+
+    # 报告本身
+    todo = [n for n, l in enumerate(text.split("\n"), 1) if TODO in l]
+    if todo:
+        out.problems.append(f"报告草稿里还有「{TODO}」:第 {'、'.join(map(str, todo[:10]))} 行"
+                            + (f" 等 {len(todo)} 处" if len(todo) > 10 else ""))
+    sections = _sections(text)
+    for title in REPORT_TITLES:
+        if _section(sections, title) is None:
+            out.problems.append(f"报告草稿里没有「{title}」这一节(要写成 Markdown 标题,如「## {title}」)")
+    if marks is not None:
+        done = _section(sections, DONE_TITLE)
+        if done is not None:
+            nums = {int(x.group(1)) for l in done if (x := re.match(r"^(\d+)\s*[.、．]", l))}
+            for n in sorted(set(marks.items) - nums):
+                out.problems.append(f"清单第 {n} 条在「{DONE_TITLE}」里没有交代(要有一条不缩进、以「{n}.」起头)")
+        nxt = legacy_questions(text)      # 和下一轮读遗留题同一套读法
+        if nxt is not None:
+            for n in sorted(marks.deferred):
+                if not any(re.search(rf"第\s*{n}\s*条", q) for q in nxt):
+                    out.problems.append(f"清单第 {n} 条延到了下一轮,「{LEGACY_TITLE}」读出来的各条里没有点到它"
+                                        f"(那一条里写明「清单第 {n} 条」)")
+        for d in marks.days:
+            have = set((verdicts.get(d.feedback) or {}).get(d.verdict) or ())
+            lack = sorted(set(d.days) - have)
+            if lack:
+                word = "还算" if d.verdict == mapping_mod.VERDICT_UPHELD else "不算"
+                out.problems.append(f"清单第 {d.item} 题 {d.feedback} 的 {'、'.join(lack)} 用户答了「{word}」,"
+                                    "逐天判断里还没记")
+    for fid, tag in sorted(tags.items()):
+        if tag == mapping_mod.TAG_REDEFINED:
+            if find_redefined_consent(session, fid) is None:       # 只认账本:清单里的回答挂标签时已随同记进账本
+                out.problems.append(f"{fid} 挂了 `redefined`(定义改过、不再作数),账本里找不到用户同意的记录"
+                                    "(挂标签时带 --round,清单里的 @redefined 回答会随同记进账本)")
+    if out.ok and save:
+        if _save_report(draft, target):
+            out.saved = target
+        else:
+            return Outcome(already=target)
+    return out
+
+
+# ───────────────────────── 开头判断 ─────────────────────────
+@dataclass
+class Opening:
+    conclusion: str
+    basis: list = field(default_factory=list)
+
+
+def disk_mappings(apps_pkg: Optional[str]) -> dict:
+    """app 包目录下每个 `<目录>/mapping.yaml` 写的 pattern 名:{目录名: (文件路径, pattern 或 None)}。"""
+    out = {}
+    if not apps_pkg:
+        return out
+    try:
+        roots = importlib.import_module(apps_pkg).__path__
+    except Exception:
+        return out
+    for root in roots:
+        for f in sorted(Path(root).glob(f"*/{mapping_mod.MAPPING_FILE}")):
+            try:
+                raw = yaml.safe_load(f.read_text(encoding="utf-8"))
+            except (OSError, yaml.YAMLError):
+                raw = None
+            pat = raw.get("pattern") if isinstance(raw, dict) else None
+            out[f.parent.name] = (f, pat if isinstance(pat, str) and pat.strip() else None)
+    return out
+
+
+def _unregistered(registry, mappings: list, disk: Mapping) -> list:
+    """磁盘上写了 mapping、却不属于任何已注册 app 的目录:[(目录名, 文件, pattern 或 None)]。"""
+    known = {mapping_mod.mapping_path(registry.get(m["app"])).resolve() for m in mappings}
+    return [(d, Path(f), pat) for d, (f, pat) in sorted(disk.items()) if Path(f).resolve() not in known]
+
+
+def _why_unregistered(registry, d: str) -> str:
+    errs = registry.errors() if hasattr(registry, "errors") else {}
+    return f"原因:{errs[d]}" if d in errs else "注册表没给原因:这个目录的 app 没被认出来"
+
+
+def _mapping_file_of(registry, m: Mapping) -> str:
+    return str(mapping_mod.mapping_path(registry.get(m["app"])))
+
+
+def _snapshot_stuck(registry, m: Mapping) -> Optional[str]:
+    """mapping 写不进快照时的结论(同定格前的那道拦,ledger.snapshot_problem);写得进为 None。"""
+    path = _mapping_file_of(registry, m)
+    problem = snapshot_problem(path)
+    return None if problem is None else f"先修 {path}：{problem}；修完重跑本命令"
+
+
+def _pool_status(rounds_dir: Path, pattern: str, mod) -> str:
+    ver = revision.app_ver(mod)
+    folder = rounds_dir / pattern / "pool"
+    for f in sorted(folder.glob("*.yaml")) if folder.is_dir() else []:
+        try:
+            doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            continue
+        if doc.get("app_ver") == ver:
+            xs = doc.get("samples") or []
+            done = sum(x.get("answer") is not None for x in xs)
+            return f"这一版已经抽过 {len(xs)} 个、答了 {done} 个"
+    return "这一版还没抽"
+
+
+def _next_round(rounds_dir: Path, pattern: str, today: str) -> Path:
+    folder = rounds_dir / pattern
+    ns = [round_key(f)[1] for f in folder.glob(f"{today}-*.json")] if folder.is_dir() else []
+    return folder / f"{today}-{max(ns, default=0) + 1}.json"
+
+
+def _shown(p: Path) -> str:
+    try:
+        return str(Path(p).resolve().relative_to(Path.cwd()))
+    except ValueError:
+        return str(p)
+
+
+def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
+    """一轮没走完时,从哪一步接着做,或先修哪一处 / 停下告诉用户什么(依次看:处理清单读不读得出、mapping 读不读得出、
+    app 注册上没有、pattern 名对不对得上、会话段、写不写得进快照、快照写没写、定格时有没有 app、版本指纹变没变、
+    有没有处理清单、第二段的题问完了没有)。
+    处理清单在出题前就写好了(第 3 步):第二段还有既没回答、也没写 @defer 的,这一轮停在第 4 步(app 还没动),
+    结论是「从第 4 步续跑」——用户可能没见过清单,先重发;账本里已经记了的逐天判断补进 @days,不再问。app 已经
+    改过(指纹变了,或第一版已经建出来)而题还没问完的,同样从第 4 步续跑,另说先把题问完、再对照清单看 app 改得
+    对不对。题全答完才是「从第 5 步续跑」。只读。"""
+    cfg, registry = _defaults(cfg, registry)
+    R = Path(round_path)
+    rnd = load_round(R)
+    P = rnd["pattern"]
+    plan_file = plan_marks.plan_path(R)
+    plan = plan_file.is_file()
+    basis = [f"round 文件 {R.name}(pattern {P},定格于 {rnd['snapshot'].get('at', '?')};定格时 app "
+             f"{rnd['app_id'] or '没有'});处理清单 {'有' if plan else '没有'};"
+             f"报告草稿 {'有' if draft_path(R).is_file() else '没有'}"]
+    if report_path(R).is_file():
+        return Opening("这一轮已经走完（有报告）：跑不带参数的 round_state.py 看下一步", basis)
+    open_items: list = []
+    if plan:
+        try:
+            open_items = unanswered(plan_marks.read_plan(plan_file))
+        except plan_marks.PlanMarkError as e:
+            return Opening(f"先修 {_shown(plan_file)}：标记有错({e}),只改标记、修到读得出;修完重跑本命令", basis)
+        basis.append(f"处理清单第二段:{f'还有 {len(open_items)} 条没回答也没写 @defer' if open_items else '题都答了'}")
+    answered = plan and not open_items
+    step4 = (f"从第 4 步续跑：处理清单写好了,第二段还有 {len(open_items)} 条既没回答也没写延到下一轮(第 "
+             f"{'、'.join(map(str, open_items))} 条);用户可能没见过清单,先把清单重发给他再出题;账本里已经记了的"
+             "逐天判断补进 @days,不再问")
+    mappings = mapping_mod.read_mappings(registry)
+    disk = disk_mappings(getattr(registry, "apps_pkg", None)) if disk is None else disk
+    mine = [m for m in mappings if m["pattern"] == P]
+    if not mine:
+        unreadable = [m for m in mappings if m["pattern"] is None]
+        if unreadable:
+            return Opening("先修 " + ";".join(f"{_mapping_file_of(registry, m)}(读不出它对哪个 pattern:{m['problem']})"
+                                              for m in unreadable)
+                           + "：只动这个文件、修到读得出,再重跑本命令往下对", basis)
+        hits = [(d, f, pat) for d, f, pat in _unregistered(registry, mappings, disk) if pat in (P, None)]
+        if hits:
+            d, f, pat = hits[0]
+            why = _why_unregistered(registry, d)
+            if answered:
+                return Opening(f"从第 5 步续跑：app 是这一轮改到一半、导入不了(目录 {d},{why}),按报错修到能导入,"
+                               "再照 .plan.md 把没做完的做完,修好后重跑本命令", basis)
+            return Opening(f"停下告诉用户：目录 {d} 的 app 没注册上({why})。这一轮还没动过 app(题还没问完),"
+                           "不是你改坏的", basis)
+        if rnd["app_id"] is not None:
+            same = [m for m in mappings if m["app"] == rnd["app_id"]]
+            if same and same[0]["pattern"] is not None:
+                return Opening(f"先修 {_mapping_file_of(registry, same[0])}：pattern 那一行写的是 {same[0]['pattern']!r},"
+                               f"改回这一轮的 {P!r}(只改这一行),再重跑本命令", basis)
+            return Opening(f"停下告诉用户：定格时的 app {rnd['app_id']} 现在找不到了(mapping.yaml 删了,或 app 目录"
+                           "改了名、挪走了)", basis)
+        if not plan:
+            return Opening("从第 2 步续跑：定格时还没有 app、app 还没建", basis)
+        return Opening("从第 5 步续跑：定格时还没有 app、app 还没建好,照 .plan.md 建" if answered else step4, basis)
+    if len(mine) > 1:
+        return Opening(f"停下告诉用户：pattern {P} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
+                       "由他定留哪个", basis)
+    m = mine[0]
+    mod = registry.get(m["app"])
+    if m["session_problem"] is not None:
+        return Opening(f"先修 {_mapping_file_of(registry, m)} 的会话段(只动 session 段)：{m['session_problem']};"
+                       "修完重跑本命令", basis)
+    stuck = _snapshot_stuck(registry, m)      # 快照写好了也查:之后记账同样要它
+    if stuck is not None:
+        return Opening(stuck, basis)
+    written = (m["session"] or {}).get("snapshot") or {}
+    snap = rnd["snapshot"]
+    if (written.get("seen"), written.get("samples")) != (snap["seen"], snap["samples"]):
+        save = " --save-before" if not plan and not before_path(R).is_file() else ""
+        return Opening(f"先补写快照：ledger.py {P} snapshot {_shown(R)}{save},再重跑本命令", basis)
+    if rnd["app_id"] is None:
+        if open_items:
+            return Opening(step4 + ";第一版 app 已经建出来,先把题问完,再对照清单看 app 建得对不对", basis)
+        return Opening("从第 6 步续跑：第一版 app 已经建出来", basis)
+    same_fp = revision.app_ver(mod) == rnd["app_ver"]
+    basis.append(f"现在 app {m['app']},指纹{'没变' if same_fp else '变了'}")
+    if same_fp:
+        if not plan:
+            return Opening("从第 2 步续跑：app 没改过、还没有处理清单,题要重新问", basis)
+        return Opening("从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改" if answered else step4, basis)
+    if open_items:
+        return Opening(step4 + ";app 已经改过（指纹变了），先把题问完，再对照清单看 app 改得对不对", basis)
+    return Opening("从第 6 步续跑：app 已经改过(先对照 .plan.md 看要改的都改了没有)", basis)
+
+
+def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_dir, disk=None,
+            today: Optional[str] = None) -> Opening:
+    """开头判断:新开一轮、续跑(带上 resume 的结论)、先修哪一处,或问用户 / 告诉用户什么。依次看:哪个 pattern、
+    各轮目录读不读得出、有没有没走完的一轮、mapping 读不读得出、app 注册上没有、几个 app 写同一个 pattern、会话段、
+    写不写得进快照(同定格前那道拦:会话段不是最后一个顶层键之类,ledger.snapshot_problem)、
+    会话段有快照却没有 round 文件、pattern 改没改名、有反馈却找不到 app、还没有 app。只读。
+    pattern 不给时,标注里只有一个 pattern 就是它。today 缺省今天(只用来起下一轮 round 文件的名字)。"""
+    import datetime as dt
+    cfg, registry = _defaults(cfg, registry)
+    rounds_dir = Path(rounds_dir)
+    today = today or dt.date.today().isoformat()
+    r = revision.read_annotations(cfg)
+    state = r["state"]
+    patterns = [p["name"] for p in state["patterns"]]
+    counts: dict = {}
+    for c in state["charts"]:
+        for i, key in enumerate(("samples", "feedback")):
+            for o in c.get(key) or []:
+                counts.setdefault(o.get("pattern"), [0, 0])[i] += 1
+    basis = []
+    # 1. 哪个 pattern
+    if pattern is None:
+        if len(patterns) != 1:
+            return Opening("问用户：" + (f"标注里有 {len(patterns)} 个 pattern({'、'.join(patterns)}),这次要处理哪个"
+                                       if patterns else "标注里还没有 pattern,这次要处理哪个"), basis)
+        pattern = patterns[0]
+        basis.append(f"标注里只有一个 pattern:{pattern}")
+    elif pattern not in patterns and pattern not in counts:
+        return Opening(f"问用户：标注里没有叫 {pattern} 的 pattern(有:{'、'.join(patterns) or '没有'}),是哪个", basis)
+    n_s, n_f = counts.get(pattern, [0, 0])
+    basis.append(f"pattern {pattern}:样本 {n_s}、反馈 {n_f}")
+    mappings = mapping_mod.read_mappings(registry)
+    disk = disk_mappings(getattr(registry, "apps_pkg", None)) if disk is None else disk
+    lost = _unregistered(registry, mappings, disk)
+    mine = [m for m in mappings if m["pattern"] == pattern]
+    folder = rounds_dir / pattern
+    bad = unreadable_rounds(folder)
+    if bad:
+        return Opening(f"停下告诉用户：这个 pattern 的各轮目录({_shown(folder)})里有读不出、或不是定格写的 round 文件"
+                       f"({'、'.join(f.name for f in bad)}),分不清有没有没走完的一轮;不定格、不续跑,也不自己删改它", basis)
+    rounds = round_files(folder, pattern)
+    basis.append(f"各轮:{'、'.join(f.stem + ('' if report_path(f).is_file() else '(没走完)') for f in rounds) or '还没有跑过'}")
+    # 2. 有没走完的一轮
+    unfinished = [f for f in rounds if not report_path(f).is_file()]
+    if len(unfinished) > 1:
+        return Opening(f"停下告诉用户：pattern {pattern} 有 {len(unfinished)} 轮都没走完({'、'.join(f.name for f in unfinished)}),"
+                       "定格命令不让开新的一轮", basis)
+    if unfinished:
+        res = resume(unfinished[0], cfg=cfg, registry=registry, disk=disk)
+        return Opening(f"续跑 {_shown(unfinished[0])}——{res.conclusion}", basis + res.basis)
+    # 3. 已注册 app 的 mapping 读不出 pattern
+    unreadable = [m for m in mappings if m["pattern"] is None]
+    if unreadable:
+        return Opening("先修 " + ";".join(f"{_mapping_file_of(registry, m)}(读不出它对哪个 pattern:{m['problem']})"
+                                          for m in unreadable)
+                       + "：只动这个文件、修到读得出,再重跑本命令从头对。没修好之前不往下,更不能当成还没有 app", basis)
+    # 4. 磁盘上有 mapping、app 没注册上
+    for d, f, pat in lost:
+        if pat in (pattern, None):
+            what = f"写的正是 {pattern}" if pat == pattern else "读不出,可能写的就是它"
+            return Opening(f"停下告诉用户：目录 {d} 的 app 没注册上({_why_unregistered(registry, d)}),它的 mapping.yaml "
+                           f"{what}。这不是还没有 app:不定格,也不自己修;他回「那你修」时只修到能导入、不改判定条件,"
+                           "修完重跑本命令再定格,清单第一行写明「这一轮的对照是修过的那一版」", basis)
+    # 5. 几个 app 写了这个 pattern
+    if len(mine) > 1:
+        return Opening(f"停下告诉用户：pattern {pattern} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
+                       "由他定留哪个", basis)
+    if mine:
+        m = mine[0]
+        basis.append(f"app {m['app']}:mapping 问题 {m['problem']};会话段问题 {m['session_problem']}")
+        # 6. 会话段写坏了
+        if m["session_problem"] is not None:
+            return Opening(f"先修 {_mapping_file_of(registry, m)} 的会话段(只动 session 段)：{m['session_problem']};"
+                           "修完重跑本命令", basis)
+        # 6'. 写不进快照(定格会拦下)
+        stuck = _snapshot_stuck(registry, m)
+        if stuck is not None:
+            return Opening(stuck, basis)
+        # 7. 会话段有快照、各轮目录里却没有 round 文件
+        if not rounds and (m["session"] or {}).get("snapshot"):
+            old = _old_name_unfinished(rounds_dir, patterns, m["app"])
+            if old:
+                return Opening(f"新开一轮，按「上一次没交过」办：上一轮是按旧名字记的({_shown(old[0])},没走完),接不上了;"
+                               "第 3 步清单第一行写明「上一次改到一半的那些,这次不能单独报」。" + _fresh(rounds_dir, pattern,
+                                                                                    registry.get(m["app"]), today), basis)
+            return Opening("问用户：上一次我有没有把改版报告交给你(会话段里有快照,各轮目录里却没有这个 pattern 的 round "
+                           "文件:换过工作目录或清过 outputs)。交过 → " + _fresh(rounds_dir, pattern, registry.get(m["app"]), today)
+                           + ";没交过 → 也新开一轮,清单第一行写明「上一次改到一半的那些,这次不能单独报」", basis)
+        if m["problem"] is not None:
+            basis.append(f"另记(不拦定格,第 5 步和 app 一起修):mapping 问题 {m['problem']}")
+        if r["conflicts"] or r["violations"] or not r["fingerprint"]["consistent"]:
+            basis.append(f"另记(写进第 3 步清单第一行):标注冲突 {len(r['conflicts'])}、越界 {len(r['violations'])}、"
+                         f"数据指纹一致 {r['fingerprint']['consistent']}")
+        # 11. 新开一轮
+        return Opening(_fresh(rounds_dir, pattern, registry.get(m["app"]), today), basis)
+    # 8~10. 没有 mapping 写这个 pattern
+    if n_f > 0:
+        tail = (f"停下告诉用户：找不到 {pattern} 的 app(它有 {n_f} 条反馈,一定有过 app;mapping.yaml 可能被删了,"
+                "app 目录可能挪走了)")
+    else:
+        tail = (f"新开一轮（还没有 app）：照「还没有 app 时」走,不做抽看;定格时加 --no-app:freeze.py {pattern} "
+                f"{_shown(_next_round(rounds_dir, pattern, today))} --no-app")
+    strangers = [m for m in mappings if m["pattern"] is not None and m["pattern"] not in patterns]
+    if strangers:
+        s = strangers[0]
+        return Opening(f"问用户：这个 pattern 是不是改过名字,原来叫 {s['pattern']}(app {s['app']} 的 mapping 写的是它)。"
+                       f"是 → 把 {_mapping_file_of(registry, s)} 的 pattern 那一行改成 {pattern}(只动这一行),"
+                       f"重跑本命令;不是 → {tail}", basis)
+    return Opening(tail, basis)
+
+
+def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Path]:
+    """各轮目录里名字不在标注里的子目录(pattern 改名前的各轮)下,定格时的 app 正是 app、又没走完的 round 文件。
+    定格时的 app 相同,才说明那个旧名字就是这个 pattern 改名前的名字。"""
+    out = []
+    for d in sorted(x for x in rounds_dir.iterdir() if x.is_dir() and x.name not in patterns) \
+            if rounds_dir.is_dir() else []:
+        for f in sorted(d.glob("*.json"), key=round_key):
+            try:
+                rnd = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if isinstance(rnd, dict) and rnd.get("app_id") == app and not report_path(f).is_file():
+                out.append(f)
+    return out
+
+
+def _fresh(rounds_dir: Path, pattern: str, mod, today: str) -> str:
+    R = _shown(_next_round(rounds_dir, pattern, today))
+    return (f"新开一轮：先看你没标过的股票(pool_sample.py {pattern};{_pool_status(rounds_dir, pattern, mod)}),"
+            f"再定格(freeze.py {pattern} {R})")

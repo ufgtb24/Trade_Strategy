@@ -1,0 +1,1598 @@
+"""会话账本(mapping.yaml 的会话段 session)的写入:annotation-round 的会话写会话段只经本模块,skill 脚本
+`ledger.py`、`freeze.py`、`pool_sample.py --answer` 是它的命令行外壳。
+
+为什么要有它
+------------
+会话段(形状见 path2_web/mapping.py 模块说明「会话段」)由会话在一轮里写好几次:定格时写快照,出逐天题时记逐天
+判断,记账时加条件行、挂原因标签,两轮之间记用户的决定。手写会出两种补不回的错:写坏一个字,整份 mapping 读不出
+(compare 跟着不能用);写快照时顺手动了已有的条件、标签、逐天判断,这一轮的对照、用户以前的判断被悄悄改掉。
+本模块把每次写入做成一个事务:只换被碰的那一小块文本,写后校验,任何一步不过就不落盘,原文件逐字不变。
+
+前提
+----
+- 文件读得出(yaml 能解析)。读不出时本模块无从下手,由会话手修到读得出(skill 唯一允许手改会话段的情形)。
+- 会话段是文件里最后一个顶层键,且写成块状(`session:` 单独一行,子键在下面缩进)。否则拒写,请会话先把它挪到
+  末尾。还没有会话段时,写入的那一块连同 `session:` 加在文件末尾。
+- 会话段各块、条件各行、标签与逐天判断各条的文本,单独解析出来要和整份文件解析出的一样;对不上(写法奇怪到
+  认不出界线)就拒写,不猜。
+
+事务的做法
+----------
+1. 读原文件,认出会话段各块(snapshot / conditions / tags / verdicts)、条件各行、标签与逐天判断各条在第几行;
+2. 只替换这次要动的那几小块:快照块整块换;条件只换被接着写的那几行,或在条件末尾加一行;标签、逐天判断只换、
+   加、删那一条反馈的那一行;缺这一块时按 snapshot → conditions → tags → verdicts 的次序插进去。其余文本一个
+   字节不动(文件末尾缺换行、又要在末尾加东西时,补一个换行);
+3. 写进同一目录的临时文件,读回来校验,三样都满足才 os.replace 换上去:
+   - 形状:yaml 读得出,会话段仍是最后一个顶层键,会话段以外的键读出来和写之前相等,会话段形状检查没问题
+     (mapping._session_problem);给了 app 模块时再用 mapping._read_one 读临时文件,mapping 的问题和写之前一样
+     (写之前已有的问题不拦:定格不拦 mapping 的问题,第 0 步说留到改 app 那一步修),会话段问题为 None;
+   - 只动了该动的:和写之前逐行比(difflib),变动只落在这次要动的那几块里;
+   - 读出来对:写后的会话段读出来,等于「写之前的会话段 + 这次的改动」——没碰的项和写之前相等,碰了的项是要的值。
+   换上去之前再核一次原文件没被别人改过。
+
+条件行 state 的写法
+-------------------
+一律是「开头词 日期 理由」,整句加半角双引号;接着写时在末尾加「;日期 内容」。开头词只认 HEADS 九个(下表),
+理由与接着写的内容由调用方给、日期缺省今天。固定句(下面「固定句」)由本模块的函数生成,会话不手拼。
+
+    开头词            说的是                                                         条件在不在 app 里
+    from_definition   照用户定义原文里的话                                            在
+    from_choice       用户在题里选的,或在对话里明说同意的(出局核对、切法题、两轮之间的决定实施后都用它)   在
+    by_session        会话定的:门槛、为对上正样本改的算法、会话自己对定义的理解;条件出自哪句定义写在理由里   在
+    unmeasured        用户同意新加、还没量                                            在
+    for_tuning        条件已有,只差门槛                                              在
+    declined          用户明说不加                                                    不在
+    not_worth         量过,不值得加                                                  不在
+    noted             只记了用户的话,不涉及加不加条件                                  不在
+    pending           两轮之间用户定下、待下一轮实施                                    不在
+
+一行同时对得上几个词时,取表示当前去向的那个(pending、declined、noted、not_worth、for_tuning、unmeasured 优先),
+其余才在三个来源词里挑。开头词只管账本读起来如实:任何检查都不靠它判来源,固定句才是认用户的话的依据。
+
+输入校验(以下情况拒写,原文件不变)
+----------------------------------
+- 开头词不在 HEADS 之内;被接着写的那一行原来的开头词不在九个之内、又没给新开头词的,也拒写;
+- 标签不在 mapping.SESSION_TAGS 六个之内;挂 redefined 而账本和本轮 .plan.md 里都找不到用户同意「不再作数」的记录
+  (清单里的回答在挂标签时随同写进账本,见 set_tag;此后只认账本里那一句);
+- 理由、原话、改法、补充、拟改、图等文字里有半角双引号(原话里的引号用「」)、换行,或「」不成对(识别固定句时
+  成对的「…」里面会遮掉,不成对的会把后面真的固定句一起遮掉);
+- 原话以外的自由文字(理由、改法、补充、拟改等)里出现固定句的开头(FIXED_MARKS:「出局核对：用户定为」「两轮之间
+  用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」,以及固定标志「按 setback 理解」
+  「用户明说这样就算这次失败」):固定句、固定标志只能由专用的子命令(标志由 between、said 的 --setback 和 between
+  的 --invalidation)生成。用户原话(--quote)里出现它们照写:识别固定句时跳过原话(见下面「固定句」末尾);
+- where 不是标识符写法(node、node.where、node.cut 这类,没点 node 写 none);
+- 出局核对、上限题的选择不是 setback / invalidation;去图上标的图里有全角括号;
+- 同一天既记还算又记不算:某天已记在另一边,不给 move=True 就拒写(挪是用户改了主意,要明说);
+- 条件的 from 不是反馈 / 样本编号(f-机器-n、s-机器-n);标签、逐天判断的键不是反馈编号;
+- 写完是 pending 的行 where 是 none(新起的,或接着写时开头词换成 pending 的):清单里按 pending:<where> 认待办行,
+  none 分不清是哪一行;
+- 新起的条件行(add,以及各子命令的 --new)where 和已有某行重名:以后接着写要靠 where 认行,重名就认不出是哪一行。
+  没点 node 的 none 是占位、不是名字,几行都写它不算重名(只拒 where、from 都一样的);
+- 要接着写的行按 where、行号(--row,从 1 起;老账本里 where 可能重名)、反馈编号找不到恰好一行(好几行时提示用
+  --where 或 --row 指明)。--where none 只认 from 含这几条反馈的 none 行,不回退到别人的 none 行(要接就给 --row);
+- 要换掉或删掉的那一行(那一块)带注释(整行注释或行尾注释):换掉会把注释一起丢掉,请会话先挪走。一块、一条末尾的
+  注释行不算进它,加行、删行时原样留着。快照那一块是例外:定格、补写快照时整块换掉,里面的注释不保留,也不拦
+  (拦了定格就停在半截);
+- 出局核对的作答、两轮之间明说算失败的话(between --invalidation)落在 where 为 none 的行上(新起的,或接着写的
+  那一行是 none):出局清单按 where 找撑着的话,none 是占位、对不上 app 里的哪一处;
+
+固定句(写进 state;下一块的检查认这些句子,不认开头词。生成见 *_sentence,识别见 decisions)
+---------------------------------------------------------------------------------------
+句子里的标点按下面原样(全角):
+- 出局核对、上限题的作答:`出局核对：用户定为 setback|invalidation[，原话「…」][；<改法>]`(上限题答「就按这个
+  上限」记 invalidation,答「改成能回来」记 setback);
+- 两轮之间的决定:`两轮之间用户定：「<原话>」[；图：<股票 日期、…>][；按 setback 理解|；用户明说这样就算这次失败]
+  [；待下一轮实施][；<补充>]`(「待下一轮实施」只在这一行写完后开头词是 pending 时加;两个固定标志至多一个:
+  「按 setback 理解」只由 --setback 生成,用户只说了「以后别买」、没明说这一次从此不买;「用户明说这样就算这次失败」
+  只由 --invalidation 生成,用户明说这样就算这次失败。出局清单核对只认带后一个的两轮之间的话撑着回不来的写法);
+- 两轮之间对逐天说的话:`两轮之间用户说：「<原话>」；<股票 日期、…> 记还算|不算[；按 setback 理解]`;为「还算」新起
+  的 pending 行写 `两轮之间用户说还算：「<原话>」；<股票 日期、…> 记还算；拟改：<…>（会话拟，未经用户同意）
+  [；按 setback 理解]`;
+- 升级题:`升级题（<issue 名>）：用户定为接受` / `……用户定为这一类当天看不出` / `……用户定为换个译法` /
+  `升级题（<issue 名>）：用户选去图上标（<股票 日期、…>）`(图里不许有全角括号;issue 名同摘要;一行的 from 可能跨几个 issue,
+  答的是哪一个只认句子里写的,识别出的 Decision.ids 就是它;旧写法没有括号,ids 为空);
+- 切法题:`切法题：用户定为改切法` / `切法题：用户定为现在的切法对`,后接 `；涉及 <股票 日期、…>`;
+- 用户同意不再作数:`用户同意不再作数（<反馈编号、…>）：「<原话>」`。
+每句前面紧贴「日期 」(新起一行时在开头词后面,接着写时在「；」后面),识别时连日期一起取出。原话可以连着几段
+「…」「…」,识别时一并取出。识别只看原话以外的部分:成对的「…」里面先遮掉再找固定句和标志,所以原话里出现的
+固定句、标志(用户的话里本来就可能有「setback」这类词)不会被认成固定句;找不到成对」的「不遮。
+
+旧行兼容:现有账本里的「出局核对：用户定为 setback」「两轮之间用户定：「…」」「两轮之间用户说：「…」」
+「升级题：用户定为……」照新句子的写法认得出;只写了「出局核对：」没写「用户定为」、只写「用户定为 invalidation」
+没写「出局核对：」、或写成「两轮之间（…）用户提了」的行认不出,按新词表重标时补上固定句。
+
+公开的东西
+----------
+- 常量:HEADS、IN_APP_HEADS、SESSION_ORDER;异常 LedgerError(ValueError);
+- 写入:write_snapshot、add_condition、append_condition、set_tag、remove_tag、record_verdict,以及组合了固定句的
+  record_outbound、record_between、record_said、record_escalation、record_cut、record_consent;
+  每个都返回一段给会话看的说明(写了什么、落在哪);没有要改的(已经是这个值)时不写文件,说明里写明;
+- 定格:freeze_round(调 revision.start_round、存原样、写快照、核对,不过就恢复)、write_round_snapshot(从已有
+  round 文件写快照:续跑、还没有 app 那一轮建好 app 之后用);
+- 识别:decisions(一行 state 里的全部固定句)、head_of、find_redefined_consent;
+- 抽看的回答:record_pool_answer(写进抽样文件,不在 mapping 里)。
+全部写入函数的第一个参数是 mapping 文件路径(显式传,不查注册表);mod 是这个 app 的模块(给了才做 _read_one 那一项
+校验,命令行总是给)。
+"""
+from __future__ import annotations
+
+import contextlib
+import copy
+import datetime as dt
+import difflib
+import io
+import json
+import math
+import os
+import re
+import tempfile
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable, Mapping, Optional, Sequence
+
+import yaml
+
+from path2_web import mapping as mapping_mod
+
+# ───────────────────────── 词表 ─────────────────────────
+HEADS = ("from_definition", "from_choice", "by_session", "unmeasured", "for_tuning",
+         "declined", "not_worth", "noted", "pending")
+# 条件在 app 里的开头词(改版报告「还没评的日子」只把这几种行算作这条反馈译出的条件)
+IN_APP_HEADS = ("from_definition", "from_choice", "by_session", "unmeasured", "for_tuning")
+SESSION_ORDER = ("snapshot", "conditions", "tags", "verdicts")
+VERDICT_WORDS = {"还算": mapping_mod.VERDICT_UPHELD, "不算": mapping_mod.VERDICT_CLEARED,
+                 mapping_mod.VERDICT_UPHELD: mapping_mod.VERDICT_UPHELD,
+                 mapping_mod.VERDICT_CLEARED: mapping_mod.VERDICT_CLEARED}
+_VERDICT_TEXT = {mapping_mod.VERDICT_UPHELD: "还算", mapping_mod.VERDICT_CLEARED: "不算"}
+POOL_ANSWERS = ("yes", "no", "unsure")
+
+_FID = re.compile(r"^f-[^\s,，、:：/]+-\d+$")
+_OBJ_ID = re.compile(r"^[fs]-[^\s,，、:：/]+-\d+$")
+_DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+_KEY_LINE = re.compile(r"^([A-Za-z_]\w*)\s*:(\s.*|)$")
+_CANON_ROW = re.compile(r'^(?P<pre>\s*- \{where: .*, from: \[.*\], state: )(?P<q>".*")\}\s*$')
+
+
+class LedgerError(ValueError):
+    """拒写:原文件没动。消息是给会话看的一句中文,写明为什么、怎么办。"""
+
+
+# ───────────────────────── 输入校验 ─────────────────────────
+def _today() -> str:
+    return dt.date.today().isoformat()
+
+
+def _date(d: Optional[str], what: str = "日期") -> str:
+    """YYYY-MM-DD 的真实日期(缺省今天)。"""
+    if d is None:
+        return _today()
+    if not isinstance(d, str) or not _DATE.match(d):
+        raise LedgerError(f"{what}要写成 YYYY-MM-DD: {d!r}")
+    try:
+        return dt.date.fromisoformat(d).isoformat()
+    except ValueError:
+        raise LedgerError(f"{what}不是真实日期: {d!r}") from None
+
+
+def check_text(text, what: str = "文字") -> str:
+    """一段要写进账本(或抽样文件)的文字:非空、一行、不含半角双引号。返回去掉首尾空白的文字。"""
+    if not isinstance(text, str) or not text.strip():
+        raise LedgerError(f"{what}是空的")
+    if '"' in text:
+        raise LedgerError(f"{what}里有半角双引号 \"：原话里的引号改用「」括")
+    if "\n" in text or "\r" in text:
+        raise LedgerError(f"{what}要写成一行(里面有换行)")
+    return text.strip()
+
+
+# 固定句的开头 → 写它的子命令。原话以外的自由文字(理由、接着写的内容、改法、补充、拟改、图……)里出现这几样就
+# 拒写:固定句只能由专用的子命令按参数生成,否则检查会把会话手拼的句子当成用户的话(如手写一句「用户同意不再作数」
+# 去放行 redefined)。用户原话里照写:识别时原话里面先遮掉(_mask_quotes),认不成固定句。
+SETBACK_MARK = "按 setback 理解"     # 两轮之间用户只说了「以后别买」、没明说这一次从此不买:按暂时利空写成能回来的
+INVALIDATION_MARK = "用户明说这样就算这次失败"   # 两轮之间用户明说这样就算这次失败:撑得住回不来的写法
+FIXED_MARKS = (("出局核对：用户定为", "outbound"), ("两轮之间用户定：", "between"), ("两轮之间用户说", "said"),
+               ("升级题", "escalation"), ("切法题：用户定为", "cut"), ("用户同意不再作数（", "consent"),
+               (SETBACK_MARK, "between / said 的 --setback"), (INVALIDATION_MARK, "between 的 --invalidation"))
+
+
+def _balanced(text: str, what: str, tip: str) -> str:
+    """里面的「」要成对(固定句识别时成对的「…」里面会遮掉;不成对就会把后面真的固定句一起遮掉)。"""
+    depth = 0
+    for ch in text:
+        depth += {"「": 1, "」": -1}.get(ch, 0)
+        if depth < 0:
+            break
+    if depth != 0:
+        raise LedgerError(f"{what}里的「」不成对: {text}。{tip}")
+    return text
+
+
+def _text(text, what: str = "文字") -> str:
+    """写进账本的自由文字:同 check_text,另要求「」成对,不许含固定句的开头(FIXED_MARKS)。"""
+    text = _balanced(check_text(text, what), what, "引用的话用「」成对括起来,或去掉多出来的那个")
+    for mark, cmd in FIXED_MARKS:
+        if mark in text:
+            raise LedgerError(f"{what}里有固定句的开头「{mark}」:固定句只能由专用的子命令写,这一句改用 {cmd}")
+    return text
+
+
+def _check_quote(text, what: str = "原话") -> str:
+    """用户原话:同 check_text(非空、一行、没有半角双引号),另要求里面的「」成对(固定句用「」括原话,识别时按成对
+    找结尾)。原话里可以有固定句的开头、固定标志(用户的话里本来就可能有「setback」这类词):识别固定句时跳过原话
+    (decisions 先把原话里面遮掉),所以不会被认成固定句。"""
+    return _balanced(check_text(text, what), what, "别自己补,把情况告诉用户")
+
+
+def _check_head(head) -> str:
+    if head not in HEADS:
+        raise LedgerError(f"开头词 {head!r} 不在九个之内,只能是: {', '.join(HEADS)}")
+    return head
+
+
+def _check_tag(tag) -> str:
+    if tag not in mapping_mod.SESSION_TAGS:
+        raise LedgerError(f"标签 {tag!r} 不在六个之内,只能是: {', '.join(mapping_mod.SESSION_TAGS)}")
+    return tag
+
+
+def _check_fid(fid) -> str:
+    if not isinstance(fid, str) or not _FID.match(fid):
+        raise LedgerError(f"{fid!r} 不是反馈编号(f-<机器名>-<n>)")
+    return fid
+
+
+def _check_ids(ids, what: str = "from") -> list:
+    ids = list(ids or [])
+    bad = [i for i in ids if not isinstance(i, str) or not _OBJ_ID.match(i)]
+    if bad:
+        raise LedgerError(f"{what} 里要写反馈或样本编号(f-<机器名>-<n> / s-<机器名>-<n>),不是 issue 名或别的: "
+                          f"{', '.join(map(str, bad))}")
+    if len(set(ids)) != len(ids):
+        raise LedgerError(f"{what} 里有重复的编号: {', '.join(ids)}")
+    return ids
+
+
+_WHERE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
+
+
+def _check_where(where) -> str:
+    """where 写成标识符:node、node.where 名、node.cut 这类(没点 node 的写 none)。"""
+    if not isinstance(where, str) or not _WHERE.match(where):
+        raise LedgerError(f"where 要写成 node、node.where、node.cut 这类标识符(没点 node 写 none): {where!r}")
+    return where
+
+
+def head_of(state) -> str:
+    """一行 state 的开头词(第一个词);不是字符串时为空串。"""
+    return state.split(maxsplit=1)[0] if isinstance(state, str) and state.split() else ""
+
+
+# ───────────────────────── 文本版式 ─────────────────────────
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def _skip(line: str) -> bool:
+    """空行或注释行。"""
+    s = line.strip()
+    return not s or s.startswith("#")
+
+
+@dataclass
+class _Span:
+    """一段行:[start, end),end 不含,末尾的空行与不更深的注释行不算在内。"""
+    start: int
+    end: int
+    key: object = None
+
+
+@dataclass
+class _Block:
+    key: str
+    start: int                 # 子键那一行
+    end: int
+    flow: bool                 # 子键那一行冒号后面直接写了值(如 tags: {})
+    item_indent: Optional[int] = None
+    items: list = field(default_factory=list)   # [_Span],conditions 的 key 是序号,tags / verdicts 的是反馈编号
+
+
+@dataclass
+class _Layout:
+    data: bytes
+    lines: list
+    final_nl: bool
+    raw: dict
+    session: Optional[dict]    # 读出的会话段;没有会话段或 `session:` 下面是空的为 None
+    session_line: Optional[int]
+    child_indent: int
+    blocks: dict
+    region_end: int            # 会话段最后一行内容之后
+
+    def sess(self) -> dict:
+        return dict(self.session or {})
+
+
+def _load(text: str, what: str):
+    try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise LedgerError(f"{what}读不出({type(e).__name__})") from None
+
+
+def _trim(lines: list, start: int, end: int) -> int:
+    """从 end 往回去掉空行和注释行(不论缩进),返回新的 end(不小于 start + 1):一块、一条末尾的注释不算进它,
+    动它时不跟着被删。"""
+    while end - 1 > start and _skip(lines[end - 1]):
+        end -= 1
+    return end
+
+
+def _first_comment(lines: list, start: int, end: int) -> Optional[int]:
+    """[start, end) 里第一处注释所在的行(整行注释,或行尾注释);没有为 None。行尾的「 #」是不是注释:把这一行从
+    那里截断后重新读,读出来不变才是(在引号里截断会读坏或读出别的值)。"""
+    seg = lines[start:end]
+    try:
+        base = yaml.safe_load("\n".join(seg))
+    except yaml.YAMLError:
+        return start
+    for k, line in enumerate(seg):
+        if line.strip().startswith("#"):
+            return start + k
+        for m in re.finditer(r"(?<=[ \t])#", line):
+            cut = seg[:k] + [line[:m.start()].rstrip()] + seg[k + 1:]
+            try:
+                if yaml.safe_load("\n".join(cut)) == base:
+                    return start + k
+            except yaml.YAMLError:
+                continue
+    return None
+
+
+def _no_comment(lay: "_Layout", start: int, end: int) -> None:
+    """要换掉或删掉 [start, end) 这几行:里面有注释就拒写(换掉会把注释一起丢掉)。"""
+    at = _first_comment(lay.lines, start, end)
+    if at is not None:
+        raise LedgerError(f"mapping.yaml 第 {at + 1} 行带注释,这次要改的正是这一行(或它所在的这一块):"
+                          "先把注释挪到这一块外面(或删掉),再写")
+
+
+def _layout(data: bytes) -> _Layout:
+    """认出会话段的版式;认不出、或不满足前提(模块说明「前提」)时 LedgerError。"""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        raise LedgerError("mapping.yaml 不是 UTF-8 文本") from None
+    raw = _load(text, "mapping.yaml ")
+    if not isinstance(raw, dict):
+        raise LedgerError("mapping.yaml 读出来不是键值(顶层应是 pattern、reference、features 这些键)")
+    final_nl = text.endswith("\n")
+    lines = text.split("\n")
+    if final_nl:
+        lines = lines[:-1]
+    tops = [i for i, l in enumerate(lines)
+            if l and not l[0].isspace() and not l.startswith("#") and not l.startswith(("---", "..."))]
+    sess_lines = [i for i in tops if re.match(r"^session\s*:", lines[i])]
+    if len(sess_lines) > 1:
+        raise LedgerError("mapping.yaml 里有不止一行 session:,先手修成一个会话段")
+    if ("session" in raw) != bool(sess_lines):
+        raise LedgerError("会话段的写法认不出(session 这个键要顶格、不加引号写成 session:)")
+    if not sess_lines:
+        return _Layout(data, lines, final_nl, raw, None, None, 2, {}, len(lines))
+    s = sess_lines[0]
+    rest = lines[s].split(":", 1)[1].strip()
+    if rest and not rest.startswith("#"):
+        raise LedgerError("会话段要写成块状:session: 单独一行,下面缩进写 snapshot / conditions / tags / verdicts")
+    if any(i > s for i in tops) or list(raw)[-1] != "session":
+        raise LedgerError("会话段不是 mapping.yaml 最后一个顶层键:先把整个 session 段原样挪到文件末尾,再写")
+    session = raw["session"]
+    if session is not None and not isinstance(session, dict):
+        raise LedgerError("会话段读出来不是键值,先手修(照 references/ledger.md 的写法)")
+
+    ci, heads = None, []
+    for i in range(s + 1, len(lines)):
+        if _skip(lines[i]):
+            continue
+        ind, st = _indent(lines[i]), lines[i].strip()
+        ci = ind if ci is None else ci
+        if ind < ci:
+            raise LedgerError(f"会话段第 {i + 1} 行的缩进比子键还浅,认不出它属于哪一块")
+        if ind > ci:
+            continue
+        if st.startswith("- ") or st == "-":
+            if not heads:
+                raise LedgerError(f"会话段第 {i + 1} 行认不出")
+            continue    # 和子键同缩进写的序列项,属于当前这一块
+        m = _KEY_LINE.match(st)
+        if not m:
+            raise LedgerError(f"会话段第 {i + 1} 行认不出(应是 snapshot: / conditions: / tags: / verdicts: 之一)")
+        if any(k == m.group(1) for k, _, _ in heads):
+            raise LedgerError(f"会话段里 {m.group(1)} 写了两次,先手修成一个")
+        heads.append((m.group(1), i, m.group(2).strip()))
+    ci = 2 if ci is None else ci
+
+    blocks = {}
+    for n, (key, start, rest) in enumerate(heads):
+        end = heads[n + 1][1] if n + 1 < len(heads) else len(lines)
+        blk = _Block(key, start, _trim(lines, start, end), bool(rest) and not rest.startswith("#"))
+        got = _load("\n".join(lines[blk.start:blk.end]), f"会话段 {key} 那一块")
+        if got != {key: (session or {}).get(key)}:
+            raise LedgerError(f"会话段 {key} 那一块的写法认不出(单独读出来和整份文件读出来的不一样),"
+                              "先照 references/ledger.md 的写法手修")
+        if key in ("conditions", "tags", "verdicts") and not blk.flow:
+            _items(lines, blk, (session or {}).get(key))
+        blocks[key] = blk
+    region_end = max((b.end for b in blocks.values()), default=s + 1)
+    return _Layout(data, lines, final_nl, raw, session, s, ci, blocks, region_end)
+
+
+def _items(lines: list, blk: _Block, value) -> None:
+    """块状的 conditions / tags / verdicts:认出每一行(每一条)在第几行,并逐条核对单独读出来和整份读出来一样。"""
+    content = [i for i in range(blk.start + 1, blk.end) if not _skip(lines[i])]
+    if not content:
+        return
+    ii = _indent(lines[content[0]])
+    starts = []
+    for i in content:
+        ind, st = _indent(lines[i]), lines[i].strip()
+        if ind < ii:
+            raise LedgerError(f"会话段 {blk.key} 第 {i + 1} 行的缩进不齐")
+        if ind == ii:
+            if blk.key == "conditions" and not (st.startswith("- ") or st == "-"):
+                raise LedgerError(f"会话段 conditions 第 {i + 1} 行认不出(每条条件以「- 」起头)")
+            starts.append(i)
+    blk.item_indent = ii
+    spans = []
+    for n, a in enumerate(starts):
+        b = starts[n + 1] if n + 1 < len(starts) else blk.end
+        spans.append(_Span(a, _trim(lines, a, b)))
+    if blk.key == "conditions":
+        rows = value or []
+        if len(spans) != len(rows):
+            raise LedgerError("会话段 conditions 的行数认不出,先照 references/ledger.md 的写法手修")
+        for n, sp in enumerate(spans):
+            if _load("\n".join(lines[sp.start:sp.end]), "条件行") != [rows[n]]:
+                raise LedgerError(f"会话段 conditions 第 {sp.start + 1} 行的写法认不出,先照 references/ledger.md 手修")
+            sp.key = n
+    else:
+        seen = {}
+        for sp in spans:
+            got = _load("\n".join(lines[sp.start:sp.end]), f"{blk.key} 那一条")
+            if not isinstance(got, dict) or len(got) != 1:
+                raise LedgerError(f"会话段 {blk.key} 第 {sp.start + 1} 行的写法认不出,先照 references/ledger.md 手修")
+            (k, v), = got.items()
+            if k in seen or (value or {}).get(k) != v:
+                raise LedgerError(f"会话段 {blk.key} 第 {sp.start + 1} 行的写法认不出,先照 references/ledger.md 手修")
+            seen[k] = v
+            sp.key = k
+        if len(seen) != len(value or {}):
+            raise LedgerError(f"会话段 {blk.key} 的条数认不出,先照 references/ledger.md 的写法手修")
+    blk.items = spans
+
+
+# ───────────────────────── 渲染 ─────────────────────────
+def _flow(v) -> str:
+    """一个值在流式写法里的样子(单行,必要时 yaml 自己加引号)。"""
+    out = yaml.safe_dump([v], default_flow_style=True, allow_unicode=True, width=math.inf).strip()
+    return out[1:-1]
+
+
+def _dq(text: str) -> str:
+    """半角双引号括起来的一行(反斜杠等由 yaml 转义)。"""
+    out = yaml.safe_dump(text, default_style='"', allow_unicode=True, width=math.inf)
+    first = out.split("\n", 1)[0]
+    if not (first.startswith('"') and first.endswith('"')) or len(first) < 2:
+        raise LedgerError("这段文字写不成一行双引号字符串")
+    return first
+
+
+def _row_line(indent: int, row: Mapping) -> str:
+    ids = ", ".join(_flow(i) for i in row["from"])
+    return f"{' ' * indent}- {{where: {_flow(row['where'])}, from: [{ids}], state: {_dq(row['state'])}}}"
+
+
+def _tag_line(indent: int, fid: str, tag: str) -> str:
+    return f"{' ' * indent}{_flow(fid)}: {_flow(tag)}"
+
+
+def _day(v) -> Optional[str]:
+    if isinstance(v, dt.date) and not isinstance(v, dt.datetime):
+        return v.isoformat()
+    return v if isinstance(v, str) else None
+
+
+def _verdict_value(v) -> dict:
+    """一条反馈的逐天判断 → {upheld: [日期串], cleared: [日期串]}(排好序,两个键都在)。"""
+    v = v or {}
+    return {k: sorted({_day(d) for d in (v.get(k) or [])}) for k in
+            (mapping_mod.VERDICT_UPHELD, mapping_mod.VERDICT_CLEARED)}
+
+
+def _verdict_line(indent: int, fid: str, v: Mapping) -> str:
+    parts = ", ".join(f"{k}: [{', '.join(v[k])}]" for k in (mapping_mod.VERDICT_UPHELD, mapping_mod.VERDICT_CLEARED))
+    return f"{' ' * indent}{_flow(fid)}: {{{parts}}}"
+
+
+def _snapshot_lines(indent: int, snap: Mapping) -> list:
+    text = yaml.safe_dump({"snapshot": dict(snap)}, allow_unicode=True, sort_keys=False, default_flow_style=None)
+    return [" " * indent + l for l in text.rstrip("\n").split("\n")]
+
+
+def _norm(v):
+    """比较用:日期转成 YYYY-MM-DD 串,其余原样(递归)。"""
+    if isinstance(v, dict):
+        return {k: _norm(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_norm(x) for x in v]
+    if isinstance(v, dt.date) and not isinstance(v, dt.datetime):
+        return v.isoformat()
+    return v
+
+
+# ───────────────────────── 事务 ─────────────────────────
+@dataclass
+class _Edit:
+    start: int
+    end: int
+    new: list
+    order: int = 0     # 插在同一处的几段按它排(会话段子键的次序)
+
+
+class _Txn:
+    """一次写入要换的几段行。允许变动的范围 = 各段的 [start, end](插入时 start == end)。"""
+
+    def __init__(self, lay: _Layout):
+        self.lay = lay
+        self.edits: list[_Edit] = []
+        self.final_nl = lay.final_nl
+        self.need_session = False   # 还没有会话段:插在文件末尾的那几块前面加一次 session:
+
+    def put(self, start: int, end: int, new: list, order: int = 0) -> None:
+        self.edits.append(_Edit(start, end, list(new), order))
+        if end == len(self.lay.lines) and new:
+            self.final_nl = True    # 在文件末尾加东西:补上末尾换行
+
+    def text(self) -> str:
+        out, pos, header = [], 0, self.need_session
+        for e in sorted(self.edits, key=lambda e: (e.start, e.end, e.order)):
+            if e.start < pos:
+                raise LedgerError("内部错误:这次要换的几段重叠了,没写")
+            out += self.lay.lines[pos:e.start]
+            if header and e.start == len(self.lay.lines) and e.new:
+                out.append("session:")
+                header = False
+            out += e.new
+            pos = e.end
+        out += self.lay.lines[pos:]
+        return "\n".join(out) + ("\n" if self.final_nl and out else "")
+
+    def allowed(self) -> list:
+        return [(e.start, e.end) for e in self.edits]
+
+
+def _merged(allowed: list) -> list:
+    """允许变动的区间按起点排好,首尾相接或重叠的并成一段(difflib 会把相邻两行的改动并成一个 replace)。"""
+    out = []
+    for a, b in sorted(allowed):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(out[-1][1], b))
+        else:
+            out.append((a, b))
+    return out
+
+
+def _outside(old: list, new: list, allowed: list) -> list:
+    """逐行比:落在 allowed 以外的变动,返回原文件里的行号(从 1 起)。"""
+    spans = _merged(allowed)
+    bad = []
+    for tag, i1, i2, _j1, _j2 in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
+        if tag != "equal" and not any(a <= i1 and i2 <= b for a, b in spans):
+            bad.append(i1 + 1)
+    return bad
+
+
+def _app_name(mod) -> str:
+    parts = getattr(mod, "__name__", "").split(".")
+    return parts[-2] if len(parts) >= 2 else parts[-1]
+
+
+def _verify(lay: _Layout, text: str, txn: _Txn, expected: dict, mod, tmp: Path, before) -> list:
+    """写后校验(模块说明「事务的做法」第 3 步),返回不过的各项(空 = 都过)。"""
+    try:
+        raw = yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        return [f"写出来的文件读不出({type(e).__name__})"]
+    if not isinstance(raw, dict) or not raw:
+        return ["写出来的文件读出来不是键值"]
+    out = []
+    if list(raw)[-1] != "session":
+        out.append("会话段不再是最后一个顶层键")
+    old_rest = [(k, v) for k, v in lay.raw.items() if k != "session"]
+    new_rest = [(k, v) for k, v in raw.items() if k != "session"]
+    if old_rest != new_rest:
+        out.append("会话段以外的内容读出来变了")
+    sess = raw.get("session")
+    problem = mapping_mod._session_problem(sess) if sess is not None else None
+    if problem is not None:
+        out.append(f"会话段形状不对: {problem}")
+    elif _norm(sess or {}) != _norm(expected):
+        diff = sorted(k for k in set(sess or {}) | set(expected) if _norm((sess or {}).get(k)) != _norm(expected.get(k)))
+        out.append(f"会话段读出来和要写的不一样(差在 {', '.join(diff)})")
+    bad = _outside(lay.lines, text.split("\n")[:-1] if text.endswith("\n") else text.split("\n"), txn.allowed())
+    if bad:
+        out.append(f"改动落到了这次不该碰的地方(原文件第 {', '.join(map(str, bad[:5]))} 行附近)")
+    if mod is not None and before is not None:
+        after = mapping_mod._read_one(_app_name(mod), mod, path=tmp)
+        if after is None or after["problem"] != before["problem"]:
+            out.append(f"mapping 的问题变了: 写之前 {before['problem']!r},写之后 {after and after['problem']!r}")
+        if after is not None and after["session_problem"] is not None:
+            out.append(f"会话段问题: {after['session_problem']}")
+    return out
+
+
+def _write_atomic(path: Path, data: bytes, check=None) -> None:
+    """data 写进同目录的临时文件;check(临时文件路径, 读回的文本) 返回不过的各项,有就删临时文件、LedgerError;
+    都过才换上去(保留原文件的权限)。"""
+    fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
+    tmp = Path(name)
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        if path.exists():
+            os.chmod(tmp, path.stat().st_mode & 0o7777)
+        if check is not None:
+            problems = check(tmp, tmp.read_bytes().decode("utf-8"))
+            if problems:
+                raise LedgerError("写后校验没过,没落盘(原文件没动): " + ";".join(problems))
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+
+
+def _commit(path: Path, lay: _Layout, txn: _Txn, expected: dict, mod, what: str) -> str:
+    """校验通过才换上去;返回 what。"""
+    before = mapping_mod._read_one(_app_name(mod), mod, path=path) if mod is not None else None
+    text = txn.text()
+
+    def check(tmp: Path, back: str) -> list:
+        problems = _verify(lay, back, txn, expected, mod, tmp, before)
+        if not problems and path.read_bytes() != lay.data:
+            problems = ["mapping.yaml 在写的过程中被别处改过;重跑这条命令"]
+        return problems
+    _write_atomic(path, text.encode("utf-8"), check)
+    return what
+
+
+def _open(path) -> tuple[Path, _Layout]:
+    path = Path(path)
+    if not path.is_file():
+        raise LedgerError(f"没有这个 mapping 文件: {path}")
+    return path, _layout(path.read_bytes())
+
+
+# ───────────────────────── 块级的几种改法 ─────────────────────────
+def _block_at(lay: _Layout, key: str) -> int:
+    """缺这一块时插在哪一行之前:次序在它后面的第一块之前,没有就是会话段末尾。"""
+    rank = SESSION_ORDER.index(key)
+    later = [b.start for k, b in lay.blocks.items() if k in SESSION_ORDER and SESSION_ORDER.index(k) > rank]
+    return min(later) if later else lay.region_end
+
+
+def _put_block(txn: _Txn, key: str, body: list) -> None:
+    """整块换成 `key:` + body(body 为空就整块删掉);缺这一块就插进去;连会话段都没有就加在文件末尾。"""
+    lay, ci = txn.lay, txn.lay.child_indent
+    new = [f"{' ' * ci}{key}:"] + body if body else []
+    order = SESSION_ORDER.index(key)
+    if key in lay.blocks:
+        b = lay.blocks[key]
+        if key != "snapshot":       # 快照整块换,不拦(定格不能因为它停在半截)
+            _no_comment(lay, b.start, b.end)
+        txn.put(b.start, b.end, new, order)
+    elif lay.session_line is None:
+        if new:
+            txn.need_session = True
+            txn.put(len(lay.lines), len(lay.lines), new, order)
+    elif new:
+        at = _block_at(lay, key)
+        txn.put(at, at, new, order)
+
+
+def _item_indent(lay: _Layout, key: str) -> int:
+    b = lay.blocks.get(key)
+    return b.item_indent if b is not None and b.item_indent is not None else lay.child_indent + 2
+
+
+def _put_item(txn: _Txn, key: str, item_key, line: Optional[str], all_lines) -> None:
+    """tags / verdicts 的一条:换掉(line 为 None 就删掉)这一条那一行;没有就加在这一块末尾;这一块是流式写法、
+    或删完就空了时,整块重写(all_lines 是重写后的全部行)。"""
+    lay = txn.lay
+    b = lay.blocks.get(key)
+    order = SESSION_ORDER.index(key)
+    if b is None or b.flow:
+        _put_block(txn, key, all_lines)
+        return
+    hit = [sp for sp in b.items if sp.key == item_key]
+    if hit:
+        _no_comment(lay, hit[0].start, hit[0].end)
+    if line is None:
+        if hit and len(b.items) == 1:
+            _put_block(txn, key, [])
+        elif hit:
+            txn.put(hit[0].start, hit[0].end, [], order)
+        return
+    if hit:
+        txn.put(hit[0].start, hit[0].end, [line], order)
+    else:
+        at = b.items[-1].end if b.items else b.start + 1
+        txn.put(at, at, [line], order)
+
+
+def _rows(lay: _Layout) -> list:
+    return list((lay.session or {}).get("conditions") or [])
+
+
+def _row_text(lay: _Layout, idx: int, row: Mapping) -> tuple[int, int, list]:
+    """条件第 idx 行换成 row 时要换的行区间与新行:原行是标准的一行写法、state 的写法也对得上时只换 state 那一截
+    (where、from 原样不动),否则整行重写成标准写法。"""
+    b = lay.blocks["conditions"]
+    sp = next(s for s in b.items if s.key == idx)
+    _no_comment(lay, sp.start, sp.end)
+    old = lay.lines[sp.start]
+    if sp.end == sp.start + 1:
+        m = _CANON_ROW.match(old)
+        cur = _rows(lay)[idx]
+        if m and m.group("q") == _dq(cur["state"]) and (row["where"], row["from"]) == (cur["where"], cur["from"]):
+            return sp.start, sp.end, [f"{m.group('pre')}{_dq(row['state'])}}}"]
+    return sp.start, sp.end, [_row_line(_indent(old), row)]
+
+
+def _put_rows(txn: _Txn, changed: Mapping, added: Sequence) -> list:
+    """条件:changed {序号: 新的一行} 换掉这几行,added 加在末尾;返回写后的全部条件。这次写的行写完是 pending、
+    where 却是 none 的拒写(清单里按 pending:<where> 认行,none 分不清是哪一行)。"""
+    lay = txn.lay
+    rows = _rows(lay)
+    for r in [*changed.values(), *added]:
+        if r.get("where") == NONE_WHERE and head_of(r.get("state")) == "pending":
+            raise LedgerError("pending 行的 where 不能是 none:清单里按 pending:<where> 认待办行,none 分不清是哪一行;"
+                              "给它起个拟用的名字(node.where 这类)再写")
+    new_rows = [dict(changed.get(i, r)) for i, r in enumerate(rows)] + [dict(r) for r in added]
+    b = lay.blocks.get("conditions")
+    order = SESSION_ORDER.index("conditions")
+    ii = _item_indent(lay, "conditions")
+    if b is None or b.flow:
+        _put_block(txn, "conditions", [_row_line(ii, r) for r in new_rows])
+        return new_rows
+    for i, r in changed.items():
+        a, e, new = _row_text(lay, i, r)
+        txn.put(a, e, new, order)
+    if added:
+        at = b.items[-1].end if b.items else b.start + 1
+        txn.put(at, at, [_row_line(ii, r) for r in added], order)
+    return new_rows
+
+
+def _find_rows(lay: _Layout, *, where: Optional[str] = None, row: Optional[int] = None,
+               fids: Iterable[str] = ()) -> list:
+    """按 where、序号(从 1 起)、反馈编号(from 含其中全部)挑条件行,返回序号(从 0 起)。"""
+    fids = set(fids)
+    out = []
+    for i, r in enumerate(_rows(lay)):
+        if where is not None and r.get("where") != where:
+            continue
+        if row is not None and i != row - 1:
+            continue
+        if fids and not fids <= set(r.get("from") or ()):
+            continue
+        out.append(i)
+    return out
+
+
+def _describe_rows(lay: _Layout, idxs) -> str:
+    rows = _rows(lay)
+    return ";".join(f"第 {i + 1} 行 where={rows[i]['where']} from={rows[i]['from']}" for i in idxs)
+
+
+PICK_ROW = "用 --where 或 --row 指明是哪一行(--row 是条件的行号,从 1 起)"
+NONE_WHERE = "none"     # 没点 node 的行的 where:是占位、不是名字,几行都写它不算重名(各管各的反馈,靠 --row 区分)
+
+
+def _check_row(row) -> Optional[int]:
+    if row is not None and (isinstance(row, bool) or not isinstance(row, int) or row < 1):
+        raise LedgerError(f"--row 是条件的行号,从 1 起: {row!r}")
+    return row
+
+
+def _pick_rows(lay: _Layout, *, where=None, row=None, fids=()) -> list:
+    """按 where、行号(从 1 起)、反馈编号挑要接着写的行:好几行时 LedgerError(列出候选,提示用 --where 或 --row
+    指明);返回序号(从 0 起),一行都没有时为空。"""
+    if where is not None:
+        _check_where(where)
+    idxs = _find_rows(lay, where=where, row=_check_row(row), fids=fids)
+    if len(idxs) > 1:
+        raise LedgerError(f"对得上的条件行不止一行,{PICK_ROW}: {_describe_rows(lay, idxs)}")
+    return idxs
+
+
+def _one_row(lay: _Layout, *, where=None, row=None, fids=()) -> Optional[int]:
+    """恰好一行时返回它的序号;一行都没有返回 None;好几行时 LedgerError,列出候选。"""
+    idxs = _pick_rows(lay, where=where, row=row, fids=fids)
+    return idxs[0] if idxs else None
+
+
+NEW_HINT = "要新起一行就加 --new"
+
+
+def _need_rows(lay: _Layout, *, where=None, row=None, fids=(), hint: str = NEW_HINT) -> list:
+    """接着写的那一行(恰好一行),找不到 LedgerError(hint 说怎么办,缺省是加 --new 新起)。where、row 都没给时也
+    LedgerError。"""
+    if where is None and row is None and not fids:
+        raise LedgerError(f"要指明接着写哪一行:--where 或 --row({hint})")
+    idxs = _pick_rows(lay, where=where, row=row, fids=fids)
+    if not idxs:
+        what = "、".join(x for x in (f"where={where}" if where is not None else "",
+                                     f"第 {row} 行" if row is not None else "",
+                                     f"from 含 {', '.join(fids)}" if fids else "") if x)
+        raise LedgerError(f"账本里没有对得上的行({what}):{hint}")
+    return idxs
+
+
+def _named_rows(lay: _Layout, *, where=None, row=None, fids=(), any_id: bool = False) -> list:
+    """where / row 指明的行里挑一行:from 含这几条反馈(any_id:含任一条)的优先;一行都不含时取指明的全部(新起的行
+    where 不能重名,同一个 where 的话只能接着写那一行,from 不含也接,说明里会点出)——只给 --where none 时例外,不
+    回退(none 是占位、各管各的反馈)。好几行时 LedgerError;一行都没有时为空。"""
+    named = _find_rows(lay, where=_check_where(where) if where is not None else None, row=_check_row(row))
+    rows = _rows(lay)
+    has = (lambda f: bool(set(fids) & f)) if any_id else (lambda f: set(fids) <= f)
+    pick = [i for i in named if fids and has(set(rows[i].get("from") or ()))]
+    if not pick and (where != NONE_WHERE or row is not None):    # none 是占位:只给 --where none 时不回退到别人的行
+        pick = named
+    if len(pick) > 1:
+        raise LedgerError(f"对得上的条件行不止一行,{PICK_ROW}: {_describe_rows(lay, pick)}")
+    return pick
+
+
+def _named_or_by_fids(lay: _Layout, *, where=None, row=None, fids=(), any_id: bool = False,
+                      hint: str = NEW_HINT) -> list:
+    """接在哪一行:给了 where / row 就在它指明的行里挑(见 _named_rows);都没给就按反馈编号找恰好一行。找不到
+    LedgerError(要新起就加 --new)。"""
+    if where is None and row is None:
+        return _need_rows(lay, fids=fids, hint=hint)
+    pick = _named_rows(lay, where=where, row=row, fids=fids, any_id=any_id)
+    if pick:
+        return pick
+    if where == NONE_WHERE and row is None and _find_rows(lay, where=NONE_WHERE):
+        raise LedgerError(f"where=none 的行里没有 from 含 {', '.join(fids)} 的:none 是占位、各管各的反馈,不接到别人的"
+                          f"行上;要接到某一行就用 --row 指明,{hint}")
+    return _need_rows(lay, where=where, row=row, hint=hint)
+
+
+def _from_note(lay: _Layout, idxs, fids) -> str:
+    """接着写的那一行 from 不含这几条反馈时,说明里点一句(新起的行 idxs 为空,不点)。"""
+    if not idxs:
+        return ""
+    miss = [f for f in fids if not any(f in (_rows(lay)[i].get("from") or ()) for i in idxs)]
+    return f"(注意:这一行的 from 不含 {', '.join(miss)})" if miss else ""
+
+
+def _appended(state: str, text: str, date: str, head: Optional[str]) -> str:
+    """在 state 后面接着写「；日期 text」;head 给了就先把原来的开头词换成它。没给 head 时原来的开头词必须在九个
+    之内。"""
+    words = state.split(maxsplit=1)
+    if head is None:
+        if head_of(state) not in HEADS:
+            raise LedgerError(f"这一行原来的开头词 {head_of(state)!r} 不在九个之内:接着写时给一个新的开头词"
+                              f"(--head),只能是: {', '.join(HEADS)}")
+        base = state
+    else:
+        base = head + (f" {words[1]}" if len(words) > 1 else "")
+    return f"{base}；{date} {text}"
+
+
+# ───────────────────────── 写入 ─────────────────────────
+def write_snapshot(path, snapshot: Mapping, *, mod=None) -> str:
+    """写快照:整块换掉 snapshot(没有就插进会话段开头;连会话段都没有就加在文件末尾)。conditions、tags、verdicts
+    与文件别处逐字不动。snapshot = {seen: {机器: 序号}, samples: [样本编号], at?: 'YYYY-MM-DD'}。"""
+    path, lay = _open(path)
+    snap = {k: snapshot[k] for k in ("seen", "samples", "at") if k in snapshot}
+    if set(snapshot) - set(snap):
+        raise LedgerError(f"快照只能有 seen、samples、at: {sorted(snapshot)}")
+    if mapping_mod._session_problem({"snapshot": snap}) is not None:
+        raise LedgerError(f"快照形状不对: {mapping_mod._session_problem({'snapshot': snap})}")
+    if _norm(lay.sess().get("snapshot")) == _norm(snap):
+        return "快照已经是这一份,没写"
+    txn = _Txn(lay)
+    _put_block(txn, "snapshot", _snapshot_lines(lay.child_indent, snap)[1:])
+    return _commit(path, lay, txn, {**lay.sess(), "snapshot": snap}, mod,
+                   f"快照已写进 {path}(只换了 snapshot 那一块)")
+
+
+def add_condition(path, where: str, from_ids: Sequence[str], head: str, text: str, *, date: Optional[str] = None,
+                  mod=None) -> str:
+    """新加一条条件行 {where, from, state: "<head> <日期> <text>"},加在 conditions 末尾。"""
+    path, lay = _open(path)
+    row = _new_row(lay, where, from_ids, head, _text(text, "理由"), date)
+    txn = _Txn(lay)
+    rows = _put_rows(txn, {}, [row])
+    return _commit(path, lay, txn, {**lay.sess(), "conditions": rows}, mod,
+                   f"新加了条件第 {len(rows)} 行: {_row_brief(row)}")
+
+
+def _new_row(lay: _Layout, where, from_ids, head, text, date) -> dict:
+    """新起的一行。where 不能和已有的行重名(以后接着写要靠 where 认行);占位的 none 例外,但 where、from 都一样的
+    也拒(同一条条件只占一行)。"""
+    where, ids = _check_where(where), _check_ids(from_ids)
+    state = f"{_check_head(head)} {_date(date)} {check_text(text, '理由')}"
+    same = [i for i, r in enumerate(_rows(lay)) if r.get("where") == where]
+    if where == NONE_WHERE:
+        same = [i for i in same if sorted(_rows(lay)[i].get("from") or []) == sorted(ids)]
+    if same:
+        raise LedgerError(f"已经有 where={where} 的行({_describe_rows(lay, same)}):同一个 where 只占一行——要补内容"
+                          f"就接着写那一行(add 换成 append,其余子命令去掉 --new;{PICK_ROW});确实是另一条,就给它起个"
+                          "不同的 where")
+    return {"where": where, "from": ids, "state": state}
+
+
+def _row_brief(row: Mapping) -> str:
+    return f"where={row['where']} from={row['from']} state=\"{row['state']}\""
+
+
+def append_condition(path, text: str, *, where: Optional[str] = None, row: Optional[int] = None,
+                     head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
+    """在已有某行(按 where 找;where 重名时加 row 行号,从 1 起)的 state 后面接着写「;<日期> <text>」;head 给了就
+    同时换开头词(后面重标开头词靠它)。"""
+    path, lay = _open(path)
+    if head is not None:
+        _check_head(head)
+    idxs = _need_rows(lay, where=where, row=row, hint="要新加一行用 add")
+    return _append_rows(path, lay, idxs, _text(text, "内容"), _date(date), head, mod)
+
+
+def _append_rows(path, lay, idxs, text, date, head, mod, extra_txn=None, extra_expected=None) -> str:
+    rows = _rows(lay)
+    changed = {i: {**rows[i], "state": _appended(rows[i]["state"], text, date, head)} for i in idxs}
+    txn = extra_txn or _Txn(lay)
+    new_rows = _put_rows(txn, changed, [])
+    expected = {**lay.sess(), **(extra_expected or {}), "conditions": new_rows}
+    return _commit(path, lay, txn, expected, mod,
+                   "接着写了条件 " + ";".join(f"第 {i + 1} 行: {_row_brief(changed[i])}" for i in idxs))
+
+
+def set_tag(path, fid: str, tag: str, *, plan=None, where: Optional[str] = None, row: Optional[int] = None,
+            date: Optional[str] = None, mod=None) -> str:
+    """挂或换某条反馈的原因标签。tag 是 redefined 时要有用户同意「不再作数」的记录,从此只认账本里那一句:
+    - 账本里已经有(某一行的「用户同意不再作数(…fid…):「原话」」)→ 直接挂;
+    - 账本里没有、本轮 .plan.md 里有这条的 `@redefined` 回答(plan 是 .plan.md 路径或已解析的结果;标记写错时
+      plan_marks.PlanMarkError 原样抛出)→ 在同一个事务里把那道题的回答写成固定句(consent 那一句,点名那道题里的
+      全部反馈、带原话),接在 from 含那几条反馈的那一行后面(好几行时用 where 或 row 指明;给了 where 或 row 就接
+      它指明的那一行;一行都没有就新起一行 noted,where 缺省 none,from 是那几条反馈),再挂标签;
+    - 两处都没有 → 拒写。"""
+    path, lay = _open(path)
+    fid, tag = _check_fid(fid), _check_tag(tag)
+    tags = dict(lay.sess().get("tags") or {})
+    if tags.get(fid) == tag:
+        return f"{fid} 已经挂着 {tag},没写"
+    tags[fid] = tag
+    txn = _Txn(lay)
+    ii = _item_indent(lay, "tags")
+    _put_item(txn, "tags", fid, _tag_line(ii, fid, tag), [_tag_line(ii, k, v) for k, v in tags.items()])
+    if tag == mapping_mod.TAG_REDEFINED and find_redefined_consent(lay.sess(), fid) is None:
+        rec = _plan_consent(plan, fid)
+        if rec is None:
+            raise LedgerError(f"找不到用户同意 {fid}「不再作数」的记录,不挂 redefined:先问用户,他点头后把回答记进本轮"
+                              ".plan.md(<!-- @redefined 题号: 编号 => 「原话」 -->,挂标签时带 --round <R>,回答会随标签"
+                              "一起写进账本),或两轮之间用 consent 记进账本")
+        fids = [_check_fid(f) for f in rec.feedback]
+        sentence = f"用户同意不再作数（{'、'.join(fids)}）：{_check_quote(rec.said)}"
+        if row is not None:
+            idxs = _named_or_by_fids(lay, where=where, row=row, fids=fids,
+                                     hint="去掉 --where / --row(按反馈编号找,找不到就新起 noted 行),或者给对")
+        elif where is not None:     # 给了 where 而没有这一行时,新起的行就用这个 where
+            idxs = _named_rows(lay, where=where, fids=fids)
+        else:
+            idxs = _pick_rows(lay, fids=fids)
+        msg = _row_or_new(path, lay, sentence, idxs=idxs or None, where=where or NONE_WHERE, new=not idxs,
+                          from_ids=fids, new_head="noted", date=date, mod=mod,
+                          extra_txn=txn, extra_expected={"tags": tags}) + _from_note(lay, idxs, fids)
+        return f"{fid} 挂上了 {tag};用户同意的记录(本轮清单第 {rec.item} 题)写进了账本: {msg}"
+    return _commit(path, lay, txn, {**lay.sess(), "tags": tags}, mod, f"{fid} 挂上了 {tag}")
+
+
+def _plan_consent(plan, fid: str):
+    """本轮清单里同意 fid「不再作数」的那条 @redefined 回答(plan_marks.Redefined);plan 为 None、文件不存在、没有
+    这一条 → None。"""
+    if plan is None:
+        return None
+    from path2_web.annotation import plan_marks
+    if not isinstance(plan, plan_marks.PlanMarks):
+        p = Path(plan)
+        if not p.is_file():
+            return None
+        plan = plan_marks.read_plan(p)
+    return next((r for r in plan.redefined if fid in r.feedback), None)
+
+
+def remove_tag(path, fid: str, *, mod=None) -> str:
+    """去掉某条反馈的原因标签(没挂就不写)。删完 tags 空了,整块去掉。"""
+    path, lay = _open(path)
+    fid = _check_fid(fid)
+    tags = dict(lay.sess().get("tags") or {})
+    if fid not in tags:
+        return f"{fid} 没挂标签,没写"
+    old = tags.pop(fid)
+    txn = _Txn(lay)
+    ii = _item_indent(lay, "tags")
+    _put_item(txn, "tags", fid, None, [_tag_line(ii, k, v) for k, v in tags.items()])
+    expected = {**lay.sess(), "tags": tags} if tags else {k: v for k, v in lay.sess().items() if k != "tags"}
+    return _commit(path, lay, txn, expected, mod, f"{fid} 去掉了 {old}")
+
+
+def _verdict_change(lay: _Layout, fid: str, verdict: str, days: Sequence[str], move: bool) -> tuple[dict, list]:
+    """记逐天判断后这条反馈的 {upheld, cleared},以及从另一边挪过来的日子。"""
+    fid = _check_fid(fid)
+    if verdict not in VERDICT_WORDS:
+        raise LedgerError(f"逐天判断只能是 还算 / 不算(upheld / cleared): {verdict!r}")
+    side = VERDICT_WORDS[verdict]
+    other = mapping_mod.VERDICT_CLEARED if side == mapping_mod.VERDICT_UPHELD else mapping_mod.VERDICT_UPHELD
+    days = sorted({_date(d, "逐天判断的日子") for d in days})
+    if not days:
+        raise LedgerError("要给出至少一天")
+    cur = _verdict_value((lay.sess().get("verdicts") or {}).get(fid))
+    clash = sorted(set(days) & set(cur[other]))
+    if clash and not move:
+        raise LedgerError(f"{fid} 的 {', '.join(clash)} 已经记在「{_VERDICT_TEXT[other]}」那边:同一天不能两边都记;"
+                          f"用户对这几天改了主意,就加 move(--move)把它们挪到「{_VERDICT_TEXT[side]}」")
+    new = {side: sorted(set(cur[side]) | set(days)), other: sorted(set(cur[other]) - set(days))}
+    return {k: new[k] for k in (mapping_mod.VERDICT_UPHELD, mapping_mod.VERDICT_CLEARED)}, clash
+
+
+def _put_verdict(txn: _Txn, fid: str, value: dict) -> dict:
+    """逐天判断这一条换成 value;返回写后应读出的全部逐天判断。整块重写(流式写法、或还没有这一块)时每条都按
+    _verdict_value 补全两个键写出,期望值也照它算,两边一致。"""
+    lay = txn.lay
+    verdicts = dict(lay.sess().get("verdicts") or {})
+    b = lay.blocks.get("verdicts")
+    if b is None or b.flow:
+        verdicts = {k: _verdict_value(v) for k, v in verdicts.items()}
+    verdicts[fid] = value
+    ii = _item_indent(lay, "verdicts")
+    _put_item(txn, "verdicts", fid, _verdict_line(ii, fid, value),
+              [_verdict_line(ii, k, _verdict_value(v)) for k, v in verdicts.items()])
+    return verdicts
+
+
+def record_verdict(path, fid: str, verdict: str, days: Sequence[str], *, move: bool = False, mod=None) -> str:
+    """记某条反馈某几天「还算」(upheld)或「不算」(cleared);某天已在另一边时要 move=True 才挪过来。
+    只换这条反馈那一行(重写成 {upheld: [...], cleared: [...]},两个键都写)。"""
+    path, lay = _open(path)
+    value, moved = _verdict_change(lay, fid, verdict, days, move)
+    if value == _verdict_value((lay.sess().get("verdicts") or {}).get(fid)):
+        return f"{fid} 这几天已经记过「{_VERDICT_TEXT[VERDICT_WORDS[verdict]]}」,没写"
+    txn = _Txn(lay)
+    verdicts = _put_verdict(txn, fid, value)
+    note = f"(从另一边挪过来: {', '.join(moved)})" if moved else ""
+    return _commit(path, lay, txn, {**lay.sess(), "verdicts": verdicts}, mod,
+                   f"{fid} 记了「{_VERDICT_TEXT[VERDICT_WORDS[verdict]]}」: {', '.join(sorted(set(days)))}{note}")
+
+
+# ───────────────────────── 固定句 ─────────────────────────
+# 出局核对、上限题的选择:setback(好转了照样买,改成能回来的写法)/ invalidation(这次从此不买,保持回不来的写法;
+# 上限题答「就按这个上限」也是它)。别的内容进原话或改法。
+OUTBOUND_CHOICES = ("setback", "invalidation")
+
+
+def outbound_sentence(choice: str, quote: Optional[str] = None, how: Optional[str] = None) -> str:
+    """出局核对、上限题的作答。choice 是 OUTBOUND_CHOICES 之一。"""
+    if choice not in OUTBOUND_CHOICES:
+        raise LedgerError(f"出局核对、上限题的选择只能是 {' / '.join(OUTBOUND_CHOICES)}: {choice!r}"
+                          "(他的原话写进 quote,改法写进 how)")
+    s = f"出局核对：用户定为 {choice}"
+    if quote is not None:
+        s += f"，原话「{_check_quote(quote)}」"
+    if how is not None:
+        s += f"；{_text(how, '改法')}"
+    return s
+
+
+def between_sentence(quote: str, charts: Optional[str] = None, *, todo: bool = False,
+                     extra: Optional[str] = None, setback: bool = False, invalidation: bool = False) -> str:
+    """两轮之间的决定。todo:这一行写完后是 pending,加「待下一轮实施」。setback:用户只说了「以后别买」、没明说
+    这一次从此不买,加固定标志「按 setback 理解」(出局清单核对见到它就不算撑着回不来的写法)。invalidation:用户
+    明说这样就算这次失败,加固定标志「用户明说这样就算这次失败」(两轮之间的话只有带它,出局清单核对才算撑着回不来
+    的写法)。两个不能同时给。"""
+    if setback and invalidation:
+        raise LedgerError("--setback 和 --invalidation 只能给一个:他明说这样就算这次失败的给 --invalidation,"
+                          "只说了以后别买、没明说这一次从此不买的给 --setback")
+    s = f"两轮之间用户定：「{_check_quote(quote)}」"
+    if charts is not None:
+        s += f"；图：{_text(charts, '图')}"
+    if setback:
+        s += f"；{SETBACK_MARK}"
+    if invalidation:
+        s += f"；{INVALIDATION_MARK}"
+    if todo:
+        s += "；待下一轮实施"
+    if extra is not None:
+        s += f"；{_text(extra, '补充')}"
+    return s
+
+
+def said_sentence(quote: str, days_text: str, verdict: str, proposal: Optional[str] = None,
+                  setback: bool = False) -> str:
+    """两轮之间对逐天说的话。proposal 只用于为「还算」新起的 pending 行(会话拟的改法)。setback 同 between_sentence。"""
+    word = _VERDICT_TEXT[VERDICT_WORDS[verdict]]
+    tail = f"；{SETBACK_MARK}" if setback else ""
+    if proposal is not None:
+        return (f"两轮之间用户说还算：「{_check_quote(quote)}」；{_text(days_text, '日子')} 记还算；"
+                f"拟改：{_text(proposal, '拟改')}（会话拟，未经用户同意）{tail}")
+    return f"两轮之间用户说：「{_check_quote(quote)}」；{_text(days_text, '日子')} 记{word}{tail}"
+
+
+ESCALATION_ANSWERS = {"accept": "接受", "hindsight": "这一类当天看不出", "retranslate": "换个译法"}
+
+
+def _check_issue(issue) -> str:
+    """issue 名(同摘要:带 issue 值的写 issue 值,如 i-pc-1;不带的写它那一处的反馈编号)。"""
+    if not isinstance(issue, str) or not re.match(r"^[^\s（）()、,，\"]+$", issue):
+        raise LedgerError(f"issue 名要是一个词(如 i-pc-1,或不带 issue 值的那一处的反馈编号): {issue!r}")
+    return issue
+
+
+def escalation_sentence(answer: str, issue: str, charts: Optional[str] = None) -> str:
+    """升级题的四种作答:accept / hindsight / retranslate / mark(去图上标,charts 写哪几张图)。issue 写进句子:
+    一行条件的 from 可能跨好几个 issue,答的是哪一个要从句子里认,不从 from 猜。"""
+    head = f"升级题（{_check_issue(issue)}）："
+    if answer == "mark":
+        charts = _text(charts, "图")
+        if "（" in charts or "）" in charts:
+            raise LedgerError(f"去图上标的图里不能有全角括号(句子用（）括住图,识别时到第一个）为止): {charts}")
+        return f"{head}用户选去图上标（{charts}）"
+    if answer not in ESCALATION_ANSWERS:
+        raise LedgerError(f"升级题的作答只能是 accept / hindsight / retranslate / mark: {answer!r}")
+    return f"{head}用户定为{ESCALATION_ANSWERS[answer]}"
+
+
+CUT_ANSWERS = {"change": "改切法", "keep": "现在的切法对"}
+
+
+def cut_sentence(choice: str, charts: str) -> str:
+    """切法题:change(改切法)/ keep(现在的切法对),charts 写涉及的那几次形状。"""
+    if choice not in CUT_ANSWERS:
+        raise LedgerError(f"切法题的作答只能是 change / keep: {choice!r}")
+    return f"切法题：用户定为{CUT_ANSWERS[choice]}；涉及 {_text(charts, '图')}"
+
+
+def consent_sentence(fids: Sequence[str], quote: str) -> str:
+    """用户同意这几条反馈「不再作数」(redefined)。"""
+    fids = [_check_fid(f) for f in fids]
+    if not fids:
+        raise LedgerError("要点名至少一条反馈")
+    return f"用户同意不再作数（{'、'.join(fids)}）：「{_check_quote(quote)}」"
+
+
+@dataclass(frozen=True)
+class Decision:
+    """一行 state 里认出的一句固定句。kind:outbound(出局核对、上限题)/ between(两轮之间的决定)/ said(两轮之间
+    对逐天说的话)/ escalation(升级题)/ cut(切法题)/ consent(同意不再作数)。value:outbound 是他的选择;said 是
+    upheld / cleared;escalation 是 accept / hindsight / retranslate / mark;cut 是 change / keep;其余为 None。
+    quote:句中「」括的原话(没有为 None);charts:句中写的图(没有为 None);ids:consent 点名的反馈,escalation
+    句中写的 issue 名(一个;旧写法没写为空);setback:between、said 句子里带着固定标志「按 setback 理解」,
+    invalidation:between 句子里带着固定标志「用户明说这样就算这次失败」(都在原话之后、下一句之前,单独一段)。
+    识别只看原话以外的部分:原话里面先遮掉,原话里出现的固定句、标志不算。"""
+    kind: str
+    date: str
+    value: Optional[str] = None
+    quote: Optional[str] = None
+    charts: Optional[str] = None
+    ids: tuple = ()
+    setback: bool = False
+    invalidation: bool = False
+
+
+def _quoted(text: str, at: int) -> tuple[Optional[str], int]:
+    """text[at] 是「:取到与它成对的」为止;紧接着还有「…」的一并取(原话可以连着几段),返回
+    (里面的话,几段之间照原样用」「连起来, 最后一个」之后的位置);text[at] 不是「或不成对为 (None, at)。"""
+    parts, pos = [], at
+    while pos < len(text) and text[pos] == "「":
+        depth, end = 0, None
+        for i in range(pos, len(text)):
+            depth += {"「": 1, "」": -1}.get(text[i], 0)
+            if depth == 0:
+                end = i
+                break
+        if end is None:
+            break
+        parts.append(text[pos + 1:end])
+        pos = end + 1
+    return ("」「".join(parts), pos) if parts else (None, at)
+
+
+_D = r"(\d{4}-\d{2}-\d{2}) "
+_RE_OUTBOUND = re.compile(_D + r"出局核对：用户定为 ?(setback|invalidation)(?![A-Za-z0-9_])")
+_RE_BETWEEN = re.compile(_D + r"两轮之间用户定：(?=「)")
+_RE_SAID = re.compile(_D + r"两轮之间用户说(还算)?：(?=「)")
+_RE_ESC = re.compile(_D + r"升级题(?:（([^）]*)）)?：用户(?:定为(接受|这一类当天看不出|换个译法)|选去图上标（([^）]*)）)")
+_RE_CUT = re.compile(_D + r"切法题：用户定为(改切法|现在的切法对)")
+_RE_CONSENT = re.compile(_D + r"用户同意不再作数（([^）]*)）：(?=「)")
+_RE_CHARTS = re.compile(r"^；图：([^；]*)")
+_RE_NEXT = re.compile(r"；\d{4}-\d{2}-\d{2} ")     # 下一句固定句(或接着写的一段)的开头
+
+
+def _has_mark(masked: str, after: int, mark: str) -> bool:
+    """原话之后、下一句之前,有没有单独一段 mark(masked 是遮掉原话之后的 state)。"""
+    nxt = _RE_NEXT.search(masked, after)
+    seg = masked[after:nxt.start() if nxt else len(masked)]
+    return mark in (p.strip() for p in seg.split("；"))
+
+
+def _g(state: str, m, k: int) -> Optional[str]:
+    """在遮过原话的文本上匹配到的第 k 组,从原文按位置取(两者等长,固定句的各组本来就不在原话里)。"""
+    return None if m.start(k) < 0 else state[m.start(k):m.end(k)]
+
+
+def _mask_quotes(state: str) -> str:
+    """把原话(成对的「…」,含嵌套的)里面的字换成占位「＿」,括号本身和长度不变:识别固定句只看原话以外的部分。
+    配对同 _quoted:找不到成对」的「照原样留着(不遮它后面的字),多出来的」也照原样。"""
+    chars, stack, pairs = list(state), [], []
+    for i, ch in enumerate(state):
+        if ch == "「":
+            stack.append(i)
+        elif ch == "」" and stack:
+            pairs.append((stack.pop(), i))      # 每一对都遮(嵌在外层里的本来就在外层范围内)
+    for a, b in pairs:
+        chars[a + 1:b] = "＿" * (b - a - 1)
+    return "".join(chars)
+
+
+def decisions(state) -> list:
+    """一行 state 里的全部固定句(按出现次序),见 Decision。旧行里写法对得上的照认(模块说明「旧行兼容」)。"""
+    if not isinstance(state, str):
+        return []
+    ms = _mask_quotes(state)     # 只在原话以外找固定句;原话本身从 state 原文取
+    found = []
+    for m in _RE_OUTBOUND.finditer(ms):
+        q = re.match(r"，原话(?=「)", state[m.end():])
+        quote = _quoted(state, m.end() + q.end())[0] if q else None
+        found.append((m.start(), Decision("outbound", _g(state, m, 1), _g(state, m, 2), quote)))
+    for m in _RE_BETWEEN.finditer(ms):
+        quote, after = _quoted(state, m.end())
+        c = _RE_CHARTS.match(state[after:]) if quote is not None else None
+        found.append((m.start(), Decision("between", _g(state, m, 1), None, quote, c.group(1) if c else None,
+                                          setback=quote is not None and _has_mark(ms, after, SETBACK_MARK),
+                                          invalidation=quote is not None and _has_mark(ms, after, INVALIDATION_MARK))))
+    for m in _RE_SAID.finditer(ms):
+        quote, after = _quoted(state, m.end())
+        word = re.match(r"；(.*?) 记(还算|不算)", state[after:]) if quote is not None else None
+        value = VERDICT_WORDS[word.group(2)] if word else (mapping_mod.VERDICT_UPHELD if _g(state, m, 2) else None)
+        found.append((m.start(), Decision("said", _g(state, m, 1), value, quote, word.group(1) if word else None,
+                                          setback=quote is not None and _has_mark(ms, after, SETBACK_MARK))))
+    rev = {v: k for k, v in ESCALATION_ANSWERS.items()}
+    for m in _RE_ESC.finditer(ms):
+        kind = rev[_g(state, m, 3)] if _g(state, m, 3) else "mark"
+        ids = (_g(state, m, 2),) if _g(state, m, 2) else ()
+        found.append((m.start(), Decision("escalation", _g(state, m, 1), kind, None, _g(state, m, 4), ids)))
+    rev_cut = {v: k for k, v in CUT_ANSWERS.items()}
+    for m in _RE_CUT.finditer(ms):
+        c = re.match(r"；涉及 ([^；]*)", state[m.end():])
+        found.append((m.start(), Decision("cut", _g(state, m, 1), rev_cut[_g(state, m, 2)], None, c.group(1) if c else None)))
+    for m in _RE_CONSENT.finditer(ms):
+        quote = _quoted(state, m.end())[0]
+        ids = tuple(x for x in re.split(r"[、,，\s]+", _g(state, m, 2)) if x)
+        found.append((m.start(), Decision("consent", _g(state, m, 1), None, quote, None, ids)))
+    return [d for _, d in sorted(found, key=lambda x: x[0])]
+
+
+def find_redefined_consent(session: Optional[Mapping], fid: str, plan=None) -> Optional[str]:
+    """用户同意 fid「不再作数」的记录,找到返回一句说明(在哪),找不到 None。走完的检查只查账本(不给 plan);挂标签时
+    清单里的回答由 set_tag 随同写进账本。认两种:
+    - 本轮处理清单里那道题的回答标记 `<!-- @redefined 题号: 编号 => 「原话」 -->`(plan 是 .plan.md 路径、文本以外
+      的已解析结果 PlanMarks,或 None;路径不存在当作没有;标记写错时 plan_marks.PlanMarkError 原样抛出);
+    - 会话段 conditions 里某一行的「用户同意不再作数(…fid…):「原话」」(带原话、点名这条反馈)。"""
+    for row in (session or {}).get("conditions") or []:
+        for d in decisions(row.get("state")):
+            if d.kind == "consent" and fid in d.ids and d.quote:
+                return f"账本 {row.get('where')} 那一行 {d.date} 记的「用户同意不再作数」"
+    if plan is None:
+        return None
+    from path2_web.annotation import plan_marks
+    if not isinstance(plan, plan_marks.PlanMarks):
+        p = Path(plan)
+        if not p.is_file():
+            return None
+        plan = plan_marks.read_plan(p)
+    for r in plan.redefined:
+        if fid in r.feedback:
+            return f"本轮清单第 {r.item} 题的回答(.plan.md 第 {r.line} 行)"
+    return None
+
+
+# ───────────────────────── 组合了固定句的写入 ─────────────────────────
+def _row_or_new(path, lay, sentence: str, *, idxs: Optional[list] = None, where: Optional[str] = None,
+                row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
+                new_head: Optional[str] = None, head: Optional[str] = None, date: Optional[str] = None, mod=None,
+                extra_txn: Optional[_Txn] = None, extra_expected: Optional[dict] = None) -> str:
+    """把一句固定句接在已有的行后面(idxs 给出的那几行,或按 where / row 找到的恰好一行),开头词不动(给 head 才
+    换);new=True 时改为新起一行(where、from_ids,开头词 head 或 new_head;where 不能和已有的行重名,见 _new_row)。
+    extra_txn / extra_expected:同一个事务里另外要动的块(逐天判断、标签)。"""
+    date = _date(date)
+    if head is not None:
+        _check_head(head)
+    if new:
+        if where is None:
+            raise LedgerError("新起一行要给 --where(这一行管的 node、where,没点 node 写 none)")
+        row = _new_row(lay, where, from_ids, head or new_head, sentence, date)
+        txn = extra_txn or _Txn(lay)
+        rows = _put_rows(txn, {}, [row])
+        return _commit(path, lay, txn, {**lay.sess(), **(extra_expected or {}), "conditions": rows}, mod,
+                       f"新加了条件第 {len(rows)} 行: {_row_brief(row)}")
+    if idxs is None:
+        idxs = _need_rows(lay, where=where, row=row)
+    return _append_rows(path, lay, idxs, sentence, date, head, mod, extra_txn, extra_expected)
+
+
+SOURCE_HEADS = ("from_definition", "from_choice", "by_session")   # 说来源的开头词;其余六个说去向
+
+
+def _choice_head(lay: _Layout, idx: int, head: Optional[str]) -> Optional[str]:
+    """出局核对、切法题接在第 idx 行后面时的开头词:给了 head 照给的;原行开头词是来源词的换成 from_choice(这一行
+    从此是用户在题里选的;原来就是 from_choice 的照旧);原行是去向词的不换。"""
+    if head is not None:
+        return head
+    return "from_choice" if head_of(_rows(lay)[idx]["state"]) in SOURCE_HEADS else None
+
+
+def _not_on_none(lay: _Layout, where, idxs, what: str) -> None:
+    """撑回不来的写法的话(出局核对、两轮之间明说算失败)不能落在 where 为 none 的行上。"""
+    if (idxs is None and where == NONE_WHERE) or any(_rows(lay)[i].get("where") == NONE_WHERE for i in idxs or ()):
+        raise LedgerError(f"{what}不能记在 where 为 none 的行上:出局清单按 where 找撑着回不来的写法的话,none 是占位、"
+                          "对不上 app 里的哪一处;记在那处写法所在的 where 上")
+
+
+def _choice_row(path, lay, sentence: str, *, where, row, new, from_ids, head, date, mod,
+                no_none: Optional[str] = None) -> str:
+    """出局核对、切法题:新起一行(开头词缺省 from_choice),或接在 where / row 指明的那一行后面(开头词见
+    _choice_head)。no_none:落在 none 行上就拒写,值是拒写时说的那句话的主语。"""
+    idxs = None if new else _need_rows(lay, where=where, row=row)
+    if no_none:
+        _not_on_none(lay, where, idxs, no_none)
+    if new:
+        return _row_or_new(path, lay, sentence, where=where, new=True, from_ids=from_ids, new_head="from_choice",
+                           head=head, date=date, mod=mod)
+    return _row_or_new(path, lay, sentence, idxs=idxs, head=_choice_head(lay, idxs[0], head), date=date, mod=mod)
+
+
+def record_outbound(path, choice: str, *, where: Optional[str] = None, row: Optional[int] = None,
+                    quote: Optional[str] = None, how: Optional[str] = None, new: bool = False,
+                    from_ids: Sequence[str] = (), head: Optional[str] = None, date: Optional[str] = None,
+                    mod=None) -> str:
+    """出局核对、上限题的作答:接在 where(重名时加 row,或只给 row)那一行后面(原行开头词是来源词的自动换成
+    from_choice,去向词不换;给了 head 照给的);new=True 新起一行(要给 where,from 缺省 [],开头词缺省
+    from_choice)。"""
+    path, lay = _open(path)
+    return _choice_row(path, lay, outbound_sentence(choice, quote, how), where=where, row=row, new=new,
+                       from_ids=from_ids, head=head, date=date, mod=mod, no_none="出局核对、上限题的作答")
+
+
+def record_between(path, quote: str, *, where: Optional[str] = None, row: Optional[int] = None,
+                   charts: Optional[str] = None, extra: Optional[str] = None, new: bool = False,
+                   from_ids: Sequence[str] = (), head: Optional[str] = None, setback: bool = False,
+                   invalidation: bool = False, date: Optional[str] = None, mod=None) -> str:
+    """两轮之间的决定:new=True 新起一行(要给 where,开头词缺省 pending);否则接在 where(重名时加 row,或只给
+    row)那一行后面(给 head 才换开头词,用户改主意、改的是这一行时通常给 pending)。写完开头词是 pending 的,句中
+    带「待下一轮实施」。setback:用户只说了「以后别买」、没明说这一次从此不买,句中带固定标志「按 setback 理解」;
+    invalidation:用户明说这样就算这次失败,句中带固定标志「用户明说这样就算这次失败」(出局清单核对只认带它的)。"""
+    path, lay = _open(path)
+    idxs = None
+    if new:
+        final = head or "pending"
+    else:
+        idxs = _need_rows(lay, where=where, row=row)
+        final = head or head_of(_rows(lay)[idxs[0]]["state"])
+    sentence = between_sentence(quote, charts, todo=final == "pending", extra=extra, setback=setback,
+                                invalidation=invalidation)
+    if invalidation:
+        _not_on_none(lay, where, idxs, "两轮之间明说算失败的话(--invalidation)")
+    return _row_or_new(path, lay, sentence, idxs=idxs, where=where, new=new, from_ids=from_ids, new_head="pending",
+                       head=head, date=date, mod=mod)
+
+
+def record_said(path, fid: str, symbol: str, days: Sequence[str], verdict: str, quote: str, *,
+                where: Optional[str] = None, row: Optional[int] = None, new: bool = False,
+                proposal: Optional[str] = None, move: bool = False, setback: bool = False,
+                date: Optional[str] = None, mod=None) -> str:
+    """两轮之间用户对某条反馈逐天说了「还算 / 不算」:一次写两处(同一个事务)——逐天判断 verdicts 记这几天,
+    条件行记他的原话。原话接在 from 含 fid 的那一行后面(好几行时用 where 或 row 指明;给了 where 或 row 就接它
+    指明的那一行);一行都没有时要 new=True 新起:
+    「不算」起 noted 行(where 缺省 none),「还算」起 pending 行(要给 where 即拟用的名字,和 proposal 即会话拟的
+    改法)。"""
+    path, lay = _open(path)
+    value, _moved = _verdict_change(lay, fid, verdict, days, move)
+    days = sorted({_date(d) for d in days})
+    days_text = "、".join(f"{_text(symbol, '股票')} {d}" for d in days)
+    upheld = VERDICT_WORDS[verdict] == mapping_mod.VERDICT_UPHELD
+    if new and upheld and (where is None or proposal is None):
+        raise LedgerError("为「还算」新起的行要给 where(拟用的名字)和 proposal(会话拟的改法)")
+    sentence = said_sentence(quote, days_text, verdict, proposal if new and upheld else None, setback=setback)
+    idxs = None if new else _named_or_by_fids(lay, where=where, row=row, fids=[_check_fid(fid)])
+    txn = _Txn(lay)
+    verdicts = _put_verdict(txn, fid, value)
+    return _row_or_new(path, lay, sentence, idxs=idxs, where=where or NONE_WHERE, new=new,
+                       from_ids=[fid], new_head="pending" if upheld else "noted", date=date, mod=mod,
+                       extra_txn=txn, extra_expected={"verdicts": verdicts}) + _from_note(lay, idxs or [], [fid])
+
+
+def record_escalation(path, issue: str, fids: Sequence[str], answer: str, *, charts: Optional[str] = None,
+                      where: Optional[str] = None, row: Optional[int] = None, new: bool = False,
+                      head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
+    """升级题的作答(issue 是这个 issue 的名字,写进句子;fids 是它各处的反馈编号)。接在 from 含任一处编号的每一行
+    后面(给了 where 或 row 就只接它指明的那一行,from 不含这几处也接;where 重名时加 row),开头词不动;一行都没有时要 new=True 新起一行(where 必给,写这个 issue 点出的
+    node,没点写 none;from 是 fids;开头词缺省:接受、这一类当天看不出 → declined,去图上标 → noted,换个译法 →
+    必须给 head,即新译法那一行的去向)。"""
+    path, lay = _open(path)
+    fids = [_check_fid(f) for f in fids]
+    sentence = escalation_sentence(answer, issue, charts)
+    if new:
+        if where is None:
+            raise LedgerError("新起一行要给 where(这个 issue 点出的 node,没点写 none)")
+        default = {"accept": "declined", "hindsight": "declined", "mark": "noted"}.get(answer)
+        if default is None and head is None:
+            raise LedgerError("答「换个译法」新起的是新译法那一行:给 head(它的去向,如 unmeasured / by_session)")
+        return _row_or_new(path, lay, sentence, where=where, new=True, from_ids=fids, new_head=default or head,
+                           head=head, date=date, mod=mod)
+    if where is not None or row is not None:
+        idxs = _named_or_by_fids(lay, where=where, row=row, fids=fids, any_id=True)
+        note = "" if any(set(fids) & set(_rows(lay)[i].get("from") or ()) for i in idxs) else _from_note(lay, idxs, fids)
+        return _row_or_new(path, lay, sentence, idxs=idxs, head=head, date=date, mod=mod) + note
+    idxs = [i for i, r in enumerate(_rows(lay)) if set(fids) & set(r.get("from") or ())]
+    if not idxs:
+        raise LedgerError(f"账本里没有 from 含 {', '.join(fids)} 的行:要新起一行就加 --new 并给 where;这个 issue 点出的"
+                          f"node 已经有一行的,不新起,{PICK_ROW}")
+    return _row_or_new(path, lay, sentence, idxs=idxs, head=head, date=date, mod=mod)
+
+
+def record_cut(path, choice: str, charts: str, *, where: Optional[str] = None, row: Optional[int] = None,
+               new: bool = False, from_ids: Sequence[str] = (), head: Optional[str] = None,
+               date: Optional[str] = None, mod=None) -> str:
+    """切法题的作答(改切法 / 现在的切法对):new=True 新起一行(要给 where,开头词缺省 from_choice),否则接在
+    where(重名时加 row,或只给 row)那一行后面(开头词同 record_outbound:来源词自动换成 from_choice,去向词不换,
+    给了 head 照给的)。"""
+    path, lay = _open(path)
+    return _choice_row(path, lay, cut_sentence(choice, charts), where=where, row=row, new=new,
+                       from_ids=from_ids, head=head, date=date, mod=mod)
+
+
+def record_consent(path, fids: Sequence[str], quote: str, *, where: Optional[str] = None, row: Optional[int] = None,
+                   new: bool = False, date: Optional[str] = None, mod=None) -> str:
+    """用户同意这几条反馈「不再作数」:接在 from 含其中全部编号的那一行后面(好几行时用 where 或 row 指明;给了
+    where 或 row 就接它指明的那一行);一行都没有时 new=True 新起 noted 行(where 缺省 none,from 是 fids)。之后 set_tag(…, 'redefined') 才放行。"""
+    path, lay = _open(path)
+    fids = [_check_fid(f) for f in fids]
+    sentence = consent_sentence(fids, quote)
+    if new:
+        return _row_or_new(path, lay, sentence, where=where or NONE_WHERE, new=True, from_ids=fids,
+                           new_head="noted", date=date, mod=mod)
+    idxs = _named_or_by_fids(lay, where=where, row=row, fids=fids)
+    return _row_or_new(path, lay, sentence, idxs=idxs, date=date, mod=mod) + _from_note(lay, idxs, fids)
+
+
+# ───────────────────────── 定格 ─────────────────────────
+def before_path(round_path) -> Path:
+    """定格前存下的 mapping 原样:<round 文件去掉 .json>.mapping-before.yaml。"""
+    r = Path(round_path)
+    return r.with_name(f"{r.stem}.mapping-before.yaml")
+
+
+def _outside_snapshot(data: bytes) -> list:
+    """去掉快照那一块(只剩快照的会话段连 session: 一起去掉)之后的各行,用来核对「除快照外逐字没变」。"""
+    lay = _layout(data)
+    drop = set()
+    b = lay.blocks.get("snapshot")
+    if b is not None:
+        drop |= set(range(b.start, b.end))
+        if set(lay.blocks) == {"snapshot"}:
+            drop |= set(range(lay.session_line, lay.region_end))
+    return [l for i, l in enumerate(lay.lines) if i not in drop]
+
+
+def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = False) -> str:
+    """把 round 文件里的快照写进 mapping(path),再核对除快照那一块外逐字没变;不过就用写之前的原样恢复,
+    LedgerError。save_before=True 时先把写之前的原样存成 before_path(round_path)(已存在且内容不同就拒写)。"""
+    rnd = json.loads(Path(round_path).read_text(encoding="utf-8"))
+    path = Path(path)
+    data = path.read_bytes()
+    if _norm((_layout(data).session or {}).get("snapshot")) == _norm(rnd["snapshot"]):
+        return "快照已经是这一份,没写"
+    before = before_path(round_path)
+    if save_before:
+        try:
+            with open(before, "xb") as f:
+                f.write(data)
+        except FileExistsError:
+            if before.read_bytes() != data:
+                raise LedgerError(f"{before} 已经存在、内容和现在的 mapping 不一样:不覆盖它(那是这一轮定格前的原样)。"
+                                  "快照没写;把情况告诉用户") from None
+    msg = write_snapshot(path, rnd["snapshot"], mod=mod)
+    after = path.read_bytes()
+    problems = []
+    try:
+        if _outside_snapshot(data) != _outside_snapshot(after):
+            problems.append("除快照那一块以外有改动")
+        written = (_layout(after).session or {}).get("snapshot") or {}
+        if _norm({k: written.get(k) for k in ("seen", "samples")}) != _norm(
+                {k: rnd["snapshot"].get(k) for k in ("seen", "samples")}):
+            problems.append("会话段里的快照不是这个 round 文件里那份")
+    except LedgerError as e:
+        problems.append(str(e))
+    if problems:
+        _write_atomic(path, data)
+        raise LedgerError(f"写快照后核对没过({';'.join(problems)}),已用写之前的原样恢复 {path}")
+    return msg + (f";写之前的原样存在 {before}" if save_before else "")
+
+
+def snapshot_problem(path) -> Optional[str]:
+    """mapping 现在写不写得进快照(会话段的版式认不认得出、满不满足模块说明「前提」,如会话段不是最后一个顶层键):
+    写不进返回原因,写得进为 None。定格前(freeze_round)与开头判断、续跑(round_checks.opening / resume)都用它,
+    两处口径一样——开头判断放行了、定格却拦下,会话就会在两条命令之间打转。只读。"""
+    try:
+        _layout(Path(path).read_bytes())
+    except LedgerError as e:
+        return str(e)
+    except OSError as e:
+        return f"读不了 {path}: {e}"
+    return None
+
+
+def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, registry=None) -> tuple[dict, str]:
+    """定格一条命令做完:先看 mapping 写不写得进快照(会话段不在末尾、写法认不出等,这时不定格)→
+    revision.start_round(它的各种拦截照旧)→ 存 mapping 原样到
+    <round 文件去掉 .json>.mapping-before.yaml → 用本模块写快照 → 核对除快照那一块外逐字没变,不过就用原样恢复、
+    LedgerError。no_app=True(还没有 app)时只定格、不写 mapping。返回 (round 文件内容, 一段说明)。
+    start_round 打印的「把下面这段写进 mapping」那几行吞掉不印(写入已由这里做)。"""
+    from path2_web.annotation import revision
+    registry = revision._registry() if registry is None else registry
+    found = None if no_app else revision._find_mapping(pattern, registry)
+    if found is not None:      # 写快照的前提不满足就先别定格:否则 round 文件写了、快照写不进去
+        problem = snapshot_problem(mapping_mod.mapping_path(found[1]))
+        if problem is not None:
+            raise LedgerError(f"还没定格(没写 round 文件):mapping.yaml 现在写不进快照——{problem}")
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rnd = revision.start_round(pattern, round_path, no_app=no_app, cfg=cfg, registry=registry)
+    notes = [l for l in buf.getvalue().splitlines() if l.startswith(("# round 文件", "# 注意"))]
+    if rnd["app_id"] is None:
+        notes.append("这个 pattern 还没有 app:只定格、没写 mapping。建好 app 和 mapping.yaml 后,用 ledger.py 的 "
+                     "snapshot 把这一轮的快照写进去")
+        return rnd, "\n".join(notes)
+    mod = registry.get(rnd["app_id"])
+    try:
+        msg = write_round_snapshot(round_path, mapping_mod.mapping_path(mod), mod=mod, save_before=True)
+    except LedgerError as e:
+        raise LedgerError(f"round 文件 {round_path} 已经存下(这一轮已定格,不要再定格),但快照没写进 mapping: {e}。"
+                          "修好原因后用 ledger.py 的 snapshot(不带 --save-before,原样已经存过)从这个 round 文件"
+                          "补写快照") from None
+    return rnd, "\n".join(notes + [msg])
+
+
+# ───────────────────────── 抽看的回答 ─────────────────────────
+def record_pool_answer(pool_path, symbol: str, answer: str, note: Optional[str] = None) -> str:
+    """抽看(pool_sample.py)的回答记进抽样文件:只改这只股票那个买点的 answer、note(note 不给就清空),
+    其余逐项不变;先写临时文件、读回来核对再换上去。answer 只能是 yes / no / unsure;note 同账本的文字校验。"""
+    path = Path(pool_path)
+    if answer not in POOL_ANSWERS:
+        raise LedgerError(f"回答只能是 yes / no / unsure: {answer!r}")
+    note = check_text(note, "原话") if note is not None else None
+    doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    hits = [i for i, x in enumerate(doc.get("samples") or []) if x.get("symbol") == symbol]
+    if len(hits) != 1:
+        raise LedgerError(f"{path.name} 里{'没有' if not hits else '不止一个'} {symbol} 的买点")
+    new = copy.deepcopy(doc)
+    new["samples"][hits[0]]["answer"] = answer
+    new["samples"][hits[0]]["note"] = note
+
+    def check(_tmp, back: str) -> list:
+        got = yaml.safe_load(back)
+        return [] if got == new else ["写出来的抽样文件读出来和要写的不一样"]
+    text = yaml.safe_dump(new, allow_unicode=True, sort_keys=False, width=1000)
+    _write_atomic(path, text.encode("utf-8"), check)
+    return f"{symbol} {new['samples'][hits[0]].get('date')} 记了 {answer}" + (f"（{note}）" if note else "")

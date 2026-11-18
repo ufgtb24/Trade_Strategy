@@ -110,7 +110,7 @@ async function stripMarks(page: Page): Promise<{ id: string; fill: string; x: nu
 }
 
 /** 后端那一头:族起点为 familyStart 的那一族的基准 event 起止,与反馈 fb 在逐天判断 verdict 下收进来的 hit
- *  (e2e/referenceOf.py,训练段副本上真跑 app)。 */
+ *  (e2e/referenceOf.py,训练段副本上真跑 app)。这个用例的图上不放正样本,所以不带正样本日。 */
 function backendReference(familyStart: string, fb: Record<string, unknown>, verdict: unknown = null):
     { family_spans: string[][]; feedback_hits: string[] } {
   const py = process.env.PATH2_E2E_PYTHON ? [process.env.PATH2_E2E_PYTHON] : ['uv', 'run', 'python']
@@ -219,9 +219,9 @@ test.describe('反馈状态按逐天判断定颜色(new_step + 手写 mapping,CR
     const items = await statusItems(backend!)
     expect([U, P, C].map(id => [items[id].status, items[id].red, items[id].tag]))
       .toEqual([['unjudged', false, null], ['matched', true, null], ['unmatched', false, null]])
-    expect(items[U].days).toEqual({ in_range: [], upheld: [], unjudged: open, cleared: [] })
-    expect(items[P].days).toEqual({ in_range: [], upheld: open, unjudged: [], cleared: [] })
-    expect(items[C].days).toEqual({ in_range: [], upheld: [], unjudged: [], cleared: open })
+    expect(items[U].days).toEqual({ in_range: [], upheld: [], unjudged: open, cleared: [], pos_sample: [] })
+    expect(items[P].days).toEqual({ in_range: [], upheld: open, unjudged: [], cleared: [], pos_sample: [] })
+    expect(items[C].days).toEqual({ in_range: [], upheld: [], unjudged: [], cleared: open, pos_sample: [] })
 
     await openCompare(page, plan.days.u)
     await expect.poll(async () => {

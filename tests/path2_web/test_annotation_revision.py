@@ -11,12 +11,17 @@
 - 反馈状态的新旧对照(含上一轮之后新加、删掉的反馈),lost(基准 node 对不上)留一行待会话交代,反馈范围里砍掉的
   买点只给个数;跑 app 时把 mapping 声明的基准 node 交给取数、存进 round 文件;mapping 没声明基准 node 时
   start_round 照常定格并提醒,改版报告拒绝出;摘要里存了基准 event 起止的反馈写出起止(三种反馈都写,整族另写
-  起点),各处的买点日照判法 feedback_check 拆成四组(范围里在买、说过还算、同一次形状上还没评、说过不算);
+  起点),各处的买点日照判法 feedback_check 拆成五组(范围里在买、说过还算、同一次形状上还没评、说过不算、
+  同一次形状上是用户正样本日的);
   会话段写坏时开头说明、原因标签当作没有,不误报「定格没写」;
 - 逐天判断(mapping 会话段 verdicts)新旧两版都按它判;「还没评的日子」:日子与 feedback_check 的 unjudged 是同一批
   (合成数据与判法例子文件逐例核),按有没有这种日子挑反馈、不按状态,离范围几根按交易日带正负号,译出的条件只算
   在 app 里的行,点在基准 node 上的写明,两格留待填;「无变化」的报告与摘要末尾同样出;带逐天判断、上一轮之后
   note / node / issue 改过的反馈,报告列出请用户核对,摘要那一处注明判断照旧保留;
+- 用户自己的正样本日(这一轮定格时标注里的正样本,新旧两版都按它判):判法归进正样本日一组的日子不出逐天题、
+  照列并写明按正样本算「不算」,只剩这种日子的反馈不算还没评;段首说明正样本日的半句只在列了正样本日时才有,
+  没有时段首和原来逐字一样;说过「还算」、那天在范围外又是正样本日的,报告与摘要列出请用户过目,注明这一版
+  买不买,范围里的不列(照旧算范围里的正样本);
 - 一条反馈写成「（落在 node）「理由」（编号，issue 值）」,不写 answer、dag;「各 issue 现在」列出有一处还在买、
   有一处 lost、或这一版变了的 issue(只有一处的用反馈编号当名字),其余给个数;带 answer 和不带 answer 的反馈
   混在一起时报告与摘要照常出;
@@ -170,13 +175,13 @@ def _digest(env, pattern="p", name="round.json", **kw):
 
 
 _FB_PART_HEADS = (("各 issue 现在", "issues"), ("基准 node 对不上的反馈", "lost"), ("还没评的日子", "unjudged"),
-                  ("改写过的反馈", "rewritten"))
+                  ("还算与正样本冲突的日子", "conflict"), ("改写过的反馈", "rewritten"))
 
 
 def _fb_all_parts(sec: str) -> dict:
-    """① 一节(或「无变化」的报告)按段拆开:{rows, issues, lost, unjudged, rewritten}。unjudged 收这一段的全部
-    「- 」行(含缩进的逐天行),其余段只收顶格的「- 」行。"""
-    parts, cur = {"rows": [], "issues": [], "lost": [], "unjudged": [], "rewritten": []}, "rows"
+    """① 一节(或「无变化」的报告)按段拆开:{rows, issues, lost, unjudged, conflict, rewritten}。unjudged 收这一段的
+    全部「- 」行(含缩进的逐天行),其余段只收顶格的「- 」行。"""
+    parts, cur = {"rows": [], "issues": [], "lost": [], "unjudged": [], "conflict": [], "rewritten": []}, "rows"
     for line in sec.splitlines():
         head = next((key for text, key in _FB_PART_HEADS if line.startswith(text)), None)
         if head is not None:
@@ -309,8 +314,9 @@ def test_verdicts_decide_status_in_report_and_digest(env):
     assert "`unjudged`" in digest
 
 
-def _unjudged_shown(block_lines: list[str]) -> dict:
-    """「还没评的日子」一段里每条反馈列出的日子:{反馈编号: [(日期, 离范围几根)]}(从逐天那几行读回)。"""
+def _unjudged_shown(block_lines: list[str], pos: bool = False) -> dict:
+    """「还没评的日子」一段里每条反馈列出的日子:{反馈编号: [(日期, 离范围几根)]}(从逐天那几行读回)。pos 为 False
+    只读要出题的那几行,为 True 只读写明「这天是你的正样本」的那几行;列出过任一种日子的反馈都有键。"""
     out, cur = {}, None
     for line in block_lines:
         if line.startswith("- "):
@@ -318,7 +324,7 @@ def _unjudged_shown(block_lines: list[str]) -> dict:
             out[cur] = []
         else:
             day = re.match(r"  - \[(\d{4}-\d{2}-\d{2})\]\([^)]*\)：离你标的范围 ([+-]\d+) 根；", line)
-            if day:
+            if day and ("这天是你的正样本" in line) == pos:
                 out[cur].append((day.group(1), int(day.group(2))))
     return out
 
@@ -327,7 +333,8 @@ def test_unjudged_material_same_days_as_the_judge(env):
     """改版报告的「还没评的日子」:日子与判法 match.feedback_check 拆出的 unjudged 是同一批(按反馈挑的是有没评日子
     的,不按状态:范围里还红着、又有没评日子的那条也列);离范围几根带正负号;有译出、在 app 里的条件就写出 where、
     留两格待填,没有就写没有(用户说不加的、两轮之间定下还没实施的行不算:它们不在 app 里);点在基准 node 上的
-    写明一句;「无变化」的报告同样出这一段;摘要末尾同一种写法。"""
+    写明一句;用户的正样本日是判法的正样本日一组,照列、不出题,只剩这种日子的反馈不写条件那几行;「无变化」的
+    报告同样出这一段;摘要末尾同一种写法。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10]),
               nodes=["bo"]),                                            # 点在基准 node 上,没有逐天判断
@@ -353,43 +360,123 @@ def test_unjudged_material_same_days_as_the_judge(env):
     parts = _fb_all_parts(report)
     assert parts["lost"] == [] and parts["rewritten"] == []
     shown = _unjudged_shown(parts["unjudged"])
+    shown_pos = _unjudged_shown(parts["unjudged"], pos=True)
     buys = replace(env.app.buys["AAA"], reference="bo")                  # 跑 app 时交的基准 node(同假 app_buys)
     fbs = {f["id"]: f for f in revision._pattern_objects(store.read_annotations(env.cfg)["state"], "p")[1].values()}
-    want = {fid: match.feedback_check(fb, buys, verdicts.get(fid))[1]["unjudged"] for fid, fb in fbs.items()}
-    assert {fid: [d for d, _ in days] for fid, days in shown.items()} == {k: v for k, v in want.items() if v}
+    judged = {fid: match.feedback_check(fb, buys, verdicts.get(fid), pos_days=[D[50]])[1] for fid, fb in fbs.items()}
+    listed = {k for k, v in judged.items() if v["unjudged"] or v[match.POS_SAMPLE]}
+    assert {fid: [d for d, _ in days] for fid, days in shown.items()} == {k: judged[k]["unjudged"] for k in listed}
+    assert {fid: [d for d, _ in days] for fid, days in shown_pos.items()} == \
+        {k: judged[k][match.POS_SAMPLE] for k in listed}
     assert shown == {"f-pc-1": [(D[15], -5), (D[16], -4), (D[17], -3)],   # 范围前:负
                      "f-pc-2": [(D[17], -5)],                              # 还算的 15 朱红、不算的 16 不计;状态 matched 也列
-                     "f-pc-3": [(D[50], 9)]}                               # 范围里 41 在买、45 记了不算
+                     "f-pc-3": []}                                         # 范围里 41 在买、45 记了不算、50 是正样本日
+    assert shown_pos == {"f-pc-1": [], "f-pc-2": [], "f-pc-3": [(D[50], 9)]}
     block = "\n".join(parts["unjudged"])
     assert "（f-pc-1）：还没评 3 天" in block
+    assert "（f-pc-3）：还没评 0 天，另有 1 天是你的正样本、按「不算」算" in block
     assert "  - 这条点在基准 node `bo` 上（这一次形状以它为准）" in block
     assert block.count("说的是形状本身、没明说这样就算这次失败的，单凭原文读不出往后的日子") == 3     # 只在 f-pc-1 的三天
     assert block.count("引得出你对这条反馈说过的原话、这天又对得上那一句的") == 4     # f-pc-1 三天 + f-pc-2 一天
     assert (f"  - [{D[50]}]({_link(D[50])})：离你标的范围 +9 根；这天是你的正样本（s-pc-9）："
-            "按你的正样本算「不算」，不再问你") in block                  # 正样本日不留待填
+            "按你的正样本算「不算」，不出题") in block                    # 正样本日不出题
+    assert block.count("待填") == block.split("（f-pc-3）")[0].count("待填")   # f-pc-3 那一块没有一格待填
     assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（待填：挡没挡）" in block    # f-pc-2
     assert block.count("译出的条件这天：（待填：过没过）") == 1
-    assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 2          # f-pc-1(pending)、f-pc-3(declined)
+    assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 1          # f-pc-1(pending);f-pc-3 不出题、不写
     assert f"  - [{D[17]}]({_link(D[17])})：离你标的范围 -5 根；译出的条件这天：（待填：过没过）；按字面读：" in block
 
     _finish(env)
     _start(env, name="r2.json")
     digest = _digest(env, name="r2.json")
     assert _unjudged_shown(_fb_all_parts(_section(digest, "issue"))["unjudged"]) == shown
+    assert _unjudged_shown(_fb_all_parts(_section(digest, "issue"))["unjudged"], pos=True) == shown_pos
     issue = _section(digest, "issue")
     assert (f"`matched`；范围里在买 0 天；你说过还算、还在买 1 天：{D[15]}；同一次形状上还没评 1 天：{D[17]}；"
             f"你说过不算、不计 1 天：{D[16]}（f-pc-2") in issue
-    assert f"范围里在买 1 天：{D[41]}；同一次形状上还没评 1 天：{D[50]}；你说过不算、不计 1 天：{D[45]}（f-pc-3" in issue
+    assert (f"范围里在买 1 天：{D[41]}；你说过不算、不计 1 天：{D[45]}；是你的正样本、按不算算 1 天：{D[50]}"
+            "（f-pc-3") in issue
+
+
+def test_pos_days_in_report_and_digest_status_and_conflicts(env):
+    """用户自己的正样本日:正样本取这一轮定格时的标注,新旧两版都按它判(同 verdicts 的口径),所以上一轮之后新放的
+    正样本不在 ① 里显示成「状态变了」;只剩正样本日的(和说过不算的)反馈记 unmatched、不算还没评;说过「还算」、
+    那天又是正样本日的,照旧朱红,报告(「无变化」的也出)与摘要列出请用户过目,注明这一版买不买;负样本不算。"""
+    _save(env,
+          _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
+          _fb("f-pc-2", "AAA", D[22], D[23], target="family", family_start=D[10], reference=_ref(D[10])),
+          _fb("f-pc-3", "AAA", D[24], D[25], target="family", family_start=D[10], reference=_ref(D[10])))
+    verdicts = {"f-pc-2": {"upheld": [D[15], D[30]]}, "f-pc-3": {"cleared": [D[16]]}}
+    env.write_mapping(session={"verdicts": verdicts})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16]]})}
+    _start(env)
+    _finish(env)
+    _save(env, _sample("s-pc-5", "AAA", D[15]), _sample("s-pc-6", "AAA", D[30]),     # 上一轮之后新放的正样本
+          _sample("s-pc-7", "AAA", D[16], judgment="neg"))                          # 负样本不算
+    _start(env, name="r2.json")                                                    # 不改 app
+
+    report = _report(env, name="r2.json")
+    assert "**无变化**" in report                    # 新放的正样本同时作用于新旧两版,不显示成状态变了
+    assert "现在 3 条反馈：朱红 1 条、还没评 1 条、基准 node 对不上 0 条、`unmatched` 1 条。" in report
+    parts = _fb_all_parts(report)
+    assert _unjudged_shown(parts["unjudged"]) == {"f-pc-1": [(D[16], -4)], "f-pc-2": [(D[16], -6)], "f-pc-3": []}
+    assert _unjudged_shown(parts["unjudged"], pos=True) == {"f-pc-1": [(D[15], -5)], "f-pc-2": [],
+                                                            "f-pc-3": [(D[15], -9)]}
+    label = f"- [AAA {D[22]}～{D[23]}]({_link(D[22])}) 「不该买」（f-pc-2）"
+    assert parts["conflict"] == [
+        f"{label}：[{D[15]}]({_link(D[15])}) 是你的正样本（s-pc-5）；这一版在买这天，按你说的「还算」算",
+        f"{label}：[{D[30]}]({_link(D[30])}) 是你的正样本（s-pc-6）；这一版不买这天"]
+
+    digest = _digest(env, name="r2.json")
+    issue = _section(digest, "issue")
+    assert "还在买 1 处、还没评 1 处、基准 node 对不上 0 处。" in issue
+    assert (f"`unmatched`；范围里在买 0 天；你说过不算、不计 1 天：{D[16]}；是你的正样本、按不算算 1 天：{D[15]}"
+            "（f-pc-3") in issue
+    assert "还算与正样本冲突的日子" in issue and issue.count("是你的正样本（s-pc-") == 4   # f-pc-1、f-pc-3 各一天 + 冲突两天
+
+
+_UNJUDGED_HEAD = ("还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错"
+                  "（每天三格：离你标的范围几根；这条译出的条件在你标的那几天挡没挡、这天过没过；按你原话的字面读，"
+                  "这天带不带着这个毛病）")
+
+
+def test_pos_half_sentence_and_conflicts_only_where_they_apply(env):
+    """「还没评的日子」段首:没列正样本日时和原来逐字一样,列了才多那半句。冲突段只列范围外的日子:说过还算、
+    落在反馈范围里的正样本日照旧算「范围里你的正样本」(摘要那一处写出),不在冲突段再列一次。"""
+    _save(env,
+          _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
+          _fb("f-pc-2", "AAA", D[15], D[15], target="range", reference=_ref(D[10])),     # 范围里就是 15
+          _fb("f-pc-3", "AAA", D[24], D[25], target="family", family_start=D[10], reference=_ref(D[10])))
+    env.write_mapping(session={"verdicts": {"f-pc-2": {"upheld": [D[15]]}, "f-pc-3": {"upheld": [D[15]]}}})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16]]})}
+    _start(env)
+    lines = _report(env).splitlines()
+    assert _UNJUDGED_HEAD + "：" in lines                                  # 没有正样本:逐字同原来
+    assert not any("还算与正样本冲突的日子" in l for l in lines)
+    _finish(env)
+
+    _save(env, _sample("s-pc-5", "AAA", D[15]))
+    _start(env, name="r2.json")
+    report = _report(env, name="r2.json")
+    assert _UNJUDGED_HEAD + "；正好是你正样本的那几天照列，按你的正样本算「不算」，不出题：" in report.splitlines()
+    parts = _fb_all_parts(report)
+    assert _unjudged_shown(parts["unjudged"], pos=True)["f-pc-1"] == [(D[15], -5)]
+    assert [re.search(r"（(f-[a-z]+-\d+)", l).group(1) for l in parts["conflict"]] == ["f-pc-3"]   # f-pc-2 在范围里,不列
+    issue = _section(_digest(env, name="r2.json"), "issue")
+    assert f"范围里你的正样本：{D[15]}（s-pc-5）（f-pc-2" in issue
+    conflict = issue.split("还算与正样本冲突的日子")[1]
+    assert "（f-pc-3）" in conflict and "（f-pc-2）" not in conflict
 
 
 @pytest.mark.parametrize("case", REF["cases"], ids=[c["name"] for c in REF["cases"]])
 def test_unjudged_days_follow_the_judge_on_reference_examples(case):
-    """判法例子文件逐例:逐天材料的日子 = feedback_check 的 unjudged(判法扩到哪种反馈,这里就跟到哪种)。"""
+    """判法例子文件逐例:逐天材料的日子 = feedback_check 的 unjudged 与正样本日一组(判法扩到哪种反馈,这里就跟到哪种)。"""
     res, win = _ref_run()
     buys = app_buys(res, win, REF["end_node"], reference=case["declared"])
     fb = {"id": "f-pc-1", **case["feedback"]}
-    want = match.feedback_check(fb, buys, case.get("verdict"))[1]["unjudged"]
-    assert [d for d, _ in revision._unjudged_days(fb, buys, case.get("verdict"))] == want
+    want = match.feedback_check(fb, buys, case.get("verdict"), pos_days=case.get("pos_days"))[1]
+    days, on_pos = revision._unjudged_days(fb, buys, case.get("verdict"), case.get("pos_days"))
+    assert [d for d, _ in days] == want["unjudged"] and [d for d, _ in on_pos] == want[match.POS_SAMPLE]
 
 
 def test_bars_from_range_counts_trading_days_with_sign():

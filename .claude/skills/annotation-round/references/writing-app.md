@@ -159,7 +159,7 @@
 
 ## 11. 能不能回来：invalidation 与 setback
 
-用户的定义、negative sample 的理由、反馈的 note，默认都是 setback（`path2/GLOSSARY.md`，grep 定位）：只挡它成立的那几天，同一次之后好转了照样买。invalidation（同上）只来自用户明说的「这样就算这次失败」（定义原话，或两轮之间他的原话），或账本里出局核对题中他选了 invalidation 的那一行（[ledger.md](ledger.md)）。所以 app 里每一处**回不来**的写法——对同一个已定型的形状（如同一段阶跃）往后的各天看，一旦不满足、之后各天就都不满足——落到哪里照 [checklist.md](checklist.md)「出局核对」那张表：对得上其中一条的列出来，对不上的改或问，另有几种不归核对。
+用户的定义、negative sample 的理由、反馈的 note，默认都是 setback（`path2/GLOSSARY.md`，grep 定位）：只挡它成立的那几天，同一次之后好转了照样买。invalidation（同上）只来自用户明说的「这样就算这次失败」（定义原话，或两轮之间他的原话），或账本里出局核对题中他选了 invalidation 的那一行（[ledger.md](ledger.md)）。所以 app 里每一处**回不来**的写法——对同一个已定型的形状（如同一段阶跃）往后的各天看，一旦不满足、之后各天就都不满足——落到哪里、怎么列进 `.plan.md` 的出局清单，照 [checklist.md](checklist.md)「出局核对」那张表：有用户的话撑着的列出来，没有的改或问，另有几种不归核对。
 
 回不来的写法有三类，逐条认：
 

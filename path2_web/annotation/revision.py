@@ -5,9 +5,11 @@
 一轮的顺序(照做,次序不能换)
 -----------------------------
 ① start_round(pattern, out_path):用**改之前**的 app 把要看的股票全跑一遍,连同上一轮的定格存进 round 文件;
-   它打印一段新快照的 YAML——**立刻**把它写进 `path2_apps/<app>/mapping.yaml` 会话段的 `snapshot`(只替换
-   snapshot,会话段的 conditions、tags、verdicts 原样保留;mapping 还没有会话段就整段加进去)。这一步就是「开头定格」:
-   此后用户再改的标注归下一轮。这个 pattern 还没有 app 时照常定格(不跑买点),快照等建好 app 和 mapping 再写。
+   它打印一段新快照的 YAML,要**立刻**写进 `path2_apps/<app>/mapping.yaml` 会话段的 `snapshot`(只替换
+   snapshot,会话段的 conditions、tags、verdicts 原样保留;mapping 还没有会话段就整段加进去)。会话不直接调它:
+   path2_web/annotation/ledger.py 的 freeze_round(skill 脚本 freeze.py)一条命令做完定格、存 mapping 原样、写快照、
+   核对。这一步就是「开头定格」:此后用户再改的标注归下一轮。这个 pattern 还没有 app 时照常定格(不跑买点),
+   快照等建好 app 和 mapping 再写(ledger.write_round_snapshot)。
 ② round_digest(pattern, round_path):这一轮要看的东西一次读齐(定义、mapping、账本、上一轮以来的变化、
    按 issue 分组的反馈、全部样本),返回给会话读的 Markdown。状态用 round 文件里改之前的买点算。
 ③ 改 app(或调参)。
@@ -57,8 +59,9 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
   记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不输出、不拿来分类。
 - issue:带同一个 issue 值的几处反馈是一个 issue,不带的各自一个(用反馈编号当名字)。
 - 判法全部复用 path2_web/annotation/match.py:反馈状态与按天拆开的买点日 feedback_check(按 mapping 会话段的逐天
-  判断 verdicts 判;它不随版本变,新旧两版都按现在这份判;「还没评」的日子、摘要里各处的四组日子都取它拆出的,
-  不另算)、朱红 is_red、样本 match 用 sample_match(按 K 线根数算距离);样本级的改动用
+  判断 verdicts 判;它不随版本变,新旧两版都按现在这份判。用户自己的正样本日同一个口径:取这一轮定格时的标注
+  (新标注)里这个 pattern 的正样本,新旧两版都按这一份判,上一轮的样本不另算;这件事不写账本,样本删掉或挪走,
+  下一份报告自然不再算。「还没评」的日子、按正样本算「不算」的日子、摘要里各处的五组日子都取它拆出的,不另算)、朱红 is_red、样本 match 用 sample_match(按 K 线根数算距离);样本级的改动用
   path2_web/annotation/changes.py 的 pattern_changes 取(与 GET /annotations/changes 同一个函数)。
 - 基准 node:跑 app 时把 mapping 声明的基准 node(reference)交给 app_buys,每只股票的买点连同每个 hit 的基准
   event 起止、全部基准 event 的起止存进 round 文件,存了基准 event 起止的反馈(整族一定有)按它判。mapping 没写
@@ -76,10 +79,14 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
    上一轮没有、这一轮新标的那处也算;这一轮删掉的反馈不属于任何 issue,只在逐条那一段出现。每条现在是 lost
    (报告里写「基准 node 对不上」)的留一行待会话交代「改好了 / 认法变了」(认法变了、同一次形状挪了位置还在买的,
    会话不替用户判毛病还在不在,照「还没评的日子」的格式写出那几天,交用户逐天定)。
-   随后「还没评的日子」(决策票 17 结论 3):有「还没评」日子的每条反馈(按 feedback_check 拆出的 unjudged 挑,
-   不按状态挑:范围里还在买、同一次形状上又有没评的日子的也列),写这条译出、在 app 里的条件(账本 conditions 里
-   from 含它编号、开头词表示条件在 app 里的行)、点没点在基准 node 上,再逐天三格:离用户标的范围几根(代码算,范围后为正、范围前为负)、译出的
-   条件在标的那几天挡没挡与在这天过没过、按原话字面读这天带不带着毛病——后两格留「待填」由会话填。最后
+   随后「还没评的日子」(决策票 17 结论 3):有「还没评」日子、或有按正样本算「不算」的日子的每条反馈(按
+   feedback_check 拆出的 unjudged 与 POS_SAMPLE 两组挑,不按状态挑:范围里还在买、同一次形状上又有没评的日子的
+   也列),写这条译出、在 app 里的条件(账本 conditions 里 from 含它编号、开头词表示条件在 app 里的行)、点没点在
+   基准 node 上,再逐天三格:离用户标的范围几根(代码算,范围后为正、范围前为负)、译出的
+   条件在标的那几天挡没挡与在这天过没过、按原话字面读这天带不带着毛病——后两格留「待填」由会话填;正样本日照列、
+   写明按他的正样本算「不算」,不出题(段首说明这件事的半句只在确实列了正样本日时才有)。随后「还算与正样本冲突的
+   日子」:用户对一条反馈说过「还算」、那天在反馈范围外、又是他在这只股票上的正样本日的,逐天列出请他过目(以他
+   明说的「还算」为准,注明这一版买不买;范围里的照旧作为「范围里有正样本」出题,不在这里列)。最后
    「改写过的反馈」:带着逐天判断、上一轮之后 note、点出的 node 或 issue 改过的,列出记过的日子请用户核对
    (判断照旧保留,不作废重问)。这两段在「无变化」的报告里同样出;
 ② 反馈范围里砍掉的买点日:只给个数;
@@ -115,13 +122,18 @@ import yaml
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import match
 from path2_web.annotation.changes import pattern_changes
+from path2_web.annotation.ledger import IN_APP_HEADS
 from path2_web.annotation.store import read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
 from path2_web.config import DEFAULT_CONFIG, load_config
 from path2_web.data import TRAIN_END
 
-ROUND_FORMAT = "path2_web.revision_round/1"   # round 文件的格式标记
+# round 文件的格式标记:定格写的是 ROUND_FORMAT,读的时候 ROUND_FORMATS 里的都认。两版内容一样;第 2 版只表示这一轮
+# 是由知道「还没评」、改版报告固定补写几节、各项检查由脚本做的流程定格的——升级计数据此认这一轮的改版报告是新格式
+# (path2_web/annotation/round_checks.py「升级计数的口径」),第 1 版的报告一律按旧格式数。
+ROUND_FORMAT = "path2_web.revision_round/2"
+ROUND_FORMATS = ("path2_web.revision_round/1", ROUND_FORMAT)
 FIRST_DAY = "1900-01-01"   # 全历史区间的起点(同前端 stores/appLink.ts 调单股预览)
 LABEL_HORIZON = 20         # 同上
 FOLD_LIMIT = 12            # ③④ 合起来细看几族
@@ -129,10 +141,10 @@ NOTE_CHARS = 30            # 报告里反馈理由最多显示几个字
 
 # 逐天判断的两个键在报告里的说法
 _VERDICT_WORDS = ((mapping_mod.VERDICT_UPHELD, "还算"), (mapping_mod.VERDICT_CLEARED, "不算"))
-# 会话账本 conditions 里「条件在 app 里」的三个开头词(annotation-round 的 references/ledger.md 那张表;六个开头词只是
-# 记法的约定,后端不校验)。逐天材料只把这几种行算作「这条反馈译出的条件」:其余的(用户说不加、量过不值得、
-# 两轮之间定下还没实施的、只为放用户原话记的)不在 app 里,谈不上那天挡没挡。
-_IN_APP_HEADS = ("from_definition", "unmeasured", "for_tuning")
+# 会话账本 conditions 里「条件在 app 里」的那组开头词(九个开头词与这一组都在 path2_web/annotation/ledger.py,
+# 由会话账本的写入模块校验,后端不校验)。逐天材料只把这几种行算作「这条反馈译出的条件」:其余的(用户说不加、
+# 量过不值得、两轮之间定下还没实施的、只记了用户的话的)不在 app 里,谈不上那天挡没挡。
+_IN_APP_HEADS = IN_APP_HEADS
 # 反馈改写了哪一样(带着逐天判断的,改了要请用户核对):(说法, 取值)
 _REWRITE_PARTS = (("理由", lambda f: f.get("note")), ("点出的 node", lambda f: sorted(f.get("nodes") or [])),
                   ("issue", lambda f: f.get("issue")))
@@ -187,7 +199,7 @@ def _unfinished_rounds(folder: Path, pattern: str) -> list[str]:
             rnd = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
-        if isinstance(rnd, dict) and rnd.get("format") == ROUND_FORMAT and rnd.get("pattern") == pattern \
+        if isinstance(rnd, dict) and rnd.get("format") in ROUND_FORMATS and rnd.get("pattern") == pattern \
                 and not f.with_name(f.stem + ".report.md").exists():
             out.append(f.name)
     return out
@@ -373,6 +385,7 @@ class _Ctx:
     conds: list                # mapping 会话段的 conditions(找一条反馈译出的条件)
     reference: str             # mapping 声明的基准 node
     ann_changes: dict = field(default_factory=dict)   # {样本编号: 会改变 match 的样本级改动}
+    pos: dict = field(default_factory=dict)   # 新标注里的正样本日 {股票: {样本日: 样本编号}}(_pos_samples;新旧两版都按它判)
 
     def link(self, symbol: str, date: str) -> str:
         return _link(self.link_base, self.pattern, symbol, date)
@@ -409,13 +422,13 @@ def _fb_content(fb: Mapping) -> str:
         (f"「{_short(fb['note'])}」" if fb.get("note") else "")
 
 
-def _fb_status(fb: Optional[Mapping], buys: Mapping, verdicts: Mapping) -> str:
-    """反馈在一组买点下的状态(按会话段的逐天判断 verdicts 判,见 match.feedback_check);没有这条 → 'absent';
-    这只股票读不到行情 → 'na'。"""
+def _fb_status(fb: Optional[Mapping], buys: Mapping, verdicts: Mapping, pos: Mapping) -> str:
+    """反馈在一组买点下的状态(按会话段的逐天判断 verdicts、用户的正样本日 pos 判,见 match.feedback_check);
+    没有这条 → 'absent';这只股票读不到行情 → 'na'。pos 是 _pos_samples 的结果。"""
     if fb is None:
         return "absent"
     b = buys.get(fb["symbol"])
-    return "na" if b is None else match.feedback_status(fb, b, verdicts.get(fb["id"]))
+    return "na" if b is None else match.feedback_status(fb, b, verdicts.get(fb["id"]), pos_days=pos.get(fb["symbol"]))
 
 
 def _status_text(s: str) -> str:
@@ -444,13 +457,19 @@ def _bars_from_range(day: str, start: str, end: str, dates) -> int:
     return 0
 
 
-def _unjudged_days(fb: Mapping, buys: AppBuys, verdict: Optional[Mapping]) -> list[tuple[str, int]]:
-    """一条反馈「还没评」的日子(同一次形状上、用户没标的日子还在买、他还没逐天判过),各带离范围几根。
+def _unjudged_days(fb: Mapping, buys: AppBuys, verdict: Optional[Mapping],
+                   pos_days=None) -> tuple[list[tuple[str, int]], list[tuple[str, int]]]:
+    """一条反馈同一次形状上、用户没标的日子还在买、他还没逐天判过的日子,拆成两份、各带离范围几根:
+    (还没评、要出逐天题的, 正好是他正样本日、按「不算」算的)。
 
-    日子只取判法 match.feedback_check 拆出的 unjudged(判法只有那一份;它扩到哪种反馈,这里就跟到哪种),
-    按日期升序;距离见 _bars_from_range。verdict 是 mapping 会话段 verdicts 里这条反馈的那一项(没有传 None)。"""
-    days = match.feedback_check(fb, buys, verdict)[1]["unjudged"]
-    return [(d, _bars_from_range(d, fb["start"], fb["end"], buys.dates)) for d in days]
+    日子只取判法 match.feedback_check 拆出的 unjudged 与 POS_SAMPLE 两组(判法只有那一份;它扩到哪种反馈,这里
+    就跟到哪种),各按日期升序;距离见 _bars_from_range。verdict 是 mapping 会话段 verdicts 里这条反馈的那一项
+    (没有传 None);pos_days 是这只股票上这个 pattern 的正样本日(没有传 None)。"""
+    days = match.feedback_check(fb, buys, verdict, pos_days=pos_days)[1]
+
+    def with_bars(ds):
+        return [(d, _bars_from_range(d, fb["start"], fb["end"], buys.dates)) for d in ds]
+    return with_bars(days["unjudged"]), with_bars(days[match.POS_SAMPLE])
 
 
 def _conds_from(conds: list, ids) -> list:
@@ -471,29 +490,36 @@ def _said(verdict: Optional[Mapping]) -> str:
     return "；".join(f"{text} {'、'.join(v[key])}" for key, text in _VERDICT_WORDS if v.get(key))
 
 
-def _pos_days(samples: Mapping) -> dict:
-    """{(股票, 日期): 样本编号}:这个 pattern 的正样本落在哪只股票哪一天(同一天几张取编号最小的)。"""
+def _pos_samples(samples: Mapping) -> dict:
+    """{股票: {样本日: 样本编号}}:这个 pattern 的正样本落在哪只股票哪一天(同一天几张取编号最小的)。某只股票下
+    的样本日就是交给判法的正样本日(只取当天);编号只给报告写「这天是你的正样本（编号）」用。"""
     out: dict = {}
     for sid in sorted(samples):
         s = samples[sid]
         if s.get("judgment") == "pos":
-            out.setdefault((s["symbol"], s["date"]), sid)
+            out.setdefault(s["symbol"], {}).setdefault(s["date"], sid)
     return out
 
 
 def _unjudged_block(link, fb: Mapping, buys: AppBuys, verdict: Optional[Mapping], conds: list,
-                    reference: Optional[str], pos_days: Optional[Mapping] = None) -> list[str]:
-    """一条反馈的逐天材料(决策票 17 结论 3):一行这条反馈;一行它译出、在 app 里的条件(账本 conditions 里 from 含它编号、
-    开头词是 _IN_APP_HEADS 之一的行的 where;没有就写没有);点出的 node 含基准 node 时一行写明;再逐天一行三格——离你标的范围几根(代码算)、译出的
-    条件这天过没过(有条件时)、按原话字面读这天带不带着毛病,后两格与「在你标的那几天挡没挡」留「待填」给会话
-    (本模块不求 where 的值,也不读 note 的意思)。没有「还没评」的日子 → 空。link(股票, 日期) 给落在 compare
-    的链接。不放「上一版买不买这天」一类的列:旧版买不买和这天带不带着用户说的毛病无关。
-    pos_days(_pos_days 的结果)里有的日子是用户自己的正样本日:那一行不留待填,写明按他的正样本算「不算」、
-    由会话记进账本(只认样本日当天)。"""
-    days = _unjudged_days(fb, buys, verdict)
+                    reference: Optional[str], pos: Optional[Mapping] = None) -> tuple[list[str], bool]:
+    """一条反馈的逐天材料(决策票 17 结论 3):一行这条反馈;有「还没评」的日子时,一行它译出、在 app 里的条件(账本
+    conditions 里 from 含它编号、开头词是 _IN_APP_HEADS 之一的行的 where;没有就写没有)、点出的 node 含基准 node 时
+    一行写明;再逐天一行——还没评的日子三格:离你标的范围几根(代码算)、译出的条件这天过没过(有条件时)、按原话
+    字面读这天带不带着毛病,后两格与「在你标的那几天挡没挡」留「待填」给会话(本模块不求 where 的值,也不读 note
+    的意思);判法按用户正样本算「不算」的日子(feedback_check 的 POS_SAMPLE 组)照列、不留待填,写明是他的正样本、
+    不出题(不写账本,样本删掉或挪走就回到还没评)。两种日子都没有 → 空。link(股票, 日期) 给落在 compare 的链接;
+    pos 是这只股票上的正样本日 {样本日: 样本编号}(_pos_samples 里这只股票那一项,没有传 None)。
+    返回 (行, 列没列正样本日)。不放「上一版买不买这天」一类的列:旧版买不买和这天带不带着用户说的毛病无关。"""
+    pos = pos or {}
+    days, on_pos = _unjudged_days(fb, buys, verdict, pos)
+    if not (days or on_pos):
+        return [], False
+    lines = [f"- {_fb_label(link, fb)}：还没评 {len(days)} 天"
+             + (f"，另有 {len(on_pos)} 天是你的正样本、按「不算」算" if on_pos else "")]
     if not days:
-        return []
-    lines = [f"- {_fb_label(link, fb)}：还没评 {len(days)} 天"]
+        return lines + [f"  - [{d}]({link(fb['symbol'], d)})：离你标的范围 {n:+d} 根；"
+                        f"这天是你的正样本（{pos[d]}）：按你的正样本算「不算」，不出题" for d, n in on_pos], True
     mine = [c for c in _conds_from(conds, [fb["id"]]) if _in_app(c)]
     if mine:
         wheres = "、".join(f"`{c['where']}`" for c in mine)
@@ -507,32 +533,55 @@ def _unjudged_block(link, fb: Mapping, buys: AppBuys, verdict: Optional[Mapping]
     literal = (f"（待填：这天带不带着这个毛病；{quote}；说的是形状本身、没明说这样就算这次失败的，单凭原文读不出往后的日子，"
                "不写「同一次形状上哪天都带着」）" if shape
                else f"（待填：这天带不带着这个毛病；{quote}）")
-    pos_days = pos_days or {}
-    for d, n in days:
+    for d, n, is_pos in sorted([(d, n, False) for d, n in days] + [(d, n, True) for d, n in on_pos]):
         head = f"  - [{d}]({link(fb['symbol'], d)})：离你标的范围 {n:+d} 根；"
-        sid = pos_days.get((fb["symbol"], d))
-        if sid is not None:
-            lines.append(f"{head}这天是你的正样本（{sid}）：按你的正样本算「不算」，不再问你")
+        if is_pos:
+            lines.append(f"{head}这天是你的正样本（{pos[d]}）：按你的正样本算「不算」，不出题")
             continue
         cond_cell = "译出的条件这天：（待填：过没过）；" if mine else ""
         lines.append(f"{head}{cond_cell}按字面读：{literal}")
-    return lines
+    return lines, bool(on_pos)
 
 
 def _unjudged_section(link, fbs: Mapping, buys: Mapping, verdicts: Mapping, conds: list,
-                      reference: Optional[str], order, samples: Optional[Mapping] = None) -> list[str]:
-    """「还没评的日子」一段:fbs 里有「还没评」日子的每条反馈一块(_unjudged_block),按 order 给的先后;
-    都没有 → 空。buys 是 {股票: AppBuys}(读不到行情的股票跳过);samples 是这个 pattern 的样本(标出正样本日用)。"""
-    blocks, pos = [], _pos_days(samples or {})
+                      reference: Optional[str], order, pos: Optional[Mapping] = None) -> list[str]:
+    """「还没评的日子」一段:fbs 里有「还没评」日子、或有按正样本算「不算」的日子的每条反馈一块(_unjudged_block),
+    按 order 给的先后;都没有 → 空。buys 是 {股票: AppBuys}(读不到行情的股票跳过);pos 是这个 pattern 的正样本日
+    (_pos_samples 的结果,交给判法,也标出样本编号)。段首说明正样本日的那半句,只在确实列了正样本日时才有。"""
+    blocks, any_pos, pos = [], False, pos or {}
     for fid in order:
         b = buys.get(fbs[fid]["symbol"])
         if b is not None:
-            blocks += _unjudged_block(link, fbs[fid], b, verdicts.get(fid), conds, reference, pos)
+            lines, has_pos = _unjudged_block(link, fbs[fid], b, verdicts.get(fid), conds, reference,
+                                             pos.get(fbs[fid]["symbol"]))
+            blocks, any_pos = blocks + lines, any_pos or has_pos
     if not blocks:
         return []
+    tail = "；正好是你正样本的那几天照列，按你的正样本算「不算」，不出题：" if any_pos else "："
     return ["还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错"
             "（每天三格：离你标的范围几根；这条译出的条件在你标的那几天挡没挡、这天过没过；按你原话的字面读，"
-            "这天带不带着这个毛病）：", *blocks, ""]
+            "这天带不带着这个毛病）" + tail, *blocks, ""]
+
+
+def _conflict_section(link, fbs: Mapping, buys: Mapping, verdicts: Mapping, order, pos: Mapping) -> list[str]:
+    """「还算与正样本冲突的日子」一段:用户对一条反馈说过「还算」(verdicts 的 upheld)、那天在反馈范围外、又是他在
+    这只股票上的正样本日(pos,_pos_samples 的结果)的,每天一行请他过目;以他明说的「还算」为准,判法照旧计还算
+    (不论这一版买不买这天都列:两句话本身就对不上)。范围里的正样本日不列:那种照旧作为「范围里有正样本」出题。
+    每行注明这一版买不买这天(buys 是 {股票: AppBuys},读不到行情的写读不到)。按 order 给的先后;都没有 → 空。"""
+    rows = []
+    for fid in order:
+        fb = fbs[fid]
+        mine = pos.get(fb["symbol"]) or {}
+        upheld = set((verdicts.get(fid) or {}).get(mapping_mod.VERDICT_UPHELD) or ())
+        b = buys.get(fb["symbol"])
+        for d in sorted(x for x in upheld & set(mine) if not fb["start"] <= x <= fb["end"]):
+            now = ("读不到行情" if b is None else
+                   "这一版在买这天，按你说的「还算」算" if d in b.buy_days else "这一版不买这天")
+            rows.append(f"- {_fb_label(link, fb)}：[{d}]({link(fb['symbol'], d)}) 是你的正样本（{mine[d]}）；{now}")
+    if not rows:
+        return []
+    return ["还算与正样本冲突的日子：你对这条反馈说过这天「还算」，这天又是你的正样本；以你说的「还算」为准，"
+            "两句里哪句不对请告诉我：", *rows, ""]
 
 
 def _rewritten_lines(ctx: _Ctx) -> list[str]:
@@ -550,10 +599,11 @@ def _rewritten_lines(ctx: _Ctx) -> list[str]:
 
 
 def _verdict_lines(ctx: _Ctx) -> list[str]:
-    """① 末尾的两段:还没评的日子(按现在的买点)、改写过的反馈。"""
+    """① 末尾的三段:还没评的日子(按现在的买点)、还算与正样本冲突的日子、改写过的反馈。"""
     order = sorted(ctx.f_new, key=lambda i: _fb_order(ctx, i))
     return (_unjudged_section(ctx.link, ctx.f_new, ctx.new_buys, ctx.verdicts, ctx.conds, ctx.reference, order,
-                              ctx.s_new)
+                              ctx.pos)
+            + _conflict_section(ctx.link, ctx.f_new, ctx.new_buys, ctx.verdicts, order, ctx.pos)
             + _rewritten_lines(ctx))
 
 
@@ -607,12 +657,12 @@ def _section_feedback(ctx: _Ctx) -> tuple[list[str], bool, dict]:
     """① 反馈的状态。返回 (行, 有没有变化, {反馈编号: 现在的状态})。"""
     lines = ["## ① 反馈的状态", ""]
     ids = sorted(ctx.f_old.keys() | ctx.f_new.keys(), key=lambda i: _fb_order(ctx, i))
-    now = {fid: _fb_status(ctx.f_new[fid], ctx.new_buys, ctx.verdicts) for fid in ids if fid in ctx.f_new}
+    now = {fid: _fb_status(ctx.f_new[fid], ctx.new_buys, ctx.verdicts, ctx.pos) for fid in ids if fid in ctx.f_new}
     if not ids:
         return lines + ["这个 pattern 还没有反馈。", ""], False, now
     changed, changed_ids = [], set()
     for fid in ids:
-        old = _fb_status(ctx.f_old.get(fid), ctx.old_buys, ctx.verdicts)
+        old = _fb_status(ctx.f_old.get(fid), ctx.old_buys, ctx.verdicts, ctx.pos)
         new = now.get(fid, "absent")
         if old != new:
             fb = ctx.f_new.get(fid) or ctx.f_old[fid]
@@ -830,7 +880,7 @@ def _section_removed(ctx: _Ctx) -> tuple[list[str], bool]:
 def _read_round(pattern: str, round_path) -> dict:
     """读 start_round 写的 round 文件;不是它写的、或是别的 pattern 的 → ValueError。"""
     rnd = json.loads(Path(round_path).read_text(encoding="utf-8"))
-    if rnd.get("format") != ROUND_FORMAT:
+    if rnd.get("format") not in ROUND_FORMATS:
         raise ValueError(f"不是 start_round 写的 round 文件: {round_path}")
     if rnd["pattern"] != pattern:
         raise ValueError(f"round 文件是 pattern {rnd['pattern']!r} 的,不是 {pattern!r}")
@@ -942,7 +992,7 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
                f_new={i: f for i, f in f_new.items() if f["source"] == "picked"},
                state_new=state_new, tags=dict(session.get("tags") or {}),
                verdicts=dict(session.get("verdicts") or {}), conds=list(session.get("conditions") or []),
-               reference=m["reference"], ann_changes=changes)
+               reference=m["reference"], ann_changes=changes, pos=_pos_samples(s_new))
 
     fb_lines, fb_changed, now = _section_feedback(ctx)
     day_lines, days_changed = _section_days(ctx)
@@ -1103,22 +1153,25 @@ def _target_text(fb: Mapping) -> str:
     return f"`{fb['target']}`" + (f"（{'，'.join(parts)}）" if parts else "")
 
 
-# 摘要里一处反馈按天拆开的买点日(match.feedback_check 的四组;in_range 一组总是写,其余有日子才写)
+# 摘要里一处反馈按天拆开的买点日(match.feedback_check 的五组;in_range 一组总是写,其余有日子才写)
 _DAY_GROUPS = (("in_range", "范围里在买"), ("upheld", "你说过还算、还在买"),
-               ("unjudged", "同一次形状上还没评"), ("cleared", "你说过不算、不计"))
+               ("unjudged", "同一次形状上还没评"), ("cleared", "你说过不算、不计"),
+               (match.POS_SAMPLE, "是你的正样本、按不算算"))
 
 
 def _digest_place(fb: Mapping, link: str, status: str, tag: Optional[str], buys: Optional["AppBuys"],
-                  verdict: Optional[Mapping], pos_samples: list, since: Optional[str]) -> str:
+                  verdict: Optional[Mapping], pos_days, pos_samples: list, since: Optional[str]) -> str:
     """issue 里的一处:链接、target、状态、标签、按天拆开的买点日、范围里用户的正样本、编号与相对上一轮的变化。
-    存了基准 event 起止的(整族都存,一天、一段的看写入时带没带)另写起止,整族另写起点。买点日照判法 match.feedback_check 拆成四组(按这条反馈的逐天判断 verdict):
-    范围里在买的(总是写,用户说过不算的不在里面)、说过还算的、同一次形状上还没评的、说过不算的,不另算。"""
+    存了基准 event 起止的(整族都存,一天、一段的看写入时带没带)另写起止,整族另写起点。买点日照判法
+    match.feedback_check 拆成五组(按这条反馈的逐天判断 verdict、这只股票上用户的正样本日 pos_days):
+    范围里在买的(总是写,用户说过不算的不在里面)、说过还算的、同一次形状上还没评的、说过不算的、
+    同一次形状上正好是正样本日的(按不算算),不另算。"""
     target = _target_text(fb)
     parts = [f"[{fb['symbol']} {_span(fb['start'], fb['end'])}]({link}) {target} {status}"]
     if tag is not None:
         parts[0] += f"，标签 `{tag}`" + ("（挂了它不算朱红）" if tag == mapping_mod.TAG_REDEFINED else "")
     if buys is not None:
-        days = match.feedback_check(fb, buys, verdict)[1]
+        days = match.feedback_check(fb, buys, verdict, pos_days=pos_days)[1]
         for key, text in _DAY_GROUPS:
             if days[key] or key == "in_range":
                 parts.append(f"{text} {len(days[key])} 天" + (f"：{'、'.join(days[key])}" if days[key] else ""))
@@ -1131,16 +1184,18 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
                    has_app: bool, m: Optional[Mapping]) -> list[str]:
     """「issue」一节:picked 的反馈按 issue 分组(_issue_groups),每组的 nodes、note 全文、账本里指着它的条件、
     各处的状态与按天拆开的买点日。有处还在买的组在前,有还没评或 lost 的其次。answer、dag 不输出。末尾是
-    「还没评的日子」(和改版报告同一种写法,按改之前的买点):出题问用户逐天判断时照它写题目正文。"""
+    「还没评的日子」与「还算与正样本冲突的日子」(和改版报告同一种写法,按改之前的买点):出题问用户逐天判断时
+    照它写题目正文;正样本日不出题。正样本日取这一轮定格时的标注里的正样本。"""
     lines = ["## issue", ""]
     if not picked:
         return lines + ["这个 pattern 还没有反馈。", ""]
     session = (m["session"] or {}) if m is not None else {}
     tags, conds = session.get("tags") or {}, session.get("conditions") or []
     verdicts = session.get("verdicts") or {}
+    pos_map = _pos_samples(samples)
 
     def status_of(fb: Mapping) -> str:
-        return _fb_status(fb, buys, verdicts) if has_app else "na"
+        return _fb_status(fb, buys, verdicts, pos_map) if has_app else "na"
 
     def status_text(s: str) -> str:
         return ("读不到行情" if has_app else "没比") if s == "na" else f"`{s}`"
@@ -1178,12 +1233,13 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
                     since = "内容改过" + ("，以前的逐天判断照旧保留" if _said(verdicts.get(fid)) else "")
             lines.append(_digest_place(fb, ctx_link(fb["symbol"], fb["start"]), status_text(now[fid]),
                                        tags.get(fid), buys.get(fb["symbol"]) if has_app else None,
-                                       verdicts.get(fid), pos, since))
+                                       verdicts.get(fid), pos_map.get(fb["symbol"]), pos, since))
         lines.append("")
     if has_app:
         order = [fid for _, ids in groups for fid in ids]
         lines += _unjudged_section(ctx_link, picked, buys, verdicts, conds, m["reference"] if m else None, order,
-                                   samples)
+                                   pos_map)
+        lines += _conflict_section(ctx_link, picked, buys, verdicts, order, pos_map)
     return lines
 
 
@@ -1224,8 +1280,42 @@ def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mappin
     return lines + [""]
 
 
+def _digest_legacy(pattern: str, round_path) -> list[str]:
+    """「遗留题」一节:这一轮之前最近一份改版报告「下一轮要问你的」,逐条编号(round_checks.legacy_questions;清单里
+    写 legacy:<号>)。"""
+    from path2_web.annotation import round_checks as rc     # 函数内导入:round_checks 导入本模块
+    lines = ["## 遗留题", ""]
+    try:
+        prev = rc.previous_report(round_path, pattern)
+        text = prev.read_text(encoding="utf-8") if prev is not None else None
+    except (rc.CheckError, OSError) as e:
+        return lines + [f"算不出：{e}", ""]
+    if prev is None:
+        return lines + ["没有上一份改版报告。", ""]
+    qs = rc.legacy_questions(text)
+    if qs is None:
+        return lines + [f"上一份报告（{prev.name}）里没有「下一轮要问你的」。", ""]
+    if not qs:
+        return lines + [f"上一份报告（{prev.name}）「下一轮要问你的」写的是没有。", ""]
+    return lines + [f"上一份报告（{prev.name}）「下一轮要问你的」共 {len(qs)} 条（清单里写 legacy:<号>；还成立的进第二段，"
+                    "不成立的写明撤掉的理由）：", *[f"{k}. {q}" for k, q in enumerate(qs, 1)], ""]
+
+
+def _digest_escalation(pattern: str, round_path, cfg: dict, m: Optional[Mapping]) -> list[str]:
+    """「升级」一节:最近两份改版报告都没走到改好了的 issue,逐个列出没改好的处和原因,以及用户答过升级题而这次不升级
+    的(round_checks.escalations;豁免读 mapping 现在的会话段)。"""
+    from path2_web.annotation import round_checks as rc
+    lines = ["## 升级", ""]
+    session = (m["session"] or {}) if m is not None and m["session_problem"] is None else {}
+    try:
+        count = rc.escalations(pattern, round_path, cfg=cfg, session=session)
+    except rc.CheckError as e:
+        return lines + [f"算不出：{e}", ""]
+    return lines + rc.escalation_lines(count) + [""]
+
+
 def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
-                 cfg: Optional[dict] = None, registry=None) -> str:
+                 cfg: Optional[dict] = None, registry=None, mapping_file=None) -> str:
     """这一轮的输入摘要:会话动手之前要看的东西,一次读齐,返回 Markdown(给会话读,不直接给用户)。
 
     固定在 start_round 之后、改 app 之前调。参数同 revision_report:pattern 须与 round 文件一致;round_path 是
@@ -1241,11 +1331,15 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     - mapping:app 名、notes、mapping 自身的问题、会话段的问题;
     - 账本:会话段现有的 conditions、tags;
     - 上一轮以来的变化:pattern_changes(上一轮定格的状态 → 这一轮定格的状态),没有上一轮时注明;
+    - 遗留题:这一轮之前最近一份改版报告「下一轮要问你的」,逐条编号(round_checks.legacy_questions);
+    - 升级:最近两份改版报告都没走到改好了的 issue,逐个列出没改好的处和原因,用户答过升级题而这次不升级的另列
+      (round_checks.escalations,口径见它的模块说明;豁免句读 mapping 现在的会话段);
     - issue:来源是 picked 的反馈按 issue 分组(带同一个 issue 值的为一组,不带的各自一组、用反馈编号当名字)。
       每组:nodes、note 全文、账本里 from 含它任一处编号的条件;各处:链接、target、状态、会话标签、按天拆开的
-      买点日(判法 feedback_check 的四组:范围里在买、说过还算、同一次形状上还没评、说过不算)、范围里用户自己的
-      正样本、编号、相对上一轮是新标的还是内容(note、点出的 node、issue)改过。有处还在买的组在前,有还没评或
-      lost 的其次。末尾「还没评的日子」与改版报告同一种写法(逐天材料,两格待填);
+      买点日(判法 feedback_check 的五组:范围里在买、说过还算、同一次形状上还没评、说过不算、同一次形状上是
+      用户正样本日的)、范围里用户自己的正样本、编号、相对上一轮是新标的还是内容(note、点出的 node、issue)改过。
+      有处还在买的组在前,有还没评或 lost 的其次。末尾「还没评的日子」(逐天材料,两格待填;正样本日照列、不出题)
+      与「还算与正样本冲突的日子」,和改版报告同一种写法;
     - 样本:这个 pattern 的全部样本,和 app 相反的(正样本没买到、负样本买了)排前;每张:结论(一致 / 相反 /
       没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note);
     - 没比的:读不到行情的股票。
@@ -1254,6 +1348,9 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     round 文件是在还没有 app 时定格的(app_id 为 None):照出定义、变化、样本,状态与结论都写「没比」(建好 app
     之后各样本的结论看 revision_report 的第一版报告);这时若已经建好了 mapping,mapping 与账本两节照它现在的
     样子出。不写 mapping、不写标注。
+
+    mapping_file:给了就读这份 mapping 文件(同一个 app 换一份 mapping,如在副本上试跑),mapping、账本两节和升级
+    的豁免句都照它;app 仍由注册表里写这个 pattern 的那份 mapping 找(找不到 → ValueError)。
     """
     cfg = load_config() if cfg is None else cfg
     registry = _registry() if registry is None else registry
@@ -1261,6 +1358,12 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     link_base = _link_base(cfg, link_base)
     found = _find_mapping(pattern, registry)
     m = found[0] if found is not None else None
+    if mapping_file is not None:
+        if found is None:
+            raise ValueError(f"没有哪个已注册 app 的 mapping.yaml 写了 pattern {pattern!r}:读不了 {mapping_file}")
+        m = mapping_mod._read_one(m["app"], found[1], path=Path(mapping_file))
+        if m is None:
+            raise ValueError(f"mapping 文件不存在: {mapping_file}")
     prev, snap = rnd["prev"], rnd["snapshot"]
     has_app = rnd["app_id"] is not None
 
@@ -1309,5 +1412,6 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
         tail.append("没有读不到行情的股票。")
     return "\n".join(head + _digest_definitions(state, pattern, samples, boxes, m) + _digest_mapping(m)
                      + _digest_changes(state_prev, state, pattern)
+                     + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)
                      + _digest_issues(link, picked, f_prev, samples, buys, has_app, m)
                      + _digest_samples(link, samples, boxes, features, buys, has_app) + tail)

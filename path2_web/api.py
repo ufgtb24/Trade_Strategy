@@ -874,7 +874,8 @@ def build_router(*, registry, config_path, get_config, set_config,
         当前 app = 写了这个 pattern、没有问题的那个 mapping 的 app;找不到(没有、几个 app 都写了、mapping 有问题,
         含没写基准 node reference、或它指向不存在的 node)→ {app: null, app_ver: null, items: [], reason: 原因}。
         整族反馈按 mapping 声明的基准 node 判(交给 app_buys 取基准 event),用户的逐天判断取 mapping 会话段的
-        verdicts(会话段写坏了当没有),判法见 match.feedback_check。
+        verdicts(会话段写坏了当没有),用户自己的正样本日取同一份现读的标注里这个 pattern 在这只股票上的正样本
+        (judgment 为 pos)的样本日(只取当天;样本删掉或挪走,下次请求就不再算),判法见 match.feedback_check。
         返回 {app, app_ver, items: [{id, status, tag, red, reason, days}], reason: null}:
         - status:页面上显示的状态 'matched' / 'unjudged' / 'unmatched'(path2_web/annotation/match.py 的
           feedback_check 经 shown_status:基准 node 对不上的 lost 并进 unmatched);这只股票读不到行情(没有这只股票、
@@ -882,8 +883,9 @@ def build_router(*, registry, config_path, get_config, set_config,
         - tag:页面上要挂的原因标签(match.shown_tag):mapping 会话段 tags 里这条的标签,只在 app 还在买、或
           基准 node 对不上而会话挂了标签(认法变了、毛病还在)时给,其余为 null(会话段写坏了也当没有);
         - red:画不画朱红(match.is_red,只在这里判一次,前端照着画、照着排);
-        - days:feedback_check 按天拆开的买点日 {in_range, upheld, unjudged, cleared}(悬停照它写来由);
-          读不到行情时为 null;
+        - days:feedback_check 按天拆开的买点日 {in_range, upheld, unjudged, cleared, pos_sample}(悬停照它写来由;
+          pos_sample 是同一次形状上范围外在买、用户还没评、又正好是他正样本日的日子,当他已判「不算」,键名见
+          match.POS_SAMPLE);读不到行情时为 null;
         - items 已按侧栏的顺序排好:朱红在前,其次是 unjudged 的和不买了却还挂着原因标签的,其余在后;
           同档按股票、start、end、编号。
         行情目录不存在 → 503(同单股预览);app 自身出错(声明漂移等)→ 500;标注目录不存在 → 503。"""
@@ -903,6 +905,9 @@ def build_router(*, registry, config_path, get_config, set_config,
             raise _annotation_failure(e) from None
         fbs = [(c["symbol"], fb) for c in state["charts"] for fb in c.get("feedback", [])
                if fb["pattern"] == pattern and fb["source"] == "picked"]
+        pos_days = {c["symbol"]: {s["date"] for s in c["samples"]
+                                  if s["pattern"] == pattern and s["judgment"] == "pos"}
+                    for c in state["charts"]}   # 每只股票上这个 pattern 的正样本日
         ver = app_ver(mod)
         _load = getattr(mod, "load_params", None)
         params = _load() if callable(_load) and fbs else None
@@ -916,7 +921,8 @@ def build_router(*, registry, config_path, get_config, set_config,
                 except BarsUnavailable as e:  # 只是这只股票读不到(没有 / 代码名不合格):记在这一条上
                     status, days, why = None, None, f"{symbol}: {e}"
                 else:
-                    status, days = annotation_match.feedback_check(fb, buys, verdicts.get(fb["id"]))
+                    status, days = annotation_match.feedback_check(fb, buys, verdicts.get(fb["id"]),
+                                                                   pos_days=pos_days.get(symbol))
                     why = None
                 red = annotation_match.is_red(status, tags.get(fb["id"]))
                 shown = annotation_match.shown_status(status)
