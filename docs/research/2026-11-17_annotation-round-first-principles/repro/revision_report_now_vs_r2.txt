@@ -1,0 +1,58 @@
+# new_step 改版报告
+
+- app：new_step（这个 app 自己的代码和默认参数改过）
+- 对照：上一轮定格时的标注配改版前的买点，对这一轮定格时的标注配改版后的买点；共 13 只股票
+
+## ① 反馈的状态
+
+- [IXHL 2025-08-29～2025-09-26](http://localhost:5171/#symbol=IXHL&date=2025-08-29&pattern=new_step&mode=compare) （落在 plateau、old_plat）「之前近期有较大的波动，甚至已经有大幅冲高回落的机构盈利走势，…」（f-pc-90）：`matched` → 基准 node 对不上
+
+其余 9 条没变。
+
+现在 10 条反馈：朱红 5 条、还没评 0 条、基准 node 对不上 2 条、`unmatched` 3 条。
+
+各 issue 现在：
+- `i-pc-1`（落在 new_plat）「较长时间的阴跌，没有一个强势支撑。我觉得应该添加正负性的判断…」：3 处，还在买 3 处
+- `i-pc-2`（落在 step、new_plat）「阶跃阶段涨幅过大，机构已经派发获利。前期已经连续放量太久了，…」：2 处，还在买 1 处
+- `i-pc-3`（落在 step、new_plat）「阶跃阶段涨幅过大，机构已经派发获利」：3 处，还在买 1 处
+- `f-pc-90`（落在 plateau、old_plat）「之前近期有较大的波动，甚至已经有大幅冲高回落的机构盈利走势，…」：1 处，还在买 0 处，基准 node 对不上 1 处，这一版变了 1 处
+- `f-pc-92`（落在 step）「相对成交量不够大」：1 处，还在买 0 处，基准 node 对不上 1 处
+
+基准 node 对不上的反馈（页面上显示成 `unmatched`），每条请交代一句是改好了、还是认法变了（认法变了、同一次形状挪了位置还在买的，逐天写出那几天，交你逐天定）：
+- [IXHL 2025-08-29～2025-09-26](http://localhost:5171/#symbol=IXHL&date=2025-08-29&pattern=new_step&mode=compare) （落在 plateau、old_plat）「之前近期有较大的波动，甚至已经有大幅冲高回落的机构盈利走势，…」（f-pc-90）：（待填：改好了 / 认法变了）
+- [QBTS 2025-03-18～2025-03-25](http://localhost:5171/#symbol=QBTS&date=2025-03-18&pattern=new_step&mode=compare) （落在 step）「相对成交量不够大」（f-pc-92）：（待填：改好了 / 认法变了）
+
+## ② 反馈范围里砍掉的买点
+
+共 8 天。
+
+## ③ 反馈范围外砍掉的买点（按族）
+
+共 58 天、12 族。
+- [GEVO 2025-07-22 起的一族](http://localhost:5171/#symbol=GEVO&date=2025-08-20&pattern=new_step&mode=compare)：21 天剩 0 天
+- [QBTS 2025-04-16 起的一族](http://localhost:5171/#symbol=QBTS&date=2025-05-16&pattern=new_step&mode=compare)：8 天剩 0 天
+- [IXHL 2024-09-24 起的一族](http://localhost:5171/#symbol=IXHL&date=2024-10-22&pattern=new_step&mode=compare)：7 天剩 0 天
+- [CRNC 2025-07-22 起的一族](http://localhost:5171/#symbol=CRNC&date=2025-09-26&pattern=new_step&mode=compare)：4 天剩 0 天
+- [IXHL 2025-06-20 起的一族](http://localhost:5171/#symbol=IXHL&date=2025-08-18&pattern=new_step&mode=compare)：7 天剩 0 天，另有 3 天砍在反馈范围里
+- [IXHL 2025-06-26 起的一族](http://localhost:5171/#symbol=IXHL&date=2025-08-21&pattern=new_step&mode=compare)：9 天剩 0 天，另有 6 天砍在反馈范围里
+- [KULR 2024-03-11 起的一族](http://localhost:5171/#symbol=KULR&date=2024-04-08&pattern=new_step&mode=compare)：7 天剩 3 天，另有 1 天砍在反馈范围里
+- [SMX 2025-11-05 起的一族](http://localhost:5171/#symbol=SMX&date=2025-12-17&pattern=new_step&mode=compare)：3 天剩 0 天
+- [INDO 2024-07-15 起的一族](http://localhost:5171/#symbol=INDO&date=2024-09-04&pattern=new_step&mode=compare)：2 天剩 0 天
+- 另有 3 族（共 3 天）没列出。
+
+## ④ 新长出来的买点（按族）
+
+共 22 天、9 族。
+- [KULR 2024-10-30 起的一族](http://localhost:5171/#symbol=KULR&date=2024-12-10&pattern=new_step&mode=compare)：1 天变 9 天
+- [QBTS 2024-01-19 起的一族](http://localhost:5171/#symbol=QBTS&date=2024-03-27&pattern=new_step&mode=compare)：新长出的一族，4 天
+- [KULR 2022-09-27 起的一族](http://localhost:5171/#symbol=KULR&date=2022-11-10&pattern=new_step&mode=compare)：7 天变 9 天
+- 另有 6 族（共 8 天）没列出。
+
+## ⑤ 样本结论的翻转
+
+没有翻转。
+
+## ⑥ 删掉、挪走的正样本
+
+没有。
+

@@ -471,13 +471,25 @@ def _said(verdict: Optional[Mapping]) -> str:
     return "；".join(f"{text} {'、'.join(v[key])}" for key, text in _VERDICT_WORDS if v.get(key))
 
 
+def _pos_days(samples: Mapping) -> dict:
+    """{(股票, 日期): 样本编号}:这个 pattern 的正样本落在哪只股票哪一天(同一天几张取编号最小的)。"""
+    out: dict = {}
+    for sid in sorted(samples):
+        s = samples[sid]
+        if s.get("judgment") == "pos":
+            out.setdefault((s["symbol"], s["date"]), sid)
+    return out
+
+
 def _unjudged_block(link, fb: Mapping, buys: AppBuys, verdict: Optional[Mapping], conds: list,
-                    reference: Optional[str]) -> list[str]:
+                    reference: Optional[str], pos_days: Optional[Mapping] = None) -> list[str]:
     """一条反馈的逐天材料(决策票 17 结论 3):一行这条反馈;一行它译出、在 app 里的条件(账本 conditions 里 from 含它编号、
     开头词是 _IN_APP_HEADS 之一的行的 where;没有就写没有);点出的 node 含基准 node 时一行写明;再逐天一行三格——离你标的范围几根(代码算)、译出的
     条件这天过没过(有条件时)、按原话字面读这天带不带着毛病,后两格与「在你标的那几天挡没挡」留「待填」给会话
     (本模块不求 where 的值,也不读 note 的意思)。没有「还没评」的日子 → 空。link(股票, 日期) 给落在 compare
-    的链接。不放「上一版买不买这天」一类的列:旧版买不买和这天带不带着用户说的毛病无关。"""
+    的链接。不放「上一版买不买这天」一类的列:旧版买不买和这天带不带着用户说的毛病无关。
+    pos_days(_pos_days 的结果)里有的日子是用户自己的正样本日:那一行不留待填,写明按他的正样本算「不算」、
+    由会话记进账本(只认样本日当天)。"""
     days = _unjudged_days(fb, buys, verdict)
     if not days:
         return []
@@ -491,24 +503,31 @@ def _unjudged_block(link, fb: Mapping, buys: AppBuys, verdict: Optional[Mapping]
     shape = reference is not None and reference in (fb.get("nodes") or ())
     if shape:
         lines.append(f"  - 这条点在基准 node `{reference}` 上（这一次形状以它为准）")
-    literal = ("（待填：这天带不带着这个毛病；说的是形状本身、没明说这样就算这次失败的，按暂时利空写「读不出，要你看图定」，"
-               "可摆事实，不写「同一次形状上哪天都带着」）" if shape
-               else "（待填：这天带不带着这个毛病）")
+    quote = "引得出你对这条反馈说过的原话、这天又对得上那一句的，写「带着」或「不带着」并引出那一句；引不出的写「读不出，要你看图定」，可摆事实"
+    literal = (f"（待填：这天带不带着这个毛病；{quote}；说的是形状本身、没明说这样就算这次失败的，单凭原文读不出往后的日子，"
+               "不写「同一次形状上哪天都带着」）" if shape
+               else f"（待填：这天带不带着这个毛病；{quote}）")
+    pos_days = pos_days or {}
     for d, n in days:
+        head = f"  - [{d}]({link(fb['symbol'], d)})：离你标的范围 {n:+d} 根；"
+        sid = pos_days.get((fb["symbol"], d))
+        if sid is not None:
+            lines.append(f"{head}这天是你的正样本（{sid}）：按你的正样本算「不算」，不再问你")
+            continue
         cond_cell = "译出的条件这天：（待填：过没过）；" if mine else ""
-        lines.append(f"  - [{d}]({link(fb['symbol'], d)})：离你标的范围 {n:+d} 根；{cond_cell}按字面读：{literal}")
+        lines.append(f"{head}{cond_cell}按字面读：{literal}")
     return lines
 
 
 def _unjudged_section(link, fbs: Mapping, buys: Mapping, verdicts: Mapping, conds: list,
-                      reference: Optional[str], order) -> list[str]:
+                      reference: Optional[str], order, samples: Optional[Mapping] = None) -> list[str]:
     """「还没评的日子」一段:fbs 里有「还没评」日子的每条反馈一块(_unjudged_block),按 order 给的先后;
-    都没有 → 空。buys 是 {股票: AppBuys}(读不到行情的股票跳过)。"""
-    blocks = []
+    都没有 → 空。buys 是 {股票: AppBuys}(读不到行情的股票跳过);samples 是这个 pattern 的样本(标出正样本日用)。"""
+    blocks, pos = [], _pos_days(samples or {})
     for fid in order:
         b = buys.get(fbs[fid]["symbol"])
         if b is not None:
-            blocks += _unjudged_block(link, fbs[fid], b, verdicts.get(fid), conds, reference)
+            blocks += _unjudged_block(link, fbs[fid], b, verdicts.get(fid), conds, reference, pos)
     if not blocks:
         return []
     return ["还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错"
@@ -533,7 +552,8 @@ def _rewritten_lines(ctx: _Ctx) -> list[str]:
 def _verdict_lines(ctx: _Ctx) -> list[str]:
     """① 末尾的两段:还没评的日子(按现在的买点)、改写过的反馈。"""
     order = sorted(ctx.f_new, key=lambda i: _fb_order(ctx, i))
-    return (_unjudged_section(ctx.link, ctx.f_new, ctx.new_buys, ctx.verdicts, ctx.conds, ctx.reference, order)
+    return (_unjudged_section(ctx.link, ctx.f_new, ctx.new_buys, ctx.verdicts, ctx.conds, ctx.reference, order,
+                              ctx.s_new)
             + _rewritten_lines(ctx))
 
 
@@ -1162,7 +1182,8 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
         lines.append("")
     if has_app:
         order = [fid for _, ids in groups for fid in ids]
-        lines += _unjudged_section(ctx_link, picked, buys, verdicts, conds, m["reference"] if m else None, order)
+        lines += _unjudged_section(ctx_link, picked, buys, verdicts, conds, m["reference"] if m else None, order,
+                                   samples)
     return lines
 
 

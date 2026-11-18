@@ -333,7 +333,8 @@ def test_unjudged_material_same_days_as_the_judge(env):
               nodes=["bo"]),                                            # 点在基准 node 上,没有逐天判断
           _fb("f-pc-2", "AAA", D[22], D[23], target="family", family_start=D[10], reference=_ref(D[10])),
           _fb("f-pc-3", "AAA", D[40], D[41], target="family", family_start=D[38], reference=_ref(D[38])),
-          _fb("f-pc-4", "AAA", D[60]))                                  # 一天的反馈,范围里在买
+          _fb("f-pc-4", "AAA", D[60]),                                  # 一天的反馈,范围里在买
+          _sample("s-pc-9", "AAA", D[50]))                              # 正样本落在 f-pc-3 还没评的那天
     verdicts = {"f-pc-2": {"upheld": [D[15]], "cleared": [D[16]]}, "f-pc-3": {"cleared": [D[45]]}}
     env.write_mapping(session={"verdicts": verdicts,
                                "conditions": [{"where": "bo.quiet", "from": ["f-pc-2", "f-pc-9"],
@@ -362,7 +363,10 @@ def test_unjudged_material_same_days_as_the_judge(env):
     block = "\n".join(parts["unjudged"])
     assert "（f-pc-1）：还没评 3 天" in block
     assert "  - 这条点在基准 node `bo` 上（这一次形状以它为准）" in block
-    assert block.count("说的是形状本身、没明说这样就算这次失败的，按暂时利空写「读不出，要你看图定」") == 3     # 只在 f-pc-1 的三天
+    assert block.count("说的是形状本身、没明说这样就算这次失败的，单凭原文读不出往后的日子") == 3     # 只在 f-pc-1 的三天
+    assert block.count("引得出你对这条反馈说过的原话、这天又对得上那一句的") == 4     # f-pc-1 三天 + f-pc-2 一天
+    assert (f"  - [{D[50]}]({_link(D[50])})：离你标的范围 +9 根；这天是你的正样本（s-pc-9）："
+            "按你的正样本算「不算」，不再问你") in block                  # 正样本日不留待填
     assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（待填：挡没挡）" in block    # f-pc-2
     assert block.count("译出的条件这天：（待填：过没过）") == 1
     assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 2          # f-pc-1(pending)、f-pc-3(declined)

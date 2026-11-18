@@ -1,0 +1,27 @@
+batch 297: new_step 对象变化 ['f-pc-104']  特征变化 []  框数 17->17
+    f-pc-104 changed keys ['start', 'app_id', 'note', 'target', 'id', 'app_ver', 'end', 'issue', 'nodes', 'source', 'pattern']
+batch 298: new_step 对象变化 ['s-pc-105']  特征变化 []  框数 17->17
+    s-pc-105 changed keys ['date', 'id', 'judgment', 'pattern', 'members']
+batch 299: new_step 对象变化 ['s-pc-105']  特征变化 []  框数 17->17
+    s-pc-105 changed keys ['note']
+batch 300: new_step 对象变化 ['f-pc-74', 'f-pc-90', 'f-pc-92', 'f-pc-95']  特征变化 []  框数 17->17
+    f-pc-74 changed keys ['reference']
+    f-pc-90 changed keys ['reference']
+    f-pc-92 changed keys ['reference']
+    f-pc-95 changed keys ['reference']
+batch 301: new_step 对象变化 ['DEF']  特征变化 []  框数 17->17
+   DEF now: 类似于跃迁函数走势，一根或者几根大幅上涨的强势K线比左右两侧的波动率都高，右侧在企稳后站上新平台。构成跃迁函数的竖线相比于两侧非常强势，大涨幅，放量。如果这次阶跃(机构大举买入)不是近期最强势的走势，本次阶跃的最高点依旧被前高压制，说明这次的行情不会太好，因为前期才跌下来，机构可能才从这只股票上赚过钱离场，而且底部吸筹肯定不足。
+注意新平台要相对于阶跃阶段出现明显的成交量缩小迹象
+batch 302: new_step 对象变化 ['f-pc-92']  特征变化 []  框数 17->17
+    f-pc-92 changed keys ['app_ver']
+batch 303: new_step 对象变化 ['f-pc-74']  特征变化 []  框数 17->17
+    f-pc-74 changed keys ['start', 'app_id', 'note', 'target', 'id', 'app_ver', 'end', 'family_start', 'reference', 'issue', 'nodes', 'source', 'pattern']
+batch 304: new_step 对象变化 ['f-pc-74']  特征变化 []  框数 17->17
+    f-pc-74 changed keys ['start', 'app_id', 'note', 'target', 'id', 'app_ver', 'end', 'family_start', 'reference', 'issue', 'nodes', 'source', 'pattern']
+batch 305: new_step 对象变化 ['f-pc-101', 'f-pc-104', 'f-pc-72', 'f-pc-89', 'f-pc-93', 'f-pc-94']  特征变化 []  框数 17->17
+    f-pc-101 changed keys ['reference']
+    f-pc-104 changed keys ['reference']
+    f-pc-72 changed keys ['reference']
+    f-pc-89 changed keys ['reference']
+    f-pc-93 changed keys ['reference']
+    f-pc-94 changed keys ['reference']
