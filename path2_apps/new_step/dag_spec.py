@@ -5,7 +5,7 @@ pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数�
 比左右两侧的波动都高,把股价从旧平台抬到一个更高的新平台;右侧企稳后站上新平台,新平台相对阶跃
 明显缩量。阶跃是一串 K 线:最高价还在抬高就没结束,回落那天完成;停顿后又够猛地创新高算续上;
 抬高了多少按收盘算(用户第 1 轮交报告后谈定)。买入理由:没追涨、波动小、守住新平台、收阳线、企稳。
-除「旧平台平 / 大涨幅 / 比两侧强 / 平台交界放量」四条形态条件(读已定型的段,决定这一次算不算)与
+除「旧平台平 / 大涨幅 / 比两侧强 / 平台交界放量 / 阶跃最高点没被前高压制」五条形态条件(读已定型的段,决定这一次算不算)与
 「高位派发作废」(用户明说:冲高后几天之内把阶跃涨幅吃掉大半,这一次就失败)外,其余都只读当天或
 最近一段,不满足的日子不买、之后满足了同一次阶跃照样买(setback)。
 
@@ -13,16 +13,18 @@ pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数�
   节点: plateau(唯一有 detector 的 node:PlateauDetector,只吃 K 线;复合事件,一天一个实例)
         └ 子结构 node(由 plateau 物化,不求解,children 声明槽 → node):
             old   → old_plat   旧平台段 [s-L, s-1]
-            step  → step       阶跃段 [s, e](一次阶跃只有一个起点;停顿后续上时换成更长的版本)
-            new   → new_plat   新平台段 [e+1, t-1]
+            step  → step       阶跃段 [s, e](一次阶跃只有一个起点;停顿后续上时换成更长的版本;
+                               起点往前找时涨得少的小 K 线归旧平台)
+            new   → new_plat   新平台段 [e+1, t-1](阶跃完成当天 t = e+1 也买,那天取当天这一根 [e+1, e+1])
             today → today      当天 [t, t](点事件,买点)
   边:   无(零边 pattern:全部有 detector 的 node 都求解,只有 plateau 有 detector,故每个通过
         where 的 plateau 实例就是一个 hit)
   买点: plateau.today(eval_meta 的 end_node)
 
 约束归宿(用户的词 → where 名 / 读的字段;阈值全在 params 的 plateau section):
-  旧平台 / 阶跃 / 新平台 / 当天怎么切     -> PlateauDetector(old_window, strong_k, max_step_bars, max_pause,
-                                            max_days;字段窗口 overhead_window / calm_window / dump_window)
+  旧平台 / 阶跃 / 新平台 / 当天怎么切     -> PlateauDetector(old_window, strong_k, back_k, max_step_bars,
+                                            max_pause, max_days;字段窗口 overhead_window / calm_window /
+                                            dump_window)
   旧平台平                               -> where old_flat   : plateau.old_flat_ratio <= old_flat_max
   大涨幅                                 -> where step_big   : step.rise >= step_rise_min
   阶跃比两侧(左右)的波动都强             -> where step_strong: step.vs_left >= vs_left_min
@@ -33,9 +35,8 @@ pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数�
   波动小(只看新平台最近一段)             -> where new_calm   : plateau.calm_ratio <= calm_max
   没追涨(当天收盘在阶跃以来最高价之下)   -> where no_chase   : plateau.vs_high < vs_high_max
   收阳线                                 -> where bull_close : today.body > body_min
-  近期没有冲高回落(上方没有阶跃前三个月   -> where no_overhead: plateau.overhead <= overhead_max
-    内的前高压着;越过前高或前高过了窗口
-    照样买)
+  阶跃最高点没被前高压制(越过阶跃前约    -> where no_overhead: plateau.overhead <= overhead_max
+    三个月内的前高;读定型的阶跃,定义原话)
   新平台相对阶跃明显缩量(对阶跃里量     -> where new_shrink : plateau.vol_shrink <= shrink_max
     最大那天)
   企稳(新平台最近几天没再创新低)         -> where settled    : not (plateau.low_age < settle_bars)
@@ -43,6 +44,8 @@ pattern 的意思(取自标注里 new_step 的定义与样本):像跃迁函数�
   阶跃涨幅过大的,先在新平台站稳几天       -> where big_wait   : step.rise < big_rise 或 days >= big_wait
   高位派发作废(阶跃涨幅几天之内被吃掉   -> where no_dump    : not (plateau.dump_ratio >= dump_max)
     大半,这一次之后不再买;invalidation)                       (dump_ratio 为 None = 没有快速回落,判满足)
+  回撤不大(当天收盘从阶跃以来最高收盘    -> where small_pullback: plateau.pullback <= pullback_max
+    回落不超过阶跃高度的几成;涨回来照样买)
 
 where 全挂在 plateau(决定能否命中);子结构 node step / today 另挂诊断层 where(只影响带子档位显示,
 不进求解),与父 where 共用同一谓词对象:step 挂 step_big / vs_left(step_strong 的左侧那半)/ step_vol,
@@ -89,6 +92,7 @@ def build_pattern(params: Params) -> PatternSpec:
                      ("big_wait",    W.any(W.child("step", W.attr("rise", "<", p.big_rise)),
                                            W.attr("days", ">=", p.big_wait))),
                      ("no_dump",     W.not_(W.attr("dump_ratio", ">=", p.dump_max))),
+                     ("small_pullback", W.attr("pullback", "<=", p.pullback_max)),
                  ),
                  children={"old": "old_plat", "step": "step", "new": "new_plat", "today": "today"}),
         NodeSpec("old_plat", event_cls=OldPlatform),
@@ -106,14 +110,15 @@ analyze, has_hit, PATTERN_DAG = make_app(default_params=Params.default, build_pa
 
 def eval_meta(params: Optional[Params] = None) -> dict:
     """评估元数据(path2_web 协议):买点 = plateau 容器 today 槽的当天;
-    首部缓冲 = 实例当天 t 最远回看的根数,取两者较大:
-    - plateau 跨度起点 s - L(L = old_window),开段时还要读 r_{s-L} 即 close_{s-L-1};
-      t ≤ e + max_days、e ≤ s + max_step_bars - 1,故从 s-L-1 到 t 含两端最多
-      max_days + max_step_bars + old_window + 1 根;
-    - overhead 的前高从 t - overhead_window 起看,到 t 含两端 overhead_window + 1 根。"""
+    首部缓冲 = 实例当天 t 最远回看的根数。t ≤ e + max_days、e ≤ s + max_step_bars - 1,
+    故 s ≥ t - max_days - max_step_bars + 1;最远回看取两者较大:
+    - plateau 跨度起点 s - L(L = old_window),开段时还要读 r_{s-L} 即 close_{s-L-1}:
+      从 s-L-1 到 t 含两端最多 max_days + max_step_bars + old_window + 1 根;
+    - overhead 的前高从 s - overhead_window 起看:到 t 含两端最多
+      max_days + max_step_bars + overhead_window 根。"""
     p = (params or Params.default()).plateau
     return {
         "end_node": "plateau.today",
-        "head_buffer_trading_days": max(p.max_days + p.max_step_bars + p.old_window + 1,
-                                        p.overhead_window + 1),
+        "head_buffer_trading_days": p.max_days + p.max_step_bars + max(p.old_window + 1,
+                                                                       p.overhead_window),
     }

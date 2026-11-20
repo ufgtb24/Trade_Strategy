@@ -21,6 +21,7 @@ def test_default_plateau_defaults():
     # 识别器构造参数
     assert pl.old_window == 15
     assert pl.strong_k == 3.0
+    assert pl.back_k == 1.0
     assert pl.max_step_bars == 30
     assert pl.max_pause == 1
     assert pl.max_days == 40
@@ -43,6 +44,7 @@ def test_default_plateau_defaults():
     assert pl.big_rise == 3.0
     assert pl.big_wait == 5
     assert pl.dump_max == 0.7
+    assert pl.pullback_max == 0.3
 
 
 def test_params_frozen_top_and_nested():
@@ -57,8 +59,8 @@ def test_plateau_kwargs_match_detector_signature():
     """plateau_kwargs 与 PlateauDetector.__init__ 一一对应;阈值走 where,不进 detector。"""
     kw = Params.default().plateau_kwargs()
     sig = set(inspect.signature(PlateauDetector.__init__).parameters) - {"self"}
-    assert set(kw) == sig == {"old_window", "strong_k", "max_step_bars", "max_pause", "max_days",
-                              "overhead_window", "calm_window", "dump_window"}
+    assert set(kw) == sig == {"old_window", "strong_k", "back_k", "max_step_bars", "max_pause",
+                              "max_days", "overhead_window", "calm_window", "dump_window"}
     PlateauDetector(**kw)
 
 

@@ -79,18 +79,21 @@ class Step(Event):
 
 @dataclass(frozen=True)
 class NewPlatform(Event):
-    """新平台段：阶跃 [s, e] 之后到当天前一根 `[e+1, t-1]`（至少 1 根）。
+    """新平台段：阶跃 [s, e] 之后到当天前一根 `[e+1, t-1]`。阶跃完成当天（t = e+1，最高价回落那天）
+    新平台还一根都没有，这一天取当天这一根 `[e+1, e+1]`——缩量、波动小这几条那天只能拿当天一根来量
+    （用户同意）；它与 t = e+2 那天的新平台是同一段 K 线、同一个对象。
 
-    confirm_idx = end_idx = t-1。逐 (版本, t) 新造，同一版本的各天互相嵌套。
+    confirm_idx = end_idx = max(t-1, e+1)（≤ t，不读当天以后）。逐 (版本, t) 新造，同一版本的各天互相
+    嵌套；t = e+1 与 t = e+2 共用一个对象。
 
     输出字段：
-    - bars:         本段根数 t - 1 - e
+    - bars:         本段根数 end_idx - e（t = e+1、e+2 时都是 1）
     - low:          本段最低收盘
     - range:        ln(本段最高收盘 / 本段最低收盘)；只有 1 根时为 0（从新平台第一天累计，只作诊断）
     - recent_range: ln(最高收盘 / 最低收盘) over 本段最后 min(calm_window, bars) 根（「波动小」读它，
                     只看最近一段，早期晃过一次之后站稳了还能过）
-    - sigma:        波动 over 本段 |r|（含 r_{e+1}，即阶跃末根到新平台首根那一跳）；口径同旧平台：
-                    中位数，中位数为 0 时改取平均数
+    - sigma:        波动 over 本段 |r|（含 r_{e+1}，即阶跃末根到新平台首根那一跳；只有 1 根时就是 |r_{e+1}|）；
+                    口径同旧平台：中位数，中位数为 0 时改取平均数
     - vol_mean:     本段量好的根的平均成交量；一根量好的都没有时为 None
     """
     bars: int
@@ -123,7 +126,7 @@ class PlateauEvent(Event):
     （≤ 0 的版本不产，见 PlateauDetector 的 on_gate）。
 
     输出字段：
-    - days:           t - e（当天距阶跃末根的根数，最小 2）
+    - days:           t - e（当天距阶跃末根的根数，最小 1 = 阶跃完成当天）
     - height:         ln(max close over [s, e] / old.level)（阶跃把价位抬高了多少，按收盘）
     - old_flat_ratio: old.range / height（旧平台振幅相对阶跃高度）
     - vs_right:       step.max_ret / new.sigma（阶跃比右侧新平台强多少倍）；new.sigma = 0 时
@@ -132,17 +135,22 @@ class PlateauEvent(Event):
     - calm_ratio:     new.recent_range / height（新平台最近一段的振幅相对阶跃高度）
     - keep_ratio:     ln(close_t / old.level) / height（当天收盘守住了阶跃高度的几成；1 = 一点没吐，
                       0 = 回到旧平台价位，< 0 = 跌破旧平台价位）。只读当天，吐回去之后再站回来还能过
-    - vs_high:        close_t / max high over [s, t-1]（当天收盘相对阶跃以来最高价；< 1 即没追涨）
-    - overhead:       阶跃之前的前高 / close_t：前高 = max high over [lo, s-1] 中价格好的根，
-                      lo = min(max(0, t - overhead_window), s-1)（窗口随当天往后挪，前高过了
-                      overhead_window 根就移出去；窗口至少含 s-1）。> 1 即当天收盘上方压着近期前高。
-                      新平台自己的高点不算：新平台冲过阶跃顶再回落是台阶式上行里的常态（正样本
-                      QBTS 2024-11、KULR 2024-12 都是），算进来会把它们一起挡掉
-    - vol_shrink:     new.vol_mean / step.vol_max（新平台平均量相对阶跃里量最大那天）；新平台没有
-                      好量或阶跃最大量 ≤ 0 时为 None（where 判不满足）
+    - vs_high:        close_t / max high over [s, t-1]（当天收盘相对阶跃以来最高价；< 1 即没追涨；
+                      阶跃完成当天即相对阶跃段 [s, e] 的最高价）
+    - overhead:       阶跃前的前高 / 阶跃段的最高价：前高 = max high over [max(0, s - overhead_window), s-1]
+                      中价格好的根，阶跃段最高价 = max high over [s, e]。> 1 即阶跃冲到的最高点仍没越过
+                      阶跃前约 overhead_window 根内的前高（「本次阶跃的最高点依旧被前高压制」，用户原话）。
+                      判的是阶跃本身：同一版本各天都一样，续上换版本后阶跃最高价变了才跟着变；当天、
+                      新平台的价格都不参与（窗口至少含 s-1，开段时已查 s-1 价格好）
+    - pullback:       ln(max close over [s, t] / close_t) / height（当天收盘从阶跃以来的最高收盘往下跌掉了
+                      阶跃高度的几成；≥ 0，0 = 当天就是阶跃以来的最高收盘）。最高收盘含新平台上冲出的更高
+                      收盘与当天；只读 t 及以前。用户原话「回吐比例过大」「相对于高点大幅回撤」「阶跃后回撤
+                      太多」。只读当天，涨回来照样小
+    - vol_shrink:     new.vol_mean / step.vol_max（新平台平均量相对阶跃里量最大那天；阶跃完成当天新平台
+                      就是当天这一根）；新平台没有好量或阶跃最大量 ≤ 0 时为 None（where 判不满足）
     - low_age:        距新平台最近一次「创新低」的根数 t - j：j 取 [e+2, t] 里收盘严格低于
                       [e+1, j-1] 全部收盘的最后一根（新平台第一天本身不算创新低；含当天，当天
-                      创新低时为 0）；新平台从没创过新低时为 None
+                      创新低时为 0）；新平台从没创过新低时为 None（阶跃完成当天恒为 None）
     - dump_ratio:     阶跃涨幅被快速吃掉的最大比例（派发）。对 u ∈ [e+1, t]：peak_u = max close over
                       [s, u]（含新平台上冲出的更高收盘），recent_u = max close over [max(s, u-dump_window), u]；
                       eaten_u = ln(recent_u / close_u) / ln(peak_u / close_{s-1})——最近 dump_window 根之内
@@ -164,6 +172,7 @@ class PlateauEvent(Event):
     keep_ratio: float
     vs_high: float
     overhead: float
+    pullback: float
     vol_shrink: Optional[float]
     low_age: Optional[int]
     dump_ratio: Optional[float]
@@ -207,9 +216,11 @@ class PlateauDetector:
     阶跃把价位抬了多少用收盘。核心判据：
       1. 开段：i 从 L+1 起逐根扫。算 σ_i = median(|r|) over [i-L, i-1]（中位数为 0 时改取同窗
          mean(|r|)）；σ_i > 0 且 r_i ≥ strong_k·σ_i 即在 i 开一次阶跃，记 σ = σ_i。
-      2. 起点往前找：i 自己抬高时，沿「抬高」一根根往前，直到前一根没抬高为止，起点 s 是这串里
-         最早的那根（i 自己没抬高时 s = i）。往前找要求新纳入的那根量好、它的旧平台回看窗干净且
-         波动 > 0（不然旧平台波动为 0，「比左侧强」没法算），且 s ≥ L+1。
+      2. 起点往前找：i 自己抬高时，沿「抬高」一根根往前，碰到下面任一情形就停，起点 s 是已纳入的
+         最早那根（i 自己没抬高时 s = i）。新纳入的那根 b 须：抬高、量好、涨得不少——
+         r_b > back_k·σ（σ 是开段那根的 σ_i；涨幅不超过旧平台日常波动的小 K 线归旧平台，它及更早的
+         根都不再看；恰好等于也算涨得少）；它的旧平台回看窗干净且波动 > 0（不然旧平台波动为 0，
+         「比左侧强」没法算）；且 b ≥ L+1。
       3. 往后到最高价回落：从 i 起，下一根抬高（且价格、量都好）就并入，第一根没抬高的根即 e+1，
          阶跃 [s, e] 完成（第一个版本）。
       4. 停顿后续上：e+1 起的停顿里（停顿至少 1 根、至多 max_pause 根，即 j ∈ [e+2, e+1+max_pause]），
@@ -217,24 +228,25 @@ class PlateauDetector:
          最高价回落，得到下一个版本 [s, e2]（含停顿那几根）。停顿里有坏根就不再找。重复直到找不到。
          同一次阶跃只有一个起点；新版本只往后覆盖：停顿那几天照旧按上一个版本产，从 j 起换版本。
       5. 每个版本：height = ln(max close over [s, e] / old.level)；height ≤ 0 时 emit gate
-         `step_not_above_old`，这个版本不产。否则当天 t 从 e+2 到 min(e+max_days, n-1, 下一版本的
+         `step_not_above_old`，这个版本不产。否则当天 t 从 e+1 到 min(e+max_days, n-1, 下一版本的
          j-1)：每天产一个实例，新平台 = [e+1, t-1]，当天 = [t, t]，plateau 跨度 [s-L, t]。阶跃完成
-         那天（e+1）不产（新平台至少 1 根）。
+         当天（t = e+1，最高价回落那天）也产：那天新平台取当天这一根 [e+1, e+1]（见 NewPlatform）。
       6. 版本总跨度 e - s + 1 > max_step_bars：第一个版本超了就 emit gate `step_too_long`、这次阶跃
          整个不产；续上之后超了，这次阶跃从续上那天起不再产（上一个版本只产到续上前一天，与数据只到
          续上那几天时的结果一致），扫描从这串抬高的末根之后继续。
       7. 扫描从最后一个版本的 e + max_pause + 2 继续：停顿窗里的根只当续上的候选，不另开阶跃
          （这条只看停顿窗、不看后来有没有续上，保证因果）。
       8. 对象共用：同一 s 的 OldPlatform、同一版本的 Step、同一根 K 线的 Today 各只造一个对象，
-         跨实例共用；NewPlatform 与 PlateauEvent 逐 (版本, t) 新造。全部实例按 (end_idx, start_idx)
-         排序再 yield。
+         跨实例共用；NewPlatform 与 PlateauEvent 逐 (版本, t) 新造，唯一例外是 t = e+1 与 t = e+2
+         的新平台同为 [e+1, e+1]、共用一个对象（两个字段全等的对象会在物化时被编成 #0、#1 两个实例）。
+         全部实例按 (end_idx, start_idx) 排序再 yield。
       9. 坏数据跳过，不产出 NaN 字段：
          - 价格坏 = 该根 open / high / close 任一非有限或 ≤ 0；量坏 = volume 非有限或 < 0。
          - 开段时回看窗 [i-L-1, i] 价格须全好、[i-L, i] 量须全好，否则这根不开段；
          - 并入阶跃的根价格、量都须好，否则阶跃在它前一根完成；
          - e+1 价格坏则该版本不产；当天 t 价格坏则该版本到此为止（之后的实例都要读它）。
-         新平台的量只进 vol_mean（跳过量坏的根）；当天的量不参与任何字段。
-         overhead 的前高只取价格好的根。
+         新平台的量只进 vol_mean（跳过量坏的根）；当天的量除阶跃完成当天（新平台就是当天）外不参与
+         任何字段。overhead 的前高只取价格好的根。
 
     输出字段（逐项口径见各事件类 docstring）：
 
@@ -245,17 +257,19 @@ class PlateauDetector:
                                                 vs_left = max_ret / old.sigma；
                                                 vol_ratio = 段内最大成交量 / old.vol_mean（≤0 时 None）；
                                                 vol_mean 段内平均成交量；vol_max 段内最大成交量
-      NewPlatform(new_plat)  [e+1, t-1] / end   bars；low 最低收盘；range = ln(最高收盘/最低收盘)；
+      NewPlatform(new_plat)  [e+1, max(t-1, e+1)] / end
+                                                bars；low 最低收盘；range = ln(最高收盘/最低收盘)；
                                                 recent_range = 最后 calm_window 根的 ln(最高收盘/最低收盘)；
                                                 sigma = median(|r|)（为 0 时取 mean）；vol_mean（无好量时 None）
       Today(today，点事件)   [t, t] / start     body = close_t/open_t − 1
-      PlateauEvent(plateau)  [s-L, t] / end     days = t − e；height = ln(阶跃最高收盘 / old.level)；
+      PlateauEvent(plateau)  [s-L, t] / end     days = t − e（≥ 1）；height = ln(阶跃最高收盘 / old.level)；
                                                 old_flat_ratio = old.range / height；
                                                 vs_right = step.max_ret / new.sigma（new.sigma = 0 时 None）；
                                                 calm_ratio = new.recent_range / height；
                                                 keep_ratio = ln(close_t / old.level) / height；
                                                 vs_high = close_t / max high over [s, t-1]；
-                                                overhead = 阶跃前前高 / close_t（窗口 overhead_window）；
+                                                overhead = 阶跃前 overhead_window 根内的前高 / 阶跃段最高价；
+                                                pullback = ln([s, t] 最高收盘 / close_t) / height；
                                                 vol_shrink = new.vol_mean / step.vol_max；
                                                 low_age = 距新平台最近一次严格创新低的根数（没创过为 None）；
                                                 dump_ratio = 最近 dump_window 根内跌掉的部分占阶跃涨幅的最大比例
@@ -273,19 +287,23 @@ class PlateauDetector:
     - 数据开头不足 L+1 根不产（最早的阶跃起点是第 L+1 根）。
     - 旧平台成交量全 0 时 vol_ratio 为 None，平台交界放量判不成立。
     - 旧平台 |r| 全为 0（收盘一根都没动过）时 σ 中位数、平均数都是 0，不开段。
-    - 往前找只看最高价抬没抬高：猛涨前一两根小 K 线只要最高价比前一天高就会被算进阶跃（实测 13 只
-      标注股约三分之一的阶跃往前多吸 1 根以上，其中近一半那根涨跌不到旧平台波动），阶跃的根数、
-      平均量随之变化。
+    - 往前找只管开段那根之前：开段那根之后靠「最高价抬高」往后并入的根不看涨多涨少，开段那根自己够猛
+      （r ≥ strong_k·σ）就是起点——随后的小 K 线、再随后的更猛的一根都并进同一次阶跃（KULR 2024-11：
+      11-20 自己开段，11-21、11-22 两根小阳线往后并入，起点仍是 11-20）。往前找也只看收盘涨幅：涨过
+      旧平台日常波动 back_k 倍的根照样纳入，哪怕它离猛涨那根差得远。
     - 停顿窗里够猛却没创新高的根既不算续上、也不另开阶跃。
     - 旧平台窗里含更早一次阶跃时 old_flat_ratio 偏大（旧平台固定取 L 根、不往回找起点）。
 
     构造参数：
     - old_window:      L，旧平台根数，也是 σ_i 的回看窗（结构型）
     - strong_k:        开段与续上的倍数（取机制值，强度交给 where）（结构型）
+    - back_k:          往前找起点时，一根的 r 须超过 back_k·σ 才纳入阶跃（结构型：改起点、旧平台随之
+                       前后移；取得越大起点只会越靠后，往前找的那串是同一条路上截得更短，但下游字段
+                       全跟着变，每档要重跑本级；取 -inf 即只看最高价抬高的旧切法）
     - max_step_bars:   一次阶跃各版本的总跨度上限（防失控的机制值，结构型）
     - max_pause:       停顿最多几根仍可续上（结构型）
     - max_days:        当天距阶跃末根最多几根（t ≤ e + max_days；过滤型）
-    - overhead_window: overhead 的前高从当天往前看多少根（字段窗口：只改字段值、不改事件集）
+    - overhead_window: overhead 的前高从阶跃起点往前看多少根（字段窗口：只改字段值、不改事件集）
     - calm_window:     recent_range 看新平台最后多少根（字段窗口）
     - dump_window:     dump_ratio 看最近多少根之内的回落（字段窗口）
     """
@@ -299,8 +317,9 @@ class PlateauDetector:
     # 不参与切段、续上与 gate,故成立。on_gate 诊断侧信道同样不受 max_days 影响。
     filter_params: ClassVar[dict[str, tuple[str, str]]] = {"max_days": ("days", "<=")}
 
-    def __init__(self, old_window: int, strong_k: float, max_step_bars: int, max_pause: int,
-                 max_days: int, overhead_window: int, calm_window: int, dump_window: int):
+    def __init__(self, old_window: int, strong_k: float, back_k: float, max_step_bars: int,
+                 max_pause: int, max_days: int, overhead_window: int, calm_window: int,
+                 dump_window: int):
         for name, v in (("old_window", old_window), ("max_step_bars", max_step_bars),
                         ("overhead_window", overhead_window), ("calm_window", calm_window)):
             if v < 1:
@@ -310,6 +329,7 @@ class PlateauDetector:
                 raise ValueError(f"{name} 须 ≥ 0,得到 {v}")
         self.old_window = old_window
         self.strong_k = strong_k
+        self.back_k = back_k
         self.max_step_bars = max_step_bars
         self.max_pause = max_pause
         self.max_days = max_days
@@ -364,10 +384,11 @@ class PlateauDetector:
             if not (sigma > 0 and r[i] >= k * sigma):
                 i += 1
                 continue
-            # 2. 起点往前找
+            # 2. 起点往前找:碰到没抬高、量坏、涨得少(r ≤ back_k·σ)、旧平台窗不干净或波动为 0 的根就停
             s = i
             if up[i]:
                 while (s - 1 >= L + 1 and up[s - 1] and vol_ok[s - 1]
+                       and r[s - 1] > self.back_k * sigma
                        and clean(price_bad_cum, s - 1 - L - 1, s - 1)
                        and clean(vol_bad_cum, s - 1 - L, s - 1)
                        and _sigma(abs_r[s - 1 - L:s - 1]) > 0):
@@ -444,8 +465,9 @@ class PlateauDetector:
             vol_mean=float(vol[lo:s].mean()),
         )
         base = float(close[s - 1])
-        # overhead 的前高只取价格好的根(坏根记 -inf,不参与取最大)
-        high_ok = np.where(price_ok, high, -np.inf)
+        # overhead 的前高:阶跃前 overhead_window 根内价格好的根的最高价(坏根记 -inf,不参与取最大;
+        # [s-L-1, s] 开段 / 往前找时已查过价格全好,窗口至少含 s-1,恒有限)
+        prior_high = float(np.where(price_ok, high, -np.inf)[max(0, s - self.overhead_window):s].max())
         for v, (e, _) in enumerate(versions):
             if v + 1 < len(versions):
                 t_cap = versions[v + 1][1] - 1
@@ -469,16 +491,16 @@ class PlateauDetector:
                 vol_mean=float(vol[s:e + 1].mean()),
                 vol_max=vmax,
             )
-            if e + 1 >= n or not price_ok[e + 1]:
-                continue
-            # 滚动量:新平台 [e+1, t-1] 的最低/最高收盘、[s, t-1] 的最高价、[e+2, t-1] 里最近一次
-            # 严格创新低的那根;派发:[s, u] 的最高收盘、已见过的最大吃掉比例。
-            # 产完 t 再把 t 并进来(派发的 u 含当天,先并再产)。
-            new_min = new_max = float(close[e + 1])
-            high_max = float(high[s:e + 2].max())
+            overhead = prior_high / float(high[s:e + 1].max())
+            # 滚动量:[s, t-1] 的最高价、[e+1, t-1] 的最低收盘、[e+2, t] 里最近一次严格创新低的那根;
+            # 派发 / 回撤:[s, u] 的最高收盘(peak)、已见过的最大吃掉比例。派发与回撤的 u 含当天,
+            # 先并 t 再产;最高价、最低收盘产完 t 再并进来。
+            high_max = float(high[s:e + 1].max())
+            run_min: Optional[float] = None
             last_low: Optional[int] = None
             peak = top_close
             dump: Optional[float] = None
+            first_new: Optional[NewPlatform] = None   # [e+1, e+1]:t = e+1、e+2 共用
 
             def eat(u: int) -> None:
                 nonlocal peak, dump
@@ -489,27 +511,20 @@ class PlateauDetector:
                     x = float(np.log(recent / cu) / np.log(peak / base))
                     dump = x if dump is None else max(dump, x)
 
-            eat(e + 1)
-            for t in range(e + 2, min(e + self.max_days, t_cap) + 1):
+            for t in range(e + 1, min(e + self.max_days, t_cap) + 1):
                 if not price_ok[t]:
-                    break   # 坏数据截断:之后的实例都要读这根
+                    break   # 坏数据截断:之后的实例都要读这根(t = e+1 坏则这个版本一个不产)
                 ct = float(close[t])
                 eat(t)
-                nc = close[e + 1:t]
-                recent = nc[-self.calm_window:]
-                nv = vol[e + 1:t]
-                nv = nv[np.isfinite(nv) & (nv >= 0)]
-                new = NewPlatform(
-                    start_idx=e + 1, end_idx=t - 1, confirm_idx=t - 1,
-                    bars=t - 1 - e,
-                    low=new_min,
-                    range=float(np.log(new_max / new_min)),
-                    recent_range=float(np.log(recent.max() / recent.min())),
-                    sigma=_sigma(abs_r[e + 1:t]),
-                    vol_mean=float(nv.mean()) if nv.size else None,
-                )
-                low_at = t if ct < new_min else last_low
-                prior_high = float(high_ok[min(max(0, t - self.overhead_window), s - 1):s].max())
+                ne = max(t - 1, e + 1)   # 新平台末根:阶跃完成当天(t = e+1)取当天这一根
+                if ne == e + 1 and first_new is not None:
+                    new = first_new
+                else:
+                    new = self._new_platform(e, ne, close, vol, abs_r)
+                    if ne == e + 1:
+                        first_new = new
+                if run_min is not None and ct < run_min:
+                    last_low = t
                 today = today_cache.get(t)
                 if today is None:
                     today = Today(start_idx=t, end_idx=t, confirm_idx=t,
@@ -524,14 +539,29 @@ class PlateauDetector:
                     calm_ratio=new.recent_range / height,
                     keep_ratio=float(np.log(ct / old.level)) / height,
                     vs_high=ct / high_max,
-                    overhead=prior_high / ct,
+                    overhead=overhead,
+                    pullback=float(np.log(peak / ct)) / height,
                     vol_shrink=(new.vol_mean / step.vol_max
                                 if new.vol_mean is not None and step.vol_max > 0 else None),
-                    low_age=(t - low_at) if low_at is not None else None,
+                    low_age=(t - last_low) if last_low is not None else None,
                     dump_ratio=dump,
                     old=old, step=step, new=new, today=today,
                 ))
-                last_low = low_at
-                new_min = min(new_min, ct)
-                new_max = max(new_max, ct)
+                run_min = ct if run_min is None else min(run_min, ct)
                 high_max = max(high_max, float(high[t]))
+
+    def _new_platform(self, e, ne, close, vol, abs_r) -> NewPlatform:
+        """新平台段 [e+1, ne](ne ≥ e+1;各根价格都好,产 plateau 前已查)。"""
+        nc = close[e + 1:ne + 1]
+        recent = nc[-self.calm_window:]
+        nv = vol[e + 1:ne + 1]
+        nv = nv[np.isfinite(nv) & (nv >= 0)]
+        return NewPlatform(
+            start_idx=e + 1, end_idx=ne, confirm_idx=ne,
+            bars=ne - e,
+            low=float(nc.min()),
+            range=float(np.log(nc.max() / nc.min())),
+            recent_range=float(np.log(recent.max() / recent.min())),
+            sigma=_sigma(abs_r[e + 1:ne + 1]),
+            vol_mean=float(nv.mean()) if nv.size else None,
+        )

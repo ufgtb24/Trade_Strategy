@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行首示意</title>
+<!--
+  一次性示意页（研究用，不连后端、不入正式代码）：让用户看清反馈面板里「行首」长什么样，
+  以及用户给 node 的段、自由时段在图上怎么画。数据是 GOVX f-pc-107 的写法（ui-storage.md 第 10.1 节），
+  只是静态画面，没有交互。配色：黑字；node 事件用中蓝 rgb(26,128,186)；用户的段一律黑色横杠，靠深浅与形状和事件分开。
+-->
+<style>
+  :root {
+    --bg: #ffffff; --ink: #000000; --rule: #333333; --chip-bg: #ffffff; --biz-bg: #ececec;
+    --band-bg: #f4f4f4; --event: rgb(26,128,186); --fbband: rgba(0,0,0,0.06); --nil: #8a8a8a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #121212; --ink: #f2f2f2; --rule: #cfcfcf; --chip-bg: #1c1c1c; --biz-bg: #2e2e2e;
+      --band-bg: #1e1e1e; --event: rgb(70,160,215); --fbband: rgba(255,255,255,0.08); --nil: #9a9a9a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #121212; --ink: #f2f2f2; --rule: #cfcfcf; --chip-bg: #1c1c1c; --biz-bg: #2e2e2e;
+    --band-bg: #1e1e1e; --event: rgb(70,160,215); --fbband: rgba(255,255,255,0.08); --nil: #9a9a9a;
+  }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink);
+         font: 14px/1.5 system-ui, -apple-system, "Noto Sans SC", sans-serif; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p.note { margin: 0 0 16px; max-width: 900px; }
+  .mono { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; font-size: 12.5px; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .panel { border: 1.5px solid var(--rule); background: var(--chip-bg); padding: 10px 12px; width: min(560px, 100%); box-sizing: border-box; }
+  .hdr, .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .hdr { margin-bottom: 8px; }
+  .k { width: 52px; flex: none; }
+  .chip { border: 1px solid var(--rule); background: var(--chip-bg); padding: 1px 6px; white-space: nowrap; }
+  .chip b { font-weight: 800; }
+  .tag { border: 1px solid var(--rule); padding: 0 4px; margin-left: 2px; }
+  .biz { background: var(--biz-bg); padding: 1px 6px; }
+  .line { border-top: 1px dashed var(--rule); padding: 6px 0 4px; }
+  .line .no { width: 18px; flex: none; }
+  .body { margin: 4px 0 0 24px; }
+  .atom { border: 1px solid var(--rule); background: var(--biz-bg); padding: 0 4px; }
+  .foot { display: flex; justify-content: flex-end; margin-top: 8px; }
+  .nil { color: var(--nil); }
+  table.legend { border-collapse: collapse; margin-top: 12px; }
+  table.legend td { border: 1px solid var(--rule); padding: 3px 8px; vertical-align: top; }
+  svg text { fill: var(--ink); font-family: ui-monospace, Menlo, monospace; font-size: 11px; }
+  .chart { width: min(620px, 100%); }
+</style>
+</head>
+<body>
+<h1>行首示意（GOVX 2022-09-09～09-12 那族反馈）</h1>
+<p class="note">左边是面板：每一行上面是行首（等宽小块），下面是原话（正常字体，【】是嵌进去的原子）。右边是图：副图每个 node 一条 band，蓝色是 app 认出的事件，黑色带端头的横杠是你给这个 node 的段（粗端头 = 你动过的那一头）；主图顶上的黑横杠是自由时段。静态画面，日期与 ui-storage.md 第 10.1 节一致。</p>
+
+<div class="wrap">
+  <div class="panel" role="figure" aria-label="反馈面板示意">
+    <div class="hdr mono">
+      <span class="chip">FEEDBACK</span><span class="biz">GOVX</span>
+      <span class="chip">2022-09-09→2022-09-12</span><span class="chip">family</span>
+    </div>
+    <div class="row mono">
+      <span class="k">nodes</span>
+      <span class="chip">old_plat</span><span class="chip">step</span><span class="chip">new_plat</span>
+      <span class="chip">plateau</span><span class="chip">today</span><span class="chip">+period</span>
+    </div>
+
+    <div class="line">
+      <div class="row mono">
+        <span class="no">1</span>
+        <span class="chip" title="终点拨过（加粗）；和当前 app 不同">step 07-25→<b>08-01</b></span><span class="tag">≠app</span>
+      </div>
+      <div class="body">阶跃终点不对，应该在最高点结束。<span class="atom">阶跃上涨耗时较久</span>，且<span class="atom">经历持续放量</span>，疑似大幅拉升本身，而不是上涨前的机构资金注入充值</div>
+    </div>
+
+    <div class="line">
+      <div class="row mono">
+        <span class="no">2</span>
+        <span class="chip" title="终点各买点日不同，开口">new_plat 07-27→…</span>
+        <span class="chip" title="自由时段，终点到当天">period 08-02→…</span>
+      </div>
+      <div class="body"><span class="atom">持续阴跌</span>，且<span class="atom">回吐比例太大</span>，坐实派发</div>
+    </div>
+
+    <div class="line">
+      <div class="row mono">
+        <span class="no">3</span><span class="nil">（空行首）</span>
+      </div>
+      <div class="body nil">（只写一句话的老路：不点任何块，直接写）</div>
+    </div>
+
+    <div class="foot mono"><span class="chip">save</span></div>
+
+    <table class="legend mono">
+      <tr><td>加粗日期</td><td>你拨过的那一头（切法陈述）</td></tr>
+      <tr><td>07-26 ok</td><td>你确认过「这一头 app 切对了」</td></tr>
+      <tr><td>≠app</td><td>有一头和当前 app 不同</td></tr>
+      <tr><td>…</td><td>这一处各段这一头不同（开口）</td></tr>
+      <tr><td>step ×2</td><td>这一处有两个互不相交的事件组，可切换</td></tr>
+      <tr><td>dist none</td><td>这一处没有这个 node 的事件</td></tr>
+      <tr><td>period</td><td>自由时段：现象在这几天，不表态切法</td></tr>
+    </table>
+  </div>
+
+  <svg class="chart" viewBox="0 0 620 330" role="img" aria-label="图上画法示意">
+    <!-- 横轴：每根 K 线 20 像素；07-25 在 x=150，08-01 在 x=250～270，08-02 在 x=270 -->
+    <rect x="0" y="0" width="620" height="330" fill="var(--bg)"/>
+    <!-- 反馈范围的竖带只示意在右侧窗外，这里省略 -->
+    <!-- 主图区 -->
+    <text x="4" y="14">主图</text>
+    <!-- 自由时段横杠：08-02 起，到当天（箭头向右） -->
+    <line x1="270" y1="30" x2="612" y2="30" stroke="var(--ink)" stroke-width="2"/>
+    <line x1="270" y1="24" x2="270" y2="36" stroke="var(--ink)" stroke-width="3"/>
+    <polygon points="612,25 620,30 612,35" fill="var(--ink)"/>
+    <text x="274" y="22">period 08-02→…（第 2 行）</text>
+    <!-- 示意价格线 -->
+    <polyline fill="none" stroke="var(--rule)" stroke-width="1.5"
+      points="10,150 30,149 50,151 70,150 90,150 110,148 130,150 160,120 180,95 200,104 220,92 240,80 260,60 280,72 300,80 320,86 340,92 360,98 380,102 400,108 420,112 440,116 460,118 480,122 500,124 520,126 540,128 560,129 580,131 600,132 615,133"/>
+    <!-- 日期刻度 -->
+    <text x="140" y="176">07-25</text><text x="244" y="176">08-01</text><text x="434" y="176">08-12</text>
+
+    <!-- 副图：每个 node 一条 band -->
+    <text x="4" y="198">副图</text>
+    <!-- old_plat band -->
+    <rect x="0" y="204" width="620" height="30" fill="var(--band-bg)"/>
+    <text x="4" y="223">old_plat</text>
+    <rect x="66" y="216" width="84" height="12" fill="var(--event)"/><polygon points="66,216 60,222 66,228" fill="var(--event)"/>
+    <!-- step band：app 的两个事件组 07-25～07-26、07-28～08-01 -->
+    <rect x="0" y="240" width="620" height="38" fill="var(--band-bg)"/>
+    <text x="4" y="266">step</text>
+    <rect x="150" y="258" width="40" height="12" fill="var(--event)"/>
+    <rect x="210" y="258" width="60" height="12" fill="var(--event)"/>
+    <!-- 你给 step 的段：07-25→08-01，起点没动（细端头）、终点拨过（粗端头） -->
+    <line x1="150" y1="248" x2="270" y2="248" stroke="var(--ink)" stroke-width="2"/>
+    <line x1="150" y1="243" x2="150" y2="253" stroke="var(--ink)" stroke-width="1"/>
+    <line x1="270" y1="242" x2="270" y2="254" stroke="var(--ink)" stroke-width="4"/>
+    <text x="278" y="252">你：07-25→08-01（app 切成 2 段）</text>
+    <!-- new_plat band：app 从 07-27 起 -->
+    <rect x="0" y="284" width="620" height="30" fill="var(--band-bg)"/>
+    <text x="4" y="303">new_plat</text>
+    <rect x="190" y="296" width="430" height="12" fill="var(--event)"/>
+    <text x="196" y="292">app 07-27→…（和你的阶跃重叠一截，看得见，不联动）</text>
+  </svg>
+</div>
+</body>
+</html>

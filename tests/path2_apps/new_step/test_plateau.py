@@ -21,7 +21,7 @@ L = 15
 OVERHEAD_W = 60
 CALM_W = 10
 DUMP_W = 10
-KW = dict(old_window=L, strong_k=3.0, max_step_bars=30, max_pause=3, max_days=40,
+KW = dict(old_window=L, strong_k=3.0, back_k=1.0, max_step_bars=30, max_pause=3, max_days=40,
           overhead_window=OVERHEAD_W, calm_window=CALM_W, dump_window=DUMP_W)
 
 
@@ -142,23 +142,23 @@ def ref_fields(bars, s, e, t, lw=L):
     top = max(c[s:e + 1])
     height = math.log(top / level)
     max_ret = max(r(j) for j in range(s, e + 1))
-    new_c = c[e + 1:t]
-    new_sigma = ref_sigma(abs(r(j)) for j in range(e + 1, t))
+    ne = max(t - 1, e + 1)                  # 新平台末根:阶跃完成当天取当天这一根
+    new_c = c[e + 1:ne + 1]
+    new_sigma = ref_sigma(abs(r(j)) for j in range(e + 1, ne + 1))
     new_range = math.log(max(new_c) / min(new_c))
     recent = new_c[-CALM_W:]
     recent_range = math.log(max(recent) / min(recent))
-    new_vols = [x for x in v[e + 1:t] if math.isfinite(x) and x >= 0]
+    new_vols = [x for x in v[e + 1:ne + 1] if math.isfinite(x) and x >= 0]
     new_vol_mean = sum(new_vols) / len(new_vols) if new_vols else None
     step_vol_max = max(v[s:e + 1])
     old_range = math.log(max(old_c) / min(old_c))
-    lo = min(max(0, t - OVERHEAD_W), s - 1)
     return {
         "old": dict(level=level, range=old_range, sigma=old_sigma, vol_mean=vol_mean),
         "step": dict(bars=e - s + 1, rise=top / c[s - 1] - 1, max_ret=max_ret,
                      vs_left=max_ret / old_sigma,
                      vol_ratio=step_vol_max / vol_mean if vol_mean > 0 else None,
                      vol_mean=sum(v[s:e + 1]) / (e - s + 1), vol_max=step_vol_max),
-        "new": dict(bars=t - 1 - e, low=min(new_c), range=new_range, recent_range=recent_range,
+        "new": dict(bars=ne - e, low=min(new_c), range=new_range, recent_range=recent_range,
                     sigma=new_sigma, vol_mean=new_vol_mean),
         "today": dict(body=c[t] / o[t] - 1),
         "plateau": dict(days=t - e, height=height, old_flat_ratio=old_range / height,
@@ -166,7 +166,8 @@ def ref_fields(bars, s, e, t, lw=L):
                         calm_ratio=recent_range / height,
                         keep_ratio=math.log(c[t] / level) / height,
                         vs_high=c[t] / max(h[s:t]),
-                        overhead=max(h[lo:s]) / c[t],
+                        overhead=max(h[max(0, s - OVERHEAD_W):s]) / max(h[s:e + 1]),
+                        pullback=math.log(max(c[s:t + 1]) / c[t]) / height,
                         vol_shrink=(new_vol_mean / step_vol_max
                                     if new_vol_mean is not None and step_vol_max > 0 else None),
                         low_age=ref_low_age(c, e, t),
@@ -197,16 +198,41 @@ def assert_all_fields(bars, evs, lw=L):
 
 def test_one_step_one_family():
     evs = detect(base_bars())
-    # 阶跃 [20, 21]:22 最高价回落、阶跃完成;不再按前缀各成一族;35 跌回旧平台价位不收族
-    assert {key(ev) for ev in evs} == {(20, 21, t) for t in range(23, 42)}
-    assert len(evs) == 19
+    # 阶跃 [20, 21]:22 最高价回落、阶跃完成,当天就产;不再按前缀各成一族;35 跌回旧平台价位不收族
+    assert {key(ev) for ev in evs} == {(20, 21, t) for t in range(22, 42)}
+    assert len(evs) == 20
     assert all(type(ev) is PlateauEvent for ev in evs)
 
 
-def test_first_day_after_step_not_produced():
-    evs = detect(base_bars())
-    assert all(ev.today.start_idx >= ev.step.end_idx + 2 for ev in evs)
-    assert min(ev.days for ev in evs) == 2
+def test_step_completion_day_is_produced_with_one_bar_new_platform():
+    """阶跃完成当天(22,最高价回落那天)也产:新平台还一根都没有,取当天这一根 [22, 22];
+    它与第二天(23)的新平台是同一段、同一个对象。"""
+    bars = base_bars()
+    by_t = {ev.today.start_idx: ev for ev in detect(bars)}
+    assert min(by_t) == 22
+    a, b = by_t[22], by_t[23]
+    assert a.days == 1 and b.days == 2
+    assert (a.new.start_idx, a.new.end_idx, a.new.confirm_idx) == (22, 22, 22)
+    assert a.new is b.new
+    assert a.new.bars == 1 and a.new.range == 0.0 and a.new.recent_range == 0.0
+    assert a.new.sigma == pytest.approx(math.log(14.0 / 13.9))     # 只有 |r_22| 一根
+    assert a.vs_right == pytest.approx(math.log(12.0 / 10.05) / math.log(14.0 / 13.9))
+    assert a.calm_ratio == 0.0
+    assert a.vol_shrink == pytest.approx(2000.0 / 8000.0)            # 当天一根的量 / 阶跃最大量
+    assert a.low_age is None                                          # 新平台第一天不算创新低
+    assert a.vs_high == pytest.approx(13.9 / 14.5)                   # 相对阶跃段 [20, 21] 的最高价
+    assert a.keep_ratio == pytest.approx(math.log(13.9 / 10.05) / math.log(14.0 / 10.05))
+    assert a.dump_ratio == pytest.approx(math.log(14.0 / 13.9) / math.log(14.0 / 10.05))
+    assert a.today.start_idx == a.end_idx == a.confirm_idx == 22
+    assert_all_fields(bars, [a, b])
+
+
+def test_completion_day_vs_right_none_when_flat_jump():
+    """阶跃完成当天收盘与阶跃末根同价:新平台那一根的波动为 0,vs_right 为 None。"""
+    bars = base_bars()
+    bars["closes"][22] = 14.0
+    by_t = {ev.today.start_idx: ev for ev in detect(bars)}
+    assert by_t[22].new.sigma == 0.0 and by_t[22].vs_right is None
 
 
 def test_falling_back_to_old_level_does_not_end_family():
@@ -224,19 +250,27 @@ def test_spans_and_confirm():
         assert (ev.start_idx, ev.end_idx, ev.confirm_idx) == (s - L, t, t)
         assert (ev.old.start_idx, ev.old.end_idx, ev.old.confirm_idx) == (s - L, s - 1, s - 1)
         assert (ev.step.start_idx, ev.step.end_idx, ev.step.confirm_idx) == (s, e, e)
-        assert (ev.new.start_idx, ev.new.end_idx, ev.new.confirm_idx) == (e + 1, t - 1, t - 1)
+        ne = max(t - 1, e + 1)
+        assert (ev.new.start_idx, ev.new.end_idx, ev.new.confirm_idx) == (e + 1, ne, ne)
         assert (ev.today.start_idx, ev.today.end_idx, ev.today.confirm_idx) == (t, t, t)
     assert Today.is_point and not PlateauEvent.is_point
 
 
 # ── 起点、终点、续上 ──
 
-def test_start_walks_back_along_rising_highs():
-    """猛涨那根(20)之前 18、19 两根最高价一根比一根高(涨得很少):往前找把它们算进阶跃,
-    17 最高价没抬高,停在 18。"""
+# 旧平台收盘 10.0 / 10.05 交替,开段那根(20)的旧平台波动 σ = |r| 的中位数 = ln(10.05/10.0)(奇数根那一跳)。
+
+def walk_bars(c18, h18, c19, h19):
     bars = base_bars()
-    bars["closes"][18], bars["highs"][18] = 10.1, 10.3
-    bars["closes"][19], bars["highs"][19] = 10.15, 10.4
+    bars["closes"][18], bars["highs"][18] = c18, h18
+    bars["closes"][19], bars["highs"][19] = c19, h19
+    return bars
+
+
+def test_start_walks_back_over_bars_rising_more_than_old_wobble():
+    """猛涨那根(20)之前 18、19 两根最高价一根比一根高、各涨约 2σ(超过旧平台日常波动、不到开段倍数):
+    往前找把它们算进阶跃,17 最高价没抬高,停在 18;旧平台随之前移到 [3, 17]。"""
+    bars = walk_bars(10.15, 10.3, 10.25, 10.4)
     evs = detect(bars)
     assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(18, 21)}
     ev = evs[0]
@@ -244,6 +278,46 @@ def test_start_walks_back_along_rising_highs():
     assert ev.step.bars == 4
     assert ev.step.rise == pytest.approx(14.0 / bars["closes"][17] - 1)
     assert_all_fields(bars, evs)
+
+
+def test_start_walk_back_stops_at_small_bar():
+    """18、19 最高价都抬高,但 18 只涨 ln(10.1/10.05) < σ(涨得少):往前找停在 19,18 及更早归旧平台;
+    18、19 都涨得少时起点就是开段那根 20。back_k 取 -inf 即只看最高价抬高的旧切法,吸到 18。"""
+    bars = walk_bars(10.1, 10.3, 10.2, 10.4)
+    evs = detect(bars)
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(19, 21)}
+    assert (evs[0].old.start_idx, evs[0].old.end_idx) == (4, 18)
+    assert_all_fields(bars, evs)
+    small = walk_bars(10.1, 10.3, 10.15, 10.4)        # 19 只涨 ln(10.15/10.1) < σ
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in detect(small)} == {(20, 21)}
+    old_way = detect(bars, back_k=-math.inf)
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in old_way} == {(18, 21)}
+
+
+def test_start_walk_back_tie_counts_as_small():
+    """19 收盘照旧 10.05(从 10.0 涨 ln(10.05/10.0),恰好等于开段那根的 σ),只把最高价抬高:
+    涨幅恰好等于旧平台日常波动也算涨得少,不纳入;back_k 略小于 1 时纳入。"""
+    bars = base_bars()
+    bars["highs"][19] = 10.3
+    c = np.array(bars["closes"], dtype=float)
+    absr = np.abs(np.log(c[1:] / c[:-1]))
+    sigma20 = float(np.median(absr[4:19]))            # r_5..r_19
+    assert sigma20 == float(np.log(c[19] / c[18]))     # 19 那一跳恰好等于 σ
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in detect(bars)} == {(20, 21)}
+    assert {(ev.step.start_idx, ev.step.end_idx) for ev in detect(bars, back_k=0.99)} == {(19, 21)}
+
+
+def test_back_k_only_moves_start_later():
+    """back_k 越大起点只会越靠后(往前找是同一条路上截得更短),阶跃末根不变。
+    r_18 = ln(10.08/10.05) ≈ 0.6σ、r_19 = ln(10.2/10.08) ≈ 2.4σ。"""
+    bars = walk_bars(10.08, 10.3, 10.2, 10.4)
+    starts = []
+    for k in (-math.inf, 0.0, 0.5, 1.0, 1.5, 2.5, 10.0):
+        evs = detect(bars, back_k=k)
+        assert {ev.step.end_idx for ev in evs} == {21}
+        starts.append(min(ev.step.start_idx for ev in evs))
+        assert_all_fields(bars, evs)
+    assert starts == [18, 18, 18, 19, 19, 20, 20]
 
 
 def test_end_by_high_and_height_by_close():
@@ -264,8 +338,9 @@ def test_resume_after_pause_overrides_forward_only():
     bars = resume_bars()
     evs = detect(bars)
     keys = {key(ev) for ev in evs}
-    # 第一个版本 [20,21]:停顿那几天照旧产(23),续上那天(24)起换版本;第二个版本 [20,25] 含停顿两根
-    assert keys == {(20, 21, 23)} | {(20, 25, t) for t in range(27, 41)}
+    # 第一个版本 [20,21]:完成当天(22)起产、停顿那几天照旧产(23),续上那天(24)起换版本;
+    # 第二个版本 [20,25] 含停顿两根,完成当天(26)起产
+    assert keys == {(20, 21, 22), (20, 21, 23)} | {(20, 25, t) for t in range(26, 41)}
     assert len({id(ev.old) for ev in evs}) == 1                      # 同一个起点一个旧平台
     v2 = next(ev for ev in evs if ev.step.end_idx == 25)
     assert v2.step.bars == 6
@@ -278,7 +353,7 @@ def test_resume_after_pause_overrides_forward_only():
 def test_strong_bar_in_pause_without_new_high_is_neither_resume_nor_new_step():
     evs = detect(pause_strong_bars())
     assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(20, 21)}
-    assert {ev.today.start_idx for ev in evs} == set(range(23, 41))
+    assert {ev.today.start_idx for ev in evs} == set(range(22, 41))
 
 
 def test_pause_longer_than_max_pause_starts_no_resume():
@@ -307,7 +382,7 @@ def test_causal_truncation(make, over):
 
 def test_too_long_resume_stops_the_step_at_resume():
     evs = detect(resume_bars(), max_step_bars=4)
-    assert {key(ev) for ev in evs} == {(20, 21, 23)}
+    assert {key(ev) for ev in evs} == {(20, 21, 22), (20, 21, 23)}
 
 
 # ── 字段值 ──
@@ -384,7 +459,13 @@ def test_shared_objects():
     for ev in evs:
         today_ids.setdefault(ev.today.start_idx, set()).add(id(ev.today))
     assert all(len(v) == 1 for v in today_ids.values())
-    assert len({id(ev.new) for ev in evs}) == len(evs)                # 新平台逐实例新造
+    # 新平台逐实例新造,只有阶跃完成当天与第二天共用同一段 [e+1, e+1](两个版本各一对)
+    assert len({id(ev.new) for ev in evs}) == len(evs) - 2
+    for ev in evs:
+        twin = [o for o in evs if o.new is ev.new]
+        assert len(twin) in (1, 2)
+        if len(twin) == 2:
+            assert {o.days for o in twin} == {1, 2}
     assert len({id(ev) for ev in evs}) == len(evs)
 
 
@@ -509,7 +590,7 @@ def test_gate_step_too_long():
     assert g.threshold == 2.0 and g.op == "<=" and g.threshold_param == "max_step_bars"
     evs = detect(three_step_bars())
     assert {(ev.step.start_idx, ev.step.end_idx) for ev in evs} == {(20, 22)}
-    assert {ev.today.start_idx for ev in evs} == set(range(24, 35))
+    assert {ev.today.start_idx for ev in evs} == set(range(23, 35))
 
 
 def test_normal_family_end_emits_no_gate():
@@ -532,6 +613,7 @@ def test_vs_right_none_when_new_sigma_zero():
     bars = base_bars()
     bars["closes"][22] = 14.0             # 22 与 21 同收:新平台 [22,22] 的 σ = 0
     by_key = {key(ev): ev for ev in detect(bars)}
+    assert by_key[(20, 21, 22)].vs_right is None              # 完成当天:新平台就是 22 这一根
     assert by_key[(20, 21, 23)].new.sigma == 0.0
     assert by_key[(20, 21, 23)].vs_right is None
     assert by_key[(20, 21, 24)].vs_right is None           # [22,23] 两根都同收
@@ -641,7 +723,7 @@ def test_small_window_literals():
     r4 = ln(11.0 / 10.35)
     evs = detect(bars, old_window=3)
     by_key = {key(ev): ev for ev in evs}
-    assert set(by_key) == {(4, 5, t) for t in range(7, 11)}
+    assert set(by_key) == {(4, 5, t) for t in range(6, 11)}
 
     b8 = by_key[(4, 5, 8)]                                     # 新平台 [6,7]
     assert (b8.old.start_idx, b8.old.end_idx) == (1, 3)
@@ -706,32 +788,89 @@ def test_all_zero_old_platform_does_not_open_or_walk_back_into_it():
     assert all(ev.old.sigma > 0 for ev in evs)
 
 
-def overhead_bars():
-    """0..39 旧平台 10.0 / 10.05 交替、最高价 10.2,第 15 根上影线冲到 30(收盘不变);40、41 阶跃
-    12.0、14.0(最高 12.1、14.5);42..85 新平台 13.9 / 14.0 交替(最高 14.1)。"""
-    closes = old_closes(40) + [12.0, 14.0]
-    closes += [13.9 if j % 2 == 0 else 14.0 for j in range(42, 86)]
+def overhead_bars(spike_at, spike=30.0):
+    """0..79 旧平台 10.0 / 10.05 交替、最高价 10.2,第 spike_at 根上影线冲到 spike(收盘不变);80、81 阶跃
+    12.0、14.0(最高 12.1、14.5);82..110 新平台 13.9 / 14.0 交替(最高 14.1),第 95 根冲到 16.0
+    (最高 16.2,新平台自己的高点)。"""
+    closes = old_closes(80) + [12.0, 14.0]
+    closes += [13.9 if j % 2 == 0 else 14.0 for j in range(82, 111)]
+    closes[95] = 16.0
     opens = list(closes)
-    for j in range(42, 86):
+    for j in range(82, 111):
         opens[j] = 13.95
-    highs = [10.2] * 40 + [12.1, 14.5] + [14.1] * 44
-    highs[15] = 30.0
-    vols = [1000.0] * 40 + [5000.0, 8000.0] + [2000.0] * 44
+    highs = [10.2] * 80 + [12.1, 14.5] + [14.1] * 29
+    highs[95] = 16.2
+    highs[spike_at] = spike
+    vols = [1000.0] * 80 + [5000.0, 8000.0] + [2000.0] * 29
     return dict(closes=closes, opens=opens, highs=highs, vols=vols)
 
 
-def test_overhead_sees_prior_high_until_it_leaves_the_window():
-    """前高在第 15 根:当天 t 往前 60 根还够得着它时 overhead > 1,t ≥ 76 窗口起点越过 15 后 < 1。"""
-    bars = overhead_bars()
-    by_t = {ev.today.start_idx: ev for ev in detect(bars) if ev.step.start_idx == 40}
-    assert set(by_t) == set(range(43, 82))              # t ≤ e + max_days = 81
-    for t, ev in by_t.items():
-        assert_fields(ev, ref_fields(bars, 40, 41, t)["plateau"])
-        if t - OVERHEAD_W <= 15:
-            assert ev.overhead == pytest.approx(30.0 / bars["closes"][t])
-        else:
-            assert ev.overhead < 1
-    assert by_t[75].overhead > 1 and by_t[76].overhead < 1
+def test_overhead_judges_step_top_against_prior_high_before_step():
+    """overhead = 阶跃前 overhead_window 根内的前高 / 阶跃段最高价,判阶跃本身:同一版本每天都一样,
+    当天收盘、新平台冲出的更高价(95 那根)都不参与。前高在 [s-60, s-1] = [20, 79] 里(第 20 根)才算;
+    第 19 根在窗口外,阶跃最高价 14.5 越过了窗口内的前高 10.2。"""
+    inside = overhead_bars(20)
+    evs = [ev for ev in detect(inside) if ev.step.start_idx == 80]
+    assert {ev.today.start_idx for ev in evs} == set(range(82, 111))
+    assert len({ev.overhead for ev in evs}) == 1
+    assert evs[0].overhead == pytest.approx(30.0 / 14.5)
+    assert_all_fields(inside, evs)
+    outside = overhead_bars(19)
+    evs = [ev for ev in detect(outside) if ev.step.start_idx == 80]
+    assert len({ev.overhead for ev in evs}) == 1
+    assert evs[0].overhead == pytest.approx(10.2 / 14.5)
+    assert_all_fields(outside, evs)
+
+
+def test_overhead_window_clamps_at_data_start():
+    """阶跃前不足 overhead_window 根时从第 0 根看起(主样例 s = 20,窗口 [0, 19])。"""
+    bars = base_bars()
+    bars["highs"][0] = 15.0
+    evs = detect(bars)
+    assert evs and all(ev.overhead == pytest.approx(15.0 / 14.5) for ev in evs)
+
+
+def test_overhead_follows_version_top():
+    """续上换版本后阶跃最高价变了,overhead 跟着变:前高 16.0 压着第一个版本(最高 14.5),
+    续上到 18.5 的第二个版本越过了它。"""
+    bars = resume_bars()
+    bars["highs"][10] = 16.0
+    evs = detect(bars)
+    by_e = {}
+    for ev in evs:
+        by_e.setdefault(ev.step.end_idx, set()).add(ev.overhead)
+    assert set(by_e) == {21, 25} and all(len(v) == 1 for v in by_e.values())
+    assert by_e[21].pop() == pytest.approx(16.0 / 14.5)
+    assert by_e[25].pop() == pytest.approx(16.0 / 18.5)
+    assert_all_fields(bars, evs)
+
+
+def test_pullback_measures_drop_from_highest_close_since_step():
+    """pullback = ln([s, t] 最高收盘 / 当天收盘) / height:新平台在 13.9 / 14.0 间晃,从阶跃最高收盘 14.0
+    跌回 13.9 读数小、收在 14.0 为 0;35 跌回 10.0 吃掉的超过阶跃高度(> 1)。"""
+    bars = base_bars()
+    by_t = {ev.today.start_idx: ev for ev in detect(bars)}
+    height = math.log(14.0 / 10.05)
+    assert by_t[22].pullback == pytest.approx(math.log(14.0 / 13.9) / height)
+    assert by_t[23].pullback == 0.0
+    assert by_t[35].pullback == pytest.approx(math.log(14.0 / 10.0) / height)
+    assert by_t[35].pullback > 1
+    assert by_t[36].pullback == pytest.approx(math.log(14.0 / 10.1) / height)   # 只读当天,站回来变小
+    assert all(ev.pullback >= 0 for ev in by_t.values())
+    assert_all_fields(bars, list(by_t.values()))
+
+
+def test_pullback_peak_includes_new_platform_and_today():
+    """新平台上冲出比阶跃更高的收盘(25 收 15.0)后,回撤从这个更高的收盘量起;当天自己就是最高收盘时为 0。"""
+    bars = base_bars()
+    bars["closes"][25] = 15.0
+    by_t = {ev.today.start_idx: ev for ev in detect(bars) if ev.step.start_idx == 20}
+    height = math.log(14.0 / 10.05)
+    assert by_t[24].pullback == pytest.approx(math.log(14.0 / 13.9) / height)
+    assert by_t[25].pullback == 0.0
+    assert by_t[26].pullback == pytest.approx(math.log(15.0 / 13.9) / height)
+    assert by_t[27].pullback == pytest.approx(math.log(15.0 / 14.0) / height)
+    assert_all_fields(bars, list(by_t.values()))
 
 
 def test_low_age_counts_strict_new_lows_only():
@@ -740,7 +879,7 @@ def test_low_age_counts_strict_new_lows_only():
     bars["closes"][27] = 13.9               # 本来就是 13.9:等于新平台最低,不算
     bars["closes"][29] = 13.8               # 严格新低
     by_t = {ev.today.start_idx: ev for ev in detect(bars)}
-    assert all(by_t[t].low_age is None for t in range(23, 29))
+    assert all(by_t[t].low_age is None for t in range(22, 29))
     assert by_t[29].low_age == 0
     assert [by_t[t].low_age for t in range(30, 35)] == [1, 2, 3, 4, 5]
     assert by_t[35].low_age == 0            # 跌回 10.0,又一次严格新低
