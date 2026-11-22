@@ -401,16 +401,20 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
     await btn().trigger('click')
     expect(fb.panel).not.toBeNull()
     await settle()                                       // 面板「点外面就关」的监听已挂上
-    const down = (el: Element) => el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
-    down(btn().element)
-    await settle()                                       // 点面板外是延后关:等它那一轮过去
+    // 在按钮上按下又松开(没拖开):是「点了一下」,但按钮除外
+    const tap = (el: Element) => {
+      el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+      el.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }))
+    }
+    tap(btn().element)
+    await settle()
     expect(fb.panel).not.toBeNull()
     await btn().trigger('click')
     expect(fb.panel).toBeNull()
-    // 对照:监听确实挂着,按在别处就关
+    // 对照:监听确实挂着,点在别处就关
     await btn().trigger('click')
     await settle()
-    down(document.body)
+    tap(document.body)
     await settle()
     expect(fb.panel).toBeNull()
   })

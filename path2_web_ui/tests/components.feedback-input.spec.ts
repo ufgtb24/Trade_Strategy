@@ -1,26 +1,28 @@
-// 反馈作答面板与 feedback 工具的纯函数:面板开着时按键归不归面板(含输入法组字)、面板默认落点与拖动时留在视口里、
-// 拖选竖带的左右。
+// 反馈作答面板与 feedback 工具的纯函数:面板开着时按键归不归面板(含输入法组字)、焦点在面板里时的按键守卫、
+// Esc 逐层退、按下处是不是滚动条、面板默认落点与拖动时留在视口里、拖选竖带的左右。
 import { describe, it, expect } from 'vitest'
+import { vi } from 'vitest'
 import {
-  NOTE_MAX_H, PANEL_BAR_GAP, PANEL_GAP, clampToViewport, isComposingKey, noteHeight, panelKeyAction, placePanel,
-  rangeBandPx, selectedBandPx, type PanelAnchor,
+  ESC_LAYERS, NOTE_MAX_H, PANEL_BAR_GAP, PANEL_GAP, clampToViewport, createEscLayers, isComposingKey,
+  keepsKeyInPanel, noteHeight, onScrollbar, panelKeyAction, placePanel, rangeBandPx, selectedBandPx, typesText,
+  type PanelAnchor,
 } from '../src/components/feedbackPanel'
 
 describe('panelKeyAction', () => {
-  it('Enter 保存、Esc 关面板', () => {
+  it('Enter 保存、Esc 退一层(没有叠着的层就关面板)', () => {
     expect(panelKeyAction({ key: 'Enter' })).toBe('save')
-    expect(panelKeyAction({ key: 'Escape' })).toBe('close')
+    expect(panelKeyAction({ key: 'Escape' })).toBe('esc')
   })
   it('Shift+Enter 不截(note 里是换行);Shift+Esc 照关', () => {
     expect(panelKeyAction({ key: 'Enter', shiftKey: true })).toBeNull()
-    expect(panelKeyAction({ key: 'Escape', shiftKey: true })).toBe('close')
+    expect(panelKeyAction({ key: 'Escape', shiftKey: true })).toBe('esc')
   })
 
   it('按住 Enter 的自动重复:截下不做事(ignore),不保存;Shift+Enter 的重复照旧不截;Esc 的重复照关', () => {
     expect(panelKeyAction({ key: 'Enter', repeat: true })).toBe('ignore')
     expect(panelKeyAction({ key: 'Enter', repeat: false })).toBe('save')
     expect(panelKeyAction({ key: 'Enter', repeat: true, shiftKey: true })).toBeNull()
-    expect(panelKeyAction({ key: 'Escape', repeat: true })).toBe('close')
+    expect(panelKeyAction({ key: 'Escape', repeat: true })).toBe('esc')
     expect(panelKeyAction({ key: 'Enter', repeat: true, isComposing: true })).toBeNull()
     expect(panelKeyAction({ key: 'Enter', repeat: true, ctrlKey: true })).toBeNull()
     expect(panelKeyAction({ key: 'Enter', repeat: true }, true)).toBeNull()      // 焦点在面板外的输入框里
@@ -138,5 +140,114 @@ describe('noteHeight', () => {
     expect(noteHeight(57, 2)).toBe(59)
     expect(noteHeight(1000, 2)).toBe(NOTE_MAX_H)
     expect(noteHeight(1000, 2, 80)).toBe(80)
+  })
+})
+
+describe('keepsKeyInPanel(焦点在面板里时挡不挡在面板里)', () => {
+  it('挡:会删框或反馈、换股、点亮工具、走动、复制、收栏的键,打字的键,空格', () => {
+    for (const key of ['Delete', 'Backspace', 'PageUp', 'PageDown', 'F', 'B', 'C', 'L', 'R', 'f',
+                       'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'Tab', 'Home', 'End']) {
+      expect(keepsKeyInPanel({ key })).toBe(true)
+    }
+  })
+  it('放:只按修饰键本身(按住 Ctrl 锁十字线等要知道它按着)', () => {
+    for (const key of ['Shift', 'Control', 'Alt', 'Meta', 'AltGraph', 'CapsLock']) {
+      expect(keepsKeyInPanel({ key })).toBe(false)
+    }
+  })
+})
+
+describe('typesText(空格在这里是不是打字)', () => {
+  it('多行文本区、可编辑区、文字类输入框:是', () => {
+    expect(typesText({ tagName: 'TEXTAREA' })).toBe(true)
+    expect(typesText({ tagName: 'DIV', isContentEditable: true })).toBe(true)
+    expect(typesText({ tagName: 'INPUT' })).toBe(true)
+    expect(typesText({ tagName: 'INPUT', type: 'text' })).toBe(true)
+    expect(typesText({ tagName: 'INPUT', type: 'search' })).toBe(true)
+  })
+  it('按钮、勾选框、别的元素、没有焦点:不是(空格不做「点一下」)', () => {
+    expect(typesText({ tagName: 'BUTTON' })).toBe(false)
+    expect(typesText({ tagName: 'INPUT', type: 'checkbox' })).toBe(false)
+    expect(typesText({ tagName: 'INPUT', type: 'button' })).toBe(false)
+    expect(typesText({ tagName: 'SPAN' })).toBe(false)
+    expect(typesText(null)).toBe(false)
+  })
+})
+
+describe('createEscLayers(Esc 逐层退)', () => {
+  it('先后固定:提示在上、等你拖一段在下', () => {
+    expect(ESC_LAYERS).toEqual(['hints', 'await_drag'])
+  })
+  it('构造两层:Esc 先退上面一层(提示),再退下一层(等拖),都退完返回 null(这时关面板)', () => {
+    const exits: string[] = []
+    const esc = createEscLayers()
+    esc.hold('await_drag', () => exits.push('await_drag'))
+    esc.hold('hints', () => exits.push('hints'))
+    expect(esc.top()).toBe('hints')
+    expect(esc.escape()).toBe('hints')
+    expect(exits).toEqual(['hints'])
+    expect(esc.top()).toBe('await_drag')
+    expect(esc.escape()).toBe('await_drag')
+    expect(exits).toEqual(['hints', 'await_drag'])
+    expect(esc.escape()).toBeNull()
+    expect(esc.top()).toBeNull()
+  })
+  it('叠上去的先后反过来,退的先后不变(按层级,不按谁后叠)', () => {
+    const exits: string[] = []
+    const esc = createEscLayers()
+    esc.hold('hints', () => exits.push('hints'))
+    esc.hold('await_drag', () => exits.push('await_drag'))
+    expect(esc.escape()).toBe('hints')
+    expect(esc.escape()).toBe('await_drag')
+    expect(exits).toEqual(['hints', 'await_drag'])
+  })
+  it('一层自己收起(调撤下函数):不调它的 exit,Esc 直接退到下一层;撤下两次、撤已被换掉的那份都不碰新的', () => {
+    const exits: string[] = []
+    const esc = createEscLayers()
+    esc.hold('await_drag', () => exits.push('await_drag'))
+    const release = esc.hold('hints', () => exits.push('hints-1'))
+    release()
+    release()
+    expect(esc.top()).toBe('await_drag')
+    const old = esc.hold('hints', () => exits.push('hints-2'))
+    esc.hold('hints', () => exits.push('hints-3'))          // 同一层再叠:换成新的 exit
+    old()                                                   // 撤旧的那份:新的还在
+    expect(esc.escape()).toBe('hints')
+    expect(exits).toEqual(['hints-3'])
+  })
+  it('clear(面板关了):从上到下全部退掉;onChange 在叠上、撤下、退掉之后调', () => {
+    const exits: string[] = []
+    const changed = vi.fn()
+    const esc = createEscLayers(changed)
+    esc.hold('await_drag', () => exits.push('await_drag'))
+    esc.hold('hints', () => exits.push('hints'))
+    expect(changed).toHaveBeenCalledTimes(2)
+    esc.clear()
+    expect(exits).toEqual(['hints', 'await_drag'])
+    expect(esc.top()).toBeNull()
+    expect(changed).toHaveBeenCalledTimes(4)
+    esc.clear()                                             // 没有层时什么都不做
+    expect(changed).toHaveBeenCalledTimes(4)
+  })
+})
+
+describe('onScrollbar(按下处是不是元素自己的滚动条)', () => {
+  // 外框 100..300 × 50..250,边框 1px;内容区宽 183(右边一条 15px 宽的竖滚动条)、高 198(没有横滚动条)
+  const R = { left: 100, top: 50, right: 300, bottom: 250 }
+  const EL = { clientLeft: 1, clientTop: 1, clientWidth: 183, clientHeight: 198 }
+  it('按在右边那条竖滚动条上:是', () => {
+    expect(onScrollbar(R, EL, 290, 100)).toBe(true)
+    expect(onScrollbar(R, EL, 284, 100)).toBe(true)
+  })
+  it('按在内容区里、边框上、框外:不是', () => {
+    expect(onScrollbar(R, EL, 200, 100)).toBe(false)
+    expect(onScrollbar(R, EL, 283, 100)).toBe(false)
+    expect(onScrollbar(R, EL, 299.5, 100)).toBe(false)
+    expect(onScrollbar(R, EL, 320, 100)).toBe(false)
+  })
+  it('横滚动条也认;没有滚动条的元素、行内元素(内容区量出来是 0)都不是', () => {
+    expect(onScrollbar(R, { ...EL, clientWidth: 198, clientHeight: 183 }, 200, 240)).toBe(true)
+    expect(onScrollbar(R, { ...EL, clientWidth: 198 }, 290, 100)).toBe(false)
+    expect(onScrollbar(R, { clientLeft: 0, clientTop: 0, clientWidth: 0, clientHeight: 0 }, 200, 100)).toBe(false)
   })
 })
