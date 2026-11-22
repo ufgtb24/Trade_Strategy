@@ -55,17 +55,9 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
-def _feature(state: dict, key: str) -> dict:
-    found = [f for f in state["features"] if f["id"] == key] or [f for f in state["features"] if f["name"] == key]
-    if not found:
-        raise Refused(f"标注里没有叫「{key}」的特征")
-    if len(found) > 1:
-        raise Refused(f"有几个特征都叫「{key}」：{'、'.join(f['id'] for f in found)}，改用编号")
-    return found[0]
-
-
 def _mappings(a, registry) -> list:
-    """全部 app 的 mapping;--mapping 给了的 pattern 换成那份文件(只读其中的 pattern、notes、features、session)。"""
+    """全部 app 的 mapping;--mapping 给了的 pattern 换成那份文件(试跑用:只读其中的 notes、features、session,不做
+    mapping 的形状检查,四项核对和考题也只用这几样)。"""
     import yaml
     from path2_web.mapping import read_mappings
     given = {}
@@ -135,6 +127,7 @@ def run(a, cfg: dict | None = None, registry=None, runner=None) -> str:
     _runner(测试注入)。"""
     from path2_web.annotation import feature_checks as FC
     from path2_web.annotation.feature_definition import parse_definition
+    from path2_web.annotation.ledger import find_feature
     from path2_web.annotation.store import read_annotations
     from path2_web.config import load_config
     cfg = cfg if cfg is not None else load_config()
@@ -142,7 +135,7 @@ def run(a, cfg: dict | None = None, registry=None, runner=None) -> str:
         from path2_web.discovery import PatternRegistry
         registry = PatternRegistry(a.apps_pkg)
     state = read_annotations(cfg)["state"]
-    feature = _feature(state, a.feature)
+    feature = find_feature(a.feature, state["features"])
     mappings = _mappings(a, registry)
     if a.cmd == "four":
         return "\n".join(FC.four_checks(state, feature, _changes(a, feature), mappings).lines())
@@ -160,7 +153,7 @@ def run(a, cfg: dict | None = None, registry=None, runner=None) -> str:
     for m in mappings:
         if a.pattern and m["pattern"] != a.pattern:
             continue
-        used, skipped = FC.deciders(d, feature["id"], m)
+        used, skipped = FC.deciders(feature["id"], m)
         if not used and not skipped:
             continue
         mod = registry.get(m["app"])

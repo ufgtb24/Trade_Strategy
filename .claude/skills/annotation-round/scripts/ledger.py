@@ -31,10 +31,11 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
                                                        切法题的作答(开头词同 outbound)
     consent --ids ID... --quote Q [--where W | --row N] [--new]
                                                        用户同意这几条反馈「不再作数」
-    cite (--where W | --row N) --feature F --item I... --use block|require [--new [--from ID...] --head H]
+    cite (--where W | --row N) --feature F --item I... --use block|require [--user] [--new [--from ID...] --head H]
                                                        写明这条条件对的是特征 F 的哪几条(I 写成「有一种就算 1」
                                                        「有一种就算 1 / 口径 1」;block:这一条成立就挡,require:成立
-                                                       才过)。F、I 要在标注里现在的定义里找得到(读标注只经
+                                                       才过;句中写「会话读出」,--user 是用户在题里答了的,写「用户
+                                                       定」)。F、I 要在标注里现在的定义里找得到(读标注只经
                                                        read_annotations)
 
 接着写已有的行时,where 重名(老账本里可能有)就用 --row 指明(条件的行号,从 1 起;可以和 --where 一起给)。--new
@@ -161,7 +162,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--feature", required=True, help="特征的名字或编号(w-…)")
     p.add_argument("--item", nargs="+", required=True, help="「有一种就算 1」「有一种就算 1 / 口径 1」这种写法,可给几条")
     p.add_argument("--use", required=True, choices=["block", "require"],
-                   help="block:这一条成立就挡(如没派发才买);require:这一条成立才过")
+                   help="block:这一条成立就不买;require:这一条成立才买")
+    p.add_argument("--user", action="store_true", help="对哪一条是用户在题里答的(缺省记成会话读出)")
     return ap
 
 
@@ -229,8 +231,9 @@ def run(a, cfg: dict | None = None) -> str:
     if a.cmd == "consent":
         return L.record_consent(path, a.ids, a.quote, where=a.where, row=a.row, new=a.new, **d, **kw)
     if a.cmd == "cite":
-        return L.record_cite(path, a.feature, a.item, a.use, features=_features(cfg), where=a.where, row=a.row,
-                             new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
+        return L.record_cite(path, a.feature, a.item, a.use, features=_features(cfg),
+                             by="user" if a.user else "session", where=a.where, row=a.row, new=a.new,
+                             from_ids=a.from_ids, head=a.head, **d, **kw)
     raise ValueError(f"认不出的子命令 {a.cmd}")
 
 

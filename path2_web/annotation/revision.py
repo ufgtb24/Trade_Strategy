@@ -1108,18 +1108,39 @@ def _digest_definitions(state: Mapping, pattern: str, samples: Mapping, boxes: M
     return lines
 
 
-def _digest_named(state: Mapping, state_prev: Optional[Mapping], pattern: str, shown: set) -> list[str]:
+def _earlier_states(cfg: dict, pattern: str, round_path, prev: Optional[Mapping]) -> list:
+    """以前各轮定格时的标注状态(从早到晚):这一轮的上一轮定格,加上同一目录里更早各轮 round 文件的快照。被点名的
+    特征按那时的名字也找(改名前的名字)。各轮目录读不出时只用上一轮的。"""
+    from path2_web.annotation import round_checks as rc
+    seens = []
+    try:
+        for f in rc.round_files(Path(round_path).parent, pattern):
+            if rc.round_key(f) < rc.round_key(round_path):
+                seens.append(json.loads(f.read_text(encoding="utf-8"))["snapshot"]["seen"])
+    except (rc.CheckError, OSError, ValueError, KeyError):
+        seens = []
+    if prev is not None:
+        seens.append(prev["seen"])
+    out, done = [], []
+    for seen in seens:
+        if seen not in done:
+            done.append(seen)
+            out.append(read_annotations(cfg, as_of=seen)["state"])
+    return out
+
+
+def _digest_named(state: Mapping, earlier: list, pattern: str, shown: set) -> list[str]:
     """「被点名的特征」一节:名字出现在 pattern 定义、这个 pattern 的反馈 note、正样本 note 里的特征
-    (feature_checks.named_features;上一轮定格以来改过名的按改名前后两个名字都找),各写在哪几处被点名、定义原文
+    (feature_checks.named_features;以前各轮定格时叫别的名字的,改名前后的名字都找),各写在哪几处被点名、定义原文
     (「定义」一节已经列过的只写见上)。没画过框、没对到 node 的特征(如市场行为)只在这里看得到定义。"""
     from path2_web.annotation.feature_checks import named_features
     lines = ["## 被点名的特征", ""]
-    named = named_features(state, pattern, state_prev)
+    named = named_features(state, pattern, earlier)
     if not named:
         return lines + ["pattern 定义、反馈 note、正样本 note 里没有出现任何特征的名字。", ""]
     lines.append("名字出现在 pattern 定义、反馈 note 或正样本 note 里的特征（按名字字面找；同义说法、近似样子要你自己认）：")
     for n in named:
-        renamed = f"（上一轮定格时叫「{n.old_name}」，两个名字都找了）" if n.old_name else ""
+        renamed = f"（以前叫{'、'.join(f'「{x}」' for x in n.old_names)}，改名前后的名字都找了）" if n.old_names else ""
         where = "、".join(dict.fromkeys(f"{w}「{name}」" for w, name in n.places))
         lines.append(f"- `{n.fid}` {n.name}{renamed}：{where}")
         lines += ["  - 定义见上「定义」一节"] if n.fid in shown else _quoted(n.definition, "  ")
@@ -1402,8 +1423,8 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     各节:
     - 定义:pattern 定义原文;这个 pattern 的样本收的框用到的特征(当特征或当属性)加上 mapping 里写了的特征,
       各带编号、名字、定义原文、对到的 node,没对到的单列;
-    - 被点名的特征:名字出现在 pattern 定义、反馈 note、正样本 note 里的特征(上一轮定格以来改过名的按改名前后两个
-      名字都找),各带在哪几处、定义原文(feature_checks.named_features);
+    - 被点名的特征:名字出现在 pattern 定义、反馈 note、正样本 note 里的特征(以前各轮定格时叫别的名字的,改名前后的
+      名字都找;各轮取上一轮定格和同一目录里更早的 round 文件),各带在哪几处、定义原文(feature_checks.named_features);
     - mapping:app 名、notes、mapping 自身的问题、会话段的问题;
     - 账本:会话段现有的 conditions、tags;
     - 提到特征名、没引它任何一条的条件(K6,feature_checks.unlinked_mentions);
@@ -1489,7 +1510,8 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     else:
         tail.append("没有读不到行情的股票。")
     return "\n".join(head + _digest_definitions(state, pattern, samples, boxes, m)
-                     + _digest_named(state, state_prev, pattern, _definition_features(samples, boxes, m))
+                     + _digest_named(state, _earlier_states(cfg, pattern, round_path, prev), pattern,
+                                     _definition_features(samples, boxes, m))
                      + _digest_mapping(m) + _digest_unlinked(state, m)
                      + _digest_changes(state_prev, state, pattern)
                      + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)

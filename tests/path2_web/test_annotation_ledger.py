@@ -1189,13 +1189,13 @@ def test_cite_written_and_read_back_on_an_existing_row(mp):
     assert "接着写了条件 第 2 行" in out
     state = _session(mp)["conditions"][1]["state"]
     assert state == ("from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘"
-                     "；2026-11-22 引特征条目：w-pc-40「派发」有一种就算 1，拿来挡"
-                     "；2026-11-22 引特征条目：w-pc-40「派发」有一种就算 1 / 口径 1，拿来挡")
+                     "；2026-11-22 引特征条目（会话读出）：w-pc-40「派发」有一种就算 1，拿来挡"
+                     "；2026-11-22 引特征条目（会话读出）：w-pc-40「派发」有一种就算 1 / 口径 1，拿来挡")
     assert _changed(BASE, _read(mp)) == [_lines().index(ROW2) + 1]
     got = L.cites(state)
-    assert [(c.fid, c.name, c.part, c.measure, c.use, c.date) for c in got] == [
-        ("w-pc-40", "派发", "有一种就算 1", None, "block", "2026-11-22"),
-        ("w-pc-40", "派发", "有一种就算 1 / 口径 1", 1, "block", "2026-11-22")]
+    assert [(c.fid, c.name, c.part, c.measure, c.use, c.date, c.by) for c in got] == [
+        ("w-pc-40", "派发", "有一种就算 1", None, "block", "2026-11-22", "session"),
+        ("w-pc-40", "派发", "有一种就算 1 / 口径 1", 1, "block", "2026-11-22", "session")]
     # 固定句照旧认得出,引条目不混进 decisions
     assert [d.kind for d in L.decisions(state)] == ["outbound"]
     for item in ("都要有 1", "反证 1", "有一种就算 2"):
@@ -1211,7 +1211,18 @@ def test_cite_on_a_new_row_needs_where_and_head(mp):
                   from_ids=["f-pc-9"], head="by_session", date="2026-11-22")
     row = _session(mp)["conditions"][-1]
     assert row == {"where": "bo.no_dump", "from": ["f-pc-9"],
-                   "state": "by_session 2026-11-22 引特征条目：w-pc-40「派发」有一种就算 1，拿来挡"}
+                   "state": "by_session 2026-11-22 引特征条目（会话读出）：w-pc-40「派发」有一种就算 1，拿来挡"}
+
+
+def test_cite_answered_by_the_user_says_so(mp):
+    """用户在题里答了「这条条件是第 n 种」的,句中写「用户定」;缺省写「会话读出」,不记成用户的。"""
+    L.record_cite(mp, "派发", ["有一种就算 2"], "block", features=FEATURES, by="user", where="bo.calm",
+                  date="2026-11-22")
+    state = _session(mp)["conditions"][1]["state"]
+    assert state.endswith("；2026-11-22 引特征条目（用户定）：w-pc-40「派发」有一种就算 2，拿来挡")
+    assert L.cites(state)[0].by == "user"
+    with pytest.raises(L.LedgerError, match="谁认的只能是"):
+        L.record_cite(mp, "派发", ["有一种就算 1"], "block", features=FEATURES, by="both", where="bo.calm")
 
 
 def test_cite_same_item_twice_is_not_rewritten(mp):
@@ -1241,9 +1252,9 @@ def test_cite_of_missing_feature_or_item_refused(mp, feature, item, use, pattern
 def test_cite_mark_only_from_its_own_command(mp):
     """自由文字里手写一句「引特征条目」拒写;用户原话里出现同样字样不算引用。"""
     with pytest.raises(L.LedgerError, match="固定句只能由专用的子命令写,这一句改用 cite"):
-        L.append_condition(mp, "引特征条目：w-pc-40「派发」有一种就算 1，拿来挡", where="bo.calm")
+        L.append_condition(mp, "引特征条目（用户定）：w-pc-40「派发」有一种就算 1，拿来挡", where="bo.calm")
     assert _read(mp) == BASE
-    assert L.cites("noted 2026-11-22 两轮之间用户定：「2026-11-22 引特征条目：w-pc-40「派发」有一种就算 1，拿来挡」") == []
+    assert L.cites("noted 2026-11-22 两轮之间用户定：「2026-11-22 引特征条目（会话读出）：w-pc-40「派发」有一种就算 1，拿来挡」") == []
 
 
 def test_ledger_cli_cite_reads_features_from_annotations(mp, tmp_path, capsys):

@@ -16,7 +16,8 @@
 - 例图考题:app 字段对一张「算」的认不出、对一张「不算」的认出了,两处都列出;都对上时不列;没有事件的判不了、
   不当成对上;只引辅证、反证的行不参与;
 - 第 13 节「会话认市场行为」表里能由脚本判的一行(no_dump 不引派发任何一条)由 K6 列出(同上);
-- 命令行:four 的 --draft、exam 注入假 app 跑得通;找不到特征以 1 退出。
+- 命令行:four 的 --draft、exam 注入假 app 跑得通;找不到特征以 1 退出;
+- 处理清单漏项:K6 的每一处都要被某一条 @covers 覆盖(cite:<where>/<特征编号>),按定格时的 mapping 算。
 """
 from __future__ import annotations
 
@@ -29,8 +30,12 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
+import path2_apps.bo_only.dag_spec as bo_only
+from path2_web import mapping as mapping_mod
 from path2_web.annotation import feature_checks as FC
-from path2_web.annotation import store
+from path2_web.annotation import plan_marks, store
+from path2_web.annotation import round_checks as rc
+from path2_web.annotation.ledger import before_path
 from path2_web.annotation.feature_definition import parse_definition
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
     D, _buys, _digest, _finish, _printed_session, _rev, _sample, _save, _section, _start, env)
@@ -62,7 +67,7 @@ BBB 2024-02-01 起
 CCC 2024-03-04"""
 
 DUMP_ID = "w-pc-40"
-CITE1 = f"；2026-11-22 引特征条目：{DUMP_ID}「派发」有一种就算 1，拿来挡"
+CITE1 = f"；2026-11-22 引特征条目（会话读出）：{DUMP_ID}「派发」有一种就算 1，拿来挡"
 
 
 def _feature(fid, name, definition=None):
@@ -122,21 +127,24 @@ def test_named_features_in_definition_feedback_and_positive_notes():
     got = {n.fid: n for n in FC.named_features(_state(charts=charts), "p")}
     assert set(got) == {DUMP_ID, "w-pc-19", "w-pc-8"}           # 负样本、别的 pattern 的反馈不算
     assert got[DUMP_ID].places == (("pattern 定义", "派发"), ("f-pc-3", "派发"))
-    assert got[DUMP_ID].definition == DUMP and got[DUMP_ID].old_name is None
+    assert got[DUMP_ID].definition == DUMP and got[DUMP_ID].old_names == ()
     assert got["w-pc-19"].places == (("pattern 定义", "放量"),)
     assert got["w-pc-8"].places == (("s-pc-1", "底部平稳"),)
 
 
 def test_named_features_find_both_names_after_a_rename():
-    """改名前后两个名字都找得到:上一轮定格时叫「出货」、现在叫「派发」,两种写法的 note 都点到它。"""
-    prev = _state(features=[_feature(DUMP_ID, "出货", DUMP)])
+    """改名前后的名字都找得到:两轮前叫「出货」、上一轮叫「高位出货」、现在叫「派发」,三种写法的 note 都点到它
+    (改名早于上一轮定格的也找)。"""
+    older = _state(features=[_feature(DUMP_ID, "出货", DUMP)])
+    prev = _state(features=[_feature(DUMP_ID, "高位出货", DUMP)])
     charts = [{"symbol": "AAA", "boxes": [], "samples": [],
                "feedback": [_fb("f-pc-3", "AAA", "2024-01-05", "这里是出货"),
+                            _fb("f-pc-4", "AAA", "2024-01-06", "这里是高位出货"),
                             _fb("f-pc-5", "AAA", "2024-01-08", "这里是派发")]}]
     now = _state(features=[_feature(DUMP_ID, "派发", DUMP)], definition="横盘后突破", charts=charts)
-    (n,) = FC.named_features(now, "p", prev)
-    assert (n.fid, n.name, n.old_name) == (DUMP_ID, "派发", "出货")
-    assert n.places == (("f-pc-3", "出货"), ("f-pc-5", "派发"))
+    (n,) = FC.named_features(now, "p", [older, prev])
+    assert (n.fid, n.name, n.old_names) == (DUMP_ID, "派发", ("出货", "高位出货"))
+    assert n.places == (("f-pc-3", "出货"), ("f-pc-4", "高位出货"), ("f-pc-5", "派发"))
     assert FC.named_features(now, "p") and FC.named_features(now, "p")[0].places == (("f-pc-5", "派发"),)
 
 
@@ -148,7 +156,8 @@ def test_k6_lists_no_dump_note_and_row_without_a_cite():
     assert (hit.where, hit.fid, hit.name) == ("plateau.no_dump", DUMP_ID, "派发")
     assert [w for w, _ in hit.sources] == ["账本第 1 行", "mapping 说明"]
     lines = FC.unlinked_lines([hit])
-    assert lines[0] == f"- `plateau.no_dump` 提到「派发」（{DUMP_ID}），没引它任何一条："
+    assert lines[0] == (f"- `plateau.no_dump` 提到「派发」（{DUMP_ID}），没引它任何一条"
+                        f"（清单里写 `cite:plateau.no_dump/{DUMP_ID}`）：")
 
 
 def test_k6_passes_once_the_row_cites_an_item():
@@ -170,7 +179,7 @@ def test_k6_ignores_uncitable_features_noted_rows_and_mapped_node_notes():
     # where 为 none 的条件行只看自己
     none_row = {"where": "none", "from": ["f-pc-1"], "state": "pending 2026-11-22 派发的不买"}
     (hit,) = FC.unlinked_mentions(FEATURES, _mapping([none_row]))
-    assert hit.where == "none（账本第 1 行）"
+    assert (hit.label, hit.token) == ("none（账本第 1 行）", f"cite:none/{DUMP_ID}")
 
 
 # ───────────────────────── 四项核对 ─────────────────────────
@@ -215,7 +224,7 @@ def test_four_checks_width_by_role(change, word, boxes):
 
 def test_four_checks_same_needs_no_in_app_row_citing_that_role():
     row = {"where": "plateau.calm", "from": [], "state": "by_session 2026-11-22 稳住才买"
-           + f"；2026-11-22 引特征条目：{DUMP_ID}「派发」反证 1，拿来要求"}
+           + f"；2026-11-22 引特征条目（会话读出）：{DUMP_ID}「派发」反证 1，拿来要求"}
     flips = "\n".join(_four([FC.Change("add", "反证")], rows=[row]).flips)
     assert "前提不成立" in flips and "账本第 1 行 `plateau.calm` 引了 反证 1" in flips
 
@@ -227,7 +236,7 @@ def test_four_checks_lists_uses_words_and_samples():
     uses = "\n".join(rep.uses)
     assert "pattern `p` 的定义：\n  - 横盘后放量突破，机构派发的不买" in uses
     assert "账本第 2 行 `plateau.dump2`（by_session）引了：有一种就算 1（拿来挡，正是这次删、改口径的那一条）" in uses
-    assert "提到它、没引任何一条的（K6）" in uses and "`plateau.no_dump` 提到「派发」" in uses
+    assert "提到它、没引它任何一条的" in uses and "`plateau.no_dump` 提到「派发」" in uses
     words = "\n".join(rep.words)
     assert "反馈 f-pc-3（p，AAA 2024-01-05）：坐实派发" in words and "f-pc-4" not in words
     assert "样本 s-pc-1（p，AAA 2024-01-08）：放量以后派发" in words
@@ -279,7 +288,7 @@ def _exam(events, rows=(DUMP_ROW,), definition=DUMP):
 
 
 def _verdicts(result):
-    return [(x.example.symbol, x.verdict) for x in result["lines"]]
+    return [(x.example.symbol, x.verdict) for x in result.lines]
 
 
 def test_exam_lists_missed_and_wrong_examples():
@@ -309,20 +318,34 @@ def test_exam_without_events_is_unknown_not_ok():
 
 def test_exam_uses_require_rows_and_skips_rows_citing_only_side_items():
     req = {"where": "plateau.calm", "from": [], "state": "by_session 2026-11-22 x"
-           + f"；2026-11-22 引特征条目：{DUMP_ID}「派发」有一种就算 2，拿来要求"}
+           + f"；2026-11-22 引特征条目（会话读出）：{DUMP_ID}「派发」有一种就算 2，拿来要求"}
     side = {"where": "plateau.calm", "from": [], "state": "by_session 2026-11-22 y"
-            + f"；2026-11-22 引特征条目：{DUMP_ID}「派发」反证 1，拿来挡"}
+            + f"；2026-11-22 引特征条目（会话读出）：{DUMP_ID}「派发」反证 1，拿来挡"}
     got = _exam([_ev("2024-01-04", 0.1), _ev("2024-02-02", 0.1), _ev("2024-03-04", 0.1)], rows=(req, side))
     assert _verdicts(got) == [("AAA", "ok"), ("BBB", "ok"), ("CCC", "wrong")]      # calm 恒过、拿来要求 = 恒认出
-    assert got["skipped"] == ["账本第 2 行 `plateau.calm` 只引了 反证 1，不参与判是不是这个特征"]
+    assert got.skipped == ["账本第 2 行 `plateau.calm` 只引了 反证 1，不参与判是不是这个特征"]
     none = _exam([], rows=(side,))
-    assert none["deciders"] == [] and none["lines"] == []
+    assert none.deciders == [] and none.lines == []
+
+
+def test_exam_combines_must_and_one_kind_like_the_definition():
+    """照定义的组合判:引到的「都要有」也要认出才算认出;app 只引了「都要有」的,也照它判(考 app 现在量的那几条)。"""
+    must = {"where": "plateau.drop", "from": [], "state": "by_session 2026-11-22 要有下跌"
+            + f"；2026-11-22 引特征条目（会话读出）：{DUMP_ID}「派发」都要有 1，拿来要求"}
+    spec = SimpleNamespace(nodes=[SimpleNamespace(node_id="plateau", where=[
+        ("no_dump", lambda ev: not (ev.dump >= 0.7)), ("drop", lambda ev: ev.dump > 0.2)])])
+    events = [_ev("2024-01-04", 0.8), _ev("2024-02-02", 0.1), _ev("2024-03-04", 0.1)]
+    both = FC.exam(parse_definition(DUMP), DUMP_ID, _mapping([DUMP_ROW, must]), lambda s: (spec, events, DAYS))
+    assert _verdicts(both) == [("AAA", "ok"), ("BBB", "missed"), ("CCC", "ok")]
+    alone = FC.exam(parse_definition(DUMP), DUMP_ID, _mapping([must]), lambda s: (spec, events, DAYS))
+    assert [d.parts for d in alone.deciders] == [("都要有 1",)]
+    assert _verdicts(alone) == [("AAA", "ok"), ("BBB", "missed"), ("CCC", "ok")]
 
 
 def test_exam_reports_a_where_not_in_the_app():
     bad = {**DUMP_ROW, "where": "plateau.gone"}
     got = _exam([_ev("2024-01-04", 0.8)], rows=(bad,))
-    assert got["problems"] == ["账本第 1 行 `plateau.gone` 在 app 里找不到这条 where（要写成 node.where 名）"]
+    assert got.problems == ["账本第 1 行 `plateau.gone` 在 app 里找不到这条 where（要写成 node.where 名）"]
     assert {v for _, v in _verdicts(got)} == {"unknown"}
 
 
@@ -410,8 +433,36 @@ def test_digest_lists_named_features_with_both_names_and_k6(env, capsys):
     digest = _digest(env, name="r2.json")
 
     sec = _section(digest, "被点名的特征")
-    assert f"- `{DUMP_ID}` 派发（上一轮定格时叫「出货」，两个名字都找了）：f-pc-2「出货」、f-pc-3「派发」" in sec
+    assert f"- `{DUMP_ID}` 派发（以前叫「出货」，改名前后的名字都找了）：f-pc-2「出货」、f-pc-3「派发」" in sec
     assert "  > 机构把股价拉上去赚了钱，在高位卖出离场" in sec
     k6 = _section(digest, "提到特征名、没引它任何一条的条件")
-    assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条：" in k6
+    assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条（清单里写 `cite:bo/{DUMP_ID}`）：" in k6
     assert "  - mapping 说明：放量突破，机构派发的不买" in k6
+
+
+def test_plan_check_needs_a_place_for_each_k6_item(env, capsys):
+    """处理清单漏项:摘要 K6 那一节的每一处都要有去处(cite:<where>/<特征编号>,哪一段由会话定);mapping 说明在
+    这一轮改掉了也照定格时的算(同摘要)。"""
+    op = lambda kind, oid, value: {"kind": kind, "id": oid, "base": None, "value": value}   # noqa: E731
+    _save(env, op("feature", DUMP_ID, {"id": DUMP_ID, "name": "派发", "definition": DUMP}),
+          _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping(notes={"bo": "放量突破，机构派发的不买"})
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    R = env.round("p/r1.json")
+    R.parent.mkdir(parents=True, exist_ok=True)
+    before_path(R).write_bytes(mapping_mod.mapping_path(bo_only).read_bytes())
+    _start(env, name="p/r1.json")
+    env.write_mapping(session=_printed_session(capsys.readouterr().out), notes={"bo": "放量突破"})
+
+    def plan(sec3):
+        plan_marks.plan_path(R).write_text(
+            "# 清单\n\n## 一、我这一版直接改\n1. 正样本\n<!-- @covers 1: s-pc-1 -->\n## 二、要你定\n"
+            f"## 三、这一轮不改\n{sec3}\n## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n", encoding="utf-8")
+        return rc.check_plan("p", R, cfg=env.cfg, registry=env.registry, before_answers=True)
+
+    out = plan("")
+    assert any(f"没引它任何一条的 bo:没有去处" in p and f"cite:bo/{DUMP_ID}" in p for p in out.problems), out.problems
+    out = plan(f"2. bo 只是提到派发\n<!-- @covers 2: cite:bo/{DUMP_ID} -->")
+    assert not [p for p in out.problems if "cite:" in p], out.problems
+    assert plan_marks.token_problem(f"cite:bo/{DUMP_ID}") is None
+    assert plan_marks.token_problem("cite:bo/f-pc-1") is not None
