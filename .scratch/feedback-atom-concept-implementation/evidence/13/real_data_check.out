@@ -1,4 +1,4 @@
-# 跑于 2026-11-22,代码 c8c6a92(impl/13-same-shape-with-cuts),命令:python -I real_data_check.py <worktree> <scratchpad 临时目录>;真标注目录 ls -laR 的 md5 跑前跑后相同(6e732c25…)
+# 跑于 2026-11-22,代码 1e0f63c(impl/13-same-shape-with-cuts),命令:python -I real_data_check.py <worktree> <scratchpad 临时目录>;真标注目录 ls -laR 的 md5 跑前跑后相同(6e732c25…)
 new_step app_ver: 5b25f7264e95fc23
 app: new_step 5b25f7264e95fc23 reason: None
 

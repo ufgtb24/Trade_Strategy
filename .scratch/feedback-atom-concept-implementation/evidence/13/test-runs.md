@@ -9,11 +9,11 @@
 | `python -m pytest -p no:cacheprovider tests/path2_web tests/scripts` | 1167 通过、2 跳过、1 失败（`test_serialize_tbseg_walked_from_container`，读本机没有的 `datasets/pkls/ACUT.pkl`，前几张票记过） |
 | `npx vitest run`（path2_web_ui） | 138 个文件、1856 例全过 |
 
-## 改完、审查修改之后（代码 c8c6a92）
+## 改完、审查修改之后（代码 1e0f63c）
 
 | 命令 | 结果 |
 |---|---|
-| `python -m pytest -p no:cacheprovider tests/path2_web tests/scripts` | 1202 通过、2 跳过、1 失败（同上那一例，与本票无关） |
+| `python -m pytest -p no:cacheprovider tests/path2_web tests/scripts` | 1203 通过、2 跳过、1 失败（同上那一例，与本票无关） |
 | `npx vitest run`（path2_web_ui） | 138 个文件、1862 例全过（多出的 6 例是例子文件里新加的 6 个并上切法记录的例子） |
 | `npx vue-tsc --noEmit -p tsconfig.json` | 0 个错误 |
 | 改动文件新加的行 grep `docs/research` | 空 |
