@@ -22,7 +22,16 @@
 - 盲看标记(source 不是 picked 的反馈)保存时改不了、删不掉,别的操作照常;绕过保存(同步来的)删改,读结果
   的 violations 列出来、数据不改;
 - 会话定格:machines.through 是每台机器从 1 起连续到齐的序号,缺号时停在缺口前;as_of 截出的状态等于
-  「只重放到截止序号的批次」,没缺口时就是当时的状态。
+  「只重放到截止序号的批次」,没缺口时就是当时的状态;
+- 新写法(一行一行的原话 lines、切法记录 annotated_cut)是加法:旧的 golden 重放逐键(连键的先后)不变,没有切法
+  记录的股票不出 annotated_cuts 键;新写法的例子标注 fixtures/annotation_lines_v1 重放结果与它的 expected.json
+  逐键一致(前端乐观重放的单测比同一份);
+- lines:反馈、正样本、盲看标记带它合法写进去、重放原样;note / nodes 与 lines 派生的对不上、原话元素不是两种之一、
+  现象时段与见到的段越过训练段末日,各一例被拒;共享的一行原话不同被拒(issue_diverged)、行首不同放行,旧形状的
+  整段 issue 照旧;盲看标记的 lines 改不了、删不掉;
+- 切法记录:三种写法写进去、重放原样;每条形状规则(否认带起止等)各一例被拒;用户那段相交的第二份被拒
+  (annotated_cut_duplicate),不相交、不同 node / app / 股票、不带日期的补认放行;两台机器同步后才相交的列进
+  violations;删反馈不删切法记录。
 """
 from __future__ import annotations
 
@@ -1022,3 +1031,391 @@ def test_reference_kept_once_written_and_retaken_on_resize(tmp_path, target):
         fb = current(oid)
         assert (fb["target"], fb["start"], fb["end"], fb["reference"]) == ("range", "2024-03-05", "2024-03-14", REF_TWO)
         assert "family_start" not in fb
+
+
+# ---------------------------------------------------------------- 新写法:一行一行的原话(lines)与切法记录
+
+LINES_FIXTURE = Path(__file__).parent / "fixtures" / "annotation_lines_v1"
+_V = "0123456789abcdef"
+_STEP = {"node": "step", "seen": [["2024-02-26", "2024-02-27"]], "ver": _V, "ref": ["2024-02-26", "2024-02-27"],
+         "seen_from": "hit"}
+
+
+def _line(*body, **extra) -> dict:
+    """一行:body 是字串与原子交替(原子写成 {"atom": …});extra 是 nodes、stretch、issue、from。"""
+    return {"body": list(body), **extra}
+
+
+def _lfb(oid, start, lines, end=None, *, note=None, nodes=None, **extra):
+    """一条带 lines 的反馈(不带 answer 的形状);note、nodes 缺省按 lines 派生(要造对不上的就显式给)。"""
+    op = _plain(oid, start, end, note=store.lines_note(lines) if note is None else note, **extra)
+    v = op["value"]
+    derived = store.lines_nodes(lines) if nodes is None else nodes
+    if derived:
+        v["nodes"] = derived
+    v["lines"] = lines
+    if note == "":
+        del v["note"]
+    return op
+
+
+def _lsample(oid, date, lines, *, note=None, **extra):
+    """一个带 lines 的正样本;note 缺省按 lines 派生,派生为空串时不带。"""
+    n = store.lines_note(lines) if note is None else note
+    op = _sample(oid, date, [], pattern="new_step", **extra)
+    if n:
+        op["value"]["note"] = n
+    op["value"]["lines"] = lines
+    return op
+
+
+def _lblind(oid, date, lines, answer="neg", **extra):
+    """一条带 lines 的盲看标记(source random);note、nodes 按 lines 派生(空的不带)。"""
+    n = store.lines_note(lines)
+    op = _feedback(oid, date, source="random", answer=answer, note=n or None, **extra)
+    if store.lines_nodes(lines):
+        op["value"]["nodes"] = store.lines_nodes(lines)
+    op["value"]["lines"] = lines
+    return op
+
+
+def _cut(oid, node="step", seen=(("2024-02-26", "2024-02-27"),), symbol="AAPL", base=None, **extra):
+    """一份切法记录;缺省是 AAPL new_step 的 step、见到一段,extra 里给 start / end / deny / add / ref / note。"""
+    v = {"id": oid, "symbol": symbol, "pattern": "new_step", "app_id": "new_step", "app_ver": _V, "node": node,
+         "seen": [list(s) for s in seen], **extra}
+    return _op("annotated_cut", oid, v, base)
+
+
+def _cuts(cfg, symbol="AAPL") -> list[dict]:
+    charts = {c["symbol"]: c for c in store.read_annotations(cfg)["state"]["charts"]}
+    return charts[symbol].get("annotated_cuts", [])
+
+
+def _rejected(adir, cfg, ops, code, fragment="") -> list[dict]:
+    """这一批整批被拒、一个文件都不写;每条原因的 code 都是给的那个,其中至少一条的话里有 fragment。"""
+    before = _hashes(adir)
+    with pytest.raises(store.BatchRejected) as e:
+        store.append_batch(cfg, ops)
+    assert {r["code"] for r in e.value.reasons} == {code}
+    assert any(fragment in r["message"] for r in e.value.reasons)
+    assert _hashes(adir) == before
+    return e.value.reasons
+
+
+def test_golden_v1_still_replays_key_for_key_and_has_no_cut_key():
+    """新写法是加法:旧的 golden 批次重放结果逐键(连键的先后)不变,没有切法记录的股票不出 annotated_cuts 键。"""
+    got = store.read_annotations(_cfg(FIXTURE / "batches", "pc"))
+    expected = json.loads((FIXTURE / "expected.json").read_text(encoding="utf-8"))
+    assert json.dumps(got["state"], ensure_ascii=False) == json.dumps(expected["state"], ensure_ascii=False)
+    assert all("annotated_cuts" not in c for c in got["state"]["charts"])
+    assert got["revs"]["annotated_cut"] == {}
+
+
+def test_lines_fixture_replays_to_fixed_state():
+    """新写法的例子标注(fixtures/annotation_lines_v1):带 lines 的反馈、正样本、盲看标记,共享的一行,
+    各种切法记录,删掉的反馈留下的切法记录,只有切法记录的股票——重放结果与 expected.json 逐键(连键的先后)一致。
+    前端单测(path2_web_ui/tests/annotate.lines-store.spec.ts)用同一份批次文件比乐观重放。"""
+    got = store.read_annotations(_cfg(LINES_FIXTURE / "batches", "pc"))
+    expected = json.loads((LINES_FIXTURE / "expected.json").read_text(encoding="utf-8"))
+    assert json.dumps(got["state"], ensure_ascii=False) == json.dumps(expected["state"], ensure_ascii=False)
+    assert got["next_seq"] == expected["next_seq"]
+    assert got["conflicts"] == [] and got["unsynced"] == [] and got["violations"] == []
+    charts = {c["symbol"]: c for c in got["state"]["charts"]}
+    assert list(charts["AAPL"]) == ["symbol", "boxes", "samples", "feedback", "annotated_cuts"]
+    assert charts["TSLA"] == {"symbol": "TSLA", "boxes": [], "samples": [],
+                              "annotated_cuts": charts["TSLA"]["annotated_cuts"]}       # 只有切法记录的股票
+    assert "annotated_cuts" not in charts["MSFT"] and "annotated_cuts" not in charts["NVDA"]
+    assert [c["id"] for c in charts["AAPL"]["annotated_cuts"]] == ["c-pc-8", "c-pc-13", "c-pc-7", "c-pc-10"]
+    assert "f-pc-1" not in {f["id"] for c in got["state"]["charts"] for f in c.get("feedback", [])}
+
+
+def test_lines_round_trip_for_feedback_sample_and_blind(tmp_path):
+    """带 lines 的反馈、正样本、盲看标记合法写进去、重放原样;lines 排在键序最后(旧记录的键序不变);
+    note、nodes 等于由 lines 派生的(note 不 trim:只挂行首的空行也照样连上换行)。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    lines = [_line("阶跃", {"atom": "放量不够"}, nodes=[_STEP], issue="i-pc-1"),
+             _line({"atom": "持续阴跌"}, "🙂𠀀", stretch={"start": "2024-03-01", "to_day": True}),
+             _line(nodes=[{"node": "plateau", "seen": [], "ver": _V, "show": False}, _STEP])]
+    ops = [_lfb("f-pc-1", "2024-03-08", lines, nodes=["step", "plateau"]),
+           _lfb("f-pc-2", "2024-03-06", [_line("一句")], end="2024-03-08", target="range"),
+           _lsample("s-pc-3", "2024-03-12", [_line({"atom": "稳定了"}, nodes=[{**_STEP, "seen_from": "candidate"}],
+                                                   **{"from": "f-pc-1"})]),
+           _lsample("s-pc-4", "2024-03-13", [_line(nodes=[_STEP])]),                     # 只挂行首:note 为空不带
+           _lblind("f-pc-5", "2024-04-02", [_line("看着像", {"atom": "持续阴跌"})]),
+           _lblind("f-pc-6", "2024-04-03", [_line(stretch={"start": "2024-03-25", "end": "2024-03-29"})],
+                   answer="pos")]
+    store.append_batch(cfg, ops)
+    st = store.read_annotations(cfg)["state"]
+    [chart] = st["charts"]
+    fbs = {f["id"]: f for f in chart["feedback"]}
+    smps = {s["id"]: s for s in chart["samples"]}
+    for op in ops:
+        assert {**fbs, **smps}[op["id"]] == _value(op)
+    assert fbs["f-pc-1"]["note"] == "阶跃放量不够\n持续阴跌🙂𠀀\n"
+    assert list(fbs["f-pc-1"]) == ["id", "pattern", "app_id", "app_ver", "start", "end", "target", "source",
+                                   "note", "nodes", "reference", "lines"]
+    assert list(smps["s-pc-3"]) == ["id", "date", "pattern", "judgment", "members", "note", "lines"]
+    assert "note" not in smps["s-pc-4"]
+    assert store.lines_nodes(lines) == ["step", "plateau"]
+
+
+@pytest.mark.parametrize("op, fragment", [
+    # note、nodes 与 lines 对不上
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句")], note="别的话"), "note 应等于"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句"), _line("两句")], note="一句两句"), "note 应等于"),   # 少了换行
+    (_lfb("f-pc-1", "2024-03-08", [_line(" 一句 ")], note="一句"), "note 应等于"),            # 不 trim
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[_STEP])], nodes=[]), "nodes 应为"),     # 挂了 node 没派生
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句")], nodes=["step"]), "nodes 应为"),               # 没挂却点了
+    (_lfb("f-pc-1", "2024-03-08", [_line("一", nodes=[_STEP]), _line("二", nodes=[{**_STEP, "node": "plateau"}])],
+          nodes=["plateau", "step"]), "nodes 应为"),                                            # 先后不对
+    (_lsample("s-pc-1", "2024-03-12", [_line("稳定了")], note="稳住了"), "note 应等于"),
+    # 整条至少一行有字
+    (_lfb("f-pc-1", "2024-03-08", [_line(nodes=[_STEP]), _line(nodes=[_STEP])]), "note 不能为空"),
+    # 原话元素
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", 3)], note="一句3"), "元素只能是"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", {"atom": ""})], note="一句"), "元素只能是"),
+    (_lfb("f-pc-1", "2024-03-08", [_line({"atom": "放量", "start": 0})], note="放量"), "元素只能是"),
+    (_lfb("f-pc-1", "2024-03-08", [_line({"text": "放量"})], note="放量"), "元素只能是"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", "")], note="一句"), "字串应非空"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句\n两句")], note="一句\n两句"), "不含换行"),
+    (_lfb("f-pc-1", "2024-03-08", [_line({"atom": "放\n量"})], note="放\n量"), "元素只能是"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", "两句")], note="一句两句"), "相邻两个字串"),
+    (_lfb("f-pc-1", "2024-03-08", [{"body": "一句"}], note="一句"), "body 应为数组"),
+    # 行与 lines 的结构
+    (_lfb("f-pc-1", "2024-03-08", [], note="x"), "lines 应为非空数组"),
+    (_lfb("f-pc-1", "2024-03-08", [{"nodes": [_STEP]}], note="x"), "缺少 ['body']"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", color="red")]), "多出 ['color']"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[])]), "nodes 应为非空数组"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", **{"from": ""})]), "from"),
+    # 行首块
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "node": ""}])], nodes=[]), "node 应为非空字符串"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "seen": [["2025-12-30", "2026-01-02"]]}])]),
+     "2025-12-31"),                                                                              # 见到的段越过训练段末日
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "seen": [["2024-02-27", "2024-02-26"]]}])]),
+     "晚于 end"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "seen": [["2024-02-26"]]}])]), "[start, end]"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "ref": ["2024-02-30", "2024-03-01"]}])]),
+     "不是真实日期"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{k: v for k, v in _STEP.items() if k != "ver"}])]),
+     "缺少 ['ver']"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "show": True}])]), "show 只存 false"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "seen_from": "guess"}])]), "seen_from"),
+    # 现象时段
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", stretch={"start": "2025-12-29", "end": "2026-01-05"})]),
+     "2025-12-31"),                                                                              # 越过训练段末日
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", stretch={"start": "2024-03-05", "end": "2024-03-01"})]), "晚于 end"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", stretch={"start": "2024-03-01", "to_day": False})]), "to_day"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", stretch={"start": "2024-03-01", "end": "2024-03-05",
+                                                          "to_day": True})]), "应为 {start, end}"),
+    (_lsample("s-pc-1", "2024-03-12", [_line("一句", stretch={"start": "2024-03-01", "end": "2024-03-05"})]),
+     "正样本的行不挂现象时段"),
+    # 共享标识
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句", issue="")]), "issue 应为非空字符串"),
+    (_lfb("f-pc-1", "2024-03-08", [_line("一句")], issue="i-pc-1"), "不带顶层 issue"),
+    (_lsample("s-pc-1", "2024-03-12", [_line("一句", issue="i-pc-1")]), "只有用户自己挑的反馈的行能带 issue"),
+    (_lblind("f-pc-1", "2024-03-08", [_line("一句", issue="i-pc-1")]), "只有用户自己挑的反馈的行能带 issue"),
+])
+def test_rejects_malformed_lines(tmp_path, op, fragment):
+    """lines 的每条形状规则各一例:只违反这一条,整批拒收、一个文件都不写。"""
+    adir = _adir(tmp_path)
+    with pytest.raises(store.BatchRejected) as e:
+        store.append_batch(_cfg(adir, "pc"), [op])
+    [reason] = e.value.reasons
+    assert reason["code"] == "bad_op" and fragment in reason["message"], reason
+    assert list(adir.iterdir()) == []
+
+
+def test_shared_line_must_keep_one_body_while_heads_differ(tmp_path):
+    """共享的一行(行上带同一个 issue):各处原话连同原子必须相同,行首、from 各处不同照样放行;新加一处原话不同、
+    只改其中一处、原子换成同样的字都被拒(issue_diverged);各处一起改、一处去掉 issue 另立,放行。
+    行上的 issue 和旧形状的顶层 issue 各比各的。"""
+    adir = _adir(tmp_path)
+    cfg = _cfg(adir, "pc")
+    body = ("阶跃", {"atom": "放量不够"})
+    store.append_batch(cfg, [
+        _lfb("f-pc-1", "2024-03-08", [_line(*body, nodes=[_STEP], issue="i-pc-1"), _line("这一处自己的话")]),
+        _lfb("f-pc-2", "2023-05-22", [_line(*body, issue="i-pc-1", stretch={"start": "2023-05-15", "to_day": True},
+                                            **{"from": "f-pc-1"})], symbol="MSFT"),
+        _feedback("f-pc-3", "2024-03-11", note="旧形状、顶层同名", issue="i-pc-1")])     # 不和行上的比
+
+    reasons = _rejected(adir, cfg, [_lfb("f-pc-4", "2024-03-13", [_line("阶跃", {"atom": "放量太少"}, issue="i-pc-1")])],
+                        "issue_diverged", "共享的一行 i-pc-1")
+    assert [r["issue"] for r in reasons] == ["i-pc-1"]
+    _rejected(adir, cfg, [_lfb("f-pc-4", "2024-03-13", [_line("阶跃放量不够", issue="i-pc-1")])],
+              "issue_diverged")                                                       # 字一样、没标原子也不算同一行
+    _rejected(adir, cfg, [_lfb("f-pc-1", "2024-03-08", [_line("阶跃", {"atom": "放量不足"}, issue="i-pc-1")],
+                               base=_rev(cfg, "feedback", "f-pc-1"))], "issue_diverged")      # 只改一处
+
+    new_body = ("阶跃", {"atom": "放量不足"})
+    store.append_batch(cfg, [                                                         # 各处一起改,行首照旧各管各的
+        _lfb("f-pc-1", "2024-03-08", [_line(*new_body, nodes=[_STEP], issue="i-pc-1"), _line("这一处自己的话")],
+             base=_rev(cfg, "feedback", "f-pc-1")),
+        _lfb("f-pc-2", "2023-05-22", [_line(*new_body, issue="i-pc-1")], symbol="MSFT",
+             base=_rev(cfg, "feedback", "f-pc-2"))])
+    store.append_batch(cfg, [                                                         # 这一处另立:去掉 issue
+        _lfb("f-pc-2", "2023-05-22", [_line("其实是另一回事")], symbol="MSFT", base=_rev(cfg, "feedback", "f-pc-2")),
+        _lfb("f-pc-4", "2024-03-13", [_line(*new_body, issue="i-pc-1")])])             # 复用:和现有的一样
+    fbs = {f["id"]: f for c in store.read_annotations(cfg)["state"]["charts"] for f in c["feedback"]}
+    assert [line.get("issue") for line in fbs["f-pc-1"]["lines"]] == ["i-pc-1", None]
+    assert fbs["f-pc-4"]["lines"][0]["body"] == list(new_body) and "issue" not in fbs["f-pc-2"]["lines"][0]
+    assert fbs["f-pc-3"]["issue"] == "i-pc-1"
+    _rejected(adir, cfg, [_feedback("f-pc-5", "2024-03-14", note="另一句", issue="i-pc-1")],
+              "issue_diverged", "pattern、note、nodes")                                  # 旧形状的整段校验照旧
+
+
+def test_annotated_cut_round_trip_and_bucketing(tmp_path):
+    """切法记录三种写法(拨过或认可过的、否认、补认带不带日期)写进去、重放原样,挂在各自股票下;排序按 node、
+    用户那段、编号;只有切法记录的股票照样在 charts 里;没有的股票不出 annotated_cuts 键;编号和别的对象共用序列。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    cuts = [
+        _cut("c-pc-1", start="2024-02-23", ref=["2024-02-26", "2024-02-27"], note="起点早一天"),
+        _cut("c-pc-2", node="plateau", seen=[("2024-02-28", "2024-03-05")], deny=True),
+        _cut("c-pc-3", seen=[], add=True),
+        _cut("c-pc-4", seen=[], add=True, start="2024-03-20", end="2024-03-22"),
+        _cut("c-pc-5", seen=[("2024-01-02", "2024-01-10"), ("2024-01-02", "2024-01-12")], end="2024-01-15",
+             symbol="TSLA"),                                                          # 开口的一族
+        _cut("c-pc-6", seen=[("2024-03-04", "2024-03-06")], start="2024-03-04", end="2024-03-07"),   # 认可起点
+    ]
+    store.append_batch(cfg, [*cuts, _box("b-pc-7", "2024-01-02", "2024-01-05", symbol="NVDA")])
+    result = store.read_annotations(cfg)
+    charts = {c["symbol"]: c for c in result["state"]["charts"]}
+    assert list(charts) == ["AAPL", "NVDA", "TSLA"]
+    by_id = {op["id"]: _value(op) for op in cuts}
+    assert charts["AAPL"]["annotated_cuts"] == [by_id[i] for i in ("c-pc-2", "c-pc-3", "c-pc-1", "c-pc-6", "c-pc-4")]
+    assert list(charts["AAPL"]) == ["symbol", "boxes", "samples", "annotated_cuts"]
+    assert charts["TSLA"] == {"symbol": "TSLA", "boxes": [], "samples": [], "annotated_cuts": [by_id["c-pc-5"]]}
+    assert "annotated_cuts" not in charts["NVDA"]
+    got = {c["id"]: c for c in charts["AAPL"]["annotated_cuts"]}
+    assert list(got["c-pc-1"]) == ["id", "pattern", "app_id", "app_ver", "node", "seen", "start", "ref", "note"]
+    assert sorted(result["revs"]["annotated_cut"]) == [f"c-pc-{n}" for n in range(1, 7)]
+    assert result["next_seq"] == 8
+    assert store.cut_span(by_id["c-pc-5"]) == ("2024-01-02", "2024-01-15")
+    assert store.cut_span(by_id["c-pc-2"]) == ("2024-02-28", "2024-03-05")
+    assert store.cut_span(by_id["c-pc-3"]) is None
+
+
+@pytest.mark.parametrize("op, fragment", [
+    (_cut("c-pc-1", deny=True, start="2024-02-26"), "否认(deny)不带起止"),
+    (_cut("c-pc-1", deny=True, end="2024-02-27"), "否认(deny)不带起止"),
+    (_cut("c-pc-1", seen=[], deny=True), "否认(deny)要带见到的段"),
+    (_cut("c-pc-1", add=True, start="2024-02-26", end="2024-02-27"), "补认(add)不绑事件组"),
+    (_cut("c-pc-1", seen=[], add=True, start="2024-03-20"), "start、end 都要带"),
+    (_cut("c-pc-1", deny=True, add=True), "互斥"),
+    (_cut("c-pc-1", deny=False), "deny 只存 true"),
+    (_cut("c-pc-1", seen=[], add="yes"), "add 只存 true"),
+    (_cut("c-pc-1"), "至少有动过的一头"),
+    (_cut("c-pc-1", seen=[], start="2024-02-26"), "要带见到的段"),
+    (_cut("c-pc-1", start="2026-01-02"), "2025-12-31"),                                  # 晚于训练段末日
+    (_cut("c-pc-1", seen=[], add=True, start="2025-12-30", end="2026-01-02"), "2025-12-31"),
+    (_cut("c-pc-1", start="2024-02-30"), "不是真实日期"),
+    (_cut("c-pc-1", start="2024-03-01"), "用户那段"),                                    # 起点拨过了见到的终点
+    (_cut("c-pc-1", seen=[], add=True, start="2024-03-22", end="2024-03-20"), "用户那段"),
+    (_cut("c-pc-1", seen=[("2024-02-27", "2024-02-26")], start="2024-02-20"), "晚于 end"),
+    (_cut("c-pc-1", seen=[("2024-02-26", "2026-01-02")], start="2024-02-20"), "2025-12-31"),
+    (_cut("c-pc-1", seen="2024-02-26", start="2024-02-20"), "seen 应为数组"),
+    (_cut("c-pc-1", start="2024-02-20", ref=["2024-02-27", "2024-02-26"]), "晚于 end"),
+    (_cut("c-pc-1", start="2024-02-20", note=""), "note 应为非空字符串"),
+    (_cut("c-pc-1", node="", start="2024-02-20"), "node 应为非空字符串"),
+    (_cut("c-pc-1", symbol="../x", start="2024-02-20"), "非法代码"),
+    (_cut("c-pc-1", start="2024-02-20", color="red"), "多出"),
+    (_op("annotated_cut", "c-pc-1", {"id": "c-pc-1", "symbol": "AAPL", "pattern": "new_step", "app_id": "new_step",
+                                      "node": "step", "seen": [], "add": True}), "缺少 ['app_ver']"),
+    (_cut("f-pc-1", start="2024-02-20"), "c-<机器名>-<序号>"),                         # 编号字母与种类不符
+])
+def test_rejects_malformed_annotated_cut(tmp_path, op, fragment):
+    """切法记录的每条形状规则各一例:只违反这一条,整批拒收、一个文件都不写。"""
+    adir = _adir(tmp_path)
+    with pytest.raises(store.BatchRejected) as e:
+        store.append_batch(_cfg(adir, "pc"), [op])
+    [reason] = e.value.reasons
+    assert reason["code"] == "bad_op" and fragment in reason["message"], reason
+    assert list(adir.iterdir()) == []
+
+
+def test_second_cut_whose_user_span_intersects_is_rejected(tmp_path):
+    """切法记录的身份(同一只股票、同一个 app、同一个 node,用户那段共用至少一根 K 线就是同一份,只比日期):
+    - 拦:相交的第二份(拨过的、否认同一个 event、带日期的补认)、app 版本或 pattern 不同的照样拦、同一批两份相交、
+      把已有的那份改得盖住另一份;每对只报一条,cut 是本批动到的那份;
+    - 放:改已有的那份自己、首尾挨着不共用 K 线、不同 node / app / 股票、不带日期的补认(没有段)。"""
+    adir = _adir(tmp_path)
+    cfg = _cfg(adir, "pc")
+    store.append_batch(cfg, [_cut("c-pc-1", start="2024-02-23")])                      # 用户那段 02-23～02-27
+
+    def dup(ops, cut, other):
+        reasons = _rejected(adir, cfg, ops, "annotated_cut_duplicate", "只存一份")
+        assert [(r["cut"], r["other"]) for r in reasons] == [(cut, other)]
+
+    dup([_cut("c-pc-2", seen=[("2024-02-26", "2024-02-28")], end="2024-03-01")], "c-pc-2", "c-pc-1")
+    dup([_cut("c-pc-2", deny=True)], "c-pc-2", "c-pc-1")                               # 否认同一个 event
+    dup([_cut("c-pc-2", seen=[], add=True, start="2024-02-20", end="2024-02-23")], "c-pc-2", "c-pc-1")
+    dup([_op("annotated_cut", "c-pc-2", {**_cut("c-pc-2", seen=[("2024-02-27", "2024-03-04")], end="2024-03-05")["value"],
+                                          "app_ver": "fedcba9876543210", "pattern": "别的 pattern"})],
+        "c-pc-2", "c-pc-1")                                                           # 不随 app 版本、pattern 变
+    dup([_cut("c-pc-2", seen=[("2024-03-04", "2024-03-06")], start="2024-03-01"),
+         _cut("c-pc-3", seen=[("2024-03-05", "2024-03-08")], end="2024-03-12")], "c-pc-2", "c-pc-3")   # 同一批
+
+    store.append_batch(cfg, [
+        _cut("c-pc-1", start="2024-02-22", base=_rev(cfg, "annotated_cut", "c-pc-1")),   # 改已有的那份自己
+        _cut("c-pc-2", seen=[("2024-02-28", "2024-03-01")], end="2024-03-04"),           # 首尾挨着:02-28 起
+        _cut("c-pc-3", node="plateau", deny=True),                                     # 别的 node
+        _op("annotated_cut", "c-pc-4", {**_cut("c-pc-4", start="2024-02-23")["value"], "app_id": "bb_v1"}),
+        _cut("c-pc-5", start="2024-02-23", symbol="MSFT"),                             # 别的股票
+        _cut("c-pc-6", seen=[], add=True), _cut("c-pc-7", seen=[], add=True)])          # 不带日期的补认
+    dup([_cut("c-pc-1", start="2024-02-22", end="2024-02-28", base=_rev(cfg, "annotated_cut", "c-pc-1"))],
+        "c-pc-1", "c-pc-2")                                                           # 改得盖住另一份
+    assert [c["id"] for c in _cuts(cfg)] == ["c-pc-3", "c-pc-6", "c-pc-7", "c-pc-1", "c-pc-4", "c-pc-2"]
+    assert store.read_annotations(cfg)["violations"] == []
+
+
+def test_intersecting_cuts_from_two_machines_are_listed_not_changed(tmp_path):
+    """两台机器同步前各建一份、同步后才相交的切法记录:读的时候列在 violations 里,数据照原样;之后这两份里任一份
+    被改(仍相交)都拒,改到不相交就放行、不再列。"""
+    pc_dir, upc_dir = _adir(tmp_path, "pc"), _adir(tmp_path, "upc")
+    pc, upc = _cfg(pc_dir, "pc"), _cfg(upc_dir, "upc")
+    store.append_batch(pc, [_cut("c-pc-1", start="2024-02-23")], now=_at(9))
+    store.append_batch(upc, [_cut("c-upc-1", end="2024-03-01")], now=_at(9, 5))
+    _sync(pc_dir, upc_dir)
+    result = store.read_annotations(pc)
+    [viol] = result["violations"]
+    assert (viol["code"], viol["cut"], viol["other"]) == ("annotated_cut_duplicate", "c-pc-1", "c-upc-1")
+    assert [c["id"] for c in _cuts(pc)] == ["c-pc-1", "c-upc-1"]
+    _rejected(pc_dir, pc, [_cut("c-pc-1", start="2024-02-22", base=_rev(pc, "annotated_cut", "c-pc-1"))],
+              "annotated_cut_duplicate")
+    store.append_batch(pc, [_cut("c-upc-1", seen=[("2024-03-04", "2024-03-06")], end="2024-03-08",
+                                 base=_rev(pc, "annotated_cut", "c-upc-1"))], now=_at(9, 20))
+    assert store.read_annotations(pc)["violations"] == []
+
+
+def test_deleting_feedback_keeps_its_annotated_cut(tmp_path):
+    """删反馈不删切法记录:同一批写下的反馈与切法记录,删掉反馈后切法记录还在,这只股票照样在 charts 里;
+    切法记录自己也能删,删光了就不出 annotated_cuts 键。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    store.append_batch(cfg, [_lfb("f-pc-1", "2024-03-08", [_line("阶跃起点早一天", nodes=[_STEP])]),
+                             _cut("c-pc-2", start="2024-02-23")])
+    store.append_batch(cfg, [_delete("feedback", "f-pc-1", _rev(cfg, "feedback", "f-pc-1"))])
+    [chart] = store.read_annotations(cfg)["state"]["charts"]
+    assert "feedback" not in chart and [c["id"] for c in chart["annotated_cuts"]] == ["c-pc-2"]
+    store.append_batch(cfg, [_delete("annotated_cut", "c-pc-2", _rev(cfg, "annotated_cut", "c-pc-2"))])
+    assert store.read_annotations(cfg)["state"]["charts"] == []
+
+
+def test_blind_mark_lines_cannot_be_changed_or_deleted(tmp_path):
+    """盲看标记的 lines 创建后和 answer、note 一样不能改、不能删:改一行原话(连 note 一起改)、加一块行首、去掉 lines
+    (只留 note)、删整条都拒;原样写回放行。行首拨的切法照常存成切法记录(另一种记录,不动盲看标记)。"""
+    adir = _adir(tmp_path)
+    cfg = _cfg(adir, "pc")
+    lines = [_line("看着像", {"atom": "持续阴跌"}, nodes=[_STEP])]
+    blind = _lblind("f-pc-1", "2024-03-08", lines)
+    store.append_batch(cfg, [blind])
+    v, base = blind["value"], _rev(cfg, "feedback", "f-pc-1")
+    changed_body = [_line("看着不像", nodes=[_STEP])]
+    for value in ({**v, "lines": changed_body, "note": store.lines_note(changed_body)},
+                  {**v, "lines": [{**lines[0], "nodes": [_STEP, {**_STEP, "node": "plateau"}]}],
+                   "nodes": ["step", "plateau"]},
+                  {k: x for k, x in v.items() if k != "lines"},
+                  None):
+        reasons = _rejected(adir, cfg, [_op("feedback", "f-pc-1", value, base)], "blind_immutable")
+        assert [r["feedback"] for r in reasons] == ["f-pc-1"]
+    store.append_batch(cfg, [_op("feedback", "f-pc-1", v, base), _cut("c-pc-2", start="2024-02-23")])
+    [chart] = store.read_annotations(cfg)["state"]["charts"]
+    assert chart["feedback"] == [_value(blind)] and [c["id"] for c in chart["annotated_cuts"]] == ["c-pc-2"]
