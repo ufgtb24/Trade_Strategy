@@ -1,6 +1,6 @@
 # 票 09 测试记录
 
-代码版本：fa8528e（已合进调度分支 annotation-path2 到 779ae60；之后只改本目录下的证据文字）。worktree 自己的 `.venv`（`uv sync`）、前端 `npm ci`。e2e 跑前按调度要求把本 worktree 的 `configs/path2_web.yaml` 端口临时改成后端 8089、前端 5189（`git update-index --skip-worktree`，不提交），基线与改后在同样设置下跑；合回前已改回原值并取消 skip-worktree。
+代码版本：fa8528e（已合进调度分支 annotation-path2 到 779ae60）。之后只改了旧 spec 一句措辞和本目录下的证据文字，又合进调度分支到 f8901f3（票 04，只动后端会话侧模块与文档），合后重跑见文末。worktree 自己的 `.venv`（`uv sync`）、前端 `npm ci`。e2e 跑前按调度要求把本 worktree 的 `configs/path2_web.yaml` 端口临时改成后端 8089、前端 5189（`git update-index --skip-worktree`，不提交），基线与改后在同样设置下跑；合回前已改回原值并取消 skip-worktree。
 
 ## 结果
 
@@ -24,3 +24,7 @@ e2e 跑过的 13 个现有 spec：annotate-direct-links、annotate-feature-defin
 ## 现有 e2e 的改动
 
 `feedback.spec.ts`、`feedback-panel-keep.spec.ts` 跟上新面板：面板的键从 `note` 变成 `lines`；缺字的问题项从 `note` 变成 `text`；长的一行按 Shift+Enter 后是第二行文本区而不是同一个文本区里换行；挂了行首存下的记录多 `lines`；旧形状打开时点出的 node 在 `old nodes` 一行、不再是亮着的 node 按钮。`annotateHelpers.ts` 的路由兜底多容一种页面关闭时的报错（`Fetch response has been disposed`）。
+
+## 再合进调度分支（f8901f3）后重跑
+
+票 04 合回后调度分支前进，再合一次（无冲突）后重跑：`uv run pytest -q tests/path2_web tests/scripts` 1300 过、2 跳过、1 败（同上 tbseg）；`npx vitest run` 142 文件 1941 例全过；`vue-tsc` 0 错误；e2e（同样 8089 / 5189 临时端口）`feedback`、`feedback-panel-keep`、`feedback-verdicts`、`feedback-lines`、`annotate-feature-definition` 五个 spec 共 18 例全过。端口随后改回原值、取消 skip-worktree。
