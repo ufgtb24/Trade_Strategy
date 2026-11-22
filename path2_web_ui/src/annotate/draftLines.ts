@@ -12,7 +12,8 @@
  * 写的那段话;整条至少一行有字才存得了(saveable)。只有末尾既没字、也没行首的空行不存(多按了一下 Shift+Enter)。
  *
  * - 起一行(toggleNode):点一个 node 按钮,当前行行首已有它就拿掉;没有时,当前行还没写字(去首尾空白后为空)
- *   就加到这一行的行首,已写了字就在它下面另起一行、行首是它。返回新的各行与当前行;
+ *   就加到这一行的行首,已写了字就在它下面另起一行、行首是它。返回新的各行与当前行。onLine 为真时(点的是
+ *   旧反馈「原来点出的」node:用户挑哪一行就挂哪一行)写了字也挂在当前行,不另起;
  * - 另起一行(splitLine):在光标处把一行拆成两行,行首留在前一行,后一行没有行首;
  * - 并回上一行(mergeUp):没有行首的一行接到上一行末尾(在行首按 Backspace);有行首的不并(先拿掉行首);
  * - 改字(setText):粘贴进来带换行的字按换行拆成几行,拆出来的行没有行首;
@@ -65,10 +66,10 @@ export function draftNodes(lines: readonly DraftLine[]): string[] {
 
 /**
  * 点一个 node 按钮(规则见模块说明):返回新的各行与当前行(加到的或拿掉的那一行)。block 现取要加的那一块。
- * cur 越界时按最后一行算。
+ * cur 越界时按最后一行算;onLine 为真时写了字也挂在当前行。
  */
 export function toggleNode(lines: readonly DraftLine[], cur: number, node: string,
-                           block: () => AnnLineNode): { lines: DraftLine[]; cur: number } {
+                           block: () => AnnLineNode, onLine = false): { lines: DraftLine[]; cur: number } {
   const all = lines.length ? lines.map(l => ({ ...l, nodes: [...l.nodes] })) : [blankLine()]
   const i = Math.min(Math.max(cur, 0), all.length - 1)
   const line = all[i]
@@ -76,7 +77,7 @@ export function toggleNode(lines: readonly DraftLine[], cur: number, node: strin
     line.nodes = line.nodes.filter(b => b.node !== node)
     return { lines: all, cur: i }
   }
-  if (line.text.trim() === '') {
+  if (onLine || line.text.trim() === '') {
     line.nodes.push(block())
     return { lines: all, cur: i }
   }

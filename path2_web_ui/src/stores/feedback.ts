@@ -29,7 +29,8 @@
  *   这一次现算的结果;还没有结果时点不了,canAttach);setLineText / splitLine / mergeUp 改字、另起一行、并回上一行。
  *   存成哪种形状:挂了行首(或改的这条原来就是新形状)存成新形状(lines);没挂行首的照旧存一段 note + 点出的 node。
  *   打开一条旧形状的反馈(一段 note + 点出的 node):note 按换行拆成没有行首的行,点出的 node 单独摆着(legacy,
- *   「原来点出的」),界面不替用户挂;只改字时存回仍是旧形状(点出的 node 照旧)。一旦给某行挂了行首就存成新形状:
+ *   「原来点出的」),界面不替用户挂,用户把光标放进哪一行、点它(toggleNode(node, true))就挂到哪一行;
+ *   只改字时存回仍是旧形状(点出的 node 照旧)。一旦给某行挂了行首就存成新形状:
  *   往回连出的 note 与原来一字不差,还没挂到任何一行的原来点出的 node 存了就不再记(panelUnplaced,面板提示);
  *   原来连着一个还有别处的旧 issue 的,转成新形状就离开它(等于 only this,panelLeaves,面板提示),别处不动。
  *   打开一条新形状的反馈原样显示(行首各块原样带着,不按当前版重取);
@@ -328,16 +329,17 @@ export const useFeedbackStore = defineStore('feedback', () => {
   /**
    * 点一个 node 按钮(规则见 annotate/draftLines.ts 的 toggleNode):返回加到或拿掉的那一行(界面把光标放进去),
    * 点不了(没开面板、canAttach 为假且是要加上)时返回 -1。加上时块里的四样现取(headBlock):这一处是面板的范围,
-   * 存下的基准 event 起止是面板的 reference(基准 node 不是现在声明的那个时不用)。
+   * 存下的基准 event 起止是面板的 reference(基准 node 不是现在声明的那个时不用)。onLine 为真(点的是 old nodes
+   * 里原来点出的 node)时,当前行写了字也挂在这一行:用户把光标放进哪一行,就挂到哪一行。
    */
-  function toggleNode(node: string): number {
+  function toggleNode(node: string, onLine = false): number {
     const p = panel.value
     if (!p) return -1
     const shapes = panelShapes.value, ver = panelVer.value
     const onCur = p.lines[p.cur]?.nodes.some(b => b.node === node) ?? false
     if (!onCur && (!shapes || !ver)) return -1
     const stored = p.reference && p.reference.node === view.referenceNode ? p.reference.spans : null
-    const r = toggleLineNode(p.lines, p.cur, node, () => headBlock(shapes!, p, node, stored, ver!))
+    const r = toggleLineNode(p.lines, p.cur, node, () => headBlock(shapes!, p, node, stored, ver!), onLine)
     setLines(r.lines, r.cur)
     return r.cur
   }

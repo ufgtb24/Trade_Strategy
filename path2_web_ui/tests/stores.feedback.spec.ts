@@ -1156,3 +1156,136 @@ describe('issue:几处反馈共享同一份内容', () => {
     expect(ops()).toEqual([['f-pc-10', null, 'i-pc-4', '追高']])
   })
 })
+
+describe('一行一行写:新形状的存取与旧反馈改成新写法(D11)', () => {
+  /** 挂上 node 时块里存的样子(AAA 上 01-08~01-09 在买的是 h4、h6,两次 hit 的阶跃都是 S2 那一根) */
+  const REF: [string, string] = ['2025-01-06', '2025-01-06']
+  const STEP = { node: 'step', seen: [['2025-01-06', '2025-01-06']], ver: 'v1', ref: REF, seen_from: 'hit' }
+  const TODAY_08 = { node: 'today', seen: [['2025-01-08', '2025-01-08']], ver: 'v1', ref: REF, seen_from: 'hit' }
+  // AAA 上 f-pc-1:旧形状 range 01-08~01-09,两行 note,点过 step、today,和 BBB 上的 f-pc-5 共享 i-pc-4;
+  // f-pc-2:新形状(两行,第一行挂 step,第二行带原子)
+  const olds = () => {
+    const r = annRead({ charts: [
+      { symbol: 'AAA', boxes: [], samples: [], feedback: [
+        fbRec('f-pc-1', { answer: undefined, target: 'range', family_start: undefined, note: '阶跃太短\n当天追高',
+                          nodes: ['step', 'today'], issue: 'i-pc-4', reference: REF06 }),
+        fbRec('f-pc-2', { answer: undefined, target: 'point', start: '2025-01-10', end: '2025-01-10', family_start: undefined,
+                          note: '\n先放量后缩', nodes: ['step'], reference: REF06,
+                          lines: [{ body: [], nodes: [{ node: 'step', seen: [['2025-01-03', '2025-01-03']], ver: 'v0' }] },
+                                  { body: ['先', { atom: '放量' }, '后缩'] }] }),
+      ] },
+      { symbol: 'BBB', boxes: [], samples: [], feedback: [
+        fbRec('f-pc-5', { answer: undefined, target: 'point', start: '2025-01-06', end: '2025-01-06', family_start: undefined,
+                          note: '阶跃太短\n当天追高', nodes: ['step', 'today'], issue: 'i-pc-4' }),
+      ] },
+    ] })
+    r.revs.feedback = { 'f-pc-1': 'r1', 'f-pc-2': 'r2', 'f-pc-5': 'r5' }
+    return r
+  }
+
+  it('旧形状只改字:存回仍是旧形状(一段 note、点出的 node 照旧、issue 照旧问 all / only this)', async () => {
+    const { ann, view, fb } = await setup(olds())
+    await enterCompare(view)
+    fb.open({ id: 'f-pc-1' })
+    expect(fb.panel?.lines.map(l => l.text)).toEqual(['阶跃太短', '当天追高'])
+    expect(fb.panel?.legacy).toEqual(['step', 'today'])
+    expect(fb.panelNew).toBe(false)
+    expect(fb.panelUnplaced).toEqual([])
+    fb.setLineText(1, '当天追得太高')
+    expect(fb.panelNeedsChoice).toBe(true)
+    expect(fb.save()).toBe(false)
+    expect(fb.save('only_this')).toBe(true)
+    await ann.flushed()
+    expect(fake.batches[0]).toHaveLength(1)
+    const v = fake.batches[0][0].value
+    expect([v.note, v.nodes, 'lines' in v, 'issue' in v]).toEqual(['阶跃太短\n当天追得太高', ['step', 'today'], false, false])
+  })
+
+  it('挂了行首:拆成行、往回连出的 note 一字不差;原来点出的单独摆着、自己挂到哪行;没挂上的列出来、存了不再记;共享的旧 issue 离开、别处不动', async () => {
+    const { ann, view, fb } = await setup(olds())
+    await enterCompare(view)
+    fb.open({ id: 'f-pc-1' })
+    expect(fb.panelLeaves).toBe(0)
+    // 光标在第一行(写着字):点 node 按钮另起一行;点原来点出的那个挂在这一行
+    fb.focusLine(0)
+    expect(fb.toggleNode('step', true)).toBe(0)
+    expect(fb.panel?.lines.map(l => [l.text, l.nodes.map(b => b.node)])).toEqual([['阶跃太短', ['step']], ['当天追高', []]])
+    expect(fb.panelNew).toBe(true)
+    expect(fb.panelUnplaced).toEqual(['today'])               // 还没挂到任何一行:存了就不再记
+    expect(fb.panelLeaves).toBe(1)                            // 离开 i-pc-4,BBB 那一处留着
+    expect(fb.panelNeedsChoice).toBe(false)
+    expect(fb.panelIssues).toEqual([])
+    expect(fb.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches[0]).toHaveLength(1)                   // 别处不动
+    const v = fake.batches[0][0].value
+    expect(v).toEqual({ id: 'f-pc-1', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-08',
+      end: '2025-01-09', target: 'range', source: 'picked', note: '阶跃太短\n当天追高', nodes: ['step'], reference: REF06,
+      lines: [{ body: ['阶跃太短'], nodes: [STEP] }, { body: ['当天追高'] }] })
+    expect(ann.state!.charts.find(c => c.symbol === 'BBB')!.feedback![0].issue).toBe('i-pc-4')
+  })
+
+  it('原来点出的都挂上了就不再列;拿掉又列出来;点 node 按钮照起一行的规矩(写了字另起一行)', async () => {
+    const { view, fb } = await setup(olds())
+    await enterCompare(view)
+    fb.open({ id: 'f-pc-1' })
+    fb.focusLine(0)
+    fb.toggleNode('step', true)
+    fb.focusLine(1)
+    fb.toggleNode('today', true)
+    expect(fb.panel?.lines[1].nodes).toEqual([TODAY_08])      // 这一处第一个买点日 01-08 那一组
+    expect(fb.panelUnplaced).toEqual([])
+    fb.toggleNode('today', true)
+    expect(fb.panelUnplaced).toEqual(['today'])
+    expect(fb.toggleNode('today')).toBe(2)                    // 当前行写着字:另起一行
+    expect(fb.panel?.lines.map(l => [l.text, l.nodes.map(b => b.node)]))
+      .toEqual([['阶跃太短', ['step']], ['当天追高', []], ['', ['today']]])
+    expect(fb.panelUnplaced).toEqual([])
+  })
+
+  it('新形状的反馈原样打开(行首各块原样、不按当前版重取);什么都不改存回 lines 逐键相同;改了一行字只换那一行', async () => {
+    const { ann, view, fb } = await setup(olds())
+    await enterCompare(view)
+    fb.open({ id: 'f-pc-2' })
+    expect(fb.panel?.stored).toBe(true)
+    expect(fb.panel?.legacy).toEqual([])
+    expect(fb.panelNew).toBe(true)
+    expect(fb.panelIssues).toEqual([])
+    expect(fb.panel?.lines.map(l => [l.text, l.nodes])).toEqual([
+      ['', [{ node: 'step', seen: [['2025-01-03', '2025-01-03']], ver: 'v0' }]], ['先放量后缩', []]])
+    expect(fb.save()).toBe(true)
+    await ann.flushed()
+    const before = olds().state.charts[0].feedback![1].lines
+    expect(fake.batches[0][0].value.lines).toEqual(before)
+    // 拿掉第一行的行首也还是新形状(原来就是新形状)
+    fb.open({ id: 'f-pc-2' })
+    fb.focusLine(0)
+    fb.toggleNode('step')
+    fb.setLineText(1, '先放量后缩了')
+    expect(fb.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches[1][0].value).toMatchObject({ note: '\n先放量后缩了', lines: [{ body: [] }, { body: ['先放量后缩了'] }] })
+    expect('nodes' in fake.batches[1][0].value).toBe(false)
+  })
+
+  it('拖边改起止:一行一行写的照原样带着(note、nodes 由它派生,不带顶层 issue)', async () => {
+    const { ann, view, fb } = await setup(olds())
+    await enterCompare(view)
+    expect(fb.resize('f-pc-2', '2025-01-09', '2025-01-10')).toBe('saved')
+    await ann.flushed()
+    const v = fake.batches[0][0].value
+    expect([v.target, v.start, v.note, v.nodes, v.lines]).toEqual(
+      ['range', '2025-01-09', '\n先放量后缩', ['step'], olds().state.charts[0].feedback![1].lines])
+    expect('issue' in v).toBe(false)
+  })
+
+  it('这只股票还没有现算结果时(app 还在跑)node 按钮点不了:块里的日期、版本都从它取', async () => {
+    const { view, fb } = await setup(olds())
+    view.mode = 'compare'                                     // 进了 compare,app 还没跑完
+    await nextTick()
+    expect(fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })).toBe(true)
+    expect(fb.canAttach).toBe(false)
+    expect(fb.toggleNode('step')).toBe(-1)
+    expect(fb.panel?.lines).toEqual([{ text: '', nodes: [] }])
+  })
+})

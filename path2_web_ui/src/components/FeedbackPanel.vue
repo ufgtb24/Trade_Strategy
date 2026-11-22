@@ -51,8 +51,10 @@
       <template v-if="p.legacy.length">
         <span class="ann-k" :title="LEGACY_TITLE">old nodes</span>
         <div class="ann-row" data-testid="feedback-legacy">
-          <span v-for="n in p.legacy" :key="n" class="ann-sym fb-chip" data-testid="feedback-legacy-node" :data-node="n"
-                :title="LEGACY_TITLE">{{ n }}</span>
+          <button v-for="n in p.legacy" :key="n" type="button"
+                  :class="['ann-btn', { on: fb.panelCurNodes.includes(n) }]" data-testid="feedback-legacy-node" :data-node="n"
+                  :title="LEGACY_HINT" :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
+                  @mousedown.prevent @click="toggleNode(n, true)">{{ n }}</button>
         </div>
       </template>
 
@@ -120,7 +122,8 @@
  *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
  *     虚线框)。点一个 = 挂到当前行的行首(当前行已写了字就在下面另起一行),按钮加黑边表示当前行挂着它,
  *     再点一下拿掉;这只股票的 app 还没跑出结果时点不了(块里的日期从它取)。没有可点的写灰字 none;
- *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂;
+ *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂:
+ *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(写了字也挂在这一行,不另起),再点拿掉;
  *     只改字时存回仍是旧形状、它们照旧;挂了行首要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
  *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 leaves shared issue(存了就离开它,别处不动);
  *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
@@ -190,8 +193,8 @@ const NODES_TITLE = "every node of the app, in band order: click one to put it o
   + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell'
 const LINES_TITLE = 'what is wrong with buying here, in your own words, one line per point; at least one line needs text. '
   + 'Enter saves; Shift+Enter starts a new line'
-const LEGACY_TITLE = 'nodes this feedback pointed at before it had lines; they are not put on any line for you: '
-  + 'click a node button to put it on the line it belongs to'
+const LEGACY_TITLE = 'nodes this feedback pointed at before it had lines; they are not put on any line for you'
+const LEGACY_HINT = 'put this node on the head of the line the cursor is in (even if the line has text); click again to take it off'
 const UNPLACED_HINT = 'these old nodes are on no line; saving with line heads drops them. Put them on a line to keep them'
 const LEAVES_HINT = 'this place shares an issue with other places; saved with line heads it leaves that issue '
   + '(like only this): the other places keep theirs'
@@ -265,8 +268,8 @@ const reason = computed<Reason | null>(() => {
 
 /** 点一个 node 按钮(挂到行首或拿掉),随后把光标放进挂到的那一行的原话里:按钮按下不夺焦点,
  *  光标在原话里不妨碍接着点别的 node。 */
-function toggleNode(n: string) {
-  const i = fb.toggleNode(n)
+function toggleNode(n: string, onLine = false) {
+  const i = fb.toggleNode(n, onLine)
   if (i >= 0) void editor.value?.focusLine(i)
 }
 const lineOps: LinesOps = {
