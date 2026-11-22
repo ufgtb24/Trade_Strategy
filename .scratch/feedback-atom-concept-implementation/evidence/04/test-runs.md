@@ -1,12 +1,11 @@
 # 票 04 测试记录
 
-代码版本：工作区 = 本票分支审查修正后的提交（完成记录里写提交号）；各命令都在 worktree 根目录、worktree 自己的 .venv 下跑。
+代码版本：提交 d79b22407ab088d3edce68e4ffce9bfc0b666acf（本票分支最后一个改代码的提交），工作区干净；各命令都在 worktree 根目录、worktree 自己的 .venv 下跑。
 
 | 命令 | 结果 |
 |---|---|
-| `uv run pytest -q tests/path2_web tests/path2_apps tests/path2` | 2083 通过、2 跳过、6 失败 |
-| `uv run pytest -q -p no:cacheprovider tests/scripts` | 15 通过 |
-| `uv run pytest -q tests/path2_web/test_feature_checks.py tests/path2_web/test_annotation_ledger.py tests/path2_web/test_annotation_round_checks.py tests/path2_web/test_annotation_revision.py` | 339 通过 |
+| `uv run pytest -q tests/path2_web tests/path2_apps tests/path2 tests/scripts` | 2100 通过、2 跳过、6 失败 |
+| 其中本票新加与改到的：`tests/path2_web/test_feature_checks.py`、`tests/path2_web/test_annotation_ledger.py` | 全过 |
 
 6 个失败都和本票无关：
 - `tests/path2_web/test_serialize_tbseg.py::test_serialize_tbseg_walked_from_container`：`FileNotFoundError: datasets/pkls/ACUT.pkl`，本机完整行情目录缺这只股票（票 01、02、08 记过同一条）。
