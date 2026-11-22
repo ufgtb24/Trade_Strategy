@@ -168,8 +168,9 @@ export function answerableAt(p: ChartClickPayload): boolean {
  * 打开反馈面板。只接能作答的那几样(answerableAt);双击 event、样本、框、K 线、成交量不做事,不管之前选中着什么。
  * 打开前按 payload 再选中一次:两下 click 通常已经选中了它(同一个东西点两次,选中不变),再选一次不变;万一那两下
  * 被别的手势接走,也不会对着之前选中的那一个打开。
- * 面板开着时双击图上另一个(双击落在面板里的到不了图):openSelected 关旧开新、不存;第一下按下时「点面板外就关」
- * 排下的关闭见到期间开了新面板就不关(components/FeedbackPanel.vue),所以连击再快也落在新面板上。
+ * 面板开着时双击图上另一个(双击落在面板里的到不了图):第一下松手时「点面板外就关」已把旧的关掉(不存),
+ * 双击再对它打开;那次关只认按下时开着的那个面板,期间开了新面板就不关(components/FeedbackPanel.vue),
+ * 所以连击再快也落在新面板上。
  * 不接:不在 compare、app 还没跑完、按着 Shift / Ctrl / Alt / Meta(Shift+点记号是配对查询)。返回开没开。
  */
 export function handleAppDblClick(p: ChartClickPayload, ctx: AppDblClickCtx): boolean {

@@ -1,6 +1,6 @@
 <template>
   <div v-if="p" ref="root" class="fb-panel" data-testid="feedback-panel" :data-target="p.target"
-       :data-editing="p.editingId ?? ''" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }">
+       :data-editing="p.editingId ?? ''" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @keydown="onInsideKey">
     <div class="ann-hdr fb-drag" data-testid="feedback-drag" title="drag to move the panel" @mousedown="onHdrDown">
       <span class="ann-biz" data-testid="feedback-symbol" title="symbol">{{ p.symbol }}</span>
       <span class="ann-sym" data-testid="feedback-span" :title="SPAN_HINT">{{ spanText }}</span>
@@ -111,12 +111,22 @@
  *   need 一行提示 all | only this;内容没变、或那个 issue 只有这一处时照常 save,不问;
  * - 不抢焦点:打开时不 focus 任何东西,按钮按下不夺焦点(@mousedown.prevent);同一天几个 hit 时 ←/→ 还要用来挑。
  *   点任一 node 按钮(点上或点掉)后把光标放进 note(接着多选不受妨碍);挑 issue 不动焦点(挑完按 Enter 就能存);
- * - 按键:开着时在 window 捕获阶段截下 Enter(保存;焦点在面板按钮上、在 note 里也是保存)与 Esc(只关面板:
- *   不清选中、不熄工具),截下后不再往下传;Shift+Enter 不截(在 note 里换行);输入法组字中不截
- *   (判定见 ./feedbackPanel.ts 的 panelKeyAction);
- * - 点面板外就关(不存):document 上按下鼠标即关——等这次按下派发完才关,图上的手势接这一下时面板还算开着
- *   (点图上别的东西也是关:点只选中,不开新的)。监听在每次打开后
- *   setTimeout(0) 才挂上,打开它的那次点击、拖选松手后浏览器补派的 click 都碰不到它;显示栏的 feedback 按钮
+ * - 按键:开着时在 window 捕获阶段截下 Enter(保存;焦点在面板按钮上、在 note 里也是保存)与 Esc,截下后不再往下传;
+ *   Shift+Enter 不截(在 note 里换行);输入法组字中不截(判定见 ./feedbackPanel.ts 的 panelKeyAction)。
+ *   Esc 逐层退:面板上叠着提示列表、「等你在图上拖一段」时先退它们(先后固定,登记在 stores/feedback.ts 的
+ *   holdEsc),都退完了才关面板(不存、不清选中、不熄工具);
+ * - 焦点在面板里(note、按钮)时,按键只作用于面板里的东西:面板里的元素先接到(自己有按键处理的照常处理),冒泡到
+ *   面板根上就不再往页面的全局快捷键传(Delete 不删框和反馈、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮
+ *   工具、←/→ 不走动……),只放修饰键本身;空格在不打字的地方(按钮)不做浏览器默认的「点一下」。在 note 里
+ *   Delete 照样删字、空格照样打空格(./feedbackPanel.ts 的 keepsKeyInPanel、typesText);
+ * - 点面板外就关(不存),拖动不关:面板外按下鼠标、在按下处 DRAG_PX 以内松开(同图表判点击的口径,
+ *   annotate/boxGeometry.ts)才关,松开那一刻关,图上的手势在按下时看到的还是面板开着、竖带画着面板的范围
+ *   (点图上别的东西也是关:点只选中,不开新的)。拖开再松(平移图窗、拖副图滚动条、拖选文字……)不关:
+ *   写到一半去看图,草稿留着;按下时焦点在面板里、拖完焦点落到了不打字的地方(图上按下会让出输入框的焦点),
+ *   还给面板里原来那一处,接着打字。滚轮缩放、副图滚动本来就没有按下,也不关。不算「点面板外」的按下:
+ *   按在元素自己的滚动条上、按在带 data-feedback-keep 的控件上(副图 band 的缩放按钮),它们也照上面还焦点;
+ *   主图上按住 Shift 的按下被复制手势在更早一站截下(./shiftCopyGesture.ts),到不了这里。监听在每次打开后
+ *   setTimeout(0) 才挂上,打开它的那次点击、拖选松手都碰不到它;显示栏的 feedback 按钮
  *   (data-feedback-opener)除外,它自己管开关;
  * - 保存不了时标出缺什么(试过保存之后才标);app 还在跑(这只股票的现算结果还没回来)、没跑成等存不进去的原因
  *   随时写在面板里,免得按了 Enter 看不出为什么没存。条件都满足却没存成时兜底写 not saved,草稿一改就撤掉
@@ -129,9 +139,11 @@ import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
 import type { FeedbackTarget } from '../annotate/model'
 import { feedbackStatusTip, tagHint, type FeedbackProblem, type IssueChoice } from '../annotate/feedback'
+import { isDrag } from '../annotate/boxGeometry'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
-  clampToViewport, NOTE_MAX_H, noteHeight, panelKeyAction, placePanel, type PanelAnchor, type Pt, type Size,
+  clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, noteHeight, panelKeyAction, placePanel, typesText,
+  type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 
 const props = defineProps<{
@@ -283,30 +295,48 @@ function growNote() {
 /** 面板里的东西变了:note 先长到位,再重新定位(默认位置是底边贴住显示栏,变高就往上长) */
 function fit() { growNote(); place() }
 
-// ── 点面板外就关:每次打开后隔一轮才挂上 ──
+// ── 点面板外就关(点一下才关,拖动不关):每次打开后隔一轮才挂上 ──
 let armTimer: ReturnType<typeof setTimeout> | null = null
+/** 面板外的这一次按下:按在哪(视口坐标)、那时开着的是第几次打开的面板、焦点原来在面板里的哪一处(不在为 null)、
+ *  是不是不算「点面板外」的按下(滚动条、带 data-feedback-keep 的控件:松手也不关) */
+let press: { x: number; y: number; opens: number; focus: HTMLElement | null; keep: boolean } | null = null
 function onDocDown(e: MouseEvent) {
+  press = null
   const t = e.target as Node | null
   if (root.value && t && root.value.contains(t)) return
   if (t instanceof Element && t.closest('[data-feedback-opener]')) return
-  // 等这次按下派发完再关:图上的手势(改起止要认选中反馈的边)在元素上接这一下时,看到的还是面板开着、
-  // 竖带画着面板的范围,和按下那一刻屏幕上的一致。期间又开了别的面板就不关
-  const n = fb.opens
-  setTimeout(() => { if (fb.opens === n) fb.close() }, 0)
+  const keep = t instanceof Element
+    && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY))
+  const a = document.activeElement
+  press = { x: e.clientX, y: e.clientY, opens: fb.opens, keep,
+            focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
+}
+/** 松手:没拖开(按下处 DRAG_PX 以内)就是点了面板外,关;拖开了不关,焦点还回面板。期间又开了别的面板就不管。 */
+function onDocUp(e: MouseEvent) {
+  const pr = press
+  press = null
+  if (!pr || fb.opens !== pr.opens) return
+  if (!pr.keep && !isDrag(pr.x, pr.y, e.clientX, e.clientY)) { fb.close(); return }
+  const a = document.activeElement
+  const away = !a || !(root.value?.contains(a) ?? false)
+  if (pr.focus?.isConnected && away && !typesText(a as HTMLElement | null)) pr.focus.focus({ preventScroll: true })
 }
 function disarm() {
   if (armTimer) { clearTimeout(armTimer); armTimer = null }
+  press = null
   document.removeEventListener('mousedown', onDocDown, true)
+  document.removeEventListener('mouseup', onDocUp, true)
 }
 function arm() {
   disarm()
   armTimer = setTimeout(() => {
     armTimer = null
     document.addEventListener('mousedown', onDocDown, true)
+    document.addEventListener('mouseup', onDocUp, true)
   }, 0)
 }
 
-// ── 按键:Enter 保存、Esc 关面板 ──
+// ── 按键:Enter 保存、Esc 退一层(没有叠着的层就关面板) ──
 function editable(el: HTMLElement | null): boolean {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
@@ -316,8 +346,17 @@ function onKey(e: KeyboardEvent) {
   if (!act) return
   e.preventDefault()
   e.stopPropagation()
-  if (act === 'close') fb.close()
+  if (act === 'back') fb.escape()
   else if (act === 'save') trySave(null)
+}
+/**
+ * 焦点在面板里时的守卫(面板根上的冒泡监听):面板里的元素先接到这一下(note 打字;元素自己的按键处理照常),
+ * 到这里就不再往页面的全局快捷键传;空格在不打字的地方不做浏览器默认的「点一下」。修饰键本身照常往下传。
+ */
+function onInsideKey(e: KeyboardEvent) {
+  if (!keepsKeyInPanel(e)) return
+  e.stopPropagation()
+  if (e.key === ' ' && !typesText(e.target instanceof HTMLElement ? e.target : null)) e.preventDefault()
 }
 
 // 关旧开新(组件不卸载)时同步重挂外部点击的监听、清掉保存提示、回到默认位置

@@ -33,8 +33,13 @@
  *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue 的各处在同一批里一起改;
  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
  *   components/annotateGestures.ts),note、node、所属的 issue 不变,不经面板直接存;说明见函数;
- * - close():关掉不存。换股票、换模式、app 重跑时自动关;点面板外、平移缩放、副图滚动由界面调 close();
- *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。
+ * - close():关掉不存。换股票、换模式、app 重跑时自动关;点面板外(点一下,拖动不算)由界面调 close();
+ *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。平移、缩放、副图滚动、
+ *   主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
+ * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段)
+ *   由叠上它的那一处 holdEsc(layer, exit) 登记、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
+ *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
+ *   面板关掉、关旧开新时叠着的层全部退掉;
  * - opens:每打开一次(含关旧开新)加一。面板组件据此重挂「点面板外就关」的监听、清掉上一次的保存提示、回到默认位置。
  * selectedId:选中的那条反馈(图上记号描黑粗边、另有一条贯穿主副图的竖带;侧栏点行、点记号时设);删掉它时清掉。
  * editRequest:侧栏卡片的 edit 在落到那段日期之后提的「打开那条的面板」(requestEdit);图上有没有那条记号只有
@@ -53,6 +58,7 @@ import {
   type FeedbackProblem, type FeedbackRange, type FeedbackStatusOf, type IssueChoice, type IssueGroup,
 } from '../annotate/feedback'
 import { buyDaysOf } from '../render/fold'
+import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import type { FeedbackReference } from '../annotate/model'
 import type { HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
@@ -85,6 +91,21 @@ export const useFeedbackStore = defineStore('feedback', () => {
 
   const panel = ref<FeedbackPanel | null>(null)
   const opens = ref(0)
+  // ── Esc 逐层退:叠在面板上的层;面板关掉、关旧开新时全部退掉(同步:新面板上同一轮叠上的层不被误清) ──
+  const escSeq = ref(0)
+  const escLayers = createEscLayers(() => { escSeq.value++ })
+  watch(() => panel.value === null, (closed) => { if (closed) escLayers.clear() }, { flush: 'sync' })
+  watch(opens, () => escLayers.clear(), { flush: 'sync' })
+  /** 此刻 Esc 会退的那一层;没有叠着的层为 null(这时 Esc 关面板) */
+  const escTop = computed<EscLayer | null>(() => { void escSeq.value; return panel.value ? escLayers.top() : null })
+  /** 叠上一层(面板开着时才叠得上;没开返回空的撤下函数);返回撤下它的函数,见 createEscLayers 的 hold */
+  function holdEsc(layer: EscLayer, exit: () => void): () => void {
+    return panel.value ? escLayers.hold(layer, exit) : () => {}
+  }
+  /** 面板上按一下 Esc:退掉最上面那一层;一层都没有就关面板(不存)。 */
+  function escape(): void {
+    if (!escLayers.escape()) close()
+  }
   /** 面板是对选中的哪一节打开的:那时路径上的反馈编号与族键(openSelected 记下;别的打开法——拖选、侧栏 edit、
    *  改起止补 note——经 open / openRecord 清成 null) */
   let openedFrom: { feedback: string | null; family: string | null } | null = null
@@ -505,6 +526,6 @@ export const useFeedbackStore = defineStore('feedback', () => {
     panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes,
     panelIssues, panelIssue, panelNeedsChoice, panelPlaces, placesById,
     selTarget, openSelected, open, switchTo: open, close, setNote, toggleNode, pickIssue, save, remove, resize, select,
-    requestEdit, takeEditRequest,
+    requestEdit, takeEditRequest, escTop, holdEsc, escape,
   }
 })
