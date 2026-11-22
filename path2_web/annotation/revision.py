@@ -1350,8 +1350,9 @@ def _note_block(fb: Mapping) -> list[str]:
 
 
 def _stale_readings(conds: list, picked: Mapping, ids: list) -> list[str]:
-    """这一组反馈上账本条件行 conds 记的读法(ledger.readings)里,所指的那一行记下之后改了字(指纹对不上)或已经
-    没有字的,逐条点出:那条读法已经不指原来那句,不再照着读。没有这样的读法时为空。"""
+    """这一组记录(反馈或样本,ids;picked 是它们的 {编号: 记录})上账本条件行 conds 记的读法(ledger.readings)里,
+    所指的那一行记下之后改了字(指纹对不上)或已经没有字的,逐条点出:那条读法已经不指原来那句,不再照着读。没有这样
+    的读法时为空。"""
     out = []
     for row in conds:
         for r in readings(row.get("state")):
@@ -1366,8 +1367,9 @@ def _stale_readings(conds: list, picked: Mapping, ids: list) -> list[str]:
 
 
 def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mapping, buys: Mapping,
-                    has_app: bool) -> list[str]:
-    """「样本」一节:这个 pattern 的全部样本,和 app 相反的排前;每张带 note、结论和它收的成员框。"""
+                    has_app: bool, conds: list = ()) -> list[str]:
+    """「样本」一节:这个 pattern 的全部样本,和 app 相反的排前;每张带 note、结论和它收的成员框,以及账本条件行 conds
+    里挂在这张样本上、所指的那一行记下之后改了字的读法(读法过时,同 issue 一节)。"""
     lines = ["## 样本", ""]
     if not samples:
         return lines + ["这个 pattern 还没有样本。", ""]
@@ -1385,6 +1387,7 @@ def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mappin
                      f"{_JUDGMENT[s['judgment']]}{match_text}（{sid}）")
         if (s.get("note") or "").strip():
             lines.append(f"  - note：{_one_line(s['note'])}")
+        lines += ["  " + x for x in _stale_readings(_conds_from(list(conds), [sid]), samples, [sid])]
         if not s["members"]:
             lines.append("  - （没收框）")
         for bid in s["members"]:
@@ -1468,7 +1471,8 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
       有处还在买的组在前,有还没评或 lost 的其次。末尾「还没评的日子」(逐天材料,两格待填;正样本日照列、不出题)
       与「还算与正样本冲突的日子」,和改版报告同一种写法;
     - 样本:这个 pattern 的全部样本,和 app 相反的(正样本没买到、负样本买了)排前;每张:结论(一致 / 相反 /
-      没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note);
+      没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note),账本里挂在它上面的
+      读法所指的那一行改了字的标「读法过时」;
     - 没比的:读不到行情的股票。
     反馈记录里若带着 answer、dag(见 store 模块说明「反馈」),这里不输出:它们不表示任何意思,不拿来分类。
 
@@ -1545,4 +1549,5 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
                      + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)
                      + _digest_issues(link, picked, f_prev, samples, buys, has_app, m,
                                       match.pattern_cuts(state, pattern))
-                     + _digest_samples(link, samples, boxes, features, buys, has_app) + tail)
+                     + _digest_samples(link, samples, boxes, features, buys, has_app,
+                                       ((m or {}).get("session") or {}).get("conditions") or []) + tail)

@@ -16,7 +16,7 @@ mapping 原样、报告、处理清单都在测试里现造。不读真实标注
 - 清单漏项:每类编号各一个通过、一个不通过;该在第二段的不在第二段、第二段既没答也没延,都不通过;
 - 旧反馈按句核(票 05):多行 note 只覆盖了几行不过、指出缺哪一行,各行都有去处(可分在几条、几段)过,单行 note 由
   反馈编号本身覆盖;line: 指向不存在的反馈或行不过;同一个 issue 共用的一段 note 每行一个去处就够;新写法不归这里;
-  摘要给多行 note 标行号,读法所指的那一行改了字时点出「读法过时」;
+  走完照样逐行核;摘要给多行 note 标行号,反馈和样本上记的读法所指的那一行改了字时点出「读法过时」;
 - 自查:测试、注册与 mapping、看图、特征对应,各一个通过、一个不通过;
 - 走完:每一项各一个通过、一个不通过;全过时报告存下、草稿删掉,报告已存在就拒绝;
 - 命令行:不通过以 1 退出、逐条打印;读不出打印一句话;末行固定「规则:重读……」。
@@ -705,6 +705,22 @@ def test_digest_numbers_old_note_lines_and_flags_stale_readings(env):
     assert "2026-11-20 记的 f-pc-1 第 1 行读法：这一行现在是「1. old_plat" in stale and "第 3 行读法" not in stale
 
 
+def test_digest_flags_stale_readings_on_samples(env):
+    """样本 note 上记的读法同样比对指纹:那一行改过字的,摘要「样本」一节在那张样本下点出「读法过时」;没改的不点。"""
+    smp = _sample("s-pc-3", "AAA", D[30])
+    smp["value"]["note"] = "放量突破\n站稳三天"
+    good = plan_marks.line_mark("放量突破")
+    _save(env, _pat(), smp)
+    env.write_mapping(session={"conditions": [
+        {"where": "none", "from": ["s-pc-3"],
+         "state": f"noted 2026-11-20 读法（会话读出）：s-pc-3/1 #{good} 读作：放量按量比读"
+                  "；2026-11-20 读法（会话读出）：s-pc-3/2 #abcdef 读作：「站稳」按收盘读"}]})
+    env.app.buys = {"AAA": _buys({D[29]: [D[30]]})}
+    _round(env, "2026-11-22-1.json")
+    sec = _section(_digest(env, name="p/2026-11-22-1.json"), "样本")
+    assert "  - 读法过时" in sec and "s-pc-3 第 2 行读法：这一行现在是「站稳三天」" in sec and "第 1 行读法" not in sec
+
+
 def test_plan_new_shape_lines_are_not_checked_here(env):
     """一行一行写的新写法(带 lines)这里不按 note 的行核。"""
     fb = _fb("f-pc-1", "AAA", D[20], note="阶跃后回撤太多\n才经历漫长阴跌")
@@ -895,6 +911,25 @@ def test_finish_includes_plan_check(env):
                                 "## 下一轮要问你的\n\n没有。\n", encoding="utf-8")
     out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
     assert not out.ok and out.saved is None and any("legacy:1" in p for p in out.problems)
+
+
+def test_finish_needs_every_line_of_an_old_note(env):
+    """走完照样逐行核旧反馈的多行 note:缺一行不过、什么都不存;补齐那一行通过,报告存下。"""
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], note=JZ_NOTE))
+    env.write_mapping()
+    env.app.buys = BUYING
+    R = _round(env, "2026-11-22-1.json")
+    env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"],
+                               "tags": {"f-pc-1": "unhandled"}})
+    rc.draft_path(R).write_text(NEW + "\n## 这一版按清单做了什么\n\n1. 照旧。\n\n## 这一版的 invalidation\n\n- 没有。\n\n"
+                                "## 下一轮要问你的\n\n没有。\n", encoding="utf-8")
+    _write_plan(R, _plan(sec3="1. 照旧\n<!-- @covers 1: f-pc-1 line:f-pc-1/1 line:f-pc-1/3 -->"))
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
+    assert not out.ok and out.saved is None and any("line:f-pc-1/2" in p for p in out.problems)
+    _write_plan(R, _plan(sec3="1. 照旧\n<!-- @covers 1: f-pc-1 line:f-pc-1/1 line:f-pc-1/2 line:f-pc-1/3 -->"))
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
+    assert out.ok, out.problems
+    assert out.saved == rc.report_path(R)
 
 
 def test_finish_first_version_after_no_app_round(env):
