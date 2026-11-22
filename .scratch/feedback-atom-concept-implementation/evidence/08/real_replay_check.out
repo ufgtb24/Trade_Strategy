@@ -1,0 +1,12 @@
+state: 逐键相同 f3453f5fc4c27526 f3453f5fc4c27526
+conflicts: 逐键相同 4f53cda18c2baa0c 4f53cda18c2baa0c
+unsynced: 逐键相同 4f53cda18c2baa0c 4f53cda18c2baa0c
+violations: 逐键相同 4f53cda18c2baa0c 4f53cda18c2baa0c
+next_seq: 逐键相同 28dae7c8bde2f3ca 28dae7c8bde2f3ca
+ignored_files: 逐键相同 4f53cda18c2baa0c 4f53cda18c2baa0c
+machines: 逐键相同 c77872e0214609e6 c77872e0214609e6
+merges: 逐键相同 4f53cda18c2baa0c 4f53cda18c2baa0c
+revs 新增的桶: ['annotated_cut'] 新桶内容: {}
+revs 旧桶: 逐键相同
+charts 19 feedback 18 samples 16 boxes 17 带 annotated_cuts 键的图 0 带 lines 的记录 0
+批次数 321 {'pc': {'through': 321}}

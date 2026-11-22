@@ -16,7 +16,7 @@
  * 新写法(后端模块说明「一行一行的原话」「切法记录」):反馈、正样本、盲看标记可以带 lines(一行一行的原话,
  * note、nodes 由它派生,见 linesNote、linesNodes,和后端同一规则);切法记录(annotated_cut,编号字母 c)挂在
  * charts[i].annotated_cuts,这只股票没有时不出这个键;同一只股票、同一个 app、同一个 node 上用户那段相交的只存一份
- * (cutSpan、sameCut)。xxxValue 写出的值键序同后端重放出来的,存回的格式往返一致。
+ * (按 cutSpan 比)。xxxValue 写出的值键序同后端重放出来的,存回的格式往返一致。
  *
  * 属性三态:attrs 是特征编号 → true / false,键不在就是 null(没看过)。null 不算「没有」:
  * 后加的属性在旧框上是没看过,不能被当成 false 算进「没有」里。
@@ -33,9 +33,9 @@ export type AnnBodyPart = string | { atom: string }
 /** 见到的段从哪来:当前版的 hit、没成买点的候选、写反馈那一版存下的段;空白、自己设日期时不带。 */
 export type SeenFrom = 'hit' | 'candidate' | 'old'
 /**
- * 行首挂的 node 的一块:node 名;seen 是这个 node 在这一处的事件组各段起止(没有事件时为空,也是这块绑哪一组的
+ * 行首挂的一个 node:node 名;seen 是这个 node 在这一处的事件组各段起止(没有事件时为空,也是它绑哪一组的
  * 身份);ver 是取 seen 时的 app 版本;ref 是这一组属于这一处存下的哪一段基准 event 起止;show 只存 false(收起日期);
- * seen_from 见 SeenFrom。拨过、认可过的头不在块里,存进切法记录。
+ * seen_from 见 SeenFrom。拨过、认可过的头不存在这里,存进切法记录。
  */
 export interface AnnLineNode {
   node: string
@@ -58,7 +58,7 @@ export interface AnnLine {
 
 /**
  * 切法记录(annotated_cut,字段与校验见后端 store.py 模块说明「切法记录」):用户对一个 node 在一次形状上的切法。
- * seen 是见到的段(同行首块);start、end 是动过的那一头(认可的那一头也存在这里);deny 否认(不带起止);
+ * seen 是见到的段(同行首挂的 node 的 seen);start、end 是动过的那一头(认可的那一头也存在这里);deny 否认(不带起止);
  * add 补认(seen 为空,起止都带或都不带);ref 这次形状的基准 event 起止;note 一句话。状态里不带 symbol。
  */
 export interface AnnCut {
@@ -239,7 +239,7 @@ export function linesNodes(lines: readonly AnnLine[]): string[] {
 const copyPairs = (ps: readonly (readonly [string, string])[]): [string, string][] => ps.map(([a, b]) => [a, b])
 
 /** 一行的一份拷贝(存进记录时用,不和草稿、状态共用数组);键序同后端(body、nodes、stretch、issue、from)。 */
-export function copyLine(line: AnnLine): AnnLine {
+export function copyAnnLine(line: AnnLine): AnnLine {
   const out: AnnLine = { body: line.body.map(e => (typeof e === 'string' ? e : { atom: e.atom })) }
   if (line.nodes) {
     out.nodes = line.nodes.map((b) => {
@@ -272,12 +272,6 @@ export function cutSpan(c: Pick<AnnCut, 'seen' | 'start' | 'end' | 'deny' | 'add
   return [c.start ?? hull[0], c.end ?? hull[1]]
 }
 
-/** 两份切法记录是不是同一份:同一只股票(调用方保证)、同一个 app、同一个 node,用户那段共用至少一根 K 线(只比日期)。 */
-export function sameCut(a: AnnCut, b: AnnCut): boolean {
-  if (a.app_id !== b.app_id || a.node !== b.node) return false
-  const x = cutSpan(a), y = cutSpan(b)
-  return !!x && !!y && x[0] <= y[1] && y[0] <= x[1]
-}
 
 /** 写操作时的 base:这个对象的最后一次修改(含已删的);新建为 null。 */
 export function baseOf(r: AnnRead, kind: AnnKind, id: string): string | null {
@@ -301,7 +295,7 @@ export function sampleValue(symbol: string, smp: AnnSample): Record<string, unkn
   }
   if (smp.members_edited) v.members_edited = true
   if (smp.note) v.note = smp.note
-  if (smp.lines) v.lines = smp.lines.map(copyLine)
+  if (smp.lines) v.lines = smp.lines.map(copyAnnLine)
   return v
 }
 
@@ -340,7 +334,7 @@ export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, u
   if (fb.issue) v.issue = fb.issue
   if (fb.target === 'family' && fb.family_start) v.family_start = fb.family_start
   if (fb.reference) v.reference = copyReference(fb.reference)
-  if (fb.lines) v.lines = fb.lines.map(copyLine)
+  if (fb.lines) v.lines = fb.lines.map(copyAnnLine)
   return v
 }
 

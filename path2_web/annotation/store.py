@@ -107,16 +107,16 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 一行一行的原话(lines,反馈、正样本、盲看标记都可以带)
 -----------------------------------------------------
 新写法:原话一行一行写,每行前面是行首(这一行说的是哪个 node、哪几天)。旧写法(一段 note + 点出的 nodes +
-整段共享的顶层 issue,以及带 answer 的形状)照旧存、照旧读,规则不收紧。lines 是非空数组,每行
+整段共享的顶层 issue,以及带 answer 的形状)是另一种合格的形状,校验见上一节「反馈」,不因 lines 变严。lines 是非空数组,每行
 {body, nodes?, stretch?, issue?, from?}:
 - body:原话,字串与原子交替的数组。元素只有两种——非空字串(不含换行;换行就是另起一行)、原子 {atom: 非空
   字串}(只带原子的字);相邻两个字串并成一个。不存字符偏移(JS 按 UTF-16、Python 按字符数,生僻字、emoji
   会对不上)。可以是空数组(一行可以只挂行首不写字);
-- nodes:行首挂的 node,非空数组,每块 {node, seen, ver, ref?, show?, seen_from?}:node 名(非空);seen 是见到的段,
-  这个 node 在这一处的事件组各段起止 [[start, end], …](去重由页面做;没有事件时为空数组;它同时是这块绑哪一组
+- nodes:行首挂的 node,非空数组,每项 {node, seen, ver, ref?, show?, seen_from?}:node 名(非空);seen 是见到的段,
+  这个 node 在这一处的事件组各段起止 [[start, end], …](去重由页面做;没有事件时为空数组;它同时是这一项绑哪一组
   的身份);ver 是取见到的段时的 app 版本;ref 是这一组属于这一处存下的哪一段基准 event 起止 [start, end]
   (取不到时不带);show 只存 false(收起日期,只管显示,会话不读);seen_from 是见到的段从哪来:hit / candidate /
-  old(空白、自己设日期时不带)。没动的那一头跟着 app 走,不存在块里;拨过、认可过的头存进切法记录;
+  old(空白、自己设日期时不带)。没动的那一头跟着 app 走,不存在这里;拨过、认可过的头存进切法记录;
 - stretch:现象时段(「现象出在这几天」,对任何 node 怎么切都不表态),{start, end} 或 {start, to_day: true}
   (终点到当天)。正样本的行不带(依据在哪几天由成员框给);
 - issue:共享标识,几处共享同一行原话时带同一个值;只有用户自己挑的反馈(picked)的行能带(正样本、盲看里挑
@@ -138,7 +138,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 用户对一个 node 在一次形状上的切法:拨过或认可过的头,或「这里根本不该有」(否认),或「这里该有一个」(补认)。
 独立的一种记录,不绑反馈:删反馈不删它。键:
 - 必有:id、symbol、pattern(标注里的 pattern 名)、app_id、app_ver(取见到的段时的 app 版本)、node、
-  seen(见到的段 [[start, end], …],同行首块的 seen);
+  seen(见到的段 [[start, end], …],同行首挂的 node 的 seen);
 - 可有:start、end(动过的那一头,绝对日期;认可的那一头也存在这里,是不是认可看它等不等于见到的段那一头,
   不另加字段);deny(否认,只存 true);add(补认,只存 true);ref(这次形状的基准 event 起止 [start, end],
   取不到时不带);note(可选的一句话,非空)。
@@ -222,7 +222,7 @@ FEEDBACK_TARGETS = ("point", "family", "range")
 FEEDBACK_SOURCES = ("picked", "random", "added", "removed", "tuned_added", "tuned_removed")
 FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 answer 的反馈(模块说明「反馈」)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
-SEEN_FROM = ("hit", "candidate", "old")                # 行首块见到的段从哪来(模块说明「一行一行的原话」)
+SEEN_FROM = ("hit", "candidate", "old")                # 行首挂的 node 见到的段从哪来(模块说明「一行一行的原话」)
 
 # 每种对象:(必填键, 可选键);两者连起来就是状态里的键序(symbol 只在文件里,状态里按它分到 charts)
 _VALUE_KEYS = {
@@ -237,7 +237,7 @@ _VALUE_KEYS = {
                       ("start", "end", "deny", "add", "ref", "note")),
 }
 _LINE_KEYS = (("body",), ("nodes", "stretch", "issue", "from"))                    # 一行:(必填键, 可选键)
-_BLOCK_KEYS = (("node", "seen", "ver"), ("ref", "show", "seen_from"))               # 行首挂的 node 的一块
+_BLOCK_KEYS = (("node", "seen", "ver"), ("ref", "show", "seen_from"))               # 行首挂的一个 node
 _ID_LETTER = {"feature": "w", "box": "b", "sample": "s", "feedback": "f", "annotated_cut": "c"}  # 带机器名编号的对象
 _ID_RE = re.compile(rf"([wbsfc])-({MACHINE_PATTERN})-([1-9]\d*)")          # 字母与 _ID_LETTER 一致
 # 挂在 charts 下的对象 → 所在的键;_CHART_ORDER 是一张图里各键的先后(不随重放先后变)
@@ -878,9 +878,8 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
             bad("members 应为不重复的框编号数组")
         if "members_edited" in v and not isinstance(v["members_edited"], bool):
             bad("members_edited 应为 true / false")
-        if "lines" in v and _lines_problems(v["lines"], bad, stretch=False, share=False):
-            if v.get("note", "") != lines_note(v["lines"]):
-                bad(f"note 应等于各行原话依次连起来(行与行之间换行),由 lines 算出是 {lines_note(v['lines'])!r}")
+        if "lines" in v and _lines_problems(v["lines"], bad, allow_stretch=False, allow_issue=False):
+            _derived_note_problem(v, bad)
     return out
 
 
@@ -923,9 +922,8 @@ def _feedback_problems(v: dict, bad) -> None:
     if "lines" in v:
         if "issue" in v:
             bad("带 lines 的反馈不带顶层 issue(共享标识挂在行上;顶层 issue 只给旧形状)")
-        if _lines_problems(v["lines"], bad, stretch=True, share=source == "picked"):
-            if v.get("note", "") != lines_note(v["lines"]):
-                bad(f"note 应等于各行原话依次连起来(行与行之间换行),由 lines 算出是 {lines_note(v['lines'])!r}")
+        if _lines_problems(v["lines"], bad, allow_stretch=True, allow_issue=source == "picked"):
+            _derived_note_problem(v, bad)
             if v.get("nodes", []) != lines_nodes(v["lines"]):
                 bad(f"nodes 应为各行行首挂的 node 的并集(按第一次出现的先后),由 lines 算出是 {lines_nodes(v['lines'])}")
             has_note = has_note and any(_line_text(line) for line in v["lines"])     # 整条至少一行有字
@@ -990,12 +988,13 @@ def _check_pair(key: str, sp, bad) -> bool:
     return start_ok and end_ok
 
 
-def _check_pairs(key: str, spans, bad) -> bool:
-    """几段日期 [[start, end], …](可以是空数组),每段照 _check_pair。合格返回 True。"""
+def _check_pairs(key: str, spans, bad) -> None:
+    """几段日期 [[start, end], …](可以是空数组),每段照 _check_pair;不合格经 bad 报问题。"""
     if not isinstance(spans, list):
         bad(f"{key} 应为数组 [[start, end], …]")
-        return False
-    return all([_check_pair(key, sp, bad) for sp in spans])
+        return
+    for sp in spans:
+        _check_pair(key, sp, bad)
 
 
 # ---------------------------------------------------------------- 一行一行的原话(lines)
@@ -1012,7 +1011,7 @@ def lines_note(lines: list[dict]) -> str:
 
 
 def lines_nodes(lines: list[dict]) -> list[str]:
-    """由 lines 派生的 nodes(只供显示):各行行首挂的 node 名,按第一次出现的先后(逐行、行内逐块)去重。
+    """由 lines 派生的 nodes(只供显示):各行行首挂的 node 名,按第一次出现的先后(逐行、行内逐个)去重。
     前端 annotate/model.ts 的 linesNodes 是同一规则。"""
     out: list[str] = []
     for line in lines:
@@ -1022,10 +1021,24 @@ def lines_nodes(lines: list[dict]) -> list[str]:
     return out
 
 
-def _lines_problems(lines, bad, *, stretch: bool, share: bool) -> bool:
+def _derived_note_problem(v: dict, bad) -> None:
+    """带 lines 的记录:note(不带时当空串)必须等于由 lines 派生的(lines_note)。"""
+    if v.get("note", "") != lines_note(v["lines"]):
+        bad(f"note 应等于各行原话依次连起来(行与行之间换行),由 lines 算出是 {lines_note(v['lines'])!r}")
+
+
+def _key_problem(obj: dict, keys: tuple, where: str) -> str | None:
+    """一个对象的键:keys 是(必填键, 可选键);缺了必填的或多出别的键时返回问题描述,否则 None。"""
+    required, optional = keys
+    missing = [k for k in required if k not in obj]
+    extra = sorted(set(obj) - set(required) - set(optional))
+    return f"{where}: 缺少 {missing},多出 {extra}" if missing or extra else None
+
+
+def _lines_problems(lines, bad, *, allow_stretch: bool, allow_issue: bool) -> bool:
     """lines 的形状(模块说明「一行一行的原话」),不合格经 bad 报问题;合格返回 True(这时才能派生 note、nodes)。
-    stretch:这种记录的行能不能挂现象时段(正样本不能);share:行上能不能带共享标识 issue(只有 picked 的反馈能)。
-    只查形状:日期格式与先后、node 名非空、原话元素只有两种;不认事件类型。"""
+    allow_stretch:这种记录的行能不能挂现象时段(只有正样本不能);allow_issue:行上能不能带共享标识 issue
+    (只有 picked 的反馈能)。只查形状:日期格式与先后、node 名非空、原话元素只有两种;不认事件类型。"""
     if not isinstance(lines, list) or not lines:
         bad("lines 应为非空数组(一行一项)")
         return False
@@ -1036,16 +1049,14 @@ def _lines_problems(lines, bad, *, stretch: bool, share: bool) -> bool:
         ok = False
         bad(msg)
 
-    required, optional = _LINE_KEYS
     for n, line in enumerate(lines, start=1):
         where = f"lines 第 {n} 行"
         if not isinstance(line, dict):
             b(f"{where} 应为对象")
             continue
-        missing = [k for k in required if k not in line]
-        extra = sorted(set(line) - set(required) - set(optional))
-        if missing or extra:
-            b(f"{where}: 缺少 {missing},多出 {extra}")
+        problem = _key_problem(line, _LINE_KEYS, where)
+        if problem:
+            b(problem)
             continue
         _body_problems(line["body"], f"{where}的 body", b)
         if "nodes" in line:
@@ -1054,14 +1065,14 @@ def _lines_problems(lines, bad, *, stretch: bool, share: bool) -> bool:
                 b(f"{where}的 nodes 应为非空数组(不挂 node 就不带这个键)")
             else:
                 for block in blocks:
-                    _block_problems(block, f"{where}的行首块", b)
+                    _block_problems(block, f"{where}行首挂的 node", b)
         if "stretch" in line:
-            if not stretch:
+            if not allow_stretch:
                 b(f"{where}: 正样本的行不挂现象时段(依据在哪几天由成员框给)")
             else:
                 _stretch_problems(line["stretch"], f"{where}的 stretch", b)
         if "issue" in line:
-            if not share:
+            if not allow_issue:
                 b(f"{where}: 只有用户自己挑的反馈的行能带 issue(正样本、盲看里挑整行是复制、不共享)")
             elif not _nonempty(line["issue"]):
                 b(f"{where}的 issue 应为非空字符串,不共享就不带这个键")
@@ -1092,15 +1103,13 @@ def _body_problems(body, where: str, bad) -> None:
 
 
 def _block_problems(block, where: str, bad) -> None:
-    """行首挂的 node 的一块:{node, seen, ver, ref?, show?, seen_from?}(模块说明「一行一行的原话」)。"""
+    """行首挂的一个 node:{node, seen, ver, ref?, show?, seen_from?}(模块说明「一行一行的原话」)。"""
     if not isinstance(block, dict):
         bad(f"{where} 应为对象")
         return
-    required, optional = _BLOCK_KEYS
-    missing = [k for k in required if k not in block]
-    extra = sorted(set(block) - set(required) - set(optional))
-    if missing or extra:
-        bad(f"{where}: 缺少 {missing},多出 {extra}")
+    problem = _key_problem(block, _BLOCK_KEYS, where)
+    if problem:
+        bad(problem)
         return
     if not _nonempty(block["node"]):
         bad(f"{where}的 node 应为非空字符串")

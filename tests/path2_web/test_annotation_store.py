@@ -1100,6 +1100,16 @@ def _rejected(adir, cfg, ops, code, fragment="") -> list[dict]:
     return e.value.reasons
 
 
+def _rejected_alone(tmp_path, op, fragment) -> None:
+    """只有这一条的一批被拒:恰好一条 bad_op,话里有 fragment;一个文件都不写。"""
+    adir = _adir(tmp_path)
+    with pytest.raises(store.BatchRejected) as e:
+        store.append_batch(_cfg(adir, "pc"), [op])
+    [reason] = e.value.reasons
+    assert reason["code"] == "bad_op" and fragment in reason["message"], reason
+    assert list(adir.iterdir()) == []
+
+
 def test_golden_v1_still_replays_key_for_key_and_has_no_cut_key():
     """新写法是加法:旧的 golden 批次重放结果逐键(连键的先后)不变,没有切法记录的股票不出 annotated_cuts 键。"""
     got = store.read_annotations(_cfg(FIXTURE / "batches", "pc"))
@@ -1185,7 +1195,7 @@ def test_lines_round_trip_for_feedback_sample_and_blind(tmp_path):
     (_lfb("f-pc-1", "2024-03-08", [_line("一句", color="red")]), "多出 ['color']"),
     (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[])]), "nodes 应为非空数组"),
     (_lfb("f-pc-1", "2024-03-08", [_line("一句", **{"from": ""})]), "from"),
-    # 行首块
+    # 行首挂的 node
     (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "node": ""}])], nodes=[]), "node 应为非空字符串"),
     (_lfb("f-pc-1", "2024-03-08", [_line("一句", nodes=[{**_STEP, "seen": [["2025-12-30", "2026-01-02"]]}])]),
      "2025-12-31"),                                                                              # 见到的段越过训练段末日
@@ -1215,12 +1225,7 @@ def test_lines_round_trip_for_feedback_sample_and_blind(tmp_path):
 ])
 def test_rejects_malformed_lines(tmp_path, op, fragment):
     """lines 的每条形状规则各一例:只违反这一条,整批拒收、一个文件都不写。"""
-    adir = _adir(tmp_path)
-    with pytest.raises(store.BatchRejected) as e:
-        store.append_batch(_cfg(adir, "pc"), [op])
-    [reason] = e.value.reasons
-    assert reason["code"] == "bad_op" and fragment in reason["message"], reason
-    assert list(adir.iterdir()) == []
+    _rejected_alone(tmp_path, op, fragment)
 
 
 def test_shared_line_must_keep_one_body_while_heads_differ(tmp_path):
@@ -1323,12 +1328,7 @@ def test_annotated_cut_round_trip_and_bucketing(tmp_path):
 ])
 def test_rejects_malformed_annotated_cut(tmp_path, op, fragment):
     """切法记录的每条形状规则各一例:只违反这一条,整批拒收、一个文件都不写。"""
-    adir = _adir(tmp_path)
-    with pytest.raises(store.BatchRejected) as e:
-        store.append_batch(_cfg(adir, "pc"), [op])
-    [reason] = e.value.reasons
-    assert reason["code"] == "bad_op" and fragment in reason["message"], reason
-    assert list(adir.iterdir()) == []
+    _rejected_alone(tmp_path, op, fragment)
 
 
 def test_second_cut_whose_user_span_intersects_is_rejected(tmp_path):
@@ -1399,7 +1399,7 @@ def test_deleting_feedback_keeps_its_annotated_cut(tmp_path):
 
 
 def test_blind_mark_lines_cannot_be_changed_or_deleted(tmp_path):
-    """盲看标记的 lines 创建后和 answer、note 一样不能改、不能删:改一行原话(连 note 一起改)、加一块行首、去掉 lines
+    """盲看标记的 lines 创建后和 answer、note 一样不能改、不能删:改一行原话(连 note 一起改)、行首多挂一个 node、去掉 lines
     (只留 note)、删整条都拒;原样写回放行。行首拨的切法照常存成切法记录(另一种记录,不动盲看标记)。"""
     adir = _adir(tmp_path)
     cfg = _cfg(adir, "pc")

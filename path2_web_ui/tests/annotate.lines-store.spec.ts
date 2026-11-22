@@ -4,12 +4,12 @@
 //   重放出的 expected.json 逐键(连键的先后)相同——后端那一半在 tests/path2_web/test_annotation_store.py;
 // - 例子里每条带 lines 的记录,前端按 lines 派生的 note / nodes 等于存下的(后端保存时按同一规则重算比对);
 // - xxxValue 写出的值往返一致:状态里的对象再写回去,和文件里的值逐键相同;
-// - 切法记录的编号字母 c 让 next_seq 前进;删光了就不出 annotated_cuts 键;cutSpan / sameCut 照身份规矩。
+// - 切法记录的编号字母 c 让 next_seq 前进;删光了就不出 annotated_cuts 键;cutSpan 照身份规矩取用户那段。
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import {
-  applyOps, cutSpan, cutValue, feedbackValue, findCut, linesNodes, linesNote, newId, sameCut, sampleValue,
+  applyOps, cutSpan, cutValue, feedbackValue, findCut, linesNodes, linesNote, newId, sampleValue,
   type AnnCut, type AnnOp, type AnnRead,
 } from '../src/annotate/model'
 
@@ -120,16 +120,5 @@ describe('切法记录的编号、增删与身份', () => {
     expect(cutSpan(cut('c', { deny: true }))).toEqual(['2024-02-26', '2024-02-27'])
     expect(cutSpan(cut('c', { seen: [], add: true }))).toBeNull()
     expect(cutSpan(cut('c', { seen: [], add: true, start: '2024-03-20', end: '2024-03-22' }))).toEqual(['2024-03-20', '2024-03-22'])
-  })
-
-  it('同一份:同 app、同 node、共用一根 K 线;挨着、别的 node / app、没有段的补认都不算', () => {
-    const a = cut('a', { start: '2024-02-23' })
-    expect(sameCut(a, cut('b', { deny: true }))).toBe(true)
-    expect(sameCut(a, cut('b', { seen: [], add: true, start: '2024-02-20', end: '2024-02-23' }))).toBe(true)
-    expect(sameCut(a, cut('b', { seen: [['2024-02-28', '2024-03-01']], end: '2024-03-04' }))).toBe(false)
-    expect(sameCut(a, cut('b', { node: 'plateau', deny: true }))).toBe(false)
-    expect(sameCut(a, cut('b', { app_id: 'bb_v1', deny: true }))).toBe(false)
-    expect(sameCut(a, cut('b', { app_ver: 'other', deny: true }))).toBe(true)
-    expect(sameCut(a, cut('b', { seen: [], add: true }))).toBe(false)
   })
 })
