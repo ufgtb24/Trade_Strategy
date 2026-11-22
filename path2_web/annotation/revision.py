@@ -1120,24 +1120,44 @@ def _digest_mapping(m: Optional[Mapping]) -> list[str]:
     return lines + [""]
 
 
+def _feature_change_lines(changes: list[Mapping]) -> list[str]:
+    """一个特征定义的几条变化(changes.feature_changes)写成的细节行:definition 一条写改前改后全文,其余各条写
+    哪一段第几条、改前改后的措辞(出处、会话加那几行并成一行)。"""
+    def q(text: Optional[str]) -> str:
+        return "（没有）" if text is None else f"「{'；'.join(text.splitlines())}」"
+
+    out: list[str] = []
+    for c in changes:
+        if c["change"] == "definition":
+            out += ["  - 改前：", *_quoted(c["old"], "    "), "  - 改后：", *_quoted(c["new"], "    ")]
+        else:
+            out.append(f"  - `{c['change']}` {c['part']}：{q(c['old'])} → {q(c['new'])}")
+    return out
+
+
 def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str) -> list[str]:
-    """「上一轮以来的变化」一节:pattern_changes 的结果,同一个对象的几条并成一行;没有上一轮时注明。"""
+    """「上一轮以来的变化」一节:pattern_changes 的结果,同一个对象的几条并成一行;特征定义另带细节行(改前改后
+    全文、改了哪一段第几条);没有上一轮时注明。"""
     lines = ["## 上一轮以来的变化", ""]
     if state_prev is None:
         return lines + ["没有上一轮的定格（第一轮），不比。", ""]
     by_obj: dict = {}
     for c in pattern_changes(state_prev, state, pattern):
-        by_obj.setdefault((c["kind"], c["id"]), []).append(c["change"])
+        by_obj.setdefault((c["kind"], c["id"]), []).append(c)
     if not by_obj:
         return lines + ["没有变化。", ""]
     where = {}
     for st in (state_prev, state):       # 后读的新状态盖掉旧的
+        where.update({("feature", f["id"]): f["name"] for f in st["features"]})
         for c in st["charts"]:
             where.update({("sample", s["id"]): f"{c['symbol']} {s['date']}" for s in c["samples"]})
             where.update({("box", b["id"]): f"{c['symbol']} {_span(b['start'], b['end'])}" for b in c["boxes"]})
     for (kind, oid), changes in by_obj.items():
         at = f"（{where[(kind, oid)]}）" if (kind, oid) in where else ""
-        lines.append(f"- {kind} `{oid}`{at}：{'、'.join(f'`{x}`' for x in changes)}")
+        names = "、".join(f"`{x['change']}`" for x in changes)
+        lines.append(f"- {kind} `{oid}`{at}：{names}")
+        if kind == "feature":
+            lines += _feature_change_lines(changes)
     return lines + [""]
 
 
@@ -1330,7 +1350,8 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
       各带编号、名字、定义原文、对到的 node,没对到的单列;
     - mapping:app 名、notes、mapping 自身的问题、会话段的问题;
     - 账本:会话段现有的 conditions、tags;
-    - 上一轮以来的变化:pattern_changes(上一轮定格的状态 → 这一轮定格的状态),没有上一轮时注明;
+    - 上一轮以来的变化:pattern_changes(上一轮定格的状态 → 这一轮定格的状态),含全部特征的定义改动(改前改后
+      全文、改了哪一段第几条),没有上一轮时注明;
     - 遗留题:这一轮之前最近一份改版报告「下一轮要问你的」,逐条编号(round_checks.legacy_questions);
     - 升级:最近两份改版报告都没走到改好了的 issue,逐个列出没改好的处和原因,用户答过升级题而这次不升级的另列
       (round_checks.escalations,口径见它的模块说明;豁免句读 mapping 现在的会话段);
