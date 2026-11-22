@@ -8,7 +8,7 @@ import { REPO, annState, boxesOf, drag, routeTo, settled, startBackend, stopBack
  * 1. 写了半句时平移(主图拖动)、缩放(滚轮、Ctrl+滚轮、副图 Shift+滚轮、副图 band 的缩放按钮)、副图滚动
  *    (改滚动位置;有经典滚动条时另按住滚动条拖)、主图按住 Shift 复制一天、复制一段:面板都还开着、草稿原样,
  *    复制的照旧进了剪贴板;平移完焦点还在 note 里,接着打的字接在后面。点图上别处(原地按下松开)照旧关、不存。
- * 2. 焦点在 note 里:Delete 只删字(选着的框还在)、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮工具(打出
+ * 2. 焦点在 note 里:Delete 只删字(选着的框、正在改的那条反馈都还在)、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮工具(打出
  *    大写字母)、空格打一个空格;焦点在面板的 node 按钮上:Delete 不删选着的框、也不删正在改的那条反馈,PageUp /
  *    PageDown 不换股,Shift+F / Shift+B 不点亮工具,空格不「点」按钮。对照:焦点离开面板后 PageDown 照旧换股。
  * 3. Esc 关面板、不存;Shift+L / Shift+R 改左右栏的宽:焦点在 body 时照常收起、面板还开着、整块在视口里、跟着竖带
@@ -252,7 +252,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
     const boxId = boxesOf(await annState(page), SYMBOL)[0].id as string
     const boxes = boxesOf(await annState(page), SYMBOL).length
 
-    // ── 新开的面板,另选着一个框(Delete 今天会删它) ──
+    // ── 新开的面板,另选着一个框(焦点不在面板里时 Delete 删的就是它) ──
     await openRange(page, 40, 10)
     await page.evaluate(id => (window as any).__e2e.ann().selectBox(id), boxId)
     await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().selectedBoxId)).toBe(boxId)
@@ -298,12 +298,19 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await page.evaluate(id => { const fb = (window as any).__e2e.fb(); fb.select(id); fb.open({ id }) }, fresh.id)
     await expect(page.getByTestId('feedback-panel')).toHaveAttribute('data-editing', fresh.id)
     await page.waitForTimeout(100)
+    // 焦点在 note 里:Delete 只删字,这条反馈还在
+    await page.getByTestId('feedback-note').focus()
+    await page.keyboard.press('End')
+    await page.keyboard.press('ArrowLeft')
+    await page.keyboard.press('Delete')
+    await expect.poll(async () => (await fbPanel(page))?.note).toBe(`${DRAFT.slice(1)}FB`)
+    // 焦点在 node 按钮上:Delete 不删它
     await page.getByTestId('feedback-node').first().focus()
     await page.keyboard.press('Delete')
     await page.waitForTimeout(300)
     await settled(page)
     expect((await feedbackOf(page)).some((f: any) => f.id === fresh.id)).toBe(true)
-    expect(await fbPanel(page)).toMatchObject({ editingId: fresh.id })
+    expect(await fbPanel(page)).toMatchObject({ editingId: fresh.id, note: `${DRAFT.slice(1)}FB` })
 
     // ── 对照:Esc 关掉面板、焦点不在面板里时 PageUp / PageDown 照旧换股 ──
     await page.keyboard.press('Escape')

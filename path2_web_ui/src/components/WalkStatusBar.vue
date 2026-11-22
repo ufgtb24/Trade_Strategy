@@ -43,7 +43,7 @@ import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
 import { useFeedbackStore } from '../stores/feedback'
 import { WALK_KEY_LABEL as KEY, type WalkFeedbackState } from './walkKey'
-import { ESC_LAYER_TIP } from './feedbackPanel'
+import { ESC_LAYER_TIP } from '../annotate/escLayers'
 import { BAR_LABELS as L, PATH_SEP, SEL_NA as NA, SEL_NONE as NONE, slotText } from '../render/selSnapshot'
 
 defineProps<{ feedback?: WalkFeedbackState }>()

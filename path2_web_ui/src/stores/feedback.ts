@@ -36,7 +36,7 @@
  * - close():关掉不存。换股票、换模式、app 重跑时自动关;点面板外(点一下,拖动不算)由界面调 close();
  *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。平移、缩放、副图滚动、
  *   主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
- * - Esc 逐层退(components/feedbackPanel.ts 的 createEscLayers):面板上临时叠着的层(提示列表、等你在图上拖一段)
+ * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段)
  *   由叠上它的那一处 holdEsc(layer, exit) 登记、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
  *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
  *   面板关掉、关旧开新时叠着的层全部退掉;
@@ -58,7 +58,7 @@ import {
   type FeedbackProblem, type FeedbackRange, type FeedbackStatusOf, type IssueChoice, type IssueGroup,
 } from '../annotate/feedback'
 import { buyDaysOf } from '../render/fold'
-import { createEscLayers, type EscLayer } from '../components/feedbackPanel'
+import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import type { FeedbackReference } from '../annotate/model'
 import type { HitDict } from '../types'
 import { useAnnotationStore } from './annotation'

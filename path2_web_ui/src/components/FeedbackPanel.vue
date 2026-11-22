@@ -115,7 +115,7 @@
  *   Shift+Enter 不截(在 note 里换行);输入法组字中不截(判定见 ./feedbackPanel.ts 的 panelKeyAction)。
  *   Esc 逐层退:面板上叠着提示列表、「等你在图上拖一段」时先退它们(先后固定,登记在 stores/feedback.ts 的
  *   holdEsc),都退完了才关面板(不存、不清选中、不熄工具);
- * - 焦点在面板里(note、按钮,以后的行首与原话编辑器)时,按键只作用于面板里的东西:面板里的元素先接到,冒泡到
+ * - 焦点在面板里(note、按钮)时,按键只作用于面板里的东西:面板里的元素先接到(自己有按键处理的照常处理),冒泡到
  *   面板根上就不再往页面的全局快捷键传(Delete 不删框和反馈、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮
  *   工具、←/→ 不走动……),只放修饰键本身;空格在不打字的地方(按钮)不做浏览器默认的「点一下」。在 note 里
  *   Delete 照样删字、空格照样打空格(./feedbackPanel.ts 的 keepsKeyInPanel、typesText);
@@ -142,7 +142,7 @@ import { feedbackStatusTip, tagHint, type FeedbackProblem, type IssueChoice } fr
 import { isDrag } from '../annotate/boxGeometry'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
-  clampToViewport, keepsKeyInPanel, NOTE_MAX_H, noteHeight, onScrollbar, panelKeyAction, placePanel, typesText,
+  clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, noteHeight, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 
@@ -306,7 +306,7 @@ function onDocDown(e: MouseEvent) {
   if (root.value && t && root.value.contains(t)) return
   if (t instanceof Element && t.closest('[data-feedback-opener]')) return
   const keep = t instanceof Element
-    && (!!t.closest('[data-feedback-keep]') || onScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY))
+    && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY))
   const a = document.activeElement
   press = { x: e.clientX, y: e.clientY, opens: fb.opens, keep,
             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
@@ -346,11 +346,11 @@ function onKey(e: KeyboardEvent) {
   if (!act) return
   e.preventDefault()
   e.stopPropagation()
-  if (act === 'esc') fb.escape()
+  if (act === 'back') fb.escape()
   else if (act === 'save') trySave(null)
 }
 /**
- * 焦点在面板里时的守卫(面板根上的冒泡监听):面板里的元素先接到这一下(note 打字,以后行首上的空格认可、↑↓ 拨),
+ * 焦点在面板里时的守卫(面板根上的冒泡监听):面板里的元素先接到这一下(note 打字;元素自己的按键处理照常),
  * 到这里就不再往页面的全局快捷键传;空格在不打字的地方不做浏览器默认的「点一下」。修饰键本身照常往下传。
  */
 function onInsideKey(e: KeyboardEvent) {

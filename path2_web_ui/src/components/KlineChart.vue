@@ -1517,7 +1517,8 @@ onMounted(() => {
   chartSub.on('datazoom', relayZoom(chartMain))
   // 选中的反馈的竖带(连同面板的默认落点)跟着主图走:每画完一帧重算(平移、缩放、重画、改尺寸都会画)
   chartMain.on('rendered', () => { syncSelectedBand(); syncPanelAnchor() })
-  // 平移、缩放、副图滚动都不关反馈面板(写到一半去看图,草稿留着;spec 第 1 节「面板开着时不关面板」):
+  // 平移、缩放、副图滚动都不关反馈面板(写到一半去看图,草稿留着;`.scratch/feedback-atom-concept/spec.md`
+  // 第 1 节「面板开着时不关面板」):
   // 竖带与面板的默认落点跟着上面的 rendered 重算
 
   // updateAxisPointer 锁 close 横线(主图专属)
@@ -1603,7 +1604,8 @@ watch([effectiveAnalysis, nodeVisible, level, nodeColors, focusedInstanceRef, di
        currentDay, () => view.selPath],
       () => render(false), { deep: true })
 
-// 选中换了(点侧栏、卡片、显示栏,不只是按键)而当前日竖线因此落到视窗外:同按键走动一样平移过去(两边留几根 K 线)。竖线没动、或连股票一起换了(新图自己定视窗)时不动;竖线还在视窗里(哪怕贴着边,如点图上靠边的东西)也不动;
+// 选中换了(点侧栏、卡片、显示栏,不只是按键)而当前日竖线因此落到视窗外:同按键走动一样平移过去(两边留几根 K 线)。
+// 竖线没动、或连股票一起换了(新图自己定视窗)时不动;竖线还在视窗里(哪怕贴着边,如点图上靠边的东西)也不动;
 // 进 compare、换股票后默认聚焦的样本不是用户换的选中,也不动(图窗留在打开时的样子)
 let quietSelPath: SelPath | null = null
 watch([() => view.selPath, currentDay, symbol] as const, ([path, day, sym], [prevPath, prevDay, prevSym]) => {
