@@ -7,8 +7,9 @@
   (merged)、这一次没了(not_found)、node 没了(node_gone);
 - 跟着买点日走的那一头在几个 hit 里各是哪天、变不变,如实报出(不当成对上,也不被并成一个值);
 - 否认:这一版不再认出 / 还认出(没越出那段)/ 被并进更大的同名事件,三种事实各一例;
-- 认同一次形状:按存下的 ref 认,和用户那段不共用 K 线的也报得出差几根;再加上这个 node 的事件与用户那段共用 K 线的
-  hit(ref 只碰到前一段时,后一段照样算进来);候选(不在任何 hit 里的事件)和用户那段共用 K 线的照样算组、
+- 认同一次形状:按存下的 ref 认,和用户那段不共用 K 线的也报得出差几根;认不出时退到这个 node 的事件与用户那段共用
+  K 线的 hit;切的是基准 node 时两路一直都算(ref 只碰到前一段时,后一段照样算进来),别的 node 不并(相邻形状的
+  复合事件本来就重叠,不把另一次形状的 hit 算进来);候选(不在任何 hit 里的事件)和用户那段共用 K 线的照样算组、
   算「切成几段」,但只在没有 hit 绑这个 node 时才拿来报各头是哪天;没用上的短候选不把「跟上」报成别的;
 - 补认:带日期的照常比两头;不带日期的只看这次形状里有没有这个 node;认不出形状时核不了(kind 为 None);
 - 取 AppBuys 时没带各 node 的事件 → 报错,不当成 node 没了;
@@ -108,6 +109,16 @@ def test_one_span_covering_two_groups_is_split():
     both = cc.check_cut(_cut("step", [(20, 25)], start=20, ref=(20, 25)), BUYS)
     assert both["kind"] == cc.SPLIT and both["hits"] == [2, 3]
     assert both["ends"]["start"] == {"user": D[20], "app": [_row(2, 20, 0), _row(3, 23, 3)], "varied": True}
+
+
+def test_other_nodes_do_not_pull_in_the_neighbouring_shape():
+    """切的不是基准 node 时只按 ref 认:plat 19～27(h2 那次阶跃)和下一次形状 h3 的 plat 22～28 重叠,也不把 h3 算进来;
+    ref 认不出时才退到 plat 与用户那段共用 K 线的 hit。"""
+    got = cc.check_cut(_cut("plat", [(19, 27)], end=27, ref=(20, 21)), BUYS)
+    assert got["hits"] == [2] and got["shape"] == "ref" and got["kind"] == cc.FOLLOWS
+    assert got["ends"] == {"end": {"user": D[27], "app": [_row(2, 27, 0)], "varied": False}}
+    fallback = cc.check_cut(_cut("plat", [(19, 27)], end=27), BUYS)
+    assert fallback["hits"] == [2, 3] and fallback["shape"] == "overlap"
 
 
 def test_unused_candidate_inside_the_span_counts_as_a_piece():

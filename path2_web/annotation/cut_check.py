@@ -7,10 +7,12 @@ nodes=True),只报事实,不判「算不算对上」——那由会话按端点�
 
 怎么核(都只比日期;两段日期有交集即共用 K 线,日期都是交易日):
 1. 用户那段 = store.cut_span(动过的头取用户的,没动的头取见到的段;否认取见到的段;不带日期的补认没有段)。
-2. 认同一次形状:记录存下的这次形状的基准 event 起止(ref)与当前 app 里 hit 的基准 event 共用 K 线的那些 hit
-   (shape = "ref");再加上这个 node 绑的事件与用户那段共用 K 线的 hit——前者认不出时(没存 ref、mapping 没声明
-   基准 node、或没有这样的 hit)就只剩后者(shape = "overlap")。两者都算,是因为 app 把用户的一段切成几段时,
-   后几段的 hit 不一定和 ref 共用 K 线,只认 ref 会漏掉它们。
+2. 认同一次形状:先用记录存下的这次形状的基准 event 起止(ref)——当前 app 里基准 event 与它共用 K 线的 hit
+   (shape = "ref");认不出(没存 ref、mapping 没声明基准 node、或没有这样的 hit)时退到「这个 node 绑的事件与用户
+   那段共用 K 线」的 hit(shape = "overlap")。切的就是基准 node 时,两路一直都算(同判法认同一次形状时并上用户对
+   基准 node 的切法,path2_web/annotation/match.py):app 把用户的一段阶跃切成几段时,后几段的 hit 不一定和 ref
+   共用 K 线,只认 ref 会漏掉它们。别的 node 不这样并:跨度长的 node(如复合事件)相邻两次形状本来就重叠,并上会把
+   另一次形状的 hit 算进来。
 3. 取这个 node 的事件组 groups:同一次形状的各个 hit 里这个 node 绑的事件(各段起止,一个 hit 一组,相同的并成一组,
    hits 是绑它的 hit),另加候选——这个 node 不在任何 hit 里、和用户那段共用 K 线的事件,一个事件一组(hits 为空)。
    只有第 2 步什么也没认出、却有候选时,shape 记 "overlap"。
@@ -60,12 +62,14 @@ def _hull(spans) -> tuple:
 
 
 def _shape_hits(cut: Mapping, buys: "AppBuys", user: Optional[tuple]) -> tuple[Optional[str], list[int]]:
-    """认同一次形状:(怎么认的 'ref' / 'overlap' / None, 同一次形状的 hit 下标,升序)。"""
+    """认同一次形状:(怎么认的 'ref' / 'overlap' / None, 同一次形状的 hit 下标,升序)。按 ref 认;认不出、或切的
+    就是基准 node 时,再加上这个 node 绑的事件与用户那段共用 K 线的 hit(模块说明第 2 条)。"""
     node, ref = cut["node"], cut.get("ref")
     by_ref = ({i for i, h in enumerate(buys.hits) if any(_overlaps(sp, ref) for sp in h.spans)}
               if ref and buys.reference is not None else set())
-    by_user = ({i for i, h in enumerate(buys.hits) if any(_overlaps(sp, user) for sp in h.nodes.get(node, ()))}
-               if user is not None else set())
+    by_user = set()
+    if user is not None and (not by_ref or node == buys.reference):
+        by_user = {i for i, h in enumerate(buys.hits) if any(_overlaps(sp, user) for sp in h.nodes.get(node, ()))}
     hits = sorted(by_ref | by_user)
     return ("ref" if by_ref else "overlap" if hits else None), hits
 
