@@ -1,7 +1,8 @@
 # 认同一次形状并上切法，每版核对切法记录
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-13 @ worktree impl/13-same-shape-with-cuts
 Blocked by: 08
 
 ## Purpose
