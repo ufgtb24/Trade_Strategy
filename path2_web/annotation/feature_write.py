@@ -24,7 +24,8 @@ scripts/write_feature_definition.py 是它的命令行外壳。
     f-pc-107「跌回去了」             这条反馈的 note(新写法的反馈是各行原话连起来的那个 note)
     账本 new_step 2026-11-22「…」     这个 pattern 的会话账本里,这一天记下的固定句里的用户原话(ledger.decisions 认出的
                                      quote;理由、改法这些会话自己写的字不算)
-    旧定义「…」                       这个特征现在存着的定义(写之前那一版),去掉出处、会话加两种行
+    旧定义「…」                       这个特征现在存着的定义(写之前那一版)。旧写法在整段原文里找;四段写法
+                                     在各条的措辞里找,出处、会话加两种行和「会话加」标出的字不算
 所指处认不出、原话是空的,都算找不到。
 
 只核这一次新挂的出处:上一版里已经有的出处字串(写下时核过,或是用户在页面上自己写的)不重核,所以它指的那条
@@ -39,7 +40,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Mapping, Optional
 
 from path2_web.annotation.feature_definition import (
-    ROLES, SESSION_ADDED, SOURCE, Definition, diff_definitions, parse_definition)
+    ROLES, SESSION_ADDED, Definition, diff_definitions, parse_definition)
 from path2_web.annotation.ledger import decisions
 from path2_web.config import MACHINE_PATTERN
 
@@ -50,7 +51,6 @@ NEW_BASE = "new"                     # 新建特征时预览给的 base
 
 _FID = re.compile(rf"f-{MACHINE_PATTERN}-[1-9]\d*")
 _LEDGER_LOC = re.compile(LEDGER_WORD + r"\s+(\S+?)\s+(\d{4}-\d{2}-\d{2})")
-_ATTR_LINE = re.compile(rf"\s*({SOURCE}|{SESSION_ADDED})\s*[:：]")
 _FEATURE_KEYS = {"id", "name", "definition"}
 
 # ledger(pattern) → 这个 pattern 的账本条件行 [{where, from, state}];没有哪个 app 的账本写这个 pattern → None
@@ -135,9 +135,20 @@ def _wording(obj) -> str:
     return getattr(obj, "raw", None) or obj.text
 
 
-def _old_body(old_text: Optional[str]) -> str:
-    """旧定义去掉出处、会话加两种行之后的字(引「旧定义」时在这里找)。"""
-    return "\n".join(s for s in (old_text or "").splitlines() if not _ATTR_LINE.match(s))
+def _old_texts(old_text: Optional[str]) -> list[str]:
+    """引「旧定义」时在哪些字里找:旧写法是整段原文;四段写法是每一条的措辞(例图是那一行),其中「会话加」标出的字
+    换成占位、不算(出处、会话加两种行本身也不算)。"""
+    d = parse_definition(old_text)
+    if not d.structured:
+        return [d.text]
+    out = []
+    for _, obj in _entries(d):
+        w = _wording(obj)
+        for x in obj.session_added:
+            if x:
+                w = w.replace(x, "\0")
+        out.append(w)
+    return out
 
 
 def _feedback_notes(state: Mapping) -> dict:
@@ -177,7 +188,7 @@ def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, 
     else:
         if not (old_text or "").strip():
             return [f"{head}：这个特征原来没有定义"]
-        where, texts = "旧定义（出处、会话加两种行不算）", [_old_body(old_text)]
+        where, texts = "旧定义（出处、会话加两种行和会话加标出的字不算）", _old_texts(old_text)
     return [f"{head}：「{q}」在{where}里逐字找不到" for q in src.quotes if not any(q in t for t in texts)]
 
 
