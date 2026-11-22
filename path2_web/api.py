@@ -964,7 +964,8 @@ def build_router(*, registry, config_path, get_config, set_config,
 
         定格取写了这个 pattern 的那个 mapping 的会话段 snapshot.seen(mapping 有别的问题不影响:定格与 app 无关);
         按它截批次重放出当时的状态,和现在的比。
-        返回 {since, changes: [{kind, id, change}], reason}:since 是定格的 seen({机器名: 批次序号});
+        返回 {since, changes: [{kind, id, change}], reason}:since 是定格的 seen({机器名: 批次序号});changes 含全部
+        特征的定义改动(kind 为 feature 的几条另带 part、old、new);
         没有定格(没有 / 几个 mapping 写了这个 pattern、没有会话段、会话段写坏了、没有 snapshot)→
         since 为 null、changes 为空、reason 写原因。不读行情;标注目录不存在 → 503。"""
         cfg = get_config()

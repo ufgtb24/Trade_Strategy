@@ -969,6 +969,32 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert _digest(env, name="r2.json") == digest
 
 
+def test_round_digest_reports_feature_definition_changes(env, capsys):
+    """上一轮以来的变化:特征定义改了,写出特征名、改前改后全文、改了哪一段第几条(单条原地改字);
+    这个特征没有框用到、不在「定义」一节里,也照样报。"""
+    op = lambda kind, oid, value, base=None: {"kind": kind, "id": oid, "base": base, "value": value}   # noqa: E731
+    old = "在高位卖出离场\n有一种就算：\n1. 几天之内跌回大半"
+    _save(env, op("feature", "w-pc-7", {"id": "w-pc-7", "name": "派发", "definition": old}),
+          _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    _start(env, name="r1.json")
+    env.write_mapping(session=_printed_session(capsys.readouterr().out))
+    new = old.replace("跌回大半", "跌回一半以上")
+    _save(env, op("feature", "w-pc-7", {"id": "w-pc-7", "name": "派发", "definition": new},
+                  base=_rev(env, "feature", "w-pc-7")))
+    _finish(env, "r1.json")
+    _start(env, name="r2.json")
+    digest = _digest(env, name="r2.json")
+
+    assert "w-pc-7" not in _section(digest, "定义")
+    sec = _section(digest, "上一轮以来的变化")
+    assert "- feature `w-pc-7`（派发）：`definition`、`item_reworded`" in sec
+    assert ("  - 改前：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回大半\n"
+            "  - 改后：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回一半以上\n") in sec
+    assert "  - `item_reworded` 有一种就算 1：「几天之内跌回大半」 → 「几天之内跌回一半以上」" in sec
+
+
 def test_round_digest_puts_samples_against_the_app_first(env):
     """和 app 相反的样本(正样本没买到、负样本买了)排在最前并加粗;三个张数对得上。"""
     _save(env, _sample("s-pc-1", "AAA", D[10]), _sample("s-pc-2", "AAA", D[100]),

@@ -4,7 +4,10 @@
 - 只认这个 pattern 的样本(新旧任一状态里在它下面)、这些样本新旧成员框的并集、pattern 本身;
 - 样本新增 / 删除 / 挪进 / 挪出各记一条,两边都在时一个改了的字段一条(members_edited 不单列);
 - 成员框新增 / 删除 / 起止、特征、属性改动;只是成员关系变了记在样本的 members 上;
-- 别的 pattern 的样本、不是成员的框、没变的东西不出现;两份相同的状态没有变化。
+- 别的 pattern 的样本、不是成员的框、没变的东西不出现;两份相同的状态没有变化;
+- 特征定义的改动对全部特征都报(没画过框、没被这个 pattern 用到的也报),排在 pattern 之后、样本之前:
+  释义改、条目加、条目删、单条原地改字、例图加各报出对应的一项,先带一条改前改后全文;没改的特征不报;
+  不是四段写法的旧定义改了照样报改前改后;新建的特征带着定义算「从没有到有」。
 状态直接手写成 read_annotations(...)["state"] 的形状。
 """
 from __future__ import annotations
@@ -12,9 +15,9 @@ from __future__ import annotations
 from path2_web.annotation.changes import pattern_changes
 
 
-def _state(samples=(), boxes=(), patterns=()):
-    """一只股票 AAA 上的样本与框;patterns 是 [{name, definition?}]。"""
-    return {"features": [], "patterns": list(patterns),
+def _state(samples=(), boxes=(), patterns=(), features=()):
+    """一只股票 AAA 上的样本与框;patterns 是 [{name, definition?}],features 是 [{id, name, definition?}]。"""
+    return {"features": list(features), "patterns": list(patterns),
             "charts": [{"symbol": "AAA", "boxes": list(boxes), "samples": list(samples)}]}
 
 
@@ -88,3 +91,63 @@ def test_pattern_definition_and_existence():
     assert _ch(pattern_changes(_state(patterns=[p1]), _state(), "p")) == [("pattern", "p", "removed")]
     other = {"name": "q", "definition": "x"}
     assert pattern_changes(_state(patterns=[other]), _state(patterns=[{**other, "definition": "y"}]), "p") == []
+
+
+FOUR_PART = """在高位卖出离场
+都要有：
+1. 必须伴随下跌迹象
+有一种就算：
+1. 几天之内快速跌回，吃掉涨幅的大半
+例图（算）：
+IXHL 2025-07-24～2025-08-06
+"""
+
+
+def _f(fid, definition=None, name=None):
+    f = {"id": fid, "name": name or fid}
+    return {**f, "definition": definition} if definition is not None else f
+
+
+def _fch(changes):
+    return [(c["kind"], c["id"], c["change"], c.get("part")) for c in changes]
+
+
+def test_feature_definition_changes_each_reported():
+    """释义改、条目加、条目删、单条原地改字、例图加:各报出对应的一项;没有框用到这几个特征也报。"""
+    edits = {
+        "w-pc-1": FOUR_PART.replace("在高位卖出离场", "在高位悄悄卖出离场"),
+        "w-pc-2": FOUR_PART.replace("例图（算）", "2. 持续阴跌\n例图（算）"),
+        "w-pc-3": FOUR_PART.replace("都要有：\n1. 必须伴随下跌迹象\n", "都要有：\n"),
+        "w-pc-4": FOUR_PART.replace("吃掉涨幅的大半", "吃掉涨幅的一半以上"),
+        "w-pc-5": FOUR_PART + "例图（不算）：\nIZM 2024-04-16\n",
+    }
+    old = _state(features=[_f(fid, FOUR_PART) for fid in edits] + [_f("w-pc-6", FOUR_PART)])
+    new = _state(features=[_f(fid, text) for fid, text in edits.items()] + [_f("w-pc-6", FOUR_PART)])
+    got = _fch(pattern_changes(old, new, "p"))
+    assert [g for g in got if g[2] != "definition"] == [
+        ("feature", "w-pc-1", "gloss", "释义"),
+        ("feature", "w-pc-2", "item_added", "有一种就算 2"),
+        ("feature", "w-pc-3", "item_removed", "都要有 1"),
+        ("feature", "w-pc-4", "item_reworded", "有一种就算 1"),
+        ("feature", "w-pc-5", "example_added", "例图（不算）")]
+    assert [g[1] for g in got if g[2] == "definition"] == list(edits)          # w-pc-6 没改,不报
+    reworded = next(c for c in pattern_changes(old, new, "p") if c["change"] == "item_reworded")
+    assert (reworded["old"], reworded["new"]) == ("几天之内快速跌回，吃掉涨幅的大半", "几天之内快速跌回，吃掉涨幅的一半以上")
+
+
+def test_old_free_text_feature_definition_change_reports_before_and_after():
+    old_text = "- 股票跌到长期相对低位\n- 波动率变小"
+    old = _state(features=[_f("w-pc-8", old_text)])
+    new = _state(features=[_f("w-pc-8", old_text + "\n- 一根大阳线不算")])
+    assert pattern_changes(old, new, "p") == [{"kind": "feature", "id": "w-pc-8", "change": "definition", "part": None,
+                                               "old": old_text, "new": old_text + "\n- 一根大阳线不算"}]
+
+
+def test_feature_changes_order_and_new_feature():
+    """特征排在 pattern 之后、样本之前;新建的特征带着定义报从没有到有,不带定义的新特征、改名不报。"""
+    old = _state([_s("s-pc-1")], patterns=[{"name": "p", "definition": "a"}], features=[_f("w-pc-2", name="旧名")])
+    new = _state([_s("s-pc-1", note="x")], patterns=[{"name": "p", "definition": "b"}],
+                 features=[_f("w-pc-2", name="新名"), _f("w-pc-3", "在高位卖出离场"), _f("w-pc-4")])
+    assert _fch(pattern_changes(old, new, "p")) == [
+        ("pattern", "p", "definition", None), ("feature", "w-pc-3", "definition", None),
+        ("sample", "s-pc-1", "note", None)]

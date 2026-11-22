@@ -41,7 +41,7 @@ test.describe('画框、起名与词表', () => {
     await name(page, '横盘')
     await expect(page.getByTestId('definition-input')).toBeVisible()      // 新特征第一次用,留一格写定义
     await page.getByTestId('definition-input').fill('窄幅震荡、量缩')
-    await page.getByTestId('definition-input').press('Enter')
+    await page.getByTestId('definition-input').blur()                     // 离开就存(Enter 在格里是换行)
     await expect(page.getByTestId('definition-text')).toHaveText('窄幅震荡、量缩')
     await settled(page)
     let st = await annState(page)
