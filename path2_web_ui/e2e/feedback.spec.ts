@@ -686,7 +686,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(page.getByTestId('feedback-symbol')).toHaveText(SYMBOL)
     await expect(page.getByTestId('feedback-span')).toHaveText(g0Date)
     // 一打开就是完整的面板:issues(预置的三条,以前存下的也列)、nodes、note、save;没有答案按钮、没有 dag
-    await expect(panel(page).locator('.fb-kv > .ann-k')).toHaveText(['issues', 'nodes', 'note'])
+    await expect(panel(page).locator('.fb-kv > .ann-k')).toHaveText(['issues', 'nodes', 'lines'])
     for (const t of ['feedback-answer-neg', 'feedback-answer-off_pattern', 'feedback-dag']) {
       await expect(page.getByTestId(t)).toHaveCount(0)
     }
@@ -765,7 +765,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(page.getByTestId('feedback-note')).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
-    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['note'])
+    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['text'])
     await settled(page)
     expect(feedbackOf(await annState(page)).filter(f => f.start === g0Date && f.end === g0Date)).toEqual([])
     await firstNode.click()                                                  // 点掉:一个 node 都不点
@@ -1079,7 +1079,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const picked = await firstNode.getAttribute('data-node')
     await firstNode.click()
     await page.getByTestId('feedback-save').click()                          // 只点 node、不写 note:存不了
-    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['note'])
+    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['text'])
     await expect(panel(page)).toBeVisible()
     await page.getByTestId('feedback-note').fill('阶跃那根太弱')
     await expect(page.getByTestId('feedback-problems')).toHaveCount(0)
@@ -1313,7 +1313,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
       .evaluateAll(els => els.map(e => e.getAttribute('data-testid')))
     expect(rowBtns.length).toBeGreaterThanOrEqual(2)
     expect([...new Set(rowBtns)]).toEqual(['feedback-node'])
-    const note = page.getByTestId('feedback-note')
+    const note = page.getByTestId('feedback-note').first()      // 第一行的原话
     await expect(note).toHaveAttribute('placeholder', 'required')
     expect(await note.evaluate(e => e.tagName)).toBe('TEXTAREA')
     expect(await focusInPanel(page)).toBe(false)
@@ -1326,8 +1326,9 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(note).toBeFocused()
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
-    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['note'])
-    await expect(page.locator('[data-testid="feedback-problems"] [data-problem="note"]')).toHaveAttribute('title', 'write a note first')
+    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['text'])
+    await expect(page.locator('[data-testid="feedback-problems"] [data-problem="note"]'))
+      .toHaveAttribute('title', 'write something on at least one line first')
     const node2 = page.getByTestId('feedback-node').nth(1)
     const nodeName2 = (await node2.getAttribute('data-node'))!
     await node2.click()
@@ -1337,9 +1338,10 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await settled(page)
     expect(feedbackOf(await annState(page)).filter(f => f.target === 'family' && f.family_start === dates[F.start])).toEqual([])
 
-    // ── 长 note:自动换行、文本区长高(三行以上),面板不变宽;Shift+Enter 换行、不保存 ──
+    // ── 长的一行:自动换行、文本区长高(三行以上),面板不变宽;Shift+Enter 另起一行、不保存 ──
     const box0 = (await note.boundingBox())!
     const panelW0 = (await panel(page).boundingBox())!.width
+    const panelH0 = (await panel(page).boundingBox())!.height
     const LONG = '几个 node 单看都认得出,毛病在它们之间:旧平台到阶跃隔得太久,中间其实又走出了一段下跌,'
       + '新平台是从那段下跌的低点重新起来的,和旧平台已经不是一回事;再加上阶跃那天的量并不比前面几次反弹大,整体更像一次超跌反弹。'
     await note.fill(LONG)
@@ -1350,10 +1352,12 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     expect(await note.evaluate((e: HTMLTextAreaElement) => e.scrollHeight <= e.clientHeight + 1)).toBe(true)   // 全露出来,没滚
     await note.press('End')
     await note.press('Shift+Enter')
-    await note.pressSequentially('second line')
-    await expect(note).toHaveValue(`${LONG}\nsecond line`)
+    const line2 = page.getByTestId('feedback-note').nth(1)
+    await expect(line2).toBeFocused()
+    await line2.pressSequentially('second line')
+    await expect.poll(() => lineTexts(page)).toEqual([LONG, 'second line'])
     await expect(panel(page)).toBeVisible()
-    await expect.poll(async () => (await note.boundingBox())!.height).toBeGreaterThan(box1.height + 8)
+    await expect.poll(async () => (await panel(page).boundingBox())!.height).toBeGreaterThan(panelH0 + box1.height - box0.height + 8)
     // 面板长高后往上长:底边仍贴住显示栏上沿,整个在视口里
     const pb = (await panel(page).boundingBox())!
     expect(pb.y).toBeGreaterThanOrEqual(0)
@@ -1370,10 +1374,14 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const saved = feedbackOf(await annState(page)).filter(f => f.target === 'family' && f.family_start === dates[F.start])
     expect(saved).toHaveLength(1)
     const id: string = saved[0].id
+    // 挂了行首:存成一行一行的(lines),note、nodes 由它派生
     expect(saved[0]).toEqual({ id, pattern: PATTERN, app_id: APP, app_ver: plan.appVer, start: dates[f0], end: dates[f1],
                                target: 'family', family_start: dates[F.start], source: 'picked',
                                note: `${LONG}\nsecond line`, nodes: [nodeName, nodeName2],
-                               reference: { node: 'step', spans: backendReference(dates[F.start], {}).family_spans } })
+                               reference: { node: 'step', spans: backendReference(dates[F.start], {}).family_spans },
+                               lines: saved[0].lines })
+    expect(saved[0].lines.map((l: any) => [l.body, (l.nodes ?? []).map((b: any) => b.node)]))
+      .toEqual([[[LONG], [nodeName, nodeName2]], [['second line'], []]])
     await expect.poll(async () => (await stripMarks(page)).map(m => m.id)).toContain(id)
     const mark = await findItem(page, 'feedback-strip', x => x.d?.feedback_id === id, 0)
     await page.mouse.move(mark.x + mark.w / 2, mark.y + mark.h / 2)
@@ -1444,11 +1452,13 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(panel(page)).toBeVisible()
     await expect(panel(page)).toHaveAttribute('data-editing', id)
     await expect(panel(page)).toHaveAttribute('data-target', 'family')
-    await expect(page.locator('[data-testid="feedback-node"].on')).toHaveCount(2)
-    await expect(page.locator(`[data-testid="feedback-node"][data-node="${nodeName}"]`)).toHaveClass(/\bon\b/)
-    await expect(page.locator(`[data-testid="feedback-node"][data-node="${nodeName2}"]`)).toHaveClass(/\bon\b/)
-    await expect(note).toHaveValue(`${LONG}\nsecond line`)
-    expect((await note.boundingBox())!.height).toBeGreaterThan(box0.height * 2.6)      // 预填的长 note 一打开就是多行
+    // 一行一行原样打开:第一行行首挂着那两个 node
+    await expect(page.locator('[data-testid="feedback-line"][data-line="0"] [data-testid="feedback-head-block"]'))
+      .toHaveCount(2)
+    expect(await page.locator('[data-testid="feedback-line"][data-line="0"] [data-testid="feedback-head-block"]')
+      .evaluateAll(els => els.map(e => e.getAttribute('data-node')))).toEqual([nodeName, nodeName2])
+    await expect.poll(() => lineTexts(page)).toEqual([LONG, 'second line'])
+    expect((await note.boundingBox())!.height).toBeGreaterThan(box0.height * 2.6)      // 预填的长的一行一打开就是多行
     expect(await focusInPanel(page)).toBe(false)
     await expect.poll(() => fbOf(page, 'selectedId')).toBe(id)
     await expect.poll(() => view(page, 'currentDay')).toBe(f0)
@@ -1459,7 +1469,9 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expectDefaultPlace(page)
     expect((await panel(page).boundingBox())!.y).toBeGreaterThanOrEqual(0)
     await shot(page, testInfo, 'card-edit-panel.png')
-    // 在面板里把两个 node 都点掉、保存:记录不再带 nodes,卡片的组头写灰字 none
+    // 在面板里把两个 node 都点掉(光标先放进第一行)、保存:记录不再带 nodes,卡片的组头写灰字 none
+    await note.click()
+    await expect(page.locator(`[data-testid="feedback-node"][data-node="${nodeName}"]`)).toHaveClass(/\bon\b/)
     await page.locator(`[data-testid="feedback-node"][data-node="${nodeName}"]`).click()
     await page.locator(`[data-testid="feedback-node"][data-node="${nodeName2}"]`).click()
     await expect(page.locator('[data-testid="feedback-node"].on')).toHaveCount(0)
@@ -1469,6 +1481,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const after = feedbackOf(await annState(page)).find(f => f.id === id)
     expect('nodes' in after).toBe(false)
     expect(after.note).toBe(`${LONG}\nsecond line`)
+    expect(after.lines.map((l: any) => [l.body, 'nodes' in l])).toEqual([[[LONG], false], [['second line'], false]])
     await expect(groupOf(page, id).getByTestId('feedback-row-node')).toHaveCount(0)
     await expect(groupOf(page, id).getByTestId('feedback-row-nodes-none')).toHaveText('none')
 
@@ -1641,7 +1654,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await issueItem(NOTE_DAG).click()
     await expect(issueItem(NOTE_DAG)).toHaveClass(/\bon\b/)
     await expect(page.getByTestId('feedback-dag')).toHaveCount(0)
-    await expect(page.locator('[data-testid="feedback-node"][data-node="plateau"]')).toHaveClass(/\bon\b/)
+    await expect(page.getByTestId('feedback-legacy-node')).toHaveText(['plateau'])    // 旧形状点出的 node:单列一行、不自动挂
     await expect(page.getByTestId('feedback-note')).toHaveValue(NOTE_DAG)
     await expect(page.getByTestId('feedback-share')).toHaveCount(0)
     // 截图前把鼠标挪到面板上、收起 K 线的悬停提示(否则它压在面板左边)
@@ -1725,12 +1738,12 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(page.getByTestId('feedback-span')).toHaveText(`${d2[b1]} – ${d2[b2]}`)
     await bareItem.click()
     await expect(bareItem).toHaveClass(/\bon\b/)
-    await expect(page.locator('[data-testid="feedback-node"][data-node="plateau"]')).toHaveClass(/\bon\b/)
+    await expect(page.getByTestId('feedback-legacy-node')).toHaveText(['plateau'])    // 旧形状点出的 node:单列一行、不自动挂
     await expect(page.getByTestId('feedback-note')).toHaveValue('')
     await expect(page.getByTestId('feedback-share')).toHaveCount(0)            // 内容还和它一样:先缺的是 note
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
-    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['note'])
+    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['text'])
     await page.getByTestId('feedback-note').fill(NOTE_BARE)
     await expect(page.getByTestId('feedback-share-count')).toHaveText('shared by 2 places')
     await expect(page.getByTestId('feedback-save')).toHaveCount(0)
@@ -1839,11 +1852,11 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     //    选 only this → 这一处不带 answer、不带 issue 值,另一处原样 ──
     await rowOf(U1).getByTestId('feedback-row-edit').click()
     await expect(panel(page)).toHaveAttribute('data-editing', U1)
-    await expect(page.locator('[data-testid="feedback-node"].on')).toHaveText(/plateau/)
+    await expect(page.getByTestId('feedback-legacy-node')).toHaveText(['plateau'])    // 旧形状点出的 node:单列一行、不自动挂
     await expect(page.getByTestId('feedback-note')).toHaveValue('')
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
-    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['note'])
+    await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['text'])
     await settled(page)
     expect(await onServer(U1)).toEqual(u1)
     await page.getByTestId('feedback-note').fill('这里的平台是斜的')
@@ -1859,6 +1872,11 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await page.unrouteAll({ behavior: 'ignoreErrors' })
   })
 })
+
+/** 面板里各行原话的字(按行的先后)。 */
+async function lineTexts(page: Page): Promise<string[]> {
+  return page.getByTestId('feedback-note').evaluateAll(els => els.map(e => (e as HTMLTextAreaElement).value))
+}
 
 /** 点亮 feedback 工具(已亮不动)。 */
 async function feedbackOn(page: Page) {
