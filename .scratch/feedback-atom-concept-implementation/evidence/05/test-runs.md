@@ -1,10 +1,10 @@
 # 票 05 测试记录
 
-代码版本：提交 ad9c330d51fa258efb4a0021c3f7d47769e9e286（本票分支最后一个改代码的提交，已合进调度分支 d84aaf4），工作区干净；各命令都在 worktree 根目录、worktree 自己的 .venv 下跑。
+代码版本：提交 2da4484945f6ec957e5c3032887ea1d6bd31f65c（本票分支最后一个改代码的提交，已合进调度分支 d84aaf4），工作区干净；各命令都在 worktree 根目录、worktree 自己的 .venv 下跑。
 
 | 命令 | 结果 |
 |---|---|
-| `uv run pytest -q tests/path2_web tests/path2_apps tests/path2 tests/scripts` | 2121 通过、2 跳过、6 失败 |
+| `uv run pytest -q tests/path2_web tests/path2_apps tests/path2 tests/scripts` | 2123 通过、2 跳过、6 失败 |
 | 其中本票新加与改到的：`tests/path2_web/test_annotation_round_checks.py`、`test_annotation_ledger.py`、`test_annotation_plan_marks.py`、`test_annotation_revision.py` | 全过 |
 
 6 个失败都和本票无关，和票 04 记的是同一批：
