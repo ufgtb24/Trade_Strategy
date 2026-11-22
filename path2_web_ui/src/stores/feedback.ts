@@ -328,10 +328,17 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const c = sym && ann.state ? chartOf(ann.state, sym) : null
     return (c?.samples ?? []).filter(s => s.pattern === ann.currentPattern && s.judgment === 'pos').map(s => s.date)
   })
+  /** 这张图上当前 pattern 的切法记录:一条反馈收进来的 hit 认同一次形状时并上基准 node 上的切法(同后端判颜色)。 */
+  const chartCuts = computed(() => {
+    const sym = view.symbol
+    const c = sym && ann.state ? chartOf(ann.state, sym) : null
+    return (c?.annotated_cuts ?? []).filter(x => x.pattern === ann.currentPattern)
+  })
   view.setSelSources({
     feedbacks: () => chartFeedback.value.map(f => ({
       id: f.id, start: f.start, end: f.end, target: f.target, reference: f.reference ?? null })),
     posDays: () => chartPosDays.value,
+    cuts: () => chartCuts.value,
     feedbackOf: (id) => {
       const f = chartFeedback.value.find(x => x.id === id)
       return f ? { start: f.start, end: f.end, nodes: f.nodes ?? [],

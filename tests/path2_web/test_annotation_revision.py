@@ -314,6 +314,28 @@ def test_verdicts_decide_status_in_report_and_digest(env):
     assert "`unjudged`" in digest
 
 
+def test_report_and_digest_join_reference_cuts(env):
+    """报告和摘要的状态与页面同一份判法:认同一次形状时并上用户对基准 node 的切法记录。f-pc-1 存下的基准 event 在
+    D[10],改版前后那一族都在 D[12] 起、在 D[15] 买,和存下的不共用 K 线(不并上新旧两版都是基准 node 对不上);
+    用户对 bo 的切法记录把那段拨到 D[10]～D[12],并上后同一次形状认得出,D[15] 用户没评过 → 报告 ① 和摘要(按改之前
+    的买点)都数成还没评、「还没评的日子」里列出 D[15]。"""
+    _save(env,
+          _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
+          {"kind": "annotated_cut", "id": "c-pc-2", "base": None,
+           "value": {"id": "c-pc-2", "symbol": "AAA", "pattern": "p", "app_id": "bo_only",
+                     "app_ver": "0123456789abcdef", "node": "bo", "seen": [[D[10], D[10]]], "end": D[12],
+                     "ref": [D[10], D[10]]}})
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[12]: [D[15]]})}
+    _start(env)
+    report = _report(env)                                   # 改版前后买点一样:「无变化」的报告照样列还没评的日子
+    assert "**无变化**" in report
+    assert "现在 1 条反馈：朱红 0 条、还没评 1 条、基准 node 对不上 0 条、`unmatched` 0 条。" in report
+    assert D[15] in "\n".join(_fb_all_parts(report)["unjudged"])
+    digest = _section(_digest(env), "issue")
+    assert "还在买 0 处、还没评 1 处、基准 node 对不上 0 处。" in digest
+
+
 def _unjudged_shown(block_lines: list[str], pos: bool = False) -> dict:
     """「还没评的日子」一段里每条反馈列出的日子:{反馈编号: [(日期, 离范围几根)]}(从逐天那几行读回)。pos 为 False
     只读要出题的那几行,为 True 只读写明「这天是你的正样本」的那几行;列出过任一种日子的反馈都有键。"""
@@ -470,12 +492,13 @@ def test_pos_half_sentence_and_conflicts_only_where_they_apply(env):
 
 @pytest.mark.parametrize("case", REF["cases"], ids=[c["name"] for c in REF["cases"]])
 def test_unjudged_days_follow_the_judge_on_reference_examples(case):
-    """判法例子文件逐例:逐天材料的日子 = feedback_check 的 unjudged 与正样本日一组(判法扩到哪种反馈,这里就跟到哪种)。"""
+    """判法例子文件逐例:逐天材料的日子 = feedback_check 的 unjudged 与正样本日一组(判法扩到哪种反馈,这里就跟到哪种;
+    并上切法记录的那几例同样把切法记录交给判法)。"""
     res, win = _ref_run()
     buys = app_buys(res, win, REF["end_node"], reference=case["declared"])
     fb = {"id": "f-pc-1", **case["feedback"]}
-    want = match.feedback_check(fb, buys, case.get("verdict"), pos_days=case.get("pos_days"))[1]
-    days, on_pos = revision._unjudged_days(fb, buys, case.get("verdict"), case.get("pos_days"))
+    want = match.feedback_check(fb, buys, case.get("verdict"), pos_days=case.get("pos_days"), cuts=case.get("cuts"))[1]
+    days, on_pos = revision._unjudged_days(fb, buys, case.get("verdict"), case.get("pos_days"), case.get("cuts"))
     assert [d for d, _ in days] == want["unjudged"] and [d for d, _ in on_pos] == want[match.POS_SAMPLE]
 
 
