@@ -1,0 +1,131 @@
+/**
+ * 面板里一行一行写的草稿(原子反馈 spec 第 1 节「面板的一行」、第 5 节 lines):纯函数,不碰网络和界面;
+ * 反馈面板的状态在 stores/feedback.ts,存储格式见 annotate/model.ts 的 AnnLine。
+ *
+ * 一行 = 行首(挂的 node,AnnLineNode)+ 原话。本票的原话是每行一段纯文字(text,不含换行:换行就是另起一行);
+ * 原话里嵌原子由编辑器那张票接上。打开一条已存的新形状反馈时,每行记着它原来的样子(base):字没改过的行
+ * 照原样存回(原话里的原子、现象时段、共享标识 issue、挑来的 from 都不丢);字改过的行原话存成一段纯文字、
+ * 不再带共享标识(共享的一行改字时问「各处一起改 / 只改这一处」由整行挑选那张票接上,这里先等于只改这一处),
+ * 现象时段与 from 照带。行首挂的 node 每块原样带着(见到的段、版本等只在加进来时取,不按当前版重取)。
+ *
+ * 四条不变量照守:各行原话按顺序连起来(行与行之间一个换行)就是 note,一字不动;去掉行首后剩下的字仍是用户
+ * 写的那段话;整条至少一行有字才存得了(saveable)。只有末尾既没字、也没行首的空行不存(多按了一下 Shift+Enter)。
+ *
+ * - 起一行(toggleNode):点一个 node 按钮,当前行行首已有它就拿掉;没有时,当前行还没写字(去首尾空白后为空)
+ *   就加到这一行的行首,已写了字就在它下面另起一行、行首是它。返回新的各行与当前行;
+ * - 另起一行(splitLine):在光标处把一行拆成两行,行首留在前一行,后一行没有行首;
+ * - 并回上一行(mergeUp):没有行首的一行接到上一行末尾(在行首按 Backspace);有行首的不并(先拿掉行首);
+ * - 改字(setText):粘贴进来带换行的字按换行拆成几行,拆出来的行没有行首;
+ * - 旧形状(note + 点出的 node)打开时按换行拆成没有行首的行(fromNote,严格按 '\n' 拆,空行留着);
+ * - toStoredLines:各行 → 存进记录的 lines。
+ */
+import { copyAnnLine, lineText, type AnnLine, type AnnLineNode } from './model'
+
+/** 草稿里的一行:原话的字、行首挂的 node;base 是打开已存的新形状反馈时这一行原来的样子(新加的行没有)。 */
+export interface DraftLine {
+  text: string
+  nodes: AnnLineNode[]
+  base?: AnnLine
+}
+
+/** 一行空白的草稿行。 */
+export const blankLine = (): DraftLine => ({ text: '', nodes: [] })
+
+/** 旧形状的 note 按换行拆成没有行首的行(严格按 '\n',空行留着;往回连出的 note 与原来一字不差)。 */
+export function fromNote(note: string): DraftLine[] {
+  return note.split('\n').map(text => ({ text, nodes: [] }))
+}
+
+/** 已存的新形状 lines → 草稿行(行首拷一份,原来的样子记在 base)。 */
+export function fromStored(lines: readonly AnnLine[]): DraftLine[] {
+  return lines.map(l => ({ text: lineText(l), nodes: (copyAnnLine(l).nodes ?? []), base: copyAnnLine(l) }))
+}
+
+/** 各行连起来的字(行与行之间一个换行,不 trim):新形状存下的 note 就是它。 */
+export function draftText(lines: readonly DraftLine[]): string {
+  return lines.map(l => l.text).join('\n')
+}
+
+/** 有没有哪一行挂了行首(挂了就存成新形状)。 */
+export function hasHeads(lines: readonly DraftLine[]): boolean {
+  return lines.some(l => l.nodes.length > 0 || !!l.base?.stretch)
+}
+
+/** 整条至少一行有字(去首尾空白后非空)才存得了。 */
+export function saveable(lines: readonly DraftLine[]): boolean {
+  return lines.some(l => l.text.trim() !== '')
+}
+
+/** 各行行首挂的 node 名,按第一次出现的先后去重(同 model.linesNodes)。 */
+export function draftNodes(lines: readonly DraftLine[]): string[] {
+  const out: string[] = []
+  for (const l of lines) for (const b of l.nodes) if (!out.includes(b.node)) out.push(b.node)
+  return out
+}
+
+/**
+ * 点一个 node 按钮(规则见模块说明):返回新的各行与当前行(加到的或拿掉的那一行)。block 现取要加的那一块。
+ * cur 越界时按最后一行算。
+ */
+export function toggleNode(lines: readonly DraftLine[], cur: number, node: string,
+                           block: () => AnnLineNode): { lines: DraftLine[]; cur: number } {
+  const all = lines.length ? lines.map(l => ({ ...l, nodes: [...l.nodes] })) : [blankLine()]
+  const i = Math.min(Math.max(cur, 0), all.length - 1)
+  const line = all[i]
+  if (line.nodes.some(b => b.node === node)) {
+    line.nodes = line.nodes.filter(b => b.node !== node)
+    return { lines: all, cur: i }
+  }
+  if (line.text.trim() === '') {
+    line.nodes.push(block())
+    return { lines: all, cur: i }
+  }
+  all.splice(i + 1, 0, { text: '', nodes: [block()] })
+  return { lines: all, cur: i + 1 }
+}
+
+/** 在第 i 行第 at 个字处另起一行:行首和原来的样子留在前一行,后一行没有行首。返回新的各行。 */
+export function splitLine(lines: readonly DraftLine[], i: number, at: number): DraftLine[] {
+  const out = [...lines]
+  const line = out[i]
+  if (!line) return out
+  out.splice(i, 1, { ...line, text: line.text.slice(0, at) }, { text: line.text.slice(at), nodes: [] })
+  return out
+}
+
+/** 第 i 行(没有行首)接到上一行末尾;返回新的各行与接缝处的光标位置。第 0 行、有行首的行不并,返回 null。 */
+export function mergeUp(lines: readonly DraftLine[], i: number): { lines: DraftLine[]; caret: number } | null {
+  if (i <= 0 || i >= lines.length || lines[i].nodes.length || lines[i].base?.stretch) return null
+  const prev = lines[i - 1]
+  const out = [...lines]
+  out.splice(i - 1, 2, { ...prev, text: prev.text + lines[i].text })
+  return { lines: out, caret: prev.text.length }
+}
+
+/** 第 i 行的字改成 text;text 带换行时按换行拆成几行(拆出来的行没有行首)。返回新的各行。 */
+export function setText(lines: readonly DraftLine[], i: number, text: string): DraftLine[] {
+  const out = [...lines]
+  const line = out[i]
+  if (!line) return out
+  const [head, ...rest] = text.split(/\r?\n/)
+  out.splice(i, 1, { ...line, text: head }, ...rest.map(t => ({ text: t, nodes: [] })))
+  return out
+}
+
+/** 一行存进记录的样子(规则见模块说明)。 */
+function storedLine(l: DraftLine): AnnLine {
+  const same = !!l.base && lineText(l.base) === l.text
+  const out: AnnLine = { body: same ? l.base!.body : (l.text ? [l.text] : []) }
+  if (l.nodes.length) out.nodes = l.nodes
+  if (l.base?.stretch) out.stretch = l.base.stretch
+  if (same && l.base?.issue) out.issue = l.base.issue
+  if (l.base?.from) out.from = l.base.from
+  return copyAnnLine(out)
+}
+
+/** 各行 → 存进记录的 lines:末尾既没字、也没行首的空行不存;其余每行照 storedLine。 */
+export function toStoredLines(lines: readonly DraftLine[]): AnnLine[] {
+  let n = lines.length
+  while (n > 1 && !lines[n - 1].text && !hasHeads([lines[n - 1]])) n--
+  return lines.slice(0, n).map(storedLine)
+}

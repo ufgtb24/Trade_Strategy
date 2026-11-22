@@ -15,14 +15,15 @@
  *   照后端判法(path2_web/annotation/match.py 的 feedback_hits)写。都与后端逐例通过同一份例子文件
  *   tests/path2_web/fixtures/reference_examples.json;
  * - 保存条件(saveProblems):与后端对不带 answer 的反馈的校验一致(path2_web/annotation/store.py 模块说明
- *   「反馈」),不满足的不送:note 必须写(去掉首尾空白后判空,比后端略严:全是空格的理由不算写了);
- *   node 可点可不点(一个都不点 = 问题不在某一块上或说不清,由 note 说);新建的反馈(三种都是)必须带 reference
- *   (在买的 hit 里取不出基准 event 时存不了),改已有的 note、node、issue 时原样带着(原来没有的不补);
- * - 面板写出的反馈一律是不带 answer、不带 dag 的形状(draftToFeedback)。以前存下的带 answer(可能还带 dag)的
- *   记录照样读得出、打得开,经面板保存后就改写成这种形状;
- * - node 按钮(nodeChoices):范围里买的那些 hit 绑定的 node(hit 的 node_index 的键),加它们在
- *   拓扑里的子 node(由 TopoNode.parent_refs 认父,递归取),按拓扑顺序(即 band 的顺序),根 node 保留。
- *   只读拓扑,不认任何具体事件类型;
+ *   「反馈」),不满足的不送:note 必须写(去掉首尾空白后判空,比后端略严:全是空格的理由不算写了;带 lines 的
+ *   按「至少一行有字」判);node 可点可不点(一个都不点 = 问题不在某一块上或说不清,由 note 说);新建的反馈
+ *   (三种都是)必须带 reference(在买的 hit 里取不出基准 event 时存不了),改已有的 note、node、issue 时原样带着
+ *   (原来没有的不补);
+ * - 面板写出的反馈一律是不带 answer、不带 dag 的形状(draftToFeedback),两种写法:一行一行写、挂了行首的存成
+ *   新形状(lines,note 与 nodes 由它派生,不 trim、不带顶层 issue);没挂行首的照旧存一段 note + 点出的 node
+ *   (旧形状)。以前存下的带 answer(可能还带 dag)的记录照样读得出、打得开,经面板保存后就改写成不带它们的;
+ * - node 按钮(nodeChoices):拓扑里的全部 node(含否定边上的、不在任何 hit 里的),按拓扑顺序(即 band 的顺序);
+ *   记录里有、当前拓扑里已没有的排在最后。只读拓扑,不认任何具体事件类型;
  * - issue(几处反馈共享同一份内容:pattern、note、nodes;各处只有股票和日期范围不同):
  *   · 分组(issueGroups):组键 = 记录上的 issue 值,不带的用自己的编号(自成一个只有一处的 issue);只有用户自己
  *     挑的参与共享,盲看标记各自一组;
@@ -43,8 +44,8 @@ import { buyDaysOf } from '../render/fold'
 import { feedbackDaysLines } from '../render/feedbackStrip'
 import { TRAIN_END } from './directLinks'
 import {
-  copyReference, cutSpan, type AnnChart, type AnnCut, type AnnFeedback, type AnnSample, type FeedbackReference,
-  type FeedbackTarget,
+  copyAnnLine, copyReference, cutSpan, lineText, linesNodes, linesNote, type AnnChart, type AnnCut, type AnnFeedback,
+  type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget,
 } from './model'
 
 /** 反馈落成的那段日期(还没作答):股票、起止、从哪来;family 另带这一族的起点日期;基准 event 起止 reference
@@ -60,11 +61,13 @@ export interface FeedbackRange {
 }
 
 /** 面板里正在写的一条反馈:范围加理由、点出的 node(都可能还没填);issue 是这一处要带的
- *  issue 值(没有即不带,由 planIssueSave 定)。 */
+ *  issue 值(没有即不带,由 planIssueSave 定)。lines 是一行一行写的(新形状):带它时 note、nodes 由它派生,
+ *  issue 不看。 */
 export interface FeedbackDraft extends FeedbackRange {
   note?: string
   nodes?: string[]
   issue?: string | null
+  lines?: AnnLine[]
 }
 
 /** 后端状态接口给的一条去掉编号(stores/feedback.ts 按编号存):status 读不到行情时为 null。 */
@@ -228,28 +231,12 @@ export function buyDatesIn(hits: readonly HitDict[], events: readonly EventDict[
 }
 
 /**
- * node 按钮:hits(范围里买的那些)绑定的 node,加它们的子 node(递归;子 node 由
- * parent_refs 认父),按拓扑里 node 的先后。keep 是已经选上的 node(改一条已有反馈时):当前拓扑里已没有的
- * 也留着,排在最后,好让用户看得见、点得掉。拓扑为 null 时只有 keep。
+ * node 按钮:拓扑里的全部 node,按拓扑里的先后(含否定边上的、这一处没有事件的:说「这里该有一个它」也要点得到)。
+ * keep 是记录里已经用着的 node(行首挂着的、原来点出的):当前拓扑里已没有的也留着,排在最后,好让用户看得见、
+ * 拿得掉。拓扑为 null 时只有 keep。
  */
-export function nodeChoices(hits: readonly Pick<HitDict, 'node_index'>[], topology: Topology | null | undefined,
-                            keep: readonly string[] = []): string[] {
-  const nodes = topology?.nodes ?? []
-  const kids = new Map<string, string[]>()
-  for (const n of nodes) for (const [p] of n.parent_refs ?? []) {
-    if (p === n.node_id) continue
-    const list = kids.get(p)
-    if (list) list.push(n.node_id)
-    else kids.set(p, [n.node_id])
-  }
-  const picked = new Set<string>()
-  const walk = (id: string) => {
-    if (picked.has(id)) return
-    picked.add(id)
-    for (const k of kids.get(id) ?? []) walk(k)
-  }
-  for (const h of hits) for (const id of Object.keys(h.node_index ?? {})) walk(id)
-  const ordered = nodes.map(n => n.node_id).filter(id => picked.has(id))
+export function nodeChoices(topology: Topology | null | undefined, keep: readonly string[] = []): string[] {
+  const ordered = (topology?.nodes ?? []).map(n => n.node_id).filter((id, i, xs) => xs.indexOf(id) === i)
   const known = new Set(ordered)
   return [...ordered, ...keep.filter((id, i) => !known.has(id) && keep.indexOf(id) === i)]
 }
@@ -265,8 +252,8 @@ function referenceOk(r: FeedbackReference): boolean {
  *  (以前存下的反馈可能没有 reference,改的时候照样存得进);新建的、拖边改起止的按 editing 为假查(必须带)。 */
 export function saveProblems(d: FeedbackDraft, editing = false): FeedbackProblem[] {
   const out: FeedbackProblem[] = []
-  const picked = d.nodes ?? []
-  if (!(d.note ?? '').trim()) out.push('note')
+  const picked = d.lines ? linesNodes(d.lines) : d.nodes ?? []
+  if (d.lines ? !d.lines.some(l => lineText(l).trim()) : !(d.note ?? '').trim()) out.push('note')
   if (picked.some(s => typeof s !== 'string' || s === '') || new Set(picked).size !== picked.length) out.push('nodes')
   const datesOk = DATE_RE.test(d.start) && DATE_RE.test(d.end)
   if (!datesOk || d.start > d.end) out.push('range')
@@ -280,21 +267,30 @@ export function saveProblems(d: FeedbackDraft, editing = false): FeedbackProblem
 }
 
 /**
- * 面板里的草稿 → 要存的反馈(保存条件已满足时调用):不带 answer、不带 dag;理由去掉首尾空白(保存条件保证
- * 非空);nodes 点了才带;issue 有才带;family_start 只在 family 时带;reference 有才带;source 恒为 picked。
- * 记录的出处(编号、pattern、app、app 版本)由调用方给。
+ * 面板里的草稿 → 要存的反馈(保存条件已满足时调用):不带 answer、不带 dag;family_start 只在 family 时带;
+ * reference 有才带;source 恒为 picked。记录的出处(编号、pattern、app、app 版本)由调用方给。
+ * - 带 lines(新形状):lines 拷一份,note 与 nodes 由它派生(linesNote 不 trim,同后端比对;nodes 有才带),
+ *   不带顶层 issue(共享标识挂在行上);
+ * - 不带(旧形状):理由去掉首尾空白(保存条件保证非空);nodes 点了才带;issue 有才带。
  */
 export function draftToFeedback(d: FeedbackDraft, origin: { id: string; pattern: string; app_id: string; app_ver: string }): AnnFeedback {
   const fb: AnnFeedback = {
     id: origin.id, pattern: origin.pattern, app_id: origin.app_id, app_ver: origin.app_ver,
     start: d.start, end: d.end, target: d.target, source: 'picked',
   }
-  const note = (d.note ?? '').trim()
-  if (note) fb.note = note
-  if (d.nodes?.length) fb.nodes = [...d.nodes]
-  if (d.issue) fb.issue = d.issue
+  if (d.lines) {
+    fb.note = linesNote(d.lines)
+    const nodes = linesNodes(d.lines)
+    if (nodes.length) fb.nodes = nodes
+  } else {
+    const note = (d.note ?? '').trim()
+    if (note) fb.note = note
+    if (d.nodes?.length) fb.nodes = [...d.nodes]
+    if (d.issue) fb.issue = d.issue
+  }
   if (d.target === 'family' && d.family_start) fb.family_start = d.family_start
   if (d.reference) fb.reference = copyReference(d.reference)
+  if (d.lines) fb.lines = d.lines.map(copyAnnLine)
   return fb
 }
 
@@ -394,12 +390,12 @@ function idSeq(id: string): number {
 }
 
 /**
- * 面板里可挑的 issue:rows 是当前 pattern 的全部反馈(跨股票);只取用户自己挑的各组,
- * 去掉「只有 selfId 这一处自己」的那一组(没有别的处可共享)。最近用过的在前:按组内各处编号序号的最大值
- * 从大到小(待验证),同值按组键。
+ * 面板里可挑的 issue:rows 是当前 pattern 的全部反馈(跨股票);只取用户自己挑的、旧形状的各组(一行一行写的
+ * 新形状不带顶层 issue,共享挂在行上,不在这里挑),去掉「只有 selfId 这一处自己」的那一组(没有别的处可共享)。
+ * 最近用过的在前:按组内各处编号序号的最大值从大到小(待验证),同值按组键。
  */
 export function issueChoices(rows: readonly FeedbackRow[], selfId: string | null = null): IssueGroup[] {
-  const groups = issueGroups(rows.filter(r => r.feedback.source === 'picked'))
+  const groups = issueGroups(rows.filter(r => r.feedback.source === 'picked' && !r.feedback.lines))
     .filter(g => g.rows.some(r => r.feedback.id !== selfId))
   const recent = (g: IssueGroup) => Math.max(...g.rows.map(r => idSeq(r.feedback.id)))
   return groups.sort((a, b) => recent(b) - recent(a) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))

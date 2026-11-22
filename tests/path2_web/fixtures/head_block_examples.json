@@ -1,0 +1,1151 @@
+{
+ "about": [
+  "行首挂的 node 的块字段(见到的段 seen、对应的那段存下的基准 event 起止 ref、来源 seen_from)的带答案例子(原子反馈 spec 第 2 节「起一行」、第 5 节反馈 lines)。前端 path2_web_ui/src/annotate/lineHeads.ts(hitShapes 换成每个 hit 的四样,headBlock / eventGroups 取块)逐例通过;旧反馈一次性标准化的脚本取块时也要过同一份(后端经 path2_web/app_run.py 的 app_buys(nodes=True) 取每个 hit 的四样,同一份例子还原成假结果,见 tests/path2_web/test_head_block_examples.py)。答案手写在这里,测试从这里读,不另抄。",
+  "days:K 线下标 → 日期;analysis:单股预览序列化形状的事件与 hit(top 是各条流的全部事件,后端还原假结果用);end_node:买点 node;reference:基准 node。",
+  "hit_shapes:几个 hit 换成的四样(起点、买点日、基准 event 起止、各 node 的事件起止),前后端的适配层都要给出这个;B18 的 pk 那一项是几个 node 共用一条流的情形:事件的 node_id 记成 bo,绑在 hit 的键 pk 下,按键归 pk、不归 bo。",
+  "cases:一处(place:target、start、end、family_start)+ 存下的基准 event 起止 stored(没存为 null)+ node,expect 是块(不含 ver,ver 照传入的写);groups 给了时是这一处这个 node 的事件组个数;declared 给了 null 时按没声明基准 node 取。"
+ ],
+ "days": [
+  "2025-01-02",
+  "2025-01-03",
+  "2025-01-06",
+  "2025-01-07",
+  "2025-01-08",
+  "2025-01-09",
+  "2025-01-10",
+  "2025-01-13",
+  "2025-01-14",
+  "2025-01-15",
+  "2025-01-16",
+  "2025-01-17",
+  "2025-01-20",
+  "2025-01-21",
+  "2025-01-22",
+  "2025-01-23",
+  "2025-01-24",
+  "2025-01-27",
+  "2025-01-28",
+  "2025-01-29",
+  "2025-01-30",
+  "2025-01-31",
+  "2025-02-03",
+  "2025-02-04",
+  "2025-02-05",
+  "2025-02-06",
+  "2025-02-07",
+  "2025-02-10",
+  "2025-02-11",
+  "2025-02-12"
+ ],
+ "end_node": "plat.today",
+ "reference": "step",
+ "analysis": {
+  "events": [
+   {
+    "instance_id": "old_plat_0_3#0",
+    "node_id": "old_plat",
+    "start_idx": 0,
+    "end_idx": 3
+   },
+   {
+    "instance_id": "step_4_6#0",
+    "node_id": "step",
+    "start_idx": 4,
+    "end_idx": 6
+   },
+   {
+    "instance_id": "today_8_8#0",
+    "node_id": "today",
+    "start_idx": 8,
+    "end_idx": 8
+   },
+   {
+    "instance_id": "new_plat_7_7#0",
+    "node_id": "new_plat",
+    "start_idx": 7,
+    "end_idx": 7
+   },
+   {
+    "instance_id": "plat_0_8#0",
+    "node_id": "plat",
+    "start_idx": 0,
+    "end_idx": 8,
+    "child_refs": {
+     "old": [
+      "old_plat_0_3#0"
+     ],
+     "step": [
+      "step_4_6#0"
+     ],
+     "today": [
+      "today_8_8#0"
+     ],
+     "new": [
+      "new_plat_7_7#0"
+     ]
+    }
+   },
+   {
+    "instance_id": "today_9_9#0",
+    "node_id": "today",
+    "start_idx": 9,
+    "end_idx": 9
+   },
+   {
+    "instance_id": "new_plat_7_8#0",
+    "node_id": "new_plat",
+    "start_idx": 7,
+    "end_idx": 8
+   },
+   {
+    "instance_id": "plat_0_9#0",
+    "node_id": "plat",
+    "start_idx": 0,
+    "end_idx": 9,
+    "child_refs": {
+     "old": [
+      "old_plat_0_3#0"
+     ],
+     "step": [
+      "step_4_6#0"
+     ],
+     "today": [
+      "today_9_9#0"
+     ],
+     "new": [
+      "new_plat_7_8#0"
+     ]
+    }
+   },
+   {
+    "instance_id": "step_4_7#0",
+    "node_id": "step",
+    "start_idx": 4,
+    "end_idx": 7
+   },
+   {
+    "instance_id": "today_10_10#0",
+    "node_id": "today",
+    "start_idx": 10,
+    "end_idx": 10
+   },
+   {
+    "instance_id": "new_plat_8_9#0",
+    "node_id": "new_plat",
+    "start_idx": 8,
+    "end_idx": 9
+   },
+   {
+    "instance_id": "plat_0_10#0",
+    "node_id": "plat",
+    "start_idx": 0,
+    "end_idx": 10,
+    "child_refs": {
+     "old": [
+      "old_plat_0_3#0"
+     ],
+     "step": [
+      "step_4_7#0"
+     ],
+     "today": [
+      "today_10_10#0"
+     ],
+     "new": [
+      "new_plat_8_9#0"
+     ]
+    }
+   },
+   {
+    "instance_id": "bo_16_16#0",
+    "node_id": "bo",
+    "start_idx": 16,
+    "end_idx": 16
+   },
+   {
+    "instance_id": "old_plat_11_14#0",
+    "node_id": "old_plat",
+    "start_idx": 11,
+    "end_idx": 14
+   },
+   {
+    "instance_id": "step_15_16#0",
+    "node_id": "step",
+    "start_idx": 15,
+    "end_idx": 16
+   },
+   {
+    "instance_id": "today_18_18#0",
+    "node_id": "today",
+    "start_idx": 18,
+    "end_idx": 18
+   },
+   {
+    "instance_id": "new_plat_17_17#0",
+    "node_id": "new_plat",
+    "start_idx": 17,
+    "end_idx": 17
+   },
+   {
+    "instance_id": "plat_11_18#0",
+    "node_id": "plat",
+    "start_idx": 11,
+    "end_idx": 18,
+    "child_refs": {
+     "old": [
+      "old_plat_11_14#0"
+     ],
+     "step": [
+      "step_15_16#0"
+     ],
+     "today": [
+      "today_18_18#0"
+     ],
+     "new": [
+      "new_plat_17_17#0"
+     ]
+    }
+   },
+   {
+    "instance_id": "today_19_19#0",
+    "node_id": "today",
+    "start_idx": 19,
+    "end_idx": 19
+   },
+   {
+    "instance_id": "new_plat_17_18#0",
+    "node_id": "new_plat",
+    "start_idx": 17,
+    "end_idx": 18
+   },
+   {
+    "instance_id": "plat_11_19#0",
+    "node_id": "plat",
+    "start_idx": 11,
+    "end_idx": 19,
+    "child_refs": {
+     "old": [
+      "old_plat_11_14#0"
+     ],
+     "step": [
+      "step_15_16#0"
+     ],
+     "today": [
+      "today_19_19#0"
+     ],
+     "new": [
+      "new_plat_17_18#0"
+     ]
+    }
+   },
+   {
+    "instance_id": "old_plat_13_16#0",
+    "node_id": "old_plat",
+    "start_idx": 13,
+    "end_idx": 16
+   },
+   {
+    "instance_id": "step_17_17#0",
+    "node_id": "step",
+    "start_idx": 17,
+    "end_idx": 17
+   },
+   {
+    "instance_id": "new_plat_18_18#0",
+    "node_id": "new_plat",
+    "start_idx": 18,
+    "end_idx": 18
+   },
+   {
+    "instance_id": "plat_13_19#0",
+    "node_id": "plat",
+    "start_idx": 13,
+    "end_idx": 19,
+    "child_refs": {
+     "old": [
+      "old_plat_13_16#0"
+     ],
+     "step": [
+      "step_17_17#0"
+     ],
+     "today": [
+      "today_19_19#0"
+     ],
+     "new": [
+      "new_plat_18_18#0"
+     ]
+    }
+   }
+  ],
+  "hits": [
+   {
+    "hit_id": "A8",
+    "start_idx": 0,
+    "end_idx": 8,
+    "node_index": {
+     "plat": "plat_0_8#0"
+    },
+    "children": []
+   },
+   {
+    "hit_id": "A9",
+    "start_idx": 0,
+    "end_idx": 9,
+    "node_index": {
+     "plat": "plat_0_9#0"
+    },
+    "children": []
+   },
+   {
+    "hit_id": "A10",
+    "start_idx": 0,
+    "end_idx": 10,
+    "node_index": {
+     "plat": "plat_0_10#0"
+    },
+    "children": []
+   },
+   {
+    "hit_id": "B18",
+    "start_idx": 11,
+    "end_idx": 18,
+    "node_index": {
+     "plat": "plat_11_18#0",
+     "pk": "bo_16_16#0"
+    },
+    "children": []
+   },
+   {
+    "hit_id": "B19",
+    "start_idx": 11,
+    "end_idx": 19,
+    "node_index": {
+     "plat": "plat_11_19#0"
+    },
+    "children": []
+   },
+   {
+    "hit_id": "C19",
+    "start_idx": 13,
+    "end_idx": 19,
+    "node_index": {
+     "plat": "plat_13_19#0"
+    },
+    "children": []
+   }
+  ],
+  "top": [
+   "plat_0_8#0",
+   "plat_0_9#0",
+   "plat_0_10#0",
+   "bo_16_16#0",
+   "plat_11_18#0",
+   "plat_11_19#0",
+   "plat_13_19#0"
+  ]
+ },
+ "hit_shapes": {
+  "A10": {
+   "start": "2025-01-02",
+   "buys": [
+    "2025-01-16"
+   ],
+   "refs": [
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "nodes": {
+    "plat": [
+     [
+      "2025-01-02",
+      "2025-01-16"
+     ]
+    ],
+    "old_plat": [
+     [
+      "2025-01-02",
+      "2025-01-07"
+     ]
+    ],
+    "step": [
+     [
+      "2025-01-08",
+      "2025-01-13"
+     ]
+    ],
+    "new_plat": [
+     [
+      "2025-01-14",
+      "2025-01-15"
+     ]
+    ],
+    "today": [
+     [
+      "2025-01-16",
+      "2025-01-16"
+     ]
+    ]
+   }
+  },
+  "B18": {
+   "start": "2025-01-17",
+   "buys": [
+    "2025-01-28"
+   ],
+   "refs": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ]
+   ],
+   "nodes": {
+    "plat": [
+     [
+      "2025-01-17",
+      "2025-01-28"
+     ]
+    ],
+    "old_plat": [
+     [
+      "2025-01-17",
+      "2025-01-22"
+     ]
+    ],
+    "step": [
+     [
+      "2025-01-23",
+      "2025-01-24"
+     ]
+    ],
+    "new_plat": [
+     [
+      "2025-01-27",
+      "2025-01-27"
+     ]
+    ],
+    "today": [
+     [
+      "2025-01-28",
+      "2025-01-28"
+     ]
+    ],
+    "pk": [
+     [
+      "2025-01-24",
+      "2025-01-24"
+     ]
+    ]
+   }
+  }
+ },
+ "cases": [
+  {
+   "name": "整族 A 的阶跃:续上前后起点相同、终点不同,连成一组;ref 取存下的第一段",
+   "place": {
+    "target": "family",
+    "start": "2025-01-14",
+    "end": "2025-01-16",
+    "family_start": "2025-01-02"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "node": "step",
+   "expect": {
+    "node": "step",
+    "seen": [
+     [
+      "2025-01-08",
+      "2025-01-10"
+     ],
+     [
+      "2025-01-08",
+      "2025-01-13"
+     ]
+    ],
+    "ref": [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  },
+  {
+   "name": "整族 A 的新平台:各天终点不同(开口),相邻的共用 K 线,连成一组",
+   "place": {
+    "target": "family",
+    "start": "2025-01-14",
+    "end": "2025-01-16",
+    "family_start": "2025-01-02"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "node": "new_plat",
+   "expect": {
+    "node": "new_plat",
+    "seen": [
+     [
+      "2025-01-13",
+      "2025-01-13"
+     ],
+     [
+      "2025-01-13",
+      "2025-01-14"
+     ],
+     [
+      "2025-01-14",
+      "2025-01-15"
+     ]
+    ],
+    "ref": [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  },
+  {
+   "name": "整族 A 的当天:点事件各天各是一组,默认绑第一个买点日那一组",
+   "place": {
+    "target": "family",
+    "start": "2025-01-14",
+    "end": "2025-01-16",
+    "family_start": "2025-01-02"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "node": "today",
+   "expect": {
+    "node": "today",
+    "seen": [
+     [
+      "2025-01-14",
+      "2025-01-14"
+     ]
+    ],
+    "ref": [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 3
+  },
+  {
+   "name": "整族 A 的旧平台:三次 hit 同一段",
+   "place": {
+    "target": "family",
+    "start": "2025-01-14",
+    "end": "2025-01-16",
+    "family_start": "2025-01-02"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "node": "old_plat",
+   "expect": {
+    "node": "old_plat",
+    "seen": [
+     [
+      "2025-01-02",
+      "2025-01-07"
+     ]
+    ],
+    "ref": [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  },
+  {
+   "name": "整族 A 的复合事件 plat 本身:起点相同、终点不同",
+   "place": {
+    "target": "family",
+    "start": "2025-01-14",
+    "end": "2025-01-16",
+    "family_start": "2025-01-02"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "node": "plat",
+   "expect": {
+    "node": "plat",
+    "seen": [
+     [
+      "2025-01-02",
+      "2025-01-14"
+     ],
+     [
+      "2025-01-02",
+      "2025-01-15"
+     ],
+     [
+      "2025-01-02",
+      "2025-01-16"
+     ]
+    ],
+    "ref": [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  },
+  {
+   "name": "拓扑里有、这一处没有事件的 node:见到的段为空,不带 ref 与 seen_from",
+   "place": {
+    "target": "family",
+    "start": "2025-01-14",
+    "end": "2025-01-16",
+    "family_start": "2025-01-02"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "node": "neg",
+   "expect": {
+    "node": "neg",
+    "seen": []
+   },
+   "groups": 0
+  },
+  {
+   "name": "一段 A9~A10 的当天:只看买点日落在范围里的 hit,第一个买点日是 01-15",
+   "place": {
+    "target": "range",
+    "start": "2025-01-15",
+    "end": "2025-01-16"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "node": "today",
+   "expect": {
+    "node": "today",
+    "seen": [
+     [
+      "2025-01-15",
+      "2025-01-15"
+     ]
+    ],
+    "ref": [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2
+  },
+  {
+   "name": "一段 A9~A10 的新平台:A8 那一段不在这一处",
+   "place": {
+    "target": "range",
+    "start": "2025-01-15",
+    "end": "2025-01-16"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    [
+     "2025-01-08",
+     "2025-01-13"
+    ]
+   ],
+   "node": "new_plat",
+   "expect": {
+    "node": "new_plat",
+    "seen": [
+     [
+      "2025-01-13",
+      "2025-01-14"
+     ],
+     [
+      "2025-01-14",
+      "2025-01-15"
+     ]
+    ],
+    "ref": [
+     "2025-01-08",
+     "2025-01-10"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  },
+  {
+   "name": "同一天被两次形状买(B19、C19):阶跃两组互不相交,同一天买的按见到的段起止排,绑 B 那一组",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    [
+     "2025-01-27",
+     "2025-01-27"
+    ]
+   ],
+   "node": "step",
+   "expect": {
+    "node": "step",
+    "seen": [
+     [
+      "2025-01-23",
+      "2025-01-24"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2
+  },
+  {
+   "name": "同一天两次形状的旧平台共用 K 线,但不是同一次形状(阶跃不共用 K 线),各是一组",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    [
+     "2025-01-27",
+     "2025-01-27"
+    ]
+   ],
+   "node": "old_plat",
+   "expect": {
+    "node": "old_plat",
+    "seen": [
+     [
+      "2025-01-17",
+      "2025-01-22"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2
+  },
+  {
+   "name": "同一天两次形状的新平台共用 K 线,同上各是一组",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    [
+     "2025-01-27",
+     "2025-01-27"
+    ]
+   ],
+   "node": "new_plat",
+   "expect": {
+    "node": "new_plat",
+    "seen": [
+     [
+      "2025-01-27",
+      "2025-01-28"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2
+  },
+  {
+   "name": "同一天两次形状的当天是同一根,也各是一组;起止也一样时按 hit 的先后,先 B19(ref 是 B 的阶跃,不是 C 的 01-27)",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    [
+     "2025-01-27",
+     "2025-01-27"
+    ]
+   ],
+   "node": "today",
+   "expect": {
+    "node": "today",
+    "seen": [
+     [
+      "2025-01-29",
+      "2025-01-29"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2
+  },
+  {
+   "name": "没存基准 event 起止:不带 ref",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": null,
+   "node": "step",
+   "expect": {
+    "node": "step",
+    "seen": [
+     [
+      "2025-01-23",
+      "2025-01-24"
+     ]
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2
+  },
+  {
+   "name": "存下的基准 event 起止和这一组的 hit 不共用 K 线:不带 ref",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": [
+    [
+     "2025-01-08",
+     "2025-01-10"
+    ]
+   ],
+   "node": "step",
+   "expect": {
+    "node": "step",
+    "seen": [
+     [
+      "2025-01-23",
+      "2025-01-24"
+     ]
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2
+  },
+  {
+   "name": "没声明基准 node:认不出哪次形状,只按共用 K 线连,B、C 的旧平台并成一组",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": null,
+   "node": "old_plat",
+   "expect": {
+    "node": "old_plat",
+    "seen": [
+     [
+      "2025-01-17",
+      "2025-01-22"
+     ],
+     [
+      "2025-01-21",
+      "2025-01-24"
+     ]
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1,
+   "declared": null
+  },
+  {
+   "name": "没声明基准 node:阶跃两段不共用 K 线,仍是两组",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": null,
+   "node": "step",
+   "expect": {
+    "node": "step",
+    "seen": [
+     [
+      "2025-01-23",
+      "2025-01-24"
+     ]
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2,
+   "declared": null
+  },
+  {
+   "name": "几个 node 共用一条流:事件的 node_id 记成 bo、绑在 hit 的键 pk 下,归 pk",
+   "place": {
+    "target": "point",
+    "start": "2025-01-28",
+    "end": "2025-01-28"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ]
+   ],
+   "node": "pk",
+   "expect": {
+    "node": "pk",
+    "seen": [
+     [
+      "2025-01-24",
+      "2025-01-24"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  },
+  {
+   "name": "同上,不归 bo",
+   "place": {
+    "target": "point",
+    "start": "2025-01-28",
+    "end": "2025-01-28"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ]
+   ],
+   "node": "bo",
+   "expect": {
+    "node": "bo",
+    "seen": []
+   },
+   "groups": 0
+  },
+  {
+   "name": "一段 01-28~01-29 的阶跃:B 的组第一个买点日 01-28 早于 C 的 01-29",
+   "place": {
+    "target": "range",
+    "start": "2025-01-28",
+    "end": "2025-01-29"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    [
+     "2025-01-27",
+     "2025-01-27"
+    ]
+   ],
+   "node": "step",
+   "expect": {
+    "node": "step",
+    "seen": [
+     [
+      "2025-01-23",
+      "2025-01-24"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 2
+  },
+  {
+   "name": "一段 01-28~01-29 的当天:三组,绑 01-28 那一组",
+   "place": {
+    "target": "range",
+    "start": "2025-01-28",
+    "end": "2025-01-29"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    [
+     "2025-01-27",
+     "2025-01-27"
+    ]
+   ],
+   "node": "today",
+   "expect": {
+    "node": "today",
+    "seen": [
+     [
+      "2025-01-28",
+      "2025-01-28"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 3
+  },
+  {
+   "name": "整族 B:只取起点等于族起点的 hit,C19 不算",
+   "place": {
+    "target": "family",
+    "start": "2025-01-28",
+    "end": "2025-01-29",
+    "family_start": "2025-01-17"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ]
+   ],
+   "node": "old_plat",
+   "expect": {
+    "node": "old_plat",
+    "seen": [
+     [
+      "2025-01-17",
+      "2025-01-22"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  },
+  {
+   "name": "整族 B 的新平台:开口,连成一组",
+   "place": {
+    "target": "family",
+    "start": "2025-01-28",
+    "end": "2025-01-29",
+    "family_start": "2025-01-17"
+   },
+   "stored": [
+    [
+     "2025-01-23",
+     "2025-01-24"
+    ]
+   ],
+   "node": "new_plat",
+   "expect": {
+    "node": "new_plat",
+    "seen": [
+     [
+      "2025-01-27",
+      "2025-01-27"
+     ],
+     [
+      "2025-01-27",
+      "2025-01-28"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  }
+ ]
+}
