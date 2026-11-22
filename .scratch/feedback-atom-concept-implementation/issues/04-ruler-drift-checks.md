@@ -1,7 +1,8 @@
 # 让尺子量偏露出来，会话照定义认市场行为
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-04 @ worktree impl/04-ruler-drift-checks
 Blocked by: 02
 
 ## Purpose
