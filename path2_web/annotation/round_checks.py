@@ -760,7 +760,7 @@ def _note_line_needs(picked: Mapping) -> list[tuple[tuple, str]]:
         if len(rows) < 2:
             continue
         for k, text in rows:
-            why = f"{_fb_text(picked[ids[0]])}note 第 {k} 行「{revision._short(text.strip())}」"
+            why = f"反馈 {ids[0]}({_place(picked[ids[0]])})note 第 {k} 行「{revision._short(text.strip())}」"
             if len(ids) > 1:
                 why += f"(同一段 note 还有 {'、'.join(ids[1:])},写其中任一处的编号也算)"
             needs.append((tuple(f"line:{fid}/{k}" for fid in ids), why))
