@@ -76,8 +76,8 @@ pattern 的 DAG 图，同时是 node 的控制器：点节点切显隐，双击�
 _Avoid_: 不是 —— 分不出是 `off_pattern` 还是 `neg`。
 
 **feedback / 反馈**：
-= a note the user writes on the app's buy points within a date range, optionally pinned to nodes, while the whole chart is visible.
-用户在图上对 app 已经买了的地方挑刺：选一个买点、一族（hits 行里起点相同、并成一串的那些 hit）或拖一段日期，写一句 note 说这里买有什么不对（必写），可以再点出问题落在哪几个 node 上（可多选；一个都不点，表示不在某一个 node 上或说不清）。只从股票本身说问题：是 app 认得比定义松，还是定义里缺这一条，由会话对照用户的定义判断，用户不用分。只挑刺，不评 `pos`；漏检照旧放正样本。和盲看作答共用一种记录，来源记 `picked`；作答时看得见后续走势，所以不进任何比例，只给会话当线索、给每次改版当核对：反馈的那段日期里 app 还有买点，就显示朱红；同一次形状（按基准 node 认，并上用户对基准 node 的切法记录）上用户没标的日子还在买，按用户逐天说的定：`upheld`（还算）的朱红，还没下判断的浅黄、状态 `unjudged`（还没评），`cleared`（不算）的不计；都没有就是浅蓝、状态 `unmatched`（改好了）。没反馈的买点不是认可，只是还没评。一条 feedback 是一处（某只股票的一段日期）；几处 feedback 可以指向同一个 issue。
+= one or more lines the user writes on the app's buy points within a date range, each optionally headed by nodes, while the whole chart is visible.
+用户在图上对 app 已经买了的地方挑刺：选一个买点、一族（hits 行里起点相同、并成一串的那些 hit）或拖一段日期，写一行或几行原话，说这里买有什么不对（至少一行）；每行前面是行首，说这一行讲的是哪个 node、哪几天（都不挂表示说不清）；旧反馈是一段 note 加点出的 node。只从股票本身说问题：是 app 认得比定义松，还是定义里缺这一条，由会话对照用户的定义判断，用户不用分。只挑刺，不评 `pos`；漏检照旧放正样本。和盲看作答共用一种记录，来源记 `picked`；作答时看得见后续走势，所以不进任何比例，只给会话当线索、给每次改版当核对：反馈的那段日期里 app 还有买点，就显示朱红；同一次形状（按基准 node 认，并上用户对基准 node 的切法记录）上用户没标的日子还在买，按用户逐天说的定：`upheld`（还算）的朱红，还没下判断的浅黄、状态 `unjudged`（还没评），`cleared`（不算）的不计；都没有就是浅蓝、状态 `unmatched`（改好了）。没反馈的买点不是认可，只是还没评。一条 feedback 是一处（某只股票的一段日期）；几处 feedback 可以指向同一个 issue。
 _Avoid_: review —— 已是复核的名字；pos 反馈 —— 反馈没有 `pos`，该买的日子放正样本；neg 反馈、off_pattern 反馈 —— 反馈不分这两种，它们是盲看作答的取值。
 
 **基准 event 起止 / 基准 event 的起止**：

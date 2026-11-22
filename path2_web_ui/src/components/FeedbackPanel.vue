@@ -38,8 +38,9 @@
       <span class="ann-k" :title="NODES_TITLE">nodes</span>
       <div class="ann-row" data-testid="feedback-nodes">
         <button v-for="n in fb.panelNodes" :key="n" type="button"
-                :class="['ann-btn', 'fb-node', { on: picked.includes(n), gone: !known.has(n) }]"
+                :class="['ann-btn', 'fb-node', { on: fb.panelCurNodes.includes(n), gone: !known.has(n) }]"
                 data-testid="feedback-node" :data-node="n" :title="nodeTitle(n)"
+                :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
                 @mousedown.prevent @click="toggleNode(n)"
                 @mouseenter="emit('hover-node', n)" @mouseleave="emit('hover-node', null)">
           <span>{{ n }}</span><span v-if="featureOf(n)" class="ann-biz fb-feat">{{ featureOf(n) }}</span>
@@ -47,10 +48,28 @@
         <span v-if="!fb.panelNodes.length" class="ann-nil">none</span>
       </div>
 
-      <span class="ann-k" :title="NOTE_TITLE">note</span>
-      <textarea ref="noteEl" class="ann-area fb-note" data-testid="feedback-note" rows="1" :value="p.note ?? ''"
-                placeholder="required"
-                @input="fb.setNote(($event.target as HTMLTextAreaElement).value)" />
+      <template v-if="p.legacy.length">
+        <span class="ann-k" :title="LEGACY_TITLE">old nodes</span>
+        <div class="ann-row" data-testid="feedback-legacy">
+          <button v-for="n in p.legacy" :key="n" type="button"
+                  :class="['ann-btn', { on: fb.panelCurNodes.includes(n) }]" data-testid="feedback-legacy-node" :data-node="n"
+                  :title="LEGACY_HINT" :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
+                  @mousedown.prevent @click="toggleNode(n, true)">{{ n }}</button>
+        </div>
+      </template>
+
+      <span class="ann-k" :title="LINES_TITLE">lines</span>
+      <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="lineOps" tid="feedback" placeholder="required"
+                   :max-line-h="NOTE_MAX_H" />
+    </div>
+    <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="UNPLACED_HINT">
+      <span class="ann-k">dropped</span>
+      <span v-for="n in fb.panelUnplaced" :key="n" class="ann-sym fb-chip" :data-node="n">{{ n }}</span>
+    </div>
+    <div v-if="fb.panelLeaves" class="fb-line" data-testid="feedback-leaves" :title="LEAVES_HINT">
+      <span class="ann-sym">issue</span>
+      <span class="ann-sym">leaving</span>
+      <span class="ann-sym" data-testid="feedback-leaves-count">others {{ fb.panelLeaves }}</span>
     </div>
     <div v-if="shownProblems.length || shownChoice" class="fb-line" data-testid="feedback-problems">
       <span class="ann-k" title="missing before it can be saved">need</span>
@@ -74,7 +93,7 @@
     </div>
     <div v-else class="ann-hdr fb-foot">
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="feedback-save" title="save (Enter); Shift+Enter breaks a line in note; Esc closes without saving"
+      <button type="button" class="ann-btn" data-testid="feedback-save" title="save (Enter); Shift+Enter starts a new line; Esc closes without saving"
               @mousedown.prevent @click="trySave(null)">save</button>
     </div>
   </div>
@@ -96,28 +115,35 @@
  *   有的内容面板里都有了,所以面板开着时副图不弹悬停提示(KlineChart.vue);
  * - 范围里有当前 pattern 的正样本时多一行 pos sample inside(不拦);
  * - 一打开就是完整的面板,没有「先选答案」这一步。键值几行从上到下:
- *   · issues:当前 pattern 已有的 issue(几处反馈共享的同一份内容:note 与点出的 node;跨股票),最近用过的在前,
- *     多了在框里滚动(约五条,待验证);每条写点出的 node、note(用户写的,浅灰底,最多两行)与处数 places n。
- *     点一条 = 这一处和它共享:note、node 填成它的,那条加黑边;再点一次不再共享(内容留着)。没有可挑的就不出这一行;
- *   · nodes:node 按钮,可多选,可以一个都不点,意思是「问题落在这一块上」(按钮文字同 band 表头:node 名等宽 +
- *     对到它的用户特征名浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、
- *     当前 app 已没有的排最后、虚线框);没有可点的写灰字 none;
- *   · note:必填(占位字 required);多行文本区,宽度固定,长文字自动换行、随内容长高,到上限
- *     (./feedbackPanel.ts 的 NOTE_MAX_H)后在框里滚动;
+ *   · issues:当前 pattern 已有的旧形状 issue(几处反馈共享的同一份内容:note 与点出的 node;跨股票),最近用过的
+ *     在前,多了在框里滚动(约五条,待验证);每条写点出的 node、note(用户写的,浅灰底,最多两行)与处数 places n。
+ *     点一条 = 这一处和它共享:各行的字、原来点出的 node 填成它的,那条加黑边;再点一次不再共享(内容留着)。
+ *     没有可挑的、草稿要存成新形状(挂了行首)时不出这一行;
+ *   · nodes:node 按钮,拓扑里的全部 node、按 band 的顺序(按钮文字同 band 表头:node 名等宽 + 对到它的用户特征名
+ *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
+ *     虚线框)。点一个 = 挂到当前行的行首(当前行已写了字就在下面另起一行),按钮加黑边表示当前行挂着它,
+ *     再点一下拿掉;这只股票的 app 还没跑出结果时点不了(块里的日期从它取)。没有可点的写灰字 none;
+ *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂:
+ *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(写了字也挂在这一行,不另起),再点拿掉;
+ *     只改字时存回仍是旧形状、它们照旧;挂了行首要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
+ *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 issue leaving(存了就离开它,别处不动);
+ *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
+ *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行;
  * - 以前存下的带 answer(可能还带 dag)的记录照样打得开:只预填它的 note 与 nodes,answer 与 dag 不显示;
  *   没写 note 的要先补一句才能存;
- * - 连着的 issue 还有别的处、这里又改了 note / node 时,页脚的 save 换成 `shared by n places`(n 含这一处)
+ * - 存成旧形状、连着的 issue 还有别的处、这里又改了字时,页脚的 save 换成 `shared by n places`(n 含这一处)
  *   与 all / only this 两个按钮:all 各处一起改,only this 只存这一处、另立成新 issue。这时 Enter 不存,
  *   need 一行提示 all | only this;内容没变、或那个 issue 只有这一处时照常 save,不问;
  * - 不抢焦点:打开时不 focus 任何东西,按钮按下不夺焦点(@mousedown.prevent);同一天几个 hit 时 ←/→ 还要用来挑。
- *   点任一 node 按钮(点上或点掉)后把光标放进 note(接着多选不受妨碍);挑 issue 不动焦点(挑完按 Enter 就能存);
- * - 按键:开着时在 window 捕获阶段截下 Enter(保存;焦点在面板按钮上、在 note 里也是保存)与 Esc,截下后不再往下传;
- *   Shift+Enter 不截(在 note 里换行);输入法组字中不截(判定见 ./feedbackPanel.ts 的 panelKeyAction)。
+ *   点任一 node 按钮(挂上或拿掉)后把光标放进那一行的原话里(接着点别的 node 不受妨碍);挑 issue 不动焦点
+ *   (挑完按 Enter 就能存);
+ * - 按键:开着时在 window 捕获阶段截下 Enter(保存;焦点在面板按钮上、在原话里也是保存)与 Esc,截下后不再往下传;
+ *   Shift+Enter 不截(在原话里另起一行,LinesEditor 接);输入法组字中不截(判定见 ./feedbackPanel.ts 的 panelKeyAction)。
  *   Esc 逐层退:面板上叠着提示列表、「等你在图上拖一段」时先退它们(先后固定,登记在 stores/feedback.ts 的
  *   holdEsc),都退完了才关面板(不存、不清选中、不熄工具);
- * - 焦点在面板里(note、按钮)时,按键只作用于面板里的东西:面板里的元素先接到(自己有按键处理的照常处理),冒泡到
+ * - 焦点在面板里(原话、按钮)时,按键只作用于面板里的东西:面板里的元素先接到(自己有按键处理的照常处理),冒泡到
  *   面板根上就不再往页面的全局快捷键传(Delete 不删框和反馈、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮
- *   工具、←/→ 不走动……),只放修饰键本身;空格在不打字的地方(按钮)不做浏览器默认的「点一下」。在 note 里
+ *   工具、←/→ 不走动……),只放修饰键本身;空格在不打字的地方(按钮)不做浏览器默认的「点一下」。在原话里
  *   Delete 照样删字、空格照样打空格(./feedbackPanel.ts 的 keepsKeyInPanel、typesText);
  * - 点面板外就关(不存),拖动不关:面板外按下鼠标、在按下处 DRAG_PX 以内松开(同图表判点击的口径,
  *   annotate/boxGeometry.ts)才关,松开那一刻关,图上的手势在按下时看到的还是面板开着、竖带画着面板的范围
@@ -142,9 +168,10 @@ import { feedbackStatusTip, tagHint, type FeedbackProblem, type IssueChoice } fr
 import { isDrag } from '../annotate/boxGeometry'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
-  clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, noteHeight, panelKeyAction, placePanel, typesText,
+  clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
+import LinesEditor, { type LinesOps } from './LinesEditor.vue'
 
 const props = defineProps<{
   /** node 对到的用户特征名(同 band 表头里写的);没有为 null */
@@ -162,10 +189,16 @@ const ann = useAnnotationStore()
 const view = useViewStore()
 const appLink = useAppLinkStore()
 
-const NODES_TITLE = "where the problem sits: nodes the app's buys here are bound to, and their child nodes; "
-  + 'pick any number, or none if it is not on any one node or you cannot tell'
-const NOTE_TITLE = 'what is wrong with buying here, in your own words; required'
-const NOTE_MAX_CSS = `${NOTE_MAX_H}px`
+const NODES_TITLE = "every node of the app, in band order: click one to put it on the current line's head "
+  + '(on a new line below if the current one already has text), click again to take it off; '
+  + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell'
+const LINES_TITLE = 'what is wrong with buying here, in your own words, one line per point; at least one line needs text. '
+  + 'Enter saves; Shift+Enter starts a new line'
+const LEGACY_TITLE = 'nodes this feedback pointed at before it had lines; they are not put on any line for you'
+const LEGACY_HINT = 'put this node on the head of the line the cursor is in (even if the line has text); click again to take it off'
+const UNPLACED_HINT = 'these old nodes are on no line; saving with line heads drops them. Put them on a line to keep them'
+const LEAVES_HINT = 'this place shares an issue with other places; saved with line heads it leaves that issue '
+  + '(like only this): the other places keep theirs'
 const ISSUES_TITLE = 'issues already written under this pattern, across symbols, latest first; '
   + 'pick one to share it here: its nodes and note fill in'
 const ISSUE_HINT = 'share this issue here; click again to stop sharing'
@@ -176,11 +209,11 @@ const TARGET_HINT: Record<FeedbackTarget, string> = {
   range: 'a range dragged on the chart',
 }
 const PROBLEM_TEXT: Record<FeedbackProblem, string> = {
-  note: 'note', nodes: 'nodes',
+  note: 'text', nodes: 'nodes',
   range: 'range', after_train_end: 'range', point: 'range', family_start: 'family_start', reference: 'reference',
 }
 const PROBLEM_HINT: Record<FeedbackProblem, string> = {
-  note: 'write a note first',
+  note: 'write something on at least one line first',
   nodes: 'nodes must be distinct',
   range: 'start must not be after end',
   after_train_end: 'end must not be after the end of the training range',
@@ -208,7 +241,6 @@ const status = computed(() => (p.value?.editingId ? fb.statusById[p.value.editin
 const statusTip = computed(() => feedbackStatusTip(status.value))
 /** 会话原因标签:接口给了就挂(挂不挂后端已判过) */
 const tag = computed(() => status.value?.tag ?? null)
-const picked = computed(() => p.value?.nodes ?? [])
 const spanText = computed(() => (p.value ? (p.value.start === p.value.end ? p.value.start
                                                                           : `${p.value.start} – ${p.value.end}`) : ''))
 /** 当前拓扑里有的 node(记录里留着、当前 app 已没有的 node 按钮另标) */
@@ -235,10 +267,17 @@ const reason = computed<Reason | null>(() => {
   return failed.value && !fb.problems.length ? 'not saved' : null
 })
 
-/** 点一个 node 按钮(点上或点掉),随后把光标放进 note:按钮按下不夺焦点,光标在 note 里不妨碍接着多选。 */
-function toggleNode(n: string) {
-  fb.toggleNode(n)
-  noteEl.value?.focus()
+/** 点一个 node 按钮(挂到行首或拿掉),随后把光标放进挂到的那一行的原话里:按钮按下不夺焦点,
+ *  光标在原话里不妨碍接着点别的 node。 */
+function toggleNode(n: string, onLine = false) {
+  const i = fb.toggleNode(n, onLine)
+  if (i >= 0) void editor.value?.focusLine(i)
+}
+const lineOps: LinesOps = {
+  focus: i => fb.focusLine(i),
+  setText: (i, text) => fb.setLineText(i, text),
+  split: (i, at) => fb.splitLine(i, at),
+  mergeUp: i => fb.mergeUp(i),
 }
 
 /** 保存;choice 是点 all / only this 时给的。只差没选 all / only this 时不算「没存成」(need 一行已经说了)。 */
@@ -251,7 +290,7 @@ function trySave(choice: IssueChoice | null = null) {
 
 // ── 位置:默认靠在竖带旁、贴住显示栏上沿;拖过就停在拖到的地方 ──
 const root = ref<HTMLElement | null>(null)
-const noteEl = ref<HTMLTextAreaElement | null>(null)
+const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 const viewport = (): Size => ({ w: window.innerWidth, h: window.innerHeight })
 const anchorOr = (): PanelAnchor => props.anchor ?? { band: null, bottom: window.innerHeight, left: 0, right: window.innerWidth }
 function size(): Size {
@@ -285,15 +324,8 @@ function endDrag() {
   window.removeEventListener('mousemove', onDragMove)
   window.removeEventListener('mouseup', endDrag)
 }
-/** note 文本区随内容长高(到上限为止,再多在框里滚动);量不出内容高(还没排版)时不动 */
-function growNote() {
-  const el = noteEl.value
-  if (!el) return
-  el.style.height = 'auto'
-  if (el.scrollHeight > 0) el.style.height = `${noteHeight(el.scrollHeight, el.offsetHeight - el.clientHeight)}px`
-}
-/** 面板里的东西变了:note 先长到位,再重新定位(默认位置是底边贴住显示栏,变高就往上长) */
-function fit() { growNote(); place() }
+/** 面板里的东西变了:各行原话先长到位,再重新定位(默认位置是底边贴住显示栏,变高就往上长) */
+function fit() { editor.value?.growAll(); place() }
 
 // ── 点面板外就关(点一下才关,拖动不关):每次打开后隔一轮才挂上 ──
 let armTimer: ReturnType<typeof setTimeout> | null = null
@@ -371,9 +403,10 @@ watch(() => fb.opens, () => {
 // 竖带、显示栏挪了(按键走动带出的平移、改尺寸):没拖过的面板跟着回到默认位置
 watch(() => props.anchor, () => place(), { deep: true })
 // 草稿改过了:上一次「试过保存没存成」的兜底提示(not saved)不再作数,等下一次保存再说
-watch(() => [p.value?.note, p.value?.nodes, p.value?.link], () => { failed.value = false })
-// node 按钮、issues 的条数变了,或 note 换行长高了,面板变高:重新定位
-watch(() => [fb.panelNodes.length, p.value?.note, fb.panelIssues.length, fb.panelNeedsChoice],
+watch(() => [p.value?.lines, p.value?.legacy, p.value?.link], () => { failed.value = false })
+// node 按钮、issues 的条数变了,行数、行首、原话变了(换行长高),面板变高:重新定位
+watch(() => [fb.panelNodes.length, p.value?.lines, fb.panelIssues.length, fb.panelNeedsChoice,
+             fb.panelUnplaced.length, fb.panelLeaves],
       () => { void nextTick(fit) })
 
 // 面板的尺寸不管因为什么变了(变宽、变高、字体加载),都重新定位:默认位置要按真实宽高贴住竖带与显示栏。
@@ -410,7 +443,7 @@ onBeforeUnmount(() => {
 }
 .fb-drag { cursor: move; }
 .fb-drag button { cursor: pointer; }
-.fb-kv { grid-template-columns: 64px 1fr; }
+.fb-kv { grid-template-columns: 72px 1fr; }
 .fb-line { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 .fb-foot { margin: 6px 0 0; }
 .fb-tag { padding: 0 4px; border: 1.5px solid v-bind(UNMAPPED_EDGE); border-radius: 3px; background: #fff; cursor: help; }
@@ -429,10 +462,5 @@ onBeforeUnmount(() => {
   min-width: 0; white-space: pre-wrap;
 }
 .fb-places { white-space: nowrap; }
-/* note:宽度占满这一格(不随文字变宽),高度由脚本随内容调,到上限后滚动 */
-.fb-note {
-  display: block; box-sizing: border-box; width: 100%; resize: none; overflow-y: auto;
-  min-height: 0; max-height: v-bind(NOTE_MAX_CSS); white-space: pre-wrap; overflow-wrap: anywhere;
-}
 .fb-feat { font-family: system-ui, sans-serif; font-weight: 400; }
 </style>

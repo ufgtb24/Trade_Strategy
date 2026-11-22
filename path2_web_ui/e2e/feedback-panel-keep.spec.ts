@@ -33,9 +33,13 @@ async function putFixture(b: Backend) {
   }
 }
 
+/** 面板的草稿;另给 note(各行连起来的字)与 nodes(各行行首挂的 node):这份测试只看草稿在不在、变没变 */
 const fbPanel = (page: Page) => page.evaluate(() => {
   const p = (window as any).__e2e.fb().panel
-  return p ? JSON.parse(JSON.stringify(p)) : null
+  if (!p) return null
+  const o = JSON.parse(JSON.stringify(p))
+  return { ...o, note: o.lines.map((l: any) => l.text).join('\n'),
+           nodes: o.lines.flatMap((l: any) => l.nodes.map((b: any) => b.node)) }
 })
 const viewOf = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.view[key], k)
 const toolOf = (page: Page) => page.evaluate(() => (window as any).__e2e.ann().tool)

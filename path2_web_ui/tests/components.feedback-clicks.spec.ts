@@ -138,7 +138,7 @@ describe('compare 下的点击只选中、不开面板;选中之后对它打开�
     expect(fb.opens).toBe(n)
     expect(fb.selTarget).toEqual({ symbol: 'AAA', start: DATES[5], end: DATES[5], target: 'point' })
     expect(fb.openSelected()).toBe(true)
-    expect(fb.panel).toEqual({ symbol: 'AAA', start: DATES[5], end: DATES[5], target: 'point', note: '', nodes: [] })
+    expect(fb.panel).toEqual({ symbol: 'AAA', start: DATES[5], end: DATES[5], target: 'point', lines: [{ text: '', nodes: [] }], cur: 0, legacy: [] })
   })
 
   it('点格:那一列有 ▼ 时同点 ▼(那天);没有 ▼ 时选中格上那次 hit,作答落在它的买点日', async () => {
@@ -198,13 +198,13 @@ describe('compare 下的点击只选中、不开面板;选中之后对它打开�
     expect(fb.panel).toBeNull()
     expect(fb.selTarget).toEqual({ id: 'f-pc-1' })
     expect(fb.openSelected()).toBe(true)
-    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', start: DATES[5], note: 'late' })
+    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', start: DATES[5], lines: [{ text: 'late', nodes: [] }] })
     expect('answer' in fb.panel!).toBe(false)             // 以前存下的 answer 不进面板
     fb.close()
     compareClick(click('brackets', buyRec(5)), view, fb)
     expect(fb.panel).toBeNull()
     expect(fb.openSelected()).toBe(true)
-    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', note: 'late' })
+    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', lines: [{ text: 'late', nodes: [] }] })
   })
 
   it('面板开着时点另一个 ▼:点击不换面板(关面板由面板自己的「点外面就关」做),选中换过去', async () => {
@@ -234,7 +234,7 @@ describe('双击 = 点一下选中、再按 Enter:对双击的那一个打开面
   it('双击 ▼ 打开那天的 point;双击琥珀格同;双击族打开 family', async () => {
     const { view, fb } = await setup()
     expect(compareDblClick(click('brackets', buyRec(5)), view, fb)).toBe(true)
-    expect(fb.panel).toEqual({ symbol: 'AAA', start: DATES[5], end: DATES[5], target: 'point', note: '', nodes: [] })
+    expect(fb.panel).toEqual({ symbol: 'AAA', start: DATES[5], end: DATES[5], target: 'point', lines: [{ text: '', nodes: [] }], cur: 0, legacy: [] })
     fb.close()
     expect(compareDblClick(click('brackets', cellRec(8)), view, fb)).toBe(true)
     expect(fb.panel).toMatchObject({ start: DATES[7], end: DATES[7], target: 'point' })
@@ -248,7 +248,7 @@ describe('双击 = 点一下选中、再按 Enter:对双击的那一个打开面
                   target: 'point', source: 'picked', note: 'late' }
     const { view, fb } = await setup(annRead({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [rec as any] }] }))
     expect(compareDblClick(click(FEEDBACK_SERIES, { value: [5, 5, 0], feedback_id: 'f-pc-1' }), view, fb)).toBe(true)
-    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', start: DATES[5], note: 'late' })
+    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', start: DATES[5], lines: [{ text: 'late', nodes: [] }] })
   })
 
   it('只接 ▼ / 格 / 族 / 反馈记号:先选中一个 ▼,再双击 event 记号、K 线、反馈带上没有编号的地方都不开', async () => {
@@ -285,11 +285,11 @@ describe('双击 = 点一下选中、再按 Enter:对双击的那一个打开面
   it('面板开着时双击另一个 ▼:关旧开新(不存),面板换成那一天的', async () => {
     const { view, fb } = await setup()
     compareDblClick(click('brackets', buyRec(5)), view, fb)
-    fb.setNote('draft')
+    fb.setLineText(0, 'draft')
     const n = fb.opens
     expect(compareDblClick(click('brackets', buyRec(4)), view, fb)).toBe(true)
     expect(fb.opens).toBe(n + 1)
-    expect(fb.panel).toEqual({ symbol: 'AAA', start: DATES[4], end: DATES[4], target: 'point', note: '', nodes: [] })
+    expect(fb.panel).toEqual({ symbol: 'AAA', start: DATES[4], end: DATES[4], target: 'point', lines: [{ text: '', nodes: [] }], cur: 0, legacy: [] })
   })
 
   it('不在 compare 时不接', () => {

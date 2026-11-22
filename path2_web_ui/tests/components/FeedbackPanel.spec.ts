@@ -12,6 +12,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead, AnnState } from '../../src/annotate/model'
+import { draftText } from '../../src/annotate/draftLines'
 import type { EventDict, HitDict } from '../../src/types'
 
 const fake = vi.hoisted(() => ({
@@ -125,6 +126,12 @@ async function mountPanel(anchor: PanelAnchor | null = null) {
   return w
 }
 const has = (tid: string) => w!.find(`[data-testid="${tid}"]`).exists()
+/** 面板里各行连起来的字、第 i 行行首挂的 node */
+const noteOf = (fb: ReturnType<typeof useFeedbackStore>) => (fb.panel ? draftText(fb.panel.lines) : undefined)
+const heads = (fb: ReturnType<typeof useFeedbackStore>, i = 0) => fb.panel?.lines[i]?.nodes.map(b => b.node)
+/** 挂上 step 时块里存的样子:这段里在买的 h4、h6 都只有阶跃 S2(01-06),对应存下的那一段 */
+const STEP_BLOCK = { node: 'step', seen: [['2025-01-06', '2025-01-06']], ver: 'v1', ref: ['2025-01-06', '2025-01-06'],
+                     seen_from: 'hit' }
 const key = (k: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) =>
   target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }))
 const press = (target: Element, type = 'mousedown', x = 0, y = 0) =>
@@ -155,7 +162,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.get('[data-testid="feedback-span"]').text()).toBe('2025-01-08 – 2025-01-10')
     expect(w!.get('[data-testid="feedback-target"]').text()).toBe('range')
     expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', 'save'])
-    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'note'])       // 没有可挑的 issue:不出 issues 行
+    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'lines'])      // 没有可挑的 issue:不出 issues 行
     for (const t of ['feedback-note', 'feedback-nodes', 'feedback-save']) expect(has(t)).toBe(true)
     for (const t of ['feedback-answer-neg', 'feedback-answer-off_pattern', 'feedback-dag', 'feedback-issues',
                      'feedback-delete', 'feedback-pos-inside', 'feedback-blocked',
@@ -172,18 +179,20 @@ describe('FeedbackPanel · 样子', () => {
     expect(md.defaultPrevented).toBe(true)
   })
 
-  it('固定文字的悬停:nodes 说点它是什么意思,note 说必填', async () => {
+  it('固定文字的悬停:nodes 说点它是什么意思,lines 说一行一行写、至少一行有字', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
     const keys = w!.findAll('.fb-kv > .ann-k')
-    expect(keys[0].attributes('title')).toBe("where the problem sits: nodes the app's buys here are bound to, and their "
-      + 'child nodes; pick any number, or none if it is not on any one node or you cannot tell')
-    expect(keys[1].attributes('title')).toBe('what is wrong with buying here, in your own words; required')
+    expect(keys[0].attributes('title')).toBe("every node of the app, in band order: click one to put it on the current "
+      + "line's head (on a new line below if the current one already has text), click again to take it off; "
+      + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell')
+    expect(keys[1].attributes('title')).toBe('what is wrong with buying here, in your own words, one line per point; '
+      + 'at least one line needs text. Enter saves; Shift+Enter starts a new line')
     expect(w!.get('[data-testid="feedback-note"]').attributes('placeholder')).toBe('required')
   })
 
-  it('node 按钮:范围里买的 hit 绑定的 node 及子 node,文字 = node 名 + 特征名,悬停写 mapping 原话;可多选;点上或点掉后光标进 note', async () => {
+  it('node 按钮:拓扑里的全部 node,文字 = node 名 + 特征名,悬停写 mapping 原话;点上挂到当前行行首、块写这一处 app 切的起止,一行可挂几个;点上或点掉后光标进那一行', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
@@ -196,14 +205,19 @@ describe('FeedbackPanel · 样子', () => {
     const note = w!.get('[data-testid="feedback-note"]').element
     expect(document.activeElement).toBe(document.body)
     await btns()[1].trigger('click')
-    expect(fb.panel?.nodes).toEqual(['step'])
+    await flushPromises()
+    expect(fb.panel?.lines[0].nodes).toEqual([STEP_BLOCK])
     expect(btns()[1].classes()).toContain('on')
-    expect(document.activeElement).toBe(note)                               // 点上:光标进 note
-    await btns()[2].trigger('click')                                        // 光标在 note 里不妨碍接着多选
-    expect(fb.panel?.nodes).toEqual(['step', 'today'])
+    expect(document.activeElement).toBe(note)                               // 点上:光标进那一行
+    const blocks = () => w!.findAll('[data-testid="feedback-head-block"]')
+    expect(blocks().map(b => [b.attributes('data-node'), b.text()])).toEqual([['step', 'step01-06']])
+    expect(blocks()[0].attributes('title')).toBe("step: the app's segments here\n2025-01-06")
+    await btns()[2].trigger('click')                                        // 光标在原话里不妨碍接着挂
+    expect(heads(fb)).toEqual(['step', 'today'])
     ;(document.activeElement as HTMLElement).blur()
-    await btns()[1].trigger('click')                                        // 点掉:光标也进 note
-    expect(fb.panel?.nodes).toEqual(['today'])
+    await btns()[1].trigger('click')                                        // 点掉:光标也进那一行
+    await flushPromises()
+    expect(heads(fb)).toEqual(['today'])
     expect(document.activeElement).toBe(note)
     // 悬停:通知父组件加亮那条 band,离开即取消
     await btns()[1].trigger('mouseenter')
@@ -211,7 +225,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.emitted('hover-node')).toEqual([['step'], [null]])
   })
 
-  it('只点 node 不写 note:存不了,标出缺 note;写了就能存,值里没有 answer、dag', async () => {
+  it('只挂 node 不写字:存不了,标出缺字;写了就能存(新形状:lines,note、nodes 由它派生),值里没有 answer、dag', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
@@ -219,7 +233,7 @@ describe('FeedbackPanel · 样子', () => {
     await w!.get('[data-testid="feedback-save"]').trigger('click')
     const need = w!.get('[data-testid="feedback-problems"]')
     expect(need.findAll('[data-problem]').map(x => [x.attributes('data-problem'), x.text(), x.attributes('title')]))
-      .toEqual([['note', 'note', 'write a note first']])
+      .toEqual([['note', 'text', 'write something on at least one line first']])
     expect(fb.panel).not.toBeNull()
     expect(fake.batches).toEqual([])
     await w!.get('[data-testid="feedback-note"]').setValue('阶跃太小')
@@ -229,10 +243,10 @@ describe('FeedbackPanel · 样子', () => {
     expect(fb.panel).toBeNull()
     expect(fake.batches.at(-1)?.[0].value).toEqual({ id: 'f-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1',
       app_ver: 'v1', start: '2025-01-08', end: '2025-01-10', target: 'range', source: 'picked', note: '阶跃太小',
-      nodes: ['step'], reference: REF06 })
+      nodes: ['step'], reference: REF06, lines: [{ body: ['阶跃太小'], nodes: [STEP_BLOCK] }] })
   })
 
-  it('一个 node 都不点、只写 note:能存,值里没有 nodes', async () => {
+  it('一个 node 都不挂、只写一句:能存,和以前一样是一段 note(没有 nodes、lines)', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
@@ -241,30 +255,38 @@ describe('FeedbackPanel · 样子', () => {
     await settle()
     expect(fb.panel).toBeNull()
     expect(fake.batches.at(-1)?.[0].value).toMatchObject({ note: '整体不像' })
-    for (const k of ['nodes', 'answer', 'dag']) expect(fake.batches.at(-1)?.[0].value).not.toHaveProperty(k)
+    for (const k of ['nodes', 'answer', 'dag', 'lines']) expect(fake.batches.at(-1)?.[0].value).not.toHaveProperty(k)
   })
 
-  it('这段里 app 没买:没有 node 可点,nodes 一行写灰字 none', async () => {
+  it('这段里 app 没买:node 按钮照样是拓扑里的全部;挂上的块写灰字 none(这一处没有它的事件);写了字的行上挂会另起一行', async () => {
     const r = withRecord()
     r.state.charts[0].feedback![0] = { ...r.state.charts[0].feedback![0], start: '2025-01-02', end: '2025-01-03' } as any
     const { fb } = await setup(r)
     fb.open({ id: 'f-pc-1' })
     await mountPanel()
-    expect(w!.findAll('[data-testid="feedback-node"]')).toHaveLength(0)
-    const row = w!.get('[data-testid="feedback-nodes"]')
-    expect(row.text()).toBe('none')
-    expect(row.get('span').classes()).toContain('ann-nil')
+    expect(w!.findAll('[data-testid="feedback-node"]').map(b => b.attributes('data-node'))).toEqual(['plateau', 'step', 'today'])
+    await w!.findAll('[data-testid="feedback-node"]')[1].trigger('click')
+    expect(fb.panel?.lines.map(l => [l.text, l.nodes])).toEqual([['太高了', []], ['', [{ node: 'step', seen: [], ver: 'v1' }]]])
+    const block = w!.get('[data-testid="feedback-head-block"]')
+    expect(block.text()).toBe('stepnone')
+    expect(block.get('.ann-nil').text()).toBe('none')
+    expect(block.attributes('title')).toBe('step: no event of it here in the current app')
   })
 
-  it('note 是多行文本区(长文字换行),testid 不变', async () => {
+  it('原话一行一个文本区(长文字换行);粘贴带换行的字拆成几行,只有一行时不显示行号', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
     const note = w!.get('[data-testid="feedback-note"]')
     expect(note.element.tagName).toBe('TEXTAREA')
     expect(note.classes()).toContain('ann-area')
+    expect(w!.findAll('.ln-no')).toHaveLength(0)
     await note.setValue('第一行\n第二行')
-    expect(fb.panel?.note).toBe('第一行\n第二行')
+    await flushPromises()
+    expect(fb.panel?.lines.map(l => l.text)).toEqual(['第一行', '第二行'])
+    expect(w!.findAll('[data-testid="feedback-note"]').map(t => (t.element as HTMLTextAreaElement).value)).toEqual(['第一行', '第二行'])
+    expect(w!.findAll('.ln-no').map(x => x.text())).toEqual(['1', '2'])
+    expect(noteOf(fb)).toBe('第一行\n第二行')
   })
 
   it('条件都满足却没存成:兜底写 not saved;草稿一改就撤掉', async () => {
@@ -317,9 +339,12 @@ describe('FeedbackPanel · 样子', () => {
     fb.open({ id: 'f-pc-1' })
     await mountPanel()
     const btns = w!.findAll('[data-testid="feedback-node"]')
+    // 原来点出的 node 不替你挂到行上:按钮都没点上,单独摆在 old nodes 一行
     expect(btns.map(b => [b.attributes('data-node'), b.classes().includes('on'), b.classes().includes('gone')]))
-      .toEqual([['plateau', false, false], ['step', true, false], ['today', false, false], ['gone_node', true, true]])
+      .toEqual([['plateau', false, false], ['step', false, false], ['today', false, false], ['gone_node', false, true]])
     expect(btns[3].attributes('title')).toBe('not in the current app')       // 记录里有、当前 app 已没有:排最后、虚线框
+    expect(w!.findAll('[data-testid="feedback-legacy-node"]').map(x => x.text())).toEqual(['step', 'gone_node'])
+    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'old nodes', 'lines'])
     expect((w!.get('[data-testid="feedback-note"]').element as HTMLTextAreaElement).value).toBe('')
     expect(key('Enter')).toBe(false)
     await settle()
@@ -346,7 +371,8 @@ describe('FeedbackPanel · 样子', () => {
     await mountPanel()
     expect(has('feedback-dag')).toBe(false)
     expect(w!.text()).not.toMatch(/answer|off_pattern|dag|undefined/)
-    expect(w!.findAll('[data-testid="feedback-node"].on').map(b => b.attributes('data-node'))).toEqual(['step'])
+    expect(w!.findAll('[data-testid="feedback-node"].on')).toHaveLength(0)
+    expect(w!.findAll('[data-testid="feedback-legacy-node"]').map(x => x.text())).toEqual(['step'])
     expect((w!.get('[data-testid="feedback-note"]').element as HTMLTextAreaElement).value).toBe('关系不对')
     expect(key('Enter')).toBe(false)
     await settle()
@@ -393,7 +419,7 @@ describe('FeedbackPanel · issue', () => {
     const { fb } = await setup(withRecord())
     fb.open(RANGE2)
     await mountPanel()
-    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['issues', 'nodes', 'note'])
+    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['issues', 'nodes', 'lines'])
     expect(w!.findAll('.fb-kv > .ann-k')[0].attributes('title')).toBe('issues already written under this pattern, '
       + 'across symbols, latest first; pick one to share it here: its nodes and note fill in')
     expect(issues().map(b => [b.attributes('data-key'), b.attributes('data-places'), b.text()]))
@@ -404,7 +430,8 @@ describe('FeedbackPanel · issue', () => {
     issues()[0].element.dispatchEvent(md)
     expect(md.defaultPrevented).toBe(true)
     await issues()[0].trigger('click')
-    expect(fb.panel).toMatchObject({ note: '太高了', link: 'f-pc-1' })
+    expect(fb.panel).toMatchObject({ link: 'f-pc-1' })
+    expect(noteOf(fb)).toBe('太高了')
     expect(issues()[0].classes()).toContain('on')
     expect((w!.get('[data-testid="feedback-note"]').element as HTMLTextAreaElement).value).toBe('太高了')
     expect(document.activeElement).toBe(document.body)            // 挑 issue 不动焦点
@@ -413,7 +440,7 @@ describe('FeedbackPanel · issue', () => {
     // 再点一次:不再共享,内容留着
     await issues()[0].trigger('click')
     expect(issues()[0].classes()).not.toContain('on')
-    expect(fb.panel?.note).toBe('太高了')
+    expect(noteOf(fb)).toBe('太高了')
     expect(fb.panel).not.toHaveProperty('link')
   })
 
@@ -429,8 +456,10 @@ describe('FeedbackPanel · issue', () => {
     expect(issues()[0].findAll('.fb-chip').map(c => c.text())).toEqual(['step', 'today'])
     expect(issues()[0].text()).toBe('steptoday关系不对places 1')
     await issues()[0].trigger('click')
-    expect(fb.panel).toMatchObject({ note: '关系不对', nodes: ['step', 'today'], link: 'f-pc-2' })
-    expect(w!.findAll('[data-testid="feedback-node"].on').map(b => b.attributes('data-node'))).toEqual(['step', 'today'])
+    expect(fb.panel).toMatchObject({ legacy: ['step', 'today'], link: 'f-pc-2' })
+    expect(noteOf(fb)).toBe('关系不对')
+    expect(w!.findAll('[data-testid="feedback-node"].on')).toHaveLength(0)              // 不替你挂到行上
+    expect(w!.findAll('[data-testid="feedback-legacy-node"]').map(x => x.text())).toEqual(['step', 'today'])
   })
 
   it('挑一条后直接 Enter:两处带同一个 issue 值(原来那条同批补上,并改写成不带 answer 的)', async () => {
@@ -476,16 +505,24 @@ describe('FeedbackPanel · issue', () => {
     expect(fake.batches[0][0].value).not.toHaveProperty('issue')
   })
 
-  it('挑了又改 node(note 没动):也要问', async () => {
+  it('挑了以后挂上行首:要存成新形状,不问 all / only this、issues 一行收起,提示存了就离开这个 issue;拿掉又回到旧形状', async () => {
     const { fb } = await setup(withRecord())
     fb.open(RANGE2)
     await mountPanel()
     await issues()[0].trigger('click')
     expect(has('feedback-share')).toBe(false)
-    await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')
-    expect(has('feedback-share')).toBe(true)
-    await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')    // 点掉:又和它一样了
+    expect(has('feedback-leaves')).toBe(false)
+    await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')    // 第一行写着字:另起一行挂 plateau
+    expect(fb.panel?.lines.map(l => [l.text, l.nodes.map(b => b.node)])).toEqual([['太高了', []], ['', ['plateau']]])
     expect(has('feedback-share')).toBe(false)
+    expect(has('feedback-issues')).toBe(false)
+    expect(w!.get('[data-testid="feedback-leaves"]').text()).toBe('issueleavingothers 1')
+    expect(w!.get('[data-testid="feedback-leaves"]').attributes('title')).toBe('this place shares an issue with other '
+      + 'places; saved with line heads it leaves that issue (like only this): the other places keep theirs')
+    await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')    // 拿掉:又是旧形状、内容和它一样
+    expect(has('feedback-leaves')).toBe(false)
+    expect(has('feedback-share')).toBe(false)
+    expect(has('feedback-issues')).toBe(true)
   })
 
   it('all:各处同一批改掉(以前存下的那处一并改写成不带 answer 的);改回原样后那一行消失、save 回来', async () => {
@@ -513,8 +550,7 @@ describe('FeedbackPanel · issue', () => {
     fb.open(RANGE2)
     await mountPanel()
     await issues()[0].trigger('click')
-    await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')    // 改了 node:要问
-    await w!.get('[data-testid="feedback-note"]').setValue('')
+    await w!.get('[data-testid="feedback-note"]').setValue('')               // 改了字(删光):要问
     await w!.get('[data-testid="feedback-share-all"]').trigger('click')
     await settle()
     expect(fb.panel).not.toBeNull()
@@ -590,19 +626,70 @@ describe('FeedbackPanel · 按键', () => {
     expect(fake.batches).toHaveLength(1)
   })
 
-  it('Shift+Enter 不截(在 note 里换行),不保存;Enter 才保存', async () => {
+  it('Shift+Enter 在光标处另起一行(面板不截、不保存),光标落到新一行;Enter 才保存', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
     const note = w!.get('[data-testid="feedback-note"]')
-    await note.setValue('还在跌')
-    expect(key('Enter', { shiftKey: true }, note.element)).toBe(true)        // 没被 preventDefault
+    await note.setValue('还在跌量不够')
+    ;(note.element as HTMLTextAreaElement).setSelectionRange(3, 3)
+    expect(key('Enter', { shiftKey: true }, note.element)).toBe(false)       // 行自己接下(不插换行)
     await settle()
-    expect(fb.panel).not.toBeNull()
+    expect(fb.panel?.lines.map(l => l.text)).toEqual(['还在跌', '量不够'])
+    expect(fb.panel?.cur).toBe(1)
+    expect(document.activeElement).toBe(w!.findAll('[data-testid="feedback-note"]')[1].element)
     expect(fake.batches).toEqual([])
-    expect(key('Enter', {}, note.element)).toBe(false)
+    expect(key('Enter', { shiftKey: true, isComposing: true }, document.activeElement!)).toBe(true)   // 组字中不接
+    expect(fb.panel?.lines).toHaveLength(2)
+    expect(key('Enter', {}, document.activeElement!)).toBe(false)
     await settle()
     expect(fb.panel).toBeNull()
+    expect(fake.batches.at(-1)?.[0].value.note).toBe('还在跌\n量不够')     // 没挂行首:旧形状,一段 note
+  })
+
+  it('行首按 Backspace 并回上一行、行末按 Delete 把下一行接上来;有行首的行不并;↑ ↓ 在行头行尾换行', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    await w!.get('[data-testid="feedback-note"]').setValue('ab\ncd')
+    await flushPromises()
+    const ta = (i: number) => w!.findAll('[data-testid="feedback-note"]')[i].element as HTMLTextAreaElement
+    ta(1).focus()
+    ta(1).setSelectionRange(0, 0)
+    expect(key('Backspace', {}, ta(1))).toBe(false)
+    await settle()
+    expect(fb.panel?.lines.map(l => l.text)).toEqual(['abcd'])
+    expect(document.activeElement).toBe(ta(0))
+    expect([ta(0).selectionStart, ta(0).selectionEnd]).toEqual([2, 2])
+    ta(0).setSelectionRange(2, 2)
+    key('Enter', { shiftKey: true }, ta(0))
+    await settle()
+    ta(0).focus()
+    ta(0).setSelectionRange(2, 2)
+    expect(key('Delete', {}, ta(0))).toBe(false)
+    await settle()
+    expect(fb.panel?.lines.map(l => l.text)).toEqual(['abcd'])
+    // 有行首的行不并
+    ta(0).setSelectionRange(2, 2)
+    key('Enter', { shiftKey: true }, ta(0))
+    await settle()
+    await w!.findAll('[data-testid="feedback-node"]')[1].trigger('click')    // 当前行(第二行)写着 cd:另起第三行挂 step
+    expect(fb.panel?.lines.map(l => [l.text, l.nodes.length])).toEqual([['ab', 0], ['cd', 0], ['', 1]])
+    await settle()
+    ta(2).setSelectionRange(0, 0)
+    expect(key('Backspace', {}, ta(2))).toBe(true)
+    expect(fb.panel?.lines).toHaveLength(3)
+    // ↑ 在行头到上一行末尾,↓ 在行尾到下一行开头
+    ta(1).focus()
+    ta(1).setSelectionRange(0, 0)
+    expect(key('ArrowUp', {}, ta(1))).toBe(false)
+    await settle()
+    expect(document.activeElement).toBe(ta(0))
+    expect(ta(0).selectionStart).toBe(2)
+    expect(key('ArrowDown', {}, ta(0))).toBe(false)
+    await settle()
+    expect(document.activeElement).toBe(ta(1))
+    expect(ta(1).selectionStart).toBe(0)
   })
 
   it('焦点在面板的按钮上时 Enter 也是保存(浏览器默认的「点按钮」被截下)', async () => {
@@ -610,7 +697,7 @@ describe('FeedbackPanel · 按键', () => {
     fb.open(RANGE)
     await mountPanel()
     await w!.get('[data-testid="feedback-note"]').setValue('整体不像')
-    await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')
+    await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')    // 第一行写着字:另起一行挂 plateau
     const btn = w!.findAll('[data-testid="feedback-node"]')[1].element as HTMLButtonElement
     btn.focus()
     const bubbled = vi.fn()
@@ -620,7 +707,9 @@ describe('FeedbackPanel · 按键', () => {
     expect(bubbled).not.toHaveBeenCalled()                 // 截下后不再往下传
     await settle()
     expect(fb.panel).toBeNull()
-    expect(fake.batches.at(-1)?.[0].value).toMatchObject({ note: '整体不像', nodes: ['plateau'] })
+    expect(fake.batches.at(-1)?.[0].value).toMatchObject({ note: '整体不像\n', nodes: ['plateau'] })
+    expect(fake.batches.at(-1)?.[0].value.lines.map((l: any) => [l.body, (l.nodes ?? []).map((b: any) => b.node)]))
+      .toEqual([[['整体不像'], []], [[], ['plateau']]])
   })
 
   it('Esc 第一下只关面板(没有叠着的层时):不熄工具、不往下传;组字中的 Esc 不截', async () => {
@@ -643,18 +732,18 @@ describe('FeedbackPanel · 按键', () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
-    fb.setNote('写了半句')
+    fb.setLineText(0, '写了半句')
     const exits: string[] = []
     fb.holdEsc('await_drag', () => exits.push('await_drag'))
     fb.holdEsc('hints', () => exits.push('hints'))
     expect(fb.escTop).toBe('hints')
     key('Escape')
     expect(exits).toEqual(['hints'])
-    expect(fb.panel?.note).toBe('写了半句')
+    expect(noteOf(fb)).toBe('写了半句')
     expect(fb.escTop).toBe('await_drag')
     key('Escape')
     expect(exits).toEqual(['hints', 'await_drag'])
-    expect(fb.panel?.note).toBe('写了半句')
+    expect(noteOf(fb)).toBe('写了半句')
     key('Escape')
     expect(fb.panel).toBeNull()
     expect(fake.batches).toHaveLength(0)
@@ -728,7 +817,7 @@ describe('FeedbackPanel · 焦点在面板里时的按键守卫', () => {
     expect(key(' ', {}, btn)).toBe(false)
     l.off()
     expect(l.got).toEqual([])
-    expect(fb.panel?.nodes).toEqual([])
+    expect(heads(fb)).toEqual([])
   })
 
   it('放:只按修饰键本身照常往外传;面板里的元素自己先接到这一下(以后行首上的空格认可等)', async () => {
@@ -802,11 +891,11 @@ describe('FeedbackPanel · 点面板外就关', () => {
     fb.open(RANGE)
     await mountPanel()
     await tick()
-    fb.setNote('写了半句')
+    fb.setLineText(0, '写了半句')
     press(document.body, 'mousedown', 100, 100)
     press(document.body, 'mouseup', 160, 100)
     await tick()
-    expect(fb.panel?.note).toBe('写了半句')
+    expect(noteOf(fb)).toBe('写了半句')
     tap(document.body, 200, 200)                            // 再点一下才关
     expect(fb.panel).toBeNull()
   })
