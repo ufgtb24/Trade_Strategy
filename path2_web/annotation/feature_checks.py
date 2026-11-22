@@ -394,13 +394,14 @@ def _pattern_examples(state: Mapping, pattern: str, pos: bool, fb: bool) -> list
     if not (pos or fb):
         return []
     out = [f"- pattern `{pattern}`：" + "、".join(x for x, on in (("正样本", pos), ("旧反馈", fb)) if on)]
-    for c in state.get("charts", []):
-        if pos:
-            out += [f"  - 正样本 {s['id']} {c['symbol']} {s['date']}" for s in c.get("samples", [])
-                    if s.get("pattern") == pattern and s.get("judgment") == "pos"]
-        if fb:
-            out += [f"  - 反馈 {f['id']} {c['symbol']} {_span(f['start'], f['end'])}：{_one_line(f.get('note'))[:40]}"
-                    for f in c.get("feedback", []) or [] if f.get("pattern") == pattern and f.get("source") == "picked"]
+    charts = state.get("charts", [])
+    if pos:
+        out += [f"  - 正样本 {s['id']} {c['symbol']} {s['date']}" for c in charts for s in c.get("samples", [])
+                if s.get("pattern") == pattern and s.get("judgment") == "pos"]
+    if fb:
+        out += [f"  - 反馈 {f['id']} {c['symbol']} {_span(f['start'], f['end'])}：{_one_line(f.get('note'))[:40]}"
+                for c in charts for f in c.get("feedback", []) or []
+                if f.get("pattern") == pattern and f.get("source") == "picked"]
     return out
 
 

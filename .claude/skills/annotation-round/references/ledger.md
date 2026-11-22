@@ -50,6 +50,21 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> <子命令> 
 
 一行对得上几个词时，取表示现在去向的那个：`pending`、`declined`、`noted`、`not_worth`、`for_tuning`、`unmeasured` 优先，都不是才在 `from_definition`、`from_choice`、`by_session` 里按来源挑，来源写进理由。例如用户选「加上这条」、还没量，记 `unmeasured`；条件出自定义、门槛由会话按正样本定，记 `by_session`，理由里写出定义原话。
 
+### 引特征条目
+
+一条条件是照某个特征定义里的某一条写的（`no_dump` 对的是派发第 1 种），在它那一行写明对的是哪一条：
+
+```bash
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> cite --where <W> --feature <特征名或编号> \
+    --item "有一种就算 1" ["有一种就算 1 / 口径 1"]... --use block|require
+```
+
+- `--item` 写成定义里那一条的位置：段（`都要有` / `有一种就算` / `辅证` / `反证`）加编号，引口径再加「/ 口径 n」。四种作用、口径都能引；一行可以引几条，也可以引几个特征（每个特征跑一次）。
+- `--use`：`block` 是这一条成立就不买（「没派发才买」的 `no_dump`），`require` 是这一条成立才买。四项核对按它分「拿来挡」「拿来要求」，例图考题按它判认没认出。
+- 它接在那一行后面，写成一句「引特征条目：<编号>「<特征名>」<段> <n>，拿来挡」，开头词不动；这一句只能由 `cite` 写，`append` 的文字里不能手写。还没有这一行时加 `--new --head <开头词>`。
+- 特征、条目要在标注里现在的定义里找得到，找不到就「没写」，列出现有的几条：先照 between-rounds.md 第 5 步把那一条写进定义，再引。定义不是四段写法的特征没有条目可引。
+- 记的是会话对「这条条件对哪一条」的读法，不是用户的话：报告里说到它时写「会话读出」。条目后来被删了，这一句照样留着，四项核对据此找到它。
+
 ## 每种回答怎么记
 
 | 回答 | 怎么记 |
@@ -62,6 +77,7 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> <子命令> 
 | 逐天题：还算 / 不算 | 第 4 步当场 `verdict <反馈编号> 还算\|不算 <日期>...` |
 | 同意某几条反馈「不再作数」 | 见下「`redefined`」 |
 | 两轮之间的决定、对逐天说的话 | [between-rounds.md](between-rounds.md) 第 3 步 |
+| 「这条条件说的是 <特征> 的哪一种」（摘要「提到特征名、没引它任何一条的条件」那一节出的题）：第 n 种 | `cite --where <W> --feature <特征> --item "有一种就算 n" --use block\|require`（见上「引特征条目」）；答「只是提到、不对哪一种」的不记 |
 | 「先放着」 | 不记 |
 
 上限题答过的，收紧（新加或缩短）时照旧问。切法题不免问：同一次形状上又出现新的、不同的较劲时照样再问。
