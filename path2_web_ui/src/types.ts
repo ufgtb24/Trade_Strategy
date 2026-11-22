@@ -192,11 +192,44 @@ export interface FeedbackStatusItem {
   reason: string | null
   days?: FeedbackDays | null
 }
-/** GET /feedback/status:app 是当前 pattern 的 app(找不到为 null,原因在 reason);items 已按侧栏顺序排好。 */
+/** 切法记录动过的一头在这一版的事实(后端 path2_web/annotation/cut_check.py 的 check_cut):user 是用户那天;app 是
+ *  同一次形状的各个 hit 里 app 这一头是哪天(hit 是 hit 在结果里的下标,候选为 null)、差几根(app 那天的交易日下标减
+ *  用户那天的,负数是 app 早;容差 0 根,一律报数;日子不在窗口交易日里为 null;有 hit 绑着这个 node 时只列各 hit 的,
+ *  一个都没有时列候选);varied 是这一头在各项里变不变。 */
+export interface CutCheckEnd {
+  user: string
+  app: { hit: number | null; day: string; diff: number | null }[]
+  varied: boolean
+}
+/** 一份切法记录在当前 app 下的每版核对事实(check_cut 的结果,只报事实;「算不算对上」由会话判)。kind 是归类名
+ *  follows / off / split / merged / not_found / node_gone(不带日期又认不出形状的补认为 null)。 */
+export interface CutCheck {
+  id: string
+  node: string
+  span: [string, string] | null
+  shape: 'ref' | 'overlap' | null
+  hits: number[]
+  groups: { spans: [string, string][]; hits: number[] }[]
+  ends: { start?: CutCheckEnd; end?: CutCheckEnd }
+  overlaps: number
+  inside: boolean
+  deny: { events: [string, string][]; exceeded: boolean } | null
+  kind: 'follows' | 'off' | 'split' | 'merged' | 'not_found' | 'node_gone' | null
+}
+/** GET /feedback/status 的 cuts 里的一条:这份切法记录的核对事实;这只股票读不到行情时 check 为 null、原因在 reason。 */
+export interface CutCheckItem {
+  id: string
+  symbol: string
+  check: CutCheck | null
+  reason: string | null
+}
+/** GET /feedback/status:app 是当前 pattern 的 app(找不到为 null,原因在 reason);items 已按侧栏顺序排好;cuts 是
+ *  这个 pattern 每份切法记录的核对事实(按股票排)。 */
 export interface FeedbackStatusResp {
   app: string | null
   app_ver: string | null
   items: FeedbackStatusItem[]
+  cuts?: CutCheckItem[]
   reason: string | null
 }
 
