@@ -7,8 +7,9 @@
   (merged)、这一次没了(not_found)、node 没了(node_gone);
 - 跟着买点日走的那一头在几个 hit 里各是哪天、变不变,如实报出(不当成对上,也不被并成一个值);
 - 否认:这一版不再认出 / 还认出(没越出那段)/ 被并进更大的同名事件,三种事实各一例;
-- 认同一次形状:先按存下的 ref 认,和用户那段不共用 K 线的也报得出差几根;认不出时退到这个 node 的事件与用户
-  那段共用 K 线;同一次形状的 hit 都没绑这个 node 时退到候选(不在任何 hit 里的事件);
+- 认同一次形状:按存下的 ref 认,和用户那段不共用 K 线的也报得出差几根;再加上这个 node 的事件与用户那段共用 K 线的
+  hit(ref 只碰到前一段时,后一段照样算进来);候选(不在任何 hit 里的事件)和用户那段共用 K 线的照样算组、
+  算「切成几段」,但只在没有 hit 绑这个 node 时才拿来报各头是哪天;没用上的短候选不把「跟上」报成别的;
 - 补认:带日期的照常比两头;不带日期的只看这次形状里有没有这个 node;认不出形状时核不了(kind 为 None);
 - 取 AppBuys 时没带各 node 的事件 → 报错,不当成 node 没了;
 - 输入能从 round 文件存下的 JSON 还原:AppBuys.to_dict / from_dict 往返后核对结果不变。
@@ -34,7 +35,7 @@ def _sp(a, b):
 #   h0、h1:同一次阶跃 5～7,plat 终点跟着各自的买点日走(12、14);
 #   h2、h3:阶跃被切成两段 20～21、23～25(各一个 hit);
 #   h4:一段大阶跃 30～38;
-#   不在任何 hit 里的:阶跃 40～41、pk 50～51。
+#   不在任何 hit 里的:阶跃 6～6(落在 h0、h1 那段阶跃里)、27～28、40～41,pk 50～51。
 BUYS = AppBuys(
     families={D[3]: (D[12], D[14]), D[19]: (D[27],), D[22]: (D[28],), D[29]: (D[39],)}, dates=tuple(D),
     reference="step",
@@ -48,9 +49,9 @@ BUYS = AppBuys(
                   nodes={"plat": (_sp(22, 28),), "step": (_sp(23, 25),), "today": (_sp(28, 28),)}),
           HitBuys(spans=(_sp(30, 38),), buy_days=(D[39],),
                   nodes={"plat": (_sp(29, 39),), "step": (_sp(30, 38),), "today": (_sp(39, 39),)})),
-    ref_spans=(_sp(5, 7), _sp(20, 21), _sp(23, 25), _sp(30, 38), _sp(40, 41)),
+    ref_spans=(_sp(5, 7), _sp(6, 6), _sp(20, 21), _sp(23, 25), _sp(27, 28), _sp(30, 38), _sp(40, 41)),
     node_spans={"plat": (_sp(3, 12), _sp(3, 14), _sp(19, 27), _sp(22, 28), _sp(29, 39)),
-                "step": (_sp(5, 7), _sp(20, 21), _sp(23, 25), _sp(30, 38), _sp(40, 41)),
+                "step": (_sp(5, 7), _sp(6, 6), _sp(20, 21), _sp(23, 25), _sp(27, 28), _sp(30, 38), _sp(40, 41)),
                 "today": (_sp(12, 12), _sp(14, 14), _sp(27, 27), _sp(28, 28), _sp(39, 39)),
                 "pk": (_sp(50, 51),)},
     node_names=("plat", "step", "today", "pk"))
@@ -75,20 +76,21 @@ def _row(hit, day, diff):
 
 
 def test_follows_when_every_moved_end_matches_in_every_hit():
-    """一组且动过的头都对上:两个 hit 绑的是同一段阶跃,并成一组,两头在两个 hit 里都和用户的同一天、差 0 根。"""
+    """一组且动过的头都对上:两个 hit 绑的是同一段阶跃,并成一组,两头在两个 hit 里都和用户的同一天、差 0 根。
+    那段里另有一个没用上的短候选 6～6:照样列进组里、算共用 K 线的一组,但各头是哪天只看 hit,不把「跟上」报成别的。"""
     got = cc.check_cut(_cut("step", [(5, 7)], start=5, end=7, ref=(5, 7)), BUYS)
     assert got["kind"] == cc.FOLLOWS and got["shape"] == "ref" and got["hits"] == [0, 1]
-    assert got["groups"] == [{"spans": [[D[5], D[7]]], "hits": [0, 1]}]
-    assert got["ends"] == {"start": {"user": D[5], "app": [_row(0, 5, 0), _row(1, 5, 0)], "varies": False},
-                           "end": {"user": D[7], "app": [_row(0, 7, 0), _row(1, 7, 0)], "varies": False}}
-    assert (got["covers"], got["within"], got["deny"]) == (1, True, None)
+    assert got["groups"] == [{"spans": [[D[5], D[7]]], "hits": [0, 1]}, {"spans": [[D[6], D[6]]], "hits": []}]
+    assert got["ends"] == {"start": {"user": D[5], "app": [_row(0, 5, 0), _row(1, 5, 0)], "varied": False},
+                           "end": {"user": D[7], "app": [_row(0, 7, 0), _row(1, 7, 0)], "varied": False}}
+    assert (got["overlaps"], got["inside"], got["deny"]) == (2, True, None)
 
 
 def test_one_bar_off_is_reported_not_swallowed():
     """一头差 1 根:容差 0 根,照报差几根;JZ 那样两头都和 app 不同时两头各报(起点 app 早 1 根、终点 app 早 2 根)。"""
     got = cc.check_cut(_cut("step", [(5, 7)], end=8, ref=(5, 7)), BUYS)
     assert got["kind"] == cc.OFF
-    assert got["ends"] == {"end": {"user": D[8], "app": [_row(0, 7, -1), _row(1, 7, -1)], "varies": False}}
+    assert got["ends"] == {"end": {"user": D[8], "app": [_row(0, 7, -1), _row(1, 7, -1)], "varied": False}}
     jz = cc.check_cut(_cut("step", [(5, 7)], start=6, end=9, ref=(5, 7)), BUYS)
     assert jz["kind"] == cc.OFF and jz["span"] == [D[6], D[9]]
     assert [r["diff"] for r in jz["ends"]["start"]["app"]] == [-1, -1]
@@ -96,17 +98,31 @@ def test_one_bar_off_is_reported_not_swallowed():
 
 
 def test_one_span_covering_two_groups_is_split():
-    """一段盖住两组:用户的阶跃 20～25 在这一版被切成 20～21、23～25 两段(两个 hit),两组彼此不共用 K 线。
-    各 hit 里起点一个对上、一个晚 3 根,如实各报。"""
-    got = cc.check_cut(_cut("step", [(20, 25)], start=20, ref=(20, 25)), BUYS)
-    assert got["kind"] == cc.SPLIT and got["hits"] == [2, 3] and got["covers"] == 2 and not got["within"]
-    assert got["ends"]["start"] == {"user": D[20], "app": [_row(2, 20, 0), _row(3, 23, 3)], "varies": True}
+    """一段盖住两组:用户的阶跃 20～25 在这一版被切成 20～21、23～25 两段(两个 hit),两组彼此不共用 K 线。存下的 ref
+    (写下时那一版的阶跃 20～22)只碰到前一段;后一段的 hit 靠它的阶跃和用户那段共用 K 线照样算进来。各 hit 里
+    起点一个对上、一个晚 3 根,如实各报。"""
+    got = cc.check_cut(_cut("step", [(20, 22)], end=25, ref=(20, 22)), BUYS)
+    assert got["kind"] == cc.SPLIT and got["shape"] == "ref" and got["hits"] == [2, 3]
+    assert got["overlaps"] == 2 and not got["inside"]
+    assert got["ends"]["end"] == {"user": D[25], "app": [_row(2, 21, -4), _row(3, 25, 0)], "varied": True}
+    both = cc.check_cut(_cut("step", [(20, 25)], start=20, ref=(20, 25)), BUYS)
+    assert both["kind"] == cc.SPLIT and both["hits"] == [2, 3]
+    assert both["ends"]["start"] == {"user": D[20], "app": [_row(2, 20, 0), _row(3, 23, 3)], "varied": True}
+
+
+def test_unused_candidate_inside_the_span_counts_as_a_piece():
+    """GOVX 那种:用户的阶跃 27→38 里,这一版买点用的是 30～38 那段(h4),前面 27～28 是一段没进任何 hit 的候选。
+    两段彼此不共用 K 线 → 一段被切成几段(split);各头是哪天只报 hit 的(终点对上),候选列在组里、hits 为空。"""
+    got = cc.check_cut(_cut("step", [(27, 28)], end=38, ref=(27, 28)), BUYS)
+    assert got["kind"] == cc.SPLIT and got["shape"] == "overlap" and got["hits"] == [4]
+    assert got["groups"] == [{"spans": [[D[30], D[38]]], "hits": [4]}, {"spans": [[D[27], D[28]]], "hits": []}]
+    assert got["ends"] == {"end": {"user": D[38], "app": [_row(4, 38, 0)], "varied": False}}
 
 
 def test_one_span_inside_a_bigger_group_is_merged():
     """一段只是一组的一部分:用户的 32～34 整个落在这一版的大阶跃 30～38 里。"""
     got = cc.check_cut(_cut("step", [(32, 34)], start=32, ref=(32, 34)), BUYS)
-    assert got["kind"] == cc.MERGED and got["within"] and got["covers"] == 1
+    assert got["kind"] == cc.MERGED and got["inside"] and got["overlaps"] == 1
     assert got["ends"]["start"]["app"] == [_row(4, 30, -2)]
 
 
@@ -115,29 +131,29 @@ def test_this_occurrence_gone_and_node_gone():
     (即使这一处有基准 event,也先报 node 没了)。"""
     gone = cc.check_cut(_cut("step", [(45, 46)], start=45, ref=(45, 46)), BUYS)
     assert (gone["kind"], gone["shape"], gone["hits"], gone["groups"]) == (cc.NOT_FOUND, None, [], [])
-    assert gone["ends"] == {"start": {"user": D[45], "app": [], "varies": False}}      # 动过的头照列,app 那边没有可比的
+    assert gone["ends"] == {"start": {"user": D[45], "app": [], "varied": False}}      # 动过的头照列,app 那边没有可比的
     renamed = cc.check_cut(_cut("old_step", [(5, 7)], start=5, ref=(5, 7)), BUYS)
     assert renamed["kind"] == cc.NODE_GONE and renamed["shape"] == "ref" and renamed["groups"] == []
 
 
 def test_end_following_buy_day_varies_across_hits():
     """跟着买点日走的那一头:用户认可 plat 终点 12(h0 的买点日),h1 的 plat 终点跟着它的买点日到 14。两个 hit
-    各报各的(0 根、晚 2 根)、varies 为真;不当成对上(follows),也不当成「被并进更大的一段」(有一组正好是用户那段)。"""
+    各报各的(0 根、晚 2 根)、varied 为真;不当成对上(follows),也不当成「被并进更大的一段」(有一组正好是用户那段)。"""
     got = cc.check_cut(_cut("plat", [(3, 12)], end=12, ref=(5, 7)), BUYS)
-    assert got["ends"] == {"end": {"user": D[12], "app": [_row(0, 12, 0), _row(1, 14, 2)], "varies": True}}
+    assert got["ends"] == {"end": {"user": D[12], "app": [_row(0, 12, 0), _row(1, 14, 2)], "varied": True}}
     assert got["groups"] == [{"spans": [[D[3], D[12]]], "hits": [0]}, {"spans": [[D[3], D[14]]], "hits": [1]}]
-    assert got["kind"] == cc.OFF and got["covers"] == 2
+    assert got["kind"] == cc.OFF and got["overlaps"] == 2
 
 
 def test_deny_three_facts():
     """否认三种事实:不再认出(没有和否认那段共用 K 线的事件)、还认出(有,没越出那段)、被并进更大的同名事件
     (有,越出那段)。查的是这个 node 的全部事件,不论在不在 hit 里。"""
     gone = cc.check_cut(_cut("step", [(45, 46)], deny=True), BUYS)
-    assert gone["kind"] == cc.NOT_FOUND and gone["deny"] == {"events": [], "beyond": False}
+    assert gone["kind"] == cc.NOT_FOUND and gone["deny"] == {"events": [], "exceeded": False}
     still = cc.check_cut(_cut("step", [(40, 41)], deny=True), BUYS)            # 40～41 不在 hit 里,照样算认出
-    assert still["kind"] == cc.OFF and still["deny"] == {"events": [[D[40], D[41]]], "beyond": False}
+    assert still["kind"] == cc.OFF and still["deny"] == {"events": [[D[40], D[41]]], "exceeded": False}
     merged = cc.check_cut(_cut("step", [(32, 34)], deny=True), BUYS)
-    assert merged["kind"] == cc.MERGED and merged["deny"] == {"events": [[D[30], D[38]]], "beyond": True}
+    assert merged["kind"] == cc.MERGED and merged["deny"] == {"events": [[D[30], D[38]]], "exceeded": True}
     assert merged["span"] == [D[32], D[34]] and merged["ends"] == {}
     assert cc.check_cut(_cut("old_step", [(32, 34)], deny=True), BUYS)["kind"] == cc.NODE_GONE
 
@@ -145,14 +161,14 @@ def test_deny_three_facts():
 def test_shape_by_ref_reports_bars_even_without_shared_bars():
     """先按存下的 ref 认同一次形状:用户把阶跃挪到 1～2,和这一版的阶跃 5～7 不共用 K 线,也报得出两头各差几根。"""
     got = cc.check_cut(_cut("step", [(5, 7)], start=1, end=2, ref=(5, 7)), BUYS)
-    assert got["shape"] == "ref" and got["covers"] == 0 and got["kind"] == cc.OFF
+    assert got["shape"] == "ref" and got["overlaps"] == 0 and got["kind"] == cc.OFF
     assert [r["diff"] for r in got["ends"]["start"]["app"]] == [4, 4]
     assert [r["diff"] for r in got["ends"]["end"]["app"]] == [5, 5]
 
 
 def test_fallback_to_node_events_then_candidates():
-    """认不出存下的形状(没存 ref)时退到这个 node 的事件与用户那段共用 K 线的 hit;同一次形状的 hit 都没绑这个
-    node 时退到候选(不在任何 hit 里的事件,hit 记 None)。用户把终点拨短 1 根,用户那段整个落在 app 那段里、
+    """没存 ref 时只按这个 node 的事件与用户那段共用 K 线认 hit;同一次形状的 hit 都没绑这个 node 时,各头是哪天
+    取候选(不在任何 hit 里的事件,hit 记 None)。用户把终点拨短 1 根,用户那段整个落在 app 那段里、
     那段比它大,照归类先后记 merged,差几根照报;拨长 1 根记 off。"""
     got = cc.check_cut(_cut("step", [(30, 38)], end=37), BUYS)
     assert got["shape"] == "overlap" and got["hits"] == [4] and got["kind"] == cc.MERGED

@@ -285,12 +285,13 @@ def test_shape_spans_add_only_linked_reference_cuts():
           "reference": {"node": "step", "spans": [["2025-02-28", "2025-03-04"]]}}
     mine = {"id": "c-pc-1", "pattern": "p", "app_id": "a", "app_ver": "v", "node": "step",
             "seen": [["2025-02-28", "2025-03-04"]], "end": "2025-03-06"}
-    assert m.shape_spans(fb, buys, [mine]) == [["2025-02-28", "2025-03-04"], ("2025-02-28", "2025-03-06")]
+    spans = m.reference_spans_with_cuts
+    assert spans(fb, buys, [mine]) == [["2025-02-28", "2025-03-04"], ("2025-02-28", "2025-03-06")]
     moved_away = {**mine, "start": "2025-03-20", "end": "2025-03-21", "ref": ["2025-02-28", "2025-03-04"]}
-    assert m.shape_spans(fb, buys, [moved_away])[1:] == [("2025-03-20", "2025-03-21")]   # 靠 ref / seen 认出是这一次
-    assert m.shape_spans({**fb, "reference": {"node": "plat", "spans": fb["reference"]["spans"]}}, buys, [mine]) is None
+    assert spans(fb, buys, [moved_away])[1:] == [("2025-03-20", "2025-03-21")]   # 靠 ref / seen 认出是这一次
+    assert spans({**fb, "reference": {"node": "plat", "spans": fb["reference"]["spans"]}}, buys, [mine]) is None
     no_ref = {k: v for k, v in fb.items() if k != "reference"}
-    assert m.shape_spans(no_ref, buys, [mine]) is None
+    assert spans(no_ref, buys, [mine]) is None
     assert m.feedback_check({**no_ref, "target": "range"}, buys, None, cuts=[mine])[0] == "unmatched"   # 只按范围判
 
 

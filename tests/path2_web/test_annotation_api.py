@@ -536,7 +536,8 @@ def test_feedback_status_joins_cuts_and_reports_their_facts(snapshot, adir, mapp
     store.append_batch(pc, [
         _fb("f-pc-1", "AAA", "2025-12-10", "2025-12-12", target="family", family_start="2025-11-20",
             reference=_ref("2025-11-20")),
-        _bo_cut("c-pc-2", "AAA", "bo", [["2025-11-20", "2025-11-20"]], end="2025-12-02", ref=["2025-11-20", "2025-11-20"]),
+        _bo_cut("c-pc-2", "AAA", "bo", [["2025-11-20", "2025-11-20"]], end="2025-12-02",
+                ref=["2025-11-20", "2025-11-20"]),
         _bo_cut("c-pc-3", "NOPE", "bo", [["2025-12-02", "2025-12-02"]], start="2025-12-01"),
         _bo_cut("c-pc-4", "AAA", "pk", [["2025-12-02", "2025-12-02"]], pattern="q", start="2025-12-01")])
     client = _client(snapshot, adir)
@@ -546,9 +547,12 @@ def test_feedback_status_joins_cuts_and_reports_their_facts(snapshot, adir, mapp
     assert [(c["id"], c["symbol"], c["reason"] is None) for c in body["cuts"]] == \
         [("c-pc-2", "AAA", True), ("c-pc-3", "NOPE", False)]
     aaa, nope = body["cuts"]
-    assert aaa["check"]["kind"] == "follows" and aaa["check"]["span"] == ["2025-11-20", "2025-12-02"]
+    # 用户那段 11-20～12-02 里有两段 bo:hit 用的 12-02,和没进 hit 的候选 11-24 → 一段被切成几段;各头只报 hit 的
+    assert aaa["check"]["kind"] == "split" and aaa["check"]["span"] == ["2025-11-20", "2025-12-02"]
+    assert aaa["check"]["groups"] == [{"spans": [["2025-12-02", "2025-12-02"]], "hits": [1]},
+                                      {"spans": [["2025-11-24", "2025-11-24"]], "hits": []}]
     assert aaa["check"]["ends"] == {"end": {"user": "2025-12-02", "app": [{"hit": 1, "day": "2025-12-02", "diff": 0}],
-                                            "varies": False}}
+                                            "varied": False}}
     assert nope["check"] is None and "NOPE" in nope["reason"]
     assert sorted(set(_ran(fake_app))) == [("path2_apps.bo_only.dag_spec", s, "1900-01-01", TRAIN_END, 20)
                                            for s in ("AAA", "NOPE")]

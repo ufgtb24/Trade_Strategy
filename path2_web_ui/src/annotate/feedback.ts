@@ -42,7 +42,10 @@ import type { EventDict, FeedbackStatusItem, FeedbackVerdict, HitDict, Topology 
 import { buyDaysOf } from '../render/fold'
 import { feedbackDaysLines } from '../render/feedbackStrip'
 import { TRAIN_END } from './directLinks'
-import { copyReference, cutSpan, type AnnChart, type AnnCut, type AnnFeedback, type AnnSample, type FeedbackReference, type FeedbackTarget } from './model'
+import {
+  copyReference, cutSpan, type AnnChart, type AnnCut, type AnnFeedback, type AnnSample, type FeedbackReference,
+  type FeedbackTarget,
+} from './model'
 
 /** 反馈落成的那段日期(还没作答):股票、起止、从哪来;family 另带这一族的起点日期;基准 event 起止 reference
  *  新建时现取(整族从这一族的 hit 取,一天、一段从这段日期里在买的 hit 取),改已有的一条时是它存下的(没存过
@@ -163,12 +166,12 @@ export function referenceSpansIn(hits: readonly HitDict[], events: readonly Even
 const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
 
 /**
- * 认一条反馈的同一次形状用的起止(同后端 path2_web/annotation/match.py 的 shape_spans):存下的基准 event 起止,
+ * 认一条反馈的同一次形状用的起止(同后端 path2_web/annotation/match.py 的 reference_spans_with_cuts):存下的基准 event 起止,
  * 并上这一次形状上用户对基准 node 的切法——cuts 里 node 是 refNode、拨过或认可过的(否认、补认不算)、用户那段
  * (cutSpan)或 ref、见到的段和存下的某一段共用 K 线的那几份,并进它们的用户那段。是并上不是替换,不改反馈存下的
  * 起止。存下的基准 node 不是 refNode、或没存时为 null(没有同一次形状,也就不并切法记录)。
  */
-export function shapeSpans(fb: { reference?: FeedbackReference | null }, refNode: string | null,
+export function referenceSpansWithCuts(fb: { reference?: FeedbackReference | null }, refNode: string | null,
                            cuts: readonly AnnCut[] = []): readonly (readonly [string, string])[] | null {
   if (!fb.reference || refNode === null || fb.reference.node !== refNode) return null
   const stored = fb.reference.spans
@@ -193,8 +196,8 @@ export function shapeSpans(fb: { reference?: FeedbackReference | null }, refNode
  * 但只扣同一次形状上、范围外、用户没评过的那几天(范围里的、说过还算的照收,同后端 feedback_check)。
  * 逐个 hit 判、不按族合并起止。存下的基准 node 不是 refNode(mapping 现在声明的)、或没存时没有同一次形状,
  * 不退回按 family_start 对。verdict 是 mapping 会话段 verdicts 里这条反馈的那一项(没有记录给 null)。按结果里的先后。
- * 认同一次形状时并上用户对基准 node 的切法(shapeSpans,同后端 match.shape_spans):cuts 是这张图上当前 pattern 的
- * 切法记录。
+ * 认同一次形状时并上用户对基准 node 的切法(referenceSpansWithCuts,同后端 match.reference_spans_with_cuts):
+ * cuts 是这张图上当前 pattern 的切法记录。
  */
 export function feedbackHits(hits: readonly HitDict[], events: readonly EventDict[], endNode: string | null | undefined,
                              dates: readonly string[],
@@ -202,7 +205,7 @@ export function feedbackHits(hits: readonly HitDict[], events: readonly EventDic
                              refNode: string | null, verdict: FeedbackVerdict | null,
                              posDays: readonly string[] = [], cuts: readonly AnnCut[] = []): HitDict[] {
   const byId = new Map(events.map(e => [e.instance_id, e]))
-  const ref = shapeSpans(fb, refNode, cuts)
+  const ref = referenceSpansWithCuts(fb, refNode, cuts)
   const upheld = new Set(verdict?.upheld ?? [])
   const cleared = new Set(verdict?.cleared ?? [])
   const pos = new Set(posDays)

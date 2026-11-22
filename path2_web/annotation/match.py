@@ -19,7 +19,7 @@ reference node):反馈记录的 reference = {node, spans} 是写反馈时当天�
 K 线。只比日期,不认是哪种走势。一天、一段的反馈没带 reference(补存之前写下的)只按范围判,不进第三态;整族反馈
 没带的记第三态。
 
-认同一次形状时并上用户对基准 node 的切法(shape_spans):这只股票上、这个 pattern 的切法记录里,node 是基准 node、
+认同一次形状时并上用户对基准 node 的切法(reference_spans_with_cuts):这只股票上、这个 pattern 的切法记录里,node 是基准 node、
 拨过或认可过的(否认、补认不算:前者说这里根本不该有,后者说还该有另一次),只要它的用户那段(store.cut_span)、
 写下时这次形状的基准 event 起止(ref)或见到的段(seen)和反馈存下的某一段共用 K 线,它就是这条反馈这一次形状上
 的切法,用户那段并进认同一次形状用的起止。是「并上」不是「替换」:存下的起止照旧算,用户把段拨短时原来认得出的
@@ -86,7 +86,8 @@ def pattern_cuts(state: Mapping, pattern: str) -> dict:
             for c in state["charts"] if any(x["pattern"] == pattern for x in c.get("annotated_cuts", ()))}
 
 
-def shape_spans(fb: Mapping, buys: "AppBuys", cuts: Optional[Iterable[Mapping]] = None) -> Optional[list]:
+def reference_spans_with_cuts(fb: Mapping, buys: "AppBuys",
+                              cuts: Optional[Iterable[Mapping]] = None) -> Optional[list]:
     """认这条反馈的同一次形状用的起止:存下的基准 event 起止,并上这一次形状上用户对基准 node 的切法(模块说明
     「认同一次形状时并上……」)。认不了存下的起止时为 None(_stored_spans)。cuts 是这只股票上这个 pattern 的
     切法记录(pattern_cuts 的一只股票那份;不传或 None 当没有,结果就是存下的起止)。"""
@@ -107,10 +108,10 @@ def shape_spans(fb: Mapping, buys: "AppBuys", cuts: Optional[Iterable[Mapping]] 
 
 
 def same_shape_hits(fb: Mapping, buys: "AppBuys", cuts: Optional[Iterable[Mapping]] = None) -> list[int]:
-    """反馈的同一次形状上还在买的 hit(buys.hits 里的下标):基准 event 与认同一次形状用的某一段(shape_spans:
+    """反馈的同一次形状上还在买的 hit(buys.hits 里的下标):基准 event 与认同一次形状用的某一段(reference_spans_with_cuts:
     存下的起止并上切法记录)共用 K 线、而且在买(买点日不论在哪)。逐个 hit 判,不按族合并起止;认不了存下的
     起止时为空。"""
-    spans = shape_spans(fb, buys, cuts)
+    spans = reference_spans_with_cuts(fb, buys, cuts)
     if not spans:
         return []
     return [i for i, h in enumerate(buys.hits)
@@ -153,7 +154,7 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
     pos_days 是这只股票上、这个 pattern 的用户正样本的样本日(只取当天;不传或 None 当没有,结果与不带它时
     逐字相同,只多一个空的 POS_SAMPLE 组);cuts 是这只股票上、这个 pattern 的切法记录(pattern_cuts 的一只股票
     那份;不传或 None 当没有,结果与不带它时逐字相同)。下面说的「存下的起止」都已并上这一次形状上用户对基准
-    node 的切法(shape_spans,模块说明「认同一次形状时并上……」)。
+    node 的切法(reference_spans_with_cuts,模块说明「认同一次形状时并上……」)。
 
     返回 (状态, 日子)。日子是当前 app 在买的日子,按用途拆成五组(各自升序、互不重叠):
     - in_range:[start, end] 里在买、用户没说「不算」的(范围里是正样本日的照旧在这里:那是用户自己的两句话
@@ -199,7 +200,7 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
         return "unjudged", days
     if target != "family" and not fb.get("reference"):
         return "unmatched", days
-    spans = shape_spans(fb, buys, cuts)
+    spans = reference_spans_with_cuts(fb, buys, cuts)
     if spans and any(_overlaps(a, b) for a in buys.ref_spans for b in spans):
         return "unmatched", days
     return "lost", days

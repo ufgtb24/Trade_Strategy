@@ -894,7 +894,7 @@ def build_router(*, registry, config_path, get_config, set_config,
           同档按股票、start、end、编号;
         - cuts:这个 pattern 的每份切法记录(不论挂没挂反馈)在当前 app 下的每版核对事实,按股票、再按重放结果里的
           先后(node、用户那段、编号)。check 是 path2_web/annotation/cut_check.py 的 check_cut 的结果(只报事实,
-          页面上行首的 `≠app` 悬停、侧栏照它写);这只股票读不到行情时 check 为 null、原因写在 reason 里。
+          不判算不算对上);这只股票读不到行情时 check 为 null、原因写在 reason 里。
         行情目录不存在 → 503(同单股预览);app 自身出错(声明漂移等)→ 500;标注目录不存在 → 503。"""
         cfg = get_config()
         ms, reason = _mappings_of(pattern)
