@@ -150,7 +150,7 @@ def test_write_with_base_writes_one_batch_and_changes_only_the_definition(ann, t
     after = store.read_annotations(ann)["state"]
     assert _feature(ann, "w-pc-1") == {"id": "w-pc-1", "name": "底部平稳", "definition": FOUR.rstrip("\n")}
     assert after["charts"] == before_state["charts"]                    # 框、样本、反馈一样不变
-    assert "已写进特征定义（底部平稳）" in out
+    assert "已写进定义（特征 底部平稳）" in out
 
 
 def test_write_needs_the_preview_base(ann, tmp_path):

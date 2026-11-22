@@ -184,7 +184,7 @@ def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, 
         texts = _ledger_quotes(rows, src.date)
         if not texts:
             return [f"{head}：{src.pattern} 的账本里没有 {src.date} 这一天记下的用户原话"]
-        where = f"{src.pattern} 的账本 {src.date} 记下的用户原话"
+        where = f"账本 {src.pattern} {src.date} 记下的用户原话"
     else:
         if not (old_text or "").strip():
             return [f"{head}：这个特征原来没有定义"]

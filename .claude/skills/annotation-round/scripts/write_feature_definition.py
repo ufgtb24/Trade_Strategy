@@ -125,7 +125,7 @@ def _ledger_line(old: str, new: str, name: str) -> str:
     from path2_web.annotation.feature_write import item_changes
     added, removed = item_changes(old, new)
     tail = "".join([f"；加 {'、'.join(added)}" if added else "", f"；删 {'、'.join(removed)}" if removed else ""])
-    return f"已写进特征定义（{name}{tail}）"
+    return f"已写进定义（特征 {name}{tail}）"
 
 
 def run(a, cfg: dict | None = None) -> None:
