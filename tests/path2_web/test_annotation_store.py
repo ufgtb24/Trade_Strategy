@@ -1054,8 +1054,6 @@ def _lfb(oid, start, lines, end=None, *, note=None, nodes=None, **extra):
     if derived:
         v["nodes"] = derived
     v["lines"] = lines
-    if note == "":
-        del v["note"]
     return op
 
 
@@ -1312,7 +1310,8 @@ def test_annotated_cut_round_trip_and_bucketing(tmp_path):
     (_cut("c-pc-1", seen=[], add=True, start="2024-03-22", end="2024-03-20"), "用户那段"),
     (_cut("c-pc-1", seen=[("2024-02-27", "2024-02-26")], start="2024-02-20"), "晚于 end"),
     (_cut("c-pc-1", seen=[("2024-02-26", "2026-01-02")], start="2024-02-20"), "2025-12-31"),
-    (_cut("c-pc-1", seen="2024-02-26", start="2024-02-20"), "seen 应为数组"),
+    (_op("annotated_cut", "c-pc-1", {**_cut("c-pc-1", start="2024-02-20")["value"], "seen": "2024-02-26"}),
+     "seen 应为数组"),
     (_cut("c-pc-1", start="2024-02-20", ref=["2024-02-27", "2024-02-26"]), "晚于 end"),
     (_cut("c-pc-1", start="2024-02-20", note=""), "note 应为非空字符串"),
     (_cut("c-pc-1", node="", start="2024-02-20"), "node 应为非空字符串"),
