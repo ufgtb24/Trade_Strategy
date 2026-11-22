@@ -1123,7 +1123,7 @@ def _digest_mapping(m: Optional[Mapping]) -> list[str]:
 def _feature_change_lines(changes: list[Mapping]) -> list[str]:
     """一个特征定义的几条变化(changes.feature_changes)写成的细节行:definition 一条写改前改后全文,其余各条写
     哪一段第几条、改前改后的措辞(出处、会话加那几行并成一行)。"""
-    def q(text: Optional[str]) -> str:
+    def quoted_line(text: Optional[str]) -> str:
         return "（没有）" if text is None else f"「{'；'.join(text.splitlines())}」"
 
     out: list[str] = []
@@ -1131,7 +1131,7 @@ def _feature_change_lines(changes: list[Mapping]) -> list[str]:
         if c["change"] == "definition":
             out += ["  - 改前：", *_quoted(c["old"], "    "), "  - 改后：", *_quoted(c["new"], "    ")]
         else:
-            out.append(f"  - `{c['change']}` {c['part']}：{q(c['old'])} → {q(c['new'])}")
+            out.append(f"  - `{c['change']}` {c['part']}：{quoted_line(c['old'])} → {quoted_line(c['new'])}")
     return out
 
 

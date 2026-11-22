@@ -93,7 +93,7 @@ def test_pattern_definition_and_existence():
     assert pattern_changes(_state(patterns=[other]), _state(patterns=[{**other, "definition": "y"}]), "p") == []
 
 
-DIST = """在高位卖出离场
+FOUR_PART = """在高位卖出离场
 都要有：
 1. 必须伴随下跌迹象
 有一种就算：
@@ -115,14 +115,14 @@ def _fch(changes):
 def test_feature_definition_changes_each_reported():
     """释义改、条目加、条目删、单条原地改字、例图加:各报出对应的一项;没有框用到这几个特征也报。"""
     edits = {
-        "w-pc-1": DIST.replace("在高位卖出离场", "在高位悄悄卖出离场"),
-        "w-pc-2": DIST.replace("例图（算）", "2. 持续阴跌\n例图（算）"),
-        "w-pc-3": DIST.replace("都要有：\n1. 必须伴随下跌迹象\n", "都要有：\n"),
-        "w-pc-4": DIST.replace("吃掉涨幅的大半", "吃掉涨幅的一半以上"),
-        "w-pc-5": DIST + "例图（不算）：\nIZM 2024-04-16\n",
+        "w-pc-1": FOUR_PART.replace("在高位卖出离场", "在高位悄悄卖出离场"),
+        "w-pc-2": FOUR_PART.replace("例图（算）", "2. 持续阴跌\n例图（算）"),
+        "w-pc-3": FOUR_PART.replace("都要有：\n1. 必须伴随下跌迹象\n", "都要有：\n"),
+        "w-pc-4": FOUR_PART.replace("吃掉涨幅的大半", "吃掉涨幅的一半以上"),
+        "w-pc-5": FOUR_PART + "例图（不算）：\nIZM 2024-04-16\n",
     }
-    old = _state(features=[_f(fid, DIST) for fid in edits] + [_f("w-pc-6", DIST)])
-    new = _state(features=[_f(fid, text) for fid, text in edits.items()] + [_f("w-pc-6", DIST)])
+    old = _state(features=[_f(fid, FOUR_PART) for fid in edits] + [_f("w-pc-6", FOUR_PART)])
+    new = _state(features=[_f(fid, text) for fid, text in edits.items()] + [_f("w-pc-6", FOUR_PART)])
     got = _fch(pattern_changes(old, new, "p"))
     assert [g for g in got if g[2] != "definition"] == [
         ("feature", "w-pc-1", "gloss", "释义"),

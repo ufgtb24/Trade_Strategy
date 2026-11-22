@@ -14,7 +14,7 @@ import {
 
 test.use({ viewport: { width: 2560, height: 1440 } })
 
-const NEW_HINT = 'gloss keeps its meaning · items: add / delete, never reword'
+const NEW_HINT = 'gloss fixed · items add / delete · no reword'
 const DEF = ['窄幅震荡', '都要有：', '1. 振幅越走越窄', '  出处：s-pc-1「越走越窄」', '  会话加：越走',
              '例图（不算）：', 'AAA 2025-01-02～2025-01-10'].join('\n')
 

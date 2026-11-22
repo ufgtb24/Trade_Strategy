@@ -96,6 +96,7 @@ def pattern_changes(old_state: Mapping, new_state: Mapping, pattern: str) -> lis
     for bid in box_ids:
         out += _added_removed("box", bid, b_old.get(bid), b_new.get(bid))
 
+    # 特征的几条保留 diff_definitions 的次序(不按 change 名排),插在 pattern 与样本之间
     out = sorted(out, key=lambda c: (_KIND_ORDER[c["kind"]], c["id"], c["change"]))
     head = [c for c in out if c["kind"] == "pattern"]
     return head + feature_changes(old_state, new_state) + out[len(head):]

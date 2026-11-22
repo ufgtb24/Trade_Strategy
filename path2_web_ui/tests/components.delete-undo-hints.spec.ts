@@ -86,7 +86,7 @@ describe('悬停与占位提示', () => {
     const ann = await setup()
     const w = mount(DefinitionField, { props: { feature: ann.state!.features[1] } })
     const area = w.get('[data-testid="definition-input"]')
-    expect(area.attributes('placeholder')).toBe('gloss keeps its meaning · items: add / delete, never reword')
+    expect(area.attributes('placeholder')).toBe('gloss fixed · items add / delete · no reword')
     const tip = 'what it is; shared across charts. First line is the gloss: keep its meaning, or start a new feature. '
       + 'Items can be added or deleted; to reword one, delete it and add it with a new number. '
       + 'The session sees every change next round'

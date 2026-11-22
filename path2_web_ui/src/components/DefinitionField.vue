@@ -25,7 +25,7 @@ const props = defineProps<{ feature: AnnFeature }>()
 const TIP = 'what it is; shared across charts. First line is the gloss: keep its meaning, or start a new feature. '
   + 'Items can be added or deleted; to reword one, delete it and add it with a new number. '
   + 'The session sees every change next round'
-const PLACEHOLDER = 'gloss keeps its meaning · items: add / delete, never reword'
+const PLACEHOLDER = 'gloss fixed · items add / delete · no reword'
 const EDIT_TIP = 'edit the definition: keep the gloss meaning; add or delete items, never reword one'
 const ann = useAnnotationStore()
 
