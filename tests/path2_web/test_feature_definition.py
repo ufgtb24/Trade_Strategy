@@ -116,6 +116,11 @@ def test_item_written_over_several_lines():
     assert [(p.line, p.reason) for p in d.problems] == [(6, "stray")]
 
 
+def test_continuation_starting_with_a_decimal_is_not_a_number():
+    d = parse_definition("一句话\n辅证：\n1. 拉升涨幅\n6.4 倍以上")
+    assert [(i.number, i.text) for i in d.items] == [(1, "拉升涨幅\n6.4 倍以上")] and d.problems == ()
+
+
 def test_old_free_text_definitions_are_kept_as_is():
     for text in ["- 股票跌倒长期相对低位\n- 波动率相对于前期明显变小\n- 相对于之前的下跌趋势，股价基本保持水平不变。",
                  "股价呈现明显的两段台阶走势\n稳定到一个比之前稳定价位更高的价位", "阶跃发生时，伴随放量", ""]:

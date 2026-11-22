@@ -34,8 +34,9 @@ const draft = ref(props.feature.definition ?? '')
 const area = ref<HTMLTextAreaElement | null>(null)
 let cancelled = false
 
-// 换了一个特征、或定义被别处改了(同步来的、会话代写的):没在改时跟着换
-watch(() => [props.feature.id, props.feature.definition], () => {
+// 换了一个特征、或定义被别处改了(同步来的、会话代写的):没在改时跟着换。逐项比,同一个特征换成内容相同的新对象
+// (别的保存回来、重读)不算变,空格里正在打的字不被清掉
+watch([() => props.feature.id, () => props.feature.definition], () => {
   if (!editing.value) draft.value = props.feature.definition ?? ''
 })
 

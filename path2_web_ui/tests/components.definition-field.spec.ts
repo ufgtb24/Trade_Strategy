@@ -111,6 +111,15 @@ describe('特征定义格', () => {
     w.unmount()
   })
 
+  it('空着的格里正在打的字:同一个特征换成内容相同的新对象(别的保存回来、重读)时不被清掉', async () => {
+    const { w, feature } = await mountFeature('w-pc-2')
+    const area = w.get('[data-testid="definition-input"]')
+    await area.setValue('打了一半')
+    await w.setProps({ feature: { ...feature() } })
+    expect((w.get('[data-testid="definition-input"]').element as HTMLTextAreaElement).value).toBe('打了一半')
+    w.unmount()
+  })
+
   it('空着的特征留一格写,离开就存', async () => {
     const { ann, w } = await mountFeature('w-pc-2')
     const area = w.get('[data-testid="definition-input"]')

@@ -53,7 +53,7 @@ SOURCE, SESSION_ADDED = "出处", "会话加"
 
 _HEADER = re.compile(r"(都要有|有一种就算|辅证|反证|例图\s*[（(]\s*(算|不算)\s*[)）])\s*[:：]?")
 _ATTR = re.compile(r"(出处|会话加)\s*[:：]\s*(.*)")
-_ITEM = re.compile(r"(\d+)\s*[.．、)）]\s*(.*)")
+_ITEM = re.compile(r"(\d+)\s*(?:[.．](?!\d)|[、)）])\s*(.*)")      # 「6.4 倍」这类小数开头的不是编号
 _MEASURE = re.compile(r"口径\s*(\d+)\s*[:：]\s*(.*)")
 _GLOSS_PREFIX = re.compile(r"^释义\s*[:：]\s*")
 _EXAMPLE = re.compile(
