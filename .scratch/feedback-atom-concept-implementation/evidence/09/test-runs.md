@@ -11,7 +11,7 @@
 | `uv run pytest -q tests`（全部后端） | — | 2198 通过、2 跳过、7 失败。7 个失败全在本票没碰的文件上：`test_serialize_tbseg`（读本机没有的 `datasets/pkls/ACUT.pkl`，票 01/02/08 记过）、`tests/path2/atoms/test_throwback_v4.py` 4 例、`tests/path2/test_first_passage.py` 1 例（numpy 只读数组）、`tests/path2/test_self_contained.py`（`path2/GLOSSARY.md` 里有 BreakoutStrategy 字样）。另有一次跑时 `tests/test_implementation_board.py`、`tests/test_wayfinder_board.py` 5 例因 snap 版 chromium 起不来失败，再跑全过 |
 | `uv run pytest tests/path2_web/test_head_block_examples.py` | — | 2 通过（后端 `app_buys(nodes=True)` 取到的每个 hit 的四样与例子文件里的 `hit_shapes` 一致） |
 | e2e 13 个现有 spec（`--workers=4`） | 39 例：37 过、2 失败——`columns.spec.ts:428`、`feedback.spec.ts:486`（后者单独重跑两次都过，算偶发） | 13 个现有 spec + 新的 `feedback-lines.spec.ts` 共 42 例：41 过、1 失败——`columns.spec.ts:428`（基线就失败，与本票无关）。没有新增失败 |
-| 改动文件里新加的行 grep `docs/research` | — | 空。旧 spec `.scratch/annotation-path2/spec.md` 本身原有 12 行提到它，本票没有新加 |
+| 改动文件里 grep `docs/research` | — | 代码、测试、说明书、词表里为空。命中的只有旧 spec `.scratch/annotation-path2/spec.md` 原有的 12 行（本票没有新加）和本目录证据文件里转述这条检查的原话 |
 
 e2e 跑过的 13 个现有 spec：annotate-direct-links、annotate-feature-definition、annotate-compare、annotate-grouping、annotate-boxes、columns、annotate-ref-peaks、feedback-panel-keep、feedback-verdicts、feedback、shift-copy-dates、annotate-samples、scan-tier。
 
