@@ -1,7 +1,8 @@
 # 反馈一行一行写，行首挂 node
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-09 @ worktree impl/09-feedback-lines-and-node-heads
 Blocked by: 07, 08
 
 ## Purpose
