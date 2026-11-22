@@ -66,7 +66,9 @@
 该有去处的编号(全按这一轮定格时的标注、round 文件里改之前的买点、定格前的账本算,和摘要同一个口径):
 摘要里的每条反馈(来源 picked,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(按 mapping
 现在的 features)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<issue>`、
-出局清单里要问的 `out:<名字>`、这一版抽看答「不是」的 `pool:<股票>/<日期>`(抽样文件按 round 文件的 app_ver 认)。
+出局清单里要问的 `out:<名字>`、这一版抽看答「不是」的 `pool:<股票>/<日期>`(抽样文件按 round 文件的 app_ver 认)、
+提到特征名却没引它任何一条的 mapping 说明与账本条件行 `cite:<where>/<特征编号>`(K6,feature_checks.unlinked_mentions,
+按定格时的 mapping 与账本算,同摘要;放哪一段由会话定)。
 每个都要被某一条的 @covers 覆盖。其中遗留题、升级、要问的出局项、同一次形状上有还没评日子的反馈(挂着 redefined
 的除外:用户已经说过它不再作数),要有一条在第二段;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的
 每一条都要有回答标记(@answer / @days / @redefined),或 @defer 写明延到下一轮——出题前的模式(before_answers=True,
@@ -104,6 +106,7 @@ import yaml
 
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import match, plan_marks, revision
+from path2_web.annotation.feature_checks import unlinked_mentions
 from path2_web.annotation.ledger import (INVALIDATION_MARK, before_path, decisions, find_redefined_consent, head_of,
                                          snapshot_problem)
 from path2_web.app_run import AppBuys
@@ -256,6 +259,19 @@ def _defaults(cfg, registry):
 def _mentions(text: str, fid: str) -> bool:
     """text 里点到了这个编号(f-pc-9 不算点到 f-pc-90)。"""
     return re.search(rf"{re.escape(fid)}(?![0-9])", text) is not None
+
+
+def _mapping_at_freeze(before: Path, m: Optional[Mapping], at_freeze: Mapping) -> Optional[dict]:
+    """定格时的 mapping(摘要「提到特征名、没引它任何一条的条件」那一节按它算):定格前存下的原样里的 notes、features,
+    配定格前的会话段;没存原样、或原样读不出时用现在的 mapping。"""
+    if not before.is_file():
+        return m
+    try:
+        raw = yaml.safe_load(before.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return m
+    raw = raw if isinstance(raw, dict) else {}
+    return {"notes": raw.get("notes") or {}, "features": raw.get("features") or {}, "session": at_freeze}
 
 
 def _state_at(cfg, seen) -> dict:
@@ -791,6 +807,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
             f"连续两份报告都没走到改好了的 issue {e.issue}{e.content}"
     for sym, day in _pool_no(round_path, rnd):
         expected[f"pool:{sym}/{day}"] = f"抽看时用户答「不是」的 {sym} {day}"
+    for h in unlinked_mentions(state["features"], _mapping_at_freeze(before, m, at_freeze)):
+        expected.setdefault(h.token, f"提到特征「{h.name}」（{h.fid}）、没引它任何一条的 {h.where}")
 
     marks = _plan(round_path, out)
     if marks is None:

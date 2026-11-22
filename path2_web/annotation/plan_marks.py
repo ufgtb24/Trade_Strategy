@@ -38,7 +38,8 @@ answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的�
 - 该升级的 issue:`escalate:<issue 名>`(issue 名同摘要:带 issue 值的写 issue 值,如 i-pc-1;不带的写它那一处的
   反馈编号);
 - 抽看(看你没标过的股票)答「不是」的买点:`pool:<股票>/<YYYY-MM-DD>`;
-- 出局清单里要问的那一处:`out:<出局清单里的名字>`。
+- 出局清单里要问的那一处:`out:<出局清单里的名字>`;
+- 提到特征名、却没引它任何一条的条件(摘要「提到特征名、没引它任何一条的条件」那一节):`cite:<where>/<特征编号>`。
 出局清单里的名字是会话起的短名(通常就是 where 名,如 plateau.new_hold;detector 的截断写 node 名加短名)。
 
 结构化结果(parse_plan / read_plan 返回 PlanMarks)
@@ -76,7 +77,7 @@ _ID = re.compile(r"^[fsw]-[^\s,，、:：/]+-\d+$")
 _FID = re.compile(r"^f-[^\s,，、:：/]+-\d+$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<issue 名>、pool:<股票>/<日期>、"
-                "out:<出局清单里的名字>")
+                "out:<出局清单里的名字>、cite:<where>/<特征编号>")
 
 
 class PlanMarkError(ValueError):
@@ -177,6 +178,10 @@ def token_problem(token: str) -> Optional[str]:
         if kind == "pool":
             sym, slash, day = rest.partition("/")
             if sym and slash and _real_day(day):
+                return None
+        if kind == "cite":
+            where, slash, fid = rest.partition("/")
+            if where and slash and _ID.match(fid) and fid.startswith("w-"):
                 return None
     return f"认不出的编号 {token!r}(可写:{_TOKEN_FORMS})"
 
