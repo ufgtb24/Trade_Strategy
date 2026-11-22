@@ -1,0 +1,67 @@
+{
+ "schema": "path2_web.annotation/1",
+ "data_fingerprint": null,
+ "ops": [
+  {
+   "ts": "20261122T090500.000Z",
+   "machine": "pc",
+   "kind": "feedback",
+   "id": "f-pc-1",
+   "base": "pc-20261122T090000.000Z-1#0",
+   "value": null
+  },
+  {
+   "ts": "20261122T090500.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-9",
+   "base": "pc-20261122T090000.000Z-1#8",
+   "value": null
+  },
+  {
+   "ts": "20261122T090500.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-7",
+   "base": "pc-20261122T090000.000Z-1#6",
+   "value": {
+    "id": "c-pc-7",
+    "symbol": "AAPL",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "node": "step",
+    "seen": [
+     [
+      "2024-02-26",
+      "2024-02-27"
+     ]
+    ],
+    "start": "2024-02-23",
+    "end": "2024-02-28",
+    "ref": [
+     "2024-02-26",
+     "2024-02-27"
+    ],
+    "note": "起点早一天"
+   }
+  },
+  {
+   "ts": "20261122T090500.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-13",
+   "base": null,
+   "value": {
+    "id": "c-pc-13",
+    "symbol": "AAPL",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "node": "step",
+    "seen": [],
+    "add": true
+   }
+  }
+ ]
+}

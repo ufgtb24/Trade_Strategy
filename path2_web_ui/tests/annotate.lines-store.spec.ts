@@ -52,11 +52,11 @@ describe('乐观重放与后端重放同一批的结果逐键相同', () => {
   })
 })
 
-describe('lines 派生 note / nodes:和存下的(后端按同一规则核过)一致', () => {
-  const fixtures = expected.state.charts.flatMap((c: any) => [...(c.feedback ?? []), ...c.samples])
-    .filter((x: any) => x.lines)
+describe('lines 派生 note / nodes:和存下的(后端保存时按同一规则核过)一致', () => {
+  // 批次文件里写过的每条(含后来删掉的那条,它的原话最刁:末尾空行、emoji、生僻字)
+  const fixtures = batches.flat().map(op => op.value).filter((x: any) => x?.lines)
   it('例子里每条带 lines 的记录', () => {
-    expect(fixtures.length).toBeGreaterThanOrEqual(4)
+    expect(fixtures.length).toBe(4)
     for (const x of fixtures) {
       expect(linesNote(x.lines)).toBe(x.note ?? '')
       if ('target' in x) expect(linesNodes(x.lines)).toEqual(x.nodes ?? [])
