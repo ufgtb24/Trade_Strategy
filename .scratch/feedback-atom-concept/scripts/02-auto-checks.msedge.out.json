@@ -1,0 +1,2139 @@
+{
+ "page": "file:///home/yu/PycharmProjects/Trade_Strategy/.scratch/feedback-atom-concept/prototypes/02-inline-atom/index.html",
+ "chromium": "152.0.4191.66",
+ "when": "2026-11-20T10:15:32.909Z",
+ "kinds": {
+  "ta": [
+   {
+    "name": "library loaded",
+    "ok": true,
+    "detail": "lib: -"
+   },
+   {
+    "name": "1a composing Enter (kc229) does not save",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "1a committed text in place",
+    "ok": true,
+    "detail": [
+     "jia"
+    ]
+   },
+   {
+    "name": "1b composing Esc (kc229) does not close",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "1b cancelled composition leaves text",
+    "ok": true,
+    "detail": [
+     "jia"
+    ]
+   },
+   {
+    "name": "2a [ opens popup",
+    "ok": true,
+    "detail": {
+     "C": {
+      "saved": 0,
+      "closed": 0,
+      "picked": 0,
+      "popup_esc": 0,
+      "wait_cancel": 0,
+      "marked": 0,
+      "atom_del": 0,
+      "global_fired": 0
+     },
+     "ser": {
+      "lines": [
+       {
+        "head": {
+         "node": "step",
+         "start": "2022-07-25",
+         "end": "2022-08-01",
+         "ok": {
+          "start": false,
+          "end": false
+         }
+        },
+        "body": [
+         "jia"
+        ]
+       }
+      ],
+      "note": "jia"
+     },
+     "pop": true,
+     "items": [
+      "持续阴跌",
+      "较长时间的阴跌",
+      "缩量横盘",
+      "放量突破",
+      "派发",
+      "高位放量滞涨",
+      "回踩不破"
+     ],
+     "ok": true,
+     "rt": null,
+     "n": 1
+    }
+   },
+   {
+    "name": "2b composing Enter does not pick",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "2c popup still open, filtered by committed text",
+    "ok": true,
+    "detail": [
+     "持续阴跌",
+     "较长时间的阴跌"
+    ]
+   },
+   {
+    "name": "2d Enter picks",
+    "ok": true,
+    "detail": [
+     "jia",
+     {
+      "atom": "持续阴跌"
+     }
+    ]
+   },
+   {
+    "name": "2e0 【 still in composition: popup not open yet",
+    "ok": true,
+    "detail": {
+     "C": {
+      "saved": 0,
+      "closed": 0,
+      "picked": 0,
+      "popup_esc": 0,
+      "wait_cancel": 0,
+      "marked": 0,
+      "atom_del": 0,
+      "global_fired": 0
+     },
+     "ser": {
+      "lines": [
+       {
+        "head": {
+         "node": "step",
+         "start": "2022-07-25",
+         "end": "2022-08-01",
+         "ok": {
+          "start": false,
+          "end": false
+         }
+        },
+        "body": [
+         "【"
+        ]
+       }
+      ],
+      "note": "【"
+     },
+     "pop": false,
+     "items": [
+      "持续阴跌",
+      "较长时间的阴跌"
+     ],
+     "ok": true,
+     "rt": null,
+     "n": 1
+    }
+   },
+   {
+    "name": "2e 【 committed by IME opens popup",
+    "ok": true,
+    "detail": []
+   },
+   {
+    "name": "3a compose right after atom",
+    "ok": true,
+    "detail": [
+     "jia",
+     {
+      "atom": "持续阴跌"
+     },
+     "放量"
+    ]
+   },
+   {
+    "name": "3b compose right before atom",
+    "ok": true,
+    "detail": [
+     "jia前",
+     {
+      "atom": "持续阴跌"
+     },
+     "放量"
+    ]
+   },
+   {
+    "name": "4a two adjacent atoms inserted",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "4b compose between two atoms (ArrowLeft from end)",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     "中间",
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "5a Backspace after atom deletes it whole",
+    "ok": true,
+    "detail": {
+     "body": [
+      {
+       "atom": "持续阴跌"
+      },
+      "中间"
+     ],
+     "byOwnHandler": true
+    }
+   },
+   {
+    "name": "5b Ctrl+Z brings the atom back whole",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     "中间",
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "5c mark selected words",
+    "ok": true,
+    "detail": [
+     "abc ",
+     {
+      "atom": "def"
+     }
+    ]
+   },
+   {
+    "name": "5d marked atom deletes whole",
+    "ok": true,
+    "detail": [
+     "abc "
+    ]
+   },
+   {
+    "name": "6a Esc closes popup only",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6b Esc cancels waiting only",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 1,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6c third Esc closes panel",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 1,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 1,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6d Enter saves",
+    "ok": true,
+    "detail": "x"
+   },
+   {
+    "name": "7a Shift+Enter starts a new line",
+    "ok": true,
+    "detail": "a\nb"
+   },
+   {
+    "name": "7b Backspace on empty line removes it",
+    "ok": true,
+    "detail": 1
+   },
+   {
+    "name": "8 sample round-trip",
+    "ok": true,
+    "detail": {
+     "lines": [
+      {
+       "head": {
+        "node": "step",
+        "start": "2022-07-25",
+        "end": "2022-08-01",
+        "ok": {
+         "start": false,
+         "end": false
+        }
+       },
+       "body": [
+        "突破后",
+        {
+         "atom": "持续阴跌"
+        },
+        {
+         "atom": "缩量横盘"
+        },
+        "，跌掉一半，",
+        {
+         "atom": "派发"
+        }
+       ]
+      },
+      {
+       "head": null,
+       "body": [
+        {
+         "atom": "放量突破"
+        },
+        "之后没有回踩，疑似",
+        {
+         "atom": "较长时间的阴跌"
+        }
+       ]
+      }
+     ],
+     "note": "突破后持续阴跌缩量横盘，跌掉一半，派发\n放量突破之后没有回踩，疑似较长时间的阴跌"
+    }
+   },
+   {
+    "name": "9 click in atom middle then type: atom intact, Q outside",
+    "ok": true,
+    "detail": [
+     "突破后Q",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     }
+    ]
+   },
+   {
+    "name": "10 click right of trailing atom then type: goes after it",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     },
+     "R"
+    ]
+   },
+   {
+    "name": "11 compose after trailing atom",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     },
+     "R尾"
+    ]
+   },
+   {
+    "name": "12a wheel over an unfocused date does nothing",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-25",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12b wheel up on focused date: one bar later, page not scrolled",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-26",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12c Shift+wheel: five bars (clamped at end)",
+    "ok": true,
+    "detail": {
+     "head": {
+      "node": "step",
+      "start": "2022-08-01",
+      "end": "2022-08-01",
+      "ok": {
+       "start": false,
+       "end": false
+      }
+     },
+     "log": "  5952 head: start +5 -> 2022-08-01"
+    }
+   },
+   {
+    "name": "12d ↓ one bar earlier, ↑ one bar later",
+    "ok": true,
+    "detail": {
+     "afterDown": "2022-07-29",
+     "now": "2022-08-01"
+    }
+   },
+   {
+    "name": "12e Space confirms and does not scroll the page",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-08-01",
+     "end": "2022-08-01",
+     "ok": {
+      "start": true,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12f Backspace returns to unmoved",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-25",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12g ←/→ on date do nothing",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "12h Delete / PageUp / PageDown / Shift+F / Shift+B blocked while focus on date",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "12i Enter on date saves",
+    "ok": true,
+    "detail": {
+     "saved": 1,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "13 long wrapped line keeps atoms",
+    "ok": true,
+    "detail": [
+     "这是一句很长的话用来看折行时原子的底色和字能不能对得上",
+     {
+      "atom": "持续阴跌"
+     },
+     "然后接着写一段 mixed English words and 数字 12345 再接一个",
+     {
+      "atom": "较长时间的阴跌"
+     },
+     "结尾。"
+    ]
+   },
+   {
+    "name": "14a dblclick in atom then type: atom never half-edited",
+    "ok": true,
+    "detail": [
+     "突破后W",
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     }
+    ]
+   },
+   {
+    "name": "14b Shift+→ over leading atom then compose: atom removed whole or kept whole",
+    "ok": true,
+    "detail": [
+     "替之后没有回踩，疑似",
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "14c Ctrl+Backspace after trailing atom: atom gone whole or intact, never half",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，"
+    ]
+   },
+   {
+    "name": "14d Ctrl+Z after composition undoes the committed words",
+    "ok": true,
+    "detail": [
+     "ab"
+    ]
+   },
+   {
+    "name": "15a mouse-drag over plain words then mark",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "abc"
+     },
+     " ",
+     {
+      "atom": "持续阴跌"
+     },
+     " xyz"
+    ]
+   },
+   {
+    "name": "15b drag from words into atom middle, then type: atom gone whole or kept whole",
+    "ok": true,
+    "detail": [
+     "aX xyz"
+    ]
+   },
+   {
+    "name": "15c drag from atom middle out to words, then type: atom gone whole or kept whole",
+    "ok": true,
+    "detail": [
+     "abc Yz"
+    ]
+   },
+   {
+    "name": "15d Shift+End then Shift+← shrinks back over the atom",
+    "ok": true,
+    "detail": [
+     "Z",
+     {
+      "atom": "持续阴跌"
+     }
+    ]
+   },
+   {
+    "name": "no page errors",
+    "ok": true,
+    "detail": []
+   }
+  ],
+  "pm": [
+   {
+    "name": "library loaded",
+    "ok": true,
+    "detail": "lib: prosemirror-view 1.42.9 ready"
+   },
+   {
+    "name": "1a composing Enter (kc229) does not save",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "1a committed text in place",
+    "ok": true,
+    "detail": [
+     "jia"
+    ]
+   },
+   {
+    "name": "1b composing Esc (kc229) does not close",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "1b cancelled composition leaves text",
+    "ok": true,
+    "detail": [
+     "jia"
+    ]
+   },
+   {
+    "name": "2a [ opens popup",
+    "ok": true,
+    "detail": {
+     "C": {
+      "saved": 0,
+      "closed": 0,
+      "picked": 0,
+      "popup_esc": 0,
+      "wait_cancel": 0,
+      "marked": 0,
+      "atom_del": 0,
+      "global_fired": 0
+     },
+     "ser": {
+      "lines": [
+       {
+        "head": {
+         "node": "step",
+         "start": "2022-07-25",
+         "end": "2022-08-01",
+         "ok": {
+          "start": false,
+          "end": false
+         }
+        },
+        "body": [
+         "jia"
+        ]
+       }
+      ],
+      "note": "jia"
+     },
+     "pop": true,
+     "items": [
+      "持续阴跌",
+      "较长时间的阴跌",
+      "缩量横盘",
+      "放量突破",
+      "派发",
+      "高位放量滞涨",
+      "回踩不破"
+     ],
+     "ok": true,
+     "rt": null,
+     "n": 1
+    }
+   },
+   {
+    "name": "2b composing Enter does not pick",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "2c popup still open, filtered by committed text",
+    "ok": true,
+    "detail": [
+     "持续阴跌",
+     "较长时间的阴跌"
+    ]
+   },
+   {
+    "name": "2d Enter picks",
+    "ok": true,
+    "detail": [
+     "jia",
+     {
+      "atom": "持续阴跌"
+     }
+    ]
+   },
+   {
+    "name": "2e0 【 still in composition: popup not open yet",
+    "ok": true,
+    "detail": {
+     "C": {
+      "saved": 0,
+      "closed": 0,
+      "picked": 0,
+      "popup_esc": 0,
+      "wait_cancel": 0,
+      "marked": 0,
+      "atom_del": 0,
+      "global_fired": 0
+     },
+     "ser": {
+      "lines": [
+       {
+        "head": {
+         "node": "step",
+         "start": "2022-07-25",
+         "end": "2022-08-01",
+         "ok": {
+          "start": false,
+          "end": false
+         }
+        },
+        "body": [
+         "【"
+        ]
+       }
+      ],
+      "note": "【"
+     },
+     "pop": false,
+     "items": [
+      "持续阴跌",
+      "较长时间的阴跌"
+     ],
+     "ok": true,
+     "rt": null,
+     "n": 1
+    }
+   },
+   {
+    "name": "2e 【 committed by IME opens popup",
+    "ok": true,
+    "detail": []
+   },
+   {
+    "name": "3a compose right after atom",
+    "ok": true,
+    "detail": [
+     "jia",
+     {
+      "atom": "持续阴跌"
+     },
+     "放量"
+    ]
+   },
+   {
+    "name": "3b compose right before atom",
+    "ok": true,
+    "detail": [
+     "jia前",
+     {
+      "atom": "持续阴跌"
+     },
+     "放量"
+    ]
+   },
+   {
+    "name": "4a two adjacent atoms inserted",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "4b compose between two atoms (ArrowLeft from end)",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     "中间",
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "5a Backspace after atom deletes it whole",
+    "ok": true,
+    "detail": {
+     "body": [
+      {
+       "atom": "持续阴跌"
+      },
+      "中间"
+     ],
+     "byOwnHandler": true
+    }
+   },
+   {
+    "name": "5b Ctrl+Z brings the atom back whole",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     "中间",
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "5c mark selected words",
+    "ok": true,
+    "detail": [
+     "abc ",
+     {
+      "atom": "def"
+     }
+    ]
+   },
+   {
+    "name": "5d marked atom deletes whole",
+    "ok": true,
+    "detail": [
+     "abc "
+    ]
+   },
+   {
+    "name": "6a Esc closes popup only",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6b Esc cancels waiting only",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 1,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6c third Esc closes panel",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 1,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 1,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6d Enter saves",
+    "ok": true,
+    "detail": "x"
+   },
+   {
+    "name": "7a Shift+Enter starts a new line",
+    "ok": true,
+    "detail": "a\nb"
+   },
+   {
+    "name": "7b Backspace on empty line removes it",
+    "ok": true,
+    "detail": 1
+   },
+   {
+    "name": "8 sample round-trip",
+    "ok": true,
+    "detail": {
+     "lines": [
+      {
+       "head": {
+        "node": "step",
+        "start": "2022-07-25",
+        "end": "2022-08-01",
+        "ok": {
+         "start": false,
+         "end": false
+        }
+       },
+       "body": [
+        "突破后",
+        {
+         "atom": "持续阴跌"
+        },
+        {
+         "atom": "缩量横盘"
+        },
+        "，跌掉一半，",
+        {
+         "atom": "派发"
+        }
+       ]
+      },
+      {
+       "head": null,
+       "body": [
+        {
+         "atom": "放量突破"
+        },
+        "之后没有回踩，疑似",
+        {
+         "atom": "较长时间的阴跌"
+        }
+       ]
+      }
+     ],
+     "note": "突破后持续阴跌缩量横盘，跌掉一半，派发\n放量突破之后没有回踩，疑似较长时间的阴跌"
+    }
+   },
+   {
+    "name": "9 click in atom middle then type: atom intact, Q outside",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     "Q",
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     }
+    ]
+   },
+   {
+    "name": "10 click right of trailing atom then type: goes after it",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     },
+     "R"
+    ]
+   },
+   {
+    "name": "11 compose after trailing atom",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     },
+     "R尾"
+    ]
+   },
+   {
+    "name": "12a wheel over an unfocused date does nothing",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-25",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12b wheel up on focused date: one bar later, page not scrolled",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-26",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12c Shift+wheel: five bars (clamped at end)",
+    "ok": true,
+    "detail": {
+     "head": {
+      "node": "step",
+      "start": "2022-08-01",
+      "end": "2022-08-01",
+      "ok": {
+       "start": false,
+       "end": false
+      }
+     },
+     "log": "  8137 head: start +5 -> 2022-08-01"
+    }
+   },
+   {
+    "name": "12d ↓ one bar earlier, ↑ one bar later",
+    "ok": true,
+    "detail": {
+     "afterDown": "2022-07-29",
+     "now": "2022-08-01"
+    }
+   },
+   {
+    "name": "12e Space confirms and does not scroll the page",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-08-01",
+     "end": "2022-08-01",
+     "ok": {
+      "start": true,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12f Backspace returns to unmoved",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-25",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12g ←/→ on date do nothing",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "12h Delete / PageUp / PageDown / Shift+F / Shift+B blocked while focus on date",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "12i Enter on date saves",
+    "ok": true,
+    "detail": {
+     "saved": 1,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "13 long wrapped line keeps atoms",
+    "ok": true,
+    "detail": [
+     "这是一句很长的话用来看折行时原子的底色和字能不能对得上",
+     {
+      "atom": "持续阴跌"
+     },
+     "然后接着写一段 mixed English words and 数字 12345 再接一个",
+     {
+      "atom": "较长时间的阴跌"
+     },
+     "结尾。"
+    ]
+   },
+   {
+    "name": "14a dblclick in atom then type: atom never half-edited",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     "W",
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     }
+    ]
+   },
+   {
+    "name": "14b Shift+→ over leading atom then compose: atom removed whole or kept whole",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "放量突破"
+     },
+     "之后没有回踩，疑似",
+     {
+      "atom": "较长时间的阴跌"
+     },
+     "替"
+    ]
+   },
+   {
+    "name": "14c Ctrl+Backspace after trailing atom: atom gone whole or intact, never half",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，"
+    ]
+   },
+   {
+    "name": "14d Ctrl+Z after composition undoes the committed words",
+    "ok": true,
+    "detail": [
+     "ab"
+    ]
+   },
+   {
+    "name": "15a mouse-drag over plain words then mark",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "abc"
+     },
+     " ",
+     {
+      "atom": "持续阴跌"
+     },
+     " xyz"
+    ]
+   },
+   {
+    "name": "15b drag from words into atom middle, then type: atom gone whole or kept whole",
+    "ok": true,
+    "detail": [
+     "aX",
+     {
+      "atom": "持续阴跌"
+     },
+     " xyz"
+    ]
+   },
+   {
+    "name": "15c drag from atom middle out to words, then type: atom gone whole or kept whole",
+    "ok": true,
+    "detail": [
+     "abc ",
+     {
+      "atom": "持续阴跌"
+     },
+     " xyYz"
+    ]
+   },
+   {
+    "name": "15d Shift+End then Shift+← shrinks back over the atom",
+    "ok": true,
+    "detail": [
+     "Z",
+     {
+      "atom": "持续阴跌"
+     }
+    ]
+   },
+   {
+    "name": "no page errors",
+    "ok": true,
+    "detail": []
+   }
+  ],
+  "ce": [
+   {
+    "name": "library loaded",
+    "ok": true,
+    "detail": "lib: -"
+   },
+   {
+    "name": "1a composing Enter (kc229) does not save",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "1a committed text in place",
+    "ok": true,
+    "detail": [
+     "jia"
+    ]
+   },
+   {
+    "name": "1b composing Esc (kc229) does not close",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "1b cancelled composition leaves text",
+    "ok": true,
+    "detail": [
+     "jia"
+    ]
+   },
+   {
+    "name": "2a [ opens popup",
+    "ok": true,
+    "detail": {
+     "C": {
+      "saved": 0,
+      "closed": 0,
+      "picked": 0,
+      "popup_esc": 0,
+      "wait_cancel": 0,
+      "marked": 0,
+      "atom_del": 0,
+      "global_fired": 0
+     },
+     "ser": {
+      "lines": [
+       {
+        "head": {
+         "node": "step",
+         "start": "2022-07-25",
+         "end": "2022-08-01",
+         "ok": {
+          "start": false,
+          "end": false
+         }
+        },
+        "body": [
+         "jia"
+        ]
+       }
+      ],
+      "note": "jia"
+     },
+     "pop": true,
+     "items": [
+      "持续阴跌",
+      "较长时间的阴跌",
+      "缩量横盘",
+      "放量突破",
+      "派发",
+      "高位放量滞涨",
+      "回踩不破"
+     ],
+     "ok": true,
+     "rt": null,
+     "n": 1
+    }
+   },
+   {
+    "name": "2b composing Enter does not pick",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "2c popup still open, filtered by committed text",
+    "ok": true,
+    "detail": [
+     "持续阴跌",
+     "较长时间的阴跌"
+    ]
+   },
+   {
+    "name": "2d Enter picks",
+    "ok": true,
+    "detail": [
+     "jia",
+     {
+      "atom": "持续阴跌"
+     }
+    ]
+   },
+   {
+    "name": "2e0 【 still in composition: popup not open yet",
+    "ok": true,
+    "detail": {
+     "C": {
+      "saved": 0,
+      "closed": 0,
+      "picked": 0,
+      "popup_esc": 0,
+      "wait_cancel": 0,
+      "marked": 0,
+      "atom_del": 0,
+      "global_fired": 0
+     },
+     "ser": {
+      "lines": [
+       {
+        "head": {
+         "node": "step",
+         "start": "2022-07-25",
+         "end": "2022-08-01",
+         "ok": {
+          "start": false,
+          "end": false
+         }
+        },
+        "body": [
+         "【"
+        ]
+       }
+      ],
+      "note": "【"
+     },
+     "pop": false,
+     "items": [
+      "持续阴跌",
+      "较长时间的阴跌"
+     ],
+     "ok": true,
+     "rt": null,
+     "n": 1
+    }
+   },
+   {
+    "name": "2e 【 committed by IME opens popup",
+    "ok": true,
+    "detail": []
+   },
+   {
+    "name": "3a compose right after atom",
+    "ok": false,
+    "detail": [
+     "jia",
+     {
+      "atom": "持续阴跌"
+     },
+     "f放量"
+    ]
+   },
+   {
+    "name": "3b compose right before atom",
+    "ok": false,
+    "detail": [
+     "jia前",
+     {
+      "atom": "持续阴跌"
+     },
+     "f放量"
+    ]
+   },
+   {
+    "name": "4a two adjacent atoms inserted",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "4b compose between two atoms (ArrowLeft from end)",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     "中间",
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "5a Backspace after atom deletes it whole",
+    "ok": true,
+    "detail": {
+     "body": [
+      {
+       "atom": "持续阴跌"
+      },
+      "中间"
+     ],
+     "byOwnHandler": false
+    }
+   },
+   {
+    "name": "5b Ctrl+Z brings the atom back whole",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "持续阴跌"
+     },
+     "中间",
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "5c mark selected words",
+    "ok": true,
+    "detail": [
+     "abc ",
+     {
+      "atom": "def"
+     }
+    ]
+   },
+   {
+    "name": "5d marked atom deletes whole",
+    "ok": true,
+    "detail": [
+     "abc "
+    ]
+   },
+   {
+    "name": "6a Esc closes popup only",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6b Esc cancels waiting only",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 1,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6c third Esc closes panel",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 1,
+     "picked": 0,
+     "popup_esc": 1,
+     "wait_cancel": 1,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "6d Enter saves",
+    "ok": true,
+    "detail": "x"
+   },
+   {
+    "name": "7a Shift+Enter starts a new line",
+    "ok": true,
+    "detail": "a\nb"
+   },
+   {
+    "name": "7b Backspace on empty line removes it",
+    "ok": true,
+    "detail": 1
+   },
+   {
+    "name": "8 sample round-trip",
+    "ok": true,
+    "detail": {
+     "lines": [
+      {
+       "head": {
+        "node": "step",
+        "start": "2022-07-25",
+        "end": "2022-08-01",
+        "ok": {
+         "start": false,
+         "end": false
+        }
+       },
+       "body": [
+        "突破后",
+        {
+         "atom": "持续阴跌"
+        },
+        {
+         "atom": "缩量横盘"
+        },
+        "，跌掉一半，",
+        {
+         "atom": "派发"
+        }
+       ]
+      },
+      {
+       "head": null,
+       "body": [
+        {
+         "atom": "放量突破"
+        },
+        "之后没有回踩，疑似",
+        {
+         "atom": "较长时间的阴跌"
+        }
+       ]
+      }
+     ],
+     "note": "突破后持续阴跌缩量横盘，跌掉一半，派发\n放量突破之后没有回踩，疑似较长时间的阴跌"
+    }
+   },
+   {
+    "name": "9 click in atom middle then type: atom intact, Q outside",
+    "ok": false,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     }
+    ]
+   },
+   {
+    "name": "10 click right of trailing atom then type: goes after it",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     },
+     "R"
+    ]
+   },
+   {
+    "name": "11 compose after trailing atom",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     },
+     "R尾"
+    ]
+   },
+   {
+    "name": "12a wheel over an unfocused date does nothing",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-25",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12b wheel up on focused date: one bar later, page not scrolled",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-26",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12c Shift+wheel: five bars (clamped at end)",
+    "ok": true,
+    "detail": {
+     "head": {
+      "node": "step",
+      "start": "2022-08-01",
+      "end": "2022-08-01",
+      "ok": {
+       "start": false,
+       "end": false
+      }
+     },
+     "log": "  5710 head: start +5 -> 2022-08-01"
+    }
+   },
+   {
+    "name": "12d ↓ one bar earlier, ↑ one bar later",
+    "ok": true,
+    "detail": {
+     "afterDown": "2022-07-29",
+     "now": "2022-08-01"
+    }
+   },
+   {
+    "name": "12e Space confirms and does not scroll the page",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-08-01",
+     "end": "2022-08-01",
+     "ok": {
+      "start": true,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12f Backspace returns to unmoved",
+    "ok": true,
+    "detail": {
+     "node": "step",
+     "start": "2022-07-25",
+     "end": "2022-08-01",
+     "ok": {
+      "start": false,
+      "end": false
+     }
+    }
+   },
+   {
+    "name": "12g ←/→ on date do nothing",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "12h Delete / PageUp / PageDown / Shift+F / Shift+B blocked while focus on date",
+    "ok": true,
+    "detail": {
+     "saved": 0,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "12i Enter on date saves",
+    "ok": true,
+    "detail": {
+     "saved": 1,
+     "closed": 0,
+     "picked": 0,
+     "popup_esc": 0,
+     "wait_cancel": 0,
+     "marked": 0,
+     "atom_del": 0,
+     "global_fired": 0
+    }
+   },
+   {
+    "name": "13 long wrapped line keeps atoms",
+    "ok": true,
+    "detail": [
+     "这是一句很长的话用来看折行时原子的底色和字能不能对得上",
+     {
+      "atom": "持续阴跌"
+     },
+     "然后接着写一段 mixed English words and 数字 12345 再接一个",
+     {
+      "atom": "较长时间的阴跌"
+     },
+     "结尾。"
+    ]
+   },
+   {
+    "name": "14a dblclick in atom then type: atom never half-edited",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，",
+     {
+      "atom": "派发"
+     }
+    ]
+   },
+   {
+    "name": "14b Shift+→ over leading atom then compose: atom removed whole or kept whole",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "放量突破"
+     },
+     "之后没有回踩，疑似",
+     {
+      "atom": "较长时间的阴跌"
+     }
+    ]
+   },
+   {
+    "name": "14c Ctrl+Backspace after trailing atom: atom gone whole or intact, never half",
+    "ok": true,
+    "detail": [
+     "突破后",
+     {
+      "atom": "持续阴跌"
+     },
+     {
+      "atom": "缩量横盘"
+     },
+     "，跌掉一半，"
+    ]
+   },
+   {
+    "name": "14d Ctrl+Z after composition undoes the committed words",
+    "ok": false,
+    "detail": [
+     "abce"
+    ]
+   },
+   {
+    "name": "15a mouse-drag over plain words then mark",
+    "ok": true,
+    "detail": [
+     {
+      "atom": "abc"
+     },
+     " ",
+     {
+      "atom": "持续阴跌"
+     },
+     " xyz"
+    ]
+   },
+   {
+    "name": "15b drag from words into atom middle, then type: atom gone whole or kept whole",
+    "ok": true,
+    "detail": [
+     "aX",
+     {
+      "atom": "持续阴跌"
+     },
+     " xyz"
+    ]
+   },
+   {
+    "name": "15c drag from atom middle out to words, then type: atom gone whole or kept whole",
+    "ok": true,
+    "detail": [
+     "abc ",
+     {
+      "atom": "持续阴跌"
+     },
+     " xyz"
+    ]
+   },
+   {
+    "name": "15d Shift+End then Shift+← shrinks back over the atom",
+    "ok": true,
+    "detail": [
+     "Z",
+     {
+      "atom": "持续阴跌"
+     }
+    ]
+   },
+   {
+    "name": "no page errors",
+    "ok": true,
+    "detail": []
+   }
+  ]
+ },
+ "misc": {
+  "ta_enter_kc13_during_composition": {
+   "saved": 0,
+   "body": [
+    "jiaxy"
+   ],
+   "keydown": "   430 keydown           key=\"Enter\" code=Enter kc=13 comp=true @window-capture"
+  },
+  "ta_dblclick_type": [
+   "突破后W",
+   {
+    "atom": "缩量横盘"
+   },
+   "，跌掉一半，",
+   {
+    "atom": "派发"
+   }
+  ],
+  "ta_shift_right_compose": [
+   "替之后没有回踩，疑似",
+   {
+    "atom": "较长时间的阴跌"
+   }
+  ],
+  "ta_ctrl_backspace": [
+   "突破后",
+   {
+    "atom": "持续阴跌"
+   },
+   {
+    "atom": "缩量横盘"
+   },
+   "，跌掉一半，"
+  ],
+  "ta_drag_into_atom": [
+   "aX xyz"
+  ],
+  "ta_drag_out_selection": [
+   4,
+   11
+  ],
+  "ta_drag_out_of_atom": [
+   "abc Yz"
+  ],
+  "ta_shift_left_log": [
+   " 13002 ta: snap selection 1,5->1,8",
+   " 14202 ta: snap selection 5,11->4,11",
+   " 14610 ta: snap selection 0,6->0,3"
+  ],
+  "pm_enter_kc13_during_composition": {
+   "saved": 0,
+   "body": [
+    "jiaxy"
+   ],
+   "keydown": "  2579 keydown           key=\"Enter\" code=Enter kc=13 comp=true @window-capture"
+  },
+  "pm_dblclick_type": [
+   "突破后",
+   {
+    "atom": "持续阴跌"
+   },
+   "W",
+   {
+    "atom": "缩量横盘"
+   },
+   "，跌掉一半，",
+   {
+    "atom": "派发"
+   }
+  ],
+  "pm_shift_right_compose": [
+   {
+    "atom": "放量突破"
+   },
+   "之后没有回踩，疑似",
+   {
+    "atom": "较长时间的阴跌"
+   },
+   "替"
+  ],
+  "pm_ctrl_backspace": [
+   "突破后",
+   {
+    "atom": "持续阴跌"
+   },
+   {
+    "atom": "缩量横盘"
+   },
+   "，跌掉一半，"
+  ],
+  "pm_drag_into_atom": [
+   "aX",
+   {
+    "atom": "持续阴跌"
+   },
+   " xyz"
+  ],
+  "pm_drag_out_selection": "",
+  "pm_drag_out_of_atom": [
+   "abc ",
+   {
+    "atom": "持续阴跌"
+   },
+   " xyYz"
+  ],
+  "ce_enter_kc13_during_composition": {
+   "saved": 0,
+   "body": [
+    "jiaxy"
+   ],
+   "keydown": "   377 keydown           key=\"Enter\" code=Enter kc=13 comp=true @window-capture"
+  },
+  "ce_dblclick_type": [
+   "突破后",
+   {
+    "atom": "持续阴跌"
+   },
+   {
+    "atom": "缩量横盘"
+   },
+   "，跌掉一半，",
+   {
+    "atom": "派发"
+   }
+  ],
+  "ce_shift_right_compose": [
+   {
+    "atom": "放量突破"
+   },
+   "之后没有回踩，疑似",
+   {
+    "atom": "较长时间的阴跌"
+   }
+  ],
+  "ce_ctrl_backspace": [
+   "突破后",
+   {
+    "atom": "持续阴跌"
+   },
+   {
+    "atom": "缩量横盘"
+   },
+   "，跌掉一半，"
+  ],
+  "ce_drag_into_atom": [
+   "aX",
+   {
+    "atom": "持续阴跌"
+   },
+   " xyz"
+  ],
+  "ce_drag_out_selection": "续阴跌",
+  "ce_drag_out_of_atom": [
+   "abc ",
+   {
+    "atom": "持续阴跌"
+   },
+   " xyz"
+  ],
+  "editContext": {
+   "supported": true,
+   "isContentEditable": false,
+   "matchesGuardSelector": false,
+   "activeIsDiv": true,
+   "tagName": "DIV"
+  }
+ },
+ "summary": {
+  "ta": "48/48",
+  "pm": "48/48",
+  "ce": "44/48"
+ }
+}

@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inline Atom Trial</title>
+<!--
+  票 02 试验页：原话里嵌原子的三种编辑器做法，同一套面板按键规则。
+  只含编辑器本身，不连后端。直接用浏览器打开本文件即可（ProseMirror 从 cdn.jsdelivr.net 按精确版本加载）。
+  ta = textarea + 底层高亮层（react-mentions 的做法）；pm = ProseMirror 行内原子节点；ce = 手写 contenteditable。
+-->
+<script type="importmap">
+{
+  "imports": {
+    "prosemirror-model": "https://cdn.jsdelivr.net/npm/prosemirror-model@1.25.12/dist/index.js",
+    "prosemirror-state": "https://cdn.jsdelivr.net/npm/prosemirror-state@1.4.4/dist/index.js",
+    "prosemirror-view": "https://cdn.jsdelivr.net/npm/prosemirror-view@1.42.9/dist/index.js",
+    "prosemirror-transform": "https://cdn.jsdelivr.net/npm/prosemirror-transform@1.12.5/dist/index.js",
+    "prosemirror-keymap": "https://cdn.jsdelivr.net/npm/prosemirror-keymap@1.2.3/dist/index.js",
+    "prosemirror-history": "https://cdn.jsdelivr.net/npm/prosemirror-history@1.5.1/dist/index.js",
+    "orderedmap": "https://cdn.jsdelivr.net/npm/orderedmap@2.1.1/dist/index.js",
+    "w3c-keyname": "https://cdn.jsdelivr.net/npm/w3c-keyname@2.2.8/index.js",
+    "rope-sequence": "https://cdn.jsdelivr.net/npm/rope-sequence@1.3.4/dist/index.js"
+  }
+}
+</script>
+<style>
+:root {
+  --ink: #000; --bg: #fff; --page: #f4f4f4; --line: #9a9a9a; --line-strong: #555;
+  --atom-bg: #d6d6d6; --focus: rgb(26, 128, 186); --warm: #e07b00; --mono: ui-monospace, "DejaVu Sans Mono", Menlo, monospace;
+  --text: system-ui, "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; padding: 16px; background: var(--page); color: var(--ink); font: 14px/1.5 var(--text); }
+.mono, .k, button, .tab, .hd, .cnt, .log, .popup-h, .tag { font-family: var(--mono); font-size: 13px; color: var(--ink); }
+.wrap { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 540px) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); } }
+.bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 10px; }
+.tab { padding: 3px 10px; border: 1px solid var(--line-strong); background: var(--bg); cursor: pointer; border-radius: 3px; }
+.tab.on { border: 2px solid var(--ink); box-shadow: inset 0 -4px 0 var(--focus); font-weight: 700; }
+button { padding: 2px 8px; border: 1px solid var(--line-strong); background: var(--bg); border-radius: 3px; cursor: pointer; }
+.panel { background: var(--bg); border: 1px solid var(--line-strong); border-radius: 4px; padding: 8px 10px; position: relative; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.lines { display: flex; flex-direction: column; gap: 6px; }
+.line { display: flex; gap: 6px; align-items: flex-start; }
+.hd { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 3px; padding-top: 3px; max-width: 210px; }
+.hd .node { padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; background: var(--bg); }
+.hd .nil { color: #8a8a8a; }
+.hd-date { padding: 0 3px; border: 1px solid var(--line); border-radius: 3px; background: var(--bg); cursor: ns-resize; outline: none; }
+.hd-date:focus { border: 2px solid var(--focus); padding: 0 2px; }
+.hd-date.moved { font-weight: 700; text-decoration: underline; }
+.tag { padding: 0 3px; border: 1px solid var(--ink); border-radius: 3px; }
+.ed-slot { flex: 1 1 auto; min-width: 0; }
+/* 三种编辑器共用的外框：同字体、同内边距 */
+.ed-box { border: 1px solid var(--line); border-radius: 3px; background: var(--bg); }
+.ed-box:focus-within { border-color: var(--ink); }
+.ed { font: 15px/1.6 var(--text); color: var(--ink); padding: 3px 6px; margin: 0; min-height: calc(1.6em + 6px); outline: none; }
+/* 原子：用户的业务内容，正常字体 + 浅灰底 + 深色细框，靠深浅与底色分开 */
+.atom, .hl-atom { background: var(--atom-bg); border-radius: 2px; box-shadow: 0 0 0 1px var(--line-strong); }
+/* ta 的原子不能加内外边距（会和 textarea 里的字错开），两个原子挨着时靠左边一道深色竖条分开 */
+.hl-atom { box-shadow: 0 0 0 1px var(--line-strong), inset 2px 0 0 var(--line-strong); }
+.atom { padding: 0 1px; margin: 0 1px; white-space: nowrap; cursor: default; }
+/* ta：textarea 叠在高亮层上面。两者的盒子与排版必须一模一样，原子底色才对得上字 */
+.ta-wrap { position: relative; }
+.ta-hl, .ta-in { font: 15px/1.6 var(--text); padding: 3px 6px; margin: 0; border: 0; letter-spacing: normal;
+  white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; tab-size: 4; }
+.ta-hl { position: absolute; inset: 0; color: transparent; pointer-events: none; overflow: hidden; }
+.ta-in { position: relative; display: block; width: 100%; background: transparent; resize: none; overflow: hidden; color: var(--ink); outline: none; min-height: calc(1.6em + 6px); }
+.caret-mark { display: inline-block; width: 0; height: 1em; }
+/* pm */
+.ProseMirror { position: relative; word-wrap: break-word; white-space: pre-wrap; white-space: break-spaces; font-variant-ligatures: none; font-feature-settings: "liga" 0; }
+.ProseMirror p { margin: 0; }
+.ProseMirror-hideselection *::selection { background: transparent; }
+.ProseMirror-hideselection { caret-color: transparent; }
+.ProseMirror-selectednode { outline: 2px solid var(--focus); }
+img.ProseMirror-separator { display: inline !important; border: none !important; margin: 0 !important; }
+/* 提示 */
+.popup { position: fixed; z-index: 10; min-width: 180px; background: var(--bg); border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 2px 8px rgba(0,0,0,.25); padding: 3px; }
+.popup-h { padding: 0 4px 2px; border-bottom: 1px solid var(--line); margin-bottom: 2px; }
+.popup .it { padding: 1px 6px; cursor: pointer; border: 1px solid transparent; border-radius: 2px; }
+.popup .it.on { border-color: var(--ink); box-shadow: inset 4px 0 0 var(--focus); padding-left: 9px; }
+.popup .it span { background: var(--atom-bg); padding: 0 2px; }
+.popup .none { color: #8a8a8a; padding: 1px 6px; }
+.foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 8px; }
+.grow { flex: 1; }
+.waiting { padding: 0 4px; border: 2px dashed var(--warm); border-radius: 3px; }
+.side { min-width: 0; }
+.cnt { display: grid; grid-template-columns: repeat(4, max-content); gap: 2px 14px; background: var(--bg); border: 1px solid var(--line); padding: 6px 8px; border-radius: 3px; }
+.cnt b { font-size: 18px; }
+.cnt .bad b { box-shadow: inset 0 -4px 0 var(--warm); }
+h2 { font: 700 13px var(--mono); margin: 12px 0 4px; }
+pre.out { background: var(--bg); border: 1px solid var(--line); padding: 6px; margin: 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; word-break: break-all; max-height: 220px; overflow: auto; }
+textarea.log { width: 100%; height: 260px; font-size: 11.5px; line-height: 1.35; border: 1px solid var(--line); background: var(--bg); }
+.steps { background: var(--bg); border: 1px solid var(--line); padding: 6px 10px; border-radius: 3px; margin-top: 12px; }
+.steps ol { margin: 4px 0; padding-left: 20px; }
+.steps li { margin: 3px 0; }
+.status { padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; }
+.status.err { border: 2px solid var(--warm); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <div class="bar">
+      <span class="k">editor</span>
+      <span class="tab" data-kind="ta" title="textarea + highlight layer underneath (react-mentions approach); no library">ta</span>
+      <span class="tab" data-kind="pm" title="ProseMirror inline atom node (prosemirror-view 1.42.9 from cdn.jsdelivr.net)">pm</span>
+      <span class="tab" data-kind="ce" title="hand-written contenteditable, atoms are contenteditable=false spans; no library">ce</span>
+      <span class="grow"></span>
+      <span id="libStatus" class="status mono" title="library load status">lib: -</span>
+    </div>
+    <div class="panel" id="panel">
+      <div class="lines" id="lines"></div>
+      <div class="foot">
+        <button id="btnMark" title="turn the selected words into an atom (Alt+M)">mark</button>
+        <button id="btnPeriod" title="enter the 'drag a range on the chart' state; Esc cancels it">+period</button>
+        <span id="waitChip" class="mono"></span>
+        <span class="grow"></span>
+        <button id="btnSample" title="load a saved sample (tests restoring atom positions)">load sample</button>
+        <button id="btnReset" title="clear editor and counters">reset</button>
+        <button id="btnSave" title="save (Enter); Shift+Enter starts a new line; Esc: close hint, then cancel waiting, then close">save</button>
+      </div>
+    </div>
+    <div class="steps" id="steps">
+      <div class="mono">steps (see README.md)</div>
+      <ol>
+        <li>拼音打两个字，候选还在时按 <span class="mono">Enter</span>；再打一次拼音，候选还在时按 <span class="mono">Esc</span>。看 <span class="mono">saved</span>、<span class="mono">closed</span> 都还是 0。</li>
+        <li>打 <span class="mono">[</span>（中文标点下是【），弹出原子列表。① 拼音打 yin，候选还在时按 <span class="mono">Enter</span>（字母上屏，<span class="mono">picked</span> 仍 0）；② <span class="mono">Backspace</span> 删掉字母，拼音打「阴跌」空格上屏（列表只剩两条）；③ 按 <span class="mono">Enter</span>：<span class="mono">picked</span>=1、<span class="mono">saved</span>=0，原子进了句子。</li>
+        <li>把光标放到原子紧后面、紧前面，各用拼音打两个字。看字落在原子外边、原子还完整（<span class="mono">atoms_ok</span>=true）。</li>
+        <li>再插一个原子紧挨着第一个，光标放到两个原子之间，用拼音打字。看字落在两个原子中间。</li>
+        <li>光标在原子后按 <span class="mono">Backspace</span>：原子整个消失；<span class="mono">Ctrl+Z</span> 能否整个回来。鼠标拖选自己打的两个字点 <span class="mono">mark</span>：变成原子。从原子中间拖到旁边的字：松手后选区包住整个原子。</li>
+        <li>打 <span class="mono">[</span> 弹列表 → <span class="mono">Esc</span>（列表关）→ 点 <span class="mono">+period</span> → <span class="mono">Esc</span>（取消等待）→ <span class="mono">Esc</span>（<span class="mono">closed</span>+1）。最后 <span class="mono">Enter</span> 存（<span class="mono">saved</span>+1），看右边 <span class="mono">last_saved</span> 的字对不对。</li>
+      </ol>
+    </div>
+  </div>
+  <div class="side">
+    <div class="cnt" id="cnt"></div>
+    <h2>live</h2>
+    <pre class="out" id="live"></pre>
+    <h2>last_saved</h2>
+    <pre class="out" id="saved"></pre>
+    <h2>log <button id="btnCopy" title="copy the log">copy</button> <button id="btnClear" title="clear the log">clear</button></h2>
+    <textarea class="log" id="log" readonly spellcheck="false"></textarea>
+  </div>
+</div>
+<div class="popup" id="popup" hidden></div>
+
+<script type="module">
+// ============================================================================
+// 共用：原子库、交易日、正文格式
+// ============================================================================
+const LIB = ['持续阴跌', '较长时间的阴跌', '缩量横盘', '放量突破', '派发', '高位放量滞涨', '回踩不破']
+const TRIG = new Set(['[', '【'])
+const DAYS = (() => { const out = []; const d = new Date(Date.UTC(2022, 5, 1)); const end = Date.UTC(2022, 9, 31)
+  while (d.getTime() <= end) { const w = d.getUTCDay(); if (w !== 0 && w !== 6) out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 1) }
+  return out })()
+const SAMPLE = [
+  { head: { node: 'step', start: '2022-07-25', end: '2022-08-01' },
+    body: ['突破后', { atom: '持续阴跌' }, { atom: '缩量横盘' }, '，跌掉一半，', { atom: '派发' }] },
+  { head: null, body: [{ atom: '放量突破' }, '之后没有回踩，疑似', { atom: '较长时间的阴跌' }] },
+]
+/** 正文 = 字串与 {atom} 的列表：相邻字串并起来，空串去掉 */
+function normBody(body) {
+  const out = []
+  for (const s of body) {
+    if (typeof s === 'string') { if (!s) continue; if (typeof out[out.length - 1] === 'string') out[out.length - 1] += s; else out.push(s) }
+    else out.push({ atom: s.atom })
+  }
+  return out
+}
+const plainOf = body => body.map(s => (typeof s === 'string' ? s : s.atom)).join('')
+const h = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e }
+const composingKey = e => !!e.isComposing || e.keyCode === 229
+
+// ============================================================================
+// 日志与计数
+// ============================================================================
+const T0 = performance.now()
+const logEl = document.getElementById('log')
+const logLines = []
+function log(msg) {
+  logLines.push(`${(performance.now() - T0).toFixed(0).padStart(6)} ${msg}`)
+  if (logLines.length > 400) logLines.splice(0, logLines.length - 400)
+  logEl.value = logLines.join('\n'); logEl.scrollTop = logEl.scrollHeight
+}
+function logEv(e, where = '') {
+  const parts = [e.type.padEnd(17)]
+  if (e.key !== undefined) parts.push(`key=${JSON.stringify(e.key)} code=${e.code} kc=${e.keyCode} comp=${e.isComposing}${e.shiftKey ? ' shift' : ''}${e.altKey ? ' alt' : ''}${e.ctrlKey ? ' ctrl' : ''}${e.repeat ? ' repeat' : ''}`)
+  if (e.inputType !== undefined) parts.push(`it=${e.inputType} data=${JSON.stringify(e.data)} comp=${e.isComposing}`)
+  else if (e.data !== undefined) parts.push(`data=${JSON.stringify(e.data)}`)
+  if (where) parts.push(`@${where}`)
+  log(parts.join(' '))
+}
+const C = { saved: 0, closed: 0, picked: 0, popup_esc: 0, wait_cancel: 0, marked: 0, atom_del: 0, global_fired: 0 }
+let atomsOk = true, roundtrip = null
+function renderCounters() {
+  const el = document.getElementById('cnt')
+  const cells = Object.entries(C).map(([k, v]) => `<div class="${k === 'global_fired' && v ? 'bad' : ''}" data-c="${k}">${k} <b>${v}</b></div>`)
+  cells.push(`<div class="${atomsOk ? '' : 'bad'}" data-c="atoms_ok">atoms_ok <b>${atomsOk}</b></div>`)
+  cells.push(`<div data-c="roundtrip">roundtrip <b>${roundtrip === null ? '-' : roundtrip}</b></div>`)
+  el.innerHTML = cells.join('')
+}
+
+// ============================================================================
+// 做法 ta：textarea + 底层高亮层
+//   原子 = 值里的一段字 + 记下的起止；输入法组字全走原生 textarea。
+//   光标 / 选区落进原子内部时吸到边上；原子边上 Backspace / Delete 整个删；
+//   任何改动先按「改动前的选区」认出改了哪一段，碰坏的原子整个去掉；撤销自己管（快照）。
+// ============================================================================
+function findEdit(old, nv, hint, atoms) {
+  let p = 0; const m = Math.min(old.length, nv.length)
+  while (p < m && old[p] === nv[p]) p++
+  let q = 0
+  while (q < m - p && old[old.length - 1 - q] === nv[nv.length - 1 - q]) q++
+  const cands = []
+  for (let s = p; s >= Math.max(0, p - 64); s--) {
+    const shift = p - s, remEnd = old.length - q - shift, insEnd = nv.length - q - shift
+    if (remEnd < s || insEnd < s) break
+    const ins = nv.slice(s, insEnd)
+    if (old.slice(0, s) + ins + old.slice(remEnd) !== nv) break
+    cands.push({ start: s, remEnd, ins })
+  }
+  const bad = c => atoms.some(a => (c.remEnd > c.start
+    ? a.s < c.remEnd && a.e > c.start && !(a.s >= c.start && a.e <= c.remEnd)
+    : a.s < c.start && c.start < a.e))
+  cands.sort((x, y) => (bad(x) - bad(y)) || (Math.abs(x.start - hint) - Math.abs(y.start - hint)))
+  return cands[0]
+}
+
+function makeTA(slot, api) {
+  const box = h('div', { class: 'ed-box' })
+  const wrap = h('div', { class: 'ta-wrap' })
+  const hl = h('div', { class: 'ta-hl', 'aria-hidden': 'true' })
+  const ta = h('textarea', { class: 'ta-in', rows: '1', spellcheck: 'false', 'data-ed': 'ta' })
+  wrap.append(hl, ta); box.append(wrap); slot.append(box)
+  let value = '', atoms = [], composing = false, compStart = 0, anchor = null, prevSel = { s: 0, e: 0 }, arrowDir = 0, dragging = false
+  const hist = { stack: [], i: -1 }
+  const self = {}
+
+  function render(caretAt = null) {
+    hl.textContent = ''
+    let i = 0
+    const pushText = (from, to) => {
+      if (caretAt !== null && caretAt >= from && caretAt <= to && !hl.querySelector('.caret-mark')) {
+        hl.append(value.slice(from, caretAt), h('span', { class: 'caret-mark' }), value.slice(caretAt, to))
+      } else hl.append(value.slice(from, to))
+    }
+    for (const a of atoms) { pushText(i, a.s); hl.append(h('span', { class: 'hl-atom' }, value.slice(a.s, a.e))); i = a.e }
+    pushText(i, value.length)
+    hl.append('​')
+    ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`
+  }
+  function pushHist(kind) {
+    const snap = { value, atoms: atoms.map(a => ({ ...a })), s: ta.selectionStart, e: ta.selectionEnd, kind, t: Date.now() }
+    hist.stack.length = hist.i + 1
+    const top = hist.stack[hist.i]
+    if (top && kind === 'type' && top.kind === 'type' && snap.t - top.t < 800) hist.stack[hist.i] = snap
+    else { hist.stack.push(snap); hist.i++ }
+  }
+  function restore(snap) {
+    value = snap.value; atoms = snap.atoms.map(a => ({ ...a })); anchor = null
+    ta.value = value; ta.setSelectionRange(snap.s, snap.e); prevSel = { s: snap.s, e: snap.e }; render()
+  }
+  function undo() { if (hist.i > 0) { hist.i--; restore(hist.stack[hist.i]); log('ta: undo'); api.changed(self) } }
+  function redo() { if (hist.i < hist.stack.length - 1) { hist.i++; restore(hist.stack[hist.i]); log('ta: redo'); api.changed(self) } }
+  /** 程序改值：把 [s, e) 换成 text（不是原子），原子随之平移 */
+  function replaceRange(s, e, text, caret) {
+    const d = text.length - (e - s)
+    atoms = atoms.filter(a => a.e <= s || a.s >= e).map(a => (a.s >= e ? { ...a, s: a.s + d, e: a.e + d } : a))
+    if (anchor !== null) anchor = anchor >= e ? anchor + d : anchor > s ? null : anchor
+    value = value.slice(0, s) + text + value.slice(e)
+    ta.value = value; ta.setSelectionRange(caret, caret); prevSel = { s: caret, e: caret }
+  }
+  function applyEdit(ed, nv) {
+    const { start, remEnd, ins } = ed, d = ins.length - (remEnd - start)
+    const keep = [], broken = []
+    for (const a of atoms) {
+      if (a.e <= start) keep.push(a)
+      else if (a.s >= remEnd) keep.push({ ...a, s: a.s + d, e: a.e + d })
+      else if (a.s >= start && a.e <= remEnd && remEnd > start) { /* 整个删掉 */ }
+      else broken.push(a)
+    }
+    if (anchor !== null) anchor = anchor > start && anchor < remEnd ? null : anchor >= remEnd && anchor > start ? anchor + d : anchor
+    value = nv; atoms = keep
+    if (broken.length) {
+      if (composing) { log(`ta: atom broken during composition, remnant kept as text: ${broken.map(a => a.text)}`); return }
+      // 碰坏的原子：剩下的字也去掉，只留新打的
+      const cuts = []
+      for (const a of broken) {
+        if (a.s < start) cuts.push([a.s, start])
+        if (a.e > remEnd) cuts.push([remEnd + d, a.e + d])
+      }
+      cuts.sort((x, y) => y[0] - x[0])
+      let caret = ta.selectionEnd
+      for (const [s, e] of cuts) { replaceRange(s, e, '', caret > e ? caret - (e - s) : Math.min(caret, s)); caret = ta.selectionEnd }
+      log(`ta: atom broken -> removed whole: ${broken.map(a => a.text)}`)
+    }
+  }
+  /**
+   * 光标 / 选区落进原子内部时吸到边上。光标：按方向键方向吸，否则吸到近的那头。
+   * 选区：动了的那一头按它移动的方向吸（Shift+← 往回缩时越过原子，不会被弹回去），没动的那头往外扩。
+   * 鼠标按着拖的时候不吸（改选区会打断浏览器的拖选），松手再吸。
+   */
+  function snapSel() {
+    if (composing || dragging || document.activeElement !== ta) return
+    const s = ta.selectionStart, e = ta.selectionEnd
+    const inside = x => atoms.find(a => a.s < x && x < a.e)
+    if (s === e) {
+      const a = inside(s)
+      if (a) { const to = arrowDir > 0 ? a.e : arrowDir < 0 ? a.s : (s - a.s <= a.e - s ? a.s : a.e); ta.setSelectionRange(to, to); log(`ta: snap caret ${s}->${to}`) }
+    } else {
+      const a1 = inside(s), a2 = inside(e)
+      let ns = s, ne = e
+      const ref = prevSel   // 为 null：鼠标新拖出来的选区，两头都往外扩
+      if (a1) ns = ref && s > ref.s && s !== ref.e ? a1.e : a1.s
+      if (a2) ne = ref && e < ref.e && e !== ref.s ? a2.s : a2.e
+      const dir = ta.selectionDirection
+      if (ns >= ne) { const p = dir === 'backward' ? ns : ne; ns = ne = p }
+      if (ns !== s || ne !== e) { ta.setSelectionRange(ns, ne, dir); log(`ta: snap selection ${s},${e}->${ns},${ne}`) }
+    }
+    arrowDir = 0
+    prevSel = { s: ta.selectionStart, e: ta.selectionEnd }
+  }
+  /** 一次输入落定（不在组字）：看是不是刚打了 [ / 【 */
+  function settle(from) {
+    const c = ta.selectionStart
+    if (c === ta.selectionEnd && c > 0 && c - 1 >= from && TRIG.has(value[c - 1]) && anchor === null) {
+      replaceRange(c - 1, c, '', c - 1); anchor = c - 1; render(); pushHist('type'); api.trigger(self); return
+    }
+    pushHist('type'); api.changed(self)
+  }
+  ta.addEventListener('keydown', e => {
+    if (composingKey(e)) return
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyZ') { e.preventDefault(); e.shiftKey ? redo() : undo(); return }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.code === 'KeyY') { e.preventDefault(); redo(); return }
+    const s = ta.selectionStart, en = ta.selectionEnd
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    if (s === en && e.key === 'Backspace') {
+      const a = atoms.find(a => a.e === s)
+      if (a) { e.preventDefault(); replaceRange(a.s, a.e, '', a.s); render(); pushHist('del'); C.atom_del++; log(`ta: delete atom ${a.text}`); api.changed(self) }
+    } else if (s === en && e.key === 'Delete') {
+      const a = atoms.find(a => a.s === s)
+      if (a) { e.preventDefault(); replaceRange(a.s, a.e, '', a.s); render(); pushHist('del'); C.atom_del++; log(`ta: delete atom ${a.text}`); api.changed(self) }
+    } else if (s === en && !e.shiftKey && e.key === 'ArrowRight') {
+      const a = atoms.find(a => a.s === s); arrowDir = 1
+      if (a) { e.preventDefault(); ta.setSelectionRange(a.e, a.e) }
+    } else if (s === en && !e.shiftKey && e.key === 'ArrowLeft') {
+      const a = atoms.find(a => a.e === s); arrowDir = -1
+      if (a) { e.preventDefault(); ta.setSelectionRange(a.s, a.s) }
+    } else if (e.key === 'ArrowRight' || e.key === 'End') arrowDir = 1
+    else if (e.key === 'ArrowLeft' || e.key === 'Home') arrowDir = -1
+  })
+  ta.addEventListener('beforeinput', e => {
+    if (e.inputType === 'historyUndo') { e.preventDefault(); undo(); return }
+    if (e.inputType === 'historyRedo') { e.preventDefault(); redo(); return }
+    if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') { e.preventDefault(); log('ta: line break blocked') }
+  })
+  ta.addEventListener('paste', e => {
+    const t = e.clipboardData?.getData('text/plain'); if (t == null || !/[\r\n]/.test(t)) return
+    e.preventDefault(); document.execCommand('insertText', false, t.replace(/\r?\n/g, ' '))
+  })
+  ta.addEventListener('compositionstart', e => { logEv(e, 'ta'); composing = true; compStart = ta.selectionStart })
+  ta.addEventListener('compositionupdate', e => logEv(e, 'ta'))
+  ta.addEventListener('compositionend', e => { logEv(e, 'ta'); composing = false; prevSel = { s: ta.selectionStart, e: ta.selectionEnd }; settle(compStart) })
+  ta.addEventListener('input', e => {
+    logEv(e, 'ta')
+    const nv = ta.value
+    if (nv === value) { render(); return }
+    const ed = findEdit(value, nv, composing ? compStart : (prevSel ? prevSel.s : ta.selectionStart), atoms)
+    applyEdit(ed, nv)
+    render()
+    prevSel = { s: ta.selectionStart, e: ta.selectionEnd }
+    if (!e.isComposing && !composing) settle(ed.start)
+  })
+  const onSel = () => { if (document.activeElement === ta && !dragging) { snapSel(); api.moved(self) } }
+  document.addEventListener('selectionchange', onSel)
+  ta.addEventListener('mousedown', e => { if (e.button === 0) dragging = true })
+  window.addEventListener('mouseup', () => { if (dragging) { dragging = false; prevSel = null; setTimeout(onSel, 0) } })
+  ta.addEventListener('keyup', onSel)
+
+  Object.assign(self, {
+    kind: 'ta', el: ta, dbg: () => ({ dragging, prevSel, atoms }),
+    composing: () => composing,
+    focus(where = 'end') { ta.focus(); const p = where === 'start' ? 0 : value.length; ta.setSelectionRange(p, p); prevSel = { s: p, e: p } },
+    isEmpty: () => value.length === 0,
+    getBody() { const out = []; let i = 0; for (const a of atoms) { out.push(value.slice(i, a.s), { atom: a.text }); i = a.e } out.push(value.slice(i)); return normBody(out) },
+    setBody(body) {
+      value = ''; atoms = []
+      for (const s of normBody(body)) { if (typeof s === 'string') value += s; else { atoms.push({ s: value.length, e: value.length + s.atom.length, text: s.atom }); value += s.atom } }
+      ta.value = value; anchor = null; hist.stack = []; hist.i = -1; render(); pushHist('load')
+    },
+    atomsIntact: () => atoms.every(a => value.slice(a.s, a.e) === a.text),
+    query() {
+      if (anchor === null) return null
+      const c = ta.selectionStart
+      if (c !== ta.selectionEnd || c < anchor || atoms.some(a => a.s < c && a.e > anchor)) return null
+      return value.slice(anchor, c)
+    },
+    dropAnchor() { anchor = null },
+    pick(text) {
+      const c = ta.selectionStart, s = anchor
+      replaceRange(s, c, text, s + text.length)
+      atoms.push({ s, e: s + text.length, text }); atoms.sort((x, y) => x.s - y.s)
+      anchor = null; render(); pushHist('atom')
+    },
+    mark() {
+      let s = ta.selectionStart, e = ta.selectionEnd
+      while (s < e && /\s/.test(value[s])) s++
+      while (e > s && /\s/.test(value[e - 1])) e--
+      if (s === e) return 'empty selection'
+      if (atoms.some(a => a.s < e && a.e > s)) return 'selection contains an atom'
+      atoms.push({ s, e, text: value.slice(s, e) }); atoms.sort((x, y) => x.s - y.s)
+      ta.setSelectionRange(e, e); render(); pushHist('mark'); return null
+    },
+    caretRect() { render(ta.selectionStart); const m = hl.querySelector('.caret-mark'); const r = m?.getBoundingClientRect(); render(); return r },
+  })
+  return self
+}
+
+// ============================================================================
+// 做法 ce：手写 contenteditable，原子是 contenteditable=false 的 span
+// ============================================================================
+function makeCE(slot, api) {
+  const box = h('div', { class: 'ed-box' })
+  const el = h('div', { class: 'ed ce', contenteditable: 'true', spellcheck: 'false', 'data-ed': 'ce' })
+  box.append(el); slot.append(box)
+  let composing = false, anchor = null
+  const self = {}
+  const atomSpan = t => h('span', { class: 'atom', contenteditable: 'false', 'data-atom': t }, t)
+  const isAtom = n => n && n.nodeType === 1 && n.classList.contains('atom')
+  const rng = () => { const s = getSelection(); return s.rangeCount && el.contains(s.anchorNode) ? s.getRangeAt(0) : null }
+  function sideNode(r, dir) {
+    let n = r.startContainer, o = r.startOffset
+    if (n.nodeType === 3) { if (dir < 0 ? o > 0 : o < n.data.length) return null; return dir < 0 ? n.previousSibling : n.nextSibling }
+    return dir < 0 ? n.childNodes[o - 1] : n.childNodes[o]
+  }
+  function settle() {
+    const r = rng(); if (!r || !r.collapsed) { api.changed(self); return }
+    const n = r.startContainer, o = r.startOffset
+    if (n.nodeType === 3 && o > 0 && TRIG.has(n.data[o - 1]) && anchor === null) {
+      n.deleteData(o - 1, 1); const r2 = document.createRange(); r2.setStart(n, o - 1); r2.collapse(true)
+      getSelection().removeAllRanges(); getSelection().addRange(r2)
+      anchor = { node: n, offset: o - 1 }; api.trigger(self); return
+    }
+    api.changed(self)
+  }
+  el.addEventListener('keydown', e => {
+    if (composingKey(e) || e.ctrlKey || e.metaKey || e.altKey) return
+    const r = rng(); if (!r || !r.collapsed) return
+    if (e.key === 'Backspace' || e.key === 'Delete') {
+      const n = sideNode(r, e.key === 'Backspace' ? -1 : 1)
+      if (isAtom(n)) { e.preventDefault(); const t = n.dataset.atom; n.remove(); C.atom_del++; log(`ce: delete atom ${t}`); api.changed(self) }
+    }
+  })
+  el.addEventListener('beforeinput', e => {
+    if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') { e.preventDefault(); log('ce: line break blocked') }
+  })
+  el.addEventListener('paste', e => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData?.getData('text/plain') ?? '').replace(/\r?\n/g, ' ')) })
+  el.addEventListener('compositionstart', e => { logEv(e, 'ce'); composing = true })
+  el.addEventListener('compositionupdate', e => logEv(e, 'ce'))
+  el.addEventListener('compositionend', e => { logEv(e, 'ce'); composing = false; settle() })
+  el.addEventListener('input', e => { logEv(e, 'ce'); if (!e.isComposing && !composing) settle() })
+  document.addEventListener('selectionchange', () => { if (document.activeElement === el && !composing) api.moved(self) })
+  function walk() {
+    const out = []
+    for (const n of el.childNodes) {
+      if (n.nodeType === 3) out.push(n.data.replace(/​/g, ''))
+      else if (isAtom(n)) out.push({ atom: n.dataset.atom })
+      else if (n.nodeName !== 'BR') out.push(n.textContent)
+    }
+    return normBody(out)
+  }
+  Object.assign(self, {
+    kind: 'ce', el,
+    composing: () => composing,
+    focus(where = 'end') { el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(where === 'start'); getSelection().removeAllRanges(); getSelection().addRange(r) },
+    isEmpty: () => walk().length === 0,
+    getBody: walk,
+    setBody(body) { el.textContent = ''; for (const s of normBody(body)) el.append(typeof s === 'string' ? document.createTextNode(s) : atomSpan(s.atom)); anchor = null },
+    atomsIntact: () => [...el.querySelectorAll('.atom')].every(a => a.textContent === a.dataset.atom && a.getAttribute('contenteditable') === 'false'),
+    query() {
+      if (!anchor) return null
+      const r = rng(); if (!r || !r.collapsed || r.startContainer !== anchor.node || r.startOffset < anchor.offset || !el.contains(anchor.node)) return null
+      return anchor.node.data.slice(anchor.offset, r.startOffset)
+    },
+    dropAnchor() { anchor = null },
+    pick(text) {
+      const r = rng(); const rr = document.createRange(); rr.setStart(anchor.node, anchor.offset); rr.setEnd(r.startContainer, r.startOffset)
+      rr.deleteContents(); const sp = atomSpan(text); rr.insertNode(sp)
+      const after = document.createRange(); after.setStartAfter(sp); after.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(after)
+      anchor = null
+    },
+    mark() {
+      const r = rng(); if (!r || r.collapsed) return 'empty selection'
+      if (r.startContainer !== r.endContainer || r.startContainer.nodeType !== 3) return 'selection crosses an atom'
+      const t = r.toString().trim(); if (!t) return 'empty selection'
+      r.deleteContents(); const sp = atomSpan(t); r.insertNode(sp)
+      const after = document.createRange(); after.setStartAfter(sp); after.collapse(true); getSelection().removeAllRanges(); getSelection().addRange(after)
+      return null
+    },
+    caretRect() { const r = rng(); if (!r) return null; const rs = r.getClientRects(); return rs.length ? rs[rs.length - 1] : (r.startContainer.nodeType === 1 ? r.startContainer : r.startContainer.parentElement).getBoundingClientRect() },
+  })
+  return self
+}
+
+// ============================================================================
+// 做法 pm：ProseMirror，原子是行内 atom 节点（leafText 让纯文字取得到原子的字）
+// ============================================================================
+let PM = null
+async function loadPM() {
+  if (PM) return PM
+  const st = document.getElementById('libStatus')
+  st.textContent = 'lib: loading prosemirror'; st.classList.remove('err')
+  try {
+    const [model, state, view, keymap, history] = await Promise.all([
+      import('prosemirror-model'), import('prosemirror-state'), import('prosemirror-view'), import('prosemirror-keymap'), import('prosemirror-history')])
+    PM = { ...model, ...state, ...view, ...keymap, ...history }
+    PM.schema = new PM.Schema({ nodes: {
+      doc: { content: 'paragraph' },
+      paragraph: { content: 'inline*', toDOM: () => ['p', 0], parseDOM: [{ tag: 'p' }] },
+      text: { group: 'inline' },
+      atom: { group: 'inline', inline: true, atom: true, selectable: false, attrs: { text: {} },
+        toDOM: n => ['span', { class: 'atom', 'data-atom': n.attrs.text }, n.attrs.text],
+        parseDOM: [{ tag: 'span[data-atom]', getAttrs: d => ({ text: d.getAttribute('data-atom') }) }],
+        leafText: n => n.attrs.text },
+    } })
+    st.textContent = 'lib: prosemirror-view 1.42.9 ready'
+    return PM
+  } catch (err) {
+    st.textContent = `lib: FAILED ${err.message}`; st.classList.add('err'); log(`pm: library load failed: ${err.message}`); throw err
+  }
+}
+function makePM(slot, api) {
+  const { schema, EditorState, EditorView, TextSelection, keymap, history, undo, redo } = PM
+  const box = h('div', { class: 'ed-box' }); slot.append(box)
+  const docOf = body => schema.node('doc', null, [schema.node('paragraph', null,
+    normBody(body).map(s => (typeof s === 'string' ? schema.text(s) : schema.nodes.atom.create({ text: s.atom }))))])
+  const delAtom = dir => (state, dispatch) => {
+    const sel = state.selection; if (!sel.empty) return false
+    const n = dir < 0 ? sel.$head.nodeBefore : sel.$head.nodeAfter
+    if (!n || n.type.name !== 'atom') return false
+    const from = dir < 0 ? sel.head - n.nodeSize : sel.head
+    if (dispatch) { dispatch(state.tr.delete(from, from + n.nodeSize).scrollIntoView()); C.atom_del++; log(`pm: delete atom ${n.attrs.text}`) }
+    return true
+  }
+  const plugins = [history(), keymap({ 'Mod-z': undo, 'Mod-y': redo, 'Shift-Mod-z': redo, Backspace: delAtom(-1), Delete: delAtom(1) })]
+  let anchor = null, pendingTrig = false
+  const self = {}
+  const charBefore = st => { const $h = st.selection.$head; return $h.parentOffset ? $h.parent.textBetween($h.parentOffset - 1, $h.parentOffset, null, '￼') : '' }
+  function settle() {
+    if (view.composing) return
+    if (pendingTrig) {
+      pendingTrig = false
+      const st = view.state
+      if (st.selection.empty && TRIG.has(charBefore(st)) && anchor === null) {
+        const pos = st.selection.head
+        view.dispatch(st.tr.delete(pos - 1, pos))
+        anchor = view.state.selection.head; api.trigger(self); return
+      }
+    }
+    api.changed(self)
+  }
+  const view = new EditorView(box, {
+    state: EditorState.create({ doc: docOf([]), plugins }),
+    attributes: { class: 'ed pm', spellcheck: 'false', 'data-ed': 'pm' },
+    dispatchTransaction(tr) {
+      const docChanged = tr.docChanged
+      view.updateState(view.state.apply(tr))
+      if (anchor !== null && docChanged) { const r = tr.mapping.mapResult(anchor, -1); anchor = r.deleted ? null : r.pos }
+      if (docChanged && TRIG.has(charBefore(view.state))) pendingTrig = true
+      if (docChanged) settle(); else if (!view.composing) api.moved(self)
+    },
+    handleDOMEvents: {
+      compositionstart: (v, e) => { logEv(e, 'pm'); return false },
+      compositionupdate: (v, e) => { logEv(e, 'pm'); return false },
+      compositionend: (v, e) => { logEv(e, 'pm'); setTimeout(settle, 0); return false },
+      beforeinput: (v, e) => { if (e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak') { e.preventDefault(); log('pm: line break blocked'); return true } return false },
+      input: (v, e) => { logEv(e, 'pm'); return false },
+    },
+    transformPastedText: t => t.replace(/\r?\n/g, ' '),
+  })
+  const para = () => view.state.doc.firstChild
+  Object.assign(self, {
+    kind: 'pm', el: view.dom, view,
+    composing: () => view.composing,
+    focus(where = 'end') { view.focus(); const p = where === 'start' ? 1 : 1 + para().content.size; view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, p))) },
+    isEmpty: () => para().content.size === 0,
+    getBody() { const out = []; para().forEach(n => out.push(n.isText ? n.text : { atom: n.attrs.text })); return normBody(out) },
+    setBody(body) { anchor = null; view.updateState(EditorState.create({ doc: docOf(body), plugins })) },
+    atomsIntact: () => { let ok = true; view.dom.querySelectorAll('.atom').forEach(a => { if (a.textContent !== a.dataset.atom) ok = false }); return ok },
+    query() {
+      if (anchor === null) return null
+      const sel = view.state.selection; if (!sel.empty || sel.head < anchor) return null
+      const t = view.state.doc.textBetween(anchor, sel.head, null, '￼')
+      return t.includes('￼') ? null : t
+    },
+    dropAnchor() { anchor = null },
+    pick(text) {
+      const st = view.state, from = anchor, to = st.selection.head
+      anchor = null
+      const tr = st.tr.replaceWith(from, to, schema.nodes.atom.create({ text }))
+      tr.setSelection(TextSelection.create(tr.doc, from + 1)); view.dispatch(tr)
+    },
+    mark() {
+      const st = view.state, { from, to, empty } = st.selection
+      if (empty) return 'empty selection'
+      const raw = st.doc.textBetween(from, to, null, '￼')
+      if (raw.includes('￼')) return 'selection contains an atom'
+      const lead = raw.length - raw.trimStart().length, trail = raw.length - raw.trimEnd().length
+      const t = raw.trim(); if (!t) return 'empty selection'
+      const tr = st.tr.replaceWith(from + lead, to - trail, schema.nodes.atom.create({ text: t }))
+      tr.setSelection(TextSelection.create(tr.doc, from + lead + 1)); view.dispatch(tr); return null
+    },
+    caretRect() { const c = view.coordsAtPos(view.state.selection.head); return { left: c.left, top: c.top, bottom: c.bottom, right: c.right } },
+  })
+  return self
+}
+
+// ============================================================================
+// 面板：行（行首 + 原话）、提示、按键
+// ============================================================================
+let kind = 'ta'
+const linesEl = document.getElementById('lines')
+const panel = document.getElementById('panel')
+const popupEl = document.getElementById('popup')
+const lines = []
+let waiting = false
+const pop = { open: false, ed: null, items: [], idx: 0 }
+
+const api = {
+  trigger(ed) { openPopup(ed) },
+  changed(ed) { refreshPopup(ed); renderLive() },
+  moved(ed) { if (pop.open && pop.ed === ed) refreshPopup(ed) },
+}
+function makeEditor(slot) { return kind === 'ta' ? makeTA(slot, api) : kind === 'ce' ? makeCE(slot, api) : makePM(slot, api) }
+
+function headView(line) {
+  const hd = line.hdEl; hd.textContent = ''
+  if (!line.head) { hd.append(h('span', { class: 'nil', title: 'no node block on this line' }, 'none')); return }
+  const H = line.head
+  hd.append(h('span', { class: 'node', title: 'node' }, H.node))
+  for (const which of ['start', 'end']) {
+    if (which === 'end') hd.append('–')
+    const d = h('span', { class: `hd-date${H[which] !== H.orig[which] ? ' moved' : ''}`, tabindex: '0', role: 'spinbutton',
+      'data-which': which, title: 'click to focus, then wheel or ↑/↓ moves one bar (Shift: 5); Space: ok; Backspace: back to unmoved' }, H[which])
+    wireDate(d, line, which)
+    hd.append(d)
+    if (H.ok[which]) hd.append(h('span', { class: 'tag', title: 'confirmed' }, 'ok'))
+  }
+}
+function stepDate(line, which, n) {
+  const H = line.head
+  let i = DAYS.indexOf(H[which]) + n
+  i = Math.max(0, Math.min(DAYS.length - 1, i))
+  if (which === 'start') i = Math.min(i, DAYS.indexOf(H.end)); else i = Math.max(i, DAYS.indexOf(H.start))
+  H[which] = DAYS[i]; H.ok[which] = false
+  log(`head: ${which} ${n > 0 ? '+' : ''}${n} -> ${H[which]}`)
+  headView(line); line.hdEl.querySelector(`[data-which="${which}"]`).focus(); renderLive()
+}
+function wireDate(d, line, which) {
+  let acc = 0
+  d.addEventListener('wheel', e => {
+    if (document.activeElement !== d) { log(`head: wheel on unfocused ${which} ignored`); return }
+    e.preventDefault()
+    let v = e.deltaY || (e.shiftKey ? e.deltaX : 0)
+    if (e.deltaMode === 1) v *= 33; else if (e.deltaMode === 2) v *= 400
+    // 滚轮往上 = 往后一根（同 ↑），往下 = 往前一根（方向待验证）；一格鼠标滚轮一根，触控板的小步攒够再走
+    const n = e.shiftKey ? 5 : 1
+    if (Math.abs(v) >= 50) { acc = 0; stepDate(line, which, -Math.sign(v) * n) }
+    else { acc += v; if (Math.abs(acc) >= 50) { stepDate(line, which, -Math.sign(acc) * n); acc = 0 } }
+  }, { passive: false })
+  d.addEventListener('keydown', e => {
+    if (composingKey(e)) return
+    const n = e.shiftKey ? 5 : 1
+    if (e.key === 'ArrowUp') { e.preventDefault(); stepDate(line, which, n) }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); stepDate(line, which, -n) }
+    else if (e.key === ' ') { e.preventDefault(); line.head.ok[which] = true; log(`head: ok ${which}`); headView(line); line.hdEl.querySelector(`[data-which="${which}"]`).focus(); renderLive() }
+    else if (e.key === 'Backspace') { e.preventDefault(); line.head[which] = line.head.orig[which]; line.head.ok[which] = false; log(`head: ${which} back to unmoved`); headView(line); line.hdEl.querySelector(`[data-which="${which}"]`).focus(); renderLive() }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); log(`head: ${e.key} on date does nothing`) }
+  })
+}
+
+function addLine(at, body = [], head = null) {
+  const row = h('div', { class: 'line' })
+  const hdEl = h('div', { class: 'hd' })
+  const slot = h('div', { class: 'ed-slot' })
+  row.append(hdEl, slot)
+  const ref = lines[at]?.row ?? null
+  linesEl.insertBefore(row, ref)
+  const line = { row, hdEl, head: head ? { ...head, orig: { start: head.start, end: head.end }, ok: { start: false, end: false } } : null }
+  line.ed = makeEditor(slot)
+  line.ed.setBody(body)
+  lines.splice(at, 0, line)
+  headView(line)
+  return line
+}
+function removeLine(line) {
+  const i = lines.indexOf(line); if (i < 0 || lines.length < 2) return
+  line.row.remove(); lines.splice(i, 1)
+  lines[Math.max(0, i - 1)].ed.focus('end'); log('panel: empty line removed'); renderLive()
+}
+function focusedLine() { const a = document.activeElement; return lines.find(l => l.row.contains(a)) ?? null }
+function serialize() {
+  const out = lines.map(l => ({ head: l.head ? { node: l.head.node, start: l.head.start, end: l.head.end, ok: { ...l.head.ok } } : null, body: l.ed.getBody() }))
+  return { lines: out, note: out.map(l => plainOf(l.body)).join('\n') }
+}
+function renderLive() {
+  atomsOk = lines.every(l => l.ed.atomsIntact())
+  document.getElementById('live').textContent = JSON.stringify(serialize(), null, 1)
+  renderCounters()
+}
+async function rebuild(body = null) {
+  closePopup('rebuild'); waiting = false; showWaiting()
+  for (const l of lines) l.row.remove()
+  lines.length = 0
+  if (kind === 'pm') { try { await loadPM() } catch { linesEl.textContent = 'ProseMirror failed to load from cdn.jsdelivr.net; see lib status above.'; return } }
+  linesEl.textContent = ''
+  const src = body ?? [{ head: { node: 'step', start: '2022-07-25', end: '2022-08-01' }, body: [] }]
+  src.forEach((l, i) => addLine(i, l.body, l.head))
+  lines[0].ed.focus('end')
+  renderLive()
+}
+
+// ── 提示 ──
+function openPopup(ed) { pop.open = true; pop.ed = ed; pop.idx = 0; log('popup: open'); refreshPopup(ed) }
+function closePopup(why) { if (!pop.open) return; pop.open = false; pop.ed?.dropAnchor(); pop.ed = null; popupEl.hidden = true; log(`popup: close (${why})`) }
+function refreshPopup(ed) {
+  if (!pop.open || pop.ed !== ed) return
+  if (ed.composing()) return
+  const q = ed.query()
+  if (q === null) { closePopup('caret left the query'); return }
+  pop.items = LIB.filter(a => a.includes(q))
+  pop.idx = Math.min(pop.idx, Math.max(0, pop.items.length - 1))
+  popupEl.innerHTML = ''
+  popupEl.append(h('div', { class: 'popup-h' }, `atoms q=${JSON.stringify(q)}`))
+  if (!pop.items.length) popupEl.append(h('div', { class: 'none' }, 'none'))
+  pop.items.forEach((a, i) => {
+    const it = h('div', { class: `it${i === pop.idx ? ' on' : ''}`, 'data-i': String(i) }, h('span', {}, a))
+    it.addEventListener('mousedown', e => { e.preventDefault(); pop.idx = i; pickPopup() })
+    popupEl.append(it)
+  })
+  const r = ed.caretRect()
+  popupEl.hidden = false
+  if (r) { popupEl.style.left = `${Math.round(r.left)}px`; popupEl.style.top = `${Math.round(r.bottom + 4)}px` }
+}
+function pickPopup() {
+  const ed = pop.ed, a = pop.items[pop.idx]
+  if (!ed || !a) { closePopup('nothing to pick'); return }
+  pop.open = false; popupEl.hidden = true; pop.ed = null
+  ed.pick(a); C.picked++; log(`popup: pick ${a}`); renderLive()
+}
+
+// ── 等你在图上拖一段 ──
+function showWaiting() { const c = document.getElementById('waitChip'); c.textContent = waiting ? 'waiting: drag on chart' : ''; c.className = waiting ? 'waiting mono' : 'mono' }
+
+// ── 保存、关面板、标原子 ──
+function save() { C.saved++; const s = serialize(); document.getElementById('saved').textContent = `#${C.saved}\n${JSON.stringify(s, null, 1)}`; log(`panel: SAVE #${C.saved} note=${JSON.stringify(s.note)}`); renderLive() }
+function markFocused() {
+  const l = focusedLine() ?? lines[0]
+  const err = l.ed.mark()
+  if (err) log(`mark: refused (${err})`); else { C.marked++; log('mark: done') }
+  renderLive()
+}
+
+// ── 面板按键：window 捕获阶段（同现有 FeedbackPanel.vue 的接法），组字中一概不截 ──
+window.addEventListener('keydown', e => {
+  logEv(e, 'window-capture')
+  if (!panel.contains(document.activeElement)) return
+  if (composingKey(e)) { if (e.key === 'Enter' || e.key === 'Escape' || e.key === 'Process') log('panel: key ignored (composing)'); return }
+  if (e.ctrlKey || e.metaKey) return
+  const stop = () => { e.preventDefault(); e.stopPropagation() }
+  const onDate = document.activeElement?.classList.contains('hd-date')
+  if (pop.open && !e.altKey) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { stop(); pop.idx = (pop.idx + (e.key === 'ArrowDown' ? 1 : -1) + Math.max(1, pop.items.length)) % Math.max(1, pop.items.length); refreshPopup(pop.ed); return }
+    if (e.key === 'Enter' && !e.shiftKey) { stop(); if (!e.repeat) pickPopup(); return }
+    if (e.key === 'Escape') { stop(); C.popup_esc++; closePopup('Esc'); renderCounters(); return }
+  }
+  if (e.key === 'Enter') {
+    stop(); if (e.repeat) return
+    if (e.shiftKey) { const l = focusedLine(); if (l && !onDate) { const nl = addLine(lines.indexOf(l) + 1); nl.ed.focus('start'); log('panel: new line'); renderLive() } return }
+    save(); return
+  }
+  if (e.key === 'Escape') {
+    stop()
+    if (waiting) { waiting = false; C.wait_cancel++; showWaiting(); log('panel: waiting cancelled') }
+    else { C.closed++; log('panel: CLOSE (not saved)') }
+    renderCounters(); return
+  }
+  if (e.altKey && e.code === 'KeyM') { stop(); markFocused(); return }
+  if (e.key === 'Backspace' && !onDate) { const l = focusedLine(); if (l && l.ed.isEmpty() && lines.length > 1) { stop(); removeLine(l) } }
+}, true)
+
+// ── 假装的全局快捷键（同现有 app：Delete 删反馈、PageUp/PageDown 换股、Shift+F / Shift+B 点亮工具、←/→ 走动）──
+//    守卫按建议的改法：焦点在可编辑元素里，或在面板里，一律不接。
+window.addEventListener('keydown', e => {
+  const hot = e.key === 'Delete' || e.key === 'PageUp' || e.key === 'PageDown' || (e.shiftKey && (e.code === 'KeyF' || e.code === 'KeyB')) || (!e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight'))
+  if (!hot || e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return
+  const ae = document.activeElement
+  if (ae && (ae.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || ae.closest('#panel'))) return
+  C.global_fired++; log(`GLOBAL HOTKEY FIRED: ${e.key}`); renderCounters()
+})
+
+// ── 按钮与切换 ──
+for (const b of ['btnMark', 'btnPeriod', 'btnSave']) document.getElementById(b).addEventListener('mousedown', e => e.preventDefault())
+document.getElementById('btnMark').addEventListener('click', markFocused)
+document.getElementById('btnPeriod').addEventListener('click', () => { waiting = true; showWaiting(); log('panel: waiting for a drag on the chart') })
+document.getElementById('btnSave').addEventListener('click', save)
+document.getElementById('btnSample').addEventListener('click', async () => {
+  await rebuild(SAMPLE)
+  const back = serialize().lines.map(l => ({ head: l.head && { node: l.head.node, start: l.head.start, end: l.head.end }, body: l.body }))
+  roundtrip = JSON.stringify(back) === JSON.stringify(SAMPLE); log(`sample loaded, roundtrip=${roundtrip}`); renderCounters()
+})
+document.getElementById('btnReset').addEventListener('click', () => { for (const k of Object.keys(C)) C[k] = 0; roundtrip = null; document.getElementById('saved').textContent = ''; rebuild() })
+document.getElementById('btnCopy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(logEl.value); log('log copied') } catch { logEl.select(); document.execCommand('copy') } })
+document.getElementById('btnClear').addEventListener('click', () => { logLines.length = 0; logEl.value = '' })
+function setKind(k) {
+  kind = k
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.dataset.kind === k))
+  try { history.replaceState(null, '', `#${k}`) } catch {}
+  log(`== editor ${k} ==`); rebuild()
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => setKind(t.dataset.kind)))
+window.__trial = { lines, C, serialize, pop, setKind, get kind() { return kind }, get atomsOk() { return atomsOk }, get roundtrip() { return roundtrip }, rebuild, logLines }
+setKind(['ta', 'pm', 'ce'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'ta')
+</script>
+</body>
+</html>
