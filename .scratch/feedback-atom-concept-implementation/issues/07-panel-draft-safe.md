@@ -1,7 +1,8 @@
 # 面板开着时草稿不丢
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-07 @ worktree impl/07-panel-draft-safe
 Blocked by: none
 
 ## Purpose

@@ -1,7 +1,8 @@
 # 特征定义能改：新锁、页面编辑、变化里报出定义改动
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-01 @ worktree impl/01-feature-definition-editable
 Blocked by: none
 
 ## Purpose
