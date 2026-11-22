@@ -75,7 +75,7 @@ uv run python .claude/skills/annotation-round/scripts/feature_check.py four <特
 uv run python .claude/skills/annotation-round/scripts/feature_check.py four <特征> --add <段> --remove "<段> <n>" --reword "<段> <n>" --measure "<段> <n>"
 ```
 
-前一种和现在存着的定义求差；后一种照「上一轮以来的变化」写出改动（原地改了字的用 `--reword`，当删一条、加一条；口径改了用 `--measure`）。一条换了段，当删一条、加一条。脚本列，判断归你：
+前一种和现在存着的定义求差（还没建的特征照它跑，草稿当它的定义、全部条目算新加）；后一种照「上一轮以来的变化」写出改动（原地改了字的用 `--reword`，当删一条、加一条；口径改了用 `--measure`）。一条换了段，当删一条、加一条。脚本列，判断归你：
 
 1. **用到它的 pattern 定义、mapping 与账本条件行**：逐个问「这一种在这里也照样 <后果> 吗」，新加的一种再问「它单独就够，还是只算辅证」。各 pattern 在自己的下一轮处理，不在这一次改定义里一起改。
 2. **用户以前对同一种或相近样子定过的后果**：脚本列出提到这个名字的原话；相近样子要你自己找。两句原话并排给他看。

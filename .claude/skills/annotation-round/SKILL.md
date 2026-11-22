@@ -38,7 +38,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | 「读不出：…」 | 它点名的那份文件不存在或格式坏了 | 停下，用业务话告诉用户，不删、不改那份文件；他让你修 `mapping.yaml` 的，照 ledger.md「手修」。只有缺的是这一轮该你写的报告草稿（「还没有报告草稿」）时，照第 7 步写好再跑 |
 | 「app 跑崩了：…」 | 现在的 app 在某只股票上出错 | 回第 5 步照报错修，再从第 6 步重走 |
 | 「没写：…」（`ledger.py`、`pool_sample.py --answer`、`write_feature_definition.py`） | 拒写，文件一个字没动 | ledger.md「只经 ledger.py 写」；`write_feature_definition.py` 的照 between-rounds.md 第 5 步「具体做法」 |
-| 「读不出：…」（`feature_check.py`） | 特征名写错、改动写法不对，或标注读不出 | 照原因改参数重跑；特征真没有的，先照 between-rounds.md 第 5 步建它 |
+| 「读不出：…」（`feature_check.py`） | 特征名写错、改动写法不对，或标注读不出 | 照原因改参数重跑。还没建的特征：四项核对照 `--draft` 跑（草稿当它的定义）；例图考题等它照 between-rounds.md 第 5 步建好、写进定义再跑 |
 | 「定格没做成：…」（`freeze.py`） | 定格被拦 | 第 1 步 |
 | 「这一轮已经走完」（`check.py finish`） | 报告早已存成 `.report.md` | 报告还没交给用户的，直接去第 9 步交还；交过的，照第 0 步的结论做 |
 | 别的报错（Python 异常栈） | 第 1 步、抽看时：改之前的 app 跑崩；第 7 步：改过的 app 跑崩；其余：脚本自己的 bug | 第 1 步、抽看照第 1 步「命令直接抛出异常栈」那一段；第 7 步回第 5 步修；脚本的 bug 停下告诉用户，脚本修好再走 |

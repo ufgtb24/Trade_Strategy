@@ -16,7 +16,7 @@
 
 ## 真数据只读核对（不写任何文件）
 
-脚本放在会话 scratchpad，不入库：用 `read_annotations` 把真标注读进内存，加一个带条目的假特征「派发」（编号 w-pc-999，定义照 spec 第 10 节「内容」写成四段写法，含 7 张例图），在真的 new_step mapping 上跑；「no_dump 引了第 1 种」只改在内存里的 mapping 副本上，真账本一行没加。
+脚本存在同目录的 `realcheck.py`（在 worktree 根目录 `uv run python .scratch/feedback-atom-concept-implementation/evidence/04/realcheck.py` 重跑；只读，结果随标注和 app 改版会变）：用 `read_annotations` 把真标注读进内存，加一个带条目的假特征「派发」（编号 w-pc-999，定义照 spec 第 10 节「内容」写成四段写法，含 7 张例图），在真的 new_step mapping 上跑；「no_dump 引了第 1 种」只改在内存里的 mapping 副本上，真账本一行没加。
 
 - K6：只列出 `plateau.no_dump`（mapping 说明「机构已经派发获利」+ 账本第 11 行）和 `plateau.new_calm`（账本第 3 行写着「加了派发作废后它单独挡掉 14 天」，只是提到）。`step_vol` 那几条（「平台交界放量」里的「放量」）没出现：特征「放量」「平台交界放量」都不是四段写法，长名也占住了「放量」。内存里给 no_dump 那一行加上引用后，只剩 new_calm。
 - 被点名的特征：底部平稳（f-pc-108）、站上新平台（pattern 定义）、放量（pattern 定义与 4 条反馈）、派发（6 条反馈）。

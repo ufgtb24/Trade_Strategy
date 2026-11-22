@@ -405,6 +405,22 @@ def test_cli_exam_runs_the_injected_app(ann):
     assert "## app `new_step`" in out and "对不上 2 张（共 3 张例图）" in out
 
 
+def test_cli_four_for_a_feature_not_created_yet(ann, tmp_path):
+    """要新建的特征(还不在标注里)照 --draft 跑:草稿当定义、全部条目算新加,名字照样找得到 mapping 说明与原话。"""
+    draft = tmp_path / "new.txt"
+    draft.write_text(DUMP, encoding="utf-8")
+    adir = tmp_path / "annotations-without-the-feature"               # 一份还没有派发这个特征的标注
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    store.append_batch(cfg, [{"kind": "pattern", "id": "p", "base": None,
+                              "value": {"name": "p", "definition": "机构派发的不买"}}])
+    code, out = _run(SimpleNamespace(cfg=cfg, mfile=ann.mfile), "four", "派发", "--draft", str(draft))
+    assert code == 0, out
+    assert "# 四项核对：「派发」（新建）" in out
+    assert "改动：加一条「都要有」（都要有 1）；加一条「有一种就算」（有一种就算 1）" in out
+    assert "pattern `p` 的定义：\n  - 机构派发的不买" in out and "`plateau.no_dump` 提到「派发」" in out
+
+
 def test_cli_unknown_feature_exits_1(ann):
     code, out = _run(ann, "four", "高位出货", "--add", "有一种就算")
     assert code == 1 and out.startswith("读不出：标注里没有叫「高位出货」的特征")
@@ -466,3 +482,22 @@ def test_plan_check_needs_a_place_for_each_k6_item(env, capsys):
     assert not [p for p in out.problems if "cite:" in p], out.problems
     assert plan_marks.token_problem(f"cite:bo/{DUMP_ID}") is None
     assert plan_marks.token_problem("cite:bo/f-pc-1") is not None
+
+
+def test_digest_finds_names_from_rounds_before_the_last_one(env, capsys):
+    """改名发生在第 1、2 轮之间:第 3 轮的摘要照样按第 1 轮时的名字找(读同一目录里更早的 round 文件)。"""
+    op = lambda kind, oid, value, base=None: {"kind": kind, "id": oid, "base": base, "value": value}   # noqa: E731
+    _save(env, op("feature", DUMP_ID, {"id": DUMP_ID, "name": "出货", "definition": DUMP}),
+          _sample("s-pc-1", "AAA", D[10]), _rev_fb("f-pc-2", "AAA", D[11], note="这里是出货"))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10], D[11]]})}
+    for k, name in enumerate(("出货", "派发", "派发"), 1):
+        if k == 2:
+            _save(env, op("feature", DUMP_ID, {"id": DUMP_ID, "name": "派发", "definition": DUMP},
+                          base=_rev(env, "feature", DUMP_ID)))
+        _start(env, name=f"r{k}.json")
+        env.write_mapping(session=_printed_session(capsys.readouterr().out))
+        if k < 3:
+            _finish(env, f"r{k}.json")
+    sec = _section(_digest(env, name="r3.json"), "被点名的特征")
+    assert f"- `{DUMP_ID}` 派发（以前叫「出货」，改名前后的名字都找了）：f-pc-2「出货」" in sec

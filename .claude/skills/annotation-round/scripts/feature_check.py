@@ -9,7 +9,7 @@ path2_web/annotation/feature_checks.py,这里只是外壳)。
 - <特征>:名字或编号(w-…);<段> 是 都要有 / 有一种就算 / 辅证 / 反证;<条> 写成「有一种就算 1」这种。
 - four:列出四项核对能列的东西(用到它的 pattern 定义、mapping 与账本条件行;提到它的用户原话;用到它的 pattern
   的正样本与旧反馈;框与属性按作用的宽窄翻转)。--draft 给新定义全文,和现在存着的定义求差得出改动(写特征定义
-  之前用);用户在页面上已经改了的,照「上一轮以来的变化」用 --add / --remove / --reword(原地改字,当删一条、加
+  之前用);要新建的特征(还不在标注里,写入脚本带 --new 的那种)也照 --draft 跑:草稿当它的定义、全部条目算新加;用户在页面上已经改了的,照「上一轮以来的变化」用 --add / --remove / --reword(原地改字,当删一条、加
   一条)/ --measure(这一条下的口径改了)写出改动。
 - exam:拿每个 app 现在的字段,判这个特征定义里的每张例图(算的该认出、不算的不该认出),列出对不上的和判不了的。
   只看账本里引了这个特征条目的条件;--pattern 只跑那一个 pattern 的 app;--open-days 是只给了起点的例图查几个
@@ -27,6 +27,9 @@ import sys
 from pathlib import Path
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/market-behavior.md"
+
+
+NEW_ID = "新建"          # 还没建的特征在四项核对里的编号(输出写「「名字」（新建）」)
 
 
 class Refused(Exception):
@@ -84,11 +87,13 @@ def _part(text: str) -> tuple:
     return role, number
 
 
-def _changes(a, feature: dict) -> list:
+def _changes(a, feature: dict, draft: bool = True) -> list:
+    """命令行给的改动:--draft 和现在存着的定义求差(draft=False 时不看它),再加上 --add / --remove / --reword /
+    --measure;一样都没有 → Refused(只在 draft=True 时查)。"""
     from path2_web.annotation.feature_checks import Change, changes_from_definitions
     from path2_web.annotation.feature_definition import ROLES
     out = []
-    if a.draft:
+    if a.draft and draft:
         new = Path(a.draft).read_text(encoding="utf-8").rstrip("\n")
         out += changes_from_definitions(feature.get("definition"), new)
     for role in a.add:
@@ -102,7 +107,7 @@ def _changes(a, feature: dict) -> list:
         out += [Change("remove", role, number), Change("add", role, number)]
     for text in a.measure:
         out.append(Change("measure", *_part(text)))
-    if not out:
+    if not out and draft:
         raise Refused("没有改动：给 --draft，或 --add / --remove / --reword / --measure")
     return out
 
@@ -135,8 +140,17 @@ def run(a, cfg: dict | None = None, registry=None, runner=None) -> str:
         from path2_web.discovery import PatternRegistry
         registry = PatternRegistry(a.apps_pkg)
     state = read_annotations(cfg)["state"]
-    feature = find_feature(a.feature, state["features"])
     mappings = _mappings(a, registry)
+    if a.cmd == "four" and a.draft and not any(a.feature in (f["id"], f["name"]) for f in state["features"]):
+        # 要新建的特征(写入脚本 --new 那种):还不在标注里,按草稿当它的定义,全部条目算新加;名字照样进找名字的索引
+        draft = Path(a.draft).read_text(encoding="utf-8").rstrip("\n")
+        feature = {"id": NEW_ID, "name": a.feature, "definition": draft}
+        changes = FC.changes_from_definitions(None, draft) + _changes(a, feature, draft=False)
+        if not changes:
+            raise Refused("草稿里没有条目：新建的特征按草稿当定义，全部条目算新加")
+        with_new = {**state, "features": [*state["features"], feature]}
+        return "\n".join(FC.four_checks(with_new, feature, changes, mappings).lines())
+    feature = find_feature(a.feature, state["features"])
     if a.cmd == "four":
         return "\n".join(FC.four_checks(state, feature, _changes(a, feature), mappings).lines())
     d = parse_definition(feature.get("definition"))
