@@ -1,6 +1,6 @@
 # 票 02 测试记录
 
-代码版本：`4e8495f` 起测，最后一次在 `<FINAL>` 上重跑（`impl/02-feature-definition-writer`，已合进调度分支 `annotation-path2` 到 `e557d2a`；`4e8495f` 之后只改了 skill 文字与证据文件）。工作区干净，测试在 worktree `Trade_Strategy-02-feature-definition-writer` 自己的 `.venv` 里跑。
+代码版本：`4e8495f` 起测，最后一次在 `4fa359d` 上重跑（`impl/02-feature-definition-writer`，已合进调度分支 `annotation-path2` 到 `e557d2a`；`4e8495f` 之后只改了 skill 文字与证据文件）。工作区干净，测试在 worktree `Trade_Strategy-02-feature-definition-writer` 自己的 `.venv` 里跑。
 
 ## 单测
 
