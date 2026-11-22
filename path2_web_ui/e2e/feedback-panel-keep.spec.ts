@@ -6,7 +6,7 @@ import { REPO, annState, boxesOf, drag, routeTo, settled, startBackend, stopBack
 /**
  * 反馈面板开着时草稿不丢(spec 6.13「作答面板」里面板不关与焦点按键的条款;实施票 07):
  * 1. 写了半句时平移(主图拖动)、缩放(滚轮、Ctrl+滚轮、副图 Shift+滚轮、副图 band 的缩放按钮)、副图滚动
- *    (改滚动位置;有经典滚动条时另按住滚动条拖)、主图按住 Shift 复制一天、复制一段:面板都还开着、草稿原样,
+ *    (拖低主副图分界线后改滚动位置)、主图按住 Shift 复制一天、复制一段:面板都还开着、草稿原样,
  *    复制的照旧进了剪贴板;平移完焦点还在 note 里,接着打的字接在后面。点图上别处(原地按下松开)照旧关、不存。
  * 2. 焦点在 note 里:Delete 只删字(选着的框、正在改的那条反馈都还在)、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮工具(打出
  *    大写字母)、空格打一个空格;焦点在面板的 node 按钮上:Delete 不删选着的框、也不删正在改的那条反馈,PageUp /
@@ -123,14 +123,17 @@ const buyDaysInView = (page: Page): Promise<number[]> => page.evaluate(() => {
   return [...days].filter(i => i >= dz.startValue && i <= dz.endValue).sort((x, y) => x - y)
 })
 
-/** 对图窗里最晚的一个买点日前后几根打开新反馈的面板(有 node 按钮可点);返回那个买点日的下标 */
-async function openNearBuy(page: Page): Promise<number> {
+/**
+ * 对图窗里最晚的一个买点日前后 pad 根打开新反馈的面板(有 node 按钮可点);返回那个买点日的下标。
+ * 几个测试共用一个后端:存过反馈的那个测试另给 pad,免得别的测试打开同范围时直接打开那条(同范围防重复)。
+ */
+async function openNearBuy(page: Page, pad = 3): Promise<number> {
   const ds = await datesOf(page)
   const buys = await buyDaysInView(page)
   expect(buys.length, '图窗里要有 app 的买点').toBeGreaterThan(0)
   const b = buys.at(-1)!
   const ok = await page.evaluate(([a, z]) => (window as any).__e2e.fb().open({ symbol: 'AAPL', start: a, end: z, target: 'range' }),
-                                 [ds[Math.max(0, b - 3)], ds[Math.min(ds.length - 1, b + 3)]])
+                                 [ds[Math.max(0, b - pad)], ds[Math.min(ds.length - 1, b + pad)]])
   expect(ok).toBe(true)
   await expect(page.getByTestId('feedback-panel')).toBeVisible()
   await expect(page.getByTestId('feedback-node').first()).toBeVisible()
@@ -224,33 +227,26 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await expect(readout).not.toHaveText(factor!)
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
 
-    // ── 副图滚动:改滚动位置;有经典滚动条时另按住滚动条往下拖 ──
+    // ── 副图滚动:先把主副图分界线往下拖(副图外框变矮、滚得动了;拖分界线也不关面板),再改滚动位置。
+    //    按在滚动条上不算点面板外由单测管(无头浏览器的滚动条是浮在内容上的,没有能按的一条) ──
+    const divider = (await page.locator('.resizable-divider').boundingBox())!
+    const pb = await panelBox(page)
+    const dx = pb.x > divider.x + 200 ? divider.x + 100 : pb.x + pb.width + 100
+    await expectOutsidePanel(page, dx, divider.y + divider.height / 2)
+    await page.mouse.move(dx, divider.y + divider.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(dx, divider.y + divider.height / 2 + 150, { steps: 8 })
+    await page.mouse.up()
+    await page.waitForTimeout(300)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
     const outer = page.locator('.sub-outer')
-    const room = await outer.evaluate(el => el.scrollHeight - el.clientHeight)
-    if (room > 0) {
-      await outer.evaluate(el => { el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) / 2) })
-      await page.waitForTimeout(200)
-      expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
-      const bar = await outer.evaluate((el: HTMLElement) => {
-        const r = el.getBoundingClientRect()
-        return { w: el.offsetWidth - el.clientWidth, right: r.right, top: r.top, height: r.height }
-      })
-      if (bar.w > 0) {
-        const top0 = await outer.evaluate(el => el.scrollTop)
-        const bx = bar.right - bar.w / 2 - 1
-        await page.mouse.move(bx, bar.top + bar.height / 2)
-        await page.mouse.down()
-        await page.mouse.move(bx, bar.top + bar.height - 4, { steps: 4 })
-        await page.mouse.up()
-        await expect.poll(() => outer.evaluate(el => el.scrollTop)).not.toBe(top0)
-        await page.waitForTimeout(200)
-        expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
-      } else {
-        testInfo.annotations.push({ type: 'note', description: '副图外框没有经典滚动条(浏览器用的是浮动滚动条),只测了改滚动位置' })
-      }
-    } else {
-      testInfo.annotations.push({ type: 'note', description: '副图外框这次滚不动,没测副图滚动' })
-    }
+    expect(await outer.evaluate(el => el.scrollHeight - el.clientHeight), '副图外框要滚得动').toBeGreaterThan(0)
+    await outer.evaluate(el => { el.scrollTop = 0 })
+    await page.waitForTimeout(200)
+    await outer.evaluate(el => { el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) / 2) })
+    await page.waitForTimeout(200)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+    await expect.poll(() => noteFocused(page)).toBe(true)
 
     // ── 主图按住 Shift 复制一天、一段:照旧进剪贴板,面板留着 ──
     const ds2 = await datesOf(page)
@@ -289,7 +285,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
     const boxes = boxesOf(await annState(page), SYMBOL).length
 
     // ── 新开的面板,另选着一个框(焦点不在面板里时 Delete 删的就是它) ──
-    await openNearBuy(page)
+    await openNearBuy(page, 2)
     await page.evaluate(id => (window as any).__e2e.ann().selectBox(id), boxId)
     await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().selectedBoxId)).toBe(boxId)
     await writeDraft(page)
@@ -298,9 +294,9 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await page.keyboard.press('Home')
     await page.keyboard.press('Delete')
     await expect.poll(async () => (await fbPanel(page))?.note).toBe(DRAFT.slice(1))
-    await page.keyboard.press('End')
     await page.keyboard.press('PageDown')
-    await page.keyboard.press('PageUp')
+    await page.keyboard.press('PageUp')                      // 在 note 里是挪光标(到开头),所以下面先回到末尾
+    await page.keyboard.press('End')
     await page.keyboard.press('Shift+F')
     await page.keyboard.press('Shift+B')
     await page.keyboard.press('Space')
@@ -325,11 +321,12 @@ test.describe('反馈面板开着时草稿不丢', () => {
     expect(await page.evaluate(() => (window as any).__e2e.ann().selectedBoxId)).toBe(boxId)
 
     // ── 存下这条,选中它再打开(正在改的那条):焦点在 node 按钮上按 Delete 不删它 ──
+    const before = new Set((await feedbackOf(page)).map((f: any) => f.id))
     await page.getByTestId('feedback-note').focus()
     await page.keyboard.press('Enter')
     await expect.poll(() => fbPanel(page)).toBeNull()
     await settled(page)
-    const fresh = (await feedbackOf(page)).find((f: any) => f.note === `${DRAFT.slice(1)}FB `)
+    const fresh = (await feedbackOf(page)).find((f: any) => !before.has(f.id))
     expect(fresh, '刚存下的那条').toBeTruthy()
     await page.evaluate(id => { const fb = (window as any).__e2e.fb(); fb.select(id); fb.open({ id }) }, fresh.id)
     await expect(page.getByTestId('feedback-panel')).toHaveAttribute('data-editing', fresh.id)
@@ -339,14 +336,14 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await page.keyboard.press('End')
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('Delete')
-    await expect.poll(async () => (await fbPanel(page))?.note).toBe(`${DRAFT.slice(1)}FB`)
+    await expect.poll(async () => (await fbPanel(page))?.note).toBe(`${fresh.note.slice(0, -1)}`)
     // 焦点在 node 按钮上:Delete 不删它
     await page.getByTestId('feedback-node').first().focus()
     await page.keyboard.press('Delete')
     await page.waitForTimeout(300)
     await settled(page)
     expect((await feedbackOf(page)).some((f: any) => f.id === fresh.id)).toBe(true)
-    expect(await fbPanel(page)).toMatchObject({ editingId: fresh.id, note: `${DRAFT.slice(1)}FB` })
+    expect(await fbPanel(page)).toMatchObject({ editingId: fresh.id, note: `${fresh.note.slice(0, -1)}` })
 
     // ── 对照:Esc 关掉面板、焦点不在面板里时 PageUp / PageDown 照旧换股 ──
     await page.keyboard.press('Escape')
