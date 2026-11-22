@@ -43,6 +43,7 @@ import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
 import { useFeedbackStore } from '../stores/feedback'
 import { WALK_KEY_LABEL as KEY, type WalkFeedbackState } from './walkKey'
+import { ESC_LAYER_TIP } from './feedbackPanel'
 import { BAR_LABELS as L, PATH_SEP, SEL_NA as NA, SEL_NONE as NONE, slotText } from '../render/selSnapshot'
 
 defineProps<{ feedback?: WalkFeedbackState }>()
@@ -108,6 +109,7 @@ const dayTip = computed(() => slotTip(KEY.pos, dayText.value, 'the vertical line
 const stackTip = computed(() => slotTip(KEY.stack, stackText.value, 'the vertical line stays on the same day'))
 const escActive = computed(() => !!info.value || !!fb.panel || (view.annotating && !!ann.tool) || view.shiftPairPending)
 const escTip = computed(() => {
+  if (fb.escTop) return ESC_LAYER_TIP[fb.escTop]
   if (fb.panel) return 'Esc: close the feedback panel'
   if (view.annotating && ann.tool) return 'Esc: turn off the tool'
   if (view.shiftPairPending) return 'Esc: cancel the pair query'
