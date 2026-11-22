@@ -57,7 +57,7 @@
 - 理由、原话、改法、补充、拟改、图等文字里有半角双引号(原话里的引号用「」)、换行,或「」不成对(识别固定句时
   成对的「…」里面会遮掉,不成对的会把后面真的固定句一起遮掉);
 - 原话以外的自由文字(理由、改法、补充、拟改等)里出现固定句的开头(FIXED_MARKS:「出局核对：用户定为」「两轮之间
-  用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」,以及固定标志「按 setback 理解」
+  用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」「读法（会话读出）」,以及固定标志「按 setback 理解」
   「用户明说这样就算这次失败」):固定句、固定标志只能由专用的子命令(标志由 between、said 的 --setback 和 between
   的 --invalidation)生成。用户原话(--quote)里出现它们照写:识别固定句时跳过原话(见下面「固定句」末尾);
 - where 不是标识符写法(node、node.where、node.cut 这类,没点 node 写 none);
@@ -77,6 +77,8 @@
   那一行是 none):出局清单按 where 找撑着的话,none 是占位、对不上 app 里的哪一处;
 - 引特征条目时:特征按编号或名字找不到、名字不唯一,它的定义不是四段写法,引的条目或口径在现在的定义里没有,
   用法不是 block / require,特征名里有「」或「；」(写进去认不回来);
+- 记读法时:这条反馈不在标注里这个 pattern 现在的反馈之中,它的 note 没有这一行(行号照 plan_marks「note 的行」,
+  只有空白的行不算),接着写的那一行 from 不含这条反馈(新起的行 --from 给了却不含它);
 
 固定句(写进 state;下一块的检查认这些句子,不认开头词。生成见 *_sentence,识别见 decisions)
 ---------------------------------------------------------------------------------------
@@ -102,6 +104,11 @@
   认编号,名字只给人看(改名不影响)。
   「拿来挡」= 这一条成立就不买(如「没派发才买」的 no_dump),「拿来要求」= 这一条成立才买。只在写下时核特征、
   条目在现在的定义里找得到;后来那一条被删了,这句照样留着(四项核对据此找出用到它的条件,见 feature_checks.py)。
+- 会话取的读法(四条要求的第 4 条:用户原话有几种读法时取最贴字面的那种,写在那句话旁边,后面的轮次照着读;由
+  readings 认、不进 decisions):`读法（会话读出）：<反馈编号>/<行号> #<那一行的指纹> 读作：<读法>`。行号照
+  plan_marks「note 的行」(只有一行的写 1);指纹是记下时那一行字的 plan_marks.line_mark,用户的原话留在标注里、不抄
+  进账本,那一行后来改了字,摘要比对指纹就看得出这条读法已经不指原来那句。读法是会话自己的话,取到下一句之前;
+  只在写下时核这条反馈、这一行在标注里。一句里不译成条件的半句(「机构吸筹不足」是理由)也这样记,落在 noted 行上。
 每句前面紧贴「日期 」(新起一行时在开头词后面,接着写时在「；」后面),识别时连日期一起取出。原话可以连着几段
 「…」「…」,识别时一并取出。识别只看原话以外的部分:成对的「…」里面先遮掉再找固定句和标志,所以原话里出现的
 固定句、标志(用户的话里本来就可能有「setback」这类词)不会被认成固定句;找不到成对」的「不遮。
@@ -118,8 +125,10 @@
   每个都返回一段给会话看的说明(写了什么、落在哪);没有要改的(已经是这个值)时不写文件,说明里写明;
 - 定格:freeze_round(调 revision.start_round、存原样、写快照、核对,不过就恢复)、write_round_snapshot(从已有
   round 文件写快照:续跑、还没有 app 那一轮建好 app 之后用);
-- 识别:decisions(一行 state 里的全部固定句)、cites(一行里的全部「引特征条目」)、head_of、find_redefined_consent;
+- 识别:decisions(一行 state 里的全部固定句)、cites(一行里的全部「引特征条目」)、readings(一行里的全部读法)、
+  head_of、find_redefined_consent;
 - 引特征条目:cite_sentence、record_cite、parse_part、find_feature(要传标注里现在的特征 features,由命令行外壳读好;本模块不读标注);
+- 会话取的读法:reading_sentence、record_reading(要传标注里这个 pattern 现在的反馈 feedback,同样由命令行外壳读好);
 - 抽看的回答:record_pool_answer(写进抽样文件,不在 mapping 里)。
 全部写入函数的第一个参数是 mapping 文件路径(显式传,不查注册表);mod 是这个 app 的模块(给了才做 _read_one 那一项
 校验,命令行总是给)。
@@ -201,11 +210,12 @@ def check_text(text, what: str = "文字") -> str:
 SETBACK_MARK = "按 setback 理解"     # 两轮之间用户只说了「以后别买」、没明说这一次从此不买:按暂时利空写成能回来的
 INVALIDATION_MARK = "用户明说这样就算这次失败"   # 两轮之间用户明说这样就算这次失败:撑得住回不来的写法
 CITE_MARK = "引特征条目（"          # 条件行写明它对的是哪个特征的哪一条(cite_sentence)
+READING_MARK = "读法（会话读出）"     # 会话对用户原话某一行取的读法(reading_sentence)
 CITE_USES = {"block": "挡", "require": "要求"}   # 条件怎么用那一条:成立就挡 / 成立才过
 CITE_BY = {"session": "会话读出", "user": "用户定"}  # 这条条件对哪一条是谁认的
 FIXED_MARKS = (("出局核对：用户定为", "outbound"), ("两轮之间用户定：", "between"), ("两轮之间用户说", "said"),
                ("升级题", "escalation"), ("切法题：用户定为", "cut"), ("用户同意不再作数（", "consent"),
-               (CITE_MARK, "cite"),
+               (CITE_MARK, "cite"), (READING_MARK, "reading"),
                (SETBACK_MARK, "between / said 的 --setback"), (INVALIDATION_MARK, "between 的 --invalidation"))
 
 
@@ -1605,6 +1615,79 @@ def record_cite(path, feature, items: Sequence[str], use: str, *, features: Sequ
     if not todo:
         return "这一行已经引了这几条,没写"
     return _row_or_new(path, lay, f"；{date} ".join(todo), idxs=idxs, head=head, date=date, mod=mod)
+
+
+# ───────────────────────── 会话取的读法 ─────────────────────────
+_RE_READING = re.compile(_D + READING_MARK + r"：(f-[^\s,，、:：/]+-\d+)/(\d+) #([0-9a-f]{6}) 读作：")
+
+
+@dataclass(frozen=True)
+class Reading:
+    """条件行里的一句「读法（会话读出）」:会话对反馈 fid 的 note 第 line 行取的读法 text。mark 是记下时那一行字的
+    短指纹(plan_marks.line_mark):那一行后来改了字,指纹对不上,这条读法就不再指原来那句(摘要会点出)。"""
+    date: str
+    fid: str
+    line: int
+    mark: str
+    text: str
+
+
+def readings(state) -> list:
+    """一行 state 里的全部「读法（会话读出）」(按出现次序)。识别同 decisions:原话里面先遮掉,原话里的同样字样不算;
+    读法的字取到下一句(「；日期 」)之前。"""
+    if not isinstance(state, str):
+        return []
+    ms = _mask_quotes(state)
+    out = []
+    for m in _RE_READING.finditer(ms):
+        nxt = _RE_NEXT.search(ms, m.end())
+        out.append(Reading(_g(state, m, 1), _g(state, m, 2), int(_g(state, m, 3)), _g(state, m, 4),
+                           state[m.end():nxt.start() if nxt else len(state)]))
+    return out
+
+
+def reading_sentence(fid: str, line: int, text: str, feedback: Mapping) -> str:
+    """一句「读法（会话读出）」:`读法（会话读出）：<反馈编号>/<行号> #<那一行的指纹> 读作：<读法>`。feedback 是标注里
+    这个 pattern 现在的反馈({编号: 记录},由命令行外壳经 read_annotations 读好)。这条反馈要在里面,第 line 行要是
+    它 note 里有字的一行(行号照 plan_marks「note 的行」;只有一行的写 1):用户的原话留在标注里,账本只记它在哪一行
+    和那一行的指纹,不抄原话。读法是会话自己的话(同理由的校验,不许含固定句的开头)。"""
+    from path2_web.annotation.plan_marks import line_mark, note_lines
+    fid = _check_fid(fid)
+    fb = feedback.get(fid)
+    if fb is None:
+        raise LedgerError(f"这个 pattern 的标注里没有反馈 {fid}:读法要挂在用户写下的某条反馈的某一行上")
+    if isinstance(line, bool) or not isinstance(line, int) or line < 1:
+        raise LedgerError(f"--line 是 note 的行号,从 1 起: {line!r}")
+    rows = dict(note_lines(fb.get("note")))
+    if line not in rows:
+        have = "、".join(map(str, rows)) or "没有"
+        raise LedgerError(f"{fid} 的 note 没有第 {line} 行(有字的行是第 {have} 行;按换行数,只有一行的写 1)")
+    return f"{READING_MARK}：{fid}/{line} #{line_mark(rows[line])} 读作：{_text(text, '读法')}"
+
+
+def record_reading(path, fid: str, line: int, text: str, *, feedback: Mapping, where: Optional[str] = None,
+                   row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
+                   head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
+    """把会话对反馈 fid 的 note 第 line 行取的读法(reading_sentence)记在条件行上:接在 where(重名时加 row,或只给
+    row)、from 含 fid 的那一行后面,开头词不动(给 head 才换);new=True 新起一行(要给 where;from 缺省就是 fid、
+    给了要含 fid;开头词缺省 noted)。读法记在 from 含这条反馈的行上,摘要才会把它带到这条反馈下面。那一行已经记了
+    同一行的同一种读法(指纹也一样)就不写文件。"""
+    path, lay = _open(path)
+    date = _date(date)
+    sentence = reading_sentence(fid, line, text, feedback)
+    if new:
+        ids = list(from_ids) or [fid]
+        if fid not in ids:
+            raise LedgerError(f"--from 要含 {fid}:读法要记在 from 含这条反馈的行上,摘要才把它带到这条反馈下面")
+        return _row_or_new(path, lay, sentence, where=where, new=True, from_ids=ids, new_head="noted", head=head,
+                           date=date, mod=mod)
+    idxs = _need_rows(lay, where=where, row=row, fids=(fid,),
+                      hint=f"读法要记在 from 含 {fid} 的行上(摘要按 from 把它带到这条反馈下面);没有这一行就加 --new")
+    want = readings(f"{date} {sentence}")[0]
+    if any((r.fid, r.line, r.mark, r.text) == (want.fid, want.line, want.mark, want.text)
+           for r in readings(_rows(lay)[idxs[0]]["state"])):
+        return "这一行已经记了这条读法,没写"
+    return _row_or_new(path, lay, sentence, idxs=idxs, head=head, date=date, mod=mod)
 
 
 # ───────────────────────── 定格 ─────────────────────────
