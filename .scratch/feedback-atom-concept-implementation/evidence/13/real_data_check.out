@@ -1,4 +1,4 @@
-# 跑于 2026-11-22,代码 7b9812f(impl/13-same-shape-with-cuts),命令:python -I real_data_check.py <worktree> <scratchpad 临时目录>;真标注目录 ls -laR 的 md5 跑前跑后相同(6e732c25…)
+# 跑于 2026-11-22,代码 c8c6a92(impl/13-same-shape-with-cuts),命令:python -I real_data_check.py <worktree> <scratchpad 临时目录>;真标注目录 ls -laR 的 md5 跑前跑后相同(6e732c25…)
 new_step app_ver: 5b25f7264e95fc23
 app: new_step 5b25f7264e95fc23 reason: None
 
@@ -38,6 +38,15 @@ f-pc-108 unmatched {"in_range": [], "upheld": [], "unjudged": [], "cleared": [],
      3,
      4
     ]
+   },
+   {
+    "spans": [
+     [
+      "2022-07-25",
+      "2022-07-26"
+     ]
+    ],
+    "hits": []
    }
   ],
   "ends": {
@@ -55,13 +64,13 @@ f-pc-108 unmatched {"in_range": [], "upheld": [], "unjudged": [], "cleared": [],
       "diff": 0
      }
     ],
-    "varies": false
+    "varied": false
    }
   },
-  "covers": 1,
-  "within": false,
+  "overlaps": 2,
+  "inside": false,
   "deny": null,
-  "kind": "follows"
+  "kind": "split"
  },
  "reason": null
 }
@@ -112,7 +121,7 @@ f-pc-108 unmatched {"in_range": [], "upheld": [], "unjudged": [], "cleared": [],
       "diff": -1
      }
     ],
-    "varies": false
+    "varied": false
    },
    "end": {
     "user": "2023-01-13",
@@ -128,11 +137,11 @@ f-pc-108 unmatched {"in_range": [], "upheld": [], "unjudged": [], "cleared": [],
       "diff": -2
      }
     ],
-    "varies": true
+    "varied": true
    }
   },
-  "covers": 2,
-  "within": false,
+  "overlaps": 2,
+  "inside": false,
   "deny": null,
   "kind": "off"
  },
