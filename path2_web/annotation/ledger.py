@@ -117,7 +117,7 @@
 - 定格:freeze_round(调 revision.start_round、存原样、写快照、核对,不过就恢复)、write_round_snapshot(从已有
   round 文件写快照:续跑、还没有 app 那一轮建好 app 之后用);
 - 识别:decisions(一行 state 里的全部固定句)、cites(一行里的全部「引特征条目」)、head_of、find_redefined_consent;
-- 引特征条目:cite_sentence、record_cite(要传标注里现在的特征 features,由命令行外壳读好;本模块不读标注);
+- 引特征条目:cite_sentence、record_cite、parse_part(要传标注里现在的特征 features,由命令行外壳读好;本模块不读标注);
 - 抽看的回答:record_pool_answer(写进抽样文件,不在 mapping 里)。
 全部写入函数的第一个参数是 mapping 文件路径(显式传,不查注册表);mod 是这个 app 的模块(给了才做 _read_one 那一项
 校验,命令行总是给)。
@@ -1526,6 +1526,15 @@ def cites(state) -> list:
     return out
 
 
+def parse_part(item) -> tuple:
+    """「有一种就算 1」「有一种就算 1 / 口径 1」(空白可多可少)→ (段, 编号, 口径编号或 None);写法不对 → LedgerError。"""
+    m = _PART.match(item if isinstance(item, str) else "")
+    if m is None:
+        raise LedgerError(f"条目要写成「<段> <编号>」或「<段> <编号> / 口径 <编号>」,段是 都要有 / 有一种就算 / 辅证 / "
+                          f"反证: {item!r}")
+    return m.group(1), int(m.group(2)), (int(m.group(3)) if m.group(3) else None)
+
+
 def _cited_feature(key, features: Sequence[Mapping]) -> Mapping:
     """按编号或名字(名字要唯一)找特征;找不到、名字不唯一 → LedgerError。"""
     if not isinstance(key, str) or not key.strip():
@@ -1550,11 +1559,7 @@ def cite_sentence(feature, item: str, use: str, features: Sequence[Mapping]) -> 
     name = check_text(f.get("name"), "特征名")
     if "「" in name or "」" in name or "；" in name:
         raise LedgerError(f"特征名「{name}」里有「」或「；」,写进引用会认不回来:请用户在页面上改个名字再引")
-    m = _PART.match(item or "")
-    if m is None:
-        raise LedgerError(f"条目要写成「<段> <编号>」或「<段> <编号> / 口径 <编号>」,段是 都要有 / 有一种就算 / 辅证 / "
-                          f"反证: {item!r}")
-    role, number, measure = m.group(1), int(m.group(2)), (int(m.group(3)) if m.group(3) else None)
+    role, number, measure = parse_part(item)
     d = parse_definition(f.get("definition"))
     if not d.structured:
         raise LedgerError(f"特征「{name}」({f['id']})的定义不是四段写法,没有条目可引")

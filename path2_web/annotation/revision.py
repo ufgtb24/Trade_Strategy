@@ -1064,6 +1064,17 @@ def _feature_name(features: Mapping, fid: Optional[str]) -> str:
     return features[fid]["name"] if fid in features else f"{fid}（词表里没有）"
 
 
+def _definition_features(samples: Mapping, boxes: Mapping, m: Optional[Mapping]) -> set:
+    """「定义」一节列的特征:这个 pattern 的样本收的框用到的(当特征或当属性)加上 mapping 里写了的。"""
+    used = set(m["features"]) if m is not None else set()
+    for s in samples.values():
+        for bid in s["members"]:
+            box = boxes.get(bid)
+            if box is not None:
+                used |= {box["feature"], *box.get("attrs", {})} - {None}
+    return used
+
+
 def _digest_definitions(state: Mapping, pattern: str, samples: Mapping, boxes: Mapping,
                         m: Optional[Mapping]) -> list[str]:
     """「定义」一节:pattern 定义原文;这个 pattern 的样本收的框用到的特征(当特征或当属性)加上 mapping 里写了的
@@ -1076,12 +1087,7 @@ def _digest_definitions(state: Mapping, pattern: str, samples: Mapping, boxes: M
         lines += ["pattern 定义：", *_quoted(pat.get("definition")), ""]
     features = {f["id"]: f for f in state["features"]}
     mapped = dict(m["features"]) if m is not None else {}
-    used = set(mapped)
-    for s in samples.values():
-        for bid in s["members"]:
-            box = boxes.get(bid)
-            if box is not None:
-                used |= {box["feature"], *box.get("attrs", {})} - {None}
+    used = _definition_features(samples, boxes, m)
     order = [fid for fid in features if fid in used] + sorted(used - set(features))
 
     def row(fid: str) -> list[str]:
@@ -1100,6 +1106,38 @@ def _digest_definitions(state: Mapping, pattern: str, samples: Mapping, boxes: M
         lines += ["还没对到 node 的特征" + ("：" if m is not None else "（还没有 app）："),
                   *[x for fid in off_node for x in row(fid)], ""]
     return lines
+
+
+def _digest_named(state: Mapping, state_prev: Optional[Mapping], pattern: str, shown: set) -> list[str]:
+    """「被点名的特征」一节:名字出现在 pattern 定义、这个 pattern 的反馈 note、正样本 note 里的特征
+    (feature_checks.named_features;上一轮定格以来改过名的按改名前后两个名字都找),各写在哪几处被点名、定义原文
+    (「定义」一节已经列过的只写见上)。没画过框、没对到 node 的特征(如市场行为)只在这里看得到定义。"""
+    from path2_web.annotation.feature_checks import named_features
+    lines = ["## 被点名的特征", ""]
+    named = named_features(state, pattern, state_prev)
+    if not named:
+        return lines + ["pattern 定义、反馈 note、正样本 note 里没有出现任何特征的名字。", ""]
+    lines.append("名字出现在 pattern 定义、反馈 note 或正样本 note 里的特征（按名字字面找；同义说法、近似样子要你自己认）：")
+    for n in named:
+        renamed = f"（上一轮定格时叫「{n.old_name}」，两个名字都找了）" if n.old_name else ""
+        where = "、".join(dict.fromkeys(f"{w}「{name}」" for w, name in n.places))
+        lines.append(f"- `{n.fid}` {n.name}{renamed}：{where}")
+        lines += ["  - 定义见上「定义」一节"] if n.fid in shown else _quoted(n.definition, "  ")
+    return lines + [""]
+
+
+def _digest_unlinked(state: Mapping, m: Optional[Mapping]) -> list[str]:
+    """「提到特征名、没引它任何一条的条件」一节(K6,feature_checks.unlinked_mentions):只看定义是四段写法、有条目
+    可引的特征。"""
+    from path2_web.annotation.feature_checks import unlinked_lines, unlinked_mentions
+    lines = ["## 提到特征名、没引它任何一条的条件", ""]
+    if m is None or m["session_problem"] is not None:
+        return lines + ["没有 mapping 或会话段读不到，没核。", ""]
+    hits = unlinked_mentions(state["features"], m)
+    if not hits:
+        return lines + ["没有。", ""]
+    return lines + ["mapping 说明、账本条件行提到了下面这些特征，却没引它们任何一条（定义改了时，四项核对靠引用找得到"
+                    "用它的条件）：", *unlinked_lines(hits), ""]
 
 
 def _digest_mapping(m: Optional[Mapping]) -> list[str]:
@@ -1364,8 +1402,11 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     各节:
     - 定义:pattern 定义原文;这个 pattern 的样本收的框用到的特征(当特征或当属性)加上 mapping 里写了的特征,
       各带编号、名字、定义原文、对到的 node,没对到的单列;
+    - 被点名的特征:名字出现在 pattern 定义、反馈 note、正样本 note 里的特征(上一轮定格以来改过名的按改名前后两个
+      名字都找),各带在哪几处、定义原文(feature_checks.named_features);
     - mapping:app 名、notes、mapping 自身的问题、会话段的问题;
     - 账本:会话段现有的 conditions、tags;
+    - 提到特征名、没引它任何一条的条件(K6,feature_checks.unlinked_mentions);
     - 上一轮以来的变化:pattern_changes(上一轮定格的状态 → 这一轮定格的状态),含全部特征的定义改动(改前改后
       全文、改了哪一段第几条),没有上一轮时注明;
     - 遗留题:这一轮之前最近一份改版报告「下一轮要问你的」,逐条编号(round_checks.legacy_questions);
@@ -1447,7 +1488,9 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
         tail += [f"- {sym}：{why}" for sym, why in sorted(rnd["unavailable"].items())]
     else:
         tail.append("没有读不到行情的股票。")
-    return "\n".join(head + _digest_definitions(state, pattern, samples, boxes, m) + _digest_mapping(m)
+    return "\n".join(head + _digest_definitions(state, pattern, samples, boxes, m)
+                     + _digest_named(state, state_prev, pattern, _definition_features(samples, boxes, m))
+                     + _digest_mapping(m) + _digest_unlinked(state, m)
                      + _digest_changes(state_prev, state, pattern)
                      + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)
                      + _digest_issues(link, picked, f_prev, samples, buys, has_app, m,
