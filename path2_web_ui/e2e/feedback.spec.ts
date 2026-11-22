@@ -165,7 +165,7 @@ async function openCompare(page: Page, day: string) {
   await expect.poll(() => fbOf(page, 'loading')).toBe(false)
 }
 
-/** 图窗缩到 K 线下标 [i0, i1](主副图联动)。缩放会收起反馈面板,所以只在开面板之前调。 */
+/** 图窗缩到 K 线下标 [i0, i1](主副图联动)。 */
 async function zoomTo(page: Page, i0: number, i1: number) {
   await page.evaluate(([a, b]) => {
     const main = (window as any).__e2e.chartMain()
@@ -232,7 +232,7 @@ async function stripLabels(page: Page): Promise<Record<string, string | null>> {
   })
 }
 
-/** 让副图里 [top, bottom] 这一段露在可见区里(副图外框能上下滚)。滚动会收起反馈面板,只在开面板之前调。
+/** 让副图里 [top, bottom] 这一段露在可见区里(副图外框能上下滚)。
  *  返回滚了没有(滚了要重取坐标)。 */
 async function reveal(page: Page, top: number, bottom: number): Promise<boolean> {
   const d = await page.evaluate(([t, b]) => {

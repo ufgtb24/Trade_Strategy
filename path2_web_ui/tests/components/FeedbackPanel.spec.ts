@@ -2,8 +2,10 @@
 // (node 按钮,文字同 band 表头、悬停写 mapping 原话并通知父组件加亮;点任一个后光标进 note)、note(多行文本区,必填);
 // 以前存下的带 answer / dag 的记录照样打得开,面板上不出这两样;
 // 已有记录多 delete、日期范围的悬停写怎么改起止,pos sample inside、app 还在跑时写 app running;
-// 按键(Enter 保存、Shift+Enter 不截、Esc 只关面板、输入法组字不截、焦点在按钮上 Enter 也是保存);
-// 点面板外就关(每次打开后隔一轮才挂上;显示栏的 feedback 按钮除外)、不抢焦点;
+// 按键(Enter 保存、Shift+Enter 不截、Esc 逐层退、输入法组字不截、焦点在按钮上 Enter 也是保存;焦点在面板里时
+// 按键不往页面的全局快捷键传、空格在按钮上不「点」);
+// 点面板外就关:点一下才关、拖开不关(拖完焦点还回面板),滚动条与带 data-feedback-keep 的控件上按不算
+// (每次打开后隔一轮才挂上;显示栏的 feedback 按钮除外)、不抢焦点;
 // 位置(默认靠在竖带旁、底边贴住显示栏上沿;按住页头拖动、整块留在视口里;重新打开回默认位置;没拖过时跟着 anchor 走)。
 // 后端换成内存里的假实现(同 stores.feedback.spec.ts)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -125,8 +127,10 @@ async function mountPanel(anchor: PanelAnchor | null = null) {
 const has = (tid: string) => w!.find(`[data-testid="${tid}"]`).exists()
 const key = (k: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) =>
   target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init }))
-const press = (target: Element, type = 'mousedown') =>
-  target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true }))
+const press = (target: Element, type = 'mousedown', x = 0, y = 0) =>
+  target.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y }))
+/** 在 target 上点一下:按下、原地松开 */
+const tap = (target: Element, x = 0, y = 0) => { press(target, 'mousedown', x, y); press(target, 'mouseup', x, y) }
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -619,7 +623,7 @@ describe('FeedbackPanel · 按键', () => {
     expect(fake.batches.at(-1)?.[0].value).toMatchObject({ note: '整体不像', nodes: ['plateau'] })
   })
 
-  it('Esc 第一下只关面板:不熄工具、不往下传;组字中的 Esc 不截', async () => {
+  it('Esc 第一下只关面板(没有叠着的层时):不熄工具、不往下传;组字中的 Esc 不截', async () => {
     const { fb, ann } = await setup()
     ann.tool = 'feedback'
     fb.open(RANGE)
@@ -635,6 +639,44 @@ describe('FeedbackPanel · 按键', () => {
     expect(ann.tool).toBe('feedback')
   })
 
+  it('Esc 逐层退:叠着两层时先退提示、再退等拖,第三下才关面板(不存);草稿一直在', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    fb.setNote('写了半句')
+    const exits: string[] = []
+    fb.holdEsc('await_drag', () => exits.push('await_drag'))
+    fb.holdEsc('hints', () => exits.push('hints'))
+    expect(fb.escTop).toBe('hints')
+    key('Escape')
+    expect(exits).toEqual(['hints'])
+    expect(fb.panel?.note).toBe('写了半句')
+    expect(fb.escTop).toBe('await_drag')
+    key('Escape')
+    expect(exits).toEqual(['hints', 'await_drag'])
+    expect(fb.panel?.note).toBe('写了半句')
+    key('Escape')
+    expect(fb.panel).toBeNull()
+    expect(fake.batches).toHaveLength(0)
+  })
+
+  it('面板关掉、关旧开新时叠着的层全部退掉;面板没开时叠不上', async () => {
+    const { fb } = await setup()
+    const exits: string[] = []
+    fb.holdEsc('hints', () => exits.push('none'))
+    expect(fb.escTop).toBeNull()
+    fb.open(RANGE)
+    await mountPanel()
+    fb.holdEsc('hints', () => exits.push('hints-1'))
+    fb.open({ symbol: 'AAA', start: '2025-01-09', end: '2025-01-09', target: 'point' })   // 关旧开新
+    expect(exits).toEqual(['hints-1'])
+    expect(fb.escTop).toBeNull()
+    fb.holdEsc('await_drag', () => exits.push('await_drag-2'))
+    fb.close()
+    expect(exits).toEqual(['hints-1', 'await_drag-2'])
+    expect(fb.escTop).toBeNull()
+  })
+
   it('←/→ 不截;焦点在面板外的输入框里时 Enter 不截', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
@@ -647,27 +689,98 @@ describe('FeedbackPanel · 按键', () => {
   })
 })
 
-// 点面板外是延后关:按下派发完(下一轮定时器)才关,图上的手势接这一下时面板还开着
+describe('FeedbackPanel · 焦点在面板里时的按键守卫', () => {
+  /** 在 window、document 的冒泡阶段收到了哪些键(页面的全局快捷键都挂在这两处) */
+  function listen() {
+    const got: string[] = []
+    const on = (e: Event) => got.push((e as KeyboardEvent).key)
+    window.addEventListener('keydown', on)
+    document.addEventListener('keydown', on)
+    return { got, off: () => { window.removeEventListener('keydown', on); document.removeEventListener('keydown', on) } }
+  }
+
+  it('焦点在 note 里:Delete、PageUp / PageDown、Shift+F / Shift+B、←/→、空格都不往外传,也不挡浏览器默认(照样删字、打字)', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    const note = w!.get('[data-testid="feedback-note"]').element as HTMLTextAreaElement
+    note.focus()
+    const l = listen()
+    for (const [k, init] of [['Delete', {}], ['PageUp', {}], ['PageDown', {}], ['F', { shiftKey: true }],
+                             ['B', { shiftKey: true }], ['ArrowLeft', {}], [' ', {}]] as const) {
+      expect(key(k, init, note)).toBe(true)                 // 没被 preventDefault
+    }
+    l.off()
+    expect(l.got).toEqual([])
+    expect(fb.panel).not.toBeNull()
+  })
+
+  it('焦点在面板的按钮上:同样不往外传;空格被 preventDefault(不「点」按钮)', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    const btn = w!.findAll('[data-testid="feedback-node"]')[0].element as HTMLButtonElement
+    btn.focus()
+    const l = listen()
+    expect(key('Delete', {}, btn)).toBe(true)
+    expect(key('PageDown', {}, btn)).toBe(true)
+    expect(key('F', { shiftKey: true }, btn)).toBe(true)
+    expect(key(' ', {}, btn)).toBe(false)
+    l.off()
+    expect(l.got).toEqual([])
+    expect(fb.panel?.nodes).toEqual([])
+  })
+
+  it('放:只按修饰键本身照常往外传;面板里的元素自己先接到这一下(以后行首上的空格认可等)', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    const btn = w!.findAll('[data-testid="feedback-node"]')[0].element as HTMLButtonElement
+    btn.focus()
+    const own = vi.fn()
+    btn.addEventListener('keydown', own)
+    const l = listen()
+    key('Control', {}, btn)
+    key('Shift', {}, btn)
+    key(' ', {}, btn)
+    l.off()
+    btn.removeEventListener('keydown', own)
+    expect(l.got).toEqual(['Control', 'Control', 'Shift', 'Shift'])
+    expect(own).toHaveBeenCalledTimes(3)
+  })
+
+  it('焦点在面板外(body):不管,照常往外传', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    const l = listen()
+    key('Delete')
+    key('ArrowLeft')
+    l.off()
+    expect(l.got).toEqual(['Delete', 'Delete', 'ArrowLeft', 'ArrowLeft'])
+  })
+})
+
+// 点面板外是点一下才关:按下面板外、原地松开(DRAG_PX 以内)那一刻关;拖开再松不关
 const tick = () => new Promise(r => setTimeout(r, 0))
 
 describe('FeedbackPanel · 点面板外就关', () => {
-  it('打开后同一轮里的按下(打开它的那次点击、拖选松手后的 click)不关;之后点面板外关、点面板里不关', async () => {
+  it('打开后同一轮里的点(打开它的那次点击、拖选松手)不关;之后点面板外关、点面板里不关', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     w = mount(FeedbackPanel, { props: { featureOf, anchor: null }, attachTo: document.body })   // 不等:同一轮里接着按下
-    press(document.body)
+    tap(document.body)
     press(document.body, 'click')
     await tick()
     expect(fb.panel).not.toBeNull()
-    press(w!.get('[data-testid="feedback-note"]').element)
+    tap(w!.get('[data-testid="feedback-note"]').element)
     await tick()
     expect(fb.panel).not.toBeNull()
-    press(document.body)
-    await tick()
+    tap(document.body)
     expect(fb.panel).toBeNull()
   })
 
-  it('按下面板外是延后关:按下那一刻面板还开着,下一轮才关', async () => {
+  it('按下时不关(图上的手势接这一下时面板还开着),原地松开那一刻关', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
@@ -675,21 +788,63 @@ describe('FeedbackPanel · 点面板外就关', () => {
     let during: unknown = 'unset'
     const probe = () => { during = fb.panel }                // 冒泡阶段(在面板的捕获监听之后)看一眼
     document.body.addEventListener('mousedown', probe)
-    press(document.body)
+    press(document.body, 'mousedown', 100, 100)
     document.body.removeEventListener('mousedown', probe)
     expect(during).not.toBeNull()
-    expect(fb.panel).not.toBeNull()
     await tick()
+    expect(fb.panel).not.toBeNull()
+    press(document.body, 'mouseup', 103, 102)                // DRAG_PX 以内:算点一下
     expect(fb.panel).toBeNull()
   })
 
-  it('按下面板外之后、关之前又开了新面板(opens 变了):新面板不被关', async () => {
+  it('拖开再松(平移图窗、拖滚动条):不关,草稿留着', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    await tick()
+    fb.setNote('写了半句')
+    press(document.body, 'mousedown', 100, 100)
+    press(document.body, 'mouseup', 160, 100)
+    await tick()
+    expect(fb.panel?.note).toBe('写了半句')
+    tap(document.body, 200, 200)                            // 再点一下才关
+    expect(fb.panel).toBeNull()
+  })
+
+  it('拖完:按下时焦点在面板里、拖动中被拿走(落到 body 或按钮上),还给面板里原来那一处;落进别的输入框不抢', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    await tick()
+    const note = w!.get('[data-testid="feedback-note"]').element as HTMLTextAreaElement
+    note.focus()
+    press(document.body, 'mousedown', 100, 100)
+    note.blur()                                             // 图上按下让出了输入框的焦点
+    press(document.body, 'mouseup', 160, 100)
+    expect(document.activeElement).toBe(note)
+    const other = document.createElement('button')
+    document.body.appendChild(other)
+    press(other, 'mousedown', 100, 100)
+    other.focus()                                           // 按下按钮,焦点到了按钮上
+    press(other, 'mouseup', 160, 100)
+    expect(document.activeElement).toBe(note)
+    const input = document.createElement('input')
+    document.body.appendChild(input)
+    press(input, 'mousedown', 100, 100)
+    input.focus()
+    press(input, 'mouseup', 160, 100)
+    expect(document.activeElement).toBe(input)
+    expect(fb.panel).not.toBeNull()
+  })
+
+  it('按下面板外之后、松手之前又开了新面板(opens 变了):新面板不被关', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
     await tick()
     press(document.body)
     fb.open({ symbol: 'AAA', start: '2025-01-09', end: '2025-01-09', target: 'point' })
+    press(document.body, 'mouseup')
     await tick()
     await tick()
     expect(fb.panel).toMatchObject({ target: 'point', start: '2025-01-09' })
@@ -701,17 +856,16 @@ describe('FeedbackPanel · 点面板外就关', () => {
     await mountPanel()
     await tick()
     fb.open({ symbol: 'AAA', start: '2025-01-09', end: '2025-01-09', target: 'point' })
-    press(document.body)
+    tap(document.body)
     await tick()
     expect(fb.panel?.target).toBe('point')
-    press(document.body)
-    await tick()
+    tap(document.body)
     expect(fb.panel).toBeNull()
   })
 })
 
 describe('FeedbackPanel · 点外面就关的例外', () => {
-  it('按下显示栏的 feedback 按钮(带 data-feedback-opener)不关:开关由按钮自己管', async () => {
+  it('点显示栏的 feedback 按钮(带 data-feedback-opener)不关:开关由按钮自己管', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
@@ -721,12 +875,47 @@ describe('FeedbackPanel · 点外面就关的例外', () => {
     const inner = document.createElement('span')
     opener.appendChild(inner)
     document.body.appendChild(opener)
-    press(opener)
-    press(inner)                                        // 按在按钮里面的字上也一样
+    tap(opener)
+    tap(inner)                                          // 点在按钮里面的字上也一样
     await tick()
     expect(fb.panel).not.toBeNull()
-    press(document.body)
+    tap(document.body)
+    expect(fb.panel).toBeNull()
+  })
+
+  it('点带 data-feedback-keep 的控件(副图 band 的缩放按钮)不关,焦点还回面板', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
     await tick()
+    const note = w!.get('[data-testid="feedback-note"]').element as HTMLTextAreaElement
+    note.focus()
+    const keep = document.createElement('div')
+    keep.setAttribute('data-feedback-keep', '')
+    const zoom = document.createElement('button')
+    keep.appendChild(zoom)
+    document.body.appendChild(keep)
+    press(zoom)
+    zoom.focus()
+    press(zoom, 'mouseup')
+    expect(fb.panel).not.toBeNull()
+    expect(document.activeElement).toBe(note)
+  })
+
+  it('按在元素自己的滚动条上(原地松开)不关:按在滚动条上是滚动', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    await tick()
+    const box = document.createElement('div')
+    document.body.appendChild(box)
+    // jsdom 不排版:量出来的外框与内容区照着「右边一条 15px 宽的竖滚动条」造
+    box.getBoundingClientRect = () => ({ left: 100, top: 50, right: 300, bottom: 250 } as DOMRect)
+    Object.defineProperty(box, 'clientWidth', { value: 185 })
+    Object.defineProperty(box, 'clientHeight', { value: 200 })
+    tap(box, 290, 100)
+    expect(fb.panel).not.toBeNull()
+    tap(box, 200, 100)                                  // 按在内容区里:照常是点了面板外
     expect(fb.panel).toBeNull()
   })
 })

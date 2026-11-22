@@ -7,7 +7,8 @@
       <!-- 副图竖直缩放挪到顶栏(ChartArea 的 #band-zoom-slot):浮在副图右上角会盖住最右边的 ▲ 与 ✓ / ✗、hit 的 ▼
            (训练段末日附近的样本正落在那里);顶栏和这个控件同在 annotate 以外的模式出现 -->
       <Teleport v-if="mode !== 'annotate' && zoomSlot" :to="zoomSlot">
-      <div class="band-zoom-controls" data-testid="band-zoom-controls" @wheel.stop>
+      <!-- data-feedback-keep:按这几个按钮缩放副图不算「点面板外」,开着的反馈面板不关(FeedbackPanel.vue) -->
+      <div class="band-zoom-controls" data-testid="band-zoom-controls" data-feedback-keep @wheel.stop>
         <button type="button" class="band-zoom-btn"
                 :disabled="bandZoomFactor <= BAND_ZOOM_MIN"
                 title="缩小 marker 竖直尺寸(−0.2)"
@@ -859,8 +860,6 @@ function mainWheelCapture(e: WheelEvent) {
   e.stopPropagation()               // 同上,拦截 ECharts 消费
 }
 
-function onSubScroll() { fb.close() }
-
 // Ctrl+wheel:右锚定 x 缩放(不动点=当前视图最右侧 K 线;不按 Ctrl 保持 ECharts 鼠标中心缩放)。
 // preventDefault 必须:浏览器默认 Ctrl+wheel = 页面缩放。主/副图容器上滚都单入口 dispatch 到
 // chartMain —— dispatchAction 同步触发其 datazoom 事件,既有 relayZoom 带动 chartSub、
@@ -876,9 +875,7 @@ function ctrlWheelZoom(e: WheelEvent) {
 }
 
 // 按键走动(← / →、↑ / ↓、Esc 退一层)把当前日带出了视窗:平移到让它进来,两边留几根 K 线,视窗宽度不变。
-// 这种平移不是用户拖出来的,不关反馈面板(walkPanning 期间 datazoom 的监听跳过)。
 const WALK_PAN_MARGIN = 5
-let walkPanning = false
 function panToCurrentDay() {
   const day = view.currentDay
   const n = bars.value.length
@@ -893,9 +890,7 @@ function panToCurrentDay() {
   else if (day > to - margin) nf = day + margin - width
   else return
   nf = Math.max(0, Math.min(nf, n - 1 - width))
-  walkPanning = true
   chartMain.dispatchAction({ type: 'dataZoom', start: (nf / (n - 1)) * 100, end: ((nf + width) / (n - 1)) * 100 })
-  walkPanning = false
 }
 
 function buildRenderInput() {
@@ -1434,8 +1429,6 @@ onMounted(() => {
   const subOuter = subOuterEl.value
   const main = mainEl.value
   if (subOuter) subOuter.addEventListener('wheel', subWheelCapture, { capture: true, passive: false })
-  // 副图上下滚动收起反馈面板,不存
-  if (subOuter) subOuter.addEventListener('scroll', onSubScroll, { passive: true })
   if (main) main.addEventListener('wheel', mainWheelCapture, { capture: true, passive: false })
 
   // dev-only e2e hook
@@ -1524,9 +1517,9 @@ onMounted(() => {
   chartSub.on('datazoom', relayZoom(chartMain))
   // 选中的反馈的竖带(连同面板的默认落点)跟着主图走:每画完一帧重算(平移、缩放、重画、改尺寸都会画)
   chartMain.on('rendered', () => { syncSelectedBand(); syncPanelAnchor() })
-  // 用户自己平移、缩放时收起反馈面板,不存;按键走动带出的平移不算(见 panToCurrentDay)
-  chartMain.on('datazoom', () => { if (!walkPanning) fb.close() })
-  chartSub.on('datazoom', () => { if (!walkPanning) fb.close() })
+  // 平移、缩放、副图滚动都不关反馈面板(写到一半去看图,草稿留着;`.scratch/feedback-atom-concept/spec.md`
+  // 第 1 节「面板开着时不关面板」):
+  // 竖带与面板的默认落点跟着上面的 rendered 重算
 
   // updateAxisPointer 锁 close 横线(主图专属)
   chartMain.on('updateAxisPointer', (e: any) => {
@@ -1563,7 +1556,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', onKeyDown)
   document.removeEventListener('click', handleDocumentClick)
   subOuterEl.value?.removeEventListener('wheel', subWheelCapture, { capture: true })
-  subOuterEl.value?.removeEventListener('scroll', onSubScroll)
   if (fbHintTimer) clearTimeout(fbHintTimer)
   mainEl.value?.removeEventListener('wheel', mainWheelCapture, { capture: true })
   unsubCtrl?.()
@@ -1612,8 +1604,8 @@ watch([effectiveAnalysis, nodeVisible, level, nodeColors, focusedInstanceRef, di
        currentDay, () => view.selPath],
       () => render(false), { deep: true })
 
-// 选中换了(点侧栏、卡片、显示栏,不只是按键)而当前日竖线因此落到视窗外:同按键走动一样平移过去(两边留几根 K 线、
-// 不关反馈面板)。竖线没动、或连股票一起换了(新图自己定视窗)时不动;竖线还在视窗里(哪怕贴着边,如点图上靠边的东西)也不动;
+// 选中换了(点侧栏、卡片、显示栏,不只是按键)而当前日竖线因此落到视窗外:同按键走动一样平移过去(两边留几根 K 线)。
+// 竖线没动、或连股票一起换了(新图自己定视窗)时不动;竖线还在视窗里(哪怕贴着边,如点图上靠边的东西)也不动;
 // 进 compare、换股票后默认聚焦的样本不是用户换的选中,也不动(图窗留在打开时的样子)
 let quietSelPath: SelPath | null = null
 watch([() => view.selPath, currentDay, symbol] as const, ([path, day, sym], [prevPath, prevDay, prevSym]) => {
