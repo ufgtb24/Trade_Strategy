@@ -1,0 +1,366 @@
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { REPO, annState, boxesOf, drag, routeTo, settled, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
+
+/**
+ * 反馈面板开着时草稿不丢(spec 6.13「作答面板」里面板不关与焦点按键的条款;实施票 07):
+ * 1. 写了半句时平移(主图拖动)、缩放(滚轮、Ctrl+滚轮、副图 Shift+滚轮、副图 band 的缩放按钮)、副图滚动
+ *    (改滚动位置;有经典滚动条时另按住滚动条拖)、主图按住 Shift 复制一天、复制一段:面板都还开着、草稿原样,
+ *    复制的照旧进了剪贴板;平移完焦点还在 note 里,接着打的字接在后面。点图上别处(原地按下松开)照旧关、不存。
+ * 2. 焦点在 note 里:Delete 只删字(选着的框还在)、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮工具(打出
+ *    大写字母)、空格打一个空格;焦点在面板的 node 按钮上:Delete 不删选着的框、也不删正在改的那条反馈,PageUp /
+ *    PageDown 不换股,Shift+F / Shift+B 不点亮工具,空格不「点」按钮。对照:焦点离开面板后 PageDown 照旧换股。
+ * 3. Esc 关面板、不存;Shift+L / Shift+R 改左右栏的宽:焦点在 body 时照常收起、面板还开着且整块在视口里、草稿原样;
+ *    焦点在 note 里打出字母,在 node 按钮上什么都不做。
+ * 截图(元素级)挂在测试结果里:平移后的面板与竖带(panel-after-pan.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
+ *
+ * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
+ * 的例子批次,mapping 手写:pattern W底 → bo_only,基准 node bo)。
+ */
+
+const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
+const MAPPING = 'pattern: W底\nreference: bo\nfeatures:\n  w-pc-3: bo\n  w-pc-1: pk\n'
+const SYMBOL = 'AAPL'
+const DRAFT = '写了半句'
+
+async function putFixture(b: Backend) {
+  const local = (await (await fetch(`${b.base}/annotations`)).json()).fingerprint.local
+  for (const f of readdirSync(GROUPING)) {
+    const doc = JSON.parse(readFileSync(join(GROUPING, f), 'utf8'))
+    writeFileSync(join(b.root, 'annotations', f), JSON.stringify({ ...doc, data_fingerprint: local }))
+  }
+}
+
+const fbPanel = (page: Page) => page.evaluate(() => {
+  const p = (window as any).__e2e.fb().panel
+  return p ? JSON.parse(JSON.stringify(p)) : null
+})
+const viewOf = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.view[key], k)
+const toolOf = (page: Page) => page.evaluate(() => (window as any).__e2e.ann().tool)
+const lastText = (page: Page) => page.evaluate(() => (window as any).__e2e.copyRef().lastText as string | null)
+const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText())
+const datesOf = (page: Page): Promise<string[]> =>
+  page.evaluate(() => (window as any).__e2e.chartMain().getOption().xAxis[0].data)
+const zoomOf = (page: Page) => page.evaluate(() => {
+  const dz = (window as any).__e2e.chartMain().getOption().dataZoom[0]
+  return [dz.start, dz.end] as [number, number]
+})
+const feedbackOf = async (page: Page) =>
+  ((await annState(page)).charts.find((c: any) => c.symbol === SYMBOL)?.feedback ?? []) as any[]
+const focusInPanel = (page: Page) => page.evaluate(() => {
+  const ae = document.activeElement
+  return !!ae && !!document.querySelector('[data-testid="feedback-panel"]')?.contains(ae)
+})
+const noteFocused = (page: Page) => page.evaluate(() =>
+  document.activeElement === document.querySelector('[data-testid="feedback-note"]'))
+
+/** 主图 K 线区里某个高度(0 = 顶,1 = 底)的页面坐标 y */
+const klineAt = (page: Page, frac: number) => page.evaluate(f => {
+  const g = (window as any).__e2e.chartMain().getOption().grid[0]
+  return document.querySelector('.main-chart')!.getBoundingClientRect().top + g.top + g.height * f
+}, frac)
+
+/** 面板的外框(视口坐标) */
+const panelBox = async (page: Page) => (await page.getByTestId('feedback-panel').boundingBox())!
+
+/** 这一点不在面板上(按在面板上就不是「面板外」了) */
+async function expectOutsidePanel(page: Page, x: number, y: number) {
+  const b = await panelBox(page)
+  expect(x < b.x || x > b.x + b.width || y < b.y || y > b.y + b.height, `(${x}, ${y}) 落在面板上`).toBe(true)
+}
+
+/** 截图:挂在测试结果里;PATH2_E2E_SHOTS 给了目录时另复制一份。 */
+async function shot(page: Page, testInfo: TestInfo, name: string, selector: string) {
+  const path = testInfo.outputPath(name)
+  await page.locator(selector).screenshot({ path, scale: 'device' })
+  await testInfo.attach(name, { path, contentType: 'image/png' })
+  const dir = process.env.PATH2_E2E_SHOTS
+  if (dir) { mkdirSync(dir, { recursive: true }); copyFileSync(path, join(dir, name)) }
+}
+
+async function waitChart(page: Page) {
+  await expect(page.locator(`.symbol-title-bar [data-symbol="${SYMBOL}"]`)).toBeVisible()
+  await expect.poll(() => page.evaluate(() =>
+    ((window as any).__e2e.chartMain().getOption()?.xAxis?.[0]?.data ?? []).length)).toBeGreaterThan(100)
+}
+
+/** 打开 AAPL、选 W底、进 compare(bo_only 现算完),图窗缩到最后 200 根 */
+async function enterCompare(page: Page, b: Backend) {
+  await routeTo(page, b)
+  await page.goto('/#sample=s-pc-11')
+  await waitChart(page)
+  await page.getByTestId('top-pattern-button').click()
+  await page.locator('[data-testid="top-pattern-option"][data-name="W底"]').click()
+  await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().currentPattern)).toBe('W底')
+  await page.getByTestId('mode-compare').click()
+  await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
+  await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null),
+                    { timeout: 60_000 }).toBe(SYMBOL)
+  await page.evaluate(() => {
+    const main = (window as any).__e2e.chartMain()
+    const n = main.getOption().xAxis[0].data.length
+    main.dispatchAction({ type: 'dataZoom', start: ((n - 200) / n) * 100, end: 100 })
+  })
+  await page.waitForTimeout(300)
+}
+
+/** 对最后 n0..n1 根(倒数)的一段打开新反馈的面板;要求这段里有 app 的买点(有 node 按钮可点) */
+async function openRange(page: Page, back0: number, back1: number) {
+  const ds = await datesOf(page)
+  const n = ds.length
+  const ok = await page.evaluate(([a, b]) => (window as any).__e2e.fb().open({ symbol: 'AAPL', start: a, end: b, target: 'range' }),
+                                 [ds[n - back0], ds[n - back1]])
+  expect(ok).toBe(true)
+  await expect(page.getByTestId('feedback-panel')).toBeVisible()
+  await expect(page.getByTestId('feedback-node').first()).toBeVisible()
+  await page.waitForTimeout(100)            // 「点面板外就关」的监听隔一轮才挂上
+}
+
+/** 在 note 里写下半句(光标在末尾) */
+async function writeDraft(page: Page, text = DRAFT) {
+  await page.getByTestId('feedback-note').click()
+  await page.keyboard.type(text)
+  await expect.poll(async () => (await fbPanel(page))?.note).toBe(text)
+}
+
+test.use({ viewport: { width: 2560, height: 1440 }, permissions: ['clipboard-read', 'clipboard-write'] })
+
+test.describe('反馈面板开着时草稿不丢', () => {
+  test.setTimeout(600_000)
+  let backend: Backend | null = null
+  test.beforeAll(async () => {
+    test.setTimeout(300_000)
+    backend = await startBackend(undefined, { bo_only: MAPPING })
+    await putFixture(backend)
+  })
+  test.afterAll(() => stopBackend(backend))
+
+  test('平移、缩放、副图滚动、Shift 复制都不关面板、草稿原样;平移完接着打字;点别处照旧关、不存', async ({ page }, testInfo) => {
+    await enterCompare(page, backend!)
+    await openRange(page, 40, 10)
+    await writeDraft(page)
+    const saved = (await feedbackOf(page)).length
+    const ds = await datesOf(page), n = ds.length
+
+    // ── 平移:在 K 线区上部按下拖开(按下处不在面板上);面板留着,焦点还在 note,接着打的字接在后面 ──
+    const y = await klineAt(page, 0.2)
+    const x0 = await xOf(page, n - 150), x1 = await xOf(page, n - 110)
+    await expectOutsidePanel(page, x0, y)
+    let zoom = await zoomOf(page)
+    await drag(page, x0, y, x1, y)
+    await expect.poll(() => zoomOf(page)).not.toEqual(zoom)
+    expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
+    await expect.poll(() => noteFocused(page)).toBe(true)
+    await page.keyboard.type('接着写')
+    await expect.poll(async () => (await fbPanel(page))?.note).toBe(`${DRAFT}接着写`)
+    await page.mouse.move(10, 10)
+    await shot(page, testInfo, 'panel-after-pan.png', '.kline-wrap-v2')
+
+    // ── 缩放:滚轮、Ctrl+滚轮 ──
+    zoom = await zoomOf(page)
+    await page.mouse.move(x1, y)
+    await page.mouse.wheel(0, -300)
+    await expect.poll(() => zoomOf(page)).not.toEqual(zoom)
+    zoom = await zoomOf(page)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, 300)
+    await page.keyboard.up('Control')
+    await expect.poll(() => zoomOf(page)).not.toEqual(zoom)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+
+    // ── 副图 band 的缩放:顶栏的 + / − 按钮(点按钮后焦点还回 note)、Shift+滚轮(往按钮那一下的反方向) ──
+    const readout = page.locator('.band-zoom-readout')
+    const btns = page.locator('.band-zoom-controls .band-zoom-btn')
+    const up = await btns.nth(1).isEnabled()                 // 放得大就点 +,否则点 −
+    let factor = await readout.textContent()
+    await btns.nth(up ? 1 : 0).click()
+    await expect(readout).not.toHaveText(factor!)
+    await expect.poll(() => noteFocused(page)).toBe(true)
+    factor = await readout.textContent()
+    const sub = (await page.locator('.sub-outer').boundingBox())!
+    await page.mouse.move(sub.x + sub.width / 2, sub.y + Math.min(sub.height / 2, 60))
+    await page.keyboard.down('Shift')
+    await page.mouse.wheel(0, up ? 100 : -100)
+    await page.keyboard.up('Shift')
+    await expect(readout).not.toHaveText(factor!)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+
+    // ── 副图滚动:改滚动位置;有经典滚动条时另按住滚动条往下拖 ──
+    const outer = page.locator('.sub-outer')
+    const room = await outer.evaluate(el => el.scrollHeight - el.clientHeight)
+    if (room > 0) {
+      await outer.evaluate(el => { el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) / 2) })
+      await page.waitForTimeout(200)
+      expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+      const bar = await outer.evaluate((el: HTMLElement) => {
+        const r = el.getBoundingClientRect()
+        return { w: el.offsetWidth - el.clientWidth, right: r.right, top: r.top, height: r.height }
+      })
+      if (bar.w > 0) {
+        const top0 = await outer.evaluate(el => el.scrollTop)
+        const bx = bar.right - bar.w / 2 - 1
+        await page.mouse.move(bx, bar.top + bar.height / 2)
+        await page.mouse.down()
+        await page.mouse.move(bx, bar.top + bar.height - 4, { steps: 4 })
+        await page.mouse.up()
+        await expect.poll(() => outer.evaluate(el => el.scrollTop)).not.toBe(top0)
+        await page.waitForTimeout(200)
+        expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+      } else {
+        testInfo.annotations.push({ type: 'note', description: '副图外框没有经典滚动条(浏览器用的是浮动滚动条),只测了改滚动位置' })
+      }
+    } else {
+      testInfo.annotations.push({ type: 'note', description: '副图外框这次滚不动,没测副图滚动' })
+    }
+
+    // ── 主图按住 Shift 复制一天、一段:照旧进剪贴板,面板留着 ──
+    const ds2 = await datesOf(page)
+    const visible = await page.evaluate(() => {
+      const dz = (window as any).__e2e.chartMain().getOption().dataZoom[0]
+      return [dz.startValue, dz.endValue] as [number, number]
+    })
+    const i = visible[0] + 10, j0 = visible[0] + 15, j1 = visible[0] + 30
+    const yc = await klineAt(page, 0.2)
+    await expectOutsidePanel(page, await xOf(page, i), yc)
+    await page.mouse.move(await xOf(page, i), yc)
+    await page.keyboard.down('Shift')
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.keyboard.up('Shift')
+    await expect.poll(() => lastText(page)).toBe(`AAPL W底 day ${ds2[i]}`)
+    await expect.poll(() => clipboard(page)).toBe(`AAPL W底 day ${ds2[i]}`)
+    await page.keyboard.down('Shift')
+    await drag(page, await xOf(page, j0), yc, await xOf(page, j1), yc)
+    await page.keyboard.up('Shift')
+    await expect.poll(() => clipboard(page)).toBe(`AAPL W底 range ${ds2[j0]}→${ds2[j1]}`)
+    await page.waitForTimeout(200)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+
+    // ── 回归:点图上别处(原地按下松开)照旧关,不存 ──
+    await page.mouse.click(await xOf(page, i), yc)
+    await expect.poll(() => fbPanel(page)).toBeNull()
+    await settled(page)
+    expect((await feedbackOf(page)).length).toBe(saved)
+  })
+
+  test('焦点在面板里:Delete、PageUp / PageDown、Shift+F / Shift+B、空格只作用于面板;离开面板后照旧', async ({ page }) => {
+    await enterCompare(page, backend!)
+    await page.getByTestId('finder-tab-charts').click()
+    await expect(page.locator(`[data-testid="charts-row"][data-symbol="${SYMBOL}"]`)).toBeVisible()
+    const boxId = boxesOf(await annState(page), SYMBOL)[0].id as string
+    const boxes = boxesOf(await annState(page), SYMBOL).length
+
+    // ── 新开的面板,另选着一个框(Delete 今天会删它) ──
+    await openRange(page, 40, 10)
+    await page.evaluate(id => (window as any).__e2e.ann().selectBox(id), boxId)
+    await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().selectedBoxId)).toBe(boxId)
+    await writeDraft(page)
+
+    // 焦点在 note 里:Delete 只删字,PageUp / PageDown 不换股,Shift+F / Shift+B 打出字母、不点亮工具,空格是空格
+    await page.keyboard.press('Home')
+    await page.keyboard.press('Delete')
+    await expect.poll(async () => (await fbPanel(page))?.note).toBe(DRAFT.slice(1))
+    await page.keyboard.press('End')
+    await page.keyboard.press('PageDown')
+    await page.keyboard.press('PageUp')
+    await page.keyboard.press('Shift+F')
+    await page.keyboard.press('Shift+B')
+    await page.keyboard.press('Space')
+    await expect.poll(async () => (await fbPanel(page))?.note).toBe(`${DRAFT.slice(1)}FB `)
+    expect(await viewOf(page, 'symbol')).toBe(SYMBOL)
+    expect(await toolOf(page)).toBeNull()
+    expect(boxesOf(await annState(page), SYMBOL).length).toBe(boxes)
+
+    // 焦点在 node 按钮上:Delete 不删框,PageUp / PageDown 不换股,Shift+F / Shift+B 不点亮工具,空格不「点」按钮
+    const nodeBtn = page.getByTestId('feedback-node').first()
+    await nodeBtn.focus()
+    expect(await focusInPanel(page)).toBe(true)
+    const nodesBefore = (await fbPanel(page))!.nodes
+    for (const k of ['Delete', 'PageDown', 'PageUp', 'Shift+F', 'Shift+B', 'Space']) await page.keyboard.press(k)
+    await page.waitForTimeout(300)
+    expect(await viewOf(page, 'symbol')).toBe(SYMBOL)
+    expect(await toolOf(page)).toBeNull()
+    expect((await fbPanel(page))!.nodes).toEqual(nodesBefore)
+    expect((await fbPanel(page))!.note).toBe(`${DRAFT.slice(1)}FB `)
+    await settled(page)
+    expect(boxesOf(await annState(page), SYMBOL).length).toBe(boxes)
+    expect(await page.evaluate(() => (window as any).__e2e.ann().selectedBoxId)).toBe(boxId)
+
+    // ── 存下这条,选中它再打开(正在改的那条):焦点在 node 按钮上按 Delete 不删它 ──
+    await page.getByTestId('feedback-note').focus()
+    await page.keyboard.press('Enter')
+    await expect.poll(() => fbPanel(page)).toBeNull()
+    await settled(page)
+    const fresh = (await feedbackOf(page)).find((f: any) => f.note === `${DRAFT.slice(1)}FB `)
+    expect(fresh, '刚存下的那条').toBeTruthy()
+    await page.evaluate(id => { const fb = (window as any).__e2e.fb(); fb.select(id); fb.open({ id }) }, fresh.id)
+    await expect(page.getByTestId('feedback-panel')).toHaveAttribute('data-editing', fresh.id)
+    await page.waitForTimeout(100)
+    await page.getByTestId('feedback-node').first().focus()
+    await page.keyboard.press('Delete')
+    await page.waitForTimeout(300)
+    await settled(page)
+    expect((await feedbackOf(page)).some((f: any) => f.id === fresh.id)).toBe(true)
+    expect(await fbPanel(page)).toMatchObject({ editingId: fresh.id })
+
+    // ── 对照:Esc 关掉面板、焦点不在面板里时 PageUp / PageDown 照旧换股 ──
+    await page.keyboard.press('Escape')
+    await expect.poll(() => fbPanel(page)).toBeNull()
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    const rows = await page.locator('[data-testid="charts-row"]').evaluateAll(els => els.map(e => e.getAttribute('data-symbol')))
+    const at = rows.indexOf(SYMBOL)
+    await page.keyboard.press(at < rows.length - 1 ? 'PageDown' : 'PageUp')
+    await expect.poll(() => viewOf(page, 'symbol')).not.toBe(SYMBOL)
+  })
+
+  test('Esc 关面板、不存;Shift+L / Shift+R 改栏宽时面板还开着、在视口里,焦点在面板里时不收栏', async ({ page }) => {
+    await enterCompare(page, backend!)
+    const saved = (await feedbackOf(page)).length
+
+    // ── Esc:焦点在 note 里也是关面板、不存 ──
+    await openRange(page, 40, 10)
+    await writeDraft(page)
+    await page.keyboard.press('Escape')
+    await expect.poll(() => fbPanel(page)).toBeNull()
+    await settled(page)
+    expect((await feedbackOf(page)).length).toBe(saved)
+
+    // ── Shift+L / Shift+R:焦点在 body(面板不抢焦点,这是常态) ──
+    await openRange(page, 40, 10)
+    await writeDraft(page)
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    const vp = page.viewportSize()!
+    const inViewport = async () => {
+      const b = await panelBox(page)
+      return b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width + 0.5 && b.y + b.height <= vp.height + 0.5
+    }
+    for (const [k, col] of [['Shift+L', 'left-clip'], ['Shift+R', 'annotation-sidebar']] as const) {
+      await expect(page.getByTestId(col)).toBeVisible()
+      await page.keyboard.press(k)
+      await expect(page.getByTestId(col)).toBeHidden()
+      await page.waitForTimeout(300)
+      expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
+      expect(await inViewport()).toBe(true)
+      await page.keyboard.press(k)
+      await expect(page.getByTestId(col)).toBeVisible()
+      await page.waitForTimeout(300)
+      expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
+      expect(await inViewport()).toBe(true)
+    }
+
+    // ── 焦点在 note 里:打出字母,不收栏;在 node 按钮上:什么都不做 ──
+    await page.getByTestId('feedback-note').focus()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+L')
+    await page.keyboard.press('Shift+R')
+    await expect.poll(async () => (await fbPanel(page))?.note).toBe(`${DRAFT}LR`)
+    await page.getByTestId('feedback-node').first().focus()
+    await page.keyboard.press('Shift+L')
+    await page.keyboard.press('Shift+R')
+    await page.waitForTimeout(300)
+    await expect(page.getByTestId('left-clip')).toBeVisible()
+    await expect(page.getByTestId('annotation-sidebar')).toBeVisible()
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}LR` })
+  })
+})
