@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Mapping, Optional
 
 from path2_web.annotation.feature_definition import (
-    ROLES, SESSION_ADDED, Definition, diff_definitions, parse_definition)
+    SESSION_ADDED, Definition, Example, _parts_by_key, diff_definitions, parse_definition)
 from path2_web.annotation.ledger import decisions
 from path2_web.config import MACHINE_PATTERN
 
@@ -195,6 +195,7 @@ def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, 
 # ───────────────────────── 核对 ─────────────────────────
 
 def _format_problems(new: Definition) -> list[str]:
+    """格式:非空、四段写法、每一行都认得出、有释义。"""
     if not new.text.strip():
         return ["新定义是空的"]
     if not new.structured:
@@ -213,7 +214,7 @@ def _attached_problems(new: Definition) -> list[str]:
     """K7:释义、条目、口径都挂了出处;每条「会话加」的字在那一条的措辞里。"""
     out = []
     for part, obj in _entries(new):
-        if not obj.sources and not part.startswith("例图"):
+        if not obj.sources and not isinstance(obj, Example):
             out.append(f"{part} 没挂出处")
         for x in obj.session_added:
             if not x.strip():
@@ -223,49 +224,44 @@ def _attached_problems(new: Definition) -> list[str]:
     return out
 
 
-def _keyed(d: Definition) -> dict:
-    """条目、口径按(段次序、编号、口径编号)、例图按(算不算、股票、起、止)→ (位置, 对象)。"""
-    out: dict = {}
-    for i in d.items:
-        out[("item", ROLES.index(i.role), i.number, 0)] = (i.part, i)
-        for m in i.measures:
-            out[("item", ROLES.index(i.role), i.number, m.number)] = (f"{i.part} / 口径 {m.number}", m)
-    for e in d.examples:
-        out[("example", e.counts, e.symbol, e.start, e.end)] = (f"例图（{e.side}） {e.symbol} {e.start}", e)
-    return out
+def _examples_by_key(d: Definition) -> dict:
+    """例图按(算不算、股票、起、止)→ (位置, 对象)。"""
+    return {(e.counts, e.symbol, e.start, e.end): (f"例图（{e.side}） {e.symbol} {e.start}", e) for e in d.examples}
 
 
 def _lock_problems(old: Definition, new: Definition) -> list[str]:
-    """上一版是四段写法时:同一编号不改字、新编号取最大号之后、留下的那几条出处不少。"""
+    """上一版是四段写法时:同一编号不改字、新编号取最大号之后、留下的那几条出处不少。条目与口径的键是
+    (段次序、编号、口径编号),口径编号 0 表示条目本身(同 diff_definitions)。"""
     if not (old.structured and new.structured):
         return []
     out = []
-    a, b = _keyed(old), _keyed(new)
-    pairs = [(k, a[k], b[k]) for k in a if k in b]
-    if old.gloss is not None and new.gloss is not None:
-        pairs.insert(0, (None, ("释义", old.gloss), ("释义", new.gloss)))
-    for key, (part, x), (_, y) in pairs:
-        if key is not None and key[0] == "item" and x.text != y.text:
+    a, b = _parts_by_key(old), _parts_by_key(new)
+    kept = [((part, x), b[k]) for k, (part, x) in a.items() if k in b]
+    for (part, x), (_, y) in kept:
+        if x.text != y.text:
             out.append(f"{part} 原地改了字：单条写下不改字，要改就删掉这一条、另加一条新编号的")
+    ea, eb = _examples_by_key(old), _examples_by_key(new)
+    kept += [(ea[k], eb[k]) for k in ea if k in eb]
+    if old.gloss is not None and new.gloss is not None:
+        kept.insert(0, (("释义", old.gloss), ("释义", new.gloss)))
+    for (part, x), (_, y) in kept:
         lost = [s for s in x.sources if s not in y.sources]
         if lost:
             out.append(f"{part} 少了原来挂的出处：{'、'.join('「' + s + '」' for s in lost)}（出处常挂、不删）")
-    for key, (part, _) in b.items():
-        if key in a or key[0] != "item":
+    for (role, number, measure), (part, _) in b.items():
+        if (role, number, measure) in a:
             continue
-        _, role, number, measure = key
         if measure == 0:
-            used = [k[2] for k in a if k[0] == "item" and k[1] == role and k[3] == 0]
-            what = "这一段"
+            used, what = [n for r, n, m in a if r == role and m == 0], "这一段"
         else:
-            used = [k[3] for k in a if k[0] == "item" and k[1] == role and k[2] == number and k[3] > 0]
-            what = "这一条的口径"
+            used, what = [m for r, n, m in a if r == role and n == number and m > 0], "这一条的口径"
         if used and (measure or number) <= max(used):
             out.append(f"{part} 是新加的：编号要取{what}现有最大号 {max(used)} 之后的号（编号不复用）")
     return out
 
 
 def _notices(old: Definition, new: Definition) -> list[str]:
+    """只提示、不拦的:旧写法第一次整段换成四段写法;释义改了字(意思变没变由用户确认)。"""
     if not new.structured:
         return []
     if not old.text.strip():

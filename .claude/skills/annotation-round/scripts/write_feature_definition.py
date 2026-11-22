@@ -55,21 +55,22 @@ def _ledger(mapping_args: list[str]):
         given[pattern] = Path(path)
     registry = []
 
+    def conditions(raw) -> list:
+        return ((raw or {}).get("session") or {}).get("conditions") or []
+
     def rows(pattern: str):
         if pattern in given:
             try:
                 raw = yaml.safe_load(given[pattern].read_text(encoding="utf-8")) or {}
             except yaml.YAMLError as e:
                 raise ValueError(f"{given[pattern]} 读不出：{type(e).__name__}") from e
-            return ((raw.get("session") or {}).get("conditions")) or []
+            return conditions(raw)
         from path2_web.annotation.revision import _find_mapping
         from path2_web.discovery import PatternRegistry
         if not registry:
             registry.append(PatternRegistry())
         found = _find_mapping(pattern, registry[0])
-        if found is None:
-            return None
-        return ((found[0].get("session") or {}).get("conditions")) or []
+        return None if found is None else conditions(found[0])
     return rows
 
 
@@ -110,7 +111,7 @@ def _print_changes(old: str, new: str) -> None:
 
 def _print_report(rep) -> None:
     print("== 核对 ==")
-    for title, problems in (("格式", rep.format), ("每条挂了出处（K7）", rep.attached),
+    for title, problems in (("格式", rep.format), ("每条挂了出处", rep.attached),
                             (f"新挂的出处逐字找得到（核了 {rep.checked} 条）", rep.quotes),
                             ("锁：单条不改字、编号不复用、出处常挂", rep.lock)):
         print(f"- {title}：" + ("通过" if not problems else f"没过 {len(problems)} 处"))
@@ -121,7 +122,7 @@ def _print_report(rep) -> None:
 
 
 def _ledger_line(old: str, new: str, name: str) -> str:
-    """写完以后在账本那一行后面接着写的话(含条目增删,MB-V3 数的就是它)。"""
+    """写完以后在账本那一行后面接着写的话;带上条目增删,这个特征每次增删记的一笔就是它(between-rounds.md 第 5 步)。"""
     from path2_web.annotation.feature_write import item_changes
     added, removed = item_changes(old, new)
     tail = "".join([f"；加 {'、'.join(added)}" if added else "", f"；删 {'、'.join(removed)}" if removed else ""])
