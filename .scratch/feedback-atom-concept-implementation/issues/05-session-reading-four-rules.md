@@ -1,7 +1,8 @@
 # 会话读原话的四条要求
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-05 @ worktree impl/05-session-reading-four-rules
 Blocked by: none
 
 ## Purpose
