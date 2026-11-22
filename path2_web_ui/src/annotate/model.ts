@@ -238,10 +238,13 @@ export function linesNodes(lines: readonly AnnLine[]): string[] {
 
 const copyPairs = (ps: readonly (readonly [string, string])[]): [string, string][] => ps.map(([a, b]) => [a, b])
 
-/** 一行的一份拷贝(存进记录时用,不和草稿、状态共用数组);键序同后端(body、nodes、stretch、issue、from)。 */
+/**
+ * 一行的一份拷贝(存进记录时用,不和草稿、状态共用数组);键序同后端(body、nodes、stretch、issue、from)。
+ * 空的 nodes、空的 issue / from 不写(后端要求不挂 node 就不带 nodes 键)。
+ */
 export function copyAnnLine(line: AnnLine): AnnLine {
   const out: AnnLine = { body: line.body.map(e => (typeof e === 'string' ? e : { atom: e.atom })) }
-  if (line.nodes) {
+  if (line.nodes?.length) {
     out.nodes = line.nodes.map((b) => {
       const nb: AnnLineNode = { node: b.node, seen: copyPairs(b.seen), ver: b.ver }
       if (b.ref) nb.ref = [b.ref[0], b.ref[1]]

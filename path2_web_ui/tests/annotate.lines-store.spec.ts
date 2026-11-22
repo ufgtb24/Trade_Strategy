@@ -87,6 +87,14 @@ describe('存回的格式往返一致', () => {
     expect(n).toBe(11)
   })
 
+  it('一行摘光了 node 就不写 nodes 键(后端不收空的 nodes)', () => {
+    const v = feedbackValue('AAA', {
+      id: 'f-pc-1', pattern: 'p', app_id: 'a', app_ver: 'v', start: '2024-01-02', end: '2024-01-02', target: 'point',
+      source: 'picked', note: '一句', lines: [{ body: ['一句'], nodes: [] }],
+    }) as any
+    expect(v.lines).toEqual([{ body: ['一句'] }])
+  })
+
   it('写出的值是拷贝:改写出的 lines 不动状态', () => {
     const r = replayed()
     const c = r.state.charts.find(x => x.symbol === 'MSFT')!
