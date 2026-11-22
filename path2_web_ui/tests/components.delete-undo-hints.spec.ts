@@ -1,5 +1,5 @@
 // 页面引导里随反馈做的部分(spec 6.14 G3、G4):
-// - 特征定义格写之前就提示(灰字占位 fixed once written,悬停写意思变了怎么办);
+// - 特征定义格写之前就提示定义的锁(灰字占位与悬停:释义意思不改、条目可加减、单条不改字);
 // - pattern 定义框悬停「定级照这句定」;样本的 judgment 与 delete 悬停写分流口诀;
 // - 删样本:有只服务它的框才展开一行问(yes 一起删 / no 只删样本 / cancel 不删),没有就直接删;
 // - 提示条 deleted … undo:删框、删样本、删反馈后出现,点 undo 放回并消失。
@@ -82,12 +82,17 @@ beforeEach(() => {
 })
 
 describe('悬停与占位提示', () => {
-  it('特征定义格:写之前就有灰字占位 fixed once written,悬停写意思变了另起一个词', async () => {
+  it('特征定义格:写之前就有灰字占位与悬停,说的是新锁(释义意思不改、条目可加减、单条不改字),旧的写下就不能改不见了', async () => {
     const ann = await setup()
     const w = mount(DefinitionField, { props: { feature: ann.state!.features[1] } })
     const area = w.get('[data-testid="definition-input"]')
-    expect(area.attributes('placeholder')).toBe('fixed once written')
-    expect(area.attributes('title')).toBe('fixed once written; if the meaning changes, start a new feature')
+    expect(area.attributes('placeholder')).toBe('gloss fixed · items add / delete · no reword')
+    const tip = 'what it is; shared across charts. First line is the gloss: keep its meaning, or start a new feature. '
+      + 'Items can be added or deleted; to reword one, delete it and add it with a new number. '
+      + 'The session sees every change next round'
+    expect(area.attributes('title')).toBe(tip)
+    expect(w.get('.ann-k').attributes('title')).toBe(tip)
+    expect(w.html()).not.toContain('fixed once written')
   })
 
   it('pattern 定义框:标签与框都悬停「定级照这句定」', async () => {

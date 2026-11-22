@@ -1,7 +1,8 @@
 # 会话代写特征定义的脚本
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-02 @ worktree impl/02-feature-definition-writer
 Blocked by: 01
 
 ## Purpose

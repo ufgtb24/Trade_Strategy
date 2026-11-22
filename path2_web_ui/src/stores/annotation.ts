@@ -836,6 +836,17 @@ export const useAnnotationStore = defineStore('annotation', () => {
     daysBySymbol.value = { ...daysBySymbol.value, [symbol]: days }
   }
 
+  /** 改特征定义(随时能改,页面不拦释义意思不改、单条不改字,由会话下一轮的变化求差报出):去掉首尾空白后
+   *  和现在的一样就不写;空着就拿掉定义;其余字段照旧。 */
+  function editDefinition(fid: string, text: string): void {
+    const t = text.trim()
+    commit((r) => {
+      const f = r.state.features.find(x => x.id === fid)
+      if (!f || (f.definition ?? '') === t) return []
+      return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: featureValue({ ...f, definition: t || undefined }) }]
+    })
+  }
+
   return {
     server, view, state, status, loadError, saveError, saving, machine, membership, match,
     selectedBoxId, selectedBox, selectedSampleId, selectedSample, currentSampleId, currentSample, currentPattern, openCount,
@@ -846,5 +857,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
     placeSample, toggleMember, setJudgment, setSampleNote, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, selectSample, openSample, clearSelection, ackConflicts, setDays,
+    editDefinition,
   }
 })
