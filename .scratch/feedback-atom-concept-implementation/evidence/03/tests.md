@@ -12,3 +12,7 @@
 ## 合进调度分支最新（合并提交 f3a9739，带入票 01、02 的改动）之后
 
 - `uv run pytest tests/path2_web -q --deselect tests/path2_web/test_serialize_tbseg.py::test_serialize_tbseg_walked_from_container`：1223 passed, 2 skipped。
+
+## 最后一次（代码提交 6bed54b，只改了 SKILL.md 一句与本文件措辞；调度分支没有再前进）
+
+- `uv run pytest tests/path2_web -q --deselect tests/path2_web/test_serialize_tbseg.py::test_serialize_tbseg_walked_from_container`：1223 passed, 2 skipped。
