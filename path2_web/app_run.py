@@ -6,14 +6,16 @@
 - require_eval_meta:读 app 的 eval_meta()(买点 node、首部缓冲交易日数);
 - run_app:按 eval_meta 拉宽缓冲窗、切 K 线、跑 app.analyze,返回 (结果, 切好的 K 线, 元信息);
 - app_buys:从跑出的结果里取买点日、按起点分的族、每个 hit 的基准 event 起止与买点日、全部基准 event 的起止、
-  窗口内全部交易日,打包成 AppBuys(全是日期字符串,能 JSON 往返,会话的改版报告要存盘);
+  窗口内全部交易日,打包成 AppBuys(全是日期字符串,能 JSON 往返,会话的改版报告要存盘);要的话(nodes=True)
+  再带上各个 node 的事件起止(每个 hit 绑了哪些、全部有哪些)和 app 的全部 node 名,切法记录的每版核对
+  (path2_web/annotation/cut_check.py)读它们;
 - solving_nodes:参与求解的 node(会话的 look 工具列「没成买点的候选」用);
 - 读不到行情时抛 BarsUnavailable 的三个子类(同时是 FileNotFoundError / ValueError),由调用方映射:
   单股预览照原来的 503 / 404 / 400,反馈状态接口把那只股票记成读不到、不整体失败。
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable, Mapping, Optional
 
 import pandas as pd
@@ -118,10 +120,13 @@ class HitBuys:
     """一个 hit 的基准 event 起止与买点日(按 res.hits 的先后排在 AppBuys.hits 里)。
 
     - spans:这个 hit 的基准 event 的起止 ((start, end), …),升序去重;取法见 app_buys;没声明基准 node 时为空;
-    - buy_days:这个 hit 的买点日,升序去重;不买的 hit 为空元组。
+    - buy_days:这个 hit 的买点日,升序去重;不买的 hit 为空元组;
+    - nodes:这个 hit 绑的各个 node 的事件起止 {node: ((start, end), …)}(升序去重;取法见 app_buys 的 nodes);
+      没要(nodes=False)或旧 round 文件读出的为空。
     """
     spans: tuple
     buy_days: tuple
+    nodes: Mapping[str, tuple] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -133,15 +138,21 @@ class AppBuys:
     - reference:取基准 event 时用的基准 node(mapping 声明的 reference);没声明时为 None,这时各 hit 的
       spans 与 ref_spans 都为空;
     - hits:每个 hit 的基准 event 起止与买点日(HitBuys,按 res.hits 的先后);
-    - ref_spans:全部基准 event(不论档位、不论在不在 hit 里)的起止 ((start, end), …),升序去重。
-    后三样判整族反馈、算一条反馈收进来的 hit 用(path2_web/annotation/match.py)。改版报告的 round 文件就存这个
-    对象;旧 round 文件里没有后三样,读出来按没声明基准 node、没有 hits 算(不补)。
+    - ref_spans:全部基准 event(不论档位、不论在不在 hit 里)的起止 ((start, end), …),升序去重;
+    - node_spans:各个 node 的全部事件(不论档位、不论在不在 hit 里)的起止 {node: ((start, end), …)},升序去重;
+    - node_names:app 的全部 node 名(拓扑里声明的,含子结构 node),按声明先后。
+    reference、hits、ref_spans 判整族反馈、算一条反馈收进来的 hit 用(path2_web/annotation/match.py)。
+    node_spans、node_names 与各 hit 的 nodes 只在 app_buys(nodes=True) 时才有(切法记录的每版核对用,
+    path2_web/annotation/cut_check.py),没要时为空,to_dict 也不写这几个键。改版报告的 round 文件就存这个
+    对象;旧 round 文件里没有 reference 以后的几样,读出来按没声明基准 node、没有 hits、没有各 node 的事件算(不补)。
     """
     families: Mapping[str, tuple]
     dates: tuple
     reference: Optional[str] = None
     hits: tuple = ()
     ref_spans: tuple = ()
+    node_spans: Mapping[str, tuple] = field(default_factory=dict)
+    node_names: tuple = ()
 
     @property
     def buy_days(self) -> tuple:
@@ -149,18 +160,39 @@ class AppBuys:
         return tuple(sorted({d for days in self.families.values() for d in days}))
 
     def to_dict(self) -> dict:
-        return {"families": {k: list(v) for k, v in self.families.items()}, "dates": list(self.dates),
-                "reference": self.reference,
-                "hits": [{"spans": [list(sp) for sp in h.spans], "buy_days": list(h.buy_days)} for h in self.hits],
-                "ref_spans": [list(sp) for sp in self.ref_spans]}
+        """JSON 形状;各 node 的事件(node_spans、node_names、各 hit 的 nodes)只在取了它们时才写,没取时与旧格式逐键相同。"""
+        with_nodes = bool(self.node_names)
+
+        def hit(h: HitBuys) -> dict:
+            d = {"spans": [list(sp) for sp in h.spans], "buy_days": list(h.buy_days)}
+            if with_nodes:
+                d["nodes"] = _spans_out(h.nodes)
+            return d
+        out = {"families": {k: list(v) for k, v in self.families.items()}, "dates": list(self.dates),
+               "reference": self.reference, "hits": [hit(h) for h in self.hits],
+               "ref_spans": [list(sp) for sp in self.ref_spans]}
+        if with_nodes:
+            out["node_spans"] = _spans_out(self.node_spans)
+            out["node_names"] = list(self.node_names)
+        return out
 
     @classmethod
     def from_dict(cls, d: Mapping) -> "AppBuys":
         return cls(families={str(k): tuple(v) for k, v in d["families"].items()}, dates=tuple(d["dates"]),
                    reference=d.get("reference"),
-                   hits=tuple(HitBuys(spans=tuple(tuple(sp) for sp in h["spans"]), buy_days=tuple(h["buy_days"]))
+                   hits=tuple(HitBuys(spans=tuple(tuple(sp) for sp in h["spans"]), buy_days=tuple(h["buy_days"]),
+                                      nodes=_spans_in(h.get("nodes") or {}))
                               for h in d.get("hits", ())),
-                   ref_spans=tuple(tuple(sp) for sp in d.get("ref_spans", ())))
+                   ref_spans=tuple(tuple(sp) for sp in d.get("ref_spans", ())),
+                   node_spans=_spans_in(d.get("node_spans") or {}), node_names=tuple(d.get("node_names", ())))
+
+
+def _spans_out(by_node: Mapping) -> dict:
+    return {k: [list(sp) for sp in v] for k, v in by_node.items()}
+
+
+def _spans_in(by_node: Mapping) -> dict:
+    return {str(k): tuple(tuple(sp) for sp in v) for k, v in by_node.items()}
 
 
 def solving_nodes(spec) -> frozenset:
@@ -197,11 +229,32 @@ def reference_events(events: Iterable, node: str) -> list:
     return list(seen.values())
 
 
-def app_buys(res, win: pd.DataFrame, end_node: str, reference: Optional[str] = None) -> AppBuys:
+def _by_node(events: Iterable, keyed: Optional[Mapping] = None) -> dict:
+    """一组事件按 node 分开:{node: [事件]},每个事件下一级子段(child 槽里的直接子段,只下一级,同
+    reference_events)按子段自己的 node_id 一并归进去;按对象身份去重。keyed 给了时(hit 的 node_index)
+    顶层事件按它的键归(几个 node 共用一条流时,事件的 node_id 记的是声明在前的兄弟,键才是它绑的 node)。"""
+    out: dict = {}
+    seen: set = set()
+
+    def put(node, e) -> None:
+        if node is not None and (node, id(e)) not in seen:
+            seen.add((node, id(e)))
+            out.setdefault(node, []).append(e)
+    for key, e in (keyed.items() if keyed is not None else ((e.node_id, e) for e in events)):
+        put(key, e)
+        for slot in e.child_slots().values():
+            for c in (slot if isinstance(slot, tuple) else (slot,)):
+                put(c.node_id, c)
+    return out
+
+
+def app_buys(res, win: pd.DataFrame, end_node: str, reference: Optional[str] = None, *,
+             nodes: bool = False) -> AppBuys:
     """从 run_app 的结果取买点。
 
     参数:res、win 来自 run_app;end_node 是 eval_meta 声明的买点 node('node' 或 'node.slot');reference 是
-    mapping 声明的基准 node(没声明为 None:各 hit 的基准 event 起止与全部基准 event 都为空)。
+    mapping 声明的基准 node(没声明为 None:各 hit 的基准 event 起止与全部基准 event 都为空);nodes 为 True 时
+    另取各个 node 的事件(下面最后一条),切法记录的每版核对要用。
 
     - 买点日:每个 hit 经 path2.eval 的 _resolve_end_events(与评估、序列化同一个函数)取到买点事件,事件跨度里
       的每一根都是买点日——与前端 render/fold.ts 的 buyDaysOf 同口径(不是序列化里的 buy_date 那一天);
@@ -209,7 +262,11 @@ def app_buys(res, win: pd.DataFrame, end_node: str, reference: Optional[str] = N
     - 族:按 hit 的起点分组,值是组内全部 hit 买点日的并集;
     - 每个 hit 的买点日与基准 event:后者是 hit 绑定的事件(node_index)经 reference_events 取,起止换成日期;
     - 全部基准 event:res.events(各条流的全部事件,不论档位)经 reference_events 取;
-    - 交易日:win 的全部日期。
+    - 交易日:win 的全部日期;
+    - 各个 node 的事件(nodes=True 时):每个 hit 绑的各个 node 的事件起止(hit 的 node_index 里的事件按它的键,
+      连同下一级子段按子段的 node_id;同单股预览的序列化只挖一级子段,用户在副图上看到的就是这些),全部事件
+      (res.events 连同下一级子段,按 node_id)的起止,和 app 的全部 node 名(res.spec 的 nodes;结果没带 spec 时
+      取事件里出现过的 node 名)。
 
     它不按区间筛 hit:缓冲窗里跑出的 hit 全都算。与 compare 图上的买点一致的前提是用全历史区间跑 app
     (run_app 的 start 给 "1900-01-01"、end 给 TRAIN_END、label_horizon 20,同前端 stores/appLink.ts 调单股
@@ -226,7 +283,12 @@ def app_buys(res, win: pd.DataFrame, end_node: str, reference: Optional[str] = N
         mine = {d for ev in _resolve_end_events(h, end_node) for d in day[ev.start_idx:ev.end_idx + 1]}
         families.setdefault(day[h.start_idx], set()).update(mine)
         refs = reference_events(h.node_index.values(), reference) if reference is not None else ()
-        hits.append(HitBuys(spans=spans(refs), buy_days=tuple(sorted(mine))))
+        bound = {k: spans(v) for k, v in _by_node((), keyed=h.node_index).items()} if nodes else {}
+        hits.append(HitBuys(spans=spans(refs), buy_days=tuple(sorted(mine)), nodes=bound))
+    every = {k: spans(v) for k, v in _by_node(res.events).items()} if nodes else {}
+    spec = getattr(res, "spec", None)
+    names = (tuple(n.node_id for n in spec.nodes) if spec is not None else tuple(sorted(every))) if nodes else ()
     return AppBuys(families={k: tuple(sorted(families[k])) for k in sorted(families)}, dates=tuple(day),
                    reference=reference, hits=tuple(hits),
-                   ref_spans=spans(reference_events(res.events, reference)) if reference is not None else ())
+                   ref_spans=spans(reference_events(res.events, reference)) if reference is not None else (),
+                   node_spans=every, node_names=names)

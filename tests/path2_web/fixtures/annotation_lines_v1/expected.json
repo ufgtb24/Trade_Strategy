@@ -1,0 +1,295 @@
+{
+ "state": {
+  "machine": "pc",
+  "data_fingerprint": null,
+  "features": [],
+  "patterns": [],
+  "charts": [
+   {
+    "symbol": "AAPL",
+    "boxes": [],
+    "samples": [
+     {
+      "id": "s-pc-3",
+      "date": "2024-03-12",
+      "pattern": "new_step",
+      "judgment": "pos",
+      "members": [],
+      "note": "稳定了",
+      "lines": [
+       {
+        "body": [
+         {
+          "atom": "稳定了"
+         }
+        ],
+        "nodes": [
+         {
+          "node": "plateau",
+          "seen": [
+           [
+            "2024-03-04",
+            "2024-03-11"
+           ]
+          ],
+          "ver": "0123456789abcdef",
+          "seen_from": "candidate"
+         }
+        ],
+        "from": "f-pc-1"
+       }
+      ]
+     }
+    ],
+    "feedback": [
+     {
+      "id": "f-pc-4",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "start": "2024-04-02",
+      "end": "2024-04-02",
+      "target": "point",
+      "source": "random",
+      "answer": "neg",
+      "note": "看着像持续阴跌",
+      "lines": [
+       {
+        "body": [
+         "看着像",
+         {
+          "atom": "持续阴跌"
+         }
+        ]
+       }
+      ]
+     }
+    ],
+    "annotated_cuts": [
+     {
+      "id": "c-pc-8",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "node": "plateau",
+      "seen": [
+       [
+        "2024-02-28",
+        "2024-03-05"
+       ]
+      ],
+      "deny": true
+     },
+     {
+      "id": "c-pc-13",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "node": "step",
+      "seen": [],
+      "add": true
+     },
+     {
+      "id": "c-pc-7",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "node": "step",
+      "seen": [
+       [
+        "2024-02-26",
+        "2024-02-27"
+       ]
+      ],
+      "start": "2024-02-23",
+      "end": "2024-02-28",
+      "ref": [
+       "2024-02-26",
+       "2024-02-27"
+      ],
+      "note": "起点早一天"
+     },
+     {
+      "id": "c-pc-10",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "node": "step",
+      "seen": [],
+      "start": "2024-03-20",
+      "end": "2024-03-22",
+      "add": true
+     }
+    ]
+   },
+   {
+    "symbol": "MSFT",
+    "boxes": [],
+    "samples": [],
+    "feedback": [
+     {
+      "id": "f-pc-2",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "start": "2023-05-15",
+      "end": "2023-05-19",
+      "target": "range",
+      "source": "picked",
+      "note": "阶跃放量不够，像出货 🙂\n这里也持续阴跌",
+      "nodes": [
+       "step"
+      ],
+      "reference": {
+       "node": "step",
+       "spans": [
+        [
+         "2023-05-01",
+         "2023-05-05"
+        ]
+       ]
+      },
+      "lines": [
+       {
+        "body": [
+         "阶跃",
+         {
+          "atom": "放量不够"
+         },
+         "，像出货 🙂"
+        ],
+        "nodes": [
+         {
+          "node": "step",
+          "seen": [
+           [
+            "2023-05-01",
+            "2023-05-03"
+           ],
+           [
+            "2023-05-01",
+            "2023-05-05"
+           ]
+          ],
+          "ver": "0123456789abcdef",
+          "seen_from": "old"
+         }
+        ],
+        "issue": "i-pc-1",
+        "from": "f-pc-1"
+       },
+       {
+        "body": [
+         "这里也",
+         {
+          "atom": "持续阴跌"
+         }
+        ],
+        "stretch": {
+         "start": "2023-05-08",
+         "end": "2023-05-12"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "symbol": "NVDA",
+    "boxes": [],
+    "samples": [],
+    "feedback": [
+     {
+      "id": "f-pc-5",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "start": "2024-01-08",
+      "end": "2024-01-08",
+      "target": "point",
+      "source": "picked",
+      "note": "整段的旧写法",
+      "nodes": [
+       "step"
+      ],
+      "issue": "i-pc-9",
+      "reference": {
+       "node": "step",
+       "spans": [
+        [
+         "2024-02-26",
+         "2024-02-27"
+        ]
+       ]
+      }
+     },
+     {
+      "id": "f-pc-6",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "start": "2024-01-09",
+      "end": "2024-01-09",
+      "target": "point",
+      "source": "picked",
+      "answer": "off_pattern",
+      "note": "带 answer 的旧形状",
+      "nodes": [
+       "plateau"
+      ],
+      "dag": true,
+      "reference": {
+       "node": "step",
+       "spans": [
+        [
+         "2024-02-26",
+         "2024-02-27"
+        ]
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "symbol": "TSLA",
+    "boxes": [],
+    "samples": [],
+    "annotated_cuts": [
+     {
+      "id": "c-pc-11",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "node": "plateau",
+      "seen": [
+       [
+        "2024-01-02",
+        "2024-01-10"
+       ],
+       [
+        "2024-01-02",
+        "2024-01-12"
+       ]
+      ],
+      "end": "2024-01-15"
+     },
+     {
+      "id": "c-pc-12",
+      "pattern": "new_step",
+      "app_id": "new_step",
+      "app_ver": "0123456789abcdef",
+      "node": "plateau",
+      "seen": [
+       [
+        "2024-02-01",
+        "2024-02-09"
+       ]
+      ],
+      "end": "2024-02-09"
+     }
+    ]
+   }
+  ]
+ },
+ "next_seq": 14
+}

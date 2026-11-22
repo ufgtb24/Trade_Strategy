@@ -314,6 +314,28 @@ def test_verdicts_decide_status_in_report_and_digest(env):
     assert "`unjudged`" in digest
 
 
+def test_report_and_digest_join_reference_cuts(env):
+    """报告和摘要的状态与页面同一份判法:认同一次形状时并上用户对基准 node 的切法记录。f-pc-1 存下的基准 event 在
+    D[10],改版前后那一族都在 D[12] 起、在 D[15] 买,和存下的不共用 K 线(不并上新旧两版都是基准 node 对不上);
+    用户对 bo 的切法记录把那段拨到 D[10]～D[12],并上后同一次形状认得出,D[15] 用户没评过 → 报告 ① 和摘要(按改之前
+    的买点)都数成还没评、「还没评的日子」里列出 D[15]。"""
+    _save(env,
+          _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
+          {"kind": "annotated_cut", "id": "c-pc-2", "base": None,
+           "value": {"id": "c-pc-2", "symbol": "AAA", "pattern": "p", "app_id": "bo_only",
+                     "app_ver": "0123456789abcdef", "node": "bo", "seen": [[D[10], D[10]]], "end": D[12],
+                     "ref": [D[10], D[10]]}})
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[12]: [D[15]]})}
+    _start(env)
+    report = _report(env)                                   # 改版前后买点一样:「无变化」的报告照样列还没评的日子
+    assert "**无变化**" in report
+    assert "现在 1 条反馈：朱红 0 条、还没评 1 条、基准 node 对不上 0 条、`unmatched` 0 条。" in report
+    assert D[15] in "\n".join(_fb_all_parts(report)["unjudged"])
+    digest = _section(_digest(env), "issue")
+    assert "还在买 0 处、还没评 1 处、基准 node 对不上 0 处。" in digest
+
+
 def _unjudged_shown(block_lines: list[str], pos: bool = False) -> dict:
     """「还没评的日子」一段里每条反馈列出的日子:{反馈编号: [(日期, 离范围几根)]}(从逐天那几行读回)。pos 为 False
     只读要出题的那几行,为 True 只读写明「这天是你的正样本」的那几行;列出过任一种日子的反馈都有键。"""
@@ -470,12 +492,13 @@ def test_pos_half_sentence_and_conflicts_only_where_they_apply(env):
 
 @pytest.mark.parametrize("case", REF["cases"], ids=[c["name"] for c in REF["cases"]])
 def test_unjudged_days_follow_the_judge_on_reference_examples(case):
-    """判法例子文件逐例:逐天材料的日子 = feedback_check 的 unjudged 与正样本日一组(判法扩到哪种反馈,这里就跟到哪种)。"""
+    """判法例子文件逐例:逐天材料的日子 = feedback_check 的 unjudged 与正样本日一组(判法扩到哪种反馈,这里就跟到哪种;
+    并上切法记录的那几例同样把切法记录交给判法)。"""
     res, win = _ref_run()
     buys = app_buys(res, win, REF["end_node"], reference=case["declared"])
     fb = {"id": "f-pc-1", **case["feedback"]}
-    want = match.feedback_check(fb, buys, case.get("verdict"), pos_days=case.get("pos_days"))[1]
-    days, on_pos = revision._unjudged_days(fb, buys, case.get("verdict"), case.get("pos_days"))
+    want = match.feedback_check(fb, buys, case.get("verdict"), pos_days=case.get("pos_days"), cuts=case.get("cuts"))[1]
+    days, on_pos = revision._unjudged_days(fb, buys, case.get("verdict"), case.get("pos_days"), case.get("cuts"))
     assert [d for d, _ in days] == want["unjudged"] and [d for d, _ in on_pos] == want[match.POS_SAMPLE]
 
 
@@ -944,6 +967,32 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     env.app.buys = {"AAA": _buys({}), "BBB": _buys({})}                                # 改 app、再改标注
     _save(env, _sample("s-pc-11", "AAA", D[200]))
     assert _digest(env, name="r2.json") == digest
+
+
+def test_round_digest_reports_feature_definition_changes(env, capsys):
+    """上一轮以来的变化:特征定义改了,写出特征名、改前改后全文、改了哪一段第几条(单条原地改字);
+    这个特征没有框用到、不在「定义」一节里,也照样报。"""
+    op = lambda kind, oid, value, base=None: {"kind": kind, "id": oid, "base": base, "value": value}   # noqa: E731
+    old = "在高位卖出离场\n有一种就算：\n1. 几天之内跌回大半"
+    _save(env, op("feature", "w-pc-7", {"id": "w-pc-7", "name": "派发", "definition": old}),
+          _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    _start(env, name="r1.json")
+    env.write_mapping(session=_printed_session(capsys.readouterr().out))
+    new = old.replace("跌回大半", "跌回一半以上")
+    _save(env, op("feature", "w-pc-7", {"id": "w-pc-7", "name": "派发", "definition": new},
+                  base=_rev(env, "feature", "w-pc-7")))
+    _finish(env, "r1.json")
+    _start(env, name="r2.json")
+    digest = _digest(env, name="r2.json")
+
+    assert "w-pc-7" not in _section(digest, "定义")
+    sec = _section(digest, "上一轮以来的变化")
+    assert "- feature `w-pc-7`（派发）：`definition`、`item_reworded`" in sec
+    assert ("  - 改前：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回大半\n"
+            "  - 改后：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回一半以上\n") in sec
+    assert "  - `item_reworded` 有一种就算 1：「几天之内跌回大半」 → 「几天之内跌回一半以上」" in sec
 
 
 def test_round_digest_puts_samples_against_the_app_first(env):

@@ -1,8 +1,9 @@
 # 截图核对工具
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: none
+Claimed: 2026-11-22 parallel-tickets ticket-03 @ worktree impl/03-cutoff-chart-tool
 
 ## Purpose
 

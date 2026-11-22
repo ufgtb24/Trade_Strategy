@@ -40,6 +40,7 @@ from path2_web.gate_collector import attach_and_collect, detach
 from path2_web.serialize import serialize_pattern
 from path2_web.annotation import membership as annotation_membership
 from path2_web.annotation import match as annotation_match
+from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation import store as annotation_store
 from path2_web.annotation.changes import pattern_changes
 from path2_web.config import view_dataset_dir
@@ -854,9 +855,10 @@ def build_router(*, registry, config_path, get_config, set_config,
     buys_cache: dict[str, tuple[tuple, dict]] = {}
 
     def _buys_of(app: str, ver: str, reference: str, mod, cfg: dict, symbol: str, params):
-        """这只股票在当前 app 下的买点(AppBuys,带 mapping 声明的基准 node 的 event),有缓存用缓存。区间与
-        compare 的图一致:全历史(1900-01-01)到训练段末日,label_horizon 20(前端 stores/appLink.ts 调单股预览
-        就是这么调的;app_buys 不按区间筛 hit,区间不同买点就可能不同)。读不到行情抛 BarsUnavailable。"""
+        """这只股票在当前 app 下的买点(AppBuys,带 mapping 声明的基准 node 的 event,连同各 node 的事件,切法记录的
+        每版核对要用),有缓存用缓存。区间与 compare 的图一致:全历史(1900-01-01)到训练段末日,label_horizon 20
+        (前端 stores/appLink.ts 调单股预览就是这么调的;app_buys 不按区间筛 hit,区间不同买点就可能不同)。
+        读不到行情抛 BarsUnavailable。"""
         entry = buys_cache.get(app)
         if entry is None or entry[0] != (ver, reference):
             entry = ((ver, reference), {})
@@ -864,7 +866,7 @@ def build_router(*, registry, config_path, get_config, set_config,
         by_symbol = entry[1]
         if symbol not in by_symbol:
             res, win, meta = run_app(mod, cfg, symbol, "1900-01-01", TRAIN_END, params, 20)
-            by_symbol[symbol] = app_buys(res, win, meta["end_node"], reference=reference)
+            by_symbol[symbol] = app_buys(res, win, meta["end_node"], reference=reference, nodes=True)
         return by_symbol[symbol]
 
     @router.get("/feedback/status")
@@ -875,8 +877,10 @@ def build_router(*, registry, config_path, get_config, set_config,
         含没写基准 node reference、或它指向不存在的 node)→ {app: null, app_ver: null, items: [], reason: 原因}。
         整族反馈按 mapping 声明的基准 node 判(交给 app_buys 取基准 event),用户的逐天判断取 mapping 会话段的
         verdicts(会话段写坏了当没有),用户自己的正样本日取同一份现读的标注里这个 pattern 在这只股票上的正样本
-        (judgment 为 pos)的样本日(只取当天;样本删掉或挪走,下次请求就不再算),判法见 match.feedback_check。
-        返回 {app, app_ver, items: [{id, status, tag, red, reason, days}], reason: null}:
+        (judgment 为 pos)的样本日(只取当天;样本删掉或挪走,下次请求就不再算),认同一次形状时并上同一份标注里
+        这只股票上这个 pattern 的切法记录(match.pattern_cuts),判法见 match.feedback_check。
+        返回 {app, app_ver, items: [{id, status, tag, red, reason, days}], cuts: [{id, symbol, check, reason}],
+        reason: null}:
         - status:页面上显示的状态 'matched' / 'unjudged' / 'unmatched'(path2_web/annotation/match.py 的
           feedback_check 经 shown_status:基准 node 对不上的 lost 并进 unmatched);这只股票读不到行情(没有这只股票、
           代码名不合格)时为 null,原因写在这一条的 reason 里,其余条照常;
@@ -887,14 +891,17 @@ def build_router(*, registry, config_path, get_config, set_config,
           pos_sample 是同一次形状上范围外在买、用户还没评、又正好是他正样本日的日子,当他已判「不算」,键名见
           match.POS_SAMPLE);读不到行情时为 null;
         - items 已按侧栏的顺序排好:朱红在前,其次是 unjudged 的和不买了却还挂着原因标签的,其余在后;
-          同档按股票、start、end、编号。
+          同档按股票、start、end、编号;
+        - cuts:这个 pattern 的每份切法记录(不论挂没挂反馈)在当前 app 下的每版核对事实,按股票、再按重放结果里的
+          先后(node、用户那段、编号)。check 是 path2_web/annotation/cut_check.py 的 check_cut 的结果(只报事实,
+          不判算不算对上);这只股票读不到行情时 check 为 null、原因写在 reason 里。
         行情目录不存在 → 503(同单股预览);app 自身出错(声明漂移等)→ 500;标注目录不存在 → 503。"""
         cfg = get_config()
         ms, reason = _mappings_of(pattern)
         if reason is None and ms[0]["problem"] is not None:
             reason = f"mapping of app {ms[0]['app']} has a problem: {ms[0]['problem']}"
         if reason is not None:
-            return {"app": None, "app_ver": None, "items": [], "reason": reason}
+            return {"app": None, "app_ver": None, "items": [], "cuts": [], "reason": reason}
         m = ms[0]
         app, mod = m["app"], registry.get(m["app"])
         tags = (m["session"] or {}).get("tags") or {}
@@ -908,10 +915,11 @@ def build_router(*, registry, config_path, get_config, set_config,
         pos_days = {c["symbol"]: {s["date"] for s in c["samples"]
                                   if s["pattern"] == pattern and s["judgment"] == "pos"}
                     for c in state["charts"]}   # 每只股票上这个 pattern 的正样本日
+        cuts = annotation_match.pattern_cuts(state, pattern)   # 每只股票上这个 pattern 的切法记录
         ver = app_ver(mod)
         _load = getattr(mod, "load_params", None)
-        params = _load() if callable(_load) and fbs else None
-        rows = []
+        params = _load() if callable(_load) and (fbs or cuts) else None
+        rows, cut_rows = [], []
         try:
             for symbol, fb in fbs:
                 try:
@@ -922,7 +930,8 @@ def build_router(*, registry, config_path, get_config, set_config,
                     status, days, why = None, None, f"{symbol}: {e}"
                 else:
                     status, days = annotation_match.feedback_check(fb, buys, verdicts.get(fb["id"]),
-                                                                   pos_days=pos_days.get(symbol))
+                                                                   pos_days=pos_days.get(symbol),
+                                                                   cuts=cuts.get(symbol))
                     why = None
                 red = annotation_match.is_red(status, tags.get(fb["id"]))
                 shown = annotation_match.shown_status(status)
@@ -931,12 +940,23 @@ def build_router(*, registry, config_path, get_config, set_config,
                 rows.append(((rank, symbol, fb["start"], fb["end"], fb["id"]),
                              {"id": fb["id"], "status": shown, "tag": tag, "red": red, "reason": why,
                               "days": days}))
+            for symbol in sorted(cuts):
+                try:
+                    buys = _buys_of(app, ver, m["reference"], mod, cfg, symbol, params)
+                except NoDataDir:
+                    raise
+                except BarsUnavailable as e:
+                    cut_rows += [{"id": c["id"], "symbol": symbol, "check": None, "reason": f"{symbol}: {e}"}
+                                 for c in cuts[symbol]]
+                else:
+                    cut_rows += [{"id": c["id"], "symbol": symbol, "check": check_cut(c, buys), "reason": None}
+                                 for c in cuts[symbol]]
         except NoDataDir as e:
             raise _bars_http_error(e) from None
         except Exception as e:
             raise HTTPException(500, f"{type(e).__name__}: {e}") from e
         return {"app": app, "app_ver": ver, "items": [r for _, r in sorted(rows, key=lambda r: r[0])],
-                "reason": None}
+                "cuts": cut_rows, "reason": None}
 
     @router.get("/annotations/changes")
     def annotations_changes(pattern: str):
@@ -944,7 +964,8 @@ def build_router(*, registry, config_path, get_config, set_config,
 
         定格取写了这个 pattern 的那个 mapping 的会话段 snapshot.seen(mapping 有别的问题不影响:定格与 app 无关);
         按它截批次重放出当时的状态,和现在的比。
-        返回 {since, changes: [{kind, id, change}], reason}:since 是定格的 seen({机器名: 批次序号});
+        返回 {since, changes: [{kind, id, change}], reason}:since 是定格的 seen({机器名: 批次序号});changes 含全部
+        特征的定义改动(kind 为 feature 的几条另带 part、old、new);
         没有定格(没有 / 几个 mapping 写了这个 pattern、没有会话段、会话段写坏了、没有 snapshot)→
         since 为 null、changes 为空、reason 写原因。不读行情;标注目录不存在 → 503。"""
         cfg = get_config()

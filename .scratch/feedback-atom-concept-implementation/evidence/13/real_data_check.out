@@ -1,0 +1,154 @@
+# 跑于 2026-11-22,代码 1e0f63c(impl/13-same-shape-with-cuts),命令:python -I real_data_check.py <worktree> <scratchpad 临时目录>;真标注目录 ls -laR 的 md5 跑前跑后相同(6e732c25…)
+new_step app_ver: 5b25f7264e95fc23
+app: new_step 5b25f7264e95fc23 reason: None
+
+== 不带切法记录 ==
+f-pc-107 unmatched {"in_range": [], "upheld": [], "unjudged": [], "cleared": [], "pos_sample": []}
+f-pc-108 unmatched {"in_range": [], "upheld": [], "unjudged": [], "cleared": [], "pos_sample": []}
+
+== 带上切法记录 ==
+f-pc-107 unjudged {"in_range": [], "upheld": [], "unjudged": ["2022-08-09", "2022-08-15"], "cleared": [], "pos_sample": []}
+f-pc-108 unmatched {"in_range": [], "upheld": [], "unjudged": [], "cleared": [], "pos_sample": []}
+
+== 切法记录的核对事实 ==
+{
+ "id": "c-pc-901",
+ "symbol": "GOVX",
+ "check": {
+  "id": "c-pc-901",
+  "node": "step",
+  "span": [
+   "2022-07-25",
+   "2022-08-01"
+  ],
+  "shape": "overlap",
+  "hits": [
+   3,
+   4
+  ],
+  "groups": [
+   {
+    "spans": [
+     [
+      "2022-07-28",
+      "2022-08-01"
+     ]
+    ],
+    "hits": [
+     3,
+     4
+    ]
+   },
+   {
+    "spans": [
+     [
+      "2022-07-25",
+      "2022-07-26"
+     ]
+    ],
+    "hits": []
+   }
+  ],
+  "ends": {
+   "end": {
+    "user": "2022-08-01",
+    "app": [
+     {
+      "hit": 3,
+      "day": "2022-08-01",
+      "diff": 0
+     },
+     {
+      "hit": 4,
+      "day": "2022-08-01",
+      "diff": 0
+     }
+    ],
+    "varied": false
+   }
+  },
+  "overlaps": 2,
+  "inside": false,
+  "deny": null,
+  "kind": "split"
+ },
+ "reason": null
+}
+{
+ "id": "c-pc-902",
+ "symbol": "JZ",
+ "check": {
+  "id": "c-pc-902",
+  "node": "step",
+  "span": [
+   "2023-01-05",
+   "2023-01-13"
+  ],
+  "shape": "overlap",
+  "hits": [],
+  "groups": [
+   {
+    "spans": [
+     [
+      "2023-01-04",
+      "2023-01-06"
+     ]
+    ],
+    "hits": []
+   },
+   {
+    "spans": [
+     [
+      "2023-01-04",
+      "2023-01-11"
+     ]
+    ],
+    "hits": []
+   }
+  ],
+  "ends": {
+   "start": {
+    "user": "2023-01-05",
+    "app": [
+     {
+      "hit": null,
+      "day": "2023-01-04",
+      "diff": -1
+     },
+     {
+      "hit": null,
+      "day": "2023-01-04",
+      "diff": -1
+     }
+    ],
+    "varied": false
+   },
+   "end": {
+    "user": "2023-01-13",
+    "app": [
+     {
+      "hit": null,
+      "day": "2023-01-06",
+      "diff": -5
+     },
+     {
+      "hit": null,
+      "day": "2023-01-11",
+      "diff": -2
+     }
+    ],
+    "varied": true
+   }
+  },
+  "overlaps": 2,
+  "inside": false,
+  "deny": null,
+  "kind": "off"
+ },
+ "reason": null
+}
+
+== 对照 spec ==
+GOVX f-pc-107 不带: unmatched unjudged []
+GOVX f-pc-107 带上: unjudged unjudged ['2022-08-09', '2022-08-15'] | 08-09、08-15 都在还没评里: True
+JZ 起点: [('2023-01-04', -1), ('2023-01-04', -1)] 终点: [('2023-01-06', -5), ('2023-01-11', -2)] kind: off

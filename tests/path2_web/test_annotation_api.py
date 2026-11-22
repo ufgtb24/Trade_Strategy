@@ -233,6 +233,58 @@ def test_routes_never_read_market_data_nor_return_2026(snapshot, adir, monkeypat
         assert dates and max(dates) <= TRAIN_END
 
 
+def _cut(oid, base=None, **extra):
+    """一份切法记录:AAA new_step 的 step,见到 2025-11-26～2025-11-28 那段;extra 给 start / end / deny / add。"""
+    return {"kind": "annotated_cut", "id": oid, "base": base,
+            "value": {"id": oid, "symbol": "AAA", "pattern": "new_step", "app_id": "new_step",
+                      "app_ver": "0123456789abcdef", "node": "step", "seen": [["2025-11-26", "2025-11-28"]], **extra}}
+
+
+def test_lines_and_annotated_cuts_through_the_routes(snapshot, adir):
+    """新写法经保存路由存得进、读路由原样读出:带 lines 的反馈与正样本、切法记录(挂在 annotated_cuts 下,
+    revs 里有它的桶);lines 与 note 对不上、相交的第二份切法记录回 400 并附原因码,一个文件都不写;
+    删反馈不删切法记录;越过训练段末日的切法记录被拒。"""
+    client = _client(snapshot, adir)
+    block = {"node": "step", "seen": [["2025-11-26", "2025-11-28"]], "ver": "0123456789abcdef", "seen_from": "hit"}
+    lines = [{"body": ["阶跃", {"atom": "放量不够"}], "nodes": [block]},
+             {"body": ["之后", {"atom": "持续阴跌"}], "stretch": {"start": "2025-12-01", "to_day": True}}]
+    fb = _feedback("f-pc-1", "2025-12-01", "2025-12-05", note="阶跃放量不够\n之后持续阴跌", nodes=["step"], lines=lines)
+    del fb["value"]["answer"]
+    smp = _sample("s-pc-2", "2025-12-08", [])
+    smp["value"].update(note="稳定了", lines=[{"body": [{"atom": "稳定了"}]}])
+    r = client.post("/annotations/batch", json={"ops": [fb, smp, _cut("c-pc-3", start="2025-11-25")]})
+    assert r.status_code == 200, r.text
+    for body in (r.json(), client.get("/annotations").json()):
+        [chart] = body["state"]["charts"]
+        assert list(chart) == ["symbol", "boxes", "samples", "feedback", "annotated_cuts"]
+        assert chart["feedback"] == [{k: v for k, v in fb["value"].items() if k != "symbol"}]
+        assert chart["samples"][0]["lines"] == [{"body": [{"atom": "稳定了"}]}]
+        assert [c["id"] for c in chart["annotated_cuts"]] == ["c-pc-3"]
+        assert "c-pc-3" in body["revs"]["annotated_cut"] and body["next_seq"] == 4
+
+    files = sorted(p.name for p in adir.iterdir())
+    bad = _feedback("f-pc-4", "2025-12-08", "2025-12-09", note="别的话", lines=[{"body": ["一句"]}])
+    del bad["value"]["answer"]
+    r = client.post("/annotations/batch", json={"ops": [bad]})
+    assert r.status_code == 400
+    assert r.json()["detail"]["reasons"][0]["code"] == "bad_op" and "note 应等于" in r.text
+    r = client.post("/annotations/batch", json={"ops": [_cut("c-pc-4", deny=True)]})
+    assert r.status_code == 400
+    [reason] = r.json()["detail"]["reasons"]
+    assert (reason["code"], reason["cut"], reason["other"]) == ("annotated_cut_duplicate", "c-pc-4", "c-pc-3")
+    r = client.post("/annotations/batch", json={"ops": [_cut("c-pc-4", seen=[], add=True,
+                                                             start="2025-12-29", end="2026-01-05")]})
+    assert r.status_code == 400 and "2025-12-31" in r.text
+    assert sorted(p.name for p in adir.iterdir()) == files
+
+    base = client.get("/annotations").json()["revs"]["feedback"]["f-pc-1"]
+    r = client.post("/annotations/batch", json={"ops": [{"kind": "feedback", "id": "f-pc-1", "base": base,
+                                                         "value": None}]})
+    assert r.status_code == 200, r.text
+    [chart] = r.json()["state"]["charts"]
+    assert "feedback" not in chart and [c["id"] for c in chart["annotated_cuts"]] == ["c-pc-3"]
+
+
 # ───────────── 反馈状态 GET /feedback/status、自上次以来的变化 GET /annotations/changes ─────────────
 # mapping 文件改从临时目录读(<tmp>/mappings/<app>.yaml),不往 path2_apps/ 里写。
 
@@ -260,16 +312,23 @@ def _fb(oid, symbol, start, end, target="range", pattern="p", **extra):
 @pytest.fixture
 def fake_app(monkeypatch):
     """把状态接口跑 app 的两步换成合成买点:AAA 上有两族(各一个 hit,基准 event 是 bo),另有一个没进 hit 的 bo,
-    NOPE 读不到行情。合成买点带上接口交来的基准 node。返回每次跑 app 的参数记录(含基准 node)。"""
+    NOPE 读不到行情。合成买点带上接口交来的基准 node,也带着各 node 的事件(切法记录的每版核对用;接口必须按
+    nodes=True 取,否则 AppBuys 里没有它们)。返回每次跑 app 的参数记录(含基准 node)。"""
     from dataclasses import replace
 
     from path2_web.app_run import AppBuys, HitBuys, NoSymbol
 
-    buys = {"AAA": AppBuys(families={"2025-11-10": (), "2025-12-01": ("2025-12-03", "2025-12-04")}, dates=(),
-                           hits=(HitBuys(spans=(("2025-11-12", "2025-11-12"),), buy_days=()),
-                                 HitBuys(spans=(("2025-12-02", "2025-12-02"),), buy_days=("2025-12-03", "2025-12-04"))),
+    buys = {"AAA": AppBuys(families={"2025-11-10": (), "2025-12-01": ("2025-12-03", "2025-12-04")},
+                           dates=tuple(pd.bdate_range("2025-11-03", "2025-12-31").strftime("%Y-%m-%d")),
+                           hits=(HitBuys(spans=(("2025-11-12", "2025-11-12"),), buy_days=(),
+                                         nodes={"bo": (("2025-11-12", "2025-11-12"),)}),
+                                 HitBuys(spans=(("2025-12-02", "2025-12-02"),), buy_days=("2025-12-03", "2025-12-04"),
+                                         nodes={"bo": (("2025-12-02", "2025-12-02"),)})),
                            ref_spans=(("2025-11-12", "2025-11-12"), ("2025-11-24", "2025-11-24"),
-                                       ("2025-12-02", "2025-12-02")))}
+                                       ("2025-12-02", "2025-12-02")),
+                           node_spans={"bo": (("2025-11-12", "2025-11-12"), ("2025-11-24", "2025-11-24"),
+                                              ("2025-12-02", "2025-12-02"))},
+                           node_names=("bo", "pk"))}
     calls: list = []
 
     def run_app(mod, cfg, symbol, start, end, params, label_horizon=20):
@@ -278,9 +337,11 @@ def fake_app(monkeypatch):
             raise NoSymbol(f"pkl not found: {symbol}")
         return symbol, None, {"end_node": "bo"}
 
-    def app_buys(res, win, end_node, reference=None):
+    def app_buys(res, win, end_node, reference=None, nodes=False):
         calls.append(("reference", reference))
-        return replace(buys[res], reference=reference)
+        b = replace(buys[res], reference=reference)
+        return b if nodes else replace(b, hits=tuple(replace(h, nodes={}) for h in b.hits), node_spans={},
+                                        node_names=())
 
     monkeypatch.setattr("path2_web.api.run_app", run_app)
     monkeypatch.setattr("path2_web.api.app_buys", app_buys)
@@ -456,6 +517,53 @@ def test_feedback_status_counts_the_users_pos_samples(snapshot, adir, mapping_fi
     assert days["f-pc-1"]["unjudged"] == ["2025-12-03", "2025-12-04"] and days["f-pc-1"]["pos_sample"] == []
     assert days["f-pc-2"]["unjudged"] == ["2025-12-04"] and days["f-pc-2"]["pos_sample"] == []
     assert len(_ran(fake_app)) == 1                                        # 换样本不用重跑 app
+
+
+def _bo_cut(oid, symbol, node, seen, pattern="p", **extra):
+    """一份切法记录:bo_only 上的,股票、node、见到的段、pattern 自定;extra 给 start / end / ref 等。"""
+    return {"kind": "annotated_cut", "id": oid, "base": None,
+            "value": {"id": oid, "symbol": symbol, "pattern": pattern, "app_id": "bo_only",
+                      "app_ver": "0123456789abcdef", "node": node, "seen": seen, **extra}}
+
+
+def test_feedback_status_joins_cuts_and_reports_their_facts(snapshot, adir, mapping_file, fake_app):
+    """认同一次形状时并上同一份标注里的切法记录:f-pc-1 存下的 11-20 当前没有基准 event(不并上是 lost,页面上
+    unmatched),用户对基准 node bo 的切法记录把那段拨到 12-02,和在买的那个 hit 共用 K 线 → unjudged、日子是 12-03、
+    12-04。接口顺带给出这个 pattern 每份切法记录的核对事实(不论挂没挂反馈),按股票排;读不到行情的那只 check 为
+    null、原因写明;别的 pattern 的切法记录不在内。只有切法记录、没有反馈的股票也跑 app。"""
+    pc = {"annotation_dir": str(adir), "machine": "pc"}
+    mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n")
+    store.append_batch(pc, [
+        _fb("f-pc-1", "AAA", "2025-12-10", "2025-12-12", target="family", family_start="2025-11-20",
+            reference=_ref("2025-11-20")),
+        _bo_cut("c-pc-2", "AAA", "bo", [["2025-11-20", "2025-11-20"]], end="2025-12-02",
+                ref=["2025-11-20", "2025-11-20"]),
+        _bo_cut("c-pc-3", "NOPE", "bo", [["2025-12-02", "2025-12-02"]], start="2025-12-01"),
+        _bo_cut("c-pc-4", "AAA", "pk", [["2025-12-02", "2025-12-02"]], pattern="q", start="2025-12-01")])
+    client = _client(snapshot, adir)
+    body = client.get("/feedback/status", params={"pattern": "p"}).json()
+    assert [(i["id"], i["status"], i["days"]["unjudged"]) for i in body["items"]] == \
+        [("f-pc-1", "unjudged", ["2025-12-03", "2025-12-04"])]
+    assert [(c["id"], c["symbol"], c["reason"] is None) for c in body["cuts"]] == \
+        [("c-pc-2", "AAA", True), ("c-pc-3", "NOPE", False)]
+    aaa, nope = body["cuts"]
+    # 用户那段 11-20～12-02 里有两段 bo:hit 用的 12-02,和没进 hit 的候选 11-24 → 一段被切成几段;各头只报 hit 的
+    assert aaa["check"]["kind"] == "split" and aaa["check"]["span"] == ["2025-11-20", "2025-12-02"]
+    assert aaa["check"]["groups"] == [{"spans": [["2025-12-02", "2025-12-02"]], "hits": [1]},
+                                      {"spans": [["2025-11-24", "2025-11-24"]], "hits": []}]
+    assert aaa["check"]["ends"] == {"end": {"user": "2025-12-02", "app": [{"hit": 1, "day": "2025-12-02", "diff": 0}],
+                                            "varied": False}}
+    assert nope["check"] is None and "NOPE" in nope["reason"]
+    assert sorted(set(_ran(fake_app))) == [("path2_apps.bo_only.dag_spec", s, "1900-01-01", TRAIN_END, 20)
+                                           for s in ("AAA", "NOPE")]
+
+    # 只有切法记录、没有反馈:照样跑 app、给出事实;没有可用 mapping 时 cuts 为空
+    store.append_batch(pc, [{"kind": "feedback", "id": "f-pc-1", "base": store.read_annotations(pc)["revs"]
+                             ["feedback"]["f-pc-1"], "value": None}])
+    only = client.get("/feedback/status", params={"pattern": "p"}).json()
+    assert only["items"] == [] and [c["id"] for c in only["cuts"]] == ["c-pc-2", "c-pc-3"]
+    assert only["cuts"][0]["check"] == aaa["check"]
+    assert client.get("/feedback/status", params={"pattern": "z"}).json()["cuts"] == []
 
 
 def test_feedback_status_without_usable_mapping(snapshot, adir, mapping_file, fake_app):

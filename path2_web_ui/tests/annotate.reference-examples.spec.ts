@@ -1,4 +1,5 @@
-// 三种反馈按基准 node 认「同一次形状」、按用户的逐天判断(还算 / 不算)和正样本日(按不算算)定颜色:前端
+// 三种反馈按基准 node 认「同一次形状」(并上用户对基准 node 的切法记录)、按用户的逐天判断(还算 / 不算)和正样本日
+// (按不算算)定颜色:前端
 // annotate/feedback.ts 的 feedbackHits(选中一条反馈时牵出的 hit,连同逐天判断与正样本日)、referenceSpans
 // (新建整族反馈时存下的基准 event 起止)与 referenceSpansIn(新建一天、一段的反馈和拖边改起止时存下的)
 // 逐例通过与后端 path2_web/annotation/match.py(feedback_hits)、path2_web/app_run.py(app_buys)共用的例子文件
@@ -21,7 +22,7 @@ describe('reference_examples.json:一条反馈收进来的 hit', () => {
   for (const c of doc.cases as any[]) {
     it(`${c.name}`, () => {
       const got = feedbackHits(hits, events, doc.end_node, days, c.feedback, c.declared, c.verdict ?? null,
-                               c.pos_days ?? [])
+                               c.pos_days ?? [], c.cuts ?? [])
         .map(h => h.hit_id)
       expect(got, c.why).toEqual(c.expect.hits)
       expect(got.length > 0, c.why).toBe(c.expect.status === 'matched' || c.expect.status === 'unjudged')

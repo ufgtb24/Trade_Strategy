@@ -36,7 +36,7 @@
   标签、逐天判断)取它定格前存下的 `.mapping-before.yaml`。不解析报告里会话写的中文句子。缺 round 文件、缺
   mapping 原样、会话段读不出 → 数不了(problems),不当成没有。
 - 一处反馈「没走到改好了」(挂着 redefined 的不算):状态是在买(matched);状态是还没评(unjudged);状态是常色
-  或基准 node 对不上,却还挂着原因标签。状态用 match.feedback_check 算(连同用户的正样本日,口径同页面)。
+  或基准 node 对不上,却还挂着原因标签。状态用 match.feedback_check 算(连同用户的正样本日、并上切法记录,口径同页面)。
 - 格式旧的报告只数范围里还在买的处。认法看确定的标记,不看报告里的字样:第 j 份报告是新格式,当且仅当第 j 轮
   的 round 文件是新版本(revision.ROUND_FORMAT,第 2 版);第 1 版定格的各轮(第 1、2 轮)的报告都按旧格式数。
 - 一个 issue 在两份里都有没走到改好了的处,就列进升级。issue 名同摘要(带 issue 值的用它,不带的用反馈编号),
@@ -435,8 +435,9 @@ def _after_state(pattern: str, report_file: Path, nxt: Path, cfg, rounds: dict, 
     session, problem = _read_session(before)
     if problem is not None:
         raise CheckError(f"{before.name} 的会话段读不出:{problem}")
-    samples, picked = _picked(_state_at(cfg, rnd["snapshot"]["seen"]), pattern)
-    pos = revision._pos_samples(samples)
+    state = _state_at(cfg, rnd["snapshot"]["seen"])
+    samples, picked = _picked(state, pattern)
+    pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
     tags, verdicts = session.get("tags") or {}, session.get("verdicts") or {}
     out = {}
@@ -444,7 +445,8 @@ def _after_state(pattern: str, report_file: Path, nxt: Path, cfg, rounds: dict, 
         b = buys.get(fb["symbol"])
         if b is None:
             continue
-        status, days = match.feedback_check(fb, b, verdicts.get(fid), pos_days=pos.get(fb["symbol"]))
+        status, days = match.feedback_check(fb, b, verdicts.get(fid), pos_days=pos.get(fb["symbol"]),
+                                            cuts=cuts.get(fb["symbol"]))
         why = _bad_reason(status, days, tags.get(fid), old)
         if why is not None:
             out[fid] = (fb, why)
@@ -760,14 +762,14 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     samples, picked = _picked(state, pattern)
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
     has_app = rnd.get("app_id") is not None
-    pos = revision._pos_samples(samples)
+    pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
     expected, second = {}, {}            # 编号 → 来历;第二段才行的编号 → 来历
     for fid, fb in sorted(picked.items(), key=lambda x: (_issue_of(x[1]), x[1]["symbol"], x[1]["start"], x[0])):
         expected[fid] = _fb_text(fb)
         b = buys.get(fb["symbol"])
         if b is not None:
             days = match.feedback_check(fb, b, (at_freeze.get("verdicts") or {}).get(fid),
-                                        pos_days=pos.get(fb["symbol"]))[1]
+                                        pos_days=pos.get(fb["symbol"]), cuts=cuts.get(fb["symbol"]))[1]
             if days["unjudged"] and fid not in red:      # 用户说过不再作数的,不再要求出逐天题
                 second[fid] = f"{_fb_text(fb)}同一次形状上还有 {len(days['unjudged'])} 天没评"
     for sid, s in sorted(samples.items(), key=lambda x: (x[1]["symbol"], x[1]["date"], x[0])):
@@ -984,14 +986,15 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
                 buys, missing = revision._run_all(mod, cfg, {fb["symbol"] for fb in picked.values()}, m["reference"])
             except Exception as e:      # app 自己的错:命令行原样印出
                 raise AppCrashed(f"用现在的 app 重跑有反馈的股票时出错:{type(e).__name__}: {e}") from e
-            pos = revision._pos_samples(samples)
+            pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
             lost_lines = _lost_lines(text)
             for fid, fb in sorted(picked.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[0])):
                 b = buys.get(fb["symbol"])
                 if b is None:
                     out.info.append(f"{_fb_text(fb)}:读不到行情,没核对标签")
                     continue
-                status, days = match.feedback_check(fb, b, verdicts.get(fid), pos_days=pos.get(fb["symbol"]))
+                status, days = match.feedback_check(fb, b, verdicts.get(fid), pos_days=pos.get(fb["symbol"]),
+                                                    cuts=cuts.get(fb["symbol"]))
                 tag = tags.get(fid)
                 if status == "matched" and tag is None:
                     n = len(days["in_range"]) + len(days["upheld"])
