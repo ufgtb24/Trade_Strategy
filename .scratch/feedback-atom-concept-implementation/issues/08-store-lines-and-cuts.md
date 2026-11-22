@@ -1,8 +1,9 @@
 # 标注存储接住新写法：`lines`、行级共享、切法记录
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: none
+Claimed: 2026-11-22 parallel-tickets ticket-08 @ worktree impl/08-store-lines-and-cuts
 
 ## Purpose
 
