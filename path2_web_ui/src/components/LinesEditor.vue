@@ -11,7 +11,7 @@
             <span v-else class="ann-nil">none</span>
           </span>
         </div>
-        <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text" :data-testid="`${tid}-line-text`" rows="1"
+        <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text" :data-testid="`${tid}-note`" rows="1"
                   :value="line.text" :placeholder="i === 0 && !anyText ? placeholder : ''"
                   @focus="ops.focus(i)" @input="onInput(i, $event)" @keydown="onKey(i, $event)" />
       </div>
@@ -34,6 +34,8 @@
  * - ↑ 在一行开头、↓ 在一行末尾:换到上一行末尾、下一行开头。
  * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后)。Enter、Esc 归面板(在 window 捕获阶段截下)。
  * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
+ * data-testid(前缀 tid):每行 `<tid>-line`(data-line 是行号,从 0 起)、行首 `<tid>-head`、一块 `<tid>-head-block`
+ * (data-node)、原话的文本区 `<tid>-note`(沿用只有一段 note 时的名字:写字的地方)。
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'

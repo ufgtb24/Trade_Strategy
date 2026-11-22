@@ -1,0 +1,107 @@
+// 面板里一行一行写的草稿(annotate/draftLines.ts):起一行挂 node、另起一行、并回上一行、粘贴拆行、旧 note 拆行、
+// 存回的 lines(字没改的行原样存回,改了字的存成一段纯文字、不再带共享标识),以及四条不变量里能由纯函数守的两条:
+// 各行连起来就是 note,一字不动;整条至少一行有字才存得了。
+import { describe, it, expect } from 'vitest'
+import {
+  blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp, saveable, setText, splitLine, toggleNode,
+  toStoredLines, type DraftLine,
+} from '../src/annotate/draftLines'
+import { linesNote, type AnnLine, type AnnLineNode } from '../src/annotate/model'
+
+const block = (node: string): AnnLineNode => ({ node, seen: [['2025-01-02', '2025-01-03']], ver: 'v1', seen_from: 'hit' })
+const line = (text: string, ...nodes: string[]): DraftLine => ({ text, nodes: nodes.map(block) })
+
+describe('起一行:点 node 按钮', () => {
+  it('当前行还没写字:加到这一行的行首;再点一个也加在同一行', () => {
+    let r = toggleNode([blankLine()], 0, 'step', () => block('step'))
+    expect(r.cur).toBe(0)
+    r = toggleNode(r.lines, r.cur, 'new_plat', () => block('new_plat'))
+    expect(r).toEqual({ lines: [line('', 'step', 'new_plat')], cur: 0 })
+  })
+  it('当前行已写了字:在它下面另起一行、行首是它,当前行落到新的一行', () => {
+    const r = toggleNode([line('阶跃太短', 'step'), line('后面那行')], 0, 'old_plat', () => block('old_plat'))
+    expect(r).toEqual({ lines: [line('阶跃太短', 'step'), line('', 'old_plat'), line('后面那行')], cur: 1 })
+  })
+  it('只有空白的字不算写了字', () => {
+    expect(toggleNode([line('  ')], 0, 'step', () => block('step')).lines).toEqual([line('  ', 'step')])
+  })
+  it('当前行行首已有它:拿掉(写了字也一样),不现取块', () => {
+    let called = false
+    const r = toggleNode([line('x', 'step', 'today')], 0, 'step', () => { called = true; return block('step') })
+    expect(r).toEqual({ lines: [line('x', 'today')], cur: 0 })
+    expect(called).toBe(false)
+  })
+  it('别的行挂着它不算:照样加到当前行', () => {
+    const r = toggleNode([line('x', 'step'), line('')], 1, 'step', () => block('step'))
+    expect(r.lines[1]).toEqual(line('', 'step'))
+  })
+  it('不改入参', () => {
+    const lines = [line('', 'step')]
+    toggleNode(lines, 0, 'today', () => block('today'))
+    expect(lines).toEqual([line('', 'step')])
+  })
+})
+
+describe('另起一行、并回上一行、改字', () => {
+  it('Shift+Enter 在光标处拆:行首留在前一行,后一行没有行首', () => {
+    expect(splitLine([line('阶跃太短放量不够', 'step')], 0, 4)).toEqual([line('阶跃太短', 'step'), line('放量不够')])
+    expect(splitLine([line('ab')], 0, 2)).toEqual([line('ab'), line('')])
+  })
+  it('行首按 Backspace:没有行首的一行接到上一行末尾,给出接缝处;第一行、有行首的不并', () => {
+    expect(mergeUp([line('ab', 'step'), line('cd')], 1)).toEqual({ lines: [line('abcd', 'step')], caret: 2 })
+    expect(mergeUp([line('ab'), line('cd', 'step')], 1)).toBeNull()
+    expect(mergeUp([line('ab')], 0)).toBeNull()
+  })
+  it('粘贴带换行的字按换行拆成几行,拆出来的行没有行首', () => {
+    expect(setText([line('', 'step')], 0, 'a\nb\r\nc')).toEqual([line('a', 'step'), line('b'), line('c')])
+    expect(setText([line('x', 'step'), line('y')], 1, 'yz')).toEqual([line('x', 'step'), line('yz')])
+  })
+})
+
+describe('旧形状与已存的新形状', () => {
+  it('旧 note 严格按换行拆成没有行首的行,空行留着;往回连出的一字不差', () => {
+    const note = '阶跃太短\n\n 新平台太长 '
+    const lines = fromNote(note)
+    expect(lines).toEqual([line('阶跃太短'), line(''), line(' 新平台太长 ')])
+    expect(draftText(lines)).toBe(note)
+    expect(hasHeads(lines)).toBe(false)
+  })
+  it('已存的 lines 原样打开;什么都不改存回逐键相同(原子、现象时段、共享标识、from 都在)', () => {
+    const stored: AnnLine[] = [
+      { body: ['先', { atom: '放量' }, '后缩'], nodes: [block('step')], issue: 'i-pc-7', from: 'f-pc-3' },
+      { body: [], nodes: [block('new_plat')], stretch: { start: '2025-01-02', to_day: true } },
+      { body: ['整体不像'] },
+    ]
+    const draft = fromStored(stored)
+    expect(draft.map(l => l.text)).toEqual(['先放量后缩', '', '整体不像'])
+    expect(toStoredLines(draft)).toEqual(stored)
+    expect(hasHeads(fromStored([{ body: ['x'], stretch: { start: '2025-01-02', end: '2025-01-03' } }]))).toBe(true)
+  })
+  it('改了字的行存成一段纯文字,不再带共享标识(等于只改这一处);行首、现象时段、from 照带', () => {
+    const draft = fromStored([{ body: ['先', { atom: '放量' }], nodes: [block('step')], issue: 'i-pc-7', from: 'f-pc-3' }])
+    const edited = setText(draft, 0, '先放量了')
+    expect(toStoredLines(edited)).toEqual([{ body: ['先放量了'], nodes: [block('step')], from: 'f-pc-3' }])
+  })
+})
+
+describe('存回的 lines 与四条不变量', () => {
+  it('末尾既没字、也没行首的空行不存;中间的空行、只挂行首的行照存;各行连起来就是 note', () => {
+    const draft = [line('', 'step'), line('阶跃太短'), line(''), line('新平台'), line(''), line('')]
+    const out = toStoredLines(draft)
+    expect(out).toEqual([{ body: [], nodes: [block('step')] }, { body: ['阶跃太短'] }, { body: [] }, { body: ['新平台'] }])
+    expect(linesNote(out)).toBe('\n阶跃太短\n\n新平台')
+  })
+  it('字照用户写的存,首尾空白不去掉', () => {
+    expect(toStoredLines([line(' a ', 'step')])).toEqual([{ body: [' a '], nodes: [block('step')] }])
+  })
+  it('至少一行有字才存得了;挂着的 node 按第一次出现的先后去重', () => {
+    expect(saveable([line('', 'step'), line(' ')])).toBe(false)
+    expect(saveable([line('', 'step'), line('x')])).toBe(true)
+    expect(draftNodes([line('', 'step', 'today'), line('x', 'old_plat', 'step')])).toEqual(['step', 'today', 'old_plat'])
+  })
+  it('存出的每一块是拷贝,不和草稿共用数组', () => {
+    const draft = [line('x', 'step')]
+    const out = toStoredLines(draft)
+    expect(out[0].nodes![0].seen).not.toBe(draft[0].nodes[0].seen)
+  })
+})

@@ -91,28 +91,13 @@ describe('node 按钮', () => {
     { node_id: 'today', where_rules: [], parent_refs: [['plateau', 'today']] },
   ] }
 
-  it('hit 绑定的 node 加子 node(递归到孙 node),按拓扑顺序,根 node 保留', () => {
-    expect(nodeChoices([hit('h4', P4)], TOPO)).toEqual(['plateau', 'step', 'step_seg', 'today'])
+  it('拓扑里的全部 node,按拓扑顺序(不看 hit 绑没绑:这一处没有事件、否定边上的也点得到)', () => {
+    expect(nodeChoices(TOPO)).toEqual(['other', 'plateau', 'step', 'step_seg', 'other_kid', 'today'])
   })
 
-  it('几次 hit 绑定的 node 合起来;不相干的根和它的子 node 不出现', () => {
-    expect(nodeChoices([hit('h4', P4), hit('h6', P6, { other: 'o#0' })], TOPO))
-      .toEqual(['other', 'plateau', 'step', 'step_seg', 'other_kid', 'today'])
-    expect(nodeChoices([hit('h4', P4)], TOPO)).not.toContain('other_kid')
-  })
-
-  it('已选上的 node 当前拓扑里没有了:留着排在最后;没有 hit 时只有它们', () => {
-    expect(nodeChoices([hit('h4', P4)], TOPO, ['gone', 'step', 'gone'])).toEqual(['plateau', 'step', 'step_seg', 'today', 'gone'])
-    expect(nodeChoices([], TOPO, ['step'])).toEqual(['step'])
-    expect(nodeChoices([hit('h4', P4)], null, ['gone'])).toEqual(['gone'])
-  })
-
-  it('parent_refs 绕成环也不死循环', () => {
-    const loop: Topology = { edges: [], nodes: [
-      { node_id: 'a', where_rules: [], parent_refs: [['b', 's']] },
-      { node_id: 'b', where_rules: [], parent_refs: [['a', 's']] },
-    ] }
-    expect(nodeChoices([{ node_index: { a: 'a#0' } }], loop)).toEqual(['a', 'b'])
+  it('记录里用着的 node 当前拓扑里没有了:留着排在最后(去重);拓扑为 null 时只有它们', () => {
+    expect(nodeChoices(TOPO, ['gone', 'step', 'gone'])).toEqual(['other', 'plateau', 'step', 'step_seg', 'other_kid', 'today', 'gone'])
+    expect(nodeChoices(null, ['gone', 'step'])).toEqual(['gone', 'step'])
   })
 })
 
@@ -136,6 +121,14 @@ describe('保存条件', () => {
     expect(saveProblems(d({ note: 'x', nodes: ['step', 'step'] }))).toEqual(['nodes'])
     expect(saveProblems(d({ note: 'x', nodes: [''] }))).toEqual(['nodes'])
     expect(saveProblems(d({ nodes: [''] }))).toEqual(['note', 'nodes'])
+  })
+
+  it('带 lines(新形状):整条至少一行有字(全是空白不算);只挂行首不写字的行可以有;note、nodes 不看', () => {
+    const block = { node: 'step', seen: [['2025-01-02', '2025-01-03']] as [string, string][], ver: 'v1' }
+    expect(saveProblems(d({ lines: [{ body: [], nodes: [block] }] }))).toEqual(['note'])
+    expect(saveProblems(d({ lines: [{ body: ['  '] }] }))).toEqual(['note'])
+    expect(saveProblems(d({ lines: [{ body: [], nodes: [block] }, { body: ['阶跃太短'] }] }))).toEqual([])
+    expect(saveProblems(d({ lines: [{ body: ['x'] }], note: '', nodes: ['step', 'step'] }))).toEqual([])
   })
 
   it('日期:start 不晚于 end,end 不晚于训练段末日;point 是同一天', () => {
@@ -195,6 +188,23 @@ describe('草稿转记录', () => {
     const ranged = draftToFeedback({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-10', target: 'range', note: '不像',
                                      reference: { node: 'step', spans: [['2025-01-03', '2025-01-03']] } }, origin)
     expect(ranged.reference).toEqual({ node: 'step', spans: [['2025-01-03', '2025-01-03']] })   // 三种 target 都带
+  })
+
+  it('带 lines(新形状):note、nodes 由它派生(note 不 trim,nodes 按第一次出现的先后去重),不带顶层 issue;lines 拷一份', () => {
+    const block = (node: string) => ({ node, seen: [['2025-01-02', '2025-01-03']] as [string, string][], ver: 'v1' })
+    const lines = [{ body: [], nodes: [block('step'), block('new_plat')] }, { body: [' 放量不够 '], nodes: [block('step')] },
+                   { body: ['整体不像'] }]
+    const out = draftToFeedback({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-10', target: 'range', note: '别的',
+                                  nodes: ['x'], issue: 'i-pc-3', lines,
+                                  reference: { node: 'step', spans: [['2025-01-03', '2025-01-03']] } }, origin)
+    expect(out).toEqual({ id: 'f-pc-9', pattern: 'p', app_id: 'app1', app_ver: 'v2', start: '2025-01-06', end: '2025-01-10',
+                          target: 'range', source: 'picked', note: '\n 放量不够 \n整体不像', nodes: ['step', 'new_plat'],
+                          reference: { node: 'step', spans: [['2025-01-03', '2025-01-03']] }, lines })
+    expect(out.lines).not.toBe(lines)
+    expect(out.lines![0].nodes).not.toBe(lines[0].nodes)
+    // 一个 node 都没挂:不带 nodes
+    expect('nodes' in draftToFeedback({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-10', target: 'range',
+                                         lines: [{ body: ['x'] }] }, origin)).toBe(false)
   })
 
   it('草稿上多出来的 answer、dag(类型之外,旧代码传来的)也不写进记录', () => {

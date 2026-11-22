@@ -9,6 +9,7 @@ import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import { baseOf, findSample, sampleValue, type AnnOp, type AnnRead, type AnnState } from '../src/annotate/model'
 import type { EventDict, FeedbackStatusResp, HitDict } from '../src/types'
+import { draftText } from '../src/annotate/draftLines'
 
 const fake = vi.hoisted(() => ({
   read: null as any,
@@ -120,6 +121,16 @@ async function settle() {
   for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0))
 }
 
+/** 面板里写字:整条换成这些字(按换行分行;每一行原来的行首照留着,多出的行没有行首)。 */
+function setNote(fb: ReturnType<typeof useFeedbackStore>, text: string) {
+  const p = fb.panel!
+  const parts = text.split('\n')
+  fb.panel = { ...p, lines: parts.map((t, i) => ({ ...(p.lines[i] ?? { nodes: [] }), text: t })),
+               cur: Math.min(p.cur, parts.length - 1) }
+}
+/** 面板里各行连起来的字 */
+const noteOf = (fb: ReturnType<typeof useFeedbackStore>) => (fb.panel ? draftText(fb.panel.lines) : undefined)
+
 beforeEach(() => {
   setActivePinia(createPinia())
   fake.batches = []
@@ -213,7 +224,7 @@ describe('状态的重取时机', () => {
     await enterCompare(view)
     let n = fake.calls.length
     expect(fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })).toBe(true)
-    fb.setNote('太晚')
+    setNote(fb, '太晚')
     expect(fb.save()).toBe(true)
     expect(fb.panel).toBeNull()
     await ann.flushed()
@@ -325,12 +336,12 @@ describe('作答面板', () => {
     expect(fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'family', family_start: '2025-01-02',
                      reference })).toBe(true)
     expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'family',
-                               family_start: '2025-01-02', reference, note: '', nodes: [] })
+                               family_start: '2025-01-02', reference, lines: [{ text: '', nodes: [] }], cur: 0, legacy: [] })
     expect(fb.problems).toEqual(['note'])
     expect(fb.panelIssues).toEqual([])                  // 还没有别的反馈:没有可挑的
     // 新建的整族反馈取不出基准 event:标出 reference,存不了
     expect(fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'family', family_start: '2025-01-02' })).toBe(true)
-    fb.setNote('追高')
+    setNote(fb, '追高')
     expect(fb.problems).toEqual(['reference'])
     expect(fb.save()).toBe(false)
   })
@@ -347,11 +358,11 @@ describe('作答面板', () => {
     await enterCompare(view)
     expect(fb.open({ id: 'f-pc-1' })).toBe(true)
     expect(fb.panel?.reference).toEqual(stored)
-    fb.setNote('追高了')
+    setNote(fb, '追高了')
     expect(fb.save()).toBe(true)
     expect(fb.open({ id: 'f-pc-3' })).toBe(true)
     expect(fb.panel).not.toHaveProperty('reference')                     // 不补
-    fb.setNote('旧的,补一句')
+    setNote(fb, '旧的,补一句')
     expect(fb.problems).toEqual([])
     expect(fb.save()).toBe(true)
     await ann.flushed()
@@ -381,7 +392,7 @@ describe('作答面板', () => {
     // 声明的基准 node 不在在买的 hit 里:取不出一段,标出 reference、存不了
     view.setSelSources({ referenceNode: () => 'other' })
     expect(fb.open({ symbol: 'AAA', start: '2025-01-07', end: '2025-01-09', target: 'range' })).toBe(true)
-    fb.setNote('追高')
+    setNote(fb, '追高')
     expect(fb.panel?.reference).toEqual({ node: 'other', spans: [] })
     expect(fb.problems).toEqual(['reference'])
     expect(fb.save()).toBe(false)
@@ -389,11 +400,11 @@ describe('作答面板', () => {
     // 改已有的:存下的原样带着(不按当前版重算);没有的不补
     expect(fb.open({ id: 'f-pc-1' })).toBe(true)
     expect(fb.panel?.reference).toEqual(stored)
-    fb.setNote('追高了')
+    setNote(fb, '追高了')
     expect(fb.save()).toBe(true)
     expect(fb.open({ id: 'f-pc-3' })).toBe(true)
     expect(fb.panel).not.toHaveProperty('reference')
-    fb.setNote('旧的,补一句')
+    setNote(fb, '旧的,补一句')
     expect(fb.problems).toEqual([])
     expect(fb.save()).toBe(true)
     await ann.flushed()
@@ -417,7 +428,8 @@ describe('作答面板', () => {
     await enterCompare(view)
     expect(fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })).toBe(true)
     expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'family',
-      family_start: '2025-01-02', editingId: 'f-pc-1', note: '', nodes: ['step'], link: 'f-pc-1' })
+      family_start: '2025-01-02', editingId: 'f-pc-1', lines: [{ text: '', nodes: [] }], cur: 0, legacy: ['step'],
+      link: 'f-pc-1' })
     fb.close()
     expect(fb.open({ id: 'f-pc-1' })).toBe(true)
     expect(fb.panel?.editingId).toBe('f-pc-1')
@@ -430,40 +442,49 @@ describe('作答面板', () => {
     expect(fb.panel).toBeNull()
   })
 
-  it('草稿:一打开就能点 node、写 note;node 可多选、再点拿掉;只点 node 不写 note 存不了;只写 note 就能存', async () => {
+  it('草稿:一打开就能点 node、写字;一行可挂几个 node、再点拿掉;只挂 node 不写字存不了;只写字就能存(旧形状)', async () => {
     const { ann, view, fb } = await setup()
     await enterCompare(view)
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
     expect(fb.problems).toEqual(['note'])
     expect(fb.save()).toBe(false)
-    fb.toggleNode('step')
+    expect(fb.toggleNode('step')).toBe(0)
     fb.toggleNode('today')
     fb.toggleNode('step')
-    expect(fb.panel?.nodes).toEqual(['today'])
+    expect(fb.panel?.lines.map(l => l.nodes.map(b => b.node))).toEqual([['today']])
+    expect(fb.panelCurNodes).toEqual(['today'])
+    expect(fb.panelNew).toBe(true)
     expect(fb.problems).toEqual(['note'])               // 只点 node 不够
     expect(fb.save()).toBe(false)
     expect(fb.panel).not.toBeNull()
     expect(fake.batches).toEqual([])
-    fb.setNote('   ')
+    setNote(fb, '   ')
     expect(fb.problems).toEqual(['note'])
-    fb.toggleNode('today')                              // 一个 node 都不点
-    fb.setNote(' 不像 ')
+    fb.toggleNode('today')                              // 一个 node 都不挂:存成旧形状
+    expect(fb.panelNew).toBe(false)
+    setNote(fb, ' 不像 ')
     expect(fb.problems).toEqual([])
     expect(fb.save()).toBe(true)
     await ann.flushed()
     expect(fake.batches).toEqual([[{ kind: 'feedback', id: 'f-pc-10', base: null, value: {
       id: 'f-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-08', end: '2025-01-09',
       target: 'range', source: 'picked', note: '不像', reference: REF06 } }]])
-    // 点了 node 再写 note:值里带 nodes,照旧没有 answer、dag
+    // 挂了 node 再写字:存成新形状,lines 里一行、行首两块(块字段在挂上那一下现取:这段里在买的只有 h6),
+    // note、nodes 由它派生,照旧没有 answer、dag、顶层 issue
     fb.open({ symbol: 'AAA', start: '2025-01-09', end: '2025-01-10', target: 'range' })
     fb.toggleNode('step')
     fb.toggleNode('plateau')
-    fb.setNote('阶跃太小')
+    setNote(fb, '阶跃太小')
     expect(fb.save()).toBe(true)
     await ann.flushed()
-    expect(fake.batches[1][0].value).toMatchObject({ note: '阶跃太小', nodes: ['step', 'plateau'] })
+    const ref: [string, string] = ['2025-01-06', '2025-01-06']
+    expect(fake.batches[1][0].value).toMatchObject({ note: '阶跃太小', nodes: ['step', 'plateau'], lines: [{
+      body: ['阶跃太小'], nodes: [
+        { node: 'step', seen: [['2025-01-06', '2025-01-06']], ver: 'v1', ref, seen_from: 'hit' },
+        { node: 'plateau', seen: [['2025-01-02', '2025-01-10']], ver: 'v1', ref, seen_from: 'hit' },
+      ] }] })
     expect(Object.keys(fake.batches[1][0].value)).toEqual(
-      ['id', 'symbol', 'pattern', 'app_id', 'app_ver', 'start', 'end', 'target', 'source', 'note', 'nodes', 'reference'])
+      ['id', 'symbol', 'pattern', 'app_id', 'app_ver', 'start', 'end', 'target', 'source', 'note', 'nodes', 'reference', 'lines'])
   })
 
   describe('以前存下的带 answer 的记录', () => {
@@ -486,7 +507,7 @@ describe('作答面板', () => {
       await enterCompare(view)
       expect(fb.open({ id: 'f-pc-1' })).toBe(true)
       expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point',
-                                 editingId: 'f-pc-1', note: '追高', nodes: [], link: 'f-pc-1' })
+                                 editingId: 'f-pc-1', lines: [{ text: '追高', nodes: [] }], cur: 0, legacy: [], link: 'f-pc-1' })
       expect(fb.problems).toEqual([])
       expect(fb.save()).toBe(true)
       await ann.flushed()
@@ -499,11 +520,12 @@ describe('作答面板', () => {
       const { ann, view, fb } = await setup(olds())
       await enterCompare(view)
       fb.open({ id: 'f-pc-2' })
-      expect(fb.panel).toMatchObject({ editingId: 'f-pc-2', note: '', nodes: ['step'] })
+      expect(fb.panel).toMatchObject({ editingId: 'f-pc-2', legacy: ['step'] })
+      expect(noteOf(fb)).toBe('')
       expect(fb.problems).toEqual(['note'])
       expect(fb.save()).toBe(false)
       expect(fake.batches).toEqual([])
-      fb.setNote('阶跃不算数')
+      setNote(fb, '阶跃不算数')
       expect(fb.save()).toBe(true)
       await ann.flushed()
       expect(fake.batches[0][0].value).toMatchObject({ id: 'f-pc-2', note: '阶跃不算数', nodes: ['step'] })
@@ -514,7 +536,8 @@ describe('作答面板', () => {
       const { ann, view, fb } = await setup(olds())
       await enterCompare(view)
       fb.open({ id: 'f-pc-3' })
-      expect(fb.panel).toMatchObject({ editingId: 'f-pc-3', note: '关系不对', nodes: ['step'] })
+      expect(fb.panel).toMatchObject({ editingId: 'f-pc-3', legacy: ['step'] })
+      expect(noteOf(fb)).toBe('关系不对')
       expect(fb.panel).not.toHaveProperty('dag')
       expect(fb.panel).not.toHaveProperty('answer')
       expect(fb.save()).toBe(true)
@@ -544,10 +567,10 @@ describe('作答面板', () => {
       await enterCompare(view)
       expect(fb.resize('f-pc-2', '2025-01-08', '2025-01-10')).toBe('panel')
       expect(fake.batches).toEqual([])
-      expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'range',
-                                 editingId: 'f-pc-2', note: '', nodes: ['step'], link: 'f-pc-2', reference: REF06 })
+      expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'range', editingId: 'f-pc-2',
+                                 lines: [{ text: '', nodes: [] }], cur: 0, legacy: ['step'], link: 'f-pc-2', reference: REF06 })
       expect(fb.problems).toEqual(['note'])
-      fb.setNote('阶跃不算数')
+      setNote(fb, '阶跃不算数')
       expect(fb.save()).toBe(true)
       await ann.flushed()
       expect(fake.batches[0][0].value).toMatchObject({ id: 'f-pc-2', start: '2025-01-08', end: '2025-01-10',
@@ -577,7 +600,7 @@ describe('作答面板', () => {
     const { ann, view, fb } = await setup(r)
     await enterCompare(view)
     fb.open({ id: 'f-pc-1' })
-    fb.setNote('草稿里改的字')
+    setNote(fb, '草稿里改的字')
     expect(fb.resize('f-pc-1', '2025-01-07', '2025-01-10')).toBe('saved')
     expect(fb.panel).toBeNull()
     await ann.flushed()
@@ -634,18 +657,23 @@ describe('作答面板', () => {
     expect(fb.opens).toBe(n + 3)
   })
 
-  it('派生量:范围里的正样本;node 按钮取范围里买的 hit 绑定的 node 及子孙 node,已选的旧 node 留在最后', async () => {
+  it('派生量:范围里的正样本;node 按钮取拓扑里的全部 node(这段里没有买点、没有事件的也在),行首挂着的、原来点出的、拓扑里已没有的留在最后', async () => {
     const { view, fb } = await setup(twoRecords())
     await enterCompare(view)
+    const ALL = ['plateau', 'step', 'step_seg', 'today', 'other']
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
     expect(fb.panelPosInside).toBe(false)
-    expect(fb.panelNodes).toEqual(['plateau', 'step', 'step_seg', 'today'])
+    expect(fb.panelNodes).toEqual(ALL)
     fb.open({ symbol: 'AAA', start: '2025-01-09', end: '2025-01-10', target: 'range' })
     expect(fb.panelPosInside).toBe(true)
     fb.toggleNode('gone')
-    expect(fb.panelNodes).toEqual(['plateau', 'step', 'step_seg', 'today', 'gone'])
+    expect(fb.panel?.lines[0].nodes).toEqual([{ node: 'gone', seen: [], ver: 'v1' }])   // 这一处没有它的事件
+    expect(fb.panelNodes).toEqual([...ALL, 'gone'])
     fb.open({ symbol: 'AAA', start: '2025-01-02', end: '2025-01-07', target: 'range' })
-    expect(fb.panelNodes).toEqual([])
+    expect(fb.panelNodes).toEqual(ALL)
+    fb.open({ id: 'f-pc-1' })                                                // 旧形状:原来点出的 node 也算
+    expect(fb.panelNodes).toEqual(ALL)
+    expect(fb.panel?.legacy).toEqual(['step'])
   })
 })
 
@@ -679,7 +707,7 @@ describe('选中的那一个能不能作答(selTarget)与对它打开(openSelect
     const n = fb.opens
     expect(fb.openSelected()).toBe(true)
     expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point', reference: REF06,
-                               note: '', nodes: [] })
+                               lines: [{ text: '', nodes: [] }], cur: 0, legacy: [] })
     expect(fb.opens).toBe(n + 1)
   })
 
@@ -728,7 +756,8 @@ describe('选中的那一个能不能作答(selTarget)与对它打开(openSelect
     view.clickFeedback({ id: 'f-pc-1' })
     expect(fb.selTarget).toEqual({ id: 'f-pc-1' })
     expect(fb.openSelected()).toBe(true)
-    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', note: '不像', nodes: ['step'] })
+    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', legacy: ['step'] })
+    expect(noteOf(fb)).toBe('不像')
     fb.close()
     view.clickFeedback({ id: 'f-pc-2' })
     expect(fb.selTarget).toBeNull()
@@ -929,7 +958,8 @@ describe('issue:几处反馈共享同一份内容', () => {
     await enterCompare(view)
     fb.open(POINT)
     fb.pickIssue('i-pc-4')
-    expect(fb.panel).toMatchObject({ note: '追高', nodes: [], link: 'i-pc-4' })
+    expect(fb.panel).toMatchObject({ legacy: [], link: 'i-pc-4' })
+    expect(noteOf(fb)).toBe('追高')
     expect(fb.panelIssue?.key).toBe('i-pc-4')
     expect([fb.panelNeedsChoice, fb.panelPlaces]).toEqual([false, 3])
     expect(fb.save()).toBe(true)
@@ -958,7 +988,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     await enterCompare(view)
     fb.open(POINT)
     fb.pickIssue('i-pc-4')
-    fb.setNote('追高,量也不够')
+    setNote(fb, '追高,量也不够')
     expect(fb.panelNeedsChoice).toBe(true)
     expect(fb.problems).toEqual([])
     expect(fb.save()).toBe(false)
@@ -979,7 +1009,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     await enterCompare(view)
     fb.open(POINT)
     fb.pickIssue('i-pc-4')
-    fb.setNote('这次是别的原因')
+    setNote(fb, '这次是别的原因')
     expect(fb.save('only_this')).toBe(true)
     await ann.flushed()
     expect(ops()).toEqual([['f-pc-10', null, null, '这次是别的原因']])
@@ -1003,7 +1033,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     expect(ops()).toEqual([['f-pc-5', 'r5', 'i-pc-4', '追高']])                // 同组的 f-pc-6 还带着 answer:不动,不算内容不同
     expect(fake.batches[0][0].value).not.toHaveProperty('answer')
     fb.open({ id: 'f-pc-5' })
-    fb.setNote('追高了')
+    setNote(fb, '追高了')
     expect(fb.panelNeedsChoice).toBe(true)
     expect(fb.save()).toBe(false)
     expect(fb.save('all')).toBe(true)
@@ -1017,7 +1047,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     fb.open({ id: 'f-pc-3' })
     expect(fb.panel?.link).toBe('f-pc-3')
     expect(fb.panelIssues.map(g => g.key)).toEqual(['i-pc-4', 'f-pc-1'])
-    fb.setNote('太晚了')
+    setNote(fb, '太晚了')
     expect(fb.panelNeedsChoice).toBe(false)
     expect(fb.save()).toBe(true)
     await ann.flushed()
@@ -1029,13 +1059,14 @@ describe('issue:几处反馈共享同一份内容', () => {
     await enterCompare(view)
     fb.open(POINT)
     fb.pickIssue('f-pc-1')
-    expect(fb.panel).toMatchObject({ note: '', nodes: ['step'], link: 'f-pc-1' })
+    expect(fb.panel).toMatchObject({ legacy: ['step'], link: 'f-pc-1' })
+    expect(noteOf(fb)).toBe('')
     expect(fb.problems).toEqual(['note'])
     expect(fb.panelNeedsChoice).toBe(false)                                  // 内容还和它一样(都没 note):先缺的是 note
     expect(fb.save()).toBe(false)
     expect(fb.save('all')).toBe(false)                                       // 没写 note:选了 all 也不存
     expect(fake.batches).toEqual([])
-    fb.setNote('阶跃不算数')
+    setNote(fb, '阶跃不算数')
     expect(fb.problems).toEqual([])
     expect([fb.panelNeedsChoice, fb.panelPlaces]).toEqual([true, 2])         // 补了 note 就和原来那处不同了:要问
     expect(fb.save()).toBe(false)
@@ -1054,7 +1085,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     await enterCompare(view)
     fb.open(POINT)
     fb.pickIssue('f-pc-1')
-    fb.setNote('阶跃不算数')
+    setNote(fb, '阶跃不算数')
     expect(fb.save('only_this')).toBe(true)
     await ann.flushed()
     expect(ops()).toEqual([['f-pc-10', null, null, '阶跃不算数']])
@@ -1067,7 +1098,8 @@ describe('issue:几处反馈共享同一份内容', () => {
     await enterCompare(view)
     fb.open({ id: 'f-pc-3' })
     fb.pickIssue('i-pc-4')
-    expect(fb.panel).toMatchObject({ note: '追高', link: 'i-pc-4' })
+    expect(fb.panel).toMatchObject({ link: 'i-pc-4' })
+    expect(noteOf(fb)).toBe('追高')
     expect(fb.panelNeedsChoice).toBe(false)
     expect(fb.save()).toBe(true)
     await ann.flushed()
@@ -1081,7 +1113,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     fb.pickIssue('i-pc-4')
     fb.pickIssue('i-pc-4')
     expect(fb.panel).not.toHaveProperty('link')
-    expect(fb.panel?.note).toBe('追高')
+    expect(noteOf(fb)).toBe('追高')
     expect(fb.save()).toBe(true)
     await ann.flushed()
     expect(ops()).toEqual([['f-pc-10', null, null, '追高']])
@@ -1094,7 +1126,8 @@ describe('issue:几处反馈共享同一份内容', () => {
     await enterCompare(view)
     fb.open(POINT)
     fb.pickIssue('f-pc-1')
-    expect(fb.panel).toMatchObject({ note: '关系不对', nodes: ['step'], link: 'f-pc-1' })
+    expect(fb.panel).toMatchObject({ legacy: ['step'], link: 'f-pc-1' })
+    expect(noteOf(fb)).toBe('关系不对')
     expect(fb.panel).not.toHaveProperty('dag')
     expect(fb.panelNeedsChoice).toBe(false)                                  // dag 不算内容:没改,不问
     expect(fb.save()).toBe(true)
