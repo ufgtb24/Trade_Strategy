@@ -106,16 +106,51 @@ async function enterCompare(page: Page, b: Backend) {
   await page.waitForTimeout(300)
 }
 
-/** 对最后 n0..n1 根(倒数)的一段打开新反馈的面板;要求这段里有 app 的买点(有 node 按钮可点) */
-async function openRange(page: Page, back0: number, back1: number) {
+/** 图窗里的 app 买点日(K 线下标,升序):照 app 声明的买点 node 从各 hit 取(同 render/fold.ts 的 buyDaysOf) */
+const buyDaysInView = (page: Page): Promise<number[]> => page.evaluate(() => {
+  const e2e = (window as any).__e2e
+  const a = e2e.view.effectiveAnalysis, endNode: string = e2e.view.endNode
+  const dz = e2e.chartMain().getOption().dataZoom[0]
+  const byId = new Map<string, any>(a.events.map((e: any) => [e.instance_id, e]))
+  const [nid, slot] = endNode.split('.')
+  const days = new Set<number>()
+  for (const h of a.hits) {
+    const p = byId.get(h.node_index?.[nid])
+    if (!p) continue
+    const evs = slot ? (p.child_refs?.[slot] ?? []).map((id: string) => byId.get(id)).filter(Boolean) : [p]
+    for (const e of evs) for (let i = e.start_idx; i <= e.end_idx; i++) days.add(i)
+  }
+  return [...days].filter(i => i >= dz.startValue && i <= dz.endValue).sort((x, y) => x - y)
+})
+
+/** 对图窗里最晚的一个买点日前后几根打开新反馈的面板(有 node 按钮可点);返回那个买点日的下标 */
+async function openNearBuy(page: Page): Promise<number> {
   const ds = await datesOf(page)
-  const n = ds.length
-  const ok = await page.evaluate(([a, b]) => (window as any).__e2e.fb().open({ symbol: 'AAPL', start: a, end: b, target: 'range' }),
-                                 [ds[n - back0], ds[n - back1]])
+  const buys = await buyDaysInView(page)
+  expect(buys.length, '图窗里要有 app 的买点').toBeGreaterThan(0)
+  const b = buys.at(-1)!
+  const ok = await page.evaluate(([a, z]) => (window as any).__e2e.fb().open({ symbol: 'AAPL', start: a, end: z, target: 'range' }),
+                                 [ds[Math.max(0, b - 3)], ds[Math.min(ds.length - 1, b + 3)]])
   expect(ok).toBe(true)
   await expect(page.getByTestId('feedback-panel')).toBeVisible()
   await expect(page.getByTestId('feedback-node').first()).toBeVisible()
   await page.waitForTimeout(100)            // 「点面板外就关」的监听隔一轮才挂上
+  return b
+}
+
+/** 图窗里横向不压着面板(离面板左右各 30 像素以外)的几根 K 线下标,从左往右 */
+async function freeIndexes(page: Page): Promise<number[]> {
+  const b = await panelBox(page)
+  const [lo, hi] = await page.evaluate(() => {
+    const dz = (window as any).__e2e.chartMain().getOption().dataZoom[0]
+    return [dz.startValue, dz.endValue] as [number, number]
+  })
+  const out: number[] = []
+  for (let i = lo + 3; i <= hi - 3; i++) {
+    const x = await xOf(page, i)
+    if (x < b.x - 30 || x > b.x + b.width + 30) out.push(i)
+  }
+  return out
 }
 
 /** 在 note 里写下半句(光标在末尾) */
@@ -139,15 +174,17 @@ test.describe('反馈面板开着时草稿不丢', () => {
 
   test('平移、缩放、副图滚动、Shift 复制都不关面板、草稿原样;平移完接着打字;点别处照旧关、不存', async ({ page }, testInfo) => {
     await enterCompare(page, backend!)
-    await openRange(page, 40, 10)
+    await openNearBuy(page)
     await writeDraft(page)
     const saved = (await feedbackOf(page)).length
-    const ds = await datesOf(page), n = ds.length
 
     // ── 平移:在 K 线区上部按下拖开(按下处不在面板上);面板留着,焦点还在 note,接着打的字接在后面 ──
     const y = await klineAt(page, 0.2)
-    const x0 = await xOf(page, n - 150), x1 = await xOf(page, n - 110)
+    const free = await freeIndexes(page)
+    expect(free.length).toBeGreaterThan(40)
+    const x0 = await xOf(page, free[0]), x1 = await xOf(page, free[30])
     await expectOutsidePanel(page, x0, y)
+    await expectOutsidePanel(page, x1, y)
     let zoom = await zoomOf(page)
     await drag(page, x0, y, x1, y)
     await expect.poll(() => zoomOf(page)).not.toEqual(zoom)
@@ -217,11 +254,9 @@ test.describe('反馈面板开着时草稿不丢', () => {
 
     // ── 主图按住 Shift 复制一天、一段:照旧进剪贴板,面板留着 ──
     const ds2 = await datesOf(page)
-    const visible = await page.evaluate(() => {
-      const dz = (window as any).__e2e.chartMain().getOption().dataZoom[0]
-      return [dz.startValue, dz.endValue] as [number, number]
-    })
-    const i = visible[0] + 10, j0 = visible[0] + 15, j1 = visible[0] + 30
+    const spots = await freeIndexes(page)
+    expect(spots.length).toBeGreaterThan(20)
+    const i = spots[0], j0 = spots[5], j1 = spots[15]
     const yc = await klineAt(page, 0.2)
     await expectOutsidePanel(page, await xOf(page, i), yc)
     await page.mouse.move(await xOf(page, i), yc)
@@ -232,6 +267,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await expect.poll(() => lastText(page)).toBe(`AAPL W底 day ${ds2[i]}`)
     await expect.poll(() => clipboard(page)).toBe(`AAPL W底 day ${ds2[i]}`)
     await page.keyboard.down('Shift')
+    await expectOutsidePanel(page, await xOf(page, j1), yc)
     await drag(page, await xOf(page, j0), yc, await xOf(page, j1), yc)
     await page.keyboard.up('Shift')
     await expect.poll(() => clipboard(page)).toBe(`AAPL W底 range ${ds2[j0]}→${ds2[j1]}`)
@@ -253,7 +289,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
     const boxes = boxesOf(await annState(page), SYMBOL).length
 
     // ── 新开的面板,另选着一个框(焦点不在面板里时 Delete 删的就是它) ──
-    await openRange(page, 40, 10)
+    await openNearBuy(page)
     await page.evaluate(id => (window as any).__e2e.ann().selectBox(id), boxId)
     await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().selectedBoxId)).toBe(boxId)
     await writeDraft(page)
@@ -327,7 +363,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
     const saved = (await feedbackOf(page)).length
 
     // ── Esc:焦点在 note 里也是关面板、不存 ──
-    await openRange(page, 40, 10)
+    await openNearBuy(page)
     await writeDraft(page)
     await page.keyboard.press('Escape')
     await expect.poll(() => fbPanel(page)).toBeNull()
@@ -335,7 +371,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
     expect((await feedbackOf(page)).length).toBe(saved)
 
     // ── Shift+L / Shift+R:焦点在 body(面板不抢焦点,这是常态) ──
-    await openRange(page, 40, 10)
+    await openNearBuy(page)
     await writeDraft(page)
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
     const vp = page.viewportSize()!
