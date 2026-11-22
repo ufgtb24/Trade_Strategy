@@ -31,6 +31,11 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
                                                        切法题的作答(开头词同 outbound)
     consent --ids ID... --quote Q [--where W | --row N] [--new]
                                                        用户同意这几条反馈「不再作数」
+    cite (--where W | --row N) --feature F --item I... --use block|require [--new [--from ID...] --head H]
+                                                       写明这条条件对的是特征 F 的哪几条(I 写成「有一种就算 1」
+                                                       「有一种就算 1 / 口径 1」;block:这一条成立就挡,require:成立
+                                                       才过)。F、I 要在标注里现在的定义里找得到(读标注只经
+                                                       read_annotations)
 
 接着写已有的行时,where 重名(老账本里可能有)就用 --row 指明(条件的行号,从 1 起;可以和 --where 一起给)。--new
 新起的行 where 不能和已有的行重名(没点 node 的 none 除外)。
@@ -150,6 +155,13 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--where")
     p.add_argument("--row", type=int, help=ROW_HELP)
     p.add_argument("--new", action="store_true")
+
+    p = sub.add_parser("cite", help="写明这条条件对的是哪个特征的哪几条")
+    row_args(p)
+    p.add_argument("--feature", required=True, help="特征的名字或编号(w-…)")
+    p.add_argument("--item", nargs="+", required=True, help="「有一种就算 1」「有一种就算 1 / 口径 1」这种写法,可给几条")
+    p.add_argument("--use", required=True, choices=["block", "require"],
+                   help="block:这一条成立就挡(如没派发才买);require:这一条成立才过")
     return ap
 
 
@@ -167,7 +179,14 @@ def _mapping(a):
     return mapping_path(found[1]), found[1]
 
 
-def run(a) -> str:
+def _features(cfg) -> list:
+    """标注里现在的特征(只经 read_annotations 读;cfg 缺省读网页那份配置)。"""
+    from path2_web.annotation.store import read_annotations
+    from path2_web.config import load_config
+    return read_annotations(cfg if cfg is not None else load_config())["state"]["features"]
+
+
+def run(a, cfg: dict | None = None) -> str:
     from path2_web.annotation import ledger as L
     path, mod = _mapping(a)
     kw = {"mod": mod}
@@ -209,16 +228,20 @@ def run(a) -> str:
                             **d, **kw)
     if a.cmd == "consent":
         return L.record_consent(path, a.ids, a.quote, where=a.where, row=a.row, new=a.new, **d, **kw)
+    if a.cmd == "cite":
+        return L.record_cite(path, a.feature, a.item, a.use, features=_features(cfg), where=a.where, row=a.row,
+                             new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
     raise ValueError(f"认不出的子命令 {a.cmd}")
 
 
-def main(argv=None) -> int:
+def main(argv=None, cfg: dict | None = None) -> int:
+    """命令行入口;cfg 只给 cite 读标注用,缺省读网页那份配置(测试传临时标注目录的配置)。"""
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
         sys.path.insert(0, str(root))
     a = _parser().parse_args(argv)
     try:
-        print(run(a))
+        print(run(a, cfg))
         code = 0
     except (ValueError, OSError, yaml.YAMLError) as e:   # LedgerError、PlanMarkError 都是 ValueError
         print(f"没写：{e}")

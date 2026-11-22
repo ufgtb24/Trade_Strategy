@@ -1158,3 +1158,107 @@ def test_unreturnable_support_not_on_none_rows(one_none, call):
         call(one_none)
     assert _read(one_none) == text
     L.record_between(one_none, "先这样", row=4, date="2026-11-18")         # 不带 --invalidation 的照写
+
+
+# ───────────────────────── 引特征条目(票 04) ─────────────────────────
+
+DUMP_DEF = """机构把股价拉上去赚了钱，在高位卖出离场
+出处：f-pc-9「机构派发」
+都要有：
+1. 必须伴随下跌迹象
+出处：f-pc-9「派发必须伴随下跌迹象」
+有一种就算：
+1. 几天之内快速、猛烈地跌回，吃掉拉升涨幅的大半
+出处：f-pc-9「快速猛烈地跌回」
+会话加：几天之内
+口径 1：峰值钉在阶跃里，取阶跃内最高的实体顶
+出处：f-pc-9「峰值钉在阶跃里」
+2. 持续阴跌、回吐得多、没有支撑
+出处：f-pc-9「持续阴跌」
+反证：
+1. 当天有稳住的迹象
+出处：f-pc-9「稳住」"""
+FEATURES = [{"id": "w-pc-40", "name": "派发", "definition": DUMP_DEF},
+            {"id": "w-pc-8", "name": "底部平稳", "definition": "股票跌到长期相对低位"}]
+
+
+def test_cite_written_and_read_back_on_an_existing_row(mp):
+    """引条目的条件行写得进、读得出:接在 where 那一行后面,开头词不动,只动那一行;所有作用、口径都能引。"""
+    out = L.record_cite(mp, "派发", ["有一种就算 1", "有一种就算 1 / 口径 1"], "block", features=FEATURES,
+                        where="bo.calm", date="2026-11-22")
+    assert "接着写了条件 第 2 行" in out
+    state = _session(mp)["conditions"][1]["state"]
+    assert state == ("from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘"
+                     "；2026-11-22 引特征条目：w-pc-40「派发」有一种就算 1，拿来挡"
+                     "；2026-11-22 引特征条目：w-pc-40「派发」有一种就算 1 / 口径 1，拿来挡")
+    assert _changed(BASE, _read(mp)) == [_lines().index(ROW2) + 1]
+    got = L.cites(state)
+    assert [(c.fid, c.name, c.part, c.measure, c.use, c.date) for c in got] == [
+        ("w-pc-40", "派发", "有一种就算 1", None, "block", "2026-11-22"),
+        ("w-pc-40", "派发", "有一种就算 1 / 口径 1", 1, "block", "2026-11-22")]
+    # 固定句照旧认得出,引条目不混进 decisions
+    assert [d.kind for d in L.decisions(state)] == ["outbound"]
+    for item in ("都要有 1", "反证 1", "有一种就算 2"):
+        L.record_cite(mp, "w-pc-40", [item], "require", features=FEATURES, where="bo.today", date="2026-11-22")
+    assert [c.part for c in L.cites(_session(mp)["conditions"][2]["state"])] == ["都要有 1", "反证 1", "有一种就算 2"]
+    assert all(c.use == "require" for c in L.cites(_session(mp)["conditions"][2]["state"]))
+
+
+def test_cite_on_a_new_row_needs_where_and_head(mp):
+    with pytest.raises(L.LedgerError, match="--head"):
+        L.record_cite(mp, "派发", ["有一种就算 1"], "block", features=FEATURES, where="bo.no_dump", new=True)
+    L.record_cite(mp, "派发", ["有一种就算 1"], "block", features=FEATURES, where="bo.no_dump", new=True,
+                  from_ids=["f-pc-9"], head="by_session", date="2026-11-22")
+    row = _session(mp)["conditions"][-1]
+    assert row == {"where": "bo.no_dump", "from": ["f-pc-9"],
+                   "state": "by_session 2026-11-22 引特征条目：w-pc-40「派发」有一种就算 1，拿来挡"}
+
+
+def test_cite_same_item_twice_is_not_rewritten(mp):
+    L.record_cite(mp, "派发", ["有一种就算 1"], "block", features=FEATURES, where="bo.calm", date="2026-11-22")
+    text = _read(mp)
+    assert L.record_cite(mp, "派发", ["有一种就算 1"], "block", features=FEATURES, where="bo.calm") == \
+        "这一行已经引了这几条,没写"
+    assert _read(mp) == text
+
+
+@pytest.mark.parametrize("feature, item, use, pattern", [
+    ("高位出货", "有一种就算 1", "block", "没有叫「高位出货」的特征"),
+    ("派发", "有一种就算 3", "block", "现在的定义里没有「有一种就算 3」;有的是: 都要有 1、有一种就算 1、"
+                                     "有一种就算 1 / 口径 1、有一种就算 2、反证 1"),
+    ("派发", "有一种就算 1 / 口径 2", "block", "没有「有一种就算 1 / 口径 2」"),
+    ("派发", "第 1 种", "block", "条目要写成"),
+    ("底部平稳", "都要有 1", "block", "不是四段写法,没有条目可引"),
+    ("派发", "有一种就算 1", "both", "--use 只能是"),
+])
+def test_cite_of_missing_feature_or_item_refused(mp, feature, item, use, pattern):
+    """引了不存在的特征或条目时照现行校验拒:拒写,原文件逐字不变。"""
+    with pytest.raises(L.LedgerError, match=pattern.replace("(", r"\(").replace(")", r"\)").replace("|", r"\|")):
+        L.record_cite(mp, feature, [item], use, features=FEATURES, where="bo.calm")
+    assert _read(mp) == BASE
+
+
+def test_cite_mark_only_from_its_own_command(mp):
+    """自由文字里手写一句「引特征条目」拒写;用户原话里出现同样字样不算引用。"""
+    with pytest.raises(L.LedgerError, match="固定句只能由专用的子命令写,这一句改用 cite"):
+        L.append_condition(mp, "引特征条目：w-pc-40「派发」有一种就算 1，拿来挡", where="bo.calm")
+    assert _read(mp) == BASE
+    assert L.cites("noted 2026-11-22 两轮之间用户定：「2026-11-22 引特征条目：w-pc-40「派发」有一种就算 1，拿来挡」") == []
+
+
+def test_ledger_cli_cite_reads_features_from_annotations(mp, tmp_path, capsys):
+    """命令行的 cite 经 read_annotations 读标注里现在的特征;引不存在的条目以 1 退出、文件不动。"""
+    from path2_web.annotation import store
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    store.append_batch(cfg, [{"kind": "feature", "id": "w-pc-40", "base": None,
+                              "value": {"id": "w-pc-40", "name": "派发", "definition": DUMP_DEF}}])
+    cli = _script("ledger")
+    args = ["p", "--mapping", str(mp), "--date", "2026-11-22", "cite", "--where", "bo.calm", "--feature", "派发",
+            "--use", "block", "--item"]
+    assert cli.main(args + ["有一种就算 9"], cfg=cfg) == 1
+    assert capsys.readouterr().out.startswith("没写：特征「派发」(w-pc-40)现在的定义里没有「有一种就算 9」")
+    assert _read(mp) == BASE
+    assert cli.main(args + ["有一种就算 2"], cfg=cfg) == 0
+    assert L.cites(_session(mp)["conditions"][1]["state"])[0].part == "有一种就算 2"
