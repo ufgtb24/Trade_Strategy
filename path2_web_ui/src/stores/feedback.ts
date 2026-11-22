@@ -22,13 +22,24 @@
  *   selTarget 从这一族的 hit 取好);open({id}):打开已有的那条(预填,editingId 为它的编号)。盲看标记、不属于
  *   当前 pattern 的不打开。
  *   面板开着时再 open 就是关旧开新(switchTo 是它的别名),不存;
- * - 面板没有「先选答案」这一步:一打开就能点 node、写 note。setNote / toggleNode 改草稿;
+ * - 面板没有「先选答案」这一步:一打开就能点 node、写字。草稿一行一行写(lines,行的规则见 annotate/draftLines.ts):
+ *   每行是行首挂的 node 加原话;cur 是当前行(光标在哪一行,focusLine 设;打开时是最后一行)。
+ *   toggleNode 点一个 node 按钮:当前行行首已有它就拿掉,没有就加到当前行(还没写字时)或在它下面另起一行,
+ *   块里的见到的段、版本、对应的基准 event 起止在这一下现取(annotate/lineHeads.ts 的 headBlock,取当前这只股票
+ *   这一次现算的结果;还没有结果时点不了,canAttach);setLineText / splitLine / mergeUp 改字、另起一行、并回上一行。
+ *   存成哪种形状:挂了行首(或改的这条原来就是新形状)存成新形状(lines);没挂行首的照旧存一段 note + 点出的 node。
+ *   打开一条旧形状的反馈(一段 note + 点出的 node):note 按换行拆成没有行首的行,点出的 node 单独摆着(legacy,
+ *   「原来点出的」),界面不替用户挂,用户把光标放进哪一行、点它(toggleNode(node, true))就挂到哪一行;
+ *   只改字时存回仍是旧形状(点出的 node 照旧)。一旦给某行挂了行首就存成新形状:
+ *   往回连出的 note 与原来一字不差,还没挂到任何一行的原来点出的 node 存了就不再记(panelUnplaced,面板提示);
+ *   原来连着一个还有别处的旧 issue 的,转成新形状就离开它(等于 only this,panelLeaves,面板提示),别处不动。
+ *   打开一条新形状的反馈原样显示(行首各块原样带着,不按当前版重取);
  *   打开一条以前存下的带 answer(可能还带 dag)的记录时只预填它的 note 与 nodes,保存后那条就改写成不带这两个键的形状;
- * - issue(几处反馈共享同一份内容,规则见 annotate/feedback.ts):草稿的 link 记着这一处连着哪个 issue(组键)——
- *   打开已有的一处时是它自己的那个,新标一处时没有,pickIssue(key) 从列表里挑一条就连过去并把 note、nodes
- *   填成它的(再点已连着的那条 = 不连了,内容留着);panelIssue 是 link 指的那一组。
- *   panelIssues 是面板里可挑的(当前 pattern 的全部 issue,一打开就有);panelNeedsChoice 为真表示连着的 issue
- *   还有别的处、内容又改了,得先问 all / only_this;
+ * - issue(几处反馈共享同一份内容,规则见 annotate/feedback.ts;只管旧形状):草稿的 link 记着这一处连着哪个
+ *   issue(组键)——打开已有的一处时是它自己的那个,新标一处时没有,pickIssue(key) 从列表里挑一条就连过去并把
+ *   各行的字、原来点出的 node 填成它的(再点已连着的那条 = 不连了,内容留着);panelIssue 是 link 指的那一组。
+ *   panelIssues 是面板里可挑的(当前 pattern 的全部旧形状 issue,一打开就有;草稿要存成新形状时没有);
+ *   panelNeedsChoice 为真表示连着的 issue 还有别的处、内容又改了,得先问 all / only_this(只在旧形状时问);
  * - save(choice):保存条件满足才存(存了就关面板),返回存没存;problems 是还缺什么(面板里标出来)。
  *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue 的各处在同一批里一起改;
  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
@@ -45,7 +56,8 @@
  * editRequest:侧栏卡片的 edit 在落到那段日期之后提的「打开那条的面板」(requestEdit);图上有没有那条记号只有
  *   图表组件知道,所以由 components/KlineChart.vue 接下、打开面板后 takeEditRequest() 消费掉。
  *   换股票、换模式时作废。
- * 面板派生量:panelPosInside(范围里有没有当前 pattern 的正样本)、panelNodes(node 按钮)。
+ * 面板派生量:panelPosInside(范围里有没有当前 pattern 的正样本)、panelNodes(node 按钮)、panelNew(存成新形状)、
+ * panelUnplaced、panelLeaves(见上)、canAttach(node 按钮点不点得了)。
  * placesById:当前 pattern 里每条用户自己挑的反馈所在的 issue 有几处(图上记号的悬停用)。
  */
 import { defineStore } from 'pinia'
@@ -53,10 +65,15 @@ import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getFeedbackStatus } from '../api'
 import { chartOf, findFeedback } from '../annotate/model'
 import {
-  findSameRange, hitsBuyingIn, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
+  findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
   posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, nodeChoices,
-  type FeedbackProblem, type FeedbackRange, type FeedbackStatusOf, type IssueChoice, type IssueGroup,
+  type FeedbackDraft, type FeedbackProblem, type FeedbackRange, type FeedbackStatusOf, type IssueChoice, type IssueGroup,
 } from '../annotate/feedback'
+import {
+  blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp as mergeLineUp, setText,
+  splitLine as splitDraftLine, toggleNode as toggleLineNode, toStoredLines, type DraftLine,
+} from '../annotate/draftLines'
+import { headBlock, hitShapes } from '../annotate/lineHeads'
 import { buyDaysOf } from '../render/fold'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import type { FeedbackReference } from '../annotate/model'
@@ -64,13 +81,21 @@ import type { HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
 import { useViewStore } from './view'
 
-/** 作答面板的状态:范围、理由、点出的 node;editingId 是正在改的那条(新建时没有);
- *  link 是连着的 issue 的组键(没连着就没有这个键)。 */
+/** 作答面板的状态:范围;editingId 是正在改的那条(新建时没有);lines 是一行一行的草稿,cur 是当前行;
+ *  legacy 是原来点出的 node(旧形状的记录、挑了旧 issue 时是它的;别的为空);stored 为真表示改的这条原来就是
+ *  新形状(带 lines);link 是连着的旧 issue 的组键(没连着就没有这个键)。 */
 export interface FeedbackPanel extends FeedbackRange {
   editingId?: string
-  note?: string
-  nodes?: string[]
+  lines: DraftLine[]
+  cur: number
+  legacy: string[]
+  storedNew?: true
   link?: string
+}
+
+/** 旧形状要比、要存的内容:各行连起来的字、原来点出的 node(issue 比的就是它们)。 */
+function oldContent(p: FeedbackPanel): { note: string; nodes: string[] } {
+  return { note: draftText(p.lines), nodes: p.legacy }
 }
 
 /** resize 的结果:saved 直接存了;same 已有另一条同范围的、不存;panel 那条没写 note、打开了它的面板。 */
@@ -210,27 +235,31 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if ('id' in what) return openRecord(what.id)
     const same = findSameRange(chartOf(ann.state, what.symbol), ann.currentPattern, what.start, what.end)
     if (same) return openRecord(same.id)
-    const base: FeedbackPanel = { symbol: what.symbol, start: what.start, end: what.end, target: what.target }
+    const base: FeedbackPanel = { symbol: what.symbol, start: what.start, end: what.end, target: what.target,
+                                  lines: [blankLine()], cur: 0, legacy: [] }
     if (what.target === 'family' && what.family_start) base.family_start = what.family_start
     const ref = what.target === 'family' ? what.reference : what.reference ?? referenceIn(what.start, what.end)
     if (ref) base.reference = ref
-    panel.value = { ...base, note: '', nodes: [] }
+    panel.value = base
     opens.value++
     return true
   }
 
   /** 打开一条已有的反馈:盲看标记、不属于当前 pattern 的不开(存不进去,见 annotation.saveFeedback)。
-   *  只预填 note 与 nodes:记录上以前存下的 answer、dag 不进面板(保存后那条就不再带它们);整族反馈存下的
+   *  新形状(带 lines)的原样显示;旧形状的 note 按换行拆成没有行首的行,点出的 node 单独摆着(legacy)。
+   *  记录上以前存下的 answer、dag 不进面板(保存后那条就不再带它们);整族反馈存下的
    *  family_start,和三种反馈存下的 reference 原样带着(不按当前版 app 重算,没存过的不补)。 */
   function openRecord(id: string): boolean {
     openedFrom = null
     const hit = ann.state ? findFeedback(ann.state, id) : null
     if (!hit || hit.feedback.source !== 'picked' || hit.feedback.pattern !== ann.currentPattern) return false
     const fb = hit.feedback
+    const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '')
     const p: FeedbackPanel = {
       symbol: hit.chart.symbol, start: fb.start, end: fb.end, target: fb.target,
-      editingId: fb.id, note: fb.note ?? '', nodes: [...(fb.nodes ?? [])], link: issueKey(fb),
+      editingId: fb.id, lines, cur: lines.length - 1, legacy: fb.lines ? [] : [...(fb.nodes ?? [])], link: issueKey(fb),
     }
+    if (fb.lines) p.storedNew = true
     if (fb.target === 'family' && fb.family_start) p.family_start = fb.family_start
     if (fb.reference) p.reference = fb.reference
     panel.value = p
@@ -241,44 +270,128 @@ export const useFeedbackStore = defineStore('feedback', () => {
   /** 关掉面板,不存。 */
   function close(): void { panel.value = null }
 
-  /** 从列表里挑一条 issue:连过去,note、nodes 填成它的;再点已连着的那条 = 不连了(内容留着)。 */
+  /** 从列表里挑一条 issue(只在旧形状时有列表):连过去,各行的字、原来点出的 node 填成它的;再点已连着的那条
+   *  = 不连了(内容留着)。 */
   function pickIssue(key: string): void {
     const p = panel.value
     const g = groupByKey.value.get(key)
     if (!p || !g) return
     const { link, ...rest } = p
-    panel.value = link === key ? rest : { ...rest, note: g.note, nodes: [...g.nodes], link: key }
+    if (link === key) { panel.value = rest; return }
+    const lines = fromNote(g.note)
+    panel.value = { ...rest, lines, cur: lines.length - 1, legacy: [...g.nodes], link: key }
   }
 
-  function setNote(note: string): void {
-    if (panel.value) panel.value = { ...panel.value, note }
+  function setLines(lines: DraftLine[], cur: number): void {
+    if (panel.value) panel.value = { ...panel.value, lines, cur: Math.min(Math.max(cur, 0), lines.length - 1) }
+  }
+  /** 当前行换成第 i 行(光标进了哪一行)。 */
+  function focusLine(i: number): void {
+    const p = panel.value
+    if (p && i >= 0 && i < p.lines.length && p.cur !== i) panel.value = { ...p, cur: i }
+  }
+  /** 第 i 行的字改成 text(带换行的按换行拆成几行,当前行落到拆出的最后一行);返回当前行。 */
+  function setLineText(i: number, text: string): number {
+    const p = panel.value
+    if (!p) return -1
+    const lines = setText(p.lines, i, text)
+    setLines(lines, i + lines.length - p.lines.length)
+    return panel.value!.cur
+  }
+  /** 第 i 行在第 at 个字处另起一行(Shift+Enter);当前行落到新的那一行。 */
+  function splitLine(i: number, at: number): void {
+    const p = panel.value
+    if (p && p.lines[i]) setLines(splitDraftLine(p.lines, i, at), i + 1)
+  }
+  /** 第 i 行接到上一行末尾(行首按 Backspace);返回接缝处的光标位置,并不了(第一行、有行首的行)返回 null。 */
+  function mergeUp(i: number): number | null {
+    const p = panel.value
+    const r = p ? mergeLineUp(p.lines, i) : null
+    if (!r) return null
+    setLines(r.lines, i - 1)
+    return r.caret
   }
 
-  /** 点一个 node 按钮:没选上就选上,选上了就拿掉(可多选)。 */
-  function toggleNode(node: string): void {
-    if (!panel.value) return
-    const cur = panel.value.nodes ?? []
-    panel.value = { ...panel.value, nodes: cur.includes(node) ? cur.filter(x => x !== node) : [...cur, node] }
+  /** 这只股票这一次现算结果里每个 hit 的四样(取块字段用);面板的股票不是图上这只、还没有结果时为 null。 */
+  const panelShapes = computed(() => {
+    const p = panel.value, a = view.effectiveAnalysis
+    if (!p || !a || view.symbol !== p.symbol) return null
+    return hitShapes(a.hits, a.events, view.endNode, view.barDates, view.referenceNode)
+  })
+  /** 取块字段时的 app 版本:这只股票这一次现算结果的;没有为 null。 */
+  const panelVer = computed(() => {
+    const p = panel.value, run = view.linkedRun
+    return p && run?.symbol === p.symbol ? run.scan?.app_ver ?? null : null
+  })
+  /** node 按钮点不点得了:有这只股票这一次的现算结果、带着版本(块里的见到的段、版本都从它取)。 */
+  const canAttach = computed(() => !!panelShapes.value && !!panelVer.value)
+
+  /**
+   * 点一个 node 按钮(规则见 annotate/draftLines.ts 的 toggleNode):返回加到或拿掉的那一行(界面把光标放进去),
+   * 点不了(没开面板、canAttach 为假且是要加上)时返回 -1。加上时块里的四样现取(headBlock):这一处是面板的范围,
+   * 存下的基准 event 起止是面板的 reference(基准 node 不是现在声明的那个时不用)。onLine 为真(点的是 old nodes
+   * 里原来点出的 node)时,当前行写了字也挂在这一行:用户把光标放进哪一行,就挂到哪一行。
+   */
+  function toggleNode(node: string, onLine = false): number {
+    const p = panel.value
+    if (!p) return -1
+    const shapes = panelShapes.value, ver = panelVer.value
+    const onCur = p.lines[p.cur]?.nodes.some(b => b.node === node) ?? false
+    if (!onCur && (!shapes || !ver)) return -1
+    const stored = p.reference && p.reference.node === view.referenceNode ? p.reference.spans : null
+    const r = toggleLineNode(p.lines, p.cur, node, () => headBlock(shapes!, p, node, stored, ver!), onLine)
+    setLines(r.lines, r.cur)
+    return r.cur
+  }
+
+  /** 草稿存成新形状:挂了行首,或改的这条原来就是新形状。 */
+  const panelNew = computed(() => !!panel.value && (!!panel.value.storedNew || hasHeads(panel.value.lines)))
+  /** 要存成新形状时,原来点出的 node 里还没挂到任何一行的(存了就不再记;面板提示)。 */
+  const panelUnplaced = computed<string[]>(() => {
+    const p = panel.value
+    if (!p || !panelNew.value) return []
+    const on = new Set(draftNodes(p.lines))
+    return p.legacy.filter(n => !on.has(n))
+  })
+  /** 要存成新形状、而这一处连着的旧 issue 还有别的处:存了就离开那个 issue(等于 only this),返回别的处有几处;否则 0。 */
+  const panelLeaves = computed(() => {
+    const p = panel.value, g = panelIssue.value
+    if (!p || !g || !panelNew.value) return 0
+    return g.rows.filter(r => r.feedback.id !== p.editingId).length
+  })
+
+  /** 面板里的草稿 → 要存的反馈(issue 由保存时定):新形状带 lines,旧形状带各行连起来的字与原来点出的 node。 */
+  function draftOf(p: FeedbackPanel): FeedbackDraft {
+    const d: FeedbackDraft = { symbol: p.symbol, start: p.start, end: p.end, target: p.target,
+                               family_start: p.family_start, reference: p.reference }
+    if (panelNew.value) d.lines = toStoredLines(p.lines)
+    else Object.assign(d, oldContent(p))
+    return d
   }
 
   /** 保存条件还缺什么(面板里标出来);没开面板为空。 */
-  const problems = computed<FeedbackProblem[]>(() => (panel.value ? saveProblems(panel.value, !!panel.value.editingId) : []))
+  const problems = computed<FeedbackProblem[]>(() => (panel.value ? saveProblems(draftOf(panel.value), !!panel.value.editingId) : []))
 
   /**
-   * 存面板里的这条:条件满足、存得下才关面板;返回存没存。连着的 issue 还有别的处、内容又改了时要 choice
-   * (all 各处一起改 / only_this 只这一处),没给就不存。
+   * 存面板里的这条:条件满足、存得下才关面板;返回存没存。新形状直接存(不带顶层 issue,连着的旧 issue 就此
+   * 离开,别处不动);旧形状时连着的 issue 还有别的处、内容又改了要 choice(all 各处一起改 / only_this 只这一处),
+   * 没给就不存。
    */
   function save(choice: IssueChoice | null = null): boolean {
     const p = panel.value
-    if (!p || !ann.state || saveProblems(p, !!p.editingId).length) return false
-    const st = ann.state
-    const plan = planIssueSave(p, panelIssue.value, p.editingId ?? null, choice, () =>
-      nextIssueValue(st.charts.flatMap(c => (c.feedback ?? []).map(f => f.issue)), st.machine))
-    if (plan.ask) return false
-    const id = ann.saveFeedback({
-      id: p.editingId, symbol: p.symbol, start: p.start, end: p.end, target: p.target,
-      family_start: p.family_start, reference: p.reference, note: p.note, nodes: p.nodes, issue: plan.issue,
-    }, plan.others)
+    if (!p || !ann.state) return false
+    const draft = draftOf(p)
+    if (saveProblems(draft, !!p.editingId).length) return false
+    let others: string[] = []
+    if (!draft.lines) {
+      const st = ann.state
+      const plan = planIssueSave(oldContent(p), panelIssue.value, p.editingId ?? null, choice, () =>
+        nextIssueValue(st.charts.flatMap(c => (c.feedback ?? []).map(f => f.issue)), st.machine))
+      if (plan.ask) return false
+      draft.issue = plan.issue
+      others = plan.others
+    }
+    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others)
     if (!id) return false
     panel.value = null
     return true
@@ -312,8 +425,10 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if (same && same.id !== id) return 'same'
     const f = hit.feedback
     const reference = referenceIn(start, end)
-    const draft = { id, symbol: hit.chart.symbol, start, end, target: 'range' as const, reference,
-                    note: f.note, nodes: f.nodes, issue: f.issue }
+    // 一行一行写的照原样带着(行首各块不按新范围重取),note、nodes 由它派生
+    const draft: FeedbackDraft & { id: string } = { id, symbol: hit.chart.symbol, start, end, target: 'range', reference,
+                                                     note: f.note, nodes: f.nodes, issue: f.issue }
+    if (f.lines) draft.lines = f.lines
     const problems = saveProblems(draft)          // 按新建查:改了起止的必须带重取的 reference
     if (problems.includes('reference')) return null
     if (problems.includes('note')) {
@@ -479,20 +594,21 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return out
   })
 
-  /** 面板里可挑的 issue:当前 pattern 的全部(只有正在改的这一处自己的那个除外),最近用过的在前。 */
+  /** 面板里可挑的 issue:当前 pattern 的全部旧形状 issue(只有正在改的这一处自己的那个除外),最近用过的在前;
+   *  草稿要存成新形状时没有(新形状不带顶层 issue)。 */
   const panelIssues = computed<IssueGroup[]>(() => {
     const p = panel.value
-    return p ? issueChoices(pickedRows.value, p.editingId ?? null) : []
+    return p && !panelNew.value ? issueChoices(pickedRows.value, p.editingId ?? null) : []
   })
   /** 这一处眼下连着的 issue:草稿的 link 指的那一组;没有为 null。 */
   const panelIssue = computed<IssueGroup | null>(() => {
     const link = panel.value?.link
     return (link ? groupByKey.value.get(link) : undefined) ?? null
   })
-  /** 保存前得先问 all / only_this:连着的 issue 还有别的处,内容又和它不一样。 */
+  /** 保存前得先问 all / only_this:存成旧形状、连着的 issue 还有别的处,内容又和它不一样。 */
   const panelNeedsChoice = computed(() => {
     const p = panel.value
-    return !!p && needsIssueChoice(p, panelIssue.value, p.editingId ?? null)
+    return !!p && !panelNew.value && needsIssueChoice(oldContent(p), panelIssue.value, p.editingId ?? null)
   })
   /** 连着的 issue 连同这一处一共几处(没连着为 0)。 */
   const panelPlaces = computed(() => {
@@ -509,23 +625,27 @@ export const useFeedbackStore = defineStore('feedback', () => {
       && posSamplesInside(chartOf(ann.state, p.symbol), ann.currentPattern, p.start, p.end).length > 0
   })
 
-  /** node 按钮(node_id,按拓扑顺序):范围里买的那些 hit 绑定的 node 及其子 node;
-   *  已选上、当前拓扑里已没有的 node 排在最后。面板的股票不是图上这只时只有已选的。 */
+  /** node 按钮(node_id):拓扑里的全部 node,按拓扑顺序;行首挂着的、原来点出的、当前拓扑里已没有的排在最后。
+   *  面板的股票不是图上这只时只有用着的。 */
   const panelNodes = computed<string[]>(() => {
     const p = panel.value
     if (!p) return []
-    const keep = p.nodes ?? []
-    const a = view.effectiveAnalysis
-    if (!a || view.symbol !== p.symbol) return nodeChoices([], null, keep)
-    const hits = hitsBuyingIn(a.hits, a.events, view.endNode, view.barDates, p.start, p.end)
-    return nodeChoices(hits, view.effectivePattern?.topology, keep)
+    const keep = [...draftNodes(p.lines), ...p.legacy]
+    return nodeChoices(view.symbol === p.symbol ? view.effectivePattern?.topology : null, keep)
+  })
+  /** 当前行行首挂着的 node(按钮上标出,再点一下拿掉)。 */
+  const panelCurNodes = computed<string[]>(() => {
+    const p = panel.value
+    return p ? (p.lines[p.cur]?.nodes ?? []).map(b => b.node) : []
   })
 
   return {
     statusById, loading, error, app, appVer, reason, refresh,
-    panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes,
+    panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes,
+    panelNew, panelUnplaced, panelLeaves, canAttach,
     panelIssues, panelIssue, panelNeedsChoice, panelPlaces, placesById,
-    selTarget, openSelected, open, switchTo: open, close, setNote, toggleNode, pickIssue, save, remove, resize, select,
+    selTarget, openSelected, open, switchTo: open, close, toggleNode, focusLine, setLineText, splitLine, mergeUp,
+    pickIssue, save, remove, resize, select,
     requestEdit, takeEditRequest, escTop, holdEsc, escape,
   }
 })

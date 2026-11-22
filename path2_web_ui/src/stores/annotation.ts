@@ -31,7 +31,8 @@
  * (读结果的 merges),刷新、换机器后照样能拆回;拆回再写一批,把词用原编号放回、把框改回去。
  *
  * 反馈(spec 6.13,在 compare 里作答,侧栏 feedback 页 annotate 下也看得到;面板状态、状态接口在 stores/feedback.ts):
- * - saveFeedback:新建或改一条反馈(都写整条记录)。pattern 取当前 pattern;app_id、app_ver 取这只股票在
+ * - saveFeedback:新建或改一条反馈(都写整条记录;一行一行写的带 lines,note、nodes 由它派生,见
+ *   annotate/feedback.ts 的 draftToFeedback)。pattern 取当前 pattern;app_id、app_ver 取这只股票在
  *   compare 下现算的结果(view.linkedRun,app_ver 是单股预览带回的指纹),改的时候也刷新成当前值;
  *   source 恒为 picked。不在 compare、保存条件不满足(annotate/feedback.ts 的 saveProblems)、这只股票还没有
  *   现算结果、要改的那条不是用户自己挑的(盲看标记不可改)或不属于当前 pattern(否则 pattern 与 app 出处会混)
@@ -650,7 +651,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
       }
       for (const oid of others) {
         const o = oid === fid ? null : findFeedback(r.state, oid)
-        if (!o || o.feedback.source !== 'picked' || o.feedback.pattern !== pattern) continue
+        // 一行一行写的(新形状)不带顶层 issue,不跟着旧 issue 一起改
+        if (!o || o.feedback.source !== 'picked' || o.feedback.pattern !== pattern || o.feedback.lines) continue
         const { note: _n, nodes: _s, dag: _d, issue: _i, answer: _a, ...rest } = o.feedback
         const next: AnnFeedback = { ...rest }
         if (fb.note) next.note = fb.note

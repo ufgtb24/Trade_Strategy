@@ -1,7 +1,8 @@
 # 行首拨两头，写出切法记录
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-10 @ worktree impl/10-head-endpoint-cuts
 Blocked by: 09, 13
 
 ## Purpose

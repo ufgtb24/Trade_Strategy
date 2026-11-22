@@ -78,8 +78,8 @@ export async function routeTo(page: Page, b: Backend) {
       await route.fulfill({ response: resp })
     } catch (e) {
       // 测试结束、页面已关时还在路上的请求(如左栏 rally 页一打开就要的大涨段清单,新起的后端首次要整池算约半分钟)
-      // 不算测试失败;页面还开着时的错照常抛出
-      if (!page.isClosed() && !/has been closed/.test(String(e))) throw e
+      // 不算测试失败(关页面的那一下,转来的回答可能已被丢掉:has been disposed);页面还开着时的错照常抛出
+      if (!page.isClosed() && !/has been (closed|disposed)/.test(String(e))) throw e
     }
   })
 }

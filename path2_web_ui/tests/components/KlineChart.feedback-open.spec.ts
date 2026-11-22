@@ -351,7 +351,7 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
     await settle()
     const save = vi.spyOn(ann, 'saveFeedback')
     expect(enter().defaultPrevented).toBe(true)
-    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', note: 'why' })
+    expect(fb.panel).toMatchObject({ editingId: 'f-pc-1', lines: [{ text: 'why', nodes: [] }] })
     const n = fb.opens
     await settle()                                       // 面板挂上了(它在捕获阶段截 Enter)
     expect(w!.find('[data-testid="feedback-panel"]').exists()).toBe(true)
@@ -386,7 +386,7 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
     await settle()
     await btn().trigger('click')
     expect(fb.panel).toMatchObject({ start: DATES[8], end: DATES[8], target: 'point' })
-    fb.setNote('草稿')
+    fb.setLineText(0, '草稿')
     await settle()
     await btn().trigger('click')
     expect(fb.panel).toBeNull()
