@@ -1,7 +1,7 @@
 # 特征定义能改：新锁、页面编辑、变化里报出定义改动
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-11-22 parallel-tickets ticket-01 @ worktree impl/01-feature-definition-editable
 Blocked by: none
 
@@ -50,6 +50,122 @@ Blocked by: none
   - 验得了靠：本票「改一个已有特征的定义成多行，刷新后原样」那条 e2e（定义在页面上看得见、改得了）；04 的「被点名的特征」给出 note 里提到派发的各处。
   - 怎么判：照 MB-V1「怎么判」。谁验：派发写进定义后，new_step 每轮定格时由轮次会话数。
 - `MB-V3`：参与，变化求差是记「增删多不多」的来源；家在 02。
+
+## 完成记录
+
+- **合回**：`impl/01-feature-definition-editable` 用 `--no-ff` 合进 `annotation-path2`，合并提交 `ed474d8`。测过的代码版本是 `1acbf39`，之后只提交了证据文件（到 `f2ae67f`）。调度分支在测试期间前进过两次（票 08、票 13 合回），两次都先合进票分支（`6541c2f`、`ecbc589`）再重测；合回时调度分支没有再前进。
+- **做了什么**
+  - **解析函数**：新模块 `path2_web/annotation/feature_definition.py`。
+    - `parse_definition(text)` 把四段写法拆成释义、四个作用段里带编号的条目、条目下的口径、例图（算 / 不算），以及每一条下面的出处与「会话加」。
+    - 不是四段写法的旧定义只留原文，不拆、不报错。认不出的行进 `problems`，不抛异常。
+    - `diff_definitions(old, new)` 给两版求差。02 写入脚本核格式、04 的例图考题与四项核对，都用这两个函数。
+  - **变化求差**：`path2_web/annotation/changes.py` 的 `pattern_changes` 多报全部特征的定义改动，见下文「改了的共享机制」。摘要 `revision.py` 的「上一轮以来的变化」一节，对特征另写细节行：特征名、改前改后全文、哪一段第几条改前改后。
+  - **页面**：`path2_web_ui/src/components/DefinitionField.vue`，features 页和 selection 页共用。
+    - 写下的定义照原样多行显示，换行和行首缩进都保留，出处与「会话加」那几行也原样显示。
+    - 点 ✎ 打开一格，格里是现在的全文。离开就存；和原来一样的不存；Esc 放弃这次改动。
+    - 空着的特征照旧留一格写。
+  - **store**：`path2_web_ui/src/stores/annotation.ts` 只在末尾追加了 `editDefinition`，并在返回对象里加了它，已有段一个没动。原来的 `setDefinition` 原样留着，界面已经不调它；`tests/stores.annotation.spec.ts` 里「定义只在还空着时写得进去」仍钉着它的旧行为。它的去留由调度会话定。
+- **验收对照**
+  - **e2e：改一个已有特征的定义成多行，刷新后原样显示；旧提示不见、新提示在。**
+    - 由 `path2_web_ui/e2e/annotate-feature-definition.spec.ts` 验，用临时后端加临时标注目录。
+    - 它核这几处：新特征的定义格写之前就是新提示；页面所有悬停和占位文字里都没有 `fixed once written`；✎ 后 Enter 换行、不存；改成七行四段写法，离开就存；`innerText` 逐字相同；刷新后照样。
+    - 截图：`evidence/01/feature-definition-multiline.png`。
+  - **变化求差测试**（`tests/path2_web/test_annotation_changes.py`）：
+    - 释义改、条目加、条目删、单条原地改字、例图加，各报出对应的一项；这几个特征都没有框用到。
+    - 没改的特征不报。
+    - 不是四段写法的旧定义改了，报改前改后全文。
+    - 新建带定义的特征报从没有到有；特征改名不报。
+  - **解析函数单测**（`tests/path2_web/test_feature_definition.py`）覆盖这些写法：
+    - 四段写法：条目、口径、出处、会话加；
+    - 例图的几种写法与认不出的行；
+    - 段头与编号的变体；
+    - 条目写成几行的续行，以及小数开头的续行；
+    - 认不出的行；
+    - 现有 6 种旧写法与空定义。
+    - 两版求差的各种情形另有单测：只改出处不算改字；一条换段算旧段删、新段加；改条目第二行仍算单条改字；例图只改说明报 `source`；旧写法与四段写法互转只报全文。
+  - **摘要**：`test_annotation_revision.py::test_round_digest_reports_feature_definition_changes`。
+  - **现有标注的 golden 重放不变**：本票没动存储与重放；`test_annotation_store.py`（含 `annotation_store_v1` 逐条比对）在全量里通过。另用解析函数只读地过了一遍真标注里现有 6 个特征的定义，全部认成旧写法，没有问题行。
+  - **测试结果**（详见 `evidence/01/test-runs.md`）：
+    - pytest `tests/path2_web`：1216 过、2 跳过、1 失败。失败的仍是前几张票记过的 `test_serialize_tbseg_walked_from_container`，原因是本机缺 `datasets/pkls/ACUT.pkl`。
+    - vitest：139 个文件、1867 例全过。
+    - vue-tsc：0 个错误。
+  - **e2e 对基线**：多了一个失败，原因与本票无关，下面是对照。
+    - 基线（`f270da4`，全量 103 个）：54 过、40 不过、9 跳过。40 个不过的都在要扫描结果或真后端数据的文件里。
+    - 改后只重跑基线里有通过的 19 个文件，加新 spec。
+    - 合进票 08 之前那一轮，失败集合和基线一样。
+    - 合进票 13 之后那一轮（`ecbc589`），多了 `annotate-rally-random.spec.ts:199`。它在测试开头用 `execSync` 给仓库拍 `git status --ignored --untracked-files=all` 快照，报 `spawnSync /bin/sh ENOBUFS`。
+    - 原因是本 worktree 的 `.venv` 是跑基线之后才建好的。量到的输出：带 `.venv` 约 3.5 MB，去掉 `.venv` 那些行约 0.58 MB；`execSync` 默认缓冲 1 MB。前两轮跑时 `.venv` 还是空的。
+    - 最终代码上重跑 `annotate-boxes`、`annotate-feature-definition`：5 个全过。
+  - **「上线时同步改」分给本票的**都改了：旧 spec 1.12 两处、6.14 改动类别表「改特征的意思」一行与 G3；`manual.md:40`、`:287`；`references/checklist.md:26`。旧 spec 改后的新文字见下。
+  - **`docs/research`**：本票新增的行里有 2 处命中，都在 `evidence/01` 的两份审查报告里，是检查项的名字，不是引用。代码、测试、skill、说明书的改动行里没有。
+- **旧 spec `.scratch/annotation-path2/spec.md` 改后的新文字**（照抄，请过目）
+  - 1.12「仍有的硬约束」：「成员框不能越过样本日；露出后的盲看作答不能改；同一版没过、又没有新数据时不能再送检。」后面另起一条：「**特征定义随时能改，守一套锁**（2026-11-22 定，规则见 `.scratch/feedback-atom-concept/spec.md` 第 9 节）：头一句是释义，意思不改，意思变了另起一个特征；下面的条目按作用分段（都要有、有一种就算、辅证、反证），另列例图，条目可以加减；单条写下不改字，要改就删旧加新，编号不复用。页面不拦这几条：改了什么由「上一轮以来的变化」逐条报出，会话下一轮照规矩处理（改了释义问该另起一个特征还是就这样改；改了某条的字当删旧加新）。」
+  - 1.12「还没定、不挡反馈开工的」：「（第 11 节 U7、U8、U10）：定级按「处」数还是按样本个数；送检过的 pattern 拆出来、改出来的共用一本检查次数的账；反馈相关的新界面名。」U9 已解决，这一项拿掉了。
+  - 6.14 改动类别表「改特征的意思」一行：
+    - 能不能改：「释义的意思不改，意思变了另起一个特征；条目可以加减；单条写下不改字，要改就删旧加新、编号不复用。页面不拦」。
+    - 留痕：「定义格写之前、改之前都提示（下文 G3）；改了由第 2 步「上一轮以来的变化」逐条报出（释义、条目增删、单条原地改字、例图增减；不是四段写法的报改前改后）」。
+    - 会话随后做什么：「改了释义：问该另起一个特征、还是就这样改；另起的列出用旧词的框，请用户逐张决定换不换。改了某条的字：当删旧加新处理」。
+  - 6.14 G3：「特征定义的锁不灰掉、只提示：定义格**写之前**、改之前就提示「释义意思不改，意思变了另起一个特征；条目可以加减；单条不改字，要改就删旧加新」，改了由第 2 步报出」。
+- **动到你已有习惯的两处**
+  - 定义格里 Enter 原来是保存，现在是换行，离开格子才存。为的是能写多行。
+  - 把格子清空再离开，就拿掉这个特征的定义。原来空着离开什么都不做，spec 没写这一项。这样改是为了和 pattern 定义一致；拿掉也会被「上一轮以来的变化」报出。
+- **新上的界面固定文字（D5，待验证 · 你过目）**
+  - `definition` 标签和格子的悬停：`what it is; shared across charts. First line is the gloss: keep its meaning, or start a new feature. Items can be added or deleted; to reword one, delete it and add it with a new number. The session sees every change next round`
+  - 空格子的灰字占位：`gloss fixed · items add / delete · no reword`。审查后压短了，原稿是 `gloss keeps its meaning · items: add / delete, never reword`。
+  - ✎ 按钮：图标沿用改名按钮的 ✎。悬停 `edit the definition: keep the gloss meaning; add or delete items, never reword one`。
+- **D28 的细化**（`detail`，原值 →新值、理由）
+  - 原值：出处和「会话加」写在每条下面，例图写成「股票 日期～日期」一行一处。
+  - 新值，都写在模块说明里：
+    - 段头独占一行：`都要有`、`有一种就算`、`辅证`、`反证`、`例图（算）`、`例图（不算）`。冒号可省，全角半角都行。
+    - 释义是第一个段头之前的第一行，可带「释义：」前缀。
+    - 条目行写编号加 `.`、`．`、`、`、`)`、`）`；编号是这一段里的身份。
+    - 条目下可挂 `口径 n：`；`出处：`、`会话加：` 挂在它上面最近的一条。
+    - 一条的措辞可以写成几行：出处之前的那几行都算它的措辞。
+    - 例图除「股票 起～止」外，还认这几种：止只写月-日（同一年）；「起」或「～」后空着（只给起点）；只写一天；日期后面跟一段说明。
+    - 有段头或出处、会话加行的才按四段写法拆，否则当旧写法。
+  - 理由：
+    - spec 第 10 节派发的例图原文就有「IXHL 2025-07-24～08-06」「TNXP 2024-12-17 起」「IZM 2024-04-16」这几种写法；
+    - 第 12 节要引「派发第 1 种的口径 1」，所以要有口径；
+    - Enter 能换行以后，你写长了会折行，审查实测发现改第二行原来报不出单条改字，所以认续行；
+    - 小数开头的续行（如「6.4 倍」）不当编号；
+    - 例图按（算 / 不算、股票、起、止）认身份，只改说明报 `source`，不报一删一加。
+  - 合回后这份格式就是 02、04 在用的约定，再改走问题文件。
+- **改了的共享机制**
+  - `pattern_changes` 的返回、`GET /annotations/changes` 的 `changes` 多出 `kind: feature` 的几条，对全部特征都报，不按 pattern 收窄。这几条另带 `part`、`old`、`new`，排在 pattern 之后、样本之前。
+  - `revision.py` 里另一处用它的地方（`_MATCH_CHANGES` 那段）只取样本的几条，不受影响。
+  - 核对过用到它们的未开始票：02（用解析函数核格式）、04、19（摘要与变化求差）。没有条文因此变假，未改票。
+- **新起的名字**（照 `GLOSSARY-MAP.md`「命名规则」）
+  - change 取值：`definition`、`gloss`、`item_added`、`item_removed`、`item_reworded`、`source`、`example_added`、`example_removed`。
+  - 键：`part`、`old`、`new`；kind `feature`。
+  - problems 的原因：`stray`、`orphan`、`duplicate`、`example`。
+  - 测试编号 `definition-edit`。
+  - 界面上新出现的固定词是 `gloss`、`items`。审查建议问你「`gloss`（释义）要不要进词表」，没改词表。
+- **没在本票做、交给别处的**
+  - `path2/GLOSSARY.md:141` 定义词条归 02（随写入脚本）。在 02 合回之前，`manual.md:40` 的新说法和它引的 `:141` 原文对不上。
+  - 旧 spec 6.13「检查」「说明书」两条：按调度约定本票不碰 6.13，没补那一句。
+  - `checklist.md` 新加的那条没写「账本里已写明经同意写进定义的就不再问」：特征定义的两轮之间那一步归 02，现在还不存在，请 02 加这一步时补上。
+- **独立审查**（`evidence/01/review-standards.md`、`review-spec.md`）
+  - 按审查改了：
+    - 模块说明只写现有用途；
+    - 占位提示压短；
+    - 条目写成几行算续行；
+    - 例图按股票与起止认；
+    - G3 写明只提示、不灰掉；
+    - 去掉解析时没用的字段；
+    - 改了两个含糊的名字；
+    - 测试样例变量改成中性名。
+  - 收尾时自查又补了两处：
+    - 定义格的重渲染改成逐项比，空格里打着的字不再被同一特征的新对象清掉，补了一例；
+    - 小数开头的续行不当编号。
+  - 没改的坏味道及理由：
+    - 释义、条目、口径、例图各写一遍 `sources` / `session_added` / `line` 三个字段：它们是给 02、04 读的不可变记录，用继承凑带默认值的字段反而难读。
+    - `setDefinition` 与 `editDefinition` 重复：按调度约定只追加，见上。
+    - `Definition.item(role, number)` 现在只有测试在用：它是按「第 n 种」查一条的入口，是 02、04 的取法。
+- **验证契约**
+  - `MB-V1`：本票是家，不收口，状态保持未验证。e2e 交付了「定义在页面上看得见、改得了」；04 交「被点名的特征」；派发写进定义后，由 new_step 每轮定格时数。
+  - `MB-V3`：参与。变化求差是记「增删多不多」的来源；家在 02。
+- 未安排人审：定义格多行显示与新提示读起来顺不顺；原因：派发第一次写进定义时（票外第 1 件事）你要看全文并同意，那一步就是你审它的地方，之前没有要返工的步骤
+- **共享位置**：没写进 `annotations/`。临时端口改动已改回（`configs/path2_web.yaml` 去掉了 skip-worktree），8081、5181 上没有留下进程。e2e 的临时标注目录都在 `/tmp`，被中断那一轮留下的 3 个已删。
 
 ## Comments
 
