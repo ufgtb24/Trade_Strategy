@@ -37,6 +37,13 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
                                                        才过;句中写「会话读出」,--user 是用户在题里答了的,写「用户
                                                        定」)。F、I 要在标注里现在的定义里找得到(读标注只经
                                                        read_annotations)
+    reading (--where W | --row N) --fid F --line K --text T [--round R] [--new [--from ID...] [--head H]]
+                                                       记会话对反馈或样本 F 的 note 第 K 行取的读法 T(只有一行的写 1;
+                                                       句中写「读法（会话读出）」、那一行的指纹,不抄原话)。接在
+                                                       from 含 F 的那一行后面;--new 新起一行时 from 缺省是 F、开头词
+                                                       缺省 noted。F 要是这个 pattern 的反馈或样本、第 K 行要有字(读
+                                                       标注只经 read_annotations;给 --round 按这一轮定格时的标注,
+                                                       指纹取你读到的那一版字,不给按现在的)
 
 接着写已有的行时,where 重名(老账本里可能有)就用 --row 指明(条件的行号,从 1 起;可以和 --where 一起给)。--new
 新起的行 where 不能和已有的行重名(没点 node 的 none 除外)。
@@ -164,6 +171,13 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--use", required=True, choices=["block", "require"],
                    help="block:这一条成立就不买;require:这一条成立才买")
     p.add_argument("--user", action="store_true", help="对哪一条是用户在题里答的(缺省记成会话读出)")
+
+    p = sub.add_parser("reading", help="记会话对某条反馈 note 某一行取的读法")
+    row_args(p)
+    p.add_argument("--fid", required=True, help="反馈或样本编号(f-… / s-…)")
+    p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注取那一行(轮次里记账时给;两轮之间不给)")
+    p.add_argument("--line", type=int, required=True, help="note 的第几行(按换行数,从 1 起;只有一行的写 1)")
+    p.add_argument("--text", required=True, help="会话取的读法(会话自己的话)")
     return ap
 
 
@@ -186,6 +200,23 @@ def _features(cfg) -> list:
     from path2_web.annotation.store import read_annotations
     from path2_web.config import load_config
     return read_annotations(cfg if cfg is not None else load_config())["state"]["features"]
+
+
+def _records(cfg, pattern: str, round_file: str | None) -> dict:
+    """标注里这个 pattern 的样本与反馈 {编号: 记录}(只经 read_annotations 读;cfg 缺省读网页那份配置)。给了 round
+    文件就按它定格时的标注(快照里的 seen),否则按现在的。"""
+    from path2_web.annotation.revision import _pattern_objects
+    from path2_web.annotation.store import read_annotations
+    from path2_web.config import load_config
+    seen = None
+    if round_file:
+        rnd = json.loads(Path(round_file).read_text(encoding="utf-8"))
+        if rnd.get("pattern") != pattern:
+            raise ValueError(f"round 文件 {round_file} 是 pattern {rnd.get('pattern')!r} 的,不是 {pattern!r}")
+        seen = rnd["snapshot"]["seen"]
+    samples, feedback = _pattern_objects(read_annotations(cfg if cfg is not None else load_config(), as_of=seen)["state"],
+                                         pattern)
+    return {**samples, **feedback}
 
 
 def run(a, cfg: dict | None = None) -> str:
@@ -234,11 +265,14 @@ def run(a, cfg: dict | None = None) -> str:
         return L.record_cite(path, a.feature, a.item, a.use, features=_features(cfg),
                              by="user" if a.user else "session", where=a.where, row=a.row, new=a.new,
                              from_ids=a.from_ids, head=a.head, **d, **kw)
+    if a.cmd == "reading":
+        return L.record_reading(path, a.fid, a.line, a.text, records=_records(cfg, a.pattern, a.round), where=a.where,
+                                row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
     raise ValueError(f"认不出的子命令 {a.cmd}")
 
 
 def main(argv=None, cfg: dict | None = None) -> int:
-    """命令行入口;cfg 只给 cite 读标注用,缺省读网页那份配置(测试传临时标注目录的配置)。"""
+    """命令行入口;cfg 只给 cite、reading 读标注用,缺省读网页那份配置(测试传临时标注目录的配置)。"""
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
         sys.path.insert(0, str(root))

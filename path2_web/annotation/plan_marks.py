@@ -39,8 +39,19 @@ answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的�
   反馈编号);
 - 抽看(看你没标过的股票)答「不是」的买点:`pool:<股票>/<YYYY-MM-DD>`;
 - 出局清单里要问的那一处:`out:<出局清单里的名字>`;
-- 提到特征名、却没引它任何一条的条件(摘要「提到特征名、没引它任何一条的条件」那一节):`cite:<where>/<特征编号>`。
+- 提到特征名、却没引它任何一条的条件(摘要「提到特征名、没引它任何一条的条件」那一节):`cite:<where>/<特征编号>`;
+- 记录 note 的第 K 行(旧反馈的 note 有几行时,每一行另要一个去处;行号见下「note 的行」):`line:<记录编号>/<K>`,
+  记录编号是反馈 f-… 或样本 s-…(眼下只要求旧反馈的行有去处;样本的行写了也要对得上真实的行)。
 出局清单里的名字是会话起的短名(通常就是 where 名,如 plateau.new_hold;detector 的截断写 node 名加短名)。
+
+note 的行(note_lines、old_note_lines、line_problem、line_mark、line_token;处理清单的 line: 编号、账本里记的读法、
+摘要里的行号共用)
+--------------------------------------------------------------------------------------------------------
+note 按换行拆开,第 K 行就是第 K 段(从 1 起;只有空白的行也占一个号,但不算一行话、不要求去处)。不认用户自己写
+的「1.」「2.」:有的 note 没写编号。行号与标准化后一行一行的写法(lines)的下标一致:旧 note 只在已有的换行处拆。
+要逐行给去处的只有旧写法(不带 lines)里有字的行不止一行的 note(old_note_lines);一行一行写的新写法、单行 note 这里不核。
+line_mark 是一行字的短指纹(去掉首尾空白后的 sha1 前 6 位):账本里的读法连同它记下,那一行的字后来改了,摘要据此
+看得出这条读法指的已不是原来那句。
 
 结构化结果(parse_plan / read_plan 返回 PlanMarks)
 ------------------------------------------------
@@ -62,10 +73,11 @@ answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的�
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
+from typing import Mapping, Optional
 
 SECTIONS = {1: "一、我这一版直接改", 2: "二、要你定", 3: "三、这一轮不改"}
 VERDICTS = {"还算": "upheld", "不算": "cleared", "upheld": "upheld", "cleared": "cleared"}
@@ -75,9 +87,10 @@ _HEADING = re.compile(r"^#{1,6}\s")
 _NUM = re.compile(r"^(\d+)\s*:\s*(.*)$")
 _ID = re.compile(r"^[fsw]-[^\s,，、:：/]+-\d+$")
 _FID = re.compile(r"^f-[^\s,，、:：/]+-\d+$")
+_RID = re.compile(r"^[fs]-[^\s,，、:：/]+-\d+$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<issue 名>、pool:<股票>/<日期>、"
-                "out:<出局清单里的名字>、cite:<where>/<特征编号>")
+                "out:<出局清单里的名字>、cite:<where>/<特征编号>、line:<记录编号>/<行号>")
 
 
 class PlanMarkError(ValueError):
@@ -183,7 +196,48 @@ def token_problem(token: str) -> Optional[str]:
             where, slash, fid = rest.partition("/")
             if where and slash and _ID.match(fid) and fid.startswith("w-"):
                 return None
+        if kind == "line" and line_address(token) is not None:
+            return None
     return f"认不出的编号 {token!r}(可写:{_TOKEN_FORMS})"
+
+
+def line_token(rid: str, k) -> str:
+    """记录 rid 的 note 第 k 行在处理清单里的编号:`line:<记录编号>/<k>`。"""
+    return f"line:{rid}/{k}"
+
+
+def line_address(token: str) -> Optional[tuple[str, int]]:
+    """`line:<记录编号>/<K>` → (记录编号, K);不是这种写法(记录编号是 f-… 或 s-…,K 要是正整数)返回 None。"""
+    kind, sep, rest = token.partition(":")
+    rid, slash, k = rest.partition("/")
+    if kind == "line" and sep and slash and _RID.match(rid) and k.isdigit() and int(k) > 0:
+        return rid, int(k)
+    return None
+
+
+def note_lines(note: Optional[str]) -> list[tuple[int, str]]:
+    """note 里有字的各行:[(行号, 这一行的字)],行号从 1 起、按换行数(只有空白的行占号、不列出);见模块说明
+    「note 的行」。没写 note 为 []。"""
+    return [(k, line) for k, line in enumerate((note or "").split("\n"), 1) if line.strip()]
+
+
+def old_note_lines(record: Mapping) -> list[tuple[int, str]]:
+    """要逐行给去处的行:旧写法(不带 lines)的 note 里有字的行不止一行时就是它们(同 note_lines),否则为 []。"""
+    rows = note_lines(record.get("note"))
+    return rows if "lines" not in record and len(rows) > 1 else []
+
+
+def line_problem(rid: str, note: Optional[str], k: int) -> Optional[str]:
+    """记录 rid 的 note 有没有有字的第 k 行:有返回 None,没有返回一句说明(列出有字的是哪几行)。"""
+    have = [x for x, _ in note_lines(note)]
+    if k in have:
+        return None
+    return f"{rid} 的 note 没有第 {k} 行(有字的行是第 {'、'.join(map(str, have)) or '没有'} 行;按换行数,只有一行的是 1)"
+
+
+def line_mark(text: str) -> str:
+    """一行字的短指纹:去掉首尾空白后的 sha1 前 6 位(见模块说明「note 的行」)。"""
+    return hashlib.sha1(text.strip().encode("utf-8")).hexdigest()[:6]
 
 
 def _real_day(s: str) -> bool:

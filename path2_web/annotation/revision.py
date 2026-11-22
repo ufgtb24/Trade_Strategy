@@ -120,9 +120,9 @@ from urllib.parse import quote, urlencode
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import match
+from path2_web.annotation import match, plan_marks
 from path2_web.annotation.changes import pattern_changes
-from path2_web.annotation.ledger import IN_APP_HEADS
+from path2_web.annotation.ledger import IN_APP_HEADS, readings
 from path2_web.annotation.store import read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
@@ -1309,10 +1309,11 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
         lines.append(f"### `{name}`（{len(ids)} 处{counts}）")
         nodes = first.get("nodes") or []
         lines.append("- 落在：" + ("、".join(nodes) if nodes else "没点 node"))
-        lines += ["- note：", *_quoted(first.get("note"), "  ")]
+        lines += _note_block(first)
         mine = _conds_from(conds, ids)
         lines.append("- 账本：" + ("；".join(f"`{c['where']}`（{c['state'] or '没写'}）" for c in mine)
                                    if mine else "还没有条件"))
+        lines += _stale_readings(mine, picked, ids)
         lines.append("- 各处：")
         for fid in ids:
             fb = picked[fid]
@@ -1338,9 +1339,37 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
     return lines
 
 
+def _note_block(fb: Mapping) -> list[str]:
+    """issue 一节里一组的 note:要逐行给去处的(plan_marks.old_note_lines:旧反馈的多行 note)逐行标出行号,处理清单
+    给每一行一个去处;其余逐行引用原文。原文都不改字。"""
+    rows = plan_marks.old_note_lines(fb)
+    if not rows:
+        return ["- note：", *_quoted(fb.get("note"), "  ")]
+    return [f"- note（{len(rows)} 行，每一行在处理清单里都要有去处，写 `{plan_marks.line_token(fb['id'], '<行号>')}`）：",
+            *[f"  - 第 {k} 行 > {text}" for k, text in rows]]
+
+
+def _stale_readings(conds: list, picked: Mapping, ids: list) -> list[str]:
+    """这一组记录(反馈或样本,ids;picked 是它们的 {编号: 记录})上账本条件行 conds 记的读法(ledger.readings)里,
+    所指的那一行记下之后改了字(指纹对不上)或已经没有字的,逐条点出:那条读法已经不指原来那句,不再照着读。没有这样
+    的读法时为空。"""
+    out = []
+    for row in conds:
+        for r in readings(row.get("state")):
+            if r.fid not in ids:
+                continue
+            now = dict(plan_marks.note_lines((picked.get(r.fid) or {}).get("note"))).get(r.line)
+            if now is not None and plan_marks.line_mark(now) == r.mark:
+                continue
+            what = "现在没有字了" if now is None else f"现在是「{_short(now.strip())}」"
+            out.append(f"  - `{row['where']}` 那一行 {r.date} 记的 {r.fid} 第 {r.line} 行读法：这一行{what}")
+    return ["- 读法过时（记下之后那一行的字改过，不再照着读；照现在的字重读，要记就重记一条）：", *out] if out else []
+
+
 def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mapping, buys: Mapping,
-                    has_app: bool) -> list[str]:
-    """「样本」一节:这个 pattern 的全部样本,和 app 相反的排前;每张带 note、结论和它收的成员框。"""
+                    has_app: bool, conds: list = ()) -> list[str]:
+    """「样本」一节:这个 pattern 的全部样本,和 app 相反的排前;每张带 note、结论和它收的成员框,以及账本条件行 conds
+    里挂在这张样本上、所指的那一行记下之后改了字的读法(读法过时,同 issue 一节)。"""
     lines = ["## 样本", ""]
     if not samples:
         return lines + ["这个 pattern 还没有样本。", ""]
@@ -1358,6 +1387,7 @@ def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mappin
                      f"{_JUDGMENT[s['judgment']]}{match_text}（{sid}）")
         if (s.get("note") or "").strip():
             lines.append(f"  - note：{_one_line(s['note'])}")
+        lines += ["  " + x for x in _stale_readings(_conds_from(list(conds), [sid]), samples, [sid])]
         if not s["members"]:
             lines.append("  - （没收框）")
         for bid in s["members"]:
@@ -1434,13 +1464,15 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     - 升级:最近两份改版报告都没走到改好了的 issue,逐个列出没改好的处和原因,用户答过升级题而这次不升级的另列
       (round_checks.escalations,口径见它的模块说明;豁免句读 mapping 现在的会话段);
     - issue:来源是 picked 的反馈按 issue 分组(带同一个 issue 值的为一组,不带的各自一组、用反馈编号当名字)。
-      每组:nodes、note 全文、账本里 from 含它任一处编号的条件;各处:链接、target、状态、会话标签、按天拆开的
+      每组:nodes、note 全文(旧反馈的 note 有几行时逐行标出行号,处理清单按行给去处)、账本里 from 含它任一处编号的
+      条件,以及其中所指的那一行记下之后改了字的读法(读法过时);各处:链接、target、状态、会话标签、按天拆开的
       买点日(判法 feedback_check 的五组:范围里在买、说过还算、同一次形状上还没评、说过不算、同一次形状上是
       用户正样本日的)、范围里用户自己的正样本、编号、相对上一轮是新标的还是内容(note、点出的 node、issue)改过。
       有处还在买的组在前,有还没评或 lost 的其次。末尾「还没评的日子」(逐天材料,两格待填;正样本日照列、不出题)
       与「还算与正样本冲突的日子」,和改版报告同一种写法;
     - 样本:这个 pattern 的全部样本,和 app 相反的(正样本没买到、负样本买了)排前;每张:结论(一致 / 相反 /
-      没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note);
+      没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note),账本里挂在它上面的
+      读法所指的那一行改了字的标「读法过时」;
     - 没比的:读不到行情的股票。
     反馈记录里若带着 answer、dag(见 store 模块说明「反馈」),这里不输出:它们不表示任何意思,不拿来分类。
 
@@ -1517,4 +1549,5 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
                      + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)
                      + _digest_issues(link, picked, f_prev, samples, buys, has_app, m,
                                       match.pattern_cuts(state, pattern))
-                     + _digest_samples(link, samples, boxes, features, buys, has_app) + tail)
+                     + _digest_samples(link, samples, boxes, features, buys, has_app,
+                                       ((m or {}).get("session") or {}).get("conditions") or []) + tail)
