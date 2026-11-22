@@ -15,8 +15,9 @@ test_annotation_revision 的假 app 与临时标注,不读真实标注、不读�
 - 定格命令:存原样、写快照、核对;还没有 app 只定格;核对不过用原样恢复;从 round 文件补写快照;
 - 抽看回答只改那一个买点;命令行外壳拒写时以 1 退出、打印原因;
 - 改版报告把 from_choice、by_session 的行算作在 app 里的条件,noted 不算;
-- 会话取的读法(票 05):记在 from 含那条反馈的行上、只记行号和那一行的指纹(不抄原话),认得回来,和引特征条目同在
-  一行时两样都认得出;那一行不存在、反馈不在这个 pattern 里、接的行 from 不含它、自由文字里手拼,都拒写。
+- 会话取的读法(票 05):记在 from 含那条反馈(或样本)的行上、只记行号和那一行的指纹(不抄原话),认得回来,和引特征
+  条目同在一行时两样都认得出;那一行不存在、记录不在这个 pattern 里、接的行 from 不含它、自由文字里手拼,都拒写;
+  命令行给 --round 时按定格时的标注取那一行。
 """
 from __future__ import annotations
 
@@ -1282,14 +1283,15 @@ def test_ledger_cli_cite_reads_features_from_annotations(mp, tmp_path, capsys):
 JZ = ("1. old_plat 是一个持续下降的趋势，没有经历底部平稳，机构吸筹不足。\n"
       "2. 2023-01-05→2023-01-13 阶跃上涨耗时较久，且经历持续放量\n"
       "3. 2023-01-13 后持续阴跌")
-FEEDBACK = {"f-pc-2": {"id": "f-pc-2", "pattern": "p", "note": JZ}, "f-pc-4": {"id": "f-pc-4", "pattern": "p", "note": "不该买"}}
+FEEDBACK = {"f-pc-2": {"id": "f-pc-2", "pattern": "p", "note": JZ}, "f-pc-4": {"id": "f-pc-4", "pattern": "p", "note": "不该买"},
+            "s-pc-2": {"id": "s-pc-2", "pattern": "p", "note": "放量突破\n站稳三天"}}
 
 
 def test_reading_written_and_read_back(mp):
     """记读法一过:接在 from 含这条反馈的那一行后面,只动那一行,认得回来;同一行有引特征条目时两样都认得出、固定句照旧;
     一句不译成条件的半句(「机构吸筹不足」是理由)落在新起的 noted 行上;重记同一条不写文件。原话不抄进账本。"""
     L.record_cite(mp, "派发", ["有一种就算 2"], "block", features=FEATURES, where="bo.today", date="2026-11-22")
-    out = L.record_reading(mp, "f-pc-2", 3, "「持续阴跌」照派发第 2 种读，截到当天", feedback=FEEDBACK, where="bo.today",
+    out = L.record_reading(mp, "f-pc-2", 3, "「持续阴跌」照派发第 2 种读，截到当天", records=FEEDBACK, where="bo.today",
                            date="2026-11-22")
     assert "接着写了条件 第 3 行" in out
     state = _session(mp)["conditions"][2]["state"]
@@ -1300,26 +1302,29 @@ def test_reading_written_and_read_back(mp):
         ("2026-11-22", "f-pc-2", 3, mark, "「持续阴跌」照派发第 2 种读，截到当天")]
     assert [c.part for c in L.cites(state)] == ["有一种就算 2"]
     assert [d.kind for d in L.decisions(state)] == ["said"]
-    L.record_reading(mp, "f-pc-2", 1, "「机构吸筹不足」是理由，不译成条件", feedback=FEEDBACK, where="none", new=True,
+    L.record_reading(mp, "f-pc-2", 1, "「机构吸筹不足」是理由，不译成条件", records=FEEDBACK, where="none", new=True,
                      date="2026-11-22")
     row = _session(mp)["conditions"][-1]
     assert row["where"] == "none" and row["from"] == ["f-pc-2"] and row["state"].startswith("noted 2026-11-22 读法（会话读出）：f-pc-2/1 #")
     assert L.readings(row["state"])[0].text == "「机构吸筹不足」是理由，不译成条件"
     text = _read(mp)
-    assert L.record_reading(mp, "f-pc-2", 3, "「持续阴跌」照派发第 2 种读，截到当天", feedback=FEEDBACK,
+    assert L.record_reading(mp, "f-pc-2", 3, "「持续阴跌」照派发第 2 种读，截到当天", records=FEEDBACK,
                             where="bo.today") == "这一行已经记了这条读法,没写"
     assert _read(mp) == text
+    L.record_reading(mp, "s-pc-2", 2, "「站稳」按收盘读", records=FEEDBACK, where="bo.calm", date="2026-11-22")
+    r = L.readings(_session(mp)["conditions"][1]["state"])[0]
+    assert (r.fid, r.line) == ("s-pc-2", 2)                         # 样本的 note 也能记
 
 
 @pytest.mark.parametrize("call, pattern", [
-    (lambda p: L.record_reading(p, "f-pc-2", 4, "按字面读", feedback=FEEDBACK, where="bo.today"),
+    (lambda p: L.record_reading(p, "f-pc-2", 4, "按字面读", records=FEEDBACK, where="bo.today"),
      "f-pc-2 的 note 没有第 4 行(有字的行是第 1、2、3 行"),
-    (lambda p: L.record_reading(p, "f-pc-9", 1, "按字面读", feedback=FEEDBACK, where="bo.today"), "没有反馈 f-pc-9"),
-    (lambda p: L.record_reading(p, "f-pc-2", 1, "按字面读", feedback=FEEDBACK, where="bo.calm"),
+    (lambda p: L.record_reading(p, "f-pc-9", 1, "按字面读", records=FEEDBACK, where="bo.today"), "标注里没有 f-pc-9"),
+    (lambda p: L.record_reading(p, "f-pc-2", 1, "按字面读", records=FEEDBACK, where="bo.calm"),
      "读法要记在 from 含 f-pc-2 的行上"),
-    (lambda p: L.record_reading(p, "f-pc-2", 1, "按字面读", feedback=FEEDBACK, where="none", new=True,
+    (lambda p: L.record_reading(p, "f-pc-2", 1, "按字面读", records=FEEDBACK, where="none", new=True,
                                 from_ids=["f-pc-4"]), "--from 要含 f-pc-2"),
-    (lambda p: L.record_reading(p, "f-pc-2", 0, "按字面读", feedback=FEEDBACK, where="bo.today"), "--line 是 note 的行号"),
+    (lambda p: L.record_reading(p, "f-pc-2", 0, "按字面读", records=FEEDBACK, where="bo.today"), "--line 是 note 的行号"),
     (lambda p: L.append_condition(p, "读法（会话读出）：f-pc-2/1 #abcdef 读作：随便", where="bo.today"),
      "这一句改用 reading"),
 ])
@@ -1346,3 +1351,25 @@ def test_ledger_cli_reading_reads_feedback_from_annotations(mp, tmp_path, capsys
     assert _read(mp) == BASE
     assert cli.main(args + ["2"], cfg=cfg) == 0
     assert L.readings(_session(mp)["conditions"][2]["state"])[0].line == 2
+
+
+def test_ledger_cli_reading_with_round_uses_the_frozen_note(mp, tmp_path, capsys):
+    """轮次里记账给 --round:按定格时的标注取那一行,指纹是会话读到的那一版字;定格之后用户改了那一行,指纹照旧是改之前的。"""
+    from path2_web.annotation import store
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    fb = _fb("f-pc-2", "AAA", D[20], note=JZ, reference=_ref(D[20]))
+    store.append_batch(cfg, [fb])
+    rnd = tmp_path / "2026-11-22-1.json"
+    rnd.write_text('{"pattern": "p", "snapshot": {"seen": {"pc": 1}}}', encoding="utf-8")
+    fb2 = _fb("f-pc-2", "AAA", D[20], note=JZ.replace("持续阴跌", "缓慢阴跌"), reference=_ref(D[20]))
+    fb2["base"] = store.read_annotations(cfg)["revs"]["feedback"]["f-pc-2"]      # 定格之后用户改了第 3 行
+    store.append_batch(cfg, [fb2])
+    cli = _script("ledger")
+    args = ["p", "--mapping", str(mp), "--date", "2026-11-22", "reading", "--where", "bo.today", "--fid", "f-pc-2",
+            "--line", "3", "--text", "按字面读"]
+    assert cli.main(args + ["--round", str(rnd)], cfg=cfg) == 0
+    got = L.readings(_session(mp)["conditions"][2]["state"])[0]
+    assert got.mark == plan_marks.line_mark("3. 2023-01-13 后持续阴跌")
+    assert got.mark != plan_marks.line_mark("3. 2023-01-13 后缓慢阴跌")

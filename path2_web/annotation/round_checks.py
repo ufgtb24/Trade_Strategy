@@ -72,7 +72,8 @@
 每个都要被某一条的 @covers 覆盖。旧反馈(不带 lines)的 note 有几行时,另外每一行都要被某一条以 `line:<反馈编号>/<行号>`
 覆盖(行号照 plan_marks「note 的行」;同一个 issue、同一段 note 的几处共用一句话,写其中任一处的编号都算;几行可以落在
 不同的条、不同的段):用户原话的每一句都要有去处,只覆盖整条反馈会让其中一句不见了也照样放行。只有一行的,照旧由反馈
-编号本身覆盖。清单里写的 line: 对不上这一轮的反馈或它 note 里有字的行,也记为问题。一句里的半句有没有去处、「被别的
+编号本身覆盖;一行一行写的新写法(带 lines)这里不核。清单里写的 line: 对不上这一轮的反馈、样本或它 note 里有字的行,
+也记为问题。一句里的半句有没有去处、「被别的
 条件挡掉了」算不算去处,这里查不出,由会话照 skill 的四条要求在那一条的正文里交代。其中遗留题、升级、要问的出局项、同一次形状上有还没评日子的反馈(挂着 redefined
 的除外:用户已经说过它不再作数),要有一条在第二段;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的
 每一条都要有回答标记(@answer / @days / @redefined),或 @defer 写明延到下一轮——出题前的模式(before_answers=True,
@@ -747,43 +748,38 @@ def _pool_no(round_path, rnd: Mapping) -> list[tuple[str, str]]:
 
 
 def _note_line_needs(picked: Mapping) -> list[tuple[tuple, str]]:
-    """旧反馈(不带 lines)的 note 有几行时,每一行要的去处:[(认得的 line: 编号, 来历)]。同一个 issue、同一段 note
-    的几处共用一句话,写其中任一处的编号都算(编号按组里第一处排前);只有一行的不在这里(由反馈编号本身覆盖)。
-    行号见 plan_marks「note 的行」。一行一行写的新写法(带 lines)按行首核,不归这里。"""
+    """旧反馈的 note 有几行时,每一行要的去处:[(认得的 line: 编号, 来历)]。同一个 issue、同一段 note 的几处共用一句
+    话,写其中任一处的编号都算(编号按组里第一处排前)。哪些行要给去处、行号怎么数,照 plan_marks.old_note_lines:
+    只有一行的 note 由反馈编号本身覆盖,一行一行写的新写法(带 lines)这里不核。"""
     groups: dict = {}
     for fid, fb in sorted(picked.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[1]["end"], x[0])):
-        if "lines" not in fb:
-            groups.setdefault((_issue_of(fb), fb.get("note") or ""), []).append(fid)
+        rows = plan_marks.old_note_lines(fb)
+        if rows:
+            groups.setdefault((_issue_of(fb), fb["note"]), (rows, []))[1].append(fid)
     needs = []
-    for (_, note), ids in groups.items():
-        rows = plan_marks.note_lines(note)
-        if len(rows) < 2:
-            continue
+    for rows, ids in groups.values():
         for k, text in rows:
             why = f"反馈 {ids[0]}({_place(picked[ids[0]])})note 第 {k} 行「{revision._short(text.strip())}」"
             if len(ids) > 1:
                 why += f"(同一段 note 还有 {'、'.join(ids[1:])},写其中任一处的编号也算)"
-            needs.append((tuple(f"line:{fid}/{k}" for fid in ids), why))
+            needs.append((tuple(plan_marks.line_token(fid, k) for fid in ids), why))
     return needs
 
 
-def _bad_line_tokens(marks: plan_marks.PlanMarks, picked: Mapping) -> list[str]:
-    """清单里写的 line:<反馈编号>/<K> 对不上这一轮标注里的反馈或它 note 的行的,每处一句。"""
+def _bad_line_tokens(marks: plan_marks.PlanMarks, records: Mapping) -> list[str]:
+    """清单里写的 line:<记录编号>/<K> 对不上这一轮标注里的记录(用户挑的反馈、样本)或它 note 里有字的行的,每处一句。"""
     bad = []
     for n, it in sorted(marks.items.items()):
         for t in it.tokens:
             addr = plan_marks.line_address(t)
             if addr is None:
                 continue
-            fid, k = addr
-            fb = picked.get(fid)
-            if fb is None:
-                bad.append(f"清单第 {n} 条的 {t} 对不上:这一轮标注里这个 pattern 没有反馈 {fid}")
-                continue
-            have = [x for x, _ in plan_marks.note_lines(fb.get("note"))]
-            if k not in have:
-                shown = "、".join(map(str, have)) or "没有"
-                bad.append(f"清单第 {n} 条的 {t} 对不上:{fid} 的 note 没有第 {k} 行(有字的行是第 {shown} 行)")
+            rid, k = addr
+            rec = records.get(rid)
+            why = (f"这一轮标注里这个 pattern 没有 {rid}(用户挑的反馈或样本)" if rec is None
+                   else plan_marks.line_problem(rid, rec.get("note"), k))
+            if why is not None:
+                bad.append(f"清单第 {n} 条的 {t} 对不上:{why}")
     return bad
 
 
@@ -854,7 +850,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         expected[f"pool:{sym}/{day}"] = f"抽看时用户答「不是」的 {sym} {day}"
     for h in unlinked_mentions(state["features"], _mapping_at_freeze(before, m, at_freeze)):
         expected.setdefault(h.token, f"提到特征「{h.name}」（{h.fid}）、没引它任何一条的 {h.where}")
-    lines = _note_line_needs(picked)
+    line_needs = _note_line_needs(picked)
 
     marks = _plan(round_path, out)
     if marks is None:
@@ -867,10 +863,10 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     for t, why in expected.items():
         if not marks.covering(t):
             out.problems.append(f"{why}:没有去处——清单里没有哪一条的 @covers 写了 {t}")
-    for tokens, why in lines:
+    for tokens, why in line_needs:
         if not any(marks.covering(t) for t in tokens):
             out.problems.append(f"{why}:没有去处——清单里没有哪一条的 @covers 写了 {tokens[0]}")
-    out.problems += _bad_line_tokens(marks, picked)
+    out.problems += _bad_line_tokens(marks, {**samples, **picked})
     for t, why in second.items():
         cov = marks.covering(t)
         if not cov or any(it.section == 2 for it in cov):
@@ -887,7 +883,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         if not 1 <= k <= len(qs):
             out.problems.append(f"撤掉的遗留题第 {k} 条(.plan.md 第 {w.line} 行)不存在:上一份报告只有 {len(qs)} 条")
     out.info.append(f"该有去处的 {len(expected)} 项,其中要在第二段的 {len(second)} 项"
-                    + (f";另有多行 note 的 {len(lines)} 行,每行要有去处" if lines else "") + f";清单 {len(marks.items)} 条")
+                    + (f";另有多行 note 的 {len(line_needs)} 行,每行要有去处" if line_needs else "")
+                    + f";清单 {len(marks.items)} 条")
     if before_answers:
         out.info.append("出题前的检查:没查第二段每条有没有回答;题答完后不带 --before-answers 再跑一次完整检查")
     return out, marks

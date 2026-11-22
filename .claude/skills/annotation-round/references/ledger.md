@@ -70,13 +70,14 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> cite --where
 用户原话的一句有几种读法时，你取最贴字面的那种，记在那一句旁边（[reading-feedback.md](reading-feedback.md) 第 4 节）；只当理由、不译成条件的半句同样记一笔（第 1 节）：
 
 ```bash
-uv run python .claude/skills/annotation-round/scripts/ledger.py <P> reading --where <W> --fid <反馈编号> --line <行号> \
-    --text "<你取的读法>"
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> reading --where <W> --fid <反馈或样本编号> --line <行号> \
+    --text "<你取的读法>" --round <R>
 ```
 
-- `--line` 是 note 的第几行，照摘要里标的行号；只有一行的写 1。
-- 接在 `from` 含这条反馈的那一行后面（摘要按 `from` 把它带到这条反馈下面）；读的是哪条条件那一句，就记在那条条件的行上。没有这样的行（如「机构吸筹不足」只是理由）加 `--new --where none`，新起一行 `noted`。
-- 它写成一句「读法（会话读出）：<反馈编号>/<行号> #<指纹> 读作：<读法>」，开头词不动。原话留在标注里，句中只记行号和那一行字的指纹。这一句只能由 `reading` 写。
+- `--line` 是 note 的第几行：按换行数，从 1 起，只有一行的写 1；旧反馈的多行 note 照摘要里标的行号。
+- `--round <R>`：这一轮里记账时给，按定格时的标注取那一行，指纹对的是你读到的那一版字；两轮之间记的不给，按现在的。
+- 接在 `from` 含这条反馈（或样本）的那一行后面（摘要按 `from` 把它带到这条反馈下面）；读的是哪条条件那一句，就记在那条条件的行上。没有这样的行（如「机构吸筹不足」只是理由）加 `--new --where none`，新起一行 `noted`。
+- 它写成一句「读法（会话读出）：<记录编号>/<行号> #<指纹> 读作：<读法>」，开头词不动。原话留在标注里，句中只记行号和那一行字的指纹。这一句只能由 `reading` 写。
 - 下一轮照记下的读法读。用户后来改了那一行的字，摘要在那个 issue 下标「读法过时」：照现在的字重读，要记就重记一条。
 
 ## 每种回答怎么记

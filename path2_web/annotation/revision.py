@@ -1340,20 +1340,20 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
 
 
 def _note_block(fb: Mapping) -> list[str]:
-    """issue 一节里一组的 note:旧反馈(不带 lines)的 note 有几行时逐行标出行号(行号照 plan_marks「note 的行」;
-    处理清单要给每一行一个去处,写 line:<编号>/<行号>),否则逐行引用原文。原文都不改字。"""
-    rows = plan_marks.note_lines(fb.get("note"))
-    if "lines" in fb or len(rows) < 2:
+    """issue 一节里一组的 note:要逐行给去处的(plan_marks.old_note_lines:旧反馈的多行 note)逐行标出行号,处理清单
+    给每一行一个去处;其余逐行引用原文。原文都不改字。"""
+    rows = plan_marks.old_note_lines(fb)
+    if not rows:
         return ["- note：", *_quoted(fb.get("note"), "  ")]
-    return [f"- note（{len(rows)} 行，每一行在处理清单里都要有去处，写 `line:{fb['id']}/<行号>`）：",
+    return [f"- note（{len(rows)} 行，每一行在处理清单里都要有去处，写 `{plan_marks.line_token(fb['id'], '<行号>')}`）：",
             *[f"  - 第 {k} 行 > {text}" for k, text in rows]]
 
 
-def _stale_readings(rows: list, picked: Mapping, ids: list) -> list[str]:
-    """这一组反馈上账本记的读法(ledger.readings)里,所指的那一行记下之后改了字(指纹对不上)或已经没有字的,逐条
-    点出:那条读法已经不指原来那句,不再照着读。没有这样的读法时为空。"""
+def _stale_readings(conds: list, picked: Mapping, ids: list) -> list[str]:
+    """这一组反馈上账本条件行 conds 记的读法(ledger.readings)里,所指的那一行记下之后改了字(指纹对不上)或已经
+    没有字的,逐条点出:那条读法已经不指原来那句,不再照着读。没有这样的读法时为空。"""
     out = []
-    for row in rows:
+    for row in conds:
         for r in readings(row.get("state")):
             if r.fid not in ids:
                 continue

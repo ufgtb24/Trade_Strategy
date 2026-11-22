@@ -624,15 +624,18 @@ JZ_NOTE = ("1. old_plat 是一个持续下降的趋势，没有经历底部平�
 
 @pytest.fixture
 def jz(env):
-    """一轮:三行 note 的旧反馈 f-pc-1(JZ 那种),单行 note 的 f-pc-2;都在买。"""
-    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], note=JZ_NOTE), _fb("f-pc-2", "AAA", D[30], note="阶跃后回撤太多"))
+    """一轮:三行 note 的旧反馈 f-pc-1(JZ 那种),单行 note 的 f-pc-2,都在买;app 买到了的正样本 s-pc-3(一致,不用
+    去处;note 一行)。"""
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], note=JZ_NOTE), _fb("f-pc-2", "AAA", D[30], note="阶跃后回撤太多"),
+          {**_sample("s-pc-3", "AAA", D[30]), "value": {**_sample("s-pc-3", "AAA", D[30])["value"], "note": "放量"}})
     env.write_mapping()
     env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]]})}
     return SimpleNamespace(R=_round(env, "2026-11-22-1.json"), env=env)
 
 
 def test_plan_three_line_note_missing_one_line(jz):
-    """第 13 节「会话读原话」第 1 行(JZ 第 1 句没有去处):三行只覆盖了两行不过,指出缺的是第 1 行、写出那一行的字。"""
+    """第 13 节「会话读原话」第 1 行里脚本判得了的那一半:一句完全没有去处时拦——三行只覆盖了两行不过,指出缺的是
+    第 1 行、写出那一行的字。挂了 line: 却只写「会被第 2 条挡掉」的那一半脚本查不出,归 skill 的四条要求。"""
     out = _check_plan(jz, _plan(sec1="1. 阶跃耗时、阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 line:f-pc-1/2 line:f-pc-1/3 -->"))
     assert len(out.problems) == 1, out.problems
     p = out.problems[0]
@@ -657,8 +660,9 @@ def test_plan_line_is_on_top_of_the_feedback_itself(jz):
 
 
 @pytest.mark.parametrize("token, words", [
-    ("line:f-pc-1/4", "f-pc-1 的 note 没有第 4 行(有字的行是第 1、2、3 行)"),
-    ("line:f-pc-9/1", "这一轮标注里这个 pattern 没有反馈 f-pc-9"),
+    ("line:f-pc-1/4", "f-pc-1 的 note 没有第 4 行(有字的行是第 1、2、3 行;按换行数,只有一行的是 1)"),
+    ("line:f-pc-9/1", "这一轮标注里这个 pattern 没有 f-pc-9(用户挑的反馈或样本)"),
+    ("line:s-pc-3/2", "s-pc-3 的 note 没有第 2 行(有字的行是第 1 行;按换行数,只有一行的是 1)"),
 ])
 def test_plan_line_token_must_point_at_a_real_line(jz, token, words):
     out = _check_plan(jz, _plan(sec1=f"1. 全部\n<!-- @covers 1: f-pc-1 f-pc-2 line:f-pc-1/1 line:f-pc-1/2 "
@@ -702,7 +706,7 @@ def test_digest_numbers_old_note_lines_and_flags_stale_readings(env):
 
 
 def test_plan_new_shape_lines_are_not_checked_here(env):
-    """一行一行写的新写法(带 lines)不按 note 的行核:它的行按行首核,不在本项。"""
+    """一行一行写的新写法(带 lines)这里不按 note 的行核。"""
     fb = _fb("f-pc-1", "AAA", D[20], note="阶跃后回撤太多\n才经历漫长阴跌")
     fb["value"]["lines"] = [{"body": ["阶跃后回撤太多"]}, {"body": ["才经历漫长阴跌"]}]
     _save(env, _pat(), fb)

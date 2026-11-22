@@ -141,11 +141,11 @@ uv run python .claude/skills/annotation-round/scripts/look.py <app> <股票> <�
 
 它用现在的 app 跑这只股票，列出这段日期里每个买点的各段起止、每条 where 的实测值与门槛，没成买点的候选卡在哪条 where，以及那几天的 K 线（加 `--fields` 另列事件上现成的全部字段）。issue 的每一处用它标的那段日期；相反的样本用样本日前后几天。候选那张表是空的（连候选都没切出来），或某一行 where 全过却没买，才转 `diagnose-event`。
 
-读 note 照 [references/reading-feedback.md](references/reading-feedback.md)：话里给了日期的，`look.py` 用他给的日期量，app 切的头和他的不一致时两边每一头都记下（第 3 节）；一句有几种读法的取最贴字面的那种，账本里已记了读法的照着读，摘要标着「读法过时」的照现在的字重读（第 4 节）。
+读 note 照 [references/reading-feedback.md](references/reading-feedback.md)：定义过的词照他定的意思和后果读（第 2 节）；话里给了日期的，`look.py` 用他给的日期量，app 切的头和他的不一致时两边每一头都记下（第 3 节）；一句有几种读法的，照账本里记的读法读，还没记的取最贴字面的那种（第 4 节）。
 
 话里碰到「被点名的特征」里定义是四段写法的那几个，照 [references/market-behavior.md](references/market-behavior.md) 第 1 节认是哪一种（范围、逐种都报、截到当天、先对图），两把尺子读数不一致时照它第 2 节。
 
-做完的标志：摘要里每条 note 的每一句（多行 note 逐行，连同推断、理由那半句）你都说得出打算让它去哪；每个 issue、每张相反的样本、每个没对到 node 的特征、每条变化、账本里每一行 `pending`、每道遗留题、每个升级的 issue，你都能说出「用户的话是什么、定义怎么说、app 现在怎么认的」；「还没评的日子」里每一天，待填的两格你都用 `look.py` 看过、填得出（填法见 checklist.md「还没评的日子」）。只读了 note 没看图的不算。并且照 [references/checklist.md](references/checklist.md)「先怀疑切法」，把和 app 相反的样本按形状归了堆、数过一遍。
+做完的标志：摘要里每条 note 的每一句（旧反馈的多行 note 逐行，连同推断、理由那半句）你都说得出打算让它去哪；每个 issue、每张相反的样本、每个没对到 node 的特征、每条变化、账本里每一行 `pending`、每道遗留题、每个升级的 issue，你都能说出「用户的话是什么、定义怎么说、app 现在怎么认的」；「还没评的日子」里每一天，待填的两格你都用 `look.py` 看过、填得出（填法见 checklist.md「还没评的日子」）。只读了 note 没看图的不算。并且照 [references/checklist.md](references/checklist.md)「先怀疑切法」，把和 app 相反的样本按形状归了堆、数过一遍。
 
 ### 3. 出处理清单
 
@@ -153,7 +153,7 @@ uv run python .claude/skills/annotation-round/scripts/look.py <app> <股票> <�
 
 摘要里的全部内容（issue、同一次形状上还没评的日子、和 app 相反的样本、还没对到 node 的特征、账本里的 `pending` 行、遗留题、升级、上一轮以来必须问的变化、提到特征名却没引它任何一条的条件——这一项放哪一段见 market-behavior.md 第 4 节），加上出局核对查出要改要问的、定格之前那一步答「不是」的买点，放进**同一份清单**，按去向分三段发给用户：「一、我这一版直接改」「二、要你定」「三、这一轮不改」。
 
-原话的每一句都要有去处（[references/reading-feedback.md](references/reading-feedback.md) 第 1 节）：清单每条的正文写明交代的是哪一句，多行 note 的每一行在 `@covers` 里写 `line:<反馈编号>/<行号>`。
+原话的每一句都要有去处（[references/reading-feedback.md](references/reading-feedback.md) 第 1 节）：清单每条的正文写明交代的是哪一句，旧反馈的多行 note 逐行写进 `@covers`（写法见 checklist.md「存下清单」）。他把定义过的词用到没定过后果的情形上的，那一句进第二段（第 2 节）。
 
 **发给用户之前**，先把清单全文连同标记写进 `.plan.md`（格式见 checklist.md「存下清单」；三段都为空也写：三个段名下各写「没有」，外加出局清单块），跑出题前的检查：
 
@@ -161,7 +161,7 @@ uv run python .claude/skills/annotation-round/scripts/look.py <app> <股票> <�
 uv run python .claude/skills/annotation-round/scripts/check.py plan <R> --before-answers
 ```
 
-打印「处理清单漏项（出题前）：通过」才发；没通过的照红线 10 补进清单再跑。它查的是摘要、遗留题、升级、出局清单、抽看推出来的每一项，以及多行 note 的每一行，都有去处，该在第二段的在第二段，出局清单里每一处回不来的写法都有用户的话撑着、或进了第二段；只是不查第二段有没有回答。
+打印「处理清单漏项（出题前）：通过」才发；没通过的照红线 10 补进清单再跑。它查的是摘要、遗留题、升级、出局清单、抽看推出来的每一项，以及旧反馈多行 note 的每一行，都有去处，该在第二段的在第二段，出局清单里每一处回不来的写法都有用户的话撑着、或进了第二段；只是不查第二段有没有回答。
 
 **清单这条消息必须以一个工具调用结尾**：有题就紧跟出题（第 4 步），没有题就紧跟第 4 步末尾的完整检查。不能以清单收尾——会话中途发一条不带调用的消息，这一回合就结束了。用户对第一、三段有异议，随时可以说。
 
@@ -169,7 +169,7 @@ uv run python .claude/skills/annotation-round/scripts/check.py plan <R> --before
 
 ### 4. 出题，存下清单
 
-只对第二段，用 AskUserQuestion，问法与固定选项见 [references/checklist.md](references/checklist.md)「出题」；第二段为空就不出题。题问的都是「该怎样」：他把定义过的词用到没定过后果的情形上就问这里该怎样，回忆、复述他写过的话的题不出（[references/reading-feedback.md](references/reading-feedback.md) 第 2、4 节）。
+只对第二段，用 AskUserQuestion，问法与固定选项见 [references/checklist.md](references/checklist.md)「出题」；第二段为空就不出题。题问的都是「这里该怎样」（[references/reading-feedback.md](references/reading-feedback.md) 第 2、4 节）。
 
 逐天题（还没评的日子）每答一题，当场记进逐天判断：`ledger.py <P> verdict <反馈编号> 还算|不算 <日期>...`（「这几天不算这条的错」记不算，「还算，没改好」记还算，「先放着」不记）。它不改 app，所以不等第 8 步：记早了，第 7 步的报告才按用户的答案定颜色。摘要里标着「这天是你的正样本」的日子已按不算算，不出题、不记。其余题的答案先写在 `.plan.md` 里，第 8 步记账。
 
@@ -240,7 +240,7 @@ uv run python -c "from path2_web.annotation.revision import revision_report; pri
 
 ### 8. 记账，走完
 
-**先读 [references/ledger.md](references/ledger.md)**，照它用 `ledger.py` 把这一轮记进会话段：这一轮改 app 推出的每条条件一行（实施了的 `pending` 行接着写、换成现在的开头词）；照某个特征定义里某一条写的条件，用 `cite` 写明对的是哪一条（ledger.md「引特征条目」）；会话取的读法、只当理由不译成条件的半句，用 `reading` 记在那一行旁边（ledger.md「读法」）；`.plan.md` 里出局核对、升级、切法等题的回答；各处反馈的原因标签。
+**先读 [references/ledger.md](references/ledger.md)**，照它用 `ledger.py` 把这一轮记进会话段：这一轮改 app 推出的每条条件一行（实施了的 `pending` 行接着写、换成现在的开头词）；照某个特征定义里某一条写的条件，用 `cite` 写明对的是哪一条（ledger.md「引特征条目」）；会话取的读法、只当理由不译成条件的半句，用 `reading --round <R>` 记在那一行旁边（ledger.md「读法」）；`.plan.md` 里出局核对、升级、切法等题的回答；各处反馈的原因标签。
 
 ```bash
 uv run python .claude/skills/annotation-round/scripts/check.py finish <R>

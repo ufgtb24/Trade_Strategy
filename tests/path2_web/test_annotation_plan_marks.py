@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import pytest
 
-from path2_web.annotation.plan_marks import (PlanMarkError, line_address, line_mark, note_lines, parse_plan, plan_path,
-                                             read_plan, token_problem)
+from path2_web.annotation.plan_marks import (PlanMarkError, line_address, line_mark, line_problem, line_token, note_lines,
+                                             old_note_lines, parse_plan, plan_path, read_plan, token_problem)
 
 PLAN = """# new_step 2026-11-18-1 处理清单
 
@@ -180,10 +180,11 @@ def test_markers_inside_code_fences_are_not_parsed():
 
 
 def test_line_token_and_note_lines():
-    """旧反馈 note 的第几行:line:<反馈编号>/<行号>(行号是正整数,只认反馈编号);note 按换行数行号,空白行占号、不列出,
-    不认用户自己写的「1.」。"""
+    """note 的第几行:line:<记录编号>/<行号>(记录是反馈或样本,行号是正整数);note 按换行数行号,空白行占号、不列出,
+    不认用户自己写的「1.」;只有旧写法的多行 note 要逐行给去处。"""
     assert token_problem("line:f-pc-108/2") is None and line_address("line:f-pc-108/2") == ("f-pc-108", 2)
-    for bad in ("line:f-pc-108/0", "line:f-pc-108", "line:s-pc-1/1", "line:f-pc-108/x"):
+    assert line_address("line:s-pc-1/1") == ("s-pc-1", 1) and line_token("f-pc-1", 3) == "line:f-pc-1/3"
+    for bad in ("line:f-pc-108/0", "line:f-pc-108", "line:w-pc-1/1", "line:f-pc-108/x"):
         assert token_problem(bad) is not None and line_address(bad) is None
     assert parse_plan(PLAN.replace("<!-- @covers 2: w-pc-8 -->", "<!-- @covers 2: w-pc-8 line:f-pc-1/3 -->")
                       ).items[2].tokens == ("w-pc-8", "line:f-pc-1/3")
@@ -191,3 +192,7 @@ def test_line_token_and_note_lines():
     assert note_lines("2. 先写的第二句\n1. 后写的第一句")[0] == (1, "2. 先写的第二句")
     assert note_lines(None) == [] and note_lines("") == []
     assert line_mark(" 持续阴跌 ") == line_mark("持续阴跌") != line_mark("持续阴跌。") and len(line_mark("x")) == 6
+    assert old_note_lines({"note": "a\nb"}) == [(1, "a"), (2, "b")]
+    assert old_note_lines({"note": "a"}) == [] and old_note_lines({"note": "a\nb", "lines": [{"body": ["a"]}]}) == []
+    assert line_problem("f-pc-1", "a\n\nb", 3) is None
+    assert line_problem("f-pc-1", "a\n\nb", 2) == "f-pc-1 的 note 没有第 2 行(有字的行是第 1、3 行;按换行数,只有一行的是 1)"
