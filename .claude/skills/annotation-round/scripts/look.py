@@ -70,30 +70,69 @@ def _table(head: list, rows: list) -> list:
 
 
 # ───────────────────────── where:按规则描述逐层求值 ─────────────────────────
-def _leaves(meta, ev, prefix: str = "") -> list:
-    """一条 where 的规则描述(谓词的 meta)在事件 ev 上逐层展开成叶子。
-
-    返回 [(标签, 规则文字, 实测值文字, 过没过)];过没过为 None 表示这一片没有规则描述(裸 lambda、成员序列
-    上的自定义聚合),给不出实测值。组合子(and / or / not)展开成它的各片,标签前带上组合方式。"""
+def _truth(meta, ev):
+    """一片规则(谓词的 meta)在事件 ev 上成不成立;有给不出的片(裸 lambda、自定义聚合)又定不下来时 None。"""
     from path2.dag import where as W
 
     kind = (meta or {}).get("kind")
     if kind == "attr":
+        return bool(W.attr(meta["field"], meta["op"], meta["threshold"])(ev))
+    if kind == "child":
+        return None if meta.get("inner") is None else _truth(meta["inner"], ev.child(meta["key"]))
+    if kind in ("and", "or", "not"):
+        ts = [_truth(sub, ev) for sub in meta.get("children", ())]
+        if kind == "not":
+            return None if ts[0] is None else not ts[0]
+        decisive = False if kind == "and" else True      # and 见假即假,or 见真即真
+        if decisive in ts:
+            return decisive
+        return None if None in ts else (not decisive)
+    return None
+
+
+def _group_word(kind: str, sub_kinds: list, k: int) -> str:
+    """组合子给第 k 个(从 1 起)子片加的标签前缀。
+
+    「任一」的几片里有组合子时按片编号(任一1: / 任一2:),同号的叶子是同一片、要一起成立,免得两档写法
+    看着像三选一;「取反」包着组合子时写明包的是「全部」还是「任一」,免得读成逐片取反。"""
+    if kind == "or":
+        return f"任一{k}:" if any(c in ("and", "or", "not") for c in sub_kinds) else "任一:"
+    if kind == "not":
+        return {"and": "取反(全部):", "or": "取反(任一):"}.get(sub_kinds[0], "取反:")
+    return ""
+
+
+def _leaves(meta, ev, prefix: str = "", want: bool = True, blame: bool = True) -> list:
+    """一条 where 的规则描述(谓词的 meta)在事件 ev 上逐层展开成叶子。
+
+    返回 [(标签, 规则文字, 实测值文字, 拖没拖后腿)]:拖后腿(False)= 整条因为这一片没过,格子打 ✗;
+    None = 这一片没有规则描述(裸 lambda、成员序列上的自定义聚合),给不出实测值。
+    want 是这一片要成立(True)还是要不成立(False)才不拖后腿:取反把它翻过来。组合子整体已经合了要求时,
+    下面各片都不算拖后腿(blame=False):「任一」里有一片成立就够,其余不成立的不打 ✗;取反里内层不成立
+    就是过了,内层那片不打 ✗。组合子没合要求时,拖后腿的是和要求相反的那几片。"""
+    kind = (meta or {}).get("kind")
+    if kind == "attr":
         field, op, thr = meta["field"], meta["op"], meta["threshold"]
-        v = getattr(ev, field, None)
-        return [(prefix + field, f"{op} {_fmt(thr)}", _fmt(v), bool(W.attr(field, op, thr)(ev)))]
+        t = _truth(meta, ev)
+        return [(prefix + field, f"{op} {_fmt(thr)}", _fmt(getattr(ev, field, None)), (t == want) or not blame)]
     if kind == "child":
         key = meta["key"]
         if meta.get("inner") is None:
             return [(f"{prefix}{key}.(自定义)", "自定义判断", "—", None)]
-        return _leaves(meta["inner"], ev.child(key), f"{prefix}{key}.")
+        return _leaves(meta["inner"], ev.child(key), f"{prefix}{key}.", want, blame)
     if kind == "children":
         return [(f"{prefix}{meta['key']}[](自定义聚合)", "自定义判断", "—", None)]
     if kind in ("and", "or", "not"):
-        word = {"and": "", "or": "任一:", "not": "取反:"}[kind]
+        subs = meta.get("children", ())
+        sub_kinds = [(m or {}).get("kind") for m in subs]
+        t = _truth(meta, ev)
+        sub_blame = blame and t is not None and t != want
+        sub_want = (not want) if kind == "not" else want
         out = []
-        for sub in meta.get("children", ()):
-            out += [(word + lab, rule, val, ok) for lab, rule, val, ok in _leaves(sub, ev, prefix)]
+        for k, sub in enumerate(subs, 1):
+            word = _group_word(kind, sub_kinds, k)
+            out += [(word + lab, rule, val, ok)
+                    for lab, rule, val, ok in _leaves(sub, ev, prefix, sub_want, sub_blame)]
         return out
     return [(f"{prefix}(自定义)", "自定义判断", "—", None)]
 
@@ -107,8 +146,8 @@ def _where_columns(spec, node_ids) -> list:
 def _where_cells(cols: list, events: dict) -> tuple[list, list]:
     """一行(一个 hit 或一个候选)在各 where 上的格子。events 是 {node_id: 事件}。
 
-    返回 (表头, 格子):表头每列「node.条件名: 字段 规则」;格子是实测值,没过的后面带 ✗;整条没过而叶子里
-    看不出是哪片时(自定义判断)写「✗」。"""
+    返回 (表头, 格子):表头每列「node.条件名: 字段 规则」;格子是实测值,整条没过时让它没过的那几片后面带 ✗
+    (取反的条件内层成立才带;「任一」的几片全不成立才带);整条没过而叶子里看不出是哪片时(自定义判断)写「✗」。"""
     head, cells = [], []
     for nid, cid, fn in cols:
         ev = events.get(nid)
@@ -265,7 +304,7 @@ def look(app: str, symbol: str, start: str, end: str, *, before: int = 10, after
                 "(要查 detector 为什么没切出来,本工具不管)。", ""]
     else:
         out += [f"参与求解的 node 上,另有 {len(cands)} 个事件在这段日期里结束、没进任何 hit。"
-                "带 ✗ 的格是没过的条件;一行里没有 ✗ 的是 where 全过、却没凑成 hit(差的是边上的关系伙伴)。", ""]
+                "带 ✗ 的格是让那条条件没过的那一片(取反的条件,内层成立才带 ✗;「任一」的条件,几片全不成立才带 ✗;「任一1:」「任一2:」同号的几格是同一片、要一起成立);一行里没有 ✗ 的是 where 全过、却没凑成 hit(差的是边上的关系伙伴)。", ""]
         for nid in [n.node_id for n in spec.nodes if any(e.node_id == n.node_id for e in cands)]:
             mine = [e for e in cands if e.node_id == nid]
             cols = _where_columns(spec, [nid])
