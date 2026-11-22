@@ -6,19 +6,75 @@
  *   {state: {machine, data_fingerprint, features, patterns, charts}, conflicts, unsynced, violations,
  *    fingerprint, merges, revs, next_seq, ignored_files, membership}
  * membership 是成员框推断的默认值 {gap, near},和会话用的参照实现读同一处设定。
- * 一条操作把一个对象改成新值 {kind, id, base, value};value 为 null 表示删除;框、样本、反馈的 value 带 symbol。
- * 读结果的 machines 是 {机器名: {through: n}}(这台机器从 1 起连续到齐的批次序号,会话定格用,界面不读)。
+ * 一条操作把一个对象改成新值 {kind, id, base, value};value 为 null 表示删除;框、样本、反馈、切法记录的 value
+ * 带 symbol。读结果的 machines 是 {机器名: {through: n}}(这台机器从 1 起连续到齐的批次序号,会话定格用,界面不读)。
  *
  * 反馈(feedback,spec 6.13):用户在 compare 里对 app 已经买了的地方挑刺,一条落成一段日期 [start, end],
  * 挂在各自股票下(charts[i].feedback),与 boxes、samples 并列;这只股票没有反馈时不出 feedback 键。
  * 字段与校验见后端 path2_web/annotation/store.py 模块说明「反馈」;界面侧的取法与保存条件在 annotate/feedback.ts。
+ *
+ * 新写法(后端模块说明「一行一行的原话」「切法记录」):反馈、正样本、盲看标记可以带 lines(一行一行的原话,
+ * note、nodes 由它派生,见 linesNote、linesNodes,和后端同一规则);切法记录(annotated_cut,编号字母 c)挂在
+ * charts[i].annotated_cuts,这只股票没有时不出这个键;同一只股票、同一个 app、同一个 node 上用户那段相交的只存一份
+ * (cutSpan、sameCut)。xxxValue 写出的值键序同后端重放出来的,存回的格式往返一致。
  *
  * 属性三态:attrs 是特征编号 → true / false,键不在就是 null(没看过)。null 不算「没有」:
  * 后加的属性在旧框上是没看过,不能被当成 false 算进「没有」里。
  */
 import { canAttach, chartParents as scopedParents, chartScope, encloses, rankOf, type NestBox } from './membership'
 
-export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback'
+export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback' | 'annotated_cut'
+
+/**
+ * 一行一行的原话(lines;反馈、正样本、盲看标记都可以带,字段与校验见后端 store.py 模块说明「一行一行的原话」)。
+ * 原话是字串与原子交替的数组:字串非空、不含换行,原子 {atom} 只带原子的字,相邻两个字串并成一个;不存字符偏移。
+ */
+export type AnnBodyPart = string | { atom: string }
+/** 见到的段从哪来:当前版的 hit、没成买点的候选、写反馈那一版存下的段;空白、自己设日期时不带。 */
+export type SeenFrom = 'hit' | 'candidate' | 'old'
+/**
+ * 行首挂的 node 的一块:node 名;seen 是这个 node 在这一处的事件组各段起止(没有事件时为空,也是这块绑哪一组的
+ * 身份);ver 是取 seen 时的 app 版本;ref 是这一组属于这一处存下的哪一段基准 event 起止;show 只存 false(收起日期);
+ * seen_from 见 SeenFrom。拨过、认可过的头不在块里,存进切法记录。
+ */
+export interface AnnLineNode {
+  node: string
+  seen: [string, string][]
+  ver: string
+  ref?: [string, string]
+  show?: false
+  seen_from?: SeenFrom
+}
+/** 现象时段:{start, end},或 {start, to_day: true}(终点到当天)。正样本的行不带。 */
+export type AnnStretch = { start: string; end: string } | { start: string; to_day: true }
+/** 一行:原话 body,行首挂的 node(可以不带)、现象时段、共享标识 issue(只有 picked 的反馈)、挑来的那一处 from。 */
+export interface AnnLine {
+  body: AnnBodyPart[]
+  nodes?: AnnLineNode[]
+  stretch?: AnnStretch
+  issue?: string
+  from?: string
+}
+
+/**
+ * 切法记录(annotated_cut,字段与校验见后端 store.py 模块说明「切法记录」):用户对一个 node 在一次形状上的切法。
+ * seen 是见到的段(同行首块);start、end 是动过的那一头(认可的那一头也存在这里);deny 否认(不带起止);
+ * add 补认(seen 为空,起止都带或都不带);ref 这次形状的基准 event 起止;note 一句话。状态里不带 symbol。
+ */
+export interface AnnCut {
+  id: string
+  pattern: string
+  app_id: string
+  app_ver: string
+  node: string
+  seen: [string, string][]
+  start?: string
+  end?: string
+  deny?: true
+  add?: true
+  ref?: [string, string]
+  note?: string
+}
 
 export interface AnnFeature { id: string; name: string; definition?: string }
 export interface AnnBox {
@@ -38,7 +94,10 @@ export interface AnnSample {
   judgment: 'pos' | 'neg'
   members: string[]
   members_edited?: boolean
+  /** 带 lines 时由它派生(linesNote) */
   note?: string
+  /** 一行一行的原话;正样本的行不挂现象时段、不带 issue */
+  lines?: AnnLine[]
 }
 export interface AnnPattern { name: string; definition?: string; flags?: { feature: string; mapping_row: number }[] }
 /** 反馈落成的那段日期从哪来:point 一个买点日、family 一族 hit、range 拖出来的一段。 */
@@ -88,8 +147,17 @@ export interface AnnFeedback {
   issue?: string
   family_start?: string
   reference?: FeedbackReference
+  /** 一行一行的原话(新写法):带它时 note、nodes 由它派生(linesNote、linesNodes),不带顶层 issue(共享标识挂在行上) */
+  lines?: AnnLine[]
 }
-export interface AnnChart { symbol: string; boxes: AnnBox[]; samples: AnnSample[]; feedback?: AnnFeedback[] }
+/** 一张图:这只股票没有反馈时不出 feedback 键,没有切法记录时不出 annotated_cuts 键(同后端)。 */
+export interface AnnChart {
+  symbol: string
+  boxes: AnnBox[]
+  samples: AnnSample[]
+  feedback?: AnnFeedback[]
+  annotated_cuts?: AnnCut[]
+}
 export interface AnnState {
   machine: string
   data_fingerprint: string | null
@@ -117,7 +185,8 @@ export interface AnnRead {
   violations: { code: string; message: string }[]
   fingerprint: AnnFingerprint
   merges: AnnMerge[]
-  revs: Record<AnnKind, Record<string, string>>
+  /** 后端每种 kind 都给一个桶;类型上可缺(读的人一律按「没有就是没改过」处理,见 baseOf) */
+  revs: Partial<Record<AnnKind, Record<string, string>>>
   next_seq: number
   ignored_files: string[]
   membership: MembershipDefaults
@@ -131,6 +200,8 @@ export interface AnnOp { kind: AnnKind; id: string; base: string | null; value: 
 export type StoredBox = AnnBox & { symbol: string }
 /** 存进文件的反馈:状态里的反馈再带上它所在的股票。 */
 export type StoredFeedback = AnnFeedback & { symbol: string }
+/** 存进文件的切法记录:状态里的再带上它所在的股票。 */
+export type StoredCut = AnnCut & { symbol: string }
 /** 读结果里一条还能拆回的合并:被删的词(删之前的值)、并进的词、那些框在合并那一批改前改后的值。 */
 export interface AnnMerge {
   ref: string
@@ -141,9 +212,71 @@ export interface AnnMerge {
   boxes: { id: string; before: StoredBox; after: StoredBox }[]
 }
 
-/** 带机器名的新编号:词 w、框 b、样本 s、反馈 f。 */
-export function newId(letter: 'w' | 'b' | 's' | 'f', machine: string, seq: number): string {
+/** 带机器名的新编号:词 w、框 b、样本 s、反馈 f、切法记录 c。 */
+export function newId(letter: 'w' | 'b' | 's' | 'f' | 'c', machine: string, seq: number): string {
   return `${letter}-${machine}-${seq}`
+}
+
+// ── 一行一行的原话与切法记录 ──────────────────────────────────────────
+
+/** 一行原话去掉标记后的字:字串照抄,原子取它的字,依次连起来。 */
+export function lineText(line: AnnLine): string {
+  return line.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')
+}
+
+/** 由 lines 派生的 note:各行原话依次连起来,行与行之间一个换行;不 trim。同后端 store.lines_note(对不上整批拒收)。 */
+export function linesNote(lines: readonly AnnLine[]): string {
+  return lines.map(lineText).join('\n')
+}
+
+/** 由 lines 派生的反馈 nodes(只供显示):各行行首挂的 node 名,按第一次出现的先后去重。同后端 store.lines_nodes。 */
+export function linesNodes(lines: readonly AnnLine[]): string[] {
+  const out: string[] = []
+  for (const line of lines) for (const b of line.nodes ?? []) if (!out.includes(b.node)) out.push(b.node)
+  return out
+}
+
+const copyPairs = (ps: readonly (readonly [string, string])[]): [string, string][] => ps.map(([a, b]) => [a, b])
+
+/** 一行的一份拷贝(存进记录时用,不和草稿、状态共用数组);键序同后端(body、nodes、stretch、issue、from)。 */
+export function copyLine(line: AnnLine): AnnLine {
+  const out: AnnLine = { body: line.body.map(e => (typeof e === 'string' ? e : { atom: e.atom })) }
+  if (line.nodes) {
+    out.nodes = line.nodes.map((b) => {
+      const nb: AnnLineNode = { node: b.node, seen: copyPairs(b.seen), ver: b.ver }
+      if (b.ref) nb.ref = [b.ref[0], b.ref[1]]
+      if (b.show === false) nb.show = false
+      if (b.seen_from) nb.seen_from = b.seen_from
+      return nb
+    })
+  }
+  if (line.stretch) out.stretch = 'to_day' in line.stretch ? { start: line.stretch.start, to_day: true }
+    : { start: line.stretch.start, end: line.stretch.end }
+  if (line.issue) out.issue = line.issue
+  if (line.from) out.from = line.from
+  return out
+}
+
+/**
+ * 一份切法记录里「用户那段」[start, end](身份与排序都按它;同后端 store.cut_span):
+ * 否认取见到的段的外包络;补认带日期就是它的起止,不带为 null(不和谁相交);其余动过的那一头取用户的,
+ * 没动的那一头取见到的段外包络的那一头。
+ */
+export function cutSpan(c: Pick<AnnCut, 'seen' | 'start' | 'end' | 'deny' | 'add'>): [string, string] | null {
+  const hull: [string, string] | null = c.seen.length
+    ? [c.seen.reduce((m, s) => (s[0] < m ? s[0] : m), c.seen[0][0]), c.seen.reduce((m, s) => (s[1] > m ? s[1] : m), c.seen[0][1])]
+    : null
+  if (c.deny) return hull
+  if (c.add) return c.start !== undefined && c.end !== undefined ? [c.start, c.end] : null
+  if (!hull) return null
+  return [c.start ?? hull[0], c.end ?? hull[1]]
+}
+
+/** 两份切法记录是不是同一份:同一只股票(调用方保证)、同一个 app、同一个 node,用户那段共用至少一根 K 线(只比日期)。 */
+export function sameCut(a: AnnCut, b: AnnCut): boolean {
+  if (a.app_id !== b.app_id || a.node !== b.node) return false
+  const x = cutSpan(a), y = cutSpan(b)
+  return !!x && !!y && x[0] <= y[1] && y[0] <= x[1]
 }
 
 /** 写操作时的 base:这个对象的最后一次修改(含已删的);新建为 null。 */
@@ -161,20 +294,39 @@ export function boxValue(symbol: string, b: AnnBox): Record<string, unknown> {
   return v
 }
 
-/** 样本存进操作的值:带 symbol;members_edited 只写 true,空的 note 不写。 */
+/** 样本存进操作的值:带 symbol;members_edited 只写 true,空的 note 不写;lines 有才写(拷一份)。键序同后端。 */
 export function sampleValue(symbol: string, smp: AnnSample): Record<string, unknown> {
   const v: Record<string, unknown> = {
     id: smp.id, symbol, date: smp.date, pattern: smp.pattern, judgment: smp.judgment, members: [...smp.members],
   }
   if (smp.members_edited) v.members_edited = true
   if (smp.note) v.note = smp.note
+  if (smp.lines) v.lines = smp.lines.map(copyLine)
+  return v
+}
+
+/**
+ * 切法记录存进操作的值:带 symbol;可选键有才写(deny、add 只写 true),日期段拷一份。键序同后端
+ * (id、symbol、pattern、app_id、app_ver、node、seen、start、end、deny、add、ref、note)。
+ */
+export function cutValue(symbol: string, c: AnnCut): Record<string, unknown> {
+  const v: Record<string, unknown> = {
+    id: c.id, symbol, pattern: c.pattern, app_id: c.app_id, app_ver: c.app_ver, node: c.node, seen: copyPairs(c.seen),
+  }
+  if (c.start !== undefined) v.start = c.start
+  if (c.end !== undefined) v.end = c.end
+  if (c.deny) v.deny = true
+  if (c.add) v.add = true
+  if (c.ref) v.ref = [c.ref[0], c.ref[1]]
+  if (c.note) v.note = c.note
   return v
 }
 
 /**
  * 反馈存进操作的值:带 symbol;answer、dag 记录上有才写(原样照抄:盲看标记与撤销删除写回旧形状的记录时用,
  * 面板保存的新形状本来就没有这两个键);空的 note、空的 nodes 不写;issue 有才写;family_start 只在 target 为
- * family 时写(后端只许 family 带它);reference 有才写。其余字段照抄。键的先后同后端重放出来的(answer 在 source 之后)。
+ * family 时写(后端只许 family 带它);reference 有才写;lines 有才写(拷一份)。其余字段照抄。
+ * 键的先后同后端重放出来的(answer 在 source 之后,lines 在最后)。
  */
 export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, unknown> {
   const v: Record<string, unknown> = {
@@ -188,6 +340,7 @@ export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, u
   if (fb.issue) v.issue = fb.issue
   if (fb.target === 'family' && fb.family_start) v.family_start = fb.family_start
   if (fb.reference) v.reference = copyReference(fb.reference)
+  if (fb.lines) v.lines = fb.lines.map(copyLine)
   return v
 }
 
@@ -220,11 +373,19 @@ export function findFeedback(s: AnnState, id: string): { chart: AnnChart; feedba
   return null
 }
 
+export function findCut(s: AnnState, id: string): { chart: AnnChart; cut: AnnCut } | null {
+  for (const chart of s.charts) {
+    const cut = chart.annotated_cuts?.find(x => x.id === id)
+    if (cut) return { chart, cut }
+  }
+  return null
+}
+
 export function chartOf(s: AnnState, symbol: string | null): AnnChart | null {
   return symbol ? s.charts.find(c => c.symbol === symbol) ?? null : null
 }
 
-const ID_SEQ = /^[wbsf]-[A-Za-z0-9_]+-([1-9]\d*)$/
+const ID_SEQ = /^[wbsfc]-[A-Za-z0-9_]+-([1-9]\d*)$/
 
 function stripSymbol(v: any): any {
   const { symbol: _s, ...rest } = v
@@ -239,22 +400,41 @@ export const sampleOrder = (a: AnnSample, b: AnnSample) =>
 /** 反馈的先后:同后端,按(start、end、编号)。 */
 const feedbackOrder = (a: AnnFeedback, b: AnnFeedback) =>
   a.start < b.start ? -1 : a.start > b.start ? 1 : a.end < b.end ? -1 : a.end > b.end ? 1 : a.id < b.id ? -1 : 1
+/** 切法记录的先后:同后端,按(node、用户那段的起点、终点、编号),没有段的排这个 node 最前。 */
+const cutOrder = (a: AnnCut, b: AnnCut) => {
+  const key = (c: AnnCut) => [c.node, ...(cutSpan(c) ?? ['', '']), c.id]
+  const x = key(a), y = key(b)
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1
+  return 0
+}
+
+/** 挂在 charts 下的 kind → 所在的键(同后端 _CHART_KEY)。 */
+const CHART_KEY = { box: 'boxes', sample: 'samples', feedback: 'feedback', annotated_cut: 'annotated_cuts' } as const
+type ChartKind = keyof typeof CHART_KEY
+/** 一张图里各键的先后(同后端 _CHART_ORDER);feedback、annotated_cuts 空了就不出这个键。 */
+function canonicalChart(c: AnnChart): AnnChart {
+  const out: AnnChart = { symbol: c.symbol, boxes: c.boxes, samples: c.samples }
+  if (c.feedback?.length) out.feedback = c.feedback
+  if (c.annotated_cuts?.length) out.annotated_cuts = c.annotated_cuts
+  return out
+}
 
 /**
  * 把一批操作套到读结果上,返回新的读结果(不改入参):界面保存时先这样显示,后端回来的结果再整个换上。
  * next_seq 接到用过的最大号之后;revs、冲突等不动(真正保存时 base 取后端回来的 revs)。
- * 按 kind 分桶:框进 boxes、样本进 samples、反馈进 feedback(同后端);一只股票的反馈删光了就不出 feedback 键,
- * 框、样本、反馈都没有的股票从 charts 里拿掉。
+ * 按 kind 分桶:框进 boxes、样本进 samples、反馈进 feedback、切法记录进 annotated_cuts(同后端);一只股票的反馈
+ * 或切法记录删光了就不出那个键,框、样本、反馈、切法记录都没有的股票从 charts 里拿掉;一张图里键的先后同后端。
  */
 export function applyOps(r: AnnRead, ops: readonly AnnOp[]): AnnRead {
   const s: AnnState = {
     ...r.state,
     features: [...r.state.features],
     patterns: [...r.state.patterns],
-    // 每张图的三个数组都拷一份(feedback 有才拷):下面的 splice / push 不能改到入参
+    // 每张图的数组都拷一份(feedback、annotated_cuts 有才拷):下面的 splice / push 不能改到入参
     charts: r.state.charts.map(c => {
       const out: AnnChart = { ...c, boxes: [...c.boxes], samples: [...c.samples] }
       if (c.feedback) out.feedback = [...c.feedback]
+      if (c.annotated_cuts) out.annotated_cuts = [...c.annotated_cuts]
       return out
     }),
   }
@@ -280,7 +460,7 @@ export function applyOps(r: AnnRead, ops: readonly AnnOp[]): AnnRead {
       else list.push({ ...op.value })
       continue
     }
-    const field = op.kind === 'box' ? 'boxes' : op.kind === 'feedback' ? 'feedback' : 'samples'
+    const field = CHART_KEY[op.kind as ChartKind]
     for (const c of s.charts) {
       const list = c[field] as { id: string }[] | undefined
       const i = list ? list.findIndex(x => x.id === op.id) : -1
@@ -290,11 +470,14 @@ export function applyOps(r: AnnRead, ops: readonly AnnOp[]): AnnRead {
       const c = chartFor(op.value.symbol)
       if (op.kind === 'box') { c.boxes.push(stripSymbol(op.value)); c.boxes.sort(boxOrder) }
       else if (op.kind === 'feedback') { c.feedback = [...(c.feedback ?? []), stripSymbol(op.value)]; c.feedback.sort(feedbackOrder) }
-      else { c.samples.push(stripSymbol(op.value)); c.samples.sort(sampleOrder) }
+      else if (op.kind === 'annotated_cut') {
+        c.annotated_cuts = [...(c.annotated_cuts ?? []), stripSymbol(op.value)]
+        c.annotated_cuts.sort(cutOrder)
+      } else { c.samples.push(stripSymbol(op.value)); c.samples.sort(sampleOrder) }
     }
   }
-  for (const c of s.charts) if (c.feedback && !c.feedback.length) delete c.feedback
-  s.charts = s.charts.filter(c => c.boxes.length || c.samples.length || c.feedback?.length)
+  s.charts = s.charts.map(canonicalChart)
+    .filter(c => c.boxes.length || c.samples.length || c.feedback?.length || c.annotated_cuts?.length)
   return { ...r, state: s, next_seq: seq }
 }
 

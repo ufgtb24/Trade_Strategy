@@ -36,7 +36,7 @@
  *   source 恒为 picked。不在 compare、保存条件不满足(annotate/feedback.ts 的 saveProblems)、这只股票还没有
  *   现算结果、要改的那条不是用户自己挑的(盲看标记不可改)或不属于当前 pattern(否则 pattern 与 app 出处会混)
  *   时不存,返回 null;
- * - deleteFeedback:删一条;盲看标记删不得,什么都不做;
+ * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
  *
  * 删样本与撤销删除(spec 6.14 G4):
@@ -54,8 +54,9 @@ import { defineStore } from 'pinia'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
 import {
-  applyOps, baseOf, boxValue, chartOf, featureByName, featureValue, feedbackValue, findBox, findFeedback, findSample,
-  mergePlan, mergeRecords, newId, sampleValue, toggleAttr, toggleParent, unmergedBox, type AnnBox, type AnnConflict,
+  applyOps, baseOf, boxValue, chartOf, cutValue, featureByName, featureValue, feedbackValue, findBox, findCut,
+  findFeedback, findSample, mergePlan, mergeRecords, newId, sampleValue, toggleAttr, toggleParent, unmergedBox,
+  type AnnBox, type AnnConflict,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type MergePlan, type MergeRecord, type ParentRow,
 } from '../annotate/model'
@@ -168,11 +169,12 @@ function deletionOps(r: AnnRead, sampleId: string | null, boxIds: readonly strin
   return ops
 }
 
-/** 一个框、样本或反馈眼下存进文件的值(带 symbol);不在(已删、从没有过)为 null。 */
+/** 一个框、样本、反馈或切法记录眼下存进文件的值(带 symbol);不在(已删、从没有过)为 null。 */
 function storedValue(s: AnnState, kind: AnnKind, id: string): Record<string, unknown> | null {
   if (kind === 'box') { const h = findBox(s, id); return h ? boxValue(h.chart.symbol, h.box) : null }
   if (kind === 'sample') { const h = findSample(s, id); return h ? sampleValue(h.chart.symbol, h.sample) : null }
   if (kind === 'feedback') { const h = findFeedback(s, id); return h ? feedbackValue(h.chart.symbol, h.feedback) : null }
+  if (kind === 'annotated_cut') { const h = findCut(s, id); return h ? cutValue(h.chart.symbol, h.cut) : null }
   return null
 }
 
