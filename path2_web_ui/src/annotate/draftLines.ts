@@ -2,10 +2,10 @@
  * 面板里一行一行写的草稿(原子反馈 spec 第 1 节「面板的一行」、第 5 节 lines):纯函数,不碰网络和界面;
  * 反馈面板的状态在 stores/feedback.ts,存储格式见 annotate/model.ts 的 AnnLine。
  *
- * 一行 = 行首(挂的 node,AnnLineNode)+ 原话。本票的原话是每行一段纯文字(text,不含换行:换行就是另起一行);
- * 原话里嵌原子由编辑器那张票接上。打开一条已存的新形状反馈时,每行记着它原来的样子(base):字没改过的行
+ * 一行 = 行首(挂的 node,AnnLineNode)+ 原话。草稿里的原话是每行一段纯文字(text,不含换行:换行就是另起一行)。
+ * 打开一条已存的新形状反馈时,每行记着它原来的样子(base):字没改过的行
  * 照原样存回(原话里的原子、现象时段、共享标识 issue、挑来的 from 都不丢);字改过的行原话存成一段纯文字、
- * 不再带共享标识(共享的一行改字时问「各处一起改 / 只改这一处」由整行挑选那张票接上,这里先等于只改这一处),
+ * 不再带共享标识(等于只改这一处),
  * 现象时段与 from 照带。行首挂的 node 每块原样带着(见到的段、版本等只在加进来时取,不按当前版重取)。
  *
  * 四条不变量照守:各行原话按顺序连起来(行与行之间一个换行)就是 note,一字不动;去掉行首后剩下的字仍是用户
@@ -49,7 +49,12 @@ export function draftText(lines: readonly DraftLine[]): string {
 
 /** 有没有哪一行挂了行首(挂了就存成新形状)。 */
 export function hasHeads(lines: readonly DraftLine[]): boolean {
-  return lines.some(l => l.nodes.length > 0 || !!l.base?.stretch)
+  return lines.some(headed)
+}
+
+/** 这一行有没有行首(挂了 node,或原来带着现象时段)。 */
+function headed(l: DraftLine): boolean {
+  return l.nodes.length > 0 || !!l.base?.stretch
 }
 
 /** 整条至少一行有字(去首尾空白后非空)才存得了。 */
@@ -96,7 +101,7 @@ export function splitLine(lines: readonly DraftLine[], i: number, at: number): D
 
 /** 第 i 行(没有行首)接到上一行末尾;返回新的各行与接缝处的光标位置。第 0 行、有行首的行不并,返回 null。 */
 export function mergeUp(lines: readonly DraftLine[], i: number): { lines: DraftLine[]; caret: number } | null {
-  if (i <= 0 || i >= lines.length || lines[i].nodes.length || lines[i].base?.stretch) return null
+  if (i <= 0 || i >= lines.length || headed(lines[i])) return null
   const prev = lines[i - 1]
   const out = [...lines]
   out.splice(i - 1, 2, { ...prev, text: prev.text + lines[i].text })
@@ -127,6 +132,6 @@ function storedLine(l: DraftLine): AnnLine {
 /** 各行 → 存进记录的 lines:末尾既没字、也没行首的空行不存;其余每行照 storedLine。 */
 export function toStoredLines(lines: readonly DraftLine[]): AnnLine[] {
   let n = lines.length
-  while (n > 1 && !lines[n - 1].text && !hasHeads([lines[n - 1]])) n--
+  while (n > 1 && !lines[n - 1].text && !headed(lines[n - 1])) n--
   return lines.slice(0, n).map(storedLine)
 }

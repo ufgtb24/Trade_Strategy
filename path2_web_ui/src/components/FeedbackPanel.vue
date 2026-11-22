@@ -67,7 +67,8 @@
       <span v-for="n in fb.panelUnplaced" :key="n" class="ann-sym fb-chip" :data-node="n">{{ n }}</span>
     </div>
     <div v-if="fb.panelLeaves" class="fb-line" data-testid="feedback-leaves" :title="LEAVES_HINT">
-      <span class="ann-sym">leaves shared issue</span>
+      <span class="ann-sym">issue</span>
+      <span class="ann-sym">leaving</span>
       <span class="ann-sym" data-testid="feedback-leaves-count">others {{ fb.panelLeaves }}</span>
     </div>
     <div v-if="shownProblems.length || shownChoice" class="fb-line" data-testid="feedback-problems">
@@ -125,7 +126,7 @@
  *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂:
  *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(写了字也挂在这一行,不另起),再点拿掉;
  *     只改字时存回仍是旧形状、它们照旧;挂了行首要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
- *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 leaves shared issue(存了就离开它,别处不动);
+ *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 issue leaving(存了就离开它,别处不动);
  *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
  *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行;
  * - 以前存下的带 answer(可能还带 dag)的记录照样打得开:只预填它的 note 与 nodes,answer 与 dag 不显示;

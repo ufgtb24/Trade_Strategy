@@ -24,7 +24,7 @@
  * 一行一行写的原话编辑器(原子反馈 spec 第 1 节「面板的一行」):每行上面是行首(挂的 node,一块一块的表单式
  * 小块:等宽、黑字、白底细框,写 node 名和这一处 app 切的起止,见 annotate/lineHeads.ts 的 blockDates;这一处
  * 没有它的事件写灰字 none;悬停写全每一段),下面是这一行的原话(正常字体,一个多行文本区、不含换行,随内容
- * 长高)。反馈面板用它;正样本 note、盲看作答以后装同一个组件(状态由装它的 store 管,这里只是样子和按键)。
+ * 长高)。反馈面板用它(状态由装它的 store 管,这里只是样子和按键)。
  *
  * 状态不在这里:lines、cur(当前行)由装它的一方给,改动经 ops 回调(规则见 annotate/draftLines.ts)。
  * 按键(都在这一行自己的文本区上接,先于面板的守卫;输入法组字中一概不接,组字时 Enter 上屏、Esc 取消组字):
@@ -35,12 +35,12 @@
  * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后)。Enter、Esc 归面板(在 window 捕获阶段截下)。
  * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
  * data-testid(前缀 tid):每行 `<tid>-line`(data-line 是行号,从 0 起)、行首 `<tid>-head`、一块 `<tid>-head-block`
- * (data-node)、原话的文本区 `<tid>-note`(沿用只有一段 note 时的名字:写字的地方)。
+ * (data-node)、原话的文本区 `<tid>-note`(写字的地方)。
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'
 import { blockDates, blockTitle } from '../annotate/lineHeads'
-import { isComposingKey } from './feedbackPanel'
+import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
 
 export interface LinesOps {
   /** 光标进了第 i 行 */
@@ -63,7 +63,7 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   /** 一行文本区最高多高(像素),再多在框里滚动 */
   maxLineH?: number
-}>(), { tid: 'lines', placeholder: '', maxLineH: 160 })
+}>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H })
 
 const HEAD_HINT = "this line's head: the nodes this line is about, each with the dates the app cuts it at here"
 
@@ -75,7 +75,7 @@ const anyText = computed(() => props.lines.some(l => l.text !== ''))
 /** 文本区随内容长高(到上限为止);量不出内容高(还没排版)时不动 */
 function grow(el: HTMLTextAreaElement) {
   el.style.height = 'auto'
-  if (el.scrollHeight > 0) el.style.height = `${Math.min(el.scrollHeight + el.offsetHeight - el.clientHeight, props.maxLineH)}px`
+  if (el.scrollHeight > 0) el.style.height = `${noteHeight(el.scrollHeight, el.offsetHeight - el.clientHeight, props.maxLineH)}px`
 }
 function growAll() { for (const el of els.slice(0, props.lines.length)) if (el) grow(el) }
 

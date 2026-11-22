@@ -13,7 +13,7 @@
  *   (显示栏和副图都露着);clampToViewport:按住页头拖动时,面板整块留在视口里;
  * - rangeBandPx:贯穿主副图的竖带(拖选中的那条、选中的反馈那条)的左右(像素):整根 K 线对齐,裁到图区内;
  * - selectedBandPx:选中的反馈那条竖带,另给出哪一侧被图区裁掉(那一侧不画边线);
- * - NOTE_MAX_H / noteHeight:note 文本区随内容长高,到上限为止(再多就在框里滚动)。
+ * - NOTE_MAX_H / noteHeight:原话每一行的文本区随内容长高,到上限为止(再多就在框里滚动;LinesEditor 用)。
  */
 
 /** 判定要用到的按键字段(KeyboardEvent 的子集,单测好造)。 */
@@ -159,10 +159,10 @@ export function selectedBandPx(i0: number, i1: number, toPx: (i: number) => numb
            cutRight: Math.max(toPx(i0), toPx(i1)) + bw / 2 > plotRight }
 }
 
-/** note 文本区的最高高度(像素,待验证):约八行,再多就在框里滚动。 */
+/** 原话一行的文本区最高多高(像素,待验证):约八行,再多就在框里滚动。 */
 export const NOTE_MAX_H = 160
 
-/** note 文本区该有的高度:内容高 contentH 加上下边框 borderH,不超过上限。 */
+/** 原话一行的文本区该有的高度:内容高 contentH 加上下边框 borderH,不超过上限。 */
 export function noteHeight(contentH: number, borderH: number, max = NOTE_MAX_H): number {
   return Math.min(contentH + borderH, max)
 }

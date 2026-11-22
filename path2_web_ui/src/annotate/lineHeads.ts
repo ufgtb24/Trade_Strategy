@@ -2,8 +2,8 @@
  * 行首挂的 node 的块字段怎么取(原子反馈 spec 第 2 节「起一行」、第 5 节反馈 lines 里行首挂的 node):
  * 用户在面板里点一个 node 按钮,这个 node 加到一行的行首时,块里存四样——见到的段 seen、取它时的 app 版本 ver、
  * 这一组对应这一处存下的哪段基准 event 起止 ref、见到的段从哪来 seen_from。纯函数,不碰网络和界面;
- * 面板(stores/feedback.ts)在加进来的那一下调它,旧反馈的一次性标准化脚本也要和它取得一模一样,
- * 所以两边过同一份带答案的例子文件 tests/path2_web/fixtures/head_block_examples.json。
+ * 面板(stores/feedback.ts)在加进来的那一下调它。取法的答案写在前后端共用的例子文件
+ * tests/path2_web/fixtures/head_block_examples.json 里:前端单测逐例核这里,后端测试核后端取到的四样与它的一致。
  *
  * 分两层,下层只用后端也给得出的东西:
  * - hitShapes(适配层,只在前端):把单股预览的结果(hit、事件、交易日)换成每个 hit 的四样——起点日期、买点日、
@@ -25,7 +25,7 @@
  *   · 组的先后:组里的 hit 在这一处范围 [start, end] 里最早的买点日先(没有的排最后),同一天按见到的段的
  *     起止;默认绑第一组(agent 默认 D4:几个事件组默认绑第一个买点日那次的);
  *   · 块:有组时 {node, seen: 第一组的各段, ver, ref?, seen_from: 'hit'};这一处当前版没有这个 node 的事件时
- *     {node, seen: [], ver}(当前版已不买时退到候选、旧段的退路归另一张票,扩在这里)。
+ *     {node, seen: [], ver}。
  * 只比日期、只读 node 名,不认任何具体事件类型。
  */
 import type { EventDict, HitDict } from '../types'

@@ -22,7 +22,7 @@ import { headBlock, type HitShape } from '../src/annotate/lineHeads'
  *    - 只改字:存回仍是旧形状(note 改了、点出的 node 照旧、没有 lines);
  *    - 挂了行首:note 按换行拆成行;原来点出的单独摆在 old nodes,界面不替你挂,点哪个就挂到光标所在的那一行;
  *      没挂上的列在 dropped;存下的 lines 往回连出的 note 与原来一字不差、nodes 只剩挂上的;
- *    - 原来和别处共享一个旧 issue 的:挂了行首就离开那个 issue(面板提示 leaves shared issue),别处原样。
+ *    - 原来和别处共享一个旧 issue 的:挂了行首就离开那个 issue(面板提示 issue leaving),别处原样。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -300,14 +300,15 @@ test.describe('反馈一行一行写、行首挂 node(new_step + 手写 mapping,
     await openOnDay(page, plan.days[4])
     expect(await page.evaluate(() => (window as any).__e2e.fb().panel?.editingId)).toBe(SHARED_A)
     await expect(panel(page).getByTestId('feedback-leaves')).toHaveCount(0)
-    await clickNode(page, 'today')                                 // 写着字的那一行:另起一行挂 today
+    await panel(page).getByTestId('feedback-note').first().click()
+    await panel(page).locator('[data-testid="feedback-legacy-node"][data-node="today"]').click()   // 原来点出的 today 挂到这一行
     await expect(panel(page).getByTestId('feedback-leaves')).toContainText('others 1')
     await expect(panel(page).getByTestId('feedback-share')).toHaveCount(0)
     await page.keyboard.press('Enter')
     await expect(panel(page)).toHaveCount(0)
     await expect.poll(async () => !!(await recordOf(page, SHARED_A)).lines).toBe(true)
     const left = await recordOf(page, SHARED_A)
-    expect(['issue' in left, left.note, left.nodes]).toEqual([false, '追得太高\n', ['today']])
+    expect(['issue' in left, left.note, left.nodes]).toEqual([false, '追得太高', ['today']])   // note 一字不差
     expect(await recordOf(page, SHARED_B)).toEqual(otherBefore)
     expect(otherBefore.issue).toBe('i-e2e-1')
   })

@@ -1247,7 +1247,7 @@ describe('一行一行写:新形状的存取与旧反馈改成新写法(D11)', (
     const { ann, view, fb } = await setup(olds())
     await enterCompare(view)
     fb.open({ id: 'f-pc-2' })
-    expect(fb.panel?.stored).toBe(true)
+    expect(fb.panel?.storedNew).toBe(true)
     expect(fb.panel?.legacy).toEqual([])
     expect(fb.panelNew).toBe(true)
     expect(fb.panelIssues).toEqual([])

@@ -89,7 +89,7 @@ export interface FeedbackPanel extends FeedbackRange {
   lines: DraftLine[]
   cur: number
   legacy: string[]
-  stored?: true
+  storedNew?: true
   link?: string
 }
 
@@ -259,7 +259,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
       symbol: hit.chart.symbol, start: fb.start, end: fb.end, target: fb.target,
       editingId: fb.id, lines, cur: lines.length - 1, legacy: fb.lines ? [] : [...(fb.nodes ?? [])], link: issueKey(fb),
     }
-    if (fb.lines) p.stored = true
+    if (fb.lines) p.storedNew = true
     if (fb.target === 'family' && fb.family_start) p.family_start = fb.family_start
     if (fb.reference) p.reference = fb.reference
     panel.value = p
@@ -345,7 +345,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   }
 
   /** 草稿存成新形状:挂了行首,或改的这条原来就是新形状。 */
-  const panelNew = computed(() => !!panel.value && (!!panel.value.stored || hasHeads(panel.value.lines)))
+  const panelNew = computed(() => !!panel.value && (!!panel.value.storedNew || hasHeads(panel.value.lines)))
   /** 要存成新形状时,原来点出的 node 里还没挂到任何一行的(存了就不再记;面板提示)。 */
   const panelUnplaced = computed<string[]>(() => {
     const p = panel.value
