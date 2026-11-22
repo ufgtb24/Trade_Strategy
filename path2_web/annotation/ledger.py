@@ -57,7 +57,7 @@
 - 理由、原话、改法、补充、拟改、图等文字里有半角双引号(原话里的引号用「」)、换行,或「」不成对(识别固定句时
   成对的「…」里面会遮掉,不成对的会把后面真的固定句一起遮掉);
 - 原话以外的自由文字(理由、改法、补充、拟改等)里出现固定句的开头(FIXED_MARKS:「出局核对：用户定为」「两轮之间
-  用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」,以及固定标志「按 setback 理解」
+  用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」,以及固定标志「按 setback 理解」
   「用户明说这样就算这次失败」):固定句、固定标志只能由专用的子命令(标志由 between、said 的 --setback 和 between
   的 --invalidation)生成。用户原话(--quote)里出现它们照写:识别固定句时跳过原话(见下面「固定句」末尾);
 - where 不是标识符写法(node、node.where、node.cut 这类,没点 node 写 none);
@@ -75,6 +75,8 @@
   (拦了定格就停在半截);
 - 出局核对的作答、两轮之间明说算失败的话(between --invalidation)落在 where 为 none 的行上(新起的,或接着写的
   那一行是 none):出局清单按 where 找撑着的话,none 是占位、对不上 app 里的哪一处;
+- 引特征条目时:特征按编号或名字找不到、名字不唯一,它的定义不是四段写法,引的条目或口径在现在的定义里没有,
+  用法不是 block / require,特征名里有「」或「；」(写进去认不回来);
 
 固定句(写进 state;下一块的检查认这些句子,不认开头词。生成见 *_sentence,识别见 decisions)
 ---------------------------------------------------------------------------------------
@@ -92,7 +94,14 @@
   `升级题（<issue 名>）：用户选去图上标（<股票 日期、…>）`(图里不许有全角括号;issue 名同摘要;一行的 from 可能跨几个 issue,
   答的是哪一个只认句子里写的,识别出的 Decision.ids 就是它;旧写法没有括号,ids 为空);
 - 切法题:`切法题：用户定为改切法` / `切法题：用户定为现在的切法对`,后接 `；涉及 <股票 日期、…>`;
-- 用户同意不再作数:`用户同意不再作数（<反馈编号、…>）：「<原话>」`。
+- 用户同意不再作数:`用户同意不再作数（<反馈编号、…>）：「<原话>」`;
+- 引特征条目(条件行写明它对的是哪个特征的哪一条,由 cites 认、不进 decisions):
+  `引特征条目（会话读出|用户定）：<特征编号>「<特征名>」<段> <n>[ / 口径 <m>]，拿来挡|拿来要求`。括号里写这条条件对
+  哪一条是谁认的:缺省「会话读出」(会话照条件的写法认的,不记成用户的),用户在题里答了的才写「用户定」。段是
+  都要有 / 有一种就算 / 辅证 / 反证,写法同特征定义(path2_web/annotation/feature_definition.py)里那一条的 part;
+  认编号,名字只给人看(改名不影响)。
+  「拿来挡」= 这一条成立就不买(如「没派发才买」的 no_dump),「拿来要求」= 这一条成立才买。只在写下时核特征、
+  条目在现在的定义里找得到;后来那一条被删了,这句照样留着(四项核对据此找出用到它的条件,见 feature_checks.py)。
 每句前面紧贴「日期 」(新起一行时在开头词后面,接着写时在「；」后面),识别时连日期一起取出。原话可以连着几段
 「…」「…」,识别时一并取出。识别只看原话以外的部分:成对的「…」里面先遮掉再找固定句和标志,所以原话里出现的
 固定句、标志(用户的话里本来就可能有「setback」这类词)不会被认成固定句;找不到成对」的「不遮。
@@ -109,7 +118,8 @@
   每个都返回一段给会话看的说明(写了什么、落在哪);没有要改的(已经是这个值)时不写文件,说明里写明;
 - 定格:freeze_round(调 revision.start_round、存原样、写快照、核对,不过就恢复)、write_round_snapshot(从已有
   round 文件写快照:续跑、还没有 app 那一轮建好 app 之后用);
-- 识别:decisions(一行 state 里的全部固定句)、head_of、find_redefined_consent;
+- 识别:decisions(一行 state 里的全部固定句)、cites(一行里的全部「引特征条目」)、head_of、find_redefined_consent;
+- 引特征条目:cite_sentence、record_cite、parse_part、find_feature(要传标注里现在的特征 features,由命令行外壳读好;本模块不读标注);
 - 抽看的回答:record_pool_answer(写进抽样文件,不在 mapping 里)。
 全部写入函数的第一个参数是 mapping 文件路径(显式传,不查注册表);mod 是这个 app 的模块(给了才做 _read_one 那一项
 校验,命令行总是给)。
@@ -190,8 +200,12 @@ def check_text(text, what: str = "文字") -> str:
 # 去放行 redefined)。用户原话里照写:识别时原话里面先遮掉(_mask_quotes),认不成固定句。
 SETBACK_MARK = "按 setback 理解"     # 两轮之间用户只说了「以后别买」、没明说这一次从此不买:按暂时利空写成能回来的
 INVALIDATION_MARK = "用户明说这样就算这次失败"   # 两轮之间用户明说这样就算这次失败:撑得住回不来的写法
+CITE_MARK = "引特征条目（"          # 条件行写明它对的是哪个特征的哪一条(cite_sentence)
+CITE_USES = {"block": "挡", "require": "要求"}   # 条件怎么用那一条:成立就挡 / 成立才过
+CITE_BY = {"session": "会话读出", "user": "用户定"}  # 这条条件对哪一条是谁认的
 FIXED_MARKS = (("出局核对：用户定为", "outbound"), ("两轮之间用户定：", "between"), ("两轮之间用户说", "said"),
                ("升级题", "escalation"), ("切法题：用户定为", "cut"), ("用户同意不再作数（", "consent"),
+               (CITE_MARK, "cite"),
                (SETBACK_MARK, "between / said 的 --setback"), (INVALIDATION_MARK, "between 的 --invalidation"))
 
 
@@ -1474,6 +1488,123 @@ def record_consent(path, fids: Sequence[str], quote: str, *, where: Optional[str
                            new_head="noted", date=date, mod=mod)
     idxs = _named_or_by_fids(lay, where=where, row=row, fids=fids)
     return _row_or_new(path, lay, sentence, idxs=idxs, date=date, mod=mod) + _from_note(lay, idxs, fids)
+
+
+# ───────────────────────── 引特征条目 ─────────────────────────
+_PART = re.compile(r"^\s*(都要有|有一种就算|辅证|反证)\s*(\d+)\s*(?:/\s*口径\s*(\d+)\s*)?$")
+_RE_CITE = re.compile(_D + CITE_MARK + r"(会话读出|用户定)）：(w-[^\s「」,，、:：/]+-\d+)「(＿*)」"
+                      r"(都要有|有一种就算|辅证|反证) (\d+)(?: / 口径 (\d+))?，拿来(挡|要求)")
+
+
+@dataclass(frozen=True)
+class Cite:
+    """条件行里的一句「引特征条目」:这条条件对的是特征 fid 的哪一条。part 同特征定义的写法(「有一种就算 1」
+    「有一种就算 1 / 口径 1」,见 feature_definition.Item.part);role、number、measure 是拆开的段、编号、口径编号
+    (没有口径为 None);use 是条件怎么用这一条:block(这一条成立就挡,如「没派发才买」)/ require(这一条成立才过);
+    name 是写下时的特征名,只给人看(改名不影响,认编号);by 是谁认的这条条件对这一条:session(会话读出,缺省)/
+    user(用户在题里定的)。"""
+    date: str
+    fid: str
+    name: str
+    role: str
+    number: int
+    measure: Optional[int]
+    use: str
+    by: str = "session"
+
+    @property
+    def part(self) -> str:
+        return f"{self.role} {self.number}" + (f" / 口径 {self.measure}" if self.measure is not None else "")
+
+
+def cites(state) -> list:
+    """一行 state 里的全部「引特征条目」(按出现次序)。识别同 decisions:原话里面先遮掉,原话里的同样字样不算。"""
+    if not isinstance(state, str):
+        return []
+    ms = _mask_quotes(state)
+    uses, by = {v: k for k, v in CITE_USES.items()}, {v: k for k, v in CITE_BY.items()}
+    out = []
+    for m in _RE_CITE.finditer(ms):
+        measure = _g(state, m, 7)
+        out.append(Cite(_g(state, m, 1), _g(state, m, 3), _g(state, m, 4), _g(state, m, 5), int(_g(state, m, 6)),
+                        int(measure) if measure is not None else None, uses[_g(state, m, 8)], by[_g(state, m, 2)]))
+    return out
+
+
+def parse_part(item) -> tuple:
+    """「有一种就算 1」「有一种就算 1 / 口径 1」(空白可多可少)→ (段, 编号, 口径编号或 None);写法不对 → LedgerError。"""
+    m = _PART.match(item if isinstance(item, str) else "")
+    if m is None:
+        raise LedgerError(f"条目要写成「<段> <编号>」或「<段> <编号> / 口径 <编号>」,段是 都要有 / 有一种就算 / 辅证 / "
+                          f"反证: {item!r}")
+    return m.group(1), int(m.group(2)), (int(m.group(3)) if m.group(3) else None)
+
+
+def find_feature(key, features: Sequence[Mapping]) -> Mapping:
+    """按编号或名字(名字要唯一)找特征;找不到、名字不唯一 → LedgerError。"""
+    if not isinstance(key, str) or not key.strip():
+        raise LedgerError("要给特征的名字或编号(w-…)")
+    key = key.strip()
+    found = [f for f in features if f.get("id") == key] or [f for f in features if f.get("name") == key]
+    if not found:
+        raise LedgerError(f"标注里没有叫「{key}」的特征(名字或编号都对不上):先在页面上建它,或经特征定义那一步新建")
+    if len(found) > 1:
+        raise LedgerError(f"有几个特征都叫「{key}」:{'、'.join(f['id'] for f in found)},改用编号")
+    return found[0]
+
+
+def cite_sentence(feature, item: str, use: str, features: Sequence[Mapping], by: str = "session") -> str:
+    """一句「引特征条目」:`引特征条目（会话读出|用户定）：<编号>「<名字>」<段> <n>[ / 口径 <m>]，拿来挡|拿来要求`。
+    features 是标注里现在的特征(read_annotations 的 state["features"])。特征、条目、口径要在这个特征现在的定义里
+    找得到(四段写法,见 feature_definition.py),否则拒写并列出有哪几条;use 只能是 block / require;by 是 session
+    (会话认的,缺省)或 user(用户在题里定的)。"""
+    from path2_web.annotation.feature_definition import parse_definition
+    if use not in CITE_USES:
+        raise LedgerError(f"--use 只能是 block(这一条成立就挡)/ require(这一条成立才过): {use!r}")
+    if by not in CITE_BY:
+        raise LedgerError(f"谁认的只能是 session / user: {by!r}")
+    f = find_feature(feature, features)
+    name = check_text(f.get("name"), "特征名")
+    if "「" in name or "」" in name or "；" in name:
+        raise LedgerError(f"特征名「{name}」里有「」或「；」,写进引用会认不回来:请用户在页面上改个名字再引")
+    role, number, measure = parse_part(item)
+    d = parse_definition(f.get("definition"))
+    if not d.structured:
+        raise LedgerError(f"特征「{name}」({f['id']})的定义不是四段写法,没有条目可引")
+    have = [p for i in d.items for p in (i.part, *(f"{i.part} / 口径 {x.number}" for x in i.measures))]
+    it = d.item(role, number)
+    if it is None or (measure is not None and all(x.number != measure for x in it.measures)):
+        want = f"{role} {number}" + (f" / 口径 {measure}" if measure is not None else "")
+        raise LedgerError(f"特征「{name}」({f['id']})现在的定义里没有「{want}」;有的是: {'、'.join(have) or '(没有条目)'}")
+    part = f"{role} {number}" + (f" / 口径 {measure}" if measure is not None else "")
+    return f"{CITE_MARK}{CITE_BY[by]}）：{f['id']}「{name}」{part}，拿来{CITE_USES[use]}"
+
+
+def record_cite(path, feature, items: Sequence[str], use: str, *, features: Sequence[Mapping], by: str = "session",
+                where: Optional[str] = None, row: Optional[int] = None, new: bool = False,
+                from_ids: Sequence[str] = (), head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
+    """在条件行上写明它对的是特征的哪几条(每条一句「引特征条目」,见 cite_sentence):接在 where(重名时加 row,或只给
+    row)那一行后面,开头词不动(给 head 才换);new=True 新起一行(要给 where 和 head)。那一行已经引过同一条、同一种
+    用法的(不论谁认的),不重写那一条;全都引过了就不写文件。"""
+    path, lay = _open(path)
+    date = _date(date)
+    sentences = list(dict.fromkeys(cite_sentence(feature, it, use, features, by) for it in items or ()))
+    if not sentences:
+        raise LedgerError("要给至少一条 --item")
+    if new:
+        if head is None:
+            raise LedgerError("新起一行要给 --head(这条条件现在的去向)")
+        return _row_or_new(path, lay, f"；{date} ".join(sentences), where=where, new=True, from_ids=from_ids,
+                           head=head, date=date, mod=mod)
+    idxs = _need_rows(lay, where=where, row=row)
+    def key(c: Cite) -> tuple:
+        return c.fid, c.part, c.use
+
+    have = {key(c) for i in idxs for c in cites(_rows(lay)[i]["state"])}
+    todo = [s for s in sentences if key(cites(f"{date} {s}")[0]) not in have]
+    if not todo:
+        return "这一行已经引了这几条,没写"
+    return _row_or_new(path, lay, f"；{date} ".join(todo), idxs=idxs, head=head, date=date, mod=mod)
 
 
 # ───────────────────────── 定格 ─────────────────────────
