@@ -11,7 +11,8 @@ import { REPO, annState, boxesOf, drag, routeTo, settled, startBackend, stopBack
  * 2. 焦点在 note 里:Delete 只删字(选着的框还在)、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮工具(打出
  *    大写字母)、空格打一个空格;焦点在面板的 node 按钮上:Delete 不删选着的框、也不删正在改的那条反馈,PageUp /
  *    PageDown 不换股,Shift+F / Shift+B 不点亮工具,空格不「点」按钮。对照:焦点离开面板后 PageDown 照旧换股。
- * 3. Esc 关面板、不存;Shift+L / Shift+R 改左右栏的宽:焦点在 body 时照常收起、面板还开着且整块在视口里、草稿原样;
+ * 3. Esc 关面板、不存;Shift+L / Shift+R 改左右栏的宽:焦点在 body 时照常收起、面板还开着、整块在视口里、跟着竖带
+ *    重新落位(不压竖带)、草稿原样;
  *    焦点在 note 里打出字母,在 node 按钮上什么都不做。
  * 截图(元素级)挂在测试结果里:平移后的面板与竖带(panel-after-pan.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  *
@@ -335,6 +336,12 @@ test.describe('反馈面板开着时草稿不丢', () => {
       const b = await panelBox(page)
       return b.x >= 0 && b.y >= 0 && b.x + b.width <= vp.width + 0.5 && b.y + b.height <= vp.height + 0.5
     }
+    /** 面板跟着竖带重新落位:不压竖带(在它左边或右边) */
+    const besideBand = async () => {
+      const b = await panelBox(page)
+      const band = (await page.getByTestId('feedback-selected-band').boundingBox())!
+      return b.x >= band.x + band.width - 1 || b.x + b.width <= band.x + 1
+    }
     for (const [k, col] of [['Shift+L', 'left-clip'], ['Shift+R', 'annotation-sidebar']] as const) {
       await expect(page.getByTestId(col)).toBeVisible()
       await page.keyboard.press(k)
@@ -342,11 +349,13 @@ test.describe('反馈面板开着时草稿不丢', () => {
       await page.waitForTimeout(300)
       expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
       expect(await inViewport()).toBe(true)
+      expect(await besideBand()).toBe(true)
       await page.keyboard.press(k)
       await expect(page.getByTestId(col)).toBeVisible()
       await page.waitForTimeout(300)
       expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
       expect(await inViewport()).toBe(true)
+      expect(await besideBand()).toBe(true)
     }
 
     // ── 焦点在 note 里:打出字母,不收栏;在 node 按钮上:什么都不做 ──
