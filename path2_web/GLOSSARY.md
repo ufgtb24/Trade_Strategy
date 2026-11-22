@@ -106,3 +106,30 @@ _Avoid_: 理由 —— 理由只是 issue 里的 note，issue 还包括点出的
 = a key on a blind-review card, pressed when the user remembers how that chart went on.
 按下后这张不作答、不进比例，补抽一张随机的。盲看只藏得住后续走势，藏不住记忆，所以由用户自己说「这张我认得」；工具不记用户看过什么，这个键是唯一的出口。
 
+**原子 / atom**：
+= a phrase the user marks inside a line of feedback so that the same thing can be picked again at other places.
+标成原子的说法就是一件事，可以在别的股票、别的反馈里挑来用；同一个原子 = 同一件事，改过字就是另一个原子。原子不绑 node、不绑日子，用在哪一段由那一行的行首给。原子跨 pattern 共用。和特征是两样东西：特征是图上标下来、带定义的东西，原子是反馈里的说法，不带定义。英文 atom 只作别名：代码里的 `path2/atoms/` 是放 detector 的目录，不是一回事。
+
+**行首 / line head**：
+= the part in front of one line of feedback that says which segment the line is about: zero or more nodes, and at most one 现象时段.
+挂一个 node，就显示它在这一处从哪天到哪天。把一头拨到另一天，是用户对这一头的切法，存进切法记录；没拨的那一头跟着 app 走，不算用户说过什么。几处共享同一行原话时，行首各处各管各的。买点 node（new_step 是 `today`）只能挂、不能拨；「该在这几天买」放正样本。
+_Avoid_: node 块 —— 研究里的临时说法，说「行首挂的 node」。
+
+**现象时段 / stretch / 自由时段**：
+= a date range in a line head saying that the thing the line describes happened on those days, without saying anything about how any node is cut.
+像派发这种横跨阶跃和新平台的事，只挂现象时段，不硬绑 node。行首里拨出的那一段可以转成现象时段：撤回切法，只留「现象在这几天」。一行至多一段。
+_Avoid_: 时段 —— 单说会和反馈拖的那段日期混。
+
+**切法 / cut**：
+= where one node's event starts and ends at one occurrence of the pattern.
+app 有它的切法，用户的看法存成切法记录；annotation-round 账本里的切法题（`cut`）说的也是它。「切法不准」说的是同一次形状上 app 把这个 node 切在了别处；它和「这里根本不该有」（`deny`）、「现象在这几天」（现象时段）是三种不同的意见。
+
+**切法记录 / annotated cut**：
+= the cut the user states for one node at one occurrence of the pattern: the ends they dialed or agreed to, or that the event should not be there.
+同一次形状、同一个 node 只一份，几条反馈里拨的都是这一份；从反馈的行首或副图 band 上说，买错、买对、没买到、不判的地方都能说。它是这一次形状的考题，不是规则：一个日期不推广成「以后都这样切」，一般规则仍写在原话里。删反馈不删它。不进 app 的条件，只用来核对每一版切得对不对。和框不是一回事：框说一个特征在这几天，切法记录说 app 的一个 node 在这一次该从哪到哪。
+_Avoid_: 切法陈述 —— 研究里的临时说法，指拨过的那一头，已并进本词条。
+
+**agree、deny、add / 认可、否认、补认**：
+= three things the user can say about a node in a line head besides dialing an end: the app cut this end right (agree), this event should not be here at all (deny), there should be one here that the app did not find (add).
+都存进切法记录。认可只说这一头，没动的那一头不等于认可。否认只有一种意思：这里根本不该有；想说「不该单独算一次、该并进前一次」，去拨前一次那块的头。补认可以带日期，也用来说「还该有另一次」。
+_Avoid_: 确认 —— 会和确认根 / confirm_idx、确认型（`path2/GLOSSARY.md:56`、`:59`）混，new_step 里两者都落在阶跃的头上；补认陈述 —— 已简称补认。

@@ -31,7 +31,7 @@ tb 内部的一个买点单元，从企稳确认根到退出根；一个 tb 可�
 一段振幅被控制在阈值以内的窄幅震荡区间。
 
 **派发 / 出货 / 高位出货 / dist**：
-机构或主力在高位把手里的筹码卖给追进来的人、获利了结。K 线上留下的痕迹不止一种：可以是单根高位放量、收阴、带长上影的 K 线，也可以是冲高之后连续几天放量急跌（如 IXHL 2025-07-24～08-01）。现有的公共派发 detector（`dist`）只认单根那一种。
+一种市场行为：机构把股价拉上去赚了钱，在高位卖出离场。怎么认（有一种就算的几种、都要有、辅证、反证、例图）由会话照用户的话起草、用户逐条确认，不写在词表里。现有的公共派发 detector（`dist`）只认单根 K 线那一种：高位放量、收阴、带长上影。
 
 **app**：
 一个走势形态的完整声明（拓扑 + where + 参数取值），可以独立扫描与评估；同一走势的不同版本是彼此平级的 app，不是主从关系。
@@ -131,7 +131,7 @@ _Avoid_: 确认窗 —— 那是调参流程自己划出的检查时段，范围
 ### 看图标注
 
 **特征**：
-用户在图上认出并标下来的一样东西，如横盘、缩量、放量突破；可以是一个框标的那一段，也可以是框上的一条属性。每个特征有一个特征名和一句定义，跨图、跨 pattern 共用。
+用户在图上认出并标下来的一样东西，如横盘、缩量、放量突破；可以是一个框标的那一段，也可以是框上的一条属性。每个特征有一个特征名和一句定义，跨图、跨 pattern 共用。名字说市场上正在发生、看不见的事的特征叫市场行为（如派发）。
 _Avoid_: 名字 —— 会被读成框上那几个字，而被计数、被定级的是那样东西本身；要素 —— 已退役的旧看图工作流用词（在事实表行上定出的是 / 否条件），不是一回事。
 
 **特征名**：
@@ -203,3 +203,18 @@ _Avoid_: exit —— 会读成卖出离场。
 = a reason that rules out buying only on the days it holds; once it no longer holds, the same occurrence of the pattern can be bought again.
 默认的那一种：用户的定义、negative sample 的理由、反馈的 note，没明说是 invalidation 的都按它理解。每天只按当天及以前看得到的走势重新判断，前面的 setback 不拖累后面：阶跃刚完、幅度太大，当天不买；之后站稳了，同一次阶跃照样能买。
 _Avoid_: negative —— 会和 negative sample 混：setback 是一条不该买的理由，negative sample 是对某一天下的判断；利空 —— 单说会读成消息面的坏消息（新闻、财报），这里说的是走势上的。
+
+**市场行为 / market behavior**：
+= a feature whose name refers to something happening in the market that cannot be seen directly, recognized by the visible shapes it leaves on the chart.
+如派发：名字说的是市场上正在发生什么，不是走势长什么样（那是普通特征，如底部平稳）。它和普通特征是同一种东西，没有开关；这个分法只影响起名、建词时怎么说。
+_Avoid_: 概念 —— 已改称市场行为；平时泛泛说的「概念」（如「组这个概念」）不在此列，单说会把两者读混。
+
+**都要有、有一种就算、辅证、反证**：
+= the four roles an item can have in a feature definition: required of every kind, enough on its own, supporting but not enough on its own, weakening but not enough on its own.
+特征定义里一条条目可以有的四种作用，只写用户说过的那几种。都要有：每一种样子、以后加进来的每一种都得满足的条件（派发：必须伴随下跌迹象）。有一种就算：每条一种看得见的样子，单独就够，对用户说「派发第 1 种」；某一种下面可以挂用户对怎么量它的裁决里不绑 pattern 的那一半。辅证：单独出现不算，和别的一起时让它更可信（派发：拉升涨幅过大）。反证：单独出现不能断定「不是」，但让「不是」更可信（派发：当天有稳住的迹象）。辅证、反证默认不改买点，要改由 pattern 定义说。和级（must 等）不是一回事：级说一个特征相对某个 pattern 要不要有，作用说一条条目在这个特征的定义里怎么用。
+_Avoid_: 必须有 —— 已是 must 的中文别名；痕迹 —— 只说得通市场行为，普通特征的那几种是看得见的样子本身，同一段用两个名字，会话就得先判是不是市场行为。
+
+**例图 / example**：
+= a chart the user has pointed to as showing, or as not showing, one feature, used as a test of how the feature is recognized.
+分两种：算的（这一种的例子，如 IXHL 2025-07-24～08-06 是派发第 1 种）和不算的（用户判过「这里不算」的，如 IZM 2024-04-16）。改定义或改 app 时拿它们当考题跑：算的该认出，不算的不该认出。和框不是一回事：框是用户在图上画出某个特征在这几天；例图是为一个特征点名的一处，可以是「不算」的，也不必画过框。
+_Avoid_: 反例 —— 已是 negative sample 的避用词（会被读成所有没标的日子），这里说「不算的例图」。
