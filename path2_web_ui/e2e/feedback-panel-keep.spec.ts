@@ -6,7 +6,7 @@ import { REPO, annState, boxesOf, drag, routeTo, settled, startBackend, stopBack
 /**
  * 反馈面板开着时草稿不丢(spec 6.13「作答面板」里面板不关与焦点按键的条款;实施票 07):
  * 1. 写了半句时平移(主图拖动)、缩放(滚轮、Ctrl+滚轮、副图 Shift+滚轮、副图 band 的缩放按钮)、副图滚动
- *    (拖低主副图分界线后改滚动位置)、主图按住 Shift 复制一天、复制一段:面板都还开着、草稿原样,
+ *    (拖低主副图分界线后改滚动位置、在滚动条的槽上点一下、按住滚动条拖)、主图按住 Shift 复制一天、复制一段:面板都还开着、草稿原样,
  *    复制的照旧进了剪贴板;平移完焦点还在 note 里,接着打的字接在后面。点图上别处(原地按下松开)照旧关、不存。
  * 2. 焦点在 note 里:Delete 只删字(选着的框、正在改的那条反馈都还在)、PageUp / PageDown 不换股、Shift+F / Shift+B 不点亮工具(打出
  *    大写字母)、空格打一个空格;焦点在面板的 node 按钮上:Delete 不删选着的框、也不删正在改的那条反馈,PageUp /
@@ -163,7 +163,9 @@ async function writeDraft(page: Page, text = DRAFT) {
   await expect.poll(async () => (await fbPanel(page))?.note).toBe(text)
 }
 
-test.use({ viewport: { width: 2560, height: 1440 }, permissions: ['clipboard-read', 'clipboard-write'] })
+// 无头浏览器默认把滚动条藏成浮在内容上的(没有能按的一条);去掉 --hide-scrollbars,副图外框才有一条真滚动条可按
+test.use({ viewport: { width: 2560, height: 1440 }, permissions: ['clipboard-read', 'clipboard-write'],
+           launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
 
 test.describe('反馈面板开着时草稿不丢', () => {
   test.setTimeout(600_000)
@@ -227,8 +229,8 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await expect(readout).not.toHaveText(factor!)
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
 
-    // ── 副图滚动:先把主副图分界线往下拖(副图外框变矮、滚得动了;拖分界线也不关面板),再改滚动位置。
-    //    按在滚动条上不算点面板外由单测管(无头浏览器的滚动条是浮在内容上的,没有能按的一条) ──
+    // ── 副图滚动:先把主副图分界线往下拖(副图外框变矮、滚得动了;拖分界线也不关面板),再改滚动位置、
+    //    在滚动条的槽上点一下(原地按下松开,翻一页)、按住滚动条拖 ──
     const divider = (await page.locator('.resizable-divider').boundingBox())!
     const pb = await panelBox(page)
     const dx = pb.x > divider.x + 200 ? divider.x + 100 : pb.x + pb.width + 100
@@ -244,6 +246,32 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await outer.evaluate(el => { el.scrollTop = 0 })
     await page.waitForTimeout(200)
     await outer.evaluate(el => { el.scrollTop = Math.round((el.scrollHeight - el.clientHeight) / 2) })
+    await page.waitForTimeout(200)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+    const bar = await outer.evaluate((el: HTMLElement) => {
+      const r = el.getBoundingClientRect()
+      return { w: el.offsetWidth - el.clientWidth, right: r.right, top: r.top, height: r.height,
+               thumb: r.top + (el.scrollTop + el.clientHeight / 2) / el.scrollHeight * r.height }
+    })
+    expect(bar.w, '副图外框要有滚动条').toBeGreaterThan(0)
+    const bx = bar.right - bar.w / 2 - 1
+    let top0 = await outer.evaluate(el => el.scrollTop)
+    await page.mouse.move(bx, bar.top + bar.height - 20)           // 槽的下端(滑块在中间):点一下翻一页
+    await page.mouse.down()
+    await page.mouse.up()
+    await expect.poll(() => outer.evaluate(el => el.scrollTop)).not.toBe(top0)
+    await page.waitForTimeout(200)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+    const thumb = (await outer.evaluate((el: HTMLElement) => {
+      const r = el.getBoundingClientRect()
+      return r.top + (el.scrollTop + el.clientHeight / 2) / el.scrollHeight * r.height
+    }))
+    top0 = await outer.evaluate(el => el.scrollTop)
+    await page.mouse.move(bx, thumb)                               // 按住滚动条(滑块一带)往上拖
+    await page.mouse.down()
+    await page.mouse.move(bx, bar.top + 6, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(() => outer.evaluate(el => el.scrollTop)).not.toBe(top0)
     await page.waitForTimeout(200)
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
     await expect.poll(() => noteFocused(page)).toBe(true)
