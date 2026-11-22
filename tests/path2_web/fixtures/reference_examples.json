@@ -5,7 +5,8 @@
   "买点 node 是 end_node(plat.today:plat 事件 today 槽里的每个子段,跨度里每一根都是买点日);基准 node 是各例的 declared(mapping 声明的 reference)。",
   "cases:feedback 是一条反馈(日期);verdict 是用户对它的逐天判断(mapping 会话段 verdicts 里这条反馈的那一项,{upheld: 还算的日子, cleared: 不算的日子};没有这个键即没有记录);pos_days 是这只股票上、这个 pattern 的用户正样本日(只取样本日当天;没有这个键即没有正样本);expect.status 是后端判的状态(matched / unjudged / unmatched / lost),expect.hits 是这条反馈收进来的 hit(选中它时牵出的,前后端都要给出这一批),expect.days(有才比)是后端按天拆开的买点日(feedback_check 的 in_range / upheld / unjudged / cleared,以及有正样本日的例子里的 pos_sample;没写 pos_sample 的当空)。row 对应决策票 16 或 17(写「票17 …」的)表里的哪一行;写「正样本日」的是正样本日按「不算」算的那几例。",
   "families:新建整族反馈时,从起点为 start 的那一族 hit 里取出的基准 event 起止(去重、按起止排序,不合并):前端存进 reference.spans 的就是它,后端各 hit 的基准 event 起止合起来也必须是它。",
-  "ranges:新建一天、一段的反馈(和拖边改起止)时,从买点日落在 [start, end] 里的那些 hit 里取出的基准 event 起止(去重、按起止排序,不合并;跨了几次形状就几段):前端存进 reference.spans 的就是它,后端这些 hit 的基准 event 起止合起来也必须是它。"
+  "ranges:新建一天、一段的反馈(和拖边改起止)时,从买点日落在 [start, end] 里的那些 hit 里取出的基准 event 起止(去重、按起止排序,不合并;跨了几次形状就几段):前端存进 reference.spans 的就是它,后端这些 hit 的基准 event 起止合起来也必须是它。",
+  "cuts(有才带):这只股票上这个 pattern 的切法记录(重放结果里一张图的 annotated_cuts 的形状)。认同一次形状时并上用户对基准 node 的切法:node 是基准 node、拨过或认可过的(否认、补认不算)、用户那段或 ref、seen 与反馈存下的某一段共用 K 线的那几份,用户那段并进认同一次形状用的起止(并上,不是替换)。row 写「票13」的是这几例(实施票 13)。"
  ],
  "days": [
   "2025-01-02",
@@ -1750,6 +1751,364 @@
     }
    },
    "why": "没存形状起止的一天、一段只按范围判,没有同一次形状,正样本日一组恒空"
+  },
+  {
+   "name": "切法记录拨长后盖住后段:后段在买的日子还没评",
+   "row": "票13 只和切法记录共用 K 线",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-03-07",
+    "end": "2025-03-07",
+    "family_start": "2025-02-27",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-02-28",
+       "2025-03-04"
+      ]
+     ]
+    }
+   },
+   "cuts": [
+    {
+     "id": "c-pc-1",
+     "pattern": "p",
+     "app_id": "a",
+     "app_ver": "v",
+     "node": "step",
+     "seen": [
+      [
+       "2025-02-28",
+       "2025-03-04"
+      ]
+     ],
+     "end": "2025-03-06",
+     "ref": [
+      "2025-02-28",
+      "2025-03-04"
+     ]
+    }
+   ],
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hJ2"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-03-10"
+     ],
+     "cleared": []
+    }
+   },
+   "why": "同「切成两段」那例,用户把阶跃拨成 02-28～03-06:后段 03-05～03-06 和存下的起止不共用 K 线、只和用户那段共用,并上后算同一次形状,它在买 03-10 而用户没评过 → 还没评(不并上时规则放过成 unmatched,错买点挪了位置显示成改好了)"
+  },
+  {
+   "name": "切法记录比存下的段短:原来认得出的同一次照样认得出",
+   "row": "票13 并上不是替换",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-13",
+    "end": "2025-01-14",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-10"
+      ]
+     ]
+    }
+   },
+   "cuts": [
+    {
+     "id": "c-pc-1",
+     "pattern": "p",
+     "app_id": "a",
+     "app_ver": "v",
+     "node": "step",
+     "seen": [
+      [
+       "2025-01-07",
+       "2025-01-10"
+      ]
+     ],
+     "start": "2025-01-09",
+     "ref": [
+      "2025-01-07",
+      "2025-01-10"
+     ]
+    }
+   ],
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-01-30",
+      "2025-01-31"
+     ],
+     "cleared": []
+    }
+   },
+   "why": "用户把起点拨到 01-09,用户那段 01-09～01-10 和当前阶跃 01-06～01-08 不共用 K 线;存下的 01-07～01-10 照旧算,当前阶跃和它共用 K 线,同一次形状照样认得出(替换的话就丢了)"
+  },
+  {
+   "name": "另一次形状上的切法记录不并进来",
+   "row": "票13 另一次形状的切法记录",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-01-10",
+    "end": "2025-01-15",
+    "family_start": "2025-01-02",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-01-07",
+       "2025-01-07"
+      ]
+     ]
+    }
+   },
+   "cuts": [
+    {
+     "id": "c-pc-2",
+     "pattern": "p",
+     "app_id": "a",
+     "app_ver": "v",
+     "node": "step",
+     "seen": [
+      [
+       "2025-03-05",
+       "2025-03-06"
+      ]
+     ],
+     "start": "2025-03-04",
+     "ref": [
+      "2025-03-05",
+      "2025-03-06"
+     ]
+    }
+   ],
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hA"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-01-30",
+      "2025-01-31"
+     ],
+     "cleared": []
+    }
+   },
+   "why": "同 QBTS 那例;另有一份切在 03 月那次阶跃上的记录,它的用户那段、ref、见到的段都和这条存下的起止不共用 K 线,不是这一次形状的切法,不并进来(并进来就会把 hJ2 在 03-10 的买点错算成这条的还没评)"
+  },
+  {
+   "name": "切法记录让认不出的形状认得出,在买的日子全记不算:unmatched 不是 lost",
+   "row": "票13 认得出就不进第三态",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-03-13",
+    "end": "2025-03-14",
+    "family_start": "2025-03-12",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-03-13",
+       "2025-03-14"
+      ]
+     ]
+    }
+   },
+   "cuts": [
+    {
+     "id": "c-pc-3",
+     "pattern": "p",
+     "app_id": "a",
+     "app_ver": "v",
+     "node": "step",
+     "seen": [
+      [
+       "2025-03-13",
+       "2025-03-14"
+      ]
+     ],
+     "end": "2025-03-17",
+     "ref": [
+      "2025-03-13",
+      "2025-03-14"
+     ]
+    }
+   ],
+   "verdict": {
+    "cleared": [
+     "2025-03-20"
+    ]
+   },
+   "expect": {
+    "status": "unmatched",
+    "hits": [],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [],
+     "cleared": [
+      "2025-03-20"
+     ]
+    }
+   },
+   "why": "存下的 03-13～03-14 当前没有阶跃和它共用 K 线(不并上是 lost);用户把终点拨到 03-17,当前阶跃 03-17～03-18 和用户那段共用 K 线,同一次形状认得出;它在买的 03-20 用户记了不算 → unmatched"
+  },
+  {
+   "name": "同上没有逐天判断:还没评",
+   "row": "票13 认得出就不进第三态",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-03-13",
+    "end": "2025-03-14",
+    "family_start": "2025-03-12",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-03-13",
+       "2025-03-14"
+      ]
+     ]
+    }
+   },
+   "cuts": [
+    {
+     "id": "c-pc-3",
+     "pattern": "p",
+     "app_id": "a",
+     "app_ver": "v",
+     "node": "step",
+     "seen": [
+      [
+       "2025-03-13",
+       "2025-03-14"
+      ]
+     ],
+     "end": "2025-03-17",
+     "ref": [
+      "2025-03-13",
+      "2025-03-14"
+     ]
+    }
+   ],
+   "expect": {
+    "status": "unjudged",
+    "hits": [
+     "hD"
+    ],
+    "days": {
+     "in_range": [],
+     "upheld": [],
+     "unjudged": [
+      "2025-03-20"
+     ],
+     "cleared": []
+    }
+   },
+   "why": "同上,用户没评过 03-20 → 还没评"
+  },
+  {
+   "name": "否认、补认、别的 node 上的切法记录都不并",
+   "row": "票13 只并基准 node 上拨过或认可过的",
+   "declared": "step",
+   "feedback": {
+    "target": "family",
+    "start": "2025-03-13",
+    "end": "2025-03-14",
+    "family_start": "2025-03-12",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2025-03-13",
+       "2025-03-14"
+      ]
+     ]
+    }
+   },
+   "cuts": [
+    {
+     "id": "c-pc-4",
+     "pattern": "p",
+     "app_id": "a",
+     "app_ver": "v",
+     "node": "step",
+     "seen": [
+      [
+       "2025-03-13",
+       "2025-03-17"
+      ]
+     ],
+     "deny": true,
+     "ref": [
+      "2025-03-13",
+      "2025-03-14"
+     ]
+    },
+    {
+     "id": "c-pc-5",
+     "pattern": "p",
+     "app_id": "a",
+     "app_ver": "v",
+     "node": "step",
+     "seen": [],
+     "add": true,
+     "start": "2025-03-14",
+     "end": "2025-03-18",
+     "ref": [
+      "2025-03-13",
+      "2025-03-14"
+     ]
+    },
+    {
+     "id": "c-pc-6",
+     "pattern": "p",
+     "app_id": "a",
+     "app_ver": "v",
+     "node": "plat",
+     "seen": [
+      [
+       "2025-03-12",
+       "2025-03-14"
+      ]
+     ],
+     "end": "2025-03-20",
+     "ref": [
+      "2025-03-13",
+      "2025-03-14"
+     ]
+    }
+   ],
+   "expect": {
+    "status": "lost",
+    "hits": []
+   },
+   "why": "否认说这里根本不该有、补认说还该有另一次,都不是这一次形状的切法;plat 上的切法不是基准 node 的。三份都不并,存下的起止当前没有阶跃共用 K 线 → 照旧 lost"
   }
  ],
  "families": [

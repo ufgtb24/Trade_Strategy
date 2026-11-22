@@ -19,6 +19,13 @@ reference node):反馈记录的 reference = {node, spans} 是写反馈时当天�
 K 线。只比日期,不认是哪种走势。一天、一段的反馈没带 reference(补存之前写下的)只按范围判,不进第三态;整族反馈
 没带的记第三态。
 
+认同一次形状时并上用户对基准 node 的切法(shape_spans):这只股票上、这个 pattern 的切法记录里,node 是基准 node、
+拨过或认可过的(否认、补认不算:前者说这里根本不该有,后者说还该有另一次),只要它的用户那段(store.cut_span)、
+写下时这次形状的基准 event 起止(ref)或见到的段(seen)和反馈存下的某一段共用 K 线,它就是这条反馈这一次形状上
+的切法,用户那段并进认同一次形状用的起止。是「并上」不是「替换」:存下的起止照旧算,用户把段拨短时原来认得出的
+同一次不丢;切法记录不写进存下的起止,只在比对时并上。另一次形状上的切法记录和存下的起止不共用 K 线,不并进来。
+没存 reference、或存的基准 node 不是 mapping 现在声明的反馈,没有可对的起止,也就不并切法记录。
+
 用户的逐天判断(verdict,mapping 会话段 verdicts 里这条反馈的那一项,格式见 path2_web/mapping.py 的模块说明):
 upheld 的日子是用户说「还算」(这天 app 在买就还算这条的错),cleared 是「不算」(这天不计)。判法只比日期、
 减掉记录里的日子,不认是哪种走势;逐天判断只从会话账本来,这里不替用户判。
@@ -41,6 +48,7 @@ from typing import TYPE_CHECKING, Iterable, Mapping, Optional, Sequence
 
 # 会话账本里「定义改过」的原因标签:挂了它的 matched 反馈不再算朱红(spec 6.14);逐天判断的两个键。取值只在
 # path2_web/mapping.py(mapping 会话段的格式)写一处,这里引用同一组常量。
+from path2_web.annotation.store import cut_span
 from path2_web.mapping import TAG_REDEFINED, VERDICT_CLEARED, VERDICT_UPHELD
 
 if TYPE_CHECKING:
@@ -71,10 +79,38 @@ def _stored_spans(fb: Mapping, buys: "AppBuys") -> Optional[list]:
     return list(ref.get("spans") or ())
 
 
-def same_shape_hits(fb: Mapping, buys: "AppBuys") -> list[int]:
-    """反馈的同一次形状上还在买的 hit(buys.hits 里的下标):基准 event 与存下的某一段共用 K 线、而且在买
-    (买点日不论在哪)。逐个 hit 判,不按族合并起止;认不了存下的起止时(_stored_spans 为 None)为空。"""
-    spans = _stored_spans(fb, buys)
+def pattern_cuts(state: Mapping, pattern: str) -> dict:
+    """重放出的标注状态里这个 pattern 的切法记录,按股票:{股票: [切法记录]}(各股票下的先后照状态里的)。
+    判法的 cuts 参数就传其中一只股票的那一份。"""
+    return {c["symbol"]: [x for x in c["annotated_cuts"] if x["pattern"] == pattern]
+            for c in state["charts"] if any(x["pattern"] == pattern for x in c.get("annotated_cuts", ()))}
+
+
+def shape_spans(fb: Mapping, buys: "AppBuys", cuts: Optional[Iterable[Mapping]] = None) -> Optional[list]:
+    """认这条反馈的同一次形状用的起止:存下的基准 event 起止,并上这一次形状上用户对基准 node 的切法(模块说明
+    「认同一次形状时并上……」)。认不了存下的起止时为 None(_stored_spans)。cuts 是这只股票上这个 pattern 的
+    切法记录(pattern_cuts 的一只股票那份;不传或 None 当没有,结果就是存下的起止)。"""
+    stored = _stored_spans(fb, buys)
+    if not stored:
+        return stored
+    joined = []
+    for c in cuts or ():
+        if c["node"] != buys.reference or c.get("deny") or c.get("add"):
+            continue
+        mine = cut_span(c)
+        if mine is None:
+            continue
+        marks = [mine, *c["seen"], *([c["ref"]] if c.get("ref") else [])]
+        if any(_overlaps(a, b) for a in marks for b in stored):
+            joined.append(tuple(mine))
+    return stored + joined
+
+
+def same_shape_hits(fb: Mapping, buys: "AppBuys", cuts: Optional[Iterable[Mapping]] = None) -> list[int]:
+    """反馈的同一次形状上还在买的 hit(buys.hits 里的下标):基准 event 与认同一次形状用的某一段(shape_spans:
+    存下的起止并上切法记录)共用 K 线、而且在买(买点日不论在哪)。逐个 hit 判,不按族合并起止;认不了存下的
+    起止时为空。"""
+    spans = shape_spans(fb, buys, cuts)
     if not spans:
         return []
     return [i for i, h in enumerate(buys.hits)
@@ -88,16 +124,18 @@ def _verdict_days(verdict: Optional[Mapping]) -> tuple[set, set]:
 
 
 def feedback_hits(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
-                  pos_days: Optional[Iterable[str]] = None) -> list[int]:
+                  pos_days: Optional[Iterable[str]] = None,
+                  cuts: Optional[Iterable[Mapping]] = None) -> list[int]:
     """一条反馈收进来的 hit(buys.hits 里的下标,即 res.hits 的先后;选中这条反馈时它牵出的 hit):让它朱红或
     unjudged 的那些 hit,即有一个买点日落在 feedback_check 拆出的 in_range / upheld / unjudged 里的 hit——
     买点日在 [start, end] 里且用户没说「不算」;或买点日是用户说「还算」的(不论哪一族);或它在同一次形状上
-    (same_shape_hits)、这天用户没说「不算」、也不是他的正样本日(pos_days,同 feedback_check:只在同一次形状上、
-    范围外、用户没评过的日子扣掉)。逐天判断见 feedback_check。旧 round 文件读出的 buys 没有 hits,结果为空。"""
+    (same_shape_hits,并上切法记录 cuts)、这天用户没说「不算」、也不是他的正样本日(pos_days,同 feedback_check:
+    只在同一次形状上、范围外、用户没评过的日子扣掉)。逐天判断见 feedback_check。旧 round 文件读出的 buys 没有
+    hits,结果为空。"""
     start, end = fb["start"], fb["end"]
     upheld, cleared = _verdict_days(verdict)
     pos = set(pos_days or ())
-    shape = set(same_shape_hits(fb, buys))
+    shape = set(same_shape_hits(fb, buys, cuts))
 
     def counted(i: int, d: str) -> bool:
         return d not in cleared and (d in upheld or start <= d <= end or (i in shape and d not in pos))
@@ -105,14 +143,17 @@ def feedback_hits(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
 
 
 def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
-                   pos_days: Optional[Iterable[str]] = None) -> tuple[str, dict]:
+                   pos_days: Optional[Iterable[str]] = None,
+                   cuts: Optional[Iterable[Mapping]] = None) -> tuple[str, dict]:
     """一条反馈在当前 app 下的状态,连同按天拆开的买点日。
 
     参数:fb 是重放出的反馈记录(用到 target、start、end、reference);buys 是这只股票上
     当前 app 的买点(path2_web/app_run.py 的 AppBuys,带着取它时 mapping 声明的基准 node);verdict 是用户对这条
     反馈的逐天判断(mapping 会话段 verdicts[反馈编号],{upheld: [日期], cleared: [日期]};没有记录传 None);
     pos_days 是这只股票上、这个 pattern 的用户正样本的样本日(只取当天;不传或 None 当没有,结果与不带它时
-    逐字相同,只多一个空的 POS_SAMPLE 组)。
+    逐字相同,只多一个空的 POS_SAMPLE 组);cuts 是这只股票上、这个 pattern 的切法记录(pattern_cuts 的一只股票
+    那份;不传或 None 当没有,结果与不带它时逐字相同)。下面说的「存下的起止」都已并上这一次形状上用户对基准
+    node 的切法(shape_spans,模块说明「认同一次形状时并上……」)。
 
     返回 (状态, 日子)。日子是当前 app 在买的日子,按用途拆成五组(各自升序、互不重叠):
     - in_range:[start, end] 里在买、用户没说「不算」的(范围里是正样本日的照旧在这里:那是用户自己的两句话
@@ -145,7 +186,7 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
     pos = set(pos_days or ())
     in_range = {d for d in buys.buy_days if start <= d <= end}
     upheld_out = {d for d in buys.buy_days if d in upheld} - in_range     # 范围外在买、用户说还算的
-    shape_out = {d for i in same_shape_hits(fb, buys) for d in buys.hits[i].buy_days} - in_range   # 同一次形状在范围外买的
+    shape_out = {d for i in same_shape_hits(fb, buys, cuts) for d in buys.hits[i].buy_days} - in_range   # 同一次形状在范围外买的
     open_days = shape_out - upheld - cleared                               # 同一次形状上用户还没评的
     days = {"in_range": sorted(in_range - cleared),
             "upheld": sorted(upheld_out - cleared),
@@ -158,17 +199,18 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
         return "unjudged", days
     if target != "family" and not fb.get("reference"):
         return "unmatched", days
-    spans = _stored_spans(fb, buys)
+    spans = shape_spans(fb, buys, cuts)
     if spans and any(_overlaps(a, b) for a in buys.ref_spans for b in spans):
         return "unmatched", days
     return "lost", days
 
 
 def feedback_status(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
-                    pos_days: Optional[Iterable[str]] = None) -> str:
+                    pos_days: Optional[Iterable[str]] = None,
+                    cuts: Optional[Iterable[Mapping]] = None) -> str:
     """一条反馈在当前 app 下的状态(feedback_check 的状态那一半):'matched' / 'unjudged' / 'unmatched' / 'lost'。
-    pos_days 同 feedback_check。"""
-    return feedback_check(fb, buys, verdict, pos_days=pos_days)[0]
+    pos_days、cuts 同 feedback_check。"""
+    return feedback_check(fb, buys, verdict, pos_days=pos_days, cuts=cuts)[0]
 
 
 def shown_status(status: Optional[str]) -> Optional[str]:

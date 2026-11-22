@@ -151,14 +151,15 @@ def test_reference_examples(case):
     res, win = _ref_run()
     buys = app_buys(res, win, REF["end_node"], reference=case["declared"])
     fb = {"id": "f-pc-1", **case["feedback"]}
-    verdict, pos = case.get("verdict"), case.get("pos_days")
-    status, days = m.feedback_check(fb, buys, verdict, pos_days=pos)
+    verdict, pos, cuts = case.get("verdict"), case.get("pos_days"), case.get("cuts")
+    status, days = m.feedback_check(fb, buys, verdict, pos_days=pos, cuts=cuts)
     assert status == case["expect"]["status"], case["why"]
-    assert m.feedback_status(fb, buys, verdict, pos_days=pos) == status
+    assert m.feedback_status(fb, buys, verdict, pos_days=pos, cuts=cuts) == status
     if "days" in case["expect"]:
         assert days == {m.POS_SAMPLE: [], **case["expect"]["days"]}, case["why"]
     ids = [h["hit_id"] for h in REF["analysis"]["hits"]]
-    assert [ids[i] for i in m.feedback_hits(fb, buys, verdict, pos_days=pos)] == case["expect"]["hits"], case["why"]
+    assert [ids[i] for i in m.feedback_hits(fb, buys, verdict, pos_days=pos, cuts=cuts)] == case["expect"]["hits"], \
+        case["why"]
     # 收进来的 hit = 有一个买点日落在 in_range / upheld / unjudged 里的(颜色由它们定,牵出的也是它们)
     counted = set(days["in_range"]) | set(days["upheld"]) | set(days["unjudged"])
     assert bool(case["expect"]["hits"]) == bool(counted), case["why"]
@@ -241,6 +242,67 @@ def test_point_range_reference_examples_cover_the_table():
     assert without <= {"matched", "unmatched"} and "unmatched" in without
     assert len(REF["ranges"]) >= 3 and any(len(r["spans"]) > 1 for r in REF["ranges"]) \
         and any(not r["spans"] for r in REF["ranges"])
+
+
+def test_cut_examples_cover_the_ticket_13_rows():
+    """实施票 13 的几例(并上切法记录)都在:只和切法记录共用 K 线的还没评、并上不是替换、另一次形状的记录不并、
+    认得出就不进第三态(全记不算是 unmatched,不是 lost)、否认 / 补认 / 别的 node 上的不并。"""
+    by_row: dict = {}
+    for c in REF["cases"]:
+        if "cuts" in c:
+            by_row.setdefault(c["row"], set()).add(c["expect"]["status"])
+    assert by_row == {"票13 只和切法记录共用 K 线": {"unjudged"}, "票13 并上不是替换": {"unjudged"},
+                      "票13 另一次形状的切法记录": {"unjudged"}, "票13 认得出就不进第三态": {"unmatched", "unjudged"},
+                      "票13 只并基准 node 上拨过或认可过的": {"lost"}}
+
+
+@pytest.mark.parametrize("case", [c for c in REF["cases"] if "cuts" in c], ids=lambda c: c["name"])
+def test_cuts_change_only_what_the_union_adds(case):
+    """不带切法记录时,这几例照旧按现行规则判(各自 why 里写的「不并上时」);带上也不改反馈存下的起止。"""
+    res, win = _ref_run()
+    buys = app_buys(res, win, REF["end_node"], reference=case["declared"])
+    fb = {"id": "f-pc-1", **json.loads(json.dumps(case["feedback"]))}
+    before = json.dumps(fb, sort_keys=True)
+    plain = m.feedback_check(fb, buys, case.get("verdict"))
+    with_cuts = m.feedback_check(fb, buys, case.get("verdict"), cuts=case["cuts"])
+    assert json.dumps(fb, sort_keys=True) == before                      # 切法记录不写进存下的起止
+    assert m.feedback_check(fb, buys, case.get("verdict"), cuts=[]) == plain
+    assert m.feedback_check(fb, buys, case.get("verdict"), cuts=None) == plain
+    want_plain = {"票13 只和切法记录共用 K 线": "unmatched", "票13 并上不是替换": "unjudged",
+                  "票13 另一次形状的切法记录": "unjudged", "票13 只并基准 node 上拨过或认可过的": "lost"}
+    if case["row"] in want_plain:
+        assert plain[0] == want_plain[case["row"]], case["why"]
+    else:                                                                 # 认得出就不进第三态:不并上是 lost
+        assert plain[0] == "lost" and with_cuts[0] in ("unmatched", "unjudged"), case["why"]
+
+
+def test_shape_spans_add_only_linked_reference_cuts():
+    """认同一次形状用的起止 = 存下的起止 + 这一次形状上基准 node 拨过或认可过的切法的用户那段;认不了存下的起止
+    (没存、或基准 node 换了)时为 None,不因切法记录而认出。"""
+    res, win = _ref_run()
+    buys = app_buys(res, win, REF["end_node"], reference="step")
+    fb = {"id": "f-pc-1", "target": "family", "start": "2025-03-07", "end": "2025-03-07", "family_start": "2025-02-27",
+          "reference": {"node": "step", "spans": [["2025-02-28", "2025-03-04"]]}}
+    mine = {"id": "c-pc-1", "pattern": "p", "app_id": "a", "app_ver": "v", "node": "step",
+            "seen": [["2025-02-28", "2025-03-04"]], "end": "2025-03-06"}
+    assert m.shape_spans(fb, buys, [mine]) == [["2025-02-28", "2025-03-04"], ("2025-02-28", "2025-03-06")]
+    moved_away = {**mine, "start": "2025-03-20", "end": "2025-03-21", "ref": ["2025-02-28", "2025-03-04"]}
+    assert m.shape_spans(fb, buys, [moved_away])[1:] == [("2025-03-20", "2025-03-21")]   # 靠 ref / seen 认出是这一次
+    assert m.shape_spans({**fb, "reference": {"node": "plat", "spans": fb["reference"]["spans"]}}, buys, [mine]) is None
+    no_ref = {k: v for k, v in fb.items() if k != "reference"}
+    assert m.shape_spans(no_ref, buys, [mine]) is None
+    assert m.feedback_check({**no_ref, "target": "range"}, buys, None, cuts=[mine])[0] == "unmatched"   # 只按范围判
+
+
+def test_pattern_cuts_groups_by_symbol_and_pattern():
+    """重放状态里这个 pattern 的切法记录按股票分;别的 pattern 的、没有切法记录的股票不出现。"""
+    cut = {"id": "c-pc-1", "pattern": "p", "app_id": "a", "app_ver": "v", "node": "step", "seen": [], "add": True}
+    state = {"charts": [{"symbol": "AAA", "boxes": [], "samples": [], "annotated_cuts": [cut, {**cut, "id": "c-pc-2",
+                                                                                              "pattern": "q"}]},
+                        {"symbol": "BBB", "boxes": [], "samples": []},
+                        {"symbol": "CCC", "boxes": [], "samples": [], "annotated_cuts": [{**cut, "pattern": "q"}]}]}
+    assert m.pattern_cuts(state, "p") == {"AAA": [cut]}
+    assert m.pattern_cuts(state, "z") == {}
 
 
 def test_verdict_cleared_wins_over_upheld_on_the_same_day():

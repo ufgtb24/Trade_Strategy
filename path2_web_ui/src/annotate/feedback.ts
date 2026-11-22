@@ -11,8 +11,8 @@
  * - 基准 event 起止(referenceSpans、referenceSpansIn):新建反馈时,从在买的 hit 里取 mapping 声明的基准 node 的
  *   event 起止,存进记录的 reference(spec 6.13;后端 path2_web/app_run.py 的 reference_events 同口径:hit 绑定的
  *   事件及其直接子段)。整族反馈取这一族的 hit;一天、一段的反馈(和拖边改起止)取买点日落在这一天、这段日期里的
- *   hit,跨了几次形状就几段。一条反馈收进来的 hit(feedbackHits,连同用户的逐天判断与正样本日)照后端判法
- *   (path2_web/annotation/match.py 的 feedback_hits)写。都与后端逐例通过同一份例子文件
+ *   hit,跨了几次形状就几段。一条反馈收进来的 hit(feedbackHits,连同用户的逐天判断、正样本日与并上的切法记录)
+ *   照后端判法(path2_web/annotation/match.py 的 feedback_hits)写。都与后端逐例通过同一份例子文件
  *   tests/path2_web/fixtures/reference_examples.json;
  * - 保存条件(saveProblems):与后端对不带 answer 的反馈的校验一致(path2_web/annotation/store.py 模块说明
  *   「反馈」),不满足的不送:note 必须写(去掉首尾空白后判空,比后端略严:全是空格的理由不算写了);
@@ -42,7 +42,7 @@ import type { EventDict, FeedbackStatusItem, FeedbackVerdict, HitDict, Topology 
 import { buyDaysOf } from '../render/fold'
 import { feedbackDaysLines } from '../render/feedbackStrip'
 import { TRAIN_END } from './directLinks'
-import { copyReference, type AnnChart, type AnnFeedback, type AnnSample, type FeedbackReference, type FeedbackTarget } from './model'
+import { copyReference, cutSpan, type AnnChart, type AnnCut, type AnnFeedback, type AnnSample, type FeedbackReference, type FeedbackTarget } from './model'
 
 /** 反馈落成的那段日期(还没作答):股票、起止、从哪来;family 另带这一族的起点日期;基准 event 起止 reference
  *  新建时现取(整族从这一族的 hit 取,一天、一段从这段日期里在买的 hit 取),改已有的一条时是它存下的(没存过
@@ -163,6 +163,28 @@ export function referenceSpansIn(hits: readonly HitDict[], events: readonly Even
 const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
 
 /**
+ * 认一条反馈的同一次形状用的起止(同后端 path2_web/annotation/match.py 的 shape_spans):存下的基准 event 起止,
+ * 并上这一次形状上用户对基准 node 的切法——cuts 里 node 是 refNode、拨过或认可过的(否认、补认不算)、用户那段
+ * (cutSpan)或 ref、见到的段和存下的某一段共用 K 线的那几份,并进它们的用户那段。是并上不是替换,不改反馈存下的
+ * 起止。存下的基准 node 不是 refNode、或没存时为 null(没有同一次形状,也就不并切法记录)。
+ */
+export function shapeSpans(fb: { reference?: FeedbackReference | null }, refNode: string | null,
+                           cuts: readonly AnnCut[] = []): readonly (readonly [string, string])[] | null {
+  if (!fb.reference || refNode === null || fb.reference.node !== refNode) return null
+  const stored = fb.reference.spans
+  if (!stored.length) return stored
+  const joined: [string, string][] = []
+  for (const c of cuts) {
+    if (c.node !== refNode || c.deny || c.add) continue
+    const mine = cutSpan(c)
+    if (!mine) continue
+    const marks: (readonly [string, string])[] = [mine, ...c.seen, ...(c.ref ? [c.ref] : [])]
+    if (marks.some(a => stored.some(b => overlaps(a, b)))) joined.push(mine)
+  }
+  return [...stored, ...joined]
+}
+
+/**
  * 一条反馈收进来的 hit(选中这条反馈时它牵出的 hit,stores/view.ts):和后端判它的颜色同一个口径
  * (path2_web/annotation/match.py 的 feedback_hits),即让它朱红或 unjudged 的那些 hit——有一个买点日:
  * 落在 [start, end] 里;或是用户说「还算」的(verdict.upheld,不论哪一族);或这个 hit 在同一次形状上(三种反馈
@@ -171,14 +193,16 @@ const overlaps = (a: readonly [string, string], b: readonly [string, string]): b
  * 但只扣同一次形状上、范围外、用户没评过的那几天(范围里的、说过还算的照收,同后端 feedback_check)。
  * 逐个 hit 判、不按族合并起止。存下的基准 node 不是 refNode(mapping 现在声明的)、或没存时没有同一次形状,
  * 不退回按 family_start 对。verdict 是 mapping 会话段 verdicts 里这条反馈的那一项(没有记录给 null)。按结果里的先后。
+ * 认同一次形状时并上用户对基准 node 的切法(shapeSpans,同后端 match.shape_spans):cuts 是这张图上当前 pattern 的
+ * 切法记录。
  */
 export function feedbackHits(hits: readonly HitDict[], events: readonly EventDict[], endNode: string | null | undefined,
                              dates: readonly string[],
                              fb: { start: string; end: string; target?: FeedbackTarget; reference?: FeedbackReference | null },
                              refNode: string | null, verdict: FeedbackVerdict | null,
-                             posDays: readonly string[] = []): HitDict[] {
+                             posDays: readonly string[] = [], cuts: readonly AnnCut[] = []): HitDict[] {
   const byId = new Map(events.map(e => [e.instance_id, e]))
-  const ref = fb.reference && refNode !== null && fb.reference.node === refNode ? fb.reference.spans : null
+  const ref = shapeSpans(fb, refNode, cuts)
   const upheld = new Set(verdict?.upheld ?? [])
   const cleared = new Set(verdict?.cleared ?? [])
   const pos = new Set(posDays)

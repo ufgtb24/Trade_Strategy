@@ -185,7 +185,7 @@ import { bandCells, lineDayOf, makeWorld, type AnchorRow, type WorldCtx } from '
 import { highlightOf, type Highlight } from '../render/selHighlight'
 import { snapshotOf as selSnapshotOf, type SnapCtx, type Snapshot } from '../render/selSnapshot'
 import { feedbackHits } from '../annotate/feedback'
-import type { FeedbackReference, FeedbackTarget } from '../annotate/model'
+import type { AnnCut, FeedbackReference, FeedbackTarget } from '../annotate/model'
 import { getDiagnose, getPreview, getTimeDiagnose, getPairDiagnose, saveWcMirror, clearWcMirror, type PreviewResp } from '../api'
 import { useConfigStore } from './config'
 
@@ -909,6 +909,8 @@ export const useViewStore = defineStore('view', () => {
     /** 这张图上当前 pattern 的用户正样本日(一条反馈收进来的 hit 按「不算」扣掉同一次形状上、范围外没评过的那几天,
      *  同后端判颜色) */
     posDays?: () => readonly string[]
+    /** 这张图上当前 pattern 的切法记录(一条反馈收进来的 hit 认同一次形状时并上基准 node 上的切法,同后端判颜色) */
+    cuts?: () => readonly AnnCut[]
     onAnchor?: (s: Sel) => void
     /** 样本的成员框(图上「选中样本时成员框照常、其余框画淡」用) */
     memberBoxes?: (sampleId: string) => readonly string[]
@@ -951,6 +953,7 @@ export const useViewStore = defineStore('view', () => {
     const src = selSources.value
     const verdicts = src.verdicts?.() ?? {}
     const posDays = src.posDays?.() ?? []
+    const cuts = src.cuts?.() ?? []
     return {
       hits, hitsById: hitsById.value, byId: byIdMap.value, endNode: endNode.value, hitOrder: hitOrder.value,
       using: usingOf.value, bound, bandOf: bandKeyOf,
@@ -958,7 +961,7 @@ export const useViewStore = defineStore('view', () => {
       feedbacks: (src.feedbacks?.() ?? []).map(f => ({
         id: f.id,
         hitIds: feedbackHits(hits, events, endNode.value, barDates.value, f, referenceNode.value,
-                             verdicts[f.id] ?? null, posDays).map(m => m.hit_id) })),
+                             verdicts[f.id] ?? null, posDays, cuts).map(m => m.hit_id) })),
       samples: src.samples?.() ?? [],
       boxes: src.boxes?.() ?? [],
       lineDay: currentDay.value,
