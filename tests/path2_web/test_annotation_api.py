@@ -233,6 +233,58 @@ def test_routes_never_read_market_data_nor_return_2026(snapshot, adir, monkeypat
         assert dates and max(dates) <= TRAIN_END
 
 
+def _cut(oid, base=None, **extra):
+    """一份切法记录:AAA new_step 的 step,见到 2025-11-26～2025-11-28 那段;extra 给 start / end / deny / add。"""
+    return {"kind": "annotated_cut", "id": oid, "base": base,
+            "value": {"id": oid, "symbol": "AAA", "pattern": "new_step", "app_id": "new_step",
+                      "app_ver": "0123456789abcdef", "node": "step", "seen": [["2025-11-26", "2025-11-28"]], **extra}}
+
+
+def test_lines_and_annotated_cuts_through_the_routes(snapshot, adir):
+    """新写法经保存路由存得进、读路由原样读出:带 lines 的反馈与正样本、切法记录(挂在 annotated_cuts 下,
+    revs 里有它的桶);lines 与 note 对不上、相交的第二份切法记录回 400 并附原因码,一个文件都不写;
+    删反馈不删切法记录;越过训练段末日的切法记录被拒。"""
+    client = _client(snapshot, adir)
+    block = {"node": "step", "seen": [["2025-11-26", "2025-11-28"]], "ver": "0123456789abcdef", "seen_from": "hit"}
+    lines = [{"body": ["阶跃", {"atom": "放量不够"}], "nodes": [block]},
+             {"body": ["之后", {"atom": "持续阴跌"}], "stretch": {"start": "2025-12-01", "to_day": True}}]
+    fb = _feedback("f-pc-1", "2025-12-01", "2025-12-05", note="阶跃放量不够\n之后持续阴跌", nodes=["step"], lines=lines)
+    del fb["value"]["answer"]
+    smp = _sample("s-pc-2", "2025-12-08", [])
+    smp["value"].update(note="稳定了", lines=[{"body": [{"atom": "稳定了"}]}])
+    r = client.post("/annotations/batch", json={"ops": [fb, smp, _cut("c-pc-3", start="2025-11-25")]})
+    assert r.status_code == 200, r.text
+    for body in (r.json(), client.get("/annotations").json()):
+        [chart] = body["state"]["charts"]
+        assert list(chart) == ["symbol", "boxes", "samples", "feedback", "annotated_cuts"]
+        assert chart["feedback"] == [{k: v for k, v in fb["value"].items() if k != "symbol"}]
+        assert chart["samples"][0]["lines"] == [{"body": [{"atom": "稳定了"}]}]
+        assert [c["id"] for c in chart["annotated_cuts"]] == ["c-pc-3"]
+        assert "c-pc-3" in body["revs"]["annotated_cut"] and body["next_seq"] == 4
+
+    files = sorted(p.name for p in adir.iterdir())
+    bad = _feedback("f-pc-4", "2025-12-08", "2025-12-09", note="别的话", lines=[{"body": ["一句"]}])
+    del bad["value"]["answer"]
+    r = client.post("/annotations/batch", json={"ops": [bad]})
+    assert r.status_code == 400
+    assert r.json()["detail"]["reasons"][0]["code"] == "bad_op" and "note 应等于" in r.text
+    r = client.post("/annotations/batch", json={"ops": [_cut("c-pc-4", deny=True)]})
+    assert r.status_code == 400
+    [reason] = r.json()["detail"]["reasons"]
+    assert (reason["code"], reason["cut"], reason["other"]) == ("annotated_cut_duplicate", "c-pc-4", "c-pc-3")
+    r = client.post("/annotations/batch", json={"ops": [_cut("c-pc-4", seen=[], add=True,
+                                                             start="2025-12-29", end="2026-01-05")]})
+    assert r.status_code == 400 and "2025-12-31" in r.text
+    assert sorted(p.name for p in adir.iterdir()) == files
+
+    base = client.get("/annotations").json()["revs"]["feedback"]["f-pc-1"]
+    r = client.post("/annotations/batch", json={"ops": [{"kind": "feedback", "id": "f-pc-1", "base": base,
+                                                         "value": None}]})
+    assert r.status_code == 200, r.text
+    [chart] = r.json()["state"]["charts"]
+    assert "feedback" not in chart and [c["id"] for c in chart["annotated_cuts"]] == ["c-pc-3"]
+
+
 # ───────────── 反馈状态 GET /feedback/status、自上次以来的变化 GET /annotations/changes ─────────────
 # mapping 文件改从临时目录读(<tmp>/mappings/<app>.yaml),不往 path2_apps/ 里写。
 

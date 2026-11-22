@@ -1,0 +1,447 @@
+{
+ "schema": "path2_web.annotation/1",
+ "data_fingerprint": null,
+ "ops": [
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "feedback",
+   "id": "f-pc-1",
+   "base": null,
+   "value": {
+    "id": "f-pc-1",
+    "symbol": "AAPL",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "start": "2024-03-08",
+    "end": "2024-03-08",
+    "target": "point",
+    "source": "picked",
+    "note": "阶跃放量不够，像出货 🙂\n持续阴跌𠀀字\n",
+    "nodes": [
+     "step",
+     "plateau"
+    ],
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2024-02-26",
+       "2024-02-27"
+      ]
+     ]
+    },
+    "lines": [
+     {
+      "body": [
+       "阶跃",
+       {
+        "atom": "放量不够"
+       },
+       "，像出货 🙂"
+      ],
+      "nodes": [
+       {
+        "node": "step",
+        "seen": [
+         [
+          "2024-02-26",
+          "2024-02-27"
+         ]
+        ],
+        "ver": "0123456789abcdef",
+        "ref": [
+         "2024-02-26",
+         "2024-02-27"
+        ],
+        "seen_from": "hit"
+       }
+      ],
+      "issue": "i-pc-1"
+     },
+     {
+      "body": [
+       {
+        "atom": "持续阴跌"
+       },
+       {
+        "atom": "𠀀字"
+       }
+      ],
+      "stretch": {
+       "start": "2024-03-01",
+       "to_day": true
+      }
+     },
+     {
+      "body": [],
+      "nodes": [
+       {
+        "node": "plateau",
+        "seen": [],
+        "ver": "0123456789abcdef",
+        "show": false
+       },
+       {
+        "node": "step",
+        "seen": [
+         [
+          "2024-02-26",
+          "2024-02-27"
+         ]
+        ],
+        "ver": "0123456789abcdef",
+        "ref": [
+         "2024-02-26",
+         "2024-02-27"
+        ],
+        "seen_from": "candidate"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "feedback",
+   "id": "f-pc-2",
+   "base": null,
+   "value": {
+    "id": "f-pc-2",
+    "symbol": "MSFT",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "start": "2023-05-15",
+    "end": "2023-05-19",
+    "target": "range",
+    "source": "picked",
+    "note": "阶跃放量不够，像出货 🙂\n这里也持续阴跌",
+    "nodes": [
+     "step"
+    ],
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2023-05-01",
+       "2023-05-05"
+      ]
+     ]
+    },
+    "lines": [
+     {
+      "body": [
+       "阶跃",
+       {
+        "atom": "放量不够"
+       },
+       "，像出货 🙂"
+      ],
+      "nodes": [
+       {
+        "node": "step",
+        "seen": [
+         [
+          "2023-05-01",
+          "2023-05-03"
+         ],
+         [
+          "2023-05-01",
+          "2023-05-05"
+         ]
+        ],
+        "ver": "0123456789abcdef",
+        "seen_from": "old"
+       }
+      ],
+      "issue": "i-pc-1",
+      "from": "f-pc-1"
+     },
+     {
+      "body": [
+       "这里也",
+       {
+        "atom": "持续阴跌"
+       }
+      ],
+      "stretch": {
+       "start": "2023-05-08",
+       "end": "2023-05-12"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "sample",
+   "id": "s-pc-3",
+   "base": null,
+   "value": {
+    "id": "s-pc-3",
+    "symbol": "AAPL",
+    "date": "2024-03-12",
+    "pattern": "new_step",
+    "judgment": "pos",
+    "members": [],
+    "note": "稳定了",
+    "lines": [
+     {
+      "body": [
+       {
+        "atom": "稳定了"
+       }
+      ],
+      "nodes": [
+       {
+        "node": "plateau",
+        "seen": [
+         [
+          "2024-03-04",
+          "2024-03-11"
+         ]
+        ],
+        "ver": "0123456789abcdef",
+        "seen_from": "candidate"
+       }
+      ],
+      "from": "f-pc-1"
+     }
+    ]
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "feedback",
+   "id": "f-pc-4",
+   "base": null,
+   "value": {
+    "id": "f-pc-4",
+    "symbol": "AAPL",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "start": "2024-04-02",
+    "end": "2024-04-02",
+    "target": "point",
+    "source": "random",
+    "answer": "neg",
+    "note": "看着像持续阴跌",
+    "lines": [
+     {
+      "body": [
+       "看着像",
+       {
+        "atom": "持续阴跌"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "feedback",
+   "id": "f-pc-5",
+   "base": null,
+   "value": {
+    "id": "f-pc-5",
+    "symbol": "NVDA",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "start": "2024-01-08",
+    "end": "2024-01-08",
+    "target": "point",
+    "source": "picked",
+    "note": "整段的旧写法",
+    "nodes": [
+     "step"
+    ],
+    "issue": "i-pc-9",
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2024-02-26",
+       "2024-02-27"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "feedback",
+   "id": "f-pc-6",
+   "base": null,
+   "value": {
+    "id": "f-pc-6",
+    "symbol": "NVDA",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "start": "2024-01-09",
+    "end": "2024-01-09",
+    "target": "point",
+    "source": "picked",
+    "answer": "off_pattern",
+    "note": "带 answer 的旧形状",
+    "nodes": [
+     "plateau"
+    ],
+    "dag": true,
+    "reference": {
+     "node": "step",
+     "spans": [
+      [
+       "2024-02-26",
+       "2024-02-27"
+      ]
+     ]
+    }
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-7",
+   "base": null,
+   "value": {
+    "id": "c-pc-7",
+    "symbol": "AAPL",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "node": "step",
+    "seen": [
+     [
+      "2024-02-26",
+      "2024-02-27"
+     ]
+    ],
+    "start": "2024-02-23",
+    "ref": [
+     "2024-02-26",
+     "2024-02-27"
+    ],
+    "note": "起点早一天"
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-8",
+   "base": null,
+   "value": {
+    "id": "c-pc-8",
+    "symbol": "AAPL",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "node": "plateau",
+    "seen": [
+     [
+      "2024-02-28",
+      "2024-03-05"
+     ]
+    ],
+    "deny": true
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-9",
+   "base": null,
+   "value": {
+    "id": "c-pc-9",
+    "symbol": "AAPL",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "node": "step",
+    "seen": [],
+    "add": true
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-10",
+   "base": null,
+   "value": {
+    "id": "c-pc-10",
+    "symbol": "AAPL",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "node": "step",
+    "seen": [],
+    "start": "2024-03-20",
+    "end": "2024-03-22",
+    "add": true
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-11",
+   "base": null,
+   "value": {
+    "id": "c-pc-11",
+    "symbol": "TSLA",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "node": "plateau",
+    "seen": [
+     [
+      "2024-01-02",
+      "2024-01-10"
+     ],
+     [
+      "2024-01-02",
+      "2024-01-12"
+     ]
+    ],
+    "end": "2024-01-15"
+   }
+  },
+  {
+   "ts": "20261122T090000.000Z",
+   "machine": "pc",
+   "kind": "annotated_cut",
+   "id": "c-pc-12",
+   "base": null,
+   "value": {
+    "id": "c-pc-12",
+    "symbol": "TSLA",
+    "pattern": "new_step",
+    "app_id": "new_step",
+    "app_ver": "0123456789abcdef",
+    "node": "plateau",
+    "seen": [
+     [
+      "2024-02-01",
+      "2024-02-09"
+     ]
+    ],
+    "end": "2024-02-09"
+   }
+  }
+ ]
+}

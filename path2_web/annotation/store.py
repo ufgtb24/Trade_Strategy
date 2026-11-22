@@ -23,10 +23,10 @@
 
 每条操作(op)把一个对象改成新值:
 - ts、machine:同文件名里的时间戳与机器名(每条操作自带,单拿出来也说得清是谁、什么时候改的);
-- kind:feature(词)/ pattern / box(框)/ sample(样本)/ feedback(反馈);
-- id:对象编号。词、框、样本、反馈的编号是 `w-<机器名>-<n>`、`b-<机器名>-<n>`、`s-<机器名>-<n>`、
-  `f-<机器名>-<n>`。n 取自计数器:四种对象、两台机器共用一个序列,接在全部文件里用过的最大号之后,删掉的
-  对象的号也不再用;编号带机器名,两台在同步前各自取号也不会撞。pattern 没有编号,用名字;
+- kind:feature(词)/ pattern / box(框)/ sample(样本)/ feedback(反馈)/ annotated_cut(切法记录);
+- id:对象编号。词、框、样本、反馈、切法记录的编号是 `w-<机器名>-<n>`、`b-<机器名>-<n>`、`s-<机器名>-<n>`、
+  `f-<机器名>-<n>`、`c-<机器名>-<n>`。n 取自计数器:这五种对象、两台机器共用一个序列,接在全部文件里用过的
+  最大号之后,删掉的对象的号也不再用;编号带机器名,两台在同步前各自取号也不会撞。pattern 没有编号,用名字;
 - base:写这条操作时看到的这个对象的最后一次修改,写成 `<那个文件名去掉 .json>#<第几条,从 0 起>`;新建为 null;
 - value:改完后的整个对象;null 表示删除。
 
@@ -51,9 +51,11 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
      patterns: [{name, definition?, flags?}],
      charts:   [{symbol,
                  boxes:   [{id, feature, start, end, attrs?, note?, detach?, attach?}],
-                 samples: [{id, date, pattern, judgment, members[], members_edited?, note?}],
+                 samples: [{id, date, pattern, judgment, members[], members_edited?, note?, lines?}],
                  feedback?: [{id, pattern, app_id, app_ver, start, end, target, source, answer?,
-                              note?, nodes?, dag?, issue?, family_start?, reference?}]}]}
+                              note?, nodes?, dag?, issue?, family_start?, reference?, lines?}],
+                 annotated_cuts?: [{id, pattern, app_id, app_ver, node, seen, start?, end?, deny?, add?,
+                                    ref?, note?}]}]}
 
 - machine 是读的这台机器;data_fingerprint 是标注所依据的训练段副本指纹:全部批次记的都是同一个时取它,
   批次之间不一致或还没有批次时为 null。拿它和本机副本的指纹比,就知道标注和眼下读的 K 线是不是同一份;
@@ -61,10 +63,11 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 - feature 是特征编号,框还没起名时为 null;attrs 是特征编号 → true / false,键不在就是 null(没看过);
 - pattern 为 null 表示 unsorted;members 是冻结后的成员框编号,读的人不用重算推断;
 - patterns[].flags 的形状是 [{feature, mapping_row}],本模块只校验形状、不解释它;
-- 这只股票没有反馈时不出 feedback 键(旧标注重放出的状态逐键不变);只有反馈、没有框和样本的股票照样在
-  charts 里出一项(boxes、samples 为空数组);
+- 这只股票没有反馈时不出 feedback 键、没有切法记录时不出 annotated_cuts 键(旧标注重放出的状态逐键不变);
+  只有反馈或切法记录、没有框和样本的股票照样在 charts 里出一项(boxes、samples 为空数组);一张图里的键
+  依次是 symbol、boxes、samples、feedback、annotated_cuts;
 - 词、pattern 按第一次出现的先后排;charts 按代码排,框按(起点、终点、编号),样本按(样本日、编号),
-  反馈按(start、end、编号)。
+  反馈按(start、end、编号),切法记录按(node、用户那段的起点、终点、编号;没有段的排这个 node 最前)。
 
 反馈
 ----
@@ -99,7 +102,54 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 - issue(可选,非空字符串,只有 picked 能带):几处反馈共享同一份内容(pattern、note、nodes)时带同一个 issue 值;
   不带的自成一个只有一处的 issue。本模块不解释这个值的写法,只保证带同一个值的各处内容相同(保存时查,
   见 issue_diverged;answer、dag 不属于内容,各处不同、带不带 answer 混着都不算);要改就在一批里把各处一起改;
-- 盲看标记(source 不是 picked)创建后不能删、不能改:每条都和它第一次以盲看标记出现时的值比。
+- 盲看标记(source 不是 picked)创建后不能删、不能改:每条都和它第一次以盲看标记出现时的值比(lines 也在内)。
+
+一行一行的原话(lines,反馈、正样本、盲看标记都可以带)
+-----------------------------------------------------
+新写法:原话一行一行写,每行前面是行首(这一行说的是哪个 node、哪几天)。旧写法(一段 note + 点出的 nodes +
+整段共享的顶层 issue,以及带 answer 的形状)是另一种合格的形状,校验见上一节「反馈」,不因 lines 变严。lines 是非空数组,每行
+{body, nodes?, stretch?, issue?, from?}:
+- body:原话,字串与原子交替的数组。元素只有两种——非空字串(不含换行;换行就是另起一行)、原子 {atom: 非空
+  字串}(只带原子的字);相邻两个字串并成一个。不存字符偏移(JS 按 UTF-16、Python 按字符数,生僻字、emoji
+  会对不上)。可以是空数组(一行可以只挂行首不写字);
+- nodes:行首挂的 node,非空数组,每项 {node, seen, ver, ref?, show?, seen_from?}:node 名(非空);seen 是见到的段,
+  这个 node 在这一处的事件组各段起止 [[start, end], …](去重由页面做;没有事件时为空数组;它同时是这一项绑哪一组
+  的身份);ver 是取见到的段时的 app 版本;ref 是这一组属于这一处存下的哪一段基准 event 起止 [start, end]
+  (取不到时不带);show 只存 false(收起日期,只管显示,会话不读);seen_from 是见到的段从哪来:hit / candidate /
+  old(空白、自己设日期时不带)。没动的那一头跟着 app 走,不存在这里;拨过、认可过的头存进切法记录;
+- stretch:现象时段(「现象出在这几天」,对任何 node 怎么切都不表态),{start, end} 或 {start, to_day: true}
+  (终点到当天)。正样本的行不带(依据在哪几天由成员框给);
+- issue:共享标识,几处共享同一行原话时带同一个值;只有用户自己挑的反馈(picked)的行能带(正样本、盲看里挑
+  整行是复制、不共享);
+- from:挑来的那一处的记录编号(只记出处)。
+带 lines 时:
+- note 仍必有(正样本、盲看 pos 可以为空串即不带),由 lines 派生:各行原话去掉标记后依次连起来、行与行之间一个
+  换行(lines_note);反馈的 nodes 是各行行首挂的 node 的并集,按第一次出现的先后(lines_nodes),只供显示。两者由
+  页面写,这里按同一规则重算比对,对不上整批拒收(读文件时也一样:这是单条记录自己的形状);
+- 「note 非空」这类要求按「至少一行有字」算;
+- 不带顶层 issue(顶层 issue 只给旧形状);
+- 共享的校验在行一级:本批动到的反馈的行上带的 issue,改完以后带同一个值的各行 body 必须相同(原因码沿用
+  issue_diverged);所以「各处一起改」是在一批里把各处一起写。行首(nodes、stretch)、from 不属于共享内容。
+  行上的 issue 和顶层 issue 各比各的。
+只查形状(日期格式与先后、不晚于训练段末日、node 名非空、原话元素只有两种),不认事件类型。
+
+切法记录(annotated_cut)
+----------------------
+用户对一个 node 在一次形状上的切法:拨过或认可过的头,或「这里根本不该有」(否认),或「这里该有一个」(补认)。
+独立的一种记录,不绑反馈:删反馈不删它。键:
+- 必有:id、symbol、pattern(标注里的 pattern 名)、app_id、app_ver(取见到的段时的 app 版本)、node、
+  seen(见到的段 [[start, end], …],同行首挂的 node 的 seen);
+- 可有:start、end(动过的那一头,绝对日期;认可的那一头也存在这里,是不是认可看它等不等于见到的段那一头,
+  不另加字段);deny(否认,只存 true);add(补认,只存 true);ref(这次形状的基准 event 起止 [start, end],
+  取不到时不带);note(可选的一句话,非空)。
+- 三种写法:拨过或认可过的——seen 非空,start、end 至少一个;否认——seen 非空(否认的是哪一个 event),
+  不带 start、end;补认——seen 为空数组(不绑事件组),start、end 都带或都不带。deny 与 add 互斥。
+  日期一律不晚于训练段末日。
+- 身份:同一只股票、同一个 app、同一个 node 上,用户那段(cut_span:动过的头取用户的,没动的头取见到的段;否认取
+  见到的段)共用至少一根 K 线的就是同一份。只比日期,不随 app 版本变;本批动到的记录和另一份相交 → 整批拒收
+  (annotated_cut_duplicate)。不带日期的补认没有段,不和谁相交。两台机器同步前各建一份、同步后才相交的,
+  读的时候列在 violations 里,不改数据。
+- 本模块只存、只查形状与身份;对上没有、差几根由每版核对与会话判。
 
 保存时的校验
 ------------
@@ -117,11 +167,13 @@ op 序号或样本、框编号):
     那个样本的成员里拿掉。
   不越界地改框起止、删样本、改词名、合并都照常放行。
 - issue_diverged:本批动到的反馈带 issue 时,改完后带同一个 issue 值的各处,pattern、note、nodes(不论顺序)
-  有不一样的;
+  有不一样的;或本批动到的反馈的行上带 issue 时,带同一个值的各行原话(连同原子)有不一样的;
 - blind_immutable:本批删掉了一条盲看标记,或把它改得和第一次出现时不一样(连 source 也算,防先改成 picked
-  再改)。将来盲看定义了专有字段时,只放行补那些字段。
-两台机器各自合规的修改,合起来也可能让某个成员框越过样本日;同步来的修改也不经保存校验,可能删改了盲看标记。
-读的时候把这两种情况列在 violations 里,不改数据。
+  再改)。将来盲看定义了专有字段时,只放行补那些字段;
+- annotated_cut_duplicate:本批动到的切法记录和同一只股票、同一个 app、同一个 node 上的另一份,用户那段共用
+  K 线(模块说明「切法记录」的身份)。
+两台机器各自合规的修改,合起来也可能让某个成员框越过样本日、让两份切法记录相交;同步来的修改也不经保存校验,
+可能删改了盲看标记。读的时候把这三种情况列在 violations 里,不改数据。
 
 数据指纹
 --------
@@ -164,26 +216,33 @@ from path2_web.data import TRAIN_END, check_symbol
 from path2_web.snapshot_fingerprint import read_fingerprint
 
 SCHEMA = "path2_web.annotation/1"
-KINDS = ("feature", "pattern", "box", "sample", "feedback")
+KINDS = ("feature", "pattern", "box", "sample", "feedback", "annotated_cut")
 JUDGMENTS = ("pos", "neg")
 FEEDBACK_TARGETS = ("point", "family", "range")
 FEEDBACK_SOURCES = ("picked", "random", "added", "removed", "tuned_added", "tuned_removed")
 FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 answer 的反馈(模块说明「反馈」)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
+SEEN_FROM = ("hit", "candidate", "old")                # 行首挂的 node 见到的段从哪来(模块说明「一行一行的原话」)
 
 # 每种对象:(必填键, 可选键);两者连起来就是状态里的键序(symbol 只在文件里,状态里按它分到 charts)
 _VALUE_KEYS = {
     "feature": (("id", "name"), ("definition",)),
     "pattern": (("name",), ("definition", "flags")),
     "box": (("id", "symbol", "feature", "start", "end"), ("attrs", "note", "detach", "attach")),
-    "sample": (("id", "symbol", "date", "pattern", "judgment", "members"), ("members_edited", "note")),
-    # answer 排在可选键的第一个:带 answer 的记录重放出来键序不变
+    "sample": (("id", "symbol", "date", "pattern", "judgment", "members"), ("members_edited", "note", "lines")),
+    # answer 排在可选键的第一个:带 answer 的记录重放出来键序不变;lines 排最后,旧记录的键序不变
     "feedback": (("id", "symbol", "pattern", "app_id", "app_ver", "start", "end", "target", "source"),
-                 ("answer", "note", "nodes", "dag", "issue", "family_start", "reference")),
+                 ("answer", "note", "nodes", "dag", "issue", "family_start", "reference", "lines")),
+    "annotated_cut": (("id", "symbol", "pattern", "app_id", "app_ver", "node", "seen"),
+                      ("start", "end", "deny", "add", "ref", "note")),
 }
-_ID_LETTER = {"feature": "w", "box": "b", "sample": "s", "feedback": "f"}   # 带机器名编号的四种对象
-_ID_RE = re.compile(rf"([wbsf])-({MACHINE_PATTERN})-([1-9]\d*)")           # 字母与 _ID_LETTER 一致
-_CHART_KEY = {"box": "boxes", "sample": "samples", "feedback": "feedback"}  # 挂在 charts 下的对象 → 所在的键
+_LINE_KEYS = (("body",), ("nodes", "stretch", "issue", "from"))                    # 一行:(必填键, 可选键)
+_BLOCK_KEYS = (("node", "seen", "ver"), ("ref", "show", "seen_from"))               # 行首挂的一个 node
+_ID_LETTER = {"feature": "w", "box": "b", "sample": "s", "feedback": "f", "annotated_cut": "c"}  # 带机器名编号的对象
+_ID_RE = re.compile(rf"([wbsfc])-({MACHINE_PATTERN})-([1-9]\d*)")          # 字母与 _ID_LETTER 一致
+# 挂在 charts 下的对象 → 所在的键;_CHART_ORDER 是一张图里各键的先后(不随重放先后变)
+_CHART_KEY = {"box": "boxes", "sample": "samples", "feedback": "feedback", "annotated_cut": "annotated_cuts"}
+_CHART_ORDER = ("symbol", "boxes", "samples", "feedback", "annotated_cuts")
 _FILE_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}}\.\d{{3}}Z)-([1-9]\d*)\.json")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _OP_KEYS = ("kind", "id", "base", "value")                     # 界面送来的一条操作
@@ -280,7 +339,8 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
         "state": _state(r.values, machine, recorded),
         "conflicts": r.conflicts,
         "unsynced": r.unsynced,
-        "violations": _causality(r.values, touched=None) + _blind_changes(r.blind, r.values, touched=None),
+        "violations": _causality(r.values, touched=None) + _blind_changes(r.blind, r.values, touched=None)
+                      + _cut_duplicates(r.values, touched=None),
         "fingerprint": {
             "local": local,
             "local_error": local_error,
@@ -423,8 +483,8 @@ def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
 
 
 def _state(values: dict, machine: str, data_fingerprint: str | None) -> dict:
-    """把重放出的对象排成「状态的形状」(模块说明)。框、样本、反馈按 kind 分到各自的键;
-    feedback 键只在这只股票有反馈时才加。"""
+    """把重放出的对象排成「状态的形状」(模块说明)。框、样本、反馈、切法记录按 kind 分到各自的键;
+    feedback、annotated_cuts 键只在这只股票有这种对象时才加;一张图里各键的先后固定(_CHART_ORDER)。"""
     features, patterns, charts = [], [], {}
     for (kind, _), v in values.items():
         if v is None:
@@ -441,8 +501,17 @@ def _state(values: dict, machine: str, data_fingerprint: str | None) -> dict:
         chart["samples"].sort(key=lambda s: (s["date"], s["id"]))
         if "feedback" in chart:
             chart["feedback"].sort(key=lambda f: (f["start"], f["end"], f["id"]))
+        if "annotated_cuts" in chart:
+            chart["annotated_cuts"].sort(key=_cut_order)
     return {"machine": machine, "data_fingerprint": data_fingerprint,
-            "features": features, "patterns": patterns, "charts": [charts[s] for s in sorted(charts)]}
+            "features": features, "patterns": patterns,
+            "charts": [{k: charts[s][k] for k in _CHART_ORDER if k in charts[s]} for s in sorted(charts)]}
+
+
+def _cut_order(c: dict) -> tuple:
+    """一张图里切法记录的先后:按 node,再按用户那段(cut_span;没有段的排在这个 node 最前),再按编号。"""
+    lo, hi = cut_span(c) or ("", "")
+    return c["node"], lo, hi, c["id"]
 
 
 def _ordered(kind: str, v: dict) -> dict:
@@ -532,8 +601,10 @@ def _batch_reasons(r: _Replay, ops: list[dict], machine: str) -> list[dict]:
             out.append(_reason("bad_new_id", f"第 {i} 条: 新建的 {oid} 不带本机机器名 {machine}", op=i))
     after = {**r.values, **{(op["kind"], op["id"]): op["value"] for op in ops}}
     fb_touched = {op["id"] for op in ops if op["kind"] == "feedback"}
+    cut_touched = {op["id"] for op in ops if op["kind"] == "annotated_cut"}
     return out + _reference_save_rules(r, ops) + _causality(after, touched={(op["kind"], op["id"]) for op in ops}) \
-        + _issue_diverged(after, fb_touched) + _blind_changes(r.blind, after, touched=fb_touched)
+        + _issue_diverged(after, fb_touched) + _line_issue_diverged(after, fb_touched) \
+        + _blind_changes(r.blind, after, touched=fb_touched) + _cut_duplicates(after, touched=cut_touched)
 
 
 _RANGE_KEYS = ("start", "end", "target")     # 这三样有一样变了,就是改了起止(拖竖带的边)
@@ -589,6 +660,62 @@ def _issue_diverged(values: dict, touched: set) -> list[dict]:
                                f"issue {issue} 的各处内容应相同(pattern、note、nodes):"
                                f"{', '.join(differ)} 与 {first_id} 不一样",
                                issue=issue))
+    return out
+
+
+def _line_issue_diverged(values: dict, touched: set) -> list[dict]:
+    """共享的一行(lines 里带同一个 issue 值的各行)原话连同原子必须相同:只查本批动到的反馈的行上带的 issue,
+    每个 issue 至多报一条。行首(nodes、stretch)和 from 不属于共享内容,各处各管各的。
+    行上的 issue 和旧形状的顶层 issue 各比各的(_issue_diverged)。"""
+    issues = {line["issue"] for (kind, oid), v in values.items()
+              if kind == "feedback" and oid in touched and isinstance(v, dict)
+              for line in v.get("lines", []) if "issue" in line}
+    out = []
+    for issue in sorted(issues):
+        members = sorted(((oid, i, line["body"]) for (kind, oid), v in values.items()
+                          if kind == "feedback" and isinstance(v, dict)
+                          for i, line in enumerate(v.get("lines", [])) if line.get("issue") == issue),
+                         key=lambda m: (m[0], m[1]))
+        first_id, first_i, first_body = members[0]
+        differ = [f"{oid} 第 {i + 1} 行" for oid, i, body in members[1:] if body != first_body]
+        if differ:
+            out.append(_reason("issue_diverged",
+                               f"共享的一行 {issue} 各处原话(连同原子)应相同:"
+                               f"{', '.join(differ)} 与 {first_id} 第 {first_i + 1} 行不一样",
+                               issue=issue))
+    return out
+
+
+def _cut_duplicates(values: dict, touched: set | None) -> list[dict]:
+    """切法记录的身份:同一只股票、同一个 app、同一个 node 上,用户那段(cut_span)共用至少一根 K 线的是同一份,
+    只能存一份。只比日期字符串(端点都是交易日,闭区间相交就共用一根 K 线),不看 app 版本。没有段的(不带日期
+    的补认)不和谁相交。
+
+    touched 为 None 时查全部(读的时候报 violations:两台机器各自新建、同步后才相交的);否则只报至少有一份是
+    本批动到的那几对。每对报一条:cut 是本批动到的那份(都动到或读的时候取编号小的),other 是另一份。"""
+    groups: dict = {}
+    for (kind, oid), v in sorted(values.items(), key=lambda kv: kv[0][1]):
+        if kind != "annotated_cut" or v is None:
+            continue
+        span = cut_span(v)
+        if span is not None:
+            groups.setdefault((v["symbol"], v["app_id"], v["node"]), []).append((oid, span))
+    out = []
+    for (symbol, app_id, node), cuts in groups.items():
+        for i, (a, (alo, ahi)) in enumerate(cuts):
+            for b, (blo, bhi) in cuts[i + 1:]:
+                if alo > bhi or blo > ahi:
+                    continue
+                if touched is not None and a not in touched and b not in touched:
+                    continue
+                pair = [(a, alo, ahi), (b, blo, bhi)]
+                if touched is not None and a not in touched:
+                    pair.reverse()
+                (cut, clo, chi), (other, olo, ohi) = pair
+                out.append(_reason("annotated_cut_duplicate",
+                                   f"切法记录 {cut} 与 {other} 在 {symbol} 同一个 app({app_id})、同一个 node({node})上,"
+                                   f"用户那段 {clo}～{chi} 与 {olo}～{ohi} 共用 K 线:同一次形状同一 node 只存一份,"
+                                   "要改就改已有的那份", cut=cut, other=other))
     return out
 
 
@@ -736,6 +863,8 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
             bad("detach 与 attach 互斥")
     elif kind == "feedback":
         _feedback_problems(v, bad)
+    elif kind == "annotated_cut":
+        _cut_problems(v, bad)
     else:  # sample
         _check_symbol(v["symbol"], bad)
         _check_date("date", v["date"], bad)
@@ -749,6 +878,8 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
             bad("members 应为不重复的框编号数组")
         if "members_edited" in v and not isinstance(v["members_edited"], bool):
             bad("members_edited 应为 true / false")
+        if "lines" in v and _lines_problems(v["lines"], bad, allow_stretch=False, allow_issue=False):
+            _derived_note_problem(v, bad)
     return out
 
 
@@ -788,6 +919,14 @@ def _feedback_problems(v: dict, bad) -> None:
             or len(set(nodes)) != len(nodes):
         bad("nodes 应为不重复的 node_id 数组")
     has_note = _nonempty(v.get("note"))
+    if "lines" in v:
+        if "issue" in v:
+            bad("带 lines 的反馈不带顶层 issue(共享标识挂在行上;顶层 issue 只给旧形状)")
+        if _lines_problems(v["lines"], bad, allow_stretch=True, allow_issue=source == "picked"):
+            _derived_note_problem(v, bad)
+            if v.get("nodes", []) != lines_nodes(v["lines"]):
+                bad(f"nodes 应为各行行首挂的 node 的并集(按第一次出现的先后),由 lines 算出是 {lines_nodes(v['lines'])}")
+            has_note = has_note and any(_line_text(line) for line in v["lines"])     # 整条至少一行有字
     if plain:
         if "dag" in v:
             bad("不带 answer 的反馈不该有 dag(问题不在某个 node 上就不点 node,由 note 说)")
@@ -833,13 +972,238 @@ def _reference_problems(ref, bad) -> None:
         bad("reference.spans 应为非空数组 [[start, end], …]")
         return
     for sp in spans:
-        if not isinstance(sp, list) or len(sp) != 2:
-            bad(f"reference.spans 的每一段应为 [start, end],实为 {sp!r}")
+        _check_pair("reference.spans", sp, bad)
+
+
+def _check_pair(key: str, sp, bad) -> bool:
+    """一段日期 [start, end]:两个日期都合格(_check_date)且 start ≤ end。合格返回 True,否则经 bad 报问题。"""
+    if not isinstance(sp, list) or len(sp) != 2:
+        bad(f"{key} 的每一段应为 [start, end],实为 {sp!r}")
+        return False
+    start_ok = _check_date(key, sp[0], bad)
+    end_ok = _check_date(key, sp[1], bad)
+    if start_ok and end_ok and sp[0] > sp[1]:
+        bad(f"{key} 的一段 start {sp[0]} 晚于 end {sp[1]}")
+        return False
+    return start_ok and end_ok
+
+
+def _check_pairs(key: str, spans, bad) -> None:
+    """几段日期 [[start, end], …](可以是空数组),每段照 _check_pair;不合格经 bad 报问题。"""
+    if not isinstance(spans, list):
+        bad(f"{key} 应为数组 [[start, end], …]")
+        return
+    for sp in spans:
+        _check_pair(key, sp, bad)
+
+
+# ---------------------------------------------------------------- 一行一行的原话(lines)
+
+def _line_text(line: dict) -> str:
+    """一行原话去掉标记后的字:字串照抄,原子取它的字,依次连起来。"""
+    return "".join(e if isinstance(e, str) else e["atom"] for e in line["body"])
+
+
+def lines_note(lines: list[dict]) -> str:
+    """由 lines 派生的 note:各行原话(_line_text)依次连起来,行与行之间一个换行;不 trim、不归一化。
+    前端 annotate/model.ts 的 linesNote 是同一规则,存的时候两边必须一致(否则整批拒收)。"""
+    return "\n".join(_line_text(line) for line in lines)
+
+
+def lines_nodes(lines: list[dict]) -> list[str]:
+    """由 lines 派生的 nodes(只供显示):各行行首挂的 node 名,按第一次出现的先后(逐行、行内逐个)去重。
+    前端 annotate/model.ts 的 linesNodes 是同一规则。"""
+    out: list[str] = []
+    for line in lines:
+        for block in line.get("nodes", []):
+            if block["node"] not in out:
+                out.append(block["node"])
+    return out
+
+
+def _derived_note_problem(v: dict, bad) -> None:
+    """带 lines 的记录:note(不带时当空串)必须等于由 lines 派生的(lines_note)。"""
+    if v.get("note", "") != lines_note(v["lines"]):
+        bad(f"note 应等于各行原话依次连起来(行与行之间换行),由 lines 算出是 {lines_note(v['lines'])!r}")
+
+
+def _key_problem(obj: dict, keys: tuple, where: str) -> str | None:
+    """一个对象的键:keys 是(必填键, 可选键);缺了必填的或多出别的键时返回问题描述,否则 None。"""
+    required, optional = keys
+    missing = [k for k in required if k not in obj]
+    extra = sorted(set(obj) - set(required) - set(optional))
+    return f"{where}: 缺少 {missing},多出 {extra}" if missing or extra else None
+
+
+def _lines_problems(lines, bad, *, allow_stretch: bool, allow_issue: bool) -> bool:
+    """lines 的形状(模块说明「一行一行的原话」),不合格经 bad 报问题;合格返回 True(这时才能派生 note、nodes)。
+    allow_stretch:这种记录的行能不能挂现象时段(只有正样本不能);allow_issue:行上能不能带共享标识 issue
+    (只有 picked 的反馈能)。只查形状:日期格式与先后、node 名非空、原话元素只有两种;不认事件类型。"""
+    if not isinstance(lines, list) or not lines:
+        bad("lines 应为非空数组(一行一项)")
+        return False
+    ok = True
+
+    def b(msg: str) -> None:
+        nonlocal ok
+        ok = False
+        bad(msg)
+
+    for n, line in enumerate(lines, start=1):
+        where = f"lines 第 {n} 行"
+        if not isinstance(line, dict):
+            b(f"{where} 应为对象")
             continue
-        start_ok = _check_date("reference.spans", sp[0], bad)
-        end_ok = _check_date("reference.spans", sp[1], bad)
-        if start_ok and end_ok and sp[0] > sp[1]:
-            bad(f"reference.spans 的一段 start {sp[0]} 晚于 end {sp[1]}")
+        problem = _key_problem(line, _LINE_KEYS, where)
+        if problem:
+            b(problem)
+            continue
+        _body_problems(line["body"], f"{where}的 body", b)
+        if "nodes" in line:
+            blocks = line["nodes"]
+            if not isinstance(blocks, list) or not blocks:
+                b(f"{where}的 nodes 应为非空数组(不挂 node 就不带这个键)")
+            else:
+                for block in blocks:
+                    _block_problems(block, f"{where}行首挂的 node", b)
+        if "stretch" in line:
+            if not allow_stretch:
+                b(f"{where}: 正样本的行不挂现象时段(依据在哪几天由成员框给)")
+            else:
+                _stretch_problems(line["stretch"], f"{where}的 stretch", b)
+        if "issue" in line:
+            if not allow_issue:
+                b(f"{where}: 只有用户自己挑的反馈的行能带 issue(正样本、盲看里挑整行是复制、不共享)")
+            elif not _nonempty(line["issue"]):
+                b(f"{where}的 issue 应为非空字符串,不共享就不带这个键")
+        if "from" in line and not _nonempty(line["from"]):
+            b(f"{where}的 from 应为挑来的那一处的记录编号(非空字符串)")
+    return ok
+
+
+def _body_problems(body, where: str, bad) -> None:
+    """一行原话:元素只有两种——非空字串(不含换行)、原子 {atom: 非空字串,不含换行};相邻两个字串应并成一个。
+    可以是空数组(一行可以只挂行首不写字)。"""
+    if not isinstance(body, list):
+        bad(f"{where} 应为数组(字串与原子交替)")
+        return
+    prev_str = False
+    for e in body:
+        if isinstance(e, str):
+            if e == "" or "\n" in e or "\r" in e:
+                bad(f"{where} 的字串应非空、不含换行(换行就是另起一行),实为 {e!r}")
+            elif prev_str:
+                bad(f"{where} 里相邻两个字串应并成一个")
+            prev_str = True
+            continue
+        prev_str = False
+        if not isinstance(e, dict) or set(e) != {"atom"} or not _nonempty(e["atom"]) \
+                or "\n" in e["atom"] or "\r" in e["atom"]:
+            bad(f"{where} 的元素只能是字串或原子 {{atom: 非空字串}},实为 {e!r}")
+
+
+def _block_problems(block, where: str, bad) -> None:
+    """行首挂的一个 node:{node, seen, ver, ref?, show?, seen_from?}(模块说明「一行一行的原话」)。"""
+    if not isinstance(block, dict):
+        bad(f"{where} 应为对象")
+        return
+    problem = _key_problem(block, _BLOCK_KEYS, where)
+    if problem:
+        bad(problem)
+        return
+    if not _nonempty(block["node"]):
+        bad(f"{where}的 node 应为非空字符串")
+    _check_pairs(f"{where}的 seen", block["seen"], bad)
+    if not _nonempty(block["ver"]):
+        bad(f"{where}的 ver 应为非空字符串(取见到的段时的 app 版本)")
+    if "ref" in block:
+        _check_pair(f"{where}的 ref", block["ref"], bad)
+    if "show" in block and block["show"] is not False:
+        bad(f"{where}的 show 只存 false(收起日期),显示时不带这个键")
+    if "seen_from" in block and block["seen_from"] not in SEEN_FROM:
+        bad(f"{where}的 seen_from 应为 {' / '.join(SEEN_FROM)} 之一,实为 {block['seen_from']!r}")
+
+
+def _stretch_problems(st, where: str, bad) -> None:
+    """现象时段:{start, end}(start ≤ end),或 {start, to_day: true}(终点到当天);日期不晚于训练段末日。"""
+    if not isinstance(st, dict) or set(st) not in ({"start", "end"}, {"start", "to_day"}):
+        bad(f"{where} 应为 {{start, end}} 或 {{start, to_day: true}}")
+        return
+    if "to_day" in st:
+        if st["to_day"] is not True:
+            bad(f"{where}的 to_day 只存 true")
+        _check_date(f"{where}.start", st["start"], bad)
+    else:
+        _check_pair(where, [st["start"], st["end"]], bad)
+
+
+# ---------------------------------------------------------------- 切法记录(annotated_cut)
+
+def cut_span(v: dict) -> tuple[str, str] | None:
+    """一份切法记录里「用户那段」(start, end),身份(_cut_duplicates)和排序都按它:
+    - 否认(deny):见到的段的外包络(最早的起点到最晚的终点);
+    - 补认(add):带日期就是它的 start、end,不带为 None(没有段,不和谁相交);
+    - 其余(拨过或认可过的):动过的那一头取用户的,没动的那一头取见到的段的外包络那一头(开口的一族各段这一头
+      不同,取外包络)。
+    只用于已通过形状校验的记录。前端 annotate/model.ts 的 cutSpan 是同一规则。"""
+    seen = v["seen"]
+    hull = (min(s for s, _ in seen), max(e for _, e in seen)) if seen else None
+    if v.get("deny"):
+        return hull
+    if v.get("add"):
+        return (v["start"], v["end"]) if "start" in v else None
+    if hull is None:
+        return None
+    return v.get("start", hull[0]), v.get("end", hull[1])
+
+
+def _cut_problems(v: dict, bad) -> None:
+    """切法记录的字段取值(模块说明「切法记录」),不合格经 bad 报问题。只看这一条记录本身;身份(相交的第二份)
+    在保存时对照现有标注查(_cut_duplicates)。"""
+    ok = True
+
+    def b(msg: str) -> None:
+        nonlocal ok
+        ok = False
+        bad(msg)
+
+    _check_symbol(v["symbol"], b)
+    for key in ("pattern", "app_id", "app_ver", "node"):
+        if not _nonempty(v[key]):
+            b(f"{key} 应为非空字符串")
+    _check_pairs("seen", v["seen"], b)
+    for key in ("start", "end"):
+        if key in v:
+            _check_date(key, v[key], b)
+    if "ref" in v:
+        _check_pair("ref", v["ref"], b)
+    if "note" in v and not _nonempty(v["note"]):
+        b("note 应为非空字符串,没写就不带这个键")
+    for key in ("deny", "add"):
+        if key in v and v[key] is not True:
+            b(f"{key} 只存 true")
+    has_start, has_end, seen = "start" in v, "end" in v, v["seen"]
+    if "deny" in v and "add" in v:
+        b("deny 与 add 互斥")
+    elif "deny" in v:
+        if has_start or has_end:
+            b("否认(deny)不带起止:否认只说「这里根本不该有」")
+        if isinstance(seen, list) and not seen:
+            b("否认(deny)要带见到的段(否认的是哪一个 event)")
+    elif "add" in v:
+        if isinstance(seen, list) and seen:
+            b("补认(add)不绑事件组,seen 应为空数组")
+        if has_start != has_end:
+            b("补认(add)带日期时 start、end 都要带(一天的就 start == end)")
+    else:
+        if isinstance(seen, list) and not seen:
+            b("拨过或认可过的切法记录要带见到的段(这一处没有这个 node 的事件时是补认 add)")
+        if not (has_start or has_end):
+            b("切法记录至少有动过的一头 start 或 end(都没动就不存;否认用 deny)")
+    if ok:
+        span = cut_span(v)
+        if span is not None and span[0] > span[1]:
+            b(f"用户那段 start {span[0]} 晚于 end {span[1]}")
 
 
 def _nonempty(x) -> bool:
