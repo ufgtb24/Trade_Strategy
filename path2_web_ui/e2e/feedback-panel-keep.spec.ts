@@ -294,15 +294,19 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await page.keyboard.press('Home')
     await page.keyboard.press('Delete')
     await expect.poll(async () => (await fbPanel(page))?.note).toBe(DRAFT.slice(1))
-    await page.keyboard.press('PageDown')
-    await page.keyboard.press('PageUp')                      // 在 note 里是挪光标(到开头),所以下面先回到末尾
+    for (const k of ['PageDown', 'PageUp']) {                // 在 note 里是挪光标,所以下面先回到末尾
+      await page.keyboard.press(k)
+      await page.waitForTimeout(200)
+      expect(await viewOf(page, 'symbol'), k).toBe(SYMBOL)
+    }
     await page.keyboard.press('End')
-    await page.keyboard.press('Shift+F')
-    await page.keyboard.press('Shift+B')
+    for (const k of ['Shift+F', 'Shift+B']) {
+      await page.keyboard.press(k)
+      await page.waitForTimeout(100)
+      expect(await toolOf(page), k).toBeNull()
+    }
     await page.keyboard.press('Space')
     await expect.poll(async () => (await fbPanel(page))?.note).toBe(`${DRAFT.slice(1)}FB `)
-    expect(await viewOf(page, 'symbol')).toBe(SYMBOL)
-    expect(await toolOf(page)).toBeNull()
     expect(boxesOf(await annState(page), SYMBOL).length).toBe(boxes)
 
     // 焦点在 node 按钮上:Delete 不删框,PageUp / PageDown 不换股,Shift+F / Shift+B 不点亮工具,空格不「点」按钮
@@ -310,15 +314,27 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await nodeBtn.focus()
     expect(await focusInPanel(page)).toBe(true)
     const nodesBefore = (await fbPanel(page))!.nodes
-    for (const k of ['Delete', 'PageDown', 'PageUp', 'Shift+F', 'Shift+B', 'Space']) await page.keyboard.press(k)
-    await page.waitForTimeout(300)
-    expect(await viewOf(page, 'symbol')).toBe(SYMBOL)
-    expect(await toolOf(page)).toBeNull()
-    expect((await fbPanel(page))!.nodes).toEqual(nodesBefore)
-    expect((await fbPanel(page))!.note).toBe(`${DRAFT.slice(1)}FB `)
+    // 每按一下各查一次(一下出事后面就不在原地了,混着按会互相抵消,如 PageDown 再 PageUp 又换回来)
+    await page.keyboard.press('Delete')
+    await page.waitForTimeout(200)
     await settled(page)
-    expect(boxesOf(await annState(page), SYMBOL).length).toBe(boxes)
+    expect(boxesOf(await annState(page), SYMBOL).length, 'Delete').toBe(boxes)
     expect(await page.evaluate(() => (window as any).__e2e.ann().selectedBoxId)).toBe(boxId)
+    for (const k of ['PageDown', 'PageUp']) {
+      await page.keyboard.press(k)
+      await page.waitForTimeout(200)
+      expect(await viewOf(page, 'symbol'), k).toBe(SYMBOL)
+    }
+    for (const k of ['Shift+F', 'Shift+B']) {
+      await page.keyboard.press(k)
+      await page.waitForTimeout(100)
+      expect(await toolOf(page), k).toBeNull()
+    }
+    await page.keyboard.press('Space')
+    await page.waitForTimeout(200)
+    expect((await fbPanel(page))!.nodes, 'Space').toEqual(nodesBefore)
+    expect((await fbPanel(page))!.note).toBe(`${DRAFT.slice(1)}FB `)
+    expect(await focusInPanel(page)).toBe(true)
 
     // ── 存下这条,选中它再打开(正在改的那条):焦点在 node 按钮上按 Delete 不删它 ──
     const before = new Set((await feedbackOf(page)).map((f: any) => f.id))
