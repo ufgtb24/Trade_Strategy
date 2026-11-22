@@ -15,7 +15,7 @@
 - 价格是对数刻度;下面一栏是成交量(线性)。K 线空心中蓝 = 收涨(收 ≥ 开),实心橘 = 收跌。
 - 段:`--span` 给的每一段画成图上方的一条黑色括线,标签和起止日期写在括线旁(标签是调用者给的,原样画上),
   主图和成交量栏里用黑色虚线标出两头。起止落在非交易日时往段里收(起点取之后最近的交易日、终点取之前最近的)。
-  段的终点晚于当天:报错不画(那一段用到了当天之后的 K 线)。段起点早于窗口:只画窗口里那部分,括线左端带 ◀,
+  段的终点晚于调用者给的当天:报错,整张图都不画(那一段用到了当天之后的 K 线)。段起点早于窗口:只画窗口里那部分,括线左端带 ◀,
   输出里写明;整段都在窗口之前:不画,输出里写明。
 - 走势无关:不认任何具体走势、不判派发、不跑 app,段是什么由调用者的标签说。
 - 行情只经 path2_web/app_run.py 的 load_bars 读训练段副本(走 path2_web/data.py 的 read_bars,截到训练段末日);
@@ -32,7 +32,7 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 import matplotlib
@@ -82,7 +82,7 @@ class Chart:
     today: str
     dates: list[str]
     first_slot: int
-    spans: list[Span] = field(default_factory=list)
+    spans: list[Span]
 
 
 def _day(s: str, what: str) -> pd.Timestamp:
@@ -108,7 +108,8 @@ def cut_to_day(df: pd.DataFrame, today: str) -> tuple[pd.DataFrame, str]:
 
 def _place(idx: pd.DatetimeIndex, upto: pd.DatetimeIndex, first_slot: int, label: str, start: str, end: str,
            today: str) -> Span:
-    """算一段的落点。idx 是窗口里的日期,upto 是截到当天的全部日期(判段在不在窗口之前用)。"""
+    """算一段的落点。idx 是窗口里的日期,upto 是截到当天的全部日期(判段在不在窗口之前用);
+    today 是调用者给的当天(不是往回挪到交易日之后的那天),段的终点只要不晚于它就行。"""
     s, e = _day(start, f"段「{label}」的起点"), _day(end, f"段「{label}」的终点")
     if s > e:
         raise ValueError(f"段「{label}」的起点 {start} 晚于终点 {end}")
@@ -141,7 +142,7 @@ def _log_ticks(lo: float, hi: float) -> list[float]:
 
 
 def draw(df: pd.DataFrame, symbol: str, today: str, spans=()) -> Chart:
-    """画一张截到当天的图(纯函数,不读文件、不写文件)。
+    """画一张截到当天的图(不读文件、不写文件;图留在 pyplot 里,用完由调用者 plt.close)。
 
     df:按日期升序、以日期为索引,含 open / high / low / close / volume 列(截没截到当天都行,这里先截);
     spans:(起, 止, 标签) 的序列。段的终点晚于当天、起点晚于终点、段里没有交易日、日期格式不对 → ValueError。
@@ -153,7 +154,7 @@ def draw(df: pd.DataFrame, symbol: str, today: str, spans=()) -> Chart:
     win, used = cut_to_day(df, today)
     upto = df.index[df.index <= win.index[-1]]
     first_slot = WINDOW_BARS - len(win)
-    placed = [_place(win.index, upto, first_slot, str(lab), str(a), str(b), used) for a, b, lab in spans]
+    placed = [_place(win.index, upto, first_slot, str(lab), str(a), str(b), today) for a, b, lab in spans]
 
     x = np.arange(first_slot, WINDOW_BARS)
     o, h, lo, c, v = (win[k].to_numpy(dtype=float) for k in ("open", "high", "low", "close", "volume"))
@@ -224,13 +225,12 @@ def draw(df: pd.DataFrame, symbol: str, today: str, spans=()) -> Chart:
     return Chart(fig, used, dates, first_slot, placed)
 
 
-def render(symbol: str, today: str, spans, out, cfg=None) -> str:
+def render(symbol: str, today: str, spans, out) -> str:
     """读行情、画图、写到 out,返回给会话读的说明(实际用的当天、窗口、各段画成了什么样)。"""
     from path2_web.app_run import load_bars
     from path2_web.config import load_config
 
-    cfg = load_config() if cfg is None else cfg
-    chart = draw(load_bars(cfg, symbol), symbol, today, spans)
+    chart = draw(load_bars(load_config(), symbol), symbol, today, spans)
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)
     chart.fig.savefig(out, dpi=DPI)
@@ -251,6 +251,7 @@ def render(symbol: str, today: str, spans, out, cfg=None) -> str:
 
 
 def main(argv=None) -> int:
+    """命令行入口:画好写到 --out 并打印说明,返回 0;日期不对、段越过当天、读不到行情时打印「没画:原因」,返回 2。"""
     ap = argparse.ArgumentParser(description="画一张截到当天的 K 线图(只读行情,只写 --out 那张图)")
     ap.add_argument("symbol", help="股票代码")
     ap.add_argument("today", help="当天(YYYY-MM-DD);图里最晚一根就是它")
