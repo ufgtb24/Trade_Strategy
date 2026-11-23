@@ -24,8 +24,8 @@
  *     的基准 event 共用 K 线的(按共用认、不按相等认:存下的是写反馈那一版的起止);没有就不带;
  *   · 组的先后:组里的 hit 在这一处范围 [start, end] 里最早的买点日先(没有的排最后),同一天按见到的段的
  *     起止;默认绑第一组(agent 默认 D4:几个事件组默认绑第一个买点日那次的);
- *   · 块:有组时 {node, seen: 第一组的各段, ver, ref?, seen_from: 'hit'};这一处当前版没有这个 node 的事件时
- *     {node, seen: [], ver}。
+ *   · 块:有组时 {node, seen: 第一组的各段, ver, ref?, seen_from: 'hit'}(行首上用 `×n` 换到第 k 组时取第 k 组);
+ *     这一处当前版没有这个 node 的事件时 {node, seen: [], ver}。
  * 只比日期、只读 node 名,不认任何具体事件类型。
  */
 import type { EventDict, HitDict } from '../types'
@@ -55,7 +55,7 @@ export interface EventGroup { seen: Span[]; ref?: Span; first: string | null }
 
 const cmpSpan = (a: Span, b: Span): number => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)
 /** 两段日期有没有共用的 K 线(两端都含) */
-const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
+export const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
 
 /** 一组段升序去重(拷一份) */
 function sortedSpans(spans: Iterable<readonly [string, string]>): Span[] {
@@ -155,13 +155,13 @@ export function eventGroups(shapes: readonly HitShape[], place: HeadPlace, node:
 }
 
 /**
- * 一个 node 加到行首时块里存的样子(键序同存储:node、seen、ver、ref、seen_from):绑这一处的第一组;
- * 没有事件时见到的段为空、不带 ref 与 seen_from。
+ * 一个 node 加到行首时块里存的样子(键序同存储:node、seen、ver、ref、seen_from):绑这一处的第 k 组(缺省第一组;
+ * 用 `×n` 换组时给 k);没有事件(或没有第 k 组)时见到的段为空、不带 ref 与 seen_from。
  * @param ver 取见到的段时的 app 版本(这只股票这一次现算结果的版本)
  */
 export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: string,
-                          stored: readonly (readonly [string, string])[] | null, ver: string): AnnLineNode {
-  const g = eventGroups(shapes, place, node, stored)[0]
+                          stored: readonly (readonly [string, string])[] | null, ver: string, k = 0): AnnLineNode {
+  const g = eventGroups(shapes, place, node, stored)[k]
   if (!g) return { node, seen: [], ver }
   const out: AnnLineNode = { node, seen: g.seen.map(([a, b]) => [a, b]), ver }
   if (g.ref) out.ref = [g.ref[0], g.ref[1]]
@@ -170,7 +170,8 @@ export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: s
 }
 
 /**
- * 块上显示的日期(MM-DD):各段起点都相同写这一天、不同写 `…`(开口),终点同理;起止是同一天只写一个日期;
+ * 块上日期的简写(MM-DD;装编辑器的一方没给各块的样子时显示它,给了时两头各自显示,见 components/LinesEditor.vue):
+ * 各段起点都相同写这一天、不同写 `…`(开口),终点同理;起止是同一天只写一个日期;
  * 没有段为 null(块上写 none)。年份不写,悬停里写全(blockTitle)。
  */
 export function blockDates(seen: readonly (readonly [string, string])[]): string | null {

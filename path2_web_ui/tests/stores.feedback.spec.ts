@@ -336,7 +336,7 @@ describe('作答面板', () => {
     expect(fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'family', family_start: '2025-01-02',
                      reference })).toBe(true)
     expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'family',
-                               family_start: '2025-01-02', reference, lines: [{ text: '', nodes: [] }], cur: 0, legacy: [] })
+                               family_start: '2025-01-02', reference, lines: [{ text: '', nodes: [] }], cur: 0, legacy: [], cuts: [] })
     expect(fb.problems).toEqual(['note'])
     expect(fb.panelIssues).toEqual([])                  // 还没有别的反馈:没有可挑的
     // 新建的整族反馈取不出基准 event:标出 reference,存不了
@@ -429,7 +429,7 @@ describe('作答面板', () => {
     expect(fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })).toBe(true)
     expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'family',
       family_start: '2025-01-02', editingId: 'f-pc-1', lines: [{ text: '', nodes: [] }], cur: 0, legacy: ['step'],
-      link: 'f-pc-1' })
+      link: 'f-pc-1', cuts: [] })
     fb.close()
     expect(fb.open({ id: 'f-pc-1' })).toBe(true)
     expect(fb.panel?.editingId).toBe('f-pc-1')
@@ -507,7 +507,7 @@ describe('作答面板', () => {
       await enterCompare(view)
       expect(fb.open({ id: 'f-pc-1' })).toBe(true)
       expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point',
-                                 editingId: 'f-pc-1', lines: [{ text: '追高', nodes: [] }], cur: 0, legacy: [], link: 'f-pc-1' })
+                                 editingId: 'f-pc-1', lines: [{ text: '追高', nodes: [] }], cur: 0, legacy: [], link: 'f-pc-1', cuts: [] })
       expect(fb.problems).toEqual([])
       expect(fb.save()).toBe(true)
       await ann.flushed()
@@ -568,7 +568,7 @@ describe('作答面板', () => {
       expect(fb.resize('f-pc-2', '2025-01-08', '2025-01-10')).toBe('panel')
       expect(fake.batches).toEqual([])
       expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-10', target: 'range', editingId: 'f-pc-2',
-                                 lines: [{ text: '', nodes: [] }], cur: 0, legacy: ['step'], link: 'f-pc-2', reference: REF06 })
+                                 lines: [{ text: '', nodes: [] }], cur: 0, legacy: ['step'], link: 'f-pc-2', reference: REF06, cuts: [] })
       expect(fb.problems).toEqual(['note'])
       setNote(fb, '阶跃不算数')
       expect(fb.save()).toBe(true)
@@ -707,7 +707,7 @@ describe('选中的那一个能不能作答(selTarget)与对它打开(openSelect
     const n = fb.opens
     expect(fb.openSelected()).toBe(true)
     expect(fb.panel).toEqual({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point', reference: REF06,
-                               lines: [{ text: '', nodes: [] }], cur: 0, legacy: [] })
+                               lines: [{ text: '', nodes: [] }], cur: 0, legacy: [], cuts: [] })
     expect(fb.opens).toBe(n + 1)
   })
 

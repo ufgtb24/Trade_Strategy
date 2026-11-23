@@ -210,7 +210,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(btns()[1].classes()).toContain('on')
     expect(document.activeElement).toBe(note)                               // 点上:光标进那一行
     const blocks = () => w!.findAll('[data-testid="feedback-head-block"]')
-    expect(blocks().map(b => [b.attributes('data-node'), b.text()])).toEqual([['step', 'step01-06']])
+    expect(blocks().map(b => [b.attributes('data-node'), b.text()])).toEqual([['step', 'step01-06→01-06']])
     expect(blocks()[0].attributes('title')).toBe("step: the app's segments here\n2025-01-06")
     await btns()[2].trigger('click')                                        // 光标在原话里不妨碍接着挂
     expect(heads(fb)).toEqual(['step', 'today'])
