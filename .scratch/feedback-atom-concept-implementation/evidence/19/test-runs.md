@@ -1,6 +1,6 @@
 # 票 19 测试与核对记录
 
-代码版本：`impl/19-round-summary-new-shapes` 的 e73c910（审查修改与旧 spec 改动之后；与它的父提交相比只多了文档改动）。
+代码版本：`impl/19-round-summary-new-shapes` 的 0ed4cbf（审查修改、旧 spec 改动与收尾的三处小改之后）；下面的单测与摘要对照都在这一版上跑。
 
 ## 后端单测
 
