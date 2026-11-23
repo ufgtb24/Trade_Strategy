@@ -62,8 +62,9 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
   hit 里)和每个 hit 绑了哪些事件(app_buys(nodes=True)),一并存进 round 文件:摘要不重跑 app,切法记录在改之前
   那一版的状态、现象时段的落点都要用到没被点到的 node。范围按股票收窄、不按 node 收窄;别的股票只存买点与
   基准 event(AppBuys.to_dict 不写各 node 的那几个键)。
-- 反馈只看用户自己挑的(来源 picked);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes;
-  记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不输出、不拿来分类。
+- 反馈只看用户自己挑的(来源 picked);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes(一行一行
+  写的,note、nodes 由各行的原话与行首派生);记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不
+  输出、不拿来分类。例外:摘要「逐行的行首」一节连盲看标记的行也列(盲看理由同样每句要有去处)。
 - issue:带同一个 issue 值的几处反馈是一个 issue,不带的各自一个(用反馈编号当名字)。
 - 判法全部复用 path2_web/annotation/match.py:反馈状态与按天拆开的买点日 feedback_check(按 mapping 会话段的逐天
   判断 verdicts 判;它不随版本变,新旧两版都按现在这份判。用户自己的正样本日同一个口径:取这一轮定格时的标注
@@ -1614,7 +1615,7 @@ def _against_text(said: Mapping, what: str, span: tuple, bars: heads.Bars) -> st
 
 def _line_dates(rec: Mapping, line: Mapping, blocks: list, bars: heads.Bars) -> list[str]:
     """一行原话里的日期和这一行行首的段逐头对照(只做日期运算;读成位置还是切法由会话判)。"""
-    said = heads.text_dates(heads.line_text(line), _record_near(rec))
+    said = heads.text_dates(heads.line_text(line), _record_near(rec), last=TRAIN_END)
     odd = heads.odd_dates(heads.line_text(line))
     if not said:
         return [f"  - 原话里像日期、没按日期认的写法：{'、'.join(f'「{x}」' for x in odd)}（只认 YYYY-MM-DD 与 MM-DD，"

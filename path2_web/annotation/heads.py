@@ -277,8 +277,9 @@ def _mk(y: int, m: int, d: int) -> Optional[str]:
         return None
 
 
-def _nearest_year(m: int, d: int, near: tuple) -> Optional[str]:
-    """只写了月-日的日期取哪一年:前后三年里离 near(这一处的范围)最近的那个(落在范围里为 0)。"""
+def _nearest_year(m: int, d: int, near: tuple, last: Optional[str] = None) -> Optional[str]:
+    """只写了月-日的日期取哪一年:前后三年里离 near(这一处的范围)最近的那个(落在范围里为 0);给了 last(图上最晚
+    的一天,训练段末日)时,晚于它的年份不取(都晚于它时照最近的取)。"""
     y0 = int(near[0][:4])
 
     def dist(s: str) -> int:
@@ -286,19 +287,21 @@ def _nearest_year(m: int, d: int, near: tuple) -> Optional[str]:
         lo, hi = dt.date.fromisoformat(near[0]), dt.date.fromisoformat(near[1])
         return 0 if lo <= a <= hi else min(abs((a - lo).days), abs((a - hi).days))
     cands = [s for s in (_mk(y, m, d) for y in (y0 - 1, y0, y0 + 1)) if s is not None]
-    return min(cands, key=dist) if cands else None
+    shown = [s for s in cands if last is None or s <= last]
+    return min(shown or cands, key=dist) if cands else None
 
 
-def text_dates(text: str, near: tuple) -> list[dict]:
+def text_dates(text: str, near: tuple, last: Optional[str] = None) -> list[dict]:
     """原话里写的日期:[{raw, start, end, guessed}],一个日子 start == end,两个日子之间用 →、到、至、~ 一类连着的是
-    一段。写法认两种:YYYY-MM-DD,和只写月-日的 MM-DD(两位数;年份取离这一处的范围 near 最近的那一年,一段的终点
-    早于起点时取下一年,guessed 为 True)。别的写法(如「7月25日」「3-5 天」)不认。"""
+    一段。写法认两种:YYYY-MM-DD,和只写月-日的 MM-DD(两位数;年份取离这一处的范围 near 最近的那一年,不取晚于
+    last 的年份,一段的终点早于起点时取下一年,guessed 为 True)。别的写法(如「7月25日」「3-5 天」)不认,像日期的
+    那几种由 odd_dates 列出。"""
     toks = []
     for mt in _DATE_TOKEN.finditer(text or ""):
         if mt.group(1):
             day, guessed = _mk(int(mt.group(1)), int(mt.group(2)), int(mt.group(3))), False
         else:
-            day, guessed = _nearest_year(int(mt.group(4)), int(mt.group(5)), near), True
+            day, guessed = _nearest_year(int(mt.group(4)), int(mt.group(5)), near, last), True
         if day is not None:
             toks.append((mt.start(), mt.end(), day, guessed, mt))
     out, k = [], 0
