@@ -816,6 +816,26 @@ def test_pool_sample_cli_records_answer(tmp_path, capsys):
     assert yaml.safe_load(_read(p))["samples"][0]["note"] == "是这个样子"
 
 
+def test_pool_sample_counts_cut_only_stocks_as_annotated(tmp_path):
+    """抽看没标过的买点时,有这个 pattern 的切法记录的股票算标过(原子反馈 spec 第 3 节):只有切法记录、没有样本和
+    反馈的也不抽;别的 pattern 的切法记录不算。"""
+    from path2_web.annotation import store
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+
+    def cut(oid, symbol, pattern):
+        return {"kind": "annotated_cut", "id": oid, "base": None,
+                "value": {"id": oid, "symbol": symbol, "pattern": pattern, "app_id": "bo_only",
+                          "app_ver": "0123456789abcdef", "node": "bo", "seen": [["2025-01-02", "2025-01-03"]],
+                          "end": "2025-01-06"}}
+    store.append_batch(cfg, [cut("c-pc-1", "AAA", "p"), cut("c-pc-2", "BBB", "q"),
+                             {"kind": "sample", "id": "s-pc-3", "base": None,
+                              "value": {"id": "s-pc-3", "symbol": "CCC", "date": "2025-01-02", "pattern": "p",
+                                        "judgment": "pos", "members": []}}])
+    assert _script("pool_sample")._annotated_symbols(cfg, "p") == {"AAA", "CCC"}
+
+
 # ───────────────────────── 两轮之间明说算失败(--invalidation) ─────────────────────────
 
 def test_invalidation_flag_only_from_its_switch(mp):

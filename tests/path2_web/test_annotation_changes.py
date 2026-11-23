@@ -151,3 +151,167 @@ def test_feature_changes_order_and_new_feature():
     assert _fch(pattern_changes(old, new, "p")) == [
         ("pattern", "p", "definition", None), ("feature", "w-pc-3", "definition", None),
         ("sample", "s-pc-1", "note", None)]
+
+
+# ───────────────────── 一行一行的原话、行首、切法记录(原子反馈 spec 第 5 节「上一轮以来的变化」) ─────────────────────
+
+def _lstate(feedback=(), cuts=(), samples=()):
+    """一只股票 AAA 上的反馈、切法记录、样本(新写法)。没有反馈、切法记录时不出那两个键(同重放状态)。"""
+    chart = {"symbol": "AAA", "boxes": [], "samples": list(samples)}
+    if feedback:
+        chart["feedback"] = list(feedback)
+    if cuts:
+        chart["annotated_cuts"] = list(cuts)
+    return {"features": [], "patterns": [], "charts": [chart]}
+
+
+def _blk(node, *seen, **extra):
+    return {"node": node, "seen": [list(x) for x in seen], "ver": "v1", **extra}
+
+
+def _ln(*body, nodes=(), **extra):
+    line = {"body": list(body), **extra}
+    if nodes:
+        line["nodes"] = list(nodes)
+    return line
+
+
+def _lfb(oid, *lines, pattern="p"):
+    lines = list(lines)
+    return {"id": oid, "pattern": pattern, "app_id": "a", "app_ver": "v1", "start": "2025-07-25", "end": "2025-08-12",
+            "target": "range", "source": "picked", "lines": lines,
+            "note": "\n".join("".join(e if isinstance(e, str) else e["atom"] for e in l["body"]) for l in lines)}
+
+
+def _lcut(oid, node="step", seen=(("2025-07-25", "2025-07-30"),), pattern="p", **extra):
+    return {"id": oid, "pattern": pattern, "app_id": "a", "app_ver": "v1", "node": node,
+            "seen": [list(x) for x in seen], **extra}
+
+
+def _lch(changes):
+    """(kind, id, change, line, node)。"""
+    return [(c["kind"], c["id"], c["change"], c.get("line"), c.get("node")) for c in changes]
+
+
+STEP = _blk("step", ("2025-07-25", "2025-07-30"))
+ATOM = {"atom": "持续阴跌"}
+
+
+def test_old_states_without_lines_or_cuts_unchanged():
+    """旧标注(没有 lines、没有切法记录):旧写法的反馈改了 note 照旧不比,样本照旧按字段报,和以前逐项相同。"""
+    fb = {"id": "f-pc-1", "pattern": "p", "app_id": "a", "app_ver": "v1", "start": "2025-07-25", "end": "2025-07-25",
+          "target": "point", "source": "picked", "note": "不该买"}
+    old = _lstate([fb], samples=[_s("s-pc-2")])
+    new = _lstate([{**fb, "note": "不该买，阴跌"}], samples=[_s("s-pc-2", note="x")])
+    assert _lch(pattern_changes(old, new, "p")) == [("sample", "s-pc-2", "note", None, None)]
+
+
+def test_line_heads_each_change_reported():
+    """行首块增删、换绑一组(见到的段)、现象时段增删改,各报一项;只改 show(收起日期)、ver 不报。"""
+    old = _lstate([_lfb("f-pc-1", _ln("放量", nodes=[STEP]), _ln("跌", stretch={"start": "2025-08-02", "end": "2025-08-09"}),
+                         _ln("平", nodes=[_blk("plat", ("2025-08-01", "2025-08-12"))]))])
+    new = _lstate([_lfb("f-pc-1",
+                        _ln("放量", nodes=[{**STEP, "show": False, "ver": "v2"}, _blk("old_plat", ("2025-07-01", "2025-07-24"))]),
+                        _ln("跌", stretch={"start": "2025-08-02", "end": "2025-08-12"}),
+                        _ln("平", nodes=[_blk("plat", ("2025-08-01", "2025-08-20"))], stretch={"start": "2025-08-05", "to_day": True}))])
+    assert _lch(pattern_changes(old, new, "p")) == [
+        ("feedback", "f-pc-1", "node_added", 1, "old_plat"),
+        ("feedback", "f-pc-1", "stretch", 2, None),
+        ("feedback", "f-pc-1", "seen", 3, "plat"),
+        ("feedback", "f-pc-1", "stretch_added", 3, None)]
+    moved = pattern_changes(old, new, "p")[2]
+    assert (moved["old"], moved["new"]) == ([["2025-08-01", "2025-08-12"]], [["2025-08-01", "2025-08-20"]])
+    back = pattern_changes(new, old, "p")
+    assert ("feedback", "f-pc-1", "node_removed", 1, "old_plat") in _lch(back)
+    assert ("feedback", "f-pc-1", "stretch_removed", 3, None) in _lch(back)
+
+
+def test_dialed_agreed_denied_and_added_cuts_each_reported():
+    """拨过的头、认可、否认、补认存在切法记录里:各报一项;start / end 带 agree(等不等于见到的段这一头)。
+    切法记录删掉、改段各一项;别的 pattern 的不报。"""
+    old = _lstate(cuts=[_lcut("c-pc-1", end="2025-08-01"), _lcut("c-pc-2", node="plat", seen=(("2025-08-01", "2025-08-12"),)),
+                        _lcut("c-pc-9", pattern="q", end="2025-08-01")])
+    new = _lstate(cuts=[_lcut("c-pc-1", end="2025-08-02", start="2025-07-25"),          # 终点再拨,起点认可
+                        _lcut("c-pc-3", node="old_plat", seen=(("2025-07-01", "2025-07-24"),), deny=True),
+                        _lcut("c-pc-4", node="bo", seen=(), add=True, start="2025-08-05", end="2025-08-05")])
+    got = pattern_changes(old, new, "p")
+    assert _lch(got) == [("annotated_cut", "c-pc-1", "end", None, None), ("annotated_cut", "c-pc-1", "start", None, None),
+                         ("annotated_cut", "c-pc-2", "removed", None, "plat"),
+                         ("annotated_cut", "c-pc-3", "added", None, "old_plat"),
+                         ("annotated_cut", "c-pc-4", "added", None, "bo")]
+    end, start = got[0], got[1]
+    assert (end["old"], end["new"], end["agree"]) == ("2025-08-01", "2025-08-02", False)
+    assert (start["old"], start["new"], start["agree"]) == (None, "2025-07-25", True)
+    assert [c["form"] for c in got[2:]] == ["cut", "deny", "add"]
+
+
+def test_agree_is_unknown_when_seen_spans_differ_at_that_end():
+    """见到的段各段这一头不同(开口)、新值又是其中之一:分不开是认可还是拨过,agree 为 None。"""
+    seen = (("2025-07-25", "2025-07-30"), ("2025-07-25", "2025-08-01"))
+    got = pattern_changes(_lstate(cuts=[_lcut("c-pc-1", seen=seen, start="2025-07-28")]),
+                          _lstate(cuts=[_lcut("c-pc-1", seen=seen, start="2025-07-28", end="2025-07-30")]), "p")
+    assert [(c["change"], c["agree"]) for c in got] == [("end", None)]
+
+
+def test_to_stretch_reported_once_and_cut_removal_points_back():
+    """转成现象时段:新的现象时段等于这一行挂的 node 的切法记录那段、那份记录删掉了 → 这一行报 to_stretch(不另报
+    stretch_added),切法记录的删除带 to_stretch 指回这一行。"""
+    old = _lstate([_lfb("f-pc-1", _ln("耗时较久", nodes=[STEP]))], cuts=[_lcut("c-pc-2", end="2025-08-01")])
+    new = _lstate([_lfb("f-pc-1", _ln("耗时较久", nodes=[STEP], stretch={"start": "2025-07-25", "end": "2025-08-01"}))])
+    got = pattern_changes(old, new, "p")
+    assert _lch(got) == [("feedback", "f-pc-1", "to_stretch", 1, "step"), ("annotated_cut", "c-pc-2", "removed", None, "step")]
+    assert got[0]["cut"] == "c-pc-2" and got[1]["to_stretch"] == ["f-pc-1/1"]
+    # 另一只股票上同 node、同日期的切法记录删了,这一行照旧只报 stretch_added(只认这一行挂的 node 对着的那份)
+    other = _lstate([_lfb("f-pc-1", _ln("耗时较久", nodes=[STEP]))])
+    other["charts"].append({"symbol": "BBB", "boxes": [], "samples": [], "annotated_cuts": [_lcut("c-pc-2", end="2025-08-01")]})
+    assert [c["change"] for c in pattern_changes(other, new, "p")] == ["stretch_added", "removed"]
+
+
+def test_line_text_and_atoms_each_reported():
+    """单条原地改字报 text;把已有的字标成原子只报 atom_added、不报 text;原子改字 = 一删一加;行的增删;
+    挪了位置的行按原话对上、带 was。"""
+    old = _lstate([_lfb("f-pc-1", _ln("阶跃终点不对"), _ln("持续阴跌，坐实派发"), _ln({"atom": "回吐比例过大"}))])
+    new = _lstate([_lfb("f-pc-1", _ln("新加的第一行"), _ln("阶跃终点不对，应在最高点"), _ln(ATOM, "，坐实派发"),
+                        _ln({"atom": "回吐比例太大"}))])
+    assert _lch(pattern_changes(old, new, "p")) == [
+        ("feedback", "f-pc-1", "line_added", 1, None),
+        ("feedback", "f-pc-1", "text", 2, None),
+        ("feedback", "f-pc-1", "atom_added", 3, None),
+        ("feedback", "f-pc-1", "text", 4, None), ("feedback", "f-pc-1", "atom_removed", 4, None),
+        ("feedback", "f-pc-1", "atom_added", 4, None)]
+    got = pattern_changes(old, new, "p")
+    assert got[1]["was"] == 1 and (got[1]["old"], got[1]["new"]) == ("阶跃终点不对", "阶跃终点不对，应在最高点")
+    assert got[2]["new"] == "持续阴跌" and "text" not in [c["change"] for c in got if c.get("line") == 3]
+    gone = pattern_changes(new, old, "p")
+    assert ("feedback", "f-pc-1", "line_removed", 1, None) in _lch(gone)
+
+
+def test_shared_line_changed_everywhere_reports_which_places():
+    """共享的一行「各处一起改」:带同一个行一级 issue 的几处原话一起改了 → 报一项、列出改了哪几处;只改一处另立新
+    issue(only this)报那一处的 issue 改动;行首不属于共享内容。"""
+    def three(text, iid_b="i-pc-9"):
+        return [_lfb("f-pc-1", _ln(text, issue="i-pc-9")), _lfb("f-pc-2", _ln(text, issue=iid_b)),
+                _lfb("f-pc-3", _ln(text, issue="i-pc-9", nodes=[STEP]))]
+    old, new = _lstate(three("阴跌")), _lstate(three("持续阴跌"))
+    got = pattern_changes(old, new, "p")
+    assert ("issue", "i-pc-9", "all", None, None) in _lch(got)
+    assert next(c for c in got if c["kind"] == "issue")["places"] == ["f-pc-1", "f-pc-2", "f-pc-3"]
+    only = pattern_changes(old, _lstate([*three("阴跌")[:1], _lfb("f-pc-2", _ln("阴跌，量大", issue="i-pc-10")),
+                                         three("阴跌")[2]]), "p")
+    assert [(c["change"], c["old"], c["new"]) for c in only if c["change"] == "issue"] == [("issue", "i-pc-9", "i-pc-10")]
+    assert not [c for c in only if c["kind"] == "issue"]
+
+
+def test_feedback_converted_from_old_shape_and_new_with_lines():
+    """旧写法的反馈改成新写法:旧 note 按换行当没有行首的行比,只报加上的行首与原子;新标的带 lines 的反馈报 added,
+    删掉的报 removed;样本的 lines 改逐行报,不当一个字段报。"""
+    old_fb = {"id": "f-pc-1", "pattern": "p", "app_id": "a", "app_ver": "v1", "start": "2025-07-25", "end": "2025-08-12",
+              "target": "range", "source": "picked", "note": "持续阴跌\n回吐比例过大", "nodes": ["step"]}
+    new_fb = {**_lfb("f-pc-1", _ln(ATOM), _ln("回吐比例过大", nodes=[STEP])), "nodes": ["step"]}
+    s_old, s_new = _s("s-pc-5", note="稳了", lines=[_ln("稳了")]), _s("s-pc-5", note="稳了", lines=[_ln("稳了", nodes=[STEP])])
+    got = pattern_changes(_lstate([old_fb], samples=[s_old]), _lstate([new_fb, _lfb("f-pc-2", _ln("x"))], samples=[s_new]), "p")
+    assert _lch(got) == [("sample", "s-pc-5", "node_added", 1, "step"),
+                         ("feedback", "f-pc-1", "atom_added", 1, None), ("feedback", "f-pc-1", "node_added", 2, "step"),
+                         ("feedback", "f-pc-2", "added", None, None)]
+    assert ("feedback", "f-pc-2", "removed", None, None) in _lch(pattern_changes(_lstate([_lfb("f-pc-2", _ln("x"))]),
+                                                                                 _lstate(), "p"))

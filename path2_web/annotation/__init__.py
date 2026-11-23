@@ -6,7 +6,11 @@
 - membership:框套框归属、成员框推断、骨架、dup、成员链空槽的参照实现(纯计算)。任何另写的实现都要逐例通过
   同一组带答案的例子 tests/path2_web/fixtures/membership_examples.json;GAP、NEAR 的默认值只在这里设定。
 - match:sample 与 hit 比较(match)的容差,只在这里设定;界面经 GET /annotations 读同一对值。
-- changes:一个 pattern 的样本、成员框、定义在两份重放状态之间改了什么(会话求差与 GET /annotations/changes 共用)。
+- changes:一个 pattern 的样本、成员框、定义,一行一行的原话与行首、切法记录在两份重放状态之间改了什么(会话求差与
+  GET /annotations/changes 共用)。
+- heads:一行一行的原话、行首、原子与切法记录在会话这一侧的事实(要多存各 node 事件的股票、行首挂的 node 对着哪份
+  切法记录、原子组、原话里的日期、现象时段的落点、正样本冲突候选),只做日期与 K 线根数的运算;摘要(round_digest)
+  的新几节由它算。
 - revision:会话侧每轮的定格(start_round)与改版报告(revision_report),会话用 uv run python -c 调;
   一轮的顺序与禁忌写在它的模块说明里。
 - ledger:会话账本(mapping.yaml 的会话段)的写入,只换被碰的那一小块、写后校验;九个开头词、固定句及其识别、

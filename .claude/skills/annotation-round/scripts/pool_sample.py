@@ -11,7 +11,8 @@
 2. `outputs/annotation_rounds/<P>/pool/` 下已有这一版指纹的那份 → 不重抽,原样打印(含已记的回答),退出。
    所以压缩、中断后重跑本命令就是续上。
 3. 否则用这一版 app 跑一遍训练段全池(行情只读训练段副本,即配置里的 view_dataset_dir;几分钟),取全部买点日,
-   去掉:有这个 pattern 的样本或反馈(任何来源)的股票、以前各份抽过的股票。打乱后每只股票最多取一天,取够 n 个。
+   去掉:有这个 pattern 的样本、反馈(任何来源)或切法记录的股票(都算标过:他已经看着 app 在这只股票上的结果
+   写过东西)、以前各份抽过的股票。打乱后每只股票最多取一天,取够 n 个。
 4. 每个抽中的日子再用 compare 同一个跑法(run_app + app_buys)核一遍确是买点日,不是的换下一个。
 5. 写一份 `pool/<今天>-<指纹>.yaml`(answer、note 留空,用户每答一个,会话用 --answer 记进去),打印链接。
 
@@ -96,9 +97,10 @@ def _show(path: Path, doc: dict, fresh: bool) -> str:
 
 
 def _annotated_symbols(cfg: dict, pattern: str) -> set:
+    from path2_web.annotation.heads import cut_symbols
     from path2_web.annotation.store import read_annotations
     state = read_annotations(cfg)["state"]
-    out = set()
+    out = cut_symbols(state, pattern)
     for c in state["charts"]:
         if any(s["pattern"] == pattern for s in c["samples"]) or \
                 any(f["pattern"] == pattern for f in c.get("feedback", [])):
