@@ -18,8 +18,7 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from typing import Iterable, Mapping, Optional
+from typing import Mapping, Optional
 
 from path2_web.annotation.store import cut_span
 
@@ -56,3 +55,45 @@ def head_symbols(state: Mapping, pattern: str) -> set:
         if any(r["pattern"] == pattern and _has_head(r) for r in recs):
             out.add(c["symbol"])
     return out
+
+
+# ───────────────────────── 一行的原话 ─────────────────────────
+def line_atoms(line: Mapping) -> list[str]:
+    """一行原话里的原子(按出现的先后,同一个原子出现几次就几项)。"""
+    return [e["atom"] for e in line.get("body") or () if isinstance(e, dict)]
+
+
+def line_text(line: Mapping) -> str:
+    """一行原话去掉标记后的字(原子的字照原样连进去;同 store.lines_note 的一行)。"""
+    return "".join(e if isinstance(e, str) else e["atom"] for e in line.get("body") or ())
+
+
+def outside_text(line: Mapping) -> str:
+    """一行原话里原子之外的字(按原样连起来,不去标点)。"""
+    return "".join(e for e in line.get("body") or () if isinstance(e, str))
+
+
+def record_lines(record: Mapping) -> list[dict]:
+    """一条记录的行:带 lines 的取 lines;旧写法的 note 按换行拆成没有行首的行(只在已有的换行处拆,和面板把旧反馈
+    转成新写法、旧反馈标准化同一种拆法;空 note 没有行)。"""
+    if record.get("lines"):
+        return list(record["lines"])
+    note = record.get("note") or ""
+    return [{"body": [t] if t else []} for t in note.split("\n")] if note else []
+
+
+# ───────────────────────── 行首挂的 node 对着哪份切法记录 ─────────────────────────
+def block_hits_cut(block: Mapping, cut: Mapping) -> bool:
+    """行首挂的一个 node(block:{node, seen, …})和一份切法记录对不对得上(模块说明「行首挂的 node 对着哪份」;调用方
+    先按股票、pattern 筛好)。块没有见到的段(这一处没有这个 node 的事件)时对不上任何一份。"""
+    h = hull(tuple(sp) for sp in block.get("seen") or ())
+    if cut["node"] != block["node"] or h is None:
+        return False
+    user, was = cut_span(cut), hull(tuple(sp) for sp in cut["seen"])
+    return (user is not None and _overlaps(user, h)) or (was is not None and _overlaps(was, h))
+
+
+def block_cut(block: Mapping, cuts) -> Optional[Mapping]:
+    """cuts(同一只股票、同一个 pattern 的切法记录)里和这一块对得上的那一份;没有为 None。同一 node 上用户那段相交的
+    记录存储只收一份,两份都对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时取先出现的。"""
+    return next((c for c in cuts if block_hits_cut(block, c)), None)
