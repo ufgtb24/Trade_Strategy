@@ -23,6 +23,8 @@ round 文件
 不放会话的 scratchpad:那里按会话隔离,会话断了新会话找不到,「中途断掉接着做」就落空。改版报告在会话记完账之后
 由会话存成同名的 `.report.md`;**有 round 文件、没有同名报告 = 这一轮没走完**,新会话接着做、不再定格。
 `outputs/` 各 worktree 不共用,一轮要在同一个工作目录里走完。
+大小:有行首或切法记录的股票另存各 node 的全部事件(下面「对照的口径」),这样的股票在 round 文件里要大好几倍
+(没成买点的候选每天都有,大头在这里);outputs/ 不入库。
 
 禁忌
 ----
@@ -53,10 +55,16 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
 - 旧 = 上一轮定格时的标注 × 改版前的买点;新 = 这一轮定格时的标注 × 改版后的买点。「定格时的标注」用
   read_annotations(as_of=定格的 seen) 截出(按机器 + 序号截;缺号之后已到的批次截掉,下一轮当新的再报,只多报
   不漏报)。没有上一轮定格(第一轮)时旧标注就是新标注,只比 app 的改动。
-- 股票 = 旧标注 ∪ 新标注里这个 pattern 有样本或反馈的股票。每只都用全历史区间(1900-01-01 到训练段末日)、
-  label_horizon 20 跑 app,与 compare 图上、反馈状态接口看到的买点一致(path2_web/app_run.py 的 app_buys)。
-- 反馈只看用户自己挑的(来源 picked);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes;
-  记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不输出、不拿来分类。
+- 股票 = 旧标注 ∪ 新标注里这个 pattern 有样本、反馈或切法记录的股票(只有切法记录、没有样本也不买的股票也跑:
+  否则这些记录没有改之前的对照)。每只都用全历史区间(1900-01-01 到训练段末日)、label_horizon 20 跑 app,与
+  compare 图上、反馈状态接口看到的买点一致(path2_web/app_run.py 的 app_buys)。
+- 有行首或切法记录的股票(heads.head_symbols,按新标注定),跑 app 时另取各个 node 的全部事件(不论档位、在不在
+  hit 里)和每个 hit 绑了哪些事件(app_buys(nodes=True)),一并存进 round 文件:摘要不重跑 app,切法记录在改之前
+  那一版的状态、现象时段的落点都要用到没被点到的 node。范围按股票收窄、不按 node 收窄;别的股票只存买点与
+  基准 event(AppBuys.to_dict 不写各 node 的那几个键)。
+- 反馈只看用户自己挑的(来源 picked);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes(一行一行
+  写的,note、nodes 由各行的原话与行首派生);记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不
+  输出、不拿来分类。例外:摘要「逐行的行首」一节连盲看标记的行也列(盲看理由同样每句要有去处)。
 - issue:带同一个 issue 值的几处反馈是一个 issue,不带的各自一个(用反馈编号当名字)。
 - 判法全部复用 path2_web/annotation/match.py:反馈状态与按天拆开的买点日 feedback_check(按 mapping 会话段的逐天
   判断 verdicts 判;它不随版本变,新旧两版都按现在这份判。用户自己的正样本日同一个口径:取这一轮定格时的标注
@@ -120,10 +128,11 @@ from urllib.parse import quote, urlencode
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import match, plan_marks
+from path2_web.annotation import heads, match, plan_marks
 from path2_web.annotation.changes import pattern_changes
+from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.ledger import IN_APP_HEADS, readings
-from path2_web.annotation.store import read_annotations
+from path2_web.annotation.store import cut_span, read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
 from path2_web.config import DEFAULT_CONFIG, load_config
@@ -260,9 +269,10 @@ def _require_reference(m: Mapping) -> None:
                          f"({m['problem']}):整族反馈判不了,先在 mapping.yaml 写上 reference 再出报告")
 
 
-def _run_all(mod, cfg: dict, symbols, reference: Optional[str]) -> tuple[dict, dict]:
+def _run_all(mod, cfg: dict, symbols, reference: Optional[str], nodes_for=frozenset()) -> tuple[dict, dict]:
     """当前 app 逐只跑一遍:({股票: AppBuys}, {读不到行情的股票: 原因})。区间与 compare 的图一致;reference 是
-    mapping 声明的基准 node(没声明为 None),交给 app_buys 取基准 event。"""
+    mapping 声明的基准 node(没声明为 None),交给 app_buys 取基准 event;nodes_for 里的股票另取各个 node 的事件
+    (app_buys(nodes=True),模块说明「对照的口径」)。"""
     load = getattr(mod, "load_params", None)
     params = load() if callable(load) and symbols else None
     buys, missing = {}, {}
@@ -272,7 +282,7 @@ def _run_all(mod, cfg: dict, symbols, reference: Optional[str]) -> tuple[dict, d
         except BarsUnavailable as e:
             missing[sym] = str(e)
             continue
-        buys[sym] = app_buys(res, win, meta["end_node"], reference=reference)
+        buys[sym] = app_buys(res, win, meta["end_node"], reference=reference, nodes=sym in nodes_for)
     return buys, missing
 
 
@@ -298,7 +308,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
        → ValueError,先修好再来,否则分不清上一轮定在哪);几个 app 的 mapping 写了这个 pattern → ValueError;
     2. 读当前标注,新快照 = {seen: {机器: 从 1 起连续到齐的序号}, samples: 这个 pattern 的样本编号(按 seen
        截出的状态), at: 今天};
-    3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本或反馈的股票,当前 app 逐只跑出买点;
+    3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本、反馈或切法记录的股票,当前 app 逐只跑出买点;
+       新快照时有行首或切法记录的股票另取各个 node 的事件(模块说明「对照的口径」);
     4. 写 round 文件 {format, pattern, app_id, app_ver, prev, snapshot, buys: {股票: AppBuys}, unavailable:
        {读不到行情的股票: 原因}},打印要写进 mapping 的新快照 YAML。
     返回写进 round 文件的那个字典。
@@ -340,12 +351,14 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     samples, feedback = _pattern_objects(state, pattern)
     if m is None and not samples and not feedback and pattern not in {p["name"] for p in state["patterns"]}:
         raise ValueError(f"标注里没有 pattern {pattern!r} 的任何东西(没有样本、反馈,pattern 表里也没有):名字敲错了?")
-    symbols = _symbols(samples, feedback)
+    symbols = _symbols(samples, feedback) | heads.cut_symbols(state, pattern)
     if prev is not None:
-        symbols |= _symbols(*_pattern_objects(read_annotations(cfg, as_of=prev["seen"])["state"], pattern))
+        prev_state = read_annotations(cfg, as_of=prev["seen"])["state"]
+        symbols |= _symbols(*_pattern_objects(prev_state, pattern)) | heads.cut_symbols(prev_state, pattern)
     snapshot = {"seen": seen, "samples": sorted(samples), "at": dt.date.today().isoformat()}
 
-    buys, missing = _run_all(mod, cfg, symbols, m["reference"]) if m is not None else ({}, {})
+    buys, missing = (_run_all(mod, cfg, symbols, m["reference"], heads.head_symbols(state, pattern))
+                     if m is not None else ({}, {}))
     rnd = {"format": ROUND_FORMAT, "pattern": pattern, "app_id": m["app"] if m is not None else None,
            "app_ver": app_ver(mod) if m is not None else None, "prev": prev, "snapshot": snapshot,
            "buys": {s: b.to_dict() for s, b in buys.items()}, "unavailable": missing}
@@ -989,8 +1002,9 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
     s_new, f_new = _pattern_objects(state_new, pattern)
     old_buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
     ran_before = set(old_buys) | set(rnd["unavailable"])
-    symbols = ran_before | _symbols(s_old, f_old, s_new, f_new)
-    new_buys, new_missing = _run_all(mod, cfg, symbols, m["reference"])
+    symbols = (ran_before | _symbols(s_old, f_old, s_new, f_new) | heads.cut_symbols(state_old, pattern)
+               | heads.cut_symbols(state_new, pattern))
+    new_buys, new_missing = _run_all(mod, cfg, symbols, m["reference"], heads.head_symbols(state_new, pattern))
 
     changes: dict = {}
     for c in pattern_changes(state_old, state_new, pattern):
@@ -1223,13 +1237,55 @@ def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str)
         for c in st["charts"]:
             where.update({("sample", s["id"]): f"{c['symbol']} {s['date']}" for s in c["samples"]})
             where.update({("box", b["id"]): f"{c['symbol']} {_span(b['start'], b['end'])}" for b in c["boxes"]})
+            where.update({("feedback", f["id"]): f"{c['symbol']} {_span(f['start'], f['end'])}"
+                          for f in c.get("feedback", ())})
+            where.update({("annotated_cut", x["id"]): f"{c['symbol']} `{x['node']}`" for x in c.get("annotated_cuts", ())})
     for (kind, oid), changes in by_obj.items():
         at = f"（{where[(kind, oid)]}）" if (kind, oid) in where else ""
-        names = "、".join(f"`{x['change']}`" for x in changes)
+        plain = [x for x in changes if "line" not in x]
+        names = "、".join(f"`{x['change']}`" for x in plain) or "逐行的改动见下"
         lines.append(f"- {kind} `{oid}`{at}：{names}")
         if kind == "feature":
             lines += _feature_change_lines(changes)
+        elif kind == "annotated_cut":
+            lines += _cut_change_lines(plain)
+        elif kind == "issue":
+            lines += [f"  - 共享的一行各处一起改了，改过的几处：{'、'.join(x['places'])}" for x in plain]
+        lines += _line_change_lines([x for x in changes if "line" in x])
     return lines + [""]
+
+
+def _line_change_lines(changes: list[Mapping]) -> list[str]:
+    """一条反馈或样本逐行的变化(changes.py 模块说明「行」)写成的细节行。"""
+    out = []
+    for c in changes:
+        at = f"第 {c['line']} 行" + (f"（原第 {c['was']} 行）" if "was" in c else "")
+        node = f"（`{c['node']}`）" if c.get("node") and c["change"] not in ("node_added", "node_removed") else ""
+        ch = c["change"]
+        if ch in ("text", "line_added", "line_removed", "atom_added", "atom_removed"):
+            body = (f"「{c['old']}」→「{c['new']}」" if ch == "text" else f"「{c.get('new', c.get('old'))}」")
+        elif ch in ("node_added", "node_removed"):
+            body = f"`{c['node']}`"
+        elif ch == "to_stretch":
+            body = f"切法记录 {c['cut']} 的段转成了这一行的现象时段 {_stretch_text(c['new'])}"
+        else:
+            body = f"{_value_text(c.get('old'))} → {_value_text(c.get('new'))}"
+        out.append(f"  - {at} `{ch}`{node}：{body}")
+    return out
+
+
+def _cut_change_lines(changes: list[Mapping]) -> list[str]:
+    """一份切法记录的变化写成的细节行:新增、删除写是哪一种(删掉的若是转成了时段,指回那一行);start、end 写改前
+    改后与认可没有;其余字段写改前改后。"""
+    out = []
+    for c in changes:
+        if c["change"] in ("added", "removed"):
+            moved = f"（转成了 {'、'.join(c['to_stretch'])} 的现象时段）" if c.get("to_stretch") else ""
+            out.append(f"  - {_CUT_FORM[c['form']]}，`{c['node']}`{moved}")
+            continue
+        agree = {True: "（认可：等于见到的段这一头）", False: "", None: "（见到的段这一头各段不同，分不开认可还是拨过）"}
+        out.append(f"  - `{c['change']}`：{_value_text(c['old'])} → {_value_text(c['new'])}{agree.get(c.get('agree'), '')}")
+    return out
 
 
 def _target_text(fb: Mapping) -> str:
@@ -1405,6 +1461,415 @@ def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mappin
     return lines + [""]
 
 
+# ───────────────── 摘要:一行一行的原话、行首、切法记录(原子反馈 spec 第 12 节「摘要（每轮读齐输入）多出的」) ─────────────────
+# 只在标注里有带 lines 的记录或切法记录时才出;没有这两样的标注上,摘要里没有这几节。
+
+_SEEN_FROM = {"hit": "这一处的 hit", "candidate": "没成买点的候选", "old": "写反馈那一版存下的段（`old`）"}
+_CUT_FORM = {"cut": "切法", "deny": "否认", "add": "补认"}
+_CHECK_SHAPE = {"ref": "按存下的基准 event 起止认出同一次形状", "overlap": "按这个 node 的事件和你那段共用 K 线认出同一次形状",
+                None: "认不出同一次形状"}
+
+
+def _spans_text(spans) -> str:
+    """几段日期写成「起～止、起～止」。"""
+    return "、".join(_span(a, b) for a, b in spans)
+
+
+def _stretch_text(st: Optional[Mapping]) -> str:
+    """现象时段写成「起～止」或「起 起到当天」;没有写「（没有）」。"""
+    if not st:
+        return "（没有）"
+    return f"{st['start']} 起到当天" if st.get("to_day") else _span(st["start"], st["end"])
+
+
+def _value_text(v) -> str:
+    """变化里的一个旧值或新值:日期段、现象时段、真假、字串照样子写。"""
+    if v is None:
+        return "（没有）"
+    if isinstance(v, bool):
+        return "是" if v else "否"
+    if isinstance(v, dict):
+        return _stretch_text(v)
+    if isinstance(v, list):
+        return _spans_text(v) if v and isinstance(v[0], list) else (_span(*v) if len(v) == 2 else str(v)) if v else "（空）"
+    return str(v)
+
+
+def _bars_diff(d: Optional[int]) -> str:
+    """cut_check 报的差几根;算不出(不在窗口交易日里)时如实写。"""
+    return "差几根算不出（不在窗口交易日里）" if d is None else f"差 {d} 根"
+
+
+def _cut_end_text(cut: Mapping, key: str) -> str:
+    """切法记录的一头:没动 / 认可 / 拨到哪天(连同见到的段这一头;各段这一头不同时如实列出)。"""
+    word = "起点" if key == "start" else "终点"
+    if key not in cut:
+        return f"{word}没动"
+    ends = heads.seen_ends(cut, key)
+    v = cut[key]
+    if len(ends) == 1 and v == ends[0]:
+        return f"{word}认可（{v}，等于见到的段这一头）"
+    if v in ends:
+        return f"{word} {v}（见到的段这一头各段不同：{'、'.join(ends)}；等于其中一段，分不开是认可还是拨过）"
+    return f"{word}拨到 {v}（见到的段这一头：{'、'.join(ends) or '没有'}）"
+
+
+def _cut_said(cut: Mapping) -> str:
+    """一份切法记录说了什么(用户的陈述,不判对错)。"""
+    if cut.get("deny"):
+        return f"否认（这里根本不该有）：见到的段 {_spans_text(cut['seen'])}"
+    if cut.get("add"):
+        return "补认 " + (_span(cut["start"], cut["end"]) if "start" in cut else "（没带日期）")
+    user = cut_span(cut)
+    return f"你的段 {_span(*user)}：{_cut_end_text(cut, 'start')}；{_cut_end_text(cut, 'end')}"
+
+
+def _no_events(buys: Optional[AppBuys], has_app: bool) -> Optional[str]:
+    """改之前那一版这只股票为什么没有各 node 的事件可比:还没有 app / 读不到行情 / round 文件里没存;有就是 None。"""
+    if not has_app:
+        return "还没有 app，没比"
+    if buys is None:
+        return "这只股票读不到行情，没比"
+    if not buys.node_names:
+        return ("核不了：round 文件里这只股票没存各 node 的事件（定格时这只股票没有行首、切法记录，"
+                "或这份 round 文件定格时还不存各 node 的事件）")
+    return None
+
+
+def _check_text(cut: Mapping, buys: Optional[AppBuys], has_app: bool) -> str:
+    """一份切法记录在改之前那一版的事实(cut_check.check_cut;round 文件里没存各 node 的事件就核不了)。"""
+    why = _no_events(buys, has_app)
+    if why is not None:
+        return why
+    r = check_cut(cut, buys)
+    parts = [f"`{r['kind']}`" if r["kind"] else "核不了（不带日期的补认，认不出同一次形状）",
+             f"{_CHECK_SHAPE[r['shape']]}（{len(r['hits'])} 个 hit）"]
+    for key, word in (("start", "起点"), ("end", "终点")):
+        e = r["ends"].get(key)
+        if e is None:
+            continue
+        rows: dict = {}
+        for x in e["app"]:
+            rows.setdefault((x["day"], x["diff"], x["hit"] is None), []).append(x)
+        apps = "、".join(f"{day}（{_bars_diff(diff)}，" + ("候选、不在 hit 里" if cand else f"{len(xs)} 个 hit") + "）"
+                         for (day, diff, cand), xs in rows.items())
+        parts.append(f"{word}：你 {e['user']}，app {apps or '没有可比的事件组'}" + ("；各 hit 不同" if e["varied"] else ""))
+    if r["deny"] is not None:
+        ev = r["deny"]["events"]
+        parts.append("这一版和否认那段共用 K 线的事件：" + (_spans_text(ev) if ev else "没有")
+                     + (("，有越出那段的" if r["deny"]["exceeded"] else "，都没越出那段") if ev else ""))
+    else:
+        parts.append(f"和你那段共用 K 线的事件组 {r['overlaps']} 组" + ("，整个落在一组里" if r["inside"] else ""))
+    return "；".join(parts)
+
+
+def _lined_records(samples: Mapping, feedback: Mapping) -> list[tuple[str, Mapping]]:
+    """这个 pattern 带 lines 的记录:[(种类说法, 记录)],按(股票、反馈在前、起点、编号)排。种类说法:反馈 / 盲看标记 /
+    正样本 / 负样本。"""
+    out = [("反馈" if f["source"] == "picked" else "盲看标记", f) for f in feedback.values() if f.get("lines")]
+    out += [(_JUDGMENT[s["judgment"]], s) for s in samples.values() if s.get("lines")]
+    return sorted(out, key=lambda kr: (kr[1]["symbol"], kr[0] not in ("反馈", "盲看标记"),
+                                       kr[1].get("start") or kr[1].get("date"), kr[1]["id"]))
+
+
+def _record_near(rec: Mapping) -> tuple:
+    """一条记录的日期范围:反馈是 [start, end],样本是样本日那一天。"""
+    return (rec["start"], rec["end"]) if "start" in rec else (rec["date"], rec["date"])
+
+
+def _cuts_of(rec: Mapping, cuts: Mapping) -> list:
+    """这条记录所在股票上能被它的行首对上的切法记录:同一只股票、这个 pattern(反馈另要同一个 app)。"""
+    return [c for c in cuts.get(rec["symbol"], ()) if "app_id" not in rec or c["app_id"] == rec["app_id"]]
+
+
+def _block_span(block: Mapping, cut: Optional[Mapping]) -> Optional[tuple]:
+    """行首挂的一个 node 在对照原话日期时用的段:对上的切法记录有用户那段(不是否认)就用它,否则用见到的段的外包络。"""
+    if cut is not None and not cut.get("deny") and cut_span(cut) is not None:
+        return cut_span(cut)
+    return heads.hull(tuple(sp) for sp in block.get("seen") or ())
+
+
+def _block_text(block: Mapping, cut: Optional[Mapping]) -> str:
+    """行首挂的一个 node:见到的段、从哪来、对应的基准 event 起止、对着的切法记录说了什么。"""
+    seen = block.get("seen") or []
+    text = f"`{block['node']}` " + (f"见到的段 {_spans_text(seen)}" if seen else "这一处没有这个 node 的事件（`none`）")
+    extra = []
+    if block.get("seen_from"):
+        extra.append(f"来自{_SEEN_FROM.get(block['seen_from'], block['seen_from'])}")
+    if block.get("ref"):
+        extra.append(f"属于基准 event 起止 {_span(*block['ref'])}")
+    extra.append(f"取于 app 版本 {block['ver']}")
+    text += f"（{'，'.join(extra)}）"
+    return text + (f" → 切法记录 {cut['id']}：{_cut_said(cut)}" if cut is not None else " → 两头没动")
+
+
+def _against_text(said: Mapping, what: str, span: tuple, bars: heads.Bars) -> str:
+    """原话里的一个日子或一段对行首里一段的对照(heads.against)写成一句。"""
+    r = heads.against(said, span, bars)
+    if said["start"] == said["end"]:
+        pos = "在段里" if r["inside"] else f"在段前 {r['before']} 根" if r["before"] else f"在段后 {r['after']} 根"
+        return f"对 {what} {_span(*span)}：{pos}"
+    return (f"对 {what} {_span(*span)}：起点差 {r['start_diff']} 根、终点差 {r['end_diff']} 根（原话减行首，原话晚为正），"
+            f"盖住行首这一段 {r['covers']}/{r['total']} 根")
+
+
+def _line_dates(rec: Mapping, line: Mapping, blocks: list, bars: heads.Bars) -> list[str]:
+    """一行原话里的日期和这一行行首的段逐头对照(只做日期运算;读成位置还是切法由会话判)。"""
+    said = heads.text_dates(heads.line_text(line), _record_near(rec), last=TRAIN_END)
+    odd = heads.odd_dates(heads.line_text(line))
+    if not said:
+        return [f"  - 原话里像日期、没按日期认的写法：{'、'.join(f'「{x}」' for x in odd)}（只认 YYYY-MM-DD 与 MM-DD，"
+                "这几处没对照，自己看）"] if odd else []
+    heads_ = [(f"`{b['node']}` " + ("你的段" if cut is not None and not cut.get("deny") else "见到的段"), sp)
+              for b, cut in blocks for sp in [_block_span(b, cut)] if sp is not None]
+    if line.get("stretch"):
+        st = line["stretch"]
+        heads_.append(("现象时段", heads.stretch_span(st, rec.get("end", st["start"]))))
+    out = ["  - 原话里的日期对行首（只按日期算；是位置还是切法由你判）："]
+    for d in said:
+        guess = "（年份按这一处推的）" if d["guessed"] else ""
+        what = f"「{d['raw']}」= {_span(d['start'], d['end'])}{guess}"
+        if not heads_:
+            out.append(f"    - {what}：这一行行首没有段可比")
+        elif not bars:
+            out.append(f"    - {what}：这只股票 round 文件里没有交易日，只列日期：行首 "
+                       + "、".join(f"{w} {_span(*sp)}" for w, sp in heads_))
+        else:
+            out.append(f"    - {what}：" + "；".join(_against_text(d, w, sp, bars) for w, sp in heads_))
+    if odd:
+        out.append(f"    - 像日期、没按日期认的写法：{'、'.join(f'「{x}」' for x in odd)}（只认 YYYY-MM-DD 与 MM-DD，"
+                   "这几处没对照，自己看）")
+    return out
+
+
+def _landing_text(r: Mapping) -> str:
+    """现象时段在一个买点日上的落点(heads.landing)写成一句。"""
+    if r["visible"] is None:
+        return f"整段在这天之后（当天看不到 {r['after']} 根）"
+    text = f"截到当天 {_span(*r['visible'])}" + (f"，之后 {r['after']} 根当天看不到" if r["after"] else "")
+    nodes = " + ".join(f"`{n['node']}` {n['count']} 根（{_span(*n['span'])}）" for n in r["nodes"])
+    text += f"；落在 {nodes}" if nodes else "；一根也不落在这一次的各段里"
+    text += f"；这一次各段之外 {r['outside']} 根"
+    if r["others"]:
+        text += "，那几天 app 认出的别的事件：" + "、".join(f"`{o['node']}` {_span(*o['span'])}" for o in r["others"])
+    return text
+
+
+def _line_landing(fb: Mapping, line: Mapping, buys: Optional[AppBuys], verdicts: Mapping, pos_map: Mapping,
+                  cuts: Mapping, has_app: bool) -> list[str]:
+    """这一行的现象时段在改之前那一版、逐个买点日的落点(heads.landing;只做日期与根数运算,标会话读出)。"""
+    st = line.get("stretch")
+    if not st or "start" not in fb:
+        return []
+    head = "  - 现象时段的落点（改之前那一版，会话读出）："
+    why = _no_events(buys, has_app)
+    if why is not None:
+        return [head + why]
+    bars, mine = heads.Bars(buys.dates), cuts.get(fb["symbol"])
+    days = match.feedback_check(fb, buys, verdicts.get(fb["id"]), pos_days=pos_map.get(fb["symbol"]), cuts=mine)[1]
+    buy_days = sorted({d for v in days.values() for d in v})
+    shape = set(match.same_shape_hits(fb, buys, mine))
+    out = [head]
+    for t in buy_days:
+        hits = [h for i, h in enumerate(buys.hits) if t in h.buy_days and (fb["start"] <= t <= fb["end"] or i in shape)]
+        done = []
+        for h in hits:
+            if h.nodes in done:
+                continue
+            done.append(h.nodes)
+            span = heads.stretch_span(st, t)
+            out.append(f"    - 买点日 {t}：" + _landing_text(heads.landing(span, t, h, buys.node_spans, buys.node_names, bars)))
+            user = heads.hit_user_spans(h, mine or ())
+            if user:
+                out.append("      - 按你的切法：" + _landing_text(heads.landing(span, t, h, buys.node_spans,
+                                                                                 buys.node_names, bars, user)))
+    if not buy_days:
+        span = heads.stretch_span(st, fb["end"])
+        ev = [(n, sp) for n in buys.node_names for sp in buys.node_spans.get(n, ()) if heads.overlap(sp, span)]
+        out[0] += ("这一处改之前没有买点日；和现象时段共用 K 线的事件：" +
+                   ("、".join(f"`{n}` {_span(*sp)}" for n, sp in ev) if ev else "没有"))
+    return out
+
+
+def _digest_lines(ctx_link, samples: Mapping, feedback: Mapping, buys: Mapping, verdicts: Mapping, pos_map: Mapping,
+                  cuts: Mapping, has_app: bool) -> list[str]:
+    """「逐行的行首」一节:这个 pattern 带 lines 的每条记录,逐行列出原话、原子与原子之外的字、行首(挂的 node 与
+    对着的切法记录、现象时段)、共享标识与出处、原话日期与行首的逐头对照、现象时段逐买点日的落点。没有就不出这一节。"""
+    recs = _lined_records(samples, feedback)
+    if not recs:
+        return []
+    lines = ["## 逐行的行首", "",
+             "带 lines 的记录逐行列出（行号就是处理清单里那一行的行号；原子按这一行里的先后编号）。行首里没动的那一头跟着 app 走；"
+             "拨过、认可、否认、补认都在对着的切法记录里。", ""]
+    for kind, rec in recs:
+        near = _record_near(rec)
+        lines.append(f"### {rec['id']}（[{rec['symbol']} {_span(*near)}]({ctx_link(rec['symbol'], near[0])})，{kind}）")
+        b = buys.get(rec["symbol"])
+        bars = heads.Bars(b.dates if b is not None else ())
+        mine = _cuts_of(rec, cuts)
+        for k, line in enumerate(rec["lines"], 1):
+            lines.append(f"- 第 {k} 行：" + (f"「{heads.line_text(line)}」" if line.get("body") else "（只拨不写，没有字）"))
+            atoms = heads.line_atoms(line)
+            if atoms:
+                rest = heads.outside_text(line)
+                lines.append("  - 原子：" + "、".join(f"{a}「{x}」" for a, x in enumerate(atoms, 1)) + "；原子之外的字："
+                             + (f"「{rest}」" if rest.strip() else "没有"))
+            blocks = [(blk, heads.block_cut(blk, mine)) for blk in line.get("nodes") or ()]
+            lines.append("  - 行首：" + ("；".join(_block_text(blk, c) for blk, c in blocks) if blocks else "没挂 node"))
+            if line.get("stretch"):
+                lines.append(f"  - 现象时段：{_stretch_text(line['stretch'])}")
+            more = ([f"共享标识 `{line['issue']}`"] if line.get("issue") else []) + \
+                   ([f"挑来自 {line['from']}"] if line.get("from") else [])
+            if more:
+                lines.append("  - " + "；".join(more))
+            lines += _line_dates(rec, line, blocks, bars)
+            if kind in ("反馈", "盲看标记"):
+                lines += _line_landing(rec, line, b, verdicts, pos_map, cuts, has_app)
+        lines.append("")
+    return lines
+
+
+def _hanging_lines(cut: Mapping, symbol: str, recs: list) -> list[str]:
+    """挂着这份切法记录(在股票 symbol 上)的行:「<记录编号> 第 k 行」(行首挂的这个 node 对得上它的)。"""
+    return [f"{rec['id']} 第 {k} 行" for _, rec in recs if rec["symbol"] == symbol
+            and ("app_id" not in rec or rec["app_id"] == cut["app_id"])
+            for k, line in enumerate(rec["lines"], 1) if any(heads.block_hits_cut(b, cut) for b in line.get("nodes") or ())]
+
+
+def _digest_cuts(cuts: Mapping, samples: Mapping, feedback: Mapping, buys: Mapping, has_app: bool,
+                 conds: list) -> list[str]:
+    """「切法记录」一节:这个 pattern 的全部切法记录(含不挂反馈、不挂样本的),按股票 × node 排,每份列出说了什么、
+    写下时见到的段、挂着它的行、改之前那一版的状态、账本里这个 node 的切法行;末尾是每次形状的切法汇总与两两之间的
+    边界关系(只按日期算)。没有切法记录就不出这一节。"""
+    if not cuts:
+        return []
+    recs = _lined_records(samples, feedback)
+    lines = ["## 切法记录", "",
+             "这个 pattern 的全部切法记录，按股票 × node 排。「改之前那一版」照每版核对的事实写（差几根 = app 减你的，"
+             "负数是 app 早；归类名照原样）；算不算对上由你按这一头是谁定的判。", ""]
+    checks: dict = {}
+    for sym in sorted(cuts):
+        lines.append(f"### {sym}")
+        b = buys.get(sym)
+        for c in cuts[sym]:
+            lines.append(f"- `{c['node']}` {c['id']}：{_cut_said(c)}")
+            wrote = [f"见到的段 {_spans_text(c['seen'])}（app 版本 {c['app_ver']}）" if c["seen"] else "没绑事件组"]
+            if c.get("ref"):
+                wrote.append(f"这次形状的基准 event 起止 {_span(*c['ref'])}")
+            if c.get("note"):
+                wrote.append(f"你写的一句「{c['note']}」")
+            lines.append("  - 写下时：" + "；".join(wrote))
+            hang = _hanging_lines(c, sym, recs)
+            lines.append("  - 来源与挂着它的行（记录里不存它从哪起，只能按挂着它的行推）：" +
+                         ("从这几行的行首拨的：" + "、".join(hang) if hang else
+                          "不挂反馈、不挂样本：从副图 band 上起的，或挂它的反馈已删"))
+            lines.append("  - 改之前那一版：" + _check_text(c, b, has_app))
+            if has_app and b is not None and b.node_names:
+                checks[c["id"]] = check_cut(c, b)
+            rows = [r for r in conds if r.get("where") == f"{c['node']}.cut"]
+            lines.append(f"  - 账本里 `{c['node']}.cut` 的切法行：" +
+                         ("；".join(f"「{_short(r.get('state'))}」" for r in rows) + "（全文见「账本」一节）" if rows else "没有"))
+        lines.append("")
+    lines += ["### 每次形状的切法汇总", ""]
+    shown = 0
+    for sym in sorted(cuts):
+        b = buys.get(sym)
+        bars = heads.Bars(b.dates if b is not None else ())
+        for group in heads.shape_groups(cuts[sym], checks):
+            if len(group) < 2:
+                continue
+            shown += 1
+            ref = next((c["ref"] for c in group if c.get("ref")), None)
+            lines.append(f"- {sym} " + (f"基准 event 起止 {_span(*ref)} 那次形状" if ref else "同一次形状") + "："
+                         + "、".join(f"{c['id']} `{c['node']}` {_CUT_FORM[heads.cut_form(c)]}"
+                                     + (f" {_span(*cut_span(c))}" if cut_span(c) else "") for c in group))
+            if not bars:
+                lines.append("  - 这只股票 round 文件里没有交易日，两两之间的关系算不出")
+                continue
+            for pr in heads.shape_pairs(group, bars):
+                rel = pr["rel"]
+                how = {"overlap": f"重叠 {rel['count']} 根", "adjoin": "相接（后一段起点是前一段终点的下一根）",
+                       "gap": f"中间空着 {rel['count']} 根"}[rel["kind"]]
+                lines.append(f"  - `{pr['a']['node']}` 与 `{pr['b']['node']}`：{how}；起点差 {rel['start_diff']} 根、"
+                             f"终点差 {rel['end_diff']} 根（哪两头该是同一条边界由你按拓扑判）")
+    if not shown:
+        lines.append("每次形状上都只有一份切法记录，没有两头可比。")
+    return lines + [""]
+
+
+def _digest_atom_groups(ctx_link, picked: Mapping, samples: Mapping, now: Mapping, has_app: bool,
+                        cuts: Mapping) -> list[str]:
+    """「按原子分组」一节(heads.group_places):带 lines 的反馈按原子成组,每组列出各处(行号、第几个原子、这一行的
+    原话与行首、状态),以及样本里也写了这个原子的那几行。旧写法的反馈照「issue」一节,这里只给个数。没有带 lines 的
+    反馈就不出这一节。now 是 {反馈编号: 改之前那一版的状态}。"""
+    if not any(f.get("lines") for f in picked.values()):
+        return []
+    groups = heads.group_places(picked)
+    new = [(name, places) for name, places in groups if any(k is not None for _, k, _ in places)]
+    old = len(groups) - len(new)
+    new.sort(key=lambda g: _issue_rank([now[fid] for fid, _, _ in g[1]]))
+    lines = ["## 按原子分组", "",
+             "带 lines 的反馈按原子成组：一处的原话里有几个原子，就同时在几组；没有原子的一行按这一行成组（共享的一行以共享标识为名）。"
+             + (f"旧写法的反馈照上面「issue」一节按 issue 成组（{old} 组），这里不重列。" if old else ""), ""]
+    in_samples: dict = {}
+    for s in samples.values():
+        for k, line in enumerate(s.get("lines") or (), 1):
+            for atom in dict.fromkeys(heads.line_atoms(line)):
+                in_samples.setdefault(f"atom:{atom}", []).append(f"{s['id']} 第 {k} 行")
+    for name, places in new:
+        fids = list(dict.fromkeys(fid for fid, _, _ in places))
+        still, unjudged = sum(now[f] == "matched" for f in fids), sum(now[f] == "unjudged" for f in fids)
+        counts = (f"，还在买 {still} 处" + (f"，还没评 {unjudged} 处" if unjudged else "")) if has_app else ""
+        lines.append(f"### `{name}`（{len(fids)} 处{counts}）")
+        for fid, k, a in places:
+            fb = picked[fid]
+            line = fb["lines"][k - 1]
+            mine = _cuts_of(fb, cuts)
+            hd = [f"`{b['node']}`" + (f"（你的段 {_span(*cut_span(c))}）" if c is not None and not c.get("deny")
+                                       and cut_span(c) else "（否认）" if c is not None and c.get("deny") else "")
+                  for b in line.get("nodes") or () for c in [heads.block_cut(b, mine)]]
+            if line.get("stretch"):
+                hd.append(f"现象时段 {_stretch_text(line['stretch'])}")
+            where = f"第 {k} 行" + (f"第 {a} 个原子" if a is not None else "")
+            status = _status_text(now[fid]) if has_app else "没比"
+            lines.append(f"- [{fb['symbol']} {_span(fb['start'], fb['end'])}]({ctx_link(fb['symbol'], fb['start'])}) "
+                         f"{fid} {where}：「{heads.line_text(line)}」；行首：{'、'.join(hd) or '没挂'}；{status}")
+        if name in in_samples:
+            lines.append("- 样本里也写了它：" + "、".join(in_samples[name]))
+        lines.append("")
+    return lines
+
+
+def _digest_pos_conflicts(ctx_link, samples: Mapping, picked: Mapping, cuts: Mapping) -> list[str]:
+    """「正样本冲突候选」一节(heads.pos_conflicts):你的正样本日落进了你给的段(切法记录的段、现象时段)的。只在
+    有切法记录或现象时段时才出这一节。"""
+    stretches: dict = {}
+    for fid, fb in picked.items():
+        for k, line in enumerate(fb.get("lines") or (), 1):
+            if line.get("stretch"):
+                stretches.setdefault(fb["symbol"], []).append((fid, k, line["stretch"], fb["end"]))
+    if not cuts and not stretches:
+        return []
+    found = []
+    for sym in sorted(set(cuts) | set(stretches)):
+        pos = [s for s in samples.values() if s["symbol"] == sym and s["judgment"] == "pos"]
+        found += heads.pos_conflicts(pos, cuts.get(sym, []), stretches.get(sym, []))
+    lines = ["## 正样本冲突候选", ""]
+    if not found:
+        return lines + ["没有：你的正样本日都不在你给的段（切法记录的段、现象时段）里。", ""]
+    lines.append("你的正样本日落进了你给的段的，逐个列出（只按日期算；那天按拓扑还能不能买、算不算冲突由会话判）：")
+    for x in found:
+        s = x["sample"]
+        if x["what"] == "stretch":
+            what = f"{x['source'][0]} 第 {x['source'][1]} 行的现象时段 {_span(*x['span'])}"
+        else:
+            c = x["source"]
+            what = f"{c['id']} `{c['node']}` " + {"cut": "你的段", "deny": "否认的那段", "add": "补认的那段"}[x["what"]] \
+                   + f" {_span(*x['span'])}"
+        lines.append(f"- [{s['symbol']} {s['date']}]({ctx_link(s['symbol'], s['date'])}) {s['id']} 落进 {what}")
+    return lines + [""]
+
+
 def _digest_legacy(pattern: str, round_path) -> list[str]:
     """「遗留题」一节:这一轮之前最近一份改版报告「下一轮要问你的」,逐条编号(round_checks.legacy_questions;清单里
     写 legacy:<号>)。"""
@@ -1459,7 +1924,8 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     - 账本:会话段现有的 conditions、tags;
     - 提到特征名、没引它任何一条的条件(K6,feature_checks.unlinked_mentions);
     - 上一轮以来的变化:pattern_changes(上一轮定格的状态 → 这一轮定格的状态),含全部特征的定义改动(改前改后
-      全文、改了哪一段第几条),没有上一轮时注明;
+      全文、改了哪一段第几条)、逐行的行首与原话(第几行、改前改后)、共享的一行各处一起改了哪几处、切法记录的增删改
+      (start、end 写认可没有;转成现象时段删掉的那份指回那一行),没有上一轮时注明;
     - 遗留题:这一轮之前最近一份改版报告「下一轮要问你的」,逐条编号(round_checks.legacy_questions);
     - 升级:最近两份改版报告都没走到改好了的 issue,逐个列出没改好的处和原因,用户答过升级题而这次不升级的另列
       (round_checks.escalations,口径见它的模块说明;豁免句读 mapping 现在的会话段);
@@ -1470,6 +1936,22 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
       用户正样本日的)、范围里用户自己的正样本、编号、相对上一轮是新标的还是内容(note、点出的 node、issue)改过。
       有处还在买的组在前,有还没评或 lost 的其次。末尾「还没评的日子」(逐天材料,两格待填;正样本日照列、不出题)
       与「还算与正样本冲突的日子」,和改版报告同一种写法;
+    - 以下四节只在标注里有带 lines 的记录或切法记录时才出(没有这两样的标注上没有这几节),事实都用 round 文件里改
+      之前那一版的事件算(round 文件里这只股票没存各 node 的事件时写「核不了」),只做日期、K 线根数和 node 名的
+      运算(heads.py),不认事件类型、不判对错:
+      - 按原子分组(有带 lines 的反馈时):heads.group_places 的组(原子组、没有原子的共享行、不共享的一行),组头写几处、
+        还在买几处、还没评几处;各处写行号、第几个原子、这一行的原话与行首、状态;样本里也写了这个原子的行另列。
+        旧写法的反馈照 issue 一节,这里只给个数;
+      - 逐行的行首(有带 lines 的记录时):反馈、盲看标记、样本逐行写原话、原子与原子之外的字、行首挂的 node(见到的段、
+        从哪来、对应的基准 event 起止、app 版本)与对着的切法记录说了什么(heads.block_cut)、现象时段、共享标识与
+        出处;原话里的日期和这一行行首的段逐头对照(heads.text_dates / against);反馈的现象时段逐个买点日的落点
+        (截到当天、落在这一次各 node 几根、各段之外几根与那几天别的事件,有切法记录的按用户的段再算一遍;
+        heads.landing);
+      - 切法记录(有切法记录时):按股票 × node 排,含不挂反馈、不挂样本的;每份写说了什么(拨过 / 认可 / 否认 /
+        补认)、写下时见到的段与 app 版本、ref、note、挂着它的行、改之前那一版的事实(cut_check.check_cut)、账本里
+        这个 node 的 `<node>.cut` 行;末尾「每次形状的切法汇总」:同一次形状上有两份以上的,两两之间重叠 / 相接 /
+        空档几根、起点终点各差几根(heads.shape_groups / shape_pairs);
+      - 正样本冲突候选(有切法记录或现象时段时):用户自己的正样本日落进切法记录的段或现象时段的(heads.pos_conflicts);
     - 样本:这个 pattern 的全部样本,和 app 相反的(正样本没买到、负样本买了)排前;每张:结论(一致 / 相反 /
       没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note),账本里挂在它上面的
       读法所指的那一行改了字的标「读法过时」;
@@ -1541,13 +2023,19 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
         tail += [f"- {sym}：{why}" for sym, why in sorted(rnd["unavailable"].items())]
     else:
         tail.append("没有读不到行情的股票。")
+    cuts = match.pattern_cuts(state, pattern)
+    session = (m or {}).get("session") or {}          # 会话段写坏时 mapping 读出的 session 就是 None
+    verdicts, conds, pos_map = session.get("verdicts") or {}, session.get("conditions") or [], _pos_samples(samples)
+    now = {fid: (_fb_status(fb, buys, verdicts, pos_map, cuts) if has_app else "na") for fid, fb in picked.items()}
     return "\n".join(head + _digest_definitions(state, pattern, samples, boxes, m)
                      + _digest_named(state, _earlier_states(cfg, pattern, round_path, prev), pattern,
                                      _definition_features(samples, boxes, m))
                      + _digest_mapping(m) + _digest_unlinked(state, m)
                      + _digest_changes(state_prev, state, pattern)
                      + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)
-                     + _digest_issues(link, picked, f_prev, samples, buys, has_app, m,
-                                      match.pattern_cuts(state, pattern))
-                     + _digest_samples(link, samples, boxes, features, buys, has_app,
-                                       ((m or {}).get("session") or {}).get("conditions") or []) + tail)
+                     + _digest_issues(link, picked, f_prev, samples, buys, has_app, m, cuts)
+                     + _digest_atom_groups(link, picked, samples, now, has_app, cuts)
+                     + _digest_lines(link, samples, feedback, buys, verdicts, pos_map, cuts, has_app)
+                     + _digest_cuts(cuts, samples, feedback, buys, has_app, conds)
+                     + _digest_pos_conflicts(link, samples, picked, cuts)
+                     + _digest_samples(link, samples, boxes, features, buys, has_app, conds) + tail)
