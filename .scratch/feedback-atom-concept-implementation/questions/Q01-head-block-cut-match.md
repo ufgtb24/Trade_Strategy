@@ -1,6 +1,6 @@
 # 行首的块对上哪份切法记录：只看「用户那段」，还是也看记录「见到的段」
 
-Status: applying
+Status: resolved
 Blocks: none
 Raised: 2026-11-22 ticket-10
 Recommended: 也看见到的段
@@ -68,3 +68,4 @@ Recommended: 也看见到的段
 ## Comments
 
 - 2026-11-22 question-Q01：简报完成
+- 2026-11-22 question-Q01：已落实
