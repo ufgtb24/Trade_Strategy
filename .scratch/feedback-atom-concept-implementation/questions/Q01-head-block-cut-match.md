@@ -1,6 +1,6 @@
 # 行首的块对上哪份切法记录：只看「用户那段」，还是也看记录「见到的段」
 
-Status: open
+Status: applying
 Blocks: none
 Raised: 2026-11-22 ticket-10
 Recommended: 也看见到的段
