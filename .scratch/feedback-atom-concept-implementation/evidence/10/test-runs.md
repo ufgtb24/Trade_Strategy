@@ -1,6 +1,6 @@
 # 票 10 测试记录
 
-代码版本按各项写在表里：5f3b15a 合进调度分支 annotation-path2（到 1c0e6cf，无冲突）后跑了后端测试与全套 e2e；审查后改到 f8cff76，再照 advisor 核对改「认可按记录自己的见到的段判」到 86997ee，这两次之后重跑了 vitest、vue-tsc 与反馈相关的 e2e。worktree 自己的 `.venv`（`uv sync`）、前端 `npm ci`。e2e 跑前按调度要求把本 worktree 的 `configs/path2_web.yaml` 端口临时改成后端 8090、前端 5190（`git update-index --skip-worktree`，不提交），基线与改后在同样设置下跑，5190 上的 vite 核过是本 worktree 起的（进程工作目录 `…-10-head-endpoint-cuts/path2_web_ui`）；合回前改回原值并取消 skip-worktree。e2e 只用临时后端加临时标注目录，没碰 8001 / 5171。
+代码版本按各项写在表里：5f3b15a 合进调度分支 annotation-path2（到 1c0e6cf，无冲突）后跑了后端测试与全套 e2e；审查后改到 f8cff76，再照 advisor 核对改「认可按记录自己的见到的段判」到 86997ee，这两次之后重跑了 vitest、vue-tsc 与反馈相关的 e2e。worktree 自己的 `.venv`（`uv sync`）、前端 `npm ci`。e2e 跑前按调度要求把本 worktree 的 `configs/path2_web.yaml` 端口临时改成后端 8090、前端 5190（`git update-index --skip-worktree`，不提交），基线与改后在同样设置下跑，5190 上的 vite 核过是本 worktree 起的（进程工作目录 `…-10-head-endpoint-cuts/path2_web_ui`）；合回前已改回原值并取消 skip-worktree。e2e 只用临时后端加临时标注目录，没碰 8001 / 5171。
 
 ## 结果
 
@@ -12,6 +12,7 @@
 | e2e 15 个文件（下列），`--workers=4`；基线在开工前的 d84aaf4，改后在合进调度分支后（5f3b15a + 1c0e6cf） | 前 14 个文件共 47 例：40 过、3 失败（`columns.spec.ts:428`、`feedback.spec.ts:486` 悬停偶发、`shift-pair-feedback.spec.ts:119` 读不到扫描历史）、4 例没跑（shift-pair-feedback 串行的后几例） | 加上新的 `feedback-cuts.spec.ts` 共 52 例：46 过、2 失败（`columns.spec.ts:428`、`shift-pair-feedback.spec.ts:119`，都是基线就失败的）、4 例没跑（同基线）。没有新增失败 |
 | 审查后（f8cff76）再跑 `feedback-cuts`、`feedback-lines`、`feedback-panel-keep`、`feedback.spec`（命中的文件含 shift-pair-feedback） | — | 26 例：21 过、1 失败（`shift-pair-feedback.spec.ts:119`，基线就失败）、4 例没跑（同基线） |
 | 改认可的判法后（86997ee）再跑 `feedback-cuts`、`feedback-lines`、`feedback-panel-keep`、`feedback-verdicts` | — | 12 例全过 |
+| 再合进调度分支（票 19 合回后，到 a7599ba）后：`pytest tests/path2_web tests/scripts`、`vitest`、e2e `feedback-cuts` + `feedback-lines` | — | 后端 1345 过、2 跳过、1 失败（同上 tbseg）；vitest 1974 例全过；e2e 8 例全过 |
 | 本 diff 新加的行里 grep `docs/research` | — | 0 处。改动文件里命中的只有旧 spec `.scratch/annotation-path2/spec.md` 原有的 12 行 |
 
 e2e 的文件参数：`annotate-direct-links annotate-feature-definition annotate-compare annotate-grouping annotate-boxes columns annotate-ref-peaks feedback-panel-keep feedback-verdicts feedback.spec shift-copy-dates annotate-samples scan-tier feedback-lines`（`feedback.spec` 按子串也命中 `shift-pair-feedback.spec.ts`，基线与改后同样），改后另加 `feedback-cuts`。
