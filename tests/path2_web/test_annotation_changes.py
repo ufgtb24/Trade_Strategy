@@ -254,13 +254,17 @@ def test_agree_is_unknown_when_seen_spans_differ_at_that_end():
 
 
 def test_to_stretch_reported_once_and_cut_removal_points_back():
-    """转成时段:新的现象时段等于这一行挂的 node 的切法记录那段、那份记录删掉了 → 这一行报 to_stretch(不另报
+    """转成现象时段:新的现象时段等于这一行挂的 node 的切法记录那段、那份记录删掉了 → 这一行报 to_stretch(不另报
     stretch_added),切法记录的删除带 to_stretch 指回这一行。"""
     old = _lstate([_lfb("f-pc-1", _ln("耗时较久", nodes=[STEP]))], cuts=[_lcut("c-pc-2", end="2025-08-01")])
     new = _lstate([_lfb("f-pc-1", _ln("耗时较久", nodes=[STEP], stretch={"start": "2025-07-25", "end": "2025-08-01"}))])
     got = pattern_changes(old, new, "p")
     assert _lch(got) == [("feedback", "f-pc-1", "to_stretch", 1, "step"), ("annotated_cut", "c-pc-2", "removed", None, "step")]
     assert got[0]["cut"] == "c-pc-2" and got[1]["to_stretch"] == ["f-pc-1/1"]
+    # 另一只股票上同 node、同日期的切法记录删了,这一行照旧只报 stretch_added(只认这一行挂的 node 对着的那份)
+    other = _lstate([_lfb("f-pc-1", _ln("耗时较久", nodes=[STEP]))])
+    other["charts"].append({"symbol": "BBB", "boxes": [], "samples": [], "annotated_cuts": [_lcut("c-pc-2", end="2025-08-01")]})
+    assert [c["change"] for c in pattern_changes(other, new, "p")] == ["stretch_added", "removed"]
 
 
 def test_line_text_and_atoms_each_reported():

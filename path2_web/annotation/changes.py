@@ -18,7 +18,7 @@
   任一边带 lines 的,逐行比行首与原话(见下「行」);只有一边有、那一边带 lines 的反馈记 added / removed;
 - 共享的一行「各处一起改」:行上带同一个共享标识(行一级的 issue)的几处,原话一起改了,报一项、列出改了哪几处;
 - 这个 pattern 的切法记录:新增、删除、各字段改动。
-没有 lines、没有切法记录的旧标注,结果和以前逐项相同(旧写法的反馈照旧不比)。
+没有 lines、没有切法记录的标注上不出这几种(旧写法的反馈不比)。
 
 行
 --
@@ -27,11 +27,12 @@
 对上的两行再比:
 - 原话:去掉标记后的字变了报 text(只把一段已有的字标成原子、字没变时不报);原子按字比,少了的 atom_removed、多了的
   atom_added(原子改了字就是另一个原子:一删一加);
-- 行首挂的 node:按 node 名对(同一行挂了两块同名的按第几块对),少了 node_removed、多了 node_added;两边都在时
+- 行首挂的 node:按 node 名对(同一行挂了两个同名 node 的按第几个对),少了 node_removed、多了 node_added;两边都在时
   见到的段 seen、对应的基准 event 起止 ref、见到的段从哪来 seen_from 各比一样(ver 每次拨都刷新、show 只管显示,
   都不比);拨过的头、认可、否认、补认存在切法记录里,由切法记录那几项报;
-- 现象时段:stretch_added / stretch_removed / stretch(改了);新的现象时段正好等于旧状态里这一行挂的某个 node 的
-  切法记录的用户那段、而那份记录到新状态已删掉或改了段的,报 to_stretch(转成时段,带 node 与 cut 编号),不再报
+- 现象时段:stretch_added / stretch_removed / stretch(改了);新的现象时段正好等于旧状态里这一行挂的某个 node 对着的
+  那份切法记录(同一只股票、同一个 app,heads.block_hits_cut)的用户那段、而那份记录到新状态已删掉或改了段的,报
+  to_stretch(转成现象时段,带 node 与 cut 编号),不再报
   stretch_added——那份记录的删改照旧在切法记录那几项里报,删掉的那一项带 to_stretch 指回这一行;
 - 共享标识 issue、挑来的出处 from 改了各报一项。
 新增、删掉的行报 line_added / line_removed。
@@ -145,7 +146,7 @@ def _align(old: list, new: list) -> list[tuple[Optional[int], Optional[int]]]:
 
 
 def _blocks(line: Mapping) -> dict:
-    """一行行首挂的 node,按 (node 名, 第几块同名) 为键。"""
+    """一行行首挂的 node,按 (node 名, 同名的第几个) 为键。"""
     out, seen = {}, Counter()
     for b in line.get("nodes") or ():
         out[(b["node"], seen[b["node"]])] = b
@@ -153,25 +154,28 @@ def _blocks(line: Mapping) -> dict:
     return out
 
 
-def _to_stretch(line_old: Mapping, line_new: Mapping, cuts_old: Mapping, cuts_new: Mapping) -> Optional[Mapping]:
-    """这一行新的现象时段是不是由切法转来的(模块说明「行」):正好等于旧状态里这一行挂的某个 node 的切法记录的用户
-    那段、而那份记录到新状态已删掉或改了段。是的话返回那份旧记录,否则 None。"""
+def _to_stretch(rec: Mapping, line_old: Mapping, line_new: Mapping, cuts_old: Mapping,
+                cuts_new: Mapping) -> Optional[Mapping]:
+    """这一行新的现象时段是不是由切法转来的(模块说明「行」):正好等于旧状态里这一行挂的某个 node 对着的那份切法记录
+    (rec 所在的股票、rec 的 app)的用户那段、而那份记录到新状态已删掉或改了段。是的话返回那份旧记录,否则 None。"""
     st = line_new.get("stretch") or {}
     if "end" not in st:
         return None
-    nodes = {b["node"] for b in (*(line_old.get("nodes") or ()), *(line_new.get("nodes") or ()))}
     for cid, c in cuts_old.items():
-        if c["node"] in nodes and cut_span(c) == (st["start"], st["end"]):
+        if c["symbol"] != rec["symbol"] or ("app_id" in rec and c["app_id"] != rec["app_id"]):
+            continue
+        hung = any(heads.block_hits_cut(b, c) for b in line_old.get("nodes") or ())
+        if hung and cut_span(c) == (st["start"], st["end"]):
             now = cuts_new.get(cid)
             if now is None or cut_span(now) != cut_span(c):
                 return c
     return None
 
 
-def _pair_items(kind: str, rid: str, i: int, j: int, old: Mapping, new: Mapping,
+def _pair_items(kind: str, rec: Mapping, i: int, j: int, old: Mapping, new: Mapping,
                 cuts_old: Mapping, cuts_new: Mapping) -> list[dict]:
-    """对上的两行(旧第 i+1 行、新第 j+1 行)之间的变化(模块说明「行」)。"""
-    at = {"kind": kind, "id": rid, "line": j + 1, **({"was": i + 1} if i != j else {})}
+    """记录 rec 里对上的两行(旧第 i+1 行、新第 j+1 行)之间的变化(模块说明「行」)。"""
+    at = {"kind": kind, "id": rec["id"], "line": j + 1, **({"was": i + 1} if i != j else {})}
     out = []
     if heads.line_text(old) != heads.line_text(new):
         out.append({**at, "change": "text", "old": heads.line_text(old), "new": heads.line_text(new)})
@@ -186,7 +190,7 @@ def _pair_items(kind: str, rid: str, i: int, j: int, old: Mapping, new: Mapping,
                 for f in _BLOCK_FIELDS if b_old[k].get(f) != b_new[k].get(f)]
     st_old, st_new = old.get("stretch"), new.get("stretch")
     if st_old != st_new:
-        moved = _to_stretch(old, new, cuts_old, cuts_new) if st_new else None
+        moved = _to_stretch(rec, old, new, cuts_old, cuts_new) if st_new else None
         if moved is not None:
             out.append({**at, "change": "to_stretch", "node": moved["node"], "cut": moved["id"], "new": st_new})
         else:
@@ -208,13 +212,13 @@ def _line_items(kind: str, rid: str, old: Mapping, new: Mapping, cuts_old: Mappi
         elif i is None:
             out.append({"kind": kind, "id": rid, "line": j + 1, "change": "line_added", "new": heads.line_text(ln[j])})
         else:
-            out += _pair_items(kind, rid, i, j, lo[i], ln[j], cuts_old, cuts_new)
+            out += _pair_items(kind, {**new, "id": rid}, i, j, lo[i], ln[j], cuts_old, cuts_new)
     return out
 
 
 def _end_agree(cut: Mapping, key: str) -> Optional[bool]:
     """切法记录 start / end 的值是不是等于见到的段这一头(见模块说明末尾 agree)。"""
-    ends = {sp[0 if key == "start" else 1] for sp in cut["seen"]}
+    ends = heads.seen_ends(cut, key)
     if cut.get(key) is None or not ends:
         return False
     if len(ends) == 1:
@@ -222,19 +226,15 @@ def _end_agree(cut: Mapping, key: str) -> Optional[bool]:
     return None if cut[key] in ends else False
 
 
-def _cut_form(cut: Mapping) -> str:
-    return "deny" if cut.get("deny") else "add" if cut.get("add") else "cut"
-
-
 def _cut_items(cuts_old: Mapping, cuts_new: Mapping, moved: Mapping) -> list[dict]:
-    """切法记录的增删改(模块说明「每条变化」末两条);moved 是 {切法记录编号: ["<反馈编号>/<行号>"]}(转成时段的)。"""
+    """切法记录的增删改(模块说明「每条变化」末两条);moved 是 {切法记录编号: ["<反馈编号>/<行号>"]}(转成现象时段的)。"""
     out = []
     for cid in sorted(cuts_old.keys() | cuts_new.keys()):
         old, new = cuts_old.get(cid), cuts_new.get(cid)
         if old is None or new is None:
             c = new if old is None else old
             item = {"kind": "annotated_cut", "id": cid, "change": "added" if old is None else "removed",
-                    "node": c["node"], "form": _cut_form(c)}
+                    "node": c["node"], "form": heads.cut_form(c)}
             if new is None and cid in moved:
                 item["to_stretch"] = moved[cid]
             out.append(item)

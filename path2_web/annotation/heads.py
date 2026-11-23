@@ -11,9 +11,9 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
   没有样本、反馈也要跑,后者另存各个 node 的全部事件与每个 hit 绑了哪些事件(app_buys(nodes=True));
 - 记录:这个 pattern 带 lines 的记录(反馈不论来源、正样本与负样本),各行的原话、原子、原子之外的字;
 - 行首挂的 node 对着哪份切法记录(block_cut):同一只股票上 node 相同,且记录的用户那段(store.cut_span)或它的
-  见到的段的外包络,和这一块见到的段的外包络共用至少一根 K 线。只按日期认,不看 app 版本、不按 ref 认(同一次
-  形状里几组点事件共用一段基准 event 起止,按 ref 认会把几组认成一份);和界面行首认切法记录用的是同一条规矩
-  (path2_web_ui/src/annotate/headCuts.ts 的 sameCut);
+  见到的段的外包络,和行首挂的这个 node 见到的段的外包络共用至少一根 K 线(原子反馈 spec 第 3 节「行首里这个 node
+  ……和它相交时显示的就是它」)。只按日期认,不看 app 版本、不按 ref 认(同一次形状里几组点事件共用一段基准 event
+  起止,按 ref 认会把几组认成一份)。界面行首认切法记录用的是同一条规矩,两边要一起改;
 - 原子组(atom_groups):分组键只用原子;共享的一行里没有原子时按这一行成组;旧反馈一个旧 issue 算一组。
 """
 from __future__ import annotations
@@ -87,8 +87,8 @@ def record_lines(record: Mapping) -> list[dict]:
 
 # ───────────────────────── 行首挂的 node 对着哪份切法记录 ─────────────────────────
 def block_hits_cut(block: Mapping, cut: Mapping) -> bool:
-    """行首挂的一个 node(block:{node, seen, …})和一份切法记录对不对得上(模块说明「行首挂的 node 对着哪份」;调用方
-    先按股票、pattern 筛好)。块没有见到的段(这一处没有这个 node 的事件)时对不上任何一份。"""
+    """行首挂的一个 node(block:lines 里 nodes 的一项 {node, seen, …})和一份切法记录对不对得上(模块说明「行首挂的
+    node 对着哪份」;调用方先按股票、pattern 筛好)。它没有见到的段(这一处没有这个 node 的事件)时对不上任何一份。"""
     h = hull(tuple(sp) for sp in block.get("seen") or ())
     if cut["node"] != block["node"] or h is None:
         return False
@@ -96,8 +96,18 @@ def block_hits_cut(block: Mapping, cut: Mapping) -> bool:
     return (user is not None and _overlaps(user, h)) or (was is not None and _overlaps(was, h))
 
 
+def cut_form(cut: Mapping) -> str:
+    """一份切法记录是哪一种:deny(否认)/ add(补认)/ cut(拨过或认可的)。"""
+    return "deny" if cut.get("deny") else "add" if cut.get("add") else "cut"
+
+
+def seen_ends(cut: Mapping, key: str) -> list:
+    """切法记录见到的段各段这一头(key 为 start 或 end)的日子,去重升序;各段这一头不同(开口)时不止一个。"""
+    return sorted({sp[0 if key == "start" else 1] for sp in cut["seen"]})
+
+
 def block_cut(block: Mapping, cuts) -> Optional[Mapping]:
-    """cuts(同一只股票、同一个 pattern 的切法记录)里和这一块对得上的那一份;没有为 None。同一 node 上用户那段相交的
+    """cuts(同一只股票、同一个 pattern 的切法记录)里和行首挂的这个 node 对得上的那一份;没有为 None。同一 node 上用户那段相交的
     记录存储只收一份,两份都对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时取先出现的。"""
     return next((c for c in cuts if block_hits_cut(block, c)), None)
 
@@ -135,7 +145,7 @@ def overlap(a, b) -> Optional[tuple]:
 
 
 def relation(a, b, bars: Bars) -> dict:
-    """两段用户给的段(a 起点不晚于 b)之间只靠日期算得出的关系:{kind: overlap / adjoin / gap, bars: 重叠或空档几根,
+    """两段用户给的段(a 起点不晚于 b)之间只靠日期算得出的关系:{kind: overlap / adjoin / gap, count: 重叠或空档几根,
     start_diff: 起点差几根(b 减 a), end_diff: 终点差几根(b 减 a)}。adjoin 是 b 的起点正好是 a 终点的下一根。
     哪两段该相接、哪两头是同一条边界不在这里判(由会话按拓扑判)。"""
     both = overlap(a, b)
@@ -144,7 +154,7 @@ def relation(a, b, bars: Bars) -> dict:
     else:
         n = bars.delta(a[1], b[0]) - 1
         kind = "adjoin" if n == 0 else "gap"
-    return {"kind": kind, "bars": n, "start_diff": bars.delta(a[0], b[0]), "end_diff": bars.delta(a[1], b[1])}
+    return {"kind": kind, "count": n, "start_diff": bars.delta(a[0], b[0]), "end_diff": bars.delta(a[1], b[1])}
 
 
 # ───────────────────────── 每次形状的切法汇总 ─────────────────────────
@@ -190,7 +200,7 @@ def shape_pairs(group: list, bars: Bars) -> list[dict]:
 
 # ───────────────────────── 现象时段逐买点日的落点 ─────────────────────────
 def stretch_span(stretch: Mapping, day: str) -> tuple:
-    """现象时段在某个买点日上的起止:终点「到当天」的取这一天。"""
+    """现象时段到 day 为止时的起止:终点「到当天」的取 day(一个买点日,或这一处的范围末日),其余照存下的终点。"""
     return stretch["start"], (day if stretch.get("to_day") else stretch["end"])
 
 
@@ -207,25 +217,25 @@ def _covered(spans, part, bars: Bars) -> set:
 def landing(span: tuple, day: str, hit, node_spans: Mapping, node_names, bars: Bars,
             user: Optional[Mapping] = None) -> dict:
     """一段现象时段在一个买点日 day、这一次形状(hit,AppBuys.hits 里的一个)上的落点(只做日期与根数运算):
-    - seen:截到当天的那部分 (起, 止),整段在这天之后为 None;after:这天之后的根数(当天看不到);
-    - nodes:[{node, bars, span}],截到当天的那部分落在这一次各 node 的段(这个 hit 绑的事件)里几根、落在哪几天
+    - visible:截到当天的那部分 (起, 止),整段在这天之后为 None;after:这天之后的根数(当天看不到);
+    - nodes:[{node, count, span}],截到当天的那部分落在这一次各 node 的段(这个 hit 绑的事件)里几根、落在哪几天
       (按 node_names 的先后;一根也不落的不列);user 给了时({node: 用户那段}),那几个 node 换成用户的段算;
     - outside:截到当天的那部分落在这一次各段之外几根;others:那几天这只股票上 app 认出的别的事件
       [{node, span}](不在这个 hit 里的,node_spans 取)。"""
-    seen = overlap(span, (span[0], day))
+    visible = overlap(span, (span[0], day))
     after = bars.count(max(span[0], _next(bars, day)), span[1]) if span[1] > day else 0
-    out = {"seen": seen, "after": after, "nodes": [], "outside": 0, "others": []}
-    if seen is None:
+    out = {"visible": visible, "after": after, "nodes": [], "outside": 0, "others": []}
+    if visible is None:
         return out
     order = {n: k for k, n in enumerate(node_names)}
     mine = {n: ([tuple(user[n])] if user and n in user else [tuple(sp) for sp in v]) for n, v in hit.nodes.items()}
     covered: set = set()
     for n in sorted(mine, key=lambda x: (order.get(x, len(order)), x)):
-        got = sorted(_covered(mine[n], seen, bars))
+        got = sorted(_covered(mine[n], visible, bars))
         if got:
-            out["nodes"].append({"node": n, "bars": len(got), "span": (got[0], got[-1])})
+            out["nodes"].append({"node": n, "count": len(got), "span": (got[0], got[-1])})
             covered |= set(got)
-    rest = [d for d in bars.days(*seen) if d not in covered]
+    rest = [d for d in bars.days(*visible) if d not in covered]
     out["outside"] = len(rest)
     if rest:
         bound = {(n, tuple(sp)) for n, v in hit.nodes.items() for sp in v}
@@ -243,7 +253,7 @@ def _next(bars: Bars, day: str) -> str:
 
 def hit_user_spans(hit, cuts) -> dict:
     """这个 hit 上用户给过切法的 node 的段:{node: 用户那段}。一份切法记录(不是否认、有段)的 node 在这个 hit 里、
-    用户那段或它见到的段的外包络和这个 node 在这个 hit 里的事件共用 K 线,就算这一次的(同 block_hits_cut)。"""
+    用户那段或它见到的段的外包络和这个 node 在这个 hit 里的事件的外包络共用 K 线,就算这一次的(同 block_hits_cut)。"""
     out = {}
     for c in cuts:
         span = cut_span(c)
@@ -260,6 +270,7 @@ _JOIN = re.compile(r"\s*(?:→|->|—>|到|至|~|～|—|–)\s*")
 
 
 def _mk(y: int, m: int, d: int) -> Optional[str]:
+    """年月日 → YYYY-MM-DD;不是真实日期为 None。"""
     try:
         return dt.date(y, m, d).isoformat()
     except ValueError:
@@ -307,6 +318,15 @@ def text_dates(text: str, near: tuple) -> list[dict]:
     return out
 
 
+_ODD_DATE = re.compile(r"\d{1,2}\s*月\s*\d{1,2}\s*[日号]?|\d{4}/\d{1,2}/\d{1,2}|(?<![\d/])\d{2}/\d{2}(?![\d/])")
+
+
+def odd_dates(text: str) -> list[str]:
+    """原话里像日期、却不是 text_dates 认的那两种写法的片段(如「7月25日」「2025/07/25」「07/25」),原样列出:
+    这些不按日期对照,由读的人自己看。"""
+    return [mt.group(0) for mt in _ODD_DATE.finditer(text or "")]
+
+
 def against(said: Mapping, span: tuple, bars: Bars) -> dict:
     """原话里的一个日子或一段(said:text_dates 的一项)对行首里的一段(span)只靠日期算的对照:
     一个日子:{inside: 在不在段里, before / after: 在段前、段后几根};一段:{start_diff, end_diff(原话减行首,
@@ -344,7 +364,8 @@ def group_places(picked: Mapping) -> list[tuple[str, list]]:
 
 # ───────────────────────── 正样本冲突候选 ─────────────────────────
 def pos_conflicts(pos_samples: list, cuts: list, stretches: list) -> list[dict]:
-    """一只股票上用户自己的正样本日落进了他给的段的(只靠日期):[{sample, what, ref, span}]。
+    """一只股票上用户自己的正样本日落进了他给的段的(只靠日期):[{sample, what, source, span}],source 是那份切法记录,
+    或现象时段所在的 (反馈编号, 行号)。
     - 切法记录(cuts,这只股票这个 pattern 的):用户那段(store.cut_span;否认的取见到的段),what 是 cut / deny / add;
     - 现象时段(stretches:[(反馈编号, 行号, 现象时段, 这一处的范围末日)];终点「到当天」的按这一处的范围末日算),
       what 是 stretch。
@@ -354,10 +375,9 @@ def pos_conflicts(pos_samples: list, cuts: list, stretches: list) -> list[dict]:
         for c in cuts:
             span = cut_span(c)
             if span is not None and span[0] <= s["date"] <= span[1]:
-                out.append({"sample": s, "what": "deny" if c.get("deny") else "add" if c.get("add") else "cut",
-                            "ref": c, "span": span})
+                out.append({"sample": s, "what": cut_form(c), "source": c, "span": span})
         for fid, k, st, end in stretches:
-            span = (st["start"], end if st.get("to_day") else st["end"])
+            span = stretch_span(st, end)
             if span[0] <= s["date"] <= span[1]:
-                out.append({"sample": s, "what": "stretch", "ref": (fid, k), "span": span})
+                out.append({"sample": s, "what": "stretch", "source": (fid, k), "span": span})
     return out

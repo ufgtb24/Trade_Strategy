@@ -97,13 +97,13 @@ def _show(path: Path, doc: dict, fresh: bool) -> str:
 
 
 def _annotated_symbols(cfg: dict, pattern: str) -> set:
+    from path2_web.annotation.heads import cut_symbols
     from path2_web.annotation.store import read_annotations
     state = read_annotations(cfg)["state"]
-    out = set()
+    out = cut_symbols(state, pattern)
     for c in state["charts"]:
         if any(s["pattern"] == pattern for s in c["samples"]) or \
-                any(f["pattern"] == pattern for f in c.get("feedback", [])) or \
-                any(x["pattern"] == pattern for x in c.get("annotated_cuts", [])):
+                any(f["pattern"] == pattern for f in c.get("feedback", [])):
             out.add(c["symbol"])
     return out
 

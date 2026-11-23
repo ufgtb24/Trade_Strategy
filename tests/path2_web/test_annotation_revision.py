@@ -1114,9 +1114,10 @@ def test_round_digest_lists_line_heads_cuts_atom_groups_and_candidates(env):
 
     cuts_sec = _section(digest, "切法记录")
     assert cuts_sec.index("### CCC") < cuts_sec.index("### GOV")
-    assert "  - 挂着它的：f-pc-1 第 1 行、f-pc-1 第 2 行" in cuts_sec
+    assert "  - 来源与挂着它的行（记录里不存它从哪起，只能按挂着它的行推）：从这几行的行首拨的：f-pc-1 第 1 行、f-pc-1 第 2 行" in cuts_sec
     assert ("- `step` c-pc-5：否认（这里根本不该有）：见到的段 " + f"{D[50]}～{D[53]}") in cuts_sec
-    assert "  - 挂着它的：不挂反馈、不挂样本（记录里不存它从哪起：从副图 band 上起的，或挂它的反馈已删）" in cuts_sec
+    assert ("  - 来源与挂着它的行（记录里不存它从哪起，只能按挂着它的行推）：不挂反馈、不挂样本：从副图 band 上起的，"
+            "或挂它的反馈已删") in cuts_sec
     assert (f"  - 改之前那一版：`off`；按存下的基准 event 起止认出同一次形状（1 个 hit）；终点：你 {D[16]}，app {D[14]}"
             "（差 -2 根，1 个 hit）；和你那段共用 K 线的事件组 1 组") in cuts_sec
     assert (f"  - 改之前那一版：`merged`；认不出同一次形状（0 个 hit）；这一版和否认那段共用 K 线的事件：{D[50]}～{D[55]}，"
@@ -1193,7 +1194,7 @@ def test_round_digest_reports_feature_definition_changes(env, capsys):
 
 def test_round_digest_reports_line_head_and_cut_changes(env, capsys):
     """上一轮以来的变化里的行首、原话与原子、切法记录(changes.py 的新几项)逐项写出:行号、改前改后;切法记录写
-    改前改后与认可没有,转成时段的删掉那份指回那一行。"""
+    改前改后与认可没有,转成现象时段的删掉那份指回那一行。"""
     step, plat = ("step", [(D[10], D[14])]), ("plat", [(D[15], D[25])])
     _save(env, _lines_fb("f-pc-1", "GOV", D[18], D[22], [_line("持续阴跌，坐实派发", nodes=[step]),
                                                         _line("耗时较久", nodes=[plat])], reference=_ref(D[10])),

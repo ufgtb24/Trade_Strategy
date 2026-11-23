@@ -83,6 +83,12 @@ def test_text_dates_formats_and_years():
         ("12-30～01-03", "2025-12-30", "2026-01-03", True)]   # 离这一处最近的那一年;终点早于起点取下一年
 
 
+def test_odd_date_forms_listed_not_parsed():
+    """「7月25日」「2025/07/25」「07/25」不按日期认,原样列出;「回吐 1/2」不算。"""
+    assert heads.odd_dates("7月25日到8 月1号；2025/07/25；07/25；回吐 1/2") == ["7月25日", "8 月1号", "2025/07/25", "07/25"]
+    assert heads.text_dates("7月25日；07/25", ("2025-07-01", "2025-07-31")) == []
+
+
 def test_against_single_day_and_range():
     span = (D[5], D[9])
     assert heads.against({"start": D[7], "end": D[7]}, span, BARS) == {"inside": True, "before": 0, "after": 0}
@@ -93,10 +99,10 @@ def test_against_single_day_and_range():
 
 
 def test_relation_overlap_adjoin_gap():
-    assert heads.relation((D[0], D[5]), (D[3], D[9]), BARS) == {"kind": "overlap", "bars": 3, "start_diff": 3,
+    assert heads.relation((D[0], D[5]), (D[3], D[9]), BARS) == {"kind": "overlap", "count": 3, "start_diff": 3,
                                                                  "end_diff": 4}
     assert heads.relation((D[0], D[5]), (D[6], D[9]), BARS)["kind"] == "adjoin"
-    assert heads.relation((D[0], D[5]), (D[9], D[12]), BARS) == {"kind": "gap", "bars": 3, "start_diff": 9,
+    assert heads.relation((D[0], D[5]), (D[9], D[12]), BARS) == {"kind": "gap", "count": 3, "start_diff": 9,
                                                                   "end_diff": 7}
 
 
@@ -114,16 +120,16 @@ def test_landing_clips_to_day_counts_nodes_and_outside():
     node_spans = {"step": ((D[0], D[4]), (D[20], D[22])), "plat": ((D[5], D[14]),), "bo": ((D[18], D[18]),)}
     names = ("bo", "step", "plat")
     got = heads.landing((D[3], D[16]), D[12], hit, node_spans, names, BARS)
-    assert got["seen"] == (D[3], D[12]) and got["after"] == 4
-    assert got["nodes"] == [{"node": "step", "bars": 2, "span": (D[3], D[4])}, {"node": "plat", "bars": 8, "span": (D[5], D[12])}]
+    assert got["visible"] == (D[3], D[12]) and got["after"] == 4
+    assert got["nodes"] == [{"node": "step", "count": 2, "span": (D[3], D[4])}, {"node": "plat", "count": 8, "span": (D[5], D[12])}]
     assert got["outside"] == 0
     far = heads.landing((D[3], D[25]), D[25], hit, node_spans, names, BARS)
     assert far["outside"] == 11 and far["others"] == [{"node": "bo", "span": (D[18], D[18])},
                                                        {"node": "step", "span": (D[20], D[22])}]
     later = heads.landing((D[13], D[16]), D[12], hit, node_spans, names, BARS)
-    assert later["seen"] is None and later["after"] == 4
+    assert later["visible"] is None and later["after"] == 4
     mine = heads.landing((D[3], D[12]), D[12], hit, node_spans, names, BARS, user={"step": (D[0], D[6])})
-    assert mine["nodes"][0] == {"node": "step", "bars": 4, "span": (D[3], D[6])}
+    assert mine["nodes"][0] == {"node": "step", "count": 4, "span": (D[3], D[6])}
 
 
 def test_pos_conflicts_in_cut_span_and_stretch():
