@@ -393,7 +393,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     .filter(n => n.is_point).map(n => n.node_id)))
 
   /** 一块拨起来要用的情况;见到的段为空(没有事件)时为 null。 */
-  function headCtx(p: FeedbackPanel, b: AnnLineNode): HeadCtx | null {
+  function headCtx(p: FeedbackPanel, b: Pick<AnnLineNode, 'node' | 'seen'>): HeadCtx | null {
     if (!b.seen.length) return null
     const shapes = panelShapes.value
     return { seen: b.seen, pivot: pivotSpan(shapes ? placeShapes(shapes, p) : [], p, b.node, b.seen),
@@ -445,12 +445,14 @@ export const useFeedbackStore = defineStore('feedback', () => {
       const { draft, stored } = cutOf(p, b)
       const rec = draft ?? stored
       const moves = rec ? movesOf(rec) : null
+      // 动过的头是认可还是拨过,按记录自己的见到的段判(endView 的 anchor)
+      const anchor = rec && rec.seen.length ? headCtx(p, { node: rec.node, seen: rec.seen }) : null
       const groups = groupsOf(p, b.node)
       return {
         dialable: canAttach.value && !!c && !locked(stored ?? draft?.base ?? null),
         point: c?.point ?? false,
-        start: c ? endView(moves, c, 'start') : null,
-        end: c ? endView(moves, c, 'end') : null,
+        start: c ? endView(moves, c, 'start', anchor ?? c) : null,
+        end: c ? endView(moves, c, 'end', anchor ?? c) : null,
         groups: groups.length,
         group: groups.findIndex(g => sameSpans(g.seen, b.seen)),
         tag: tagOf(draft, stored),

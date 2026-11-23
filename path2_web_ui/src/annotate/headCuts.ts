@@ -5,7 +5,9 @@
  *
  * 一块的一头有三种样子:
  * - 没动(app):跟着 app 走,不存;块上写 app 那天,开口的那一头写 `…`;
- * - 认可(agree):这一头 app 切对了;存成等于「app 那天」的日期;
+ * - 认可(agree):这一头 app 切对了;存成等于「app 那天」的日期。认可与否由日期推出(存储不另加字段):等于这份
+ *   记录见到的段的这一头就是认可。拨的时候记录的见到的段跟着被拨的那一块走(spec 第 3 节「见到的段」),所以一份
+ *   记录从见到的段不同的另一块上拨过以后,另一头的日期不变、标签可能跟着变;
  * - 拨过(moved):存成用户拨到的那天。
  * 「app 那天」:这一块见到的段在这一头只有一个日子时就是它;各段不同(开口)时取第一个买点日那一段的这一头
  * (agent 默认 D4,pivotSpan)——开口那一头第一次拨从它起,拨回它等于没动,空格认可存的也是它。
@@ -128,11 +130,18 @@ export function pivotSpan(places: readonly HitShape[], range: { start: string; e
   return [s[0], s[1]]
 }
 
-/** 块上一头的样子(规则见模块说明)。 */
-export function endView(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd): EndView {
-  const app = appDay(ctx, which)
+/**
+ * 块上一头的样子(规则见模块说明):没动的那一头写这一块自己的 app 那天(ctx);动过的那一头是认可还是拨过,按它对着的
+ * 那份记录自己的见到的段判(anchor,缺省同 ctx;app 也取它的):一份记录显示在见到的段不同的另一块上时(一句切法
+ * 盖住几组),那一块没碰过的头不会被说成认可。
+ */
+export function endView(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, anchor: HeadCtx = ctx): EndView {
   const v = moves?.[ownEnd(ctx, which)]
-  if (v === undefined) return { day: isOpen(ctx.seen, ownEnd(ctx, which)) ? null : app, state: 'app', app }
+  if (v === undefined) {
+    const app = appDay(ctx, which)
+    return { day: isOpen(ctx.seen, ownEnd(ctx, which)) ? null : app, state: 'app', app }
+  }
+  const app = appDay(anchor, which)
   return { day: v, state: v === app ? 'agree' : 'moved', app }
 }
 
