@@ -41,6 +41,7 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import replace
+from typing import Optional
 from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
@@ -67,6 +68,49 @@ def _buys(families: dict, refs=()) -> AppBuys:
                    ref_spans=tuple(sorted({(k, k) for k in (*fams, *refs)})))
 
 
+def _with_nodes(b: AppBuys, per_hit: list, extra: Optional[dict] = None, names=("bo", "step", "plat")) -> AppBuys:
+    """给合成的买点加上各 node 的事件(同 app_buys(nodes=True)):per_hit 是各 hit 绑的 {node: [[起, 止]]}(按 b.hits
+    的先后),extra 是不在任何 hit 里的事件;全部事件 = 两者之并;names 是 app 的 node 名。"""
+    hits = tuple(replace(h, nodes={k: tuple(tuple(x) for x in v) for k, v in n.items()}) for h, n in zip(b.hits, per_hit))
+    spans: dict = {}
+    for n in [*per_hit, extra or {}]:
+        for k, v in n.items():
+            spans.setdefault(k, set()).update(tuple(x) for x in v)
+    return replace(b, hits=hits, node_spans={k: tuple(sorted(v)) for k, v in spans.items()}, node_names=tuple(names))
+
+
+def _cut(oid, symbol, seen, node="step", pattern="p", **extra):
+    """一份切法记录;extra 是 start、end、deny、add、ref、note。"""
+    v = {"id": oid, "symbol": symbol, "pattern": pattern, "app_id": "bo_only", "app_ver": "0123456789abcdef",
+         "node": node, "seen": [list(x) for x in seen], **extra}
+    return {"kind": "annotated_cut", "id": oid, "base": None, "value": v}
+
+
+def _line(*body, nodes=(), stretch=None, issue=None, src=None):
+    """一行:body 是字串与 {atom: 字} 交替;nodes 是行首挂的 node [(node 名, 见到的段, 可选键)]。"""
+    line = {"body": list(body)}
+    if nodes:
+        line["nodes"] = [{"node": n, "seen": [list(x) for x in seen], "ver": "0123456789abcdef", **more}
+                         for n, seen, *rest in nodes for more in [rest[0] if rest else {}]]
+    if stretch is not None:
+        line["stretch"] = stretch
+    if issue is not None:
+        line["issue"] = issue
+    if src is not None:
+        line["from"] = src
+    return line
+
+
+def _lines_fb(oid, symbol, start, end=None, lines=(), target="range", **extra):
+    """带 lines 的反馈(note、nodes 照存储的派生规则写)。"""
+    lines = list(lines)
+    op = _fb(oid, symbol, start, end, target=target, note=store.lines_note(lines), lines=lines, **extra)
+    nodes = store.lines_nodes(lines)
+    if nodes:
+        op["value"]["nodes"] = nodes
+    return op
+
+
 def _ref(*days):
     """整族反馈存下的基准 event 起止(基准 node bo,每天一段)。"""
     return {"node": "bo", "spans": [[d, d] for d in days]}
@@ -77,13 +121,14 @@ def env(tmp_path, monkeypatch):
     """临时标注目录 + 临时 mapping 目录 + 假 app。
 
     返回 SimpleNamespace:cfg、registry、app(buys: {股票: AppBuys},改它就是「改 app」;ver;calls 记每次跑 app
-    的参数)、write_mapping(session=None)、round(名字) → scratch 里的 round 文件路径。"""
+    的参数;nodes_for 记哪些股票是要了各 node 的事件跑的——没要的,假 app_buys 同真的一样不带它们)、
+    write_mapping(session=None)、round(名字) → scratch 里的 round 文件路径。"""
     adir = tmp_path / "annotations"
     adir.mkdir()
     mdir = tmp_path / "mappings"
     mdir.mkdir()
     monkeypatch.setattr(mapping, "mapping_path", lambda mod: mdir / f"{mod.__name__.split('.')[-2]}.yaml")
-    app = SimpleNamespace(buys={}, ver="aaaaaaaaaaaaaaaa", calls=[])
+    app = SimpleNamespace(buys={}, ver="aaaaaaaaaaaaaaaa", calls=[], nodes_for=set())
 
     def run_app(mod, cfg, symbol, start, end, params, label_horizon=20):
         app.calls.append((symbol, start, end, label_horizon))
@@ -92,8 +137,15 @@ def env(tmp_path, monkeypatch):
         return symbol, None, {"end_node": "bo"}
 
     monkeypatch.setattr(revision, "run_app", run_app)
-    monkeypatch.setattr(revision, "app_buys",
-                        lambda res, win, end_node, reference=None: replace(app.buys[res], reference=reference))
+    def fake_app_buys(res, win, end_node, reference=None, nodes=False):
+        b = replace(app.buys[res], reference=reference)
+        if not nodes:      # 同真的 app_buys:没要各 node 的事件就不带
+            b = replace(b, node_spans={}, node_names=(), hits=tuple(replace(h, nodes={}) for h in b.hits))
+        if nodes:
+            app.nodes_for.add(res)
+        return b
+
+    monkeypatch.setattr(revision, "app_buys", fake_app_buys)
     monkeypatch.setattr(revision, "app_ver", lambda mod: app.ver)
     # 这里的一天、一段反馈照补存之前的旧记录写(不带基准 event 起止,只按范围判):保存时不查「新建必带」等
     # reference 的保存规则(它们的测试在 test_annotation_store.py),带了的照常查形状
@@ -233,6 +285,38 @@ def test_start_round_snapshot_symbols_and_yaml(env, capsys):
 
     with pytest.raises(FileExistsError):
         _start(env)
+
+
+def test_start_round_runs_cut_only_stocks_and_stores_node_events_where_heads_are(env):
+    """有切法记录的股票算标过(spec 第 3 节):只有切法记录、没有样本也不买的股票,定格和改版报告重跑时也跑;有行首
+    (一行挂了 node 或现象时段)或切法记录的股票另存各 node 的全部事件与每个 hit 绑的事件(第 5 节「round 文件」),
+    范围按股票收窄;别的股票照旧逐键不变。别的 pattern 的切法记录不算。"""
+    _save(env, _sample("s-pc-1", "AAA", D[10]),
+          _lines_fb("f-pc-2", "BBB", D[20], D[22], [_line("放量", nodes=[("step", [(D[18], D[20])])])]),
+          _cut("c-pc-3", "CCC", [(D[30], D[33])], end=D[34]),
+          _lines_fb("f-pc-4", "DDD", D[40], D[41], [_line("只写字，不挂行首")]),
+          _lines_fb("f-pc-5", "FFF", D[50], D[51], [_line("跌", stretch={"start": D[49], "end": D[51]})]),
+          _cut("c-pc-6", "EEE", [(D[60], D[61])], end=D[62], pattern="q"))
+    env.write_mapping()
+    with_n = {sym: _with_nodes(_buys({D[k]: [D[k + 2]]}), [{"step": [[D[k], D[k + 1]]], "bo": [[D[k], D[k]]]}],
+                               {"plat": [[D[k + 5], D[k + 9]]]})
+              for sym, k in (("AAA", 9), ("BBB", 19), ("CCC", 29), ("DDD", 39), ("FFF", 48))}
+    env.app.buys = dict(with_n)
+
+    rnd = _start(env)
+    assert sorted(c[0] for c in env.app.calls) == ["AAA", "BBB", "CCC", "DDD", "FFF"]
+    assert env.app.nodes_for == {"BBB", "CCC", "FFF"}
+    for sym in ("BBB", "CCC", "FFF"):
+        assert AppBuys.from_dict(rnd["buys"][sym]) == replace(with_n[sym], reference="bo")
+    for sym in ("AAA", "DDD"):     # 没有行首、没有切法记录:和以前一样不存各 node 的事件
+        assert set(rnd["buys"][sym]) == {"families", "dates", "reference", "hits", "ref_spans"}
+        assert all(set(h) == {"spans", "buy_days"} for h in rnd["buys"][sym]["hits"])
+
+    env.app.calls.clear()
+    env.app.nodes_for.clear()
+    _report(env)
+    assert sorted(c[0] for c in env.app.calls) == ["AAA", "BBB", "CCC", "DDD", "FFF"]
+    assert env.app.nodes_for == {"BBB", "CCC", "FFF"}
 
 
 def test_first_round_unchanged_app_reports_no_change(env, capsys):

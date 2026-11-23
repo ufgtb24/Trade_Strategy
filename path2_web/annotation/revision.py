@@ -53,8 +53,13 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
 - 旧 = 上一轮定格时的标注 × 改版前的买点;新 = 这一轮定格时的标注 × 改版后的买点。「定格时的标注」用
   read_annotations(as_of=定格的 seen) 截出(按机器 + 序号截;缺号之后已到的批次截掉,下一轮当新的再报,只多报
   不漏报)。没有上一轮定格(第一轮)时旧标注就是新标注,只比 app 的改动。
-- 股票 = 旧标注 ∪ 新标注里这个 pattern 有样本或反馈的股票。每只都用全历史区间(1900-01-01 到训练段末日)、
-  label_horizon 20 跑 app,与 compare 图上、反馈状态接口看到的买点一致(path2_web/app_run.py 的 app_buys)。
+- 股票 = 旧标注 ∪ 新标注里这个 pattern 有样本、反馈或切法记录的股票(只有切法记录、没有样本也不买的股票也跑:
+  否则这些记录没有改之前的对照)。每只都用全历史区间(1900-01-01 到训练段末日)、label_horizon 20 跑 app,与
+  compare 图上、反馈状态接口看到的买点一致(path2_web/app_run.py 的 app_buys)。
+- 有行首或切法记录的股票(heads.head_symbols,按新标注定),跑 app 时另取各个 node 的全部事件(不论档位、在不在
+  hit 里)和每个 hit 绑了哪些事件(app_buys(nodes=True)),一并存进 round 文件:摘要不重跑 app,切法记录在改之前
+  那一版的状态、现象时段的落点都要用到没被点到的 node。范围按股票收窄、不按 node 收窄;别的股票照旧只存买点与
+  基准 event,round 文件里逐键和以前一样。
 - 反馈只看用户自己挑的(来源 picked);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes;
   记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不输出、不拿来分类。
 - issue:带同一个 issue 值的几处反馈是一个 issue,不带的各自一个(用反馈编号当名字)。
@@ -120,7 +125,7 @@ from urllib.parse import quote, urlencode
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import match, plan_marks
+from path2_web.annotation import heads, match, plan_marks
 from path2_web.annotation.changes import pattern_changes
 from path2_web.annotation.ledger import IN_APP_HEADS, readings
 from path2_web.annotation.store import read_annotations
@@ -260,9 +265,10 @@ def _require_reference(m: Mapping) -> None:
                          f"({m['problem']}):整族反馈判不了,先在 mapping.yaml 写上 reference 再出报告")
 
 
-def _run_all(mod, cfg: dict, symbols, reference: Optional[str]) -> tuple[dict, dict]:
+def _run_all(mod, cfg: dict, symbols, reference: Optional[str], nodes_for=frozenset()) -> tuple[dict, dict]:
     """当前 app 逐只跑一遍:({股票: AppBuys}, {读不到行情的股票: 原因})。区间与 compare 的图一致;reference 是
-    mapping 声明的基准 node(没声明为 None),交给 app_buys 取基准 event。"""
+    mapping 声明的基准 node(没声明为 None),交给 app_buys 取基准 event;nodes_for 里的股票另取各个 node 的事件
+    (app_buys(nodes=True),模块说明「对照的口径」)。"""
     load = getattr(mod, "load_params", None)
     params = load() if callable(load) and symbols else None
     buys, missing = {}, {}
@@ -272,7 +278,7 @@ def _run_all(mod, cfg: dict, symbols, reference: Optional[str]) -> tuple[dict, d
         except BarsUnavailable as e:
             missing[sym] = str(e)
             continue
-        buys[sym] = app_buys(res, win, meta["end_node"], reference=reference)
+        buys[sym] = app_buys(res, win, meta["end_node"], reference=reference, nodes=sym in nodes_for)
     return buys, missing
 
 
@@ -298,7 +304,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
        → ValueError,先修好再来,否则分不清上一轮定在哪);几个 app 的 mapping 写了这个 pattern → ValueError;
     2. 读当前标注,新快照 = {seen: {机器: 从 1 起连续到齐的序号}, samples: 这个 pattern 的样本编号(按 seen
        截出的状态), at: 今天};
-    3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本或反馈的股票,当前 app 逐只跑出买点;
+    3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本、反馈或切法记录的股票,当前 app 逐只跑出买点;
+       新快照时有行首或切法记录的股票另取各个 node 的事件(模块说明「对照的口径」);
     4. 写 round 文件 {format, pattern, app_id, app_ver, prev, snapshot, buys: {股票: AppBuys}, unavailable:
        {读不到行情的股票: 原因}},打印要写进 mapping 的新快照 YAML。
     返回写进 round 文件的那个字典。
@@ -340,12 +347,14 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     samples, feedback = _pattern_objects(state, pattern)
     if m is None and not samples and not feedback and pattern not in {p["name"] for p in state["patterns"]}:
         raise ValueError(f"标注里没有 pattern {pattern!r} 的任何东西(没有样本、反馈,pattern 表里也没有):名字敲错了?")
-    symbols = _symbols(samples, feedback)
+    symbols = _symbols(samples, feedback) | heads.cut_symbols(state, pattern)
     if prev is not None:
-        symbols |= _symbols(*_pattern_objects(read_annotations(cfg, as_of=prev["seen"])["state"], pattern))
+        prev_state = read_annotations(cfg, as_of=prev["seen"])["state"]
+        symbols |= _symbols(*_pattern_objects(prev_state, pattern)) | heads.cut_symbols(prev_state, pattern)
     snapshot = {"seen": seen, "samples": sorted(samples), "at": dt.date.today().isoformat()}
 
-    buys, missing = _run_all(mod, cfg, symbols, m["reference"]) if m is not None else ({}, {})
+    buys, missing = (_run_all(mod, cfg, symbols, m["reference"], heads.head_symbols(state, pattern))
+                     if m is not None else ({}, {}))
     rnd = {"format": ROUND_FORMAT, "pattern": pattern, "app_id": m["app"] if m is not None else None,
            "app_ver": app_ver(mod) if m is not None else None, "prev": prev, "snapshot": snapshot,
            "buys": {s: b.to_dict() for s, b in buys.items()}, "unavailable": missing}
@@ -989,8 +998,9 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
     s_new, f_new = _pattern_objects(state_new, pattern)
     old_buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
     ran_before = set(old_buys) | set(rnd["unavailable"])
-    symbols = ran_before | _symbols(s_old, f_old, s_new, f_new)
-    new_buys, new_missing = _run_all(mod, cfg, symbols, m["reference"])
+    symbols = (ran_before | _symbols(s_old, f_old, s_new, f_new) | heads.cut_symbols(state_old, pattern)
+               | heads.cut_symbols(state_new, pattern))
+    new_buys, new_missing = _run_all(mod, cfg, symbols, m["reference"], heads.head_symbols(state_new, pattern))
 
     changes: dict = {}
     for c in pattern_changes(state_old, state_new, pattern):
