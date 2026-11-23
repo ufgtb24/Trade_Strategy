@@ -66,6 +66,25 @@ export interface HeadCtx {
 /** 块上一头的样子:day 是块上写的日子(开口又没动为 null,写 `…`);app 是这一头「app 那天」。 */
 export interface EndView { day: string | null; state: 'app' | 'agree' | 'moved'; app: string }
 
+/**
+ * 行首上一块的样子(面板给编辑器的,components/LinesEditor.vue 照它画):
+ * - dialable:拨不拨得动(有这只股票这一次的现算结果、块有见到的段、对着的不是否认或补认);
+ * - point:点事件 node,只有一个日子;start、end:两头的样子(见到的段为空时为 null);
+ * - groups:这一处这个 node 有几组事件(取不到为 0),group:这一块绑的是第几组(从 0 起;对不上为 -1);
+ * - tag:`≠app` 的悬停(tagTitle),不挂为 null;
+ * - pivot:开口那一头第一次拨从哪一段起(悬停里写)。
+ */
+export interface HeadView {
+  dialable: boolean
+  point: boolean
+  start: EndView | null
+  end: EndView | null
+  groups: number
+  group: number
+  tag: string | null
+  pivot: [string, string] | null
+}
+
 const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
 
 /** 几段日期的外包络;没有段为 null。 */

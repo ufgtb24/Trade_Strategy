@@ -60,7 +60,7 @@
 
       <span class="ann-k" :title="LINES_TITLE">lines</span>
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="lineOps" tid="feedback" placeholder="required"
-                   :max-line-h="NOTE_MAX_H" />
+                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="headOps" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="UNPLACED_HINT">
       <span class="ann-k">dropped</span>
@@ -73,7 +73,7 @@
     </div>
     <div v-if="shownProblems.length || shownChoice" class="fb-line" data-testid="feedback-problems">
       <span class="ann-k" title="missing before it can be saved">need</span>
-      <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="PROBLEM_HINT[q]">{{ PROBLEM_TEXT[q] }}</span>
+      <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="problemHint(q)">{{ PROBLEM_TEXT[q] }}</span>
       <span v-if="shownChoice" class="ann-sym" data-problem="choice"
             title="this issue is shared and you changed it: pick all or only this">all | only this</span>
     </div>
@@ -128,7 +128,9 @@
  *     只改字时存回仍是旧形状、它们照旧;挂了行首要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
  *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 issue leaving(存了就离开它,别处不动);
  *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
- *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行;
+ *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行。行首的日期能拨(先点日期,再滚轮或
+ *     ↑↓;空格认可、Backspace 回到没动;`×n` 换绑哪一组;和 app 现在的切法不同时挂 `≠app`),拨的是切法记录,
+ *     存的时候和反馈同一批写(stores/feedback.ts);拨到和同一个 node 上另一份相交时 need 一行写 cut、存不了;
  * - 以前存下的带 answer(可能还带 dag)的记录照样打得开:只预填它的 note 与 nodes,answer 与 dag 不显示;
  *   没写 note 的要先补一句才能存;
  * - 存成旧形状、连着的 issue 还有别的处、这里又改了字时,页脚的 save 换成 `shared by n places`(n 含这一处)
@@ -159,19 +161,19 @@
  *   (否则补齐缺的东西之后它会一直挂着)。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useFeedbackStore } from '../stores/feedback'
+import { useFeedbackStore, type PanelProblem } from '../stores/feedback'
 import { useAnnotationStore } from '../stores/annotation'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
 import type { FeedbackTarget } from '../annotate/model'
-import { feedbackStatusTip, tagHint, type FeedbackProblem, type IssueChoice } from '../annotate/feedback'
+import { feedbackStatusTip, tagHint, type IssueChoice } from '../annotate/feedback'
 import { isDrag } from '../annotate/boxGeometry'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
   clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
-import LinesEditor, { type LinesOps } from './LinesEditor.vue'
+import LinesEditor, { type HeadOps, type LinesOps } from './LinesEditor.vue'
 
 const props = defineProps<{
   /** node 对到的用户特征名(同 band 表头里写的);没有为 null */
@@ -208,11 +210,12 @@ const TARGET_HINT: Record<FeedbackTarget, string> = {
   family: 'one family of hits: from its first to its last buy day',
   range: 'a range dragged on the chart',
 }
-const PROBLEM_TEXT: Record<FeedbackProblem, string> = {
+const PROBLEM_TEXT: Record<PanelProblem, string> = {
   note: 'text', nodes: 'nodes',
   range: 'range', after_train_end: 'range', point: 'range', family_start: 'family_start', reference: 'reference',
+  cut: 'cut',
 }
-const PROBLEM_HINT: Record<FeedbackProblem, string> = {
+const PROBLEM_HINT: Record<PanelProblem, string> = {
   note: 'write something on at least one line first',
   nodes: 'nodes must be distinct',
   range: 'start must not be after end',
@@ -220,6 +223,8 @@ const PROBLEM_HINT: Record<FeedbackProblem, string> = {
   point: 'a point is a single day',
   family_start: 'a family needs its start date',
   reference: "needs the spans of the reference node's events in the hits buying here; none found",
+  cut: 'a cut on a line head now overlaps another annotated cut of the same node on this symbol; '
+    + 'only one may cover a stretch: move it back, or press Backspace on its dates',
 }
 type Reason = 'app running' | 'app failed' | 'no app_ver' | 'no pattern' | 'not saved'
 const REASON_HINT: Record<Reason, string> = {
@@ -253,7 +258,11 @@ function nodeTitle(n: string): string {
 // 试过保存之后才标缺什么;每打开一次清掉
 const tried = ref(false)
 const failed = ref(false)
-const shownProblems = computed<FeedbackProblem[]>(() => (tried.value ? fb.problems : []))
+const shownProblems = computed<PanelProblem[]>(() => (tried.value ? fb.problems : []))
+/** need 一行里各项的悬停:cut 另写出是哪几个 node */
+function problemHint(q: PanelProblem): string {
+  return q === 'cut' ? `${fb.panelClash.join(', ')}: ${PROBLEM_HINT.cut}` : PROBLEM_HINT[q]
+}
 /** 试过保存、别的都不缺、只差在 all / only this 里选一个 */
 const shownChoice = computed(() => tried.value && !fb.problems.length && fb.panelNeedsChoice)
 /** 存不进去、又不是面板里缺东西的原因:随时写出来(app 还在跑等),试过保存仍没存时兜底写 not saved。 */
@@ -278,6 +287,12 @@ const lineOps: LinesOps = {
   setText: (i, text) => fb.setLineText(i, text),
   split: (i, at) => fb.splitLine(i, at),
   mergeUp: i => fb.mergeUp(i),
+}
+const headOps: HeadOps = {
+  dial: (i, j, which, steps) => fb.dialHead(i, j, which, steps),
+  agree: (i, j, which) => fb.agreeHead(i, j, which),
+  reset: (i, j, which) => fb.resetHead(i, j, which),
+  cycle: (i, j) => fb.cycleGroup(i, j),
 }
 
 /** 保存;choice 是点 all / only this 时给的。只差没选 all / only this 时不算「没存成」(need 一行已经说了)。 */
@@ -403,7 +418,7 @@ watch(() => fb.opens, () => {
 // 竖带、显示栏挪了(按键走动带出的平移、改尺寸):没拖过的面板跟着回到默认位置
 watch(() => props.anchor, () => place(), { deep: true })
 // 草稿改过了:上一次「试过保存没存成」的兜底提示(not saved)不再作数,等下一次保存再说
-watch(() => [p.value?.lines, p.value?.legacy, p.value?.link], () => { failed.value = false })
+watch(() => [p.value?.lines, p.value?.legacy, p.value?.link, p.value?.cuts], () => { failed.value = false })
 // node 按钮、issues 的条数变了,行数、行首、原话变了(换行长高),面板变高:重新定位
 watch(() => [fb.panelNodes.length, p.value?.lines, fb.panelIssues.length, fb.panelNeedsChoice,
              fb.panelUnplaced.length, fb.panelLeaves],

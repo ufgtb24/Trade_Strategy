@@ -37,7 +37,9 @@
  *   source 恒为 picked。不在 compare、保存条件不满足(annotate/feedback.ts 的 saveProblems)、这只股票还没有
  *   现算结果、要改的那条不是用户自己挑的(盲看标记不可改)或不属于当前 pattern(否则 pattern 与 app 出处会混)
  *   时不存,返回 null;
- * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录);
+ * - saveFeedback 可带上行首拨出的切法记录(cuts),和反馈在同一批里写:新的一份此刻取编号,两头都回到没动的删掉;
+ * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录),
+ *   删的这条行首挂的 node 对得上切法记录时,提示条多一句 annotated cut kept(lastDeletion.cutsKept);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
  *
  * 删样本与撤销删除(spec 6.14 G4):
@@ -57,11 +59,12 @@ import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api
 import {
   applyOps, baseOf, boxValue, chartOf, cutValue, featureByName, featureValue, feedbackValue, findBox, findCut,
   findFeedback, findSample, mergePlan, mergeRecords, newId, sampleValue, toggleAttr, toggleParent, unmergedBox,
-  type AnnBox, type AnnConflict,
+  type AnnBox, type AnnConflict, type AnnCut,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type MergePlan, type MergeRecord, type ParentRow,
 } from '../annotate/model'
 import { draftToFeedback, saveProblems, type FeedbackDraft } from '../annotate/feedback'
+import { cutsOfLines } from '../annotate/headCuts'
 import { sampleMembers } from '../annotate/membership'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
@@ -75,6 +78,10 @@ export type LoadStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'load_fa
 export type SidebarTab = 'selection' | 'features' | 'pattern' | 'feedback'
 /** 顶栏的工具;feedback 只在 compare 出现(拖一段日期,对这段里 app 的买点作答,spec 6.13)。 */
 export type Tool = 'box' | 'point' | 'feedback'
+/** 存反馈时一起写的一份切法记录(stores/feedback.ts 的 cutWrites):id 为 null 是新的一份(编号存时取);
+ *  value 为 null 是删掉 id 那份(两头都回到没动)。value 不带编号与股票(股票取这条反馈的)。 */
+export interface CutWrite { id: string | null; value: Omit<AnnCut, 'id'> | null }
+
 /** 一条保存被拒的原因:code、后端的原话,以及涉及的样本、框编号(有就带)。 */
 export interface SaveProblem { code: string; message: string; sample?: string; box?: string }
 
@@ -183,13 +190,15 @@ function storedValue(s: AnnState, kind: AnnKind, id: string): Record<string, unk
  * 最近一次删除(界面上一行 deleted … undo):
  * - removed:被删对象删前的值(带 symbol),第一个是用户点删的那个(样本、框或反馈),其后是一并删的框;
  * - members:这一批顺带从别的样本成员里拿掉的框;attach:顺带拿掉 attach 的框和它原来挂的框;
- * - intent:这次删除的动作本身(保存没成时据它把记录撤掉)。
+ * - intent:这次删除的动作本身(保存没成时据它把记录撤掉);
+ * - cutsKept:删的是反馈时,它行首挂的 node 对得上的切法记录有几份(删反馈不删它们,提示条写 annotated cut kept)。
  */
 export interface LastDeletion {
   removed: { kind: AnnKind; id: string; value: Record<string, any> }[]
   members: { sample: string; box: string }[]
   attach: { box: string; parent: string }[]
   intent: Intent
+  cutsKept?: number
 }
 
 /** 由删除那一批操作(在 r 上算出的)和删前的状态,记下删前的值与顺带拿掉的那几项;什么都没删为 null。 */
@@ -622,8 +631,11 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * 一样改写成不带这两个键的形状),其余字段(日期、app_ver 等)保持原值,各用各的
    * 修改记录作 base。后端要求带同一个 issue 值的各处内容相同,所以必须和这一处放在同一批里;保存时已不在、
    * 不是用户自己挑的、不属于当前 pattern 的成员跳过。
+   * cuts 是同一批里一起写的切法记录(见 CutWrite):新的一份编号此刻取定;保存时已和存下的一样的不写,要删的
+   * 已不在的跳过;base 各取各的修改记录。
    */
-  function saveFeedback(draft: FeedbackDraft & { id?: string }, others: readonly string[] = []): string | null {
+  function saveFeedback(draft: FeedbackDraft & { id?: string }, others: readonly string[] = [],
+                        cuts: readonly CutWrite[] = []): string | null {
     if (!machine.value || !state.value || saveProblems(draft, !!draft.id).length) return null
     const v = useViewStore()
     const run = v.comparing && v.symbol === draft.symbol && v.linkedRun?.symbol === draft.symbol ? v.linkedRun : null
@@ -637,8 +649,14 @@ export const useAnnotationStore = defineStore('annotation', () => {
       if (!old || old.chart.symbol !== draft.symbol || old.feedback.source !== 'picked'
           || old.feedback.pattern !== pattern) return null
     }
-    if (!id) id = newId('f', machine.value, takeSeqs(1)[0])
+    const fresh = cuts.filter(c => c.id === null && c.value).length
+    const seqs = takeSeqs((id ? 0 : 1) + fresh)
+    if (!id) id = newId('f', machine.value, seqs.shift()!)
     const fid = id
+    const cutOps = cuts.map((c) => {
+      const cid = c.id ?? newId('c', machine.value!, seqs.shift()!)
+      return { id: cid, value: c.value ? cutValue(draft.symbol, { ...c.value, id: cid }) : null }
+    })
     const fb = draftToFeedback(draft, { id: fid, pattern, app_id: run.app, app_ver: appVer })
     const value = feedbackValue(draft.symbol, fb)
     const editing = !!draft.id
@@ -663,18 +681,29 @@ export const useAnnotationStore = defineStore('annotation', () => {
           ops.push({ kind: 'feedback', id: oid, base: baseOf(r, 'feedback', oid), value: v2 })
         }
       }
+      for (const c of cutOps) {
+        const now = storedValue(r.state, 'annotated_cut', c.id)
+        if (c.value === null ? !now : JSON.stringify(now) === JSON.stringify(c.value)) continue
+        ops.push({ kind: 'annotated_cut', id: c.id, base: baseOf(r, 'annotated_cut', c.id), value: c.value })
+      }
       return ops
     })
     return fid
   }
 
-  /** 删一条反馈;盲看标记(source 不是 picked)删不得,什么都不做。可撤。 */
+  /** 删一条反馈;盲看标记(source 不是 picked)删不得,什么都不做。可撤。切法记录不跟着删:这条行首挂的 node
+   *  对得上的(同一只股票、这条反馈的 app,annotate/headCuts.ts 的 cutsOfLines)有几份记进 lastDeletion.cutsKept。 */
   function deleteFeedback(id: string): void {
+    const hit = state.value ? findFeedback(state.value, id) : null
+    const kept = hit?.feedback.lines
+      ? cutsOfLines((hit.chart.annotated_cuts ?? []).filter(c => c.app_id === hit.feedback.app_id), hit.feedback.lines).length : 0
     commitDeletion((r) => {
-      const hit = findFeedback(r.state, id)
-      return hit && hit.feedback.source === 'picked'
+      const h = findFeedback(r.state, id)
+      return h && h.feedback.source === 'picked'
         ? [{ kind: 'feedback', id, base: baseOf(r, 'feedback', id), value: null }] : []
     })
+    const rec = lastDeletion.value
+    if (kept && rec?.removed[0]?.kind === 'feedback' && rec.removed[0].id === id) lastDeletion.value = { ...rec, cutsKept: kept }
   }
 
   // ── 删除的撤销 ──

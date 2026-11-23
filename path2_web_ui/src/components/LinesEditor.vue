@@ -4,12 +4,31 @@
       <span v-if="lines.length > 1" class="ann-sym ln-no" title="line number (only shown, not saved)">{{ i + 1 }}</span>
       <div class="ln-body">
         <div v-if="line.nodes.length" class="ann-row ln-head" :data-testid="`${tid}-head`" :title="HEAD_HINT">
-          <span v-for="(b, j) in line.nodes" :key="j" class="ann-sym ln-block" :data-testid="`${tid}-head-block`"
-                :data-node="b.node" :title="blockTitle(b.node, b.seen)">
-            <span>{{ b.node }}</span>
-            <span v-if="blockDates(b.seen)" class="ln-dates">{{ blockDates(b.seen) }}</span>
-            <span v-else class="ann-nil">none</span>
-          </span>
+          <template v-for="(b, j) in line.nodes" :key="j">
+            <span class="ann-sym ln-block" :data-testid="`${tid}-head-block`" :data-node="b.node"
+                  :title="blockTitle(b.node, b.seen)">
+              <span>{{ b.node }}</span>
+              <span v-if="headOf(i, j)?.start" class="ln-dates">
+                <template v-for="which in endsOf(i, j)" :key="which">
+                  <span v-if="which === 'end'" class="ln-arrow">→</span>
+                  <span class="ln-date" :class="headOf(i, j)![which]!.state" :tabindex="headOf(i, j)!.dialable ? 0 : -1"
+                        :data-testid="`${tid}-head-date`" :data-node="b.node" :data-end="headOf(i, j)!.point ? 'day' : which"
+                        :data-state="headOf(i, j)![which]!.state" :data-day="headOf(i, j)![which]!.day ?? ''"
+                        :title="dateTitle(headOf(i, j)!, which)"
+                        @focus="ops.focus(i)" @keydown="onDateKey(i, j, which, $event)" @wheel="onDateWheel(i, j, which, $event)"
+                  >{{ dayText(headOf(i, j)![which]!.day) }}<span v-if="headOf(i, j)![which]!.state === 'agree'"
+                                                                class="ln-agree">agree</span></span>
+                </template>
+              </span>
+              <span v-else-if="blockDates(b.seen)" class="ln-dates">{{ blockDates(b.seen) }}</span>
+              <span v-else class="ann-nil">none</span>
+              <button v-if="(headOf(i, j)?.groups ?? 0) > 1" type="button" class="ln-groups" :data-testid="`${tid}-head-groups`"
+                      :data-node="b.node" :data-group="headOf(i, j)!.group" :title="groupsTitle(b.node, headOf(i, j)!)"
+                      :disabled="!headOps" @mousedown.prevent @click="headOps?.cycle(i, j)">×{{ headOf(i, j)!.groups }}</button>
+            </span>
+            <span v-if="headOf(i, j)?.tag" class="ann-sym ln-tag" :data-testid="`${tid}-head-tag`" :data-node="b.node"
+                  :title="headOf(i, j)!.tag!">≠app</span>
+          </template>
         </div>
         <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text" :data-testid="`${tid}-note`" rows="1"
                   :value="line.text" :placeholder="i === 0 && !anyText ? placeholder : ''"
@@ -34,12 +53,24 @@
  * - ↑ 在一行开头、↓ 在一行末尾:换到上一行末尾、下一行开头。
  * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后)。Enter、Esc 归面板(在 window 捕获阶段截下)。
  * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
+ *
+ * 行首的日期能拨(装它的一方给了 heads 与 headOps 时;规则见 annotate/headCuts.ts,状态在装它的 store):
+ * - 每一头的日期是一个能取得焦点的小块(点事件 node 只有一个日子,起止一起挪);先点它取得焦点,再滚轮或 ↑↓
+ *   挪一格一根 K 线(往上、↑ 是往后),按住 Shift 一格 SHIFT_STEP 根;没取得焦点时滚轮不动它;←/→ 不走动;
+ *   空格认可这一头(写 agree),Backspace 回到没动。拨过的那一头加粗;开口又没动的那一头写 `…`;
+ * - 这一处这个 node 有几组事件时块上多一个 `×n`,点它换绑下一组;
+ * - 拨过(含认可)的那一头和 app 现在的切法不同时,块后面挂 `≠app`,悬停写差几根;
+ * - 拨不动(这只股票的 app 还没跑完等)时日期照样显示,不取焦点。
+ * 焦点一直留在同一个日期元素上(拨的时候只换里面的字),所以连着滚不会落空。
  * data-testid(前缀 tid):每行 `<tid>-line`(data-line 是行号,从 0 起)、行首 `<tid>-head`、一块 `<tid>-head-block`
- * (data-node)、原话的文本区 `<tid>-note`(写字的地方)。
+ * (data-node)、一头的日期 `<tid>-head-date`(data-node、data-end 为 start / end,点事件为 day;data-state 为
+ * app / agree / moved;data-day 是这一头写的日子,开口又没动为空)、`<tid>-head-groups`(×n,data-group 是绑的第几组)、
+ * `<tid>-head-tag`(≠app)、原话的文本区 `<tid>-note`(写字的地方)。
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'
 import { blockDates, blockTitle } from '../annotate/lineHeads'
+import { SHIFT_STEP, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
 
 export interface LinesOps {
@@ -53,10 +84,25 @@ export interface LinesOps {
   mergeUp: (i: number) => number | null
 }
 
+/** 行首日期的改动(都按第 i 行第 j 块): */
+export interface HeadOps {
+  /** 拨一头 steps 根(正数往后) */
+  dial: (i: number, j: number, which: HeadEnd, steps: number) => void
+  /** 认可一头(空格) */
+  agree: (i: number, j: number, which: HeadEnd) => void
+  /** 一头回到没动(Backspace) */
+  reset: (i: number, j: number, which: HeadEnd) => void
+  /** ×n:换绑下一组 */
+  cycle: (i: number, j: number) => void
+}
+
 const props = withDefaults(defineProps<{
   lines: readonly DraftLine[]
   cur: number
   ops: LinesOps
+  /** 行首各块的样子(按行、按块);不给时日期只显示、不能拨 */
+  heads?: readonly (readonly HeadView[])[]
+  headOps?: HeadOps
   /** data-testid 的前缀 */
   tid?: string
   /** 一个字都没写时第一行的占位字 */
@@ -66,6 +112,53 @@ const props = withDefaults(defineProps<{
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H })
 
 const HEAD_HINT = "this line's head: the nodes this line is about, each with the dates the app cuts it at here"
+const DIAL_HINT = `click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
+  + "Space: the app cuts this end right (agree); Backspace: back to the app's day"
+
+const headOf = (i: number, j: number): HeadView | null => props.heads?.[i]?.[j] ?? null
+/** 一块要画的头:点事件只有一个日子 */
+const endsOf = (i: number, j: number): HeadEnd[] => (headOf(i, j)?.point ? ['start'] : ['start', 'end'])
+const dayText = (d: string | null): string => (d ? d.slice(5) : '…')
+/** 一头日期的悬停:这一头现在怎样、app 那天,和怎么拨 */
+function dateTitle(h: HeadView, which: HeadEnd): string {
+  const e = h[which]!
+  const name = h.point ? 'day' : which
+  const now = e.state === 'moved' ? `${name}: yours ${e.day}; the app's day here ${e.app}`
+    : e.state === 'agree' ? `${name}: agree, the app cuts it right here (${e.app})`
+      : e.day === null ? `${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`
+        : `${name}: the app's day here, ${e.app}`
+  return `${now}\n${h.dialable ? DIAL_HINT : 'can be moved once the app has run on this symbol'}`
+}
+/** ×n 的悬停 */
+function groupsTitle(node: string, h: HeadView): string {
+  const on = h.group >= 0 ? `bound to group ${h.group + 1}` : 'bound to none of them (taken from an earlier app)'
+  return `${h.groups} event groups of ${node} here; ${on}. Click to bind the next one`
+}
+
+/** 日期上的按键:↑↓ 拨(Shift 加速)、空格认可、Backspace 回到没动、←/→ 什么都不做;别的照常(Enter 存、Esc 归面板)。 */
+function onDateKey(i: number, j: number, which: HeadEnd, e: KeyboardEvent) {
+  if (isComposingKey(e) || e.ctrlKey || e.metaKey || e.altKey || !props.headOps) return
+  if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+    e.preventDefault()
+    props.headOps.dial(i, j, which, (e.key === 'ArrowUp' ? 1 : -1) * (e.shiftKey ? SHIFT_STEP : 1))
+  } else if (e.key === ' ') {
+    e.preventDefault()
+    props.headOps.agree(i, j, which)
+  } else if (e.key === 'Backspace') {
+    e.preventDefault()
+    props.headOps.reset(i, j, which)
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault()
+  }
+}
+/** 日期上的滚轮:只在它取得焦点时拨(往上滚是往后);按住 Shift 时有的浏览器把它当横向滚动,取 deltaX。 */
+function onDateWheel(i: number, j: number, which: HeadEnd, e: WheelEvent) {
+  if (!props.headOps || document.activeElement !== e.currentTarget) return
+  const d = e.deltaY !== 0 ? e.deltaY : e.deltaX
+  if (!d) return
+  e.preventDefault()
+  props.headOps.dial(i, j, which, (d < 0 ? 1 : -1) * (e.shiftKey ? SHIFT_STEP : 1))
+}
 
 const root = ref<HTMLElement | null>(null)
 const els: (HTMLTextAreaElement | null)[] = []
@@ -141,6 +234,19 @@ defineExpose({ focusLine, growAll })
   display: inline-flex; align-items: center; gap: 4px; padding: 0 4px;
   border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: help;
 }
+/* 一头的日期:能取得焦点的小块;拨过的加粗,取得焦点时黑框(不靠颜色) */
+.ln-dates { display: inline-flex; align-items: center; gap: 1px; }
+.ln-date { padding: 0 1px; border-radius: 2px; outline: none; }
+.ln-date[tabindex="0"] { cursor: ns-resize; }
+.ln-date:focus { box-shadow: 0 0 0 1.5px var(--ink); }
+.ln-date.moved { font-weight: 700; }
+.ln-agree { margin-left: 3px; font-size: 0.85em; text-decoration: underline; }
+.ln-groups {
+  padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; color: var(--ink);
+  font: inherit; cursor: pointer;
+}
+/* ≠app:和 app 现在的切法不同,白底黑框的小标签(悬停写差几根) */
+.ln-tag { padding: 0 3px; border: 1.5px solid var(--ink); border-radius: 3px; background: #fff; cursor: help; }
 /* 原话:宽度占满这一格(不随文字变宽),高度由脚本随内容调,到上限后滚动 */
 .ln-text {
   display: block; box-sizing: border-box; width: 100%; resize: none; overflow-y: auto;
