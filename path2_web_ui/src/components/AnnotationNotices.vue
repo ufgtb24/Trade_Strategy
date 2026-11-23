@@ -39,6 +39,7 @@
       <span v-if="deleted.feature" class="biz">{{ deleted.feature }}</span>
       <span class="key">{{ deleted.text }}</span>
       <span v-if="deleted.boxes" class="key" title="boxes deleted with it">+{{ deleted.boxes }} {{ deleted.boxes === 1 ? 'box' : 'boxes' }}</span>
+      <span v-if="ann.lastDeletion?.cutsKept" class="key" data-testid="notice-cuts-kept" :title="CUTS_KEPT_TIP">annotated cut kept</span>
       <button type="button" class="ok" data-testid="notice-undo-btn" title="put back what this delete removed"
               @click="ann.undoDeletion()">undo</button>
       <button type="button" class="ok" data-testid="notice-undo-ok" title="hide; this delete can no longer be undone"
@@ -76,7 +77,8 @@
  *   改起止就越过了那个样本日)。每条原因写出 code 和它说的是哪个框、哪个样本(按重读后的状态),悬停看后端的原话;
  *   这次改动没有保存,一直显示到点 ok。
  * - deleted … undo:最近一次删框、删样本(连同一并删的框数)、删反馈,点 undo 放回(规则见 stores/annotation.ts
- *   的模块说明);再删一次换成新的,撤过、点 ok(放弃撤销)或刷新后消失。
+ *   的模块说明);再删一次换成新的,撤过、点 ok(放弃撤销)或刷新后消失。删的反馈行首上拨过切法时多一句
+ *   annotated cut kept:切法记录是另一种记录,删反馈不删它(悬停写几份)。
  */
 import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
@@ -94,6 +96,12 @@ const shown = computed(() => mismatch.value || ann.newConflicts.length > 0 || !!
 
 const UNDO_TIP = 'undo the last delete: puts the deleted objects back under their old ids; '
   + 'changes made since then are kept'
+/** annotated cut kept 的悬停:删的反馈行首上拨过的切法记录还在,几份 */
+const CUTS_KEPT_TIP = computed(() => {
+  const n = ann.lastDeletion?.cutsKept ?? 0
+  return `the annotated cut${n === 1 ? '' : 's'} dialed on this feedback's line heads ${n === 1 ? 'is' : 'are'} kept (${n}): `
+    + 'an annotated cut is a record of its own, deleting the feedback does not delete it'
+})
 /** 最近一次删除写成一行:删的是什么(框带特征名)、股票与日期、一并删了几个框。 */
 const deleted = computed(() => {
   const rec = ann.lastDeletion
