@@ -326,6 +326,8 @@ describe('≠app 存后照状态接口;以前那一版的块', () => {
     const { ann, fb } = await setup(annRead({ charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [old] }] as any }))
     fb.open({ id: 'f-pc-1' })
     expect(fb.panelHeads[0][0].start?.day).toBe('2025-01-03')         // 原样显示,不按当前版重取
+    fb.resetHead(0, 0, 'end')                                         // 回到没动不算拨:块不换
+    expect(fb.panel!.lines[0].nodes[0].ver).toBe('v0')
     fb.dialHead(0, 0, 'end', 1)
     expect(fb.panel!.lines[0].nodes[0]).toEqual({ node: 'step', seen: STEP_SEEN, ver: 'v1', ref: REF, seen_from: 'hit' })
     fb.save()

@@ -23,12 +23,12 @@
  * `≠app`:动过(含认可)的那一头和 app 当前的切法不同时挂在行首,悬停写差几根。cutEnds 照后端
  * path2_web/annotation/cut_check.py 的 ends 算(按 ref 认同一次形状,认不出、或切的就是基准 node 时加上这个 node
  * 绑的事件与用户那段共用 K 线的 hit;每个 hit 里 app 这一头取这个 hit 里这个 node 的事件的外包络那一头;差几根 =
- * app 那天的下标减用户那天的),只算 hit、不算候选(候选在 11 的退路里才用得上);存后以状态接口给的 check.ends
+ * app 那天的下标减用户那天的),只算 hit、不算候选(没有 hit 绑着这个 node 时写前不挂);存后以状态接口给的 check.ends
  * 为准,两边用同一个 tagTitle 写悬停,所以存前存后写的一样。只陈述「和 app 这里现在的切法不一样」,不判 app 对错。
  */
 import type { CutCheckEnd } from '../types'
 import { cutSpan, type AnnCut } from './model'
-import type { HitShape, Span } from './lineHeads'
+import { overlaps, type HitShape, type Span } from './lineHeads'
 
 export type HeadEnd = 'start' | 'end'
 
@@ -71,8 +71,7 @@ export interface EndView { day: string | null; state: 'app' | 'agree' | 'moved';
  * - dialable:拨不拨得动(有这只股票这一次的现算结果、块有见到的段、对着的不是否认或补认);
  * - point:点事件 node,只有一个日子;start、end:两头的样子(见到的段为空时为 null);
  * - groups:这一处这个 node 有几组事件(取不到为 0),group:这一块绑的是第几组(从 0 起;对不上为 -1);
- * - tag:`≠app` 的悬停(tagTitle),不挂为 null;
- * - pivot:开口那一头第一次拨从哪一段起(悬停里写)。
+ * - tag:`≠app` 的悬停(tagTitle),不挂为 null。
  */
 export interface HeadView {
   dialable: boolean
@@ -82,10 +81,7 @@ export interface HeadView {
   groups: number
   group: number
   tag: string | null
-  pivot: [string, string] | null
 }
-
-const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
 
 /** 几段日期的外包络;没有段为 null。 */
 export function hullOf(spans: readonly (readonly [string, string])[]): [string, string] | null {
@@ -95,18 +91,23 @@ export function hullOf(spans: readonly (readonly [string, string])[]): [string, 
   return [a, b]
 }
 
-const pick = (which: HeadEnd): 0 | 1 => (which === 'start' ? 0 : 1)
+/** 一头在一段 [起, 止] 里的下标 */
+const endIndex = (which: HeadEnd): 0 | 1 => (which === 'start' ? 0 : 1)
+/** 这一头的值存在哪个键:点事件只看起点那一个日子 */
+const ownEnd = (ctx: HeadCtx, which: HeadEnd): HeadEnd => (ctx.point ? 'start' : which)
+/** 改这一头要改哪几个键:点事件起止一起改 */
+const touched = (ctx: HeadCtx, which: HeadEnd): HeadEnd[] => (ctx.point ? ['start', 'end'] : [which])
 
 /** 这一头开不开口:见到的各段在这一头不止一个日子。 */
 export function isOpen(seen: readonly (readonly [string, string])[], which: HeadEnd): boolean {
-  const i = pick(which)
+  const i = endIndex(which)
   return new Set(seen.map(s => s[i])).size > 1
 }
 
 /** 这一头「app 那天」:只有一个日子时是它,开口时取 pivot 那一段的这一头。 */
 export function appDay(ctx: HeadCtx, which: HeadEnd): string {
-  const i = pick(ctx.point ? 'start' : which)
-  return isOpen(ctx.seen, ctx.point ? 'start' : which) ? ctx.pivot[i] : ctx.seen[0][i]
+  const own = ownEnd(ctx, which)
+  return isOpen(ctx.seen, own) ? ctx.pivot[endIndex(own)] : ctx.seen[0][endIndex(own)]
 }
 
 /**
@@ -130,8 +131,8 @@ export function pivotSpan(places: readonly HitShape[], range: { start: string; e
 /** 块上一头的样子(规则见模块说明)。 */
 export function endView(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd): EndView {
   const app = appDay(ctx, which)
-  const v = moves?.[ctx.point ? 'start' : which]
-  if (v === undefined) return { day: isOpen(ctx.seen, ctx.point ? 'start' : which) ? null : app, state: 'app', app }
+  const v = moves?.[ownEnd(ctx, which)]
+  if (v === undefined) return { day: isOpen(ctx.seen, ownEnd(ctx, which)) ? null : app, state: 'app', app }
   return { day: v, state: v === app ? 'agree' : 'moved', app }
 }
 
@@ -156,8 +157,7 @@ export function dial(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, step
                      dates: readonly string[], lastDay: string): HeadMoves {
   const out: HeadMoves = { ...(moves ?? {}) }
   if (!dates.length) return out
-  const end = ctx.point ? 'start' : which
-  const from = out[end] ?? appDay(ctx, end)
+  const from = out[ownEnd(ctx, which)] ?? appDay(ctx, which)
   let lo = 0, hi = upperIndex(dates, lastDay)
   if (!ctx.point) {
     const hull = hullOf(ctx.seen)!
@@ -168,29 +168,28 @@ export function dial(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, step
   // 从一个不是交易日的日子起拨(以前那一版存下的、图上没有的日子):往后一格是它后面第一根,往前一格是它前面那一根
   const lb = lowerBound(dates, from)
   const raw = dates[lb] === from || steps < 0 ? lb + steps : lb + steps - 1
-  return place(out, ctx, which, dates[Math.min(Math.max(raw, lo), hi)])
+  return setEnd(out, ctx, which, dates[Math.min(Math.max(raw, lo), hi)])
 }
 
 /** 把这一头设成 day(拨回 app 那天就拿掉);点事件起止一起设。 */
-function place(moves: HeadMoves, ctx: HeadCtx, which: HeadEnd, day: string): HeadMoves {
+function setEnd(moves: HeadMoves, ctx: HeadCtx, which: HeadEnd, day: string): HeadMoves {
   const out = { ...moves }
-  const keys: HeadEnd[] = ctx.point ? ['start', 'end'] : [which]
   const back = day === appDay(ctx, which)
-  for (const k of keys) { if (back) delete out[k]; else out[k] = day }
+  for (const k of touched(ctx, which)) { if (back) delete out[k]; else out[k] = day }
   return out
 }
 
 /** 空格:认可这一头(存成 app 那天);点事件起止一起认可。 */
 export function agree(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd): HeadMoves {
   const out: HeadMoves = { ...(moves ?? {}) }
-  for (const k of (ctx.point ? ['start', 'end'] : [which]) as HeadEnd[]) out[k] = appDay(ctx, k)
+  for (const k of touched(ctx, which)) out[k] = appDay(ctx, k)
   return out
 }
 
 /** Backspace:这一头回到没动;点事件起止一起回。 */
 export function reset(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd): HeadMoves {
   const out: HeadMoves = { ...(moves ?? {}) }
-  for (const k of (ctx.point ? ['start', 'end'] : [which]) as HeadEnd[]) delete out[k]
+  for (const k of touched(ctx, which)) delete out[k]
   return out
 }
 
@@ -264,7 +263,7 @@ export function cutEnds(cut: Pick<AnnCut, 'node' | 'seen' | 'start' | 'end' | 'r
     if (mine === undefined) continue
     const rows: CutCheckEnd['app'] = []
     for (const g of groups.values()) {
-      const day = hullOf(g.spans)![pick(which)]
+      const day = hullOf(g.spans)![endIndex(which)]
       const a = index.get(day), b = index.get(mine)
       const diff = a !== undefined && b !== undefined ? a - b : null
       for (const hit of g.hits) rows.push({ hit, day, diff })

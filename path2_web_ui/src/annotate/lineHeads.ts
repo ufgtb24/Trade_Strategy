@@ -55,7 +55,7 @@ export interface EventGroup { seen: Span[]; ref?: Span; first: string | null }
 
 const cmpSpan = (a: Span, b: Span): number => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)
 /** 两段日期有没有共用的 K 线(两端都含) */
-const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
+export const overlaps = (a: readonly [string, string], b: readonly [string, string]): boolean => a[0] <= b[1] && b[0] <= a[1]
 
 /** 一组段升序去重(拷一份) */
 function sortedSpans(spans: Iterable<readonly [string, string]>): Span[] {

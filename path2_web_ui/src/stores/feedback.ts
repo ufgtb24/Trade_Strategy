@@ -38,7 +38,7 @@
  *   cycleGroup 用 `×n` 换绑下一组(块里的四样按那一组重取)。拨的是切法记录:panel.cuts 里一份草稿对着一份已有的
  *   记录(这只股票、这个 app、同一个 node、和这一块相交的那份,annotate/headCuts.ts 的 sameCut)或新的一份;
  *   同一次形状同一 node 只一份,所以几条反馈、几行里这个 node 相交的块显示和改的都是它。块是以前那一版取的
- *   (版本和这一次现算的不同)时,拨或认可的那一下先换成当前版里和它相交的那一组(spec 第 5 节:版本在拨或认可时
+ *   (版本和这一次现算的不同)时,拨或认可的那一下(回到没动不算)先换成当前版里和它相交的那一组(spec 第 5 节:版本在拨或认可时
  *   刷新;当前版里没有相交的组时照原样拨,见到的段与版本仍是原来那一对)。panelHeads 是各块的样子(拨到哪、
  *   认可没有、几组、`≠app`:写前按眼前这一版算,存后照状态接口的 cutChecks)。存反馈时把动过的切法草稿和反馈
  *   放在同一批里写(两头都回到没动的,已有的那份删掉);行首上已经不挂着它的草稿不存。拨到和同一个 node 上另一份
@@ -82,7 +82,7 @@ import {
   blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp as mergeLineUp, setText,
   splitLine as splitDraftLine, toggleNode as toggleLineNode, toStoredLines, type DraftLine,
 } from '../annotate/draftLines'
-import { eventGroups, headBlock, hitShapes, placeShapes } from '../annotate/lineHeads'
+import { eventGroups, headBlock, hitShapes, overlaps, placeShapes } from '../annotate/lineHeads'
 import {
   agree, clashingNodes, cutEnds, dial, endView, hullOf, isBlank, pivotSpan, reset, sameCut, tagTitle,
   type CutDraft, type HeadCtx, type HeadEnd, type HeadMoves, type HeadView,
@@ -412,7 +412,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if (c.end !== undefined) m.end = c.end
     return m
   }
-  /** 否认、补认这一版还不在行首上拨(它们的拨法另做):对着它们的块拨不动。 */
+  /** 对着否认、补认那种切法记录的块拨不动(行首上的拨只改动过的头,不改否认、补认)。 */
   const locked = (c: AnnCut | null): boolean => !!c?.deny || !!c?.add
   /** 这一处这个 node 的事件组(取不到为空)。 */
   function groupsOf(p: FeedbackPanel, node: string) {
@@ -422,14 +422,14 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const sameSpans = (a: readonly (readonly [string, string])[], b: readonly (readonly [string, string])[]) =>
     JSON.stringify(a) === JSON.stringify(b)
   /** 草稿和它对着的那份已有记录一样(没改):存后的核对事实照状态接口。 */
-  const clean = (d: CutDraft): boolean => !!d.base && d.start === d.base.start && d.end === d.base.end
+  const unchangedFromBase = (d: CutDraft): boolean => !!d.base && d.start === d.base.start && d.end === d.base.end
     && sameSpans(d.seen, d.base.seen) && JSON.stringify(d.ref ?? null) === JSON.stringify(d.base.ref ?? null)
 
   /** `≠app` 的悬停:没改过的已有记录照状态接口给的核对事实;写的当下(草稿改过、新的一份、接口还没给)按眼前这一版算。 */
   function tagOf(draft: CutDraft | null, stored: AnnCut | null): string | null {
     const rec = draft ?? stored
     if (!rec || isBlank(rec)) return null
-    const id = draft ? (clean(draft) ? draft.id : null) : stored!.id
+    const id = draft ? (unchangedFromBase(draft) ? draft.id : null) : stored!.id
     const check = id ? cutChecks.value[id] : undefined
     if (check) return tagTitle(check.ends)
     const shapes = panelShapes.value
@@ -454,7 +454,6 @@ export const useFeedbackStore = defineStore('feedback', () => {
         groups: groups.length,
         group: groups.findIndex(g => sameSpans(g.seen, b.seen)),
         tag: tagOf(draft, stored),
-        pivot: c ? [c.pivot[0], c.pivot[1]] : null,
       }
     }))
   })
@@ -472,15 +471,15 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return nb
   }
 
-  /** 改第 i 行第 j 块对着的切法(change 给出动过的头的新值):拨不动的什么都不做。 */
-  function editHead(i: number, j: number, change: (m: HeadMoves | null, c: HeadCtx) => HeadMoves): void {
+  /** 改第 i 行第 j 块对着的切法(change 给出动过的头的新值):拨不动的什么都不做。refresh 为真(拨、认可)时,
+   *  块是以前那一版取的就先换成当前版里和它相交的那一组(spec 第 5 节:版本在加进来、拨或认可时刷新)。 */
+  function editHead(i: number, j: number, change: (m: HeadMoves | null, c: HeadCtx) => HeadMoves, refresh = true): void {
     let p = panel.value
     let b = p?.lines[i]?.nodes[j]
     if (!p || !b || !b.seen.length || !canAttach.value) return
-    // 块是以前那一版取的:先换成当前版里和它相交的那一组(版本在拨或认可时刷新)
-    if (b.ver !== panelVer.value) {
+    if (refresh && b.ver !== panelVer.value) {
       const h = hullOf(b.seen)!
-      const k = groupsOf(p, b.node).findIndex(g => { const x = hullOf(g.seen)!; return x[0] <= h[1] && h[0] <= x[1] })
+      const k = groupsOf(p, b.node).findIndex(g => overlaps(hullOf(g.seen)!, h))
       const nb = k >= 0 ? blockAt(p, b, k) : null
       if (nb) { p = { ...p, lines: withBlock(p, i, j, nb) }; b = nb }
     }
@@ -501,7 +500,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   /** 认可第 i 行第 j 块的一头(空格)。 */
   function agreeHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => agree(m, c, which)) }
   /** 第 i 行第 j 块的一头回到没动(Backspace)。 */
-  function resetHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => reset(m, c, which)) }
+  function resetHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => reset(m, c, which), false) }
   /** `×n`:第 i 行第 j 块换绑这一处这个 node 的下一组事件(块里的四样按那一组重取)。 */
   function cycleGroup(i: number, j: number): void {
     const p = panel.value
