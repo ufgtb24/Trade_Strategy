@@ -1461,7 +1461,7 @@ def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mappin
 # ───────────────── 摘要:一行一行的原话、行首、切法记录(原子反馈 spec 第 12 节「摘要（每轮读齐输入）多出的」) ─────────────────
 # 只在标注里有带 lines 的记录或切法记录时才出;旧标注上摘要和以前逐项相同。
 
-_SEEN_FROM = {"hit": "hit", "candidate": "没成买点的候选", "old": "写反馈那一版存下的段（`old`）"}
+_SEEN_FROM = {"hit": "这一处的 hit", "candidate": "没成买点的候选", "old": "写反馈那一版存下的段（`old`）"}
 _CUT_FORM = {"cut": "切法", "deny": "否认", "add": "补认"}
 _CHECK_SHAPE = {"ref": "按存下的基准 event 起止认出同一次形状", "overlap": "按这个 node 的事件和你那段共用 K 线认出同一次形状",
                 None: "认不出同一次形状"}
@@ -1593,8 +1593,8 @@ def _against_text(said: Mapping, what: str, span: tuple, bars: heads.Bars) -> st
     r = heads.against(said, span, bars)
     if said["start"] == said["end"]:
         pos = "在段里" if r["inside"] else f"在段前 {r['before']} 根" if r["before"] else f"在段后 {r['after']} 根"
-        return f"对{what} {_span(*span)}：{pos}"
-    return (f"对{what} {_span(*span)}：起点差 {r['start_diff']} 根、终点差 {r['end_diff']} 根（原话减行首，原话晚为正），"
+        return f"对 {what} {_span(*span)}：{pos}"
+    return (f"对 {what} {_span(*span)}：起点差 {r['start_diff']} 根、终点差 {r['end_diff']} 根（原话减行首，原话晚为正），"
             f"盖住行首这一段 {r['covers']}/{r['total']} 根")
 
 
@@ -1603,7 +1603,7 @@ def _line_dates(rec: Mapping, line: Mapping, blocks: list, bars: heads.Bars) -> 
     said = heads.text_dates(heads.line_text(line), _record_near(rec))
     if not said:
         return []
-    heads_ = [(f" `{b['node']}`" + ("你的段" if cut is not None and not cut.get("deny") else "见到的段"), sp)
+    heads_ = [(f"`{b['node']}` " + ("你的段" if cut is not None and not cut.get("deny") else "见到的段"), sp)
               for b, cut in blocks for sp in [_block_span(b, cut)] if sp is not None]
     if line.get("stretch"):
         st = line["stretch"]
@@ -1711,9 +1711,9 @@ def _digest_lines(ctx_link, samples: Mapping, feedback: Mapping, buys: Mapping, 
     return lines
 
 
-def _hanging_lines(cut: Mapping, recs: list) -> list[str]:
-    """挂着这份切法记录的行:「<记录编号> 第 k 行」(行首里这个 node 的块对得上它的)。"""
-    return [f"{rec['id']} 第 {k} 行" for _, rec in recs if rec["symbol"] == cut["symbol"]
+def _hanging_lines(cut: Mapping, symbol: str, recs: list) -> list[str]:
+    """挂着这份切法记录(在股票 symbol 上)的行:「<记录编号> 第 k 行」(行首里这个 node 的块对得上它的)。"""
+    return [f"{rec['id']} 第 {k} 行" for _, rec in recs if rec["symbol"] == symbol
             and ("app_id" not in rec or rec["app_id"] == cut["app_id"])
             for k, line in enumerate(rec["lines"], 1) if any(heads.block_hits_cut(b, cut) for b in line.get("nodes") or ())]
 
@@ -1741,7 +1741,7 @@ def _digest_cuts(cuts: Mapping, samples: Mapping, feedback: Mapping, buys: Mappi
             if c.get("note"):
                 wrote.append(f"你写的一句「{c['note']}」")
             lines.append("  - 写下时：" + "；".join(wrote))
-            hang = _hanging_lines(c, recs)
+            hang = _hanging_lines(c, sym, recs)
             lines.append("  - 挂着它的：" + ("、".join(hang) if hang else
                                             "不挂反馈、不挂样本（记录里不存它从哪起：从副图 band 上起的，或挂它的反馈已删）"))
             lines.append("  - 改之前那一版：" + _check_text(c, b, has_app))

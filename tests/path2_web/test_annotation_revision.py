@@ -1053,6 +1053,118 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert _digest(env, name="r2.json") == digest
 
 
+def _new_shape_round(env):
+    """带新写法的一轮(原子反馈 spec 第 12 节「摘要多出的」):
+    - GOV 一个 hit(基准 event D[10]),买 D[20]、D[22];绑 step D[10]～D[14]、plat D[15]～D[25]、bo D[10];另有一次
+      step D[40]～D[42] 不在 hit 里;
+    - f-pc-1(GOV D[18]～D[22]):第 1 行【持续阴跌】，坐实派发,挂 step、现象时段 D[16]～D[24];第 2 行写着
+      「D[10]→D[16] 阶跃上涨耗时较久」,挂 step,共享标识 i-pc-9;f-pc-2(BBB)共享这一行;
+    - 切法记录:c-pc-3 GOV step 终点拨到 D[16];c-pc-4 GOV plat 起点拨到 D[17](同一次形状,和 step 相接);
+      c-pc-5 CCC step 否认(不挂反馈、不挂样本,CCC 没有样本也没有反馈);
+    - 正样本 s-pc-6 GOV D[20](落进现象时段和 plat 你的段);正样本 s-pc-7 GOV D[5] 的 note 写了原子【持续阴跌】;
+    - 账本有一行 step.cut。"""
+    step = ("step", [(D[10], D[14])], {"ref": [D[10], D[10]], "seen_from": "hit"})
+    shared = f"{D[10]}→{D[16]} 阶跃上涨耗时较久"
+    s7 = {"kind": "sample", "id": "s-pc-7", "base": None,
+          "value": {"id": "s-pc-7", "symbol": "GOV", "date": D[5], "pattern": "p", "judgment": "pos", "members": [],
+                    "note": "持续阴跌", "lines": [_line({"atom": "持续阴跌"})]}}
+    _save(env,
+          _lines_fb("f-pc-1", "GOV", D[18], D[22], [_line({"atom": "持续阴跌"}, "，坐实派发", nodes=[step],
+                                                          stretch={"start": D[16], "end": D[24]}),
+                                                    _line(shared, nodes=[step], issue="i-pc-9")],
+                    reference=_ref(D[10])),
+          _lines_fb("f-pc-2", "BBB", D[31], D[31], [_line(shared, issue="i-pc-9")], target="point"),
+          _cut("c-pc-3", "GOV", [(D[10], D[14])], end=D[16], ref=[D[10], D[10]]),
+          _cut("c-pc-4", "GOV", [(D[15], D[25])], node="plat", start=D[17], ref=[D[10], D[10]]),
+          _cut("c-pc-5", "CCC", [(D[50], D[53])], deny=True),
+          _sample("s-pc-6", "GOV", D[20]), s7)
+    env.write_mapping(session={"conditions": [{"where": "step.cut", "from": ["f-pc-1"],
+                                               "state": "from_choice 2026-11-19 切法题：用户定为改切法；涉及 GOV"}]})
+    env.app.buys = {
+        "GOV": _with_nodes(_buys({D[10]: [D[20], D[22]]}),
+                           [{"step": [[D[10], D[14]]], "plat": [[D[15], D[25]]], "bo": [[D[10], D[10]]]}],
+                           {"step": [[D[40], D[42]]]}),
+        "BBB": _with_nodes(_buys({D[30]: [D[31]]}), [{"step": [[D[30], D[30]]], "bo": [[D[30], D[30]]]}]),
+        "CCC": _with_nodes(_buys({}), [], {"step": [[D[50], D[55]]]})}
+    _start(env)
+    return _digest(env)
+
+
+def test_round_digest_lists_line_heads_cuts_atom_groups_and_candidates(env):
+    """摘要多出的各节(spec 第 12 节「摘要（每轮读齐输入）多出的」;都用 round 文件里改之前那一版的事件,不重跑 app):
+    逐行的行首(原子与原子之外的字、挂的 node 对着的切法记录、现象时段、共享标识)、原话日期与行首的逐头对照、
+    现象时段逐买点日的落点(截到当天、按你的切法再算一遍)、切法记录一节(含不挂反馈也不挂样本的,写下时的段、
+    挂着它的行、改之前那一版的状态、账本里这个 node 的切法行)、每次形状的切法汇总与两两之间的关系、按原子分组、
+    正样本冲突候选。"""
+    digest = _new_shape_round(env)
+    lines_sec = _section(digest, "逐行的行首")
+    assert "### f-pc-1（[GOV" in lines_sec and "### s-pc-7（[GOV" in lines_sec and "### f-pc-2（[BBB" in lines_sec
+    assert "- 第 1 行：「持续阴跌，坐实派发」" in lines_sec
+    assert "  - 原子：1「持续阴跌」；原子之外的字：「，坐实派发」" in lines_sec
+    assert (f"`step` 见到的段 {D[10]}～{D[14]}（来自这一处的 hit，属于基准 event 起止 {D[10]}，取于 app 版本 0123456789abcdef）"
+            f" → 切法记录 c-pc-3：你的段 {D[10]}～{D[16]}：起点没动；终点拨到 {D[16]}（见到的段这一头：{D[14]}）") in lines_sec
+    assert f"  - 现象时段：{D[16]}～{D[24]}" in lines_sec and "  - 共享标识 `i-pc-9`" in lines_sec
+    assert (f"「{D[10]}→{D[16]}」= {D[10]}～{D[16]}：对 `step` 你的段 {D[10]}～{D[16]}：起点差 0 根、终点差 0 根"
+            "（原话减行首，原话晚为正），盖住行首这一段 7/7 根") in lines_sec
+    assert (f"    - 买点日 {D[20]}：截到当天 {D[16]}～{D[20]}，之后 4 根当天看不到；落在 `plat` 5 根（{D[16]}～{D[20]}）；"
+            "这一次各段之外 0 根") in lines_sec
+    assert (f"      - 按你的切法：截到当天 {D[16]}～{D[20]}，之后 4 根当天看不到；落在 `step` 1 根（{D[16]}） + "
+            f"`plat` 4 根（{D[17]}～{D[20]}）；这一次各段之外 0 根") in lines_sec
+    assert f"    - 买点日 {D[22]}：截到当天 {D[16]}～{D[22]}，之后 2 根当天看不到" in lines_sec
+
+    cuts_sec = _section(digest, "切法记录")
+    assert cuts_sec.index("### CCC") < cuts_sec.index("### GOV")
+    assert "  - 挂着它的：f-pc-1 第 1 行、f-pc-1 第 2 行" in cuts_sec
+    assert ("- `step` c-pc-5：否认（这里根本不该有）：见到的段 " + f"{D[50]}～{D[53]}") in cuts_sec
+    assert "  - 挂着它的：不挂反馈、不挂样本（记录里不存它从哪起：从副图 band 上起的，或挂它的反馈已删）" in cuts_sec
+    assert (f"  - 改之前那一版：`off`；按存下的基准 event 起止认出同一次形状（1 个 hit）；终点：你 {D[16]}，app {D[14]}"
+            "（差 -2 根，1 个 hit）；和你那段共用 K 线的事件组 1 组") in cuts_sec
+    assert (f"  - 改之前那一版：`merged`；认不出同一次形状（0 个 hit）；这一版和否认那段共用 K 线的事件：{D[50]}～{D[55]}，"
+            "有越出那段的") in cuts_sec
+    assert "  - 账本里 `step.cut` 的切法行：「from_choice 2026-11-19 切法题：用户定…」（全文见「账本」一节）" in cuts_sec
+    assert "  - 账本里 `plat.cut` 的切法行：没有" in cuts_sec
+    assert (f"- GOV 基准 event 起止 {D[10]} 那次形状：c-pc-4 `plat` 切法 {D[17]}～{D[25]}、c-pc-3 `step` 切法 {D[10]}～{D[16]}"
+            in cuts_sec)
+    assert "  - `step` 与 `plat`：相接（后一段起点是前一段终点的下一根）；起点差 7 根、终点差 9 根" in cuts_sec
+
+    groups = _section(digest, "按原子分组")
+    assert "### `atom:持续阴跌`（1 处，还在买 1 处）" in groups and "- 样本里也写了它：s-pc-7 第 1 行" in groups
+    assert f"f-pc-1 第 1 行第 1 个原子：「持续阴跌，坐实派发」；行首：`step`（你的段 {D[10]}～{D[16]}）、现象时段 {D[16]}～{D[24]}" in groups
+    assert "### `i-pc-9`（2 处，还在买 2 处）" in groups and "f-pc-2 第 1 行：" in groups
+
+    pos = _section(digest, "正样本冲突候选")
+    assert f"s-pc-6 落进 c-pc-4 `plat` 你的段 {D[17]}～{D[25]}" in pos
+    assert f"s-pc-6 落进 f-pc-1 第 1 行的现象时段 {D[16]}～{D[24]}" in pos
+    assert "s-pc-7" not in pos
+
+
+def test_round_digest_without_new_shapes_has_no_new_sections(env):
+    """旧标注(没有 lines、没有切法记录):摘要里不出新的几节,其余各节照旧(新内容只在有新写法时出现)。账本里有
+    node.cut 的切法行也不出切法记录一节。"""
+    _save(env, _sample("s-pc-1", "AAA", D[10]), _fb("f-pc-2", "AAA", D[12]))
+    env.write_mapping(session={"conditions": [{"where": "step.cut", "from": ["f-pc-2"], "state": "unmeasured"}]})
+    env.app.buys = {"AAA": _buys({D[9]: [D[12]]})}
+    _start(env)
+    heads_ = [l for l in _digest(env).splitlines() if l.startswith("## ")]
+    assert heads_ == ["## 定义", "## 被点名的特征", "## mapping", "## 账本", "## 提到特征名、没引它任何一条的条件",
+                      "## 上一轮以来的变化", "## 遗留题", "## 升级", "## issue", "## 样本", "## 没比的"]
+
+
+def test_round_digest_cut_check_degrades_without_node_events(env):
+    """round 文件里这只股票没存各 node 的事件(这项改动之前定的):切法记录照列,改之前那一版写「核不了」,不报错。"""
+    _save(env, _cut("c-pc-1", "AAA", [(D[10], D[12])], end=D[13]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[10]: [D[14]]})}
+    _start(env)
+    rnd = json.loads(env.round().read_text(encoding="utf-8"))
+    for key in ("node_spans", "node_names"):         # 当成旧 round 文件:去掉各 node 的事件
+        rnd["buys"]["AAA"].pop(key, None)
+    for h in rnd["buys"]["AAA"]["hits"]:
+        h.pop("nodes", None)
+    env.round().write_text(json.dumps(rnd), encoding="utf-8")
+    assert "  - 改之前那一版：核不了：round 文件里这只股票没存各 node 的事件" in _section(_digest(env), "切法记录")
+
+
 def test_round_digest_reports_feature_definition_changes(env, capsys):
     """上一轮以来的变化:特征定义改了,写出特征名、改前改后全文、改了哪一段第几条(单条原地改字);
     这个特征没有框用到、不在「定义」一节里,也照样报。"""
@@ -1077,6 +1189,40 @@ def test_round_digest_reports_feature_definition_changes(env, capsys):
     assert ("  - 改前：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回大半\n"
             "  - 改后：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回一半以上\n") in sec
     assert "  - `item_reworded` 有一种就算 1：「几天之内跌回大半」 → 「几天之内跌回一半以上」" in sec
+
+
+def test_round_digest_reports_line_head_and_cut_changes(env, capsys):
+    """上一轮以来的变化里的行首、原话与原子、切法记录(changes.py 的新几项)逐项写出:行号、改前改后;切法记录写
+    改前改后与认可没有,转成时段的删掉那份指回那一行。"""
+    step, plat = ("step", [(D[10], D[14])]), ("plat", [(D[15], D[25])])
+    _save(env, _lines_fb("f-pc-1", "GOV", D[18], D[22], [_line("持续阴跌，坐实派发", nodes=[step]),
+                                                        _line("耗时较久", nodes=[plat])], reference=_ref(D[10])),
+          _cut("c-pc-2", "GOV", [(D[10], D[14])], end=D[16]), _cut("c-pc-3", "GOV", [(D[15], D[25])], node="plat",
+                                                                   start=D[17]))
+    env.write_mapping()
+    env.app.buys = {"GOV": _buys({D[10]: [D[20]]})}
+    _start(env, name="r1.json")
+    env.write_mapping(session=_printed_session(capsys.readouterr().out))
+    cur = {f["id"]: f for c in store.read_annotations(env.cfg)["state"]["charts"] for f in c.get("feedback", ())}["f-pc-1"]
+    lines = [_line({"atom": "持续阴跌"}, "，坐实派发", nodes=[step]),
+             _line("耗时较久", nodes=[plat], stretch={"start": D[17], "end": D[25]})]
+    fb = _lines_fb("f-pc-1", "GOV", D[18], D[22], lines, reference=_ref(D[10]))
+    fb["base"] = _rev(env, "feedback", "f-pc-1")
+    assert cur["note"] == fb["value"]["note"]
+    c2 = _cut("c-pc-2", "GOV", [(D[10], D[14])], end=D[14])          # 终点改成认可
+    c2["base"] = _rev(env, "annotated_cut", "c-pc-2")
+    _save(env, fb, c2, {"kind": "annotated_cut", "id": "c-pc-3", "base": _rev(env, "annotated_cut", "c-pc-3"),
+                        "value": None})
+    _finish(env, "r1.json")
+    _start(env, name="r2.json")
+    sec = _section(_digest(env, name="r2.json"), "上一轮以来的变化")
+    assert "- feedback `f-pc-1`（GOV " in sec and "：逐行的改动见下" in sec
+    assert "  - 第 1 行 `atom_added`：「持续阴跌」" in sec
+    assert f"  - 第 2 行 `to_stretch`（`plat`）：切法记录 c-pc-3 的段转成了这一行的现象时段 {D[17]}～{D[25]}" in sec
+    assert "- annotated_cut `c-pc-2`（GOV `step`）：`end`" in sec
+    assert f"  - `end`：{D[16]} → {D[14]}（认可：等于见到的段这一头）" in sec
+    assert "- annotated_cut `c-pc-3`（GOV `plat`）：`removed`" in sec
+    assert "  - 切法，`plat`（转成了 f-pc-1/2 的现象时段）" in sec
 
 
 def test_round_digest_puts_samples_against_the_app_first(env):
