@@ -1,7 +1,8 @@
 # 会话读齐新写法：摘要、变化、round 文件
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-22 parallel-tickets ticket-19 @ worktree impl/19-round-summary-new-shapes
 Blocked by: 08, 13
 
 ## Purpose

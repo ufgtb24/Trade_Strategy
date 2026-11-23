@@ -14,6 +14,9 @@ mapping 原样、报告、处理清单都在测试里现造。不读真实标注
 - 摘要多「遗留题」「升级」两节;
 - 出局清单:三种撑法各一个通过、一个不通过;撑不住的进了第二段就算通过;
 - 清单漏项:每类编号各一个通过、一个不通过;该在第二段的不在第二段、第二段既没答也没延,都不通过;
+- 旧反馈按句核(票 05):多行 note 只覆盖了几行不过、指出缺哪一行,各行都有去处(可分在几条、几段)过,单行 note 由
+  反馈编号本身覆盖;line: 指向不存在的反馈或行不过;同一个 issue 共用的一段 note 每行一个去处就够;新写法不归这里;
+  走完照样逐行核;摘要给多行 note 标行号,反馈和样本上记的读法所指的那一行改了字时点出「读法过时」;
 - 自查:测试、注册与 mapping、看图、特征对应,各一个通过、一个不通过;
 - 走完:每一项各一个通过、一个不通过;全过时报告存下、草稿删掉,报告已存在就拒绝;
 - 命令行:不通过以 1 退出、逐条打印;读不出打印一句话;末行固定「规则:重读……」。
@@ -612,6 +615,124 @@ def test_plan_unreadable_session_at_freeze(one):
     assert any("定格前存下的 mapping 原样" in p and "会话段读不出" in p for p in out.problems)
 
 
+# ───────────── 旧反馈按句核(票 05:多行 note 每一行都要有去处) ─────────────
+
+JZ_NOTE = ("1. old_plat 是一个持续下降的趋势，没有经历底部平稳，机构吸筹不足。\n"
+           "2. 2023-01-05→2023-01-13 阶跃上涨耗时较久，且经历持续放量，疑似机构盈利过程本身。\n"
+           "3. 2023-01-13 后持续阴跌")
+
+
+@pytest.fixture
+def jz(env):
+    """一轮:三行 note 的旧反馈 f-pc-1(JZ 那种),单行 note 的 f-pc-2,都在买;app 买到了的正样本 s-pc-3(一致,不用
+    去处;note 一行)。"""
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], note=JZ_NOTE), _fb("f-pc-2", "AAA", D[30], note="阶跃后回撤太多"),
+          {**_sample("s-pc-3", "AAA", D[30]), "value": {**_sample("s-pc-3", "AAA", D[30])["value"], "note": "放量"}})
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]]})}
+    return SimpleNamespace(R=_round(env, "2026-11-22-1.json"), env=env)
+
+
+def test_plan_three_line_note_missing_one_line(jz):
+    """第 13 节「会话读原话」第 1 行里脚本判得了的那一半:一句完全没有去处时拦——三行只覆盖了两行不过,指出缺的是
+    第 1 行、写出那一行的字。挂了 line: 却只写「会被第 2 条挡掉」的那一半脚本查不出,归 skill 的四条要求。"""
+    out = _check_plan(jz, _plan(sec1="1. 阶跃耗时、阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 line:f-pc-1/2 line:f-pc-1/3 -->"))
+    assert len(out.problems) == 1, out.problems
+    p = out.problems[0]
+    assert "反馈 f-pc-1" in p and "note 第 1 行「1. old_plat 是一个" in p and "@covers 写了 line:f-pc-1/1" in p
+
+
+def test_plan_three_line_note_all_lines_placed(jz):
+    """第 13 节「会话读原话」第 2 行的覆盖那一半:三行各有去处(可以落在不同的条、不同的段)就过;单行 note 的
+    f-pc-2 只由反馈编号覆盖,照旧过。"""
+    out = _check_plan(jz, _plan(
+        sec1="1. 阶跃耗时\n<!-- @covers 1: f-pc-1 line:f-pc-1/2 -->",
+        sec3=("2. 旧平台斜率量过分不开，不改；「机构吸筹不足」是理由，不译成条件\n<!-- @covers 2: line:f-pc-1/1 -->\n"
+              "3. 阴跌当天看不出\n<!-- @covers 3: f-pc-2 line:f-pc-1/3 -->")))
+    assert out.ok, out.problems
+    assert any("多行 note 的 3 行" in x for x in out.info)
+
+
+def test_plan_line_is_on_top_of_the_feedback_itself(jz):
+    """按句核是加上去的:各行都有去处,反馈编号本身照样要被覆盖。"""
+    out = _check_plan(jz, _plan(sec1="1. 三句\n<!-- @covers 1: f-pc-2 line:f-pc-1/1 line:f-pc-1/2 line:f-pc-1/3 -->"))
+    assert len(out.problems) == 1 and "@covers 写了 f-pc-1" in out.problems[0]
+
+
+@pytest.mark.parametrize("token, words", [
+    ("line:f-pc-1/4", "f-pc-1 的 note 没有第 4 行(有字的行是第 1、2、3 行;按换行数,只有一行的是 1)"),
+    ("line:f-pc-9/1", "这一轮标注里这个 pattern 没有 f-pc-9(用户挑的反馈或样本)"),
+    ("line:s-pc-3/2", "s-pc-3 的 note 没有第 2 行(有字的行是第 1 行;按换行数,只有一行的是 1)"),
+])
+def test_plan_line_token_must_point_at_a_real_line(jz, token, words):
+    out = _check_plan(jz, _plan(sec1=f"1. 全部\n<!-- @covers 1: f-pc-1 f-pc-2 line:f-pc-1/1 line:f-pc-1/2 "
+                                     f"line:f-pc-1/3 {token} -->"))
+    assert out.problems == [f"清单第 1 条的 {token} 对不上:{words}"]
+
+
+def test_plan_shared_note_lines_need_one_place(env):
+    """同一个 issue 共用一段两行 note 的两处:每一行有一个去处就够,写哪一处的编号都算;空白行不要求去处。"""
+    note = "阶跃后回撤太多\n   \n才经历漫长阴跌"
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], note=note, issue="i-pc-1"),
+          _fb("f-pc-2", "AAA", D[30], note=note, issue="i-pc-1"))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]]})}
+    R = _round(env, "2026-11-22-1.json")
+    _write_plan(R, _plan(sec1="1. 回撤\n<!-- @covers 1: f-pc-1 f-pc-2 line:f-pc-2/1 -->"))
+    out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 1, out.problems
+    assert "note 第 3 行「才经历漫长阴跌」" in out.problems[0] and "还有 f-pc-2" in out.problems[0]
+    _write_plan(R, _plan(sec1="1. 回撤\n<!-- @covers 1: f-pc-1 f-pc-2 line:f-pc-2/1 line:f-pc-1/3 -->"))
+    assert rc.check_plan("p", R, cfg=env.cfg, registry=env.registry).ok
+
+
+def test_digest_numbers_old_note_lines_and_flags_stale_readings(env):
+    """摘要:旧反馈的多行 note 逐行标出行号(单行照旧引原文);账本里记的读法,所指的那一行记下之后改了字的点出「读法过时」,
+    字没改的不点。"""
+    good = plan_marks.line_mark("3. 2023-01-13 后持续阴跌")
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], note=JZ_NOTE), _fb("f-pc-2", "AAA", D[30], note="阶跃后回撤太多"))
+    env.write_mapping(session={"conditions": [
+        {"where": "none", "from": ["f-pc-1"],
+         "state": f"noted 2026-11-20 读法（会话读出）：f-pc-1/3 #{good} 读作：照派发第 2 种读"
+                  "；2026-11-20 读法（会话读出）：f-pc-1/1 #abcdef 读作：「机构吸筹不足」是理由，不译成条件"}]})
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]]})}
+    _round(env, "2026-11-22-1.json")
+    sec = _section(_digest(env, name="p/2026-11-22-1.json"), "issue")
+    assert "- note（3 行，每一行在处理清单里都要有去处，写 `line:f-pc-1/<行号>`）：" in sec
+    assert "  - 第 2 行 > 2. 2023-01-05→2023-01-13 阶跃上涨耗时较久" in sec
+    assert "- note：\n  > 阶跃后回撤太多" in sec
+    stale = sec.split("读法过时")[1]
+    assert "2026-11-20 记的 f-pc-1 第 1 行读法：这一行现在是「1. old_plat" in stale and "第 3 行读法" not in stale
+
+
+def test_digest_flags_stale_readings_on_samples(env):
+    """样本 note 上记的读法同样比对指纹:那一行改过字的,摘要「样本」一节在那张样本下点出「读法过时」;没改的不点。"""
+    smp = _sample("s-pc-3", "AAA", D[30])
+    smp["value"]["note"] = "放量突破\n站稳三天"
+    good = plan_marks.line_mark("放量突破")
+    _save(env, _pat(), smp)
+    env.write_mapping(session={"conditions": [
+        {"where": "none", "from": ["s-pc-3"],
+         "state": f"noted 2026-11-20 读法（会话读出）：s-pc-3/1 #{good} 读作：放量按量比读"
+                  "；2026-11-20 读法（会话读出）：s-pc-3/2 #abcdef 读作：「站稳」按收盘读"}]})
+    env.app.buys = {"AAA": _buys({D[29]: [D[30]]})}
+    _round(env, "2026-11-22-1.json")
+    sec = _section(_digest(env, name="p/2026-11-22-1.json"), "样本")
+    assert "  - 读法过时" in sec and "s-pc-3 第 2 行读法：这一行现在是「站稳三天」" in sec and "第 1 行读法" not in sec
+
+
+def test_plan_new_shape_lines_are_not_checked_here(env):
+    """一行一行写的新写法(带 lines)这里不按 note 的行核。"""
+    fb = _fb("f-pc-1", "AAA", D[20], note="阶跃后回撤太多\n才经历漫长阴跌")
+    fb["value"]["lines"] = [{"body": ["阶跃后回撤太多"]}, {"body": ["才经历漫长阴跌"]}]
+    _save(env, _pat(), fb)
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+    R = _round(env, "2026-11-22-1.json")
+    _write_plan(R, _plan(sec1="1. 回撤\n<!-- @covers 1: f-pc-1 -->"))
+    assert rc.check_plan("p", R, cfg=env.cfg, registry=env.registry).ok
+
+
 # ───────────────────────── 自查 ─────────────────────────
 
 def _passing(*_):
@@ -790,6 +911,25 @@ def test_finish_includes_plan_check(env):
                                 "## 下一轮要问你的\n\n没有。\n", encoding="utf-8")
     out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
     assert not out.ok and out.saved is None and any("legacy:1" in p for p in out.problems)
+
+
+def test_finish_needs_every_line_of_an_old_note(env):
+    """走完照样逐行核旧反馈的多行 note:缺一行不过、什么都不存;补齐那一行通过,报告存下。"""
+    _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], note=JZ_NOTE))
+    env.write_mapping()
+    env.app.buys = BUYING
+    R = _round(env, "2026-11-22-1.json")
+    env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"],
+                               "tags": {"f-pc-1": "unhandled"}})
+    rc.draft_path(R).write_text(NEW + "\n## 这一版按清单做了什么\n\n1. 照旧。\n\n## 这一版的 invalidation\n\n- 没有。\n\n"
+                                "## 下一轮要问你的\n\n没有。\n", encoding="utf-8")
+    _write_plan(R, _plan(sec3="1. 照旧\n<!-- @covers 1: f-pc-1 line:f-pc-1/1 line:f-pc-1/3 -->"))
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
+    assert not out.ok and out.saved is None and any("line:f-pc-1/2" in p for p in out.problems)
+    _write_plan(R, _plan(sec3="1. 照旧\n<!-- @covers 1: f-pc-1 line:f-pc-1/1 line:f-pc-1/2 line:f-pc-1/3 -->"))
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
+    assert out.ok, out.problems
+    assert out.saved == rc.report_path(R)
 
 
 def test_finish_first_version_after_no_app_round(env):
