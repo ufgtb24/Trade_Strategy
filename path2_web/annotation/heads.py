@@ -18,6 +18,9 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
 """
 from __future__ import annotations
 
+import bisect
+import datetime as dt
+import re
 from typing import Mapping, Optional
 
 from path2_web.annotation.store import cut_span
@@ -97,3 +100,264 @@ def block_cut(block: Mapping, cuts) -> Optional[Mapping]:
     """cuts(同一只股票、同一个 pattern 的切法记录)里和这一块对得上的那一份;没有为 None。同一 node 上用户那段相交的
     记录存储只收一份,两份都对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时取先出现的。"""
     return next((c for c in cuts if block_hits_cut(block, c)), None)
+
+
+# ───────────────────────── 交易日运算 ─────────────────────────
+class Bars:
+    """一只股票的交易日(round 文件里 AppBuys.dates,升序),按 K 线根数算距离与长短。日期不必是交易日:不是的按它
+    之后最近的那根算位置。"""
+
+    def __init__(self, dates):
+        self.dates = tuple(dates)
+
+    def __bool__(self) -> bool:
+        return bool(self.dates)
+
+    def count(self, a: str, b: str) -> int:
+        """[a, b] 里有几根 K 线(a 晚于 b 为 0)。"""
+        if a > b:
+            return 0
+        return bisect.bisect_right(self.dates, b) - bisect.bisect_left(self.dates, a)
+
+    def delta(self, a: str, b: str) -> int:
+        """从 a 到 b 差几根:b 晚为正、早为负(两天都是交易日时就是下标差,同 cut_check 的差几根)。"""
+        return bisect.bisect_left(self.dates, b) - bisect.bisect_left(self.dates, a)
+
+    def days(self, a: str, b: str) -> list:
+        """[a, b] 里的交易日。"""
+        return list(self.dates[bisect.bisect_left(self.dates, a):bisect.bisect_right(self.dates, b)])
+
+
+def overlap(a, b) -> Optional[tuple]:
+    """两段日期的交集 (起, 止);不相交为 None。"""
+    s, e = max(a[0], b[0]), min(a[1], b[1])
+    return (s, e) if s <= e else None
+
+
+def relation(a, b, bars: Bars) -> dict:
+    """两段用户给的段(a 起点不晚于 b)之间只靠日期算得出的关系:{kind: overlap / adjoin / gap, bars: 重叠或空档几根,
+    start_diff: 起点差几根(b 减 a), end_diff: 终点差几根(b 减 a)}。adjoin 是 b 的起点正好是 a 终点的下一根。
+    哪两段该相接、哪两头是同一条边界不在这里判(由会话按拓扑判)。"""
+    both = overlap(a, b)
+    if both is not None:
+        kind, n = "overlap", bars.count(*both)
+    else:
+        n = bars.delta(a[1], b[0]) - 1
+        kind = "adjoin" if n == 0 else "gap"
+    return {"kind": kind, "bars": n, "start_diff": bars.delta(a[0], b[0]), "end_diff": bars.delta(a[1], b[1])}
+
+
+# ───────────────────────── 每次形状的切法汇总 ─────────────────────────
+def shape_groups(cuts: list, checks: Mapping) -> list[list]:
+    """一只股票上的切法记录按「同一次形状」分组(从第一份出现的先后排):两份的每版核对认出的同一次形状共用 hit
+    (checks 是 {切法记录编号: cut_check.check_cut 的结果},改之前那一版;没有的当认不出),或两份存下的这次形状的
+    基准 event 起止(ref)共用 K 线,就算同一次;都对不上的自成一组。只按日期与 hit 认,不认事件类型。"""
+    parent = list(range(len(cuts)))
+
+    def root(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    hits = [set((checks.get(c["id"]) or {}).get("hits") or ()) for c in cuts]
+    for i in range(len(cuts)):
+        for j in range(i + 1, len(cuts)):
+            ri, rj = cuts[i].get("ref"), cuts[j].get("ref")
+            if hits[i] & hits[j] or (ri and rj and _overlaps(ri, rj)):
+                parent[root(j)] = root(i)
+    groups: dict = {}
+    for i, c in enumerate(cuts):
+        groups.setdefault(root(i), []).append(c)
+    return list(groups.values())
+
+
+def shape_pairs(group: list, bars: Bars) -> list[dict]:
+    """同一次形状上几份切法记录两两之间的关系(relation):只比用户那段有日期、不是否认的,不同 node 的两份;
+    [{a, b, rel}],a 是起点较早的那份(起点相同时按出现先后)。"""
+    spans = [(c, cut_span(c)) for c in group if not c.get("deny") and cut_span(c) is not None]
+    out = []
+    for i in range(len(spans)):
+        for j in range(i + 1, len(spans)):
+            (c1, s1), (c2, s2) = spans[i], spans[j]
+            if c1["node"] == c2["node"]:
+                continue
+            if s2[0] < s1[0]:
+                (c1, s1), (c2, s2) = (c2, s2), (c1, s1)
+            out.append({"a": c1, "b": c2, "rel": relation(s1, s2, bars)})
+    return out
+
+
+# ───────────────────────── 现象时段逐买点日的落点 ─────────────────────────
+def stretch_span(stretch: Mapping, day: str) -> tuple:
+    """现象时段在某个买点日上的起止:终点「到当天」的取这一天。"""
+    return stretch["start"], (day if stretch.get("to_day") else stretch["end"])
+
+
+def _covered(spans, part, bars: Bars) -> set:
+    """part 里落在 spans 任一段里的交易日。"""
+    out: set = set()
+    for sp in spans:
+        both = overlap(sp, part)
+        if both is not None:
+            out.update(bars.days(*both))
+    return out
+
+
+def landing(span: tuple, day: str, hit, node_spans: Mapping, node_names, bars: Bars,
+            user: Optional[Mapping] = None) -> dict:
+    """一段现象时段在一个买点日 day、这一次形状(hit,AppBuys.hits 里的一个)上的落点(只做日期与根数运算):
+    - seen:截到当天的那部分 (起, 止),整段在这天之后为 None;after:这天之后的根数(当天看不到);
+    - nodes:[{node, bars, span}],截到当天的那部分落在这一次各 node 的段(这个 hit 绑的事件)里几根、落在哪几天
+      (按 node_names 的先后;一根也不落的不列);user 给了时({node: 用户那段}),那几个 node 换成用户的段算;
+    - outside:截到当天的那部分落在这一次各段之外几根;others:那几天这只股票上 app 认出的别的事件
+      [{node, span}](不在这个 hit 里的,node_spans 取)。"""
+    seen = overlap(span, (span[0], day))
+    after = bars.count(max(span[0], _next(bars, day)), span[1]) if span[1] > day else 0
+    out = {"seen": seen, "after": after, "nodes": [], "outside": 0, "others": []}
+    if seen is None:
+        return out
+    order = {n: k for k, n in enumerate(node_names)}
+    mine = {n: ([tuple(user[n])] if user and n in user else [tuple(sp) for sp in v]) for n, v in hit.nodes.items()}
+    covered: set = set()
+    for n in sorted(mine, key=lambda x: (order.get(x, len(order)), x)):
+        got = sorted(_covered(mine[n], seen, bars))
+        if got:
+            out["nodes"].append({"node": n, "bars": len(got), "span": (got[0], got[-1])})
+            covered |= set(got)
+    rest = [d for d in bars.days(*seen) if d not in covered]
+    out["outside"] = len(rest)
+    if rest:
+        bound = {(n, tuple(sp)) for n, v in hit.nodes.items() for sp in v}
+        out["others"] = [{"node": n, "span": tuple(sp)} for n in sorted(node_spans, key=lambda x: (order.get(x, len(order)), x))
+                         for sp in node_spans[n] if (n, tuple(sp)) not in bound
+                         and any(sp[0] <= d <= sp[1] for d in rest)]
+    return out
+
+
+def _next(bars: Bars, day: str) -> str:
+    """day 之后的第一根 K 线;没有了返回比任何日期都晚的串。"""
+    k = bisect.bisect_right(bars.dates, day)
+    return bars.dates[k] if k < len(bars.dates) else "9999-12-31"
+
+
+def hit_user_spans(hit, cuts) -> dict:
+    """这个 hit 上用户给过切法的 node 的段:{node: 用户那段}。一份切法记录(不是否认、有段)的 node 在这个 hit 里、
+    用户那段或它见到的段的外包络和这个 node 在这个 hit 里的事件共用 K 线,就算这一次的(同 block_hits_cut)。"""
+    out = {}
+    for c in cuts:
+        span = cut_span(c)
+        if c.get("deny") or span is None or c["node"] not in hit.nodes:
+            continue
+        if block_hits_cut({"node": c["node"], "seen": [list(sp) for sp in hit.nodes[c["node"]]]}, c):
+            out.setdefault(c["node"], span)
+    return out
+
+
+# ───────────────────────── 原话里的日期 ─────────────────────────
+_DATE_TOKEN = re.compile(r"(?<![\d-])(?:(\d{4})-(\d{2})-(\d{2})|(\d{2})-(\d{2}))(?![\d-])")
+_JOIN = re.compile(r"\s*(?:→|->|—>|到|至|~|～|—|–)\s*")
+
+
+def _mk(y: int, m: int, d: int) -> Optional[str]:
+    try:
+        return dt.date(y, m, d).isoformat()
+    except ValueError:
+        return None
+
+
+def _nearest_year(m: int, d: int, near: tuple) -> Optional[str]:
+    """只写了月-日的日期取哪一年:前后三年里离 near(这一处的范围)最近的那个(落在范围里为 0)。"""
+    y0 = int(near[0][:4])
+
+    def dist(s: str) -> int:
+        a = dt.date.fromisoformat(s)
+        lo, hi = dt.date.fromisoformat(near[0]), dt.date.fromisoformat(near[1])
+        return 0 if lo <= a <= hi else min(abs((a - lo).days), abs((a - hi).days))
+    cands = [s for s in (_mk(y, m, d) for y in (y0 - 1, y0, y0 + 1)) if s is not None]
+    return min(cands, key=dist) if cands else None
+
+
+def text_dates(text: str, near: tuple) -> list[dict]:
+    """原话里写的日期:[{raw, start, end, guessed}],一个日子 start == end,两个日子之间用 →、到、至、~ 一类连着的是
+    一段。写法认两种:YYYY-MM-DD,和只写月-日的 MM-DD(两位数;年份取离这一处的范围 near 最近的那一年,一段的终点
+    早于起点时取下一年,guessed 为 True)。别的写法(如「7月25日」「3-5 天」)不认。"""
+    toks = []
+    for mt in _DATE_TOKEN.finditer(text or ""):
+        if mt.group(1):
+            day, guessed = _mk(int(mt.group(1)), int(mt.group(2)), int(mt.group(3))), False
+        else:
+            day, guessed = _nearest_year(int(mt.group(4)), int(mt.group(5)), near), True
+        if day is not None:
+            toks.append((mt.start(), mt.end(), day, guessed, mt))
+    out, k = [], 0
+    while k < len(toks):
+        s, e, day, guessed, mt = toks[k]
+        if k + 1 < len(toks) and _JOIN.fullmatch(text[e:toks[k + 1][0]]):
+            s2, e2, day2, g2, mt2 = toks[k + 1]
+            if g2 and not mt2.group(1):
+                day2 = _mk(int(day[:4]), int(mt2.group(4)), int(mt2.group(5))) or day2
+                if day2 < day:
+                    day2 = _mk(int(day[:4]) + 1, int(mt2.group(4)), int(mt2.group(5))) or day2
+            out.append({"raw": text[s:e2], "start": day, "end": day2, "guessed": guessed or g2})
+            k += 2
+        else:
+            out.append({"raw": text[s:e], "start": day, "end": day, "guessed": guessed})
+            k += 1
+    return out
+
+
+def against(said: Mapping, span: tuple, bars: Bars) -> dict:
+    """原话里的一个日子或一段(said:text_dates 的一项)对行首里的一段(span)只靠日期算的对照:
+    一个日子:{inside: 在不在段里, before / after: 在段前、段后几根};一段:{start_diff, end_diff(原话减行首,
+    原话晚为正), covers: 盖住行首这一段几根, total: 行首这一段几根}。"""
+    if said["start"] == said["end"]:
+        d = said["start"]
+        return {"inside": span[0] <= d <= span[1], "before": max(0, bars.delta(d, span[0])),
+                "after": max(0, bars.delta(span[1], d))}
+    both = overlap((said["start"], said["end"]), span)
+    return {"start_diff": bars.delta(span[0], said["start"]), "end_diff": bars.delta(span[1], said["end"]),
+            "covers": bars.count(*both) if both else 0, "total": bars.count(*span)}
+
+
+# ───────────────────────── 原子组 ─────────────────────────
+def group_places(picked: Mapping) -> list[tuple[str, list]]:
+    """用户自己挑的反馈(picked:{编号: 反馈})按组列出:[(组名, [(反馈编号, 行号或 None, 第几个原子或 None)])]。
+    - 带 lines 的(新写法):一行里每个原子的每次出现各进 `atom:<原子的字>` 那一组(一处有几个原子就同时在几组);
+      没有原子的一行,带共享标识的进以共享标识为名的一组(共享的一行),不带的自成一组,名字是 `<反馈编号>/<行号>`;
+    - 旧写法:带同一个 issue 值的是一组(名字是 issue 值),不带的各自一组(名字是反馈编号);行号、原子都为 None。
+    组按第一次出现的先后(反馈按编号);组内按反馈编号、行号、原子的先后。"""
+    groups: dict = {}
+    for fid in sorted(picked):
+        fb = picked[fid]
+        if not fb.get("lines"):
+            groups.setdefault(fb.get("issue") or fid, []).append((fid, None, None))
+            continue
+        for k, line in enumerate(fb["lines"], 1):
+            atoms = line_atoms(line)
+            for a, atom in enumerate(atoms, 1):
+                groups.setdefault(f"atom:{atom}", []).append((fid, k, a))
+            if not atoms:
+                groups.setdefault(line.get("issue") or f"{fid}/{k}", []).append((fid, k, None))
+    return list(groups.items())
+
+
+# ───────────────────────── 正样本冲突候选 ─────────────────────────
+def pos_conflicts(pos_samples: list, cuts: list, stretches: list) -> list[dict]:
+    """一只股票上用户自己的正样本日落进了他给的段的(只靠日期):[{sample, what, ref, span}]。
+    - 切法记录(cuts,这只股票这个 pattern 的):用户那段(store.cut_span;否认的取见到的段),what 是 cut / deny / add;
+    - 现象时段(stretches:[(反馈编号, 行号, 现象时段, 这一处的范围末日)];终点「到当天」的按这一处的范围末日算),
+      what 是 stretch。
+    pos_samples 是这只股票上这个 pattern 的正样本。算不算冲突(这几天能不能买)由会话按拓扑判,这里只列候选。"""
+    out = []
+    for s in sorted(pos_samples, key=lambda x: (x["date"], x["id"])):
+        for c in cuts:
+            span = cut_span(c)
+            if span is not None and span[0] <= s["date"] <= span[1]:
+                out.append({"sample": s, "what": "deny" if c.get("deny") else "add" if c.get("add") else "cut",
+                            "ref": c, "span": span})
+        for fid, k, st, end in stretches:
+            span = (st["start"], end if st.get("to_day") else st["end"])
+            if span[0] <= s["date"] <= span[1]:
+                out.append({"sample": s, "what": "stretch", "ref": (fid, k), "span": span})
+    return out
