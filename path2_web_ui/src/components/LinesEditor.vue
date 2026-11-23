@@ -11,7 +11,7 @@
               <span v-if="headOf(i, j)?.start" class="ln-dates">
                 <template v-for="which in endsOf(i, j)" :key="which">
                   <span v-if="which === 'end'" class="ln-arrow">→</span>
-                  <span class="ln-date" :class="headOf(i, j)![which]!.state" :tabindex="headOf(i, j)!.dialable ? 0 : -1"
+                  <span class="ln-date" :class="`is-${headOf(i, j)![which]!.state}`" :tabindex="headOf(i, j)!.dialable ? 0 : -1"
                         :data-testid="`${tid}-head-date`" :data-node="b.node" :data-end="headOf(i, j)!.point ? 'day' : which"
                         :data-state="headOf(i, j)![which]!.state" :data-day="headOf(i, j)![which]!.day ?? ''"
                         :title="dateTitle(headOf(i, j)!, which)"
@@ -239,7 +239,8 @@ defineExpose({ focusLine, growAll })
 .ln-date { padding: 0 1px; border-radius: 2px; outline: none; }
 .ln-date[tabindex="0"] { cursor: ns-resize; }
 .ln-date:focus { box-shadow: 0 0 0 1.5px var(--ink); }
-.ln-date.moved { font-weight: 700; }
+/* 状态类名带前缀:裸的 app 会撞上页面根的 .app 布局 */
+.ln-date.is-moved { font-weight: 700; }
 .ln-agree { margin-left: 3px; font-size: 0.85em; text-decoration: underline; }
 .ln-groups {
   padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; color: var(--ink);
