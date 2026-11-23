@@ -1,0 +1,136 @@
+"""摘要用的行首、原子、切法记录事实(path2_web/annotation/heads.py;原子反馈 spec 第 4 节、第 12 节「摘要多出的」)。
+
+钉住的要求(都只做日期、K 线根数和 node 名的运算,不认事件类型):
+- 范围:有切法记录的股票、有行首(挂 node 或现象时段)或切法记录的股票;只写字不挂行首的不算;别的 pattern 不算;
+- 行首挂的 node 对着哪份切法记录:同一 node、用户那段或它见到的段的外包络和这一块见到的段相交;别的 node、不相交、
+  这一块没有见到的段(none)都对不上;
+- 原子组:每个原子各进一组(一行两个原子就在两组);没有原子的共享行按共享标识成组、不共享的按「反馈编号/行号」;
+  旧反馈按 issue 值或反馈编号;
+- 原话里的日期:YYYY-MM-DD、MM-DD(年份按这一处推)、两个日子用 → / 到 / ～ 连成一段;「3-5 天」「1.」不认;
+- 两段的关系:重叠几根、相接、空档几根,起点终点各差几根;
+- 现象时段的落点:截到当天、之后几根当天看不到、落在各 node 几根、各段之外的几根和那几天别的事件;整段在当天之后;
+- 正样本冲突候选:正样本日落进切法记录的段或现象时段(到当天的按这一处的范围末日)。
+"""
+from __future__ import annotations
+
+import pandas as pd
+
+from path2_web.annotation import heads
+from path2_web.app_run import HitBuys
+
+D = pd.bdate_range("2025-07-01", "2025-09-30").strftime("%Y-%m-%d").tolist()
+BARS = heads.Bars(D)
+
+
+def _chart(symbol, samples=(), feedback=(), cuts=()):
+    c = {"symbol": symbol, "boxes": [], "samples": list(samples)}
+    if feedback:
+        c["feedback"] = list(feedback)
+    if cuts:
+        c["annotated_cuts"] = list(cuts)
+    return c
+
+
+def _cut(node="step", seen=((D[0], D[4]),), pattern="p", **extra):
+    return {"id": "c-pc-1", "pattern": pattern, "app_id": "a", "app_ver": "v", "node": node,
+            "seen": [list(x) for x in seen], **extra}
+
+
+def test_symbols_with_cuts_and_heads():
+    head = {"pattern": "p", "lines": [{"body": ["x"], "nodes": [{"node": "step", "seen": [], "ver": "v"}]}]}
+    stretch = {"pattern": "p", "lines": [{"body": [], "stretch": {"start": D[0], "end": D[1]}}]}
+    text_only = {"pattern": "p", "lines": [{"body": ["只写字"]}]}
+    state = {"charts": [_chart("AAA", feedback=[head]), _chart("BBB", samples=[stretch]), _chart("CCC", feedback=[text_only]),
+                        _chart("DDD", cuts=[_cut()]), _chart("EEE", cuts=[_cut(pattern="q")]),
+                        _chart("FFF", feedback=[{**head, "pattern": "q"}])]}
+    assert heads.cut_symbols(state, "p") == {"DDD"}
+    assert heads.head_symbols(state, "p") == {"AAA", "BBB", "DDD"}
+
+
+def test_block_matches_cut_by_node_and_overlap():
+    block = {"node": "step", "seen": [[D[0], D[4]]], "ver": "v"}
+    assert heads.block_hits_cut(block, _cut(end=D[6]))                                   # 见到的段相交
+    assert heads.block_hits_cut(block, _cut(seen=((D[5], D[8]),), start=D[3]))           # 用户那段相交
+    assert not heads.block_hits_cut(block, _cut(node="plat"))
+    assert not heads.block_hits_cut(block, _cut(seen=((D[5], D[8]),)))
+    assert not heads.block_hits_cut({**block, "seen": []}, _cut())
+    assert heads.block_cut(block, [_cut(node="plat"), {**_cut(), "id": "c-pc-2"}])["id"] == "c-pc-2"
+
+
+def test_group_places_by_atom_shared_line_and_old_issue():
+    picked = {
+        "f-pc-1": {"lines": [{"body": [{"atom": "持续阴跌"}, "、", {"atom": "回吐比例过大"}, "，坐实派发"]},
+                             {"body": ["没有原子"], "issue": "i-pc-9"}, {"body": ["也没有，不共享"]}]},
+        "f-pc-2": {"lines": [{"body": ["没有原子"], "issue": "i-pc-9"}, {"body": [{"atom": "持续阴跌"}]}]},
+        "f-pc-3": {"note": "旧的", "issue": "i-pc-1"}, "f-pc-4": {"note": "旧的", "issue": "i-pc-1"},
+        "f-pc-5": {"note": "旧的，一处"}}
+    assert heads.group_places(picked) == [
+        ("atom:持续阴跌", [("f-pc-1", 1, 1), ("f-pc-2", 2, 1)]),
+        ("atom:回吐比例过大", [("f-pc-1", 1, 2)]),
+        ("i-pc-9", [("f-pc-1", 2, None), ("f-pc-2", 1, None)]),
+        ("f-pc-1/3", [("f-pc-1", 3, None)]),
+        ("i-pc-1", [("f-pc-3", None, None), ("f-pc-4", None, None)]),
+        ("f-pc-5", [("f-pc-5", None, None)])]
+
+
+def test_text_dates_formats_and_years():
+    near = ("2025-07-25", "2025-08-12")
+    got = heads.text_dates("1. 阶跃终点不对\n2. 07-25 到 08-01 耗时较久，3-5 天；08-01 后阴跌；2023-01-05→2023-01-13；"
+                           "day 2024-02-23；12-30～01-03；13-45", near)
+    assert [(d["raw"], d["start"], d["end"], d["guessed"]) for d in got] == [
+        ("07-25 到 08-01", "2025-07-25", "2025-08-01", True), ("08-01", "2025-08-01", "2025-08-01", True),
+        ("2023-01-05→2023-01-13", "2023-01-05", "2023-01-13", False), ("2024-02-23", "2024-02-23", "2024-02-23", False),
+        ("12-30～01-03", "2025-12-30", "2026-01-03", True)]   # 离这一处最近的那一年;终点早于起点取下一年
+
+
+def test_against_single_day_and_range():
+    span = (D[5], D[9])
+    assert heads.against({"start": D[7], "end": D[7]}, span, BARS) == {"inside": True, "before": 0, "after": 0}
+    assert heads.against({"start": D[2], "end": D[2]}, span, BARS)["before"] == 3
+    assert heads.against({"start": D[12], "end": D[12]}, span, BARS)["after"] == 3
+    assert heads.against({"start": D[4], "end": D[7]}, span, BARS) == {"start_diff": -1, "end_diff": -2, "covers": 3,
+                                                                         "total": 5}
+
+
+def test_relation_overlap_adjoin_gap():
+    assert heads.relation((D[0], D[5]), (D[3], D[9]), BARS) == {"kind": "overlap", "bars": 3, "start_diff": 3,
+                                                                 "end_diff": 4}
+    assert heads.relation((D[0], D[5]), (D[6], D[9]), BARS)["kind"] == "adjoin"
+    assert heads.relation((D[0], D[5]), (D[9], D[12]), BARS) == {"kind": "gap", "bars": 3, "start_diff": 9,
+                                                                  "end_diff": 7}
+
+
+def test_shape_groups_by_hits_or_ref():
+    a, b, c = ({**_cut(), "id": "c-pc-1", "ref": [D[0], D[0]]}, {**_cut(node="plat"), "id": "c-pc-2"},
+               {**_cut(node="bo"), "id": "c-pc-3", "ref": [D[0], D[0]]})
+    d = {**_cut(node="bo", seen=((D[40], D[41]),)), "id": "c-pc-4"}
+    groups = heads.shape_groups([a, b, c, d], {"c-pc-1": {"hits": [0]}, "c-pc-2": {"hits": [0, 1]}})
+    assert [[x["id"] for x in g] for g in groups] == [["c-pc-1", "c-pc-2", "c-pc-3"], ["c-pc-4"]]
+
+
+def test_landing_clips_to_day_counts_nodes_and_outside():
+    hit = HitBuys(spans=((D[0], D[0]),), buy_days=(D[12],),
+                  nodes={"step": ((D[0], D[4]),), "plat": ((D[5], D[14]),)})
+    node_spans = {"step": ((D[0], D[4]), (D[20], D[22])), "plat": ((D[5], D[14]),), "bo": ((D[18], D[18]),)}
+    names = ("bo", "step", "plat")
+    got = heads.landing((D[3], D[16]), D[12], hit, node_spans, names, BARS)
+    assert got["seen"] == (D[3], D[12]) and got["after"] == 4
+    assert got["nodes"] == [{"node": "step", "bars": 2, "span": (D[3], D[4])}, {"node": "plat", "bars": 8, "span": (D[5], D[12])}]
+    assert got["outside"] == 0
+    far = heads.landing((D[3], D[25]), D[25], hit, node_spans, names, BARS)
+    assert far["outside"] == 11 and far["others"] == [{"node": "bo", "span": (D[18], D[18])},
+                                                       {"node": "step", "span": (D[20], D[22])}]
+    later = heads.landing((D[13], D[16]), D[12], hit, node_spans, names, BARS)
+    assert later["seen"] is None and later["after"] == 4
+    mine = heads.landing((D[3], D[12]), D[12], hit, node_spans, names, BARS, user={"step": (D[0], D[6])})
+    assert mine["nodes"][0] == {"node": "step", "bars": 4, "span": (D[3], D[6])}
+
+
+def test_pos_conflicts_in_cut_span_and_stretch():
+    s1 = {"id": "s-pc-1", "date": D[3]}
+    s2 = {"id": "s-pc-2", "date": D[30]}
+    cuts = [_cut(end=D[5]), {**_cut(node="plat", seen=((D[20], D[25]),)), "id": "c-pc-2", "deny": True}]
+    stretches = [("f-pc-1", 2, {"start": D[28], "to_day": True}, D[31])]
+    got = heads.pos_conflicts([s2, s1], cuts, stretches)
+    assert [(x["sample"]["id"], x["what"], x["span"]) for x in got] == [
+        ("s-pc-1", "cut", (D[0], D[5])), ("s-pc-2", "stretch", (D[28], D[31]))]
