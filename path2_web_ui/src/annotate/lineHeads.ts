@@ -170,7 +170,8 @@ export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: s
 }
 
 /**
- * 块上显示的日期(MM-DD):各段起点都相同写这一天、不同写 `…`(开口),终点同理;起止是同一天只写一个日期;
+ * 块上日期的简写(MM-DD;装编辑器的一方没给各块的样子时显示它,给了时两头各自显示,见 components/LinesEditor.vue):
+ * 各段起点都相同写这一天、不同写 `…`(开口),终点同理;起止是同一天只写一个日期;
  * 没有段为 null(块上写 none)。年份不写,悬停里写全(blockTitle)。
  */
 export function blockDates(seen: readonly (readonly [string, string])[]): string | null {

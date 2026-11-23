@@ -47,7 +47,7 @@ K 线蜡烛所在的图；声明为钉价格轴的点事件画在这里（如 bo
 
 **tag**：
 = a small box shown next to a thing to give one status or conclusion about it.
-说的时候带上种类：`match tag`（sample 与 hit 比较的结果）、`diff tag`（sample 的 member box 与 mapping 比）、`tier tag`（框底下 app 认到哪一档）、`link tag`（相邻两段 app 连没连上）。
+说的时候带上种类：`match tag`（sample 与 hit 比较的结果）、`diff tag`（sample 的 member box 与 mapping 比）、`tier tag`（框底下 app 认到哪一档）、`link tag`（相邻两段 app 连没连上）、`cut tag`（行首里拨过的那一头和 app 当前的切法不同）。
 _Avoid_: 签 —— 已改称 tag；差 tag、档位 tag、两段之间的 tag —— 已改称 diff tag、tier tag、link tag。
 
 ### 面板
