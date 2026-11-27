@@ -1,7 +1,8 @@
 # 否认、补认、买点 node 与见到的段的退路
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-26 parallel-tickets ticket-11 @ worktree impl/11-deny-add-seen-fallback
 Blocked by: 10
 
 ## Purpose
