@@ -63,3 +63,4 @@ Blocked by: 19
 ## Comments
 
 - 人审行写自拆分时的建议，用户 2026-11-22 批准拆分时一并认可。
+- 暂停 2026-11-26（parallel-tickets，暂停实施）：做到 worktree `impl/20-round-ledger-and-head-rules` 提交 `4c5ef67`：`path2_web/annotation/ledger.py` 加了四种条件行写法（出自原子、对着切法记录、读哪一段、node 改名）与切法题的新作答（`--choice` 新取值、`--end`、`--cuts`，新起的切法行要写成 `<node>.cut`），命令行 `scripts/ledger.py` 加了 `atom`、`cutref`、`reads`、`rename` 子命令，只做过导入与一句冒烟，还没写测试；没做完：账本测试、`look.py` 通用读数开关与测试、skill 各步的读行首规矩（打算新加一份 reference 并在 SKILL 各步、`checklist.md`「先怀疑切法」、`market-behavior.md` 第 1 节第 1 条、`between-rounds.md`、`reading-feedback.md` 就地改写）、`references/ledger.md`、上线时同步改的几处、审查与合回；改前的真数据只读基线（真账本逐行识别结果、三轮 round 文件摘要指纹）存在会话 scratchpad，不在仓库里，恢复时若已丢失就在 `e9c1915` 上重跑一次；没有未提交的大文件；恢复：在该 worktree 从「写账本测试」接着做。
