@@ -27,8 +27,12 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
          [--move] [--setback]                          两轮之间对逐天说的话(逐天判断和原话一次记)
     escalation --issue I --ids ID... --answer accept|hindsight|retranslate|mark [--charts C] [--where W | --row N]
                [--new] [--head H]                      升级题的作答
-    cut (--where W | --row N) --choice change|keep --charts C [--new [--from ID...]] [--head H]
-                                                       切法题的作答(开头词同 outbound)
+    cut (--where W | --row N) --choice CH --charts C [--end start|end] [--cuts CID... [--round R]]
+        [--new [--from ID...]] [--head H]              切法题的作答(开头词同 outbound;新起的行 where 写成
+                                                       <node>.cut,一个 node 一行)。CH:change / keep / intended /
+                                                       casual / to:<node> / separate / prevail:<编号> / absent / merge /
+                                                       text(含义见 --help);--end:作答说的是哪一头;--cuts:这道题问的
+                                                       是哪几份切法记录,同一次写入里接一句「对着切法记录」
     consent --ids ID... --quote Q [--where W | --row N] [--new]
                                                        用户同意这几条反馈「不再作数」
     cite (--where W | --row N) --feature F --item I... --use block|require [--user] [--new [--from ID...] --head H]
@@ -44,6 +48,19 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
                                                        缺省 noted。F 要是这个 pattern 的反馈或样本、第 K 行要有字(读
                                                        标注只经 read_annotations;给 --round 按这一轮定格时的标注,
                                                        指纹取你读到的那一版字,不给按现在的)
+    atom (--where W | --row N) --atom A... [--feature F --item I [--user]] [--round R] [--new [--from ID...] --head H]
+                                                       写明这条条件出自哪几个原子(原子的字逐字照标注,要出现在这一行
+                                                       from 的某条记录里);--feature/--item:这个原子对着特征 F 的哪
+                                                       一条(句中写「会话读出」,--user 写「用户定」)
+    cutref (--where W | --row N) --cuts CID... [--round R] [--new [--from ID...] --head H]
+                                                       写明这条条件对着哪几份切法记录(要是这个 pattern 的)
+    reads (--where W | --row N) --node NODE... [--line RID/K...] [--round R] [--new [--from ID...] --head H]
+                                                       声明这条条件读哪个 node 的段、从哪几行推出(行号从 1 起;那几条
+                                                       记录要在这一行的 from 里;--new 时 from 缺省就是它们)
+    rename <旧名> <新名> [--where W | --row N] [--new]  记 node 改名(缺省接在 where 为新名的那一行;没有就 --new 新起
+                                                       noted 行)
+    atom、cutref、reads、rename 读标注只经 read_annotations;不是 --mapping 试跑时,node 名要是这个 app 现在的 node
+    (rename 的旧名不能还在)。
 
 接着写已有的行时,where 重名(老账本里可能有)就用 --row 指明(条件的行号,从 1 起;可以和 --where 一起给)。--new
 新起的行 where 不能和已有的行重名(没点 node 的 none 除外)。
@@ -152,10 +169,16 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--new", action="store_true")
     p.add_argument("--head")
 
-    p = sub.add_parser("cut", help="切法题的作答")
+    p = sub.add_parser("cut", help="切法题的作答(新起的行 where 写成 <node>.cut,一个 node 一行)")
     row_args(p)
-    p.add_argument("--choice", required=True, choices=["change", "keep"])
+    p.add_argument("--choice", required=True,
+                   help="change(改切法)/ keep(现在的切法对)/ intended(有意改,照他拨的)/ casual(随手写,照原来的认法)/ "
+                        "to:<node>(这几根归 <node>)/ separate(是单独的一段)/ prevail:<编号>(以那一处为准)/ "
+                        "absent(否认的那段根本不该有)/ merge(否认的那段不该单独算一次)/ text(原话里的日期就是这一块的起止)")
     p.add_argument("--charts", required=True)
+    p.add_argument("--end", choices=["start", "end"], help="作答说的是哪一头(如「差一根无所谓」记 keep 并写明是哪一头)")
+    p.add_argument("--cuts", nargs="+", default=[], help="这道题问的是哪几份切法记录(c-…),同一次写入里接一句")
+    p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注核切法记录(两轮之间不给)")
 
     p = sub.add_parser("consent", help="用户同意这几条反馈「不再作数」")
     p.add_argument("--ids", nargs="+", required=True)
@@ -178,6 +201,32 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注取那一行(轮次里记账时给;两轮之间不给)")
     p.add_argument("--line", type=int, required=True, help="note 的第几行(按换行数,从 1 起;只有一行的写 1)")
     p.add_argument("--text", required=True, help="会话取的读法(会话自己的话)")
+
+    p = sub.add_parser("atom", help="写明这条条件出自哪几个原子")
+    row_args(p)
+    p.add_argument("--atom", nargs="+", required=True, help="原子的字(逐字照标注)")
+    p.add_argument("--feature", help="这个原子对着的特征(名字或编号;只配一个 --atom)")
+    p.add_argument("--item", help="对着那个特征的哪一条:「有一种就算 2」这种写法")
+    p.add_argument("--user", action="store_true", help="原子对着哪一条是用户在题里答的(缺省记成会话读出)")
+    p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注核原子(两轮之间不给)")
+
+    p = sub.add_parser("cutref", help="写明这条条件对着哪几份切法记录")
+    row_args(p)
+    p.add_argument("--cuts", nargs="+", required=True, help="切法记录编号(c-…)")
+    p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注核切法记录(两轮之间不给)")
+
+    p = sub.add_parser("reads", help="声明这条条件读哪一段(哪个 node),从哪几行推出")
+    row_args(p)
+    p.add_argument("--node", nargs="+", required=True, help="条件读的是哪个 node 的段")
+    p.add_argument("--line", nargs="+", default=[], help="从哪几行推出:<记录编号>/<行号>(行号从 1 起)")
+    p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注核行(两轮之间不给)")
+
+    p = sub.add_parser("rename", help="记 node 改名:旧名 → 新名")
+    p.add_argument("old", help="旧名")
+    p.add_argument("new_name", metavar="new", help="新名")
+    p.add_argument("--where", help="接着写哪一行(缺省是新名那一行)")
+    p.add_argument("--row", type=int, help=ROW_HELP)
+    p.add_argument("--new", action="store_true", help="新起一行(where 缺省新名,开头词 noted)")
     return ap
 
 
@@ -202,10 +251,9 @@ def _features(cfg) -> list:
     return read_annotations(cfg if cfg is not None else load_config())["state"]["features"]
 
 
-def _records(cfg, pattern: str, round_file: str | None) -> dict:
-    """标注里这个 pattern 的样本与反馈 {编号: 记录}(只经 read_annotations 读;cfg 缺省读网页那份配置)。给了 round
-    文件就按它定格时的标注(快照里的 seen),否则按现在的。"""
-    from path2_web.annotation.revision import _pattern_objects
+def _state(cfg, pattern: str, round_file: str | None) -> dict:
+    """标注的状态(只经 read_annotations 读;cfg 缺省读网页那份配置)。给了 round 文件就按它定格时的标注(快照里的
+    seen),否则按现在的。"""
     from path2_web.annotation.store import read_annotations
     from path2_web.config import load_config
     seen = None
@@ -214,9 +262,20 @@ def _records(cfg, pattern: str, round_file: str | None) -> dict:
         if rnd.get("pattern") != pattern:
             raise ValueError(f"round 文件 {round_file} 是 pattern {rnd.get('pattern')!r} 的,不是 {pattern!r}")
         seen = rnd["snapshot"]["seen"]
-    samples, feedback = _pattern_objects(read_annotations(cfg if cfg is not None else load_config(), as_of=seen)["state"],
-                                         pattern)
+    return read_annotations(cfg if cfg is not None else load_config(), as_of=seen)["state"]
+
+
+def _records(cfg, pattern: str, round_file: str | None) -> dict:
+    """标注里这个 pattern 的样本与反馈 {编号: 记录}(时点同 _state)。"""
+    from path2_web.annotation.revision import _pattern_objects
+    samples, feedback = _pattern_objects(_state(cfg, pattern, round_file), pattern)
     return {**samples, **feedback}
+
+
+def _cut_records(cfg, pattern: str, round_file: str | None) -> dict:
+    """标注里这个 pattern 的切法记录 {编号: 记录}(时点同 _state)。"""
+    return {x["id"]: {**x, "symbol": c["symbol"]} for c in _state(cfg, pattern, round_file)["charts"]
+            for x in c.get("annotated_cuts", ()) if x["pattern"] == pattern}
 
 
 def run(a, cfg: dict | None = None) -> str:
@@ -257,8 +316,9 @@ def run(a, cfg: dict | None = None) -> str:
         return L.record_escalation(path, a.issue, a.ids, a.answer, charts=a.charts, where=a.where, row=a.row,
                                    new=a.new, head=a.head, **d, **kw)
     if a.cmd == "cut":
-        return L.record_cut(path, a.choice, a.charts, where=a.where, row=a.row, new=a.new, from_ids=a.from_ids, head=a.head,
-                            **d, **kw)
+        cuts = _cut_records(cfg, a.pattern, a.round) if a.cuts else None
+        return L.record_cut(path, a.choice, a.charts, end=a.end, cuts=a.cuts, cut_records=cuts, where=a.where,
+                            row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
     if a.cmd == "consent":
         return L.record_consent(path, a.ids, a.quote, where=a.where, row=a.row, new=a.new, **d, **kw)
     if a.cmd == "cite":
@@ -268,6 +328,20 @@ def run(a, cfg: dict | None = None) -> str:
     if a.cmd == "reading":
         return L.record_reading(path, a.fid, a.line, a.text, records=_records(cfg, a.pattern, a.round), where=a.where,
                                 row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
+    if a.cmd == "atom":
+        feats = _features(cfg) if a.feature else ()
+        return L.record_atom(path, a.atom, records=_records(cfg, a.pattern, a.round), feature=a.feature, item=a.item,
+                             features=feats, by="user" if a.user else "session", where=a.where, row=a.row, new=a.new,
+                             from_ids=a.from_ids, head=a.head, **d, **kw)
+    if a.cmd == "cutref":
+        return L.record_cut_ref(path, a.cuts, cut_records=_cut_records(cfg, a.pattern, a.round), where=a.where,
+                                row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
+    if a.cmd == "reads":
+        recs = _records(cfg, a.pattern, a.round) if a.line else None
+        return L.record_reads(path, a.node, lines=a.line, records=recs, where=a.where, row=a.row, new=a.new,
+                              from_ids=a.from_ids, head=a.head, **d, **kw)
+    if a.cmd == "rename":
+        return L.record_rename(path, a.old, a.new_name, where=a.where, row=a.row, new_row=a.new, **d, **kw)
     raise ValueError(f"认不出的子命令 {a.cmd}")
 
 

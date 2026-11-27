@@ -57,8 +57,9 @@
 - 理由、原话、改法、补充、拟改、图等文字里有半角双引号(原话里的引号用「」)、换行,或「」不成对(识别固定句时
   成对的「…」里面会遮掉,不成对的会把后面真的固定句一起遮掉);
 - 原话以外的自由文字(理由、改法、补充、拟改等)里出现固定句的开头(FIXED_MARKS:「出局核对：用户定为」「两轮之间
-  用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」「读法（会话读出）」,以及固定标志「按 setback 理解」
-  「用户明说这样就算这次失败」):固定句、固定标志只能由专用的子命令(标志由 between、said 的 --setback 和 between
+  用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」「读法（会话读出）」
+  「出自原子「」「对着切法记录 」「读哪一段：」「node 改名：」,以及固定标志「按 setback 理解」「用户明说这样就算这次
+  失败」):固定句、固定标志只能由专用的子命令(标志由 between、said 的 --setback 和 between
   的 --invalidation)生成。用户原话(--quote)里出现它们照写:识别固定句时跳过原话(见下面「固定句」末尾);
 - where 不是标识符写法(node、node.where、node.cut 这类,没点 node 写 none);
 - 出局核对、上限题的选择不是 setback / invalidation;去图上标的图里有全角括号;
@@ -79,6 +80,15 @@
   用法不是 block / require,特征名里有「」或「；」(写进去认不回来);
 - 记读法时:这条记录(反馈或样本)不在标注里这个 pattern 的记录之中,它的 note 没有这一行(行号照 plan_marks「note
   的行」,只有空白的行不算),接着写的那一行 from 不含这条记录(新起的行 --from 给了却不含它);
+- 切法题时:作答不在 CUT_ANSWERS 与 to:<node>、prevail:<编号> 之内,说的那一头不是 start / end;新起的行 where 不是
+  `<node>.cut`(一个 node 一行;接着写老账本里别的行照旧放行);
+- 记原子时:原子的字在标注里这个 pattern 的哪一行里都没有(逐字比),这一行(新起的看 --from)的 from 里没有一条记录
+  有这个原子;给了特征却不是一个原子,特征、条目的核对同引特征条目;
+- 记切法记录时:编号写法不对,或不是标注里这个 pattern 的切法记录;
+- 记读哪一段时:node 不是标识符写法(不带点),给了 app 模块时不是这个 app 现在的 node;出自的行写法不对、记录不在、
+  没有这一行(带 lines 的按 lines 数,旧写法按 note 的换行数),或那条记录不在这一行的 from 里;
+- 记 node 改名时:旧名、新名不是标识符写法或一样;给了 app 模块时新名不在 app 里、旧名还在 app 里(那是拆分或另起,
+  不是改名);新名顺着已记的改名会绕回旧名;
 
 固定句(写进 state;下一块的检查认这些句子,不认开头词。生成见 *_sentence,识别见 decisions)
 ---------------------------------------------------------------------------------------
@@ -95,7 +105,20 @@
 - 升级题:`升级题（<issue 名>）：用户定为接受` / `……用户定为这一类当天看不出` / `……用户定为换个译法` /
   `升级题（<issue 名>）：用户选去图上标（<股票 日期、…>）`(图里不许有全角括号;issue 名同摘要;一行的 from 可能跨几个 issue,
   答的是哪一个只认句子里写的,识别出的 Decision.ids 就是它;旧写法没有括号,ids 为空);
-- 切法题:`切法题：用户定为改切法` / `切法题：用户定为现在的切法对`,后接 `；涉及 <股票 日期、…>`;
+- 切法题:`切法题：用户定为<作答>[（起点|终点）]；涉及 <股票 日期、…>`。作答是 改切法 / 现在的切法对 / 有意改，照用户
+  拨的 / 随手写，照原来的认法 / 这几根归 <node> / 这几根是单独的一段 / 以 <编号> 那处为准 / 否认的那段根本不该有 /
+  否认的那段不该单独算一次、该并进前一次 / 原话里的日期就是这一块的起止(键见 CUT_ANSWERS 上面的说明);括号里写作答
+  说的是哪一头(「差一根无所谓」记现在的切法对并写明是哪一头),不说哪一头的不写。切法题一个 node 一行(`<node>.cut`);
+- 出自原子(条件行出自哪个原子;由 atom_sources 认、不进 decisions):`出自原子「<原子的字>」[，会话读出|用户定是
+  <特征编号>「<特征名>」<段> <n>[ / 口径 <m>]]`。原子的身份就是它的字(侧栏、清单的组名也是它),所以照抄字;后半句
+  写这个原子对着哪个特征的哪一条,缺省「会话读出」:只用来找定义里那句话,不当归段依据,不记成用户的;
+- 对着切法记录(条件或切法题对着哪几份切法记录;由 cut_refs 认):`对着切法记录 <编号>（<node>）[、<编号>（<node>）…]`。
+  只记编号,不抄用户拨的日期(用户的陈述留在标注里);node 只给人看;
+- 读哪一段(条件读的是哪个 node 的段、从哪几行推出;由 reads 认):`读哪一段：<node>[、<node>…][（出自 <记录编号>/<行号>
+  [、…]）]`。会话写条件时自己声明,供核对「从这一行推出的条件读的段在这一行挂的 node 里」;读整个复合事件上字段
+  的条件,读的是哪一段只有这句话说得出;
+- node 改名(由 renames_in、renames 认):`node 改名：<旧名> → <新名>`。标注里的行首、切法记录和账本里的 where 存的是
+  旧名,按它找到新名;
 - 用户同意不再作数:`用户同意不再作数（<反馈编号、…>）：「<原话>」`;
 - 引特征条目(条件行写明它对的是哪个特征的哪一条,由 cites 认、不进 decisions):
   `引特征条目（会话读出|用户定）：<特征编号>「<特征名>」<段> <n>[ / 口径 <m>]，拿来挡|拿来要求`。括号里写这条条件对
@@ -129,6 +152,10 @@
   head_of、find_redefined_consent;
 - 引特征条目:cite_sentence、record_cite、parse_part、find_feature(要传标注里现在的特征 features,由命令行外壳读好;本模块不读标注);
 - 会话取的读法:reading_sentence、record_reading(要传标注里这个 pattern 的反馈与样本 records,同样由命令行外壳读好);
+- 行首新写法上的四样:atom_sentence、record_atom、atom_sources(出自原子);cut_ref_sentence、record_cut_ref、
+  cut_refs(对着切法记录,要传这个 pattern 的切法记录 cut_records);reads_sentence、record_reads、reads(读哪一段);
+  rename_sentence、record_rename、renames_in、renames、current_node(node 改名);
+- 切法题的作答:CUT_ANSWERS、CUT_TO、CUT_PREVAIL、CUT_ENDS、cut_sentence;
 - 抽看的回答:record_pool_answer(写进抽样文件,不在 mapping 里)。
 全部写入函数的第一个参数是 mapping 文件路径(显式传,不查注册表);mod 是这个 app 的模块(给了才做 _read_one 那一项
 校验,命令行总是给)。
@@ -211,11 +238,16 @@ SETBACK_MARK = "按 setback 理解"     # 两轮之间用户只说了「以后�
 INVALIDATION_MARK = "用户明说这样就算这次失败"   # 两轮之间用户明说这样就算这次失败:撑得住回不来的写法
 CITE_MARK = "引特征条目（"          # 条件行写明它对的是哪个特征的哪一条(cite_sentence)
 READING_MARK = "读法（会话读出）"     # 会话对用户原话某一行取的读法(reading_sentence)
+ATOM_MARK = "出自原子「"             # 条件行出自哪个原子(atom_sentence)
+CUT_REF_MARK = "对着切法记录 "        # 条件行、切法行对着哪几份切法记录(cut_ref_sentence)
+READS_MARK = "读哪一段："             # 条件读的是哪个 node 的段、从哪一行推出(reads_sentence)
+RENAME_MARK = "node 改名："           # node 改名时旧名到新名的对应(rename_sentence)
 CITE_USES = {"block": "挡", "require": "要求"}   # 条件怎么用那一条:成立就挡 / 成立才过
 CITE_BY = {"session": "会话读出", "user": "用户定"}  # 这条条件对哪一条是谁认的
 FIXED_MARKS = (("出局核对：用户定为", "outbound"), ("两轮之间用户定：", "between"), ("两轮之间用户说", "said"),
                ("升级题", "escalation"), ("切法题：用户定为", "cut"), ("用户同意不再作数（", "consent"),
-               (CITE_MARK, "cite"), (READING_MARK, "reading"),
+               (CITE_MARK, "cite"), (READING_MARK, "reading"), (ATOM_MARK, "atom"), (CUT_REF_MARK, "cutref"),
+               (READS_MARK, "reads"), (RENAME_MARK, "rename"),
                (SETBACK_MARK, "between / said 的 --setback"), (INVALIDATION_MARK, "between 的 --invalidation"))
 
 
@@ -1177,14 +1209,53 @@ def escalation_sentence(answer: str, issue: str, charts: Optional[str] = None) -
     return f"{head}用户定为{ESCALATION_ANSWERS[answer]}"
 
 
-CUT_ANSWERS = {"change": "改切法", "keep": "现在的切法对"}
+# 切法题的作答(用户在题里选的):不带参数的几种 → 句中的字;另有两种带参数的:to:<node>(这几根归 <node>)、
+# prevail:<编号>(以那一处为准,编号是切法记录 c-…、反馈或样本 f-… / s-…,可带 /<行号>)。
+CUT_ANSWERS = {"change": "改切法", "keep": "现在的切法对",
+               "intended": "有意改，照用户拨的", "casual": "随手写，照原来的认法",
+               "separate": "这几根是单独的一段",
+               "absent": "否认的那段根本不该有", "merge": "否认的那段不该单独算一次、该并进前一次",
+               "text": "原话里的日期就是这一块的起止"}
+CUT_TO, CUT_PREVAIL = "to:", "prevail:"
+CUT_ENDS = {"start": "起点", "end": "终点"}       # 作答说的是哪一头(如「差一根无所谓」记 keep 并写明是终点)
+_NODE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_NODE_RE = r"[A-Za-z_][A-Za-z0-9_]*"
+_PLACE_RE = r"[cfs]-[^\s,，、:：/（）；]+-\d+(?:/\d+)?"
+CUT_CHOICE_FORMS = ", ".join([*CUT_ANSWERS, f"{CUT_TO}<node>", f"{CUT_PREVAIL}<编号>"])
 
 
-def cut_sentence(choice: str, charts: str) -> str:
-    """切法题:change(改切法)/ keep(现在的切法对),charts 写涉及的那几次形状。"""
-    if choice not in CUT_ANSWERS:
-        raise LedgerError(f"切法题的作答只能是 change / keep: {choice!r}")
-    return f"切法题：用户定为{CUT_ANSWERS[choice]}；涉及 {_text(charts, '图')}"
+def _check_node(node, what: str = "node", app_nodes=None) -> str:
+    """node 名:标识符写法(不带点);给了 app_nodes(这个 app 现在的全部 node)时还要在里面。"""
+    if not isinstance(node, str) or not _NODE.match(node):
+        raise LedgerError(f"{what}要写成 node 名(标识符,不带点): {node!r}")
+    if app_nodes is not None and node not in app_nodes:
+        raise LedgerError(f"{what} {node!r} 不是这个 app 现在的 node;有的是: {', '.join(sorted(app_nodes))}")
+    return node
+
+
+def _cut_answer(choice, app_nodes=None) -> str:
+    """切法题作答在句中的字(见 CUT_ANSWERS 上面的说明);写法不对 → LedgerError。"""
+    if choice in CUT_ANSWERS:
+        return CUT_ANSWERS[choice]
+    if isinstance(choice, str) and choice.startswith(CUT_TO):
+        return f"这几根归 {_check_node(choice[len(CUT_TO):], '这几根归的 node', app_nodes)}"
+    if isinstance(choice, str) and choice.startswith(CUT_PREVAIL):
+        place = choice[len(CUT_PREVAIL):]
+        if not re.fullmatch(_PLACE_RE, place):
+            raise LedgerError(f"以哪处为准要写成 prevail:<编号>,编号是 c-… / f-… / s-…,可带 /<行号>: {choice!r}")
+        return f"以 {place} 那处为准"
+    raise LedgerError(f"切法题的作答只能是 {CUT_CHOICE_FORMS}: {choice!r}")
+
+
+def cut_sentence(choice: str, charts: str, end: Optional[str] = None, app_nodes=None) -> str:
+    """切法题的作答(choice 见 CUT_ANSWERS 上面的说明),charts 写涉及的那几次形状;end 是作答说的那一头(start /
+    end,不说哪一头的不给)。app_nodes 给了就核 to:<node> 的 node 是这个 app 现在的 node。"""
+    s = f"切法题：用户定为{_cut_answer(choice, app_nodes)}"
+    if end is not None:
+        if end not in CUT_ENDS:
+            raise LedgerError(f"作答说的那一头只能是 start / end: {end!r}")
+        s += f"（{CUT_ENDS[end]}）"
+    return s + f"；涉及 {_text(charts, '图')}"
 
 
 def consent_sentence(fids: Sequence[str], quote: str) -> str:
@@ -1199,10 +1270,12 @@ def consent_sentence(fids: Sequence[str], quote: str) -> str:
 class Decision:
     """一行 state 里认出的一句固定句。kind:outbound(出局核对、上限题)/ between(两轮之间的决定)/ said(两轮之间
     对逐天说的话)/ escalation(升级题)/ cut(切法题)/ consent(同意不再作数)。value:outbound 是他的选择;said 是
-    upheld / cleared;escalation 是 accept / hindsight / retranslate / mark;cut 是 change / keep;其余为 None。
+    upheld / cleared;escalation 是 accept / hindsight / retranslate / mark;cut 是 CUT_ANSWERS 的键,或 to:<node>、
+    prevail:<编号>;其余为 None。
     quote:句中「」括的原话(没有为 None);charts:句中写的图(没有为 None);ids:consent 点名的反馈,escalation
     句中写的 issue 名(一个;旧写法没写为空);setback:between、said 句子里带着固定标志「按 setback 理解」,
-    invalidation:between 句子里带着固定标志「用户明说这样就算这次失败」(都在原话之后、下一句之前,单独一段)。
+    invalidation:between 句子里带着固定标志「用户明说这样就算这次失败」(都在原话之后、下一句之前,单独一段);
+    end:切法题的作答说的是哪一头(start / end,没写为 None)。
     识别只看原话以外的部分:原话里面先遮掉,原话里出现的固定句、标志不算。"""
     kind: str
     date: str
@@ -1212,6 +1285,7 @@ class Decision:
     ids: tuple = ()
     setback: bool = False
     invalidation: bool = False
+    end: Optional[str] = None
 
 
 def _quoted(text: str, at: int) -> tuple[Optional[str], int]:
@@ -1237,7 +1311,8 @@ _RE_OUTBOUND = re.compile(_D + r"出局核对：用户定为 ?(setback|invalidat
 _RE_BETWEEN = re.compile(_D + r"两轮之间用户定：(?=「)")
 _RE_SAID = re.compile(_D + r"两轮之间用户说(还算)?：(?=「)")
 _RE_ESC = re.compile(_D + r"升级题(?:（([^）]*)）)?：用户(?:定为(接受|这一类当天看不出|换个译法)|选去图上标（([^）]*)）)")
-_RE_CUT = re.compile(_D + r"切法题：用户定为(改切法|现在的切法对)")
+_RE_CUT = re.compile(_D + r"切法题：用户定为(?:(" + "|".join(map(re.escape, CUT_ANSWERS.values())) + r")|这几根归 ("
+                     + _NODE_RE + r")|以 (" + _PLACE_RE + r") 那处为准)(?:（(起点|终点)）)?")
 _RE_CONSENT = re.compile(_D + r"用户同意不再作数（([^）]*)）：(?=「)")
 _RE_CHARTS = re.compile(r"^；图：([^；]*)")
 _RE_NEXT = re.compile(r"；\d{4}-\d{2}-\d{2} ")     # 下一句固定句(或接着写的一段)的开头
@@ -1297,9 +1372,13 @@ def decisions(state) -> list:
         ids = (_g(state, m, 2),) if _g(state, m, 2) else ()
         found.append((m.start(), Decision("escalation", _g(state, m, 1), kind, None, _g(state, m, 4), ids)))
     rev_cut = {v: k for k, v in CUT_ANSWERS.items()}
+    rev_end = {v: k for k, v in CUT_ENDS.items()}
     for m in _RE_CUT.finditer(ms):
         c = re.match(r"；涉及 ([^；]*)", state[m.end():])
-        found.append((m.start(), Decision("cut", _g(state, m, 1), rev_cut[_g(state, m, 2)], None, c.group(1) if c else None)))
+        value = (rev_cut[_g(state, m, 2)] if _g(state, m, 2) else CUT_TO + _g(state, m, 3) if _g(state, m, 3)
+                 else CUT_PREVAIL + _g(state, m, 4))
+        found.append((m.start(), Decision("cut", _g(state, m, 1), value, None, c.group(1) if c else None,
+                                          end=rev_end.get(_g(state, m, 5)))))
     for m in _RE_CONSENT.finditer(ms):
         quote = _quoted(state, m.end())[0]
         ids = tuple(x for x in re.split(r"[、,，\s]+", _g(state, m, 2)) if x)
@@ -1475,14 +1554,26 @@ def record_escalation(path, issue: str, fids: Sequence[str], answer: str, *, cha
     return _row_or_new(path, lay, sentence, idxs=idxs, head=head, date=date, mod=mod)
 
 
-def record_cut(path, choice: str, charts: str, *, where: Optional[str] = None, row: Optional[int] = None,
+_CUT_WHERE = re.compile(r"^" + _NODE_RE + r"\.cut$")
+
+
+def record_cut(path, choice: str, charts: str, *, end: Optional[str] = None, cuts: Sequence[str] = (),
+               cut_records: Optional[Mapping] = None, where: Optional[str] = None, row: Optional[int] = None,
                new: bool = False, from_ids: Sequence[str] = (), head: Optional[str] = None,
                date: Optional[str] = None, mod=None) -> str:
-    """切法题的作答(改切法 / 现在的切法对):new=True 新起一行(要给 where,开头词缺省 from_choice),否则接在
-    where(重名时加 row,或只给 row)那一行后面(开头词同 record_outbound:来源词自动换成 from_choice,去向词不换,
-    给了 head 照给的)。"""
+    """切法题的作答(choice 见 CUT_ANSWERS 上面的说明;end 是作答说的那一头):new=True 新起一行(要给 where,写成
+    `<node>.cut`,一个 node 一行;开头词缺省 from_choice),否则接在 where(重名时加 row,或只给 row)那一行后面(开头词
+    同 record_outbound:来源词自动换成 from_choice,去向词不换,给了 head 照给的;老账本里切法写在别的行上的照接)。
+    cuts:这道题问的是哪几份切法记录(编号),给了就在同一次写入里接一句「对着切法记录」(cut_ref_sentence,
+    cut_records 同那里)。给了 mod 时 to:<node> 的 node 要是这个 app 现在的 node。"""
     path, lay = _open(path)
-    return _choice_row(path, lay, cut_sentence(choice, charts), where=where, row=row, new=new,
+    date = _date(date)
+    if new and isinstance(where, str) and not _CUT_WHERE.match(where):
+        raise LedgerError(f"切法题新起的行 where 写成 <node>.cut(一个 node 一行,如 step.cut): {where!r}")
+    sentence = cut_sentence(choice, charts, end, app_nodes=_app_nodes(mod))
+    if cuts:
+        sentence += f"；{date} " + cut_ref_sentence(cuts, cut_records or {})
+    return _choice_row(path, lay, sentence, where=where, row=row, new=new,
                        from_ids=from_ids, head=head, date=date, mod=mod)
 
 
@@ -1568,11 +1659,19 @@ def cite_sentence(feature, item: str, use: str, features: Sequence[Mapping], by:
     features 是标注里现在的特征(read_annotations 的 state["features"])。特征、条目、口径要在这个特征现在的定义里
     找得到(四段写法,见 feature_definition.py),否则拒写并列出有哪几条;use 只能是 block / require;by 是 session
     (会话认的,缺省)或 user(用户在题里定的)。"""
-    from path2_web.annotation.feature_definition import parse_definition
     if use not in CITE_USES:
         raise LedgerError(f"--use 只能是 block(这一条成立就挡)/ require(这一条成立才过): {use!r}")
     if by not in CITE_BY:
         raise LedgerError(f"谁认的只能是 session / user: {by!r}")
+    fid, name, part = _feature_item(feature, item, features)
+    return f"{CITE_MARK}{CITE_BY[by]}）：{fid}「{name}」{part}，拿来{CITE_USES[use]}"
+
+
+def _feature_item(feature, item: str, features: Sequence[Mapping]) -> tuple[str, str, str]:
+    """特征(编号或名字,见 find_feature)现在的定义里的一条(item 写法见 parse_part):返回 (特征编号, 特征名, 规范写法
+    的条目「<段> <n>[ / 口径 <m>]」)。特征名里有「」或「；」(写进句子认不回来)、定义不是四段写法、没有这一条或这个
+    口径 → LedgerError(列出有哪几条)。"""
+    from path2_web.annotation.feature_definition import parse_definition
     f = find_feature(feature, features)
     name = check_text(f.get("name"), "特征名")
     if "「" in name or "」" in name or "；" in name:
@@ -1586,8 +1685,7 @@ def cite_sentence(feature, item: str, use: str, features: Sequence[Mapping], by:
     if it is None or (measure is not None and all(x.number != measure for x in it.measures)):
         want = f"{role} {number}" + (f" / 口径 {measure}" if measure is not None else "")
         raise LedgerError(f"特征「{name}」({f['id']})现在的定义里没有「{want}」;有的是: {'、'.join(have) or '(没有条目)'}")
-    part = f"{role} {number}" + (f" / 口径 {measure}" if measure is not None else "")
-    return f"{CITE_MARK}{CITE_BY[by]}）：{f['id']}「{name}」{part}，拿来{CITE_USES[use]}"
+    return f["id"], name, f"{role} {number}" + (f" / 口径 {measure}" if measure is not None else "")
 
 
 def record_cite(path, feature, items: Sequence[str], use: str, *, features: Sequence[Mapping], by: str = "session",
@@ -1689,6 +1787,383 @@ def record_reading(path, fid: str, line: int, text: str, *, records: Mapping, wh
            for r in readings(_rows(lay)[idxs[0]]["state"])):
         return "这一行已经记了这条读法,没写"
     return _row_or_new(path, lay, sentence, idxs=idxs, head=head, date=date, mod=mod)
+
+
+# ───────────────────────── 原子、切法记录、读哪一段、node 改名 ─────────────────────────
+# 一行一行写的反馈(行首 + 原话)上,条件行另能记四样(原子反馈 spec 第 12 节「账本」):出自哪个原子、对着哪几份切法
+# 记录、读的是哪个 node 的段、node 改名的对应。用户的陈述留在标注里,这里只记编号、地址、node 名和原子的字(原子的
+# 身份就是它的字,组名也是它)。都只在写下时核对得上标注或 app;后来那份记录删了、那一行改了,句子照样留着。
+_CUT_ID_RE = r"c-[^\s,，、:：/（）；「」]+-\d+"
+_LINE_RE = r"[fs]-[^\s,，、:：/（）；]+-\d+/\d+"
+
+
+def _app_nodes(mod) -> Optional[set]:
+    """这个 app 现在的全部 node(含子结构 node);没给 app 模块(试跑)时 None,不核。"""
+    return None if mod is None else set(mapping_mod._dag_index(mapping_mod._spec(mod)))
+
+
+def _row_ids(lay: _Layout, idxs, new: bool, from_ids: Sequence[str]) -> set:
+    """新起的行看 --from,接着写的看那几行的 from。"""
+    return set(from_ids) if new else {x for i in idxs for x in (_rows(lay)[i].get("from") or ())}
+
+
+def _record_sentences(path, lay, sentences: list, *, where, row, new, from_ids, head, date, mod,
+                      same=None, ids_needed: Sequence[str] = (), what: str = "") -> str:
+    """把几句同一种的句子接在 where / row 那一行后面(开头词不动,给 head 才换),或 new=True 新起一行(要给 where 和
+    head)。same(句子) 给出判重的键:那一行已有同样的就不重写,全有了不写文件。ids_needed:这几条记录要在那一行的
+    from 里(新起的行在 --from 里),what 是它们为什么要在的那句说明。"""
+    if not sentences:
+        raise LedgerError("没有要记的内容")
+    if new:
+        if head is None:
+            raise LedgerError("新起一行要给 --head(这条条件现在的去向)")
+        missing = [x for x in ids_needed if x not in set(from_ids)]
+        if missing:
+            raise LedgerError(f"--from 要含 {', '.join(missing)}:{what}")
+        return _row_or_new(path, lay, f"；{date} ".join(sentences), where=where, new=True, from_ids=from_ids,
+                           head=head, date=date, mod=mod)
+    idxs = _need_rows(lay, where=where, row=row)
+    missing = [x for x in ids_needed if x not in _row_ids(lay, idxs, False, ())]
+    if missing:
+        raise LedgerError(f"这一行的 from 不含 {', '.join(missing)}:{what}")
+    if same is not None:
+        have = {same(s) for i in idxs for s in _split_sentences(_rows(lay)[i]["state"])}
+        sentences = [s for s in sentences if same(s) not in have]
+        if not sentences:
+            return "这一行已经记了这几句,没写"
+    return _row_or_new(path, lay, f"；{date} ".join(sentences), idxs=idxs, head=head, date=date, mod=mod)
+
+
+def _split_sentences(state) -> list:
+    """一行 state 按「；日期 」切开的各句(去掉日期;第一段去掉开头词和日期)。只用来判重,不认原话里面的边界。"""
+    if not isinstance(state, str):
+        return []
+    parts = re.split(r"；\d{4}-\d{2}-\d{2} ", state)
+    parts[0] = re.sub(r"^\S+ \d{4}-\d{2}-\d{2} ", "", parts[0])
+    return parts
+
+
+# ── 出自哪个原子 ──
+_RE_ATOM = re.compile(_D + re.escape(ATOM_MARK) + r"(＿*)」(?:，(会话读出|用户定)是 (w-[^\s「」,，、:：/]+-\d+)「(＿*)」"
+                      r"(都要有|有一种就算|辅证|反证) (\d+)(?: / 口径 (\d+))?)?")
+
+
+@dataclass(frozen=True)
+class AtomSource:
+    """条件行里的一句「出自原子」:这条条件出自原子 atom(原子的字,也是它的组名)。feature 等几项是这个原子对着哪个
+    特征的哪一条(没写为 None):by 是谁认的,session(会话读出,缺省)/ user(用户在题里定的);只用来找定义里那句话,
+    不当归段的依据。"""
+    date: str
+    atom: str
+    feature: Optional[str] = None
+    name: Optional[str] = None
+    role: Optional[str] = None
+    number: Optional[int] = None
+    measure: Optional[int] = None
+    by: str = "session"
+
+    @property
+    def part(self) -> Optional[str]:
+        if self.role is None:
+            return None
+        return f"{self.role} {self.number}" + (f" / 口径 {self.measure}" if self.measure is not None else "")
+
+
+def atom_sources(state) -> list:
+    """一行 state 里的全部「出自原子」(按出现次序)。识别同 decisions:原话里面先遮掉,原话里的同样字样不算。"""
+    if not isinstance(state, str):
+        return []
+    ms = _mask_quotes(state)
+    by = {v: k for k, v in CITE_BY.items()}
+    out = []
+    for m in _RE_ATOM.finditer(ms):
+        num, measure = _g(state, m, 7), _g(state, m, 8)
+        out.append(AtomSource(_g(state, m, 1), _g(state, m, 2), _g(state, m, 4), _g(state, m, 5), _g(state, m, 6),
+                              int(num) if num else None, int(measure) if measure else None,
+                              by[_g(state, m, 3)] if _g(state, m, 3) else "session"))
+    return out
+
+
+def _atom_places(atom: str, records: Mapping) -> list:
+    """原子 atom 出现在哪几条记录里(记录编号,按 records 的先后)。"""
+    from path2_web.annotation.heads import line_atoms
+    return [rid for rid, r in records.items() if any(atom in line_atoms(line) for line in r.get("lines") or ())]
+
+
+def atom_sentence(atom, records: Mapping, *, feature=None, item: Optional[str] = None,
+                  features: Sequence[Mapping] = (), by: str = "session") -> str:
+    """一句「出自原子」:`出自原子「<原子的字>」[，会话读出|用户定是 <特征编号>「<特征名>」<段> <n>[ / 口径 <m>]]`。
+    records 是标注里这个 pattern 的反馈与样本({编号: 记录},由命令行外壳经 read_annotations 读好),原子要在某一行
+    里出现过(原子的字逐字相同);给了 feature 与 item 就写明这个原子对着那个特征的哪一条(核对同 cite_sentence),
+    by 缺省 session(会话读出,不记成用户的)。"""
+    from path2_web.annotation.heads import line_atoms
+    if not isinstance(atom, str) or not atom or "\n" in atom or '"' in atom:
+        raise LedgerError(f"原子的字要非空、一行、不含半角双引号: {atom!r}")
+    _balanced(atom, "原子的字", "这个原子写不进账本,把情况告诉用户")
+    if not _atom_places(atom, records):
+        have = sorted({a for r in records.values() for line in r.get("lines") or () for a in line_atoms(line)})
+        raise LedgerError(f"这个 pattern 的标注里没有原子「{atom}」;有的是: {'、'.join(have[:20]) or '(还没有原子)'}")
+    s = f"{ATOM_MARK}{atom}」"
+    if feature is None and item is None:
+        return s
+    if feature is None or item is None:
+        raise LedgerError("原子对着哪个特征的哪一条:--feature 和 --item 要一起给")
+    if by not in CITE_BY:
+        raise LedgerError(f"谁认的只能是 session / user: {by!r}")
+    fid, name, part = _feature_item(feature, item, features)
+    return s + f"，{CITE_BY[by]}是 {fid}「{name}」{part}"
+
+
+def record_atom(path, atoms: Sequence[str], *, records: Mapping, feature=None, item: Optional[str] = None,
+                features: Sequence[Mapping] = (), by: str = "session", where: Optional[str] = None,
+                row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
+                head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
+    """在条件行上写明它出自哪几个原子(每个一句「出自原子」,见 atom_sentence;records、features 同那里):接在 where
+    (重名时加 row,或只给 row)那一行后面,开头词不动;new=True 新起一行(要给 where、head)。每个原子要出现在这一行
+    from 里至少一条记录上:from 记各处编号,原子记它们共有的那件事。给了 feature 只能给一个原子。"""
+    path, lay = _open(path)
+    date = _date(date)
+    atoms = list(dict.fromkeys(atoms or ()))
+    if feature is not None and len(atoms) != 1:
+        raise LedgerError("--feature 只能配一个 --atom(说的是这个原子对着哪个特征的哪一条)")
+    sentences = [atom_sentence(a, records, feature=feature, item=item, features=features, by=by) for a in atoms]
+    idxs = None if new else _need_rows(lay, where=where, row=row)
+    ids = set(from_ids) if new else _row_ids(lay, idxs, False, ())
+    for a in atoms:
+        if not set(_atom_places(a, records)) & ids:
+            raise LedgerError(f"原子「{a}」出现在 {'、'.join(_atom_places(a, records))},"
+                              f"{'--from' if new else '这一行的 from'} 里一条都没有:from 记这个原子的各处编号")
+
+    def same(s: str):
+        got = atom_sources(f"{date} {s}")
+        return (got[0].atom, got[0].feature, got[0].part) if got else s
+
+    return _record_sentences(path, lay, sentences, where=where, row=row, new=new, from_ids=from_ids, head=head,
+                             date=date, mod=mod, same=same)
+
+
+# ── 对着哪几份切法记录 ──
+_RE_CUT_REF = re.compile(_D + re.escape(CUT_REF_MARK) + r"(" + _CUT_ID_RE + r"（[^（）；]*）(?:、" + _CUT_ID_RE
+                         + r"（[^（）；]*）)*)")
+_RE_CUT_ITEM = re.compile(r"(" + _CUT_ID_RE + r")（([^（）；]*)）")
+
+
+@dataclass(frozen=True)
+class CutRef:
+    """条件行里的一句「对着切法记录」:这条条件(或切法题的作答)对着 ids 这几份切法记录;nodes 是写下时各份记录的
+    node(和 ids 一一对应,只给人看)。"""
+    date: str
+    ids: tuple
+    nodes: tuple
+
+
+def cut_refs(state) -> list:
+    """一行 state 里的全部「对着切法记录」(按出现次序)。识别同 decisions。"""
+    if not isinstance(state, str):
+        return []
+    ms = _mask_quotes(state)
+    out = []
+    for m in _RE_CUT_REF.finditer(ms):
+        items = _RE_CUT_ITEM.findall(_g(state, m, 2))
+        out.append(CutRef(_g(state, m, 1), tuple(i for i, _ in items), tuple(n for _, n in items)))
+    return out
+
+
+def cut_ref_sentence(ids: Sequence[str], cut_records: Mapping) -> str:
+    """一句「对着切法记录」:`对着切法记录 <编号>（<node>）[、<编号>（<node>）…]`。cut_records 是标注里这个 pattern
+    的切法记录({编号: 记录},由命令行外壳经 read_annotations 读好),每份都要在里面。"""
+    ids = list(dict.fromkeys(ids or ()))
+    if not ids:
+        raise LedgerError("要给至少一份切法记录的编号(c-…)")
+    out = []
+    for cid in ids:
+        if not isinstance(cid, str) or not re.fullmatch(_CUT_ID_RE, cid):
+            raise LedgerError(f"切法记录的编号要写成 c-<机器名>-<n>: {cid!r}")
+        rec = cut_records.get(cid)
+        if rec is None:
+            raise LedgerError(f"这个 pattern 的标注里没有切法记录 {cid};有的是: {'、'.join(cut_records) or '(没有)'}")
+        node = rec.get("node")
+        if not isinstance(node, str) or not node or re.search(r"[（）；\"\n]", node):
+            raise LedgerError(f"切法记录 {cid} 的 node 名 {node!r} 写不进句子(里面有（）、；或引号)")
+        out.append(f"{cid}（{node}）")
+    return CUT_REF_MARK + "、".join(out)
+
+
+def record_cut_ref(path, ids: Sequence[str], *, cut_records: Mapping, where: Optional[str] = None,
+                   row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
+                   head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
+    """在条件行上写明它对着哪几份切法记录(cut_ref_sentence,cut_records 同那里):接在 where(重名时加 row,或只给
+    row)那一行后面,开头词不动;new=True 新起一行(要给 where、head)。那一行已经对着这几份的不重写。"""
+    path, lay = _open(path)
+    date = _date(date)
+    sentence = cut_ref_sentence(ids, cut_records)
+    have = set() if new else {c for i in _need_rows(lay, where=where, row=row)
+                              for r in cut_refs(_rows(lay)[i]["state"]) for c in r.ids}
+    todo = [c for c in dict.fromkeys(ids) if c not in have]
+    if not todo:
+        return "这一行已经对着这几份切法记录,没写"
+    if len(todo) != len(list(dict.fromkeys(ids))):
+        sentence = cut_ref_sentence(todo, cut_records)
+    return _record_sentences(path, lay, [sentence], where=where, row=row, new=new, from_ids=from_ids, head=head,
+                             date=date, mod=mod)
+
+
+# ── 读哪一段 ──
+_RE_READS = re.compile(_D + re.escape(READS_MARK) + r"(" + _NODE_RE + r"(?:、" + _NODE_RE + r")*)(?:（出自 ("
+                       + _LINE_RE + r"(?:、" + _LINE_RE + r")*)）)?")
+
+
+@dataclass(frozen=True)
+class Reads:
+    """条件行里的一句「读哪一段」:这条条件读的是 nodes 这几个 node 的段;lines 是它从哪几行推出的
+    ((记录编号, 行号),没写为空)。会话写条件时自己声明的,供核对「条件读的段在这一行挂的 node 里」。"""
+    date: str
+    nodes: tuple
+    lines: tuple = ()
+
+
+def reads(state) -> list:
+    """一行 state 里的全部「读哪一段」(按出现次序)。识别同 decisions。"""
+    if not isinstance(state, str):
+        return []
+    ms = _mask_quotes(state)
+    out = []
+    for m in _RE_READS.finditer(ms):
+        lines = tuple((x.rsplit("/", 1)[0], int(x.rsplit("/", 1)[1])) for x in (_g(state, m, 3) or "").split("、") if x)
+        out.append(Reads(_g(state, m, 1), tuple(_g(state, m, 2).split("、")), lines))
+    return out
+
+
+def _check_line(addr, records: Mapping) -> tuple:
+    """`<记录编号>/<行号>` → (记录编号, 行号);记录要在 records 里,行号是它的第几行(带 lines 的按 lines 数,旧写法的
+    按 note 的换行数,都从 1 起;只挂行首、没写字的行也算一行)。"""
+    from path2_web.annotation.heads import record_lines
+    if not isinstance(addr, str) or not re.fullmatch(_LINE_RE, addr):
+        raise LedgerError(f"行要写成 <记录编号>/<行号>(记录是 f-… / s-…,行号从 1 起): {addr!r}")
+    rid, k = addr.rsplit("/", 1)
+    rec = records.get(rid)
+    if rec is None:
+        raise LedgerError(f"这个 pattern 的标注里没有 {rid}")
+    n = len(record_lines(rec))
+    if not 1 <= int(k) <= n:
+        raise LedgerError(f"{rid} 没有第 {k} 行(它有 {n} 行)")
+    return rid, int(k)
+
+
+def reads_sentence(nodes: Sequence[str], lines: Sequence[str] = (), *, records: Optional[Mapping] = None,
+                   app_nodes=None) -> str:
+    """一句「读哪一段」:`读哪一段：<node>[、<node>…][（出自 <记录编号>/<行号>[、…]）]`。nodes 是这条条件读的段
+    (node 名;给了 app_nodes 时要是这个 app 现在的 node);lines 是它从哪几行推出(要给 records,同 atom_sentence)。"""
+    nodes = list(dict.fromkeys(nodes or ()))
+    if not nodes:
+        raise LedgerError("要给至少一个 node(这条条件读的是哪个 node 的段)")
+    for n in nodes:
+        _check_node(n, "读的段", app_nodes)
+    s = READS_MARK + "、".join(nodes)
+    lines = list(dict.fromkeys(lines or ()))
+    if lines:
+        if records is None:
+            raise LedgerError("给了出自哪几行,要连同标注里的记录一起给")
+        for x in lines:
+            _check_line(x, records)
+        s += f"（出自 {'、'.join(lines)}）"
+    return s
+
+
+def record_reads(path, nodes: Sequence[str], *, lines: Sequence[str] = (), records: Optional[Mapping] = None,
+                 where: Optional[str] = None, row: Optional[int] = None, new: bool = False,
+                 from_ids: Sequence[str] = (), head: Optional[str] = None, date: Optional[str] = None,
+                 mod=None) -> str:
+    """在条件行上声明它读哪一段(reads_sentence;给了 mod 时 node 要是这个 app 现在的 node):接在 where(重名时加
+    row,或只给 row)那一行后面,开头词不动;new=True 新起一行(要给 where、head;from 缺省是出自那几行的记录)。出自
+    那几行的记录要在这一行的 from 里。那一行已有同样一句的不重写。"""
+    path, lay = _open(path)
+    date = _date(date)
+    sentence = reads_sentence(nodes, lines, records=records, app_nodes=_app_nodes(mod))
+    rids = list(dict.fromkeys(x.rsplit("/", 1)[0] for x in lines or ()))
+    if new and not from_ids:
+        from_ids = rids
+
+    def same(s: str):
+        got = reads(f"{date} {s}")
+        return (got[0].nodes, got[0].lines) if got else s
+
+    return _record_sentences(path, lay, [sentence], where=where, row=row, new=new, from_ids=from_ids, head=head,
+                             date=date, mod=mod, same=same, ids_needed=rids,
+                             what="条件从哪几行推出,那几条记录就是它的来源")
+
+
+# ── node 改名 ──
+_RE_RENAME = re.compile(_D + re.escape(RENAME_MARK) + r"(" + _NODE_RE + r") → (" + _NODE_RE + r")")
+
+
+@dataclass(frozen=True)
+class Rename:
+    """条件行里的一句「node 改名」:app 里的 node old 改叫 new(标注里存的、账本里写的旧名,按它找新名)。"""
+    date: str
+    old: str
+    new: str
+
+
+def renames_in(state) -> list:
+    """一行 state 里的全部「node 改名」(按出现次序)。识别同 decisions。"""
+    if not isinstance(state, str):
+        return []
+    ms = _mask_quotes(state)
+    return [Rename(_g(state, m, 1), _g(state, m, 2), _g(state, m, 3)) for m in _RE_RENAME.finditer(ms)]
+
+
+def renames(session: Optional[Mapping]) -> dict:
+    """会话段里记下的全部 node 改名:{旧名: 现在的名字}。按记下的日期先后(同一天按行、句的先后)排,后记的盖住先记的;
+    改过几次的顺着走到最后一个名字(A→B、B→C 时 A、B 都对到 C)。"""
+    found = []
+    for i, row in enumerate((session or {}).get("conditions") or []):
+        for k, r in enumerate(renames_in(row.get("state"))):
+            found.append((r.date, i, k, r))
+    step = {}
+    for *_, r in sorted(found, key=lambda x: x[:3]):
+        step[r.old] = r.new
+    return {old: current_node(old, step) for old in step}
+
+
+def current_node(name: str, mapping: Mapping) -> str:
+    """name 顺着改名对应(renames 的结果,或一步一步的 {旧: 新})走到现在的名字;没改过名的原样返回。"""
+    seen = {name}
+    while name in mapping and mapping[name] not in seen:
+        name = mapping[name]
+        seen.add(name)
+    return name
+
+
+def rename_sentence(old: str, new: str, *, app_nodes=None, known: Optional[Mapping] = None) -> str:
+    """一句「node 改名」:`node 改名：<旧名> → <新名>`。给了 app_nodes(这个 app 现在的 node)时,新名要在里面、旧名
+    不能还在(旧名还在就不是改名,是拆分或另起,由会话判、出题);known 是会话段里已记的改名,新名顺着它不能绕回旧名。"""
+    _check_node(old, "旧名")
+    _check_node(new, "新名", app_nodes)
+    if old == new:
+        raise LedgerError(f"旧名和新名一样: {old}")
+    if app_nodes is not None and old in app_nodes:
+        raise LedgerError(f"{old} 还是这个 app 现在的 node:旧名还在就不是改名(是拆分或另起一个),不记改名")
+    if current_node(new, known or {}) == old:
+        raise LedgerError(f"{new} 已经记成由 {old} 改名而来的反方向(会绕回 {old}),先看清账本里已记的改名")
+    return f"{RENAME_MARK}{old} → {new}"
+
+
+def record_rename(path, old: str, new: str, *, where: Optional[str] = None, row: Optional[int] = None,
+                  new_row: bool = False, date: Optional[str] = None, mod=None) -> str:
+    """记一次 node 改名(rename_sentence;给了 mod 时核新名在 app 里、旧名不在):接在 where(缺省是新名)那一行后面,
+    开头词不动;那一行还没有时 new_row=True 新起一行(where 缺省新名,from 为空,开头词 noted)。同一句已记过不重写。"""
+    path, lay = _open(path)
+    date = _date(date)
+    sentence = rename_sentence(old, new, app_nodes=_app_nodes(mod), known=renames(lay.sess()))
+    where = where or (None if row is not None and not new_row else new)
+
+    def same(s: str):
+        got = renames_in(f"{date} {s}")
+        return (got[0].old, got[0].new) if got else s
+
+    return _record_sentences(path, lay, [sentence], where=where, row=row, new=new_row, from_ids=(),
+                             head="noted" if new_row else None, date=date, mod=mod, same=same)
 
 
 # ───────────────────────── 定格 ─────────────────────────
