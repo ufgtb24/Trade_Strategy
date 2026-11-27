@@ -1,7 +1,8 @@
 # 会话读行首的规矩与账本新写法
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-26 parallel-tickets ticket-20 @ worktree impl/20-round-ledger-and-head-rules
 Blocked by: 19
 
 ## Purpose
