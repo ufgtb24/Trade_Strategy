@@ -535,3 +535,13 @@ belong in its design, without a separate definition of done or dependency semant
 Distribute these rules through `customize-issue-tracker`, preserving documented
 project differences. Rule installation does not modify official plugin caches,
 unrelated projects, models or existing ticket artifacts.
+
+## Project extension: paths the test suite does not read
+
+This section is local to this project; keep it when syncing the shared template.
+For the tested-versus-merged comparison (Execution in linked worktrees, step 6),
+changes confined to `docs/` and to Markdown files at the repository root do not
+count. No test reads them (checked 2026-11-26; `tests/path2/test_self_contained.py`
+reads Markdown under `path2/`, which therefore counts). A change that makes a test
+read one removes it here. The full comparison:
+`git diff --quiet <tested> HEAD -- . ':!.scratch' ':!docs' ':(exclude,glob)*.md'`

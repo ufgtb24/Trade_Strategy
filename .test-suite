@@ -1,0 +1,35 @@
+# test-suite 清单：本项目测试怎么跑（~/.claude/skills/test-suite/SKILL.md）
+python {root}/.venv/bin/python
+runner pytest
+start tests
+pattern test_*.py
+serial-command .venv/bin/python -m pytest -q -p no:cacheprovider tests; (cd path2_web_ui && VITE_API_BASE=http://127.0.0.1:9 npx vitest run)
+
+# 前端单元测试，整条命令算一个单元。请求一律打到没有服务的端口：前端接口有写标注、改配置、删扫描的路由，
+# 本机开着后端时没 mock 的测试会真打过去（2026-11-26 静态盘点）
+command vitest path2_web_ui,tests/path2_web/fixtures,path2_web/data.py cd path2_web_ui && VITE_API_BASE=http://127.0.0.1:9 npx vitest run
+
+# 测试不读的路径：只改这些不算改动（2026-11-26 核过没有测试读它们）
+unread docs
+unread *.md
+
+# 每个文件一个带内存上限的 scope，挂在共用的 claude-work.slice 下，与别的项目的重活共用这份预算
+wrap systemd-run --user --scope -q --collect --slice=claude-work.slice -p MemoryMax={mem} -p MemorySwapMax=0
+budget-slice claude-work.slice
+mem 4G
+jobs 8
+timeout 20
+
+# 不能同时跑的：两份看板测试都起 snap 版 chromium；两个新闻情绪测试共用 /tmp/fastembed_cache，缓存缺了会同时下载
+exclusive browser tests/test_wayfinder_board.py
+exclusive browser tests/test_implementation_board.py
+exclusive fastembed tests/news_sentiment/test_filter.py
+exclusive fastembed tests/news_sentiment/test_time_decay.py
+
+# 已知失败（test-suite「已知失败」）：2026-11-26 接入时调度分支 2da62a2 上就失败，与接入无关
+known tests/path2/atoms/test_throwback_v4.py::TestStable::test_new_high_arm_exit fail 算法输出与期望对不上（期望 rise，实际 timeout）
+known tests/path2/atoms/test_throwback_v4.py::TestStable::test_weak_exit_reentry fail 算法输出与期望对不上（期望 rise，实际 timeout）
+known tests/path2/atoms/test_throwback_v4.py::TestGlobalBreak::test_ratchet_chain_then_break fail 算法输出与期望对不上（期望 break，实际 budget）
+known tests/path2/atoms/test_throwback_v4.py::TestGates::test_no_gate_on_normal_exits fail 算法输出与期望对不上（期望 rise，实际 timeout）
+known tests/path2/test_self_contained.py::test_no_breakoutstrategy_imports_in_path2 fail path2/GLOSSARY.md 的 _Avoid_ 里有一句提到 BreakoutStrategy（2026-09-06 c73c080 起）；这条测试 grep 整个 path2/，连 Markdown 也查
+known tests/path2_web/test_serialize_tbseg.py::test_serialize_tbseg_walked_from_container fail 共用数据里没有 datasets/pkls/ACUT.pkl

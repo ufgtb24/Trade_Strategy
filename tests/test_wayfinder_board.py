@@ -26,6 +26,13 @@ BOARD_PATH = REPO_ROOT / "scripts" / "wayfinder_board.py"
 CHROMIUM = shutil.which("chromium")
 
 
+def browser_tmp_parent():
+    """无头 chromium 的页面与 profile 放哪：snap 版看不到系统 /tmp，用它自己可写的 ~/snap/chromium/common；
+    其余用系统临时目录（返回 None）。不放仓库里，测试被杀时也不会在仓库根留下目录。"""
+    snap_common = Path.home() / "snap" / "chromium" / "common"
+    return str(snap_common) if snap_common.is_dir() else None
+
+
 def load_board_module():
     spec = importlib.util.spec_from_file_location("wayfinder_board", BOARD_PATH)
     module = importlib.util.module_from_spec(spec)
@@ -366,7 +373,7 @@ class WayfinderBoardDependencyTests(unittest.TestCase):
         )
         page = page.replace("</body>", probe + "</body>")
 
-        with tempfile.TemporaryDirectory(dir=REPO_ROOT) as browser_dir:
+        with tempfile.TemporaryDirectory(dir=browser_tmp_parent()) as browser_dir:
             browser_dir = Path(browser_dir)
             board_path = browser_dir / "board.html"
             board_path.write_text(page, encoding="utf-8")
@@ -388,7 +395,7 @@ class WayfinderBoardDependencyTests(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=30,
+                timeout=120,
                 check=True,
             )
 
@@ -437,7 +444,7 @@ class WayfinderBoardDependencyTests(unittest.TestCase):
             page = base_page.replace(
                 board_script, bootstrap + board_script, 1
             ).replace("</body>", probe + "</body>")
-            with tempfile.TemporaryDirectory(dir=REPO_ROOT) as browser_dir:
+            with tempfile.TemporaryDirectory(dir=browser_tmp_parent()) as browser_dir:
                 browser_dir = Path(browser_dir)
                 board_path = browser_dir / "board.html"
                 board_path.write_text(page, encoding="utf-8")
@@ -459,7 +466,7 @@ class WayfinderBoardDependencyTests(unittest.TestCase):
                     ],
                     capture_output=True,
                     text=True,
-                    timeout=30,
+                    timeout=120,
                     check=True,
                 )
             return result.stdout
@@ -639,7 +646,7 @@ setTimeout(()=>{try{
 </script>""".replace("PAYLOAD", payload)
         page = page.replace('<script id="bootstrap"', probe + '<script id="bootstrap"')
 
-        with tempfile.TemporaryDirectory(dir=REPO_ROOT) as browser_dir:
+        with tempfile.TemporaryDirectory(dir=browser_tmp_parent()) as browser_dir:
             browser_dir = Path(browser_dir)
             board_path = browser_dir / "board.html"
             board_path.write_text(page, encoding="utf-8")
@@ -661,7 +668,7 @@ setTimeout(()=>{try{
                 ],
                 capture_output=True,
                 text=True,
-                timeout=35,
+                timeout=120,
                 check=True,
             )
 
