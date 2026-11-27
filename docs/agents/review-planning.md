@@ -87,7 +87,8 @@ data, not before the training run, which cannot.
    let machine checks compare the full output with the trial; if it is cheap,
    review the full output before the ticket is done.
 3. **Which version**: the version that will be built on. A gate at the end of a
-   ticket comes after the machine checks, the independent code review and its
+   ticket comes after the machine checks (except the full test suite, which runs
+   once after the gate, before merging), the independent code review and its
    fixes, and any regeneration they require; merging and completion come after the
    gate. Record the reviewed version (a commit or an artifact hash) in the
    question's answer and under `evidence/<NN>/`. A material change to the reviewed
