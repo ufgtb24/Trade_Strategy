@@ -88,6 +88,9 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 ## 开发环境
 - 包管理：`uv`（`uv add` / `uv run` / `uv sync`）
+- 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest（`path2_web_ui/`）。
+  - **全量**：照清单 `.test-suite` 跑。装了 test-suite skill 时运行 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟），否则照清单里的 `serial-command` 跑。
+  - **单个文件**：在仓库根目录 `uv run pytest <文件>`；别不带路径直接跑 `pytest`，那会多收 `BreakoutStrategy/` 下的测试。前端在 `path2_web_ui/` 里 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run <文件>`：请求打到空端口，碰不到本机开着的后端（它有写标注、删扫描的接口）。
 
 ## 在 git worktree 里开发
 
