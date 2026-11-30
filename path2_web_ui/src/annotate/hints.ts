@@ -18,7 +18,7 @@
  * - 一行挂着 node、话还空着:列这些 node 下用过的原子(同 pattern 的在前,再是别的 pattern 上同名 node 的);
  * - 在一行里敲字:先是整行,再是原子和特征。整行拿这一行的全部字去筛(挑了就把这一行整个换成那一行),最多 LINE_MAX
  *   条;原子和特征拿「正在打的那一段」去筛(hintQuery:从光标往回到最近的标点、空白、原子或行首)。筛 = 候选的字里
- *   一字不差地含着筛的字(英文不分大小写),只留筛中的,筛中的那一段加粗;
+ *   一字不差地含着筛的字(英文不分大小写),只留筛中的,筛中的那一段加粗;名字就是这一段的特征不列(挑了字不变);
  * - 排(用户定的次序):按档(同 pattern 同 node 用过 → 同 pattern 别的 node → 其余),同档处数多的在前,处数一样时
  *   最近用过的在前(D1),最后按字;一共最多 HINT_MAX 条(D1 约 8 条)。
  *
@@ -268,8 +268,10 @@ export function typedHints(pool: HintPool, ctx: HintCtx, whole: string | null, q
       .map(e => ({ e, tier: tierOf(e, ctx), match: find(e.text, all) })).filter(x => x.match))
       .slice(0, LINE_MAX)
     : []
+  // 名字和正在打的那一段一字不差的特征不列:挑了字不变,白白吃掉一下 Enter
+  const same = (e: Entry) => e.kind === 'feature' && e.text.toLowerCase() === q.toLowerCase()
   const rest = q
-    ? rank([...pool.atoms, ...pool.features].map(e => ({ e, tier: tierOf(e, ctx), match: find(e.text, q) }))
+    ? rank([...pool.atoms, ...pool.features].filter(e => !same(e)).map(e => ({ e, tier: tierOf(e, ctx), match: find(e.text, q) }))
       .filter(x => x.match))
     : []
   return [...lines, ...rest].slice(0, HINT_MAX).map(toItem(ctx))

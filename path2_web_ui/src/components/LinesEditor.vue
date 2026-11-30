@@ -428,8 +428,13 @@ function followRows(list: number[], changes: readonly RowChange[]): number[] {
 watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
   const p = pending
   pending = null
-  if (key !== oldKey) resetHistory()
-  else if (!p) {
+  if (key !== oldKey) {
+    // 换了一份草稿(面板关旧开新,编辑器不卸载):撤销栈清空,提示列表收起,上一份草稿上的「Esc 收起过」「刚敲过字」作废
+    resetHistory()
+    dismissed = null
+    typedAt = null
+    closeHint()
+  } else if (!p) {
     const next = followExternal(prevLines, ids.value, lines, newId)
     if (next) { ids.value = next; rebaseTop(history, captureRows(lines, next)) } else resetHistory()
   } else if (p.kind === 'restore') ids.value = p.ids!

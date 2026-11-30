@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type CDPSession, type Page, type TestInfo } from '@playwright/test'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
@@ -27,7 +27,8 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  *    截图 feedback-hints-dates.png;
  * 3. 共享的一行:挑 i-e2e-50 那一行,没改直接存、带上 i-e2e-50;重开改字,shared by 3 places,选 all 各处一批改齐
  *    (AAPL 两处只换那一行的原话,各自的行首不动);再打开不改直接 Enter:不问、照常关;
- * 4. 只有这一处的共享行(907):改字直接存,共享标识留着、不问。
+ * 4. 只有这一处的共享行(907):改字直接存,共享标识留着、不问;顺带模拟输入法(CDP 组字、上屏,同
+ *    e2e/feedback-atoms.spec.ts):组字中不弹提示,上屏后才按上屏的字筛。
  * 断言都在刷新后对后端重放出的标注做,并确认没有被拒的批次(页面上的乐观状态会掩盖拒收)。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -126,6 +127,20 @@ async function openOnDay(page: Page, day: number) {
 }
 
 /** 面板关了、动作都存完、没有被拒的批次。 */
+/** 模拟输入法(Chromium 的 CDP):组字、上屏。 */
+function ime(cdp: CDPSession, page: Page) {
+  return {
+    compose: async (t: string) => {
+      await cdp.send('Input.imeSetComposition', { text: t, selectionStart: t.length, selectionEnd: t.length })
+      await page.waitForTimeout(30)
+    },
+    commit: async (t: string) => {
+      await cdp.send('Input.insertText', { text: t })
+      await page.waitForTimeout(60)
+    },
+  }
+}
+
 async function saved(page: Page) {
   await expect(panel(page)).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().flushed().then(() => true))).toBe(true)
@@ -362,18 +377,28 @@ test.describe('提示列表、整行挑选与共享的一行(new_step + 手写 m
     await saved(page)
   })
 
-  test('只有这一处的共享行:改字直接存,共享标识留着、不问', async ({ page }) => {
+  test('只有这一处的共享行:改字直接存,共享标识留着、不问;组字中不弹提示,上屏后才弹', async ({ page }) => {
     const d = plan.dates[plan.days[3]]
     await openCompare(page, d)
     await openOnDay(page, plan.days[3])
     await expect(panel(page)).toHaveAttribute('data-editing', 'f-e2e-907')
     await note(page).click()
     await page.keyboard.press('End')
+    await page.keyboard.type('，')
+    const k = ime(await page.context().newCDPSession(page), page)
+    await k.compose('f'); await k.compose('fang')
+    await expect(hints(page)).toHaveCount(0)                    // 组字中:拼音还在输入法里,不弹
+    await k.commit('放')
+    await expect(hints(page).first()).toBeVisible()              // 上屏:按「放」筛
+    expect((await listed(page)).map(([, t]) => t)).toContain('放量突破')
+    await page.keyboard.press('Escape')
+    await expect(hints(page)).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
     await page.keyboard.type('了')
     await expect(hints(page)).toHaveCount(0)
     await page.keyboard.press('Enter')
     await saved(page)
     await reload(page)
-    expect((await onDay(page, d))[0].lines).toEqual([{ body: ['孤零零的一行了'], issue: 'i-e2e-60' }])
+    expect((await onDay(page, d))[0].lines).toEqual([{ body: ['孤零零的一行，放了'], issue: 'i-e2e-60' }])
   })
 })

@@ -139,6 +139,12 @@ describe('敲字:先整行、再原子和特征;就地筛,按档、处数、最�
     expect(typedHints(pool, ctx(['step'], { selfId: 'f-pc-5' }), '放量', '放量').map(i => i.text)).not.toContain('放量之后回落')
   })
 
+  it('名字就是正在打的那一段的特征不列(挑了字不变,白吃一下 Enter);原子照列(挑了把这几个字换成原子)', () => {
+    const p = buildHintPool(state([chart('AAA', [fb('f-pc-1', [line([{ atom: '缩量' }, '后'])])])],
+                                  [{ id: 'w-pc-1', name: '缩量' }, { id: 'w-pc-2', name: '缩量横盘' }]))
+    expect(pick(typedHints(p, ctx(), null, '缩量'))).toEqual([['atom', '缩量', 1], ['feature', '缩量横盘', 0]])
+  })
+
   it('英文不分大小写', () => {
     expect(pick(typedHints(pool, ctx(), 'volume', 'volume'))).toEqual([['line', 'ABC Volume', 1]])
   })

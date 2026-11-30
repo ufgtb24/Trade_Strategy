@@ -56,13 +56,14 @@ async function mountEditor(start: DraftLine[], extra: { foreign?: (ForeignSource
     held.push(rec)
     return () => { rec.released = true }
   }
+  const key = ref(0)
   const Host = defineComponent(() => () => h(LinesEditor, {
-    lines: lines.value, cur: cur.value, ops, tid: 't', hints: SOURCE, foreign: extra.foreign ?? [],
+    lines: lines.value, cur: cur.value, ops, tid: 't', hints: SOURCE, foreign: extra.foreign ?? [], historyKey: key.value,
     ...(extra.noEsc ? {} : { holdEsc }),
   }))
   w = mount(Host, { attachTo: document.body })
   await flushPromises()
-  return { lines, held, picks, body: () => toStoredLines(lines.value).map(l => l.body) }
+  return { lines, held, picks, key, body: () => toStoredLines(lines.value).map(l => l.body) }
 }
 const area = (k = 0) => w!.findAll('[data-testid="t-note"]')[k].element as HTMLTextAreaElement
 const items = () => w!.findAll('[data-testid="t-hint"]').map(x => [x.attributes('data-kind'), x.attributes('data-text'),
@@ -202,6 +203,20 @@ describe('Esc', () => {
     await type(el, '缩量,缩了没', 6)
     expect(items()).toEqual([])
     expect(held.at(-1)!.released).toBe(true)
+  })
+  it('换了一份草稿(宿主关旧开新,编辑器不卸载):上一份上的「Esc 收起过」作废,新的一份挂上 node 照样弹', async () => {
+    const { held, lines, key } = await mountEditor([{ text: '', nodes: [blk('step')] }])
+    const el = area()
+    await place(el, 0)
+    expect(items()).toHaveLength(2)
+    held[0].exit()                                         // 宿主关旧开新时退掉各层:提示那一层被 Esc 收起
+    await flushPromises()
+    expect(items()).toEqual([])
+    lines.value = [{ text: '', nodes: [blk('step')] }]
+    key.value++
+    await flushPromises()
+    await place(area(), 0)
+    expect(items()).toHaveLength(2)
   })
   it('宿主不接 Esc 时编辑器自己接:Esc 收起列表,不往外传', async () => {
     await mountEditor([{ text: '', nodes: [] }], { noEsc: true })
