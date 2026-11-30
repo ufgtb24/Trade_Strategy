@@ -308,11 +308,14 @@ export function sampleValue(symbol: string, smp: AnnSample): Record<string, unkn
   return v
 }
 
+/** 一条 note 可以不写的记录(样本)要存的 note:新写法给 lines(note 由它派生),旧写法给一段 note;都不给 = 不带 note。 */
+export interface NoteContent { lines?: AnnLine[]; note?: string }
+
 /**
  * 样本换上要存的 note,其余键不变:content.lines 给了是新写法,note 由它派生(linesNote;派生出空串时不带 note,
  * 同后端「正样本 note 可以为空串即不带」);没给是旧写法的一段 note(去首尾空白后为空就不带);都不给 = 不带 note。
  */
-export function withSampleNote(smp: AnnSample, content: { lines?: readonly AnnLine[]; note?: string }): AnnSample {
+export function withSampleNote(smp: AnnSample, content: NoteContent): AnnSample {
   const next: AnnSample = { ...smp }
   delete next.note
   delete next.lines
@@ -322,6 +325,11 @@ export function withSampleNote(smp: AnnSample, content: { lines?: readonly AnnLi
     if (note) next.note = note
   } else if (content.note?.trim()) next.note = content.note
   return next
+}
+
+/** 样本换上 content 之后和现在存下的一样(存进操作的值逐键相同):这时不用写。 */
+export function sameSampleNote(symbol: string, smp: AnnSample, content: NoteContent): boolean {
+  return JSON.stringify(sampleValue(symbol, smp)) === JSON.stringify(sampleValue(symbol, withSampleNote(smp, content)))
 }
 
 /**

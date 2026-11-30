@@ -59,8 +59,8 @@
       </template>
 
       <span class="ann-k" :title="LINES_TITLE">lines</span>
-      <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="lineOps" tid="feedback" placeholder="required"
-                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="headOps" :history-key="fb.opens"
+      <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="fb.lineOps" tid="feedback" placeholder="required"
+                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="fb.headOps" :history-key="fb.opens"
                    :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="UNPLACED_HINT">
@@ -186,7 +186,7 @@ import {
   clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
-import LinesEditor, { type HeadOps, type LinesOps } from './LinesEditor.vue'
+import LinesEditor from './LinesEditor.vue'
 
 const props = defineProps<{
   /** node 对到的用户特征名(同 band 表头里写的);没有为 null */
@@ -302,23 +302,6 @@ const reason = computed<Reason | null>(() => {
 function toggleNode(n: string, onLine = false) {
   const i = fb.toggleNode(n, onLine)
   if (i >= 0) void editor.value?.focusLine(i)
-}
-const lineOps: LinesOps = {
-  focus: i => fb.focusLine(i),
-  setText: (i, text, atoms) => fb.setLineText(i, text, atoms),
-  split: (i, at) => fb.splitLine(i, at),
-  mergeUp: i => fb.mergeUp(i),
-  restore: (lines, cur) => fb.replaceLines(lines, cur),
-  pickLine: (i, pick) => fb.pickLine(i, pick),
-}
-const headOps: HeadOps = {
-  dial: (i, j, which, steps) => fb.dialHead(i, j, which, steps),
-  agree: (i, j, which) => fb.agreeHead(i, j, which),
-  reset: (i, j, which) => fb.resetHead(i, j, which),
-  cycle: (i, j) => fb.cycleGroup(i, j),
-  deny: (i, j) => fb.denyHead(i, j),
-  add: (i, j) => fb.addHead(i, j),
-  addDates: (i, j) => fb.addDatesHead(i, j),
 }
 
 /** 保存;choice 是点 all / only this 时给的。只差没选 all / only this 时不算「没存成」(need 一行已经说了)。 */

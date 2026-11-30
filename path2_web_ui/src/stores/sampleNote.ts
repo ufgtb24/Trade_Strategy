@@ -19,6 +19,7 @@
  *   原子或整行挑来的存成新形状(lines,note 由它派生),只有字的照旧存一段 note。存成新形状时整条至少一行有字才存得了
  *   (problems 的 note);拨到和同一个 node 上另一份切法记录相交时存不了(problems 的 cut)。
  *
+ * `≠app` 的悬停存后照状态接口给的核对事实,和反馈面板同一份(stores/feedback.ts 的 cutChecks)。
  * 存(save):Enter 或点 save;条件满足才存,样本与行首拨出的切法记录同一批写(stores/annotation.ts 的 saveSampleNote),
  * 存了按存下的重开一份草稿(切法草稿换成存下的那几份)。dirty 为真表示有没存的改动(内容和存下的不一样,或有切法
  * 记录要写)。
@@ -27,7 +28,7 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { findSample, sampleValue, withSampleNote } from '../annotate/model'
+import { findSample, sameSampleNote } from '../annotate/model'
 import { fromNote, fromStored, optionalNoteContent, saveable } from '../annotate/draftLines'
 import type { HintSource } from '../annotate/hints'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
@@ -116,9 +117,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     const d = draft.value
     if (!d) return false
     const hit = ann.state ? findSample(ann.state, d.sampleId) : null
-    const changed = !!hit && JSON.stringify(sampleValue(hit.chart.symbol, hit.sample))
-      !== JSON.stringify(sampleValue(hit.chart.symbol, withSampleNote(hit.sample, content.value)))
-    return changed || lineDraft.cutWrites(d).length > 0
+    return (!!hit && !sameSampleNote(hit.chart.symbol, hit.sample, content.value)) || lineDraft.cutWrites(d).length > 0
   })
 
   /** 存:条件满足、有改动才存;存了按存下的重开草稿。返回存没存(没有改动时什么都不写,也算存了)。 */
@@ -145,11 +144,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   return {
     draft, opens, problems, dirty, hints, save, discard, escape, holdEsc,
     canAttach: lineDraft.canAttach, heads: lineDraft.heads, clash: lineDraft.clash, curNodes: lineDraft.curNodes,
-    foreign: lineDraft.foreign, awaiting: lineDraft.awaiting, takeSpan: lineDraft.takeSpan, buyNode: lineDraft.buyNode,
-    toggleNode: lineDraft.toggleNode, focusLine: lineDraft.focusLine, setLineText: lineDraft.setLineText,
-    splitLine: lineDraft.splitLine, mergeUp: lineDraft.mergeUp, replaceLines: lineDraft.replaceLines,
-    pickLine: lineDraft.pickLine, dialHead: lineDraft.dialHead, agreeHead: lineDraft.agreeHead,
-    resetHead: lineDraft.resetHead, cycleGroup: lineDraft.cycleGroup, denyHead: lineDraft.denyHead,
-    addHead: lineDraft.addHead, addDatesHead: lineDraft.addDatesHead,
+    foreign: lineDraft.foreign, awaiting: lineDraft.awaiting, takeSpan: lineDraft.takeSpan, toggleNode: lineDraft.toggleNode,
+    lineOps: lineDraft.lineOps, headOps: lineDraft.headOps,
   }
 })

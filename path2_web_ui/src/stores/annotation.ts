@@ -61,11 +61,11 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
 import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, cutValue, featureByName, featureValue, feedbackValue, findBox,
-  findCut, findFeedback, findSample, linesNodes, linesNote, mergePlan, mergeRecords, newId, sampleValue, toggleAttr,
-  withSampleNote,
+  findCut, findFeedback, findSample, linesNodes, linesNote, mergePlan, mergeRecords, newId, sameSampleNote, sampleValue,
+  toggleAttr, withSampleNote,
   toggleParent, unmergedBox, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
-  type MergePlan, type MergeRecord, type ParentRow,
+  type MergePlan, type MergeRecord, type NoteContent, type ParentRow,
 } from '../annotate/model'
 import { draftToFeedback, saveProblems, type FeedbackDraft } from '../annotate/feedback'
 import type { LineShareWrite } from '../annotate/sharedLines'
@@ -86,8 +86,6 @@ export type Tool = 'box' | 'point' | 'feedback'
 /** 存反馈、样本的 note 时一起写的一份切法记录(stores/lineDraft.ts 的 cutWrites):id 为 null 是新的一份(编号存时取);
  *  value 为 null 是删掉 id 那份(两头都回到没动)。value 不带编号与股票(股票取这条记录的)。 */
 export interface CutWrite { id: string | null; value: Omit<AnnCut, 'id'> | null }
-/** 样本要存的 note(saveSampleNote):新写法给 lines(note 由它派生),旧写法给一段 note;都不给 = 不带 note。 */
-export interface SampleNote { lines?: AnnLine[]; note?: string }
 
 /** 一条保存被拒的原因:code、后端的原话,以及涉及的样本、框编号(有就带)。 */
 export interface SaveProblem { code: string; message: string; sample?: string; box?: string }
@@ -649,20 +647,16 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * 不要求 compare:只改字、标原子、整行挑来在 annotate 下照样存得了;切法记录只在有这只股票的现算结果时才会有。
    * 返回存没存(样本找不到、还没读到标注时不存)。
    */
-  function saveSampleNote(sampleId: string, content: SampleNote, cuts: readonly CutWrite[] = []): boolean {
+  function saveSampleNote(sampleId: string, content: NoteContent, cuts: readonly CutWrite[] = []): boolean {
     const hit = state.value ? findSample(state.value, sampleId) : null
     if (!machine.value || !hit) return false
     const symbol = hit.chart.symbol
     const cutOps = cutOpsFor(symbol, cuts, machine.value, takeSeqs(cuts.filter(c => c.id === null && c.value).length))
     const write = sampleIntent(sampleId, x => withSampleNote(x, content))
     commit((r) => {
-      const ops: AnnOp[] = []
       const h = findSample(r.state, sampleId)
       if (!h) return []
-      const [op] = write(r)
-      if (op && JSON.stringify(sampleValue(h.chart.symbol, h.sample)) !== JSON.stringify(op.value)) ops.push(op)
-      ops.push(...cutWriteOps(r, cutOps))
-      return ops
+      return [...(sameSampleNote(h.chart.symbol, h.sample, content) ? [] : write(r)), ...cutWriteOps(r, cutOps)]
     })
     return true
   }

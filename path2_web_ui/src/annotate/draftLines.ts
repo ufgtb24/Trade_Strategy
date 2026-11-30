@@ -26,7 +26,7 @@
  * - 旧形状(note + 点出的 node)打开时按换行拆成没有行首的行(fromNote,严格按 '\n' 拆,空行留着);
  * - toStoredLines:各行 → 存进记录的 lines。
  */
-import { copyAnnLine, type AnnLine, type AnnLineNode } from './model'
+import { copyAnnLine, type AnnLine, type AnnLineNode, type NoteContent } from './model'
 import { bodyOf, copyAtoms, fromBody, sameBody, shiftAtoms, splitByNewlines, type AtomSpan } from './atomText'
 import type { LinePick } from './hints'
 
@@ -195,7 +195,7 @@ export function toStoredLines(lines: readonly DraftLine[], shares?: readonly Lin
  * (note 由存储照它派生;挑来的整行只记出处、不带共享标识:正样本、盲看里挑整行是复制,D14);其余存一段 note,
  * 去首尾空白后为空就不存。存成新形状时整条至少一行有字才存得了(saveable),由调用方另查。
  */
-export function optionalNoteContent(lines: readonly DraftLine[], storedNew: boolean): { lines?: AnnLine[]; note?: string } {
+export function optionalNoteContent(lines: readonly DraftLine[], storedNew: boolean): NoteContent {
   if (!lines.some(l => l.text.trim() !== '' || headed(l) || !!l.pick)) return {}
   if (storedNew || needsLines(lines)) return { lines: toStoredLines(lines) }
   const note = draftText(lines)

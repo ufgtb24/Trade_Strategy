@@ -29,7 +29,7 @@
       </div>
 
       <!-- note:行首 + 原话(同反馈面板的编辑器);按键只作用于这里,不往页面的全局快捷键传 -->
-      <div v-if="sn.draft" class="sample-note" data-testid="sample-note-area" @keydown="onNoteKey">
+      <div v-if="sn.draft" ref="noteArea" class="sample-note" data-testid="sample-note-area" @keydown="onNoteKey">
         <span class="ann-k" :title="NODES_TIP">nodes</span>
         <div class="ann-row" data-testid="sample-nodes">
           <button v-for="n in nodes" :key="n" type="button"
@@ -41,8 +41,8 @@
         </div>
 
         <span class="ann-k" :title="NOTE_TIP">note</span>
-        <LinesEditor ref="editor" :lines="sn.draft.lines" :cur="sn.draft.cur" :ops="lineOps" tid="sample"
-                     :heads="sn.heads" :head-ops="headOps" :history-key="sn.opens" :hints="sn.hints"
+        <LinesEditor ref="editor" :lines="sn.draft.lines" :cur="sn.draft.cur" :ops="sn.lineOps" tid="sample"
+                     :heads="sn.heads" :head-ops="sn.headOps" :history-key="sn.opens" :hints="sn.hints"
                      :hold-esc="sn.holdEsc" :foreign="sn.foreign" />
 
         <div v-if="sn.dirty || shownProblems.length" class="ann-hdr smp-foot" data-testid="sample-note-foot">
@@ -102,6 +102,7 @@
  *   · 按键(焦点在这一块里):Enter 存(提示列表开着时是挑提示);Esc 逐层退——先收起提示列表、再退出「等你在图上
  *     拖一段」,都退完了丢掉没存的改动、焦点离开这一块。按键都挡在这一块里,不往页面的全局快捷键传(Delete 不删框、
  *     PageUp / PageDown 不换股、Enter 不开反馈面板……),空格在按钮、行首日期上不做浏览器默认的「点一下」;
+ *     焦点在这一块里时到别处拖了一下(平移、补认在主图上拖日期),焦点还回原处(同反馈面板),点一下不还;
  *   · 有没存的改动时下面一行写 unsaved 和 save;存不了时(挂了行首或标了原子却一个字都没写、拨出的切法和另一份相交)
  *     试过保存之后写 need 与缺的那一样。换了选中的样本,没存的改动丢掉(同反馈面板关掉不存);
  * - members:成员链(MemberChain),点成员框拿掉、点画了没收的空槽收进;
@@ -109,15 +110,16 @@
  *   跨过样本日的排最后(变淡、收不进,悬停写 crosses sample date);
  * - compare 下成员链下面多一块 diagnose(SampleDiagnose:match 与样本日那天 app 在场的 event,只给类别)。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useSampleNoteStore, type SampleNoteProblem } from '../stores/sampleNote'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
 import { nodeChoices } from '../annotate/feedback'
 import { draftNodes } from '../annotate/draftLines'
-import { isComposingKey, keepsKeyInPanel, typesText } from './feedbackPanel'
-import LinesEditor, { type HeadOps, type LinesOps } from './LinesEditor.vue'
+import { isDrag } from '../annotate/boxGeometry'
+import { keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
+import LinesEditor from './LinesEditor.vue'
 import { emptySlots } from '../annotate/membership'
 import { boxesOnlyFor, othersOf, sampleLetters, triOf } from '../annotate/samples'
 import BoxName from './BoxName.vue'
@@ -211,24 +213,6 @@ function toggleNode(n: string) {
   const i = sn.toggleNode(n)
   if (i >= 0) void editor.value?.focusLine(i)
 }
-const lineOps: LinesOps = {
-  focus: i => sn.focusLine(i),
-  setText: (i, text, atoms) => sn.setLineText(i, text, atoms),
-  split: (i, at) => sn.splitLine(i, at),
-  mergeUp: i => sn.mergeUp(i),
-  restore: (lines, cur) => sn.replaceLines(lines, cur),
-  pickLine: (i, pick) => sn.pickLine(i, pick),
-}
-const headOps: HeadOps = {
-  dial: (i, j, which, steps) => sn.dialHead(i, j, which, steps),
-  agree: (i, j, which) => sn.agreeHead(i, j, which),
-  reset: (i, j, which) => sn.resetHead(i, j, which),
-  cycle: (i, j) => sn.cycleGroup(i, j),
-  deny: (i, j) => sn.denyHead(i, j),
-  add: (i, j) => sn.addHead(i, j),
-  addDates: (i, j) => sn.addDatesHead(i, j),
-}
-
 // 试过保存之后才标缺什么;换了一份草稿清掉
 const tried = ref(false)
 const shownProblems = computed<SampleNoteProblem[]>(() => (tried.value ? sn.problems : []))
@@ -239,31 +223,59 @@ function trySave() {
 }
 
 /**
- * note 这一块里的按键(冒泡到这里:编辑器里的元素先接到,原话里打字、Shift+Enter、行首日期上的拨都照常):
- * Enter 存(提示列表开着时编辑器已挑了提示,这里不再存;按住不放的自动重复不存);Esc 逐层退,都退完了丢掉没存的
- * 改动、焦点离开这一块;其余按键挡在这一块里,不往页面的全局快捷键传,空格在不打字的地方不做浏览器默认的「点一下」。
- * 输入法组字中只挡往外传,不做事(组字时 Enter 是上屏、Esc 是取消组字)。
+ * note 这一块里的按键(冒泡到这里:编辑器里的元素先接到,原话里打字、Shift+Enter、行首日期上的拨都照常)。
+ * 归不归这一块、做什么照反馈面板同一个判法(./feedbackPanel.ts 的 panelKeyAction:输入法组字中、Shift+Enter 不接,
+ * 按住 Enter 的自动重复截下不存):Enter 存(提示列表开着时编辑器已挑了提示,这里不再存);Esc 逐层退,都退完了丢掉
+ * 没存的改动、焦点离开这一块。按键一律挡在这一块里(修饰键本身除外),不往页面的全局快捷键传;空格在不打字的地方
+ * 不做浏览器默认的「点一下」。
  */
 function onNoteKey(e: KeyboardEvent) {
   if (!keepsKeyInPanel(e)) return
   e.stopPropagation()
-  if (isComposingKey(e)) return
-  const plain = !e.ctrlKey && !e.metaKey && !e.altKey
-  if (e.key === 'Enter' && plain && !e.shiftKey) {
+  const act = panelKeyAction(e)
+  if (act === 'save') {
     if (e.defaultPrevented) return                        // 提示列表开着:编辑器已挑了提示
     e.preventDefault()
-    if (!e.repeat && !editor.value?.takeEnter()) trySave()
-    return
-  }
-  if (e.key === 'Escape' && plain) {
+    if (!editor.value?.takeEnter()) trySave()
+  } else if (act === 'back') {
     e.preventDefault()
     if (sn.escape()) return
     sn.discard()
     ;(document.activeElement as HTMLElement | null)?.blur()
-    return
-  }
-  if (e.key === ' ' && !typesText(e.target instanceof HTMLElement ? e.target : null)) e.preventDefault()
+  } else if (act === 'ignore') {
+    e.preventDefault()
+  } else if (e.key === ' ' && !typesText(e.target instanceof HTMLElement ? e.target : null)) e.preventDefault()
 }
+
+// ── 拖完还焦点(同反馈面板):焦点在 note 这一块里时,到别处拖了一下(平移、拖副图滚动条、补认等你在主图上拖的那一段)、
+//    焦点落到了不打字的地方(图上按下会让出输入框的焦点),还给这一块里原来那一处,接着打字、按 Enter 存。点一下(没拖开)
+//    不还:那是去点别的东西了 ──
+const noteArea = ref<HTMLElement | null>(null)
+let press: { x: number; y: number; focus: HTMLElement; awaitDrag: boolean } | null = null
+function onDocDown(e: MouseEvent) {
+  press = null
+  const area = noteArea.value, a = document.activeElement, t = e.target as Node | null
+  if (!area || !(a instanceof HTMLElement) || !area.contains(a) || (t && area.contains(t))) return
+  const awaitDrag = !!sn.awaiting && t instanceof Element && !!t.closest('[data-feedback-await]')
+  press = { x: e.clientX, y: e.clientY, focus: a, awaitDrag }
+}
+function onDocUp(e: MouseEvent) {
+  const pr = press
+  press = null
+  if (!pr || (!pr.awaitDrag && !isDrag(pr.x, pr.y, e.clientX, e.clientY))) return
+  const a = document.activeElement
+  if (pr.focus.isConnected && !(noteArea.value?.contains(a) ?? false) && !typesText(a as HTMLElement | null)) {
+    pr.focus.focus({ preventScroll: true })
+  }
+}
+onMounted(() => {
+  document.addEventListener('mousedown', onDocDown, true)
+  document.addEventListener('mouseup', onDocUp, true)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('mousedown', onDocDown, true)
+  document.removeEventListener('mouseup', onDocUp, true)
+})
 </script>
 
 <style src="./annotationPanel.css"></style>

@@ -2,7 +2,7 @@ import { test, expect, type Locator, type Page, type TestInfo } from '@playwrigh
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { HERE, REPO, annState, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { HERE, REPO, annState, drag, klineY, routeTo, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
 import type { HitShape } from '../src/annotate/lineHeads'
 
 /**
@@ -25,7 +25,9 @@ import type { HitShape } from '../src/annotate/lineHeads'
  * 3. Esc 逐层退:另起一行打字弹出提示,Esc 先收起提示(字还在),再按 Esc 丢掉没存的改动(新起的那一行也没了)、
  *    焦点离开这一块、样本还选着;
  * 4. annotate 下:存下的行首照样显示、拨不动,node 按钮只有行首挂着的(没有可挂的 node);只改字照样能存,行首与切法
- *    记录不变。
+ *    记录不变;
+ * 5. 行首的 add:光标在原话里点 step 块上的 add,在主图上拖一段(和拨过的那一份不相交),日期给它、焦点还回原话,
+ *    Enter 存成带起止的补认(和样本同一批写)。
  * 断言里的记录都在刷新后对后端重放出的标注做,并确认没有被拒的批次。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -352,5 +354,41 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     expect(rec.lines[0]).toEqual({ ...before.lines[0], body: [{ atom: '放量阶跃' }, '，起点早一天！'] })
     expect(rec.lines[1]).toEqual(before.lines[1])
     expect(await cutsOf(page, 'step')).toEqual(cutsBefore)
+  })
+
+  test('行首的 add:在主图上拖一段给它日期,焦点还回原话,Enter 存成带起止的补认', async ({ page }) => {
+    const dates = await openCompare(page, plan.dayB)
+    await selectSample(page, made.sample)
+    const before = await sampleById(page, made.sample)
+    const block = before.lines[0].nodes[0]
+    const [moved] = await cutsOf(page, 'step')
+    await smpNote(page).click()
+    await page.keyboard.press('End')
+    const add = smp(page).locator('[data-testid="sample-head-add"][data-node="step"]').first()
+    await add.click()
+    await expect(add).toHaveAttribute('data-waiting', 'true')
+    // 拖拨过那一份之后、视窗里的两根 K 线(隔一根):不和它相交
+    const [lo, hi] = await page.evaluate(() => {
+      const dz = (window as any).__e2e.chartMain().getOption().dataZoom[0]
+      return [dz.startValue, dz.endValue] as [number, number]
+    })
+    const from = Math.max(dates.indexOf(moved.end) + 3, lo + 2)
+    expect(from + 2, '视窗里拨过那一段之后还要有几根 K 线').toBeLessThanOrEqual(hi - 2)
+    const y = await klineY(page)
+    await drag(page, await xOf(page, from), y, await xOf(page, from + 2), y)
+    const [a, b] = [dates[from], dates[from + 2]]
+    await expect(smp(page).locator('[data-testid="sample-head-add-dates"][data-node="step"]').first())
+      .toHaveText(`${a.slice(5)}→${b.slice(5)}`)
+    await expect(add).toHaveAttribute('data-waiting', 'false')
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('sample-note')  // 焦点还回原话
+    expect(await annOf(page, 'selectedSampleId')).toBe(made.sample)
+    await page.keyboard.press('Enter')
+    await saved(page)
+    await expect(smp(page).getByTestId('sample-note-foot')).toHaveCount(0)
+    const cuts = await cutsOf(page, 'step')
+    expect(cuts.find(c => c.id === moved.id)).toEqual(moved)
+    expect(cuts.filter(c => c.add).map(({ id, ...rest }) => rest)).toEqual([{ pattern: PATTERN, app_id: APP,
+      app_ver: block.ver, node: 'step', seen: [], start: a, end: b, add: true, ref: block.ref }])
+    expect(await sampleById(page, made.sample)).toEqual(before)                          // 只多了切法记录,样本不变
   })
 })

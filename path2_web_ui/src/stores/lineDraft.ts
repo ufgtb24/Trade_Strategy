@@ -1,8 +1,9 @@
 /**
  * 一行一行写的草稿连同行首(原子反馈 spec 第 1 节「一个组件三处用」、第 2 节行首、第 3 节切法记录):装原话编辑器
- * (components/LinesEditor.vue)的各处共用的状态逻辑。现在有两处:反馈面板(stores/feedback.ts)、正样本的 note
- * (stores/sampleNote.ts);以后的盲看作答也接这里。三处的差别只由宿主给的几样决定(LineDraftHost),行、行首块、
- * 切法草稿、补认的等待在这里只有一份,所以几处拨的同一个 node、同一次形状认的是同一份切法记录。
+ * (components/LinesEditor.vue)的各处共用的状态逻辑,装它的有反馈面板(stores/feedback.ts)、样本的 note
+ * (stores/sampleNote.ts)。各处的差别只由宿主给的几样决定(LineDraftHost),行、行首块、切法草稿、补认的等待在这里
+ * 只有一份,所以几处拨的同一个 node、同一次形状认的是同一份切法记录。lineOps、headOps 是交给编辑器的那两组改动
+ * (编辑器的 ops、headOps)。
  *
  * 用法:在 pinia 的 setup store 里调 useLineDraft(host),宿主持有草稿(host.draft,一个 ref;没开为 null),
  * 这里只换草稿里的 lines、cur、cuts 三个键,别的键原样留着。
@@ -48,6 +49,7 @@ import {
 import { TRAIN_END } from '../annotate/directLinks'
 import type { EscLayer } from '../annotate/escLayers'
 import type { CutCheck } from '../types'
+import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore, type CutWrite } from './annotation'
 import { useViewStore } from './view'
 
@@ -505,9 +507,18 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     return d ? (d.lines[d.cur]?.nodes ?? []).map(b => b.node) : []
   })
 
+  /** 交给原话编辑器的改动(编辑器的 ops) */
+  const lineOps: LinesOps = {
+    focus: focusLine, setText: setLineText, split: splitLine, mergeUp, restore: replaceLines, pickLine,
+  }
+  /** 交给原话编辑器的行首日期改动(编辑器的 headOps) */
+  const headOps: HeadOps = {
+    dial: dialHead, agree: agreeHead, reset: resetHead, cycle: cycleGroup, deny: denyHead, add: addHead, addDates: addDatesHead,
+  }
+
   return {
-    awaiting, stopAwait, setLines, focusLine, setLineText, replaceLines, splitLine, mergeUp, pickLine, toggleNode,
-    shapes, ver, canAttach, buyNode, heads, dialHead, agreeHead, resetHead, denyHead, addHead, addDatesHead, takeSpan,
-    cycleGroup, clash, cutWrites, hintPool, foreign, curNodes,
+    awaiting, stopAwait, focusLine, setLineText, replaceLines, splitLine, mergeUp, pickLine, toggleNode,
+    canAttach, buyNode, heads, dialHead, agreeHead, resetHead, denyHead, addHead, addDatesHead, takeSpan,
+    cycleGroup, clash, cutWrites, hintPool, foreign, curNodes, lineOps, headOps,
   }
 }

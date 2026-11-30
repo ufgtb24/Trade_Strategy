@@ -660,7 +660,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     panelForeign: lineDraft.foreign,
     selTarget, openSelected, open, switchTo: open, close, toggleNode: lineDraft.toggleNode, focusLine: lineDraft.focusLine,
     setLineText: lineDraft.setLineText, splitLine: lineDraft.splitLine, mergeUp: lineDraft.mergeUp, replaceLines: lineDraft.replaceLines,
-    pickLine: lineDraft.pickLine,
+    pickLine: lineDraft.pickLine, lineOps: lineDraft.lineOps, headOps: lineDraft.headOps,
     pickIssue, save, remove, resize, select,
     requestEdit, takeEditRequest, escTop, holdEsc, escape,
   }
