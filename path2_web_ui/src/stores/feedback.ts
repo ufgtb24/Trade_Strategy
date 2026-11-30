@@ -80,17 +80,20 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getFeedbackStatus } from '../api'
-import { chartOf, cutValue, findFeedback, type AnnCut, type AnnLineNode } from '../annotate/model'
+import { chartOf, cutValue, findFeedback, findSample, lineText, type AnnCut, type AnnLineNode, type AnnState } from '../annotate/model'
 import {
   findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
   posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, nodeChoices,
-  type FeedbackDraft, type FeedbackProblem, type FeedbackRange, type FeedbackStatusOf, type IssueChoice, type IssueGroup,
+  type FeedbackDraft, type FeedbackProblem, type FeedbackRange, type FeedbackRow, type FeedbackStatusOf, type IssueChoice,
+  type IssueGroup,
 } from '../annotate/feedback'
 import {
-  blankLine, draftNodes, draftText, fromNote, fromStored, mergeUp as mergeLineUp, needsLines, setText,
-  splitLine as splitDraftLine, toggleNode as toggleLineNode, toStoredLines, type DraftLine,
+  blankLine, draftNodes, draftText, fromNote, fromStored, linesToStore, mergeUp as mergeLineUp, needsLines, setText,
+  splitLine as splitDraftLine, toggleNode as toggleLineNode, toStoredLines, withText, type DraftLine,
 } from '../annotate/draftLines'
-import type { AtomSpan } from '../annotate/atomText'
+import { fromBody, type AtomSpan } from '../annotate/atomText'
+import { buildHintPool, type HintPool, type LinePick } from '../annotate/hints'
+import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
 import {
   blockGroups, buyNodeOf, candidateShapes, headBlock, hitShapes, overlaps, placeCandidates, placeShapes,
   type Fallback, type Span,
@@ -128,6 +131,20 @@ export type PanelProblem = FeedbackProblem | 'cut'
 /** 旧形状要比、要存的内容:各行连起来的字、原来点出的 node(issue 比的就是它们)。 */
 function oldContent(p: FeedbackPanel): { note: string; nodes: string[] } {
   return { note: draftText(p.lines), nodes: p.legacy }
+}
+
+/** 眼下用着的全部 issue 值:旧形状的顶层 issue 与各行上的共享标识(取新值时不能撞上任何一个)。 */
+function usedIssues(st: AnnState): string[] {
+  return st.charts.flatMap(c => (c.feedback ?? []).flatMap(f => [f.issue, ...(f.lines ?? []).map(l => l.issue)]))
+    .filter((v): v is string => !!v)
+}
+
+/** 一条记录(反馈或正样本)的股票与原话(各行连起来的字;旧形状是 note);找不到为 null。 */
+function recordText(st: AnnState, id: string): { symbol: string; text: string } | null {
+  const f = findFeedback(st, id)
+  if (f) return { symbol: f.chart.symbol, text: f.feedback.note ?? '' }
+  const smp = findSample(st, id)
+  return smp ? { symbol: smp.chart.symbol, text: smp.sample.note ?? '' } : null
 }
 
 /** resize 的结果:saved 直接存了;same 已有另一条同范围的、不存;panel 那条没写 note、打开了它的面板。 */
@@ -351,6 +368,30 @@ export const useFeedbackStore = defineStore('feedback', () => {
   /** 各行整个换成 lines、当前行换成 cur(原话编辑器的撤销 / 重做:只换各行的字与原子,行首由编辑器照现在的带上)。 */
   function replaceLines(lines: DraftLine[], cur: number): void {
     if (panel.value) setLines(lines, cur)
+  }
+  /**
+   * 从提示里整行挑来一行(原子反馈 spec 第 4 节「挑来时」):第 i 行的字与原子换成挑来的那一行的,记下挑来的那一条
+   * (pick:共享标识、挑来的那一处;存的时候照 annotate/sharedLines.ts 定带不带共享)。行首不拷挑来那一处的段:
+   * 那一行挂的 node 里当前拓扑有、这一行还没挂的,照点 node 按钮一样按这一处当前版现取(headBlock),加在这一行已挂的
+   * 后面;这只股票还没有现算结果时不加。现象时段不跟过来。返回第 i 行(界面把光标放进去)。
+   */
+  function pickLine(i: number, pick: LinePick): number {
+    const p = panel.value
+    const line = p?.lines[i]
+    if (!p || !line) return -1
+    const { text, atoms } = fromBody(pick.body)
+    const shapes = panelShapes.value, ver = panelVer.value
+    const known = new Set((view.effectivePattern?.topology.nodes ?? []).map(n => n.node_id))
+    const nodes = [...line.nodes]
+    if (shapes && ver) {
+      for (const n of pick.nodes) {
+        if (!known.has(n) || nodes.some(b => b.node === n)) continue
+        nodes.push(headBlock(shapes, p, n, storedRefs(p), ver, 0, panelFallback.value))
+      }
+    }
+    const next: DraftLine = { ...withText(line, text, atoms), nodes, pick }
+    setLines(p.lines.map((l, k) => (k === i ? next : l)), i)
+    return i
   }
   /** 第 i 行在第 at 个字处另起一行(Shift+Enter);当前行落到新的那一行。 */
   function splitLine(i: number, at: number): void {
@@ -727,16 +768,26 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if (!p || !ann.state) return false
     const draft = draftOf(p)
     if (problems.value.length) return false
+    const st = ann.state
     let others: string[] = []
+    let shared: LineSharePlan | null = null
     if (!draft.lines) {
-      const st = ann.state
       const plan = planIssueSave(oldContent(p), panelIssue.value, p.editingId ?? null, choice, () =>
-        nextIssueValue(st.charts.flatMap(c => (c.feedback ?? []).map(f => f.issue)), st.machine))
+        nextIssueValue(usedIssues(st), st.machine))
       if (plan.ask) return false
       draft.issue = plan.issue
       others = plan.others
+    } else {
+      const used = usedIssues(st)
+      shared = planLineShares(linesToStore(p.lines), p.editingId ?? null, allPicked.value, choice, () => {
+        const v = nextIssueValue(used, st.machine)
+        used.push(v)
+        return v
+      })
+      if (shared.ask) return false
+      draft.lines = toStoredLines(p.lines, shared.lines)
     }
-    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, cutWrites(p))
+    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, cutWrites(p), shared?.writes ?? [])
     if (!id) return false
     panel.value = null
     return true
@@ -939,6 +990,35 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return out
   })
 
+  /** 用户自己挑的全部反馈(全部股票、全部 pattern,含还没存完的):共享的一行按它找别处(后端校验不分 pattern)。 */
+  const allPicked = computed<FeedbackRow[]>(() => (ann.state?.charts ?? [])
+    .flatMap(c => (c.feedback ?? []).filter(f => f.source === 'picked').map(feedback => ({ symbol: c.symbol, feedback }))))
+  /** 原话编辑器提示列表的候选(annotate/hints.ts;全部记录,跨股票、跨 pattern)。 */
+  const hintPool = computed<HintPool>(() => (ann.state ? buildHintPool(ann.state) : { atoms: [], features: [], lines: [] }))
+  /** 交给原话编辑器的提示来源:候选、当前 pattern、正在改的这条(它自己的行不当整行候选);没开面板为 null。 */
+  const panelHints = computed(() => (panel.value
+    ? { pool: hintPool.value, pattern: ann.currentPattern, selfId: panel.value.editingId ?? null } : null))
+  /** 各行里别的股票的日期从哪来:整行挑来的(这一次挑的,或存下的 from)、挑来的那一处在别的股票上时,给那只股票和
+   *  那一处的原话(编辑器标出两边写法一样的日期);别的为 null。 */
+  const panelForeign = computed<({ symbol: string; source: string } | null)[]>(() => {
+    const p = panel.value, st = ann.state
+    if (!p || !st) return []
+    return p.lines.map((l) => {
+      if (l.pick) {
+        const src = recordText(st, l.pick.from)
+        return src && src.symbol !== p.symbol ? { symbol: src.symbol, source: lineText({ body: l.pick.body }) } : null
+      }
+      const from = l.base?.from
+      const src = from ? recordText(st, from) : null
+      return src && src.symbol !== p.symbol ? { symbol: src.symbol, source: src.text } : null
+    })
+  })
+  /** 共享的一行在保存时要不要先问(还没选 all / only this 时的安排);存成旧形状时为 null。 */
+  const panelLinePlan = computed<LineSharePlan | null>(() => {
+    const p = panel.value
+    return p && panelNew.value ? planLineShares(linesToStore(p.lines), p.editingId ?? null, allPicked.value, null, () => '') : null
+  })
+
   /** 面板里可挑的 issue:当前 pattern 的全部旧形状 issue(只有正在改的这一处自己的那个除外),最近用过的在前;
    *  草稿要存成新形状时没有(新形状不带顶层 issue)。 */
   const panelIssues = computed<IssueGroup[]>(() => {
@@ -950,14 +1030,19 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const link = panel.value?.link
     return (link ? groupByKey.value.get(link) : undefined) ?? null
   })
-  /** 保存前得先问 all / only_this:存成旧形状、连着的 issue 还有别的处,内容又和它不一样。 */
+  /** 保存前得先问 all / only_this:存成旧形状、连着的 issue 还有别的处,内容又和它不一样;或存成新形状、有共享的一行
+   *  别处还共享着、原话又改了(panelShareLines)。 */
   const panelNeedsChoice = computed(() => {
     const p = panel.value
-    return !!p && !panelNew.value && needsIssueChoice(oldContent(p), panelIssue.value, p.editingId ?? null)
+    if (!p) return false
+    return panelNew.value ? !!panelLinePlan.value?.ask : needsIssueChoice(oldContent(p), panelIssue.value, p.editingId ?? null)
   })
-  /** 连着的 issue 连同这一处一共几处(没连着为 0)。 */
+  /** 原话改了、别处还共享着的行:行号(从 0 起)与连同这一处一共几处;存成旧形状时为空。 */
+  const panelShareLines = computed(() => panelLinePlan.value?.changed ?? [])
+  /** 要问 all / only this 时,连同这一处一共几处:旧形状是连着的 issue 的处数;共享的一行取改了的各行里最多的(没连着为 0)。 */
   const panelPlaces = computed(() => {
     const p = panel.value, g = panelIssue.value
+    if (p && panelNew.value) return Math.max(0, ...panelShareLines.value.map(c => c.places))
     return p && g ? g.rows.filter(r => r.feedback.id !== p.editingId).length + 1 : 0
   })
 
@@ -989,8 +1074,9 @@ export const useFeedbackStore = defineStore('feedback', () => {
     panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes,
     panelNew, panelUnplaced, panelLeaves, canAttach, panelHeads, panelClash, cutChecks,
     dialHead, agreeHead, resetHead, cycleGroup, denyHead, addHead, addDatesHead, awaiting, stopAwait, takeSpan, buyNode,
-    panelIssues, panelIssue, panelNeedsChoice, panelPlaces, placesById,
+    panelIssues, panelIssue, panelNeedsChoice, panelPlaces, panelShareLines, placesById, panelHints, panelForeign,
     selTarget, openSelected, open, switchTo: open, close, toggleNode, focusLine, setLineText, splitLine, mergeUp, replaceLines,
+    pickLine,
     pickIssue, save, remove, resize, select,
     requestEdit, takeEditRequest, escTop, holdEsc, escape,
   }

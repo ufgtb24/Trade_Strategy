@@ -60,7 +60,8 @@
 
       <span class="ann-k" :title="LINES_TITLE">lines</span>
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="lineOps" tid="feedback" placeholder="required"
-                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="headOps" :history-key="fb.opens" />
+                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="headOps" :history-key="fb.opens"
+                   :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="UNPLACED_HINT">
       <span class="ann-k">dropped</span>
@@ -82,13 +83,14 @@
     </div>
     <!-- 连着的 issue 还有别的处、内容又改了:save 换成二选一,点哪个就按哪个存 -->
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
-      <span class="ann-sym" data-testid="feedback-share-count" :title="SHARE_HINT">shared by {{ fb.panelPlaces }} places</span>
+      <span class="ann-sym" data-testid="feedback-share-count" :title="shareHint">shared by {{ fb.panelPlaces }} places</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-share-all"
-              title="change every place of this issue to the note and nodes written here"
+              :title="fb.panelNew ? SHARE_ALL_LINES : 'change every place of this issue to the note and nodes written here'"
               @mousedown.prevent @click="trySave('all')">all</button>
       <button type="button" class="ann-btn" data-testid="feedback-share-only"
-              title="save only this place, as a new issue of its own; the other places keep what they have"
+              :title="fb.panelNew ? SHARE_ONLY_LINES
+                : 'save only this place, as a new issue of its own; the other places keep what they have'"
               @mousedown.prevent @click="trySave('only_this')">only this</button>
     </div>
     <div v-else class="ann-hdr fb-foot">
@@ -210,6 +212,14 @@ const ISSUES_TITLE = 'issues already written under this pattern, across symbols,
   + 'pick one to share it here: its nodes and note fill in'
 const ISSUE_HINT = 'share this issue here; click again to stop sharing'
 const SHARE_HINT = 'places using this issue, this one included; the note or nodes here differ from the other places'
+const SHARE_ALL_LINES = 'change the shared line at every place using it to the words written here; '
+  + 'each place keeps its own line head'
+const SHARE_ONLY_LINES = 'save the changed line only here, as a line of its own; the other places keep theirs'
+/** shared by n places 的悬停:旧形状是连着的 issue;共享的一行写是第几行、各有几处 */
+const shareHint = computed(() => (fb.panelNew
+  ? `${fb.panelShareLines.map(c => `line ${c.line + 1}: ${c.places} places`).join('; ')}, this one included; `
+    + 'you changed the words of a line other places share'
+  : SHARE_HINT))
 const TARGET_HINT: Record<FeedbackTarget, string> = {
   point: 'one buy day',
   family: 'one family of hits: from its first to its last buy day',
@@ -293,6 +303,7 @@ const lineOps: LinesOps = {
   split: (i, at) => fb.splitLine(i, at),
   mergeUp: i => fb.mergeUp(i),
   restore: (lines, cur) => fb.replaceLines(lines, cur),
+  pickLine: (i, pick) => fb.pickLine(i, pick),
 }
 const headOps: HeadOps = {
   dial: (i, j, which, steps) => fb.dialHead(i, j, which, steps),
@@ -404,7 +415,7 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
   e.stopPropagation()
   if (act === 'back') fb.escape()
-  else if (act === 'save') trySave(null)
+  else if (act === 'save' && !editor.value?.takeEnter()) trySave(null)     // 提示列表开着时 Enter 是挑提示
 }
 /**
  * 焦点在面板里时的守卫(面板根上的冒泡监听):面板里的元素先接到这一下(note 打字;元素自己的按键处理照常),
