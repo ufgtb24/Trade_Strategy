@@ -1,7 +1,8 @@
 # 副图 band 上起切法记录时也能补认
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-30 parallel-tickets ticket-24 @ worktree impl/24-band-cut-add
 Blocked by: 14
 
 ## Purpose
