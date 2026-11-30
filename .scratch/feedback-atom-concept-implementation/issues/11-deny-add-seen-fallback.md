@@ -60,3 +60,4 @@ Blocked by: 10
 - 恢复 2026-11-30（parallel-tickets）：ticket-11 继续
 - 暂停 2026-11-30（parallel-tickets，等用户）：Q02（补认怎么对回行首的块）open、挡合回。代码、单测、e2e、旧 spec 与说明书、独立审查都已提交，分支头 afc9281，没有未提交改动；worktree 的 `configs/path2_web.yaml` 端口仍是 8091 / 5191（skip-worktree，没改回），没有留下进程。恢复：Q02 定了以后，照 worktree 里 `.scratch/feedback-atom-concept-implementation/evidence/11/pending.md` 做——先按答案改（定 A 多做四样，定 B 撤掉按形状认），再合调度分支、全量、改回端口、写完成记录、合回。
 - 放行 2026-11-30（parallel-tickets）：Q02
+- 恢复 2026-11-30（parallel-tickets）：ticket-11 继续（Q02 定 A）
