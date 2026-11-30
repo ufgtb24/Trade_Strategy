@@ -54,7 +54,9 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
 ----------
 - 旧 = 上一轮定格时的标注 × 改版前的买点;新 = 这一轮定格时的标注 × 改版后的买点。「定格时的标注」用
   read_annotations(as_of=定格的 seen) 截出(按机器 + 序号截;缺号之后已到的批次截掉,下一轮当新的再报,只多报
-  不漏报)。没有上一轮定格(第一轮)时旧标注就是新标注,只比 app 的改动。
+  不漏报)。没有上一轮定格(第一轮)时旧标注就是新标注,只比 app 的改动。两次定格之间写进了旧反馈标准化那一批
+  (账本记的「旧反馈换成新写法」)时,旧标注先过 standardized.as_standardized:换成那一批写之后的样子,只加结构的
+  改动不当成用户改了意见(摘要「上一轮以来的变化」另起一项写这一批)。
 - 股票 = 旧标注 ∪ 新标注里这个 pattern 有样本、反馈或切法记录的股票(只有切法记录、没有样本也不买的股票也跑:
   否则这些记录没有改之前的对照)。每只都用全历史区间(1900-01-01 到训练段末日)、label_horizon 20 跑 app,与
   compare 图上、反馈状态接口看到的买点一致(path2_web/app_run.py 的 app_buys)。
@@ -142,10 +144,10 @@ from urllib.parse import quote, urlencode
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import heads, match, plan_marks
+from path2_web.annotation import heads, match, plan_marks, standardized
 from path2_web.annotation.changes import pattern_changes
 from path2_web.annotation.cut_check import check_cut
-from path2_web.annotation.ledger import IN_APP_HEADS, readings
+from path2_web.annotation.ledger import IN_APP_HEADS, readings, standardizations_in
 from path2_web.annotation.store import cut_span, read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
@@ -507,9 +509,10 @@ def _unjudged_days(fb: Mapping, buys: AppBuys, verdict: Optional[Mapping],
 
 
 def _conds_from(conds: list, ids) -> list:
-    """账本 conditions 里 from 含 ids 任一个编号的行(原顺序)。"""
+    """账本 conditions 里 from 含 ids 任一个编号的行(原顺序)。记旧反馈标准化那一批的行(「旧反馈换成新写法」)不算:
+    它的 from 是那一批换了的全部记录,不是哪一处的条件。"""
     ids = set(ids)
-    return [c for c in conds if ids & set(c.get("from") or ())]
+    return [c for c in conds if ids & set(c.get("from") or ()) and not standardizations_in(c.get("state"))]
 
 
 def _in_app(cond: Mapping) -> bool:
@@ -1203,7 +1206,9 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
     prev, snap = rnd["prev"], rnd["snapshot"]
 
     state_new = read_annotations(cfg, as_of=snap["seen"])["state"]
-    state_old = read_annotations(cfg, as_of=prev["seen"])["state"] if prev else state_new
+    # 两次定格之间写进去的旧反馈标准化那一批:旧标注先换成那一批写之后的样子(standardized.as_standardized)
+    state_old = (standardized.prior_state(cfg, m["session"] or {}, prev["seen"], snap["seen"])[0] if prev
+                 else state_new)
     s_old, f_old = _pattern_objects(state_old, pattern)
     s_new, f_new = _pattern_objects(state_new, pattern)
     old_buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
@@ -1428,17 +1433,22 @@ def _feature_change_lines(changes: list[Mapping]) -> list[str]:
     return out
 
 
-def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str) -> list[str]:
+def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str, std_items=()) -> list[str]:
     """「上一轮以来的变化」一节:pattern_changes 的结果,同一个对象的几条并成一行;特征定义另带细节行(改前改后
-    全文、改了哪一段第几条);没有上一轮时注明。"""
+    全文、改了哪一段第几条);没有上一轮时注明。std_items 是两次定格之间旧反馈标准化那一批的项
+    (standardized.change_items),各写成一行排在最前;state_prev 已经过 standardized.as_standardized,那一批的结构
+    改动不再逐条报。"""
     lines = ["## 上一轮以来的变化", ""]
     if state_prev is None:
         return lines + ["没有上一轮的定格（第一轮），不比。", ""]
+    lines += [f"- 旧反馈换成新写法，你 {c['date']} 认的表（批次 `{c['id']}`，"
+              f"表 `{c['table']}`）：换了 {len(c['records'])} 条（{'、'.join(c['records'])}）；这一批只加结构、原话不变，"
+              "不当成你改了意见；之后每处照新写法读" for c in std_items]
     by_obj: dict = {}
     for c in pattern_changes(state_prev, state, pattern):
         by_obj.setdefault((c["kind"], c["id"]), []).append(c)
     if not by_obj:
-        return lines + ["没有变化。", ""]
+        return lines + ([""] if std_items else ["没有变化。", ""])
     where = {}
     for st in (state_prev, state):       # 后读的新状态盖掉旧的
         where.update({("feature", f["id"]): f["name"] for f in st["features"]})
@@ -2194,7 +2204,9 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
 
     read = read_annotations(cfg, as_of=snap["seen"])
     state = read["state"]
-    state_prev = read_annotations(cfg, as_of=prev["seen"])["state"] if prev else None
+    session = (m or {}).get("session") or {}          # 会话段写坏时 mapping 读出的 session 就是 None
+    # 两次定格之间写进去的旧反馈标准化那一批:上一轮的标注先换成那一批写之后的样子,结构改动不读成用户改了意见
+    state_prev, std = (standardized.prior_state(cfg, session, prev["seen"], snap["seen"]) if prev else (None, []))
     samples, feedback = _pattern_objects(state, pattern)
     picked = {i: f for i, f in feedback.items() if f["source"] == "picked"}
     f_prev = None
@@ -2236,14 +2248,13 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     else:
         tail.append("没有读不到行情的股票。")
     cuts = match.pattern_cuts(state, pattern)
-    session = (m or {}).get("session") or {}          # 会话段写坏时 mapping 读出的 session 就是 None
     verdicts, conds, pos_map = session.get("verdicts") or {}, session.get("conditions") or [], _pos_samples(samples)
     now = {fid: (_fb_status(fb, buys, verdicts, pos_map, cuts) if has_app else "na") for fid, fb in picked.items()}
     return "\n".join(head + _digest_definitions(state, pattern, samples, boxes, m)
                      + _digest_named(state, _earlier_states(cfg, pattern, round_path, prev), pattern,
                                      _definition_features(samples, boxes, m))
                      + _digest_mapping(m) + _digest_unlinked(state, m)
-                     + _digest_changes(state_prev, state, pattern)
+                     + _digest_changes(state_prev, state, pattern, standardized.change_items(std, pattern))
                      + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)
                      + _digest_issues(link, picked, f_prev, samples, buys, has_app, m, cuts)
                      + _digest_atom_groups(link, picked, samples, now, has_app, cuts)

@@ -1301,3 +1301,57 @@ def test_missing_reference_round_starts_but_report_refused(env, capsys):
         _report(env)
     env.write_mapping()
     assert "**无变化**" in _report(env)
+
+
+# ───────────────────────── 旧反馈标准化那一批(D40) ─────────────────────────
+
+def _std_fixture(env):
+    """上一轮定格({pc: 1})时三条旧写法的反馈:f-pc-1、f-pc-2 共享旧 issue i-pc-1,f-pc-3 两行、不点 node;f-pc-1 带
+    逐天判断。之后写一批旧反馈标准化(第 2 批:三条换成新写法,原话不变),标准化之后用户又在页面上把 f-pc-3 第 2 行
+    改了字(第 3 批)。返回那一批的批次名与账本里记它的那一行。"""
+    from path2_web.annotation import ledger as L
+    _save(env, _fb("f-pc-1", "AAA", D[20], note="放量太久", nodes=["bo"], issue="i-pc-1"),
+          _fb("f-pc-2", "AAA", D[30], note="放量太久", nodes=["bo"], issue="i-pc-1"),
+          _fb("f-pc-3", "AAA", D[40], note="阴跌\n回吐太多"))
+    cur = {f["id"]: {**f, "symbol": "AAA"} for c in store.read_annotations(env.cfg)["state"]["charts"]
+           for f in c.get("feedback", ())}
+
+    def std(fid, lines):
+        v = {k: x for k, x in cur[fid].items() if k != "issue"}
+        v["lines"] = lines
+        return {"kind": "feedback", "id": fid, "base": _rev(env, "feedback", fid), "value": v}
+    shared = lambda day: [_line({"atom": "放量太久"}, nodes=[("bo", [(day, day)])], issue="i-pc-1")]
+    batch = store.append_batch(env.cfg, [std("f-pc-1", shared(D[20])), std("f-pc-2", shared(D[30])),
+                                         std("f-pc-3", [_line("阴跌"), _line("回吐太多")])])[:-len(".json")]
+    f3 = store.read_annotations(env.cfg)["state"]["charts"][0]["feedback"][2]
+    _save(env, {"kind": "feedback", "id": "f-pc-3", "base": _rev(env, "feedback", "f-pc-3"),
+                "value": {**f3, "symbol": "AAA", "note": "阴跌\n回吐太多了", "lines": [_line("阴跌"), _line("回吐太多了")]}})
+    row = {"where": "none", "from": ["f-pc-1", "f-pc-2", "f-pc-3"],
+           "state": "noted 2026-12-01 " + L.standardize_sentence(batch, "t.json", "没有题")}
+    return batch, row
+
+
+def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
+    """两轮之间写进的旧反馈标准化那一批:「上一轮以来的变化」归成一项(哪一批、哪天认的表、换了哪几条),那一批的结构改动
+    (原子、行首、共享标识)不逐条报;标准化之后用户又改的字照常报;改版报告的「改写过的反馈」、摘要 issue 一节都不把
+    它当改过。账本里没记这一批时照常逐条报(对照)。"""
+    batch, row = _std_fixture(env)
+    session = {"snapshot": {"seen": {"pc": 1}, "samples": []}, "verdicts": {"f-pc-1": {"upheld": [D[20]]}}}
+    env.write_mapping(session={**session, "conditions": [row]})
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]], D[39]: [D[40]]})}
+    _start(env)
+    sec = _section(_digest(env), "上一轮以来的变化")
+    assert (f"- 旧反馈换成新写法，你 2026-12-01 认的表（批次 `{batch}`，表 `t.json`）：换了 3 条（f-pc-1、f-pc-2、f-pc-3）"
+            in sec)
+    assert "`f-pc-1`" not in sec and "`f-pc-2`" not in sec and "atom_added" not in sec and "node_added" not in sec
+    assert "- feedback `f-pc-3`（AAA " in sec and "  - 第 2 行 `text`：「回吐太多」→「回吐太多了」" in sec
+    assert _fb_all_parts(_report(env))["rewritten"] == []
+    issue = _section(_digest(env), "issue")          # 摘要 issue 一节:标准化不算「内容改过」,记它的那一行不列成哪一处的条件
+    assert "（f-pc-1）" in issue and "（f-pc-1，内容改过" not in issue and "（f-pc-3，内容改过）" in issue
+    assert "旧反馈换成新写法" not in issue
+
+    env.write_mapping(session=session)            # 对照:账本没记这一批
+    sec = _section(_digest(env), "上一轮以来的变化")
+    assert "旧反馈换成新写法" not in sec and "- feedback `f-pc-1`（AAA " in sec and "`atom_added`" in sec
+    rewritten = _fb_all_parts(_report(env))["rewritten"]
+    assert "「放量太久」（f-pc-1）：issue改过" in rewritten[0]

@@ -99,6 +99,13 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> rename <旧�
 - **node 改名**（`rename`）：第 5 步改了 node 名（writing-app.md 第 3 节第 8 条），记旧名到新名的对应：标注里的行首、切法记录和账本里的 `where` 存的是旧名，下一轮按它找到新名。缺省接在 `where` 为新名的那一行，没有就加 `--new`（新起一行 `noted`）。旧名还在 app 里的不是改名（是拆分或另起一个），不记，照 line-heads.md 第 13 节按日期判、判不出再问。
 - 轮次里记账时给 `--round <R>`：按定格时的标注核原子、切法记录和行；两轮之间记的不给。
 
+旧反馈的一次性标准化写进标注之后，记一条：新起一行 `noted`（`where` 是 `none`，`from` 是这一批换了的这个 pattern 的记录，由脚本经存储读出，不用自己写），句子「旧反馈换成新写法：批次 <批次>；表 <表文件>；用户答题：「<回答>」」只能由这个子命令写。同一批记过的不重写。下一轮摘要「上一轮以来的变化」、改版报告、升级都照这一句认这一批（变化里归成一项，旧 issue 上答过的升级题接到新组）。
+
+```bash
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> standardize --batch <批次> --table <表.json> \
+    --answers "<他每道题的回答，原话>"
+```
+
 ## 每种回答怎么记
 
 | 回答 | 怎么记 |
