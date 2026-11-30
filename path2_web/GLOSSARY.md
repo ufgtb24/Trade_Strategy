@@ -112,7 +112,7 @@ _Avoid_: 理由 —— 会被读成整条反馈的 note；原因 —— 已是�
 
 **行首 / line head**：
 = the part in front of one line of feedback that says which segment the line is about: zero or more nodes, and at most one 现象时段.
-挂一个 node，就显示它在这一处从哪天到哪天。把一头拨到另一天，是用户对这一头的切法，存进切法记录；没拨的那一头跟着 app 走，不算用户说过什么。几处共享同一行原话时，行首各处各管各的。买点 node（new_step 是 `today`）只能挂、不能拨；「该在这几天买」放正样本。
+挂一个 node，就显示它在这一处从哪天到哪天。把一头拨到另一天，是用户对这一头的切法，存进切法记录；没拨的那一头跟着 app 走，不算用户说过什么。几处共享同一行原话时，行首各处各管各的。买点 node（new_step 是 `today`）只能挂、不能拨；「该在这几天买」放正样本。正样本的 note、盲看作答也有行首；正样本上不挂现象时段，依据在哪几天由成员框给。
 _Avoid_: node 块 —— 研究里的临时说法，说「行首挂的 node」。
 
 **现象时段 / stretch / 自由时段**：
