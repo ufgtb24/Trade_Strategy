@@ -2181,8 +2181,9 @@ def record_rename(path, old: str, new: str, *, where: Optional[str] = None, row:
 
 
 # ── 旧反馈标准化那一批 ──
-_BATCH = re.compile(r"^[A-Za-z0-9_]+-\d{8}T\d{6}\.\d{3}Z-[1-9]\d*$")     # 批次文件名去掉 .json(store 的批次文件名)
-_RE_STANDARDIZE = re.compile(_D + re.escape(STANDARDIZE_MARK) + r"批次 ([A-Za-z0-9_]+-\d{8}T\d{6}\.\d{3}Z-[1-9]\d*)"
+_BATCH_RE = r"[A-Za-z0-9_]+-\d{8}T\d{6}\.\d{3}Z-[1-9]\d*"      # 批次文件名去掉 .json(store 的批次文件名)
+_BATCH = re.compile(rf"^{_BATCH_RE}$")
+_RE_STANDARDIZE = re.compile(_D + re.escape(STANDARDIZE_MARK) + rf"批次 ({_BATCH_RE})"
                              r"；表 ([^；\s「」]+)(；用户答题：(?=「))?")
 
 

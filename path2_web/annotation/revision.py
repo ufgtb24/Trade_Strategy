@@ -1206,8 +1206,7 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
 
     state_new = read_annotations(cfg, as_of=snap["seen"])["state"]
     # 两次定格之间写进去的旧反馈标准化那一批:旧标注先换成那一批写之后的样子(standardized.as_standardized)
-    std = standardized.batches_between(cfg, m["session"] or {}, prev["seen"], snap["seen"]) if prev else []
-    state_old = (standardized.as_standardized(read_annotations(cfg, as_of=prev["seen"])["state"], std) if prev
+    state_old = (standardized.prior_state(cfg, m["session"] or {}, prev["seen"], snap["seen"])[0] if prev
                  else state_new)
     s_old, f_old = _pattern_objects(state_old, pattern)
     s_new, f_new = _pattern_objects(state_new, pattern)
@@ -2206,8 +2205,7 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     state = read["state"]
     session = (m or {}).get("session") or {}          # 会话段写坏时 mapping 读出的 session 就是 None
     # 两次定格之间写进去的旧反馈标准化那一批:上一轮的标注先换成那一批写之后的样子,结构改动不读成用户改了意见
-    std = standardized.batches_between(cfg, session, prev["seen"], snap["seen"]) if prev else []
-    state_prev = standardized.as_standardized(read_annotations(cfg, as_of=prev["seen"])["state"], std) if prev else None
+    state_prev, std = (standardized.prior_state(cfg, session, prev["seen"], snap["seen"]) if prev else (None, []))
     samples, feedback = _pattern_objects(state, pattern)
     picked = {i: f for i, f in feedback.items() if f["source"] == "picked"}
     f_prev = None

@@ -1977,3 +1977,24 @@ def test_escalation_other_old_issue_merged_into_the_group_counts_as_new(env):
     c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
     assert [e.issue for e in c.issues] == ["atom:放量太久"]
     assert "新标的 f-pc-3" in c.exempt[0] and "改过的" not in c.exempt[0] and "照常升级" in c.exempt[0], c.exempt
+
+
+def test_escalation_old_sentence_without_group_name_carries_over_only_its_issue(env):
+    """不写组名的旧式升级句(对那一行 from 里每条反馈所在的每一组都算数):from 里的 f-pc-1 在标准化之前属于 i-pc-1,
+    豁免只管 i-pc-1 的那几处;i-pc-3 的 f-pc-3 并进同一个原子组,算新标的,照常升级。只有 i-pc-1 的两处时不升级。"""
+    fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-3", "AAA", D[20], note="放量太久", issue="i-pc-3")]
+    r3, std = _std_rounds(env, fbs, {f: "放量太久" for f in ("f-pc-1", "f-pc-2", "f-pc-3")})
+    answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题：用户定为接受"}
+    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
+    assert [e.issue for e in c.issues] == ["atom:放量太久"] and "新标的 f-pc-3" in c.exempt[0], c.exempt
+
+
+def test_escalation_old_sentence_without_group_name_exempts_its_own_places(env):
+    fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1")]
+    r3, std = _std_rounds(env, fbs, {"f-pc-1": "放量太久", "f-pc-2": "放量太久"})
+    answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题：用户定为接受"}
+    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
+    assert c.issues == [] and "不升级" in c.exempt[0], c.exempt
