@@ -1,6 +1,6 @@
 # 补认（`add`）怎么对回行首的块：按这次形状认，不按日期认
 
-Status: open
+Status: applying
 Blocks: 11
 Raised: 2026-11-30 ticket-11
 Recommended: 按形状认
