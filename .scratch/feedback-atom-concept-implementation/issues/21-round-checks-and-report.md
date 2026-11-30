@@ -1,7 +1,8 @@
 # 轮次检查与改版报告：K1～K5、按组升级
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-30 parallel-tickets ticket-21 @ worktree impl/21-round-checks-and-report
 Blocked by: 05, 20
 
 ## Purpose
