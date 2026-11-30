@@ -188,6 +188,9 @@ op 序号或样本、框编号):
   machines};会话只要状态时取 `read_annotations(load_config())["state"]`。会话不写标注文件，例外有两个，都是 annotation-round
   两轮之间、用户逐次同意后经 append_batch 写：pattern 定义（该 skill 的 scripts/write_definition.py）；特征定义，
   或新建一个只带名字和定义的特征（scripts/write_feature_definition.py，核对与白名单见 feature_write.py）。
+  另有一个临时的第三个例外：旧反馈的一次性标准化，用户认过那张表后经 scripts/standardize_feedback.py 写一批，
+  写完、写后核对通过就连同脚本一起删掉。
+- 一个批次改了什么(写之前、之后的值):`batch_changes(cfg, stem)`(会话认旧反馈标准化那一批时用)。
 - 会话定格:machines 是 {机器名: {through: n}},n 是这台机器从 1 起连续到齐的最大批次序号(Syncthing 不按
   顺序拉文件,中间缺号时停在缺口前)。会话每轮开头记下 {机器名: n},下一轮用
   `read_annotations(cfg, as_of={机器名: n})` 读出当时的状态,和现在的求差。as_of 按机器 + 序号截批次(不按
@@ -356,6 +359,24 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
         "ignored_files": ignored,
         "machines": machines,
     }
+
+
+def batch_changes(cfg: dict, stem: str) -> dict:
+    """一个批次改了什么(会话认「旧反馈标准化那一批」时用:那一批写进去之前、之后各条记录的值)。
+
+    stem 是批次文件名去掉 .json(读结果 revs 里引用的 `<stem>#<i>` 的前半)。按重放顺序把这一批之前的批次全部
+    重放一遍,返回 {machine, seq, ops: [{kind, id, before, after}]}:machine、seq 是写它的机器和这台机器的第几批
+    (和 as_of 比就知道某次定格包不包括它);before 是重放到这一批之前这个对象的值(新建为 None),after 是这一批写的
+    值(删除为 None);值的形状同批次文件(带 symbol)。批次不在 → KeyError。只读,不写任何文件。"""
+    batches, _ = _load_batches(annotation_dir(cfg))
+    k = next((i for i, b in enumerate(batches) if b.stem == stem), None)
+    if k is None:
+        raise KeyError(f"标注目录里没有批次 {stem}")
+    r = _replay(batches[:k])
+    b = batches[k]
+    return {"machine": b.machine, "seq": b.seq,
+            "ops": [{"kind": op["kind"], "id": op["id"], "before": r.values.get((op["kind"], op["id"])),
+                     "after": op["value"]} for op in b.ops]}
 
 
 def _machines(batches: list[_Batch]) -> dict:

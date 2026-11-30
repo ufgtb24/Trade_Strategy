@@ -966,6 +966,25 @@ def test_as_of_with_gap_replays_only_batches_up_to_the_cut(tmp_path):
     assert store.read_annotations(pc, as_of={"pc": 1, "upc": 3})["state"] == full["state"]
 
 
+def test_batch_changes_gives_values_before_and_after_that_batch(tmp_path):
+    """一个批次改了什么:按重放顺序,这一批之前的值(新建为 None)与这一批写的值,连同写它的机器和序号;之后的批次
+    不影响。批次不在 → KeyError。"""
+    pc = _cfg(_adir(tmp_path), "pc")
+    store.append_batch(pc, [_plain("f-pc-1", "2024-03-08", note="第一句")], now=_at(9))
+    b2 = store.append_batch(pc, [_plain("f-pc-1", "2024-03-08", note="改过", base=_rev(pc, "feedback", "f-pc-1")),
+                                 _box("b-pc-2", "2024-03-01", "2024-03-05")], now=_at(9, 5))
+    store.append_batch(pc, [_plain("f-pc-1", "2024-03-08", note="又改", base=_rev(pc, "feedback", "f-pc-1"))],
+                       now=_at(9, 10))
+    got = store.batch_changes(pc, b2[:-len(".json")])
+    assert (got["machine"], got["seq"]) == ("pc", 2)
+    assert [(o["kind"], o["id"]) for o in got["ops"]] == [("feedback", "f-pc-1"), ("box", "b-pc-2")]
+    fb, box = got["ops"]
+    assert (fb["before"]["note"], fb["after"]["note"]) == ("第一句", "改过")
+    assert box["before"] is None and box["after"]["start"] == "2024-03-01"
+    with pytest.raises(KeyError):
+        store.batch_changes(pc, "pc-20261103T000000.000Z-9")
+
+
 # 三种 target 的旧记录(补存之前写下的,不带 reference):整族、一天、一段
 _OLD_SHAPES = {
     "family": lambda oid, **kw: _family(oid, **kw),
