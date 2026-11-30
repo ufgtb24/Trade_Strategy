@@ -1346,6 +1346,9 @@ def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
     assert "`f-pc-1`" not in sec and "`f-pc-2`" not in sec and "atom_added" not in sec and "node_added" not in sec
     assert "- feedback `f-pc-3`（AAA " in sec and "  - 第 2 行 `text`：「回吐太多」→「回吐太多了」" in sec
     assert _fb_all_parts(_report(env))["rewritten"] == []
+    issue = _section(_digest(env), "issue")          # 摘要 issue 一节:标准化不算「内容改过」,记它的那一行不列成哪一处的条件
+    assert "（f-pc-1）" in issue and "（f-pc-1，内容改过" not in issue and "（f-pc-3，内容改过）" in issue
+    assert "旧反馈换成新写法" not in issue
 
     env.write_mapping(session=session)            # 对照:账本没记这一批
     sec = _section(_digest(env), "上一轮以来的变化")

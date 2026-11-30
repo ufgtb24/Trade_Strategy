@@ -300,3 +300,20 @@ def test_after_check_reports_a_replay_that_differs(ann, tmp_path, monkeypatch):
     monkeypatch.setattr(store, "append_batch", tamper)
     code, out, _ = _run_script(ann, tmp_path, _table(ann), "--write")
     assert code == 1 and "写后核对没过" in out and "s-pc-7:重放出的值和要写的不一样" in out
+
+
+def test_conflict_on_the_current_version_is_refused_until_edited_again(ann, tmp_path):
+    """存储保存时不拦过期的版本、只在重放时记冲突:冲突里后改的那次就是现在这个版本时拒(还没人看过就盖掉了另一次修改);
+    之后又照常改过一次的,更早的冲突不再挡。"""
+    def edit(note, base):
+        cur = _records(ann)["f-pc-6"]
+        store.append_batch(ann, [_op("feedback", "f-pc-6", {**cur, "symbol": "AAA", "note": note}, base=base)])
+    first = store.read_annotations(ann)["revs"]["feedback"]["f-pc-6"]
+    edit("持续阴跌", first)
+    edit("持续阴跌", first)                               # 基于过期的版本:记成冲突,它就是现在的版本
+    assert store.read_annotations(ann)["conflicts"]
+    code, out, _ = _run_script(ann, tmp_path, _table(ann))
+    assert code == 1 and "f-pc-6:表做好以后这条又被改过" in out
+    edit("持续阴跌", store.read_annotations(ann)["revs"]["feedback"]["f-pc-6"])
+    code, out, _ = _run_script(ann, tmp_path, _table(ann))
+    assert code == 0, out

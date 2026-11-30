@@ -11,9 +11,10 @@
   as_of 口径:这台机器的序号不超过定格值),各带这一批写之前、之后各条记录的值(store.batch_changes,读标注只经 store);
 - as_standardized:把前一次定格的状态里这一批换过的记录,换成这一批写之后的值——只在前一次的值等于这一批写之前的
   值时才换。前一次定格以后、这一批之前用户在页面上又改过的那一条不换,整条照常报(只多报、不漏报);这一批之后
-  用户又改的,和换过的值比,照常报出来。拿前一次定格的标注比反馈、样本的地方(「上一轮以来的变化」、摘要 issue
+  用户又改的,和换过的值比,照常报出来。拿前一次定格的标注比反馈、样本的地方(「上一轮以来的变化」与 GET /annotations/changes、摘要 issue
   一节的「改过」、改版报告的「改写过的反馈」、升级的豁免)都先过它;
-- change_items:「上一轮以来的变化」里这一批另起一项(kind standardize),写哪一批、哪天认的表、换了哪几条;
+- change_items:「上一轮以来的变化」里这一批另起一项(kind standardize,和 changes.pattern_changes 的每条变化同一个形状,
+  GET /annotations/changes 把它排在最前),写哪一批、哪天认的表、换了哪几条;
 - issue_map:旧 issue 到新组的对应(OldIssue)。旧写法的反馈一个旧 issue 一组(组名是 issue 值,不带的是反馈编号);这一批写之后
   那几处所在的组(heads.group_places:原子组、共享的一行、不共享的一行)就是它对到的新组。不抄进账本:由这一批写之前、
   之后的值现算,和批次永远一致。用户在旧 issue 上答过的升级题照它接到新组(round_checks.escalations)。
@@ -46,15 +47,16 @@ class Batch:
     records: Mapping
 
 
-def _in(seen: Optional[Mapping], machine: str, seq: int) -> bool:
+def _in(seen: Mapping, machine: str, seq: int) -> bool:
     """这一批在不在这次定格里(as_of 口径:这台机器的序号不超过定格值)。"""
     return seq <= seen.get(machine, 0)
 
 
-def batches_between(cfg: dict, session: Optional[Mapping], before_seen: Optional[Mapping], after_seen: Mapping) -> list:
+def batches_between(cfg: dict, session: Optional[Mapping], before_seen: Optional[Mapping],
+                    after_seen: Optional[Mapping]) -> list:
     """账本(session,mapping 的会话段)里记下的标准化批次中,写在两次定格之间的(在 after_seen 里、不在 before_seen 里;
-    before_seen 为 None 表示从头算,不论前面):[Batch],按账本记下的先后。批次文件不在本机(还没同步到,或记错了名字)
-    的跳过,不当成没有改动——那一批的改动这时照常逐条报,只多报。"""
+    before_seen 为 None 表示从头算,after_seen 为 None 表示到现在):[Batch],按账本记下的先后。批次文件不在本机
+    (还没同步到,或记错了名字)的跳过,不当成没有改动——那一批的改动这时照常逐条报,只多报。"""
     from path2_web.annotation.ledger import standardizations
     from path2_web.annotation.store import batch_changes
     out = []
@@ -64,16 +66,18 @@ def batches_between(cfg: dict, session: Optional[Mapping], before_seen: Optional
         except KeyError:
             continue
         before = before_seen is not None and _in(before_seen, got["machine"], got["seq"])
-        if before or not _in(after_seen, got["machine"], got["seq"]):
+        after = after_seen is None or _in(after_seen, got["machine"], got["seq"])
+        if before or not after:
             continue
         records = {(op["kind"], op["id"]): (op["before"], op["after"]) for op in got["ops"] if op["kind"] in KINDS}
         out.append(Batch(s.date, s.batch, s.table, records))
     return out
 
 
-def prior_state(cfg: dict, session: Optional[Mapping], before_seen: Mapping, after_seen: Mapping) -> tuple[dict, list]:
+def prior_state(cfg: dict, session: Optional[Mapping], before_seen: Mapping,
+                after_seen: Optional[Mapping]) -> tuple[dict, list]:
     """前一次定格(before_seen)的标注,换成两次定格之间旧反馈标准化那几批写之后的样子:(状态, 那几批)。拿前一次定格的
-    标注和后一次(after_seen)比反馈、样本的地方都经它读(模块说明「只有一个归一化点」)。"""
+    标注和后一次(after_seen;None 是现在)比反馈、样本的地方都经它读(模块说明「只有一个归一化点」)。"""
     from path2_web.annotation.store import read_annotations
     batches = batches_between(cfg, session, before_seen, after_seen)
     return as_standardized(read_annotations(cfg, as_of=before_seen)["state"], batches), batches

@@ -147,7 +147,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import heads, match, plan_marks, standardized
 from path2_web.annotation.changes import pattern_changes
 from path2_web.annotation.cut_check import check_cut
-from path2_web.annotation.ledger import IN_APP_HEADS, readings
+from path2_web.annotation.ledger import IN_APP_HEADS, readings, standardizations_in
 from path2_web.annotation.store import cut_span, read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
@@ -509,9 +509,10 @@ def _unjudged_days(fb: Mapping, buys: AppBuys, verdict: Optional[Mapping],
 
 
 def _conds_from(conds: list, ids) -> list:
-    """账本 conditions 里 from 含 ids 任一个编号的行(原顺序)。"""
+    """账本 conditions 里 from 含 ids 任一个编号的行(原顺序)。记旧反馈标准化那一批的行(「旧反馈换成新写法」)不算:
+    它的 from 是那一批换了的全部记录,不是哪一处的条件。"""
     ids = set(ids)
-    return [c for c in conds if ids & set(c.get("from") or ())]
+    return [c for c in conds if ids & set(c.get("from") or ()) and not standardizations_in(c.get("state"))]
 
 
 def _in_app(cond: Mapping) -> bool:

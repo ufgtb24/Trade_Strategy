@@ -25,10 +25,16 @@
 - 异味·元组与命名：`issue_map` 改回 `OldIssue(groups, places)`；`round_checks` 里的变量改名 `old_issues`；`batches_between` 的 `before_seen=None` 改成「从头算」（没有前一次定格由调用方自己不调），两个空值不再意思相反。
 - 需求 (c)3：不写组名的旧式升级句也照这一批接：from 里的反馈在标准化之前属于哪几个旧 issue，豁免只管那几个旧 issue 的处；补一例测试（别的旧 issue 并进来的处算新标的）。
 
+审查之后自己再核出的几处，一并改了（同样不再重审）：
+- `GET /annotations/changes`（页面「定格以来改了什么」的接口，19 点名过要接 D40）原来直接比，不过归一化：接到 `standardized.prior_state`（后一头是现在），这一批归成一项排在最前；补一例 API 测试。
+- 摘要 issue 一节：记标准化那一批的账本行，`from` 列着那一批换了的全部记录，原来会在每一组下面列成「账本里的条件」；改成不算哪一处的条件（`revision._conds_from` 跳过这种行）；测试补上 issue 一节的断言（标准化不算「内容改过」，之后改了字的照算）。
+- 脚本对存储冲突的口径收窄：冲突由文件决定、记过就一直在，原来见到这条记录有过冲突就永远拒；改成只拒「冲突里后改的那次就是现在这个版本」和还没同步到的；补一例测试（之后又照常改过一次就放行）。真标注只读看过：现在没有冲突、没有没同步的。
+- 脚本找 app、跑 app、取版本这条真路（测试里全用假的）在真行情上跑过一次，见 `test-runs.md`。
+
 没修，理由：
 - 规范一.2（description）：这一步只用一次、23 用完连同脚本删；加进 description 的触发词到时还要再删，且 23 是用户在环里照票做，不靠触发词。
 - 规范二（`__init__.py` 概述、一次性脚本里几个小函数没 docstring、模块说明引 D40）：`__init__` 概述本来就没列同类模块；脚本随 23 删；D40 是 spec 里的条目编号，不是研究目录。
-- 异味·`change_items` 的 `kind`、`change`：保留，和 `pattern_changes` 的每条变化同一个形状，以后别的消费方按 kind 分得开。
+- 异味·`change_items` 的 `kind`、`change`：保留，和 `pattern_changes` 的每条变化同一个形状；`GET /annotations/changes` 就把它和别的变化放在同一个列表里。
 - 异味·`Batch` 与 `Standardization` 字段重复：`Batch` 是消费方用的值，摊平少一层取值，不改。
 - 异味·`(after or before).get("pattern")` 两份：一处在 skill 命令行外壳、一处在长期模块，各一行，不为此加共用函数。
 - 异味·一次性脚本导入 revision 的私有函数：随 23 删；`write_feature_definition.py` 同样用 `revision._find_mapping`。

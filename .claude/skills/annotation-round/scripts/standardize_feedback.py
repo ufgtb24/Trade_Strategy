@@ -38,7 +38,7 @@ path2_web/annotation/standardized.py,不 import 本脚本。
 - 表:形状对、只有上面那几个键;pattern 对;编号不重;
 - 只动表里列的记录;它是这个 pattern 的、用户自己挑的反馈(盲看标记不碰),或写了 note 的正样本;还是旧形状(没有
   lines);表做好以后没被改过(版本对得上现在的,存储上没有它的冲突或没同步到的修改——存储保存时不拦过期的版本,
-  只在重放时记冲突,所以这里自己比);
+  只在重放时记冲突,所以这里自己比;冲突里后改的那次就是现在这个版本的也拒,更早的冲突之后又改过的不拦);
 - 原话:各行连起来和原来的 note 逐字相同(D36 那几处按表里改后的字比:每处要在那一行原话里恰好出现一次,别的字不动);
   原子是所在行原话里逐字有的一段;
 - 原来点的 node 都在某一行的行首里,或写在 keep_off 里;keep_off 只能是原来点的、没挂上的 node;行首挂的 node 是
@@ -450,7 +450,9 @@ def build(table: Mapping, read: Mapping, view_of: Callable[[str], AppView]) -> P
         return plan
     pattern, state = table["pattern"], read["state"]
     mine, revs = _records(state, pattern), read["revs"]
-    pending = {(x["kind"], x["id"]) for x in (*read["conflicts"], *read["unsynced"])}
+    # 冲突由文件决定、记过就一直在:只拦后改的那次就是现在这个版本的(还没人看过就盖掉了另一台的修改),以及还没同步到的
+    pending = {(x["kind"], x["id"]) for x in read["unsynced"]}
+    pending |= {(x["kind"], x["id"]) for x in read["conflicts"] if read["revs"][x["kind"]].get(x["id"]) == x["later"]["ref"]}
     ids = [rec["id"] for rec in table["records"]]
     for rec in table["records"]:
         rid = rec["id"]
