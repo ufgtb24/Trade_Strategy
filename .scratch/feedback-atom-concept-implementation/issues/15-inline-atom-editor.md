@@ -1,7 +1,8 @@
 # 原话里嵌原子的编辑器
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-30 parallel-tickets ticket-15 @ worktree impl/15-inline-atom-editor
 Blocked by: 06, 09
 
 ## Purpose
