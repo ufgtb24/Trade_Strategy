@@ -18,22 +18,30 @@
           :data-key="g.key" :data-places="g.rows.length">
         <div class="fb-ghead">
           <div class="ann-row">
-            <span v-for="n in g.nodes" :key="n" class="ann-sym fb-node"
-                  data-testid="feedback-row-node">{{ n }}</span>
-            <span v-if="!g.nodes.length" class="ann-nil" data-testid="feedback-row-nodes-none"
-                  title="not on any one node, or not said">none</span>
+            <template v-if="g.kind === 'issue'">
+              <span v-for="n in g.nodes" :key="n" class="ann-sym fb-node"
+                    data-testid="feedback-row-node">{{ n }}</span>
+              <span v-if="!g.nodes.length" class="ann-nil" data-testid="feedback-row-nodes-none"
+                    title="not on any one node, or not said">none</span>
+            </template>
+            <span v-else class="ann-k" data-testid="feedback-group-kind" :title="KIND_TIP[g.kind as 'atom' | 'line']">{{ g.kind }}</span>
             <span class="ann-grow" />
             <span class="fb-counts">
               <span class="ann-k" data-testid="feedback-group-places"
-                    title="places sharing this issue (same note and nodes)">places {{ g.rows.length }}</span>
+                    :title="PLACES_TIP[g.kind]">places {{ g.rows.length }}</span>
               <span class="ann-k" data-testid="feedback-group-matched"
-                    title="of them, places the app still buys (status matched)">matched {{ countOf(g, 'matched') }}</span>
+                    title="of these places, the ones the app still buys (status matched); a place counts in every group it is in">matched {{ countOf(g, 'matched') }}</span>
               <span class="ann-k" data-testid="feedback-group-unjudged"
-                    title="of them, places the app still buys on days of the same shape you have not judged yet (status unjudged)">unjudged {{ countOf(g, 'unjudged') }}</span>
+                    title="of these places, the ones the app still buys on days of the same shape you have not judged yet (status unjudged)">unjudged {{ countOf(g, 'unjudged') }}</span>
             </span>
           </div>
-          <div v-if="g.note" class="ann-row">
-            <span class="ann-biz" data-testid="feedback-row-note">{{ g.note }}</span>
+          <div v-if="g.kind === 'issue' && g.text" class="ann-row">
+            <span class="ann-biz" data-testid="feedback-row-note">{{ g.text }}</span>
+          </div>
+          <div v-else-if="g.kind !== 'issue'" class="ann-row">
+            <span v-if="g.text" class="ann-biz" data-testid="feedback-group-text">{{ g.text }}</span>
+            <span v-else class="ann-nil" data-testid="feedback-group-text-none"
+                  title="this line has no words, only its line head">none</span>
           </div>
         </div>
         <div v-for="r in g.rows" :key="r.feedback.id"
@@ -51,7 +59,7 @@
                   data-testid="feedback-row-edit" title="open this feedback's panel on the chart"
                   @click.stop="edit(r)">edit</button>
           <button type="button" class="ann-btn"
-                  data-testid="feedback-row-delete" title="delete this place; the other places of the issue stay"
+                  data-testid="feedback-row-delete" title="delete this place (from every group it is in); the other places stay"
                   @click.stop="fb.remove(r.feedback.id)">delete</button>
         </div>
       </li>
@@ -64,12 +72,16 @@
  * 侧栏 feedback 页(spec 6.13,annotate、compare 下都有,不看开着哪只股票):当前 pattern 里用户自己挑的反馈(source = picked),跨股票,
  * 取自标注(含还没存完的)。盲看标记状态接口不算,不列(以后盲看进这一页时按来源分组另列)。
  *
- * - 按 issue 分组(几处反馈共享的同一份内容:note 与点出的 node;不和谁共享的一处也是一组,结构相同):
- *   组头第一行写点出的 node(一个都没点写灰字 none)、处数 places n、其中 app 还在买的处数 matched k
- *   (状态为 matched 的)、同一次形状上还在买你没评过的日子的处数 unjudged k(分开数:只剩 unjudged 的组不会显示成
- *   0 处还在买、像是清了),第二行写理由(没写的没有这一行);组里每处一行。
+ * - 按原子分组(原子反馈 spec 第 7 节;分法见 annotate/feedback.ts 的 groupsOf,同会话侧的分组):一个原子一组,一处的
+ *   原话里有几个原子就同时在几组;一行一行写的反馈里没有原子的一行按这一行成组(共享的一行各处一组);旧形状照旧
+ *   一个 issue 一组(只有一处的也是一组)。同义的原子仍分两组显示,不合并(D12)。
+ *   组头第一行:原子组写 atom、按行成的组写 line(旧形状的组照旧写点出的 node,一个都没点写灰字 none),右边是处数
+ *   places n、其中 app 还在买的处数 matched k(状态为 matched 的)、同一次形状上还在买你没评过的日子的处数
+ *   unjudged k(分开数:只剩 unjudged 的组不会显示成 0 处还在买、像是清了)。计数读作「这些处里还在买几处」:颜色按处
+ *   算、不按原子分,一处还在买,它所在的每一组都算它。第二行写这一组的字(用户写的,浅灰底):原子的字、那一行的字
+ *   (只有行首、没写字的一行写灰字 none)、旧形状的理由(没写的没有这一行);组里每处一行。
  *   以前存下的记录上的 answer、dag 不显示;
- * - 排序(annotate/feedback.ts 的 sortIssueGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;
+ * - 排序(annotate/feedback.ts 的 sortFeedbackGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;
  *   同档的组、组内各处都按这三档,再按股票、日期;
  * - 每处一行:股票、日期范围、状态(后端状态接口给的 matched / unjudged / unmatched;还没取到或读不到行情为 null,
  *   悬停写原因;取到了悬停写按天拆开的来由,同图上记号的悬停);行底分三档(annotate/feedback.ts 的 feedbackTone):朱红 = app 还在买你说不该买的日子(接口给的 red)、
@@ -82,14 +94,17 @@
  * - 点一行(annotate 下也一样,先切进 compare;当前 pattern 没有能用的 app 时只在 annotate 里打开那只股票):在 compare 里打开那只股票,图窗包住那段日期,当前日竖线停在范围起点,选中那条(图上记号描黑粗边、
  *   另有一条贯穿主副图的竖带;落点见 stores/landing.ts);行上 edit 同样落过去,落下后在那条记号旁打开作答面板
  *   并预填(等同在图上点了那条记号:面板的锚点要图表算,所以落下后向 stores/feedback.ts 提 requestEdit,
- *   由 KlineChart.vue 接下);行上 delete 只删这一处,同一个 issue 的别的处不动。
+ *   由 KlineChart.vue 接下);行上 delete 只删这一处(它在几组里就从几组里消失),别的处不动。共享的一行在组内照样
+ *   能「各处一起改」:点 edit 打开面板改字,面板问 all / only this(stores/feedback.ts)。
  */
 import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useAppLinkStore } from '../stores/appLink'
 import { useFeedbackStore } from '../stores/feedback'
 import { useLandingStore } from '../stores/landing'
-import { feedbackStatusTip, feedbackTone, sortIssueGroups, tagHint, type FeedbackRow, type IssueGroup } from '../annotate/feedback'
+import {
+  feedbackStatusTip, feedbackTone, groupCount, sortFeedbackGroups, tagHint, type FeedbackGroup, type FeedbackRow,
+} from '../annotate/feedback'
 import { rangeLinkWindow } from '../annotate/directLinks'
 import type { AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
@@ -109,9 +124,20 @@ const UNSURE_BG = '#F5D76E'
 const TAG_EDGE = UNMAPPED_EDGE
 
 const rows = computed(() => ann.feedbackOfPattern().filter(r => r.feedback.source === 'picked'))
-const groups = computed(() => sortIssueGroups(rows.value, fb.statusById))
-/** 这个 issue 的各处里状态为 status 的有几处(matched:app 还在买;unjudged:还没评)。 */
-const countOf = (g: IssueGroup, status: 'matched' | 'unjudged') => g.rows.filter(r => st(r)?.status === status).length
+const groups = computed(() => sortFeedbackGroups(rows.value, fb.statusById))
+/** 这一组的各处里状态为 status 的有几处(matched:app 还在买;unjudged:还没评);一处在几组里,几组都算它。 */
+const countOf = (g: FeedbackGroup, status: 'matched' | 'unjudged') => groupCount(g, status, fb.statusById)
+/** 组头种类标记(原子组、按行成的组;旧形状的组不写标记,照旧写点出的 node)的悬停。 */
+const KIND_TIP: Record<'atom' | 'line', string> = {
+  atom: 'atom: every place whose lines use it, whatever node or days each line is on',
+  line: 'line: a line with no atom, grouped as a whole (the places sharing it)',
+}
+/** places 的悬停,按组的种类。 */
+const PLACES_TIP: Record<FeedbackGroup['kind'], string> = {
+  atom: 'places using this atom',
+  line: 'places sharing this line',
+  issue: 'places sharing this issue (same note and nodes)',
+}
 const sessionProblem = computed(() => appLink.mapping?.session_problem ?? null)
 
 const st = (r: FeedbackRow) => fb.statusById[r.feedback.id]
@@ -143,7 +169,7 @@ function edit(r: FeedbackRow): void {
 /* 字体与色值见 App.vue 的 :root 变量;文字一律黑,颜色只在行底、描边与标签描边上 */
 .fb-head { margin: 0 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
 .fb-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-/* 一组 = 一个 issue:深色细框圈住,组头在上(白底)、各处一行在下 */
+/* 一组 = 一个原子、一行或一个旧 issue:深色细框圈住,组头在上(白底)、各处一行在下 */
 .fb-group {
   display: flex; flex-direction: column; gap: 3px; padding: 4px;
   border: 1px solid var(--line-strong); border-radius: 5px; background: #fff;

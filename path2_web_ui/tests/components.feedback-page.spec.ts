@@ -3,6 +3,8 @@
 // - 当前 pattern 的全部反馈跨股票列出,按接口给的 red 排前、不买了却挂着标签的其次、再按股票日期;行的颜色档(朱红 / 浅蓝 / 浅黄)、状态、
 //   答案 / node / 理由;只列用户自己挑的(盲看标记不列);会话原因标签照接口给的挂(含不红的
 //   redefined);会话段有问题时页头一行;loading;
+// - 分组:旧形状一个 issue 一组;一行一行写的按原子分组(一处两个原子进两组、还红着的那处两组都算进 matched),
+//   没有原子的一行按这一行成组;组头写 atom / line 与这一组的字;
 // - 点一行:compare 里打开那只股票,图窗包住那段日期,选中那条(当前日竖线停在范围起点走图的默认聚焦,
 //   挂上图在 tests/components/KlineChart.landing.spec.ts 里测);
 // - 行上 delete 删掉那条。
@@ -292,6 +294,61 @@ describe('页内容', () => {
     expect(row.classes()).toContain('unjudged')
     expect(row.get('[data-testid="feedback-row-status"]').text()).toBe('unjudged')
     expect(row.find('[data-testid="feedback-row-tag"]').exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('按原子分组:一处两个原子进两组,还红着的那处两组都算进 matched;组头写 atom / line 与这一组的字;没写字的一行写 none;旧形状照旧', async () => {
+    const charts = fake.read.state.charts
+    const lines = (ls: any[]) => ({ lines: ls, note: ls.map(l => l.body.map((e: any) => (typeof e === 'string' ? e : e.atom)).join('')).join('\n') })
+    // f-pc-3(AAA,matched、朱红):两行各一个原子;f-pc-1(BBB,unmatched):原子「持续放量」挂在别的 node 上;
+    // f-pc-5(AAA,状态读不到):共享 i-pc-4 的一行没有原子,另一行只挂行首、没写字
+    charts[1].feedback[0] = { ...charts[1].feedback[0], ...lines([
+      { body: [{ atom: '持续放量' }], nodes: [{ node: 'step', seen: [], ver: 'v1' }] },
+      { body: ['又', { atom: '回吐过半' }] }]) }
+    charts[0].feedback[0] = { ...charts[0].feedback[0], ...lines([
+      { body: ['平台上', { atom: '持续放量' }], nodes: [{ node: 'plateau', seen: [], ver: 'v1' }] }]) }
+    charts[1].feedback[2] = { ...charts[1].feedback[2], ...lines([
+      { body: ['阶跃太短'], issue: 'i-pc-4' }, { body: [], nodes: [{ node: 'plateau', seen: [], ver: 'v1' }] }]) }
+    const { fb } = await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    const groups = w.findAll('[data-testid="feedback-group"]')
+    expect(groups.map(g => [g.attributes('data-key'), g.attributes('data-places')])).toEqual([
+      ['atom:持续放量', '2'], ['atom:回吐过半', '1'],                   // 有朱红的组在前:f-pc-3 在两组里,两组都靠它排前
+      ['f-pc-2', '1'], ['f-pc-7', '1'], ['i-pc-4', '1'], ['f-pc-5/2', '1']])
+    const head = (key: string) => {
+      const g = w.get(`[data-testid="feedback-group"][data-key="${key}"]`)
+      const one = (id: string) => g.findAll(`[data-testid="${id}"]`).map(x => x.text())
+      return { kind: one('feedback-group-kind'), text: one('feedback-group-text'), none: one('feedback-group-text-none'),
+               nodes: one('feedback-row-node'), note: one('feedback-row-note'),
+               counts: [...one('feedback-group-places'), ...one('feedback-group-matched'), ...one('feedback-group-unjudged')],
+               rows: g.findAll('[data-testid="feedback-row"]').map(r => [r.attributes('data-id'), r.attributes('data-tone')]) }
+    }
+    // 原子组:组头写 atom 与原子的字(浅灰底),不写 node(行首各处各管各的);计数按处:还红着的那处两组都算
+    expect(head('atom:持续放量')).toEqual({ kind: ['atom'], text: ['持续放量'], none: [], nodes: [], note: [],
+      counts: ['places 2', 'matched 1', 'unjudged 0'], rows: [['f-pc-3', 'red'], ['f-pc-1', 'fixed']] })
+    expect(head('atom:回吐过半')).toMatchObject({ kind: ['atom'], text: ['回吐过半'],
+      counts: ['places 1', 'matched 1', 'unjudged 0'], rows: [['f-pc-3', 'red']] })
+    // 按行成的组:共享的一行按共享标识;只挂行首、没写字的一行写灰字 none
+    expect(head('i-pc-4')).toMatchObject({ kind: ['line'], text: ['阶跃太短'], none: [], rows: [['f-pc-5', 'unsure']] })
+    expect(head('f-pc-5/2')).toMatchObject({ kind: ['line'], text: [], none: ['none'] })
+    // 旧形状的组照旧写点出的 node 与理由,不写种类标记
+    expect(head('f-pc-2')).toMatchObject({ kind: [], nodes: ['plateau', 'step'], note: [] })
+    const g = w.get('[data-testid="feedback-group"][data-key="atom:持续放量"]')
+    expect(g.get('[data-testid="feedback-group-text"]').classes()).toContain('ann-biz')
+    expect(g.get('[data-testid="feedback-group-kind"]').classes()).toContain('ann-k')
+    expect(g.get('[data-testid="feedback-group-kind"]').attributes('title')).toContain('whatever node')
+    expect(g.get('[data-testid="feedback-group-places"]').attributes('title')).toBe('places using this atom')
+    expect(g.get('[data-testid="feedback-group-matched"]').attributes('title')).toContain('every group it is in')
+    expect(w.get('[data-testid="feedback-group"][data-key="i-pc-4"] [data-testid="feedback-group-places"]').attributes('title'))
+      .toBe('places sharing this line')
+    expect(w.get('[data-testid="feedback-group"][data-key="f-pc-5/2"] [data-testid="feedback-group-text-none"]').classes())
+      .toContain('ann-nil')
+    // 一处在两组里:两组各有它的一行;点任一行照旧选中它,两行都加框
+    await w.get('[data-testid="feedback-group"][data-key="atom:回吐过半"] [data-testid="feedback-row"]').trigger('click')
+    expect(fb.selectedId).toBe('f-pc-3')
+    await nextTick()
+    expect(w.findAll('[data-testid="feedback-row"].on').map(r => r.attributes('data-id'))).toEqual(['f-pc-3', 'f-pc-3'])
     w.unmount()
   })
 

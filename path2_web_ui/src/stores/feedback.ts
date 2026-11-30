@@ -85,7 +85,8 @@
  *   换股票、换模式时作废。
  * 面板派生量:panelPosInside(范围里有没有当前 pattern 的正样本)、panelNodes(node 按钮)、panelNew(存成新形状)、
  * panelUnplaced、panelLeaves(见上)、canAttach(node 按钮点不点得了)。
- * placesById:当前 pattern 里每条用户自己挑的反馈所在的 issue 有几处(图上记号的悬停用)。
+ * placesById:当前 pattern 里每条用户自己挑的反馈和几处共享(图上记号的悬停用):旧形状是它的 issue 有几处,一行一行写的
+ *   是它共享得最多的那一行有几处。
  */
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
@@ -93,7 +94,7 @@ import { getFeedbackStatus } from '../api'
 import { chartOf, cutValue, findFeedback, findSample, lineText, type AnnCut, type AnnLineNode, type AnnState } from '../annotate/model'
 import {
   findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
-  posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, nodeChoices,
+  posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, sharedPlaces, nodeChoices,
   type FeedbackDraft, type FeedbackProblem, type FeedbackRange, type FeedbackRow, type FeedbackStatusOf, type IssueChoice,
   type IssueGroup,
 } from '../annotate/feedback'
@@ -994,12 +995,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const pickedRows = computed(() => ann.feedbackOfPattern().filter(r => r.feedback.source === 'picked'))
   /** 它们按 issue 分的组,按组键查。 */
   const groupByKey = computed(() => new Map(issueGroups(pickedRows.value).map(g => [g.key, g] as const)))
-  /** 每条反馈所在的 issue 有几处。 */
-  const placesById = computed(() => {
-    const out: Record<string, number> = {}
-    for (const g of groupByKey.value.values()) for (const r of g.rows) out[r.feedback.id] = g.rows.length
-    return out
-  })
+  /** 每条反馈和几处共享(旧形状数它的 issue,一行一行写的数它共享得最多的那一行;annotate/feedback.ts 的 sharedPlaces)。 */
+  const placesById = computed(() => sharedPlaces(pickedRows.value))
 
   /** 用户自己挑的全部反馈(全部股票、全部 pattern,含还没存完的):共享的一行按它找别处(后端校验不分 pattern)。 */
   const allPicked = computed<FeedbackRow[]>(() => (ann.state?.charts ?? [])
