@@ -23,15 +23,14 @@
  *   当前 pattern 的不打开。
  *   面板开着时再 open 就是关旧开新(switchTo 是它的别名),不存;
  * - 面板没有「先选答案」这一步:一打开就能点 node、写字。草稿一行一行写(lines,行的规则见 annotate/draftLines.ts):
- *   每行是行首挂的 node 加原话;cur 是当前行(光标在哪一行,focusLine 设;打开时是最后一行)。
- *   toggleNode 点一个 node 按钮:当前行行首已有它就拿掉,没有就加到当前行(还没写字时)或在它下面另起一行,
- *   块里的见到的段、版本、对应的基准 event 起止在这一下现取(annotate/lineHeads.ts 的 headBlock,取当前这只股票
- *   这一次现算的结果;还没有结果时点不了,canAttach);setLineText / splitLine / mergeUp 改字(连同原子)、另起一行、
- *   并回上一行;replaceLines 是原话编辑器的撤销 / 重做把各行整个换掉(components/LinesEditor.vue)。
- *   提示列表(原话编辑器弹出,规则见 annotate/hints.ts):panelHints 是交给编辑器的候选(全部记录里的原子、特征、
- *   写过的整行,跨股票、跨 pattern;hintPool)。pickLine 是从提示里整行挑来一行:字与原子换成那一行的、记下挑来的
- *   那一条(草稿行的 pick),行首照这一处当前版现取那一行挂的 node(不拷那一处的段、现象时段)。panelForeign 给出
- *   各行里别的股票的日期从哪来(挑来的那一处在别的股票上时,那只股票与那一处的原话;编辑器标出两边写法一样的日期)。
+ *   每行是行首挂的 node 加原话;cur 是当前行(光标在哪一行,focusLine 设;打开时是最后一行)。点 node 按钮
+ *   (toggleNode)、改字、整行挑来(pickLine)、行首的日期拨两头与 deny / add、补认等你在主图上拖一段(awaiting、
+ *   takeSpan)、各块的样子(panelHeads)、存时一起写的切法记录与相交时存不了(panelClash)、别的股票的日期
+ *   (panelForeign)都是和正样本的 note 共用的那一份(stores/lineDraft.ts,规则写在它的模块说明里),这里给它
+ *   反馈的几样:这一处是面板的范围;存下的基准 event 起止是面板的 reference(基准 node 不是现在声明的那个时不用);
+ *   见到的段的退路第 ② 档是改的这条反馈存下的段(它存下的块、基准 event 起止,版本照它存下的);新的一份切法记录写
+ *   当前 pattern。提示列表(原话编辑器弹出,规则见 annotate/hints.ts):panelHints 是交给编辑器的候选与上下文;
+ *   整行挑来的在反馈之间是共享(见下「共享的一行」)。
  *   存成哪种形状:挂了行首、标了原子或整行挑来了(或改的这条原来就是新形状)存成新形状(lines);都没有的照旧存一段
  *   note + 点出的 node。
  *   打开一条旧形状的反馈(一段 note + 点出的 node):note 按换行拆成没有行首的行,点出的 node 单独摆着(legacy,
@@ -39,23 +38,7 @@
  *   只改字时存回仍是旧形状(点出的 node 照旧)。一旦给某行挂了行首或标了原子就存成新形状:
  *   往回连出的 note 与原来一字不差,还没挂到任何一行的原来点出的 node 存了就不再记(panelUnplaced,面板提示);
  *   原来连着一个还有别处的旧 issue 的,转成新形状就离开它(等于 only this,panelLeaves,面板提示),别处不动。
- *   打开一条新形状的反馈原样显示(行首各块原样带着,不按当前版重取);
- *   行首的日期能拨(规则见 annotate/headCuts.ts):dialHead 挪一头几根、agreeHead 认可、resetHead 回到没动、
- *   cycleGroup 用 `×n` 换绑下一组(块里的四样按那一组重取)。拨的是切法记录:panel.cuts 里一份草稿对着一份已有的
- *   记录(这只股票、这个 app、同一个 node、和这一块相交的那份,annotate/headCuts.ts 的 sameCut)或新的一份;
- *   同一次形状同一 node 只一份,所以几条反馈、几行里这个 node 相交的块显示和改的都是它。块是以前那一版取的
- *   (版本和这一次现算的不同)时,拨或认可的那一下(回到没动不算)先换成当前版里和它相交的那一组(spec 第 5 节:版本在拨或认可时
- *   刷新;当前版里没有相交的组时照原样拨,见到的段与版本仍是原来那一对)。panelHeads 是各块的样子(拨到哪、
- *   认可没有、几组、`≠app`:写前按眼前这一版算,存后照状态接口的 cutChecks)。存反馈时把动过的切法草稿和反馈
- *   放在同一批里写(两头都回到没动的,已有的那份删掉);行首上已经不挂着它的草稿不存。拨到和同一个 node 上另一份
- *   相交时存不了(problems 里的 cut,panelClash 是哪几个 node);
- *   见到的段的退路(块在挂上那一下取,annotate/lineHeads.ts 的 blockGroups):当前版这一处一个 hit 都没有时,依次取没成
- *   买点的候选(panelCands)、改的这条反馈存下的段(它存下的块、基准 event 起止,版本照它存下的)、空白;`×n`、拨时换成
- *   当前版相交那一组都读同一份(写反馈那一版存下的段不算当前版,不换)。买点 node(buyNode,eval_meta 的 end_node 经拓扑
- *   解析)只能挂:拨、认可、否认、补认都不做,悬停指向正样本。denyHead(`deny`)否认一块:对着的那份改成否认、去掉
- *   动过的头,再点就点掉;addHead(`add`)补认:这次形状上(按 ref 认,annotate/headCuts.ts 的 sameAdd)记下一份不带日期的
- *   补认,并等你在主图上拖一段(awaiting,Esc 逐层退的 await_drag;takeSpan 接主图上拖出的一段,点一根 = 一天;
- *   addDatesHead 重新等),再点 `add` 就点掉。否认、补认和拨过的一样随反馈同一批写;
+ *   打开一条新形状的反馈原样显示(行首各块原样带着,不按当前版重取);否认、补认和拨过的一样随反馈同一批写;
  *   打开一条以前存下的带 answer(可能还带 dag)的记录时只预填它的 note 与 nodes,保存后那条就改写成不带这两个键的形状;
  * - 共享的一行(新形状,规则见 annotate/sharedLines.ts):整行挑来的、打开时带着共享标识的行连着别处同一个 issue 的行
  *   (全部股票、全部 pattern;allPicked)。保存时排一次(planLineShares):还没共享过的取新值、同一批给挑来的那一行
@@ -90,7 +73,7 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getFeedbackStatus } from '../api'
-import { chartOf, cutValue, findFeedback, findSample, lineText, type AnnCut, type AnnLineNode, type AnnState } from '../annotate/model'
+import { chartOf, findFeedback, type AnnState } from '../annotate/model'
 import {
   findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
   posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, sharedPlaces, nodeChoices,
@@ -98,26 +81,17 @@ import {
   type IssueGroup,
 } from '../annotate/feedback'
 import {
-  blankLine, draftNodes, draftText, fromNote, fromStored, linesToStore, mergeUp as mergeLineUp, needsLines, setText,
-  splitLine as splitDraftLine, toggleNode as toggleLineNode, toStoredLines, withText, type DraftLine,
+  blankLine, draftNodes, draftText, fromNote, fromStored, linesToStore, needsLines, toStoredLines, type DraftLine,
 } from '../annotate/draftLines'
-import { fromBody, type AtomSpan } from '../annotate/atomText'
-import { buildHintPool, type ForeignSource, type HintPool, type HintSource, type LinePick } from '../annotate/hints'
+import type { HintSource } from '../annotate/hints'
 import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
-import {
-  blockGroups, buyNodeOf, candidateShapes, headBlock, hitShapes, overlaps, placeCandidates, placeShapes,
-  type Fallback, type Span,
-} from '../annotate/lineHeads'
-import {
-  agree, blockHasCut, clashingNodes, cutEnds, dial, endView, hullOf, isAdd, isBlank, isEmptyCut, pivotSpan, reset,
-  sameAdd, sameCut, sameRef, tagTitle, type CutDraft, type HeadCtx, type HeadEnd, type HeadMoves, type HeadView,
-} from '../annotate/headCuts'
-import { TRAIN_END } from '../annotate/directLinks'
+import type { CutDraft } from '../annotate/headCuts'
 import { buyDaysOf } from '../render/fold'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import type { FeedbackReference } from '../annotate/model'
 import type { CutCheck, HitDict } from '../types'
-import { useAnnotationStore, type CutWrite } from './annotation'
+import { useAnnotationStore } from './annotation'
+import { useLineDraft } from './lineDraft'
 import { useViewStore } from './view'
 
 /** 作答面板的状态:范围;editingId 是正在改的那条(新建时没有);lines 是一行一行的草稿,cur 是当前行;
@@ -147,14 +121,6 @@ function oldContent(p: FeedbackPanel): { note: string; nodes: string[] } {
 function usedIssues(st: AnnState): string[] {
   return st.charts.flatMap(c => (c.feedback ?? []).flatMap(f => [f.issue, ...(f.lines ?? []).map(l => l.issue)]))
     .filter((v): v is string => !!v)
-}
-
-/** 一条记录(反馈或正样本)的股票与原话(各行连起来的字;旧形状是 note);找不到为 null。 */
-function recordText(st: AnnState, id: string): { symbol: string; text: string } | null {
-  const f = findFeedback(st, id)
-  if (f) return { symbol: f.chart.symbol, text: f.feedback.note ?? '' }
-  const smp = findSample(st, id)
-  return smp ? { symbol: smp.chart.symbol, text: smp.sample.note ?? '' } : null
 }
 
 /** resize 的结果:saved 直接存了;same 已有另一条同范围的、不存;panel 那条没写 note、打开了它的面板。 */
@@ -192,19 +158,27 @@ export const useFeedbackStore = defineStore('feedback', () => {
   function escape(): void {
     if (!escLayers.escape()) close()
   }
-  // ── 等你在图上拖一段(补认的日期;Esc 逐层退的 await_drag 那一层):面板关掉、关旧开新时随各层一起退掉 ──
-  /** 正在等哪一份补认在主图上拖一段:node 与 ref(补认按形状认,同 sameAdd);没在等为 null。 */
-  const awaiting = ref<{ node: string; ref?: Span } | null>(null)
-  let releaseAwait: () => void = () => {}
-  function stopAwait(): void { releaseAwait(); releaseAwait = () => {}; awaiting.value = null }
-  /** 这一块是不是正在等的那份补认的块(同一个 node、ref 对得上,同 sameAdd)。 */
-  const isAwaited = (b: Pick<AnnLineNode, 'node' | 'ref'>): boolean =>
-    !!awaiting.value && awaiting.value.node === b.node && sameRef(awaiting.value.ref, b.ref)
-  function startAwait(node: string, ref: Span | undefined): void {
-    stopAwait()
-    awaiting.value = ref ? { node, ref: [ref[0], ref[1]] } : { node }
-    releaseAwait = holdEsc('await_drag', () => { releaseAwait = () => {}; awaiting.value = null })
-  }
+  /** 改的这条反馈(新建的没有)。 */
+  const editingRecord = (p: FeedbackPanel) => (p.editingId && ann.state ? findFeedback(ann.state, p.editingId)?.feedback ?? null : null)
+  // ── 行、行首、切法草稿、补认的等待(和正样本的 note 共用,stores/lineDraft.ts) ──
+  const lineDraft = useLineDraft<FeedbackPanel>({
+    draft: panel,
+    place: p => p,
+    // 这一处存下的基准 event 起止:面板的 reference;基准 node 不是现在声明的那个时不用
+    storedRefs: p => (p.reference && p.reference.node === view.referenceNode ? p.reference.spans : null),
+    // 写反馈那一版存下的段:它存下的行首里的块(新写法)、存下的基准 event 起止,版本取它存下的 app 版本。
+    // 新建的反馈只在 app 买的地方打开,用不着这一档
+    old: (p) => {
+      const rec = editingRecord(p)
+      return rec ? { ver: rec.app_ver, blocks: (rec.lines ?? []).flatMap(l => l.nodes ?? []), reference: rec.reference ?? null }
+        : null
+    },
+    recordApp: p => editingRecord(p)?.app_id ?? null,
+    pattern: () => ann.currentPattern,
+    attachable: () => true,
+    cutChecks: () => cutChecks.value,
+    holdEsc,
+  })
   /** 面板是对选中的哪一节打开的:那时路径上的反馈编号与族键(openSelected 记下;别的打开法——拖选、侧栏 edit、
    *  改起止补 note——经 open / openRecord 清成 null) */
   let openedFrom: { feedback: string | null; family: string | null } | null = null
@@ -359,385 +333,6 @@ export const useFeedbackStore = defineStore('feedback', () => {
     panel.value = { ...rest, lines, cur: lines.length - 1, legacy: [...g.nodes], link: key }
   }
 
-  function setLines(lines: DraftLine[], cur: number): void {
-    if (panel.value) panel.value = { ...panel.value, lines, cur: Math.min(Math.max(cur, 0), lines.length - 1) }
-  }
-  /** 当前行换成第 i 行(光标进了哪一行)。 */
-  function focusLine(i: number): void {
-    const p = panel.value
-    if (p && i >= 0 && i < p.lines.length && p.cur !== i) panel.value = { ...p, cur: i }
-  }
-  /** 第 i 行的字与原子改成 text、atoms(带换行的按换行拆成几行,当前行落到拆出的最后一行);返回当前行。 */
-  function setLineText(i: number, text: string, atoms: readonly AtomSpan[] = []): number {
-    const p = panel.value
-    if (!p) return -1
-    const lines = setText(p.lines, i, text, atoms)
-    setLines(lines, i + lines.length - p.lines.length)
-    return panel.value!.cur
-  }
-  /** 各行整个换成 lines、当前行换成 cur(原话编辑器的撤销 / 重做:只换各行的字与原子,行首由编辑器照现在的带上)。 */
-  function replaceLines(lines: DraftLine[], cur: number): void {
-    if (panel.value) setLines(lines, cur)
-  }
-  /**
-   * 从提示里整行挑来一行(原子反馈 spec 第 4 节「挑来时」):第 i 行的字与原子换成挑来的那一行的,记下挑来的那一条
-   * (pick:共享标识、挑来的那一处;存的时候照 annotate/sharedLines.ts 定带不带共享)。行首不拷挑来那一处的段:
-   * 那一行挂的 node 里当前拓扑有、这一行还没挂的,照点 node 按钮一样按这一处当前版现取(headBlock),加在这一行已挂的
-   * 后面;这只股票还没有现算结果时不加。现象时段不跟过来。返回第 i 行(界面把光标放进去)。
-   */
-  function pickLine(i: number, pick: LinePick): number {
-    const p = panel.value
-    const line = p?.lines[i]
-    if (!p || !line) return -1
-    const { text, atoms } = fromBody(pick.body)
-    const shapes = panelShapes.value, ver = panelVer.value
-    const known = new Set((view.effectivePattern?.topology.nodes ?? []).map(n => n.node_id))
-    const nodes = [...line.nodes]
-    if (shapes && ver) {
-      for (const n of pick.nodes) {
-        if (!known.has(n) || nodes.some(b => b.node === n)) continue
-        nodes.push(headBlock(shapes, p, n, storedRefs(p), ver, 0, panelFallback.value))
-      }
-    }
-    const next: DraftLine = { ...withText(line, text, atoms), nodes, pick }
-    setLines(p.lines.map((l, k) => (k === i ? next : l)), i)
-    return i
-  }
-  /** 第 i 行在第 at 个字处另起一行(Shift+Enter);当前行落到新的那一行。 */
-  function splitLine(i: number, at: number): void {
-    const p = panel.value
-    if (p && p.lines[i]) setLines(splitDraftLine(p.lines, i, at), i + 1)
-  }
-  /** 第 i 行接到上一行末尾(行首按 Backspace);返回接缝处的光标位置,并不了(第一行、有行首的行)返回 null。 */
-  function mergeUp(i: number): number | null {
-    const p = panel.value
-    const r = p ? mergeLineUp(p.lines, i) : null
-    if (!r) return null
-    setLines(r.lines, i - 1)
-    return r.caret
-  }
-
-  /** 这只股票这一次现算结果里每个 hit 的四样(取块字段用);面板的股票不是图上这只、还没有结果时为 null。 */
-  const panelShapes = computed(() => {
-    const p = panel.value, a = view.effectiveAnalysis
-    if (!p || !a || view.symbol !== p.symbol) return null
-    return hitShapes(a.hits, a.events, view.endNode, view.barDates, view.referenceNode)
-  })
-  /** 取块字段时的 app 版本:这只股票这一次现算结果的;没有为 null。 */
-  const panelVer = computed(() => {
-    const p = panel.value, run = view.linkedRun
-    return p && run?.symbol === p.symbol ? run.scan?.app_ver ?? null : null
-  })
-  /** node 按钮点不点得了:有这只股票这一次的现算结果、带着版本(块里的见到的段、版本都从它取)。 */
-  const canAttach = computed(() => !!panelShapes.value && !!panelVer.value)
-  /** 这只股票这一次现算结果里没成买点的候选的四样(见到的段的退路第 ① 档);同 panelShapes 没有结果时为空。 */
-  const panelCands = computed(() => {
-    const p = panel.value, a = view.effectiveAnalysis
-    if (!p || !a || view.symbol !== p.symbol) return []
-    return candidateShapes(a.hits, a.events, view.endNode, view.barDates, view.referenceNode)
-  })
-  /** 见到的段的退路(annotate/lineHeads.ts 的 blockGroups):候选;改一条已有的反馈时,写它那一版存下的段——它存下的
-   *  行首里的块(新写法)、存下的基准 event 起止,版本取它存下的 app 版本。新建的反馈只在 app 买的地方打开,用不着第 ② 档。 */
-  const panelFallback = computed<Fallback>(() => {
-    const p = panel.value
-    const rec = p?.editingId && ann.state ? findFeedback(ann.state, p.editingId)?.feedback ?? null : null
-    return { candidates: panelCands.value,
-             old: rec ? { ver: rec.app_ver, blocks: (rec.lines ?? []).flatMap(l => l.nodes ?? []), reference: rec.reference ?? null }
-               : null }
-  })
-  /** 买点 node(eval_meta 的 end_node 经拓扑解析成 node 名):行首上只能挂、不能拨,否认、补认也不给。 */
-  const buyNode = computed(() => buyNodeOf(view.effectivePattern?.topology, view.endNode))
-
-  /**
-   * 点一个 node 按钮(规则见 annotate/draftLines.ts 的 toggleNode):返回加到或拿掉的那一行(界面把光标放进去),
-   * 点不了(没开面板、canAttach 为假且是要加上)时返回 -1。加上时块里的四样现取(headBlock):这一处是面板的范围,
-   * 存下的基准 event 起止是面板的 reference(基准 node 不是现在声明的那个时不用)。onLine 为真(点的是 old nodes
-   * 里原来点出的 node)时,当前行写了字也挂在这一行:用户把光标放进哪一行,就挂到哪一行。
-   */
-  function toggleNode(node: string, onLine = false): number {
-    const p = panel.value
-    if (!p) return -1
-    const shapes = panelShapes.value, ver = panelVer.value
-    const onCur = p.lines[p.cur]?.nodes.some(b => b.node === node) ?? false
-    if (!onCur && (!shapes || !ver)) return -1
-    const r = toggleLineNode(p.lines, p.cur, node, () => headBlock(shapes!, p, node, storedRefs(p), ver!, 0, panelFallback.value),
-                             onLine)
-    setLines(r.lines, r.cur)
-    return r.cur
-  }
-
-  /** 这一处存下的基准 event 起止(面板的 reference;基准 node 不是现在声明的那个时不用,为 null)。 */
-  function storedRefs(p: FeedbackPanel): [string, string][] | null {
-    return p.reference && p.reference.node === view.referenceNode ? p.reference.spans : null
-  }
-
-  // ── 行首的日期:拨两头(切法记录的草稿,规则见 annotate/headCuts.ts) ──
-
-  /** 切法记录按哪个 app 认:这只股票这一次现算的 app;还没有结果时取改的这条反馈的 app。 */
-  const panelApp = computed<string | null>(() => {
-    const p = panel.value, run = view.linkedRun
-    if (!p) return null
-    if (run?.symbol === p.symbol) return run.app
-    return (p.editingId && ann.state ? findFeedback(ann.state, p.editingId)?.feedback.app_id : null) ?? null
-  })
-  /** 这只股票、这个 app 已有的切法记录(含还没存完的)。 */
-  const panelStoredCuts = computed<AnnCut[]>(() => {
-    const p = panel.value, app = panelApp.value
-    const c = p && ann.state ? chartOf(ann.state, p.symbol) : null
-    return app ? (c?.annotated_cuts ?? []).filter(x => x.app_id === app) : []
-  })
-  /** 拓扑里声明为点事件的 node(起止一起挪)。 */
-  const pointNodes = computed(() => new Set((view.effectivePattern?.topology.nodes ?? [])
-    .filter(n => n.is_point).map(n => n.node_id)))
-
-  /** 一块拨起来要用的情况;见到的段为空(没有事件)时为 null。 */
-  function headCtx(p: FeedbackPanel, b: Pick<AnnLineNode, 'node' | 'seen'>): HeadCtx | null {
-    if (!b.seen.length) return null
-    const shapes = panelShapes.value
-    const places = [...(shapes ? placeShapes(shapes, p) : []), ...placeCandidates(panelCands.value, p)]
-    return { seen: b.seen, pivot: pivotSpan(places, p, b.node, b.seen), point: pointNodes.value.has(b.node) }
-  }
-  /** 一块对着的切法(拨过、认可过、否认的那种;补认见 addOf):面板里的草稿(先找),或已有、没被草稿顶替的那一份;
-   *  都没有时两个都是 null。 */
-  function cutOf(p: FeedbackPanel, b: AnnLineNode): { draft: CutDraft | null; stored: AnnCut | null } {
-    const draft = p.cuts.find(d => sameCut(d, b.node, b.seen)) ?? null
-    if (draft) return { draft, stored: null }
-    return { draft: null,
-             stored: panelStoredCuts.value.find(c => !p.cuts.some(d => d.id === c.id) && sameCut(c, b.node, b.seen)) ?? null }
-  }
-  const movesOf = (c: HeadMoves): HeadMoves => {
-    const m: HeadMoves = {}
-    if (c.start !== undefined) m.start = c.start
-    if (c.end !== undefined) m.end = c.end
-    return m
-  }
-  /** 一块对着的补认(按形状认,annotate/headCuts.ts 的 sameAdd):面板里的草稿(先找;点掉了的草稿也算,存时删掉已有
-   *  的那份),或已有、没被草稿顶替的那一份。 */
-  function addOf(p: FeedbackPanel, b: AnnLineNode): { draft: CutDraft | null; stored: AnnCut | null } {
-    const draft = p.cuts.find(d => isAdd(d) && sameAdd(d, b.node, b.ref)) ?? null
-    if (draft) return { draft, stored: null }
-    return { draft: null, stored: panelStoredCuts.value.find(c => isAdd(c) && !p.cuts.some(d => d.id === c.id)
-                                                                   && sameAdd(c, b.node, b.ref)) ?? null }
-  }
-  /** 这一处这个 node 的事件组与来源(含见到的段的退路;取不到为空)。 */
-  function groupsFrom(p: FeedbackPanel, node: string) {
-    const shapes = panelShapes.value
-    return shapes ? blockGroups(shapes, p, node, storedRefs(p), panelFallback.value) : { from: null, groups: [] }
-  }
-  function groupsOf(p: FeedbackPanel, node: string) { return groupsFrom(p, node).groups }
-  const sameSpans = (a: readonly (readonly [string, string])[], b: readonly (readonly [string, string])[]) =>
-    JSON.stringify(a) === JSON.stringify(b)
-  /** 草稿和它对着的那份已有记录一样(没改):存后的核对事实照状态接口。 */
-  const unchangedFromBase = (d: CutDraft): boolean => !!d.base && d.start === d.base.start && d.end === d.base.end
-    && sameSpans(d.seen, d.base.seen) && JSON.stringify(d.ref ?? null) === JSON.stringify(d.base.ref ?? null)
-
-  /** `≠app` 的悬停:没改过的已有记录照状态接口给的核对事实;写的当下(草稿改过、新的一份、接口还没给)按眼前这一版算。 */
-  function tagOf(draft: CutDraft | null, stored: AnnCut | null): string | null {
-    const rec = draft ?? stored
-    if (!rec || isBlank(rec)) return null
-    const id = draft ? (unchangedFromBase(draft) ? draft.id : null) : stored!.id
-    const check = id ? cutChecks.value[id] : undefined
-    if (check) return tagTitle(check.ends)
-    const shapes = panelShapes.value
-    return shapes ? tagTitle(cutEnds(rec, shapes, view.barDates, view.referenceNode)) : null
-  }
-
-  /** 行首上各块的样子(按行、按块;编辑器照它画)。 */
-  const panelHeads = computed<HeadView[][]>(() => {
-    const p = panel.value
-    if (!p) return []
-    return p.lines.map(l => l.nodes.map((b): HeadView => {
-      const c = headCtx(p, b)
-      const { draft, stored } = cutOf(p, b)
-      const rec = draft ?? stored
-      const moves = rec ? movesOf(rec) : null
-      // 动过的头是认可还是拨过,按记录自己的见到的段判(endView 的 anchor)
-      const anchor = rec && rec.seen.length ? headCtx(p, { node: rec.node, seen: rec.seen }) : null
-      const groups = groupsOf(p, b.node)
-      const buy = b.node === buyNode.value
-      const denied = !!rec?.deny
-      const a = addOf(p, b)
-      const addRec = a.draft ?? a.stored
-      const on = !!addRec?.add
-      return {
-        dialable: canAttach.value && !!c && !buy && !denied,
-        point: c?.point ?? false,
-        start: c ? endView(denied ? null : moves, c, 'start', anchor ?? c) : null,
-        end: c ? endView(denied ? null : moves, c, 'end', anchor ?? c) : null,
-        groups: groups.length,
-        group: groups.findIndex(g => sameSpans(g.seen, b.seen)),
-        tag: denied ? null : tagOf(draft, stored),
-        buy,
-        from: b.seen_from ?? null,
-        deny: buy || !b.seen.length ? null : denied,
-        add: buy ? null : {
-          on, start: on ? addRec!.start ?? null : null, end: on ? addRec!.end ?? null : null,
-          waiting: isAwaited(b),
-        },
-        editable: canAttach.value && !buy,
-      }
-    }))
-  })
-
-  /** 第 i 行第 j 块换成 nb(块里的四样按当前版重取过的)。 */
-  function withBlock(p: FeedbackPanel, i: number, j: number, nb: AnnLineNode): DraftLine[] {
-    return p.lines.map((l, k) => (k === i ? { ...l, nodes: l.nodes.map((b, m) => (m === j ? nb : b)) } : l))
-  }
-  /** 第 k 组的块(组照 groupsFrom,含见到的段的退路),显示时段的开关照原来的带着。 */
-  function blockAt(p: FeedbackPanel, b: AnnLineNode, k: number): AnnLineNode | null {
-    const shapes = panelShapes.value, ver = panelVer.value
-    if (!shapes || !ver) return null
-    const nb = headBlock(shapes, p, b.node, storedRefs(p), ver, k, panelFallback.value)
-    if (b.show === false) nb.show = false
-    return nb
-  }
-
-  /** 第 i 行第 j 块(有事件、不是买点 node、有这只股票这一次的现算结果)。refresh 为真(拨、认可、否认)时,块是以前
-   *  那一版取的就先换成当前版里和它相交的那一组(spec 第 5 节:版本在加进来、拨或认可时刷新;当前版这一处已不买时
-   *  按候选那一档,写反馈那一版存下的段不算当前版)。返回换过的面板与块;不能动时为 null。 */
-  function headAt(i: number, j: number, refresh: boolean): { p: FeedbackPanel; b: AnnLineNode } | null {
-    let p = panel.value
-    let b = p?.lines[i]?.nodes[j]
-    if (!p || !b || !b.seen.length || !canAttach.value || b.node === buyNode.value) return null
-    if (refresh && b.ver !== panelVer.value) {
-      const h = hullOf(b.seen)!
-      const { from, groups } = groupsFrom(p, b.node)
-      const k = from === 'hit' || from === 'candidate' ? groups.findIndex(g => overlaps(hullOf(g.seen)!, h)) : -1
-      const nb = k >= 0 ? blockAt(p, b, k) : null
-      if (nb?.seen.length) { p = { ...p, lines: withBlock(p, i, j, nb) }; b = nb }
-    }
-    return { p, b }
-  }
-  /** 把一块对着的切法草稿换成 next 的内容(id、base、node、seen、ver、ref 照这一块与它对着的那份),放回面板。 */
-  function putCut(p: FeedbackPanel, b: AnnLineNode, draft: CutDraft | null, stored: AnnCut | null,
-                  body: Pick<CutDraft, 'start' | 'end' | 'deny'>): void {
-    const next: CutDraft = { id: draft ? draft.id : stored?.id ?? null, base: draft ? draft.base : stored,
-                             node: b.node, seen: b.seen.map(([x, y]) => [x, y]), ver: b.ver }
-    if (body.start !== undefined) next.start = body.start
-    if (body.end !== undefined) next.end = body.end
-    if (body.deny) next.deny = true
-    if (b.ref) next.ref = [b.ref[0], b.ref[1]]
-    panel.value = { ...p, cuts: draft ? p.cuts.map(d => (d === draft ? next : d)) : [...p.cuts, next] }
-  }
-  /** 改第 i 行第 j 块对着的切法(change 给出动过的头的新值):拨不动的(买点 node、对着否认、没有事件)什么都不做。 */
-  function editHead(i: number, j: number, change: (m: HeadMoves | null, c: HeadCtx) => HeadMoves, refresh = true): void {
-    const at = headAt(i, j, refresh)
-    if (!at) return
-    const { p, b } = at
-    const { draft, stored } = cutOf(p, b)
-    const rec = draft ?? stored
-    if (rec?.deny) return                        // 对着否认的拨不动:否认只说「这里根本不该有」,要先点掉 deny
-    putCut(p, b, draft, stored, change(rec ? movesOf(rec) : null, headCtx(p, b)!))
-  }
-  /** 拨第 i 行第 j 块的一头 steps 根(正数往后);点事件起止一起挪。 */
-  function dialHead(i: number, j: number, which: HeadEnd, steps: number): void {
-    editHead(i, j, (m, c) => dial(m, c, which, steps, view.barDates, TRAIN_END))
-  }
-  /** 认可第 i 行第 j 块的一头(空格)。 */
-  function agreeHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => agree(m, c, which)) }
-  /** 第 i 行第 j 块的一头回到没动(Backspace)。 */
-  function resetHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => reset(m, c, which), false) }
-  /** `deny`:否认第 i 行第 j 块(这里根本不该有):对着的那份改成否认(去掉动过的头);已是否认就点掉(两头回到没动)。
-   *  没有事件的块、买点 node 不能否认。 */
-  function denyHead(i: number, j: number): void {
-    const at = headAt(i, j, true)
-    if (!at) return
-    const { p, b } = at
-    const { draft, stored } = cutOf(p, b)
-    putCut(p, b, draft, stored, (draft ?? stored)?.deny ? {} : { deny: true })
-  }
-
-  // ── 补认:在图上拖一段设日期(等待的状态在上面 awaiting) ──
-
-  /** 第 i 行第 j 块的补认草稿换成 body(add 为假 = 点掉)。 */
-  function putAdd(p: FeedbackPanel, b: AnnLineNode, body: { add: boolean; start?: string; end?: string }): void {
-    const { draft, stored } = addOf(p, b)
-    const next: CutDraft = { id: draft ? draft.id : stored?.id ?? null, base: draft ? draft.base : stored,
-                             node: b.node, seen: [], ver: panelVer.value ?? b.ver }
-    if (body.start !== undefined && body.end !== undefined) { next.start = body.start; next.end = body.end }
-    if (body.add) next.add = true
-    const ref = draft?.ref ?? stored?.ref ?? b.ref
-    if (ref) next.ref = [ref[0], ref[1]]
-    panel.value = { ...p, cuts: draft ? p.cuts.map(d => (d === draft ? next : d)) : [...p.cuts, next] }
-  }
-  /**
-   * `add`:第 i 行第 j 块补认(这次形状上还该有一个 / 这里该有一个)。还没有就记下一份不带日期的补认,并开始等你在主图上
-   * 拖一段设日期(点一根 = 一天;Esc 退出等待,补认留着、不带日期);已有就点掉(存时删掉已有的那份)。买点 node 不给。
-   */
-  function addHead(i: number, j: number): void {
-    const p = panel.value
-    const b = p?.lines[i]?.nodes[j]
-    if (!p || !b || !canAttach.value || b.node === buyNode.value) return
-    const { draft, stored } = addOf(p, b)
-    if ((draft ?? stored)?.add) {
-      putAdd(p, b, { add: false })
-      if (isAwaited(b)) stopAwait()
-      return
-    }
-    putAdd(p, b, { add: true })
-    startAwait(b.node, b.ref)
-  }
-  /** 点补认的日期:重新等你在主图上拖一段。 */
-  function addDatesHead(i: number, j: number): void {
-    const p = panel.value
-    const b = p?.lines[i]?.nodes[j]
-    if (!p || !b || !canAttach.value) return
-    const { draft, stored } = addOf(p, b)
-    if ((draft ?? stored)?.add) startAwait(b.node, b.ref)
-  }
-  /** 主图上拖出了一段(点一根时起止同一天):交给正在等的那份补认,不越过训练段末日;起点就在训练段末日之后时不收、
-   *  接着等。没在等时返回 false。 */
-  function takeSpan(start: string, end: string): boolean {
-    const w = awaiting.value, p = panel.value
-    if (!w || !p) return false
-    if (start > TRAIN_END) return true
-    const at = p.lines.flatMap(l => l.nodes).find(isAwaited)
-    if (at) putAdd(p, at, { add: true, start, end: end > TRAIN_END ? TRAIN_END : end })
-    stopAwait()
-    return true
-  }
-
-  /** `×n`:第 i 行第 j 块换绑这一处这个 node 的下一组事件(块里的四样按那一组重取)。 */
-  function cycleGroup(i: number, j: number): void {
-    const p = panel.value
-    const b = p?.lines[i]?.nodes[j]
-    if (!p || !b) return
-    const groups = groupsOf(p, b.node)
-    if (groups.length < 2) return
-    const nb = blockAt(p, b, (groups.findIndex(g => sameSpans(g.seen, b.seen)) + 1) % groups.length)
-    if (nb) panel.value = { ...p, lines: withBlock(p, i, j, nb) }
-  }
-
-  /** 要存的切法草稿:行首上还挂着、对得上它的块的那些(拨过又把那一块拿掉的不存;补认按形状对)。 */
-  function usedCuts(p: FeedbackPanel): CutDraft[] {
-    return p.cuts.filter(d => p.lines.some(l => l.nodes.some(b => blockHasCut(d, b))))
-  }
-  /** 拨到和同一个 node 上另一份切法记录相交的 node(存不了,面板标出来)。 */
-  const panelClash = computed<string[]>(() => {
-    const p = panel.value
-    return p ? clashingNodes(usedCuts(p), panelStoredCuts.value) : []
-  })
-  /** 存反馈时一起写的切法记录:动过的、否认的、补认的写(新的一份编号存时取),什么都不再说的(两头回到没动、点掉了
-   *  否认或补认)已有记录删掉,没改的不写。 */
-  function cutWrites(p: FeedbackPanel): CutWrite[] {
-    const app = panelApp.value, pattern = ann.currentPattern
-    if (!app || pattern === null) return []
-    return usedCuts(p).flatMap((d): CutWrite[] => {
-      if (isEmptyCut(d)) return d.base ? [{ id: d.base.id, value: null }] : []
-      const value: Omit<AnnCut, 'id'> = { pattern: d.base?.pattern ?? pattern, app_id: d.base?.app_id ?? app,
-                                          app_ver: d.ver, node: d.node, seen: d.seen.map(([x, y]) => [x, y]) }
-      if (d.start !== undefined && !d.deny) value.start = d.start
-      if (d.end !== undefined && !d.deny) value.end = d.end
-      if (d.deny) value.deny = true
-      if (d.add) value.add = true
-      if (d.ref) value.ref = [d.ref[0], d.ref[1]]
-      if (d.base?.note) value.note = d.base.note
-      if (d.base && JSON.stringify(cutValue(p.symbol, { ...value, id: d.base.id }))
-          === JSON.stringify(cutValue(p.symbol, d.base))) return []
-      return [{ id: d.id, value }]
-    })
-  }
-
   /** 草稿存成新形状:挂了行首或标了原子,或改的这条原来就是新形状。 */
   const panelNew = computed(() => !!panel.value && (!!panel.value.storedNew || needsLines(panel.value.lines)))
   /** 要存成新形状时,原来点出的 node 里还没挂到任何一行的(存了就不再记;面板提示)。 */
@@ -765,7 +360,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
 
   /** 保存条件还缺什么(面板里标出来);没开面板为空。 */
   const problems = computed<PanelProblem[]>(() => (panel.value
-    ? [...saveProblems(draftOf(panel.value), !!panel.value.editingId), ...(panelClash.value.length ? ['cut' as const] : [])]
+    ? [...saveProblems(draftOf(panel.value), !!panel.value.editingId), ...(lineDraft.clash.value.length ? ['cut' as const] : [])]
     : []))
 
   /**
@@ -798,7 +393,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
       if (shared.ask) return false
       draft.lines = toStoredLines(p.lines, shared.lines)
     }
-    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, cutWrites(p), shared?.writes ?? [])
+    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, lineDraft.cutWrites(p), shared?.writes ?? [])
     if (!id) return false
     panel.value = null
     return true
@@ -1000,26 +595,9 @@ export const useFeedbackStore = defineStore('feedback', () => {
   /** 用户自己挑的全部反馈(全部股票、全部 pattern,含还没存完的):共享的一行按它找别处(后端校验不分 pattern)。 */
   const allPicked = computed<FeedbackRow[]>(() => (ann.state?.charts ?? [])
     .flatMap(c => (c.feedback ?? []).filter(f => f.source === 'picked').map(feedback => ({ symbol: c.symbol, feedback }))))
-  /** 原话编辑器提示列表的候选(annotate/hints.ts;全部记录,跨股票、跨 pattern)。 */
-  const hintPool = computed<HintPool>(() => (ann.state ? buildHintPool(ann.state) : { atoms: [], features: [], lines: [] }))
   /** 交给原话编辑器的提示来源:候选、当前 pattern、正在改的这条(它自己的行不当整行候选);没开面板为 null。 */
   const panelHints = computed<HintSource | null>(() => (panel.value
-    ? { pool: hintPool.value, pattern: ann.currentPattern, selfId: panel.value.editingId ?? null } : null))
-  /** 各行里别的股票的日期从哪来:整行挑来的(这一次挑的,或存下的 from)、挑来的那一处在别的股票上时,给那只股票和
-   *  那一处的原话(编辑器标出两边写法一样的日期);别的为 null。 */
-  const panelForeign = computed<(ForeignSource | null)[]>(() => {
-    const p = panel.value, st = ann.state
-    if (!p || !st) return []
-    return p.lines.map((l) => {
-      if (l.pick) {
-        const src = recordText(st, l.pick.from)
-        return src && src.symbol !== p.symbol ? { symbol: src.symbol, source: lineText({ body: l.pick.body }) } : null
-      }
-      const from = l.base?.from
-      const src = from ? recordText(st, from) : null
-      return src && src.symbol !== p.symbol ? { symbol: src.symbol, source: src.text } : null
-    })
-  })
+    ? { pool: lineDraft.hintPool.value, pattern: ann.currentPattern, selfId: panel.value.editingId ?? null } : null))
   /** 共享的一行在保存时要不要先问(还没选 all / only this 时的安排);存成旧形状时为 null。 */
   const panelLinePlan = computed<LineSharePlan | null>(() => {
     const p = panel.value
@@ -1070,20 +648,19 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const keep = [...draftNodes(p.lines), ...p.legacy]
     return nodeChoices(view.symbol === p.symbol ? view.effectivePattern?.topology : null, keep)
   })
-  /** 当前行行首挂着的 node(按钮上标出,再点一下拿掉)。 */
-  const panelCurNodes = computed<string[]>(() => {
-    const p = panel.value
-    return p ? (p.lines[p.cur]?.nodes ?? []).map(b => b.node) : []
-  })
-
   return {
     statusById, loading, error, app, appVer, reason, refresh,
-    panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes,
-    panelNew, panelUnplaced, panelLeaves, canAttach, panelHeads, panelClash, cutChecks,
-    dialHead, agreeHead, resetHead, cycleGroup, denyHead, addHead, addDatesHead, awaiting, stopAwait, takeSpan, buyNode,
-    panelIssues, panelIssue, panelNeedsChoice, panelPlaces, panelShareLines, placesById, panelHints, panelForeign,
-    selTarget, openSelected, open, switchTo: open, close, toggleNode, focusLine, setLineText, splitLine, mergeUp, replaceLines,
-    pickLine,
+    panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
+    panelNew, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
+    cutChecks,
+    dialHead: lineDraft.dialHead, agreeHead: lineDraft.agreeHead, resetHead: lineDraft.resetHead, cycleGroup: lineDraft.cycleGroup,
+    denyHead: lineDraft.denyHead, addHead: lineDraft.addHead, addDatesHead: lineDraft.addDatesHead, awaiting: lineDraft.awaiting,
+    stopAwait: lineDraft.stopAwait, takeSpan: lineDraft.takeSpan, buyNode: lineDraft.buyNode,
+    panelIssues, panelIssue, panelNeedsChoice, panelPlaces, panelShareLines, placesById, panelHints,
+    panelForeign: lineDraft.foreign,
+    selTarget, openSelected, open, switchTo: open, close, toggleNode: lineDraft.toggleNode, focusLine: lineDraft.focusLine,
+    setLineText: lineDraft.setLineText, splitLine: lineDraft.splitLine, mergeUp: lineDraft.mergeUp, replaceLines: lineDraft.replaceLines,
+    pickLine: lineDraft.pickLine, lineOps: lineDraft.lineOps, headOps: lineDraft.headOps,
     pickIssue, save, remove, resize, select,
     requestEdit, takeEditRequest, escTop, holdEsc, escape,
   }

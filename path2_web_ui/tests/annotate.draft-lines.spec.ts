@@ -1,11 +1,11 @@
 // 面板里一行一行写的草稿(annotate/draftLines.ts):起一行挂 node、另起一行、并回上一行、粘贴拆行、旧 note 拆行、
 // 存回的 lines(原话没改的行原样存回,改了的存成现在的字与原子、不再带共享标识),原子跟着另起一行、并行、粘贴走,
 // 标了原子就存成新形状,以及四条不变量里能由纯函数守的两条:各行连起来就是 note,一字不动(原子的字就在里面);
-// 整条至少一行有字才存得了。
+// 整条至少一行有字才存得了;note 可以不写的记录(样本)要存的内容。
 import { describe, it, expect } from 'vitest'
 import {
-  blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp, needsLines, saveable, setText, splitLine,
-  toggleNode, toStoredLines, linesToStore, type DraftLine,
+  blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp, needsLines, optionalNoteContent, saveable, setText,
+  splitLine, toggleNode, toStoredLines, linesToStore, type DraftLine,
 } from '../src/annotate/draftLines'
 import { linesNote, type AnnLine, type AnnLineNode } from '../src/annotate/model'
 
@@ -165,5 +165,24 @@ describe('整行挑来的行(pick)与保存时的共享安排', () => {
   })
   it('要存的各行:末尾的空行去掉(安排和存的各行一一对应)', () => {
     expect(linesToStore([line('a'), line(''), line('')]).map(l => l.text)).toEqual(['a'])
+  })
+})
+
+describe('note 可以不写的记录要存的内容(optionalNoteContent,正样本、负样本的 note)', () => {
+  it('什么都没有(没有字、行首、整行挑来):什么都不存;只有空白的字同样', () => {
+    expect(optionalNoteContent([blankLine()], false)).toEqual({})
+    expect(optionalNoteContent([line('  '), line('')], true)).toEqual({})
+  })
+  it('只有字:存一段 note(各行连起来,不 trim);原来是新写法的仍存 lines', () => {
+    expect(optionalNoteContent([line('放量'), line('不够 ')], false)).toEqual({ note: '放量\n不够 ' })
+    expect(optionalNoteContent([line('放量')], true)).toEqual({ lines: [{ body: ['放量'] }] })
+  })
+  it('挂了行首、标了原子、整行挑来的:存 lines;挑来的只记出处,不带共享标识(复制)', () => {
+    expect(optionalNoteContent([line('', 'step')], false)).toEqual({ lines: [{ body: [], nodes: [block('step')] }] })
+    expect(optionalNoteContent([{ text: '持续阴跌', nodes: [], atoms: [{ s: 0, e: 4 }] }], false))
+      .toEqual({ lines: [{ body: [{ atom: '持续阴跌' }] }] })
+    const pick = { issue: 'i-pc-1', from: 'f-pc-2', line: 0, share: false, nodes: [], body: ['阶跃太短'] }
+    expect(optionalNoteContent([{ text: '阶跃太短', nodes: [], pick }], false))
+      .toEqual({ lines: [{ body: ['阶跃太短'], from: 'f-pc-2' }] })
   })
 })

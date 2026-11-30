@@ -1,0 +1,319 @@
+// sampleNote store:正样本(负样本同一格)的 note 接新编辑器(原子反馈 spec 第 8 节;D14、D15)。
+// 选中哪个样本就对着哪个样本开一份草稿;只有字的存成一段 note,挂了行首、标了原子、整行挑来的存成 lines(note 由它
+// 派生);什么都没写存成不带 note;挂了行首却一个字都没写存不了;挂 node、拨行首只在 compare 下、样本的 pattern 是
+// 当前 pattern 时,拨的范围不受样本日限;拨出的切法记录和样本同一批写、和反馈里拨的是同一份;整行挑来是复制(只记出处);
+// 换了选中丢掉没存的。
+// 后端换成内存里的假实现(同 stores.feedback-cuts.spec.ts)。
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { nextTick } from 'vue'
+import { setActivePinia, createPinia } from 'pinia'
+import type { AnnOp, AnnRead, AnnSample, AnnState } from '../src/annotate/model'
+import type { EventDict, FeedbackStatusResp, HitDict } from '../src/types'
+import type { LinePick } from '../src/annotate/hints'
+
+const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[], n: 0 }))
+
+vi.mock('../src/api', async (orig) => {
+  const m: Record<string, any> = await orig()
+  const model = await vi.importActual<typeof import('../src/annotate/model')>('../src/annotate/model')
+  const out: Record<string, any> = Object.fromEntries(Object.entries(m).map(([k, v]) =>
+    [k, typeof v === 'function' && /^[a-z]/.test(k) ? vi.fn(() => new Promise(() => {})) : v]))
+  return {
+    ...out,
+    getAnnotations: async () => structuredClone(fake.read),
+    postAnnotationBatch: async (ops: AnnOp[]) => {
+      fake.batches.push(structuredClone(ops))
+      const stem = `pc-batch-${++fake.n}`
+      const next = model.applyOps(fake.read, ops)
+      const revs = structuredClone(fake.read.revs)
+      ops.forEach((op, i) => { (revs[op.kind] ??= {})[op.id] = `${stem}#${i}` })
+      fake.read = { ...next, revs }
+      return { file: `${stem}.json`, ...structuredClone(fake.read) }
+    },
+    getFeedbackStatus: async (): Promise<FeedbackStatusResp> => ({ app: 'app1', app_ver: 'v1', items: [], reason: null }),
+    getMappings: async () => [{ app: 'app1', pattern: 'p', problem: null, reference: 'step', features: {}, notes: {} },
+                              { app: 'app2', pattern: 'q', problem: null, reference: 'step', features: {}, notes: {} }],
+  }
+})
+
+import { useAnnotationStore } from '../src/stores/annotation'
+import { useViewStore } from '../src/stores/view'
+import { useFeedbackStore } from '../src/stores/feedback'
+import { useSampleNoteStore } from '../src/stores/sampleNote'
+import { useAppLinkStore } from '../src/stores/appLink'
+
+const DATES = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09', '2025-01-10']
+const ev = (node: string, s: number, e: number, child_refs: Record<string, string[]> = {}): EventDict =>
+  ({ instance_id: `${node}_${s}_${e}#0`, node_id: node, instance_idx: 0, start_idx: s, end_idx: e, child_refs })
+const S2 = ev('step', 2, 2), T4 = ev('today', 4, 4)
+const P4 = ev('plateau', 0, 4, { step: [S2.instance_id], today: [T4.instance_id] })
+const run = () => ({
+  symbol: 'AAA', app: 'app1',
+  analysis: { events: [S2, T4, P4],
+              hits: [{ hit_id: 'h4', start_idx: 0, end_idx: 4, node_index: { plateau: P4.instance_id }, children: [] } as HitDict] },
+  pattern_spec: { pattern_id: 'app1', event_styles: {}, debug_enabled_nodes: [], topology: { edges: [], nodes: [
+    { node_id: 'plateau', where_rules: [] },
+    { node_id: 'step', where_rules: [], parent_refs: [['plateau', 'step']] },
+    { node_id: 'today', where_rules: [], is_point: true, parent_refs: [['plateau', 'today']] },
+  ] } },
+  scan: { end_node: 'plateau.today', app_ver: 'v1' } as any,
+}) as any
+const STEP_BLOCK = { node: 'step', seen: [['2025-01-06', '2025-01-06']], ver: 'v1', ref: ['2025-01-06', '2025-01-06'],
+                     seen_from: 'hit' }
+
+const sample = (id: string, date: string, extra: Partial<AnnSample> = {}): AnnSample =>
+  ({ id, date, pattern: 'p', judgment: 'pos', members: [], ...extra })
+
+function annRead(samples: AnnSample[], state: Partial<AnnState> = {}): AnnRead {
+  return {
+    state: { machine: 'pc', data_fingerprint: null, features: [], patterns: [{ name: 'p' }, { name: 'q' }],
+             charts: [{ symbol: 'AAA', boxes: [], samples }], ...state },
+    conflicts: [], unsynced: [], violations: [],
+    fingerprint: { local: 'fp', local_error: null, recorded: [], consistent: true }, merges: [],
+    revs: { feature: {}, pattern: {}, box: {}, sample: Object.fromEntries(samples.map(s => [s.id, 'pc-batch-0#0'])),
+            feedback: {}, annotated_cut: {} }, next_seq: 10, ignored_files: [],
+    membership: { gap: 20, near: 40 }, match: { pos: 3, neg: 1, sub: 2 },
+  }
+}
+
+async function settle() { for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0)) }
+
+/** 标注读到、AAA 开着、当前 pattern p;compare 为真时切进 compare、放进 AAA 的现算结果。 */
+async function setup(samples: AnnSample[], compare = true, state: Partial<AnnState> = {}) {
+  fake.read = annRead(samples, state)
+  const ann = useAnnotationStore()
+  await ann.load()
+  ann.setCurrentPattern('p')
+  const view = useViewStore()
+  view.symbol = 'AAA'
+  view.barDates = DATES
+  // 当前 pattern 的 app 与基准 node 照 mapping(切进 compare 时没有 mapping 会退回 annotate);现算结果由下面放进去
+  await useAppLinkStore().load()
+  const fb = useFeedbackStore()
+  const sn = useSampleNoteStore()
+  await settle()
+  if (compare) {
+    view.mode = 'compare'
+    await nextTick()
+    view.setLinkedRun(run())
+    await settle()
+  }
+  return { ann, view, fb, sn }
+}
+/** 第 i 行写上这些字(其余照旧) */
+function write(sn: ReturnType<typeof useSampleNoteStore>, text: string, i = 0) {
+  const d = sn.draft!
+  sn.draft = { ...d, lines: d.lines.map((l, k) => (k === i ? { ...l, text } : l)) }
+}
+const stored = (ann: ReturnType<typeof useAnnotationStore>, id: string) =>
+  ann.state!.charts[0].samples.find(s => s.id === id)!
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  fake.batches = []
+  fake.n = 0
+  localStorage.clear()
+})
+afterEach(() => { useFeedbackStore().$dispose() })
+
+describe('选中哪个样本就对着哪个样本', () => {
+  it('旧写法的 note 按换行拆成没有行首的行;带 lines 的原样打开;换了选中,没存的丢掉', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08', { note: '放量\n不够' }),
+                                     sample('s-pc-2', '2025-01-09', { note: '一【二】', lines: [{ body: ['一', { atom: '二' }] }] })])
+    expect(sn.draft).toBeNull()
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.draft!.lines.map(l => [l.text, l.nodes])).toEqual([['放量', []], ['不够', []]])
+    expect(sn.draft!.cur).toBe(1)
+    write(sn, '改了')
+    expect(sn.dirty).toBe(true)
+    ann.selectSample('s-pc-2')
+    await nextTick()
+    expect(sn.draft!.storedNew).toBe(true)
+    expect(sn.draft!.lines[0]).toMatchObject({ text: '一二', atoms: [{ s: 1, e: 2 }] })
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.draft!.lines.map(l => l.text)).toEqual(['放量', '不够'])           // 没存的「改了」丢掉
+    ann.selectSample(null)
+    await nextTick()
+    expect(sn.draft).toBeNull()
+  })
+})
+
+describe('存成哪种形状', () => {
+  it('只有字:存成一段 note(没有 lines);改成空白:去掉 note;没改不写', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.dirty).toBe(false)
+    expect(sn.save()).toBe(true)
+    write(sn, '放量不够')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches).toEqual([[{ kind: 'sample', id: 's-pc-1', base: 'pc-batch-0#0', value: {
+      id: 's-pc-1', symbol: 'AAA', date: '2025-01-08', pattern: 'p', judgment: 'pos', members: [], note: '放量不够' } }]])
+    expect(sn.dirty).toBe(false)
+    write(sn, '  ')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(stored(ann, 's-pc-1')).not.toHaveProperty('note')
+  })
+
+  it('标了原子:存成 lines,note 由它派生;把字全删掉(连原子)也就什么都不存', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.lineOps.setText(0, '持续阴跌了', [{ s: 0, e: 4 }])
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(stored(ann, 's-pc-1')).toMatchObject({ note: '持续阴跌了', lines: [{ body: [{ atom: '持续阴跌' }, '了'] }] })
+    expect(sn.draft!.storedNew).toBe(true)
+    sn.lineOps.setText(0, '', [])
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(stored(ann, 's-pc-1')).not.toHaveProperty('note')
+    expect(stored(ann, 's-pc-1')).not.toHaveProperty('lines')
+  })
+
+  it('整行挑来是复制:只记出处 from,不带共享标识,不问 all / only this', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.hints).toMatchObject({ pattern: 'p', selfId: 's-pc-1', copyOnly: true })
+    const pick: LinePick = { issue: 'i-pc-5', from: 'f-pc-3', line: 0, share: false, nodes: [], body: ['阶跃太短，', { atom: '缩量横盘' }] }
+    sn.lineOps.pickLine!(0, pick)
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(stored(ann, 's-pc-1').lines).toEqual([{ body: ['阶跃太短，', { atom: '缩量横盘' }], from: 'f-pc-3' }])
+  })
+})
+
+describe('行首:挂 node、拨,和反馈里是同一份切法记录', () => {
+  it('compare 下样本的 pattern 是当前 pattern:挂 step,块按样本日那一天取;拨一头,样本与切法记录同一批写', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.canAttach).toBe(true)
+    expect(sn.toggleNode('step')).toBe(0)
+    expect(sn.draft!.lines[0].nodes).toEqual([STEP_BLOCK])
+    sn.headOps.dial(0, 0, 'end', 1)
+    expect(sn.problems).toEqual(['note'])                                  // 挂了行首却一个字都没写
+    expect(sn.save()).toBe(false)
+    write(sn, '阶跃该多一天')
+    expect(sn.problems).toEqual([])
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches).toHaveLength(1)
+    expect(fake.batches[0].map((o: AnnOp) => [o.kind, o.id])).toEqual([['sample', 's-pc-1'], ['annotated_cut', 'c-pc-10']])
+    expect(fake.batches[0][1].value).toEqual({ id: 'c-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1',
+      node: 'step', seen: STEP_BLOCK.seen, end: '2025-01-07', ref: STEP_BLOCK.ref })
+    expect(stored(ann, 's-pc-1')).toMatchObject({ note: '阶跃该多一天', lines: [{ body: ['阶跃该多一天'], nodes: [STEP_BLOCK] }] })
+    // 存了按存下的重开:块显示的就是存下的那一份,没有没存的改动
+    expect(sn.dirty).toBe(false)
+    expect(sn.heads[0][0].end).toEqual({ day: '2025-01-07', state: 'moved', app: '2025-01-06' })
+  })
+
+  it('反馈里拨过的那一份:样本上挂同一 node、相交,显示的就是它,再拨改的也是它(编号不变)', async () => {
+    const { ann, fb, sn } = await setup([sample('s-pc-1', '2025-01-08')])
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
+    fb.toggleNode('step')
+    fb.dialHead(0, 0, 'end', 1)
+    fb.panel = { ...fb.panel!, lines: [{ ...fb.panel!.lines[0], text: '一' }] }
+    expect(fb.save()).toBe(true)
+    await ann.flushed()
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    expect(sn.heads[0][0].end).toEqual({ day: '2025-01-07', state: 'moved', app: '2025-01-06' })
+    sn.headOps.dial(0, 0, 'start', -1)
+    write(sn, '起点早一天')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    const cuts = ann.state!.charts[0].annotated_cuts!
+    expect(cuts.map(c => [c.id, c.start, c.end])).toEqual([['c-pc-11', '2025-01-03', '2025-01-07']])
+  })
+
+  it('annotate 下:挂不上、拨不动;存下的行首照样显示(切法记录按样本的 pattern 的 app 认),只改字照样能存', async () => {
+    const lines = [{ body: ['阶跃'], nodes: [STEP_BLOCK] }]
+    const cut = { id: 'c-pc-3', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step', seen: STEP_BLOCK.seen as [string, string][],
+                  end: '2025-01-07', ref: STEP_BLOCK.ref as [string, string] }
+    const { ann, sn, view } = await setup([sample('s-pc-1', '2025-01-08', { note: '阶跃', lines: lines as any })], false,
+                                          { charts: [{ symbol: 'AAA', boxes: [], samples: [sample('s-pc-1', '2025-01-08', { note: '阶跃', lines: lines as any })],
+                                                       annotated_cuts: [cut] }] })
+    expect(view.mode).toBe('annotate')
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.canAttach).toBe(false)
+    expect(sn.toggleNode('today')).toBe(-1)
+    expect(sn.heads[0][0]).toMatchObject({ dialable: false, editable: false, end: { day: '2025-01-07', state: 'moved' } })
+    sn.headOps.dial(0, 0, 'end', 1)
+    expect(sn.draft!.cuts).toEqual([])
+    write(sn, '阶跃短')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches.flat().map((o: AnnOp) => o.kind)).toEqual(['sample'])
+    expect(stored(ann, 's-pc-1').lines).toEqual([{ body: ['阶跃短'], nodes: [STEP_BLOCK] }])
+  })
+
+  it('拨的范围不受样本日限(D15):终点拨过样本日照样拨得动、存得下', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    sn.headOps.dial(0, 0, 'end', 4)
+    expect(sn.heads[0][0].end).toEqual({ day: '2025-01-10', state: 'moved', app: '2025-01-06' })
+    write(sn, '阶跃一直到样本日之后')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(ann.state!.charts[0].annotated_cuts!.map(c => c.end)).toEqual(['2025-01-10'])
+  })
+
+  it('样本不在当前 pattern 下:挂不上;存下的行首按它自己 pattern 的 app 的切法记录显示,不认当前 app 的那份', async () => {
+    const lines = [{ body: ['阶跃'], nodes: [STEP_BLOCK] }]
+    const cut = (id: string, app: string, pattern: string, end: string) => ({ id, pattern, app_id: app, app_ver: 'v1',
+      node: 'step', seen: STEP_BLOCK.seen as [string, string][], end, ref: STEP_BLOCK.ref as [string, string] })
+    const smp = sample('s-pc-1', '2025-01-08', { pattern: 'q', note: '阶跃', lines: lines as any })
+    const { ann, sn } = await setup([smp], true, { charts: [{ symbol: 'AAA', boxes: [], samples: [smp],
+      annotated_cuts: [cut('c-pc-3', 'app2', 'q', '2025-01-07'), cut('c-pc-4', 'app1', 'p', '2025-01-09')] }] })
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.canAttach).toBe(false)
+    expect(sn.toggleNode('today')).toBe(-1)
+    expect(sn.heads[0][0].end).toMatchObject({ day: '2025-01-07', state: 'moved' })
+  })
+
+  it('拨了没存、样本换了 pattern:按存下的重开,拨的不写', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08', { note: '阶跃' })])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    sn.headOps.dial(0, 0, 'end', 1)
+    expect(sn.dirty).toBe(true)
+    const opens = sn.opens
+    ann.setSamplePattern('s-pc-1', 'q')
+    await nextTick()
+    expect(sn.opens).toBe(opens + 1)
+    expect(sn.draft!.lines).toEqual([{ text: '阶跃', nodes: [] }])
+    expect(sn.dirty).toBe(false)
+    await ann.flushed()
+    expect(fake.batches.flat().map((o: AnnOp) => o.kind)).toEqual(['sample'])
+    expect(stored(ann, 's-pc-1')).toMatchObject({ pattern: 'q', note: '阶跃' })
+  })
+})
+
+describe('Esc 逐层退', () => {
+  it('补认在等你拖一段时,Esc 先退出等待(补认留着);再按返回 false(由界面丢掉没存的改动)', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    sn.headOps.add(0, 0)
+    expect(sn.awaiting).toEqual({ node: 'step', ref: STEP_BLOCK.ref })
+    expect(sn.escape()).toBe(true)
+    expect(sn.awaiting).toBeNull()
+    expect(sn.heads[0][0].add).toMatchObject({ on: true, start: null })
+    expect(sn.escape()).toBe(false)
+    sn.discard()
+    expect(sn.draft!.lines).toEqual([{ text: '', nodes: [] }])
+  })
+})
