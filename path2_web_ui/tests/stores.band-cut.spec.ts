@@ -6,6 +6,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
+import { mount } from '@vue/test-utils'
 import { chartOf, type AnnCut, type AnnOp, type AnnRead, type AnnState } from '../src/annotate/model'
 import type { EventDict, FeedbackStatusResp, HitDict } from '../src/types'
 
@@ -38,6 +39,7 @@ import { useViewStore } from '../src/stores/view'
 import { useFeedbackStore } from '../src/stores/feedback'
 import { useBandCutStore } from '../src/stores/bandCut'
 import { useAppLinkStore } from '../src/stores/appLink'
+import WalkStatusBar from '../src/components/WalkStatusBar.vue'
 
 const DATES = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09', '2025-01-10']
 const ev = (node: string, s: number, e: number, child_refs: Record<string, string[]> = {}): EventDict =>
@@ -241,6 +243,20 @@ describe('已有的那一份', () => {
 })
 
 describe('横杠与拖端头', () => {
+  it('反馈面板里拨过、又把这个 node 从行首拿掉的那份不算正在编辑(存时不写它,副图照画它的虚线)', async () => {
+    const { ann, fb, bc } = await setup()
+    bc.open(S1.instance_id)
+    bc.headOps.dial(0, 0, 'start', -1)
+    bc.save()
+    await ann.flushed()
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
+    fb.toggleNode('step')
+    fb.dialHead(0, 0, 'end', 1)
+    expect(fb.panelHeldCuts.has('c-pc-10')).toBe(true)
+    fb.toggleNode('step')
+    expect(fb.panelHeldCuts.has('c-pc-10')).toBe(false)
+  })
+
   it('块画成一条能拖的横杠;拨到某天(拖端头)改的就是这一块的切法;拨到和另一份相交存不了', async () => {
     const other: AnnCut = { id: 'c-pc-4', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step',
                             seen: [['2025-01-09', '2025-01-09']], start: '2025-01-08' }
@@ -254,5 +270,20 @@ describe('横杠与拖端头', () => {
     bc.dialToHead(0, 0, 'end', '2025-01-08')
     expect(bc.problems).toEqual(['cut'])
     expect(bc.save()).toBe(false)
+  })
+})
+
+describe('显示栏', () => {
+  it('选中 band 上的事件时 feedback 按钮的悬停写开的是 cut 面板;开着时写关它,Esc 一格写关它', async () => {
+    const { view, bc } = await setup()
+    view.focusMark([S1.instance_id])
+    const w = mount(WalkStatusBar, { props: { feedback: 'on' } })
+    const btn = () => w.find('[data-testid="sel-feedback"]')
+    expect(btn().attributes('title')).toBe('say how to cut the selected event (Enter)')
+    bc.openSelected()
+    await w.setProps({ feedback: 'open' })
+    expect(btn().attributes('title')).toBe('close the cut panel (Esc)')
+    expect(w.find('[data-testid="sel-esc"]').attributes('title')).toBe('Esc: close the cut panel')
+    w.unmount()
   })
 })

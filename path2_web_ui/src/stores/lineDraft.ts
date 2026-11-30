@@ -40,7 +40,8 @@
  *   记下 withdrawn,已有的那份存时删掉,之后把这个 node 从行首拿掉也照样删;块留着)。这一行已有现象时段时不搬(先拿掉)。
  * - 副图 band 上的横杠(原子反馈 spec 第 2 节「图上」,annotate/cutBars.ts):bars 是这份草稿各行行首的块画成的横杠,
  *   当前行拨得动的块能拖端头,dialToHead 把一头直接拨到松手那根 K 线(拦法同拨,走同一条改切法草稿的路);heldCuts 是
- *   这份草稿正在改、或行首上显示着的切法记录,副图上不再另画它们的虚线。
+ *   这份草稿存时会改到的(usedCuts:拨过又把 node 从行首拿掉的那份不算,存时不写它)、或行首上显示着的切法记录,
+ *   副图上不再另画它们的虚线。
  * - 宿主可以不给补认(addable 为假:副图上起的切法记录对着的是选中的那一个事件),也可以给切法记录带的那句话
  *   (cutNote;不给时照它对着的那份已有记录的)。cutAt 给出一块对着的切法(草稿里的或已有的)。
  */
@@ -644,13 +645,13 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const b = d?.lines[i]?.nodes[j]
     return d && b ? cutOf(d, b) : { draft: null, stored: null }
   }
-  /** 正在编辑的切法记录(编号):草稿里改着的,和行首上的块对着的已有记录(拨过、认可过、否认的与补认)。
+  /** 正在编辑的切法记录(编号):草稿里存时会改到的(usedCuts),和行首上的块对着的已有记录(拨过、认可过、否认的与补认)。
    *  副图上这几份不再另画虚线(画成这一份草稿的横杠,或正在改) */
   const heldCuts = computed<Set<string>>(() => {
     const d = draft.value
     const out = new Set<string>()
     if (!d) return out
-    for (const c of d.cuts) if (c.id) out.add(c.id)
+    for (const c of usedCuts(d)) if (c.id) out.add(c.id)
     for (const l of d.lines) {
       for (const b of l.nodes) {
         for (const r of [cutOf(d, b), addOf(d, b)]) { const id = r.draft?.id ?? r.stored?.id; if (id) out.add(id) }

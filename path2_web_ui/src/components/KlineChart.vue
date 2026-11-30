@@ -470,11 +470,11 @@ watch(() => fb.editRequest, async (id) => {
   fb.open({ id })
 })
 
-// ── 反馈面板:对选中的那一个打开(Enter、显示栏的 feedback 按钮);默认落点 ──
+// ── 反馈面板(选中的是副图 band 上的事件时是 cut 面板):对选中的那一个打开(Enter、显示栏的 feedback 按钮);默认落点 ──
 /** 焦点在这些容器里时 Enter 归它们,不开反馈面板:对话框(扫描配置、停止扫描等的 .backdrop)、pattern 选择框、右键菜单 */
 const ENTER_KEEPS = '.backdrop, [role="dialog"], dialog, .pattern-picker, .driver-menu'
-/** 显示栏 feedback 按钮的样子:不在 compare 没有按钮;面板开着 open;能作答(app 跑完、选中的是买点日 / 它上面的
- *  一次 hit / 一族 / 一条反馈)on;否则 off */
+/** 显示栏 feedback 按钮的样子:不在 compare 没有按钮;反馈面板或 cut 面板开着 open;能开(app 跑完、选中的是买点日 /
+ *  它上面的一次 hit / 一族 / 一条反馈,或副图 band 上一个非买点 node 的事件)on;否则 off */
 const walkFeedback = computed<WalkFeedbackState | undefined>(() => {
   if (!comparing.value) return undefined
   if (fb.panel || bandCut.draft) return 'open'
@@ -1258,7 +1258,8 @@ function onKeyDown(e: KeyboardEvent) {
     e.preventDefault()
     return
   }
-  // Enter(compare 下):选中的那一个能作答时,对它打开反馈面板(stores/feedback.ts 的 selTarget)。
+  // Enter(compare 下):选中的那一个能作答时,对它打开反馈面板(stores/feedback.ts 的 selTarget);选中的是副图 band
+  // 上的一个事件时打开切法记录的 cut 面板(stores/bandCut.ts 的 target)。
   // 面板开着时 Enter 归面板(保存),在捕获阶段就被截下,走不到这里。焦点停在别处的按钮、链接上(多半是刚用鼠标
   // 点过的:图上按下鼠标不夺焦点)也照样开面板,并截下浏览器默认的「Enter 点按钮」、放掉那个焦点;
   // 不能作答时不接,按钮照常吃 Enter。下拉框里的 Enter 归下拉框(输入框、文本区开头已整体放行);对话框、
@@ -1481,7 +1482,8 @@ onMounted(() => {
   // click 分流:主/副 chart 各一套,handleChartClick 按 seriesName 天然分流;
   // shift+click 先被 handleMaybeShiftClick 拦截(入口 D),消费后不再回退到候选四分支。
   // compare 下点中 app 的东西时取消标注框的选中、点反馈记号时选中那条反馈(点只选中,不开反馈面板):见 handleAppClick;
-  // 双击 = 点一下选中、再按 Enter,对选中的那一个打开反馈面板:见 handleAppDblClick
+  // 双击 = 点一下选中、再按 Enter,对选中的那一个打开反馈面板:见 handleAppDblClick(副图 band 上的事件除外:
+  // 双击它不开 cut 面板,那个面板只由 Enter、显示栏的 feedback 按钮打开)
   const onAppClick = (p: any) => {
     if (!annotating.value && KLINE_BLANK_SERIES.includes(p?.seriesName)) { clearAllOnBlank(); return }
     handleAppClick(p, effectiveAnalysis.value?.hits ?? [], view, {
