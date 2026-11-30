@@ -14,6 +14,11 @@
 
     uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --before 30
 
+只要一段日期的通用读数时加 `--generic`(app 那一格写什么都不跑 app):只出三样——根数、起点到最高的涨幅、平均量对
+前一段的倍数,不认任何走势,供会话按用户给的那段(他拨的切法、现象时段、原话里的日期)读原子:
+
+    uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --generic
+
 口径
 ----
 - 跑的是**现在工作区里的 app**、现在的默认参数文件(app 的 load_params);改完 app 再跑,看到的就是新版。
@@ -30,6 +35,7 @@
 - 股票、起、止:代码与 YYYY-MM-DD(含两端);
 - --before N / --after N:K 线表往前、往后多带几根(默认 10 / 0);--no-bars:不出 K 线表;
 - --fields:另列每个 hit 上各事件的全部标量字段(写新 where 之前,看事件上现成有哪些字段、这几天各是多少);
+- --generic:只出 [起, 止] 这段的三样通用读数(见 generic 的说明),不跑 app、不出 K 线表;
 - --max-rows N:每张表最多列几行(默认 60,多了缩短日期范围再看);
 - --apps-pkg:app 所在的包(默认 path2_apps;只给试跑用)。
 """
@@ -353,18 +359,66 @@ def _bar_lines(win, day: list, start: str, end: str, before: int, after: int, bu
     return out + _table(["日期", "开", "高", "低", "收", "涨跌", "量", "量比", "买" if buy_days is not None else "备注"], rows)
 
 
-def bars_only(symbol: str, start: str, end: str, *, before: int = 10, after: int = 0, cfg=None) -> str:
-    """没有 app 时只看 K 线:经 path2_web/app_run.py 的 load_bars 读训练段副本(截到训练段末日),不跑任何 app。"""
+def _train_bars(symbol: str, cfg=None) -> tuple:
+    """一只股票截到训练段末日的行情 (win, day, 训练段末日):经 path2_web/app_run.py 的 load_bars 读训练段副本,
+    不跑任何 app。win 的行号从 0 起,day 是各行的日期串。"""
     from path2_web.app_run import load_bars
     from path2_web.config import load_config
     from path2_web.data import TRAIN_END, slice_window
 
     cfg = load_config() if cfg is None else cfg
     win = slice_window(load_bars(cfg, symbol), "1900-01-01", TRAIN_END)
-    day = pd.to_datetime(win["date"]).dt.strftime("%Y-%m-%d").tolist()
+    return win, pd.to_datetime(win["date"]).dt.strftime("%Y-%m-%d").tolist(), TRAIN_END
+
+
+def bars_only(symbol: str, start: str, end: str, *, before: int = 10, after: int = 0, cfg=None) -> str:
+    """没有 app 时只看 K 线:读训练段副本(_train_bars,截到训练段末日),不跑任何 app。"""
+    win, day, TRAIN_END = _train_bars(symbol, cfg)
     out = [f"# {symbol} · {start}～{end}(只看 K 线,没有跑 app)", "",
            f"- 这只股票的行情:{day[0]}～{day[-1]}(截到训练段末日 {TRAIN_END})" if day else "- 这只股票没有行情", ""]
     return "\n".join(out + _bar_lines(win, day, start, end, before, after, None)) + "\n"
+
+
+# ───────────────────────── 通用读数(--generic) ─────────────────────────
+def generic_lines(win, day: list, start: str, end: str) -> list:
+    """一段日期 [start, end] 的三样通用读数(不认走势,只用 K 线):
+    - 根数:这段里的交易日数(含两头);
+    - 起点到最高的涨幅:段内最高收盘 ÷ 起点前一根的收盘 − 1(按收盘,第一根的涨跌算在里面;起点前没有 K 线时以起点
+      那根的开盘为底),写明两头各是哪天、多少;
+    - 平均量对前一段的倍数:段内平均量 ÷ 紧挨着起点之前、同样根数那一段的平均量(前面不够就有几根取几根,写明取了几根;
+      一根都没有、或前一段平均量为 0 时不出数,写明原因)。
+    口径是默认值(待验证)。win 是截到训练段末日的行情(date、open、high、low、close、volume),day 是它的日期串。"""
+    idx = [i for i, d in enumerate(day) if start <= d <= end]
+    if not idx:
+        return ["这段日期里没有交易日(或超出了这只股票的行情)。"]
+    lo, hi = idx[0], idx[-1]
+    n = hi - lo + 1
+    close, vol = win["close"].to_numpy(), win["volume"].to_numpy()
+    top = lo + int(close[lo:hi + 1].argmax())
+    if lo > 0:
+        base, base_txt = close[lo - 1], f"起点前一根 {day[lo - 1]} 收盘 {close[lo - 1]:.4g}"
+    else:
+        base, base_txt = win["open"].iat[lo], f"起点前没有 K 线,以起点 {day[lo]} 开盘 {win['open'].iat[lo]:.4g} 为底"
+    rise = f"{(close[top] / base - 1) * 100:+.1f}%" if base else "不出(底价为 0)"
+    prev = vol[max(0, lo - n):lo]
+    if not len(prev):
+        ratio = "不出(起点前没有 K 线)"
+    elif prev.mean() <= 0:
+        ratio = "不出(前一段平均量为 0)"
+    else:
+        took = "" if len(prev) == n else f",前面只有 {len(prev)} 根"
+        ratio = (f"{vol[lo:hi + 1].mean() / prev.mean():.2f}(段内平均量 ÷ 紧挨着起点之前 {len(prev)} 根的平均量"
+                 f"{took})")
+    return [f"- 根数:{n}({day[lo]}～{day[hi]},含两头)",
+            f"- 起点到最高的涨幅:{rise}({base_txt} → 段内最高收盘 {day[top]} {close[top]:.4g})",
+            f"- 平均量对前一段的倍数:{ratio}"]
+
+
+def generic(symbol: str, start: str, end: str, *, cfg=None) -> str:
+    """--generic:读这只股票的训练段副本(_train_bars,截到训练段末日),只出 generic_lines 的三样,不跑任何 app。"""
+    win, day, _ = _train_bars(symbol, cfg)
+    out = [f"# {symbol} · {start}～{end}(通用读数,不认走势,没有跑 app)", ""]
+    return "\n".join(out + generic_lines(win, day, start, end)) + "\n"
 
 
 def _span_days(days: list) -> str:
@@ -383,6 +437,8 @@ def main(argv=None) -> int:
     ap.add_argument("--no-bars", action="store_true", help="不出 K 线表")
     ap.add_argument("--fields", action="store_true", help="另列各事件的全部标量字段")
     ap.add_argument("--max-rows", type=int, default=60, help="每张表最多几行(默认 60)")
+    ap.add_argument("--generic", action="store_true",
+                    help="只出这段的三样通用读数(根数、起点到最高的涨幅、平均量对前一段的倍数),不跑 app")
     ap.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
     a = ap.parse_args(argv)
     if a.start > a.end:
@@ -390,6 +446,9 @@ def main(argv=None) -> int:
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
         sys.path.insert(0, str(root))
+    if a.generic:
+        print(generic(a.symbol, a.start, a.end), end="")
+        return 0
     if a.app == "-":
         print(bars_only(a.symbol, a.start, a.end, before=a.before, after=a.after), end="")
         return 0
