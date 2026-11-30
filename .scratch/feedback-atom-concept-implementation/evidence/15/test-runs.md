@@ -7,7 +7,8 @@
 | 命令 | 开工前基线（b7b625d） | 改后 |
 |---|---|---|
 | e2e 8 个现有 spec（`--workers=1`）：feedback-lines、feedback-panel-keep、feedback、feedback-verdicts、feedback-cuts、feedback-deny-add、shift-copy-dates、annotate-samples | 32 例：31 过、1 失败——`feedback.spec.ts:640`（第 905 行，拖竖带边时光标应为 `ew-resize`，实为 `crosshair`） | 65ac7b5d 上同 8 个 spec 加新的 `feedback-atoms.spec.ts` 共 35 例：34 过、1 失败——仍是 `feedback.spec.ts:640` 同一行。它在 e776539 上那一轮过了，属基线就有的偶发，与本票无关。没有新增失败 |
-| 新 e2e `feedback-atoms.spec.ts` | — | 3 例全过（65ac7b5d） |
+| 新 e2e `feedback-atoms.spec.ts` | — | 3 例全过（65ac7b5d；合回前只改了注释，在合进调度分支后的版本上重跑一次，见文末） |
+| 其余 e2e spec | — | 没跑：`e2e/` 里驱动反馈面板原话的只有上面 6 个（按 `feedback-note`、`feedback-panel` 查）；`shift-pair-feedback`、`annotate-open-by-symbol`、`columns` 只提到反馈页签或别的入口，不碰编辑器 |
 | `npx vue-tsc --noEmit` | — | 0 错误 |
 | 全量（`run_suite.py run`，db29383f，端口已改回） | — | `final: known=3 ok=206`；2404 例全跑完（complete=true）。失败的只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg），vitest 整条通过 |
 | 改动文件新加的行里 grep `docs/research` | — | 0 处（旧 spec 里原有的几行不是本票加的） |
@@ -17,7 +18,7 @@
 ## 新 e2e `feedback-atoms.spec.ts`（临时后端 + 临时标注目录，只写临时目录）
 
 1. 写一句，Shift+← 选中自己打的两个字，点 `to atom`：高亮层里出现原子；悬停在原子上，文本区的悬停换成原子的提示（D6），移开就没有；不挂行首按 Enter，存成 `lines: [{body: ['突破后持续', {atom: '阴跌'}, '了']}]`、不带 `nodes`、`issue`，`note` 是 `突破后持续阴跌了`；刷新后重开，字与原子原样。另一天先只写一句存成旧形状，再打开按 Alt+M 标一个原子，存成新形状、`note` 一字不差。截图 `feedback-atoms-panel.png`（e2e 产物，不入库）。
-2. `ab[持续阴跌]cd`：光标在原子后 Backspace 整个删、光标落到原子起点；Ctrl+Z 回来、Ctrl+Y 再删、Ctrl+Shift+Z 到头不变、Ctrl+Z 回来；再 Backspace 整删后用 `document.execCommand('undo')`（浏览器自己的撤销，右键菜单的「撤销」走的就是它）也换回原子；点进原子 20%、80% 处，光标吸到前、后边；从原子中间按住往右拖到行末，松手后选区是 [2, 8]；接着写一段很长的话让这一行在框里滚动，滚到底，高亮层与文本区去掉内边距后的折行宽、内容高、滚动位置都相等，原子还在。
+2. `ab[持续阴跌]cd`：光标在原子后 Backspace 整个删、光标落到原子起点；Ctrl+Z 回来、Ctrl+Y 再删、Ctrl+Shift+Z 到头不变、Ctrl+Z 回来；再 Backspace 整删后用 `document.execCommand('undo')` 让浏览器自己撤销，也换回原子——这证明整删之后浏览器的撤销记录还在（右键菜单的「撤销」不变灰靠它）、浏览器自己撤销时 `input` 里的兜底生效；这条路不发能截下的 `beforeinput`，真右键菜单多半走 `beforeinput` 那条（`onBeforeInput` 截下），自动测试点不到，没测；点进原子 20%、80% 处，光标吸到前、后边；从原子中间按住往右拖到行末，松手后选区是 [2, 8]；接着写一段很长的话让这一行在框里滚动，滚到底，高亮层与文本区去掉内边距后的折行宽、内容高、滚动位置都相等，原子还在。
 3. CDP 模拟组字：`[阴跌][横盘]` 两个原子之间组字上屏「又」、最前面上屏「先」、最后上屏「了」，字都落在原子外、两个原子完整；组字中 keyCode 229 的 Enter 不存、Esc 不关面板；之后 Ctrl+Z 撤回上一次上屏的 `jia`；Esc 关面板、这一天没有记录。
 
 ## 单测（vitest）
@@ -31,3 +32,7 @@
 ## 截图 `feedback-atoms-zoom.png`
 
 面板在 3 倍像素下的特写（32efe2c～755ccf5 之间的代码，原子的画法此后没改）：两行原话，第一行三个原子（含两个挨着的「持续阴跌」「缩量横盘」），第二行三个原子，其中一个跨折行。用一个照 `feedback-atoms.spec.ts` 开头步骤临时写的 spec 截的（临时后端加临时标注目录），截完删掉、不入库。看灰底与字对齐、相邻两个原子靠左边的深色竖条分开。
+
+## 合进调度分支之后
+
+db29383f 之后只改了 `feedback-atoms.spec.ts` 的注释（把「右键菜单走的就是它」写准）和本目录的证据文字。照规矩只重跑改到的测试文件：同样把端口临时改成 8095 / 5195 跑 `feedback-atoms.spec.ts`，3 例全过；随后端口改回原值、取消 skip-worktree。全量在 db29383f 上跑过，此后没有改生产代码。

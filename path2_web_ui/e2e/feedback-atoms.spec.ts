@@ -12,8 +12,9 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  * 1. 标原子、存、刷新:写一句,用键盘选中自己打的两个字、点 `to atom`,高亮层里出现这个原子(悬停在它上面写着原子的
  *    提示);不挂任何行首,Enter 存成新形状(lines 里只有原话,没有 nodes);刷新后重开,字与原子原样。
  *    再把一条只写一句存下的旧形状反馈打开、按 Alt+M 标一个原子:存成新形状,note 一字不差。截图 feedback-atoms-panel.png;
- * 2. 只能整个删:光标在原子后 Backspace 整个删,Ctrl+Z 整个回来;整删之后浏览器自己的撤销还在(右键菜单的「撤销」
- *    走的就是它,这里用 document.execCommand('undo') 代替右键菜单),也换回原子;点进原子中间光标吸到边上;从原子中间
+ * 2. 只能整个删:光标在原子后 Backspace 整个删,Ctrl+Z 整个回来;整删之后浏览器自己的撤销记录还在(右键菜单的
+ *    「撤销」不变灰靠它),用 document.execCommand('undo') 让浏览器自己撤销,也换回原子(这条路不发能截下的
+ *    beforeinput,走的是 input 里的兜底;真右键菜单自动测试点不到,没测);点进原子中间光标吸到边上;从原子中间
  *    往外拖选,松手后选区包住整个原子;一行长得要在框里滚动时,高亮层与文本区的折行宽、内容高、滚动位置一样
  *    (灰底对得上字);
  * 3. 模拟组字(CDP 的 Input.imeSetComposition / insertText,按键 keyCode 229):原子紧前、紧后、两个原子之间组字,
@@ -255,7 +256,7 @@ test.describe('原话里嵌原子(new_step + 手写 mapping,CRNC)', () => {
     await page.keyboard.press('Control+Shift+z')                    // 已经到头,不变
     await page.keyboard.press('Control+z')
     expect((await lineState(page))).toMatchObject({ text: 'ab持续阴跌cd', atoms: ['持续阴跌'] })
-    // 右键菜单的撤销:整删之后浏览器自己的撤销记录还在,撤销命令走自己的快照栈,原子整个回来
+    // 整删之后浏览器自己的撤销记录还在;让浏览器自己撤销,也换成自己的快照栈,原子整个回来
     await select(page, 6)
     await page.keyboard.press('Backspace')
     expect((await lineState(page))).toMatchObject({ text: 'abcd', atoms: [] })
