@@ -37,3 +37,9 @@ e2e 端口：照调度要求把本 worktree 的 `configs/path2_web.yaml` 端口�
 ## 审查之后
 
 审查报告与处理：`review-standards.md`、`review-spec.md`。改了的见完成记录。
+
+## 全量（合回前）
+
+调度分支此时已前进到 3ba4034b（票 22 合回），合进本票分支（dbc8fba4，没有冲突；22 只动了会话侧 Python、annotation-round 脚本与 references、项目 CLAUDE.md，前端没碰）。端口已改回 8001 / 5171、取消 skip-worktree。
+
+- `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（dbc8fba4）：`final: known=3 ok=208`，2482 例全跑完（`complete=true`）。失败的只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg）。
