@@ -1653,6 +1653,21 @@ def test_cut_answers_refused(mp, call, pattern):
     assert _read(mp) == BASE
 
 
+def test_cut_new_row_on_none_is_refused_even_when_a_none_row_exists(one_none):
+    """where 为 none 的行本来能重名:已有一行 none 时,切法题 --new --where none 照样拒(要写成 <node>.cut)。"""
+    before = _read(one_none)
+    with pytest.raises(L.LedgerError, match="切法题新起的行 where 写成 <node>.cut"):
+        L.record_cut(one_none, "keep", "AAA 2025-01-07", where="none", new=True, from_ids=["f-pc-9"])
+    assert _read(one_none) == before
+
+
+def test_atom_with_paired_quotes_reads_back(mp):
+    """原子的字里带成对的「」:写进去认得回来,字不变。"""
+    recs = {"f-pc-1": {"id": "f-pc-1", "pattern": "p", "lines": [{"body": [{"atom": "他说「不行」"}]}]}}
+    L.record_atom(mp, ["他说「不行」"], records=recs, where="bo.no_chase", date="2026-11-30")
+    assert [a.atom for a in L.atom_sources(_session(mp)["conditions"][0]["state"])] == ["他说「不行」"]
+
+
 def _head_cfg(tmp_path):
     """临时标注目录:AAA 一条带行首的反馈 f-pc-2(两行,原子「持续阴跌」「耗时较久」)和一份切法记录 c-pc-1(step)。"""
     from path2_web.annotation import store

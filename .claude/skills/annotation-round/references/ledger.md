@@ -82,7 +82,7 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> reading --wh
 
 ### 行首上的几样
 
-一行一行写的反馈、样本（带行首、原子）和切法记录推出的条件，在它那一行另记下面四样（读法见 [line-heads.md](line-heads.md)）。四样都接在 `--where`（或 `--row`）那一行后面，开头词不动；还没有这一行时加 `--new --head <开头词>`（`--from` 写各处编号）。同一句已经记过的不重写。这四句都只能由各自的子命令写，`append` 的文字里不能手写。
+一行一行写的反馈、样本（带行首、原子）和切法记录推出的条件，在它那一行另记下面四样（读法见 [line-heads.md](line-heads.md)）。四样都接在 `--where`（或 `--row`）那一行后面，开头词不动；还没有这一行时，前三样加 `--new --head <开头词>`（`--from` 写各处编号），`rename` 只加 `--new`（新起一行 `noted`，`from` 为空）。同一句已经记过的不重写。这四句都只能由各自的子命令写，`append` 的文字里不能手写。
 
 ```bash
 uv run python .claude/skills/annotation-round/scripts/ledger.py <P> atom --where <W> --atom "<原子的字>"... \
