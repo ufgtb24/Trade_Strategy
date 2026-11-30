@@ -17,10 +17,20 @@
  * 挪动一格一根 K 线(交易日,不是日历日),按住 Shift 一格 SHIFT_STEP 根(agent 默认 D3);不越过这张图的首尾、
  * 不越过训练段末日;起点不越过终点(没动的那一头按见到的段的外包络算,同存储的 cut_span)。
  *
- * 块和切法记录怎么对上(同一只股票、同一个 app 下):node 相同,且记录的用户那段(./model.ts 的 cutSpan)或它的
- * 见到的段的外包络,和这一块见到的段的外包络共用至少一根 K 线(sameCut)。只按日期认,不看 pattern、不看 app
- * 版本(同存储的身份规矩);不用 ref 认:同一次形状里几组点事件(各个 bo)共用同一段基准 event 起止,按 ref 认会
- * 把几组认成一份。存储只按用户那段相交拦第二份;拨到和另一份相交时由 clashingNodes 先在面板里拦下。
+ * 块和切法记录怎么对上(同一只股票、同一个 app 下;后端 path2_web/annotation/heads.py 的 block_hits_cut 是同一条):
+ * - 拨过、认可过的,和否认(见到的段非空的那几种):node 相同,且记录的用户那段(./model.ts 的 cutSpan)或它的
+ *   见到的段的外包络,和这一块见到的段的外包络共用至少一根 K 线(sameCut)。只按日期认,不看 pattern、不看 app
+ *   版本(同存储的身份规矩);不用 ref 认:同一次形状里几组点事件(各个 bo)共用同一段基准 event 起止,按 ref 认会
+ *   把几组认成一份;
+ * - 补认(见到的段为空,isAdd):它说的是「这次形状上还该有一个」,不绑事件组,不按日期认,按形状认(sameAdd):
+ *   node 相同,且它的 ref 和这一块的 ref 共用 K 线(两边都没有 ref 也算)。没有事件的块 ref 取这一处存下的第一段
+ *   基准 event 起止(./lineHeads.ts),所以 none 块上补的认得回来;不带日期的补认也认得回来。一块所以至少能同时
+ *   对着两份:拨过 / 认可 / 否认的那一份,和一份补认。
+ * 存储只按用户那段相交拦第二份;拨到和另一份相交时由 clashingNodes 先在面板里拦下。
+ *
+ * 否认、补认(spec 第 2 节「认可、否认、补认」):否认只有「这里根本不该有」一种意思,存成带 deny、不带起止的那一份
+ * (对着已拨过的那份时改的就是它:去掉动过的头);补认存成 seen 为空、带 add 的一份,起止都带(在图上拖了一段)或
+ * 都不带。
  *
  * `≠app`:动过(含认可)的那一头和 app 当前的切法不同时挂在行首,悬停写差几根。cutEnds 照后端
  * path2_web/annotation/cut_check.py 的 ends 算(按 ref 认同一次形状,认不出、或切的就是基准 node 时加上这个 node
@@ -29,7 +39,7 @@
  * 为准,两边用同一个 tagTitle 写悬停,所以存前存后写的一样。只陈述「和 app 这里现在的切法不一样」,不判 app 对错。
  */
 import type { CutCheckEnd } from '../types'
-import { cutSpan, type AnnCut } from './model'
+import { cutSpan, type AnnCut, type AnnLineNode } from './model'
 import { overlaps, type HitShape, type Span } from './lineHeads'
 
 export type HeadEnd = 'start' | 'end'
@@ -50,6 +60,10 @@ export interface CutDraft {
   ref?: Span
   start?: string
   end?: string
+  /** 否认:这里根本不该有(不带起止) */
+  deny?: true
+  /** 补认:还该有一个(seen 为空;起止都带或都不带) */
+  add?: true
 }
 
 /** 一头动过的值(没动的不带)。 */
@@ -202,30 +216,49 @@ export function reset(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd): He
   return out
 }
 
-/** 一份记录(或草稿)和一块对不对得上:node 相同,用户那段或见到的段的外包络和这一块见到的段的外包络相交。 */
+/** 一份记录(或草稿)是不是补认:见到的段为空(存储只许补认的 seen 为空)。 */
+export const isAdd = (c: { seen: readonly unknown[] }): boolean => c.seen.length === 0
+
+/** 一份记录(或草稿)和一块对不对得上(拨过、认可过、否认的那几种;补认一律 false,见 sameAdd):node 相同,
+ *  用户那段或见到的段的外包络和这一块见到的段的外包络相交。 */
 export function sameCut(c: Pick<AnnCut, 'node' | 'seen' | 'start' | 'end' | 'deny' | 'add'>, node: string,
                         seen: readonly (readonly [string, string])[]): boolean {
   const h = hullOf(seen)
-  if (c.node !== node || !h) return false
+  if (isAdd(c) || c.node !== node || !h) return false
   const user = cutSpan(c)
   const was = hullOf(c.seen)
   return (!!user && overlaps(user, h)) || (!!was && overlaps(was, h))
 }
 
-/** 一条反馈的行首挂着的 node 对得上的切法记录(删反馈时提示「切法记录留着」用)。cuts 已按股票、app 筛好。 */
-export function cutsOfLines(cuts: readonly AnnCut[], lines: readonly { nodes?: readonly { node: string; seen: [string, string][] }[] }[]): AnnCut[] {
-  return cuts.filter(c => lines.some(l => (l.nodes ?? []).some(b => sameCut(c, b.node, b.seen))))
+/** 一份补认(或补认的草稿)和一块对不对得上:node 相同,ref 共用 K 线(两边都没有 ref 也算)。 */
+export function sameAdd(c: Pick<AnnCut, 'node' | 'seen' | 'ref'>, node: string,
+                        ref: readonly [string, string] | undefined): boolean {
+  if (!isAdd(c) || c.node !== node) return false
+  return c.ref && ref ? overlaps(c.ref, ref) : !c.ref && !ref
 }
 
-/** 草稿两头都没动(存的时候已有的那份就删掉)。 */
+/** 一块对着这份记录没有(哪一种都算:补认按 sameAdd,其余按 sameCut)。 */
+export function blockHasCut(c: Pick<AnnCut, 'node' | 'seen' | 'start' | 'end' | 'deny' | 'add' | 'ref'>,
+                            b: { node: string; seen: readonly (readonly [string, string])[]; ref?: readonly [string, string] }): boolean {
+  return isAdd(c) ? sameAdd(c, b.node, b.ref) : sameCut(c, b.node, b.seen)
+}
+
+/** 一条反馈的行首挂着的 node 对得上的切法记录(删反馈时提示「切法记录留着」用)。cuts 已按股票、app 筛好。 */
+export function cutsOfLines(cuts: readonly AnnCut[], lines: readonly { nodes?: readonly AnnLineNode[] }[]): AnnCut[] {
+  return cuts.filter(c => lines.some(l => (l.nodes ?? []).some(b => blockHasCut(c, b))))
+}
+
+/** 草稿两头都没动(拨过、认可过的那种;存的时候已有的那份就删掉)。 */
 export const isBlank = (d: HeadMoves): boolean => d.start === undefined && d.end === undefined
+/** 草稿什么都没说:两头都没动、不是否认、也不是补认(存的时候已有的那份就删掉)。 */
+export const isEmptyCut = (d: HeadMoves & { deny?: true; add?: true }): boolean => isBlank(d) && !d.deny && !d.add
 
 /**
  * 要存的草稿里,用户那段和同一个 node 上另一份(别的草稿,或没被草稿顶替、也不会被删的已有记录)相交的 node 名
  * (按第一次出现去重):存储会整批拒收,面板先拦下。stored 已按股票、app 筛好。
  */
 export function clashingNodes(drafts: readonly CutDraft[], stored: readonly AnnCut[]): string[] {
-  const live = drafts.filter(d => !isBlank(d))
+  const live = drafts.filter(d => !isEmptyCut(d))
   const others = stored.filter(c => !drafts.some(d => d.id === c.id))
   const out: string[] = []
   live.forEach((d, i) => {

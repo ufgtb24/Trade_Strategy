@@ -3,7 +3,8 @@
 钉住的要求(都只做日期、K 线根数和 node 名的运算,不认事件类型):
 - 范围:有切法记录的股票、有行首(挂 node 或现象时段)或切法记录的股票;只写字不挂行首的不算;别的 pattern 不算;
 - 行首挂的 node 对着哪份切法记录:同一 node、用户那段或它见到的段的外包络和这一块见到的段相交;别的 node、不相交、
-  这一块没有见到的段(none)都对不上;
+  这一块没有见到的段(none)都对不上;补认按形状认(同一 node、ref 相交,两边都没有 ref 也算),none 块、不带日期的
+  补认都对得上,日期碰到块也不算;一块同时对着拨过的和补认时 block_cut 取拨过的;
 - 原子组:每个原子各进一组(一行两个原子就在两组);没有原子的共享行按共享标识成组、不共享的按「反馈编号/行号」;
   旧反馈按 issue 值或反馈编号;
 - 原话里的日期:YYYY-MM-DD、MM-DD(年份按这一处推)、两个日子用 → / 到 / ～ 连成一段;「3-5 天」「1.」不认;
@@ -55,6 +56,26 @@ def test_block_matches_cut_by_node_and_overlap():
     assert not heads.block_hits_cut(block, _cut(seen=((D[5], D[8]),)))
     assert not heads.block_hits_cut({**block, "seen": []}, _cut())
     assert heads.block_cut(block, [_cut(node="plat"), {**_cut(), "id": "c-pc-2"}])["id"] == "c-pc-2"
+
+
+def test_add_matches_block_by_shape_not_by_dates():
+    ref = [D[1], D[2]]
+    add = _cut(seen=(), add=True, ref=ref)
+    none_block = {"node": "step", "seen": [], "ver": "v", "ref": [D[2], D[3]]}
+    event_block = {"node": "step", "seen": [[D[10], D[12]]], "ver": "v", "ref": ref}
+    assert heads.block_hits_cut(none_block, add)                                  # none 块:ref 相交
+    assert heads.block_hits_cut(event_block, {**add, "start": D[20], "end": D[21]})   # 带日期、日期在别处:照样是这一块的
+    assert heads.block_hits_cut(event_block, add)                                 # 不带日期
+    assert not heads.block_hits_cut({**event_block, "ref": [D[5], D[6]]}, add)    # 另一次形状
+    assert not heads.block_hits_cut({**event_block, "node": "plat"}, add)
+    assert not heads.block_hits_cut({"node": "step", "seen": [[D[1], D[2]]], "ver": "v"},
+                                    {**add, "start": D[1], "end": D[2]})          # 块没有 ref:日期碰上也不算
+    bare = _cut(seen=(), add=True)
+    assert heads.block_hits_cut({"node": "step", "seen": [], "ver": "v"}, bare)   # 两边都没有 ref
+    assert not heads.block_hits_cut(none_block, bare)
+    dialed = {**_cut(seen=((D[10], D[12]),), end=D[13]), "id": "c-pc-3"}
+    assert heads.block_cut(event_block, [{**add, "id": "c-pc-2"}, dialed])["id"] == "c-pc-3"
+    assert heads.block_cut(event_block, [{**add, "id": "c-pc-2"}])["id"] == "c-pc-2"
 
 
 def test_group_places_by_atom_shared_line_and_old_issue():
