@@ -66,6 +66,7 @@
          :style="{ left: `${fbHint.x + 12}px`, top: `${fbHint.y + 12}px` }">{{ FB_HINT[fbHint.kind].text }}</div>
     <!-- compare 的反馈作答面板(默认靠在竖带旁、贴住显示栏上沿,可拖走;状态在 stores/feedback.ts) -->
     <FeedbackPanel v-if="comparing && fb.panel" :feature-of="featureOfNode" :anchor="panelAnchor" @hover-node="onHoverNode" />
+    <CutPanel v-if="comparing && bandCut.draft" :anchor="panelAnchor" />
     <div v-if="contextMenuVisible" ref="driverMenuEl" class="driver-menu"
          :style="{ left: contextMenuPos.x + 'px', top: contextMenuPos.y + 'px' }">
       <!-- 复制 instance_id · marker 右键即显示(contextMenuInstanceId 非 null)、空白右键隐藏 -->
@@ -153,6 +154,13 @@ import { buyDatesIn, posSamplesInside } from '../annotate/feedback'
 import { dateSpanToIdx, feedbackMarks, feedbackRowCount, feedbackTip } from '../render/feedbackStrip'
 import { stretchBarsOf, stretchSeries } from '../render/stretchBars'
 import { storedStretch } from '../annotate/draftLines'
+import { useBandCutStore } from '../stores/bandCut'
+import { storedBars, type CutBar } from '../annotate/cutBars'
+import type { HeadEnd } from '../annotate/headCuts'
+import { cutBarEnds, cutBarsSeries, cutBarY, placeCutBars, CUT_TICK_H, type PlacedCutBar } from '../render/cutBars'
+import { MARK_HALF_W, type BandGeom } from '../render/subGeometry'
+import { keepPress } from './pressKeep'
+import CutPanel from './CutPanel.vue'
 
 const view = useViewStore()
 const { symbol, effectiveAnalysis, nodeColors, nodeVisible, level, tagMap, isolated,
@@ -266,6 +274,86 @@ const shownStretches = computed(() => {
   const f = id ? cmpFeedbackList.value.find(x => x.id === id && x.source === 'picked') : null
   return f?.lines ? stretchBarsOf(f.lines, f.end, null) : []
 })
+// ── 副图 band 上的横杠(annotate/cutBars.ts、render/cutBars.ts;原子反馈 spec 第 2 节「图上」「拨」)──
+// 正在编辑的那一份草稿各行行首的块画成实线横杠,当前行拨得动的块端头能拖;这只股票、当前 app 存下的切法记录里
+// 不在编辑的画虚线、细一号(compare 里一直画)。正在编辑的是哪一份:副图上起的切法记录(bandCut)开着就是它,
+// 否则作答面板,否则样本的 note(selection 页选中的样本);都要对着图上这只股票
+const bandCut = useBandCutStore()
+/** 正在编辑的那一份草稿:它的横杠、正在改或显示着的切法记录、把一头拨到某天;没有为 null */
+interface BarHost { bars: CutBar[]; held: ReadonlySet<string>; dialTo: (i: number, j: number, which: HeadEnd, day: string) => void }
+const barHost = computed<BarHost | null>(() => {
+  const sym = symbol.value
+  if (bandCut.draft?.symbol === sym) return { bars: bandCut.bars, held: bandCut.heldCuts, dialTo: bandCut.dialToHead }
+  if (fb.panel) return fb.panel.symbol === sym ? { bars: fb.panelBars, held: fb.panelHeldCuts, dialTo: fb.dialToHead } : null
+  if (sampleNote.draft?.symbol === sym) {
+    return { bars: sampleNote.bars, held: sampleNote.heldCuts, dialTo: sampleNote.dialToHead }
+  }
+  return null
+})
+/** 要画的横杠:正在编辑的那一份的,加上存下的、不在编辑的(app 跑完、对着这只股票时才有) */
+const shownCutBars = computed<CutBar[]>(() => {
+  const run = view.linkedRun
+  if (!compareReady.value || !run || run.symbol !== symbol.value) return []
+  const host = barHost.value
+  const stored = (annChart.value?.annotated_cuts ?? []).filter(c => c.app_id === run.app)
+  return [...(host?.bars ?? []), ...storedBars(stored, host?.held ?? new Set())]
+})
+/** node 落在副图第几条 band(bandGeom 的下标);落不到为 -1 */
+function bandIndexOfNode(node: string): number {
+  const lay = cmpLayout.value
+  const b = bandOfNode(node)
+  return lay && b ? lay.bands.indexOf(b) : -1
+}
+/** 上一次画副图时的 band 几何与排好的横杠(拖端头时按它认端头;副图整张重画、横杠单独重画时更新) */
+let cutLayout: { bandGeom: BandGeom[]; placed: PlacedCutBar[] } = { bandGeom: [], placed: [] }
+/** 端头左右各几像素以内算按在它上面(agent 默认 D3,待验证) */
+const CUT_GRAB_PX = 5
+/** 按下拖的那个端头:哪一行哪一块、哪一头(点事件起止一起挪) */
+interface CutGrabAt { line: number; block: number; which: HeadEnd }
+/** 副图上这一点(相对副图容器)落在哪条拖得动的横杠的哪个端头上;两个端头都够得着时取近的那个 */
+function cutEndAt(x: number, y: number): CutGrabAt | null {
+  const sub = chartSub
+  if (!sub || !barHost.value) return null
+  const toPx = (i: number) => Number(sub.convertToPixel({ xAxisIndex: 0 }, i))
+  const bw = Math.abs(toPx(1) - toPx(0))
+  let best: { d: number; at: CutGrabAt } | null = null
+  for (const p of cutLayout.placed) {
+    const drag = p.bar.drag
+    const cy = drag ? cutBarY(cutLayout.bandGeom, p) : null
+    if (!drag || cy === null || Math.abs(y - cy) > CUT_TICK_H / 2 + 2) continue
+    const { x0, x1 } = cutBarEnds(p, toPx, bw)
+    for (const [which, ex] of [['start', x0], ['end', x1]] as const) {
+      const dx = Math.abs(x - ex)
+      if (dx > CUT_GRAB_PX || (best && best.d <= dx)) continue
+      best = { d: dx, at: { line: drag.line, block: drag.block, which: drag.point ? 'start' : which } }
+    }
+  }
+  return best?.at ?? null
+}
+/** 拖端头到了副图上的 x:按端头落在哪根 K 线的边上取那一天(起点端头在 K 线左边、终点端头在右边),交给正在编辑的那一份 */
+function cutEndMove(g: CutGrabAt, x: number): void {
+  const sub = chartSub, host = barHost.value
+  const dates = annDates.value
+  if (!sub || !host || !dates.length) return
+  const v = Number(sub.convertFromPixel({ xAxisIndex: 0 }, x))
+  if (!Number.isFinite(v)) return
+  const i = Math.max(0, Math.min(dates.length - 1, Math.round(g.which === 'start' ? v + MARK_HALF_W : v - MARK_HALF_W)))
+  host.dialTo(g.line, g.block, g.which, dates[i])
+}
+// 按在拖得动的端头上不算「点面板外」(反馈面板、副图起的切法记录面板都不关,./pressKeep.ts)
+const releaseCutKeep = keepPress((e) => {
+  const el = subInnerEl.value
+  if (!el || !(e.target instanceof Node) || !el.contains(e.target)) return false
+  const r = el.getBoundingClientRect()
+  return cutEndAt(e.clientX - r.left, e.clientY - r.top) !== null
+})
+/** 拖端头松手后图表还会派一次 click(副图上点空白、点记号):这一轮里不让它再去选中或清掉什么 */
+let cutClick = false
+function swallowCutClick(): void {
+  cutClick = true
+  setTimeout(() => { cutClick = false }, 0)
+}
+
 // 作答面板的 node 按钮:文字同 band 表头(node 名 + 对到它的用户特征名);悬停时那条 band 加亮
 // (hoverBand,副图装饰层在那一行垫一条浅蓝底、描蓝边,离开即消失;面板关了也消失)
 const hoverBand = ref<string | null>(null)
@@ -392,28 +480,35 @@ const ENTER_KEEPS = '.backdrop, [role="dialog"], dialog, .pattern-picker, .drive
  *  一次 hit / 一族 / 一条反馈)on;否则 off */
 const walkFeedback = computed<WalkFeedbackState | undefined>(() => {
   if (!comparing.value) return undefined
-  if (fb.panel) return 'open'
-  return compareReady.value && fb.selTarget ? 'on' : 'off'
+  if (fb.panel || bandCut.draft) return 'open'
+  return compareReady.value && (fb.selTarget || bandCut.target) ? 'on' : 'off'
 })
 /** 对选中的那一个打开面板;返回开没开 */
 function openSelectedFeedback(): boolean {
-  return compareReady.value && fb.openSelected()
+  return compareReady.value && (fb.openSelected() || bandCut.openSelected())
 }
 /** 显示栏的 feedback 按钮:面板开着就关(不存),没开就对选中的那一个打开 */
 function toggleFeedbackPanel() {
   if (fb.panel) fb.close()
+  else if (bandCut.draft) bandCut.close()
   else openSelectedFeedback()
 }
 const walkBarRef = ref<InstanceType<typeof WalkStatusBar> | null>(null)
 /** 面板默认落点要用的几样(视口坐标):竖带露在图区里的左右、显示栏的上沿、图表区的左右。面板开着时,
  *  主图每画完一帧、竖带重算之后量一次,值没变不动 */
 const panelAnchor = shallowRef<PanelAnchor | null>(null)
+/** 副图上起的切法记录面板对着的那几天(选中的事件的起止)的竖带位置(相对 kline-wrap 的像素);画不出为 null */
+function cutPanelBand(): { left: number; width: number } | null {
+  const sp = bandCut.draft?.place.event?.span
+  const idx = sp ? dateSpanToIdx(annDates.value, sp[0], sp[1]) : null
+  return idx ? mainBandPx(idx[0], idx[1]) : null
+}
 function syncPanelAnchor() {
   const wrap = wrapEl.value
   const bar = walkBarRef.value?.$el as HTMLElement | undefined
-  if (!fb.panel || !wrap || !bar) { if (panelAnchor.value) panelAnchor.value = null; return }
+  if ((!fb.panel && !bandCut.draft) || !wrap || !bar) { if (panelAnchor.value) panelAnchor.value = null; return }
   const w = wrap.getBoundingClientRect()
-  const b = selectedBand.value
+  const b = fb.panel ? selectedBand.value : cutPanelBand()
   const next: PanelAnchor = {
     band: b ? { left: w.left + b.left, right: w.left + b.left + b.width } : null,
     bottom: bar.getBoundingClientRect().top, left: w.left, right: w.right,
@@ -1048,9 +1143,18 @@ function renderCompareSub() {
   })
   opt.graphic.push(...layer.graphics)
   opt.series.push(...layer.series)
+  cutLayout = { bandGeom: subGeom.bandGeom, placed: placeCutBars(annDates.value, shownCutBars.value, bandIndexOfNode) }
+  opt.series.push(cutBarsSeries(cutLayout.placed, cutLayout.bandGeom))
   opt.dataZoom = [annotateDataZoom(zoom)]
   chartSub.setOption(opt, true)
   reapplyTipOff()
+}
+
+// 副图 band 上的横杠变了(拨、拖端头、挂上拿掉 node、存下的切法记录变了):只重画它这一个系列(band 几何照上一次)
+function renderCutBars() {
+  if (!chartSub || !compareReady.value || !cutLayout.bandGeom.length) return
+  cutLayout = { ...cutLayout, placed: placeCutBars(annDates.value, shownCutBars.value, bandIndexOfNode) }
+  chartSub.setOption({ series: [cutBarsSeries(cutLayout.placed, cutLayout.bandGeom)] })
 }
 
 // 要画的现象时段变了:只重画它这一个系列
@@ -1163,7 +1267,7 @@ function onKeyDown(e: KeyboardEvent) {
   // 不能作答时不接,按钮照常吃 Enter。下拉框里的 Enter 归下拉框(输入框、文本区开头已整体放行);对话框、
   // pattern 选择框、右键菜单里的按钮也归它们自己(多半是用 Tab 走过去的,Enter 就是要点它)
   if (comparing.value && isFeedbackOpenKey(e) && t?.tagName !== 'SELECT' && !t?.closest?.(ENTER_KEEPS)) {
-    if (fb.panel || !compareReady.value || !fb.selTarget) return
+    if (fb.panel || bandCut.draft || !compareReady.value || (!fb.selTarget && !bandCut.target)) return
     e.preventDefault()
     if (t && t !== document.body) t.blur()
     openSelectedFeedback()
@@ -1313,6 +1417,10 @@ const annGestures = createAnnotateGestures({
   },
   placeSample: (date) => { if (symbol.value && date) ann.placeSample(symbol.value, date) },
   take: (boxId) => { if (annSelSample.value) ann.toggleMember(annSelSample.value.id, boxId) },
+  // compare:副图 band 上当前行横杠的端头,拖它是拨那一头
+  cutEndAt: (x, y) => (compareReady.value ? cutEndAt(x, y) : null),
+  cutEndMove: (g, x) => cutEndMove(g as CutGrabAt, x),
+  cutEndDone: swallowCutClick,
   // compare:用户区(特征轨与 user 行)归画框手势,下面 app 区的 hit 行、band 留给图表的点击
   claims: (y) => {
     if (!compareReady.value) return true
@@ -1390,6 +1498,7 @@ onMounted(() => {
     onAppClick(p)
   })
   chartSub.on('click', (p: any) => {
+    if (cutClick) return
     if (handleMaybeShiftClick(p, 'sub')) return
     onAppClick(p)
   })
@@ -1398,7 +1507,7 @@ onMounted(() => {
                            reselect: () => onAppClick(p), openSelected: () => fb.openSelected() })
   }
   chartMain.on('dblclick', (p: any) => { if (!spanClick) onAppDblClick(p) })
-  chartSub.on('dblclick', onAppDblClick)
+  chartSub.on('dblclick', (p: any) => { if (!cutClick) onAppDblClick(p) })
   // v2 event-debug(2026-07-15) · marker 右键 → debug 菜单(主+副图,tb marker 主要在副图泳道)
   // ECharts element-level, 只在数据项上触发 —— 空白 K 线 / 蜡烛区由 DOM handleContextMenu 兜底,
   // 见 markerContextMenuHandled 注释。主副 chart 共享 flag。
@@ -1444,7 +1553,7 @@ onMounted(() => {
   // 主图 K 线区铺满了 K 线的透明命中区(悬停出 K 线读数用),点那里图表认作点中了东西:annotate / compare 下由
   // 画框手势的「点空白」清(见 annGestures 的 select),app 模式下在 onAppClick 里按空白处理
   chartMain.getZr().on('click', (e: any) => { if (!e.target && !spanClick) clearAllOnBlank() })
-  chartSub.getZr().on('click', (e: any) => { if (!e.target) clearAllOnBlank() })
+  chartSub.getZr().on('click', (e: any) => { if (!e.target && !cutClick) clearAllOnBlank() })
 
   // ResizeObserver 观测两 chart 容器
   roMain = new ResizeObserver(() => { chartMain?.resize(); relayoutMainGrid(); updateMainCanvasOffset() })
@@ -1589,6 +1698,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  releaseCutKeep()
   annGestures.detach()
   shiftCopy.detach()
   window.removeEventListener('keydown', onKeyDown)
@@ -1663,7 +1773,8 @@ watch(() => [ann.view, ann.selectedBoxId, ann.selectedSampleId, ann.currentSampl
 watch(() => cmpFeedbackMarks.value.map(m => [m.id, m.start, m.end, m.lane, m.nodes.join(','), m.tone, m.selected].join(':')).join('|'),
       () => renderAnnotateLayers())
 // compare:选中的反馈换了(或它的范围、图的左右偏移变了)、面板开了 / 关了 → 竖带与面板落点重算(主图没重画时也要跟上)
-watch([selectedSpan, mainCanvasOffsetX, () => fb.opens, () => !!fb.panel], () => { syncSelectedBand(); syncPanelAnchor() })
+watch([selectedSpan, mainCanvasOffsetX, () => fb.opens, () => !!fb.panel, () => bandCut.opens, () => !!bandCut.draft],
+      () => { syncSelectedBand(); syncPanelAnchor() })
 // compare:作答面板的 node 按钮悬停 → 对应 band 加亮 / 取消
 watch(hoverBand, () => renderAnnotateLayers())
 // app 模式:band 表头的特征名(mapping、词表)变了
@@ -1689,6 +1800,7 @@ watch(() => [compareReady.value, effectiveAnalysis.value, view.barDates] as cons
 })
 watch(shownPeaks, () => renderRefLayers())
 watch(shownStretches, () => renderStretches())
+watch(shownCutBars, () => renderCutBars())
 // 换图:拖到一半的手势作废,选中的框或样本(在原来那张图上)清掉,当前样本也清掉(冻结)
 watch(symbol, () => { annGestures.cancel(); shiftCopy.cancel(); hoverMarker = null; ann.clearSelection() })
 

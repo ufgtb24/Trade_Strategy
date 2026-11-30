@@ -108,7 +108,7 @@
         </div>
       </div>
     </div>
-    <div class="ann-row ln-tools">
+    <div v-if="!single" class="ann-row ln-tools">
       <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="MARK_HINT"
               @mousedown.prevent @click="markCur">to atom</button>
     </div>
@@ -132,6 +132,8 @@
  * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后;粘进来的都是普通字,原子不随剪贴板走)。
  * Enter、Esc 归装它的一方(反馈面板在 window 捕获阶段截下)。
  * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
+ * single(副图上起的切法记录那句话):只有一行、只写字——Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,
+ * 没有 `to atom`、Alt+M 不标原子。
  *
  * 原子(spec 第 1 节「原话编辑器的做法」「标原子」;纯函数在 annotate/atomText.ts):每行的原话是原生文本区,
  * 原子画在字底下的灰底高亮层上(两层字体、字号、行高、内边距、边框宽、折行规则一样;原子不加粗、不换字体、
@@ -281,8 +283,11 @@ const props = withDefaults(defineProps<{
   foreign?: readonly (ForeignSource | null)[]
   /** 正在重拖哪一行的现象时段(那一行的起止虚线框);没有为 null */
   stretchRedrag?: number | null
+  /** 只有一行、只写字(副图上起的切法记录的那句话):Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,没有 `to atom`
+   *  (Alt+M 也不标) */
+  single?: boolean
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
-        stretchRedrag: null })
+        stretchRedrag: null, single: false })
 
 /** 原子的悬停(D6:该往原子里放什么) */
 const ATOM_WHAT = "Put in an atom what can be seen on the chart; write why it is bad in this place's own words"
@@ -650,6 +655,12 @@ function onInput(i: number, e: Event) {
   const el = e.target as HTMLTextAreaElement
   const line = props.lines[i]
   if (!line) return
+  if (props.single && el.value.includes('\n')) {
+    // 只有一行:换行换成空格(字数不变,光标不用挪)
+    const at = el.selectionStart
+    el.value = el.value.replace(/\n/g, ' ')
+    el.setSelectionRange(at, at)
+  }
   const nv = el.value
   if (nv === line.text) return
   const it = (e as InputEvent).inputType
@@ -866,7 +877,7 @@ function onKey(i: number, e: KeyboardEvent) {
     return
   }
   if (mod && !e.altKey && !e.shiftKey && (e.code === 'KeyY' || e.key === 'y')) { e.preventDefault(); doRedo(); return }
-  if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyM') { e.preventDefault(); mark(i); return }
+  if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyM') { e.preventDefault(); if (!props.single) mark(i); return }
   if (mod || e.altKey) return
   if (hint.line === i && hint.items.length) {
     // 提示开着:↑↓ 在列表里移、Enter 挑、Esc 收起(装它的一方接 Esc 时由它的逐层退来收)
@@ -884,6 +895,7 @@ function onKey(i: number, e: KeyboardEvent) {
   const atoms = atomsOf(i)
   if (e.key === 'Enter' && e.shiftKey) {
     e.preventDefault()
+    if (props.single) return
     let at = s
     if (s !== t) {
       // 先删掉选中的(选区已吸到原子边上,碰到的原子整个删)

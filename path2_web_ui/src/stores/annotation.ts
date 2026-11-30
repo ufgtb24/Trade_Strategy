@@ -23,6 +23,7 @@
  * - 按编号打开样本(openSample):打开它所在的图并选中它,不换当前 pattern。
  * - 样本的 note(saveSampleNote,编辑器在 stores/sampleNote.ts):整个换掉 note 与 lines,行首拨出的切法记录同一批写
  *   (同 saveFeedback 的 cuts);不要求 compare。
+ * - 只写切法记录(saveCuts,副图 band 上起的切法记录,stores/bandCut.ts):同 saveFeedback 的 cuts,不碰反馈、样本。
  *
  * 归组与 pattern 页(派生量见 annotate/grouping.ts):
  * - unsorted 页整行 move:同一批改这一行全部样本的 pattern(名字是新的就同一批新建);
@@ -661,6 +662,17 @@ export const useAnnotationStore = defineStore('annotation', () => {
     return true
   }
 
+  /**
+   * 只写切法记录(副图 band 上起的切法记录,stores/bandCut.ts):cuts 同 saveFeedback 的 cuts(新的一份编号此刻取定,
+   * 和存下的一样的不写,要删的已不在的跳过),不碰反馈、样本。返回存没存(还没读到标注时不存)。
+   */
+  function saveCuts(symbol: string, cuts: readonly CutWrite[]): boolean {
+    if (!machine.value || !state.value) return false
+    const cutOps = cutOpsFor(symbol, cuts, machine.value, takeSeqs(cuts.filter(c => c.id === null && c.value).length))
+    commit(r => cutWriteOps(r, cutOps))
+    return true
+  }
+
   /** pattern 名还不在读结果里时,给出新建它的操作(同一批里先建 pattern、再让样本用它)。 */
   function patternIfMissing(r: AnnRead, name: string | null): AnnOp[] {
     return name !== null && !r.state.patterns.some(p => p.name === name)
@@ -983,7 +995,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
     toggleBoxParent, setDefinition, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
-    placeSample, toggleMember, setJudgment, saveSampleNote, setSamplePattern, moveSamples, setPatternDefinition,
+    placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition,
