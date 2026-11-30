@@ -1133,6 +1133,25 @@ def test_finish_first_version_after_no_app_round(env):
     assert out.ok and out.saved == rc.report_path(R), out.problems
 
 
+def test_finish_first_version_with_new_shapes_needs_no_heads_sections(env):
+    """定格时还没有 app、正样本 note 是一行一行写的:第一版报告只有样本结论、不出行首与切法那几节(没有上一版可比),
+    走完也不要求它们。"""
+    smp = _sample("s-pc-1", "AAA", D[10])
+    smp["value"].update(note="站稳三天", lines=[_line("站稳三天")])
+    _save(env, _pat(), smp)
+    R = env.round("p/2026-11-18-1.json")
+    revision.start_round("p", R, no_app=True, cfg=env.cfg, registry=_registry({}))
+    env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"]})
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    _write_plan(R, _plan(sec1="1. 照标注做第一版\n<!-- @covers 1: s-pc-1 text:s-pc-1/1 -->"))
+    report = revision.revision_report("p", R, cfg=env.cfg, registry=env.registry)
+    assert revision.CUTS_TITLE not in report
+    rc.draft_path(R).write_text("# p 改版报告（第一版）\n" + GOOD_TAIL.replace("2. 你选了先放着。\n", "")
+                                .replace("- 清单第 2 条：再问一次。", "没有。"), encoding="utf-8")
+    out = rc.finish("p", R, cfg=env.cfg, registry=env.registry)
+    assert out.ok and out.saved == rc.report_path(R), out.problems
+
+
 def test_finish_no_todo_left(fin):
     rc.draft_path(fin.R).write_text(NEW + "- 译出的条件：（待填：挡没挡）\n" + GOOD_TAIL, encoding="utf-8")
     _fails(fin, "报告草稿里还有「待填」:第 6 行")
@@ -1266,6 +1285,16 @@ def test_k2_cannot_tell_without_a_shared_hit(env):
     assert out.ok and any("判不了,由会话按拓扑判" in x for x in out.info), out.info
 
 
+def test_k2_without_node_events_says_so(env):
+    """round 文件里没存这只股票各 node 的事件(没有 app、读不到行情):两头的边界核不了,不拦,说明里写一句交会话判。"""
+    _save(env, _pat(), _c("c-pc-1", "step", STEP, end=D[17]), _c("c-pc-2", "plat", PLAT, start=D[16]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[10]: [D[30]]})}
+    R = _round(env, "2026-11-30-1.json")
+    out = _plan_ok(env, R, _plan(sec1="1. 两份\n<!-- @covers 1: cut:c-pc-1 cut:c-pc-2 -->"))
+    assert out.ok and any("没存这只股票各 node 的事件" in x and "两头的边界核不了" in x for x in out.info), out.info
+
+
 def test_k2_same_node_two_records_disagree(env):
     """同一个 node 上两份记录(两台机器各建、同步后才相交,存储列在 violations 里)对同一头给了两个日子:要进第二段。"""
     R = _k2(env, _c("c-pc-1", "step", STEP, end=D[17]), raw=[_c("c-upc-9", "step", STEP, end=D[19])])
@@ -1397,6 +1426,22 @@ def test_k3_without_declared_lines(env, k3, extra, words):
         assert len(out.problems) == 1 and words in out.problems[0], out.problems
 
 
+@pytest.mark.parametrize("extra", ["；2026-11-30 读哪一段：new_plat（出自 f-pc-1/2）",
+                                   "；2026-11-30 出自原子「放量」，会话读出；2026-11-30 读哪一段：new_plat"])
+def test_k3_unhung_source_lines_not_checked(env, k3, extra):
+    """推出这一行的那几行没挂 node 时谈不上读错 node:第 1 行挂 step、第 2 行【放量】没挂;声明「出自」第 2 行,或「出自原子」
+    放量(只在第 2 行)的,读 new_plat 都放——不退回去拿第 1 行核,也不要求再写「出自」。"""
+    lines = [_line("阶跃放量", nodes=[("step", [STEP])]), _line({"atom": "放量"}, "后面不够")]
+    _save(env, _pat(), _lines_fb("f-pc-1", "AAA", D[20], D[20], lines, target="point"))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+    R = _round(env, "2026-11-30-1.json")
+    snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+    env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
+    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 atom-group:放量 text:f-pc-1/2 -->"))
+    assert out.ok, out.problems
+
+
 # ───────────────────────── K4、K5:改版报告里行首与切法记录的几节(票 21) ─────────────────────────
 
 HEADS_PLAN = _plan(sec1="1. 阶跃耗时\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 stretch:f-pc-1/1 cut:c-pc-2 -->",
@@ -1416,26 +1461,30 @@ def _heads_buys(step):
             "BBB": _with_nodes(_buys({}), [], {"step": [[D[50], D[55]]]})}
 
 
-@pytest.fixture
-def fin_heads(env):
+def _fin_heads(env, *extra, plan=HEADS_PLAN):
     """一轮,标注里有一行一行写的反馈和切法记录:f-pc-1(AAA D[20])第 1 行挂 step、现象时段 D[12]～D[22];切法记录
-    c-pc-2 把 AAA 的 step 拨成 D[11]～D[19](清单第一段,这一轮当考题),c-pc-3 是 BBB 上不挂反馈的否认(第三段)。
-    改 app 前后 step 都切成 D[10]～D[17];草稿是 revision_report 出的整份报告、待填都填上,再补三节。"""
+    c-pc-2 把 AAA 的 step 拨成 D[11]～D[19](清单第一段,这一轮当考题),c-pc-3 是 BBB 上不挂反馈的否认(第三段);
+    extra 是另加的标注。改 app 前后 step 都切成 D[10]～D[17];草稿是 revision_report 出的整份报告、待填都填上,再补三节。"""
     step = ("step", [(D[10], D[17])], {"ref": [D[10], D[10]], "seen_from": "hit"})
     _save(env, _pat(), _lines_fb("f-pc-1", "AAA", D[20], D[20], [_line("阶跃上涨耗时较久", nodes=[step],
                                                                         stretch={"start": D[12], "end": D[22]})],
                                  target="point", reference=_ref(D[10])),
           _cut("c-pc-2", "AAA", [(D[10], D[17])], start=D[11], end=D[19], ref=[D[10], D[10]]),
-          _cut("c-pc-3", "BBB", [(D[50], D[53])], deny=True))
+          _cut("c-pc-3", "BBB", [(D[50], D[53])], deny=True), *extra)
     env.write_mapping()
     env.app.buys = _heads_buys((D[10], D[17]))
     R = _round(env, "2026-11-30-1.json")
     snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
     env.write_mapping(session={"snapshot": snap, "tags": {"f-pc-1": "unhandled"}})
-    _write_plan(R, HEADS_PLAN)
+    _write_plan(R, plan)
     report = revision.revision_report("p", R, cfg=env.cfg, registry=env.registry)
     rc.draft_path(R).write_text(_filled(report) + HEADS_TAIL, encoding="utf-8")
     return SimpleNamespace(R=R, env=env, report=report)
+
+
+@pytest.fixture
+def fin_heads(env):
+    return _fin_heads(env)
 
 
 def test_report_heads_sections_generated(fin_heads):
@@ -1496,6 +1545,32 @@ def test_finish_exam_cut_needs_its_sentence(fin_heads):
     d.write_text("\n".join(l for l in d.read_text(encoding="utf-8").split("\n") if "这一轮当考题" not in l),
                  encoding="utf-8")
     _fails(fin_heads, "c-pc-2", "这一轮当考题用(清单第 1 条)")
+
+
+def test_report_and_finish_blind_stretch(env):
+    """盲看标记一行一行写、挂了现象时段的,同样在「你标的现象时段这一版落在哪」里列一行;走完时少了它那一行不过。"""
+    blind = _lines_fb("f-pc-7", "AAA", D[40], D[40], [_line("没放量", stretch={"start": D[35], "end": D[42]})],
+                      target="point", source="random", answer="neg")
+    plan = _plan(sec1="1. 阶跃耗时\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 stretch:f-pc-1/1 cut:c-pc-2 "
+                      "text:f-pc-7/1 stretch:f-pc-7/1 -->", sec3="2. 否认\n<!-- @covers 2: deny:c-pc-3 -->")
+    fin = _fin_heads(env, blind, plan=plan)
+    assert f"- f-pc-7 第 1 行的现象时段 {D[35]}～{D[42]}" in _section(fin.report, revision.STRETCH_TITLE)
+    assert _finish(fin, save=False).ok
+    d = rc.draft_path(fin.R)
+    d.write_text("\n".join(l for l in d.read_text(encoding="utf-8").split("\n") if "f-pc-7 第 1 行的现象时段" not in l),
+                 encoding="utf-8")
+    _fails(fin, "里没有 f-pc-7 第 1 行的现象时段那一行")
+
+
+def test_report_seen_section_for_places_no_longer_bought(fin_heads):
+    """这一版已不买的那几处(f-pc-1 那一处 app 不再买),行首挂的 node 见到的段从哪来照存下的写一行;还在买时不出这一节。"""
+    assert revision.SEEN_TITLE not in fin_heads.report
+    env = fin_heads.env
+    env.app.buys = {**_heads_buys((D[10], D[17])),
+                    "AAA": _with_nodes(_buys({}), [], {"step": [[D[10], D[17]]], "bo": [[D[10], D[10]]]})}
+    report = revision.revision_report("p", fin_heads.R, cfg=env.cfg, registry=env.registry)
+    seen = _section(report, revision.SEEN_TITLE)
+    assert f"- f-pc-1 第 1 行 `step` 见到的段 {D[10]}～{D[17]}：来自这一处的 hit" in seen, seen
 
 
 def test_finish_old_shapes_need_no_heads_sections(fin):

@@ -103,7 +103,8 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
 第二段。读的段:账本「读哪一段」的声明;没有的照 where 的规则描述(app 的 PATTERN_DAG:W.child 委托给子槽读子段,
 挂在叶子 node 上的读它自己),读整个复合事件上的字段、或对不上 app 里哪条 where 的,要用 ledger.py reads 声明。推出它的
 那几行:声明里「出自」的那几行(按它们挂的 node 的并核);没写的退到「出自原子」那几个原子所在的行,再没有就取 from 里
-这些记录挂了 node 的全部行,逐行核:有的行挂着读的那个 node、有的行没有时看不出是从哪一行推出的,要写「出自」。行首里的 node 名经
+这些记录挂了 node 的全部行,逐行核:有的行挂着读的那个 node、有的行没有时看不出是从哪一行推出的,要写「出自」。推出它的
+那几行都没挂 node 的(声明「出自」的、或原子所在的行)谈不上读错 node,不核。行首里的 node 名经
 账本记下的改名换成现在的。只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦;这一轮的条件在第 8 步才
 写进账本,所以这一项主要在走完时拦下(出题前的检查读到的是定格时的账本)。
 
@@ -129,6 +130,7 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
   核对)一致——报告之后 app 又改了就对不上,要重出报告;每段现象时段在它那一节有一行;
 - K5:这一轮当考题用的切法记录(plan_marks.exam_cuts:清单第一段的条、第二段答了的条覆盖的)那一行下面,有「这一轮
   当考题」那一句(现在对上没有,由会话按这一头是谁定的写;它留着的待填由上面「报告里没有待填」那一项拦)。
+  定格时还没有 app 的那一轮(第一版报告只有样本结论,没有上一版可比)不要求这几节。
 全过才把草稿存成 .report.md(已存在就拒绝),再删草稿。
 
 各函数都接受显式的路径(round 文件、mapping 文件),cfg、registry 缺省同 revision。跑 app 一律经
@@ -971,7 +973,8 @@ def _boundary_needs(sym: str, cuts: list, b: Optional[AppBuys]) -> tuple[list, l
     就要一道第二段的题。同一 node 上两份记录(两台机器各建、同步后才相交)对同一头给了不同日子,同样要问。只拨了一边
     的不算:没拨的那头跟着 app 走(会话读出的「跟着挪」)。返回 (要的去处, 判不了相不相接的说明)。"""
     if b is None or not b.node_names:
-        return [], []
+        return [], ([f"{sym} 上有 {len(cuts)} 份切法记录,round 文件里没存这只股票各 node 的事件(没有 app 或读不到行情),"
+                     "两头的边界核不了,由会话按拓扑判"] if len(cuts) > 1 else [])
     bars = heads.Bars(b.dates)
     checks = {c["id"]: check_cut(c, b) for c in cuts}
     needs, unknown = [], []
@@ -1116,8 +1119,9 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
                         mod) -> list[str]:
     """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
     node 里(或是它们的子段);不在的,覆盖那几行的清单条里要有一条在第二段(问过用户)。哪几行推出它:「读哪一段」声明里写了
-    「出自」的就是那几行(按它们挂的 node 的并核:一条条件可以出自几行);没写的,取这一行「出自原子」那几个原子所在的行,
-    再没有就取 from 里这些记录挂了 node 的全部行——这两种退路逐行核,每一行都对得上才放、每一行都对不上才要进第二段,
+    「出自」的就是那几行(按它们挂的 node 的并核:一条条件可以出自几行;其中没挂 node 的不算,都没挂就不核);没写的,取这一行
+    「出自原子」那几个原子所在的行(同样只拿挂了 node 的),再没有就取 from 里这些记录挂了 node 的全部行——这两种退路
+    逐行核,每一行都对得上才放、每一行都对不上才要进第二段,
     有的行对得上、有的对不上就看不出是从哪一行推出的,要用 reads 写明「出自」。读的段:
     有声明照声明;没有的照 where 的规则描述(_row_reads),读整个复合事件上的字段、或对不上 app 的,要用 reads 声明。
     只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。"""
@@ -1141,11 +1145,17 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
             continue
         got, declared, why = _row_reads(row, specs)
         atoms = {a.atom for a in atom_sources(state)}
-        if declared:
+        if declared:      # 声明的行里没挂 node 的谈不上读错 node,只拿挂了的核;都没挂就不核
             src = [(rid, k, records[rid]["lines"][k - 1]) for rid, k in declared
-                   if rid in records and records[rid].get("lines") and k <= len(records[rid]["lines"])]
-        elif atoms:
-            src = [x for x in headed if atoms & set(heads.line_atoms(x[2]))] or headed
+                   if rid in records and k <= len(records[rid].get("lines") or ())
+                   and records[rid]["lines"][k - 1].get("nodes")]
+            if not src:
+                continue
+        elif atoms and (at := [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
+                                if atoms & set(heads.line_atoms(line))]):
+            src = [x for x in at if x[2].get("nodes")]
+            if not src:   # 原子所在的行都没挂 node,同样不核
+                continue
         else:
             src = headed
         places = "、".join(f"{rid} 第 {k} 行" for rid, k, _ in src)
@@ -1590,7 +1600,7 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
             if missing:
                 out.info.append(f"读不到行情的股票:{'、'.join(sorted(missing))}")
 
-    if shapes and m is not None and m["reference"] is not None:
+    if shapes and m is not None and m["reference"] is not None and rnd.get("app_id") is not None:
         out.problems += _heads_report_problems(text, state, pattern, buys, marks)
 
     # 报告本身

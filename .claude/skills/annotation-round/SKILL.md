@@ -290,7 +290,7 @@ uv run python .claude/skills/annotation-round/scripts/check.py finish <R>
 | 2 | 摘要只有定义、样本；没有 issue、没有状态。逐张样本、逐个框看 K 线，认清每个特征在图上是什么：`look.py` 的 app 那一格写 `-`，不跑 app、只出 K 线——`uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --before 30` |
 | 3、4 | 清单只有「照标注怎么做」的条目；只问方向题（定义或框有两种理解、会做出不同的 app 时），不问拓扑、选型、门槛。出局核对只核对你拟写的条件：默认写成能回来的，拟写成回不来的要对上用户明说的那一条，拿不准就问 |
 | 5 | 新建 `path2_apps/<app>/`（app 名自己起：英文短标签，它会直接显示在页面上）、它的测试和 `mapping.yaml`（必有 `reference`，见 checklist.md「一条反馈怎样才算改好」），再把快照写进会话段：`ledger.py <P> snapshot <R>` |
-| 7 | 同一条命令：没有旧版可比，报告只列第一版 app 下各样本的结论；补的那几节照写 |
+| 7 | 同一条命令：没有旧版可比，报告只列第一版 app 下各样本的结论，没有行首与切法那几节（走完也不要求）；补的那几节照写 |
 | 8 | 没有反馈可挂标签；条件可以一行都没有；照样跑 `check.py finish <R>` |
 
 ## 截到当天的图：对着图核对
