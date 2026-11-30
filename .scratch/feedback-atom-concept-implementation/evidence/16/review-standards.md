@@ -45,3 +45,9 @@
 - 注释都是中文。
 - e2e 用的是临时后端和临时标注目录，碰不到真的 `annotations/`。
 - 三份 store / 组件的单测和 e2e 只读了开头说明和造数据的部分，没有逐条看断言。
+
+## 处理（16906465、67c1e515）
+
+- 改了：悬停改成虚线框，不再铺底色（灰底照样看得出）；`dates from` 后面的日期是用户话里的字，改成浅灰底正常字体；补上 `recordsOf`、`Entry`、`foreignTitle`、`closeHint` 的说明；`sharedLines.ts` 改用 `draftLines.ts` 的 `LineShare`；`HintSource`、`ForeignSource` 挪进 `annotate/hints.ts`，store 与编辑器都用它；撤销删除那一段也只看用户自己挑的反馈；`buildHintPool` 里构造一处的两份代码合成 `placeOf`；列表最高多高只在一处定（`HINTS_MAX_H`，CSS 经 `v-bind` 读它）；`typedHints` 的参数改名 `whole`，`saveFeedback` 的参数改名 `lineShares`，面板的悬停 `shareHint` 改名 `shareTitle`；`idSeq` 挪进 `annotate/model.ts`。
+- 词表：「提示列表」「整行挑选」「共享的一行」不在 `path2_web/GLOSSARY.md`，issue 词条改义归票 17（上线时同步改的分配表），本票不改词表，完成记录里提一句「要不要进词表」。
+- 没改（坏味道，理由）：标日期的模板在原子和普通字两支各写一遍——两支外层元素不同，合成一个要多一层组件，只为几行模板不值；`.ln-hint-text.is-atom` 和 `.ln-atom` 样式相近——一个是列表里带内边距的小块、一个是高亮层里不能加边距的底，合不到一起；`panelNew ? … : …` 几处分岔——旧形状的 issue 与共享的一行是两种东西，标准化（票 23）之后旧形状的那一半自然没人走，现在抽象它不划算；几份测试里造数据的小函数各写一遍——各文件的数据形状不同，合起来反而难读。
