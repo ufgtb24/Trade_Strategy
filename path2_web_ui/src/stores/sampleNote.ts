@@ -149,6 +149,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     draft, opens, problems, dirty, hints, save, discard, escape, holdEsc,
     canAttach: lineDraft.canAttach, heads: lineDraft.heads, clash: lineDraft.clash, curNodes: lineDraft.curNodes,
     foreign: lineDraft.foreign, awaiting: lineDraft.awaiting, takeSpan: lineDraft.takeSpan, toggleNode: lineDraft.toggleNode,
-    lineOps: lineDraft.lineOps, headOps: lineDraft.headOps,
+    lineOps: lineDraft.lineOps, headOps: lineDraft.headOps, bars: lineDraft.bars, heldCuts: lineDraft.heldCuts,
+    dialToHead: lineDraft.dialToHead,
   }
 })

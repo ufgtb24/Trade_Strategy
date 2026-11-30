@@ -198,19 +198,38 @@ function upperIndex(dates: readonly string[], day: string): number {
 export function dial(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, steps: number,
                      dates: readonly string[], lastDay: string): HeadMoves {
   const out: HeadMoves = { ...(moves ?? {}) }
-  if (!dates.length) return out
+  const r = dialRange(out, ctx, which, dates, lastDay)
+  if (!r) return out
   const from = out[ownEnd(ctx, which)] ?? appDay(ctx, which)
+  // 从一个不是交易日的日子起拨(以前那一版存下的、图上没有的日子):往后一格是它后面第一根,往前一格是它前面那一根
+  const lb = lowerBound(dates, from)
+  const raw = dates[lb] === from || steps < 0 ? lb + steps : lb + steps - 1
+  return setEnd(out, ctx, which, dates[Math.min(Math.max(raw, r[0]), r[1])])
+}
+
+/**
+ * 把一头直接拨到 day(副图 band 上拖横杠的端头,松手那根 K 线;不是交易日时取它后面第一根):返回动过的头的新值。
+ * 拦法同 dial——不越过这张图的首尾、不越过训练段末日、起点不越过终点,到边就停在边上;拨到 app 那天等于没动。
+ */
+export function dialTo(moves: HeadMoves | null, ctx: HeadCtx, which: HeadEnd, day: string,
+                       dates: readonly string[], lastDay: string): HeadMoves {
+  const out: HeadMoves = { ...(moves ?? {}) }
+  const r = dialRange(out, ctx, which, dates, lastDay)
+  if (!r) return out
+  return setEnd(out, ctx, which, dates[Math.min(Math.max(lowerBound(dates, day), r[0]), r[1])])
+}
+
+/** 这一头能拨到的交易日下标范围 [lo, hi](拦法见 dial);拨不了(没有交易日、范围是空的)为 null。 */
+function dialRange(out: HeadMoves, ctx: HeadCtx, which: HeadEnd, dates: readonly string[],
+                   lastDay: string): [number, number] | null {
+  if (!dates.length) return null
   let lo = 0, hi = upperIndex(dates, lastDay)
   if (!ctx.point) {
     const hull = hullOf(ctx.seen)!
     if (which === 'start') hi = Math.min(hi, upperIndex(dates, out.end ?? hull[1]))
     else lo = Math.max(lo, lowerBound(dates, out.start ?? hull[0]))
   }
-  if (hi < lo) return out
-  // 从一个不是交易日的日子起拨(以前那一版存下的、图上没有的日子):往后一格是它后面第一根,往前一格是它前面那一根
-  const lb = lowerBound(dates, from)
-  const raw = dates[lb] === from || steps < 0 ? lb + steps : lb + steps - 1
-  return setEnd(out, ctx, which, dates[Math.min(Math.max(raw, lo), hi)])
+  return hi < lo ? null : [lo, hi]
 }
 
 /** 把这一头设成 day(拨回 app 那天就拿掉);点事件起止一起设。 */

@@ -43,6 +43,14 @@
  *     都没存时不退——这几段不是这里当前版的事件;版本取这条反馈存下的 app 版本);seen_from 'old';
  *   ③ 都没有:空白(同上「没有组时」),自己在图上拖一段设日期。
  *   这一处有 hit、只是 hit 里没有这个 node 的事件时不退,就是空白(none)。
+ * - 副图 band 上选中一个事件起切法记录(原子反馈 spec 第 3 节入口「副图 band 上选中一个 event 直接拨」,
+ *   components/CutPanel.vue):这一处就是这个事件(HeadPlace 的 event,eventAt / eventPlace 取):
+ *   · 这一处的 hit:绑着它的那些(它在 hit 的这个 node 的事件里);一个都没有时退到绑着它的候选;
+ *   · 事件组照上面连,只留含这个事件的那一组(一个 hit 里同一个 node 有几个事件时,别的那几个不算进来);
+ *   · hit、候选都不绑它(只检出、没成任何一次形状)时,组就是它自己,ref 取和它共用 K 线的基准 node 事件,
+ *     有几段取第一段,没有就不带(spec 第 3 节「存什么」:从 band 上起的,这里有基准 node 的事件就存它的起止,
+ *     没有就不存);
+ *   · 组的先后、开口那一头从哪一段起照上面,范围取绑着它的 hit(或候选)的买点日的首尾。
  * 只比日期、只读 node 名,不认任何具体事件类型。
  */
 import type { EventDict, HitDict, Topology } from '../types'
@@ -64,8 +72,21 @@ export interface HitShape {
   nodes: Record<string, Span[]>
 }
 
-/** 一处:反馈的 target、起止、族起点(整族才有)。 */
-export interface HeadPlace { target: FeedbackTarget; start: string; end: string; family_start?: string }
+/** 一处:反馈的 target、起止、族起点(整族才有);event 给了时这一处是副图 band 上选中的那个事件(eventPlace 造)。 */
+export interface HeadPlace { target: FeedbackTarget; start: string; end: string; family_start?: string; event?: EventAt }
+
+/**
+ * 副图 band 上选中的一个事件:node 是 hit 里它挂在哪个 node 上(eventAt),span 是它的起止,refs 是和它共用 K 线的
+ * 基准 node 事件起止(hit、候选都不绑它时 ref 从这里取)。
+ */
+export interface EventAt { node: string; span: Span; refs: Span[] }
+
+/** 一个 hit(或候选)绑没绑着这个事件:它这个 node 的事件里有起止和它一样的那一段。 */
+const bindsEvent = (h: HitShape, ev: EventAt): boolean =>
+  (h.nodes[ev.node] ?? []).some(s => s[0] === ev.span[0] && s[1] === ev.span[1])
+/** 一组事件组里含这个事件的那一组(只留它)。 */
+const withEvent = <G extends EventGroup>(groups: G[], ev: EventAt): G[] =>
+  groups.filter(g => g.seen.some(s => s[0] === ev.span[0] && s[1] === ev.span[1]))
 
 /** 一个事件组:见到的段(升序去重)、对应的那段存下的基准 event 起止(没有为 undefined)、组里最早的买点日。 */
 export interface EventGroup { seen: Span[]; ref?: Span; first: string | null }
@@ -121,8 +142,10 @@ export function hitShapes(hits: readonly HitDict[], events: readonly EventDict[]
   })
 }
 
-/** 这一处的 hit(按 shapes 的先后):整族是起点等于族起点的,一天、一段是买点日落在 [start, end] 里的。 */
+/** 这一处的 hit(按 shapes 的先后):整族是起点等于族起点的,一天、一段是买点日落在 [start, end] 里的;
+ *  这一处是副图上选中的一个事件时,是绑着它的那些。 */
 export function placeShapes(shapes: readonly HitShape[], place: HeadPlace): HitShape[] {
+  if (place.event) { const ev = place.event; return shapes.filter(h => bindsEvent(h, ev)) }
   if (place.target === 'family') return shapes.filter(h => !!place.family_start && h.start === place.family_start)
   return shapes.filter(h => h.buys.some(d => place.start <= d && d <= place.end))
 }
@@ -221,8 +244,41 @@ export function candidateShapes(hits: readonly HitDict[], events: readonly Event
   return hitShapes(fake, events, endNode, dates, refNode).filter(h => h.buys.length)
 }
 
-/** 这一处的候选:买点日落在这一处范围 [start, end] 里的(不论哪种反馈,整族也按范围认;按 cands 的先后)。 */
+/**
+ * 副图 band 上选中的一个事件(适配层,只在前端):node 取 hit 里绑它的那个 node(hit 的 node_index 键;几个 node 共用
+ * 一条流时事件的 node_id 记的是声明在前的兄弟,键才是它绑的 node,同 hitShapes),几个键都绑着它时取和 node_id 相同
+ * 的那个、没有就取第一个;没被 hit 直接绑着(子段、只检出的)取它自己的 node_id。refs 是和它共用 K 线的基准 node
+ * 事件起止(升序去重;没声明基准 node 时为空)。找不到这个事件、起止不在交易日里时为 null。
+ */
+export function eventAt(hits: readonly HitDict[], events: readonly EventDict[], dates: readonly string[],
+                        instanceId: string, refNode: string | null): EventAt | null {
+  const e = events.find(x => x.instance_id === instanceId)
+  const a = e ? dates[e.start_idx] : undefined, b = e ? dates[e.end_idx] : undefined
+  if (!e || a === undefined || b === undefined) return null
+  const keys = hits.flatMap(h => Object.entries(h.node_index ?? {}).filter(([, iid]) => iid === instanceId).map(([k]) => k))
+  const node = !keys.length || keys.includes(e.node_id) ? e.node_id : keys[0]
+  const span: Span = [a, b]
+  const refs = refNode === null ? [] : sortedSpans(events.filter(x => x.node_id === refNode).flatMap((x): Span[] => {
+    const s = dates[x.start_idx], t = dates[x.end_idx]
+    return s !== undefined && t !== undefined && overlaps([s, t], span) ? [[s, t]] : []
+  }))
+  return { node, span, refs }
+}
+
+/**
+ * 副图上选中的一个事件当作「这一处」(规则见模块说明):范围取绑着它的 hit 的买点日的首尾,没有 hit 绑它时取绑着它的
+ * 候选的,都没有时取它自己的起止(只管组的先后、开口那一头从哪一段起)。target 只是占位(这一处不是反馈)。
+ */
+export function eventPlace(shapes: readonly HitShape[], cands: readonly HitShape[], ev: EventAt): HeadPlace {
+  const bound = shapes.filter(h => bindsEvent(h, ev))
+  const buys = (bound.length ? bound : cands.filter(h => bindsEvent(h, ev))).flatMap(h => h.buys).sort()
+  return { target: 'range', start: buys[0] ?? ev.span[0], end: buys[buys.length - 1] ?? ev.span[1], event: ev }
+}
+
+/** 这一处的候选:买点日落在这一处范围 [start, end] 里的(不论哪种反馈,整族也按范围认;按 cands 的先后);
+ *  这一处是副图上选中的一个事件时,是绑着它的那些。 */
 export function placeCandidates(cands: readonly HitShape[], place: HeadPlace): HitShape[] {
+  if (place.event) { const ev = place.event; return cands.filter(h => bindsEvent(h, ev)) }
   return cands.filter(h => h.buys.some(d => place.start <= d && d <= place.end))
 }
 
@@ -265,21 +321,26 @@ function oldGroups(old: OldSegments, node: string,
 /**
  * 一处一个 node 的事件组与来源(规则见模块说明):当前版这一处有 hit 时只看 hit(from 'hit',hit 里没有这个 node 的
  * 事件时组为空、from 为 null);一个 hit 都没有时依次退到候选('candidate')、写反馈那一版存下的段('old')、
- * 空白(from 为 null、组为空)。
+ * 空白(from 为 null、组为空)。这一处是副图上选中的一个事件时只留含它的那一组;hit、候选都不绑它时组是它自己、
+ * from 为 null。
  */
 export function blockGroups(shapes: readonly HitShape[], place: HeadPlace, node: string,
                             stored: readonly (readonly [string, string])[] | null, fallback: Fallback = {}): BlockGroups {
+  const ev = place.event?.node === node ? place.event : null
+  const only = <G extends EventGroup>(gs: G[]): G[] => (ev ? withEvent(gs, ev) : gs)
   const here = placeShapes(shapes, place)
   if (here.length) {
-    const groups = connect(here, place, node, stored).sort(byFirstBuy)
+    const groups = only(connect(here, place, node, stored).sort(byFirstBuy))
     return { from: groups.length ? 'hit' : null, groups }
   }
   const storedHere = hasStored(stored)
-  const cands = connect(placeCandidates(fallback.candidates ?? [], place), place, node, stored)
-    .sort((a, b) => (!storedHere || !a.ref === !b.ref ? byFirstBuy(a, b) : a.ref ? -1 : 1))
+  const cands = only(connect(placeCandidates(fallback.candidates ?? [], place), place, node, stored)
+    .sort((a, b) => (!storedHere || !a.ref === !b.ref ? byFirstBuy(a, b) : a.ref ? -1 : 1)))
   if (cands.length) return { from: 'candidate', groups: cands }
   const old = fallback.old ? oldGroups(fallback.old, node, stored) : []
   if (old.length) return { from: 'old', groups: old }
+  // 副图上选中的事件,hit、候选都不绑它:组就是它自己(没有来源),ref 取和它共用 K 线的基准 node 事件
+  if (ev) return { from: null, groups: [withRef({ seen: [[ev.span[0], ev.span[1]]], first: null }, ev.refs, stored)] }
   return { from: null, groups: [] }
 }
 
@@ -306,13 +367,13 @@ export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: s
                           fallback: Fallback = {}): AnnLineNode {
   const { from, groups } = blockGroups(shapes, place, node, stored, fallback)
   const g = groups[k]
-  if (!g || !from) {
+  if (!g) {
     const ref = blankRef(shapes, place, stored, fallback)
     return ref ? { node, seen: [], ver, ref: [ref[0], ref[1]] } : { node, seen: [], ver }
   }
   const out: AnnLineNode = { node, seen: g.seen.map(([a, b]) => [a, b]), ver: g.ver ?? ver }
   if (g.ref) out.ref = [g.ref[0], g.ref[1]]
-  out.seen_from = from
+  if (from) out.seen_from = from
   return out
 }
 

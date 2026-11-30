@@ -38,6 +38,11 @@
  *   现象时段(行数变了就不再等:行号对不上了);stretchToDay 切换终点「到当天」;toStretchHead 是块上的 `to stretch`:
  *   把那一块对着的、拨过或认可过的切法的用户那段(cutSpan)搬成这一行的现象时段,并撤回那份切法(草稿两头回到没动、
  *   记下 withdrawn,已有的那份存时删掉,之后把这个 node 从行首拿掉也照样删;块留着)。这一行已有现象时段时不搬(先拿掉)。
+ * - 副图 band 上的横杠(原子反馈 spec 第 2 节「图上」,annotate/cutBars.ts):bars 是这份草稿各行行首的块画成的横杠,
+ *   当前行拨得动的块能拖端头,dialToHead 把一头直接拨到松手那根 K 线(拦法同拨,走同一条改切法草稿的路);heldCuts 是
+ *   这份草稿正在改、或行首上显示着的切法记录,副图上不再另画它们的虚线。
+ * - 宿主可以不给补认(addable 为假:副图上起的切法记录对着的是选中的那一个事件),也可以给切法记录带的那句话
+ *   (cutNote;不给时照它对着的那份已有记录的)。cutAt 给出一块对着的切法(草稿里的或已有的)。
  */
 import { computed, ref, watch, type Ref } from 'vue'
 import {
@@ -54,9 +59,10 @@ import {
   type Fallback, type HeadPlace, type OldSegments, type Span,
 } from '../annotate/lineHeads'
 import {
-  agree, blockHasCut, clashingNodes, cutEnds, dial, endView, hullOf, isAdd, isBlank, isEmptyCut, pivotSpan, reset,
+  agree, blockHasCut, clashingNodes, cutEnds, dial, dialTo, endView, hullOf, isAdd, isBlank, isEmptyCut, pivotSpan, reset,
   sameAdd, sameCut, sameRef, tagTitle, type CutDraft, type HeadCtx, type HeadEnd, type HeadMoves, type HeadView,
 } from '../annotate/headCuts'
+import { headBars, type CutBar } from '../annotate/cutBars'
 import { TRAIN_END } from '../annotate/directLinks'
 import type { EscLayer } from '../annotate/escLayers'
 import type { CutCheck } from '../types'
@@ -91,6 +97,10 @@ export interface LineDraftHost<D extends LineDraftCore> {
   holdEsc: (layer: EscLayer, exit: () => void) => () => void
   /** 这里的行能不能挂现象时段(反馈能;正样本不挂,依据在哪几天由成员框给)。不给为不能 */
   stretchable?: boolean
+  /** 块上给不给 `add`(补认)。不给为给;副图上起的切法记录不给(它对着的是选中的那一个事件) */
+  addable?: boolean
+  /** 存一份切法记录时它带的那句话:给字串就是它(空串 = 不带),undefined = 照它对着的那份已有记录的。不给时一律照已有的 */
+  cutNote?: (d: D, c: CutDraft) => string | undefined
 }
 
 /** 正在等你在主图上拖一段:给一份补认日期(add:按 node 与 ref 认是哪一份,同 sameAdd);或给现象时段(stretch:line 为
@@ -344,7 +354,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
         buy,
         from: b.seen_from ?? null,
         deny: buy || !b.seen.length ? null : denied,
-        add: buy ? null : {
+        add: buy || host.addable === false ? null : {
           on, start: on ? addRec!.start ?? null : null, end: on ? addRec!.end ?? null : null,
           waiting: isAwaited(b),
         },
@@ -408,6 +418,10 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   /** 拨第 i 行第 j 块的一头 steps 根(正数往后);点事件起止一起挪。 */
   function dialHead(i: number, j: number, which: HeadEnd, steps: number): void {
     editHead(i, j, (m, c) => dial(m, c, which, steps, view.barDates, TRAIN_END))
+  }
+  /** 把第 i 行第 j 块的一头直接拨到 day(副图 band 上拖横杠的端头);点事件起止一起挪。 */
+  function dialToHead(i: number, j: number, which: HeadEnd, day: string): void {
+    editHead(i, j, (m, c) => dialTo(m, c, which, day, view.barDates, TRAIN_END))
   }
   /** 认可第 i 行第 j 块的一头(空格)。 */
   function agreeHead(i: number, j: number, which: HeadEnd): void { editHead(i, j, (m, c) => agree(m, c, which)) }
@@ -596,7 +610,8 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
       if (c.deny) value.deny = true
       if (c.add) value.add = true
       if (c.ref) value.ref = [c.ref[0], c.ref[1]]
-      if (c.base?.note) value.note = c.base.note
+      const note = host.cutNote?.(d, c) ?? c.base?.note
+      if (note) value.note = note
       if (c.base && JSON.stringify(cutValue(d.symbol, { ...value, id: c.base.id }))
           === JSON.stringify(cutValue(d.symbol, c.base))) return []
       return [{ id: c.id, value }]
@@ -622,6 +637,34 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
       return src && src.symbol !== d.symbol ? { symbol: src.symbol, source: src.text } : null
     })
   })
+  /** 第 i 行第 j 块对着的切法(拨过、认可过、否认的那种;cutOf):草稿里的,或已有、没被草稿顶替的那一份;没有块时
+   *  两个都是 null。 */
+  function cutAt(i: number, j: number): { draft: CutDraft | null; stored: AnnCut | null } {
+    const d = draft.value
+    const b = d?.lines[i]?.nodes[j]
+    return d && b ? cutOf(d, b) : { draft: null, stored: null }
+  }
+  /** 正在编辑的切法记录(编号):草稿里改着的,和行首上显示着日期的块对着的已有记录(拨过、认可过、否认的与补认)。
+   *  副图上这几份不再另画虚线(画成这一份草稿的横杠,或正在改) */
+  const heldCuts = computed<Set<string>>(() => {
+    const d = draft.value
+    const out = new Set<string>()
+    if (!d) return out
+    for (const c of d.cuts) if (c.id) out.add(c.id)
+    for (const l of d.lines) {
+      for (const b of l.nodes) {
+        if (b.show === false) continue
+        for (const r of [cutOf(d, b), addOf(d, b)]) { const id = r.draft?.id ?? r.stored?.id; if (id) out.add(id) }
+      }
+    }
+    return out
+  })
+  /** 副图 band 上的横杠(annotate/cutBars.ts 的 headBars):各行行首的块,当前行拨得动的块能拖端头。 */
+  const bars = computed<CutBar[]>(() => {
+    const d = draft.value
+    return d ? headBars(d.lines, heads.value, d.cur) : []
+  })
+
   /** 当前行行首挂着的 node(按钮上标出,再点一下拿掉)。 */
   const curNodes = computed<string[]>(() => {
     const d = draft.value
@@ -640,9 +683,9 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
 
   return {
     awaiting, stopAwait, focusLine, setLineText, replaceLines, splitLine, mergeUp, pickLine, toggleNode,
-    canAttach, buyNode, heads, dialHead, agreeHead, resetHead, denyHead, addHead, addDatesHead, takeSpan,
+    canAttach, buyNode, heads, dialHead, dialToHead, agreeHead, resetHead, denyHead, addHead, addDatesHead, takeSpan,
     cycleGroup, clash, cutWrites, hintPool, foreign, curNodes, lineOps, headOps,
     curStretch, stretchWaiting, stretchRedrag, stretchLanded, toggleStretch, stretchDates, stretchToDay, toStretchHead,
-    toggleShow,
+    toggleShow, cutAt, heldCuts, bars,
   }
 }

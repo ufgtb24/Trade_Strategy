@@ -25,7 +25,8 @@
  * - 面板没有「先选答案」这一步:一打开就能点 node、写字。草稿一行一行写(lines,行的规则见 annotate/draftLines.ts):
  *   每行是行首挂的 node 与现象时段加原话;cur 是当前行(光标在哪一行,focusLine 设;打开时是最后一行)。点 node 按钮
  *   (toggleNode)、改字、整行挑来(pickLine)、行首的日期拨两头与 deny / add、补认等你在主图上拖一段(awaiting、
- *   takeSpan)、`dates` 收起块的日期(toggleShow)、各块的样子(panelHeads)、存时一起写的切法记录与相交时存不了
+ *   takeSpan)、`dates` 收起块的日期(toggleShow)、各块的样子(panelHeads)、副图 band 上的横杠(panelBars,当前行的
+ *   端头拖得动,dialToHead;panelHeldCuts 是正在改或行首上显示着的切法记录)、存时一起写的切法记录与相交时存不了
  *   (panelClash)、别的股票的日期(panelForeign)都是和正样本的 note 共用的那一份(stores/lineDraft.ts,规则写在它的
  *   模块说明里);现象时段只有反馈挂(stretchable):`+stretch`(toggleStretch,当前行挂着时 panelCurStretch、
  *   等你拖一段时 stretchWaiting,拖完 stretchLanded 加一)、重拖(stretchDates,stretchRedrag)、`to_day`
@@ -657,7 +658,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
     panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
     panelNew, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
     cutChecks,
-    dialHead: lineDraft.dialHead, agreeHead: lineDraft.agreeHead, resetHead: lineDraft.resetHead, cycleGroup: lineDraft.cycleGroup,
+    dialHead: lineDraft.dialHead, dialToHead: lineDraft.dialToHead, agreeHead: lineDraft.agreeHead,
+    resetHead: lineDraft.resetHead, cycleGroup: lineDraft.cycleGroup, panelBars: lineDraft.bars, panelHeldCuts: lineDraft.heldCuts,
     denyHead: lineDraft.denyHead, addHead: lineDraft.addHead, addDatesHead: lineDraft.addDatesHead, awaiting: lineDraft.awaiting,
     stopAwait: lineDraft.stopAwait, takeSpan: lineDraft.takeSpan, buyNode: lineDraft.buyNode,
     panelCurStretch: lineDraft.curStretch, stretchWaiting: lineDraft.stretchWaiting, stretchRedrag: lineDraft.stretchRedrag,
