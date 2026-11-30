@@ -102,7 +102,7 @@ _FID = re.compile(r"^f-[^\s,，、:：/]+-\d+$")
 _RID = re.compile(r"^[fs]-[^\s,，、:：/]+-\d+$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _CID = re.compile(r"^c-[^\s,，、:：/]+-\d+$")
-CUT_PREFIXES = {"cut": "cut", "deny": "deny", "add": "add"}     # 切法记录的种类(heads.cut_form)→ 清单里的前缀
+CUT_PREFIXES = ("cut", "deny", "add")     # 切法记录的编号前缀:就是它的种类名(heads.cut_form)
 _TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<组名>、pool:<股票>/<日期>、"
                 "out:<出局清单里的名字>、cite:<where>/<特征编号>、line:<记录编号>/<行号>、"
                 "atom:<记录编号>/<行号>/<第几个原子>、atom-group:<原子的字>、text:<记录编号>/<行号>、"
@@ -283,9 +283,10 @@ def escalate_token(group: str) -> str:
 
 
 def cut_token(cut: Mapping) -> str:
-    """一份切法记录在处理清单里的编号:拨过或认可的 `cut:`、否认 `deny:`、补认 `add:`,后面是记录编号。"""
-    form = "deny" if cut.get("deny") else "add" if cut.get("add") else "cut"
-    return f"{CUT_PREFIXES[form]}:{cut['id']}"
+    """一份切法记录在处理清单里的编号:前缀是它的种类(heads.cut_form:拨过或认可的 cut、否认 deny、补认 add),后面是
+    记录编号。"""
+    from path2_web.annotation.heads import cut_form
+    return f"{cut_form(cut)}:{cut['id']}"
 
 
 def _quoted(text: str) -> str:

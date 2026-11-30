@@ -1372,14 +1372,16 @@ def test_k3_follows_renames(env, k3):
     assert _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->")).ok
 
 
-@pytest.mark.parametrize("extra, blocked", [
-    ("；2026-11-30 出自原子「放量」，会话读出；2026-11-30 读哪一段：new_plat", True),
-    ("；2026-11-30 读哪一段：new_plat", False),
+@pytest.mark.parametrize("extra, words", [
+    ("；2026-11-30 出自原子「放量」，会话读出；2026-11-30 读哪一段：new_plat",
+     "不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里"),
+    ("；2026-11-30 读哪一段：new_plat", "看不出是从哪一行推出的:用 ledger.py reads 写明「出自」哪一行"),
+    ("；2026-11-30 读哪一段：new_plat（出自 f-pc-1/2）", None),
 ])
-def test_k3_without_declared_lines(env, k3, extra, blocked):
-    """「读哪一段」没写「出自」时的两种退路:有「出自原子」就取那个原子所在的行(第 1 行【放量】挂 step,读 new_plat 拦);
-    什么都没写就取这条记录挂了 node 的全部行、按它们挂的 node 的并核——第 2 行挂着 new_plat,于是放过(漏放:条件其实出自
-    第 1 行时这里看不出,要核准就写「出自」)。"""
+def test_k3_without_declared_lines(env, k3, extra, words):
+    """「读哪一段」没写「出自」时的两种退路,逐行核:有「出自原子」就取那个原子所在的行(第 1 行【放量】挂 step,读 new_plat
+    拦,要进第二段);什么都没写就取这条记录挂了 node 的全部行——第 1 行挂 step、第 2 行挂 new_plat,读 new_plat 时有的行
+    对得上、有的对不上,看不出出自哪一行,要写「出自」;写了「出自」第 2 行就放。"""
     lines = [_line({"atom": "放量"}, "不够", nodes=[("step", [STEP])]),
                          _line("新平台站稳", nodes=[("new_plat", [PLAT])])]
     _save(env, _pat(), _lines_fb("f-pc-1", "AAA", D[20], D[20], lines, target="point"))
@@ -1389,9 +1391,10 @@ def test_k3_without_declared_lines(env, k3, extra, blocked):
     snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
     env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
     out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 atom-group:放量 text:f-pc-1/1 text:f-pc-1/2 -->"))
-    assert (not out.ok) == blocked, out.problems
-    if blocked:
-        assert "不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里" in out.problems[0]
+    if words is None:
+        assert out.ok, out.problems
+    else:
+        assert len(out.problems) == 1 and words in out.problems[0], out.problems
 
 
 # ───────────────────────── K4、K5:改版报告里行首与切法记录的几节(票 21) ─────────────────────────
@@ -1444,7 +1447,8 @@ def test_report_heads_sections_generated(fin_heads):
     assert f"- AAA `step` c-pc-2（来自 f-pc-1 第 1 行 的行首）：这一版 `off`（偏了）；上一版 `off`（偏了）" in cuts
     assert "- BBB `step` c-pc-3（不挂反馈、不挂样本）：这一版 `merged`（被并进更大的同名事件）" in cuts
     assert "  - 这一轮当考题（清单第 1 条）：（待填：现在算不算对上" in cuts and cuts.count("这一轮当考题") == 1
-    assert "你给了 2 处，这一版对上 0 处，上一版 0 处；被并进更大同名事件的否认 1 处单列" in cuts
+    assert "你给了 2 处，这一版对上 0 处，上一版 0 处（对上 = 每版核对归为跟上" in cuts
+    assert "；被并进更大同名事件的否认 1 处单列" in cuts
     assert "这是你第一次给切法" in cuts
     st = _section(r, "你标的现象时段这一版落在哪")
     assert f"- f-pc-1 第 1 行的现象时段 {D[12]}～{D[22]}" in st and f"    - 买点日 {D[20]}：截到当天 {D[12]}～{D[20]}" in st

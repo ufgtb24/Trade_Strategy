@@ -102,8 +102,8 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
 行首挂了 node 的记录的,读的段要在推出它的那几行挂的 node 里(node 自己或它的子孙);不在的,覆盖那几行的条里要有一条在
 第二段。读的段:账本「读哪一段」的声明;没有的照 where 的规则描述(app 的 PATTERN_DAG:W.child 委托给子槽读子段,
 挂在叶子 node 上的读它自己),读整个复合事件上的字段、或对不上 app 里哪条 where 的,要用 ledger.py reads 声明。推出它的
-那几行:声明里「出自」的那几行;没写的退到「出自原子」那几个原子所在的行,再没有就取 from 里这些记录挂了 node 的全部行
-(后两种按这几行挂的 node 的并核,条件若读同一条记录另一行挂的 node 会放过;要核准就写「出自」)。行首里的 node 名经
+那几行:声明里「出自」的那几行(按它们挂的 node 的并核);没写的退到「出自原子」那几个原子所在的行,再没有就取 from 里
+这些记录挂了 node 的全部行,逐行核:有的行挂着读的那个 node、有的行没有时看不出是从哪一行推出的,要写「出自」。行首里的 node 名经
 账本记下的改名换成现在的。只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦;这一轮的条件在第 8 步才
 写进账本,所以这一项主要在走完时拦下(出题前的检查读到的是定格时的账本)。
 
@@ -556,13 +556,10 @@ def _group_part(fb: Mapping, ks: list) -> tuple:
     return tuple(rows)
 
 
-def _group_content(name: str, fids: Mapping, fbs: Mapping) -> str:
-    """一组的内容说法:旧写法同报告(_fb_content);一行一行写的,写这一组第一处那一行的原话前几个字。"""
+def _group_content(fids: Mapping, fbs: Mapping) -> str:
+    """一组的内容说法(同报告「各组现在」,revision._group_content):fids 是 {反馈编号: [行号]},fbs 是这几处的反馈。"""
     fid = sorted(fids)[0]
-    fb, k = fbs[fid], fids[fid][0]
-    if k is None:
-        return revision._fb_content(fb)
-    return f"「{revision._short(heads.line_text(fb['lines'][k - 1]))}」"
+    return revision._group_content(fbs, [(fid, fids[fid][0], None)])
 
 
 def _answer_round(files: list, upto: int, issue: str, date: str, rounds: dict) -> int:
@@ -661,7 +658,7 @@ def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping
                 places.setdefault(fid, (fb, []))[1].append((name, why))
         members = now_groups.get(group) or _groups({f: fb for f, (fb, _) in places.items()}).get(group, {})
         shown = {f: now.get(f) or places[f][0] for f in members}
-        out.issues.append(Escalation(group, _group_content(group, members, shown), tuple(
+        out.issues.append(Escalation(group, _group_content(members, shown), tuple(
             BadPlace(fid, _place(fb), tuple(rs)) for fid, (fb, rs) in sorted(places.items()))))
     return out
 
@@ -854,6 +851,7 @@ def _sentence_records(samples: Mapping, fbs: Mapping) -> dict:
 
 
 def _record_order(item) -> tuple:
+    """要逐句核的记录的排法(item 是 (编号, 记录)):按股票、起止(样本是样本日)、编号,报错与覆盖要求照这个次序列。"""
     rid, rec = item
     return rec["symbol"], rec.get("start") or rec["date"], rec.get("end") or rec["date"], rid
 
@@ -909,10 +907,13 @@ def _single_note_ids(records: Mapping) -> dict:
     return out
 
 
+_CUT_WHAT = {"cut": "你的段", "deny": "否认", "add": "补认"}     # 切法记录的种类(heads.cut_form)在报错里的说法
+
+
 def _cut_text(cut: Mapping, symbol: str) -> str:
     """一份切法记录(在股票 symbol 上)的业务说法:编号、股票、node、哪一种与它的段。"""
     span = cut_span(cut)
-    what = {"cut": "你的段", "deny": "否认", "add": "补认"}[heads.cut_form(cut)]
+    what = _CUT_WHAT[heads.cut_form(cut)]
     return f"切法记录 {cut['id']}({symbol} `{cut['node']}` {what}" + \
         (f" {revision._span(*span)})" if span else ")")
 
@@ -1085,7 +1086,7 @@ def _row_reads(row: Mapping, specs: Mapping) -> tuple[Optional[set], tuple, str]
     return got, (), f"这条 where 读的是复合事件 `{node}` 上的字段" if got is None else ""
 
 
-def _within(read: set, hung: set, specs: Mapping) -> set:
+def _outside(read: set, hung: set, specs: Mapping) -> set:
     """read 里不在 hung 这几个 node 的段里的(node 自己,或经 children 往下的子孙都算在它里面)。"""
     inside = set(hung)
     todo = list(hung)
@@ -1096,6 +1097,11 @@ def _within(read: set, hung: set, specs: Mapping) -> set:
                 inside.add(child)
                 todo.append(child)
     return read - inside
+
+
+def _hung(lines, renamed: Mapping) -> set:
+    """这几行行首挂的 node(经账本记下的改名换成现在的名字)。"""
+    return {current_node(b["node"], renamed) for line in lines for b in line.get("nodes") or ()}
 
 
 def _line_tokens(rid: str, k: int, line: Mapping) -> set:
@@ -1110,8 +1116,9 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
                         mod) -> list[str]:
     """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
     node 里(或是它们的子段);不在的,覆盖那几行的清单条里要有一条在第二段(问过用户)。哪几行推出它:「读哪一段」声明里写了
-    「出自」的就是那几行;没写的,取这一行「出自原子」那几个原子所在的行,再没有就取 from 里这些记录挂了 node 的全部行——
-    后两种退路按这几行挂的 node 的并来核,条件读的若是同一条记录另一行挂的 node,这里会放过(要核准就写「出自」)。读的段:
+    「出自」的就是那几行(按它们挂的 node 的并核:一条条件可以出自几行);没写的,取这一行「出自原子」那几个原子所在的行,
+    再没有就取 from 里这些记录挂了 node 的全部行——这两种退路逐行核,每一行都对得上才放、每一行都对不上才要进第二段,
+    有的行对得上、有的对不上就看不出是从哪一行推出的,要用 reads 写明「出自」。读的段:
     有声明照声明;没有的照 where 的规则描述(_row_reads),读整个复合事件上的字段、或对不上 app 的,要用 reads 声明。
     只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。"""
     spec = _app_spec(mod)
@@ -1146,9 +1153,15 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
             probs.append(f"账本 `{where}` 这一行(这一轮写的,出自 {places})读哪一段看不出({why}):"
                          "用 ledger.py reads 写明读哪一段")
             continue
-        hung = {current_node(b["node"], renamed) for _, _, line in src for b in line.get("nodes") or ()}
-        outside = _within(got, hung, specs)
-        if not outside:
+        hung = _hung((line for _, _, line in src), renamed)
+        outside = _outside(got, hung, specs)
+        per_line = [bool(_outside(got, _hung([line], renamed), specs)) for _, _, line in src]
+        if not declared and any(per_line) and not all(per_line):
+            probs.append(f"账本 `{where}` 这一行(这一轮写的)读 {'、'.join(f'`{n}`' for n in sorted(got))},可能推出它的 "
+                         f"{places}挂的 node 不一样,有的行里有、有的行里没有,看不出是从哪一行推出的:用 ledger.py reads "
+                         "写明「出自」哪一行")
+            continue
+        if not (outside if declared else all(per_line)):
             continue
         toks = set().union(*(_line_tokens(rid, k, line) for rid, k, line in src))
         if any(toks & set(it.tokens) for it in second):
@@ -1201,7 +1214,7 @@ def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping) ->
                 if c is None:
                     why = f"这一轮标注里这个 pattern 没有切法记录 {rest}"
                 elif plan_marks.cut_token(c) != t:
-                    why = f"{rest} 是{ {'cut': '拨过或认可的切法', 'deny': '否认', 'add': '补认'}[heads.cut_form(c)]},写 {plan_marks.cut_token(c)}"
+                    why = f"{rest} 是{revision._CUT_FORM[heads.cut_form(c)]},写 {plan_marks.cut_token(c)}"
             if why is not None:
                 bad.append(f"清单第 {n} 条的 {t} 对不上:{why}")
     return bad
@@ -1433,9 +1446,6 @@ def _lost_lines(text: str) -> list[str]:
     return out
 
 
-_CUT_STATE = re.compile(r"：这一版 (?:`(\w+)`|(核不了))")
-
-
 def _report_block(lines: list, needle: str) -> Optional[list]:
     """一节里以「- 」起头、含 needle 的那一行连同它下面缩进的几行;没有为 None。"""
     for i, l in enumerate(lines):
@@ -1472,9 +1482,7 @@ def _heads_report_problems(text: str, state: Mapping, pattern: str, buys: Mappin
             if block is None:
                 probs.append(f"「{revision.CUTS_TITLE}」里没有{what}那一行(每份切法记录一行)")
                 continue
-            got = _CUT_STATE.search(block[0])
-            want = revision.cut_state(c, buys.get(sym))
-            have = (got.group(1) or got.group(2)) if got else None
+            want, have = revision.cut_state(c, buys.get(sym)), revision.reported_cut_state(block[0])
             if have != want:
                 probs.append(f"「{revision.CUTS_TITLE}」里{what}写的这一版是 {have or '(没写)'},用现在的 app 重算是 {want}"
                              "(每版核对的归类要照算出来的写;app 改过就重出报告)")
@@ -1484,11 +1492,9 @@ def _heads_report_problems(text: str, state: Mapping, pattern: str, buys: Mappin
     stretch_body = "\n".join(_section(sections, revision.STRETCH_TITLE) or [])
     _, fbs = revision._pattern_objects(state, pattern)
     for fid, fb in sorted(fbs.items()):
-        if fb["source"] != "picked":
-            continue
         for k, line in enumerate(fb.get("lines") or (), 1):
-            if line.get("stretch") and f"{fid} 第 {k} 行的现象时段" not in stretch_body:
-                probs.append(f"「{revision.STRETCH_TITLE}」里没有 {fid} 第 {k} 行的现象时段那一行(每段一行)")
+            if line.get("stretch") and revision.stretch_key(fid, k) not in stretch_body:
+                probs.append(f"「{revision.STRETCH_TITLE}」里没有 {revision.stretch_key(fid, k)}那一行(每段一行)")
     return probs
 
 

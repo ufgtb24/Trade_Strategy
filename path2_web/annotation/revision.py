@@ -133,6 +133,7 @@ import bisect
 import datetime as dt
 import importlib
 import json
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional
@@ -952,6 +953,21 @@ def cut_state(cut: Mapping, buys: Optional[AppBuys]) -> str:
     return check_cut(cut, buys)["kind"] or "核不了"
 
 
+_REPORTED_STATE = re.compile(r"：这一版 (?:`(\w+)`|(核不了))")
+
+
+def reported_cut_state(line: str) -> Optional[str]:
+    """「切法记录现在怎样」里一份记录那一行写的这一版归类(cut_state 的值);没写为 None。和 _section_cuts 的写法配对,
+    走完时的检查(K4)用它读回。"""
+    m = _REPORTED_STATE.search(line)
+    return (m.group(1) or m.group(2)) if m else None
+
+
+def stretch_key(fid: str, k: int) -> str:
+    """「你标的现象时段这一版落在哪」里一段现象时段那一行的开头(走完时的检查按它找每段的那一行)。"""
+    return f"{fid} 第 {k} 行的现象时段"
+
+
 def _state_words(cut: Mapping, state: str) -> str:
     """归类名写成报告里的样子:`<名>`(白话);否认的三种事实用否认的说法。"""
     if state == "核不了":
@@ -1001,8 +1017,9 @@ def _section_cuts(ctx: _Ctx, exam: Mapping, first: bool) -> list[str]:
                              "（单列，不算对上也不算倒退）")
             if c["id"] in exam:
                 lines.append(f"  - {EXAM_MARK}（清单第 {exam[c['id']]} 条）：（{_todo('现在算不算对上，按这一头是谁定的说一句')}）")
-    tail = f"你给了 {n} 处，这一版对上 {now_ok} 处，上一版 {old_ok} 处"
-    tail += f"（上一版另有 {old_na} 处核不了）" if old_na else ""
+    tail = f"你给了 {n} 处，这一版对上 {now_ok} 处，上一版 {old_ok} 处（对上 = 每版核对归为跟上、否认归为不再认出，差 0 根；"
+    tail += "差几根算不算切错，看各条下面会话写的）"
+    tail += f"；上一版另有 {old_na} 处核不了" if old_na else ""
     tail += f"；被并进更大同名事件的否认 {merged} 处单列，不算对上也不算倒退" if merged else ""
     lines += ["", tail + "。"]
     if first:
@@ -1019,12 +1036,13 @@ def _section_stretches(ctx: _Ctx) -> list[str]:
     """「你标的现象时段这一版落在哪」:每段现象时段一行,下面是这一版逐个买点日的落点(heads.landing,标会话读出)。"""
     lines = [f"## {STRETCH_TITLE}", ""]
     rows = []
-    for fid in sorted(ctx.f_new, key=lambda i: _fb_order(ctx, i)):
-        fb = ctx.f_new[fid]
+    fbs = {**ctx.f_new, **ctx.blind}
+    for fid in sorted(fbs, key=lambda i: (fbs[i]["symbol"], fbs[i]["start"], fbs[i]["end"], i)):
+        fb = fbs[fid]
         for k, line in enumerate(fb.get("lines") or (), 1):
             if not line.get("stretch"):
                 continue
-            rows.append(f"- {fid} 第 {k} 行的现象时段 {_stretch_text(line['stretch'])}"
+            rows.append(f"- {stretch_key(fid, k)} {_stretch_text(line['stretch'])}"
                         f"（[{fb['symbol']} {_span(fb['start'], fb['end'])}]({ctx.link(fb['symbol'], fb['start'])})）：")
             rows += _line_landing(fb, line, ctx.new_buys.get(fb["symbol"]), ctx.verdicts, ctx.pos, ctx.cuts, True,
                                   version="这一版")
@@ -1877,7 +1895,7 @@ def _line_landing(fb: Mapping, line: Mapping, buys: Optional[AppBuys], verdicts:
     if not buy_days:
         span = heads.stretch_span(st, fb["end"])
         ev = [(n, sp) for n in buys.node_names for sp in buys.node_spans.get(n, ()) if heads.overlap(sp, span)]
-        out[0] += (f"这一处{'改之前' if version == '改之前那一版' else version}没有买点日；和现象时段共用 K 线的事件：" +
+        out[0] += (f"这一处在{version}没有买点日；和现象时段共用 K 线的事件：" +
                    ("、".join(f"`{n}` {_span(*sp)}" for n, sp in ev) if ev else "没有"))
     return out
 
