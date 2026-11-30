@@ -1153,6 +1153,65 @@ def _lost_lines(text: str) -> list[str]:
     return out
 
 
+_CUT_STATE = re.compile(r"：这一版 (?:`(\w+)`|(核不了))")
+
+
+def _report_block(lines: list, needle: str) -> Optional[list]:
+    """一节里以「- 」起头、含 needle 的那一行连同它下面缩进的几行;没有为 None。"""
+    for i, l in enumerate(lines):
+        if l.startswith("- ") and needle in l:
+            out = [l]
+            for x in lines[i + 1:]:
+                if not x.startswith(" "):
+                    break
+                out.append(x)
+            return out
+    return None
+
+
+def _heads_report_problems(text: str, state: Mapping, pattern: str, buys: Mapping,
+                           marks: Optional[plan_marks.PlanMarks]) -> list[str]:
+    """K4、K5(有一行一行写的记录或切法记录时):报告草稿有「切法记录现在怎样」「你标的现象时段这一版落在哪」「会话读出、
+    没记成你的」三节;「切法记录现在怎样」里每份切法记录一行,「这一版」的归类和用现在的 app 重算的(revision.cut_state,
+    第 6 节的每版核对)一致;每段现象时段在它那一节有一行;这一轮当考题用的切法记录(清单第一段的条、第二段答了的条
+    覆盖的),它那一行下面有「这一轮当考题」那一句(写现在对上没有;待填由「报告里没有待填」那一项拦)。buys 是现在的
+    app 重跑的结果(有行首或切法记录的股票带各 node 的事件)。"""
+    probs = []
+    sections = _sections(text)
+    for title in (revision.CUTS_TITLE, revision.STRETCH_TITLE, revision.SESSION_TITLE):
+        if _section(sections, title) is None:
+            probs.append(f"报告草稿里没有「{title}」这一节(标注里有一行一行写的记录或切法记录;用 revision_report 重出,"
+                         "或照它的样子补上)")
+    body = _section(sections, revision.CUTS_TITLE) or []
+    exam = plan_marks.exam_cuts(marks) if marks is not None else {}
+    cuts = match.pattern_cuts(state, pattern)
+    for sym in sorted(cuts):
+        for c in cuts[sym]:
+            what = _cut_text(c, sym)
+            block = _report_block(body, f" {c['id']}（")
+            if block is None:
+                probs.append(f"「{revision.CUTS_TITLE}」里没有{what}那一行(每份切法记录一行)")
+                continue
+            got = _CUT_STATE.search(block[0])
+            want = revision.cut_state(c, buys.get(sym))
+            have = (got.group(1) or got.group(2)) if got else None
+            if have != want:
+                probs.append(f"「{revision.CUTS_TITLE}」里{what}写的这一版是 {have or '(没写)'},用现在的 app 重算是 {want}"
+                             "(每版核对的归类要照算出来的写;app 改过就重出报告)")
+            if c["id"] in exam and not any(revision.EXAM_MARK in x for x in block[1:]):
+                probs.append(f"{what}这一轮当考题用(清单第 {exam[c['id']]} 条),「{revision.CUTS_TITLE}」里它那一行下面"
+                             f"没写现在对上没有(补一句「{revision.EXAM_MARK}(清单第 {exam[c['id']]} 条):…」)")
+    stretch_body = "\n".join(_section(sections, revision.STRETCH_TITLE) or [])
+    _, fbs = revision._pattern_objects(state, pattern)
+    for fid, fb in sorted(fbs.items()):
+        if fb["source"] != "picked":
+            continue
+        for k, line in enumerate(fb.get("lines") or (), 1):
+            if line.get("stretch") and f"{fid} 第 {k} 行的现象时段" not in stretch_body:
+                probs.append(f"「{revision.STRETCH_TITLE}」里没有 {fid} 第 {k} 行的现象时段那一行(每段一行)")
+    return probs
+
+
 def _save_report(draft: Path, target: Path) -> bool:
     """草稿原样存成报告:先写同目录临时文件,再硬链接成目标,最后删草稿;返回 True。目标已存在(检查期间别处存下了)
     就不覆盖、不删草稿,返回 False。"""
@@ -1205,18 +1264,23 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
     plan_out, marks = _check_plan(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file)
     out.problems += plan_out.problems
 
-    # 每处反馈的标签和状态
+    # 每处反馈的标签和状态;有一行一行写的记录或切法记录时,另核改版报告的几节(K4、K5)
     state = _state_at(cfg, rnd["snapshot"]["seen"])
     samples, picked = _picked(state, pattern)
-    if picked and m is not None:
+    cuts = match.pattern_cuts(state, pattern)
+    shapes = revision.has_new_shapes(state, pattern)
+    run = {fb["symbol"] for fb in picked.values()} | (set(cuts) if shapes else set())
+    buys: dict = {}
+    if run and m is not None:
         if m["reference"] is None:
             out.problems.append("mapping.yaml 没写基准 node(reference)或它指向不存在的 node:反馈的状态判不了")
         else:
             try:
-                buys, missing = revision._run_all(mod, cfg, {fb["symbol"] for fb in picked.values()}, m["reference"])
+                buys, missing = revision._run_all(mod, cfg, run, m["reference"],
+                                                  heads.head_symbols(state, pattern) if shapes else frozenset())
             except Exception as e:      # app 自己的错:命令行原样印出
                 raise AppCrashed(f"用现在的 app 重跑有反馈的股票时出错:{type(e).__name__}: {e}") from e
-            pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
+            pos = revision._pos_samples(samples)
             lost_lines = _lost_lines(text)
             for fid, fb in sorted(picked.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[0])):
                 b = buys.get(fb["symbol"])
@@ -1239,6 +1303,9 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
                                             "它那一行还没交代是改好了还是认法变了")
             if missing:
                 out.info.append(f"读不到行情的股票:{'、'.join(sorted(missing))}")
+
+    if shapes and m is not None and m["reference"] is not None:
+        out.problems += _heads_report_problems(text, state, pattern, buys, marks)
 
     # 报告本身
     todo = [n for n, l in enumerate(text.split("\n"), 1) if TODO in l]

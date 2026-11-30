@@ -195,6 +195,19 @@ class PlanMarks:
         return any(a.item == number for a in (*self.answers, *self.days, *self.redefined))
 
 
+def exam_cuts(marks: "PlanMarks") -> dict:
+    """这一轮当考题用的切法记录:第一段的条、第二段答了(没写 @defer)的条覆盖的 cut: / deny: / add:。{切法记录编号: 清单
+    序号}(几条都覆盖时取序号最小的)。改版报告据此在那份记录下面留一句「这一轮当考题」,走完时核它写了(K5)。"""
+    out = {}
+    for n, it in sorted(marks.items.items()):
+        if it.section == 1 or (it.section == 2 and n not in marks.deferred):
+            for t in it.tokens:
+                kind, _, cid = t.partition(":")
+                if kind in CUT_PREFIXES:
+                    out.setdefault(cid, n)
+    return out
+
+
 def token_problem(token: str) -> Optional[str]:
     """一个编号的写法对不对(见模块说明「编号的写法」);对返回 None,否则一句说明。"""
     if _ID.match(token):

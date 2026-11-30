@@ -26,6 +26,7 @@ from __future__ import annotations
 import datetime as dt
 import importlib.util
 import json
+import re
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -1183,6 +1184,111 @@ def test_finish_redefined_needs_consent_in_the_ledger(fin):
     plan_marks.plan_path(fin.R).write_text(FIN_PLAN, encoding="utf-8")       # 清单里没有那道题了也认:记录在账本
     rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL, encoding="utf-8")
     assert _finish(fin).ok
+
+
+# ───────────────────────── K4、K5:改版报告里行首与切法记录的几节(票 21) ─────────────────────────
+
+HEADS_PLAN = _plan(sec1="1. 阶跃耗时\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 stretch:f-pc-1/1 cut:c-pc-2 -->",
+                   sec3="2. 否认\n<!-- @covers 2: deny:c-pc-3 -->")
+HEADS_TAIL = "\n## 这一版按清单做了什么\n\n1. 改了。\n2. 没改。\n\n## 这一版的 invalidation\n\n- 没有。\n\n" \
+             "## 下一轮要问你的\n\n没有。\n"
+
+
+def _filled(text: str) -> str:
+    """会话把报告里的待填都填上(测试里用一句固定的话代替)。"""
+    return re.sub(r"（待填：[^）]*(?:（[^）]*）[^）]*)*）", "（已写）", text)
+
+
+def _heads_buys(step):
+    """AAA 一个 hit(基准 event D[10]),买 D[20],绑 step 那一段;BBB 没有 hit,另有一段 step D[50]～D[55]。"""
+    return {"AAA": _with_nodes(_buys({D[10]: [D[20]]}), [{"step": [list(step)], "bo": [[D[10], D[10]]]}]),
+            "BBB": _with_nodes(_buys({}), [], {"step": [[D[50], D[55]]]})}
+
+
+@pytest.fixture
+def fin_heads(env):
+    """一轮,标注里有一行一行写的反馈和切法记录:f-pc-1(AAA D[20])第 1 行挂 step、现象时段 D[12]～D[22];切法记录
+    c-pc-2 把 AAA 的 step 拨成 D[11]～D[19](清单第一段,这一轮当考题),c-pc-3 是 BBB 上不挂反馈的否认(第三段)。
+    改 app 前后 step 都切成 D[10]～D[17];草稿是 revision_report 出的整份报告、待填都填上,再补三节。"""
+    step = ("step", [(D[10], D[17])], {"ref": [D[10], D[10]], "seen_from": "hit"})
+    _save(env, _pat(), _lines_fb("f-pc-1", "AAA", D[20], D[20], [_line("阶跃上涨耗时较久", nodes=[step],
+                                                                        stretch={"start": D[12], "end": D[22]})],
+                                 target="point", reference=_ref(D[10])),
+          _cut("c-pc-2", "AAA", [(D[10], D[17])], start=D[11], end=D[19], ref=[D[10], D[10]]),
+          _cut("c-pc-3", "BBB", [(D[50], D[53])], deny=True))
+    env.write_mapping()
+    env.app.buys = _heads_buys((D[10], D[17]))
+    R = _round(env, "2026-11-30-1.json")
+    snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+    env.write_mapping(session={"snapshot": snap, "tags": {"f-pc-1": "unhandled"}})
+    _write_plan(R, HEADS_PLAN)
+    report = revision.revision_report("p", R, cfg=env.cfg, registry=env.registry)
+    rc.draft_path(R).write_text(_filled(report) + HEADS_TAIL, encoding="utf-8")
+    return SimpleNamespace(R=R, env=env, report=report)
+
+
+def test_report_heads_sections_generated(fin_heads):
+    """改版报告多出的几节(原子反馈 spec 第 12 节「改版报告多出的」):切法记录每份一行(你的 / 上一版 / 这一版 / 状态,
+    末尾总数;被并进更大同名事件的否认单列),这一轮当考题的留一句待填,第一次给切法留一句代价的待填;现象时段每段一行、
+    逐个买点日的落点;会话读出的一节(原子按哪段读、其余几类待填)。"""
+    r = fin_heads.report
+    cuts = _section(r, "切法记录现在怎样")
+    assert f"- AAA `step` c-pc-2（来自 f-pc-1 第 1 行 的行首）：这一版 `off`（偏了）；上一版 `off`（偏了）" in cuts
+    assert "- BBB `step` c-pc-3（不挂反馈、不挂样本）：这一版 `merged`（被并进更大的同名事件）" in cuts
+    assert "  - 这一轮当考题（清单第 1 条）：（待填：现在算不算对上" in cuts and cuts.count("这一轮当考题") == 1
+    assert "你给了 2 处，这一版对上 0 处，上一版 0 处；被并进更大同名事件的否认 1 处单列" in cuts
+    assert "这是你第一次给切法" in cuts
+    st = _section(r, "你标的现象时段这一版落在哪")
+    assert f"- f-pc-1 第 1 行的现象时段 {D[12]}～{D[22]}" in st and f"    - 买点日 {D[20]}：截到当天 {D[12]}～{D[20]}" in st
+    assert "（这一版，会话读出）" in st
+    ses = _section(r, "会话读出、没记成你的")
+    assert "- 没有挂了行首的原子。" in ses and "其余几类：" in ses and "待填" in ses
+
+
+def test_finish_heads_report_passes(fin_heads):
+    out = _finish(fin_heads)
+    assert out.ok, out.problems
+
+
+def test_finish_heads_report_needs_the_three_sections(fin_heads):
+    """K4:有一行一行写的记录或切法记录时,三节缺一节就不过。"""
+    d = rc.draft_path(fin_heads.R)
+    text = d.read_text(encoding="utf-8")
+    d.write_text(text.replace("## 会话读出、没记成你的", "## 别的"), encoding="utf-8")
+    _fails(fin_heads, "没有「会话读出、没记成你的」这一节")
+
+
+def test_finish_heads_report_cut_state_must_match_the_app(fin_heads):
+    """K4:「切法记录现在怎样」里写的这一版归类,要和用现在的 app 重算的一致:报告之后 app 又改了(step 改切成
+    D[11]～D[19],跟上了),照旧的报告不过;重出报告就过。每份记录都要有一行。"""
+    fin_heads.env.app.buys = _heads_buys((D[11], D[19]))
+    _fails(fin_heads, "切法记录 c-pc-2(AAA `step` 你的段", "写的这一版是 off,用现在的 app 重算是 follows")
+    report = revision.revision_report("p", fin_heads.R, cfg=fin_heads.env.cfg, registry=fin_heads.env.registry)
+    rc.draft_path(fin_heads.R).write_text(_filled(report) + HEADS_TAIL, encoding="utf-8")
+    assert _finish(fin_heads, save=False).ok
+
+
+def test_finish_heads_report_every_cut_and_stretch_listed(fin_heads):
+    """K4:少了一份切法记录那一行、少了一段现象时段那一行,都不过。"""
+    d = rc.draft_path(fin_heads.R)
+    lines = [l for l in d.read_text(encoding="utf-8").split("\n")
+             if "c-pc-3（" not in l and "第 1 行的现象时段" not in l]
+    d.write_text("\n".join(lines), encoding="utf-8")
+    _fails(fin_heads, "里没有切法记录 c-pc-3(BBB `step` 否认", "里没有 f-pc-1 第 1 行的现象时段那一行")
+
+
+def test_finish_exam_cut_needs_its_sentence(fin_heads):
+    """K5:这一轮当考题用的切法记录(清单第一段覆盖的 c-pc-2),它那一行下面要有「这一轮当考题」那一句;只在第三段的
+    (c-pc-3,攒着)不要求。"""
+    d = rc.draft_path(fin_heads.R)
+    d.write_text("\n".join(l for l in d.read_text(encoding="utf-8").split("\n") if "这一轮当考题" not in l),
+                 encoding="utf-8")
+    _fails(fin_heads, "c-pc-2", "这一轮当考题用(清单第 1 条)")
+
+
+def test_finish_old_shapes_need_no_heads_sections(fin):
+    """只有旧写法的标注(没有 lines、没有切法记录):报告里没有这几节也照过(现有轮次走完不受影响)。"""
+    assert _finish(fin, save=False).ok
 
 
 # ───────────────────────── 开头判断 ─────────────────────────
