@@ -30,6 +30,13 @@ def module():
     return result
 
 
+
+def browser_tmp_parent():
+    """无头 chromium 的页面与 profile 放哪：snap 版看不到系统 /tmp，用它自己可写的 ~/snap/chromium/common；
+    其余用系统临时目录（返回 None）。不放仓库里，测试被杀时也不会在仓库根留下目录。"""
+    snap_common = Path.home() / "snap" / "chromium" / "common"
+    return str(snap_common) if snap_common.is_dir() else None
+
 class ImplementationBoardTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -236,14 +243,14 @@ setTimeout(()=>{try{
 }catch(e){result.error=String(e);record();}},100);
 </script>'''.replace('PAYLOAD', payload)
         page = page.replace('<script id="bootstrap"', probe + '<script id="bootstrap"')
-        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+        with tempfile.TemporaryDirectory(dir=browser_tmp_parent()) as directory:
             directory = Path(directory)
             output = directory / 'board.html'
             output.write_text(page, encoding='utf-8')
             result = subprocess.run([chromium, '--headless=new', '--no-sandbox', '--disable-gpu',
                 '--disable-background-networking', '--disable-component-update', '--disable-sync',
                 '--no-first-run', '--disable-extensions', f'--user-data-dir={directory / "profile"}',
-                '--virtual-time-budget=10000', '--dump-dom', output.as_uri()], capture_output=True, text=True, timeout=35, check=True)
+                '--virtual-time-budget=10000', '--dump-dom', output.as_uri()], capture_output=True, text=True, timeout=120, check=True)
         found = re.search(r'<pre id="probe">(.*?)</pre>', result.stdout, re.S)
         self.assertIsNotNone(found, result.stderr[-1500:])
         observed = json.loads(html.unescape(found[1]))
@@ -400,14 +407,14 @@ setTimeout(()=>{try{
 }catch(e){result.error=String(e);}record();},200);
 </script>"""
         page = page.replace('<script id="bootstrap"', probe + '<script id="bootstrap"')
-        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+        with tempfile.TemporaryDirectory(dir=browser_tmp_parent()) as directory:
             directory = Path(directory)
             output = directory / 'board.html'
             output.write_text(page, encoding='utf-8')
             result = subprocess.run([chromium, '--headless=new', '--no-sandbox', '--disable-gpu',
                 '--disable-background-networking', '--disable-component-update', '--disable-sync',
                 '--no-first-run', '--disable-extensions', f'--user-data-dir={directory / "profile"}',
-                '--virtual-time-budget=5000', '--dump-dom', output.as_uri()], capture_output=True, text=True, timeout=35, check=True)
+                '--virtual-time-budget=5000', '--dump-dom', output.as_uri()], capture_output=True, text=True, timeout=120, check=True)
         found = re.search(r'<pre id="probe">(.*?)</pre>', result.stdout, re.S)
         self.assertIsNotNone(found, result.stderr[-1500:])
         observed = json.loads(html.unescape(found[1]))

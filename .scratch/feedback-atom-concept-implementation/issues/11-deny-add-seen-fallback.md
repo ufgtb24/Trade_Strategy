@@ -1,7 +1,8 @@
 # 否认、补认、买点 node 与见到的段的退路
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-26 parallel-tickets ticket-11 @ worktree impl/11-deny-add-seen-fallback
 Blocked by: 10
 
 ## Purpose
@@ -55,3 +56,5 @@ Blocked by: 10
 ## Comments
 
 - 人审行写自拆分时的建议，用户 2026-11-22 批准拆分时一并认可。
+- 暂停 2026-11-26（parallel-tickets，暂停实施）：强制停止，worktree 可能有未提交的改动；恢复：按「接手与恢复」核对后继续。停时的现场：worktree `impl/11-deny-add-seen-fallback` 没有本票提交、没有未提交改动，执行者正在端口 5191 上跑改代码前的 e2e 基线（playwright 与 vite 进程停时还在，会随这次测试跑完自己结束）；恢复时先确认这些进程已结束，再重跑基线。
+- 恢复 2026-11-30（parallel-tickets）：ticket-11 继续

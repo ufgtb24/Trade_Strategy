@@ -352,19 +352,25 @@ the user reads the same file.
    before implementation, then implement in the ticket's worktree (see Execution
    in linked worktrees).
 2. Execute acceptance checks, retaining inputs, versions and reproducible evidence.
-   Perform the applicable tests and commit requirements, then an independent code
-   review: run the code-review skill on the ticket branch against its base, so two
-   separate sub-agents check the diff against the documented coding standards (with
-   the skill's smell baseline) and against the ticket and its spec clauses, without
-   seeing how the work was done. Fix standards violations and spec findings and
-   rerun the tests; a smell may be declined with a reason in the completion record.
+   Perform the applicable tests and commit requirements. Until the merge step, run
+   the tests covering the changed code and its known callers, not the full suite
+   (where the project has a test manifest, the test-suite skill's selector picks
+   them; add the ones it cannot see); the full suite runs once, just before merging
+   back (Execution in linked worktrees, step 5). Then an independent code review:
+   run the code-review skill on the ticket branch against its base, so two separate
+   sub-agents check the diff against the documented coding standards (with the
+   skill's smell baseline) and
+   against the ticket and its spec clauses, without seeing how the work was done.
+   Fix standards violations and spec findings and rerun the affected tests; a smell
+   may be declined with a reason in the completion record.
    Do not review again after the fixes. Keep the review reports under
    `evidence/<NN>/`. A human review gate at the end of the ticket comes after these
    fixes and any regeneration they require (review-planning.md, Where and when the
    review sits). All of these remain in-progress; there is no separate
    awaiting-acceptance stage.
 3. Write the completion explanation with observed behavior, commands/results,
-   artifact or commit references, limitations and validation-item outcomes; for a
+   artifact or commit references, limitations, validation-item outcomes, and any
+   tests left unrun or newly registered as known failures; for a
    human review gate, the reviewed version (commit or artifact hash) and whether the
    result changed materially afterwards. Do not present unexecuted checks as passed.
 4. Set `Progress: done` only after this ticket's requirements are satisfied. Do not
@@ -478,19 +484,36 @@ with its reason, or the user directs it for that ticket.
 3. **Settle artifacts before leaving** (see Completion artifacts). Removing a
    worktree silently deletes its ignored files, so commit whatever is kept or
    cited, even if ignored.
-4. **Merge the base branch in**, resolve conflicts and rerun the suite.
-5. **Review**: run the independent code review and apply its fixes (Claim,
+4. **Review**: run the independent code review and apply its fixes (Claim,
    complete, fail and hand off, step 2). If the ticket ends with a human review
    gate, stop for it now, on the fixed version.
+5. **Merge the base branch in and run the full suite once**, after review fixes,
+   any human review gate and any open question are settled. Resolve conflicts
+   first. If the suite forces a change, fix it and rerun: the full suite when the
+   fix touches anything besides test files, otherwise only the changed test files
+   and the test files that import them. A material change to a reviewed result
+   voids that review (review-planning.md, Which version). Run it as the project's
+   test manifest says (test-suite skill), or as its instruction file says where it
+   has none. A failure that also fails on the commit before the ticket's changes
+   is registered as a known failure and does not block the merge. Tests skipped
+   because another job holds the GPU are listed as unrun in the completion
+   explanation and rerun when the batch ends.
 6. **Leave the worktree, keeping it.** In the checkout holding the base branch (the
    tracker checkout for the tracker branch) merge back with `--no-ff`, never squash
    or rebase: evidence pins commit ids and the completion record cites the merge
-   commit. If the merged tree differs from the tested one
-   (`git diff --quiet <tested> HEAD` fails), rerun the suite.
+   commit. If the merged code differs from the tested code, rerun the full suite.
+   Changes confined to the tracker store, or to paths the project declares unread
+   by the suite (in its instruction file or its copy of these rules), do not
+   count: compare with `git diff --quiet <tested> HEAD -- . ':!.scratch'` plus one
+   `':(exclude,glob)<path>'` per declared path, so `*` stays within one directory.
 7. **Record completion**, and only then set `Progress: done`, so successors are
    not released before their prerequisite code is reachable.
 8. **Remove the worktree** from the tracker checkout: links as links, any ignore
    entry added for it, then `git branch -d`.
+
+When the last ticket of a batch is done, the dispatcher, or without one the
+executor of that ticket, reports the project's known failures and the batch's
+unrun tests to the user, and reruns the unrun tests once the GPU is free.
 
 Worktrees isolate code only: interfaces, data reached through links and compute stay
 shared, so check them before simultaneous work. Sessions sharing one checkout stage
@@ -512,3 +535,13 @@ belong in its design, without a separate definition of done or dependency semant
 Distribute these rules through `customize-issue-tracker`, preserving documented
 project differences. Rule installation does not modify official plugin caches,
 unrelated projects, models or existing ticket artifacts.
+
+## Project extension: paths the test suite does not read
+
+This section is local to this project; keep it when syncing the shared template.
+For the tested-versus-merged comparison (Execution in linked worktrees, step 6),
+changes confined to `docs/` and to Markdown files at the repository root do not
+count. No test reads them (checked 2026-11-26; `tests/path2/test_self_contained.py`
+reads Markdown under `path2/`, which therefore counts). A change that makes a test
+read one removes it here. The full comparison:
+`git diff --quiet <tested> HEAD -- . ':!.scratch' ':!docs' ':(exclude,glob)*.md'`
