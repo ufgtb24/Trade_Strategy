@@ -75,6 +75,10 @@ Recommended: 按形状认
 - `.claude/skills/annotation-round/references/line-heads.md` 第 7 节、`references/market-behavior.md` 第 1 条取段次序（票 20 合回，a9c0fa7）。
 - `.scratch/feedback-atom-concept/spec.md`：第 3 节「同一次形状同一 node 只存一份」「存什么」、第 5 节「行首挂的 node」、「agent 默认」D18；[Q01](Q01-head-block-cut-match.md)。
 
+## 用户的答复
+
+- 2026-11-30：选 A「按形状认」。用户原话：「选A」（调度会话里先听了补认的白话解释，再答）。
+
 ## Comments
 
 - 2026-11-30 question-Q02：Blocks 补上 11（在做，状态不变）。选 B 时它要撤掉已做的按形状认，选 A 时要多做两样，合回前都得知道答案。
