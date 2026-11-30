@@ -1,7 +1,8 @@
 # ED-1：用你的输入法在试验页上试打
 
 Status: ready-for-human
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-30 ufgtb24 @ worktree impl/06-ed1-ime-trial
 Blocked by: none
 
 ## Purpose
