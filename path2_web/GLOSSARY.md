@@ -86,9 +86,9 @@ _Avoid_: review —— 已是复核的名字；pos 反馈 —— 反馈没有 `p
 _Avoid_: 形状起止 —— 「形状」没有定义，会读成整个 hit 从头到买点的起止，实际只存基准 node 那一段（new_step 里是阶跃）。
 
 **issue / 问题**：
-= the note and nodes that one or more feedback share.
-用户对 app 挑出的一个毛病：一句 note，加上点出的 node（可以没有）。可以标在好几处（不同股票、不同日期范围），各处是各自的 feedback，共享同一份内容。改内容时，各处一起改（把同一个 issue 说得更准），或只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按 issue 分组，组头写标了几处、其中几处 app 还在买；会话每轮按 issue 给处理建议。只标了一处的也是一个 issue。
-_Avoid_: 理由 —— 理由只是 issue 里的 note，issue 还包括点出的 node；原因 —— 已是会话原因标签的说法（那一处为什么还红着）。
+= one line of feedback text, with the atoms in it, that one or more feedback share.
+用户对 app 挑出的一个毛病写成的一行原话（连同里面的原子），可以挑到好几处（不同股票、不同日期范围）；各处是各自的 feedback，共享这一行的字，行首各处各管各的。改字时，或各处一起改（把同一个 issue 说得更准），或只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按原子分组；一行里没有原子时，按这一行成组。一处的原话里有几个原子，就同时算进几组。组头写这一组标了几处、其中几处 app 还在买；颜色按处算、不按原子分，所以一处还红着，它所在的每一组都把它算进「还在买」。会话每轮按组给处理建议。旧反馈的 issue 是整段 note 加点出的 node，照旧算一组。
+_Avoid_: 理由 —— 会被读成整条反馈的 note；原因 —— 已是会话原因标签的说法（那一处为什么还红着）。
 
 **upheld、cleared、unjudged / 还算、不算、还没评**：
 = a buy day of a feedback that the user said still counts against it (upheld), no longer counts (cleared), or that is bought on the same shape and the user has not judged yet (unjudged).
