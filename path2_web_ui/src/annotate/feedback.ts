@@ -43,6 +43,7 @@ import type { EventDict, FeedbackStatusItem, FeedbackVerdict, HitDict, Topology 
 import { buyDaysOf } from '../render/fold'
 import { feedbackDaysLines } from '../render/feedbackStrip'
 import { TRAIN_END } from './directLinks'
+import { idSeq } from './hints'
 import {
   copyAnnLine, copyReference, cutSpan, lineText, linesNodes, linesNote, type AnnChart, type AnnCut, type AnnFeedback,
   type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget,
@@ -381,12 +382,6 @@ export function issueGroups(rows: readonly FeedbackRow[]): IssueGroup[] {
                           note: f.note ?? '', nodes: [...(f.nodes ?? [])], rows: [r] })
   }
   return [...byKey.values()]
-}
-
-/** 编号末尾的序号(`f-<机器名>-<n>` 的 n);认不出为 0。 */
-function idSeq(id: string): number {
-  const m = /-(\d+)$/.exec(id)
-  return m ? Number(m[1]) : 0
 }
 
 /**

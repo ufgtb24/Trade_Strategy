@@ -4,14 +4,15 @@
  *
  * 一行 = 行首(挂的 node,AnnLineNode)+ 原话。草稿里的原话是每行一段纯文字(text,不含换行:换行就是另起一行)
  * 加它里面的原子区间(atoms,见 annotate/atomText.ts;没有原子时不带这个键)。存的时候换成字串与原子交替的 body。
- * 打开一条已存的新形状反馈时,每行记着它原来的样子(base):原话(字连同原子)没改过的行
- * 照原样存回(原子、现象时段、共享标识 issue、挑来的 from 都不丢);原话改过的行(改了字,或标了、删了原子)
- * 存成这一行现在的字与原子、不再带共享标识(等于只改这一处),
- * 现象时段与 from 照带。行首挂的 node 每块原样带着(见到的段、版本等只在加进来时取,不按当前版重取)。
+ * 打开一条已存的新形状反馈时,每行记着它原来的样子(base):现象时段、挑来的 from 照带;共享标识 issue 带不带由
+ * 保存时的安排给(annotate/sharedLines.ts:别处还共享着、原话又改了要先问 all / only this);不给安排时(只为
+ * 查保存条件)原话没改过的才带。行首挂的 node 每块原样带着(见到的段、版本等只在加进来时取,不按当前版重取)。
+ * 这一次从提示里整行挑来的行记着挑来时的那一条(pick:共享标识、挑来的那一处、原话;annotate/hints.ts 的
+ * LinePick),它不放进 base:base 里的现象时段是这一处自己的,挑来的那一处的不跟过来。
  *
  * 四条不变量照守:各行原话按顺序连起来(行与行之间一个换行)就是 note,一字不动;去掉行首和原子的标记后剩下的字
  * 仍是用户写的那段话(原子的字就在 text 里);整条至少一行有字才存得了(saveable)。只有末尾既没字、也没行首的
- * 空行不存(多按了一下 Shift+Enter)。存成哪种形状:有一行挂了行首或标了原子就存成新形状(needsLines)。
+ * 空行不存(多按了一下 Shift+Enter)。存成哪种形状:有一行挂了行首、标了原子或是整行挑来的就存成新形状(needsLines)。
  *
  * - 起一行(toggleNode):点一个 node 按钮,当前行行首已有它就拿掉;没有时,当前行还没写字(去首尾空白后为空)
  *   就加到这一行的行首,已写了字就在它下面另起一行、行首是它。返回新的各行与当前行。onLine 为真时(点的是
@@ -27,14 +28,16 @@
  */
 import { copyAnnLine, type AnnLine, type AnnLineNode } from './model'
 import { bodyOf, copyAtoms, fromBody, sameBody, shiftAtoms, splitByNewlines, type AtomSpan } from './atomText'
+import type { LinePick } from './hints'
 
 /** 草稿里的一行:原话的字、行首挂的 node;atoms 是字里的原子区间(没有原子时不带);base 是打开已存的
- *  新形状反馈时这一行原来的样子(新加的行没有)。 */
+ *  新形状反馈时这一行原来的样子(新加的行没有);pick 是这一次从提示里整行挑来的那一条(没挑过不带)。 */
 export interface DraftLine {
   text: string
   nodes: AnnLineNode[]
   atoms?: AtomSpan[]
   base?: AnnLine
+  pick?: LinePick
 }
 
 /** 一行换上新的字与原子(没有原子就去掉 atoms 键),其余照旧。 */
@@ -79,9 +82,10 @@ export function hasAtoms(lines: readonly DraftLine[]): boolean {
   return lines.some(l => !!l.atoms?.length)
 }
 
-/** 要不要存成新形状(lines):有一行挂了行首或标了原子(D11:只改字、不挂行首、不标原子的旧反馈存回仍是旧形状)。 */
+/** 要不要存成新形状(lines):有一行挂了行首、标了原子或是整行挑来的(共享标识和 from 只存得在行上;D11:只改字、
+ *  不挂行首、不标原子的旧反馈存回仍是旧形状)。 */
 export function needsLines(lines: readonly DraftLine[]): boolean {
-  return hasHeads(lines) || hasAtoms(lines)
+  return hasHeads(lines) || hasAtoms(lines) || lines.some(l => !!l.pick)
 }
 
 /** 整条至少一行有字(去首尾空白后非空)才存得了。 */
@@ -157,21 +161,30 @@ export function setText(lines: readonly DraftLine[], i: number, text: string,
   return out
 }
 
-/** 一行存进记录的样子(规则见模块说明)。 */
-function storedLine(l: DraftLine): AnnLine {
+/** 一行要带的共享标识与挑来的那一处(保存时的安排,annotate/sharedLines.ts 的 planLineShares)。 */
+export interface LineShare { issue?: string; from?: string }
+
+/** 一行存进记录的样子(规则见模块说明);share 不给时 issue 只在原话没改过时照原来的带、from 照挑来的或原来的带。 */
+function storedLine(l: DraftLine, share?: LineShare): AnnLine {
   const body = bodyOf(l.text, l.atoms)
-  const same = !!l.base && sameBody(l.base.body, body)
   const out: AnnLine = { body }
   if (l.nodes.length) out.nodes = l.nodes
   if (l.base?.stretch) out.stretch = l.base.stretch
-  if (same && l.base?.issue) out.issue = l.base.issue
-  if (l.base?.from) out.from = l.base.from
+  const issue = share ? share.issue : !l.pick && l.base && sameBody(l.base.body, body) ? l.base.issue : undefined
+  if (issue) out.issue = issue
+  const from = share ? share.from : l.pick?.from ?? l.base?.from
+  if (from) out.from = from
   return copyAnnLine(out)
 }
 
-/** 各行 → 存进记录的 lines:末尾既没字、也没行首的空行不存;其余每行照 storedLine。 */
-export function toStoredLines(lines: readonly DraftLine[]): AnnLine[] {
+/** 要存的各行:末尾既没字、也没行首的空行不存(多按了一下 Shift+Enter)。 */
+export function linesToStore(lines: readonly DraftLine[]): DraftLine[] {
   let n = lines.length
   while (n > 1 && !lines[n - 1].text && !headed(lines[n - 1])) n--
-  return lines.slice(0, n).map(storedLine)
+  return lines.slice(0, n)
+}
+
+/** 各行 → 存进记录的 lines:要存的各行(linesToStore)照 storedLine;shares 是保存时的安排,和要存的各行一一对应。 */
+export function toStoredLines(lines: readonly DraftLine[], shares?: readonly LineShare[]): AnnLine[] {
+  return linesToStore(lines).map((l, k) => storedLine(l, shares?.[k]))
 }
