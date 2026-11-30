@@ -3,8 +3,8 @@
  * 和反馈面板同一个原话编辑器与行首(components/LinesEditor.vue),行、行首块、切法草稿、补认的等待是共用的那一份
  * (stores/lineDraft.ts),这里给样本的几样。负样本的 note 是同一格,一样用它。
  *
- * 草稿(draft):选中哪个样本就对着哪个样本(换了选中、删了样本、取消选中时换掉或清掉,没存的丢掉——同反馈面板
- * 关掉不存);note 按它现在存下的打开:带 lines 的原样(行首各块原样带着,不按当前版重取),旧写法的一段 note 按换行
+ * 草稿(draft):选中哪个样本就对着哪个样本(换了选中、删了样本、取消选中、样本换了 pattern 时换掉或清掉,没存的
+ * 丢掉——同反馈面板关掉不存);note 按它现在存下的打开:带 lines 的原样(行首各块原样带着,不按当前版重取),旧写法的一段 note 按换行
  * 拆成没有行首的行。opens 每打开一次加一(编辑器据此清空撤销栈)。
  *
  * 和反馈的差别(spec 第 8 节):
@@ -101,6 +101,10 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   }
   // 换了选中的样本(含取消选中、删掉):换一份草稿,没存的丢掉
   watch(() => ann.selectedSampleId, id => open(id), { immediate: true })
+  // 样本换了 pattern(样本页的 pattern 一格):行首块、拨出的切法都是原来那个 pattern 的 app 的,按存下的重开,没存的丢掉
+  watch(() => (draft.value ? sampleOf(draft.value)?.pattern : undefined), (now, was) => {
+    if (draft.value && now !== undefined && was !== undefined && now !== was) open(draft.value.sampleId)
+  })
 
   /** 要存的 note(annotate/draftLines.ts 的 optionalNoteContent)。 */
   const content = computed(() => (draft.value ? optionalNoteContent(draft.value.lines, !!draft.value.storedNew) : {}))

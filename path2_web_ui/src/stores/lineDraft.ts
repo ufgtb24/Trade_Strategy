@@ -67,7 +67,8 @@ export interface LineDraftHost<D extends LineDraftCore> {
   storedRefs: (d: D) => [string, string][] | null
   /** 见到的段的退路第 ② 档:写这条记录那一版存下的段;没有为 null */
   old: (d: D) => OldSegments | null
-  /** 这只股票还没有现算结果时,切法记录按哪个 app 认(改的这条记录存下的 app);没有为 null */
+  /** 这只股票还没有现算结果、或这一处挂不了(现算的不是这条记录的 app)时,切法记录按哪个 app 认:反馈取改的这条
+   *  记录存下的 app,样本取它的 pattern 的 app;没有为 null */
   recordApp: (d: D) => string | null
   /** 新的一份切法记录写哪个 pattern;没有为 null(这时不写切法记录) */
   pattern: (d: D) => string | null
@@ -228,11 +229,12 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
 
   // ── 行首的日期:拨两头(切法记录的草稿,规则见 annotate/headCuts.ts) ──
 
-  /** 切法记录按哪个 app 认:这只股票这一次现算的 app;还没有结果时取宿主给的(改的这条记录的 app)。 */
+  /** 切法记录按哪个 app 认:这只股票这一次现算的 app;还没有结果、或宿主说这一处挂不了(现算的是别的 pattern 的 app,
+   *  如 compare 下选中了别的 pattern 的样本)时取宿主给的。 */
   const app = computed<string | null>(() => {
     const d = draft.value, run = view.linkedRun
     if (!d) return null
-    if (run?.symbol === d.symbol) return run.app
+    if (run?.symbol === d.symbol && host.attachable(d)) return run.app
     return host.recordApp(d)
   })
   /** 这只股票、这个 app 已有的切法记录(含还没存完的)。 */

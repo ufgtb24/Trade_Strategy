@@ -31,7 +31,8 @@ vi.mock('../src/api', async (orig) => {
       return { file: `${stem}.json`, ...structuredClone(fake.read) }
     },
     getFeedbackStatus: async (): Promise<FeedbackStatusResp> => ({ app: 'app1', app_ver: 'v1', items: [], reason: null }),
-    getMappings: async () => [{ app: 'app1', pattern: 'p', problem: null, reference: 'step', features: {}, notes: {} }],
+    getMappings: async () => [{ app: 'app1', pattern: 'p', problem: null, reference: 'step', features: {}, notes: {} },
+                              { app: 'app2', pattern: 'q', problem: null, reference: 'step', features: {}, notes: {} }],
   }
 })
 
@@ -267,12 +268,36 @@ describe('行首:挂 node、拨,和反馈里是同一份切法记录', () => {
     expect(ann.state!.charts[0].annotated_cuts!.map(c => c.end)).toEqual(['2025-01-10'])
   })
 
-  it('样本不在当前 pattern 下:挂不上', async () => {
-    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08', { pattern: 'q' })])
+  it('样本不在当前 pattern 下:挂不上;存下的行首按它自己 pattern 的 app 的切法记录显示,不认当前 app 的那份', async () => {
+    const lines = [{ body: ['阶跃'], nodes: [STEP_BLOCK] }]
+    const cut = (id: string, app: string, pattern: string, end: string) => ({ id, pattern, app_id: app, app_ver: 'v1',
+      node: 'step', seen: STEP_BLOCK.seen as [string, string][], end, ref: STEP_BLOCK.ref as [string, string] })
+    const smp = sample('s-pc-1', '2025-01-08', { pattern: 'q', note: '阶跃', lines: lines as any })
+    const { ann, sn } = await setup([smp], true, { charts: [{ symbol: 'AAA', boxes: [], samples: [smp],
+      annotated_cuts: [cut('c-pc-3', 'app2', 'q', '2025-01-07'), cut('c-pc-4', 'app1', 'p', '2025-01-09')] }] })
     ann.selectSample('s-pc-1')
     await nextTick()
     expect(sn.canAttach).toBe(false)
-    expect(sn.toggleNode('step')).toBe(-1)
+    expect(sn.toggleNode('today')).toBe(-1)
+    expect(sn.heads[0][0].end).toMatchObject({ day: '2025-01-07', state: 'moved' })
+  })
+
+  it('拨了没存、样本换了 pattern:按存下的重开,拨的不写', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08', { note: '阶跃' })])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    sn.headOps.dial(0, 0, 'end', 1)
+    expect(sn.dirty).toBe(true)
+    const opens = sn.opens
+    ann.setSamplePattern('s-pc-1', 'q')
+    await nextTick()
+    expect(sn.opens).toBe(opens + 1)
+    expect(sn.draft!.lines).toEqual([{ text: '阶跃', nodes: [] }])
+    expect(sn.dirty).toBe(false)
+    await ann.flushed()
+    expect(fake.batches.flat().map((o: AnnOp) => o.kind)).toEqual(['sample'])
+    expect(stored(ann, 's-pc-1')).toMatchObject({ pattern: 'q', note: '阶跃' })
   })
 })
 

@@ -16,7 +16,7 @@ import type { HitShape } from '../src/annotate/lineHeads'
  *
  * 覆盖(串行,后一条用前一条存下的):
  * 1. 反馈里拨、正样本里接着拨,是同一份切法记录:A 的反馈里给 step 的终点拨两根存下;在 B 放正样本,样本页的 note
- *    没有现象时段按钮、node 按钮是拓扑里的全部 node;挂 step,块上显示的就是那一份(终点拨过);写字、标原子、起点
+ *    没有现象时段按钮(挂 node 之前、拨过之后都没有)、node 按钮是拓扑里的全部 node;挂 step,块上显示的就是那一份(终点拨过);写字、标原子、起点
  *    拨一根,Enter 存。存下的样本 lines、派生的 note 对;切法记录仍只有一份、编号不变、两头都在;重开 A 的反馈,块上
  *    两头都是拨过的。焦点在样本行首的日期上时 Delete 不删样本、PageDown 不换股、Enter 不开反馈面板。截图
  *    sample-note-panel.png;
@@ -246,6 +246,7 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     await page.keyboard.press('ArrowDown')
     await expect.poll(() => dayOf(start)).toBe(shift(plan.dates, s0, -1))
     await expect(smp(page).getByTestId('sample-note-unsaved')).toBeVisible()
+    await expect(smp(page).locator('[data-testid*="stretch"]')).toHaveCount(0)              // 拨过的块上也没有
     // 焦点在行首日期上:Delete 不删样本、PageDown 不换股、Enter 是存(不开反馈面板)
     await page.keyboard.press('Delete')
     await page.keyboard.press('PageDown')
