@@ -128,6 +128,18 @@
  * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6)。
  * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
  *
+ * 提示列表(装它的一方给了 hints 时;候选与排法见 annotate/hints.ts):
+ * - 何时弹:光标在一行里、这一行挂着 node、话还空着(列这些 node 下用过的原子);或刚在这一行里敲了字(先整行、再原子
+ *   和特征,拿正在打的那一段就地筛、筛中的加粗)。组字中不弹(上屏后再算),选中了字、光标挪走、焦点离开、筛不中时收起;
+ * - 挑:↑↓ 移(第一条默认移到)、Enter 或点一下挑。原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段;
+ *   整行经 ops.pickLine 交给装它的一方(这一行有原子时不列整行,ops 没给 pickLine 时也不列)。都记一步撤销;挑完收起;
+ * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期;特征:释义),点它就是挑它,不跳去别处;
+ * - Esc:装它的一方给了 holdEsc 时列表弹着就叠一层 hints,由它的 Esc 逐层退来收起;没给时自己接 Esc。Esc 收起后,
+ *   正在打的那一段打完(打了标点、空白,或换了行)之前不再弹;
+ * - 列表浮在这一行下面(不挤动面板),按下不夺焦点,光标一直留在原话里。
+ * 别的股票的日期(装它的一方给了 foreign 时):这一行是从别的股票整行挑来的,话里和挑来那一处原话写法一样的日期在
+ * 高亮层里画一道波浪下划线,行下写 `dates from` 那只股票和这几个日期(悬停写改法);用户改过的日期不再标。
+ *
  * 行首的日期能拨(装它的一方给了 heads 与 headOps 时;规则见 annotate/headCuts.ts,状态在装它的 store):
  * - 每一头的日期是一个能取得焦点的小块(点事件 node 只有一个日子,起止一起挪);先点它取得焦点,再滚轮或 ↑↓
  *   挪一格一根 K 线(往上、↑ 是往后),按住 Shift 一格 SHIFT_STEP 根;没取得焦点时滚轮不动它;←/→ 不走动;
@@ -145,7 +157,9 @@
  * `<tid>-head-tag`(≠app)、`<tid>-head-deny`(data-on)、`<tid>-head-add`(data-on、data-waiting)、
  * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`;块上 data-from 是见到的段从哪来(空白为空);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
- * 原子的字)、标原子的按钮 `<tid>-mark`。
+ * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`;提示列表 `<tid>-hints`(data-mode 为
+ * node / typed),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
+ * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'

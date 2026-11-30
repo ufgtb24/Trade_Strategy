@@ -28,7 +28,12 @@
  *   块里的见到的段、版本、对应的基准 event 起止在这一下现取(annotate/lineHeads.ts 的 headBlock,取当前这只股票
  *   这一次现算的结果;还没有结果时点不了,canAttach);setLineText / splitLine / mergeUp 改字(连同原子)、另起一行、
  *   并回上一行;replaceLines 是原话编辑器的撤销 / 重做把各行整个换掉(components/LinesEditor.vue)。
- *   存成哪种形状:挂了行首或标了原子(或改的这条原来就是新形状)存成新形状(lines);都没有的照旧存一段 note + 点出的 node。
+ *   提示列表(原话编辑器弹出,规则见 annotate/hints.ts):panelHints 是交给编辑器的候选(全部记录里的原子、特征、
+ *   写过的整行,跨股票、跨 pattern;hintPool)。pickLine 是从提示里整行挑来一行:字与原子换成那一行的、记下挑来的
+ *   那一条(草稿行的 pick),行首照这一处当前版现取那一行挂的 node(不拷那一处的段、现象时段)。panelForeign 给出
+ *   各行里别的股票的日期从哪来(挑来的那一处在别的股票上时,那只股票与那一处的原话;编辑器标出两边写法一样的日期)。
+ *   存成哪种形状:挂了行首、标了原子或整行挑来了(或改的这条原来就是新形状)存成新形状(lines);都没有的照旧存一段
+ *   note + 点出的 node。
  *   打开一条旧形状的反馈(一段 note + 点出的 node):note 按换行拆成没有行首的行,点出的 node 单独摆着(legacy,
  *   「原来点出的」),界面不替用户挂,用户把光标放进哪一行、点它(toggleNode(node, true))就挂到哪一行;
  *   只改字时存回仍是旧形状(点出的 node 照旧)。一旦给某行挂了行首或标了原子就存成新形状:
@@ -52,20 +57,25 @@
  *   补认,并等你在主图上拖一段(awaiting,Esc 逐层退的 await_drag;takeSpan 接主图上拖出的一段,点一根 = 一天;
  *   addDatesHead 重新等),再点 `add` 就点掉。否认、补认和拨过的一样随反馈同一批写;
  *   打开一条以前存下的带 answer(可能还带 dag)的记录时只预填它的 note 与 nodes,保存后那条就改写成不带这两个键的形状;
+ * - 共享的一行(新形状,规则见 annotate/sharedLines.ts):整行挑来的、打开时带着共享标识的行连着别处同一个 issue 的行
+ *   (全部股票、全部 pattern;allPicked)。保存时排一次(planLineShares):还没共享过的取新值、同一批给挑来的那一行
+ *   也带上;别处还共享着、原话改了要先问 all / only_this(panelNeedsChoice、panelShareLines、panelPlaces 一并管这
+ *   一种),all 同一批把别处那几行一起改(stores/annotation.ts 的 saveFeedback 的 lines);取新值时避开顶层与各行上
+ *   用着的全部 issue 值(usedIssues);
  * - issue(几处反馈共享同一份内容,规则见 annotate/feedback.ts;只管旧形状):草稿的 link 记着这一处连着哪个
  *   issue(组键)——打开已有的一处时是它自己的那个,新标一处时没有,pickIssue(key) 从列表里挑一条就连过去并把
  *   各行的字、原来点出的 node 填成它的(再点已连着的那条 = 不连了,内容留着);panelIssue 是 link 指的那一组。
  *   panelIssues 是面板里可挑的(当前 pattern 的全部旧形状 issue,一打开就有;草稿要存成新形状时没有);
- *   panelNeedsChoice 为真表示连着的 issue 还有别的处、内容又改了,得先问 all / only_this(只在旧形状时问);
+ *   panelNeedsChoice 为真表示连着的 issue 还有别的处、内容又改了,得先问 all / only_this(新形状问的是共享的一行,见上);
  * - save(choice):保存条件满足才存(存了就关面板),返回存没存;problems 是还缺什么(面板里标出来)。
- *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue 的各处在同一批里一起改;
+ *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue(旧形状)或那一行(新形状)的各处在同一批里一起改;
  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
  *   components/annotateGestures.ts),note、node、所属的 issue 不变,不经面板直接存;说明见函数;
  * - close():关掉不存。换股票、换模式、app 重跑时自动关;点面板外(点一下,拖动不算)由界面调 close();
  *   按键挪了选中、当前那个出了面板对着的那一块时也关(见下面对 view.moveSeq 的 watch)。平移、缩放、副图滚动、
  *   主图上按住 Shift 复制都不关(面板组件与 components/KlineChart.vue);
  * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段)
- *   由叠上它的那一处 holdEsc(layer, exit) 登记、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
+ *   由叠上它的那一处 holdEsc(layer, exit) 登记(提示列表由原话编辑器登记)、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
  *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
  *   面板关掉、关旧开新时叠着的层全部退掉;
  * - opens:每打开一次(含关旧开新)加一。面板组件据此重挂「点面板外就关」的监听、清掉上一次的保存提示、回到默认位置。
@@ -759,9 +769,10 @@ export const useFeedbackStore = defineStore('feedback', () => {
     : []))
 
   /**
-   * 存面板里的这条:条件满足、存得下才关面板;返回存没存。新形状直接存(不带顶层 issue,连着的旧 issue 就此
-   * 离开,别处不动);旧形状时连着的 issue 还有别的处、内容又改了要 choice(all 各处一起改 / only_this 只这一处),
-   * 没给就不存。行首上拨过的切法记录和反馈在同一批里写(cutWrites)。
+   * 存面板里的这条:条件满足、存得下才关面板;返回存没存。新形状不带顶层 issue(连着的旧 issue 就此离开,别处不动),
+   * 各行的共享照 planLineShares 排:共享的一行别处还有、原话又改了要 choice,all 同一批改别处那几行;旧形状时连着的
+   * issue 还有别的处、内容又改了要 choice(all 各处一起改 / only_this 只这一处)。要问而没给就不存。行首上拨过的
+   * 切法记录和反馈在同一批里写(cutWrites)。
    */
   function save(choice: IssueChoice | null = null): boolean {
     const p = panel.value
