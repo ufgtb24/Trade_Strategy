@@ -1,8 +1,9 @@
 # 正样本 note 接新编辑器，盲看记录接得上
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 10, 16
+Claimed: 2026-11-30 parallel-tickets ticket-18 @ worktree impl/18-sample-note-editor
 
 ## Purpose
 
