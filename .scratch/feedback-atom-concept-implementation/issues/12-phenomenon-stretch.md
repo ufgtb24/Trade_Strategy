@@ -1,8 +1,9 @@
 # 现象时段与 `dates` / `to stretch`
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 10
+Claimed: 2026-11-30 parallel-tickets ticket-12 @ worktree impl/12-phenomenon-stretch
 
 ## Purpose
 
