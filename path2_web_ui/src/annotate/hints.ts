@@ -10,7 +10,7 @@
  * - 整行(line):写过的一行原话(连同原子),按共享认:带同一个共享标识 issue 的各行是一条,没带的一行自成一条;
  *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列;只有一个原子的行不列(和那个原子重了)。
  *   挑来是共享还是复制:挑来的那一处是同一个 pattern 里用户自己挑的反馈才共享;正样本、盲看记录里的(D14)、别的
- *   pattern 的(issue 是对一个 app 挑出的毛病)只复制。
+ *   pattern 的(issue 是对一个 app 挑出的毛病)只复制;挑到正样本、盲看里的一律复制(装编辑器的一方给 copyOnly)。
  * 「一处」是用过它的一条记录(同一条里用了几次算一处)。每处记下股票、pattern、日期范围、编号的序号(最近用过
  * 按它比,没有时间戳可用,同 annotate/feedback.ts 的 issueChoices)和用到它的那几行挂的 node。
  *
@@ -79,11 +79,12 @@ export interface HintItem {
   line?: LinePick
 }
 
-/** 列表的上下文:当前 pattern、这一行挂的 node、正在写的这条记录的编号(它自己的行不当整行候选)。 */
-export interface HintCtx { pattern: string | null; nodes: readonly string[]; selfId: string | null }
+/** 列表的上下文:当前 pattern、这一行挂的 node、正在写的这条记录的编号(它自己的行不当整行候选);copyOnly 为真时
+ *  挑来的整行一律复制(正样本、盲看里写,D14)。 */
+export interface HintCtx { pattern: string | null; nodes: readonly string[]; selfId: string | null; copyOnly?: boolean }
 
-/** 提示列表的来源(装原话编辑器的一方给):全部候选、当前 pattern、正在写的这条记录的编号。 */
-export interface HintSource { pool: HintPool; pattern: string | null; selfId: string | null }
+/** 提示列表的来源(装原话编辑器的一方给):全部候选、当前 pattern、正在写的这条记录的编号;copyOnly 见 HintCtx。 */
+export interface HintSource { pool: HintPool; pattern: string | null; selfId: string | null; copyOnly?: boolean }
 /** 一行里别的股票的日期从哪来:挑来的那一处的股票与原话(两边写法一样的日期标出)。 */
 export interface ForeignSource { symbol: string; source: string }
 
@@ -231,13 +232,13 @@ function rank(list: { e: Entry; tier: number; match: [number, number] | null }[]
     || cmpText(a.e.text, b.e.text))
 }
 
-/** 列表里的一条;整行的共享只在挑来的那一处和当前 pattern 相同时成立(别的 pattern 的只复制)。 */
+/** 列表里的一条;整行的共享只在挑来的那一处和当前 pattern 相同、又不是只复制的地方时成立(别的 pattern 的只复制)。 */
 const toItem = (ctx: HintCtx) => ({ e, match }: { e: Entry; match: [number, number] | null }): HintItem => {
   const it: HintItem = { kind: e.kind, key: e.key, text: e.text, places: e.places.length, latest: latestOf(e.places), match }
   if (e.kind === 'feature') it.definition = e.definition ?? null
   if (e.line) {
     const src = e.places.find(p => p.id === e.line!.from)
-    it.line = { ...e.line, share: e.line.share && src?.pattern === ctx.pattern }
+    it.line = { ...e.line, share: e.line.share && !ctx.copyOnly && src?.pattern === ctx.pattern }
   }
   return it
 }

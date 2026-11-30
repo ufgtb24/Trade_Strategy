@@ -127,10 +127,10 @@ describe('敲字:先整行、再原子和特征;就地筛,按档、处数、最�
     expect(got.map(i => i.match)).toEqual([[2, 4], [0, 2], [0, 2], [0, 2], [2, 4], [2, 4], [0, 2]])
   })
 
-  it('整行挑来:同一个 pattern 里的共享;别的 pattern 的只复制', () => {
-    const got = typedHints(pool, ctx(['step']), '回落', '回落')
-    expect(got.filter(i => i.kind === 'line').map(i => [i.text, i.line!.share]))
-      .toEqual([['放量之后回落', true], ['放量了又回落', false]])
+  it('整行挑来:同一个 pattern 里的共享;别的 pattern 的只复制;挑到只复制的地方(copyOnly)一律复制', () => {
+    const shares = (c: HintCtx) => typedHints(pool, c, '回落', '回落').filter(i => i.kind === 'line').map(i => [i.text, i.line!.share])
+    expect(shares(ctx(['step']))).toEqual([['放量之后回落', true], ['放量了又回落', false]])
+    expect(shares(ctx(['step'], { copyOnly: true }))).toEqual([['放量之后回落', false], ['放量了又回落', false]])
   })
 
   it('筛不中就没有;不接整行时(whole 为 null)不列整行;正在写的这条自己的行不列', () => {

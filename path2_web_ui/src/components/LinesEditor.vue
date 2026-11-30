@@ -702,7 +702,7 @@ function refreshHint() {
   const line = i >= 0 ? props.lines[i] : null
   if (!src || !el || !line || composing || el.selectionStart !== el.selectionEnd) { closeHint(); return }
   const caret = el.selectionStart
-  const ctx = { pattern: src.pattern, nodes: line.nodes.map(b => b.node), selfId: src.selfId }
+  const ctx = { pattern: src.pattern, nodes: line.nodes.map(b => b.node), selfId: src.selfId, copyOnly: src.copyOnly }
   let items: HintItem[] = []
   let start = 0
   let mode: 'node' | 'typed' = 'node'
