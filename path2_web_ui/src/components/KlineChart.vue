@@ -1,6 +1,7 @@
 <template>
   <div class="kline-wrap-v2" ref="wrapEl">
-    <!-- data-feedback-await:反馈面板、cut 面板等你在主图上拖一段时,按在这里不算「点面板外」(FeedbackPanel.vue、CutPanel.vue) -->
+    <!-- data-feedback-await:反馈面板、cut 面板等你在主图上拖一段时,按在这里不算「点面板外」(FeedbackPanel.vue、CutPanel.vue);
+         样本的 note 等你拖一段时,拖完焦点还回 note(SamplePanel.vue) -->
     <div ref="mainEl" class="main-chart" style="flex: 1" data-feedback-await @contextmenu="handleContextMenu" />
     <ResizableDivider @drag="onDrag" @dragend="onDragEnd" @dblclick="onDblclick" />
     <WalkStatusBar v-if="mode !== 'annotate'" ref="walkBarRef" :feedback="walkFeedback" @feedback="toggleFeedbackPanel" />

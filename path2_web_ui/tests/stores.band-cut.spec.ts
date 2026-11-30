@@ -383,8 +383,9 @@ describe('补认(同反馈行首)', () => {
     expect(cutsOf(ann)).toEqual([])
   })
 
-  it('那句话:两份的 note 不同时预填拨过的那份的,打开不算改动;只改那句话,两份都重写', async () => {
-    const { ann, bc } = await setup([dialed, added])
+  it('那句话:两份的 note 不同时预填拨过的那份的,打开不算改动;只改那句话,只重写原来就是预填那句的那份(另一句不动)', async () => {
+    const other = { ...added, note: '补认的那句' }
+    const { ann, bc } = await setup([dialed, other])
     bc.open(S1.instance_id)
     expect(bc.draft!.lines[0].text).toBe('拨过的那句')
     expect(bc.dirty).toBe(false)
@@ -392,7 +393,18 @@ describe('补认(同反馈行首)', () => {
     expect(bc.dirty).toBe(true)
     bc.save()
     await ann.flushed()
-    expect(cutsOf(ann)).toEqual([{ ...dialed, note: '新的一句' }, { ...added, note: '新的一句' }])
+    expect(cutsOf(ann)).toEqual([{ ...dialed, note: '新的一句' }, other])
+  })
+
+  it('那句话:两份都没写过话时,只写那句话,两份都带上', async () => {
+    const { note: _n, ...plain } = dialed
+    const { ann, bc } = await setup([plain, added])
+    bc.open(S1.instance_id)
+    expect(bc.draft!.lines[0].text).toBe('')
+    write(bc, '补一句')
+    bc.save()
+    await ann.flushed()
+    expect(cutsOf(ann)).toEqual([{ ...plain, note: '补一句' }, { ...added, note: '补一句' }])
   })
 
   it('那句话:只有补认时预填补认的,打开不算改动', async () => {

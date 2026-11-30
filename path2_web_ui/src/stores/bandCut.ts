@@ -15,14 +15,14 @@
  * 补认(`add`)同反馈行首:点了记下一份不带日期的补认,并等你在主图上拖一段(点一根 = 一天)给它日期(awaiting、
  * takeSpan;叠一层 Esc 的 await_drag,Esc 只退出等待,补认留着、不带日期,面板不关);再点 `add` 就点掉。按这次形状认
  * (annotate/headCuts.ts 的 sameAdd):同一次形状里已有的那份补认,打开时就显示在块上;一块最多同时对着两份——一份拨过 /
- * 认可 / 否认的、一份补认。打开时块对着的已有那几份的那句话预填进来(拨的那份先,没有取补认的)。
+ * 认可 / 否认的、一份补认。打开时块对着的已有那几份的那句话预填进来(拨的那份先,它没写过话时取补认的)。
  * 不给现象时段、`dates`、`to stretch`、提示列表、原子;那句话是一行纯文字,写进这个面板存的每一份切法记录的 note
  * (拨过又补认时两份都带;没写就不带;改已有那份时清空就去掉)。
  *
  * 存(save):Enter 或点 save。这一块对着的切法与补认什么都没说(没拨、没认可、没否认、没补认)而且之前也没有那几份时
  * 存不了(problems 的 end);拨到、补认的日期和同一个 node 上另一份相交时存不了(cut);两头都回到没动、否认也点掉了,
  * 就删掉已有的那份;补认点掉了,就删掉已有的那份补认(另一份不动)。只改了那句话(和打开时预填的不同)时,块对着的
- * 已有那几份都重写 note。只写切法记录,不碰反馈、样本(stores/annotation.ts 的 saveCuts)。存了关面板。
+ * 已有那几份里原来就是预填那句话的重写 note(两份各写一句不同的话时,没显示出来的那句不动)。只写切法记录,不碰反馈、样本(stores/annotation.ts 的 saveCuts)。存了关面板。
  * 关:Esc 逐层退(先退出等你在主图上拖一段,再关面板;escTop 是此刻 Esc 会退的那一层,显示栏的悬停用)、点面板外
  * (等你拖一段时按在主图上不算)、换股票、换模式、app 重跑、开了反馈面板、按键把选中挪离这个事件时关,没存的丢掉。
  */
@@ -38,12 +38,12 @@ import { useFeedbackStore } from './feedback'
 import { useLineDraft, type LineDraftCore } from './lineDraft'
 import { useViewStore } from './view'
 
-/** 副图上起的切法记录的草稿:一行一块;place 是选中的那个事件当作的这一处,instanceId 是它的编号,note0 是打开时
- *  预填的那句话(只改那句话时,块对着的已有那几份照它判改没改)。 */
+/** 副图上起的切法记录的草稿:一行一块;place 是选中的那个事件当作的这一处,instanceId 是它的编号,notePrefilled 是
+ *  打开时预填的那句话(只改那句话时,照它判改没改、块对着的已有那几份改哪几份)。 */
 export interface BandCutDraft extends LineDraftCore {
   place: HeadPlace
   instanceId: string
-  note0: string
+  notePrefilled: string
 }
 
 /** 存不了的原因:end = 这一块什么都没说(没拨、没认可、没否认、没补认);cut = 拨到、补认的日期和同一个 node 上另一份
@@ -116,10 +116,10 @@ export const useBandCutStore = defineStore('bandCut', () => {
     const block = headBlock(shapes, place, ev.node, null, ver, 0, { candidates: cands })
     if (!block.seen.length) return false
     fb.close()
-    draft.value = { symbol: sym, lines: [{ text: '', nodes: [block] }], cur: 0, cuts: [], place, instanceId, note0: '' }
-    // 这一块对着的已有那几份(lineDraft 的认法;拨的那份先,没有取补认的)的那句话预填进来
+    draft.value = { symbol: sym, lines: [{ text: '', nodes: [block] }], cur: 0, cuts: [], place, instanceId, notePrefilled: '' }
+    // 这一块对着的已有那几份(lineDraft 的认法;拨的那份先,它没写过话时取补认的)的那句话预填进来
     const note = lineDraft.cutAt(0, 0).stored?.note ?? lineDraft.addAt(0, 0).stored?.note
-    if (note) draft.value = { ...draft.value, lines: [{ text: note, nodes: [block] }], note0: note }
+    if (note) draft.value = { ...draft.value, lines: [{ text: note, nodes: [block] }], notePrefilled: note }
     opens.value++
     return true
   }
@@ -161,13 +161,14 @@ export const useBandCutStore = defineStore('bandCut', () => {
     return out
   })
 
-  /** 要写的切法记录:草稿里改了的(连同那句话);那句话和打开时预填的不同时,块对着的、草稿没碰的已有那几份另写一条。 */
+  /** 要写的切法记录:草稿里改了的(连同那句话);那句话和打开时预填的不同时,块对着的、草稿没碰的已有那几份里原来就是
+   *  预填那句话的另写一条(另一份上没显示出来的那句不动)。 */
   function writes(d: BandCutDraft): CutWrite[] {
     const out = lineDraft.cutWrites(d)
     const note = noteOf(d)
-    if (note === d.note0) return out
+    if (note === d.notePrefilled) return out
     for (const { draft: own, stored } of [blockCut.value, blockAdd.value]) {
-      if (own || !stored || (stored.note ?? '') === note) continue
+      if (own || !stored || (stored.note ?? '') !== d.notePrefilled) continue
       const { id, note: _old, ...value } = stored
       out.push({ id, value: note ? { ...value, note } : value })
     }
