@@ -345,6 +345,39 @@ describe('这一处当前版已不买时:见到的段的退路', () => {
       app_ver: 'v0', node: 'step', seen: STEP_SEEN, end: '2025-01-07', ref: REF }])
   })
 
+  it('① 两组候选:×n 换到第二组仍来自候选(不变成空白)', async () => {
+    const { fb, view } = await setup(withCharts([oldFeedback('f-pc-1', '2025-01-14')]))
+    // 另一次形状的候选:阶跃在 01-09,当天同是 01-14
+    const S5 = ev('step', 5, 5)
+    const C8b = { ...ev('plateau', 3, 8, { step: [S5.instance_id], today: [T8.instance_id] }), instance_id: 'plateau_3_8#0' }
+    const r = run()
+    r.analysis = { ...r.analysis, events: [...r.analysis.events, S5, C8b] }
+    view.setLinkedRun(r)
+    await settle()
+    fb.open({ id: 'f-pc-1' })
+    fb.toggleNode('step', true)
+    expect(fb.panelHeads[0][0]).toMatchObject({ from: 'candidate', groups: 2, group: 0 })
+    fb.cycleGroup(0, 0)
+    expect(fb.panel!.lines[0].nodes[0]).toEqual({ node: 'step', seen: [['2025-01-09', '2025-01-09']], ver: 'v1',
+                                                 seen_from: 'candidate' })
+    expect(fb.panelHeads[0][0]).toMatchObject({ from: 'candidate', groups: 2, group: 1, dialable: true })
+  })
+
+  it('以前那一版取的块,当前版这一处只剩候选:拨的那一下换成相交的候选组(版本、来源跟着换)', async () => {
+    const lined = oldFeedback('f-pc-1', '2025-01-14', { note: '一', lines: [{ body: ['一'], nodes: [
+      { node: 'step', seen: STEP_SEEN, ver: 'v0', ref: REF, seen_from: 'hit' }] }] })
+    const { ann, fb } = await setup(withCharts([lined]))
+    fb.open({ id: 'f-pc-1' })
+    expect(fb.panelHeads[0][0]).toMatchObject({ from: 'hit', dialable: true })
+    fb.dialHead(0, 0, 'end', 1)
+    expect(fb.panel!.lines[0].nodes[0]).toEqual({ node: 'step', seen: STEP_SEEN, ver: 'v1', ref: REF, seen_from: 'candidate' })
+    expect(fb.panelHeads[0][0].end).toMatchObject({ day: '2025-01-07', state: 'moved' })
+    expect(fb.save()).toBe(true)
+    await ann.flushed()
+    expect(cutOps().map((o: AnnOp) => o.value)).toEqual([{ id: 'c-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1',
+      app_ver: 'v1', node: 'step', seen: STEP_SEEN, end: '2025-01-07', ref: REF }])
+  })
+
   it('存下的来源与重开后显示的一致(candidate、old、空白各一)', async () => {
     const { ann, fb } = await setup(withCharts([oldFeedback('f-pc-1', '2025-01-14'), oldFeedback('f-pc-2', '2025-01-15')]))
     fb.open({ id: 'f-pc-1' })

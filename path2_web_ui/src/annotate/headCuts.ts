@@ -241,11 +241,14 @@ export function sameCut(c: Pick<AnnCut, 'node' | 'seen' | 'start' | 'end' | 'den
   return (!!user && overlaps(user, h)) || (!!was && overlaps(was, h))
 }
 
-/** 一份补认(或补认的草稿)和一块对不对得上:node 相同,ref 共用 K 线(两边都没有 ref 也算)。 */
+/** 两份 ref(这次形状的基准 event 起止)算不算同一次形状:都有时共用 K 线,都没有也算。 */
+export const sameRef = (a: readonly [string, string] | undefined, b: readonly [string, string] | undefined): boolean =>
+  (a && b ? overlaps(a, b) : !a && !b)
+
+/** 一份补认(或补认的草稿)和一块对不对得上:node 相同,ref 是同一次形状(sameRef)。 */
 export function sameAdd(c: Pick<AnnCut, 'node' | 'seen' | 'ref'>, node: string,
                         ref: readonly [string, string] | undefined): boolean {
-  if (!isAdd(c) || c.node !== node) return false
-  return c.ref && ref ? overlaps(c.ref, ref) : !c.ref && !ref
+  return isAdd(c) && c.node === node && sameRef(c.ref, ref)
 }
 
 /** 一块对着这份记录没有(哪一种都算:补认按 sameAdd,其余按 sameCut)。 */

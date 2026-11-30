@@ -24,14 +24,14 @@
               <span v-else class="ann-nil">none</span>
               <span v-if="b.seen_from === 'old'" class="ln-old" :data-testid="`${tid}-head-old`" :data-node="b.node"
                     :title="oldTitle(b)">old</span>
-              <button v-if="(headOf(i, j)?.groups ?? 0) > 1" type="button" class="ln-groups" :data-testid="`${tid}-head-groups`"
+              <button v-if="(headOf(i, j)?.groups ?? 0) > 1" type="button" class="ln-ctl" :data-testid="`${tid}-head-groups`"
                       :data-node="b.node" :data-group="headOf(i, j)!.group" :title="groupsTitle(b.node, headOf(i, j)!)"
                       :disabled="!headOps" @mousedown.prevent @click="headOps?.cycle(i, j)">×{{ headOf(i, j)!.groups }}</button>
-              <button v-if="headOf(i, j)?.deny !== null && headOf(i, j)?.deny !== undefined && headOps?.deny" type="button"
+              <button v-if="typeof headOf(i, j)?.deny === 'boolean' && headOps" type="button"
                       :class="['ln-ctl', { on: headOf(i, j)!.deny }]" :data-testid="`${tid}-head-deny`" :data-node="b.node"
                       :data-on="String(headOf(i, j)!.deny)" :title="DENY_HINT" :disabled="!headOf(i, j)!.editable"
                       @mousedown.prevent @click="headOps.deny(i, j)">deny</button>
-              <template v-if="headOf(i, j)?.add && headOps?.add">
+              <template v-if="headOf(i, j)?.add && headOps">
                 <button type="button" :class="['ln-ctl', { on: headOf(i, j)!.add!.on, waiting: headOf(i, j)!.add!.waiting }]"
                         :data-testid="`${tid}-head-add`" :data-node="b.node" :data-on="String(headOf(i, j)!.add!.on)"
                         :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="addTitle(b.node, headOf(i, j)!.add!)"
@@ -39,7 +39,7 @@
                 <button v-if="headOf(i, j)!.add!.start" type="button" class="ln-ctl ln-add-dates"
                         :data-testid="`${tid}-head-add-dates`" :data-node="b.node" :data-start="headOf(i, j)!.add!.start"
                         :data-end="headOf(i, j)!.add!.end" :title="ADD_DATES_HINT" :disabled="!headOf(i, j)!.editable"
-                        @mousedown.prevent @click="headOps.addDates?.(i, j)">{{ spanText(headOf(i, j)!.add!.start!,
+                        @mousedown.prevent @click="headOps.addDates(i, j)">{{ spanText(headOf(i, j)!.add!.start!,
                                                                                          headOf(i, j)!.add!.end!) }}</button>
               </template>
             </span>
@@ -117,12 +117,12 @@ export interface HeadOps {
   reset: (i: number, j: number, which: HeadEnd) => void
   /** ×n:换绑下一组 */
   cycle: (i: number, j: number) => void
-  /** deny:否认这一块 / 点掉否认(不给时不出这个按钮) */
-  deny?: (i: number, j: number) => void
-  /** add:补认 / 点掉补认(不给时不出这个按钮) */
-  add?: (i: number, j: number) => void
+  /** deny:否认这一块 / 点掉否认 */
+  deny: (i: number, j: number) => void
+  /** add:补认 / 点掉补认 */
+  add: (i: number, j: number) => void
   /** 点补认的日期:重新等你在主图上拖一段 */
-  addDates?: (i: number, j: number) => void
+  addDates: (i: number, j: number) => void
 }
 
 const props = withDefaults(defineProps<{
@@ -297,11 +297,7 @@ defineExpose({ focusLine, growAll })
 /* 状态类名带前缀:裸的 app 会撞上页面根的 .app 布局 */
 .ln-date.is-moved { font-weight: 700; }
 .ln-agree { margin-left: 3px; font-size: 0.85em; text-decoration: underline; }
-.ln-groups {
-  padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; color: var(--ink);
-  font: inherit; cursor: pointer;
-}
-/* deny / add / 补认的日期:和 ×n 同样的白底细框小按钮;点上的加粗、框加粗(不靠颜色),等你拖一段时虚线框 */
+/* ×n / deny / add / 补认的日期:白底细框小按钮;点上的加粗、框加粗(不靠颜色),等你拖一段时虚线框 */
 .ln-ctl {
   padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; color: var(--ink);
   font: inherit; cursor: pointer;

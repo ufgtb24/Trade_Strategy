@@ -95,7 +95,7 @@ import {
 } from '../annotate/lineHeads'
 import {
   agree, blockHasCut, clashingNodes, cutEnds, dial, endView, hullOf, isAdd, isBlank, isEmptyCut, pivotSpan, reset,
-  sameAdd, sameCut, tagTitle, type CutDraft, type HeadCtx, type HeadEnd, type HeadMoves, type HeadView,
+  sameAdd, sameCut, sameRef, tagTitle, type CutDraft, type HeadCtx, type HeadEnd, type HeadMoves, type HeadView,
 } from '../annotate/headCuts'
 import { TRAIN_END } from '../annotate/directLinks'
 import { buyDaysOf } from '../render/fold'
@@ -164,11 +164,13 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if (!escLayers.escape()) close()
   }
   // ── 等你在图上拖一段(补认的日期;Esc 逐层退的 await_drag 那一层):面板关掉、关旧开新时随各层一起退掉 ──
-  const sameRef = (a: Span | undefined, b: Span | undefined): boolean => (a && b ? overlaps(a, b) : !a && !b)
   /** 正在等哪一份补认在主图上拖一段:node 与 ref(补认按形状认,同 sameAdd);没在等为 null。 */
   const awaiting = ref<{ node: string; ref?: Span } | null>(null)
   let releaseAwait: () => void = () => {}
   function stopAwait(): void { releaseAwait(); releaseAwait = () => {}; awaiting.value = null }
+  /** 这一块是不是正在等的那份补认的块(同一个 node、ref 对得上,同 sameAdd)。 */
+  const isAwaited = (b: Pick<AnnLineNode, 'node' | 'ref'>): boolean =>
+    !!awaiting.value && awaiting.value.node === b.node && sameRef(awaiting.value.ref, b.ref)
   function startAwait(node: string, ref: Span | undefined): void {
     stopAwait()
     awaiting.value = ref ? { node, ref: [ref[0], ref[1]] } : { node }
@@ -513,7 +515,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
         deny: buy || !b.seen.length ? null : denied,
         add: buy ? null : {
           on, start: on ? addRec!.start ?? null : null, end: on ? addRec!.end ?? null : null,
-          waiting: !!awaiting.value && awaiting.value.node === b.node && sameRef(awaiting.value.ref, b.ref),
+          waiting: isAwaited(b),
         },
         editable: canAttach.value && !buy,
       }
@@ -524,11 +526,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
   function withBlock(p: FeedbackPanel, i: number, j: number, nb: AnnLineNode): DraftLine[] {
     return p.lines.map((l, k) => (k === i ? { ...l, nodes: l.nodes.map((b, m) => (m === j ? nb : b)) } : l))
   }
-  /** 第 k 组的块,显示时段的开关照原来的带着。 */
+  /** 第 k 组的块(组照 groupsFrom,含见到的段的退路),显示时段的开关照原来的带着。 */
   function blockAt(p: FeedbackPanel, b: AnnLineNode, k: number): AnnLineNode | null {
     const shapes = panelShapes.value, ver = panelVer.value
     if (!shapes || !ver) return null
-    const nb = headBlock(shapes, p, b.node, storedRefs(p), ver, k)
+    const nb = headBlock(shapes, p, b.node, storedRefs(p), ver, k, panelFallback.value)
     if (b.show === false) nb.show = false
     return nb
   }
@@ -545,7 +547,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
       const { from, groups } = groupsFrom(p, b.node)
       const k = from === 'hit' || from === 'candidate' ? groups.findIndex(g => overlaps(hullOf(g.seen)!, h)) : -1
       const nb = k >= 0 ? blockAt(p, b, k) : null
-      if (nb) { p = { ...p, lines: withBlock(p, i, j, nb) }; b = nb }
+      if (nb?.seen.length) { p = { ...p, lines: withBlock(p, i, j, nb) }; b = nb }
     }
     return { p, b }
   }
@@ -612,7 +614,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const { draft, stored } = addOf(p, b)
     if ((draft ?? stored)?.add) {
       putAdd(p, b, { add: false })
-      if (awaiting.value?.node === b.node && sameRef(awaiting.value.ref, b.ref)) stopAwait()
+      if (isAwaited(b)) stopAwait()
       return
     }
     putAdd(p, b, { add: true })
@@ -622,8 +624,9 @@ export const useFeedbackStore = defineStore('feedback', () => {
   function addDatesHead(i: number, j: number): void {
     const p = panel.value
     const b = p?.lines[i]?.nodes[j]
-    if (!p || !b || !canAttach.value || !(addOf(p, b).draft ?? addOf(p, b).stored)?.add) return
-    startAwait(b.node, b.ref)
+    if (!p || !b || !canAttach.value) return
+    const { draft, stored } = addOf(p, b)
+    if ((draft ?? stored)?.add) startAwait(b.node, b.ref)
   }
   /** 主图上拖出了一段(点一根时起止同一天):交给正在等的那份补认,不越过训练段末日;起点就在训练段末日之后时不收、
    *  接着等。没在等时返回 false。 */
@@ -631,7 +634,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const w = awaiting.value, p = panel.value
     if (!w || !p) return false
     if (start > TRAIN_END) return true
-    const at = p.lines.flatMap(l => l.nodes).find(b => b.node === w.node && sameRef(w.ref, b.ref))
+    const at = p.lines.flatMap(l => l.nodes).find(isAwaited)
     if (at) putAdd(p, at, { add: true, start, end: end > TRAIN_END ? TRAIN_END : end })
     stopAwait()
     return true
