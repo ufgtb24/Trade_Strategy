@@ -1,10 +1,11 @@
 // 面板里一行一行写的草稿(annotate/draftLines.ts):起一行挂 node、另起一行、并回上一行、粘贴拆行、旧 note 拆行、
-// 存回的 lines(字没改的行原样存回,改了字的存成一段纯文字、不再带共享标识),以及四条不变量里能由纯函数守的两条:
-// 各行连起来就是 note,一字不动;整条至少一行有字才存得了。
+// 存回的 lines(原话没改的行原样存回,改了的存成现在的字与原子、不再带共享标识),原子跟着另起一行、并行、粘贴走,
+// 标了原子就存成新形状,以及四条不变量里能由纯函数守的两条:各行连起来就是 note,一字不动(原子的字就在里面);
+// 整条至少一行有字才存得了。
 import { describe, it, expect } from 'vitest'
 import {
-  blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp, saveable, setText, splitLine, toggleNode,
-  toStoredLines, type DraftLine,
+  blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp, needsLines, saveable, setText, splitLine,
+  toggleNode, toStoredLines, type DraftLine,
 } from '../src/annotate/draftLines'
 import { linesNote, type AnnLine, type AnnLineNode } from '../src/annotate/model'
 
@@ -77,7 +78,7 @@ describe('旧形状与已存的新形状', () => {
     expect(toStoredLines(draft)).toEqual(stored)
     expect(hasHeads(fromStored([{ body: ['x'], stretch: { start: '2025-01-02', end: '2025-01-03' } }]))).toBe(true)
   })
-  it('改了字的行存成一段纯文字,不再带共享标识(等于只改这一处);行首、现象时段、from 照带', () => {
+  it('原话改了的行(这里改成一段没有原子的字)存成现在的样子,不再带共享标识(等于只改这一处);行首、现象时段、from 照带', () => {
     const draft = fromStored([{ body: ['先', { atom: '放量' }], nodes: [block('step')], issue: 'i-pc-7', from: 'f-pc-3' }])
     const edited = setText(draft, 0, '先放量了')
     expect(toStoredLines(edited)).toEqual([{ body: ['先放量了'], nodes: [block('step')], from: 'f-pc-3' }])
@@ -103,5 +104,45 @@ describe('存回的 lines 与四条不变量', () => {
     const draft = [line('x', 'step')]
     const out = toStoredLines(draft)
     expect(out[0].nodes![0].seen).not.toBe(draft[0].nodes[0].seen)
+  })
+})
+
+describe('原子', () => {
+  const at = (text: string, atoms: { s: number; e: number }[], ...nodes: string[]): DraftLine =>
+    ({ text, nodes: nodes.map(block), atoms })
+  it('已存的原子打开成区间;只标了原子(字没改)也算改了原话:存成带原子的 body,不再带共享标识', () => {
+    const draft = fromStored([{ body: ['先放量后缩'], nodes: [block('step')], issue: 'i-pc-7' }])
+    expect(draft[0].atoms).toBeUndefined()
+    const marked = setText(draft, 0, '先放量后缩', [{ s: 1, e: 3 }])
+    expect(toStoredLines(marked)).toEqual([{ body: ['先', { atom: '放量' }, '后缩'], nodes: [block('step')] }])
+    const reopened = fromStored(toStoredLines(marked))
+    expect(reopened[0].atoms).toEqual([{ s: 1, e: 3 }])
+    expect(draftText(reopened)).toBe('先放量后缩')
+  })
+  it('原话连同原子没改的行原样存回,共享标识留着', () => {
+    const stored: AnnLine[] = [{ body: [{ atom: '持续阴跌' }, '了'], issue: 'i-pc-7' }]
+    const draft = fromStored(stored)
+    expect(toStoredLines(setText(draft, 0, '持续阴跌了', [{ s: 0, e: 4 }]))).toEqual(stored)
+  })
+  it('另起一行:原子按位置分到两行;拆点落在原子中间时挪到它末尾,原子不被切开', () => {
+    expect(splitLine([at('ab持续阴跌cd', [{ s: 2, e: 6 }], 'step')], 0, 6))
+      .toEqual([at('ab持续阴跌', [{ s: 2, e: 6 }], 'step'), { text: 'cd', nodes: [] }])
+    expect(splitLine([at('ab持续阴跌cd', [{ s: 2, e: 6 }])], 0, 2))
+      .toEqual([{ text: 'ab', nodes: [] }, at('持续阴跌cd', [{ s: 0, e: 4 }])])
+    expect(splitLine([at('ab持续阴跌cd', [{ s: 2, e: 6 }])], 0, 4))
+      .toEqual([at('ab持续阴跌', [{ s: 2, e: 6 }]), { text: 'cd', nodes: [] }])
+  })
+  it('并回上一行:原子跟着接过去', () => {
+    expect(mergeUp([at('阴跌', [{ s: 0, e: 2 }], 'step'), at('又横盘', [{ s: 1, e: 3 }])], 1))
+      .toEqual({ lines: [at('阴跌又横盘', [{ s: 0, e: 2 }, { s: 3, e: 5 }], 'step')], caret: 2 })
+  })
+  it('粘贴带换行:原子分到各自那一行,拆出的行没有行首', () => {
+    expect(setText([line('', 'step')], 0, '阴跌\n横盘了', [{ s: 0, e: 2 }, { s: 3, e: 5 }]))
+      .toEqual([at('阴跌', [{ s: 0, e: 2 }], 'step'), at('横盘了', [{ s: 0, e: 2 }])])
+  })
+  it('标了原子就存成新形状(D11);旧 note 拆出的行、只改字的不算', () => {
+    expect(needsLines(fromNote('a\nb'))).toBe(false)
+    expect(needsLines(setText(fromNote('a\nb'), 1, 'b', [{ s: 0, e: 1 }]))).toBe(true)
+    expect(needsLines([line('', 'step')])).toBe(true)
   })
 })
