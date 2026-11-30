@@ -40,8 +40,18 @@ answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的�
 - 抽看(看你没标过的股票)答「不是」的买点:`pool:<股票>/<YYYY-MM-DD>`;
 - 出局清单里要问的那一处:`out:<出局清单里的名字>`;
 - 提到特征名、却没引它任何一条的条件(摘要「提到特征名、没引它任何一条的条件」那一节):`cite:<where>/<特征编号>`;
-- 记录 note 的第 K 行(旧反馈的 note 有几行时,每一行另要一个去处;行号见下「note 的行」):`line:<记录编号>/<K>`,
-  记录编号是反馈 f-… 或样本 s-…(眼下只要求旧反馈的行有去处;样本的行写了也要对得上真实的行)。
+- 旧写法(不带 lines)记录 note 的第 K 行(note 有几行时,每一行另要一个去处;行号见下「note 的行」):
+  `line:<记录编号>/<K>`,记录编号是反馈 f-… 或样本 s-…;
+- 一行一行写的记录(带 lines;行号就是 lines 的下标,从 1 起,同摘要「逐行的行首」):
+  - 第 K 行里第 A 个原子(按这一行里出现的先后,同一个原子出现几次就占几个号):`atom:<记录编号>/<K>/<A>`;
+  - 一个原子在这一轮里的全部出现处(反馈、盲看标记、样本都算),一次覆盖:`atom-group:<原子的字>`;
+  - 第 K 行里原子之外的字(去掉标点、空白后还剩字的才要):`text:<记录编号>/<K>`;
+  - 第 K 行行首挂的现象时段:`stretch:<记录编号>/<K>`;
+- 切法记录(按记录编号 c-…,不论挂没挂反馈、样本):拨过或认可的 `cut:<编号>`,否认 `deny:<编号>`,补认 `add:<编号>`
+  (前缀要和那份记录的种类对上)。
+`atom:` 两用,看后面跟什么:跟 `<记录编号>/<K>/<A>` 是上面那一处原子;组名(升级、各组的名字)里的 `atom:<原子的字>`
+只出现在 `escalate:` 后面(`escalate:atom:<原子的字>`)。原子的字、组名里有空格、逗号、顿号时,把它用「」括起来
+(`atom-group:「放量、滞涨」`、`escalate:atom:「放量、滞涨」`):解析时「」里面不切开,随后去掉这对「」。
 出局清单里的名字是会话起的短名(通常就是 where 名,如 plateau.new_hold;detector 的截断写 node 名加短名)。
 
 note 的行(note_lines、old_note_lines、line_problem、line_mark、line_token;处理清单的 line: 编号、账本里记的读法、
@@ -49,7 +59,8 @@ note 的行(note_lines、old_note_lines、line_problem、line_mark、line_token;
 --------------------------------------------------------------------------------------------------------
 note 按换行拆开,第 K 行就是第 K 段(从 1 起;只有空白的行也占一个号,但不算一行话、不要求去处)。不认用户自己写
 的「1.」「2.」:有的 note 没写编号。行号与标准化后一行一行的写法(lines)的下标一致:旧 note 只在已有的换行处拆。
-要逐行给去处的只有旧写法(不带 lines)里有字的行不止一行的 note(old_note_lines);一行一行写的新写法、单行 note 这里不核。
+要逐行给去处的只有旧写法(不带 lines)里有字的行不止一行的 note(old_note_lines);一行一行写的新写法按原子与原子之外
+的字核(has_words),单行 note 由记录编号本身覆盖。
 line_mark 是一行字的短指纹(去掉首尾空白后的 sha1 前 6 位):账本里的读法连同它记下,那一行的字后来改了,摘要据此
 看得出这条读法指的已不是原来那句。
 
@@ -74,6 +85,7 @@ from __future__ import annotations
 
 import datetime as dt
 import hashlib
+import unicodedata
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -89,8 +101,13 @@ _ID = re.compile(r"^[fsw]-[^\s,，、:：/]+-\d+$")
 _FID = re.compile(r"^f-[^\s,，、:：/]+-\d+$")
 _RID = re.compile(r"^[fs]-[^\s,，、:：/]+-\d+$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<issue 名>、pool:<股票>/<日期>、"
-                "out:<出局清单里的名字>、cite:<where>/<特征编号>、line:<记录编号>/<行号>")
+_CID = re.compile(r"^c-[^\s,，、:：/]+-\d+$")
+CUT_PREFIXES = ("cut", "deny", "add")     # 切法记录的编号前缀:就是它的种类名(heads.cut_form)
+_TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<组名>、pool:<股票>/<日期>、"
+                "out:<出局清单里的名字>、cite:<where>/<特征编号>、line:<记录编号>/<行号>、"
+                "atom:<记录编号>/<行号>/<第几个原子>、atom-group:<原子的字>、text:<记录编号>/<行号>、"
+                "stretch:<记录编号>/<行号>、cut: / deny: / add:<切法记录编号>")
+_TOKEN = re.compile(r"(?:「[^」]*」|[^\s,，、「])+")
 
 
 class PlanMarkError(ValueError):
@@ -178,6 +195,19 @@ class PlanMarks:
         return any(a.item == number for a in (*self.answers, *self.days, *self.redefined))
 
 
+def exam_cuts(marks: "PlanMarks") -> dict:
+    """这一轮当考题用的切法记录:第一段的条、第二段答了(没写 @defer)的条覆盖的 cut: / deny: / add:。{切法记录编号: 清单
+    序号}(几条都覆盖时取序号最小的)。改版报告据此在那份记录下面留一句「这一轮当考题」,走完时核它写了(K5)。"""
+    out = {}
+    for n, it in sorted(marks.items.items()):
+        if it.section == 1 or (it.section == 2 and n not in marks.deferred):
+            for t in it.tokens:
+                kind, _, cid = t.partition(":")
+                if kind in CUT_PREFIXES:
+                    out.setdefault(cid, n)
+    return out
+
+
 def token_problem(token: str) -> Optional[str]:
     """一个编号的写法对不对(见模块说明「编号的写法」);对返回 None,否则一句说明。"""
     if _ID.match(token):
@@ -198,6 +228,12 @@ def token_problem(token: str) -> Optional[str]:
                 return None
         if kind == "line" and line_address(token) is not None:
             return None
+        if kind in ("atom", "text", "stretch") and line_address(token, kind) is not None:
+            return None
+        if kind == "atom-group":
+            return None
+        if kind in CUT_PREFIXES and _CID.match(rest):
+            return None
     return f"认不出的编号 {token!r}(可写:{_TOKEN_FORMS})"
 
 
@@ -206,13 +242,61 @@ def line_token(rid: str, k) -> str:
     return f"line:{rid}/{k}"
 
 
-def line_address(token: str) -> Optional[tuple[str, int]]:
-    """`line:<记录编号>/<K>` → (记录编号, K);不是这种写法(记录编号是 f-… 或 s-…,K 要是正整数)返回 None。"""
-    kind, sep, rest = token.partition(":")
-    rid, slash, k = rest.partition("/")
-    if kind == "line" and sep and slash and _RID.match(rid) and k.isdigit() and int(k) > 0:
-        return rid, int(k)
+def line_address(token: str, kind: str = "line"):
+    """一行(或一行里的一处)的编号拆开:kind 是 line / text / stretch 时 `<kind>:<记录编号>/<K>` → (记录编号, K);
+    kind 是 atom 时 `atom:<记录编号>/<K>/<A>` → (记录编号, K, A)。前缀不是 kind、或写法不对(记录编号是 f-… 或 s-…,
+    K、A 要是正整数)返回 None。"""
+    head, sep, rest = token.partition(":")
+    parts = rest.split("/")
+    want = 3 if kind == "atom" else 2
+    if (head == kind and sep and len(parts) == want and _RID.match(parts[0])
+            and all(x.isdigit() and int(x) > 0 for x in parts[1:])):
+        return (parts[0], *map(int, parts[1:]))
     return None
+
+
+def atom_token(rid: str, k: int, a: int) -> str:
+    """记录 rid 第 k 行第 a 个原子在处理清单里的编号。"""
+    return f"atom:{rid}/{k}/{a}"
+
+
+def text_token(rid: str, k: int) -> str:
+    """记录 rid 第 k 行原子之外的字在处理清单里的编号。"""
+    return f"text:{rid}/{k}"
+
+
+def stretch_token(rid: str, k: int) -> str:
+    """记录 rid 第 k 行行首的现象时段在处理清单里的编号。"""
+    return f"stretch:{rid}/{k}"
+
+
+def group_token(atom: str) -> str:
+    """一个原子在这一轮全部出现处的编号 `atom-group:<原子的字>`(字里有空格、逗号、顿号时用「」括起来,解析时去掉)。"""
+    return f"atom-group:{_quoted(atom)}"
+
+
+def escalate_token(group: str) -> str:
+    """升级的组在处理清单里的编号 `escalate:<组名>`(组名里有空格、逗号、顿号时用「」括起来)。"""
+    if group.startswith("atom:"):
+        return f"escalate:atom:{_quoted(group[5:])}"
+    return f"escalate:{_quoted(group)}"
+
+
+def cut_token(cut: Mapping) -> str:
+    """一份切法记录在处理清单里的编号:前缀是它的种类(heads.cut_form:拨过或认可的 cut、否认 deny、补认 add),后面是
+    记录编号。"""
+    from path2_web.annotation.heads import cut_form
+    return f"{cut_form(cut)}:{cut['id']}"
+
+
+def _quoted(text: str) -> str:
+    """写进编号的字:有会被当成分隔的字符(空白、逗号、顿号)时用「」括起来。"""
+    return f"「{text}」" if re.search(r"[\s,，、]", text) else text
+
+
+def has_words(text: Optional[str]) -> bool:
+    """一段字去掉标点、空白后还剩不剩字(一行原话里原子之外的字只剩标点、空白时,不另要去处)。"""
+    return any(not ch.isspace() and not unicodedata.category(ch).startswith("P") for ch in text or "")
 
 
 def note_lines(note: Optional[str]) -> list[tuple[int, str]]:
@@ -251,7 +335,8 @@ def _real_day(s: str) -> bool:
 
 
 def _split(text: str) -> list:
-    return [t for t in re.split(r"[\s,，、]+", text) if t]
+    """编号之间用空白、逗号、顿号隔开;「」括住的一段里面不切,切完去掉这对「」(见模块说明「编号的写法」)。"""
+    return [re.sub(r"「([^」]*)」", r"\1", m.group(0)) for m in _TOKEN.finditer(text)]
 
 
 def _section_of(line: str) -> Optional[int]:

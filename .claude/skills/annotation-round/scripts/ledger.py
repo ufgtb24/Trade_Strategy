@@ -160,8 +160,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--setback", action="store_true", help="句中带固定标志「按 setback 理解」")
 
     p = sub.add_parser("escalation", help="升级题的作答")
-    p.add_argument("--issue", required=True, help="issue 名(同摘要:i-pc-1 这种 issue 值,不带的写那一处的反馈编号)")
-    p.add_argument("--ids", nargs="+", required=True, help="这个 issue 各处的反馈编号")
+    p.add_argument("--issue", required=True, help="组名(同摘要「升级」:旧反馈是 i-pc-1 这种 issue 值,不带的写那一处的"
+                                                  "反馈编号;一行一行写的是 atom:<原子的字>、共享标识或 <反馈编号>/<行号>)")
+    p.add_argument("--ids", nargs="+", required=True, help="这一组各处的反馈编号")
     p.add_argument("--answer", required=True, choices=["accept", "hindsight", "retranslate", "mark"])
     p.add_argument("--charts", help="去图上标时:哪几张图")
     p.add_argument("--where")
