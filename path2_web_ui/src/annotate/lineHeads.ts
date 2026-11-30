@@ -304,8 +304,15 @@ export function blockDates(seen: readonly (readonly [string, string])[]): string
   return `${s?.slice(5) ?? '…'}→${e?.slice(5) ?? '…'}`
 }
 
-/** 块的悬停:node 名,和见到的各段写全的起止(一行一段);没有段写这一处当前版没有它的事件。 */
-export function blockTitle(node: string, seen: readonly (readonly [string, string])[]): string {
-  if (!seen.length) return `${node}: no event of it here in the current app`
-  return [`${node}: the app's segments here`, ...seen.map(([a, b]) => (a === b ? a : `${a} – ${b}`))].join('\n')
+/**
+ * 块的悬停:node 名、见到的段从哪来,和见到的各段写全的起止(一行一段);没有段写这一处当前版没有它的事件、补认怎么补。
+ * from 是块存下的 seen_from(缺省按当前版的 hit 写)。
+ */
+export function blockTitle(node: string, seen: readonly (readonly [string, string])[], from?: SeenFrom): string {
+  if (!seen.length) return `${node}: no event of it here in the current app; to say one should be here, `
+    + 'click add, then drag a span on the main chart'
+  const head = from === 'candidate' ? `${node}: the current app does not buy here; segments of a candidate here that did not become a buy`
+    : from === 'old' ? `${node}: the current app does not buy here and has no candidate with it; segments saved with this feedback`
+      : `${node}: the app's segments here`
+  return [head, ...seen.map(([a, b]) => (a === b ? a : `${a} – ${b}`))].join('\n')
 }

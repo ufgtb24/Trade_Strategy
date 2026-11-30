@@ -1,7 +1,8 @@
 // feedback 工具的拖选手势(components/annotateGestures.ts 的 range):起止换算成首尾两根 K 线的日期(左小右大)、
 // 拖动中给竖带预览、松手先熄工具再交出范围与松开处;点一下不拖当普通点击、工具不熄;拖出去又回到按下处 4 像素
 // 以内松手也算点一下;副图 app 区与用户区都归它,轨名栏、成交量带照旧平移;光标十字。
-// 按在选中那条反馈竖带的左右边拖(fbresize):改那条反馈的起止。
+// 按在选中那条反馈竖带的左右边拖(fbresize):改那条反馈的起止。作答面板等你在主图上拖一段时(补认的日期),
+// K 线区上的拖与点都交给它(先于工具)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { createAnnotateGestures, type GestureDeps } from '../src/components/annotateGestures'
 import { SUB_GRID_LEFT } from '../src/render/subGeometry'
@@ -289,5 +290,49 @@ describe('样本三角伸出 K 线区', () => {
     s.deps.sampleAt = (_x, y) => (y >= 300 && y < 320 ? 's-1' : null)
     expect(s.g.cursorAt('main', px(3), 310)).toBe('pointer')
     expect(s.g.cursorAt('main', px(3), 350)).toBeNull()
+  })
+})
+
+describe('等你在主图上拖一段(补认的日期)', () => {
+  /** 等着的手势:spanDone 收到的各段记在 spans 里 */
+  const awaiting = () => {
+    const s = cur = setup()
+    const spans: [string, string][] = []
+    s.deps.awaitingSpan = () => true
+    s.deps.spanDone = (a, b) => { spans.push([a, b]) }
+    return { s, spans }
+  }
+  it('K 线区拖一段:交给 spanDone(先于 feedback 工具:不熄工具、不弹面板、不平移),拖动中给竖带', () => {
+    const { s, spans } = awaiting()
+    down(s.mainEl, px(3), 50)
+    move(px(6), 50)
+    expect(s.deps.setRange).toHaveBeenLastCalledWith({ start: DATES[3], end: DATES[6] })
+    up(px(6), 50)
+    expect(spans).toEqual([[DATES[3], DATES[6]]])
+    expect(s.deps.setRange).toHaveBeenLastCalledWith(null)
+    expect(s.calls).toEqual([])
+    expect(s.deps.select).not.toHaveBeenCalled()
+    expect(s.main.dispatchAction).not.toHaveBeenCalled()
+  })
+  it('点一根(或拖出去又回到按下处附近松手):那一天', () => {
+    const { s, spans } = awaiting()
+    down(s.mainEl, px(5), 50)
+    up(px(5) + 2, 50)
+    down(s.mainEl, px(7), 50)
+    move(px(12), 50)
+    up(px(7) + 3, 50)
+    expect(spans).toEqual([[DATES[5], DATES[5]], [DATES[7], DATES[7]]])
+    expect(s.deps.select).not.toHaveBeenCalled()
+    expect(s.g.cursorAt('main', px(5), 50)).toBe('crosshair')
+  })
+  it('成交量带、副图照旧(不归它)', () => {
+    const { s, spans } = awaiting()
+    down(s.mainEl, px(5), 320)
+    move(px(9), 320)
+    up(px(9), 320)
+    down(s.subEl, px(2), 50)
+    move(px(4), 50)
+    up(px(4), 50)
+    expect(spans).toEqual([])
   })
 })

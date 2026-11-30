@@ -1,6 +1,7 @@
 <template>
   <div class="kline-wrap-v2" ref="wrapEl">
-    <div ref="mainEl" class="main-chart" style="flex: 1" @contextmenu="handleContextMenu" />
+    <!-- data-feedback-await:反馈面板等你在主图上拖一段时,按在这里不算「点面板外」(FeedbackPanel.vue) -->
+    <div ref="mainEl" class="main-chart" style="flex: 1" data-feedback-await @contextmenu="handleContextMenu" />
     <ResizableDivider @drag="onDrag" @dragend="onDragEnd" @dblclick="onDblclick" />
     <WalkStatusBar v-if="mode !== 'annotate'" ref="walkBarRef" :feedback="walkFeedback" @feedback="toggleFeedbackPanel" />
     <div class="sub-outer" :style="{ height: effectiveSubH + 'px' }" ref="subOuterEl">
@@ -1231,6 +1232,13 @@ const updateMainCanvasOffset = () => {
 }
 
 // ── annotate 下的画框手势 ──────────────────────────────────────────────
+/** 反馈面板等你在主图上拖一段时,那一下拖 / 点交给面板(补认的日期);松手后图表还会派一次 click(点空白、点 K 线、
+ *  点 ▼),这一轮里不让它再去选中或清掉什么。 */
+let spanClick = false
+function swallowSpanClick(): void {
+  spanClick = true
+  setTimeout(() => { spanClick = false }, 0)
+}
 /** 点空白一下全清(规格「点空白一下全清」):app 的选中、选着的那条反馈。 */
 function clearAllOnBlank(): void {
   fb.select(null)
@@ -1258,6 +1266,8 @@ const annGestures = createAnnotateGestures({
   setDraft: (d) => { draft.value = d },
   setRange: setRangeBand,
   rangeDone: onRangeDone,
+  awaitingSpan: () => !!fb.awaiting && fb.panel?.symbol === symbol.value,
+  spanDone: (start, end) => { swallowSpanClick(); fb.takeSpan(start, end) },
   selectedFeedback: selectedFeedbackRange,
   resizeFeedback: onFeedbackResized,
   setPreview: (b) => { preview.value = b },
@@ -1348,6 +1358,7 @@ onMounted(() => {
     })
   }
   chartMain.on('click', (p: any) => {
+    if (spanClick) return
     if (handleMaybeShiftClick(p, 'main')) return
     onAppClick(p)
   })
@@ -1359,7 +1370,7 @@ onMounted(() => {
     handleAppDblClick(p, { comparing: comparing.value, compareReady: compareReady.value,
                            reselect: () => onAppClick(p), openSelected: () => fb.openSelected() })
   }
-  chartMain.on('dblclick', onAppDblClick)
+  chartMain.on('dblclick', (p: any) => { if (!spanClick) onAppDblClick(p) })
   chartSub.on('dblclick', onAppDblClick)
   // v2 event-debug(2026-07-15) · marker 右键 → debug 菜单(主+副图,tb marker 主要在副图泳道)
   // ECharts element-level, 只在数据项上触发 —— 空白 K 线 / 蜡烛区由 DOM handleContextMenu 兜底,
@@ -1405,7 +1416,7 @@ onMounted(() => {
   // 点空白同时取消选中的反馈(粗边与竖带消失);竖带本身不接事件,点在带里的空白也算空白。
   // 主图 K 线区铺满了 K 线的透明命中区(悬停出 K 线读数用),点那里图表认作点中了东西:annotate / compare 下由
   // 画框手势的「点空白」清(见 annGestures 的 select),app 模式下在 onAppClick 里按空白处理
-  chartMain.getZr().on('click', (e: any) => { if (!e.target) clearAllOnBlank() })
+  chartMain.getZr().on('click', (e: any) => { if (!e.target && !spanClick) clearAllOnBlank() })
   chartSub.getZr().on('click', (e: any) => { if (!e.target) clearAllOnBlank() })
 
   // ResizeObserver 观测两 chart 容器
