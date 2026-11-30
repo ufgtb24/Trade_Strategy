@@ -1211,7 +1211,7 @@ def _c(oid, node, seen, **ends):
     return _cut(oid, "AAA", [seen], node=node, ref=[D[10], D[10]], **ends)
 
 
-STEP, PLAT, PLATEAU, FAR, OLD = (D[10], D[14]), (D[15], D[25]), (D[10], D[25]), (D[20], D[22]), (D[3], D[8])
+STEP, PLAT, PLATEAU, FAR, OLD_SPAN = (D[10], D[14]), (D[15], D[25]), (D[10], D[25]), (D[20], D[22]), (D[3], D[8])
 
 
 @pytest.mark.parametrize("ops, words", [
@@ -1250,7 +1250,7 @@ def test_k2_lets_normal_relations_pass(env, ops):
 
 def test_k2_cannot_tell_without_a_shared_hit(env):
     """这只股票上没有同时绑着两个 node 的 hit:哪两头是同一条边界判不了,不拦,只在说明里写一句交会话按拓扑判。"""
-    R = _k2(env, _c("c-pc-1", "step", STEP, start=D[9]), _c("c-pc-2", "old", OLD, end=D[9]))
+    R = _k2(env, _c("c-pc-1", "step", STEP, start=D[9]), _c("c-pc-2", "old", OLD_SPAN, end=D[9]))
     out = _plan_ok(env, R, _plan(sec1="1. 两份\n<!-- @covers 1: cut:c-pc-1 cut:c-pc-2 -->"))
     assert out.ok and any("判不了,由会话按拓扑判" in x for x in out.info), out.info
 
