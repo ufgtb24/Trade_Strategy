@@ -1,0 +1,35 @@
+{
+  "about": [
+    "盲看记录装原话编辑器的往返例子(原子反馈 spec 第 8 节「盲看作答接同一个面板」「本 spec 只保证编辑器组件和存储能接上」;第 5 节盲看记录的 lines 创建后不能改)。",
+    "create 是装在一条盲看记录上的原话编辑器(path2_web_ui/src/components/LinesEditor.vue 加 path2_web_ui/src/stores/lineDraft.ts)写出的那一批:在 2025-01-08 那一处挂上 step、打字、把「持续阴跌」标成原子;change 是同一个编辑器在它上面接着打一个字写出的修改(base 由测试按存下的修改记录填)。",
+    "前端 path2_web_ui/tests/components.lines-editor-blind.spec.ts 真装编辑器、照上面打字、标原子、挂行首,写出的两个值和这里逐键相同(连键的先后);后端 tests/path2_web/test_annotation_blind_editor.py 把 create 写进临时标注目录通过、重放原样,再把 change 写上去整批被拒(blind_immutable)。",
+    "答案手写在这里,两边的测试从这里读,不另抄。"
+  ],
+  "machine": "pc",
+  "create": {
+    "kind": "feedback", "id": "f-pc-1", "base": null,
+    "value": {
+      "id": "f-pc-1", "symbol": "AAA", "pattern": "p", "app_id": "app1", "app_ver": "v1",
+      "start": "2025-01-08", "end": "2025-01-08", "target": "point", "source": "random", "answer": "neg",
+      "note": "看着像突破后持续阴跌", "nodes": ["step"],
+      "lines": [
+        {"body": ["看着像突破后", {"atom": "持续阴跌"}],
+         "nodes": [{"node": "step", "seen": [["2025-01-06", "2025-01-06"]], "ver": "v1", "ref": ["2025-01-06", "2025-01-06"],
+                    "seen_from": "hit"}]}
+      ]
+    }
+  },
+  "change": {
+    "kind": "feedback", "id": "f-pc-1",
+    "value": {
+      "id": "f-pc-1", "symbol": "AAA", "pattern": "p", "app_id": "app1", "app_ver": "v1",
+      "start": "2025-01-08", "end": "2025-01-08", "target": "point", "source": "random", "answer": "neg",
+      "note": "看着像突破后持续阴跌了", "nodes": ["step"],
+      "lines": [
+        {"body": ["看着像突破后", {"atom": "持续阴跌"}, "了"],
+         "nodes": [{"node": "step", "seen": [["2025-01-06", "2025-01-06"]], "ver": "v1", "ref": ["2025-01-06", "2025-01-06"],
+                    "seen_from": "hit"}]}
+      ]
+    }
+  }
+}
