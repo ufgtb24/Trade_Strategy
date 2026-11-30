@@ -1599,14 +1599,14 @@ def test_rename_refused(mp, call, pattern):
 
 @pytest.mark.parametrize("choice, end, text", [
     ("intended", None, "有意改，照用户拨的"),
-    ("casual", "end", "随手写，照原来的认法（终点）"),
+    ("casual", "end", "随手拨的，照原来的认法（终点）"),
     ("keep", "end", "现在的切法对（终点）"),
     ("to:step", "start", "这几根归 step（起点）"),
     ("separate", None, "这几根是单独的一段"),
     ("prevail:c-pc-1", None, "以 c-pc-1 那处为准"),
     ("prevail:f-pc-2/2", None, "以 f-pc-2/2 那处为准"),
     ("absent", None, "否认的那段根本不该有"),
-    ("merge", None, "否认的那段不该单独算一次、该并进前一次"),
+    ("merge", None, "否认的那段并进前一次就对了"),
     ("text", None, "原话里的日期就是这一块的起止"),
 ])
 def test_cut_answers_written_and_read_back(mp, choice, end, text):
