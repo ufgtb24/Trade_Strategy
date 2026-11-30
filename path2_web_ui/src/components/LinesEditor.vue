@@ -6,9 +6,9 @@
         <div v-if="line.nodes.length" class="ann-row ln-head" :data-testid="`${tid}-head`" :title="HEAD_HINT">
           <template v-for="(b, j) in line.nodes" :key="j">
             <span class="ann-sym ln-block" :data-testid="`${tid}-head-block`" :data-node="b.node"
-                  :title="blockTitle(b.node, b.seen)">
+                  :data-from="b.seen_from ?? ''" :title="blockHint(b, headOf(i, j))">
               <span>{{ b.node }}</span>
-              <span v-if="headOf(i, j)?.start" class="ln-dates">
+              <span v-if="headOf(i, j)?.start" :class="['ln-dates', { 'is-denied': headOf(i, j)!.deny }]">
                 <template v-for="which in endsOf(i, j)" :key="which">
                   <span v-if="which === 'end'" class="ln-arrow">→</span>
                   <span class="ln-date" :class="`is-${headOf(i, j)![which]!.state}`" :tabindex="headOf(i, j)!.dialable ? 0 : -1"
@@ -22,9 +22,26 @@
               </span>
               <span v-else-if="blockDates(b.seen)" class="ln-dates">{{ blockDates(b.seen) }}</span>
               <span v-else class="ann-nil">none</span>
-              <button v-if="(headOf(i, j)?.groups ?? 0) > 1" type="button" class="ln-groups" :data-testid="`${tid}-head-groups`"
+              <span v-if="b.seen_from === 'old'" class="ln-old" :data-testid="`${tid}-head-old`" :data-node="b.node"
+                    :title="oldTitle(b)">old</span>
+              <button v-if="(headOf(i, j)?.groups ?? 0) > 1" type="button" class="ln-ctl" :data-testid="`${tid}-head-groups`"
                       :data-node="b.node" :data-group="headOf(i, j)!.group" :title="groupsTitle(b.node, headOf(i, j)!)"
                       :disabled="!headOps" @mousedown.prevent @click="headOps?.cycle(i, j)">×{{ headOf(i, j)!.groups }}</button>
+              <button v-if="typeof headOf(i, j)?.deny === 'boolean' && headOps" type="button"
+                      :class="['ln-ctl', { on: headOf(i, j)!.deny }]" :data-testid="`${tid}-head-deny`" :data-node="b.node"
+                      :data-on="String(headOf(i, j)!.deny)" :title="DENY_HINT" :disabled="!headOf(i, j)!.editable"
+                      @mousedown.prevent @click="headOps.deny(i, j)">deny</button>
+              <template v-if="headOf(i, j)?.add && headOps">
+                <button type="button" :class="['ln-ctl', { on: headOf(i, j)!.add!.on, waiting: headOf(i, j)!.add!.waiting }]"
+                        :data-testid="`${tid}-head-add`" :data-node="b.node" :data-on="String(headOf(i, j)!.add!.on)"
+                        :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="addTitle(b.node, headOf(i, j)!.add!)"
+                        :disabled="!headOf(i, j)!.editable" @mousedown.prevent @click="headOps.add(i, j)">add</button>
+                <button v-if="headOf(i, j)!.add!.start" type="button" class="ln-ctl ln-add-dates"
+                        :data-testid="`${tid}-head-add-dates`" :data-node="b.node" :data-start="headOf(i, j)!.add!.start"
+                        :data-end="headOf(i, j)!.add!.end" :title="ADD_DATES_HINT" :disabled="!headOf(i, j)!.editable"
+                        @mousedown.prevent @click="headOps.addDates(i, j)">{{ spanText(headOf(i, j)!.add!.start!,
+                                                                                         headOf(i, j)!.add!.end!) }}</button>
+              </template>
             </span>
             <span v-if="headOf(i, j)?.tag" class="ann-sym ln-tag" :data-testid="`${tid}-head-tag`" :data-node="b.node"
                   :title="headOf(i, j)!.tag!">≠app</span>
@@ -60,17 +77,23 @@
  *   空格认可这一头(写 agree),Backspace 回到没动。拨过的那一头加粗;开口又没动的那一头写 `…`;
  * - 这一处这个 node 有几组事件时块上多一个 `×n`,点它换绑下一组;
  * - 拨过(含认可)的那一头和 app 现在的切法不同时,块后面挂 `≠app`,悬停写差几根;
- * - 拨不动(这只股票的 app 还没跑完等)时日期照样显示,不取焦点。
+ * - 拨不动(这只股票的 app 还没跑完、买点 node、否认着)时日期照样显示,不取焦点;买点 node 的悬停指向正样本;
+ * - `deny`(有事件的块,买点 node 没有):否认这一块,日期划掉,再点就点掉;悬停写明「不该单独算一次」怎么说;
+ * - `add`(买点 node 没有):补认,点了等你在主图上拖一段(按钮虚线框),拖了日期写在它后面(点日期重新拖),再点就点掉;
+ * - 见到的段是写反馈那一版存下的(seen_from old)时块上写 `old`;候选来的只在悬停里写。
  * 焦点一直留在同一个日期元素上(拨的时候只换里面的字),所以连着滚不会落空。
  * data-testid(前缀 tid):每行 `<tid>-line`(data-line 是行号,从 0 起)、行首 `<tid>-head`、一块 `<tid>-head-block`
  * (data-node)、一头的日期 `<tid>-head-date`(data-node、data-end 为 start / end,点事件为 day;data-state 为
  * app / agree / moved;data-day 是这一头写的日子,开口又没动为空)、`<tid>-head-groups`(×n,data-group 是绑的第几组)、
- * `<tid>-head-tag`(≠app)、原话的文本区 `<tid>-note`(写字的地方)。
+ * `<tid>-head-tag`(≠app)、`<tid>-head-deny`(data-on)、`<tid>-head-add`(data-on、data-waiting)、
+ * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`;块上 data-from 是见到的段从哪来(空白为空);
+ * 原话的文本区 `<tid>-note`(写字的地方)。
  */
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'
 import { blockDates, blockTitle } from '../annotate/lineHeads'
-import { SHIFT_STEP, type HeadEnd, type HeadView } from '../annotate/headCuts'
+import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
+import type { AnnLineNode } from '../annotate/model'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
 
 export interface LinesOps {
@@ -94,6 +117,12 @@ export interface HeadOps {
   reset: (i: number, j: number, which: HeadEnd) => void
   /** ×n:换绑下一组 */
   cycle: (i: number, j: number) => void
+  /** deny:否认这一块 / 点掉否认 */
+  deny: (i: number, j: number) => void
+  /** add:补认 / 点掉补认 */
+  add: (i: number, j: number) => void
+  /** 点补认的日期:重新等你在主图上拖一段 */
+  addDates: (i: number, j: number) => void
 }
 
 const props = withDefaults(defineProps<{
@@ -115,6 +144,30 @@ const HEAD_HINT = "this line's head: the nodes this line is about, each with the
 const DIAL_HINT = `click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
   + "Space: the app cuts this end right (agree); Backspace: back to the app's day"
 
+const BUY_HINT = 'the buy node can be put on a line but not moved: to say which days it should buy, put a pos sample on them'
+const DENY_HINT = 'deny: this event should not be here at all (only that; its dates stay as the app cuts them). '
+  + 'To say it should not count on its own but belong to the one before, move the end of the block before it over this '
+  + 'one instead. Click again to take the deny back'
+const ADD_DATES_HINT = 'the dates of this add; click, then drag a new span on the main chart (a click is one day)'
+/** add 按钮的悬停:补认是什么、怎么给日期;正在等时写等什么 */
+function addTitle(node: string, a: AddView): string {
+  if (a.waiting) return 'waiting for a drag on the main chart (a click is one day) for the dates of this add; '
+    + 'Esc stops waiting and keeps the add without dates. Click add again to take it back'
+  const what = `add: one more ${node} should be here (or one at all, where the app has none). `
+  return a.on ? `${what}Click again to take it back`
+    : `${what}Click, then drag a span on the main chart for its dates (a click is one day), or press Esc to leave it without dates`
+}
+/** 块的悬停:各段与从哪来(./lineHeads.ts 的 blockTitle);买点 node 另写只能挂 */
+function blockHint(b: AnnLineNode, h: HeadView | null): string {
+  const t = blockTitle(b.node, b.seen, b.seen_from)
+  return h?.buy ? `${t}\n${BUY_HINT}` : t
+}
+function oldTitle(b: AnnLineNode): string {
+  return `old: the current app does not buy here and has no candidate with ${b.node}; `
+    + `these are the segments saved with this feedback (app ${b.ver})`
+}
+const spanText = (a: string, b: string): string => (a === b ? a.slice(5) : `${a.slice(5)}→${b.slice(5)}`)
+
 const headOf = (i: number, j: number): HeadView | null => props.heads?.[i]?.[j] ?? null
 /** 一块要画的头:点事件只有一个日子 */
 const endsOf = (i: number, j: number): HeadEnd[] => (headOf(i, j)?.point ? ['start'] : ['start', 'end'])
@@ -127,7 +180,9 @@ function dateTitle(h: HeadView, which: HeadEnd): string {
     : e.state === 'agree' ? `${name}: agree, the app cuts it right here (${e.app})`
       : e.day === null ? `${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`
         : `${name}: the app's day here, ${e.app}`
-  return `${now}\n${h.dialable ? DIAL_HINT : 'can be moved once the app has run on this symbol'}`
+  const how = h.buy ? BUY_HINT : h.deny ? 'denied: take the deny back to move it'
+    : h.dialable ? DIAL_HINT : 'can be moved once the app has run on this symbol'
+  return `${now}\n${how}`
 }
 /** ×n 的悬停 */
 function groupsTitle(node: string, h: HeadView): string {
@@ -242,10 +297,18 @@ defineExpose({ focusLine, growAll })
 /* 状态类名带前缀:裸的 app 会撞上页面根的 .app 布局 */
 .ln-date.is-moved { font-weight: 700; }
 .ln-agree { margin-left: 3px; font-size: 0.85em; text-decoration: underline; }
-.ln-groups {
+/* ×n / deny / add / 补认的日期:白底细框小按钮;点上的加粗、框加粗(不靠颜色),等你拖一段时虚线框 */
+.ln-ctl {
   padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; color: var(--ink);
   font: inherit; cursor: pointer;
 }
+.ln-ctl.on { font-weight: 700; border: 1.5px solid var(--ink); }
+.ln-ctl.waiting { border: 1.5px dashed var(--ink); }
+.ln-ctl:disabled { cursor: default; }
+/* 否认着:日期划掉 */
+.ln-dates.is-denied { text-decoration: line-through; }
+/* old:见到的段是写反馈那一版存下的 */
+.ln-old { font-size: 0.85em; text-decoration: underline dotted; cursor: help; }
 /* ≠app:和 app 现在的切法不同,白底黑框的小标签(悬停写差几根) */
 .ln-tag { padding: 0 3px; border: 1.5px solid var(--ink); border-radius: 3px; background: #fff; cursor: help; }
 /* 原话:宽度占满这一格(不随文字变宽),高度由脚本随内容调,到上限后滚动 */

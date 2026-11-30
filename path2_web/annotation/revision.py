@@ -1589,8 +1589,9 @@ def _block_span(block: Mapping, cut: Optional[Mapping]) -> Optional[tuple]:
     return heads.hull(tuple(sp) for sp in block.get("seen") or ())
 
 
-def _block_text(block: Mapping, cut: Optional[Mapping]) -> str:
-    """行首挂的一个 node:见到的段、从哪来、对应的基准 event 起止、对着的切法记录说了什么。"""
+def _block_text(block: Mapping, cut: Optional[Mapping], add: Optional[Mapping]) -> str:
+    """行首挂的一个 node:见到的段、从哪来、对应的基准 event 起止、对着的切法记录说了什么(cut 是拨过 / 认可 / 否认的
+    那份,add 是补认那份,heads.block_cuts;两份都有时都列)。"""
     seen = block.get("seen") or []
     text = f"`{block['node']}` " + (f"见到的段 {_spans_text(seen)}" if seen else "这一处没有这个 node 的事件（`none`）")
     extra = []
@@ -1600,7 +1601,8 @@ def _block_text(block: Mapping, cut: Optional[Mapping]) -> str:
         extra.append(f"属于基准 event 起止 {_span(*block['ref'])}")
     extra.append(f"取于 app 版本 {block['ver']}")
     text += f"（{'，'.join(extra)}）"
-    return text + (f" → 切法记录 {cut['id']}：{_cut_said(cut)}" if cut is not None else " → 两头没动")
+    said = [f"切法记录 {c['id']}：{_cut_said(c)}" for c in (cut, add) if c is not None]
+    return text + (" → " + "；".join(said) if said else " → 两头没动")
 
 
 def _against_text(said: Mapping, what: str, span: tuple, bars: heads.Bars) -> str:
@@ -1715,7 +1717,8 @@ def _digest_lines(ctx_link, samples: Mapping, feedback: Mapping, buys: Mapping, 
                 lines.append("  - 原子：" + "、".join(f"{a}「{x}」" for a, x in enumerate(atoms, 1)) + "；原子之外的字："
                              + (f"「{rest}」" if rest.strip() else "没有"))
             blocks = [(blk, heads.block_cut(blk, mine)) for blk in line.get("nodes") or ()]
-            lines.append("  - 行首：" + ("；".join(_block_text(blk, c) for blk, c in blocks) if blocks else "没挂 node"))
+            said = [_block_text(blk, *heads.block_cuts(blk, mine)) for blk, _ in blocks]
+            lines.append("  - 行首：" + ("；".join(said) if said else "没挂 node"))
             if line.get("stretch"):
                 lines.append(f"  - 现象时段：{_stretch_text(line['stretch'])}")
             more = ([f"共享标识 `{line['issue']}`"] if line.get("issue") else []) + \
@@ -1943,10 +1946,10 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
         还在买几处、还没评几处;各处写行号、第几个原子、这一行的原话与行首、状态;样本里也写了这个原子的行另列。
         旧写法的反馈照 issue 一节,这里只给个数;
       - 逐行的行首(有带 lines 的记录时):反馈、盲看标记、样本逐行写原话、原子与原子之外的字、行首挂的 node(见到的段、
-        从哪来、对应的基准 event 起止、app 版本)与对着的切法记录说了什么(heads.block_cut)、现象时段、共享标识与
-        出处;原话里的日期和这一行行首的段逐头对照(heads.text_dates / against);反馈的现象时段逐个买点日的落点
-        (截到当天、落在这一次各 node 几根、各段之外几根与那几天别的事件,有切法记录的按用户的段再算一遍;
-        heads.landing);
+        从哪来、对应的基准 event 起止、app 版本)与对着的切法记录说了什么(拨过 / 认可 / 否认的那份与补认那份都列,
+        heads.block_cuts)、现象时段、共享标识与出处;原话里的日期和这一行行首的段逐头对照(heads.text_dates /
+        against);反馈的现象时段逐个买点日的落点(截到当天、落在这一次各 node 几根、各段之外几根与那几天别的事件,
+        有切法记录的按用户的段再算一遍;heads.landing);
       - 切法记录(有切法记录时):按股票 × node 排,含不挂反馈、不挂样本的;每份写说了什么(拨过 / 认可 / 否认 /
         补认)、写下时见到的段与 app 版本、ref、note、挂着它的行、改之前那一版的事实(cut_check.check_cut)、账本里
         这个 node 的 `<node>.cut` 行;末尾「每次形状的切法汇总」:同一次形状上有两份以上的,两两之间重叠 / 相接 /

@@ -667,7 +667,8 @@ describe('作答面板', () => {
     fb.open({ symbol: 'AAA', start: '2025-01-09', end: '2025-01-10', target: 'range' })
     expect(fb.panelPosInside).toBe(true)
     fb.toggleNode('gone')
-    expect(fb.panel?.lines[0].nodes).toEqual([{ node: 'gone', seen: [], ver: 'v1' }])   // 这一处没有它的事件
+    // 这一处没有它的事件:见到的段为空,ref 取这一处存下的第一段基准 event 起止(补认靠它对回这一块)
+    expect(fb.panel?.lines[0].nodes).toEqual([{ node: 'gone', seen: [], ver: 'v1', ref: fb.panel!.reference!.spans[0] }])
     expect(fb.panelNodes).toEqual([...ALL, 'gone'])
     fb.open({ symbol: 'AAA', start: '2025-01-02', end: '2025-01-07', target: 'range' })
     expect(fb.panelNodes).toEqual(ALL)
