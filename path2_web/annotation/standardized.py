@@ -1,0 +1,128 @@
+"""旧反馈标准化那一批在会话侧怎么算(`.scratch/feedback-atom-concept/spec.md` 第 16 节「账本与会话侧」,agent 默认 D40)。
+
+旧反馈一次换成新写法的那一批只加结构(拆行、挂行首、标原子、共享的旧 issue 转成共享的一行),原话逐字不变。账本里
+记一句「旧反馈换成新写法」(ledger.standardizations:哪一批、表文件、用户的回答)。下一轮拿上一轮定格的标注和这一轮
+的比时,这一批的结构改动不能读成用户改了意见——否则会话重新翻译、重问已经答过的题。
+
+只有一个归一化点
+----------------
+- batches_between:账本里记下的、写在前后两次定格之间的那几批(批次在后一次定格里、不在前一次里,按 store 的
+  as_of 口径:这台机器的序号不超过定格值),各带这一批写之前、之后各条记录的值(store.batch_changes,读标注只经 store);
+- as_standardized:把前一次定格的状态里这一批换过的记录,换成这一批写之后的值——只在前一次的值等于这一批写之前的
+  值时才换。前一次定格以后、这一批之前用户在页面上又改过的那一条不换,整条照常报(只多报、不漏报);这一批之后
+  用户又改的,和换过的值比,照常报出来。拿前一次定格的标注比反馈、样本的地方(「上一轮以来的变化」、摘要 issue
+  一节的「改过」、改版报告的「改写过的反馈」、升级的豁免)都先过它;
+- change_items:「上一轮以来的变化」里这一批另起一项(kind standardize),写哪一批、哪天认的表、换了哪几条;
+- issue_map:旧 issue 到新组的对应。旧写法的反馈一个旧 issue 一组(组名是 issue 值,不带的是反馈编号);这一批写之后
+  那几处所在的组(heads.group_places:原子组、共享的一行、不共享的一行)就是它对到的新组。不抄进账本:由这一批写之前、
+  之后的值现算,和批次永远一致。用户在旧 issue 上答过的升级题照它接到新组(round_checks.escalations)。
+
+升级里的口径(round_checks.escalations 照这里用):答题时那一组的处,按「答题那一轮定格的标注过 as_standardized」认组;
+答的是旧 issue 名、经 issue_map 接到新组的,豁免只管原来那个旧 issue 的那几处——别的旧 issue 并进同一个新组的处
+照常算新标的处(那几处用户没答过这道题)。
+
+纯计算,除 batches_between 经 store 读批次外不读文件;只比记录的值,不认事件类型。
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Mapping, Optional, Sequence
+
+from path2_web.annotation import heads
+
+KINDS = ("feedback", "sample")          # 这一批只换这两种记录
+_CHART_KEY = {"feedback": "feedback", "sample": "samples"}
+
+
+@dataclass(frozen=True)
+class Batch:
+    """账本里记下的一次旧反馈标准化,连同它写之前、之后的值。date 是记下的日期;batch 是批次文件名去掉 .json;
+    records 是 {(kind, 编号): (写之前的值, 写之后的值)},值的形状同批次文件(带 symbol),只含反馈与样本。"""
+    date: str
+    batch: str
+    table: str
+    records: Mapping
+
+
+def _in(seen: Optional[Mapping], machine: str, seq: int) -> bool:
+    """这一批在不在这次定格里(as_of 口径:这台机器的序号不超过定格值)。seen 为 None 表示「现在」,一律在。"""
+    return seen is None or seq <= (seen or {}).get(machine, 0)
+
+
+def batches_between(cfg: dict, session: Optional[Mapping], before_seen: Optional[Mapping],
+                    after_seen: Optional[Mapping]) -> list:
+    """账本(session,mapping 的会话段)里记下的标准化批次中,写在两次定格之间的(在 after_seen 里、不在 before_seen 里;
+    after_seen 为 None 表示现在):[Batch],按账本记下的先后。批次文件不在本机(还没同步到,或记错了名字)的跳过,
+    不当成没有改动——那一批的改动这时照常逐条报,只多报。before_seen 为 None(没有前一次定格)时为空。"""
+    from path2_web.annotation.ledger import standardizations
+    from path2_web.annotation.store import batch_changes
+    if before_seen is None:
+        return []
+    out = []
+    for s in standardizations(session):
+        try:
+            got = batch_changes(cfg, s.batch)
+        except KeyError:
+            continue
+        if _in(before_seen, got["machine"], got["seq"]) or not _in(after_seen, got["machine"], got["seq"]):
+            continue
+        records = {(op["kind"], op["id"]): (op["before"], op["after"]) for op in got["ops"] if op["kind"] in KINDS}
+        out.append(Batch(s.date, s.batch, s.table, records))
+    return out
+
+
+def _plain(v: Optional[Mapping]) -> Optional[dict]:
+    """批次文件里的值去掉 symbol(状态里按它分到 charts),好和状态里的记录比。"""
+    return None if v is None else {k: x for k, x in v.items() if k != "symbol"}
+
+
+def as_standardized(state: Mapping, batches: Sequence[Batch]) -> dict:
+    """前一次定格的状态,把这几批换过的记录换成写之后的值(只在状态里的值等于这一批写之前的值时换;见模块说明)。
+    返回一份新状态,原状态不动;没有批次时原样返回同一个对象。"""
+    if not batches:
+        return state
+    swap = {}
+    for b in batches:
+        for (kind, oid), (before, after) in b.records.items():
+            if before is not None and after is not None:
+                swap[(kind, oid)] = (_plain(before), _plain(after))
+    charts = []
+    for c in state.get("charts", []):
+        c2 = dict(c)
+        for kind, key in _CHART_KEY.items():
+            if key in c:
+                c2[key] = [swap[(kind, o["id"])][1] if (kind, o["id"]) in swap and o == swap[(kind, o["id"])][0] else o
+                           for o in c[key]]
+        charts.append(c2)
+    return {**state, "charts": charts}
+
+
+def change_items(batches: Sequence[Batch], pattern: str) -> list:
+    """「上一轮以来的变化」里这几批各一项:{kind: standardize, id: 批次, change: standardized, date, table, records:
+    [这个 pattern 换了的记录编号,按编号]};这一批没换这个 pattern 的记录时不出。"""
+    out = []
+    for b in batches:
+        ids = sorted(oid for (_, oid), (before, after) in b.records.items()
+                     if (after or before or {}).get("pattern") == pattern)
+        if ids:
+            out.append({"kind": "standardize", "id": b.batch, "change": "standardized", "date": b.date,
+                        "table": b.table, "records": ids})
+    return out
+
+
+def issue_map(batches: Sequence[Batch], pattern: str) -> dict:
+    """旧 issue 到新组的对应:{旧组名: (新组名的元组, 这个旧 issue 的那几处反馈编号的元组)}。只认这一批里由旧写法换成
+    新写法的、这个 pattern 的用户自己挑的反馈;旧组名是旧 issue 值(不带的是反馈编号),新组按 heads.group_places
+    认这一处换之后的样子,按第一次出现的先后。"""
+    out: dict = {}
+    for b in batches:
+        for (kind, oid), (before, after) in sorted(b.records.items()):
+            if kind != "feedback" or before is None or after is None or before.get("lines") or not after.get("lines"):
+                continue
+            if before.get("pattern") != pattern or before.get("source") != "picked":
+                continue
+            old = before.get("issue") or oid
+            groups, places = out.get(old, ((), ()))
+            new = [name for name, _ in heads.group_places({oid: after})]
+            out[old] = (tuple(dict.fromkeys((*groups, *new))), tuple(dict.fromkeys((*places, oid))))
+    return out
