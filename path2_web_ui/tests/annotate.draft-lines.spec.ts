@@ -5,7 +5,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp, needsLines, saveable, setText, splitLine,
-  toggleNode, toStoredLines, type DraftLine,
+  toggleNode, toStoredLines, linesToStore, type DraftLine,
 } from '../src/annotate/draftLines'
 import { linesNote, type AnnLine, type AnnLineNode } from '../src/annotate/model'
 
@@ -144,5 +144,26 @@ describe('原子', () => {
     expect(needsLines(fromNote('a\nb'))).toBe(false)
     expect(needsLines(setText(fromNote('a\nb'), 1, 'b', [{ s: 0, e: 1 }]))).toBe(true)
     expect(needsLines([line('', 'step')])).toBe(true)
+  })
+})
+
+describe('整行挑来的行(pick)与保存时的共享安排', () => {
+  const pick = { issue: 'i-pc-7', from: 'f-pc-3', line: 0, share: true, nodes: ['step'], body: ['量不够'] as AnnLine['body'] }
+  it('挑来的一行就要存成新形状(共享标识、from 只存得在行上)', () => {
+    expect(needsLines([{ text: '量不够', nodes: [], pick }])).toBe(true)
+  })
+  it('不给安排时:挑来的记 from、不带 issue(要不要共享由保存时定);给了安排照安排带', () => {
+    const lines: DraftLine[] = [{ text: '量不够', nodes: [], pick }, line('自己写的')]
+    expect(toStoredLines(lines)).toEqual([{ body: ['量不够'], from: 'f-pc-3' }, { body: ['自己写的'] }])
+    expect(toStoredLines(lines, [{ issue: 'i-pc-7', from: 'f-pc-3' }, {}]))
+      .toEqual([{ body: ['量不够'], issue: 'i-pc-7', from: 'f-pc-3' }, { body: ['自己写的'] }])
+  })
+  it('挑来的那一行不带挑来那一处的现象时段:现象时段只照这一行原来的(base)', () => {
+    const base: AnnLine = { body: ['原来的'], stretch: { start: '2025-01-02', end: '2025-01-03' } }
+    expect(toStoredLines([{ text: '量不够', nodes: [], base, pick }], [{ from: 'f-pc-3' }]))
+      .toEqual([{ body: ['量不够'], stretch: { start: '2025-01-02', end: '2025-01-03' }, from: 'f-pc-3' }])
+  })
+  it('要存的各行:末尾的空行去掉(安排和存的各行一一对应)', () => {
+    expect(linesToStore([line('a'), line(''), line('')]).map(l => l.text)).toEqual(['a'])
   })
 })

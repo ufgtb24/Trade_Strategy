@@ -1,0 +1,190 @@
+// 原话编辑器的提示列表(annotate/hints.ts;原子反馈 spec 第 1 节「提示」、第 4 节、D1):候选从全部记录里取
+// (原子按字去重、跨 pattern,正样本和盲看记录也算;整行按共享认);挂着 node、话还空着时列这些 node 下用过的原子;
+// 敲字时先整行、再原子和特征,就地筛、筛的字在开头的在前,再按档、处数、最近用过(D1 同档同处数时最近的在前);
+// 正在打的那一段;别的股票的日期。
+import { describe, it, expect } from 'vitest'
+import {
+  buildHintPool, datesIn, foreignDates, glossOf, hintQuery, HINT_MAX, LINE_MAX, matchParts, nodeHints, typedHints,
+  type HintCtx,
+} from '../src/annotate/hints'
+import type { AnnChart, AnnFeedback, AnnLine, AnnSample, AnnState } from '../src/annotate/model'
+
+const blk = (node: string) => ({ node, seen: [] as [string, string][], ver: 'v1' })
+const line = (body: AnnLine['body'], nodes: string[] = [], extra: Partial<AnnLine> = {}): AnnLine =>
+  ({ body, ...(nodes.length ? { nodes: nodes.map(blk) } : {}), ...extra })
+const fb = (id: string, lines: AnnLine[] | null, extra: Partial<AnnFeedback> = {}): AnnFeedback => ({
+  id, pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-06', end: '2025-01-06', target: 'point', source: 'picked',
+  ...(lines ? { lines, note: lines.map(l => l.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')).join('\n') } : {}),
+  ...extra,
+})
+const smp = (id: string, lines: AnnLine[], extra: Partial<AnnSample> = {}): AnnSample => ({
+  id, date: '2025-02-03', pattern: 'p', judgment: 'pos', members: [], lines,
+  note: lines.map(l => l.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')).join('\n'), ...extra,
+})
+const chart = (symbol: string, feedback: AnnFeedback[] = [], samples: AnnSample[] = []): AnnChart =>
+  ({ symbol, boxes: [], samples, ...(feedback.length ? { feedback } : {}) })
+const state = (charts: AnnChart[], features: AnnState['features'] = []): AnnState =>
+  ({ machine: 'pc', data_fingerprint: null, features, patterns: [{ name: 'p' }, { name: 'q' }], charts })
+const ctx = (nodes: string[] = [], extra: Partial<HintCtx> = {}): HintCtx => ({ pattern: 'p', nodes, selfId: null, ...extra })
+const pick = (items: { kind: string; text: string; places: number }[]) => items.map(i => [i.kind, i.text, i.places])
+
+describe('候选:原子按字去重、跨 pattern;整行按共享认', () => {
+  const st = state([
+    chart('AAA', [
+      fb('f-pc-1', [line(['先', { atom: '持续阴跌' }, '再', { atom: '放量' }], ['step'])]),
+      fb('f-pc-2', [line([{ atom: '持续阴跌' }], ['plateau']), line([{ atom: '持续阴跌' }, '又一次'], ['step'])]),
+      fb('f-pc-3', null, { note: '旧写法里写了派发两个字', nodes: ['step'] }),
+    ]),
+    chart('BBB', [
+      fb('f-pc-4', [line([{ atom: '持续阴跌' }], ['new_plat'])], { pattern: 'q', start: '2025-03-03', end: '2025-03-05' }),
+      fb('f-pc-5', [line(['共享的一行'], ['step'], { issue: 'i-pc-1' })]),
+      fb('f-pc-6', [line(['共享的一行'], ['plateau'], { issue: 'i-pc-1', from: 'f-pc-5' })]),
+      fb('f-pc-7', [line(['共享的一行'], [])]),                                      // 字一样、没共享:处数少,被并掉
+      fb('f-pc-8', [line(['盲看里写的'])], { source: 'random', answer: 'neg' }),
+    ], [smp('s-pc-9', [line([{ atom: '放量' }, '后站稳'])])]),
+  ], [{ id: 'w-pc-1', name: '派发', definition: '机构在高位卖出离场\n都要有:……' }])
+  const pool = buildHintPool(st)
+
+  it('原子:同一个字一条,一条记录里用几次算一处;正样本、别的 pattern 也算;各处记着用到它的那几行挂的 node', () => {
+    const a = pool.atoms.find(e => e.text === '持续阴跌')!
+    expect(a.places.map(p => [p.id, p.pattern, p.nodes])).toEqual([
+      ['f-pc-1', 'p', ['step']], ['f-pc-2', 'p', ['plateau', 'step']], ['f-pc-4', 'q', ['new_plat']]])
+    expect(pool.atoms.find(e => e.text === '放量')!.places.map(p => p.id)).toEqual(['f-pc-1', 's-pc-9'])
+  })
+
+  it('特征:原话(新写法按行、旧写法按 note)里写了它的名字的算一处', () => {
+    expect(pool.features.map(e => [e.text, e.places.map(p => [p.id, p.nodes])]))
+      .toEqual([['派发', [['f-pc-3', ['step']]]]])
+  })
+
+  it('整行:带同一个 issue 的各行是一条,挑来的那一处取最早写下的(没有 from 的);字一样的只留处数多的;正样本、盲看里的只能复制', () => {
+    const shared = pool.lines.find(e => e.text === '共享的一行')!
+    expect(shared.places.map(p => p.id)).toEqual(['f-pc-5', 'f-pc-6'])
+    expect(shared.line).toEqual({ issue: 'i-pc-1', from: 'f-pc-5', line: 0, share: true, nodes: ['step'], body: ['共享的一行'] })
+    expect(pool.lines.filter(e => e.text === '共享的一行')).toHaveLength(1)
+    expect(pool.lines.find(e => e.text === '盲看里写的')!.line).toMatchObject({ share: false, issue: null, from: 'f-pc-8' })
+    expect(pool.lines.find(e => e.text === '放量后站稳')!.line).toMatchObject({ share: false, from: 's-pc-9' })
+    // 自己没共享过的一行:能共享,还没有 issue 值;记下第几行
+    expect(pool.lines.find(e => e.text === '持续阴跌又一次')!.line).toMatchObject({ share: true, issue: null, from: 'f-pc-2', line: 1 })
+  })
+})
+
+describe('挂着 node、话还空着:这些 node 下用过的原子', () => {
+  const st = state([
+    chart('AAA', [
+      fb('f-pc-1', [line([{ atom: '甲' }, { atom: '乙' }], ['step'])]),
+      fb('f-pc-2', [line([{ atom: '乙' }, { atom: '丙' }], ['step'])]),
+      fb('f-pc-3', [line([{ atom: '丙' }], ['step'])]),
+      fb('f-pc-4', [line([{ atom: '丁' }], ['plateau'])]),                    // 别的 node:不列
+      fb('f-pc-5', [line([{ atom: '戊' }, { atom: '己' }], ['step'])], { pattern: 'q' }),   // 别的 pattern 上同名 node:排在后面
+      fb('f-pc-6', [line([{ atom: '戊' }], ['x'])], { pattern: 'q' }),
+    ]),
+  ])
+  const pool = buildHintPool(st)
+
+  it('同 pattern 的在前、按处数排;处数一样时最近用过的在前(D1);别的 pattern 上同名 node 的排后', () => {
+    // 乙 2 处(最近 f-pc-2)、丙 2 处(最近 f-pc-3):一样多,丙更近排前;甲 1 处
+    expect(pick(nodeHints(pool, ctx(['step'])))).toEqual([
+      ['atom', '丙', 2], ['atom', '乙', 2], ['atom', '甲', 1], ['atom', '戊', 2], ['atom', '己', 1]])
+  })
+
+  it('悬停附的一处是最近用过的那一处', () => {
+    const it = nodeHints(pool, ctx(['step'])).find(x => x.text === '乙')!
+    expect(it.latest).toMatchObject({ id: 'f-pc-2', symbol: 'AAA', start: '2025-01-06' })
+  })
+
+  it('没挂 node 不列;最多 HINT_MAX 条', () => {
+    expect(nodeHints(pool, ctx([]))).toEqual([])
+    const many = buildHintPool(state([chart('AAA', Array.from({ length: 12 }, (_, k) =>
+      fb(`f-pc-${k + 1}`, [line([{ atom: `原子${k}` }], ['step'])])))]))
+    expect(nodeHints(many, ctx(['step']))).toHaveLength(HINT_MAX)
+  })
+})
+
+describe('敲字:先整行、再原子和特征;就地筛,筛的字在开头的在前,再按档、处数、最近', () => {
+  const st = state([
+    chart('AAA', [
+      fb('f-pc-1', [line([{ atom: '放量突破' }], ['step'])]),                      // 档 0
+      fb('f-pc-2', [line([{ atom: '突破放量' }], ['plateau'])]),                   // 档 1(同 pattern 别的 node)
+      fb('f-pc-3', [line([{ atom: '缩量放量' }], ['x'])], { pattern: 'q' }),        // 档 2
+      fb('f-pc-4', [line([{ atom: '放量突破' }], ['plateau'])]),
+      fb('f-pc-5', [line(['放量之后回落'], ['step'])]),
+      fb('f-pc-6', [line(['这里放量太晚'], ['step'])]),
+      fb('f-pc-7', [line(['ABC Volume'])]),
+    ]),
+  ], [{ id: 'w-pc-1', name: '放量阳线' }, { id: 'w-pc-2', name: '缩量' }])
+  const pool = buildHintPool(st)
+
+  it('整行拿整行的字筛,原子和特征拿正在打的那一段筛;开头的在前,再按档', () => {
+    const got = typedHints(pool, ctx(['step']), '放量', '放量')
+    expect(pick(got)).toEqual([
+      ['line', '放量之后回落', 1], ['line', '这里放量太晚', 1],
+      ['atom', '放量突破', 2], ['feature', '放量阳线', 0],          // 开头的:原子档 0,特征没用过排档 2
+      ['atom', '突破放量', 1], ['atom', '缩量放量', 1]])            // 不在开头的:档 1 在档 2 前
+    expect(got.map(i => i.match)).toEqual([[0, 2], [2, 4], [0, 2], [0, 2], [2, 4], [2, 4]])
+  })
+
+  it('筛不中就没有;这一行有原子时(lineText 为 null)不列整行;正在写的这条自己的行不列', () => {
+    expect(typedHints(pool, ctx(['step']), '跌破', '跌破')).toEqual([])
+    expect(typedHints(pool, ctx(['step']), null, '放量').every(i => i.kind !== 'line')).toBe(true)
+    expect(typedHints(pool, ctx(['step'], { selfId: 'f-pc-5' }), '放量', '放量').map(i => i.text)).not.toContain('放量之后回落')
+  })
+
+  it('英文不分大小写', () => {
+    expect(pick(typedHints(pool, ctx(), 'volume', 'volume'))).toEqual([['line', 'ABC Volume', 1]])
+  })
+
+  it('整行最多 LINE_MAX 条,一共最多 HINT_MAX 条', () => {
+    const many = buildHintPool(state([chart('AAA', [
+      ...Array.from({ length: 6 }, (_, k) => fb(`f-pc-${k + 1}`, [line([`放行${k}`])])),
+      ...Array.from({ length: 9 }, (_, k) => fb(`f-pc-${k + 11}`, [line([{ atom: `放子${k}` }])])),
+    ])]))
+    const got = typedHints(many, ctx(), '放', '放')
+    expect(got.filter(i => i.kind === 'line')).toHaveLength(LINE_MAX)
+    expect(got).toHaveLength(HINT_MAX)
+  })
+
+  it('处数一样、档一样时最近用过的在前(D1)', () => {
+    const tie = buildHintPool(state([chart('AAA', [
+      fb('f-pc-3', [line([{ atom: '量能甲' }], ['step'])]),
+      fb('f-pc-9', [line([{ atom: '量能乙' }], ['step'])]),
+    ])]))
+    expect(typedHints(tie, ctx(['step']), '量能', '量能').map(i => i.text)).toEqual(['量能乙', '量能甲'])
+  })
+
+  it('筛中的那一段加粗', () => {
+    expect(matchParts({ text: '突破放量', match: [2, 4] })).toEqual([{ text: '突破', bold: false }, { text: '放量', bold: true }])
+    expect(matchParts({ text: '甲', match: null })).toEqual([{ text: '甲', bold: false }])
+  })
+})
+
+describe('正在打的那一段', () => {
+  it('从光标往回到最近的标点、空白、原子末尾或行首', () => {
+    expect(hintQuery('放量', [], 2)).toEqual({ start: 0, q: '放量' })
+    expect(hintQuery('这里买早了,放量', [], 8)).toEqual({ start: 6, q: '放量' })
+    expect(hintQuery('这里买早了，放量', [], 8)).toEqual({ start: 6, q: '放量' })
+    expect(hintQuery('甲乙放量', [{ s: 0, e: 2 }], 4)).toEqual({ start: 2, q: '放量' })
+    expect(hintQuery('放量 ', [], 3)).toEqual({ start: 3, q: '' })
+    expect(hintQuery('放量突破', [], 2)).toEqual({ start: 0, q: '放量' })      // 光标在中间:只取光标前
+  })
+})
+
+describe('别的股票的日期', () => {
+  it('认得几种写法;紧挨着数字的不算', () => {
+    expect(datesIn('07-25 起放量,2024-08-01 见顶,8/3、8月5日回落,12345-6').map(d => d.text))
+      .toEqual(['07-25', '2024-08-01', '8/3', '8月5日'])
+  })
+  it('只标和挑来那一处原话里写法一样的(改过的不再标)', () => {
+    const src = '07-25→08-01 阶跃'
+    expect(foreignDates('07-25→08-01 阶跃', src).map(d => [d.s, d.text])).toEqual([[0, '07-25'], [6, '08-01']])
+    expect(foreignDates('07-25→08-03 阶跃', src).map(d => d.text)).toEqual(['07-25'])
+  })
+})
+
+describe('特征的释义', () => {
+  it('定义的头一行;没有为 null', () => {
+    expect(glossOf('机构在高位卖出离场\n都要有:……')).toBe('机构在高位卖出离场')
+    expect(glossOf(undefined)).toBeNull()
+    expect(glossOf('\n\n')).toBeNull()
+  })
+})

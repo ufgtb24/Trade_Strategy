@@ -8,7 +8,7 @@
  *   它的字,D12:原子库不另存);
  * - 特征(feature):词表里的全部特征;点它只插入它的名字(纯文字,D13),悬停写释义(定义的头一句);
  * - 整行(line):写过的一行原话(连同原子),按共享认:带同一个共享标识 issue 的各行是一条,没带的一行自成一条;
- *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列。
+ *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列;只有一个原子的行不列(和那个原子重了)。
  * 「一处」是用过它的一条记录(同一条里用了几次算一处)。每处记下股票、pattern、日期范围、编号的序号(最近用过
  * 按它比,没有时间戳可用,同 annotate/feedback.ts 的 issueChoices)和用到它的那几行挂的 node。
  *
@@ -142,7 +142,8 @@ export function buildHintPool(state: AnnState): HintPool {
         addPlace(a.places, { ...base, nodes })
         atoms.set(e.atom, a)
       }
-      if (!lineText(l).trim()) return
+      // 没字的行不当整行;只有一个原子的行也不当(和那个原子重了,挑原子就是)
+      if (!lineText(l).trim() || (l.body.length === 1 && typeof l.body[0] !== 'string')) return
       const issue = r.share && l.issue ? l.issue : null
       const key = issue ? `issue:${issue}` : `${r.id}#${k}`
       const g = groups.get(key) ?? { body: l.body.map(e => (typeof e === 'string' ? e : { atom: e.atom })), issue,
