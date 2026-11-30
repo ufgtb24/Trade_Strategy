@@ -116,3 +116,21 @@ describe('编辑器之外改了各行', () => {
     expect(clampCaret({ line: 3, s: 9, e: 9 }, [line('ab')])).toEqual({ line: 0, s: 2, e: 2 })
   })
 })
+
+describe('整行挑来的那一条(pick)跟着快照走', () => {
+  const pick = { issue: null, from: 'f-pc-3', line: 0, share: true, nodes: [], body: ['量不够'] }
+  it('撤销一次整行挑选:字换回去,这一行不再连着挑来的那一条;重做又连上', () => {
+    const before = [line('量')]
+    const after: DraftLine[] = [{ text: '量不够', nodes: [block('step')], pick }]
+    const h = createHistory(snap(before, [1]))
+    pushSnap(h, snap(after, [1]))
+    const back = restoreRows(undo(h)!.rows, after, [1])
+    expect(back.lines).toEqual([line('量', [block('step')])])             // 行首照现在的(挑来时加的留着)
+    expect(restoreRows(redo(h)!.rows, back.lines, back.ids).lines).toEqual(after)
+  })
+  it('只换了挑来的那一条、字一样也算一步', () => {
+    const h = createHistory(snap([line('量不够')], [1]))
+    pushSnap(h, snap([{ text: '量不够', nodes: [], pick }], [1]))
+    expect(undo(h)).not.toBeNull()
+  })
+})

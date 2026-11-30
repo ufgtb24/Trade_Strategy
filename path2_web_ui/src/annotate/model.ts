@@ -212,6 +212,12 @@ export interface AnnMerge {
   boxes: { id: string; before: StoredBox; after: StoredBox }[]
 }
 
+/** 编号末尾的序号(`f-<机器名>-<n>` 的 n);认不出为 0。没有时间戳可用时,「最近」按它比。 */
+export function idSeq(id: string): number {
+  const m = /-(\d+)$/.exec(id)
+  return m ? Number(m[1]) : 0
+}
+
 /** 带机器名的新编号:词 w、框 b、样本 s、反馈 f、切法记录 c。 */
 export function newId(letter: 'w' | 'b' | 's' | 'f' | 'c', machine: string, seq: number): string {
   return `${letter}-${machine}-${seq}`

@@ -38,6 +38,7 @@
  *   现算结果、要改的那条不是用户自己挑的(盲看标记不可改)或不属于当前 pattern(否则 pattern 与 app 出处会混)
  *   时不存,返回 null;
  * - saveFeedback 可带上行首拨出的切法记录(cuts),和反馈在同一批里写:新的一份此刻取编号,两头都回到没动的删掉;
+ *   也可带上共享的一行在别处要跟着改的(lineShares,annotate/sharedLines.ts 的 LineShareWrite),同一批里写;
  * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录),
  *   删的这条行首挂的 node 对得上切法记录时,提示条多一句 annotated cut kept(lastDeletion.cutsKept);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
@@ -57,13 +58,14 @@ import { defineStore } from 'pinia'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
 import {
-  applyOps, baseOf, boxValue, chartOf, cutValue, featureByName, featureValue, feedbackValue, findBox, findCut,
-  findFeedback, findSample, mergePlan, mergeRecords, newId, sampleValue, toggleAttr, toggleParent, unmergedBox,
-  type AnnBox, type AnnConflict, type AnnCut,
+  applyOps, baseOf, boxValue, chartOf, copyAnnLine, cutValue, featureByName, featureValue, feedbackValue, findBox,
+  findCut, findFeedback, findSample, linesNodes, linesNote, mergePlan, mergeRecords, newId, sampleValue, toggleAttr,
+  toggleParent, unmergedBox, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type MergePlan, type MergeRecord, type ParentRow,
 } from '../annotate/model'
 import { draftToFeedback, saveProblems, type FeedbackDraft } from '../annotate/feedback'
+import type { LineShareWrite } from '../annotate/sharedLines'
 import { cutsOfLines } from '../annotate/headCuts'
 import { sampleMembers } from '../annotate/membership'
 import { memberIds, precedence } from '../annotate/samples'
@@ -220,10 +222,57 @@ function deletionRecord(r: AnnRead, ops: readonly AnnOp[], intent: Intent): Last
 }
 
 /**
+ * 共享的一行在别处跟着改的那几条(在 r 上算,saveFeedback 用):join 给了的改那一处那一行(原话换成 body、带上 issue),
+ * 没给的改带这个 issue 的各行(fid 那条除外);一条记录里改了几行合成一条操作,note、nodes 照 lines 重新派生。
+ * 已不在、不是用户自己挑的、没有 lines 或没有那一行的跳过;改完和原来一样的不写。
+ */
+function lineShareOps(r: AnnRead, fid: string, writes: readonly LineShareWrite[]): AnnOp[] {
+  const touched = new Map<string, { symbol: string; fb: AnnFeedback }>()
+  const take = (id: string) => {
+    if (touched.has(id)) return touched.get(id)!
+    const hit = id === fid ? null : findFeedback(r.state, id)
+    if (!hit || hit.feedback.source !== 'picked' || !hit.feedback.lines) return null
+    const t = { symbol: hit.chart.symbol, fb: { ...hit.feedback, lines: hit.feedback.lines.map(copyAnnLine) } }
+    touched.set(id, t)
+    return t
+  }
+  const put = (t: { fb: AnnFeedback }, k: number, w: LineShareWrite) => {
+    const line = t.fb.lines![k]
+    if (!line) return
+    t.fb.lines![k] = copyAnnLine({ ...line, body: w.body, issue: w.issue })
+  }
+  for (const w of writes) {
+    if (w.join) {
+      const t = take(w.join.id)
+      if (t) put(t, w.join.line, w)
+      continue
+    }
+    for (const c of r.state.charts) for (const f of c.feedback ?? []) {
+      if (f.id === fid || !(f.lines ?? []).some(l => l.issue === w.issue)) continue
+      const t = take(f.id)
+      if (t) t.fb.lines!.forEach((l, k) => { if (l.issue === w.issue) put(t, k, w) })
+    }
+  }
+  const ops: AnnOp[] = []
+  for (const [id, t] of touched) {
+    const lines = t.fb.lines!
+    const next: AnnFeedback = { ...t.fb, note: linesNote(lines) }
+    const nodes = linesNodes(lines)
+    if (nodes.length) next.nodes = nodes; else delete next.nodes
+    const value = feedbackValue(t.symbol, next)
+    const was = findFeedback(r.state, id)!
+    if (JSON.stringify(feedbackValue(was.chart.symbol, was.feedback)) === JSON.stringify(value)) continue
+    ops.push({ kind: 'feedback', id, base: baseOf(r, 'feedback', id), value })
+  }
+  return ops
+}
+
+/**
  * 撤销一次删除的那一批操作(在 r 上算):
  * - 被删的对象眼下不在就用原编号写回原值,base 取当前 rev(还在的不动:删除没保存成,或别处已放回);
  *   写回的样本,成员里眼下已不在这只股票上或越过样本日的框不收回(否则后端拒收整批);
- *   写回的反馈属于某个 issue 且这个 issue 眼下还有别的处时,内容照那些处现在的写;
+ *   写回的反馈属于某个 issue 且这个 issue 眼下还有别的处时,内容照那些处现在的写;行上带着共享标识的一行同样:
+ *   那个共享眼下还有别的处时,那一行的原话照它们现在的写(行首不动);
  * - 顺带拿掉的成员:样本和框都还在、框没越过样本日、眼下不是成员时,加回样本的当前值(一个样本一条,
  *   成员按框的先后排);
  * - 顺带拿掉的 attach:框和原来挂的框都还在、这个框眼下既没 attach 也没 detach 时,加回框的当前值。
@@ -237,6 +286,22 @@ function undoOps(r: AnnRead, rec: LastDeletion): AnnOp[] {
   // 四个键(answer、note、nodes、dag)整个照抄、那一处没有的键就删掉:它们正是「带不带 answer」两种形状各自的
   // 规则管的全部键,所以写回的那条和照抄的那处形状一致,那处合规写回的就合规。只抄 note、nodes 不行:
   // 那一处若是以前存下的「带 answer、点了 node、没写 note」,写回的会成「不带 answer 又没有 note」而被拒。
+  // 写回的反馈的行上带着共享标识:那个共享眼下还有别的处时,那一行的原话照它们现在的写(同上,删之后可能被
+  // all 改过),note 照 lines 重新派生;行首是这一处自己的,不动。
+  for (const op of back) if (op.kind === 'feedback' && op.value.lines) {
+    const lines: AnnLine[] = op.value.lines
+    let changed = false
+    lines.forEach((l, k) => {
+      if (!l.issue) return
+      const now = r.state.charts.flatMap(c => c.feedback ?? []).filter(f => f.id !== op.id && f.source === 'picked')
+        .flatMap(f => f.lines ?? []).find(x => x.issue === l.issue)
+      if (now && JSON.stringify(now.body) !== JSON.stringify(l.body)) {
+        lines[k] = copyAnnLine({ ...l, body: now.body })
+        changed = true
+      }
+    })
+    if (changed) op.value.note = linesNote(lines)
+  }
   for (const op of back) if (op.kind === 'feedback' && op.value.issue) {
     const now = r.state.charts.flatMap(c => c.feedback ?? []).find(f => f.issue === op.value.issue)
     if (!now) continue
@@ -633,9 +698,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * 不是用户自己挑的、不属于当前 pattern 的成员跳过。
    * cuts 是同一批里一起写的切法记录(见 CutWrite):新的一份编号此刻取定;保存时已和存下的一样的不写,要删的
    * 已不在的跳过;base 各取各的修改记录。
+   * lineShares 是共享的一行在别处要跟着改的(行一级的共享,规则见 annotate/sharedLines.ts):只换那几行的原话与共享标识,
+   * note、nodes 照 lines 重新派生,行首与其余键不动;别处可在别的股票、别的 pattern 上(后端按 issue 值校验、不分
+   * pattern)。保存时已不在、不是用户自己挑的、没有那一行的跳过。
    */
   function saveFeedback(draft: FeedbackDraft & { id?: string }, others: readonly string[] = [],
-                        cuts: readonly CutWrite[] = []): string | null {
+                        cuts: readonly CutWrite[] = [], lineShares: readonly LineShareWrite[] = []): string | null {
     if (!machine.value || !state.value || saveProblems(draft, !!draft.id).length) return null
     const v = useViewStore()
     const run = v.comparing && v.symbol === draft.symbol && v.linkedRun?.symbol === draft.symbol ? v.linkedRun : null
@@ -681,6 +749,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
           ops.push({ kind: 'feedback', id: oid, base: baseOf(r, 'feedback', oid), value: v2 })
         }
       }
+      ops.push(...lineShareOps(r, fid, lineShares))
       for (const c of cutOps) {
         const now = storedValue(r.state, 'annotated_cut', c.id)
         if (c.value === null ? !now : JSON.stringify(now) === JSON.stringify(c.value)) continue

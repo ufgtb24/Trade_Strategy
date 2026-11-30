@@ -51,13 +51,37 @@
         <!-- 原话:原生文本区叠在字底下的灰底高亮层上;两层的盒子与排版一模一样,原子的灰底才对得上字 -->
         <div class="ln-ed">
           <div :ref="(el) => setHl(i, el)" class="ann-area ln-text ln-hl" aria-hidden="true" :data-testid="`${tid}-atoms`"
-          ><template v-for="(g, k) in segmentsOf(line)" :key="k"><span v-if="g.atom" class="ln-atom" :data-testid="`${tid}-atom`"
-                :data-atom="g.text">{{ g.text }}</span><template v-else>{{ g.text }}</template></template>{{ '\u200b' }}</div>
+          ><template v-for="(g, k) in segmentsOf(line, i)" :key="k"><span v-if="g.atom" class="ln-atom" :data-testid="`${tid}-atom`"
+                :data-atom="g.text"><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.date" class="ln-date-mark"
+                :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template></span
+          ><template v-else><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.date" class="ln-date-mark"
+                :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template
+          ></template></template>{{ '\u200b' }}</div>
           <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text ln-in" :data-testid="`${tid}-note`" rows="1"
                     spellcheck="false" :value="line.text" :placeholder="i === 0 && !anyText ? placeholder : ''"
                     @focus="onFocus(i)" @blur="onBlur(i)" @input="onInput(i, $event)" @keydown="onKey(i, $event)"
                     @beforeinput="onBeforeInput(i, $event)" @compositionstart="onCompStart(i)" @compositionend="onCompEnd(i)"
                     @keyup="onSelChange" @mousedown="onMouseDown" @mousemove="onHover(i, $event)" @scroll="syncHl(i)" />
+          <!-- 提示列表:挂在这一行下面,浮在后面几行上(不挤动面板);按下不夺焦点,光标留在原话里 -->
+          <div v-if="hint.line === i && hint.items.length" :class="['ln-hints', { up: hint.up }]" :data-testid="`${tid}-hints`"
+               :data-mode="hint.mode" @mousedown.prevent>
+            <div v-for="(it, k) in hint.items" :key="it.key" :class="['ln-hint', { on: k === hint.active }]"
+                 :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-text="it.text" :data-places="it.places"
+                 :data-on="String(k === hint.active)" :title="hintTitle(it)" @click="pickHint(it)">
+              <span class="ann-sym ln-hint-kind">{{ it.kind }}</span>
+              <span :class="['ln-hint-text', it.kind === 'atom' ? 'is-atom' : 'ann-biz']"><template
+                v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
+                v-else>{{ part.text }}</template></template></span>
+              <span class="ann-grow" />
+              <span class="ann-sym ln-hint-places">{{ it.places }}</span>
+            </div>
+          </div>
+        </div>
+        <div v-if="foreignOf(line, i).length" class="ann-row ln-foreign" :data-testid="`${tid}-foreign`" :data-line="i"
+             :title="foreignTitle(i)">
+          <span class="ann-k">dates from</span>
+          <span class="ann-biz" :data-testid="`${tid}-foreign-symbol`">{{ foreign?.[i]?.symbol }}</span>
+          <span v-for="(d, m) in foreignOf(line, i)" :key="m" class="ann-biz">{{ d.text }}</span>
         </div>
       </div>
     </div>
@@ -104,6 +128,20 @@
  * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6)。
  * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
  *
+ * 提示列表(装它的一方给了 hints 时;候选与排法见 annotate/hints.ts):
+ * - 何时弹:光标在一行里、这一行挂着 node、话还空着(列这些 node 下用过的原子);或刚在这一行里敲了字(先整行、再原子
+ *   和特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛)。组字中不弹(上屏后再算),选中了字、光标挪走、
+ *   焦点离开、筛不中时收起;
+ * - 挑:↑↓ 移(第一条默认移到)、Enter 或点一下挑。原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段;
+ *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
+ * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期,整行另写挑来是共享还是复制;特征:释义),
+ *   点它就是挑它,不跳去别处;
+ * - Esc:装它的一方给了 holdEsc 时列表弹着就叠一层 hints,由它的 Esc 逐层退来收起;没给时自己接 Esc。Esc 收起后,
+ *   正在打的那一段打完(打了标点、空白,或换了行)之前不再弹;
+ * - 列表浮在这一行下面(不挤动面板;下面放不下、上面放得下时开在上面),按下不夺焦点,光标一直留在原话里。
+ * 别的股票的日期(装它的一方给了 foreign 时):这一行是从别的股票整行挑来的,话里和挑来那一处原话写法一样的日期在
+ * 高亮层里画一道波浪下划线,行下写 `dates from` 那只股票和这几个日期(悬停写改法);用户改过的日期不再标。
+ *
  * 行首的日期能拨(装它的一方给了 heads 与 headOps 时;规则见 annotate/headCuts.ts,状态在装它的 store):
  * - 每一头的日期是一个能取得焦点的小块(点事件 node 只有一个日子,起止一起挪);先点它取得焦点,再滚轮或 ↑↓
  *   挪一格一根 K 线(往上、↑ 是往后),按住 Shift 一格 SHIFT_STEP 根;没取得焦点时滚轮不动它;←/→ 不走动;
@@ -121,10 +159,17 @@
  * `<tid>-head-tag`(≠app)、`<tid>-head-deny`(data-on)、`<tid>-head-add`(data-on、data-waiting)、
  * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`;块上 data-from 是见到的段从哪来(空白为空);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
- * 原子的字)、标原子的按钮 `<tid>-mark`。
+ * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`;提示列表 `<tid>-hints`(data-mode 为
+ * node / typed),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
+ * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'
+import {
+  foreignDates, glossOf, hintQuery, matchParts, nodeHints, typedHints, type ForeignSource, type HintItem, type HintSource,
+  type LinePick,
+} from '../annotate/hints'
+import type { EscLayer } from '../annotate/escLayers'
 import {
   applyEdit, atomEndingAt, atomStartingAt, bodyOf, canMark, findEdit, markAtom, removeRanges, snapCaret, snapSelection,
   type AtomSpan, type Edit, type EditHint,
@@ -149,7 +194,10 @@ export interface LinesOps {
   mergeUp: (i: number) => number | null
   /** 各行整个换成 lines、当前行换成 cur(撤销 / 重做;各行的行首已由编辑器照现在的带上) */
   restore: (lines: DraftLine[], cur: number) => void
+  /** 第 i 行换成从提示里整行挑来的那一行(字、原子、挑来的那一条,行首由装它的一方照这一处现取);不给时提示里不列整行 */
+  pickLine?: (i: number, pick: LinePick) => number
 }
+
 
 /** 行首日期的改动(都按第 i 行第 j 块): */
 export interface HeadOps {
@@ -184,7 +232,13 @@ const props = withDefaults(defineProps<{
   maxLineH?: number
   /** 变了就清空撤销栈重来(装它的一方换了一份草稿时给个新值,如反馈面板每打开一次) */
   historyKey?: number
-}>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0 })
+  /** 提示列表的来源;不给时不弹提示 */
+  hints?: HintSource | null
+  /** 提示列表叠上时登记一层 Esc(装它的一方的 Esc 逐层退;返回撤下它的函数);不给时编辑器自己接 Esc */
+  holdEsc?: (layer: EscLayer, exit: () => void) => () => void
+  /** 各行里别的股票的日期从哪来(按行;null 为没有) */
+  foreign?: readonly (ForeignSource | null)[]
+}>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [] })
 
 /** 原子的悬停(D6:该往原子里放什么) */
 const ATOM_WHAT = "Put in an atom what can be seen on the chart; write why it is bad in this place's own words"
@@ -275,9 +329,38 @@ function setEl(i: number, el: unknown) { els[i] = el instanceof HTMLTextAreaElem
 function setHl(i: number, el: unknown) { hls[i] = el instanceof HTMLElement ? el : null }
 const anyText = computed(() => props.lines.some(l => l.text !== ''))
 
-/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body) */
-const segmentsOf = (line: DraftLine): { text: string; atom: boolean }[] =>
-  bodyOf(line.text, line.atoms).map(e => (typeof e === 'string' ? { text: e, atom: false } : { text: e.atom, atom: true }))
+/** 第 i 行里别的股票的日期(整行挑来、挑来的那一处在别的股票上,和那一处原话里写法一样的日期) */
+function foreignOf(line: DraftLine, i: number): { s: number; e: number; text: string }[] {
+  const f = props.foreign?.[i]
+  return f ? foreignDates(line.text, f.source) : []
+}
+/** 第 i 行 `dates from` 一格的悬停:这些日期是哪只股票的、怎么改 */
+function foreignTitle(i: number): string {
+  const sym = props.foreign?.[i]?.symbol ?? ''
+  return `this line was picked from ${sym}: these dates are that chart's, not this place's. Change them here; `
+    + 'if the line is shared with other places, save with only this'
+}
+/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期切开(标出) */
+function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; parts: { text: string; date: boolean }[] }[] {
+  const marks = foreignOf(line, i)
+  let at = 0
+  return bodyOf(line.text, line.atoms).map((e) => {
+    const text = typeof e === 'string' ? e : e.atom
+    const s0 = at
+    at += text.length
+    const parts: { text: string; date: boolean }[] = []
+    let k = s0
+    for (const d of marks) {
+      const a = Math.max(d.s, s0), b = Math.min(d.e, at)
+      if (a >= b) continue
+      if (a > k) parts.push({ text: line.text.slice(k, a), date: false })
+      parts.push({ text: line.text.slice(a, b), date: true })
+      k = b
+    }
+    if (k < at) parts.push({ text: line.text.slice(k, at), date: false })
+    return { text, atom: typeof e !== 'string', parts }
+  })
+}
 const atomsOf = (i: number): readonly AtomSpan[] => props.lines[i]?.atoms ?? []
 
 /** 高亮层跟上文本区:文本区出了竖滚动条时右边让出同样宽(折行才一样),滚动位置跟着文本区。 */
@@ -345,8 +428,13 @@ function followRows(list: number[], changes: readonly RowChange[]): number[] {
 watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
   const p = pending
   pending = null
-  if (key !== oldKey) resetHistory()
-  else if (!p) {
+  if (key !== oldKey) {
+    // 换了一份草稿(面板关旧开新,编辑器不卸载):撤销栈清空,提示列表收起,上一份草稿上的「Esc 收起过」「刚敲过字」作废
+    resetHistory()
+    dismissed = null
+    typedAt = null
+    closeHint()
+  } else if (!p) {
     const next = followExternal(prevLines, ids.value, lines, newId)
     if (next) { ids.value = next; rebaseTop(history, captureRows(lines, next)) } else resetHistory()
   } else if (p.kind === 'restore') ids.value = p.ids!
@@ -356,7 +444,7 @@ watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
     else if (p.kind !== 'compose') pushSnap(history, snapOf(p.kind, p.caret))
   }
   prevLines = lines
-  void nextTick(growAll)
+  void nextTick(() => { growAll(); refreshHint() })
 })
 
 /** 换回一份快照(撤销 / 重做):只换原话,行首照现在的;光标放回那时的地方。 */
@@ -416,6 +504,7 @@ function onSelChange() {
   arrowDir = 0
   prevSel = { line: i, s: el.selectionStart, e: el.selectionEnd }
   sel.value = { ...prevSel }
+  refreshHint()
 }
 function onMouseDown(e: MouseEvent) { if (e.button === 0) dragging = true }
 function onMouseUp() {
@@ -428,9 +517,11 @@ function onFocus(i: number) {
   props.ops.focus(i)
   const el = els[i]
   if (el) { prevSel = { line: i, s: el.selectionStart, e: el.selectionEnd }; sel.value = { ...prevSel } }
+  refreshHint()
 }
 function onBlur(i: number) {
   if (sel.value?.line === i) sel.value = null
+  if (hint.line === i) closeHint()
 }
 /** 悬停在原子上时文本区的悬停提示换成原子的(高亮层不接鼠标,按原子那几个字的位置认) */
 function onHover(i: number, e: MouseEvent) {
@@ -518,6 +609,9 @@ function onInput(i: number, e: Event) {
   prevSel = { line: i, s: caret, e: caret }
   if (at) void focusLine(at.line, at.s)
   else grow(i)
+  // 敲字才弹提示(组字中不弹,组字结束再算);粘贴拆了行的不弹
+  typedAt = composing || at ? null : { line: i, caret }
+  if (!composing) void nextTick(refreshHint)
 }
 
 /** 开始组字:记下组字的起点(组字中认改动用),清掉上一次留下的残字。 */
@@ -525,6 +619,7 @@ function onCompStart(i: number) {
   composing = true
   compCuts = []
   compStart = els[i]?.selectionStart ?? 0
+  closeHint()
 }
 /**
  * 组字结束:删掉组字中碰坏的原子剩下的字,记一步快照(组字中的改动不记)。推到这一轮渲染之后做:组字的最后一下
@@ -543,6 +638,8 @@ function onCompEnd(i: number) {
     }
     pushSnap(history, snapOf('edit', caretNow()))               // 一次上屏自成一步
     if (el) prevSel = { line: i, s: el.selectionStart, e: el.selectionEnd }
+    // 上屏之后算提示(组字中不弹)
+    if (el && el === document.activeElement) { typedAt = { line: i, caret: el.selectionStart }; refreshHint() }
   })
 }
 
@@ -576,6 +673,113 @@ function mark(i: number) {
 }
 function markCur() { if (sel.value) mark(sel.value.line) }
 
+// ── 提示列表(annotate/hints.ts):挂上 node、话还空着时,或在一行里敲字时弹出 ──
+/** 列表开在哪一行(-1 为没开)、列着哪几条、↑↓ 移到第几条、挑了替换这一行从哪到光标(正在打的那一段的起点;
+ *  话还空着时为 0)、哪一种(node:挂着 node、话还空着;typed:敲字) */
+const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as 'node' | 'typed',
+                       up: false })
+/** 列表最高多高(像素,.ln-hints 的 max-height 用它;再多在框里滚动):这一行下面放不下、上面放得下时列表开在上面 */
+const HINTS_MAX_H = 240
+const HINTS_MAX_CSS = `${HINTS_MAX_H}px`
+/** 上一次敲字之后光标在哪(敲字才弹;光标挪走了就收起) */
+let typedAt: { line: number; caret: number } | null = null
+/** Esc 收起的那一处(第几行、正在打的那一段的起点):这一段打完(打了标点、空白,或换了行)之前不再弹 */
+let dismissed: { line: number; start: number } | null = null
+let releaseEsc: (() => void) | null = null
+
+/** 收起列表(不记「Esc 收起过」),撤下叠着的 Esc 层。 */
+function closeHint() {
+  hint.line = -1
+  hint.items = []
+  releaseEsc?.()
+  releaseEsc = null
+}
+/** Esc:收起,这一段打完之前不再弹 */
+function dismissHint() {
+  if (hint.line >= 0) dismissed = { line: hint.line, start: hint.start }
+  closeHint()
+}
+/** 按光标所在的那一行与光标重新算提示列表(焦点不在原话里、组字中、选中了字、没有候选时收起)。 */
+function refreshHint() {
+  const src = props.hints
+  const i = els.findIndex(el => !!el && el === document.activeElement)
+  const el = i >= 0 ? els[i] : null
+  const line = i >= 0 ? props.lines[i] : null
+  if (!src || !el || !line || composing || el.selectionStart !== el.selectionEnd) { closeHint(); return }
+  const caret = el.selectionStart
+  const ctx = { pattern: src.pattern, nodes: line.nodes.map(b => b.node), selfId: src.selfId, copyOnly: src.copyOnly }
+  let items: HintItem[] = []
+  let start = 0
+  let mode: 'node' | 'typed' = 'node'
+  if (line.text === '') items = nodeHints(src.pool, ctx)
+  else if (typedAt?.line === i && typedAt.caret === caret) {
+    const q = hintQuery(line.text, line.atoms ?? [], caret)
+    start = q.start
+    mode = 'typed'
+    items = typedHints(src.pool, ctx, props.ops.pickLine ? line.text : null, q.q)
+  }
+  if (dismissed && (dismissed.line !== i || dismissed.start !== start)) dismissed = null
+  if (dismissed || !items.length) { closeHint(); return }
+  const was = hint.items[hint.active]?.key
+  if (hint.line !== i) {
+    const r = el.getBoundingClientRect()
+    hint.up = r.bottom + HINTS_MAX_H + 4 > window.innerHeight && r.top > HINTS_MAX_H + 4
+  }
+  hint.line = i
+  hint.start = start
+  hint.mode = mode
+  hint.items = items
+  const k = items.findIndex(it => it.key === was)
+  hint.active = k >= 0 ? k : 0
+  if (!releaseEsc && props.holdEsc) releaseEsc = props.holdEsc('hints', () => { releaseEsc = null; dismissHint() })
+}
+/** 悬停:原子、整行写用过几处,附最近用过的那一处的股票与日期;特征写释义。只显示信息,点它就是挑它。 */
+function hintTitle(it: HintItem): string {
+  if (it.kind === 'feature') return `feature: ${glossOf(it.definition) ?? 'no definition yet'}\nclick to put its name here`
+  const p = it.latest
+  const where = p ? `; latest ${p.symbol} ${p.start === p.end ? p.start : `${p.start} – ${p.end}`}` : ''
+  const what = it.kind === 'atom' ? 'atom: one thing, put in as a whole'
+    : it.line?.share ? 'line: the whole line, shared with the places using it (each place keeps its own head)'
+      : 'line: the whole line, copied here (written in a pos sample, a blind review or another pattern: not shared)'
+  return `${what}\nused at ${it.places} place${it.places === 1 ? '' : 's'}${where}`
+}
+/**
+ * 挑一条:原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段(话还空着时插在光标处);整行把这一行
+ * 换成挑来的那一行(经 ops.pickLine,行首由装它的一方现取)。都经编辑器改、记一步撤销;挑完收起。
+ */
+function pickHint(it: HintItem) {
+  const i = hint.line
+  const el = els[i]
+  const line = props.lines[i]
+  if (!el || !line) return
+  closeHint()
+  typedAt = null
+  if (it.kind === 'line') {
+    if (!it.line || !props.ops.pickLine) return
+    const n = it.text.length
+    expectChange({ kind: 'edit', struct: [], caret: { line: i, s: n, e: n } })
+    props.ops.pickLine(i, it.line)
+    void focusLine(i)
+    return
+  }
+  const caret = el.selectionStart
+  const from = Math.min(hint.start, caret)
+  const ins = it.text
+  const d = ins.length - (caret - from)
+  const atoms = (line.atoms ?? []).map(a => (a.s >= caret ? { s: a.s + d, e: a.e + d } : { ...a }))
+  if (it.kind === 'atom') atoms.push({ s: from, e: from + ins.length })
+  atoms.sort((a, b) => a.s - b.s)
+  commitLine(i, el, { text: line.text.slice(0, from) + ins + line.text.slice(caret), atoms, caret: from + ins.length })
+  grow(i)
+}
+/** 提示开着时的 Enter(装它的一方在更早一站截下 Enter 时转过来):挑 ↑↓ 移到的那一条;没开着返回 false。 */
+function takeEnter(): boolean {
+  const it = hint.items[hint.active]
+  if (hint.line < 0 || !it) return false
+  pickHint(it)
+  return true
+}
+
 
 function onKey(i: number, e: KeyboardEvent) {
   if (isComposingKey(e)) return
@@ -589,6 +793,17 @@ function onKey(i: number, e: KeyboardEvent) {
   if (mod && !e.altKey && !e.shiftKey && (e.code === 'KeyY' || e.key === 'y')) { e.preventDefault(); doRedo(); return }
   if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyM') { e.preventDefault(); mark(i); return }
   if (mod || e.altKey) return
+  if (hint.line === i && hint.items.length) {
+    // 提示开着:↑↓ 在列表里移、Enter 挑、Esc 收起(装它的一方接 Esc 时由它的逐层退来收)
+    const n = hint.items.length
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      hint.active = (hint.active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n
+      return
+    }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); takeEnter(); return }
+    if (e.key === 'Escape' && !props.holdEsc) { e.preventDefault(); e.stopPropagation(); dismissHint(); return }
+  }
   const el = e.target as HTMLTextAreaElement
   const s = el.selectionStart, t = el.selectionEnd, n = el.value.length
   const atoms = atomsOf(i)
@@ -648,9 +863,10 @@ onMounted(() => {
 onBeforeUnmount(() => {
   document.removeEventListener('selectionchange', onSelChange)
   window.removeEventListener('mouseup', onMouseUp)
+  closeHint()
 })
 
-defineExpose({ focusLine, growAll })
+defineExpose({ focusLine, growAll, takeEnter })
 </script>
 
 <style scoped>
@@ -704,4 +920,25 @@ defineExpose({ focusLine, growAll })
 /* 原子:中灰底加深色细框,左边一道深色竖条分开相邻的两个原子;不加粗、不换字体、不加边距(会和字错开) */
 .ln-atom { background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
 .ln-tools { justify-content: flex-end; }
+/* 别的股票的日期:高亮层里的字是透明的,只画一道黑色波浪下划线(不靠颜色) */
+.ln-date-mark { text-decoration: underline wavy var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.ln-foreign { gap: 4px; }
+/* 提示列表:浮在这一行下面,白底黑框;↑↓ 移到的那一条黑框加左侧黑条(靠框认,不靠颜色) */
+.ln-hints {
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 3; margin-top: 2px; max-height: v-bind(HINTS_MAX_CSS); overflow-y: auto;
+  background: #fff; border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.ln-hints.up { top: auto; bottom: 100%; margin: 0 0 2px; }
+.ln-hint { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 8px; cursor: pointer; }
+.ln-hint:hover { outline: 1px dashed var(--ink); outline-offset: -1px; }
+.ln-hint.on { outline: 1.5px solid var(--ink); outline-offset: -1.5px; box-shadow: inset 4px 0 0 var(--ink); }
+.ln-hint-kind { min-width: 4.6em; }
+.ln-hint-text {
+  min-width: 0; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+/* 原子照原话里的样子:中灰底加深色细框与左边竖条 */
+.ln-hint-text.is-atom { padding: 0 3px; background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
+.ln-hint-text b { font-weight: 700; }
+.ln-hint-places { white-space: nowrap; }
 </style>

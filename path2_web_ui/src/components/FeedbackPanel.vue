@@ -60,7 +60,8 @@
 
       <span class="ann-k" :title="LINES_TITLE">lines</span>
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="lineOps" tid="feedback" placeholder="required"
-                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="headOps" :history-key="fb.opens" />
+                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="headOps" :history-key="fb.opens"
+                   :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="UNPLACED_HINT">
       <span class="ann-k">dropped</span>
@@ -82,13 +83,14 @@
     </div>
     <!-- 连着的 issue 还有别的处、内容又改了:save 换成二选一,点哪个就按哪个存 -->
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
-      <span class="ann-sym" data-testid="feedback-share-count" :title="SHARE_HINT">shared by {{ fb.panelPlaces }} places</span>
+      <span class="ann-sym" data-testid="feedback-share-count" :title="shareTitle">shared by {{ fb.panelPlaces }} places</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-share-all"
-              title="change every place of this issue to the note and nodes written here"
+              :title="fb.panelNew ? SHARE_ALL_LINES : 'change every place of this issue to the note and nodes written here'"
               @mousedown.prevent @click="trySave('all')">all</button>
       <button type="button" class="ann-btn" data-testid="feedback-share-only"
-              title="save only this place, as a new issue of its own; the other places keep what they have"
+              :title="fb.panelNew ? SHARE_ONLY_LINES
+                : 'save only this place, as a new issue of its own; the other places keep what they have'"
               @mousedown.prevent @click="trySave('only_this')">only this</button>
     </div>
     <div v-else class="ann-hdr fb-foot">
@@ -118,7 +120,8 @@
  *   · issues:当前 pattern 已有的旧形状 issue(几处反馈共享的同一份内容:note 与点出的 node;跨股票),最近用过的
  *     在前,多了在框里滚动(约五条,待验证);每条写点出的 node、note(用户写的,浅灰底,最多两行)与处数 places n。
  *     点一条 = 这一处和它共享:各行的字、原来点出的 node 填成它的,那条加黑边;再点一次不再共享(内容留着)。
- *     没有可挑的、草稿要存成新形状(挂了行首或标了原子)时不出这一行;
+ *     没有可挑的、草稿要存成新形状(挂了行首、标了原子或整行挑来了)时不出这一行。挑一行已有的话(新形状的整行)
+ *     在原话编辑器的提示列表里(见下 lines);
  *   · nodes:node 按钮,拓扑里的全部 node、按 band 的顺序(按钮文字同 band 表头:node 名等宽 + 对到它的用户特征名
  *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
  *     虚线框)。点一个 = 挂到当前行的行首(当前行已写了字就在下面另起一行),按钮加黑边表示当前行挂着它,
@@ -129,7 +132,10 @@
  *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 issue leaving(存了就离开它,别处不动);
  *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
  *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行;选中自己打的一段字点 `to atom`
- *     (Alt+M)标成原子,原子里的字改不了、只能整个删,Ctrl+Z 撤销走编辑器自己的快照栈(每打开一次清空)。行首的日期能拨(先点日期,再滚轮或
+ *     (Alt+M)标成原子,原子里的字改不了、只能整个删,Ctrl+Z 撤销走编辑器自己的快照栈(每打开一次清空)。
+ *     提示列表(挂上 node、话还空着时,或敲字时弹出;候选是 stores/feedback.ts 的 panelHints):↑↓ 移、Enter 或点一下
+ *     挑——原子插成原子、特征插入名字、整行把这一行换成写过的那一行(和那几处共享,行首照这一处现取);整行挑来、
+ *     挑来的那一处在别的股票上时,话里那只股票的日期标出,行下写 dates from 那只股票。行首的日期能拨(先点日期,再滚轮或
  *     ↑↓;空格认可、Backspace 回到没动;`×n` 换绑哪一组;和 app 现在的切法不同时挂 `≠app`),拨的是切法记录,
  *     存的时候和反馈同一批写(stores/feedback.ts);拨到和同一个 node 上另一份相交时 need 一行写 cut、存不了;
  *     块上另有 `deny`(否认:这里根本不该有)与 `add`(补认:点了等你在主图上拖一段给它日期,Esc 只退出等待);
@@ -137,13 +143,15 @@
  *     (块上写 `old`)或空白;
  * - 以前存下的带 answer(可能还带 dag)的记录照样打得开:只预填它的 note 与 nodes,answer 与 dag 不显示;
  *   没写 note 的要先补一句才能存;
- * - 存成旧形状、连着的 issue 还有别的处、这里又改了字时,页脚的 save 换成 `shared by n places`(n 含这一处)
- *   与 all / only this 两个按钮:all 各处一起改,only this 只存这一处、另立成新 issue。这时 Enter 不存,
- *   need 一行提示 all | only this;内容没变、或那个 issue 只有这一处时照常 save,不问;
+ * - 存成旧形状、连着的 issue 还有别的处、这里又改了字时,或存成新形状、有共享的一行别处还有、这里又改了它的原话时,
+ *   页脚的 save 换成 `shared by n places`(n 含这一处;共享的一行取改了的各行里最多的,悬停写各是第几行)
+ *   与 all / only this 两个按钮:all 各处一起改(共享的一行只换各处那一行的原话,行首各管各的),only this 只存
+ *   这一处、另立。这时 Enter 不存,need 一行提示 all | only this;内容没变、或只有这一处时照常 save,不问;
  * - 不抢焦点:打开时不 focus 任何东西,按钮按下不夺焦点(@mousedown.prevent);同一天几个 hit 时 ←/→ 还要用来挑。
  *   点任一 node 按钮(挂上或拿掉)后把光标放进那一行的原话里(接着点别的 node 不受妨碍);挑 issue 不动焦点
  *   (挑完按 Enter 就能存);
- * - 按键:开着时在 window 捕获阶段截下 Enter(保存;焦点在面板按钮上、在原话里也是保存)与 Esc,截下后不再往下传;
+ * - 按键:开着时在 window 捕获阶段截下 Enter(保存;焦点在面板按钮上、在原话里也是保存;提示列表开着时是挑提示,
+ *   转给编辑器的 takeEnter)与 Esc,截下后不再往下传;
  *   Shift+Enter 不截(在原话里另起一行,LinesEditor 接);输入法组字中不截(判定见 ./feedbackPanel.ts 的 panelKeyAction)。
  *   Esc 逐层退:面板上叠着提示列表、「等你在图上拖一段」时先退它们(先后固定,登记在 stores/feedback.ts 的
  *   holdEsc),都退完了才关面板(不存、不清选中、不熄工具);
@@ -210,6 +218,14 @@ const ISSUES_TITLE = 'issues already written under this pattern, across symbols,
   + 'pick one to share it here: its nodes and note fill in'
 const ISSUE_HINT = 'share this issue here; click again to stop sharing'
 const SHARE_HINT = 'places using this issue, this one included; the note or nodes here differ from the other places'
+const SHARE_ALL_LINES = 'change the shared line at every place using it to the words written here; '
+  + 'each place keeps its own line head'
+const SHARE_ONLY_LINES = 'save the changed line only here, as a line of its own; the other places keep theirs'
+/** shared by n places 的悬停:旧形状是连着的 issue;共享的一行写是第几行、各有几处 */
+const shareTitle = computed(() => (fb.panelNew
+  ? `${fb.panelShareLines.map(c => `line ${c.line + 1}: ${c.places} places`).join('; ')}, this one included; `
+    + 'you changed the words of a line other places share'
+  : SHARE_HINT))
 const TARGET_HINT: Record<FeedbackTarget, string> = {
   point: 'one buy day',
   family: 'one family of hits: from its first to its last buy day',
@@ -293,6 +309,7 @@ const lineOps: LinesOps = {
   split: (i, at) => fb.splitLine(i, at),
   mergeUp: i => fb.mergeUp(i),
   restore: (lines, cur) => fb.replaceLines(lines, cur),
+  pickLine: (i, pick) => fb.pickLine(i, pick),
 }
 const headOps: HeadOps = {
   dial: (i, j, which, steps) => fb.dialHead(i, j, which, steps),
@@ -404,7 +421,7 @@ function onKey(e: KeyboardEvent) {
   e.preventDefault()
   e.stopPropagation()
   if (act === 'back') fb.escape()
-  else if (act === 'save') trySave(null)
+  else if (act === 'save' && !editor.value?.takeEnter()) trySave(null)     // 提示列表开着时 Enter 是挑提示
 }
 /**
  * 焦点在面板里时的守卫(面板根上的冒泡监听):面板里的元素先接到这一下(note 打字;元素自己的按键处理照常),
