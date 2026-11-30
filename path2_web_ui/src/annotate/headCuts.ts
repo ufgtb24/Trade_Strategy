@@ -39,7 +39,7 @@
  * 为准,两边用同一个 tagTitle 写悬停,所以存前存后写的一样。只陈述「和 app 这里现在的切法不一样」,不判 app 对错。
  */
 import type { CutCheckEnd } from '../types'
-import { cutSpan, type AnnCut, type AnnLineNode } from './model'
+import { cutSpan, type AnnCut, type AnnLineNode, type SeenFrom } from './model'
 import { overlaps, type HitShape, type Span } from './lineHeads'
 
 export type HeadEnd = 'start' | 'end'
@@ -82,12 +82,18 @@ export interface HeadCtx {
 /** 块上一头的样子:day 是块上写的日子(开口又没动为 null,写 `…`);app 是这一头「app 那天」。 */
 export interface EndView { day: string | null; state: 'app' | 'agree' | 'moved'; app: string }
 
+/** 一块上补认的样子:on 记着一份补认;start、end 是它的日期(不带日期为 null);waiting 正等你在主图上拖一段给它日期。 */
+export interface AddView { on: boolean; start: string | null; end: string | null; waiting: boolean }
+
 /**
  * 行首上一块的样子(面板给编辑器的,components/LinesEditor.vue 照它画):
- * - dialable:拨不拨得动(有这只股票这一次的现算结果、块有见到的段、对着的不是否认或补认);
- * - point:点事件 node,只有一个日子;start、end:两头的样子(见到的段为空时为 null);
+ * - dialable:拨不拨得动(有这只股票这一次的现算结果、块有见到的段、不是买点 node、对着的不是否认);
+ * - point:点事件 node,只有一个日子;start、end:两头的样子(见到的段为空时为 null;否认时照 app 那天写);
  * - groups:这一处这个 node 有几组事件(取不到为 0),group:这一块绑的是第几组(从 0 起;对不上为 -1);
- * - tag:`≠app` 的悬停(tagTitle),不挂为 null。
+ * - tag:`≠app` 的悬停(tagTitle),不挂为 null;
+ * - buy:买点 node(只能挂、不能拨,悬停指向正样本);from:见到的段从哪来(块存下的 seen_from,空白为 null);
+ * - deny:对着的是不是否认(没有事件的块、买点 node 不能否认,为 null);add:补认的样子(买点 node 不给,为 null);
+ * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node)。
  */
 export interface HeadView {
   dialable: boolean
@@ -97,6 +103,11 @@ export interface HeadView {
   groups: number
   group: number
   tag: string | null
+  buy: boolean
+  from: SeenFrom | null
+  deny: boolean | null
+  add: AddView | null
+  editable: boolean
 }
 
 /** 几段日期的外包络;没有段为 null。 */

@@ -39,22 +39,24 @@ import { useFeedbackStore } from '../src/stores/feedback'
 
 const DATES = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09', '2025-01-10']
 
-// plateau 容器引用 step(第 2 根,01-06)与 today(点事件,买点);h4 在 01-08 买,h6 的 today 占 01-09～01-10
+// plateau 容器引用 step(第 2 根,01-06)、today(点事件,买点)与 mark(点事件,不是买点,和 today 同起止;买点 node
+// 只能挂、不能拨,拨点事件用它);h4 在 01-08 买,h6 的 today 占 01-09～01-10
 const ev = (node: string, s: number, e: number, child_refs: Record<string, string[]> = {}): EventDict =>
   ({ instance_id: `${node}_${s}_${e}#0`, node_id: node, instance_idx: 0, start_idx: s, end_idx: e, child_refs })
-const S2 = ev('step', 2, 2), T4 = ev('today', 4, 4), T6 = ev('today', 5, 6)
-const P4 = ev('plateau', 0, 4, { step: [S2.instance_id], today: [T4.instance_id] })
-const P6 = ev('plateau', 0, 6, { step: [S2.instance_id], today: [T6.instance_id] })
+const S2 = ev('step', 2, 2), T4 = ev('today', 4, 4), T6 = ev('today', 5, 6), M4 = ev('mark', 4, 4), M6 = ev('mark', 5, 6)
+const P4 = ev('plateau', 0, 4, { step: [S2.instance_id], today: [T4.instance_id], mark: [M4.instance_id] })
+const P6 = ev('plateau', 0, 6, { step: [S2.instance_id], today: [T6.instance_id], mark: [M6.instance_id] })
 const hit = (id: string, p: EventDict): HitDict =>
   ({ hit_id: id, start_idx: p.start_idx, end_idx: p.end_idx, node_index: { plateau: p.instance_id }, children: [] })
 
 const run = (ver = 'v1') => ({
   symbol: 'AAA', app: 'app1',
-  analysis: { events: [S2, T4, T6, P4, P6], hits: [hit('h4', P4), hit('h6', P6)] },
+  analysis: { events: [S2, T4, T6, M4, M6, P4, P6], hits: [hit('h4', P4), hit('h6', P6)] },
   pattern_spec: { pattern_id: 'app1', event_styles: {}, debug_enabled_nodes: [], topology: { edges: [], nodes: [
     { node_id: 'plateau', where_rules: [] },
     { node_id: 'step', where_rules: [], parent_refs: [['plateau', 'step']] },
     { node_id: 'today', where_rules: [], is_point: true, parent_refs: [['plateau', 'today']] },
+    { node_id: 'mark', where_rules: [], is_point: true, parent_refs: [['plateau', 'mark']] },
   ] } },
   scan: { end_node: 'plateau.today', app_ver: ver } as any,
 }) as any
@@ -244,47 +246,47 @@ describe('几种 node', () => {
   it('点事件 node:一个日子,起止一起挪', async () => {
     const { ann, fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
-    fb.toggleNode('today')
+    fb.toggleNode('mark')
     expect(fb.panelHeads[0][0]).toMatchObject({ point: true, start: { day: '2025-01-08', state: 'app' } })
     fb.dialHead(0, 0, 'start', 1)
     expect(fb.panelHeads[0][0].start).toEqual({ day: '2025-01-09', state: 'moved', app: '2025-01-08' })
     write(fb, '该晚一天')
     fb.save()
     await ann.flushed()
-    expect(cutOps()[0].value).toMatchObject({ node: 'today', start: '2025-01-09', end: '2025-01-09' })
+    expect(cutOps()[0].value).toMatchObject({ node: 'mark', start: '2025-01-09', end: '2025-01-09' })
   })
 
-  it('×n:这一处有两组 today,默认绑第一个买点日那组;换到第二组后拨的是第二组(块的见到的段跟着换)', async () => {
+  it('×n:这一处有两组 mark,默认绑第一个买点日那组;换到第二组后拨的是第二组(块的见到的段跟着换)', async () => {
     const { ann, fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
-    fb.toggleNode('today')
+    fb.toggleNode('mark')
     expect(fb.panelHeads[0][0]).toMatchObject({ groups: 2, group: 0, start: { day: '2025-01-08' } })
     fb.cycleGroup(0, 0)
-    expect(fb.panel!.lines[0].nodes[0]).toEqual({ node: 'today', seen: [['2025-01-09', '2025-01-10']], ver: 'v1', ref: REF,
+    expect(fb.panel!.lines[0].nodes[0]).toEqual({ node: 'mark', seen: [['2025-01-09', '2025-01-10']], ver: 'v1', ref: REF,
                                                  seen_from: 'hit' })
     expect(fb.panelHeads[0][0]).toMatchObject({ groups: 2, group: 1 })
     fb.dialHead(0, 0, 'start', -1)
     write(fb, '第二次')
     fb.save()
     await ann.flushed()
-    expect(cutOps()[0].value).toMatchObject({ node: 'today', seen: [['2025-01-09', '2025-01-10']], start: '2025-01-08',
+    expect(cutOps()[0].value).toMatchObject({ node: 'mark', seen: [['2025-01-09', '2025-01-10']], start: '2025-01-08',
                                               end: '2025-01-08' })
     fb.cycleGroup(0, 0)                                                // 面板已关:什么都不做
   })
 
   it('开口那一头:写 …,第一次拨从第一个买点日那段起(D4),认可存的也是它', async () => {
-    // 一族:两个 hit 的 today 起点都在 01-08,终点不同 → 终点开口
-    const T48 = ev('today', 4, 4), T49 = { ...ev('today', 4, 5), instance_id: 'today_4_5#0' }
-    const Q4 = ev('plateau', 0, 4, { step: [S2.instance_id], today: [T48.instance_id] })
-    const Q5 = ev('plateau', 0, 5, { step: [S2.instance_id], today: [T49.instance_id] })
+    // 一族:两个 hit 的 mark 起点都在 01-08,终点不同 → 终点开口
+    const M48 = ev('mark', 4, 4), M49 = { ...ev('mark', 4, 5), instance_id: 'mark_4_5#0' }
+    const Q4 = ev('plateau', 0, 4, { step: [S2.instance_id], today: [T4.instance_id], mark: [M48.instance_id] })
+    const Q5 = ev('plateau', 0, 5, { step: [S2.instance_id], today: [T6.instance_id], mark: [M49.instance_id] })
     const { fb, view } = await setup()
     const r = run()
-    r.analysis = { events: [S2, T48, T49, Q4, Q5], hits: [hit('q4', Q4), hit('q5', Q5)] }
-    r.pattern_spec.topology.nodes[2].is_point = false
+    r.analysis = { events: [S2, T4, T6, M48, M49, Q4, Q5], hits: [hit('q4', Q4), hit('q5', Q5)] }
+    r.pattern_spec.topology.nodes[3].is_point = false
     view.setLinkedRun(r)
     await settle()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
-    fb.toggleNode('today')
+    fb.toggleNode('mark')
     expect(fb.panel!.lines[0].nodes[0].seen).toEqual([['2025-01-08', '2025-01-08'], ['2025-01-08', '2025-01-09']])
     expect(fb.panelHeads[0][0].end).toEqual({ day: null, state: 'app', app: '2025-01-08' })
     fb.dialHead(0, 0, 'end', 1)
@@ -300,7 +302,7 @@ describe('一份记录盖住几组', () => {
   it('第一组拨到第二组那天:换到第二组后显示的是同一份、按记录自己的见到的段判,是拨过不是认可', async () => {
     const { fb } = await setup()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-09', target: 'range' })
-    fb.toggleNode('today')
+    fb.toggleNode('mark')
     fb.dialHead(0, 0, 'start', 1)                                      // 01-08 → 01-09,落进第二组
     fb.cycleGroup(0, 0)
     expect(fb.panelHeads[0][0]).toMatchObject({ group: 1, start: { day: '2025-01-09', state: 'moved', app: '2025-01-08' } })
