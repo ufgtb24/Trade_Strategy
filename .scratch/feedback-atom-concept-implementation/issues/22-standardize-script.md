@@ -1,8 +1,9 @@
 # 旧反馈标准化的一次性脚本
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 11, 21
+Claimed: 2026-11-30 parallel-tickets ticket-22 @ worktree impl/22-standardize-script
 
 ## Purpose
 
