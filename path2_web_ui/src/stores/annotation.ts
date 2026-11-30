@@ -21,6 +21,8 @@
  *   本页还记住点过的,当前样本重算推断时不会把点掉的框又收回来。跨过样本日的框收不进。
  * - 当前 pattern(顶栏 pattern 一格)记在浏览器里,刷新后还在;null 为 unsorted。
  * - 按编号打开样本(openSample):打开它所在的图并选中它,不换当前 pattern。
+ * - 样本的 note(saveSampleNote,编辑器在 stores/sampleNote.ts):整个换掉 note 与 lines,行首拨出的切法记录同一批写
+ *   (同 saveFeedback 的 cuts);不要求 compare。
  *
  * 归组与 pattern 页(派生量见 annotate/grouping.ts):
  * - unsorted 页整行 move:同一批改这一行全部样本的 pattern(名字是新的就同一批新建);
@@ -60,6 +62,7 @@ import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api
 import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, cutValue, featureByName, featureValue, feedbackValue, findBox,
   findCut, findFeedback, findSample, linesNodes, linesNote, mergePlan, mergeRecords, newId, sampleValue, toggleAttr,
+  withSampleNote,
   toggleParent, unmergedBox, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type MergePlan, type MergeRecord, type ParentRow,
@@ -80,9 +83,11 @@ export type LoadStatus = 'idle' | 'loading' | 'ready' | 'unavailable' | 'load_fa
 export type SidebarTab = 'selection' | 'features' | 'pattern' | 'feedback'
 /** 顶栏的工具;feedback 只在 compare 出现(拖一段日期,对这段里 app 的买点作答,spec 6.13)。 */
 export type Tool = 'box' | 'point' | 'feedback'
-/** 存反馈时一起写的一份切法记录(stores/feedback.ts 的 cutWrites):id 为 null 是新的一份(编号存时取);
- *  value 为 null 是删掉 id 那份(两头都回到没动)。value 不带编号与股票(股票取这条反馈的)。 */
+/** 存反馈、样本的 note 时一起写的一份切法记录(stores/lineDraft.ts 的 cutWrites):id 为 null 是新的一份(编号存时取);
+ *  value 为 null 是删掉 id 那份(两头都回到没动)。value 不带编号与股票(股票取这条记录的)。 */
 export interface CutWrite { id: string | null; value: Omit<AnnCut, 'id'> | null }
+/** 样本要存的 note(saveSampleNote):新写法给 lines(note 由它派生),旧写法给一段 note;都不给 = 不带 note。 */
+export interface SampleNote { lines?: AnnLine[]; note?: string }
 
 /** 一条保存被拒的原因:code、后端的原话,以及涉及的样本、框编号(有就带)。 */
 export interface SaveProblem { code: string; message: string; sample?: string; box?: string }
@@ -186,6 +191,27 @@ function storedValue(s: AnnState, kind: AnnKind, id: string): Record<string, unk
   if (kind === 'feedback') { const h = findFeedback(s, id); return h ? feedbackValue(h.chart.symbol, h.feedback) : null }
   if (kind === 'annotated_cut') { const h = findCut(s, id); return h ? cutValue(h.chart.symbol, h.cut) : null }
   return null
+}
+
+/** 同一批里一起写的切法记录(CutWrite)换成要写的值:新的一份按 seqs 依次取编号(取走的序号从 seqs 里拿掉),
+ *  值带上股票;要删的 value 为 null。 */
+function cutOpsFor(symbol: string, cuts: readonly CutWrite[], machine: string,
+                   seqs: number[]): { id: string; value: Record<string, unknown> | null }[] {
+  return cuts.map((c) => {
+    const cid = c.id ?? newId('c', machine, seqs.shift()!)
+    return { id: cid, value: c.value ? cutValue(symbol, { ...c.value, id: cid }) : null }
+  })
+}
+
+/** 切法记录的操作:和眼下存下的一样的不写,要删的已不在的跳过;base 各取各的修改记录。 */
+function cutWriteOps(r: AnnRead, cutOps: readonly { id: string; value: Record<string, unknown> | null }[]): AnnOp[] {
+  const ops: AnnOp[] = []
+  for (const c of cutOps) {
+    const now = storedValue(r.state, 'annotated_cut', c.id)
+    if (c.value === null ? !now : JSON.stringify(now) === JSON.stringify(c.value)) continue
+    ops.push({ kind: 'annotated_cut', id: c.id, base: baseOf(r, 'annotated_cut', c.id), value: c.value })
+  }
+  return ops
 }
 
 /**
@@ -616,13 +642,29 @@ export const useAnnotationStore = defineStore('annotation', () => {
     commit(sampleIntent(sampleId, x => ({ ...x, judgment })))
   }
 
-  function setSampleNote(sampleId: string, note: string): void {
-    commit(sampleIntent(sampleId, x => {
-      const next = { ...x }
-      if (note.trim()) next.note = note
-      else delete next.note
-      return next
-    }))
+  /**
+   * 存一个样本的 note(正样本 note 的编辑器,stores/sampleNote.ts;负样本同一格):整个换掉 note 与 lines 两个键。
+   * 换法见 annotate/model.ts 的 withSampleNote(新写法 note 由 lines 派生)。cuts 是同一批里一起写的切法记录(见 CutWrite,同 saveFeedback 的 cuts:新的一份
+   * 编号此刻取定,和存下的一样的不写,要删的已不在的跳过)。和存下的一样、又没有切法记录要写时不写。
+   * 不要求 compare:只改字、标原子、整行挑来在 annotate 下照样存得了;切法记录只在有这只股票的现算结果时才会有。
+   * 返回存没存(样本找不到、还没读到标注时不存)。
+   */
+  function saveSampleNote(sampleId: string, content: SampleNote, cuts: readonly CutWrite[] = []): boolean {
+    const hit = state.value ? findSample(state.value, sampleId) : null
+    if (!machine.value || !hit) return false
+    const symbol = hit.chart.symbol
+    const cutOps = cutOpsFor(symbol, cuts, machine.value, takeSeqs(cuts.filter(c => c.id === null && c.value).length))
+    const write = sampleIntent(sampleId, x => withSampleNote(x, content))
+    commit((r) => {
+      const ops: AnnOp[] = []
+      const h = findSample(r.state, sampleId)
+      if (!h) return []
+      const [op] = write(r)
+      if (op && JSON.stringify(sampleValue(h.chart.symbol, h.sample)) !== JSON.stringify(op.value)) ops.push(op)
+      ops.push(...cutWriteOps(r, cutOps))
+      return ops
+    })
+    return true
   }
 
   /** pattern 名还不在读结果里时,给出新建它的操作(同一批里先建 pattern、再让样本用它)。 */
@@ -721,10 +763,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     const seqs = takeSeqs((id ? 0 : 1) + fresh)
     if (!id) id = newId('f', machine.value, seqs.shift()!)
     const fid = id
-    const cutOps = cuts.map((c) => {
-      const cid = c.id ?? newId('c', machine.value!, seqs.shift()!)
-      return { id: cid, value: c.value ? cutValue(draft.symbol, { ...c.value, id: cid }) : null }
-    })
+    const cutOps = cutOpsFor(draft.symbol, cuts, machine.value, seqs)
     const fb = draftToFeedback(draft, { id: fid, pattern, app_id: run.app, app_ver: appVer })
     const value = feedbackValue(draft.symbol, fb)
     const editing = !!draft.id
@@ -750,11 +789,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
         }
       }
       ops.push(...lineShareOps(r, fid, lineShares))
-      for (const c of cutOps) {
-        const now = storedValue(r.state, 'annotated_cut', c.id)
-        if (c.value === null ? !now : JSON.stringify(now) === JSON.stringify(c.value)) continue
-        ops.push({ kind: 'annotated_cut', id: c.id, base: baseOf(r, 'annotated_cut', c.id), value: c.value })
-      }
+      ops.push(...cutWriteOps(r, cutOps))
       return ops
     })
     return fid
@@ -954,7 +989,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
     toggleBoxParent, setDefinition, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
-    placeSample, toggleMember, setJudgment, setSampleNote, setSamplePattern, moveSamples, setPatternDefinition,
+    placeSample, toggleMember, setJudgment, saveSampleNote, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition,

@@ -309,6 +309,22 @@ export function sampleValue(symbol: string, smp: AnnSample): Record<string, unkn
 }
 
 /**
+ * 样本换上要存的 note,其余键不变:content.lines 给了是新写法,note 由它派生(linesNote;派生出空串时不带 note,
+ * 同后端「正样本 note 可以为空串即不带」);没给是旧写法的一段 note(去首尾空白后为空就不带);都不给 = 不带 note。
+ */
+export function withSampleNote(smp: AnnSample, content: { lines?: readonly AnnLine[]; note?: string }): AnnSample {
+  const next: AnnSample = { ...smp }
+  delete next.note
+  delete next.lines
+  if (content.lines) {
+    next.lines = content.lines.map(copyAnnLine)
+    const note = linesNote(next.lines)
+    if (note) next.note = note
+  } else if (content.note?.trim()) next.note = content.note
+  return next
+}
+
+/**
  * 切法记录存进操作的值:带 symbol;可选键有才写(deny、add 只写 true),日期段拷一份。键序同后端
  * (id、symbol、pattern、app_id、app_ver、node、seen、start、end、deny、add、ref、note)。
  */

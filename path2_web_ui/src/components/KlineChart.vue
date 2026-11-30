@@ -147,6 +147,7 @@ import { useCompareStore } from '../stores/compare'
 import { defaultFocus } from '../annotate/compareRead'
 import { useCopyRefStore } from '../stores/copyRef'
 import { useFeedbackStore } from '../stores/feedback'
+import { useSampleNoteStore } from '../stores/sampleNote'
 import { useLandingStore } from '../stores/landing'
 import { buyDatesIn, posSamplesInside } from '../annotate/feedback'
 import { dateSpanToIdx, feedbackMarks, feedbackRowCount, feedbackTip } from '../render/feedbackStrip'
@@ -225,6 +226,8 @@ const cmpLayout = computed(() => {
 // compare 的反馈(spec 6.13):hits 行底下的反馈带画这只股票、当前 pattern、用户自己挑的反馈;配色照后端给的状态,
 // 选中的那条(侧栏点行、点记号时设)描边加粗。app 模式不画(只在 renderCompareSub 里用)
 const fb = useFeedbackStore()
+// 样本 note 的行首上点了 add、等你在主图上拖一段时,拖出的一段交给它(同反馈面板)
+const sampleNote = useSampleNoteStore()
 const copyRef = useCopyRefStore()   // 「复制指代」:Shift+C 复制当前选中的东西
 const cmpFeedbackList = computed(() => (compareReady.value ? ann.feedbackOf(symbol.value) : []))
 // 选中的那一个就是哪条反馈:图上选中的是它;或路径清空而反馈还选着(侧栏点行后换图的那一下)。
@@ -1266,8 +1269,9 @@ const annGestures = createAnnotateGestures({
   setDraft: (d) => { draft.value = d },
   setRange: setRangeBand,
   rangeDone: onRangeDone,
-  awaitingSpan: () => !!fb.awaiting && fb.panel?.symbol === symbol.value,
-  spanDone: (start, end) => { swallowSpanClick(); fb.takeSpan(start, end) },
+  awaitingSpan: () => (!!fb.awaiting && fb.panel?.symbol === symbol.value)
+    || (!!sampleNote.awaiting && sampleNote.draft?.symbol === symbol.value),
+  spanDone: (start, end) => { swallowSpanClick(); if (!fb.takeSpan(start, end)) sampleNote.takeSpan(start, end) },
   selectedFeedback: selectedFeedbackRange,
   resizeFeedback: onFeedbackResized,
   setPreview: (b) => { preview.value = b },

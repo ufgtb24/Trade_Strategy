@@ -358,7 +358,7 @@ describe('样本与成员框', () => {
     const s = await withChart()
     const id = s.placeSample('AAA', '2025-02-28')!
     s.setJudgment(id, 'neg')
-    s.setSampleNote(id, '放量不够')
+    s.saveSampleNote(id, { note: '放量不够' })
     s.setSamplePattern(id, ' W底 ')
     await s.flushed()
     expect(fake.batches.at(-1)!.map((o: any) => o.kind)).toEqual(['pattern', 'sample'])
