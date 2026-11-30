@@ -1,6 +1,6 @@
 # 票 17 测试记录
 
-代码版本：开工基线 ace93f77（调度分支 annotation-path2 上本票认领那一提交）；改后测到 4bb14758（审查处理之后的最后一处代码改动）。worktree 自己的 `.venv`（`uv sync`）、前端 `npm ci`。e2e 跑前按调度要求把本 worktree 的 `configs/path2_web.yaml` 端口临时改成后端 8097、前端 5197（`git update-index --skip-worktree`，不提交），基线与改后在同样设置下跑；5197 上的 vite 由本 worktree 的 playwright 起（开跑前 8097 / 5197 都空着，开跑后核过监听 5197 的进程工作目录是本 worktree 的 `path2_web_ui`）；全量前改回 8001 / 5171 并取消 skip-worktree。e2e 一律临时后端加临时标注目录，没碰 `annotations/`，没用 playwright 碰用户开着的标注工具。跑 e2e 期间没改源码。
+代码版本：开工基线 ace93f77（调度分支 annotation-path2 上本票认领那一提交）；改后测到 4bb14758（审查处理之后的最后一处代码改动），全量另在合进调度分支后的 c57af7ad 上跑过。worktree 自己的 `.venv`（`uv sync`）、前端 `npm ci`。e2e 跑前按调度要求把本 worktree 的 `configs/path2_web.yaml` 端口临时改成后端 8097、前端 5197（`git update-index --skip-worktree`，不提交），基线与改后在同样设置下跑；5197 上的 vite 由本 worktree 的 playwright 起（开跑前 8097 / 5197 都空着，开跑后核过监听 5197 的进程工作目录是本 worktree 的 `path2_web_ui`）；全量前改回 8001 / 5171 并取消 skip-worktree。e2e 一律临时后端加临时标注目录，没碰 `annotations/`，没用 playwright 碰用户开着的标注工具。跑 e2e 期间没改源码。
 
 ## 结果
 
@@ -10,7 +10,7 @@
 | 新 e2e `feedback-groups.spec.ts`（3 例） | — | 5b4ad4c5 上第一次整跑即 3 例全过；ad96c903 上随上面那批再过一次；审查处理后（4bb14758）与 `feedback.spec.ts` 一起重跑：13 例 12 过，失败的只有上面那处光标 |
 | `npx vue-tsc --noEmit` | — | 0 错误（fa6fadad、4bb14758） |
 | 相关测试 `python3 ~/.claude/skills/test-suite/scripts/select_tests.py --run` | — | 挑中 `cmd:vitest`（整套前端单测，2404 例里的前端部分），`unseen: path2_web/GLOSSARY.md`（没有测试读它，grep 核过）。ad96c903、4bb14758 上各跑一次：`final: ok=1` |
-| 全量 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（端口已改回） | — | 4bb14758（调度分支没前进，不用合）：`final: known=3 ok=206`，2404 例全跑完（complete=true）。失败的只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg） |
+| 全量 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（端口已改回） | — | 4bb14758：`final: known=3 ok=206`，2404 例全跑完（complete=true）。拿锁合回时调度分支多了一个只改 `tests/path2/test_first_passage.py` 的提交 96e186e4，合进来（c57af7ad）后重跑：`final: known=3 ok=206`，2404 例全跑完。两次失败的都只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg） |
 | 改动文件新加的行里 grep `docs/research` | — | 只出现在本目录两份审查报告转述「grep 为空」的句子里；代码、测试、词表、说明书新加的行里没有。旧 spec 里原有的 12 处不是本票加的 |
 
 ## 因行为有意改变而改的现有断言
