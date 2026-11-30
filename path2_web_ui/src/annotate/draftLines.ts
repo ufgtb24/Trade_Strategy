@@ -53,6 +53,11 @@ export interface DraftLine {
   pick?: LinePick
 }
 
+/** 终点「到当天」的现象时段落到一处时的终点:这一处范围的末日 last;早于起点时取起点。 */
+export function toDayEnd(start: string, last: string): string {
+  return last < start ? start : last
+}
+
 /** 存下的现象时段 → 草稿里的(「到当天」的没有终点)。 */
 export function draftStretch(st: AnnStretch): DraftStretch {
   return 'to_day' in st ? { start: st.start, toDay: true } : { start: st.start, end: st.end }

@@ -29,7 +29,8 @@
  *   (panelClash)、别的股票的日期(panelForeign)都是和正样本的 note 共用的那一份(stores/lineDraft.ts,规则写在它的
  *   模块说明里);现象时段只有反馈挂(stretchable):`+stretch`(toggleStretch,当前行挂着时 panelCurStretch、
  *   等你拖一段时 stretchWaiting,拖完 stretchLanded 加一)、重拖(stretchDates,stretchRedrag)、`to_day`
- *   (stretchToDay)、块上的 `to stretch`(toStretchHead)。这里给它反馈的几样:这一处是面板的范围;存下的基准 event 起止是面板的 reference(基准 node 不是现在声明的那个时不用);
+ *   (stretchToDay)、块上的 `to stretch`(toStretchHead)。这里给它反馈的几样:这一处是面板的范围;存下的基准 event
+ *   起止是面板的 reference(基准 node 不是现在声明的那个时不用);
  *   见到的段的退路第 ② 档是改的这条反馈存下的段(它存下的块、基准 event 起止,版本照它存下的);新的一份切法记录写
  *   当前 pattern。提示列表(原话编辑器弹出,规则见 annotate/hints.ts):panelHints 是交给编辑器的候选与上下文;
  *   整行挑来的在反馈之间是共享(见下「共享的一行」)。

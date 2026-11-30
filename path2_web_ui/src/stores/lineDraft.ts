@@ -44,8 +44,8 @@ import {
   chartOf, cutSpan, cutValue, findFeedback, findSample, lineText, type AnnCut, type AnnLineNode, type AnnState,
 } from '../annotate/model'
 import {
-  mergeUp as mergeLineUp, placeStretch, setStretch, setText, splitLine as splitDraftLine, toggleNode as toggleLineNode,
-  withText, type DraftLine, type DraftStretch,
+  mergeUp as mergeLineUp, placeStretch, setStretch, setText, splitLine as splitDraftLine, toDayEnd,
+  toggleNode as toggleLineNode, withText, type DraftLine, type DraftStretch,
 } from '../annotate/draftLines'
 import { fromBody, type AtomSpan } from '../annotate/atomText'
 import { buildHintPool, type ForeignSource, type HintPool, type LinePick } from '../annotate/hints'
@@ -527,7 +527,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     if (!d || !st) return
     const last = host.place(d).end
     const next: DraftStretch = st.toDay
-      ? { start: st.start, end: st.end ?? (last < st.start ? st.start : last) }
+      ? { start: st.start, end: st.end ?? toDayEnd(st.start, last) }
       : { ...st, toDay: true }
     setLines(setStretch(d.lines, i, next), d.cur)
   }

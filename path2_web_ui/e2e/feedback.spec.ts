@@ -1305,7 +1305,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await openCompare(page, dates[f0])
     await zoomTo(page, F.start - 6, f1 + 8)
 
-    // ── 选中 F 这一族、按 Enter:family 面板;nodes 一行只有 node 按钮(没有 dag),note 必填 ──
+    // ── 选中 F 这一族、按 Enter:family 面板;nodes 一行只有 node 按钮与末尾的 +stretch(没有 dag),note 必填 ──
     await clickFamily(page, F.start)
     await openFb(page)
     await expect(panel(page)).toHaveAttribute('data-target', 'family')
@@ -1313,7 +1313,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const rowBtns = await page.getByTestId('feedback-nodes').locator('button')
       .evaluateAll(els => els.map(e => e.getAttribute('data-testid')))
     expect(rowBtns.length).toBeGreaterThanOrEqual(2)
-    expect([...new Set(rowBtns)]).toEqual(['feedback-node'])
+    expect([...new Set(rowBtns)]).toEqual(['feedback-node', 'feedback-stretch'])
     const note = page.getByTestId('feedback-note').first()      // 第一行的原话
     await expect(note).toHaveAttribute('placeholder', 'required')
     expect(await note.evaluate(e => e.tagName)).toBe('TEXTAREA')

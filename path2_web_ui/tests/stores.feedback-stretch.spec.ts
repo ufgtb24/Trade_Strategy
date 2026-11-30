@@ -205,6 +205,20 @@ describe('Esc 逐层退', () => {
     expect(fb.panel).toBeNull()
   })
 
+  it('三档:提示列表、等你拖一段、面板同时在时,Esc 先收提示,再退出等待,最后关面板', async () => {
+    const { fb } = await setup()
+    openRange(fb)
+    fb.toggleStretch()
+    let hintsOpen = true
+    fb.holdEsc('hints', () => { hintsOpen = false })                      // 原话编辑器弹出提示列表时叠的那一层
+    fb.escape()
+    expect([hintsOpen, fb.stretchWaiting, fb.panel !== null]).toEqual([false, true, true])
+    fb.escape()
+    expect([fb.stretchWaiting, fb.panel !== null]).toEqual([false, true])
+    fb.escape()
+    expect(fb.panel).toBeNull()
+  })
+
   it('重拖时按 Esc:已有的现象时段照旧', async () => {
     const { fb } = await setup()
     openRange(fb)

@@ -48,7 +48,7 @@
         <span v-if="!fb.panelNodes.length" class="ann-nil">none</span>
         <button type="button" :class="['ann-btn', { on: fb.panelCurStretch, waiting: fb.stretchWaiting }]"
                 data-testid="feedback-stretch" :data-on="String(fb.panelCurStretch)" :data-waiting="String(fb.stretchWaiting)"
-                :title="stretchTitle" @mousedown.prevent @click="toggleStretch">+stretch</button>
+                :title="plusStretchTitle" @mousedown.prevent @click="toggleStretch">+stretch</button>
       </div>
 
       <template v-if="p.legacy.length">
@@ -305,7 +305,7 @@ const reason = computed<Reason | null>(() => {
 })
 
 /** `+stretch` 的悬停:等着拖时写等什么;当前行挂着时写再点拿掉;否则写它是什么、怎么挂 */
-const stretchTitle = computed(() => (fb.stretchWaiting
+const plusStretchTitle = computed(() => (fb.stretchWaiting
   ? 'waiting for a drag on the main chart (a click is one day) for a stretch on the current line; '
     + 'Esc or a click here stops waiting'
   : fb.panelCurStretch ? "+stretch: the current line has a stretch; click to take it off"
