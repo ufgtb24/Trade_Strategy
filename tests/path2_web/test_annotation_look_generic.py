@@ -84,6 +84,7 @@ def test_switch_does_not_run_the_app_and_names_no_pattern(monkeypatch, capsys):
 
 @pytest.mark.parametrize("app", ["-", "new_step"])
 def test_switch_accepts_no_app(monkeypatch, capsys, app):
+    """app 那一格写 - 或写现成 app 的名字,开关打开时都照样出读数。"""
     import path2_web.app_run as app_run
     import path2_web.config as config
     monkeypatch.setattr(app_run, "load_bars", lambda cfg, symbol: _pkl_like())

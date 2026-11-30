@@ -20,7 +20,7 @@ test_annotation_revision 的假 app 与临时标注,不读真实标注、不读�
   命令行给 --round 时按定格时的标注取那一行。
 - 行首新写法上的四样(票 20):出自原子、对着切法记录、读哪一段、node 改名,各自写得进、认得回来,和别的固定句同在
   一行时互不混;写法不对、对不上标注或 app 时照现行校验拒写、原文件逐字不变;自由文字里手拼拒写、原话里的同样字样
-  不算;切法题的新作答(有意改、随手写、归哪个 node、单独一段、以哪处为准、否认的两种、原话日期就是起止)与说的是哪
+  不算;切法题的新作答(有意改、随手拨的、归哪个 node、单独一段、以哪处为准、否认的两种、原话日期就是起止)与说的是哪
   一头认得回来,新起的切法行要写成 <node>.cut;命令行的 atom、cutref、reads、rename、cut --cuts 经 read_annotations
   读标注。
 """
@@ -1416,6 +1416,7 @@ ROW3_STATE = 'declined 2026-11-17 两轮之间用户说：「这两天「不算�
 
 
 def _esc(text: str) -> str:
+    """把报错原文当正则用时,转义里面的括号和竖线。"""
     return text.replace("(", r"\(").replace(")", r"\)").replace("|", r"\|")
 
 
@@ -1607,7 +1608,7 @@ def test_rename_refused(mp, call, pattern):
     ("prevail:f-pc-2/2", None, "以 f-pc-2/2 那处为准"),
     ("absent", None, "否认的那段根本不该有"),
     ("merge", None, "否认的那段并进前一次就对了"),
-    ("text", None, "原话里的日期就是这一块的起止"),
+    ("text_dates", None, "原话里的日期就是这一块的起止"),
 ])
 def test_cut_answers_written_and_read_back(mp, choice, end, text):
     """切法题的新作答一过:新起的 <node>.cut 行写得进,作答与说的是哪一头认得回来(decisions 的 value / end)。"""

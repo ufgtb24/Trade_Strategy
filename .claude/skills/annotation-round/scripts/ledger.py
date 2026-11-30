@@ -31,7 +31,7 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
         [--new [--from ID...]] [--head H]              切法题的作答(开头词同 outbound;新起的行 where 写成
                                                        <node>.cut,一个 node 一行)。CH:change / keep / intended /
                                                        casual / to:<node> / separate / prevail:<编号> / absent / merge /
-                                                       text(含义见 --help);--end:作答说的是哪一头;--cuts:这道题问的
+                                                       text_dates(含义见 --help);--end:作答说的是哪一头;--cuts:这道题问的
                                                        是哪几份切法记录,同一次写入里接一句「对着切法记录」
     consent --ids ID... --quote Q [--where W | --row N] [--new]
                                                        用户同意这几条反馈「不再作数」
@@ -174,7 +174,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--choice", required=True,
                    help="change(改切法)/ keep(现在的切法对)/ intended(有意改,照他拨的)/ casual(随手拨的,照原来的认法)/ "
                         "to:<node>(这几根归 <node>)/ separate(是单独的一段)/ prevail:<编号>(以那一处为准)/ "
-                        "absent(否认的那段根本不该有)/ merge(否认的那段并进前一次就对了)/ text(原话里的日期就是这一块的起止)")
+                        "absent(否认的那段根本不该有)/ merge(否认的那段并进前一次就对了)/ text_dates(原话里的日期就是这一块的起止)")
     p.add_argument("--charts", required=True)
     p.add_argument("--end", choices=["start", "end"], help="作答说的是哪一头(如「差一根无所谓」记 keep 并写明是哪一头)")
     p.add_argument("--cuts", nargs="+", default=[], help="这道题问的是哪几份切法记录(c-…),同一次写入里接一句")

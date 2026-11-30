@@ -359,15 +359,21 @@ def _bar_lines(win, day: list, start: str, end: str, before: int, after: int, bu
     return out + _table(["日期", "开", "高", "低", "收", "涨跌", "量", "量比", "买" if buy_days is not None else "备注"], rows)
 
 
-def bars_only(symbol: str, start: str, end: str, *, before: int = 10, after: int = 0, cfg=None) -> str:
-    """没有 app 时只看 K 线:经 path2_web/app_run.py 的 load_bars 读训练段副本(截到训练段末日),不跑任何 app。"""
+def _train_bars(symbol: str, cfg=None) -> tuple:
+    """一只股票截到训练段末日的行情 (win, day, 训练段末日):经 path2_web/app_run.py 的 load_bars 读训练段副本,
+    不跑任何 app。win 的行号从 0 起,day 是各行的日期串。"""
     from path2_web.app_run import load_bars
     from path2_web.config import load_config
     from path2_web.data import TRAIN_END, slice_window
 
     cfg = load_config() if cfg is None else cfg
     win = slice_window(load_bars(cfg, symbol), "1900-01-01", TRAIN_END)
-    day = pd.to_datetime(win["date"]).dt.strftime("%Y-%m-%d").tolist()
+    return win, pd.to_datetime(win["date"]).dt.strftime("%Y-%m-%d").tolist(), TRAIN_END
+
+
+def bars_only(symbol: str, start: str, end: str, *, before: int = 10, after: int = 0, cfg=None) -> str:
+    """没有 app 时只看 K 线:读训练段副本(_train_bars,截到训练段末日),不跑任何 app。"""
+    win, day, TRAIN_END = _train_bars(symbol, cfg)
     out = [f"# {symbol} · {start}～{end}(只看 K 线,没有跑 app)", "",
            f"- 这只股票的行情:{day[0]}～{day[-1]}(截到训练段末日 {TRAIN_END})" if day else "- 这只股票没有行情", ""]
     return "\n".join(out + _bar_lines(win, day, start, end, before, after, None)) + "\n"
@@ -409,14 +415,8 @@ def generic_lines(win, day: list, start: str, end: str) -> list:
 
 
 def generic(symbol: str, start: str, end: str, *, cfg=None) -> str:
-    """--generic:读这只股票的训练段副本(同 bars_only,截到训练段末日),只出 generic_lines 的三样,不跑任何 app。"""
-    from path2_web.app_run import load_bars
-    from path2_web.config import load_config
-    from path2_web.data import TRAIN_END, slice_window
-
-    cfg = load_config() if cfg is None else cfg
-    win = slice_window(load_bars(cfg, symbol), "1900-01-01", TRAIN_END)
-    day = pd.to_datetime(win["date"]).dt.strftime("%Y-%m-%d").tolist()
+    """--generic:读这只股票的训练段副本(_train_bars,截到训练段末日),只出 generic_lines 的三样,不跑任何 app。"""
+    win, day, _ = _train_bars(symbol, cfg)
     out = [f"# {symbol} · {start}～{end}(通用读数,不认走势,没有跑 app)", ""]
     return "\n".join(out + generic_lines(win, day, start, end)) + "\n"
 

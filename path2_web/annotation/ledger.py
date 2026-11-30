@@ -1215,12 +1215,13 @@ CUT_ANSWERS = {"change": "改切法", "keep": "现在的切法对",
                "intended": "有意改，照用户拨的", "casual": "随手拨的，照原来的认法",
                "separate": "这几根是单独的一段",
                "absent": "否认的那段根本不该有", "merge": "否认的那段并进前一次就对了",
-               "text": "原话里的日期就是这一块的起止"}
+               "text_dates": "原话里的日期就是这一块的起止"}
 CUT_TO, CUT_PREVAIL = "to:", "prevail:"
 CUT_ENDS = {"start": "起点", "end": "终点"}       # 作答说的是哪一头(如「差一根无所谓」记 keep 并写明是终点)
-_NODE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 _NODE_RE = r"[A-Za-z_][A-Za-z0-9_]*"
-_PLACE_RE = r"[cfs]-[^\s,，、:：/（）；]+-\d+(?:/\d+)?"
+_NODE = re.compile(rf"^{_NODE_RE}$")
+_MACHINE_RE = r"[^\s,，、:：/（）；「」]+"      # 记录编号里的机器名(c- / f- / s- 后面、-<n> 前面那段)
+_PLACE_RE = rf"[cfs]-{_MACHINE_RE}-\d+(?:/\d+)?"
 CUT_CHOICE_FORMS = ", ".join([*CUT_ANSWERS, f"{CUT_TO}<node>", f"{CUT_PREVAIL}<编号>"])
 
 
@@ -1794,8 +1795,8 @@ def record_reading(path, fid: str, line: int, text: str, *, records: Mapping, wh
 # 一行一行写的反馈(行首 + 原话)上,条件行另能记四样(原子反馈 spec 第 12 节「账本」):出自哪个原子、对着哪几份切法
 # 记录、读的是哪个 node 的段、node 改名的对应。用户的陈述留在标注里,这里只记编号、地址、node 名和原子的字(原子的
 # 身份就是它的字,组名也是它)。都只在写下时核对得上标注或 app;后来那份记录删了、那一行改了,句子照样留着。
-_CUT_ID_RE = r"c-[^\s,，、:：/（）；「」]+-\d+"
-_LINE_RE = r"[fs]-[^\s,，、:：/（）；]+-\d+/\d+"
+_CUT_ID_RE = rf"c-{_MACHINE_RE}-\d+"
+_LINE_RE = rf"[fs]-{_MACHINE_RE}-\d+/\d+"
 
 
 def _app_nodes(mod) -> Optional[set]:
@@ -1803,9 +1804,9 @@ def _app_nodes(mod) -> Optional[set]:
     return None if mod is None else set(mapping_mod._dag_index(mapping_mod._spec(mod)))
 
 
-def _row_ids(lay: _Layout, idxs, new: bool, from_ids: Sequence[str]) -> set:
-    """新起的行看 --from,接着写的看那几行的 from。"""
-    return set(from_ids) if new else {x for i in idxs for x in (_rows(lay)[i].get("from") or ())}
+def _row_ids(lay: _Layout, idxs) -> set:
+    """接着写的那几行(idxs)的 from 里的全部记录编号。"""
+    return {x for i in idxs for x in (_rows(lay)[i].get("from") or ())}
 
 
 def _record_sentences(path, lay, sentences: list, *, where, row, new, from_ids, head, date, mod,
@@ -1824,7 +1825,7 @@ def _record_sentences(path, lay, sentences: list, *, where, row, new, from_ids, 
         return _row_or_new(path, lay, f"；{date} ".join(sentences), where=where, new=True, from_ids=from_ids,
                            head=head, date=date, mod=mod)
     idxs = _need_rows(lay, where=where, row=row)
-    missing = [x for x in ids_needed if x not in _row_ids(lay, idxs, False, ())]
+    missing = [x for x in ids_needed if x not in _row_ids(lay, idxs)]
     if missing:
         raise LedgerError(f"这一行的 from 不含 {', '.join(missing)}:{what}")
     if same is not None:
@@ -1865,6 +1866,7 @@ class AtomSource:
 
     @property
     def part(self) -> Optional[str]:
+        """对着的那一条的规范写法「<段> <n>[ / 口径 <m>]」(同 cite_sentence 句中的写法);没写特征为 None。"""
         if self.role is None:
             return None
         return f"{self.role} {self.number}" + (f" / 口径 {self.measure}" if self.measure is not None else "")
@@ -1929,7 +1931,7 @@ def record_atom(path, atoms: Sequence[str], *, records: Mapping, feature=None, i
         raise LedgerError("--feature 只能配一个 --atom(说的是这个原子对着哪个特征的哪一条)")
     sentences = [atom_sentence(a, records, feature=feature, item=item, features=features, by=by) for a in atoms]
     idxs = None if new else _need_rows(lay, where=where, row=row)
-    ids = set(from_ids) if new else _row_ids(lay, idxs, False, ())
+    ids = set(from_ids) if new else _row_ids(lay, idxs)
     for a in atoms:
         if not set(_atom_places(a, records)) & ids:
             raise LedgerError(f"原子「{a}」出现在 {'、'.join(_atom_places(a, records))},"
@@ -2129,11 +2131,11 @@ def renames(session: Optional[Mapping]) -> dict:
     return {old: current_node(old, step) for old in step}
 
 
-def current_node(name: str, mapping: Mapping) -> str:
+def current_node(name: str, renamed: Mapping) -> str:
     """name 顺着改名对应(renames 的结果,或一步一步的 {旧: 新})走到现在的名字;没改过名的原样返回。"""
     seen = {name}
-    while name in mapping and mapping[name] not in seen:
-        name = mapping[name]
+    while name in renamed and renamed[name] not in seen:
+        name = renamed[name]
         seen.add(name)
     return name
 
