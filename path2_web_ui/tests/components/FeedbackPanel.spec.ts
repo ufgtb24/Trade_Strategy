@@ -161,7 +161,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.get('[data-testid="feedback-symbol"]').text()).toBe('AAA')
     expect(w!.get('[data-testid="feedback-span"]').text()).toBe('2025-01-08 – 2025-01-10')
     expect(w!.get('[data-testid="feedback-target"]').text()).toBe('range')
-    expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', 'to atom', 'save'])
+    expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', '+stretch', 'to atom', 'save'])
     expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'lines'])      // 没有可挑的 issue:不出 issues 行
     for (const t of ['feedback-note', 'feedback-nodes', 'feedback-save']) expect(has(t)).toBe(true)
     for (const t of ['feedback-answer-neg', 'feedback-answer-off_pattern', 'feedback-dag', 'feedback-issues',
@@ -211,7 +211,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(document.activeElement).toBe(note)                               // 点上:光标进那一行
     const blocks = () => w!.findAll('[data-testid="feedback-head-block"]')
     expect(blocks().map(b => [b.attributes('data-node'), b.find('.ln-dates').text()])).toEqual([['step', '01-06→01-06']])
-    expect(blocks()[0].findAll('button').map(x => x.text())).toEqual(['deny', 'add'])   // 否认、补认
+    expect(blocks()[0].findAll('button').map(x => x.text())).toEqual(['dates', 'deny', 'add'])   // 收起日期、否认、补认
     expect(blocks()[0].attributes('title')).toBe("step: the app's segments here\n2025-01-06")
     await btns()[2].trigger('click')                                        // 光标在原话里不妨碍接着挂
     expect(heads(fb)).toEqual(['step', 'today'])
@@ -269,7 +269,7 @@ describe('FeedbackPanel · 样子', () => {
     await w!.findAll('[data-testid="feedback-node"]')[1].trigger('click')
     expect(fb.panel?.lines.map(l => [l.text, l.nodes])).toEqual([['太高了', []], ['', [{ node: 'step', seen: [], ver: 'v1' }]]])
     const block = w!.get('[data-testid="feedback-head-block"]')
-    expect(block.text()).toBe('stepnoneadd')                                // 没有事件:不能否认,能补认
+    expect(block.text()).toBe('stepnonedatesadd')                           // 没有事件:不能否认,能补认
     expect(block.get('.ann-nil').text()).toBe('none')
     expect(block.attributes('title')).toBe('step: no event of it here in the current app; to say one should be here, '
       + 'click add, then drag a span on the main chart')

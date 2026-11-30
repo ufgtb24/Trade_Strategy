@@ -4,11 +4,13 @@
          :data-line="i">
       <span v-if="lines.length > 1" class="ann-sym ln-no" title="line number (only shown, not saved)">{{ i + 1 }}</span>
       <div class="ln-body">
-        <div v-if="line.nodes.length" class="ann-row ln-head" :data-testid="`${tid}-head`" :title="HEAD_HINT">
+        <div v-if="line.nodes.length || line.stretch" class="ann-row ln-head" :data-testid="`${tid}-head`"
+             :title="headHint(line)">
           <template v-for="(b, j) in line.nodes" :key="j">
             <span class="ann-sym ln-block" :data-testid="`${tid}-head-block`" :data-node="b.node"
-                  :data-from="b.seen_from ?? ''" :title="blockHint(b, headOf(i, j))">
+                  :data-from="b.seen_from ?? ''" :data-show="String(b.show !== false)" :title="blockHint(b, headOf(i, j))">
               <span>{{ b.node }}</span>
+              <template v-if="b.show !== false">
               <span v-if="headOf(i, j)?.start" :class="['ln-dates', { 'is-denied': headOf(i, j)!.deny }]">
                 <template v-for="which in endsOf(i, j)" :key="which">
                   <span v-if="which === 'end'" class="ln-arrow">→</span>
@@ -25,6 +27,10 @@
               <span v-else class="ann-nil">none</span>
               <span v-if="b.seen_from === 'old'" class="ln-old" :data-testid="`${tid}-head-old`" :data-node="b.node"
                     :title="oldTitle(b)">old</span>
+              </template>
+              <button v-if="headOps?.show" type="button" class="ln-ctl" :data-testid="`${tid}-head-show`" :data-node="b.node"
+                      :data-on="String(b.show !== false)" :title="b.show === false ? SHOW_OFF_HINT : SHOW_ON_HINT"
+                      @mousedown.prevent @click="headOps.show(i, j)">dates</button>
               <button v-if="(headOf(i, j)?.groups ?? 0) > 1" type="button" class="ln-ctl" :data-testid="`${tid}-head-groups`"
                       :data-node="b.node" :data-group="headOf(i, j)!.group" :title="groupsTitle(b.node, headOf(i, j)!)"
                       :disabled="!headOps" @mousedown.prevent @click="headOps?.cycle(i, j)">×{{ headOf(i, j)!.groups }}</button>
@@ -37,16 +43,33 @@
                         :data-testid="`${tid}-head-add`" :data-node="b.node" :data-on="String(headOf(i, j)!.add!.on)"
                         :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="addTitle(b.node, headOf(i, j)!.add!)"
                         :disabled="!headOf(i, j)!.editable" @mousedown.prevent @click="headOps.add(i, j)">add</button>
-                <button v-if="headOf(i, j)!.add!.start" type="button" class="ln-ctl ln-add-dates"
+                <button v-if="headOf(i, j)!.add!.start && b.show !== false" type="button" class="ln-ctl ln-add-dates"
                         :data-testid="`${tid}-head-add-dates`" :data-node="b.node" :data-start="headOf(i, j)!.add!.start"
                         :data-end="headOf(i, j)!.add!.end" :title="ADD_DATES_HINT" :disabled="!headOf(i, j)!.editable"
                         @mousedown.prevent @click="headOps.addDates(i, j)">{{ spanText(headOf(i, j)!.add!.start!,
                                                                                          headOf(i, j)!.add!.end!) }}</button>
               </template>
+              <button v-if="headOf(i, j)?.toStretch != null && headOps?.toStretch" type="button" class="ln-ctl"
+                      :data-testid="`${tid}-head-to-stretch`" :data-node="b.node"
+                      :title="headOf(i, j)!.toStretch ? TO_STRETCH_HINT : TO_STRETCH_TAKEN_HINT"
+                      :disabled="!headOf(i, j)!.toStretch" @mousedown.prevent @click="headOps.toStretch(i, j)">to stretch</button>
             </span>
             <span v-if="headOf(i, j)?.tag" class="ann-sym ln-tag" :data-testid="`${tid}-head-tag`" :data-node="b.node"
                   :title="headOf(i, j)!.tag!">≠app</span>
           </template>
+          <!-- 现象时段(每行至多一段):起止点了重拖,to_day 切换终点到当天 -->
+          <span v-if="line.stretch" class="ann-sym ln-block" :data-testid="`${tid}-head-stretch`"
+                :data-start="line.stretch.start" :data-end="line.stretch.toDay ? '' : line.stretch.end ?? line.stretch.start"
+                :data-to-day="String(!!line.stretch.toDay)" :title="stretchTitle(line)">
+            <span>stretch</span>
+            <button type="button" :class="['ln-ctl', { waiting: stretchRedrag === i }]" :data-testid="`${tid}-stretch-dates`"
+                    :data-waiting="String(stretchRedrag === i)"
+                    :title="stretchRedrag === i ? STRETCH_WAIT_HINT : STRETCH_DATES_HINT" :disabled="!headOps?.stretchDates"
+                    @mousedown.prevent @click="headOps?.stretchDates?.(i)">{{ stretchText(line.stretch) }}</button>
+            <button type="button" :class="['ln-ctl', { on: !!line.stretch.toDay }]" :data-testid="`${tid}-stretch-to-day`"
+                    :data-on="String(!!line.stretch.toDay)" :title="line.stretch.toDay ? TO_DAY_ON_HINT : TO_DAY_OFF_HINT"
+                    :disabled="!headOps?.stretchToDay" @mousedown.prevent @click="headOps?.stretchToDay?.(i)">to_day</button>
+          </span>
         </div>
         <!-- 原话:原生文本区叠在字底下的灰底高亮层上;两层的盒子与排版一模一样,原子的灰底才对得上字 -->
         <div class="ln-ed">
@@ -151,20 +174,30 @@
  * - 拨不动(这只股票的 app 还没跑完、买点 node、否认着)时日期照样显示,不取焦点;买点 node 的悬停指向正样本;
  * - `deny`(有事件的块,买点 node 没有):否认这一块,日期划掉,再点就点掉;悬停写明「不该单独算一次」怎么说;
  * - `add`(买点 node 没有):补认,点了等你在主图上拖一段(按钮虚线框),拖了日期写在它后面(点日期重新拖),再点就点掉;
- * - 见到的段是写反馈那一版存下的(seen_from old)时块上写 `old`;候选来的只在悬停里写。
+ * - 见到的段是写反馈那一版存下的(seen_from old)时块上写 `old`;候选来的只在悬停里写;
+ * - `dates`(装它的一方给了 headOps.show 时):只显示 / 收起这一块的日期(块上的 show),别的都不变;收起时日期、`none`、
+ *   `old`、补认的日期都不画,悬停写明只是没显示、切法还在;
+ * - `to stretch`(heads 里这一块的 toStretch 不为 null 时;规则见 stores/lineDraft.ts):把拨出的段搬成这一行的现象时段、
+ *   撤回那份切法;这一行已有现象时段时是灰的。
+ * 现象时段(这一行的 stretch;只有反馈的行有,存储不许正样本带):行首最后一块写 `stretch` 和起止(单日只写一个日子;
+ * 终点到当天写成 `MM-DD→`,后面的 `to_day` 按下)。点起止重新在主图上拖一段(stretchRedrag 是正在重拖的那一行,
+ * 起止虚线框),点 `to_day` 切换终点到当天。一行既挂 node 又挂现象时段时,行首的悬停写原子按哪段读(D7)。
  * 焦点一直留在同一个日期元素上(拨的时候只换里面的字),所以连着滚不会落空。
  * data-testid(前缀 tid):每行 `<tid>-line`(data-line 是行号,从 0 起)、行首 `<tid>-head`、一块 `<tid>-head-block`
  * (data-node)、一头的日期 `<tid>-head-date`(data-node、data-end 为 start / end,点事件为 day;data-state 为
  * app / agree / moved;data-day 是这一头写的日子,开口又没动为空)、`<tid>-head-groups`(×n,data-group 是绑的第几组)、
  * `<tid>-head-tag`(≠app)、`<tid>-head-deny`(data-on)、`<tid>-head-add`(data-on、data-waiting)、
- * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`;块上 data-from 是见到的段从哪来(空白为空);
+ * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`、`<tid>-head-show`(dates,data-on 是日期显示着)、
+ * `<tid>-head-to-stretch`;块上 data-from 是见到的段从哪来(空白为空)、data-show 是日期显示着;现象时段 `<tid>-head-stretch`
+ * (data-start;data-end,到当天时为空;data-to-day)、它的起止 `<tid>-stretch-dates`(data-waiting)、`<tid>-stretch-to-day`
+ * (data-on);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
  * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`;提示列表 `<tid>-hints`(data-mode 为
  * node / typed),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
-import type { DraftLine } from '../annotate/draftLines'
+import type { DraftLine, DraftStretch } from '../annotate/draftLines'
 import {
   foreignDates, glossOf, hintQuery, matchParts, nodeHints, typedHints, type ForeignSource, type HintItem, type HintSource,
   type LinePick,
@@ -215,6 +248,14 @@ export interface HeadOps {
   add: (i: number, j: number) => void
   /** 点补认的日期:重新等你在主图上拖一段 */
   addDates: (i: number, j: number) => void
+  /** dates:显示 / 收起这一块的日期(只管显示);不给时块上没有 `dates` */
+  show?: (i: number, j: number) => void
+  /** to stretch:把这一块拨出的段搬成这一行的现象时段、撤回那份切法 */
+  toStretch?: (i: number, j: number) => void
+  /** 点第 i 行现象时段的起止:重新等你在主图上拖一段 */
+  stretchDates?: (i: number) => void
+  /** to_day:第 i 行现象时段的终点切换「到当天」 */
+  stretchToDay?: (i: number) => void
 }
 
 const props = withDefaults(defineProps<{
@@ -238,7 +279,10 @@ const props = withDefaults(defineProps<{
   holdEsc?: (layer: EscLayer, exit: () => void) => () => void
   /** 各行里别的股票的日期从哪来(按行;null 为没有) */
   foreign?: readonly (ForeignSource | null)[]
-}>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [] })
+  /** 正在重拖哪一行的现象时段(那一行的起止虚线框);没有为 null */
+  stretchRedrag?: number | null
+}>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
+        stretchRedrag: null })
 
 /** 原子的悬停(D6:该往原子里放什么) */
 const ATOM_WHAT = "Put in an atom what can be seen on the chart; write why it is bad in this place's own words"
@@ -247,7 +291,37 @@ const ATOM_HINT = 'atom: one thing, to pick again at other places. Its words can
 const MARK_HINT = 'to atom (Alt+M): mark the words you selected in a line as an atom, one thing to pick again at other '
   + `places; its words cannot be edited afterwards, only deleted whole.\n${ATOM_WHAT}`
 
-const HEAD_HINT = "this line's head: the nodes this line is about, each with the dates the app cuts it at here"
+const HEAD_HINT = "this line's head: the nodes this line is about, each with the dates the app cuts it at here, "
+  + 'and its stretch (the days the thing happened)'
+/** D7:一行既挂 node 又挂现象时段时,原子按哪段读 */
+const ATOMS_READ_HINT = 'atoms: stretch; whole-span atoms: node'
+/** 行首的悬停:一行既挂 node 又挂现象时段时另写原子按哪段读(D7) */
+function headHint(line: DraftLine): string {
+  return line.nodes.length && line.stretch ? `${HEAD_HINT}\n${ATOMS_READ_HINT}` : HEAD_HINT
+}
+const STRETCH_WHAT = 'stretch: the thing this line describes happened on these days; it says nothing about how any node is cut'
+const STRETCH_DATES_HINT = 'the days of this stretch; click, then drag a new span on the main chart (a click is one day)'
+const STRETCH_WAIT_HINT = 'waiting for a drag on the main chart (a click is one day) for this stretch; '
+  + 'Esc stops waiting and keeps it as it was'
+const TO_DAY_ON_HINT = 'to_day: this stretch runs up to each buy day here, its end follows the day. Click to end it on a fixed day'
+const TO_DAY_OFF_HINT = 'to_day: let this stretch run up to each buy day here instead of ending on a fixed day'
+/** 现象时段一块的悬停:它是什么(连同起止),一行既挂 node 又挂现象时段时另写原子按哪段读(D7) */
+function stretchTitle(line: DraftLine): string {
+  const st = line.stretch!
+  const days = st.toDay ? `${st.start} → each buy day` : `${st.start} → ${st.end ?? st.start}`
+  return `${STRETCH_WHAT} (${days})${line.nodes.length ? `\n${ATOMS_READ_HINT}` : ''}`
+}
+/** 现象时段的起止:单日写一个日子;终点到当天写成 `MM-DD→` */
+function stretchText(st: DraftStretch): string {
+  if (st.toDay) return `${st.start.slice(5)}→`
+  return spanText(st.start, st.end ?? st.start)
+}
+const SHOW_ON_HINT = "dates: hide this block's dates (only on screen: nothing this line says changes, a cut on it is kept)"
+const SHOW_OFF_HINT = "dates: show this block's dates again (they are only hidden on screen: nothing this line says changed)"
+const TO_STRETCH_HINT = 'to stretch: move the span you set on this node to this line\'s stretch and take the cut back: '
+  + 'the line then says the thing happened on those days, not how the node is cut. '
+  + 'The cut is taken back at every place showing it'
+const TO_STRETCH_TAKEN_HINT = 'to stretch: this line already has a stretch; take it off first (+stretch on this line)'
 const DIAL_HINT = `click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
   + "Space: the app cuts this end right (agree); Backspace: back to the app's day"
 
@@ -264,10 +338,11 @@ function addTitle(node: string, a: AddView): string {
   return a.on ? `${what}Click again to take it back`
     : `${what}Click, then drag a span on the main chart for its dates (a click is one day), or press Esc to leave it without dates`
 }
-/** 块的悬停:各段与从哪来(./lineHeads.ts 的 blockTitle);买点 node 另写只能挂 */
+/** 块的悬停:各段与从哪来(./lineHeads.ts 的 blockTitle);买点 node 另写只能挂;日期收起着时写明只是没显示 */
 function blockHint(b: AnnLineNode, h: HeadView | null): string {
   const t = blockTitle(b.node, b.seen, b.seen_from)
-  return h?.buy ? `${t}\n${BUY_HINT}` : t
+  const hid = b.show === false ? '\ndates hidden on screen only; a cut on it is kept' : ''
+  return h?.buy ? `${t}\n${BUY_HINT}${hid}` : `${t}${hid}`
 }
 function oldTitle(b: AnnLineNode): string {
   return `old: the current app does not buy here and has no candidate with ${b.node}; `

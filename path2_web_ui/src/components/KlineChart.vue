@@ -151,6 +151,8 @@ import { useSampleNoteStore } from '../stores/sampleNote'
 import { useLandingStore } from '../stores/landing'
 import { buyDatesIn, posSamplesInside } from '../annotate/feedback'
 import { dateSpanToIdx, feedbackMarks, feedbackRowCount, feedbackTip } from '../render/feedbackStrip'
+import { stretchBarsOf, stretchSeries } from '../render/stretchBars'
+import { storedStretch } from '../annotate/draftLines'
 
 const view = useViewStore()
 const { symbol, effectiveAnalysis, nodeColors, nodeVisible, level, tagMap, isolated,
@@ -250,6 +252,20 @@ function feedbackTipOf(id: string): string {
   const inside = posSamplesInside(annChart.value, ann.currentPattern, f.start, f.end).length > 0
   return feedbackTip(f, fb.statusById[id], inside, fb.placesById[id] ?? 1)
 }
+// 主图顶上的现象时段(render/stretchBars.ts;原子反馈 spec 第 2 节「图上」),只在 compare:面板开着、对着图上这只时
+// 画面板草稿各行的(没存的也画,当前行加粗);面板关着时画选中的那条反馈(竖带画的那条)存下的。到当天的画到这一处
+// 范围的末日
+const shownStretches = computed(() => {
+  if (!compareReady.value) return []
+  const p = fb.panel
+  if (p) {
+    if (p.symbol !== symbol.value) return []
+    return stretchBarsOf(p.lines.map(l => (l.stretch ? { stretch: storedStretch(l.stretch) } : {})), p.end, p.cur)
+  }
+  const id = focusedFeedbackId.value
+  const f = id ? cmpFeedbackList.value.find(x => x.id === id && x.source === 'picked') : null
+  return f?.lines ? stretchBarsOf(f.lines, f.end, null) : []
+})
 // 作答面板的 node 按钮:文字同 band 表头(node 名 + 对到它的用户特征名);悬停时那条 band 加亮
 // (hoverBand,副图装饰层在那一行垫一条浅蓝底、描蓝边,离开即消失;面板关了也消失)
 const hoverBand = ref<string | null>(null)
@@ -967,7 +983,8 @@ function renderBarsOnly(forceResetZoom: boolean) {
   delete slider.top
   Object.assign(slider, { bottom: 6, height: 22 })
   mainOpt.series.push(mainMarksSeries(annDates.value, null, null), mainSamplesSeries(bars.value, []),
-                      afterDimSeries(annDates.value, null), peaksSeries(annDates.value, shownPeaks.value))
+                      afterDimSeries(annDates.value, null), peaksSeries(annDates.value, shownPeaks.value),
+                      stretchSeries(annDates.value, shownStretches.value))
   chartMain.setOption(mainOpt, true)
   reapplyTipOff()
   lastMarkLineKey = null
@@ -1034,6 +1051,12 @@ function renderCompareSub() {
   opt.dataZoom = [annotateDataZoom(zoom)]
   chartSub.setOption(opt, true)
   reapplyTipOff()
+}
+
+// 要画的现象时段变了:只重画它这一个系列
+function renderStretches() {
+  if (!annotating.value || !chartMain || !bars.value.length) return
+  chartMain.setOption({ series: [stretchSeries(annDates.value, shownStretches.value)] })
 }
 
 // 参照层开关或峰变了:只重画峰线这一个系列
@@ -1665,6 +1688,7 @@ watch(() => [compareReady.value, effectiveAnalysis.value, view.barDates] as cons
   if (id && cmp.focusSample(id)) quietSelPath = view.selPath
 })
 watch(shownPeaks, () => renderRefLayers())
+watch(shownStretches, () => renderStretches())
 // 换图:拖到一半的手势作废,选中的框或样本(在原来那张图上)清掉,当前样本也清掉(冻结)
 watch(symbol, () => { annGestures.cancel(); shiftCopy.cancel(); hoverMarker = null; ann.clearSelection() })
 
