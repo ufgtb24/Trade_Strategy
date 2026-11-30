@@ -12,7 +12,7 @@
 | 新 e2e `sample-note.spec.ts`（审查后 5 例） | — | 0bf8c528 起每一遍全过；8094948e 单独跑一遍、随上面那批再跑一遍，都是 5 例全过 |
 | `npx vue-tsc --noEmit` | — | 0 错误（每一步提交前都跑过，最后在 8094948e） |
 | 相关测试 `python3 ~/.claude/skills/test-suite/scripts/select_tests.py --run` | — | 挑中 `cmd:vitest`（整套前端单测）与 `tests/path2_web/test_annotation_blind_editor.py`，`unseen: path2_web/GLOSSARY.md`（没有测试读它）。ca9e8d8d、6779cd65 上各跑一次：`final: ok=2`。前端单测 155 个文件 2140 例全过；加 D15 那一例后 `tests/stores.sample-note.spec.ts` 10 例全过 |
-| 全量 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（端口已改回） | — | 见完成记录（合进调度分支后跑） |
+| 全量 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（端口已改回） | — | 43d06f85（调度分支自 46a057fd 起没前进，合进来是 already up to date）：`final: known=3 ok=207`，2405 例全跑完（complete=true）。失败的只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg） |
 | 改动文件新加的行里 grep `docs/research` | — | 0 处（旧 spec 里原有的几处不是本票加的） |
 
 ## 因行为有意改变而改的现有断言
