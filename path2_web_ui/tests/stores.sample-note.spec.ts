@@ -1,7 +1,8 @@
 // sampleNote store:正样本(负样本同一格)的 note 接新编辑器(原子反馈 spec 第 8 节;D14、D15)。
 // 选中哪个样本就对着哪个样本开一份草稿;只有字的存成一段 note,挂了行首、标了原子、整行挑来的存成 lines(note 由它
 // 派生);什么都没写存成不带 note;挂了行首却一个字都没写存不了;挂 node、拨行首只在 compare 下、样本的 pattern 是
-// 当前 pattern 时;拨出的切法记录和样本同一批写、和反馈里拨的是同一份;整行挑来是复制(只记出处);换了选中丢掉没存的。
+// 当前 pattern 时,拨的范围不受样本日限;拨出的切法记录和样本同一批写、和反馈里拨的是同一份;整行挑来是复制(只记出处);
+// 换了选中丢掉没存的。
 // 后端换成内存里的假实现(同 stores.feedback-cuts.spec.ts)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -251,6 +252,19 @@ describe('行首:挂 node、拨,和反馈里是同一份切法记录', () => {
     await ann.flushed()
     expect(fake.batches.flat().map((o: AnnOp) => o.kind)).toEqual(['sample'])
     expect(stored(ann, 's-pc-1').lines).toEqual([{ body: ['阶跃短'], nodes: [STEP_BLOCK] }])
+  })
+
+  it('拨的范围不受样本日限(D15):终点拨过样本日照样拨得动、存得下', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    sn.headOps.dial(0, 0, 'end', 4)
+    expect(sn.heads[0][0].end).toEqual({ day: '2025-01-10', state: 'moved', app: '2025-01-06' })
+    write(sn, '阶跃一直到样本日之后')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(ann.state!.charts[0].annotated_cuts!.map(c => c.end)).toEqual(['2025-01-10'])
   })
 
   it('样本不在当前 pattern 下:挂不上', async () => {
