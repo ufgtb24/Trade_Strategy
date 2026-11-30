@@ -1,7 +1,8 @@
 # 副图 band 上的横杠，从 band 起切法记录
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-30 parallel-tickets ticket-14 @ worktree impl/14-band-cut-bars
 Blocked by: 10
 
 ## Purpose
