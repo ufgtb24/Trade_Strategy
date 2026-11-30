@@ -1,6 +1,6 @@
 # 票 18 测试记录
 
-代码版本：开工基线 46a057fd（调度分支 annotation-path2 上本票认领那一提交）；改后 e2e 最后一遍测在 8094948e（审查处理之后的最后一处源码改动），其后只加了一例前端单测（D15，`tests/stores.sample-note.spec.ts`，单独跑过）与本记录。worktree 自己的 `.venv`（`uv sync`）、前端 `npm ci`。e2e 跑前按调度要求把本 worktree 的 `configs/path2_web.yaml` 端口临时改成后端 8098、前端 5198（`git update-index --skip-worktree`，不提交），基线与改后在同样设置下跑；开跑前 8098 / 5198 都空着，开跑后核过监听 5198 的进程工作目录是本 worktree 的 `path2_web_ui`；全量前改回 8001 / 5171 并取消 skip-worktree。e2e 一律临时后端加临时标注目录，没碰 `annotations/`，没用 playwright 碰用户开着的标注工具。跑 e2e 期间没改源码。
+代码版本：开工基线 46a057fd（调度分支 annotation-path2 上本票认领那一提交）；审查处理在 8094948e；合回前按另一轮核对又改了一处共用逻辑（5b5508b4：切法记录按哪个 app 认，宿主说挂不了时走宿主给的；样本换了 pattern 按存下的重开），这是最后一处源码改动。worktree 自己的 `.venv`（`uv sync`）、前端 `npm ci`。e2e 跑前按调度要求把本 worktree 的 `configs/path2_web.yaml` 端口临时改成后端 8098、前端 5198（`git update-index --skip-worktree`，不提交），基线与改后在同样设置下跑；开跑前 8098 / 5198 都空着，开跑后核过监听 5198 的进程工作目录是本 worktree 的 `path2_web_ui`；全量前改回 8001 / 5171 并取消 skip-worktree。e2e 一律临时后端加临时标注目录，没碰 `annotations/`，没用 playwright 碰用户开着的标注工具。跑 e2e 期间没改源码。
 
 ## 结果
 
@@ -10,9 +10,11 @@
 | e2e `columns.spec.ts`（样本 note 半截字收栏后还在那一例用到 `sample-note`） | 7 例：6 过、1 失败——`columns.spec.ts:428`（scan 档扫描列表要真后端 8098 上的扫描列表，`ECONNREFUSED ::1:8098`，环境性） | 见下两行 |
 | e2e 上面 12 个 spec 加新的 `sample-note.spec.ts` | — | ca9e8d8d：53 例 52 过，只有 `columns.spec.ts:428` 同一处环境性失败（这一遍 `feedback.spec.ts:641` 过了）。审查处理后 8094948e：54 例（`sample-note.spec.ts` 多了一例 add）52 过，失败的是 `columns.spec.ts:428`（同上）与 `feedback.spec.ts:641`（同上那处光标，断言行 906 一字不差）。没有新增失败 |
 | 新 e2e `sample-note.spec.ts`（审查后 5 例） | — | 0bf8c528 起每一遍全过；8094948e 单独跑一遍、随上面那批再跑一遍，都是 5 例全过 |
+| 5b5508b4 上（改了共用的 `stores/lineDraft.ts`）重跑 e2e：feedback-cuts、feedback-deny-add、sample-note、feedback-panel-keep、feedback-hints | — | 23 例全过 |
+| 5b5508b4 上前端单测 | — | 155 个文件 2142 例全过（`tests/stores.sample-note.spec.ts` 11 例：多了「别的 pattern 的样本按它自己 pattern 的 app 认切法记录」「拨了没存、样本换了 pattern 按存下的重开」两例） |
 | `npx vue-tsc --noEmit` | — | 0 错误（每一步提交前都跑过，最后在 8094948e） |
 | 相关测试 `python3 ~/.claude/skills/test-suite/scripts/select_tests.py --run` | — | 挑中 `cmd:vitest`（整套前端单测）与 `tests/path2_web/test_annotation_blind_editor.py`，`unseen: path2_web/GLOSSARY.md`（没有测试读它）。ca9e8d8d、6779cd65 上各跑一次：`final: ok=2`。前端单测 155 个文件 2140 例全过；加 D15 那一例后 `tests/stores.sample-note.spec.ts` 10 例全过 |
-| 全量 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（端口已改回） | — | 43d06f85（调度分支自 46a057fd 起没前进，合进来是 already up to date）：`final: known=3 ok=207`，2405 例全跑完（complete=true）。失败的只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg） |
+| 全量 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（端口已改回） | — | 43d06f85 与 5b5508b4 上各跑一次（调度分支自 46a057fd 起没前进，合进来是 already up to date）：都是 `final: known=3 ok=207`，2405 例全跑完（complete=true）。失败的只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg） |
 | 改动文件新加的行里 grep `docs/research` | — | 0 处（旧 spec 里原有的几处不是本票加的） |
 
 ## 因行为有意改变而改的现有断言
