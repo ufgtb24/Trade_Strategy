@@ -332,7 +332,7 @@ def test_escalation_four_answers(mp):
         "；2026-11-18 升级题（f-pc-1）：用户选去图上标（AAA 2025-03-11、BBB 2025-04-01）")
     with pytest.raises(L.LedgerError, match="--new"):
         L.record_escalation(mp, "i-pc-7", ["f-pc-11"], "hindsight")
-    with pytest.raises(L.LedgerError, match="issue 名"):
+    with pytest.raises(L.LedgerError, match="组名"):
         L.record_escalation(mp, "i pc", ["f-pc-2"], "accept")
     L.record_escalation(mp, "i-pc-7", ["f-pc-11", "f-pc-12"], "hindsight", where="bo", new=True, date="2026-11-18")
     with pytest.raises(L.LedgerError, match="head"):
@@ -630,6 +630,24 @@ def test_report_counts_from_choice_and_by_session_as_in_app(env):
 
 
 # ───────────────────────── 审查后补的 ─────────────────────────
+
+def test_escalation_group_names_round_trip(mp):
+    """按组升级(票 21):原子组 atom:<原子的字>(字里可以有顿号、空格)、没有原子的一行 <反馈编号>/<行号>、共享标识,
+    写进升级题的句子后由 decisions 认回同一个组名,和清单里的 escalate:<组名>(「」括起来的去掉引号后)对得上;
+    组名里有括号的拒写。"""
+    from path2_web.annotation import plan_marks
+    for i, group in enumerate(("atom:放量、滞涨", "atom:持续 阴跌", "f-pc-2/3", "i-pc-9")):
+        L.record_escalation(mp, group, ["f-pc-2"], "accept", date=f"2026-11-1{i}")
+    found = [d.ids for r in _session(mp)["conditions"] for d in L.decisions(r["state"]) if d.kind == "escalation"]
+    assert found == [("atom:放量、滞涨",), ("atom:持续 阴跌",), ("f-pc-2/3",), ("i-pc-9",)]
+    toks = plan_marks.parse_plan(
+        "## 一、我这一版直接改\n## 二、要你定\n1. 升级\n<!-- @covers 1: escalate:atom:「放量、滞涨」 escalate:atom:「持续 阴跌」 "
+        "escalate:f-pc-2/3 -->\n<!-- @defer 1: 下一轮 -->\n## 三、这一轮不改\n## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n"
+    ).items[1].tokens
+    assert toks == tuple(f"escalate:{g[0]}" for g in found[:3])
+    with pytest.raises(L.LedgerError, match="组名"):
+        L.record_escalation(mp, "atom:放量（大）", ["f-pc-2"], "accept")
+
 
 def test_escalation_on_two_adjacent_rows(tmp_path):
     """升级题命中相邻两行(difflib 把它们并成一个 replace):照写,只动这两行。"""

@@ -15,9 +15,11 @@
   算成一行结论(新开一轮 / 续跑从第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么)和判断依据;SKILL 只写照
   结论怎么办。只读,不写任何文件。
 - 遗留题 previous_report + legacy_questions:上一份改版报告「下一轮要问你的」逐条编号 1..K(清单里写 legacy:K)。
-- 升级计数 escalations:最近两份改版报告对应的两轮里,都有没走到改好了的处的 issue。
-- 出局清单 outbound_support / check_outbound,处理清单漏项 check_plan(含出局清单核对)。
-- 自查 self_check(第 6 步),走完 finish(第 8 步末尾:全部通过才把报告草稿存成 .report.md)。
+- 升级计数 escalations:最近两份改版报告对应的两轮里,都有没走到改好了的处的组。
+- 出局清单 outbound_support / check_outbound,处理清单漏项 check_plan(含出局清单核对,以及一行一行写的记录与切法
+  记录的 K1、K2、K3;K 编号同 `.scratch/feedback-atom-concept/spec.md` 第 12 节「处理清单与检查」,K6 是提到特征名却
+  没引它任何一条的条件,K7 在写特征定义的脚本里)。
+- 自查 self_check(第 6 步),走完 finish(第 8 步末尾:全部通过才把报告草稿存成 .report.md;含 K4、K5)。
 
 各轮的文件(都在 round 文件所在的目录,名字由 round 文件去掉 .json 起)
 -------------------------------------------------------------------
@@ -39,15 +41,18 @@
   或基准 node 对不上,却还挂着原因标签。状态用 match.feedback_check 算(连同用户的正样本日、并上切法记录,口径同页面)。
 - 格式旧的报告只数范围里还在买的处。认法看确定的标记,不看报告里的字样:第 j 份报告是新格式,当且仅当第 j 轮
   的 round 文件是新版本(revision.ROUND_FORMAT,第 2 版);第 1 版定格的各轮(第 1、2 轮)的报告都按旧格式数。
-- 一个 issue 在两份里都有没走到改好了的处,就列进升级。issue 名同摘要(带 issue 值的用它,不带的用反馈编号),
-  两份报告里的处一律按这一轮(R)定格时的标注认 issue;反馈已经删了、这时的标注里没有,才用当时的名字。
-- 豁免读当前账本(mapping 现在的会话段)里的升级题固定句(ledger.escalation_sentence),同一个 issue 取最晚的
-  那句。句子里写了 issue 名的只管那个 issue;旧写法没写的,对那一行 from 里每条反馈所在的 issue 都算数(按这一轮
-  定格时的标注认反馈在哪个 issue)。
-  - 「接受」「这一类当天看不出」:不再升级,除非答题那一轮定格之后,这个 issue 有了新标的处,或某处的理由、点出
-    的 node、issue 改过(和答题那一轮定格时的标注比)。
+- 按组数:组 = 侧栏的分组(heads.group_places,和摘要「按原子分组」同一个分法)——旧写法的反馈一个 issue 一组(带
+  issue 值的组名是它,不带的是反馈编号);一行一行写的,每个原子一组 `atom:<原子的字>`,没有原子的一行按这一行成组
+  (共享的一行是共享标识,不共享的是 `<反馈编号>/<行号>`)。「没走到改好了」仍按处判;一处同时在几组里(一行几个
+  原子、几行各有原子),就在几组里都算。一组在两份里都有没走到改好了的处,就列进升级。两份报告里的处一律按这一轮
+  (R)定格时的标注认组;反馈已经删了、这时的标注里没有,才按当时的样子分组。
+- 豁免读当前账本(mapping 现在的会话段)里的升级题固定句(ledger.escalation_sentence),同一组取最晚的那句。句子里
+  写了组名的只管那一组;旧写法没写的,对那一行 from 里每条反馈所在的每一组都算数(按这一轮定格时的标注认组)。
+  - 「接受」「这一类当天看不出」:不再升级,除非答题那一轮定格之后,这一组有了新标的处,或某处改过(和答题那一轮
+    定格时的标注比):旧写法比理由、点出的 node、issue;一行一行写的比这一组原子所在那几行的原话与行首(挂的 node
+    及它见到的段、ref、从哪来,现象时段)。
   - 「换个译法」「去图上标」:从答题那一轮起重新数,两份报告都是那一轮及以后的才再升级。
-  - 答题那一轮:那句的日期当天或以前定格的各轮里,最晚一轮 `.plan.md` 有 `@answer … escalate:<issue> …` 的那一轮;
+  - 答题那一轮:那句的日期当天或以前定格的各轮里,最晚一轮 `.plan.md` 有 `@answer … escalate:<组名> …` 的那一轮;
     都找不到(清单没标记的旧轮)时,取这一轮之前、定格日期不晚于那句日期的轮里日期最晚的那天的第一轮——同一天
     有几轮时取最早的,宁可多升级。
 
@@ -65,20 +70,48 @@
 -------------------------
 该有去处的编号(全按这一轮定格时的标注、round 文件里改之前的买点、定格前的账本算,和摘要同一个口径):
 摘要里的每条反馈(来源 picked,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(按 mapping
-现在的 features)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<issue>`、
+现在的 features)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<组名>`、
 出局清单里要问的 `out:<名字>`、这一版抽看答「不是」的 `pool:<股票>/<日期>`(抽样文件按 round 文件的 app_ver 认)、
 提到特征名却没引它任何一条的 mapping 说明与账本条件行 `cite:<where>/<特征编号>`(K6,feature_checks.unlinked_mentions,
-按定格时的 mapping 与账本算,同摘要;放哪一段由会话定)。
-每个都要被某一条的 @covers 覆盖。旧反馈(不带 lines)的 note 有几行时,另外每一行都要被某一条以 `line:<反馈编号>/<行号>`
-覆盖(行号照 plan_marks「note 的行」;同一个 issue、同一段 note 的几处共用一句话,写其中任一处的编号都算;几行可以落在
-不同的条、不同的段):用户原话的每一句都要有去处,只覆盖整条反馈会让其中一句不见了也照样放行。只有一行的,照旧由反馈
-编号本身覆盖;一行一行写的新写法(带 lines)这里不核。清单里写的 line: 对不上这一轮的反馈、样本或它 note 里有字的行,
-也记为问题。一句里的半句有没有去处、「被别的
-条件挡掉了」算不算去处,这里查不出,由会话照 skill 的四条要求在那一条的正文里交代。其中遗留题、升级、要问的出局项、同一次形状上有还没评日子的反馈(挂着 redefined
-的除外:用户已经说过它不再作数),要有一条在第二段;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的
-每一条都要有回答标记(@answer / @days / @redefined),或 @defer 写明延到下一轮——出题前的模式(before_answers=True,
-命令行 --before-answers)不查这一项,其余照查,好在发清单、出题之前先查出漏项。定格前那份 mapping 原样的会话段读
-不出时记为问题(不当成空的)。
+按定格时的 mapping 与账本算,同摘要;放哪一段由会话定)。每个都要被某一条的 @covers 覆盖。
+
+K1:用户原话的每一句、每个原子、每份切法记录、每段现象时段都要有去处(只覆盖整条记录会让其中一句不见了也照样放行):
+- 每份切法记录(这个 pattern 的,含不挂反馈、不挂样本的)按种类 `cut:` / `deny:` / `add:<编号>`;每行挂的现象时段
+  `stretch:<记录编号>/<行号>`;
+- 要逐句核的记录:用户挑的反馈、盲看标记、正样本(负样本不核)。旧写法(不带 lines)的 note 有几行时,每一行
+  `line:<记录编号>/<行号>`(行号照 plan_marks「note 的行」;同一个 issue、同一段 note 的几处共用一句话,写其中任一处的
+  编号都算);只有一行的由记录编号本身覆盖(盲看标记、正样本的这一句也在「该有去处」里)。一行一行写的(带 lines):
+  每一行里每个原子的每次出现一个 `atom:<记录编号>/<行号>/<第几个>`,或用 `atom-group:<原子的字>` 一次覆盖这一轮里它的
+  全部出现处(反馈、盲看标记、样本都算);这一行去掉原子后还剩字(标点、空白不算)的,另要一个 `text:<记录编号>/<行号>`
+  (共享的一行原话相同,写其中任一处的都算;原子各处各算,各处行首不同)。几句可以落在不同的条、不同的段;
+- 清单里写的这几种编号对不上这一轮的标注(记录、行、第几个原子不存在,旧写法写成 atom: / text:、新写法写成 line:,
+  那一行没有现象时段或原子之外没有字,切法记录不在、前缀和种类对不上,原子这一轮哪儿都没有),也记为问题。
+一句里的半句有没有去处、「被别的条件挡掉了」算不算去处,这里查不出,由会话照 skill 的四条要求在那一条的正文里交代。
+
+K2(只做日期运算,不认事件类型):
+- 同一次形状(heads.shape_groups)上两份切法记录,app 在这只股票的 hit 里把这两个 node 的某两头切成同一条边界——每个同时
+  绑着这两个 node 的 hit 里,一个的终点的下一根就是另一个的起点(相接),或两段同一头是同一天(父子共用的一头)——而你
+  把相对的这两头都拨过(认可也算)、给的日子对不上这条边界(相接的两头重叠或空着、同一头两个日子):要由第二段的
+  同一条覆盖这两份记录的编号。同一 node 上的两份记录(两台机器各建、同步后才相交)对同一头给了两个日子,同样要问。
+  只拨了一边的不算(没拨的那头跟着 app 走);不是同一条边界的两段(父子各自的另一头、隔着一段的两段)重叠、空着都不算;
+  这只股票上没有同时绑着两个 node 的 hit 时判不了,只写一句说明、不拦,由会话按拓扑判;
+- 正样本冲突候选(heads.pos_conflicts:你的正样本日落进你给的段——切法记录的段、反馈行上的现象时段):每个都要由同一条
+  同时覆盖这张样本的编号和那份记录(`cut:` / `deny:` / `add:`)或那段现象时段(`stretch:`);算不算冲突、放哪一段由会话判。
+
+K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里的,切法题那种 `<node>.cut` 行除外),from 里有一行一行写、
+行首挂了 node 的记录的,读的段要在推出它的那几行挂的 node 里(node 自己或它的子孙);不在的,覆盖那几行的条里要有一条在
+第二段。读的段:账本「读哪一段」的声明;没有的照 where 的规则描述(app 的 PATTERN_DAG:W.child 委托给子槽读子段,
+挂在叶子 node 上的读它自己),读整个复合事件上的字段、或对不上 app 里哪条 where 的,要用 ledger.py reads 声明。推出它的
+那几行:声明里「出自」的那几行(按它们挂的 node 的并核);没写的退到「出自原子」那几个原子所在的行,再没有就取 from 里
+这些记录挂了 node 的全部行,逐行核:有的行挂着读的那个 node、有的行没有时看不出是从哪一行推出的,要写「出自」。推出它的
+那几行都没挂 node 的(声明「出自」的、或原子所在的行)谈不上读错 node,不核。行首里的 node 名经
+账本记下的改名换成现在的。只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦;这一轮的条件在第 8 步才
+写进账本,所以这一项主要在走完时拦下(出题前的检查读到的是定格时的账本)。
+
+其中遗留题、升级、要问的出局项、同一次形状上有还没评日子的反馈(挂着 redefined 的除外:用户已经说过它不再作数),
+要有一条在第二段;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的每一条都要有回答标记(@answer /
+@days / @redefined),或 @defer 写明延到下一轮——出题前的模式(before_answers=True,命令行 --before-answers)不查这一项,
+其余照查,好在发清单、出题之前先查出漏项。定格前那份 mapping 原样的会话段读不出时记为问题(不当成空的)。
 
 走完(finish)
 -------------
@@ -90,8 +123,15 @@
 「这一版的 invalidation」「下一轮要问你的」三节都在(Markdown 标题);清单每条的序号都在「这一版按清单做了什么」
 里以不缩进的「N.」起头出现;@defer 的每一条,在草稿按 legacy_questions(下一轮读遗留题的同一套读法)读出的
 「下一轮要问你的」各条里,有一条写着「第 N 条」;逐天题的回答都已记进逐天判断;每个 redefined 在账本里都找得到
-用户同意的记录(只认账本:清单里的 @redefined 回答由 ledger.set_tag 挂标签时随同写进账本)。全过才把草稿存成
-.report.md(已存在就拒绝),再删草稿。
+用户同意的记录(只认账本:清单里的 @redefined 回答由 ledger.set_tag 挂标签时随同写进账本)。标注里有一行一行写的记录
+或切法记录时另核(重跑时连同有切法记录的股票一起跑,有行首或切法记录的股票带各 node 的事件):
+- K4:报告有「切法记录现在怎样」「你标的现象时段这一版落在哪」「会话读出、没记成你的」三节(revision 生成);
+  「切法记录现在怎样」里每份切法记录一行,写的这一版归类和用现在的 app 重算的(revision.cut_state,第 6 节的每版
+  核对)一致——报告之后 app 又改了就对不上,要重出报告;每段现象时段在它那一节有一行;
+- K5:这一轮当考题用的切法记录(plan_marks.exam_cuts:清单第一段的条、第二段答了的条覆盖的)那一行下面,有「这一轮
+  当考题」那一句(现在对上没有,由会话按这一头是谁定的写;它留着的待填由上面「报告里没有待填」那一项拦)。
+  定格时还没有 app 的那一轮(第一版报告只有样本结论,没有上一版可比)不要求这几节。
+全过才把草稿存成 .report.md(已存在就拒绝),再删草稿。
 
 各函数都接受显式的路径(round 文件、mapping 文件),cfg、registry 缺省同 revision。跑 app 一律经
 revision._run_all,mapping 文件经 mapping.mapping_path 现取。
@@ -110,10 +150,12 @@ from typing import Callable, Mapping, Optional
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import match, plan_marks, revision
+from path2_web.annotation import heads, match, plan_marks, revision
 from path2_web.annotation.feature_checks import unlinked_mentions
-from path2_web.annotation.ledger import (INVALIDATION_MARK, before_path, decisions, find_redefined_consent, head_of,
-                                         snapshot_problem)
+from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, atom_sources, before_path, current_node,
+                                         decisions, find_redefined_consent, head_of, reads, renames, snapshot_problem)
+from path2_web.annotation.cut_check import check_cut
+from path2_web.annotation.store import cut_span
 from path2_web.app_run import AppBuys
 
 LEGACY_TITLE = "下一轮要问你的"
@@ -411,8 +453,8 @@ class BadPlace:
 
 @dataclass(frozen=True)
 class Escalation:
-    issue: str
-    content: str        # 同报告的写法:「(落在 node)「理由前几个字」」
+    issue: str          # 组名(同摘要:旧反馈是 issue 名;一行一行写的是 atom:<原子的字>、共享标识或 <反馈编号>/<行号>)
+    content: str        # 同报告的写法:旧反馈「(落在 node)「理由前几个字」」,一行一行写的是那一行的原话前几个字
     places: tuple       # BadPlace
 
 
@@ -474,19 +516,52 @@ def _after_state(pattern: str, report_file: Path, nxt: Path, cfg, rounds: dict, 
     return out
 
 
-def _answers(session: Mapping, issue_of: Mapping) -> dict:
-    """当前账本里的升级题固定句:{issue 名: (Decision, 排序键)},同一个 issue 取最晚的那句。"""
+def _answers(session: Mapping, groups_of: Mapping) -> dict:
+    """当前账本里的升级题固定句:{组名: (Decision, 排序键)},同一组取最晚的那句。句子里写了组名的只管那一组;旧写法
+    没写的,对那一行 from 里每条反馈所在的每一组都算数(groups_of:{反馈编号: [组名]})。"""
     out = {}
     for ri, row in enumerate(session.get("conditions") or []):
         for pi, d in enumerate(decisions(row.get("state"))):
             if d.kind != "escalation":
                 continue
-            names = set(d.ids) if d.ids else {issue_of.get(f, f) for f in row.get("from") or [] if f.startswith("f-")}
+            names = set(d.ids) if d.ids else {g for f in row.get("from") or [] if f.startswith("f-")
+                                              for g in groups_of.get(f, [f])}
             key = (d.date, ri, pi)
             for name in names:
                 if name not in out or out[name][1] < key:
                     out[name] = (d, key)
     return out
+
+
+def _groups(picked: Mapping) -> dict:
+    """反馈按组(heads.group_places,和侧栏、摘要「按原子分组」同一个分法):{组名: {反馈编号: [行号, ...]}}。旧写法的
+    反馈按 issue 成组,行号列表是 [None];一处的原话里有几个原子就同时在几组。"""
+    out: dict = {}
+    for name, places in heads.group_places(picked):
+        for fid, k, _ in places:
+            ks = out.setdefault(name, {}).setdefault(fid, [])
+            if k not in ks:
+                ks.append(k)
+    return out
+
+
+def _group_part(fb: Mapping, ks: list) -> tuple:
+    """一处反馈在某一组里的内容,豁免判「改过」时比它:旧写法照报告「改写过的反馈」那几样(理由、点出的 node、issue);
+    一行一行写的,比这一组原子所在的那几行的原话与行首(挂的 node 与它见到的段、ref、从哪来,现象时段)。"""
+    if not fb.get("lines"):
+        return tuple(json.dumps(part(fb), ensure_ascii=False, sort_keys=True) for _, part in revision._REWRITE_PARTS)
+    rows = []
+    for k in ks:
+        line = fb["lines"][k - 1] if k is not None and k <= len(fb["lines"]) else {}
+        blocks = [{x: b.get(x) for x in ("node", "seen", "ref", "seen_from")} for b in line.get("nodes") or ()]
+        rows.append(json.dumps([line.get("body"), blocks, line.get("stretch")], ensure_ascii=False, sort_keys=True))
+    return tuple(rows)
+
+
+def _group_content(fids: Mapping, fbs: Mapping) -> str:
+    """一组的内容说法(同报告「各组现在」,revision._group_content):fids 是 {反馈编号: [行号]},fbs 是这几处的反馈。"""
+    fid = sorted(fids)[0]
+    return revision._group_content(fbs, [(fid, fids[fid][0], None)])
 
 
 def _answer_round(files: list, upto: int, issue: str, date: str, rounds: dict) -> int:
@@ -543,45 +618,49 @@ def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping
     if out.problems:
         return out
     _, now = _picked(_state_at(cfg, rounds[files[i]]["snapshot"]["seen"]), pattern)
-    by_issue = [{} for _ in per]       # 每份报告:{issue: {fid: (反馈, 原因)}};issue 一律按这一轮定格时的标注认
+    now_groups = _groups(now)
+    groups_of = {fid: [g for g, places in now_groups.items() if fid in places] for fid in now}
+    by_group = [{} for _ in per]       # 每份报告:{组名: {fid: (反馈, 原因)}};组一律按这一轮定格时的标注认
     for n, (_, bad) in enumerate(per):
         for fid, (fb, why) in bad.items():
-            by_issue[n].setdefault(_issue_of(now.get(fid, fb)), {})[fid] = (fb, why)
-    both = sorted(set(by_issue[0]) & set(by_issue[1]))
+            names = groups_of.get(fid) or list(_groups({fid: fb}))    # 这时的标注里已经删了:按当时的样子分
+            for g in names:
+                by_group[n].setdefault(g, {})[fid] = (fb, why)
+    both = sorted(set(by_group[0]) & set(by_group[1]))
     if not both:
         return out
-    answers = _answers(session, {fid: _issue_of(fb) for fid, fb in now.items()})
-    for issue in both:
-        ans = answers.get(issue)
+    answers = _answers(session, groups_of)
+    for group in both:
+        ans = answers.get(group)
         if ans is not None:
             d = ans[0]
-            k = _answer_round(files, i, issue, d.date, rounds)
+            k = _answer_round(files, i, group, d.date, rounds)
             said = {"accept": "接受", "hindsight": "这一类当天看不出", "retranslate": "换个译法",
                     "mark": "去图上标"}[d.value]
             if d.value in ("accept", "hindsight"):
                 _, base = _picked(_state_at(cfg, rounds[files[k]]["snapshot"]["seen"]), pattern)
-                was = {fid: fb for fid, fb in base.items() if _issue_of(fb) == issue}
-                cur = {fid: fb for fid, fb in now.items() if _issue_of(fb) == issue}
+                was, cur = _groups(base).get(group, {}), now_groups.get(group, {})
                 fresh = sorted(set(cur) - set(was))
                 edited = sorted(fid for fid in set(cur) & set(was)
-                                if any(part(was[fid]) != part(cur[fid]) for _, part in revision._REWRITE_PARTS))
+                                if _group_part(base[fid], was[fid]) != _group_part(now[fid], cur[fid]))
                 if not fresh and not edited:
-                    out.exempt.append(f"`{issue}`：{d.date} 升级题用户定为{said}，{files[k].stem} 定格之后没有新标的处、"
+                    out.exempt.append(f"`{group}`：{d.date} 升级题用户定为{said}，{files[k].stem} 定格之后没有新标的处、"
                                       "各处内容也没改过，不升级")
                     continue
                 why = "、".join(([f"新标的 {'、'.join(fresh)}"] if fresh else [])
                                + ([f"改过的 {'、'.join(edited)}"] if edited else []))
-                out.exempt.append(f"`{issue}`：{d.date} 升级题用户定为{said}，但 {files[k].stem} 定格之后有{why}，照常升级")
+                out.exempt.append(f"`{group}`：{d.date} 升级题用户定为{said}，但 {files[k].stem} 定格之后有{why}，照常升级")
             elif pair[0] < k:
-                out.exempt.append(f"`{issue}`：{d.date} 升级题用户选了{said}，从 {files[k].stem} 起重新数，"
+                out.exempt.append(f"`{group}`：{d.date} 升级题用户选了{said}，从 {files[k].stem} 起重新数，"
                                   "那以后的报告还不到两份，不升级")
                 continue
         places = {}
         for n, (name, _) in enumerate(per):
-            for fid, (fb, why) in sorted(by_issue[n].get(issue, {}).items()):
+            for fid, (fb, why) in sorted(by_group[n].get(group, {}).items()):
                 places.setdefault(fid, (fb, []))[1].append((name, why))
-        first = now.get(sorted(places)[0]) or next(iter(places.values()))[0]
-        out.issues.append(Escalation(issue, revision._fb_content(first), tuple(
+        members = now_groups.get(group) or _groups({f: fb for f, (fb, _) in places.items()}).get(group, {})
+        shown = {f: now.get(f) or places[f][0] for f in members}
+        out.issues.append(Escalation(group, _group_content(members, shown), tuple(
             BadPlace(fid, _place(fb), tuple(rs)) for fid, (fb, rs) in sorted(places.items()))))
     return out
 
@@ -595,13 +674,14 @@ def escalation_lines(c: EscalationCount) -> list[str]:
     fmt = "、".join(f"{name}（{'格式旧：只数范围里还在买的处' if old else '新格式'}）" for name, old in c.reports)
     lines = [f"最近两份改版报告：{fmt}。"]
     if c.issues:
-        lines.append("两份里都有没走到改好了的处的 issue，这一轮进第二段问用户（清单里写 escalate:<issue 名>）：")
+        lines.append("两份里都有没走到改好了的处的组，这一轮进第二段问用户（清单里写 escalate:<组名>，"
+                     "组名里有空格、逗号、顿号的用「」括起来）：")
         for e in c.issues:
             lines.append(f"- `{e.issue}`{e.content}：")
             lines += [f"  - {p.fid} {p.place}：" + "；".join(f"{name} 改完{why}" for name, why in p.reasons)
                       for p in e.places]
     else:
-        lines.append("没有两份里都没走到改好了的 issue。")
+        lines.append("没有两份里都没走到改好了的组。")
     if c.exempt:
         lines += ["用户答过升级题的：", *[f"- {x}" for x in c.exempt]]
     return lines
@@ -747,37 +827,404 @@ def _pool_no(round_path, rnd: Mapping) -> list[tuple[str, str]]:
     return out
 
 
-def _note_line_needs(picked: Mapping) -> list[tuple[tuple, str]]:
-    """旧反馈的 note 有几行时,每一行要的去处:[(认得的 line: 编号, 来历)]。同一个 issue、同一段 note 的几处共用一句
-    话,写其中任一处的编号都算(编号按组里第一处排前)。哪些行要给去处、行号怎么数,照 plan_marks.old_note_lines:
-    只有一行的 note 由反馈编号本身覆盖,一行一行写的新写法(带 lines)这里不核。"""
-    groups: dict = {}
-    for fid, fb in sorted(picked.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[1]["end"], x[0])):
-        rows = plan_marks.old_note_lines(fb)
+@dataclass(frozen=True)
+class Need:
+    """一句话(或一行里的一处)要的去处:tokens 里任一个被某一条覆盖就算有去处;why 是它的来历(哪条记录、第几行、
+    那几个字);show 是没有去处时报错里写的编号(缺省 tokens[0])。"""
+    tokens: tuple
+    why: str
+    show: Optional[str] = None
+
+
+def _record_text(rec: Mapping) -> str:
+    """一条要逐句给去处的记录的业务说法:反馈 / 盲看标记 / 正样本 + 编号 + 股票与日期。"""
+    if "date" in rec:
+        return f"{revision._JUDGMENT[rec['judgment']]} {rec['id']}({rec['symbol']} {rec['date']})"
+    kind = "反馈" if rec["source"] == "picked" else "盲看标记"
+    return f"{kind} {rec['id']}({_place(rec)})"
+
+
+def _sentence_records(samples: Mapping, fbs: Mapping) -> dict:
+    """原话每一句都要有去处的记录(原子反馈 spec 第 12 节要求 1、第 8 节末条):用户自己挑的反馈、盲看标记(反馈的
+    其余来源)、正样本;负样本不在内。{编号: 记录}。"""
+    out = dict(fbs)
+    out.update({sid: s for sid, s in samples.items() if s["judgment"] == "pos"})
+    return out
+
+
+def _record_order(item) -> tuple:
+    """要逐句核的记录的排法(item 是 (编号, 记录)):按股票、起止(样本是样本日)、编号,报错与覆盖要求照这个次序列。"""
+    rid, rec = item
+    return rec["symbol"], rec.get("start") or rec["date"], rec.get("end") or rec["date"], rid
+
+
+def _sentence_needs(records: Mapping) -> list[Need]:
+    """原话每一句、每个原子要的去处(K1 的单位,模块说明「处理清单漏项」):
+    - 旧写法(不带 lines)的 note 有字的行不止一行:每一行一个 `line:`;同一个 issue、同一段 note 的几处共用一句话,
+      写其中任一处的编号都算(编号按组里第一处排前)。只有一行的由记录编号本身覆盖(那一项在 expected 里,不在这里);
+    - 一行一行写的(带 lines):每一行里每个原子的每次出现一个 `atom:`,或这个原子的 `atom-group:`;原子之外的字
+      去掉标点、空白后还剩字的,另要一个 `text:`。共享的一行(行上带同一个共享标识)各处原话相同,`text:` 写其中
+      任一处的都算;原子各处各算(各处行首不同,读的段可能不同)。"""
+    needs: list[Need] = []
+    old: dict = {}
+    shared: dict = {}
+    for rid, rec in sorted(records.items(), key=_record_order):
+        rows = plan_marks.old_note_lines(rec)
         if rows:
-            groups.setdefault((_issue_of(fb), fb["note"]), (rows, []))[1].append(fid)
-    needs = []
-    for rows, ids in groups.values():
+            old.setdefault((_issue_of(rec) if "source" in rec else rid, rec["note"]), (rows, []))[1].append(rid)
+        for k, line in enumerate(rec.get("lines") or (), 1):
+            where = f"{_record_text(rec)}第 {k} 行「{revision._short(heads.line_text(line))}」"
+            for a, atom in enumerate(heads.line_atoms(line), 1):
+                tok = plan_marks.atom_token(rid, k, a)
+                needs.append(Need((tok, f"atom-group:{atom}"), f"{where}的第 {a} 个原子「{atom}」",
+                                  f"{tok}(或一次覆盖这个原子全部出现处的 {plan_marks.group_token(atom)})"))
+            if plan_marks.has_words(heads.outside_text(line)):
+                key = (line["issue"], heads.line_text(line)) if line.get("issue") else (rid, k)
+                shared.setdefault(key, (where, rec, k, []))[3].append(plan_marks.text_token(rid, k))
+    for rows, ids in old.values():
         for k, text in rows:
-            why = f"反馈 {ids[0]}({_place(picked[ids[0]])})note 第 {k} 行「{revision._short(text.strip())}」"
+            why = f"{_record_text(records[ids[0]])}note 第 {k} 行「{revision._short(text.strip())}」"
             if len(ids) > 1:
                 why += f"(同一段 note 还有 {'、'.join(ids[1:])},写其中任一处的编号也算)"
-            needs.append((tuple(plan_marks.line_token(fid, k) for fid in ids), why))
+            needs.append(Need(tuple(plan_marks.line_token(rid, k) for rid in ids), why))
+    for where, rec, k, toks in shared.values():
+        rest = revision._short(heads.outside_text(rec["lines"][k - 1]).strip())
+        why = f"{where}里原子之外的字「{rest}」"
+        if len(toks) > 1:
+            why += f"(共享的一行,还有 {'、'.join(t.split(':', 1)[1] for t in toks[1:])},写其中任一处的编号也算)"
+        needs.append(Need(tuple(toks), why))
     return needs
 
 
-def _bad_line_tokens(marks: plan_marks.PlanMarks, records: Mapping) -> list[str]:
-    """清单里写的 line:<记录编号>/<K> 对不上这一轮标注里的记录(用户挑的反馈、样本)或它 note 里有字的行的,每处一句。"""
+def _single_note_ids(records: Mapping) -> dict:
+    """旧写法、note 只有一行的盲看标记与正样本:这一句的去处就是记录编号本身被覆盖(用户挑的反馈另有「每条反馈」那一项)。
+    {编号: 来历}。"""
+    out = {}
+    for rid, rec in sorted(records.items(), key=_record_order):
+        if rec.get("source") == "picked" or rec.get("lines"):
+            continue
+        rows = plan_marks.note_lines(rec.get("note"))
+        if len(rows) == 1:
+            out[rid] = f"{_record_text(rec)}note「{revision._short(rows[0][1].strip())}」"
+    return out
+
+
+_CUT_WHAT = {"cut": "你的段", "deny": "否认", "add": "补认"}     # 切法记录的种类(heads.cut_form)在报错里的说法
+
+
+def _cut_text(cut: Mapping, symbol: str) -> str:
+    """一份切法记录(在股票 symbol 上)的业务说法:编号、股票、node、哪一种与它的段。"""
+    span = cut_span(cut)
+    what = _CUT_WHAT[heads.cut_form(cut)]
+    return f"切法记录 {cut['id']}({symbol} `{cut['node']}` {what}" + \
+        (f" {revision._span(*span)})" if span else ")")
+
+
+def _head_needs(records: Mapping, cuts: Mapping) -> dict:
+    """行首与切法记录要的去处(K1 前一半):每份切法记录(含不挂反馈、不挂样本的)按种类 `cut:` / `deny:` / `add:`;
+    每行挂的现象时段 `stretch:`。{编号: 来历}。"""
+    out = {}
+    for sym in sorted(cuts):
+        for c in cuts[sym]:
+            out[plan_marks.cut_token(c)] = _cut_text(c, sym)
+    for rid, rec in sorted(records.items(), key=_record_order):
+        for k, line in enumerate(rec.get("lines") or (), 1):
+            if line.get("stretch"):
+                out[plan_marks.stretch_token(rid, k)] = \
+                    f"{_record_text(rec)}第 {k} 行的现象时段 {revision._stretch_text(line['stretch'])}"
+    return out
+
+
+@dataclass(frozen=True)
+class PairNeed:
+    """要由同一条清单覆盖的一对编号(K2):tokens 两个编号都要写在同一条的 @covers 里;second:那一条要在第二段;
+    why 是它的来历。"""
+    tokens: tuple
+    why: str
+    second: bool
+
+
+def _shared_ends(b: AppBuys, n1: str, n2: str) -> set:
+    """app 在这只股票上把两个 node 的哪两头切成同一条边界(只按日期,不认事件类型):在每个同时绑着这两个 node 的
+    hit 里都成立的那几种——("adjoin", a, b):a 的终点的下一根就是 b 的起点;("start",) / ("end",):两段这一头是同一天。
+    没有同时绑着两个 node 的 hit 时为 None(判不了);有、但哪一种都不总成立时为空集(不是同一条边界)。"""
+    bars = heads.Bars(b.dates)
+    found = None
+    for h in b.hits:
+        if n1 not in h.nodes or n2 not in h.nodes or not h.nodes[n1] or not h.nodes[n2]:
+            continue
+        s1, s2 = heads.hull(tuple(x) for x in h.nodes[n1]), heads.hull(tuple(x) for x in h.nodes[n2])
+        here = set()
+        if bars.delta(s1[1], s2[0]) == 1:
+            here.add(("adjoin", n1, n2))
+        if bars.delta(s2[1], s1[0]) == 1:
+            here.add(("adjoin", n2, n1))
+        if s1[0] == s2[0]:
+            here.add(("start",))
+        if s1[1] == s2[1]:
+            here.add(("end",))
+        found = here if found is None else found & here
+    return found
+
+
+def _boundary_needs(sym: str, cuts: list, b: Optional[AppBuys]) -> tuple[list, list]:
+    """K2 前一半(只做日期运算):同一次形状上两份切法记录,app 把这两个 node 的某两头切成同一条边界(_shared_ends),
+    你又把相对的这两头都拨过(认可也算),而你给的日子对不上这条边界——相接的两头重叠或空着、同一头不是同一天——
+    就要一道第二段的题。同一 node 上两份记录(两台机器各建、同步后才相交)对同一头给了不同日子,同样要问。只拨了一边
+    的不算:没拨的那头跟着 app 走(会话读出的「跟着挪」)。返回 (要的去处, 判不了相不相接的说明)。"""
+    if b is None or not b.node_names:
+        return [], ([f"{sym} 上有 {len(cuts)} 份切法记录,round 文件里没存这只股票各 node 的事件(没有 app 或读不到行情),"
+                     "两头的边界核不了,由会话按拓扑判"] if len(cuts) > 1 else [])
+    bars = heads.Bars(b.dates)
+    checks = {c["id"]: check_cut(c, b) for c in cuts}
+    needs, unknown = [], []
+    for group in heads.shape_groups(cuts, checks):
+        live = sorted((c for c in group if not c.get("deny") and cut_span(c) is not None), key=lambda c: c["id"])
+        for i in range(len(live)):
+            for j in range(i + 1, len(live)):
+                c1, c2 = live[i], live[j]
+                pair = (plan_marks.cut_token(c1), plan_marks.cut_token(c2))
+                head = f"{sym} 同一次形状上 {c1['id']} `{c1['node']}` 与 {c2['id']} `{c2['node']}`"
+                if c1["node"] == c2["node"]:
+                    for key, word in (("start", "起点"), ("end", "终点")):
+                        if key in c1 and key in c2 and c1[key] != c2[key]:
+                            needs.append(PairNeed(pair, f"{head}:同一个 node 的{word}你给了两个日子({c1[key]}、{c2[key]})",
+                                                  True))
+                    continue
+                shared = _shared_ends(b, c1["node"], c2["node"])
+                if shared is None:
+                    unknown.append(f"{head}:这只股票上没有同时绑着这两个 node 的 hit,哪两头是同一条边界判不了,"
+                                   "由会话按拓扑判")
+                    continue
+                by = {c1["node"]: c1, c2["node"]: c2}
+                for rel in sorted(shared):
+                    if rel[0] == "adjoin":
+                        a, z = by[rel[1]], by[rel[2]]
+                        if "end" not in a or "start" not in z:
+                            continue
+                        gap = bars.delta(a["end"], z["start"]) - 1
+                        if gap == 0:
+                            continue
+                        how = (f"重叠 {bars.count(z['start'], a['end'])} 根" if gap < 0 else f"中间空着 {gap} 根")
+                        needs.append(PairNeed(pair, f"{head}:app 里 `{a['node']}` 终点的下一根就是 `{z['node']}` 的起点,"
+                                                    f"你拨的 `{a['node']}` 终点 {a['end']}、`{z['node']}` 起点 {z['start']}"
+                                                    f"{how}", True))
+                    else:
+                        key = rel[0]
+                        word = "起点" if key == "start" else "终点"
+                        if key in c1 and key in c2 and c1[key] != c2[key]:
+                            needs.append(PairNeed(pair, f"{head}:app 里两段的{word}是同一天,你拨的{word}一个 {c1[key]}、"
+                                                        f"一个 {c2[key]}(差 {abs(bars.delta(c1[key], c2[key]))} 根)",
+                                                  True))
+    return needs, unknown
+
+
+def _pos_conflict_needs(samples: Mapping, picked: Mapping, cuts: Mapping) -> list:
+    """K2 后一半:正样本冲突候选(heads.pos_conflicts:你的正样本日落进你给的段——切法记录的段、现象时段)每个都要有去处:
+    同一条同时写这张样本的编号和那份切法记录(cut: / deny: / add:)或那段现象时段(stretch:)。算不算冲突、要不要进
+    第二段由会话按拓扑判,这里只查有没有去处。"""
+    stretches: dict = {}
+    for fid, fb in picked.items():
+        for k, line in enumerate(fb.get("lines") or (), 1):
+            if line.get("stretch"):
+                stretches.setdefault(fb["symbol"], []).append((fid, k, line["stretch"], fb["end"]))
+    out = []
+    for sym in sorted(set(cuts) | set(stretches)):
+        pos = [x for x in samples.values() if x["symbol"] == sym and x["judgment"] == "pos"]
+        for x in heads.pos_conflicts(pos, cuts.get(sym, []), stretches.get(sym, [])):
+            smp = x["sample"]
+            if x["what"] == "stretch":
+                tok, what = plan_marks.stretch_token(*x["source"]), \
+                    f"{x['source'][0]} 第 {x['source'][1]} 行的现象时段 {revision._span(*x['span'])}"
+            else:
+                tok, what = plan_marks.cut_token(x["source"]), _cut_text(x["source"], sym)
+            out.append(PairNeed((smp["id"], tok), f"正样本冲突候选:{smp['id']}({sym} {smp['date']})落进{what}", False))
+    return out
+
+
+def _app_spec(mod):
+    """app 的类型级声明(make_app 装配的 PATTERN_DAG);没有为 None。K3 据此看一条 where 读的是哪个 node。"""
+    return getattr(mod, "PATTERN_DAG", None)
+
+
+def _meta_reads(meta: Optional[Mapping], node: str, specs: Mapping) -> Optional[set]:
+    """一条 where(meta 是它的规则描述,path2/dag/where.py 的 _Pred.meta)挂在 node 上时读的是哪几个 node 的段:W.child /
+    W.children 委托给子槽(经 NodeSpec.children 把槽名换成 node 名,再往里看);and / or / not 取并;其余叶子读 node 自己。
+    node 是复合事件(有子槽)时,叶子读的是整个复合事件上的字段,读哪一段看不出——返回 None(要账本声明)。"""
+    if not isinstance(meta, Mapping):
+        return None
+    kind, spec = meta.get("kind"), specs.get(node)
+    if spec is None:
+        return None
+    if kind in ("child", "children"):
+        child = (spec.children or {}).get(meta.get("key"))
+        if child is None:
+            return None
+        inner = meta.get("inner")
+        return {child} if inner is None else _meta_reads(inner, child, specs)
+    if kind in ("and", "or", "not"):
+        parts = [_meta_reads(c, node, specs) for c in meta.get("children") or ()]
+        return None if not parts or any(x is None for x in parts) else set().union(*parts)
+    return None if spec.children else {node}
+
+
+def _row_reads(row: Mapping, specs: Mapping) -> tuple[Optional[set], tuple, str]:
+    """账本一行条件读的是哪几个 node 的段:(nodes 或 None, 声明的出自哪几行, 看不出时的原因)。有「读哪一段」的声明就照它
+    (ledger.reads,几句取并);没有的照 where 看——`<node>.<where 名>` 在 app 里找到那条 where 就照它的规则描述
+    (_meta_reads),只写了 node 的读这个 node(复合事件同样看不出)。"""
+    decl = reads(row.get("state"))
+    if decl:
+        return {n for d in decl for n in d.nodes}, tuple(dict.fromkeys(x for d in decl for x in d.lines)), ""
+    where = row.get("where") or "none"
+    node, _, name = where.partition(".")
+    if where == "none" or node not in specs:
+        return None, (), "没对到 app 里的 node" if where == "none" else f"app 里没有 node `{node}`"
+    if not name:
+        got = _meta_reads({"kind": "attr"}, node, specs)
+        return got, (), f"`{node}` 是复合事件,只写 node 看不出读的是哪一段"
+    clause = dict(specs[node].where or ()).get(name)
+    if clause is None:
+        return None, (), f"app 里 `{node}` 没有叫 `{name}` 的 where"
+    got = _meta_reads(getattr(clause, "meta", None), node, specs)
+    return got, (), f"这条 where 读的是复合事件 `{node}` 上的字段" if got is None else ""
+
+
+def _outside(read: set, hung: set, specs: Mapping) -> set:
+    """read 里不在 hung 这几个 node 的段里的(node 自己,或经 children 往下的子孙都算在它里面)。"""
+    inside = set(hung)
+    todo = list(hung)
+    while todo:
+        n = todo.pop()
+        for child in ((specs.get(n) and specs[n].children) or {}).values():
+            if child not in inside:
+                inside.add(child)
+                todo.append(child)
+    return read - inside
+
+
+def _hung(lines, renamed: Mapping) -> set:
+    """这几行行首挂的 node(经账本记下的改名换成现在的名字)。"""
+    return {current_node(b["node"], renamed) for line in lines for b in line.get("nodes") or ()}
+
+
+def _line_tokens(rid: str, k: int, line: Mapping) -> set:
+    """一行在处理清单里能写的编号(原子、原子组、原子之外的字、现象时段):K3 看这一行有没有进第二段。"""
+    out = {plan_marks.text_token(rid, k), plan_marks.stretch_token(rid, k)}
+    for a, atom in enumerate(heads.line_atoms(line), 1):
+        out |= {plan_marks.atom_token(rid, k, a), f"atom-group:{atom}"}
+    return out
+
+
+def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Mapping, records: Mapping,
+                        mod) -> list[str]:
+    """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
+    node 里(或是它们的子段);不在的,覆盖那几行的清单条里要有一条在第二段(问过用户)。哪几行推出它:「读哪一段」声明里写了
+    「出自」的就是那几行(按它们挂的 node 的并核:一条条件可以出自几行;其中没挂 node 的不算,都没挂就不核);没写的,取这一行
+    「出自原子」那几个原子所在的行(同样只拿挂了 node 的),再没有就取 from 里这些记录挂了 node 的全部行——这两种退路
+    逐行核,每一行都对得上才放、每一行都对不上才要进第二段,
+    有的行对得上、有的对不上就看不出是从哪一行推出的,要用 reads 写明「出自」。读的段:
+    有声明照声明;没有的照 where 的规则描述(_row_reads),读整个复合事件上的字段、或对不上 app 的,要用 reads 声明。
+    只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。"""
+    spec = _app_spec(mod)
+    if spec is None:
+        return []
+    specs = {n.node_id: n for n in spec.nodes}
+    renamed = renames(now)
+    old_rows = {(r.get("where"), tuple(r.get("from") or ()), r.get("state")) for r in at_freeze.get("conditions") or []}
+    second = [it for it in marks.items.values() if it.section == 2]
+    probs = []
+    for row in now.get("conditions") or []:
+        where, state = row.get("where") or "none", row.get("state")
+        if ((where, tuple(row.get("from") or ()), state) in old_rows or head_of(state) not in IN_APP_HEADS
+                or where.endswith(".cut")):
+            continue
+        recs = {rid: records[rid] for rid in row.get("from") or () if rid in records and records[rid].get("lines")}
+        headed = [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
+                  if line.get("nodes")]
+        if not headed:
+            continue
+        got, declared, why = _row_reads(row, specs)
+        atoms = {a.atom for a in atom_sources(state)}
+        if declared:      # 声明的行里没挂 node 的谈不上读错 node,只拿挂了的核;都没挂就不核
+            src = [(rid, k, records[rid]["lines"][k - 1]) for rid, k in declared
+                   if rid in records and k <= len(records[rid].get("lines") or ())
+                   and records[rid]["lines"][k - 1].get("nodes")]
+            if not src:
+                continue
+        elif atoms and (at := [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
+                                if atoms & set(heads.line_atoms(line))]):
+            src = [x for x in at if x[2].get("nodes")]
+            if not src:   # 原子所在的行都没挂 node,同样不核
+                continue
+        else:
+            src = headed
+        places = "、".join(f"{rid} 第 {k} 行" for rid, k, _ in src)
+        if got is None:
+            probs.append(f"账本 `{where}` 这一行(这一轮写的,出自 {places})读哪一段看不出({why}):"
+                         "用 ledger.py reads 写明读哪一段")
+            continue
+        hung = _hung((line for _, _, line in src), renamed)
+        outside = _outside(got, hung, specs)
+        per_line = [bool(_outside(got, _hung([line], renamed), specs)) for _, _, line in src]
+        if not declared and any(per_line) and not all(per_line):
+            probs.append(f"账本 `{where}` 这一行(这一轮写的)读 {'、'.join(f'`{n}`' for n in sorted(got))},可能推出它的 "
+                         f"{places}挂的 node 不一样,有的行里有、有的行里没有,看不出是从哪一行推出的:用 ledger.py reads "
+                         "写明「出自」哪一行")
+            continue
+        if not (outside if declared else all(per_line)):
+            continue
+        toks = set().union(*(_line_tokens(rid, k, line) for rid, k, line in src))
+        if any(toks & set(it.tokens) for it in second):
+            continue
+        probs.append(f"账本 `{where}` 这一行读的是 {'、'.join(f'`{n}`' for n in sorted(outside))},不在推出它的 {places}挂的 "
+                     f"node({'、'.join(f'`{n}`' for n in sorted(hung))})里:要放进第二段问用户——第二段要有一条覆盖"
+                     "这几行(写这几行的原子、atom-group:… 或 text:…)")
+    return probs
+
+
+def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping) -> list[str]:
+    """清单里写的 line: / atom: / text: / stretch: / atom-group: / cut: / deny: / add: 对不上这一轮标注的,每处一句:记录、
+    行、第几个原子不存在;旧写法的行写成了 atom: / text:,或一行一行写的写成了 line:;那一行没有现象时段、原子之外
+    没有字;切法记录不在这个 pattern 里,或前缀和它的种类对不上;这个原子这一轮哪儿都没有。records 是这个 pattern
+    的全部反馈(不论来源)与样本,cuts 是 match.pattern_cuts 的结果。"""
+    by_id = {c["id"]: c for v in cuts.values() for c in v}
+    atoms = {a for rec in records.values() for line in rec.get("lines") or () for a in heads.line_atoms(line)}
+    missing = "这一轮标注里这个 pattern 没有 {}(反馈、盲看标记或样本)"
     bad = []
     for n, it in sorted(marks.items.items()):
         for t in it.tokens:
-            addr = plan_marks.line_address(t)
-            if addr is None:
-                continue
-            rid, k = addr
-            rec = records.get(rid)
-            why = (f"这一轮标注里这个 pattern 没有 {rid}(用户挑的反馈或样本)" if rec is None
-                   else plan_marks.line_problem(rid, rec.get("note"), k))
+            kind, _, rest = t.partition(":")
+            why = None
+            if kind == "line" and (addr := plan_marks.line_address(t)) is not None:
+                rid, k = addr
+                rec = records.get(rid)
+                why = (missing.format(rid) if rec is None else
+                       f"{rid} 是一行一行写的,原子写 atom:{rid}/{k}/<第几个>,原子之外的字写 text:{rid}/{k}"
+                       if rec.get("lines") else plan_marks.line_problem(rid, rec.get("note"), k))
+            elif kind in ("atom", "text", "stretch") and (addr := plan_marks.line_address(t, kind)) is not None:
+                rid, k = addr[:2]
+                rec = records.get(rid)
+                lines = (rec or {}).get("lines") or ()
+                if rec is None:
+                    why = missing.format(rid)
+                elif not lines:
+                    why = f"{rid} 是旧写法(一段 note),它的第几行写 line:{rid}/<行号>,不分原子、行首"
+                elif not 1 <= k <= len(lines):
+                    why = f"{rid} 没有第 {k} 行(它有 {len(lines)} 行)"
+                elif kind == "atom" and not 1 <= addr[2] <= len(heads.line_atoms(lines[k - 1])):
+                    why = f"{rid} 第 {k} 行没有第 {addr[2]} 个原子(这一行有 {len(heads.line_atoms(lines[k - 1]))} 个)"
+                elif kind == "text" and not plan_marks.has_words(heads.outside_text(lines[k - 1])):
+                    why = f"{rid} 第 {k} 行原子之外没有字(只剩标点、空白的不用另给去处)"
+                elif kind == "stretch" and not lines[k - 1].get("stretch"):
+                    why = f"{rid} 第 {k} 行没有挂现象时段"
+            elif kind == "atom-group" and rest not in atoms:
+                why = f"这一轮标注里这个 pattern 没有原子「{rest}」(原子的字要逐字照标注)"
+            elif kind in plan_marks.CUT_PREFIXES:
+                c = by_id.get(rest)
+                if c is None:
+                    why = f"这一轮标注里这个 pattern 没有切法记录 {rest}"
+                elif plan_marks.cut_token(c) != t:
+                    why = f"{rest} 是{revision._CUT_FORM[heads.cut_form(c)]},写 {plan_marks.cut_token(c)}"
             if why is not None:
                 bad.append(f"清单第 {n} 条的 {t} 对不上:{why}")
     return bad
@@ -804,7 +1251,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     cfg, registry = _defaults(cfg, registry)
     rnd = load_round(round_path, pattern)
     out = Outcome()
-    m, _ = _current(pattern, registry, mapping_file)
+    m, mod = _current(pattern, registry, mapping_file)
     now = (m or {}).get("session") or {}
     before = before_path(round_path)
     at_freeze = now
@@ -816,7 +1263,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     red = {fid for sess in (at_freeze, now) for fid, t in (sess.get("tags") or {}).items()
            if t == mapping_mod.TAG_REDEFINED}
     state = _state_at(cfg, rnd["snapshot"]["seen"])
-    samples, picked = _picked(state, pattern)
+    samples, fbs = revision._pattern_objects(state, pattern)
+    picked = {i: f for i, f in fbs.items() if f["source"] == "picked"}
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
     has_app = rnd.get("app_id") is not None
     pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
@@ -845,12 +1293,21 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     out.problems += [f"升级算不出:{p}" for p in esc.problems]
     for e in esc.issues:
         expected[f"escalate:{e.issue}"] = second[f"escalate:{e.issue}"] = \
-            f"连续两份报告都没走到改好了的 issue {e.issue}{e.content}"
+            f"连续两份报告都没走到改好了的组 {e.issue}{e.content}(清单里写 {plan_marks.escalate_token(e.issue)})"
     for sym, day in _pool_no(round_path, rnd):
         expected[f"pool:{sym}/{day}"] = f"抽看时用户答「不是」的 {sym} {day}"
     for h in unlinked_mentions(state["features"], _mapping_at_freeze(before, m, at_freeze)):
         expected.setdefault(h.token, f"提到特征「{h.name}」（{h.fid}）、没引它任何一条的 {h.where}")
-    line_needs = _note_line_needs(picked)
+    sentences = _sentence_records(samples, fbs)
+    for rid, why in _single_note_ids(sentences).items():
+        expected.setdefault(rid, why)
+    expected.update(_head_needs(sentences, cuts))
+    line_needs = _sentence_needs(sentences)
+    pair_needs = _pos_conflict_needs(samples, picked, cuts)
+    for sym in sorted(cuts):
+        needs, unknown = _boundary_needs(sym, cuts[sym], buys.get(sym))
+        pair_needs += needs
+        out.info += unknown
 
     marks = _plan(round_path, out)
     if marks is None:
@@ -863,10 +1320,19 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     for t, why in expected.items():
         if not marks.covering(t):
             out.problems.append(f"{why}:没有去处——清单里没有哪一条的 @covers 写了 {t}")
-    for tokens, why in line_needs:
-        if not any(marks.covering(t) for t in tokens):
-            out.problems.append(f"{why}:没有去处——清单里没有哪一条的 @covers 写了 {tokens[0]}")
-    out.problems += _bad_line_tokens(marks, {**samples, **picked})
+    for need in line_needs:
+        if not any(marks.covering(t) for t in need.tokens):
+            out.problems.append(f"{need.why}:没有去处——清单里没有哪一条的 @covers 写了 {need.show or need.tokens[0]}")
+    for need in pair_needs:
+        both = [it for it in marks.items.values() if all(t in it.tokens for t in need.tokens)]
+        if not both:
+            out.problems.append(f"{need.why}:没有去处——清单里没有哪一条的 @covers 同时写了 {need.tokens[0]} 和 "
+                                f"{need.tokens[1]}")
+        elif need.second and not any(it.section == 2 for it in both):
+            where = "、".join(f"第 {it.number} 条(第{'一二三'[it.section - 1]}段)" for it in both)
+            out.problems.append(f"{need.why}:要放进第二段问用户(出题,或写明延到下一轮);现在在{where}")
+    out.problems += _bad_tokens(marks, {**samples, **fbs}, cuts)
+    out.problems += _read_node_problems(marks, now, at_freeze, {**samples, **fbs}, mod)
     for t, why in second.items():
         cov = marks.covering(t)
         if not cov or any(it.section == 2 for it in cov):
@@ -883,7 +1349,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         if not 1 <= k <= len(qs):
             out.problems.append(f"撤掉的遗留题第 {k} 条(.plan.md 第 {w.line} 行)不存在:上一份报告只有 {len(qs)} 条")
     out.info.append(f"该有去处的 {len(expected)} 项,其中要在第二段的 {len(second)} 项"
-                    + (f";另有多行 note 的 {len(line_needs)} 行,每行要有去处" if line_needs else "")
+                    + (f";另有原话的 {len(line_needs)} 句(多行 note 的各行、各行的原子与原子之外的字),每句要有去处"
+                       if line_needs else "")
                     + f";清单 {len(marks.items)} 条")
     if before_answers:
         out.info.append("出题前的检查:没查第二段每条有没有回答;题答完后不带 --before-answers 再跑一次完整检查")
@@ -989,6 +1456,58 @@ def _lost_lines(text: str) -> list[str]:
     return out
 
 
+def _report_block(lines: list, needle: str) -> Optional[list]:
+    """一节里以「- 」起头、含 needle 的那一行连同它下面缩进的几行;没有为 None。"""
+    for i, l in enumerate(lines):
+        if l.startswith("- ") and needle in l:
+            out = [l]
+            for x in lines[i + 1:]:
+                if not x.startswith(" "):
+                    break
+                out.append(x)
+            return out
+    return None
+
+
+def _heads_report_problems(text: str, state: Mapping, pattern: str, buys: Mapping,
+                           marks: Optional[plan_marks.PlanMarks]) -> list[str]:
+    """K4、K5(有一行一行写的记录或切法记录时):报告草稿有「切法记录现在怎样」「你标的现象时段这一版落在哪」「会话读出、
+    没记成你的」三节;「切法记录现在怎样」里每份切法记录一行,「这一版」的归类和用现在的 app 重算的(revision.cut_state,
+    第 6 节的每版核对)一致;每段现象时段在它那一节有一行;这一轮当考题用的切法记录(清单第一段的条、第二段答了的条
+    覆盖的),它那一行下面有「这一轮当考题」那一句(写现在对上没有;待填由「报告里没有待填」那一项拦)。buys 是现在的
+    app 重跑的结果(有行首或切法记录的股票带各 node 的事件)。"""
+    probs = []
+    sections = _sections(text)
+    for title in (revision.CUTS_TITLE, revision.STRETCH_TITLE, revision.SESSION_TITLE):
+        if _section(sections, title) is None:
+            probs.append(f"报告草稿里没有「{title}」这一节(标注里有一行一行写的记录或切法记录;用 revision_report 重出,"
+                         "或照它的样子补上)")
+    body = _section(sections, revision.CUTS_TITLE) or []
+    exam = plan_marks.exam_cuts(marks) if marks is not None else {}
+    cuts = match.pattern_cuts(state, pattern)
+    for sym in sorted(cuts):
+        for c in cuts[sym]:
+            what = _cut_text(c, sym)
+            block = _report_block(body, f" {c['id']}（")
+            if block is None:
+                probs.append(f"「{revision.CUTS_TITLE}」里没有{what}那一行(每份切法记录一行)")
+                continue
+            want, have = revision.cut_state(c, buys.get(sym)), revision.reported_cut_state(block[0])
+            if have != want:
+                probs.append(f"「{revision.CUTS_TITLE}」里{what}写的这一版是 {have or '(没写)'},用现在的 app 重算是 {want}"
+                             "(每版核对的归类要照算出来的写;app 改过就重出报告)")
+            if c["id"] in exam and not any(revision.EXAM_MARK in x for x in block[1:]):
+                probs.append(f"{what}这一轮当考题用(清单第 {exam[c['id']]} 条),「{revision.CUTS_TITLE}」里它那一行下面"
+                             f"没写现在对上没有(补一句「{revision.EXAM_MARK}(清单第 {exam[c['id']]} 条):…」)")
+    stretch_body = "\n".join(_section(sections, revision.STRETCH_TITLE) or [])
+    _, fbs = revision._pattern_objects(state, pattern)
+    for fid, fb in sorted(fbs.items()):
+        for k, line in enumerate(fb.get("lines") or (), 1):
+            if line.get("stretch") and revision.stretch_key(fid, k) not in stretch_body:
+                probs.append(f"「{revision.STRETCH_TITLE}」里没有 {revision.stretch_key(fid, k)}那一行(每段一行)")
+    return probs
+
+
 def _save_report(draft: Path, target: Path) -> bool:
     """草稿原样存成报告:先写同目录临时文件,再硬链接成目标,最后删草稿;返回 True。目标已存在(检查期间别处存下了)
     就不覆盖、不删草稿,返回 False。"""
@@ -1041,18 +1560,23 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
     plan_out, marks = _check_plan(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file)
     out.problems += plan_out.problems
 
-    # 每处反馈的标签和状态
+    # 每处反馈的标签和状态;有一行一行写的记录或切法记录时,另核改版报告的几节(K4、K5)
     state = _state_at(cfg, rnd["snapshot"]["seen"])
     samples, picked = _picked(state, pattern)
-    if picked and m is not None:
+    cuts = match.pattern_cuts(state, pattern)
+    shapes = revision.has_new_shapes(state, pattern)
+    run = {fb["symbol"] for fb in picked.values()} | (set(cuts) if shapes else set())
+    buys: dict = {}
+    if run and m is not None:
         if m["reference"] is None:
             out.problems.append("mapping.yaml 没写基准 node(reference)或它指向不存在的 node:反馈的状态判不了")
         else:
             try:
-                buys, missing = revision._run_all(mod, cfg, {fb["symbol"] for fb in picked.values()}, m["reference"])
+                buys, missing = revision._run_all(mod, cfg, run, m["reference"],
+                                                  heads.head_symbols(state, pattern) if shapes else frozenset())
             except Exception as e:      # app 自己的错:命令行原样印出
                 raise AppCrashed(f"用现在的 app 重跑有反馈的股票时出错:{type(e).__name__}: {e}") from e
-            pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
+            pos = revision._pos_samples(samples)
             lost_lines = _lost_lines(text)
             for fid, fb in sorted(picked.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[0])):
                 b = buys.get(fb["symbol"])
@@ -1075,6 +1599,9 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
                                             "它那一行还没交代是改好了还是认法变了")
             if missing:
                 out.info.append(f"读不到行情的股票:{'、'.join(sorted(missing))}")
+
+    if shapes and m is not None and m["reference"] is not None and rnd.get("app_id") is not None:
+        out.problems += _heads_report_problems(text, state, pattern, buys, marks)
 
     # 报告本身
     todo = [n for n, l in enumerate(text.split("\n"), 1) if TODO in l]

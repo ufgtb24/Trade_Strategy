@@ -22,7 +22,7 @@
   照列并写明按正样本算「不算」,只剩这种日子的反馈不算还没评;段首说明正样本日的半句只在列了正样本日时才有,
   没有时段首和原来逐字一样;说过「还算」、那天在范围外又是正样本日的,报告与摘要列出请用户过目,注明这一版
   买不买,范围里的不列(照旧算范围里的正样本);
-- 一条反馈写成「（落在 node）「理由」（编号，issue 值）」,不写 answer、dag;「各 issue 现在」列出有一处还在买、
+- 一条反馈写成「（落在 node）「理由」（编号，issue 值）」,不写 answer、dag;「各组现在」(旧反馈按 issue 成组)列出有一处还在买、
   有一处 lost、或这一版变了的 issue(只有一处的用反馈编号当名字),其余给个数;带 answer 和不带 answer 的反馈
   混在一起时报告与摘要照常出;
 - 还没有 app 时 start_round 照常定格(不跑买点);对这种 round 文件 round_digest 照出,revision_report 在建好
@@ -226,7 +226,7 @@ def _digest(env, pattern="p", name="round.json", **kw):
     return revision.round_digest(pattern, env.round(name), cfg=env.cfg, registry=env.registry, **kw)
 
 
-_FB_PART_HEADS = (("各 issue 现在", "issues"), ("基准 node 对不上的反馈", "lost"), ("还没评的日子", "unjudged"),
+_FB_PART_HEADS = (("各组现在", "issues"), ("基准 node 对不上的反馈", "lost"), ("还没评的日子", "unjudged"),
                   ("还算与正样本冲突的日子", "conflict"), ("改写过的反馈", "rewritten"))
 
 
@@ -244,7 +244,7 @@ def _fb_all_parts(sec: str) -> dict:
 
 
 def _fb_parts(sec: str) -> tuple[list[str], list[str], list[str]]:
-    """① 一节里的前三段「- 」行:(逐条的状态变化, 各 issue 现在, lost 待交代)。"""
+    """① 一节里的前三段「- 」行:(逐条的状态变化, 各组现在, lost 待交代)。"""
     parts = _fb_all_parts(sec)
     return parts["rows"], parts["issues"], parts["lost"]
 
@@ -367,7 +367,7 @@ def test_feedback_status_changes_lost_and_in_range_count(env):
                       "- `f-pc-5`「不该买」：1 处，还在买 1 处",
                       "- `f-pc-2`「不该买」：1 处，还在买 0 处，基准 node 对不上 1 处，这一版变了 1 处",   # lost 其次
                       "- `f-pc-1`「不该买」：1 处，还在买 0 处，这一版变了 1 处"]
-    assert "另有 1 个 issue 各处都不买了、这一版没变。" in sec        # f-pc-3
+    assert "另有 1 组各处都不买了、这一版没变。" in sec        # f-pc-3
     assert "其余 3 条没变" in sec
     assert "现在 5 条反馈：朱红 1 条、还没评 0 条、基准 node 对不上 1 条、`unmatched` 2 条。" in sec
     assert "共 3 天。" in _section(_report(env), "② ")
@@ -376,7 +376,7 @@ def test_feedback_status_changes_lost_and_in_range_count(env):
 
 def test_verdicts_decide_status_in_report_and_digest(env):
     """逐天判断从 mapping 会话段 verdicts 读,新旧两版都按它判(它不随版本变):同一次形状上范围外在买的日子,没评过的
-    记还没评(unjudged),记了还算的朱红;报告 ① 的总数与「各 issue 现在」、摘要的 issue 一节都数到还没评的。"""
+    记还没评(unjudged),记了还算的朱红;报告 ① 的总数与「各组现在」、摘要的 issue 一节都数到还没评的。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
           _fb("f-pc-2", "AAA", D[22], D[23], target="family", family_start=D[10], reference=_ref(D[10])))
@@ -640,7 +640,7 @@ def test_rewritten_feedback_keeps_verdicts_and_asks_to_check(env):
 
 
 def test_shared_issue_grouped_with_still_bought_count(env):
-    """共享同一个 issue 的几处挨着列、编号后带 issue 值;「各 issue 现在」每个 issue 一行,写标了几处、还在买几处、
+    """共享同一个 issue 的几处挨着列、编号后带 issue 值;「各组现在」每个 issue 一组一行,写标了几处、还在买几处、
     这一版变了几处,共享的用 issue 值当名字、只有一处的用反馈编号;点出的 node 写成「落在」。"""
     _save(env,
           _fb("f-pc-1", "BBB", D[10], issue="i-pc-1", nodes=["bo"]),                      # matched → unmatched
@@ -678,7 +678,7 @@ def test_feedback_added_and_deleted_and_family_grows(env):
     assert [l.split(") ", 1)[1] for l in rows] == ["「不该买」（f-pc-1）：`matched` → （没有这条）",
                                                   "「不该买」（f-pc-3）：（没有这条） → `matched`"]
     assert issues == ["- `f-pc-3`「不该买」：1 处，还在买 1 处，这一版变了 1 处"]   # 新标的算变了;删掉的不进这里
-    assert "另有 1 个 issue 各处都不买了、这一版没变。" in sec                     # f-pc-2
+    assert "另有 1 组各处都不买了、这一版没变。" in sec                     # f-pc-2
     assert "其余 1 条没变。" in sec and "现在 2 条反馈：朱红 1 条、还没评 0 条、基准 node 对不上 0 条、`unmatched` 1 条。" in sec
     up = _section(report, "④ ")
     assert "共 3 天、1 族。" in up
