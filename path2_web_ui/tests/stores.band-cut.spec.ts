@@ -116,6 +116,19 @@ describe('选中一个事件才开', () => {
     expect(bc.heads[0][0].start?.state).toBe('app')
   })
 
+  it('按键把选中挪离这个事件就关(没存的丢掉);挪了还在它上面不关', async () => {
+    const { view, bc } = await setup()
+    view.focusMark([S1.instance_id])
+    bc.openSelected()
+    view.moveSeq++
+    await nextTick()
+    expect(bc.draft).not.toBeNull()
+    view.focusMark([S5.instance_id])
+    view.moveSeq++
+    await nextTick()
+    expect(bc.draft).toBeNull()
+  })
+
   it('买点 node 的事件不开;不在 compare、app 还没跑完不开', async () => {
     const { view, bc } = await setup()
     view.focusMark([T4.instance_id])

@@ -18,7 +18,8 @@
  * 存(save):Enter 或点 save。这一块对着的切法什么都没说(没拨、没认可、没否认)而且之前也没有那一份时存不了
  * (problems 的 end);拨到和同一个 node 上另一份相交时存不了(cut);两头都回到没动、否认也点掉了,就删掉已有的那份。
  * 只写切法记录,不碰反馈、样本(stores/annotation.ts 的 saveCuts)。存了关面板。
- * 关:Esc 逐层退(这里只有面板自己,一下就关)、点面板外、换股票、换模式、app 重跑、开了反馈面板时关,没存的丢掉。
+ * 关:Esc 逐层退(这里只有面板自己,一下就关)、点面板外、换股票、换模式、app 重跑、开了反馈面板、按键把选中挪离
+ * 这个事件时关,没存的丢掉。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -123,6 +124,11 @@ export const useBandCutStore = defineStore('bandCut', () => {
   // 换股票、换模式、app 重跑:关(块里的日期是那一次现算结果的);开了反馈面板:关(同时只开一个)
   watch([() => view.symbol, () => view.mode, () => view.linkedRun], () => close())
   watch(() => fb.opens, () => close())
+  // 按键挪了选中(← / →、↑ / ↓),选中的已不是这个事件:关(同作答面板走出它对着的那一块就收起)
+  watch(() => view.moveSeq, () => {
+    const d = draft.value, last = view.selLast
+    if (d && !(last?.kind === 'event' && last.instanceId === d.instanceId)) close()
+  })
 
   /** 这一块对着的切法:草稿里的,或已有的那份。 */
   const rec = computed<{ draft: ReturnType<typeof lineDraft.cutAt>['draft']; stored: AnnCut | null }>(() =>
