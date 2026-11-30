@@ -9,6 +9,10 @@
   窗口内全部交易日,打包成 AppBuys(全是日期字符串,能 JSON 往返,会话的改版报告要存盘);要的话(nodes=True)
   再带上各个 node 的事件起止(每个 hit 绑了哪些、全部有哪些)和 app 的全部 node 名,切法记录的每版核对
   (path2_web/annotation/cut_check.py)读它们;
+- candidate_events / candidate_buys:没成买点的候选(买点 node 所属的复合事件、没被任何 hit 绑着的)与它们各自的
+  四样(起点、买点日、基准 event 起止、各 node 的事件,同 app_buys(nodes=True) 的口径),反馈行首见到的段的退路
+  要用(原子反馈 spec 第 2 节「这一处当前版已不买时」;前端同一口径是 path2_web_ui/src/annotate/lineHeads.ts 的
+  candidateShapes,两边过同一份例子 tests/path2_web/fixtures/head_block_examples.json);
 - solving_nodes:参与求解的 node(会话的 look 工具列「没成买点的候选」用);
 - 读不到行情时抛 BarsUnavailable 的三个子类(同时是 FileNotFoundError / ValueError),由调用方映射:
   单股预览照原来的 503 / 404 / 400,反馈状态接口把那只股票记成读不到、不整体失败。
@@ -16,6 +20,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from types import SimpleNamespace
 from typing import Iterable, Mapping, Optional
 
 import pandas as pd
@@ -292,3 +297,30 @@ def app_buys(res, win: pd.DataFrame, end_node: str, reference: Optional[str] = N
                    reference=reference, hits=tuple(hits),
                    ref_spans=spans(reference_events(res.events, reference)) if reference is not None else (),
                    node_spans=every, node_names=names)
+
+
+# ───────────────────────── 没成买点的候选 ─────────────────────────
+def candidate_events(res, end_node: str) -> list:
+    """没成买点的候选:res.events 里买点 node 所属的复合事件(end_node 的第一段那个 node 的事件)、没被任何 hit 绑着的,
+    按 res.events 的先后;买点那个槽是空的或没有这个槽的(一个买点日都没有)不算。带边的 app 里别的 node 不在这个
+    复合事件里,候选里自然没有它们的事件(行首的退路照「取不到就跳过」)。"""
+    parent, _, slot = end_node.partition(".")
+    bound = {id(e) for h in res.hits for e in h.node_index.values()}
+    out = []
+    for e in res.events:
+        if e.node_id != parent or id(e) in bound:
+            continue
+        if slot and not e.child_slots().get(slot):
+            continue
+        out.append(e)
+    return out
+
+
+def candidate_buys(res, win: pd.DataFrame, end_node: str, reference: Optional[str] = None) -> AppBuys:
+    """每个候选(candidate_events 的先后)当成只绑它自己的 hit,照 app_buys(nodes=True) 取四样:返回的 AppBuys.hits 与
+    candidate_events 一一对应(起点是候选事件的 start_idx);families、node_spans 等其余键照 app_buys 的算法,只按这些
+    候选算(不是这只股票的买点,别拿去判反馈)。"""
+    parent = end_node.partition(".")[0]
+    cands = tuple(SimpleNamespace(start_idx=e.start_idx, node_index={parent: e}) for e in candidate_events(res, end_node))
+    return app_buys(SimpleNamespace(hits=cands, events=(), spec=getattr(res, "spec", None)), win, end_node,
+                    reference=reference, nodes=True)

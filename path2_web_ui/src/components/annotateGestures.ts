@@ -18,6 +18,8 @@
  *   同样交给 setRange 画预览,松手时工具熄灭(toolDone),起止变了才交给调用方(resizeFeedback)去存;
  *   拖左边起点跟着走、不越过终点,拖右边同理。没拖动就松手和点一下一样。
  * - 成交量带拖动 → 平移,工具亮不亮都一样;compare 下副图 app 区(hit 行、band)拖动也是平移,点一下留给图表自己的点击。
+ * - 作答面板正等你在主图上拖一段(awaitingSpan,补认的日期;原子反馈 spec 第 2 节「在图上拖一段设日期」):K 线区上拖一段
+ *   或点一根(= 一天)都交给 spanDone,先于工具:不平移、不画框、不弹新面板;拖动中同样交给 setRange 画预览。
  * 改起止时,框是某些样本的成员框的,终点停在其中最早的样本日(不越过样本日),停住时在鼠标旁写它是哪个样本的
  * 成员框:改共用的框时不悄悄改掉旧样本的依据。
  * 移动超过 DRAG_PX 才算拖动(annotate/boxGeometry.ts),否则算点一下。拖的过程中的样子(新框、改了起止的框)交给
@@ -62,6 +64,10 @@ export interface GestureDeps {
   setRange: (r: { start: string; end: string } | null) => void
   /** feedback 拖完一段:范围(首尾两根 K 线的日期)与松开处(视口坐标,同 clientX / clientY);此前工具已熄灭 */
   rangeDone: (start: string, end: string, at: { x: number; y: number }) => void
+  /** 作答面板正等你在主图上拖一段(补认的日期)。不给 = 从不等 */
+  awaitingSpan?: () => boolean
+  /** 等的时候在 K 线区拖完一段或点了一根:首尾两根 K 线的日期(点一根时同一天) */
+  spanDone?: (start: string, end: string) => void
   /** compare 下选中的那条反馈(贯穿主副图的竖带画的就是它);没有为 null。不给 = 没有可拖边的反馈 */
   selectedFeedback?: () => { id: string; start: string; end: string } | null
   /** 拖完那条反馈竖带的一条边、起止变了:新的起止(首尾两根 K 线的日期)与松开处(视口坐标);此前工具已熄灭 */
@@ -95,6 +101,8 @@ type Gesture =
   /** feedback 拖选中那条反馈竖带的一条边;s、e 是它原来的首尾下标;没拖动就松手时做 click,同 range */
   | { kind: 'fbresize'; src: 'main' | 'sub'; x0: number; y0: number; id: string; s: number; e: number;
       side: 'l' | 'r'; moved: boolean; click: (() => void) | null }
+  /** 等你在主图上拖一段:拖一段或点一根(= 一天)交给 spanDone */
+  | { kind: 'span'; x0: number; y0: number; i0: number; moved: boolean }
   /** 平移;没拖动就松手时做 click(点一下的效果),null = 点一下什么都不做。x0/y0 是页面坐标 */
   | { kind: 'pan'; x0: number; y0: number; start: number; end: number; width: number; moved: boolean;
       click: (() => void) | null }
@@ -110,6 +118,7 @@ export function createAnnotateGestures(deps: GestureDeps) {
   /** 手势落在哪张图上:主图上拖出新框、放样本在 K 线区,其余(轨上拖框、改起止)在副图。 */
   const surfaceOf = (g: Gesture): { el: HTMLElement | null; chart: ECharts | null } =>
     ((g.kind === 'draw' || g.kind === 'range' || g.kind === 'fbresize') && g.src === 'main') || g.kind === 'point'
+      || g.kind === 'span'
       ? { el: deps.mainEl(), chart: deps.main() } : { el: deps.subEl(), chart: deps.sub() }
 
   const indexAt = (chart: ECharts | null, x: number): number => {
@@ -208,7 +217,8 @@ export function createAnnotateGestures(deps: GestureDeps) {
     const sample = deps.sampleAt(x, y)
     if (sample || main.containPixel({ gridIndex: 0 }, [x, y])) {
       const tool = deps.tool()
-      if (tool === 'point') gesture = { kind: 'point', x0: x, y0: y, moved: false }
+      if (deps.awaitingSpan?.()) gesture = { kind: 'span', x0: x, y0: y, i0: indexAt(main, x), moved: false }
+      else if (tool === 'point') gesture = { kind: 'point', x0: x, y0: y, moved: false }
       else if (tool === 'feedback') {
         const click = () => (sample ? deps.selectSample(sample) : deps.select(null))
         const edge = fbEdgeAt(main, x)
@@ -304,7 +314,7 @@ export function createAnnotateGestures(deps: GestureDeps) {
     g.moved = true
     const dates = deps.dates(), i = indexAt(chart, x)
     if (g.kind === 'point') return
-    if (g.kind === 'range') {
+    if (g.kind === 'range' || g.kind === 'span') {
       const [s, e] = spanOf(g.i0, i)
       deps.setRange({ start: dates[s], end: dates[e] })
       return
@@ -335,6 +345,14 @@ export function createAnnotateGestures(deps: GestureDeps) {
     const dates = deps.dates()
     if (g.kind === 'point') {
       if (!g.moved && el) deps.placeSample(dates[indexAt(chart, local(el, ev)[0])])
+      return
+    }
+    if (g.kind === 'span') {
+      deps.setRange(null)
+      const at = el ? local(el, ev) : null
+      // 没拖开(按下处 4 像素以内松手,同下面 range 的口径)= 点一根:按下那一根
+      const [s, e] = g.moved && at && isDrag(g.x0, g.y0, at[0], at[1]) ? spanOf(g.i0, indexAt(chart, at[0])) : [g.i0, g.i0]
+      deps.spanDone?.(dates[s], dates[e])
       return
     }
     if (g.kind === 'range') {
@@ -391,6 +409,7 @@ export function createAnnotateGestures(deps: GestureDeps) {
       const main = deps.main()
       const sample = main ? deps.sampleAt(x, y) : null
       if (!main || !(sample || main.containPixel({ gridIndex: 0 }, [x, y]))) return null
+      if (deps.awaitingSpan?.()) return 'crosshair'
       if (tool === 'feedback' && fbEdgeAt(main, x)) return 'ew-resize'
       if (tool) return 'crosshair'
       return sample ? 'pointer' : null

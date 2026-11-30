@@ -10,10 +10,14 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
 - 范围:有切法记录的股票(cut_symbols)、有行首或切法记录的股票(head_symbols)——定格与改版报告重跑时,前者
   没有样本、反馈也要跑,后者另存各个 node 的全部事件与每个 hit 绑了哪些事件(app_buys(nodes=True));
 - 记录:这个 pattern 带 lines 的记录(反馈不论来源、正样本与负样本),各行的原话、原子、原子之外的字;
-- 行首挂的 node 对着哪份切法记录(block_cut):同一只股票上 node 相同,且记录的用户那段(store.cut_span)或它的
-  见到的段的外包络,和行首挂的这个 node 见到的段的外包络共用至少一根 K 线(原子反馈 spec 第 3 节「行首里这个 node
-  ……和它相交时显示的就是它」)。只按日期认,不看 app 版本、不按 ref 认(同一次形状里几组点事件共用一段基准 event
-  起止,按 ref 认会把几组认成一份)。界面行首认切法记录用的是同一条规矩,两边要一起改;
+- 行首挂的 node 对着哪份切法记录(block_cuts 给拨过 / 认可 / 否认的一份与补认一份;block_cut 只要一份时取前者,
+  没有前者取补认):同一只股票上 node 相同,且记录的用户那段(store.cut_span)或它的见到的段的外包络,和行首挂的
+  这个 node 见到的段的外包络共用至少一根 K 线(原子反馈 spec 第 3 节「行首里这个 node……和它相交时显示的就是它」)。只按日期认,不看 app 版本、不按 ref 认(同一次形状里几组点事件共用一段基准 event
+  起止,按 ref 认会把几组认成一份)。补认(seen 为空,说的是「这次形状上还该有一个」、不绑事件组)不按日期认、按
+  形状认:node 相同,且它的 ref 和块的 ref 共用 K 线(两边都没有 ref 也算;没有事件的块 ref 取这一处存下的第一段
+  基准 event 起止,这一处没存时退到这里基准 node 的事件起止),所以 none 块上补的、不带日期的补认也对得回挂它的
+  那一行;一块因此能同时对着一份拨过 / 认可 / 否认的和一份补认。界面行首认切法记录用的是同一条规矩
+  (path2_web_ui/src/annotate/headCuts.ts 的 blockHasCut),两边要一起改;
 - 原子组(atom_groups):分组键只用原子;共享的一行里没有原子时按这一行成组;旧反馈一个旧 issue 算一组。
 """
 from __future__ import annotations
@@ -86,14 +90,25 @@ def record_lines(record: Mapping) -> list[dict]:
 
 
 # ───────────────────────── 行首挂的 node 对着哪份切法记录 ─────────────────────────
-def block_hits_cut(block: Mapping, cut: Mapping) -> bool:
-    """行首挂的一个 node(block:lines 里 nodes 的一项 {node, seen, …})和一份切法记录对不对得上(模块说明「行首挂的
-    node 对着哪份」;调用方先按股票、pattern 筛好)。它没有见到的段(这一处没有这个 node 的事件)时对不上任何一份。"""
+def _dates_meet(block: Mapping, cut: Mapping) -> bool:
+    """按日期认:node 相同,记录的用户那段或它见到的段的外包络,和块见到的段的外包络共用 K 线;块没有见到的段时不算。"""
     h = hull(tuple(sp) for sp in block.get("seen") or ())
     if cut["node"] != block["node"] or h is None:
         return False
     user, was = cut_span(cut), hull(tuple(sp) for sp in cut["seen"])
     return (user is not None and _overlaps(user, h)) or (was is not None and _overlaps(was, h))
+
+
+def block_hits_cut(block: Mapping, cut: Mapping) -> bool:
+    """行首挂的一个 node(block:lines 里 nodes 的一项 {node, seen, ref?, …})和一份切法记录对不对得上(模块说明「行首
+    挂的 node 对着哪份」;调用方先按股票、pattern 筛好)。补认按形状(ref)认;其余按日期认,块没有见到的段(这一处
+    没有这个 node 的事件)时对不上。"""
+    if cut.get("add"):
+        if cut["node"] != block["node"]:
+            return False
+        mine, theirs = cut.get("ref"), block.get("ref")
+        return _overlaps(mine, theirs) if mine and theirs else not mine and not theirs
+    return _dates_meet(block, cut)
 
 
 def cut_form(cut: Mapping) -> str:
@@ -106,10 +121,20 @@ def seen_ends(cut: Mapping, key: str) -> list:
     return sorted({sp[0 if key == "start" else 1] for sp in cut["seen"]})
 
 
+def block_cuts(block: Mapping, cuts) -> tuple[Optional[Mapping], Optional[Mapping]]:
+    """cuts(同一只股票、同一个 pattern 的切法记录)里和行首挂的这个 node 对得上的两份:(拨过 / 认可 / 否认的那份,
+    补认的那份),没有的为 None。同一种对得上两份时取先出现的:拨过的同一 node 上用户那段相交的存储只收一份,两份都
+    对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时才会这样;补认一次形状一个 node 只说一份,
+    不带日期的存储拦不住第二份,同样取先出现的。"""
+    hits = [c for c in cuts if block_hits_cut(block, c)]
+    return (next((c for c in hits if not c.get("add")), None), next((c for c in hits if c.get("add")), None))
+
+
 def block_cut(block: Mapping, cuts) -> Optional[Mapping]:
-    """cuts(同一只股票、同一个 pattern 的切法记录)里和行首挂的这个 node 对得上的那一份;没有为 None。同一 node 上用户那段相交的
-    记录存储只收一份,两份都对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时取先出现的。"""
-    return next((c for c in cuts if block_hits_cut(block, c)), None)
+    """只要一份时(行首里这个 node 用户给的段、否认):block_cuts 的两份里拨过 / 认可 / 否认的那份,没有时补认那份;
+    都没有为 None。"""
+    cut, add = block_cuts(block, cuts)
+    return cut if cut is not None else add
 
 
 # ───────────────────────── 交易日运算 ─────────────────────────
@@ -252,14 +277,15 @@ def _next(bars: Bars, day: str) -> str:
 
 
 def hit_user_spans(hit, cuts) -> dict:
-    """这个 hit 上用户给过切法的 node 的段:{node: 用户那段}。一份切法记录(不是否认、有段)的 node 在这个 hit 里、
-    用户那段或它见到的段的外包络和这个 node 在这个 hit 里的事件的外包络共用 K 线,就算这一次的(同 block_hits_cut)。"""
+    """这个 hit 上用户给过切法的 node 的段:{node: 用户那段}。一份拨过 / 认可的切法记录(不是否认、不是补认、有段)的
+    node 在这个 hit 里、用户那段或它见到的段的外包络和这个 node 在这个 hit 里的事件的外包络共用 K 线,就算这一次的
+    (同 block_hits_cut 里拨过的那种认法)。补认说的是这次形状上还该有另一个,不是这个 hit 里这个 node 该怎么切,不算。"""
     out = {}
     for c in cuts:
         span = cut_span(c)
-        if c.get("deny") or span is None or c["node"] not in hit.nodes:
+        if c.get("deny") or c.get("add") or span is None or c["node"] not in hit.nodes:
             continue
-        if block_hits_cut({"node": c["node"], "seen": [list(sp) for sp in hit.nodes[c["node"]]]}, c):
+        if _dates_meet({"node": c["node"], "seen": [list(sp) for sp in hit.nodes[c["node"]]]}, c):
             out.setdefault(c["node"], span)
     return out
 

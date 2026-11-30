@@ -1,9 +1,10 @@
 // 行首里拨一个 node 的两头(annotate/headCuts.ts):一头三种样子、按交易日挪、拨回 app 那天等于没动、认可、
-// 回到没动、点事件起止一起挪、开口那一头从第一个买点日那段起(D4);块和切法记录怎么对上、和另一份相交时拦下;
-// 写前的 ≠app(同后端 check_cut 的 ends,只算 hit)与悬停的写法。
+// 回到没动、点事件起止一起挪、开口那一头从第一个买点日那段起(D4);块和切法记录怎么对上(补认按形状认,同后端
+// heads.block_hits_cut)、和另一份相交时拦下(否认、补认也算);写前的 ≠app(同后端 check_cut 的 ends,只算 hit)与悬停的写法。
 import { describe, it, expect } from 'vitest'
 import {
-  agree, appDay, clashingNodes, cutEnds, cutsOfLines, dial, endView, isOpen, pivotSpan, reset, sameCut, tagTitle,
+  agree, appDay, blockHasCut, clashingNodes, cutEnds, cutsOfLines, dial, endView, isEmptyCut, isOpen, pivotSpan, reset,
+  sameAdd, sameCut, tagTitle,
   type CutDraft, type HeadCtx,
 } from '../src/annotate/headCuts'
 import type { HitShape } from '../src/annotate/lineHeads'
@@ -109,10 +110,27 @@ describe('块和切法记录怎么对上', () => {
     expect(sameCut(moved, 'bo', [span('2025-01-03', '2025-01-03')])).toBe(true)
     expect(sameCut(moved, 'bo', [span('2025-01-07', '2025-01-07')])).toBe(false)         // 另一组 bo
   })
-  it('删反馈时:行首挂的 node 对得上的才算它的切法记录', () => {
-    const lines = [{ nodes: [{ node: 'step', seen: [span('2025-01-07', '2025-01-07')] }] }, {}]
-    expect(cutsOfLines([cut({ end: '2025-01-09' }), cut({ id: 'c-pc-2', node: 'today', end: '2025-01-09' })], lines)
-      .map(c => c.id)).toEqual(['c-pc-1'])
+  it('补认按形状认:node 相同、ref 相交(两边都没有 ref 也算),不看日期;sameCut 不认补认', () => {
+    const ref = span('2025-01-03', '2025-01-06')
+    const add = cut({ seen: [], add: true, ref, start: '2025-01-13', end: '2025-01-13' })
+    expect(sameAdd(add, 'step', span('2025-01-06', '2025-01-07'))).toBe(true)
+    expect(sameAdd(add, 'step', span('2025-01-08', '2025-01-09'))).toBe(false)            // 另一次形状
+    expect(sameAdd(add, 'step', undefined)).toBe(false)
+    expect(sameAdd(add, 'today', ref)).toBe(false)
+    expect(sameAdd(cut({ seen: [], add: true }), 'step', undefined)).toBe(true)
+    expect(sameAdd(cut({ end: '2025-01-09', ref }), 'step', ref)).toBe(false)             // 不是补认
+    expect(sameCut(add, 'step', [span('2025-01-13', '2025-01-13')])).toBe(false)          // 日期碰上也不算
+    // none 块(见到的段为空、ref 取存下的第一段)对得上
+    expect(blockHasCut(add, { node: 'step', seen: [], ref })).toBe(true)
+    expect(blockHasCut(cut({ end: '2025-01-09' }), { node: 'step', seen: [], ref })).toBe(false)
+  })
+  it('删反馈时:行首挂的 node 对得上的才算它的切法记录(补认按形状)', () => {
+    const lines = [{ nodes: [{ node: 'step', seen: [span('2025-01-07', '2025-01-07')], ver: 'v1',
+                               ref: span('2025-01-06', '2025-01-07') }] }, {}]
+    expect(cutsOfLines([cut({ end: '2025-01-09' }), cut({ id: 'c-pc-2', node: 'today', end: '2025-01-09' }),
+                        cut({ id: 'c-pc-3', seen: [], add: true, ref: span('2025-01-07', '2025-01-08') }),
+                        cut({ id: 'c-pc-4', seen: [], add: true })], lines)
+      .map(c => c.id)).toEqual(['c-pc-1', 'c-pc-3'])
   })
 })
 
@@ -127,6 +145,15 @@ describe('和另一份相交时先拦下', () => {
     expect(clashingNodes([draft({ end: '2025-01-10' }), draft({ seen: [span('2025-01-09', '2025-01-10')], start: '2025-01-09' })],
                          [])).toEqual(['step'])
     expect(clashingNodes([draft({ node: 'today', end: '2025-01-10' })], [other])).toEqual([])
+  })
+  it('否认、带日期的补认也算一份;不带日期的补认不和谁相交;什么都没说的草稿不算', () => {
+    const other = cut({ id: 'c-pc-2', seen: [span('2025-01-08', '2025-01-10')], end: '2025-01-13' })
+    expect(clashingNodes([draft({ deny: true })], [other])).toEqual(['step'])
+    expect(clashingNodes([draft({ seen: [], add: true, start: '2025-01-13', end: '2025-01-13' })], [other])).toEqual(['step'])
+    expect(clashingNodes([draft({ seen: [], add: true })], [other])).toEqual([])
+    expect(clashingNodes([draft({})], [other])).toEqual([])
+    expect([isEmptyCut({}), isEmptyCut({ deny: true }), isEmptyCut({ add: true }), isEmptyCut({ end: '2025-01-09' })])
+      .toEqual([true, false, false, false])
   })
 })
 

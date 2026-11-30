@@ -131,6 +131,9 @@
  *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行。行首的日期能拨(先点日期,再滚轮或
  *     ↑↓;空格认可、Backspace 回到没动;`×n` 换绑哪一组;和 app 现在的切法不同时挂 `≠app`),拨的是切法记录,
  *     存的时候和反馈同一批写(stores/feedback.ts);拨到和同一个 node 上另一份相交时 need 一行写 cut、存不了;
+ *     块上另有 `deny`(否认:这里根本不该有)与 `add`(补认:点了等你在主图上拖一段给它日期,Esc 只退出等待);
+ *     买点 node 只能挂、不能拨,悬停指向正样本;这一处当前版已不买时块的日期退到候选、写这条反馈那一版存下的段
+ *     (块上写 `old`)或空白;
  * - 以前存下的带 answer(可能还带 dag)的记录照样打得开:只预填它的 note 与 nodes,answer 与 dag 不显示;
  *   没写 note 的要先补一句才能存;
  * - 存成旧形状、连着的 issue 还有别的处、这里又改了字时,页脚的 save 换成 `shared by n places`(n 含这一处)
@@ -152,7 +155,8 @@
  *   (点图上别的东西也是关:点只选中,不开新的)。拖开再松(平移图窗、拖副图滚动条、拖选文字……)不关:
  *   写到一半去看图,草稿留着;按下时焦点在面板里、拖完焦点落到了不打字的地方(图上按下会让出输入框的焦点),
  *   还给面板里原来那一处,接着打字。滚轮缩放、副图滚动本来就没有按下,也不关。不算「点面板外」的按下:
- *   按在元素自己的滚动条上、按在带 data-feedback-keep 的控件上(副图 band 的缩放按钮),它们也照上面还焦点;
+ *   按在元素自己的滚动条上、按在带 data-feedback-keep 的控件上(副图 band 的缩放按钮),正等你在主图上拖一段时
+ *   按在主图上(带 data-feedback-await;补认的日期,点一根 = 一天),它们也照上面还焦点;
  *   主图上按住 Shift 的按下被复制手势在更早一站截下(./shiftCopyGesture.ts),到不了这里。监听在每次打开后
  *   setTimeout(0) 才挂上,打开它的那次点击、拖选松手都碰不到它;显示栏的 feedback 按钮
  *   (data-feedback-opener)除外,它自己管开关;
@@ -293,6 +297,9 @@ const headOps: HeadOps = {
   agree: (i, j, which) => fb.agreeHead(i, j, which),
   reset: (i, j, which) => fb.resetHead(i, j, which),
   cycle: (i, j) => fb.cycleGroup(i, j),
+  deny: (i, j) => fb.denyHead(i, j),
+  add: (i, j) => fb.addHead(i, j),
+  addDates: (i, j) => fb.addDatesHead(i, j),
 }
 
 /** 保存;choice 是点 all / only this 时给的。只差没选 all / only this 时不算「没存成」(need 一行已经说了)。 */
@@ -353,7 +360,8 @@ function onDocDown(e: MouseEvent) {
   if (root.value && t && root.value.contains(t)) return
   if (t instanceof Element && t.closest('[data-feedback-opener]')) return
   const keep = t instanceof Element
-    && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY))
+    && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY)
+        || (!!fb.awaiting && !!t.closest('[data-feedback-await]')))
   const a = document.activeElement
   press = { x: e.clientX, y: e.clientY, opens: fb.opens, keep,
             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }

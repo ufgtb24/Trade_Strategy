@@ -107,11 +107,14 @@ async function openOnDay(page: Page, day: number) {
 const clickNode = (page: Page, node: string) => panel(page).locator(`[data-testid="feedback-node"][data-node="${node}"]`).click()
 const clickLegacy = (page: Page, node: string) =>
   panel(page).locator(`[data-testid="feedback-legacy-node"][data-node="${node}"]`).click()
-/** 面板里各行:行首挂的 node 与块上写的字、原话 */
+/** 面板里各行:行首挂的 node 与块上写的字(node 名与起止;块上的按钮 ×n / deny / add 与 old 记号不算)、原话 */
 async function panelLines(page: Page): Promise<{ heads: [string, string][]; text: string }[]> {
   return panel(page).locator('[data-testid="feedback-line"]').evaluateAll(els => els.map(el => ({
-    heads: [...el.querySelectorAll('[data-testid="feedback-head-block"]')].map(b =>
-      [b.getAttribute('data-node')!, (b.textContent ?? '').replace(/\s+/g, ' ').trim()] as [string, string]),
+    heads: [...el.querySelectorAll('[data-testid="feedback-head-block"]')].map(b => {
+      const c = b.cloneNode(true) as Element
+      c.querySelectorAll('.ln-ctl, .ln-old').forEach(x => x.remove())
+      return [b.getAttribute('data-node')!, (c.textContent ?? '').replace(/\s+/g, ' ').trim()] as [string, string]
+    }),
     text: (el.querySelector('[data-testid="feedback-note"]') as HTMLTextAreaElement).value,
   })))
 }

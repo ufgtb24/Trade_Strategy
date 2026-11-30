@@ -1139,6 +1139,19 @@ def test_round_digest_lists_line_heads_cuts_atom_groups_and_candidates(env):
     assert "s-pc-7" not in pos
 
 
+def test_round_digest_line_heads_list_both_the_dialed_cut_and_the_add(env):
+    """一块同时对着一份拨过的和一份补认(补认按形状认,ref 同块的)时,「逐行的行首」两份都列;补认先存也照样拨过的在前。
+    带日期的补认不算进「按你的切法」(它说的是这次形状上还该有另一个,不是这一次 plat 该怎么切;c-pc-9 碰上这个 hit
+    里 plat 的事件、又先存,算进去就会顶掉 c-pc-4)。"""
+    _save(env, _cut("c-pc-8", "GOV", [], add=True, ref=[D[10], D[10]]),
+          _cut("c-pc-9", "GOV", [], node="plat", add=True, start=D[15], end=D[16], ref=[D[10], D[10]]))
+    lines_sec = _section(_new_shape_round(env), "逐行的行首")
+    assert (f" → 切法记录 c-pc-3：你的段 {D[10]}～{D[16]}：起点没动；终点拨到 {D[16]}（见到的段这一头：{D[14]}）"
+            "；切法记录 c-pc-8：补认 （没带日期）") in lines_sec
+    assert (f"      - 按你的切法：截到当天 {D[16]}～{D[20]}，之后 4 根当天看不到；落在 `step` 1 根（{D[16]}） + "
+            f"`plat` 4 根（{D[17]}～{D[20]}）；这一次各段之外 0 根") in lines_sec
+
+
 def test_round_digest_without_new_shapes_has_no_new_sections(env):
     """旧标注(没有 lines、没有切法记录):摘要里不出新的几节,其余各节照旧(新内容只在有新写法时出现)。账本里有
     node.cut 的切法行也不出切法记录一节。"""
