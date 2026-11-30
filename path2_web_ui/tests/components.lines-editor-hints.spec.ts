@@ -6,9 +6,9 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
-import LinesEditor, { type ForeignSource, type HintSource, type LinesOps } from '../src/components/LinesEditor.vue'
+import LinesEditor, { type LinesOps } from '../src/components/LinesEditor.vue'
 import { mergeUp, setText, splitLine, toStoredLines, withText, type DraftLine } from '../src/annotate/draftLines'
-import { buildHintPool, type LinePick } from '../src/annotate/hints'
+import { buildHintPool, type ForeignSource, type HintSource, type LinePick } from '../src/annotate/hints'
 import { fromBody } from '../src/annotate/atomText'
 import type { AnnFeedback, AnnLine, AnnLineNode, AnnState } from '../src/annotate/model'
 

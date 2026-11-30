@@ -81,7 +81,7 @@
              :title="foreignTitle(i)">
           <span class="ann-k">dates from</span>
           <span class="ann-biz" :data-testid="`${tid}-foreign-symbol`">{{ foreign?.[i]?.symbol }}</span>
-          <span v-for="(d, m) in foreignOf(line, i)" :key="m" class="ann-sym">{{ d.text }}</span>
+          <span v-for="(d, m) in foreignOf(line, i)" :key="m" class="ann-biz">{{ d.text }}</span>
         </div>
       </div>
     </div>
@@ -130,10 +130,12 @@
  *
  * 提示列表(装它的一方给了 hints 时;候选与排法见 annotate/hints.ts):
  * - 何时弹:光标在一行里、这一行挂着 node、话还空着(列这些 node 下用过的原子);或刚在这一行里敲了字(先整行、再原子
- *   和特征,拿正在打的那一段就地筛、筛中的加粗)。组字中不弹(上屏后再算),选中了字、光标挪走、焦点离开、筛不中时收起;
+ *   和特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛)。组字中不弹(上屏后再算),选中了字、光标挪走、
+ *   焦点离开、筛不中时收起;
  * - 挑:↑↓ 移(第一条默认移到)、Enter 或点一下挑。原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段;
- *   整行经 ops.pickLine 交给装它的一方(这一行有原子时不列整行,ops 没给 pickLine 时也不列)。都记一步撤销;挑完收起;
- * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期;特征:释义),点它就是挑它,不跳去别处;
+ *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
+ * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期,整行另写挑来是共享还是复制;特征:释义),
+ *   点它就是挑它,不跳去别处;
  * - Esc:装它的一方给了 holdEsc 时列表弹着就叠一层 hints,由它的 Esc 逐层退来收起;没给时自己接 Esc。Esc 收起后,
  *   正在打的那一段打完(打了标点、空白,或换了行)之前不再弹;
  * - 列表浮在这一行下面(不挤动面板;下面放不下、上面放得下时开在上面),按下不夺焦点,光标一直留在原话里。
@@ -164,7 +166,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'
 import {
-  foreignDates, glossOf, hintQuery, matchParts, nodeHints, typedHints, type HintItem, type HintPool, type LinePick,
+  foreignDates, glossOf, hintQuery, matchParts, nodeHints, typedHints, type ForeignSource, type HintItem, type HintSource,
+  type LinePick,
 } from '../annotate/hints'
 import type { EscLayer } from '../annotate/escLayers'
 import {
@@ -195,10 +198,6 @@ export interface LinesOps {
   pickLine?: (i: number, pick: LinePick) => number
 }
 
-/** 提示列表的来源(装它的一方给):全部候选、当前 pattern、正在写的这条记录的编号(它自己的行不当整行候选)。 */
-export interface HintSource { pool: HintPool; pattern: string | null; selfId: string | null }
-/** 一行里别的股票的日期从哪来:挑来的那一处的股票与原话(两边写法一样的日期标出)。 */
-export interface ForeignSource { symbol: string; source: string }
 
 /** 行首日期的改动(都按第 i 行第 j 块): */
 export interface HeadOps {
@@ -335,6 +334,7 @@ function foreignOf(line: DraftLine, i: number): { s: number; e: number; text: st
   const f = props.foreign?.[i]
   return f ? foreignDates(line.text, f.source) : []
 }
+/** 第 i 行 `dates from` 一格的悬停:这些日期是哪只股票的、怎么改 */
 function foreignTitle(i: number): string {
   const sym = props.foreign?.[i]?.symbol ?? ''
   return `this line was picked from ${sym}: these dates are that chart's, not this place's. Change them here; `
@@ -673,14 +673,16 @@ function markCur() { if (sel.value) mark(sel.value.line) }
  *  话还空着时为 0)、哪一种(node:挂着 node、话还空着;typed:敲字) */
 const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as 'node' | 'typed',
                        up: false })
-/** 列表最高多高(像素,同 .ln-hints 的 max-height 加上下框);这一行下面放不下、上面放得下时列表开在这一行上面 */
-const HINTS_MAX_H = 244
+/** 列表最高多高(像素,.ln-hints 的 max-height 用它;再多在框里滚动):这一行下面放不下、上面放得下时列表开在上面 */
+const HINTS_MAX_H = 240
+const HINTS_MAX_CSS = `${HINTS_MAX_H}px`
 /** 上一次敲字之后光标在哪(敲字才弹;光标挪走了就收起) */
 let typedAt: { line: number; caret: number } | null = null
 /** Esc 收起的那一处(第几行、正在打的那一段的起点):这一段打完(打了标点、空白,或换了行)之前不再弹 */
 let dismissed: { line: number; start: number } | null = null
 let releaseEsc: (() => void) | null = null
 
+/** 收起列表(不记「Esc 收起过」),撤下叠着的 Esc 层。 */
 function closeHint() {
   hint.line = -1
   hint.items = []
@@ -709,15 +711,14 @@ function refreshHint() {
     const q = hintQuery(line.text, line.atoms ?? [], caret)
     start = q.start
     mode = 'typed'
-    items = typedHints(props.ops.pickLine ? src.pool : { ...src.pool, lines: [] }, ctx,
-                       line.atoms?.length ? null : line.text, q.q)
+    items = typedHints(src.pool, ctx, props.ops.pickLine ? line.text : null, q.q)
   }
   if (dismissed && (dismissed.line !== i || dismissed.start !== start)) dismissed = null
   if (dismissed || !items.length) { closeHint(); return }
   const was = hint.items[hint.active]?.key
   if (hint.line !== i) {
     const r = el.getBoundingClientRect()
-    hint.up = r.bottom + HINTS_MAX_H > window.innerHeight && r.top > HINTS_MAX_H
+    hint.up = r.bottom + HINTS_MAX_H + 4 > window.innerHeight && r.top > HINTS_MAX_H + 4
   }
   hint.line = i
   hint.start = start
@@ -733,7 +734,8 @@ function hintTitle(it: HintItem): string {
   const p = it.latest
   const where = p ? `; latest ${p.symbol} ${p.start === p.end ? p.start : `${p.start} – ${p.end}`}` : ''
   const what = it.kind === 'atom' ? 'atom: one thing, put in as a whole'
-    : 'line: the whole line, shared with the places using it (each place keeps its own head)'
+    : it.line?.share ? 'line: the whole line, shared with the places using it (each place keeps its own head)'
+      : 'line: the whole line, copied here (written in a pos sample, a blind review or another pattern: not shared)'
   return `${what}\nused at ${it.places} place${it.places === 1 ? '' : 's'}${where}`
 }
 /**
@@ -918,12 +920,12 @@ defineExpose({ focusLine, growAll, takeEnter })
 .ln-foreign { gap: 4px; }
 /* 提示列表:浮在这一行下面,白底黑框;↑↓ 移到的那一条黑框加左侧黑条(靠框认,不靠颜色) */
 .ln-hints {
-  position: absolute; left: 0; right: 0; top: 100%; z-index: 3; margin-top: 2px; max-height: 240px; overflow-y: auto;
+  position: absolute; left: 0; right: 0; top: 100%; z-index: 3; margin-top: 2px; max-height: v-bind(HINTS_MAX_CSS); overflow-y: auto;
   background: #fff; border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 .ln-hints.up { top: auto; bottom: 100%; margin: 0 0 2px; }
 .ln-hint { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 8px; cursor: pointer; }
-.ln-hint:hover { background: #f2f2f2; }
+.ln-hint:hover { outline: 1px dashed var(--ink); outline-offset: -1px; }
 .ln-hint.on { outline: 1.5px solid var(--ink); outline-offset: -1.5px; box-shadow: inset 4px 0 0 var(--ink); }
 .ln-hint-kind { min-width: 4.6em; }
 .ln-hint-text {

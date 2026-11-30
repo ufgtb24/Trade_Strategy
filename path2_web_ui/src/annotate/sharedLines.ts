@@ -9,7 +9,10 @@
  *   挑来的只复制:不带 issue,只记 from);
  * - 打开的已存的一行带着 issue(草稿行的 base):连着那个 issue;
  * - 都没有:不共享。
- * 别处 = 用户自己挑的反馈(跨股票、跨 pattern,后端校验也不分 pattern)里带同一个 issue 的各行,正在存的这条除外。
+ * 别处 = 用户自己挑的反馈里带同一个 issue 的各行(正在存的这条除外;跨股票,也不分 pattern:后端校验不分 pattern,
+ * 漏了哪一处整批会被拒。挑来时只在同一个 pattern 里共享,见 annotate/hints.ts)。
+ * 一行原来连着一个共享、又从提示里挑来另一整行:连着挑来的那一条,原来那个不问就离开(同旧形状 issue 的「挑另一条
+ * 就改指过去」)。
  *
  * 规则(同旧形状 issue 的 planIssueSave):
  * - 别处没有了(只有这一处):照存,原来的 issue 值留着(没有就不带),不问;
@@ -19,7 +22,7 @@
  * 一次保存只问一次,all / only_this 管这次全部改了的共享行。挑来的行一律记下 from(挑来的那一处的记录编号)。
  */
 import { bodyOf, sameBody } from './atomText'
-import type { DraftLine } from './draftLines'
+import type { DraftLine, LineShare } from './draftLines'
 import type { FeedbackRow, IssueChoice } from './feedback'
 import type { AnnBodyPart } from './model'
 
@@ -31,7 +34,7 @@ export interface LineShareWrite { issue: string; body: AnnBodyPart[]; join?: { i
  *  writes 是同一批里对别处的改动;changed 是原话变了、别处还共享着的行(行号从 0 起)与连同这一处一共几处。 */
 export interface LineSharePlan {
   ask: boolean
-  lines: { issue?: string; from?: string }[]
+  lines: LineShare[]
   writes: LineShareWrite[]
   changed: { line: number; places: number }[]
 }
@@ -63,7 +66,7 @@ export function planLineShares(lines: readonly DraftLine[], selfId: string | nul
   /** 头一回共享的那一行取过的新值(同一行被挑进两行时用同一个) */
   const fresh = new Map<string, string>()
   lines.forEach((l, k) => {
-    const out: { issue?: string; from?: string } = {}
+    const out: LineShare = {}
     const from = l.pick?.from ?? l.base?.from
     if (from) out.from = from
     plan.lines.push(out)

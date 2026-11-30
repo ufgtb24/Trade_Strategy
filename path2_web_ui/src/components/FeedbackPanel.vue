@@ -83,7 +83,7 @@
     </div>
     <!-- 连着的 issue 还有别的处、内容又改了:save 换成二选一,点哪个就按哪个存 -->
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
-      <span class="ann-sym" data-testid="feedback-share-count" :title="shareHint">shared by {{ fb.panelPlaces }} places</span>
+      <span class="ann-sym" data-testid="feedback-share-count" :title="shareTitle">shared by {{ fb.panelPlaces }} places</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-share-all"
               :title="fb.panelNew ? SHARE_ALL_LINES : 'change every place of this issue to the note and nodes written here'"
@@ -222,7 +222,7 @@ const SHARE_ALL_LINES = 'change the shared line at every place using it to the w
   + 'each place keeps its own line head'
 const SHARE_ONLY_LINES = 'save the changed line only here, as a line of its own; the other places keep theirs'
 /** shared by n places 的悬停:旧形状是连着的 issue;共享的一行写是第几行、各有几处 */
-const shareHint = computed(() => (fb.panelNew
+const shareTitle = computed(() => (fb.panelNew
   ? `${fb.panelShareLines.map(c => `line ${c.line + 1}: ${c.places} places`).join('; ')}, this one included; `
     + 'you changed the words of a line other places share'
   : SHARE_HINT))

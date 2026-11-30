@@ -9,21 +9,23 @@
  * - 特征(feature):词表里的全部特征;点它只插入它的名字(纯文字,D13),悬停写释义(定义的头一句);
  * - 整行(line):写过的一行原话(连同原子),按共享认:带同一个共享标识 issue 的各行是一条,没带的一行自成一条;
  *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列;只有一个原子的行不列(和那个原子重了)。
+ *   挑来是共享还是复制:挑来的那一处是同一个 pattern 里用户自己挑的反馈才共享;正样本、盲看记录里的(D14)、别的
+ *   pattern 的(issue 是对一个 app 挑出的毛病)只复制。
  * 「一处」是用过它的一条记录(同一条里用了几次算一处)。每处记下股票、pattern、日期范围、编号的序号(最近用过
  * 按它比,没有时间戳可用,同 annotate/feedback.ts 的 issueChoices)和用到它的那几行挂的 node。
  *
  * 什么时候列什么(hintsFor):
  * - 一行挂着 node、话还空着:列这些 node 下用过的原子(同 pattern 的在前,再是别的 pattern 上同名 node 的);
- * - 在一行里敲字:先是整行,再是原子和特征。整行拿这一行的全部字去筛(这一行有原子时不列整行:挑整行会把这一行
- *   整个换掉),最多 LINE_MAX 条;原子和特征拿「正在打的那一段」去筛(hintQuery:从光标往回到最近的标点、空白、
- *   原子或行首)。筛 = 候选的字里一字不差地含着筛的字(英文不分大小写),筛中的那一段加粗;
- * - 排:筛的字在开头的在前,再按档(同 pattern 同 node 用过 → 同 pattern 别的 node → 其余),同档处数多的在前,
- *   处数一样时最近用过的在前(D1),最后按字;一共最多 HINT_MAX 条(D1 约 8 条)。
+ * - 在一行里敲字:先是整行,再是原子和特征。整行拿这一行的全部字去筛(挑了就把这一行整个换成那一行),最多 LINE_MAX
+ *   条;原子和特征拿「正在打的那一段」去筛(hintQuery:从光标往回到最近的标点、空白、原子或行首)。筛 = 候选的字里
+ *   一字不差地含着筛的字(英文不分大小写),只留筛中的,筛中的那一段加粗;
+ * - 排(用户定的次序):按档(同 pattern 同 node 用过 → 同 pattern 别的 node → 其余),同档处数多的在前,处数一样时
+ *   最近用过的在前(D1),最后按字;一共最多 HINT_MAX 条(D1 约 8 条)。
  *
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
  */
-import { lineText, type AnnBodyPart, type AnnLine, type AnnState } from './model'
+import { idSeq, lineText, type AnnBodyPart, type AnnLine, type AnnState } from './model'
 
 /** 一次最多列几条(D1,待验证)。 */
 export const HINT_MAX = 8
@@ -52,6 +54,7 @@ export interface LinePick {
   body: AnnBodyPart[]
 }
 
+/** 一条候选(还没按这一行筛、排):种类、键、字、用过它的各处;特征另带定义,整行另带挑来要用的。 */
 interface Entry {
   kind: 'atom' | 'feature' | 'line'
   key: string
@@ -79,11 +82,10 @@ export interface HintItem {
 /** 列表的上下文:当前 pattern、这一行挂的 node、正在写的这条记录的编号(它自己的行不当整行候选)。 */
 export interface HintCtx { pattern: string | null; nodes: readonly string[]; selfId: string | null }
 
-/** 编号末尾的序号(`f-<机器名>-<n>` 的 n);认不出为 0。 */
-export function idSeq(id: string): number {
-  const m = /-(\d+)$/.exec(id)
-  return m ? Number(m[1]) : 0
-}
+/** 提示列表的来源(装原话编辑器的一方给):全部候选、当前 pattern、正在写的这条记录的编号。 */
+export interface HintSource { pool: HintPool; pattern: string | null; selfId: string | null }
+/** 一行里别的股票的日期从哪来:挑来的那一处的股票与原话(两边写法一样的日期标出)。 */
+export interface ForeignSource { symbol: string; source: string }
 
 /** 一处用过的 node 并进已有的那一处(同一条记录用了几次算一处)。 */
 function addPlace(places: HintPlace[], p: HintPlace): void {
@@ -105,6 +107,7 @@ interface Rec {
   share: boolean
 }
 
+/** 标注状态里的全部反馈(含盲看记录)与正样本,摊成一样的形状(正样本的日期范围是样本日那一天)。 */
 function recordsOf(state: AnnState): Rec[] {
   const out: Rec[] = []
   for (const c of state.charts) {
@@ -121,6 +124,9 @@ function recordsOf(state: AnnState): Rec[] {
 }
 
 const bodyKey = (body: readonly AnnBodyPart[]): string => JSON.stringify(body)
+/** 一条记录当一处(用到它的那几行挂的 node 另给)。 */
+const placeOf = (r: Rec, nodes: string[]): HintPlace =>
+  ({ id: r.id, symbol: r.symbol, pattern: r.pattern, start: r.start, end: r.end, seq: idSeq(r.id), nodes })
 
 /**
  * 从标注状态里取全部候选:原子(按字去重)、特征(词表全部,用过它 = 原话里写了它的名字)、整行(按共享认)。
@@ -132,14 +138,12 @@ export function buildHintPool(state: AnnState): HintPool {
   const groups = new Map<string, { body: AnnBodyPart[]; issue: string | null; places: HintPlace[];
                                    members: { rec: Rec; line: number; from?: string; nodes: string[] }[] }>()
   for (const r of recs) {
-    const base: HintPlace = { id: r.id, symbol: r.symbol, pattern: r.pattern, start: r.start, end: r.end,
-                              seq: idSeq(r.id), nodes: [] }
     ;(r.lines ?? []).forEach((l, k) => {
       const nodes = (l.nodes ?? []).map(b => b.node)
       for (const e of l.body) {
         if (typeof e === 'string') continue
         const a = atoms.get(e.atom) ?? { kind: 'atom' as const, key: `atom:${e.atom}`, text: e.atom, places: [] }
-        addPlace(a.places, { ...base, nodes })
+        addPlace(a.places, placeOf(r, nodes))
         atoms.set(e.atom, a)
       }
       // 没字的行不当整行;只有一个原子的行也不当(和那个原子重了,挑原子就是)
@@ -148,7 +152,7 @@ export function buildHintPool(state: AnnState): HintPool {
       const key = issue ? `issue:${issue}` : `${r.id}#${k}`
       const g = groups.get(key) ?? { body: l.body.map(e => (typeof e === 'string' ? e : { atom: e.atom })), issue,
                                      places: [], members: [] }
-      addPlace(g.places, { ...base, nodes })
+      addPlace(g.places, placeOf(r, nodes))
       g.members.push({ rec: r, line: k, from: l.from, nodes })
       groups.set(key, g)
     })
@@ -156,11 +160,9 @@ export function buildHintPool(state: AnnState): HintPool {
   const features: Entry[] = state.features.map((f) => {
     const places: HintPlace[] = []
     for (const r of recs) {
-      const base: HintPlace = { id: r.id, symbol: r.symbol, pattern: r.pattern, start: r.start, end: r.end,
-                                seq: idSeq(r.id), nodes: [] }
       if (r.lines) {
-        for (const l of r.lines) if (lineText(l).includes(f.name)) addPlace(places, { ...base, nodes: (l.nodes ?? []).map(b => b.node) })
-      } else if ((r.note ?? '').includes(f.name)) addPlace(places, { ...base, nodes: [...(r.nodes ?? [])] })
+        for (const l of r.lines) if (lineText(l).includes(f.name)) addPlace(places, placeOf(r, (l.nodes ?? []).map(b => b.node)))
+      } else if ((r.note ?? '').includes(f.name)) addPlace(places, placeOf(r, [...(r.nodes ?? [])]))
     }
     return { kind: 'feature' as const, key: `feature:${f.id}`, text: f.name, places, definition: f.definition ?? null }
   })
@@ -223,17 +225,20 @@ function find(text: string, q: string): [number, number] | null {
 
 const cmpText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
-/** 同一组里的先后:筛的字在开头的在前,再按档、处数(多的在前)、最近用过(D1)、字。 */
+/** 同一组里的先后(用户定的次序):按档、处数(多的在前)、最近用过(D1)、字。 */
 function rank(list: { e: Entry; tier: number; match: [number, number] | null }[]) {
-  return list.sort((a, b) => Number((a.match?.[0] ?? 0) !== 0) - Number((b.match?.[0] ?? 0) !== 0)
-    || a.tier - b.tier || b.e.places.length - a.e.places.length || latestSeq(b.e) - latestSeq(a.e)
+  return list.sort((a, b) => a.tier - b.tier || b.e.places.length - a.e.places.length || latestSeq(b.e) - latestSeq(a.e)
     || cmpText(a.e.text, b.e.text))
 }
 
-const toItem = ({ e, match }: { e: Entry; match: [number, number] | null }): HintItem => {
+/** 列表里的一条;整行的共享只在挑来的那一处和当前 pattern 相同时成立(别的 pattern 的只复制)。 */
+const toItem = (ctx: HintCtx) => ({ e, match }: { e: Entry; match: [number, number] | null }): HintItem => {
   const it: HintItem = { kind: e.kind, key: e.key, text: e.text, places: e.places.length, latest: latestOf(e.places), match }
   if (e.kind === 'feature') it.definition = e.definition ?? null
-  if (e.line) it.line = e.line
+  if (e.line) {
+    const src = e.places.find(p => p.id === e.line!.from)
+    it.line = { ...e.line, share: e.line.share && src?.pattern === ctx.pattern }
+  }
   return it
 }
 
@@ -246,27 +251,27 @@ export function nodeHints(pool: HintPool, ctx: HintCtx): HintItem[] {
   const on = (p: HintPlace) => p.nodes.some(n => ctx.nodes.includes(n))
   const list = pool.atoms.filter(e => e.places.some(on))
     .map(e => ({ e, tier: e.places.some(p => on(p) && p.pattern === ctx.pattern) ? 0 : 1, match: null }))
-  return rank(list).slice(0, HINT_MAX).map(toItem)
+  return rank(list).slice(0, HINT_MAX).map(toItem(ctx))
 }
 
 /**
- * 在一行里敲字时列的(规则见模块说明):整行拿 lineText 去筛(为 null 时不列整行),原子和特征拿 q 去筛;
+ * 在一行里敲字时列的(规则见模块说明):整行拿这一行的全部字 whole 去筛(为 null 时不列整行),原子和特征拿 q 去筛;
  * 都筛不中为空。
- * @param lineText 这一行的全部字(这一行有原子时给 null)
+ * @param whole 这一行的全部字(装编辑器的一方不接整行时给 null)
  * @param q 正在打的那一段(hintQuery)
  */
-export function typedHints(pool: HintPool, ctx: HintCtx, lineText: string | null, q: string): HintItem[] {
-  const whole = lineText?.trim() ?? ''
-  const lines = whole
+export function typedHints(pool: HintPool, ctx: HintCtx, whole: string | null, q: string): HintItem[] {
+  const all = whole?.trim() ?? ''
+  const lines = all
     ? rank(pool.lines.filter(e => !e.places.every(p => p.id === ctx.selfId))
-      .map(e => ({ e, tier: tierOf(e, ctx), match: find(e.text, whole) })).filter(x => x.match))
+      .map(e => ({ e, tier: tierOf(e, ctx), match: find(e.text, all) })).filter(x => x.match))
       .slice(0, LINE_MAX)
     : []
   const rest = q
     ? rank([...pool.atoms, ...pool.features].map(e => ({ e, tier: tierOf(e, ctx), match: find(e.text, q) }))
       .filter(x => x.match))
     : []
-  return [...lines, ...rest].slice(0, HINT_MAX).map(toItem)
+  return [...lines, ...rest].slice(0, HINT_MAX).map(toItem(ctx))
 }
 
 /** 一条候选的字按筛中的那一段切开(加粗那一段)。 */

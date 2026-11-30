@@ -43,9 +43,8 @@ import type { EventDict, FeedbackStatusItem, FeedbackVerdict, HitDict, Topology 
 import { buyDaysOf } from '../render/fold'
 import { feedbackDaysLines } from '../render/feedbackStrip'
 import { TRAIN_END } from './directLinks'
-import { idSeq } from './hints'
 import {
-  copyAnnLine, copyReference, cutSpan, lineText, linesNodes, linesNote, type AnnChart, type AnnCut, type AnnFeedback,
+  copyAnnLine, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart, type AnnCut, type AnnFeedback,
   type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget,
 } from './model'
 

@@ -1,6 +1,7 @@
 // 原话编辑器的提示列表(annotate/hints.ts;原子反馈 spec 第 1 节「提示」、第 4 节、D1):候选从全部记录里取
 // (原子按字去重、跨 pattern,正样本和盲看记录也算;整行按共享认);挂着 node、话还空着时列这些 node 下用过的原子;
-// 敲字时先整行、再原子和特征,就地筛、筛的字在开头的在前,再按档、处数、最近用过(D1 同档同处数时最近的在前);
+// 敲字时先整行、再原子和特征,就地筛(只留含着筛的字的,筛中的那一段加粗),按档、处数、最近用过排(D1 同档同处数时
+// 最近的在前);整行只在同一个 pattern 里共享,别的 pattern 的、正样本与盲看里的只复制;
 // 正在打的那一段;别的股票的日期。
 import { describe, it, expect } from 'vitest'
 import {
@@ -101,7 +102,7 @@ describe('挂着 node、话还空着:这些 node 下用过的原子', () => {
   })
 })
 
-describe('敲字:先整行、再原子和特征;就地筛,筛的字在开头的在前,再按档、处数、最近', () => {
+describe('敲字:先整行、再原子和特征;就地筛,按档、处数、最近排', () => {
   const st = state([
     chart('AAA', [
       fb('f-pc-1', [line([{ atom: '放量突破' }], ['step'])]),                      // 档 0
@@ -111,20 +112,28 @@ describe('敲字:先整行、再原子和特征;就地筛,筛的字在开头的�
       fb('f-pc-5', [line(['放量之后回落'], ['step'])]),
       fb('f-pc-6', [line(['这里放量太晚'], ['step'])]),
       fb('f-pc-7', [line(['ABC Volume'])]),
+      fb('f-pc-8', [line(['放量了又回落'], ['step'])], { pattern: 'q' }),           // 别的 pattern 的整行:只复制
     ]),
   ], [{ id: 'w-pc-1', name: '放量阳线' }, { id: 'w-pc-2', name: '缩量' }])
   const pool = buildHintPool(st)
 
-  it('整行拿整行的字筛,原子和特征拿正在打的那一段筛;开头的在前,再按档', () => {
+  it('整行拿整行的字筛,原子和特征拿正在打的那一段筛;只留筛中的;按档(同 pattern 同 node → 同 pattern 别的 node → 其余)、处数、最近', () => {
     const got = typedHints(pool, ctx(['step']), '放量', '放量')
     expect(pick(got)).toEqual([
-      ['line', '放量之后回落', 1], ['line', '这里放量太晚', 1],
-      ['atom', '放量突破', 2], ['feature', '放量阳线', 0],          // 开头的:原子档 0,特征没用过排档 2
-      ['atom', '突破放量', 1], ['atom', '缩量放量', 1]])            // 不在开头的:档 1 在档 2 前
-    expect(got.map(i => i.match)).toEqual([[0, 2], [2, 4], [0, 2], [0, 2], [2, 4], [2, 4]])
+      ['line', '这里放量太晚', 1], ['line', '放量之后回落', 1], ['line', '放量了又回落', 1],   // 整行:档 0 两条最近的在前,别的 pattern 的档 2
+      ['atom', '放量突破', 2],                                       // 档 0
+      ['atom', '突破放量', 1],                                       // 档 1
+      ['atom', '缩量放量', 1], ['feature', '放量阳线', 0]])          // 档 2:处数多的在前
+    expect(got.map(i => i.match)).toEqual([[2, 4], [0, 2], [0, 2], [0, 2], [2, 4], [2, 4], [0, 2]])
   })
 
-  it('筛不中就没有;这一行有原子时(lineText 为 null)不列整行;正在写的这条自己的行不列', () => {
+  it('整行挑来:同一个 pattern 里的共享;别的 pattern 的只复制', () => {
+    const got = typedHints(pool, ctx(['step']), '回落', '回落')
+    expect(got.filter(i => i.kind === 'line').map(i => [i.text, i.line!.share]))
+      .toEqual([['放量之后回落', true], ['放量了又回落', false]])
+  })
+
+  it('筛不中就没有;不接整行时(whole 为 null)不列整行;正在写的这条自己的行不列', () => {
     expect(typedHints(pool, ctx(['step']), '跌破', '跌破')).toEqual([])
     expect(typedHints(pool, ctx(['step']), null, '放量').every(i => i.kind !== 'line')).toBe(true)
     expect(typedHints(pool, ctx(['step'], { selfId: 'f-pc-5' }), '放量', '放量').map(i => i.text)).not.toContain('放量之后回落')

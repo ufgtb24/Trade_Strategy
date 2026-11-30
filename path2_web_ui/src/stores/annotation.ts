@@ -38,7 +38,7 @@
  *   现算结果、要改的那条不是用户自己挑的(盲看标记不可改)或不属于当前 pattern(否则 pattern 与 app 出处会混)
  *   时不存,返回 null;
  * - saveFeedback 可带上行首拨出的切法记录(cuts),和反馈在同一批里写:新的一份此刻取编号,两头都回到没动的删掉;
- *   也可带上共享的一行在别处要跟着改的(lines,annotate/sharedLines.ts 的 LineShareWrite),同一批里写;
+ *   也可带上共享的一行在别处要跟着改的(lineShares,annotate/sharedLines.ts 的 LineShareWrite),同一批里写;
  * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录),
  *   删的这条行首挂的 node 对得上切法记录时,提示条多一句 annotated cut kept(lastDeletion.cutsKept);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
@@ -293,7 +293,7 @@ function undoOps(r: AnnRead, rec: LastDeletion): AnnOp[] {
     let changed = false
     lines.forEach((l, k) => {
       if (!l.issue) return
-      const now = r.state.charts.flatMap(c => c.feedback ?? []).filter(f => f.id !== op.id)
+      const now = r.state.charts.flatMap(c => c.feedback ?? []).filter(f => f.id !== op.id && f.source === 'picked')
         .flatMap(f => f.lines ?? []).find(x => x.issue === l.issue)
       if (now && JSON.stringify(now.body) !== JSON.stringify(l.body)) {
         lines[k] = copyAnnLine({ ...l, body: now.body })
@@ -698,12 +698,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * 不是用户自己挑的、不属于当前 pattern 的成员跳过。
    * cuts 是同一批里一起写的切法记录(见 CutWrite):新的一份编号此刻取定;保存时已和存下的一样的不写,要删的
    * 已不在的跳过;base 各取各的修改记录。
-   * lines 是共享的一行在别处要跟着改的(行一级的共享,规则见 annotate/sharedLines.ts):只换那几行的原话与共享标识,
+   * lineShares 是共享的一行在别处要跟着改的(行一级的共享,规则见 annotate/sharedLines.ts):只换那几行的原话与共享标识,
    * note、nodes 照 lines 重新派生,行首与其余键不动;别处可在别的股票、别的 pattern 上(后端按 issue 值校验、不分
    * pattern)。保存时已不在、不是用户自己挑的、没有那一行的跳过。
    */
   function saveFeedback(draft: FeedbackDraft & { id?: string }, others: readonly string[] = [],
-                        cuts: readonly CutWrite[] = [], lines: readonly LineShareWrite[] = []): string | null {
+                        cuts: readonly CutWrite[] = [], lineShares: readonly LineShareWrite[] = []): string | null {
     if (!machine.value || !state.value || saveProblems(draft, !!draft.id).length) return null
     const v = useViewStore()
     const run = v.comparing && v.symbol === draft.symbol && v.linkedRun?.symbol === draft.symbol ? v.linkedRun : null
@@ -749,7 +749,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
           ops.push({ kind: 'feedback', id: oid, base: baseOf(r, 'feedback', oid), value: v2 })
         }
       }
-      ops.push(...lineShareOps(r, fid, lines))
+      ops.push(...lineShareOps(r, fid, lineShares))
       for (const c of cutOps) {
         const now = storedValue(r.state, 'annotated_cut', c.id)
         if (c.value === null ? !now : JSON.stringify(now) === JSON.stringify(c.value)) continue

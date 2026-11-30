@@ -92,6 +92,10 @@ describe('连着已有 issue 的行', () => {
     const l = { ...opened(), atoms: [{ s: 0, e: 1 }] }
     expect(plan([l], ROWS, null, 'f-pc-2')).toMatchObject({ ask: true })
   })
+  it('原来连着一个共享、又挑来另一整行:改连挑来的那一条,原来那个不问就离开(同旧形状的挑另一条就改指过去)', () => {
+    const l = draft('别处已改', { base: { body: ['量不够'], issue: 'i-pc-7' }, pick: picked('f-pc-3', 0, ['别处已改'], 'i-pc-8') })
+    expect(plan([l], ROWS, null, 'f-pc-2')).toEqual({ ask: false, lines: [{ issue: 'i-pc-8', from: 'f-pc-3' }], writes: [], changed: [] })
+  })
   it('别处都没了(只有这一处):改了照存、issue 留着、不问', () => {
     expect(plan([draft('改了', { base: { body: ['别处已改'], issue: 'i-pc-8' } })], ROWS, null, 'f-pc-3'))
       .toEqual({ ask: false, lines: [{ issue: 'i-pc-8' }], writes: [], changed: [] })

@@ -102,7 +102,7 @@ import {
   splitLine as splitDraftLine, toggleNode as toggleLineNode, toStoredLines, withText, type DraftLine,
 } from '../annotate/draftLines'
 import { fromBody, type AtomSpan } from '../annotate/atomText'
-import { buildHintPool, type HintPool, type LinePick } from '../annotate/hints'
+import { buildHintPool, type ForeignSource, type HintPool, type HintSource, type LinePick } from '../annotate/hints'
 import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
 import {
   blockGroups, buyNodeOf, candidateShapes, headBlock, hitShapes, overlaps, placeCandidates, placeShapes,
@@ -1007,11 +1007,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
   /** 原话编辑器提示列表的候选(annotate/hints.ts;全部记录,跨股票、跨 pattern)。 */
   const hintPool = computed<HintPool>(() => (ann.state ? buildHintPool(ann.state) : { atoms: [], features: [], lines: [] }))
   /** 交给原话编辑器的提示来源:候选、当前 pattern、正在改的这条(它自己的行不当整行候选);没开面板为 null。 */
-  const panelHints = computed(() => (panel.value
+  const panelHints = computed<HintSource | null>(() => (panel.value
     ? { pool: hintPool.value, pattern: ann.currentPattern, selfId: panel.value.editingId ?? null } : null))
   /** 各行里别的股票的日期从哪来:整行挑来的(这一次挑的,或存下的 from)、挑来的那一处在别的股票上时,给那只股票和
    *  那一处的原话(编辑器标出两边写法一样的日期);别的为 null。 */
-  const panelForeign = computed<({ symbol: string; source: string } | null)[]>(() => {
+  const panelForeign = computed<(ForeignSource | null)[]>(() => {
     const p = panel.value, st = ann.state
     if (!p || !st) return []
     return p.lines.map((l) => {
