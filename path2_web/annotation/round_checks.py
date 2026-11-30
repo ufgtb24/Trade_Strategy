@@ -112,8 +112,8 @@ import yaml
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import heads, match, plan_marks, revision
 from path2_web.annotation.feature_checks import unlinked_mentions
-from path2_web.annotation.ledger import (INVALIDATION_MARK, before_path, decisions, find_redefined_consent, head_of,
-                                         snapshot_problem)
+from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, atom_sources, before_path, current_node,
+                                         decisions, find_redefined_consent, head_of, reads, renames, snapshot_problem)
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.store import cut_span
 from path2_web.app_run import AppBuys
@@ -1000,6 +1000,127 @@ def _pos_conflict_needs(samples: Mapping, picked: Mapping, cuts: Mapping) -> lis
     return out
 
 
+def _app_spec(mod):
+    """app 的类型级声明(make_app 装配的 PATTERN_DAG);没有为 None。K3 据此看一条 where 读的是哪个 node。"""
+    return getattr(mod, "PATTERN_DAG", None)
+
+
+def _meta_reads(meta: Optional[Mapping], node: str, specs: Mapping) -> Optional[set]:
+    """一条 where(meta 是它的规则描述,path2/dag/where.py 的 _Pred.meta)挂在 node 上时读的是哪几个 node 的段:W.child /
+    W.children 委托给子槽(经 NodeSpec.children 把槽名换成 node 名,再往里看);and / or / not 取并;其余叶子读 node 自己。
+    node 是复合事件(有子槽)时,叶子读的是整个复合事件上的字段,读哪一段看不出——返回 None(要账本声明)。"""
+    if not isinstance(meta, Mapping):
+        return None
+    kind, spec = meta.get("kind"), specs.get(node)
+    if spec is None:
+        return None
+    if kind in ("child", "children"):
+        child = (spec.children or {}).get(meta.get("key"))
+        if child is None:
+            return None
+        inner = meta.get("inner")
+        return {child} if inner is None else _meta_reads(inner, child, specs)
+    if kind in ("and", "or", "not"):
+        parts = [_meta_reads(c, node, specs) for c in meta.get("children") or ()]
+        return None if not parts or any(x is None for x in parts) else set().union(*parts)
+    return None if spec.children else {node}
+
+
+def _row_reads(row: Mapping, specs: Mapping) -> tuple[Optional[set], tuple, str]:
+    """账本一行条件读的是哪几个 node 的段:(nodes 或 None, 声明的出自哪几行, 看不出时的原因)。有「读哪一段」的声明就照它
+    (ledger.reads,几句取并);没有的照 where 看——`<node>.<where 名>` 在 app 里找到那条 where 就照它的规则描述
+    (_meta_reads),只写了 node 的读这个 node(复合事件同样看不出)。"""
+    decl = reads(row.get("state"))
+    if decl:
+        return {n for d in decl for n in d.nodes}, tuple(dict.fromkeys(x for d in decl for x in d.lines)), ""
+    where = row.get("where") or "none"
+    node, _, name = where.partition(".")
+    if where == "none" or node not in specs:
+        return None, (), "没对到 app 里的 node" if where == "none" else f"app 里没有 node `{node}`"
+    if not name:
+        got = _meta_reads({"kind": "attr"}, node, specs)
+        return got, (), f"`{node}` 是复合事件,只写 node 看不出读的是哪一段"
+    clause = dict(specs[node].where or ()).get(name)
+    if clause is None:
+        return None, (), f"app 里 `{node}` 没有叫 `{name}` 的 where"
+    got = _meta_reads(getattr(clause, "meta", None), node, specs)
+    return got, (), f"这条 where 读的是复合事件 `{node}` 上的字段" if got is None else ""
+
+
+def _within(read: set, hung: set, specs: Mapping) -> set:
+    """read 里不在 hung 这几个 node 的段里的(node 自己,或经 children 往下的子孙都算在它里面)。"""
+    inside = set(hung)
+    todo = list(hung)
+    while todo:
+        n = todo.pop()
+        for child in ((specs.get(n) and specs[n].children) or {}).values():
+            if child not in inside:
+                inside.add(child)
+                todo.append(child)
+    return read - inside
+
+
+def _line_tokens(rid: str, k: int, line: Mapping) -> set:
+    """一行在处理清单里能写的编号(原子、原子组、原子之外的字、现象时段):K3 看这一行有没有进第二段。"""
+    out = {plan_marks.text_token(rid, k), plan_marks.stretch_token(rid, k)}
+    for a, atom in enumerate(heads.line_atoms(line), 1):
+        out |= {plan_marks.atom_token(rid, k, a), f"atom-group:{atom}"}
+    return out
+
+
+def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Mapping, records: Mapping,
+                        mod) -> list[str]:
+    """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
+    node 里(或是它们的子段);不在的,覆盖那几行的清单条里要有一条在第二段(问过用户)。哪几行推出它:「读哪一段」声明里写了
+    「出自」的就是那几行;没写的,取这一行「出自原子」那几个原子所在的行,再没有就取 from 里这些记录挂了 node 的全部行——
+    后两种退路按这几行挂的 node 的并来核,条件读的若是同一条记录另一行挂的 node,这里会放过(要核准就写「出自」)。读的段:
+    有声明照声明;没有的照 where 的规则描述(_row_reads),读整个复合事件上的字段、或对不上 app 的,要用 reads 声明。
+    只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。"""
+    spec = _app_spec(mod)
+    if spec is None:
+        return []
+    specs = {n.node_id: n for n in spec.nodes}
+    renamed = renames(now)
+    old_rows = {(r.get("where"), tuple(r.get("from") or ()), r.get("state")) for r in at_freeze.get("conditions") or []}
+    second = [it for it in marks.items.values() if it.section == 2]
+    probs = []
+    for row in now.get("conditions") or []:
+        where, state = row.get("where") or "none", row.get("state")
+        if ((where, tuple(row.get("from") or ()), state) in old_rows or head_of(state) not in IN_APP_HEADS
+                or where.endswith(".cut")):
+            continue
+        recs = {rid: records[rid] for rid in row.get("from") or () if rid in records and records[rid].get("lines")}
+        headed = [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
+                  if line.get("nodes")]
+        if not headed:
+            continue
+        got, declared, why = _row_reads(row, specs)
+        atoms = {a.atom for a in atom_sources(state)}
+        if declared:
+            src = [(rid, k, records[rid]["lines"][k - 1]) for rid, k in declared
+                   if rid in records and records[rid].get("lines") and k <= len(records[rid]["lines"])]
+        elif atoms:
+            src = [x for x in headed if atoms & set(heads.line_atoms(x[2]))] or headed
+        else:
+            src = headed
+        places = "、".join(f"{rid} 第 {k} 行" for rid, k, _ in src)
+        if got is None:
+            probs.append(f"账本 `{where}` 这一行(这一轮写的,出自 {places})读哪一段看不出({why}):"
+                         "用 ledger.py reads 写明读哪一段")
+            continue
+        hung = {current_node(b["node"], renamed) for _, _, line in src for b in line.get("nodes") or ()}
+        outside = _within(got, hung, specs)
+        if not outside:
+            continue
+        toks = set().union(*(_line_tokens(rid, k, line) for rid, k, line in src))
+        if any(toks & set(it.tokens) for it in second):
+            continue
+        probs.append(f"账本 `{where}` 这一行读的是 {'、'.join(f'`{n}`' for n in sorted(outside))},不在推出它的 {places}挂的 "
+                     f"node({'、'.join(f'`{n}`' for n in sorted(hung))})里:要放进第二段问用户——第二段要有一条覆盖"
+                     "这几行(写这几行的原子、atom-group:… 或 text:…)")
+    return probs
+
+
 def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping) -> list[str]:
     """清单里写的 line: / atom: / text: / stretch: / atom-group: / cut: / deny: / add: 对不上这一轮标注的,每处一句:记录、
     行、第几个原子不存在;旧写法的行写成了 atom: / text:,或一行一行写的写成了 line:;那一行没有现象时段、原子之外
@@ -1069,7 +1190,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     cfg, registry = _defaults(cfg, registry)
     rnd = load_round(round_path, pattern)
     out = Outcome()
-    m, _ = _current(pattern, registry, mapping_file)
+    m, mod = _current(pattern, registry, mapping_file)
     now = (m or {}).get("session") or {}
     before = before_path(round_path)
     at_freeze = now
@@ -1150,6 +1271,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
             where = "、".join(f"第 {it.number} 条(第{'一二三'[it.section - 1]}段)" for it in both)
             out.problems.append(f"{need.why}:要放进第二段问用户(出题,或写明延到下一轮);现在在{where}")
     out.problems += _bad_tokens(marks, {**samples, **fbs}, cuts)
+    out.problems += _read_node_problems(marks, now, at_freeze, {**samples, **fbs}, mod)
     for t, why in second.items():
         cov = marks.covering(t)
         if not cov or any(it.section == 2 for it in cov):

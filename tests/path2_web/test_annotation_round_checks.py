@@ -1279,6 +1279,110 @@ def test_k2_positive_sample_conflict_candidates_need_a_place(env):
     assert out.ok, out.problems
 
 
+# ───────────────────────── K3:条件读的段在推出它的那一行挂的 node 里(票 21) ─────────────────────────
+
+@pytest.fixture
+def k3(env, monkeypatch):
+    """app 的类型级声明换成 new_step 的(plateau 是复合事件,子槽 old / step / new / today;where 有 W.child 委托给 step 的
+    step_big,也有读整个 plateau 字段的 new_hold)。返回 build(挂的 node, 账本这一轮写的条件行 → round 文件)。"""
+    monkeypatch.setattr(rc, "_app_spec", lambda mod: new_step.PATTERN_DAG)
+
+    def build(node, *rows, old_rows=()):
+        fb = _lines_fb("f-pc-1", "AAA", D[20], D[20], [_line("新平台阶段盖过阶跃放量不够", nodes=[(node, [STEP])])],
+                       target="point")
+        _save(env, _pat(), fb)
+        env.write_mapping(session={"conditions": list(old_rows)} if old_rows else None)
+        env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+        R = _round(env, "2026-11-30-1.json")
+        snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+        env.write_mapping(session={"snapshot": snap, "conditions": [*old_rows, *rows]})
+        return R
+    return build
+
+
+def _cond(where, extra="", fids=("f-pc-1",)):
+    return {"where": where, "from": list(fids), "state": f"by_session 2026-11-30 会话拟的门槛{extra}"}
+
+
+READS_NEW = "；2026-11-30 读哪一段：new_plat（出自 f-pc-1/1）"
+K3_BASE = "f-pc-1 text:f-pc-1/1"
+
+
+def test_k3_wrong_node_blocked_until_asked(env, k3):
+    """第 13 节 f-pc-92 那种:这一行挂的是阶跃(step),会话拟的条件声明读新平台(new_plat):拦;覆盖这一行的那一条放进
+    第二段(问过用户)才放。"""
+    R = k3("step", _cond("plateau.new_hold", READS_NEW))
+    out = _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->"))
+    assert out.problems == ["账本 `plateau.new_hold` 这一行读的是 `new_plat`,不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里:"
+                            "要放进第二段问用户——第二段要有一条覆盖这几行(写这几行的原子、atom-group:… 或 text:…)"]
+    out = _plan_ok(env, R, _plan(sec2=f"1. 判新平台行不行\n<!-- @covers 1: {K3_BASE} -->\n<!-- @answer 1: f-pc-1 => 判新平台 -->"))
+    assert out.ok, out.problems
+
+
+def test_k3_where_tells_which_node(env, k3):
+    """条件自带读哪一段的由脚本核:plateau.step_big 经 W.child 委托给 step——这一行挂 new_plat 时拦;挂 step、或挂它的父
+    node plateau(step 是它的子段)都放。"""
+    R = k3("new_plat", _cond("plateau.step_big"))
+    out = _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->"))
+    assert len(out.problems) == 1 and "读的是 `step`,不在推出它的 f-pc-1 第 1 行挂的 node(`new_plat`)里" in out.problems[0]
+
+
+@pytest.mark.parametrize("node", ["step", "plateau"])
+def test_k3_where_inside_the_hung_node_passes(env, k3, node):
+    R = k3(node, _cond("plateau.step_big"))
+    assert _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->")).ok
+
+
+@pytest.mark.parametrize("where, why", [
+    ("plateau.new_hold", "这条 where 读的是复合事件 `plateau` 上的字段"),
+    ("plateau.step_strong", "这条 where 读的是复合事件 `plateau` 上的字段"),     # 子段与复合事件的字段混在一起
+    ("plateau.max_wait", "app 里 `plateau` 没有叫 `max_wait` 的 where"),
+])
+def test_k3_composite_field_needs_a_declaration(env, k3, where, why):
+    """读整个复合事件上字段的(或对不上 app 里哪条 where 的),读哪一段只有账本声明说得出:没写「读哪一段」拦,写了照声明核。"""
+    R = k3("step", _cond(where))
+    out = _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->"))
+    assert out.problems == [f"账本 `{where}` 这一行(这一轮写的,出自 f-pc-1 第 1 行)读哪一段看不出({why}):"
+                            "用 ledger.py reads 写明读哪一段"]
+
+
+def test_k3_only_rows_written_this_round(env, k3):
+    """只核定格之后新写、接着写过的行:定格时账本里已有的那一行(上一轮问过、用户同意了)不每轮重拦;不在 app 里的开头词、
+    切法题那一行也不核。"""
+    R = k3("step", {"where": "step.cut", "from": ["f-pc-1"], "state": "from_choice 2026-11-30 切法题：用户定为改切法"},
+           {"where": "plateau.calm", "from": ["f-pc-1"], "state": f"noted 2026-11-30 只记了一句{READS_NEW}"},
+           old_rows=[_cond("plateau.new_hold", READS_NEW)])
+    assert _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->")).ok
+
+
+def test_k3_follows_renames(env, k3):
+    """行首里存的是改名前的 node 名(stepX),账本记了 node 改名 stepX → step:照现在的名字核,放。"""
+    R = k3("stepX", _cond("plateau.step_big", "；2026-11-30 node 改名：stepX → step"))
+    assert _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->")).ok
+
+
+@pytest.mark.parametrize("extra, blocked", [
+    ("；2026-11-30 出自原子「放量」，会话读出；2026-11-30 读哪一段：new_plat", True),
+    ("；2026-11-30 读哪一段：new_plat", False),
+])
+def test_k3_without_declared_lines(env, k3, extra, blocked):
+    """「读哪一段」没写「出自」时的两种退路:有「出自原子」就取那个原子所在的行(第 1 行【放量】挂 step,读 new_plat 拦);
+    什么都没写就取这条记录挂了 node 的全部行、按它们挂的 node 的并核——第 2 行挂着 new_plat,于是放过(漏放:条件其实出自
+    第 1 行时这里看不出,要核准就写「出自」)。"""
+    lines = [_line({"atom": "放量"}, "不够", nodes=[("step", [STEP])]),
+                         _line("新平台站稳", nodes=[("new_plat", [PLAT])])]
+    _save(env, _pat(), _lines_fb("f-pc-1", "AAA", D[20], D[20], lines, target="point"))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+    R = _round(env, "2026-11-30-1.json")
+    snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+    env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
+    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 atom-group:放量 text:f-pc-1/1 text:f-pc-1/2 -->"))
+    assert (not out.ok) == blocked, out.problems
+    if blocked:
+        assert "不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里" in out.problems[0]
+
+
 # ───────────────────────── K4、K5:改版报告里行首与切法记录的几节(票 21) ─────────────────────────
 
 HEADS_PLAN = _plan(sec1="1. 阶跃耗时\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 stretch:f-pc-1/1 cut:c-pc-2 -->",
