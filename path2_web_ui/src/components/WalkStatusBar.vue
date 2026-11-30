@@ -24,7 +24,7 @@
     <span v-if="feedback" class="cell c-fb">
       <button type="button" class="fb-open" data-testid="sel-feedback" data-feedback-opener
               :class="{ off: feedback === 'off', on: feedback === 'open' }" :disabled="feedback === 'off'"
-              :aria-pressed="feedback === 'open'" :title="FB_TIP[feedback]"
+              :aria-pressed="feedback === 'open'" :title="fbTip"
               @mousedown.prevent @click="emit('feedback')">feedback</button>
     </span>
   </div>
@@ -35,28 +35,42 @@
 //   kind(选中的是什么)、node、date、name、diff(是哪一个)、in(属于什么,最后一节就是 Esc 退到的地方)、
 //   ← / → 与 ↑ / ↓ 两个键槽(按了会去哪:`into buys ×11` 是进去,`buys 1/11` 是在同一层的第几个)、Esc。
 // 不适用的格照占位置,写灰色 `—`,键帽画灰;进行到一半的 Shift 配对另占一格 `pair 1/2`。
-// compare 下最右多一个 feedback 按钮:对选中的那一个打开反馈面板(同 Enter、同在图上双击它),面板开着时再点是关;
-// 选中的东西不能作答(或没选中、app 没跑完)时灰、点不了。开关由图表组件(KlineChart.vue)接。
+// compare 下最右多一个 feedback 按钮:对选中的那一个打开反馈面板(同 Enter、同在图上双击它);选中的是副图 band 上的
+// 一个事件时打开的是切法记录的 `cut` 面板(stores/bandCut.ts,同 Enter,双击不开)。面板开着时再点是关;
+// 选中的东西两样都开不了(或没选中、app 没跑完)时灰、点不了。开关由图表组件(KlineChart.vue)接,悬停照开的是哪一样写。
 // 在 compare / app 下常驻(不常驻的话每点一下主图伸缩一次)。窄的时候先省 in 最外面的几节(悬停看全)。
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
 import { useFeedbackStore } from '../stores/feedback'
+import { useBandCutStore } from '../stores/bandCut'
 import { WALK_KEY_LABEL as KEY, type WalkFeedbackState } from './walkKey'
 import { ESC_LAYER_TIP } from '../annotate/escLayers'
 import { BAR_LABELS as L, PATH_SEP, SEL_NA as NA, SEL_NONE as NONE, slotText } from '../render/selSnapshot'
 
-defineProps<{ feedback?: WalkFeedbackState }>()
+const props = defineProps<{ feedback?: WalkFeedbackState }>()
 const emit = defineEmits<{ (e: 'feedback'): void }>()
 const FB_TIP: Record<WalkFeedbackState, string> = {
   on: 'give feedback on what is selected (Enter, or double-click it on the chart)',
-  off: 'select a buy day, a hit on it, a family of hits, or a feedback to give feedback on it',
+  off: 'select a buy day, a hit on it, a family of hits, or a feedback to give feedback on it; '
+    + 'or an event on a band to say how to cut it',
   open: 'close the feedback panel (Esc)',
 }
+/** 选中的是副图 band 上的事件(开的是 `cut` 面板)、或 `cut` 面板开着时的悬停 */
+const CUT_TIP = { on: 'say how to cut the selected event (Enter)', open: 'close the cut panel (Esc)' } as const
 
 const view = useViewStore()
 const ann = useAnnotationStore()
 const fb = useFeedbackStore()
+const bandCut = useBandCutStore()
+/** feedback 按钮的悬停:开着的、或按下去会开的是 `cut` 面板时照它写(反馈面板优先,同 KlineChart.vue 的开法) */
+const fbTip = computed(() => {
+  const st = props.feedback
+  if (!st) return ''
+  if (st === 'open' && !fb.panel && bandCut.draft) return CUT_TIP.open
+  if (st === 'on' && !fb.selTarget && bandCut.target) return CUT_TIP.on
+  return FB_TIP[st]
+})
 
 const info = computed(() => view.selInfo)
 /** name 那格是用户起的名字(框的特征名)时,按「用户内容」的样子写;样本的字母与判断、空值 none 是程序固定词 */
@@ -107,10 +121,12 @@ function slotTip(key: string, text: string | null, moves: string): string {
 }
 const dayTip = computed(() => slotTip(KEY.pos, dayText.value, 'the vertical line moves'))
 const stackTip = computed(() => slotTip(KEY.stack, stackText.value, 'the vertical line stays on the same day'))
-const escActive = computed(() => !!info.value || !!fb.panel || (view.annotating && !!ann.tool) || view.shiftPairPending)
+const escActive = computed(() => !!info.value || !!fb.panel || !!bandCut.draft || (view.annotating && !!ann.tool)
+  || view.shiftPairPending)
 const escTip = computed(() => {
   if (fb.escTop) return ESC_LAYER_TIP[fb.escTop]
   if (fb.panel) return 'Esc: close the feedback panel'
+  if (bandCut.draft) return 'Esc: close the cut panel'
   if (view.annotating && ann.tool) return 'Esc: turn off the tool'
   if (view.shiftPairPending) return 'Esc: cancel the pair query'
   if (info.value) return `Esc: ${info.value.esc}`

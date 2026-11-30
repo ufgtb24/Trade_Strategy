@@ -172,7 +172,8 @@
  *   写到一半去看图,草稿留着;按下时焦点在面板里、拖完焦点落到了不打字的地方(图上按下会让出输入框的焦点),
  *   还给面板里原来那一处,接着打字。滚轮缩放、副图滚动本来就没有按下,也不关。不算「点面板外」的按下:
  *   按在元素自己的滚动条上、按在带 data-feedback-keep 的控件上(副图 band 的缩放按钮),正等你在主图上拖一段时
- *   按在主图上(带 data-feedback-await;补认的日期,点一根 = 一天),它们也照上面还焦点;
+ *   按在主图上(带 data-feedback-await;补认的日期,点一根 = 一天)、按在副图 band 上当前行横杠的端头上(./pressKeep.ts,
+ *   KlineChart.vue 登记;拖它是拨那一头),它们也照上面还焦点;
  *   主图上按住 Shift 的按下被复制手势在更早一站截下(./shiftCopyGesture.ts),到不了这里。监听在每次打开后
  *   setTimeout(0) 才挂上,打开它的那次点击、拖选松手都碰不到它;显示栏的 feedback 按钮
  *   (data-feedback-opener)除外,它自己管开关;
@@ -194,6 +195,7 @@ import {
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
+import { pressKept } from './pressKeep'
 
 const props = defineProps<{
   /** node 对到的用户特征名(同 band 表头里写的);没有为 null */
@@ -384,9 +386,9 @@ function onDocDown(e: MouseEvent) {
   const t = e.target as Node | null
   if (root.value && t && root.value.contains(t)) return
   if (t instanceof Element && t.closest('[data-feedback-opener]')) return
-  const keep = t instanceof Element
+  const keep = (t instanceof Element
     && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY)
-        || (!!fb.awaiting && !!t.closest('[data-feedback-await]')))
+        || (!!fb.awaiting && !!t.closest('[data-feedback-await]')))) || pressKept(e)
   const a = document.activeElement
   press = { x: e.clientX, y: e.clientY, opens: fb.opens, keep,
             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }

@@ -3,7 +3,7 @@
 // heads.block_hits_cut)、和另一份相交时拦下(否认、补认也算);写前的 ≠app(同后端 check_cut 的 ends,只算 hit)与悬停的写法。
 import { describe, it, expect } from 'vitest'
 import {
-  agree, appDay, blockHasCut, clashingNodes, cutEnds, cutsOfLines, dial, endView, isEmptyCut, isOpen, pivotSpan, reset,
+  agree, appDay, blockHasCut, clashingNodes, cutEnds, cutsOfLines, dial, dialTo, endView, isEmptyCut, isOpen, pivotSpan, reset,
   sameAdd, sameCut, tagTitle,
   type CutDraft, type HeadCtx,
 } from '../src/annotate/headCuts'
@@ -193,5 +193,22 @@ describe('写前的 ≠app(同后端 check_cut 的 ends)', () => {
     const e = cutEnds({ node: 'new_plat', seen: [span('2025-01-08', '2025-01-08')], end: '2025-01-11' }, shapes, D, null)
     expect(e.end?.app.map(r => r.diff)).toEqual([null, null])
     expect(tagTitle(e)).toContain('2025-01-08 (not on the chart), 2025-01-10 (not on the chart)')
+  })
+})
+
+describe('拨到某天(副图 band 上拖横杠的端头)', () => {
+  const c = ctx([span('2025-01-06', '2025-01-08')])
+  it('直接设成那一天;拨到 app 那天等于没动;不是交易日取它后面第一根', () => {
+    expect(dialTo(null, c, 'start', '2025-01-03', D, LAST)).toEqual({ start: '2025-01-03' })
+    expect(dialTo({ start: '2025-01-03' }, c, 'start', '2025-01-06', D, LAST)).toEqual({})
+    expect(dialTo(null, c, 'end', '2025-01-11', D, LAST)).toEqual({ end: '2025-01-13' })
+  })
+  it('拦法同拨:起点不越过终点、终点不早于起点,不越过图的首尾与训练段末日;点事件起止一起挪', () => {
+    expect(dialTo(null, c, 'start', '2025-01-10', D, LAST)).toEqual({ start: '2025-01-08' })
+    expect(dialTo({ start: '2025-01-07' }, c, 'end', '2025-01-02', D, LAST)).toEqual({ start: '2025-01-07', end: '2025-01-07' })
+    expect(dialTo(null, c, 'end', '2025-03-01', D, '2025-01-09')).toEqual({ end: '2025-01-09' })
+    expect(dialTo(null, c, 'start', '2024-12-01', D, LAST)).toEqual({ start: '2025-01-02' })
+    const p = ctx([span('2025-01-07', '2025-01-07')], { point: true })
+    expect(dialTo(null, p, 'end', '2025-01-09', D, LAST)).toEqual({ start: '2025-01-09', end: '2025-01-09' })
   })
 })
