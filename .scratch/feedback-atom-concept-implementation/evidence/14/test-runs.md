@@ -12,12 +12,13 @@ e2e 端口：照调度要求把本 worktree 的 `configs/path2_web.yaml` 端口�
 |---|---|---|
 | e2e 14 个现有 spec（`--workers=1`）：annotate-compare、annotate-samples、feedback、feedback-atoms、feedback-cuts、feedback-deny-add、feedback-groups、feedback-hints、feedback-lines、feedback-panel-keep、feedback-stretch、feedback-verdicts、sample-note、shift-copy-dates | 跑到的 50 例全过（`feedback-panel-keep.spec.ts` 的 184 / 312 / 406 三例排在 subchart 之后，没跑到就停了，见下） | d8ee061d：加上新的 `band-cuts.spec.ts` 共 57 例，57 过。19b0d3ca（审查后）：见下一行 |
 | 同上，审查修改之后（19b0d3ca） | — | 57 例全过（8.0 分钟）；两张截图换成这一遍的 |
+| 同上，合回前的修改之后（c60dd2c1：heldCuts、显示栏悬停） | — | 57 例全过（8.1 分钟）；端口同样临时改成 8094 / 5194，核过 5194 上的 vite 是本 worktree 起的，跑完改回 |
 | `subchart-band-zoom` / `subchart-blankclick-yaxis` / `subchart-scroll-drag` | 没跑成：这三个要外部起的真后端（配置端口上）与一份历史扫描文件，第 1 例就卡住等后端，停掉 | 没跑（同基线；前几张票也没跑这三个）。它们走 app / scan 档，本票的端头命中只在 compare 下生效 |
 | 新 e2e `band-cuts.spec.ts`（4 例） | — | 写定后第一遍全过（单独跑一遍，再随上面那批跑一遍） |
-| 前端单测 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run` | 157 个文件 2167 例全过 | 见下「相关测试」 |
-| `npx vue-tsc --noEmit` | — | 0 错误（每一步提交前都跑过，最后在 19b0d3ca） |
-| 相关测试 `python3 ~/.claude/skills/test-suite/scripts/select_tests.py --run` | — | d8ee061d 之前一次、19b0d3ca 一次：挑中 `cmd:vitest`（整套前端单测），`unseen` 为 0，`final: ok=1` |
-| 改动文件新加的行里 grep `docs/research` | — | 代码、测试、说明书、旧 spec 新加的行里 0 处；旧 spec 里原有的 12 处不是本票加的；本目录两份审查报告的原文里作为话题出现 |
+| 前端单测 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run` | 没有干净基线：开工后第一次整跑在 5f07dc83（已含本票 WIP 源码、还没加测试文件）上，157 个文件 2167 例全过 | c60dd2c1（最后一处源码改动）：160 个文件 2194 例全过 |
+| `npx vue-tsc --noEmit` | — | 0 错误（每一步提交前都跑过，最后在 c60dd2c1） |
+| 相关测试 `python3 ~/.claude/skills/test-suite/scripts/select_tests.py --run` | — | d8ee061d 之前一次、19b0d3ca 一次、c60dd2c1 一次：挑中 `cmd:vitest`（整套前端单测），`unseen` 为 0，`final: ok=1` |
+| 改动文件新加的行里 grep `docs/research` | — | c60dd2c1：`git diff annotation-path2...HEAD -- . ':(exclude).scratch/feedback-atom-concept-implementation/evidence/14' \| grep '^+' \| grep -v '^+++' \| grep -c docs/research` 得 0（29 个改动文件）；旧 spec 里原有的 12 处不是本票加的；本目录两份审查报告的原文里作为话题出现 |
 
 没有因行为有意改变而改的现有断言。
 
@@ -43,3 +44,13 @@ e2e 端口：照调度要求把本 worktree 的 `configs/path2_web.yaml` 端口�
 调度分支此时已前进到 3ba4034b（票 22 合回），合进本票分支（dbc8fba4，没有冲突；22 只动了会话侧 Python、annotation-round 脚本与 references、项目 CLAUDE.md，前端没碰）。端口已改回 8001 / 5171、取消 skip-worktree。
 
 - `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（dbc8fba4）：`final: known=3 ok=208`，2482 例全跑完（`complete=true`）。失败的只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg）。
+
+## 合回前的修改（c60dd2c1）与重跑
+
+advisor 合回前核出两处：草稿里拨过、又把那个 node 从行首拿掉的切法记录被当成「正在编辑」（图上实线、虚线都不画），改成只算存时会改到的；显示栏 `feedback` 按钮与 Esc 一格的悬停不认 `cut` 面板，补上。各加一例单测（`tests/stores.band-cut.spec.ts`，前一例去掉修改时确实失败）。之后：
+
+- 前端单测 160 个文件 2194 例全过；`vue-tsc` 0 错误；`select_tests.py --run` 挑中 `cmd:vitest`，`final: ok=1`。
+- e2e 同上 57 例全过。
+- `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（c60dd2c1，工作区只多了证据与旧 spec 的文字改动）：`known=3 ok=208`，2482 例全跑完（`complete=true`），`new_fail` 为空。
+- 之后 `锁 jobs 14` 为空，8094 / 5194 空着。
+
