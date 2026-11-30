@@ -130,3 +130,20 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> between --ne
 ## 6. 下一轮怎么接
 
 下一轮第 2 步的摘要会列出这些 `pending` 行；第 3 步把它们放进清单第一段（用户已经定了，不再问）；第 7 步逐条交代兑现了没有；第 8 步接着写这一行，开头词换成现在的去向（[ledger.md](ledger.md)「条件：每条一行」）。记进逐天判断的那几天，下一轮不再为它们出逐天题；为记「还算」新起的 `pending` 行（上面「逐天判断」第 2 条），他定的是这几天还算这条的错，不是怎么改，所以那条反馈照还在买的反馈归段，不一定进第一段。
+
+## 7. 旧反馈的一次性标准化（只做一次，做完连同脚本一起删）
+
+已有的旧写法反馈（一段 note 加点出的 node）和写了 note 的正样本，一次换成一行一行的新写法。规矩全在 `.scratch/feedback-atom-concept/spec.md` 第 16 节和「agent 默认」D35～D41，做之前整节读一遍；这里只写怎么跑。
+
+1. **时机**：两轮之间、第一轮新写法的 annotation-round 之前；不在一轮中间做。
+2. **出表、出题**：表存两份，放这个 pattern 的轮次目录（不放 `annotations/`）：给他看的 Markdown，和脚本读的 JSON（格式见 `scripts/standardize_feedback.py` 开头）。表里记每条记录当时的版本（`read_annotations` 的 `revs`）。挂 node 那一列先用 `cutoff_chart.py` 对着当前版的图核过；拿不准的行、行首和原来点的 node 不同的行、要改字的行，在 JSON 里带 `why`、在 Markdown 里排最前写理由。题只问「这几处以后算同一件事吗」，选项照 D37。
+3. **他过表、答题、对整张表说同意之后**，先预览、再写：
+
+   ```bash
+   uv run python .claude/skills/annotation-round/scripts/standardize_feedback.py <表.json>
+   uv run python .claude/skills/annotation-round/scripts/standardize_feedback.py <表.json> --write
+   ```
+
+   脚本核对不过就不写，照它说的改表、改过的行再给他看。写完它会重放再核一遍：没过的，先别删脚本，告诉他，照同一流程另写一批改正。
+4. **记账**：照脚本最后打印的那句记一条（`ledger.py <P> standardize --batch <批次> --table <表.json> --answers "<他每道题的回答>"`）。下一轮摘要「上一轮以来的变化」把这一批归成一项，不当成他改了意见；升级里旧 issue 上答过的题照它接到新组。
+5. **删掉**：写后核对通过后，同一次交付里删掉 `scripts/standardize_feedback.py`、`tests/path2_web/test_standardize_feedback.py`、SKILL.md 红线 4 里这个临时例外、本节，以及项目 `CLAUDE.md` 与 `path2_web/annotation/store.py` 模块说明里的第三个写入例外。
