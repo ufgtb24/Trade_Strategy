@@ -80,6 +80,25 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> reading --wh
 - 它写成一句「读法（会话读出）：<记录编号>/<行号> #<指纹> 读作：<读法>」，开头词不动。原话留在标注里，句中只记行号和那一行字的指纹。这一句只能由 `reading` 写。
 - 下一轮照记下的读法读。用户后来改了那一行的字，摘要在那个 issue（或那张样本）下标「读法过时」：照现在的字重读，要记就重记一条。
 
+### 行首上的几样
+
+一行一行写的反馈、样本（带行首、原子）和切法记录推出的条件，在它那一行另记下面四样（读法见 [line-heads.md](line-heads.md)）。四样都接在 `--where`（或 `--row`）那一行后面，开头词不动；还没有这一行时，前三样加 `--new --head <开头词>`（`--from` 写各处编号），`rename` 只加 `--new`（新起一行 `noted`，`from` 为空）。同一句已经记过的不重写。这四句都只能由各自的子命令写，`append` 的文字里不能手写。
+
+```bash
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> atom --where <W> --atom "<原子的字>"... \
+    [--feature <特征> --item "有一种就算 2" [--user]] [--round <R>]
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> cutref --where <W> --cuts <切法记录编号>... [--round <R>]
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> reads --where <W> --node <node>... \
+    [--line <记录编号>/<行号>...] [--round <R>]
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> rename <旧名> <新名> [--where <W> | --new]
+```
+
+- **出自原子**（`atom`）：这条条件出自哪几个原子，每个一句「出自原子「<原子的字>」」。原子的身份就是它的字，逐字照摘要「按原子分组」抄；它要出现在这一行 `from` 里某条记录上（`from` 记各处编号，原子记它们共有的那件事）。你认出这个原子对着某个特征的哪一条时加 `--feature`、`--item`（只配一个原子），句中写「会话读出」：只用来找定义里那句话，不当归段的依据；用户在题里答了的加 `--user`，写「用户定」。
+- **对着切法记录**（`cutref`）：这条条件对着哪几份切法记录，句中只记编号和 node（摘要「切法记录」一节每份的编号）。他拨的日期留在标注里，不抄进 `--text`、`--charts`。
+- **读哪一段**（`reads`）：这条条件读的是哪个 node 的段、从哪几行推出（行号照摘要「逐行的行首」，从 1 起；旧写法的 note 按换行数）。那几行的记录要在这一行的 `from` 里（`--new` 时 `from` 缺省就是它们）。条件读整个复合事件（`path2/GLOSSARY.md:62`）上的字段时一定要记：读的是哪一段只有这一句说得出。
+- **node 改名**（`rename`）：第 5 步改了 node 名（writing-app.md 第 3 节第 8 条），记旧名到新名的对应：标注里的行首、切法记录和账本里的 `where` 存的是旧名，下一轮按它找到新名。缺省接在 `where` 为新名的那一行，没有就加 `--new`（新起一行 `noted`）。旧名还在 app 里的不是改名（是拆分或另起一个），不记，照 line-heads.md 第 13 节按日期判、判不出再问。
+- 轮次里记账时给 `--round <R>`：按定格时的标注核原子、切法记录和行；两轮之间记的不给。
+
 ## 每种回答怎么记
 
 | 回答 | 怎么记 |
@@ -87,7 +106,9 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> reading --wh
 | 「定义和账本里都没有这一条」的题：加上这条 / 不加，这种可以买 | `add`，开头词 `unmeasured` / `declined`；选「不加」的各处再挂 `accepted` |
 | 出局核对、上限题：setback / invalidation | `outbound --where W --choice setback\|invalidation`，接在 where（或 `--row`）那一行后面（那一行原来的开头词是 `from_definition` 或 `by_session` 的，它自动换成 `from_choice`；是去向词的不换）。没有这一行（只是查出来的、没有反馈编号）加 `--new`。改法写 `--how`，他附的话写 `--quote` |
 | 升级题 | `escalation --issue <issue 名，同摘要> --ids <各处编号> --answer accept\|hindsight\|retranslate\|mark`（接受 / 这一类当天看不出 / 换个译法 / 去图上标；去图上标再给 `--charts`）。答「换个译法」的先 `add` 新译法那一行，再记这一句。这个 issue 一行都没有时加 `--new --where <它点出的 node，没点写 none>`；那个 node 已经有一行的，不加 `--new`，用 `--where <node>` 接着写那一行；答「换个译法」又一行都没有的，再给 `--head`（新译法的去向） |
-| 切法题：改切法 / 现在的切法对 | `cut --where <node>.cut --choice change\|keep --charts <涉及的几次形状>`；接着写已有的行时，开头词同上（来源词自动换成 `from_choice`）；没有这一行加 `--new` |
+| 切法题（「先怀疑切法」那道和行首切法题，问法见 checklist.md「出题」） | `cut --where <node>.cut --choice <作答> --charts <涉及的几次形状>`，一个 node 一行；问的是哪几份切法记录时加 `--cuts <编号>...`，同一次写入里接一句「对着切法记录」。作答：改切法 `change` / 现在的切法对 `keep` / 有意改，照他拨的 `intended` / 随手拨的，照原来的认法 `casual` / 这几根归某个 node `to:<node>` / 这几根是单独的一段 `separate` / 以某一处为准 `prevail:<切法记录、反馈或样本编号[/行号]>` / 否认的那段根本不该有 `absent` / 否认的那段并进前一次就对了 `merge` / 原话里的日期就是这一块的起止 `text_dates`。作答只说一头的加 `--end start\|end`（「差一根无所谓」记 `keep` 并写明是哪一头）。接着写已有的行时，开头词同上（来源词自动换成 `from_choice`）；老账本里切法写在别的行上的照接；没有这一行加 `--new`（新起的行 `where` 必须是 `<node>.cut`） |
+| 反方向题「这几处用的是同一个说法，是同一件事吗」 | 是：不记（照旧一组）。不是、看不准：`add --where none --from <各处编号> --head noted --text "<一句白话：用户答这几处不是同一件事（或看不准），各处按各自的行首读，请他下次挑原子时分开>"`，再 `atom --where none --row <刚加的行号> --atom "<原子的字>"` |
+| 提议的认法：他用自己的话认可或改写了 | 他的话写进 `.plan.md` 的回答；改切法照上面 `cut --choice change` 记。那句认法交还时照 between-rounds.md 第 4 步提议写进定义，账本不抄他的话 |
 | 分不开题：这种可以买 | `add --head declined`，各处挂 `accepted`；选「我去这几张图上标」的不记行，各处挂 `unhandled` |
 | 逐天题：还算 / 不算 | 第 4 步当场 `verdict <反馈编号> 还算\|不算 <日期>...` |
 | 同意某几条反馈「不再作数」 | 见下「`redefined`」 |
