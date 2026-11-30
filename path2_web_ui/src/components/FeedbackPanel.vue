@@ -118,14 +118,14 @@
  *   · issues:当前 pattern 已有的旧形状 issue(几处反馈共享的同一份内容:note 与点出的 node;跨股票),最近用过的
  *     在前,多了在框里滚动(约五条,待验证);每条写点出的 node、note(用户写的,浅灰底,最多两行)与处数 places n。
  *     点一条 = 这一处和它共享:各行的字、原来点出的 node 填成它的,那条加黑边;再点一次不再共享(内容留着)。
- *     没有可挑的、草稿要存成新形状(挂了行首)时不出这一行;
+ *     没有可挑的、草稿要存成新形状(挂了行首或标了原子)时不出这一行;
  *   · nodes:node 按钮,拓扑里的全部 node、按 band 的顺序(按钮文字同 band 表头:node 名等宽 + 对到它的用户特征名
  *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
  *     虚线框)。点一个 = 挂到当前行的行首(当前行已写了字就在下面另起一行),按钮加黑边表示当前行挂着它,
  *     再点一下拿掉;这只股票的 app 还没跑出结果时点不了(块里的日期从它取)。没有可点的写灰字 none;
  *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂:
  *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(写了字也挂在这一行,不另起),再点拿掉;
- *     只改字时存回仍是旧形状、它们照旧;挂了行首要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
+ *     只改字时存回仍是旧形状、它们照旧;挂了行首或标了原子要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
  *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 issue leaving(存了就离开它,别处不动);
  *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
  *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行;选中自己打的一段字点 `to atom`
@@ -203,8 +203,8 @@ const LINES_TITLE = 'what is wrong with buying here, in your own words, one line
   + 'Enter saves; Shift+Enter starts a new line'
 const LEGACY_TITLE = 'nodes this feedback pointed at before it had lines; they are not put on any line for you'
 const LEGACY_HINT = 'put this node on the head of the line the cursor is in (even if the line has text); click again to take it off'
-const UNPLACED_HINT = 'these old nodes are on no line; saving with line heads drops them. Put them on a line to keep them'
-const LEAVES_HINT = 'this place shares an issue with other places; saved with line heads it leaves that issue '
+const UNPLACED_HINT = 'these old nodes are on no line; saving with line heads or atoms drops them. Put them on a line to keep them'
+const LEAVES_HINT = 'this place shares an issue with other places; saved with line heads or atoms it leaves that issue '
   + '(like only this): the other places keep theirs'
 const ISSUES_TITLE = 'issues already written under this pattern, across symbols, latest first; '
   + 'pick one to share it here: its nodes and note fill in'
