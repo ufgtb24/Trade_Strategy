@@ -465,7 +465,9 @@ def test_daily_first_passage_equals_reference_synthetic():
     """合成随机游走 + 外传 M(注入 NaN / 0 / 负数 / inf 使 M 无效)× 多组 horizon/k ×
     窗口边界(恰落在交易日上 / 落在两日之间 / 覆盖尾部越界段):与逐日直白版逐位相等。"""
     df = _walk_df(300, seed=21)
-    M = rolling_atr_pct_nanmedian(df["high"], df["low"], df["close"], 20).values
+    # 下面要改写元素，所以复制一份：pandas 开着写时复制时 .values 是只读的，而 pandas_ta 一导入
+    # 就全局打开它（同一进程里先跑了 tests/mining 的情感测试时就会这样）
+    M = rolling_atr_pct_nanmedian(df["high"], df["low"], df["close"], 20).to_numpy(copy=True)
     M[[40, 41, 90]] = np.nan
     M[120] = 0.0
     M[121] = -0.01
