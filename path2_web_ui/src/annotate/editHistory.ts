@@ -10,12 +10,13 @@
  * - 快照里有、现在也有的行:换回快照里的字与原子,行首照现在的;
  * - 快照里有、现在没有的行(之后被并回上一行的,它当时没有行首):照快照重建,不带行首;
  * - 现在有、快照里没有的行:没有行首的(之后另起、粘贴拆出来的)去掉,它的字在快照里本来就在别的行里;
- *   有行首的(点 node 按钮另起的一行)留下,跟在它前面那一行后面,字照现在的。
+ *   有行首的(另起之后又挂上了 node)留下、跟在它前面那一行后面,但字清空:它的字在快照里同样在别的行里,
+ *   照现在的留着就重复了(点 node 按钮另起的空行不受影响,编辑器认得出它,见下一条)。
  * 编辑器之外改了各行(点 node 按钮挂上、拿掉、另起一行):只是行首变了、或多了一行空着的(followExternal 认得出)
  * 时,把栈顶的快照换成现在的样子(rebaseTop),这一下不算一步撤销;认不出的(挑了一条 issue 把各行整个换掉)
  * 清空重来。面板关旧开新时也清空重来。
  *
- * 连着打字并成一步:同一行上、间隔不到 COALESCE_MS 的打字快照并成一个(照试验页)。
+ * 连着打字并成一步:同一行上、间隔不到 COALESCE_MS 的打字快照并成一个。
  */
 import { headed, withText, type DraftLine } from './draftLines'
 import { copyAtoms, sameAtoms, type AtomSpan } from './atomText'
@@ -119,7 +120,7 @@ export function restoreRows(rows: readonly RowSnap[], current: readonly DraftLin
     if (inSnap.has(id)) { anchor = id; return }
     if (!headed(line)) return
     const list = extras.get(anchor) ?? []
-    list.push({ id, line })
+    list.push({ id, line: withText(line, '') })
     extras.set(anchor, list)
   })
   const out: DraftLine[] = []

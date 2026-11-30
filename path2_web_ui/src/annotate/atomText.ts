@@ -10,7 +10,7 @@
  *
  * 改动与原子(textarea 做法:原生 textarea 收字,原子画在字底下的灰底高亮层上):
  * - findEdit:一次 input 前后的两段字,认出改了哪一段(从哪起、删到哪、插了什么);同样说得通的几种认法里,
- *   先挑不碰坏原子的,再挑离 hint(改动前光标或组字起点)近的。做法照 react-mentions 的 applyChangeToValue;
+ *   先挑不碰坏原子的,再挑和改动前的选区最对得上的(见 EditHint)。做法照 react-mentions 的 applyChangeToValue;
  * - applyEdit:按这次改动挪原子。整个落在删掉那段里的原子随字一起没了;只被碰到一部分的(从中间删、在中间插字)
  *   是「碰到原子的改动」,这个原子整个删掉——它剩下的字在新字里的位置作为 cuts 交回,由调用方再删
  *   (removeRanges;输入法组字中不能改输入框的值,留到组字结束再删,见 LinesEditor.vue);
@@ -25,6 +25,20 @@ export interface AtomSpan { s: number; e: number }
 
 /** 一次改动:从 start 起删到 remEnd(不含),插进 ins。 */
 export interface Edit { start: number; remEnd: number; ins: string }
+
+/**
+ * 认改动时参照的改动前选区 [s, e)(组字时是组字的起点,s = e):选中了字时,删掉的应正好是选中的那段;
+ * 光标往回删(Backspace、Ctrl+Backspace)时,删掉的那段应收在光标处;别的(打字、往前删)应从光标处起。
+ * 只给一个数等于光标在那里、不是往回删。
+ */
+export type EditHint = number | { s: number; e: number; backward?: boolean }
+
+/** 一种认法和改动前选区差多少(越小越像) */
+function hintCost(c: Edit, hint: EditHint): number {
+  const h = typeof hint === 'number' ? { s: hint, e: hint, backward: false } : hint
+  if (h.s < h.e) return Math.abs(c.start - h.s) + Math.abs(c.remEnd - h.e)
+  return h.backward ? Math.abs(c.remEnd - h.s) : Math.abs(c.start - h.s)
+}
 
 /** 一份原子区间的拷贝(不和草稿共用对象)。 */
 export const copyAtoms = (atoms: readonly AtomSpan[]): AtomSpan[] => atoms.map(a => ({ s: a.s, e: a.e }))
@@ -82,13 +96,14 @@ function breaks(a: AtomSpan, ed: Edit): boolean {
 
 /**
  * 一次 input 前后的两段字 → 这次改了哪一段。前后各取最长的相同部分,剩下的就是改动;同一种结果的改法可能有几种
- * (在「阴跌阴跌」后面再打「阴跌」,插在哪都说得通),依次往前试,先挑不碰坏原子的、再挑起点离 hint 近的。
+ * (在「阴跌阴跌」后面再打「阴跌」插在哪都说得通;普通字「跌」紧跟原子「跌」时往回删一个字,删哪个都说得通),
+ * 依次往前试,先挑不碰坏原子的、再挑和改动前选区最对得上的(hintCost)。
  * @param old 改之前的字
  * @param nv 改之后的字(textarea 现在的值)
- * @param hint 改动前光标的位置(组字时是组字的起点)
+ * @param hint 改动前的选区与删的方向(见 EditHint)
  * @param atoms 改之前的原子区间
  */
-export function findEdit(old: string, nv: string, hint: number, atoms: readonly AtomSpan[]): Edit {
+export function findEdit(old: string, nv: string, hint: EditHint, atoms: readonly AtomSpan[]): Edit {
   let p = 0
   const m = Math.min(old.length, nv.length)
   while (p < m && old[p] === nv[p]) p++
@@ -104,7 +119,7 @@ export function findEdit(old: string, nv: string, hint: number, atoms: readonly 
   }
   if (!cands.length) return { start: p, remEnd: old.length - q, ins: nv.slice(p, nv.length - q) }
   const bad = (c: Edit) => (atoms.some(a => breaks(a, c)) ? 1 : 0)
-  cands.sort((x, y) => (bad(x) - bad(y)) || (Math.abs(x.start - hint) - Math.abs(y.start - hint)))
+  cands.sort((x, y) => (bad(x) - bad(y)) || (hintCost(x, hint) - hintCost(y, hint)))
   return cands[0]
 }
 
@@ -137,16 +152,16 @@ export function applyEdit(atoms: readonly AtomSpan[], ed: Edit): { atoms: AtomSp
 export function removeRanges(text: string, atoms: readonly AtomSpan[], cuts: readonly AtomSpan[], caret: number,
 ): { text: string; atoms: AtomSpan[]; caret: number } {
   let t = text
-  let as = copyAtoms(atoms)
+  let kept = copyAtoms(atoms)
   let c = caret
   for (const r of [...cuts].sort((x, y) => y.s - x.s)) {
     const n = r.e - r.s
     if (n <= 0) continue
     t = t.slice(0, r.s) + t.slice(r.e)
-    as = as.filter(a => a.e <= r.s || a.s >= r.e).map(a => (a.s >= r.e ? { s: a.s - n, e: a.e - n } : a))
+    kept = kept.filter(a => a.e <= r.s || a.s >= r.e).map(a => (a.s >= r.e ? { s: a.s - n, e: a.e - n } : a))
     c = c >= r.e ? c - n : c > r.s ? r.s : c
   }
-  return { text: t, atoms: as, caret: c }
+  return { text: t, atoms: kept, caret: c }
 }
 
 /** 光标在不在某个原子里面(不算两边);在的话是哪个。 */

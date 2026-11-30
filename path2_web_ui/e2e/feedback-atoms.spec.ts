@@ -12,8 +12,10 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  * 1. 标原子、存、刷新:写一句,用键盘选中自己打的两个字、点 `to atom`,高亮层里出现这个原子(悬停在它上面写着原子的
  *    提示);不挂任何行首,Enter 存成新形状(lines 里只有原话,没有 nodes);刷新后重开,字与原子原样。
  *    再把一条只写一句存下的旧形状反馈打开、按 Alt+M 标一个原子:存成新形状,note 一字不差。截图 feedback-atoms-panel.png;
- * 2. 只能整个删:光标在原子后 Backspace 整个删,Ctrl+Z 整个回来;点进原子中间光标吸到边上;从原子中间往外拖选,
- *    松手后选区包住整个原子;一行长得要在框里滚动时,高亮层与文本区的折行宽、内容高、滚动位置一样(灰底对得上字);
+ * 2. 只能整个删:光标在原子后 Backspace 整个删,Ctrl+Z 整个回来;整删之后浏览器自己的撤销还在(右键菜单的「撤销」
+ *    走的就是它,这里用 document.execCommand('undo') 代替右键菜单),也换回原子;点进原子中间光标吸到边上;从原子中间
+ *    往外拖选,松手后选区包住整个原子;一行长得要在框里滚动时,高亮层与文本区的折行宽、内容高、滚动位置一样
+ *    (灰底对得上字);
  * 3. 模拟组字(CDP 的 Input.imeSetComposition / insertText,按键 keyCode 229):原子紧前、紧后、两个原子之间组字,
  *    字落在原子外、原子完整;组字中按 Enter 不存、按 Esc 不关面板;组字结束后 Esc 才关面板、不存。
  *    真人在真实输入法下试打见验证契约 ED-1,这里只证明编辑器对组字中的改动处理得对。
@@ -253,6 +255,12 @@ test.describe('原话里嵌原子(new_step + 手写 mapping,CRNC)', () => {
     await page.keyboard.press('Control+Shift+z')                    // 已经到头,不变
     await page.keyboard.press('Control+z')
     expect((await lineState(page))).toMatchObject({ text: 'ab持续阴跌cd', atoms: ['持续阴跌'] })
+    // 右键菜单的撤销:整删之后浏览器自己的撤销记录还在,撤销命令走自己的快照栈,原子整个回来
+    await select(page, 6)
+    await page.keyboard.press('Backspace')
+    expect((await lineState(page))).toMatchObject({ text: 'abcd', atoms: [] })
+    expect(await page.evaluate(() => document.execCommand('undo'))).toBe(true)
+    await expect.poll(() => lineState(page)).toMatchObject({ text: 'ab持续阴跌cd', atoms: ['持续阴跌'] })
 
     // 点进原子中间:光标吸到近的一边
     const b = await atomBox(page)
@@ -311,26 +319,26 @@ test.describe('原话里嵌原子(new_step + 手写 mapping,CRNC)', () => {
     // 两个原子之间
     await select(page, 2)
     await k.compose('y'); await k.compose('you'); await k.commit('又')
-    expect(await lineState(page)).toEqual({ text: '阴跌又横盘', s: 3, e: 3, atoms: ['阴跌', '横盘'] })
+    await expect.poll(() => lineState(page)).toEqual({ text: '阴跌又横盘', s: 3, e: 3, atoms: ['阴跌', '横盘'] })
     // 紧前
     await select(page, 0)
     await k.compose('xian'); await k.commit('先')
-    expect(await lineState(page)).toEqual({ text: '先阴跌又横盘', s: 1, e: 1, atoms: ['阴跌', '横盘'] })
+    await expect.poll(() => lineState(page)).toEqual({ text: '先阴跌又横盘', s: 1, e: 1, atoms: ['阴跌', '横盘'] })
     // 紧后
     await select(page, 6)
     await k.compose('le'); await k.commit('了')
-    expect(await lineState(page)).toEqual({ text: '先阴跌又横盘了', s: 7, e: 7, atoms: ['阴跌', '横盘'] })
+    await expect.poll(() => lineState(page)).toEqual({ text: '先阴跌又横盘了', s: 7, e: 7, atoms: ['阴跌', '横盘'] })
     // 组字中按 Enter:不存;按 Esc:不关面板
     await k.compose('jia'); await k.key('Enter'); await k.commit('jia')
     await expect(panel(page)).toBeVisible()
     await k.compose('ge'); await k.key('Escape'); await k.compose('')
     await expect(panel(page)).toBeVisible()
-    expect(await lineState(page)).toMatchObject({ text: '先阴跌又横盘了jia', atoms: ['阴跌', '横盘'] })
+    await expect.poll(() => lineState(page)).toMatchObject({ text: '先阴跌又横盘了jia', atoms: ['阴跌', '横盘'] })
     expect(await page.evaluate(() => (window as any).__e2e.ann().flushed().then(() => true))).toBe(true)
     expect(await onDay(page, d)).toEqual([])
     // 组字结束后:Ctrl+Z 撤回上一步组字(上屏的 jia),Esc 关面板、不存
     await page.keyboard.press('Control+z')
-    expect(await lineState(page)).toMatchObject({ text: '先阴跌又横盘了', atoms: ['阴跌', '横盘'] })
+    await expect.poll(() => lineState(page)).toMatchObject({ text: '先阴跌又横盘了', atoms: ['阴跌', '横盘'] })
     await page.keyboard.press('Escape')
     await expect(panel(page)).toHaveCount(0)
     expect(await onDay(page, d)).toEqual([])

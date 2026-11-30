@@ -63,6 +63,17 @@ describe('碰到原子的改动整个删这个原子', () => {
     const t = '阴跌横盘', a = [{ s: 0, e: 2 }, { s: 2, e: 4 }]
     expect(edit(t, a, '阴跌又横盘', 2)).toEqual([{ atom: '阴跌' }, '又', { atom: '横盘' }])
   })
+  it('普通字紧跟同样的字的原子:往回删、Ctrl+Backspace 删的是光标前的普通字,原子不动;选中原子再删才删原子', () => {
+    // 「跌[跌]」光标在两者之间按 Backspace:删的是前面的普通字
+    const ed = findEdit('跌跌', '跌', { s: 1, e: 1, backward: true }, [{ s: 1, e: 2 }])
+    expect(ed).toEqual({ start: 0, remEnd: 1, ins: '' })
+    expect(applyEdit([{ s: 1, e: 2 }], ed).atoms).toEqual([{ s: 0, e: 1 }])
+    // 「阴跌|[阴跌]」Ctrl+Backspace 删掉前面的「阴跌」
+    expect(findEdit('阴跌阴跌', '阴跌', { s: 2, e: 2, backward: true }, [{ s: 2, e: 4 }])).toEqual({ start: 0, remEnd: 2, ins: '' })
+    // 往前删(Delete)在光标处起;选中了原子再删,删的就是选中的那段
+    expect(findEdit('跌跌', '跌', { s: 1, e: 1 }, [{ s: 1, e: 2 }])).toEqual({ start: 1, remEnd: 2, ins: '' })
+    expect(findEdit('跌跌', '跌', { s: 1, e: 2, backward: true }, [{ s: 1, e: 2 }])).toEqual({ start: 1, remEnd: 2, ins: '' })
+  })
   it('同样说得通的几种认法里挑不碰坏原子的(原子后面再打一遍同样的字)', () => {
     const t = '阴跌', a = [{ s: 0, e: 2 }]
     expect(edit(t, a, '阴跌阴跌', 2)).toEqual([{ atom: '阴跌' }, '阴跌'])

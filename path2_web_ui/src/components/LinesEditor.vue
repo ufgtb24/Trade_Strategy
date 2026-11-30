@@ -56,7 +56,7 @@
           <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text ln-in" :data-testid="`${tid}-note`" rows="1"
                     spellcheck="false" :value="line.text" :placeholder="i === 0 && !anyText ? placeholder : ''"
                     @focus="onFocus(i)" @blur="onBlur(i)" @input="onInput(i, $event)" @keydown="onKey(i, $event)"
-                    @beforeinput="onBeforeInput($event)" @compositionstart="onCompStart(i)" @compositionend="onCompEnd(i)"
+                    @beforeinput="onBeforeInput(i, $event)" @compositionstart="onCompStart(i)" @compositionend="onCompEnd(i)"
                     @keyup="onSelChange" @mousedown="onMouseDown" @mousemove="onHover(i, $event)" @scroll="syncHl(i)" />
         </div>
       </div>
@@ -73,7 +73,7 @@
  * 一行一行写的原话编辑器(原子反馈 spec 第 1 节「面板的一行」):每行上面是行首(挂的 node,一块一块的表单式
  * 小块:等宽、黑字、白底细框,写 node 名和这一处 app 切的起止,见 annotate/lineHeads.ts 的 blockDates;这一处
  * 没有它的事件写灰字 none;悬停写全每一段),下面是这一行的原话(正常字体,一个多行文本区、不含换行,随内容
- * 长高)。反馈面板用它;正样本 note、盲看作答也装它(spec 第 1 节「一个组件三处用」)。状态由装它的一方管,
+ * 长高)。现在装它的是反馈面板;它不认反馈面板(spec 第 1 节「一个组件三处用」),状态由装它的一方管,
  * 这里只是样子、按键和撤销栈。
  *
  * 状态不在这里:lines、cur(当前行)由装它的一方给,改动经 ops 回调(规则见 annotate/draftLines.ts)。
@@ -94,8 +94,10 @@
  *   入库,标了就是原子;
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
  *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
- *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。输入法组字中不改文本区的值(会打断组字),碰坏的原子当场去掉
- *   标记,剩下的字等组字结束再删;
+ *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
+ *   紧挨着的两段同样的字也认得准删的是哪一段。Backspace / Delete 整删走浏览器的编辑命令(document.execCommand),
+ *   浏览器自己的撤销记录还在,右键菜单的「撤销」不变灰;别处程序改值会清掉它(这时右键菜单的撤销可能是灰的,
+ *   Ctrl+Z 照用)。浏览器自己撤销了、又没发能截下的 beforeinput 时,input 里退回原值、换成自己的快照栈。输入法组字中不改文本区的值(会打断组字),碰坏的原子当场去掉标记,剩下的字等组字结束再删;
  * - 撤销用自己的快照栈(annotate/editHistory.ts):截下 Ctrl+Z、Ctrl+Y / Ctrl+Shift+Z 与右键菜单的撤销、重做;
  *   撤销只换回原话(字与原子),行首照现在的;连着打字并成一步,输入法一次上屏自成一步(组字中的改动不记)。
  *   historyKey 变了(面板关旧开新)就清空重来;
@@ -124,8 +126,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'
 import {
-  applyEdit, atomEndingAt, atomStartingAt, canMark, findEdit, markAtom, removeRanges, snapCaret, snapSelection,
-  type AtomSpan, type Edit,
+  applyEdit, atomEndingAt, atomStartingAt, bodyOf, canMark, findEdit, markAtom, removeRanges, snapCaret, snapSelection,
+  type AtomSpan, type Edit, type EditHint,
 } from '../annotate/atomText'
 import {
   captureRows, clampCaret, createHistory, followExternal, pushSnap, rebaseTop, redo, restoreRows, undo,
@@ -181,7 +183,7 @@ const props = withDefaults(defineProps<{
   /** 一行文本区最高多高(像素),再多在框里滚动 */
   maxLineH?: number
   /** 变了就清空撤销栈重来(装它的一方换了一份草稿时给个新值,如反馈面板每打开一次) */
-  historyKey?: number | string
+  historyKey?: number
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0 })
 
 /** 原子的悬停(D6:该往原子里放什么) */
@@ -273,18 +275,9 @@ function setEl(i: number, el: unknown) { els[i] = el instanceof HTMLTextAreaElem
 function setHl(i: number, el: unknown) { hls[i] = el instanceof HTMLElement ? el : null }
 const anyText = computed(() => props.lines.some(l => l.text !== ''))
 
-/** 高亮层里的一段:原子或普通字(连起来就是这一行的字) */
-function segmentsOf(line: DraftLine): { text: string; atom: boolean }[] {
-  const out: { text: string; atom: boolean }[] = []
-  let i = 0
-  for (const a of line.atoms ?? []) {
-    if (a.s > i) out.push({ text: line.text.slice(i, a.s), atom: false })
-    out.push({ text: line.text.slice(a.s, a.e), atom: true })
-    i = a.e
-  }
-  if (i < line.text.length) out.push({ text: line.text.slice(i), atom: false })
-  return out
-}
+/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body) */
+const segmentsOf = (line: DraftLine): { text: string; atom: boolean }[] =>
+  bodyOf(line.text, line.atoms).map(e => (typeof e === 'string' ? { text: e, atom: false } : { text: e.atom, atom: true }))
 const atomsOf = (i: number): readonly AtomSpan[] => props.lines[i]?.atoms ?? []
 
 /** 高亮层跟上文本区:文本区出了竖滚动条时右边让出同样宽(折行才一样),滚动位置跟着文本区。 */
@@ -312,10 +305,11 @@ let seq = 0
 const newId = () => ++seq
 const ids = ref<number[]>(props.lines.map(newId))
 let prevLines: readonly DraftLine[] = props.lines
+/** 一下改动怎么改了行的结构:第 i 行另起一行、第 i 行并回上一行、第 i 行粘贴拆出 n 行。 */
+type RowChange = { kind: 'split'; i: number } | { kind: 'merge'; i: number } | { kind: 'paste'; i: number; n: number }
 /** 这一下改动是编辑器自己做的(经 ops 改了各行):它怎么改了行的结构、改完光标在哪、算哪一种快照。
  *  装它的一方改完各行后,下面的 watch 按它跟上行的编号、记快照;没有它的改动是编辑器之外改的。 */
-type Struct = { t: 'split'; i: number } | { t: 'merge'; i: number } | { t: 'paste'; i: number; n: number }
-interface Pending { kind: 'type' | 'edit' | 'compose' | 'restore'; struct: Struct[]; caret: Caret; ids?: number[] }
+interface Pending { kind: 'type' | 'edit' | 'compose' | 'restore'; struct: RowChange[]; caret: Caret; ids?: number[] }
 let pending: Pending | null = null
 function expectChange(p: Pending) {
   pending = p
@@ -338,12 +332,13 @@ function resetHistory() {
   if (ids.value.length !== props.lines.length) ids.value = props.lines.map(newId)
   history = createHistory(snapOf('edit', caretNow()))
 }
-function applyStruct(list: number[], ops: readonly Struct[]): number[] {
+/** 各行的编号跟上编辑器自己改的行结构:另起、粘贴拆出的行给新编号(插在原来那行后面),并掉的行去掉它的编号。 */
+function followRows(list: number[], changes: readonly RowChange[]): number[] {
   const out = [...list]
-  for (const o of ops) {
-    if (o.t === 'split') out.splice(o.i + 1, 0, newId())
-    else if (o.t === 'merge') out.splice(o.i, 1)
-    else out.splice(o.i + 1, 0, ...Array.from({ length: o.n }, newId))
+  for (const c of changes) {
+    if (c.kind === 'split') out.splice(c.i + 1, 0, newId())
+    else if (c.kind === 'merge') out.splice(c.i, 1)
+    else out.splice(c.i + 1, 0, ...Array.from({ length: c.n }, newId))
   }
   return out
 }
@@ -356,7 +351,7 @@ watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
     if (next) { ids.value = next; rebaseTop(history, captureRows(lines, next)) } else resetHistory()
   } else if (p.kind === 'restore') ids.value = p.ids!
   else {
-    ids.value = applyStruct(ids.value, p.struct)
+    ids.value = followRows(ids.value, p.struct)
     if (ids.value.length !== lines.length) resetHistory()
     else if (p.kind !== 'compose') pushSnap(history, snapOf(p.kind, p.caret))
   }
@@ -384,20 +379,24 @@ const doRedo = () => applySnap(redo(history))
 
 // ── 光标与选区:落进原子就吸到边上 ──
 /** 上一次的选区(吸附之前看它判断哪一头动了;鼠标新拖出来的为 null,两头都往外扩) */
-let prevSel: { line: number; s: number; e: number } | null = null
+let prevSel: Caret | null = null
+/** 这一下改动之前的选区与删的方向(beforeinput 时记下,认改了哪一段用) */
+let preEdit: { line: number; hint: EditHint } | null = null
 /** 刚按的方向键往哪边(1 右、-1 左、0 没按) */
 let arrowDir: -1 | 0 | 1 = 0
 /** 鼠标按着在拖(拖的时候不吸,改选区会打断浏览器的拖选;松手再吸) */
 let dragging = false
 let composing = false
 /** 焦点所在那一行的选区(`to atom` 按钮灰不灰用);焦点不在任何一行时为 null */
-const sel = ref<{ line: number; s: number; e: number } | null>(null)
+const sel = ref<Caret | null>(null)
 const markable = computed(() => {
   const x = sel.value
   const line = x ? props.lines[x.line] : null
   return !!x && !!line && canMark(line.text, line.atoms ?? [], x.s, x.e)
 })
 
+/** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
+ *  记下这一次的选区。组字中、鼠标按着拖的时候不吸。 */
 function onSelChange() {
   const i = els.findIndex(el => !!el && el === document.activeElement)
   if (i < 0) return
@@ -457,11 +456,28 @@ async function focusLine(i: number, caret?: number) {
 // ── 改字:认出改了哪一段,原子跟着挪;碰到原子的整个删 ──
 /** 组字的起点(认改动用)与组字中碰坏的原子剩下的字(组字结束再删) */
 let compStart = 0
-let doomed: AtomSpan[] = []
+let compCuts: AtomSpan[] = []
 /** 组字中又改了一下:还没删的残字跟着挪,被这一下碰到的残字剩下的部分照样等着删 */
-function carryDoomed(ed: Edit, fresh: AtomSpan[]) {
-  const r = applyEdit(doomed, ed)
-  doomed = [...r.atoms, ...r.cuts, ...fresh]
+function carryCompCuts(ed: Edit, fresh: AtomSpan[]) {
+  const r = applyEdit(compCuts, ed)
+  compCuts = [...r.atoms, ...r.cuts, ...fresh]
+}
+
+/** 程序改第 i 行的值:文本区的值与光标先改好(装它的一方改完各行后不用再改),再经 ops 改各行,记一步快照。 */
+function commitLine(i: number, el: HTMLTextAreaElement, r: { text: string; atoms: AtomSpan[]; caret: number }) {
+  el.value = r.text
+  el.setSelectionRange(r.caret, r.caret)
+  prevSel = { line: i, s: r.caret, e: r.caret }
+  expectChange({ kind: 'edit', struct: [], caret: { ...prevSel } })
+  props.ops.setText(i, r.text, r.atoms)
+}
+
+/** 改动之前:记下选区与删的方向(这时文本区还没改);右键菜单的撤销、重做走自己的快照栈。 */
+function onBeforeInput(i: number, e: InputEvent) {
+  if (e.inputType === 'historyUndo') { e.preventDefault(); doUndo(); return }
+  if (e.inputType === 'historyRedo') { e.preventDefault(); doRedo(); return }
+  const el = els[i]
+  if (el) preEdit = { line: i, hint: { s: el.selectionStart, e: el.selectionEnd, backward: e.inputType.endsWith('Backward') } }
 }
 
 function onInput(i: number, e: Event) {
@@ -470,12 +486,21 @@ function onInput(i: number, e: Event) {
   if (!line) return
   const nv = el.value
   if (nv === line.text) return
+  const it = (e as InputEvent).inputType
+  if (it === 'historyUndo' || it === 'historyRedo') {
+    // 浏览器自己撤销了(有的入口不发能截下的 beforeinput,如编辑命令):退回它改之前的值,换成自己的快照栈
+    el.value = line.text
+    if (it === 'historyUndo') doUndo(); else doRedo()
+    return
+  }
   const atoms = line.atoms ?? []
-  const hint = composing ? compStart : prevSel && prevSel.line === i ? prevSel.s : el.selectionStart
+  const hint: EditHint = composing ? compStart
+    : preEdit?.line === i ? preEdit.hint : prevSel?.line === i ? prevSel.s : el.selectionStart
+  preEdit = null
   const ed = findEdit(line.text, nv, hint, atoms)
   const moved = applyEdit(atoms, ed)
   let text = nv, next = moved.atoms, caret = el.selectionStart
-  if (composing) carryDoomed(ed, moved.cuts)
+  if (composing) carryCompCuts(ed, moved.cuts)
   else if (moved.cuts.length) {
     const r = removeRanges(text, next, moved.cuts, caret)
     text = r.text; next = r.atoms; caret = r.caret
@@ -483,19 +508,22 @@ function onInput(i: number, e: Event) {
     el.setSelectionRange(caret, caret)
   }
   const k = text.split('\n').length - 1
-  const kind = composing ? 'compose' : k > 0 || moved.cuts.length ? 'edit' : 'type'
+  // 删掉了原子(整个删、碰坏)、粘贴拆了行的,自成一步;别的是打字,连着的并成一步
+  const touched = moved.cuts.length > 0 || moved.atoms.length + moved.cuts.length < atoms.length
+  const kind = composing ? 'compose' : k > 0 || touched ? 'edit' : 'type'
   const before = text.slice(0, caret)
   const at = k > 0 ? { line: i + (before.split('\n').length - 1), s: before.length - before.lastIndexOf('\n') - 1 } : null
-  expectChange({ kind, struct: k > 0 ? [{ t: 'paste', i, n: k }] : [], caret: at ? { ...at, e: at.s } : { line: i, s: caret, e: caret } })
+  expectChange({ kind, struct: k > 0 ? [{ kind: 'paste', i, n: k }] : [], caret: at ? { ...at, e: at.s } : { line: i, s: caret, e: caret } })
   props.ops.setText(i, text, next)
   prevSel = { line: i, s: caret, e: caret }
   if (at) void focusLine(at.line, at.s)
   else grow(i)
 }
 
+/** 开始组字:记下组字的起点(组字中认改动用),清掉上一次留下的残字。 */
 function onCompStart(i: number) {
   composing = true
-  doomed = []
+  compCuts = []
   compStart = els[i]?.selectionStart ?? 0
 }
 /**
@@ -504,18 +532,13 @@ function onCompStart(i: number) {
  */
 function onCompEnd(i: number) {
   composing = false
-  const cuts = doomed
-  doomed = []
+  const cuts = compCuts
+  compCuts = []
   void nextTick(() => {
     const el = els[i]
     const line = props.lines[i]
     if (el && line && cuts.length && el.value === line.text) {
-      const r = removeRanges(line.text, line.atoms ?? [], cuts, el.selectionStart)
-      el.value = r.text
-      el.setSelectionRange(r.caret, r.caret)
-      prevSel = { line: i, s: r.caret, e: r.caret }
-      expectChange({ kind: 'edit', struct: [], caret: { line: i, s: r.caret, e: r.caret } })
-      props.ops.setText(i, r.text, r.atoms)
+      commitLine(i, el, removeRanges(line.text, line.atoms ?? [], cuts, el.selectionStart))
       return
     }
     pushSnap(history, snapOf('edit', caretNow()))               // 一次上屏自成一步
@@ -523,17 +546,18 @@ function onCompEnd(i: number) {
   })
 }
 
-/** 整个删掉第 i 行的原子 a(Backspace / Delete 紧贴着它时)。 */
+/**
+ * 整个删掉第 i 行的原子 a(Backspace / Delete 紧贴着它时):选中它、让浏览器删(走 beforeinput / input,和用户
+ * 选中后删一样认;浏览器自己的撤销记录还在,右键菜单的撤销不变灰);浏览器不接这个命令时程序改值。
+ */
 function dropAtom(i: number, a: AtomSpan) {
   const el = els[i]
   const line = props.lines[i]
   if (!el || !line) return
-  const r = removeRanges(line.text, line.atoms ?? [], [a], a.s)
-  el.value = r.text
-  el.setSelectionRange(r.caret, r.caret)
-  expectChange({ kind: 'edit', struct: [], caret: { line: i, s: r.caret, e: r.caret } })
-  props.ops.setText(i, r.text, r.atoms)
-  prevSel = { line: i, s: r.caret, e: r.caret }
+  el.setSelectionRange(a.s, a.e)
+  let done = false
+  try { done = typeof document.execCommand === 'function' && document.execCommand('delete') } catch { done = false }
+  if (!done || el.value === line.text) commitLine(i, el, removeRanges(line.text, line.atoms ?? [], [a], a.s))
   grow(i)
 }
 
@@ -552,11 +576,6 @@ function mark(i: number) {
 }
 function markCur() { if (sel.value) mark(sel.value.line) }
 
-/** 右键菜单的撤销、重做也走自己的快照栈。 */
-function onBeforeInput(e: InputEvent) {
-  if (e.inputType === 'historyUndo') { e.preventDefault(); doUndo() }
-  else if (e.inputType === 'historyRedo') { e.preventDefault(); doRedo() }
-}
 
 function onKey(i: number, e: KeyboardEvent) {
   if (isComposingKey(e)) return
@@ -585,7 +604,7 @@ function onKey(i: number, e: KeyboardEvent) {
       at = r.caret
       props.ops.setText(i, r.text, r.atoms)
     }
-    expectChange({ kind: 'edit', struct: [{ t: 'split', i }], caret: { line: i + 1, s: 0, e: 0 } })
+    expectChange({ kind: 'edit', struct: [{ kind: 'split', i }], caret: { line: i + 1, s: 0, e: 0 } })
     props.ops.split(i, at)
     void focusLine(i + 1, 0)
   } else if (e.key === 'Backspace' && s === t && atomEndingAt(atoms, s)) {
@@ -596,11 +615,11 @@ function onKey(i: number, e: KeyboardEvent) {
     dropAtom(i, atomStartingAt(atoms, s)!)
   } else if (e.key === 'Backspace' && s === 0 && t === 0 && i > 0) {
     const caret = props.lines[i - 1]?.text.length ?? 0
-    expectChange({ kind: 'edit', struct: [{ t: 'merge', i }], caret: { line: i - 1, s: caret, e: caret } })
+    expectChange({ kind: 'edit', struct: [{ kind: 'merge', i }], caret: { line: i - 1, s: caret, e: caret } })
     const at = props.ops.mergeUp(i)
     if (at !== null) { e.preventDefault(); void focusLine(i - 1, at) } else pending = null
   } else if (e.key === 'Delete' && s === n && t === n && i < props.lines.length - 1) {
-    expectChange({ kind: 'edit', struct: [{ t: 'merge', i: i + 1 }], caret: { line: i, s: n, e: n } })
+    expectChange({ kind: 'edit', struct: [{ kind: 'merge', i: i + 1 }], caret: { line: i, s: n, e: n } })
     const at = props.ops.mergeUp(i + 1)
     if (at !== null) { e.preventDefault(); void focusLine(i, at) } else pending = null
   } else if (e.key === 'ArrowUp' && !e.shiftKey && s === 0 && t === 0 && i > 0) {

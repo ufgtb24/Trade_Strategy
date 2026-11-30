@@ -49,6 +49,14 @@ describe('撤销只换回原话,行首照现在的', () => {
     pushSnap(h2, snap(merged, [5]))
     expect(restoreRows(undo(h2)!.rows, merged, [5]).lines).toEqual(two)
   })
+  it('另起一行后又在新行挂上 node,再撤销另起:并回的字不重复,挂了行首的那行留下、字清空', () => {
+    const h = createHistory(snap([line('AB')], [1]))
+    pushSnap(h, snap([line('A'), line('B')], [1, 2]))
+    const now = [line('A'), line('B', [block('step')])]               // 光标在新行里点了原来点出的 node
+    const r = restoreRows(undo(h)!.rows, now, [1, 2])
+    expect(r).toEqual({ lines: [line('AB'), line('', [block('step')])], ids: [1, 2] })
+    expect(r.lines.map(l => l.text).join('\n')).toBe('AB\n')
+  })
   it('点 node 按钮另起的一行(带行首、之后才有):撤销时留下,跟在它前面那一行后面;没有行首的新行去掉', () => {
     const h = createHistory(snap([line('ab'), line('cd')], [1, 2]))
     const now = [line('ab!'), line('', [block('old_plat')]), line('c'), line('d')]
