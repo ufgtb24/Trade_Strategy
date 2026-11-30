@@ -24,7 +24,8 @@
  *   (旧形状)。以前存下的带 answer(可能还带 dag)的记录照样读得出、打得开,经面板保存后就改写成不带它们的;
  * - node 按钮(nodeChoices):拓扑里的全部 node(含否定边上的、不在任何 hit 里的),按拓扑顺序(即 band 的顺序);
  *   记录里有、当前拓扑里已没有的排在最后。只读拓扑,不认任何具体事件类型;
- * - issue(几处反馈共享同一份内容:pattern、note、nodes;各处只有股票和日期范围不同):
+ * - 旧形状的 issue(几处反馈共享同一份内容:pattern、note、nodes;各处只有股票和日期范围不同;一行一行写的共享挂在
+ *   行上,见 annotate/sharedLines.ts):
  *   · 分组(issueGroups):组键 = 记录上的 issue 值,不带的用自己的编号(自成一个只有一处的 issue);只有用户自己
  *     挑的参与共享,盲看标记各自一组;
  *   · 面板里可挑的 issue(issueChoices):当前 pattern 里除了「只有正在改的这一处自己」以外的各组,
@@ -34,8 +35,14 @@
  *     最大序号加一。不走对象编号的序列(那个序列只按对象编号推进,issue 值不是对象编号);
  *   · 一次保存要动哪些记录(planIssueSave):这一处带不带 issue 值、同一批里还要改哪些别的处。后端要求带同一个
  *     issue 值的各处内容相同,所以改共享内容必须一批改完;
- *   · 侧栏分组的次序(sortIssueGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;同档按组里排第一的那一处
- *     (sortFeedbackRows 的次序),组内各处也按它排。
+ *   · 和几处共享(sharedPlaces,图上记号的悬停):旧形状数它的 issue,一行一行写的数它共享得最多的那一行。
+ * - 侧栏分组(groupsOf、feedbackGroups,原子反馈 spec 第 4 节「分组键只用原子」;分法与组名同会话侧
+ *   path2_web/annotation/heads.py 的 group_places):一个原子一组,一处有几个原子就同时在几组;一行一行写的反馈里
+ *   没有原子的一行按这一行成组(共享的按共享标识);旧形状照旧一个 issue 一组。面板里挑旧 issue、改共享内容仍按
+ *   上面的 issueGroups,和侧栏的分组是两回事;
+ *   · 组的次序(sortFeedbackGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;同档按组里
+ *     排第一的那一处(sortFeedbackRows 的次序),组内各处也按它排;
+ *   · 组头的计数(groupCount):颜色按处算、不按原子分,一处还在买,它所在的每一组都算它。
  * - 侧栏排序(sortFeedbackRows):朱红在前、其次是 unjudged(同一次形状上还在买你没评过的日子)和不买了却还挂着原因标签的、
  *   其余在后,同档按股票、start、end、编号(同后端状态接口)。状态与朱红与否只照后端给的 status、red,前端不自己判。
  */
@@ -457,12 +464,94 @@ export function needsIssueChoice(draft: IssueContent, group: IssueGroup | null, 
 }
 
 /**
- * 侧栏的分组与次序:rows 先按 sortFeedbackRows 排(组内各处、同档的组都照它),再按 issue 分组;
- * 有朱红的组在前、其次有 unjudged 或「不买了却还挂着原因标签」的,其余在后。不改入参。
+ * 图上记号悬停的 `shared: n places`:每条反馈和几处共享(连同它自己;rows 是当前 pattern 里用户自己挑的反馈)。
+ * 旧形状是它的 issue 有几处;一行一行写的,共享挂在行上,取它带共享标识的各行里共享的处数最多的那一行
+ * (同面板 panelPlaces 取最多);不共享为 1。
  */
-export function sortIssueGroups(rows: readonly FeedbackRow[],
-                                statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): IssueGroup[] {
-  const rank = (g: IssueGroup) => Math.min(...g.rows.map(r => feedbackRank(statusById[r.feedback.id])))
-  const groups = issueGroups(sortFeedbackRows(rows, statusById))
+export function sharedPlaces(rows: readonly FeedbackRow[]): Record<string, number> {
+  const byLine = new Map<string, Set<string>>()
+  for (const { feedback: f } of rows) {
+    for (const l of f.lines ?? []) {
+      if (!l.issue) continue
+      const s = byLine.get(l.issue) ?? new Set<string>()
+      s.add(f.id)
+      byLine.set(l.issue, s)
+    }
+  }
+  const out: Record<string, number> = {}
+  for (const g of issueGroups(rows.filter(r => !r.feedback.lines?.length))) {
+    for (const r of g.rows) out[r.feedback.id] = g.rows.length
+  }
+  for (const { feedback: f } of rows) {
+    if (!f.lines?.length) continue
+    out[f.id] = Math.max(1, ...f.lines.map(l => (l.issue ? byLine.get(l.issue)!.size : 1)))
+  }
+  return out
+}
+
+// ── 侧栏分组:按原子(原子反馈 spec 第 4 节「分组键只用原子」、第 7 节) ──
+
+/**
+ * 侧栏 feedback 页的一组,分法与组名同会话侧(path2_web/annotation/heads.py 的 group_places,摘要「按原子分组」、
+ * 轮次检查的升级都用它),页面上看到的组就是会话报告里的组:
+ * - atom:一个原子,组名 `atom:<原子的字>`;一处的原话里有几个原子,就同时在几组里;
+ * - line:一行一行写的反馈里没有原子的一行(只有行首、没写字的一行也算),组名是它的共享标识,不共享的是
+ *   `<反馈编号>/<第几行>`(行从 1 起);
+ * - issue:旧形状(一段 note + 点出的 node)的一个 issue,组名是 issue 值,不带的是反馈编号(issueKey)。
+ * text 是原子的字、那一行的字或旧形状的 note;nodes 只有旧形状才有(点出的 node 是旧 issue 内容的一部分;
+ * 行首各处各管各的,不属于组)。rows 是各处,一处在一组里只出现一次(同一个原子用了两次也算一处)。
+ */
+export interface FeedbackGroup {
+  kind: 'atom' | 'line' | 'issue'
+  key: string
+  text: string
+  nodes: string[]
+  rows: FeedbackRow[]
+}
+
+/** 一条反馈落进的各组(不带 rows):按原话里出现的先后(逐行,一行里按原子的先后),同一组只列一次。 */
+export function groupsOf(f: AnnFeedback): Omit<FeedbackGroup, 'rows'>[] {
+  if (!f.lines?.length) return [{ kind: 'issue', key: issueKey(f), text: f.note ?? '', nodes: [...(f.nodes ?? [])] }]
+  const out: Omit<FeedbackGroup, 'rows'>[] = []
+  const add = (g: Omit<FeedbackGroup, 'rows'>) => { if (!out.some(x => x.key === g.key)) out.push(g) }
+  f.lines.forEach((l, k) => {
+    const atoms = l.body.flatMap(e => (typeof e === 'string' ? [] : [e.atom]))
+    for (const a of atoms) add({ kind: 'atom', key: `atom:${a}`, text: a, nodes: [] })
+    if (!atoms.length) add({ kind: 'line', key: l.issue || `${f.id}/${k + 1}`, text: lineText(l), nodes: [] })
+  })
+  return out
+}
+
+/** 按原子分组(groupsOf):组的先后照各组第一处在 rows 里的先后,组内各处照 rows 里的先后;字取组里第一处的。 */
+export function feedbackGroups(rows: readonly FeedbackRow[]): FeedbackGroup[] {
+  const byKey = new Map<string, FeedbackGroup>()
+  for (const r of rows) {
+    for (const g of groupsOf(r.feedback)) {
+      const had = byKey.get(g.key)
+      if (had) had.rows.push(r)
+      else byKey.set(g.key, { ...g, rows: [r] })
+    }
+  }
+  return [...byKey.values()]
+}
+
+/**
+ * 侧栏的分组与次序:rows 先按 sortFeedbackRows 排(组内各处、同档的组都照它),再按原子分组(feedbackGroups);
+ * 有朱红的组在前、其次有 unjudged 或「不买了却还挂着原因标签」的,其余在后。颜色按处算:一处在几组里,几组都按它排。
+ * 不改入参。
+ */
+export function sortFeedbackGroups(rows: readonly FeedbackRow[],
+                                   statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): FeedbackGroup[] {
+  const rank = (g: FeedbackGroup) => Math.min(...g.rows.map(r => feedbackRank(statusById[r.feedback.id])))
+  const groups = feedbackGroups(sortFeedbackRows(rows, statusById))
   return groups.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i).map(x => x.g)
+}
+
+/**
+ * 组头的计数:这一组的各处里状态为 status 的有几处(matched:app 还在买;unjudged:同一次形状上还有没评的日子)。
+ * 读作「这些处里还在买几处」;颜色按处算、不按原子分,一处还在买,它所在的每一组都算它。
+ */
+export function groupCount(g: Pick<FeedbackGroup, 'rows'>, status: 'matched' | 'unjudged',
+                           statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): number {
+  return g.rows.filter(r => statusById[r.feedback.id]?.status === status).length
 }

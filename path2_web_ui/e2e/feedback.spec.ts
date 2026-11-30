@@ -52,14 +52,15 @@ import {
  *    feedback 页。
  * 5. 删样本:有只服务它的框时先问(yes / no / cancel),删除可撤最近一次。
  * 6. 长 note 与 node、记号上的字、卡片的 edit、选中的竖带:note 是多行文本区,长文字换行长高、面板不变宽,
- *    Shift+Enter 换行;记号够宽时写点出的 node 名、窄了不写;卡片的 edit 落过去后打开预填的面板(落点同上);
+ *    Shift+Enter 换行;记号够宽时写点出的 node 名、窄了不写;侧栏里两行都没有原子的这一处按行成两组(组头写 line 与
+ *    那一行的字,不写行首的 node);卡片的 edit 落过去后打开预填的面板(落点同上);
  *    选中卡片后记号描黑粗边、图上一条贯穿主副图的实线边竖带,删掉后消失。截图 panel-long-note.png、selected-band.png。
  * 7. issue 复用(几处反馈共享同一份内容:note 与 node):第二只股票(现找一只 new_step 有一族三个以上买点的)上点 ▼、按 Enter →
  *    列表一打开就有(不用先选答案,以前存下的也在)→ 挑 CRNC 上的一条 → Enter,两处带同一个 issue 值(原来不带的
  *    那条同批补上,并改写成不带 answer 的);挑了又改字出现 shared by n places 与 all / only this,Enter 不存,
  *    all 后各处一起变、only this 后这一处不带 issue 值、别处不变;以前存下的带 dag 的也能复用;挑一个以前存下的、
- *    没写 note 的 issue:不补存不了,补了以后问 all / only this;再点一次已连着的那条 = 不再共享;侧栏按 issue
- *    分组、组头写处数与 matched 数;记号悬停写 shared: n places。
+ *    没写 note 的 issue:不补存不了,补了以后问 all / only this;再点一次已连着的那条 = 不再共享;侧栏里旧形状
+ *    照旧按 issue 分组、组头写处数与 matched 数;记号悬停写 shared: n places。
  *    截图 issue-panel.png、unified-panel.png(面板)、unified-sidebar.png(侧栏分组)。
  * 8. 以前存下的记录:经卡片的 edit 改一条 neg + note(保存后不带 answer);没写 note 的那种不补存不了;
  *    撤销删除——单独一处照原值写回;同一个 issue 还有别的处(点了 node、没写 note)时照那一处写回,后端收下。
@@ -1367,7 +1368,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(page.getByTestId('feedback-blocked')).toHaveCount(0)        // 也不挂 not saved
     await shot(page, testInfo, 'panel-long-note.png')
 
-    // ── Enter 保存:记录只有 note 与 nodes(没有 answer、dag);记号悬停、卡片都写点出的 node ──
+    // ── Enter 保存:记录只有 note 与 nodes(没有 answer、dag);记号悬停写点出的 node,侧栏按行成组 ──
     await page.keyboard.press('Enter')
     await expect(panel(page)).toHaveCount(0)
     await settled(page)
@@ -1397,9 +1398,15 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     if (narrow.w < 30) expect((await stripLabels(page))[id]).toBeNull()
     await zoomTo(page, F.start - 6, f1 + 8)
     await page.getByTestId('annotation-tab-feedback').click()
-    const card = page.locator(`[data-testid="feedback-row"][data-id="${id}"]`)
-    await expect(groupOf(page, id).getByTestId('feedback-row-node')).toHaveText([nodeName, nodeName2])
-    await expect(groupOf(page, id).getByTestId('feedback-row-nodes-none')).toHaveCount(0)
+    // 侧栏按原子分组:两行都没有原子、都不共享,各按这一行成一组(组名「编号/第几行」);组头写 line 与那一行的字,
+    // 不写行首挂的 node(行首各处各管各的),这一处在两组里各有一行
+    const lineGroup = (k: number) => page.locator(`[data-testid="feedback-group"][data-key="${id}/${k}"]`)
+    await expect(groupOf(page, id)).toHaveCount(2)
+    await expect(lineGroup(1).getByTestId('feedback-group-kind')).toHaveText('line')
+    await expect(lineGroup(1).getByTestId('feedback-group-text')).toHaveText(LONG)
+    await expect(lineGroup(2).getByTestId('feedback-group-text')).toHaveText('second line')
+    await expect(groupOf(page, id).getByTestId('feedback-row-node')).toHaveCount(0)
+    const card = lineGroup(1).locator(`[data-testid="feedback-row"][data-id="${id}"]`)
 
     // ── 点卡片:落过去并选中;记号描黑粗边,图上一条贯穿主副图的竖带(淡底、两侧深色实线边)标出那段日期 ──
     await zoomTo(page, G.start - 4, G.buys.at(-1)! + 4)
@@ -1469,7 +1476,7 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expectDefaultPlace(page)
     expect((await panel(page).boundingBox())!.y).toBeGreaterThanOrEqual(0)
     await shot(page, testInfo, 'card-edit-panel.png')
-    // 在面板里把两个 node 都点掉(光标先放进第一行)、保存:记录不再带 nodes,卡片的组头写灰字 none
+    // 在面板里把两个 node 都点掉(光标先放进第一行)、保存:记录不再带 nodes,侧栏照旧按行成两组
     await note.click()
     await expect(page.locator(`[data-testid="feedback-node"][data-node="${nodeName}"]`)).toHaveClass(/\bon\b/)
     await page.locator(`[data-testid="feedback-node"][data-node="${nodeName}"]`).click()
@@ -1482,8 +1489,8 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     expect('nodes' in after).toBe(false)
     expect(after.note).toBe(`${LONG}\nsecond line`)
     expect(after.lines.map((l: any) => [l.body, 'nodes' in l])).toEqual([[[LONG], false], [['second line'], false]])
-    await expect(groupOf(page, id).getByTestId('feedback-row-node')).toHaveCount(0)
-    await expect(groupOf(page, id).getByTestId('feedback-row-nodes-none')).toHaveText('none')
+    await expect(lineGroup(1).getByTestId('feedback-group-text')).toHaveText(LONG)       // 点掉 node 不改分组
+    await expect(groupOf(page, id)).toHaveCount(2)
 
     // ── 从别的股票点卡片的 edit:换到 CRNC、app 重跑,落定后同样打开那条(默认落点) ──
     await page.evaluate(() => (window as any).__e2e.view.openSymbol('AAPL'))

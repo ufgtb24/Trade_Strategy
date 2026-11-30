@@ -1,11 +1,12 @@
 // 反馈的纯函数(annotate/feedback.ts):同范围查重、范围里的正样本、买点日、node 按钮(含孙 node 的合成拓扑)、
-// 保存条件(与后端校验逐条对上)、草稿转记录、侧栏排序;issue(分组、可挑的列表、内容改没改、新的 issue 值、
-// 一次保存的安排、侧栏分组的次序)。面板写出的反馈不带 answer、不带 dag;以前存下的带这两个键的记录照样分组、能挑。
+// 保存条件(与后端校验逐条对上)、草稿转记录、侧栏排序;旧形状的 issue(分组、可挑的列表、内容改没改、新的 issue 值、
+// 一次保存的安排、侧栏里旧形状的组的次序)。面板写出的反馈不带 answer、不带 dag;以前存下的带这两个键的记录照样分组、能挑。
+// 侧栏按原子分组(一行一行写的)见 annotate.feedback-groups.spec.ts。
 import { describe, it, expect } from 'vitest'
 import {
   buyDatesIn, draftToFeedback, feedbackRank, feedbackTone, findSameRange, hitsBuyingIn, issueChoices, issueGroups, issueKey,
   needsIssueChoice, nextIssueValue, planIssueSave, posSamplesInside, sameContent, saveProblems,
-  nodeChoices, sortFeedbackRows, sortIssueGroups, type FeedbackDraft, type FeedbackRow,
+  nodeChoices, sortFeedbackGroups, sortFeedbackRows, type FeedbackDraft, type FeedbackRow,
 } from '../src/annotate/feedback'
 import type { AnnChart, AnnFeedback } from '../src/annotate/model'
 import type { EventDict, HitDict, Topology } from '../src/types'
@@ -341,19 +342,21 @@ describe('issue:几处反馈共享同一份内容', () => {
     expect(planIssueSave({ note: '追高了' }, shared, 'f-pc-9', 'only_this', fresh)).toEqual({ ask: false, issue: null, others: [] })
   })
 
-  it('侧栏分组的次序:有朱红的组在前、其次有不买了却还挂着原因标签的,其余在后;同档的组、组内各处照侧栏排序;不改入参', () => {
+  it('侧栏里旧形状的组(一个 issue 一组,组名照旧)的次序:有朱红的组在前、其次有不买了却还挂着原因标签的,其余在后;同档的组、组内各处照侧栏排序;不改入参', () => {
     const st = {
       'f-pc-9': { status: 'matched' as const, tag: null, red: true, reason: null },
       'f-pc-7': { status: 'unmatched' as const, tag: 'for_tuning', red: false, reason: null },
     }
     const picked = ROWS.slice(0, 4)
     const before = picked.map(r => r.feedback.id)
-    const gs = sortIssueGroups(picked, st)
+    const gs = sortFeedbackGroups(picked, st)
     expect(gs.map(g => [g.key, g.rows.map(r => r.feedback.id)])).toEqual([
       ['i-pc-1', ['f-pc-9', 'f-pc-2']],        // 组里有一处朱红:整组在前,朱红那处排组内第一
       ['f-pc-7', ['f-pc-7']],                  // 不买了、还挂着原因标签
       ['f-pc-5', ['f-pc-5']]])
     expect(picked.map(r => r.feedback.id)).toEqual(before)
-    expect(sortIssueGroups(picked, {}).map(g => g.key)).toEqual(['i-pc-1', 'f-pc-5', 'f-pc-7'])   // 都没状态:按股票、日期、编号
+    expect(gs.every(g => g.kind === 'issue')).toBe(true)
+    expect(gs.find(g => g.key === 'f-pc-7')).toMatchObject({ text: '关系不对', nodes: ['step', 'plateau'] })
+    expect(sortFeedbackGroups(picked, {}).map(g => g.key)).toEqual(['i-pc-1', 'f-pc-5', 'f-pc-7'])   // 都没状态:按股票、日期、编号
   })
 })

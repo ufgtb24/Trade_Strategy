@@ -160,9 +160,10 @@ export function feedbackDaysLines(days: FeedbackDays): string[] {
 }
 
 /**
- * 悬停文字(HTML,键值排),依次:target、日期范围、family 的起点(一族才有)、`shared: n places`(这条所在的
- * issue 有两处以上才有;places = 几处反馈共享同一份内容)、nodes(点了才有)、note、status、状态的来由(按天拆开的
- * 买点日,见 feedbackDaysLines;状态取到了才有)、会话写的原因标签、状态取不到的原因、范围里有正样本时一行 `pos sample inside`。
+ * 悬停文字(HTML,键值排),依次:target、日期范围、family 的起点(一族才有)、`shared: n places`(和别处共享时才有;
+ * places = 连同这一处一共几处,见 annotate/feedback.ts 的 sharedPlaces)、nodes(点了才有)、
+ * note、status、状态的来由(按天拆开的买点日,见 feedbackDaysLines;状态取到了才有)、会话写的原因标签、状态取不到的原因、
+ * 范围里有正样本时一行 `pos sample inside`。
  * 键与程序给的值等宽;note 是用户写的,正常字体加浅灰底。字一律黑。记录上以前存下的 answer、dag 不写。
  */
 export function feedbackTip(fb: AnnFeedback, st: FeedbackStatusOf | null | undefined, posInside: boolean,
