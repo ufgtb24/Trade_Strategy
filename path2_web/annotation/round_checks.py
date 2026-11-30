@@ -110,10 +110,11 @@ from typing import Callable, Mapping, Optional
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import match, plan_marks, revision
+from path2_web.annotation import heads, match, plan_marks, revision
 from path2_web.annotation.feature_checks import unlinked_mentions
 from path2_web.annotation.ledger import (INVALIDATION_MARK, before_path, decisions, find_redefined_consent, head_of,
                                          snapshot_problem)
+from path2_web.annotation.store import cut_span
 from path2_web.app_run import AppBuys
 
 LEGACY_TITLE = "下一轮要问你的"
@@ -747,37 +748,153 @@ def _pool_no(round_path, rnd: Mapping) -> list[tuple[str, str]]:
     return out
 
 
-def _note_line_needs(picked: Mapping) -> list[tuple[tuple, str]]:
-    """旧反馈的 note 有几行时,每一行要的去处:[(认得的 line: 编号, 来历)]。同一个 issue、同一段 note 的几处共用一句
-    话,写其中任一处的编号都算(编号按组里第一处排前)。哪些行要给去处、行号怎么数,照 plan_marks.old_note_lines:
-    只有一行的 note 由反馈编号本身覆盖,一行一行写的新写法(带 lines)这里不核。"""
-    groups: dict = {}
-    for fid, fb in sorted(picked.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[1]["end"], x[0])):
-        rows = plan_marks.old_note_lines(fb)
+@dataclass(frozen=True)
+class Need:
+    """一句话(或一行里的一处)要的去处:tokens 里任一个被某一条覆盖就算有去处;why 是它的来历(哪条记录、第几行、
+    那几个字);show 是没有去处时报错里写的编号(缺省 tokens[0])。"""
+    tokens: tuple
+    why: str
+    show: Optional[str] = None
+
+
+def _record_text(rec: Mapping) -> str:
+    """一条要逐句给去处的记录的业务说法:反馈 / 盲看标记 / 正样本 + 编号 + 股票与日期。"""
+    if "date" in rec:
+        return f"{revision._JUDGMENT[rec['judgment']]} {rec['id']}({rec['symbol']} {rec['date']})"
+    kind = "反馈" if rec["source"] == "picked" else "盲看标记"
+    return f"{kind} {rec['id']}({_place(rec)})"
+
+
+def _sentence_records(samples: Mapping, fbs: Mapping) -> dict:
+    """原话每一句都要有去处的记录(原子反馈 spec 第 12 节要求 1、第 8 节末条):用户自己挑的反馈、盲看标记(反馈的
+    其余来源)、正样本;负样本不在内。{编号: 记录}。"""
+    out = dict(fbs)
+    out.update({sid: s for sid, s in samples.items() if s["judgment"] == "pos"})
+    return out
+
+
+def _record_order(item) -> tuple:
+    rid, rec = item
+    return rec["symbol"], rec.get("start") or rec["date"], rec.get("end") or rec["date"], rid
+
+
+def _sentence_needs(records: Mapping) -> list[Need]:
+    """原话每一句、每个原子要的去处(K1 的单位,模块说明「处理清单漏项」):
+    - 旧写法(不带 lines)的 note 有字的行不止一行:每一行一个 `line:`;同一个 issue、同一段 note 的几处共用一句话,
+      写其中任一处的编号都算(编号按组里第一处排前)。只有一行的由记录编号本身覆盖(那一项在 expected 里,不在这里);
+    - 一行一行写的(带 lines):每一行里每个原子的每次出现一个 `atom:`,或这个原子的 `atom-group:`;原子之外的字
+      去掉标点、空白后还剩字的,另要一个 `text:`。共享的一行(行上带同一个共享标识)各处原话相同,`text:` 写其中
+      任一处的都算;原子各处各算(各处行首不同,读的段可能不同)。"""
+    needs: list[Need] = []
+    old: dict = {}
+    shared: dict = {}
+    for rid, rec in sorted(records.items(), key=_record_order):
+        rows = plan_marks.old_note_lines(rec)
         if rows:
-            groups.setdefault((_issue_of(fb), fb["note"]), (rows, []))[1].append(fid)
-    needs = []
-    for rows, ids in groups.values():
+            old.setdefault((_issue_of(rec) if "source" in rec else rid, rec["note"]), (rows, []))[1].append(rid)
+        for k, line in enumerate(rec.get("lines") or (), 1):
+            where = f"{_record_text(rec)}第 {k} 行「{revision._short(heads.line_text(line))}」"
+            for a, atom in enumerate(heads.line_atoms(line), 1):
+                tok = plan_marks.atom_token(rid, k, a)
+                needs.append(Need((tok, f"atom-group:{atom}"), f"{where}的第 {a} 个原子「{atom}」",
+                                  f"{tok}(或一次覆盖这个原子全部出现处的 {plan_marks.group_token(atom)})"))
+            if plan_marks.has_words(heads.outside_text(line)):
+                key = (line["issue"], heads.line_text(line)) if line.get("issue") else (rid, k)
+                shared.setdefault(key, (where, rec, k, []))[3].append(plan_marks.text_token(rid, k))
+    for rows, ids in old.values():
         for k, text in rows:
-            why = f"反馈 {ids[0]}({_place(picked[ids[0]])})note 第 {k} 行「{revision._short(text.strip())}」"
+            why = f"{_record_text(records[ids[0]])}note 第 {k} 行「{revision._short(text.strip())}」"
             if len(ids) > 1:
                 why += f"(同一段 note 还有 {'、'.join(ids[1:])},写其中任一处的编号也算)"
-            needs.append((tuple(plan_marks.line_token(fid, k) for fid in ids), why))
+            needs.append(Need(tuple(plan_marks.line_token(rid, k) for rid in ids), why))
+    for where, rec, k, toks in shared.values():
+        rest = revision._short(heads.outside_text(rec["lines"][k - 1]).strip())
+        why = f"{where}里原子之外的字「{rest}」"
+        if len(toks) > 1:
+            why += f"(共享的一行,还有 {'、'.join(t.split(':', 1)[1] for t in toks[1:])},写其中任一处的编号也算)"
+        needs.append(Need(tuple(toks), why))
     return needs
 
 
-def _bad_line_tokens(marks: plan_marks.PlanMarks, records: Mapping) -> list[str]:
-    """清单里写的 line:<记录编号>/<K> 对不上这一轮标注里的记录(用户挑的反馈、样本)或它 note 里有字的行的,每处一句。"""
+def _single_note_ids(records: Mapping) -> dict:
+    """旧写法、note 只有一行的盲看标记与正样本:这一句的去处就是记录编号本身被覆盖(用户挑的反馈另有「每条反馈」那一项)。
+    {编号: 来历}。"""
+    out = {}
+    for rid, rec in sorted(records.items(), key=_record_order):
+        if rec.get("source") == "picked" or rec.get("lines"):
+            continue
+        rows = plan_marks.note_lines(rec.get("note"))
+        if len(rows) == 1:
+            out[rid] = f"{_record_text(rec)}note「{revision._short(rows[0][1].strip())}」"
+    return out
+
+
+def _cut_text(cut: Mapping, symbol: str) -> str:
+    """一份切法记录(在股票 symbol 上)的业务说法:编号、股票、node、哪一种与它的段。"""
+    span = cut_span(cut)
+    what = {"cut": "你的段", "deny": "否认", "add": "补认"}[heads.cut_form(cut)]
+    return f"切法记录 {cut['id']}({symbol} `{cut['node']}` {what}" + \
+        (f" {revision._span(*span)})" if span else ")")
+
+
+def _head_needs(records: Mapping, cuts: Mapping) -> dict:
+    """行首与切法记录要的去处(K1 前一半):每份切法记录(含不挂反馈、不挂样本的)按种类 `cut:` / `deny:` / `add:`;
+    每行挂的现象时段 `stretch:`。{编号: 来历}。"""
+    out = {}
+    for sym in sorted(cuts):
+        for c in cuts[sym]:
+            out[plan_marks.cut_token(c)] = _cut_text(c, sym)
+    for rid, rec in sorted(records.items(), key=_record_order):
+        for k, line in enumerate(rec.get("lines") or (), 1):
+            if line.get("stretch"):
+                out[plan_marks.stretch_token(rid, k)] = \
+                    f"{_record_text(rec)}第 {k} 行的现象时段 {revision._stretch_text(line['stretch'])}"
+    return out
+
+
+def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping) -> list[str]:
+    """清单里写的 line: / atom: / text: / stretch: / atom-group: / cut: / deny: / add: 对不上这一轮标注的,每处一句:记录、
+    行、第几个原子不存在;旧写法的行写成了 atom: / text:,或一行一行写的写成了 line:;那一行没有现象时段、原子之外
+    没有字;切法记录不在这个 pattern 里,或前缀和它的种类对不上;这个原子这一轮哪儿都没有。records 是这个 pattern
+    的全部反馈(不论来源)与样本,cuts 是 match.pattern_cuts 的结果。"""
+    by_id = {c["id"]: c for v in cuts.values() for c in v}
+    atoms = {a for rec in records.values() for line in rec.get("lines") or () for a in heads.line_atoms(line)}
+    missing = "这一轮标注里这个 pattern 没有 {}(反馈、盲看标记或样本)"
     bad = []
     for n, it in sorted(marks.items.items()):
         for t in it.tokens:
-            addr = plan_marks.line_address(t)
-            if addr is None:
-                continue
-            rid, k = addr
-            rec = records.get(rid)
-            why = (f"这一轮标注里这个 pattern 没有 {rid}(用户挑的反馈或样本)" if rec is None
-                   else plan_marks.line_problem(rid, rec.get("note"), k))
+            kind, _, rest = t.partition(":")
+            why = None
+            if kind == "line" and (addr := plan_marks.line_address(t)) is not None:
+                rid, k = addr
+                rec = records.get(rid)
+                why = (missing.format(rid) if rec is None else
+                       f"{rid} 是一行一行写的,原子写 atom:{rid}/{k}/<第几个>,原子之外的字写 text:{rid}/{k}"
+                       if rec.get("lines") else plan_marks.line_problem(rid, rec.get("note"), k))
+            elif kind in ("atom", "text", "stretch") and (addr := plan_marks.line_address(t, kind)) is not None:
+                rid, k = addr[:2]
+                rec = records.get(rid)
+                lines = (rec or {}).get("lines") or ()
+                if rec is None:
+                    why = missing.format(rid)
+                elif not lines:
+                    why = f"{rid} 是旧写法(一段 note),它的第几行写 line:{rid}/<行号>,不分原子、行首"
+                elif not 1 <= k <= len(lines):
+                    why = f"{rid} 没有第 {k} 行(它有 {len(lines)} 行)"
+                elif kind == "atom" and not 1 <= addr[2] <= len(heads.line_atoms(lines[k - 1])):
+                    why = f"{rid} 第 {k} 行没有第 {addr[2]} 个原子(这一行有 {len(heads.line_atoms(lines[k - 1]))} 个)"
+                elif kind == "text" and not plan_marks.has_words(heads.outside_text(lines[k - 1])):
+                    why = f"{rid} 第 {k} 行原子之外没有字(只剩标点、空白的不用另给去处)"
+                elif kind == "stretch" and not lines[k - 1].get("stretch"):
+                    why = f"{rid} 第 {k} 行没有挂现象时段"
+            elif kind == "atom-group" and rest not in atoms:
+                why = f"这一轮标注里这个 pattern 没有原子「{rest}」(原子的字要逐字照标注)"
+            elif kind in plan_marks.CUT_PREFIXES:
+                c = by_id.get(rest)
+                if c is None:
+                    why = f"这一轮标注里这个 pattern 没有切法记录 {rest}"
+                elif plan_marks.cut_token(c) != t:
+                    why = f"{rest} 是{ {'cut': '拨过或认可的切法', 'deny': '否认', 'add': '补认'}[heads.cut_form(c)]},写 {plan_marks.cut_token(c)}"
             if why is not None:
                 bad.append(f"清单第 {n} 条的 {t} 对不上:{why}")
     return bad
@@ -816,7 +933,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     red = {fid for sess in (at_freeze, now) for fid, t in (sess.get("tags") or {}).items()
            if t == mapping_mod.TAG_REDEFINED}
     state = _state_at(cfg, rnd["snapshot"]["seen"])
-    samples, picked = _picked(state, pattern)
+    samples, fbs = revision._pattern_objects(state, pattern)
+    picked = {i: f for i, f in fbs.items() if f["source"] == "picked"}
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
     has_app = rnd.get("app_id") is not None
     pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
@@ -850,7 +968,11 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         expected[f"pool:{sym}/{day}"] = f"抽看时用户答「不是」的 {sym} {day}"
     for h in unlinked_mentions(state["features"], _mapping_at_freeze(before, m, at_freeze)):
         expected.setdefault(h.token, f"提到特征「{h.name}」（{h.fid}）、没引它任何一条的 {h.where}")
-    line_needs = _note_line_needs(picked)
+    sentences = _sentence_records(samples, fbs)
+    for rid, why in _single_note_ids(sentences).items():
+        expected.setdefault(rid, why)
+    expected.update(_head_needs(sentences, cuts))
+    line_needs = _sentence_needs(sentences)
 
     marks = _plan(round_path, out)
     if marks is None:
@@ -863,10 +985,10 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     for t, why in expected.items():
         if not marks.covering(t):
             out.problems.append(f"{why}:没有去处——清单里没有哪一条的 @covers 写了 {t}")
-    for tokens, why in line_needs:
-        if not any(marks.covering(t) for t in tokens):
-            out.problems.append(f"{why}:没有去处——清单里没有哪一条的 @covers 写了 {tokens[0]}")
-    out.problems += _bad_line_tokens(marks, {**samples, **picked})
+    for need in line_needs:
+        if not any(marks.covering(t) for t in need.tokens):
+            out.problems.append(f"{need.why}:没有去处——清单里没有哪一条的 @covers 写了 {need.show or need.tokens[0]}")
+    out.problems += _bad_tokens(marks, {**samples, **fbs}, cuts)
     for t, why in second.items():
         cov = marks.covering(t)
         if not cov or any(it.section == 2 for it in cov):
@@ -883,7 +1005,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         if not 1 <= k <= len(qs):
             out.problems.append(f"撤掉的遗留题第 {k} 条(.plan.md 第 {w.line} 行)不存在:上一份报告只有 {len(qs)} 条")
     out.info.append(f"该有去处的 {len(expected)} 项,其中要在第二段的 {len(second)} 项"
-                    + (f";另有多行 note 的 {len(line_needs)} 行,每行要有去处" if line_needs else "")
+                    + (f";另有原话的 {len(line_needs)} 句(多行 note 的各行、各行的原子与原子之外的字),每句要有去处"
+                       if line_needs else "")
                     + f";清单 {len(marks.items)} 条")
     if before_answers:
         out.info.append("出题前的检查:没查第二段每条有没有回答;题答完后不带 --before-answers 再跑一次完整检查")
