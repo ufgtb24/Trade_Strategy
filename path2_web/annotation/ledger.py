@@ -88,7 +88,7 @@
 - 记读哪一段时:node 不是标识符写法(不带点),给了 app 模块时不是这个 app 现在的 node;出自的行写法不对、记录不在、
   没有这一行(带 lines 的按 lines 数,旧写法按 note 的换行数),或那条记录不在这一行的 from 里;
 - 记 node 改名时:旧名、新名不是标识符写法或一样;给了 app 模块时新名不在 app 里、旧名还在 app 里(那是拆分或另起,
-  不是改名);新名顺着已记的改名会绕回旧名;
+  不是改名)。改回去(A→B 之后又 B→A)照记,renames 按后记的算;
 
 固定句(写进 state;下一块的检查认这些句子,不认开头词。生成见 *_sentence,识别见 decisions)
 ---------------------------------------------------------------------------------------
@@ -2115,7 +2115,8 @@ def renames_in(state) -> list:
 
 def renames(session: Optional[Mapping]) -> dict:
     """会话段里记下的全部 node 改名:{旧名: 现在的名字}。按记下的日期先后(同一天按行、句的先后)排,后记的盖住先记的;
-    改过几次的顺着走到最后一个名字(A→B、B→C 时 A、B 都对到 C)。"""
+    改过几次的顺着走到最后一个名字(A→B、B→C 时 A、B 都对到 C);改回去的(A→B 之后又 B→A),新名又成了现在的名字,
+    不再对到别处(只剩 B 对到 A)。"""
     found = []
     for i, row in enumerate((session or {}).get("conditions") or []):
         for k, r in enumerate(renames_in(row.get("state"))):
@@ -2123,6 +2124,7 @@ def renames(session: Optional[Mapping]) -> dict:
     step = {}
     for *_, r in sorted(found, key=lambda x: x[:3]):
         step[r.old] = r.new
+        step.pop(r.new, None)            # 新名是现在的名字:以前从它改出去的那一步作废
     return {old: current_node(old, step) for old in step}
 
 
@@ -2135,17 +2137,15 @@ def current_node(name: str, mapping: Mapping) -> str:
     return name
 
 
-def rename_sentence(old: str, new: str, *, app_nodes=None, known: Optional[Mapping] = None) -> str:
+def rename_sentence(old: str, new: str, *, app_nodes=None) -> str:
     """一句「node 改名」:`node 改名：<旧名> → <新名>`。给了 app_nodes(这个 app 现在的 node)时,新名要在里面、旧名
-    不能还在(旧名还在就不是改名,是拆分或另起,由会话判、出题);known 是会话段里已记的改名,新名顺着它不能绕回旧名。"""
+    不能还在(旧名还在就不是改名,是拆分或另起,由会话判、出题)。"""
     _check_node(old, "旧名")
     _check_node(new, "新名", app_nodes)
     if old == new:
         raise LedgerError(f"旧名和新名一样: {old}")
     if app_nodes is not None and old in app_nodes:
         raise LedgerError(f"{old} 还是这个 app 现在的 node:旧名还在就不是改名(是拆分或另起一个),不记改名")
-    if current_node(new, known or {}) == old:
-        raise LedgerError(f"{new} 已经记成由 {old} 改名而来的反方向(会绕回 {old}),先看清账本里已记的改名")
     return f"{RENAME_MARK}{old} → {new}"
 
 
@@ -2155,7 +2155,7 @@ def record_rename(path, old: str, new: str, *, where: Optional[str] = None, row:
     开头词不动;那一行还没有时 new_row=True 新起一行(where 缺省新名,from 为空,开头词 noted)。同一句已记过不重写。"""
     path, lay = _open(path)
     date = _date(date)
-    sentence = rename_sentence(old, new, app_nodes=_app_nodes(mod), known=renames(lay.sess()))
+    sentence = rename_sentence(old, new, app_nodes=_app_nodes(mod))
     where = where or (None if row is not None and not new_row else new)
 
     def same(s: str):

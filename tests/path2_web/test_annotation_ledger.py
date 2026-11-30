@@ -18,6 +18,11 @@ test_annotation_revision 的假 app 与临时标注,不读真实标注、不读�
 - 会话取的读法(票 05):记在 from 含那条反馈(或样本)的行上、只记行号和那一行的指纹(不抄原话),认得回来,和引特征
   条目同在一行时两样都认得出;那一行不存在、记录不在这个 pattern 里、接的行 from 不含它、自由文字里手拼,都拒写;
   命令行给 --round 时按定格时的标注取那一行。
+- 行首新写法上的四样(票 20):出自原子、对着切法记录、读哪一段、node 改名,各自写得进、认得回来,和别的固定句同在
+  一行时互不混;写法不对、对不上标注或 app 时照现行校验拒写、原文件逐字不变;自由文字里手拼拒写、原话里的同样字样
+  不算;切法题的新作答(有意改、随手写、归哪个 node、单独一段、以哪处为准、否认的两种、原话日期就是起止)与说的是哪
+  一头认得回来,新起的切法行要写成 <node>.cut;命令行的 atom、cutref、reads、rename、cut --cuts 经 read_annotations
+  读标注。
 """
 from __future__ import annotations
 
@@ -35,7 +40,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import ledger as L
 from path2_web.annotation import plan_marks
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
-    D, _buys, _fb, _fb_all_parts, _ref, _report, _sample, _save, _start, env)
+    D, _buys, _cut, _fb, _fb_all_parts, _line, _lines_fb, _ref, _report, _sample, _save, _start, env)
 
 ROW1 = ('    - {where: bo.no_chase, from: [f-pc-1], state: "pending 2026-11-16 两轮之间用户定：「「上方有前高」针对的是阶跃」'
         '「我的本意是：不是近期最强势的走势」；图：AAA 2025-03-11；待下一轮实施"}')
@@ -1393,3 +1398,294 @@ def test_ledger_cli_reading_with_round_uses_the_frozen_note(mp, tmp_path, capsys
     got = L.readings(_session(mp)["conditions"][2]["state"])[0]
     assert got.mark == plan_marks.line_mark("3. 2023-01-13 后持续阴跌")
     assert got.mark != plan_marks.line_mark("3. 2023-01-13 后缓慢阴跌")
+
+
+# ───────────────────────── 行首新写法上的四样(票 20) ─────────────────────────
+
+# 这个 pattern 的反馈与样本:f-pc-2 两行(第 1 行两个原子,第 2 行一个),f-pc-4 旧写法一行,s-pc-2 一行一个原子
+HEAD = {"f-pc-2": {"id": "f-pc-2", "pattern": "p", "lines": [
+            {"body": [{"atom": "持续阴跌"}, "、", {"atom": "回吐比例过大"}, "，坐实派发"],
+             "nodes": [{"node": "bo", "seen": [["2025-01-02", "2025-01-06"]]}]},
+            {"body": ["阶跃上涨", {"atom": "耗时较久"}]}]},
+        "f-pc-4": {"id": "f-pc-4", "pattern": "p", "note": "不该买"},
+        "s-pc-2": {"id": "s-pc-2", "pattern": "p", "lines": [{"body": [{"atom": "持续阴跌"}]}]}}
+CUTS = {"c-pc-1": {"id": "c-pc-1", "pattern": "p", "node": "bo", "symbol": "AAA"},
+        "c-pc-2": {"id": "c-pc-2", "pattern": "p", "node": "step", "symbol": "AAA"},
+        "c-pc-3": {"id": "c-pc-3", "pattern": "p", "node": "step", "symbol": "BBB"}}
+ROW3_STATE = 'declined 2026-11-17 两轮之间用户说：「这两天「不算」放量不够」「后面能盖过前面」；AAA 2025-05-08、AAA 2025-05-09 记不算'
+
+
+def _esc(text: str) -> str:
+    return text.replace("(", r"\(").replace(")", r"\)").replace("|", r"\|")
+
+
+def test_atom_written_and_read_back(mp):
+    """出自原子一过:接在那一行后面,开头词不动、只动那一行,每个原子一句、认得回来(缺省会话读出,不带特征);对着特征的
+    哪一条写明谁认的;别的固定句照旧认得出;同一句不重写;新起一行要给 head。"""
+    out = L.record_atom(mp, ["持续阴跌", "回吐比例过大"], records=HEAD, where="bo.today", date="2026-11-30")
+    assert "接着写了条件 第 3 行" in out
+    state = _session(mp)["conditions"][2]["state"]
+    assert state == ROW3_STATE + "；2026-11-30 出自原子「持续阴跌」；2026-11-30 出自原子「回吐比例过大」"
+    assert _changed(BASE, _read(mp)) == [_lines().index(ROW3) + 1]
+    assert [(a.date, a.atom, a.feature, a.part, a.by) for a in L.atom_sources(state)] == [
+        ("2026-11-30", "持续阴跌", None, None, "session"), ("2026-11-30", "回吐比例过大", None, None, "session")]
+    assert [d.kind for d in L.decisions(state)] == ["said"] and L.cites(state) == []
+    text = _read(mp)
+    assert L.record_atom(mp, ["持续阴跌"], records=HEAD, where="bo.today") == "这一行已经记了这几句,没写"
+    assert _read(mp) == text
+    L.record_atom(mp, ["持续阴跌"], records=HEAD, feature="派发", item="有一种就算 2", features=FEATURES,
+                  where="bo.calm", date="2026-11-30")
+    L.record_atom(mp, ["持续阴跌"], records=HEAD, feature="w-pc-40", item="有一种就算 1 / 口径 1", features=FEATURES,
+                  by="user", where="bo.calm", date="2026-11-30")
+    state = _session(mp)["conditions"][1]["state"]
+    assert state.endswith("；2026-11-30 出自原子「持续阴跌」，会话读出是 w-pc-40「派发」有一种就算 2"
+                          "；2026-11-30 出自原子「持续阴跌」，用户定是 w-pc-40「派发」有一种就算 1 / 口径 1")
+    got = L.atom_sources(state)
+    assert [(a.feature, a.name, a.role, a.number, a.measure, a.part, a.by) for a in got] == [
+        ("w-pc-40", "派发", "有一种就算", 2, None, "有一种就算 2", "session"),
+        ("w-pc-40", "派发", "有一种就算", 1, 1, "有一种就算 1 / 口径 1", "user")]
+    assert [d.kind for d in L.decisions(state)] == ["outbound"] and L.cites(state) == []
+    with pytest.raises(L.LedgerError, match="--head"):
+        L.record_atom(mp, ["耗时较久"], records=HEAD, where="step.long", new=True, from_ids=["f-pc-2"])
+    L.record_atom(mp, ["耗时较久"], records=HEAD, where="step.long", new=True, from_ids=["f-pc-2"], head="unmeasured",
+                  date="2026-11-30")
+    assert _session(mp)["conditions"][-1] == {"where": "step.long", "from": ["f-pc-2"],
+                                              "state": "unmeasured 2026-11-30 出自原子「耗时较久」"}
+
+
+@pytest.mark.parametrize("call, pattern", [
+    (lambda p: L.record_atom(p, ["高位出货"], records=HEAD, where="bo.today"),
+     "这个 pattern 的标注里没有原子「高位出货」;有的是: 回吐比例过大、持续阴跌、耗时较久"),
+    (lambda p: L.record_atom(p, ["持续阴"], records=HEAD, where="bo.today"), "没有原子「持续阴」"),      # 逐字比
+    (lambda p: L.record_atom(p, ["耗时较久"], records=HEAD, where="bo.calm"),
+     "原子「耗时较久」出现在 f-pc-2,这一行的 from 里一条都没有"),
+    (lambda p: L.record_atom(p, ["耗时较久"], records=HEAD, where="step.long", new=True, from_ids=["s-pc-2"],
+                             head="noted"), "--from 里一条都没有"),
+    (lambda p: L.record_atom(p, ["持续阴跌", "耗时较久"], records=HEAD, feature="派发", item="有一种就算 2",
+                             features=FEATURES, where="bo.today"), "--feature 只能配一个 --atom"),
+    (lambda p: L.record_atom(p, ["持续阴跌"], records=HEAD, feature="派发", features=FEATURES, where="bo.today"),
+     "--feature 和 --item 要一起给"),
+    (lambda p: L.record_atom(p, ["持续阴跌"], records=HEAD, feature="派发", item="有一种就算 3", features=FEATURES,
+                             where="bo.today"), "现在的定义里没有「有一种就算 3」"),
+    (lambda p: L.record_atom(p, ["持续阴跌"], records=HEAD, feature="派发", item="有一种就算 2", features=FEATURES,
+                             by="both", where="bo.today"), "谁认的只能是"),
+    (lambda p: L.append_condition(p, "出自原子「持续阴跌」", where="bo.today"), "这一句改用 atom"),
+])
+def test_atom_refused(mp, call, pattern):
+    """出自原子一不过:原子不在这个 pattern 的标注里(逐字比)、不在这一行 from 的记录上、特征与原子配不上或条目不在、
+    自由文字里手拼,都拒写,原文件逐字不变;原话里的同样字样不算。"""
+    with pytest.raises(L.LedgerError, match=_esc(pattern)):
+        call(mp)
+    assert _read(mp) == BASE
+    assert L.atom_sources("noted 2026-11-30 两轮之间用户定：「2026-11-30 出自原子「持续阴跌」」") == []
+
+
+def test_cut_ref_written_and_read_back(mp):
+    """对着切法记录一过:只记编号和 node,认得回来;已对着的不重写,只补没对着的那几份;新起的行要给 head。"""
+    L.record_cut_ref(mp, ["c-pc-1", "c-pc-2"], cut_records=CUTS, where="bo.today", date="2026-11-30")
+    state = _session(mp)["conditions"][2]["state"]
+    assert state == ROW3_STATE + "；2026-11-30 对着切法记录 c-pc-1（bo）、c-pc-2（step）"
+    assert [(r.date, r.ids, r.nodes) for r in L.cut_refs(state)] == [("2026-11-30", ("c-pc-1", "c-pc-2"), ("bo", "step"))]
+    assert [d.kind for d in L.decisions(state)] == ["said"]
+    text = _read(mp)
+    assert L.record_cut_ref(mp, ["c-pc-2"], cut_records=CUTS, where="bo.today") == "这一行已经对着这几份切法记录,没写"
+    assert _read(mp) == text
+    L.record_cut_ref(mp, ["c-pc-2", "c-pc-3"], cut_records=CUTS, where="bo.today", date="2026-11-30")
+    state = _session(mp)["conditions"][2]["state"]
+    assert state.endswith("；2026-11-30 对着切法记录 c-pc-3（step）")
+    assert [c for r in L.cut_refs(state) for c in r.ids] == ["c-pc-1", "c-pc-2", "c-pc-3"]
+    with pytest.raises(L.LedgerError, match="--head"):
+        L.record_cut_ref(mp, ["c-pc-1"], cut_records=CUTS, where="step.cut", new=True)
+
+
+@pytest.mark.parametrize("call, pattern", [
+    (lambda p: L.record_cut_ref(p, ["cut-1"], cut_records=CUTS, where="bo.today"), "切法记录的编号要写成 c-<机器名>-<n>"),
+    (lambda p: L.record_cut_ref(p, ["c-pc-9"], cut_records=CUTS, where="bo.today"),
+     "这个 pattern 的标注里没有切法记录 c-pc-9;有的是: c-pc-1、c-pc-2、c-pc-3"),
+    (lambda p: L.record_cut_ref(p, [], cut_records=CUTS, where="bo.today"), "要给至少一份切法记录"),
+    (lambda p: L.append_condition(p, "对着切法记录 c-pc-1（bo）", where="bo.today"), "这一句改用 cutref"),
+])
+def test_cut_ref_refused(mp, call, pattern):
+    """对着切法记录一不过:编号写法不对、不是这个 pattern 的切法记录、没给编号、自由文字里手拼,都拒写,原文件逐字不变。"""
+    with pytest.raises(L.LedgerError, match=_esc(pattern)):
+        call(mp)
+    assert _read(mp) == BASE
+    assert L.cut_refs("noted 2026-11-30 两轮之间用户定：「2026-11-30 对着切法记录 c-pc-1（bo）」") == []
+
+
+def test_reads_written_and_read_back(mp):
+    """读哪一段一过:写明读哪几个 node 的段、从哪几行推出(带 lines 的按 lines 数,旧写法按 note 的换行数),认得回来;
+    不写出自哪几行也行;新起的行 from 缺省是那几行的记录;同一句不重写;给了 app 模块时 node 在 app 里就放行。"""
+    L.record_reads(mp, ["bo"], lines=["f-pc-2/1", "f-pc-4/1"], records=HEAD, where="bo.today", date="2026-11-30")
+    state = _session(mp)["conditions"][2]["state"]
+    assert state == ROW3_STATE + "；2026-11-30 读哪一段：bo（出自 f-pc-2/1、f-pc-4/1）"
+    assert [(r.date, r.nodes, r.lines) for r in L.reads(state)] == [
+        ("2026-11-30", ("bo",), (("f-pc-2", 1), ("f-pc-4", 1)))]
+    text = _read(mp)
+    assert L.record_reads(mp, ["bo"], lines=["f-pc-2/1", "f-pc-4/1"], records=HEAD, where="bo.today") == \
+        "这一行已经记了这几句,没写"
+    assert _read(mp) == text
+    L.record_reads(mp, ["bo", "step"], where="bo.calm", mod=_fake_mod(("bo", "step")), date="2026-11-30")
+    assert L.reads(_session(mp)["conditions"][1]["state"])[0].nodes == ("bo", "step")
+    L.record_reads(mp, ["step"], lines=["f-pc-2/2"], records=HEAD, where="step.long", new=True, head="unmeasured",
+                   date="2026-11-30")
+    row = _session(mp)["conditions"][-1]
+    assert row == {"where": "step.long", "from": ["f-pc-2"],
+                   "state": "unmeasured 2026-11-30 读哪一段：step（出自 f-pc-2/2）"}
+
+
+@pytest.mark.parametrize("call, pattern", [
+    (lambda p: L.record_reads(p, ["bo.calm"], where="bo.today"), "读的段要写成 node 名"),
+    (lambda p: L.record_reads(p, [], where="bo.today"), "要给至少一个 node"),
+    (lambda p: L.record_reads(p, ["plat"], where="bo.today", mod=_fake_mod(("bo", "step"))),
+     "读的段 'plat' 不是这个 app 现在的 node;有的是: bo, step"),
+    (lambda p: L.record_reads(p, ["bo"], lines=["f-pc-2/3"], records=HEAD, where="bo.today"), "f-pc-2 没有第 3 行(它有 2 行)"),
+    (lambda p: L.record_reads(p, ["bo"], lines=["f-pc-9/1"], records=HEAD, where="bo.today"), "标注里没有 f-pc-9"),
+    (lambda p: L.record_reads(p, ["bo"], lines=["f-pc-2"], records=HEAD, where="bo.today"), "行要写成 <记录编号>/<行号>"),
+    (lambda p: L.record_reads(p, ["bo"], lines=["f-pc-2/1"], where="bo.today"), "要连同标注里的记录一起给"),
+    (lambda p: L.record_reads(p, ["bo"], lines=["f-pc-2/1"], records=HEAD, where="bo.calm"), "这一行的 from 不含 f-pc-2"),
+    (lambda p: L.record_reads(p, ["bo"], lines=["f-pc-2/1"], records=HEAD, where="bo.x", new=True, from_ids=["f-pc-4"],
+                              head="noted"), "--from 要含 f-pc-2"),
+    (lambda p: L.append_condition(p, "读哪一段：bo", where="bo.today"), "这一句改用 reads"),
+])
+def test_reads_refused(mp, call, pattern):
+    """读哪一段一不过:node 写法不对或不在 app 里、行号越界、记录不在、行的写法不对、出自的记录不在这一行的 from 里、
+    自由文字里手拼,都拒写,原文件逐字不变。"""
+    with pytest.raises(L.LedgerError, match=_esc(pattern)):
+        call(mp)
+    assert _read(mp) == BASE
+    assert L.reads("noted 2026-11-30 两轮之间用户定：「2026-11-30 读哪一段：bo」") == []
+
+
+def test_rename_written_and_read_back(mp):
+    """node 改名一过:新起 noted 行(where 是新名、from 为空)或接着写;顺着改过几次的走到最后的名字;改回去的照记、按后记
+    的算;同一句不重写;给了 app 模块时新名在、旧名不在就放行。"""
+    L.record_rename(mp, "old_plat", "plat", new_row=True, mod=_fake_mod(("bo", "plat")), date="2026-11-28")
+    row = _session(mp)["conditions"][-1]
+    assert row == {"where": "plat", "from": [], "state": "noted 2026-11-28 node 改名：old_plat → plat"}
+    assert [(r.date, r.old, r.new) for r in L.renames_in(row["state"])] == [("2026-11-28", "old_plat", "plat")]
+    L.record_rename(mp, "plat", "base", where="plat", date="2026-11-29")
+    assert L.renames(_session(mp)) == {"old_plat": "base", "plat": "base"}
+    assert L.current_node("old_plat", L.renames(_session(mp))) == "base"
+    assert L.current_node("bo", L.renames(_session(mp))) == "bo"
+    text = _read(mp)
+    assert L.record_rename(mp, "plat", "base", where="plat") == "这一行已经记了这几句,没写"
+    assert _read(mp) == text
+    L.record_rename(mp, "base", "plat", where="plat", date="2026-11-30")      # 又改回 plat
+    assert L.renames(_session(mp)) == {"old_plat": "plat", "base": "plat"}
+
+
+@pytest.mark.parametrize("call, pattern", [
+    (lambda p: L.record_rename(p, "plat", "plat", new_row=True), "旧名和新名一样"),
+    (lambda p: L.record_rename(p, "old.plat", "plat", new_row=True), "旧名要写成 node 名"),
+    (lambda p: L.record_rename(p, "old_plat", "plat", new_row=True, mod=_fake_mod(("bo", "old_plat", "plat"))),
+     "old_plat 还是这个 app 现在的 node:旧名还在就不是改名"),
+    (lambda p: L.record_rename(p, "old_plat", "plat", new_row=True, mod=_fake_mod(("bo",))),
+     "新名 'plat' 不是这个 app 现在的 node"),
+    (lambda p: L.record_rename(p, "old_plat", "plat"), "没有对得上的行"),
+    (lambda p: L.append_condition(p, "node 改名：old_plat → plat", where="bo.today"), "这一句改用 rename"),
+])
+def test_rename_refused(mp, call, pattern):
+    """node 改名一不过:旧名新名一样、写法不对、旧名还在 app 里(是拆分或另起)、新名不在 app 里、没有那一行又没要新起、
+    自由文字里手拼,都拒写,原文件逐字不变。"""
+    with pytest.raises(L.LedgerError, match=_esc(pattern)):
+        call(mp)
+    assert _read(mp) == BASE
+    assert L.renames_in("noted 2026-11-30 两轮之间用户定：「2026-11-30 node 改名：old_plat → plat」") == []
+
+
+@pytest.mark.parametrize("choice, end, text", [
+    ("intended", None, "有意改，照用户拨的"),
+    ("casual", "end", "随手写，照原来的认法（终点）"),
+    ("keep", "end", "现在的切法对（终点）"),
+    ("to:step", "start", "这几根归 step（起点）"),
+    ("separate", None, "这几根是单独的一段"),
+    ("prevail:c-pc-1", None, "以 c-pc-1 那处为准"),
+    ("prevail:f-pc-2/2", None, "以 f-pc-2/2 那处为准"),
+    ("absent", None, "否认的那段根本不该有"),
+    ("merge", None, "否认的那段不该单独算一次、该并进前一次"),
+    ("text", None, "原话里的日期就是这一块的起止"),
+])
+def test_cut_answers_written_and_read_back(mp, choice, end, text):
+    """切法题的新作答一过:新起的 <node>.cut 行写得进,作答与说的是哪一头认得回来(decisions 的 value / end)。"""
+    L.record_cut(mp, choice, "AAA 2025-01-07", end=end, where="step.cut", new=True, from_ids=["f-pc-2"],
+                 date="2026-11-30")
+    row = _session(mp)["conditions"][-1]
+    assert row == {"where": "step.cut", "from": ["f-pc-2"],
+                   "state": f"from_choice 2026-11-30 切法题：用户定为{text}；涉及 AAA 2025-01-07"}
+    assert [(d.kind, d.value, d.end, d.charts) for d in L.decisions(row["state"])] == \
+        [("cut", choice, end, "AAA 2025-01-07")]
+
+
+def test_cut_with_cut_records_writes_both_sentences_in_one_write(mp):
+    """切法题带上问的是哪几份切法记录:同一次写入里接一句「对着切法记录」,两样都认得出;接着写老账本里别的行照旧放行。"""
+    L.record_cut(mp, "intended", "AAA 2025-01-07", cuts=["c-pc-2"], cut_records=CUTS, where="bo.calm",
+                 date="2026-11-30")
+    state = _session(mp)["conditions"][1]["state"]
+    assert state.endswith("；2026-11-30 切法题：用户定为有意改，照用户拨的；涉及 AAA 2025-01-07"
+                          "；2026-11-30 对着切法记录 c-pc-2（step）")
+    assert [(d.kind, d.value) for d in L.decisions(state)] == [("outbound", "setback"), ("cut", "intended")]
+    assert L.cut_refs(state)[0].ids == ("c-pc-2",)
+    assert _changed(BASE, _read(mp)) == [_lines().index(ROW2) + 1]
+
+
+@pytest.mark.parametrize("call, pattern", [
+    (lambda p: L.record_cut(p, "keep", "AAA 2025-01-07", where="step.long", new=True), "切法题新起的行 where 写成 <node>.cut"),
+    (lambda p: L.record_cut(p, "keep", "AAA 2025-01-07", where="step", new=True), "切法题新起的行 where 写成 <node>.cut"),
+    (lambda p: L.record_cut(p, "maybe", "AAA 2025-01-07", where="step.cut", new=True), "切法题的作答只能是"),
+    (lambda p: L.record_cut(p, "to:step.x", "AAA 2025-01-07", where="step.cut", new=True), "这几根归的 node要写成 node 名"),
+    (lambda p: L.record_cut(p, "to:plat", "AAA 2025-01-07", where="step.cut", new=True, mod=_fake_mod(("bo", "step"))),
+     "这几根归的 node 'plat' 不是这个 app 现在的 node"),
+    (lambda p: L.record_cut(p, "prevail:AAA", "AAA 2025-01-07", where="step.cut", new=True), "以哪处为准要写成 prevail:<编号>"),
+    (lambda p: L.record_cut(p, "keep", "AAA 2025-01-07", end="middle", where="step.cut", new=True), "只能是 start / end"),
+    (lambda p: L.record_cut(p, "keep", "AAA 2025-01-07", cuts=["c-pc-9"], cut_records=CUTS, where="step.cut", new=True),
+     "没有切法记录 c-pc-9"),
+])
+def test_cut_answers_refused(mp, call, pattern):
+    """切法题一不过:新起的行不是 <node>.cut、作答不在取值之内、归的 node 写法不对或不在 app 里、以哪处为准写法不对、说的
+    那一头不对、问的切法记录不在,都拒写,原文件逐字不变。"""
+    with pytest.raises(L.LedgerError, match=_esc(pattern)):
+        call(mp)
+    assert _read(mp) == BASE
+
+
+def _head_cfg(tmp_path):
+    """临时标注目录:AAA 一条带行首的反馈 f-pc-2(两行,原子「持续阴跌」「耗时较久」)和一份切法记录 c-pc-1(step)。"""
+    from path2_web.annotation import store
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    lines = [_line({"atom": "持续阴跌"}, "，坐实派发", nodes=[("step", [(D[18], D[20])])]),
+             _line("阶跃上涨", {"atom": "耗时较久"})]
+    store.append_batch(cfg, [_lines_fb("f-pc-2", "AAA", D[20], lines=lines, target="point", reference=_ref(D[20])),
+                             _cut("c-pc-1", "AAA", [(D[18], D[20])], node="step", end=D[21])])
+    return cfg
+
+
+def test_ledger_cli_head_subcommands_read_annotations(mp, tmp_path, capsys):
+    """命令行的 atom、cutref、reads、cut --cuts 经 read_annotations 读这个 pattern 现在的标注;对不上的以 1 退出、
+    文件不动;rename 不读标注。"""
+    cfg = _head_cfg(tmp_path)
+    cli = _script("ledger")
+    run = lambda *args: cli.main(["p", "--mapping", str(mp), "--date", "2026-11-30", *args], cfg=cfg)
+    assert run("atom", "--where", "bo.today", "--atom", "高位出货") == 1
+    assert capsys.readouterr().out.startswith("没写：这个 pattern 的标注里没有原子「高位出货」;有的是: 持续阴跌、耗时较久")
+    assert run("cutref", "--where", "bo.today", "--cuts", "c-pc-9") == 1
+    assert capsys.readouterr().out.startswith("没写：这个 pattern 的标注里没有切法记录 c-pc-9")
+    assert run("reads", "--where", "bo.today", "--node", "step", "--line", "f-pc-2/3") == 1
+    assert capsys.readouterr().out.startswith("没写：f-pc-2 没有第 3 行")
+    assert _read(mp) == BASE
+    assert run("atom", "--where", "bo.today", "--atom", "持续阴跌") == 0
+    assert run("cutref", "--where", "bo.today", "--cuts", "c-pc-1") == 0
+    assert run("reads", "--where", "bo.today", "--node", "step", "--line", "f-pc-2/2") == 0
+    assert run("cut", "--where", "step.cut", "--new", "--from", "f-pc-2", "--choice", "to:plat", "--end", "end",
+               "--charts", f"AAA {D[20]}", "--cuts", "c-pc-1") == 0
+    assert run("rename", "old_plat", "plat", "--new") == 0
+    rows = _session(mp)["conditions"]
+    state = rows[2]["state"]
+    assert [a.atom for a in L.atom_sources(state)] == ["持续阴跌"]
+    assert [(r.ids, r.nodes) for r in L.cut_refs(state)] == [(("c-pc-1",), ("step",))]
+    assert L.reads(state)[0].lines == (("f-pc-2", 2),)
+    assert [(d.value, d.end) for d in L.decisions(rows[-2]["state"])] == [("to:plat", "end")]
+    assert L.cut_refs(rows[-2]["state"])[0].ids == ("c-pc-1",)
+    assert rows[-1] == {"where": "plat", "from": [], "state": "noted 2026-11-30 node 改名：old_plat → plat"}
