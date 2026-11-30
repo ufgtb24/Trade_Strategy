@@ -18,4 +18,10 @@
 - `select_tests.py --run`（3ee6219 上，相关的 pytest + vitest 共 815 条）：全过（ok=35 组）。
 - 审查改动前全量 vitest 跑过一次全过；审查改动的两例回归单测（两组候选时 `×n` 换组仍来自候选；以前那一版取的块在当前版只剩候选时拨的那一下换成相交的候选组）去掉修复时会挂、加上修复后过。
 
-合回前还要：合进调度分支后跑 `run_suite.py run` 全量，补在下面。
+## Q02 定 A 之后（合进调度分支 89fd7e1 之后的改动，测在 aad6618 / ab45853）
+
+- 全量 `run_suite.py run`：收 2359 条、全跑，`ok=206` 个文件，`known=3` 个文件（6 条已登记的已知失败：`test_throwback_v4.py` 4 条、`test_self_contained.py` 1 条、`test_serialize_tbseg.py` 1 条），没有新失败。
+- 前端：全量 vitest 145 个文件 2019 条全过；`vue-tsc -b` 0 错误。
+- 后端：`test_annotation_heads.py`、`test_annotation_revision.py`、`test_head_block_examples.py`、`test_annotation_changes.py` 116 条全过；新加的两条（`hit_user_spans` 不算补认、摘要两份都列）去掉改动时都会挂。
+- e2e：`feedback-deny-add` / `feedback-lines` / `feedback-cuts` 三个文件 14 例，改完四样后跑一次、复审改完后再跑一次，都全过。
+- 端口改回 8001 / 5171、去掉 skip-worktree 之后 `git status` 干净；8091 / 5191 上没留下进程。
