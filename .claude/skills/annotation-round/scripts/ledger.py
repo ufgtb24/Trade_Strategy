@@ -59,6 +59,9 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
                                                        记录要在这一行的 from 里;--new 时 from 缺省就是它们)
     rename <旧名> <新名> [--where W | --row N] [--new]  记 node 改名(缺省接在 where 为新名的那一行;没有就 --new 新起
                                                        noted 行)
+    standardize --batch B --table T [--answers A]     记旧反馈标准化那一批:新起 noted 行(where none,from 是这一批换了的
+                                                       这个 pattern 的记录,读标注只经 store),句中写批次、表文件、用户
+                                                       每道题的回答
     atom、cutref、reads、rename 读标注只经 read_annotations;不是 --mapping 试跑时,node 名要是这个 app 现在的 node
     (rename 的旧名不能还在)。
 
@@ -228,6 +231,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--where", help="接着写哪一行(缺省是新名那一行)")
     p.add_argument("--row", type=int, help=ROW_HELP)
     p.add_argument("--new", action="store_true", help="新起一行(where 缺省新名,开头词 noted)")
+
+    p = sub.add_parser("standardize", help="记旧反馈标准化那一批(新起 noted 行,from 是这一批换了的这个 pattern 的记录)")
+    p.add_argument("--batch", required=True, help="写进标注的那一批:批次文件名去掉 .json(写入时打印的那个)")
+    p.add_argument("--table", required=True, help="用户认过的那张表的文件(轮次目录里的路径)")
+    p.add_argument("--answers", help="用户每道题的回答(他的原话,「」成对)")
     return ap
 
 
@@ -277,6 +285,18 @@ def _cut_records(cfg, pattern: str, round_file: str | None) -> dict:
     """标注里这个 pattern 的切法记录 {编号: 记录}(时点同 _state)。"""
     return {x["id"]: {**x, "symbol": c["symbol"]} for c in _state(cfg, pattern, round_file)["charts"]
             for x in c.get("annotated_cuts", ()) if x["pattern"] == pattern}
+
+
+def _batch_records(cfg, pattern: str, batch: str) -> list:
+    """这一批换了的这个 pattern 的反馈与样本编号(读标注只经 store:batch_changes);批次不在 → ValueError。"""
+    from path2_web.annotation.store import batch_changes
+    from path2_web.config import load_config
+    try:
+        ops = batch_changes(cfg if cfg is not None else load_config(), batch)["ops"]
+    except KeyError as e:
+        raise ValueError(e.args[0]) from None
+    return [op["id"] for op in ops if op["kind"] in ("feedback", "sample")
+            and (op["after"] or op["before"] or {}).get("pattern") == pattern]
 
 
 def run(a, cfg: dict | None = None) -> str:
@@ -343,11 +363,14 @@ def run(a, cfg: dict | None = None) -> str:
                               from_ids=a.from_ids, head=a.head, **d, **kw)
     if a.cmd == "rename":
         return L.record_rename(path, a.old, a.new_name, where=a.where, row=a.row, new_row=a.new, **d, **kw)
+    if a.cmd == "standardize":
+        return L.record_standardize(path, a.batch, a.table, _batch_records(cfg, a.pattern, a.batch), answers=a.answers,
+                                    **d, **kw)
     raise ValueError(f"认不出的子命令 {a.cmd}")
 
 
 def main(argv=None, cfg: dict | None = None) -> int:
-    """命令行入口;cfg 只给 cite、reading 读标注用,缺省读网页那份配置(测试传临时标注目录的配置)。"""
+    """命令行入口;cfg 只给要读标注的子命令(cite、reading、standardize 等)用,缺省读网页那份配置(测试传临时标注目录的配置)。"""
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
         sys.path.insert(0, str(root))

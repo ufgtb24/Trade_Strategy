@@ -42,6 +42,7 @@ from path2_web.annotation import membership as annotation_membership
 from path2_web.annotation import match as annotation_match
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation import store as annotation_store
+from path2_web.annotation import standardized
 from path2_web.annotation.changes import pattern_changes
 from path2_web.config import view_dataset_dir
 
@@ -963,7 +964,8 @@ def build_router(*, registry, config_path, get_config, set_config,
         """这个 pattern 的标注自会话上次定格以来改了什么(path2_web/annotation/changes.py 的 pattern_changes)。
 
         定格取写了这个 pattern 的那个 mapping 的会话段 snapshot.seen(mapping 有别的问题不影响:定格与 app 无关);
-        按它截批次重放出当时的状态,和现在的比。
+        按它截批次重放出当时的状态,和现在的比;定格之后写进了旧反馈标准化那一批(账本记的「旧反馈换成新写法」)时,
+        当时的状态先换成那一批写之后的样子,那一批归成一项(kind standardize)排在最前,不逐条报。
         返回 {since, changes: [{kind, id, change}], reason}:since 是定格的 seen({机器名: 批次序号});changes 含全部
         特征的定义改动(kind 为 feature 的几条另带 part、old、new);
         没有定格(没有 / 几个 mapping 写了这个 pattern、没有会话段、会话段写坏了、没有 snapshot)→
@@ -980,11 +982,13 @@ def build_router(*, registry, config_path, get_config, set_config,
             return {"since": None, "changes": [], "reason": reason}
         seen = ms[0]["session"]["snapshot"]["seen"]
         try:
-            old = annotation_store.read_annotations(cfg, as_of=seen)["state"]
+            # 定格之后写进的旧反馈标准化那一批:先换进定格时的标注,归成一项排在最前(annotation/standardized.py)
+            old, std = standardized.prior_state(cfg, ms[0]["session"], seen, None)
             new = annotation_store.read_annotations(cfg)["state"]
         except (OSError, ValueError) as e:
             raise _annotation_failure(e) from None
-        return {"since": seen, "changes": pattern_changes(old, new, pattern), "reason": None}
+        return {"since": seen, "changes": standardized.change_items(std, pattern) + pattern_changes(old, new, pattern),
+                "reason": None}
 
     # ── 找图:股票池 /pool、大涨段清单 /rally、随机给一段图 /random(path2_web/finder.py)──
     # 只读,看过什么一律不记。整池算一遍(首次约半分钟)的结果缓存在 <outputs_root>/finder/,

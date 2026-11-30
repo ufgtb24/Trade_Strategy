@@ -1928,3 +1928,73 @@ def test_check_cli_app_crash_and_reread_always(fin, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         cli.main(["nope"])
     assert capsys.readouterr().out.rstrip().endswith(cli.REREAD)
+
+
+# ───────────────────────── 升级与旧反馈标准化那一批(D40) ─────────────────────────
+
+def _std_rounds(env, fbs, atoms: dict):
+    """第 1、2 轮出过报告(旧写法的反馈,都在买);第 2 轮之后写一批旧反馈标准化(atoms:{反馈编号: 换成的那一行的原子};
+    原话不变、旧 issue 转成行上的共享标识),再定格第 3 轮。返回 (第 3 轮, 账本里记这一批的那一行)。"""
+    _save(env, _pat(), *fbs)
+    env.write_mapping()
+    env.app.buys = BUYING
+    _round(env, "2026-11-16-1.json", report=NEW)
+    _round(env, "2026-11-16-2.json", report=NEW)
+    st = revision.read_annotations(env.cfg)
+    cur = {f["id"]: {**f, "symbol": c["symbol"]} for c in st["state"]["charts"] for f in c.get("feedback", [])}
+    ops = []
+    for fid, atom in atoms.items():
+        v = {k: x for k, x in cur[fid].items() if k != "issue"}
+        v["lines"] = [_line({"atom": atom}, issue=cur[fid]["issue"])]
+        ops.append({"kind": "feedback", "id": fid, "base": st["revs"]["feedback"][fid], "value": v})
+    batch = store.append_batch(env.cfg, ops)[:-len(".json")]
+    row = {"where": "none", "from": sorted(atoms), "state": f"noted {TODAY} " + L.standardize_sentence(batch, "t.json")}
+    return _round(env, "2026-11-17-1.json"), row
+
+
+def test_escalation_answer_on_old_issue_carries_over_to_the_new_group(env):
+    """旧 issue i-pc-1 上答过「接受」,之后两处换成了新写法(原子组 atom:放量太久):两份报告里没改好的处按这一轮的新分组
+    认组;那句豁免照账本记的这一批接到新组,标准化不算「改过」,不升级。账本里没记这一批时接不上,照常升级(对照)。"""
+    fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1")]
+    r3, std = _std_rounds(env, fbs, {"f-pc-1": "放量太久", "f-pc-2": "放量太久"})
+    answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题（i-pc-1）：用户定为接受"}
+    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
+    assert c.issues == [] and "`atom:放量太久`" in c.exempt[0] and "不升级" in c.exempt[0], c.exempt
+    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer]})
+    assert [e.issue for e in c.issues] == ["atom:放量太久"] and c.exempt == []
+    assert sorted(p.fid for p in c.issues[0].places) == ["f-pc-1", "f-pc-2"]
+
+
+def test_escalation_other_old_issue_merged_into_the_group_counts_as_new(env):
+    """另一个旧 issue(i-pc-3,用户没答过)的一处换成新写法后并进同一个原子组:豁免只管原来那个旧 issue 的那几处,
+    f-pc-3 算新标的,照常升级;并进来的那处也不靠「改过」认出。"""
+    fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-3", "AAA", D[20], note="放量太久", issue="i-pc-3")]
+    r3, std = _std_rounds(env, fbs, {f: "放量太久" for f in ("f-pc-1", "f-pc-2", "f-pc-3")})
+    answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题（i-pc-1）：用户定为接受"}
+    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
+    assert [e.issue for e in c.issues] == ["atom:放量太久"]
+    assert "新标的 f-pc-3" in c.exempt[0] and "改过的" not in c.exempt[0] and "照常升级" in c.exempt[0], c.exempt
+
+
+def test_escalation_old_sentence_without_group_name_carries_over_only_its_issue(env):
+    """不写组名的旧式升级句(对那一行 from 里每条反馈所在的每一组都算数):from 里的 f-pc-1 在标准化之前属于 i-pc-1,
+    豁免只管 i-pc-1 的那几处;i-pc-3 的 f-pc-3 并进同一个原子组,算新标的,照常升级。只有 i-pc-1 的两处时不升级。"""
+    fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-3", "AAA", D[20], note="放量太久", issue="i-pc-3")]
+    r3, std = _std_rounds(env, fbs, {f: "放量太久" for f in ("f-pc-1", "f-pc-2", "f-pc-3")})
+    answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题：用户定为接受"}
+    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
+    assert [e.issue for e in c.issues] == ["atom:放量太久"] and "新标的 f-pc-3" in c.exempt[0], c.exempt
+
+
+def test_escalation_old_sentence_without_group_name_exempts_its_own_places(env):
+    fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
+           _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1")]
+    r3, std = _std_rounds(env, fbs, {"f-pc-1": "放量太久", "f-pc-2": "放量太久"})
+    answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题：用户定为接受"}
+    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
+    assert c.issues == [] and "不升级" in c.exempt[0], c.exempt

@@ -52,6 +52,11 @@
     定格时的标注比):旧写法比理由、点出的 node、issue;一行一行写的比这一组原子所在那几行的原话与行首(挂的 node
     及它见到的段、ref、从哪来,现象时段)。
   - 「换个译法」「去图上标」:从答题那一轮起重新数,两份报告都是那一轮及以后的才再升级。
+  - 旧反馈标准化那一批(账本记的「旧反馈换成新写法」,口径见 standardized.py):判「改过」时,答题那一轮定格的标注
+    先换成两轮之间那一批写之后的样子,只加结构的改动不算改过;句子里写的组名是那一批之前的旧 issue 名(旧反馈的
+    issue 值或反馈编号)时,照 standardized.issue_map 接到它对到的各个新组,豁免只管原来那个旧 issue 的那几处,别的
+    旧 issue 并进同一个新组的处算新标的;不写组名的旧式句子同样,from 里的反馈在那一批之前属于哪几个旧 issue,豁免只管
+    那几个旧 issue 的处;找答题那一轮时按句子里写的旧组名找清单标记。
   - 答题那一轮:那句的日期当天或以前定格的各轮里,最晚一轮 `.plan.md` 有 `@answer … escalate:<组名> …` 的那一轮;
     都找不到(清单没标记的旧轮)时,取这一轮之前、定格日期不晚于那句日期的轮里日期最晚的那天的第一轮——同一天
     有几轮时取最早的,宁可多升级。
@@ -150,7 +155,7 @@ from typing import Callable, Mapping, Optional
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import heads, match, plan_marks, revision
+from path2_web.annotation import heads, match, plan_marks, revision, standardized
 from path2_web.annotation.feature_checks import unlinked_mentions
 from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, atom_sources, before_path, current_node,
                                          decisions, find_redefined_consent, head_of, reads, renames, snapshot_problem)
@@ -516,20 +521,32 @@ def _after_state(pattern: str, report_file: Path, nxt: Path, cfg, rounds: dict, 
     return out
 
 
-def _answers(session: Mapping, groups_of: Mapping) -> dict:
-    """当前账本里的升级题固定句:{组名: (Decision, 排序键)},同一组取最晚的那句。句子里写了组名的只管那一组;旧写法
-    没写的,对那一行 from 里每条反馈所在的每一组都算数(groups_of:{反馈编号: [组名]})。"""
+def _answers(session: Mapping, groups_of: Mapping, old_issues: Optional[Mapping] = None) -> dict:
+    """当前账本里的升级题固定句:{组名: (Decision, 排序键, 旧组名的元组)},同一组取最晚的那句。句子里写了组名的只管
+    那一组;旧写法没写的,对那一行 from 里每条反馈所在的每一组都算数(groups_of:{反馈编号: [组名]})。
+    old_issues 是旧反馈标准化那一批的旧 issue 到新组的对应(standardized.issue_map):句子里写的是那样一个旧组名的,接到
+    它对到的各个新组上;不写组名的,from 里的反馈在那一批之前属于哪几个旧 issue。第三项记下这些旧组名(豁免只管
+    原来那几个旧 issue 的处,见 escalations);和那一批无关的为空。"""
     out = {}
+    old_issues = old_issues or {}
     for ri, row in enumerate(session.get("conditions") or []):
         for pi, d in enumerate(decisions(row.get("state"))):
             if d.kind != "escalation":
                 continue
-            names = set(d.ids) if d.ids else {g for f in row.get("from") or [] if f.startswith("f-")
-                                              for g in groups_of.get(f, [f])}
+            names: dict = {}
+            if d.ids:
+                for x in d.ids:
+                    for g in (old_issues[x].groups if x in old_issues else (x,)):
+                        names.setdefault(g, set()).update({x} if x in old_issues else ())
+            else:
+                for f in row.get("from") or []:
+                    if f.startswith("f-"):
+                        for g in groups_of.get(f, [f]):
+                            names.setdefault(g, set()).update(standardized.old_issues_of(old_issues, f))
             key = (d.date, ri, pi)
-            for name in names:
+            for name, via in names.items():
                 if name not in out or out[name][1] < key:
-                    out[name] = (d, key)
+                    out[name] = (d, key, tuple(sorted(via)))
     return out
 
 
@@ -629,17 +646,24 @@ def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping
     both = sorted(set(by_group[0]) & set(by_group[1]))
     if not both:
         return out
-    answers = _answers(session, groups_of)
+    now_seen = rounds[files[i]]["snapshot"]["seen"]
+    old_issues = standardized.issue_map(standardized.batches_between(cfg, session, None, now_seen), pattern)
+    answers = _answers(session, groups_of, old_issues)
     for group in both:
         ans = answers.get(group)
         if ans is not None:
-            d = ans[0]
-            k = _answer_round(files, i, group, d.date, rounds)
+            d, _, via = ans
+            k = _answer_round(files, i, via[0] if d.ids and via else group, d.date, rounds)
             said = {"accept": "接受", "hindsight": "这一类当天看不出", "retranslate": "换个译法",
                     "mark": "去图上标"}[d.value]
             if d.value in ("accept", "hindsight"):
-                _, base = _picked(_state_at(cfg, rounds[files[k]]["snapshot"]["seen"]), pattern)
+                # 答题那一轮的标注先换成两轮之间旧反馈标准化那一批写之后的样子:只加结构的改动不算「改过」
+                k_seen = rounds[files[k]]["snapshot"]["seen"]
+                _, base = _picked(standardized.prior_state(cfg, session, k_seen, now_seen)[0], pattern)
                 was, cur = _groups(base).get(group, {}), now_groups.get(group, {})
+                if via:      # 答的是那一批之前的旧 issue:只管那几个旧 issue 的处,别处并进来的算新标的
+                    mine = {fid for x in via for fid in old_issues[x].places}
+                    was = {fid: ks for fid, ks in was.items() if fid in mine}
                 fresh = sorted(set(cur) - set(was))
                 edited = sorted(fid for fid in set(cur) & set(was)
                                 if _group_part(base[fid], was[fid]) != _group_part(now[fid], cur[fid]))

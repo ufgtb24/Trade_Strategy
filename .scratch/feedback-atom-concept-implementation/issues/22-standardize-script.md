@@ -1,8 +1,9 @@
 # 旧反馈标准化的一次性脚本
 
 Status: ready-for-agent
-Progress: not-started
+Progress: done
 Blocked by: 11, 21
+Claimed: 2026-11-30 parallel-tickets ticket-22 @ worktree impl/22-standardize-script
 
 ## Purpose
 
@@ -45,6 +46,37 @@ Blocked by: 11, 21
 ## Validation responsibility
 
 - `MG-1`：参与（写前写后的核对实现了它的前四样）；家在 23。
+
+## 完成记录
+
+- 合回：合并提交 `b686bb7d`（`--no-ff` 合入 `annotation-path2`，票分支尖 `eb45c4a2`；全量测过的代码是 `bc19b3cb`，之后只多了 `.scratch/` 下的测试记录）。证据在 `evidence/22/`：`test-runs.md`（相关测试、真路核对、全量）、`review-standards.md`、`review-spec.md`（两份审查原文与处理）。
+- 做成的样子：
+  - **一次性脚本** `.claude/skills/annotation-round/scripts/standardize_feedback.py`：`uv run python … <表.json> [--write]`。表的 JSON 格式（D39 的那一份）写在脚本开头：每条记录带编号、表做好时的版本 `base`、换成的各行（`body` 字串与原子交替、`nodes` 行首挂的 node 名、单列给你看过的行带 `why`）、你说不挂的原 node `keep_off`、你答「统一成某个说法」改的字 `rewrite`；表外的键一律拒（拨头、切法记录、现象时段都不写）。默认只预览（逐条改前改后、块里取到的段、核对结果）；带 `--write` 才经 `append_batch` 写成一批，写完 `read_annotations` 重放再核，最后打印账本该记的那句命令。
+  - **块里四样**照搬页面的取法（`lineHeads.ts` 的 placeShapes / blockGroups / headBlock，含三级退路）：例子文件 `head_block_examples.json` 的 40 例经后端 `app_buys(nodes=True)`、`candidate_buys` 换出四样后逐例过，另照抄了页面单测的三例。输入照面板的两个宿主：反馈的这一处是它的 target 与起止、存下的基准 event 起止只在基准 node 是现在声明的那个时用、退路取它的 `app_ver` 与 reference；正样本是样本日那一天、两样都没有；块的 `ver` 取当前版，记录自己的 `app_ver` 不动。找 app、跑 app、取版本这条真路在 GOVX、JZ 上和 e2e 的 `headShapesOf.py` 逐键比过，相同。没改取法和例子文件。
+  - **写前逐条核**（任何一条不过整批不写）：表的形状；只动表里的、这个 pattern 的用户自己挑的反馈或写了 note 的正样本（盲看标记拒）；还是旧形状；版本对得上、现版本上没有冲突或没同步的；各行连起来和原来的 note 逐字相同（改字处要在那一行原话里恰好出现一次）；原子是所在行原话里的一段；原来点的 node 都挂了或在 `keep_off`；行首 node 是当前版 app 里有的；和缺省挂法不同或改了字的行带 `why`（MG-1 第四样：单列过）；共享同一个旧 issue 的各处都在、拆出的行逐字相同，行上共享标识照 D38、顶层 issue 去掉；带 answer off_pattern 的行首全空又没 dag 时拒（不替你去掉 answer）。**写后**：这一批恰好是表里那些记录、写之前的值就是表做好时的、重放值等于要写的、没有新冲突、表外的对象逐键不变，再把各条核一遍。
+  - **会话侧（D40，长期留着）**：`path2_web/annotation/standardized.py` 是唯一的归一化点——两次定格之间写进的标准化那一批（账本那一句 + `store.batch_changes` 读出的写之前、之后的值），先把上一次定格的标注里那几条换成写之后的值（上一次的值等于写之前的才换，否则整条照常报）。接上它的：摘要「上一轮以来的变化」（这一批归成一项排最前，之后你又改的照常报）与 `GET /annotations/changes`、摘要 issue 一节的「内容改过」、改版报告的「改写过的反馈」、升级的豁免。升级：两份报告的处按这一轮的新分组认组（原来就是）；旧 issue 上答过的升级题照旧 issue 到新组的对应接过去，标准化不算「改过」。账本：`ledger.py <P> standardize --batch <批次> --table <表> --answers "<回答>"` 新起一行 `noted`（where `none`，from 是这一批换了的记录），句子「旧反馈换成新写法：批次 …；表 …；用户答题：「…」」；摘要 issue 一节不把这一行列成哪一处的条件。
+- agent 默认改了的（都是 `detail`）：
+  - D39：原值「表做好后被改过的由存储现成的冲突检查拦下」；新值：脚本自己拿表里的版本和现在的比，冲突里后改的那次就是现在这个版本、或还没同步到的也拒（更早的冲突之后又改过的不拦）。理由：存储保存时不拦过期的版本，只在重放时记冲突，照原值会把过期的表照样写进去；冲突记过就一直在，见到就拒会把一条记录永远挡住。
+  - D40：原值「账本里记下旧 issue 到新组的对应」；新值：账本记批次，对应由这一批写之前、之后的值现算（`standardized.issue_map`）。理由：组名里有你的原话，写进一行 state 要另定转义；现算的和批次永远一致。账本行的格式见上。
+  - D40 升级的口径（实现时定）：豁免只管原来那个旧 issue 的那几处，别的旧 issue 并进同一个新组的处算新标的（不写组名的旧式升级句同样按 from 里的反馈原来属于哪几个旧 issue 算）。两个旧 issue 都答过「接受」、又并进同一组时，只按最晚那一句算，另一个旧 issue 的处会被算成新标的、可能重问；真账本里现在的升级题回答只有「换个译法」「去图上标」，碰不到。
+- 没做、留给别处：
+  - 旧 spec 6.13「检查」那一句没补：调度会话说明 6.13 一带归 14，本票不碰。建议的句子（交 14 或调度会话补）：「旧反馈标准化那一批：变化求差与 `GET /annotations/changes` 归成一项、摘要 issue 一节与改版报告「改写过的反馈」不当成改过、升级的豁免照旧 issue 接到新组（`test_annotation_revision.py`、`test_annotation_api.py`、`test_annotation_round_checks.py`）；账本 `standardize` 一句（`test_annotation_ledger.py`）；`store.batch_changes`（`test_annotation_store.py`）。」
+  - skill 的 `description` 没加词：这一步只用一次、23 用完就删；23 是你在环里照票做，不靠触发词。
+  - 21 留下的 `Escalation.issue` / `--issue` 改名没做：牵动命令行与账本格式，紧挨着 23 不值得动。
+  - 不出表、不出题、没在真标注上跑脚本（预览也没跑），都留给 23。
+- **给 23 的删除清单**（同一次交付里删，只删这些）：
+  1. `.claude/skills/annotation-round/scripts/standardize_feedback.py`；
+  2. `tests/path2_web/test_standardize_feedback.py`；
+  3. `SKILL.md` 红线 4 里「另有一个临时的例外，只用一次：……连同脚本、它的测试和这一句一起删掉。」这一句（同一条里「看某一批写之前、之后的值走 store 的 `batch_changes`」留着）；
+  4. `references/between-rounds.md` 第 7 节整节；
+  5. 项目 `CLAUDE.md` `annotations/` 一条里「；另有一个临时的第三个例外：……写完连同脚本一起删」这半句（同一条里 `batch_changes` 那半句留着）；
+  6. `path2_web/annotation/store.py` 模块说明「怎么用」里「另有一个临时的第三个例外：……一起删掉。」这两行（紧接着的 `batch_changes` 那一行留着）。
+  长期留着、不删：`standardized.py`、`store.batch_changes`、账本的 `standardize` 句与子命令、`references/ledger.md` 与 `references/checklist.md` 新加的段、`revision.py` / `round_checks.py` / `api.py` 的接线和它们的测试。
+- 改了的共享机制：`store.batch_changes`（新）；账本固定句开头多了「旧反馈换成新写法：」（自由文字里出现即拒写）；`revision._conds_from` 跳过记标准化那一批的行；`round_checks._answers` 的第三项改成旧组名的元组；`GET /annotations/changes` 可能多一项 kind `standardize`；项目 `CLAUDE.md` 与 `SKILL.md` 的读法写上 `batch_changes`。核对了未开始的 23：验收「`git grep` 查不到脚本名」已做不到（spec D39、本票票面与 evidence 都带脚本名），改成「`.scratch/` 之外查不到」；别的条文没变假。在做的 14 不受影响（没动取法、例子文件和前端）。
+- 新起的名字（照命名规则，给你过目）：模块 `standardized`、`OldIssue`、`prior_state`；账本句「旧反馈换成新写法」与子命令 `standardize`；表里的键 `keep_off`、`rewrite`、`why`。都不是界面上的字。
+- 验收：Testing Decisions 第 7 条放与拒每一项各一例（含「块里四样逐键相同」）、第 3 条「旧反馈标准化那一批」三项各一例，都在临时标注目录上；后端单测全过（全量 `known=3 ok=208`，只有清单里已登记的已知失败，没有新登记、没有没跑的）；改动文件里 grep `docs/research` 为空。
+- 验证契约：`MG-1` 参与（写前写后核对实现了前四样，第四样靠 `why`）；家在 23，状态保持未验证。
+- 无人审：全部可机检；23 里你过表才写。
 
 ## Comments
 

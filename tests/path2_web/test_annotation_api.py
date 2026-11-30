@@ -634,6 +634,33 @@ def test_changes_since_session_snapshot(snapshot, adir, mapping_file):
         ("box", "b-pc-1", "start")]
 
 
+def test_changes_fold_the_standardize_batch_into_one_item(snapshot, adir, mapping_file):
+    """定格之后写进的旧反馈标准化那一批(账本记的「旧反馈换成新写法」):归成一项排在最前,那一批的结构改动不逐条报;
+    之后新加的样本照常报。账本没记这一批时照常逐条报(对照)。"""
+    from path2_web.annotation.ledger import standardize_sentence
+    pc = {"annotation_dir": str(adir), "machine": "pc"}
+    store.append_batch(pc, [_fb("f-pc-1", "AAA", "2025-12-08", "2025-12-08", target="point", note="放量太久",
+                                issue="i-pc-1", reference=_ref("2025-12-08"))])
+    cur = {**store.read_annotations(pc)["state"]["charts"][0]["feedback"][0], "symbol": "AAA"}
+    v = {k: x for k, x in cur.items() if k != "issue"}
+    v["lines"] = [{"body": [{"atom": "放量太久"}], "nodes": [{"node": "bo", "seen": [["2025-12-08", "2025-12-08"]],
+                                                         "ver": "0123456789abcdef"}], "issue": "i-pc-1"}]
+    batch = store.append_batch(pc, [{"kind": "feedback", "id": "f-pc-1",
+                                     "base": store.read_annotations(pc)["revs"]["feedback"]["f-pc-1"], "value": v}])
+    store.append_batch(pc, [_pos("s-pc-2", "2025-12-10")])
+    row = '{where: none, from: [f-pc-1], state: "noted 2026-12-01 ' + standardize_sentence(batch[:-5], "t.json") + '"}'
+    client = _client(snapshot, adir)
+    mapping_file("bo_only", "pattern: p\nfeatures: {w-pc-1: bo}\n"
+                            f"session:\n  snapshot: {{seen: {{pc: 1}}, samples: []}}\n  conditions:\n    - {row}\n")
+    body = client.get("/annotations/changes", params={"pattern": "p"}).json()
+    assert body["changes"][0] == {"kind": "standardize", "id": batch[:-5], "change": "standardized", "date": "2026-12-01",
+                                  "table": "t.json", "records": ["f-pc-1"]}
+    assert [(c["kind"], c["id"], c["change"]) for c in body["changes"][1:]] == [("sample", "s-pc-2", "added")]
+    mapping_file("bo_only", "pattern: p\nfeatures: {w-pc-1: bo}\nsession: {snapshot: {seen: {pc: 1}, samples: []}}\n")
+    body = client.get("/annotations/changes", params={"pattern": "p"}).json()
+    assert ("feedback", "f-pc-1", "atom_added") in [(c["kind"], c["id"], c["change"]) for c in body["changes"]]
+
+
 def test_changes_without_snapshot(snapshot, adir, mapping_file):
     """没有定格时 since 为 null、没有变化、写明原因:没有 mapping、没有会话段、会话段写坏了、会话段里没有 snapshot。
     mapping 自身的问题(node 不在 app 里)不妨碍读定格。"""
