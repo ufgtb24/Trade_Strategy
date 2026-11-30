@@ -50,6 +50,20 @@ describe('head_block_examples.json:块字段', () => {
     const c = (doc.cases as any[]).find(x => x.expect.seen_from === 'candidate')
     expect(headBlock(shapes, c.place, c.node, c.stored, 'v1')).toEqual({ node: c.node, seen: [], ver: 'v1', ref: c.stored[0] })
   })
+  it('一段基准 event 起止都没存时:候选只照 hit 的先后排(不先排退出来带 ref 的);写反馈那一版存下的基准 event 起止不退 ref', () => {
+    const cand = (buy: string, x: [string, string], refs: [string, string][]) =>
+      ({ start: '2025-03-03', buys: [buy], refs, nodes: { x: [x] } })
+    const a = cand('2025-03-10', ['2025-03-04', '2025-03-05'], [])                         // 买点日早、没有基准 node 的事件
+    const b = cand('2025-03-11', ['2025-03-07', '2025-03-07'], [['2025-03-06', '2025-03-06']])
+    const place = { target: 'range' as const, start: '2025-03-10', end: '2025-03-11' }
+    expect(headBlock([], place, 'x', null, 'v1', 0, { candidates: [a, b] }))
+      .toEqual({ node: 'x', seen: [['2025-03-04', '2025-03-05']], ver: 'v1', seen_from: 'candidate' })
+    expect(headBlock([], place, 'x', [['2025-03-06', '2025-03-06']], 'v1', 0, { candidates: [a, b] }))
+      .toEqual({ node: 'x', seen: [['2025-03-07', '2025-03-07']], ver: 'v1', ref: ['2025-03-06', '2025-03-06'], seen_from: 'candidate' })
+    const old = { ver: 'v0', reference: { node: 'x', spans: [['2025-03-04', '2025-03-05']] as [string, string][] } }
+    expect(headBlock([], { target: 'point', start: '2025-03-12', end: '2025-03-12' }, 'x', null, 'v1', 0, { old }))
+      .toEqual({ node: 'x', seen: [['2025-03-04', '2025-03-05']], ver: 'v0', seen_from: 'old' })
+  })
   it('键序同存储(node、seen、ver、ref、seen_from)', () => {
     const shapes = hitShapes(hits, events, doc.end_node, days, doc.reference)
     const c = (doc.cases as any[]).find(x => x.expect.ref)

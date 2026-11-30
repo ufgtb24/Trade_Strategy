@@ -39,8 +39,8 @@
  *     「第一个买点日」认不出这一处是哪次形状,存下的基准 event 起止才认得出;一段都没存时(ref 是退出来的,
  *     认不出哪次形状)只照 hit 的先后;seen_from 'candidate';
  *   ② 写反馈那一版存下的段(OldSegments):这条反馈存下的行首里这个 node 的块(各块的见到的段各是一组,版本、ref
- *     照那一块),没有就取存下的基准 event 起止(只有基准 node 有,共用 K 线的连成一组,ref 同 hit 的取法,版本取
- *     这条反馈存下的 app 版本);seen_from 'old';
+ *     照那一块),没有就取存下的基准 event 起止(只有基准 node 有,共用 K 线的连成一组,ref 同 hit 的取法,但一段
+ *     都没存时不退——这几段不是这里当前版的事件;版本取这条反馈存下的 app 版本);seen_from 'old';
  *   ③ 都没有:空白(同上「没有组时」),自己在图上拖一段设日期。
  *   这一处有 hit、只是 hit 里没有这个 node 的事件时不退,就是空白(none)。
  * 只比日期、只读 node 名,不认任何具体事件类型。
@@ -163,12 +163,15 @@ function connect(hits: readonly HitShape[], place: HeadPlace, node: string,
 const hasStored = (stored: readonly (readonly [string, string])[] | null): stored is readonly (readonly [string, string])[] =>
   !!stored && stored.length > 0
 
+/** 一段都没存时 ref 退到的那段:refs(这里基准 node 的事件起止)升序的第一段;没有为 undefined。 */
+const firstRef = (refs: readonly Span[]): Span | undefined => sortedSpans(refs)[0]
+
 /**
  * 组的 ref:存下的基准 event 起止里,第一段与 refs(这一组的基准 event)共用 K 线的,存了而对不上时不带;
- * 一段都没存时退到 refs 升序的第一段,没有就不带。
+ * 一段都没存时退到 firstRef(refs)。
  */
 function withRef(g: EventGroup, refs: readonly Span[], stored: readonly (readonly [string, string])[] | null): EventGroup {
-  const ref = hasStored(stored) ? stored.find(s => refs.some(r => overlaps(s, r))) : sortedSpans(refs)[0]
+  const ref = hasStored(stored) ? stored.find(s => refs.some(r => overlaps(s, r))) : firstRef(refs)
   if (ref) g.ref = [ref[0], ref[1]]
   return g
 }
@@ -181,7 +184,7 @@ const byFirstBuy = (a: EventGroup, b: EventGroup): number => {
 
 /**
  * 这一处 node 的事件组(只看当前版的 hit;规则见模块说明),按组的先后排;这一处当前版没有这个 node 的事件时为空数组。
- * @param stored 这一处存下的基准 event 起止(反馈的 reference.spans);没存为 null
+ * @param stored 这一处存下的基准 event 起止(反馈的 reference.spans);没存为 null,存了空的同没存
  */
 export function eventGroups(shapes: readonly HitShape[], place: HeadPlace, node: string,
                             stored: readonly (readonly [string, string])[] | null): EventGroup[] {
@@ -252,8 +255,11 @@ function oldGroups(old: OldSegments, node: string,
   if (!ref || ref.node !== node || !ref.spans.length) return []
   // 共用 K 线的连成一组(同一段基准 event 在几版里起止略有不同时是一组)
   const shape = (s: Span): HitShape => ({ start: s[0], buys: [], refs: [s], nodes: { [node]: [s] } })
+  const storedHere = hasStored(stored)
   return connect(ref.spans.map(s => shape([s[0], s[1]])), { target: 'range', start: '', end: '' }, node, stored)
-    .sort((a, b) => cmpSpan(a.seen[0], b.seen[0])).map(g => ({ ...g, ver: old.ver }))
+    .sort((a, b) => cmpSpan(a.seen[0], b.seen[0]))
+    // 这几段是写反馈那一版的、不是这里当前版的事件:一段都没存时 ref 不退
+    .map(({ ref: r, ...g }) => (storedHere && r ? { ...g, ref: r, ver: old.ver } : { ...g, ver: old.ver }))
 }
 
 /**
@@ -268,9 +274,9 @@ export function blockGroups(shapes: readonly HitShape[], place: HeadPlace, node:
     const groups = connect(here, place, node, stored).sort(byFirstBuy)
     return { from: groups.length ? 'hit' : null, groups }
   }
-  const known = hasStored(stored)
+  const storedHere = hasStored(stored)
   const cands = connect(placeCandidates(fallback.candidates ?? [], place), place, node, stored)
-    .sort((a, b) => (!known || !a.ref === !b.ref ? byFirstBuy(a, b) : a.ref ? -1 : 1))
+    .sort((a, b) => (!storedHere || !a.ref === !b.ref ? byFirstBuy(a, b) : a.ref ? -1 : 1))
   if (cands.length) return { from: 'candidate', groups: cands }
   const old = fallback.old ? oldGroups(fallback.old, node, stored) : []
   if (old.length) return { from: 'old', groups: old }
@@ -278,20 +284,14 @@ export function blockGroups(shapes: readonly HitShape[], place: HeadPlace, node:
 }
 
 /**
- * 没有事件组的块:见到的段为空,ref 取这一处存下的第一段基准 event 起止;一段都没存时退到这一处的基准 event 起止
- * (这一处的 hit 的,没有 hit 时这一处的候选的)升序的第一段,没有就不带。
+ * 没有事件组的块的 ref:这一处存下的第一段基准 event 起止;一段都没存时退到 firstRef(这一处的基准 event 起止:
+ * 这一处的 hit 的,没有 hit 时这一处的候选的)。
  */
-function blankBlock(shapes: readonly HitShape[], place: HeadPlace, node: string,
-                    stored: readonly (readonly [string, string])[] | null, ver: string, fallback: Fallback): AnnLineNode {
-  const out: AnnLineNode = { node, seen: [], ver }
-  let first: readonly [string, string] | undefined
-  if (hasStored(stored)) first = stored[0]
-  else {
-    const here = placeShapes(shapes, place)
-    first = sortedSpans((here.length ? here : placeCandidates(fallback.candidates ?? [], place)).flatMap(h => h.refs))[0]
-  }
-  if (first) out.ref = [first[0], first[1]]
-  return out
+function blankRef(shapes: readonly HitShape[], place: HeadPlace, stored: readonly (readonly [string, string])[] | null,
+                  fallback: Fallback): readonly [string, string] | undefined {
+  if (hasStored(stored)) return stored[0]
+  const here = placeShapes(shapes, place)
+  return firstRef((here.length ? here : placeCandidates(fallback.candidates ?? [], place)).flatMap(h => h.refs))
 }
 
 /**
@@ -306,7 +306,10 @@ export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: s
                           fallback: Fallback = {}): AnnLineNode {
   const { from, groups } = blockGroups(shapes, place, node, stored, fallback)
   const g = groups[k]
-  if (!g || !from) return blankBlock(shapes, place, node, stored, ver, fallback)
+  if (!g || !from) {
+    const ref = blankRef(shapes, place, stored, fallback)
+    return ref ? { node, seen: [], ver, ref: [ref[0], ref[1]] } : { node, seen: [], ver }
+  }
   const out: AnnLineNode = { node, seen: g.seen.map(([a, b]) => [a, b]), ver: g.ver ?? ver }
   if (g.ref) out.ref = [g.ref[0], g.ref[1]]
   out.seen_from = from
