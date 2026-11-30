@@ -36,7 +36,7 @@ import yaml
 import path2_apps.bo_only.dag_spec as bo_only
 import path2_apps.new_step.dag_spec as new_step
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import plan_marks, revision
+from path2_web.annotation import plan_marks, revision, store
 from path2_web.annotation import round_checks as rc
 from path2_web.annotation import ledger as L
 from path2_web.annotation.ledger import before_path
@@ -1184,6 +1184,99 @@ def test_finish_redefined_needs_consent_in_the_ledger(fin):
     plan_marks.plan_path(fin.R).write_text(FIN_PLAN, encoding="utf-8")       # 清单里没有那道题了也认:记录在账本
     rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL, encoding="utf-8")
     assert _finish(fin).ok
+
+
+# ───────────────────────── K2:两头的边界与正样本冲突候选(票 21) ─────────────────────────
+
+K2_NODES = ("bo", "step", "plat", "plateau", "far", "old")
+
+
+def _k2(env, *ops, raw=None):
+    """AAA 一个 hit(基准 event D[10]),买 D[30];这个 hit 里 step D[10]～D[14] 与 plat D[15]～D[25] 相接,父 node plateau
+    D[10]～D[25] 与 step 同一个起点,far D[20]～D[22] 和 step 隔着几根;old 只在 hit 之外出现(D[3]～D[8])。raw 给了就在
+    存完 ops 之后、定格之前另写一个 upc 的批次文件(绕过保存校验:模拟另一台机器同步来的)。"""
+    nodes = {"bo": [[D[10], D[10]]], "step": [[D[10], D[14]]], "plat": [[D[15], D[25]]],
+             "plateau": [[D[10], D[25]]], "far": [[D[20], D[22]]]}
+    _save(env, _pat(), *ops)
+    if raw is not None:
+        ts = "20991103T100000.000Z"
+        doc = {"schema": store.SCHEMA, "data_fingerprint": None, "ops": [{"ts": ts, "machine": "upc", **op} for op in raw]}
+        (env.adir / f"upc-{ts}-1.json").write_text(json.dumps(doc, ensure_ascii=False), encoding="utf-8")
+    env.write_mapping()
+    env.app.buys = {"AAA": _with_nodes(_buys({D[10]: [D[30]]}), [nodes], {"old": [[D[3], D[8]]]}, names=K2_NODES)}
+    return _round(env, "2026-11-30-1.json")
+
+
+def _c(oid, node, seen, **ends):
+    return _cut(oid, "AAA", [seen], node=node, ref=[D[10], D[10]], **ends)
+
+
+STEP, PLAT, PLATEAU, FAR, OLD = (D[10], D[14]), (D[15], D[25]), (D[10], D[25]), (D[20], D[22]), (D[3], D[8])
+
+
+@pytest.mark.parametrize("ops, words", [
+    ((_c("c-pc-1", "step", STEP, end=D[17]), _c("c-pc-2", "plat", PLAT, start=D[16])),
+     f"app 里 `step` 终点的下一根就是 `plat` 的起点,你拨的 `step` 终点 {D[17]}、`plat` 起点 {D[16]}重叠 2 根"),
+    ((_c("c-pc-1", "step", STEP, end=D[12]), _c("c-pc-2", "plat", PLAT, start=D[16])),
+     f"你拨的 `step` 终点 {D[12]}、`plat` 起点 {D[16]}中间空着 3 根"),
+    ((_c("c-pc-1", "plateau", PLATEAU, start=D[11]), _c("c-pc-2", "step", STEP, start=D[12])),
+     f"app 里两段的起点是同一天,你拨的起点一个 {D[11]}、一个 {D[12]}(差 1 根)"),
+])
+def test_k2_boundary_conflicts_go_to_the_second_section(env, ops, words):
+    """K2 前一半(只做日期运算):app 把两个 node 的两头切成同一条边界(相接,或父子同一头),你把相对的两头都拨了、日子
+    对不上(重叠、空档、同一头两个日子),这一对要由第二段的同一条覆盖:在第一段不过,分在两条不过,第二段同一条就过。"""
+    R = _k2(env, *ops)
+    out = _plan_ok(env, R, _plan(sec1="1. 两份\n<!-- @covers 1: cut:c-pc-1 cut:c-pc-2 -->"))
+    assert len(out.problems) == 1 and words in out.problems[0] and "要放进第二段" in out.problems[0], out.problems
+    out = _plan_ok(env, R, _plan(sec1="1. 一份\n<!-- @covers 1: cut:c-pc-1 -->", sec2="2. 另一份\n<!-- @covers 2: cut:c-pc-2 -->"
+                                                                                 "\n<!-- @defer 2: 下一轮 -->"))
+    assert len(out.problems) == 1 and "同时写了 cut:c-pc-1 和 cut:c-pc-2" in out.problems[0], out.problems
+    out = _plan_ok(env, R, _plan(sec2="1. 这几根算哪一段\n<!-- @covers 1: cut:c-pc-1 cut:c-pc-2 -->\n<!-- @defer 1: 下一轮 -->"))
+    assert out.ok, out.problems
+
+
+@pytest.mark.parametrize("ops", [
+    (_c("c-pc-1", "step", STEP, end=D[16]), _c("c-pc-2", "plat", PLAT, start=D[17])),      # 相接,对得上
+    (_c("c-pc-1", "plateau", PLATEAU, end=D[26]), _c("c-pc-2", "step", STEP, end=D[15])),   # 父子正常重叠、各拨终点
+    (_c("c-pc-1", "step", STEP, end=D[15]), _c("c-pc-2", "far", FAR, start=D[19])),         # 隔着一段的空档
+    (_c("c-pc-1", "step", STEP, end=D[17]), _c("c-pc-2", "plat", PLAT, end=D[26])),         # 只拨了一边那条边界
+])
+def test_k2_lets_normal_relations_pass(env, ops):
+    """放过的几种:相接的两头对得上;父子两段本来就重叠(同一头没都拨);不相接的两段之间本来就有空档;相接的那条边界只拨了
+    一边(没拨的跟着 app 走)。放在第一段就过。"""
+    R = _k2(env, *ops)
+    assert _plan_ok(env, R, _plan(sec1="1. 两份\n<!-- @covers 1: cut:c-pc-1 cut:c-pc-2 -->")).ok
+
+
+def test_k2_cannot_tell_without_a_shared_hit(env):
+    """这只股票上没有同时绑着两个 node 的 hit:哪两头是同一条边界判不了,不拦,只在说明里写一句交会话按拓扑判。"""
+    R = _k2(env, _c("c-pc-1", "step", STEP, start=D[9]), _c("c-pc-2", "old", OLD, end=D[9]))
+    out = _plan_ok(env, R, _plan(sec1="1. 两份\n<!-- @covers 1: cut:c-pc-1 cut:c-pc-2 -->"))
+    assert out.ok and any("判不了,由会话按拓扑判" in x for x in out.info), out.info
+
+
+def test_k2_same_node_two_records_disagree(env):
+    """同一个 node 上两份记录(两台机器各建、同步后才相交,存储列在 violations 里)对同一头给了两个日子:要进第二段。"""
+    R = _k2(env, _c("c-pc-1", "step", STEP, end=D[17]), raw=[_c("c-upc-9", "step", STEP, end=D[19])])
+    out = _plan_ok(env, R, _plan(sec1="1. 两份\n<!-- @covers 1: cut:c-pc-1 cut:c-upc-9 -->"))
+    assert len(out.problems) == 1 and f"同一个 node 的终点你给了两个日子({D[17]}、{D[19]})" in out.problems[0], out.problems
+
+
+def test_k2_positive_sample_conflict_candidates_need_a_place(env):
+    """K2 后一半:正样本日落进你给的段(切法记录的段、现象时段)的候选,每个都要有去处——同一条同时写这张样本和那份记录或
+    那段现象时段;放在哪一段由会话按拓扑判(这里第三段也过)。"""
+    step = ("step", [STEP], {"ref": [D[10], D[10]]})
+    R = _k2(env, _c("c-pc-1", "step", STEP, end=D[17]), _sample("s-pc-5", "AAA", D[16]),
+            _lines_fb("f-pc-2", "AAA", D[30], D[30], [_line("阶跃之后", nodes=[step], stretch={"start": D[15], "end": D[20]})],
+                      target="point", reference=_ref(D[10])))
+    base = "f-pc-2 text:f-pc-2/1 stretch:f-pc-2/1 cut:c-pc-1"
+    out = _plan_ok(env, R, _plan(sec1=f"1. 全部\n<!-- @covers 1: {base} -->", sec3="2. 正样本\n<!-- @covers 2: s-pc-5 -->"))
+    assert sorted(p.split(":没有去处")[0] for p in out.problems) == [
+        f"正样本冲突候选:s-pc-5(AAA {D[16]})落进f-pc-2 第 1 行的现象时段 {D[15]}～{D[20]}",
+        f"正样本冲突候选:s-pc-5(AAA {D[16]})落进切法记录 c-pc-1(AAA `step` 你的段 {D[10]}～{D[17]})"], out.problems
+    out = _plan_ok(env, R, _plan(sec1=f"1. 全部\n<!-- @covers 1: {base} -->",
+                                 sec3="2. 正样本那天\n<!-- @covers 2: s-pc-5 cut:c-pc-1 stretch:f-pc-2/1 -->"))
+    assert out.ok, out.problems
 
 
 # ───────────────────────── K4、K5:改版报告里行首与切法记录的几节(票 21) ─────────────────────────

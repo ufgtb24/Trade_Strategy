@@ -114,6 +114,7 @@ from path2_web.annotation import heads, match, plan_marks, revision
 from path2_web.annotation.feature_checks import unlinked_mentions
 from path2_web.annotation.ledger import (INVALIDATION_MARK, before_path, decisions, find_redefined_consent, head_of,
                                          snapshot_problem)
+from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.store import cut_span
 from path2_web.app_run import AppBuys
 
@@ -893,6 +894,112 @@ def _head_needs(records: Mapping, cuts: Mapping) -> dict:
     return out
 
 
+@dataclass(frozen=True)
+class PairNeed:
+    """要由同一条清单覆盖的一对编号(K2):tokens 两个编号都要写在同一条的 @covers 里;second:那一条要在第二段;
+    why 是它的来历。"""
+    tokens: tuple
+    why: str
+    second: bool
+
+
+def _shared_ends(b: AppBuys, n1: str, n2: str) -> set:
+    """app 在这只股票上把两个 node 的哪两头切成同一条边界(只按日期,不认事件类型):在每个同时绑着这两个 node 的
+    hit 里都成立的那几种——("adjoin", a, b):a 的终点的下一根就是 b 的起点;("start",) / ("end",):两段这一头是同一天。
+    没有同时绑着两个 node 的 hit 时为 None(判不了);有、但哪一种都不总成立时为空集(不是同一条边界)。"""
+    bars = heads.Bars(b.dates)
+    found = None
+    for h in b.hits:
+        if n1 not in h.nodes or n2 not in h.nodes or not h.nodes[n1] or not h.nodes[n2]:
+            continue
+        s1, s2 = heads.hull(tuple(x) for x in h.nodes[n1]), heads.hull(tuple(x) for x in h.nodes[n2])
+        here = set()
+        if bars.delta(s1[1], s2[0]) == 1:
+            here.add(("adjoin", n1, n2))
+        if bars.delta(s2[1], s1[0]) == 1:
+            here.add(("adjoin", n2, n1))
+        if s1[0] == s2[0]:
+            here.add(("start",))
+        if s1[1] == s2[1]:
+            here.add(("end",))
+        found = here if found is None else found & here
+    return found
+
+
+def _boundary_needs(sym: str, cuts: list, b: Optional[AppBuys]) -> tuple[list, list]:
+    """K2 前一半(只做日期运算):同一次形状上两份切法记录,app 把这两个 node 的某两头切成同一条边界(_shared_ends),
+    你又把相对的这两头都拨过(认可也算),而你给的日子对不上这条边界——相接的两头重叠或空着、同一头不是同一天——
+    就要一道第二段的题。同一 node 上两份记录(两台机器各建、同步后才相交)对同一头给了不同日子,同样要问。只拨了一边
+    的不算:没拨的那头跟着 app 走(会话读出的「跟着挪」)。返回 (要的去处, 判不了相不相接的说明)。"""
+    if b is None or not b.node_names:
+        return [], []
+    bars = heads.Bars(b.dates)
+    checks = {c["id"]: check_cut(c, b) for c in cuts}
+    needs, unknown = [], []
+    for group in heads.shape_groups(cuts, checks):
+        live = sorted((c for c in group if not c.get("deny") and cut_span(c) is not None), key=lambda c: c["id"])
+        for i in range(len(live)):
+            for j in range(i + 1, len(live)):
+                c1, c2 = live[i], live[j]
+                pair = (plan_marks.cut_token(c1), plan_marks.cut_token(c2))
+                head = f"{sym} 同一次形状上 {c1['id']} `{c1['node']}` 与 {c2['id']} `{c2['node']}`"
+                if c1["node"] == c2["node"]:
+                    for key, word in (("start", "起点"), ("end", "终点")):
+                        if key in c1 and key in c2 and c1[key] != c2[key]:
+                            needs.append(PairNeed(pair, f"{head}:同一个 node 的{word}你给了两个日子({c1[key]}、{c2[key]})",
+                                                  True))
+                    continue
+                shared = _shared_ends(b, c1["node"], c2["node"])
+                if shared is None:
+                    unknown.append(f"{head}:这只股票上没有同时绑着这两个 node 的 hit,哪两头是同一条边界判不了,"
+                                   "由会话按拓扑判")
+                    continue
+                by = {c1["node"]: c1, c2["node"]: c2}
+                for rel in sorted(shared):
+                    if rel[0] == "adjoin":
+                        a, z = by[rel[1]], by[rel[2]]
+                        if "end" not in a or "start" not in z:
+                            continue
+                        gap = bars.delta(a["end"], z["start"]) - 1
+                        if gap == 0:
+                            continue
+                        how = (f"重叠 {bars.count(z['start'], a['end'])} 根" if gap < 0 else f"中间空着 {gap} 根")
+                        needs.append(PairNeed(pair, f"{head}:app 里 `{a['node']}` 终点的下一根就是 `{z['node']}` 的起点,"
+                                                    f"你拨的 `{a['node']}` 终点 {a['end']}、`{z['node']}` 起点 {z['start']}"
+                                                    f"{how}", True))
+                    else:
+                        key = rel[0]
+                        word = "起点" if key == "start" else "终点"
+                        if key in c1 and key in c2 and c1[key] != c2[key]:
+                            needs.append(PairNeed(pair, f"{head}:app 里两段的{word}是同一天,你拨的{word}一个 {c1[key]}、"
+                                                        f"一个 {c2[key]}(差 {abs(bars.delta(c1[key], c2[key]))} 根)",
+                                                  True))
+    return needs, unknown
+
+
+def _pos_conflict_needs(samples: Mapping, picked: Mapping, cuts: Mapping) -> list:
+    """K2 后一半:正样本冲突候选(heads.pos_conflicts:你的正样本日落进你给的段——切法记录的段、现象时段)每个都要有去处:
+    同一条同时写这张样本的编号和那份切法记录(cut: / deny: / add:)或那段现象时段(stretch:)。算不算冲突、要不要进
+    第二段由会话按拓扑判,这里只查有没有去处。"""
+    stretches: dict = {}
+    for fid, fb in picked.items():
+        for k, line in enumerate(fb.get("lines") or (), 1):
+            if line.get("stretch"):
+                stretches.setdefault(fb["symbol"], []).append((fid, k, line["stretch"], fb["end"]))
+    out = []
+    for sym in sorted(set(cuts) | set(stretches)):
+        pos = [x for x in samples.values() if x["symbol"] == sym and x["judgment"] == "pos"]
+        for x in heads.pos_conflicts(pos, cuts.get(sym, []), stretches.get(sym, [])):
+            smp = x["sample"]
+            if x["what"] == "stretch":
+                tok, what = plan_marks.stretch_token(*x["source"]), \
+                    f"{x['source'][0]} 第 {x['source'][1]} 行的现象时段 {revision._span(*x['span'])}"
+            else:
+                tok, what = plan_marks.cut_token(x["source"]), _cut_text(x["source"], sym)
+            out.append(PairNeed((smp["id"], tok), f"正样本冲突候选:{smp['id']}({sym} {smp['date']})落进{what}", False))
+    return out
+
+
 def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping) -> list[str]:
     """清单里写的 line: / atom: / text: / stretch: / atom-group: / cut: / deny: / add: 对不上这一轮标注的,每处一句:记录、
     行、第几个原子不存在;旧写法的行写成了 atom: / text:,或一行一行写的写成了 line:;那一行没有现象时段、原子之外
@@ -1014,6 +1121,11 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         expected.setdefault(rid, why)
     expected.update(_head_needs(sentences, cuts))
     line_needs = _sentence_needs(sentences)
+    pair_needs = _pos_conflict_needs(samples, picked, cuts)
+    for sym in sorted(cuts):
+        needs, unknown = _boundary_needs(sym, cuts[sym], buys.get(sym))
+        pair_needs += needs
+        out.info += unknown
 
     marks = _plan(round_path, out)
     if marks is None:
@@ -1029,6 +1141,14 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     for need in line_needs:
         if not any(marks.covering(t) for t in need.tokens):
             out.problems.append(f"{need.why}:没有去处——清单里没有哪一条的 @covers 写了 {need.show or need.tokens[0]}")
+    for need in pair_needs:
+        both = [it for it in marks.items.values() if all(t in it.tokens for t in need.tokens)]
+        if not both:
+            out.problems.append(f"{need.why}:没有去处——清单里没有哪一条的 @covers 同时写了 {need.tokens[0]} 和 "
+                                f"{need.tokens[1]}")
+        elif need.second and not any(it.section == 2 for it in both):
+            where = "、".join(f"第 {it.number} 条(第{'一二三'[it.section - 1]}段)" for it in both)
+            out.problems.append(f"{need.why}:要放进第二段问用户(出题,或写明延到下一轮);现在在{where}")
     out.problems += _bad_tokens(marks, {**samples, **fbs}, cuts)
     for t, why in second.items():
         cov = marks.covering(t)
