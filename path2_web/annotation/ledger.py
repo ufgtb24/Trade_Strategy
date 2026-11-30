@@ -1568,7 +1568,8 @@ def record_cut(path, choice: str, charts: str, *, end: Optional[str] = None, cut
     cut_records 同那里)。给了 mod 时 to:<node> 的 node 要是这个 app 现在的 node。"""
     path, lay = _open(path)
     date = _date(date)
-    if new and isinstance(where, str) and not _CUT_WHERE.match(where):
+    if new and isinstance(where, str) and not _CUT_WHERE.match(where) and not _find_rows(lay, where=where):
+        # 已有同名的行时不在这里拦:让下面照常提示「去掉 --new、接着写那一行」(老账本里切法写在别的行上的照接)
         raise LedgerError(f"切法题新起的行 where 写成 <node>.cut(一个 node 一行,如 step.cut): {where!r}")
     sentence = cut_sentence(choice, charts, end, app_nodes=_app_nodes(mod))
     if cuts:
