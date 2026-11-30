@@ -1,7 +1,8 @@
 # 侧栏 `feedback` 页按原子分组
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-30 parallel-tickets ticket-17 @ worktree impl/17-sidebar-atom-groups
 Blocked by: 16
 
 ## Purpose
