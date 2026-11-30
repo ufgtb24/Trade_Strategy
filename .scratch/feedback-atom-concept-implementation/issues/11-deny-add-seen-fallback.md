@@ -58,3 +58,4 @@ Blocked by: 10
 - 人审行写自拆分时的建议，用户 2026-11-22 批准拆分时一并认可。
 - 暂停 2026-11-26（parallel-tickets，暂停实施）：强制停止，worktree 可能有未提交的改动；恢复：按「接手与恢复」核对后继续。停时的现场：worktree `impl/11-deny-add-seen-fallback` 没有本票提交、没有未提交改动，执行者正在端口 5191 上跑改代码前的 e2e 基线（playwright 与 vite 进程停时还在，会随这次测试跑完自己结束）；恢复时先确认这些进程已结束，再重跑基线。
 - 恢复 2026-11-30（parallel-tickets）：ticket-11 继续
+- 暂停 2026-11-30（parallel-tickets，等用户）：Q02（补认怎么对回行首的块）open、挡合回。代码、单测、e2e、旧 spec 与说明书、独立审查都已提交，分支头 afc9281，没有未提交改动；worktree 的 `configs/path2_web.yaml` 端口仍是 8091 / 5191（skip-worktree，没改回），没有留下进程。恢复：Q02 定了以后，照 worktree 里 `.scratch/feedback-atom-concept-implementation/evidence/11/pending.md` 做——先按答案改（定 A 多做四样，定 B 撤掉按形状认），再合调度分支、全量、改回端口、写完成记录、合回。
