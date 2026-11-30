@@ -161,7 +161,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.get('[data-testid="feedback-symbol"]').text()).toBe('AAA')
     expect(w!.get('[data-testid="feedback-span"]').text()).toBe('2025-01-08 – 2025-01-10')
     expect(w!.get('[data-testid="feedback-target"]').text()).toBe('range')
-    expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', 'save'])
+    expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', 'to atom', 'save'])
     expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'lines'])      // 没有可挑的 issue:不出 issues 行
     for (const t of ['feedback-note', 'feedback-nodes', 'feedback-save']) expect(has(t)).toBe(true)
     for (const t of ['feedback-answer-neg', 'feedback-answer-off_pattern', 'feedback-dag', 'feedback-issues',
@@ -520,7 +520,7 @@ describe('FeedbackPanel · issue', () => {
     expect(has('feedback-issues')).toBe(false)
     expect(w!.get('[data-testid="feedback-leaves"]').text()).toBe('issueleavingothers 1')
     expect(w!.get('[data-testid="feedback-leaves"]').attributes('title')).toBe('this place shares an issue with other '
-      + 'places; saved with line heads it leaves that issue (like only this): the other places keep theirs')
+      + 'places; saved with line heads or atoms it leaves that issue (like only this): the other places keep theirs')
     await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')    // 拿掉:又是旧形状、内容和它一样
     expect(has('feedback-leaves')).toBe(false)
     expect(has('feedback-share')).toBe(false)
