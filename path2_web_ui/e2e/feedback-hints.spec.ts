@@ -138,9 +138,15 @@ async function reload(page: Page) {
   await readyCompare(page)
 }
 
+/** 面板截图;提示列表弹着时连它一起截(它浮在面板外)。 */
 async function shot(page: Page, testInfo: TestInfo, name: string) {
   const path = testInfo.outputPath(name)
-  await panel(page).screenshot({ path, scale: 'device' })
+  const a = (await panel(page).boundingBox())!
+  const list = panel(page).getByTestId('feedback-hints')
+  const b = (await list.count()) ? (await list.boundingBox())! : a
+  const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y)
+  await page.screenshot({ path, scale: 'device', clip: { x, y, width: Math.max(a.x + a.width, b.x + b.width) - x,
+                                                          height: Math.max(a.y + a.height, b.y + b.height) - y } })
   const dir = process.env.PATH2_E2E_SHOTS
   if (dir) {
     mkdirSync(dir, { recursive: true })

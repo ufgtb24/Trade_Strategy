@@ -63,7 +63,7 @@
                     @beforeinput="onBeforeInput(i, $event)" @compositionstart="onCompStart(i)" @compositionend="onCompEnd(i)"
                     @keyup="onSelChange" @mousedown="onMouseDown" @mousemove="onHover(i, $event)" @scroll="syncHl(i)" />
           <!-- 提示列表:挂在这一行下面,浮在后面几行上(不挤动面板);按下不夺焦点,光标留在原话里 -->
-          <div v-if="hint.line === i && hint.items.length" class="ln-hints" :data-testid="`${tid}-hints`"
+          <div v-if="hint.line === i && hint.items.length" :class="['ln-hints', { up: hint.up }]" :data-testid="`${tid}-hints`"
                :data-mode="hint.mode" @mousedown.prevent>
             <div v-for="(it, k) in hint.items" :key="it.key" :class="['ln-hint', { on: k === hint.active }]"
                  :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-text="it.text" :data-places="it.places"
@@ -136,7 +136,7 @@
  * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期;特征:释义),点它就是挑它,不跳去别处;
  * - Esc:装它的一方给了 holdEsc 时列表弹着就叠一层 hints,由它的 Esc 逐层退来收起;没给时自己接 Esc。Esc 收起后,
  *   正在打的那一段打完(打了标点、空白,或换了行)之前不再弹;
- * - 列表浮在这一行下面(不挤动面板),按下不夺焦点,光标一直留在原话里。
+ * - 列表浮在这一行下面(不挤动面板;下面放不下、上面放得下时开在上面),按下不夺焦点,光标一直留在原话里。
  * 别的股票的日期(装它的一方给了 foreign 时):这一行是从别的股票整行挑来的,话里和挑来那一处原话写法一样的日期在
  * 高亮层里画一道波浪下划线,行下写 `dates from` 那只股票和这几个日期(悬停写改法);用户改过的日期不再标。
  *
@@ -671,7 +671,10 @@ function markCur() { if (sel.value) mark(sel.value.line) }
 // ── 提示列表(annotate/hints.ts):挂上 node、话还空着时,或在一行里敲字时弹出 ──
 /** 列表开在哪一行(-1 为没开)、列着哪几条、↑↓ 移到第几条、挑了替换这一行从哪到光标(正在打的那一段的起点;
  *  话还空着时为 0)、哪一种(node:挂着 node、话还空着;typed:敲字) */
-const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as 'node' | 'typed' })
+const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as 'node' | 'typed',
+                       up: false })
+/** 列表最高多高(像素,同 .ln-hints 的 max-height 加上下框);这一行下面放不下、上面放得下时列表开在这一行上面 */
+const HINTS_MAX_H = 244
 /** 上一次敲字之后光标在哪(敲字才弹;光标挪走了就收起) */
 let typedAt: { line: number; caret: number } | null = null
 /** Esc 收起的那一处(第几行、正在打的那一段的起点):这一段打完(打了标点、空白,或换了行)之前不再弹 */
@@ -712,6 +715,10 @@ function refreshHint() {
   if (dismissed && (dismissed.line !== i || dismissed.start !== start)) dismissed = null
   if (dismissed || !items.length) { closeHint(); return }
   const was = hint.items[hint.active]?.key
+  if (hint.line !== i) {
+    const r = el.getBoundingClientRect()
+    hint.up = r.bottom + HINTS_MAX_H > window.innerHeight && r.top > HINTS_MAX_H
+  }
   hint.line = i
   hint.start = start
   hint.mode = mode
@@ -907,13 +914,14 @@ defineExpose({ focusLine, growAll, takeEnter })
 .ln-atom { background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
 .ln-tools { justify-content: flex-end; }
 /* 别的股票的日期:高亮层里的字是透明的,只画一道黑色波浪下划线(不靠颜色) */
-.ln-date-mark { text-decoration: underline wavy var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.ln-date-mark { text-decoration: underline wavy var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .ln-foreign { gap: 4px; }
 /* 提示列表:浮在这一行下面,白底黑框;↑↓ 移到的那一条黑框加左侧黑条(靠框认,不靠颜色) */
 .ln-hints {
   position: absolute; left: 0; right: 0; top: 100%; z-index: 3; margin-top: 2px; max-height: 240px; overflow-y: auto;
   background: #fff; border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
+.ln-hints.up { top: auto; bottom: 100%; margin: 0 0 2px; }
 .ln-hint { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 8px; cursor: pointer; }
 .ln-hint:hover { background: #f2f2f2; }
 .ln-hint.on { outline: 1.5px solid var(--ink); outline-offset: -1.5px; box-shadow: inset 4px 0 0 var(--ink); }
