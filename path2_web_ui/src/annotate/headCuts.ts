@@ -49,7 +49,9 @@ export const SHIFT_STEP = 5
 
 /**
  * 面板里的一份切法草稿:对着一份已有的切法记录(id、base 是打开面板后第一次动它时的那份)或新的一份
- * (id、base 为 null)。node、seen、ver、ref 取自最后一次拨它的那一块;start、end 是动过的头(认可的那一头也在这里)。
+ * (id、base 为 null)。node、seen、ver、ref 取自最后一次拨它的那一块;start、end 是动过的头(认可的那一头也在这里);
+ * withdrawn 是 `to stretch` 撤回了它(两头回到没动):之后行首上拿掉这个 node,撤回照样算数(存时删掉已有的那份),
+ * 再在同一块上拨就不再带它。
  */
 export interface CutDraft {
   id: string | null
@@ -64,6 +66,8 @@ export interface CutDraft {
   deny?: true
   /** 补认:还该有一个(seen 为空;起止都带或都不带) */
   add?: true
+  /** `to stretch` 撤回了它 */
+  withdrawn?: true
 }
 
 /** 一头动过的值(没动的不带)。 */

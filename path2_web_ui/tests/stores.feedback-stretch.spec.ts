@@ -304,6 +304,42 @@ describe('to stretch:拨出的段搬成现象时段,撤回那份切法', () => {
     expect(ann.state!.charts[0].annotated_cuts).toBeUndefined()
   })
 
+  it('搬过去以后又把那个 node 从行首拿掉:撤回照旧算数,存时照样删掉那份切法', async () => {
+    const { ann, fb } = await setup()
+    openRange(fb)
+    fb.toggleNode('step')
+    fb.dialHead(0, 0, 'end', 1)
+    write(fb, '这几天在派发')
+    fb.save()
+    await ann.flushed()
+    fb.open({ id: 'f-pc-10' })
+    fb.toStretchHead(0, 0)
+    fb.toggleNode('step')                                                 // 不想绑 node 了
+    expect(fb.panel!.lines[0].nodes).toEqual([])
+    expect(fb.panel!.lines[0].stretch).toEqual({ start: '2025-01-06', end: '2025-01-07' })
+    fb.save()
+    await ann.flushed()
+    expect(fake.batches.at(-1)!.map((o: AnnOp) => [o.kind, o.id, o.value === null])).toEqual([
+      ['feedback', 'f-pc-10', false], ['annotated_cut', 'c-pc-11', true]])
+    expect(ann.state!.charts[0].annotated_cuts).toBeUndefined()
+  })
+
+  it('搬过去以后在同一块上又拨:照常是拨过的那一份(不再算撤回)', async () => {
+    const { ann, fb } = await setup()
+    openRange(fb)
+    fb.toggleNode('step')
+    fb.dialHead(0, 0, 'end', 1)
+    write(fb, '阶跃')
+    fb.save()
+    await ann.flushed()
+    fb.open({ id: 'f-pc-10' })
+    fb.toStretchHead(0, 0)
+    fb.dialHead(0, 0, 'end', 2)
+    fb.save()
+    await ann.flushed()
+    expect(cutOps().at(-1)).toMatchObject({ id: 'c-pc-11', value: { end: '2025-01-08' } })
+  })
+
   it('认可过的也能搬;这一行已有现象时段时是灰的、点了不动', async () => {
     const { fb } = await setup()
     openRange(fb)

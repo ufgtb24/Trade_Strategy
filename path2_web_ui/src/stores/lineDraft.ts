@@ -36,8 +36,8 @@
  *   (同补认那一层 await_drag;Esc 退出等待、什么都不留),拖完那一刻照当前行定落到哪一行(draftLines.ts 的
  *   placeStretch:当前行还没写字、也没有现象时段就挂在这一行,否则另起一行),点一根 = 一天;stretchDates 重拖一行已有的
  *   现象时段(行数变了就不再等:行号对不上了);stretchToDay 切换终点「到当天」;toStretchHead 是块上的 `to stretch`:
- *   把那一块对着的、拨过或认可过的切法的用户那段(cutSpan)搬成这一行的现象时段,并撤回那份切法(草稿两头回到没动,
- *   已有的那份存时删掉;块留着)。这一行已有现象时段时不搬(先拿掉)。
+ *   把那一块对着的、拨过或认可过的切法的用户那段(cutSpan)搬成这一行的现象时段,并撤回那份切法(草稿两头回到没动、
+ *   记下 withdrawn,已有的那份存时删掉,之后把这个 node 从行首拿掉也照样删;块留着)。这一行已有现象时段时不搬(先拿掉)。
  */
 import { computed, ref, watch, type Ref } from 'vue'
 import {
@@ -385,12 +385,13 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   }
   /** 把一块对着的切法草稿换成 next 的内容(id、base、node、seen、ver、ref 照这一块与它对着的那份),放回草稿。 */
   function putCut(d: D, b: AnnLineNode, own: CutDraft | null, stored: AnnCut | null,
-                  body: Pick<CutDraft, 'start' | 'end' | 'deny'>): void {
+                  body: Pick<CutDraft, 'start' | 'end' | 'deny' | 'withdrawn'>): void {
     const next: CutDraft = { id: own ? own.id : stored?.id ?? null, base: own ? own.base : stored,
                              node: b.node, seen: b.seen.map(([x, y]) => [x, y]), ver: b.ver }
     if (body.start !== undefined) next.start = body.start
     if (body.end !== undefined) next.end = body.end
     if (body.deny) next.deny = true
+    if (body.withdrawn) next.withdrawn = true
     if (b.ref) next.ref = [b.ref[0], b.ref[1]]
     draft.value = { ...d, cuts: own ? d.cuts.map(c => (c === own ? next : c)) : [...d.cuts, next] }
   }
@@ -549,7 +550,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const rec = own ?? stored
     const sp = rec && dialed(rec) ? stretchOfCut(rec) : null
     if (!sp) return
-    putCut({ ...d, lines: setStretch(d.lines, i, { start: sp[0], end: sp[1] }) }, b, own, stored, {})
+    putCut({ ...d, lines: setStretch(d.lines, i, { start: sp[0], end: sp[1] }) }, b, own, stored, { withdrawn: true })
   }
   /** `dates`:第 i 行第 j 块的日期显示 / 收起(块上的 show,只存 false);只管显示,块的别的样子、切法草稿都不动。 */
   function toggleShow(i: number, j: number): void {
@@ -571,9 +572,10 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     if (nb) draft.value = { ...d, lines: withBlock(d, i, j, nb) }
   }
 
-  /** 要存的切法草稿:行首上还挂着、对得上它的块的那些(拨过又把那一块拿掉的不存;补认按形状对)。 */
+  /** 要存的切法草稿:行首上还挂着、对得上它的块的那些(拨过又把那一块拿掉的不存;补认按形状对),外加 `to stretch`
+   *  撤回的(之后拿掉了那个 node,撤回照样算数)。 */
   function usedCuts(d: D): CutDraft[] {
-    return d.cuts.filter(c => d.lines.some(l => l.nodes.some(b => blockHasCut(c, b))))
+    return d.cuts.filter(c => c.withdrawn || d.lines.some(l => l.nodes.some(b => blockHasCut(c, b))))
   }
   /** 拨到和同一个 node 上另一份切法记录相交的 node(存不了,界面标出来)。 */
   const clash = computed<string[]>(() => {
