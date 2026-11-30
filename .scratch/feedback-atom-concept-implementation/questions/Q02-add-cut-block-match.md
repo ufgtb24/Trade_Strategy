@@ -78,3 +78,4 @@ Recommended: 按形状认
 
 - 2026-11-30 question-Q02：Blocks 补上 11（在做，状态不变）。选 B 时它要撤掉已做的按形状认，选 A 时要多做两样，合回前都得知道答案。
 - 2026-11-30 question-Q02：简报完成
+- 2026-11-30 ticket-11：独立审查（需求轴，`impl/11-deny-add-seen-fallback:.scratch/feedback-atom-concept-implementation/evidence/11/review-spec.md` (c)2）对按形状认另点出两处会认错：两边都没有 `ref` 时，一份补认对上这只股票上同一个 node 的所有无 `ref` 块（路线 A 的退路默认针对的就是它）；没有事件的块取存下的第一段当 `ref`，一处存了两次形状时取哪段是随意的（这时补认挂到第一次形状上）。票 11 停在合回前等这题；路线 A 多做的两样等定了再做。
