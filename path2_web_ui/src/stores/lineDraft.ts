@@ -42,8 +42,8 @@
  *   当前行拨得动的块能拖端头,dialToHead 把一头直接拨到松手那根 K 线(拦法同拨,走同一条改切法草稿的路);heldCuts 是
  *   这份草稿存时会改到的(usedCuts:拨过又把 node 从行首拿掉的那份不算,存时不写它)、或行首上显示着的切法记录,
  *   副图上不再另画它们的虚线。
- * - 宿主可以不给补认(addable 为假:副图上起的切法记录对着的是选中的那一个事件),也可以给切法记录带的那句话
- *   (cutNote;不给时照它对着的那份已有记录的)。cutAt 给出一块对着的切法(草稿里的或已有的)。
+ * - 宿主可以给切法记录带的那句话(cutNote;不给时照它对着的那份已有记录的)。cutAt、addAt 给出一块对着的切法、
+ *   补认(草稿里的或已有的)。
  */
 import { computed, ref, watch, type Ref } from 'vue'
 import {
@@ -98,8 +98,6 @@ export interface LineDraftHost<D extends LineDraftCore> {
   holdEsc: (layer: EscLayer, exit: () => void) => () => void
   /** 这里的行能不能挂现象时段(反馈能;正样本不挂,依据在哪几天由成员框给)。不给为不能 */
   stretchable?: boolean
-  /** 块上给不给 `add`(补认)。不给为给;副图上起的切法记录不给(它对着的是选中的那一个事件) */
-  addable?: boolean
   /** 存切法记录时带的那句话(空串 = 不带);不给时照它对着的那份已有记录的 */
   cutNote?: (d: D) => string
 }
@@ -355,7 +353,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
         buy,
         from: b.seen_from ?? null,
         deny: buy || !b.seen.length ? null : denied,
-        add: buy || host.addable === false ? null : {
+        add: buy ? null : {
           on, start: on ? addRec!.start ?? null : null, end: on ? addRec!.end ?? null : null,
           waiting: isAwaited(b),
         },
@@ -645,6 +643,12 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const b = d?.lines[i]?.nodes[j]
     return d && b ? cutOf(d, b) : { draft: null, stored: null }
   }
+  /** 第 i 行第 j 块对着的补认(按形状认;addOf):草稿里的,或已有、没被草稿顶替的那一份;没有块时两个都是 null。 */
+  function addAt(i: number, j: number): { draft: CutDraft | null; stored: AnnCut | null } {
+    const d = draft.value
+    const b = d?.lines[i]?.nodes[j]
+    return d && b ? addOf(d, b) : { draft: null, stored: null }
+  }
   /** 正在编辑的切法记录(编号):草稿里存时会改到的(usedCuts),和行首上的块对着的已有记录(拨过、认可过、否认的与补认)。
    *  副图上这几份不再另画虚线(画成这一份草稿的横杠,或正在改) */
   const heldCuts = computed<Set<string>>(() => {
@@ -686,6 +690,6 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     canAttach, buyNode, heads, dialHead, dialToHead, agreeHead, resetHead, denyHead, addHead, addDatesHead, takeSpan,
     cycleGroup, clash, cutWrites, hintPool, foreign, curNodes, lineOps, headOps,
     curStretch, stretchWaiting, stretchRedrag, stretchLanded, toggleStretch, stretchDates, stretchToDay, toStretchHead,
-    toggleShow, cutAt, heldCuts, bars,
+    toggleShow, cutAt, addAt, heldCuts, bars,
   }
 }

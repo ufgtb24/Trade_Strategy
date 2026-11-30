@@ -56,8 +56,12 @@ const FB_TIP: Record<WalkFeedbackState, string> = {
     + 'or an event on a band to say how to cut it',
   open: 'close the feedback panel (Esc)',
 }
-/** 选中的是副图 band 上的事件(开的是 `cut` 面板)、或 `cut` 面板开着时的悬停 */
-const CUT_TIP = { on: 'say how to cut the selected event (Enter)', open: 'close the cut panel (Esc)' } as const
+/** 选中的是副图 band 上的事件(开的是 `cut` 面板)、或 `cut` 面板开着时的悬停;waiting:`cut` 面板正等你在主图上拖一段
+ *  (补认的日期),这时按 Esc 只退出等待 */
+const CUT_TIP = {
+  on: 'say how to cut the selected event (Enter)', open: 'close the cut panel (Esc)',
+  waiting: 'close the cut panel (Esc twice: the first only stops waiting for a drag on the chart)',
+} as const
 
 const view = useViewStore()
 const ann = useAnnotationStore()
@@ -67,7 +71,7 @@ const bandCut = useBandCutStore()
 const fbTip = computed(() => {
   const st = props.feedback
   if (!st) return ''
-  if (st === 'open' && !fb.panel && bandCut.draft) return CUT_TIP.open
+  if (st === 'open' && !fb.panel && bandCut.draft) return bandCut.escTop === 'await_drag' ? CUT_TIP.waiting : CUT_TIP.open
   if (st === 'on' && !fb.selTarget && bandCut.target) return CUT_TIP.on
   return FB_TIP[st]
 })
@@ -126,6 +130,7 @@ const escActive = computed(() => !!info.value || !!fb.panel || !!bandCut.draft |
 const escTip = computed(() => {
   if (fb.escTop) return ESC_LAYER_TIP[fb.escTop]
   if (fb.panel) return 'Esc: close the feedback panel'
+  if (bandCut.escTop) return ESC_LAYER_TIP[bandCut.escTop]
   if (bandCut.draft) return 'Esc: close the cut panel'
   if (view.annotating && ann.tool) return 'Esc: turn off the tool'
   if (view.shiftPairPending) return 'Esc: cancel the pair query'

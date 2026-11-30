@@ -33,12 +33,13 @@
  *
  * - 页头:`cut`(悬停写这是什么)、股票;按住页头空白处拖走(只管这一次打开);
  * - 一行(./LinesEditor.vue 的 single):行首是这个事件的 node 块——日期先点再滚 / ↑↓ 拨、Shift 加速、空格认可、
- *   Backspace 回到没动、`deny`,和反馈行首里的块一样;副图这个 node 的 band 上这一块的横杠端头照样拖。下面一句话
- *   可写可不写(占位字 optional),存进切法记录的 note;
+ *   Backspace 回到没动、`deny`、`add`(补认,点了等你在主图上拖一段给它日期),和反馈行首里的块一样;副图这个 node
+ *   的 band 上这一块的横杠端头照样拖。下面一句话可写可不写(占位字 optional),存进这个面板存的每一份切法记录的 note;
  * - 页脚:有没存的改动时写 `unsaved`;save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
- *   认可一头,或 deny)、`cut`(拨到和同一个 node 上另一份相交);
- * - 位置、点面板外就关(点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts)、Enter 存、Esc 关、
- *   焦点在面板里时按键挡在面板里,都同反馈面板(./FeedbackPanel.vue,判法共用 ./feedbackPanel.ts)。
+ *   认可一头,或 deny、add)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);
+ * - 位置、点面板外就关(点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
+ *   按在主图上不算,带 data-feedback-await)、Enter 存、Esc 逐层退(先退出等你拖一段,再关)、焦点在面板里时按键
+ *   挡在面板里,都同反馈面板(./FeedbackPanel.vue,判法共用 ./feedbackPanel.ts)。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBandCutStore, type BandCutProblem } from '../stores/bandCut'
@@ -62,7 +63,7 @@ const CUT_HINT = 'cut: how this node is cut on this shape here (an annotated cut
   + 'not tied to any feedback: a feedback or a pos sample here with the same node shows this same one'
 const PROBLEM_HINT: Record<BandCutProblem, string> = {
   end: 'move or agree at least one end of the dates first (click a date, then wheel or ↑ / ↓; Space agrees), '
-    + 'or deny the event',
+    + 'deny the event, or add one more of it',
   cut: 'the cut now overlaps another annotated cut of the same node on this symbol; only one may cover a stretch: '
     + 'move it back, or press Backspace on its dates',
 }
@@ -123,15 +124,16 @@ function endDrag() {
 let armTimer: ReturnType<typeof setTimeout> | null = null
 /** 面板外的这一次按下:按在哪(视口坐标)、那时是第几次打开、焦点原来在面板里的哪一处、是不是不算点面板外的按下 */
 let press: { x: number; y: number; opens: number; focus: HTMLElement | null; keep: boolean } | null = null
-/** 面板外按下:记下这一下(滚动条、data-feedback-keep 的控件、副图上当前行横杠的端头不算点面板外) */
+/** 面板外按下:记下这一下(滚动条、data-feedback-keep 的控件、副图上当前行横杠的端头、等你拖一段时按在主图上
+ *  不算点面板外) */
 function onDocDown(e: MouseEvent) {
   press = null
   const t = e.target as Node | null
   if (root.value && t && root.value.contains(t)) return
   if (t instanceof Element && t.closest('[data-feedback-opener]')) return
   const keep = (t instanceof Element
-    && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY)))
-    || pressKept(e)
+    && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY)
+        || (!!bc.awaiting && !!t.closest('[data-feedback-await]')))) || pressKept(e)
   const a = document.activeElement
   press = { x: e.clientX, y: e.clientY, opens: bc.opens, keep,
             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
