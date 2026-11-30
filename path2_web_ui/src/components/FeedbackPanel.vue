@@ -46,6 +46,9 @@
           <span>{{ n }}</span><span v-if="featureOf(n)" class="ann-biz fb-feat">{{ featureOf(n) }}</span>
         </button>
         <span v-if="!fb.panelNodes.length" class="ann-nil">none</span>
+        <button type="button" :class="['ann-btn', { on: fb.panelCurStretch, waiting: fb.stretchWaiting }]"
+                data-testid="feedback-stretch" :data-on="String(fb.panelCurStretch)" :data-waiting="String(fb.stretchWaiting)"
+                :title="stretchTitle" @mousedown.prevent @click="toggleStretch">+stretch</button>
       </div>
 
       <template v-if="p.legacy.length">
@@ -61,7 +64,8 @@
       <span class="ann-k" :title="LINES_TITLE">lines</span>
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="fb.lineOps" tid="feedback" placeholder="required"
                    :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="fb.headOps" :history-key="fb.opens"
-                   :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign" />
+                   :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign"
+                   :stretch-redrag="fb.stretchRedrag" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="UNPLACED_HINT">
       <span class="ann-k">dropped</span>
@@ -126,6 +130,9 @@
  *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
  *     虚线框)。点一个 = 挂到当前行的行首(当前行已写了字就在下面另起一行),按钮加黑边表示当前行挂着它,
  *     再点一下拿掉;这只股票的 app 还没跑出结果时点不了(块里的日期从它取)。没有可点的写灰字 none;
+ *     末尾的 `+stretch` 给当前行挂现象时段(这一行说的事出在哪几天,不表态任何 node 怎么切):点了等你在主图上拖一段
+ *     (按钮虚线框;点一根 = 一天;拖完落到当前行——还没写字、也没有现象时段时——或在它下面另起一行,光标落到那一行;
+ *     Esc 只退出等待,再按才关面板;再点一下不再等);当前行已挂着时按钮亮着,再点拿掉。终点到当天、重拖在行首那一块上;
  *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂:
  *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(写了字也挂在这一行,不另起),再点拿掉;
  *     只改字时存回仍是旧形状、它们照旧;挂了行首或标了原子要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
@@ -296,6 +303,22 @@ const reason = computed<Reason | null>(() => {
   if (ann.currentPattern === null) return 'no pattern'
   return failed.value && !fb.problems.length ? 'not saved' : null
 })
+
+/** `+stretch` 的悬停:等着拖时写等什么;当前行挂着时写再点拿掉;否则写它是什么、怎么挂 */
+const stretchTitle = computed(() => (fb.stretchWaiting
+  ? 'waiting for a drag on the main chart (a click is one day) for a stretch on the current line; '
+    + 'Esc or a click here stops waiting'
+  : fb.panelCurStretch ? "+stretch: the current line has a stretch; click to take it off"
+    : '+stretch: say on which days the thing this line describes happened, without saying how any node is cut: '
+      + 'click, then drag a span on the main chart (a click is one day); it goes on the current line '
+      + '(on a new line below if the current one already has text)'))
+/** 点 `+stretch`:拿掉当前行的现象时段时把光标放回那一行(按钮按下不夺焦点) */
+function toggleStretch() {
+  const i = fb.toggleStretch()
+  if (i >= 0) void editor.value?.focusLine(i)
+}
+// 现象时段拖完、挂上了:光标落到挂上的那一行(另起的那一行,或原来那一行)
+watch(() => fb.stretchLanded, () => { const p = fb.panel; if (p) void nextTick(() => editor.value?.focusLine(p.cur)) })
 
 /** 点一个 node 按钮(挂到行首或拿掉),随后把光标放进挂到的那一行的原话里:按钮按下不夺焦点,
  *  光标在原话里不妨碍接着点别的 node。 */
@@ -474,6 +497,8 @@ onBeforeUnmount(() => {
 .fb-tag { padding: 0 4px; border: 1.5px solid v-bind(UNMAPPED_EDGE); border-radius: 3px; background: #fff; cursor: help; }
 .fb-node { display: inline-flex; align-items: center; gap: 4px; }
 .fb-node.gone { border-style: dashed; }
+/* +stretch 正等你在主图上拖一段:虚线黑框(同行首块上 add 的等待) */
+.ann-btn.waiting { border: 1.5px dashed var(--ink); }
 /* 可挑的 issue:一条一行,多了在框里滚动;连着的那条黑边加左侧黑条(同按下的按钮:靠黑边认,不靠颜色) */
 .fb-issues { display: flex; flex-direction: column; gap: 3px; max-height: 138px; overflow-y: auto; min-width: 0; }
 .fb-issue {

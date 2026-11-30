@@ -7,8 +7,9 @@
 
 /**
  * 面板上会临时叠着、Esc 先退的几层,从上到下(spec 第 1 节「按键」:Esc 先关提示、再退出「等你在图上拖一段」、
- * 最后关面板):hints = 原话编辑器弹出的提示列表;await_drag = 点了行首块上的 `add`、等你在图上拖一段给补认日期
- * (stores/feedback.ts 的 awaiting)。
+ * 最后关面板):hints = 原话编辑器弹出的提示列表;await_drag = 等你在图上拖一段——点了行首块上的 `add` 给补认日期,
+ * 或点了 `+stretch`、现象时段的日期给现象时段(stores/lineDraft.ts 的 awaiting);退掉它只是不再等,补认留着、不带
+ * 日期,新挂的现象时段什么都不留,重拖的照旧。
  * 先后是固定的,和哪一层先叠上去无关。
  */
 export const ESC_LAYERS = ['hints', 'await_drag'] as const

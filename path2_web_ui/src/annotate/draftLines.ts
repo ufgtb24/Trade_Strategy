@@ -4,11 +4,13 @@
  *
  * 一行 = 行首(挂的 node,AnnLineNode)+ 原话。草稿里的原话是每行一段纯文字(text,不含换行:换行就是另起一行)
  * 加它里面的原子区间(atoms,见 annotate/atomText.ts;没有原子时不带这个键)。存的时候换成字串与原子交替的 body。
- * 打开一条已存的新形状反馈时,每行记着它原来的样子(base):现象时段、挑来的 from 照带;共享标识 issue 带不带由
+ * 打开一条已存的新形状反馈时,每行记着它原来的样子(base):挑来的 from 照带;共享标识 issue 带不带由
  * 保存时的安排给(annotate/sharedLines.ts:别处还共享着、原话又改了要先问 all / only this);不给安排时(只为
  * 查保存条件)原话没改过的才带。行首挂的 node 每块原样带着(见到的段、版本等只在加进来时取,不按当前版重取)。
+ * 行首的另一种槽是现象时段(stretch,DraftStretch,每行 0～1 段;原子反馈 spec 第 2 节「两种槽」):它是这一行
+ * 自己的、能加能改能拿掉,所以放在行上,不在 base 里;打开已存的时从存下的那一行取出来。
  * 这一次从提示里整行挑来的行记着挑来时的那一条(pick:共享标识、挑来的那一处、原话;annotate/hints.ts 的
- * LinePick),它不放进 base:base 里的现象时段是这一处自己的,挑来的那一处的不跟过来。
+ * LinePick),它不放进 base:这一行的现象时段是这一处自己的,挑来的那一处的不跟过来。
  *
  * 四条不变量照守:各行原话按顺序连起来(行与行之间一个换行)就是 note,一字不动;去掉行首和原子的标记后剩下的字
  * 仍是用户写的那段话(原子的字就在 text 里);整条至少一行有字才存得了(saveable)。只有末尾既没字、也没行首的
@@ -23,21 +25,41 @@
  *   原子跟着接过去;
  * - 改字(setText):给的是这一行改后的字与原子(编辑器按改动挪好的);粘贴进来带换行的字按换行拆成几行,
  *   拆出来的行没有行首,原子分到各自那一行;
+ * - 挂现象时段(placeStretch):点 `+stretch`、在主图上拖出一段后,落到当前行(还没写字、也还没有现象时段时)或在它
+ *   下面另起的一行;setStretch 改、拿掉一行的现象时段;
  * - 旧形状(note + 点出的 node)打开时按换行拆成没有行首的行(fromNote,严格按 '\n' 拆,空行留着);
  * - toStoredLines:各行 → 存进记录的 lines。
  */
-import { copyAnnLine, type AnnLine, type AnnLineNode, type NoteContent } from './model'
+import { copyAnnLine, type AnnLine, type AnnLineNode, type AnnStretch, type NoteContent } from './model'
 import { bodyOf, copyAtoms, fromBody, sameBody, shiftAtoms, splitByNewlines, type AtomSpan } from './atomText'
 import type { LinePick } from './hints'
 
-/** 草稿里的一行:原话的字、行首挂的 node;atoms 是字里的原子区间(没有原子时不带);base 是打开已存的
- *  新形状反馈时这一行原来的样子(新加的行没有);pick 是这一次从提示里整行挑来的那一条(没挑过不带)。 */
+/**
+ * 草稿里一行的现象时段:起点 start;toDay 为真时终点「到当天」(存成 {start, to_day: true}),否则终点是 end
+ * (存成 {start, end})。toDay 为真时 end 只是记着的、上一次拖出的终点(关掉「到当天」时回到它;打开已存的
+ * 「到当天」时没有),不存。
+ */
+export interface DraftStretch { start: string; end?: string; toDay?: true }
+
+/** 草稿里的一行:原话的字、行首挂的 node;atoms 是字里的原子区间(没有原子时不带);stretch 是这一行的现象时段
+ *  (没有不带);base 是打开已存的新形状反馈时这一行原来的样子(新加的行没有);pick 是这一次从提示里整行挑来的
+ *  那一条(没挑过不带)。 */
 export interface DraftLine {
   text: string
   nodes: AnnLineNode[]
   atoms?: AtomSpan[]
+  stretch?: DraftStretch
   base?: AnnLine
   pick?: LinePick
+}
+
+/** 存下的现象时段 → 草稿里的(「到当天」的没有终点)。 */
+export function draftStretch(st: AnnStretch): DraftStretch {
+  return 'to_day' in st ? { start: st.start, toDay: true } : { start: st.start, end: st.end }
+}
+/** 草稿里的现象时段 → 存进记录的:「到当天」存 {start, to_day: true},否则 {start, end}(没有终点时按单日)。 */
+export function storedStretch(st: DraftStretch): AnnStretch {
+  return st.toDay ? { start: st.start, to_day: true } : { start: st.start, end: st.end ?? st.start }
 }
 
 /** 一行换上新的字与原子(没有原子就去掉 atoms 键),其余照旧。 */
@@ -54,11 +76,13 @@ export function fromNote(note: string): DraftLine[] {
   return note.split('\n').map(text => ({ text, nodes: [] }))
 }
 
-/** 已存的新形状 lines → 草稿行(原话换成字与原子区间,行首拷一份,原来的样子记在 base)。 */
+/** 已存的新形状 lines → 草稿行(原话换成字与原子区间,行首挂的 node 拷一份、现象时段取出来,原来的样子记在 base)。 */
 export function fromStored(lines: readonly AnnLine[]): DraftLine[] {
   return lines.map((l) => {
     const { text, atoms } = fromBody(l.body)
-    return { ...withText({ text: '', nodes: copyAnnLine(l).nodes ?? [] }, text, atoms), base: copyAnnLine(l) }
+    const line = withText({ text: '', nodes: copyAnnLine(l).nodes ?? [] }, text, atoms)
+    if (l.stretch) line.stretch = draftStretch(l.stretch)
+    return { ...line, base: copyAnnLine(l) }
   })
 }
 
@@ -72,9 +96,9 @@ export function hasHeads(lines: readonly DraftLine[]): boolean {
   return lines.some(headed)
 }
 
-/** 这一行有没有行首(挂了 node,或原来带着现象时段)。 */
+/** 这一行有没有行首(挂了 node,或挂了现象时段)。 */
 export function headed(l: DraftLine): boolean {
-  return l.nodes.length > 0 || !!l.base?.stretch
+  return l.nodes.length > 0 || !!l.stretch
 }
 
 /** 有没有哪一行标了原子。 */
@@ -119,6 +143,32 @@ export function toggleNode(lines: readonly DraftLine[], cur: number, node: strin
   }
   all.splice(i + 1, 0, { text: '', nodes: [block()] })
   return { lines: all, cur: i + 1 }
+}
+
+/**
+ * 现象时段落到哪一行(点 `+stretch` 后在主图上拖出了一段;同 toggleNode 的「起一行」):当前行还没写字(去首尾空白后
+ * 为空)、也还没有现象时段,就挂在这一行;否则在它下面另起一行、行首是它。返回新的各行与挂上的那一行。cur 越界时按
+ * 最后一行算。
+ */
+export function placeStretch(lines: readonly DraftLine[], cur: number, st: DraftStretch): { lines: DraftLine[]; cur: number } {
+  const all = lines.length ? [...lines] : [blankLine()]
+  const i = Math.min(Math.max(cur, 0), all.length - 1)
+  const line = all[i]
+  if (line.text.trim() === '' && !line.stretch) {
+    all[i] = { ...line, stretch: { ...st } }
+    return { lines: all, cur: i }
+  }
+  all.splice(i + 1, 0, { text: '', nodes: [], stretch: { ...st } })
+  return { lines: all, cur: i + 1 }
+}
+
+/** 第 i 行的现象时段换成 st(不给 = 拿掉);返回新的各行。 */
+export function setStretch(lines: readonly DraftLine[], i: number, st?: DraftStretch): DraftLine[] {
+  return lines.map((l, k) => {
+    if (k !== i) return l
+    const { stretch: _old, ...rest } = l
+    return st ? { ...rest, stretch: { ...st } } : rest
+  })
 }
 
 /**
@@ -169,7 +219,7 @@ function storedLine(l: DraftLine, share?: LineShare): AnnLine {
   const body = bodyOf(l.text, l.atoms)
   const out: AnnLine = { body }
   if (l.nodes.length) out.nodes = l.nodes
-  if (l.base?.stretch) out.stretch = l.base.stretch
+  if (l.stretch) out.stretch = storedStretch(l.stretch)
   const issue = share ? share.issue : !l.pick && l.base && sameBody(l.base.body, body) ? l.base.issue : undefined
   if (issue) out.issue = issue
   const from = share ? share.from : l.pick?.from ?? l.base?.from

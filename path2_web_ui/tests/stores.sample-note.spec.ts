@@ -308,7 +308,7 @@ describe('Esc 逐层退', () => {
     await nextTick()
     sn.toggleNode('step')
     sn.headOps.add(0, 0)
-    expect(sn.awaiting).toEqual({ node: 'step', ref: STEP_BLOCK.ref })
+    expect(sn.awaiting).toEqual({ kind: 'add', node: 'step', ref: STEP_BLOCK.ref })
     expect(sn.escape()).toBe(true)
     expect(sn.awaiting).toBeNull()
     expect(sn.heads[0][0].add).toMatchObject({ on: true, start: null })

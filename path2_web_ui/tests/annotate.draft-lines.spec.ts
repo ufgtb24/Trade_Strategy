@@ -158,9 +158,10 @@ describe('整行挑来的行(pick)与保存时的共享安排', () => {
     expect(toStoredLines(lines, [{ issue: 'i-pc-7', from: 'f-pc-3' }, {}]))
       .toEqual([{ body: ['量不够'], issue: 'i-pc-7', from: 'f-pc-3' }, { body: ['自己写的'] }])
   })
-  it('挑来的那一行不带挑来那一处的现象时段:现象时段只照这一行原来的(base)', () => {
+  it('挑来的那一行不带挑来那一处的现象时段:现象时段只照这一行自己的', () => {
     const base: AnnLine = { body: ['原来的'], stretch: { start: '2025-01-02', end: '2025-01-03' } }
-    expect(toStoredLines([{ text: '量不够', nodes: [], base, pick }], [{ from: 'f-pc-3' }]))
+    const [own] = fromStored([base])
+    expect(toStoredLines([{ ...own, text: '量不够', pick }], [{ from: 'f-pc-3' }]))
       .toEqual([{ body: ['量不够'], stretch: { start: '2025-01-02', end: '2025-01-03' }, from: 'f-pc-3' }])
   })
   it('要存的各行:末尾的空行去掉(安排和存的各行一一对应)', () => {
