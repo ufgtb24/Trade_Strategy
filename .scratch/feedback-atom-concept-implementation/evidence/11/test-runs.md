@@ -25,5 +25,5 @@
 - 后端：`test_annotation_heads.py`、`test_annotation_revision.py`、`test_head_block_examples.py`、`test_annotation_changes.py` 116 条全过；新加的两条（`hit_user_spans` 不算补认、摘要两份都列）去掉改动时都会挂。
 - e2e：`feedback-deny-add` / `feedback-lines` / `feedback-cuts` 三个文件 14 例，改完四样后跑一次、复审改完后再跑一次，都全过。
 - 99f1452（只改 `escLayers.ts` 的说明）上又跑一遍全量 `run_suite.py run`：同上，`ok=206`、`known=3`，没有新失败。
-- e2e 全量只在 3ee6219 上跑过；其后改的是块字段取法与摘要。e2e 里另外挂 node、读块的文件（`feedback-panel-keep`、`annotate-ref-peaks`、`feedback`）在 99f1452 上补跑：第一次 15 例里 `feedback.spec.ts:640` 挂了一次（第 905 行，竖带边上的光标读到 `crosshair`、期望 `ew-resize`），单跑这一例过，三个文件再跑一遍 15 例全过；这一例在基线与 3ee6219 的全量里都过，按偶发记，不是本票引起的（那一处只有等你拖一段时才给 `crosshair`，这个文件不点 `add`）。
+- e2e 全量只在 3ee6219 上跑过；其后改的是块字段取法与摘要。e2e 里另外挂 node、读块的文件（`feedback-panel-keep`、`annotate-ref-peaks`、`feedback`）在 99f1452 上补跑：第一次 15 例里 `feedback.spec.ts:640` 挂了一次（第 905 行，竖带边上的光标读到 `crosshair`、期望 `ew-resize`），单跑这一例过，三个文件再跑一遍 15 例全过；这一例在基线与 3ee6219 的全量里都过，按偶发记，不是本票引起的（`feedback` 工具亮着、没认出鼠标在竖带边上时本来就给 `crosshair`；本票只在等你拖一段时多给它，这个文件不点 `add`，进不了等待）。
 - 端口改回 8001 / 5171、去掉 skip-worktree 之后 `git status` 干净；8091 / 5191 上没留下进程。
