@@ -1569,10 +1569,13 @@ def test_rename_written_and_read_back(mp):
     assert L.current_node("old_plat", L.renames(_session(mp))) == "base"
     assert L.current_node("bo", L.renames(_session(mp))) == "bo"
     text = _read(mp)
-    assert L.record_rename(mp, "plat", "base", where="plat") == "这一行已经记了这几句,没写"
+    assert L.record_rename(mp, "plat", "base", where="plat") == "已经记了这次改名(旧名现在就对到这个新名),没写"
+    assert L.record_rename(mp, "old_plat", "base", where="plat") == "已经记了这次改名(旧名现在就对到这个新名),没写"
     assert _read(mp) == text
     L.record_rename(mp, "base", "plat", where="plat", date="2026-11-30")      # 又改回 plat
     assert L.renames(_session(mp)) == {"old_plat": "plat", "base": "plat"}
+    L.record_rename(mp, "plat", "base", where="plat", date="2026-12-01")      # 再改过去:同一句照记,按后记的算
+    assert L.renames(_session(mp)) == {"old_plat": "base", "plat": "base"}
 
 
 @pytest.mark.parametrize("call, pattern", [

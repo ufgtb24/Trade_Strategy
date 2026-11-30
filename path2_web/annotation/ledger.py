@@ -2153,18 +2153,16 @@ def rename_sentence(old: str, new: str, *, app_nodes=None) -> str:
 def record_rename(path, old: str, new: str, *, where: Optional[str] = None, row: Optional[int] = None,
                   new_row: bool = False, date: Optional[str] = None, mod=None) -> str:
     """记一次 node 改名(rename_sentence;给了 mod 时核新名在 app 里、旧名不在):接在 where(缺省是新名)那一行后面,
-    开头词不动;那一行还没有时 new_row=True 新起一行(where 缺省新名,from 为空,开头词 noted)。同一句已记过不重写。"""
+    开头词不动;那一行还没有时 new_row=True 新起一行(where 缺省新名,from 为空,开头词 noted)。已记的改名里旧名现在
+    就对到这个新名时不重写(按现在的对应比,不按句子比:改回去之后再改过来要照记)。"""
     path, lay = _open(path)
     date = _date(date)
     sentence = rename_sentence(old, new, app_nodes=_app_nodes(mod))
+    if renames(lay.sess()).get(old) == new:
+        return "已经记了这次改名(旧名现在就对到这个新名),没写"
     where = where or (None if row is not None and not new_row else new)
-
-    def same(s: str):
-        got = renames_in(f"{date} {s}")
-        return (got[0].old, got[0].new) if got else s
-
     return _record_sentences(path, lay, [sentence], where=where, row=row, new=new_row, from_ids=(),
-                             head="noted" if new_row else None, date=date, mod=mod, same=same)
+                             head="noted" if new_row else None, date=date, mod=mod)
 
 
 # ───────────────────────── 定格 ─────────────────────────
