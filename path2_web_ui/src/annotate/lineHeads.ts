@@ -22,18 +22,22 @@
  *     event 起止共用至少一根 K 线(同一个 hit 自然算;哪一边没有基准 event 时不拦,只看共用 K 线)。
  *     所以一族里各段起点相同、终点不同的(开口)是一组;同一天被两次形状买时各是各的组;点事件各天各是一组;
  *   · 每组的 ref:这一处存下的基准 event 起止(反馈的 reference.spans,按存下的先后)里,第一段与这一组的 hit
- *     的基准 event 共用 K 线的(按共用认、不按相等认:存下的是写反馈那一版的起止);没有就不带;
+ *     的基准 event 共用 K 线的(按共用认、不按相等认:存下的是写反馈那一版的起止);存了而对不上任何一段时不带。
+ *     这一处一段都没存时(正样本、盲看标记不存,早先的旧反馈可能没存;存了空的同没存)退到这一组的 hit 的基准
+ *     event 起止,有几段取第一段,没有就不带(spec 第 5 节、agent 默认 D18,同第 3 节「从 band 上起的」);
  *   · 组的先后:组里的 hit 在这一处范围 [start, end] 里最早的买点日先(没有的排最后),同一天按见到的段的
  *     起止;默认绑第一组(agent 默认 D4:几个事件组默认绑第一个买点日那次的);
  *   · 块:有组时 {node, seen: 第一组的各段, ver, ref?, seen_from}(行首上用 `×n` 换到第 k 组时取第 k 组);
  *     没有组时 {node, seen: [], ver, ref?}:见到的段为空(块上写 none,自己在图上拖一段设日期),ref 取这一处存下的
- *     第一段基准 event 起止(没存为没有)——块虽没有事件组,仍属于这一处这次形状,补认靠它对回这一块(./headCuts.ts 的
+ *     第一段基准 event 起止;一段都没存时退到这一处的基准 event 起止(这一处的 hit 的,没有 hit 时这一处的候选的),
+ *     有几段取第一段,没有就不带——块虽没有事件组,仍属于这一处这次形状,补认靠它对回这一块(./headCuts.ts 的
  *     sameAdd)。
  * - 见到的段的退路(spec 第 2 节「这一处当前版已不买时」;blockGroups):这一处当前版的 hit 一个都没有时,依次退到
  *   ① 没成买点的候选(candidateShapes 换出的四样:买点 node 的事件日期落在这一处范围 [start, end] 里的复合事件,
  *     连同它里面这个 node 的事件;带边的 app 里这个 node 不在那个复合事件里时取不到,跳过),组的连法、ref 同 hit,
  *     组的先后先排 ref 取得到的(和这一处存下的基准 event 起止同一次形状的),再照 hit 的先后——候选没成买点,
- *     「第一个买点日」认不出这一处是哪次形状,存下的基准 event 起止才认得出;seen_from 'candidate';
+ *     「第一个买点日」认不出这一处是哪次形状,存下的基准 event 起止才认得出;一段都没存时(ref 是退出来的,
+ *     认不出哪次形状)只照 hit 的先后;seen_from 'candidate';
  *   ② 写反馈那一版存下的段(OldSegments):这条反馈存下的行首里这个 node 的块(各块的见到的段各是一组,版本、ref
  *     照那一块),没有就取存下的基准 event 起止(只有基准 node 有,共用 K 线的连成一组,ref 同 hit 的取法,版本取
  *     这条反馈存下的 app 版本);seen_from 'old';
@@ -155,9 +159,16 @@ function connect(hits: readonly HitShape[], place: HeadPlace, node: string,
   })
 }
 
-/** 组的 ref:存下的基准 event 起止里,第一段与 refs(这一组的基准 event)共用 K 线的;没有就不带。 */
+/** 这一处有没有存下基准 event 起止(没存、存了空的都算没存)。 */
+const hasStored = (stored: readonly (readonly [string, string])[] | null): stored is readonly (readonly [string, string])[] =>
+  !!stored && stored.length > 0
+
+/**
+ * 组的 ref:存下的基准 event 起止里,第一段与 refs(这一组的基准 event)共用 K 线的,存了而对不上时不带;
+ * 一段都没存时退到 refs 升序的第一段,没有就不带。
+ */
 function withRef(g: EventGroup, refs: readonly Span[], stored: readonly (readonly [string, string])[] | null): EventGroup {
-  const ref = (stored ?? []).find(s => refs.some(r => overlaps(s, r)))
+  const ref = hasStored(stored) ? stored.find(s => refs.some(r => overlaps(s, r))) : sortedSpans(refs)[0]
   if (ref) g.ref = [ref[0], ref[1]]
   return g
 }
@@ -257,18 +268,28 @@ export function blockGroups(shapes: readonly HitShape[], place: HeadPlace, node:
     const groups = connect(here, place, node, stored).sort(byFirstBuy)
     return { from: groups.length ? 'hit' : null, groups }
   }
+  const known = hasStored(stored)
   const cands = connect(placeCandidates(fallback.candidates ?? [], place), place, node, stored)
-    .sort((a, b) => (!a.ref === !b.ref ? byFirstBuy(a, b) : a.ref ? -1 : 1))
+    .sort((a, b) => (!known || !a.ref === !b.ref ? byFirstBuy(a, b) : a.ref ? -1 : 1))
   if (cands.length) return { from: 'candidate', groups: cands }
   const old = fallback.old ? oldGroups(fallback.old, node, stored) : []
   if (old.length) return { from: 'old', groups: old }
   return { from: null, groups: [] }
 }
 
-/** 没有事件组的块:见到的段为空,ref 取这一处存下的第一段基准 event 起止(没存不带)。 */
-function blankBlock(node: string, stored: readonly (readonly [string, string])[] | null, ver: string): AnnLineNode {
+/**
+ * 没有事件组的块:见到的段为空,ref 取这一处存下的第一段基准 event 起止;一段都没存时退到这一处的基准 event 起止
+ * (这一处的 hit 的,没有 hit 时这一处的候选的)升序的第一段,没有就不带。
+ */
+function blankBlock(shapes: readonly HitShape[], place: HeadPlace, node: string,
+                    stored: readonly (readonly [string, string])[] | null, ver: string, fallback: Fallback): AnnLineNode {
   const out: AnnLineNode = { node, seen: [], ver }
-  const first = stored?.[0]
+  let first: readonly [string, string] | undefined
+  if (hasStored(stored)) first = stored[0]
+  else {
+    const here = placeShapes(shapes, place)
+    first = sortedSpans((here.length ? here : placeCandidates(fallback.candidates ?? [], place)).flatMap(h => h.refs))[0]
+  }
   if (first) out.ref = [first[0], first[1]]
   return out
 }
@@ -276,7 +297,8 @@ function blankBlock(node: string, stored: readonly (readonly [string, string])[]
 /**
  * 一个 node 加到行首时块里存的样子(键序同存储:node、seen、ver、ref、seen_from):绑这一处的第 k 组(缺省第一组;
  * 用 `×n` 换组时给 k),组与来源照 blockGroups(没给 fallback 时只看当前版的 hit);没有组(或没有第 k 组)时是
- * 空白块(见到的段为空,ref 取存下的第一段,不带 seen_from)。版本:hit 与候选取 ver,写反馈那一版存下的段取它自己的。
+ * 空白块(见到的段为空,ref 取存下的第一段、没存时退到这一处的基准 event 起止,不带 seen_from)。版本:hit 与候选取
+ * ver,写反馈那一版存下的段取它自己的。
  * @param ver 取见到的段时的 app 版本(这只股票这一次现算结果的版本)
  */
 export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: string,
@@ -284,7 +306,7 @@ export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: s
                           fallback: Fallback = {}): AnnLineNode {
   const { from, groups } = blockGroups(shapes, place, node, stored, fallback)
   const g = groups[k]
-  if (!g || !from) return blankBlock(node, stored, ver)
+  if (!g || !from) return blankBlock(shapes, place, node, stored, ver, fallback)
   const out: AnnLineNode = { node, seen: g.seen.map(([a, b]) => [a, b]), ver: g.ver ?? ver }
   if (g.ref) out.ref = [g.ref[0], g.ref[1]]
   out.seen_from = from

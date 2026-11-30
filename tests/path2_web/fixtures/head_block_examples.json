@@ -4,7 +4,7 @@
   "days:K 线下标 → 日期;analysis:单股预览序列化形状的事件与 hit(top 是各条流的全部事件,后端还原假结果用;最后三个 plat 是没被任何 hit 绑着的复合事件,即候选);end_node:买点 node;reference:基准 node。",
   "hit_shapes:几个 hit 换成的四样(起点、买点日、基准 event 起止、各 node 的事件起止),前后端的适配层都要给出这个;B18 的 pk 那一项是几个 node 共用一条流的情形:事件的 node_id 记成 bo,绑在 hit 的键 pk 下,按键归 pk、不归 bo。",
   "cand_shapes:每个候选(按事件编号)换成的四样,同 hit_shapes 的口径:买点 node 所属的复合事件(end_node 的第一段)没被 hit 绑着的,当成只绑它自己的 hit;前后端的适配层都要给出这个。",
-  "cases:一处(place:target、start、end、family_start)+ 存下的基准 event 起止 stored(没存为 null)+ node,可选 old 是写反馈那一版存下的段({ver, blocks?, reference?});expect 是块(没写 ver 时 ver 照传入的写,写了的是写反馈那一版的版本);groups 是这一处这个 node 的事件组个数(退路的各档同样数);declared 给了 null 时按没声明基准 node 取。"
+  "cases:一处(place:target、start、end、family_start)+ 存下的基准 event 起止 stored(没存为 null)+ node,可选 old 是写反馈那一版存下的段({ver, blocks?, reference?});expect 是块(没写 ver 时 ver 照传入的写,写了的是写反馈那一版的版本);groups 是这一处这个 node 的事件组个数(退路的各档同样数);declared 给了 null 时按没声明基准 node 取。stored 为 null 或空数组都是这一处没存:块的 ref 退到这一组(没有事件的块看这一处)的基准 event 起止,有几段取第一段。"
  ],
  "days": [
   "2025-01-02",
@@ -991,7 +991,7 @@
    "groups": 2
   },
   {
-   "name": "没存基准 event 起止:不带 ref",
+   "name": "没存基准 event 起止:ref 退到这一组的 hit 的基准 event 起止(B19 的阶跃)",
    "place": {
     "target": "point",
     "start": "2025-01-29",
@@ -1007,12 +1007,16 @@
       "2025-01-24"
      ]
     ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
     "seen_from": "hit"
    },
    "groups": 2
   },
   {
-   "name": "存下的基准 event 起止和这一组的 hit 不共用 K 线:不带 ref",
+   "name": "存下的基准 event 起止和这一组的 hit 不共用 K 线:不带 ref(存了就不退)",
    "place": {
     "target": "point",
     "start": "2025-01-29",
@@ -1364,7 +1368,7 @@
    "groups": 2
   },
   {
-   "name": "退路①:同上、没存基准 event 起止:同一天照见到的段起止排,02-04 那次先,不带 ref",
+   "name": "退路①:同上、没存基准 event 起止:同一天照见到的段起止排,02-04 那次先;ref 退到这个候选的基准 event 起止",
    "place": {
     "target": "point",
     "start": "2025-02-10",
@@ -1379,6 +1383,10 @@
       "2025-02-04",
       "2025-02-05"
      ]
+    ],
+    "ref": [
+     "2025-02-04",
+     "2025-02-05"
     ],
     "seen_from": "candidate"
    },
@@ -1767,7 +1775,7 @@
    "groups": 0
   },
   {
-   "name": "退路③:都没有、也没存基准 event 起止:空白,不带 ref",
+   "name": "退路③:都没有、也没存基准 event 起止,这一处也没有基准 node 的事件:空白,不带 ref",
    "place": {
     "target": "point",
     "start": "2025-02-11",
@@ -1778,6 +1786,88 @@
    "expect": {
     "node": "new_plat",
     "seen": []
+   },
+   "groups": 0
+  },
+  {
+   "name": "没存基准 event 起止、这一处有 hit 但没有这个 node 的事件:空白块的 ref 退到这一处的 hit 的基准 event 起止",
+   "place": {
+    "target": "point",
+    "start": "2025-01-28",
+    "end": "2025-01-28"
+   },
+   "stored": null,
+   "node": "bo",
+   "expect": {
+    "node": "bo",
+    "seen": [],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ]
+   },
+   "groups": 0
+  },
+  {
+   "name": "同上、这一处两次形状(B19、C19):有几段取第一段",
+   "place": {
+    "target": "point",
+    "start": "2025-01-29",
+    "end": "2025-01-29"
+   },
+   "stored": null,
+   "node": "neg",
+   "expect": {
+    "node": "neg",
+    "seen": [],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ]
+   },
+   "groups": 0
+  },
+  {
+   "name": "存了空的(一段都没取出)同没存:ref 退到这一组的 hit 的基准 event 起止",
+   "place": {
+    "target": "point",
+    "start": "2025-01-28",
+    "end": "2025-01-28"
+   },
+   "stored": [],
+   "node": "step",
+   "expect": {
+    "node": "step",
+    "seen": [
+     [
+      "2025-01-23",
+      "2025-01-24"
+     ]
+    ],
+    "ref": [
+     "2025-01-23",
+     "2025-01-24"
+    ],
+    "seen_from": "hit"
+   },
+   "groups": 1
+  },
+  {
+   "name": "退路③:当前版这一处不买、候选里没有这个 node、没有存下的段,也没存基准 event 起止:空白块的 ref 退到这一处候选的基准 event 起止",
+   "place": {
+    "target": "point",
+    "start": "2025-02-07",
+    "end": "2025-02-07"
+   },
+   "stored": null,
+   "node": "pk",
+   "expect": {
+    "node": "pk",
+    "seen": [],
+    "ref": [
+     "2025-02-04",
+     "2025-02-05"
+    ]
    },
    "groups": 0
   }
