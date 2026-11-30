@@ -1,6 +1,7 @@
 <template>
   <div ref="root" class="ln-list" :data-testid="`${tid}-lines`">
-    <div v-for="(line, i) in lines" :key="i" :class="['ln', { cur: i === cur }]" :data-testid="`${tid}-line`" :data-line="i">
+    <div v-for="(line, i) in lines" :key="ids[i] ?? `x${i}`" :class="['ln', { cur: i === cur }]" :data-testid="`${tid}-line`"
+         :data-line="i">
       <span v-if="lines.length > 1" class="ann-sym ln-no" title="line number (only shown, not saved)">{{ i + 1 }}</span>
       <div class="ln-body">
         <div v-if="line.nodes.length" class="ann-row ln-head" :data-testid="`${tid}-head`" :title="HEAD_HINT">
@@ -47,10 +48,22 @@
                   :title="headOf(i, j)!.tag!">≠app</span>
           </template>
         </div>
-        <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text" :data-testid="`${tid}-note`" rows="1"
-                  :value="line.text" :placeholder="i === 0 && !anyText ? placeholder : ''"
-                  @focus="ops.focus(i)" @input="onInput(i, $event)" @keydown="onKey(i, $event)" />
+        <!-- 原话:原生文本区叠在字底下的灰底高亮层上;两层的盒子与排版一模一样,原子的灰底才对得上字 -->
+        <div class="ln-ed">
+          <div :ref="(el) => setHl(i, el)" class="ann-area ln-text ln-hl" aria-hidden="true" :data-testid="`${tid}-atoms`"
+          ><template v-for="(g, k) in segmentsOf(line)" :key="k"><span v-if="g.atom" class="ln-atom" :data-testid="`${tid}-atom`"
+                :data-atom="g.text">{{ g.text }}</span><template v-else>{{ g.text }}</template></template>{{ '\u200b' }}</div>
+          <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text ln-in" :data-testid="`${tid}-note`" rows="1"
+                    spellcheck="false" :value="line.text" :placeholder="i === 0 && !anyText ? placeholder : ''"
+                    @focus="onFocus(i)" @blur="onBlur(i)" @input="onInput(i, $event)" @keydown="onKey(i, $event)"
+                    @beforeinput="onBeforeInput($event)" @compositionstart="onCompStart(i)" @compositionend="onCompEnd(i)"
+                    @keyup="onSelChange" @mousedown="onMouseDown" @mousemove="onHover(i, $event)" @scroll="syncHl(i)" />
+        </div>
       </div>
+    </div>
+    <div class="ann-row ln-tools">
+      <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="MARK_HINT"
+              @mousedown.prevent @click="markCur">to atom</button>
     </div>
   </div>
 </template>
@@ -60,7 +73,8 @@
  * 一行一行写的原话编辑器(原子反馈 spec 第 1 节「面板的一行」):每行上面是行首(挂的 node,一块一块的表单式
  * 小块:等宽、黑字、白底细框,写 node 名和这一处 app 切的起止,见 annotate/lineHeads.ts 的 blockDates;这一处
  * 没有它的事件写灰字 none;悬停写全每一段),下面是这一行的原话(正常字体,一个多行文本区、不含换行,随内容
- * 长高)。反馈面板用它(状态由装它的 store 管,这里只是样子和按键)。
+ * 长高)。反馈面板用它;正样本 note、盲看作答也装它(spec 第 1 节「一个组件三处用」)。状态由装它的一方管,
+ * 这里只是样子、按键和撤销栈。
  *
  * 状态不在这里:lines、cur(当前行)由装它的一方给,改动经 ops 回调(规则见 annotate/draftLines.ts)。
  * 按键(都在这一行自己的文本区上接,先于面板的守卫;输入法组字中一概不接,组字时 Enter 上屏、Esc 取消组字):
@@ -68,8 +82,24 @@
  * - Backspace 在行首(没选中字):这一行没有行首就接到上一行末尾;有行首的不并(先在 nodes 里点掉);
  * - Delete 在行末(没选中字):下一行没有行首就把它接上来;
  * - ↑ 在一行开头、↓ 在一行末尾:换到上一行末尾、下一行开头。
- * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后)。Enter、Esc 归面板(在 window 捕获阶段截下)。
+ * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后;粘进来的都是普通字,原子不随剪贴板走)。
+ * Enter、Esc 归装它的一方(反馈面板在 window 捕获阶段截下)。
  * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
+ *
+ * 原子(spec 第 1 节「原话编辑器的做法」「标原子」;纯函数在 annotate/atomText.ts):每行的原话是原生文本区,
+ * 原子画在字底下的灰底高亮层上(两层字体、字号、行高、内边距、边框宽、折行规则一样;原子不加粗、不换字体、
+ * 不加边距,相邻两个原子靠左边一道深色竖条分开;文本区在框里滚动时高亮层跟着滚,出了滚动条时高亮层右边让出
+ * 同样宽,折行才一样)。
+ * - 标原子:在一行里选中自己打的一段字,点 `to atom`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
+ *   入库,标了就是原子;
+ * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
+ *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
+ *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。输入法组字中不改文本区的值(会打断组字),碰坏的原子当场去掉
+ *   标记,剩下的字等组字结束再删;
+ * - 撤销用自己的快照栈(annotate/editHistory.ts):截下 Ctrl+Z、Ctrl+Y / Ctrl+Shift+Z 与右键菜单的撤销、重做;
+ *   撤销只换回原话(字与原子),行首照现在的;连着打字并成一步。historyKey 变了(面板关旧开新)就清空重来;
+ * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6)。
+ * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
  *
  * 行首的日期能拨(装它的一方给了 heads 与 headOps 时;规则见 annotate/headCuts.ts,状态在装它的 store):
  * - 每一头的日期是一个能取得焦点的小块(点事件 node 只有一个日子,起止一起挪);先点它取得焦点,再滚轮或 ↑↓
@@ -87,10 +117,19 @@
  * app / agree / moved;data-day 是这一头写的日子,开口又没动为空)、`<tid>-head-groups`(×n,data-group 是绑的第几组)、
  * `<tid>-head-tag`(≠app)、`<tid>-head-deny`(data-on)、`<tid>-head-add`(data-on、data-waiting)、
  * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`;块上 data-from 是见到的段从哪来(空白为空);
- * 原话的文本区 `<tid>-note`(写字的地方)。
+ * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
+ * 原子的字)、标原子的按钮 `<tid>-mark`。
  */
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import type { DraftLine } from '../annotate/draftLines'
+import {
+  applyEdit, atomEndingAt, atomStartingAt, canMark, findEdit, markAtom, removeRanges, snapCaret, snapSelection,
+  type AtomSpan, type Edit,
+} from '../annotate/atomText'
+import {
+  captureRows, clampCaret, createHistory, followExternal, pushSnap, rebaseTop, redo, restoreRows, undo,
+  type Caret, type History, type Snapshot,
+} from '../annotate/editHistory'
 import { blockDates, blockTitle } from '../annotate/lineHeads'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import type { AnnLineNode } from '../annotate/model'
@@ -99,12 +138,14 @@ import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
 export interface LinesOps {
   /** 光标进了第 i 行 */
   focus: (i: number) => void
-  /** 第 i 行的字改成 text(可能带换行);返回之后的当前行 */
-  setText: (i: number, text: string) => number
+  /** 第 i 行的字与原子改成 text、atoms(text 可能带换行;atoms 是 text 里的原子区间);返回之后的当前行 */
+  setText: (i: number, text: string, atoms: readonly AtomSpan[]) => number
   /** 第 i 行在第 at 个字处另起一行 */
   split: (i: number, at: number) => void
   /** 第 i 行接到上一行末尾;返回接缝处的光标位置,并不了返回 null */
   mergeUp: (i: number) => number | null
+  /** 各行整个换成 lines、当前行换成 cur(撤销 / 重做;各行的行首已由编辑器照现在的带上) */
+  restore: (lines: DraftLine[], cur: number) => void
 }
 
 /** 行首日期的改动(都按第 i 行第 j 块): */
@@ -138,7 +179,16 @@ const props = withDefaults(defineProps<{
   placeholder?: string
   /** 一行文本区最高多高(像素),再多在框里滚动 */
   maxLineH?: number
-}>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H })
+  /** 变了就清空撤销栈重来(装它的一方换了一份草稿时给个新值,如反馈面板每打开一次) */
+  historyKey?: number | string
+}>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0 })
+
+/** 原子的悬停(D6:该往原子里放什么) */
+const ATOM_WHAT = "Put in an atom what can be seen on the chart; write why it is bad in this place's own words"
+const ATOM_HINT = 'atom: one thing, to pick again at other places. Its words cannot be edited, only deleted whole '
+  + `(Backspace / Delete next to it; Ctrl+Z brings it back).\n${ATOM_WHAT}`
+const MARK_HINT = 'to atom (Alt+M): mark the words you selected in a line as an atom, one thing to pick again at other '
+  + `places; its words cannot be edited afterwards, only deleted whole.\n${ATOM_WHAT}`
 
 const HEAD_HINT = "this line's head: the nodes this line is about, each with the dates the app cuts it at here"
 const DIAL_HINT = `click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
@@ -217,15 +267,180 @@ function onDateWheel(i: number, j: number, which: HeadEnd, e: WheelEvent) {
 
 const root = ref<HTMLElement | null>(null)
 const els: (HTMLTextAreaElement | null)[] = []
+const hls: (HTMLElement | null)[] = []
 function setEl(i: number, el: unknown) { els[i] = el instanceof HTMLTextAreaElement ? el : null }
+function setHl(i: number, el: unknown) { hls[i] = el instanceof HTMLElement ? el : null }
 const anyText = computed(() => props.lines.some(l => l.text !== ''))
 
+/** 高亮层里的一段:原子或普通字(连起来就是这一行的字) */
+function segmentsOf(line: DraftLine): { text: string; atom: boolean }[] {
+  const out: { text: string; atom: boolean }[] = []
+  let i = 0
+  for (const a of line.atoms ?? []) {
+    if (a.s > i) out.push({ text: line.text.slice(i, a.s), atom: false })
+    out.push({ text: line.text.slice(a.s, a.e), atom: true })
+    i = a.e
+  }
+  if (i < line.text.length) out.push({ text: line.text.slice(i), atom: false })
+  return out
+}
+const atomsOf = (i: number): readonly AtomSpan[] => props.lines[i]?.atoms ?? []
+
+/** 高亮层跟上文本区:文本区出了竖滚动条时右边让出同样宽(折行才一样),滚动位置跟着文本区。 */
+function syncHl(i: number) {
+  const ta = els[i], hl = hls[i]
+  if (!ta || !hl) return
+  const cs = getComputedStyle(ta)
+  const px = (v: string) => parseFloat(v) || 0
+  const bar = Math.max(0, ta.offsetWidth - ta.clientWidth - px(cs.borderLeftWidth) - px(cs.borderRightWidth))
+  hl.style.paddingRight = bar ? `${px(cs.paddingRight) + bar}px` : ''
+  hl.scrollTop = ta.scrollTop
+}
 /** 文本区随内容长高(到上限为止);量不出内容高(还没排版)时不动 */
-function grow(el: HTMLTextAreaElement) {
+function grow(i: number) {
+  const el = els[i]
+  if (!el) return
   el.style.height = 'auto'
   if (el.scrollHeight > 0) el.style.height = `${noteHeight(el.scrollHeight, el.offsetHeight - el.clientHeight, props.maxLineH)}px`
+  syncHl(i)
 }
-function growAll() { for (const el of els.slice(0, props.lines.length)) if (el) grow(el) }
+function growAll() { for (let i = 0; i < props.lines.length; i++) grow(i) }
+
+// ── 行的编号与撤销栈(annotate/editHistory.ts):编号和各行一一对应,只在这里用(v-for 的 key、快照认行) ──
+let seq = 0
+const newId = () => ++seq
+const ids = ref<number[]>(props.lines.map(newId))
+let prevLines: readonly DraftLine[] = props.lines
+/** 这一下改动是编辑器自己做的(经 ops 改了各行):它怎么改了行的结构、改完光标在哪、算哪一种快照。
+ *  装它的一方改完各行后,下面的 watch 按它跟上行的编号、记快照;没有它的改动是编辑器之外改的。 */
+type Struct = { t: 'split'; i: number } | { t: 'merge'; i: number } | { t: 'paste'; i: number; n: number }
+interface Pending { kind: 'type' | 'edit' | 'compose' | 'restore'; struct: Struct[]; caret: Caret; ids?: number[] }
+let pending: Pending | null = null
+function expectChange(p: Pending) {
+  pending = p
+  // ops 没改出东西(watch 没来)就作废;等到下一个任务:ops 改完各行后的那一轮渲染(watch 在里面)是微任务
+  setTimeout(() => { if (pending === p) pending = null }, 0)
+}
+/** 现在的光标(焦点在哪一行的文本区里;不在任何一行时取当前行末尾) */
+function caretNow(): Caret {
+  const i = els.findIndex(el => !!el && el === document.activeElement)
+  const el = i >= 0 ? els[i] : null
+  if (el) return { line: i, s: el.selectionStart, e: el.selectionEnd }
+  const n = props.lines[props.cur]?.text.length ?? 0
+  return { line: props.cur, s: n, e: n }
+}
+const snapOf = (kind: Snapshot['kind'], caret: Caret): Snapshot =>
+  ({ rows: captureRows(props.lines, ids.value), caret, kind, t: Date.now() })
+let history: History = createHistory(snapOf('edit', caretNow()))
+/** 清空撤销栈重来;行数没变时各行编号照旧(不重建文本区,焦点和光标留着)。 */
+function resetHistory() {
+  if (ids.value.length !== props.lines.length) ids.value = props.lines.map(newId)
+  history = createHistory(snapOf('edit', caretNow()))
+}
+function applyStruct(list: number[], ops: readonly Struct[]): number[] {
+  const out = [...list]
+  for (const o of ops) {
+    if (o.t === 'split') out.splice(o.i + 1, 0, newId())
+    else if (o.t === 'merge') out.splice(o.i, 1)
+    else out.splice(o.i + 1, 0, ...Array.from({ length: o.n }, newId))
+  }
+  return out
+}
+watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
+  const p = pending
+  pending = null
+  if (key !== oldKey) resetHistory()
+  else if (!p) {
+    const next = followExternal(prevLines, ids.value, lines, newId)
+    if (next) { ids.value = next; rebaseTop(history, captureRows(lines, next)) } else resetHistory()
+  } else if (p.kind === 'restore') ids.value = p.ids!
+  else {
+    ids.value = applyStruct(ids.value, p.struct)
+    if (ids.value.length !== lines.length) resetHistory()
+    else if (p.kind !== 'compose') pushSnap(history, snapOf(p.kind, p.caret))
+  }
+  prevLines = lines
+  void nextTick(growAll)
+})
+
+/** 换回一份快照(撤销 / 重做):只换原话,行首照现在的;光标放回那时的地方。 */
+function applySnap(snap: Snapshot | null) {
+  if (!snap) return
+  const r = restoreRows(snap.rows, props.lines, ids.value)
+  const c = clampCaret(snap.caret, r.lines)
+  expectChange({ kind: 'restore', struct: [], caret: c, ids: r.ids })
+  props.ops.restore(r.lines, c.line)
+  void nextTick(() => {
+    const el = els[c.line]
+    if (!el) return
+    el.focus({ preventScroll: true })
+    el.setSelectionRange(c.s, c.e)
+    prevSel = { line: c.line, s: c.s, e: c.e }
+  })
+}
+const doUndo = () => applySnap(undo(history))
+const doRedo = () => applySnap(redo(history))
+
+// ── 光标与选区:落进原子就吸到边上 ──
+/** 上一次的选区(吸附之前看它判断哪一头动了;鼠标新拖出来的为 null,两头都往外扩) */
+let prevSel: { line: number; s: number; e: number } | null = null
+/** 刚按的方向键往哪边(1 右、-1 左、0 没按) */
+let arrowDir: -1 | 0 | 1 = 0
+/** 鼠标按着在拖(拖的时候不吸,改选区会打断浏览器的拖选;松手再吸) */
+let dragging = false
+let composing = false
+/** 焦点所在那一行的选区(`to atom` 按钮灰不灰用);焦点不在任何一行时为 null */
+const sel = ref<{ line: number; s: number; e: number } | null>(null)
+const markable = computed(() => {
+  const x = sel.value
+  const line = x ? props.lines[x.line] : null
+  return !!x && !!line && canMark(line.text, line.atoms ?? [], x.s, x.e)
+})
+
+function onSelChange() {
+  const i = els.findIndex(el => !!el && el === document.activeElement)
+  if (i < 0) return
+  const el = els[i]!
+  if (composing || dragging) return
+  const atoms = atomsOf(i)
+  const s = el.selectionStart, e = el.selectionEnd
+  if (atoms.length) {
+    if (s === e) {
+      const to = snapCaret(atoms, s, arrowDir)
+      if (to !== s) el.setSelectionRange(to, to)
+    } else {
+      const [ns, ne] = snapSelection(atoms, s, e, prevSel && prevSel.line === i ? prevSel : null)
+      if (ns !== s || ne !== e) el.setSelectionRange(ns, ne, el.selectionDirection)
+    }
+  }
+  arrowDir = 0
+  prevSel = { line: i, s: el.selectionStart, e: el.selectionEnd }
+  sel.value = { ...prevSel }
+}
+function onMouseDown(e: MouseEvent) { if (e.button === 0) dragging = true }
+function onMouseUp() {
+  if (!dragging) return
+  dragging = false
+  prevSel = null
+  setTimeout(onSelChange, 0)
+}
+function onFocus(i: number) {
+  props.ops.focus(i)
+  const el = els[i]
+  if (el) { prevSel = { line: i, s: el.selectionStart, e: el.selectionEnd }; sel.value = { ...prevSel } }
+}
+function onBlur(i: number) {
+  if (sel.value?.line === i) sel.value = null
+}
+/** 悬停在原子上时文本区的悬停提示换成原子的(高亮层不接鼠标,按原子那几个字的位置认) */
+function onHover(i: number, e: MouseEvent) {
+  const el = els[i], hl = hls[i]
+  if (!el || !hl) return
+  const over = [...hl.querySelectorAll('.ln-atom')].some(a => [...a.getClientRects()]
+    .some(r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom))
+  const title = over ? ATOM_HINT : ''
+  if (el.title !== title) el.title = title
+}
 
 /** 把光标放进第 i 行(caret 不给为行末),等这一轮的重新渲染之后。 */
 async function focusLine(i: number, caret?: number) {
@@ -235,45 +450,184 @@ async function focusLine(i: number, caret?: number) {
   el.focus({ preventScroll: true })
   const at = Math.min(caret ?? el.value.length, el.value.length)
   el.setSelectionRange(at, at)
+  prevSel = { line: i, s: at, e: at }
+}
+
+// ── 改字:认出改了哪一段,原子跟着挪;碰到原子的整个删 ──
+/** 组字的起点(认改动用)与组字中碰坏的原子剩下的字(组字结束再删) */
+let compStart = 0
+let doomed: AtomSpan[] = []
+/** 组字中又改了一下:还没删的残字跟着挪,被这一下碰到的残字剩下的部分照样等着删 */
+function carryDoomed(ed: Edit, fresh: AtomSpan[]) {
+  const r = applyEdit(doomed, ed)
+  doomed = [...r.atoms, ...r.cuts, ...fresh]
 }
 
 function onInput(i: number, e: Event) {
   const el = e.target as HTMLTextAreaElement
-  const v = el.value
-  if (!v.includes('\n')) { props.ops.setText(i, v); grow(el); return }
-  // 粘贴进来带换行:拆成几行,光标落在粘贴的字之后
-  const before = v.slice(0, el.selectionStart).replace(/\r\n/g, '\n')
-  const k = before.split('\n').length - 1
-  props.ops.setText(i, v)
-  void focusLine(i + k, before.length - before.lastIndexOf('\n') - 1)
+  const line = props.lines[i]
+  if (!line) return
+  const nv = el.value
+  if (nv === line.text) return
+  const atoms = line.atoms ?? []
+  const hint = composing ? compStart : prevSel && prevSel.line === i ? prevSel.s : el.selectionStart
+  const ed = findEdit(line.text, nv, hint, atoms)
+  const moved = applyEdit(atoms, ed)
+  let text = nv, next = moved.atoms, caret = el.selectionStart
+  if (composing) carryDoomed(ed, moved.cuts)
+  else if (moved.cuts.length) {
+    const r = removeRanges(text, next, moved.cuts, caret)
+    text = r.text; next = r.atoms; caret = r.caret
+    el.value = text
+    el.setSelectionRange(caret, caret)
+  }
+  const k = text.split('\n').length - 1
+  const kind = composing ? 'compose' : k > 0 || moved.cuts.length ? 'edit' : 'type'
+  const before = text.slice(0, caret)
+  const at = k > 0 ? { line: i + (before.split('\n').length - 1), s: before.length - before.lastIndexOf('\n') - 1 } : null
+  expectChange({ kind, struct: k > 0 ? [{ t: 'paste', i, n: k }] : [], caret: at ? { ...at, e: at.s } : { line: i, s: caret, e: caret } })
+  props.ops.setText(i, text, next)
+  prevSel = { line: i, s: caret, e: caret }
+  if (at) void focusLine(at.line, at.s)
+  else grow(i)
+}
+
+function onCompStart(i: number) {
+  composing = true
+  doomed = []
+  compStart = els[i]?.selectionStart ?? 0
+}
+/**
+ * 组字结束:删掉组字中碰坏的原子剩下的字,记一步快照(组字中的改动不记)。推到这一轮渲染之后做:组字的最后一下
+ * 改动(和有的浏览器在组字结束后补的那一下 input)这时才都进了各行。
+ */
+function onCompEnd(i: number) {
+  composing = false
+  const cuts = doomed
+  doomed = []
+  void nextTick(() => {
+    const el = els[i]
+    const line = props.lines[i]
+    if (el && line && cuts.length && el.value === line.text) {
+      const r = removeRanges(line.text, line.atoms ?? [], cuts, el.selectionStart)
+      el.value = r.text
+      el.setSelectionRange(r.caret, r.caret)
+      prevSel = { line: i, s: r.caret, e: r.caret }
+      expectChange({ kind: 'edit', struct: [], caret: { line: i, s: r.caret, e: r.caret } })
+      props.ops.setText(i, r.text, r.atoms)
+      return
+    }
+    pushSnap(history, snapOf('type', caretNow()))
+    if (el) prevSel = { line: i, s: el.selectionStart, e: el.selectionEnd }
+  })
+}
+
+/** 整个删掉第 i 行的原子 a(Backspace / Delete 紧贴着它时)。 */
+function dropAtom(i: number, a: AtomSpan) {
+  const el = els[i]
+  const line = props.lines[i]
+  if (!el || !line) return
+  const r = removeRanges(line.text, line.atoms ?? [], [a], a.s)
+  el.value = r.text
+  el.setSelectionRange(r.caret, r.caret)
+  expectChange({ kind: 'edit', struct: [], caret: { line: i, s: r.caret, e: r.caret } })
+  props.ops.setText(i, r.text, r.atoms)
+  prevSel = { line: i, s: r.caret, e: r.caret }
+  grow(i)
+}
+
+/** 第 i 行选中的字标成原子(标不了时不做事)。 */
+function mark(i: number) {
+  const el = els[i]
+  const line = props.lines[i]
+  if (!el || !line) return
+  const r = markAtom(line.text, line.atoms ?? [], el.selectionStart, el.selectionEnd)
+  if (typeof r === 'string') return
+  expectChange({ kind: 'edit', struct: [], caret: { line: i, s: r.span.e, e: r.span.e } })
+  props.ops.setText(i, line.text, r.atoms)
+  el.setSelectionRange(r.span.e, r.span.e)
+  prevSel = { line: i, s: r.span.e, e: r.span.e }
+  sel.value = { ...prevSel }
+}
+function markCur() { if (sel.value) mark(sel.value.line) }
+
+/** 右键菜单的撤销、重做也走自己的快照栈。 */
+function onBeforeInput(e: InputEvent) {
+  if (e.inputType === 'historyUndo') { e.preventDefault(); doUndo() }
+  else if (e.inputType === 'historyRedo') { e.preventDefault(); doRedo() }
 }
 
 function onKey(i: number, e: KeyboardEvent) {
-  if (isComposingKey(e) || e.ctrlKey || e.metaKey || e.altKey) return
+  if (isComposingKey(e)) return
+  const mod = e.ctrlKey || e.metaKey
+  if (mod && !e.altKey && (e.code === 'KeyZ' || e.key === 'z' || e.key === 'Z')) {
+    e.preventDefault()
+    if (e.shiftKey) doRedo(); else doUndo()
+    return
+  }
+  if (mod && !e.altKey && !e.shiftKey && (e.code === 'KeyY' || e.key === 'y')) { e.preventDefault(); doRedo(); return }
+  if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyM') { e.preventDefault(); mark(i); return }
+  if (mod || e.altKey) return
   const el = e.target as HTMLTextAreaElement
   const s = el.selectionStart, t = el.selectionEnd, n = el.value.length
+  const atoms = atomsOf(i)
   if (e.key === 'Enter' && e.shiftKey) {
     e.preventDefault()
-    if (s !== t) props.ops.setText(i, el.value.slice(0, s) + el.value.slice(t))
-    props.ops.split(i, s)
+    let at = s
+    if (s !== t) {
+      // 先删掉选中的(选区已吸到原子边上,碰到的原子整个删)
+      const line = props.lines[i]
+      const ed: Edit = { start: s, remEnd: t, ins: '' }
+      const moved = applyEdit(atoms, ed)
+      const r = removeRanges(line.text.slice(0, s) + line.text.slice(t), moved.atoms, moved.cuts, s)
+      at = r.caret
+      props.ops.setText(i, r.text, r.atoms)
+    }
+    expectChange({ kind: 'edit', struct: [{ t: 'split', i }], caret: { line: i + 1, s: 0, e: 0 } })
+    props.ops.split(i, at)
     void focusLine(i + 1, 0)
+  } else if (e.key === 'Backspace' && s === t && atomEndingAt(atoms, s)) {
+    e.preventDefault()
+    dropAtom(i, atomEndingAt(atoms, s)!)
+  } else if (e.key === 'Delete' && s === t && atomStartingAt(atoms, s)) {
+    e.preventDefault()
+    dropAtom(i, atomStartingAt(atoms, s)!)
   } else if (e.key === 'Backspace' && s === 0 && t === 0 && i > 0) {
+    const caret = props.lines[i - 1]?.text.length ?? 0
+    expectChange({ kind: 'edit', struct: [{ t: 'merge', i }], caret: { line: i - 1, s: caret, e: caret } })
     const at = props.ops.mergeUp(i)
-    if (at !== null) { e.preventDefault(); void focusLine(i - 1, at) }
+    if (at !== null) { e.preventDefault(); void focusLine(i - 1, at) } else pending = null
   } else if (e.key === 'Delete' && s === n && t === n && i < props.lines.length - 1) {
+    expectChange({ kind: 'edit', struct: [{ t: 'merge', i: i + 1 }], caret: { line: i, s: n, e: n } })
     const at = props.ops.mergeUp(i + 1)
-    if (at !== null) { e.preventDefault(); void focusLine(i, at) }
+    if (at !== null) { e.preventDefault(); void focusLine(i, at) } else pending = null
   } else if (e.key === 'ArrowUp' && !e.shiftKey && s === 0 && t === 0 && i > 0) {
     e.preventDefault()
     void focusLine(i - 1)
   } else if (e.key === 'ArrowDown' && !e.shiftKey && s === n && t === n && i < props.lines.length - 1) {
     e.preventDefault()
     void focusLine(i + 1, 0)
-  }
+  } else if (e.key === 'ArrowRight' && !e.shiftKey && s === t && atomStartingAt(atoms, s)) {
+    e.preventDefault()                                     // 一下跨过原子
+    const a = atomStartingAt(atoms, s)!
+    el.setSelectionRange(a.e, a.e)
+  } else if (e.key === 'ArrowLeft' && !e.shiftKey && s === t && atomEndingAt(atoms, s)) {
+    e.preventDefault()
+    const a = atomEndingAt(atoms, s)!
+    el.setSelectionRange(a.s, a.s)
+  } else if (e.key === 'ArrowRight' || e.key === 'End') arrowDir = 1
+  else if (e.key === 'ArrowLeft' || e.key === 'Home') arrowDir = -1
 }
 
-watch(() => props.lines, () => { void nextTick(growAll) })
-onMounted(growAll)
+onMounted(() => {
+  growAll()
+  document.addEventListener('selectionchange', onSelChange)
+  window.addEventListener('mouseup', onMouseUp)
+})
+onBeforeUnmount(() => {
+  document.removeEventListener('selectionchange', onSelChange)
+  window.removeEventListener('mouseup', onMouseUp)
+})
 
 defineExpose({ focusLine, growAll })
 </script>
@@ -317,4 +671,16 @@ defineExpose({ focusLine, growAll })
   min-height: 0; white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .ln.cur .ln-text { border-color: var(--ink); }
+/* 原话的两层:高亮层垫在下面(白底、透明的字、原子的灰底),文本区叠在上面(透明底、黑字);两层共用 .ann-area
+   与 .ln-text 的字体、内边距、边框宽与折行,高亮层的边框透明、不接鼠标、只跟着文本区滚 */
+.ln-ed { position: relative; min-width: 0; }
+.ln-ed .ln-hl {
+  position: absolute; inset: 0; overflow: hidden; color: transparent; border-color: transparent;
+  pointer-events: none; user-select: none;
+  letter-spacing: normal; word-spacing: normal; text-transform: none; text-indent: 0; text-align: start;
+}
+.ln-in { position: relative; background: transparent; }
+/* 原子:中灰底加深色细框,左边一道深色竖条分开相邻的两个原子;不加粗、不换字体、不加边距(会和字错开) */
+.ln-atom { background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
+.ln-tools { justify-content: flex-end; }
 </style>

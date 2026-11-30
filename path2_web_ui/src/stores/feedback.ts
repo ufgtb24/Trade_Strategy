@@ -26,11 +26,12 @@
  *   每行是行首挂的 node 加原话;cur 是当前行(光标在哪一行,focusLine 设;打开时是最后一行)。
  *   toggleNode 点一个 node 按钮:当前行行首已有它就拿掉,没有就加到当前行(还没写字时)或在它下面另起一行,
  *   块里的见到的段、版本、对应的基准 event 起止在这一下现取(annotate/lineHeads.ts 的 headBlock,取当前这只股票
- *   这一次现算的结果;还没有结果时点不了,canAttach);setLineText / splitLine / mergeUp 改字、另起一行、并回上一行。
- *   存成哪种形状:挂了行首(或改的这条原来就是新形状)存成新形状(lines);没挂行首的照旧存一段 note + 点出的 node。
+ *   这一次现算的结果;还没有结果时点不了,canAttach);setLineText / splitLine / mergeUp 改字(连同原子)、另起一行、
+ *   并回上一行;replaceLines 是原话编辑器的撤销 / 重做把各行整个换掉(components/LinesEditor.vue)。
+ *   存成哪种形状:挂了行首或标了原子(或改的这条原来就是新形状)存成新形状(lines);都没有的照旧存一段 note + 点出的 node。
  *   打开一条旧形状的反馈(一段 note + 点出的 node):note 按换行拆成没有行首的行,点出的 node 单独摆着(legacy,
  *   「原来点出的」),界面不替用户挂,用户把光标放进哪一行、点它(toggleNode(node, true))就挂到哪一行;
- *   只改字时存回仍是旧形状(点出的 node 照旧)。一旦给某行挂了行首就存成新形状:
+ *   只改字时存回仍是旧形状(点出的 node 照旧)。一旦给某行挂了行首或标了原子就存成新形状:
  *   往回连出的 note 与原来一字不差,还没挂到任何一行的原来点出的 node 存了就不再记(panelUnplaced,面板提示);
  *   原来连着一个还有别处的旧 issue 的,转成新形状就离开它(等于 only this,panelLeaves,面板提示),别处不动。
  *   打开一条新形状的反馈原样显示(行首各块原样带着,不按当前版重取);
@@ -86,9 +87,10 @@ import {
   type FeedbackDraft, type FeedbackProblem, type FeedbackRange, type FeedbackStatusOf, type IssueChoice, type IssueGroup,
 } from '../annotate/feedback'
 import {
-  blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp as mergeLineUp, setText,
+  blankLine, draftNodes, draftText, fromNote, fromStored, mergeUp as mergeLineUp, needsLines, setText,
   splitLine as splitDraftLine, toggleNode as toggleLineNode, toStoredLines, type DraftLine,
 } from '../annotate/draftLines'
+import type { AtomSpan } from '../annotate/atomText'
 import {
   blockGroups, buyNodeOf, candidateShapes, headBlock, hitShapes, overlaps, placeCandidates, placeShapes,
   type Fallback, type Span,
@@ -338,13 +340,17 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const p = panel.value
     if (p && i >= 0 && i < p.lines.length && p.cur !== i) panel.value = { ...p, cur: i }
   }
-  /** 第 i 行的字改成 text(带换行的按换行拆成几行,当前行落到拆出的最后一行);返回当前行。 */
-  function setLineText(i: number, text: string): number {
+  /** 第 i 行的字与原子改成 text、atoms(带换行的按换行拆成几行,当前行落到拆出的最后一行);返回当前行。 */
+  function setLineText(i: number, text: string, atoms: readonly AtomSpan[] = []): number {
     const p = panel.value
     if (!p) return -1
-    const lines = setText(p.lines, i, text)
+    const lines = setText(p.lines, i, text, atoms)
     setLines(lines, i + lines.length - p.lines.length)
     return panel.value!.cur
+  }
+  /** 各行整个换成 lines、当前行换成 cur(原话编辑器的撤销 / 重做:只换各行的字与原子,行首由编辑器照现在的带上)。 */
+  function replaceLines(lines: DraftLine[], cur: number): void {
+    if (panel.value) setLines(lines, cur)
   }
   /** 第 i 行在第 at 个字处另起一行(Shift+Enter);当前行落到新的那一行。 */
   function splitLine(i: number, at: number): void {
@@ -681,8 +687,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
     })
   }
 
-  /** 草稿存成新形状:挂了行首,或改的这条原来就是新形状。 */
-  const panelNew = computed(() => !!panel.value && (!!panel.value.storedNew || hasHeads(panel.value.lines)))
+  /** 草稿存成新形状:挂了行首或标了原子,或改的这条原来就是新形状。 */
+  const panelNew = computed(() => !!panel.value && (!!panel.value.storedNew || needsLines(panel.value.lines)))
   /** 要存成新形状时,原来点出的 node 里还没挂到任何一行的(存了就不再记;面板提示)。 */
   const panelUnplaced = computed<string[]>(() => {
     const p = panel.value
@@ -984,7 +990,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     panelNew, panelUnplaced, panelLeaves, canAttach, panelHeads, panelClash, cutChecks,
     dialHead, agreeHead, resetHead, cycleGroup, denyHead, addHead, addDatesHead, awaiting, stopAwait, takeSpan, buyNode,
     panelIssues, panelIssue, panelNeedsChoice, panelPlaces, placesById,
-    selTarget, openSelected, open, switchTo: open, close, toggleNode, focusLine, setLineText, splitLine, mergeUp,
+    selTarget, openSelected, open, switchTo: open, close, toggleNode, focusLine, setLineText, splitLine, mergeUp, replaceLines,
     pickIssue, save, remove, resize, select,
     requestEdit, takeEditRequest, escTop, holdEsc, escape,
   }

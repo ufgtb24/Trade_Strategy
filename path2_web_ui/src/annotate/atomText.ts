@@ -1,0 +1,237 @@
+/**
+ * 原话一行里的原子(原子反馈 spec 第 1 节「原话编辑器的做法」「标原子」、第 4 节「原子」、第 5 节原话的存法):
+ * 纯函数,不碰界面;编辑器在 components/LinesEditor.vue,草稿行在 annotate/draftLines.ts。
+ *
+ * 编辑时一行原话是一段纯文字 text 加它里面的原子区间 atoms(AtomSpan,按 UTF-16 下标,只在页面里用、不存);
+ * 存进记录时换成字串与原子交替的 body(bodyOf;打开时 fromBody 换回),不存字符偏移。原子的身份就是它的字:
+ * 原子里的字不能改,只能整个删,所以 text.slice(s, e) 一直是标它时的那几个字。
+ *
+ * 原子区间的规矩:按起点排好、互不重叠(相邻可以,两个原子挨着是两件事)、非空、不含换行(换行就是另起一行)。
+ *
+ * 改动与原子(textarea 做法:原生 textarea 收字,原子画在字底下的灰底高亮层上):
+ * - findEdit:一次 input 前后的两段字,认出改了哪一段(从哪起、删到哪、插了什么);同样说得通的几种认法里,
+ *   先挑不碰坏原子的,再挑离 hint(改动前光标或组字起点)近的。做法照 react-mentions 的 applyChangeToValue;
+ * - applyEdit:按这次改动挪原子。整个落在删掉那段里的原子随字一起没了;只被碰到一部分的(从中间删、在中间插字)
+ *   是「碰到原子的改动」,这个原子整个删掉——它剩下的字在新字里的位置作为 cuts 交回,由调用方再删
+ *   (removeRanges;输入法组字中不能改输入框的值,留到组字结束再删,见 LinesEditor.vue);
+ * - snapCaret / snapSelection:光标、选区落进原子就吸到边上;
+ * - markAtom:选中的一段字标成原子(去掉首尾空白;碰到已有原子的不标);
+ * - atomEndingAt / atomStartingAt:光标紧贴原子的哪一边(Backspace / Delete 整个删、←/→ 一下跨过原子)。
+ */
+import type { AnnBodyPart } from './model'
+
+/** 原子在这一行字里的起止(UTF-16 下标,[s, e))。 */
+export interface AtomSpan { s: number; e: number }
+
+/** 一次改动:从 start 起删到 remEnd(不含),插进 ins。 */
+export interface Edit { start: number; remEnd: number; ins: string }
+
+/** 一份原子区间的拷贝(不和草稿共用对象)。 */
+export const copyAtoms = (atoms: readonly AtomSpan[]): AtomSpan[] => atoms.map(a => ({ s: a.s, e: a.e }))
+
+/** 两份原子区间一样不一样。 */
+export function sameAtoms(a: readonly AtomSpan[] | undefined, b: readonly AtomSpan[] | undefined): boolean {
+  const x = a ?? [], y = b ?? []
+  return x.length === y.length && x.every((p, i) => p.s === y[i].s && p.e === y[i].e)
+}
+
+/** 一行字加原子区间 → 存进记录的 body:字串与原子交替,相邻字串并成一个,空串去掉。 */
+export function bodyOf(text: string, atoms: readonly AtomSpan[] = []): AnnBodyPart[] {
+  const out: AnnBodyPart[] = []
+  const pushText = (t: string) => {
+    if (!t) return
+    const last = out[out.length - 1]
+    if (typeof last === 'string') out[out.length - 1] = last + t
+    else out.push(t)
+  }
+  let i = 0
+  for (const a of atoms) {
+    pushText(text.slice(i, a.s))
+    out.push({ atom: text.slice(a.s, a.e) })
+    i = a.e
+  }
+  pushText(text.slice(i))
+  return out
+}
+
+/** 存下的 body → 一行字加原子区间(bodyOf 的反过来)。 */
+export function fromBody(body: readonly AnnBodyPart[]): { text: string; atoms: AtomSpan[] } {
+  let text = ''
+  const atoms: AtomSpan[] = []
+  for (const e of body) {
+    if (typeof e === 'string') { text += e; continue }
+    atoms.push({ s: text.length, e: text.length + e.atom.length })
+    text += e.atom
+  }
+  return { text, atoms }
+}
+
+/** 两段 body 一样不一样(逐元素比字与种类)。 */
+export function sameBody(a: readonly AnnBodyPart[], b: readonly AnnBodyPart[]): boolean {
+  return a.length === b.length && a.every((x, i) => {
+    const y = b[i]
+    return typeof x === 'string' ? x === y : typeof y !== 'string' && x.atom === y.atom
+  })
+}
+
+/** 这次改动碰坏了哪个原子:删的那段只盖住它一部分,或者在它中间插字。 */
+function breaks(a: AtomSpan, ed: Edit): boolean {
+  if (ed.remEnd > ed.start) return a.s < ed.remEnd && a.e > ed.start && !(a.s >= ed.start && a.e <= ed.remEnd)
+  return a.s < ed.start && ed.start < a.e
+}
+
+/**
+ * 一次 input 前后的两段字 → 这次改了哪一段。前后各取最长的相同部分,剩下的就是改动;同一种结果的改法可能有几种
+ * (在「阴跌阴跌」后面再打「阴跌」,插在哪都说得通),依次往前试,先挑不碰坏原子的、再挑起点离 hint 近的。
+ * @param old 改之前的字
+ * @param nv 改之后的字(textarea 现在的值)
+ * @param hint 改动前光标的位置(组字时是组字的起点)
+ * @param atoms 改之前的原子区间
+ */
+export function findEdit(old: string, nv: string, hint: number, atoms: readonly AtomSpan[]): Edit {
+  let p = 0
+  const m = Math.min(old.length, nv.length)
+  while (p < m && old[p] === nv[p]) p++
+  let q = 0
+  while (q < m - p && old[old.length - 1 - q] === nv[nv.length - 1 - q]) q++
+  const cands: Edit[] = []
+  for (let s = p; s >= Math.max(0, p - 64); s--) {
+    const shift = p - s, remEnd = old.length - q - shift, insEnd = nv.length - q - shift
+    if (remEnd < s || insEnd < s) break
+    const ins = nv.slice(s, insEnd)
+    if (old.slice(0, s) + ins + old.slice(remEnd) !== nv) break
+    cands.push({ start: s, remEnd, ins })
+  }
+  if (!cands.length) return { start: p, remEnd: old.length - q, ins: nv.slice(p, nv.length - q) }
+  const bad = (c: Edit) => (atoms.some(a => breaks(a, c)) ? 1 : 0)
+  cands.sort((x, y) => (bad(x) - bad(y)) || (Math.abs(x.start - hint) - Math.abs(y.start - hint)))
+  return cands[0]
+}
+
+/**
+ * 按一次改动挪原子:改动之前的原子不动,之后的平移,整个落在删掉那段里的随字没了;被碰坏的原子整个删掉,
+ * 它剩下的字在改后的字里占的区间放进 cuts(由调用方 removeRanges 删掉,按起点从后往前排)。
+ */
+export function applyEdit(atoms: readonly AtomSpan[], ed: Edit): { atoms: AtomSpan[]; cuts: AtomSpan[] } {
+  const d = ed.ins.length - (ed.remEnd - ed.start)
+  const keep: AtomSpan[] = []
+  const cuts: AtomSpan[] = []
+  for (const a of atoms) {
+    if (a.e <= ed.start) keep.push({ s: a.s, e: a.e })                         // 在改动之前(紧贴着打字也算)
+    else if (a.s >= ed.remEnd) keep.push({ s: a.s + d, e: a.e + d })           // 在改动之后
+    else if (ed.remEnd > ed.start && a.s >= ed.start && a.e <= ed.remEnd) { /* 整个落在删掉的那段里,随字没了 */ }
+    else {
+      // 碰坏了:删掉它剩下的字(在中间插字时前后两截都剩着)
+      if (a.s < ed.start) cuts.push({ s: a.s, e: ed.start })
+      if (a.e > ed.remEnd) cuts.push({ s: ed.remEnd + d, e: a.e + d })
+    }
+  }
+  cuts.sort((x, y) => y.s - x.s)
+  return { atoms: keep, cuts }
+}
+
+/**
+ * 从字里删掉几段(cuts 互不重叠、任意顺序),原子跟着平移,碰到被删段的原子一并去掉;caret 跟着挪。
+ * 返回新字、新原子、新光标。
+ */
+export function removeRanges(text: string, atoms: readonly AtomSpan[], cuts: readonly AtomSpan[], caret: number,
+): { text: string; atoms: AtomSpan[]; caret: number } {
+  let t = text
+  let as = copyAtoms(atoms)
+  let c = caret
+  for (const r of [...cuts].sort((x, y) => y.s - x.s)) {
+    const n = r.e - r.s
+    if (n <= 0) continue
+    t = t.slice(0, r.s) + t.slice(r.e)
+    as = as.filter(a => a.e <= r.s || a.s >= r.e).map(a => (a.s >= r.e ? { s: a.s - n, e: a.e - n } : a))
+    c = c >= r.e ? c - n : c > r.s ? r.s : c
+  }
+  return { text: t, atoms: as, caret: c }
+}
+
+/** 光标在不在某个原子里面(不算两边);在的话是哪个。 */
+export function atomInside(atoms: readonly AtomSpan[], pos: number): AtomSpan | null {
+  return atoms.find(a => a.s < pos && pos < a.e) ?? null
+}
+/** 结束在 pos 的原子(光标紧贴它右边)。 */
+export function atomEndingAt(atoms: readonly AtomSpan[], pos: number): AtomSpan | null {
+  return atoms.find(a => a.e === pos) ?? null
+}
+/** 从 pos 开始的原子(光标紧贴它左边)。 */
+export function atomStartingAt(atoms: readonly AtomSpan[], pos: number): AtomSpan | null {
+  return atoms.find(a => a.s === pos) ?? null
+}
+
+/**
+ * 光标落进原子就吸到边上:dir 是刚才按方向键的方向(1 往右、-1 往左),按方向吸到那一边;没有方向(点进去的)
+ * 吸到近的那一边,一样近吸到前面。不在原子里原样返回。
+ */
+export function snapCaret(atoms: readonly AtomSpan[], pos: number, dir: -1 | 0 | 1 = 0): number {
+  const a = atomInside(atoms, pos)
+  if (!a) return pos
+  if (dir > 0) return a.e
+  if (dir < 0) return a.s
+  return pos - a.s <= a.e - pos ? a.s : a.e
+}
+
+/**
+ * 选区落进原子就吸到边上(s < e;光标见 snapCaret)。prev 是吸附之前上一次的选区:
+ * - 没有 prev(鼠标新拖出来的选区):两头都往外扩,包住整个原子;
+ * - 有 prev:动了的那一头按它挪的方向吸(Shift+← 往回缩时越过原子,不会被弹回去),没动的那头往外扩。
+ * 两头吸完重合了,选区缩成一个光标(落在动了的那一头)。返回 [s, e]。
+ */
+export function snapSelection(atoms: readonly AtomSpan[], s: number, e: number,
+                              prev: { s: number; e: number } | null): [number, number] {
+  const a1 = atomInside(atoms, s), a2 = atomInside(atoms, e)
+  let ns = s, ne = e
+  if (a1) ns = prev && s > prev.s && s !== prev.e ? a1.e : a1.s
+  if (a2) ne = prev && e < prev.e && e !== prev.s ? a2.s : a2.e
+  if (ns >= ne) {
+    const at = prev && e !== prev.e ? ne : ns
+    return [at, at]
+  }
+  return [ns, ne]
+}
+
+/** markAtom 标不了的原因:选中的只有空白(或没选中)、碰到已有的原子。 */
+export type MarkRefusal = 'empty' | 'overlap'
+
+/**
+ * 选中的 [s, e) 标成原子:先去掉首尾空白;剩下为空、或和已有原子重叠的标不了(原子里不套原子)。
+ * 返回新的原子区间(按起点排好)与标成的那一段;标不了返回原因。
+ */
+export function markAtom(text: string, atoms: readonly AtomSpan[], s: number, e: number,
+): { atoms: AtomSpan[]; span: AtomSpan } | MarkRefusal {
+  let a = Math.max(0, Math.min(s, e)), b = Math.min(text.length, Math.max(s, e))
+  while (a < b && /\s/.test(text[a])) a++
+  while (b > a && /\s/.test(text[b - 1])) b--
+  if (a === b) return 'empty'
+  if (atoms.some(x => x.s < b && x.e > a)) return 'overlap'
+  const span = { s: a, e: b }
+  return { atoms: [...copyAtoms(atoms), span].sort((x, y) => x.s - y.s), span }
+}
+
+/** 选中的 [s, e) 能不能标成原子(markAtom 标得成)。 */
+export function canMark(text: string, atoms: readonly AtomSpan[], s: number, e: number): boolean {
+  return typeof markAtom(text, atoms, s, e) !== 'string'
+}
+
+/** 原子区间整体平移 d(并行、拆行时用)。 */
+export const shiftAtoms = (atoms: readonly AtomSpan[], d: number): AtomSpan[] => atoms.map(a => ({ s: a.s + d, e: a.e + d }))
+
+/**
+ * 一段可能带换行的字(粘贴进来的)连同原子,按换行拆成几行;每行的原子换成这一行里的下标。原子不跨换行
+ * (原子里没有换行,粘进来的字不是原子),跨的(不该有)丢掉标记、字留着。
+ */
+export function splitByNewlines(text: string, atoms: readonly AtomSpan[]): { text: string; atoms: AtomSpan[] }[] {
+  const out: { text: string; atoms: AtomSpan[] }[] = []
+  const re = /\r?\n/g
+  let from = 0
+  let m: RegExpExecArray | null
+  const take = (to: number) => {
+    out.push({ text: text.slice(from, to), atoms: atoms.filter(a => a.s >= from && a.e <= to).map(a => ({ s: a.s - from, e: a.e - from })) })
+  }
+  while ((m = re.exec(text))) { take(m.index); from = m.index + m[0].length }
+  take(text.length)
+  return out
+}

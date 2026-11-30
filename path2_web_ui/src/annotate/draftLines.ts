@@ -2,31 +2,45 @@
  * 面板里一行一行写的草稿(原子反馈 spec 第 1 节「面板的一行」、第 5 节 lines):纯函数,不碰网络和界面;
  * 反馈面板的状态在 stores/feedback.ts,存储格式见 annotate/model.ts 的 AnnLine。
  *
- * 一行 = 行首(挂的 node,AnnLineNode)+ 原话。草稿里的原话是每行一段纯文字(text,不含换行:换行就是另起一行)。
- * 打开一条已存的新形状反馈时,每行记着它原来的样子(base):字没改过的行
- * 照原样存回(原话里的原子、现象时段、共享标识 issue、挑来的 from 都不丢);字改过的行原话存成一段纯文字、
- * 不再带共享标识(等于只改这一处),
+ * 一行 = 行首(挂的 node,AnnLineNode)+ 原话。草稿里的原话是每行一段纯文字(text,不含换行:换行就是另起一行)
+ * 加它里面的原子区间(atoms,见 annotate/atomText.ts;没有原子时不带这个键)。存的时候换成字串与原子交替的 body。
+ * 打开一条已存的新形状反馈时,每行记着它原来的样子(base):原话(字连同原子)没改过的行
+ * 照原样存回(原子、现象时段、共享标识 issue、挑来的 from 都不丢);原话改过的行(改了字,或标了、删了原子)
+ * 存成这一行现在的字与原子、不再带共享标识(等于只改这一处),
  * 现象时段与 from 照带。行首挂的 node 每块原样带着(见到的段、版本等只在加进来时取,不按当前版重取)。
  *
- * 四条不变量照守:各行原话按顺序连起来(行与行之间一个换行)就是 note,一字不动;去掉行首后剩下的字仍是用户
- * 写的那段话;整条至少一行有字才存得了(saveable)。只有末尾既没字、也没行首的空行不存(多按了一下 Shift+Enter)。
+ * 四条不变量照守:各行原话按顺序连起来(行与行之间一个换行)就是 note,一字不动;去掉行首和原子的标记后剩下的字
+ * 仍是用户写的那段话(原子的字就在 text 里);整条至少一行有字才存得了(saveable)。只有末尾既没字、也没行首的
+ * 空行不存(多按了一下 Shift+Enter)。存成哪种形状:有一行挂了行首或标了原子就存成新形状(needsLines)。
  *
  * - 起一行(toggleNode):点一个 node 按钮,当前行行首已有它就拿掉;没有时,当前行还没写字(去首尾空白后为空)
  *   就加到这一行的行首,已写了字就在它下面另起一行、行首是它。返回新的各行与当前行。onLine 为真时(点的是
  *   旧反馈「原来点出的」node:用户挑哪一行就挂哪一行)写了字也挂在当前行,不另起;
- * - 另起一行(splitLine):在光标处把一行拆成两行,行首留在前一行,后一行没有行首;
+ * - 另起一行(splitLine):在光标处把一行拆成两行,行首留在前一行,后一行没有行首;原子按位置分到两行
+ *   (光标吸在原子边上,拆不到原子中间;真拆到了,拆点挪到这个原子末尾,原子不被切开);
  * - 并回上一行(mergeUp):没有行首的一行接到上一行末尾(在行首按 Backspace);有行首的不并(先拿掉行首);
- * - 改字(setText):粘贴进来带换行的字按换行拆成几行,拆出来的行没有行首;
+ *   原子跟着接过去;
+ * - 改字(setText):给的是这一行改后的字与原子(编辑器按改动挪好的);粘贴进来带换行的字按换行拆成几行,
+ *   拆出来的行没有行首,原子分到各自那一行;
  * - 旧形状(note + 点出的 node)打开时按换行拆成没有行首的行(fromNote,严格按 '\n' 拆,空行留着);
  * - toStoredLines:各行 → 存进记录的 lines。
  */
-import { copyAnnLine, lineText, type AnnLine, type AnnLineNode } from './model'
+import { copyAnnLine, type AnnLine, type AnnLineNode } from './model'
+import { bodyOf, copyAtoms, fromBody, sameBody, shiftAtoms, splitByNewlines, type AtomSpan } from './atomText'
 
-/** 草稿里的一行:原话的字、行首挂的 node;base 是打开已存的新形状反馈时这一行原来的样子(新加的行没有)。 */
+/** 草稿里的一行:原话的字、行首挂的 node;atoms 是字里的原子区间(没有原子时不带);base 是打开已存的
+ *  新形状反馈时这一行原来的样子(新加的行没有)。 */
 export interface DraftLine {
   text: string
   nodes: AnnLineNode[]
+  atoms?: AtomSpan[]
   base?: AnnLine
+}
+
+/** 一行换上新的字与原子(没有原子就去掉 atoms 键),其余照旧。 */
+export function withText(line: DraftLine, text: string, atoms: readonly AtomSpan[] = []): DraftLine {
+  const { atoms: _old, ...rest } = line
+  return atoms.length ? { ...rest, text, atoms: copyAtoms(atoms) } : { ...rest, text }
 }
 
 /** 一行空白的草稿行。 */
@@ -37,9 +51,12 @@ export function fromNote(note: string): DraftLine[] {
   return note.split('\n').map(text => ({ text, nodes: [] }))
 }
 
-/** 已存的新形状 lines → 草稿行(行首拷一份,原来的样子记在 base)。 */
+/** 已存的新形状 lines → 草稿行(原话换成字与原子区间,行首拷一份,原来的样子记在 base)。 */
 export function fromStored(lines: readonly AnnLine[]): DraftLine[] {
-  return lines.map(l => ({ text: lineText(l), nodes: (copyAnnLine(l).nodes ?? []), base: copyAnnLine(l) }))
+  return lines.map((l) => {
+    const { text, atoms } = fromBody(l.body)
+    return { ...withText({ text: '', nodes: copyAnnLine(l).nodes ?? [] }, text, atoms), base: copyAnnLine(l) }
+  })
 }
 
 /** 各行连起来的字(行与行之间一个换行,不 trim):新形状存下的 note 就是它。 */
@@ -53,8 +70,18 @@ export function hasHeads(lines: readonly DraftLine[]): boolean {
 }
 
 /** 这一行有没有行首(挂了 node,或原来带着现象时段)。 */
-function headed(l: DraftLine): boolean {
+export function headed(l: DraftLine): boolean {
   return l.nodes.length > 0 || !!l.base?.stretch
+}
+
+/** 有没有哪一行标了原子。 */
+export function hasAtoms(lines: readonly DraftLine[]): boolean {
+  return lines.some(l => !!l.atoms?.length)
+}
+
+/** 要不要存成新形状(lines):有一行挂了行首或标了原子(D11:只改字、不挂行首、不标原子的旧反馈存回仍是旧形状)。 */
+export function needsLines(lines: readonly DraftLine[]): boolean {
+  return hasHeads(lines) || hasAtoms(lines)
 }
 
 /** 整条至少一行有字(去首尾空白后非空)才存得了。 */
@@ -90,38 +117,51 @@ export function toggleNode(lines: readonly DraftLine[], cur: number, node: strin
   return { lines: all, cur: i + 1 }
 }
 
-/** 在第 i 行第 at 个字处另起一行:行首和原来的样子留在前一行,后一行没有行首。返回新的各行。 */
+/**
+ * 在第 i 行第 at 个字处另起一行:行首和原来的样子留在前一行,后一行没有行首;原子按位置分到两行(at 落在原子
+ * 中间时挪到这个原子末尾,原子不被切开)。返回新的各行。
+ */
 export function splitLine(lines: readonly DraftLine[], i: number, at: number): DraftLine[] {
   const out = [...lines]
   const line = out[i]
   if (!line) return out
-  out.splice(i, 1, { ...line, text: line.text.slice(0, at) }, { text: line.text.slice(at), nodes: [] })
+  const atoms = line.atoms ?? []
+  const cut = atoms.find(a => a.s < at && at < a.e)?.e ?? at
+  out.splice(i, 1, withText(line, line.text.slice(0, cut), atoms.filter(a => a.e <= cut)),
+             withText({ text: '', nodes: [] }, line.text.slice(cut), shiftAtoms(atoms.filter(a => a.s >= cut), -cut)))
   return out
 }
 
-/** 第 i 行(没有行首)接到上一行末尾;返回新的各行与接缝处的光标位置。第 0 行、有行首的行不并,返回 null。 */
+/** 第 i 行(没有行首)接到上一行末尾(原子跟着接过去);返回新的各行与接缝处的光标位置。第 0 行、有行首的行不并,
+ *  返回 null。 */
 export function mergeUp(lines: readonly DraftLine[], i: number): { lines: DraftLine[]; caret: number } | null {
   if (i <= 0 || i >= lines.length || headed(lines[i])) return null
   const prev = lines[i - 1]
   const out = [...lines]
-  out.splice(i - 1, 2, { ...prev, text: prev.text + lines[i].text })
+  const atoms = [...(prev.atoms ?? []), ...shiftAtoms(lines[i].atoms ?? [], prev.text.length)]
+  out.splice(i - 1, 2, withText(prev, prev.text + lines[i].text, atoms))
   return { lines: out, caret: prev.text.length }
 }
 
-/** 第 i 行的字改成 text;text 带换行时按换行拆成几行(拆出来的行没有行首)。返回新的各行。 */
-export function setText(lines: readonly DraftLine[], i: number, text: string): DraftLine[] {
+/**
+ * 第 i 行的字与原子改成 text、atoms(atoms 是 text 里的原子区间,编辑器按改动挪好的;不给为没有原子);
+ * text 带换行时按换行拆成几行(拆出来的行没有行首,原子分到各自那一行)。返回新的各行。
+ */
+export function setText(lines: readonly DraftLine[], i: number, text: string,
+                        atoms: readonly AtomSpan[] = []): DraftLine[] {
   const out = [...lines]
   const line = out[i]
   if (!line) return out
-  const [head, ...rest] = text.split(/\r?\n/)
-  out.splice(i, 1, { ...line, text: head }, ...rest.map(t => ({ text: t, nodes: [] })))
+  const [head, ...rest] = splitByNewlines(text, atoms)
+  out.splice(i, 1, withText(line, head.text, head.atoms), ...rest.map(r => withText({ text: '', nodes: [] }, r.text, r.atoms)))
   return out
 }
 
 /** 一行存进记录的样子(规则见模块说明)。 */
 function storedLine(l: DraftLine): AnnLine {
-  const same = !!l.base && lineText(l.base) === l.text
-  const out: AnnLine = { body: same ? l.base!.body : (l.text ? [l.text] : []) }
+  const body = bodyOf(l.text, l.atoms)
+  const same = !!l.base && sameBody(l.base.body, body)
+  const out: AnnLine = { body }
   if (l.nodes.length) out.nodes = l.nodes
   if (l.base?.stretch) out.stretch = l.base.stretch
   if (same && l.base?.issue) out.issue = l.base.issue

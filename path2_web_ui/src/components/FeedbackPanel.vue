@@ -60,7 +60,7 @@
 
       <span class="ann-k" :title="LINES_TITLE">lines</span>
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="lineOps" tid="feedback" placeholder="required"
-                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="headOps" />
+                   :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="headOps" :history-key="fb.opens" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="UNPLACED_HINT">
       <span class="ann-k">dropped</span>
@@ -128,7 +128,8 @@
  *     只改字时存回仍是旧形状、它们照旧;挂了行首要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
  *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 issue leaving(存了就离开它,别处不动);
  *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
- *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行。行首的日期能拨(先点日期,再滚轮或
+ *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行;选中自己打的一段字点 `to atom`
+ *     (Alt+M)标成原子,原子里的字改不了、只能整个删,Ctrl+Z 撤销走编辑器自己的快照栈(每打开一次清空)。行首的日期能拨(先点日期,再滚轮或
  *     ↑↓;空格认可、Backspace 回到没动;`×n` 换绑哪一组;和 app 现在的切法不同时挂 `≠app`),拨的是切法记录,
  *     存的时候和反馈同一批写(stores/feedback.ts);拨到和同一个 node 上另一份相交时 need 一行写 cut、存不了;
  *     块上另有 `deny`(否认:这里根本不该有)与 `add`(补认:点了等你在主图上拖一段给它日期,Esc 只退出等待);
@@ -288,9 +289,10 @@ function toggleNode(n: string, onLine = false) {
 }
 const lineOps: LinesOps = {
   focus: i => fb.focusLine(i),
-  setText: (i, text) => fb.setLineText(i, text),
+  setText: (i, text, atoms) => fb.setLineText(i, text, atoms),
   split: (i, at) => fb.splitLine(i, at),
   mergeUp: i => fb.mergeUp(i),
+  restore: (lines, cur) => fb.replaceLines(lines, cur),
 }
 const headOps: HeadOps = {
   dial: (i, j, which, steps) => fb.dialHead(i, j, which, steps),
