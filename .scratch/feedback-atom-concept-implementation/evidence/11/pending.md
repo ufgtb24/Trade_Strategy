@@ -17,8 +17,9 @@
 
 1. 把调度分支 `annotation-path2` 合进 worktree（期间合进来了票 20 等），跑 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run` 全量；结果补进 `test-runs.md`。重跑 `e2e/feedback-deny-add.spec.ts`、`e2e/feedback-lines.spec.ts`、`e2e/feedback-cuts.spec.ts`。
 2. 端口改回：worktree 的 `configs/path2_web.yaml` 后端 8091 → 8001、前端 5191 → 5171，然后 `git update-index --no-skip-worktree configs/path2_web.yaml`，`git status` 应干净。
-3. 只读查一遍主目录 `annotations/`（只经 `path2_web/annotation/store.py` 的 `read_annotations`）：有没有已存的买点 node（new_step 的 `today`）切法记录——本票起买点 node 不能拨，已有的会变成拨不动、也撤不掉的，有就写进完成记录。
-4. 完成记录要列：
+3. 照本票最后的写法核一遍 annotation-round skill 的 `line-heads.md` 第 7 节里否认、补认那几句（票 20 2026-11-30 转来：那一节只写补认怎么读，不写块怎么对上切法记录，Q02 哪条路线都不用改它；见到的段的退路在第 10 节，与本票 `seen_from` 的记法一致）。对不上的写进完成记录。
+4. 只读查一遍主目录 `annotations/`（只经 `path2_web/annotation/store.py` 的 `read_annotations`）：有没有已存的买点 node（new_step 的 `today`）切法记录——本票起买点 node 不能拨，已有的会变成拨不动、也撤不掉的，有就写进完成记录。
+5. 完成记录要列：
    - 旧 spec 6.13 改后的新文字、说明书「反馈」新文字（原文照抄）；
    - D5 新上的固定文字：`deny`、`add`、`old`、补认日期按钮，以及新加的英文悬停句（块的 `blockTitle` 三种来源、`BUY_HINT`、`DENY_HINT`、`ADD_DATES_HINT`、`addTitle`、`oldTitle`、否认时日期的悬停）；
    - 本票自定的：补认的日期点一下能重新拖；候选组先排 `ref` 取得到的，再按 D4；买点 node 连 `deny` / `add` 也不给；空白块带 `ref`（定 A 时随 Q02 成定论）；
@@ -27,4 +28,4 @@
    - AF-V7、AF-V10 家在本票、未关（谁验照票面）；AF-V12 参与；
    - 改了的共享机制：`headCuts.ts` 的认法（补认）、`lineHeads.ts` 的退路（票 22 共用同一个函数与例子文件）、store 的等拖一段（票 12 往同一个等待层加现象时段）、`annotateGestures.ts` 的 `span` 手势；
    - 「未安排人审：否认、补认、退路用起来清不清楚……」一行（照票面）。
-5. 拿 `--op merge` 锁合回，照 ticket-agent.md「合回并记完成」做。
+6. 拿 `--op merge` 锁合回，照 ticket-agent.md「合回并记完成」做。
