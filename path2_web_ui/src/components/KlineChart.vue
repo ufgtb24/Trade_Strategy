@@ -313,7 +313,7 @@ interface CutGrabAt { line: number; block: number; which: HeadEnd }
 /** 副图上这一点(相对副图容器)落在哪条拖得动的横杠的哪个端头上;两个端头都够得着时取近的那个 */
 function cutEndAt(x: number, y: number): CutGrabAt | null {
   const sub = chartSub
-  if (!sub || !barHost.value) return null
+  if (!sub || !compareReady.value || !barHost.value) return null
   const toPx = (i: number) => Number(sub.convertToPixel({ xAxisIndex: 0 }, i))
   const bw = Math.abs(toPx(1) - toPx(0))
   let best: { d: number; at: CutGrabAt } | null = null
@@ -347,6 +347,15 @@ const releaseCutKeep = keepPress((e) => {
   const r = el.getBoundingClientRect()
   return cutEndAt(e.clientX - r.left, e.clientY - r.top) !== null
 })
+/** 副图上此刻画着的横杠连同两头端头与中线的位置(相对副图容器的像素;e2e 用) */
+function cutBarsNow() {
+  const sub = chartSub
+  if (!sub) return []
+  const toPx = (i: number) => Number(sub.convertToPixel({ xAxisIndex: 0 }, i))
+  const bw = Math.abs(toPx(1) - toPx(0))
+  return cutLayout.placed.map(p => ({ ...p.bar, s: p.s, e: p.e, band: p.band, row: p.row, ...cutBarEnds(p, toPx, bw),
+                                      y: cutBarY(cutLayout.bandGeom, p), bw }))
+}
 /** 拖端头松手后图表还会派一次 click(副图上点空白、点记号):这一轮里不让它再去选中或清掉什么 */
 let cutClick = false
 function swallowCutClick(): void {
@@ -1418,7 +1427,7 @@ const annGestures = createAnnotateGestures({
   placeSample: (date) => { if (symbol.value && date) ann.placeSample(symbol.value, date) },
   take: (boxId) => { if (annSelSample.value) ann.toggleMember(annSelSample.value.id, boxId) },
   // compare:副图 band 上当前行横杠的端头,拖它是拨那一头
-  cutEndAt: (x, y) => (compareReady.value ? cutEndAt(x, y) : null),
+  cutEndAt,
   cutEndMove: (g, x) => cutEndMove(g as CutGrabAt, x),
   cutEndDone: swallowCutClick,
   // compare:用户区(特征轨与 user 行)归画框手势,下面 app 区的 hit 行、band 留给图表的点击
@@ -1581,7 +1590,8 @@ onMounted(() => {
   // dev-only e2e hook
   if ((import.meta as any).env?.DEV) {
     ;(window as any).__e2e = { view, ann: () => ann, fb: () => fb, sn: () => sampleNote, copyRef: () => copyRef,
-                               chartMain: () => chartMain, chartSub: () => chartSub, hoverMarker: () => hoverMarker }
+                               chartMain: () => chartMain, chartSub: () => chartSub, hoverMarker: () => hoverMarker,
+                               bc: () => bandCut, cutBars: cutBarsNow }
   }
 
   // Ctrl 切换(只作用于主图,副图无价格轴)
