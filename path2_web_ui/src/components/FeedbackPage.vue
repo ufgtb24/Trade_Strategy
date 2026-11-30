@@ -25,6 +25,7 @@
                     title="not on any one node, or not said">none</span>
             </template>
             <span v-else class="ann-k" data-testid="feedback-group-kind" :title="KIND_TIP[g.kind as 'atom' | 'line']">{{ g.kind }}</span>
+            <span v-if="g.kind === 'atom'" class="ann-biz" data-testid="feedback-group-text">{{ g.text }}</span>
             <span class="ann-grow" />
             <span class="fb-counts">
               <span class="ann-k" data-testid="feedback-group-places"
@@ -38,7 +39,7 @@
           <div v-if="g.kind === 'issue' && g.text" class="ann-row">
             <span class="ann-biz" data-testid="feedback-row-note">{{ g.text }}</span>
           </div>
-          <div v-else-if="g.kind !== 'issue'" class="ann-row">
+          <div v-else-if="g.kind === 'line'" class="ann-row">
             <span v-if="g.text" class="ann-biz" data-testid="feedback-group-text">{{ g.text }}</span>
             <span v-else class="ann-nil" data-testid="feedback-group-text-none"
                   title="this line has no words, only its line head">none</span>
@@ -75,11 +76,12 @@
  * - 按原子分组(原子反馈 spec 第 7 节;分法见 annotate/feedback.ts 的 groupsOf,同会话侧的分组):一个原子一组,一处的
  *   原话里有几个原子就同时在几组;一行一行写的反馈里没有原子的一行按这一行成组(共享的一行各处一组);旧形状照旧
  *   一个 issue 一组(只有一处的也是一组)。同义的原子仍分两组显示,不合并(D12)。
- *   组头第一行:原子组写 atom、按行成的组写 line(旧形状的组照旧写点出的 node,一个都没点写灰字 none),右边是处数
- *   places n、其中 app 还在买的处数 matched k(状态为 matched 的)、同一次形状上还在买你没评过的日子的处数
- *   unjudged k(分开数:只剩 unjudged 的组不会显示成 0 处还在买、像是清了)。计数读作「这些处里还在买几处」:颜色按处
- *   算、不按原子分,一处还在买,它所在的每一组都算它。第二行写这一组的字(用户写的,浅灰底):原子的字、那一行的字
- *   (只有行首、没写字的一行写灰字 none)、旧形状的理由(没写的没有这一行);组里每处一行。
+ *   组头:原子组一行,写 atom 与原子的字(用户写的,浅灰底),后面是三个计数(原子长时计数折到下一行);按行成的组
+ *   第一行写 line、第二行写那一行的字(只有行首、没写字的一行写灰字 none);旧形状的组照旧第一行写点出的 node(一个
+ *   都没点写灰字 none)、第二行写 note(没写的没有这一行)。三个计数:处数 places n、其中 app 还在买的处数 matched k
+ *   (状态为 matched 的)、同一次形状上还在买你没评过的日子的处数 unjudged k(分开数:只剩 unjudged 的组不会显示成
+ *   0 处还在买、像是清了),读作「这些处里还在买几处」:颜色按处算、不按原子分,一处还在买,它所在的每一组都算它。
+ *   组头不写行首挂的 node(行首各处各管各的);组里每处一行。
  *   以前存下的记录上的 answer、dag 不显示;
  * - 排序(annotate/feedback.ts 的 sortFeedbackGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;
  *   同档的组、组内各处都按这三档,再按股票、日期;

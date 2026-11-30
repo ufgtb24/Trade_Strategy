@@ -4,7 +4,7 @@
 //   答案 / node / 理由;只列用户自己挑的(盲看标记不列);会话原因标签照接口给的挂(含不红的
 //   redefined);会话段有问题时页头一行;loading;
 // - 分组:旧形状一个 issue 一组;一行一行写的按原子分组(一处两个原子进两组、还红着的那处两组都算进 matched),
-//   没有原子的一行按这一行成组;组头写 atom / line 与这一组的字;
+//   没有原子的一行按这一行成组;原子组一行写 atom、原子的字与计数,按行成的组字在第二行;
 // - 点一行:compare 里打开那只股票,图窗包住那段日期,选中那条(当前日竖线停在范围起点走图的默认聚焦,
 //   挂上图在 tests/components/KlineChart.landing.spec.ts 里测);
 // - 行上 delete 删掉那条。
@@ -332,7 +332,7 @@ describe('页内容', () => {
     // 按行成的组:共享的一行按共享标识;只挂行首、没写字的一行写灰字 none
     expect(head('i-pc-4')).toMatchObject({ kind: ['line'], text: ['阶跃太短'], none: [], rows: [['f-pc-5', 'unsure']] })
     expect(head('f-pc-5/2')).toMatchObject({ kind: ['line'], text: [], none: ['none'] })
-    // 旧形状的组照旧写点出的 node 与理由,不写种类标记
+    // 旧形状的组照旧写点出的 node 与 note,不写种类标记
     expect(head('f-pc-2')).toMatchObject({ kind: [], nodes: ['plateau', 'step'], note: [] })
     const g = w.get('[data-testid="feedback-group"][data-key="atom:持续放量"]')
     expect(g.get('[data-testid="feedback-group-text"]').classes()).toContain('ann-biz')

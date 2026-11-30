@@ -79,7 +79,7 @@ describe('按原子分组(feedbackGroups)', () => {
       ['f-pc-5', 'issue', ['f-pc-5']]])
   })
 
-  it('同一原子挂在不同 node、不同时段上仍是一组(不因多挂少挂 node 分成两组);字不同的原子分两组(不合并)', () => {
+  it('同一原子挂在不同 node、不同日期范围上仍是一组(不因多挂少挂 node 分成两组);字不同的原子分两组(不合并)', () => {
     const rows = [
       row('AAA', withLines('f-pc-1', [{ body: [{ atom: '持续放量' }], nodes: [{ node: 'step', seen: [], ver: 'v1' }] }])),
       row('BBB', withLines('f-pc-2', [{ body: [{ atom: '持续放量' }], nodes: [{ node: 'plateau', seen: [], ver: 'v1' },
