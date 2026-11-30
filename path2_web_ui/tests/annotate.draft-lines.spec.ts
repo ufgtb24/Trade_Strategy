@@ -1,11 +1,12 @@
 // 面板里一行一行写的草稿(annotate/draftLines.ts):起一行挂 node、另起一行、并回上一行、粘贴拆行、旧 note 拆行、
 // 存回的 lines(原话没改的行原样存回,改了的存成现在的字与原子、不再带共享标识),原子跟着另起一行、并行、粘贴走,
 // 标了原子就存成新形状,以及四条不变量里能由纯函数守的两条:各行连起来就是 note,一字不动(原子的字就在里面);
-// 整条至少一行有字才存得了;note 可以不写的记录(样本)要存的内容。
+// 整条至少一行有字才存得了;note 可以不写的记录(样本)要存的内容;现象时段挂到哪一行、和存储格式互转。
 import { describe, it, expect } from 'vitest'
 import {
-  blankLine, draftNodes, draftText, fromNote, fromStored, hasHeads, mergeUp, needsLines, optionalNoteContent, saveable, setText,
-  splitLine, toggleNode, toStoredLines, linesToStore, type DraftLine,
+  blankLine, draftNodes, draftStretch, draftText, fromNote, fromStored, hasHeads, mergeUp, needsLines, optionalNoteContent,
+  placeStretch, saveable, setStretch, setText, splitLine, storedStretch, toggleNode, toStoredLines, linesToStore,
+  type DraftLine,
 } from '../src/annotate/draftLines'
 import { linesNote, type AnnLine, type AnnLineNode } from '../src/annotate/model'
 
@@ -185,5 +186,36 @@ describe('note 可以不写的记录要存的内容(optionalNoteContent,正样�
     const pick = { issue: 'i-pc-1', from: 'f-pc-2', line: 0, share: false, nodes: [], body: ['阶跃太短'] }
     expect(optionalNoteContent([{ text: '阶跃太短', nodes: [], pick }], false))
       .toEqual({ lines: [{ body: ['阶跃太短'], from: 'f-pc-2' }] })
+  })
+})
+
+describe('现象时段(行首的另一种槽)', () => {
+  const st = { start: '2025-01-02', end: '2025-01-06' }
+  it('拖完落到哪一行:当前行还没写字、也没有现象时段就挂这一行;写了字或已有现象时段就另起一行', () => {
+    expect(placeStretch([line('', 'step')], 0, st)).toEqual({ lines: [{ ...line('', 'step'), stretch: st }], cur: 0 })
+    expect(placeStretch([line('派发'), line('后面')], 0, st))
+      .toEqual({ lines: [line('派发'), { text: '', nodes: [], stretch: st }, line('后面')], cur: 1 })
+    const had = { ...line(''), stretch: { start: '2025-01-03', end: '2025-01-03' } }
+    expect(placeStretch([had], 0, st)).toEqual({ lines: [had, { text: '', nodes: [], stretch: st }], cur: 1 })
+  })
+  it('改、拿掉一行的现象时段;挂了现象时段就算有行首(存成新形状、不能并回上一行)', () => {
+    const lines = setStretch([line('a'), line('b')], 1, st)
+    expect(lines[1].stretch).toEqual(st)
+    expect(hasHeads(lines)).toBe(true)
+    expect(needsLines(lines)).toBe(true)
+    expect(mergeUp(lines, 1)).toBeNull()
+    expect('stretch' in setStretch(lines, 1)[1]).toBe(false)
+  })
+  it('另起一行时现象时段留在前一行', () => {
+    const r = splitLine([{ ...line('派发持续'), stretch: st }], 0, 2)
+    expect(r.map(l => [l.text, l.stretch ?? null])).toEqual([['派发', st], ['持续', null]])
+  })
+  it('和存储格式互转:到当天存成 {start, to_day: true},记着的终点不存;没有终点的按单日存', () => {
+    expect(draftStretch({ start: '2025-01-02', to_day: true })).toEqual({ start: '2025-01-02', toDay: true })
+    expect(storedStretch({ start: '2025-01-02', end: '2025-01-06', toDay: true })).toEqual({ start: '2025-01-02', to_day: true })
+    expect(storedStretch(st)).toEqual(st)
+    expect(storedStretch({ start: '2025-01-02' })).toEqual({ start: '2025-01-02', end: '2025-01-02' })
+    expect(toStoredLines([{ ...line('x'), stretch: { start: '2025-01-02', end: '2025-01-06', toDay: true } }]))
+      .toEqual([{ body: ['x'], stretch: { start: '2025-01-02', to_day: true } }])
   })
 })
