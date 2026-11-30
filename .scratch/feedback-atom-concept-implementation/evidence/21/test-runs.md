@@ -23,3 +23,4 @@
 复查又找出两处会误拦（K3：「出自」指向的行没挂 node 时被拦死；K4、K5：定格时还没有 app 的那一轮，第一版报告不出那几节、走完却要求），连同 K2 没存各 node 事件时补一句说明、两条生成路径补测试，都改在 `round_checks.py` 和测试里。新加的两个误拦测试先在改之前的代码上跑过，都不过；改完都过。
 
 - 全量 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（代码同提交 `4c70ced` 之上加这次修改）：collected=2399 ran=2399 complete，文件级 ok=206、known=3，只有清单里已登记的已知失败（同上）。
+- 调度分支又合进票 11（`0c4bc94`，带进 `heads.py`、`revision.py` 的代码改动：补认按这次形状认）后，在合并提交 `b1a9ef2` 上再跑全量：collected=2404 ran=2404 complete，文件级 ok=206、known=3，只有已登记的已知失败。改版报告「切法记录现在怎样」里一份记录「来自哪几行的行首」走的是 `heads.block_hits_cut`，票 11 已把补认改成按形状认，这里随之跟上，不用另改。
