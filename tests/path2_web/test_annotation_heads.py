@@ -4,7 +4,8 @@
 - 范围:有切法记录的股票、有行首(挂 node 或现象时段)或切法记录的股票;只写字不挂行首的不算;别的 pattern 不算;
 - 行首挂的 node 对着哪份切法记录:同一 node、用户那段或它见到的段的外包络和这一块见到的段相交;别的 node、不相交、
   这一块没有见到的段(none)都对不上;补认按形状认(同一 node、ref 相交,两边都没有 ref 也算),none 块、不带日期的
-  补认都对得上,日期碰到块也不算;一块同时对着拨过的和补认时 block_cut 取拨过的;
+  补认都对得上,日期碰到块也不算;一块同时对着拨过的和补认时 block_cuts 两份都给、block_cut 取拨过的;
+- 「按你的切法」(hit_user_spans)只用拨过 / 认可的,补认、否认不算;
 - 原子组:每个原子各进一组(一行两个原子就在两组);没有原子的共享行按共享标识成组、不共享的按「反馈编号/行号」;
   旧反馈按 issue 值或反馈编号;
 - 原话里的日期:YYYY-MM-DD、MM-DD(年份按这一处推)、两个日子用 → / 到 / ～ 连成一段;「3-5 天」「1.」不认;
@@ -76,6 +77,10 @@ def test_add_matches_block_by_shape_not_by_dates():
     dialed = {**_cut(seen=((D[10], D[12]),), end=D[13]), "id": "c-pc-3"}
     assert heads.block_cut(event_block, [{**add, "id": "c-pc-2"}, dialed])["id"] == "c-pc-3"
     assert heads.block_cut(event_block, [{**add, "id": "c-pc-2"}])["id"] == "c-pc-2"
+    both = heads.block_cuts(event_block, [{**add, "id": "c-pc-2"}, dialed])
+    assert [c["id"] for c in both] == ["c-pc-3", "c-pc-2"]
+    assert heads.block_cuts(event_block, [dialed]) == (dialed, None)
+    assert heads.block_cuts({**event_block, "node": "plat"}, [dialed]) == (None, None)
 
 
 def test_group_places_by_atom_shared_line_and_old_issue():
@@ -156,6 +161,17 @@ def test_landing_clips_to_day_counts_nodes_and_outside():
     assert later["visible"] is None and later["after"] == 4
     mine = heads.landing((D[3], D[12]), D[12], hit, node_spans, names, BARS, user={"step": (D[0], D[6])})
     assert mine["nodes"][0] == {"node": "step", "count": 4, "span": (D[3], D[6])}
+
+
+def test_hit_user_spans_skips_adds_and_denies():
+    """「按你的切法」只用拨过 / 认可的:补认说的是另一次,带日期、碰上这个 hit 里这个 node 的事件也不算,也顶不掉排在
+    后面的拨过的那份;否认没有段,不算。"""
+    hit = HitBuys(spans=((D[0], D[0]),), buy_days=(D[12],), nodes={"step": ((D[0], D[4]),), "plat": ((D[5], D[14]),)})
+    add = {**_cut(seen=(), add=True, start=D[2], end=D[6]), "id": "c-pc-2"}
+    dialed = _cut(end=D[6])
+    deny = {**_cut(node="plat", seen=((D[5], D[14]),), deny=True), "id": "c-pc-3"}
+    assert heads.hit_user_spans(hit, [add]) == {}
+    assert heads.hit_user_spans(hit, [add, dialed, deny]) == {"step": (D[0], D[6])}
 
 
 def test_pos_conflicts_in_cut_span_and_stretch():
