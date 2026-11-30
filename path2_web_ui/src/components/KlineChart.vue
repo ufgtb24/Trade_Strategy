@@ -157,8 +157,10 @@ import { storedStretch } from '../annotate/draftLines'
 import { useBandCutStore } from '../stores/bandCut'
 import { storedBars, type CutBar } from '../annotate/cutBars'
 import type { HeadEnd } from '../annotate/headCuts'
-import { cutBarEnds, cutBarsSeries, cutBarY, placeCutBars, CUT_TICK_H, type PlacedCutBar } from '../render/cutBars'
-import { MARK_HALF_W, type BandGeom } from '../render/subGeometry'
+import {
+  cutBarEnds, cutBarsSeries, cutBarY, cutEndHit, cutEndIndex, placeCutBars, type CutEndGrab, type PlacedCutBar,
+} from '../render/cutBars'
+import type { BandGeom } from '../render/subGeometry'
 import { keepPress } from './pressKeep'
 import CutPanel from './CutPanel.vue'
 
@@ -306,39 +308,27 @@ function bandIndexOfNode(node: string): number {
 }
 /** 上一次画副图时的 band 几何与排好的横杠(拖端头时按它认端头;副图整张重画、横杠单独重画时更新) */
 let cutLayout: { bandGeom: BandGeom[]; placed: PlacedCutBar[] } = { bandGeom: [], placed: [] }
-/** 端头左右各几像素以内算按在它上面(agent 默认 D3,待验证) */
-const CUT_GRAB_PX = 5
-/** 按下拖的那个端头:哪一行哪一块、哪一头(点事件起止一起挪) */
-interface CutGrabAt { line: number; block: number; which: HeadEnd }
-/** 副图上这一点(相对副图容器)落在哪条拖得动的横杠的哪个端头上;两个端头都够得着时取近的那个 */
-function cutEndAt(x: number, y: number): CutGrabAt | null {
+/** 副图 x 轴的下标 → 像素,与一根 K 线宽多少像素;副图还没建好为 null */
+function subAxisPx(): { toPx: (i: number) => number; bw: number } | null {
   const sub = chartSub
-  if (!sub || !compareReady.value || !barHost.value) return null
+  if (!sub) return null
   const toPx = (i: number) => Number(sub.convertToPixel({ xAxisIndex: 0 }, i))
-  const bw = Math.abs(toPx(1) - toPx(0))
-  let best: { d: number; at: CutGrabAt } | null = null
-  for (const p of cutLayout.placed) {
-    const drag = p.bar.drag
-    const cy = drag ? cutBarY(cutLayout.bandGeom, p) : null
-    if (!drag || cy === null || Math.abs(y - cy) > CUT_TICK_H / 2 + 2) continue
-    const { x0, x1 } = cutBarEnds(p, toPx, bw)
-    for (const [which, ex] of [['start', x0], ['end', x1]] as const) {
-      const dx = Math.abs(x - ex)
-      if (dx > CUT_GRAB_PX || (best && best.d <= dx)) continue
-      best = { d: dx, at: { line: drag.line, block: drag.block, which: drag.point ? 'start' : which } }
-    }
-  }
-  return best?.at ?? null
+  return { toPx, bw: Math.abs(toPx(1) - toPx(0)) }
 }
-/** 拖端头到了副图上的 x:按端头落在哪根 K 线的边上取那一天(起点端头在 K 线左边、终点端头在右边),交给正在编辑的那一份 */
-function cutEndMove(g: CutGrabAt, x: number): void {
+/** 副图上这一点(相对副图容器)按住了哪条拖得动的横杠的哪个端头(render/cutBars.ts 的 cutEndHit);compare 下、
+ *  有正在编辑的那一份时才有 */
+function cutEndAt(x: number, y: number): CutEndGrab | null {
+  const px = subAxisPx()
+  if (!px || !compareReady.value || !barHost.value) return null
+  return cutEndHit(cutLayout.placed, cutLayout.bandGeom, px.toPx, px.bw, x, y)
+}
+/** 拖端头到了副图上的 x:端头落在哪根 K 线(cutEndIndex)就把这一头拨到那天,交给正在编辑的那一份(点事件两头一起挪) */
+function cutEndMove(g: CutEndGrab, x: number): void {
   const sub = chartSub, host = barHost.value
   const dates = annDates.value
   if (!sub || !host || !dates.length) return
   const v = Number(sub.convertFromPixel({ xAxisIndex: 0 }, x))
-  if (!Number.isFinite(v)) return
-  const i = Math.max(0, Math.min(dates.length - 1, Math.round(g.which === 'start' ? v + MARK_HALF_W : v - MARK_HALF_W)))
-  host.dialTo(g.line, g.block, g.which, dates[i])
+  if (Number.isFinite(v)) host.dialTo(g.line, g.block, g.which, dates[cutEndIndex(v, g.which, dates.length)])
 }
 // 按在拖得动的端头上不算「点面板外」(反馈面板、副图起的切法记录面板都不关,./pressKeep.ts)
 const releaseCutKeep = keepPress((e) => {
@@ -349,18 +339,16 @@ const releaseCutKeep = keepPress((e) => {
 })
 /** 副图上此刻画着的横杠连同两头端头与中线的位置(相对副图容器的像素;e2e 用) */
 function cutBarsNow() {
-  const sub = chartSub
-  if (!sub) return []
-  const toPx = (i: number) => Number(sub.convertToPixel({ xAxisIndex: 0 }, i))
-  const bw = Math.abs(toPx(1) - toPx(0))
-  return cutLayout.placed.map(p => ({ ...p.bar, s: p.s, e: p.e, band: p.band, row: p.row, ...cutBarEnds(p, toPx, bw),
-                                      y: cutBarY(cutLayout.bandGeom, p), bw }))
+  const px = subAxisPx()
+  if (!px) return []
+  return cutLayout.placed.map(p => ({ ...p.bar, s: p.s, e: p.e, band: p.band, row: p.row, ...cutBarEnds(p, px.toPx, px.bw),
+                                      y: cutBarY(cutLayout.bandGeom, p), bw: px.bw }))
 }
 /** 拖端头松手后图表还会派一次 click(副图上点空白、点记号):这一轮里不让它再去选中或清掉什么 */
-let cutClick = false
-function swallowCutClick(): void {
-  cutClick = true
-  setTimeout(() => { cutClick = false }, 0)
+let afterCutDrag = false
+function swallowClickAfterCutDrag(): void {
+  afterCutDrag = true
+  setTimeout(() => { afterCutDrag = false }, 0)
 }
 
 // 作答面板的 node 按钮:文字同 band 表头(node 名 + 对到它的用户特征名);悬停时那条 band 加亮
@@ -1428,8 +1416,8 @@ const annGestures = createAnnotateGestures({
   take: (boxId) => { if (annSelSample.value) ann.toggleMember(annSelSample.value.id, boxId) },
   // compare:副图 band 上当前行横杠的端头,拖它是拨那一头
   cutEndAt,
-  cutEndMove: (g, x) => cutEndMove(g as CutGrabAt, x),
-  cutEndDone: swallowCutClick,
+  cutEndMove,
+  cutEndDone: swallowClickAfterCutDrag,
   // compare:用户区(特征轨与 user 行)归画框手势,下面 app 区的 hit 行、band 留给图表的点击
   claims: (y) => {
     if (!compareReady.value) return true
@@ -1507,7 +1495,7 @@ onMounted(() => {
     onAppClick(p)
   })
   chartSub.on('click', (p: any) => {
-    if (cutClick) return
+    if (afterCutDrag) return
     if (handleMaybeShiftClick(p, 'sub')) return
     onAppClick(p)
   })
@@ -1516,7 +1504,7 @@ onMounted(() => {
                            reselect: () => onAppClick(p), openSelected: () => fb.openSelected() })
   }
   chartMain.on('dblclick', (p: any) => { if (!spanClick) onAppDblClick(p) })
-  chartSub.on('dblclick', (p: any) => { if (!cutClick) onAppDblClick(p) })
+  chartSub.on('dblclick', (p: any) => { if (!afterCutDrag) onAppDblClick(p) })
   // v2 event-debug(2026-07-15) · marker 右键 → debug 菜单(主+副图,tb marker 主要在副图泳道)
   // ECharts element-level, 只在数据项上触发 —— 空白 K 线 / 蜡烛区由 DOM handleContextMenu 兜底,
   // 见 markerContextMenuHandled 注释。主副 chart 共享 flag。
@@ -1562,7 +1550,7 @@ onMounted(() => {
   // 主图 K 线区铺满了 K 线的透明命中区(悬停出 K 线读数用),点那里图表认作点中了东西:annotate / compare 下由
   // 画框手势的「点空白」清(见 annGestures 的 select),app 模式下在 onAppClick 里按空白处理
   chartMain.getZr().on('click', (e: any) => { if (!e.target && !spanClick) clearAllOnBlank() })
-  chartSub.getZr().on('click', (e: any) => { if (!e.target && !cutClick) clearAllOnBlank() })
+  chartSub.getZr().on('click', (e: any) => { if (!e.target && !afterCutDrag) clearAllOnBlank() })
 
   // ResizeObserver 观测两 chart 容器
   roMain = new ResizeObserver(() => { chartMain?.resize(); relayoutMainGrid(); updateMainCanvasOffset() })

@@ -6,7 +6,10 @@ import { describe, it, expect } from 'vitest'
 import { headBars, storedBars, type CutBar } from '../src/annotate/cutBars'
 import type { EndView, HeadView } from '../src/annotate/headCuts'
 import type { AnnCut, AnnLineNode } from '../src/annotate/model'
-import { CUT_BAR_ROW_H, CUT_BAR_SERIES, CUT_BAR_TOP, cutBarEnds, cutBarY, cutBarsSeries, placeCutBars } from '../src/render/cutBars'
+import {
+  CUT_BAR_ROW_H, CUT_BAR_SERIES, CUT_BAR_TOP, CUT_GRAB_PX, cutBarEnds, cutBarY, cutBarsSeries, cutEndHit, cutEndIndex,
+  placeCutBars,
+} from '../src/render/cutBars'
 import { MARK_HALF_W } from '../src/render/subGeometry'
 
 const DATES = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09', '2025-01-10']
@@ -18,7 +21,7 @@ const view = (start: EndView | null, e: EndView | null, extra: Partial<HeadView>
   add: { on: false, start: null, end: null, waiting: false }, editable: true, toStretch: null, ...extra,
 })
 const bar = (b: Partial<CutBar>): CutBar =>
-  ({ node: 'step', start: '', end: '', startOn: false, endOn: false, mark: null, dashed: false, drag: null, ...b })
+  ({ node: 'step', start: '', end: '', startStated: false, endStated: false, mark: null, dashed: false, drag: null, ...b })
 
 describe('headBars:正在编辑的草稿', () => {
   it('没动的两头取见到的段(开口那一头取外包络);说过的那一头(拨过、认可)取说过的日子、加粗;当前行拨得动的能拖', () => {
@@ -31,12 +34,12 @@ describe('headBars:正在编辑的草稿', () => {
       [view(end('2025-01-08', 'app', '2025-01-08'), end(null, 'app', '2025-01-09'))],
     ]
     expect(headBars(lines, heads, 1)).toEqual([
-      bar({ start: '2025-01-03', end: '2025-01-08', startOn: true, endOn: true }),
+      bar({ start: '2025-01-03', end: '2025-01-08', startStated: true, endStated: true }),
       bar({ node: 'new_plat', start: '2025-01-08', end: '2025-01-10', drag: { line: 1, block: 0, point: false } }),
     ])
   })
 
-  it('点事件只有一个日子;否认着的照见到的段、带 deny、端头不加粗;补认带了日期的另画一条带 add;收起日期的、没有事件的不画', () => {
+  it('点事件只有一个日子;否认着的照见到的段、带 deny、端头不加粗;补认带了日期的另画一条带 add;没有事件的不画;收起日期(dates)的照画', () => {
     const lines = [{ nodes: [
       blk('bo', [['2025-01-07', '2025-01-07']]),
       blk('step', [['2025-01-06', '2025-01-08']]),
@@ -51,10 +54,11 @@ describe('headBars:正在编辑的草稿', () => {
       view(null, null, { deny: null }),
     ]]
     expect(headBars(lines, heads, 0)).toEqual([
-      bar({ node: 'bo', start: '2025-01-09', end: '2025-01-09', startOn: true, endOn: true,
+      bar({ node: 'bo', start: '2025-01-09', end: '2025-01-09', startStated: true, endStated: true,
             drag: { line: 0, block: 0, point: true } }),
       bar({ start: '2025-01-06', end: '2025-01-08', mark: 'deny' }),
       bar({ start: '2025-01-09', end: '2025-01-10', mark: 'add' }),
+      bar({ node: 'plat', start: '2025-01-02', end: '2025-01-03', drag: { line: 0, block: 2, point: false } }),
     ])
   })
 
@@ -62,7 +66,7 @@ describe('headBars:正在编辑的草稿', () => {
     const b = blk('step', [['2025-01-06', '2025-01-08']])
     const h = view(end('2025-01-07', 'moved', '2025-01-06'), end('2025-01-08', 'app', '2025-01-08'))
     expect(headBars([{ nodes: [b] }, { nodes: [b] }], [[h], [h]], 1)).toEqual([
-      bar({ start: '2025-01-07', end: '2025-01-08', startOn: true, drag: { line: 1, block: 0, point: false } }),
+      bar({ start: '2025-01-07', end: '2025-01-08', startStated: true, drag: { line: 1, block: 0, point: false } }),
     ])
   })
 })
@@ -79,7 +83,7 @@ describe('storedBars:存下的、不在编辑的切法记录', () => {
       cut('c5', { node: 'x', start: '2025-01-07' }),
     ]
     expect(storedBars(cuts, new Set(['c5']))).toEqual([
-      bar({ start: '2025-01-06', end: '2025-01-09', endOn: true, dashed: true }),
+      bar({ start: '2025-01-06', end: '2025-01-09', endStated: true, dashed: true }),
       bar({ node: 'plat', start: '2025-01-06', end: '2025-01-08', mark: 'deny', dashed: true }),
       bar({ start: '2025-01-02', end: '2025-01-03', mark: 'add', dashed: true }),
     ])
@@ -111,5 +115,36 @@ describe('排到 band 上', () => {
     expect(s.name).toBe(CUT_BAR_SERIES)
     expect(s.data).toEqual([[1, 3]])
     expect(s.silent).toBe(true)
+  })
+})
+
+describe('按住哪个端头、拖到哪根 K 线', () => {
+  const geom = [{ top: 100, h: 20, laneCount: 1 }]
+  const toPx = (i: number) => 100 + i * 10
+  const y = 100 + CUT_BAR_TOP
+  const placed = placeCutBars(DATES, [
+    bar({ start: '2025-01-03', end: '2025-01-07', drag: { line: 0, block: 1, point: false } }),
+    bar({ start: '2025-01-09', end: '2025-01-09', drag: { line: 0, block: 2, point: true } }),
+    bar({ start: '2025-01-02', end: '2025-01-02', dashed: true }),
+  ], () => 0)
+  it('端头左右 CUT_GRAB_PX 以内、上下在端头高度里才算;拖不动的(虚线)不算;点事件按的是哪一头照实记', () => {
+    // 第一条:起点下标 1,左端头在 110 - 4 = 106;终点下标 3,右端头在 130 + 4 = 134
+    expect(cutEndHit(placed, geom, toPx, 10, 106 + CUT_GRAB_PX, y)).toEqual({ line: 0, block: 1, which: 'start' })
+    expect(cutEndHit(placed, geom, toPx, 10, 106 + CUT_GRAB_PX + 1, y)).toBeNull()
+    expect(cutEndHit(placed, geom, toPx, 10, 134, y + 20)).toBeNull()
+    expect(cutEndHit(placed, geom, toPx, 10, 135, y)).toEqual({ line: 0, block: 1, which: 'end' })
+    // 点事件:下标 5,两头 146、154;按右边那头记 end(换算日子按右端头算,不会跳一天)
+    expect(cutEndHit(placed, geom, toPx, 10, 153, y)).toEqual({ line: 0, block: 2, which: 'end' })
+    expect(cutEndHit(placed, geom, toPx, 10, 147, y)).toEqual({ line: 0, block: 2, which: 'start' })
+    // 虚线那条(下标 0,两头 96、104)拖不动
+    expect(cutEndHit(placed, geom, toPx, 10, 96, y)).toBeNull()
+  })
+  it('起点端头在 K 线左边、终点端头在右边:按住端头没挪时落回原来那根;夹在图的首尾里', () => {
+    // 端头在下标 5 的左边(5 - 0.4)与右边(5 + 0.4)
+    expect(cutEndIndex(5 - 0.4, 'start', 7)).toBe(5)
+    expect(cutEndIndex(5 + 0.4, 'end', 7)).toBe(5)
+    expect(cutEndIndex(5 + 0.4 + 0.6, 'end', 7)).toBe(6)
+    expect(cutEndIndex(-3, 'start', 7)).toBe(0)
+    expect(cutEndIndex(20, 'end', 7)).toBe(6)
   })
 })

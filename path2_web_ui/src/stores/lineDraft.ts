@@ -99,8 +99,8 @@ export interface LineDraftHost<D extends LineDraftCore> {
   stretchable?: boolean
   /** 块上给不给 `add`(补认)。不给为给;副图上起的切法记录不给(它对着的是选中的那一个事件) */
   addable?: boolean
-  /** 存一份切法记录时它带的那句话:给字串就是它(空串 = 不带),undefined = 照它对着的那份已有记录的。不给时一律照已有的 */
-  cutNote?: (d: D, c: CutDraft) => string | undefined
+  /** 存切法记录时带的那句话(空串 = 不带);不给时照它对着的那份已有记录的 */
+  cutNote?: (d: D) => string
 }
 
 /** 正在等你在主图上拖一段:给一份补认日期(add:按 node 与 ref 认是哪一份,同 sameAdd);或给现象时段(stretch:line 为
@@ -610,7 +610,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
       if (c.deny) value.deny = true
       if (c.add) value.add = true
       if (c.ref) value.ref = [c.ref[0], c.ref[1]]
-      const note = host.cutNote?.(d, c) ?? c.base?.note
+      const note = host.cutNote ? host.cutNote(d) : c.base?.note
       if (note) value.note = note
       if (c.base && JSON.stringify(cutValue(d.symbol, { ...value, id: c.base.id }))
           === JSON.stringify(cutValue(d.symbol, c.base))) return []
@@ -644,7 +644,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const b = d?.lines[i]?.nodes[j]
     return d && b ? cutOf(d, b) : { draft: null, stored: null }
   }
-  /** 正在编辑的切法记录(编号):草稿里改着的,和行首上显示着日期的块对着的已有记录(拨过、认可过、否认的与补认)。
+  /** 正在编辑的切法记录(编号):草稿里改着的,和行首上的块对着的已有记录(拨过、认可过、否认的与补认)。
    *  副图上这几份不再另画虚线(画成这一份草稿的横杠,或正在改) */
   const heldCuts = computed<Set<string>>(() => {
     const d = draft.value
@@ -653,7 +653,6 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     for (const c of d.cuts) if (c.id) out.add(c.id)
     for (const l of d.lines) {
       for (const b of l.nodes) {
-        if (b.show === false) continue
         for (const r of [cutOf(d, b), addOf(d, b)]) { const id = r.draft?.id ?? r.stored?.id; if (id) out.add(id) }
       }
     }

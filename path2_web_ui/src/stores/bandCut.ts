@@ -23,11 +23,9 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { chartOf, type AnnCut } from '../annotate/model'
 import { buyNodeOf, candidateShapes, eventAt, eventPlace, headBlock, hitShapes, type HeadPlace } from '../annotate/lineHeads'
-import { isEmptyCut, sameCut } from '../annotate/headCuts'
+import { isEmptyCut } from '../annotate/headCuts'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
-import type { DraftLine } from '../annotate/draftLines'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore, type CutWrite } from './annotation'
 import { useFeedbackStore } from './feedback'
@@ -79,35 +77,36 @@ export const useBandCutStore = defineStore('bandCut', () => {
   const buyNode = computed(() => buyNodeOf(view.effectivePattern?.topology, view.endNode))
 
   /**
-   * 选中的是不是副图上一个能起切法记录的事件(compare 下、这只股票的 app 跑完带着版本、事件在现算结果里、不是买点
-   * node 的):是就给它的编号,否则 null。
+   * 一个事件能不能起切法记录(compare 下、这只股票的 app 跑完带着版本、事件在现算结果里、不是买点 node 的):能就给出
+   * 它(eventAt)连同这一次的现算结果与版本,否则 null。
    */
+  function eventHere(instanceId: string) {
+    const a = view.effectiveAnalysis, run = view.linkedRun, sym = view.symbol, ver = run?.scan?.app_ver
+    if (!view.comparing || !a || !sym || run?.symbol !== sym || !ver) return null
+    const ev = eventAt(a.hits, a.events, view.barDates, instanceId, view.referenceNode)
+    return ev && ev.node !== buyNode.value ? { ev, a, sym, ver } : null
+  }
+  /** 选中的是不是副图上一个能起切法记录的事件:是就给它的编号,否则 null。 */
   const target = computed<string | null>(() => {
     const last = view.selLast
-    const a = view.effectiveAnalysis, run = view.linkedRun
-    if (!view.comparing || last?.kind !== 'event' || !a || !view.symbol || run?.symbol !== view.symbol
-        || !run.scan?.app_ver) return null
-    const ev = eventAt(a.hits, a.events, view.barDates, last.instanceId, view.referenceNode)
-    return ev && ev.node !== buyNode.value ? last.instanceId : null
+    return last?.kind === 'event' && eventHere(last.instanceId) ? last.instanceId : null
   })
 
   /** 对一个事件打开面板(规则见模块说明);开不了返回 false。开着反馈面板时先关掉它(同时只开一个)。 */
   function open(instanceId: string): boolean {
-    const a = view.effectiveAnalysis, run = view.linkedRun, sym = view.symbol, ver = run?.scan?.app_ver
-    if (!view.comparing || !a || !sym || run?.symbol !== sym || !ver) return false
-    const ev = eventAt(a.hits, a.events, view.barDates, instanceId, view.referenceNode)
-    if (!ev || ev.node === buyNode.value) return false
+    const here = eventHere(instanceId)
+    if (!here) return false
+    const { ev, a, sym, ver } = here
     const shapes = hitShapes(a.hits, a.events, view.endNode, view.barDates, view.referenceNode)
     const cands = candidateShapes(a.hits, a.events, view.endNode, view.barDates, view.referenceNode)
     const place = eventPlace(shapes, cands, ev)
     const block = headBlock(shapes, place, ev.node, null, ver, 0, { candidates: cands })
     if (!block.seen.length) return false
     fb.close()
-    // 这一块对着的已有那份(同 lineDraft 的认法)的那句话预填进来
-    const had = (ann.state ? chartOf(ann.state, sym)?.annotated_cuts ?? [] : [])
-      .find(c => c.app_id === run.app && sameCut(c, ev.node, block.seen))
-    const line: DraftLine = { text: had?.note ?? '', nodes: [block] }
-    draft.value = { symbol: sym, lines: [line], cur: 0, cuts: [], place, instanceId }
+    draft.value = { symbol: sym, lines: [{ text: '', nodes: [block] }], cur: 0, cuts: [], place, instanceId }
+    // 这一块对着的已有那份(lineDraft 的认法)的那句话预填进来
+    const note = lineDraft.cutAt(0, 0).stored?.note
+    if (note) draft.value = { ...draft.value, lines: [{ text: note, nodes: [block] }] }
     opens.value++
     return true
   }
@@ -131,15 +130,14 @@ export const useBandCutStore = defineStore('bandCut', () => {
   })
 
   /** 这一块对着的切法:草稿里的,或已有的那份。 */
-  const rec = computed<{ draft: ReturnType<typeof lineDraft.cutAt>['draft']; stored: AnnCut | null }>(() =>
-    (draft.value ? lineDraft.cutAt(0, 0) : { draft: null, stored: null }))
+  const blockCut = computed(() => lineDraft.cutAt(0, 0))
 
   /** 存不了的原因;没有草稿为空。 */
   const problems = computed<BandCutProblem[]>(() => {
     const d = draft.value
     if (!d) return []
     const out: BandCutProblem[] = []
-    const { draft: own, stored } = rec.value
+    const { draft: own, stored } = blockCut.value
     const said = own ? !isEmptyCut(own) : !!stored
     if (!said && !own?.base) out.push('end')
     if (lineDraft.clash.value.length) out.push('cut')
@@ -149,7 +147,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
   /** 要写的切法记录:草稿里改了的(连同那句话);只改了那句话的已有那份另写一条。 */
   function writes(d: BandCutDraft): CutWrite[] {
     const out = lineDraft.cutWrites(d)
-    const { draft: own, stored } = rec.value
+    const { draft: own, stored } = blockCut.value
     if (!own && stored && (stored.note ?? '') !== noteOf(d)) {
       const { id, note: _old, ...value } = stored
       const note = noteOf(d)
@@ -191,9 +189,10 @@ export const useBandCutStore = defineStore('bandCut', () => {
     },
   }
   /** 交给编辑器的行首改动:拨、认可、回到没动、否认(没有 `dates`、`to stretch`、现象时段;补认不给,块上也不出) */
-  const full = lineDraft.headOps
+  const shared = lineDraft.headOps
   const headOps: HeadOps = {
-    dial: full.dial, agree: full.agree, reset: full.reset, cycle: full.cycle, deny: full.deny, add: () => {}, addDates: () => {},
+    dial: shared.dial, agree: shared.agree, reset: shared.reset, cycle: shared.cycle, deny: shared.deny,
+    add: () => {}, addDates: () => {},
   }
 
   return {

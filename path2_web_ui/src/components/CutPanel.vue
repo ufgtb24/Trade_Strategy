@@ -66,12 +66,14 @@ const PROBLEM_HINT: Record<BandCutProblem, string> = {
   cut: 'the cut now overlaps another annotated cut of the same node on this symbol; only one may cover a stretch: '
     + 'move it back, or press Backspace on its dates',
 }
+/** need 一行里各项的悬停 */
 const problemHint = (q: BandCutProblem): string => PROBLEM_HINT[q]
 
 // 试过保存之后才标缺什么;每打开一次清掉
 const tried = ref(false)
 const failed = ref(false)
 const shownProblems = computed<BandCutProblem[]>(() => (tried.value ? bc.problems : []))
+/** 保存(Enter、save):试过之后才标缺什么;别的都不缺却没存成时兜底写 not saved */
 function trySave() {
   tried.value = true
   failed.value = !bc.save() && !bc.problems.length
@@ -82,16 +84,20 @@ const root = ref<HTMLElement | null>(null)
 const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 const viewport = (): Size => ({ w: window.innerWidth, h: window.innerHeight })
 const anchorOr = (): PanelAnchor => props.anchor ?? { band: null, bottom: window.innerHeight, left: 0, right: window.innerWidth }
+/** 面板此刻的宽高 */
 function size(): Size {
   const r = root.value?.getBoundingClientRect()
   return { w: r?.width ?? 0, h: r?.height ?? 0 }
 }
+/** 这一次打开里拖到的左上角;没拖过为 null(跟着默认位置走) */
 const dragged = ref<Pt | null>(null)
 const pos = ref<Pt>(placePanel(anchorOr(), { w: 0, h: 0 }))
+/** 摆到默认位置(靠竖带、贴显示栏上沿),拖过就停在拖到的地方(都留在视口里) */
 function place() {
   pos.value = dragged.value ? clampToViewport(dragged.value, size(), viewport()) : placePanel(anchorOr(), size())
 }
 let grab: { dx: number; dy: number } | null = null
+/** 按住页头空白处拖走面板(页头里的按钮照常点);按下不夺焦点 */
 function onHdrDown(e: MouseEvent) {
   if (e.button !== 0) return
   if (e.target instanceof Element && e.target.closest('button')) return
@@ -100,11 +106,13 @@ function onHdrDown(e: MouseEvent) {
   window.addEventListener('mousemove', onDragMove)
   window.addEventListener('mouseup', endDrag)
 }
+/** 拖页头:面板跟着走,留在视口里 */
 function onDragMove(e: MouseEvent) {
   if (!grab) return
   dragged.value = clampToViewport({ x: e.clientX - grab.dx, y: e.clientY - grab.dy }, size(), viewport())
   pos.value = dragged.value
 }
+/** 松开页头 */
 function endDrag() {
   grab = null
   window.removeEventListener('mousemove', onDragMove)
@@ -113,7 +121,9 @@ function endDrag() {
 
 // ── 点面板外就关(点一下才关,拖动不关):每次打开后隔一轮才挂上(同反馈面板) ──
 let armTimer: ReturnType<typeof setTimeout> | null = null
+/** 面板外的这一次按下:按在哪(视口坐标)、那时是第几次打开、焦点原来在面板里的哪一处、是不是不算点面板外的按下 */
 let press: { x: number; y: number; opens: number; focus: HTMLElement | null; keep: boolean } | null = null
+/** 面板外按下:记下这一下(滚动条、data-feedback-keep 的控件、副图上当前行横杠的端头不算点面板外) */
 function onDocDown(e: MouseEvent) {
   press = null
   const t = e.target as Node | null
@@ -126,6 +136,7 @@ function onDocDown(e: MouseEvent) {
   press = { x: e.clientX, y: e.clientY, opens: bc.opens, keep,
             focus: a instanceof HTMLElement && root.value?.contains(a) ? a : null }
 }
+/** 松手:没拖开就是点了面板外,关;拖开了不关,焦点还回面板。期间又开了一次就不管 */
 function onDocUp(e: MouseEvent) {
   const pr = press
   press = null
@@ -135,12 +146,14 @@ function onDocUp(e: MouseEvent) {
   const away = !a || !(root.value?.contains(a) ?? false)
   if (pr.focus?.isConnected && away && !typesText(a as HTMLElement | null)) pr.focus.focus({ preventScroll: true })
 }
+/** 撤下点面板外的监听 */
 function disarm() {
   if (armTimer) { clearTimeout(armTimer); armTimer = null }
   press = null
   document.removeEventListener('mousedown', onDocDown, true)
   document.removeEventListener('mouseup', onDocUp, true)
 }
+/** 挂上点面板外的监听:隔一轮才挂,打开它的那一下碰不到 */
 function arm() {
   disarm()
   armTimer = setTimeout(() => {
@@ -151,9 +164,11 @@ function arm() {
 }
 
 // ── 按键:Enter 保存、Esc 退一层(没有叠着的层就关面板);焦点在面板里时按键挡在面板里 ──
+/** 焦点在不在能打字的元素上 */
 function editable(el: HTMLElement | null): boolean {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)
 }
+/** window 捕获阶段:Enter 存、Esc 退一层(没有叠着的层就关);组字中、焦点在面板外的输入框里不截 */
 function onKey(e: KeyboardEvent) {
   const t = e.target instanceof HTMLElement ? e.target : null
   const act = panelKeyAction(e, editable(t) && !(root.value?.contains(t) ?? false))
@@ -163,6 +178,7 @@ function onKey(e: KeyboardEvent) {
   if (act === 'back') bc.escape()
   else if (act === 'save' && !editor.value?.takeEnter()) trySave()
 }
+/** 焦点在面板里时按键挡在面板里,不往页面的全局快捷键传;空格在不打字的地方不「点一下」 */
 function onInsideKey(e: KeyboardEvent) {
   if (!keepsKeyInPanel(e)) return
   e.stopPropagation()

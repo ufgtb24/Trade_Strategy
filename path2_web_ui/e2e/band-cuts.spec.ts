@@ -63,7 +63,7 @@ const stateOf = (page: Page, tid: string, node: string, end: string) => dateOf(p
 const shift = (dates: string[], d: string, n: number) => dates[dates.indexOf(d) + n]
 
 interface ShownBar {
-  node: string; start: string; end: string; startOn: boolean; endOn: boolean; mark: string | null; dashed: boolean
+  node: string; start: string; end: string; startStated: boolean; endStated: boolean; mark: string | null; dashed: boolean
   drag: { line: number; block: number; point: boolean } | null; band: number; row: number
   x0: number; x1: number; y: number; bw: number
 }
@@ -205,7 +205,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     // 两条实线横杠在各自 node 的 band 上(上下两条 band),当前行的都能拖;两头都没动、端头不加粗
     await expect.poll(async () => (await barsOf(page)).filter(b => !b.dashed).map(b => b.node).sort()).toEqual(['new_plat', 'step'])
     const step = (await barOf(page, 'step'))!, plat = (await barOf(page, 'new_plat'))!
-    expect([step.start, step.end, step.startOn, step.endOn, step.mark]).toEqual([s0, e0, false, false, null])
+    expect([step.start, step.end, step.startStated, step.endStated, step.mark]).toEqual([s0, e0, false, false, null])
     expect(step.drag).not.toBeNull()
     expect(plat.drag).not.toBeNull()
     expect(step.band).not.toBe(plat.band)
@@ -214,7 +214,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     await dateOf(page, 'feedback', 'step', 'end').click()
     await page.keyboard.press('ArrowUp')
     await expect.poll(async () => (await barOf(page, 'step'))?.end).toBe(shift(plan.dates, e0, 1))
-    expect((await barOf(page, 'step'))!.endOn).toBe(true)
+    expect((await barOf(page, 'step'))!.endStated).toBe(true)
     // 按住起点的端头往左拖两根:块上的起点跟着变、加粗,面板开着、草稿还在
     const b1 = (await barOf(page, 'step'))!
     await dragOnSub(page, b1.x0, b1.y, -2 * b1.bw)
@@ -222,7 +222,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     expect(await stateOf(page, 'feedback', 'step', 'start')).toBe('moved')
     await expect(panel(page)).toBeVisible()
     await expect(panel(page).getByTestId('feedback-note')).toHaveValue('阶跃切短了')
-    expect((await barOf(page, 'step'))!.startOn).toBe(true)
+    expect((await barOf(page, 'step'))!.startStated).toBe(true)
     // 在终点端头上按下不拖就松手:面板不关、日期不变、选中不变
     const sel = await view(page, 'selPath')
     const b2 = (await barOf(page, 'step'))!
@@ -242,7 +242,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
   test('compare 里存下的切法记录画成虚线、一直画;重开那条反馈时画成实线、不重复', async ({ page }) => {
     plan.dates = await openCompare(page, plan.dayA)
     const [s0, e0] = plan.fam[0].nodes.step[0]
-    await expect.poll(async () => (await barsOf(page)).map(b => [b.node, b.dashed, b.start, b.end, b.startOn, b.endOn, b.drag]))
+    await expect.poll(async () => (await barsOf(page)).map(b => [b.node, b.dashed, b.start, b.end, b.startStated, b.endStated, b.drag]))
       .toEqual([['step', true, shift(plan.dates, s0, -2), shift(plan.dates, e0, 1), true, true, null]])
     await openOnDay(page, plan.dayA)
     await expect.poll(async () => (await barsOf(page)).filter(b => b.node === 'step').map(b => [b.dashed, b.start, b.end]))

@@ -19,7 +19,7 @@
  *   拖左边起点跟着走、不越过终点,拖右边同理。没拖动就松手和点一下一样。
  * - 成交量带拖动 → 平移,工具亮不亮都一样;compare 下副图 app 区(hit 行、band)拖动也是平移,点一下留给图表自己的点击。
  * - 副图 band 上横杠的端头(cutEndAt 认得出的,原子反馈 spec 第 2 节「拨」:离得远的在副图这个 node 的 band 上拖它的
- *   端头;正在编辑的那一行的块才有)先于上面各条:按住拖 → 这一头跟着鼠标走(cutEndMove,一路交给调用方去拨),
+ *   端头;正在编辑的那一行的块才有)先于上面各条:按住拖(移动超过 DRAG_PX 才算)→ 这一头跟着鼠标走(cutEndMove,一路交给调用方去拨),
  *   不平移、不画、不抢焦点(按下时 preventDefault,焦点留在面板里);松手交给 cutEndDone(没拖开也交,调用方据此吞掉
  *   图表随后派的那一次 click,免得选中别的、清掉选中)。
  * - 作答面板正等你在主图上拖一段(awaitingSpan,补认的日期;原子反馈 spec 第 2 节「在图上拖一段设日期」):K 线区上拖一段
@@ -42,6 +42,7 @@ import {
 } from '../render/annotateLanes'
 import { MAIN_GRID_LEFT, MAIN_GRID_RIGHT } from '../render/chart'
 import { SUB_GRID_LEFT, SUB_GRID_RIGHT } from '../render/subGeometry'
+import type { CutEndGrab } from '../render/cutBars'
 
 export interface GestureDeps {
   main: () => ECharts | null
@@ -82,9 +83,9 @@ export interface GestureDeps {
   createBox: (start: string, end: string, feature: string | null) => void
   resizeBox: (id: string, start: string, end: string) => void
   /** 副图上这一点(相对副图容器)落在哪条横杠的哪个端头上(EDGE 像素以内);没有为 null。不给 = 没有可拖的横杠 */
-  cutEndAt?: (x: number, y: number) => CutGrab | null
+  cutEndAt?: (x: number, y: number) => CutEndGrab | null
   /** 拖端头:鼠标到了副图上的 x(相对副图容器)。grab 是按下时认出的那个端头 */
-  cutEndMove?: (grab: CutGrab, x: number) => void
+  cutEndMove?: (grab: CutEndGrab, x: number) => void
   /** 拖端头松手(拖没拖开都调) */
   cutEndDone?: () => void
   /** 选中框;null = 点在空白处,什么都不选 */
@@ -100,12 +101,10 @@ export interface GestureDeps {
   claims?: (y: number) => boolean
 }
 
-/** 按下时认出的横杠端头:调用方自己的标识(拖的时候原样交回) */
-export type CutGrab = unknown
 
 type Gesture =
-  /** 拖副图 band 上横杠的一个端头 */
-  | { kind: 'cutend'; grab: CutGrab }
+  /** 拖副图 band 上横杠的一个端头;x0/y0 是按下处(相对副图容器),移动超过 DRAG_PX 才开始拨 */
+  | { kind: 'cutend'; grab: CutEndGrab; x0: number; y0: number; moved: boolean }
   | { kind: 'draw'; src: 'main' | 'sub'; x0: number; y0: number; i0: number; lane: number;
       feature: string | null; hit: string | null; sample: string | null; take: string | null; moved: boolean }
   | { kind: 'resize'; x0: number; y0: number; box: AnnBox; side: 'l' | 'r'; moved: boolean }
@@ -261,7 +260,7 @@ export function createAnnotateGestures(deps: GestureDeps) {
     // 横杠的端头先于一切:拖它是拨那一头(不平移、不抢焦点)
     const grab = inPlot(el, x) ? deps.cutEndAt?.(x, y) ?? null : null
     if (grab !== null) {
-      gesture = { kind: 'cutend', grab }
+      gesture = { kind: 'cutend', grab, x0: x, y0: y, moved: false }
       ev.preventDefault()
       return
     }
@@ -324,7 +323,11 @@ export function createAnnotateGestures(deps: GestureDeps) {
     if (!g) return
     if (g.kind === 'cutend') {
       const el = deps.subEl()
-      if (el) deps.cutEndMove?.(g.grab, local(el, ev)[0])
+      if (!el) return
+      const [x, y] = local(el, ev)
+      if (!g.moved && !isDrag(g.x0, g.y0, x, y)) return       // 按下时手一抖不算拨
+      g.moved = true
+      deps.cutEndMove?.(g.grab, x)
       return
     }
     if (g.kind === 'pan') {

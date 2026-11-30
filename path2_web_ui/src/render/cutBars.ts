@@ -4,13 +4,14 @@
  * 存下的、不在编辑的切法记录画虚线、细一号;否认着的、补认的日期在左端压一个白底黑字的 `deny` / `add`。
  * 横向和 band 上的事件记号一样宽(起点那根 K 线中心往左 MARK_HALF_W 根到终点那根中心往右 MARK_HALF_W 根),
  * 和 app 的段一样时两头正好对齐;相邻 node 的横杠都在各自 band 的同一高度,重叠、空档上下看得见。同一条 band 上
- * 几条交叠时错行往下排。
+ * 几条交叠时错行往下排。按住哪个端头(cutEndHit)、拖到哪根 K 线(cutEndIndex)也在这里算。
  * 配色只用黑与白(用户配色规则:靠深浅分):不用中蓝(已是没声明颜色的 node 的兜底色);横杠与端头底下先垫一道白边,
  * 压在深色的事件格、选中的深色粗框上也分得开。压在记号与选中粗框上面、轨名下面;不接鼠标(拖端头的手势在
- * components/annotateGestures.ts,命中按 cutBarEnds 算)。
+ * components/annotateGestures.ts,命中与换算日子按下面的 cutEndHit / cutEndIndex)。
  */
 import { endIndex, startIndex } from '../annotate/boxGeometry'
 import type { CutBar } from '../annotate/cutBars'
+import type { HeadEnd } from '../annotate/headCuts'
 import { packLanes } from './geometry'
 import { INK } from './annotateLanes'
 import { MONO } from './fonts'
@@ -39,6 +40,9 @@ export const CUT_FONT_PX = 9
 export const CUT_TEXT_PAD = 3
 /** 压在记号(≤ 12)、选中的粗框(31)上面,轨名(SUB_TITLE_Z)下面 */
 export const CUT_BAR_Z = 35
+/** 按在端头左右几像素以内算按住了它(agent 默认 D3,待验证);上下在端头的高度外再放宽几像素 */
+export const CUT_GRAB_PX = 5
+export const CUT_GRAB_Y_PAD = 2
 
 /** 一条排好的横杠:起止下标、在第几条 band(bandGeom 的下标)的第几行。 */
 export interface PlacedCutBar { bar: CutBar; s: number; e: number; band: number; row: number }
@@ -76,6 +80,38 @@ export function cutBarEnds(p: Pick<PlacedCutBar, 's' | 'e'>, toPx: (i: number) =
   return { x0: toPx(p.s) - MARK_HALF_W * bw, x1: toPx(p.e) + MARK_HALF_W * bw }
 }
 
+/** 按住的那个端头:第 line 行第 block 块的哪一头(点事件 node 两头一起挪,按的是哪一头照实记,换算日子要用) */
+export interface CutEndGrab { line: number; block: number; which: HeadEnd }
+
+/**
+ * 副图上这一点(x、y,副图画布坐标)按住了哪条拖得动的横杠(bar.drag 不为 null)的哪个端头:离端头左右 CUT_GRAB_PX
+ * 以内、上下在端头高度加 CUT_GRAB_Y_PAD 以内;两个端头都够得着时取近的那个。toPx、bw 同 cutBarEnds。没有为 null。
+ */
+export function cutEndHit(placed: readonly PlacedCutBar[], bandGeom: readonly BandGeom[], toPx: (i: number) => number,
+                          bw: number, x: number, y: number): CutEndGrab | null {
+  let best: { d: number; at: CutEndGrab } | null = null
+  for (const p of placed) {
+    const drag = p.bar.drag
+    const cy = drag ? cutBarY(bandGeom, p) : null
+    if (!drag || cy === null || Math.abs(y - cy) > CUT_TICK_H / 2 + CUT_GRAB_Y_PAD) continue
+    const { x0, x1 } = cutBarEnds(p, toPx, bw)
+    for (const [which, ex] of [['start', x0], ['end', x1]] as const) {
+      const d = Math.abs(x - ex)
+      if (d > CUT_GRAB_PX || (best && best.d <= d)) continue
+      best = { d, at: { line: drag.line, block: drag.block, which } }
+    }
+  }
+  return best?.at ?? null
+}
+
+/**
+ * 端头拖到了 x 轴上的 v(下标,带小数)时落在哪根 K 线:起点端头在 K 线左边(中心往左 MARK_HALF_W 根)、终点端头在右边,
+ * 取端头离得最近的那根;夹在 [0, n - 1] 里。
+ */
+export function cutEndIndex(v: number, which: HeadEnd, n: number): number {
+  return Math.max(0, Math.min(n - 1, Math.round(which === 'start' ? v + MARK_HALF_W : v - MARK_HALF_W)))
+}
+
 /** 横杠的 custom 系列(数据每项 [起点下标, 终点下标],别的按 dataIndex 从 placed 取)。 */
 export function cutBarsSeries(placed: readonly PlacedCutBar[], bandGeom: readonly BandGeom[]): Record<string, unknown> {
   return {
@@ -87,7 +123,7 @@ export function cutBarsSeries(placed: readonly PlacedCutBar[], bandGeom: readonl
       if (!p || y === null) return { type: 'group', children: [] }
       const bw = api.size([1, 0])[0]
       const { x0, x1 } = cutBarEnds(p, (i) => api.coord([i, 0])[0], bw)
-      const { dashed, startOn, endOn, mark } = p.bar
+      const { dashed, startStated, endStated, mark } = p.bar
       const lw = dashed ? CUT_DASHED_W : CUT_LINE_W
       const half = (dashed ? CUT_DASHED_TICK_H : CUT_TICK_H) / 2
       const tickW = (on: boolean) => (dashed ? (on ? CUT_DASHED_TICK_ON_W : CUT_DASHED_TICK_W) : (on ? CUT_TICK_ON_W : CUT_TICK_W))
@@ -97,8 +133,8 @@ export function cutBarsSeries(placed: readonly PlacedCutBar[], bandGeom: readonl
       })
       const parts: [[number, number], [number, number], number, boolean][] = [
         [[x0, y], [x1, y], lw, dashed],
-        [[x0, y - half], [x0, y + half], tickW(startOn), false],
-        [[x1, y - half], [x1, y + half], tickW(endOn), false],
+        [[x0, y - half], [x0, y + half], tickW(startStated), false],
+        [[x1, y - half], [x1, y + half], tickW(endStated), false],
       ]
       // 白边垫在底下(整段实线),黑线压在上面
       const children: any[] = [

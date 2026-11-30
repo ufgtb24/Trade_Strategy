@@ -246,10 +246,10 @@ describe('横杠与拖端头', () => {
                             seen: [['2025-01-09', '2025-01-09']], start: '2025-01-08' }
     const { bc } = await setup([other])
     bc.open(S1.instance_id)
-    expect(bc.bars).toEqual([{ node: 'step', start: '2025-01-03', end: '2025-01-06', startOn: false, endOn: false,
+    expect(bc.bars).toEqual([{ node: 'step', start: '2025-01-03', end: '2025-01-06', startStated: false, endStated: false,
                                mark: null, dashed: false, drag: { line: 0, block: 0, point: false } }])
     bc.dialToHead(0, 0, 'end', '2025-01-07')
-    expect(bc.bars[0]).toMatchObject({ end: '2025-01-07', endOn: true })
+    expect(bc.bars[0]).toMatchObject({ end: '2025-01-07', endStated: true })
     expect(bc.heldCuts.has('c-pc-4')).toBe(false)
     bc.dialToHead(0, 0, 'end', '2025-01-08')
     expect(bc.problems).toEqual(['cut'])
