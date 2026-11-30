@@ -1,7 +1,8 @@
 # 提示列表、整行挑选与共享的一行
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-11-30 parallel-tickets ticket-16 @ worktree impl/16-hints-and-shared-lines
 Blocked by: 15
 
 ## Purpose
