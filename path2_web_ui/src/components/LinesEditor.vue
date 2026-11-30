@@ -97,7 +97,8 @@
  *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。输入法组字中不改文本区的值(会打断组字),碰坏的原子当场去掉
  *   标记,剩下的字等组字结束再删;
  * - 撤销用自己的快照栈(annotate/editHistory.ts):截下 Ctrl+Z、Ctrl+Y / Ctrl+Shift+Z 与右键菜单的撤销、重做;
- *   撤销只换回原话(字与原子),行首照现在的;连着打字并成一步。historyKey 变了(面板关旧开新)就清空重来;
+ *   撤销只换回原话(字与原子),行首照现在的;连着打字并成一步,输入法一次上屏自成一步(组字中的改动不记)。
+ *   historyKey 变了(面板关旧开新)就清空重来;
  * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6)。
  * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
  *
@@ -517,7 +518,7 @@ function onCompEnd(i: number) {
       props.ops.setText(i, r.text, r.atoms)
       return
     }
-    pushSnap(history, snapOf('type', caretNow()))
+    pushSnap(history, snapOf('edit', caretNow()))               // 一次上屏自成一步
     if (el) prevSel = { line: i, s: el.selectionStart, e: el.selectionEnd }
   })
 }
@@ -559,6 +560,7 @@ function onBeforeInput(e: InputEvent) {
 
 function onKey(i: number, e: KeyboardEvent) {
   if (isComposingKey(e)) return
+  if (composing) onCompEnd(i)          // 没等到 compositionend 就来了不在组字的按键(取消组字的有的不发它):组字已经结束
   const mod = e.ctrlKey || e.metaKey
   if (mod && !e.altKey && (e.code === 'KeyZ' || e.key === 'z' || e.key === 'Z')) {
     e.preventDefault()

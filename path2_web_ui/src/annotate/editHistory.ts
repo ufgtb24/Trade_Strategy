@@ -25,7 +25,8 @@ import type { AnnLine } from './model'
 export interface RowSnap { id: number; text: string; atoms: AtomSpan[]; base?: AnnLine }
 /** 光标:第几行、选区起止。 */
 export interface Caret { line: number; s: number; e: number }
-/** 一份快照。kind 为 type(打字,连着的并成一步)或 edit(别的改动:整删原子、标原子、另起一行、并行、粘贴……)。 */
+/** 一份快照。kind 为 type(打字,连着的并成一步)或 edit(自成一步的改动:整删原子、标原子、另起一行、并行、
+ *  粘贴、输入法一次上屏……)。 */
 export interface Snapshot { rows: RowSnap[]; caret: Caret; kind: 'type' | 'edit'; t: number }
 /** 撤销栈:stack[i] 是现在的样子,之前的可撤销、之后的可重做。 */
 export interface History { stack: Snapshot[]; i: number }
@@ -49,13 +50,22 @@ export function createHistory(first: Snapshot): History {
   return { stack: [first], i: 0 }
 }
 
+/** 两份快照里的原话一样不一样(行的编号、字、原子)。 */
+function sameRows(a: readonly RowSnap[], b: readonly RowSnap[]): boolean {
+  return a.length === b.length && a.every((r, k) => r.id === b[k].id && r.text === b[k].text && sameAtoms(r.atoms, b[k].atoms))
+}
+
 /**
- * 记下改完的样子:丢掉可重做的那几步;打字且和栈顶是同一行上不久前的打字时并成一步(换掉栈顶);
- * 超过 HISTORY_MAX 步时丢最早的。
+ * 记下改完的样子:和栈顶的原话一样时不算一步(只换光标);丢掉可重做的那几步;打字且和栈顶是同一行上不久前的
+ * 打字时并成一步(换掉栈顶);超过 HISTORY_MAX 步时丢最早的。
  */
 export function pushSnap(h: History, snap: Snapshot): void {
-  h.stack.length = h.i + 1
   const top = h.stack[h.i]
+  if (top && sameRows(top.rows, snap.rows)) {
+    h.stack[h.i] = { ...top, caret: snap.caret }
+    return
+  }
+  h.stack.length = h.i + 1
   if (top && snap.kind === 'type' && top.kind === 'type' && top.caret.line === snap.caret.line
       && snap.t - top.t < COALESCE_MS && h.i > 0) {
     h.stack[h.i] = snap
