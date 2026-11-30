@@ -1726,3 +1726,65 @@ def test_ledger_cli_head_subcommands_read_annotations(mp, tmp_path, capsys):
     assert [(d.value, d.end) for d in L.decisions(rows[-2]["state"])] == [("to:plat", "end")]
     assert L.cut_refs(rows[-2]["state"])[0].ids == ("c-pc-1",)
     assert rows[-1] == {"where": "plat", "from": [], "state": "noted 2026-11-30 node 改名：old_plat → plat"}
+
+
+# ───────────────────────── 旧反馈标准化那一批 ─────────────────────────
+STD_BATCH = "pc-20261201T080000.000Z-12"
+
+
+def test_standardize_written_and_read_back(mp):
+    """记一条旧反馈标准化:新起 noted 行(where none,from 是换了的记录),句中写批次、表文件、用户的回答;认得回来;
+    同一批再记不重写;原话里的同样字样不认。"""
+    L.record_standardize(mp, STD_BATCH, "outputs/rounds/new_step/2026-12-01.standardize.json", ["f-pc-1", "s-pc-2"],
+                         answers="1 阴跌：是，统一成「持续阴跌」；2 放量太久：不是", date="2026-12-01")
+    row = _session(mp)["conditions"][-1]
+    assert row == {"where": "none", "from": ["f-pc-1", "s-pc-2"],
+                   "state": f"noted 2026-12-01 旧反馈换成新写法：批次 {STD_BATCH}；"
+                            "表 outputs/rounds/new_step/2026-12-01.standardize.json；"
+                            "用户答题：「1 阴跌：是，统一成「持续阴跌」；2 放量太久：不是」"}
+    got = L.standardizations(_session(mp))
+    assert [(s.date, s.batch, s.table, s.answers) for s in got] == [
+        ("2026-12-01", STD_BATCH, "outputs/rounds/new_step/2026-12-01.standardize.json",
+         "1 阴跌：是，统一成「持续阴跌」；2 放量太久：不是")]
+    text = _read(mp)
+    assert L.record_standardize(mp, STD_BATCH, "x.json", ["f-pc-1"]) == f"已经记了这一批({STD_BATCH}),没写"
+    assert _read(mp) == text
+    assert L.standardizations_in(f"noted 2026-12-01 两轮之间用户定：「2026-12-01 旧反馈换成新写法：批次 {STD_BATCH}；表 x」") == []
+    assert [s.answers for s in L.standardizations_in(f"noted 2026-12-01 旧反馈换成新写法：批次 {STD_BATCH}；表 x.json")] \
+        == [None]
+
+
+@pytest.mark.parametrize("call, pattern", [
+    (lambda p: L.record_standardize(p, "pc-12", "x.json", ["f-pc-1"]), "批次要写成批次文件名去掉 .json"),
+    (lambda p: L.record_standardize(p, STD_BATCH + ".json", "x.json", ["f-pc-1"]), "批次要写成批次文件名去掉 .json"),
+    (lambda p: L.record_standardize(p, STD_BATCH, "my table.json", ["f-pc-1"]), "表文件路径不能是空的"),
+    (lambda p: L.record_standardize(p, STD_BATCH, "x.json", []), "这一批没换任何记录"),
+    (lambda p: L.record_standardize(p, STD_BATCH, "x.json", ["i-pc-1"]), "换了的记录 里要写反馈或样本编号"),
+    (lambda p: L.record_standardize(p, STD_BATCH, "x.json", ["f-pc-1"], answers="是「持续阴跌"), "用户的回答里的「」不成对"),
+    (lambda p: L.append_condition(p, f"旧反馈换成新写法：批次 {STD_BATCH}；表 x.json", where="bo.today"),
+     "这一句改用 standardize"),
+])
+def test_standardize_refused(mp, call, pattern):
+    """旧反馈标准化一不过:批次写法不对、表文件路径带空白、没换任何记录、from 不是记录编号、回答里「」不成对、自由文字里
+    手拼,都拒写,原文件逐字不变。"""
+    with pytest.raises(L.LedgerError, match=_esc(pattern)):
+        call(mp)
+    assert _read(mp) == BASE
+
+
+def test_ledger_cli_standardize_reads_the_batch_through_store(mp, tmp_path, capsys):
+    """命令行 standardize 经 store 的 batch_changes 取这一批换了的这个 pattern 的记录当 from;批次不在以 1 退出、文件不动。"""
+    from path2_web.annotation import store
+    cfg = _head_cfg(tmp_path)
+    cur = store.read_annotations(cfg)
+    fb = next(f for c in cur["state"]["charts"] for f in c.get("feedback", ()) if f["id"] == "f-pc-2")
+    name = store.append_batch(cfg, [{"kind": "feedback", "id": "f-pc-2", "base": cur["revs"]["feedback"]["f-pc-2"],
+                                     "value": {**fb, "symbol": "AAA"}}])
+    cli = _script("ledger")
+    run = lambda *args: cli.main(["p", "--mapping", str(mp), "--date", "2026-12-01", *args], cfg=cfg)
+    assert run("standardize", "--batch", STD_BATCH, "--table", "x.json") == 1
+    assert capsys.readouterr().out.startswith(f"没写：标注目录里没有批次 {STD_BATCH}")
+    assert _read(mp) == BASE
+    assert run("standardize", "--batch", name[:-len(".json")], "--table", "x.json", "--answers", "没有题") == 0
+    row = _session(mp)["conditions"][-1]
+    assert row["from"] == ["f-pc-2"] and L.standardizations(_session(mp))[0].batch == name[:-len(".json")]

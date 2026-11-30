@@ -58,7 +58,7 @@
   成对的「…」里面会遮掉,不成对的会把后面真的固定句一起遮掉);
 - 原话以外的自由文字(理由、改法、补充、拟改等)里出现固定句的开头(FIXED_MARKS:「出局核对：用户定为」「两轮之间
   用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」「读法（会话读出）」
-  「出自原子「」「对着切法记录 」「读哪一段：」「node 改名：」,以及固定标志「按 setback 理解」「用户明说这样就算这次
+  「出自原子「」「对着切法记录 」「读哪一段：」「node 改名：」「旧反馈换成新写法：」,以及固定标志「按 setback 理解」「用户明说这样就算这次
   失败」):固定句、固定标志只能由专用的子命令(标志由 between、said 的 --setback 和 between
   的 --invalidation)生成。用户原话(--quote)里出现它们照写:识别固定句时跳过原话(见下面「固定句」末尾);
 - where 不是标识符写法(node、node.where、node.cut 这类,没点 node 写 none);
@@ -121,6 +121,10 @@
 - node 改名(由 renames_in、renames 认):`node 改名：<旧名> → <新名>`。标注里的行首、切法记录和账本里的 where 存的是
   旧名,按它找到新名;
 - 用户同意不再作数:`用户同意不再作数（<反馈编号、…>）：「<原话>」`;
+- 旧反馈标准化那一批(由 standardizations 认、不进 decisions):`旧反馈换成新写法：批次 <批次文件名去掉 .json>；表 <表文件>
+  [；用户答题：「<回答>」]`,记在新起的 noted 行上(where none,from 是这一批换了的记录)。会话认「上一轮以来的变化」
+  里这一批、升级的豁免时读它(path2_web/annotation/standardized.py);旧 issue 到新组的对应由这一批写之前、之后的值
+  现算,不抄进句子;
 - 引特征条目(条件行写明它对的是哪个特征的哪一条,由 cites 认、不进 decisions):
   `引特征条目（会话读出|用户定）：<特征编号>「<特征名>」<段> <n>[ / 口径 <m>]，拿来挡|拿来要求`。括号里写这条条件对
   哪一条是谁认的:缺省「会话读出」(会话照条件的写法认的,不记成用户的),用户在题里答了的才写「用户定」。段是
@@ -156,6 +160,7 @@
 - 行首新写法上的四样:atom_sentence、record_atom、atom_sources(出自原子);cut_ref_sentence、record_cut_ref、
   cut_refs(对着切法记录,要传这个 pattern 的切法记录 cut_records);reads_sentence、record_reads、reads(读哪一段);
   rename_sentence、record_rename、renames_in、renames、current_node(node 改名);
+- 旧反馈标准化那一批:standardize_sentence、record_standardize、standardizations_in、standardizations;
 - 切法题的作答:CUT_ANSWERS、CUT_TO、CUT_PREVAIL、CUT_ENDS、cut_sentence;
 - 抽看的回答:record_pool_answer(写进抽样文件,不在 mapping 里)。
 全部写入函数的第一个参数是 mapping 文件路径(显式传,不查注册表);mod 是这个 app 的模块(给了才做 _read_one 那一项
@@ -243,12 +248,13 @@ ATOM_MARK = "出自原子「"             # 条件行出自哪个原子(atom_sen
 CUT_REF_MARK = "对着切法记录 "        # 条件行、切法行对着哪几份切法记录(cut_ref_sentence)
 READS_MARK = "读哪一段："             # 条件读的是哪个 node 的段、从哪一行推出(reads_sentence)
 RENAME_MARK = "node 改名："           # node 改名时旧名到新名的对应(rename_sentence)
+STANDARDIZE_MARK = "旧反馈换成新写法："  # 旧反馈标准化那一批(standardize_sentence)
 CITE_USES = {"block": "挡", "require": "要求"}   # 条件怎么用那一条:成立就挡 / 成立才过
 CITE_BY = {"session": "会话读出", "user": "用户定"}  # 这条条件对哪一条是谁认的
 FIXED_MARKS = (("出局核对：用户定为", "outbound"), ("两轮之间用户定：", "between"), ("两轮之间用户说", "said"),
                ("升级题", "escalation"), ("切法题：用户定为", "cut"), ("用户同意不再作数（", "consent"),
                (CITE_MARK, "cite"), (READING_MARK, "reading"), (ATOM_MARK, "atom"), (CUT_REF_MARK, "cutref"),
-               (READS_MARK, "reads"), (RENAME_MARK, "rename"),
+               (READS_MARK, "reads"), (RENAME_MARK, "rename"), (STANDARDIZE_MARK, "standardize"),
                (SETBACK_MARK, "between / said 的 --setback"), (INVALIDATION_MARK, "between 的 --invalidation"))
 
 
@@ -2172,6 +2178,74 @@ def record_rename(path, old: str, new: str, *, where: Optional[str] = None, row:
     where = where or (None if row is not None and not new_row else new)
     return _record_sentences(path, lay, [sentence], where=where, row=row, new=new_row, from_ids=(),
                              head="noted" if new_row else None, date=date, mod=mod)
+
+
+# ── 旧反馈标准化那一批 ──
+_BATCH = re.compile(r"^[A-Za-z0-9_]+-\d{8}T\d{6}\.\d{3}Z-[1-9]\d*$")     # 批次文件名去掉 .json(store 的批次文件名)
+_RE_STANDARDIZE = re.compile(_D + re.escape(STANDARDIZE_MARK) + r"批次 ([A-Za-z0-9_]+-\d{8}T\d{6}\.\d{3}Z-[1-9]\d*)"
+                             r"；表 ([^；\s「」]+)(；用户答题：(?=「))?")
+
+
+@dataclass(frozen=True)
+class Standardization:
+    """条件行里的一句「旧反馈换成新写法」:date 是记下的日期(用户认那张表、写进标注的那天);batch 是写进标注的那一批
+    (批次文件名去掉 .json);table 是那张表的文件;answers 是用户每道题的回答(原话,没有为 None)。"""
+    date: str
+    batch: str
+    table: str
+    answers: Optional[str] = None
+
+
+def standardize_sentence(batch: str, table: str, answers: Optional[str] = None) -> str:
+    """一句「旧反馈换成新写法」:`旧反馈换成新写法：批次 <批次>；表 <表文件>[；用户答题：「<回答>」]`。批次要是批次
+    文件名(去掉 .json);表文件路径不能有空白、「」、「；」;回答是用户的话(同原话,「」要成对)。旧 issue 到新组的对应
+    不抄进句子:由这一批写之前、之后的值现算(path2_web/annotation/standardized.py),和批次永远一致。"""
+    if not isinstance(batch, str) or not _BATCH.match(batch):
+        raise LedgerError(f"批次要写成批次文件名去掉 .json(如 pc-20261201T080000.000Z-12): {batch!r}")
+    if not isinstance(table, str) or not table or re.search(r"[\s；「」]", table):
+        raise LedgerError(f"表文件路径不能是空的,也不能有空白、「」、「；」: {table!r}")
+    out = f"{STANDARDIZE_MARK}批次 {batch}；表 {table}"
+    return out + (f"；用户答题：「{_check_quote(answers, '用户的回答')}」" if answers is not None else "")
+
+
+def standardizations_in(state) -> list:
+    """一行 state 里的全部「旧反馈换成新写法」(按出现次序)。识别同 decisions(原话里面不认)。"""
+    if not isinstance(state, str):
+        return []
+    ms, out = _mask_quotes(state), []
+    for m in _RE_STANDARDIZE.finditer(ms):
+        answers = _quoted(state, m.end())[0] if _g(state, m, 4) else None
+        out.append(Standardization(_g(state, m, 1), _g(state, m, 2), _g(state, m, 3), answers))
+    return out
+
+
+def standardizations(session: Optional[Mapping]) -> list:
+    """会话段里记下的全部旧反馈标准化(按记下的日期先后,同一天按行、句的先后);同一批记了几次只取第一次。"""
+    found = []
+    for i, row in enumerate((session or {}).get("conditions") or []):
+        for k, s in enumerate(standardizations_in(row.get("state"))):
+            found.append((s.date, i, k, s))
+    out, seen = [], set()
+    for *_, s in sorted(found, key=lambda x: x[:3]):
+        if s.batch not in seen:
+            seen.add(s.batch)
+            out.append(s)
+    return out
+
+
+def record_standardize(path, batch: str, table: str, ids: Sequence[str], *, answers: Optional[str] = None,
+                       date: Optional[str] = None, mod=None) -> str:
+    """账本记一条旧反馈标准化:新起一行 noted、where none,from 是这一批换了的记录(ids,反馈与样本编号),state 是
+    standardize_sentence。这一批已经记过时不重写。"""
+    path, lay = _open(path)
+    ids = _check_ids(ids, "换了的记录")
+    if not ids:
+        raise LedgerError("这一批没换任何记录:批次是不是写错了")
+    sentence = standardize_sentence(batch, table, answers)
+    if any(s.batch == batch for s in standardizations(lay.sess())):
+        return f"已经记了这一批({batch}),没写"
+    return _row_or_new(path, lay, sentence, where=NONE_WHERE, new=True, from_ids=ids, new_head="noted",
+                       date=date, mod=mod)
 
 
 # ───────────────────────── 定格 ─────────────────────────
