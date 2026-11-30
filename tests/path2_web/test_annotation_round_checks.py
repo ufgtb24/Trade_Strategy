@@ -234,6 +234,59 @@ def _edit_fb(env, fid, **changes):
     return {"kind": "feedback", "id": fid, "base": st["revs"]["feedback"][fid], "value": {**cur, **changes}}
 
 
+def _atom_fbs():
+    """按组升级用的两条一行一行写的反馈:f-pc-1(AAA D[20],在买)一行里两个原子【持续阴跌】、【回吐过大】,第 2 行
+    【放量】;f-pc-2(AAA D[40],不买)也写了【持续阴跌】。"""
+    return [_lines_fb("f-pc-1", "AAA", D[20], D[20], [_line({"atom": "持续阴跌"}, "、", {"atom": "回吐过大"}),
+                                                     _line({"atom": "放量"})], target="point"),
+            _lines_fb("f-pc-2", "AAA", D[40], D[40], [_line({"atom": "持续阴跌"})], target="point")]
+
+
+def test_escalation_counts_by_atom_group(env):
+    """按组升级(原子反馈 spec 第 12 节「按组处理与升级」):同一原子组两份报告都有没改好的处就列进升级;一处同时在
+    几组里(一行两个原子、另一行再一个)就在几组里都算;「没改好」照旧按处判(f-pc-2 不买,不算)。清单要 escalate:<组名>。"""
+    r3 = _two_reports(env, BUYING, BUYING, fbs=_atom_fbs())
+    c = rc.escalations("p", r3, cfg=env.cfg, session={})
+    assert [e.issue for e in c.issues] == ["atom:回吐过大", "atom:持续阴跌", "atom:放量"]
+    assert all([p.fid for p in e.places] == ["f-pc-1"] for e in c.issues)
+    assert c.issues[1].content == "「持续阴跌、回吐过大」"
+    lines = "\n".join(rc.escalation_lines(c))
+    assert "两份里都有没走到改好了的处的组" in lines and "- `atom:持续阴跌`「持续阴跌、回吐过大」：" in lines
+    _write_plan(r3, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 f-pc-2 atom-group:持续阴跌 atom-group:回吐过大 "
+                               "atom-group:放量 -->"))
+    out = rc.check_plan("p", r3, cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 3 and all("连续两份报告都没走到改好了的组 atom:" in p for p in out.problems)
+    _write_plan(r3, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 f-pc-2 atom-group:持续阴跌 atom-group:回吐过大 "
+                               "atom-group:放量 -->",
+                          sec2="2. 升级\n<!-- @covers 2: escalate:atom:持续阴跌 escalate:atom:回吐过大 escalate:atom:放量 -->"
+                               "\n<!-- @answer 2: escalate:atom:持续阴跌 => 接受 -->"))
+    assert rc.check_plan("p", r3, cfg=env.cfg, registry=env.registry).ok
+
+
+def test_escalation_group_exemption_reads_the_group_lines(env):
+    """豁免在新写法上读作「这一组原子所在行的原话或行首改过」:答过「接受」的 atom:持续阴跌 组,改了 f-pc-1 另一行
+    (第 2 行【放量】)不作废;改了它所在的那一行(挂上 node)就照常升级。别的组不受这句豁免。"""
+    r3 = _two_reports(env, BUYING, BUYING, fbs=_atom_fbs())
+    s = _row(f"declined {TODAY} 升级题（atom:持续阴跌）：用户定为接受")
+    c = rc.escalations("p", r3, cfg=env.cfg, session=s)
+    assert [e.issue for e in c.issues] == ["atom:回吐过大", "atom:放量"] and "`atom:持续阴跌`" in c.exempt[0]
+    cur = {f["id"]: f for ch in revision.read_annotations(env.cfg)["state"]["charts"] for f in ch.get("feedback", [])}
+    lines = cur["f-pc-1"]["lines"]
+    _save(env, _edit_fb(env, "f-pc-1", lines=[lines[0], _line({"atom": "放量"}, "很大")], note="持续阴跌、回吐过大\n放量很大"))
+    env.app.buys = BUYING
+    rc.report_path(r3).write_text(NEW, encoding="utf-8")
+    r4 = _round(env, "2026-11-17-2.json")
+    c = rc.escalations("p", r4, cfg=env.cfg, session=s)
+    assert "atom:持续阴跌" not in [e.issue for e in c.issues] and "不升级" in c.exempt[0]
+    step = ("step", [(D[19], D[20])])
+    _save(env, _edit_fb(env, "f-pc-1", lines=[_line({"atom": "持续阴跌"}, "、", {"atom": "回吐过大"}, nodes=[step]),
+                                              _line({"atom": "放量"}, "很大")], nodes=["step"]))
+    rc.report_path(r4).write_text(NEW, encoding="utf-8")
+    r5 = _round(env, "2026-11-18-1.json")
+    c = rc.escalations("p", r5, cfg=env.cfg, session=s)
+    assert "atom:持续阴跌" in [e.issue for e in c.issues] and "改过的 f-pc-1" in c.exempt[0], c.exempt
+
+
 def test_escalation_names_issues_by_this_round(env):
     """f-pc-1 两份报告都还在买;第 1 份时没 issue,这一轮定格前用户把它归进 i-pc-1:两份都按这一轮的 i-pc-1 认。"""
     _save(env, _pat(), _fb("f-pc-1", "AAA", D[20]))
@@ -347,7 +400,7 @@ def test_escalation_fewer_than_two_reports(env):
 def test_digest_has_escalation_section(env):
     _two_reports(env, BUYING, BUYING)
     sec = _section(_digest(env, name="p/2026-11-17-1.json"), "升级")
-    assert "- `i-pc-1`「不该买」：" in sec and "escalate:<issue 名>" in sec
+    assert "- `i-pc-1`「不该买」：" in sec and "escalate:<组名>" in sec
 
 
 def test_digest_reads_an_explicit_mapping_file(env, tmp_path):

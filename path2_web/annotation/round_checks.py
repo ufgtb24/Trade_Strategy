@@ -412,8 +412,8 @@ class BadPlace:
 
 @dataclass(frozen=True)
 class Escalation:
-    issue: str
-    content: str        # 同报告的写法:「(落在 node)「理由前几个字」」
+    issue: str          # 组名(同摘要:旧反馈是 issue 名;一行一行写的是 atom:<原子的字>、共享标识或 <反馈编号>/<行号>)
+    content: str        # 同报告的写法:旧反馈「(落在 node)「理由前几个字」」,一行一行写的是那一行的原话前几个字
     places: tuple       # BadPlace
 
 
@@ -475,19 +475,55 @@ def _after_state(pattern: str, report_file: Path, nxt: Path, cfg, rounds: dict, 
     return out
 
 
-def _answers(session: Mapping, issue_of: Mapping) -> dict:
-    """当前账本里的升级题固定句:{issue 名: (Decision, 排序键)},同一个 issue 取最晚的那句。"""
+def _answers(session: Mapping, groups_of: Mapping) -> dict:
+    """当前账本里的升级题固定句:{组名: (Decision, 排序键)},同一组取最晚的那句。句子里写了组名的只管那一组;旧写法
+    没写的,对那一行 from 里每条反馈所在的每一组都算数(groups_of:{反馈编号: [组名]})。"""
     out = {}
     for ri, row in enumerate(session.get("conditions") or []):
         for pi, d in enumerate(decisions(row.get("state"))):
             if d.kind != "escalation":
                 continue
-            names = set(d.ids) if d.ids else {issue_of.get(f, f) for f in row.get("from") or [] if f.startswith("f-")}
+            names = set(d.ids) if d.ids else {g for f in row.get("from") or [] if f.startswith("f-")
+                                              for g in groups_of.get(f, [f])}
             key = (d.date, ri, pi)
             for name in names:
                 if name not in out or out[name][1] < key:
                     out[name] = (d, key)
     return out
+
+
+def _groups(picked: Mapping) -> dict:
+    """反馈按组(heads.group_places,和侧栏、摘要「按原子分组」同一个分法):{组名: {反馈编号: [行号, ...]}}。旧写法的
+    反馈按 issue 成组,行号列表是 [None];一处的原话里有几个原子就同时在几组。"""
+    out: dict = {}
+    for name, places in heads.group_places(picked):
+        for fid, k, _ in places:
+            ks = out.setdefault(name, {}).setdefault(fid, [])
+            if k not in ks:
+                ks.append(k)
+    return out
+
+
+def _group_part(fb: Mapping, ks: list) -> tuple:
+    """一处反馈在某一组里的内容,豁免判「改过」时比它:旧写法照报告「改写过的反馈」那几样(理由、点出的 node、issue);
+    一行一行写的,比这一组原子所在的那几行的原话与行首(挂的 node 与它见到的段、ref、从哪来,现象时段)。"""
+    if not fb.get("lines"):
+        return tuple(json.dumps(part(fb), ensure_ascii=False, sort_keys=True) for _, part in revision._REWRITE_PARTS)
+    rows = []
+    for k in ks:
+        line = fb["lines"][k - 1] if k is not None and k <= len(fb["lines"]) else {}
+        blocks = [{x: b.get(x) for x in ("node", "seen", "ref", "seen_from")} for b in line.get("nodes") or ()]
+        rows.append(json.dumps([line.get("body"), blocks, line.get("stretch")], ensure_ascii=False, sort_keys=True))
+    return tuple(rows)
+
+
+def _group_content(name: str, fids: Mapping, fbs: Mapping) -> str:
+    """一组的内容说法:旧写法同报告(_fb_content);一行一行写的,写这一组第一处那一行的原话前几个字。"""
+    fid = sorted(fids)[0]
+    fb, k = fbs[fid], fids[fid][0]
+    if k is None:
+        return revision._fb_content(fb)
+    return f"「{revision._short(heads.line_text(fb['lines'][k - 1]))}」"
 
 
 def _answer_round(files: list, upto: int, issue: str, date: str, rounds: dict) -> int:
@@ -544,45 +580,49 @@ def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping
     if out.problems:
         return out
     _, now = _picked(_state_at(cfg, rounds[files[i]]["snapshot"]["seen"]), pattern)
-    by_issue = [{} for _ in per]       # 每份报告:{issue: {fid: (反馈, 原因)}};issue 一律按这一轮定格时的标注认
+    now_groups = _groups(now)
+    groups_of = {fid: [g for g, places in now_groups.items() if fid in places] for fid in now}
+    by_group = [{} for _ in per]       # 每份报告:{组名: {fid: (反馈, 原因)}};组一律按这一轮定格时的标注认
     for n, (_, bad) in enumerate(per):
         for fid, (fb, why) in bad.items():
-            by_issue[n].setdefault(_issue_of(now.get(fid, fb)), {})[fid] = (fb, why)
-    both = sorted(set(by_issue[0]) & set(by_issue[1]))
+            names = groups_of.get(fid) or list(_groups({fid: fb}))    # 这时的标注里已经删了:按当时的样子分
+            for g in names:
+                by_group[n].setdefault(g, {})[fid] = (fb, why)
+    both = sorted(set(by_group[0]) & set(by_group[1]))
     if not both:
         return out
-    answers = _answers(session, {fid: _issue_of(fb) for fid, fb in now.items()})
-    for issue in both:
-        ans = answers.get(issue)
+    answers = _answers(session, groups_of)
+    for group in both:
+        ans = answers.get(group)
         if ans is not None:
             d = ans[0]
-            k = _answer_round(files, i, issue, d.date, rounds)
+            k = _answer_round(files, i, group, d.date, rounds)
             said = {"accept": "接受", "hindsight": "这一类当天看不出", "retranslate": "换个译法",
                     "mark": "去图上标"}[d.value]
             if d.value in ("accept", "hindsight"):
                 _, base = _picked(_state_at(cfg, rounds[files[k]]["snapshot"]["seen"]), pattern)
-                was = {fid: fb for fid, fb in base.items() if _issue_of(fb) == issue}
-                cur = {fid: fb for fid, fb in now.items() if _issue_of(fb) == issue}
+                was, cur = _groups(base).get(group, {}), now_groups.get(group, {})
                 fresh = sorted(set(cur) - set(was))
                 edited = sorted(fid for fid in set(cur) & set(was)
-                                if any(part(was[fid]) != part(cur[fid]) for _, part in revision._REWRITE_PARTS))
+                                if _group_part(base[fid], was[fid]) != _group_part(now[fid], cur[fid]))
                 if not fresh and not edited:
-                    out.exempt.append(f"`{issue}`：{d.date} 升级题用户定为{said}，{files[k].stem} 定格之后没有新标的处、"
+                    out.exempt.append(f"`{group}`：{d.date} 升级题用户定为{said}，{files[k].stem} 定格之后没有新标的处、"
                                       "各处内容也没改过，不升级")
                     continue
                 why = "、".join(([f"新标的 {'、'.join(fresh)}"] if fresh else [])
                                + ([f"改过的 {'、'.join(edited)}"] if edited else []))
-                out.exempt.append(f"`{issue}`：{d.date} 升级题用户定为{said}，但 {files[k].stem} 定格之后有{why}，照常升级")
+                out.exempt.append(f"`{group}`：{d.date} 升级题用户定为{said}，但 {files[k].stem} 定格之后有{why}，照常升级")
             elif pair[0] < k:
-                out.exempt.append(f"`{issue}`：{d.date} 升级题用户选了{said}，从 {files[k].stem} 起重新数，"
+                out.exempt.append(f"`{group}`：{d.date} 升级题用户选了{said}，从 {files[k].stem} 起重新数，"
                                   "那以后的报告还不到两份，不升级")
                 continue
         places = {}
         for n, (name, _) in enumerate(per):
-            for fid, (fb, why) in sorted(by_issue[n].get(issue, {}).items()):
+            for fid, (fb, why) in sorted(by_group[n].get(group, {}).items()):
                 places.setdefault(fid, (fb, []))[1].append((name, why))
-        first = now.get(sorted(places)[0]) or next(iter(places.values()))[0]
-        out.issues.append(Escalation(issue, revision._fb_content(first), tuple(
+        members = now_groups.get(group) or _groups({f: fb for f, (fb, _) in places.items()}).get(group, {})
+        shown = {f: now.get(f) or places[f][0] for f in members}
+        out.issues.append(Escalation(group, _group_content(group, members, shown), tuple(
             BadPlace(fid, _place(fb), tuple(rs)) for fid, (fb, rs) in sorted(places.items()))))
     return out
 
@@ -596,13 +636,14 @@ def escalation_lines(c: EscalationCount) -> list[str]:
     fmt = "、".join(f"{name}（{'格式旧：只数范围里还在买的处' if old else '新格式'}）" for name, old in c.reports)
     lines = [f"最近两份改版报告：{fmt}。"]
     if c.issues:
-        lines.append("两份里都有没走到改好了的处的 issue，这一轮进第二段问用户（清单里写 escalate:<issue 名>）：")
+        lines.append("两份里都有没走到改好了的处的组，这一轮进第二段问用户（清单里写 escalate:<组名>，"
+                     "组名里有空格、逗号、顿号的用「」括起来）：")
         for e in c.issues:
             lines.append(f"- `{e.issue}`{e.content}：")
             lines += [f"  - {p.fid} {p.place}：" + "；".join(f"{name} 改完{why}" for name, why in p.reasons)
                       for p in e.places]
     else:
-        lines.append("没有两份里都没走到改好了的 issue。")
+        lines.append("没有两份里都没走到改好了的组。")
     if c.exempt:
         lines += ["用户答过升级题的：", *[f"- {x}" for x in c.exempt]]
     return lines
@@ -963,7 +1004,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     out.problems += [f"升级算不出:{p}" for p in esc.problems]
     for e in esc.issues:
         expected[f"escalate:{e.issue}"] = second[f"escalate:{e.issue}"] = \
-            f"连续两份报告都没走到改好了的 issue {e.issue}{e.content}"
+            f"连续两份报告都没走到改好了的组 {e.issue}{e.content}(清单里写 {plan_marks.escalate_token(e.issue)})"
     for sym, day in _pool_no(round_path, rnd):
         expected[f"pool:{sym}/{day}"] = f"抽看时用户答「不是」的 {sym} {day}"
     for h in unlinked_mentions(state["features"], _mapping_at_freeze(before, m, at_freeze)):

@@ -1892,8 +1892,8 @@ def _digest_legacy(pattern: str, round_path) -> list[str]:
 
 
 def _digest_escalation(pattern: str, round_path, cfg: dict, m: Optional[Mapping]) -> list[str]:
-    """「升级」一节:最近两份改版报告都没走到改好了的 issue,逐个列出没改好的处和原因,以及用户答过升级题而这次不升级
-    的(round_checks.escalations;豁免读 mapping 现在的会话段)。"""
+    """「升级」一节:最近两份改版报告都没走到改好了的组(旧反馈是 issue,一行一行写的是原子组等,同侧栏的分组),逐个
+    列出没改好的处和原因,以及用户答过升级题而这次不升级的(round_checks.escalations;豁免读 mapping 现在的会话段)。"""
     from path2_web.annotation import round_checks as rc
     lines = ["## 升级", ""]
     session = (m["session"] or {}) if m is not None and m["session_problem"] is None else {}
@@ -1927,7 +1927,7 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
       全文、改了哪一段第几条)、逐行的行首与原话(第几行、改前改后)、共享的一行各处一起改了哪几处、切法记录的增删改
       (start、end 写认可没有;转成现象时段删掉的那份指回那一行),没有上一轮时注明;
     - 遗留题:这一轮之前最近一份改版报告「下一轮要问你的」,逐条编号(round_checks.legacy_questions);
-    - 升级:最近两份改版报告都没走到改好了的 issue,逐个列出没改好的处和原因,用户答过升级题而这次不升级的另列
+    - 升级:最近两份改版报告都没走到改好了的组,逐个列出没改好的处和原因,用户答过升级题而这次不升级的另列
       (round_checks.escalations,口径见它的模块说明;豁免句读 mapping 现在的会话段);
     - issue:来源是 picked 的反馈按 issue 分组(带同一个 issue 值的为一组,不带的各自一组、用反馈编号当名字)。
       每组:nodes、note 全文(旧反馈的 note 有几行时逐行标出行号,处理清单按行给去处)、账本里 from 含它任一处编号的

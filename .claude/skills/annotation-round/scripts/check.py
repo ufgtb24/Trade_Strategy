@@ -6,7 +6,7 @@
 <R> 是这一轮的 round 文件(outputs/annotation_rounds/<P>/<YYYY-MM-DD>-<n>.json),pattern 从它里面读。子命令:
 
     legacy <R>        遗留题:上一份改版报告「下一轮要问你的」逐条编号(同摘要「遗留题」一节,清单里写 legacy:<号>)
-    escalation <R>    升级:最近两份改版报告都没走到改好了的 issue(同摘要「升级」一节,清单里写 escalate:<issue 名>)
+    escalation <R>    升级:最近两份改版报告都没走到改好了的组(同摘要「升级」一节,清单里写 escalate:<组名>)
     outbound <R>      出局清单核对:.plan.md 出局清单每一条有没有用户的话撑着;撑不住的进没进第二段
     plan <R>          处理清单漏项(题答完、第 4 步末尾):该有去处的编号都有去处、该在第二段的在第二段、
                       第二段每条都答了或写明延到下一轮;含出局清单核对
