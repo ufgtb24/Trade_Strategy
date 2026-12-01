@@ -174,6 +174,23 @@ async function putFixture(b: Backend) {
 
 const overlap = (a: [string, string], b: [string, string]) => a[0] <= b[1] && b[0] <= a[1]
 
+/** 等主图停稳:主图在页面上的左边与宽度、图窗两次相隔 300 毫秒读到的一样(左栏等异步内容到了会挤动主图,按像素点、拖
+ *  K 线之前先等它)。 */
+async function chartSteady(page: Page) {
+  const read = () => page.evaluate(() => {
+    const r = document.querySelector('.main-chart')!.getBoundingClientRect()
+    return JSON.stringify([r.left, r.width, (window as any).__e2e.chartMain().getOption().dataZoom[0]])
+  })
+  let last = await read()
+  await expect.poll(async () => {
+    await page.waitForTimeout(300)
+    const now = await read()
+    const same = now === last
+    last = now
+    return same
+  }).toBe(true)
+}
+
 /** 主图视窗里、离 around 最近、横向不压在 cut 面板上的两根 K 线(隔一根):在等你拖一段时点它、拖它们。 */
 async function freeBarsNear(page: Page, dates: string[], around: string): Promise<[number, number]> {
   const b = (await cutPanel(page).boundingBox())!
@@ -365,6 +382,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     const sel = await view(page, 'selPath')
     const opens = await page.evaluate(() => (window as any).__e2e.bc().opens)
     const zoomNow = () => page.evaluate(() => JSON.stringify((window as any).__e2e.chartMain().getOption().dataZoom[0]))
+    await chartSteady(page)
     const zoom = await zoomNow()
     const [i0, i1] = await freeBarsNear(page, dates, plan.dayC)
     const y = await klineY(page)
@@ -379,21 +397,8 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     await shown.click()
     await expect(add).toHaveAttribute('data-waiting', 'true')
     expect(await zoomNow(), '点补认的日期不平移').toBe(zoom)
-    await page.evaluate(() => {
-      const w = window as any
-      w.__dbg = []
-      for (const t of ['mousedown', 'mousemove', 'mouseup']) {
-        window.addEventListener(t, (e: any) => {
-          const el = document.querySelector('.main-chart')!, r = el.getBoundingClientRect(), c = w.__e2e.chartMain()
-          w.__dbg.push([t, e.clientX, Math.round(r.left), Math.round(r.width),
-                        Number(c.convertFromPixel({ xAxisIndex: 0 }, e.clientX - r.left)).toFixed(2),
-                        JSON.stringify(c.getOption().dataZoom[0]).slice(0, 120), w.__e2e.bc().awaiting ? 'aw' : '-'])
-        }, true)
-      }
-    })
-    const X0 = await xOf(page, i0), X1 = await xOf(page, i1)
-    await drag(page, X0, y, X1, y)
-    console.log('DBG', JSON.stringify({ i0, i1, X0, X1, y, ev: await page.evaluate(() => (window as any).__dbg) }))
+    await chartSteady(page)
+    await drag(page, await xOf(page, i0), y, await xOf(page, i1), y)
     expect(await zoomNow(), '拖一段不平移').toBe(zoom)
     await expect(shown).toHaveText(`${dates[i0].slice(5)}→${dates[i1].slice(5)}`)
     await expect(cutPanel(page)).toBeVisible()
