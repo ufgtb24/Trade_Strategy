@@ -37,4 +37,7 @@ d12207aa 那一遍 e2e 全组里，新的第 5 例在「点补认的日期重新
 
 ## 全量（合回前）
 
-FULL_SUITE
+调度分支此时只多了本票的恢复标记（946f9754，只改票文件），合进本票分支（157bdac7，没有冲突）。端口已改回 8001 / 5171、取消 skip-worktree。
+
+- `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（157bdac7）：`final: known=3 ok=208`，2482 例全跑完（`complete=true`）。失败的只有清单里登记过的已知失败（throwback_v4 四例、test_self_contained、test_serialize_tbseg）。
+- 157bdac7 和跑 e2e 的 ae8aafbd 相比，只多了 `.scratch/` 下的票文件与本目录的证据。
