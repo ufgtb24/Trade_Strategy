@@ -1,0 +1,2 @@
+427833bc4e3166310934090d9a0dc98f125fc77155d3aa658ef96472120f3d0d  /home/yu/PycharmProjects/Trade_Strategy/outputs/annotation_rounds/new_step/standardize/2026-12-01.json
+eaedd3790914bb64c3caf759e38967880740247d08675264742f1b7666716aee  /home/yu/PycharmProjects/Trade_Strategy/outputs/annotation_rounds/new_step/standardize/2026-12-01.md

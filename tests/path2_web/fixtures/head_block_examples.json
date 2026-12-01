@@ -1,6 +1,6 @@
 {
  "about": [
-  "行首挂的 node 的块字段(见到的段 seen、对应的那段存下的基准 event 起止 ref、来源 seen_from)的带答案例子(原子反馈 spec 第 2 节「起一行」、第 5 节反馈 lines)。前端 path2_web_ui/src/annotate/lineHeads.ts(hitShapes、candidateShapes 换成每个 hit、每个候选的四样,headBlock / blockGroups 取块)逐例通过;旧反馈一次性标准化的脚本取块时也要过同一份(后端经 path2_web/app_run.py 的 app_buys(nodes=True) 取每个 hit 的四样、candidate_buys 取每个候选的四样,同一份例子还原成假结果,见 tests/path2_web/test_head_block_examples.py)。答案手写在这里,测试从这里读,不另抄。",
+  "行首挂的 node 的块字段(见到的段 seen、对应的那段存下的基准 event 起止 ref、来源 seen_from)的带答案例子(原子反馈 spec 第 2 节「起一行」、第 5 节反馈 lines)。前端 path2_web_ui/src/annotate/lineHeads.ts(hitShapes、candidateShapes 换成每个 hit、每个候选的四样,headBlock / blockGroups 取块)逐例通过;后端那一半(path2_web/app_run.py 的 app_buys(nodes=True) 取每个 hit 的四样、candidate_buys 取每个候选的四样)用同一份例子还原成假结果核四样,见 tests/path2_web/test_head_block_examples.py。答案手写在这里,测试从这里读,不另抄。",
   "days:K 线下标 → 日期;analysis:单股预览序列化形状的事件与 hit(top 是各条流的全部事件,后端还原假结果用;最后三个 plat 是没被任何 hit 绑着的复合事件,即候选);end_node:买点 node;reference:基准 node。",
   "hit_shapes:几个 hit 换成的四样(起点、买点日、基准 event 起止、各 node 的事件起止),前后端的适配层都要给出这个;B18 的 pk 那一项是几个 node 共用一条流的情形:事件的 node_id 记成 bo,绑在 hit 的键 pk 下,按键归 pk、不归 bo。",
   "cand_shapes:每个候选(按事件编号)换成的四样,同 hit_shapes 的口径:买点 node 所属的复合事件(end_node 的第一段)没被 hit 绑着的,当成只绑它自己的 hit;前后端的适配层都要给出这个。",

@@ -188,8 +188,6 @@ op 序号或样本、框编号):
   machines};会话只要状态时取 `read_annotations(load_config())["state"]`。会话不写标注文件，例外有两个，都是 annotation-round
   两轮之间、用户逐次同意后经 append_batch 写：pattern 定义（该 skill 的 scripts/write_definition.py）；特征定义，
   或新建一个只带名字和定义的特征（scripts/write_feature_definition.py，核对与白名单见 feature_write.py）。
-  另有一个临时的第三个例外：旧反馈的一次性标准化，用户认过那张表后经 scripts/standardize_feedback.py 写一批，
-  写完、写后核对通过就连同脚本一起删掉。
 - 一个批次改了什么(写之前、之后的值):`batch_changes(cfg, stem)`(会话认旧反馈标准化那一批时用)。
 - 会话定格:machines 是 {机器名: {through: n}},n 是这台机器从 1 起连续到齐的最大批次序号(Syncthing 不按
   顺序拉文件,中间缺号时停在缺口前)。会话每轮开头记下 {机器名: n},下一轮用
