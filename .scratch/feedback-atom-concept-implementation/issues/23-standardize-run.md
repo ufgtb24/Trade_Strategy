@@ -1,7 +1,8 @@
 # 旧反馈标准化：出表、你过表答题、写入、删脚本
 
 Status: ready-for-human
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-01 ufgtb24 @ worktree impl/23-standardize-run
 Blocked by: 03, 12, 14, 17, 18, 22
 
 ## Purpose
