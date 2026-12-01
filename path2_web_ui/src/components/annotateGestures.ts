@@ -22,7 +22,8 @@
  *   端头;正在编辑的那一行的块才有)先于上面各条:按住拖(移动超过 DRAG_PX 才算)→ 这一头跟着鼠标走(cutEndMove,一路交给调用方去拨),
  *   不平移、不画、不抢焦点(按下时 preventDefault,焦点留在面板里);松手交给 cutEndDone(没拖开也交,调用方据此吞掉
  *   图表随后派的那一次 click,免得选中别的、清掉选中)。
- * - 作答面板正等你在主图上拖一段(awaitingSpan,补认的日期;原子反馈 spec 第 2 节「在图上拖一段设日期」):K 线区上拖一段
+ * - 面板(作答面板、样本的 note、副图上起切法记录的 cut 面板)正等你在主图上拖一段(awaitingSpan,补认的日期、现象时段;
+ *   原子反馈 spec 第 2 节「在图上拖一段设日期」):K 线区上拖一段
  *   或点一根(= 一天)都交给 spanDone,先于工具:不平移、不画框、不弹新面板;拖动中同样交给 setRange 画预览。
  * 改起止时,框是某些样本的成员框的,终点停在其中最早的样本日(不越过样本日),停住时在鼠标旁写它是哪个样本的
  * 成员框:改共用的框时不悄悄改掉旧样本的依据。
@@ -69,7 +70,7 @@ export interface GestureDeps {
   setRange: (r: { start: string; end: string } | null) => void
   /** feedback 拖完一段:范围(首尾两根 K 线的日期)与松开处(视口坐标,同 clientX / clientY);此前工具已熄灭 */
   rangeDone: (start: string, end: string, at: { x: number; y: number }) => void
-  /** 作答面板正等你在主图上拖一段(补认的日期)。不给 = 从不等 */
+  /** 面板(作答面板、样本的 note、cut 面板)正等你在主图上拖一段(补认的日期、现象时段)。不给 = 从不等 */
   awaitingSpan?: () => boolean
   /** 等的时候在 K 线区拖完一段或点了一根:首尾两根 K 线的日期(点一根时同一天) */
   spanDone?: (start: string, end: string) => void

@@ -1,6 +1,7 @@
 <template>
   <div class="kline-wrap-v2" ref="wrapEl">
-    <!-- data-feedback-await:反馈面板等你在主图上拖一段时,按在这里不算「点面板外」(FeedbackPanel.vue) -->
+    <!-- data-feedback-await:反馈面板、cut 面板等你在主图上拖一段时,按在这里不算「点面板外」(FeedbackPanel.vue、CutPanel.vue);
+         样本的 note 等你拖一段时,拖完焦点还回 note(SamplePanel.vue) -->
     <div ref="mainEl" class="main-chart" style="flex: 1" data-feedback-await @contextmenu="handleContextMenu" />
     <ResizableDivider @drag="onDrag" @dragend="onDragEnd" @dblclick="onDblclick" />
     <WalkStatusBar v-if="mode !== 'annotate'" ref="walkBarRef" :feedback="walkFeedback" @feedback="toggleFeedbackPanel" />
@@ -1360,8 +1361,8 @@ const updateMainCanvasOffset = () => {
 }
 
 // ── annotate 下的画框手势 ──────────────────────────────────────────────
-/** 反馈面板等你在主图上拖一段时,那一下拖 / 点交给面板(补认的日期);松手后图表还会派一次 click(点空白、点 K 线、
- *  点 ▼),这一轮里不让它再去选中或清掉什么。 */
+/** 面板(反馈面板、样本的 note、副图上起切法记录的 cut 面板)等你在主图上拖一段时,那一下拖 / 点交给面板(补认的日期、
+ *  现象时段);松手后图表还会派一次 click(点空白、点 K 线、点 ▼),这一轮里不让它再去选中或清掉什么。 */
 let spanClick = false
 function swallowSpanClick(): void {
   spanClick = true
@@ -1394,9 +1395,13 @@ const annGestures = createAnnotateGestures({
   setDraft: (d) => { draft.value = d },
   setRange: setRangeBand,
   rangeDone: onRangeDone,
-  awaitingSpan: () => (!!fb.awaiting && fb.panel?.symbol === symbol.value)
+  awaitingSpan: () => (!!bandCut.awaiting && bandCut.draft?.symbol === symbol.value)
+    || (!!fb.awaiting && fb.panel?.symbol === symbol.value)
     || (!!sampleNote.awaiting && sampleNote.draft?.symbol === symbol.value),
-  spanDone: (start, end) => { swallowSpanClick(); if (!fb.takeSpan(start, end)) sampleNote.takeSpan(start, end) },
+  spanDone: (start, end) => {
+    swallowSpanClick()
+    if (!bandCut.takeSpan(start, end) && !fb.takeSpan(start, end)) sampleNote.takeSpan(start, end)
+  },
   selectedFeedback: selectedFeedbackRange,
   resizeFeedback: onFeedbackResized,
   setPreview: (b) => { preview.value = b },

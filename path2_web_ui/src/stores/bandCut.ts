@@ -11,20 +11,26 @@
  *
  * 行、行首块、切法草稿是和反馈面板、样本 note 共用的那一份(stores/lineDraft.ts):块上照样先点再滚 / ↑↓ 拨、空格认可、
  * Backspace 回到没动、`deny`,副图 band 上当前行横杠的端头照样拖;同一只股票、同一个 app、同一个 node 上和这一块相交的
- * 已有那份就是它(打开时那份的那句话预填进来),之后在反馈、正样本里挂同一 node、相交的段,显示的也是这一份。
- * 不给补认(它对着的是选中的这一个事件)、现象时段、`dates`、`to stretch`、提示列表、原子;那句话是一行纯文字,
- * 存进切法记录的 note(没写就不带;改已有那份时清空就去掉)。
+ * 已有那份就是它,之后在反馈、正样本里挂同一 node、相交的段,显示的也是这一份。
+ * 补认(`add`)同反馈行首:点了记下一份不带日期的补认,并等你在主图上拖一段(点一根 = 一天)给它日期(awaiting、
+ * takeSpan;叠一层 Esc 的 await_drag,Esc 只退出等待,补认留着、不带日期,面板不关);再点 `add` 就点掉。按这次形状认
+ * (annotate/headCuts.ts 的 sameAdd):同一次形状里已有的那份补认,打开时就显示在块上;一块最多同时对着两份——一份拨过 /
+ * 认可 / 否认的、一份补认。打开时块对着的已有那几份的那句话预填进来(拨的那份先,它没写过话时取补认的)。
+ * 不给现象时段、`dates`、`to stretch`、提示列表、原子;那句话是一行纯文字,写进这个面板存的每一份切法记录的 note
+ * (拨过又补认时两份都带;没写就不带;改已有那份时清空就去掉)。
  *
- * 存(save):Enter 或点 save。这一块对着的切法什么都没说(没拨、没认可、没否认)而且之前也没有那一份时存不了
- * (problems 的 end);拨到和同一个 node 上另一份相交时存不了(cut);两头都回到没动、否认也点掉了,就删掉已有的那份。
- * 只写切法记录,不碰反馈、样本(stores/annotation.ts 的 saveCuts)。存了关面板。
- * 关:Esc 逐层退(这里只有面板自己,一下就关)、点面板外、换股票、换模式、app 重跑、开了反馈面板、按键把选中挪离
- * 这个事件时关,没存的丢掉。
+ * 存(save):Enter 或点 save。这一块对着的切法与补认什么都没说(没拨、没认可、没否认、没补认)而且之前也没有那几份时
+ * 存不了(problems 的 end);拨到、补认的日期和同一个 node 上另一份相交时存不了(cut);两头都回到没动、否认也点掉了,
+ * 就删掉已有的那份;补认点掉了,就删掉已有的那份补认(另一份不动)。只改了那句话(和打开时预填的不同)时,块对着的
+ * 已有那几份里原来就是预填那句话的重写 note(两份各写一句不同的话时,没显示出来的那句不动)。只写切法记录,不碰反馈、样本(stores/annotation.ts 的 saveCuts)。存了关面板。
+ * 关:Esc 逐层退(先退出等你在主图上拖一段,再关面板;escTop 是此刻 Esc 会退的那一层,显示栏的悬停用)、点面板外
+ * (等你拖一段时按在主图上不算)、换股票、换模式、app 重跑、开了反馈面板、按键把选中挪离这个事件时关,没存的丢掉。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { buyNodeOf, candidateShapes, eventAt, eventPlace, headBlock, hitShapes, type HeadPlace } from '../annotate/lineHeads'
-import { isEmptyCut } from '../annotate/headCuts'
+import { isEmptyCut, type CutDraft } from '../annotate/headCuts'
+import type { AnnCut } from '../annotate/model'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore, type CutWrite } from './annotation'
@@ -32,13 +38,16 @@ import { useFeedbackStore } from './feedback'
 import { useLineDraft, type LineDraftCore } from './lineDraft'
 import { useViewStore } from './view'
 
-/** 副图上起的切法记录的草稿:一行一块;place 是选中的那个事件当作的这一处,instanceId 是它的编号。 */
+/** 副图上起的切法记录的草稿:一行一块;place 是选中的那个事件当作的这一处,instanceId 是它的编号,notePrefilled 是
+ *  打开时预填的那句话(只改那句话时,照它判改没改、块对着的已有那几份改哪几份)。 */
 export interface BandCutDraft extends LineDraftCore {
   place: HeadPlace
   instanceId: string
+  notePrefilled: string
 }
 
-/** 存不了的原因:end = 这一块什么都没说(没拨、没认可、没否认);cut = 拨到和同一个 node 上另一份切法记录相交。 */
+/** 存不了的原因:end = 这一块什么都没说(没拨、没认可、没否认、没补认);cut = 拨到、补认的日期和同一个 node 上另一份
+ *  切法记录相交。 */
 export type BandCutProblem = 'end' | 'cut'
 
 export const useBandCutStore = defineStore('bandCut', () => {
@@ -50,8 +59,13 @@ export const useBandCutStore = defineStore('bandCut', () => {
   /** 每打开一次加一(面板据此清掉保存提示、回到默认位置,编辑器清空撤销栈) */
   const opens = ref(0)
 
-  const escLayers = createEscLayers()
+  // Esc 逐层退(annotate/escLayers.ts):这里只会叠「等你在主图上拖一段」那一层;叠上、退掉时 escSeq 加一,escTop 跟着重算
+  const escSeq = ref(0)
+  const escLayers = createEscLayers(() => { escSeq.value++ })
   watch(() => draft.value === null, (gone) => { if (gone) escLayers.clear() }, { flush: 'sync' })
+  watch(opens, () => escLayers.clear(), { flush: 'sync' })
+  /** 此刻 Esc 会退的那一层;没有叠着的层(Esc 关面板)或面板没开为 null */
+  const escTop = computed<EscLayer | null>(() => { void escSeq.value; return draft.value ? escLayers.top() : null })
   function holdEsc(layer: EscLayer, exit: () => void): () => void {
     return draft.value ? escLayers.hold(layer, exit) : () => {}
   }
@@ -69,7 +83,6 @@ export const useBandCutStore = defineStore('bandCut', () => {
     attachable: () => true,
     cutChecks: () => fb.cutChecks,
     holdEsc,
-    addable: false,
     cutNote: d => noteOf(d),
   })
 
@@ -103,10 +116,10 @@ export const useBandCutStore = defineStore('bandCut', () => {
     const block = headBlock(shapes, place, ev.node, null, ver, 0, { candidates: cands })
     if (!block.seen.length) return false
     fb.close()
-    draft.value = { symbol: sym, lines: [{ text: '', nodes: [block] }], cur: 0, cuts: [], place, instanceId }
-    // 这一块对着的已有那份(lineDraft 的认法)的那句话预填进来
-    const note = lineDraft.cutAt(0, 0).stored?.note
-    if (note) draft.value = { ...draft.value, lines: [{ text: note, nodes: [block] }] }
+    draft.value = { symbol: sym, lines: [{ text: '', nodes: [block] }], cur: 0, cuts: [], place, instanceId, notePrefilled: '' }
+    // 这一块对着的已有那几份(lineDraft 的认法;拨的那份先,它没写过话时取补认的)的那句话预填进来
+    const note = lineDraft.cutAt(0, 0).stored?.note ?? lineDraft.addAt(0, 0).stored?.note
+    if (note) draft.value = { ...draft.value, lines: [{ text: note, nodes: [block] }], notePrefilled: note }
     opens.value++
     return true
   }
@@ -117,7 +130,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
   }
   /** 关掉,不存。 */
   function close(): void { draft.value = null }
-  /** 按一下 Esc:退掉最上面那一层,一层都没有就关面板。 */
+  /** 按一下 Esc:退掉最上面那一层(等你在主图上拖一段),一层都没有就关面板。 */
   function escape(): void { if (escLayers.escape() === null) close() }
 
   // 换股票、换模式、app 重跑:关(块里的日期是那一次现算结果的);开了反馈面板:关(同时只开一个)
@@ -129,28 +142,34 @@ export const useBandCutStore = defineStore('bandCut', () => {
     if (d && !(last?.kind === 'event' && last.instanceId === d.instanceId)) close()
   })
 
-  /** 这一块对着的切法:草稿里的,或已有的那份。 */
+  /** 这一块对着的切法(拨过、认可、否认的那种)与补认:各是草稿里的,或已有的那份。 */
   const blockCut = computed(() => lineDraft.cutAt(0, 0))
+  const blockAdd = computed(() => lineDraft.addAt(0, 0))
+  /** 一份(草稿里的或已有的)说了话没有:草稿看它说没说,没有草稿就看有没有已有的那份 */
+  const said = ({ draft: own, stored }: { draft: CutDraft | null; stored: AnnCut | null }): boolean =>
+    (own ? !isEmptyCut(own) : !!stored)
 
   /** 存不了的原因;没有草稿为空。 */
   const problems = computed<BandCutProblem[]>(() => {
     const d = draft.value
     if (!d) return []
     const out: BandCutProblem[] = []
-    const { draft: own, stored } = blockCut.value
-    const said = own ? !isEmptyCut(own) : !!stored
-    if (!said && !own?.base) out.push('end')
+    const cut = blockCut.value, add = blockAdd.value
+    // 两份都没说话、也不是在删已有的那份(点掉了的草稿对着已有记录)时,什么都没说
+    if (!said(cut) && !said(add) && !cut.draft?.base && !add.draft?.base) out.push('end')
     if (lineDraft.clash.value.length) out.push('cut')
     return out
   })
 
-  /** 要写的切法记录:草稿里改了的(连同那句话);只改了那句话的已有那份另写一条。 */
+  /** 要写的切法记录:草稿里改了的(连同那句话);那句话和打开时预填的不同时,块对着的、草稿没碰的已有那几份里原来就是
+   *  预填那句话的另写一条(另一份上没显示出来的那句不动)。 */
   function writes(d: BandCutDraft): CutWrite[] {
     const out = lineDraft.cutWrites(d)
-    const { draft: own, stored } = blockCut.value
-    if (!own && stored && (stored.note ?? '') !== noteOf(d)) {
+    const note = noteOf(d)
+    if (note === d.notePrefilled) return out
+    for (const { draft: own, stored } of [blockCut.value, blockAdd.value]) {
+      if (own || !stored || (stored.note ?? '') !== d.notePrefilled) continue
       const { id, note: _old, ...value } = stored
-      const note = noteOf(d)
       out.push({ id, value: note ? { ...value, note } : value })
     }
     return out
@@ -188,16 +207,16 @@ export const useBandCutStore = defineStore('bandCut', () => {
       }
     },
   }
-  /** 交给编辑器的行首改动:拨、认可、回到没动、否认(没有 `dates`、`to stretch`、现象时段;补认不给,块上也不出) */
+  /** 交给编辑器的行首改动:拨、认可、回到没动、否认、补认(没有 `dates`、`to stretch`、现象时段) */
   const shared = lineDraft.headOps
   const headOps: HeadOps = {
     dial: shared.dial, agree: shared.agree, reset: shared.reset, cycle: shared.cycle, deny: shared.deny,
-    add: () => {}, addDates: () => {},
+    add: shared.add, addDates: shared.addDates,
   }
 
   return {
-    draft, opens, target, problems, dirty, open, openSelected, close, escape, save, holdEsc,
+    draft, opens, target, problems, dirty, open, openSelected, close, escape, save, holdEsc, escTop,
     heads: lineDraft.heads, clash: lineDraft.clash, bars: lineDraft.bars, heldCuts: lineDraft.heldCuts,
-    dialToHead: lineDraft.dialToHead, lineOps, headOps,
+    dialToHead: lineDraft.dialToHead, awaiting: lineDraft.awaiting, takeSpan: lineDraft.takeSpan, lineOps, headOps,
   }
 })

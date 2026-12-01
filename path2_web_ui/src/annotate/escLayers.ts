@@ -2,7 +2,8 @@
  * 反馈作答面板的 Esc 逐层退(spec 第 1 节「按键」,`.scratch/feedback-atom-concept/spec.md`):面板上临时叠着的几层
  * 按固定的先后退,都退完了才关面板。登记处是普通对象、不碰 Vue(单测好造);面板那一份在 stores/feedback.ts,
  * 面板组件(components/FeedbackPanel.vue)按 Esc 时经它退一层,显示栏(components/WalkStatusBar.vue)的 Esc 悬停
- * 用 ESC_LAYER_TIP 写这一下退的是哪一层。
+ * 用 ESC_LAYER_TIP 写这一下退的是哪一层。样本的 note(stores/sampleNote.ts)、副图上起切法记录的 cut 面板
+ * (stores/bandCut.ts,显示栏同样照它写)各有一份。
  */
 
 /**
