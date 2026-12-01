@@ -364,7 +364,8 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     // 在主图上点一根 = 一天:面板不关、选中不变、不关旧开新
     const sel = await view(page, 'selPath')
     const opens = await page.evaluate(() => (window as any).__e2e.bc().opens)
-    const zoom = await page.evaluate(() => JSON.stringify((window as any).__e2e.chartMain().getOption().dataZoom[0]))
+    const zoomNow = () => page.evaluate(() => JSON.stringify((window as any).__e2e.chartMain().getOption().dataZoom[0]))
+    const zoom = await zoomNow()
     const [i0, i1] = await freeBarsNear(page, dates, plan.dayC)
     const y = await klineY(page)
     await page.mouse.click(await xOf(page, i1), y)
@@ -372,15 +373,31 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     await expect(add).toHaveAttribute('data-waiting', 'false')
     await expect(cutPanel(page)).toBeVisible()
     expect(await view(page, 'selPath')).toEqual(sel)
+    expect(await zoomNow(), '点一根不平移').toBe(zoom)
     await expect(page.getByTestId('sel-esc')).toHaveAttribute('title', 'Esc: close the cut panel')
     // 点补认的日期重新等,拖一段:日期换成这一段,不平移
     await shown.click()
     await expect(add).toHaveAttribute('data-waiting', 'true')
-    await drag(page, await xOf(page, i0), y, await xOf(page, i1), y)
+    expect(await zoomNow(), '点补认的日期不平移').toBe(zoom)
+    await page.evaluate(() => {
+      const w = window as any
+      w.__dbg = []
+      for (const t of ['mousedown', 'mousemove', 'mouseup']) {
+        window.addEventListener(t, (e: any) => {
+          const el = document.querySelector('.main-chart')!, r = el.getBoundingClientRect(), c = w.__e2e.chartMain()
+          w.__dbg.push([t, e.clientX, Math.round(r.left), Math.round(r.width),
+                        Number(c.convertFromPixel({ xAxisIndex: 0 }, e.clientX - r.left)).toFixed(2),
+                        JSON.stringify(c.getOption().dataZoom[0]).slice(0, 120), w.__e2e.bc().awaiting ? 'aw' : '-'])
+        }, true)
+      }
+    })
+    const X0 = await xOf(page, i0), X1 = await xOf(page, i1)
+    await drag(page, X0, y, X1, y)
+    console.log('DBG', JSON.stringify({ i0, i1, X0, X1, y, ev: await page.evaluate(() => (window as any).__dbg) }))
+    expect(await zoomNow(), '拖一段不平移').toBe(zoom)
     await expect(shown).toHaveText(`${dates[i0].slice(5)}→${dates[i1].slice(5)}`)
     await expect(cutPanel(page)).toBeVisible()
     expect(await page.evaluate(() => (window as any).__e2e.bc().opens)).toBe(opens)
-    expect(await page.evaluate(() => JSON.stringify((window as any).__e2e.chartMain().getOption().dataZoom[0]))).toBe(zoom)
     // 横杠另画一条带 add
     await expect.poll(async () => (await barsOf(page)).filter(b => b.mark === 'add' && !b.dashed).map(b => [b.node, b.start, b.end]))
       .toEqual([['old_plat', dates[i0], dates[i1]]])
