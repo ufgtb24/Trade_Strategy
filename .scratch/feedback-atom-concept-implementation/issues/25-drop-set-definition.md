@@ -1,7 +1,8 @@
 # 删掉没人调用的旧写定义函数
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-02 parallel-tickets ticket-25 @ worktree impl/25-drop-set-definition
 Blocked by: none
 
 ## Purpose
