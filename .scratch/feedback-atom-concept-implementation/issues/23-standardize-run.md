@@ -1,7 +1,7 @@
 # 旧反馈标准化：出表、你过表答题、写入、删脚本
 
 Status: ready-for-human
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-01 ufgtb24 @ worktree impl/23-standardize-run
 Blocked by: 03, 12, 14, 17, 18, 22
 
@@ -49,6 +49,51 @@ Blocked by: 03, 12, 14, 17, 18, 22
   - 前置：照 MG-1「验之前」，除标准化以外的全部（本票的前置）。
   - 验得了靠：本票「写后核对全过」那条验收（前四样当场验）；最后一样靠标准化之后第一轮的改版报告。
   - 怎么判：照 MG-1「怎么判」。谁验：前四样在本票写后核对时验，结果写进完成记录；最后一样（会话照换过去的行首读、没读错 node）在标准化之后第一轮 annotation-round 的改版报告你看过以后，由那一轮会话验。
+
+## 完成记录
+
+- **合回**：`impl/23-standardize-run` 用 `--no-ff` 合进 `annotation-path2`，合并提交 11c2c0d3。测过的版本 064d46ec（调度分支合进来为空，全量在这一版上跑过）。
+- **执行**：你本人（ufgtb24）在 worktree 里另开的会话执行，2026-12-01；表、题、同意都由你在环里给。
+- **做成的样子**：
+  - 开工时不在一轮中间（出表之前跑 `round_state`：三轮都有报告，结论「新开一轮」，见 `evidence/23/runs.md`）。
+  - 表：D39 的 Markdown 与 JSON 两份，放在主目录 `outputs/annotation_rounds/new_step/standardize/2026-12-01.{json,md}`（git 忽略），副本 `evidence/23/table-2026-12-01.{json,md}`。你说「同意」时两份的 sha256 记在 `evidence/23/table-sha256.txt`，`--write` 前重算一致。
+  - 题：6 道「这几处以后算同一件事吗」（阴跌、回吐、稳、涨幅、放量、大阴线），选项照 D37 的次序、不加推荐，每处带看图链接；6 道都答「是，统一成「X」」。另一道是表上的决定：JZ 2023-02-17 原来点的 `plateau` 没挂到任何一行，你定「不挂」。题面与回答见 `evidence/23/questions.md`。
+  - 写入：一批，批次 `pc-20261201T080615.692Z-322`，20 条（18 条反馈、2 张正样本）；脚本自己的写前核对与写后重放核对都过（`evidence/23/write-output.txt`）。主目录 `annotations/` 下新增的这一个批次文件是本票对标注唯一的写。
+  - 账本：`path2_apps/new_step/mapping.yaml` 会话段 conditions 加一行 `noted 2026-12-01 旧反馈换成新写法`（批次、表文件、你每道题的回答，`from` 是这 20 条）。
+  - 删除（照票 22「给 23 的删除清单」六项）：`standardize_feedback.py`、`test_standardize_feedback.py`、annotation-round `SKILL.md` 红线 4 那一句、`references/between-rounds.md` 第 7 节整节、项目 `CLAUDE.md` 那半句、`store.py` 模块说明那两行。清单之外改了一句：`tests/path2_web/fixtures/head_block_examples.json` 的 about 原说「标准化的脚本取块时也要过同一份」，脚本删了就成假话，改成只说后端那一半（`test_head_block_examples.py`）。
+- **验收对照**：
+  - 「人审闸」：整张表（拿不准的、和原来不同的、要改字的排最前，每处带理由与看图链接）与 D41 的做法清单（表第四节）给你看过，题答完，你说「同意」后才写；同意也覆盖写后删脚本与临时例外。表的哈希记进 `evidence/23/`。
+  - 「写后核对全过」：MG-1 前四样另用 `store.batch_changes` 独立核，83 项全过（`evidence/23/post-write-check.txt`，前后值 `batch-changes.json`）：
+    - 每条原话与换之前逐字相同（D36 那几处按表）；
+    - 原来点的 node 都在行首里（f-pc-108 的 `plateau` 是你说不挂的）；
+    - 共享同一个旧 issue 的三组（i-pc-1、i-pc-2、i-pc-3）仍共享同一行，不再带顶层 issue；
+    - 行首和原来不同的 7 行（f-pc-109 第 1、3 行，f-pc-107 第 1、2 行，f-pc-108 第 1～3 行）都在表里单列、带理由；
+    - 其余键逐键不变；重放现值等于写的值，没有冲突、没有没同步的。
+  - 「账本那一条记好；下一轮把这一批归成一项」：用票 22 的算法对上一轮定格 2026-11-19-1 核过，这一批归成一项排最前；不归一时会逐条报 87 处，归一后 0 处另列（`evidence/23/one-item-check.txt`）。
+  - 「脚本、它的测试与三处临时例外文字都已删」：见上；`git grep standardize_feedback -- ':!.scratch'` 为空。
+  - 「交付说明里告诉你」：合回之后可以开第一轮新写法的 annotation-round；`MG-1` 最后一样在那一轮改版报告你看过以后验。
+- **命令与结果**：
+  - 相关测试 `select_tests.py --run`：38 个单元全过；`uv run pytest -q tests/path2_apps/new_step`：88 passed（`evidence/23/test-runs.md`）。
+  - 全量（合回前，064d46ec）`run_suite.py run`：collected=2421、ran=2421、complete=true；final: known=3 ok=207，只有登记过的 6 条已知失败（`test_throwback_v4.py` 4 条、`test_self_contained.py` 1 条、`test_serialize_tbseg.py` 1 条），没有新增失败；没有因显卡被占没跑的。
+  - 改动文件里 grep `docs/research` 为空（只命中项目 `CLAUDE.md` 原有的那条规则本身）。
+- **agent 默认改了的（`detail`）**：D39 表的位置，原值「放在这个 pattern 的轮次目录里」，新值「轮次目录下的 `standardize/` 子目录」；理由：`round_checks.round_files` 遇到轮次目录本层任何不是 round 文件的 `.json` 就报「读不出」，下一轮的检查会被它挡住；子目录不被扫（同 `pool/`）。
+- **验证契约**：`MG-1` 家在本票，状态保持未验证。前四样本票写后核对当场验过（上面）；最后一样（会话照换过去的行首读、没读错 node）在标准化之后第一轮 annotation-round 的改版报告你看过以后，由那一轮会话验。
+- **留给第一轮看的**：
+  - CPOP 2024-02-28 第 1、3 行与 JZ 2023-02-17 第 3 行挂的是 `new_plat`：原话没点它的名，原来点的是 `plateau`，会话照图上「阶跃回落后」「阶跃之后的阴跌」落在新平台推的；超出第 16 节「点了名的，或原来点的 node 里这一行讲到的」的字面。三行在表里排最前、带理由，你已同意。第一轮你指出挂错就在页面上改；同一类错两处以上，照 MG-1「不过」把这三行一起列给你看。
+  - 「持续放量」标成了原子，而「放量」是你建过的特征。D35 只排除特征名本身，照旧，第一轮交你看。
+  - 六题都答「统一」后，旧 issue i-pc-2、i-pc-3 并进了同一个原子组（「阶跃阶段涨幅过大」），i-pc-1 所在的「持续阴跌」组也多了 5 处别的反馈。照票 22 的口径（升级豁免只管原来那个旧 issue 的那几处），并进来的那几处算新标的，第一轮可能重问 11-19 答过的升级题；这是答案的直接后果，不是错。
+- **局限**：
+  - TNXP 2024-12-30 只有一行，照规矩挂原来的阶跃、新平台；当前版在这天取到的是另一次阶跃（2024-11-19～11-20，不是写反馈时的 12-19），和在页面上加这个 node 取到的一样。IZM 2024-04-16 的新平台取不到段（当前版没有候选、写反馈那一版也没存），块里只有名字。
+  - 证据脚本 `evidence/23/scripts/gen_table.py` 依赖已删的脚本，只能在 fed6bec7 上重跑（`runs.md` 写明了命令与代码版本）。
+  - 收尾前（审查之后）再读一次标注：pc 仍到第 322 批、冲突 0、没同步的 0，20 条都还是新写法、最后一次修改都是这一批，没被旧页面盖回去。
+- **代码审查**（`evidence/23/review-standards.md`、`review-spec.md`）：两份都没有挡合回的问题。补了证据（`runs.md` 逐份写明命令与代码版本、`questions.md`、对着图核挂法的六张图 `charts/`），去掉临时记录路径。没改的几条及理由：
+  - 账本的 `standardize` 子命令与 `references/ledger.md` 那段照票 22 长期留着，会话侧认这一批还靠它们；
+  - `heads.py` 那句说的是拆行规则，仍成立；
+  - 一次性证据脚本用了别的模块不对外的函数，改用公开接口要另加接口，属本票之外。
+- **上线时同步改**：分给 23 的两行（红线 4 临时例外与 between-rounds.md 一次性的一步；项目 `CLAUDE.md` 与 `store.py` 的第三个临时例外）都已删；旧 spec `.scratch/annotation-path2/spec.md` 里没有这个临时例外的字样，不用改。
+- **改到的共享机制**：标注里那 20 条反馈与正样本换成了新写法（行首、原子、共享组）；annotation-round 不再有标准化这一步与写入例外。没有未开始的票（本批其余 23 张都已完成），不用改票面。
+- **写到共享位置的**：主目录 `annotations/` 新增批次文件 `pc-20261201T080615.692Z-322.json`；主目录 `outputs/annotation_rounds/new_step/standardize/2026-12-01.{json,md}`（git 忽略，账本那一行指向 json）。
+- **产物**：证据都在 `evidence/23/`（git 跟踪）。
 
 ## Comments
 
