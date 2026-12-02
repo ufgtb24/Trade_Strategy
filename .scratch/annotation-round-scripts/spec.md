@@ -1,7 +1,9 @@
 # annotation-round：把有唯一答案的步骤交给脚本
 
 Status: ready-for-agent
+Progress: done
 
+- 已实施：2026-11-18 合回 `annotation-path2`（合并提交 b1632703）。
 - 日期：2026-11-18。来源：用户在主会话（session `cfa5dfbd-b84d-4f8f-abf8-59942e5edccc`）里逐题作答，见文末「附：与现行文本的重叠与采纳」。
 - 本 spec 中所有项目内路径均相对 repo root。
 - `annotation-round` 的整体流程以 `.scratch/annotation-path2/spec.md` 6.13、6.14 为准。本 spec 改到的那几条已在那边就地改写（标「11-18 定」），并链回这里；脚本的契约只写在本 spec。
