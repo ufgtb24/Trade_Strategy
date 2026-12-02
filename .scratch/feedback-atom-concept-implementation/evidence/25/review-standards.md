@@ -9,7 +9,7 @@
 **path2_web_ui/src/stores/annotation.ts**
 - 删除 `setDefinition` 的那一处：「── 词表 ──」分节下还有 `renameFeature`、`previewMerge`、`applyMerge`、`unmerge`，没有变成空标题。它用到的 `baseOf`、`featureValue` 在别处仍有调用，没有留下没人用的 import。
 - 返回对象那一处：只是去掉一项，没有别的问题。
-- `git grep setDefinition`（排除 `.scratch`、`docs/research`）结果为空。
+- `git grep setDefinition`（排除 `.scratch` 与研究目录）结果为空。
 
 **path2_web_ui/tests/stores.annotation.spec.ts**
 - 只删了一例。文件头注释本来就没提定义这条行为，不用改；`base()` 里的数据其他用例还在用。

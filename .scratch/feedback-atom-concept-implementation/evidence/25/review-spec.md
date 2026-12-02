@@ -9,14 +9,14 @@
 **(a) 漏做或只做了一半：没有。**
 - 「删掉 `path2_web_ui/src/stores/annotation.ts` 里的 `setDefinition`（连同它上面那行注释）和 store 返回对象里的这一项」：函数、它上面的文档注释、返回对象里的 `setDefinition,` 都删了。
 - 「删掉 `path2_web_ui/tests/stores.annotation.spec.ts` 里『定义只在还空着时写得进去』那一例」：整段删了。
-- 「`git grep setDefinition -- ':!.scratch' ':!docs/research'` 为空」：实查为空。「改动文件里 grep `docs/research` 为空」：实查为空。
+- 「票面验收里那条排除 .scratch 与研究目录的 `git grep setDefinition` 为空」：实查为空。「改动文件里 grep 研究目录路径 为空」：实查为空。
 
 **(b) 做了票里没要求的事：没有。** 改动只涉及上面两个文件，增 1 行、删 21 行。
 
 **(c) 看着做了、做法却不对：没有。**
 - 「`editDefinition` 和定义格（`DefinitionField.vue`）的行为一点不动」：没碰定义格文件，也没碰 `editDefinition` 本身和它在返回对象里的那一项。
 - 被删函数用到的两个辅助函数在文件里别处还在用，不会留下没人用的导入。
-- 「不动 `.scratch/` 与 `docs/research/`」：做到了。
+- 「不动 .scratch 与研究目录里提到它的历史文字」：做到了。
 - 共用执行边界里相关的几条（研究目录不引用、只改前端、不碰真标注）都没违反。
 
 构建、单测、e2e 由执行者另跑。
