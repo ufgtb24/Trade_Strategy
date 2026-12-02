@@ -849,17 +849,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   // ── 词表 ──
 
-  /** 写定义:只在这个词还没有定义时写得进去(定义定下就不改,意思变了另起一个词)。 */
-  function setDefinition(fid: string, text: string): void {
-    const t = text.trim()
-    if (!t) return
-    commit((r) => {
-      const f = r.state.features.find(x => x.id === fid)
-      if (!f || f.definition) return []
-      return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: featureValue({ ...f, definition: t }) }]
-    })
-  }
-
   /** 改名:改一处,用到它的框处处跟着变。重名不改,返回 name_taken。 */
   function renameFeature(fid: string, name: string): 'ok' | 'empty' | 'name_taken' {
     const t = name.trim()
@@ -994,7 +983,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     tab, tool, toggleTool, renaming, nameFocus, merges, pendingMerge, daysBySymbol,
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
-    toggleBoxParent, setDefinition, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
+    toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, selectSample, openSample, clearSelection, ackConflicts, setDays,
