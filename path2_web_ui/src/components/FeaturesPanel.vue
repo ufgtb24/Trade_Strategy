@@ -50,7 +50,7 @@
  * - merge 选一个目标词,先预览会改多少个框,点 merge 才改;合并后目标词下面一行可以 unmerge(合并记在标注文件里,
  *   刷新、换机器后照样能拆回,直到拆回为止);
  * - box×n · attr×m:跨全部图、全部 pattern 的用量;
- * - 定义:还空着时留一格写,写下就不再改。
+ * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(见 DefinitionField.vue)。
  */
 import { computed, nextTick, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
