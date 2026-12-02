@@ -1,0 +1,3 @@
+# 用户 2026-12-01 说「同意」时的表（路径相对主目录；--write 之前重算过，一致）
+427833bc4e3166310934090d9a0dc98f125fc77155d3aa658ef96472120f3d0d  outputs/annotation_rounds/new_step/standardize/2026-12-01.json
+eaedd3790914bb64c3caf759e38967880740247d08675264742f1b7666716aee  outputs/annotation_rounds/new_step/standardize/2026-12-01.md
