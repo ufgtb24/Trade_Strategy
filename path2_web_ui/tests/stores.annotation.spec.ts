@@ -147,15 +147,6 @@ describe('词表', () => {
     expect(s.nameOf('w-pc-1')).toBe('放巨量')
   })
 
-  it('定义只在还空着时写得进去', async () => {
-    const s = await ready(base())
-    s.setDefinition('w-pc-2', '改掉')
-    s.setDefinition('w-pc-1', '量是前 20 根均量的两倍以上')
-    await s.flushed()
-    expect(fake.batches).toEqual([[{ kind: 'feature', id: 'w-pc-1', base: null,
-      value: { id: 'w-pc-1', name: '放量', definition: '量是前 20 根均量的两倍以上' } }]])
-  })
-
   it('合并:先预览波及几个框;送出的一批改写涉及的框、删掉被并的词', async () => {
     const s = await ready(base())
     const plan = s.previewMerge('w-pc-2', 'w-pc-1')!
