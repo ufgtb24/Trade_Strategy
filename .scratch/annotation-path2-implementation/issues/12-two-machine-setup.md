@@ -1,7 +1,8 @@
 # 两台机器的环境准备与首次往返（V-SYNC-1）
 
 Status: ready-for-human
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-02 ufgtb24 @ worktree impl/12-two-machine-setup
 Blocked by: 05
 
 ## Purpose
@@ -46,3 +47,7 @@ Blocked by: 05
 ## Validation responsibility
 
 本票收口 V-SYNC-1。
+
+## Comments
+
+- 2026-12-02 开工时补（调度会话，票面写成之后的变化）：① 远端 `origin/annotation-path2` 比 pc 落后 452 个提交，第 4 步在 upc 上拉取之前，pc 先推送一次（往外推，由用户自己推或批准）。② 票 23（feedback-atom-concept 实施批）之后反馈是新写法，旧版页面打开新写法的反馈可能存回旧样子；所以 upc 每次标注前先拉到和 pc 一样新的 `annotation-path2`，pc 合了新代码就再拉一次。③ 机器名：`configs/path2_web.yaml` 的 `machine` 为 null 时取主机名，只许字母、数字和下划线；upc 的主机名不合格时在 upc 本机配置里另起。
