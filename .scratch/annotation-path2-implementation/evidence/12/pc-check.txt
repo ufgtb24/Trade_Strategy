@@ -1,0 +1,41 @@
+# pc 端核对（2026-12-04，主目录 annotation-path2 @ d6fc8dca335bfe1dcf1449e1b89807db12c542da）
+
+## 训练段副本指纹（重算并对清单）
+$ uv run python scripts/data/snapshot_fingerprint.py
+指纹 40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559
+文件 5766 个
+与清单 FINGERPRINT.json 一致
+
+## 标注重放（sync_check.py）
+{
+ "machine": "pc",
+ "code": "d6fc8dca335bfe1dcf1449e1b89807db12c542da",
+ "files": {
+  "per_machine": {
+   "pc": 323
+  },
+  "listing_sha256": "1fc3430220e7eec55b888ec13ba2e2b7a65beb8c05e1a2a1efc6bb7556cb9e04"
+ },
+ "machines_through": {
+  "pc": {
+   "through": 323
+  }
+ },
+ "state_sha256": "a5f76e4c7bda5a2c31457517fac354a7eaca48cea53079fd3a1482a086e2bed2",
+ "fingerprint": {
+  "local": "40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559",
+  "local_error": null,
+  "local_error_bi": null,
+  "recorded": [
+   {
+    "fingerprint": "40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559",
+    "batches": 323
+   }
+  ],
+  "consistent": true
+ },
+ "conflicts": [],
+ "unsynced": [],
+ "violations": [],
+ "ignored_files": []
+}
