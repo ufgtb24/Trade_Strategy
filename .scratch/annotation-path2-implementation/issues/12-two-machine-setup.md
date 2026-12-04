@@ -1,7 +1,7 @@
 # 两台机器的环境准备与首次往返（V-SYNC-1）
 
 Status: ready-for-human
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-02 ufgtb24 @ worktree impl/12-two-machine-setup
 Blocked by: 05
 
@@ -47,6 +47,34 @@ Blocked by: 05
 ## Validation responsibility
 
 本票收口 V-SYNC-1。
+
+## 完成记录
+
+2026-12-04 关闭。合并提交 9c78d674（`--no-ff` 合回 `annotation-path2`）；本票只加了核对脚本和存证，都在 `evidence/12/`，没有改产品代码。
+
+**用户的决定**：upc → pc 那一趟往返（在 upc 上标一个框、回 pc 看）不做，直接完结。原话：「我懒得做 upc → pc 那一趟了，因为 Syncthing 已经完全同步了相应的文件夹。直接完结」。
+
+**核实了什么**（pc 本机只读，2026-12-04 11:26）
+- Syncthing：upc 在线；`annotations/`、`outputs/annotation_rounds/`、`datasets/` 三个共享目录 upc 完成度都是 100%，两边都没有待收文件、没有拉取错误，三个目录里没有冲突副本（`evidence/12/syncthing-status.txt`）。
+- 训练段副本：pc 重算指纹 `40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559`，5766 个文件，与清单一致；`datasets/` 全局 5768 个文件（5766 个 pkl 加两份清单）upc 已全部收齐，所以 upc 上是同一批文件（`evidence/12/pc-check.txt`）。
+- 标注：pc 重放 323 批（全部是 pc 写的），没有冲突、没有依据未到的修改、没有越界成员框、没有不参与重放的文件；重放状态（去掉机器名）的 sha256 为 `a5f76e4c…`，标注文件清单的 sha256 为 `1fc34302…`（`evidence/12/pc-check.txt`）。核对脚本 `evidence/12/sync_check.py`，两台各跑一次比输出即可。
+
+**V-SYNC-1 的结论：只验了一半。**
+- 验过的：pc 写的文件完整到了 upc；两台副本相同。
+- 没验的：upc 写的文件能不能到 pc、pc 读到后有没有冲突提示——upc 上还没标过，pc 的标注目录里没有 upc 的文件；upc 那边没跑过核对脚本，它检出的代码版本也没核对。
+- upc 第一次真实标注之后，如果 pc 上出现冲突提示或指纹不符提示，按 spec 第 7 节 V-SYNC-1「没过」处理（回 5.9 改同步方法，已有文件不动）。
+
+**没核实的人手步骤**
+- 第 3 步 upc 上旧看图工具的标注是否已列出并删除：本会话没看到 upc 那边的结果。
+- 第 1 步要求的「文件版本保留」：三个共享目录都没开（Syncthing 配置里 versioning 为空）。
+
+**环境现状**（用户自己的配置，记下供以后参照）
+- Syncthing 共享的是整个 `datasets/`，不只是副本目录。pc 的完整行情 `datasets/pkls`、`datasets/pkls_live` 由用户 2026-12-04 手动移进回收站；网页（看图、标注、找图、扫描档）和 annotation-round 都只读副本，不受影响。调参（tune-gates-v3 默认数据目录、旧版 tune-gates）和几个手动评估脚本仍读 `datasets/pkls`，下次调参前要重下；重下的完整行情会经这个共享传到 upc，下载脚本整目录重下时的删除也会传过去。
+- `outputs/annotation_rounds/` 也在两台之间共享：一轮要在一台机器上走完，走完把 app 和 mapping 的改动提交推送后再换机器。
+
+**没跑的检查**
+- 独立代码审查（code-review）：没跑。本票没有产品代码，分支只加了 `.scratch/…/evidence/12/` 下一个只读核对脚本和两份存证。
+- 全量测试：没跑。合并前后只差 `.scratch/` 下的文件，测试不读它们。
 
 ## Comments
 
