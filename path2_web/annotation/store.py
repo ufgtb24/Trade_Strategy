@@ -153,8 +153,8 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 
 保存时的校验
 ------------
-一批操作整体通过才写文件,否则一条也不写,BatchRejected.reasons 列出全部原因(code、message,以及涉及的
-op 序号或样本、框编号):
+一批操作整体通过才写文件,否则一条也不写,BatchRejected.reasons 列出全部原因(code、message 与它的两版
+message_bi,以及涉及的 op 序号或样本、框编号):
 - bad_op:形状不对。每种对象的必填键、可选键、取值类型;日期必须是真实日期且不晚于训练段末日 TRAIN_END;
   反馈的取值规则(上一节,含 reference 的三条保存规则);删除或基于一个从没出现过的对象;
 - duplicate_op:一批里同一个对象出现了两次(多次修改要合成最后的值再送,否则后一条会和前一条记成冲突);
@@ -216,6 +216,7 @@ from pathlib import Path
 from path2_web.config import MACHINE_PATTERN, annotation_dir, machine_name, view_dataset_dir
 from path2_web.data import TRAIN_END, check_symbol
 from path2_web.snapshot_fingerprint import read_fingerprint
+from path2_web.tip_text import bi
 
 SCHEMA = "path2_web.annotation/1"
 KINDS = ("feature", "pattern", "box", "sample", "feedback", "annotated_cut")
@@ -262,7 +263,8 @@ class AnnotationFileError(ValueError):
 
 
 class BatchRejected(ValueError):
-    """一批操作没通过校验,一条也没写。reasons:[{code, message, ...}],code 见模块说明「保存时的校验」。"""
+    """一批操作没通过校验,一条也没写。reasons:[{code, message, message_bi, ...}],code 见模块说明「保存时的校验」;
+    message 是一句中文,message_bi 是悬停说明的两版 {en, zh}(path2_web/tip_text.py,zh 即 message)。"""
 
     def __init__(self, reasons: list[dict]):
         self.reasons = reasons
@@ -310,9 +312,9 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     - unsynced:[{kind, id, base, ref}],ref 这条修改依据的 base 本机还没有(那个文件还没同步到);
     - violations:当前状态里越过样本日、或不在这只股票上的成员框(两台机器的修改合起来造成的),以及创建后
       被删或被改的盲看标记(同步来的修改不经保存校验),格式同 BatchRejected.reasons;
-    - fingerprint:{local, local_error, recorded: [{fingerprint, batches}], consistent}。local 是本机副本的
-      指纹(读不到为 null,原因在 local_error);recorded 是各批记下的指纹及批数;有任何一批与本机不同,
-      或本机读不到,consistent 为 false;
+    - fingerprint:{local, local_error, local_error_bi, recorded: [{fingerprint, batches}], consistent}。local 是
+      本机副本的指纹(读不到为 null,原因在 local_error,悬停说明的两版在 local_error_bi;读得到时两者都为 null);
+      recorded 是各批记下的指纹及批数;有任何一批与本机不同,或本机读不到,consistent 为 false;
     - merges:[{ref, machine, ts, feature, into, boxes: [{id, before, after}]}],还能拆回的合并(模块说明
       「改特征名」一段):feature 是被删的词删之前的值,into 是并进的词,before / after 是那些框在这一批改前、
       改后的值(带 symbol),按重放先后排;
@@ -329,7 +331,7 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     if as_of is not None:
         batches = [b for b in batches if b.seq <= as_of.get(b.machine, 0)]
     r = _replay(batches)
-    local, local_error = _local_fingerprint(cfg)
+    local, local_error = _local_fingerprint(cfg)      # 读不到时是原因的两版,原字段取中文版(即原话)
     counts: dict = {}
     for b in batches:
         counts[b.data_fingerprint] = counts.get(b.data_fingerprint, 0) + 1
@@ -345,7 +347,8 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
                       + _cut_duplicates(r.values, touched=None),
         "fingerprint": {
             "local": local,
-            "local_error": local_error,
+            "local_error": local_error and local_error["zh"],
+            "local_error_bi": local_error,
             "recorded": [{"fingerprint": fp, "batches": n}
                          for fp, n in sorted(counts.items(), key=lambda kv: (kv[0] is None, kv[0] or ""))],
             "consistent": local is not None and all(fp == local for fp in counts),
@@ -545,14 +548,15 @@ def _max_seq(values: dict) -> int:
     return max((int(_ID_RE.fullmatch(oid).group(3)) for kind, oid in values if kind in _ID_LETTER), default=0)
 
 
-def _local_fingerprint(cfg: dict) -> tuple[str | None, str | None]:
-    """本机训练段副本的指纹:(指纹, None),读不到时 (None, 原因)。副本目录取配置的 view_dataset_dir。"""
+def _local_fingerprint(cfg: dict) -> tuple[str | None, dict | None]:
+    """本机训练段副本的指纹:(指纹, None),读不到时 (None, 原因的两版 bi)。副本目录取配置的 view_dataset_dir。
+    原因的中文版即原来的原话(读结果的 local_error);异常的原文是数据,两版相同。"""
     if not cfg.get("view_dataset_dir"):
-        return None, "配置里没有 view_dataset_dir"
+        return None, bi("view_dataset_dir is not set in the config", "配置里没有 view_dataset_dir")
     try:
         return read_fingerprint(view_dataset_dir(cfg)), None
     except (OSError, ValueError) as e:      # 没有清单(ManifestMissing)、读不了、格式不对
-        return None, str(e)
+        return None, bi(str(e), str(e))
 
 
 # ---------------------------------------------------------------- 写
@@ -583,26 +587,30 @@ def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None) -> str:
     return name
 
 
-def _reason(code: str, message: str, **context) -> dict:
-    """一条拒绝原因:{code, message, 涉及的 op 序号或样本、框编号}。"""
-    return {"code": code, "message": message, **context}
+def _reason(code: str, en: str, zh: str, **context) -> dict:
+    """一条拒绝原因:{code, message, message_bi, 涉及的 op 序号或样本、框编号}。message 是中文版(即 zh),
+    message_bi 是悬停说明的两版(path2_web/tip_text.py)。"""
+    return {"code": code, "message": zh, "message_bi": bi(en, zh), **context}
 
 
 def _envelope_reasons(ops) -> list[dict]:
     """不看现有标注就能查的:每条操作与对象的形状、一批里有没有重复对象。"""
     if not isinstance(ops, list) or not ops:
-        return [_reason("bad_op", "ops 应为非空数组")]
+        return [_reason("bad_op", "ops should be a non-empty array", "ops 应为非空数组")]
     out, seen = [], set()
     for i, op in enumerate(ops):
         if not isinstance(op, dict) or set(op) != set(_OP_KEYS):
-            out.append(_reason("bad_op", f"第 {i} 条应为 {{kind, id, base, value}}", op=i))
+            out.append(_reason("bad_op", f"op {i} should be {{kind, id, base, value}}",
+                               f"第 {i} 条应为 {{kind, id, base, value}}", op=i))
             continue
         problems = _op_problems(op)
-        out += [_reason("bad_op", f"第 {i} 条: {p}", op=i) for p in problems]
+        # p 是逐字段的形状问题(_op_problems 写的中文原话),两版里都原样带着
+        out += [_reason("bad_op", f"op {i}: {p}", f"第 {i} 条：{p}", op=i) for p in problems]
         if not problems:
             key = (op["kind"], op["id"])
             if key in seen:
-                out.append(_reason("duplicate_op", f"第 {i} 条: {key[0]} {key[1]} 在这一批里出现了不止一次", op=i))
+                out.append(_reason("duplicate_op", f"op {i}: {key[0]} {key[1]} appears more than once in this batch",
+                                   f"第 {i} 条：{key[0]} {key[1]} 在这一批里出现了不止一次", op=i))
             seen.add(key)
     return out
 
@@ -614,11 +622,14 @@ def _batch_reasons(r: _Replay, ops: list[dict], machine: str) -> list[dict]:
         kind, oid = op["kind"], op["id"]
         if (kind, oid) in r.values:
             if op["base"] is None and kind in _ID_LETTER:
-                out.append(_reason("id_taken", f"第 {i} 条: 编号 {oid} 已经用过,新建对象请按 next_seq 取号", op=i))
+                out.append(_reason("id_taken", f"op {i}: id {oid} is already used; take ids for new objects from next_seq",
+                                   f"第 {i} 条：编号 {oid} 已经用过，新建对象请按 next_seq 取号", op=i))
         elif op["value"] is None or op["base"] is not None:
-            out.append(_reason("bad_op", f"第 {i} 条: {kind} {oid} 从没出现过,不能删除或基于它修改", op=i))
+            out.append(_reason("bad_op", f"op {i}: {kind} {oid} never existed, so it cannot be deleted or edited",
+                               f"第 {i} 条：{kind} {oid} 从没出现过，不能删除或基于它修改", op=i))
         elif kind in _ID_LETTER and _ID_RE.fullmatch(oid).group(2) != machine:
-            out.append(_reason("bad_new_id", f"第 {i} 条: 新建的 {oid} 不带本机机器名 {machine}", op=i))
+            out.append(_reason("bad_new_id", f"op {i}: the new {oid} does not carry this machine's name {machine}",
+                               f"第 {i} 条：新建的 {oid} 不带本机机器名 {machine}", op=i))
     after = {**r.values, **{(op["kind"], op["id"]): op["value"] for op in ops}}
     fb_touched = {op["id"] for op in ops if op["kind"] == "feedback"}
     cut_touched = {op["id"] for op in ops if op["kind"] == "annotated_cut"}
@@ -641,19 +652,27 @@ def _reference_save_rules(r: _Replay, ops: list[dict]) -> list[dict]:
         key = ("feedback", op["id"])
         if key not in r.values:
             if "reference" not in v:
-                out.append(_reason("bad_op", f"第 {i} 条: 新建的反馈 {op['id']} 必须带 reference(当天、这段日期或"
-                                             "这一族在买的 hit 的基准 event 起止)", op=i))
+                out.append(_reason("bad_op", f"op {i}: the new feedback {op['id']} must carry reference (the 基准 event 起止 "
+                                             "of the hits buying on that day, in that range or in that family)",
+                                   f"第 {i} 条：新建的 feedback {op['id']} 必须带 reference（当天、这段日期或"
+                                   "这一族在买的 hit 的基准 event 起止）", op=i))
             continue
         old = r.values[key]
         if not isinstance(old, dict):
             continue
         if any(v.get(k) != old.get(k) for k in _RANGE_KEYS):
             if "reference" not in v:
-                out.append(_reason("bad_op", f"第 {i} 条: 反馈 {op['id']} 改了起止,必须带按当前版重取的 reference"
-                                             "(新范围里在买的 hit 的基准 event 起止)", op=i))
+                out.append(_reason("bad_op", f"op {i}: feedback {op['id']} changed its start or end, so it must carry "
+                                             "reference re-taken under the current version (the 基准 event 起止 of the hits "
+                                             "buying in the new range)",
+                                   f"第 {i} 条：feedback {op['id']} 改了起止，必须带按当前版重取的 reference"
+                                   "（新范围里在买的 hit 的基准 event 起止）", op=i))
         elif "reference" in old and v.get("reference") != old["reference"]:
-            out.append(_reason("bad_op", f"第 {i} 条: 反馈 {op['id']} 的 reference 写下后不能改、不能去掉"
-                                         "(要换就拖竖带的边改起止,按当前版重取)", op=i))
+            out.append(_reason("bad_op", f"op {i}: the reference of feedback {op['id']} cannot be changed or removed once "
+                                         "written (to change it, drag an edge of the feedback's band to change its start "
+                                         "or end; it is re-taken under the current version)",
+                               f"第 {i} 条：feedback {op['id']} 的 reference 写下后不能改、不能去掉"
+                               "（要换就拖竖带的边改起止，按当前版重取）", op=i))
     return out
 
 
@@ -677,7 +696,9 @@ def _issue_diverged(values: dict, touched: set) -> list[dict]:
         differ = [oid for oid, v in members[1:] if _issue_content(v) != _issue_content(first)]
         if differ:
             out.append(_reason("issue_diverged",
-                               f"issue {issue} 的各处内容应相同(pattern、note、nodes):"
+                               f"every place of issue {issue} should have the same content (pattern, note, nodes): "
+                               f"{', '.join(differ)} differ from {first_id}",
+                               f"issue {issue} 的各处内容应相同（pattern、note、nodes）："
                                f"{', '.join(differ)} 与 {first_id} 不一样",
                                issue=issue))
     return out
@@ -697,11 +718,14 @@ def _line_issue_diverged(values: dict, touched: set) -> list[dict]:
                           for i, line in enumerate(v.get("lines", [])) if line.get("issue") == issue),
                          key=lambda m: (m[0], m[1]))
         first_id, first_i, first_body = members[0]
-        differ = [f"{oid} 第 {i + 1} 行" for oid, i, body in members[1:] if body != first_body]
+        differ = [(oid, i) for oid, i, body in members[1:] if body != first_body]
         if differ:
             out.append(_reason("issue_diverged",
-                               f"共享的一行 {issue} 各处原话(连同原子)应相同:"
-                               f"{', '.join(differ)} 与 {first_id} 第 {first_i + 1} 行不一样",
+                               f"the shared line {issue} should have the same words (原子 included) everywhere: "
+                               f"{', '.join(f'{oid} line {i + 1}' for oid, i in differ)} differ from "
+                               f"{first_id} line {first_i + 1}",
+                               f"共享的一行 {issue} 各处原话（连同原子）应相同："
+                               f"{', '.join(f'{oid} 第 {i + 1} 行' for oid, i in differ)} 与 {first_id} 第 {first_i + 1} 行不一样",
                                issue=issue))
     return out
 
@@ -733,8 +757,11 @@ def _cut_duplicates(values: dict, touched: set | None) -> list[dict]:
                     pair.reverse()
                 (cut, clo, chi), (other, olo, ohi) = pair
                 out.append(_reason("annotated_cut_duplicate",
-                                   f"切法记录 {cut} 与 {other} 在 {symbol} 同一个 app({app_id})、同一个 node({node})上,"
-                                   f"用户那段 {clo}～{chi} 与 {olo}～{ohi} 共用 K 线:同一次形状同一 node 只存一份,"
+                                   f"切法记录 {cut} and {other} are on the same app ({app_id}) and the same node ({node}) "
+                                   f"of {symbol}, and the user's spans {clo}～{chi} and {olo}～{ohi} share bars: one shape "
+                                   "keeps only one 切法记录 per node; edit the existing one instead",
+                                   f"切法记录 {cut} 与 {other} 在 {symbol} 同一个 app（{app_id}）、同一个 node（{node}）上，"
+                                   f"用户那段 {clo}～{chi} 与 {olo}～{ohi} 共用 K 线：同一次形状同一 node 只存一份，"
                                    "要改就改已有的那份", cut=cut, other=other))
     return out
 
@@ -751,13 +778,15 @@ def _blind_changes(first: dict, values: dict, touched: set | None) -> list[dict]
         if touched is not None and fid not in touched:
             continue
         now = values.get(("feedback", fid))
-        where = f"盲看标记 {fid}({was['symbol']} {was['start']})"
+        where = f"盲看标记 {fid}（{was['symbol']} {was['start']}）"
+        where_en = f"blind mark {fid} ({was['symbol']} {was['start']})"
         if now is None:
-            out.append(_reason("blind_immutable", f"{where}创建后不能删,这里被删了", feedback=fid))
+            out.append(_reason("blind_immutable", f"{where_en} cannot be deleted once created; it was deleted here",
+                               f"{where}创建后不能删，这里被删了", feedback=fid))
         elif now != was:
-            changed = sorted(k for k in set(was) | set(now) if k not in was or k not in now or was[k] != now[k])
-            out.append(_reason("blind_immutable", f"{where}创建后不能改,这里改了 {', '.join(changed)}",
-                               feedback=fid))
+            changed = ", ".join(sorted(k for k in set(was) | set(now) if k not in was or k not in now or was[k] != now[k]))
+            out.append(_reason("blind_immutable", f"{where_en} cannot be changed once created; changed here: {changed}",
+                               f"{where}创建后不能改，这里改了 {changed}", feedback=fid))
     return out
 
 
@@ -777,16 +806,22 @@ def _causality(values: dict, touched: set | None) -> list[dict]:
             box = values.get(("box", bid))
             if box is None or box["symbol"] != s["symbol"]:
                 out.append(_reason("member_missing",
-                                   f"样本 {sid}({s['symbol']} {s['date']})的成员框 {bid} 不在这只股票上(不存在或已删)",
+                                   f"member box {bid} of sample {sid} ({s['symbol']} {s['date']}) is not on this symbol "
+                                   "(missing or deleted)",
+                                   f"sample {sid}（{s['symbol']} {s['date']}）的 member box {bid} 不在这只股票上（不存在或已删）",
                                    sample=sid, box=bid))
             elif box["end"] > s["date"]:
                 if touched is not None and ("box", bid) in touched:
                     out.append(_reason("box_crosses_sample_date",
-                                       f"框 {bid} 改成 {box['start']}～{box['end']},越过了以它为成员的样本 {sid} "
-                                       f"的样本日 {s['date']}", sample=sid, box=bid))
+                                       f"box {bid} changed to {box['start']}～{box['end']} crosses the sample date "
+                                       f"{s['date']} of sample {sid}, which has it as a member box",
+                                       f"框 {bid} 改成 {box['start']}～{box['end']}，跨过了以它为 member box 的 "
+                                       f"sample {sid} 的 sample date {s['date']}", sample=sid, box=bid))
                 else:
                     out.append(_reason("member_crosses_sample_date",
-                                       f"样本 {sid} 的成员框 {bid} 终点 {box['end']} 晚于样本日 {s['date']}",
+                                       f"member box {bid} of sample {sid} ends on {box['end']}, after the sample date "
+                                       f"{s['date']}",
+                                       f"sample {sid} 的 member box {bid} 终点 {box['end']} 晚于 sample date {s['date']}",
                                        sample=sid, box=bid))
     return out
 

@@ -233,7 +233,7 @@ describe('FinderList · 按法', () => {
     const { view } = await mountFinder()
     view.openFromFinder('MSFT', { start: '2023-09-12', end: '2024-04-26' })
     const picker = keep(mount(PatternPicker, { attachTo: document.body,
-                                               props: { value: 'W底', tid: 'top-pattern', title: 'pattern' } }))
+                                               props: { value: 'W底', tid: 'top-pattern', tip: { en: 'pattern', zh: 'pattern' } } }))
     await picker.get('[data-testid="top-pattern-button"]').trigger('click')
     expect(picker.find('[data-testid="top-pattern-menu"]').exists()).toBe(true)
     expect(fireKey('PageDown').defaultPrevented).toBe(false)

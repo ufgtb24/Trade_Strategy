@@ -5,7 +5,8 @@
 // - 提示条 deleted … undo:删框、删样本、删反馈后出现,点 undo 放回并消失。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { flushPromises, mount } from '@vue/test-utils'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead } from '../src/annotate/model'
 
@@ -31,9 +32,12 @@ vi.mock('../src/api', async (orig) => {
 })
 
 import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import BoxPanel from '../src/components/BoxPanel.vue'
 import DefinitionField from '../src/components/DefinitionField.vue'
+import FeaturesPanel from '../src/components/FeaturesPanel.vue'
 import PatternPanel from '../src/components/PatternPanel.vue'
 import SamplePanel from '../src/components/SamplePanel.vue'
+import { tipLang } from '../src/i18n/tipText'
 import { useAnnotationStore } from '../src/stores/annotation'
 
 const TRIAGE = 'visible that day it should not buy → neg; not this pattern at all → move to unsorted or another pattern; '
@@ -87,12 +91,21 @@ describe('悬停与占位提示', () => {
     const w = mount(DefinitionField, { props: { feature: ann.state!.features[1] } })
     const area = w.get('[data-testid="definition-input"]')
     expect(area.attributes('placeholder')).toBe('gloss fixed · items add / delete · no reword')
-    const tip = 'what it is; shared across charts. First line is the gloss: keep its meaning, or start a new feature. '
+    const tip = 'what it is; shared across charts. First line is the gloss: keep its meaning, or start a new 特征. '
       + 'Items can be added or deleted; to reword one, delete it and add it with a new number. '
       + 'The session sees every change next round'
     expect(area.attributes('title')).toBe(tip)
     expect(w.get('.ann-k').attributes('title')).toBe(tip)
     expect(w.html()).not.toContain('fixed once written')
+    try {
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(area.attributes('title')).toBe('它是什么；各张图共用。第一行是释义：意思不改，要改就另起一个特征。'
+        + '条目可以加、可以删；要改某一条的字，就删掉它、用新编号再加一条。会话下一轮会看到每一处改动')
+      expect(area.attributes('placeholder')).toBe('gloss fixed · items add / delete · no reword')   // 占位提示不随之切换
+    } finally {
+      tipLang.value = 'en'
+    }
   })
 
   it('pattern 定义框:标签与框都悬停「定级照这句定」', async () => {
@@ -115,6 +128,41 @@ describe('悬停与占位提示', () => {
     expect(del).toBe(`delete this sample (asks first if some boxes serve only it); ${TRIAGE}`)
     for (const t of [judgment, del]) expect(t).toBe(t.toLowerCase())
   })
+})
+
+describe('标注面板的悬停两版:切到 zh 后各处 title 都换成中文那版,没有漏成 [object Object] / undefined', () => {
+  type Ann = ReturnType<typeof useAnnotationStore>
+  // LinesEditor 归别的组件,桩掉;s-pc-6 只有共用的 b3,b1、b2 落在 others 里
+  const SAMPLE_STUBS = { PatternPicker: true, SampleDiagnose: true, LinesEditor: true }
+  const CASES: Record<string, (ann: Ann) => VueWrapper> = {
+    sample: (ann) => { ann.selectSample('s-pc-5'); return mount(SamplePanel, { global: { stubs: SAMPLE_STUBS } }) },
+    sample_with_others: (ann) => { ann.selectSample('s-pc-6'); return mount(SamplePanel, { global: { stubs: SAMPLE_STUBS } }) },
+    box: (ann) => { ann.selectBox('b-pc-1'); return mount(BoxPanel) },
+    unnamed_box: (ann) => { ann.selectBox('b-pc-2'); return mount(BoxPanel) },
+    pattern: () => mount(PatternPanel, { global: { stubs: { PatternPicker: true } } }),
+    features: () => mount(FeaturesPanel),
+  }
+  const titles = (w: VueWrapper) => w.findAll('[title]').map(e => e.attributes('title')!)
+
+  for (const [name, mk] of Object.entries(CASES)) {
+    it(name, async () => {
+      const ann = await setup()
+      const w = mk(ann)
+      await flushPromises()
+      const en = titles(w)
+      try {
+        tipLang.value = 'zh'
+        await nextTick()
+        const zh = titles(w)
+        expect(zh).toHaveLength(en.length)
+        for (const t of [...en, ...zh]) expect(t).not.toMatch(/\[object Object\]|undefined/)
+        expect(zh.filter((t, i) => t !== en[i]).length).toBeGreaterThan(0)
+        expect(zh.some(t => /[，；：（）]/.test(t))).toBe(true)   // 中文版是全角标点的中文句子
+      } finally {
+        tipLang.value = 'en'
+      }
+    })
+  }
 })
 
 describe('删样本的提示一行', () => {

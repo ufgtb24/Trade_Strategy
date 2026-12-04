@@ -2,27 +2,27 @@
   <div v-if="sel" class="sample-panel" data-testid="sample-panel">
     <div class="ann-hdr">
       <span class="ann-sym" data-testid="sample-head"
-            :title="`sample date${letter ? '; letter = order among samples of the current pattern on this chart' : ''}`">{{ letter ? `${letter} · ` : '' }}{{ sel.sample.date }}</span>
-      <span class="ann-sym" :title="sel.sample.judgment">{{ triOf(sel.sample.judgment) }}</span>
+            :title="tipText(letter ? HEAD_LETTER_TIP : HEAD_TIP)">{{ letter ? `${letter} · ` : '' }}{{ sel.sample.date }}</span>
+      <span class="ann-sym" :title="rawTip(sel.sample.judgment)">{{ triOf(sel.sample.judgment) }}</span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="sample-delete" :title="DELETE_TIP" @click="onDelete">delete</button>
+      <button type="button" class="ann-btn" data-testid="sample-delete" :title="tipText(DELETE_TIP)" @click="onDelete">delete</button>
     </div>
     <div v-if="asking && onlyBoxes.length" class="ann-row ask" data-testid="sample-delete-ask" :data-count="onlyBoxes.length"
-         title="member boxes of this sample and of no other sample; kept, they show up as drawn-but-not-added slots on other samples">
+         :title="tipText(ASK_TIP)">
       <span class="ann-k">also delete {{ onlyBoxes.length }} {{ onlyBoxes.length === 1 ? 'box' : 'boxes' }} only it uses?</span>
-      <button type="button" class="ann-btn" data-testid="sample-delete-yes" title="delete the sample and these boxes"
+      <button type="button" class="ann-btn" data-testid="sample-delete-yes" :title="tipText(ASK_YES_TIP)"
               @click="confirmDelete(true)">yes</button>
-      <button type="button" class="ann-btn" data-testid="sample-delete-no" title="delete only the sample; the boxes stay on the chart"
+      <button type="button" class="ann-btn" data-testid="sample-delete-no" :title="tipText(ASK_NO_TIP)"
               @click="confirmDelete(false)">no</button>
-      <button type="button" class="ann-btn" data-testid="sample-delete-cancel" title="keep the sample"
+      <button type="button" class="ann-btn" data-testid="sample-delete-cancel" :title="tipText(ASK_CANCEL_TIP)"
               @click="asking = false">cancel</button>
     </div>
     <div class="ann-kv">
-      <span class="ann-k" :title="pending ? 'pick the pattern it looks like' : 'pattern this sample belongs to'">pattern</span>
+      <span class="ann-k" :title="tipText(pending ? PICK_PATTERN_TIP : SAMPLE_PATTERN_TIP)">pattern</span>
       <PatternPicker :value="sel.sample.pattern" :pending="pending" tid="sample-pattern"
-                     title="pattern this sample belongs to" @pick="ann.setSamplePattern(sel.sample.id, $event)" />
+                     :tip="SAMPLE_PATTERN_TIP" @pick="ann.setSamplePattern(sel.sample.id, $event)" />
 
-      <span class="ann-k" :title="JUDGMENT_TIP">judgment</span>
+      <span class="ann-k" :title="tipText(JUDGMENT_TIP)">judgment</span>
       <div class="ann-row">
         <button v-for="j in JUDGMENTS" :key="j" type="button" :class="['ann-btn', { on: sel.sample.judgment === j }]"
                 :data-testid="`sample-judgment-${j}`" @click="ann.setJudgment(sel.sample.id, j)">{{ j }}</button>
@@ -30,50 +30,50 @@
 
       <!-- note:行首 + 原话(同反馈面板的编辑器);按键只作用于这里,不往页面的全局快捷键传 -->
       <div v-if="sn.draft" ref="noteArea" class="sample-note" data-testid="sample-note-area" @keydown="onNoteKey">
-        <span class="ann-k" :title="NODES_TIP">nodes</span>
+        <span class="ann-k" :title="tipText(NODES_TIP)">nodes</span>
         <div class="ann-row" data-testid="sample-nodes">
           <button v-for="n in nodes" :key="n" type="button"
                   :class="['ann-btn', 'smp-node', { on: sn.curNodes.includes(n), gone: !known.has(n) }]"
-                  data-testid="sample-node" :data-node="n" :title="nodeTitle(n)"
+                  data-testid="sample-node" :data-node="n" :title="known.has(n) ? rawTip(nodeNote(n)) : tipText(nodeTip)"
                   :disabled="!sn.canAttach && !sn.curNodes.includes(n)"
                   @mousedown.prevent @click="toggleNode(n)">{{ n }}</button>
-          <span v-if="!nodes.length" class="ann-nil" data-testid="sample-nodes-none" :title="noNodesTip">none</span>
+          <span v-if="!nodes.length" class="ann-nil" data-testid="sample-nodes-none" :title="tipText(noNodesTip)">none</span>
         </div>
 
-        <span class="ann-k" :title="NOTE_TIP">note</span>
+        <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
         <LinesEditor ref="editor" :lines="sn.draft.lines" :cur="sn.draft.cur" :ops="sn.lineOps" tid="sample"
                      :heads="sn.heads" :head-ops="sn.headOps" :history-key="sn.opens" :hints="sn.hints"
                      :hold-esc="sn.holdEsc" :foreign="sn.foreign" />
 
         <div v-if="sn.dirty || shownProblems.length" class="ann-hdr smp-foot" data-testid="sample-note-foot">
           <template v-if="shownProblems.length">
-            <span class="ann-k" title="missing before it can be saved">need</span>
-            <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="problemTip(q)">{{ PROBLEM_TEXT[q] }}</span>
+            <span class="ann-k" :title="tipText(NEED_TIP)">need</span>
+            <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="tipText(problemTip(q))">{{ PROBLEM_TEXT[q] }}</span>
           </template>
-          <span v-else class="ann-sym" data-testid="sample-note-unsaved" :title="UNSAVED_TIP">unsaved</span>
+          <span v-else class="ann-sym" data-testid="sample-note-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
           <span class="ann-grow" />
-          <button type="button" class="ann-btn" data-testid="sample-note-save" :title="SAVE_TIP"
+          <button type="button" class="ann-btn" data-testid="sample-note-save" :title="tipText(SAVE_TIP)"
                   @mousedown.prevent @click="trySave">save</button>
         </div>
       </div>
     </div>
 
     <div class="ann-hdr sec">
-      <span class="ann-k" title="member boxes: the basis of this judgment; click a box to remove it, a dashed slot to add it">members</span>
+      <span class="ann-k" :title="tipText(MEMBERS_TIP)">members</span>
     </div>
     <MemberChain :sample="sel.sample" :chart="sel.chart" :editable="true" tid="sample-members" />
     <SampleDiagnose />
 
     <template v-if="others.length">
       <div class="ann-hdr sec">
-        <span class="ann-k" title="boxes starting on or before the sample date that are not member boxes; click to add">others</span>
+        <span class="ann-k" :title="tipText(OTHERS_TIP)">others</span>
       </div>
       <div class="ann-row" data-testid="sample-others">
         <template v-for="o in others" :key="o.box.id">
           <span v-if="o.crosses" class="ann-chip crosses" data-testid="other-chip" :data-box="o.box.id" data-cross="1"
-                :title="`${o.box.start} – ${o.box.end}\ncrosses sample date`"><BoxName :box="o.box" /></span>
+                :title="tipText(crossesTip(o.box))"><BoxName :box="o.box" /></span>
           <button v-else type="button" :class="['ann-chip', { unclaimed: o.unclaimed }]" data-testid="other-chip" :data-box="o.box.id"
-                  :title="`${o.box.start} – ${o.box.end}\n${o.unclaimed ? 'maybe drawn but not added; ' : ''}click to add`"
+                  :title="tipText(addTip(o.box, o.unclaimed))"
                   @click="ann.toggleMember(sel.sample.id, o.box.id)">
             <BoxName :box="o.box" /><span v-if="o.unclaimed" class="ann-take">◂</span>
           </button>
@@ -120,19 +120,49 @@ import { draftNodes } from '../annotate/draftLines'
 import { isDrag } from '../annotate/boxGeometry'
 import { keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
+import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
+/** pattern 那一格(PatternPicker)的悬停 */
+const SAMPLE_PATTERN_TIP = bi('pattern this sample belongs to', '这个 sample 归属的 pattern')
 import { emptySlots } from '../annotate/membership'
 import { boxesOnlyFor, othersOf, sampleLetters, triOf } from '../annotate/samples'
+import type { AnnBox } from '../annotate/model'
 import BoxName from './BoxName.vue'
 import MemberChain from './MemberChain.vue'
 import PatternPicker from './PatternPicker.vue'
 import SampleDiagnose from './SampleDiagnose.vue'
 
 const JUDGMENTS = ['pos', 'neg'] as const
-const TRIAGE = 'visible that day it should not buy → neg; not this pattern at all → move to unsorted or another pattern; '
-  + 'bad data → delete'
-const JUDGMENT_TIP = "pos: the pattern's app should buy on this date; neg: looks like the pattern but should not be bought; "
-  + `judge only by what is visible on or before the sample date; ${TRIAGE}`
-const DELETE_TIP = `delete this sample (asks first if some boxes serve only it); ${TRIAGE}`
+const TRIAGE = bi('visible that day it should not buy → neg; not this pattern at all → move to unsorted or another pattern; '
+  + 'bad data → delete',
+'当天就看得出不该买 → neg；根本不是这个 pattern → 挪到 unsorted 或别的 pattern；数据有错 → delete')
+const JUDGMENT_TIP = biJoin([bi("pos: the pattern's app should buy on this date; neg: looks like the pattern but should not be bought; "
+  + 'judge only by what is visible on or before the sample date; ',
+'pos：这个 pattern 的 app 应该在这天买；neg：看着像这个 pattern 但不该买；只按 sample date 当天及之前看得到的来判；'), TRIAGE])
+const DELETE_TIP = biJoin([bi('delete this sample (asks first if some boxes serve only it); ',
+                              '删掉这个 sample（有只服务它的框时先问）；'), TRIAGE])
+// 页头、删样本那一行、pattern 那一格、members / others 的悬停
+const HEAD_TIP = bi('sample date', 'sample date')
+const HEAD_LETTER_TIP = bi('sample date; letter = order among samples of the current pattern on this chart',
+                           'sample date；字母 = 这张图上当前 pattern 的 sample 里的先后')
+const ASK_TIP = bi('member boxes of this sample and of no other sample; kept, they show up as drawn-but-not-added slots on other samples',
+                   '只是这个 sample、不是别的 sample 的 member box；留着的话，它们在别的 sample 上显示成画了没加进来的空槽')
+const ASK_YES_TIP = bi('delete the sample and these boxes', '把 sample 和这些框一起删掉')
+const ASK_NO_TIP = bi('delete only the sample; the boxes stay on the chart', '只删 sample；框留在图上')
+const ASK_CANCEL_TIP = bi('keep the sample', '留着这个 sample')
+const PICK_PATTERN_TIP = bi('pick the pattern it looks like', '选它像的那个 pattern')
+const MEMBERS_TIP = bi('member boxes: the basis of this judgment; click a box to remove it, a dashed slot to add it',
+                       'member box：这次判断的依据；点框把它移出，点虚线空槽把它加进来')
+const OTHERS_TIP = bi('boxes starting on or before the sample date that are not member boxes; click to add',
+                      '起点不晚于 sample date、又不是 member box 的框；点一下加进来')
+/** others 里一个框的悬停:起止(数据)+ 一句 */
+function crossesTip(b: AnnBox): Bi {
+  return biJoin([`${b.start} – ${b.end}\n`, bi('crosses sample date', '跨过 sample date')])
+}
+function addTip(b: AnnBox, unclaimed: boolean): Bi {
+  return biJoin([`${b.start} – ${b.end}\n`,
+                 unclaimed ? bi('maybe drawn but not added; ', '可能画了但没加进来；') : null,
+                 bi('click to add', '点一下加进来')])
+}
 
 const ann = useAnnotationStore()
 const sel = computed(() => ann.selectedSample)
@@ -172,21 +202,29 @@ const view = useViewStore()
 const appLink = useAppLinkStore()
 const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 
-const NODES_TIP = "every node of the app, in band order: click one to put it on the current line's head "
+const NODES_TIP = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
   + '(on a new line below if the current one already has text), click again to take it off. '
-  + 'Nodes can be put on in compare, on a sample of the current pattern, once the app has run on this symbol'
-const NOTE_TIP = 'note on this sample, in your own words, one line per point; may stay empty. '
-  + 'Enter saves; Shift+Enter starts a new line; Esc drops the changes not saved'
-const SAVE_TIP = 'save (Enter); Shift+Enter starts a new line; Esc drops the changes not saved'
-const UNSAVED_TIP = 'the note or the line heads here differ from what is saved'
+  + 'Nodes can be put on in compare, on a sample of the current pattern, once the app has run on this symbol',
+'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（当前行已经写了字就在下面另起一行），再点一次拿掉。'
+  + '只有在 compare 下、当前 pattern 的 sample 上、app 在这只股票上跑完之后才挂得上')
+const NOTE_TIP = bi('note on this sample, in your own words, one line per point; may stay empty. '
+  + 'Enter saves; Shift+Enter starts a new line; Esc drops the changes not saved',
+'这个 sample 的 note，用你自己的话写，一点一行；可以空着。Enter 保存；Shift+Enter 另起一行；Esc 丢掉没存的改动')
+const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc drops the changes not saved',
+                    '保存（Enter）；Shift+Enter 另起一行；Esc 丢掉没存的改动')
+const UNSAVED_TIP = bi('the note or the 行首 here differ from what is saved', '这里的 note 或行首和存下的不一样')
+const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const PROBLEM_TEXT: Record<SampleNoteProblem, string> = { note: 'text', cut: 'cut' }
-const PROBLEM_TIP: Record<SampleNoteProblem, string> = {
-  note: 'a line has a head or an atom: write something on at least one line, or clear the note',
-  cut: 'a cut on a line head now overlaps another annotated cut of the same node on this symbol; '
-    + 'only one may cover a stretch: move it back, or press Backspace on its dates',
+const PROBLEM_TIP: Record<SampleNoteProblem, Bi> = {
+  note: bi('a line has a 行首 or a 原子: write something on at least one line, or clear the note',
+           '有一行挂了行首或标了原子：至少在一行里写点字，或者清空 note'),
+  cut: bi('a 切法 on a 行首 now overlaps another 切法记录 of the same node on this symbol; '
+    + 'only one may cover a span of days: move it back, or press Backspace on its dates',
+  '行首上的一个切法现在和这只股票上同一 node 的另一份切法记录重叠；同一段日子只能有一份：拨回去，或在它的日期上按 Backspace'),
 }
-function problemTip(q: SampleNoteProblem): string {
-  return q === 'cut' ? `${sn.clash.join(', ')}: ${PROBLEM_TIP.cut}` : PROBLEM_TIP[q]
+function problemTip(q: SampleNoteProblem): Bi {
+  // 相交的 node 名是数据,两版原样
+  return q === 'cut' ? biJoin([sn.clash.join(', '), bi(': ', '：'), PROBLEM_TIP.cut]) : PROBLEM_TIP[q]
 }
 
 /** 当前拓扑里有的 node(挂得上时才用当前拓扑:它是当前 pattern 的 app 的) */
@@ -194,18 +232,22 @@ const known = computed(() => new Set(sn.canAttach ? (view.effectivePattern?.topo
 /** node 按钮:挂得上时是拓扑里的全部 node(按拓扑顺序,行首挂着的、拓扑里已没有的排最后);挂不上时只有行首挂着的 */
 const nodes = computed(() => nodeChoices(sn.canAttach ? view.effectivePattern?.topology : null,
                                          draftNodes(sn.draft?.lines ?? [])))
-function nodeTitle(n: string): string {
-  if (!known.value.has(n)) return sn.canAttach ? 'not in the current app' : 'on a line head here; click to take it off'
+/** 拓扑里有的 node:悬停是 mapping notes 里它的用户原话(数据) */
+function nodeNote(n: string): string {
   return appLink.mapping?.notes?.[n] ?? ''
 }
+/** 拓扑里没有的 node(行首上挂着的)的悬停 */
+const nodeTip = computed<Bi>(() => (sn.canAttach ? bi('not in the current app', '当前 app 里没有')
+  : bi('on a 行首 here; click to take it off', '挂在这里的一个行首上；点一下拿掉')))
 /** 一个 node 按钮都没有时 none 的悬停:为什么挂不上 */
-const noNodesTip = computed(() => {
+const noNodesTip = computed<Bi>(() => {
   const smp = sel.value?.sample
-  if (!view.comparing) return 'nodes can be put on line heads in compare'
+  if (!view.comparing) return bi('nodes can be put on 行首 in compare', '在 compare 下才能把 node 挂到行首上')
   if (!smp || smp.pattern === null || smp.pattern !== ann.currentPattern) {
-    return 'this sample is not under the current pattern, so its app is not the one shown'
+    return bi('this sample is not under the current pattern, so its app is not the one shown',
+              '这个 sample 不在当前 pattern 下，它的 app 不是现在显示的这个')
   }
-  return 'the app is still running on this symbol, or could not run'
+  return bi('the app is still running on this symbol, or could not run', 'app 还在这只股票上跑，或者跑不起来')
 })
 
 /** 点一个 node 按钮(挂到行首或拿掉),随后把光标放进那一行的原话里(按钮按下不夺焦点) */

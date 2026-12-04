@@ -21,7 +21,8 @@ const SPEC = { pattern_id: 'bo_only', topology: { nodes: [{ node_id: 'bo', where
 vi.mock('../src/api', () => ({
   getMappings: vi.fn(() => Promise.resolve([
     { app: 'bo_only', pattern: 'P', features: { 'w-pc-1': 'bo' }, problem: null },
-    { app: 'bad_app', pattern: 'BAD', features: {}, problem: 'node not in app bad_app: x' },
+    { app: 'bad_app', pattern: 'BAD', features: {}, problem: 'node not in app bad_app: x',
+      problem_bi: { en: 'node not in app bad_app: x', zh: 'app bad_app 里没有这个 node：x' } },
     { app: 'a1', pattern: 'DUP', features: {}, problem: 'pattern also mapped by app a2' },
     { app: 'a2', pattern: 'DUP', features: {}, problem: 'pattern also mapped by app a1' },
   ])),
@@ -54,10 +55,10 @@ describe('当前 pattern 的 app', () => {
     expect(links.available).toBe(true)
     ann.setCurrentPattern('BAD')
     expect([links.mapping, links.available]).toEqual([null, false])
-    expect(links.problem).toBe('bad_app: node not in app bad_app: x')
+    expect(links.problem).toEqual({ en: 'bad_app: node not in app bad_app: x', zh: 'bad_app：app bad_app 里没有这个 node：x' })
     ann.setCurrentPattern('DUP')
     expect(links.mapping).toBeNull()
-    expect(links.problem).toContain('a1: pattern also mapped by app a2')
+    expect(links.problem?.en).toContain('a1: pattern also mapped by app a2')   // 老接口没有 problem_bi:按原话
     ann.setCurrentPattern('NONE')
     expect([links.mapping, links.problem]).toEqual([null, null])
   })

@@ -1,45 +1,45 @@
 <template>
   <div v-if="p" ref="root" class="fb-panel" data-testid="feedback-panel" :data-target="p.target"
        :data-editing="p.editingId ?? ''" :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @keydown="onInsideKey">
-    <div class="ann-hdr fb-drag" data-testid="feedback-drag" title="drag to move the panel" @mousedown="onHdrDown">
-      <span class="ann-biz" data-testid="feedback-symbol" title="symbol">{{ p.symbol }}</span>
-      <span class="ann-sym" data-testid="feedback-span" :title="SPAN_HINT">{{ spanText }}</span>
-      <span class="ann-sym" data-testid="feedback-target" :title="TARGET_HINT[p.target]">{{ p.target }}</span>
+    <div class="ann-hdr fb-drag" data-testid="feedback-drag" :title="tipText(DRAG_TIP)" @mousedown="onHdrDown">
+      <span class="ann-biz" data-testid="feedback-symbol" :title="tipText(SYMBOL_TIP)">{{ p.symbol }}</span>
+      <span class="ann-sym" data-testid="feedback-span" :title="tipText(SPAN_HINT)">{{ spanText }}</span>
+      <span class="ann-sym" data-testid="feedback-target" :title="tipText(TARGET_HINT[p.target])">{{ p.target }}</span>
       <span class="ann-grow" />
-      <button v-if="p.editingId" type="button" class="ann-btn" data-testid="feedback-delete" title="delete this feedback now (key: Delete)"
+      <button v-if="p.editingId" type="button" class="ann-btn" data-testid="feedback-delete" :title="tipText(DELETE_TIP)"
               @mousedown.prevent @click="fb.remove(p.editingId!)">delete</button>
     </div>
     <div v-if="p.editingId" class="fb-line" data-testid="feedback-status-line">
-      <span class="ann-k" title="does the current app still buy in this range">status</span>
+      <span class="ann-k" :title="tipText(STATUS_KEY_TIP)">status</span>
       <span :class="status ? 'ann-sym' : 'ann-nil'" data-testid="feedback-status"
-            :title="statusTip">{{ status?.status ?? 'null' }}</span>
-      <span v-if="tag" class="ann-k fb-tag" data-testid="feedback-tag" :title="tagHint(tag)">{{ tag }}</span>
+            :title="tipText(statusTip)">{{ status?.status ?? 'null' }}</span>
+      <span v-if="tag" class="ann-k fb-tag" data-testid="feedback-tag" :title="tipText(tagHint(tag))">{{ tag }}</span>
     </div>
     <div v-if="fb.panelPosInside" class="fb-line">
       <span class="ann-sym" data-testid="feedback-pos-inside"
-            title="a pos sample of the current pattern on this symbol falls in this range; saving is still allowed">pos sample inside</span>
+            :title="tipText(POS_INSIDE_TIP)">pos sample inside</span>
     </div>
     <div class="ann-kv fb-kv">
       <template v-if="fb.panelIssues.length">
-        <span class="ann-k" :title="ISSUES_TITLE">issues</span>
+        <span class="ann-k" :title="tipText(ISSUES_TITLE)">issues</span>
         <div class="fb-issues" data-testid="feedback-issues">
           <button v-for="g in fb.panelIssues" :key="g.key" type="button"
                   :class="['fb-issue', { on: fb.panelIssue?.key === g.key }]"
-                  data-testid="feedback-issue" :data-key="g.key" :data-places="g.rows.length" :title="ISSUE_HINT"
+                  data-testid="feedback-issue" :data-key="g.key" :data-places="g.rows.length" :title="tipText(ISSUE_HINT)"
                   @mousedown.prevent @click="fb.pickIssue(g.key)">
             <span v-for="n in g.nodes" :key="n" class="ann-sym fb-chip">{{ n }}</span>
-            <span v-if="g.note" class="ann-biz fb-issue-note" :title="g.note">{{ g.note }}</span>
+            <span v-if="g.note" class="ann-biz fb-issue-note" :title="rawTip(g.note)">{{ g.note }}</span>
             <span class="ann-grow" />
-            <span class="ann-sym fb-places" title="places sharing this issue">places {{ g.rows.length }}</span>
+            <span class="ann-sym fb-places" :title="tipText(PLACES_TIP)">places {{ g.rows.length }}</span>
           </button>
         </div>
       </template>
 
-      <span class="ann-k" :title="NODES_TITLE">nodes</span>
+      <span class="ann-k" :title="tipText(NODES_TITLE)">nodes</span>
       <div class="ann-row" data-testid="feedback-nodes">
         <button v-for="n in fb.panelNodes" :key="n" type="button"
                 :class="['ann-btn', 'fb-node', { on: fb.panelCurNodes.includes(n), gone: !known.has(n) }]"
-                data-testid="feedback-node" :data-node="n" :title="nodeTitle(n)"
+                data-testid="feedback-node" :data-node="n" :title="tipText(nodeTitle(n))"
                 :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
                 @mousedown.prevent @click="toggleNode(n)"
                 @mouseenter="emit('hover-node', n)" @mouseleave="emit('hover-node', null)">
@@ -48,58 +48,57 @@
         <span v-if="!fb.panelNodes.length" class="ann-nil">none</span>
         <button type="button" :class="['ann-btn', { on: fb.panelCurStretch, waiting: fb.stretchWaiting }]"
                 data-testid="feedback-stretch" :data-on="String(fb.panelCurStretch)" :data-waiting="String(fb.stretchWaiting)"
-                :title="plusStretchTitle" @mousedown.prevent @click="toggleStretch">+stretch</button>
+                :title="tipText(plusStretchTitle)" @mousedown.prevent @click="toggleStretch">+stretch</button>
       </div>
 
       <template v-if="p.legacy.length">
-        <span class="ann-k" :title="LEGACY_TITLE">old nodes</span>
+        <span class="ann-k" :title="tipText(LEGACY_TITLE)">old nodes</span>
         <div class="ann-row" data-testid="feedback-legacy">
           <button v-for="n in p.legacy" :key="n" type="button"
                   :class="['ann-btn', { on: fb.panelCurNodes.includes(n) }]" data-testid="feedback-legacy-node" :data-node="n"
-                  :title="LEGACY_HINT" :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
+                  :title="tipText(LEGACY_HINT)" :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
                   @mousedown.prevent @click="toggleNode(n, true)">{{ n }}</button>
         </div>
       </template>
 
-      <span class="ann-k" :title="LINES_TITLE">lines</span>
+      <span class="ann-k" :title="tipText(LINES_TITLE)">lines</span>
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="fb.lineOps" tid="feedback" placeholder="required"
                    :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="fb.headOps" :history-key="fb.opens"
                    :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign"
                    :stretch-redrag="fb.stretchRedrag" />
     </div>
-    <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="UNPLACED_HINT">
+    <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="tipText(UNPLACED_HINT)">
       <span class="ann-k">dropped</span>
       <span v-for="n in fb.panelUnplaced" :key="n" class="ann-sym fb-chip" :data-node="n">{{ n }}</span>
     </div>
-    <div v-if="fb.panelLeaves" class="fb-line" data-testid="feedback-leaves" :title="LEAVES_HINT">
+    <div v-if="fb.panelLeaves" class="fb-line" data-testid="feedback-leaves" :title="tipText(LEAVES_HINT)">
       <span class="ann-sym">issue</span>
       <span class="ann-sym">leaving</span>
       <span class="ann-sym" data-testid="feedback-leaves-count">others {{ fb.panelLeaves }}</span>
     </div>
     <div v-if="shownProblems.length || shownChoice" class="fb-line" data-testid="feedback-problems">
-      <span class="ann-k" title="missing before it can be saved">need</span>
-      <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="problemHint(q)">{{ PROBLEM_TEXT[q] }}</span>
+      <span class="ann-k" :title="tipText(NEED_TIP)">need</span>
+      <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="tipText(problemHint(q))">{{ PROBLEM_TEXT[q] }}</span>
       <span v-if="shownChoice" class="ann-sym" data-problem="choice"
-            title="this issue is shared and you changed it: pick all or only this">all | only this</span>
+            :title="tipText(CHOICE_TIP)">all | only this</span>
     </div>
     <div v-if="reason" class="fb-line">
-      <span class="ann-sym" data-testid="feedback-blocked" :title="REASON_HINT[reason]">{{ reason }}</span>
+      <span class="ann-sym" data-testid="feedback-blocked" :title="tipText(REASON_HINT[reason])">{{ reason }}</span>
     </div>
     <!-- 连着的 issue 还有别的处、内容又改了:save 换成二选一,点哪个就按哪个存 -->
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
-      <span class="ann-sym" data-testid="feedback-share-count" :title="shareTitle">shared by {{ fb.panelPlaces }} places</span>
+      <span class="ann-sym" data-testid="feedback-share-count" :title="tipText(shareTitle)">shared by {{ fb.panelPlaces }} places</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="feedback-share-all"
-              :title="fb.panelNew ? SHARE_ALL_LINES : 'change every place of this issue to the note and nodes written here'"
+              :title="tipText(fb.panelNew ? SHARE_ALL_LINES : SHARE_ALL_ISSUE)"
               @mousedown.prevent @click="trySave('all')">all</button>
       <button type="button" class="ann-btn" data-testid="feedback-share-only"
-              :title="fb.panelNew ? SHARE_ONLY_LINES
-                : 'save only this place, as a new issue of its own; the other places keep what they have'"
+              :title="tipText(fb.panelNew ? SHARE_ONLY_LINES : SHARE_ONLY_ISSUE)"
               @mousedown.prevent @click="trySave('only_this')">only this</button>
     </div>
     <div v-else class="ann-hdr fb-foot">
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="feedback-save" title="save (Enter); Shift+Enter starts a new line; Esc closes without saving"
+      <button type="button" class="ann-btn" data-testid="feedback-save" :title="tipText(SAVE_TIP)"
               @mousedown.prevent @click="trySave(null)">save</button>
     </div>
   </div>
@@ -188,6 +187,7 @@ import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
 import type { FeedbackTarget } from '../annotate/model'
 import { feedbackStatusTip, tagHint, type IssueChoice } from '../annotate/feedback'
+import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { isDrag } from '../annotate/boxGeometry'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
@@ -213,64 +213,99 @@ const ann = useAnnotationStore()
 const view = useViewStore()
 const appLink = useAppLinkStore()
 
-const NODES_TITLE = "every node of the app, in band order: click one to put it on the current line's head "
+const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
+const SYMBOL_TIP = bi('symbol', '股票代码')
+const DELETE_TIP = bi('delete this feedback now (key: Delete)', '立刻删掉这条 feedback（按键：Delete）')
+const STATUS_KEY_TIP = bi('does the current app still buy in this range', '当前 app 在这段里还买不买')
+const POS_INSIDE_TIP = bi('a positive sample of the current pattern on this symbol falls in this range; saving is still allowed',
+  '这只股票上当前 pattern 的一个 positive sample 落在这段里；照样可以存')
+const PLACES_TIP = bi('places sharing this issue', '共享这条 issue 的处数')
+const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
+const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only this',
+  '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
+const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
+  '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
+const NODES_TITLE = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
   + '(on a new line below if the current one already has text), click again to take it off; '
-  + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell'
-const LINES_TITLE = 'what is wrong with buying here, in your own words, one line per point; at least one line needs text. '
-  + 'Enter saves; Shift+Enter starts a new line'
-const LEGACY_TITLE = 'nodes this feedback pointed at before it had lines; they are not put on any line for you'
-const LEGACY_HINT = 'put this node on the head of the line the cursor is in (even if the line has text); click again to take it off'
-const UNPLACED_HINT = 'these old nodes are on no line; saving with line heads or atoms drops them. Put them on a line to keep them'
-const LEAVES_HINT = 'this place shares an issue with other places; saved with line heads or atoms it leaves that issue '
-  + '(like only this): the other places keep theirs'
-const ISSUES_TITLE = 'issues already written under this pattern, across symbols, latest first; '
-  + 'pick one to share it here: its nodes and note fill in'
-const ISSUE_HINT = 'share this issue here; click again to stop sharing'
-const SHARE_HINT = 'places using this issue, this one included; the note or nodes here differ from the other places'
-const SHARE_ALL_LINES = 'change the shared line at every place using it to the words written here; '
-  + 'each place keeps its own line head'
-const SHARE_ONLY_LINES = 'save the changed line only here, as a line of its own; the other places keep theirs'
+  + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell',
+  'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（当前行已经写了字就在下面另起一行），再点一次拿掉；'
+  + '一行可以挂几个 node，也可以一个不挂（这一行不是说哪个 node，或者说不清）')
+const LINES_TITLE = bi('what is wrong with buying here, in your own words, one line per point; at least one line needs text. '
+  + 'Enter saves; Shift+Enter starts a new line',
+  '这里买有什么不对，用你自己的话写，一点一行；至少一行要有字。Enter 保存；Shift+Enter 另起一行')
+const LEGACY_TITLE = bi('nodes this feedback pointed at before it had lines; they are not put on any line for you',
+  '这条 feedback 还没分行时点出的 node；不会替你挂到任何一行上')
+const LEGACY_HINT = bi('put this node on the 行首 of the line the cursor is in (even if the line has text); '
+  + 'click again to take it off',
+  '把这个 node 挂到光标所在那一行的行首上（这一行写了字也挂）；再点一次拿掉')
+const UNPLACED_HINT = bi('these old nodes are on no line; saving with 行首 or 原子 drops them. Put them on a line to keep them',
+  '这些旧 node 不在任何一行上；带着行首或原子存，就会丢掉它们。要留着就把它们挂到某一行上')
+const LEAVES_HINT = bi('this place shares an issue with other places; saved with 行首 or 原子 it leaves that issue '
+  + '(like only this): the other places keep theirs',
+  '这一处和别的几处共享一条 issue；带着行首或原子存，它就离开那条 issue（同 only this）：别的几处保留各自的')
+const ISSUES_TITLE = bi('issues already written under this pattern, across symbols, latest first; '
+  + 'pick one to share it here: its nodes and note fill in',
+  '这个 pattern 下已经写过的 issue，跨股票，最近的在前；挑一条在这里共享它：它的 node 和 note 会填进来')
+const ISSUE_HINT = bi('share this issue here; click again to stop sharing', '在这里共享这条 issue；再点一次不再共享')
+const SHARE_HINT = bi('places using this issue, this one included; the note or nodes here differ from the other places',
+  '用着这条 issue 的处数，含这一处；这里的 note 或 node 和别的几处不同')
+const SHARE_ALL_LINES = bi('change the shared line at every place using it to the words written here; '
+  + 'each place keeps its own 行首',
+  '把用着这一行的每一处的那一行都改成这里写的字；行首各处各管各的')
+const SHARE_ONLY_LINES = bi('save the changed line only here, as a line of its own; the other places keep theirs',
+  '改了的这一行只存到这一处，另立成单独的一行；别的几处保留各自的')
+const SHARE_ALL_ISSUE = bi('change every place of this issue to the note and nodes written here',
+  '把这条 issue 的每一处都改成这里写的 note 和 node')
+const SHARE_ONLY_ISSUE = bi('save only this place, as a new issue of its own; the other places keep what they have',
+  '只存这一处，另立成一条新的 issue；别的几处保留原样')
 /** shared by n places 的悬停:旧形状是连着的 issue;共享的一行写是第几行、各有几处 */
-const shareTitle = computed(() => (fb.panelNew
-  ? `${fb.panelShareLines.map(c => `line ${c.line + 1}: ${c.places} places`).join('; ')}, this one included; `
-    + 'you changed the words of a line other places share'
+const shareTitle = computed<Bi>(() => (fb.panelNew
+  ? bi(`${fb.panelShareLines.map(c => `line ${c.line + 1}: ${c.places} places`).join('; ')}, this one included; `
+       + 'you changed the words of a line other places share',
+       `${fb.panelShareLines.map(c => `第 ${c.line + 1} 行：${c.places} 处`).join('；')}，含这一处；`
+       + '你改了别处也共享的一行的字')
   : SHARE_HINT))
-const TARGET_HINT: Record<FeedbackTarget, string> = {
-  point: 'one buy day',
-  family: 'one family of hits: from its first to its last buy day',
-  range: 'a range dragged on the chart',
+const TARGET_HINT: Record<FeedbackTarget, Bi> = {
+  point: bi('one buy point', '一个 buy point'),
+  family: bi('one family of hits: from its first to its last buy point', '一族 hit：从它的第一个 buy point 到最后一个'),
+  range: bi('a range dragged on the chart', '在图上拖出的一段日期'),
 }
 const PROBLEM_TEXT: Record<PanelProblem, string> = {
   note: 'text', nodes: 'nodes',
   range: 'range', after_train_end: 'range', point: 'range', family_start: 'family_start', reference: 'reference',
   cut: 'cut',
 }
-const PROBLEM_HINT: Record<PanelProblem, string> = {
-  note: 'write something on at least one line first',
-  nodes: 'nodes must be distinct',
-  range: 'start must not be after end',
-  after_train_end: 'end must not be after the end of the training range',
-  point: 'a point is a single day',
-  family_start: 'a family needs its start date',
-  reference: "needs the spans of the reference node's events in the hits buying here; none found",
-  cut: 'a cut on a line head now overlaps another annotated cut of the same node on this symbol; '
-    + 'only one may cover a stretch: move it back, or press Backspace on its dates',
+const PROBLEM_HINT: Record<PanelProblem, Bi> = {
+  note: bi('write something on at least one line first', '先在至少一行里写点字'),
+  nodes: bi('nodes must be distinct', 'node 不能重复'),
+  range: bi('start must not be after end', '起点不能晚于终点'),
+  after_train_end: bi('end must not be after the end of the 训练段', '终点不能晚于训练段的末尾'),
+  point: bi('a point is a single day', 'point 只能是一天'),
+  family_start: bi('a family needs its start date', 'family 要有起始日期'),
+  reference: bi('needs the 基准 event 起止 of the hits buying here; none found',
+    '要用这里在买的 hit 的基准 event 起止；一个都没找到'),
+  cut: bi('a 切法 on a 行首 now overlaps another 切法记录 of the same node on this symbol; '
+    + 'only one may cover a span of days: move it back, or press Backspace on its dates',
+    '行首上的一个切法现在和这只股票上同一 node 的另一份切法记录重叠；同一段日子只能有一份：拨回去，或在它的日期上按 Backspace'),
 }
 type Reason = 'app running' | 'app failed' | 'no app_ver' | 'no pattern' | 'not saved'
-const REASON_HINT: Record<Reason, string> = {
-  'app running': 'the app is still running on this symbol; save after it finishes',
-  'app failed': 'could not run the app on this symbol, so this feedback cannot be saved',
-  'no app_ver': 'the app run did not report its version, so this feedback cannot be saved',
-  'no pattern': 'pick a current pattern first',
-  'not saved': 'not saved; reload the page and try again',
+const REASON_HINT: Record<Reason, Bi> = {
+  'app running': bi('the app is still running on this symbol; save after it finishes', 'app 还在这只股票上跑；跑完再存'),
+  'app failed': bi('could not run the app on this symbol, so this feedback cannot be saved',
+    '没能在这只股票上跑 app，所以这条 feedback 存不了'),
+  'no app_ver': bi('the app run did not report its version, so this feedback cannot be saved',
+    '这次跑 app 没报出它的版本，所以这条 feedback 存不了'),
+  'no pattern': bi('pick a current pattern first', '先选一个当前 pattern'),
+  'not saved': bi('not saved; reload the page and try again', '没存上；刷新页面再试'),
 }
 
 const p = computed(() => fb.panel)
 /** 日期范围的悬停:范围管什么、改起止怎么改(改已有的那条时才有后半句) */
-const SPAN_HINT_BASE = "start – end: the app's buys in this range are what this feedback is about"
-const SPAN_HINT = computed(() => (p.value?.editingId
-  ? `${SPAN_HINT_BASE}. To change it: turn on feedback (Shift+F), then drag the left or right edge of this feedback's band`
-  : SPAN_HINT_BASE))
+const SPAN_HINT_BASE = bi("start – end: the app's buy points in this range are what this feedback is about",
+  '起 – 止：这条 feedback 说的是 app 在这段日子里的 buy point')
+const SPAN_HINT_EDIT = bi(". To change it: turn on feedback (Shift+F), then drag the left or right edge of this feedback's band",
+  '。要改它：点亮 feedback（Shift+F），再拖这条 feedback 的竖带的左边或右边')
+const SPAN_HINT = computed<Bi>(() => (p.value?.editingId ? biJoin([SPAN_HINT_BASE, SPAN_HINT_EDIT]) : SPAN_HINT_BASE))
 /** 正在改的这条反馈在当前 app 下的状态(新拖的还没存,没有) */
 const status = computed(() => (p.value?.editingId ? fb.statusById[p.value.editingId] ?? null : null))
 const statusTip = computed(() => feedbackStatusTip(status.value))
@@ -280,9 +315,12 @@ const spanText = computed(() => (p.value ? (p.value.start === p.value.end ? p.va
                                                                           : `${p.value.start} – ${p.value.end}`) : ''))
 /** 当前拓扑里有的 node(记录里留着、当前 app 已没有的 node 按钮另标) */
 const known = computed(() => new Set((view.effectivePattern?.topology.nodes ?? []).map(n => n.node_id)))
-function nodeTitle(n: string): string {
-  if (!known.value.has(n)) return 'not in the current app'
-  return appLink.mapping?.notes?.[n] ?? ''
+const NOT_IN_APP_TIP = bi('not in the current app', '当前 app 里没有')
+/** node 按钮的悬停:当前 app 已没有的写明;否则是 mapping 里这个 node 的原话(数据,两版相同),没有为 null */
+function nodeTitle(n: string): Bi | null {
+  if (!known.value.has(n)) return NOT_IN_APP_TIP
+  const note = appLink.mapping?.notes?.[n]
+  return note ? biJoin([note]) : null
 }
 
 // 试过保存之后才标缺什么;每打开一次清掉
@@ -290,8 +328,8 @@ const tried = ref(false)
 const failed = ref(false)
 const shownProblems = computed<PanelProblem[]>(() => (tried.value ? fb.problems : []))
 /** need 一行里各项的悬停:cut 另写出是哪几个 node */
-function problemHint(q: PanelProblem): string {
-  return q === 'cut' ? `${fb.panelClash.join(', ')}: ${PROBLEM_HINT.cut}` : PROBLEM_HINT[q]
+function problemHint(q: PanelProblem): Bi {
+  return q === 'cut' ? biJoin([fb.panelClash.join(', '), bi(': ', '：'), PROBLEM_HINT.cut]) : PROBLEM_HINT[q]
 }
 /** 试过保存、别的都不缺、只差在 all / only this 里选一个 */
 const shownChoice = computed(() => tried.value && !fb.problems.length && fb.panelNeedsChoice)
@@ -307,13 +345,18 @@ const reason = computed<Reason | null>(() => {
 })
 
 /** `+stretch` 的悬停:等着拖时写等什么;当前行挂着时写再点拿掉;否则写它是什么、怎么挂 */
-const plusStretchTitle = computed(() => (fb.stretchWaiting
-  ? 'waiting for a drag on the main chart (a click is one day) for a stretch on the current line; '
-    + 'Esc or a click here stops waiting'
-  : fb.panelCurStretch ? "+stretch: the current line has a stretch; click to take it off"
-    : '+stretch: say on which days the thing this line describes happened, without saying how any node is cut: '
-      + 'click, then drag a span on the main chart (a click is one day); it goes on the current line '
-      + '(on a new line below if the current one already has text)'))
+const STRETCH_WAIT_TIP = bi('waiting for a drag on the 主图 (a click is one day) for a 现象时段 on the current line; '
+    + 'Esc or a click here stops waiting',
+  '正等你在主图上拖一段（点一下算一天），给当前这一行挂现象时段；按 Esc 或再点这里就停止等待')
+const STRETCH_ON_TIP = bi('+stretch: the current line has a 现象时段; click to take it off',
+  '+stretch：当前这一行挂着现象时段；点一下拿掉')
+const STRETCH_OFF_TIP = bi('+stretch: say on which days the thing this line describes happened, without saying how any node is cut: '
+    + 'click, then drag a span on the 主图 (a click is one day); it goes on the current line '
+    + '(on a new line below if the current one already has text)',
+  '+stretch：说这一行讲的事出在哪几天，不表态任何 node 怎么切：点一下，再在主图上拖一段（点一下算一天）；'
+    + '挂到当前这一行（当前行已经写了字就在下面另起一行）')
+const plusStretchTitle = computed<Bi>(() => (fb.stretchWaiting ? STRETCH_WAIT_TIP
+  : fb.panelCurStretch ? STRETCH_ON_TIP : STRETCH_OFF_TIP))
 /** 点 `+stretch`:拿掉当前行的现象时段时把光标放回那一行(按钮按下不夺焦点) */
 function toggleStretch() {
   const i = fb.toggleStretch()

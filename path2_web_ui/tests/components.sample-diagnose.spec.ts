@@ -3,8 +3,9 @@
 // 非配对的 detected 折起来。
 import { describe, it, expect, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
-import { reactive } from 'vue'
+import { nextTick, reactive } from 'vue'
 import SampleDiagnose from '../src/components/SampleDiagnose.vue'
+import { tipLang } from '../src/i18n/tipText'
 
 const row = (instanceId: string, level: string, o: Record<string, unknown> = {}) =>
   ({ instanceId, start: 0, member: null, level, failed: [], paired: false, ...o })
@@ -59,6 +60,30 @@ describe('SampleDiagnose · hits / not_in_hit 两组', () => {
     const d = w.findAll('[data-testid="diagnose-row"]')[3]
     expect(d.find('[data-testid="diagnose-failed"]').text()).toBe('vol_ok')
     expect(d.find('[data-testid="diagnose-note"]').text()).toBe('放量')
+  })
+
+  it('悬停两版:match 的容差与偏移、hidden 的档位照插进去;切到 zh 全换成中文那版', async () => {
+    const w = mount(SampleDiagnose)
+    await w.find('[data-testid="diagnose-more"]').trigger('click')
+    const tip = (sel: string) => w.find(sel).attributes('title')
+    const matchKey = () => w.findAll('.ann-k').find(x => x.text() === 'match')!.attributes('title')
+    expect(matchKey()).toBe('matched: an app buy point is within 3 bars (positive sample) / 1 bar (negative sample) of the sample date')
+    expect(tip('[data-testid="diagnose-match"]')).toBe('buy point +0 bars from the sample date')
+    expect(tip('[data-testid="diagnose-hidden"]')).toBe('not drawn at 显示档位 in_hit; switch the 显示档位 buttons to see it')
+    const en = w.findAll('[title]').map(e => e.attributes('title')!)
+    try {
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(matchKey()).toBe('matched：sample date 前后 3 根（positive sample）/ 1 根（negative sample）以内有 app 的 buy point')
+      expect(tip('[data-testid="diagnose-match"]')).toBe('buy point 离 sample date +0 根')
+      expect(tip('[data-testid="diagnose-hidden"]')).toBe('显示档位 in_hit 下不画；切换显示档位按钮才能看到')
+      expect(tip('[data-testid="diagnose-level"]')).toBe('qualified：过了它那个 node 的全部 where，但不在任何 hit 里')
+      const zh = w.findAll('[title]').map(e => e.attributes('title')!)
+      expect(zh).toHaveLength(en.length)
+      zh.forEach((t, i) => expect(t, en[i]).not.toBe(en[i]))      // 这一块的悬停全是固定说明,每条都换了
+    } finally {
+      tipLang.value = 'en'
+    }
   })
 
   it('hits 组的先后照 stackCards;选中的那块描黑边;点一块交给 compare store(选中的仍在这个样本下面)', async () => {

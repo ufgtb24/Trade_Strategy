@@ -56,6 +56,7 @@ import { useFeedbackStore } from '../src/stores/feedback'
 import { useLandingStore } from '../src/stores/landing'
 import { useViewStore } from '../src/stores/view'
 import { rangeLinkWindow } from '../src/annotate/directLinks'
+import { tipLang } from '../src/i18n/tipText'
 
 // 默认是以前存下的带 answer 的形状(侧栏不显示 answer);f-pc-1、f-pc-5 是界面现在写出的不带 answer 的形状
 const fbRec = (id: string, start: string, end: string, extra: Record<string, unknown> = {}) => {
@@ -338,7 +339,7 @@ describe('页内容', () => {
     expect(g.get('[data-testid="feedback-group-text"]').classes()).toContain('ann-biz')
     expect(g.get('[data-testid="feedback-group-kind"]').classes()).toContain('ann-k')
     expect(g.get('[data-testid="feedback-group-kind"]').attributes('title')).toContain('whatever node')
-    expect(g.get('[data-testid="feedback-group-places"]').attributes('title')).toBe('places using this atom')
+    expect(g.get('[data-testid="feedback-group-places"]').attributes('title')).toBe('places using this 原子')
     expect(g.get('[data-testid="feedback-group-matched"]').attributes('title')).toContain('every group it is in')
     expect(w.get('[data-testid="feedback-group"][data-key="i-pc-4"] [data-testid="feedback-group-places"]').attributes('title'))
       .toBe('places sharing this line')
@@ -371,6 +372,34 @@ describe('页内容', () => {
     ann.setCurrentPattern(null)
     await nextTick()
     expect(w.find('[data-testid="feedback-empty"]').exists()).toBe(true)
+    w.unmount()
+  })
+
+  it('悬停两版:会话段问题、没有 app 的原因读后端的 _bi,切到 zh 换成中文版;页上固定说明同样切换', async () => {
+    fake.mappings = [{ app: 'app1', pattern: 'p', features: {}, problem: null, session: null,
+                       session_problem: 'session.tags has unknown tags: wat',
+                       session_problem_bi: { en: 'session.tags has unknown tags: wat',
+                                             zh: 'session.tags 里有不认识的原因标签：wat' } }]
+    fake.answer = { app: null, app_ver: null, items: [], reason: 'no app is mapped to pattern p',
+                    reason_bi: { en: 'no app is mapped to pattern p', zh: '没有哪个 app 的 mapping 写了 pattern p' } }
+    await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    const head = w.get('[data-testid="feedback-session-problem"]')
+    const noApp = w.get('[data-testid="feedback-no-app"]')
+    const edit = w.get('[data-testid="feedback-row-edit"]')
+    expect(head.attributes('title')).toBe('session.tags has unknown tags: wat')
+    expect(noApp.attributes('title')).toBe('no app is mapped to pattern p')
+    try {
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(head.text()).toBe('session ledger: session.tags has unknown tags: wat')     // 可见文字不随悬停语言变
+      expect(head.attributes('title')).toBe('session.tags 里有不认识的原因标签：wat')
+      expect(noApp.attributes('title')).toBe('没有哪个 app 的 mapping 写了 pattern p')
+      expect(edit.attributes('title')).toBe('在图上打开这条 feedback 的面板')
+    } finally {
+      tipLang.value = 'en'
+    }
     w.unmount()
   })
 })

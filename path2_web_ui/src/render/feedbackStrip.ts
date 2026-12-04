@@ -22,6 +22,7 @@ import { endIndex, startIndex } from '../annotate/boxGeometry'
 import { packLanes } from './geometry'
 import { VERMILION } from './annotateLanes'
 import { MONO } from './fonts'
+import { bi, biJoin, type Bi, type TipLang } from '../i18n/tipText'
 
 /** 反馈带系列名(副图点击按它分流;e2e 也按它找) */
 export const FEEDBACK_SERIES = 'feedback-strip'
@@ -165,22 +166,28 @@ export function feedbackDaysLines(days: FeedbackDays): string[] {
  * note、status、状态的来由(按天拆开的买点日,见 feedbackDaysLines;状态取到了才有)、会话写的原因标签、状态取不到的原因、
  * 范围里有正样本时一行 `pos sample inside`。
  * 键与程序给的值等宽;note 是用户写的,正常字体加浅灰底。字一律黑。记录上以前存下的 answer、dag 不写。
+ * 两版只差 `reason:` 的值(后端说明句,读 reason_bi;老接口只有 reason 时按数据原样):键与短标签是数据框的一部分,不翻。
+ * 悬停时在 formatter 里 tipText() 取当前语言。
  */
 export function feedbackTip(fb: AnnFeedback, st: FeedbackStatusOf | null | undefined, posInside: boolean,
-                            places = 1): string {
+                            places = 1): Bi {
   const range = fb.start === fb.end ? fb.start : `${fb.start} … ${fb.end}`
-  const rows = [`target: ${esc(fb.target)}`, `range: ${esc(range)}`]
-  if (fb.target === 'family' && fb.family_start) rows.push(`family_start: ${esc(fb.family_start)}`)
-  if (places >= 2) rows.push(`shared: ${places} places`)
-  if (fb.nodes?.length) rows.push(`nodes: ${fb.nodes.map(esc).join(', ')}`)
+  const head = [`target: ${esc(fb.target)}`, `range: ${esc(range)}`]
+  if (fb.target === 'family' && fb.family_start) head.push(`family_start: ${esc(fb.family_start)}`)
+  if (places >= 2) head.push(`shared: ${places} places`)
+  if (fb.nodes?.length) head.push(`nodes: ${fb.nodes.map(esc).join(', ')}`)
   if (fb.note) {
-    rows.push(`note: <span style='font-family:sans-serif;background:#f4f4f5;padding:0 4px;border-radius:3px'>`
+    head.push(`note: <span style='font-family:sans-serif;background:#f4f4f5;padding:0 4px;border-radius:3px'>`
               + `${esc(fb.note)}</span>`)
   }
-  rows.push(`status: ${esc(st?.status ?? 'null')}`)
-  if (st?.days) rows.push(...feedbackDaysLines(st.days).map(esc))
-  if (st?.tag) rows.push(`tag: ${esc(st.tag)}`)
-  if (st?.reason) rows.push(`reason: ${esc(st.reason)}`)
-  if (posInside) rows.push('pos sample inside')
-  return `<span style='font-family:${MONO};color:#000000'>${rows.join('<br/>')}</span>`
+  head.push(`status: ${esc(st?.status ?? 'null')}`)
+  if (st?.days) head.push(...feedbackDaysLines(st.days).map(esc))
+  if (st?.tag) head.push(`tag: ${esc(st.tag)}`)
+  const reason: Bi | null = st?.reason_bi ?? (st?.reason ? biJoin([st.reason]) : null)
+  const tail = posInside ? ['pos sample inside'] : []
+  const html = (l: TipLang) => {
+    const rows = reason ? [...head, `reason: ${esc(reason[l])}`, ...tail] : [...head, ...tail]
+    return `<span style='font-family:${MONO};color:#000000'>${rows.join('<br/>')}</span>`
+  }
+  return bi(html('en'), html('zh'))
 }

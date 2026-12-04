@@ -9,34 +9,34 @@
                  @keydown.enter.prevent="saveRename(f.id)" @keydown.esc.prevent="editing = null" />
           <button type="button" class="ann-btn" @click="saveRename(f.id)">ok</button>
           <span v-if="renameStatus" class="ann-sym status" data-testid="rename-status"
-                title="another feature already has this name; use merge to combine them">{{ renameStatus }}</span>
+                :title="tipText(NAME_TAKEN_TIP)">{{ renameStatus }}</span>
         </template>
         <template v-else>
           <b class="ann-biz">{{ f.name }}</b>
-          <button type="button" class="ann-btn" data-testid="rename" title="rename this feature in all charts" @click="startRename(f)">✎</button>
+          <button type="button" class="ann-btn" data-testid="rename" :title="tipText(RENAME_TIP)" @click="startRename(f)">✎</button>
         </template>
-        <select class="ann-btn merge-pick" data-testid="merge-select" title="merge this feature into another: preview first, then merge"
+        <select class="ann-btn merge-pick" data-testid="merge-select" :title="tipText(MERGE_PICK_TIP)"
                 :value="pending?.from === f.id ? pending.into : ''" @change="pickMerge(f.id, $event)">
           <option value="">merge</option>
           <option v-for="o in features.filter(x => x.id !== f.id)" :key="o.id" :value="o.id">{{ o.name }}</option>
         </select>
         <span class="ann-grow" />
-        <span class="ann-sym" data-testid="usage" title="boxes using it as feature / as attr (judged true or false); across all charts and patterns">box×{{ usage.get(f.id)?.box ?? 0 }} · attr×{{ usage.get(f.id)?.attr ?? 0 }}</span>
+        <span class="ann-sym" data-testid="usage" :title="tipText(USAGE_TIP)">box×{{ usage.get(f.id)?.box ?? 0 }} · attr×{{ usage.get(f.id)?.attr ?? 0 }}</span>
       </div>
       <div class="ann-kv def"><DefinitionField :feature="f" /></div>
       <div v-if="pending?.from === f.id && plan" class="ann-row line" data-testid="merge-preview">
         <span class="ann-biz">{{ f.name }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ ann.nameOf(pending.into) }}</span>
-        <span class="ann-sym" title="boxes that will change: as feature / as attr">box×{{ plan.box }} · attr×{{ plan.attr }}</span>
+        <span class="ann-sym" :title="tipText(PREVIEW_TIP)">box×{{ plan.box }} · attr×{{ plan.attr }}</span>
         <span class="ann-grow" />
-        <button type="button" class="ann-btn" data-testid="merge-apply" title="apply everywhere; unmerge to undo" @click="ann.applyMerge(f.id, pending.into)">merge</button>
+        <button type="button" class="ann-btn" data-testid="merge-apply" :title="tipText(APPLY_TIP)" @click="ann.applyMerge(f.id, pending.into)">merge</button>
         <button type="button" class="ann-btn" @click="ann.pendingMerge = null">cancel</button>
       </div>
       <template v-for="(m, i) in ann.merges" :key="`m-${i}`">
         <div v-if="m.into === f.id" class="ann-row line" :data-testid="`merged-${m.from.name}`">
           <span class="ann-biz">{{ m.from.name }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ f.name }}</span>
-          <span class="ann-sym" title="boxes changed by the merge: as feature / as attr">box×{{ m.box }} · attr×{{ m.attr }}</span>
+          <span class="ann-sym" :title="tipText(MERGED_TIP)">box×{{ m.box }} · attr×{{ m.attr }}</span>
           <span class="ann-grow" />
-          <button type="button" class="ann-btn" data-testid="unmerge" title="split back: the word returns and the changed boxes revert" @click="ann.unmerge(i)">unmerge</button>
+          <button type="button" class="ann-btn" data-testid="unmerge" :title="tipText(UNMERGE_TIP)" @click="ann.unmerge(i)">unmerge</button>
         </div>
       </template>
     </div>
@@ -56,6 +56,17 @@ import { computed, nextTick, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { featureUsage, type AnnFeature } from '../annotate/model'
 import DefinitionField from './DefinitionField.vue'
+import { bi, tipText } from '../i18n/tipText'
+
+const NAME_TAKEN_TIP = bi('another 特征 already has this name; use merge to combine them', '已有别的特征叫这个名字；用 merge 把它们合并')
+const RENAME_TIP = bi('rename this 特征 in all charts', '在全部图里给这个特征改名')
+const MERGE_PICK_TIP = bi('merge this 特征 into another: preview first, then merge', '把这个特征并进另一个：先预览，再 merge')
+const USAGE_TIP = bi('boxes using it as feature / as attr (judged true or false); across all charts and patterns',
+                     '用到它的框，as feature / as attr（判了 true 或 false 的）；跨全部图和全部 pattern')
+const PREVIEW_TIP = bi('boxes that will change: as feature / as attr', '会改动的框：as feature / as attr')
+const APPLY_TIP = bi('apply everywhere; unmerge to undo', '在所有地方生效；unmerge 可撤回')
+const MERGED_TIP = bi('boxes changed by the merge: as feature / as attr', '这次 merge 改动的框：as feature / as attr')
+const UNMERGE_TIP = bi('split back: the merged 特征 returns and the changed boxes revert', '拆回去：被并掉的那个特征回来，改过的框复原')
 
 const ann = useAnnotationStore()
 const features = computed(() => ann.state?.features ?? [])

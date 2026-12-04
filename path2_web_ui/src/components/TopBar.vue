@@ -8,7 +8,7 @@
         data-testid="symbol-input"
         list="symbol-list"
         spellcheck="false" autocomplete="off"
-        title="输入代码回车打开(训练段副本里的股票,图画到 2025-12-31)"
+        :title="tipText(SYMBOL_TIP)"
         @input="status = null"
         @keydown.enter.prevent="onEnter"
         @keydown.up.stop
@@ -20,60 +20,67 @@
     </label>
     <div class="grp">
       <button type="button" class="entry" data-testid="random-button"
-              title="从股票池 × 训练段随机给一段图" :disabled="randomStatus === 'loading'"
+              :title="tipText(RANDOM_TIP)" :disabled="randomStatus === 'loading'"
               @click="onRandom">random</button>
       <span v-if="randomStatus" class="status" data-testid="random-status"
-            :title="RANDOM_HINT[randomStatus]">{{ randomStatus }}</span>
+            :title="tipText(RANDOM_HINT[randomStatus])">{{ randomStatus }}</span>
     </div>
     <div class="grp" data-testid="mode-group">
-      <span class="key" title="pressed = your choice; grayed = unavailable now">mode</span>
+      <span class="key" :title="tipText(MODE_KEY_TIP)">mode</span>
       <button type="button" :class="['entry', { on: mode === 'annotate' }]" data-testid="mode-annotate"
-              title="your annotation only" @click="appLink.setMode('annotate')">annotate</button>
+              :title="tipText(ANNOTATE_TIP)" @click="appLink.setMode('annotate')">annotate</button>
       <button type="button" :class="['entry', { on: mode === 'compare', off: !appLink.available }]"
-              data-testid="mode-compare" :disabled="!appLink.available" :title="modeTitle('compare')"
+              data-testid="mode-compare" :disabled="!appLink.available" :title="tipText(modeTitle('compare'))"
               @click="appLink.setMode('compare')">compare</button>
       <button type="button" :class="['entry', { on: mode === 'app' && !scanView, off: !appLink.available }]"
-              data-testid="mode-app" :disabled="!appLink.available" :title="modeTitle('app')"
+              data-testid="mode-app" :disabled="!appLink.available" :title="tipText(modeTitle('app'))"
               @click="appLink.setMode('app')">app</button>
       <span v-if="linkedView && appLink.mapping" class="app-id" data-testid="linked-app"
-            title="the app of the current pattern">{{ appLink.mapping.app }}</span>
+            :title="tipText(LINKED_APP_TIP)">{{ appLink.mapping.app }}</span>
       <span v-if="linkedView && appLink.runStatus" class="status" data-testid="app-status"
-            :title="RUN_HINT[appLink.runStatus]">{{ appLink.runStatus }}</span>
+            :title="tipText(RUN_HINT[appLink.runStatus])">{{ appLink.runStatus }}</span>
       <span class="mode-sep" data-testid="mode-sep" aria-hidden="true" />
       <button type="button" :class="['entry', { on: scanView }]" data-testid="mode-scan"
-              :title="scanTitle" @click="view.enterScan()">scan</button>
+              :title="tipText(scanTitle)" @click="view.enterScan()">scan</button>
     </div>
     <div v-if="annotating" class="grp" data-testid="tool-group">
-      <span class="key" title="what dragging on the chart does; none on: drag pans, click selects">tool</span>
+      <span class="key" :title="tipText(TOOL_KEY_TIP)">tool</span>
       <button type="button" :class="['entry', { on: ann.tool === 'box' }]" data-testid="tool-box"
-              title="on: drag on the chart to draw a box, or drag a box edge on its lane to change it; off after one use. Shift+B toggles, Esc turns off"
+              :title="tipText(TOOL_BOX_TIP)"
               @click="ann.toggleTool('box')">box</button>
       <button type="button" :class="['entry', { on: ann.tool === 'point' }]" data-testid="tool-point"
-              title="on: click a bar to place a sample there (current pattern, pos); off after one use. Esc turns off"
+              :title="tipText(TOOL_POINT_TIP)"
               @click="ann.toggleTool('point')">point</button>
       <button v-if="mode === 'compare'" type="button" :class="['entry', { on: ann.tool === 'feedback' }]"
               data-testid="tool-feedback"
-              title="on: drag across the chart to give feedback on the app's buys in that range, or drag an edge of the selected feedback's band to change its range; off after one use. Shift+F toggles, Esc turns off"
+              :title="tipText(TOOL_FEEDBACK_TIP)"
               @click="ann.toggleTool('feedback')">feedback</button>
     </div>
     <div v-if="annotating" class="grp" data-testid="pattern-group">
-      <span class="key" title="the current pattern: new samples go to it">pattern</span>
-      <PatternPicker :value="ann.currentPattern" tid="top-pattern" title="the current pattern: new samples go to it"
+      <span class="key" :title="tipText(PATTERN_TIP)">pattern</span>
+      <PatternPicker :value="ann.currentPattern" tid="top-pattern" :tip="PATTERN_TIP"
                      @pick="ann.setCurrentPattern($event)" />
     </div>
     <div class="grp" data-testid="ref-group">
-      <span class="key" title="reference layers computed by the system; off by default, off again when the symbol changes">ref</span>
+      <span class="key" :title="tipText(REF_KEY_TIP)">ref</span>
       <label :class="['chk', { off: !refs.available }]"
-             :title="refs.available ? 'peaks found by bo detection, as horizontal lines up to the bar that first breaks them'
-                                    : 'only in annotate / compare, with a symbol open'">
+             :title="tipText(refs.available ? PEAKS_TIP : PEAKS_OFF_TIP)">
         <input type="checkbox" data-testid="ref-peaks" :checked="refs.peaks" :disabled="!refs.available"
                @change="refs.setPeaks(($event.target as HTMLInputElement).checked)" />peaks
       </label>
       <span v-if="refs.status" class="status" data-testid="ref-status"
-            :title="PEAKS_HINT[refs.status]">{{ refs.status }}</span>
+            :title="tipText(PEAKS_HINT[refs.status])">{{ refs.status }}</span>
+    </div>
+    <!-- data-feedback-keep:开着 feedback / cut 面板时切语言不算「点面板外」,面板不关(正是要看它的悬停的时候) -->
+    <div class="grp" data-testid="tip-group" data-feedback-keep :title="tipText(TIP_GROUP_TIP)">
+      <span class="key">tip</span>
+      <button type="button" :class="['entry', { on: tipLang === 'en' }]" data-testid="tip-en" :aria-pressed="tipLang === 'en'"
+              @click="setTipLang('en')">en</button>
+      <button type="button" :class="['entry', { on: tipLang === 'zh' }]" data-testid="tip-zh" :aria-pressed="tipLang === 'zh'"
+              @click="setTipLang('zh')">zh</button>
     </div>
     <span v-if="status" class="status" data-testid="symbol-status"
-          title="训练段副本里没有这只股票(2026 年才上市的不在列表里)">{{ status }}</span>
+          :title="tipText(NOT_FOUND_TIP)">{{ status }}</span>
   </header>
 </template>
 
@@ -93,7 +100,8 @@
  *   (spec 6.13)。点亮一个只用一次,用完自动熄灭;再点一下、Esc 也熄灭;Shift+B 点亮 / 熄灭 box,Shift+F 点亮 / 熄灭 feedback。
  * - pattern(annotate 下):当前 pattern,新放的样本归它;下拉里有 unsorted · n 和 + new。
  * - ref:参照层,目前只有 peaks(stores/refLayers.ts)。只在 annotate / compare 下可用,别的模式下变灰;默认关,换股票自动关。
- * 看过什么一律不记。
+ * - tip:悬停说明的语言 en / zh(i18n/tipText.ts);只切悬停说明,按钮、字段名、术语不变。
+ * 看过什么一律不记。tip 是设置、不是浏览记录,记在 localStorage(刷新不丢)。
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -105,6 +113,33 @@ import { useAppLinkStore, type RunStatus } from '../stores/appLink'
 import { useFinderStore } from '../stores/finder'
 import { resolveSymbolInput } from '../annotate/symbolInput'
 import PatternPicker from './PatternPicker.vue'
+import { bi, biJoin, setTipLang, tipLang, tipText, type Bi } from '../i18n/tipText'
+/** 顶栏 pattern 一组的悬停 */
+const PATTERN_TIP = bi('the current pattern: new samples go to it', '当前 pattern：新的 sample 归到它下面')
+/** tip 一组的悬停(它自己也随语言切换) */
+const TIP_GROUP_TIP = bi('language of the hover explanations (this one included); buttons, field names and terms stay as they are',
+                         '悬停说明的语言（包括这一条）；按钮、字段名和术语不随之改变')
+const SYMBOL_TIP = bi('type a symbol and press Enter to open it (stocks in the training snapshot; the chart runs to 2025-12-31)',
+                      '输入代码按 Enter 打开（训练数据快照里的股票，图画到 2025-12-31）')
+const NOT_FOUND_TIP = bi('this symbol is not in the training snapshot (stocks listed only in 2026 are not in the list)',
+                         '训练数据快照里没有这只股票（2026 年才上市的不在列表里）')
+const RANDOM_TIP = bi('a random chart window from the stock pool × 训练段', '从股票池 × 训练段随机给一段图')
+const MODE_KEY_TIP = bi('pressed = your choice; grayed = unavailable now', '按下 = 你选的；变灰 = 现在用不了')
+const ANNOTATE_TIP = bi('your annotation only', '只有你的标注')
+const LINKED_APP_TIP = bi('the app of the current pattern', '当前 pattern 的 app')
+const TOOL_KEY_TIP = bi('what dragging on the chart does; none on: drag pans, click selects',
+                        '在图上拖动做什么；都不亮时：拖动是平移，点击是选中')
+const TOOL_BOX_TIP = bi('on: drag on the chart to draw a box, or drag a box edge on its lane to change it; off after one use. Shift+B toggles, Esc turns off',
+                        '点亮后：在图上拖出一个框，或在框所在的 lane 上拖它的边来改；用一次就熄灭。Shift+B 点亮 / 熄灭，Esc 熄灭')
+const TOOL_POINT_TIP = bi('on: click a bar to place a sample there (current pattern, pos); off after one use. Esc turns off',
+                          '点亮后：点一根 K 线在那里放一个 sample（当前 pattern，pos）；用一次就熄灭。Esc 熄灭')
+const TOOL_FEEDBACK_TIP = bi("on: drag across the chart to give feedback on the app's buy points in that range, or drag an edge of the selected feedback's band to change its range; off after one use. Shift+F toggles, Esc turns off",
+                             '点亮后：在图上拖过一段，对这段里 app 的 buy point 给 feedback，或拖选中那条 feedback 的竖带的边来改它的范围；用一次就熄灭。Shift+F 点亮 / 熄灭，Esc 熄灭')
+const REF_KEY_TIP = bi('reference layers computed by the system; off by default, off again when the symbol changes',
+                       '系统算出的参照层；默认关，换股票后自动关上')
+const PEAKS_TIP = bi('pk found by bo detection, as horizontal lines up to the bar that first breaks them',
+                     'bo 检测找到的 pk，画成横线，一直画到第一次突破它的那根 K 线')
+const PEAKS_OFF_TIP = bi('only in annotate / compare, with a symbol open', '只在 annotate / compare 下、打开了股票时可用')
 
 const view = useViewStore()
 const { symbol, annotating, mode, linkedView, scanView } = storeToRefs(view)
@@ -112,35 +147,47 @@ const ann = useAnnotationStore()
 const refs = useRefLayerStore()
 const appLink = useAppLinkStore()
 const finder = useFinderStore()
-const RUN_HINT: Record<RunStatus, string> = {
-  loading: 'running the app of the current pattern on this symbol',
-  load_failed: 'could not run the app of the current pattern on this symbol',
+const RUN_HINT: Record<RunStatus, Bi> = {
+  loading: bi('running the app of the current pattern on this symbol', '正在这只股票上跑当前 pattern 的 app'),
+  load_failed: bi('could not run the app of the current pattern on this symbol', '没能在这只股票上跑当前 pattern 的 app'),
 }
 /** compare / app 按钮的悬停:能用时说这一档是什么;用不了时说为什么。 */
-function modeTitle(m: 'compare' | 'app'): string {
+function modeTitle(m: 'compare' | 'app'): Bi {
   if (appLink.available) {
-    return m === 'compare' ? `annotation with the output of app ${appLink.mapping!.app} overlaid; still editable`
-      : `output of app ${appLink.mapping!.app} run now on this symbol (not the scan file), lanes by node`
+    const app = appLink.mapping!.app
+    return m === 'compare' ? bi(`annotation with the output of app ${app} overlaid; still editable`,
+                                `标注上叠着 app ${app} 的输出；仍可编辑`)
+      : bi(`output of app ${app} run now on this symbol (not the 扫描 file), one band per node`,
+           `app ${app} 在这只股票上现算的输出（不是扫描文件），每个 node 一条 band`)
   }
-  if (appLink.problem) return `the mapping of the current pattern cannot be used:\n${appLink.problem}`
-  if (!appLink.mapping) return 'the current pattern has no app (no path2_apps/<app>/mapping.yaml names it)'
-  return 'open a symbol first'
+  if (appLink.problem) {
+    return biJoin([bi('the mapping of the current pattern cannot be used:\n', '当前 pattern 的 mapping 用不了：\n'), appLink.problem])
+  }
+  if (!appLink.mapping) {
+    return bi('the current pattern has no app (no path2_apps/<app>/mapping.yaml names it)',
+              '当前 pattern 没有 app（没有哪个 path2_apps/<app>/mapping.yaml 写了它）')
+  }
+  return bi('open a symbol first', '先打开一只股票')
 }
 /** scan 按钮的悬停:扫描文件里的结果;没加载扫描时说怎么加载。 */
-const scanTitle = computed(() => view.scanFile
-  ? `results saved in the scan file ${view.currentScanName ?? ''}: scan window, active pattern of the scan, lanes by node`
-  : 'scan results; no scan loaded; open or run one in the left panel')
-const PEAKS_HINT: Record<PeaksStatus, string> = {
-  loading: 'loading the peaks of this symbol',
-  load_failed: 'could not load the peaks',
-  empty: 'bo detection found no peak in the training range of this symbol',
+const scanTitle = computed<Bi>(() => {
+  if (!view.scanFile) return bi('扫描 results; no 扫描 loaded; open or run one in the left panel', '扫描结果；没加载扫描；在左栏打开或跑一个')
+  const name = view.currentScanName ?? ''
+  return bi(`results saved in the 扫描 file ${name}: 扫描 window, active pattern of the 扫描, one band per node`,
+            `扫描文件 ${name} 里存的结果：扫描窗口、这次扫描的 active pattern，每个 node 一条 band`)
+})
+const PEAKS_HINT: Record<PeaksStatus, Bi> = {
+  loading: bi('loading the pk of this symbol', '正在取这只股票的 pk'),
+  load_failed: bi('could not load the pk', '没取到 pk'),
+  empty: bi('bo detection found no pk in the 训练段 of this symbol', 'bo 检测在这只股票的训练段里没找到 pk'),
 }
 
 type RandomStatus = 'loading' | 'load_failed' | 'empty'
-const RANDOM_HINT: Record<RandomStatus, string> = {
-  loading: '正在取随机的一段图(第一次要整池算一遍,约半分钟)',
-  load_failed: '没取到随机的一段图',
-  empty: '股票池是空的',
+const RANDOM_HINT: Record<RandomStatus, Bi> = {
+  loading: bi('fetching a random chart window (the first time computes over the whole pool, about half a minute)',
+              '正在取随机的一段图（第一次要整池算一遍，约半分钟）'),
+  load_failed: bi('could not fetch a random chart window', '没取到随机的一段图'),
+  empty: bi('the stock pool is empty', '股票池是空的'),
 }
 
 const symbols = ref<string[] | null>(null)        // null:还没拿到或拿失败(此时交给后端判)

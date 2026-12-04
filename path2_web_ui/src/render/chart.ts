@@ -11,6 +11,7 @@ import { derivePeakStates, peakIdIndex } from './peakState'
 import { NO_HIGHLIGHT, dimOpacity, eventMarkDim, familyLineDim, hitMarkDim, hitMarkGrows, isRelatedMark, markScaleY, relatedEdgeRect,
          type Highlight } from './selHighlight'
 import { MONO } from './fonts'
+import { tipText, type Bi } from '../i18n/tipText'
 import {
   FEEDBACK_MARK_PAD, FEEDBACK_SELECTED_OUTSET, FEEDBACK_SERIES, FEEDBACK_TEXT_PAD,
   FEEDBACK_FONT_PX, feedbackLabelText, feedbackMarkStyle, type FeedbackMark,
@@ -143,8 +144,8 @@ export interface FeedbackStripInput {
 }
 
 /** band 表头 node 名后面跟的东西:用户特征名(浅灰底)、程序标记(如 app_only,等宽)及它的悬停说明
- *  (给了 tagTip,这条表头就接鼠标、悬停弹说明;没给的表头照旧不接鼠标,点击落到底下的格上)。 */
-export interface BandLabelExtra { feature?: string | null; tag?: string | null; tagTip?: string | null }
+ *  (给了 tagTip(两版,悬停时才取当前语言),这条表头就接鼠标、悬停弹说明;没给的表头照旧不接鼠标,点击落到底下的格上)。 */
+export interface BandLabelExtra { feature?: string | null; tag?: string | null; tagTip?: Bi | null }
 
 // ─── Task 5: 共享 event 数据抽取(供 buildMainOption/buildSubOption 消费) ──────
 
@@ -819,7 +820,7 @@ export function buildSubDecorGraphics(
       z: SUB_TITLE_Z,
       // 接不接鼠标:带 tagTip 的接(悬停说明);其余不接(轨名不能选中)
       ...(ex?.tag && ex.tagTip
-        ? { silent: false, tooltip: { show: true, formatter: `<span style='font-family:${MONO};color:#000000'>${ex.tagTip}</span>` } }
+        ? { silent: false, tooltip: { show: true, formatter: () => `<span style='font-family:${MONO};color:#000000'>${tipText(ex.tagTip)}</span>` } }
         : { silent: true }),
     })
   })

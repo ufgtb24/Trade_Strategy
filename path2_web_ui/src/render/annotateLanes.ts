@@ -41,6 +41,7 @@ import {
   USER_APP_EDGE_COLOR, USER_APP_EDGE_H,
 } from './subGeometry'
 import { MONO } from './fonts'
+import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import { DIM_USER_OPACITY, userMarkDim, type Highlight } from './selHighlight'
 
 export const LANE_ROW_H = 18          // 轨里一行的高度
@@ -348,19 +349,21 @@ export function annotateLayer(bars: Bar[], d: LaneDraw): { graphics: any[]; seri
   // compare:选中后的画淡与外层底线跟着图上的选中走;底线 [起点下标, 终点下标, 记号下沿 y]
   const hl = cmp?.highlight ?? null
   const unders: number[][] = []
-  const tips: string[] = []
+  const tips: (Bi | null)[] = []   // 每个框悬停里日期下面的说明(两版,悬停时取当前语言);没有为 null
   const push = (b: { id: string; start: string; end: string }, top: number, bottom: number, sel: boolean, draft: boolean) => {
     if (!dates.length) return
     const mark = draft ? undefined : d.marks?.get(b.id)
     rows.push([startIndex(dates, b.start), endIndex(dates, b.end), top, bottom, sel ? 1 : 0, draft ? 1 : 0, b.id])
     looks.push(boxLook(mark, sel, draft, hl && !draft ? userMarkDim(hl, 'box', b.id) : null))
     if (hl?.under.boxes.has(b.id)) unders.push([startIndex(dates, b.start), endIndex(dates, b.end), bottom])
-    tips.push([
-      mark?.owners.length ? `member box of sample ${mark.owners.join(', ')}` : '',
-      mark?.focus === UNCLAIMED ? 'maybe drawn but not added; click ◂ to add' : '',
-      mark?.focus === CROSSES_SAMPLE_DATE ? 'crosses sample date: cannot be a member box of the selected sample' : '',
-      mark?.away ? 'member box of samples of another pattern only' : '',
-    ].filter(Boolean).join('<br>'))
+    const lines = [
+      mark?.owners.length ? bi(`member box of sample ${mark.owners.join(', ')}`, `sample ${mark.owners.join(', ')} 的 member box`) : null,
+      mark?.focus === UNCLAIMED ? bi('maybe drawn but not added; click ◂ to add', '可能画了但没加进来；点 ◂ 加进来') : null,
+      mark?.focus === CROSSES_SAMPLE_DATE
+        ? bi('crosses sample date: cannot be a member box of the selected sample', '跨过 sample date：不能当选中 sample 的 member box') : null,
+      mark?.away ? bi('member box of samples of another pattern only', '只是别的 pattern 的 sample 的 member box') : null,
+    ].filter((x): x is Bi => x !== null)
+    tips.push(lines.length ? biJoin(lines, '<br>') : null)
   }
   d.lanes.forEach((l, i) => {
     for (const lb of l.boxes) {
@@ -394,7 +397,7 @@ export function annotateLayer(bars: Bar[], d: LaneDraw): { graphics: any[]; seri
       show: true,
       formatter: (p: any) => {
         const [s, e] = [p.value[0], p.value[1]]
-        const tip = tips[p.dataIndex]
+        const tip = tipText(tips[p.dataIndex])
         return monoTip(`${dates[s]} – ${dates[e]}${tip ? `<br>${tip}` : ''}`)
       },
     },

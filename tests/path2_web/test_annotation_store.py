@@ -459,7 +459,7 @@ def test_fingerprint_mismatch_is_flagged_and_state_still_returned(tmp_path):
     adir = _adir(tmp_path)
     store.append_batch(_cfg(adir, "pc", snap_a), [_box("b-pc-1", "2024-03-01", "2024-03-05")])
     same = store.read_annotations(_cfg(adir, "pc", snap_a))
-    assert same["fingerprint"] == {"local": fp_a, "local_error": None,
+    assert same["fingerprint"] == {"local": fp_a, "local_error": None, "local_error_bi": None,
                                    "recorded": [{"fingerprint": fp_a, "batches": 1}], "consistent": True}
     assert same["state"]["data_fingerprint"] == fp_a
 

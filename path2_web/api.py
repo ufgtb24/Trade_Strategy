@@ -36,6 +36,7 @@ from path2_web.finder import Finder, random_window
 from path2_web.peaks import peak_lines
 from path2_web.mapping import read_mappings
 from path2_web.snapshot_fingerprint import ManifestMissing
+from path2_web.tip_text import bi
 from path2_web.gate_collector import attach_and_collect, detach
 from path2_web.serialize import serialize_pattern
 from path2_web.annotation import membership as annotation_membership
@@ -307,8 +308,10 @@ def build_router(*, registry, config_path, get_config, set_config,
     @router.get("/mappings")
     def get_mappings():
         """compare 用的 mapping 文件(path2_apps/<app>/mapping.yaml,格式见 path2_web/mapping.py):
-        [{app, pattern, features: {特征编号: node_id}, notes, problem, session, session_problem}],problem 为 null
-        才能用;session 是会话段(原样带出,写坏了为 null、原因在 session_problem,不影响 problem)。每次请求都重读文件。"""
+        [{app, pattern, features: {特征编号: node_id}, notes, problem, problem_bi, session, session_problem,
+        session_problem_bi}],problem 为 null 才能用;session 是会话段(原样带出,写坏了为 null、原因在 session_problem,
+        不影响 problem)。_bi 是悬停说明的两版 {en, zh}(path2_web/tip_text.py),原字段为 null 时也为 null。
+        每次请求都重读文件。"""
         return read_mappings(registry)
 
     @router.get("/config")
@@ -830,8 +833,8 @@ def build_router(*, registry, config_path, get_config, set_config,
         cfg = get_config()
         try:
             if set(batch) != {"ops"}:
-                raise annotation_store.BatchRejected(
-                    [{"code": "bad_op", "message": "body 应为 {ops: [{kind, id, base, value}]}"}])
+                why = bi("body should be {ops: [{kind, id, base, value}]}", "body 应为 {ops: [{kind, id, base, value}]}")
+                raise annotation_store.BatchRejected([{"code": "bad_op", "message": why["zh"], "message_bi": why}])
             name = annotation_store.append_batch(cfg, batch["ops"])
             return {"file": name, **_annotation_read(cfg)}
         except (OSError, ValueError) as e:
@@ -840,14 +843,16 @@ def build_router(*, registry, config_path, get_config, set_config,
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。
 
-    def _mappings_of(pattern: str) -> tuple[list[dict], Optional[str]]:
+    def _mappings_of(pattern: str) -> tuple[list[dict], Optional[dict]]:
         """写了这个 pattern 的 mapping(path2_web/mapping.py 的 read_mappings,每次重读文件)。
-        返回 (这些 mapping, 原因);恰好一个时原因为 None,否则是一句英文。"""
+        返回 (这些 mapping, 原因);恰好一个时原因为 None,否则是原因的两版 bi(原来那一句英文是它的 en)。"""
         ms = [m for m in read_mappings(registry) if m["pattern"] == pattern]
         if not ms:
-            return ms, f"no app is mapped to pattern {pattern}"
+            return ms, bi(f"no app is mapped to pattern {pattern}", f"没有哪个 app 的 mapping 写了 pattern {pattern}")
         if len(ms) > 1:
-            return ms, f"pattern {pattern} is mapped by several apps: {', '.join(m['app'] for m in ms)}"
+            apps = ", ".join(m["app"] for m in ms)
+            return ms, bi(f"pattern {pattern} is mapped by several apps: {apps}",
+                          f"好几个 app 的 mapping 都写了 pattern {pattern}：{apps}")
         return ms, None
 
     # 反馈状态接口的买点缓存:{app: ((app_ver, 基准 node), {股票: AppBuys})},即按 (app, app_ver, 基准 node, 股票)
@@ -880,11 +885,12 @@ def build_router(*, registry, config_path, get_config, set_config,
         verdicts(会话段写坏了当没有),用户自己的正样本日取同一份现读的标注里这个 pattern 在这只股票上的正样本
         (judgment 为 pos)的样本日(只取当天;样本删掉或挪走,下次请求就不再算),认同一次形状时并上同一份标注里
         这只股票上这个 pattern 的切法记录(match.pattern_cuts),判法见 match.feedback_check。
-        返回 {app, app_ver, items: [{id, status, tag, red, reason, days}], cuts: [{id, symbol, check, reason}],
-        reason: null}:
+        返回 {app, app_ver, items: [{id, status, tag, red, reason, reason_bi, days}], cuts: [{id, symbol, check, reason}],
+        reason: null, reason_bi: null}(找不到 app 时顶层 reason_bi 是 reason 的悬停说明两版 {en, zh},
+        path2_web/tip_text.py;reason 是原来那一句英文):
         - status:页面上显示的状态 'matched' / 'unjudged' / 'unmatched'(path2_web/annotation/match.py 的
           feedback_check 经 shown_status:基准 node 对不上的 lost 并进 unmatched);这只股票读不到行情(没有这只股票、
-          代码名不合格)时为 null,原因写在这一条的 reason 里,其余条照常;
+          代码名不合格)时为 null,原因写在这一条的 reason 里(两版在 reason_bi,别的时候为 null),其余条照常;
         - tag:页面上要挂的原因标签(match.shown_tag):mapping 会话段 tags 里这条的标签,只在 app 还在买、或
           基准 node 对不上而会话挂了标签(认法变了、毛病还在)时给,其余为 null(会话段写坏了也当没有);
         - red:画不画朱红(match.is_red,只在这里判一次,前端照着画、照着排);
@@ -898,11 +904,16 @@ def build_router(*, registry, config_path, get_config, set_config,
           不判算不算对上);这只股票读不到行情时 check 为 null、原因写在 reason 里。
         行情目录不存在 → 503(同单股预览);app 自身出错(声明漂移等)→ 500;标注目录不存在 → 503。"""
         cfg = get_config()
-        ms, reason = _mappings_of(pattern)
-        if reason is None and ms[0]["problem"] is not None:
-            reason = f"mapping of app {ms[0]['app']} has a problem: {ms[0]['problem']}"
-        if reason is not None:
-            return {"app": None, "app_ver": None, "items": [], "cuts": [], "reason": reason}
+        ms, top = _mappings_of(pattern)
+        reason = top and top["en"]
+        if top is None and ms[0]["problem"] is not None:
+            m0 = ms[0]
+            inner = m0.get("problem_bi") or bi(m0["problem"], m0["problem"])
+            head = bi(f"mapping of app {m0['app']} has a problem: ", f"app {m0['app']} 的 mapping 用不了：")
+            reason = head["en"] + m0["problem"]        # 原字段用 problem 原字段拼,_bi 用 problem_bi 拼
+            top = bi(head["en"] + inner["en"], head["zh"] + inner["zh"])
+        if top is not None:
+            return {"app": None, "app_ver": None, "items": [], "cuts": [], "reason": reason, "reason_bi": top}
         m = ms[0]
         app, mod = m["app"], registry.get(m["app"])
         tags = (m["session"] or {}).get("tags") or {}
@@ -929,18 +940,20 @@ def build_router(*, registry, config_path, get_config, set_config,
                     raise                     # 行情目录整个不在:整体 503,同单股预览
                 except BarsUnavailable as e:  # 只是这只股票读不到(没有 / 代码名不合格):记在这一条上
                     status, days, why = None, None, f"{symbol}: {e}"
+                    why_bi = (bi(f"{symbol}: {e.tip['en']}", f"{symbol}：{e.tip['zh']}") if e.tip is not None
+                              else bi(why, why))     # 没有 tip 的原话是数据,两版相同
                 else:
                     status, days = annotation_match.feedback_check(fb, buys, verdicts.get(fb["id"]),
                                                                    pos_days=pos_days.get(symbol),
                                                                    cuts=cuts.get(symbol))
-                    why = None
+                    why = why_bi = None
                 red = annotation_match.is_red(status, tags.get(fb["id"]))
                 shown = annotation_match.shown_status(status)
                 tag = annotation_match.shown_tag(status, tags.get(fb["id"]))
                 rank = 0 if red else 1 if shown == "unjudged" or (shown == "unmatched" and tag) else 2
                 rows.append(((rank, symbol, fb["start"], fb["end"], fb["id"]),
                              {"id": fb["id"], "status": shown, "tag": tag, "red": red, "reason": why,
-                              "days": days}))
+                              "reason_bi": why_bi, "days": days}))
             for symbol in sorted(cuts):
                 try:
                     buys = _buys_of(app, ver, m["reference"], mod, cfg, symbol, params)
@@ -957,7 +970,7 @@ def build_router(*, registry, config_path, get_config, set_config,
         except Exception as e:
             raise HTTPException(500, f"{type(e).__name__}: {e}") from e
         return {"app": app, "app_ver": ver, "items": [r for _, r in sorted(rows, key=lambda r: r[0])],
-                "cuts": cut_rows, "reason": None}
+                "cuts": cut_rows, "reason": None, "reason_bi": None}
 
     @router.get("/annotations/changes")
     def annotations_changes(pattern: str):
@@ -971,7 +984,8 @@ def build_router(*, registry, config_path, get_config, set_config,
         没有定格(没有 / 几个 mapping 写了这个 pattern、没有会话段、会话段写坏了、没有 snapshot)→
         since 为 null、changes 为空、reason 写原因。不读行情;标注目录不存在 → 503。"""
         cfg = get_config()
-        ms, reason = _mappings_of(pattern)
+        ms, why = _mappings_of(pattern)
+        reason = why and why["en"]      # 这个接口不进悬停(前端不调),只给原来那一句英文
         if reason is None:
             m = ms[0]
             if m["session_problem"] is not None:

@@ -1,15 +1,15 @@
 <template>
   <div class="feedback-page" data-testid="feedback-page">
-    <div v-if="sessionProblem" class="fb-head" data-testid="feedback-session-problem" :title="sessionProblem">
+    <div v-if="sessionProblem" class="fb-head" data-testid="feedback-session-problem" :title="tipText(sessionProblemTip)">
       <span class="ann-k">session ledger:</span> <span class="ann-k">{{ sessionProblem }}</span>
     </div>
     <div v-if="fb.loading" class="fb-head" data-testid="feedback-loading">
-      <span class="ann-k" title="reading each feedback's status under the current app">loading</span>
+      <span class="ann-k" :title="tipText(LOADING_TIP)">loading</span>
     </div>
-    <div v-else-if="fb.error" class="fb-head" data-testid="feedback-status-error" :title="fb.error">
+    <div v-else-if="fb.error" class="fb-head" data-testid="feedback-status-error" :title="rawTip(fb.error)">
       <span class="ann-k">status</span> <span class="ann-k">load_failed</span>
     </div>
-    <div v-else-if="fb.reason" class="fb-head" data-testid="feedback-no-app" :title="fb.reason">
+    <div v-else-if="fb.reason" class="fb-head" data-testid="feedback-no-app" :title="tipText(fb.reasonBi)">
       <span class="ann-k">app</span> <span class="ann-k">null</span>
     </div>
     <span v-if="!rows.length" class="ann-nil" data-testid="feedback-empty">empty</span>
@@ -22,18 +22,18 @@
               <span v-for="n in g.nodes" :key="n" class="ann-sym fb-node"
                     data-testid="feedback-row-node">{{ n }}</span>
               <span v-if="!g.nodes.length" class="ann-nil" data-testid="feedback-row-nodes-none"
-                    title="not on any one node, or not said">none</span>
+                    :title="tipText(NODES_NONE_TIP)">none</span>
             </template>
-            <span v-else class="ann-k" data-testid="feedback-group-kind" :title="KIND_TIP[g.kind as 'atom' | 'line']">{{ g.kind }}</span>
+            <span v-else class="ann-k" data-testid="feedback-group-kind" :title="tipText(KIND_TIP[g.kind as 'atom' | 'line'])">{{ g.kind }}</span>
             <span v-if="g.kind === 'atom'" class="ann-biz" data-testid="feedback-group-text">{{ g.text }}</span>
             <span class="ann-grow" />
             <span class="fb-counts">
               <span class="ann-k" data-testid="feedback-group-places"
-                    :title="PLACES_TIP[g.kind]">places {{ g.rows.length }}</span>
+                    :title="tipText(PLACES_TIP[g.kind])">places {{ g.rows.length }}</span>
               <span class="ann-k" data-testid="feedback-group-matched"
-                    title="of these places, the ones the app still buys (status matched); a place counts in every group it is in">matched {{ countOf(g, 'matched') }}</span>
+                    :title="tipText(MATCHED_TIP)">matched {{ countOf(g, 'matched') }}</span>
               <span class="ann-k" data-testid="feedback-group-unjudged"
-                    title="of these places, the ones the app still buys on days of the same shape you have not judged yet (status unjudged)">unjudged {{ countOf(g, 'unjudged') }}</span>
+                    :title="tipText(UNJUDGED_TIP)">unjudged {{ countOf(g, 'unjudged') }}</span>
             </span>
           </div>
           <div v-if="g.kind === 'issue' && g.text" class="ann-row">
@@ -42,25 +42,25 @@
           <div v-else-if="g.kind === 'line'" class="ann-row">
             <span v-if="g.text" class="ann-biz" data-testid="feedback-group-text">{{ g.text }}</span>
             <span v-else class="ann-nil" data-testid="feedback-group-text-none"
-                  title="this line has no words, only its line head">none</span>
+                  :title="tipText(LINE_EMPTY_TIP)">none</span>
           </div>
         </div>
         <div v-for="r in g.rows" :key="r.feedback.id"
              :class="['fb-row', 'ann-row', toneOf(r), { on: fb.selectedId === r.feedback.id }]"
              data-testid="feedback-row" :data-id="r.feedback.id" :data-tone="toneOf(r)"
-             title="open this range in compare" @click="jump(r)">
+             :title="tipText(ROW_TIP)" @click="jump(r)">
           <span class="ann-sym" data-testid="feedback-row-symbol">{{ r.symbol }}</span>
           <span class="ann-sym" data-testid="feedback-row-range">{{ rangeText(r.feedback) }}</span>
           <span class="ann-grow" />
           <span :class="statusOf(r) ? 'ann-k' : 'ann-nil'" data-testid="feedback-row-status"
-                :title="statusTip(r)">{{ statusOf(r) ?? 'null' }}</span>
+                :title="tipText(statusTip(r))">{{ statusOf(r) ?? 'null' }}</span>
           <span v-if="tagOf(r)" class="ann-k fb-tag" data-testid="feedback-row-tag"
-                :title="tagHint(tagOf(r)!)">{{ tagOf(r) }}</span>
+                :title="tipText(tagHint(tagOf(r)!))">{{ tagOf(r) }}</span>
           <button type="button" class="ann-btn"
-                  data-testid="feedback-row-edit" title="open this feedback's panel on the chart"
+                  data-testid="feedback-row-edit" :title="tipText(EDIT_TIP)"
                   @click.stop="edit(r)">edit</button>
           <button type="button" class="ann-btn"
-                  data-testid="feedback-row-delete" title="delete this place (from every group it is in); the other places stay"
+                  data-testid="feedback-row-delete" :title="tipText(DELETE_TIP)"
                   @click.stop="fb.remove(r.feedback.id)">delete</button>
         </div>
       </li>
@@ -110,6 +110,7 @@ import {
 import { rangeLinkWindow } from '../annotate/directLinks'
 import type { AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
+import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const ann = useAnnotationStore()
 const appLink = useAppLinkStore()
@@ -130,24 +131,40 @@ const groups = computed(() => sortFeedbackGroups(rows.value, fb.statusById))
 /** 这一组的各处里状态为 status 的有几处(matched:app 还在买;unjudged:还没评);一处在几组里,几组都算它。 */
 const countOf = (g: FeedbackGroup, status: 'matched' | 'unjudged') => groupCount(g, status, fb.statusById)
 /** 组头种类标记(原子组、按行成的组;旧形状的组不写标记,照旧写点出的 node)的悬停。 */
-const KIND_TIP: Record<'atom' | 'line', string> = {
-  atom: 'atom: every place whose lines use it, whatever node or days each line is on',
-  line: 'line: a line with no atom, grouped as a whole (the places sharing it)',
+const KIND_TIP: Record<'atom' | 'line', Bi> = {
+  atom: bi('atom: every place whose lines use it, whatever node or days each line is on',
+           'atom：原话里用着它的每一处，不管每一行说的是哪个 node、哪几天'),
+  line: bi('line: a line with no 原子, grouped as a whole (the places sharing it)',
+           'line：没有原子的一行，整行成一组（共享它的几处）'),
 }
 /** places 的悬停,按组的种类。 */
-const PLACES_TIP: Record<FeedbackGroup['kind'], string> = {
-  atom: 'places using this atom',
-  line: 'places sharing this line',
-  issue: 'places sharing this issue (same note and nodes)',
+const PLACES_TIP: Record<FeedbackGroup['kind'], Bi> = {
+  atom: bi('places using this 原子', '用着这个原子的处数'),
+  line: bi('places sharing this line', '共享这一行的处数'),
+  issue: bi('places sharing this issue (same note and nodes)', '共享这条 issue 的处数（note 和 node 相同）'),
 }
+const LOADING_TIP = bi("reading each feedback's status under the current app", '正在读每条 feedback 在当前 app 下的状态')
+const NODES_NONE_TIP = bi('not on any one node, or not said', '不在某一个 node 上，或没说')
+const MATCHED_TIP = bi('of these places, the ones the app still buys (status matched); a place counts in every group it is in',
+                       '这些处里 app 还在买的处数（status 为 matched）；一处在几组里，几组都算它')
+const UNJUDGED_TIP = bi('of these places, the ones the app still buys on days of the same shape you have not judged yet (status unjudged)',
+                        '这些处里，app 在同一次形状上还在买你没评过的日子的处数（status 为 unjudged）')
+const LINE_EMPTY_TIP = bi('this line has no words, only its 行首', '这一行没写字，只有行首')
+const ROW_TIP = bi('open this range in compare', '在 compare 里打开这段日期')
+const EDIT_TIP = bi("open this feedback's panel on the chart", '在图上打开这条 feedback 的面板')
+const DELETE_TIP = bi('delete this place (from every group it is in); the other places stay',
+                      '删掉这一处（从它所在的每一组里删）；别的处不动')
 const sessionProblem = computed(() => appLink.mapping?.session_problem ?? null)
+/** 会话段形状问题的悬停:后端的 session_problem_bi;老接口只有 session_problem 时按原话 */
+const sessionProblemTip = computed<Bi | null>(() =>
+  appLink.mapping?.session_problem_bi ?? (sessionProblem.value ? biJoin([sessionProblem.value]) : null))
 
 const st = (r: FeedbackRow) => fb.statusById[r.feedback.id]
 /** 行的颜色档:red 朱红、fixed 浅蓝、unjudged 与 unsure 浅黄(见 feedbackTone)。 */
 const toneOf = (r: FeedbackRow) => feedbackTone(st(r))
 const statusOf = (r: FeedbackRow) => st(r)?.status ?? null
 /** 状态的悬停:没取到、读不到行情的原因,或按天拆开的来由(同图上记号的悬停)。 */
-const statusTip = (r: FeedbackRow): string => feedbackStatusTip(st(r))
+const statusTip = (r: FeedbackRow): Bi => feedbackStatusTip(st(r))
 /** 会话原因标签:接口给了就挂(挂不挂后端已判过)。 */
 const tagOf = (r: FeedbackRow): string | null => st(r)?.tag ?? null
 const rangeText = (f: AnnFeedback) => (f.start === f.end ? f.start : `${f.start} – ${f.end}`)

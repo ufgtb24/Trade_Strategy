@@ -1,27 +1,27 @@
 <template>
   <div v-if="shown" class="ann-notices" data-testid="annotation-notices">
     <div v-if="ann.status === 'unavailable' || ann.status === 'load_failed'" class="notice"
-         data-testid="notice-annotations" :title="ann.loadError ?? ''">
+         data-testid="notice-annotations" :title="rawTip(ann.loadError)">
       <span class="key">annotations</span><span class="val">{{ ann.status }}</span>
     </div>
-    <div v-if="mismatch" class="notice" data-testid="notice-fingerprint" :title="fingerprintTip">
+    <div v-if="mismatch" class="notice" data-testid="notice-fingerprint" :title="tipText(fingerprintTip)">
       <span class="key">data_fingerprint</span><span class="val">mismatched</span>
     </div>
     <div v-if="ann.newConflicts.length" class="notice block" data-testid="notice-conflict"
-         title="both machines changed the same object before syncing; the later change is in effect">
+         :title="tipText(CONFLICT_TIP)">
       <div class="line">
         <span class="key">conflict</span><span class="val">×{{ ann.newConflicts.length }}</span>
-        <button type="button" class="ok" data-testid="notice-conflict-ok" title="seen; do not show these again" @click="ann.ackConflicts()">ok</button>
+        <button type="button" class="ok" data-testid="notice-conflict-ok" :title="tipText(CONFLICT_OK_TIP)" @click="ann.ackConflicts()">ok</button>
       </div>
       <div v-for="c in ann.newConflicts" :key="c.later.ref" class="line">
         <span class="key">{{ c.kind }}</span>
         <span v-if="label(c)" class="biz">{{ label(c) }}</span>
         <span v-else-if="feedbackLabel(c)" class="val">{{ feedbackLabel(c) }}</span>
-        <span class="key" title="the change in effect">later</span><span class="val">{{ c.later.machine }} {{ when(c.later.ts) }}</span>
-        <span class="key" title="the change it did not see">earlier</span><span class="val">{{ c.earlier ? `${c.earlier.machine} ${when(c.earlier.ts)}` : '—' }}</span>
+        <span class="key" :title="tipText(LATER_TIP)">later</span><span class="val">{{ c.later.machine }} {{ when(c.later.ts) }}</span>
+        <span class="key" :title="tipText(EARLIER_TIP)">earlier</span><span class="val">{{ c.earlier ? `${c.earlier.machine} ${when(c.earlier.ts)}` : '—' }}</span>
       </div>
     </div>
-    <div v-if="links.problem" class="notice" data-testid="notice-url" :title="urlTip">
+    <div v-if="links.problem" class="notice" data-testid="notice-url" :title="tipText(urlTip)">
       <span class="key">url</span>
       <template v-if="links.problem.code === 'not_found'">
         <span class="key">{{ links.problem.kind }}</span>
@@ -34,15 +34,15 @@
       <span class="val">{{ links.problem.code }}</span>
       <button type="button" class="ok" data-testid="notice-url-ok" @click="links.problem = null">ok</button>
     </div>
-    <div v-if="deleted" class="notice" data-testid="notice-undo" :data-kind="deleted.kind" :title="UNDO_TIP">
+    <div v-if="deleted" class="notice" data-testid="notice-undo" :data-kind="deleted.kind" :title="tipText(UNDO_TIP)">
       <span class="key">deleted</span><span class="val">{{ deleted.kind }}</span>
       <span v-if="deleted.feature" class="biz">{{ deleted.feature }}</span>
       <span class="key">{{ deleted.text }}</span>
-      <span v-if="deleted.boxes" class="key" title="boxes deleted with it">+{{ deleted.boxes }} {{ deleted.boxes === 1 ? 'box' : 'boxes' }}</span>
-      <span v-if="ann.lastDeletion?.cutsKept" class="key" data-testid="notice-cuts-kept" :title="CUTS_KEPT_TIP">annotated cut kept</span>
-      <button type="button" class="ok" data-testid="notice-undo-btn" title="put back what this delete removed"
+      <span v-if="deleted.boxes" class="key" :title="tipText(BOXES_TIP)">+{{ deleted.boxes }} {{ deleted.boxes === 1 ? 'box' : 'boxes' }}</span>
+      <span v-if="ann.lastDeletion?.cutsKept" class="key" data-testid="notice-cuts-kept" :title="tipText(CUTS_KEPT_TIP)">annotated cut kept</span>
+      <button type="button" class="ok" data-testid="notice-undo-btn" :title="tipText(UNDO_BTN_TIP)"
               @click="ann.undoDeletion()">undo</button>
-      <button type="button" class="ok" data-testid="notice-undo-ok" title="hide; this delete can no longer be undone"
+      <button type="button" class="ok" data-testid="notice-undo-ok" :title="tipText(UNDO_OK_TIP)"
               @click="ann.lastDeletion = null">ok</button>
     </div>
     <div v-if="ann.saveError" class="notice block" data-testid="notice-save">
@@ -50,7 +50,8 @@
         <span class="key">save</span><span class="val">rejected</span>
         <button type="button" class="ok" @click="ann.saveError = null">ok</button>
       </div>
-      <div v-for="(r, i) in ann.saveError" :key="i" class="line" data-testid="notice-save-reason" :title="r.message">
+      <div v-for="(r, i) in ann.saveError" :key="i" class="line" data-testid="notice-save-reason"
+           :title="r.message_bi ? tipText(r.message_bi) : rawTip(r.message)">
         <span class="val">{{ r.code }}</span>
         <template v-if="boxOf(r)">
           <span class="key">box</span>
@@ -86,6 +87,7 @@ import { useDirectLinkStore } from '../stores/directLinks'
 import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate/model'
 import { sampleLetters, sampleTag, triOf } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
+import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const ann = useAnnotationStore()
 const links = useDirectLinkStore()
@@ -94,13 +96,23 @@ const mismatch = computed(() => !!fp.value && !fp.value.consistent)
 const shown = computed(() => mismatch.value || ann.newConflicts.length > 0 || !!ann.saveError || !!links.problem
   || !!deleted.value || ann.status === 'unavailable' || ann.status === 'load_failed')
 
-const UNDO_TIP = 'undo the last delete: puts the deleted objects back under their old ids; '
-  + 'changes made since then are kept'
+const CONFLICT_TIP = bi('both machines changed the same object before syncing; the later change is in effect',
+  '两台机器在同步前改了同一个对象；后改的那次生效')
+const CONFLICT_OK_TIP = bi('seen; do not show these again', '看过了；不再显示这些')
+const LATER_TIP = bi('the change in effect', '生效的那次修改')
+const EARLIER_TIP = bi('the change it did not see', '它没看到的那次修改')
+const UNDO_TIP = bi('undo the last delete: puts the deleted objects back under their old ids; '
+  + 'changes made since then are kept',
+                    '撤销最近一次删除：把删掉的对象按原来的编号放回；之后做的修改都保留')
+const BOXES_TIP = bi('boxes deleted with it', '跟它一起删掉的框')
+const UNDO_BTN_TIP = bi('put back what this delete removed', '放回这次删掉的东西')
+const UNDO_OK_TIP = bi('hide; this delete can no longer be undone', '收起；这次删除就不能再撤销了')
 /** annotated cut kept 的悬停:删的反馈行首上拨过的切法记录还在,几份 */
-const CUTS_KEPT_TIP = computed(() => {
+const CUTS_KEPT_TIP = computed<Bi>(() => {
   const n = ann.lastDeletion?.cutsKept ?? 0
-  return `the annotated cut${n === 1 ? '' : 's'} dialed on this feedback's line heads ${n === 1 ? 'is' : 'are'} kept (${n}): `
-    + 'an annotated cut is a record of its own, deleting the feedback does not delete it'
+  return bi(`the 切法记录 dialed on this feedback's 行首 ${n === 1 ? 'is' : 'are'} kept (${n}): `
+    + 'a 切法记录 is a record of its own, deleting the feedback does not delete it',
+            `这条 feedback 的行首上拨过的切法记录还留着（${n}）：切法记录是单独的一种记录，删 feedback 不会删它`)
 })
 /** 最近一次删除写成一行:删的是什么(框带特征名)、股票与日期、一并删了几个框。 */
 const deleted = computed(() => {
@@ -114,25 +126,36 @@ const deleted = computed(() => {
   return { kind: head.kind, feature, text: `${v.symbol} ${v.start} – ${v.end}`, boxes }
 })
 
-const URL_FORMS = 'url forms: #symbol=<code>&date=<YYYY-MM-DD>, '
-  + '#symbol=<code>&date=<YYYY-MM-DD>&pattern=<pattern>&mode=compare, or #sample=<sample id>'
-const urlTip = computed(() => {
+const URL_FORMS = bi('url forms: #symbol=<code>&date=<YYYY-MM-DD>, '
+  + '#symbol=<code>&date=<YYYY-MM-DD>&pattern=<pattern>&mode=compare, or #sample=<sample id>',
+                     '链接的写法：#symbol=<code>&date=<YYYY-MM-DD>，'
+  + '#symbol=<code>&date=<YYYY-MM-DD>&pattern=<pattern>&mode=compare，或 #sample=<sample id>')
+/** 直达链接没跟成时的悬停(两版);raw 是链接里 # 后面的原文,按数据原样 */
+const urlTip = computed<Bi | null>(() => {
   const p = links.problem
-  if (!p) return ''
-  if (p.code === 'bad_url') return `unrecognized url: #${p.raw}\n${URL_FORMS}`
-  if (p.code === 'compare_unavailable') return `${p.reason}; opened in annotate instead`
-  if (p.kind === 'pattern') return `no pattern with this name in the annotations; opened in annotate instead`
-  return p.kind === 'sample' ? `no sample with this id in the annotations\n${URL_FORMS}`
-    : `not in the training snapshot's symbols; the chart is unchanged\n${URL_FORMS}`
+  if (!p) return null
+  if (p.code === 'bad_url') return biJoin([bi('unrecognized url: #', '认不出的链接：#'), p.raw, '\n', URL_FORMS])
+  if (p.code === 'compare_unavailable') return biJoin([p.reason, bi('; opened in annotate instead', '；改在 annotate 里打开')])
+  if (p.kind === 'pattern') {
+    return bi('no pattern with this name in the annotations; opened in annotate instead', '标注里没有叫这个名字的 pattern；改在 annotate 里打开')
+  }
+  return biJoin([p.kind === 'sample' ? bi('no sample with this id in the annotations', '标注里没有这个编号的 sample')
+    : bi("not in the training snapshot's symbols; the chart is unchanged", '训练数据快照的股票里没有它；图不变'), '\n', URL_FORMS])
 })
 
 const short = (s: string | null) => (s ? `${s.slice(0, 12)}…` : 'none')
-const fingerprintTip = computed(() => {
+const FINGERPRINT_HEAD = bi('annotations were made on another training snapshot; the chart is shown as usual',
+                            '标注是在另一份训练数据快照上做的；图照常显示')
+/** 指纹对不上的悬停:一句说明(两版),下面是 local / recorded 两行键值(指纹与批数是数据;本机读不到的原因
+ *  读后端的 local_error_bi,老接口没有时按原话) */
+const fingerprintTip = computed<Bi | null>(() => {
   const f = fp.value
-  if (!f) return ''
-  const rec = f.recorded.map(r => `${short(r.fingerprint)} (${r.batches} batches)`).join(', ')
-  return `annotations were made on another training snapshot; the chart is shown as usual\n`
-    + `local: ${short(f.local)}${f.local_error ? ` (${f.local_error})` : ''}\nrecorded: ${rec || 'none'}`
+  if (!f) return null
+  const rec = f.recorded.length
+    ? biJoin(f.recorded.map(r => bi(`${short(r.fingerprint)} (${r.batches} batches)`, `${short(r.fingerprint)}（${r.batches} 批）`)), ', ')
+    : 'none'
+  const why = f.local_error ? biJoin([bi(' (', '（'), f.local_error_bi ?? f.local_error, bi(')', '）')]) : null
+  return biJoin([FINGERPRINT_HEAD, `\nlocal: ${short(f.local)}`, why, '\nrecorded: ', rec])
 })
 
 /** 时间戳 20261103T091000.000Z → 2026-11-03 09:10 */

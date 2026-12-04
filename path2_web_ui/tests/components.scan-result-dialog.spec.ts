@@ -4,6 +4,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import ScanResultDialog from '../src/components/ScanResultDialog.vue'
 import * as api from '../src/api'
 import type { ScanHistoryEntry } from '../src/types'
+import { nextTick } from 'vue'
+import { tipLang } from '../src/i18n/tipText'
 
 const ROWS: ScanHistoryEntry[] = [
   { name: 'tb深度28-38', scan_ts: '20260729T100000', pattern_ids: ['bottom_burst'],
@@ -92,7 +94,7 @@ describe('ScanResultDialog · 显示 name + rename', () => {
     const stale = rows[0].find('.chip--stale')
     expect(stale.exists()).toBe(true)
     expect(stale.text()).toBe('bottom_burst')
-    expect(stale.attributes('title')).toContain('参数结构不一致')
+    expect(stale.attributes('title')).toContain('params structure differs')
     // row1:一致 → 无红 chip
     expect(rows[1].findAll('.chip--stale').length).toBe(0)
     // row2:bo_only 一致 + bottom_burst 无法判断 → 均无红 chip
@@ -116,7 +118,12 @@ describe('ScanResultDialog · 越过数据墙的旧扫描', () => {
     await flushPromises()
     const [old, fresh] = w.findAll('tbody tr')
     expect(old.find('.old-badge').text()).toBe('旧扫描')
-    expect(old.find('.old-badge').attributes('title')).toContain('请重新扫描')
+    expect(old.find('.old-badge').attributes('title')).toContain('run the 扫描 again')
+    tipLang.value = 'zh'
+    try {
+      await nextTick()
+      expect(old.find('.old-badge').attributes('title')).toContain('请重新扫描')
+    } finally { tipLang.value = 'en' }
     expect(old.findAll('.hits-num').length).toBe(0)
     expect(old.findAll('.na').map(x => x.text())).toEqual(['—', '—', '—'])
     expect(fresh.find('.old-badge').exists()).toBe(false)

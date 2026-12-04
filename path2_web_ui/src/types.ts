@@ -1,4 +1,6 @@
 // spec §7 后端 JSON 契约的 TS 镜像。字段名与后端严格一致。
+// 带 `_bi` 后缀的字段是同级原字段的悬停说明两版(path2_web/tip_text.py 的 bi);原字段原值保留给 Python 一侧读,前端显示只读 `_bi`。
+import type { Bi } from './i18n/tipText'
 
 export interface WhereRule {
   clause_id?: string; op?: string | null; threshold?: unknown
@@ -158,8 +160,10 @@ export interface AppMapping {
    *  这时 problem 非 null(mapping 不能用) */
   reference?: string | null
   problem: string | null
+  problem_bi?: Bi | null
   session?: MappingSession | null
   session_problem?: string | null
+  session_problem_bi?: Bi | null
 }
 /** mapping 的会话段:每轮开头的定格、由反馈等推出的条件、还没改好的反馈的原因标签(反馈编号 → 标签)、
  *  用户对反馈的逐天判断(反馈编号 → FeedbackVerdict)。 */
@@ -190,6 +194,7 @@ export interface FeedbackStatusItem {
   tag: string | null
   red: boolean
   reason: string | null
+  reason_bi?: Bi | null
   days?: FeedbackDays | null
 }
 /** 切法记录动过的一头在这一版的事实(后端 path2_web/annotation/cut_check.py 的 check_cut):user 是用户那天;app 是
@@ -231,6 +236,7 @@ export interface FeedbackStatusResp {
   items: FeedbackStatusItem[]
   cuts?: CutCheckItem[]
   reason: string | null
+  reason_bi?: Bi | null
 }
 
 export interface AttrRow {

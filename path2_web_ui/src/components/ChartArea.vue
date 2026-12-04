@@ -11,7 +11,7 @@
           v-for="opt in LEVEL_OPTIONS"
           :key="opt.value"
           :class="['level-btn', { active: level === opt.value }]"
-          :title="opt.title"
+          :title="tipText(opt.title)"
           @click="view.setLevel(opt.value)"
         >{{ opt.label }}</button>
         <!-- 现算的 app(顶栏切过来的,app 名写在顶栏):扫描的 pattern 选择与参数副本不适用 -->
@@ -35,7 +35,7 @@
           :key="t.key"
           :class="['level-btn', 'panel-toggle', { active: panels[t.refKey] }]"
           :data-testid="`panel-toggle-${t.key}`"
-          :title="t.title"
+          :title="tipText(t.title)"
           @click="panels.toggle(t.key)"
         >{{ t.label }}</button>
       </div>
@@ -54,13 +54,13 @@
     <KlineChart />
     <ColumnEdge v-if="annotating || showSidebar" class="edge" side="right" :tid="annotating ? 'ann-edge' : 'detail-edge'"
                 :collapsible="annotating" :collapsed="annotating && annCollapsed"
-                close-tip="收起标注侧栏(Shift+R)" open-tip="打开标注侧栏(Shift+R)"
+                :close-tip="ANN_CLOSE_TIP" :open-tip="ANN_OPEN_TIP"
                 @toggle="annCollapsed = !annCollapsed" @dragstart="onRightDragStart" @drag="onRightDrag" />
     <AnnotationSidebar v-if="annotating" v-show="!annCollapsed" ref="rightEl" class="sidebar" :style="annStyle" />
     <DetailSidebar v-else-if="showSidebar" ref="rightEl" :style="detailStyle" />
     <!-- scan 档没加载扫描(no_scan):图区空着,只写 no_scan;左栏照旧是扫描面板与空列表 -->
     <div v-if="noScan" class="no-scan" data-testid="no-scan"
-         title="no scan loaded; open or run one in the left panel">no_scan</div>
+         :title="tipText(NO_SCAN_TIP)">no_scan</div>
     <WorkingCopyDrawer :open="drawerOpen" @close="drawerOpen = false" />
     <!-- Task 12 · 全局一次性提示(如 scan 完成自动固化 WC) -->
     <div v-if="view.toastMsg" class="toast">{{ view.toastMsg }}</div>
@@ -79,6 +79,9 @@ import DormantDraftBanner from './DormantDraftBanner.vue'
 import AnnotationSidebar from './AnnotationSidebar.vue'
 import AnnotationNotices from './AnnotationNotices.vue'
 import ColumnEdge from './ColumnEdge.vue'
+import { bi, tipText, type Bi } from '../i18n/tipText'
+const ANN_CLOSE_TIP = bi('collapse the 标注侧栏 (Shift+R)', '收起标注侧栏（Shift+R）')
+const ANN_OPEN_TIP = bi('open the 标注侧栏 (Shift+R)', '打开标注侧栏（Shift+R）')
 import { ANN_SIZE, DETAIL_SIZE, rightDragged, rightStyle } from './columnLayout'
 import { useViewStore } from '../stores/view'
 import { usePanelsStore, type PanelKey } from '../stores/panels'
@@ -149,17 +152,19 @@ function onDeleteKey(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onDeleteKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onDeleteKey))
 
-const LEVEL_OPTIONS: { value: Level; label: string; title: string }[] = [
-  { value: 'in_hit', label: 'in_hit', title: '仅显示进了某一次 hit 的事件' },
-  { value: 'qualified', label: 'qualified', title: '显示进了 hit 或参与诊断 trace 的事件' },
-  { value: 'detected', label: 'detected', title: '显示所有被 detector 检出的事件' },
+const LEVEL_OPTIONS: { value: Level; label: string; title: Bi }[] = [
+  { value: 'in_hit', label: 'in_hit', title: bi('show only 事件 that are in some hit', '仅显示进了某一次 hit 的事件') },
+  { value: 'qualified', label: 'qualified',
+    title: bi('show 事件 that are in a hit or take part in a diagnosis trace', '显示进了 hit 或出现在诊断留痕里的事件') },
+  { value: 'detected', label: 'detected', title: bi('show every 事件 the detector found', '显示所有被 detector 检出的事件') },
 ]
 
-const PANEL_TOGGLES: { key: PanelKey; refKey: 'showTopology' | 'showSidebar' | 'showSlider'; label: string; title: string }[] = [
-  { key: 'topology', refKey: 'showTopology', label: 'Topology', title: '显示/隐藏拓扑面板' },
-  { key: 'sidebar',  refKey: 'showSidebar',  label: 'Sidebar',  title: '显示/隐藏右侧诊断侧栏' },
-  { key: 'slider',   refKey: 'showSlider',   label: 'Slider',   title: '显示/隐藏 K 线下方缩放滑块' },
+const PANEL_TOGGLES: { key: PanelKey; refKey: 'showTopology' | 'showSidebar' | 'showSlider'; label: string; title: Bi }[] = [
+  { key: 'topology', refKey: 'showTopology', label: 'Topology', title: bi('show / hide the 拓扑面板', '显示 / 隐藏拓扑面板') },
+  { key: 'sidebar',  refKey: 'showSidebar',  label: 'Sidebar',  title: bi('show / hide the 诊断侧栏 on the right', '显示 / 隐藏右侧诊断侧栏') },
+  { key: 'slider',   refKey: 'showSlider',   label: 'Slider',   title: bi('show / hide the zoom slider below the bars', '显示 / 隐藏 K 线下方缩放滑块') },
 ]
+const NO_SCAN_TIP = bi('no 扫描 loaded; open or run one in the left panel', '没加载扫描；在左栏打开或跑一个')
 
 // compare 下只留拓扑开关:诊断侧栏不出、缩放滑块常显
 const panelToggles = computed(() => (annotating.value ? PANEL_TOGGLES.filter(t => t.key === 'topology') : PANEL_TOGGLES))

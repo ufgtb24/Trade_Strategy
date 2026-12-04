@@ -351,8 +351,9 @@ def test_feedback_status_reads_bars_only_until_train_end(tmp_path, full_dir, mon
         body = r.json()
         if pattern == "p":
             assert [i["status"] is not None for i in body["items"]] == [True, True]
-        # reason 会照抄请求里的 pattern 名(参数,不是行情日期),不算
-        dates = re.findall(r"\d{4}-\d{2}-\d{2}", json.dumps({k: v for k, v in body.items() if k != "reason"}))
+        # reason 与它的两版 reason_bi 会照抄请求里的 pattern 名(参数,不是行情日期),不算
+        dates = re.findall(r"\d{4}-\d{2}-\d{2}",
+                           json.dumps({k: v for k, v in body.items() if k not in ("reason", "reason_bi")}))
         assert all(d <= TRAIN_END for d in dates)
     assert len(seen) == 4 and max(seen) <= pd.Timestamp(TRAIN_END)   # 两只股票各读一次、切一次(之后走缓存)
 

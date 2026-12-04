@@ -56,6 +56,7 @@
 import type { EventDict, HitDict, Topology } from '../types'
 import { buyDaysOf } from '../render/fold'
 import type { AnnLineNode, FeedbackReference, FeedbackTarget, SeenFrom } from './model'
+import { bi, biJoin, type Bi } from '../i18n/tipText'
 
 /** 一段日期 [起, 止](YYYY-MM-DD,两端都含)。 */
 export type Span = [string, string]
@@ -394,11 +395,17 @@ export function blockDates(seen: readonly (readonly [string, string])[]): string
  * 块的悬停:node 名、见到的段从哪来,和见到的各段写全的起止(一行一段);没有段写这一处当前版没有它的事件、补认怎么补。
  * from 是块存下的 seen_from(缺省按当前版的 hit 写)。
  */
-export function blockTitle(node: string, seen: readonly (readonly [string, string])[], from?: SeenFrom): string {
-  if (!seen.length) return `${node}: no event of it here in the current app; to say one should be here, `
-    + 'click add, then drag a span on the main chart'
-  const head = from === 'candidate' ? `${node}: the current app does not buy here; segments of a candidate here that did not become a buy`
-    : from === 'old' ? `${node}: the current app does not buy here and has no candidate with it; segments saved with this feedback`
-      : `${node}: the app's segments here`
-  return [head, ...seen.map(([a, b]) => (a === b ? a : `${a} – ${b}`))].join('\n')
+export function blockTitle(node: string, seen: readonly (readonly [string, string])[], from?: SeenFrom): Bi {
+  if (!seen.length) {
+    return bi(`${node}: no 事件 of it here in the current app; to say one should be here, click add, then drag a span on the 主图`,
+              `${node}：当前 app 在这里没有它的事件；要说这里该有一个，点 add，再在主图上拖一段`)
+  }
+  const head = from === 'candidate'
+    ? bi(`${node}: the current app does not buy here; segments of a candidate here that did not become a buy point`,
+         `${node}：当前 app 在这里不买；下面是这里一个没成为 buy point 的候选的各段`)
+    : from === 'old'
+      ? bi(`${node}: the current app does not buy here and has no candidate with it; segments saved with this feedback`,
+           `${node}：当前 app 在这里不买，也没有带它的候选；下面是这条 feedback 存下的各段`)
+      : bi(`${node}: the app's segments here`, `${node}：app 在这里的各段`)
+  return biJoin([head, ...seen.map(([a, b]) => (a === b ? a : `${a} – ${b}`))], '\n')
 }

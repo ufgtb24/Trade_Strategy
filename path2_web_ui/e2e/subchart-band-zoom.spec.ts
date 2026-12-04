@@ -77,7 +77,7 @@ test('C1: 点 + 按钮 → sub-inner height 涨、主图 flex 缩、readout 显�
   const h0Sub = (await subInner.boundingBox())!.height
   const h0Main = (await mainChart.boundingBox())!.height
 
-  const plusBtn = page.locator('.band-zoom-controls button[title*="放大"]')
+  const plusBtn = page.locator('.band-zoom-controls [data-testid="band-zoom-plus"]')
   for (let i = 0; i < 7; i++) {
     await plusBtn.click()
     await page.waitForTimeout(150)
@@ -92,15 +92,15 @@ test('C1: 点 + 按钮 → sub-inner height 涨、主图 flex 缩、readout 显�
 
 test('C2: 点 ↺ 按钮 → factor 回 1.0×、sub-inner height 回初始、↺ disabled', async ({ page }) => {
   // 先 + 一次
-  await page.locator('.band-zoom-controls button[title*="放大"]').click()
+  await page.locator('.band-zoom-controls [data-testid="band-zoom-plus"]').click()
   await page.waitForTimeout(200)
   await expect(page.locator('.band-zoom-readout')).toContainText('1.2×')
 
   // ↺ 回 1.0
-  await page.locator('.band-zoom-controls button[title*="复位"]').click()
+  await page.locator('.band-zoom-controls [data-testid="band-zoom-reset"]').click()
   await page.waitForTimeout(200)
   await expect(page.locator('.band-zoom-readout')).toContainText('1.0×')
-  await expect(page.locator('.band-zoom-controls button[title*="复位"]')).toBeDisabled()
+  await expect(page.locator('.band-zoom-controls [data-testid="band-zoom-reset"]')).toBeDisabled()
 })
 
 test('C3: Shift+wheel over sub-outer → factor × 1.1(相对步进)', async ({ page }) => {
@@ -145,9 +145,9 @@ test('C4: 主图区 Shift+wheel = noop(readout 不变、页面不滚动)', async
 
 test('C5: 持久化 → factor=1.4 set → reload → 保留', async ({ page }) => {
   // 连 + 两次 → 1.4×
-  await page.locator('.band-zoom-controls button[title*="放大"]').click()
+  await page.locator('.band-zoom-controls [data-testid="band-zoom-plus"]').click()
   await page.waitForTimeout(150)
-  await page.locator('.band-zoom-controls button[title*="放大"]').click()
+  await page.locator('.band-zoom-controls [data-testid="band-zoom-plus"]').click()
   await page.waitForTimeout(150)
   await expect(page.locator('.band-zoom-readout')).toContainText('1.4×')
 

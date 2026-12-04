@@ -16,15 +16,20 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from path2_web.tip_text import bi
+
 TRAIN_END = "2025-12-31"     # 训练段末日:网页读行情的硬上限(代码常量,不从配置读)
 
 _SYMBOL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.\-]{0,14}$")
 
 
 def check_symbol(symbol) -> str:
-    """代码名格式校验:不合格(含路径分隔符、..、空白等,防路径穿越)→ ValueError。返回原样的代码名。"""
+    """代码名格式校验:不合格(含路径分隔符、..、空白等,防路径穿越)→ ValueError。返回原样的代码名。
+    异常带 tip 属性:悬停说明的两版(path2_web/tip_text.py 的 bi),中文版即原话。"""
     if not isinstance(symbol, str) or not _SYMBOL_RE.fullmatch(symbol) or ".." in symbol:
-        raise ValueError(f"非法代码: {symbol!r}")
+        err = ValueError(f"非法代码: {symbol!r}")
+        err.tip = bi(f"invalid symbol: {symbol!r}", str(err))
+        raise err
     return symbol
 
 

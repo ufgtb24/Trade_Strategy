@@ -1,6 +1,7 @@
 // 视图状态:mode / scanFile / symbol / activePatternId / node 显隐 / 选中对象;
 // 派生 unionRows/sortedRows/pattern/currentAnalysis/effective 三件套。
 import { defineStore, acceptHMRUpdate } from 'pinia'
+import { bi, type Bi } from '../i18n/tipText'
 
 // ─────────────────────────────────────────────────────────────────
 // v2 event-debug-multi-anchor(2026-07-15) · anchorsOf 表 + findBoBar helper
@@ -19,7 +20,8 @@ export type DebugAnchor = {
   label: string
   hint: string
   disabled?: boolean
-  disabledReason?: string
+  /** disabled 时的悬停说明(两版) */
+  disabledReason?: Bi
 }
 
 export function findBoBar(anchorBoIds: string | readonly string[], events: readonly any[]): number | null {
@@ -61,7 +63,8 @@ function tbContainerAnchors(e: any, events: readonly any[]): DebugAnchor[] {
       hint: '停在容器 attempt 入口(每 burst 一次)· 看本 burst 机器锚点(bo/global_bottom)起点',
       disabled: boBar == null,
       disabledReason: boBar == null
-        ? `未找到 anchor bo event (id=${String(e.anchor_bo_id ?? '')}), 可改用 tb_seg 段调试`
+        ? bi(`anchor bo 事件 not found (id=${String(e.anchor_bo_id ?? '')}); debug with the tb_seg segments instead`,
+             `未找到 anchor bo 事件（id=${String(e.anchor_bo_id ?? '')}），可改用 tb_seg 段调试`)
         : undefined,
     },
     {
@@ -125,7 +128,8 @@ function tbV1Anchors(e: any, events: readonly any[]): DebugAnchor[] {
       hint: '停在本 burst 状态机入口(每 burst 一次)· 看 global_bottom(span 内 measure 最小)与 vol 起点',
       disabled: boBar == null,
       disabledReason: boBar == null
-        ? `未找到 anchor bo event (id=${String(e.anchor_bo_id ?? '')})`
+        ? bi(`anchor bo 事件 not found (id=${String(e.anchor_bo_id ?? '')})`,
+             `未找到 anchor bo 事件（id=${String(e.anchor_bo_id ?? '')}）`)
         : undefined,
     },
     {

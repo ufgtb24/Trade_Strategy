@@ -64,7 +64,7 @@
             <select class="src-select" data-testid="param-source"
                     :data-pid="p.pattern_id"
                     v-model="paramSource[p.pattern_id]"
-                    title="本次扫描该 pattern 用哪份参数"
+                    :title="tipText(PARAM_SOURCE_TIP)"
                     @click.stop
                     @change="onParamSourceChange(p.pattern_id)">
               <option v-for="f in (paramFiles[p.pattern_id] ?? ['params.yaml'])"
@@ -97,6 +97,9 @@ import { useViewStore } from '../stores/view'
 import { listParamFiles } from '../api'
 import { restoreSelectedPatterns, resolveParamSource } from './paramsEditorState'
 import { validateScanName } from '../shared/scanName'
+import { bi, tipText } from '../i18n/tipText'
+
+const PARAM_SOURCE_TIP = bi('which params file this pattern uses in this 扫描', '本次扫描该 pattern 用哪份参数')
 
 const SELECTED_LS_KEY = 'p2wc:scan:selectedPatterns'
 const PARAM_SRC_LS_PREFIX = 'p2wc:scan:paramSource:'

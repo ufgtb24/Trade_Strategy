@@ -11,8 +11,11 @@ import {
 import { HITS_FILL } from '../src/render/subGeometry'
 import { VERMILION } from '../src/render/annotateLanes'
 import { feedbackStatusTip } from '../src/annotate/feedback'
+import { tipLang, tipText } from '../src/i18n/tipText'
 import type { EventDict, HitDict } from '../src/types'
 import type { AnnFeedback } from '../src/annotate/model'
+/** 反馈记号悬停取当前语言(默认 en) */
+const tipOf = (...a: Parameters<typeof feedbackTip>): string => tipText(feedbackTip(...a))
 
 const bars = Array.from({ length: 12 }, (_, i) =>
   ({ date: `2025-01-${String(i + 2).padStart(2, '0')}`, o: 1, h: 1, l: 1, c: 1, v: 1, rv: 1 }))
@@ -237,7 +240,7 @@ describe('反馈带的记号', () => {
   it('悬停写全:点出的 node(拓扑里没有的原样)、理由(转义)、状态、原因标签、pos sample inside;不提旧版本 / 过期', () => {
     const f = fb('f-pc-1', DATES[1], DATES[4], { target: 'family', family_start: DATES[0],
                                               note: 'a<b & "c"', nodes: ['plateau', 'gone_node'] })
-    const html = feedbackTip(f, { status: 'matched', tag: 'for_tuning', red: true, reason: null }, true, 2)
+    const html = tipOf(f, { status: 'matched', tag: 'for_tuning', red: true, reason: null }, true, 2)
     for (const s of ['nodes: plateau, gone_node', 'status: matched', 'tag: for_tuning',
                      'pos sample inside', `family_start: ${DATES[0]}`, 'a&lt;b &amp; &quot;c&quot;']) {
       expect(html).toContain(s)
@@ -249,7 +252,7 @@ describe('反馈带的记号', () => {
     expect(order.every(i => i >= 0)).toBe(true)
     expect([...order].sort((x, y) => x - y)).toEqual(order)
     expect(html).not.toMatch(/stale|outdated|old version|过期|旧版/)
-    const bare = feedbackTip(fb('x', DATES[1], DATES[1], { note: undefined }), undefined, false)
+    const bare = tipOf(fb('x', DATES[1], DATES[1], { note: undefined }), undefined, false)
     expect(bare).toContain('status: null')
     expect(bare).toContain(`range: ${DATES[1]}<br/>`)
     expect(bare).not.toContain('pos sample inside')
@@ -260,13 +263,13 @@ describe('反馈带的记号', () => {
   it('悬停写状态的来由:按天拆开的买点日(范围里一天都没有写 none,其余几组有才写),排在 status 之后、tag 之前', () => {
     const f = fb('f-pc-92', DATES[1], DATES[2], { target: 'family', family_start: DATES[0], note: '放量不够' })
     const days = { in_range: [], upheld: ['2025-05-08', '2025-05-09'], unjudged: [], cleared: [], pos_sample: [] }
-    const html = feedbackTip(f, { status: 'matched', tag: 'unhandled', red: true, reason: null, days }, false)
+    const html = tipOf(f, { status: 'matched', tag: 'unhandled', red: true, reason: null, days }, false)
     expect(html).toContain('in_range: none')
     expect(html).toContain('upheld: 2025-05-08, 2025-05-09')
     expect(html).not.toMatch(/unjudged:|cleared:|pos_sample:/)
     const order = ['status: ', 'in_range: ', 'upheld: ', 'tag: '].map(k => html.indexOf(k))
     expect([...order].sort((x, y) => x - y)).toEqual(order)
-    const all = feedbackTip(f, { status: 'unjudged', tag: null, red: false, reason: null,
+    const all = tipOf(f, { status: 'unjudged', tag: null, red: false, reason: null,
                                  days: { in_range: [], upheld: [], unjudged: ['2025-03-28'], cleared: ['2025-05-08'],
                                          pos_sample: ['2025-05-12'] } }, false)
     expect(all).toContain('unjudged: 2025-03-28')
@@ -276,17 +279,20 @@ describe('反馈带的记号', () => {
     const many = ['01', '02', '03', '06', '07', '08'].map(d => `2025-01-${d}`)
     expect(daysText(many)).toBe('2025-01-01, 2025-01-02, 2025-01-03 +3')
     expect(daysText(many.slice(0, 4))).toBe('2025-01-01, 2025-01-02, 2025-01-03, 2025-01-06')
-    expect(feedbackTip(f, { status: 'unmatched', tag: null, red: false, reason: null,
+    expect(tipOf(f, { status: 'unmatched', tag: null, red: false, reason: null,
                             days: { in_range: many, upheld: [], unjudged: [], cleared: [], pos_sample: [] } }, false))
       .toContain('in_range: 2025-01-01, 2025-01-02, 2025-01-03 +3')
     // 没取到状态、读不到行情(days 为 null)时没有来由几行
-    expect(feedbackTip(f, { status: null, tag: null, red: false, reason: 'no bars', days: null }, false)).not.toContain('in_range')
+    expect(tipOf(f, { status: null, tag: null, red: false, reason: 'no bars', days: null }, false)).not.toContain('in_range')
     // 侧栏行与面板里状态那一格的悬停:同样的来由,一行一组;没取到 / 读不到行情写原因
-    expect(feedbackStatusTip({ status: 'matched', tag: null, red: true, reason: null, days }))
+    expect(tipText(feedbackStatusTip({ status: 'matched', tag: null, red: true, reason: null, days })))
       .toBe('in_range: none\nupheld: 2025-05-08, 2025-05-09')
-    expect(feedbackStatusTip(undefined)).toBe('status not read yet')
-    expect(feedbackStatusTip({ status: null, tag: null, red: false, reason: 'AAA: no bars', days: null })).toBe('AAA: no bars')
-    expect(feedbackStatusTip({ status: 'unmatched', tag: null, red: false, reason: null })).toBe('status under the current app')
+    expect(tipText(feedbackStatusTip(undefined)))
+.toBe('status not read yet')
+    expect(tipText(feedbackStatusTip({ status: null, tag: null, red: false, reason: 'AAA: no bars', days: null })))
+.toBe('AAA: no bars')
+    expect(tipText(feedbackStatusTip({ status: 'unmatched', tag: null, red: false, reason: null })))
+.toBe('status under the current app')
   })
 
   it('悬停:以前存下的记录上的 answer、dag 不写,也不出 undefined', () => {
@@ -297,18 +303,37 @@ describe('反馈带的记号', () => {
       fb('f-pc-4', DATES[1], DATES[4], { answer: 'off_pattern', note: '缺一段', dag: true }),
     ]
     for (const f of olds) {
-      const html = feedbackTip(f, undefined, false)
+      const html = tipOf(f, undefined, false)
       expect(html).not.toMatch(/answer|off_pattern|\bneg\b|dag|undefined/)
     }
-    expect(feedbackTip(olds[2], undefined, false)).toContain('nodes: plateau<br/>')
-    expect(feedbackTip(olds[3], undefined, false)).not.toContain('nodes:')
-    expect(feedbackTip(fb('f-pc-5', DATES[1], DATES[4]), undefined, false)).not.toMatch(/answer|undefined/)
+    expect(tipOf(olds[2], undefined, false)).toContain('nodes: plateau<br/>')
+    expect(tipOf(olds[3], undefined, false)).not.toContain('nodes:')
+    expect(tipOf(fb('f-pc-5', DATES[1], DATES[4]), undefined, false)).not.toMatch(/answer|undefined/)
   })
 
   it('悬停:所在的 issue 有两处以上时多一行 shared: n places;只有一处不写', () => {
     const f = fb('f-pc-1', DATES[1], DATES[4], { note: 'x', issue: 'i-pc-1' })
-    expect(feedbackTip(f, undefined, false, 3)).toContain(`range: ${DATES[1]} … ${DATES[4]}<br/>shared: 3 places<br/>`)
-    expect(feedbackTip(f, undefined, false, 1)).not.toContain('shared')
-    expect(feedbackTip(f, undefined, false)).not.toContain('shared')
+    expect(tipOf(f, undefined, false, 3)).toContain(`range: ${DATES[1]} … ${DATES[4]}<br/>shared: 3 places<br/>`)
+    expect(tipOf(f, undefined, false, 1)).not.toContain('shared')
+    expect(tipOf(f, undefined, false)).not.toContain('shared')
+  })
+
+  it('两版只差 reason 的值(读 reason_bi);键与 pos sample inside 等短标签不翻;没有 reason_bi 时按 reason 原样', () => {
+    const f = fb('f-pc-7', DATES[1], DATES[2])
+    const st = { status: null, tag: null, red: false, reason: 'AAA: no bars', days: null,
+                 reason_bi: { en: 'AAA: no bars', zh: 'AAA：没有行情' } }
+    try {
+      tipLang.value = 'zh'
+      const zh = tipOf(f, st, true)
+      expect(zh).toContain('reason: AAA：没有行情')
+      expect(zh).toContain('status: null')
+      expect(zh).toContain('pos sample inside')
+      expect(tipText(feedbackStatusTip(st))).toBe('AAA：没有行情')
+      expect(tipText(feedbackStatusTip(undefined))).toBe('状态还没取到')
+      expect(tipOf(f, { ...st, reason_bi: undefined }, false)).toContain('reason: AAA: no bars')
+    } finally {
+      tipLang.value = 'en'
+    }
+    expect(tipOf(f, st, false)).toContain('reason: AAA: no bars')
   })
 })

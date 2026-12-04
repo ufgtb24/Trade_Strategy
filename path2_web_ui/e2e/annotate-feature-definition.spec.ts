@@ -41,7 +41,7 @@ test.describe('特征定义能改', () => {
     await name(page, '横盘')
     const input = page.getByTestId('definition-input')
     await expect(input).toHaveAttribute('placeholder', NEW_HINT)
-    await expect(input).toHaveAttribute('title', /First line is the gloss: keep its meaning, or start a new feature/)
+    await expect(input).toHaveAttribute('title', /First line is the gloss: keep its meaning, or start a new 特征/)
     expect(await hints(page)).not.toContain('fixed once written')
     await input.fill('窄幅震荡')
     await input.blur()

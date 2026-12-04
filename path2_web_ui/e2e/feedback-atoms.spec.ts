@@ -198,7 +198,7 @@ test.describe('原话里嵌原子(new_step + 手写 mapping,CRNC)', () => {
     // 悬停在原子上:写着这是原子、该往原子里放什么(D6)
     const b = await atomBox(page)
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
-    await expect(note(page)).toHaveAttribute('title', /^atom: .*\nPut in an atom what can be seen on the chart/s)
+    await expect(note(page)).toHaveAttribute('title', /^atom: .*\nPut in a 原子 what can be seen on the chart/s)
     await page.mouse.move(b.x - 40, b.y + b.height / 2)
     await expect(note(page)).toHaveAttribute('title', '')
     await shot(page, testInfo, 'feedback-atoms-panel.png')

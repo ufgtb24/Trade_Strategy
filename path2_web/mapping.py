@@ -62,7 +62,8 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
   在买就还算这条的错),cleared 是「不算」(这天不计)。两个键都可省(省了当空);日期写 YYYY-MM-DD,加不加引号都行
   (不加引号被 YAML 读成日期,带出时转成字符串);同一天不能既 upheld 又 cleared。它只决定反馈的颜色(判法见
   path2_web/annotation/match.py 的 feedback_check),不进 app 的条件;
-- 形状问题只记进 session_problem(一句英文),不进 problem:会话段写坏了不影响 compare 用这个 mapping;
+- 形状问题只记进 session_problem(一句英文;悬停用的两版在 session_problem_bi),不进 problem:会话段写坏了
+  不影响 compare 用这个 mapping;
   这时 session 为 None。没写会话段时 session、session_problem 都是 None;
 - 反馈编号、样本编号在不在标注里由前端核对(后端不读标注);where 不对着 dag 查(推出的条件可能还没写进 app)。
 
@@ -71,7 +72,8 @@ compare 把 map 了的特征轨放在它对的 node 那组 band(这个 node 及�
 样本、框和 app 怎么对、认没认出,按样本日 / 框终点那天配对那一格读(path2_web_ui/src/stores/compare.ts)。
 app 模式与 compare 的 band 表头都在 node 名后写对到它的特征名。
 
-读的时候查出来的问题(problem,一句话;有问题的 mapping 不能用:compare 叠加与反馈状态都停用):
+读的时候查出来的问题(problem,一句英文;悬停用的两版在 problem_bi;有问题的 mapping 不能用:compare 叠加与反馈状态
+都停用):
 - 文件读不懂、pattern 不是非空字符串、features 不是「字符串 → 字符串」;
 - 没写 reference、reference 不是非空字符串,或它指的 node 不在这个 app 的 dag 里(含指向子结构 node 的子 node);
 - features 里的 node 不在这个 app 的 dag 里;
@@ -87,6 +89,8 @@ import datetime as dt
 from pathlib import Path
 
 import yaml
+
+from path2_web.tip_text import bi
 
 MAPPING_FILE = "mapping.yaml"
 
@@ -132,13 +136,15 @@ def _reference_nodes(spec) -> set[str]:
     return {nid for nid, n in by_id.items() if independent(nid) or independent(getattr(n, "produced_by", None))}
 
 
-def _reference(app: str, raw, spec) -> tuple[str | None, str | None]:
-    """mapping 的 reference:(合格时的 node_id,否则 None;问题一句英文,合格时 None)。"""
+def _reference(app: str, raw, spec) -> tuple[str | None, dict | None]:
+    """mapping 的 reference:(合格时的 node_id,否则 None;问题的两版 bi,合格时 None)。"""
     ref = raw.get("reference") if isinstance(raw, dict) else None
     if not isinstance(ref, str) or not ref.strip():
-        return None, "reference must name the reference node of the app (a node_id)"
+        return None, bi("reference must name the reference node of the app (a node_id)",
+                        "reference 要写这个 app 的 reference node（一个 node_id）")
     if ref not in _reference_nodes(spec):
-        return None, f"reference node not in app {app} (or nested too deep): {ref}"
+        return None, bi(f"reference node not in app {app} (or nested too deep): {ref}",
+                        f"reference node 不在 app {app} 里（或嵌套太深）：{ref}")
     return ref, None
 
 
@@ -167,61 +173,85 @@ def _day(v) -> str | None:
     return None
 
 
-def _verdicts_problem(verdicts) -> str | None:
-    """会话段 verdicts 的形状问题(一句英文);形状对时返回 None。规则见模块说明「会话段」。"""
+def _verdicts_problem_bi(verdicts) -> dict | None:
+    """会话段 verdicts 的形状问题(两版 bi,英文版即原来的一句英文);形状对时返回 None。规则见模块说明「会话段」。"""
     if not isinstance(verdicts, dict) or not all(isinstance(k, str) and k for k in verdicts):
-        return "session.verdicts must map feedback ids to {upheld, cleared}"
+        return bi("session.verdicts must map feedback ids to {upheld, cleared}",
+                  "session.verdicts 要把 feedback 编号对到 {upheld, cleared}")
     for fid, v in verdicts.items():
         if not isinstance(v, dict) or not set(v) <= _VERDICT_KEYS:
-            return f"session.verdicts.{fid} must be a mapping with keys upheld / cleared"
+            return bi(f"session.verdicts.{fid} must be a mapping with keys upheld / cleared",
+                      f"session.verdicts.{fid} 要写成键值表，键只能是 upheld / cleared")
         for key, days in v.items():
             if not isinstance(days, list) or any(_day(d) is None for d in days):
-                return f"session.verdicts.{fid}.{key} must be a list of dates (YYYY-MM-DD)"
+                return bi(f"session.verdicts.{fid}.{key} must be a list of dates (YYYY-MM-DD)",
+                          f"session.verdicts.{fid}.{key} 要写成日期的数组（YYYY-MM-DD）")
         both = sorted({_day(d) for d in v.get(VERDICT_UPHELD) or []} & {_day(d) for d in v.get(VERDICT_CLEARED) or []})
         if both:
-            return f"session.verdicts.{fid} has days both upheld and cleared: {', '.join(both)}"
+            return bi(f"session.verdicts.{fid} has days both upheld and cleared: {', '.join(both)}",
+                      f"session.verdicts.{fid} 里有的日子既 upheld 又 cleared：{', '.join(both)}")
     return None
 
 
-def _session_problem(session) -> str | None:
-    """会话段的形状问题(一句英文);形状对时返回 None。规则见模块说明「会话段」。"""
+def _session_problem_bi(session) -> dict | None:
+    """会话段的形状问题(两版 bi,英文版即原来的一句英文);形状对时返回 None。规则见模块说明「会话段」。"""
     if not isinstance(session, dict) or not set(session) <= _SESSION_KEYS:
-        return "session must be a mapping with keys snapshot / conditions / tags / verdicts"
+        return bi("session must be a mapping with keys snapshot / conditions / tags / verdicts",
+                  "session 要写成键值表，键只能是 snapshot / conditions / tags / verdicts")
     snap = session.get("snapshot")
     if snap is not None:
         if not isinstance(snap, dict) or not {"seen", "samples"} <= set(snap) <= _SNAPSHOT_KEYS:
-            return "session.snapshot must have seen and samples (and optionally at)"
+            return bi("session.snapshot must have seen and samples (and optionally at)",
+                      "session.snapshot 要有 seen 和 samples（at 可有可无）")
         seen = snap["seen"]
         if not isinstance(seen, dict) or not all(
                 isinstance(k, str) and k and type(v) is int and v >= 0 for k, v in seen.items()):
-            return "session.snapshot.seen must map machine names to batch numbers >= 0"
+            return bi("session.snapshot.seen must map machine names to batch numbers >= 0",
+                      "session.snapshot.seen 要把机器名对到 >= 0 的批次序号")
         if not _str_list(snap["samples"]):
-            return "session.snapshot.samples must be a list of sample ids"
+            return bi("session.snapshot.samples must be a list of sample ids",
+                      "session.snapshot.samples 要写成 sample 编号的数组")
         if "at" in snap and not isinstance(snap["at"], (str, dt.date)):
-            return "session.snapshot.at must be a date or a string"
+            return bi("session.snapshot.at must be a date or a string", "session.snapshot.at 要写成日期或字符串")
     conds = session.get("conditions")
     if conds is not None:
         if not isinstance(conds, list) or not all(
                 isinstance(c, dict) and set(c) == _CONDITION_KEYS and isinstance(c["where"], str)
                 and c["where"].strip() and _str_list(c["from"]) and isinstance(c["state"], str) for c in conds):
-            return "session.conditions must be a list of {where, from, state}"
+            return bi("session.conditions must be a list of {where, from, state}",
+                      "session.conditions 要写成 {where, from, state} 的数组")
     tags = session.get("tags")
     if tags is not None:
         if not isinstance(tags, dict) or not all(isinstance(k, str) and k for k in tags):
-            return "session.tags must map feedback ids to tags"
+            return bi("session.tags must map feedback ids to tags", "session.tags 要把 feedback 编号对到原因标签")
         bad = sorted({str(v) for v in tags.values() if v not in SESSION_TAGS})
         if bad:
-            return f"session.tags has unknown tags: {', '.join(bad)}"
+            return bi(f"session.tags has unknown tags: {', '.join(bad)}",
+                      f"session.tags 里有不认识的原因标签：{', '.join(bad)}")
     verdicts = session.get("verdicts")
     if verdicts is not None:
-        return _verdicts_problem(verdicts)
+        return _verdicts_problem_bi(verdicts)
     return None
+
+
+def _session_problem(session) -> str | None:
+    """会话段的形状问题(一句英文,即 _session_problem_bi 的英文版);形状对时返回 None。
+    会话账本的写入(path2_web/annotation/ledger.py)与开轮检查(path2_web/annotation/round_checks.py)读它。"""
+    b = _session_problem_bi(session)
+    return None if b is None else b["en"]
+
+
+def _set_problem(out: dict, key: str, b: dict) -> None:
+    """记下一条问题:out[key] 是原字段(英文来源,取 b 的英文版),out[key + '_bi'] 是两版。"""
+    out[key] = b["en"]
+    out[f"{key}_bi"] = b
 
 
 def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
     """读一个 app 的 mapping 文件;没有文件返回 None。
 
-    返回 {app, pattern, reference, features, notes, problem, session, session_problem}。会话段和 reference 在
+    返回 {app, pattern, reference, features, notes, problem, problem_bi, session, session_problem,
+    session_problem_bi}(_bi 是悬停说明的两版,见 path2_web/tip_text.py;原字段为 None 时也为 None)。会话段和 reference 在
     任何别的检查之前读:pattern、features 等写坏了(problem 非空)也照样带出会话段与合格的 reference(会话的
     改版报告不拦 problem,要靠它判整族反馈);会话段的问题只进 session_problem,reference 的问题进 problem
     (别的检查没先报问题时)。reference 不合格时为 None。
@@ -231,16 +261,19 @@ def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
     if not path.is_file():
         return None
     out = {"app": app, "pattern": None, "reference": None, "features": {}, "notes": {}, "problem": None,
-           "session": None, "session_problem": None}
+           "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None}
     try:
         raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as e:
-        out["problem"] = f"{MAPPING_FILE} cannot be read: {type(e).__name__}"
+        _set_problem(out, "problem", bi(f"{MAPPING_FILE} cannot be read: {type(e).__name__}",
+                                        f"{MAPPING_FILE} 读不出来：{type(e).__name__}"))
         return out
     session = raw.get("session") if isinstance(raw, dict) else None
     if session is not None:
-        out["session_problem"] = _session_problem(session)
-        if out["session_problem"] is None:
+        session_problem = _session_problem_bi(session)
+        if session_problem is not None:
+            _set_problem(out, "session_problem", session_problem)
+        else:
             at = (session.get("snapshot") or {}).get("at")
             if isinstance(at, dt.date):   # 不加引号的 at: 2026-11-10 被 YAML 读成日期,转回字符串带出
                 session = {**session, "snapshot": {**session["snapshot"], "at": at.isoformat()}}
@@ -252,38 +285,42 @@ def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
     out["reference"], ref_problem = _reference(app, raw, spec)
     pattern = raw.get("pattern") if isinstance(raw, dict) else None
     if not isinstance(pattern, str) or not pattern.strip():
-        out["problem"] = "pattern must be a non-empty string"
+        _set_problem(out, "problem", bi("pattern must be a non-empty string", "pattern 要写成非空字符串"))
         return out
     out["pattern"] = pattern
     feats = raw.get("features")
     if not isinstance(feats, dict) or not all(
             isinstance(k, str) and k and isinstance(v, str) and v for k, v in feats.items()):
-        out["problem"] = "features must map feature ids to node ids"
+        _set_problem(out, "problem", bi("features must map 特征 ids to node ids", "features 要把特征编号对到 node_id"))
         return out
     out["features"] = dict(feats)
     notes = raw.get("notes")
     if notes is not None and (not isinstance(notes, dict) or not all(
             isinstance(k, str) and k and isinstance(v, str) and v.strip() for k, v in notes.items())):
-        out["problem"] = "notes must map node ids or node.where names to non-empty text"
+        _set_problem(out, "problem", bi("notes must map node ids or node.where names to non-empty text",
+                                        "notes 要把 node_id 或 node.where 名对到非空的文字"))
         return out
     out["notes"] = dict(notes or {})
     if ref_problem is not None:
-        out["problem"] = ref_problem
+        _set_problem(out, "problem", ref_problem)
         return out
     dag = _dag_index(spec)
     unknown = sorted(set(feats.values()) - set(dag))
     if unknown:
-        out["problem"] = f"node not in app {app}: {', '.join(unknown)}"
+        _set_problem(out, "problem", bi(f"node not in app {app}: {', '.join(unknown)}",
+                                        f"node 不在 app {app} 里：{', '.join(unknown)}"))
         return out
     bad = sorted(k for k in out["notes"] if not _note_key_ok(k, dag))
     if bad:
-        out["problem"] = f"notes refer to nothing in app {app}: {', '.join(bad)}"
+        _set_problem(out, "problem", bi(f"notes refer to nothing in app {app}: {', '.join(bad)}",
+                                        f"notes 的键在 app {app} 里找不到：{', '.join(bad)}"))
     return out
 
 
 def read_mappings(registry) -> list[dict]:
-    """全部已注册 app 的 mapping 文件,按 app 名排:[{app, pattern, reference, features, notes, problem, session,
-    session_problem}]。problem 为 None 才能用;两个 app 写了同一个 pattern 时,两边都记上问题。
+    """全部已注册 app 的 mapping 文件,按 app 名排:[{app, pattern, reference, features, notes, problem, problem_bi,
+    session, session_problem, session_problem_bi}](_bi 见 _read_one)。problem 为 None 才能用;两个 app 写了同一个
+    pattern 时,两边都记上问题。
     session / session_problem 见模块说明「会话段」,与 problem 互不影响。"""
     out = [m for app in registry.ids() if (m := _read_one(app, registry.get(app))) is not None]
     by_pattern: dict[str, list[str]] = {}
@@ -293,5 +330,6 @@ def read_mappings(registry) -> list[dict]:
     for m in out:
         others = [a for a in by_pattern.get(m["pattern"], []) if a != m["app"]]
         if others and m["problem"] is None:
-            m["problem"] = f"pattern also mapped by app {', '.join(others)}"
+            _set_problem(m, "problem", bi(f"pattern also mapped by app {', '.join(others)}",
+                                          f"app {', '.join(others)} 的 mapping 也写了这个 pattern"))
     return out

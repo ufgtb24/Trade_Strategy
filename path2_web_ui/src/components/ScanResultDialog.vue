@@ -26,11 +26,11 @@
                 <span class="scan-ts">{{ formatTs(r.scan_ts) }}</span>
                 <span v-if="r.partial" class="partial-badge">未完成</span>
                 <span v-if="r.old_scan" class="partial-badge old-badge"
-                      title="没有记下行情截到 2025-12-31,成绩可能用到了 2026 年以后的走势:不列成绩、不能打开,请重新扫描">旧扫描</span>
+                      :title="tipText(OLD_SCAN_TIP)">旧扫描</span>
                 <span v-for="pid in r.pattern_ids" :key="pid" class="chip"
                       :class="{ 'chip--stale': r.per_pattern[pid]?.params_consistent === false }"
                       :title="r.per_pattern[pid]?.params_consistent === false
-                              ? '参数结构不一致(当时代码与当前不同)' : undefined">{{ pid }}</span>
+                              ? tipText(STALE_PARAMS_TIP) : undefined">{{ pid }}</span>
               </td>
               <td>
                 <span v-if="!hasPerPattern(r)" class="na">—</span>
@@ -107,6 +107,12 @@ import { useScanStore } from '../stores/scan'
 import { useViewStore } from '../stores/view'
 import type { ScanHistoryEntry, FirstPassageRatio } from '../types'
 import { fmtVal, fmtRatio } from '../shared/formatters'
+import { bi, tipText } from '../i18n/tipText'
+
+const OLD_SCAN_TIP = bi('this 扫描 did not record that prices were cut at 2025-12-31, so its results may use prices from 2026 on: '
+  + 'results are not listed and it cannot be opened; run the 扫描 again',
+  '没有记下行情截到 2025-12-31，成绩可能用到了 2026 年以后的走势：不列成绩、不能打开，请重新扫描')
+const STALE_PARAMS_TIP = bi('params structure differs (the code at that time differs from now)', '参数结构不一致（当时代码与当前不同）')
 
 const emit = defineEmits<{ (e: 'close'): void }>()
 

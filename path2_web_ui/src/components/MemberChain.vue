@@ -6,18 +6,18 @@
         <span class="ann-row nw">
           <component :is="editable ? 'button' : 'span'" :type="editable ? 'button' : undefined"
                      class="ann-chip on" data-testid="member-chip" :data-box="it.node.box"
-                     :title="`${spanOf(it.node.box)}${editable ? '\nmember box; click to remove' : ''}`"
+                     :title="tipText(chipTip(it.node.box))"
                      @click="editable && ann.toggleMember(sample.id, it.node.box)">
             <BoxName :box="box(it.node.box)" />
           </component>
           <span v-if="it.dup" class="tag" data-testid="member-dup"
-                :title="`two “${nameOf(it.node.box)}” segments at the top of this sample; if they are two things, rename one`">dup</span>
+                :title="tipText(dupTip(it.node.box))">dup</span>
         </span>
         <span v-for="k in flat(it.node.kids)" :key="k.box" class="ann-row nw kid" :style="{ paddingLeft: `${k.depth * 10}px` }">
-          <span class="ann-sym" title="nested in the box above">⊃</span>
+          <span class="ann-sym" :title="tipText(NESTED_TIP)">⊃</span>
           <component :is="editable ? 'button' : 'span'" :type="editable ? 'button' : undefined"
                      class="ann-chip on" data-testid="member-chip" :data-box="k.box"
-                     :title="`${spanOf(k.box)}${editable ? '\nmember box; click to remove' : ''}`"
+                     :title="tipText(chipTip(k.box))"
                      @click="editable && ann.toggleMember(sample.id, k.box)">
             <BoxName :box="box(k.box)" />
           </component>
@@ -25,17 +25,17 @@
       </span>
       <component :is="editable ? 'button' : 'span'" v-else-if="it.slot.reason === UNCLAIMED" :type="editable ? 'button' : undefined"
                  class="ann-chip unclaimed" data-testid="member-slot" :data-box="it.slot.box" :data-reason="it.slot.reason"
-                 :title="`${spanOf(it.slot.box)}\nmaybe drawn but not added${editable ? '; click to add' : ''}`"
+                 :title="tipText(unclaimedTip(it.slot.box))"
                  @click="editable && ann.toggleMember(sample.id, it.slot.box)">
         <BoxName :box="box(it.slot.box)" /><span class="ann-take">◂</span>
       </component>
       <span v-else class="ann-chip crosses" data-testid="member-slot" :data-box="it.slot.box" :data-reason="it.slot.reason"
-            :title="`${spanOf(it.slot.box)}\ncrosses sample date: this box ends after the sample date, so it cannot be a member box`">
+            :title="tipText(crossesTip(it.slot.box))">
         <BoxName :box="box(it.slot.box)" /><span class="ann-take">⇥</span>
       </span>
     </template>
     <span v-if="items.length" class="ann-sym arr">→</span>
-    <span class="ann-sym tri" :title="sample.judgment">{{ triOf(sample.judgment) }}</span>
+    <span class="ann-sym tri" :title="rawTip(sample.judgment)">{{ triOf(sample.judgment) }}</span>
   </div>
 </template>
 
@@ -55,6 +55,7 @@ import { UNCLAIMED, type TreeNode } from '../annotate/membership'
 import { memberChain, triOf } from '../annotate/samples'
 import type { AnnChart, AnnSample } from '../annotate/model'
 import BoxName from './BoxName.vue'
+import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const props = defineProps<{ sample: AnnSample; chart: AnnChart; editable: boolean; tid: string }>()
 const ann = useAnnotationStore()
@@ -68,6 +69,25 @@ const byId = computed(() => new Map(props.chart.boxes.map(b => [b.id, b])))
 const box = (id: string) => byId.value.get(id)!
 const spanOf = (id: string) => `${box(id).start} – ${box(id).end}`
 const nameOf = (id: string) => ann.nameOf(box(id).feature) ?? 'unnamed'
+
+// 各块的悬停:起止日期(数据)+ 一句(两版);特征名是用户的词,两版原样
+const NESTED_TIP = bi('nested in the box above', '嵌在上面那个框里')
+const CLICK_TO_ADD = bi('; click to add', '；点一下加进来')
+function chipTip(id: string): Bi {
+  return biJoin([spanOf(id), props.editable ? bi('\nmember box; click to remove', '\nmember box；点一下移出') : null])
+}
+function dupTip(id: string): Bi {
+  const n = nameOf(id)
+  return bi(`two “${n}” segments at the top of this sample; if they are two things, rename one`,
+            `这个 sample 顶层有两段「${n}」；如果是两样东西，给其中一个改名`)
+}
+function unclaimedTip(id: string): Bi {
+  return biJoin([spanOf(id), bi('\nmaybe drawn but not added', '\n可能画了但没加进来'), props.editable ? CLICK_TO_ADD : null])
+}
+function crossesTip(id: string): Bi {
+  return biJoin([spanOf(id), bi('\ncrosses sample date: this box ends after the sample date, so it cannot be a member box',
+                                '\n跨过 sample date：这个框在 sample date 之后才结束，不能当 member box')])
+}
 
 /** 子框一层层摊平成竖排,depth 是缩进的层数(1 起)。 */
 function flat(kids: TreeNode[], depth = 1): { box: string; depth: number }[] {

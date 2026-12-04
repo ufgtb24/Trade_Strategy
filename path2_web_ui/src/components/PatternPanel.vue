@@ -1,56 +1,56 @@
 <template>
   <div v-if="ann.state" class="pattern-panel" :data-testid="unsorted ? 'unsorted-page' : 'pattern-page'">
     <div class="ann-hdr">
-      <span class="ann-k" title="current pattern; switch it in the top bar">pattern</span>
+      <span class="ann-k" :title="tipText(PATTERN_KEY_TIP)">pattern</span>
       <span v-if="unsorted" class="ann-sym" data-testid="pattern-name"
-            title="not a pattern: samples not yet assigned to one">unsorted</span>
+            :title="tipText(UNSORTED_NAME_TIP)">unsorted</span>
       <span v-else class="ann-biz" data-testid="pattern-name">{{ ann.currentPattern }}</span>
     </div>
 
     <div class="ann-kv">
       <template v-if="!unsorted">
-        <span class="ann-k" :title="DEFINITION_TIP">definition</span>
+        <span class="ann-k" :title="tipText(DEFINITION_TIP)">definition</span>
         <textarea :key="ann.currentPattern ?? ''" class="ann-area" data-testid="pattern-definition" rows="2"
-                  :title="DEFINITION_TIP" :value="definition" @keydown.enter.exact.prevent="($event.target as HTMLTextAreaElement).blur()"
+                  :title="tipText(DEFINITION_TIP)" :value="definition" @keydown.enter.exact.prevent="($event.target as HTMLTextAreaElement).blur()"
                   @blur="ann.setPatternDefinition(ann.currentPattern!, ($event.target as HTMLTextAreaElement).value)" />
       </template>
-      <span class="ann-k" :title="unsorted ? 'samples not yet in a pattern' : 'all samples of this pattern'">samples</span>
+      <span class="ann-k" :title="tipText(unsorted ? UNSORTED_SAMPLES_TIP : PATTERN_SAMPLES_TIP)">samples</span>
       <div class="ann-row" data-testid="samples-count">
-        <CountButton :samples="samples" :count-key="POS" tip="samples judged pos" />
+        <CountButton :samples="samples" :count-key="POS" :tip="POS_TIP" />
         <span class="ann-sym">·</span>
-        <CountButton :samples="samples" :count-key="NEG" tip="samples judged neg" />
+        <CountButton :samples="samples" :count-key="NEG" :tip="NEG_TIP" />
       </div>
-      <CountParts :samples="samples" :count-key="POS" :tips="{ pos: 'samples judged pos' }" />
-      <CountParts :samples="samples" :count-key="NEG" :tips="{ neg: 'samples judged neg' }" />
+      <CountParts :samples="samples" :count-key="POS" :tips="{ pos: POS_TIP }" />
+      <CountParts :samples="samples" :count-key="NEG" :tips="{ neg: NEG_TIP }" />
     </div>
 
     <!-- unsorted 页:按骨架分行,整行 move -->
     <template v-if="unsorted">
       <div class="ann-hdr sec">
-        <span class="ann-k" title="samples not yet in a pattern, one row per judgment and skeleton; click a card to open it in the main chart">samples</span>
+        <span class="ann-k" :title="tipText(UNSORTED_TABLE_TIP)">samples</span>
       </div>
       <div class="grid head">
-        <span class="ann-k" :title="JUDGMENT_TIP">judgment</span>
-        <span class="ann-k" title="top-level features of the member boxes, in order; nested boxes and attrs left out">skeleton</span>
+        <span class="ann-k" :title="tipText(JUDGMENT_TIP)">judgment</span>
+        <span class="ann-k" :title="tipText(SKELETON_TIP)">skeleton</span>
         <span />
       </div>
       <div v-for="(r, i) in rows" :key="i" class="ann-blk" data-testid="unsorted-row"
            :data-judgment="r.judgment" :data-skeleton="skeletonText(r)">
         <div class="grid">
           <span class="ann-row nw">
-            <span class="ann-sym" :title="JUDGMENT_TIP">{{ r.judgment }}</span>
+            <span class="ann-sym" :title="tipText(JUDGMENT_TIP)">{{ r.judgment }}</span>
             <span v-if="r.judgment === 'neg'" class="ann-nil" data-testid="row-pending"
-                  title="pick the pattern it looks like">pattern?</span>
+                  :title="tipText(PICK_PATTERN_TIP)">pattern?</span>
           </span>
           <span class="ann-row skel">
             <template v-for="(f, j) in r.skeleton" :key="j">
               <span v-if="j" class="ann-sym">→</span>
-              <span v-if="f !== null" class="ann-biz" :title="ann.definitionOf(f)">{{ ann.nameOf(f) }}</span>
+              <span v-if="f !== null" class="ann-biz" :title="rawTip(ann.definitionOf(f))">{{ ann.nameOf(f) }}</span>
               <span v-else class="ann-sym">unnamed</span>
             </template>
-            <span v-if="!r.skeleton.length" class="ann-nil" title="no member boxes">∅</span>
+            <span v-if="!r.skeleton.length" class="ann-nil" :title="tipText(NO_MEMBERS_TIP)">∅</span>
           </span>
-          <span class="ann-sym" title="samples in this row (the cards below)">×{{ r.samples.length }}</span>
+          <span class="ann-sym" :title="tipText(ROW_COUNT_TIP)">×{{ r.samples.length }}</span>
         </div>
         <!-- move 管整行:单占卡片右边一栏,不落到某张卡正下方 -->
         <div class="cardline">
@@ -58,7 +58,7 @@
             <SampleCard v-for="x in r.samples" :key="x.sample.id" :x="x" />
           </div>
           <PatternPicker :value="null" move tid="row-move" class="move"
-                         :title="`move ${r.samples.length === 1 ? 'this sample' : `these ${r.samples.length} samples`} to a pattern`"
+                         :tip="moveTip(r.samples.length)"
                          @pick="$event !== null && ann.moveSamples(r.samples.map(x => x.sample.id), $event)" />
         </div>
       </div>
@@ -68,23 +68,23 @@
     <!-- pattern 页:features 区平铺、samples 表按 judgment 折行 -->
     <template v-else>
       <div class="ann-hdr sec">
-        <span class="ann-k" title="top-level features in member boxes of this pattern's samples (pos and neg), in order; features nested in their boxes hang under them (⊃)">features</span>
+        <span class="ann-k" :title="tipText(FEATURES_TIP)">features</span>
       </div>
       <template v-for="(b, i) in blocks" :key="b.feature">
-        <div v-if="i" class="conn" data-testid="feature-arrow"><span class="ann-sym" :title="ORDER_TIP">↓</span></div>
+        <div v-if="i" class="conn" data-testid="feature-arrow"><span class="ann-sym" :title="tipText(ORDER_TIP)">↓</span></div>
         <FeatureBlockView :block="b" :samples="samples" />
       </template>
       <span v-if="!blocks.length" class="ann-nil">empty</span>
 
       <div class="ann-hdr sec">
-        <span class="ann-k" title="all samples of this pattern, one row per judgment; click a card to open it in the main chart">samples</span>
+        <span class="ann-k" :title="tipText(PATTERN_TABLE_TIP)">samples</span>
       </div>
       <div class="grid head">
-        <span class="ann-k" :title="JUDGMENT_TIP">judgment</span>
+        <span class="ann-k" :title="tipText(JUDGMENT_TIP)">judgment</span>
       </div>
       <!-- 每行的个数就是页头的 pos n、neg m,不在这里再写一遍 -->
       <div v-for="j in JUDGMENTS" :key="j" class="ann-blk" data-testid="samples-row" :data-judgment="j">
-        <span class="ann-sym" :title="JUDGMENT_TIP">{{ j }}</span>
+        <span class="ann-sym" :title="tipText(JUDGMENT_TIP)">{{ j }}</span>
         <div v-if="rowsByJudgment[j].length" class="ann-row cards">
           <SampleCard v-for="x in rowsByJudgment[j]" :key="x.sample.id" :x="x" />
         </div>
@@ -114,14 +114,37 @@ import CountParts from './CountParts.vue'
 import FeatureBlockView from './FeatureBlockView.vue'
 import PatternPicker from './PatternPicker.vue'
 import SampleCard from './SampleCard.vue'
+import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const JUDGMENTS = ['pos', 'neg'] as const
 const POS: CountKey = { kind: 'samples', judgment: 'pos' }
 const NEG: CountKey = { kind: 'samples', judgment: 'neg' }
-const JUDGMENT_TIP = 'pos: should buy on the sample date; neg: looks like it but should not'
+const POS_TIP = bi('samples judged pos', '判为 pos 的 sample')
+const NEG_TIP = bi('samples judged neg', '判为 neg 的 sample')
+/** unsorted 页每行 move 的悬停 */
+const moveTip = (n: number): Bi => (n === 1 ? bi('move this sample to a pattern', '把这个 sample 挪到一个 pattern')
+  : bi(`move these ${n} samples to a pattern`, `把这 ${n} 个 sample 挪到一个 pattern`))
+const JUDGMENT_TIP = bi('pos: should buy on the sample date; neg: looks like it but should not',
+                       'pos：该在 sample date 买；neg：看着像但不该买')
 // 改了会怎样写在改的地方(spec 6.14 G4):定级照这句定义定
-const DEFINITION_TIP = 'one sentence: what this pattern should catch; grading follows this sentence'
-const ORDER_TIP = 'order: the one above comes first'
+const DEFINITION_TIP = bi('one sentence: what this pattern should catch; grading follows this sentence',
+                         '一句话：这个 pattern 该抓住什么；定级照这句来')
+const ORDER_TIP = bi('order: the one above comes first', '先后：上面的在前')
+const PATTERN_KEY_TIP = bi('current pattern; switch it in the top bar', '当前 pattern；在顶栏切换')
+const UNSORTED_NAME_TIP = bi('not a pattern: samples not yet assigned to one', '不是一个 pattern：还没归到哪个 pattern 的 sample')
+const UNSORTED_SAMPLES_TIP = bi('samples not yet in a pattern', '还没进任何 pattern 的 sample')
+const PATTERN_SAMPLES_TIP = bi('all samples of this pattern', '这个 pattern 的全部 sample')
+const UNSORTED_TABLE_TIP = bi('samples not yet in a pattern, one row per judgment and skeleton; click a card to open it in the 主图',
+                             '还没进任何 pattern 的 sample，judgment 与 skeleton 都相同的排一行；点卡片在主图里打开')
+const SKELETON_TIP = bi('top-level 特征 of the member boxes, in order; nested boxes and attrs left out',
+                       'member box 的顶层特征，按先后排；嵌套的框和 attrs 不算在内')
+const PICK_PATTERN_TIP = bi('pick the pattern it looks like', '选它像的那个 pattern')
+const NO_MEMBERS_TIP = bi('no member boxes', '没有 member box')
+const ROW_COUNT_TIP = bi('samples in this row (the cards below)', '这一行的 sample（下面的卡片）')
+const FEATURES_TIP = bi("top-level 特征 in member boxes of this pattern's samples (pos and neg), in order; 特征 nested in their boxes hang under them (⊃)",
+                       '这个 pattern 的 sample（pos 和 neg）的 member box 里的顶层特征，按先后排；嵌在它们框里的特征挂在下面（⊃）')
+const PATTERN_TABLE_TIP = bi('all samples of this pattern, one row per judgment; click a card to open it in the 主图',
+                            '这个 pattern 的全部 sample，每种 judgment 一行；点卡片在主图里打开')
 
 const ann = useAnnotationStore()
 const unsorted = computed(() => ann.currentPattern === null)

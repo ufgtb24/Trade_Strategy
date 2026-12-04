@@ -80,7 +80,8 @@ describe('anchorsOf', () => {
     const anchors = anchorsOf.tb(tb, [tb])  // events 里没有 instance_id bo_999#0 的 bo
     const entry = anchors.find(a => a.key === 'entry')!
     expect(entry.disabled).toBe(true)
-    expect(entry.disabledReason).toContain('未找到 anchor bo event')
+    expect(entry.disabledReason?.zh).toContain('未找到 anchor bo 事件')
+    expect(entry.disabledReason?.en).toContain('anchor bo 事件 not found')
   })
 
   it('tb 子段(V2/V3)→ 2 项(confirm/end)· bar 直取 span 端点', () => {

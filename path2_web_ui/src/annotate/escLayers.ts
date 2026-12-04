@@ -5,6 +5,7 @@
  * 用 ESC_LAYER_TIP 写这一下退的是哪一层。样本的 note(stores/sampleNote.ts)、副图上起切法记录的 cut 面板
  * (stores/bandCut.ts,显示栏同样照它写)各有一份。
  */
+import { bi, type Bi } from '../i18n/tipText'
 
 /**
  * 面板上会临时叠着、Esc 先退的几层,从上到下(spec 第 1 节「按键」:Esc 先关提示、再退出「等你在图上拖一段」、
@@ -16,9 +17,9 @@
 export const ESC_LAYERS = ['hints', 'await_drag'] as const
 export type EscLayer = typeof ESC_LAYERS[number]
 /** 显示栏 Esc 一格的悬停:这一下退掉哪一层 */
-export const ESC_LAYER_TIP: Record<EscLayer, string> = {
-  hints: 'Esc: close the hint list',
-  await_drag: 'Esc: stop waiting for a drag on the chart',
+export const ESC_LAYER_TIP: Record<EscLayer, Bi> = {
+  hints: bi('Esc: close the hint list', 'Esc：收起提示列表'),
+  await_drag: bi('Esc: stop waiting for a drag on the chart', 'Esc：不再等你在图上拖一段'),
 }
 
 /** Esc 逐层退的登记处(反馈面板一份,在 stores/feedback.ts)。 */

@@ -72,6 +72,7 @@ import { draftToFeedback, saveProblems, type FeedbackDraft } from '../annotate/f
 import type { LineShareWrite } from '../annotate/sharedLines'
 import { cutsOfLines } from '../annotate/headCuts'
 import { sampleMembers } from '../annotate/membership'
+import type { Bi } from '../i18n/tipText'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { useViewStore } from './view'
@@ -88,8 +89,9 @@ export type Tool = 'box' | 'point' | 'feedback'
  *  value 为 null 是删掉 id 那份(两头都回到没动)。value 不带编号与股票(股票取这条记录的)。 */
 export interface CutWrite { id: string | null; value: Omit<AnnCut, 'id'> | null }
 
-/** 一条保存被拒的原因:code、后端的原话,以及涉及的样本、框编号(有就带)。 */
-export interface SaveProblem { code: string; message: string; sample?: string; box?: string }
+/** 一条保存被拒的原因:code、后端的原话(message_bi 是它的悬停说明两版;页面自己造的 save_failed 只有原话),
+ *  以及涉及的样本、框编号(有就带)。 */
+export interface SaveProblem { code: string; message: string; message_bi?: Bi | null; sample?: string; box?: string }
 
 const ACK_KEY = 'path2_web_ui.annotation.ack_conflicts.v1'
 const PATTERN_KEY = 'path2_web_ui.annotation.current_pattern.v1'

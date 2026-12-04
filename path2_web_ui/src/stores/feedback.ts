@@ -97,6 +97,7 @@ import type { CutCheck, HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
 import { useLineDraft } from './lineDraft'
 import { useViewStore } from './view'
+import { biJoin, type Bi } from '../i18n/tipText'
 
 /** 作答面板的状态:范围;editingId 是正在改的那条(新建时没有);lines 是一行一行的草稿,cur 是当前行;
  *  legacy 是原来点出的 node(旧形状的记录、挑了旧 issue 时是它的;别的为空);stored 为真表示改的这条原来就是
@@ -144,6 +145,8 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const app = ref<string | null>(null)
   const appVer = ref<string | null>(null)
   const reason = ref<string | null>(null)
+  /** reason 的悬停说明两版(后端的 reason_bi;老接口没有时按 reason 原样) */
+  const reasonBi = ref<Bi | null>(null)
 
   const panel = ref<FeedbackPanel | null>(null)
   const opens = ref(0)
@@ -219,6 +222,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
       app.value = r.app
       appVer.value = r.app_ver
       reason.value = r.reason
+      reasonBi.value = r.reason_bi ?? (r.reason ? biJoin([r.reason]) : null)
       error.value = null
     } catch (e: any) {
       if (mine === request) error.value = String(e?.message ?? e)
@@ -654,7 +658,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return nodeChoices(view.symbol === p.symbol ? view.effectivePattern?.topology : null, keep)
   })
   return {
-    statusById, loading, error, app, appVer, reason, refresh,
+    statusById, loading, error, app, appVer, reason, reasonBi, refresh,
     panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
     panelNew, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
     cutChecks,

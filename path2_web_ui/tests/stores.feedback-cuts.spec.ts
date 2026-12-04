@@ -120,7 +120,7 @@ describe('拨一头、认可、回到没动', () => {
       start: { day: '2025-01-06', state: 'app' }, end: { day: '2025-01-06', state: 'app' } })
     fb.dialHead(0, 0, 'end', 1)
     expect(fb.panelHeads[0][0].end).toEqual({ day: '2025-01-07', state: 'moved', app: '2025-01-06' })
-    expect(fb.panelHeads[0][0].tag).toBe('differs from how the app cuts it here now (only a fact, not a verdict on the app)\n'
+    expect(fb.panelHeads[0][0].tag?.en).toBe('differs from how the app cuts it here now (only a fact, not a verdict on the app)\n'
       + 'end: yours 2025-01-07; app 2025-01-06 (1 bar earlier)')
     write(fb, '阶跃该多一天')
     expect(fb.save()).toBe(true)
@@ -340,9 +340,9 @@ describe('≠app 存后照状态接口;以前那一版的块', () => {
     await settle()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
     fb.toggleNode('step')
-    expect(fb.panelHeads[0][0].tag).toContain('end: yours 2025-01-07; app 2025-01-03 (2 bars earlier)')
+    expect(fb.panelHeads[0][0].tag?.en).toContain('end: yours 2025-01-07; app 2025-01-03 (2 bars earlier)')
     fb.dialHead(0, 0, 'end', 1)                                        // 改过:按眼前这一版算
-    expect(fb.panelHeads[0][0].tag).toContain('end: yours 2025-01-08; app 2025-01-06 (2 bars earlier)')
+    expect(fb.panelHeads[0][0].tag?.en).toContain('end: yours 2025-01-08; app 2025-01-06 (2 bars earlier)')
     fake.answer.cuts[0].check.ends.end.app[0] = { hit: 0, day: '2025-01-07', diff: 0 }
     await fb.refresh()
     fb.close()

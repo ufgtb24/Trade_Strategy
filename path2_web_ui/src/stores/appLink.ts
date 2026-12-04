@@ -19,6 +19,7 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { getMappings, getPreview } from '../api'
 import type { AppMapping } from '../types'
 import { TRAIN_END } from '../annotate/directLinks'
+import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { useAnnotationStore } from './annotation'
 import { useViewStore, type ViewMode } from './view'
 
@@ -57,11 +58,12 @@ export const useAppLinkStore = defineStore('appLink', () => {
   /** 当前 pattern 的 app 的 mapping:恰好一个、没有问题的;否则 null。 */
   const mapping = computed<AppMapping | null>(() =>
     entries.value.length === 1 && entries.value[0].problem === null ? entries.value[0] : null)
-  /** 写了 mapping 却用不了的原因(悬停提示用);没写 mapping 为 null。 */
-  const problem = computed<string | null>(() => {
+  /** 写了 mapping 却用不了的原因(悬停提示用,两版:后端的 problem_bi,老接口只有 problem 时按数据原样);
+   *  没写 mapping 为 null。判断用不用得了照旧只看 problem 原字段。 */
+  const problem = computed<Bi | null>(() => {
     const es = entries.value
     if (!es.length || mapping.value) return null
-    return es.map(m => `${m.app}: ${m.problem}`).join('\n')
+    return biJoin(es.map(m => biJoin([bi(`${m.app}: `, `${m.app}：`), m.problem_bi ?? m.problem])), '\n')
   })
   const available = computed(() => mapping.value !== null && view.frontTierSymbol !== null)
   // 当前 pattern 的基准 node 与会话段里用户的逐天判断登记进 view:一条反馈收进来的 hit(view 的选中模型)按这两样认,
