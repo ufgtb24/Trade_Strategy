@@ -2,66 +2,66 @@
   <div v-if="sel" class="box-panel" data-testid="box-panel">
     <div v-if="cur" class="ann-blk cur" data-testid="current-sample">
       <button type="button" class="ann-btn on" data-testid="current-sample-button"
-              title="current sample: boxes drawn now join it by default; click to return to it"
+              :title="tipText(CUR_SAMPLE_TIP)"
               @click="ann.selectSample(cur.sample.id)">{{ sampleTag(cur.sample, curLetter) }}</button>
       <MemberChain :sample="cur.sample" :chart="cur.chart" :editable="false" tid="current-sample-members" />
     </div>
     <div class="ann-hdr">
-      <span class="ann-sym" data-testid="box-span" title="start – end; drag the box edges on its lane to change">{{ sel.box.start }} – {{ sel.box.end }}</span>
+      <span class="ann-sym" data-testid="box-span" :title="tipText(SPAN_TIP)">{{ sel.box.start }} – {{ sel.box.end }}</span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="box-delete" title="delete this box now (key: Delete)" @click="ann.deleteBox(sel.box.id)">delete</button>
+      <button type="button" class="ann-btn" data-testid="box-delete" :title="tipText(DELETE_TIP)" @click="ann.deleteBox(sel.box.id)">delete</button>
     </div>
     <div class="ann-kv">
-      <span class="ann-k" title="the feature this box marks">feature</span>
+      <span class="ann-k" :title="tipText(FEATURE_TIP)">feature</span>
       <div v-if="picking" class="picker">
         <div class="ann-row" data-testid="feature-suggestions">
           <button v-for="s in suggestions" :key="s.feature.id" type="button"
                   :class="['ann-btn', 'word', { near: s.near }]"
                   :data-testid="`suggest-${s.feature.name}`"
-                  :title="s.feature.definition ? `definition: ${s.feature.definition}` : 'no definition yet'"
+                  :title="tipText(suggestTip(s.feature.definition))"
                   @click="ann.setBoxFeature(sel.box.id, { id: s.feature.id })">{{ s.feature.name }}</button>
         </div>
         <div class="ann-row">
           <input ref="nameInput" v-model="query" class="ann-input" data-testid="feature-input"
                  spellcheck="false" autocomplete="off" @keydown.enter.prevent="pickTyped" />
-          <button type="button" class="ann-btn" title="use this name (an existing feature with the same name is reused)" @click="pickTyped">+</button>
+          <button type="button" class="ann-btn" :title="tipText(USE_NAME_TIP)" @click="pickTyped">+</button>
           <button v-if="sel.box.feature" type="button" class="ann-btn" @click="ann.renaming = false">cancel</button>
         </div>
       </div>
       <div v-else class="ann-row">
         <b class="ann-biz" data-testid="box-feature">{{ feature?.name }}</b>
-        <button type="button" class="ann-btn" data-testid="box-change-feature" title="change the feature of this box" @click="ann.renaming = true">⇄</button>
+        <button type="button" class="ann-btn" data-testid="box-change-feature" :title="tipText(CHANGE_FEATURE_TIP)" @click="ann.renaming = true">⇄</button>
       </div>
 
       <DefinitionField v-if="feature && !picking" :feature="feature" />
 
       <template v-if="read">
-        <span class="ann-k" title="compare: the part of the app that recognizes this feature (from the mapping)">node</span>
+        <span class="ann-k" :title="tipText(NODE_TIP)">node</span>
         <div class="ann-row" data-testid="box-node">
           <span class="ann-sym">⇣ {{ read.node }}</span>
           <span v-if="cmp.notes[read.node]" class="ann-biz">{{ cmp.notes[read.node] }}</span>
         </div>
       </template>
 
-      <span class="ann-k" title="samples this box is a member box of; click to add / remove. Samples of other patterns are read-only">member_of</span>
+      <span class="ann-k" :title="tipText(MEMBER_OF_KEY_TIP)">member_of</span>
       <div class="ann-row" data-testid="box-member-of">
         <button v-for="r in memberOf" :key="r.sample.id" type="button"
                 :class="['ann-btn', { on: r.state === 'member', 'ann-off': !r.editable }]"
                 :disabled="!r.editable" :data-testid="`member-of-${r.sample.id}`" :data-state="r.state"
-                :title="MEMBER_OF_TIP[r.editable ? r.state : r.state === 'member' ? 'other' : r.state]"
+                :title="tipText(MEMBER_OF_TIP[r.editable ? r.state : r.state === 'member' ? 'other' : r.state])"
                 @click="ann.toggleMember(r.sample.id, sel.box.id)">
           {{ sampleTag(r.sample, letters.get(r.sample.id)) }}<span v-if="r.sample.pattern !== ann.currentPattern" :class="r.sample.pattern === null ? 'ann-sym pad' : 'ann-pat'">{{ r.sample.pattern ?? 'unsorted' }}</span>
         </button>
-        <span v-if="!memberOf.length" class="ann-nil" title="no sample on or after its start yet">—</span>
+        <span v-if="!memberOf.length" class="ann-nil" :title="tipText(NO_SAMPLE_TIP)">—</span>
       </div>
 
       <template v-if="pRows.length">
-        <span class="ann-k" :title="PARENT_RULE">parent</span>
+        <span class="ann-k" :title="tipText(PARENT_RULE)">parent</span>
         <div class="parents" data-testid="box-parent">
           <div v-for="r in pRows" :key="r.other.id" class="ann-row">
             <button type="button" :class="['ann-btn', { on: r.on }]" data-testid="parent-toggle"
-                    :title="parentTip(r)" @click="ann.toggleBoxParent(sel.box.id, r)">⊂</button>
-            <span class="ann-sym" data-testid="parent-rel" :title="REL_TIP[r.rel]">{{ r.rel }}</span>
+                    :title="tipText(parentTip(r))" @click="ann.toggleBoxParent(sel.box.id, r)">⊂</button>
+            <span class="ann-sym" data-testid="parent-rel" :title="tipText(REL_TIP[r.rel])">{{ r.rel }}</span>
             <span :class="{ 'ann-off': !r.on }">
               <span v-if="r.other.feature" class="ann-biz">{{ ann.nameOf(r.other.feature) }}</span>
               <span v-else class="ann-sym">unnamed</span>
@@ -72,30 +72,30 @@
       </template>
 
       <template v-if="feature && !picking">
-        <span class="ann-k" title="true: has · false: lacks · null: not judged yet. Judge only by what is visible on or before the sample date">attrs</span>
+        <span class="ann-k" :title="tipText(ATTRS_TIP)">attrs</span>
         <div class="attrs" data-testid="box-attrs">
           <div v-for="w in kidWords" :key="`kid-${w}`" class="ann-row" :data-testid="`kid-${ann.nameOf(w)}`">
-            <span class="ann-sym" :title="`“${ann.nameOf(w)}” is drawn as a child box under this feature: if present, draw it inside`">⊂</span>
+            <span class="ann-sym" :title="tipText(kidTip(w))">⊂</span>
             <span class="ann-biz">{{ ann.nameOf(w) }}</span>
-            <span v-if="hasChild(w)" class="ann-sym" title="a child box with this feature is drawn inside">true</span>
+            <span v-if="hasChild(w)" class="ann-sym" :title="tipText(HAS_CHILD_TIP)">true</span>
             <template v-else>
               <button type="button" :class="['ann-btn', { on: state(w) === 'false' }]"
-                      title="lacks; click again = back to null" @click="ann.setAttr(sel.box.id, w, false)">false</button>
-              <span v-if="state(w) === 'null'" class="ann-nil" title="not judged yet">null</span>
+                      :title="tipText(LACKS_TIP)" @click="ann.setAttr(sel.box.id, w, false)">false</button>
+              <span v-if="state(w) === 'null'" class="ann-nil" :title="tipText(NOT_JUDGED_TIP)">null</span>
             </template>
           </div>
           <div v-for="w in attrWords" :key="w" class="ann-row" :data-testid="`attr-${ann.nameOf(w)}`">
             <span class="ann-biz">{{ ann.nameOf(w) }}</span>
             <button type="button" :class="['ann-btn', { on: state(w) === 'true' }]" :data-testid="`attr-true-${ann.nameOf(w)}`"
-                    title="has; click again = back to null" @click="ann.setAttr(sel.box.id, w, true)">true</button>
+                    :title="tipText(HAS_TIP)" @click="ann.setAttr(sel.box.id, w, true)">true</button>
             <button type="button" :class="['ann-btn', { on: state(w) === 'false' }]" :data-testid="`attr-false-${ann.nameOf(w)}`"
-                    title="lacks; click again = back to null" @click="ann.setAttr(sel.box.id, w, false)">false</button>
-            <span v-if="state(w) === 'null'" class="ann-nil" :data-testid="`attr-null-${ann.nameOf(w)}`" title="not judged yet">null</span>
+                    :title="tipText(LACKS_TIP)" @click="ann.setAttr(sel.box.id, w, false)">false</button>
+            <span v-if="state(w) === 'null'" class="ann-nil" :data-testid="`attr-null-${ann.nameOf(w)}`" :title="tipText(NOT_JUDGED_TIP)">null</span>
           </div>
           <div class="ann-row">
             <input v-model="attrDraft" class="ann-input attr-input" list="ann-attr-words" data-testid="attr-input"
                    spellcheck="false" autocomplete="off" @keydown.enter.prevent="addAttr" />
-            <button type="button" class="ann-btn" title="add an attribute (a word from the vocabulary, or a new one); starts as true" @click="addAttr">+ attr</button>
+            <button type="button" class="ann-btn" :title="tipText(ADD_ATTR_TIP)" @click="addAttr">+ attr</button>
             <datalist id="ann-attr-words">
               <option v-for="f in ann.state?.features ?? []" :key="f.id" :value="f.name" />
             </datalist>
@@ -103,7 +103,7 @@
         </div>
       </template>
 
-      <span class="ann-k" title="note on this box">note</span>
+      <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
       <input :key="sel.box.id" class="ann-input" data-testid="box-note" :value="sel.box.note ?? ''"
              @change="ann.setBoxNote(sel.box.id, ($event.target as HTMLInputElement).value)" />
     </div>
@@ -138,34 +138,76 @@ import {
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
 import DefinitionField from './DefinitionField.vue'
 import MemberChain from './MemberChain.vue'
+import { bi, tipText, type Bi } from '../i18n/tipText'
+
+// 各格的悬停(两版;特征名、定义原文是用户的字,两版原样)
+const CUR_SAMPLE_TIP = bi('current sample: boxes drawn now join it by default; click to return to it',
+                          '当前 sample：现在画的框默认并进它；点一下回到它')
+const SPAN_TIP = bi('start – end; drag the box edges on its lane to change', '起 – 止；在它的 lane 上拖框的边来改')
+const DELETE_TIP = bi('delete this box now (key: Delete)', '立刻删掉这个框（按键：Delete）')
+const FEATURE_TIP = bi('the 特征 this box marks', '这个框标的特征')
+const USE_NAME_TIP = bi('use this name (an existing 特征 with the same name is reused)', '用这个名字（已有同名的特征就沿用它）')
+const CHANGE_FEATURE_TIP = bi('change the 特征 of this box', '给这个框换一个特征')
+const NODE_TIP = bi('compare: the part of the app that recognizes this 特征 (from the mapping)',
+                    'compare：app 里认这个特征的那一部分（取自 mapping）')
+const MEMBER_OF_KEY_TIP = bi('samples this box is a member box of; click to add / remove. Samples of other patterns are read-only',
+                             '收了这个框当 member box 的 sample；点一下加进或移出。别的 pattern 的 sample 只读')
+const NO_SAMPLE_TIP = bi('no sample on or after its start yet', '它的起点当天及之后还没有 sample')
+const ATTRS_TIP = bi('true: has · false: lacks · null: not judged yet. Judge only by what is visible on or before the sample date',
+                     'true：有 · false：没有 · null：还没判。只按 sample date 当天及之前看得到的来判')
+const HAS_CHILD_TIP = bi('a child box with this 特征 is drawn inside', '里面画了这个特征的子框')
+const HAS_TIP = bi('has; click again = back to null', '有；再点一次 = 回到 null')
+const LACKS_TIP = bi('lacks; click again = back to null', '没有；再点一次 = 回到 null')
+const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
+const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
+                        '加一个属性（已有的特征，或新起一个）；起始为 true')
+const NOTE_TIP = bi('note on this box', '这个框的 note')
+/** 起名时候选词的悬停:有定义就显示定义原文(数据),没有写一句 */
+function suggestTip(def: string | null | undefined): Bi {
+  return def ? bi(`definition: ${def}`, `definition：${def}`) : bi('no 定义 yet', '还没有定义')
+}
+/** 「⊂ 词」一行的悬停 */
+function kidTip(w: string): Bi {
+  const n = ann.nameOf(w)
+  return bi(`“${n}” is drawn as a child box under this 特征: if present, draw it inside`,
+            `「${n}」在这个特征下画成子框：有就画在这个框里面`)
+}
 
 // parent 一行的规则(键的悬停)、每行那个词的意思、⊂ 点下去会怎样
-const PARENT_RULE = 'which box this one belongs to (⊂ on = belongs, off = does not). '
+const PARENT_RULE = bi('which box this one belongs to (⊂ on = belongs, off = does not). '
   + 'scope: a box held by samples (member_of) only looks among boxes held by one of the same samples; a box held by no sample looks among all boxes on the chart. '
   + 'contains: the other box covers it entirely; it belongs to the shortest such box by default, click ⊂ off to say it just happens to lie inside. '
-  + 'overlaps: the other box is longer and shares only some days with it; never automatic, click ⊂ on to attach by hand.'
-const REL_TIP: Record<ParentRow['rel'], string> = {
-  contains: 'this box lies entirely inside that one; belongs by default to the shortest box that contains it',
-  overlaps: 'that box is longer and shares only some days with this one; belongs only if you click ⊂ on',
+  + 'overlaps: the other box is longer and shares only some days with it; never automatic, click ⊂ on to attach by hand.',
+'这个框属于哪个框（⊂ 亮 = 属于，灭 = 不属于）。'
+  + '范围：被 sample 收着（member_of）的框，只在同被其中某个 sample 收着的框里找；没被任何 sample 收着的框，在整张图的框里找。'
+  + 'contains：那个框把它整个包住；默认属于包住它的最短那个框，点灭 ⊂ 表示它只是碰巧落在里面。'
+  + 'overlaps：那个框更长，只和它重合一部分日子；从不自动属于，点亮 ⊂ 才手动挂上')
+const REL_TIP: Record<ParentRow['rel'], Bi> = {
+  contains: bi('this box lies entirely inside that one; belongs by default to the shortest box that contains it',
+               '这个框整个落在那个框里；默认属于包住它的最短那个框'),
+  overlaps: bi('that box is longer and shares only some days with this one; belongs only if you click ⊂ on',
+               '那个框更长，只和这个框重合一部分日子；点亮 ⊂ 才属于'),
 }
-const PARENT_TIP: Record<ParentRow['via'], string> = {
-  default: 'belongs by default (contained); click off = it just happens to lie inside',
-  attach: 'attached by hand; click off = back to the default',
-  detached: 'contained, but marked as not belonging; click on = belongs again',
-  candidate: 'not attached; click on = it belongs to this box',
+const PARENT_TIP: Record<ParentRow['via'], Bi> = {
+  default: bi('belongs by default (contained); click off = it just happens to lie inside', '默认属于（被包住）；点灭 = 它只是碰巧落在里面'),
+  attach: bi('attached by hand; click off = back to the default', '手动挂上的；点灭 = 回到默认'),
+  detached: bi('contained, but marked as not belonging; click on = belongs again', '被包住，但标成了不属于；点亮 = 重新属于'),
+  candidate: bi('not attached; click on = it belongs to this box', '没挂上；点亮 = 它属于这个框'),
 }
-function parentTip(r: ParentRow): string {
+const ALSO_CONTAINS_TIP = bi('also contains it, but the default is the shortest containing box; click on = it belongs to this box instead',
+                             '也包住了它，但默认属于包住它的最短那个框；点亮 = 改为属于这个框')
+function parentTip(r: ParentRow): Bi {
   // 被两个以上的框包住时,默认只属于最短的那个,其余的也列成可挂的
-  return r.via === 'candidate' && r.rel === 'contains'
-    ? 'also contains it, but the default is the shortest containing box; click on = it belongs to this box instead'
-    : PARENT_TIP[r.via]
+  return r.via === 'candidate' && r.rel === 'contains' ? ALSO_CONTAINS_TIP : PARENT_TIP[r.via]
 }
 
 const MEMBER_OF_TIP = {
-  member: 'member box of this sample; click to remove',
-  open: 'not a member box of this sample; click to add',
-  crosses: 'crosses sample date: this box ends after the sample date, so it cannot be a member box',
-  other: 'member box of a sample of another pattern; read-only (switch the pattern to edit)',
+  member: bi('member box of this sample; click to remove', '这个 sample 的 member box；点一下移出'),
+  open: bi('not a member box of this sample; click to add', '不是这个 sample 的 member box；点一下加进来'),
+  crosses: bi('crosses sample date: this box ends after the sample date, so it cannot be a member box',
+              '跨过 sample date：这个框在 sample date 之后才结束，不能当 member box'),
+  other: bi('member box of a sample of another pattern; read-only (switch the pattern to edit)',
+            '别的 pattern 的 sample 的 member box；只读（切换 pattern 才能改）'),
 } as const
 
 const ann = useAnnotationStore()

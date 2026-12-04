@@ -1,7 +1,7 @@
 <template>
   <div class="backdrop">
     <div class="card" tabindex="-1">
-      <p class="prompt sym" title="已扫到的有 hit 的股票数">hit_stocks: {{ hitStocks }}</p>
+      <p class="prompt sym" :title="tipText(HIT_STOCKS_TIP)">hit_stocks: {{ hitStocks }}</p>
       <footer>
         <button data-testid="btn-save"     @click="$emit('save')">保存</button>
         <button data-testid="btn-discard"  @click="$emit('discard')">丢弃</button>
@@ -14,6 +14,9 @@
 <script setup lang="ts">
 // 三按钮中途停止对话框:hitStocks 由父组件绑定 reactive progress.hit_stocks,扫描期间会跟着涨。
 // Esc / 点 backdrop 外侧不响应——用户必须显式选保存/丢弃/继续才能离开。
+import { bi, tipText } from '../i18n/tipText'
+
+const HIT_STOCKS_TIP = bi('number of symbols with a hit scanned so far', '已扫到的有 hit 的股票数')
 defineProps<{ hitStocks: number }>()
 defineEmits<{ (e: 'save'): void; (e: 'discard'): void; (e: 'continue'): void }>()
 </script>

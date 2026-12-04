@@ -20,6 +20,7 @@ import { buyDaysOf } from '../src/render/fold'
 import { NO_HIGHLIGHT, type Highlight } from '../src/render/selHighlight'
 import type { Lane } from '../src/annotate/model'
 import type { EventDict, HitDict } from '../src/types'
+import { bi, tipLang } from '../src/i18n/tipText'
 
 const DATES = Array.from({ length: 12 }, (_, i) => `2025-01-${String(i + 2).padStart(2, '0')}`)
 const BARS = DATES.map(date => ({ date } as any))
@@ -230,7 +231,7 @@ describe('合进的主视图副图', () => {
   it('band 表头:node 名后跟用户特征名(正常字体、浅灰底)与 app_only(等宽);不给就只有 node 名', () => {
     const geom = computeSubGeometry({ bracketLaneCount: 0, bandLaneCounts: [1, 1] })
     const g = buildSubDecorGraphics(geom.bandGeom, geom.bracketH, ['plateau', 'step'], false, 800, 1, {},
-                                    [{ feature: '站上新平台' }, { tag: 'app_only', tagTip: 'why app_only' }])
+                                    [{ feature: '站上新平台' }, { tag: 'app_only', tagTip: bi('why app_only', '为什么 app_only') }])
     const t = g.filter(x => x.type === 'text').map(x => x.style)
     expect(t[0].text).toBe('{n|plateau}  {biz|站上新平台}')
     expect(t[0].rich.biz.backgroundColor).toBe('#f4f4f5')
@@ -241,7 +242,10 @@ describe('合进的主视图副图', () => {
     const titles = g.filter(x => x.type === 'text')
     expect([titles[0].silent, titles[0].tooltip]).toEqual([true, undefined])
     expect(titles[1].silent).toBe(false)
-    expect(titles[1].tooltip.formatter).toContain('why app_only')
+    expect(titles[1].tooltip.formatter()).toContain('why app_only')
+    // 悬停时才取语言:切到 zh 后同一个 formatter 写中文版
+    tipLang.value = 'zh'
+    try { expect(titles[1].tooltip.formatter()).toContain('为什么 app_only') } finally { tipLang.value = 'en' }
     const plain = buildSubDecorGraphics(geom.bandGeom, geom.bracketH, ['plateau', 'step'], false, 800)
     expect(plain.filter(x => x.type === 'text').map(x => x.style.text)).toEqual(['plateau', 'step'])
   })

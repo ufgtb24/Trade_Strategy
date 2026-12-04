@@ -5,6 +5,7 @@ import type {
   FeedbackStatusResp,
 } from './types'
 import type { AnnOp, AnnRead } from './annotate/model'
+import type { Bi } from './i18n/tipText'
 // Task 10 · ParamsChip(及 Task 11 抽屉)按 `from '../api'` 消费 diff 响应类型,故随 getParamsDiff 一并重导出。
 export type { ParamsDiffResp }
 
@@ -69,7 +70,7 @@ export function getAnnotations(): Promise<AnnRead> {
 /** 保存没通过时抛的错误:status 是 HTTP 状态码;400 时 reasons 列出后端校验的原因。 */
 export class AnnotationSaveError extends HttpError {
   constructor(message: string, status: number,
-              readonly reasons: { code: string; message: string; sample?: string; box?: string }[]) {
+              readonly reasons: { code: string; message: string; message_bi?: Bi | null; sample?: string; box?: string }[]) {
     super(message, status)
   }
 }

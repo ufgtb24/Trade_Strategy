@@ -1,7 +1,7 @@
 <template>
   <div ref="root" class="pattern-picker" :data-testid="tid">
     <button type="button" class="cur" :data-testid="`${tid}-button`" :aria-expanded="open"
-            :title="pending ? 'pick the pattern it looks like' : title" @click="toggle">
+            :title="tipText(pending ? PICK_TIP : tip)" @click="toggle">
       <span v-if="move" class="ann-sym">move</span>
       <span v-else-if="pending" class="ann-nil">pattern?</span>
       <span v-else-if="value === null" class="ann-sym">unsorted</span>
@@ -12,7 +12,7 @@
       <button v-for="p in names" :key="p" type="button" :class="['opt', { on: !move && p === value }]"
               :data-testid="`${tid}-option`" :data-name="p" @click="pick(p)"><span class="ann-biz">{{ p }}</span></button>
       <button v-if="!move" type="button" :class="['opt', { on: value === null && !pending }]" :data-testid="`${tid}-unsorted`"
-              title="unsorted: pattern not chosen yet; n = unsorted samples on all charts" @click="pick(null)">
+              :title="tipText(UNSORTED_TIP)" @click="pick(null)">
         <span class="ann-sym">unsorted · {{ unsorted }}</span>
       </button>
       <div v-if="adding" class="opt">
@@ -20,7 +20,7 @@
                spellcheck="false" autocomplete="off"
                @keydown.enter.prevent="addNew" @keydown.esc.stop.prevent="adding = false" />
       </div>
-      <button v-else type="button" class="opt" :data-testid="`${tid}-new`" title="new pattern" @click="startAdd">
+      <button v-else type="button" class="opt" :data-testid="`${tid}-new`" :title="tipText(NEW_TIP)" @click="startAdd">
         <span class="ann-sym">+ new</span>
       </button>
     </div>
@@ -34,13 +34,18 @@
  * - + new 变成一个输入框,回车用这个名字(已有同名的就是选它);
  * - pending:负样本挂在 unsorted 时显示灰字 pattern?(它的「像」还没有对象,算没填完);
  * - move:按钮写 move,下拉里列已有的 pattern 和 + new(挪去哪),不列 unsorted(unsorted 页上的行本来就在那里)。
- * 选中后发出 pick(名字,unsorted 为 null)。
+ * 选中后发出 pick(名字,unsorted 为 null)。tip 是按钮的悬停说明(两版;pending 时换成「选它像的那个 pattern」)。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { unsortedCount } from '../annotate/samples'
+import { bi, tipText, type Bi } from '../i18n/tipText'
 
-const props = defineProps<{ value: string | null; tid: string; title: string; pending?: boolean; move?: boolean }>()
+const props = defineProps<{ value: string | null; tid: string; tip: Bi; pending?: boolean; move?: boolean }>()
+const PICK_TIP = bi('pick the pattern it looks like', '选它像的那个 pattern')
+const UNSORTED_TIP = bi('unsorted: pattern not chosen yet; n = unsorted samples on all charts',
+                        'unsorted：还没选 pattern；n = 全部图上 unsorted 的 sample 数')
+const NEW_TIP = bi('new pattern', '新建 pattern')
 const emit = defineEmits<{ pick: [name: string | null] }>()
 
 const ann = useAnnotationStore()

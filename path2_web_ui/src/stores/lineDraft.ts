@@ -67,6 +67,7 @@ import { headBars, type CutBar } from '../annotate/cutBars'
 import { TRAIN_END } from '../annotate/directLinks'
 import type { EscLayer } from '../annotate/escLayers'
 import type { CutCheck } from '../types'
+import type { Bi } from '../i18n/tipText'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore, type CutWrite } from './annotation'
 import { useViewStore } from './view'
@@ -314,7 +315,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   function groupsOf(d: D, node: string) { return groupsFrom(d, node).groups }
 
   /** `≠app` 的悬停:没改过的已有记录照状态接口给的核对事实;写的当下(草稿改过、新的一份、接口还没给)按眼前这一版算。 */
-  function tagOf(own: CutDraft | null, stored: AnnCut | null): string | null {
+  function tagOf(own: CutDraft | null, stored: AnnCut | null): Bi | null {
     const rec = own ?? stored
     if (!rec || isBlank(rec)) return null
     const id = own ? (unchangedFromBase(own) ? own.id : null) : stored!.id

@@ -49,6 +49,7 @@
 import type { EventDict, FeedbackStatusItem, FeedbackVerdict, HitDict, Topology } from '../types'
 import { buyDaysOf } from '../render/fold'
 import { feedbackDaysLines } from '../render/feedbackStrip'
+import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { TRAIN_END } from './directLinks'
 import {
   copyAnnLine, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart, type AnnCut, type AnnFeedback,
@@ -326,24 +327,31 @@ export function feedbackTone(st: FeedbackStatusOf | null | undefined): 'red' | '
  * 会话原因标签各个取值的悬停说明(取值在后端 path2_web/mapping.py 的 SESSION_TAGS;这里没列的照样显示,
  * 悬停写通用的一句)。标签挂不挂由后端判(match.py 的 shown_tag),页面三处照接口给的写。
  */
-const TAG_HINT: Record<string, string> = {
-  unhandled: 'the session has not dealt with this feedback yet',
-  for_tuning: 'the condition is already there, only its threshold is off; left for parameter tuning',
-  not_worth: 'measured: a condition for it would not be worth adding',
-  hindsight: 'the reason cannot be seen on the buy day, only afterwards, so no condition can catch it',
-  accepted: 'you said buys like this are fine',
-  redefined: 'you changed the pattern definition; this buy fits the new wording, so it is not counted against the app',
+const TAG_HINT: Record<string, Bi> = {
+  unhandled: bi('the session has not dealt with this feedback yet', '会话还没处理这条 feedback'),
+  for_tuning: bi('the condition is already there, only its threshold is off; left for parameter tuning',
+                 '条件已经有了，只是门槛不对；留给调参'),
+  not_worth: bi('measured: a condition for it would not be worth adding', '量过了：为它加一条条件不值得'),
+  hindsight: bi('the reason cannot be seen on the buy point, only afterwards, so no condition can catch it',
+                '这个原因在 buy point 当天看不出来，事后才看得到，所以没有条件能拦住它'),
+  accepted: bi('you said buy points like this are fine', '你说过这样的 buy point 没问题'),
+  redefined: bi('you changed the pattern definition; this buy point fits the new wording, so it is not counted against the app',
+                '你改了 pattern 定义；这个 buy point 符合新的说法，所以不算 app 的错'),
 }
-export function tagHint(tag: string): string {
-  return TAG_HINT[tag] ?? 'reason the session gave for this feedback'
+const TAG_HINT_OTHER = bi('reason the session gave for this feedback', '会话给这条 feedback 写的原因')
+export function tagHint(tag: string): Bi {
+  return TAG_HINT[tag] ?? TAG_HINT_OTHER
 }
 
-/** 侧栏行与面板里状态那一格的悬停(纯文字):没取到写 status not read yet;读不到行情写原因;取到了写来由
- *  (render/feedbackStrip.ts 的 feedbackDaysLines,同图上记号的悬停,一行一组)。 */
-export function feedbackStatusTip(st: FeedbackStatusOf | null | undefined): string {
-  if (!st) return 'status not read yet'
-  if (st.reason) return st.reason
-  return st.days ? feedbackDaysLines(st.days).join('\n') : 'status under the current app'
+/** 侧栏行与面板里状态那一格的悬停:没取到写 status not read yet;读不到行情写原因(后端的 reason_bi;老接口只有
+ *  reason 时按数据原样);取到了写来由(render/feedbackStrip.ts 的 feedbackDaysLines,同图上记号的悬停,一行一组,
+ *  键与日期是数据,两版相同)。 */
+export function feedbackStatusTip(st: FeedbackStatusOf | null | undefined): Bi {
+  if (!st) return bi('status not read yet', '状态还没取到')
+  if (st.reason_bi) return st.reason_bi
+  if (st.reason) return biJoin([st.reason])
+  return st.days ? biJoin([feedbackDaysLines(st.days).join('\n')])
+    : bi('status under the current app', '当前 app 下的状态')
 }
 
 /** 侧栏排序(feedbackRank 的三档):朱红在前、其次是 unjudged 和不买了却还挂着原因标签的、其余在后;同档按股票、start、

@@ -35,7 +35,7 @@
           background: nodeColors[box.node.node_id] ?? '#888',
           borderColor: nodeColors[box.node.node_id] ?? '#888',
         }"
-        :title="ruleText(box.node)"
+        :title="tipText(ruleText(box.node))"
         @click="handleNodeClick(box.node.node_id, $event)"
         @dblclick="handleNodeDblClick(box.node.node_id)"
         @mouseenter="emit('hover-node', box.node.node_id)"
@@ -92,6 +92,7 @@ import { layoutTopology, type TopoLayout } from '../render/topology'
 import { getNodesDiagnose } from '../api'
 import PairListCard from './PairListCard.vue'
 import type { TopoNode, NodesScopeResponse, WhereRule } from '../types'
+import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 
 const emit = defineEmits<{ (e: 'hover-node', nodeId: string | null): void }>()
 const view = useViewStore()
@@ -115,12 +116,14 @@ function ruleExpr(r: WhereRule): string {
   return `${name} ${r.op} ${r.threshold}`
 }
 
-function ruleText(n: TopoNode): string {
+const NO_RULE_TIP = bi('(no class-level threshold)', '（无类级阈值）')
+/** 节点的悬停:where 规则是数据(两版相同);没有规则时的兜底是说明 */
+function ruleText(n: TopoNode): Bi {
   const parts = n.where_rules.map((r) =>
     (r.kind === 'or' || r.kind === 'and' || r.kind === 'not')
       ? `${r.clause_id} ${ruleExpr(r)}`
       : `${r.clause_id} ${r.op} ${r.threshold}`)
-  return parts.length ? parts.join(' · ') : '(无类级阈值)'
+  return parts.length ? biJoin([parts.join(' · ')]) : NO_RULE_TIP
 }
 
 // 单击 vs 双击消歧:

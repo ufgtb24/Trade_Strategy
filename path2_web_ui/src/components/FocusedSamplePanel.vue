@@ -1,12 +1,12 @@
 <template>
   <div v-if="smp" class="focused-sample" data-testid="focused-sample">
     <div class="ann-hdr">
-      <span class="ann-k" :title="FOCUS_TIP">focus</span>
+      <span class="ann-k" :title="tipText(FOCUS_TIP)">focus</span>
       <span class="ann-sym" data-testid="focused-sample-head">{{ letter ? `${letter} · ` : '' }}{{ smp.date }}</span>
-      <span class="ann-sym" :title="smp.judgment">{{ triOf(smp.judgment) }}</span>
+      <span class="ann-sym" :title="rawTip(smp.judgment)">{{ triOf(smp.judgment) }}</span>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="focused-sample-select"
-              title="select this sample (boxes you draw then join it by default)"
+              :title="tipText(SELECT_TIP)"
               @click="ann.selectSample(smp.id)">select</button>
     </div>
     <SampleDiagnose />
@@ -26,8 +26,11 @@ import { chartOf } from '../annotate/model'
 import { sampleLetters, triOf } from '../annotate/samples'
 import { useViewStore } from '../stores/view'
 import SampleDiagnose from './SampleDiagnose.vue'
+import { bi, rawTip, tipText } from '../i18n/tipText'
 
-const FOCUS_TIP = 'sample focused on entering compare (the vertical line is on its date); not selected'
+const FOCUS_TIP = bi('sample focused on entering compare (the vertical line is on its date); not selected',
+                     '进 compare 时聚焦的 sample（竖线在它的日期上）；没有选中')
+const SELECT_TIP = bi('select this sample (boxes you draw then join it by default)', '选中这个 sample（之后画的框默认并进它）')
 
 const ann = useAnnotationStore()
 const cmp = useCompareStore()

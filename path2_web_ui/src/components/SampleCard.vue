@@ -1,6 +1,6 @@
 <template>
   <button type="button" :class="['sample-card', { cur: ann.selectedSampleId === x.sample.id }]" data-testid="sample-card"
-          :data-sample="x.sample.id" :title="`${x.sample.judgment}; click to open in main chart`" @click="open">
+          :data-sample="x.sample.id" :title="tipText(cardTip)" @click="open">
     <span class="ann-sym">{{ triOf(x.sample.judgment) }}</span>
     <span class="ann-biz">{{ x.chart.symbol }}</span>
     <span class="ann-sym">{{ x.sample.date }}</span>
@@ -16,9 +16,13 @@
 import { useAnnotationStore } from '../stores/annotation'
 import type { ChartSample } from '../annotate/grouping'
 import { triOf } from '../annotate/samples'
+import { computed } from 'vue'
+import { bi, tipText } from '../i18n/tipText'
 
 const props = defineProps<{ x: ChartSample }>()
 const ann = useAnnotationStore()
+/** 卡的悬停:judgment 取值(数据)+ 一句 */
+const cardTip = computed(() => bi(`${props.x.sample.judgment}; click to open in 主图`, `${props.x.sample.judgment}；点一下在主图里打开`))
 
 function open() {
   void ann.openSample(props.x.sample.id, { keepTab: true })

@@ -248,7 +248,7 @@ test.describe('行首拨两头,写出切法记录', () => {
     // 存后:状态接口给了这一份的核对事实,重开后 ≠app 的悬停照它写,和写前一样
     await expect.poll(async () => !!(await fbOf(page, 'cutChecks'))?.[id]).toBe(true)
     const checks = await fbOf(page, 'cutChecks')
-    expect(tagTitle(checks[id].ends)).toBe(before)
+    expect(tagTitle(checks[id].ends)?.en).toBe(before)   // 页面默认 en
     await openOnDay(page, plan.dayA)
     await expect(tag).toHaveAttribute('title', before!)
     expect([await dayOf(end), await stateOf(end), await stateOf(start)]).toEqual([shift(plan.dates, e0, 2), 'moved', 'app'])

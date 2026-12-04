@@ -288,7 +288,7 @@ test.describe('反馈一行一行写、行首挂 node(new_step + 手写 mapping,
       .toEqual([[['step'], '阶跃太短'], [[], ''], [[], '新平台太长']])
     await expect(panel(page).getByTestId('feedback-unplaced')).toContainText('new_plat')
     await expect(panel(page).getByTestId('feedback-unplaced')).toHaveAttribute('title',
-      'these old nodes are on no line; saving with line heads or atoms drops them. Put them on a line to keep them')
+      'these old nodes are on no line; saving with 行首 or 原子 drops them. Put them on a line to keep them')
     await page.keyboard.press('Enter')
     await expect(panel(page)).toHaveCount(0)
     await expect.poll(async () => !!(await recordOf(page, TO_LINES)).lines).toBe(true)

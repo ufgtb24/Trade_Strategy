@@ -171,15 +171,18 @@ describe('写前的 ≠app(同后端 check_cut 的 ends)', () => {
                        ref: span('2025-01-06', '2025-01-07') }, shapes, D, 'step')
     expect(e).toEqual({ end: { user: '2025-01-09', varied: true, app: [
       { hit: 0, day: '2025-01-08', diff: -1 }, { hit: 1, day: '2025-01-10', diff: 1 }] } })
-    expect(tagTitle(e)).toBe('differs from how the app cuts it here now (only a fact, not a verdict on the app)\n'
-      + 'end: yours 2025-01-09; app 2025-01-08 (1 bar earlier), 2025-01-10 (1 bar later)')
+    expect(tagTitle(e)).toEqual({
+      en: 'differs from how the app cuts it here now (only a fact, not a verdict on the app)\n'
+        + 'end: yours 2025-01-09; app 2025-01-08 (1 bar earlier), 2025-01-10 (1 bar later)',
+      zh: '和 app 这里现在的切法不同（只陈述事实，不评判 app 对错）\n'
+        + 'end：你的 2025-01-09；app 2025-01-08（早 1 根），2025-01-10（晚 1 根）' })
   })
   it('切的是基准 node:按 ref 认出的之外,再加上和用户那段共用 K 线的 hit', () => {
     const e = cutEnds({ node: 'step', seen: [span('2025-01-06', '2025-01-07')], end: '2025-01-10',
                        ref: span('2025-01-06', '2025-01-07') }, shapes, D, 'step')
     expect(e.end?.app).toEqual([{ hit: 0, day: '2025-01-07', diff: -3 }, { hit: 1, day: '2025-01-07', diff: -3 },
                                 { hit: 2, day: '2025-01-10', diff: 0 }])
-    expect(tagTitle(e)).toBe('differs from how the app cuts it here now (only a fact, not a verdict on the app)\n'
+    expect(tagTitle(e)?.en).toBe('differs from how the app cuts it here now (only a fact, not a verdict on the app)\n'
       + 'end: yours 2025-01-10; app 2025-01-07 (3 bars earlier)')
   })
   it('没存 ref:按用户那段认;认可的那一头等于 app 那天时不挂', () => {
@@ -192,7 +195,8 @@ describe('写前的 ≠app(同后端 check_cut 的 ends)', () => {
   it('不在图上的日子差几根为 null', () => {
     const e = cutEnds({ node: 'new_plat', seen: [span('2025-01-08', '2025-01-08')], end: '2025-01-11' }, shapes, D, null)
     expect(e.end?.app.map(r => r.diff)).toEqual([null, null])
-    expect(tagTitle(e)).toContain('2025-01-08 (not on the chart), 2025-01-10 (not on the chart)')
+    expect(tagTitle(e)?.en).toContain('2025-01-08 (not on the chart), 2025-01-10 (not on the chart)')
+    expect(tagTitle(e)?.zh).toContain('2025-01-08（不在图上），2025-01-10（不在图上）')
   })
 })
 

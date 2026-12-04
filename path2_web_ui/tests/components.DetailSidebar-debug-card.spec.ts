@@ -33,7 +33,7 @@ describe('DetailSidebar · debug 卡片', () => {
     expect(html).toMatch(/等待|IDE|断点|PyCharm/)
   })
 
-  it('cancel 按钮 tooltip 含中文提示', () => {
+  it('cancel 按钮 tooltip 说明取消的后果(F9/F8 放行断点)', () => {
     const store = useViewStore()
     seedDebugState(store)
     const wrapper = mount(DetailSidebar)

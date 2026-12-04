@@ -254,7 +254,7 @@ test('副图竖直放大:副图变高、主图变矮;族行数不变、行高按
   test.skip(!(await openScan(page)), '这次小扫描里没有「同起点多次 hit」的股票')
   await page.evaluate((key) => { try { localStorage.removeItem(key) } catch { /* noop */ } }, LS_KEY_BAND_ZOOM)
   // 放大倍数会存进 localStorage:先复位到 1.0×
-  const reset = page.locator('.band-zoom-controls button[title*="复位"]')
+  const reset = page.locator('.band-zoom-controls [data-testid="band-zoom-reset"]')
   if (await reset.isEnabled()) await reset.click()
   await expect(page.locator('.band-zoom-readout')).toContainText('1.0×')
 
@@ -273,7 +273,7 @@ test('副图竖直放大:副图变高、主图变矮;族行数不变、行高按
   const rows0 = await rows()
   const lane0 = await laneH()
 
-  const plus = page.locator('.band-zoom-controls button[title*="放大"]')
+  const plus = page.locator('.band-zoom-controls [data-testid="band-zoom-plus"]')
   for (let i = 0; i < 5; i++) { await plus.click(); await page.waitForTimeout(150) }
   await expect(page.locator('.band-zoom-readout')).toContainText('2.0×')
   const h1Sub = (await subInner.boundingBox())!.height

@@ -1,11 +1,11 @@
 <template>
-  <span class="ann-k" :title="TIP">definition</span>
+  <span class="ann-k" :title="tipText(TIP)">definition</span>
   <textarea v-if="editing || !feature.definition" ref="area" v-model="draft" class="ann-area def-area"
-            data-testid="definition-input" rows="2" :placeholder="PLACEHOLDER" :title="TIP"
+            data-testid="definition-input" rows="2" :placeholder="PLACEHOLDER" :title="tipText(TIP)"
             @input="fit" @keydown.esc.prevent="cancel" @blur="save" />
   <div v-else class="def-view">
     <div class="ann-biz def-text" data-testid="definition-text">{{ feature.definition }}</div>
-    <button type="button" class="ann-btn" data-testid="definition-edit" :title="EDIT_TIP" @click="startEdit">✎</button>
+    <button type="button" class="ann-btn" data-testid="definition-edit" :title="tipText(EDIT_TIP)" @click="startEdit">✎</button>
   </div>
 </template>
 
@@ -20,13 +20,17 @@
 import { nextTick, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import type { AnnFeature } from '../annotate/model'
+import { bi, tipText } from '../i18n/tipText'
 
 const props = defineProps<{ feature: AnnFeature }>()
-const TIP = 'what it is; shared across charts. First line is the gloss: keep its meaning, or start a new feature. '
+const TIP = bi('what it is; shared across charts. First line is the gloss: keep its meaning, or start a new 特征. '
   + 'Items can be added or deleted; to reword one, delete it and add it with a new number. '
-  + 'The session sees every change next round'
+  + 'The session sees every change next round',
+'它是什么；各张图共用。第一行是释义：意思不改，要改就另起一个特征。'
+  + '条目可以加、可以删；要改某一条的字，就删掉它、用新编号再加一条。会话下一轮会看到每一处改动')
 const PLACEHOLDER = 'gloss fixed · items add / delete · no reword'
-const EDIT_TIP = 'edit the definition: keep the gloss meaning; add or delete items, never reword one'
+const EDIT_TIP = bi("edit the 定义: keep the gloss's meaning; add or delete items, never reword one",
+                   '改定义：释义的意思不变；条目可以加或删，不改某一条的字')
 const ann = useAnnotationStore()
 
 const editing = ref(false)

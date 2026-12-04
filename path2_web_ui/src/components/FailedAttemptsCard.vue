@@ -2,8 +2,12 @@
 import { computed, watch } from 'vue'
 import { fmt } from '../shared/formatters'
 import type { TimePayload } from '../types'
+import { rawTip } from '../i18n/tipText'
 
 const props = defineProps<{ payload: TimePayload; node: string }>()
+
+/** 参照历史一格的悬停:卡片上的字段名(界面标签,两版相同)+ 起止,不是说明 */
+const lookbackTip = (lb: [number, number]): string => `参照历史 [${lb[0]}, ${lb[1]}]`
 const emit = defineEmits<{ (e: 'update:node', v: string): void }>()
 
 /** 区间内实际有 gate 失败的 node_id 集合(唯一可选的过滤键)。
@@ -91,7 +95,7 @@ function onFilterChange(e: Event) {
       <div class="trigger">触发 bar {{ a.gate_idx }}</div>
       <div
         v-if="a.evaluation_lookback" class="lookback"
-        :title="`参照历史 [${a.evaluation_lookback[0]}, ${a.evaluation_lookback[1]}]`"
+        :title="rawTip(lookbackTip(a.evaluation_lookback))"
       >
         参照历史 ({{ a.evaluation_lookback[0] }} .. {{ a.evaluation_lookback[1] }})
       </div>

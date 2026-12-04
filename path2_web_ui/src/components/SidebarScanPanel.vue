@@ -6,13 +6,13 @@
     </div>
 
     <div v-if="scan.running" class="prog">
-      {{ progress?.scanned ?? 0 }}/{{ progress?.total ?? 0 }} · <span class="sym" title="有 hit 的股票数">hit_stocks</span> {{ progress?.hit_stocks ?? 0 }}
+      {{ progress?.scanned ?? 0 }}/{{ progress?.total ?? 0 }} · <span class="sym" :title="tipText(HIT_STOCKS_TIP)">hit_stocks</span> {{ progress?.hit_stocks ?? 0 }}
       <button class="btn-stop" @click="onStopClick">停止扫描 ✕</button>
     </div>
     <div v-else-if="lastDone" class="done">
       <template v-if="lastDone.cancelled">扫描已取消</template>
       <template v-else-if="lastDone.error">扫描失败: {{ lastDone.error }}</template>
-      <span v-else class="sym" title="hit_stocks:有 hit 的股票数">done: hit_stocks {{ lastDone.hit_stocks }} / errors {{ lastDone.errors }}</span>
+      <span v-else class="sym" :title="tipText(DONE_HIT_STOCKS_TIP)">done: hit_stocks {{ lastDone.hit_stocks }} / errors {{ lastDone.errors }}</span>
     </div>
 
     <ScanConfigDialog v-if="scanDialogOpen" @close="scanDialogOpen = false" />
@@ -30,6 +30,10 @@ import { useScanStore } from '../stores/scan'
 import ScanConfigDialog from './ScanConfigDialog.vue'
 import ScanResultDialog from './ScanResultDialog.vue'
 import StopScanDialog from './StopScanDialog.vue'
+import { bi, tipText } from '../i18n/tipText'
+
+const HIT_STOCKS_TIP = bi('number of symbols with a hit', '有 hit 的股票数')
+const DONE_HIT_STOCKS_TIP = bi('hit_stocks: number of symbols with a hit', 'hit_stocks：有 hit 的股票数')
 
 const scan = useScanStore()
 const { progress, lastDone } = storeToRefs(scan)

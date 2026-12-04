@@ -1,6 +1,6 @@
 <template>
   <button type="button" :class="['count-door', { on }]" data-testid="count-door" :data-key="id" :aria-pressed="on"
-          :title="`${tip}; click to list these`" @click="ann.openCount = on ? null : id">{{ text }}</button>
+          :title="tipText(biJoin([tip, CLICK_TIP]))" @click="ann.openCount = on ? null : id">{{ text }}</button>
 </template>
 
 <script setup lang="ts">
@@ -12,8 +12,10 @@
 import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { countId, countText, type ChartSample, type CountKey } from '../annotate/grouping'
+import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 
-const props = defineProps<{ samples: readonly ChartSample[]; countKey: CountKey; tip: string }>()
+const props = defineProps<{ samples: readonly ChartSample[]; countKey: CountKey; tip: Bi }>()
+const CLICK_TIP = bi('; click to list these', '；点一下列出这些')
 const ann = useAnnotationStore()
 const id = computed(() => countId(props.countKey))
 const on = computed(() => ann.openCount === id.value)

@@ -11,18 +11,18 @@
       <Teleport v-if="mode !== 'annotate' && zoomSlot" :to="zoomSlot">
       <!-- data-feedback-keep:按这几个按钮缩放副图不算「点面板外」,开着的反馈面板不关(FeedbackPanel.vue) -->
       <div class="band-zoom-controls" data-testid="band-zoom-controls" data-feedback-keep @wheel.stop>
-        <button type="button" class="band-zoom-btn"
+        <button type="button" class="band-zoom-btn" data-testid="band-zoom-minus"
                 :disabled="bandZoomFactor <= BAND_ZOOM_MIN"
-                title="缩小 marker 竖直尺寸(−0.2)"
+                :title="tipText(ZOOM_MINUS_TIP)"
                 @click="onBandZoomMinus">−</button>
         <span class="band-zoom-readout">{{ formatFactor(bandZoomFactor) }}</span>
-        <button type="button" class="band-zoom-btn"
+        <button type="button" class="band-zoom-btn" data-testid="band-zoom-plus"
                 :disabled="bandZoomFactor >= factorCap"
-                title="放大 marker 竖直尺寸(+0.2)"
+                :title="tipText(ZOOM_PLUS_TIP)"
                 @click="onBandZoomPlus">+</button>
-        <button type="button" class="band-zoom-btn band-zoom-reset"
+        <button type="button" class="band-zoom-btn band-zoom-reset" data-testid="band-zoom-reset"
                 :disabled="bandZoomFactor === bandZoomHome"
-                :title="`复位到 ${formatFactor(bandZoomHome)}`"
+                :title="tipText(zoomResetTip)"
                 @click="onBandZoomReset">↺</button>
       </div>
       </Teleport>
@@ -34,7 +34,7 @@
     <div v-if="symbol" class="symbol-title-bar">
       <span class="symbol-text" :data-symbol="symbol">{{ symbol }}</span>
       <button type="button" class="copy-symbol-btn"
-              :title="`复制代码 ${symbol}`"
+              :title="tipText(copySymbolTip)"
               aria-label="复制股票代码"
               @click.stop="copySymbol">
         <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
@@ -45,7 +45,7 @@
     </div>
     <div v-if="!annotating" class="brush-toggle-wrap">
       <button type="button" class="brush-toggle-btn" :class="{ active: brushActive }"
-              title="框选主图时段 → 查询该窗口内 gate 失败样例(入口 A · 快捷键 Shift+,)"
+              :title="tipText(BRUSH_TIP)"
               @click="toggleBrush">框选</button>
     </div>
     <CrosshairOverlay :x="overlayX" />
@@ -78,7 +78,7 @@
         <button v-for="a in menuDispatch.anchors" :key="a.key"
                 type="button" class="debug-menu-item"
                 :class="{ 'debug-menu-item-disabled': a.disabled }"
-                :title="a.disabled ? a.disabledReason : ''"
+                :title="tipText(a.disabled ? a.disabledReason : null)"
                 @click.stop="onDebugMenuClick(a)">
           <div class="menu-item-title">Debug {{ menuDebugClassName }} {{ a.disabled ? '(未定位)' : a.label }} (bar {{ a.bar }})</div>
           <div class="menu-item-hint">↳ {{ a.hint }}</div>
@@ -123,6 +123,7 @@ import type { Bar } from '../types'
 import type { Lane } from '../annotate/model'
 import { handleAppClick, handleAppDblClick, handleChartClick, handleShiftClick, markerIdOf, MARKER_SERIES } from './KlineChart'
 import WalkStatusBar from './WalkStatusBar.vue'
+import { bi, tipText, type Bi } from '../i18n/tipText'
 import ResizableDivider from './ResizableDivider.vue'
 import CrosshairOverlay from './CrosshairOverlay.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
@@ -261,7 +262,7 @@ function feedbackTipOf(id: string): string {
   const f = cmpFeedbackList.value.find(x => x.id === id)
   if (!f) return ''
   const inside = posSamplesInside(annChart.value, ann.currentPattern, f.start, f.end).length > 0
-  return feedbackTip(f, fb.statusById[id], inside, fb.placesById[id] ?? 1)
+  return tipText(feedbackTip(f, fb.statusById[id], inside, fb.placesById[id] ?? 1))
 }
 // 主图顶上的现象时段(render/stretchBars.ts;原子反馈 spec 第 2 节「图上」),只在 compare:面板开着、对着图上这只时
 // 画面板草稿各行的(没存的也画,当前行加粗);面板关着时画选中的那条反馈(竖带画的那条)存下的。到当天的画到这一处
@@ -524,7 +525,8 @@ const cmpLinkedBands = computed<string[]>(() => {
   const li = annLanes.value.findIndex(l => l.boxes.some(b => b.box.id === id))
   return (lay.linkedBands.get(li) ?? []).map(b => lay.bands[b])
 })
-const APP_ONLY_TIP = 'app_only: none of your features is mapped to this part of the app; the app checks something you did not annotate'
+const APP_ONLY_TIP = bi('app_only: none of your 特征 is mapped to this part of the app; the app checks something you did not annotate',
+                        'app_only：你的特征没有一个 map 到 app 的这一部分；app 在查你没标过的东西')
 // band 表头:node 名后跟用户的特征名(mapping 对到它的特征;app 模式与 compare 都写);compare 下所在组没有 node 被 map 的挂 app_only
 const shownMapping = computed(() => {
   if (comparing.value) return appLink.mapping
@@ -940,6 +942,15 @@ watch(factorCap, (cap) => {
 })
 
 const formatFactor = (f: number) => f.toFixed(1) + '×'
+const ZOOM_MINUS_TIP = bi('shrink the marker height (−0.2)', '缩小 marker 竖直尺寸（−0.2）')
+const ZOOM_PLUS_TIP = bi('enlarge the marker height (+0.2)', '放大 marker 竖直尺寸（+0.2）')
+const zoomResetTip = computed<Bi>(() => {
+  const home = formatFactor(bandZoomHome.value)
+  return bi(`reset to ${home}`, `复位到 ${home}`)
+})
+const copySymbolTip = computed<Bi>(() => bi(`copy the symbol ${symbol.value ?? ''}`, `复制代码 ${symbol.value ?? ''}`))
+const BRUSH_TIP = bi('brush a period on the 主图 → list the attempts that failed at a 闸 inside that window (漏检入口 A · shortcut Shift+,)',
+                     '框选主图时段 → 查询该窗口内在闸上失败的 attempt（漏检入口 A · 快捷键 Shift+,）')
 
 function onBandZoomMinus() {
   setBandZoom(bandZoomFactor.value - BAND_ZOOM_STEP_BUTTON)

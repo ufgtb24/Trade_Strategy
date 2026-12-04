@@ -8,6 +8,7 @@ import TopBar from '../../src/components/TopBar.vue'
 import { useViewStore } from '../../src/stores/view'
 import { useAnnotationStore } from '../../src/stores/annotation'
 import { useAppLinkStore } from '../../src/stores/appLink'
+import { tipLang } from '../../src/i18n/tipText'
 
 vi.mock('../../src/api', () => ({
   getSymbols: vi.fn(() => Promise.resolve(['AAPL', 'MSFT'])),
@@ -133,5 +134,29 @@ describe('TopBar · mode', () => {
     expect(btn(w, 'app').attributes('disabled')).toBeDefined()
     await btn(w, 'scan').trigger('click')
     expect([view.mode, view.appSource]).toEqual(['app', 'scan'])
+  })
+})
+
+describe('TopBar · tip', () => {
+  beforeEach(() => { setActivePinia(createPinia()); localStorage.clear(); tipLang.value = 'en' })
+
+  it('tip: en | zh 切悬停说明的语言(按钮的字不变),记进 localStorage;只在点了才写', async () => {
+    const { w, view } = await mountIt('NONE')
+    view.openSymbol('AAPL')
+    await flushPromises()
+    const g = w.get('[data-testid="tip-group"]')
+    expect(g.find('.key').text()).toBe('tip')
+    expect(w.get('[data-testid="tip-en"]').classes()).toContain('on')
+    expect(localStorage.getItem('path2_web_ui.tip_lang.v1')).toBeNull()
+    expect(btn(w, 'compare').attributes('title')).toContain('the current pattern has no app')
+    await w.get('[data-testid="tip-zh"]').trigger('click')
+    expect([tipLang.value, localStorage.getItem('path2_web_ui.tip_lang.v1')]).toEqual(['zh', 'zh'])
+    expect(w.get('[data-testid="tip-zh"]').classes()).toContain('on')
+    expect(btn(w, 'compare').attributes('title')).toContain('当前 pattern 没有 app')
+    expect(btn(w, 'compare').text()).toBe('compare')
+    expect(g.attributes('title')).toContain('悬停说明的语言')
+    await w.get('[data-testid="tip-en"]').trigger('click')
+    expect(btn(w, 'compare').attributes('title')).toContain('the current pattern has no app')
+    tipLang.value = 'en'
   })
 })

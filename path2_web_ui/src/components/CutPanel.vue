@@ -1,25 +1,25 @@
 <template>
   <div v-if="d" ref="root" class="cut-panel" data-testid="cut-panel" :data-event="d.instanceId"
        :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @keydown="onInsideKey">
-    <div class="ann-hdr cut-drag" data-testid="cut-drag" title="drag to move the panel" @mousedown="onHdrDown">
-      <span class="ann-sym" data-testid="cut-kind" :title="CUT_HINT">cut</span>
-      <span class="ann-biz" data-testid="cut-symbol" title="symbol">{{ d.symbol }}</span>
+    <div class="ann-hdr cut-drag" data-testid="cut-drag" :title="tipText(DRAG_TIP)" @mousedown="onHdrDown">
+      <span class="ann-sym" data-testid="cut-kind" :title="tipText(CUT_HINT)">cut</span>
+      <span class="ann-biz" data-testid="cut-symbol" :title="tipText(SYMBOL_TIP)">{{ d.symbol }}</span>
       <span class="ann-grow" />
     </div>
     <LinesEditor ref="editor" :lines="d.lines" :cur="0" :ops="bc.lineOps" tid="cut" placeholder="optional" single
                  :max-line-h="NOTE_MAX_H" :heads="bc.heads" :head-ops="bc.headOps" :history-key="bc.opens"
                  :hold-esc="bc.holdEsc" />
     <div v-if="shownProblems.length" class="cut-line" data-testid="cut-problems">
-      <span class="ann-k" title="missing before it can be saved">need</span>
-      <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="problemHint(q)">{{ q }}</span>
+      <span class="ann-k" :title="tipText(NEED_TIP)">need</span>
+      <span v-for="q in shownProblems" :key="q" class="ann-sym" :data-problem="q" :title="tipText(problemHint(q))">{{ q }}</span>
     </div>
     <div v-if="failed" class="cut-line">
-      <span class="ann-sym" data-testid="cut-blocked" title="not saved; reload the page and try again">not saved</span>
+      <span class="ann-sym" data-testid="cut-blocked" :title="tipText(NOT_SAVED_TIP)">not saved</span>
     </div>
     <div class="ann-hdr cut-foot">
-      <span v-if="bc.dirty" class="ann-sym" data-testid="cut-unsaved" title="the cut here differs from what is saved">unsaved</span>
+      <span v-if="bc.dirty" class="ann-sym" data-testid="cut-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="cut-save" title="save (Enter); Esc closes without saving"
+      <button type="button" class="ann-btn" data-testid="cut-save" :title="tipText(SAVE_TIP)"
               @mousedown.prevent @click="trySave">save</button>
     </div>
   </div>
@@ -50,6 +50,7 @@ import {
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
 import { pressKept } from './pressKeep'
+import { bi, tipText, type Bi } from '../i18n/tipText'
 
 const props = defineProps<{
   /** 默认落点要用的竖带(选中的事件那几天)与显示栏(视口坐标);量不出来时为 null,面板落在视口底部正中 */
@@ -59,16 +60,27 @@ const props = defineProps<{
 const bc = useBandCutStore()
 const d = computed(() => bc.draft)
 
-const CUT_HINT = 'cut: how this node is cut on this shape here (an annotated cut). A record of its own, '
-  + 'not tied to any feedback: a feedback or a pos sample here with the same node shows this same one'
-const PROBLEM_HINT: Record<BandCutProblem, string> = {
-  end: 'move or agree at least one end of the dates first (click a date, then wheel or ↑ / ↓; Space agrees), '
-    + 'deny the event, or add one more of it',
-  cut: 'the cut now overlaps another annotated cut of the same node on this symbol; only one may cover a stretch: '
+const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
+const SYMBOL_TIP = bi('symbol', '股票代码')
+const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
+const NOT_SAVED_TIP = bi('not saved; reload the page and try again', '没存上；刷新页面再试')
+const UNSAVED_TIP = bi('the 切法 here differs from what is saved', '这里的切法和存下的不一样')
+const SAVE_TIP = bi('save (Enter); Esc closes without saving', '保存（Enter）；Esc 不保存直接关')
+const CUT_HINT = bi('cut: how this node is cut on this shape here (a 切法记录). A record of its own, '
+  + 'not tied to any feedback: a feedback or a positive sample here with the same node shows this same one',
+  'cut：这个 node 在这里这一次形状上怎么切（一份切法记录）。它是单独的一份记录，不挂在任何 feedback 上：'
+  + '这里同一个 node 的 feedback 或 positive sample 显示的也是这同一份')
+const PROBLEM_HINT: Record<BandCutProblem, Bi> = {
+  end: bi('move or agree at least one end of the dates first (click a date, then wheel or ↑ / ↓; Space agrees), '
+    + 'deny the 事件, or add one more of it',
+    '先拨动或 agree 日期的至少一头（点一下日期，再滚轮或 ↑ / ↓；按 Space 就是 agree），或者 deny 这个事件，'
+    + '或者 add 再补一个'),
+  cut: bi('the 切法 now overlaps another 切法记录 of the same node on this symbol; only one may cover a span of days: '
     + 'move it back, or press Backspace on its dates',
+    '这个切法现在和这只股票上同一 node 的另一份切法记录重叠；同一段日子只能有一份：拨回去，或在它的日期上按 Backspace'),
 }
 /** need 一行里各项的悬停 */
-const problemHint = (q: BandCutProblem): string => PROBLEM_HINT[q]
+const problemHint = (q: BandCutProblem): Bi => PROBLEM_HINT[q]
 
 // 试过保存之后才标缺什么;每打开一次清掉
 const tried = ref(false)

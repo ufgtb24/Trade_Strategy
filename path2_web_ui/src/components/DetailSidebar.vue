@@ -6,7 +6,7 @@
     <!-- 入口 A(brush 时段查询)/ 入口 D(shift+click pair 查询):query 结果卡片,叠在其余
          内容之上、互斥展示(activeDetailCard 单值)。caveats 顶部条挂在各自 response 上。 -->
     <div v-if="activeDetailCard === 'time' && timeScopeResponse" class="detail-query-card">
-      <button type="button" class="close-query-btn" title="关闭" @click="closeDetailCard">×</button>
+      <button type="button" class="close-query-btn" :title="tipText(CLOSE_TIP)" @click="closeDetailCard">×</button>
       <div v-if="timeScopeResponse.caveats.length" class="caveats-top">
         <div v-for="c in timeScopeResponse.caveats" :key="c.code" class="caveat">⚠ {{ c.message }}</div>
       </div>
@@ -17,7 +17,7 @@
       />
     </div>
     <div v-else-if="activeDetailCard === 'pair' && pairScopeResponse" class="detail-query-card">
-      <button type="button" class="close-query-btn" title="关闭" @click="closeDetailCard">×</button>
+      <button type="button" class="close-query-btn" :title="tipText(CLOSE_TIP)" @click="closeDetailCard">×</button>
       <div v-if="pairScopeResponse.caveats.length" class="caveats-top">
         <div v-for="c in pairScopeResponse.caveats" :key="c.code" class="caveat">⚠ {{ c.message }}</div>
       </div>
@@ -32,7 +32,7 @@
     <!-- v2 event-debug(2026-07-15) · marker 右键触发的 debug pending 卡片
          detail-debug-card 只作 hook class(不带样式) · 视觉全靠 detail-query-card 继承 -->
     <div v-else-if="activeDetailCard === 'debug' && debugTarget" class="detail-query-card detail-debug-card">
-      <button type="button" class="close-query-btn" title="关闭" @click="closeDetailCard">×</button>
+      <button type="button" class="close-query-btn" :title="tipText(CLOSE_TIP)" @click="closeDetailCard">×</button>
       <div class="debug-header">
         Debugging <b>{{ debugTarget.node_id }}</b>
         <b>{{ debugTarget.anchor }}</b>
@@ -45,14 +45,14 @@
       <div v-else-if="debugError" class="debug-error">断点释放失败({{ debugError }})· 请检查后端 / 网络</div>
       <div v-else class="debug-done">断点已释放,可再次触发或关闭卡片</div>
       <button type="button" class="debug-cancel-btn"
-              title="取消 = 放弃本次 fetch; IDE 断点需自行 F9/F8 unblock; 新 debug 请求会 abort 本次"
+              :title="tipText(CANCEL_DEBUG_TIP)"
               @click="onCancelDebug">
         取消
       </button>
     </div>
 
     <!-- 硬伤级修补:被 A2 post-filter 淘汰的残缺 hit(数据未到时恒不渲染,见 droppedHits 注释) -->
-    <div v-if="droppedHits.length" class="dropped-hits-notice" title="这些 marker 属于被消费的 node,当前 pattern 未触发">
+    <div v-if="droppedHits.length" class="dropped-hits-notice" :title="tipText(DROPPED_HITS_TIP)">
       ⚠ dropped_hits: {{ droppedHits.length }}
     </div>
 
@@ -105,14 +105,14 @@
               >
                 <td class="cell-id" :style="{ borderLeft: `${leftWidth(row)}px solid ${leftColor(row, node.node_id)}`, paddingLeft: `${15 - leftWidth(row)}px` }">seg@{{ row.start_idx }}-{{ row.end_idx }}<span
                     v-if="markedEventIds.has(row.instance_id) && belowLevel(row)" class="row-hidden" data-testid="candidate-hidden"
-                    :title="`not drawn at level ${view.level}; switch the level buttons to see it`"> hidden</span></td>
+                    :title="tipText(hiddenTip(view.level))"> hidden</span></td>
                 <td v-for="cid in nodeClauseIds(node.node_id)" :key="cid" class="cell-clause">
                   <template v-if="row.clauses[cid]">
                     <!-- 组合子 clause:单元格聚合 n/m(kind),完整逐分支明细挂 native title;
                          全量树形展示在 K线 hover tooltip(主诊断面),此处保持表格紧凑 -->
                     <span
                       v-if="(row.clauses[cid].children?.length ?? 0) > 0"
-                      :title="combinatorDetail(row.clauses[cid])"
+                      :title="rawTip(combinatorDetail(row.clauses[cid]))"
                     >{{ combinatorSummary(row.clauses[cid]) }} {{ row.clauses[cid].satisfied ? '✓' : '✗' }}</span>
                     <template v-else>
                       {{ fmtValue(row.clauses[cid].measured) }}
@@ -133,14 +133,14 @@
     <!-- hit 列表:analysis 就绪时常驻;点行 → 选中 hit 展开 trace + 图上高亮 -->
     <template v-if="effectivePattern && effectiveAnalysis && effectiveAnalysis.hits.length">
       <h3 class="section-title section-title--sym"
-          title="这只股票、这个 pattern 的每一次 hit,按第一个买入日排;点行 = 点图上的 bracket。黑粗边:选中的那一个由这几次 hit 组成(相邻的连成一块);左边蓝条:它牵出的、图上照常的 hit(同一天只算一次);同一天几行时日期下面写区别,顺序和 ↑ / ↓ 一致">hits</h3>
+          :title="tipText(HITS_TIP)">hits</h3>
       <div
         v-for="(m, i) in hitRows" :key="m.hit_id"
         class="hit-row" :data-hit-id="m.hit_id"
         :class="{ 'hit-row--batch': rowLooks[i].led, 'hit-row--current': rowLooks[i].framed,
                   'hit-row--joined': rowLooks[i].joinNext }"
         :style="rowLooks[i].style"
-        :title="hitSpanTitle(m) + (rowLabels.get(m.hit_id) ? `  ${rowLabels.get(m.hit_id)}` : '')"
+        :title="rawTip(hitRowTitle(m))"
         @click="selectHitRow(m.hit_id)"
       >
         <span class="hit-span">{{ hitDayLabel(m) }}</span>
@@ -148,13 +148,13 @@
               :class="m.forward_return !== null && m.forward_return >= 0 ? 'ret-pos' : 'ret-neg'">
           ret_{{ (effectiveScan ?? scanFile?.scan)?.label_horizon }}: {{ formatForwardReturn(m.forward_return) }}
           <span v-if="view.isExploring" class="ret-live"
-                title="探索态现算值(Working Copy 口径),与左侧列表的 scan 冻结 ret 口径不同">†</span>
+                :title="tipText(LIVE_RET_TIP)">†</span>
         </span>
         <span v-if="m.forward_drawdown !== undefined" class="hit-dd"
               :class="m.forward_drawdown !== null && m.forward_drawdown < 0 ? 'dd-neg' : 'dd-pos'">
           d_{{ (effectiveScan ?? scanFile?.scan)?.label_horizon }}: {{ formatForwardReturn(m.forward_drawdown) }}
           <span v-if="view.isExploring" class="ret-live"
-                title="探索态现算值(Working Copy 口径),与左侧列表的 scan 冻结 d 口径不同">†</span>
+                :title="tipText(LIVE_D_TIP)">†</span>
         </span>
         <span v-if="rowLabels.get(m.hit_id)" class="hit-diff" data-testid="hit-row-diff">{{ shortLabel(m.hit_id) }}</span>
       </div>
@@ -162,16 +162,16 @@
 
     <!-- per-hit trace:选中 hit 时叠加显示 -->
     <div v-if="showTrace && selectedHit" ref="traceEl" class="hit-trace">
-      <h3 class="section-title section-title--sym" title="选中这次 hit 的留痕:各 node 的 where、各条边是否成立">hit_trace</h3>
+      <h3 class="section-title section-title--sym" :title="tipText(TRACE_TIP)">hit_trace</h3>
       <div v-if="selectedHit.forward_return !== undefined" class="ret-row">
         ret_{{ (effectiveScan ?? scanFile?.scan)?.label_horizon }}: <strong>{{ formatForwardReturn(selectedHit.forward_return) }}</strong>
         <span v-if="view.isExploring" class="ret-live"
-              title="探索态现算值(Working Copy 口径),与左侧列表的 scan 冻结 ret 口径不同">†</span>
+              :title="tipText(LIVE_RET_TIP)">†</span>
       </div>
       <div v-if="selectedHit.forward_drawdown !== undefined" class="ret-row">
         d_{{ (effectiveScan ?? scanFile?.scan)?.label_horizon }}: <strong>{{ formatForwardReturn(selectedHit.forward_drawdown) }}</strong>
         <span v-if="view.isExploring" class="ret-live"
-              title="探索态现算值(Working Copy 口径),与左侧列表的 scan 冻结 d 口径不同">†</span>
+              :title="tipText(LIVE_D_TIP)">†</span>
       </div>
       <!-- node 行:可点击,高亮当前聚焦实例 focusedInstanceRef -->
       <div
@@ -217,6 +217,30 @@ import SelectionCard from './SelectionCard.vue'
 import type { TopoNode, AttrRow, ClauseWitness, PairPayload, HitDict } from '../types'
 import { buyDaysOf } from '../render/fold'
 import { hitOrderOf, stackLabelTexts } from '../render/walk'
+import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
+
+const CLOSE_TIP = bi('close', '关闭')
+const CANCEL_DEBUG_TIP = bi('取消 = drop this fetch; release the IDE breakpoint yourself with F9/F8; a new debug request aborts this one',
+                            '取消 = 放弃本次 fetch；IDE 断点需自行 F9/F8 unblock；新 debug 请求会 abort 本次')
+const DROPPED_HITS_TIP = bi('these markers belong to a consumed node; the current pattern did not fire',
+                            '这些 marker 属于被消费的 node，当前 pattern 未触发')
+const HITS_TIP = bi('every hit of this pattern on this symbol, ordered by its first buy point; clicking a row = clicking its bracket on the chart. '
+  + 'Thick black edge: the hits the selected one is made of (adjacent rows join into one block); blue bar on the left: the hits it leads to '
+  + 'that are drawn as usual on the chart (one per day); when a day has several rows, the difference is written under the date, '
+  + 'in the same order as ↑ / ↓',
+  '这只股票、这个 pattern 的每一次 hit，按第一个 buy point 排；点行 = 点图上的 bracket。黑粗边：选中的那一个由这几次 hit 组成'
+  + '（相邻的连成一块）；左边蓝条：它牵出的、图上照常的 hit（同一天只算一次）；同一天几行时日期下面写区别，顺序和 ↑ / ↓ 一致')
+/** † 的悬停:探索态下现算的 ret / d 与左栏扫描冻结的口径不同 */
+const liveTip = (k: 'ret' | 'd'): Bi => bi(
+  `value from 临时计算 in explore mode (Working Copy basis); not the ${k} frozen in the 扫描 that the left list shows`,
+  `探索态下临时计算的值（Working Copy 口径），与左侧列表里扫描冻结的 ${k} 口径不同`)
+const LIVE_RET_TIP = liveTip('ret')
+const LIVE_D_TIP = liveTip('d')
+const TRACE_TIP = bi("trace of the selected hit: whether each node's where and each 边 holds",
+                     '选中这次 hit 的留痕：各 node 的 where、各条边是否成立')
+/** 候选表行在当前显示档位下不画时的悬停 */
+const hiddenTip = (level: string): Bi => bi(`not drawn at 显示档位 ${level}; switch the 显示档位 buttons to see it`,
+                                            `显示档位 ${level} 下不画；切换显示档位按钮才能看到`)
 
 const view = useViewStore()
 const {
@@ -320,6 +344,11 @@ const rowLooks = computed(() => {
 function hitSpanTitle(m: HitDict): string {
   const d = (i: number) => barDates.value[i] ?? String(i)
   return `${d(m.start_idx)} – ${d(m.end_idx)}`
+}
+/** hit 行的悬停(数据):起止日期,同一天几行时再接上区别标签全文 */
+function hitRowTitle(m: HitDict): string {
+  const label = rowLabels.value.get(m.hit_id)
+  return hitSpanTitle(m) + (label ? `  ${label}` : '')
 }
 function hitDayLabel(m: HitDict): string {
   const d = hitDays.value.get(m.hit_id) ?? m.end_idx

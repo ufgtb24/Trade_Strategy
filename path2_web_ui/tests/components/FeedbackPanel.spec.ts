@@ -13,6 +13,8 @@ import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnOp, AnnRead, AnnState } from '../../src/annotate/model'
 import { draftText } from '../../src/annotate/draftLines'
+import { nextTick } from 'vue'
+import { tipLang } from '../../src/i18n/tipText'
 import type { EventDict, HitDict } from '../../src/types'
 
 const fake = vi.hoisted(() => ({
@@ -170,7 +172,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.text()).not.toMatch(/answer|off_pattern|\bneg\b|dag/)
     // 新拖的还没存:日期范围的悬停不写「怎么改起止」
     expect(w!.get('[data-testid="feedback-span"]').attributes('title'))
-      .toBe("start – end: the app's buys in this range are what this feedback is about")
+      .toBe("start – end: the app's buy points in this range are what this feedback is about")
     expect(document.activeElement).toBe(document.body)                       // 打开时不抢焦点,光标也不进 note
     // 按钮按下不夺焦点
     const btn = w!.findAll('[data-testid="feedback-node"]')[0].element
@@ -185,7 +187,7 @@ describe('FeedbackPanel · 样子', () => {
     await mountPanel()
     const keys = w!.findAll('.fb-kv > .ann-k')
     expect(keys[0].attributes('title')).toBe("every node of the app, in band order: click one to put it on the current "
-      + "line's head (on a new line below if the current one already has text), click again to take it off; "
+      + "line's 行首 (on a new line below if the current one already has text), click again to take it off; "
       + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell')
     expect(keys[1].attributes('title')).toBe('what is wrong with buying here, in your own words, one line per point; '
       + 'at least one line needs text. Enter saves; Shift+Enter starts a new line')
@@ -271,8 +273,8 @@ describe('FeedbackPanel · 样子', () => {
     const block = w!.get('[data-testid="feedback-head-block"]')
     expect(block.text()).toBe('stepnonedatesadd')                           // 没有事件:不能否认,能补认
     expect(block.get('.ann-nil').text()).toBe('none')
-    expect(block.attributes('title')).toBe('step: no event of it here in the current app; to say one should be here, '
-      + 'click add, then drag a span on the main chart')
+    expect(block.attributes('title')).toBe('step: no 事件 of it here in the current app; to say one should be here, '
+      + 'click add, then drag a span on the 主图')
   })
 
   it('原话一行一个文本区(长文字换行);粘贴带换行的字拆成几行,只有一行时不显示行号', async () => {
@@ -328,8 +330,22 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.findAll('[data-testid="feedback-node"].on')).toHaveLength(0)
     expect(document.activeElement).toBe(document.body)
     expect(w!.get('[data-testid="feedback-span"]').attributes('title')).toBe(
-      "start – end: the app's buys in this range are what this feedback is about. To change it: turn on feedback "
+      "start – end: the app's buy points in this range are what this feedback is about. To change it: turn on feedback "
       + "(Shift+F), then drag the left or right edge of this feedback's band")
+    try {                                                                    // 切到中文:悬停随之换成中文版,没有拼坏的
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(w!.get('[data-testid="feedback-span"]').attributes('title')).toBe(
+        '起 – 止：这条 feedback 说的是 app 在这段日子里的 buy point。要改它：点亮 feedback（Shift+F），'
+        + '再拖这条 feedback 的竖带的左边或右边')
+      expect(w!.get('[data-testid="feedback-pos-inside"]').attributes('title'))
+        .toBe('这只股票上当前 pattern 的一个 positive sample 落在这段里；照样可以存')
+      const titles = w!.findAll('[title]').map(x => x.attributes('title'))
+      expect(titles.length).toBeGreaterThan(5)
+      expect(titles.filter(t => t!.includes('[object Object]'))).toEqual([])
+    } finally {
+      tipLang.value = 'en'
+    }
   })
 
   it('以前存下的 off_pattern + node、没写 note:node 预填点上;不补 note 存不了,补了就存成不带 answer 的', async () => {
@@ -520,7 +536,7 @@ describe('FeedbackPanel · issue', () => {
     expect(has('feedback-issues')).toBe(false)
     expect(w!.get('[data-testid="feedback-leaves"]').text()).toBe('issueleavingothers 1')
     expect(w!.get('[data-testid="feedback-leaves"]').attributes('title')).toBe('this place shares an issue with other '
-      + 'places; saved with line heads or atoms it leaves that issue (like only this): the other places keep theirs')
+      + 'places; saved with 行首 or 原子 it leaves that issue (like only this): the other places keep theirs')
     await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')    // 拿掉:又是旧形状、内容和它一样
     expect(has('feedback-leaves')).toBe(false)
     expect(has('feedback-share')).toBe(false)

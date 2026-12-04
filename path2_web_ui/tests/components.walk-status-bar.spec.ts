@@ -259,7 +259,7 @@ describe('WalkStatusBar', () => {
       const b = btn(w)
       expect(b.attributes('disabled')).toBeDefined()
       expect(b.classes()).toContain('off')
-      expect(b.attributes('title')).toMatch(/^select a buy day, a hit on it, a family of hits, or a feedback/)
+      expect(b.attributes('title')).toMatch(/^select a buy point, a hit on it, a family of hits, or a feedback/)
       await b.trigger('click')
       expect(w.emitted('feedback')).toBeUndefined()
     })

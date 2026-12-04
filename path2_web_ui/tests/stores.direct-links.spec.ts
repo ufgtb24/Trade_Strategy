@@ -262,10 +262,10 @@ describe('落在 compare 的股票 + 日期', () => {
     const view = useViewStore()
     await links.follow('#symbol=AAPL&date=2024-05-10&pattern=W%E5%BA%95&mode=compare')
     expect([view.mode, view.symbol, ann.currentPattern]).toEqual(['annotate', 'AAPL', 'W底'])
-    expect(links.problem).toEqual({ code: 'compare_unavailable', pattern: 'W底', reason: 'no app is mapped to this pattern' })
+    expect(links.problem).toEqual({ code: 'compare_unavailable', pattern: 'W底', reason: { en: 'no app is mapped to this pattern', zh: '没有哪个 app 的 mapping 写了这个 pattern' } })
     await links.follow('#symbol=MSFT&date=2024-05-10&pattern=%E5%9D%8F%E7%9A%84&mode=compare')
     expect([view.mode, view.symbol]).toEqual(['annotate', 'MSFT'])
-    expect(links.problem).toEqual({ code: 'compare_unavailable', pattern: '坏的', reason: 'bad: node not in app bad: x' })
+    expect(links.problem).toEqual({ code: 'compare_unavailable', pattern: '坏的', reason: { en: 'bad: node not in app bad: x', zh: 'bad：node not in app bad: x' } })
 
     setActivePinia(createPinia())
     fake.mappings = null
@@ -273,7 +273,7 @@ describe('落在 compare 的股票 + 日期', () => {
     await useDirectLinkStore().follow(LINK)
     expect(useViewStore().mode).toBe('annotate')
     expect(useDirectLinkStore().problem).toEqual(
-      { code: 'compare_unavailable', pattern: '平台', reason: 'mappings could not be read' })
+      { code: 'compare_unavailable', pattern: '平台', reason: { en: 'mappings could not be read', zh: '读不到 mapping' } })
   })
 
   it('代码不在股票列表里:不动当前的图、不换 pattern,记下 not_found symbol', async () => {

@@ -292,7 +292,7 @@ test.describe('提示列表、整行挑选与共享的一行(new_step + 手写 m
     await page.keyboard.type('阶跃太短')
     expect(await listed(page)).toEqual([['line', '03-01→03-05 阶跃太短，缩量横盘', 1]])
     await expect(hints(page).first()).toHaveAttribute('title',
-      'line: the whole line, shared with the places using it (each place keeps its own head)\nused at 1 place; latest AAPL 2024-03-14')
+      'line: the whole line, shared with the places using it (each place keeps its own 行首)\nused at 1 place; latest AAPL 2024-03-14')
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
     expect(await lineState(page)).toEqual({ text: '03-01→03-05 阶跃太短，缩量横盘', atoms: ['缩量横盘'], dates: ['03-01', '03-05'] })

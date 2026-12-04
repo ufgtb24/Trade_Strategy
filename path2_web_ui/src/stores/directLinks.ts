@@ -25,13 +25,14 @@ import { useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useLandingStore } from './landing'
 import { useViewStore } from './view'
+import { bi, type Bi } from '../i18n/tipText'
 
 /** 链接没跟成的原因:股票代码、样本编号或 pattern 不存在;认不出的写法(raw 是 # 后面的原文);
- *  要落在 compare 却用不了(pattern 是链接里的那个,reason 是给悬停看的一句英文)。 */
+ *  要落在 compare 却用不了(pattern 是链接里的那个,reason 是给悬停看的一句说明,两版)。 */
 export type LinkProblem =
   | { code: 'not_found'; kind: 'symbol' | 'sample' | 'pattern'; id: string }
   | { code: 'bad_url'; raw: string }
-  | { code: 'compare_unavailable'; pattern: string; reason: string }
+  | { code: 'compare_unavailable'; pattern: string; reason: Bi }
 
 type CompareLink = Extract<DirectLink, { kind: 'compare' }>
 
@@ -74,12 +75,12 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
     await appLink.loaded()
     if (!appLink.mapping) {
       view.openSymbol(r.symbol, win)
-      const reason = appLink.mappings === null ? 'mappings could not be read'
-        : appLink.problem ?? 'no app is mapped to this pattern'
+      const reason = appLink.mappings === null ? bi('mappings could not be read', '读不到 mapping')
+        : appLink.problem ?? bi('no app is mapped to this pattern', '没有哪个 app 的 mapping 写了这个 pattern')
       return { code: 'compare_unavailable', pattern: link.pattern, reason }
     }
     if (useLandingStore().land(r.symbol, win, link.date > TRAIN_END ? TRAIN_END : link.date)) return null
-    return { code: 'compare_unavailable', pattern: link.pattern, reason: 'compare could not be entered' }
+    return { code: 'compare_unavailable', pattern: link.pattern, reason: bi('compare could not be entered', '进不了 compare') }
   }
 
   /** 跟着链接打开图;没跟成返回原因(标注读不到时为 null,见模块说明)。 */

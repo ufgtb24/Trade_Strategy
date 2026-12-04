@@ -41,6 +41,7 @@
 import type { CutCheckEnd } from '../types'
 import { cutSpan, type AnnCut, type AnnLineNode, type SeenFrom } from './model'
 import { overlaps, type HitShape, type Span } from './lineHeads'
+import { bi, biJoin, type Bi } from '../i18n/tipText'
 
 export type HeadEnd = 'start' | 'end'
 
@@ -94,7 +95,7 @@ export interface AddView { on: boolean; start: string | null; end: string | null
  * - dialable:拨不拨得动(有这只股票这一次的现算结果、块有见到的段、不是买点 node、对着的不是否认);
  * - point:点事件 node,只有一个日子;start、end:两头的样子(见到的段为空时为 null;否认时照 app 那天写);
  * - groups:这一处这个 node 有几组事件(取不到为 0),group:这一块绑的是第几组(从 0 起;对不上为 -1);
- * - tag:`≠app` 的悬停(tagTitle),不挂为 null;
+ * - tag:`≠app` 的悬停两版(tagTitle),不挂为 null;
  * - buy:买点 node(只能挂、不能拨,悬停指向正样本);from:见到的段从哪来(块存下的 seen_from,空白为 null);
  * - deny:对着的是不是否认(没有事件的块、买点 node 不能否认,为 null);add:补认的样子(买点 node 不给,为 null);
  * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node);
@@ -109,7 +110,7 @@ export interface HeadView {
   end: EndView | null
   groups: number
   group: number
-  tag: string | null
+  tag: Bi | null
   buy: boolean
   from: SeenFrom | null
   deny: boolean | null
@@ -357,10 +358,11 @@ export function cutEnds(cut: Pick<AnnCut, 'node' | 'seen' | 'start' | 'end' | 'r
 }
 
 /** 差几根的说法:app 比你的早 / 晚几根;不在图上的交易日里为 null。 */
-function barsText(diff: number | null): string {
-  if (diff === null) return 'not on the chart'
+function barsText(diff: number | null): Bi {
+  if (diff === null) return bi('not on the chart', '不在图上')
   const n = Math.abs(diff)
-  return `${n} bar${n === 1 ? '' : 's'} ${diff < 0 ? 'earlier' : 'later'}`
+  return diff < 0 ? bi(`${n} bar${n === 1 ? '' : 's'} earlier`, `早 ${n} 根`)
+    : bi(`${n} bar${n === 1 ? '' : 's'} later`, `晚 ${n} 根`)
 }
 
 /**
@@ -368,17 +370,18 @@ function barsText(diff: number | null): string {
  * 同一个日子只写一次);都相同、或 app 这里认不出这一组(没有项)时为 null,不挂。ends 是 cutEnds 或状态接口的
  * check.ends。
  */
-export function tagTitle(ends: { start?: CutCheckEnd; end?: CutCheckEnd } | null | undefined): string | null {
+export function tagTitle(ends: { start?: CutCheckEnd; end?: CutCheckEnd } | null | undefined): Bi | null {
   if (!ends) return null
-  const rows: string[] = []
+  const rows: Bi[] = []
   for (const which of ['start', 'end'] as const) {
     const e = ends[which]
     if (!e || e.app.every(r => r.day === e.user)) continue
     const seen = new Set<string>()
     const parts = e.app.filter(r => r.day !== e.user && !seen.has(r.day) && seen.add(r.day))
-      .map(r => `${r.day} (${barsText(r.diff)})`)
-    rows.push(`${which}: yours ${e.user}; app ${parts.join(', ')}`)
+      .map(r => biJoin([bi(`${r.day} (`, `${r.day}（`), barsText(r.diff), bi(')', '）')]))
+    rows.push(biJoin([bi(`${which}: yours ${e.user}; app `, `${which}：你的 ${e.user}；app `), biJoin(parts, bi(', ', '，'))]))
   }
   if (!rows.length) return null
-  return ['differs from how the app cuts it here now (only a fact, not a verdict on the app)', ...rows].join('\n')
+  return biJoin([bi('differs from how the app cuts it here now (only a fact, not a verdict on the app)',
+                    '和 app 这里现在的切法不同（只陈述事实，不评判 app 对错）'), ...rows], '\n')
 }

@@ -282,7 +282,7 @@ describe('显示栏', () => {
     view.focusMark([S1.instance_id])
     const w = mount(WalkStatusBar, { props: { feedback: 'on' } })
     const btn = () => w.find('[data-testid="sel-feedback"]')
-    expect(btn().attributes('title')).toBe('say how to cut the selected event (Enter)')
+    expect(btn().attributes('title')).toBe('say how to cut the selected 事件 (Enter)')
     bc.openSelected()
     await w.setProps({ feedback: 'open' })
     expect(btn().attributes('title')).toBe('close the cut panel (Esc)')

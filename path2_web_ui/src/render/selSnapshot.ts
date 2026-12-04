@@ -44,6 +44,8 @@ export interface Snapshot extends Identity {
   stack: Slot
   /** Esc 这一下:`clear`,或 `up: <退到的那一节的身份>` */
   esc: string
+  /** Esc 退到的那一节的身份;退到底(清掉选中)为 null。显示栏的悬停照它分两种写,不去解析 esc 的字 */
+  escTo: string | null
   /** 牵出的买点日 `首…尾 ×n` */
   buys: string | null
   /** 牵出的 hit:head 是 `×n`(跨两族以上接 `families ×k`),lines 是逐个的区别 */
@@ -200,6 +202,7 @@ export function snapshotOf(path: SelPath, c: SnapCtx): Snapshot | null {
     in: outer.map(s => identityText(identity(s))),
     day: slot(path, 'day', world), stack: slot(path, 'stack', world),
     esc: upper.length ? `up: ${identityText(identity(upper[upper.length - 1]))}` : 'clear',
+    escTo: upper.length ? identityText(identity(upper[upper.length - 1])) : null,
     buys, hits, nodes, family, id, copyTail,
     hitId: shown.kind === 'hit' ? shown.hitId : null,
     instanceId: shown.kind === 'event' ? shown.instanceId : null,

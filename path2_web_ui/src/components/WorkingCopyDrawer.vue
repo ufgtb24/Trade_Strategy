@@ -25,7 +25,7 @@
     <div class="src-table">
       <div class="src-row src-head">
         <span>源</span><span>载入</span><span>写出</span>
-        <label class="c-anchor" title="不对比:回单编辑器">
+        <label class="c-anchor" :title="tipText(T.anchorOff)">
           <input type="radio" value="off" v-model="anchorKind" data-testid="anchor-off" />关
         </label>
       </div>
@@ -34,11 +34,11 @@
         <span class="c-src">snapshot</span>
         <span>
           <button :disabled="!btnStates.canLoad.snapshot"
-                  :title="btnStates.canLoad.snapshot ? '把 snapshot 载入编辑区' : '编辑区已与 snapshot 一致'"
+                  :title="tipText(btnStates.canLoad.snapshot ? T.loadSnapshot : T.snapshotSame)"
                   data-testid="load-snapshot" @click="loadFrom('snapshot')">Load</button>
         </span>
-        <span class="c-none" title="snapshot 是 scan 的只读记录,不可写入">—</span>
-        <label class="c-anchor" :title="snapDict ? '以 snapshot 为对比基准' : 'snapshot 不可用'">
+        <span class="c-none" :title="tipText(T.snapshotReadOnly)">—</span>
+        <label class="c-anchor" :title="tipText(snapDict ? T.anchorSnapshot : T.snapshotMissing)">
           <input type="radio" value="snapshot" v-model="anchorKind" :disabled="!snapDict"
                  data-testid="anchor-snapshot" />
         </label>
@@ -50,22 +50,22 @@
             <option v-for="f in fileList" :key="f" :value="f">{{ f }}</option>
           </select>
           <button v-if="assocFile !== 'params.yaml'" class="del-btn" data-testid="delete-param"
-                  :title="`删除关联文件 ${assocFile}`" @click="onDeleteParam">🗑</button>
+                  :title="tipText(fileTips.delete)" @click="onDeleteParam">🗑</button>
         </span>
         <span>
           <button :disabled="!btnStates.canLoad.assoc"
-                  :title="btnStates.canLoad.assoc ? `把 ${assocFile} 载入编辑区` : '编辑区已与关联文件一致'"
+                  :title="tipText(btnStates.canLoad.assoc ? fileTips.load : T.assocSame)"
                   data-testid="load-assoc" @click="loadFrom('assoc')">Load</button>
         </span>
         <span>
           <button :disabled="!btnStates.canSave"
-                  :title="btnStates.canSave ? `写入 ${assocFile}` : '与关联文件一致,无需保存'"
+                  :title="tipText(btnStates.canSave ? fileTips.save : T.nothingToSave)"
                   @click="onSave">Save</button>
           <button :disabled="!btnStates.canSaveAs"
-                  title="另存为 app 目录下新文件,关联切过去"
+                  :title="tipText(T.saveAs)"
                   @click="onSaveAs">Save As</button>
         </span>
-        <label class="c-anchor" :title="assocDict ? '以关联文件为对比基准' : '关联文件未拉到'">
+        <label class="c-anchor" :title="tipText(assocDict ? T.anchorAssoc : T.assocMissing)">
           <input type="radio" value="assoc" v-model="anchorKind" :disabled="!assocDict"
                  data-testid="anchor-assoc" />
         </label>
@@ -74,24 +74,21 @@
       <div class="src-row">
         <span class="c-src">Working Copy
           <button v-if="wcDict" class="del-btn" data-testid="clear-wc"
-                  title="删除工作副本(内存参数+localStorage 草稿),回浏览态;不碰编辑区"
+                  :title="tipText(T.clearWc)"
                   @click="onClearWc">🗑</button>
         </span>
         <span>
           <button :disabled="!btnStates.canLoad.wc"
-                  :title="btnStates.canLoad.wc ? '把 Working Copy 载入编辑区(使其可见/可续编)'
-                          : (wcDict ? '编辑区已与 Working Copy 一致' : '尚无 Working Copy')"
+                  :title="tipText(btnStates.canLoad.wc ? T.loadWc : (wcDict ? T.wcSame : T.noWc))"
                   data-testid="load-wc" @click="loadFrom('wc')">Load</button>
         </span>
         <span>
           <button :disabled="!btnStates.canWriteCopy"
-                  :title="btnStates.canWriteCopy ? '编辑区 → Working Copy(只写副本,不切换浏览/探索视图;探索态下立即重算)'
-                          : '编辑区与 Working Copy 一致,无需写入'"
+                  :title="tipText(btnStates.canWriteCopy ? T.writeCopy : T.nothingToWrite)"
                   data-testid="write-copy" @click="onWriteCopy">Write Copy</button>
         </span>
         <label class="c-anchor"
-               :title="wcDict ? '以 Working Copy 为对比基准(刚 Write Copy 后两侧一致、diff 为空是正常的)'
-                       : '尚无 Working Copy'">
+               :title="tipText(wcDict ? T.anchorWc : T.noWc)">
           <input type="radio" value="wc" v-model="anchorKind" :disabled="!wcDict" data-testid="anchor-wc" />
         </label>
       </div>
@@ -110,7 +107,7 @@
         </div>
       </div>
     </div>
-    <div class="resize-handle" data-testid="wc-resize-handle" title="拖拽调整面板大小"
+    <div class="resize-handle" data-testid="wc-resize-handle" :title="tipText(T.resize)"
          @pointerdown="onResizePointerDown"></div>
   </div>
 </template>
@@ -125,6 +122,33 @@ import type { AnchorKind, SourceKind } from './paramsEditorState'
 import { computeButtonStates, dictsEqual, normalizeSaveAsName, resolveAnchorKind, resolveAssocFile } from './paramsEditorState'
 import { materializeKeysByNode, whereLineNumbers } from './workingCopyLayers'
 import { useFloatingPanel } from './useFloatingPanel'
+import { bi, tipText, type Bi } from '../i18n/tipText'
+
+/** 抽屉里各按钮、单选的悬停 */
+const T = {
+  anchorOff: bi('no comparison: back to the single editor', '不对比：回单编辑器'),
+  loadSnapshot: bi('load the snapshot into the editor', '把 snapshot 载入编辑区'),
+  snapshotSame: bi('the editor already matches the snapshot', '编辑区已与 snapshot 一致'),
+  snapshotReadOnly: bi('the snapshot is the read-only record of the 扫描; it cannot be written', 'snapshot 是扫描的只读记录，不可写入'),
+  anchorSnapshot: bi('compare against the snapshot', '以 snapshot 为对比基准'),
+  snapshotMissing: bi('the snapshot is not available', 'snapshot 不可用'),
+  assocSame: bi('the editor already matches the linked file', '编辑区已与关联文件一致'),
+  nothingToSave: bi('same as the linked file; nothing to save', '与关联文件一致，无需保存'),
+  saveAs: bi('save as a new file in the app folder and link to it', '另存为 app 目录下新文件，关联切过去'),
+  anchorAssoc: bi('compare against the linked file', '以关联文件为对比基准'),
+  assocMissing: bi('the linked file was not fetched', '关联文件未拉到'),
+  clearWc: bi('delete the Working Copy (in-memory params + localStorage draft) and go back to browse mode; the editor is left alone',
+              '删除 Working Copy（内存参数 + localStorage 草稿），回浏览态；不碰编辑区'),
+  loadWc: bi('load the Working Copy into the editor (to see it / keep editing it)', '把 Working Copy 载入编辑区（使其可见 / 可续编）'),
+  wcSame: bi('the editor already matches the Working Copy', '编辑区已与 Working Copy 一致'),
+  noWc: bi('no Working Copy yet', '尚无 Working Copy'),
+  writeCopy: bi('editor → Working Copy (writes the Working Copy only and does not switch between browse / explore view; reruns 临时计算 at once in explore mode)',
+                '编辑区 → Working Copy（只写 Working Copy，不切换浏览 / 探索视图；探索态下立即重新临时计算）'),
+  nothingToWrite: bi('the editor matches the Working Copy; nothing to write', '编辑区与 Working Copy 一致，无需写入'),
+  anchorWc: bi('compare against the Working Copy (right after Write Copy both sides match, so an empty diff is normal)',
+               '以 Working Copy 为对比基准（刚 Write Copy 后两侧一致、diff 为空是正常的）'),
+  resize: bi('drag to resize the panel', '拖拽调整面板大小'),
+} as const
 
 const props = defineProps<{ open: boolean }>()
 defineEmits<{ close: [] }>()
@@ -137,6 +161,15 @@ const { rect, dragging, resizing, onDragPointerDown, onResizePointerDown } = use
 // ── File 层状态 ──
 const fileList = ref<string[]>([])
 const assocFile = ref('params.yaml')                       // 当前关联文件(dev current_file_path)
+/** 带关联文件名的几条悬停 */
+const fileTips = computed<Record<'delete' | 'load' | 'save', Bi>>(() => {
+  const f = assocFile.value
+  return {
+    delete: bi(`delete the linked file ${f}`, `删除关联文件 ${f}`),
+    load: bi(`load ${f} into the editor`, `把 ${f} 载入编辑区`),
+    save: bi(`write to ${f}`, `写入 ${f}`),
+  }
+})
 const assocDict = ref<Record<string, any> | null>(null)    // 关联文件内容(Save enable 比较基准 + 锚=assoc 的源)
 // ── Editor 层状态 ──
 const editorDict = ref<Record<string, any> | null>(null)   // debounce parse 结果

@@ -1,7 +1,7 @@
 <template>
   <div v-if="ann.openCount === id" class="count-parts" data-testid="count-parts" :data-key="id">
     <div v-for="p in parts" :key="p.label" class="part" data-testid="count-part" :data-label="p.label">
-      <span class="ann-sym head" data-testid="part-head" :title="tips[p.label] ?? ''">
+      <span class="ann-sym head" data-testid="part-head" :title="tipText(tips[p.label])">
         <span :class="p.label === 'null' ? 'ann-nil' : ''">{{ p.label }}</span>{{ partCount(countKey, p) }}
       </span>
       <div v-if="p.samples.length" class="ann-row cards">
@@ -21,8 +21,9 @@ import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { countId, countParts, partCount, type ChartSample, type CountKey, type Part } from '../annotate/grouping'
 import SampleCard from './SampleCard.vue'
+import { tipText, type Bi } from '../i18n/tipText'
 
-const props = defineProps<{ samples: readonly ChartSample[]; countKey: CountKey; tips: Partial<Record<Part['label'], string>> }>()
+const props = defineProps<{ samples: readonly ChartSample[]; countKey: CountKey; tips: Partial<Record<Part['label'], Bi>> }>()
 const ann = useAnnotationStore()
 const id = computed(() => countId(props.countKey))
 const parts = computed(() => countParts(props.samples, props.countKey))

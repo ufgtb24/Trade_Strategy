@@ -1,12 +1,12 @@
 <template>
   <!-- 栏和图之间的栏边:开着时拖它改宽度;能收起的栏另有一个小箭头。收起后栏缩成这条栏边,点栏边或箭头打开 -->
   <div class="column-edge" :class="[side, { collapsed, dragging }]" :data-testid="tid"
-       :title="collapsed ? openTip : DRAG_TIP"
+       :title="tipText(collapsed ? openTip : DRAG_TIP)"
        @pointerdown="onPointerDown" @pointermove="onPointerMove" @pointerup="onPointerUp"
        @pointercancel="onPointerUp" @click="onStripClick">
     <!-- 不挂 aria-expanded:快捷键守卫(keyGuard.ts)把页面上任何 aria-expanded="true" 当成开着的下拉菜单 -->
     <div v-if="collapsible" class="arrow" role="button" :data-testid="`${tid}-toggle`"
-         :data-collapsed="collapsed ? 'true' : 'false'" :title="collapsed ? openTip : closeTip"
+         :data-collapsed="collapsed ? 'true' : 'false'" :title="tipText(collapsed ? openTip : closeTip)"
          @pointerdown.stop @click.stop="emit('toggle')">{{ glyph }}</div>
   </div>
 </template>
@@ -21,15 +21,16 @@
  * tid:data-testid 的前缀(栏边本身是 tid,箭头是 `${tid}-toggle`;同 PatternPicker 的写法)。
  */
 import { computed, ref } from 'vue'
+import { bi, tipText, type Bi } from '../i18n/tipText'
 
 const props = defineProps<{
   side: 'left' | 'right'
   tid: string
   collapsible?: boolean
   collapsed?: boolean
-  /** 收起 / 打开的悬停提示(含快捷键) */
-  closeTip?: string
-  openTip?: string
+  /** 收起 / 打开的悬停提示(含快捷键;两版) */
+  closeTip?: Bi
+  openTip?: Bi
 }>()
 const emit = defineEmits<{
   (e: 'toggle'): void
@@ -37,7 +38,7 @@ const emit = defineEmits<{
   (e: 'drag', dx: number): void
 }>()
 
-const DRAG_TIP = '拖动改宽度'
+const DRAG_TIP = bi('drag to change the width', '拖动改宽度')
 const dragging = ref(false)
 let x0 = 0
 let pointerId = -1

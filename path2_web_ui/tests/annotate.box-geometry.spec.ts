@@ -12,6 +12,7 @@ import {
 import { SUB_CANVAS_MIN_H } from '../src/render/subGeometry'
 import type { Lane } from '../src/annotate/model'
 import type { BoxMark } from '../src/annotate/samples'
+import { tipLang } from '../src/i18n/tipText'
 
 const DATES = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08']
 
@@ -101,6 +102,17 @@ describe('特征轨', () => {
     expect([r2.style.lineDash, take.style.text]).toEqual([UNCLAIMED_DASH, '◂'])
     const [r3, cross] = draw(2)
     expect([r3.style.opacity, cross.style.text]).toEqual([DIM_OPACITY, '⇥'])
+    // 悬停:日期下面写标记的说明;悬停时才取语言,切到 zh 后同一个 formatter 写中文版
+    const tip = (i: number) => opt.series[0].tooltip.formatter({ dataIndex: i, value: rows[i] })
+    expect(tip(0)).toContain('member box of sample a, b')
+    expect(tip(1)).toContain('maybe drawn but not added; click ◂ to add')
+    expect(tip(2)).toContain('crosses sample date: cannot be a member box of the selected sample')
+    tipLang.value = 'zh'
+    try {
+      expect(tip(0)).toContain('sample a, b 的 member box')
+      expect(tip(1)).toContain('可能画了但没加进来；点 ◂ 加进来')
+      expect(tip(2)).toContain('跨过 sample date：不能当选中 sample 的 member box')
+    } finally { tipLang.value = 'en' }
   })
 
   it('bracket 轨:在最上面、特征轨接在它下面;样本跨度按行排开,虚线,右端是样本的三角', () => {

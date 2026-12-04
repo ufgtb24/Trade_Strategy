@@ -22,6 +22,7 @@
  * 后加的属性在旧框上是没看过,不能被当成 false 算进「没有」里。
  */
 import { canAttach, chartParents as scopedParents, chartScope, encloses, rankOf, type NestBox } from './membership'
+import type { Bi } from '../i18n/tipText'
 
 export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback' | 'annotated_cut'
 
@@ -170,6 +171,8 @@ export interface AnnConflict { kind: AnnKind; id: string; base: string | null; l
 export interface AnnFingerprint {
   local: string | null
   local_error: string | null
+  /** local_error 的悬停说明两版(后端 _bi 字段);算不出指纹时才有 */
+  local_error_bi?: Bi | null
   recorded: { fingerprint: string | null; batches: number }[]
   consistent: boolean
 }

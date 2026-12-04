@@ -3,7 +3,7 @@
     <nav class="tabs" role="tablist">
       <button v-for="t in FINDER_TABS" :key="t" type="button" role="tab"
               :class="['tab', { on: finder.tab === t }]" :aria-selected="finder.tab === t"
-              :data-testid="`finder-tab-${t}`" :title="TAB_HINT[t]" @click="finder.setTab(t)">{{ t }}</button>
+              :data-testid="`finder-tab-${t}`" :title="tipText(TAB_HINT[t])" @click="finder.setTab(t)">{{ t }}</button>
     </nav>
 
     <!-- 三页各是一个滚动区,只显示当前页:左栏的内容全宽按当前页定(左栏抽屉见 LeftPanel.vue,换到内容更窄的页
@@ -12,17 +12,17 @@
       <div v-show="finder.tab === 'rally'" ref="rallyEl" class="page" data-testid="finder-page-rally">
         <span v-if="finder.rallyStatus !== 'ready'" :class="['status', { empty: finder.rallyStatus === 'empty' }]"
               data-testid="rally-status"
-              :title="RALLY_HINT[finder.rallyStatus]">{{ rallyStatusText }}</span>
+              :title="tipText(RALLY_HINT[finder.rallyStatus])">{{ rallyStatusText }}</span>
         <table v-else>
           <thead>
             <tr>
               <th v-for="k in RALLY_SORT_KEYS" :key="k" class="sortable" :data-testid="`rally-sort-${k}`"
                   :aria-sort="sortKey === k ? (desc ? 'descending' : 'ascending') : 'none'"
-                  :title="RALLY_COLUMN_HINT[k]" @click="sortBy(k)">
+                  :title="tipText(RALLY_COLUMN_HINT[k])" @click="sortBy(k)">
                 {{ k }}<span class="arrow">{{ sortKey === k ? (desc ? '▼' : '▲') : '' }}</span>
               </th>
-              <th :title="MARK_HINT.patterns">patterns</th>
-              <th :title="MARK_HINT.boxes">boxes</th>
+              <th :title="tipText(MARK_HINT.patterns)">patterns</th>
+              <th :title="tipText(MARK_HINT.boxes)">boxes</th>
             </tr>
           </thead>
           <tbody>
@@ -30,7 +30,7 @@
                 :class="{ current: i === rallyCur }" data-testid="rally-row"
                 :data-symbol="r.item.symbol" :data-date="r.item.date" @click="view.openFromFinder(r.item.symbol, r.win)">
               <td><span class="chip">{{ r.item.symbol }}</span></td>
-              <td class="num" :title="`peak_date ${r.item.peak_date} · rel ${r.item.rel.toFixed(2)}`">{{ r.item.date }}</td>
+              <td class="num" :title="rawTip(peakTip(r.item))">{{ r.item.date }}</td>
               <td class="num">{{ formatRise(r.item.rise) }}</td>
               <td class="pats" data-testid="row-patterns" @mouseenter="showSamples($event, r.marks)" @mouseleave="hideSamples">
                 <PatternNames :patterns="r.marks.patterns" />
@@ -43,15 +43,15 @@
 
       <div v-show="finder.tab === 'random'" ref="randomEl" class="page" data-testid="finder-page-random">
         <span v-if="!randomRows.length" class="status empty" data-testid="random-page-status"
-              :title="RANDOM_EMPTY_HINT">empty</span>
+              :title="tipText(RANDOM_EMPTY_HINT)">empty</span>
         <table v-else>
           <thead>
             <tr>
-              <th title="股票代码">symbol</th>
-              <th title="抽到的这段图从哪天起">start</th>
-              <th title="抽到的这段图到哪天止">end</th>
-              <th :title="MARK_HINT.patterns">patterns</th>
-              <th :title="MARK_HINT.boxes">boxes</th>
+              <th :title="tipText(SYMBOL_COL_TIP)">symbol</th>
+              <th :title="tipText(START_COL_TIP)">start</th>
+              <th :title="tipText(END_COL_TIP)">end</th>
+              <th :title="tipText(MARK_HINT.patterns)">patterns</th>
+              <th :title="tipText(MARK_HINT.boxes)">boxes</th>
             </tr>
           </thead>
           <tbody>
@@ -72,15 +72,15 @@
       <div v-show="finder.tab === 'charts'" ref="chartsEl" class="page" data-testid="finder-page-charts">
         <span v-if="!ann.state" class="status" data-testid="charts-status">{{ ann.status }}</span>
         <span v-else-if="!chartRows.length" class="status empty" data-testid="charts-status"
-              title="还没有标过的股票(画了框或放了样本的才算)">empty</span>
+              :title="tipText(CHARTS_EMPTY_TIP)">empty</span>
         <table v-else>
           <thead>
             <tr>
-              <th title="股票代码">symbol</th>
-              <th title="这只股票上的样本归哪些 pattern;悬停列出样本">patterns</th>
-              <th title="正样本数">pos</th>
-              <th title="负样本数">neg</th>
-              <th title="这只股票上画的框数">boxes</th>
+              <th :title="tipText(SYMBOL_COL_TIP)">symbol</th>
+              <th :title="tipText(CHART_PATTERNS_TIP)">patterns</th>
+              <th :title="tipText(POS_COL_TIP)">pos</th>
+              <th :title="tipText(NEG_COL_TIP)">neg</th>
+              <th :title="tipText(CHART_BOXES_TIP)">boxes</th>
             </tr>
           </thead>
           <tbody>
@@ -134,34 +134,54 @@ import { chartsBySymbol, chartsRows, marksInWindow, stepIndex, type Marks } from
 import { RALLY_SORT_KEYS, formatRise, sortRally, type RallySortKey } from '../annotate/rallyList'
 import PatternNames from './PatternNames.vue'
 import { focusBlocksKeys } from './keyGuard'
-import type { RandomWindow, ViewWindow } from '../types'
+import type { RallyItem, RandomWindow, ViewWindow } from '../types'
+import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const view = useViewStore()
 const ann = useAnnotationStore()
 const finder = useFinderStore()
 
-const TAB_HINT: Record<FinderTab, string> = {
-  rally: '训练段里的大涨段清单,点一行打开那段涨之前的图',
-  random: '这次用顶栏 random 抽过的图,按抽的先后;刷新就清空',
-  charts: '全部标过的股票(画了框或放了样本)',
+const TAB_HINT: Record<FinderTab, Bi> = {
+  rally: bi('list of big rallies in the 训练段; click a row to open the chart just before that rise',
+            '训练段里的大涨段清单，点一行打开那段涨之前的图'),
+  random: bi("charts picked with the top bar's random this time, in the order picked; cleared on refresh",
+             '这次用顶栏 random 抽过的图，按抽的先后；刷新就清空'),
+  charts: bi('every symbol you have annotated (drew a box or placed a sample)', '全部标过的股票（画了框或放了 sample）'),
 }
-const RALLY_HINT: Record<RallyStatus, string> = {
-  idle: '还没取大涨段清单',
-  loading: '正在取大涨段清单(第一次要整池算一遍,约半分钟)',
-  load_failed: '没取到大涨段清单',
-  empty: '训练段里没有够得上门槛的大涨段',
-  ready: '',
+const RALLY_HINT: Record<RallyStatus, Bi | null> = {
+  idle: bi('the big-rally list is not fetched yet', '还没取大涨段清单'),
+  loading: bi('fetching the big-rally list (the first time computes over the whole pool, about half a minute)',
+              '正在取大涨段清单（第一次要整池算一遍，约半分钟）'),
+  load_failed: bi('could not fetch the big-rally list', '没取到大涨段清单'),
+  empty: bi('no big rally in the 训练段 meets the threshold', '训练段里没有够得上门槛的大涨段'),
+  ready: null,
 }
-const RALLY_COLUMN_HINT: Record<RallySortKey, string> = {
-  symbol: '股票代码',
-  date: '涨前那天(收盘后决定、次日开盘买入);悬停看最高点那天与相对涨幅',
-  rise: '观察期里拿得到的涨幅(跌破止损线就截住)',
+const SYMBOL_COL_TIP = bi('stock symbol', '股票代码')
+const RALLY_COLUMN_HINT: Record<RallySortKey, Bi> = {
+  symbol: SYMBOL_COL_TIP,
+  date: bi('the day before the rise (decide after the close, buy at the next open); hover to see the day of the top and the relative rise',
+           '涨前那天（收盘后决定、次日开盘买入）；悬停看最高点那天与相对涨幅'),
+  rise: bi('the rise you could get within the watch period (cut off once it breaks the stop line)',
+           '观察期里拿得到的涨幅（跌破止损线就截住）'),
 }
 const MARK_HINT = {
-  patterns: '这张图窗里的样本归哪些 pattern(样本日在图窗里才算);悬停列出样本',
-  boxes: '和这张图窗有重叠的框数',
+  patterns: bi('which patterns the samples in this chart window belong to (counted only if the sample date is in the window); hover to list the samples',
+               '这张图窗里的 sample 归哪些 pattern（sample date 在图窗里才算）；悬停列出 sample'),
+  boxes: bi('number of boxes overlapping this chart window', '和这张图窗有重叠的框数'),
 } as const
-const RANDOM_EMPTY_HINT = '这次还没抽过图:按顶栏 random 抽一张(只记在本页,刷新就清空)'
+const RANDOM_EMPTY_HINT = bi('no chart picked yet this time: press random in the top bar to pick one (kept on this page only; cleared on refresh)',
+                             '这次还没抽过图：按顶栏 random 抽一张（只记在本页，刷新就清空）')
+const START_COL_TIP = bi('first day of the picked chart window', '抽到的这段图从哪天起')
+const END_COL_TIP = bi('last day of the picked chart window', '抽到的这段图到哪天止')
+const CHARTS_EMPTY_TIP = bi('no annotated symbol yet (only a drawn box or a placed sample counts)',
+                            '还没有标过的股票（画了框或放了 sample 的才算）')
+const CHART_PATTERNS_TIP = bi('which patterns the samples on this symbol belong to; hover to list the samples',
+                              '这只股票上的 sample 归哪些 pattern；悬停列出 sample')
+const POS_COL_TIP = bi('number of positive samples', 'positive sample 数')
+const NEG_COL_TIP = bi('number of negative samples', 'negative sample 数')
+const CHART_BOXES_TIP = bi('number of boxes drawn on this symbol', '这只股票上画的框数')
+/** rally 行日期格的悬停(数据):最高点那天与相对涨幅 */
+const peakTip = (it: RallyItem): string => `peak_date ${it.peak_date} · rel ${it.rel.toFixed(2)}`
 
 const rallyStatusText = computed(() => (finder.rallyStatus === 'idle' ? 'loading' : finder.rallyStatus))
 

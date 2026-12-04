@@ -14,7 +14,7 @@
       </div>
     </div>
     <ColumnEdge side="left" tid="left-edge" collapsible :collapsed="panels.leftCollapsed"
-                close-tip="收起左栏(Shift+L)" open-tip="打开左栏(Shift+L)"
+                :close-tip="CLOSE_TIP" :open-tip="OPEN_TIP"
                 @toggle="panels.leftCollapsed = !panels.leftCollapsed"
                 @dragstart="onDragStart" @drag="onDrag" />
   </aside>
@@ -40,6 +40,9 @@ import SidebarPatternPanel from './SidebarPatternPanel.vue'
 import SidebarScanPanel from './SidebarScanPanel.vue'
 import SidebarResultList from './SidebarResultList.vue'
 import ColumnEdge from './ColumnEdge.vue'
+import { bi } from '../i18n/tipText'
+const CLOSE_TIP = bi('collapse the left column (Shift+L)', '收起左栏（Shift+L）')
+const OPEN_TIP = bi('open the left column (Shift+L)', '打开左栏（Shift+L）')
 import { useViewStore } from '../stores/view'
 import { usePanelsStore } from '../stores/panels'
 import { LEFT_FLOOR, leftDragged } from './columnLayout'

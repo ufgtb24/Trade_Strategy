@@ -2,13 +2,13 @@
   <div ref="root" class="ln-list" :data-testid="`${tid}-lines`">
     <div v-for="(line, i) in lines" :key="ids[i] ?? `x${i}`" :class="['ln', { cur: i === cur }]" :data-testid="`${tid}-line`"
          :data-line="i">
-      <span v-if="lines.length > 1" class="ann-sym ln-no" title="line number (only shown, not saved)">{{ i + 1 }}</span>
+      <span v-if="lines.length > 1" class="ann-sym ln-no" :title="tipText(LINE_NO_TIP)">{{ i + 1 }}</span>
       <div class="ln-body">
         <div v-if="line.nodes.length || line.stretch" class="ann-row ln-head" :data-testid="`${tid}-head`"
-             :title="headHint(line)">
+             :title="tipText(headHint(line))">
           <template v-for="(b, j) in line.nodes" :key="j">
             <span class="ann-sym ln-block" :data-testid="`${tid}-head-block`" :data-node="b.node"
-                  :data-from="b.seen_from ?? ''" :data-show="String(b.show !== false)" :title="blockHint(b, headOf(i, j))">
+                  :data-from="b.seen_from ?? ''" :data-show="String(b.show !== false)" :title="tipText(blockHint(b, headOf(i, j)))">
               <span>{{ b.node }}</span>
               <template v-if="b.show !== false">
               <span v-if="headOf(i, j)?.start" :class="['ln-dates', { 'is-denied': headOf(i, j)!.deny }]">
@@ -17,7 +17,7 @@
                   <span class="ln-date" :class="`is-${headOf(i, j)![which]!.state}`" :tabindex="headOf(i, j)!.dialable ? 0 : -1"
                         :data-testid="`${tid}-head-date`" :data-node="b.node" :data-end="headOf(i, j)!.point ? 'day' : which"
                         :data-state="headOf(i, j)![which]!.state" :data-day="headOf(i, j)![which]!.day ?? ''"
-                        :title="dateTitle(headOf(i, j)!, which)"
+                        :title="tipText(dateTitle(headOf(i, j)!, which))"
                         @focus="ops.focus(i)" @keydown="onDateKey(i, j, which, $event)" @wheel="onDateWheel(i, j, which, $event)"
                   >{{ dayText(headOf(i, j)![which]!.day) }}<span v-if="headOf(i, j)![which]!.state === 'agree'"
                                                                 class="ln-agree">agree</span></span>
@@ -26,48 +26,48 @@
               <span v-else-if="blockDates(b.seen)" class="ln-dates">{{ blockDates(b.seen) }}</span>
               <span v-else class="ann-nil">none</span>
               <span v-if="b.seen_from === 'old'" class="ln-old" :data-testid="`${tid}-head-old`" :data-node="b.node"
-                    :title="oldTitle(b)">old</span>
+                    :title="tipText(oldTitle(b))">old</span>
               </template>
               <button v-if="headOps?.show" type="button" class="ln-ctl" :data-testid="`${tid}-head-show`" :data-node="b.node"
-                      :data-on="String(b.show !== false)" :title="b.show === false ? SHOW_OFF_HINT : SHOW_ON_HINT"
+                      :data-on="String(b.show !== false)" :title="tipText(b.show === false ? SHOW_OFF_HINT : SHOW_ON_HINT)"
                       @mousedown.prevent @click="headOps.show(i, j)">dates</button>
               <button v-if="(headOf(i, j)?.groups ?? 0) > 1" type="button" class="ln-ctl" :data-testid="`${tid}-head-groups`"
-                      :data-node="b.node" :data-group="headOf(i, j)!.group" :title="groupsTitle(b.node, headOf(i, j)!)"
+                      :data-node="b.node" :data-group="headOf(i, j)!.group" :title="tipText(groupsTitle(b.node, headOf(i, j)!))"
                       :disabled="!headOps" @mousedown.prevent @click="headOps?.cycle(i, j)">×{{ headOf(i, j)!.groups }}</button>
               <button v-if="typeof headOf(i, j)?.deny === 'boolean' && headOps" type="button"
                       :class="['ln-ctl', { on: headOf(i, j)!.deny }]" :data-testid="`${tid}-head-deny`" :data-node="b.node"
-                      :data-on="String(headOf(i, j)!.deny)" :title="DENY_HINT" :disabled="!headOf(i, j)!.editable"
+                      :data-on="String(headOf(i, j)!.deny)" :title="tipText(DENY_HINT)" :disabled="!headOf(i, j)!.editable"
                       @mousedown.prevent @click="headOps.deny(i, j)">deny</button>
               <template v-if="headOf(i, j)?.add && headOps">
                 <button type="button" :class="['ln-ctl', { on: headOf(i, j)!.add!.on, waiting: headOf(i, j)!.add!.waiting }]"
                         :data-testid="`${tid}-head-add`" :data-node="b.node" :data-on="String(headOf(i, j)!.add!.on)"
-                        :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="addTitle(b.node, headOf(i, j)!.add!)"
+                        :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="tipText(addTitle(b.node, headOf(i, j)!.add!))"
                         :disabled="!headOf(i, j)!.editable" @mousedown.prevent @click="headOps.add(i, j)">add</button>
                 <button v-if="headOf(i, j)!.add!.start && b.show !== false" type="button" class="ln-ctl ln-add-dates"
                         :data-testid="`${tid}-head-add-dates`" :data-node="b.node" :data-start="headOf(i, j)!.add!.start"
-                        :data-end="headOf(i, j)!.add!.end" :title="ADD_DATES_HINT" :disabled="!headOf(i, j)!.editable"
+                        :data-end="headOf(i, j)!.add!.end" :title="tipText(ADD_DATES_HINT)" :disabled="!headOf(i, j)!.editable"
                         @mousedown.prevent @click="headOps.addDates(i, j)">{{ spanText(headOf(i, j)!.add!.start!,
                                                                                          headOf(i, j)!.add!.end!) }}</button>
               </template>
               <button v-if="headOf(i, j)?.toStretch != null && headOps?.toStretch" type="button" class="ln-ctl"
                       :data-testid="`${tid}-head-to-stretch`" :data-node="b.node"
-                      :title="headOf(i, j)!.toStretch ? TO_STRETCH_HINT : TO_STRETCH_TAKEN_HINT"
+                      :title="tipText(headOf(i, j)!.toStretch ? TO_STRETCH_HINT : TO_STRETCH_TAKEN_HINT)"
                       :disabled="!headOf(i, j)!.toStretch" @mousedown.prevent @click="headOps.toStretch(i, j)">to stretch</button>
             </span>
             <span v-if="headOf(i, j)?.tag" class="ann-sym ln-tag" :data-testid="`${tid}-head-tag`" :data-node="b.node"
-                  :title="headOf(i, j)!.tag!">≠app</span>
+                  :title="tipText(headOf(i, j)!.tag)">≠app</span>
           </template>
           <!-- 现象时段(每行至多一段):起止点了重拖,to_day 切换终点到当天 -->
           <span v-if="line.stretch" class="ann-sym ln-block" :data-testid="`${tid}-head-stretch`"
                 :data-start="line.stretch.start" :data-end="line.stretch.toDay ? '' : line.stretch.end ?? line.stretch.start"
-                :data-to-day="String(!!line.stretch.toDay)" :title="stretchTitle(line)">
+                :data-to-day="String(!!line.stretch.toDay)" :title="tipText(stretchTitle(line))">
             <span>stretch</span>
             <button type="button" :class="['ln-ctl', { waiting: stretchRedrag === i }]" :data-testid="`${tid}-stretch-dates`"
                     :data-waiting="String(stretchRedrag === i)"
-                    :title="stretchRedrag === i ? STRETCH_WAIT_HINT : STRETCH_DATES_HINT" :disabled="!headOps?.stretchDates"
+                    :title="tipText(stretchRedrag === i ? STRETCH_WAIT_HINT : STRETCH_DATES_HINT)" :disabled="!headOps?.stretchDates"
                     @mousedown.prevent @click="headOps?.stretchDates?.(i)">{{ stretchText(line.stretch) }}</button>
             <button type="button" :class="['ln-ctl', { on: !!line.stretch.toDay }]" :data-testid="`${tid}-stretch-to-day`"
-                    :data-on="String(!!line.stretch.toDay)" :title="line.stretch.toDay ? TO_DAY_ON_HINT : TO_DAY_OFF_HINT"
+                    :data-on="String(!!line.stretch.toDay)" :title="tipText(line.stretch.toDay ? TO_DAY_ON_HINT : TO_DAY_OFF_HINT)"
                     :disabled="!headOps?.stretchToDay" @mousedown.prevent @click="headOps?.stretchToDay?.(i)">to_day</button>
           </span>
         </div>
@@ -90,7 +90,7 @@
                :data-mode="hint.mode" @mousedown.prevent>
             <div v-for="(it, k) in hint.items" :key="it.key" :class="['ln-hint', { on: k === hint.active }]"
                  :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-text="it.text" :data-places="it.places"
-                 :data-on="String(k === hint.active)" :title="hintTitle(it)" @click="pickHint(it)">
+                 :data-on="String(k === hint.active)" :title="tipText(hintTitle(it))" @click="pickHint(it)">
               <span class="ann-sym ln-hint-kind">{{ it.kind }}</span>
               <span :class="['ln-hint-text', it.kind === 'atom' ? 'is-atom' : 'ann-biz']"><template
                 v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
@@ -101,7 +101,7 @@
           </div>
         </div>
         <div v-if="foreignOf(line, i).length" class="ann-row ln-foreign" :data-testid="`${tid}-foreign`" :data-line="i"
-             :title="foreignTitle(i)">
+             :title="tipText(foreignTitle(i))">
           <span class="ann-k">dates from</span>
           <span class="ann-biz" :data-testid="`${tid}-foreign-symbol`">{{ foreign?.[i]?.symbol }}</span>
           <span v-for="(d, m) in foreignOf(line, i)" :key="m" class="ann-biz">{{ d.text }}</span>
@@ -109,7 +109,7 @@
       </div>
     </div>
     <div v-if="!single" class="ann-row ln-tools">
-      <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="MARK_HINT"
+      <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(MARK_HINT)"
               @mousedown.prevent @click="markCur">to atom</button>
     </div>
   </div>
@@ -214,6 +214,7 @@ import {
   type Caret, type History, type Snapshot,
 } from '../annotate/editHistory'
 import { blockDates, blockTitle } from '../annotate/lineHeads'
+import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import type { AnnLineNode } from '../annotate/model'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
@@ -289,69 +290,106 @@ const props = withDefaults(defineProps<{
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
         stretchRedrag: null, single: false })
 
+const LINE_NO_TIP = bi('line number (only shown, not saved)', '行号（只是显示，不存）')
 /** 原子的悬停(D6:该往原子里放什么) */
-const ATOM_WHAT = "Put in an atom what can be seen on the chart; write why it is bad in this place's own words"
-const ATOM_HINT = 'atom: one thing, to pick again at other places. Its words cannot be edited, only deleted whole '
-  + `(Backspace / Delete next to it; Ctrl+Z brings it back).\n${ATOM_WHAT}`
-const MARK_HINT = 'to atom (Alt+M): mark the words you selected in a line as an atom, one thing to pick again at other '
-  + `places; its words cannot be edited afterwards, only deleted whole.\n${ATOM_WHAT}`
+const ATOM_WHAT = bi("Put in a 原子 what can be seen on the chart; write why it is bad in this place's own words",
+  '原子里放图上看得见的东西；为什么不好，用这一处自己的话写')
+const ATOM_HINT = biJoin([bi('atom: one thing, to pick again at other places. Its words cannot be edited, only deleted whole '
+  + '(Backspace / Delete next to it; Ctrl+Z brings it back).\n',
+  'atom：一件事，可以在别处再挑来用。里面的字改不了，只能整个删（在它旁边按 Backspace / Delete；Ctrl+Z 恢复）。\n'),
+  ATOM_WHAT])
+const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a line as a 原子, one thing to pick again at '
+  + 'other places; its words cannot be edited afterwards, only deleted whole.\n',
+  'to atom（Alt+M）：把你在一行里选中的字标成原子，一件事，可以在别处再挑来用；标完里面的字就改不了，只能整个删。\n'),
+  ATOM_WHAT])
 
-const HEAD_HINT = "this line's head: the nodes this line is about, each with the dates the app cuts it at here, "
-  + 'and its stretch (the days the thing happened)'
+const HEAD_HINT = bi("this line's 行首: the nodes this line is about, each with the dates the app cuts it at here, "
+  + 'and its 现象时段 (the days the thing happened)',
+  '这一行的行首：这一行说的 node，各带 app 在这里切的日期；还有它的现象时段（事情出在哪几天）')
 /** D7:一行既挂 node 又挂现象时段时,原子按哪段读 */
-const ATOMS_READ_HINT = 'atoms: stretch; whole-span atoms: node'
+const ATOMS_READ_HINT = bi('原子 are read against the 现象时段; whole-span 原子 against the node', '原子按现象时段读；说整段的原子按 node 读')
 /** 行首的悬停:一行既挂 node 又挂现象时段时另写原子按哪段读(D7) */
-function headHint(line: DraftLine): string {
-  return line.nodes.length && line.stretch ? `${HEAD_HINT}\n${ATOMS_READ_HINT}` : HEAD_HINT
+function headHint(line: DraftLine): Bi {
+  return line.nodes.length && line.stretch ? biJoin([HEAD_HINT, ATOMS_READ_HINT], '\n') : HEAD_HINT
 }
-const STRETCH_WHAT = 'stretch: the thing this line describes happened on these days; it says nothing about how any node is cut'
-const STRETCH_DATES_HINT = 'the days of this stretch; click, then drag a new span on the main chart (a click is one day)'
-const STRETCH_WAIT_HINT = 'waiting for a drag on the main chart (a click is one day) for this stretch; '
-  + 'Esc stops waiting and keeps it as it was'
-const TO_DAY_ON_HINT = 'to_day: this stretch runs up to each buy day here, its end follows the day. Click to end it on a fixed day'
-const TO_DAY_OFF_HINT = 'to_day: let this stretch run up to each buy day here instead of ending on a fixed day'
+const STRETCH_WHAT = bi('stretch: the thing this line describes happened on these days; it says nothing about how any node is cut',
+  'stretch：这一行讲的事出在这几天；不表态任何 node 怎么切')
+const STRETCH_DATES_HINT = bi('the days of this 现象时段; click, then drag a new span on the 主图 (a click is one day)',
+  '这个现象时段的日子；点一下，再在主图上重新拖一段（点一下算一天）')
+const STRETCH_WAIT_HINT = bi('waiting for a drag on the 主图 (a click is one day) for this 现象时段; '
+  + 'Esc stops waiting and keeps it as it was',
+  '正等你在主图上拖一段（点一下算一天），给这个现象时段；Esc 停止等待，保持原样')
+const TO_DAY_ON_HINT = bi('to_day: this 现象时段 runs up to each buy point here, its end follows the day. '
+  + 'Click to end it on a fixed day',
+  'to_day：这个现象时段一直延到这里的每个 buy point，终点跟着当天走。点一下改成在固定的某一天结束')
+const TO_DAY_OFF_HINT = bi('to_day: let this 现象时段 run up to each buy point here instead of ending on a fixed day',
+  'to_day：让这个现象时段一直延到这里的每个 buy point，而不是在固定的某一天结束')
 /** 现象时段一块的悬停:它是什么(连同起止),一行既挂 node 又挂现象时段时另写原子按哪段读(D7) */
-function stretchTitle(line: DraftLine): string {
+function stretchTitle(line: DraftLine): Bi {
   const st = line.stretch!
-  const days = st.toDay ? `${st.start} → each buy day` : `${st.start} → ${st.end ?? st.start}`
-  return `${STRETCH_WHAT} (${days})${line.nodes.length ? `\n${ATOMS_READ_HINT}` : ''}`
+  const to = st.end ?? st.start
+  const days = st.toDay ? bi(` (${st.start} → each buy point)`, `（${st.start} → 每个 buy point）`)
+    : bi(` (${st.start} → ${to})`, `（${st.start} → ${to}）`)
+  const both = line.nodes.length > 0
+  return biJoin([STRETCH_WHAT, days, both ? '\n' : null, both ? ATOMS_READ_HINT : null])
 }
 /** 现象时段的起止:单日写一个日子;终点到当天写成 `MM-DD→` */
 function stretchText(st: DraftStretch): string {
   if (st.toDay) return `${st.start.slice(5)}→`
   return spanText(st.start, st.end ?? st.start)
 }
-const SHOW_ON_HINT = "dates: hide this block's dates (only on screen: nothing this line says changes, a cut on it is kept)"
-const SHOW_OFF_HINT = "dates: show this block's dates again (they are only hidden on screen: nothing this line says changed)"
-const TO_STRETCH_HINT = 'to stretch: move the span you set on this node to this line\'s stretch and take the cut back: '
+const SHOW_ON_HINT = bi("dates: hide this block's dates (only on screen: nothing this line says changes, a 切法 on it is kept)",
+  'dates：收起这一块的日期（只是屏幕上不显示：这一行说的什么都不变，它上面的切法照样留着）')
+const SHOW_OFF_HINT = bi("dates: show this block's dates again (they are only hidden on screen: nothing this line says changed)",
+  'dates：重新显示这一块的日期（只是屏幕上没显示：这一行说的什么都没变）')
+const TO_STRETCH_HINT = bi("to stretch: move the span you set on this node to this line's 现象时段 and take the 切法 back: "
   + 'the line then says the thing happened on those days, not how the node is cut. '
-  + 'The cut is taken back at every place showing it'
-const TO_STRETCH_TAKEN_HINT = 'to stretch: this line already has a stretch; take it off first (+stretch on this line)'
-const DIAL_HINT = `click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
-  + "Space: the app cuts this end right (agree); Backspace: back to the app's day"
+  + 'The 切法 is taken back at every place showing it',
+  'to stretch：把你在这个 node 上定的那一段挪成这一行的现象时段，并撤回切法：这一行就改为说事情出在那几天，'
+  + '不再说这个 node 怎么切。显示这份切法的每一处都会撤回')
+const TO_STRETCH_TAKEN_HINT = bi('to stretch: this line already has a 现象时段; take it off first (+stretch on this line)',
+  'to stretch：这一行已经有现象时段了；先把它拿掉（这一行的 +stretch）')
+const DIAL_HINT = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
+  + "Space: the app cuts this end right (agree); Backspace: back to the app's day",
+  `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；Space：app 这一头切得对（agree）；`
+  + 'Backspace：回到 app 的那天')
 
-const BUY_HINT = 'the buy node can be put on a line but not moved: to say which days it should buy, put a pos sample on them'
-const DENY_HINT = 'deny: this event should not be here at all (only that; its dates stay as the app cuts them). '
+const BUY_HINT = bi('the buy point node can be put on a line but not moved: to say which days it should buy, '
+  + 'put a positive sample on them',
+  'buy point node 只能挂到一行上，不能拨：要说它该在哪几天买，就在那几天放 positive sample')
+const DENY_HINT = bi('deny: this 事件 should not be here at all (only that; its dates stay as the app cuts them). '
   + 'To say it should not count on its own but belong to the one before, move the end of the block before it over this '
-  + 'one instead. Click again to take the deny back'
-const ADD_DATES_HINT = 'the dates of this add; click, then drag a new span on the main chart (a click is one day)'
+  + 'one instead. Click again to take the deny back',
+  'deny：这个事件根本不该出现在这里（只说这一点；它的日期仍按 app 切出来的为准）。如果想说它不该单独算、而该并进前一个，'
+  + '就把它前面那个块的结束那一头拨过来盖住它。再点一次撤回 deny')
+const ADD_DATES_HINT = bi('the dates of this add; click, then drag a new span on the 主图 (a click is one day)',
+  '这次 add 的日期；点一下，再在主图上重新拖一段（点一下算一天）')
+const ADD_WAIT_HINT = bi('waiting for a drag on the 主图 (a click is one day) for the dates of this add; '
+  + 'Esc stops waiting and keeps the add without dates. Click add again to take it back',
+  '正等你在主图上拖一段（点一下算一天），作为这次 add 的日期；Esc 停止等待，留下不带日期的 add。再点一次 add 撤回')
+const ADD_ON_HINT = bi('Click again to take it back', '再点一次撤回')
+const ADD_OFF_HINT = bi('Click, then drag a span on the 主图 for its dates (a click is one day), or press Esc to leave it '
+  + 'without dates',
+  '点一下，再在主图上拖一段给它日期（点一下算一天），或按 Esc 让它不带日期')
 /** add 按钮的悬停:补认是什么、怎么给日期;正在等时写等什么 */
-function addTitle(node: string, a: AddView): string {
-  if (a.waiting) return 'waiting for a drag on the main chart (a click is one day) for the dates of this add; '
-    + 'Esc stops waiting and keeps the add without dates. Click add again to take it back'
-  const what = `add: one more ${node} should be here (or one at all, where the app has none). `
-  return a.on ? `${what}Click again to take it back`
-    : `${what}Click, then drag a span on the main chart for its dates (a click is one day), or press Esc to leave it without dates`
+function addTitle(node: string, a: AddView): Bi {
+  if (a.waiting) return ADD_WAIT_HINT
+  const what = bi(`add: one more ${node} should be here (or one at all, where the app has none). `,
+    `add：这里还该再有一个 ${node}（或者 app 这里一个都没有，而该有一个）。`)
+  return biJoin([what, a.on ? ADD_ON_HINT : ADD_OFF_HINT])
 }
+const HIDDEN_HINT = bi('dates hidden on screen only; a 切法 on it is kept', '日期只是屏幕上收起了；它上面的切法照样留着')
 /** 块的悬停:各段与从哪来(./lineHeads.ts 的 blockTitle);买点 node 另写只能挂;日期收起着时写明只是没显示 */
-function blockHint(b: AnnLineNode, h: HeadView | null): string {
+function blockHint(b: AnnLineNode, h: HeadView | null): Bi {
   const t = blockTitle(b.node, b.seen, b.seen_from)
-  const hid = b.show === false ? '\ndates hidden on screen only; a cut on it is kept' : ''
-  return h?.buy ? `${t}\n${BUY_HINT}${hid}` : `${t}${hid}`
+  const hid = b.show === false
+  return biJoin([t, h?.buy ? '\n' : null, h?.buy ? BUY_HINT : null, hid ? '\n' : null, hid ? HIDDEN_HINT : null])
 }
-function oldTitle(b: AnnLineNode): string {
-  return `old: the current app does not buy here and has no candidate with ${b.node}; `
-    + `these are the segments saved with this feedback (app ${b.ver})`
+/** `old` 的悬停:这些段从哪来(版本号是数据) */
+function oldTitle(b: AnnLineNode): Bi {
+  return bi(`old: the current app does not buy here and has no candidate with ${b.node}; `
+    + `these are the segments saved with this feedback (app ${b.ver})`,
+    `old：当前 app 在这里不买，也没有带 ${b.node} 的候选；这些是这条 feedback 存下的各段（app ${b.ver}）`)
 }
 const spanText = (a: string, b: string): string => (a === b ? a.slice(5) : `${a.slice(5)}→${b.slice(5)}`)
 
@@ -360,21 +398,27 @@ const headOf = (i: number, j: number): HeadView | null => props.heads?.[i]?.[j] 
 const endsOf = (i: number, j: number): HeadEnd[] => (headOf(i, j)?.point ? ['start'] : ['start', 'end'])
 const dayText = (d: string | null): string => (d ? d.slice(5) : '…')
 /** 一头日期的悬停:这一头现在怎样、app 那天,和怎么拨 */
-function dateTitle(h: HeadView, which: HeadEnd): string {
+const DENIED_HINT = bi('denied: take the deny back to move it', '已 deny：撤回 deny 才能拨')
+const NOT_RUN_HINT = bi('can be moved once the app has run on this symbol', '等 app 在这只股票上跑完才能拨')
+function dateTitle(h: HeadView, which: HeadEnd): Bi {
   const e = h[which]!
   const name = h.point ? 'day' : which
-  const now = e.state === 'moved' ? `${name}: yours ${e.day}; the app's day here ${e.app}`
-    : e.state === 'agree' ? `${name}: agree, the app cuts it right here (${e.app})`
-      : e.day === null ? `${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`
-        : `${name}: the app's day here, ${e.app}`
-  const how = h.buy ? BUY_HINT : h.deny ? 'denied: take the deny back to move it'
-    : h.dialable ? DIAL_HINT : 'can be moved once the app has run on this symbol'
-  return `${now}\n${how}`
+  const now = e.state === 'moved' ? bi(`${name}: yours ${e.day}; the app's day here ${e.app}`,
+                                       `${name}：你的 ${e.day}；app 在这里的那天 ${e.app}`)
+    : e.state === 'agree' ? bi(`${name}: agree, the app cuts it right here (${e.app})`,
+                               `${name}：agree，app 这里切得对（${e.app}）`)
+      : e.day === null ? bi(`${name}: the app cuts this end differently across the hits here; the first move starts from ${e.app}`,
+                            `${name}：这里几个 hit 里 app 对这一头切得不一样；第一次拨从 ${e.app} 开始`)
+        : bi(`${name}: the app's day here, ${e.app}`, `${name}：app 在这里的那天，${e.app}`)
+  const how = h.buy ? BUY_HINT : h.deny ? DENIED_HINT : h.dialable ? DIAL_HINT : NOT_RUN_HINT
+  return biJoin([now, how], '\n')
 }
 /** ×n 的悬停 */
-function groupsTitle(node: string, h: HeadView): string {
-  const on = h.group >= 0 ? `bound to group ${h.group + 1}` : 'bound to none of them (taken from an earlier app)'
-  return `${h.groups} event groups of ${node} here; ${on}. Click to bind the next one`
+function groupsTitle(node: string, h: HeadView): Bi {
+  const on = h.group >= 0 ? bi(`bound to group ${h.group + 1}`, `绑在第 ${h.group + 1} 组`)
+    : bi('bound to none of them (taken from an earlier app)', '哪一组都没绑（取自更早的 app）')
+  return biJoin([bi(`${h.groups} 事件 groups of ${node} here; `, `这里有 ${h.groups} 组 ${node} 的事件；`), on,
+                 bi('. Click to bind the next one', '。点一下换绑下一组')])
 }
 
 /** 日期上的按键:↑↓ 拨(Shift 加速)、空格认可、Backspace 回到没动、←/→ 什么都不做;别的照常(Enter 存、Esc 归面板)。 */
@@ -415,10 +459,11 @@ function foreignOf(line: DraftLine, i: number): { s: number; e: number; text: st
   return f ? foreignDates(line.text, f.source) : []
 }
 /** 第 i 行 `dates from` 一格的悬停:这些日期是哪只股票的、怎么改 */
-function foreignTitle(i: number): string {
+function foreignTitle(i: number): Bi {
   const sym = props.foreign?.[i]?.symbol ?? ''
-  return `this line was picked from ${sym}: these dates are that chart's, not this place's. Change them here; `
-    + 'if the line is shared with other places, save with only this'
+  return bi(`this line was picked from ${sym}: these dates are that chart's, not this place's. Change them here; `
+    + 'if the line is shared with other places, save with only this',
+    `这一行是从 ${sym} 挑来的：这些日期是那张图的，不是这一处的。在这里改掉它们；这一行如果和别处共享，用 only this 存`)
 }
 /** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期切开(标出) */
 function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; parts: { text: string; date: boolean }[] }[] {
@@ -609,8 +654,8 @@ function onHover(i: number, e: MouseEvent) {
   if (!el || !hl) return
   const over = [...hl.querySelectorAll('.ln-atom')].some(a => [...a.getClientRects()]
     .some(r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom))
-  const title = over ? ATOM_HINT : ''
-  if (el.title !== title) el.title = title
+  const want = over ? ATOM_HINT : null
+  if (el.title !== tipText(want)) el.title = tipText(want)
 }
 
 /** 把光标放进第 i 行(caret 不给为行末),等这一轮的重新渲染之后。 */
@@ -820,14 +865,22 @@ function refreshHint() {
   if (!releaseEsc && props.holdEsc) releaseEsc = props.holdEsc('hints', () => { releaseEsc = null; dismissHint() })
 }
 /** 悬停:原子、整行写用过几处,附最近用过的那一处的股票与日期;特征写释义。只显示信息,点它就是挑它。 */
-function hintTitle(it: HintItem): string {
-  if (it.kind === 'feature') return `feature: ${glossOf(it.definition) ?? 'no definition yet'}\nclick to put its name here`
+const HINT_FEATURE = bi('feature: ', 'feature：')
+const HINT_NO_DEF = bi('no 定义 yet', '还没有定义')
+const HINT_PICK_NAME = bi('\nclick to put its name here', '\n点一下把它的名字放到这里')
+const HINT_ATOM = bi('atom: one thing, put in as a whole', 'atom：一件事，整个放进来')
+const HINT_LINE_SHARED = bi('line: the whole line, shared with the places using it (each place keeps its own 行首)',
+  'line：整行，和用着它的几处共享（行首各处各管各的）')
+const HINT_LINE_COPIED = bi('line: the whole line, copied here (written in a positive sample, a blind review or another '
+  + 'pattern: not shared)',
+  'line：整行，复制到这里（写在 positive sample、盲看作答或别的 pattern 里：不共享）')
+function hintTitle(it: HintItem): Bi {
+  if (it.kind === 'feature') return biJoin([HINT_FEATURE, glossOf(it.definition) ?? HINT_NO_DEF, HINT_PICK_NAME])
   const p = it.latest
-  const where = p ? `; latest ${p.symbol} ${p.start === p.end ? p.start : `${p.start} – ${p.end}`}` : ''
-  const what = it.kind === 'atom' ? 'atom: one thing, put in as a whole'
-    : it.line?.share ? 'line: the whole line, shared with the places using it (each place keeps its own head)'
-      : 'line: the whole line, copied here (written in a pos sample, a blind review or another pattern: not shared)'
-  return `${what}\nused at ${it.places} place${it.places === 1 ? '' : 's'}${where}`
+  const at = p ? (p.start === p.end ? p.start : `${p.start} – ${p.end}`) : ''
+  const where = p ? bi(`; latest ${p.symbol} ${at}`, `；最近一次 ${p.symbol} ${at}`) : null
+  const what = it.kind === 'atom' ? HINT_ATOM : it.line?.share ? HINT_LINE_SHARED : HINT_LINE_COPIED
+  return biJoin([what, bi(`\nused at ${it.places} place${it.places === 1 ? '' : 's'}`, `\n用过 ${it.places} 处`), where])
 }
 /**
  * 挑一条:原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段(话还空着时插在光标处);整行把这一行

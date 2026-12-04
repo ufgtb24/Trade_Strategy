@@ -31,11 +31,16 @@ from path2_web import data as _data
 from path2_web import scan as scan_mod
 from path2_web.config import view_dataset_dir
 from path2_web.data import TRAIN_END, slice_window
+from path2_web.tip_text import bi
 
 
 # ───────────────────────── 读行情 ─────────────────────────
 class BarsUnavailable(Exception):
-    """读不到这只股票的行情(下面三种之一)。"""
+    """读不到这只股票的行情(下面三种之一)。
+
+    tip:悬停说明的两版(path2_web/tip_text.py 的 bi),原话是固定句子时才有(构造后赋值),原话那种语言的一版
+    就是 str(e);原话是数据(别处异常的原文)时为 None。反馈状态接口照它写这一条的 reason_bi。"""
+    tip: dict | None = None
 
 
 class NoDataDir(BarsUnavailable, FileNotFoundError):
@@ -59,9 +64,13 @@ def load_bars(cfg: dict, symbol: str) -> pd.DataFrame:
     try:
         return _data.read_bars(d, symbol)
     except FileNotFoundError:
-        raise NoSymbol(f"pkl not found: {symbol}") from None
+        err = NoSymbol(f"pkl not found: {symbol}")
+        err.tip = bi(str(err), f"找不到 pkl：{symbol}")
+        raise err from None
     except ValueError as e:
-        raise BadSymbol(str(e)) from None
+        err = BadSymbol(str(e))
+        err.tip = getattr(e, "tip", None)      # data.check_symbol 的「非法代码」带两版;别的 ValueError 原话是数据
+        raise err from None
 
 
 # ───────────────────────── 跑 app ─────────────────────────

@@ -69,7 +69,7 @@ def test_reads_valid_mapping_and_skips_apps_without_file(files):
     reg = _Registry({"x": _fake("x"), "y": _fake("y")})
     assert mapping_mod.read_mappings(reg) == [
         {"app": "x", "pattern": "放量突破", "reference": "a", "features": {"w-pc-3": "a", "w-pc-7": "b"}, "notes": {},
-         "problem": None, "session": None, "session_problem": None}]
+         "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None}]
 
 
 def test_real_app_nodes_checked(files):
@@ -85,9 +85,9 @@ def test_real_app_nodes_checked(files):
     ("pattern: [unclosed\n", "mapping.yaml cannot be read: "),
     ("- a\n- b\n", "pattern must be a non-empty string"),
     ("pattern: '  '\nfeatures: {w-pc-1: a}\n", "pattern must be a non-empty string"),
-    ("pattern: p\nreference: a\n", "features must map feature ids to node ids"),
-    ("pattern: p\nreference: a\nfeatures: [a]\n", "features must map feature ids to node ids"),
-    ("pattern: p\nreference: a\nfeatures: {w-pc-1: 3}\n", "features must map feature ids to node ids"),
+    ("pattern: p\nreference: a\n", "features must map 特征 ids to node ids"),
+    ("pattern: p\nreference: a\nfeatures: [a]\n", "features must map 特征 ids to node ids"),
+    ("pattern: p\nreference: a\nfeatures: {w-pc-1: 3}\n", "features must map 特征 ids to node ids"),
     ("pattern: p\nfeatures: {w-pc-1: a}\n", "reference must name the reference node of the app"),
     ("pattern: p\nreference: ''\nfeatures: {w-pc-1: a}\n", "reference must name the reference node of the app"),
     ("pattern: p\nreference: [a]\nfeatures: {w-pc-1: a}\n", "reference must name the reference node of the app"),
@@ -114,7 +114,7 @@ def test_route_rereads_files_each_request(tmp_path, files):
     files("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n")
     assert c.get("/mappings").json() == [
         {"app": "bo_only", "pattern": "p", "reference": "bo", "features": {"w-pc-1": "bo"}, "notes": {},
-         "problem": None, "session": None, "session_problem": None}]
+         "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None}]
 
 
 def test_notes_for_nodes_and_wheres(files):
@@ -279,7 +279,7 @@ def test_reference_read_before_other_checks(files):
     """features 写坏了(提前结束检查)也照样带出合格的 reference:会话的改版报告不拦 problem,要靠它判整族反馈。"""
     files("x", "pattern: p\nreference: a\nfeatures: [a]\n")
     [m] = mapping_mod.read_mappings(_Registry({"x": _fake("x")}))
-    assert m["problem"] == "features must map feature ids to node ids" and m["reference"] == "a"
+    assert m["problem"] == "features must map 特征 ids to node ids" and m["reference"] == "a"
     files("x", "pattern: p\nreference: a\nfeatures: {w-pc-1: nope}\n")
     [m] = mapping_mod.read_mappings(_Registry({"x": _fake("x")}))
     assert m["problem"] == "node not in app x: nope" and m["reference"] == "a"
@@ -290,4 +290,5 @@ def test_real_sub_structure_node_is_accepted():
     spec = new_step.build_pattern(new_step.load_params())
     assert mapping_mod._reference("new_step", {"reference": "step"}, spec) == ("step", None)
     assert mapping_mod._reference("new_step", {"reference": "plateau"}, spec) == ("plateau", None)
-    assert mapping_mod._reference("new_step", {}, spec)[1] == "reference must name the reference node of the app (a node_id)"
+    assert mapping_mod._reference("new_step", {}, spec)[1]["en"] == \
+        "reference must name the reference node of the app (a node_id)"

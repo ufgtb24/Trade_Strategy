@@ -2,60 +2,59 @@
   <div v-if="d" class="sample-diagnose" data-testid="sample-diagnose">
     <!-- 头:键值三行 —— 买没买、看的是哪个 node、哪一天 -->
     <div class="ann-kv">
-      <span class="ann-k" :title="MATCH_TIP">match</span>
+      <span class="ann-k" :title="tipText(MATCH_TIP)">match</span>
       <div class="ann-row">
         <span class="ann-sym" data-testid="diagnose-match" :data-state="d.read.match.state"
-              :title="matchTip">{{ d.read.match.state }}</span>
+              :title="tipText(matchTip)">{{ d.read.match.state }}</span>
         <span :class="['ann-sym', 'mark', { off: d.read.mark === '✗' }]" data-testid="diagnose-mark"
-              :title="d.read.mark === '✓' ? 'app agrees with the judgment' : 'app disagrees with the judgment'">{{ d.read.mark }}</span>
+              :title="tipText(d.read.mark === '✓' ? AGREES_TIP : DISAGREES_TIP)">{{ d.read.mark }}</span>
       </div>
-      <span class="ann-k" title="the node whose events are listed below: the node the app buys on">node</span>
+      <span class="ann-k" :title="tipText(NODE_TIP)">node</span>
       <div class="ann-row">
         <span class="ann-sym" data-testid="diagnose-node">{{ node }}</span>
         <span v-if="cmp.notes[node]" class="ann-biz note" data-testid="diagnose-node-note">{{ cmp.notes[node] }}</span>
       </div>
-      <span class="ann-k" title="the sample date: events present on this day are listed">date</span>
+      <span class="ann-k" :title="tipText(DATE_TIP)">date</span>
       <span class="ann-sym" data-testid="diagnose-date">{{ dates[d.read.day] }}</span>
     </div>
 
     <!-- 两组,组头各带个数:hits —— 样本日在场、进了 hit 的(一块一次 hit);not_in_hit —— 在场但没进 hit 的 event -->
     <template v-for="g in groups" :key="g.key">
       <div class="grp" :data-testid="`diagnose-group-${g.key}`">
-        <span class="ann-k" :title="g.tip">{{ g.key }}</span>
+        <span class="ann-k" :title="tipText(g.tip)">{{ g.key }}</span>
         <span class="ann-sym" data-testid="diagnose-count">{{ g.count }}</span>
         <template v-if="g.key === 'not_in_hit' && g.count">
-          <span v-for="t in LOW_TIERS" :key="t" class="ann-sym tier-n" :title="TIER_TIP[t]">· {{ t }} {{ count[t] }}</span>
+          <span v-for="t in LOW_TIERS" :key="t" class="ann-sym tier-n" :title="tipText(TIER_TIP[t])">· {{ t }} {{ count[t] }}</span>
         </template>
       </div>
       <div v-for="r in g.rows" :key="r.instanceId" data-testid="diagnose-row"
            :class="['ev', { cur: r.instanceId === currentId }]"
            :data-instance="r.instanceId" :data-paired="r.paired ? 1 : 0" :data-group="g.key"
-           :title="g.key === 'hits' ? 'click to select this hit on the chart; ↑/↓ walks the hits of this group in this order' : 'click to select this event on the chart'"
+           :title="tipText(g.key === 'hits' ? PICK_HIT_TIP : PICK_EVENT_TIP)"
            @click="pick(r.instanceId)">
         <div class="ann-kv ev-kv">
-          <span class="ann-k" :title="g.key === 'hits' ? 'start of the hit: different starts are different families'
-                                                       : 'start of the event: different starts are different families'">start</span>
+          <span class="ann-k" :title="tipText(g.key === 'hits' ? HIT_START_TIP : EVENT_START_TIP)">start</span>
           <div class="ann-row">
             <span class="ann-sym">{{ dates[r.start] }}</span>
             <span v-if="hitCount(r.instanceId) >= 2" class="ann-sym" data-testid="diagnose-shared"
-                  title="this many hits share this event (they differ in other nodes)">× {{ hitCount(r.instanceId) }}</span>
+                  :title="tipText(SHARED_TIP)">× {{ hitCount(r.instanceId) }}</span>
             <span class="ann-grow" />
-            <span v-if="r.paired" class="ann-sym paired" data-testid="diagnose-paired" :title="PAIRED_TIP">paired</span>
+            <span v-if="r.paired" class="ann-sym paired" data-testid="diagnose-paired" :title="tipText(PAIRED_TIP)">paired</span>
           </div>
           <template v-if="r.member">
-            <span class="ann-k" :title="g.key === 'hits' ? FIRST_DIFF_HIT_TIP : FIRST_DIFF_TIP">first_diff</span>
+            <span class="ann-k" :title="tipText(g.key === 'hits' ? FIRST_DIFF_HIT_TIP : FIRST_DIFF_TIP)">first_diff</span>
             <span class="ann-sym">{{ r.member }}</span>
           </template>
           <template v-if="g.key === 'not_in_hit'">
-            <span class="ann-k" title="how far this event got: qualified / detected">level</span>
+            <span class="ann-k" :title="tipText(LEVEL_TIP)">level</span>
             <div class="ann-row">
-              <span class="ann-sym" data-testid="diagnose-level" :title="TIER_TIP[r.level]">{{ r.level }}</span>
+              <span class="ann-sym" data-testid="diagnose-level" :title="tipText(TIER_TIP[r.level])">{{ r.level }}</span>
               <span v-if="belowLevel(r.level)" class="ann-nil" data-testid="diagnose-hidden"
-                    :title="`not drawn at level ${view.level}; switch the level buttons to see it`">hidden</span>
+                    :title="tipText(hiddenTip)">hidden</span>
             </div>
           </template>
           <template v-if="r.failed.length">
-            <span class="ann-k" title="where clauses this event failed (names only, no values)">failed</span>
+            <span class="ann-k" :title="tipText(FAILED_TIP)">failed</span>
             <div class="failed">
               <template v-for="w in r.failed" :key="w">
                 <span class="ann-sym" data-testid="diagnose-failed" :data-where="w">{{ w }}</span>
@@ -67,7 +66,7 @@
         </div>
       </div>
       <button v-if="g.key === 'not_in_hit' && hidden > 0" type="button" class="ann-btn more" data-testid="diagnose-more"
-              title="list them one by one" @click="expanded = true">+ {{ hidden }} detected</button>
+              :title="tipText(MORE_TIP)" @click="expanded = true">+ {{ hidden }} detected</button>
     </template>
   </div>
 </template>
@@ -96,27 +95,53 @@ import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
 import type { Tier } from '../types'
+import { bi, tipText, type Bi } from '../i18n/tipText'
 
 const cmp = useCompareStore()
 const view = useViewStore()
 const ann = useAnnotationStore()
 const LOW_TIERS: readonly Tier[] = ['qualified', 'detected']
-const TIER_TIP: Record<Tier, string> = {
-  in_hit: 'in_hit: the event is part of a hit (the app buys with it)',
-  qualified: 'qualified: passed every where clause of its node, but is in no hit',
-  detected: 'detected: found by the detector, but failed a where clause of its node',
+const TIER_TIP: Record<Tier, Bi> = {
+  in_hit: bi('in_hit: the 事件 is part of a hit (the app buys with it)', 'in_hit：这个事件是某次 hit 的一部分（app 靠它买）'),
+  qualified: bi('qualified: passed every where of its node, but is in no hit',
+                'qualified：过了它那个 node 的全部 where，但不在任何 hit 里'),
+  detected: bi('detected: found by the detector, but failed a where of its node',
+               'detected：detector 找到了，但没过它那个 node 的某条 where'),
 }
-const HITS_TIP = 'hits present on the sample date (the event of this node in each hit covers the day and is confirmed by then); one card per hit'
-const NOT_IN_HIT_TIP = 'events of this node present on the sample date that are in no hit, counted by level'
-const FIRST_DIFF_HIT_TIP = 'these hits have the same start and end; this is the first part inside them that differs, and where that part ends in this hit (it is not a type)'
-const FIRST_DIFF_TIP = 'these events have the same start and end; this is the first part inside them that differs, and where that part ends in this event (it is not the event\'s type)'
-const PAIRED_TIP = 'the event matched to this sample: the one in a hit that day; if none, the one that got furthest, then the latest start'
+const HITS_TIP = bi('hits present on the sample date (the 事件 of this node in each hit covers the day and is confirmed by then); one card per hit',
+                    'sample date 那天在场的 hit（每次 hit 里这个 node 的事件盖住这一天，且到那天已确认）；一次 hit 一张卡片')
+const NOT_IN_HIT_TIP = bi('事件 of this node present on the sample date that are in no hit, counted by level',
+                          'sample date 那天在场、但不在任何 hit 里的这个 node 的事件，按 level 分别计数')
+const FIRST_DIFF_HIT_TIP = bi('these hits have the same start and end; this is the first part inside them that differs, and where that part ends in this hit (it is not a type)',
+                              '这几次 hit 起止相同；这是它们内部第一处不一样的部分，以及这一部分在这次 hit 里的终点（不是类型）')
+const FIRST_DIFF_TIP = bi('these 事件 have the same start and end; this is the first part inside them that differs, and where that part ends in this 事件 (it is not the 事件\'s type)',
+                          '这几个事件起止相同；这是它们内部第一处不一样的部分，以及这一部分在这个事件里的终点（不是事件的类型）')
+const PAIRED_TIP = bi('the 事件 paired with this sample: the one in a hit that day; if none, the one that got furthest, then the latest start',
+                      '和这个 sample 配对的事件：那天在 hit 里的那个；没有的话取走得最远的，再取起点最晚的')
+const AGREES_TIP = bi('app agrees with the judgment', 'app 和 judgment 一致')
+const DISAGREES_TIP = bi('app disagrees with the judgment', 'app 和 judgment 相反')
+const NODE_TIP = bi('the node whose 事件 are listed below: the node the app buys on', '下面列的是这个 node 的事件：app 在它上面买的那个 node')
+const DATE_TIP = bi('the sample date: 事件 present on this day are listed', 'sample date：列的是这一天在场的事件')
+const PICK_HIT_TIP = bi('click to select this hit on the chart; ↑/↓ walks the hits of this group in this order',
+                        '点一下在图上选中这次 hit；↑/↓ 按这个顺序走过这一组的 hit')
+const PICK_EVENT_TIP = bi('click to select this 事件 on the chart', '点一下在图上选中这个事件')
+const HIT_START_TIP = bi('start of the hit: different starts are different families', '这次 hit 的起点：起点不同就是不同的一族')
+const EVENT_START_TIP = bi('start of the 事件: different starts are different families', '这个事件的起点：起点不同就是不同的一族')
+const SHARED_TIP = bi('this many hits share this 事件 (they differ in other nodes)', '有这么多次 hit 共用这个事件（它们在别的 node 上不同）')
+const LEVEL_TIP = bi('how far this 事件 got: qualified / detected', '这个事件走到了哪一档：qualified / detected')
+const FAILED_TIP = bi('the where this 事件 failed (names only, no values)', '这个事件没过的 where（只写名字，不写数值）')
+const MORE_TIP = bi('list them one by one', '逐个列出来')
+/** 档位低于当前显示档位、图上画不出来时 hidden 的悬停 */
+const hiddenTip = computed(() => bi(`not drawn at 显示档位 ${view.level}; switch the 显示档位 buttons to see it`,
+                                    `显示档位 ${view.level} 下不画；切换显示档位按钮才能看到`))
 /** 容差只读后端标注路由带回的那一份(path2_web/annotation/match.py),这里不另写数。 */
 const MATCH_TIP = computed(() => {
   const t = ann.match
   return t
-    ? `matched: an app buy day is within ${bars(t.pos)} (pos sample) / ${bars(t.neg)} (neg sample) of the sample date`
-    : 'matched: an app buy day is within the tolerance of the sample date'
+    ? bi(`matched: an app buy point is within ${bars(t.pos)} (positive sample) / ${bars(t.neg)} (negative sample) of the sample date`,
+         `matched：sample date 前后 ${t.pos} 根（positive sample）/ ${t.neg} 根（negative sample）以内有 app 的 buy point`)
+    : bi('matched: an app buy point is within the tolerance of the sample date',
+         'matched：sample date 前后容差以内有 app 的 buy point')
 })
 const d = computed(() => cmp.diagnose)
 const node = computed(() => cmp.pairNode ?? '')
@@ -130,16 +155,22 @@ const count = computed<Record<Tier, number>>(() => {
   return out
 })
 
-const matchTip = computed(() => {
+const matchTip = computed<Bi | null>(() => {
   const m = d.value?.read.match
-  if (!m) return ''
-  return m.state === 'matched'
-    ? `buy day ${m.offset! >= 0 ? '+' : ''}${bars(m.offset!)} from the sample date`
-    : `no app buy day within ${tolOf(d.value!.read.judgment) ?? 'the tolerance'} of the sample date`
+  if (!m) return null
+  if (m.state === 'matched') {
+    const sign = m.offset! >= 0 ? '+' : ''
+    return bi(`buy point ${sign}${bars(m.offset!)} from the sample date`, `buy point 离 sample date ${sign}${m.offset!} 根`)
+  }
+  const tol = tolOf(d.value!.read.judgment)
+  return tol === null
+    ? bi('no app buy point within the tolerance of the sample date', 'sample date 前后容差以内没有 app 的 buy point')
+    : bi(`no app buy point within ${bars(tol)} of the sample date`, `sample date 前后 ${tol} 根以内没有 app 的 buy point`)
 })
-function tolOf(j: 'pos' | 'neg'): string | null {
+/** 这个 judgment 的容差(根数);后端没带回时 null */
+function tolOf(j: 'pos' | 'neg'): number | null {
   const t = ann.match
-  return t ? bars(j === 'pos' ? t.pos : t.neg) : null
+  return t ? (j === 'pos' ? t.pos : t.neg) : null
 }
 function bars(n: number): string { return `${n} bar${Math.abs(n) === 1 ? '' : 's'}` }
 

@@ -6,19 +6,19 @@
 <template>
   <div v-if="scanFile && activePatternId && hasSnapshot" class="params-chip-wrap">
     <div class="chip" data-testid="params-chip" :class="modeClass">
-      <span class="chip-label" :class="{ actionable: hasWc }" data-testid="chip-label" :title="modeTitle" @click="onChipClick">
+      <span class="chip-label" :class="{ actionable: hasWc }" data-testid="chip-label" :title="tipText(modeTitle)" @click="onChipClick">
         {{ modeText }}<span v-if="dirtyMark" class="dirty"
-              title="Working Copy 与 snapshot 存在字段差异(未存盘,也未通过扫描固化)"
+              :title="tipText(DIRTY_TIP)"
               @click.stop>●</span>
       </span>
       <button class="drawer-btn" :class="{ open: drawerOpen }" data-testid="drawer-btn"
-              title="打开/关闭参数编辑抽屉 (Shift+P)"
+              :title="tipText(DRAWER_TIP)"
               @click.stop="$emit('toggle-drawer')">✎</button>
     </div>
     <span v-if="diff && !diff.match && diff.has_snapshot && !diff.anchor_missing" class="warn" data-testid="mismatch-dot"
-          :title="`${anchorFile} 已与 scan 时不一致(${diff.diffs.length} 字段);debug/preview 仍锚 snapshot。可新扫或在抽屉 Load ${anchorFile}。`">⚠</span>
+          :title="tipText(mismatchTip)">⚠</span>
     <span v-if="diff && diff.anchor_missing" class="anchor-missing" data-testid="anchor-missing-dot"
-          :title="`${anchorFile} 已删除,参数对比不可用`">?</span>
+          :title="tipText(missingTip)">?</span>
   </div>
 </template>
 
@@ -27,6 +27,11 @@ import { computed, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useViewStore } from '../stores/view'
 import { getParamsDiff, type ParamsDiffResp } from '../api'
+import { bi, tipText, type Bi } from '../i18n/tipText'
+
+const DIRTY_TIP = bi('the Working Copy has fields that differ from the snapshot (not saved to disk, nor frozen by a 扫描)',
+                     'Working Copy 与 snapshot 存在字段差异（未存盘，也未通过扫描固化）')
+const DRAWER_TIP = bi('open / close the params editor drawer (Shift+P)', '打开 / 关闭参数编辑抽屉（Shift+P）')
 
 defineEmits<{ 'toggle-drawer': [] }>()
 defineProps<{ drawerOpen?: boolean }>()
@@ -40,11 +45,16 @@ const hasWc = computed(() =>
 const modeClass = computed(() => isExploring.value ? 'mode-explore' : 'mode-browse')
 const modeText = computed(() =>
   isExploring.value ? '探索 · Working Copy' : '浏览 · snapshot')
-const modeTitle = computed(() => {
-  if (isExploring.value) return '全 UI(markers/诊断/debug)按 Working Copy 现算。点击回浏览(副本保留)'
+const modeTitle = computed<Bi>(() => {
+  if (isExploring.value) {
+    return bi('the whole UI (markers / diagnosis / debug) comes from 临时计算 with the Working Copy. Click to go back to browse (the Working Copy is kept)',
+              '全 UI（markers / 诊断 / debug）按 Working Copy 临时计算。点击回浏览（Working Copy 保留）')
+  }
   return workingCopy.value[activePatternId.value ?? '']
-    ? '全 UI 锚定 scan 参数快照。点击切回 Working Copy 视图(A/B)'
-    : '全 UI 锚定 scan 参数快照(与列表 ret 同口径)。用 ✎ 打开抽屉编辑参数'
+    ? bi('the whole UI is pinned to the 扫描 params snapshot. Click to switch back to the Working Copy view (A/B)',
+         '全 UI 锚定扫描参数快照。点击切回 Working Copy 视图（A/B）')
+    : bi('the whole UI is pinned to the 扫描 params snapshot (same basis as the ret in the list). Use ✎ to open the drawer and edit params',
+         '全 UI 锚定扫描参数快照（与列表 ret 同口径）。用 ✎ 打开抽屉编辑参数')
 })
 const dirtyMark = computed(() =>
   !!(activePatternId.value && view.wcDirty(activePatternId.value)))
@@ -61,6 +71,15 @@ const diff = ref<ParamsDiffResp | null>(null)
 // 锚文件名:后端按 provenance 给出(用非 params.yaml 的文件扫描时就是那个文件);
 // 老 scan / 老后端无此字段 → 兜底 params.yaml
 const anchorFile = computed(() => diff.value?.anchor_file ?? 'params.yaml')
+/** 关联文件与扫描时不一致 / 已删除的悬停 */
+const mismatchTip = computed<Bi>(() => {
+  const f = anchorFile.value
+  const n = diff.value?.diffs.length ?? 0
+  return bi(`${f} no longer matches what it was at 扫描 time (${n} fields); debug / preview stay pinned to the snapshot. Run a new 扫描, or Load ${f} in the drawer`,
+            `${f} 已与扫描时不一致（${n} 字段）；debug / preview 仍锚 snapshot。可新扫或在抽屉 Load ${f}`)
+})
+const missingTip = computed<Bi>(() => bi(`${anchorFile.value} has been deleted; params comparison is unavailable`,
+                                         `${anchorFile.value} 已删除，参数对比不可用`))
 watch([scanFile, activePatternId], async () => {
   diff.value = null
   // 传文件标识符 scan.name 而非时间戳:落盘名 = name or scan_ts(scan.py:392),name 来自
