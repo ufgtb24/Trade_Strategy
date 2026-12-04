@@ -1,0 +1,6 @@
+# Syncthing 状态（pc 本机只读查询，2026-12-04T11:26:02-05:00）
+对端 upc 在线: True
+标注目录 annotations/: upc 完成度 100.0%，upc 待收 0 项；pc 本地 323 个文件 / 全局 323 个，pc 待收 0，拉取错误 0，状态 idle；文件版本保留: 未开
+outputs/annotation_rounds/: upc 完成度 100.0%，upc 待收 0 项；pc 本地 18 个文件 / 全局 18 个，pc 待收 0，拉取错误 0，状态 idle；文件版本保留: 未开
+datasets/: upc 完成度 100.0%，upc 待收 0 项；pc 本地 5768 个文件 / 全局 5768 个，pc 待收 0，拉取错误 0，状态 idle；文件版本保留: 未开
+Syncthing 冲突副本（三个共享目录内）: 0
