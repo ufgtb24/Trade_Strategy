@@ -25,8 +25,8 @@ import type { HitShape } from '../src/annotate/lineHeads'
  *    的就是这一份(拨过的那天),切法记录还是两份。截图 band-cut-panel.png。
  * 4. 开口端:副图上选中第一族里一个 new_plat 事件、拨它的终点存下;整族作答面板里挂 new_plat,块上终点显示的是
  *    band 上起的那一天、拨过,起点和 band 上起的一样。
- * 5. 已存着的补认(票 26:band 上不新补,只在正样本行首的 none 块上补;同一次形状上已存着的照样显示):预置一份另一族
- *    old_plat 上、ref 照那一族基准 event 起止的补认(经后端的批次接口写进临时标注目录)。收起左栏(它异步加载完会挤动
+ * 5. 已存着的补认(票 26:band 上不新补,只在正样本行首的 none 块上补;同一次形状上已存着的照样显示):这一条开头预置
+ *    一份另一族 old_plat 上、ref 照那一族基准 event 起止的补认(经后端的批次接口写进临时标注目录)。收起左栏(它异步加载完会挤动
  *    主图),选中那一族的 old_plat 事件开 cut 面板:`add` 亮着、日期是存着的;点日期重新等,显示栏的 Esc 一格与
  *    feedback 按钮的悬停认这一层;按 Esc 只退出等待(补认留着、面板不关);再点日期、在主图上点一根 = 一天(面板不关、
  *    选中不变、不平移),再点日期拖一段(不平移、不关旧开新),横杠另画一条带 add;写一句、Enter 存:还是这一份,日期
@@ -234,13 +234,6 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
       && new Set(f.map(h => JSON.stringify(h.nodes.step))).size === 1 && !overlap(f[0].nodes.step[0], step0))
     expect(other, `${SYMBOL} 上要有另一族阶跃和第一族不相交`).toBeTruthy()
     plan = { dates: [], fam: fam!, dayA: fam![1].buys[0], other: other!, dayC: other![0].buys[0] }
-    // 第 5 条用的已存着的补认:另一族 old_plat 上,ref 照那一族的基准 event 起止,日期取它这一段的终点那一天
-    const [, oe] = plan.other[0].nodes.old_plat[0]
-    const r = await fetch(`${backend.base}/annotations/batch`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: [{
-        kind: 'annotated_cut', id: ADDED, base: null, value: { id: ADDED, symbol: SYMBOL, pattern: PATTERN, app_id: APP,
-          app_ver: 'old-ver', node: 'old_plat', seen: [], start: oe, end: oe, add: true, ref: plan.other[0].refs[0] } }] }) })
-    expect(r.status, await r.clone().text()).toBe(200)
   })
   test.afterAll(() => stopBackend(backend))
 
@@ -370,12 +363,19 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
   })
 
   test('副图 band 上已存着的补认:add 亮着、日期在;点日期重新在主图上拖一段、写一句存回这一份;重开、反馈行首里显示的都是这一份;点掉存后没了', async ({ page }, testInfo) => {
+    // 预置这份补认(到这一条才写,前几条画的虚线横杠里不该有它):另一族 old_plat 上,ref 照那一族的基准 event 起止,
+    // 日期取它这一段的终点那一天
+    const [os, oe] = plan.other[0].nodes.old_plat[0]
+    const r = await fetch(`${backend!.base}/annotations/batch`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: [{
+        kind: 'annotated_cut', id: ADDED, base: null, value: { id: ADDED, symbol: SYMBOL, pattern: PATTERN, app_id: APP,
+          app_ver: 'old-ver', node: 'old_plat', seen: [], start: oe, end: oe, add: true, ref: plan.other[0].refs[0] } }] }) })
+    expect(r.status, await r.clone().text()).toBe(200)
     plan.dates = await openCompare(page, plan.dayC)
     const dates = plan.dates
     // 收起左栏:它的列表异步加载,到了会把主图挤动;下面要按像素点、拖 K 线
     await page.keyboard.press('Shift+L')
     await expect(page.getByTestId('left-clip')).toBeHidden()
-    const [os, oe] = plan.other[0].nodes.old_plat[0]
     const fbBefore = await feedbackCount(page)
     await selectEvent(page, 'old_plat', os, oe)
     await page.keyboard.press('Enter')
