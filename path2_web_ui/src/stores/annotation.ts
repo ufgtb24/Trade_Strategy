@@ -804,11 +804,13 @@ export const useAnnotationStore = defineStore('annotation', () => {
   }
 
   /** 删一条反馈;盲看标记(source 不是 picked)删不得,什么都不做。可撤。切法记录不跟着删:这条行首挂的 node
-   *  对得上的(同一只股票、这条反馈的 app,annotate/headCuts.ts 的 cutsOfLines)有几份记进 lastDeletion.cutsKept。 */
+   *  对得上的(同一只股票、这条反馈的 app,annotate/headCuts.ts 的 cutsOfLines;反馈这一处不是一天)有几份记进
+   *  lastDeletion.cutsKept。 */
   function deleteFeedback(id: string): void {
     const hit = state.value ? findFeedback(state.value, id) : null
     const kept = hit?.feedback.lines
-      ? cutsOfLines((hit.chart.annotated_cuts ?? []).filter(c => c.app_id === hit.feedback.app_id), hit.feedback.lines).length : 0
+      ? cutsOfLines((hit.chart.annotated_cuts ?? []).filter(c => c.app_id === hit.feedback.app_id), hit.feedback.lines,
+                    null).length : 0
     commitDeletion((r) => {
       const h = findFeedback(r.state, id)
       return h && h.feedback.source === 'picked'

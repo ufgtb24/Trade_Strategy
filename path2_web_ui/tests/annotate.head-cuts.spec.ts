@@ -1,5 +1,5 @@
 // 行首里拨一个 node 的两头(annotate/headCuts.ts):一头三种样子、按交易日挪、拨回 app 那天等于没动、认可、
-// 回到没动、点事件起止一起挪、开口那一头从第一个买点日那段起(D4);块和切法记录怎么对上(补认按形状认,同后端
+// 回到没动、点事件起止一起挪、开口那一头从第一个买点日那段起(D4);块和切法记录怎么对上(补认按形状或样本日认,同后端
 // heads.block_hits_cut)、和另一份相交时拦下(否认、补认也算);写前的 ≠app(同后端 check_cut 的 ends,只算 hit)与悬停的写法。
 import { describe, it, expect } from 'vitest'
 import {
@@ -110,26 +110,41 @@ describe('块和切法记录怎么对上', () => {
     expect(sameCut(moved, 'bo', [span('2025-01-03', '2025-01-03')])).toBe(true)
     expect(sameCut(moved, 'bo', [span('2025-01-07', '2025-01-07')])).toBe(false)         // 另一组 bo
   })
-  it('补认按形状认:node 相同、ref 相交(两边都没有 ref 也算),不看日期;sameCut 不认补认', () => {
+  it('补认按形状认:node 相同、两边的 ref 都有且相交,不看日期;sameCut 不认补认', () => {
     const ref = span('2025-01-03', '2025-01-06')
     const add = cut({ seen: [], add: true, ref, start: '2025-01-13', end: '2025-01-13' })
-    expect(sameAdd(add, 'step', span('2025-01-06', '2025-01-07'))).toBe(true)
-    expect(sameAdd(add, 'step', span('2025-01-08', '2025-01-09'))).toBe(false)            // 另一次形状
-    expect(sameAdd(add, 'step', undefined)).toBe(false)
-    expect(sameAdd(add, 'today', ref)).toBe(false)
-    expect(sameAdd(cut({ seen: [], add: true }), 'step', undefined)).toBe(true)
-    expect(sameAdd(cut({ end: '2025-01-09', ref }), 'step', ref)).toBe(false)             // 不是补认
+    expect(sameAdd(add, 'step', span('2025-01-06', '2025-01-07'), null)).toBe(true)
+    expect(sameAdd(add, 'step', span('2025-01-08', '2025-01-09'), null)).toBe(false)      // 另一次形状
+    expect(sameAdd(add, 'step', undefined, null)).toBe(false)
+    expect(sameAdd(add, 'today', ref, null)).toBe(false)
+    expect(sameAdd(cut({ seen: [], add: true }), 'step', undefined, null)).toBe(false)     // 两边都没有 ref:不算
+    expect(sameAdd(cut({ end: '2025-01-09', ref }), 'step', ref, null)).toBe(false)       // 不是补认
     expect(sameCut(add, 'step', [span('2025-01-13', '2025-01-13')])).toBe(false)          // 日期碰上也不算
     // none 块(见到的段为空、ref 取存下的第一段)对得上
-    expect(blockHasCut(add, { node: 'step', seen: [], ref })).toBe(true)
-    expect(blockHasCut(cut({ end: '2025-01-09' }), { node: 'step', seen: [], ref })).toBe(false)
+    expect(blockHasCut(add, { node: 'step', seen: [], ref }, null)).toBe(true)
+    expect(blockHasCut(cut({ end: '2025-01-09' }), { node: 'step', seen: [], ref }, null)).toBe(false)
   })
-  it('删反馈时:行首挂的 node 对得上的才算它的切法记录(补认按形状)', () => {
+  it('补认按样本日认:块所在的这一处就是它记下的样本日;只有一边有 ref 或两边都没有、又不是那一天时不算', () => {
+    // 两个 app 什么都没认出的正样本(01-09、01-13):各补各的
+    const first = cut({ seen: [], add: true, start: '2025-01-06', end: '2025-01-07', sample_date: '2025-01-09' })
+    expect(sameAdd(first, 'step', undefined, '2025-01-09')).toBe(true)
+    expect(sameAdd(first, 'step', undefined, '2025-01-13')).toBe(false)                  // 另一个正样本
+    expect(sameAdd(first, 'step', undefined, null)).toBe(false)                          // 反馈、band 上起的
+    expect(sameAdd(first, 'today', undefined, '2025-01-09')).toBe(false)
+    // 拿掉重挂:块按当前版重取后带上 ref,说它的那个样本照样认得回
+    expect(blockHasCut(first, { node: 'step', seen: [span('2025-01-06', '2025-01-07')], ref: span('2025-01-03', '2025-01-07') },
+                       '2025-01-09')).toBe(true)
+    // 同一次形状(两边都有 ref、相交)的两个正样本照旧共用一份
+    const shaped = cut({ seen: [], add: true, ref: span('2025-01-03', '2025-01-06'), sample_date: '2025-01-09' })
+    expect(sameAdd(shaped, 'step', span('2025-01-06', '2025-01-07'), '2025-01-13')).toBe(true)
+  })
+  it('删反馈时:行首挂的 node 对得上的才算它的切法记录(补认按形状;反馈这一处不是样本日)', () => {
     const lines = [{ nodes: [{ node: 'step', seen: [span('2025-01-07', '2025-01-07')], ver: 'v1',
                                ref: span('2025-01-06', '2025-01-07') }] }, {}]
     expect(cutsOfLines([cut({ end: '2025-01-09' }), cut({ id: 'c-pc-2', node: 'today', end: '2025-01-09' }),
                         cut({ id: 'c-pc-3', seen: [], add: true, ref: span('2025-01-07', '2025-01-08') }),
-                        cut({ id: 'c-pc-4', seen: [], add: true })], lines)
+                        cut({ id: 'c-pc-4', seen: [], add: true }),
+                        cut({ id: 'c-pc-5', seen: [], add: true, sample_date: '2025-01-07' })], lines, null)
       .map(c => c.id)).toEqual(['c-pc-1', 'c-pc-3'])
   })
 })

@@ -75,6 +75,8 @@ export interface AnnCut {
   add?: true
   ref?: [string, string]
   note?: string
+  /** 补认记下的样本日(说它的那个正样本的样本日;只跟 add 一起出现) */
+  sample_date?: string
 }
 
 export interface AnnFeature { id: string; name: string; definition?: string }
@@ -337,7 +339,7 @@ export function sameSampleNote(symbol: string, smp: AnnSample, content: NoteCont
 
 /**
  * 切法记录存进操作的值:带 symbol;可选键有才写(deny、add 只写 true),日期段拷一份。键序同后端
- * (id、symbol、pattern、app_id、app_ver、node、seen、start、end、deny、add、ref、note)。
+ * (id、symbol、pattern、app_id、app_ver、node、seen、start、end、deny、add、ref、note、sample_date)。
  */
 export function cutValue(symbol: string, c: AnnCut): Record<string, unknown> {
   const v: Record<string, unknown> = {
@@ -349,6 +351,7 @@ export function cutValue(symbol: string, c: AnnCut): Record<string, unknown> {
   if (c.add) v.add = true
   if (c.ref) v.ref = [c.ref[0], c.ref[1]]
   if (c.note) v.note = c.note
+  if (c.sample_date) v.sample_date = c.sample_date
   return v
 }
 

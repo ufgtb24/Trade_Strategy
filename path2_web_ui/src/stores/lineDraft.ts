@@ -28,9 +28,10 @@
  *   买点的候选(cands)、宿主给的写这条记录那一版存下的段(old)、空白;
  * - 买点 node(buyNode,eval_meta 的 end_node 经拓扑解析)只能挂:拨、认可、否认、补认都不做;denyHead(`deny`)否认
  *   一块,再点就点掉;addHead(`add`)补认,只有「这里该有一个」一种意思(原子反馈 spec 第 2 节「认可、否认、补认」):
- *   这次形状上(按 ref 认,sameAdd)记下一份不带日期的补认,并等你在主图上拖一段(awaiting;叠一层 Esc 的 await_drag,
- *   宿主的 Esc 逐层退会退它;takeSpan 接主图上拖出的一段,点一根 = 一天;addDatesHead 重新等),再点 `add` 就点掉。
- *   新补一份只在宿主说能补认(host.addOnNone,只有正样本 note)的 none 块(见到的段为空)上;一块已经对着一份补认时
+ *   这一块上(按形状或样本日认,sameAdd)记下一份不带日期的补认,并等你在主图上拖一段(awaiting;叠一层 Esc 的
+ *   await_drag,宿主的 Esc 逐层退会退它;takeSpan 接主图上拖出的一段,点一根 = 一天;addDatesHead 重新等),再点 `add`
+ *   就点掉。新补一份只在宿主说能补认(host.addOnNone,只有正样本 note)的 none 块(见到的段为空)上,记下这一处的
+ *   样本日(host.sampleDay;已有的补认照它原来的 ref、样本日,不跟着块改);一块已经对着一份补认时
  *   (已有的,或草稿里的,含点掉了的),不论哪个宿主、块上有没有事件,照样显示、能点掉、能重拖日期——已经存着的补认
  *   不能变成看不见、删不掉的记录(showsAdd);
  * - `dates`(toggleShow):只显示 / 收起一块的日期(块上的 show,只存 false),不刷新块、不碰切法草稿,会话不读;
@@ -63,7 +64,7 @@ import {
 } from '../annotate/lineHeads'
 import {
   agree, blockHasCut, clashingNodes, cutEnds, dial, dialTo, endView, hullOf, isAdd, isBlank, isEmptyCut, pivotSpan, reset,
-  sameAdd, sameCut, sameRef, tagTitle, type CutDraft, type HeadCtx, type HeadEnd, type HeadMoves, type HeadView,
+  sameAdd, sameCut, tagTitle, type CutDraft, type HeadCtx, type HeadEnd, type HeadMoves, type HeadView,
 } from '../annotate/headCuts'
 import { headBars, type CutBar } from '../annotate/cutBars'
 import { TRAIN_END } from '../annotate/directLinks'
@@ -84,6 +85,9 @@ export interface LineDraftHost<D extends LineDraftCore> {
   draft: Ref<D | null>
   /** 这一处(取块字段、拨的时候认哪次形状):反馈是它的范围,正样本是样本日那一天 */
   place: (d: D) => HeadPlace
+  /** 这一处是样本时的样本日(补认按样本日认、新补的补认记下它,annotate/headCuts.ts 的 sameAdd);反馈、副图 band 上
+   *  起的不给(为 null) */
+  sampleDay?: (d: D) => string | null
   /** 这一处存下的基准 event 起止(反馈的 reference;正样本不存,为 null) */
   storedRefs: (d: D) => [string, string][] | null
   /** 见到的段的退路第 ② 档:写这条记录那一版存下的段;没有为 null */
@@ -108,9 +112,11 @@ export interface LineDraftHost<D extends LineDraftCore> {
   cutNote?: (d: D) => string
 }
 
-/** 正在等你在主图上拖一段:给一份补认日期(add:按 node 与 ref 认是哪一份,同 sameAdd);或给现象时段(stretch:line 为
- *  null 是点 `+stretch` 新挂一段,落到哪一行拖完那一刻照当前行定;是行号时是重拖那一行已有的现象时段)。 */
-export type SpanWait = { kind: 'add'; node: string; ref?: Span } | { kind: 'stretch'; line: number | null }
+/** 正在等你在主图上拖一段:给一份补认日期(add:那份补认的 node、ref、样本日,按它们认是哪一块的,同 sameAdd);或给
+ *  现象时段(stretch:line 为 null 是点 `+stretch` 新挂一段,落到哪一行拖完那一刻照当前行定;是行号时是重拖那一行已有
+ *  的现象时段)。 */
+export type SpanWait = { kind: 'add'; node: string; ref?: Span; sample_date?: string }
+  | { kind: 'stretch'; line: number | null }
 
 /** 一条记录(反馈或样本)的股票与原话(各行连起来的字;旧形状是 note);找不到为 null。 */
 function recordText(st: AnnState, id: string): { symbol: string; text: string } | null {
@@ -143,18 +149,24 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   const awaiting = ref<SpanWait | null>(null)
   let releaseAwait: () => void = () => {}
   function stopAwait(): void { releaseAwait(); releaseAwait = () => {}; awaiting.value = null }
-  /** 这一块是不是正在等的那份补认的块(同一个 node、ref 对得上,同 sameAdd)。 */
-  const isAwaited = (b: Pick<AnnLineNode, 'node' | 'ref'>): boolean => {
-    const w = awaiting.value
-    return w?.kind === 'add' && w.node === b.node && sameRef(w.ref, b.ref)
-  }
+  /** 这一处是哪一天(sameAdd 的 day):样本是样本日,别的为 null。 */
+  const dayOf = (d: D): string | null => host.sampleDay?.(d) ?? null
+  /** 这一块(在草稿 d 里)是不是等着的 w 那份补认的块(sameAdd)。 */
+  const waitsOn = (w: SpanWait | null, d: D, b: Pick<AnnLineNode, 'node' | 'ref'>): boolean =>
+    w?.kind === 'add' && sameAdd({ ...w, seen: [] }, b.node, b.ref, dayOf(d))
+  /** 这一块是不是正在等的那份补认的块。 */
+  const isAwaited = (d: D, b: Pick<AnnLineNode, 'node' | 'ref'>): boolean => waitsOn(awaiting.value, d, b)
   function startWait(w: SpanWait): void {
     stopAwait()
     awaiting.value = w
     releaseAwait = host.holdEsc('await_drag', () => { releaseAwait = () => {}; awaiting.value = null })
   }
-  function startAwait(node: string, ref: Span | undefined): void {
-    startWait(ref ? { kind: 'add', node, ref: [ref[0], ref[1]] } : { kind: 'add', node })
+  /** 开始等你给这份补认(草稿里的或已有的)拖日期。 */
+  function startAwait(c: Pick<CutDraft, 'node' | 'ref' | 'sample_date'>): void {
+    const w: SpanWait = { kind: 'add', node: c.node }
+    if (c.ref) w.ref = [c.ref[0], c.ref[1]]
+    if (c.sample_date) w.sample_date = c.sample_date
+    startWait(w)
   }
   // 重拖一行的现象时段时,行数变了(另起、并行、挂 node 另起的行)就不再等:记着的行号对不上了
   watch(() => draft.value?.lines.length, (n, was) => {
@@ -304,13 +316,14 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     return { draft: null,
              stored: storedCuts.value.find(c => !d.cuts.some(x => x.id === c.id) && sameCut(c, b.node, b.seen)) ?? null }
   }
-  /** 一块对着的补认(按形状认,annotate/headCuts.ts 的 sameAdd):草稿里的(先找;点掉了的草稿也算,存时删掉已有
-   *  的那份),或已有、没被草稿顶替的那一份。 */
+  /** 一块对着的补认(按形状或样本日认,annotate/headCuts.ts 的 sameAdd):草稿里的(先找;点掉了的草稿也算,存时删掉
+   *  已有的那份),或已有、没被草稿顶替的那一份。 */
   function addOf(d: D, b: AnnLineNode): { draft: CutDraft | null; stored: AnnCut | null } {
-    const own = d.cuts.find(c => isAdd(c) && sameAdd(c, b.node, b.ref)) ?? null
+    const day = dayOf(d)
+    const own = d.cuts.find(c => isAdd(c) && sameAdd(c, b.node, b.ref, day)) ?? null
     if (own) return { draft: own, stored: null }
     return { draft: null, stored: storedCuts.value.find(c => isAdd(c) && !d.cuts.some(x => x.id === c.id)
-                                                             && sameAdd(c, b.node, b.ref)) ?? null }
+                                                             && sameAdd(c, b.node, b.ref, day)) ?? null }
   }
   /** 一块上给不给 `add`:买点 node 一律不给;宿主说这一处的 none 块能新补、块是 none 块;或这一块已经对着一份补认
    *  (已有的,或草稿里的——点掉了的也算,存之前还能点回来)。 */
@@ -366,7 +379,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
         deny: buy || !b.seen.length ? null : denied,
         add: !showsAdd(d, b, a) ? null : {
           on, start: on ? addRec!.start ?? null : null, end: on ? addRec!.end ?? null : null,
-          waiting: isAwaited(b),
+          waiting: isAwaited(d, b),
         },
         editable: canAttach.value && !buy,
       }
@@ -447,16 +460,22 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
 
   // ── 补认:在图上拖一段设日期(等待的状态在上面 awaiting) ──
 
-  /** 第 i 行第 j 块的补认草稿换成 body(add 为假 = 点掉)。 */
-  function putAdd(d: D, b: AnnLineNode, body: { add: boolean; start?: string; end?: string }): void {
+  /** 第 i 行第 j 块的补认草稿换成 body(add 为假 = 点掉);返回换上的那份。ref、样本日:已有的补认(草稿里的或存下
+   *  的)照它原来的,不跟着块改——块按当前版重取后带上了 ref,原来不带 ref 的那份照样只靠样本日认;新补的取这一块的
+   *  ref 和这一处的样本日。 */
+  function putAdd(d: D, b: AnnLineNode, body: { add: boolean; start?: string; end?: string }): CutDraft {
     const { draft: own, stored } = addOf(d, b)
+    const was = own ?? stored
     const next: CutDraft = { id: own ? own.id : stored?.id ?? null, base: own ? own.base : stored,
                              node: b.node, seen: [], ver: ver.value ?? b.ver }
     if (body.start !== undefined && body.end !== undefined) { next.start = body.start; next.end = body.end }
     if (body.add) next.add = true
-    const r = own?.ref ?? stored?.ref ?? b.ref
+    const r = was ? was.ref : b.ref
     if (r) next.ref = [r[0], r[1]]
+    const day = was ? was.sample_date : dayOf(d) ?? undefined
+    if (day) next.sample_date = day
     draft.value = { ...d, cuts: own ? d.cuts.map(c => (c === own ? next : c)) : [...d.cuts, next] }
+    return next
   }
   /**
    * `add`:第 i 行第 j 块补认(这里该有一个)。还没有就记下一份不带日期的补认,并开始等你在主图上拖一段设日期(点一根 =
@@ -470,19 +489,19 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const { draft: own, stored } = addOf(d, b)
     if ((own ?? stored)?.add) {
       putAdd(d, b, { add: false })
-      if (isAwaited(b)) stopAwait()
+      if (isAwaited(d, b)) stopAwait()
       return
     }
-    putAdd(d, b, { add: true })
-    startAwait(b.node, b.ref)
+    startAwait(putAdd(d, b, { add: true }))
   }
   /** 点补认的日期:重新等你在主图上拖一段。 */
   function addDatesHead(i: number, j: number): void {
     const d = draft.value
     const b = d?.lines[i]?.nodes[j]
     if (!d || !b || !canAttach.value || !showsAdd(d, b)) return
-    const { draft: own, stored } = addOf(d, b)
-    if ((own ?? stored)?.add) startAwait(b.node, b.ref)
+    const rec = addOf(d, b)
+    const was = rec.draft ?? rec.stored
+    if (was?.add) startAwait(was)
   }
   /** 主图上拖出了一段(点一根时起止同一天):交给正在等的那份补认或现象时段(见 SpanWait),不越过训练段末日;起点就在
    *  训练段末日之后时不收、接着等。没在等时返回 false。 */
@@ -493,7 +512,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const e = end > TRAIN_END ? TRAIN_END : end
     stopAwait()
     if (w.kind === 'add') {
-      const at = d.lines.flatMap(l => l.nodes).find(b => b.node === w.node && sameRef(w.ref, b.ref))
+      const at = d.lines.flatMap(l => l.nodes).find(b => waitsOn(w, d, b))
       if (at) putAdd(d, at, { add: true, start, end: e })
     } else if (w.line === null) {
       const r = placeStretch(d.lines, d.cur, { start, end: e })
@@ -575,9 +594,10 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     if (nb) draft.value = { ...d, lines: withBlock(d, i, j, nb) }
   }
 
-  /** 要存的切法草稿:行首上还挂着、对得上它的块的那些(拨过又把那一块拿掉的不存;补认按形状对)。 */
+  /** 要存的切法草稿:行首上还挂着、对得上它的块的那些(拨过又把那一块拿掉的不存;补认按形状或样本日对)。 */
   function usedCuts(d: D): CutDraft[] {
-    return d.cuts.filter(c => d.lines.some(l => l.nodes.some(b => blockHasCut(c, b))))
+    const day = dayOf(d)
+    return d.cuts.filter(c => d.lines.some(l => l.nodes.some(b => blockHasCut(c, b, day))))
   }
   /** 拨到和同一个 node 上另一份切法记录相交的 node(存不了,界面标出来)。 */
   const clash = computed<string[]>(() => {
@@ -600,6 +620,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
       if (c.ref) value.ref = [c.ref[0], c.ref[1]]
       const note = host.cutNote ? host.cutNote(d) : c.base?.note
       if (note) value.note = note
+      if (c.add && c.sample_date) value.sample_date = c.sample_date
       if (c.base && JSON.stringify(cutValue(d.symbol, { ...value, id: c.base.id }))
           === JSON.stringify(cutValue(d.symbol, c.base))) return []
       return [{ id: c.id, value }]

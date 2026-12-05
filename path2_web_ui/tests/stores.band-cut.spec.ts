@@ -342,7 +342,7 @@ describe('补认:band 上不新补,同一次形状上已存着的照样显示', 
     const { ann, bc } = await setup([added])
     bc.open(S1.instance_id)
     bc.headOps.addDates(0, 0)
-    expect(bc.awaiting).toEqual({ kind: 'add', node: 'step', ref: REF })
+    expect(bc.awaiting).toEqual({ kind: 'add', node: 'step', ref: ['2025-01-06', '2025-01-06'] })   // 等的是这份补认(照它的 ref)
     expect(bc.escTop).toBe('await_drag')
     expect(bc.heads[0][0].add?.waiting).toBe(true)
     bc.escape()
