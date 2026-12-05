@@ -1,7 +1,7 @@
 # 同原子的对照窗
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-05 parallel-tickets ticket-30 @ worktree impl/30-atom-places-peek
 Blocked by: none
 
@@ -73,7 +73,147 @@ e2e 在临时后端加临时标注目录上（预置一个原子用在两只股�
 
 - 无。
 
+## 完成记录
+
+合回提交 1620795（`--no-ff` 合 `impl/30-atom-places-peek`，分支尖 a15c5c5；测过的代码是 fbae27b，之后只加了 `.scratch/` 下的测试记录）。证据在 [evidence/30/](../evidence/30/)：`test-runs.md`（全部命令与结果）、`review-standards.md`、`review-spec.md`、两张截图。
+
+**做了什么**
+
+- 对照窗（`path2_web_ui/src/components/AtomPeek.vue`，挂在 `ChartArea.vue`，annotate、compare 下）：浮在图区上的只读小窗。页头 `places`、原子（照原话里原子的样子）、第几处 / 共几处、`‹` `›` `×`；下一行股票、日期范围（sample 是样本日）、种类 `feedback` / `blind` / `sample`（样本另写 `pos` / `neg`）、不是当前 pattern 时 `pattern <名>`（没归类写 `unsorted`）、当前 pattern 的 feedback 写侧栏那一处的状态（没取到 `null`）、最右 `as_written`。下面逐行写原话，连同行首挂的 node（写下时见到的段）与现象时段。再下面是只读 K 线图带成交量（`components/PeekChart.vue`，option 在 `render/peekChart.ts`）：
+  - 虚线框标这一处的日期范围，sample 另在样本日画三角；
+  - K 线区上面另起一条窄带，画各 node 存下的起止和现象时段，每段一条黑横杠，左端写 node 名或 `stretch`，几行时带行号；
+  - 读不到行情写 `bars load_failed`（悬停写原因），打开后那条记录删了写 `deleted`。
+- 翻、开、关（`stores/atomPeek.ts`，规则在 `annotate/atomPeek.ts`）：
+  - 打开时按「当前 pattern 的在前，再按股票、日期」排好各处、记下编号；`‹` `›` 翻，到头绕回；窗取得焦点时 ← / → 也翻，别的键挡在窗里。
+  - K 线只经 `/ohlc?symbol=`（`getAllOhlc`，后端截到训练段末日），按股票取一次。
+  - 拖页头移动、拖右下角调大小；位置大小存浏览器（键 `p2ann:peek:rect`），存不进时只在本页记住。没记过时盖在副图左上角往里 8 像素，下面放不下就往上挪。
+- 三个入口：
+  - 编辑器工具行 `to text` 右边的 `places n`：光标挨着、落在原子上时可点，n 取自提示列表的同一份处数；
+  - 提示列表里原子那一条右边的处数：一列、两列两种画法里是同一个按钮；点它不挑这一条，列表照旧开着；
+  - 侧栏 `feedback` 页原子组组头 `all to text` 左边的 `places`：窗取得焦点；带 `data-feedback-keep`，面板开着时点它不关面板。
+- 不打扰：
+  - 窗根带 `data-feedback-aside`。反馈面板、`cut` 面板、样本 note 在这里按下鼠标时，不算「点面板外」，也不把焦点要回去。
+  - 窗不改任何标注，不换主图股票，不发让 app 重跑的请求。
+- Esc：
+  - 对照窗是各面板 Esc 逐层退里的 `peek` 层（`annotate/escLayers.ts` 新的共用层），排在提示之下、「等你在图上拖一段」之上。面板关了它照旧开着。
+  - 没有面板接这一下 Esc 时（焦点不在打字的地方），由窗在 document 捕获阶段接下、关掉，不往下传。
+  - 显示栏 Esc 一格的悬停照写这一层。
+- 说明书「反馈」一节加「对照窗」一条，侧栏一条加组头 `places`；旧 spec 的条文见下。
+
+**验收逐条**（数字见 `test-runs.md`）
+
+- 不打扰：e2e `feedback-atom-peek` 第 1 例。
+  - 做法：从侧栏 edit 打开 B 的面板，挂 step、打半行、拨一头（`moved`），光标放回第一行原子后；点 `places 4` 打开对照窗，从 C 开始（先翻到别处），翻遍 C（AAPL）、S（正样本）、A、B，再绕回 C；点窗后 ← / → 也翻；最后 `×` 关掉。
+  - 结果：面板还开着；`fb.panel` 整份（各行的字、原子、行首、拨过的头、当前行）和打开前逐项一样；主图股票没变。这期间页面发往后端的请求只有 `GET /ohlc?symbol=…`。
+- 三个入口：第 2 例。
+  - 两列：打 `[` 后点 X 那一条的处数 `4`，打开同一个窗（`1/4`），这一行仍以 `[` 结尾，没挑；列表还开着，再点这一条就挑进了原子。
+  - 一列：敲字后点处数，同样打开。
+  - 侧栏：编辑 B 时点组头 `places`，面板不关，窗取得焦点，→ 翻。
+- 页头、原话、图上标记：第 1 例逐处核了股票、日期、种类、`pos`、状态（等于侧栏那一处）、原话、行首块存下的段、现象时段起止，以及图上范围框、窄带各段的起止、样本三角的日子；翻页次序 C、S、A、B 与绕回也对。
+- 拖动与记住：第 3 例。拖页头后位置变了、大小不变；拖右下角后宽高变大、位置不变；滚轮后看得见的根数变少；往右拖后看得见的第一天更早。关掉重开、刷新后重开，位置大小都和拖完时一模一样。
+- Esc：第 2 例。提示弹着时第一下收提示、窗还在；第二下关窗、面板还在；第三下关面板。面板开着、焦点在窗里时，Esc 由面板的逐层退关窗。单测另核：没有面板时窗自己接 Esc、不往下传；焦点在面板外的输入框里时不接。
+- 读不到行情：第 4 例，AAPL 的 `/ohlc` 返回 500。窗里写 `bars load_failed`，悬停带原因，原话照写；面板照旧开着；翻到别处照常画图。
+- 截图：`evidence/30/peek-over-subchart.png`（默认盖在副图上，主图 K 线露着；e2e 断言窗的上沿在主图 K 线区下沿之下、副图之内）、`peek-enlarged.png`（拖大后）。
+- 前端构建 `npm run build` 通过。前端单测 169 个文件、2432 例全过。
+- e2e：票 29 那 17 个 spec 加本票的，共 70 例全过，没有新增失败。按名字筛 `feedback.spec.ts` 时顺带收进了 shift-pair-feedback：它要一份历史扫描文件，在打开扫描那一步超时；票 29 同样不带它，不在这一组里。
+- 全量 `run_suite.py run`（fbae27b）：`ok=206 known=5`，没有新失败。
+- 改动新加的行里，`docs/research` 只出现在两份审查报告「没有引用它」的陈述里（同票 29）。
+
+**执行者定下的做法（`detail`，不改 spec）**
+
+- 翻的范围：用到这个原子的每一条记录，包括用户自己挑的反馈、盲看标记、正负样本，跨股票、跨 pattern。这和提示列表、`places n` 的处数是同一批，也和票 29 `all to text` 的四类一致；页头因此多了 `blind`、`neg`。票面原文是「反馈和正样本」，见下「未安排人审」。
+- `places 0` 是灰的：刚标、还没在哪一处存下的原子没有东西可翻（票面是「挨着原子时可点」）。
+- 从面板里打开时，先翻到第一处不是正在写的这一条（那一条就在主图上）；从侧栏打开从第一处开始，窗取得焦点。
+- 翻的清单在打开时定下，每一处的内容按编号现取。已知边角：
+  - 窗开着时又存了一条用这个原子的记录，它要关掉重开才进清单，这期间页头的「共几处」和编辑器的 `places n` 对不上；
+  - `all to text` 之后，翻到的那一处照样显示（原子已没了）；
+  - 开着窗切到 `app` 档，窗收起，切回来还在。
+- 默认值（都待验证）：
+  - 默认图窗：日期范围与各段两边各留 max(30, 这一截一半) 根；
+  - 窗的尺寸下限 360×300，默认 640×420；
+  - 默认位置：副图左上角往里 8 像素，下面放不下就往上挪（矮屏上可能压到主图下沿，见下「待验证 · 用户」）。
+- 小图复用主图的代码：
+  - K 线与成交量：`buildMainOption` 加 `emptyEventBundle`；
+  - 布局：`mainGridLayout`，加了 K 线区上沿参数；
+  - 缩放、平移后 y 轴重算：`zoomedAxesPatch`，从 `KlineChart.vue` 的 datazoom 里抽出来，两边共用；
+  - Ctrl+滚轮右端不动地缩放：`computeRightAnchoredZoom`；
+  - 窄带的横杠：`stretchSeries`；
+  - 范围框与样本三角：`mainMarksSeries`、`mainSamplesSeries`。
+  
+  K 线区上按住拖是平移：主图在 annotate / compare 里把拖动留给画框，小图没有框可画，所以没照搬。
+- 后端没动。
+
+**改了的共享机制**（没有未开始的票，无需回头核）
+
+- `components/useFloatingPanel.ts`：多了可选参数（存储键、尺寸下限、首次位置），以及 `reload()`；存不进 localStorage 时只在本页记住。WorkingCopyDrawer 照旧零参数调用，只多了「存不进时本页记住」。
+- `annotate/escLayers.ts`：`ESC_LAYERS` 改为 `['hints', 'peek', 'await_drag']`；`createEscLayers` 多一个 `shared` 参数，传入不属于面板的层，`clear` 不碰它；`ESC_LAYER_TIP` 多 `peek`。`stores/feedback.ts`、`stores/sampleNote.ts`、`stores/bandCut.ts` 都传入对照窗那一层。
+- `components/FeedbackPanel.vue`、`CutPanel.vue`、`SamplePanel.vue`：在 `data-feedback-aside` 里按下鼠标，不关面板、不还焦点。
+- `components/LinesEditor.vue`：
+  - 新 prop `openPlaces`；
+  - 工具行 `places n`（`<tid>-places`）；
+  - 提示里原子的处数改成按钮（`<tid>-hint-places`）；
+  - `curAtom`（`to text` 与 `places` 共用）；
+  - 现象时段起止简写改用 `annotate/lineHeads.ts` 的新 `stretchDates`，行为不变。
+- `render/chart.ts`：`mainGridLayout` 加 `top` 参数（默认不变），新 `visibleBars`、`zoomedAxesPatch`；`KlineChart.vue` 的 datazoom 改用 `zoomedAxesPatch`，行为不变。
+- `components/FeedbackPage.vue`：原子组组头多 `places`（`feedback-group-peek`）。
+- 测试：`tests/components/FeedbackPanel.spec.ts` 面板按钮清单里多了 `places`。
+
+**代码审查**（两份报告在 evidence/30）
+
+- 规范轴修了：
+  - 范围的悬停中文版写 `sample date`、侧栏 `places` 的英文版写 `the 主图`（词表第一名称）；
+  - 窗里只读的原话加浅灰底，只包住字；
+  - `sample` 的悬停不再复述标签；
+  - `places n` 的悬停写上盲看标记；
+  - 现象时段起止简写抽成 `stretchDates`、看得见的根数抽成 `visibleBars`，各自共用；
+  - 去掉没用的 `defineExpose`，`st` 改名。
+- 没改的坏味道：
+  - `stretchTip` 的句子和编辑器的相近：窗里讲的是「写下时」的、没有 `to_day` 按钮，措辞不同，合起来反而要加条件。
+  - `.peek-atom` 抄了原子的色值：编辑器自己就抄了一份（`.ln-hint-text.is-atom`），抽成共用变量超出本票。
+  - 三个面板各加一行 aside、三个 store 各传一层：点外面关不关、Esc 逐层退本来各归各的面板，每处一行最小。
+  - 图窗 `{start, end}` 没有命名类型：同 `viewWindow.ts`、`chart.ts` 现有的写法。
+  - `initialRect` 按类名量副图：副图的几何不在任何 store 里，量不到时退到视口左下角。
+- 需求轴：没有缺失、没有做错；超出票面的几处见上「执行者定下的做法」，矮屏的默认位置与打开时定下的清单列在那里和下面。
+
+**新上的界面固定文字与悬停**（给用户过目，未安排人审）
+
+- 编辑器工具行 `places` / `places n`，悬停三种：
+  - 挨着原子：`places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback、盲看标记和 sample），在图旁边一处一处翻着看，只读；这个面板原样不动`；
+  - 没挨着：`places：光标挨着一个原子时，翻看用到它的各处`；
+  - 0 处：`places 0：这个原子还没在哪一处存下`。
+- 提示列表里原子的处数（按钮），悬停 `点一下打开这个原子的对照窗（不把它放进来）`。
+- 侧栏组头 `places`，悬停 `places：在图旁边的小窗里一处一处翻看用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample）；只读，主图和开着的面板都不动`。
+- 对照窗：
+  - `places`（悬停写这个窗是什么、怎么拖）、`k/n`（第几处 / 共几处：当前 pattern 的在前，再按股票、日期）；
+  - `‹`、`›`（上一处 / 下一处，窗取得焦点时按 ← / →；到头绕回）、`×`（关掉（Esc））；
+  - 种类 `feedback`（你自己挑的）、`blind`（盲看标记，创建后不能改）、`sample`（你放的 sample，后面写 pos 或 neg）与 `pos` / `neg`；
+  - `pattern`（这一处属于别的 pattern）、`unsorted`、`status`（当前 app 在这段里还买不买（同侧栏））；
+  - `as_written`（行首和图上各 node 的起止是写下这一处时存下的（那时的切法），不是当前 app 的；不为这个窗跑 app）；
+  - 行首块悬停 `<node>：写下这一处时见到的各段（app <版本>）`，现象时段块 `stretch：这一行讲的事出在这几天`；
+  - `loading`、`bars load_failed`（读不到这只股票的 K 线：<原因>）、`deleted`（打开这个窗之后，这条记录删掉了）、`none`（已经没有地方用这个原子）；
+  - 右下角把手（拖动调大小）。
+- 显示栏 Esc 一格的悬停多一种：`Esc：关掉对照窗`。
+- 英文版两版齐全，见代码。截图：evidence/30 的 `peek-over-subchart.png`、`peek-enlarged.png`。
+- 新起的名字：「对照窗」（代码里叫 peek）、界面词 `places`、`as_written`、`blind`。要不要进词表请用户定，没有自己改词表。
+
+**旧 spec `.scratch/annotation-path2/spec.md` 的新文字**
+
+- 6.13「怎么点」那条，`to text` 那句（「……第 1 节「原子退回普通文字」）。」）之后加：「光标挨着原子时点 `to text` 右边的 `places n`（n 是这个原子用过几处，同提示列表里它的处数），或点提示列表里原子那一条右边的处数，打开这个原子的对照窗：浮在图区上的一个只读小窗，默认盖在副图那一带、不遮主图的 K 线，一处一处翻用到这个原子的地方（所有 pattern 的反馈、盲看标记和 sample），页头写原子、第几处 / 共几处、股票、日期、种类、不是当前 pattern 时写 pattern、当前 pattern 的反馈写状态，下面是这一处的原话（连同行首与现象时段）和一张只读的 K 线图（标出日期范围、各 node 写下时存的起止、现象时段，不为它跑 app）；`‹` `›` 或窗取得焦点时 ← / → 翻、到头绕回；拖页头移动、拖右下角调大小，位置大小记在本浏览器里；图上滚轮缩放、拖动平移同主图；开着它、在里面翻都不换主图的股票、不让 app 重跑、不关面板、不动草稿；点 `×` 或 Esc 关，Esc 先收提示、再关对照窗、最后才轮到面板（12-06 加，`.scratch/feedback-atom-concept/spec.md` 第 1 节「对照窗」）。」
+- 「侧栏 `feedback` 页」`all to text` 那条之前新加：「原子组的组头另有 `places`（12-06 加，`.scratch/feedback-atom-concept/spec.md` 第 7 节、第 1 节「对照窗」）：打开这个原子的对照窗（同 6.13「怎么点」里的 `places n`），窗取得焦点；反馈面板开着时点它不关面板；」
+- 「检查」的界面（e2e）一条，「认哪个原子、改哪几处与撤销由单测管；」之后加：「对照窗：从 `places n`、提示列表里原子的处数、侧栏组头 `places` 都打开同一个窗，从提示的处数打开时不挑中那一条、之后照常能挑；翻遍各处（含另一只股票、正样本）再关掉，面板还开着、草稿逐项不变、主图股票不变、这期间只发读 K 线的请求；页头、原话、图上的日期范围与 node 起止和预置的记录对上；翻页次序与绕回对；拖页头、拖右下角、滚轮、拖动各自起作用，关掉重开、刷新后重开位置大小照旧；Esc 先收提示、再关窗、再关面板；读不到行情时窗里写原因、面板不受影响；翻哪几处与次序、默认图窗、图上画的段、Esc 的先后由单测管；」
+- 「说明书」一条末尾改为：「……原子标错了用 `to text` 退回一处，整个原子不该有用侧栏组头的 `all to text`（先看确认行里用在几处，盲看标记留着，可撤最近一次）；拿不准这里和以前用同一个原子的地方是不是一回事时，用 `places n`（或提示里原子的处数、侧栏组头的 `places`）打开对照窗，不离开这张图翻着看，Esc 先收提示、再关它。」
+- 说明书 `.scratch/annotation-path2/manual.md`：「退回普通文字（`to text`）」之后新加一条「对照窗（`places`）」；「侧栏 `feedback` 页」那一条在 `all to text` 之前加组头 `places` 的用法。
+
+**写到共享位置的东西**：没有。e2e 只写临时标注目录，`annotations/` 没碰；worktree 里 `configs/path2_web.yaml` 的临时端口已改回。
+
+- 未安排人审：
+  - 对照窗摆在那里顺不顺手（默认位置、默认大小；矮屏上往上挪时可能压到主图下沿）、图上的标记看不看得清（截图与上面的文字）；
+  - 翻的范围含盲看标记和负样本：票面原文是「反馈和正样本」，要收窄只改 `annotate/atomPeek.ts` 的 `allPlaces` 一处过滤，页头少两种种类。
+  
+  原因：没有后续票建在它上面，这几样不对只改界面或那一处过滤。
+
 ## Comments
 
 - 2026-12-06 调度会话：用户 2026-12-06 访谈后定下、同意开票。人审：不设闸。未安排人审：对照窗摆在那里顺不顺手、图上的标记看不看得清（没有 build-on point；截图、新上的界面固定文字与悬停列进完成记录给用户过目，用户在自己的页面上试）。`Blocked by: none`，没有上游票要回头核。
 - 2026-12-06 调度会话：票 29 也改原话编辑器的工具行和侧栏 `feedback` 页的组头，两票不同时跑：等 29 合回后再派本票，从合回 29 之后的 `annotation-path2` 切出。这是排期，不是技术前置。
+- 2026-12-05 ticket-30：完成，合回 1620795。未安排人审：对照窗摆在那里顺不顺手（默认位置与大小，矮屏上可能压到主图下沿）、图上的标记看不看得清；翻的范围含盲看标记和负样本（票面原文是「反馈和正样本」）。原因：没有后续票建在它上面，不对只改界面或 annotate/atomPeek.ts 的一处过滤。
