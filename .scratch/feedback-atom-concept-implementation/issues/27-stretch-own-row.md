@@ -1,7 +1,8 @@
 # 现象时段：按钮单独一行，去掉 to stretch
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-05 parallel-tickets ticket-27 @ worktree impl/27-stretch-own-row
 Blocked by: none
 
 ## Purpose
