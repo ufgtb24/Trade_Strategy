@@ -11,7 +11,8 @@
  * zoomedAxesPatch)。K 线区上按住拖是平移。
  * 换到另一处(place 的编号变了)回到那一处的默认图窗(annotate/atomPeek.ts 的 peekWindow);同一处的内容变了、窗的
  * 大小变了只重画,图窗照旧。
- * 根元素上 data-shown-from / data-shown-to / data-shown-bars 是此刻看得见的第一根、最后一根的日期与根数(e2e 读)。
+ * 根元素上 data-shown-from / data-shown-to / data-shown-bars 是此刻看得见的第一根、最后一根的日期与根数(e2e 读);
+ * 开发构建里 window.__e2ePeek.chart() 是这张图(e2e 读 option)。
  */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
@@ -74,6 +75,8 @@ onMounted(() => {
   if (!el.value) return
   chart = echarts.init(el.value)
   chart.on('datazoom', onZoom)
+  // dev-only e2e hook:读小图的 option(各段、范围标记)
+  if ((import.meta as any).env?.DEV) (window as any).__e2ePeek = { chart: () => chart }
   render(true)
   el.value.addEventListener('wheel', onWheel, { capture: true, passive: false })
   if (typeof ResizeObserver !== 'undefined') {

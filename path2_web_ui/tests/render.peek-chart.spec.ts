@@ -38,6 +38,10 @@ describe('peekOption', () => {
     expect(opt.grid[2].top).toBe(PEEK_TOP)
     expect(opt.grid[0].top).toBeGreaterThan(opt.grid[2].top + opt.grid[2].height)
     expect(strip.data.map((x: number[]) => [x[0], x[1]])).toEqual([[10, 20], [15, 25], [18, 19]])
+    // 窄带的 x 轴是全部日期,不按窄带上的数据缩(类目轴的 dataMin / dataMax 会缩成各段那一截)
+    expect(opt.xAxis[2]).toMatchObject({ gridIndex: 2, data: bars.map(b => b.date) })
+    expect(opt.xAxis[2].min).toBeUndefined()
+    expect(opt.xAxis[2].max).toBeUndefined()
   })
 
   it('没有段时没有窄带的高度,K 线区贴上来', () => {

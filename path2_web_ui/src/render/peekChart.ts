@@ -54,7 +54,9 @@ export function peekOption(bars: Bar[], place: Pick<PeekPlace, 'id' | 'kind' | '
   const opt: any = buildMainOption(bars, emptyEventBundle(bars), { sliderShow: false, zoomOverride: zoom }, { height })
   opt.grid = [...mainGridLayout(height, false, rows ? PEEK_TOP + stripH + PEEK_STRIP_GAP : PEEK_BARE_TOP),
               { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top: PEEK_TOP, height: stripH }]
-  opt.xAxis.push({ type: 'category', data: dates, gridIndex: 2, boundaryGap: true, show: false, min: 'dataMin', max: 'dataMax' })
+  // 窄带的 x 轴:全部日期(不写 min / max:类目轴的 dataMin / dataMax 按这条轴上系列的数据取,窄带上只有各段,会把
+  // 轴缩成最早到最晚那一截,横杠就铺满整条)
+  opt.xAxis.push({ type: 'category', data: dates, gridIndex: 2, boundaryGap: true, show: false })
   opt.yAxis.push({ gridIndex: 2, min: 0, max: 1, show: false })
   // 一个 inside 缩放管三条 x 轴;范围标记、各段是一段日期,只要有一头在图窗里就照画(同主图 annotate 的 weakFilter)
   opt.dataZoom = [{ type: 'inside', xAxisIndex: [0, 1, 2], start: zoom?.start ?? 0, end: zoom?.end ?? 100,
