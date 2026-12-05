@@ -71,28 +71,42 @@
         <div class="ln-ed">
           <div :ref="(el) => setHl(i, el)" class="ann-area ln-text ln-hl" aria-hidden="true" :data-testid="`${tid}-atoms`"
           ><template v-for="(g, k) in segmentsOf(line, i)" :key="k"><span v-if="g.atom" class="ln-atom" :data-testid="`${tid}-atom`"
-                :data-atom="g.text"><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.date" class="ln-date-mark"
+                :data-atom="g.text"><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
+                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.atom && m === 0 }]" :data-testid="`${tid}-feature`"
+                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)"><span v-if="d.date" class="ln-date-mark"
+                :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></span
+              ><span v-else-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template></span
-          ><template v-else><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.date" class="ln-date-mark"
-                :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template
-          ></template></template>{{ '\u200b' }}</div>
+          ><template v-else><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
+                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.atom && m === 0 }]" :data-testid="`${tid}-feature`"
+                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)"><span v-if="d.date" class="ln-date-mark"
+                :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></span
+              ><span v-else-if="d.date" class="ln-date-mark"
+                :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template></template></template>{{ '\u200b' }}</div>
           <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text ln-in" :data-testid="`${tid}-note`" rows="1"
                     spellcheck="false" :value="line.text" :placeholder="i === 0 && !anyText ? placeholder : ''"
                     @focus="onFocus(i)" @blur="onBlur(i)" @input="onInput(i, $event)" @keydown="onKey(i, $event)"
                     @beforeinput="onBeforeInput(i, $event)" @compositionstart="onCompStart(i)" @compositionend="onCompEnd(i)"
                     @keyup="onSelChange" @mousedown="onMouseDown" @mousemove="onHover(i, $event)" @scroll="syncHl(i)" />
           <!-- 提示列表:挂在这一行下面,浮在后面几行上(不挤动面板);按下不夺焦点,光标留在原话里 -->
-          <div v-if="hint.line === i && hint.items.length" :class="['ln-hints', { up: hint.up }]" :data-testid="`${tid}-hints`"
-               :data-mode="hint.mode" @mousedown.prevent>
-            <div v-for="(it, k) in hint.items" :key="it.key" :class="['ln-hint', { on: k === hint.active }]"
-                 :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-text="it.text" :data-places="it.places"
-                 :data-on="String(k === hint.active)" :title="tipText(hintTitle(it))" @click="pickHint(it)">
-              <span class="ann-sym ln-hint-kind">{{ it.kind }}</span>
-              <span :class="['ln-hint-text', it.kind === 'atom' ? 'is-atom' : 'ann-biz']"><template
-                v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
-                v-else>{{ part.text }}</template></template></span>
-              <span class="ann-grow" />
-              <span class="ann-sym ln-hint-places">{{ it.places }}</span>
+          <div v-if="hint.line === i && hint.items.length" :class="['ln-hints', { up: hint.up, cols: hint.mode === 'trigger' }]"
+               :data-testid="`${tid}-hints`" :data-mode="hint.mode" @mousedown.prevent>
+            <div v-for="col in hintCols" :key="col.kind" class="ln-hint-col" :data-testid="`${tid}-hint-col`" :data-col="col.kind">
+              <div v-if="col.head" class="ann-sym ln-hint-head">{{ col.head }}</div>
+              <div v-for="{ it, k } in col.items" :key="it.key" :class="['ln-hint', { on: k === hint.active }]"
+                   :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-text="it.text" :data-places="it.places"
+                   :data-on="String(k === hint.active)" :title="tipText(hintTitle(it))" @click="pickHint(it)">
+                <span v-if="!col.head" class="ann-sym ln-hint-kind">{{ it.kind }}</span>
+                <span :class="['ln-hint-text', it.kind === 'atom' ? 'is-atom' : 'ann-biz',
+                               col.head && it.kind === 'feature' ? (it.definition?.trim() ? 'ln-feat is-def' : 'ln-feat is-nodef') : '']"
+                ><template v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
+                  v-else>{{ part.text }}</template></template></span>
+                <span v-if="col.head && it.kind === 'feature' && glossOf(it.definition)" class="ln-hint-gloss">{{ glossOf(it.definition) }}</span>
+                <span v-else-if="col.head && it.kind === 'feature'" class="ann-nil ln-hint-gloss">no def</span>
+                <span class="ann-grow" />
+                <span class="ann-sym ln-hint-places">{{ it.places }}</span>
+              </div>
+              <div v-if="col.head && !col.items.length" class="ann-nil ln-hint-none">none</div>
             </div>
           </div>
         </div>
@@ -153,6 +167,13 @@
  * - 何时弹:光标在一行里、这一行挂着 node、话还空着(列这些 node 下用过的原子);或刚在这一行里敲了字(先整行、再原子
  *   和特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛)。组字中不弹(上屏后再算),选中了字、光标挪走、
  *   焦点离开、筛不中时收起;
+ * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),分两列列出全部原子(左,列头 `atoms`)和全部特征(右,列头
+ *   `features`;名字底下照原话里的画法画线,后面带定义的头一句,没写定义的写 `no def`);不限条数,各列比框高时各自滚,
+ *   移到的那条滚进框里;↑↓ 在一列里移,←/→ 换列;接着打的字拿来筛(一列筛空了写 `none`);挑了连触发字一起换成那个
+ *   原子或那个特征的名字。两列都筛不中时收起;
+ * - 原话里的特征名:字和某个特征的名字一字不差的各处(annotate/hints.ts 的 featureMarks,和会话认「被点名的特征」同一条
+ *   规则;原子里的也算)在字底下画一道黑线,有定义的实线、没定义的虚线(原子里的那几个字另换成白底,免得线和原子的
+ *   下边框叠在一起);悬停写这个特征的定义全文(没有就写还没有定义);
  * - 挑:↑↓ 移(第一条默认移到)、Enter 或点一下挑。原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段;
  *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
  * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期,整行另写挑来是共享还是复制;特征:释义),
@@ -190,13 +211,16 @@
  * (data-on);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
  * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`;提示列表 `<tid>-hints`(data-mode 为
- * node / typed),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
+ * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
+ * 列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
+ * 是有没有定义);
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { DraftLine, DraftStretch } from '../annotate/draftLines'
 import {
-  foreignDates, glossOf, hintQuery, matchParts, nodeHints, typedHints, type ForeignSource, type HintItem, type HintSource,
+  featureMarks, foreignDates, glossOf, hintQuery, matchParts, nodeHints, triggerHints, triggerQuery, typedHints,
+  type FeatureMark, type ForeignSource, type HintItem, type HintSource,
   type LinePick,
 } from '../annotate/hints'
 import type { EscLayer } from '../annotate/escLayers'
@@ -453,24 +477,30 @@ function foreignTitle(i: number): Bi {
     + 'if the line is shared with other places, save with only this',
     `这一行是从 ${sym} 挑来的：这些日期是那张图的，不是这一处的。在这里改掉它们；这一行如果和别处共享，用 only this 存`)
 }
-/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期切开(标出) */
-function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; parts: { text: string; date: boolean }[] }[] {
-  const marks = foreignOf(line, i)
+/** 高亮层里一段字里的一小截:是不是别的股票的日期(标出)、是不是特征名的一部分(画线;不是为 null) */
+interface HlPart { text: string; date: boolean; feat: FeatureMark | null }
+/** 这一行的字里的特征名(annotate/hints.ts 的 featureMarks;装它的一方没给 hints 时不认) */
+const featsOf = (line: DraftLine): FeatureMark[] => (props.hints ? featureMarks(line.text, props.hints.pool.features) : [])
+/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名(画线,
+ *  原子里的也画)切开 */
+function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; parts: HlPart[] }[] {
+  const dates = foreignOf(line, i)
+  const feats = featsOf(line)
   let at = 0
   return bodyOf(line.text, line.atoms).map((e) => {
     const text = typeof e === 'string' ? e : e.atom
     const s0 = at
     at += text.length
-    const parts: { text: string; date: boolean }[] = []
-    let k = s0
-    for (const d of marks) {
-      const a = Math.max(d.s, s0), b = Math.min(d.e, at)
-      if (a >= b) continue
-      if (a > k) parts.push({ text: line.text.slice(k, a), date: false })
-      parts.push({ text: line.text.slice(a, b), date: true })
-      k = b
+    // 这一段里日期、特征名的各个边界切出的小截
+    const cuts = new Set<number>([s0, at])
+    for (const r of [...dates, ...feats]) for (const x of [r.s, r.e]) if (x > s0 && x < at) cuts.add(x)
+    const xs = [...cuts].sort((a, b) => a - b)
+    const parts: HlPart[] = []
+    for (let k = 0; k + 1 < xs.length; k++) {
+      const a = xs[k], b = xs[k + 1]
+      parts.push({ text: line.text.slice(a, b), date: dates.some(d => d.s <= a && b <= d.e),
+                   feat: feats.find(f => f.s <= a && b <= f.e) ?? null })
     }
-    if (k < at) parts.push({ text: line.text.slice(k, at), date: false })
     return { text, atom: typeof e !== 'string', parts }
   })
 }
@@ -636,13 +666,19 @@ function onBlur(i: number) {
   if (sel.value?.line === i) sel.value = null
   if (hint.line === i) closeHint()
 }
-/** 悬停在原子上时文本区的悬停提示换成原子的(高亮层不接鼠标,按原子那几个字的位置认) */
+/** 悬停在原子、特征名上时文本区的悬停提示换成它们的(高亮层不接鼠标,按那几个字的位置认):特征名写它的定义全文
+ *  (没写定义的写还没有定义);又在原子里的,两样都写。 */
 function onHover(i: number, e: MouseEvent) {
   const el = els[i], hl = hls[i]
   if (!el || !hl) return
-  const over = [...hl.querySelectorAll('.ln-atom')].some(a => [...a.getClientRects()]
-    .some(r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom))
-  const want = over ? ATOM_HINT : null
+  const under = (a: Element) => [...a.getClientRects()]
+    .some(r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
+  const overAtom = [...hl.querySelectorAll('.ln-atom')].some(under)
+  const feat = [...hl.querySelectorAll<HTMLElement>('.ln-feat')].find(under)
+  const name = feat?.dataset.feature
+  const mark = name ? featsOf(props.lines[i]).find(f => f.name === name) : null
+  const featTip = mark ? biJoin([HINT_FEATURE, mark.name, '\n', mark.definition ?? HINT_NO_DEF]) : null
+  const want = featTip && overAtom ? biJoin([featTip, '\n\n', ATOM_HINT]) : featTip ?? (overAtom ? ATOM_HINT : null)
   if (el.title !== tipText(want)) el.title = tipText(want)
 }
 
@@ -792,11 +828,20 @@ function mark(i: number) {
 }
 function markCur() { if (sel.value) mark(sel.value.line) }
 
-// ── 提示列表(annotate/hints.ts):挂上 node、话还空着时,或在一行里敲字时弹出 ──
+// ── 提示列表(annotate/hints.ts):挂上 node、话还空着时,在一行里敲字时,或打了触发字 `[` / `【` 时弹出 ──
 /** 列表开在哪一行(-1 为没开)、列着哪几条、↑↓ 移到第几条、挑了替换这一行从哪到光标(正在打的那一段的起点;
- *  话还空着时为 0)、哪一种(node:挂着 node、话还空着;typed:敲字) */
-const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as 'node' | 'typed',
+ *  话还空着时为 0;打了触发字时是触发字的位置)、哪一种(node:挂着 node、话还空着;typed:敲字;trigger:打了触发字
+ *  `[` / `【`,列全部原子) */
+const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as 'node' | 'typed' | 'trigger',
                        up: false })
+/** 列表按列画:打了触发字时两列——左原子、右特征,各带列头(一列没有候选时写 none);别的时候一列、不带列头。
+ *  k 是这一条在 hint.items 里的位置(↑↓ 移、挑都按它)。 */
+const hintCols = computed(() => {
+  const all = hint.items.map((it, k) => ({ it, k }))
+  if (hint.mode !== 'trigger') return [{ kind: 'all', head: '', items: all }]
+  return [{ kind: 'atom', head: 'atoms', items: all.filter(x => x.it.kind === 'atom') },
+          { kind: 'feature', head: 'features', items: all.filter(x => x.it.kind === 'feature') }]
+})
 /** 列表最高多高(像素,.ln-hints 的 max-height 用它;再多在框里滚动):这一行下面放不下、上面放得下时列表开在上面 */
 const HINTS_MAX_H = 240
 const HINTS_MAX_CSS = `${HINTS_MAX_H}px`
@@ -829,13 +874,21 @@ function refreshHint() {
   const ctx = { pattern: src.pattern, nodes: line.nodes.map(b => b.node), selfId: src.selfId, copyOnly: src.copyOnly }
   let items: HintItem[] = []
   let start = 0
-  let mode: 'node' | 'typed' = 'node'
+  let mode: 'node' | 'typed' | 'trigger' = 'node'
   if (line.text === '') items = nodeHints(src.pool, ctx)
   else if (typedAt?.line === i && typedAt.caret === caret) {
-    const q = hintQuery(line.text, line.atoms ?? [], caret)
-    start = q.start
-    mode = 'typed'
-    items = typedHints(src.pool, ctx, props.ops.pickLine ? line.text : null, q.q)
+    // 打了触发字 `[` / `【`:两列列出全部原子、全部特征(后面接着打的字拿来筛;都筛不中就收起)
+    const t = triggerQuery(line.text, line.atoms ?? [], caret)
+    if (t) {
+      start = t.start
+      mode = 'trigger'
+      items = triggerHints(src.pool, ctx, t.q)
+    } else {
+      const q = hintQuery(line.text, line.atoms ?? [], caret)
+      start = q.start
+      mode = 'typed'
+      items = typedHints(src.pool, ctx, props.ops.pickLine ? line.text : null, q.q)
+    }
   }
   if (dismissed && (dismissed.line !== i || dismissed.start !== start)) dismissed = null
   if (dismissed || !items.length) { closeHint(); return }
@@ -922,10 +975,25 @@ function onKey(i: number, e: KeyboardEvent) {
   if (mod || e.altKey) return
   if (hint.line === i && hint.items.length) {
     // 提示开着:↑↓ 在列表里移、Enter 挑、Esc 收起(装它的一方接 Esc 时由它的逐层退来收)
-    const n = hint.items.length
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    const cols = hintCols.value.map(c => c.items.map(x => x.k)).filter(c => c.length)
+    const ci = cols.findIndex(c => c.includes(hint.active))
+    // 列表比框高(触发字列出的全部原子、特征)时,移到的那一条滚进框里
+    const box = (e.target as HTMLElement).parentElement
+    const reveal = () => void nextTick(() => box?.querySelector<HTMLElement>('.ln-hint.on')?.scrollIntoView?.({ block: 'nearest' }))
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ci >= 0) {
+      // ↑↓ 只在这一列里移(到头绕回)
       e.preventDefault()
-      hint.active = (hint.active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n
+      const col = cols[ci], at = col.indexOf(hint.active)
+      hint.active = col[(at + (e.key === 'ArrowDown' ? 1 : col.length - 1)) % col.length]
+      reveal()
+      return
+    }
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && cols.length > 1 && ci >= 0) {
+      // 两列时 ←/→ 换到另一列的同一排(那一列没这么多条就到它的最后一条);光标不动
+      e.preventDefault()
+      const to = cols[(ci + (e.key === 'ArrowRight' ? 1 : cols.length - 1)) % cols.length]
+      hint.active = to[Math.min(cols[ci].indexOf(hint.active), to.length - 1)]
+      reveal()
       return
     }
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); takeEnter(); return }
@@ -1048,6 +1116,14 @@ defineExpose({ focusLine, growAll, takeEnter })
 /* 原子:中灰底加深色细框,左边一道深色竖条分开相邻的两个原子;不加粗、不换字体、不加边距(会和字错开) */
 .ln-atom { background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
 .ln-tools { justify-content: flex-end; }
+/* 特征名:字底下一道黑线——有定义的实线,还没写定义的虚线(靠线形认,不靠颜色;高亮层里的字是透明的,线色另给) */
+.ln-feat { text-decoration-line: underline; text-decoration-color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.ln-feat.is-def { text-decoration-style: solid; }
+.ln-feat.is-nodef { text-decoration-style: dashed; }
+/* 原子里的特征名:线会和原子的下边框叠在一起看不出,所以这几个字换成白底(灰底上开一个白窗)、线往上提;
+   正好在原子开头时补回原子左边那道深色竖条(白底会盖住它) */
+.ln-atom .ln-feat { background: #fff; text-underline-offset: 1px; }
+.ln-atom .ln-feat.is-head { box-shadow: inset 2px 0 0 #555; }
 /* 别的股票的日期:高亮层里的字是透明的,只画一道黑色波浪下划线(不靠颜色) */
 .ln-date-mark { text-decoration: underline wavy var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .ln-foreign { gap: 4px; }
@@ -1057,6 +1133,17 @@ defineExpose({ focusLine, growAll, takeEnter })
   background: #fff; border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 .ln-hints.up { top: auto; bottom: 100%; margin: 0 0 2px; }
+/* 一列时列的那层不占位;触发字的两列并排,各自滚动,中间一道黑线 */
+.ln-hint-col { display: contents; }
+.ln-hints.cols { display: flex; align-items: stretch; overflow: hidden; }
+.ln-hints.cols .ln-hint-col {
+  display: block; flex: 1 1 0; min-width: 0; max-height: v-bind(HINTS_MAX_CSS); overflow-y: auto;
+}
+.ln-hints.cols .ln-hint-col + .ln-hint-col { border-left: 1px solid var(--ink); }
+.ln-hint-head { padding: 2px 8px; border-bottom: 1px solid var(--ink); position: sticky; top: 0; background: #fff; z-index: 1; }
+.ln-hint-none { padding: 2px 8px; }
+.ln-hints.cols .ln-hint { flex-wrap: wrap; }
+.ln-hint-gloss { flex-basis: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ln-hint { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 8px; cursor: pointer; }
 .ln-hint:hover { outline: 1px dashed var(--ink); outline-offset: -1px; }
 .ln-hint.on { outline: 1.5px solid var(--ink); outline-offset: -1.5px; box-shadow: inset 4px 0 0 var(--ink); }

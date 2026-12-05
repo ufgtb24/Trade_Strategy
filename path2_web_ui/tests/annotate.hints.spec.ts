@@ -5,7 +5,7 @@
 // 正在打的那一段;别的股票的日期。
 import { describe, it, expect } from 'vitest'
 import {
-  buildHintPool, datesIn, foreignDates, glossOf, hintQuery, HINT_MAX, LINE_MAX, matchParts, nodeHints, typedHints,
+  buildHintPool, datesIn, foreignDates, glossOf, hintQuery, HINT_MAX, LINE_MAX, featureMarks, matchParts, nodeHints, triggerHints, triggerQuery, typedHints,
   type HintCtx,
 } from '../src/annotate/hints'
 import type { AnnChart, AnnFeedback, AnnLine, AnnSample, AnnState } from '../src/annotate/model'
@@ -181,6 +181,76 @@ describe('正在打的那一段', () => {
     expect(hintQuery('甲乙放量', [{ s: 0, e: 2 }], 4)).toEqual({ start: 2, q: '放量' })
     expect(hintQuery('放量 ', [], 3)).toEqual({ start: 3, q: '' })
     expect(hintQuery('放量突破', [], 2)).toEqual({ start: 0, q: '放量' })      // 光标在中间:只取光标前
+  })
+})
+
+describe('触发字 [ / 【:列全部原子、再列全部特征', () => {
+  const st = state([
+    chart('AAA', [
+      fb('f-pc-1', [line([{ atom: '放量突破' }], ['step'])]),                      // 档 0
+      fb('f-pc-2', [line([{ atom: '持续阴跌' }], ['plateau'])]),                   // 档 1
+      fb('f-pc-3', [line([{ atom: '缩量' }], ['x'])], { pattern: 'q' }),            // 档 2
+      fb('f-pc-4', [line([{ atom: '持续阴跌' }], ['plateau'])]),
+      fb('f-pc-5', [line(['放量之后回落'], ['step'])]),
+    ]),
+  ], [{ id: 'w-pc-1', name: '放量阳线' }])
+  const pool = buildHintPool(st)
+
+  it('光标前是触发字加接着打的字才算;隔着标点、空白、原子,或触发字在原子里的不算', () => {
+    expect(triggerQuery('出现在[', [], 4)).toEqual({ start: 3, q: '' })
+    expect(triggerQuery('出现在【', [], 4)).toEqual({ start: 3, q: '' })
+    expect(triggerQuery('[', [], 1)).toEqual({ start: 0, q: '' })
+    expect(triggerQuery('出现在[放量', [], 6)).toEqual({ start: 3, q: '放量' })
+    expect(triggerQuery('出现在[放量 突破', [], 9)).toBeNull()                  // 触发字后打了空白
+    expect(triggerQuery('出现在放量', [], 5)).toBeNull()                        // 没有触发字
+    expect(triggerQuery('出现在[放量', [], 3)).toBeNull()                       // 光标在触发字前
+    expect(triggerQuery('甲[乙放量', [{ s: 0, e: 3 }], 5)).toBeNull()           // 触发字在原子里
+    expect(triggerQuery('[甲乙放量', [{ s: 1, e: 3 }], 5)).toBeNull()           // 隔着原子
+  })
+  it('刚打完触发字:全部原子在前、全部特征在后(不含整行),各自按档、处数排;不挂 node 也列', () => {
+    expect(pick(triggerHints(pool, ctx(['step']), ''))).toEqual([['atom', '放量突破', 1], ['atom', '持续阴跌', 2], ['atom', '缩量', 1],
+                                                                 ['feature', '放量阳线', 0]])
+    expect(pick(triggerHints(pool, ctx(), ''))).toEqual([['atom', '持续阴跌', 2], ['atom', '放量突破', 1], ['atom', '缩量', 1],
+                                                         ['feature', '放量阳线', 0]])
+  })
+  it('接着打的字拿来筛(含着就算),原子、特征各筛各的,筛中的那一段记下;都筛不中为空', () => {
+    const got = triggerHints(pool, ctx(['step']), '量')
+    expect(pick(got)).toEqual([['atom', '放量突破', 1], ['atom', '缩量', 1], ['feature', '放量阳线', 0]])
+    expect(got.map(i => i.match)).toEqual([[1, 2], [1, 2], [1, 2]])
+    expect(pick(triggerHints(pool, ctx(['step']), '阳线'))).toEqual([['feature', '放量阳线', 0]])
+    // 名字就是打的这几个字的特征也列(挑了把触发字换掉)
+    expect(pick(triggerHints(pool, ctx(['step']), '放量阳线'))).toEqual([['feature', '放量阳线', 0]])
+    expect(triggerHints(pool, ctx(['step']), '派发')).toEqual([])
+  })
+  it('不限条数', () => {
+    const many = state([chart('AAA', Array.from({ length: HINT_MAX + 5 }, (_, k) =>
+      fb(`f-pc-${k + 1}`, [line([{ atom: `说法${k}` }], ['step'])])))])
+    expect(triggerHints(buildHintPool(many), ctx(['step']), '')).toHaveLength(HINT_MAX + 5)
+  })
+})
+
+describe('原话里的特征名', () => {
+  const feats = [{ text: '放量', definition: null }, { text: '平台交界放量', definition: '交界那几根放量' },
+                 { text: '派发', definition: '机构出货\n都要有：……' }, { text: '空定义', definition: '  ' }]
+  it('字和名字一字不差的各处都认,带上那个特征的定义(没写、只有空白为 null)', () => {
+    expect(featureMarks('疑似派发，之后放量', feats)).toEqual([
+      { s: 2, e: 4, name: '派发', definition: '机构出货\n都要有：……' },
+      { s: 7, e: 9, name: '放量', definition: null },
+    ])
+    expect(featureMarks('空定义', feats)).toEqual([{ s: 0, e: 3, name: '空定义', definition: null }])
+    expect(featureMarks('阶跃太长', feats)).toEqual([])
+  })
+  it('每处取能对上的最长名字,对上了就跳过它(同后端找名字的规则)', () => {
+    expect(featureMarks('平台交界放量之后又放量', feats).map(m => [m.s, m.e, m.name]))
+      .toEqual([[0, 6, '平台交界放量'], [9, 11, '放量']])
+  })
+  it('套在别的说法里的也认(原子里的字照样在这一行的字里)', () => {
+    expect(featureMarks('持续放量', feats).map(m => [m.s, m.e, m.name])).toEqual([[2, 4, '放量']])
+  })
+  it('几个特征同名时取有定义的那个的定义;空名字不认', () => {
+    expect(featureMarks('放量', [{ text: '放量', definition: null }, { text: '放量', definition: '量比放大' },
+                                 { text: ' ', definition: 'x' }]))
+      .toEqual([{ s: 0, e: 2, name: '放量', definition: '量比放大' }])
   })
 })
 

@@ -16,11 +16,18 @@
  *
  * 什么时候列什么(hintsFor):
  * - 一行挂着 node、话还空着:列这些 node 下用过的原子(同 pattern 的在前,再是别的 pattern 上同名 node 的);
+ * - 打了触发字 `[` 或 `【`(triggerQuery / triggerHints):不管这一行有没有字,列全部原子、再列全部特征(编辑器分两列画;
+ *   不限条数,各自照下面的排法),触发字后面接着打的字拿来筛;挑了连触发字一起换成那个原子或那个特征的名字。两样都筛
+ *   不中时不列;
  * - 在一行里敲字:先是整行,再是原子和特征。整行拿这一行的全部字去筛(挑了就把这一行整个换成那一行),最多 LINE_MAX
  *   条;原子和特征拿「正在打的那一段」去筛(hintQuery:从光标往回到最近的标点、空白、原子或行首)。筛 = 候选的字里
  *   一字不差地含着筛的字(英文不分大小写),只留筛中的,筛中的那一段加粗;名字就是这一段的特征不列(挑了字不变);
  * - 排(用户定的次序):按档(同 pattern 同 node 用过 → 同 pattern 别的 node → 其余),同档处数多的在前,处数一样时
  *   最近用过的在前(D1),最后按字;一共最多 HINT_MAX 条(D1 约 8 条)。
+ *
+ * 原话里的特征名(featureMarks):一行的字里和某个特征的名字一字不差的各处(每处取能对上的最长名字,同后端
+ * path2_web/annotation/feature_checks.py 的 find_names:会话读的时候照这条认「被点名的特征」;原子里的字也算),
+ * 编辑器照它在字底下画线——有定义的实线、没定义的虚线。只认现在的名字(会话另认改名前的旧名)。
  *
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
@@ -218,6 +225,23 @@ export function hintQuery(text: string, atoms: readonly { s: number; e: number }
   return { start, q: text.slice(start, caret) }
 }
 
+/** 触发字:打了它就列全部原子(半角 `[`、全角 `【`,中文输入法下也打得出)。 */
+export const TRIGGERS = '[【'
+
+/**
+ * 光标前是不是「触发字 + 接着打的字」:是就返回触发字的位置 start(挑了从这里换到光标)和它后面的字 q(拿来筛,
+ * 刚打完触发字时为空串);不是为 null。触发字后面打了标点、空白,或隔着原子,就不算了。
+ * @param text 这一行的字
+ * @param atoms 这一行的原子区间
+ * @param caret 光标
+ */
+export function triggerQuery(text: string, atoms: readonly { s: number; e: number }[], caret: number): { start: number; q: string } | null {
+  const { start, q } = hintQuery(text, atoms, caret)
+  const at = start - 1
+  if (at < 0 || !TRIGGERS.includes(text[at]) || atoms.some(a => a.s <= at && at < a.e)) return null
+  return { start: at, q }
+}
+
 /** 候选的字里筛的字在哪(不分大小写);不含为 null。 */
 function find(text: string, q: string): [number, number] | null {
   const at = text.toLowerCase().indexOf(q.toLowerCase())
@@ -275,6 +299,46 @@ export function typedHints(pool: HintPool, ctx: HintCtx, whole: string | null, q
       .filter(x => x.match))
     : []
   return [...lines, ...rest].slice(0, HINT_MAX).map(toItem(ctx))
+}
+
+/**
+ * 打了触发字时列的:先全部原子、再全部特征(编辑器分两列画),q 不空时各自只留字里含着 q 的(筛中的那一段加粗);
+ * 两样各自按档、处数、最近用过、字排,不限条数(列表自己滚动)。
+ * @param q 触发字后面接着打的字(triggerQuery;空串即全列)
+ */
+export function triggerHints(pool: HintPool, ctx: HintCtx, q: string): HintItem[] {
+  const pickFrom = (es: readonly Entry[]) => rank(es.map(e => ({ e, tier: tierOf(e, ctx), match: q ? find(e.text, q) : null }))
+    .filter(x => !q || x.match)).map(toItem(ctx))
+  return [...pickFrom(pool.atoms), ...pickFrom(pool.features)]
+}
+
+/** 原话里的一处特征名:[s, e) 是它在这一行里的位置,name 是对上的名字,definition 是那个特征的定义(没写为 null)。 */
+export interface FeatureMark { s: number; e: number; name: string; definition: string | null }
+
+/**
+ * 一行的字里出现的特征名(规则见模块说明「原话里的特征名」):从左到右,每处取能对上的最长名字,对上了就跳过它。
+ * 几个特征同名时取有定义的那个的定义。
+ * @param text 这一行的字(原子里的字也在里面)
+ * @param features 全部特征(HintPool.features)
+ */
+export function featureMarks(text: string, features: readonly { text: string; definition?: string | null }[]): FeatureMark[] {
+  const defs = new Map<string, string | null>()
+  for (const f of features) {
+    const name = f.text.trim()
+    if (!name) continue
+    const d = f.definition?.trim() ? f.definition : null
+    if (!defs.has(name) || (d && !defs.get(name))) defs.set(name, d)
+  }
+  const names = [...defs.keys()].sort((a, b) => b.length - a.length)
+  const out: FeatureMark[] = []
+  let i = 0
+  while (i < text.length) {
+    const hit = names.find(n => text.startsWith(n, i))
+    if (!hit) { i += 1; continue }
+    out.push({ s: i, e: i + hit.length, name: hit, definition: defs.get(hit) ?? null })
+    i += hit.length
+  }
+  return out
 }
 
 /** 一条候选的字按筛中的那一段切开(加粗那一段)。 */
