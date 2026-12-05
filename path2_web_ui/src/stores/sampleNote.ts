@@ -15,7 +15,10 @@
  *   annotate 下只能写字、标原子、整行挑来,存下的行首照样显示,拨不动;切法记录按样本的 pattern 的 app 认;
  * - 不挂现象时段(依据在哪几天由成员框给);
  * - 补认(`add`)只在正样本上新补,而且只在 none 块(这一天这个 node 没有事件)上:说的是没买到的这个地方,这个 node
- *   该在这几天(原子反馈 spec 第 2 节「认可、否认、补认」);有事件的块、负样本上不给,已经对着一份补认的块照样显示;
+ *   该在这几天(原子反馈 spec 第 2 节「认可、否认、补认」);有事件的块、负样本上不给,已经对着一份补认的块照样显示。
+ *   新补的记下这个样本的样本日;补认对回块时,除了同一次形状(两边的基准 event 起止相交),样本日就是它记下的那一天
+ *   也算(sampleDay,annotate/headCuts.ts 的 sameAdd):同一只股票上几个 app 什么都没认出的正样本各补各的,把 node
+ *   从行首拿掉重挂、块按当前版重取后,说它的那个样本照样认得回;
  * - 整行挑来是复制、不共享(D14):提示列表带 copyOnly,存的时候只记出处(from),不问 all / only this;
  * - note 可以不写:草稿里什么都没有时存成不带 note(annotate/draftLines.ts 的 optionalNoteContent);挂了行首、标了
  *   原子或整行挑来的存成新形状(lines,note 由它派生),只有字的照旧存一段 note。存成新形状时整条至少一行有字才存得了
@@ -73,6 +76,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   const lineDraft = useLineDraft<SampleDraft>({
     draft,
     place: d => ({ target: 'point', start: d.date, end: d.date }),
+    sampleDay: d => d.date,
     storedRefs: () => null,
     old: () => null,
     // 还没有这只股票的现算结果时(annotate 下),切法记录按样本的 pattern 的 app 认

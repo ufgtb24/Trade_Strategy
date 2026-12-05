@@ -42,7 +42,7 @@
   切法记录编号,issue 那一种是共享标识;
 - change:added(旧状态没有)/ removed(新状态没有)/ moved_in、moved_out(样本挪进、挪出这个 pattern,
   不再另报字段)/ 其余是改了的字段名,一个字段一条(样本如 judgment、members、note;框如 start、end、feature、
-  attrs;pattern 如 definition、flags;切法记录如 start、end、deny、add、seen、ref、note,不比 app_ver)。样本的
+  attrs;pattern 如 definition、flags;切法记录如 start、end、deny、add、seen、ref、note、sample_date,不比 app_ver)。样本的
   members_edited 随 members 一起变,不单列;样本的 lines 不当一个字段报,改报逐行的几项。
 - 特征的几条另带 part、old、new,change 取 diff_definitions 的那几种(definition 一条总在最前,带改前改后全文)。
 - 行的几项(kind 是 feedback 或 sample)带 line(新状态里的行号,从 1 起;删掉的行是旧状态里的行号),行号新旧不同
@@ -164,7 +164,7 @@ def _to_stretch(rec: Mapping, line_old: Mapping, line_new: Mapping, cuts_old: Ma
     for cid, c in cuts_old.items():
         if c["symbol"] != rec["symbol"] or ("app_id" in rec and c["app_id"] != rec["app_id"]):
             continue
-        hung = any(heads.block_hits_cut(b, c) for b in line_old.get("nodes") or ())
+        hung = any(heads.block_hits_cut(b, c, heads.record_day(rec)) for b in line_old.get("nodes") or ())
         if hung and cut_span(c) == (st["start"], st["end"]):
             now = cuts_new.get(cid)
             if now is None or cut_span(now) != cut_span(c):

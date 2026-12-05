@@ -3,8 +3,11 @@
 钉住的要求(都只做日期、K 线根数和 node 名的运算,不认事件类型):
 - 范围:有切法记录的股票、有行首(挂 node 或现象时段)或切法记录的股票;只写字不挂行首的不算;别的 pattern 不算;
 - 行首挂的 node 对着哪份切法记录:同一 node、用户那段或它见到的段的外包络和这一块见到的段相交;别的 node、不相交、
-  这一块没有见到的段(none)都对不上;补认按形状认(同一 node、ref 相交,两边都没有 ref 也算),none 块、不带日期的
-  补认都对得上,日期碰到块也不算;一块同时对着拨过的和补认时 block_cuts 两份都给、block_cut 取拨过的;
+  这一块没有见到的段(none)都对不上;补认按形状(同一 node、两边的 ref 都有且相交)或样本日(这一行所在的样本的
+  样本日就是补认记下的 sample_date)认,none 块、不带日期的补认都对得上,日期碰到块也不算;只有一边有 ref、或两边
+  都没有,又不是说它的那个样本时对不上(同一只股票上两个 app 什么都没认出的正样本各补各的;拿掉重挂后块带上 ref,
+  说它的那个样本照样认得回;同一次形状的两个正样本照旧共用一份);一块同时对着拨过的和补认时 block_cuts 两份都给、
+  block_cut 取拨过的;record_day:样本是样本日,反馈没有;
 - 「按你的切法」(hit_user_spans)只用拨过 / 认可的,补认、否认不算;
 - 原子组:每个原子各进一组(一行两个原子就在两组);没有原子的共享行按共享标识成组、不共享的按「反馈编号/行号」;
   旧反馈按 issue 值或反馈编号;
@@ -51,12 +54,18 @@ def test_symbols_with_cuts_and_heads():
 
 def test_block_matches_cut_by_node_and_overlap():
     block = {"node": "step", "seen": [[D[0], D[4]]], "ver": "v"}
-    assert heads.block_hits_cut(block, _cut(end=D[6]))                                   # 见到的段相交
-    assert heads.block_hits_cut(block, _cut(seen=((D[5], D[8]),), start=D[3]))           # 用户那段相交
-    assert not heads.block_hits_cut(block, _cut(node="plat"))
-    assert not heads.block_hits_cut(block, _cut(seen=((D[5], D[8]),)))
-    assert not heads.block_hits_cut({**block, "seen": []}, _cut())
-    assert heads.block_cut(block, [_cut(node="plat"), {**_cut(), "id": "c-pc-2"}])["id"] == "c-pc-2"
+    assert heads.block_hits_cut(block, _cut(end=D[6]), None)                             # 见到的段相交
+    assert heads.block_hits_cut(block, _cut(seen=((D[5], D[8]),), start=D[3]), None)     # 用户那段相交
+    assert not heads.block_hits_cut(block, _cut(node="plat"), None)
+    assert not heads.block_hits_cut(block, _cut(seen=((D[5], D[8]),)), None)
+    assert not heads.block_hits_cut({**block, "seen": []}, _cut(), None)
+    assert not heads.block_hits_cut({**block, "seen": []}, _cut(), D[2])                 # 样本日只管补认
+    assert heads.block_cut(block, [_cut(node="plat"), {**_cut(), "id": "c-pc-2"}], None)["id"] == "c-pc-2"
+
+
+def test_record_day_is_sample_date_only():
+    assert heads.record_day({"id": "s-pc-1", "date": D[3], "judgment": "pos"}) == D[3]
+    assert heads.record_day({"id": "f-pc-1", "start": D[3], "end": D[3], "target": "point"}) is None
 
 
 def test_add_matches_block_by_shape_not_by_dates():
@@ -64,23 +73,54 @@ def test_add_matches_block_by_shape_not_by_dates():
     add = _cut(seen=(), add=True, ref=ref)
     none_block = {"node": "step", "seen": [], "ver": "v", "ref": [D[2], D[3]]}
     event_block = {"node": "step", "seen": [[D[10], D[12]]], "ver": "v", "ref": ref}
-    assert heads.block_hits_cut(none_block, add)                                  # none 块:ref 相交
-    assert heads.block_hits_cut(event_block, {**add, "start": D[20], "end": D[21]})   # 带日期、日期在别处:照样是这一块的
-    assert heads.block_hits_cut(event_block, add)                                 # 不带日期
-    assert not heads.block_hits_cut({**event_block, "ref": [D[5], D[6]]}, add)    # 另一次形状
-    assert not heads.block_hits_cut({**event_block, "node": "plat"}, add)
+    assert heads.block_hits_cut(none_block, add, None)                                  # none 块:ref 相交
+    assert heads.block_hits_cut(event_block, {**add, "start": D[20], "end": D[21]}, None)   # 带日期、日期在别处:照样是这一块的
+    assert heads.block_hits_cut(event_block, add, None)                                 # 不带日期
+    assert not heads.block_hits_cut({**event_block, "ref": [D[5], D[6]]}, add, None)    # 另一次形状
+    assert not heads.block_hits_cut({**event_block, "node": "plat"}, add, None)
     assert not heads.block_hits_cut({"node": "step", "seen": [[D[1], D[2]]], "ver": "v"},
-                                    {**add, "start": D[1], "end": D[2]})          # 块没有 ref:日期碰上也不算
+                                    {**add, "start": D[1], "end": D[2]}, None)          # 块没有 ref:日期碰上也不算
     bare = _cut(seen=(), add=True)
-    assert heads.block_hits_cut({"node": "step", "seen": [], "ver": "v"}, bare)   # 两边都没有 ref
-    assert not heads.block_hits_cut(none_block, bare)
+    assert not heads.block_hits_cut({"node": "step", "seen": [], "ver": "v"}, bare, D[3])   # 两边都没有 ref、又不带样本日
+    assert not heads.block_hits_cut(none_block, bare, None)
     dialed = {**_cut(seen=((D[10], D[12]),), end=D[13]), "id": "c-pc-3"}
-    assert heads.block_cut(event_block, [{**add, "id": "c-pc-2"}, dialed])["id"] == "c-pc-3"
-    assert heads.block_cut(event_block, [{**add, "id": "c-pc-2"}])["id"] == "c-pc-2"
-    both = heads.block_cuts(event_block, [{**add, "id": "c-pc-2"}, dialed])
+    assert heads.block_cut(event_block, [{**add, "id": "c-pc-2"}, dialed], None)["id"] == "c-pc-3"
+    assert heads.block_cut(event_block, [{**add, "id": "c-pc-2"}], None)["id"] == "c-pc-2"
+    both = heads.block_cuts(event_block, [{**add, "id": "c-pc-2"}, dialed], None)
     assert [c["id"] for c in both] == ["c-pc-3", "c-pc-2"]
-    assert heads.block_cuts(event_block, [dialed]) == (dialed, None)
-    assert heads.block_cuts({**event_block, "node": "plat"}, [dialed]) == (None, None)
+    assert heads.block_cuts(event_block, [dialed], None) == (dialed, None)
+    assert heads.block_cuts({**event_block, "node": "plat"}, [dialed], None) == (None, None)
+
+
+def test_add_on_two_unrecognised_samples_stays_with_its_own_sample():
+    """同一只股票、同一个 app,两个正样本(D[5]、D[9])这一天 app 什么都没认出(块没有 ref):第一个补的只认回第一个,
+    第二个不认它;第二个自己补的一份(另一段日子)只认回第二个。"""
+    none_block = {"node": "step", "seen": [], "ver": "v"}
+    first = {**_cut(seen=(), add=True, start=D[2], end=D[4], sample_date=D[5]), "id": "c-pc-1"}
+    second = {**_cut(seen=(), add=True, start=D[7], end=D[8], sample_date=D[9]), "id": "c-pc-2"}
+    assert heads.block_hits_cut(none_block, first, D[5])
+    assert not heads.block_hits_cut(none_block, first, D[9])
+    assert heads.block_cuts(none_block, [first, second], D[5]) == (None, first)
+    assert heads.block_cuts(none_block, [first, second], D[9]) == (None, second)
+    assert heads.block_cuts(none_block, [first, second], None) == (None, None)     # 反馈:哪个样本都不是
+
+
+def test_add_still_found_after_block_regains_ref():
+    """拿掉重挂:说它的那个正样本上块按当前版重取、带上了基准 event 起止,补认(当时不带 ref)照样认得回;
+    别的样本上同一次形状的块认不上它(补认没有 ref)。"""
+    add = _cut(seen=(), add=True, start=D[2], end=D[4], sample_date=D[5])
+    regained = {"node": "step", "seen": [[D[2], D[4]]], "ver": "v2", "ref": [D[1], D[4]], "seen_from": "hit"}
+    assert heads.block_hits_cut(regained, add, D[5])
+    assert not heads.block_hits_cut(regained, add, D[6])
+
+
+def test_add_shared_by_samples_on_one_shape():
+    """同一次形状(两边都有基准 event 起止且共用 K 线)的两个正样本照旧共用一份补认(补认记的是第一个的样本日)。"""
+    add = _cut(seen=(), add=True, start=D[2], end=D[4], ref=[D[1], D[6]], sample_date=D[5])
+    block = {"node": "step", "seen": [], "ver": "v", "ref": [D[3], D[8]]}
+    assert heads.block_hits_cut(block, add, D[5])
+    assert heads.block_hits_cut(block, add, D[9])
+    assert not heads.block_hits_cut({**block, "ref": [D[20], D[22]]}, add, D[9])     # 另一次形状、不是说它的样本
 
 
 def test_group_places_by_atom_shared_line_and_old_issue():

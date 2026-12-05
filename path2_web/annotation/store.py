@@ -55,7 +55,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
                  feedback?: [{id, pattern, app_id, app_ver, start, end, target, source, answer?,
                               note?, nodes?, dag?, issue?, family_start?, reference?, lines?}],
                  annotated_cuts?: [{id, pattern, app_id, app_ver, node, seen, start?, end?, deny?, add?,
-                                    ref?, note?}]}]}
+                                    ref?, note?, sample_date?}]}]}
 
 - machine 是读的这台机器;data_fingerprint 是标注所依据的训练段副本指纹:全部批次记的都是同一个时取它,
   批次之间不一致或还没有批次时为 null。拿它和本机副本的指纹比,就知道标注和眼下读的 K 线是不是同一份;
@@ -141,10 +141,10 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
   seen(见到的段 [[start, end], …],同行首挂的 node 的 seen);
 - 可有:start、end(动过的那一头,绝对日期;认可的那一头也存在这里,是不是认可看它等不等于见到的段那一头,
   不另加字段);deny(否认,只存 true);add(补认,只存 true);ref(这次形状的基准 event 起止 [start, end],
-  取不到时不带);note(可选的一句话,非空)。
+  取不到时不带);note(可选的一句话,非空);sample_date(说这份补认的那个正样本的样本日,只跟 add 一起出现)。
 - 三种写法:拨过或认可过的——seen 非空,start、end 至少一个;否认——seen 非空(否认的是哪一个 event),
-  不带 start、end;补认——seen 为空数组(不绑事件组),start、end 都带或都不带。deny 与 add 互斥。
-  日期一律不晚于训练段末日。
+  不带 start、end;补认——seen 为空数组(不绑事件组),start、end 都带或都不带,sample_date 可带可不带(不带的
+  是旧形状,照收)。deny 与 add 互斥。日期一律不晚于训练段末日。
 - 身份:同一只股票、同一个 app、同一个 node 上,用户那段(cut_span:动过的头取用户的,没动的头取见到的段;否认取
   见到的段)共用至少一根 K 线的就是同一份。只比日期,不随 app 版本变;本批动到的记录和另一份相交 → 整批拒收
   (annotated_cut_duplicate)。不带日期的补认没有段,不和谁相交。两台机器同步前各建一份、同步后才相交的,
@@ -237,7 +237,7 @@ _VALUE_KEYS = {
     "feedback": (("id", "symbol", "pattern", "app_id", "app_ver", "start", "end", "target", "source"),
                  ("answer", "note", "nodes", "dag", "issue", "family_start", "reference", "lines")),
     "annotated_cut": (("id", "symbol", "pattern", "app_id", "app_ver", "node", "seen"),
-                      ("start", "end", "deny", "add", "ref", "note")),
+                      ("start", "end", "deny", "add", "ref", "note", "sample_date")),
 }
 _LINE_KEYS = (("body",), ("nodes", "stretch", "issue", "from"))                    # 一行:(必填键, 可选键)
 _BLOCK_KEYS = (("node", "seen", "ver"), ("ref", "show", "seen_from"))               # 行首挂的一个 node
@@ -1232,6 +1232,10 @@ def _cut_problems(v: dict, bad) -> None:
             _check_date(key, v[key], b)
     if "ref" in v:
         _check_pair("ref", v["ref"], b)
+    if "sample_date" in v:
+        if "add" not in v:
+            b("sample_date 只跟补认(add)一起出现:记的是说这份补认的那个正样本的样本日")
+        _check_date("sample_date", v["sample_date"], b)
     if "note" in v and not _nonempty(v["note"]):
         b("note 应为非空字符串,没写就不带这个键")
     for key in ("deny", "add"):
