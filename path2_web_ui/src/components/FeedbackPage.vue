@@ -41,7 +41,7 @@
           </div>
           <!-- all to text 的确认:这个原子用在几处,分四类数;盲看标记改不了、照原样留下 -->
           <div v-if="g.kind === 'atom' && confirming === g.key" class="ann-row fb-confirm" data-testid="feedback-to-text-confirm">
-            <span class="ann-k" data-testid="feedback-to-text-here" :title="tipText(HERE_TIP)">group {{ placesOf(g).here.length }}</span>
+            <span class="ann-k" data-testid="feedback-to-text-group" :title="tipText(GROUP_TIP)">group {{ placesOf(g).group.length }}</span>
             <span class="ann-k" data-testid="feedback-to-text-samples"
                   :title="tipText(SAMPLES_TIP)">samples {{ placesOf(g).samples.length }}</span>
             <span class="ann-k" data-testid="feedback-to-text-other"
@@ -208,7 +208,8 @@ const heldTip = computed<Bi | null>(() => openDraftsTip(openDrafts.value))
 watch(groups, (gs) => { if (confirming.value && !gs.some(g => g.key === confirming.value)) confirming.value = null })
 /** 一个原子组的原子用在哪几处(四类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
-  (ann.state ? atomPlaces(ann.state, g.text, ann.currentPattern) : { here: [], samples: [], other: [], blind: [] })
+  (ann.state ? atomPlaces(ann.state, g.text, ann.currentPattern) : { group: [], samples: [], other: [], blind: [] })
+/** all to text:在这一组下开 / 收确认行(同时只开一行);有面板开着没存时不做事。 */
 function askToText(key: string): void {
   if (held.value) return
   confirming.value = confirming.value === key ? null : key
@@ -225,13 +226,13 @@ const TO_TEXT_TIP = bi('all to text: turn this 原子 back into plain words in e
   + 'Shows the counts first and asks; the last one can be undone',
                        'all to text：把这个原子在所有用到它的地方（所有 pattern 的 feedback、sample 的 note）一起退回普通文字，'
   + '字不动；盲看标记改不了，照原样留着。先列出各处的数、问一下；最近这一次可以撤销')
-const HERE_TIP = bi('places listed in this group (feedback of the current pattern)', '这一组列着的处数（当前 pattern 的 feedback）')
+const GROUP_TIP = bi('places listed in this group (feedback of the current pattern)', '这一组列着的处数（当前 pattern 的 feedback）')
 const SAMPLES_TIP = bi('samples whose note uses this 原子 (every pattern)', 'note 里用着这个原子的 sample 数（不分 pattern）')
 const OTHER_TIP = bi('feedback of other patterns that uses this 原子', '别的 pattern 里用着这个原子的 feedback 数')
 const BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep it',
                      '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着这个原子')
-const CONFIRM_TIP = bi('turn it back into plain words in all these places, saved in one batch (undo at the top of the chart)',
-                       '在这些地方一起退回普通文字，一批存完（图上方可以撤销）')
+const CONFIRM_TIP = bi('turn it back into plain words in all these places, saved in one batch (undo is at the top of the chart)',
+                       '在这些地方一起退回普通文字，一批存完（图上方有 undo）')
 const CANCEL_TIP = bi('do nothing', '不改')
 
 function jump(r: FeedbackRow): void {

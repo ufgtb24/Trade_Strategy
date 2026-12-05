@@ -240,10 +240,10 @@ export interface LastDeletion {
 }
 
 /**
- * 最近一次原子退回(界面上一行 to text … undo):原子的字、改了哪几条记录的哪几行(撤销照它换回)、这次退回的动作本身
- * (保存没成时据它把记录撤掉)。
+ * 最近一次原子退回(界面上一行 to text … undo):哪个原子、改了哪几条记录的哪几行(record,撤销照它换回)、这次退回的
+ * 动作本身(保存没成时据它把记录撤掉)。
  */
-export interface LastToText { atom: string; record: ToTextRecord; intent: Intent }
+export interface LastToText { record: ToTextRecord; intent: Intent }
 
 /** 由删除那一批操作(在 r 上算出的)和删前的状态,记下删前的值与顺带拿掉的那几项;什么都没删为 null。 */
 function deletionRecord(r: AnnRead, ops: readonly AnnOp[], intent: Intent): LastDeletion | null {
@@ -867,7 +867,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     const record = toTextRecord(r.state, atom)
     if (!record.places.length) return
     const it: Intent = rr => toTextOps(rr, atom)
-    lastToText.value = { atom, record, intent: it }
+    lastToText.value = { record, intent: it }
     lastDeletion.value = null
     commit(it)
   }

@@ -32,7 +32,7 @@ export function useOpenDrafts(): ComputedRef<OpenDraft[]> {
 const DRAFT_TEXT: Record<OpenDraft, Bi> = {
   feedback: bi('the feedback panel', 'feedback 面板'),
   cut: bi('the cut panel', 'cut 面板'),
-  note: bi("the selected sample's note (not saved)", '选中的 sample 的 note（有没存的改动）'),
+  note: bi("the changes not saved in the selected sample's note", '选中的 sample 的 note 里没存的改动'),
 }
 
 /** 点不了时的悬停:先存或关掉开着的那几样;都没开为 null。 */

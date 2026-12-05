@@ -60,10 +60,10 @@ const smpOf = (r: AnnRead, id: string) => r.state.charts.flatMap(c => c.samples)
 describe('用到它的各处', () => {
   it('分四类,一处 = 一条记录;旧形状的反馈没有原子不算', () => {
     expect(atomPlaces(read().state, X, 'W底')).toEqual({
-      here: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-3'], other: ['f-pc-5'], blind: ['f-pc-6'],
+      group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-3'], other: ['f-pc-5'], blind: ['f-pc-6'],
     })
     // f-pc-9 的盲看标记里 X 是普通字,不算
-    expect(atomPlaces(read().state, '缩量', 'W底')).toEqual({ here: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-2'], other: [], blind: [] })
+    expect(atomPlaces(read().state, '缩量', 'W底')).toEqual({ group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-2'], other: [], blind: [] })
   })
   it('当前 pattern 为 unsorted 时用户自己挑的反馈都算别的 pattern', () => {
     expect(atomPlaces(read().state, X, null).other).toEqual(['f-pc-1', 'f-pc-4', 'f-pc-5'])
@@ -87,7 +87,7 @@ describe('退回这一批', () => {
     expect(smpOf(after, 's-pc-1').note).toBe(`回踩${X}`)
     expect(smpOf(after, 's-pc-3').lines).toEqual([{ body: [X] }])
     expect(fbOf(after, 'f-pc-6')).toEqual(fbOf(r, 'f-pc-6'))                      // 盲看标记照原样
-    expect(atomPlaces(after.state, X, 'W底')).toEqual({ here: [], samples: [], other: [], blind: ['f-pc-6'] })
+    expect(atomPlaces(after.state, X, 'W底')).toEqual({ group: [], samples: [], other: [], blind: ['f-pc-6'] })
     expect(toTextOps(after, X)).toEqual([])                                       // 再退一次没什么可改
   })
   it('记下改了哪几条记录的哪几行、改前改后', () => {

@@ -547,7 +547,7 @@ describe('all to text', () => {
     expect(btn.attributes('title')).toContain('every place that uses it')
     await btn.trigger('click')
     const row = group(w, `atom:${X}`).get('[data-testid="feedback-to-text-confirm"]')
-    expect(['here', 'samples', 'other', 'blind'].map(k => row.get(`[data-testid="feedback-to-text-${k}"]`).text()))
+    expect(['group', 'samples', 'other', 'blind'].map(k => row.get(`[data-testid="feedback-to-text-${k}"]`).text()))
       .toEqual(['group 2', 'samples 1', 'other_patterns 1', 'blind_kept 1'])
     expect(fake.batches).toEqual([])
     // cancel 收起、不存
@@ -646,7 +646,7 @@ describe('all to text', () => {
     expect(note.dirty).toBe(true)
     const btn = () => group(w, `atom:${X}`).get('[data-testid="feedback-group-to-text"]')
     expect(btn().attributes('disabled')).toBeDefined()
-    expect(btn().attributes('title')).toContain("the selected sample's note (not saved)")
+    expect(btn().attributes('title')).toContain("the changes not saved in the selected sample's note")
     note.discard()
     await settle()
     expect(btn().attributes('disabled')).toBeUndefined()

@@ -835,10 +835,14 @@ function mark(i: number) {
   if (!el || !line) return
   const r = markAtom(line.text, line.atoms ?? [], el.selectionStart, el.selectionEnd)
   if (typeof r === 'string') return
-  expectChange({ kind: 'edit', struct: [], caret: { line: i, s: r.span.e, e: r.span.e } })
-  props.ops.setText(i, line.text, r.atoms)
-  el.setSelectionRange(r.span.e, r.span.e)
-  prevSel = { line: i, s: r.span.e, e: r.span.e }
+  setAtoms(i, el, r.atoms, r.span.e, r.span.e)
+}
+/** 第 i 行只换原子区间(字不动),记一步撤销,光标、选区放到 [s, e)(标原子、退回普通文字用)。 */
+function setAtoms(i: number, el: HTMLTextAreaElement, atoms: AtomSpan[], s: number, e: number) {
+  expectChange({ kind: 'edit', struct: [], caret: { line: i, s, e } })
+  props.ops.setText(i, props.lines[i].text, atoms)
+  el.setSelectionRange(s, e)
+  prevSel = { line: i, s, e }
   sel.value = { ...prevSel }
 }
 function markCur() { if (sel.value) mark(sel.value.line) }
@@ -850,12 +854,7 @@ function unmark(i: number) {
   if (!el || !line) return
   const s = el.selectionStart, e = el.selectionEnd
   const a = atomAt(line.atoms ?? [], s, e)
-  if (!a) return
-  expectChange({ kind: 'edit', struct: [], caret: { line: i, s, e } })
-  props.ops.setText(i, line.text, unmarkAtom(line.atoms ?? [], a))
-  el.setSelectionRange(s, e)
-  prevSel = { line: i, s, e }
-  sel.value = { ...prevSel }
+  if (a) setAtoms(i, el, unmarkAtom(line.atoms ?? [], a), s, e)
 }
 function unmarkCur() { if (sel.value) unmark(sel.value.line) }
 

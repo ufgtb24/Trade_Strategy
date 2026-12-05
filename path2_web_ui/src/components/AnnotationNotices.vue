@@ -46,7 +46,7 @@
               @click="ann.lastDeletion = null">ok</button>
     </div>
     <div v-if="ann.lastToText" class="notice" data-testid="notice-to-text" :title="tipText(TO_TEXT_TIP)">
-      <span class="key">to text</span><span class="biz" data-testid="notice-to-text-atom">{{ ann.lastToText.atom }}</span>
+      <span class="key">to text</span><span class="biz" data-testid="notice-to-text-atom">{{ ann.lastToText.record.atom }}</span>
       <span class="key" :title="tipText(TO_TEXT_PLACES_TIP)">places {{ ann.lastToText.record.places.length }}</span>
       <button type="button" class="ok" data-testid="notice-to-text-undo" :disabled="openDrafts.length > 0"
               :title="tipText(openDraftsTip(openDrafts) ?? TO_TEXT_UNDO_TIP)" @click="undoToText">undo</button>

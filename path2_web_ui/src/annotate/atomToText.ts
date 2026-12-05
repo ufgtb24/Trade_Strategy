@@ -5,12 +5,12 @@
  * 原话里字为它的那些原子。
  *
  * 用到它的地方(atomPlaces;一处 = 用到它的一条记录,同一条里用了几次算一处,同 annotate/hints.ts):
- * - here:当前 pattern 里用户自己挑的反馈(侧栏那一组列着的就是这些);
+ * - group:当前 pattern 里用户自己挑的反馈(侧栏那一组列着的就是这些);
  * - samples:样本的 note(正、负样本共用一个编辑器,都算;不分 pattern);
  * - other:别的 pattern 里用户自己挑的反馈;
  * - blind:盲看标记(反馈那种记录、来源不是 picked;不分 pattern)。创建后不能改(存储规则 blind_immutable),照原样留下。
  *
- * 退回(toTextRecord、toTextOps):here、samples、other 各处原话里的这个原子都换成同样的字,和前后的字串并成一个
+ * 退回(toTextRecord、toTextOps):group、samples、other 各处原话里的这个原子都换成同样的字,和前后的字串并成一个
  * (atomText.ts 的 bodyWithoutAtom);字一个不动,所以 note 不变;行首、共享标识、其余键都不动。共享同一行的各处
  * 都是用户自己挑的反馈、都在这几类里,同一批一起改,改完仍一样(后端「共享的一行各处一样」照常过)。
  *
@@ -20,12 +20,12 @@
  */
 import { bodyHasAtom, bodyWithoutAtom, sameBody } from './atomText'
 import {
-  baseOf, copyAnnLine, feedbackValue, linesNote, sampleValue, withSampleNote,
+  baseOf, copyAnnLine, copyBody, feedbackValue, linesNote, sampleValue, withSampleNote,
   type AnnBodyPart, type AnnLine, type AnnOp, type AnnRead, type AnnState,
 } from './model'
 
 /** 用到一个原子的各处,分四类(编号;见模块说明)。 */
-export interface AtomPlaces { here: string[]; samples: string[]; other: string[]; blind: string[] }
+export interface AtomPlaces { group: string[]; samples: string[]; other: string[]; blind: string[] }
 
 /** 退回时改的一行:第几行(从 0 起)、改之前与改之后的原话。 */
 export interface ToTextLine { k: number; before: AnnBodyPart[]; after: AnnBodyPart[] }
@@ -40,15 +40,15 @@ const uses = (lines: readonly AnnLine[] | undefined, atom: string) => (lines ?? 
  * 用到原子 atom 的各处,按四类分开(编号按标注里的先后)。
  * @param state 标注状态
  * @param atom 原子的字
- * @param pattern 当前 pattern(null 为 unsorted:那时没有 here,用户自己挑的反馈都算 other)
+ * @param pattern 当前 pattern(null 为 unsorted:那时没有 group,用户自己挑的反馈都算 other)
  */
 export function atomPlaces(state: AnnState, atom: string, pattern: string | null): AtomPlaces {
-  const out: AtomPlaces = { here: [], samples: [], other: [], blind: [] }
+  const out: AtomPlaces = { group: [], samples: [], other: [], blind: [] }
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
       if (!uses(f.lines, atom)) continue
       if (f.source !== 'picked') out.blind.push(f.id)
-      else if (pattern !== null && f.pattern === pattern) out.here.push(f.id)
+      else if (pattern !== null && f.pattern === pattern) out.group.push(f.id)
       else out.other.push(f.id)
     }
     for (const s of c.samples) if (uses(s.lines, atom)) out.samples.push(s.id)
@@ -61,7 +61,7 @@ function changedLines(lines: readonly AnnLine[], atom: string): ToTextLine[] {
   const out: ToTextLine[] = []
   lines.forEach((l, k) => {
     if (!bodyHasAtom(l.body, atom)) return
-    out.push({ k, before: l.body.map(x => (typeof x === 'string' ? x : { atom: x.atom })), after: bodyWithoutAtom(l.body, atom) })
+    out.push({ k, before: copyBody(l.body), after: bodyWithoutAtom(l.body, atom) })
   })
   return out
 }
@@ -72,22 +72,14 @@ function changedLines(lines: readonly AnnLine[], atom: string): ToTextLine[] {
  */
 export function toTextRecord(state: AnnState, atom: string): ToTextRecord {
   const places: ToTextPlace[] = []
-  for (const c of state.charts) {
-    for (const f of c.feedback ?? []) {
-      if (f.source !== 'picked' || !f.lines) continue
-      const lines = changedLines(f.lines, atom)
-      if (lines.length) places.push({ kind: 'feedback', id: f.id, lines })
-    }
-    for (const s of c.samples) {
-      if (!s.lines) continue
-      const lines = changedLines(s.lines, atom)
-      if (lines.length) places.push({ kind: 'sample', id: s.id, lines })
-    }
+  for (const t of currentLines(state).values()) {
+    const lines = changedLines(t.lines, atom)
+    if (lines.length) places.push({ kind: t.kind, id: t.id, lines })
   }
   return { atom, places }
 }
 
-/** 一条要改的记录:股票、改之前存下的值、改后的各行。 */
+/** 一条能改的记录(用户自己挑的反馈、样本):种类、编号、各行(一份拷贝,就地改)、改过没有(没改的不写)。 */
 interface Touched { kind: 'feedback' | 'sample'; id: string; lines: AnnLine[]; changed: boolean }
 
 /** 各行改好之后给出写操作:反馈的 note 照 lines 重新连(字没变,所以不变);样本照 withSampleNote 换。没变的不写。 */
@@ -112,7 +104,8 @@ function writeOps(r: AnnRead, touched: Iterable<Touched>): AnnOp[] {
   return ops
 }
 
-/** 各条记录现在的各行(拷一份),按「种类:编号」认;已不在的、盲看标记不在里面。 */
+/** 能改的各条记录(用户自己挑的、带 lines 的反馈,带 lines 的样本)现在的各行(拷一份),按「种类:编号」认,次序同
+ *  标注里的(一张图先反馈、后样本);盲看标记、旧形状的反馈不在里面。 */
 function currentLines(state: AnnState): Map<string, Touched> {
   const out = new Map<string, Touched>()
   for (const c of state.charts) {
@@ -150,7 +143,7 @@ export function undoToTextOps(r: AnnRead, rec: ToTextRecord): AnnOp[] {
     for (const x of p.lines) {
       const l = t.lines[x.k]
       if (!l || !sameBody(l.body, x.after)) continue
-      t.lines[x.k] = { ...l, body: x.before.map(e => (typeof e === 'string' ? e : { atom: e.atom })) }
+      t.lines[x.k] = { ...l, body: copyBody(x.before) }
       t.changed = true
       if (l.issue) shared.set(l.issue, { after: x.after, before: x.before })
     }
@@ -160,7 +153,7 @@ export function undoToTextOps(r: AnnRead, rec: ToTextRecord): AnnOp[] {
     t.lines.forEach((l, k) => {
       const s = l.issue ? shared.get(l.issue) : undefined
       if (!s || !sameBody(l.body, s.after)) return
-      t.lines[k] = { ...l, body: s.before.map(e => (typeof e === 'string' ? e : { atom: e.atom })) }
+      t.lines[k] = { ...l, body: copyBody(s.before) }
       t.changed = true
     })
   }
