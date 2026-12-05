@@ -101,10 +101,10 @@ describe('LinesEditor 的悬停说明两版', () => {
       + "to move it one bar (Shift: 5); Space: the app cuts this end right (agree); Backspace: back to the app's day")
     expect(groups()).toEqual(['2 事件 groups of step here; bound to group 2. Click to bind the next one',
       '3 事件 groups of plat here; bound to none of them (taken from an earlier app). Click to bind the next one'])
-    expect(add()).toEqual(['add: a step should be here. Click again to take it back',
+    expect(add()).toEqual(['add: one step should be here. Click again to take it back',
       'waiting for a drag on the 主图 (a click is one day) for the dates of this add; Esc stops waiting and keeps the add '
       + 'without dates. Click add again to take it back',
-      'add: a step should be here. Click, then drag a span on the 主图 for its dates (a click is one day), or press Esc '
+      'add: one step should be here. Click, then drag a span on the 主图 for its dates (a click is one day), or press Esc '
       + 'to leave it without dates'])
     expect(stretch()[1]).toBe('stretch: the thing this line describes happened on these days; it says nothing about '
       + 'how any node is cut (2025-01-03 → each buy point)\n原子 are read against the 现象时段; whole-span 原子 against the node')

@@ -375,7 +375,7 @@ const ADD_OFF_HINT = bi('Click, then drag a span on the 主图 for its dates (a 
 /** add 按钮的悬停:补认是什么、怎么给日期;正在等时写等什么 */
 function addTitle(node: string, a: AddView): Bi {
   if (a.waiting) return ADD_WAIT_HINT
-  const what = bi(`add: a ${node} should be here. `, `add：这里该有一个 ${node}。`)
+  const what = bi(`add: one ${node} should be here. `, `add：这里该有一个 ${node}。`)
   return biJoin([what, a.on ? ADD_ON_HINT : ADD_OFF_HINT])
 }
 const HIDDEN_HINT = bi('dates hidden on screen only; a 切法 on it is kept', '日期只是屏幕上收起了；它上面的切法照样留着')

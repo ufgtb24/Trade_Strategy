@@ -6,7 +6,8 @@ import { candidateShapes, hitShapes, overlaps, type HitShape } from '../src/anno
 
 /**
  * 行首的否认、补认、买点 node 只挂不拨、见到的段的退路(原子反馈 spec 第 2 节「认可、否认、补认」「几种 node」
- * 「买点 node 只能挂、不能拨」「这一处当前版已不买时」;第 3 节「存什么」里否认标记与补认)。
+ * 「买点 node 只能挂、不能拨」「这一处当前版已不买时」;第 3 节「存什么」里否认标记与补认)。补认在反馈上不新补,
+ * 只看已存着的那份照样显示、能重拖、能点掉。
  *
  * new_step 对 pattern W底(基准 node step,股票 CRNC),配一份手写的 mapping(e2e 后端从临时目录读);标注用
  * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(指纹换成测试后端本机副本的),另预置两条「当前版这一处
@@ -16,12 +17,14 @@ import { candidateShapes, hitShapes, overlaps, type HitShape } from '../src/anno
  * 覆盖(串行,后一条不依赖前一条存下的东西,只是共用一个后端):
  * 1. deny:存成带否认标记、不带起止的切法记录(见到的段、版本、ref 照块);否认时日期划掉、拨不动;悬停写明「不该单独
  *    算一次」怎么说;重开显示否认。截图 feedback-deny-add-panel.png。
- * 2. add 不带日期:点 add 后在等你拖一段,Esc 只退出等待、面板还开着,存成 seen 为空、带 add、不带起止的一份。
- * 3. add 带日期(还该有另一次):等的时候在主图上拖一段,日期给它(不平移、不弹新面板),存成带起止的补认。
+ * 2. 反馈上不新补认(票 26:补认只在正样本行首的 none 块上补):有事件的块上没有 add。
+ * 3. 已存着的补认(预置一份以前补的、old_plat 上、ref 照那一天的基准 event 起止):反馈行首挂 old_plat,add 亮着、日期是
+ *    存着的;点日期重新等你拖一段,Esc 只退出等待、面板还开着;再点日期在主图上拖一段,日期换了(不平移、不弹新面板);
+ *    再点 add 点掉、存:那份记录没了。截图 feedback-stored-add-panel.png。
  * 4. 买点 node(today):挂得上;点了日期再按 ↑、滚轮都拨不动;悬停指向正样本;没有 deny / add;存下来没有它的切法记录。
  * 5. 退路 ①:当前版这一处不买、有候选:挂上的块来自候选(data-from candidate),存下的 seen_from 与重开显示一致。
- * 6. 退路 ② 与 ③:没有候选:基准 node 退到存下的基准 event 起止(块上写 old);新平台空白(none),点 add 在图上拖一段
- *    设日期,存成补认;重开 none 块认回这一份补认,存下的来源与显示一致。
+ * 6. 退路 ② 与 ③:没有候选:基准 node 退到存下的基准 event 起止(块上写 old);新平台空白(none),没有 deny、也没有
+ *    add,悬停不提补认;存下的来源与显示一致,没存出补认。
  *
  * 截图 feedback-fallback-panel.png(第 6 条存之前)。环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -36,11 +39,12 @@ const MAPPING = [
 ].join('\n')
 const CAND = 'f-e2e-951'   // 预置:有候选的那一天(当前版不买)
 const FREE = 'f-e2e-952'   // 预置:没有候选、也不买的那一天
+const ADDED = 'c-e2e-953'  // 预置:famB 第二个买点日 old_plat 上、以前补的一份补认
 
 let backend: Backend | null = null
 /** 挑好的日子:两族里各两个买点日、有候选的一天与它的候选、什么都没有的一天与给它编的旧阶跃 */
 let plan: { dates: string[]; famA: string[]; famB: string[]; candDay: string; cand: HitShape; freeDay: string;
-            oldStep: [string, string] }
+            oldStep: [string, string]; addRef: [string, string]; addDay: string }
 
 const view = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.view[key], k)
 const annOf = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.ann()[key], k)
@@ -157,7 +161,10 @@ async function seed(b: Backend) {
   const fb = (id: string, day: string, spans: [string, string][]) => ({ kind: 'feedback', id, base: null, value: {
     id, symbol: SYMBOL, pattern: PATTERN, app_id: APP, app_ver: 'old-ver', start: day, end: day, target: 'point',
     source: 'picked', note: '以前写的', reference: { node: 'step', spans } } })
-  const ops = [fb(CAND, plan.candDay, [plan.cand.nodes.step[0]]), fb(FREE, plan.freeDay, [plan.oldStep])]
+  const added = { kind: 'annotated_cut', id: ADDED, base: null, value: { id: ADDED, symbol: SYMBOL, pattern: PATTERN,
+    app_id: APP, app_ver: 'old-ver', node: 'old_plat', seen: [], start: plan.addDay, end: plan.addDay, add: true,
+    ref: plan.addRef } }
+  const ops = [fb(CAND, plan.candDay, [plan.cand.nodes.step[0]]), fb(FREE, plan.freeDay, [plan.oldStep]), added]
   const r = await fetch(`${b.base}/annotations/batch`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops }) })
   expect(r.status, await r.clone().text()).toBe(200)
@@ -198,8 +205,11 @@ test.describe('行首的否认、补认、买点 node、见到的段的退路', 
     const i = dates.findIndex((d, k) => k > 40 && !buys.has(d) && !candDays.has(d)
       && Math.abs(k - dates.indexOf(cand!.buys[0])) > 60)
     expect(i, `${SYMBOL} 上要有一天不买、也没有候选`).toBeGreaterThan(0)
+    // 预置的补认:famB 第二个买点日买的那个 hit 的基准 event 起止当 ref(按形状认),日期取它旧平台的终点那一天
+    const addHit = hits.find(h => h.buys.includes(fams[1][1]) && h.refs.length && h.nodes.old_plat?.length)
+    expect(addHit, `${SYMBOL} 上 famB 第二个买点日要有带旧平台的 hit`).toBeTruthy()
     plan = { dates, famA: fams[0], famB: fams[1], candDay: cand!.buys[0], cand: cand!, freeDay: dates[i],
-             oldStep: [dates[i - 8], dates[i - 7]] }
+             oldStep: [dates[i - 8], dates[i - 7]], addRef: addHit!.refs[0], addDay: addHit!.nodes.old_plat[0][1] }
     await seed(backend)
   })
   test.afterAll(() => stopBackend(backend))
@@ -237,53 +247,59 @@ test.describe('行首的否认、补认、买点 node、见到的段的退路', 
     await expect(inBlock(page, 'step', 'head-deny')).toHaveAttribute('data-on', 'true')
   })
 
-  test('add 不带日期:点 add 后等你拖一段,Esc 只退出等待、面板还开着;存成 seen 为空、带 add 的一份', async ({ page }) => {
+  test('反馈上不新补认:有事件的块上没有 add', async ({ page }) => {
     const day = plan.famB[0]
     await openCompare(page, day)
     await openOnDay(page, day)
+    await clickNode(page, 'step')
     await clickNode(page, 'new_plat')
-    await page.keyboard.type('新平台后面还该有一次')
-    const add = inBlock(page, 'new_plat', 'head-add')
-    await add.click()
-    await expect(add).toHaveAttribute('data-waiting', 'true')
+    for (const n of ['step', 'new_plat']) {
+      await expect(blockOf(page, n).locator('.ln-dates')).toHaveCount(1)          // 有事件的块
+      await expect(inBlock(page, n, 'head-deny')).toHaveCount(1)
+      await expect(inBlock(page, n, 'head-add')).toHaveCount(0)
+    }
+    for (let k = 0; k < 3 && await panel(page).count(); k++) await page.keyboard.press('Escape')   // 先收起提示,再关
+    await expect(panel(page)).toHaveCount(0)
+    expect(await cutsOf(page, 'new_plat')).toEqual([])
+  })
+
+  test('已存着的补认:add 亮着、日期在;点日期重新拖一段,Esc 只退出等待;点掉存后那份记录没了', async ({ page }, testInfo) => {
+    const day = plan.famB[1]
+    const dates = await openCompare(page, day)
+    await openOnDay(page, day)
+    await clickNode(page, 'old_plat')
+    await page.keyboard.type('旧平台这次认出来了')
+    const add = inBlock(page, 'old_plat', 'head-add')
+    const shown = inBlock(page, 'old_plat', 'head-add-dates')
     await expect(add).toHaveAttribute('data-on', 'true')
+    await expect(shown).toHaveText(plan.addDay.slice(5))
+    expect(await add.getAttribute('title')).toBe('add: one old_plat should be here. Click again to take it back')
+    // 点日期重新等;Esc 只退出等待,日期不变、面板还开着
+    await shown.click()
+    await expect(add).toHaveAttribute('data-waiting', 'true')
     expect(await fbOf(page, 'escTop')).toBe('await_drag')
     await page.keyboard.press('Escape')
     await expect(panel(page)).toBeVisible()
     await expect(add).toHaveAttribute('data-waiting', 'false')
     await expect(add).toHaveAttribute('data-on', 'true')
-    await save(page)
-    const rec = (chartOf(await annState(page), SYMBOL).feedback as any[]).find(f => f.start === day && f.lines)
-    const block = rec.lines[0].nodes[0]
-    const cuts = await cutsOf(page, 'new_plat')
-    expect(cuts.map(({ id, ...rest }) => rest)).toEqual([{ pattern: PATTERN, app_id: APP, app_ver: block.ver,
-                                                           node: 'new_plat', seen: [], add: true, ref: block.ref }])
-  })
-
-  test('add 带日期(还该有另一次):等的时候在主图上拖一段,日期给它,不平移、不弹新面板;存成带起止的补认', async ({ page }) => {
-    const day = plan.famB[1]
-    const dates = await openCompare(page, day)
-    await openOnDay(page, day)
-    await clickNode(page, 'old_plat')
-    await page.keyboard.type('旧平台之前还该有一段')
-    await inBlock(page, 'old_plat', 'head-add').click()
+    await expect(shown).toHaveText(plan.addDay.slice(5))
+    // 再点日期,在主图上拖一段:日期给它,不平移、不弹新面板
+    await shown.click()
     const opens = await fbOf(page, 'opens')
     const zoom = await page.evaluate(() => JSON.stringify((window as any).__e2e.chartMain().getOption().dataZoom[0]))
     const [a, b] = await dragSpanNear(page, dates, day)
-    const shown = inBlock(page, 'old_plat', 'head-add-dates')
     await expect(shown).toHaveText(`${a.slice(5)}→${b.slice(5)}`)
-    await expect(inBlock(page, 'old_plat', 'head-add')).toHaveAttribute('data-waiting', 'false')
+    await expect(add).toHaveAttribute('data-waiting', 'false')
     expect(await fbOf(page, 'opens')).toBe(opens)                     // 没有关旧开新
     expect(await page.evaluate(() => JSON.stringify((window as any).__e2e.chartMain().getOption().dataZoom[0]))).toBe(zoom)
-    await expect(panel(page)).toBeVisible()
+    await shot(page, testInfo, 'feedback-stored-add-panel.png')
+    // 点掉 add、存:那份记录没了
+    await add.click()
+    await expect(add).toHaveAttribute('data-on', 'false')
+    await expect(shown).toHaveCount(0)
     await panel(page).locator('[data-testid="feedback-note"]').last().click()
     await save(page)
-    const rec = (chartOf(await annState(page), SYMBOL).feedback as any[]).find(f => f.start === day && f.lines)
-    const block = rec.lines[0].nodes[0]
-    const cuts = await cutsOf(page, 'old_plat')
-    expect(cuts.map(({ id, ...rest }) => rest)).toEqual([{ pattern: PATTERN, app_id: APP, app_ver: block.ver,
-                                                           node: 'old_plat', seen: [], start: a, end: b, add: true,
-                                                           ref: block.ref }])
+    expect(await cutsOf(page, 'old_plat')).toEqual([])
   })
 
   test('买点 node(today)只能挂:拨不动,悬停指向正样本,没有 deny / add;存下来没有它的切法记录', async ({ page }) => {
@@ -329,8 +345,8 @@ test.describe('行首的否认、补认、买点 node、见到的段的退路', 
     for (const n of ['step', 'today']) await expect(blockOf(page, n)).toHaveAttribute('data-from', 'candidate')
   })
 
-  test('退路 ②③:没有候选:基准 node 退到存下的段(old);新平台空白,点 add 在图上拖一段设日期,存成补认;重开认回', async ({ page }, testInfo) => {
-    const dates = await openCompare(page, plan.freeDay)
+  test('退路 ②③:没有候选:基准 node 退到存下的段(old);新平台空白(none),没有 deny、也没有 add;存下的来源与显示一致', async ({ page }, testInfo) => {
+    await openCompare(page, plan.freeDay)
     await openRecord(page, FREE)
     await clickNode(page, 'step')
     await clickNode(page, 'new_plat')
@@ -340,9 +356,8 @@ test.describe('行首的否认、补认、买点 node、见到的段的退路', 
     await expect(blockOf(page, 'new_plat')).toHaveAttribute('data-from', '')
     await expect(blockOf(page, 'new_plat').locator('.ann-nil')).toHaveText('none')
     await expect(inBlock(page, 'new_plat', 'head-deny')).toHaveCount(0)
-    await inBlock(page, 'new_plat', 'head-add').click()
-    const [a, b] = await dragSpanNear(page, dates, plan.freeDay)
-    await expect(inBlock(page, 'new_plat', 'head-add-dates')).toHaveText(`${a.slice(5)}→${b.slice(5)}`)
+    await expect(inBlock(page, 'new_plat', 'head-add')).toHaveCount(0)              // 反馈上不新补认,none 块也没有
+    expect(await blockOf(page, 'new_plat').getAttribute('title')).toBe('new_plat: no 事件 of it here in the current app')
     await panel(page).locator('[data-testid="feedback-note"]').last().click()
     await page.keyboard.type('这里该有新平台')
     await shot(page, testInfo, 'feedback-fallback-panel.png')
@@ -352,12 +367,10 @@ test.describe('行首的否认、补认、买点 node、见到的段的退路', 
     expect(blocks.map((x: any) => [x.node, x.seen_from ?? null, x.ver])).toEqual([['step', 'old', 'old-ver'],
                                                                                  ['new_plat', null, blocks[1].ver]])
     expect(blocks[0].seen).toEqual([plan.oldStep])
-    expect(await cutsOf(page, 'new_plat')).toEqual(expect.arrayContaining([expect.objectContaining({
-      node: 'new_plat', seen: [], start: a, end: b, add: true, ref: plan.oldStep })]))
+    expect(await cutsOf(page, 'new_plat')).toEqual([])
     await openRecord(page, FREE)
     await expect(blockOf(page, 'step')).toHaveAttribute('data-from', 'old')
     await expect(blockOf(page, 'new_plat')).toHaveAttribute('data-from', '')
-    await expect(inBlock(page, 'new_plat', 'head-add')).toHaveAttribute('data-on', 'true')
-    await expect(inBlock(page, 'new_plat', 'head-add-dates')).toHaveText(`${a.slice(5)}→${b.slice(5)}`)
+    await expect(inBlock(page, 'new_plat', 'head-add')).toHaveCount(0)
   })
 })
