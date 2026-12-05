@@ -17,11 +17,11 @@
 | `npm run build`（`vue-tsc -b && vite build`） | bce1efb | 通过 |
 | e2e sample-note | 0fe45bc 前后 | 第 8 例先因预置编号写死撞号失败，改成按 `next_seq` 取号后 8 过 |
 | e2e 17 个 spec（票 26 那 16 个：annotate-compare、annotate-samples、feedback、feedback-atoms、feedback-cuts、feedback-deny-add、feedback-groups、feedback-hints、feedback-lines、feedback-panel-keep、feedback-stretch、feedback-verdicts、sample-note、shift-copy-dates、band-cuts、tip-lang；名字过滤多带进了 shift-pair-feedback） | 0fe45bc | 63 过、1 败、4 没跑（16.9 分钟）。票 26 那 16 个全过（61 例 + 本票新加 2 例）。败的是 shift-pair-feedback 场景 1：等历史扫描列表里 `2026-07-11 15:39:23` 那一行超时——它要本机 outputs 里那份扫描和固定端口上的后端，和标注、补认无关，也不在票 26 的基线集里；同一文件后 4 例串行没跑 |
-| e2e sample-note（审查修改之后：第 6 例预置补认记下 A 的样本日） | 8435960 的上一提交（审查修改） | 8 过 |
-| 相关测试 `python3 ~/.claude/skills/test-suite/scripts/select_tests.py --run` | 审查修改之后 | 39 个单元，`final: ok=39`，`complete=true` |
-| 全量 `run_suite.py run` | 8435960 的上一提交（审查修改） | `final: known=5 ok=206`，`complete=true`；只剩清单里登记过的已知失败 |
-| `git grep -n -E '两边都没有 ?(ref\|基准 event 起止)?也算' -- path2_web path2_web_ui/src .scratch/annotation-path2` | 审查修改之后 | 空（另用宽一点的 `两边都没有.{0,12}也算` 查 path2_web、path2_web_ui、tests、.scratch/annotation-path2，也空） |
-| 改动新加的行里 grep `docs/research` | 审查修改之后 | 只有两份审查报告里「没有引用 docs/research」的陈述，代码、测试、注释、文档 0 处 |
+| e2e sample-note（审查修改之后：第 6 例预置补认记下 A 的样本日） | 8435960（审查修改） | 8 过 |
+| 相关测试 `python3 ~/.claude/skills/test-suite/scripts/select_tests.py --run` | 8435960 | 39 个单元，`final: ok=39`，`complete=true` |
+| 全量 `run_suite.py run` | 8435960（审查修改） | `final: known=5 ok=206`，`complete=true`；只剩清单里登记过的已知失败 |
+| `git grep -n -E '两边都没有 ?(ref\|基准 event 起止)?也算' -- path2_web path2_web_ui/src .scratch/annotation-path2` | 8435960 | 空（另用宽一点的 `两边都没有.{0,12}也算` 查 path2_web、path2_web_ui、tests、.scratch/annotation-path2，也空） |
+| 改动新加的行里 grep `docs/research` | 8435960 | 只有两份审查报告里「没有引用 docs/research」的陈述，代码、测试、注释、文档 0 处 |
 
 ## 改了的现有断言（行为有意改变）
 
