@@ -1,7 +1,8 @@
 # 补认记下样本日、按形状或样本日认
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-05 parallel-tickets ticket-28 @ worktree impl/28-add-by-sample-date
 Blocked by: none
 
 ## Purpose
