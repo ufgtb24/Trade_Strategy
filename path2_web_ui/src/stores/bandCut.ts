@@ -17,7 +17,7 @@
  * 亮着:点掉存时删掉它,点它的日期重新等你在主图上拖一段(点一根 = 一天;awaiting、takeSpan;叠一层 Esc 的
  * await_drag,Esc 只退出等待,补认留着,面板不关),点掉了还能再点回来;一块最多同时对着两份——一份拨过 / 认可 /
  * 否认的、一份补认。打开时块对着的已有那几份的那句话预填进来(拨的那份先,它没写过话时取补认的)。
- * 不给现象时段、`dates`、`to stretch`、提示列表、原子;那句话是一行纯文字,写进这个面板存的每一份切法记录的 note
+ * 不给现象时段、`dates`、提示列表、原子;那句话是一行纯文字,写进这个面板存的每一份切法记录的 note
  * (拨过又补认时两份都带;没写就不带;改已有那份时清空就去掉)。
  *
  * 存(save):Enter 或点 save。这一块对着的切法与补认什么都没说(没拨、没认可、没否认,也没对着一份补认)而且之前也
@@ -208,7 +208,7 @@ export const useBandCutStore = defineStore('bandCut', () => {
       }
     },
   }
-  /** 交给编辑器的行首改动:拨、认可、回到没动、否认、补认(没有 `dates`、`to stretch`、现象时段) */
+  /** 交给编辑器的行首改动:拨、认可、回到没动、否认、补认(没有 `dates`、现象时段) */
   const shared = lineDraft.headOps
   const headOps: HeadOps = {
     dial: shared.dial, agree: shared.agree, reset: shared.reset, cycle: shared.cycle, deny: shared.deny,

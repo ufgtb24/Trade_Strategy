@@ -50,9 +50,7 @@ export const SHIFT_STEP = 5
 
 /**
  * 面板里的一份切法草稿:对着一份已有的切法记录(id、base 是打开面板后第一次动它时的那份)或新的一份
- * (id、base 为 null)。node、seen、ver、ref 取自最后一次拨它的那一块;start、end 是动过的头(认可的那一头也在这里);
- * withdrawn 是 `to stretch` 撤回了它(两头回到没动):之后行首上拿掉这个 node,撤回照样算数(存时删掉已有的那份),
- * 再在同一块上拨就不再带它。
+ * (id、base 为 null)。node、seen、ver、ref 取自最后一次拨它的那一块;start、end 是动过的头(认可的那一头也在这里)。
  */
 export interface CutDraft {
   id: string | null
@@ -67,8 +65,6 @@ export interface CutDraft {
   deny?: true
   /** 补认:这里该有一个(seen 为空;起止都带或都不带) */
   add?: true
-  /** `to stretch` 撤回了它 */
-  withdrawn?: true
 }
 
 /** 一头动过的值(没动的不带)。 */
@@ -99,10 +95,7 @@ export interface AddView { on: boolean; start: string | null; end: string | null
  * - buy:买点 node(只能挂、不能拨,悬停指向正样本);from:见到的段从哪来(块存下的 seen_from,空白为 null);
  * - deny:对着的是不是否认(没有事件的块、买点 node 不能否认,为 null);add:补认的样子(只给装编辑器的一方能补认的
  *   none 块和已经对着一份补认的块,别的块、买点 node 为 null;stores/lineDraft.ts 的 showsAdd);
- * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node);
- * - toStretch:`to stretch`(把拨出的段搬成这一行的现象时段、撤回那份切法):对着一份拨过或认可过的切法时为 true;
- *   这一行已有现象时段(先拿掉才能搬)、或那段起止颠倒时为 false;不给这个控件(装编辑器的一方不挂现象时段,如正样本;
- *   没拨过、否认、补认、买点 node)时为 null。
+ * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node)。
  */
 export interface HeadView {
   dialable: boolean
@@ -117,7 +110,6 @@ export interface HeadView {
   deny: boolean | null
   add: AddView | null
   editable: boolean
-  toStretch: boolean | null
 }
 
 /** 几段日期的外包络;没有段为 null。 */

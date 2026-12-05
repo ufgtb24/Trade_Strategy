@@ -49,10 +49,6 @@
                         @mousedown.prevent @click="headOps.addDates(i, j)">{{ spanText(headOf(i, j)!.add!.start!,
                                                                                          headOf(i, j)!.add!.end!) }}</button>
               </template>
-              <button v-if="headOf(i, j)?.toStretch != null && headOps?.toStretch" type="button" class="ln-ctl"
-                      :data-testid="`${tid}-head-to-stretch`" :data-node="b.node"
-                      :title="tipText(headOf(i, j)!.toStretch ? TO_STRETCH_HINT : TO_STRETCH_TAKEN_HINT)"
-                      :disabled="!headOf(i, j)!.toStretch" @mousedown.prevent @click="headOps.toStretch(i, j)">to stretch</button>
             </span>
             <span v-if="headOf(i, j)?.tag" class="ann-sym ln-tag" :data-testid="`${tid}-head-tag`" :data-node="b.node"
                   :title="tipText(headOf(i, j)!.tag)">≠app</span>
@@ -179,9 +175,7 @@
  *   点了等你在主图上拖一段(按钮虚线框),拖了日期写在它后面(点日期重新拖),再点就点掉;
  * - 见到的段是写反馈那一版存下的(seen_from old)时块上写 `old`;候选来的只在悬停里写;
  * - `dates`(装它的一方给了 headOps.show 时):只显示 / 收起这一块的日期(块上的 show),别的都不变;收起时日期、`none`、
- *   `old`、补认的日期都不画,悬停写明只是没显示、切法还在;
- * - `to stretch`(heads 里这一块的 toStretch 不为 null 时;规则见 stores/lineDraft.ts):把拨出的段搬成这一行的现象时段、
- *   撤回那份切法;这一行已有现象时段时是灰的。
+ *   `old`、补认的日期都不画,悬停写明只是没显示、切法还在。
  * 现象时段(这一行的 stretch;只有反馈的行有,存储不许正样本带):行首最后一块写 `stretch` 和起止(单日只写一个日子;
  * 终点到当天写成 `MM-DD→`,后面的 `to_day` 按下)。点起止重新在主图上拖一段(stretchRedrag 是正在重拖的那一行,
  * 起止虚线框),点 `to_day` 切换终点到当天。一行既挂 node 又挂现象时段时,行首的悬停写原子按哪段读(D7)。
@@ -190,8 +184,8 @@
  * (data-node)、一头的日期 `<tid>-head-date`(data-node、data-end 为 start / end,点事件为 day;data-state 为
  * app / agree / moved;data-day 是这一头写的日子,开口又没动为空)、`<tid>-head-groups`(×n,data-group 是绑的第几组)、
  * `<tid>-head-tag`(≠app)、`<tid>-head-deny`(data-on)、`<tid>-head-add`(data-on、data-waiting)、
- * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`、`<tid>-head-show`(dates,data-on 是日期显示着)、
- * `<tid>-head-to-stretch`;块上 data-from 是见到的段从哪来(空白为空)、data-show 是日期显示着;现象时段 `<tid>-head-stretch`
+ * `<tid>-head-add-dates`(data-start、data-end)、`<tid>-head-old`、`<tid>-head-show`(dates,data-on 是日期显示着);
+ * 块上 data-from 是见到的段从哪来(空白为空)、data-show 是日期显示着;现象时段 `<tid>-head-stretch`
  * (data-start;data-end,到当天时为空;data-to-day)、它的起止 `<tid>-stretch-dates`(data-waiting)、`<tid>-stretch-to-day`
  * (data-on);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
@@ -254,8 +248,6 @@ export interface HeadOps {
   addDates: (i: number, j: number) => void
   /** dates:显示 / 收起这一块的日期(只管显示);不给时块上没有 `dates` */
   show?: (i: number, j: number) => void
-  /** to stretch:把这一块拨出的段搬成这一行的现象时段、撤回那份切法 */
-  toStretch?: (i: number, j: number) => void
   /** 点第 i 行现象时段的起止:重新等你在主图上拖一段 */
   stretchDates?: (i: number) => void
   /** to_day:第 i 行现象时段的终点切换「到当天」 */
@@ -343,13 +335,6 @@ const SHOW_ON_HINT = bi("dates: hide this block's dates (only on screen: nothing
   'dates：收起这一块的日期（只是屏幕上不显示：这一行说的什么都不变，它上面的切法照样留着）')
 const SHOW_OFF_HINT = bi("dates: show this block's dates again (they are only hidden on screen: nothing this line says changed)",
   'dates：重新显示这一块的日期（只是屏幕上没显示：这一行说的什么都没变）')
-const TO_STRETCH_HINT = bi("to stretch: move the span you set on this node to this line's 现象时段 and take the 切法 back: "
-  + 'the line then says the thing happened on those days, not how the node is cut. '
-  + 'The 切法 is taken back at every place showing it',
-  'to stretch：把你在这个 node 上定的那一段挪成这一行的现象时段，并撤回切法：这一行就改为说事情出在那几天，'
-  + '不再说这个 node 怎么切。显示这份切法的每一处都会撤回')
-const TO_STRETCH_TAKEN_HINT = bi('to stretch: this line already has a 现象时段; take it off first (+stretch on this line)',
-  'to stretch：这一行已经有现象时段了；先把它拿掉（这一行的 +stretch）')
 const DIAL_HINT = bi(`click a date, then wheel or ↑ / ↓ to move it one bar (Shift: ${SHIFT_STEP}); `
   + "Space: the app cuts this end right (agree); Backspace: back to the app's day",
   `点一下日期，再滚轮或 ↑ / ↓ 拨一根（Shift：一次 ${SHIFT_STEP} 根）；Space：app 这一头切得对（agree）；`
