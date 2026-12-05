@@ -1,9 +1,9 @@
 // bandCut store:从副图 band 上起切法记录(原子反馈 spec 第 3 节入口「副图 band 上选中一个 event 直接拨(从 band 上
 // 起的可以写一句)」与「存什么」;第 2 节「图上」「拨」)。选中一个事件才开、买点 node 的不开;块的见到的段、ref 按这个
 // 事件取(这里有基准 node 的事件就存它的起止,没有就不存);拨一头、写一句,存出不挂反馈的切法记录;已有那份的那句话
-// 预填、只改那句话也存;什么都没说存不了;和反馈面板认的是同一份;横杠、拖端头(拨到某天);补认(同反馈行首:点 add
-// 等你在主图上拖一段、Esc 只退出等待;按这次形状认;只补认也能存、点掉删掉已有的那份补认;那句话写进存的每一份);
-// 显示栏认「等你拖一段」那一层。
+// 预填、只改那句话也存;什么都没说存不了;和反馈面板认的是同一份;横杠、拖端头(拨到某天);补认(原子反馈 spec 第 2 节
+// 「认可、否认、补认」:band 上不新补,没存着补认的块上没有 add;同一次形状上已存着的按形状认、打开就显示,点掉删掉、
+// 点日期重新在主图上拖一段、Esc 只退出等待;那句话写进存的每一份);显示栏认「等你拖一段」那一层。
 // 后端换成内存里的假实现(同 stores.sample-note.spec.ts)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -115,9 +115,8 @@ describe('选中一个事件才开', () => {
     expect(bc.openSelected()).toBe(true)
     expect(bc.draft!.lines).toEqual([{ text: '', nodes: [
       { node: 'step', seen: [['2025-01-03', '2025-01-06']], ver: 'v1', ref: ['2025-01-03', '2025-01-06'], seen_from: 'hit' }] }])
-    // 块上:拨得动、给补认(还没点)、能否认、两头没动
-    expect(bc.heads[0][0]).toMatchObject({ dialable: true, add: { on: false, start: null, end: null, waiting: false },
-                                           deny: false, toStretch: null })
+    // 块上:拨得动、能否认、两头没动;没存着补认,不给 add(新补认只在正样本上补)
+    expect(bc.heads[0][0]).toMatchObject({ dialable: true, add: null, deny: false, toStretch: null })
     expect(bc.heads[0][0].start?.state).toBe('app')
   })
 
@@ -291,72 +290,23 @@ describe('显示栏', () => {
   })
 })
 
-describe('补认(同反馈行首)', () => {
+describe('补认:band 上不新补,同一次形状上已存着的照样显示', () => {
   const REF: [string, string] = ['2025-01-03', '2025-01-06']
   const dialed: AnnCut = { id: 'c-pc-3', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step',
                            seen: [['2025-01-03', '2025-01-06']], end: '2025-01-07', note: '拨过的那句' }
   const added: AnnCut = { id: 'c-pc-4', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step', seen: [], add: true,
                           start: '2025-01-09', end: '2025-01-09', ref: ['2025-01-06', '2025-01-06'] }
 
-  it('点 add:记下不带日期的补认、等你拖一段;Esc 只退出等待,补认留着、面板没关;只补认也能存(seen 为空、ref 照块、带那句话)', async () => {
-    const { ann, bc } = await setup()
-    bc.open(S1.instance_id)
-    bc.headOps.add(0, 0)
-    expect(bc.awaiting).toEqual({ kind: 'add', node: 'step', ref: REF })
-    expect(bc.escTop).toBe('await_drag')
-    expect(bc.heads[0][0].add).toEqual({ on: true, start: null, end: null, waiting: true })
-    expect(bc.problems).toEqual([])
-    bc.escape()
-    expect(bc.draft).not.toBeNull()
-    expect(bc.awaiting).toBeNull()
-    expect(bc.escTop).toBeNull()
-    expect(bc.heads[0][0].add).toEqual({ on: true, start: null, end: null, waiting: false })
-    write(bc, '这里还该有一次')
-    expect(bc.save()).toBe(true)
-    await ann.flushed()
-    expect(cutsOf(ann)).toEqual([{ id: 'c-pc-10', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step', seen: [],
-                                   add: true, ref: REF, note: '这里还该有一次' }])
-  })
-
-  it('等的时候在主图上拖一段:日期给这份补认、横杠另画一条带 add;再点 add 就点掉(什么都没说,存不了)', async () => {
+  it('没存着补认:块上没有 add,点 add 什么都不做、不等你拖;什么都没说存不了(need 写 end)', async () => {
     const { bc } = await setup()
     bc.open(S1.instance_id)
+    expect(bc.heads[0][0].add).toBeNull()
     bc.headOps.add(0, 0)
-    expect(bc.takeSpan('2025-01-09', '2025-01-10')).toBe(true)
+    bc.headOps.addDates(0, 0)
     expect(bc.awaiting).toBeNull()
-    expect(bc.heads[0][0].add).toEqual({ on: true, start: '2025-01-09', end: '2025-01-10', waiting: false })
-    expect(bc.bars.filter(b => b.mark === 'add')).toEqual([{ node: 'step', start: '2025-01-09', end: '2025-01-10',
-      startStated: false, endStated: false, mark: 'add', dashed: false, drag: null }])
-    bc.headOps.add(0, 0)
-    expect(bc.heads[0][0].add?.on).toBe(false)
+    expect(bc.draft!.cuts).toEqual([])
     expect(bc.problems).toEqual(['end'])
     expect(bc.save()).toBe(false)
-  })
-
-  it('关面板时不再等;重开回到没等', async () => {
-    const { bc } = await setup()
-    bc.open(S1.instance_id)
-    bc.headOps.add(0, 0)
-    bc.close()
-    expect(bc.awaiting).toBeNull()
-    expect(bc.escTop).toBeNull()
-    bc.open(S1.instance_id)
-    expect(bc.awaiting).toBeNull()
-    expect(bc.heads[0][0].add?.on).toBe(false)
-  })
-
-  it('拨过又补认:存出两份,都带那句话', async () => {
-    const { ann, bc } = await setup()
-    bc.open(S1.instance_id)
-    bc.headOps.dial(0, 0, 'end', 1)
-    bc.headOps.add(0, 0)
-    bc.takeSpan('2025-01-09', '2025-01-09')
-    write(bc, '两件事')
-    expect(bc.save()).toBe(true)
-    await ann.flushed()
-    expect(fake.batches).toHaveLength(1)
-    expect(cutsOf(ann).map(c => [c.seen.length ? 'dial' : 'add', c.start ?? null, c.end, c.note]).sort()).toEqual([
-      ['add', '2025-01-09', '2025-01-09', '两件事'], ['dial', null, '2025-01-07', '两件事']])
   })
 
   it('按这次形状认:已有的那份补认打开时就显示在块上;点掉存,删掉它、同一块上拨过的那份不动', async () => {
@@ -373,14 +323,65 @@ describe('补认(同反馈行首)', () => {
     expect(cutsOf(ann)).toEqual([dialed])
   })
 
-  it('只有补认、点掉存:删掉它(不算什么都没说)', async () => {
+  it('只有补认、点掉存:删掉它(不算什么都没说);点掉了 add 还在、能再点回来', async () => {
     const { ann, bc } = await setup([added])
     bc.open(S1.instance_id)
+    bc.headOps.add(0, 0)
+    expect(bc.heads[0][0].add).toEqual({ on: false, start: null, end: null, waiting: false })
+    bc.headOps.add(0, 0)                                               // 点回来:重新记下、等你拖一段
+    expect(bc.heads[0][0].add).toMatchObject({ on: true, waiting: true })
+    bc.escape()
     bc.headOps.add(0, 0)
     expect(bc.problems).toEqual([])
     bc.save()
     await ann.flushed()
     expect(cutsOf(ann)).toEqual([])
+  })
+
+  it('点补认的日期重新等你拖一段:Esc 只退出等待(补认留着、面板没关);拖一段换日期、横杠另画一条带 add;存回这一份', async () => {
+    const { ann, bc } = await setup([added])
+    bc.open(S1.instance_id)
+    bc.headOps.addDates(0, 0)
+    expect(bc.awaiting).toEqual({ kind: 'add', node: 'step', ref: REF })
+    expect(bc.escTop).toBe('await_drag')
+    expect(bc.heads[0][0].add?.waiting).toBe(true)
+    bc.escape()
+    expect(bc.draft).not.toBeNull()
+    expect(bc.awaiting).toBeNull()
+    expect(bc.heads[0][0].add).toEqual({ on: true, start: '2025-01-09', end: '2025-01-09', waiting: false })
+    bc.headOps.addDates(0, 0)
+    expect(bc.takeSpan('2025-01-09', '2025-01-10')).toBe(true)
+    expect(bc.awaiting).toBeNull()
+    expect(bc.heads[0][0].add).toEqual({ on: true, start: '2025-01-09', end: '2025-01-10', waiting: false })
+    expect(bc.bars.filter(b => b.mark === 'add')).toEqual([{ node: 'step', start: '2025-01-09', end: '2025-01-10',
+      startStated: false, endStated: false, mark: 'add', dashed: false, drag: null }])
+    expect(bc.save()).toBe(true)
+    await ann.flushed()
+    expect(cutsOf(ann)).toEqual([{ ...added, end: '2025-01-10' }])
+  })
+
+  it('关面板时不再等;重开回到没等', async () => {
+    const { bc } = await setup([added])
+    bc.open(S1.instance_id)
+    bc.headOps.addDates(0, 0)
+    bc.close()
+    expect(bc.awaiting).toBeNull()
+    expect(bc.escTop).toBeNull()
+    bc.open(S1.instance_id)
+    expect(bc.awaiting).toBeNull()
+    expect(bc.heads[0][0].add).toMatchObject({ on: true, waiting: false })
+  })
+
+  it('已存着补认、拨一头再写一句:存出拨过的一份,两份都带那句话', async () => {
+    const { ann, bc } = await setup([added])
+    bc.open(S1.instance_id)
+    bc.headOps.dial(0, 0, 'end', 1)
+    write(bc, '两件事')
+    expect(bc.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches).toHaveLength(1)
+    expect(cutsOf(ann).map(c => [c.seen.length ? 'dial' : 'add', c.start ?? null, c.end, c.note]).sort()).toEqual([
+      ['add', '2025-01-09', '2025-01-09', '两件事'], ['dial', null, '2025-01-07', '两件事']])
   })
 
   it('那句话:两份的 note 不同时预填拨过的那份的,打开不算改动;只改那句话,只重写原来就是预填那句的那份(另一句不动)', async () => {
@@ -414,27 +415,25 @@ describe('补认(同反馈行首)', () => {
     expect(bc.dirty).toBe(false)
   })
 
-  it('band 上补的,反馈行首里挂同一 node、ref 相交,显示的就是这一份', async () => {
-    const { ann, fb, bc } = await setup()
+  it('band 上显示的那份补认,反馈行首里挂同一 node、ref 相交,显示的也是这一份', async () => {
+    const { fb, bc } = await setup([added])
     bc.open(S1.instance_id)
-    bc.headOps.add(0, 0)
-    bc.takeSpan('2025-01-09', '2025-01-09')
-    bc.save()
-    await ann.flushed()
+    expect(bc.heads[0][0].add).toMatchObject({ on: true })
+    bc.close()
     fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
     fb.toggleNode('step')
     expect(fb.panelHeads[0][0].add).toEqual({ on: true, start: '2025-01-09', end: '2025-01-09', waiting: false })
-    expect(fb.panelHeldCuts.has('c-pc-10')).toBe(true)
+    expect(fb.panelHeldCuts.has('c-pc-4')).toBe(true)
   })
 
   it('显示栏:等你拖一段时 Esc 一格写退出等待、feedback 按钮写 Esc 要按两下;退出后回到关面板', async () => {
-    const { view, bc } = await setup()
+    const { view, bc } = await setup([added])
     view.focusMark([S1.instance_id])
     bc.openSelected()
     const w = mount(WalkStatusBar, { props: { feedback: 'open' } })
     const btn = () => w.find('[data-testid="sel-feedback"]')
     const esc = () => w.find('[data-testid="sel-esc"]')
-    bc.headOps.add(0, 0)
+    bc.headOps.addDates(0, 0)
     await nextTick()
     expect(esc().attributes('title')).toBe('Esc: stop waiting for a drag on the chart')
     expect(btn().attributes('title')).toBe('close the cut panel (Esc twice: the first only stops waiting for a drag on the chart)')
