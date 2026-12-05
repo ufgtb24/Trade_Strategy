@@ -117,7 +117,7 @@ _Avoid_: node 块 —— 研究里的临时说法，说「行首挂的 node」�
 
 **现象时段 / stretch / 自由时段**：
 = a date range in a line head saying that the thing the line describes happened on those days, without saying anything about how any node is cut.
-像派发这种横跨阶跃和新平台的事，只挂现象时段，不硬绑 node。行首里拨出的那一段可以转成现象时段：撤回切法，只留「现象在这几天」。一行至多一段。
+像派发这种横跨阶跃和新平台的事，只挂现象时段，不硬绑 node。一行至多一段。
 _Avoid_: 时段 —— 单说会和反馈拖的那段日期混。
 
 **切法 / cut**：

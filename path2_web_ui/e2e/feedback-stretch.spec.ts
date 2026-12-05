@@ -5,7 +5,7 @@ import { REPO, annState, drag, klineY, routeTo, startBackend, stopBackend, xOf, 
 import { hitShapes } from '../src/annotate/lineHeads'
 
 /**
- * 现象时段与 `dates` / `to stretch`(原子反馈 spec 第 2 节「两种槽」「起一行」「两个控件」「图上」;第 1 节「按键」
+ * 现象时段与 `dates`(原子反馈 spec 第 2 节「两种槽」「起一行」「显示时段」「图上」;第 1 节「按键」
  * Esc 第二档;第 5 节现象时段的存法)。
  *
  * new_step 对 pattern W底(基准 node step,股票 CRNC),配一份手写的 mapping(e2e 后端从临时目录读);标注用
@@ -17,11 +17,13 @@ import { hitShapes } from '../src/annotate/lineHeads'
  *    主图顶上那一层画着三段:面板开着时画草稿的,面板关着、选中这条反馈时画存下的)。截图 feedback-stretch-panel.png、
  *    feedback-stretch-main.png(面板开着时主图上面三分之一)。
  * 2. 等你拖一段时按 Esc 只退出等待、面板还开着、什么都没挂上;再按 Esc 才关面板。
- * 3. `to stretch`:拨过 step 终点存下切法记录,重开点块上的 `to stretch` → 这一行多了现象时段(= 用户那段),
- *    存后那份切法记录撤回了(删掉),块还挂着。
+ * 3. 拨出的段不搬成现象时段:拨过 step 终点(存前、存下重开)块上都没有 `to stretch`;要改说位置,Backspace 撤回那一头、
+ *    再 `+stretch` 拖一段(第一行已有字,另起一行),在那一行挂上 step(一行既挂 node 又挂现象时段,行首悬停写原子按哪段
+ *    读,D7)→ 存后那份切法记录删掉了,现象时段在第二行。
  * 4. `dates`:收起 step 的日期存一次,记录除块上的 show 外逐键不变、切法记录逐键不变;再展开存一次,与最初逐键相同。
  *
- * 另截 feedback-stretch-head.png(第 3 条点 to stretch 之前的块)、feedback-dates-hidden.png(第 4 条收起日期之后)。
+ * 另截 feedback-stretch-head.png(第 3 条存下重开、撤回之前:`nodes` 与 `stretch` 两行,拨过一头的块上没有 `to stretch`)、
+ * feedback-dates-hidden.png(第 4 条收起日期之后)。
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
 
@@ -172,7 +174,7 @@ async function putFixture(b: Backend) {
 
 test.use({ viewport: { width: 2560, height: 1440 } })
 
-test.describe('现象时段与 dates / to stretch', () => {
+test.describe('现象时段与 dates', () => {
   test.describe.configure({ mode: 'serial' })
   test.setTimeout(300_000)
 
@@ -290,18 +292,19 @@ test.describe('现象时段与 dates / to stretch', () => {
     await expect(panel(page)).toHaveCount(0)
   })
 
-  test('to stretch:拨出的段搬成这一行的现象时段,那份切法记录撤回了;块还挂着', async ({ page }, testInfo) => {
+  test('拨过一头的块上没有 to stretch;要改说位置:Backspace 撤回那一头,再 +stretch 拖一段', async ({ page }, testInfo) => {
     const day = plan.famB[0]
-    await openCompare(page, day)
+    const dates = await openCompare(page, day)
     await openOnDay(page, day)
     await clickNode(page, 'step')
     const end = inBlock(page, 'step', 'head-date').last()
-    const start = inBlock(page, 'step', 'head-date').first()
-    const s0 = (await dayOf(start))!
-    await expect(inBlock(page, 'step', 'head-to-stretch')).toHaveCount(0)     // 没拨过:没有这个控件
+    const toStretch = panel(page).locator('[data-testid="feedback-head-to-stretch"]')
+    await expect(toStretch).toHaveCount(0)                                    // 没拨过:没有
     await end.click()
     await page.keyboard.press('ArrowUp')
     const e1 = (await dayOf(end))!
+    await expect(end).toHaveAttribute('data-state', 'moved')
+    await expect(toStretch).toHaveCount(0)                                    // 拨过也没有
     await panel(page).locator('[data-testid="feedback-note"]').last().click()
     await page.keyboard.type('阶跃拉得久')
     await save(page)
@@ -309,22 +312,29 @@ test.describe('现象时段与 dates / to stretch', () => {
     expect([cut.start, cut.end]).toEqual([undefined, e1])
     const rec = await feedbackOn(page, day)
     await openRecord(page, rec.id)
-    const to = inBlock(page, 'step', 'head-to-stretch')
-    await expect(to).toBeEnabled()
-    expect(await to.getAttribute('title')).toContain('take the 切法 back')
+    await expect(inBlock(page, 'step', 'head-date').last()).toHaveAttribute('data-state', 'moved')
+    await expect(toStretch).toHaveCount(0)                                    // 存下重开也没有
+    await expect(panel(page).getByRole('button', { name: 'to stretch' })).toHaveCount(0)
     await panelShot(page, testInfo, 'feedback-stretch-head.png')
-    await to.click()
-    await expect(inLine(page, 'head-stretch')).toHaveAttribute('data-start', s0)
-    await expect(inLine(page, 'head-stretch')).toHaveAttribute('data-end', e1)
+    // 要改说位置:Backspace 撤回那一头,再 +stretch 拖一段(第一行已有字:另起一行)
+    await inBlock(page, 'step', 'head-date').last().click()
+    await page.keyboard.press('Backspace')
     await expect(inBlock(page, 'step', 'head-date').last()).toHaveAttribute('data-state', 'app')
-    await expect(inBlock(page, 'step', 'head-to-stretch')).toHaveCount(0)
-    // 一行既挂 node 又挂现象时段:行首悬停写原子按哪段读(D7)
-    expect(await inLine(page, 'head').getAttribute('title')).toContain('原子 are read against the 现象时段; whole-span 原子 against the node')
-    await panel(page).locator('[data-testid="feedback-note"]').last().click()
+    await plus(page).click()
+    const i = await freeBarNear(page, dates, day, 1)
+    const [a, b] = await dragBars(page, dates, i, 1)
+    await expect(lines(page)).toHaveCount(2)
+    await expect(inLine(page, 'head-stretch', 1)).toHaveAttribute('data-start', a)
+    await expect(inLine(page, 'head-stretch', 1)).toHaveAttribute('data-end', b)
+    // 这一行还没写字,挂上 step:一行既挂 node 又挂现象时段,行首悬停写原子按哪段读(D7)
+    await clickNode(page, 'step')
+    await expect(inBlock(page, 'step', 'head-block', 1)).toHaveCount(1)
+    expect(await inLine(page, 'head', 1).getAttribute('title')).toContain('原子 are read against the 现象时段; whole-span 原子 against the node')
+    await page.keyboard.type('这几天在派发')
     await save(page)
     expect(await cutsOf(page, 'step')).toEqual([])
     const after = await feedbackOn(page, day)
-    expect(after.lines).toEqual([{ ...rec.lines[0], stretch: { start: s0, end: e1 } }])
+    expect(after.lines.map((l: any) => l.stretch ?? null)).toEqual([null, { start: a, end: b }])
   })
 
   test('dates:收起日期前后存下的记录除显示开关外逐键不变;切法记录逐键不变;再展开与最初相同', async ({ page }, testInfo) => {
