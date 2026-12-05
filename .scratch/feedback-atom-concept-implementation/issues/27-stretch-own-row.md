@@ -1,7 +1,7 @@
 # 现象时段：按钮单独一行，去掉 to stretch
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-05 parallel-tickets ticket-27 @ worktree impl/27-stretch-own-row
 Blocked by: none
 
@@ -61,6 +61,41 @@ Blocked by: none
 ## Validation responsibility
 
 - 无。
+
+## 完成记录
+
+- **合回**：`impl/27-stretch-own-row` 用 `--no-ff` 合进 `annotation-path2`，合并提交 b6a8fca。测过的版本 fd5716f（已合进调度分支 5d42474，全量在这一版上跑过；合回后 `git diff --quiet fd5716f HEAD -- . ':!.scratch' ':!docs' ':(exclude,glob)*.md'` 成立，分支尖 96c5107 比它只多了 `evidence/27/test-runs.md`）。拿合回锁时调度分支停在 5d42474，是本票分支的祖先。代码审查看的是 7cd3196；审查后的修改（9a51412）只动了两处注释与规则举例，没有实质改动审过的结果。
+- **做了什么**：
+  - 页面：反馈面板（`path2_web_ui/src/components/FeedbackPanel.vue`）`+stretch` 从 `nodes` 一行拿出来，放进紧接其下的新一行，行名 `stretch`（左侧的键，等宽，和 `nodes` 同一种写法），这一行只有这一个按钮（`data-testid="feedback-stretch-row"`）。按钮的文字、`data-testid="feedback-stretch"`、亮着 / 虚线框、三种悬停都没变；只有反馈面板出 `+stretch`，正样本 note、band 起的 `cut` 面板照旧不出。
+  - 行首块上的 `to stretch` 去掉，连同它的两条悬停、编辑器接口 `HeadOps.toStretch`、块的样子 `HeadView.toStretch`（`annotate/headCuts.ts`）、行首逻辑里搬段的那条路（`stores/lineDraft.ts` 的 `toStretchHead` 与只为它服务的 `stretchOfCut`、`dialed`，切法草稿上的 `withdrawn` 记号，`usedCuts` 不再收撤回的那种），`stores/feedback.ts` 接它的那一项、`stores/bandCut.ts` 说明里的提法。要把拨出的段换成现象时段：Backspace 撤回那一头，再 `+stretch` 拖一段（单测、e2e 各走了一遍这条路，存后那份切法记录删掉、现象时段在另起的一行）。
+  - 存储、后端校验、后端变化检测（`changes.py`、`revision.py` 认 `to_stretch` 的那段）与 annotation-round `SKILL.md` 都没动。
+- **新上的界面固定文字（D5，请过目）**：行名 `stretch`。它的悬停两版：
+  - en：`what goes on a line from here is a 现象时段, not a node: on which days the thing the line describes happened, without saying how any node is cut`
+  - zh：`这里给一行挂的是现象时段，不是 node：说这一行讲的事出在哪几天，不表态任何 node 怎么切`
+  - spec D5 只列了「现象时段按钮 `+stretch`」，行名 `stretch` 不在里面（D5 是「待验证 · 用户」，本票不改 spec，只在这里报给用户）。
+- 未安排人审：两行摆出来顺不顺眼——截图 `evidence/27/feedback-stretch-head.png`（`nodes` 与 `stretch` 两行，step 块拨过终点、上面只有 `dates`、`deny`、`≠app`，没有 `to stretch`）、`evidence/27/feedback-stretch-panel.png`（三行现象时段，`+stretch` 亮着），连同上面的悬停文字交用户过目；没有 build-on point。
+- **文字改动**：
+  - `path2_web/GLOSSARY.md`「现象时段」词条删掉「行首里拨出的那一段可以转成现象时段：撤回切法，只留『现象在这几天』。」（只删句子、不删行，词表行号不变）。
+  - 旧 spec `.scratch/annotation-path2/spec.md` 新文字：
+    - 「node 按钮」末尾（原「node 按钮后面另有一个 `+stretch`，给当前行挂现象时段（见下「现象时段与 `dates` / `to stretch`」；只有反馈有，正样本不挂）。」）改成：「`nodes` 一行下面另有一行 `stretch`（行名等宽，和 `nodes` 同一种写法），只有一个 `+stretch`，给当前行挂现象时段（见下「现象时段与 `dates`」；只有反馈有，正样本不挂）；它不混在 node 按钮里，免得被当成又一个 node（2026-12-05 改，原来放在 node 按钮末尾）。」
+    - 「现象时段与 `dates` / `to stretch`」条目改名「现象时段与 `dates`」，依据小节「两个控件」改成「显示时段」；「点 `nodes` 一行末尾的 `+stretch`」改成「点 `stretch` 一行的 `+stretch`」；「两个控件各管一件事：块上的 `dates` 只显示 / 收起……」改成「块上的 `dates` 只管显示：只显示 / 收起……」，原来整段 `to stretch` 的说明换成：「拨日期与挂现象时段各管各的：拨出的段不能一键转成现象时段（2026-12-05 去掉原来块上的 `to stretch`）；要改说位置，Backspace 撤回那一头，再用 `+stretch` 拖一段。」
+    - 票点名之外的必要同步：「副图 band 上的横杠、从 band 起切法记录」那一条「不给 `dates`、`to stretch`、现象时段」改成「不给 `dates`、现象时段」（控件已不存在）。第 1123 行会话侧变化检测里「转成现象时段」照票留着。
+  - 说明书 `.scratch/annotation-path2/manual.md`：`nodes` 那条去掉「按钮最后还有一个 `+stretch`……」，其下新加一条「`stretch`：`nodes` 下面单独一行，只有一个 `+stretch`，给一行挂现象时段（见下「现象时段」）。它不是 node，所以不和 node 按钮摆在一起。」；「现象时段（`+stretch`）」那条「点 `nodes` 一行最后的 `+stretch`」改成「点 `stretch` 一行的 `+stretch`」；「`to stretch`」整条删掉；`dates` 那条末句改成「想说『我说的是这几天、不是它该这么切』，别靠收起日期：在那一头按 Backspace 撤回拨出的日期，再点 `+stretch` 拖一段，挂成现象时段（见上『现象时段』）。」；作答面板「一打开就是完整的三行」改成「四行」（多了 `stretch`）。
+  - 票点名之外：`.claude/rules/ui-tip-bilingual.md` 翻译规则 2 的界面标签举例里 `to stretch` 换成 `dates`（审查发现，控件已不存在）。
+- **改了的共享机制**：前端行首接口 `HeadView`（去掉 `toStretch`）、`HeadOps`（去掉 `toStretch`）、切法草稿 `CutDraft`（去掉 `withdrawn`），`usedCuts` 只收行首上还挂着、对得上块的草稿。本实施存储里别的票都已 done，没有未开始的票用到它们，不用回改条文。没有改任何 spec 的 agent 默认。
+- **验收项**：
+  - `feedback-nodes` 一行只有 node 按钮，`feedback-stretch` 在行名 `stretch` 的一行里、这一行在 `nodes` 正下方：单测 `tests/components/FeedbackPanel.spec.ts`（DOM 相邻、这一行只有 `+stretch`、行名悬停两版），e2e `feedback.spec.ts` 那一例按钮种类改成只有 `feedback-node`，另加 DOM 相邻与上下位置的断言。
+  - 拨过、认可过一头的块上没有 `to stretch`，反馈面板、正样本 note、band 起的面板都没有：代码里这个控件和它的状态字段都已删掉；e2e `feedback-stretch` 第 3 例在拨之前、拨过、存下重开三处断言 `feedback-head-to-stretch` 不存在；单测断言块的样子、`headOps`、store 上都没有它。
+  - `e2e/feedback-stretch.spec.ts` 里 `+stretch` 各例断言没改、照旧过；`to stretch` 那一例改成断言不存在，并走了一遍 Backspace + `+stretch` 的替代路径（D7 悬停照旧查）。单测五个文件里覆盖 `to stretch` 的删掉或改成断言没有（逐条见 `evidence/27/test-runs.md`）。
+  - 正样本 note 照旧没有 `stretch` 行与 `+stretch`：`e2e/sample-note.spec.ts` 断言没改、照旧过。
+  - 后端测试不改断言全过：全量里后端全过，只剩清单登记过的已知失败。
+  - 验收 grep `to stretch|toStretch|转成现象时段|转成时段`：空。
+  - 截图：`evidence/27/feedback-stretch-head.png`（元素级，面板）。
+  - 前端构建（`npm run build`）通过；前端单测 164 个文件、2361 例全过；e2e 改到的两个 spec 14 例全过，票 26 那一组 16 个 spec 61 例全过（全过，没有另跑基线）；全量 `run_suite.py run` `complete=true`、`final: known=5 ok=206`，失败的都是登记过的已知失败。
+  - 改动文件里 grep `docs/research`：本票新加的行 0 处；旧 spec 原有 12 处引用，不是本票加的。
+- **测试**：命令、版本、结果见 `evidence/27/test-runs.md`。e2e 用系统 Chrome（本机没有 playwright 自带的 chromium，同票 26）。没跑的：`e2e/shift-pair-feedback.spec.ts`（第一轮过滤串误带进来，手动停掉；不在本票范围）。
+- **代码审查**：两份报告 `evidence/27/review-standards.md`、`evidence/27/review-spec.md`。修了两处：`lineDraft.ts` 模块说明还引着改名前的小节「两个控件」；规则文件举例里的 `to stretch`。不改的四处与理由：旧 spec 里带日期的改动注是该文件一直的写法；`lineDraft.ts` 模块说明「拨出的段不搬成现象时段」说的是现行的分工，不是历史；行名 `stretch` 与按钮 `+stretch` 字面相近是票定的文字；测试里用相邻元素断言「紧接其下」正是票要验的。
+- **共享位置**：没写 `annotations/`；e2e 只写临时标注目录。截图、日志之外的临时文件都在会话暂存目录。
 
 ## Comments
 
