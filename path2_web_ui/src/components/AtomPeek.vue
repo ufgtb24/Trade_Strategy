@@ -255,7 +255,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKey, true))
 /* 原话是用户写的、不在输入框里:正常字体加浅灰底(同侧栏的 ann-biz);原子是更深的灰底,仍分得开 */
 .peek-body {
   font: 13px/1.45 system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere;
-  background: var(--chip-bg); padding: 0 4px; border-radius: 3px;
+  background: var(--chip-bg); padding: 0 4px; border-radius: 3px; align-self: flex-start; max-width: 100%; box-sizing: border-box;
 }
 .peek-chart-wrap { flex: 1 1 0; min-height: 120px; position: relative; display: flex; align-items: center; justify-content: center; }
 .peek-chart-wrap :deep(.peek-chart) { position: absolute; inset: 0; }
