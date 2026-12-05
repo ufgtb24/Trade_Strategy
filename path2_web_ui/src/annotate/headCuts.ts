@@ -98,7 +98,7 @@ export interface AddView { on: boolean; start: string | null; end: string | null
  * - tag:`≠app` 的悬停两版(tagTitle),不挂为 null;
  * - buy:买点 node(只能挂、不能拨,悬停指向正样本);from:见到的段从哪来(块存下的 seen_from,空白为 null);
  * - deny:对着的是不是否认(没有事件的块、买点 node 不能否认,为 null);add:补认的样子(只给装编辑器的一方能补认的
- *   none 块和已经对着一份补认的块,别的块、买点 node 为 null;stores/lineDraft.ts 的 addAllowed);
+ *   none 块和已经对着一份补认的块,别的块、买点 node 为 null;stores/lineDraft.ts 的 showsAdd);
  * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node);
  * - toStretch:`to stretch`(把拨出的段搬成这一行的现象时段、撤回那份切法):对着一份拨过或认可过的切法时为 true;
  *   这一行已有现象时段(先拿掉才能搬)、或那段起止颠倒时为 false;不给这个控件(装编辑器的一方不挂现象时段,如正样本;

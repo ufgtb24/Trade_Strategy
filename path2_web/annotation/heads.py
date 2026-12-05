@@ -279,7 +279,7 @@ def _next(bars: Bars, day: str) -> str:
 def hit_user_spans(hit, cuts) -> dict:
     """这个 hit 上用户给过切法的 node 的段:{node: 用户那段}。一份拨过 / 认可的切法记录(不是否认、不是补认、有段)的
     node 在这个 hit 里、用户那段或它见到的段的外包络和这个 node 在这个 hit 里的事件的外包络共用 K 线,就算这一次的
-    (同 block_hits_cut 里拨过的那种认法)。补认说的是这次形状上还该有另一个,不是这个 hit 里这个 node 该怎么切,不算。"""
+    (同 block_hits_cut 里拨过的那种认法)。补认说的是这里该有一个(没买到的地方),不是这个 hit 里这个 node 该怎么切,不算。"""
     out = {}
     for c in cuts:
         span = cut_span(c)

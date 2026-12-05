@@ -30,9 +30,9 @@
  *   一块,再点就点掉;addHead(`add`)补认,只有「这里该有一个」一种意思(原子反馈 spec 第 2 节「认可、否认、补认」):
  *   这次形状上(按 ref 认,sameAdd)记下一份不带日期的补认,并等你在主图上拖一段(awaiting;叠一层 Esc 的 await_drag,
  *   宿主的 Esc 逐层退会退它;takeSpan 接主图上拖出的一段,点一根 = 一天;addDatesHead 重新等),再点 `add` 就点掉。
- *   新补一份只在宿主说能补认(host.addable,只有正样本 note)的 none 块(见到的段为空)上;一块已经对着一份补认时
+ *   新补一份只在宿主说能补认(host.addOnNone,只有正样本 note)的 none 块(见到的段为空)上;一块已经对着一份补认时
  *   (已有的,或草稿里的,含点掉了的),不论哪个宿主、块上有没有事件,照样显示、能点掉、能重拖日期——已经存着的补认
- *   不能变成看不见、删不掉的记录(addAllowed);
+ *   不能变成看不见、删不掉的记录(showsAdd);
  * - `dates`(toggleShow):只显示 / 收起一块的日期(块上的 show,只存 false),不刷新块、不碰切法草稿,会话不读;
  * - 现象时段(只有 host.stretchable 的宿主,即反馈面板;正样本不挂,spec 第 8 节;原子反馈 spec 第 2 节「两种槽」
  *   「起一行」「两个控件」):toggleStretch 是点 `+stretch`——当前行已有现象时段就拿掉,否则等你在主图上拖一段
@@ -103,8 +103,8 @@ export interface LineDraftHost<D extends LineDraftCore> {
   /** 这里的行能不能挂现象时段(反馈能;正样本不挂,依据在哪几天由成员框给)。不给为不能 */
   stretchable?: boolean
   /** 这一处的 none 块(见到的段为空)能不能新补一份补认(只有正样本 note 能,原子反馈 spec 第 2 节「认可、否认、补认」)。
-   *  不给为不能;已经对着一份补认的块不受它管(见 addAllowed) */
-  addable?: (d: D) => boolean
+   *  不给为不能;已经对着一份补认的块不受它管(见 showsAdd) */
+  addOnNone?: (d: D) => boolean
   /** 存切法记录时带的那句话(空串 = 不带);不给时照它对着的那份已有记录的 */
   cutNote?: (d: D) => string
 }
@@ -313,10 +313,11 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     return { draft: null, stored: storedCuts.value.find(c => isAdd(c) && !d.cuts.some(x => x.id === c.id)
                                                              && sameAdd(c, b.node, b.ref)) ?? null }
   }
-  /** 一块上给不给 `add`(买点 node 另说,一律不给):宿主说这一处能补认、块是 none 块;或这一块已经对着一份补认
+  /** 一块上给不给 `add`:买点 node 一律不给;宿主说这一处的 none 块能新补、块是 none 块;或这一块已经对着一份补认
    *  (已有的,或草稿里的——点掉了的也算,存之前还能点回来)。 */
-  function addAllowed(d: D, b: AnnLineNode, a = addOf(d, b)): boolean {
-    return (!!host.addable?.(d) && !b.seen.length) || a.draft !== null || a.stored !== null
+  function showsAdd(d: D, b: AnnLineNode, a = addOf(d, b)): boolean {
+    if (b.node === buyNode.value) return false
+    return (!!host.addOnNone?.(d) && !b.seen.length) || a.draft !== null || a.stored !== null
   }
   /** 这一处这个 node 的事件组与来源(含见到的段的退路;取不到为空)。 */
   function groupsFrom(d: D, node: string) {
@@ -365,7 +366,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
         buy,
         from: b.seen_from ?? null,
         deny: buy || !b.seen.length ? null : denied,
-        add: buy || !addAllowed(d, b, a) ? null : {
+        add: !showsAdd(d, b, a) ? null : {
           on, start: on ? addRec!.start ?? null : null, end: on ? addRec!.end ?? null : null,
           waiting: isAwaited(b),
         },
@@ -463,13 +464,13 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   }
   /**
    * `add`:第 i 行第 j 块补认(这里该有一个)。还没有就记下一份不带日期的补认,并开始等你在主图上拖一段设日期(点一根 =
-   * 一天;Esc 退出等待,补认留着、不带日期);已有就点掉(存时删掉已有的那份)。买点 node、不给 `add` 的块(addAllowed)
+   * 一天;Esc 退出等待,补认留着、不带日期);已有就点掉(存时删掉已有的那份)。不给 `add` 的块(showsAdd,含买点 node)
    * 什么都不做。
    */
   function addHead(i: number, j: number): void {
     const d = draft.value
     const b = d?.lines[i]?.nodes[j]
-    if (!d || !b || !canAttach.value || b.node === buyNode.value || !addAllowed(d, b)) return
+    if (!d || !b || !canAttach.value || !showsAdd(d, b)) return
     const { draft: own, stored } = addOf(d, b)
     if ((own ?? stored)?.add) {
       putAdd(d, b, { add: false })
@@ -483,7 +484,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   function addDatesHead(i: number, j: number): void {
     const d = draft.value
     const b = d?.lines[i]?.nodes[j]
-    if (!d || !b || !canAttach.value || b.node === buyNode.value) return
+    if (!d || !b || !canAttach.value || !showsAdd(d, b)) return
     const { draft: own, stored } = addOf(d, b)
     if ((own ?? stored)?.add) startAwait(b.node, b.ref)
   }

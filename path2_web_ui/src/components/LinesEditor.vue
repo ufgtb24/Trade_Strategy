@@ -38,7 +38,7 @@
                       :class="['ln-ctl', { on: headOf(i, j)!.deny }]" :data-testid="`${tid}-head-deny`" :data-node="b.node"
                       :data-on="String(headOf(i, j)!.deny)" :title="tipText(DENY_HINT)" :disabled="!headOf(i, j)!.editable"
                       @mousedown.prevent @click="headOps.deny(i, j)">deny</button>
-              <template v-if="headOf(i, j)?.add && headOps">
+              <template v-if="headOps && addShown(headOf(i, j))">
                 <button type="button" :class="['ln-ctl', { on: headOf(i, j)!.add!.on, waiting: headOf(i, j)!.add!.waiting }]"
                         :data-testid="`${tid}-head-add`" :data-node="b.node" :data-on="String(headOf(i, j)!.add!.on)"
                         :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="tipText(addTitle(b.node, headOf(i, j)!.add!))"
@@ -372,6 +372,8 @@ const ADD_ON_HINT = bi('Click again to take it back', '再点一次撤回')
 const ADD_OFF_HINT = bi('Click, then drag a span on the 主图 for its dates (a click is one day), or press Esc to leave it '
   + 'without dates',
   '点一下，再在主图上拖一段给它日期（点一下算一天），或按 Esc 让它不带日期')
+/** 块上画不画 `add`(装它的一方给了这一块的补认样子、也给了行首改动);块的悬停据此写不写怎么补认 */
+const addShown = (h: HeadView | null): boolean => !!h?.add && !!props.headOps
 /** add 按钮的悬停:补认是什么、怎么给日期;正在等时写等什么 */
 function addTitle(node: string, a: AddView): Bi {
   if (a.waiting) return ADD_WAIT_HINT
@@ -382,7 +384,7 @@ const HIDDEN_HINT = bi('dates hidden on screen only; a 切法 on it is kept', '�
 /** 块的悬停:各段与从哪来(./lineHeads.ts 的 blockTitle;none 块上有 `add` 时写怎么补认);买点 node 另写只能挂;
  *  日期收起着时写明只是没显示 */
 function blockHint(b: AnnLineNode, h: HeadView | null): Bi {
-  const t = blockTitle(b.node, b.seen, b.seen_from, !!h?.add && !!props.headOps)
+  const t = blockTitle(b.node, b.seen, b.seen_from, addShown(h))
   const hid = b.show === false
   return biJoin([t, h?.buy ? '\n' : null, h?.buy ? BUY_HINT : null, hid ? '\n' : null, hid ? HIDDEN_HINT : null])
 }

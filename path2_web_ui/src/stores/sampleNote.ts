@@ -88,8 +88,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     },
     cutChecks: () => fb.cutChecks,
     holdEsc,
-    // 补认只在正样本的 none 块上新补(没买到的地方,这个 node 该在这几天);负样本不给
-    addable: d => sampleOf(d)?.judgment === 'pos',
+    addOnNone: d => sampleOf(d)?.judgment === 'pos',
   })
 
   /** 按 sampleId 现在存下的 note 打开一份草稿(找不到为 null)。 */
