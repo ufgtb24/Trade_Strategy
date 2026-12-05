@@ -272,6 +272,6 @@ function edit(r: FeedbackRow): void {
 .fb-row.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
 .fb-tag { padding: 0 4px; border: 1.5px solid v-bind(TAG_EDGE); border-radius: 3px; background: #fff; cursor: help; }
 .fb-node { padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; }
-/* all to text 的确认行:组头下一行,上边一道细线和组头分开 */
-.fb-confirm { padding-top: 3px; border-top: 1px dashed var(--line-strong); }
+/* all to text 的确认行:组头下一行,上边一道细线和组头分开;四个计数之间拉开些(同组头的计数) */
+.fb-confirm { padding-top: 3px; border-top: 1px dashed var(--line-strong); column-gap: 8px; }
 </style>
