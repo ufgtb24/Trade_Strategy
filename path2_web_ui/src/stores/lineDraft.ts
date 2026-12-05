@@ -35,7 +35,7 @@
  *   不能变成看不见、删不掉的记录(showsAdd);
  * - `dates`(toggleShow):只显示 / 收起一块的日期(块上的 show,只存 false),不刷新块、不碰切法草稿,会话不读;
  * - 现象时段(只有 host.stretchable 的宿主,即反馈面板;正样本不挂,spec 第 8 节;原子反馈 spec 第 2 节「两种槽」
- *   「起一行」「两个控件」):toggleStretch 是点 `+stretch`——当前行已有现象时段就拿掉,否则等你在主图上拖一段
+ *   「起一行」):toggleStretch 是点 `+stretch`——当前行已有现象时段就拿掉,否则等你在主图上拖一段
  *   (同补认那一层 await_drag;Esc 退出等待、什么都不留),拖完那一刻照当前行定落到哪一行(draftLines.ts 的
  *   placeStretch:当前行还没写字、也没有现象时段就挂在这一行,否则另起一行),点一根 = 一天;stretchDates 重拖一行已有的
  *   现象时段(行数变了就不再等:行号对不上了);stretchToDay 切换终点「到当天」。拨日期与挂现象时段各管各的:拨出的
