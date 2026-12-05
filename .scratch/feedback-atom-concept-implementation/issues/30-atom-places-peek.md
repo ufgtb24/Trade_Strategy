@@ -1,7 +1,8 @@
 # 同原子的对照窗
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-05 parallel-tickets ticket-30 @ worktree impl/30-atom-places-peek
 Blocked by: none
 
 ## Purpose
