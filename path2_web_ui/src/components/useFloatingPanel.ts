@@ -1,12 +1,14 @@
 // 悬浮面板几何:位置/尺寸 + 拖拽/缩放 + 视口钳制 + localStorage 持久化。
 // 供 WorkingCopyDrawer 消费,把原「右侧贴边全高抽屉」变成可拖可缩的悬浮窗
-// (痛点=固定抽屉遮挡 K 线关注区)。几何计算是纯函数,与 DOM 解耦,可单测。
+// (痛点=固定抽屉遮挡 K 线关注区);同原子的对照窗(AtomPeek)也用它,经 FloatingPanelOptions 换自己的存储键、
+// 下限与默认位置。几何计算是纯函数,与 DOM 解耦,可单测。
 //
 // 两个实现约定,都有原因:
 //   · 拖拽走 window 监听 + pointerId 匹配(同 ResizableDivider),不用 setPointerCapture
 //     ——jsdom 未实现 capture,window 模式才测得动。
 //   · 位移用 left/top,不用 transform——面板里嵌 monaco,祖先带 transform 会成为新包含块,
 //     补全框/hover 浮层的定位会跑偏。
+// 存不进 localStorage(被禁用、配额满)时只在本页记住:写失败的那一份留在内存里,本页再读先读它。
 import { onBeforeUnmount, ref, type Ref } from 'vue'
 
 export interface PanelRect { x: number; y: number; w: number; h: number }
@@ -26,10 +28,14 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(Math.max(v, lo), hi)
 }
 
-/** 把矩形钳进视口:尺寸卡在 [MIN, 视口] 内,位置保证标题栏始终抓得到 */
-export function clampRect(r: PanelRect, vw: number, vh: number): PanelRect {
-  const w = clamp(r.w, Math.min(MIN_W, vw), vw)
-  const h = clamp(r.h, Math.min(MIN_H, vh), vh)
+/** 尺寸下限 */
+export interface MinSize { w: number; h: number }
+const DEF_MIN: MinSize = { w: MIN_W, h: MIN_H }
+
+/** 把矩形钳进视口:尺寸卡在 [min, 视口] 内,位置保证标题栏始终抓得到 */
+export function clampRect(r: PanelRect, vw: number, vh: number, min: MinSize = DEF_MIN): PanelRect {
+  const w = clamp(r.w, Math.min(min.w, vw), vw)
+  const h = clamp(r.h, Math.min(min.h, vh), vh)
   return {
     w, h,
     x: clamp(r.x, EDGE_KEEP_X - w, vw - EDGE_KEEP_X),
@@ -48,26 +54,43 @@ function isFiniteNum(v: unknown): v is number {
   return typeof v === 'number' && Number.isFinite(v)
 }
 
+/** 一个悬浮窗自己的几何约定:存储键、尺寸下限、首次打开的位置。都不给时是改造后的抽屉(WorkingCopyDrawer)那一份。 */
+export interface FloatingPanelOptions {
+  key?: string
+  min?: MinSize
+  /** 首次打开(没存过)的位置;读到的值照样钳进视口 */
+  initial?: (vw: number, vh: number) => PanelRect
+}
+
+/** 存不进 localStorage 的那几份(按存储键):本页再读先读它 */
+const unsaved = new Map<string, PanelRect>()
+
 /** 读持久化几何;缺失/损坏/非有限数一律回默认,读到的合法值也要钳进当前视口 */
-export function loadRect(vw: number, vh: number): PanelRect {
+export function loadRect(vw: number, vh: number, opts: FloatingPanelOptions = {}): PanelRect {
+  const key = opts.key ?? RECT_KEY
+  const min = opts.min ?? DEF_MIN
+  const initial = () => clampRect((opts.initial ?? defaultRect)(vw, vh), vw, vh, min)
+  const kept = unsaved.get(key)
+  if (kept) return clampRect(kept, vw, vh, min)
   try {
-    const raw = localStorage.getItem(RECT_KEY)
-    if (!raw) return defaultRect(vw, vh)
+    const raw = localStorage.getItem(key)
+    if (!raw) return initial()
     const o = JSON.parse(raw)
     if (!o || !isFiniteNum(o.x) || !isFiniteNum(o.y) || !isFiniteNum(o.w) || !isFiniteNum(o.h)) {
-      return defaultRect(vw, vh)
+      return initial()
     }
-    return clampRect({ x: o.x, y: o.y, w: o.w, h: o.h }, vw, vh)
+    return clampRect({ x: o.x, y: o.y, w: o.w, h: o.h }, vw, vh, min)
   } catch {
-    return defaultRect(vw, vh)   // localStorage 被禁用/配额异常时静默回默认
+    return initial()   // localStorage 被禁用/配额异常时静默回默认
   }
 }
 
-export function saveRect(r: PanelRect): void {
+export function saveRect(r: PanelRect, key: string = RECT_KEY): void {
   try {
-    localStorage.setItem(RECT_KEY, JSON.stringify(r))
+    localStorage.setItem(key, JSON.stringify(r))
+    unsaved.delete(key)
   } catch {
-    /* 存不进去不影响本次使用,静默忽略 */
+    unsaved.set(key, { ...r })   // 存不进去:只在本页记住
   }
 }
 
@@ -77,10 +100,14 @@ export interface FloatingPanel {
   resizing: Ref<boolean>
   onDragPointerDown: (e: PointerEvent) => void
   onResizePointerDown: (e: PointerEvent) => void
+  /** 按存下的(没存过按 initial)重新取一次位置:窗每次打开时调,initial 量的是那时的页面 */
+  reload: () => void
 }
 
-export function useFloatingPanel(): FloatingPanel {
-  const rect = ref<PanelRect>(loadRect(window.innerWidth, window.innerHeight))
+export function useFloatingPanel(opts: FloatingPanelOptions = {}): FloatingPanel {
+  const key = opts.key ?? RECT_KEY
+  const min = opts.min ?? DEF_MIN
+  const rect = ref<PanelRect>(loadRect(window.innerWidth, window.innerHeight, opts))
   const dragging = ref(false)
   const resizing = ref(false)
 
@@ -125,13 +152,13 @@ export function useFloatingPanel(): FloatingPanel {
     const next = mode === 'drag'
       ? { ...startRect, x: startRect.x + dx, y: startRect.y + dy }
       : { ...startRect, w: startRect.w + dx, h: startRect.h + dy }
-    rect.value = clampRect(next, window.innerWidth, window.innerHeight)
+    rect.value = clampRect(next, window.innerWidth, window.innerHeight, min)
   }
 
   function onPointerUp(e: PointerEvent) {
     if (e.pointerId !== activePointerId) return
     teardown()
-    saveRect(rect.value)
+    saveRect(rect.value, key)
   }
 
   function teardown() {
@@ -147,7 +174,11 @@ export function useFloatingPanel(): FloatingPanel {
   }
 
   function onViewportResize() {
-    rect.value = clampRect(rect.value, window.innerWidth, window.innerHeight)
+    rect.value = clampRect(rect.value, window.innerWidth, window.innerHeight, min)
+  }
+
+  function reload() {
+    rect.value = loadRect(window.innerWidth, window.innerHeight, opts)
   }
   window.addEventListener('resize', onViewportResize)
 
@@ -156,5 +187,5 @@ export function useFloatingPanel(): FloatingPanel {
     window.removeEventListener('resize', onViewportResize)
   })
 
-  return { rect, dragging, resizing, onDragPointerDown, onResizePointerDown }
+  return { rect, dragging, resizing, onDragPointerDown, onResizePointerDown, reload }
 }
