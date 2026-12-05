@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HERE, REPO, annState, drag, klineY, routeTo, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
-import type { HitShape } from '../src/annotate/lineHeads'
+import { candidateShapes, hitShapes, type HitShape } from '../src/annotate/lineHeads'
 
 /**
  * 正样本的 note 接新编辑器(原子反馈 spec 第 8 节;第 1 节「一个组件三处用」;第 3 节「同一次形状同一 node 只存一份」;
@@ -26,8 +26,11 @@ import type { HitShape } from '../src/annotate/lineHeads'
  *    焦点离开这一块、样本还选着;
  * 4. annotate 下:存下的行首照样显示、拨不动,node 按钮只有行首挂着的(没有可挂的 node);只改字照样能存,行首与切法
  *    记录不变;
- * 5. 行首的 add:光标在原话里点 step 块上的 add,在主图上拖一段(和拨过的那一份不相交),日期给它、焦点还回原话,
- *    Enter 存成带起止的补认(和样本同一批写)。
+ * 5. 行首的 add(票 26:补认只在正样本行首的 none 块上补):在没买到、也没有候选的那天放正样本,挂 new_plat(none
+ *    块)和 today(买点 node):new_plat 有 add、today 没有;点 add,在主图上拖一段,日期给它、焦点还回原话,Enter 存成
+ *    带起止的补认(和样本同一批写);再点 add 点掉、存:那份记录没了。截图 sample-note-add.png。
+ * 6. 已存着的补认(预置一份以前补的、new_plat 上、ref 照 B 那一次的基准 event 起止):B 的正样本上存下的 step 块(有
+ *    事件)没有 add;另起一行挂 new_plat,块现在有事件,add 亮着、日期是存着的;点掉、存:那份记录没了。
  * 断言里的记录都在刷新后对后端重放出的标注做,并确认没有被拒的批次。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -42,6 +45,7 @@ const MAPPING = [
   '  old_plat: 旧平台', '  step: 阶跃', '  new_plat: 新平台', '  today: 当天(买点)', '',
 ].join('\n')
 const SRC_A = 'f-e2e-961', SRC_B = 'f-e2e-962'
+const ADDED = 'c-e2e-963'   // 预置:B 那一次 new_plat 上、以前补的一份补认(第 6 条)
 const SHARED = 'i-e2e-80'
 const SRC_BODY = ['阶跃太短，', { atom: '缩量横盘' }]
 
@@ -203,7 +207,10 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     const other = shapes.filter(h => !fam!.includes(h)).flatMap(h => h.buys)
     expect(other.length, `${SYMBOL} 上除了这一族还要有两个买点日`).toBeGreaterThanOrEqual(2)
     plan = { dates: [], dayA: fam![0].buys[0], dayB: fam![1].buys[0], fam: fam!, srcDays: [other[0], other.at(-1)!] }
-    await postOps(backend, [seed(SRC_A, plan.srcDays[0]), seed(SRC_B, plan.srcDays[1])])
+    const [ps, pe] = plan.fam[1].nodes.new_plat[0]
+    const added = { kind: 'annotated_cut', id: ADDED, base: null, value: { id: ADDED, symbol: SYMBOL, pattern: PATTERN,
+      app_id: APP, app_ver: 'v0', node: 'new_plat', seen: [], start: ps, end: pe, add: true, ref: plan.fam[1].refs[0] } }
+    await postOps(backend, [seed(SRC_A, plan.srcDays[0]), seed(SRC_B, plan.srcDays[1]), added])
   })
   test.afterAll(() => { stopBackend(backend); backend = null })
 
@@ -357,39 +364,94 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     expect(await cutsOf(page, 'step')).toEqual(cutsBefore)
   })
 
-  test('行首的 add:在主图上拖一段给它日期,焦点还回原话,Enter 存成带起止的补认', async ({ page }) => {
-    const dates = await openCompare(page, plan.dayB)
-    await selectSample(page, made.sample)
-    const before = await sampleById(page, made.sample)
-    const block = before.lines[0].nodes[0]
-    const [moved] = await cutsOf(page, 'step')
-    await smpNote(page).click()
-    await page.keyboard.press('End')
-    const add = smp(page).locator('[data-testid="sample-head-add"][data-node="step"]').first()
+  test('行首的 add:没买到那天的 none 块有 add、买点 node 没有;拖一段给日期、焦点还回原话,Enter 存成补认;点掉存后没了', async ({ page }, testInfo) => {
+    // 没买到、也没有候选的那一天:离 B 那一次远一点(免得块的 ref 认到预置的那份补认)
+    await openCompare(page, plan.dayB)
+    const got = await page.evaluate(() => {
+      const v = (window as any).__e2e.view
+      return JSON.parse(JSON.stringify({ a: v.effectiveAnalysis, endNode: v.endNode, barDates: v.barDates }))
+    })
+    const all = got.barDates as string[]
+    const busy = new Set([...hitShapes(got.a.hits, got.a.events, got.endNode, all, 'step'),
+                          ...candidateShapes(got.a.hits, got.a.events, got.endNode, all, 'step')].flatMap(h => h.buys))
+    const near = all.indexOf(plan.dayB)
+    const k = all.findIndex((d, i) => i > 40 && i < all.length - 40 && !busy.has(d) && Math.abs(i - near) > 60)
+    expect(k, `${SYMBOL} 上要有一天不买、也没有候选`).toBeGreaterThan(0)
+    const miss = all[k]
+    const dates = await openCompare(page, miss)
+    const sid = await page.evaluate(([s, d]) => (window as any).__e2e.ann().placeSample(s, d), [SYMBOL, miss])
+    await selectSample(page, sid)
+    await smp(page).locator('[data-testid="sample-node"][data-node="new_plat"]').click()
+    await smp(page).locator('[data-testid="sample-node"][data-node="today"]').click()
+    const block = (n: string) => smp(page).locator(`[data-testid="sample-head-block"][data-node="${n}"]`)
+    await expect(block('new_plat').locator('.ann-nil')).toHaveText('none')
+    const add = smp(page).locator('[data-testid="sample-head-add"][data-node="new_plat"]')
+    await expect(add).toHaveAttribute('data-on', 'false')
+    await expect(smp(page).locator('[data-testid="sample-head-add"][data-node="today"]')).toHaveCount(0)   // 买点 node 没有
+    expect(await block('new_plat').getAttribute('title')).toBe('new_plat: no 事件 of it here in the current app; '
+      + 'to say one should be here, click add, then drag a span on the 主图')
+    expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('sample-note')
+    await page.keyboard.type('这里该有新平台')
     await add.click()
     await expect(add).toHaveAttribute('data-waiting', 'true')
-    // 拖拨过那一份之后、视窗里的两根 K 线(隔一根):不和它相交
+    // 在 miss 附近、视窗里拖两根 K 线(隔一根)
     const [lo, hi] = await page.evaluate(() => {
       const dz = (window as any).__e2e.chartMain().getOption().dataZoom[0]
       return [dz.startValue, dz.endValue] as [number, number]
     })
-    const from = Math.max(dates.indexOf(moved.end) + 3, lo + 2)
-    expect(from + 2, '视窗里拨过那一段之后还要有几根 K 线').toBeLessThanOrEqual(hi - 2)
+    const from = Math.min(Math.max(dates.indexOf(miss) - 1, lo + 2), hi - 4)
     const y = await klineY(page)
     await drag(page, await xOf(page, from), y, await xOf(page, from + 2), y)
     const [a, b] = [dates[from], dates[from + 2]]
-    await expect(smp(page).locator('[data-testid="sample-head-add-dates"][data-node="step"]').first())
-      .toHaveText(`${a.slice(5)}→${b.slice(5)}`)
+    const shown = smp(page).locator('[data-testid="sample-head-add-dates"][data-node="new_plat"]')
+    await expect(shown).toHaveText(`${a.slice(5)}→${b.slice(5)}`)
     await expect(add).toHaveAttribute('data-waiting', 'false')
     expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('sample-note')  // 焦点还回原话
-    expect(await annOf(page, 'selectedSampleId')).toBe(made.sample)
+    expect(await annOf(page, 'selectedSampleId')).toBe(sid)
+    await expect(hints(page)).toHaveCount(0)
+    await shot(page, testInfo, 'sample-note-add.png')
     await page.keyboard.press('Enter')
     await saved(page)
     await expect(smp(page).getByTestId('sample-note-foot')).toHaveCount(0)
-    const cuts = await cutsOf(page, 'step')
-    expect(cuts.find(c => c.id === moved.id)).toEqual(moved)
-    expect(cuts.filter(c => c.add).map(({ id, ...rest }) => rest)).toEqual([{ pattern: PATTERN, app_id: APP,
-      app_ver: block.ver, node: 'step', seen: [], start: a, end: b, add: true, ref: block.ref }])
-    expect(await sampleById(page, made.sample)).toEqual(before)                          // 只多了切法记录,样本不变
+    const rec = await sampleById(page, sid)
+    const nb = rec.lines[0].nodes[0]
+    expect([nb.node, nb.seen]).toEqual(['new_plat', []])
+    const mine = (await cutsOf(page, 'new_plat')).filter(c => c.id !== ADDED)
+    expect(mine.map(({ id, ...rest }) => rest)).toEqual([{ pattern: PATTERN, app_id: APP, app_ver: nb.ver, node: 'new_plat',
+      seen: [], start: a, end: b, add: true, ...(nb.ref ? { ref: nb.ref } : {}) }])
+    // 再点 add 点掉、存:那份记录没了
+    await expect(add).toHaveAttribute('data-on', 'true')
+    await add.click()
+    await expect(add).toHaveAttribute('data-on', 'false')
+    await expect(shown).toHaveCount(0)
+    await smpNote(page).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await saved(page)
+    expect((await cutsOf(page, 'new_plat')).map(c => c.id)).toEqual([ADDED])
+  })
+
+  test('已存着的补认:有事件的块本来没有 add;块现在有事件也照样亮着、日期在;点掉存后那份没了', async ({ page }) => {
+    await openCompare(page, plan.dayB)
+    await selectSample(page, made.sample)
+    await expect(smp(page).locator('[data-testid="sample-head-block"][data-node="step"]').first()).toBeVisible()
+    await expect(smp(page).locator('[data-testid="sample-head-add"][data-node="step"]')).toHaveCount(0)
+    await smpNote(page).click()
+    await page.keyboard.press('End')
+    await smp(page).locator('[data-testid="sample-node"][data-node="new_plat"]').click()     // 第一行写了字:另起一行
+    const block = smp(page).locator('[data-testid="sample-head-block"][data-node="new_plat"]')
+    await expect(block.locator('.ln-dates')).toHaveCount(1)                                   // 块上有事件
+    const [ps, pe] = plan.fam[1].nodes.new_plat[0]
+    const add = smp(page).locator('[data-testid="sample-head-add"][data-node="new_plat"]')
+    await expect(add).toHaveAttribute('data-on', 'true')
+    await expect(smp(page).locator('[data-testid="sample-head-add-dates"][data-node="new_plat"]'))
+      .toHaveText(ps === pe ? ps.slice(5) : `${ps.slice(5)}→${pe.slice(5)}`)
+    await add.click()
+    await expect(add).toHaveAttribute('data-on', 'false')
+    await page.keyboard.type('新平台这次认出来了')
+    await expect(hints(page)).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await saved(page)
+    expect((await cutsOf(page, 'new_plat')).filter(c => c.id === ADDED)).toEqual([])
   })
 })

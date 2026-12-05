@@ -38,7 +38,7 @@
                       :class="['ln-ctl', { on: headOf(i, j)!.deny }]" :data-testid="`${tid}-head-deny`" :data-node="b.node"
                       :data-on="String(headOf(i, j)!.deny)" :title="tipText(DENY_HINT)" :disabled="!headOf(i, j)!.editable"
                       @mousedown.prevent @click="headOps.deny(i, j)">deny</button>
-              <template v-if="headOf(i, j)?.add && headOps">
+              <template v-if="headOps && addShown(headOf(i, j))">
                 <button type="button" :class="['ln-ctl', { on: headOf(i, j)!.add!.on, waiting: headOf(i, j)!.add!.waiting }]"
                         :data-testid="`${tid}-head-add`" :data-node="b.node" :data-on="String(headOf(i, j)!.add!.on)"
                         :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="tipText(addTitle(b.node, headOf(i, j)!.add!))"
@@ -175,7 +175,8 @@
  * - 拨过(含认可)的那一头和 app 现在的切法不同时,块后面挂 `≠app`,悬停写差几根;
  * - 拨不动(这只股票的 app 还没跑完、买点 node、否认着)时日期照样显示,不取焦点;买点 node 的悬停指向正样本;
  * - `deny`(有事件的块,买点 node 没有):否认这一块,日期划掉,再点就点掉;悬停写明「不该单独算一次」怎么说;
- * - `add`(买点 node 没有):补认,点了等你在主图上拖一段(按钮虚线框),拖了日期写在它后面(点日期重新拖),再点就点掉;
+ * - `add`(heads 里这一块的 add 不为 null 时:装它的一方能补认的 none 块,或这一块已对着一份补认;买点 node 没有):补认,
+ *   点了等你在主图上拖一段(按钮虚线框),拖了日期写在它后面(点日期重新拖),再点就点掉;
  * - 见到的段是写反馈那一版存下的(seen_from old)时块上写 `old`;候选来的只在悬停里写;
  * - `dates`(装它的一方给了 headOps.show 时):只显示 / 收起这一块的日期(块上的 show),别的都不变;收起时日期、`none`、
  *   `old`、补认的日期都不画,悬停写明只是没显示、切法还在;
@@ -371,17 +372,19 @@ const ADD_ON_HINT = bi('Click again to take it back', '再点一次撤回')
 const ADD_OFF_HINT = bi('Click, then drag a span on the 主图 for its dates (a click is one day), or press Esc to leave it '
   + 'without dates',
   '点一下，再在主图上拖一段给它日期（点一下算一天），或按 Esc 让它不带日期')
+/** 块上画不画 `add`(装它的一方给了这一块的补认样子、也给了行首改动);块的悬停据此写不写怎么补认 */
+const addShown = (h: HeadView | null): boolean => !!h?.add && !!props.headOps
 /** add 按钮的悬停:补认是什么、怎么给日期;正在等时写等什么 */
 function addTitle(node: string, a: AddView): Bi {
   if (a.waiting) return ADD_WAIT_HINT
-  const what = bi(`add: one more ${node} should be here (or one at all, where the app has none). `,
-    `add：这里还该再有一个 ${node}（或者 app 这里一个都没有，而该有一个）。`)
+  const what = bi(`add: one ${node} should be here. `, `add：这里该有一个 ${node}。`)
   return biJoin([what, a.on ? ADD_ON_HINT : ADD_OFF_HINT])
 }
 const HIDDEN_HINT = bi('dates hidden on screen only; a 切法 on it is kept', '日期只是屏幕上收起了；它上面的切法照样留着')
-/** 块的悬停:各段与从哪来(./lineHeads.ts 的 blockTitle);买点 node 另写只能挂;日期收起着时写明只是没显示 */
+/** 块的悬停:各段与从哪来(./lineHeads.ts 的 blockTitle;none 块上有 `add` 时写怎么补认);买点 node 另写只能挂;
+ *  日期收起着时写明只是没显示 */
 function blockHint(b: AnnLineNode, h: HeadView | null): Bi {
-  const t = blockTitle(b.node, b.seen, b.seen_from)
+  const t = blockTitle(b.node, b.seen, b.seen_from, addShown(h))
   const hid = b.show === false
   return biJoin([t, h?.buy ? '\n' : null, h?.buy ? BUY_HINT : null, hid ? '\n' : null, hid ? HIDDEN_HINT : null])
 }

@@ -1,8 +1,8 @@
 // feedback store:否认、补认、买点 node 只挂不拨、见到的段的退路(原子反馈 spec 第 2 节「认可、否认、补认」「几种 node」
 // 「买点 node 只能挂、不能拨」「这一处当前版已不买时」;第 3 节「存什么」里否认标记与补认;第 5 节块的 seen_from)。
-// 否认存成带 deny、不带起止的那一份(对着拨过的那份时改的是它),再点就点掉;补认记下一份不带日期的、等你在主图上拖一段
-// (Esc 只退出等待、补认留着;拖一段 / 点一根设日期,不越过训练段末日),none 块上同样补,重开按形状认回;买点 node
-// 拨、认可、否认、补认都不做;当前版这一处已不买时块的见到的段依次退到候选、写反馈那一版存下的段、空白,存下的
+// 否认存成带 deny、不带起止的那一份(对着拨过的那份时改的是它),再点就点掉;补认在反馈面板上不新补(有事件的块、none
+// 块都没有 add,只在正样本行首的 none 块上补,见 stores.sample-note.spec.ts),已经存着的补认按形状认、照样显示:点掉存时
+// 删掉,点日期重新在主图上拖一段(Esc 只退出等待、补认留着;不越过训练段末日);买点 node 拨、认可、否认、补认都不做;当前版这一处已不买时块的见到的段依次退到候选、写反馈那一版存下的段、空白,存下的
 // seen_from 与重开后显示的来源一致。后端换成内存里的假实现(同 stores.feedback-cuts.spec.ts)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -164,7 +164,7 @@ describe('否认', () => {
     const { fb } = await setup()
     openDay(fb)
     fb.toggleNode('neg')
-    expect(fb.panelHeads[0][0]).toMatchObject({ deny: null, start: null, add: { on: false } })
+    expect(fb.panelHeads[0][0]).toMatchObject({ deny: null, start: null, add: null })
     fb.denyHead(0, 0)
     expect(fb.panel!.cuts).toEqual([])
   })
@@ -192,108 +192,101 @@ describe('买点 node 只能挂、不能拨', () => {
   })
 })
 
-describe('补认', () => {
-  it('不带日期:点 add 记下一份、开始等你在主图上拖一段;Esc 只退出等待(补认留着、面板开着);存成 seen 为空、带 add 的一份', async () => {
-    const { ann, fb } = await setup()
+describe('补认:反馈面板上不新补,已存着的照样显示、能点掉、能重拖日期', () => {
+  /** 一份已存着的补认(按形状认:ref 和块的 ref 相交就是它) */
+  const added = (id: string, node: string, extra: Record<string, unknown> = {}) => ({
+    id, pattern: 'p', app_id: 'app1', app_ver: 'v1', node, seen: [], add: true, ref: REF, ...extra })
+
+  it('没存着补认:有事件的块、none 块上都没有 add;点 add、点日期什么都不做', async () => {
+    const { fb } = await setup()
     openDay(fb)
     fb.toggleNode('step')
-    fb.addHead(0, 0)
-    expect(fb.panelHeads[0][0].add).toEqual({ on: true, start: null, end: null, waiting: true })
-    expect(fb.escTop).toBe('await_drag')
-    fb.escape()
-    expect(fb.panel).not.toBeNull()
-    expect(fb.panelHeads[0][0].add).toEqual({ on: true, start: null, end: null, waiting: false })
-    expect(fb.takeSpan('2025-01-09', '2025-01-10')).toBe(false)       // 不在等了:主图上拖的不归它
-    write(fb, '还该有另一次阶跃')
-    expect(fb.save()).toBe(true)
-    await ann.flushed()
-    expect(cutOps().map((o: AnnOp) => o.value)).toEqual([{ id: 'c-pc-11', symbol: 'AAA', pattern: 'p', app_id: 'app1',
-      app_ver: 'v1', node: 'step', seen: [], add: true, ref: REF }])
+    fb.toggleNode('neg')
+    expect(fb.panel!.lines[0].nodes.map(b => [b.node, b.seen.length])).toEqual([['step', 1], ['neg', 0]])
+    expect(fb.panelHeads[0].map(h => h.add)).toEqual([null, null])
+    for (const j of [0, 1]) { fb.addHead(0, j); fb.addDatesHead(0, j) }
+    expect(fb.panel!.cuts).toEqual([])
+    expect(fb.awaiting).toBeNull()
   })
 
-  it('带日期:等的时候在主图上拖一段,日期给这一份、不再等;拨过的那一头照旧;重开认得回来,点掉存时删掉', async () => {
-    const { ann, fb } = await setup()
-    openDay(fb)
-    fb.toggleNode('step')
-    fb.dialHead(0, 0, 'end', 1)
-    fb.addHead(0, 0)
-    expect(fb.takeSpan('2025-01-13', '2025-01-14')).toBe(true)
-    expect(fb.panelHeads[0][0]).toMatchObject({ add: { on: true, start: '2025-01-13', end: '2025-01-14', waiting: false },
-                                                 end: { day: '2025-01-07', state: 'moved' } })
-    expect(fb.escTop).toBeNull()
-    write(fb, '阶跃长一天,后面还该有一次')
-    expect(fb.save()).toBe(true)
-    await ann.flushed()
-    expect(cutOps().map((o: AnnOp) => o.value)).toEqual([
-      { id: 'c-pc-11', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step', seen: STEP_SEEN,
-        end: '2025-01-07', ref: REF },
-      { id: 'c-pc-12', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step', seen: [],
-        start: '2025-01-13', end: '2025-01-14', add: true, ref: REF }])
-    fb.open({ id: 'f-pc-10' })
-    expect(fb.panelHeads[0][0].add).toMatchObject({ on: true, start: '2025-01-13', end: '2025-01-14' })
-    fb.addDatesHead(0, 0)                                              // 点补认的日期:重新等
-    expect(fb.panelHeads[0][0].add?.waiting).toBe(true)
-    fb.addHead(0, 0)                                                   // 点掉:不再等,存时删掉
-    expect(fb.panelHeads[0][0].add).toEqual({ on: false, start: null, end: null, waiting: false })
-    expect(fb.save()).toBe(true)
-    await ann.flushed()
-    expect(fake.batches.at(-1)).toEqual([{ kind: 'annotated_cut', id: 'c-pc-12', base: 'pc-batch-1#2', value: null }])
-  })
-
-  it('none 块:拖一段设日期,存成补认;ref 取这一处存下的第一段,重开 none 块认回这一份', async () => {
-    const { ann, fb } = await setup()
+  it('none 块上已存着的:重开显示、日期在;点日期重新等,Esc 只退出等待(补认留着、面板开着);日期不越过训练段末日;拖一段换日期存回这一份', async () => {
+    const { ann, fb } = await setup(withCharts([], [added('c-pc-1', 'neg', { start: '2025-01-09', end: '2025-01-09' })]))
     openDay(fb)
     fb.toggleNode('neg')
     expect(fb.panel!.lines[0].nodes[0]).toEqual({ node: 'neg', seen: [], ver: 'v1', ref: REF })
-    fb.addHead(0, 0)
-    fb.takeSpan('2025-01-09', '2025-01-09')                            // 点一根 = 一天
+    expect(fb.panelHeads[0][0].add).toEqual({ on: true, start: '2025-01-09', end: '2025-01-09', waiting: false })
+    expect(fb.panelHeldCuts.has('c-pc-1')).toBe(true)
+    fb.addDatesHead(0, 0)
+    expect(fb.panelHeads[0][0].add?.waiting).toBe(true)
+    expect(fb.escTop).toBe('await_drag')
+    fb.escape()
+    expect(fb.panel).not.toBeNull()
+    expect(fb.panelHeads[0][0].add).toEqual({ on: true, start: '2025-01-09', end: '2025-01-09', waiting: false })
+    expect(fb.takeSpan('2025-01-13', '2025-01-14')).toBe(false)       // 不在等了:主图上拖的不归它
+    fb.addDatesHead(0, 0)
+    expect(fb.takeSpan('2026-01-05', '2026-01-06')).toBe(true)        // 起点在训练段末日之后:不收、接着等
+    expect(fb.panelHeads[0][0].add).toMatchObject({ start: '2025-01-09', waiting: true })
+    fb.takeSpan('2025-12-30', '2026-01-02')                            // 终点截到末日
+    expect(fb.panelHeads[0][0].add).toMatchObject({ start: '2025-12-30', end: '2025-12-31', waiting: false })
+    fb.addDatesHead(0, 0)
+    fb.takeSpan('2025-01-13', '2025-01-14')
+    expect(fb.escTop).toBeNull()
     write(fb, '这里该有一个')
     expect(fb.save()).toBe(true)
     await ann.flushed()
-    expect(cutOps().map((o: AnnOp) => o.value)).toEqual([{ id: 'c-pc-11', symbol: 'AAA', pattern: 'p', app_id: 'app1',
-      app_ver: 'v1', node: 'neg', seen: [], start: '2025-01-09', end: '2025-01-09', add: true, ref: REF }])
-    fb.open({ id: 'f-pc-10' })
-    expect(fb.panelHeads[0][0].add).toMatchObject({ on: true, start: '2025-01-09', end: '2025-01-09' })
+    expect(cutOps().map((o: AnnOp) => [o.id, o.value])).toEqual([['c-pc-1', { id: 'c-pc-1', symbol: 'AAA', pattern: 'p',
+      app_id: 'app1', app_ver: 'v1', node: 'neg', seen: [], start: '2025-01-13', end: '2025-01-14', add: true, ref: REF }]])
   })
 
-  it('日期不越过训练段末日:终点截到末日,起点在末日之后的不收、接着等', async () => {
-    const { fb } = await setup()
+  it('有事件的块上已存着的(以前补的):照样显示;拨过的那一头照旧;点掉了 add 还在、能点回来;点掉存时只删它', async () => {
+    const { ann, fb } = await setup(withCharts([], [added('c-pc-1', 'step', { start: '2025-01-13', end: '2025-01-14' })]))
     openDay(fb)
     fb.toggleNode('step')
-    fb.addHead(0, 0)
-    expect(fb.takeSpan('2026-01-05', '2026-01-06')).toBe(true)
-    expect(fb.panelHeads[0][0].add).toMatchObject({ start: null, waiting: true })
-    fb.takeSpan('2025-12-30', '2026-01-02')
-    expect(fb.panelHeads[0][0].add).toMatchObject({ start: '2025-12-30', end: '2025-12-31', waiting: false })
+    expect(fb.panelHeads[0][0].add).toEqual({ on: true, start: '2025-01-13', end: '2025-01-14', waiting: false })
+    fb.dialHead(0, 0, 'end', 1)
+    fb.addHead(0, 0)                                                   // 点掉
+    expect(fb.panelHeads[0][0]).toMatchObject({ add: { on: false, start: null, end: null, waiting: false },
+                                                 end: { day: '2025-01-07', state: 'moved' } })
+    fb.addHead(0, 0)                                                   // 点回来:重新记下、等你拖一段
+    expect(fb.panelHeads[0][0].add).toMatchObject({ on: true, waiting: true })
+    fb.escape()
+    fb.addHead(0, 0)                                                   // 再点掉
+    write(fb, '阶跃长一天')
+    expect(fb.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches.at(-1)!.filter((o: AnnOp) => o.kind === 'annotated_cut').map((o: AnnOp) => [o.id, o.value]))
+      .toEqual([['c-pc-11', { id: 'c-pc-11', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step',
+                              seen: STEP_SEEN, end: '2025-01-07', ref: REF }],
+                ['c-pc-1', null]])
   })
 
   it('等着的时候关面板:不再等', async () => {
-    const { fb } = await setup()
+    const { fb } = await setup(withCharts([], [added('c-pc-1', 'step', { start: '2025-01-13', end: '2025-01-13' })]))
     openDay(fb)
     fb.toggleNode('step')
-    fb.addHead(0, 0)
+    fb.addDatesHead(0, 0)
+    expect(fb.awaiting).not.toBeNull()
     fb.close()
     expect(fb.awaiting).toBeNull()
   })
 
   it('补认的日期和同一 node 上拨过的那份相交:need 里有 cut、存不了', async () => {
-    const { fb } = await setup()
+    const { fb } = await setup(withCharts([], [added('c-pc-1', 'step')]))
     openDay(fb)
     fb.toggleNode('step')
     fb.dialHead(0, 0, 'end', 1)
-    fb.addHead(0, 0)
+    fb.addDatesHead(0, 0)
     fb.takeSpan('2025-01-07', '2025-01-08')
     write(fb, '冲突')
     expect(fb.panelClash).toEqual(['step'])
     expect(fb.save()).toBe(false)
   })
 
-  it('删反馈:挂在它行首上的补认也算「留着的切法记录」', async () => {
-    const { ann, fb } = await setup()
+  it('删反馈:挂在它行首上的、已存着的补认也算「留着的切法记录」', async () => {
+    const { ann, fb } = await setup(withCharts([], [added('c-pc-1', 'neg')]))
     openDay(fb)
     fb.toggleNode('neg')
-    fb.addHead(0, 0)
-    fb.escape()
+    expect(fb.panelHeads[0][0].add).toMatchObject({ on: true })
     write(fb, '这里该有')
     fb.save()
     await ann.flushed()

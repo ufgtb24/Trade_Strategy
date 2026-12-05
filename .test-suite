@@ -33,3 +33,5 @@ known tests/path2/atoms/test_throwback_v4.py::TestGlobalBreak::test_ratchet_chai
 known tests/path2/atoms/test_throwback_v4.py::TestGates::test_no_gate_on_normal_exits fail 算法输出与期望对不上（期望 rise，实际 timeout）
 known tests/path2/test_self_contained.py::test_no_breakoutstrategy_imports_in_path2 fail path2/GLOSSARY.md 的 _Avoid_ 里有一句提到 BreakoutStrategy（2026-09-06 c73c080 起）；这条测试 grep 整个 path2/，连 Markdown 也查
 known tests/path2_web/test_serialize_tbseg.py::test_serialize_tbseg_walked_from_container fail 共用数据里没有 datasets/pkls/ACUT.pkl
+known tests/path2/atoms/test_throwback_v2.py::test_detect_structure_real_data fail 共用数据里没有 datasets/pkls/AA.pkl（2026-12-05 票 26 全量时主目录 datasets/ 下已没有 pkls/，与票 26 无关）
+known tests/path2_apps/bb_v1/test_bb_v1.py::test_analyze_smoke_real_data fail 共用数据里没有 datasets/pkls/AA.pkl（同上）

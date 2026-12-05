@@ -131,5 +131,5 @@ _Avoid_: 切法陈述 —— 研究里的临时说法，指拨过的那一头，
 
 **agree、deny、add / 认可、否认、补认**：
 = three things the user can say about a node in a line head besides dialing an end: the app cut this end right (agree), this event should not be here at all (deny), there should be one here that the app did not find (add).
-都存进切法记录。认可只说这一头，没动的那一头不等于认可。否认只有一种意思：这里根本不该有；想说「不该单独算一次、该并进前一次」，去拨前一次那块的头。补认可以带日期，也用来说「还该有另一次」。
+都存进切法记录。认可只说这一头，没动的那一头不等于认可。否认只有一种意思：这里根本不该有；想说「不该单独算一次、该并进前一次」，去拨前一次那块的头。补认也只有一种意思：这里该有一个；只在正样本行首的 `none` 块上说（没买到的这个地方，这个 node 该在这几天），可以带日期。
 _Avoid_: 确认 —— 会和确认根 / confirm_idx、确认型（`path2/GLOSSARY.md:56`、`:59`）混，new_step 里两者都落在阶跃的头上；补认陈述 —— 已简称补认。

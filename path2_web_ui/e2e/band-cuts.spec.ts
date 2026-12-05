@@ -20,17 +20,18 @@ import type { HitShape } from '../src/annotate/lineHeads'
  *    往左拖两根,块上起点跟着变、面板没关;在终点端头上按下不拖就松手,面板也没关;存下的切法记录两头都是拨过的。
  *    截图 band-cut-bars.png。
  * 2. 面板关着:存下的那一份在 step 的 band 上画成虚线(常显);重开那条反馈,它画成实线、不重复。
- * 3. 副图 band 上选中另一族的 step 事件,Enter 打开 cut 面板:块是它;拖横杠终点的端头往右一根、写一句、Enter 存:
+ * 3. 副图 band 上选中另一族的 step 事件,Enter 打开 cut 面板:块是它、没有 add(band 上不新补认);拖横杠终点的端头往右一根、写一句、Enter 存:
  *    多一份不挂反馈的切法记录(带 ref、带那句话),反馈条数不变;之后在那一族的买点日作答面板里挂 step,块上终点显示
  *    的就是这一份(拨过的那天),切法记录还是两份。截图 band-cut-panel.png。
  * 4. 开口端:副图上选中第一族里一个 new_plat 事件、拨它的终点存下;整族作答面板里挂 new_plat,块上终点显示的是
  *    band 上起的那一天、拨过,起点和 band 上起的一样。
- * 5. 补认(票 24,同反馈行首):收起左栏(它异步加载完会挤动主图),选中另一族的 old_plat 事件开 cut 面板,点 add:按钮
- *    在等、显示栏的 Esc 一格与 feedback 按钮的悬停认这一层;按 Esc 只退出等待(补认留着、面板不关),点掉再点重新等;
- *    在主图上点一根 = 一天(面板不关、选中不变),点日期重新等、拖一段(不平移、不关旧开新),横杠
- *    另画一条带 add;写一句、Enter 存:多一份不挂反馈、seen 为空、带 add 与那句话、ref 照块的切法记录,反馈条数不变。
- *    关掉重开同一次形状,块上显示这份补认、那句话预填、没有没存的改动;在那一族买点日的作答面板里挂 old_plat
- *    (ref 相交),显示的也是这一份。截图 band-cut-add.png。
+ * 5. 已存着的补认(票 26:band 上不新补,只在正样本行首的 none 块上补;同一次形状上已存着的照样显示):这一条开头预置
+ *    一份另一族 old_plat 上、ref 照那一族基准 event 起止的补认(经后端的批次接口写进临时标注目录)。收起左栏(它异步加载完会挤动
+ *    主图),选中那一族的 old_plat 事件开 cut 面板:`add` 亮着、日期是存着的;点日期重新等,显示栏的 Esc 一格与
+ *    feedback 按钮的悬停认这一层;按 Esc 只退出等待(补认留着、面板不关);再点日期、在主图上点一根 = 一天(面板不关、
+ *    选中不变、不平移),再点日期拖一段(不平移、不关旧开新),横杠另画一条带 add;写一句、Enter 存:还是这一份,日期
+ *    换了、带那句话,反馈条数不变。关掉重开,块上显示这份补认、那句话预填、没有没存的改动;在那一族买点日的作答面板里
+ *    挂 old_plat(ref 相交),显示的也是这一份。最后在 cut 面板里点掉 `add`、Enter 存:那份记录没了。截图 band-cut-add.png。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -38,6 +39,7 @@ import type { HitShape } from '../src/annotate/lineHeads'
 const SYMBOL = 'CRNC'
 const PATTERN = 'W底'
 const APP = 'new_step'
+const ADDED = 'c-e2e-971'   // 预置:另一族 old_plat 上已存着的补认(第 5 条)
 const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
 const MAPPINGS = {
   [APP]: [
@@ -301,6 +303,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     await expect(cutPanel(page)).toBeVisible()
     await expect(panel(page)).toHaveCount(0)
     expect([await dayOf(page, 'cut', 'step', 'start'), await dayOf(page, 'cut', 'step', 'end')]).toEqual([s, e])
+    await expect(cutPanel(page).locator('[data-testid="cut-head-add"]')).toHaveCount(0)      // band 上不新补认
     // 块画成能拖的实线横杠;按住终点的端头往右拖一根
     await expect.poll(async () => (await barsOf(page)).filter(b => !b.dashed && b.start === s).length).toBe(1)
     const b = (await barsOf(page)).find(x => !x.dashed && x.start === s)!
@@ -359,41 +362,47 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     expect(await cutsOf(page, 'new_plat')).toHaveLength(1)
   })
 
-  test('副图 band 上补认:点 add 等你在主图上拖一段,写一句存出不挂反馈的补认;重开、反馈行首里显示的都是这一份', async ({ page }, testInfo) => {
+  test('副图 band 上已存着的补认:add 亮着、日期在;点日期重新在主图上拖一段、写一句存回这一份;重开、反馈行首里显示的都是这一份;点掉存后没了', async ({ page }, testInfo) => {
+    // 预置这份补认(到这一条才写,前几条画的虚线横杠里不该有它):另一族 old_plat 上,ref 照那一族的基准 event 起止,
+    // 日期取它这一段的终点那一天
+    const [os, oe] = plan.other[0].nodes.old_plat[0]
+    const r = await fetch(`${backend!.base}/annotations/batch`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops: [{
+        kind: 'annotated_cut', id: ADDED, base: null, value: { id: ADDED, symbol: SYMBOL, pattern: PATTERN, app_id: APP,
+          app_ver: 'old-ver', node: 'old_plat', seen: [], start: oe, end: oe, add: true, ref: plan.other[0].refs[0] } }] }) })
+    expect(r.status, await r.clone().text()).toBe(200)
     plan.dates = await openCompare(page, plan.dayC)
     const dates = plan.dates
     // 收起左栏:它的列表异步加载,到了会把主图挤动;下面要按像素点、拖 K 线
     await page.keyboard.press('Shift+L')
     await expect(page.getByTestId('left-clip')).toBeHidden()
-    const [os, oe] = plan.other[0].nodes.old_plat[0]
     const fbBefore = await feedbackCount(page)
     await selectEvent(page, 'old_plat', os, oe)
     await page.keyboard.press('Enter')
     await expect(cutPanel(page)).toBeVisible()
-    // 块的 ref 是这一族的基准 event 起止
+    // 块的 ref 是这一族的基准 event 起止:按形状认出预置的那份补认
     const blockRef = await page.evaluate(() => (window as any).__e2e.bc().draft.lines[0].nodes[0].ref ?? null)
     expect(blockRef).toEqual(plan.other[0].refs[0])
     const add = cutPanel(page).locator('[data-testid="cut-head-add"][data-node="old_plat"]')
     const shown = cutPanel(page).locator('[data-testid="cut-head-add-dates"][data-node="old_plat"]')
-    await expect(add).toHaveAttribute('data-on', 'false')
-    await add.click()
     await expect(add).toHaveAttribute('data-on', 'true')
+    await expect(shown).toHaveText(oe.slice(5))
+    expect(await add.getAttribute('title')).toBe('add: one old_plat should be here. Click again to take it back')
+    // 点日期重新等:显示栏认这一层;Esc 只退出等待,补认留着、日期不变,面板不关
+    await shown.click()
     await expect(add).toHaveAttribute('data-waiting', 'true')
     await expect(page.getByTestId('sel-esc')).toHaveAttribute('title', 'Esc: stop waiting for a drag on the chart')
     await expect(page.getByTestId('sel-feedback'))
       .toHaveAttribute('title', 'close the cut panel (Esc twice: the first only stops waiting for a drag on the chart)')
-    // Esc 只退出等待:补认留着、不带日期,面板不关;再点 add 点掉、再点一下重新记下并等拖
     await page.keyboard.press('Escape')
     await expect(add).toHaveAttribute('data-waiting', 'false')
     await expect(add).toHaveAttribute('data-on', 'true')
-    await expect(shown).toHaveCount(0)
+    await expect(shown).toHaveText(oe.slice(5))
     await expect(cutPanel(page)).toBeVisible()
     await expect(page.getByTestId('sel-esc')).toHaveAttribute('title', 'Esc: close the cut panel')
-    await add.click()
-    await expect(add).toHaveAttribute('data-on', 'false')
-    await add.click()
+    // 再点日期、在主图上点一根 = 一天:面板不关、选中不变、不关旧开新、不平移
+    await shown.click()
     await expect(add).toHaveAttribute('data-waiting', 'true')
-    // 在主图上点一根 = 一天:面板不关、选中不变、不关旧开新
     const sel = await view(page, 'selPath')
     const opens = await page.evaluate(() => (window as any).__e2e.bc().opens)
     const zoomNow = () => page.evaluate(() => JSON.stringify((window as any).__e2e.chartMain().getOption().dataZoom[0]))
@@ -407,8 +416,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     await expect(cutPanel(page)).toBeVisible()
     expect(await view(page, 'selPath')).toEqual(sel)
     expect(await zoomNow(), '点一根不平移').toBe(zoom)
-    await expect(page.getByTestId('sel-esc')).toHaveAttribute('title', 'Esc: close the cut panel')
-    // 点补认的日期重新等,拖一段:日期换成这一段,不平移
+    // 再点日期拖一段:日期换成这一段,不平移
     await shown.click()
     await expect(add).toHaveAttribute('data-waiting', 'true')
     expect(await zoomNow(), '点补认的日期不平移').toBe(zoom)
@@ -421,17 +429,17 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     // 横杠另画一条带 add
     await expect.poll(async () => (await barsOf(page)).filter(b => b.mark === 'add' && !b.dashed).map(b => [b.node, b.start, b.end]))
       .toEqual([['old_plat', dates[i0], dates[i1]]])
-    // 写一句,Enter 存:只补认也能存
+    // 写一句,Enter 存:还是这一份,日期换了、带那句话
     await cutPanel(page).getByTestId('cut-note').click()
-    await page.keyboard.type('旧平台前还该有一段')
+    await page.keyboard.type('旧平台前该有一段')
     await shot(page, testInfo, 'band-cut-add.png')
     await page.keyboard.press('Enter')
     await expect(cutPanel(page)).toHaveCount(0)
     await flushed(page)
-    const cuts = await cutsOf(page, 'old_plat')
-    expect(cuts.map(({ id: _id, ...rest }) => rest)).toEqual([{
-      pattern: PATTERN, app_id: APP, app_ver: cuts[0].app_ver, node: 'old_plat', seen: [], start: dates[i0], end: dates[i1],
-      add: true, ref: blockRef, note: '旧平台前还该有一段' }])
+    // 版本换成当前版(重拖日期时取的),ref 不变
+    const ver = await page.evaluate(() => (window as any).__e2e.view.linkedRun.scan.app_ver)
+    expect(await cutsOf(page, 'old_plat')).toEqual([{ id: ADDED, pattern: PATTERN, app_id: APP, app_ver: ver,
+      node: 'old_plat', seen: [], start: dates[i0], end: dates[i1], add: true, ref: blockRef, note: '旧平台前该有一段' }])
     expect(await feedbackCount(page)).toBe(fbBefore)
     // 关掉重开同一次形状:块上显示这份补认,那句话预填,没有没存的改动
     await selectEvent(page, 'old_plat', os, oe)
@@ -439,7 +447,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     await expect(cutPanel(page)).toBeVisible()
     await expect(add).toHaveAttribute('data-on', 'true')
     await expect(shown).toHaveText(`${dates[i0].slice(5)}→${dates[i1].slice(5)}`)
-    await expect(cutPanel(page).getByTestId('cut-note')).toHaveValue('旧平台前还该有一段')
+    await expect(cutPanel(page).getByTestId('cut-note')).toHaveValue('旧平台前该有一段')
     await expect(cutPanel(page).getByTestId('cut-unsaved')).toHaveCount(0)
     await page.keyboard.press('Escape')
     await expect(cutPanel(page)).toHaveCount(0)
@@ -451,6 +459,16 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
       .toHaveText(`${dates[i0].slice(5)}→${dates[i1].slice(5)}`)
     for (let k = 0; k < 3 && await panel(page).count(); k++) await page.keyboard.press('Escape')
     await expect(panel(page)).toHaveCount(0)
-    expect(await cutsOf(page, 'old_plat')).toHaveLength(1)
+    // 回到 cut 面板点掉 add、Enter 存:那份记录没了
+    await selectEvent(page, 'old_plat', os, oe)
+    await page.keyboard.press('Enter')
+    await expect(cutPanel(page)).toBeVisible()
+    await add.click()
+    await expect(add).toHaveAttribute('data-on', 'false')
+    await expect(shown).toHaveCount(0)
+    await page.keyboard.press('Enter')
+    await expect(cutPanel(page)).toHaveCount(0)
+    await flushed(page)
+    expect(await cutsOf(page, 'old_plat')).toEqual([])
   })
 })

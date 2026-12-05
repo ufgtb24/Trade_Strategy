@@ -14,6 +14,8 @@
  *   从这只股票这一次的现算结果取);拨的范围不受样本日限(D15,照常是考题),切法记录和反馈里拨的是同一份;
  *   annotate 下只能写字、标原子、整行挑来,存下的行首照样显示,拨不动;切法记录按样本的 pattern 的 app 认;
  * - 不挂现象时段(依据在哪几天由成员框给);
+ * - 补认(`add`)只在正样本上新补,而且只在 none 块(这一天这个 node 没有事件)上:说的是没买到的这个地方,这个 node
+ *   该在这几天(原子反馈 spec 第 2 节「认可、否认、补认」);有事件的块、负样本上不给,已经对着一份补认的块照样显示;
  * - 整行挑来是复制、不共享(D14):提示列表带 copyOnly,存的时候只记出处(from),不问 all / only this;
  * - note 可以不写:草稿里什么都没有时存成不带 note(annotate/draftLines.ts 的 optionalNoteContent);挂了行首、标了
  *   原子或整行挑来的存成新形状(lines,note 由它派生),只有字的照旧存一段 note。存成新形状时整条至少一行有字才存得了
@@ -86,6 +88,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     },
     cutChecks: () => fb.cutChecks,
     holdEsc,
+    addOnNone: d => sampleOf(d)?.judgment === 'pos',
   })
 
   /** 按 sampleId 现在存下的 note 打开一份草稿(找不到为 null)。 */

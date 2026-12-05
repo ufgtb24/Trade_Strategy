@@ -2,7 +2,8 @@
 // 组件与存储接得上)。在 jsdom 里搭一个最小的盲看宿主:编辑器(src/components/LinesEditor.vue)加共用的行、行首逻辑
 // (src/stores/lineDraft.ts),这一处是盲看那一天(point),行首能挂 node(这只股票的现算结果是一份假的);照前后端共用
 // 的例子 tests/path2_web/fixtures/blind_lines_editor_v1.json 的说法挂 step、打字、标原子,写出的盲看记录与例子的
-// create 逐键相同(连键的先后);接着再打一个字,写出的修改与例子的 change 逐键相同。存储收 create、拒 change
+// create 逐键相同(连键的先后);接着再打一个字,写出的修改与例子的 change 逐键相同。块上没有 add(补认只在正样本
+// 行首的 none 块上补;这个宿主和以后造的盲看作答一样不说这一处能补认)。存储收 create、拒 change
 // (blind_immutable)由后端 tests/path2_web/test_annotation_blind_editor.py 用同一份例子核。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -62,7 +63,7 @@ beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 afterEach(() => { w?.unmount(); w = null })
 
 /** 装一个盲看宿主:编辑器 + 共用的行、行首逻辑;一个 node 按钮挂 step。返回草稿。 */
-async function mountBlind() {
+async function mountBlind(day = DAY) {
   const ann = useAnnotationStore()
   await ann.load()
   const view = useViewStore()
@@ -73,7 +74,7 @@ async function mountBlind() {
   await nextTick()
   view.setLinkedRun(RUN)
   await flushPromises()
-  const draft = ref<BlindDraft | null>({ symbol: 'AAA', date: DAY, lines: [blankLine()], cur: 0, cuts: [] })
+  const draft = ref<BlindDraft | null>({ symbol: 'AAA', date: day, lines: [blankLine()], cur: 0, cuts: [] })
   const Host = defineComponent(() => {
     const ld = useLineDraft<BlindDraft>({
       draft,
@@ -147,5 +148,17 @@ describe('编辑器装在盲看记录上', () => {
     await place(el, 10)
     await type(el, '看着像突破后持续阴跌了', 11)
     expect(JSON.stringify(blindValue(draft))).toBe(JSON.stringify(FIXTURE.change.value))
+  })
+
+  it('块上没有 add(补认只在正样本行首的 none 块上补):有事件的块、none 块都没有', async () => {
+    for (const [day, seen] of [[DAY, 1], ['2025-01-07', 0]] as const) {   // 01-07 不买、也没有候选:块是 none
+      const draft = await mountBlind(day)
+      await w!.get('[data-testid="node-step"]').trigger('click')
+      await flushPromises()
+      expect(draft.value!.lines[0].nodes.map(b => [b.node, b.seen.length])).toEqual([['step', seen]])
+      expect(w!.findAll('[data-testid="b-head-add"]')).toHaveLength(0)
+      w!.unmount()
+      w = null
+    }
   })
 })
