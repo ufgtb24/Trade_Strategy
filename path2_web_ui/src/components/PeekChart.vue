@@ -19,7 +19,7 @@ import * as echarts from 'echarts'
 import type { Bar } from '../types'
 import { peekWindow, type PeekPlace, type PeekSpan } from '../annotate/atomPeek'
 import { peekOption } from '../render/peekChart'
-import { zoomedAxesPatch } from '../render/chart'
+import { visibleBars, zoomedAxesPatch } from '../render/chart'
 import { computeRightAnchoredZoom } from './klineCtrlZoom'
 
 const props = defineProps<{ bars: Bar[]; place: PeekPlace; spans: readonly PeekSpan[] }>()
@@ -35,12 +35,10 @@ function zoomNow(): { start: number; end: number } | null {
   const dz = (chart?.getOption() as any)?.dataZoom?.[0]
   return dz && typeof dz.start === 'number' && typeof dz.end === 'number' ? { start: dz.start, end: dz.end } : null
 }
-/** 看得见的那一段跟上图窗(同 zoomedAxesPatch 的取法) */
+/** 看得见的那一段跟上图窗 */
 function updateShown(z: { start: number; end: number } | null) {
-  const n = props.bars.length
-  const a = Math.max(0, Math.round(((z?.start ?? 0) / 100) * n))
-  const b = Math.min(n - 1, Math.round(((z?.end ?? 100) / 100) * n) - 1)
-  shown.value = b >= a ? { from: props.bars[a].date, to: props.bars[b].date, bars: b - a + 1 } : null
+  const vis = visibleBars(props.bars.length, z?.start ?? 0, z?.end ?? 100)
+  shown.value = vis ? { from: props.bars[vis[0]].date, to: props.bars[vis[1]].date, bars: vis[1] - vis[0] + 1 } : null
 }
 /** 画一遍:reset 为真时回到这一处的默认图窗,否则图窗照旧 */
 function render(reset: boolean) {
@@ -92,7 +90,6 @@ onBeforeUnmount(() => {
   chart = null
 })
 
-defineExpose({ chart: () => chart })
 </script>
 
 <style scoped>

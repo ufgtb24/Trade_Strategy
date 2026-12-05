@@ -549,6 +549,15 @@ export function mainGridLayout(height: number, sliderShow: boolean, top: number 
 }
 
 /**
+ * 图窗(dataZoom 起止百分比)里看得见的 K 线下标 [第一根, 最后一根](n 根 K 线);一根都看不见为 null。
+ */
+export function visibleBars(n: number, start: number, end: number): [number, number] | null {
+  const a = Math.max(0, Math.round((start / 100) * n))
+  const b = Math.min(n - 1, Math.round((end / 100) * n) - 1)
+  return b >= a ? [a, b] : null
+}
+
+/**
  * 缩放、平移之后主图要跟着改的:成交量柱与两条 y 轴(价格、成交量)按看得见的那一段重算,返回给 setOption 的补丁
  * (见 buildVolumeSeriesAndYAxis);看不见任何一根时为 null。主图(KlineChart.vue)与对照窗的小图(PeekChart.vue)
  * 的 datazoom 共用。
@@ -556,11 +565,9 @@ export function mainGridLayout(height: number, sliderShow: boolean, top: number 
  * @param end   dataZoom 终点百分比(0-100)
  */
 export function zoomedAxesPatch(bars: Bar[], start: number, end: number): Record<string, unknown> | null {
-  const N = bars.length
-  const visStart = Math.max(0, Math.round((start / 100) * N))
-  const visEnd = Math.min(N - 1, Math.round((end / 100) * N) - 1)
-  if (visEnd < visStart) return null
-  const { volSeries, yAxisOverride, volAxisMax } = buildVolumeSeriesAndYAxis(bars, visStart, visEnd)
+  const vis = visibleBars(bars.length, start, end)
+  if (!vis) return null
+  const { volSeries, yAxisOverride, volAxisMax } = buildVolumeSeriesAndYAxis(bars, vis[0], vis[1])
   return {
     series: [{ name: 'volume', data: volSeries.data }],
     yAxis: [{ min: yAxisOverride.min, max: yAxisOverride.max }, { max: volAxisMax }],

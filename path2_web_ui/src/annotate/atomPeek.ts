@@ -91,10 +91,10 @@ export function peekSpans(p: Pick<PeekPlace, 'lines' | 'end'>): PeekSpan[] {
     for (const b of l.nodes ?? []) {
       for (const [s, e] of b.seen) out.push({ node: b.node, line: k, start: s, end: e, toDay: false })
     }
-    const st = l.stretch
-    if (st) {
-      const toDay = 'to_day' in st
-      out.push({ node: null, line: k, start: st.start, end: toDay ? toDayEnd(st.start, p.end) : st.end, toDay })
+    const stretch = l.stretch
+    if (stretch) {
+      const toDay = 'to_day' in stretch
+      out.push({ node: null, line: k, start: stretch.start, end: toDay ? toDayEnd(stretch.start, p.end) : stretch.end, toDay })
     }
   })
   return out

@@ -47,7 +47,7 @@
               </span>
               <span v-if="l.stretch" class="ann-sym peek-block" data-testid="peek-head-stretch" :data-start="l.stretch.start"
                     :data-end="'to_day' in l.stretch ? '' : l.stretch.end" :title="tipText(stretchTip(l.stretch))">stretch
-                {{ stretchText(l.stretch) }}</span>
+                {{ stretchDates(l.stretch.start, 'to_day' in l.stretch ? null : l.stretch.end) }}</span>
             </div>
             <div class="peek-body" data-testid="peek-body"><template v-for="(e, m) in l.body" :key="m"><span
               v-if="typeof e !== 'string'" class="peek-atom" data-testid="peek-body-atom" :data-atom="e.atom">{{ e.atom }}</span><template
@@ -105,7 +105,7 @@ import { useAtomPeekStore } from '../stores/atomPeek'
 import { useAnnotationStore } from '../stores/annotation'
 import { useFeedbackStore } from '../stores/feedback'
 import { peekSpans, type PeekKind } from '../annotate/atomPeek'
-import { blockDates } from '../annotate/lineHeads'
+import { blockDates, stretchDates } from '../annotate/lineHeads'
 import { feedbackStatusTip } from '../annotate/feedback'
 import type { AnnLineNode, AnnStretch } from '../annotate/model'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
@@ -151,19 +151,13 @@ const rangeText = computed(() => {
 })
 /** 状态只写当前 pattern 的 feedback(同侧栏那一处) */
 const showStatus = computed(() => place.value?.kind === 'feedback' && place.value.pattern === ann.currentPattern)
-const st = computed(() => (place.value && showStatus.value ? fb.statusById[place.value.id] : undefined))
-const status = computed(() => st.value?.status ?? null)
-const statusTip = computed<Bi>(() => feedbackStatusTip(st.value))
+const statusOf = computed(() => (place.value && showStatus.value ? fb.statusById[place.value.id] : undefined))
+const status = computed(() => statusOf.value?.status ?? null)
+const statusTip = computed<Bi>(() => feedbackStatusTip(statusOf.value))
 const barsErrorTip = computed<Bi>(() => {
   const b = bars.value
   return biJoin([bi('could not read the bars of this symbol: ', '读不到这只股票的 K 线：'), b?.status === 'error' ? b.error : ''])
 })
-
-/** 现象时段的起止:单日写一个日子,到当天写成 `MM-DD→`(同编辑器的行首) */
-function stretchText(st: AnnStretch): string {
-  if ('to_day' in st) return `${st.start.slice(5)}→`
-  return st.start === st.end ? st.start.slice(5) : `${st.start.slice(5)}→${st.end.slice(5)}`
-}
 
 // ── 悬停 ──
 const PEEK_TIP = bi('places: the places that use this 原子 (feedback, blind marks and samples of every pattern), one at a time, '
@@ -177,11 +171,11 @@ const PREV_TIP = bi('previous place (←, when this window has the focus; wraps 
 const NEXT_TIP = bi('next place (→, when this window has the focus; wraps around)', '下一处（窗取得焦点时按 →；到头绕回）')
 const CLOSE_TIP = bi('close (Esc)', '关掉（Esc）')
 const SYMBOL_TIP = bi('symbol', '股票代码')
-const RANGE_TIP = bi('the dates of this place (a sample: its sample date)', '这一处的日期范围（sample 是样本日）')
+const RANGE_TIP = bi('the dates of this place (a sample: its sample date)', '这一处的日期范围（sample 是它的 sample date）')
 const KIND_TIP: Record<PeekKind, Bi> = {
   feedback: bi('feedback: picked by you', 'feedback：你自己挑的'),
   blind: bi('blind: a blind mark (it cannot be changed once made)', 'blind：盲看标记（创建后不能改）'),
-  sample: bi('sample', 'sample'),
+  sample: bi('sample: one of your samples, pos or neg after it', 'sample：你放的 sample，后面写 pos 或 neg'),
 }
 const JUDGMENT_TIP: Record<'pos' | 'neg', Bi> = {
   pos: bi('pos: a positive sample', 'pos：positive sample'),
@@ -258,7 +252,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKey, true))
 .peek-head { gap: 3px; }
 /* 行首的块:同编辑器的行首(等宽黑字、白底细框) */
 .peek-block { padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: help; }
-.peek-body { font: 13px/1.45 system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 原话是用户写的、不在输入框里:正常字体加浅灰底(同侧栏的 ann-biz);原子是更深的灰底,仍分得开 */
+.peek-body {
+  font: 13px/1.45 system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--chip-bg); padding: 0 4px; border-radius: 3px;
+}
 .peek-chart-wrap { flex: 1 1 0; min-height: 120px; position: relative; display: flex; align-items: center; justify-content: center; }
 .peek-chart-wrap :deep(.peek-chart) { position: absolute; inset: 0; }
 .peek-problem { padding: 8px; }

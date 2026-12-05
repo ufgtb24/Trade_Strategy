@@ -229,7 +229,7 @@ function toText(atom: string): void {
   if (sampleNote.draft) sampleNote.discard()
 }
 const PEEK_TIP = bi('places: look through the places that use this 原子 (feedback, blind marks and samples of every pattern) '
-  + 'one at a time, in a window beside the chart; read-only, the chart and an open panel stay as they are',
+  + 'one at a time, in a window beside the chart; read-only, the 主图 and an open panel stay as they are',
                     'places：在图旁边的小窗里一处一处翻看用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample）；'
   + '只读，主图和开着的面板都不动')
 const TO_TEXT_TIP = bi('all to text: turn this 原子 back into plain words in every place that uses it '

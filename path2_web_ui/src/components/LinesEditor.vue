@@ -251,7 +251,7 @@ import {
   captureRows, clampCaret, createHistory, followExternal, pushSnap, rebaseTop, redo, restoreRows, undo,
   type Caret, type History, type Snapshot,
 } from '../annotate/editHistory'
-import { blockDates, blockTitle } from '../annotate/lineHeads'
+import { blockDates, blockTitle, stretchDates } from '../annotate/lineHeads'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import type { AnnLineNode } from '../annotate/model'
@@ -341,10 +341,10 @@ const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a 
   + 'other places; its words cannot be edited afterwards, only deleted whole.\n',
   'to atom（Alt+M）：把你在一行里选中的字标成原子，一件事，可以在别处再挑来用；标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
-const PLACES_HINT = bi('places n: open the places window of the 原子 the cursor is next to: the n places that use it (feedback '
-  + 'and samples of every pattern), one at a time beside the chart, read-only; this panel stays as it is',
-  'places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback 和 sample），在图旁边一处一处翻着看，'
-  + '只读；这个面板原样不动')
+const PLACES_HINT = bi('places n: open the places window of the 原子 the cursor is next to: the n places that use it (feedback, '
+  + 'blind marks and samples of every pattern), one at a time beside the chart, read-only; this panel stays as it is',
+  'places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback、盲看标记和 sample），在图旁边一处一处'
+  + '翻着看，只读；这个面板原样不动')
 const PLACES_OFF_HINT = bi('places: with the cursor next to a 原子, look through the places that use it',
   'places：光标挨着一个原子时，翻看用到它的各处')
 const PLACES_NONE_HINT = bi('places 0: this 原子 is not saved at any place yet', 'places 0：这个原子还没在哪一处存下')
@@ -384,8 +384,7 @@ function stretchTitle(line: DraftLine): Bi {
 }
 /** 现象时段的起止:单日写一个日子;终点到当天写成 `MM-DD→` */
 function stretchText(st: DraftStretch): string {
-  if (st.toDay) return `${st.start.slice(5)}→`
-  return spanText(st.start, st.end ?? st.start)
+  return stretchDates(st.start, st.toDay ? null : st.end ?? st.start)
 }
 const SHOW_ON_HINT = bi("dates: hide this block's dates (only on screen: nothing this line says changes, a 切法 on it is kept)",
   'dates：收起这一块的日期（只是屏幕上不显示：这一行说的什么都不变，它上面的切法照样留着）')
