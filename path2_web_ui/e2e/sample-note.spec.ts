@@ -31,6 +31,12 @@ import { candidateShapes, hitShapes, type HitShape } from '../src/annotate/lineH
  *    带起止的补认(和样本同一批写);再点 add 点掉、存:那份记录没了。截图 sample-note-add.png。
  * 6. 已存着的补认(预置一份以前补的、new_plat 上、ref 照 B 那一次的基准 event 起止):B 的正样本上存下的 step 块(有
  *    事件)没有 add;另起一行挂 new_plat,块现在有事件,add 亮着、日期是存着的;点掉、存:那份记录没了。
+ * 7. 补认各说各的(票 28:按形状或样本日认):另两个不买、也没有候选的日子各放一个正样本;第一个挂 step、补认、拖一段、
+ *    存(记下样本日、不带 ref);第二个挂 step,块上 add 不亮、不带第一个的日期;第二个自己补一段不相交的日子,存得下;
+ *    重新选中两个样本,各显示各的。
+ * 8. 拿掉重挂(票 28):预置一个正样本(另一族的买点日),行首存的是当时的 none 块,补认不带 ref、记下这个样本日;
+ *    打开时 add 亮着;把 step 从行首拿掉再挂上,块按当前版重取(这里认出了形状、带上基准 event 起止),add 照样亮着、
+ *    日期在;点掉、存:那份记录没了。
  * 断言里的记录都在刷新后对后端重放出的标注做,并确认没有被拒的批次。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -154,6 +160,37 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
     mkdirSync(dir, { recursive: true })
     copyFileSync(path, join(dir, name))
   }
+}
+
+/** 眼下这只股票当前版的现算结果:每个 hit 的四样、候选的四样、图上的交易日。 */
+async function currentShapes(page: Page): Promise<{ hits: HitShape[]; cands: HitShape[]; dates: string[] }> {
+  const got = await page.evaluate(() => {
+    const v = (window as any).__e2e.view
+    return JSON.parse(JSON.stringify({ a: v.effectiveAnalysis, endNode: v.endNode, barDates: v.barDates }))
+  })
+  const dates = got.barDates as string[]
+  return { hits: hitShapes(got.a.hits, got.a.events, got.endNode, dates, 'step'),
+           cands: candidateShapes(got.a.hits, got.a.events, got.endNode, dates, 'step'), dates }
+}
+
+/** 不买、也没有候选的日子(离图的首尾、离 B 那一次都远一点;第 5 条取第一个,第 7 条取后面的),按先后。 */
+async function missDays(page: Page): Promise<string[]> {
+  const { hits, cands, dates } = await currentShapes(page)
+  const busy = new Set([...hits, ...cands].flatMap(h => h.buys))
+  const near = dates.indexOf(plan.dayB)
+  return dates.filter((d, i) => i > 40 && i < dates.length - 40 && !busy.has(d) && Math.abs(i - near) > 60)
+}
+
+/** 在 day 附近、视窗里拖一段(从 day 往前 back 根起,拖 2 根);返回拖出的起止。 */
+async function dragNear(page: Page, dates: string[], day: string, back: number): Promise<[string, string]> {
+  const [lo, hi] = await page.evaluate(() => {
+    const dz = (window as any).__e2e.chartMain().getOption().dataZoom[0]
+    return [dz.startValue, dz.endValue] as [number, number]
+  })
+  const from = Math.min(Math.max(dates.indexOf(day) - back, lo + 2), hi - 4)
+  const y = await klineY(page)
+  await drag(page, await xOf(page, from), y, await xOf(page, from + 2), y)
+  return [dates[from], dates[from + 2]]
 }
 
 /** 后端那一头:这只股票每个 hit 的四样(e2e/headShapesOf.py,训练段副本上真跑 app)。 */
@@ -367,17 +404,9 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
   test('行首的 add:没买到那天的 none 块有 add、买点 node 没有;拖一段给日期、焦点还回原话,Enter 存成补认;点掉存后没了', async ({ page }, testInfo) => {
     // 没买到、也没有候选的那一天:离 B 那一次远一点(免得块的 ref 认到预置的那份补认)
     await openCompare(page, plan.dayB)
-    const got = await page.evaluate(() => {
-      const v = (window as any).__e2e.view
-      return JSON.parse(JSON.stringify({ a: v.effectiveAnalysis, endNode: v.endNode, barDates: v.barDates }))
-    })
-    const all = got.barDates as string[]
-    const busy = new Set([...hitShapes(got.a.hits, got.a.events, got.endNode, all, 'step'),
-                          ...candidateShapes(got.a.hits, got.a.events, got.endNode, all, 'step')].flatMap(h => h.buys))
-    const near = all.indexOf(plan.dayB)
-    const k = all.findIndex((d, i) => i > 40 && i < all.length - 40 && !busy.has(d) && Math.abs(i - near) > 60)
-    expect(k, `${SYMBOL} 上要有一天不买、也没有候选`).toBeGreaterThan(0)
-    const miss = all[k]
+    const misses = await missDays(page)
+    expect(misses.length, `${SYMBOL} 上要有一天不买、也没有候选`).toBeGreaterThan(0)
+    const miss = misses[0]
     const dates = await openCompare(page, miss)
     const sid = await page.evaluate(([s, d]) => (window as any).__e2e.ann().placeSample(s, d), [SYMBOL, miss])
     await selectSample(page, sid)
@@ -418,7 +447,7 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     expect([nb.node, nb.seen]).toEqual(['new_plat', []])
     const mine = (await cutsOf(page, 'new_plat')).filter(c => c.id !== ADDED)
     expect(mine.map(({ id, ...rest }) => rest)).toEqual([{ pattern: PATTERN, app_id: APP, app_ver: nb.ver, node: 'new_plat',
-      seen: [], start: a, end: b, add: true, ...(nb.ref ? { ref: nb.ref } : {}) }])
+      seen: [], start: a, end: b, add: true, ...(nb.ref ? { ref: nb.ref } : {}), sample_date: miss }])
     // 再点 add 点掉、存:那份记录没了
     await expect(add).toHaveAttribute('data-on', 'true')
     await add.click()
@@ -453,5 +482,91 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     await page.keyboard.press('Enter')
     await saved(page)
     expect((await cutsOf(page, 'new_plat')).filter(c => c.id === ADDED)).toEqual([])
+  })
+
+  test('补认各说各的:两个 app 什么都没认出的正样本,第二个上 add 不亮、不带第一个的日期;各补各的、存得下,各显示在自己的样本上', async ({ page }) => {
+    await openCompare(page, plan.dayB)
+    const misses = await missDays(page)
+    // 第 5 条用了第一个;另取两个,相隔远一点(两段补认的日子不相交)
+    expect(misses.length, `${SYMBOL} 上要有十几个不买、也没有候选的日子`).toBeGreaterThan(12)
+    const m1 = misses[1], m2 = misses[12]
+    const addOf = () => smp(page).locator('[data-testid="sample-head-add"][data-node="step"]')
+    const datesOf = () => smp(page).locator('[data-testid="sample-head-add-dates"][data-node="step"]')
+    const addCuts = async () => (await cutsOf(page, 'step')).filter(c => c.add)
+
+    const said: Record<string, { sid: string; span: [string, string] }> = {}
+    for (const day of [m1, m2]) {
+      const dates = await openCompare(page, day)
+      const sid = await page.evaluate(([s, d]) => (window as any).__e2e.ann().placeSample(s, d), [SYMBOL, day])
+      await selectSample(page, sid)
+      await smp(page).locator('[data-testid="sample-node"][data-node="step"]').click()
+      await expect(smp(page).locator('[data-testid="sample-head-block"][data-node="step"]').locator('.ann-nil')).toHaveText('none')
+      await expect(addOf()).toHaveAttribute('data-on', 'false')            // 第二个:不认第一个那份
+      await expect(datesOf()).toHaveCount(0)
+      await page.keyboard.type(`这里该有阶跃 ${day}`)
+      await addOf().click()
+      await expect(addOf()).toHaveAttribute('data-waiting', 'true')
+      const span = await dragNear(page, dates, day, 3)
+      await expect(datesOf()).toHaveText(`${span[0].slice(5)}→${span[1].slice(5)}`)
+      await expect(smp(page).locator('[data-problem]')).toHaveCount(0)                       // 不和第一份相交
+      await page.keyboard.press('Enter')
+      await saved(page)
+      said[day] = { sid, span }
+    }
+    const rec = (await addCuts()).map(c => [c.sample_date, c.start, c.end, 'ref' in c])
+    expect(rec).toEqual([m1, m2].map(d => [d, ...said[d].span, false]))
+    // 重新选中两个样本:各显示各的
+    for (const day of [m1, m2]) {
+      await openCompare(page, day)
+      await selectSample(page, said[day].sid)
+      await expect(addOf()).toHaveAttribute('data-on', 'true')
+      await expect(datesOf()).toHaveText(`${said[day].span[0].slice(5)}→${said[day].span[1].slice(5)}`)
+    }
+  })
+
+  test('拿掉重挂:块按当前版重取、带上基准 event 起止,说它的那个样本上补认照样亮着、点得掉', async ({ page }) => {
+    await openCompare(page, plan.dayB)
+    // 另一族的一个买点日:当前版在这里认得出形状;它的 step 不碰已有的 step 切法记录
+    const { hits } = await currentShapes(page)
+    const taken = (await cutsOf(page, 'step')).flatMap((c: any) =>
+      [...c.seen, ...(c.start || c.end ? [[c.start ?? c.seen[0][0], c.end ?? c.seen.at(-1)[1]]] : [])]) as [string, string][]
+    const meets = (a: readonly string[], b: readonly string[]) => a[0] <= b[1] && b[0] <= a[1]
+    const h = hits.find(x => x.refs.length && (x.nodes.step ?? []).length && x.buys[0] !== plan.dayA && x.buys[0] !== plan.dayB
+      && ![[x.buys[0], x.buys[0]], ...x.nodes.step].some(sp => taken.some(t => meets(sp, t))))
+    expect(h, `${SYMBOL} 上要有别的一族认得出 step`).toBeTruthy()
+    const day = h!.buys[0]
+    // 预置:当时 app 在这里什么都没认出——行首存的是 none 块,补认不带 ref、记下样本日(编号按后端的 next_seq 取)
+    const seq = (await (await fetch(`${backend!.base}/annotations`)).json()).next_seq as number
+    const REHUNG = { sample: `s-e2e-${seq}`, cut: `c-e2e-${seq + 1}` }
+    await postOps(backend!, [
+      { kind: 'sample', id: REHUNG.sample, base: null, value: { id: REHUNG.sample, symbol: SYMBOL, date: day, pattern: PATTERN,
+        judgment: 'pos', members: [], note: '没买到', lines: [{ body: ['没买到'], nodes: [{ node: 'step', seen: [], ver: 'v0' }] }] } },
+      { kind: 'annotated_cut', id: REHUNG.cut, base: null, value: { id: REHUNG.cut, symbol: SYMBOL, pattern: PATTERN, app_id: APP,
+        app_ver: 'v0', node: 'step', seen: [], start: day, end: day, add: true, sample_date: day } }])
+    await openCompare(page, day)
+    await selectSample(page, REHUNG.sample)
+    const addOf = () => smp(page).locator('[data-testid="sample-head-add"][data-node="step"]')
+    const datesOf = () => smp(page).locator('[data-testid="sample-head-add-dates"][data-node="step"]')
+    await expect(addOf()).toHaveAttribute('data-on', 'true')
+    await expect(datesOf()).toHaveText(day.slice(5))
+    await smpNote(page).click()
+    await page.keyboard.press('End')
+    await smp(page).locator('[data-testid="sample-node"][data-node="step"]').click()          // 拿掉
+    await expect(smp(page).locator('[data-testid="sample-head-block"][data-node="step"]')).toHaveCount(0)
+    await smp(page).locator('[data-testid="sample-node"][data-node="step"]').click()          // 重挂:按当前版重取
+    const block = smp(page).locator('[data-testid="sample-head-block"][data-node="step"]')
+    await expect(block.locator('.ln-dates')).toHaveCount(1)                                   // 块上有事件
+    const draft = await snOf(page, 'draft')
+    const nb = draft.lines.flatMap((l: any) => l.nodes).find((b: any) => b.node === 'step')
+    expect(nb.ref, '重取的块带上基准 event 起止').toBeTruthy()
+    await expect(addOf()).toHaveAttribute('data-on', 'true')
+    await expect(datesOf()).toHaveText(day.slice(5))
+    await addOf().click()
+    await expect(addOf()).toHaveAttribute('data-on', 'false')
+    await smpNote(page).click()
+    await page.keyboard.press('End')
+    await page.keyboard.press('Enter')
+    await saved(page)
+    expect((await cutsOf(page, 'step')).filter(c => c.id === REHUNG.cut)).toEqual([])
   })
 })
