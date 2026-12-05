@@ -7,7 +7,9 @@
 //   没有原子的一行按这一行成组;原子组一行写 atom、原子的字与计数,按行成的组字在第二行;
 // - 点一行:compare 里打开那只股票,图窗包住那段日期,选中那条(当前日竖线停在范围起点走图的默认聚焦,
 //   挂上图在 tests/components/KlineChart.landing.spec.ts 里测);
-// - 行上 delete 删掉那条。
+// - 行上 delete 删掉那条;
+// - 原子组组头的 all to text:确认行分四类数处数,confirm 一批存完(盲看标记不动)、这一组没了、图上方的提示条可撤;
+//   有面板开着没存时按钮、confirm、撤销都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动的存完按存下的重开。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -49,6 +51,8 @@ vi.mock('../src/api', async (orig) => {
 })
 
 import AnnotationSidebar from '../src/components/AnnotationSidebar.vue'
+import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import { useSampleNoteStore } from '../src/stores/sampleNote'
 import FeedbackPage from '../src/components/FeedbackPage.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useAppLinkStore } from '../src/stores/appLink'
@@ -505,6 +509,153 @@ describe('点一行与删除', () => {
     expect(view.symbol).toBe('AAA')
     expect(fb.selectedId).toBeNull()
     expect(w.findAll('[data-testid="feedback-row"]').map(r => r.attributes('data-id'))).not.toContain('f-pc-1')
+    w.unmount()
+  })
+})
+
+describe('all to text', () => {
+  const X = '持续放量'
+  const lines = (ls: any[]) => ({ lines: ls, note: ls.map(l => l.body.map((e: any) => (typeof e === 'string' ? e : e.atom)).join('')).join('\n') })
+  /** 原子 X 用在:当前 pattern p 的 f-pc-1(BBB)、f-pc-3(AAA,两行,第二行还有原子「回吐过半」)、BBB 的一个样本、
+   *  pattern q 的 f-pc-4、盲看标记 f-pc-6;f-pc-5 只用「回吐过半」。 */
+  function seedAtoms() {
+    const [bbb, aaa] = fake.read.state.charts
+    const answerless = (f: any) => { const { answer: _a, ...rest } = f; return rest }
+    bbb.feedback[0] = { ...bbb.feedback[0], ...lines([{ body: ['平台上', { atom: X }] }]) }
+    bbb.samples = [{ id: 's-pc-8', date: '2025-01-03', pattern: 'p', judgment: 'pos', members: [],
+                     ...lines([{ body: ['回踩', { atom: X }] }]) }]
+    aaa.feedback[0] = { ...answerless(aaa.feedback[0]), ...lines([{ body: [{ atom: X }] }, { body: ['又', { atom: '回吐过半' }] }]) }
+    aaa.feedback[1] = { ...answerless(aaa.feedback[1]), ...lines([{ body: [{ atom: X }] }]) }
+    aaa.feedback[2] = { ...aaa.feedback[2], ...lines([{ body: [{ atom: '回吐过半' }] }]) }
+    aaa.feedback[3] = { ...aaa.feedback[3], ...lines([{ body: [{ atom: X }] }]) }
+  }
+  const group = (w: any, key: string) => w.find(`[data-testid="feedback-group"][data-key="${key}"]`)
+  const atomsIn = (r: AnnRead, id: string) => r.state.charts.flatMap(c => [...(c.feedback ?? []), ...c.samples])
+    .find(x => x.id === id)!.lines!.flatMap(l => l.body.filter(e => typeof e !== 'string').map((e: any) => e.atom))
+
+  it('只在原子组的组头;点了出确认行,分四类数;confirm 一批存完,盲看标记不动,这一组没了;提示条可撤', async () => {
+    seedAtoms()
+    const { ann } = await setup()
+    const w = mount(FeedbackPage)
+    const n = mount(AnnotationNotices)
+    await settle()
+    expect(w.findAll('[data-testid="feedback-group-to-text"]').length).toBe(2)          // 两个原子组,别的组没有
+    expect(group(w, 'f-pc-2').find('[data-testid="feedback-group-to-text"]').exists()).toBe(false)
+    const btn = group(w, `atom:${X}`).get('[data-testid="feedback-group-to-text"]')
+    expect(btn.text()).toBe('all to text')
+    expect(btn.attributes('disabled')).toBeUndefined()
+    expect(btn.attributes('title')).toContain('every place that uses it')
+    await btn.trigger('click')
+    const row = group(w, `atom:${X}`).get('[data-testid="feedback-to-text-confirm"]')
+    expect(['here', 'samples', 'other', 'blind'].map(k => row.get(`[data-testid="feedback-to-text-${k}"]`).text()))
+      .toEqual(['group 2', 'samples 1', 'other_patterns 1', 'blind_kept 1'])
+    expect(fake.batches).toEqual([])
+    // cancel 收起、不存
+    await row.get('[data-testid="feedback-to-text-cancel"]').trigger('click')
+    expect(w.find('[data-testid="feedback-to-text-confirm"]').exists()).toBe(false)
+    await btn.trigger('click')
+    await group(w, `atom:${X}`).get('[data-testid="feedback-to-text-confirm-btn"]').trigger('click')
+    await settle()
+    expect(fake.batches.length).toBe(1)
+    expect(fake.batches[0].map((o: AnnOp) => o.id).sort()).toEqual(['f-pc-1', 'f-pc-3', 'f-pc-4', 's-pc-8'])
+    const after = fake.read as AnnRead
+    for (const id of ['f-pc-1', 'f-pc-3', 'f-pc-4', 's-pc-8']) expect(atomsIn(after, id)).not.toContain(X)
+    expect(atomsIn(after, 'f-pc-3')).toEqual(['回吐过半'])                              // 别的原子照旧
+    expect(atomsIn(after, 'f-pc-6')).toEqual([X])                                    // 盲看标记照原样
+    expect(after.state.charts.flatMap(c => c.feedback ?? []).find(f => f.id === 'f-pc-3')!.note)
+      .toBe(`${X}\n又回吐过半`)                                                      // 字不动
+    expect(group(w, `atom:${X}`).exists()).toBe(false)
+    expect(group(w, 'atom:回吐过半').exists()).toBe(true)
+    // 提示条:to text、原子的字、改了几处;undo 另写一批换回,这一组回来
+    const note = n.get('[data-testid="notice-to-text"]')
+    expect(note.get('[data-testid="notice-to-text-atom"]').text()).toBe(X)
+    expect(note.text()).toContain('places 4')
+    await note.get('[data-testid="notice-to-text-undo"]').trigger('click')
+    await settle()
+    expect(fake.batches.length).toBe(2)
+    for (const id of ['f-pc-1', 'f-pc-3', 'f-pc-4', 's-pc-8']) expect(atomsIn(fake.read, id)).toContain(X)
+    expect(n.find('[data-testid="notice-to-text"]').exists()).toBe(false)
+    expect(group(w, `atom:${X}`).exists()).toBe(true)
+    expect(ann.lastToText).toBeNull()
+    w.unmount()
+    n.unmount()
+  })
+
+  it('ok 之后撤不了;再删一条换成那次删除', async () => {
+    seedAtoms()
+    const { ann } = await setup()
+    const w = mount(FeedbackPage)
+    const n = mount(AnnotationNotices)
+    await settle()
+    ann.atomToText(X)
+    await settle()
+    await n.get('[data-testid="notice-to-text-ok"]').trigger('click')
+    expect(n.find('[data-testid="notice-to-text"]').exists()).toBe(false)
+    ann.atomToText('回吐过半')
+    await settle()
+    expect(n.find('[data-testid="notice-to-text"]').exists()).toBe(true)
+    ann.deleteFeedback('f-pc-1')
+    await settle()
+    expect(n.find('[data-testid="notice-to-text"]').exists()).toBe(false)
+    expect(n.find('[data-testid="notice-undo"]').exists()).toBe(true)
+    w.unmount()
+    n.unmount()
+  })
+
+  it('有面板开着没存时:按钮、confirm、撤销都点不了,悬停写先存或关掉哪一样', async () => {
+    seedAtoms()
+    const { ann, fb } = await setup()
+    const w = mount(FeedbackPage)
+    const n = mount(AnnotationNotices)
+    await settle()
+    const btn = () => group(w, `atom:${X}`).get('[data-testid="feedback-group-to-text"]')
+    await btn().trigger('click')
+    ann.atomToText('回吐过半')                                                        // 让提示条上有一行可撤
+    await settle()
+    fb.panel = { symbol: 'AAA', lines: [{ text: '', nodes: [] }], cur: 0, cuts: [] } as any   // 反馈面板开着
+    await settle()
+    expect(btn().attributes('disabled')).toBeDefined()
+    expect(btn().attributes('title')).toBe('save or close first: the feedback panel '
+      + '(its draft was taken from the words saved when it opened; changing them now would not match it)')
+    expect(group(w, `atom:${X}`).get('[data-testid="feedback-to-text-confirm-btn"]').attributes('disabled')).toBeDefined()
+    const undo = n.get('[data-testid="notice-to-text-undo"]')
+    expect(undo.attributes('disabled')).toBeDefined()
+    expect(undo.attributes('title')).toContain('the feedback panel')
+    tipLang.value = 'zh'
+    await nextTick()
+    expect(btn().attributes('title')).toBe('先存或关掉：feedback 面板（它的草稿是按打开时存下的原话取的，这时改了原话就和它对不上）')
+    tipLang.value = 'en'
+    fb.panel = null
+    await settle()
+    expect(btn().attributes('disabled')).toBeUndefined()
+    w.unmount()
+    n.unmount()
+  })
+
+  it('选中的样本 note:有没存的改动时点不了;没改动的存完按存下的重开(草稿里不再带这个原子)', async () => {
+    seedAtoms()
+    const { ann } = await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    const note = useSampleNoteStore()
+    ann.selectSample('s-pc-8', { keepTab: true })
+    await settle()
+    expect(note.draft!.lines[0].atoms).toEqual([{ s: 2, e: 6 }])
+    note.draft!.lines = [{ ...note.draft!.lines[0], text: '回踩持续放量了' }]
+    await settle()
+    expect(note.dirty).toBe(true)
+    const btn = () => group(w, `atom:${X}`).get('[data-testid="feedback-group-to-text"]')
+    expect(btn().attributes('disabled')).toBeDefined()
+    expect(btn().attributes('title')).toContain("the selected sample's note (not saved)")
+    note.discard()
+    await settle()
+    expect(btn().attributes('disabled')).toBeUndefined()
+    await btn().trigger('click')
+    await group(w, `atom:${X}`).get('[data-testid="feedback-to-text-confirm-btn"]').trigger('click')
+    await settle()
+    expect(note.draft!.lines[0].atoms ?? []).toEqual([])
+    expect(note.draft!.lines[0].text).toBe('回踩持续放量')
+    expect(note.dirty).toBe(false)
     w.unmount()
   })
 })
