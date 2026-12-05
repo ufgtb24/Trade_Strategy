@@ -199,7 +199,8 @@ test.describe('原话里嵌原子(new_step + 手写 mapping,CRNC)', () => {
     const b = await atomBox(page)
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
     await expect(note(page)).toHaveAttribute('title', /^atom: .*\nPut in a 原子 what can be seen on the chart/s)
-    await page.mouse.move(b.x - 40, b.y + b.height / 2)
+    // 挪到原子前面紧挨着的普通字「续」上(再往前的「突破」是特征名,悬停写它的定义):不写原子的提示
+    await page.mouse.move(b.x - 6, b.y + b.height / 2)
     await expect(note(page)).toHaveAttribute('title', '')
     await shot(page, testInfo, 'feedback-atoms-panel.png')
     await page.keyboard.press('Enter')

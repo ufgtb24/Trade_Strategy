@@ -121,6 +121,8 @@
     <div v-if="!single" class="ann-row ln-tools">
       <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(MARK_HINT)"
               @mousedown.prevent @click="markCur">to atom</button>
+      <button type="button" class="ann-btn" :data-testid="`${tid}-unmark`" :disabled="!unmarkable"
+              :title="tipText(UNMARK_HINT)" @mousedown.prevent @click="unmarkCur">to text</button>
     </div>
   </div>
 </template>
@@ -143,7 +145,7 @@
  * Enter、Esc 归装它的一方(反馈面板在 window 捕获阶段截下)。
  * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
  * single(副图上起的切法记录那句话):只有一行、只写字——Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,
- * 没有 `to atom`、Alt+M 不标原子。
+ * 没有 `to atom`、`to text`,Alt+M 不标原子。
  *
  * 原子(spec 第 1 节「原话编辑器的做法」「标原子」;纯函数在 annotate/atomText.ts):每行的原话是原生文本区,
  * 原子画在字底下的灰底高亮层上(两层字体、字号、行高、内边距、边框宽、折行规则一样;原子不加粗、不换字体、
@@ -151,6 +153,9 @@
  * 同样宽,折行才一样)。
  * - 标原子:在一行里选中自己打的一段字,点 `to atom`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
  *   入库,标了就是原子;
+ * - 退回普通文字(spec 第 1 节「原子退回普通文字」):光标挨着或落在一个原子上(或选区整个在一个原子里)时点 `to text`,
+ *   这个原子变回普通文字,字和光标都不动,记一步撤销(Ctrl+Z 恢复成原子);挨着两个原子时退回前面那个(atomText.ts 的
+ *   atomAt)。这一行和别处共享时,存的时候照共享的规矩问 all / only this(原子没了算内容变了,装它的一方管);
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
  *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
  *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
@@ -210,7 +215,7 @@
  * (data-start;data-end,到当天时为空;data-to-day)、它的起止 `<tid>-stretch-dates`(data-waiting)、`<tid>-stretch-to-day`
  * (data-on);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
- * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`;提示列表 `<tid>-hints`(data-mode 为
+ * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、退回普通文字的按钮 `<tid>-unmark`;提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
  * 列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
  * 是有没有定义);
@@ -225,7 +230,8 @@ import {
 } from '../annotate/hints'
 import type { EscLayer } from '../annotate/escLayers'
 import {
-  applyEdit, atomEndingAt, atomStartingAt, bodyOf, canMark, findEdit, markAtom, removeRanges, snapCaret, snapSelection,
+  applyEdit, atomAt, atomEndingAt, atomStartingAt, bodyOf, canMark, findEdit, markAtom, removeRanges, snapCaret, snapSelection,
+  unmarkAtom,
   type AtomSpan, type Edit, type EditHint,
 } from '../annotate/atomText'
 import {
@@ -319,6 +325,9 @@ const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a 
   + 'other places; its words cannot be edited afterwards, only deleted whole.\n',
   'to atom（Alt+M）：把你在一行里选中的字标成原子，一件事，可以在别处再挑来用；标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
+const UNMARK_HINT = bi('to text: turn the 原子 the cursor is next to (or on) back into plain words; the words stay as they are '
+  + '(Ctrl+Z makes it a 原子 again). Shown grey when the cursor is not next to a 原子.',
+  'to text：把光标挨着（或落在上面）的那个原子退回普通文字，字不动（Ctrl+Z 恢复成原子）。光标没挨着原子时是灰的。')
 
 const HEAD_HINT = bi("this line's 行首: the nodes this line is about, each with the dates the app cuts it at here, "
   + 'and its 现象时段 (the days the thing happened)',
@@ -625,6 +634,12 @@ const markable = computed(() => {
   const line = x ? props.lines[x.line] : null
   return !!x && !!line && canMark(line.text, line.atoms ?? [], x.s, x.e)
 })
+/** 焦点所在那一行里光标挨着、落在的那个原子(`to text` 按钮灰不灰用);没有为 null */
+const unmarkable = computed(() => {
+  const x = sel.value
+  const line = x ? props.lines[x.line] : null
+  return !!x && !!line && !!atomAt(line.atoms ?? [], x.s, x.e)
+})
 
 /** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
  *  记下这一次的选区。组字中、鼠标按着拖的时候不吸。 */
@@ -820,13 +835,28 @@ function mark(i: number) {
   if (!el || !line) return
   const r = markAtom(line.text, line.atoms ?? [], el.selectionStart, el.selectionEnd)
   if (typeof r === 'string') return
-  expectChange({ kind: 'edit', struct: [], caret: { line: i, s: r.span.e, e: r.span.e } })
-  props.ops.setText(i, line.text, r.atoms)
-  el.setSelectionRange(r.span.e, r.span.e)
-  prevSel = { line: i, s: r.span.e, e: r.span.e }
+  setAtoms(i, el, r.atoms, r.span.e, r.span.e)
+}
+/** 第 i 行只换原子区间(字不动),记一步撤销,光标、选区放到 [s, e)(标原子、退回普通文字用)。 */
+function setAtoms(i: number, el: HTMLTextAreaElement, atoms: AtomSpan[], s: number, e: number) {
+  expectChange({ kind: 'edit', struct: [], caret: { line: i, s, e } })
+  props.ops.setText(i, props.lines[i].text, atoms)
+  el.setSelectionRange(s, e)
+  prevSel = { line: i, s, e }
   sel.value = { ...prevSel }
 }
 function markCur() { if (sel.value) mark(sel.value.line) }
+
+/** 第 i 行光标挨着、落在的那个原子退回普通文字(字与光标不动,记一步撤销);没有就不做事。 */
+function unmark(i: number) {
+  const el = els[i]
+  const line = props.lines[i]
+  if (!el || !line) return
+  const s = el.selectionStart, e = el.selectionEnd
+  const a = atomAt(line.atoms ?? [], s, e)
+  if (a) setAtoms(i, el, unmarkAtom(line.atoms ?? [], a), s, e)
+}
+function unmarkCur() { if (sel.value) unmark(sel.value.line) }
 
 // ── 提示列表(annotate/hints.ts):挂上 node、话还空着时,在一行里敲字时,或打了触发字 `[` / `【` 时弹出 ──
 /** 列表开在哪一行(-1 为没开)、列着哪几条、↑↓ 移到第几条、挑了替换这一行从哪到光标(正在打的那一段的起点;

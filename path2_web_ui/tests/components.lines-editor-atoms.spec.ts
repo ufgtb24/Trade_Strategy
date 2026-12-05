@@ -1,7 +1,8 @@
 // 原话编辑器里的原子(src/components/LinesEditor.vue;原子反馈 spec 第 1 节「原话编辑器的做法」「标原子」「按键」),
 // 在 jsdom 里接上一份最小的宿主(各行的状态照 annotate/draftLines.ts 改):选中字按 Alt+M 或点 to atom 标成原子,
 // 高亮层里画出它;光标紧贴原子按 Backspace / Delete 整个删,Ctrl+Z 整个回来、Ctrl+Y 再删掉;光标点进原子吸到边上;
-// 撤销不动行首(行首是宿主后来改的也留着);输入法组字中的按键编辑器一概不接。
+// 撤销不动行首(行首是宿主后来改的也留着);输入法组字中的按键编辑器一概不接;光标挨着原子时点 to text 退回普通文字
+// (字与光标不动,Ctrl+Z 恢复成原子),没挨着时是灰的。
 // 真实浏览器里的拖选、组字落点见 e2e/feedback-atoms.spec.ts。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -159,5 +160,42 @@ describe('吸附与组字', () => {
     expect(key(el, 'Process', { keyCode: 229 })).toBe(false)
     await flushPromises()
     expect(body()).toEqual([['突破后', { atom: '持续阴跌' }, '了']])
+  })
+})
+
+describe('原子退回普通文字(to text)', () => {
+  it('光标挨着原子时点得了:这个原子没了,字与光标不动,存下的字串并成一个;Ctrl+Z 恢复成原子', async () => {
+    const { body } = await mountEditor([{ text: '突破后持续阴跌了', nodes: [STEP], atoms: [{ s: 3, e: 7 }] }])
+    const el = area()
+    const btn = () => w!.get('[data-testid="t-unmark"]')
+    await place(el, 1)
+    expect(btn().attributes('disabled')).toBeDefined()                   // 没挨着原子:灰的
+    await place(el, 7)
+    expect(btn().attributes('disabled')).toBeUndefined()
+    await btn().trigger('click')
+    await flushPromises()
+    expect(body()).toEqual([['突破后持续阴跌了']])
+    expect(atomsShown()).toEqual([])
+    expect(el.value).toBe('突破后持续阴跌了')
+    expect([el.selectionStart, el.selectionEnd]).toEqual([7, 7])
+    expect(btn().attributes('disabled')).toBeDefined()                   // 退回之后没有原子可退
+    key(el, 'z', { code: 'KeyZ', ctrlKey: true })
+    await flushPromises()
+    expect(body()).toEqual([['突破后', { atom: '持续阴跌' }, '了']])
+    expect(atomsShown()).toEqual(['持续阴跌'])
+  })
+  it('紧贴在原子前面、选区正好是它也点得了;两个原子挨着、光标在中间时退回前面那个;别的原子不动', async () => {
+    const { body } = await mountEditor([{ text: '放量缩量横盘', nodes: [], atoms: [{ s: 0, e: 2 }, { s: 2, e: 4 }] }])
+    const el = area()
+    const btn = () => w!.get('[data-testid="t-unmark"]')
+    await place(el, 2)
+    await btn().trigger('click')
+    await flushPromises()
+    expect(body()).toEqual([['放量', { atom: '缩量' }, '横盘']])
+    await place(el, 2, 4)
+    expect(btn().attributes('disabled')).toBeUndefined()
+    await btn().trigger('click')
+    await flushPromises()
+    expect(body()).toEqual([['放量缩量横盘']])
   })
 })

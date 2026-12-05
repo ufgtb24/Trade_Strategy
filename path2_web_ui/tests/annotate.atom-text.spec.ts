@@ -1,11 +1,12 @@
 // 原话一行里的原子(src/annotate/atomText.ts;原子反馈 spec 第 1 节「原话编辑器的做法」「标原子」、第 5 节原话的存法):
 // 原话 ↔ 存储格式往返一致、去掉标记后等于这一行的字;碰到原子的改动整个删这个原子(从中间删、在中间插字、
 // 选区盖住半个),整个删掉的随字没了,紧贴着打字不碰它;光标、选区落进原子吸到边上(按方向、往外包住);标原子去掉
-// 首尾空白、碰到已有原子的不标;粘进来带换行的按行分原子。
+// 首尾空白、碰到已有原子的不标;粘进来带换行的按行分原子;退回普通文字(to text 认哪个原子、all to text 改存下的原话)
+// 字不动、相邻字串并成一个。
 import { describe, it, expect } from 'vitest'
 import {
-  applyEdit, bodyOf, canMark, findEdit, fromBody, markAtom, removeRanges, sameBody, snapCaret, snapSelection,
-  splitByNewlines, type AtomSpan,
+  applyEdit, atomAt, bodyHasAtom, bodyOf, bodyWithoutAtom, canMark, findEdit, fromBody, markAtom, removeRanges, sameBody,
+  snapCaret, snapSelection, splitByNewlines, unmarkAtom, type AtomSpan,
 } from '../src/annotate/atomText'
 import { lineText } from '../src/annotate/model'
 
@@ -126,5 +127,37 @@ describe('粘进来带换行', () => {
   it('按换行拆成几行,原子分到各自那一行', () => {
     expect(splitByNewlines('ab\ncd\r\nef', [{ s: 0, e: 1 }, { s: 3, e: 5 }])).toEqual([
       { text: 'ab', atoms: [{ s: 0, e: 1 }] }, { text: 'cd', atoms: [{ s: 0, e: 2 }] }, { text: 'ef', atoms: [] }])
+  })
+})
+
+describe('原子退回普通文字', () => {
+  const atoms: AtomSpan[] = [{ s: 2, e: 4 }, { s: 4, e: 6 }, { s: 8, e: 10 }]
+  it('to text 认哪个原子:光标紧贴时先取结束在这里的(同 Backspace),再取从这里开始的;选区整个在一个原子里', () => {
+    expect(atomAt(atoms, 2, 2)).toEqual({ s: 2, e: 4 })            // 紧贴在前面
+    expect(atomAt(atoms, 4, 4)).toEqual({ s: 2, e: 4 })            // 两个原子之间:前面那个
+    expect(atomAt(atoms, 6, 6)).toEqual({ s: 4, e: 6 })
+    expect(atomAt(atoms, 9, 9)).toEqual({ s: 8, e: 10 })           // 落在里面(吸附之前)
+    expect(atomAt(atoms, 7, 7)).toBeNull()                         // 没挨着
+    expect(atomAt(atoms, 8, 10)).toEqual({ s: 8, e: 10 })          // 选区正好是它
+    expect(atomAt(atoms, 10, 8)).toEqual({ s: 8, e: 10 })          // 反着选也一样
+    expect(atomAt(atoms, 2, 6)).toBeNull()                         // 盖住两个
+    expect(atomAt(atoms, 6, 8)).toBeNull()                         // 选的是普通字
+    expect(atomAt([], 0, 0)).toBeNull()
+  })
+  it('去掉标记:只拿掉那一个,别的原子与字不动', () => {
+    expect(unmarkAtom(atoms, { s: 4, e: 6 })).toEqual([{ s: 2, e: 4 }, { s: 8, e: 10 }])
+    expect(unmarkAtom(atoms, { s: 0, e: 1 })).toEqual(atoms)
+  })
+  it('存下的原话里这个原子都退回:换成同样的字、和前后的字串并成一个,别的原子照旧;字不变', () => {
+    const body = ['突破后', { atom: '持续阴跌' }, ',', { atom: '缩量' }, { atom: '持续阴跌' }]
+    const out = bodyWithoutAtom(body, '持续阴跌')
+    expect(out).toEqual(['突破后持续阴跌,', { atom: '缩量' }, '持续阴跌'])
+    expect(lineText({ body: out })).toBe(lineText({ body }))
+    expect(bodyWithoutAtom([{ atom: '放量' }], '放量')).toEqual(['放量'])
+    expect(bodyWithoutAtom([{ atom: '放量' }, { atom: '放量' }], '放量')).toEqual(['放量放量'])
+    expect(bodyWithoutAtom(['a', { atom: 'b' }], 'x')).toEqual(['a', { atom: 'b' }])
+    expect(body).toEqual(['突破后', { atom: '持续阴跌' }, ',', { atom: '缩量' }, { atom: '持续阴跌' }])   // 不改入参
+    expect(bodyHasAtom(body, '缩量')).toBe(true)
+    expect(bodyHasAtom(body, '突破后')).toBe(false)                // 普通字不算
   })
 })

@@ -16,6 +16,8 @@
  *   (removeRanges;输入法组字中不能改输入框的值,留到组字结束再删,见 LinesEditor.vue);
  * - snapCaret / snapSelection:光标、选区落进原子就吸到边上;
  * - markAtom:选中的一段字标成原子(去掉首尾空白;碰到已有原子的不标);
+ * - atomAt / unmarkAtom:光标挨着、落在的那个原子,去掉它的标记、字不动(`to text`,spec 第 1 节「原子退回普通文字」);
+ * - bodyWithoutAtom:存下的原话里某个原子都退回普通文字(侧栏的 `all to text`,见 annotate/atomToText.ts);
  * - atomEndingAt / atomStartingAt:光标紧贴原子的哪一边(Backspace / Delete 整个删、←/→ 一下跨过原子)。
  */
 import type { AnnBodyPart } from './model'
@@ -229,6 +231,44 @@ export function markAtom(text: string, atoms: readonly AtomSpan[], s: number, e:
 /** 选中的 [s, e) 能不能标成原子(markAtom 标得成)。 */
 export function canMark(text: string, atoms: readonly AtomSpan[], s: number, e: number): boolean {
   return typeof markAtom(text, atoms, s, e) !== 'string'
+}
+
+/**
+ * 光标、选区挨着或落在哪一个原子上(`to text` 把它退回普通文字):选中了字时,选区整个落在一个原子里(含正好是它);
+ * 光标在原子里面时是那一个;光标紧贴原子时先取结束在这里的(光标在它后面,同 Backspace 整个删的那个),再取从这里
+ * 开始的(两个原子挨着、光标在中间时退回前面那个)。都没有为 null。
+ */
+export function atomAt(atoms: readonly AtomSpan[], s: number, e: number): AtomSpan | null {
+  const a = Math.min(s, e), b = Math.max(s, e)
+  if (a < b) return atoms.find(x => x.s <= a && b <= x.e) ?? null
+  return atomInside(atoms, a) ?? atomEndingAt(atoms, a) ?? atomStartingAt(atoms, a)
+}
+
+/** 去掉一个原子的标记(字不动):原子区间里拿掉起止和 span 一样的那个。 */
+export function unmarkAtom(atoms: readonly AtomSpan[], span: AtomSpan): AtomSpan[] {
+  return atoms.filter(x => x.s !== span.s || x.e !== span.e).map(x => ({ s: x.s, e: x.e }))
+}
+
+/** 存下的原话里有没有字为 atom 的原子。 */
+export function bodyHasAtom(body: readonly AnnBodyPart[], atom: string): boolean {
+  return body.some(x => typeof x !== 'string' && x.atom === atom)
+}
+
+/**
+ * 存下的原话里字为 atom 的原子都退回普通文字:换成同样的字,和前后的字串并成一个;别的原子照旧。字一个不动,
+ * 所以连出的字(lineText)不变。返回新的一份,不改入参。
+ */
+export function bodyWithoutAtom(body: readonly AnnBodyPart[], atom: string): AnnBodyPart[] {
+  const out: AnnBodyPart[] = []
+  for (const x of body) {
+    if (typeof x !== 'string' && x.atom !== atom) { out.push({ atom: x.atom }); continue }
+    const t = typeof x === 'string' ? x : x.atom
+    if (!t) continue
+    const last = out[out.length - 1]
+    if (typeof last === 'string') out[out.length - 1] = last + t
+    else out.push(t)
+  }
+  return out
 }
 
 /** 原子区间整体平移 d(并行、拆行时用)。 */
