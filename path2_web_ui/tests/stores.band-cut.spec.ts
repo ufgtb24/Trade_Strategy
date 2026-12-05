@@ -116,7 +116,7 @@ describe('选中一个事件才开', () => {
     expect(bc.draft!.lines).toEqual([{ text: '', nodes: [
       { node: 'step', seen: [['2025-01-03', '2025-01-06']], ver: 'v1', ref: ['2025-01-03', '2025-01-06'], seen_from: 'hit' }] }])
     // 块上:拨得动、能否认、两头没动;没存着补认,不给 add(新补认只在正样本上补)
-    expect(bc.heads[0][0]).toMatchObject({ dialable: true, add: null, deny: false, toStretch: null })
+    expect(bc.heads[0][0]).toMatchObject({ dialable: true, add: null, deny: false })
     expect(bc.heads[0][0].start?.state).toBe('app')
   })
 

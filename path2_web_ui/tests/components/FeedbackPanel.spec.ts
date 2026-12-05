@@ -164,7 +164,16 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.get('[data-testid="feedback-span"]').text()).toBe('2025-01-08 – 2025-01-10')
     expect(w!.get('[data-testid="feedback-target"]').text()).toBe('range')
     expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', '+stretch', 'to atom', 'save'])
-    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'lines'])      // 没有可挑的 issue:不出 issues 行
+    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'stretch', 'lines'])  // 没有可挑的 issue:不出 issues 行
+    // +stretch 不混在 node 按钮里:单独一行,行名 stretch,紧接在 nodes 一行下面,这一行只有它
+    const nodesRow = w!.get('[data-testid="feedback-nodes"]')
+    expect(nodesRow.findAll('button').map(b => b.attributes('data-testid'))).toEqual(['feedback-node', 'feedback-node', 'feedback-node'])
+    const stretchKey = nodesRow.element.nextElementSibling as HTMLElement
+    expect([stretchKey.className, stretchKey.textContent]).toEqual(['ann-k', 'stretch'])
+    const stretchRow = stretchKey.nextElementSibling as HTMLElement
+    expect(stretchRow.dataset.testid).toBe('feedback-stretch-row')
+    expect([...stretchRow.querySelectorAll('button')].map(b => [b.dataset.testid, b.textContent]))
+      .toEqual([['feedback-stretch', '+stretch']])
     for (const t of ['feedback-note', 'feedback-nodes', 'feedback-save']) expect(has(t)).toBe(true)
     for (const t of ['feedback-answer-neg', 'feedback-answer-off_pattern', 'feedback-dag', 'feedback-issues',
                      'feedback-delete', 'feedback-pos-inside', 'feedback-blocked',
@@ -181,7 +190,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(md.defaultPrevented).toBe(true)
   })
 
-  it('固定文字的悬停:nodes 说点它是什么意思,lines 说一行一行写、至少一行有字', async () => {
+  it('固定文字的悬停:nodes 说点它是什么意思,stretch 说这里挂的是现象时段、不是 node,lines 说一行一行写、至少一行有字', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
@@ -189,8 +198,16 @@ describe('FeedbackPanel · 样子', () => {
     expect(keys[0].attributes('title')).toBe("every node of the app, in band order: click one to put it on the current "
       + "line's 行首 (on a new line below if the current one already has text), click again to take it off; "
       + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell')
-    expect(keys[1].attributes('title')).toBe('what is wrong with buying here, in your own words, one line per point; '
+    expect(keys[1].attributes('title')).toBe('what goes on a line from here is a 现象时段, not a node: on which days '
+      + 'the thing the line describes happened, without saying how any node is cut')
+    expect(keys[2].attributes('title')).toBe('what is wrong with buying here, in your own words, one line per point; '
       + 'at least one line needs text. Enter saves; Shift+Enter starts a new line')
+    tipLang.value = 'zh'
+    try {
+      await nextTick()
+      expect(keys[1].attributes('title')).toBe('这里给一行挂的是现象时段，不是 node：说这一行讲的事出在哪几天，'
+        + '不表态任何 node 怎么切')
+    } finally { tipLang.value = 'en' }
     expect(w!.get('[data-testid="feedback-note"]').attributes('placeholder')).toBe('required')
   })
 
@@ -362,7 +379,7 @@ describe('FeedbackPanel · 样子', () => {
       .toEqual([['plateau', false, false], ['step', false, false], ['today', false, false], ['gone_node', false, true]])
     expect(btns[3].attributes('title')).toBe('not in the current app')       // 记录里有、当前 app 已没有:排最后、虚线框
     expect(w!.findAll('[data-testid="feedback-legacy-node"]').map(x => x.text())).toEqual(['step', 'gone_node'])
-    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'old nodes', 'lines'])
+    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'stretch', 'old nodes', 'lines'])
     expect((w!.get('[data-testid="feedback-note"]').element as HTMLTextAreaElement).value).toBe('')
     expect(key('Enter')).toBe(false)
     await settle()
@@ -437,7 +454,7 @@ describe('FeedbackPanel · issue', () => {
     const { fb } = await setup(withRecord())
     fb.open(RANGE2)
     await mountPanel()
-    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['issues', 'nodes', 'lines'])
+    expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['issues', 'nodes', 'stretch', 'lines'])
     expect(w!.findAll('.fb-kv > .ann-k')[0].attributes('title')).toBe('issues already written under this pattern, '
       + 'across symbols, latest first; pick one to share it here: its nodes and note fill in')
     expect(issues().map(b => [b.attributes('data-key'), b.attributes('data-places'), b.text()]))

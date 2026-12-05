@@ -46,6 +46,10 @@
           <span>{{ n }}</span><span v-if="featureOf(n)" class="ann-biz fb-feat">{{ featureOf(n) }}</span>
         </button>
         <span v-if="!fb.panelNodes.length" class="ann-nil">none</span>
+      </div>
+
+      <span class="ann-k" :title="tipText(STRETCH_ROW_TITLE)">stretch</span>
+      <div class="ann-row" data-testid="feedback-stretch-row">
         <button type="button" :class="['ann-btn', { on: fb.panelCurStretch, waiting: fb.stretchWaiting }]"
                 data-testid="feedback-stretch" :data-on="String(fb.panelCurStretch)" :data-waiting="String(fb.stretchWaiting)"
                 :title="tipText(plusStretchTitle)" @mousedown.prevent @click="toggleStretch">+stretch</button>
@@ -129,7 +133,8 @@
  *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
  *     虚线框)。点一个 = 挂到当前行的行首(当前行已写了字就在下面另起一行),按钮加黑边表示当前行挂着它,
  *     再点一下拿掉;这只股票的 app 还没跑出结果时点不了(块里的日期从它取)。没有可点的写灰字 none;
- *     末尾的 `+stretch` 给当前行挂现象时段(这一行说的事出在哪几天,不表态任何 node 怎么切):点了等你在主图上拖一段
+ *   · stretch:紧接 nodes 下面单独一行,只有 `+stretch` 一个按钮(不混在 node 按钮里,免得被当成又一个 node),给当前行
+ *     挂现象时段(这一行说的事出在哪几天,不表态任何 node 怎么切):点了等你在主图上拖一段
  *     (按钮虚线框;点一根 = 一天;拖完落到当前行——还没写字、也没有现象时段时——或在它下面另起一行,光标落到那一行;
  *     Esc 只退出等待,再按才关面板;再点一下不再等);当前行已挂着时按钮亮着,再点拿掉。终点到当天、重拖在行首那一块上;
  *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂:
@@ -230,6 +235,9 @@ const NODES_TITLE = bi("every node of the app, in band order: click one to put i
   + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell',
   'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（当前行已经写了字就在下面另起一行），再点一次拿掉；'
   + '一行可以挂几个 node，也可以一个不挂（这一行不是说哪个 node，或者说不清）')
+const STRETCH_ROW_TITLE = bi("what goes on a line from here is a 现象时段, not a node: on which days the thing the line "
+    + 'describes happened, without saying how any node is cut',
+  '这里给一行挂的是现象时段，不是 node：说这一行讲的事出在哪几天，不表态任何 node 怎么切')
 const LINES_TITLE = bi('what is wrong with buying here, in your own words, one line per point; at least one line needs text. '
   + 'Enter saves; Shift+Enter starts a new line',
   '这里买有什么不对，用你自己的话写，一点一行；至少一行要有字。Enter 保存；Shift+Enter 另起一行')

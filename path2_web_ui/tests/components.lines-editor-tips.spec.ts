@@ -1,5 +1,5 @@
 // 原话编辑器(src/components/LinesEditor.vue)悬停说明的两版:行首上每种控件(日期各状态、×n、deny、add 三态、补认日期、
-// dates、to stretch 两态、old、现象时段一块与它的起止、to_day 两态)、行号、`dates from`、`to atom` 都画出来,
+// dates、old、现象时段一块与它的起止、to_day 两态)、行号、`dates from`、`to atom` 都画出来,
 // 分别在 en、zh 下看悬停:没有拼坏的([object Object]、空串),两版不同;抽几句核对译文。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -13,12 +13,12 @@ const noop = () => {}
 const OPS: LinesOps = { focus: noop, setText: () => 0, split: noop, mergeUp: () => null, restore: noop }
 const HEAD_OPS: HeadOps = {
   dial: noop, agree: noop, reset: noop, cycle: noop, deny: noop, add: noop, addDates: noop,
-  show: noop, toStretch: noop, stretchDates: noop, stretchToDay: noop,
+  show: noop, stretchDates: noop, stretchToDay: noop,
 }
 const end = (state: EndView['state'], day: string | null, app = '2025-01-06'): EndView => ({ day, state, app })
 const head = (over: Partial<HeadView>): HeadView => ({
   dialable: true, point: false, start: end('app', '2025-01-06'), end: end('app', '2025-01-08', '2025-01-08'),
-  groups: 0, group: 0, tag: null, buy: false, from: null, deny: false, add: null, editable: true, toStretch: null, ...over,
+  groups: 0, group: 0, tag: null, buy: false, from: null, deny: false, add: null, editable: true, ...over,
 })
 
 const LINES: DraftLine[] = [
@@ -42,8 +42,8 @@ const LINES: DraftLine[] = [
 const HEADS: HeadView[][] = [
   [
     head({ start: end('moved', '2025-01-07'), end: end('agree', '2025-01-08', '2025-01-08'), groups: 2, group: 1,
-           toStretch: true, add: { on: true, start: '2025-01-10', end: '2025-01-12', waiting: false } }),
-    head({ start: end('app', null), dialable: false, deny: true, groups: 3, group: -1, toStretch: false,
+           add: { on: true, start: '2025-01-10', end: '2025-01-12', waiting: false } }),
+    head({ start: end('app', null), dialable: false, deny: true, groups: 3, group: -1,
            add: { on: false, start: null, end: null, waiting: true } }),
     head({ point: true, buy: true, dialable: false, deny: null, add: null, editable: false }),
   ],

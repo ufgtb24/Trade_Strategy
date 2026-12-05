@@ -18,7 +18,7 @@ const blk = (node: string, seen: [string, string][], extra: Partial<AnnLineNode>
 const end = (day: string | null, state: EndView['state'], app: string): EndView => ({ day, state, app })
 const view = (start: EndView | null, e: EndView | null, extra: Partial<HeadView> = {}): HeadView => ({
   dialable: true, point: false, start, end: e, groups: 1, group: 0, tag: null, buy: false, from: 'hit', deny: false,
-  add: { on: false, start: null, end: null, waiting: false }, editable: true, toStretch: null, ...extra,
+  add: { on: false, start: null, end: null, waiting: false }, editable: true, ...extra,
 })
 const bar = (b: Partial<CutBar>): CutBar =>
   ({ node: 'step', start: '', end: '', startStated: false, endStated: false, mark: null, dashed: false, drag: null, ...b })

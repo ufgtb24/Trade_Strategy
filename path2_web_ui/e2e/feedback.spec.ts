@@ -38,7 +38,7 @@ import {
  *    同一批 hit 取出的逐段相同,选中它时牵出的 hit 与后端判法收进来的是同一批(后端那一头由 e2e/referenceOf.py 现算);焦点停在别处的按钮上时 Enter 照样开、不「点」那个按钮;
  *    面板开着时它管的那段日期有贯穿主副图的竖带,面板默认靠在竖带旁、
  *    底边贴住显示栏上沿,按住页头能拖走;面板开着时点另一个 ▼:面板关掉、选中换过去、不开新的;
- *    面板一打开就是 issues / nodes / note 三行
+ *    面板一打开就是 issues / nodes / stretch / note 四行
  *    (没有答案按钮、没有 dag);不抢焦点、←/→ 仍走 hit、Esc 先关面板、点别处关、焦点在按钮上按 Enter 也是保存;
  *    只点 node 不写 note 存不了,点 node 后光标进 note;只写 note 就能存;同范围打开那条、改、删与撤销;
  *    先选中框再点族,框的选中取消;node 按钮悬停时 band 加亮。截图 ②(鼠标停在一个 node 按钮上)。
@@ -686,8 +686,8 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await expect(panel(page)).toHaveAttribute('data-editing', '')
     await expect(page.getByTestId('feedback-symbol')).toHaveText(SYMBOL)
     await expect(page.getByTestId('feedback-span')).toHaveText(g0Date)
-    // 一打开就是完整的面板:issues(预置的三条,以前存下的也列)、nodes、note、save;没有答案按钮、没有 dag
-    await expect(panel(page).locator('.fb-kv > .ann-k')).toHaveText(['issues', 'nodes', 'lines'])
+    // 一打开就是完整的面板:issues(预置的三条,以前存下的也列)、nodes、stretch、note、save;没有答案按钮、没有 dag
+    await expect(panel(page).locator('.fb-kv > .ann-k')).toHaveText(['issues', 'nodes', 'stretch', 'lines'])
     for (const t of ['feedback-answer-neg', 'feedback-answer-off_pattern', 'feedback-dag']) {
       await expect(page.getByTestId(t)).toHaveCount(0)
     }
@@ -1305,15 +1305,24 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     await openCompare(page, dates[f0])
     await zoomTo(page, F.start - 6, f1 + 8)
 
-    // ── 选中 F 这一族、按 Enter:family 面板;nodes 一行只有 node 按钮与末尾的 +stretch(没有 dag),note 必填 ──
+    // ── 选中 F 这一族、按 Enter:family 面板;nodes 一行只有 node 按钮(没有 dag),+stretch 单独一行 stretch、紧接其下;
+    //    note 必填 ──
     await clickFamily(page, F.start)
     await openFb(page)
     await expect(panel(page)).toHaveAttribute('data-target', 'family')
     await expect(panel(page)).toHaveAttribute('data-editing', '')
     const rowBtns = await page.getByTestId('feedback-nodes').locator('button')
       .evaluateAll(els => els.map(e => e.getAttribute('data-testid')))
-    expect(rowBtns.length).toBeGreaterThanOrEqual(2)
-    expect([...new Set(rowBtns)]).toEqual(['feedback-node', 'feedback-stretch'])
+    expect(rowBtns.length).toBeGreaterThanOrEqual(1)
+    expect([...new Set(rowBtns)]).toEqual(['feedback-node'])
+    expect(await page.getByTestId('feedback-nodes').evaluate(el => {
+      const key = el.nextElementSibling as HTMLElement
+      const row = key.nextElementSibling as HTMLElement
+      return [key.className, key.textContent, row.dataset.testid, [...row.querySelectorAll('button')].map(b => b.dataset.testid)]
+    })).toEqual(['ann-k', 'stretch', 'feedback-stretch-row', ['feedback-stretch']])
+    const nodesBox = (await page.getByTestId('feedback-nodes').boundingBox())!
+    const stretchBox = (await page.getByTestId('feedback-stretch-row').boundingBox())!
+    expect(stretchBox.y).toBeGreaterThanOrEqual(nodesBox.y + nodesBox.height - 1)  // 在 nodes 一行下面,不在同一行
     const note = page.getByTestId('feedback-note').first()      // 第一行的原话
     await expect(note).toHaveAttribute('placeholder', 'required')
     expect(await note.evaluate(e => e.tagName)).toBe('TEXTAREA')

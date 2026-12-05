@@ -35,12 +35,11 @@
  *   不能变成看不见、删不掉的记录(showsAdd);
  * - `dates`(toggleShow):只显示 / 收起一块的日期(块上的 show,只存 false),不刷新块、不碰切法草稿,会话不读;
  * - 现象时段(只有 host.stretchable 的宿主,即反馈面板;正样本不挂,spec 第 8 节;原子反馈 spec 第 2 节「两种槽」
- *   「起一行」「两个控件」):toggleStretch 是点 `+stretch`——当前行已有现象时段就拿掉,否则等你在主图上拖一段
+ *   「起一行」):toggleStretch 是点 `+stretch`——当前行已有现象时段就拿掉,否则等你在主图上拖一段
  *   (同补认那一层 await_drag;Esc 退出等待、什么都不留),拖完那一刻照当前行定落到哪一行(draftLines.ts 的
  *   placeStretch:当前行还没写字、也没有现象时段就挂在这一行,否则另起一行),点一根 = 一天;stretchDates 重拖一行已有的
- *   现象时段(行数变了就不再等:行号对不上了);stretchToDay 切换终点「到当天」;toStretchHead 是块上的 `to stretch`:
- *   把那一块对着的、拨过或认可过的切法的用户那段(cutSpan)搬成这一行的现象时段,并撤回那份切法(草稿两头回到没动、
- *   记下 withdrawn,已有的那份存时删掉,之后把这个 node 从行首拿掉也照样删;块留着)。这一行已有现象时段时不搬(先拿掉)。
+ *   现象时段(行数变了就不再等:行号对不上了);stretchToDay 切换终点「到当天」。拨日期与挂现象时段各管各的:拨出的
+ *   段不搬成现象时段(要改说位置,先 Backspace 撤回那一头,再 `+stretch` 拖一段)。
  * - 副图 band 上的横杠(原子反馈 spec 第 2 节「图上」,annotate/cutBars.ts):bars 是这份草稿各行行首的块画成的横杠,
  *   当前行拨得动的块能拖端头,dialToHead 把一头直接拨到松手那根 K 线(拦法同拨,走同一条改切法草稿的路);heldCuts 是
  *   这份草稿存时会改到的(usedCuts:拨过又把 node 从行首拿掉的那份不算,存时不写它)、或行首上显示着的切法记录,
@@ -50,7 +49,7 @@
  */
 import { computed, ref, watch, type Ref } from 'vue'
 import {
-  chartOf, cutSpan, cutValue, findFeedback, findSample, lineText, type AnnCut, type AnnLineNode, type AnnState,
+  chartOf, cutValue, findFeedback, findSample, lineText, type AnnCut, type AnnLineNode, type AnnState,
 } from '../annotate/model'
 import {
   mergeUp as mergeLineUp, placeStretch, setStretch, setText, splitLine as splitDraftLine, toDayEnd,
@@ -354,7 +353,6 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
       const a = addOf(d, b)
       const addRec = a.draft ?? a.stored
       const on = !!addRec?.add
-      const moved = !!rec && !buy && dialed(rec)
       return {
         dialable: canAttach.value && !!c && !buy && !denied,
         point: c?.point ?? false,
@@ -371,7 +369,6 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
           waiting: isAwaited(b),
         },
         editable: canAttach.value && !buy,
-        toStretch: !stretchable || !moved ? null : !l.stretch && !!stretchOfCut(rec!),
       }
     }))
   })
@@ -407,13 +404,12 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   }
   /** 把一块对着的切法草稿换成 next 的内容(id、base、node、seen、ver、ref 照这一块与它对着的那份),放回草稿。 */
   function putCut(d: D, b: AnnLineNode, own: CutDraft | null, stored: AnnCut | null,
-                  body: Pick<CutDraft, 'start' | 'end' | 'deny' | 'withdrawn'>): void {
+                  body: Pick<CutDraft, 'start' | 'end' | 'deny'>): void {
     const next: CutDraft = { id: own ? own.id : stored?.id ?? null, base: own ? own.base : stored,
                              node: b.node, seen: b.seen.map(([x, y]) => [x, y]), ver: b.ver }
     if (body.start !== undefined) next.start = body.start
     if (body.end !== undefined) next.end = body.end
     if (body.deny) next.deny = true
-    if (body.withdrawn) next.withdrawn = true
     if (b.ref) next.ref = [b.ref[0], b.ref[1]]
     draft.value = { ...d, cuts: own ? d.cuts.map(c => (c === own ? next : c)) : [...d.cuts, next] }
   }
@@ -559,26 +555,6 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
       : { ...st, toDay: true }
     setLines(setStretch(d.lines, i, next), d.cur)
   }
-  /** 一份切法记录(或草稿)是不是拨过或认可过的那种(有动过的头;否认、补认不算)。 */
-  const dialed = (c: CutDraft | AnnCut): boolean => !c.deny && !isAdd(c) && !isBlank(c)
-  /** 拨过或认可过的那份要搬成的现象时段:它的用户那段(cutSpan);起止颠倒时为 null。 */
-  function stretchOfCut(c: CutDraft | AnnCut): [string, string] | null {
-    const sp = cutSpan(c)
-    return sp && sp[0] <= sp[1] ? sp : null
-  }
-  /** `to stretch`:第 i 行第 j 块对着的、拨过或认可过的切法,用户那段搬成这一行的现象时段,并撤回那份切法(草稿两头
-   *  回到没动,已有的那份存时删掉;块留着)。这一行已有现象时段、宿主不挂现象时段时什么都不做。 */
-  function toStretchHead(i: number, j: number): void {
-    const d = draft.value
-    const line = d?.lines[i]
-    const b = line?.nodes[j]
-    if (!d || !line || !b || !stretchable || line.stretch) return
-    const { draft: own, stored } = cutOf(d, b)
-    const rec = own ?? stored
-    const sp = rec && dialed(rec) ? stretchOfCut(rec) : null
-    if (!sp) return
-    putCut({ ...d, lines: setStretch(d.lines, i, { start: sp[0], end: sp[1] }) }, b, own, stored, { withdrawn: true })
-  }
   /** `dates`:第 i 行第 j 块的日期显示 / 收起(块上的 show,只存 false);只管显示,块的别的样子、切法草稿都不动。 */
   function toggleShow(i: number, j: number): void {
     const d = draft.value
@@ -599,10 +575,9 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     if (nb) draft.value = { ...d, lines: withBlock(d, i, j, nb) }
   }
 
-  /** 要存的切法草稿:行首上还挂着、对得上它的块的那些(拨过又把那一块拿掉的不存;补认按形状对),外加 `to stretch`
-   *  撤回的(之后拿掉了那个 node,撤回照样算数)。 */
+  /** 要存的切法草稿:行首上还挂着、对得上它的块的那些(拨过又把那一块拿掉的不存;补认按形状对)。 */
   function usedCuts(d: D): CutDraft[] {
-    return d.cuts.filter(c => c.withdrawn || d.lines.some(l => l.nodes.some(b => blockHasCut(c, b))))
+    return d.cuts.filter(c => d.lines.some(l => l.nodes.some(b => blockHasCut(c, b))))
   }
   /** 拨到和同一个 node 上另一份切法记录相交的 node(存不了,界面标出来)。 */
   const clash = computed<string[]>(() => {
@@ -696,14 +671,14 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   /** 交给原话编辑器的行首日期改动(编辑器的 headOps) */
   const headOps: HeadOps = {
     dial: dialHead, agree: agreeHead, reset: resetHead, cycle: cycleGroup, deny: denyHead, add: addHead, addDates: addDatesHead,
-    show: toggleShow, toStretch: toStretchHead, stretchDates, stretchToDay,
+    show: toggleShow, stretchDates, stretchToDay,
   }
 
   return {
     awaiting, stopAwait, focusLine, setLineText, replaceLines, splitLine, mergeUp, pickLine, toggleNode,
     canAttach, buyNode, heads, dialHead, dialToHead, agreeHead, resetHead, denyHead, addHead, addDatesHead, takeSpan,
     cycleGroup, clash, cutWrites, hintPool, foreign, curNodes, lineOps, headOps,
-    curStretch, stretchWaiting, stretchRedrag, stretchLanded, toggleStretch, stretchDates, stretchToDay, toStretchHead,
+    curStretch, stretchWaiting, stretchRedrag, stretchLanded, toggleStretch, stretchDates, stretchToDay,
     toggleShow, cutAt, addAt, heldCuts, bars,
   }
 }
