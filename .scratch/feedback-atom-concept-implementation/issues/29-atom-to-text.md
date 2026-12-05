@@ -1,7 +1,8 @@
 # 原子退回普通文字：这一处、全部
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-05 parallel-tickets ticket-29 @ worktree impl/29-atom-to-text
 Blocked by: none
 
 ## Purpose
