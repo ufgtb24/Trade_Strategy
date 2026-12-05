@@ -35,6 +35,24 @@
               <span class="ann-k" data-testid="feedback-group-unjudged"
                     :title="tipText(UNJUDGED_TIP)">unjudged {{ countOf(g, 'unjudged') }}</span>
             </span>
+            <button v-if="g.kind === 'atom'" type="button" :class="['ann-btn', { on: confirming === g.key }]"
+                    data-testid="feedback-group-to-text" :data-on="String(confirming === g.key)" :disabled="held"
+                    :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
+          </div>
+          <!-- all to text 的确认:这个原子用在几处,分四类数;盲看标记改不了、照原样留下 -->
+          <div v-if="g.kind === 'atom' && confirming === g.key" class="ann-row fb-confirm" data-testid="feedback-to-text-confirm">
+            <span class="ann-k" data-testid="feedback-to-text-here" :title="tipText(HERE_TIP)">group {{ placesOf(g).here.length }}</span>
+            <span class="ann-k" data-testid="feedback-to-text-samples"
+                  :title="tipText(SAMPLES_TIP)">samples {{ placesOf(g).samples.length }}</span>
+            <span class="ann-k" data-testid="feedback-to-text-other"
+                  :title="tipText(OTHER_TIP)">other_patterns {{ placesOf(g).other.length }}</span>
+            <span class="ann-k" data-testid="feedback-to-text-blind"
+                  :title="tipText(BLIND_TIP)">blind_kept {{ placesOf(g).blind.length }}</span>
+            <span class="ann-grow" />
+            <button type="button" class="ann-btn" data-testid="feedback-to-text-confirm-btn" :disabled="held"
+                    :title="tipText(heldTip ?? CONFIRM_TIP)" @click="toText(g.text)">confirm</button>
+            <button type="button" class="ann-btn" data-testid="feedback-to-text-cancel" :title="tipText(CANCEL_TIP)"
+                    @click="confirming = null">cancel</button>
           </div>
           <div v-if="g.kind === 'issue' && g.text" class="ann-row">
             <span class="ann-biz" data-testid="feedback-row-note">{{ g.text }}</span>
@@ -98,12 +116,21 @@
  *   并预填(等同在图上点了那条记号:面板的锚点要图表算,所以落下后向 stores/feedback.ts 提 requestEdit,
  *   由 KlineChart.vue 接下);行上 delete 只删这一处(它在几组里就从几组里消失),别的处不动。共享的一行在组内照样
  *   能「各处一起改」:点 edit 打开面板改字,面板问 all / only this(stores/feedback.ts)。
+ * - 原子组的组头另有 `all to text`(原子反馈 spec 第 7 节;改哪几处、怎么撤见 annotate/atomToText.ts):点了先在组头下出一行
+ *   确认,写这个原子用在几处,分开数:这一组列着的(group)、样本里的(samples)、别的 pattern 里的(other_patterns)、
+ *   盲看标记里的(blind_kept,改不了,照原样留下);confirm 一批存完(stores/annotation.ts 的 atomToText),各处原话里的这个
+ *   原子都变回普通文字,这一组随之没了,图上方出一行 to text … undo(components/AnnotationNotices.vue);cancel 收起。
+ *   同时只开一行确认。有面板开着没存时(stores/openDrafts.ts:反馈面板、副图 band 上起的 cut 面板、样本 note 有没存的改动)
+ *   按钮和 confirm 都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动时,存完按存下的重开(它的草稿不再带这个原子)。
  */
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useAppLinkStore } from '../stores/appLink'
 import { useFeedbackStore } from '../stores/feedback'
 import { useLandingStore } from '../stores/landing'
+import { useSampleNoteStore } from '../stores/sampleNote'
+import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
+import { atomPlaces, type AtomPlaces } from '../annotate/atomToText'
 import {
   feedbackStatusTip, feedbackTone, groupCount, sortFeedbackGroups, tagHint, type FeedbackGroup, type FeedbackRow,
 } from '../annotate/feedback'
@@ -116,6 +143,7 @@ const ann = useAnnotationStore()
 const appLink = useAppLinkStore()
 const fb = useFeedbackStore()
 const landing = useLandingStore()
+const sampleNote = useSampleNoteStore()
 
 // 样式里用的颜色(scoped style 的 v-bind)
 const RED_BG = VERMILION
@@ -169,6 +197,43 @@ const statusTip = (r: FeedbackRow): Bi => feedbackStatusTip(st(r))
 const tagOf = (r: FeedbackRow): string | null => st(r)?.tag ?? null
 const rangeText = (f: AnnFeedback) => (f.start === f.end ? f.start : `${f.start} – ${f.end}`)
 
+// ── all to text:原子组整个退回普通文字 ──
+/** 开着确认行的那一组(组的 key);没开为 null */
+const confirming = ref<string | null>(null)
+const openDrafts = useOpenDrafts()
+/** 有面板开着没存:all to text 与 confirm 都点不了 */
+const held = computed(() => openDrafts.value.length > 0)
+const heldTip = computed<Bi | null>(() => openDraftsTip(openDrafts.value))
+/** 那一组没了(退回之后、别处删掉了)就收起确认行 */
+watch(groups, (gs) => { if (confirming.value && !gs.some(g => g.key === confirming.value)) confirming.value = null })
+/** 一个原子组的原子用在哪几处(四类) */
+const placesOf = (g: FeedbackGroup): AtomPlaces =>
+  (ann.state ? atomPlaces(ann.state, g.text, ann.currentPattern) : { here: [], samples: [], other: [], blind: [] })
+function askToText(key: string): void {
+  if (held.value) return
+  confirming.value = confirming.value === key ? null : key
+}
+/** confirm:一批存完;选中的样本 note 没改动时按存下的重开(草稿里不再带这个原子)。 */
+function toText(atom: string): void {
+  if (held.value) return
+  confirming.value = null
+  ann.atomToText(atom)
+  if (sampleNote.draft) sampleNote.discard()
+}
+const TO_TEXT_TIP = bi('all to text: turn this 原子 back into plain words in every place that uses it '
+  + '(feedback of every pattern, sample notes); the words stay as they are. Blind marks cannot be changed and keep it. '
+  + 'Shows the counts first and asks; the last one can be undone',
+                       'all to text：把这个原子在所有用到它的地方（所有 pattern 的 feedback、sample 的 note）一起退回普通文字，'
+  + '字不动；盲看标记改不了，照原样留着。先列出各处的数、问一下；最近这一次可以撤销')
+const HERE_TIP = bi('places listed in this group (feedback of the current pattern)', '这一组列着的处数（当前 pattern 的 feedback）')
+const SAMPLES_TIP = bi('samples whose note uses this 原子 (every pattern)', 'note 里用着这个原子的 sample 数（不分 pattern）')
+const OTHER_TIP = bi('feedback of other patterns that uses this 原子', '别的 pattern 里用着这个原子的 feedback 数')
+const BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep it',
+                     '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着这个原子')
+const CONFIRM_TIP = bi('turn it back into plain words in all these places, saved in one batch (undo at the top of the chart)',
+                       '在这些地方一起退回普通文字，一批存完（图上方可以撤销）')
+const CANCEL_TIP = bi('do nothing', '不改')
+
 function jump(r: FeedbackRow): void {
   const f = r.feedback
   fb.select(f.id)
@@ -207,4 +272,6 @@ function edit(r: FeedbackRow): void {
 .fb-row.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
 .fb-tag { padding: 0 4px; border: 1.5px solid v-bind(TAG_EDGE); border-radius: 3px; background: #fff; cursor: help; }
 .fb-node { padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; }
+/* all to text 的确认行:组头下一行,上边一道细线和组头分开 */
+.fb-confirm { padding-top: 3px; border-top: 1px dashed var(--line-strong); }
 </style>

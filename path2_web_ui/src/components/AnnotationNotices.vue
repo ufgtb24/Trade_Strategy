@@ -45,6 +45,14 @@
       <button type="button" class="ok" data-testid="notice-undo-ok" :title="tipText(UNDO_OK_TIP)"
               @click="ann.lastDeletion = null">ok</button>
     </div>
+    <div v-if="ann.lastToText" class="notice" data-testid="notice-to-text" :title="tipText(TO_TEXT_TIP)">
+      <span class="key">to text</span><span class="biz" data-testid="notice-to-text-atom">{{ ann.lastToText.atom }}</span>
+      <span class="key" :title="tipText(TO_TEXT_PLACES_TIP)">places {{ ann.lastToText.record.places.length }}</span>
+      <button type="button" class="ok" data-testid="notice-to-text-undo" :disabled="openDrafts.length > 0"
+              :title="tipText(openDraftsTip(openDrafts) ?? TO_TEXT_UNDO_TIP)" @click="undoToText">undo</button>
+      <button type="button" class="ok" data-testid="notice-to-text-ok" :title="tipText(TO_TEXT_OK_TIP)"
+              @click="ann.lastToText = null">ok</button>
+    </div>
     <div v-if="ann.saveError" class="notice block" data-testid="notice-save">
       <div class="line">
         <span class="key">save</span><span class="val">rejected</span>
@@ -80,6 +88,10 @@
  * - deleted … undo:最近一次删框、删样本(连同一并删的框数)、删反馈,点 undo 放回(规则见 stores/annotation.ts
  *   的模块说明);再删一次换成新的,撤过、点 ok(放弃撤销)或刷新后消失。删的反馈行首上拨过切法时多一句
  *   annotated cut kept:切法记录是另一种记录,删反馈不删它(悬停写几份)。
+ * - to text … undo:最近一次在侧栏 feedback 页把一个原子在所有地方一起退回普通文字(`all to text`),写原子的字与改了几处,
+ *   点 undo 另写一批换回(规则见 annotate/atomToText.ts);和 deleted … undo 同一份「最近一次」:再删、再退回就换成新的,
+ *   撤过、点 ok 或刷新后消失。有面板开着没存时(stores/openDrafts.ts)undo 点不了,悬停写先存或关掉哪一样;撤完选中的
+ *   样本 note 没改动的按存下的重开。
  */
 import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
@@ -88,13 +100,17 @@ import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate
 import { sampleLetters, sampleTag, triOf } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
+import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
+import { useSampleNoteStore } from '../stores/sampleNote'
 
 const ann = useAnnotationStore()
 const links = useDirectLinkStore()
+const sampleNote = useSampleNoteStore()
+const openDrafts = useOpenDrafts()
 const fp = computed(() => ann.fingerprint)
 const mismatch = computed(() => !!fp.value && !fp.value.consistent)
 const shown = computed(() => mismatch.value || ann.newConflicts.length > 0 || !!ann.saveError || !!links.problem
-  || !!deleted.value || ann.status === 'unavailable' || ann.status === 'load_failed')
+  || !!deleted.value || !!ann.lastToText || ann.status === 'unavailable' || ann.status === 'load_failed')
 
 const CONFLICT_TIP = bi('both machines changed the same object before syncing; the later change is in effect',
   '两台机器在同步前改了同一个对象；后改的那次生效')
@@ -105,6 +121,19 @@ const UNDO_TIP = bi('undo the last delete: puts the deleted objects back under t
   + 'changes made since then are kept',
                     '撤销最近一次删除：把删掉的对象按原来的编号放回；之后做的修改都保留')
 const BOXES_TIP = bi('boxes deleted with it', '跟它一起删掉的框')
+const TO_TEXT_TIP = bi('the last all to text: this 原子 was turned back into plain words in every place that used it '
+  + '(blind marks kept it)',
+                       '最近一次 all to text：这个原子在所有用到它的地方退回了普通文字（盲看标记照原样留着）')
+const TO_TEXT_PLACES_TIP = bi('places changed (feedback and samples)', '改了的处数（feedback 与 sample）')
+const TO_TEXT_UNDO_TIP = bi('make it a 原子 again in those places (lines changed since then are left as they are)',
+                            '在那几处恢复成原子（之后又改过的行不动）')
+const TO_TEXT_OK_TIP = bi('hide; this all to text can no longer be undone', '收起；这次 all to text 就不能再撤销了')
+/** undo:另写一批换回;选中的样本 note 没改动时按存下的重开(草稿跟上换回的原子)。 */
+function undoToText(): void {
+  if (openDrafts.value.length) return
+  ann.undoToText()
+  if (sampleNote.draft) sampleNote.discard()
+}
 const UNDO_BTN_TIP = bi('put back what this delete removed', '放回这次删掉的东西')
 const UNDO_OK_TIP = bi('hide; this delete can no longer be undone', '收起；这次删除就不能再撤销了')
 /** annotated cut kept 的悬停:删的反馈行首上拨过的切法记录还在,几份 */

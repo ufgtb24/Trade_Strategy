@@ -55,6 +55,14 @@
  *   当前 rev,同拆回合并);顺带改过的对象只把拿掉的那一项加回它的当前值,不整值覆盖(删之后的修改不被冲掉)。
  *   再删一次就换成新的;撤过、这次删除没保存成(被拒或保存时已没什么可删)或刷新后消失。
  *
+ * 原子在所有地方一起退回普通文字(侧栏 feedback 页原子组的 `all to text`,原子反馈 spec 第 7 节;改哪几处、怎么撤见
+ * annotate/atomToText.ts):
+ * - atomToText:一批改完用户自己挑的反馈(不分 pattern)与样本里的这个原子,盲看标记照原样;记下「最近一次退回」
+ *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
+ * - undoToText 另写一批换回(只换现在还是退回后那样的行);
+ * - 「最近一次」只有一份:退回之后再删东西,换成那次删除(lastToText 清掉),删了之后再退回同样换掉 lastDeletion;
+ *   撤过、点 ok、这次退回没保存成或刷新后消失。
+ *
  * 冲突提示一次:读结果里每条冲突以 later.ref 为准,看过的记在浏览器里,之后不再弹出。
  */
 import { defineStore } from 'pinia'
@@ -75,6 +83,7 @@ import { sampleMembers } from '../annotate/membership'
 import type { Bi } from '../i18n/tipText'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
+import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
 import { useViewStore } from './view'
 
 /** 一个动作:拿到读结果,给出要保存的这一批操作(没什么要改时给空数组)。 */
@@ -229,6 +238,12 @@ export interface LastDeletion {
   intent: Intent
   cutsKept?: number
 }
+
+/**
+ * 最近一次原子退回(界面上一行 to text … undo):原子的字、改了哪几条记录的哪几行(撤销照它换回)、这次退回的动作本身
+ * (保存没成时据它把记录撤掉)。
+ */
+export interface LastToText { atom: string; record: ToTextRecord; intent: Intent }
 
 /** 由删除那一批操作(在 r 上算出的)和删前的状态,记下删前的值与顺带拿掉的那几项;什么都没删为 null。 */
 function deletionRecord(r: AnnRead, ops: readonly AnnOp[], intent: Intent): LastDeletion | null {
@@ -396,6 +411,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   const daysBySymbol = shallowRef<Record<string, string[]>>({})   // 打开过的图的交易日(算框套框的长短)
   const ack = ref<Set<string>>(loadAck())
   const lastDeletion = shallowRef<LastDeletion | null>(null)       // 最近一次删除(可撤),见模块说明
+  const lastToText = shallowRef<LastToText | null>(null)           // 最近一次原子退回(可撤),见模块说明
 
   /** 当前显示的读结果:后端的读结果,再套上还没保存完的动作。 */
   const view = computed<AnnRead | null>(() => {
@@ -455,12 +471,14 @@ export const useAnnotationStore = defineStore('annotation', () => {
       while (queue.value.length && server.value) {
         const it = queue.value[0]
         const ops = it(server.value)
-        // 这次删除保存时已没什么可删(别处已删掉):不留可撤的记录
+        // 这次删除、退回保存时已没什么可改(别处已删掉、改掉):不留可撤的记录
         if (!ops.length && lastDeletion.value?.intent === it) lastDeletion.value = null
+        if (!ops.length && lastToText.value?.intent === it) lastToText.value = null
         try {
           if (ops.length) server.value = await postAnnotationBatch(ops)
         } catch (e: any) {
           if (lastDeletion.value?.intent === it) lastDeletion.value = null     // 删除没保存成:没什么可撤
+          if (lastToText.value?.intent === it) lastToText.value = null         // 退回没保存成:没什么可撤
           saveError.value = e instanceof AnnotationSaveError ? e.reasons
             : [{ code: 'save_failed', message: String(e?.message ?? e) }]
           if (e?.status === 503) status.value = 'unavailable'
@@ -826,7 +844,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function commitDeletion(it: Intent): void {
     const r = view.value
     if (!r) return
-    lastDeletion.value = deletionRecord(r, it(r), it) ?? lastDeletion.value
+    const rec = deletionRecord(r, it(r), it)
+    if (rec) { lastDeletion.value = rec; lastToText.value = null }
     commit(it)
   }
 
@@ -836,6 +855,29 @@ export const useAnnotationStore = defineStore('annotation', () => {
     if (!rec) return
     lastDeletion.value = null
     commit((r) => undoOps(r, rec))
+  }
+
+  // ── 原子在所有地方一起退回普通文字 ──
+
+  /** 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起退回普通文字,一批存完;盲看标记照原样。可撤
+   *  (lastToText,换掉上一次删除的记录)。一处都没有时不做事。 */
+  function atomToText(atom: string): void {
+    const r = view.value
+    if (!r) return
+    const record = toTextRecord(r.state, atom)
+    if (!record.places.length) return
+    const it: Intent = rr => toTextOps(rr, atom)
+    lastToText.value = { atom, record, intent: it }
+    lastDeletion.value = null
+    commit(it)
+  }
+
+  /** 撤销最近一次退回(规则见 annotate/atomToText.ts 的 undoToTextOps);撤过就不能再撤。 */
+  function undoToText(): void {
+    const rec = lastToText.value
+    if (!rec) return
+    lastToText.value = null
+    commit(r => undoToTextOps(r, rec.record))
   }
 
   /** 这只股票上某个 pattern(缺省为当前 pattern)的反馈,按(start、end、编号);含盲看标记,看 source 分。 */
@@ -990,7 +1032,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, feedbackOf, feedbackOfPattern,
-    lastDeletion, undoDeletion, selectSample, openSample, clearSelection, ackConflicts, setDays,
+    lastDeletion, undoDeletion, lastToText, atomToText, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition,
   }
 })
