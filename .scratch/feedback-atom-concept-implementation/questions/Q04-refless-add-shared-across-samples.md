@@ -1,6 +1,6 @@
 # 同一只股票上两个没买到的正样本，同一个 node 只能有一份补认
 
-Status: open
+Status: applying
 Blocks: none
 Raised: 2026-12-05 ticket-26
 Recommended: 按形状或样本日认
@@ -86,6 +86,8 @@ Recommended: 按形状或样本日认
 - 定过的：[Q02](Q02-add-cut-block-match.md)（补认按形状认，「两边都没有也算」标为 D18 的默认）；`.scratch/feedback-atom-concept/spec.md` 第 3 节「同一次形状同一 node 只存一份」「存什么」、「agent 默认」D18。
 
 ## 你的回答
+
+- 2026-12-05：选 A「按形状或样本日认」（调度会话 AskUserQuestion，用户选「按形状或样本日认 (推荐)」）。选中即批准上面「修订措辞」三段原文。
 
 ## Comments
 
