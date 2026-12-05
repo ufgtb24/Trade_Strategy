@@ -28,7 +28,7 @@ import { candidateShapes, hitShapes, type HitShape } from '../src/annotate/lineH
  *    记录不变;
  * 5. 行首的 add(票 26:补认只在正样本行首的 none 块上补):在没买到、也没有候选的那天放正样本,挂 new_plat(none
  *    块)和 today(买点 node):new_plat 有 add、today 没有;点 add,在主图上拖一段,日期给它、焦点还回原话,Enter 存成
- *    带起止的补认(和样本同一批写);再点 add 点掉、存:那份记录没了。
+ *    带起止的补认(和样本同一批写);再点 add 点掉、存:那份记录没了。截图 sample-note-add.png。
  * 6. 已存着的补认(预置一份以前补的、new_plat 上、ref 照 B 那一次的基准 event 起止):B 的正样本上存下的 step 块(有
  *    事件)没有 add;另起一行挂 new_plat,块现在有事件,add 亮着、日期是存着的;点掉、存:那份记录没了。
  * 断言里的记录都在刷新后对后端重放出的标注做,并确认没有被拒的批次。
@@ -364,7 +364,7 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     expect(await cutsOf(page, 'step')).toEqual(cutsBefore)
   })
 
-  test('行首的 add:没买到那天的 none 块有 add、买点 node 没有;拖一段给日期、焦点还回原话,Enter 存成补认;点掉存后没了', async ({ page }) => {
+  test('行首的 add:没买到那天的 none 块有 add、买点 node 没有;拖一段给日期、焦点还回原话,Enter 存成补认;点掉存后没了', async ({ page }, testInfo) => {
     // 没买到、也没有候选的那一天:离 B 那一次远一点(免得块的 ref 认到预置的那份补认)
     await openCompare(page, plan.dayB)
     const got = await page.evaluate(() => {
@@ -409,6 +409,7 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('sample-note')  // 焦点还回原话
     expect(await annOf(page, 'selectedSampleId')).toBe(sid)
     await expect(hints(page)).toHaveCount(0)
+    await shot(page, testInfo, 'sample-note-add.png')
     await page.keyboard.press('Enter')
     await saved(page)
     await expect(smp(page).getByTestId('sample-note-foot')).toHaveCount(0)
