@@ -62,6 +62,8 @@
     <div v-if="noScan" class="no-scan" data-testid="no-scan"
          :title="tipText(NO_SCAN_TIP)">no_scan</div>
     <WorkingCopyDrawer :open="drawerOpen" @close="drawerOpen = false" />
+    <!-- annotate、compare:同原子的对照窗(浮在图区上,开关在 stores/atomPeek.ts) -->
+    <AtomPeek v-if="annotating" />
     <!-- Task 12 · 全局一次性提示(如 scan 完成自动固化 WC) -->
     <div v-if="view.toastMsg" class="toast">{{ view.toastMsg }}</div>
   </div>
@@ -78,6 +80,7 @@ import WorkingCopyDrawer from './WorkingCopyDrawer.vue'
 import DormantDraftBanner from './DormantDraftBanner.vue'
 import AnnotationSidebar from './AnnotationSidebar.vue'
 import AnnotationNotices from './AnnotationNotices.vue'
+import AtomPeek from './AtomPeek.vue'
 import ColumnEdge from './ColumnEdge.vue'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 const ANN_CLOSE_TIP = bi('collapse the 标注侧栏 (Shift+R)', '收起标注侧栏（Shift+R）')

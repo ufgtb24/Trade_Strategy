@@ -104,7 +104,10 @@
                 <span v-if="col.head && it.kind === 'feature' && glossOf(it.definition)" class="ln-hint-gloss">{{ glossOf(it.definition) }}</span>
                 <span v-else-if="col.head && it.kind === 'feature'" class="ann-nil ln-hint-gloss">no def</span>
                 <span class="ann-grow" />
-                <span class="ann-sym ln-hint-places">{{ it.places }}</span>
+                <button v-if="it.kind === 'atom' && openPlaces" type="button" class="ann-sym ln-hint-places ln-hint-peek"
+                        :data-testid="`${tid}-hint-places`" :title="tipText(HINT_PLACES_HINT)"
+                        @click.stop="openPlaces(it.text)">{{ it.places }}</button>
+                <span v-else class="ann-sym ln-hint-places">{{ it.places }}</span>
               </div>
               <div v-if="col.head && !col.items.length" class="ann-nil ln-hint-none">none</div>
             </div>
@@ -123,6 +126,9 @@
               @mousedown.prevent @click="markCur">to atom</button>
       <button type="button" class="ann-btn" :data-testid="`${tid}-unmark`" :disabled="!unmarkable"
               :title="tipText(UNMARK_HINT)" @mousedown.prevent @click="unmarkCur">to text</button>
+      <button v-if="openPlaces && hints" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
+              :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
+              @mousedown.prevent @click="openPlacesCur">places{{ curAtom === null ? '' : ` ${placesN}` }}</button>
     </div>
   </div>
 </template>
@@ -156,6 +162,10 @@
  * - 退回普通文字(spec 第 1 节「原子退回普通文字」):光标挨着或落在一个原子上(或选区整个在一个原子里)时点 `to text`,
  *   这个原子变回普通文字,字和光标都不动,记一步撤销(Ctrl+Z 恢复成原子);挨着两个原子时退回前面那个(atomText.ts 的
  *   atomAt)。这一行和别处共享时,存的时候照共享的规矩问 all / only this(原子没了算内容变了,装它的一方管);
+ * - 对照窗(装它的一方给了 openPlaces 与 hints 时;spec 第 1 节「对照窗」):`to text` 右边 `places n`,光标挨着或落在
+ *   一个原子上时可点,n 是这个原子用过几处(同提示列表里它的处数,取自 hints);点了经 openPlaces 打开这个原子的
+ *   对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着原子时写 `places`、是灰的;这个原子还没在哪一处存下
+ *   (n 为 0)时也是灰的;
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
  *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
  *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
@@ -183,6 +193,8 @@
  *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
  * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期,整行另写挑来是共享还是复制;特征:释义),
  *   点它就是挑它,不跳去别处;
+ * - 原子那几条右边的处数(一列、两列两种画法里是同一个元素):装它的一方给了 openPlaces 时可点,点了打开这个原子的
+ *   对照窗,不挑这一条(点这一条别的地方照旧是挑),列表照旧开着、之后照常能挑;
  * - Esc:装它的一方给了 holdEsc 时列表弹着就叠一层 hints,由它的 Esc 逐层退来收起;没给时自己接 Esc。Esc 收起后,
  *   正在打的那一段打完(打了标点、空白,或换了行)之前不再弹;
  * - 列表浮在这一行下面(不挤动面板;下面放不下、上面放得下时开在上面),按下不夺焦点,光标一直留在原话里。
@@ -215,9 +227,10 @@
  * (data-start;data-end,到当天时为空;data-to-day)、它的起止 `<tid>-stretch-dates`(data-waiting)、`<tid>-stretch-to-day`
  * (data-on);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
- * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、退回普通文字的按钮 `<tid>-unmark`;提示列表 `<tid>-hints`(data-mode 为
+ * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、退回普通文字的按钮 `<tid>-unmark`、
+ * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
- * 列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
+ * 原子那几条右边能点的处数 `<tid>-hint-places`;列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
  * 是有没有定义);
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
@@ -310,6 +323,9 @@ const props = withDefaults(defineProps<{
   /** 只有一行、只写字(副图上起的切法记录的那句话):Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,没有 `to atom`
    *  (Alt+M 也不标) */
   single?: boolean
+  /** 打开一个原子的对照窗(同原子的各处翻着看,stores/atomPeek.ts;装它的一方给);不给时工具行没有 `places`、
+   *  提示列表里原子的处数不能点 */
+  openPlaces?: (atom: string) => void
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
         stretchRedrag: null, single: false })
 
@@ -325,6 +341,13 @@ const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a 
   + 'other places; its words cannot be edited afterwards, only deleted whole.\n',
   'to atom（Alt+M）：把你在一行里选中的字标成原子，一件事，可以在别处再挑来用；标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
+const PLACES_HINT = bi('places n: open the places window of the 原子 the cursor is next to: the n places that use it (feedback '
+  + 'and samples of every pattern), one at a time beside the chart, read-only; this panel stays as it is',
+  'places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback 和 sample），在图旁边一处一处翻着看，'
+  + '只读；这个面板原样不动')
+const PLACES_OFF_HINT = bi('places: with the cursor next to a 原子, look through the places that use it',
+  'places：光标挨着一个原子时，翻看用到它的各处')
+const PLACES_NONE_HINT = bi('places 0: this 原子 is not saved at any place yet', 'places 0：这个原子还没在哪一处存下')
 const UNMARK_HINT = bi('to text: turn the 原子 the cursor is next to (or on) back into plain words; the words stay as they are '
   + '(Ctrl+Z makes it a 原子 again). Shown grey when the cursor is not next to a 原子.',
   'to text：把光标挨着（或落在上面）的那个原子退回普通文字，字不动（Ctrl+Z 恢复成原子）。光标没挨着原子时是灰的。')
@@ -634,12 +657,19 @@ const markable = computed(() => {
   const line = x ? props.lines[x.line] : null
   return !!x && !!line && canMark(line.text, line.atoms ?? [], x.s, x.e)
 })
-/** 焦点所在那一行里光标挨着、落在的那个原子(`to text` 按钮灰不灰用);没有为 null */
-const unmarkable = computed(() => {
+/** 焦点所在那一行里光标挨着、落在的那个原子的字(`to text`、`places` 用);没有为 null */
+const curAtom = computed<string | null>(() => {
   const x = sel.value
   const line = x ? props.lines[x.line] : null
-  return !!x && !!line && !!atomAt(line.atoms ?? [], x.s, x.e)
+  const a = x && line ? atomAt(line.atoms ?? [], x.s, x.e) : null
+  return a && line ? line.text.slice(a.s, a.e) : null
 })
+const unmarkable = computed(() => curAtom.value !== null)
+/** 光标挨着的那个原子用过几处(同提示列表里它的处数;还没在哪一处存下为 0) */
+const placesN = computed(() => (curAtom.value === null ? 0
+  : props.hints?.pool.atoms.find(a => a.text === curAtom.value)?.places.length ?? 0))
+/** places n:打开光标挨着的那个原子的对照窗(它还没在哪一处存下时不做事) */
+function openPlacesCur() { if (curAtom.value !== null && placesN.value) props.openPlaces?.(curAtom.value) }
 
 /** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
  *  记下这一次的选区。组字中、鼠标按着拖的时候不吸。 */
@@ -936,6 +966,8 @@ function refreshHint() {
   if (!releaseEsc && props.holdEsc) releaseEsc = props.holdEsc('hints', () => { releaseEsc = null; dismissHint() })
 }
 /** 悬停:原子、整行写用过几处,附最近用过的那一处的股票与日期;特征写释义。只显示信息,点它就是挑它。 */
+const HINT_PLACES_HINT = bi('click to open the places window of this 原子 (it is not put in)',
+  '点一下打开这个原子的对照窗（不把它放进来）')
 const HINT_FEATURE = bi('feature: ', 'feature：')
 const HINT_NO_DEF = bi('no 定义 yet', '还没有定义')
 const HINT_PICK_NAME = bi('\nclick to put its name here', '\n点一下把它的名字放到这里')
@@ -1186,4 +1218,7 @@ defineExpose({ focusLine, growAll, takeEnter })
 .ln-hint-text.is-atom { padding: 0 3px; background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
 .ln-hint-text b { font-weight: 700; }
 .ln-hint-places { white-space: nowrap; }
+/* 能点的处数(打开对照窗):白底细框的小按钮,和这一条别处(点了是挑)分得开 */
+.ln-hint-peek { padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer; }
+.ln-hint-peek:hover { border-color: var(--ink); }
 </style>

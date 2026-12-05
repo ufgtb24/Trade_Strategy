@@ -64,7 +64,8 @@
  * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段)
  *   由叠上它的那一处 holdEsc(layer, exit) 登记(提示列表由原话编辑器登记)、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
  *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
- *   面板关掉、关旧开新时叠着的层全部退掉;
+ *   面板关掉、关旧开新时叠着的层全部退掉;同原子的对照窗(stores/atomPeek.ts)开着时也算一层(排在提示列表之下),
+ *   它不归面板管,面板关了它照旧开着;
  * - opens:每打开一次(含关旧开新)加一。面板组件据此重挂「点面板外就关」的监听、清掉上一次的保存提示、回到默认位置。
  * selectedId:选中的那条反馈(图上记号描黑粗边、另有一条贯穿主副图的竖带;侧栏点行、点记号时设);删掉它时清掉。
  * editRequest:侧栏卡片的 edit 在落到那段日期之后提的「打开那条的面板」(requestEdit);图上有没有那条记号只有
@@ -92,6 +93,7 @@ import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
 import type { CutDraft } from '../annotate/headCuts'
 import { buyDaysOf } from '../render/fold'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
+import { useAtomPeekStore } from './atomPeek'
 import type { FeedbackReference } from '../annotate/model'
 import type { CutCheck, HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
@@ -152,7 +154,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const opens = ref(0)
   // ── Esc 逐层退:叠在面板上的层;面板关掉、关旧开新时全部退掉(同步:新面板上同一轮叠上的层不被误清) ──
   const escSeq = ref(0)
-  const escLayers = createEscLayers(() => { escSeq.value++ })
+  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer])
   watch(() => panel.value === null, (closed) => { if (closed) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   /** 此刻 Esc 会退的那一层;没有叠着的层为 null(这时 Esc 关面板) */

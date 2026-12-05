@@ -34,6 +34,7 @@ import { buyNodeOf, candidateShapes, eventAt, eventPlace, headBlock, hitShapes, 
 import { isEmptyCut, type CutDraft } from '../annotate/headCuts'
 import type { AnnCut } from '../annotate/model'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
+import { useAtomPeekStore } from './atomPeek'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore, type CutWrite } from './annotation'
 import { useFeedbackStore } from './feedback'
@@ -61,9 +62,10 @@ export const useBandCutStore = defineStore('bandCut', () => {
   /** 每打开一次加一(面板据此清掉保存提示、回到默认位置,编辑器清空撤销栈) */
   const opens = ref(0)
 
-  // Esc 逐层退(annotate/escLayers.ts):这里只会叠「等你在主图上拖一段」那一层;叠上、退掉时 escSeq 加一,escTop 跟着重算
+  // Esc 逐层退(annotate/escLayers.ts):这里只会叠「等你在主图上拖一段」那一层,同原子的对照窗开着时排在它上面
+  // (stores/atomPeek.ts);叠上、退掉时 escSeq 加一,escTop 跟着重算
   const escSeq = ref(0)
-  const escLayers = createEscLayers(() => { escSeq.value++ })
+  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer])
   watch(() => draft.value === null, (gone) => { if (gone) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   /** 此刻 Esc 会退的那一层;没有叠着的层(Esc 关面板)或面板没开为 null */
