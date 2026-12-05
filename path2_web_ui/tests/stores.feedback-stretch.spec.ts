@@ -1,8 +1,9 @@
-// feedback store:现象时段与 `dates` / `to stretch`(原子反馈 spec 第 2 节「两种槽」「起一行」「两个控件」;第 1 节「按键」
+// feedback store:现象时段与 `dates`(原子反馈 spec 第 2 节「两种槽」「起一行」「显示时段」;第 1 节「按键」
 // Esc 第二档;第 5 节现象时段的存法)。
 // `+stretch` 等你在主图上拖一段(点一根 = 一天),拖完落到当前行(还没写字、也没有现象时段时)或另起一行;Esc 只退出等待、
-// 什么都不留,再按才关面板;再点拿掉当前行的;重拖、`to_day`(终点到当天,存成起点加 to_day);`to stretch` 把拨出的段
-// 搬成这一行的现象时段并撤回那份切法(已有的存时删掉);`dates` 只翻块上的 show,别的逐键不变、不写切法记录。
+// 什么都不留,再按才关面板;再点拿掉当前行的;重拖、`to_day`(终点到当天,存成起点加 to_day);拨出的段不搬成现象时段
+// (块上没有 `to stretch`;要改说位置,Backspace 撤回那一头、再 `+stretch` 拖一段);`dates` 只翻块上的 show,别的逐键
+// 不变、不写切法记录。
 // 后端换成内存里的假实现(同 stores.feedback-deny-add.spec.ts)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -277,90 +278,33 @@ describe('重拖与到当天', () => {
   })
 })
 
-describe('to stretch:拨出的段搬成现象时段,撤回那份切法', () => {
-  it('拨过的块有 to stretch;搬过去后这一行的现象时段 = 用户那段,已有的那份切法存时删掉,块留着', async () => {
+describe('拨出的段不搬成现象时段(块上没有 to stretch)', () => {
+  it('拨过的块、存下再打开的块上都没有 to stretch;要改说位置:Backspace 撤回那一头,再 +stretch 拖一段', async () => {
     const { ann, fb } = await setup()
     openRange(fb)
     fb.toggleNode('step')
-    expect(fb.panelHeads[0][0].toStretch).toBeNull()                    // 没拨过:没有这个控件
     fb.dialHead(0, 0, 'end', 1)
-    expect(fb.panelHeads[0][0].toStretch).toBe(true)
+    expect(fb.panelHeads[0][0]).not.toHaveProperty('toStretch')
+    expect(fb.headOps).not.toHaveProperty('toStretch')
+    expect('toStretchHead' in fb).toBe(false)
     write(fb, '阶跃拉得久')
     fb.save()
     await ann.flushed()
     expect(cutOps().map((o: AnnOp) => [o.id, o.value.end])).toEqual([['c-pc-11', '2025-01-07']])
     fb.open({ id: 'f-pc-10' })
-    expect(fb.panelHeads[0][0].toStretch).toBe(true)
-    fb.toStretchHead(0, 0)
-    expect(fb.panel!.lines[0].stretch).toEqual({ start: '2025-01-06', end: '2025-01-07' })
-    expect(fb.panel!.lines[0].nodes.map(b => b.node)).toEqual(['step'])
+    expect(fb.panelHeads[0][0]).not.toHaveProperty('toStretch')
+    fb.resetHead(0, 0, 'end')                                             // Backspace:那一头回到没动
     expect(fb.panelHeads[0][0].end).toMatchObject({ day: '2025-01-06', state: 'app' })
-    expect(fb.panelHeads[0][0].toStretch).toBeNull()
-    fb.save()
-    await ann.flushed()
-    expect(fake.batches.at(-1)!.map((o: AnnOp) => [o.kind, o.id, o.value === null])).toEqual([
-      ['feedback', 'f-pc-10', false], ['annotated_cut', 'c-pc-11', true]])
-    expect(fake.batches.at(-1)![0].value.lines[0].stretch).toEqual({ start: '2025-01-06', end: '2025-01-07' })
-    expect(ann.state!.charts[0].annotated_cuts).toBeUndefined()
-  })
-
-  it('搬过去以后又把那个 node 从行首拿掉:撤回照旧算数,存时照样删掉那份切法', async () => {
-    const { ann, fb } = await setup()
-    openRange(fb)
-    fb.toggleNode('step')
-    fb.dialHead(0, 0, 'end', 1)
-    write(fb, '这几天在派发')
-    fb.save()
-    await ann.flushed()
-    fb.open({ id: 'f-pc-10' })
-    fb.toStretchHead(0, 0)
-    fb.toggleNode('step')                                                 // 不想绑 node 了
-    expect(fb.panel!.lines[0].nodes).toEqual([])
-    expect(fb.panel!.lines[0].stretch).toEqual({ start: '2025-01-06', end: '2025-01-07' })
-    fb.save()
-    await ann.flushed()
-    expect(fake.batches.at(-1)!.map((o: AnnOp) => [o.kind, o.id, o.value === null])).toEqual([
-      ['feedback', 'f-pc-10', false], ['annotated_cut', 'c-pc-11', true]])
-    expect(ann.state!.charts[0].annotated_cuts).toBeUndefined()
-  })
-
-  it('搬过去以后在同一块上又拨:照常是拨过的那一份(不再算撤回)', async () => {
-    const { ann, fb } = await setup()
-    openRange(fb)
-    fb.toggleNode('step')
-    fb.dialHead(0, 0, 'end', 1)
-    write(fb, '阶跃')
-    fb.save()
-    await ann.flushed()
-    fb.open({ id: 'f-pc-10' })
-    fb.toStretchHead(0, 0)
-    fb.dialHead(0, 0, 'end', 2)
-    fb.save()
-    await ann.flushed()
-    expect(cutOps().at(-1)).toMatchObject({ id: 'c-pc-11', value: { end: '2025-01-08' } })
-  })
-
-  it('认可过的也能搬;这一行已有现象时段时是灰的、点了不动', async () => {
-    const { fb } = await setup()
-    openRange(fb)
-    fb.toggleNode('step')
-    fb.agreeHead(0, 0, 'start')
-    expect(fb.panelHeads[0][0].toStretch).toBe(true)
     fb.toggleStretch()
-    fb.takeSpan('2025-01-02', '2025-01-03')
-    expect(fb.panelHeads[0][0].toStretch).toBe(false)
-    fb.toStretchHead(0, 0)
-    expect(fb.panel!.lines[0].stretch).toEqual({ start: '2025-01-02', end: '2025-01-03' })
-    expect(fb.panelHeads[0][0].start).toMatchObject({ state: 'agree' })
-  })
-
-  it('否认、买点 node 没有 to stretch', async () => {
-    const { fb } = await setup()
-    openRange(fb)
-    fb.toggleNode('step')
-    fb.denyHead(0, 0)
-    fb.toggleNode('today')
-    expect(fb.panelHeads[0].map(h => h.toStretch)).toEqual([null, null])
+    fb.takeSpan('2025-01-06', '2025-01-07')                               // 第一行已有字:另起一行
+    expect(fb.panel!.lines.map(l => l.stretch ?? null)).toEqual([null, { start: '2025-01-06', end: '2025-01-07' }])
+    write(fb, '这几天在派发', 1)
+    fb.save()
+    await ann.flushed()
+    expect(fake.batches.at(-1)!.map((o: AnnOp) => [o.kind, o.id, o.value === null])).toEqual([
+      ['feedback', 'f-pc-10', false], ['annotated_cut', 'c-pc-11', true]])
+    expect(fake.batches.at(-1)![0].value.lines[1].stretch).toEqual({ start: '2025-01-06', end: '2025-01-07' })
+    expect(ann.state!.charts[0].annotated_cuts).toBeUndefined()
   })
 })
 

@@ -198,9 +198,7 @@ describe('行首:挂 node、拨,和反馈里是同一份切法记录', () => {
     expect(sn.toggleNode('step')).toBe(0)
     expect(sn.draft!.lines[0].nodes).toEqual([STEP_BLOCK])
     sn.headOps.dial(0, 0, 'end', 1)
-    expect(sn.heads[0][0].toStretch).toBeNull()                            // 正样本不挂现象时段:拨过也没有 to stretch
-    sn.headOps.toStretch!(0, 0)
-    expect(sn.draft!.lines[0].stretch).toBeUndefined()
+    expect(sn.draft!.lines[0].stretch).toBeUndefined()                     // 正样本不挂现象时段
     expect(sn.problems).toEqual(['note'])                                  // 挂了行首却一个字都没写
     expect(sn.save()).toBe(false)
     write(sn, '阶跃该多一天')
