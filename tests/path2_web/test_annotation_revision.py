@@ -1178,6 +1178,16 @@ def test_round_digest_reads_which_sample_said_each_add(env):
     assert f"  - 来源与挂着它的行：样本日 {D[33]} 的正样本上补的（记录里存着）；挂着它的行：s-pc-12 第 1 行" in cuts_sec
 
 
+def test_round_digest_old_shape_add_without_sample_date_or_ref(env):
+    """旧形状的补认(没记样本日、也不带基准 event 起止)哪一行都认不回:「切法记录」一节照列,来源写明认不回,不说成
+    从副图 band 上起的。"""
+    _save(env, _cut("c-pc-13", "GOV", [], add=True, start=D[27], end=D[28]))
+    cuts_sec = _section(_new_shape_round(env), "切法记录")
+    assert f"- `step` c-pc-13：补认 {D[27]}～{D[28]}" in cuts_sec
+    assert ("  - 来源与挂着它的行（这份补认没记样本日，只能按挂着它的行推）：没有：挂它的那一行已删或不再挂这个 node，"
+            "或它连基准 event 起止也没带，哪一行都认不回") in cuts_sec
+
+
 def test_round_digest_without_new_shapes_has_no_new_sections(env):
     """旧标注(没有 lines、没有切法记录):摘要里不出新的几节,其余各节照旧(新内容只在有新写法时出现)。账本里有
     node.cut 的切法行也不出切法记录一节。"""

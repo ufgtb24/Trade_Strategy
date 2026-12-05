@@ -29,8 +29,9 @@ import { candidateShapes, hitShapes, type HitShape } from '../src/annotate/lineH
  * 5. 行首的 add(票 26:补认只在正样本行首的 none 块上补):在没买到、也没有候选的那天放正样本,挂 new_plat(none
  *    块)和 today(买点 node):new_plat 有 add、today 没有;点 add,在主图上拖一段,日期给它、焦点还回原话,Enter 存成
  *    带起止的补认(和样本同一批写);再点 add 点掉、存:那份记录没了。截图 sample-note-add.png。
- * 6. 已存着的补认(预置一份以前补的、new_plat 上、ref 照 B 那一次的基准 event 起止):B 的正样本上存下的 step 块(有
- *    事件)没有 add;另起一行挂 new_plat,块现在有事件,add 亮着、日期是存着的;点掉、存:那份记录没了。
+ * 6. 已存着的补认(预置一份以前补的、new_plat 上、ref 照 B 那一次的基准 event 起止、记下的样本日是 A——同一次形状
+ *    上另一个样本说的):B 的正样本上存下的 step 块(有事件)没有 add;另起一行挂 new_plat,块现在有事件,按同一次形状
+ *    认,add 亮着、日期是存着的;点掉、存:那份记录没了。
  * 7. 补认各说各的(票 28:按形状或样本日认):另两个不买、也没有候选的日子各放一个正样本;第一个挂 step、补认、拖一段、
  *    存(记下样本日、不带 ref);第二个挂 step,块上 add 不亮、不带第一个的日期;第二个自己补一段不相交的日子,存得下;
  *    重新选中两个样本,各显示各的。
@@ -246,7 +247,8 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     plan = { dates: [], dayA: fam![0].buys[0], dayB: fam![1].buys[0], fam: fam!, srcDays: [other[0], other.at(-1)!] }
     const [ps, pe] = plan.fam[1].nodes.new_plat[0]
     const added = { kind: 'annotated_cut', id: ADDED, base: null, value: { id: ADDED, symbol: SYMBOL, pattern: PATTERN,
-      app_id: APP, app_ver: 'v0', node: 'new_plat', seen: [], start: ps, end: pe, add: true, ref: plan.fam[1].refs[0] } }
+      app_id: APP, app_ver: 'v0', node: 'new_plat', seen: [], start: ps, end: pe, add: true, ref: plan.fam[1].refs[0],
+      sample_date: plan.dayA } }
     await postOps(backend, [seed(SRC_A, plan.srcDays[0]), seed(SRC_B, plan.srcDays[1]), added])
   })
   test.afterAll(() => { stopBackend(backend); backend = null })

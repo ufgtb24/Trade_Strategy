@@ -1988,6 +1988,10 @@ def _digest_cuts(cuts: Mapping, samples: Mapping, feedback: Mapping, buys: Mappi
             if "sample_date" in c:            # 补认记下了说它的那个正样本
                 lines.append(f"  - 来源与挂着它的行：样本日 {c['sample_date']} 的正样本上补的（记录里存着）；挂着它的行：" +
                              ("、".join(hang) if hang else "没有（那个样本已删，或那一行已不挂这个 node）"))
+            elif c.get("add"):                # 补认只在正样本上新补;这份没记样本日,只能按同一次形状认
+                lines.append("  - 来源与挂着它的行（这份补认没记样本日，只能按挂着它的行推）：" +
+                             ("从这几行的行首补的：" + "、".join(hang) if hang else
+                              "没有：挂它的那一行已删或不再挂这个 node，或它连基准 event 起止也没带，哪一行都认不回"))
             else:
                 lines.append("  - 来源与挂着它的行（记录里不存它从哪起，只能按挂着它的行推）：" +
                              ("从这几行的行首拨的：" + "、".join(hang) if hang else
