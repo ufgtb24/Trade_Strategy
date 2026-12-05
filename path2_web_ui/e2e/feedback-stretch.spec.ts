@@ -330,7 +330,7 @@ test.describe('现象时段与 dates', () => {
     await clickNode(page, 'step')
     await expect(inBlock(page, 'step', 'head-block', 1)).toHaveCount(1)
     expect(await inLine(page, 'head', 1).getAttribute('title')).toContain('原子 are read against the 现象时段; whole-span 原子 against the node')
-    await page.keyboard.type('这几天在派发')
+    await page.keyboard.type('这几天放量滞涨')                                // 不和写过的整行同字:提示列表不弹出来接 Enter
     await save(page)
     expect(await cutsOf(page, 'step')).toEqual([])
     const after = await feedbackOn(page, day)
