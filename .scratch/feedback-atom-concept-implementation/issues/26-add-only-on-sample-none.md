@@ -1,7 +1,8 @@
 # 补认只留在正样本的 none 块上
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-05 parallel-tickets ticket-26 @ worktree impl/26-add-only-on-sample-none
 Blocked by: none
 
 ## Purpose
