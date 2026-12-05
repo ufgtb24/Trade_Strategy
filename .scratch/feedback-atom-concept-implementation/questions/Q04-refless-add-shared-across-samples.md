@@ -1,6 +1,6 @@
 # 同一只股票上两个没买到的正样本，同一个 node 只能有一份补认
 
-Status: applying
+Status: resolved
 Blocks: none
 Raised: 2026-12-05 ticket-26
 Recommended: 按形状或样本日认
@@ -94,3 +94,4 @@ Recommended: 按形状或样本日认
 - 2026-12-05 ticket-26：票 26 的需求轴审查提出、执行者实测确认后记下；票 26 不等它，照常合回。
 - 2026-12-05 question-Q04：Blocks 核过：未完成的票只有 27（在做），它只动现象时段按钮的位置和 `to stretch`，不碰补认，保持 none。
 - 2026-12-05 question-Q04：简报完成
+- 2026-12-05 question-Q04：已落实——spec 第 3 节「同一次形状同一 node 只存一份」「存什么」两条与「agent 默认」D18 的「默认」一栏照批准原文改写；没有未完成的票要改或放行（Blocks 为 none）。
