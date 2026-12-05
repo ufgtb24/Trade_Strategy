@@ -535,16 +535,36 @@ export const MAIN_DEFAULT_HEIGHT = 600 // 拿不到容器高度时(单元测试)
 export const MAIN_BOTTOM_WITH_SLIDER = 60   // 成交量带下沿到容器底:日期刻度 + 缩放滑块
 export const MAIN_BOTTOM_NO_SLIDER = 20     // 只剩日期刻度
 
-/** 主图两个 grid 的像素布局:成交量带高 = K 线区高 × VOLUME_HEIGHT_RATIO,滑块留在最下方。 */
-export function mainGridLayout(height: number, sliderShow: boolean) {
+/** 主图两个 grid 的像素布局:成交量带高 = K 线区高 × VOLUME_HEIGHT_RATIO,滑块留在最下方。top 是 K 线区上沿离
+ *  容器顶几像素(主图留给代码标题条;对照窗的小图 render/peekChart.ts 另给)。 */
+export function mainGridLayout(height: number, sliderShow: boolean, top: number = MAIN_GRID_TOP) {
   const bottom = sliderShow ? MAIN_BOTTOM_WITH_SLIDER : MAIN_BOTTOM_NO_SLIDER
-  const usable = Math.max(0, height - MAIN_GRID_TOP - MAIN_GRID_GAP - bottom)
+  const usable = Math.max(0, height - top - MAIN_GRID_GAP - bottom)
   const priceH = usable / (1 + VOLUME_HEIGHT_RATIO)
   const volH = usable - priceH
   return [
-    { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top: MAIN_GRID_TOP, height: priceH },
-    { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top: MAIN_GRID_TOP + priceH + MAIN_GRID_GAP, height: volH },
+    { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top, height: priceH },
+    { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top: top + priceH + MAIN_GRID_GAP, height: volH },
   ]
+}
+
+/**
+ * 缩放、平移之后主图要跟着改的:成交量柱与两条 y 轴(价格、成交量)按看得见的那一段重算,返回给 setOption 的补丁
+ * (见 buildVolumeSeriesAndYAxis);看不见任何一根时为 null。主图(KlineChart.vue)与对照窗的小图(PeekChart.vue)
+ * 的 datazoom 共用。
+ * @param start dataZoom 起点百分比(0-100)
+ * @param end   dataZoom 终点百分比(0-100)
+ */
+export function zoomedAxesPatch(bars: Bar[], start: number, end: number): Record<string, unknown> | null {
+  const N = bars.length
+  const visStart = Math.max(0, Math.round((start / 100) * N))
+  const visEnd = Math.min(N - 1, Math.round((end / 100) * N) - 1)
+  if (visEnd < visStart) return null
+  const { volSeries, yAxisOverride, volAxisMax } = buildVolumeSeriesAndYAxis(bars, visStart, visEnd)
+  return {
+    series: [{ name: 'volume', data: volSeries.data }],
+    yAxis: [{ min: yAxisOverride.min, max: yAxisOverride.max }, { max: volAxisMax }],
+  }
 }
 
 /** 成交量轴刻度:1.2K / 3.4M / 5.6B。 */
