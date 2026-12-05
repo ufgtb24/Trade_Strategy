@@ -1152,6 +1152,32 @@ def test_round_digest_line_heads_list_both_the_dialed_cut_and_the_add(env):
             f"`plat` 4 根（{D[17]}～{D[20]}）；这一次各段之外 0 根") in lines_sec
 
 
+def test_round_digest_reads_which_sample_said_each_add(env):
+    """同一只股票上两个 app 什么都没认出的正样本(GOV D[30]、D[33],step 块不带基准 event 起止)各补了一份补认(记下
+    各自的样本日):「逐行的行首」每个样本的那一行只列自己那份;「切法记录」一节写出是哪个样本日的正样本补的、挂在
+    哪个样本的哪一行。"""
+    none_step = ("step", [], {})
+
+    def pos(oid, day):
+        return {"kind": "sample", "id": oid, "base": None,
+                "value": {"id": oid, "symbol": "GOV", "date": day, "pattern": "p", "judgment": "pos", "members": [],
+                          "note": "没买到", "lines": [_line("没买到", nodes=[none_step])]}}
+
+    _save(env, pos("s-pc-11", D[30]), pos("s-pc-12", D[33]),
+          _cut("c-pc-13", "GOV", [], add=True, start=D[27], end=D[28], sample_date=D[30]),
+          _cut("c-pc-14", "GOV", [], add=True, start=D[31], end=D[32], sample_date=D[33]))
+    digest = _new_shape_round(env)
+    lines_sec = _section(digest, "逐行的行首")
+    first = lines_sec[lines_sec.index("### s-pc-11"):lines_sec.index("### s-pc-12")]
+    second = lines_sec[lines_sec.index("### s-pc-12"):]
+    second = second[:second.index("\n### ")] if "\n### " in second else second
+    assert f"切法记录 c-pc-13：补认 {D[27]}～{D[28]}（样本日 {D[30]} 的正样本说的）" in first and "c-pc-14" not in first
+    assert f"切法记录 c-pc-14：补认 {D[31]}～{D[32]}（样本日 {D[33]} 的正样本说的）" in second and "c-pc-13" not in second
+    cuts_sec = _section(digest, "切法记录")
+    assert f"  - 来源与挂着它的行：样本日 {D[30]} 的正样本上补的（记录里存着）；挂着它的行：s-pc-11 第 1 行" in cuts_sec
+    assert f"  - 来源与挂着它的行：样本日 {D[33]} 的正样本上补的（记录里存着）；挂着它的行：s-pc-12 第 1 行" in cuts_sec
+
+
 def test_round_digest_without_new_shapes_has_no_new_sections(env):
     """旧标注(没有 lines、没有切法记录):摘要里不出新的几节,其余各节照旧(新内容只在有新写法时出现)。账本里有
     node.cut 的切法行也不出切法记录一节。"""

@@ -13,11 +13,13 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
 - 行首挂的 node 对着哪份切法记录(block_cuts 给拨过 / 认可 / 否认的一份与补认一份;block_cut 只要一份时取前者,
   没有前者取补认):同一只股票上 node 相同,且记录的用户那段(store.cut_span)或它的见到的段的外包络,和行首挂的
   这个 node 见到的段的外包络共用至少一根 K 线(原子反馈 spec 第 3 节「行首里这个 node……和它相交时显示的就是它」)。只按日期认,不看 app 版本、不按 ref 认(同一次形状里几组点事件共用一段基准 event
-  起止,按 ref 认会把几组认成一份)。补认(seen 为空,说的是「这里该有一个」、不绑事件组)不按日期认、按
-  形状认:node 相同,且它的 ref 和块的 ref 共用 K 线(两边都没有 ref 也算;没有事件的块 ref 取这一处存下的第一段
-  基准 event 起止,这一处没存时退到这里基准 node 的事件起止),所以 none 块上补的、不带日期的补认也对得回挂它的
-  那一行;一块因此能同时对着一份拨过 / 认可 / 否认的和一份补认。界面行首认切法记录用的是同一条规矩
-  (path2_web_ui/src/annotate/headCuts.ts 的 blockHasCut),两边要一起改;
+  起止,按 ref 认会把几组认成一份)。补认(seen 为空,说的是「这里该有一个」、不绑事件组)不按日期认,node 相同
+  且下面两条满足一条就算:按形状认——它的 ref 和块的 ref 都有、共用 K 线(同一次形状;没有事件的块 ref 取这一处
+  存下的第一段基准 event 起止,这一处没存时退到这里基准 node 的事件起止);按样本日认——块所在的这一处是样本、
+  样本日就是补认记下的 sample_date(说它的那一处;record_day)。只有一边有 ref、或两边都没有,又不是说它的那一处
+  时不算:同一只股票上几个 app 什么都没认出的正样本各说各的,app 后来认出了形状、块重取后带上 ref,说它的那个
+  样本照样认得回。不带日期的补认也对得回挂它的那一行;一块因此能同时对着一份拨过 / 认可 / 否认的和一份补认。
+  界面行首认切法记录用的是同一条规矩(path2_web_ui/src/annotate/headCuts.ts 的 blockHasCut),两边要一起改;
 - 原子组(atom_groups):分组键只用原子;共享的一行里没有原子时按这一行成组;旧反馈一个旧 issue 算一组。
 """
 from __future__ import annotations
@@ -99,15 +101,21 @@ def _dates_meet(block: Mapping, cut: Mapping) -> bool:
     return (user is not None and _overlaps(user, h)) or (was is not None and _overlaps(was, h))
 
 
-def block_hits_cut(block: Mapping, cut: Mapping) -> bool:
+def record_day(record: Mapping) -> Optional[str]:
+    """一条记录这一处是哪一天(补认按样本日认时比的那一天):样本是样本日;反馈(一段范围)没有,为 None。"""
+    return None if "start" in record else record["date"]
+
+
+def block_hits_cut(block: Mapping, cut: Mapping, day: Optional[str]) -> bool:
     """行首挂的一个 node(block:lines 里 nodes 的一项 {node, seen, ref?, …})和一份切法记录对不对得上(模块说明「行首
-    挂的 node 对着哪份」;调用方先按股票、pattern 筛好)。补认按形状(ref)认;其余按日期认,块没有见到的段(这一处
-    没有这个 node 的事件)时对不上。"""
+    挂的 node 对着哪份」;调用方先按股票、pattern 筛好)。day 是这一行所在记录的 record_day。补认按形状(两边的 ref
+    都有、相交)或样本日(day 就是它记下的 sample_date)认;其余按日期认,块没有见到的段(这一处没有这个 node 的事件)
+    时对不上。"""
     if cut.get("add"):
         if cut["node"] != block["node"]:
             return False
         mine, theirs = cut.get("ref"), block.get("ref")
-        return _overlaps(mine, theirs) if mine and theirs else not mine and not theirs
+        return bool(mine and theirs and _overlaps(mine, theirs)) or (day is not None and cut.get("sample_date") == day)
     return _dates_meet(block, cut)
 
 
@@ -121,19 +129,20 @@ def seen_ends(cut: Mapping, key: str) -> list:
     return sorted({sp[0 if key == "start" else 1] for sp in cut["seen"]})
 
 
-def block_cuts(block: Mapping, cuts) -> tuple[Optional[Mapping], Optional[Mapping]]:
+def block_cuts(block: Mapping, cuts, day: Optional[str]) -> tuple[Optional[Mapping], Optional[Mapping]]:
     """cuts(同一只股票、同一个 pattern 的切法记录)里和行首挂的这个 node 对得上的两份:(拨过 / 认可 / 否认的那份,
-    补认的那份),没有的为 None。同一种对得上两份时取先出现的:拨过的同一 node 上用户那段相交的存储只收一份,两份都
-    对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时才会这样;补认一次形状一个 node 只说一份,
-    不带日期的存储拦不住第二份,同样取先出现的。"""
-    hits = [c for c in cuts if block_hits_cut(block, c)]
+    补认的那份),没有的为 None;day 是这一行所在记录的 record_day。同一种对得上两份时取先出现的:拨过的同一 node
+    上用户那段相交的存储只收一份,两份都对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时才会这样;
+    补认在一处一个 node 只说一份,不带日期的存储拦不住第二份(同一次形状上两个样本各补一份不带日期的),同样取先
+    出现的。"""
+    hits = [c for c in cuts if block_hits_cut(block, c, day)]
     return (next((c for c in hits if not c.get("add")), None), next((c for c in hits if c.get("add")), None))
 
 
-def block_cut(block: Mapping, cuts) -> Optional[Mapping]:
+def block_cut(block: Mapping, cuts, day: Optional[str]) -> Optional[Mapping]:
     """只要一份时(行首里这个 node 用户给的段、否认):block_cuts 的两份里拨过 / 认可 / 否认的那份,没有时补认那份;
     都没有为 None。"""
-    cut, add = block_cuts(block, cuts)
+    cut, add = block_cuts(block, cuts, day)
     return cut if cut is not None else add
 
 

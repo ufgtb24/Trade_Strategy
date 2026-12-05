@@ -1737,7 +1737,8 @@ def _cut_said(cut: Mapping) -> str:
     if cut.get("deny"):
         return f"否认（这里根本不该有）：见到的段 {_spans_text(cut['seen'])}"
     if cut.get("add"):
-        return "补认 " + (_span(cut["start"], cut["end"]) if "start" in cut else "（没带日期）")
+        said = "补认 " + (_span(cut["start"], cut["end"]) if "start" in cut else "（没带日期）")
+        return said + (f"（样本日 {cut['sample_date']} 的正样本说的）" if "sample_date" in cut else "")
     user = cut_span(cut)
     return f"你的段 {_span(*user)}：{_cut_end_text(cut, 'start')}；{_cut_end_text(cut, 'end')}"
 
@@ -1935,8 +1936,9 @@ def _digest_lines(ctx_link, samples: Mapping, feedback: Mapping, buys: Mapping, 
                 rest = heads.outside_text(line)
                 lines.append("  - 原子：" + "、".join(f"{a}「{x}」" for a, x in enumerate(atoms, 1)) + "；原子之外的字："
                              + (f"「{rest}」" if rest.strip() else "没有"))
-            blocks = [(blk, heads.block_cut(blk, mine)) for blk in line.get("nodes") or ()]
-            said = [_block_text(blk, *heads.block_cuts(blk, mine)) for blk, _ in blocks]
+            day = heads.record_day(rec)
+            blocks = [(blk, heads.block_cut(blk, mine, day)) for blk in line.get("nodes") or ()]
+            said = [_block_text(blk, *heads.block_cuts(blk, mine, day)) for blk, _ in blocks]
             lines.append("  - 行首：" + ("；".join(said) if said else "没挂 node"))
             if line.get("stretch"):
                 lines.append(f"  - 现象时段：{_stretch_text(line['stretch'])}")
@@ -1955,7 +1957,8 @@ def _hanging_lines(cut: Mapping, symbol: str, recs: list) -> list[str]:
     """挂着这份切法记录(在股票 symbol 上)的行:「<记录编号> 第 k 行」(行首挂的这个 node 对得上它的)。"""
     return [f"{rec['id']} 第 {k} 行" for _, rec in recs if rec["symbol"] == symbol
             and ("app_id" not in rec or rec["app_id"] == cut["app_id"])
-            for k, line in enumerate(rec["lines"], 1) if any(heads.block_hits_cut(b, cut) for b in line.get("nodes") or ())]
+            for k, line in enumerate(rec["lines"], 1)
+            if any(heads.block_hits_cut(b, cut, heads.record_day(rec)) for b in line.get("nodes") or ())]
 
 
 def _digest_cuts(cuts: Mapping, samples: Mapping, feedback: Mapping, buys: Mapping, has_app: bool,
@@ -1982,9 +1985,13 @@ def _digest_cuts(cuts: Mapping, samples: Mapping, feedback: Mapping, buys: Mappi
                 wrote.append(f"你写的一句「{c['note']}」")
             lines.append("  - 写下时：" + "；".join(wrote))
             hang = _hanging_lines(c, sym, recs)
-            lines.append("  - 来源与挂着它的行（记录里不存它从哪起，只能按挂着它的行推）：" +
-                         ("从这几行的行首拨的：" + "、".join(hang) if hang else
-                          "不挂反馈、不挂样本：从副图 band 上起的，或挂它的反馈已删"))
+            if "sample_date" in c:            # 补认记下了说它的那个正样本
+                lines.append(f"  - 来源与挂着它的行：样本日 {c['sample_date']} 的正样本上补的（记录里存着）；挂着它的行：" +
+                             ("、".join(hang) if hang else "没有（那个样本已删，或那一行已不挂这个 node）"))
+            else:
+                lines.append("  - 来源与挂着它的行（记录里不存它从哪起，只能按挂着它的行推）：" +
+                             ("从这几行的行首拨的：" + "、".join(hang) if hang else
+                              "不挂反馈、不挂样本：从副图 band 上起的，或挂它的反馈已删"))
             lines.append("  - 改之前那一版：" + _check_text(c, b, has_app))
             if has_app and b is not None and b.node_names:
                 checks[c["id"]] = check_cut(c, b)
@@ -2049,7 +2056,7 @@ def _digest_atom_groups(ctx_link, picked: Mapping, samples: Mapping, now: Mappin
             mine = _cuts_of(fb, cuts)
             hd = [f"`{b['node']}`" + (f"（你的段 {_span(*cut_span(c))}）" if c is not None and not c.get("deny")
                                        and cut_span(c) else "（否认）" if c is not None and c.get("deny") else "")
-                  for b in line.get("nodes") or () for c in [heads.block_cut(b, mine)]]
+                  for b in line.get("nodes") or () for c in [heads.block_cut(b, mine, heads.record_day(fb))]]
             if line.get("stretch"):
                 hd.append(f"现象时段 {_stretch_text(line['stretch'])}")
             where = f"第 {k} 行" + (f"第 {a} 个原子" if a is not None else "")
