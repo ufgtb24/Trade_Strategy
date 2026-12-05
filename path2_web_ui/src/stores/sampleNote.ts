@@ -28,8 +28,8 @@
  * 存(save):Enter 或点 save;条件满足才存,样本与行首拨出的切法记录同一批写(stores/annotation.ts 的 saveSampleNote),
  * 存了按存下的重开一份草稿(切法草稿换成存下的那几份)。dirty 为真表示有没存的改动(内容和存下的不一样,或有切法
  * 记录要写)。
- * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再退出「等你在图上拖一段」,都退完了 escape 返回 false,由界面
- * 丢掉没存的改动(discard)。
+ * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再关同原子的对照窗(开着时;stores/atomPeek.ts)、再退出「等你在图上
+ * 拖一段」,都退完了 escape 返回 false,由界面丢掉没存的改动(discard)。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -37,6 +37,7 @@ import { findSample, sameSampleNote } from '../annotate/model'
 import { fromNote, fromStored, optionalNoteContent, saveable } from '../annotate/draftLines'
 import type { HintSource } from '../annotate/hints'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
+import { useAtomPeekStore } from './atomPeek'
 import { useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useFeedbackStore } from './feedback'
@@ -64,7 +65,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   const sampleOf = (d: SampleDraft) => (ann.state ? findSample(ann.state, d.sampleId)?.sample ?? null : null)
 
   // ── Esc 逐层退:叠在编辑器上的层;换一份草稿、清掉时全部退掉 ──
-  const escLayers = createEscLayers()
+  const escLayers = createEscLayers(() => {}, [useAtomPeekStore().escLayer])
   watch(() => draft.value === null, (gone) => { if (gone) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   function holdEsc(layer: EscLayer, exit: () => void): () => void {

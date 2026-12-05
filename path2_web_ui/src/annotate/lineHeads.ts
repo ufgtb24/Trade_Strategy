@@ -379,6 +379,15 @@ export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: s
 }
 
 /**
+ * 现象时段的起止简写(MM-DD,年份不写):单日写一个日子;终点到当天(end 为 null)写成 `MM-DD→`;否则 `MM-DD→MM-DD`。
+ * 编辑器的行首(components/LinesEditor.vue)与对照窗的原话(components/AtomPeek.vue)共用。
+ */
+export function stretchDates(start: string, end: string | null): string {
+  if (end === null) return `${start.slice(5)}→`
+  return start === end ? start.slice(5) : `${start.slice(5)}→${end.slice(5)}`
+}
+
+/**
  * 块上日期的简写(MM-DD;装编辑器的一方没给各块的样子时显示它,给了时两头各自显示,见 components/LinesEditor.vue):
  * 各段起点都相同写这一天、不同写 `…`(开口),终点同理;起止是同一天只写一个日期;
  * 没有段为 null(块上写 none)。年份不写,悬停里写全(blockTitle)。

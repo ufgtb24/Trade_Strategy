@@ -35,6 +35,9 @@
               <span class="ann-k" data-testid="feedback-group-unjudged"
                     :title="tipText(UNJUDGED_TIP)">unjudged {{ countOf(g, 'unjudged') }}</span>
             </span>
+            <!-- data-feedback-keep:作答面板开着时点它不算「点面板外」,面板不关 -->
+            <button v-if="g.kind === 'atom'" type="button" class="ann-btn" data-testid="feedback-group-peek" data-feedback-keep
+                    :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
             <button v-if="g.kind === 'atom'" type="button" :class="['ann-btn', { on: confirming === g.key }]"
                     data-testid="feedback-group-to-text" :data-on="String(confirming === g.key)" :disabled="held"
                     :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
@@ -116,6 +119,8 @@
  *   并预填(等同在图上点了那条记号:面板的锚点要图表算,所以落下后向 stores/feedback.ts 提 requestEdit,
  *   由 KlineChart.vue 接下);行上 delete 只删这一处(它在几组里就从几组里消失),别的处不动。共享的一行在组内照样
  *   能「各处一起改」:点 edit 打开面板改字,面板问 all / only this(stores/feedback.ts)。
+ * - 原子组的组头另有 `places`(原子反馈 spec 第 7 节、第 1 节「对照窗」):打开这个原子的对照窗(components/AtomPeek.vue,
+ *   翻所有用到它的地方:所有 pattern 的反馈、盲看标记、样本),窗取得焦点(← / → 就能翻);作答面板开着时点它不关面板。
  * - 原子组的组头另有 `all to text`(原子反馈 spec 第 7 节;改哪几处、怎么撤见 annotate/atomToText.ts):点了先在组头下出一行
  *   确认,写这个原子用在几处,分开数:这一组列着的(group)、样本里的(samples)、别的 pattern 里的(other_patterns)、
  *   盲看标记里的(blind_kept,改不了,照原样留下);confirm 一批存完(stores/annotation.ts 的 atomToText),各处原话里的这个
@@ -129,6 +134,7 @@ import { useAppLinkStore } from '../stores/appLink'
 import { useFeedbackStore } from '../stores/feedback'
 import { useLandingStore } from '../stores/landing'
 import { useSampleNoteStore } from '../stores/sampleNote'
+import { useAtomPeekStore } from '../stores/atomPeek'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { atomPlaces, type AtomPlaces } from '../annotate/atomToText'
 import {
@@ -144,6 +150,7 @@ const appLink = useAppLinkStore()
 const fb = useFeedbackStore()
 const landing = useLandingStore()
 const sampleNote = useSampleNoteStore()
+const peek = useAtomPeekStore()
 
 // 样式里用的颜色(scoped style 的 v-bind)
 const RED_BG = VERMILION
@@ -221,6 +228,10 @@ function toText(atom: string): void {
   ann.atomToText(atom)
   if (sampleNote.draft) sampleNote.discard()
 }
+const PEEK_TIP = bi('places: look through the places that use this 原子 (feedback, blind marks and samples of every pattern) '
+  + 'one at a time, in a window beside the chart; read-only, the 主图 and an open panel stay as they are',
+                    'places：在图旁边的小窗里一处一处翻看用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample）；'
+  + '只读，主图和开着的面板都不动')
 const TO_TEXT_TIP = bi('all to text: turn this 原子 back into plain words in every place that uses it '
   + '(feedback of every pattern, sample notes); the words stay as they are. Blind marks cannot be changed and keep it. '
   + 'Shows the counts first and asks; the last one can be undone',

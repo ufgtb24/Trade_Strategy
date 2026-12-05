@@ -142,7 +142,8 @@ function onDocDown(e: MouseEvent) {
   press = null
   const t = e.target as Node | null
   if (root.value && t && root.value.contains(t)) return
-  if (t instanceof Element && t.closest('[data-feedback-opener]')) return
+  // 对照窗里的按下(data-feedback-aside)不关面板、焦点也不要回来,同反馈面板
+  if (t instanceof Element && t.closest('[data-feedback-opener], [data-feedback-aside]')) return
   const keep = (t instanceof Element
     && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY)
         || (!!bc.awaiting && !!t.closest('[data-feedback-await]')))) || pressKept(e)

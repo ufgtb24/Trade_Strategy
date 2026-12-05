@@ -43,7 +43,7 @@
         <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
         <LinesEditor ref="editor" :lines="sn.draft.lines" :cur="sn.draft.cur" :ops="sn.lineOps" tid="sample"
                      :heads="sn.heads" :head-ops="sn.headOps" :history-key="sn.opens" :hints="sn.hints"
-                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" />
+                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" :open-places="openPlaces" />
 
         <div v-if="sn.dirty || shownProblems.length" class="ann-hdr smp-foot" data-testid="sample-note-foot">
           <template v-if="shownProblems.length">
@@ -115,6 +115,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useSampleNoteStore, type SampleNoteProblem } from '../stores/sampleNote'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
+import { useAtomPeekStore } from '../stores/atomPeek'
 import { nodeChoices } from '../annotate/feedback'
 import { draftNodes } from '../annotate/draftLines'
 import { isDrag } from '../annotate/boxGeometry'
@@ -200,6 +201,9 @@ function confirmDelete(withBoxes: boolean): void {
 const sn = useSampleNoteStore()
 const view = useViewStore()
 const appLink = useAppLinkStore()
+const peek = useAtomPeekStore()
+/** 编辑器的 places n、提示列表里原子的处数:打开这个原子的对照窗(先翻到别处:这个样本就在主图上) */
+const openPlaces = (atom: string) => peek.open(atom, { from: sn.hints?.selfId ?? null })
 const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 
 const NODES_TIP = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
@@ -298,6 +302,7 @@ function onDocDown(e: MouseEvent) {
   press = null
   const area = noteArea.value, a = document.activeElement, t = e.target as Node | null
   if (!area || !(a instanceof HTMLElement) || !area.contains(a) || (t && area.contains(t))) return
+  if (t instanceof Element && t.closest('[data-feedback-aside]')) return     // 对照窗里拖:焦点留在窗里(← / → 翻)
   const awaitDrag = !!sn.awaiting && t instanceof Element && !!t.closest('[data-feedback-await]')
   press = { x: e.clientX, y: e.clientY, focus: a, awaitDrag }
 }

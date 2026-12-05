@@ -8,19 +8,27 @@
 import { bi, type Bi } from '../i18n/tipText'
 
 /**
- * 面板上会临时叠着、Esc 先退的几层,从上到下(spec 第 1 节「按键」:Esc 先关提示、再退出「等你在图上拖一段」、
- * 最后关面板):hints = 原话编辑器弹出的提示列表;await_drag = 等你在图上拖一段——点了行首块上的 `add` 给补认日期,
- * 或点了 `+stretch`、现象时段的日期给现象时段(stores/lineDraft.ts 的 awaiting);退掉它只是不再等,补认留着、不带
- * 日期,新挂的现象时段什么都不留,重拖的照旧。
+ * 面板上会临时叠着、Esc 先退的几层,从上到下(spec 第 1 节「按键」:Esc 先关提示、再关对照窗、再退出「等你在图上
+ * 拖一段」、最后关面板):hints = 原话编辑器弹出的提示列表;peek = 同原子的对照窗(stores/atomPeek.ts;它不属于哪个
+ * 面板,开着时各个面板都把它算作叠在自己上面的一层,见 createEscLayers 的 shared);await_drag = 等你在图上拖一段——
+ * 点了行首块上的 `add` 给补认日期,或点了 `+stretch`、现象时段的日期给现象时段(stores/lineDraft.ts 的 awaiting);
+ * 退掉它只是不再等,补认留着、不带日期,新挂的现象时段什么都不留,重拖的照旧。
  * 先后是固定的,和哪一层先叠上去无关。
  */
-export const ESC_LAYERS = ['hints', 'await_drag'] as const
+export const ESC_LAYERS = ['hints', 'peek', 'await_drag'] as const
 export type EscLayer = typeof ESC_LAYERS[number]
 /** 显示栏 Esc 一格的悬停:这一下退掉哪一层 */
 export const ESC_LAYER_TIP: Record<EscLayer, Bi> = {
   hints: bi('Esc: close the hint list', 'Esc：收起提示列表'),
+  peek: bi('Esc: close the places window', 'Esc：关掉对照窗'),
   await_drag: bi('Esc: stop waiting for a drag on the chart', 'Esc：不再等你在图上拖一段'),
 }
+
+/**
+ * 不属于这个面板、开着时算叠在它上面的一层(同原子的对照窗):held 说它此刻开没开着,exit 是 Esc 退掉它时做的事。
+ * 它不经 hold 登记、面板关了也不跟着退(clear 不碰它):它自己开关。
+ */
+export interface SharedEscLayer { layer: EscLayer; held: () => boolean; exit: () => void }
 
 /** Esc 逐层退的登记处(反馈面板一份,在 stores/feedback.ts)。 */
 export interface EscLayers {
@@ -33,16 +41,19 @@ export interface EscLayers {
   escape(): EscLayer | null
   /** 最上面那一层;没有为 null。 */
   top(): EscLayer | null
-  /** 面板关了:叠着的各层从上到下全部退掉(调各自的 exit)。 */
+  /** 面板关了:叠着的各层从上到下全部退掉(调各自的 exit);shared 的层不碰。 */
   clear(): void
 }
 
 /**
  * 建一个 Esc 逐层退的登记处;onChange 在叠上、撤下、退掉之后调(给界面重算「Esc 这一下退到哪」)。
+ * shared 是不属于这个面板的层(见 SharedEscLayer):按 ESC_LAYERS 的先后和登记的层排在一起,开着时 Esc 照样退它。
+ * 界面要跟着它开关重算时,在响应式里调 top(held 读的是响应式状态)。
  */
-export function createEscLayers(onChange: () => void = () => {}): EscLayers {
+export function createEscLayers(onChange: () => void = () => {}, shared: readonly SharedEscLayer[] = []): EscLayers {
   const held = new Map<EscLayer, { exit: () => void }>()
-  const top = (): EscLayer | null => ESC_LAYERS.find(l => held.has(l)) ?? null
+  const sharedOn = (l: EscLayer): SharedEscLayer | null => shared.find(x => x.layer === l && x.held()) ?? null
+  const top = (): EscLayer | null => ESC_LAYERS.find(l => held.has(l) || sharedOn(l)) ?? null
   const drop = (layer: EscLayer): (() => void) | null => {
     const h = held.get(layer)
     if (!h) return null
@@ -59,7 +70,9 @@ export function createEscLayers(onChange: () => void = () => {}): EscLayers {
     },
     escape() {
       const layer = top()
-      if (layer) drop(layer)?.()
+      if (!layer) return null
+      if (held.has(layer)) drop(layer)?.()
+      else sharedOn(layer)?.exit()
       return layer
     },
     top,

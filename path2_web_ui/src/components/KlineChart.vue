@@ -108,7 +108,7 @@ import { usePanelsStore } from '../stores/panels'
 import { getAllOhlc, getOhlc } from '../api'
 import { zoomForWindow } from '../annotate/viewWindow'
 import {
-  computeEventData, buildMainOption, buildSubOption, buildVolumeSeriesAndYAxis,
+  computeEventData, buildMainOption, buildSubOption, zoomedAxesPatch,
   emptyEventBundle, mainGridLayout, MAIN_GRID_LEFT, MAIN_GRID_RIGHT, type BandLabelExtra, type EventBundle,
 } from '../render/chart'
 import {
@@ -1613,17 +1613,9 @@ onMounted(() => {
     if (!chartMain) return
     const dz = (chartMain.getOption() as any).dataZoom?.[0]
     if (!dz) return
-    const start = typeof dz.start === 'number' ? dz.start : 0
-    const end = typeof dz.end === 'number' ? dz.end : 100
-    const N = bars.value.length
-    const visStart = Math.max(0, Math.round((start / 100) * N))
-    const visEnd = Math.min(N - 1, Math.round((end / 100) * N) - 1)
-    if (visEnd < visStart) return
-    const { volSeries, yAxisOverride, volAxisMax } = buildVolumeSeriesAndYAxis(bars.value, visStart, visEnd)
-    chartMain.setOption({
-      series: [{ name: 'volume', data: volSeries.data }],
-      yAxis: [{ min: yAxisOverride.min, max: yAxisOverride.max }, { max: volAxisMax }],
-    })
+    const patch = zoomedAxesPatch(bars.value, typeof dz.start === 'number' ? dz.start : 0,
+                                  typeof dz.end === 'number' ? dz.end : 100)
+    if (patch) chartMain.setOption(patch)
   })
 
   // —— Manual sync axisPointer 双向 relay(syncing flag 一次往返闭环防循环)

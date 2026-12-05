@@ -53,6 +53,7 @@ vi.mock('../src/api', async (orig) => {
 import AnnotationSidebar from '../src/components/AnnotationSidebar.vue'
 import AnnotationNotices from '../src/components/AnnotationNotices.vue'
 import { useSampleNoteStore } from '../src/stores/sampleNote'
+import { useAtomPeekStore } from '../src/stores/atomPeek'
 import FeedbackPage from '../src/components/FeedbackPage.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useAppLinkStore } from '../src/stores/appLink'
@@ -600,6 +601,27 @@ describe('all to text', () => {
     expect(n.find('[data-testid="notice-undo"]').exists()).toBe(true)
     w.unmount()
     n.unmount()
+  })
+
+  it('组头的 places(在 all to text 左边):打开这个原子的对照窗、窗取得焦点;面板开着照样点得了、不算点面板外', async () => {
+    seedAtoms()
+    const { fb } = await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    expect(w.findAll('[data-testid="feedback-group-peek"]').length).toBe(2)              // 只在原子组
+    const head = group(w, `atom:${X}`)
+    expect(head.get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['places', 'all to text'])
+    fb.panel = { symbol: 'AAA', lines: [{ text: '', nodes: [] }], cur: 0, cuts: [] } as any
+    await settle()
+    const btn = head.get('[data-testid="feedback-group-peek"]')
+    expect(btn.attributes('disabled')).toBeUndefined()
+    expect(btn.attributes('data-feedback-keep')).toBeDefined()
+    const peek = useAtomPeekStore()
+    await btn.trigger('click')
+    expect(peek.atom).toBe(X)
+    expect(peek.ids.length).toBe(5)                                                     // 同 all to text 的四类加盲看标记
+    expect(peek.focusReq).toBe(1)
+    w.unmount()
   })
 
   it('有面板开着没存时:按钮、confirm、撤销都点不了,悬停写先存或关掉哪一样', async () => {
