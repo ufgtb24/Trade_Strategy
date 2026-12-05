@@ -392,13 +392,16 @@ export function blockDates(seen: readonly (readonly [string, string])[]): string
 }
 
 /**
- * 块的悬停:node 名、见到的段从哪来,和见到的各段写全的起止(一行一段);没有段写这一处当前版没有它的事件、补认怎么补。
- * from 是块存下的 seen_from(缺省按当前版的 hit 写)。
+ * 块的悬停:node 名、见到的段从哪来,和见到的各段写全的起止(一行一段);没有段写这一处当前版没有它的事件,块上有 `add`
+ * (addable)时再写补认怎么补。from 是块存下的 seen_from(缺省按当前版的 hit 写)。
  */
-export function blockTitle(node: string, seen: readonly (readonly [string, string])[], from?: SeenFrom): Bi {
+export function blockTitle(node: string, seen: readonly (readonly [string, string])[], from?: SeenFrom,
+                           addable = false): Bi {
   if (!seen.length) {
-    return bi(`${node}: no 事件 of it here in the current app; to say one should be here, click add, then drag a span on the 主图`,
-              `${node}：当前 app 在这里没有它的事件；要说这里该有一个，点 add，再在主图上拖一段`)
+    return addable
+      ? bi(`${node}: no 事件 of it here in the current app; to say one should be here, click add, then drag a span on the 主图`,
+           `${node}：当前 app 在这里没有它的事件；要说这里该有一个，点 add，再在主图上拖一段`)
+      : bi(`${node}: no 事件 of it here in the current app`, `${node}：当前 app 在这里没有它的事件`)
   }
   const head = from === 'candidate'
     ? bi(`${node}: the current app does not buy here; segments of a candidate here that did not become a buy point`,
