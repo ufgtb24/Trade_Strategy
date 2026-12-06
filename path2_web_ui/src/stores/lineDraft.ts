@@ -629,7 +629,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   // ── 提示列表与别的股票的日期 ──
 
   /** 原话编辑器提示列表的候选(annotate/hints.ts;全部记录,跨股票、跨 pattern)。 */
-  const hintPool = computed<HintPool>(() => (ann.state ? buildHintPool(ann.state) : { atoms: [], features: [], lines: [] }))
+  const hintPool = computed<HintPool>(() => (ann.state ? buildHintPool(ann.state) : { atoms: [], features: [], lines: [], featureList: [] }))
   /** 各行里别的股票的日期从哪来:整行挑来的(这一次挑的,或存下的 from)、挑来的那一处在别的股票上时,给那只股票和
    *  那一处的原话(编辑器标出两边写法一样的日期);别的为 null。 */
   const foreign = computed<(ForeignSource | null)[]>(() => {

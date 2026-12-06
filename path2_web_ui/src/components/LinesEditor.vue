@@ -194,8 +194,9 @@
  *   `features`;名字底下照原话里的画法画线,后面带定义的头一句,没写定义的写 `no def`);不限条数,各列比框高时各自滚,
  *   移到的那条滚进框里;↑↓ 在一列里移,←/→ 换列;接着打的字拿来筛(一列筛空了写 `none`);挑了连触发字一起换成那个
  *   原子或那个特征的名字。两列都筛不中时收起;
- * - 原话里的特征名:字和某个特征的名字一字不差的各处(annotate/hints.ts 的 featureMarks,和会话认「被点名的特征」同一条
- *   规则;原子里的也算)在字底下画一道黑线,有定义的实线、没定义的虚线(原子里的那几个字另换成白底,免得线和原子的
+ * - 原话里的特征名:这一行引用了特征的各处(annotate/hints.ts 的 featureMarks,即 annotate/mentions.ts 认引用的规则,
+ *   和会话认「被点名的特征」同一条:字是某个特征现在的名字的原子整个算,原子之外的字每处取能对上的最长名字,原子里面
+ *   套着的短名字不另算)在字底下画一道黑线,有定义的实线、没定义的虚线(原子的那几个字另换成白底,免得线和原子的
  *   下边框叠在一起);悬停写这个特征的定义全文(没有就写还没有定义);
  * - 挑:↑↓ 移(第一条默认移到)、Enter 或点一下挑。原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段;
  *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
@@ -533,10 +534,11 @@ function foreignTitle(i: number): Bi {
 }
 /** 高亮层里一段字里的一小截:是不是别的股票的日期(标出)、是不是特征名的一部分(画线;不是为 null) */
 interface HlPart { text: string; date: boolean; feat: FeatureMark | null }
-/** 这一行的字里的特征名(annotate/hints.ts 的 featureMarks;装它的一方没给 hints 时不认) */
-const featsOf = (line: DraftLine): FeatureMark[] => (props.hints ? featureMarks(line.text, props.hints.pool.features) : [])
-/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名(画线,
- *  原子里的也画)切开 */
+/** 这一行原话里引用了特征的各处(annotate/hints.ts 的 featureMarks,即认引用的规则;装它的一方没给 hints 时不认) */
+const featsOf = (line: DraftLine): FeatureMark[] => (props.hints
+  ? featureMarks(bodyOf(line.text, line.atoms), props.hints.pool.featureList, props.hints.kind) : [])
+/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名(画线:
+ *  接上了特征的原子整个画,原子里面套着的短名字不画)切开 */
 function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; parts: HlPart[] }[] {
   const dates = foreignOf(line, i)
   const feats = featsOf(line)

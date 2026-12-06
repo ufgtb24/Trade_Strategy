@@ -2,12 +2,14 @@
 // (原子按字去重、跨 pattern,正样本和盲看记录也算;整行按共享认);挂着 node、话还空着时列这些 node 下用过的原子;
 // 敲字时先整行、再原子和特征,就地筛(只留含着筛的字的,筛中的那一段加粗),按档、处数、最近用过排(D1 同档同处数时
 // 最近的在前);整行只在同一个 pattern 里共享,别的 pattern 的、正样本与盲看里的只复制;
-// 正在打的那一段;别的股票的日期。
+// 正在打的那一段;别的股票的日期。特征用过几处、原话里画线的特征名都照认引用的规则(annotate/mentions.ts):
+// 提示里一个特征的处数 = 规则在同样的原话上认出它的记录数。
 import { describe, it, expect } from 'vitest'
 import {
   buildHintPool, datesIn, foreignDates, glossOf, hintQuery, HINT_MAX, LINE_MAX, featureMarks, matchParts, nodeHints, triggerHints, triggerQuery, typedHints,
   type HintCtx,
 } from '../src/annotate/hints'
+import { counted, mentions } from '../src/annotate/mentions'
 import type { AnnChart, AnnFeedback, AnnLine, AnnSample, AnnState } from '../src/annotate/model'
 
 const blk = (node: string) => ({ node, seen: [] as [string, string][], ver: 'v1' })
@@ -70,20 +72,33 @@ describe('候选:原子按字去重、跨 pattern;整行按共享认', () => {
   })
 })
 
-describe('特征用过几处:和画线同一条认法(每处取能对上的最长名字)', () => {
+describe('特征用过几处:和画线同一条认法(认引用的规则)', () => {
   const st = state([
     chart('AAA', [
       fb('f-lm-1', [line(['平台交界放量之后回落'], ['step'])]),                      // 只算「平台交界放量」
       fb('f-lm-2', [line(['先放量,再到平台交界放量'], ['plateau'])]),                // 两个都写了
-      fb('f-lm-3', [line([{ atom: '持续放量' }], [])]),                              // 原子里的字也算
+      fb('f-lm-3', [line([{ atom: '持续放量' }], [])]),                              // 主动引用里面套着的「放量」不算
       fb('f-lm-4', null, { note: '平台交界放量', nodes: ['step'] }),                      // 旧写法按 note
-    ]),
+      fb('f-lm-5', [line([{ atom: '放量' }, '之后'], [])]),                          // 主动引用接上了「放量」:算
+    ], [smp('s-lm-6', [line(['又放量'])])]),                                          // sample 原话也算
   ], [{ id: 'w-lm-1', name: '放量' }, { id: 'w-lm-2', name: '平台交界放量' }, { id: 'w-lm-3', name: '  ' }])
   const places = (name: string) => buildHintPool(st).features.find(e => e.text === name)!.places.map(p => p.id)
 
-  it('名字套在更长的特征名里的不算一处;单独写了的照算', () => {
+  it('名字套在更长的特征名里、套在主动引用里的不算一处;单独写了的、主动引用它的照算', () => {
     expect(places('平台交界放量')).toEqual(['f-lm-1', 'f-lm-2', 'f-lm-4'])
-    expect(places('放量')).toEqual(['f-lm-2', 'f-lm-3'])
+    expect(places('放量')).toEqual(['f-lm-2', 'f-lm-5', 's-lm-6'])
+  })
+
+  it('处数等于认引用的规则在同样原话上认出这个特征的记录数', () => {
+    const recs = st.charts.flatMap(c => [
+      ...(c.feedback ?? []).map(f => ({ id: f.id, kind: 'feedback' as const, bodies: f.lines?.map(l => l.body) ?? [f.note ?? ''] })),
+      ...c.samples.map(x => ({ id: x.id, kind: 'sample' as const, bodies: x.lines?.map(l => l.body) ?? [x.note ?? ''] })),
+    ])
+    for (const f of st.features) {
+      const want = recs.filter(r => r.bodies.some(b => mentions(b, r.kind, st.features).some(m => counted(m) && m.fids.includes(f.id))))
+        .map(r => r.id)
+      expect(places(f.name), f.name).toEqual(want)
+    }
   })
 
   it('名字是空的特征一处也不算', () => {
@@ -251,26 +266,33 @@ describe('触发字 [ / 【:列全部原子、再列全部特征', () => {
 })
 
 describe('原话里的特征名', () => {
-  const feats = [{ text: '放量', definition: null }, { text: '平台交界放量', definition: '交界那几根放量' },
-                 { text: '派发', definition: '机构出货\n都要有：……' }, { text: '空定义', definition: '  ' }]
+  const feats = [{ id: 'w-1', name: '放量' }, { id: 'w-2', name: '平台交界放量', definition: '交界那几根放量' },
+                 { id: 'w-3', name: '派发', definition: '机构出货\n都要有：……' }, { id: 'w-4', name: '空定义', definition: '  ' }]
   it('字和名字一字不差的各处都认,带上那个特征的定义(没写、只有空白为 null)', () => {
-    expect(featureMarks('疑似派发，之后放量', feats)).toEqual([
+    expect(featureMarks(['疑似派发，之后放量'], feats)).toEqual([
       { s: 2, e: 4, name: '派发', definition: '机构出货\n都要有：……' },
       { s: 7, e: 9, name: '放量', definition: null },
     ])
-    expect(featureMarks('空定义', feats)).toEqual([{ s: 0, e: 3, name: '空定义', definition: null }])
-    expect(featureMarks('阶跃太长', feats)).toEqual([])
+    expect(featureMarks(['空定义'], feats)).toEqual([{ s: 0, e: 3, name: '空定义', definition: null }])
+    expect(featureMarks(['阶跃太长'], feats)).toEqual([])
   })
-  it('每处取能对上的最长名字,对上了就跳过它(同后端找名字的规则)', () => {
-    expect(featureMarks('平台交界放量之后又放量', feats).map(m => [m.s, m.e, m.name]))
+  it('每处取能对上的最长名字,对上了就跳过它(同后端认引用的规则)', () => {
+    expect(featureMarks(['平台交界放量之后又放量'], feats).map(m => [m.s, m.e, m.name]))
       .toEqual([[0, 6, '平台交界放量'], [9, 11, '放量']])
   })
-  it('套在别的说法里的也认(原子里的字照样在这一行的字里)', () => {
-    expect(featureMarks('持续放量', feats).map(m => [m.s, m.e, m.name])).toEqual([[2, 4, '放量']])
+  it('主动引用里面套着的短名字不认;主动引用的字就是特征名时整个认;别处没标的照认', () => {
+    expect(featureMarks(['前期', { atom: '持续放量' }, '，后来又放量'], feats).map(m => [m.s, m.e, m.name]))
+      .toEqual([[10, 12, '放量']])
+    expect(featureMarks([{ atom: '放量' }, '之后'], feats).map(m => [m.s, m.e, m.name])).toEqual([[0, 2, '放量']])
+  })
+  it('位置是这一行 JS 字串里的位置(占两个单位的字之后照样对得上)', () => {
+    const body = ['𠀀', { atom: '派发' }, '后放量']
+    const text = '𠀀派发后放量'
+    expect(featureMarks(body, feats).map(m => text.slice(m.s, m.e))).toEqual(['派发', '放量'])
   })
   it('几个特征同名时取有定义的那个的定义;空名字不认', () => {
-    expect(featureMarks('放量', [{ text: '放量', definition: null }, { text: '放量', definition: '量比放大' },
-                                 { text: ' ', definition: 'x' }]))
+    expect(featureMarks(['放量'], [{ id: 'a', name: '放量' }, { id: 'b', name: '放量', definition: '量比放大' },
+                                   { id: 'c', name: ' ', definition: 'x' }]))
       .toEqual([{ s: 0, e: 2, name: '放量', definition: '量比放大' }])
   })
 })
