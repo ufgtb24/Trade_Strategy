@@ -47,13 +47,13 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 状态的形状(会话读的就是它)
 --------------------------
     {machine, data_fingerprint,
-     features: [{id, name, definition?}],
-     patterns: [{name, definition?, flags?}],
+     features: [{id, name, definition?, auto_match?, definition_exits?}],
+     patterns: [{name, definition?, flags?, definition_lines?}],
      charts:   [{symbol,
                  boxes:   [{id, feature, start, end, attrs?, note?, detach?, attach?}],
-                 samples: [{id, date, pattern, judgment, members[], members_edited?, note?, lines?}],
+                 samples: [{id, date, pattern, judgment, members[], members_edited?, note?, lines?, note_exits?}],
                  feedback?: [{id, pattern, app_id, app_ver, start, end, target, source, answer?,
-                              note?, nodes?, dag?, issue?, family_start?, reference?, lines?}],
+                              note?, nodes?, dag?, issue?, family_start?, reference?, lines?, note_exits?}],
                  annotated_cuts?: [{id, pattern, app_id, app_ver, node, seen, start?, end?, deny?, add?,
                                     ref?, note?, sample_date?}]}]}
 
@@ -109,9 +109,10 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 新写法:原话一行一行写,每行前面是行首(这一行说的是哪个 node、哪几天)。旧写法(一段 note + 点出的 nodes +
 整段共享的顶层 issue,以及带 answer 的形状)是另一种合格的形状,校验见上一节「反馈」,不因 lines 变严。lines 是非空数组,每行
 {body, nodes?, stretch?, issue?, from?}:
-- body:原话,字串与原子交替的数组。元素只有两种——非空字串(不含换行;换行就是另起一行)、原子 {atom: 非空
-  字串}(只带原子的字);相邻两个字串并成一个。不存字符偏移(JS 按 UTF-16、Python 按字符数,生僻字、emoji
-  会对不上)。可以是空数组(一行可以只挂行首不写字);
+- body:原话,字串与标记交替的数组。元素只有三种——非空字串(不含换行;换行就是另起一行)、原子 {atom: 非空
+  字串}(只带原子的字)、行里的退出 {exit: 非空字串, was?: "atom"}(见下一节;盲看标记的行里没有它);相邻两个
+  字串并成一个。不存字符偏移(JS 按 UTF-16、Python 按字符数,生僻字、emoji 会对不上)。可以是空数组(一行可以
+  只挂行首不写字);
 - nodes:行首挂的 node,非空数组,每项 {node, seen, ver, ref?, show?, seen_from?}:node 名(非空);seen 是见到的段,
   这个 node 在这一处的事件组各段起止 [[start, end], …](去重由页面做;没有事件时为空数组;它同时是这一项绑哪一组
   的身份);ver 是取见到的段时的 app 版本;ref 是这一组属于这一处存下的哪一段基准 event 起止 [start, end]
@@ -131,7 +132,48 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 - 共享的校验在行一级:本批动到的反馈的行上带的 issue,改完以后带同一个值的各行 body 必须相同(原因码沿用
   issue_diverged);所以「各处一起改」是在一批里把各处一起写。行首(nodes、stretch)、from 不属于共享内容。
   行上的 issue 和顶层 issue 各比各的。
-只查形状(日期格式与先后、不晚于训练段末日、node 名非空、原话元素只有两种),不认事件类型。
+只查形状(日期格式与先后、不晚于训练段末日、node 名非空、原话元素只有三种),不认事件类型。
+
+退出、自动匹配开关、pattern 定义里的引用
+------------------------------------------
+原话里写到一个特征的一处叫引用,有三种状态:原子(用户亲手把字标成特征,即主动引用)、自动匹配(没标,字和某个
+特征现在的名字一字不差;不存任何东西,读的人按名字现认)、退出(退回普通的字,不算)。这里只存退出、特征上的
+自动匹配开关和 pattern 定义里的引用三样,不认名字、不判哪一处算哪个特征(那是认引用的规则)。
+三样都是加法:没用到时一个新键、新元素都不出现,写出的批次旧版本的本模块照样读得出、读出同样的状态;用到之后,
+旧版本读到不认识的键或元素,整个目录报 AnnotationFileError,不会悄悄少读一块。每样只有一种写法,和「没用」
+等价的写法(开关写成开、空的退出清单、一处标记都没有的带引用行)一律拒收:多写一个无效键,就会把还没升级的
+那台机器锁在外面。
+- 行里的退出(反馈与样本的 lines,pattern 定义的 definition_lines):原话的元素 {exit: 字},字就是退出的那几个字;
+  原来是原子的另带 was: "atom"(恢复时变回原子),不带的原来是自动匹配(恢复时照认)。它和原子一样是 body 里的
+  一个元素,改了旁边的字仍退着。退出的字照样算进这一行的字(note、definition 由它连出);带同一个共享标识的
+  各行,退出也算共享内容(issue_diverged)。
+- 文字之外的退出:有三种文字不能为退出改字——特征定义(条目写下不改字)、盲看标记(创建后不能改)、旧写法的
+  note(没有 lines,没有地方放元素)——它们的退出另存一张清单,文字一个字不动:特征上的 definition_exits 对
+  definition;反馈、样本上的 note_exits 对 note(盲看标记带 lines 时即各行连起来的那个)。清单非空,每项
+  {line, text, nth},不重复:line 是那一行的全部字(文字按 \n 拆成行),text 是退出的字,nth 是 text 在这一行里
+  第几次出现(从 0 起;重叠的也数,"aaa" 里的 "aa" 有 0、1 两处)。按行认、不存字符偏移:别的行增删改字不影响
+  它。读的时候(exit_spans)一字不差的几行,每行的那一处都算退出;对不上的(那一行不在了,或这一行里没有第
+  nth 处)跳过、不报错,那一行原样回来时又生效。保存与读文件只查一项自己说得通(text 在 line 里至少出现
+  nth + 1 次),不查它对不对得上文字:那会随别的合法修改变(会话重写定义删掉一条),放进读文件的校验会让整个
+  目录读不出。
+  note_exits 只给盲看标记和不带 lines 的反馈、样本;带 lines 的反馈(picked)、样本的退出只存在行里,盲看标记
+  的行里不能有行里的退出(它的退出只存在 note_exits)。盲看标记创建后不能改,只有 note_exits 可以增删
+  (_blind_changes 不看它)。旧写法的 note 改了字,页面重新对一遍清单再存。框的 note 不存退出。
+- 特征上的自动匹配开关(feature 的 auto_match):只存 false(这个特征的自动匹配关着),开着就不带这个键。
+- pattern 定义里的引用(pattern 的 definition_lines):纯文字照旧存在 definition,一字不变;带引用的各行另存在
+  definition_lines,形状 [{body}](body 同上,有原子与行里的退出,不挂行首)。definition 必须在,并且等于各行的字
+  依次连起来、行与行之间一个换行(和 note 由 lines 派生同一个办法),对不上整批拒收;一处原子、退出都没有就
+  不带这个键。definition 里有 \r 的带不了引用(行里的字串不收 \r)。
+会写这些对象的地方(页面的 featureValue、feedbackValue、sampleValue 与写 pattern 的那处,会话代写的脚本)要原样
+带上自己不改的新键:按已知键重新拼对象,一次保存就会把它们悄悄丢掉(会话代写特征定义的白名单见 feature_write)。
+
+给读的人的取法(都只看传进来的一条记录,不读文件):
+- auto_match(feature):这个特征的自动匹配开没开;
+- definition_lines(pattern):pattern 定义的各行 [{body}],存了带引用的就是它,没存的由纯文字按 \n 拆、每行一个字串;
+- text_marks(kind, value):一条记录上那段文字(反馈、样本是 note,带 lines 的由它连出;pattern、特征是 definition;
+  框是 note)和其中原子、退出的各处:{text, atoms, exits},位置是 [start, end) 的 Python 字符下标(按码位数,
+  不是 JS 的 UTF-16),按起点排;退出把行里的和文字之外的合在一起;
+- body_marks(body):一行原话的同上三样;exit_spans(text, exits):把一张文字之外的退出清单对到一段文字上。
 
 切法记录(annotated_cut)
 ----------------------
@@ -166,10 +208,10 @@ message_bi,以及涉及的 op 序号或样本、框编号):
   - member_missing:样本的成员框不在这只股票上(不存在或已删)。删掉仍是成员的框,要在同一批里把它从
     那个样本的成员里拿掉。
   不越界地改框起止、删样本、改词名、合并都照常放行。
-- issue_diverged:本批动到的反馈带 issue 时,改完后带同一个 issue 值的各处,pattern、note、nodes(不论顺序)
-  有不一样的;或本批动到的反馈的行上带 issue 时,带同一个值的各行原话(连同原子)有不一样的;
+- issue_diverged:本批动到的反馈带 issue 时,改完后带同一个 issue 值的各处,pattern、note、nodes、note_exits
+  (不论顺序)有不一样的;或本批动到的反馈的行上带 issue 时,带同一个值的各行原话(连同原子、退出)有不一样的;
 - blind_immutable:本批删掉了一条盲看标记,或把它改得和第一次出现时不一样(连 source 也算,防先改成 picked
-  再改)。将来盲看定义了专有字段时,只放行补那些字段;
+  再改)。只放行 note_exits 的增删(文字之外的退出,见「退出、自动匹配开关……」);
 - annotated_cut_duplicate:本批动到的切法记录和同一只股票、同一个 app、同一个 node 上的另一份,用户那段共用
   K 线(模块说明「切法记录」的身份)。
 两台机器各自合规的修改,合起来也可能让某个成员框越过样本日、让两份切法记录相交;同步来的修改也不经保存校验,
@@ -228,19 +270,23 @@ BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标
 SEEN_FROM = ("hit", "candidate", "old")                # 行首挂的 node 见到的段从哪来(模块说明「一行一行的原话」)
 
 # 每种对象:(必填键, 可选键);两者连起来就是状态里的键序(symbol 只在文件里,状态里按它分到 charts)
+# 退出、自动匹配开关、pattern 定义里的引用(模块说明那一节)的键都排在各自可选键的最后:旧记录的键序不变
 _VALUE_KEYS = {
-    "feature": (("id", "name"), ("definition",)),
-    "pattern": (("name",), ("definition", "flags")),
+    "feature": (("id", "name"), ("definition", "auto_match", "definition_exits")),
+    "pattern": (("name",), ("definition", "flags", "definition_lines")),
     "box": (("id", "symbol", "feature", "start", "end"), ("attrs", "note", "detach", "attach")),
-    "sample": (("id", "symbol", "date", "pattern", "judgment", "members"), ("members_edited", "note", "lines")),
-    # answer 排在可选键的第一个:带 answer 的记录重放出来键序不变;lines 排最后,旧记录的键序不变
+    "sample": (("id", "symbol", "date", "pattern", "judgment", "members"),
+               ("members_edited", "note", "lines", "note_exits")),
+    # answer 排在可选键的第一个:带 answer 的记录重放出来键序不变;lines 排在旧键之后,旧记录的键序不变
     "feedback": (("id", "symbol", "pattern", "app_id", "app_ver", "start", "end", "target", "source"),
-                 ("answer", "note", "nodes", "dag", "issue", "family_start", "reference", "lines")),
+                 ("answer", "note", "nodes", "dag", "issue", "family_start", "reference", "lines", "note_exits")),
     "annotated_cut": (("id", "symbol", "pattern", "app_id", "app_ver", "node", "seen"),
                       ("start", "end", "deny", "add", "ref", "note", "sample_date")),
 }
 _LINE_KEYS = (("body",), ("nodes", "stretch", "issue", "from"))                    # 一行:(必填键, 可选键)
+_DEFINITION_LINE_KEYS = (("body",), ())                                            # pattern 定义的一行:不挂行首
 _BLOCK_KEYS = (("node", "seen", "ver"), ("ref", "show", "seen_from"))               # 行首挂的一个 node
+_EXIT_ITEM_KEYS = ("line", "text", "nth")                                          # 文字之外的一处退出
 _ID_LETTER = {"feature": "w", "box": "b", "sample": "s", "feedback": "f", "annotated_cut": "c"}  # 带机器名编号的对象
 _ID_RE = re.compile(rf"([wbsfc])-({MACHINE_PATTERN})-([1-9]\d*)")          # 字母与 _ID_LETTER 一致
 # 挂在 charts 下的对象 → 所在的键;_CHART_ORDER 是一张图里各键的先后(不随重放先后变)
@@ -677,11 +723,15 @@ def _reference_save_rules(r: _Replay, ops: list[dict]) -> list[dict]:
 
 
 def _issue_content(v: dict) -> tuple:
-    """一条反馈里属于 issue 的内容(pattern、note、nodes):带同一个 issue 值的各处,这个元组必须相同。
-    nodes 不论顺序;answer、dag 不属于 issue 内容,各处不同也不算。"""
+    """一条反馈里属于 issue 的内容(pattern、note、nodes、note_exits):带同一个 issue 值的各处,这个元组必须相同。
+    nodes、note_exits 不论顺序(退出算内容:同一段字,退掉的各处也一样);answer、dag 不属于 issue 内容,各处不同
+    也不算。"""
     nodes = v.get("nodes", [])
+    exits = v.get("note_exits", [])
     return (v.get("pattern"), v.get("note"),
-            tuple(sorted(map(str, nodes))) if isinstance(nodes, list) else repr(nodes))
+            tuple(sorted(map(str, nodes))) if isinstance(nodes, list) else repr(nodes),
+            tuple(sorted(json.dumps(e, sort_keys=True, ensure_ascii=False) for e in exits))
+            if isinstance(exits, list) else repr(exits))
 
 
 def _issue_diverged(values: dict, touched: set) -> list[dict]:
@@ -705,7 +755,7 @@ def _issue_diverged(values: dict, touched: set) -> list[dict]:
 
 
 def _line_issue_diverged(values: dict, touched: set) -> list[dict]:
-    """共享的一行(lines 里带同一个 issue 值的各行)原话连同原子必须相同:只查本批动到的反馈的行上带的 issue,
+    """共享的一行(lines 里带同一个 issue 值的各行)原话连同原子、退出必须相同:只查本批动到的反馈的行上带的 issue,
     每个 issue 至多报一条。行首(nodes、stretch)和 from 不属于共享内容,各处各管各的。
     行上的 issue 和旧形状的顶层 issue 各比各的(_issue_diverged)。"""
     issues = {line["issue"] for (kind, oid), v in values.items()
@@ -721,10 +771,10 @@ def _line_issue_diverged(values: dict, touched: set) -> list[dict]:
         differ = [(oid, i) for oid, i, body in members[1:] if body != first_body]
         if differ:
             out.append(_reason("issue_diverged",
-                               f"the shared line {issue} should have the same words (原子 included) everywhere: "
+                               f"the shared line {issue} should have the same words (原子 and 退出 included) everywhere: "
                                f"{', '.join(f'{oid} line {i + 1}' for oid, i in differ)} differ from "
                                f"{first_id} line {first_i + 1}",
-                               f"共享的一行 {issue} 各处原话（连同原子）应相同："
+                               f"共享的一行 {issue} 各处原话（连同原子、退出）应相同："
                                f"{', '.join(f'{oid} 第 {i + 1} 行' for oid, i in differ)} 与 {first_id} 第 {first_i + 1} 行不一样",
                                issue=issue))
     return out
@@ -766,24 +816,30 @@ def _cut_duplicates(values: dict, touched: set | None) -> list[dict]:
     return out
 
 
+_BLIND_FREE_KEYS = ("note_exits",)      # 盲看标记创建后仍可增删的键:文字之外的退出(文字本身不动)
+
+
 def _blind_changes(first: dict, values: dict, touched: set | None) -> list[dict]:
     """盲看标记创建后不能删、不能改:和它第一次以盲看标记出现时的值(first,_Replay.blind)比,
-    被删或任何字段不同(含 source、多出或少了键)都算。
+    被删或任何字段不同(含 source、多出或少了键)都算;只有 _BLIND_FREE_KEYS(note_exits)不比。
 
     和第一次出现时比、不和当前值比:同步来的修改已经改过它时,只许改回原样,不能接着改(也堵住先改成 picked
-    再改)。将来盲看定义了专有字段时,在这里放行只补那些字段的修改。
+    再改)。将来盲看定义了别的专有字段时,也加进 _BLIND_FREE_KEYS。
     touched 为 None 时查全部(读的时候报 violations);否则只查本批动到的反馈编号。"""
     out = []
-    for fid, was in first.items():
+    for fid, first_value in first.items():
         if touched is not None and fid not in touched:
             continue
         now = values.get(("feedback", fid))
+        was = {k: x for k, x in first_value.items() if k not in _BLIND_FREE_KEYS}
         where = f"盲看标记 {fid}（{was['symbol']} {was['start']}）"
         where_en = f"blind mark {fid} ({was['symbol']} {was['start']})"
         if now is None:
             out.append(_reason("blind_immutable", f"{where_en} cannot be deleted once created; it was deleted here",
                                f"{where}创建后不能删，这里被删了", feedback=fid))
-        elif now != was:
+            continue
+        now = {k: x for k, x in now.items() if k not in _BLIND_FREE_KEYS}
+        if now != was:
             changed = ", ".join(sorted(k for k in set(was) | set(now) if k not in was or k not in now or was[k] != now[k]))
             out.append(_reason("blind_immutable", f"{where_en} cannot be changed once created; changed here: {changed}",
                                f"{where}创建后不能改，这里改了 {changed}", feedback=fid))
@@ -893,12 +949,20 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
     if kind == "feature":
         if not _nonempty(v["name"]):
             bad("name 应为非空字符串")
+        if "auto_match" in v and v["auto_match"] is not False:
+            bad("auto_match 只存 false(这个特征的自动匹配关着),开着就不带这个键")
+        if "definition_exits" in v:
+            if "definition" not in v:
+                bad("带 definition_exits 时必有 definition(退出对的是定义里的字)")
+            _exit_items_problems(v["definition_exits"], "definition_exits", bad)
     elif kind == "pattern":
         flags = v.get("flags", [])
         if not isinstance(flags, list) or not all(
                 isinstance(f, dict) and set(f) == {"feature", "mapping_row"} and _nonempty(f["feature"])
                 for f in flags):
             bad("flags 应为 [{feature, mapping_row}]")
+        if "definition_lines" in v:
+            _definition_lines_problems(v, bad)
     elif kind == "box":
         _check_symbol(v["symbol"], bad)
         if v["feature"] is not None and not _nonempty(v["feature"]):
@@ -933,8 +997,10 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
             bad("members 应为不重复的框编号数组")
         if "members_edited" in v and not isinstance(v["members_edited"], bool):
             bad("members_edited 应为 true / false")
-        if "lines" in v and _lines_problems(v["lines"], bad, allow_stretch=False, allow_issue=False):
+        if "lines" in v and _lines_problems(v["lines"], bad, allow_stretch=False, allow_issue=False, allow_exit=True):
             _derived_note_problem(v, bad)
+        if "note_exits" in v:
+            _note_exits_problems(v, bad, blind=False)
     return out
 
 
@@ -974,10 +1040,13 @@ def _feedback_problems(v: dict, bad) -> None:
             or len(set(nodes)) != len(nodes):
         bad("nodes 应为不重复的 node_id 数组")
     has_note = _nonempty(v.get("note"))
+    if "note_exits" in v:
+        _note_exits_problems(v, bad, blind=source != "picked")
     if "lines" in v:
         if "issue" in v:
             bad("带 lines 的反馈不带顶层 issue(共享标识挂在行上;顶层 issue 只给旧形状)")
-        if _lines_problems(v["lines"], bad, allow_stretch=True, allow_issue=source == "picked"):
+        if _lines_problems(v["lines"], bad, allow_stretch=True, allow_issue=source == "picked",
+                           allow_exit=source == "picked"):
             _derived_note_problem(v, bad)
             if v.get("nodes", []) != lines_nodes(v["lines"]):
                 bad(f"nodes 应为各行行首挂的 node 的并集(按第一次出现的先后),由 lines 算出是 {lines_nodes(v['lines'])}")
@@ -1054,9 +1123,16 @@ def _check_pairs(key: str, spans, bad) -> None:
 
 # ---------------------------------------------------------------- 一行一行的原话(lines)
 
+def _element_text(e) -> str:
+    """原话的一个元素的字:字串照抄,原子、行里的退出取它的字。"""
+    if isinstance(e, str):
+        return e
+    return e["atom"] if "atom" in e else e["exit"]
+
+
 def _line_text(line: dict) -> str:
-    """一行原话去掉标记后的字:字串照抄,原子取它的字,依次连起来。"""
-    return "".join(e if isinstance(e, str) else e["atom"] for e in line["body"])
+    """一行原话去掉标记后的字:字串照抄,原子、行里的退出取它的字,依次连起来。"""
+    return "".join(_element_text(e) for e in line["body"])
 
 
 def lines_note(lines: list[dict]) -> str:
@@ -1090,10 +1166,11 @@ def _key_problem(obj: dict, keys: tuple, where: str) -> str | None:
     return f"{where}: 缺少 {missing},多出 {extra}" if missing or extra else None
 
 
-def _lines_problems(lines, bad, *, allow_stretch: bool, allow_issue: bool) -> bool:
+def _lines_problems(lines, bad, *, allow_stretch: bool, allow_issue: bool, allow_exit: bool) -> bool:
     """lines 的形状(模块说明「一行一行的原话」),不合格经 bad 报问题;合格返回 True(这时才能派生 note、nodes)。
     allow_stretch:这种记录的行能不能挂现象时段(只有正样本不能);allow_issue:行上能不能带共享标识 issue
-    (只有 picked 的反馈能)。只查形状:日期格式与先后、node 名非空、原话元素只有两种;不认事件类型。"""
+    (只有 picked 的反馈能);allow_exit:原话里能不能有行里的退出(盲看标记不能,它的退出存在 note_exits)。
+    只查形状:日期格式与先后、node 名非空、原话元素只有三种;不认事件类型。"""
     if not isinstance(lines, list) or not lines:
         bad("lines 应为非空数组(一行一项)")
         return False
@@ -1113,7 +1190,7 @@ def _lines_problems(lines, bad, *, allow_stretch: bool, allow_issue: bool) -> bo
         if problem:
             b(problem)
             continue
-        _body_problems(line["body"], f"{where}的 body", b)
+        _body_problems(line["body"], f"{where}的 body", b, allow_exit=allow_exit)
         if "nodes" in line:
             blocks = line["nodes"]
             if not isinstance(blocks, list) or not blocks:
@@ -1136,11 +1213,12 @@ def _lines_problems(lines, bad, *, allow_stretch: bool, allow_issue: bool) -> bo
     return ok
 
 
-def _body_problems(body, where: str, bad) -> None:
-    """一行原话:元素只有两种——非空字串(不含换行)、原子 {atom: 非空字串,不含换行};相邻两个字串应并成一个。
-    可以是空数组(一行可以只挂行首不写字)。"""
+def _body_problems(body, where: str, bad, *, allow_exit: bool) -> None:
+    """一行原话:元素只有三种——非空字串(不含换行)、原子 {atom: 非空字串}、行里的退出 {exit: 非空字串,
+    was?: "atom"}(字都不含换行;allow_exit 为假时没有退出);相邻两个字串应并成一个。可以是空数组(一行可以
+    只挂行首不写字)。"""
     if not isinstance(body, list):
-        bad(f"{where} 应为数组(字串与原子交替)")
+        bad(f"{where} 应为数组(字串与原子、退出交替)")
         return
     prev_str = False
     for e in body:
@@ -1152,9 +1230,168 @@ def _body_problems(body, where: str, bad) -> None:
             prev_str = True
             continue
         prev_str = False
-        if not isinstance(e, dict) or set(e) != {"atom"} or not _nonempty(e["atom"]) \
-                or "\n" in e["atom"] or "\r" in e["atom"]:
-            bad(f"{where} 的元素只能是字串或原子 {{atom: 非空字串}},实为 {e!r}")
+        if isinstance(e, dict) and "exit" in e:
+            if not allow_exit:
+                bad(f"{where}: 盲看标记的原话里不能有行里的退出(它的退出存在 note_exits,原话一个字不动),"
+                    f"实为 {e!r}")
+            elif not set(e) <= {"exit", "was"} or not _one_line(e["exit"]) or e.get("was", "atom") != "atom":
+                bad(f"{where} 的退出应为 {{exit: 非空字串}} 或 {{exit: 非空字串, was: \"atom\"}}"
+                    f"(原来是原子的才带 was),实为 {e!r}")
+            continue
+        if not isinstance(e, dict) or set(e) != {"atom"} or not _one_line(e["atom"]):
+            bad(f"{where} 的元素只能是字串、原子 {{atom: 非空字串}}"
+                + (" 或退出 {exit: 非空字串}" if allow_exit else "") + f",实为 {e!r}")
+
+
+def _one_line(s) -> bool:
+    """非空字符串,不含换行(\\n、\\r)。"""
+    return _nonempty(s) and "\n" not in s and "\r" not in s
+
+
+# ---------------------------------------------------------------- 退出、自动匹配开关、pattern 定义里的引用
+
+def _definition_lines_problems(v: dict, bad) -> None:
+    """pattern 的 definition_lines(模块说明「退出、自动匹配开关、pattern 定义里的引用」):非空的 [{body}],body 有
+    原子与行里的退出;至少一处原子或退出;definition 必须在,且等于各行的字依次连起来(lines_note)。"""
+    lines = v["definition_lines"]
+    if not isinstance(lines, list) or not lines:
+        bad("definition_lines 应为非空数组(一行一项 {body})")
+        return
+    ok = True
+
+    def b(msg: str) -> None:
+        nonlocal ok
+        ok = False
+        bad(msg)
+
+    for n, line in enumerate(lines, start=1):
+        where = f"definition_lines 第 {n} 行"
+        if not isinstance(line, dict):
+            b(f"{where} 应为对象 {{body}}")
+            continue
+        problem = _key_problem(line, _DEFINITION_LINE_KEYS, where)
+        if problem:
+            b(problem + "(pattern 定义不挂行首)")
+            continue
+        _body_problems(line["body"], f"{where}的 body", b, allow_exit=True)
+    if not ok:
+        return
+    if not any(isinstance(e, dict) for line in lines for e in line["body"]):
+        bad("definition_lines 里一处原子、退出都没有:不带引用就不带这个键(纯文字只存在 definition)")
+    derived = lines_note(lines)
+    if v.get("definition") != derived:
+        bad(f"definition 应等于 definition_lines 各行的字依次连起来(行与行之间换行),由它算出是 {derived!r}")
+
+
+def _note_exits_problems(v: dict, bad, *, blind: bool) -> None:
+    """反馈、样本的 note_exits(文字之外的退出,对 note):只给盲看标记(blind)和不带 lines 的记录;必有 note;
+    清单本身照 _exit_items_problems。"""
+    if "lines" in v and not blind:
+        bad("带 lines 的记录不带 note_exits:退出存在行里(原话的元素 {exit}),随字移动")
+    if not _nonempty(v.get("note")):
+        bad("带 note_exits 时 note 不能为空(退出对的是 note 里的字)")
+    _exit_items_problems(v["note_exits"], "note_exits", bad)
+
+
+def _exit_items_problems(items, key: str, bad) -> None:
+    """一张文字之外的退出清单:非空数组,每项 {line, text, nth} 不重复;line 是一行的全部字(不含 \\n),text 是退出的
+    字(非空、不含换行),nth 是不小于 0 的整数,且 text 在 line 里至少出现 nth + 1 次(这一项自己说得通)。
+    不查它对不对得上那段文字(模块说明:会随别的合法修改变)。"""
+    if not isinstance(items, list) or not items:
+        bad(f"{key} 应为非空数组 [{{line, text, nth}}],没有退出就不带这个键")
+        return
+    seen = set()
+    for e in items:
+        if not isinstance(e, dict) or set(e) != set(_EXIT_ITEM_KEYS):
+            bad(f"{key} 的每一项应为 {{line, text, nth}},实为 {e!r}")
+            continue
+        line, text, nth = e["line"], e["text"], e["nth"]
+        if not isinstance(line, str) or "\n" in line:
+            bad(f"{key} 的 line 应为一行的全部字(字符串,不含换行),实为 {line!r}")
+        elif not _one_line(text):
+            bad(f"{key} 的 text 应为退出的字(非空、不含换行),实为 {text!r}")
+        elif not isinstance(nth, int) or isinstance(nth, bool) or nth < 0:
+            bad(f"{key} 的 nth 应为不小于 0 的整数(text 在这一行里第几次出现,从 0 起),实为 {nth!r}")
+        elif len(_starts(line, text)) <= nth:
+            bad(f"{key} 的一项对不上它自己的那一行:{text!r} 在 {line!r} 里只出现 {len(_starts(line, text))} 次,"
+                f"没有第 {nth} 处(从 0 起)")
+        key_of = json.dumps(e, sort_keys=True, ensure_ascii=False)
+        if key_of in seen:
+            bad(f"{key} 里同一处退出出现了不止一次: {e!r}")
+        seen.add(key_of)
+
+
+def _starts(line: str, text: str) -> list[int]:
+    """text 在 line 里每一次出现的起点(从左到右,重叠的也算)。"""
+    return [i for i in range(len(line) - len(text) + 1) if line.startswith(text, i)]
+
+
+def auto_match(feature: dict) -> bool:
+    """这个特征的自动匹配开没开(没有 auto_match 键就是开着;模块说明「退出、自动匹配开关……」)。"""
+    return feature.get("auto_match", True) is not False
+
+
+def definition_lines(pattern: dict) -> list[dict]:
+    """pattern 定义的各行 [{body}]:存了带引用的(definition_lines)就是它;没存的由纯文字 definition 按 \\n 拆,每行
+    一个字串(空行是空的 body);没有定义为 []。"""
+    if "definition_lines" in pattern:
+        return pattern["definition_lines"]
+    text = pattern.get("definition")
+    if text is None:
+        return []
+    return [{"body": [s] if s else []} for s in text.split("\n")]
+
+
+def body_marks(body: list) -> dict:
+    """一行原话的字和其中原子、行里的退出各处的位置:{text, atoms: [(start, end)], exits: [(start, end)]},
+    位置是这一行的字里 [start, end) 的 Python 字符下标(按码位数,不是 JS 的 UTF-16)。"""
+    text, atoms, exits, pos = [], [], [], 0
+    for e in body:
+        s = _element_text(e)
+        if not isinstance(e, str):
+            (atoms if "atom" in e else exits).append((pos, pos + len(s)))
+        text.append(s)
+        pos += len(s)
+    return {"text": "".join(text), "atoms": atoms, "exits": exits}
+
+
+def exit_spans(text: str, exits: list[dict]) -> list[tuple[int, int]]:
+    """一张文字之外的退出清单(note_exits、definition_exits)对到 text 上的各处 [start, end)(Python 字符下标),
+    按起点排、不重复。text 按 \\n 拆成行,和某一项的 line 一字不差的每一行,取 text 在这一行里第 nth 次出现的那一处;
+    对不上的项跳过(模块说明「退出、自动匹配开关……」)。"""
+    out, offset = set(), 0
+    for line in text.split("\n"):
+        for e in exits:
+            if e["line"] == line:
+                starts = _starts(line, e["text"])
+                if e["nth"] < len(starts):
+                    out.add((offset + starts[e["nth"]], offset + starts[e["nth"]] + len(e["text"])))
+        offset += len(line) + 1
+    return sorted(out)
+
+
+def text_marks(kind: str, value: dict) -> dict:
+    """一条记录(状态里的形状)上那段文字和其中原子、退出的各处:{text, atoms, exits}(位置同 body_marks,对整段
+    文字;行与行之间一个换行)。哪段文字:feedback、sample 是 note(带 lines 时由各行连出),pattern、feature 是
+    definition(pattern 的原子与退出取 definition_lines),box 是 note(不存退出、没有原子)。退出把行里的和文字之外的
+    (note_exits、definition_exits)合在一起;对不上的文字之外的退出不在内。"""
+    if kind in ("feedback", "sample") and "lines" in value or kind == "pattern":
+        lines = value["lines"] if kind != "pattern" else definition_lines(value)
+        text, atoms, exits, offset = [], [], [], 0
+        for line in lines:
+            m = body_marks(line["body"])
+            atoms += [(offset + s, offset + e) for s, e in m["atoms"]]
+            exits += [(offset + s, offset + e) for s, e in m["exits"]]
+            text.append(m["text"])
+            offset += len(m["text"]) + 1
+        text = "\n".join(text)
+    else:
+        key = "definition" if kind == "feature" else "note"
+        text, atoms, exits = value.get(key) or "", [], []
+    outside = value.get("definition_exits" if kind == "feature" else "note_exits")
+    if outside and kind != "box":
+        exits = sorted(set(exits) | set(exit_spans(text, outside)))
+    return {"text": text, "atoms": atoms, "exits": exits}
 
 
 def _block_problems(block, where: str, bad) -> None:
