@@ -1418,8 +1418,8 @@ def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optio
     """「按特征分组」一节(feature_checks.by_feature,口径见它的模块说明「按特征分组的口径」):每个被引用的特征一组,
     带三种次数、定义原文(「定义」一节已经列过的只写见上)、主动引用与自动匹配分开列的各处,negative sample 原话与
     盲看标记原话里的另列;随后没接上的主动引用(按字成组)、带 lines 的 feedback 里没有引用的行(按行成组,同侧栏)、
-    两种对不上、重名的特征。有 feedback 还在买的组排前(同 issue 一节)。没画过框、没对到 node 的特征(如市场行为)
-    只在这里看得到定义。
+    两种对不上、重名的特征。有 feedback 还在买的组排前(同 issue 一节)。shown 是「定义」一节列过的特征(这个
+    pattern 用到的);只在别的特征的定义、框的 note 里被引用的特征只在这里看得到定义。
     history 是名字历史 by_name;ctx_link(股票, 日期) 给链接(None 不带链接);now 是 {用户自己挑的反馈编号: 改之前那一版
     的状态}(None = 没比);cuts 是 match.pattern_cuts 的切法记录;dates 是 {股票: 交易日},核只给了起点的例图用。"""
     cuts = cuts or {}

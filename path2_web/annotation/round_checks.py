@@ -1389,8 +1389,8 @@ def _tail(text: str, n: int = 8) -> str:
 def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Callable, cfg=None, registry=None,
                mapping_file=None) -> Outcome:
     """第 6 步自查,依次:这个 app 的测试(run_tests(app 目录名) → (过没过, 输出));app 注册上了、mapping 与会话段
-    都没问题;在一只有正样本的股票上跑看图脚本(run_look(app, 股票, 日期) → (跑没跑通, 输出));这一轮标注里用到的
-    特征都对到了 node,或清单第二、三段有一条覆盖它(写明这一轮不对)。"""
+    都没问题;在一只有正样本的股票上跑看图脚本(run_look(app, 股票, 日期) → (跑没跑通, 输出));这一轮标注里「还没对到
+    node 的特征」那张清单(_unmapped,同摘要)里的都对到了 node,或清单第二、三段有一条覆盖它(写明这一轮不对)。"""
     cfg, registry = _defaults(cfg, registry)
     rnd = load_round(round_path, pattern)
     out = Outcome()
