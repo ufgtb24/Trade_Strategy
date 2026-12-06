@@ -1,7 +1,8 @@
 # 这个 pattern 用到哪些特征：必读范围、还没对到 node 的特征、上一轮以来的变化
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-05 @ worktree impl/05-used-features-and-changes
 Blocked by: 04
 
 ## Purpose
