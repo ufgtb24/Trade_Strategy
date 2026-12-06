@@ -1,0 +1,131 @@
+annotate/atomPeek.ts |  | 30
+annotate/atomPeek.ts | 75: export const usesAtom = (p: Pick<PeekPlace, 'lines'>, atom: string): boolean => p.lines.some(l => bodyHasAtom( | 75
+annotate/atomPeek.ts | 85: export function peekPlaces(state: AnnState, atom: string, pattern: string | null): PeekPlace[] { | 85 87
+annotate/atomPeek.ts | 98: export function atomLineNos(p: Pick<PeekPlace, 'lines'>, atom: string): number[] { | 98 99
+annotate/atomPeek.ts | 103: export function peekMarks(p: Pick<PeekPlace, 'lines' | 'start' | 'end'>, atom: string): PeekMark[] { | 103 106
+annotate/atomText.ts | 46: export const copyAtoms = (atoms: readonly AtomSpan[]): AtomSpan[] => atoms.map(a => ({ s: a.s, e: a.e })) | 46
+annotate/atomText.ts | 55: export function bodyOf(text: string, atoms: readonly AtomSpan[] = []): AnnBodyPart[] { | 55 64 66
+annotate/atomText.ts | 74: export function fromBody(body: readonly AnnBodyPart[]): { text: string; atoms: AtomSpan[] } { | 74 76 79 80 82
+annotate/atomText.ts | 86: export function sameBody(a: readonly AnnBodyPart[], b: readonly AnnBodyPart[]): boolean { | 89
+annotate/atomText.ts | 108: export function findEdit(old: string, nv: string, hint: EditHint, atoms: readonly AtomSpan[]): Edit { | 108 123
+annotate/atomText.ts | 132: export function applyEdit(atoms: readonly AtomSpan[], ed: Edit): { atoms: AtomSpan[]; cuts: AtomSpan[] } { | 132 136 147
+annotate/atomText.ts | 154: export function removeRanges(text: string, atoms: readonly AtomSpan[], cuts: readonly AtomSpan[], caret: numbe | 154 155 157 166
+annotate/atomText.ts | 170: export function atomInside(atoms: readonly AtomSpan[], pos: number): AtomSpan | null { | 170 171
+annotate/atomText.ts | 174: export function atomEndingAt(atoms: readonly AtomSpan[], pos: number): AtomSpan | null { | 174 175
+annotate/atomText.ts | 178: export function atomStartingAt(atoms: readonly AtomSpan[], pos: number): AtomSpan | null { | 178 179
+annotate/atomText.ts | 186: export function snapCaret(atoms: readonly AtomSpan[], pos: number, dir: -1 | 0 | 1 = 0): number { | 186 187
+annotate/atomText.ts | 200: export function snapSelection(atoms: readonly AtomSpan[], s: number, e: number, | 200 202
+annotate/atomText.ts | 220: export function markAtom(text: string, atoms: readonly AtomSpan[], s: number, e: number, | 220 221 226 228
+annotate/atomText.ts | 232: export function canMark(text: string, atoms: readonly AtomSpan[], s: number, e: number): boolean { | 232 233
+annotate/atomText.ts | 241: export function atomAt(atoms: readonly AtomSpan[], s: number, e: number): AtomSpan | null { | 241 243 244
+annotate/atomText.ts | 248: export function unmarkAtom(atoms: readonly AtomSpan[], span: AtomSpan): AtomSpan[] { | 248 249
+annotate/atomText.ts | 253: export function bodyHasAtom(body: readonly AnnBodyPart[], atom: string): boolean { | 253 254
+annotate/atomText.ts | 261: export function bodyWithoutAtom(body: readonly AnnBodyPart[], atom: string): AnnBodyPart[] { | 261 264 265
+annotate/atomText.ts | 278: export function bodyRenamed(body: readonly AnnBodyPart[], atom: string, to: string): AnnBodyPart[] { | 278 279
+annotate/atomText.ts | 283: export const shiftAtoms = (atoms: readonly AtomSpan[], d: number): AtomSpan[] => atoms.map(a => ({ s: a.s + d, | 283
+annotate/atomText.ts | 289: export function splitByNewlines(text: string, atoms: readonly AtomSpan[]): { text: string; atoms: AtomSpan[] } | 289 290 295
+annotate/atomToText.ts |  | 26
+annotate/atomToText.ts | 40: export interface ToTextRecord { atom: string; places: ToTextPlace[]; to?: string } | 40
+annotate/atomToText.ts | 42: const uses = (lines: readonly AnnLine[] | undefined, atom: string) => (lines ?? []).some(l => bodyHasAtom(l.bo | 42
+annotate/atomToText.ts | 50: export function atomPlaces(state: AnnState, atom: string, pattern: string | null): AtomPlaces { | 50 54 59
+annotate/atomToText.ts | 65: const changedBody = (body: readonly AnnBodyPart[], atom: string, to?: string): AnnBodyPart[] => | 65 66
+annotate/atomToText.ts | 69: function changedLines(lines: readonly AnnLine[], atom: string, to?: string): ToTextLine[] { | 69 72 73
+annotate/atomToText.ts | 82: export function toTextRecord(state: AnnState, atom: string): ToTextRecord { | 82 83
+annotate/atomToText.ts | 87: function changedPlaces(state: AnnState, atom: string, to?: string): ToTextPlace[] { | 87 90
+annotate/atomToText.ts | 100: export function validRename(atom: string, to: string): boolean { | 100 101
+annotate/atomToText.ts | 108: export function renameRecord(state: AnnState, atom: string, to: string): ToTextRecord { | 108 109
+annotate/atomToText.ts | 154: export function toTextOps(r: AnnRead, atom: string): AnnOp[] { | 154 155
+annotate/atomToText.ts | 160: export function renameOps(r: AnnRead, atom: string, to: string): AnnOp[] { | 160 161
+annotate/atomToText.ts | 164: function changeOps(r: AnnRead, atom: string, to?: string): AnnOp[] { | 164 168 169
+annotate/copyRef.ts | 52: export interface CopyContext { | 59
+annotate/copyRef.ts | 79: export function copyLine(t: CopyTarget, c: CopyContext): string { | 85
+annotate/draftLines.ts |  | 33
+annotate/draftLines.ts | 46: export interface DraftLine { | 49
+annotate/draftLines.ts | 70: export function withText(line: DraftLine, text: string, atoms: readonly AtomSpan[] = []): DraftLine { | 70 71 72
+annotate/draftLines.ts | 84: export function fromStored(lines: readonly AnnLine[]): DraftLine[] { | 86 87
+annotate/draftLines.ts | 109: export function hasAtoms(lines: readonly DraftLine[]): boolean { | 110
+annotate/draftLines.ts | 174: export function splitLine(lines: readonly DraftLine[], i: number, at: number): DraftLine[] { | 178 179 180 181
+annotate/draftLines.ts | 187: export function mergeUp(lines: readonly DraftLine[], i: number): { lines: DraftLine[]; caret: number } | null  | 191 192
+annotate/draftLines.ts | 200: export function setText(lines: readonly DraftLine[], i: number, text: string, | 201 205 206
+annotate/draftLines.ts | 214: function storedLine(l: DraftLine, share?: LineShare): AnnLine { | 215
+annotate/editHistory.ts |  | 22
+annotate/editHistory.ts | 27: export interface RowSnap { id: number; text: string; atoms: AtomSpan[]; base?: AnnLine; pick?: LinePick } | 27
+annotate/editHistory.ts | 42: export function captureRows(lines: readonly DraftLine[], ids: readonly number[]): RowSnap[] { | 44
+annotate/editHistory.ts | 57: function sameRows(a: readonly RowSnap[], b: readonly RowSnap[]): boolean { | 59
+annotate/editHistory.ts | 113: export function restoreRows(rows: readonly RowSnap[], current: readonly DraftLine[], ids: readonly number[], | 139
+annotate/editHistory.ts | 156: export function followExternal(prev: readonly DraftLine[], prevIds: readonly number[], next: readonly DraftLin | 158 162
+annotate/feedback.ts | 512: export interface FeedbackGroup { | 513
+annotate/feedback.ts | 521: export function groupsOf(f: AnnFeedback): Omit<FeedbackGroup, 'rows'>[] { | 526 527 528
+annotate/grouping.ts | 95: export function featureOrder(samples: readonly ChartSample[]): Map<string, number> { | 95 99
+annotate/grouping.ts | 127: export interface FeatureBlock { feature: string; kids: FeatureBlock[] } | 127
+annotate/grouping.ts | 134: export function featureBlocks(samples: readonly ChartSample[], daysOf: DaysOf, order: ReadonlyMap<string, numb | 134 137 139 162
+annotate/grouping.ts | 169: export function attrsUsed(samples: readonly ChartSample[], fid: string): string[] { | 169 171 172
+annotate/grouping.ts | 180: export function hasFeature(x: ChartSample, fid: string): boolean { | 181
+annotate/grouping.ts | 185: export function attrOf(x: ChartSample, fid: string, wid: string): AttrState { | 186
+annotate/grouping.ts | 191: export type CountKey = | 193 194
+annotate/grouping.ts | 197: export function countId(k: CountKey): string { | 198
+annotate/grouping.ts | 207: export function denominator(samples: readonly ChartSample[], k: CountKey): ChartSample[] { | 210
+annotate/grouping.ts | 214: export function countParts(samples: readonly ChartSample[], k: CountKey): Part[] { | 218 219 222
+annotate/hints.ts | 65: interface Entry { | 66
+annotate/hints.ts | 75: export interface HintPool { atoms: Entry[]; features: Entry[]; lines: Entry[] } | 75
+annotate/hints.ts | 78: export interface HintItem { | 79
+annotate/hints.ts | 143: export function buildHintPool(state: AnnState): HintPool { | 145 153 155 161 168 175 183 192
+annotate/hints.ts | 219: export function hintQuery(text: string, atoms: readonly { s: number; e: number }[], caret: number): { start: n | 219 221
+annotate/hints.ts | 238: export function triggerQuery(text: string, atoms: readonly { s: number; e: number }[], caret: number): { start | 238 239 241
+annotate/hints.ts | 260: const toItem = (ctx: HintCtx) => ({ e, match }: { e: Entry; match: [number, number] | null }): HintItem => { | 262
+annotate/hints.ts | 274: export function nodeHints(pool: HintPool, ctx: HintCtx): HintItem[] { | 277
+annotate/hints.ts | 288: export function typedHints(pool: HintPool, ctx: HintCtx, whole: string | null, q: string): HintItem[] { | 296 298
+annotate/hints.ts | 309: export function triggerHints(pool: HintPool, ctx: HintCtx, q: string): HintItem[] { | 312
+annotate/hints.ts | 324: export function featureMarks(text: string, features: readonly { text: string; definition?: string | null }[]): | 324 326
+annotate/membership.ts | 33: export interface NestBox { | 35
+annotate/membership.ts | 46: interface Ranked { | 48
+annotate/membership.ts | 72: function pool(boxes: readonly NestBox[], days: readonly string[]): Map<string, Ranked> { | 79
+annotate/membership.ts | 228: export function skeleton(members: Iterable<string>, boxes: readonly NestBox[], days: readonly string[]): (stri | 229 230
+annotate/membership.ts | 250: export interface Slot { box: string; feature: string | null; reason: SlotReason } | 250
+annotate/membership.ts | 257: export function emptySlots(charts: readonly MemberChart[], symbol: string, sampleId: string, | 266 277 284
+annotate/model.ts | 27: export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback' | 'annotated_cut' | 27
+annotate/model.ts | 33: export type AnnBodyPart = string | { atom: string } | 33
+annotate/model.ts | 83: export interface AnnBox { | 85 88
+annotate/model.ts | 105: export interface AnnPattern { name: string; definition?: string; flags?: { feature: string; mapping_row: numbe | 105
+annotate/model.ts | 164: export interface AnnState { | 167
+annotate/model.ts | 211: export interface AnnMerge { | 215
+annotate/model.ts | 234: export function lineText(line: AnnLine): string { | 235
+annotate/model.ts | 253: export const copyBody = (body: readonly AnnBodyPart[]): AnnBodyPart[] => | 254
+annotate/model.ts | 300: export function boxValue(symbol: string, b: AnnBox): Record<string, unknown> { | 301 302
+annotate/model.ts | 385: export function featureValue(f: AnnFeature): Record<string, unknown> { | 385
+annotate/model.ts | 465: export function applyOps(r: AnnRead, ops: readonly AnnOp[]): AnnRead { | 468 491 492 493
+annotate/model.ts | 526: export function attrState(b: Pick<AnnBox, 'attrs'>, fid: string): AttrState { | 526 527
+annotate/model.ts | 532: export function toggleAttr(attrs: Record<string, boolean> | undefined, fid: string, clicked: boolean): Record< | 532 533
+annotate/model.ts | 551: export function featureUsage(s: AnnState): Map<string, Usage> { | 551 552 558 559
+annotate/model.ts | 565: export function featureByName(s: AnnState, name: string): AnnFeature | null { | 565 567
+annotate/model.ts | 570: export interface Suggestion { feature: AnnFeature; near: boolean; score: number } | 570
+annotate/model.ts | 576: export function rankSuggestions(query: string, features: readonly AnnFeature[], usage: Map<string, Usage>): Su | 576 579 583 586 587
+annotate/model.ts | 591: export function attrWordsOf(fid: string, charts: readonly AnnChart[]): string[] { | 593 594
+annotate/model.ts | 616: function nestOf(b: AnnBox): NestBox { | 617
+annotate/model.ts | 638: export function kidWordsOf(fid: string, charts: readonly AnnChart[], | 642 647
+annotate/model.ts | 727: export function computeLanes(boxes: readonly AnnBox[], samples: readonly AnnSample[], nameOf: (fid: string) => | 733 734 743
+annotate/model.ts | 785: export function mergePlan(s: AnnState, from: string, into: string): MergePlan { | 789 790 792 793 795 796 799
+annotate/model.ts | 808: export function mergeRecords(r: AnnRead): MergeRecord[] { | 812 813 814
+annotate/model.ts | 823: export function unmergedBox(change: MergeChange, current: AnnBox, from: string, into: string): AnnBox | null { | 825 826 827 829 830 832
+annotate/model.ts | 837: export function sameBox(a: AnnBox, b: AnnBox): boolean { | 840
+annotate/samples.ts | 73: export function memberChain(smp: AnnSample, chart: AnnChart, charts: readonly AnnChart[], | 81
+annotate/sharedLines.ts |  | 24
+annotate/sharedLines.ts | 63: export function planLineShares(lines: readonly DraftLine[], selfId: string | null, rows: readonly FeedbackRow[ | 73
+stores/annotation.ts |  | 74 88
+stores/annotation.ts | 96: export type SidebarTab = 'selection' | 'features' | 'pattern' | 'feedback' | 96
+stores/annotation.ts | 392: export const useAnnotationStore = defineStore('annotation', () => { | 410 430 432 436 522 530 531 557 561 565 589 604 612 866 869 871 879 882 884 918 922 924 935 942 953 954 1036 1038 1046 1051
+stores/atomLocate.ts |  | 13
+stores/atomLocate.ts | 18: export const atomGroupKey = (atom: string): string => `atom:${atom}` | 18
+stores/atomLocate.ts | 20: export const useAtomLocateStore = defineStore('atomLocate', () => { | 20 28 30 33 34 37
+stores/atomPeek.ts |  | 20
+stores/atomPeek.ts | 27: export const useAtomPeekStore = defineStore('atomPeek', () => { | 27 30 38 51 63 94
+stores/bandCut.ts |  | 37
+stores/compare.ts | 47: export const useCompareStore = defineStore('compare', () => { | 60 63 64 78 116 234
+stores/copyRef.ts | 15: export const useCopyRefStore = defineStore('copyRef', () => { | 48
+stores/feedback.ts |  | 96
+stores/itemCollapse.ts | 18: export type CollapsePage = 'features' | 'feedback' | 18
+stores/itemCollapse.ts | 36: function loadState(): State { | 43
+stores/lastView.ts | 35: export interface LastView { | 44
+stores/lineDraft.ts |  | 59
+stores/lineDraft.ts | 142: export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) { | 188 191 252 262 632
+stores/sampleNote.ts |  | 40

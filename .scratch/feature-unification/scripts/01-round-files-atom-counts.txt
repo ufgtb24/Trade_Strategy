@@ -1,0 +1,19 @@
+# 各轮文件(outputs/annotation_rounds)里的原子记法计数, commit f3507bc
+outputs/annotation_rounds/new_step/2026-11-16-1.json: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-16-1.mapping-before.yaml: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-16-1.plan.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-16-1.report.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-16-2.json: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-16-2.mapping-before.yaml: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-16-2.plan.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-16-2.report.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-19-1.after.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-19-1.json: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-19-1.mapping-before.yaml: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-19-1.plan.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/2026-11-19-1.report.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/next-round-step-definition.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/pool/2026-11-18-32dd64edf923d266.yaml: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/pool/2026-12-02-5b25f7264e95fc23.yaml: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/standardize/2026-12-01.json: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=0
+outputs/annotation_rounds/new_step/standardize/2026-12-01.md: atom-group=0 escalate:atom=0 atom:<记录>=0 出自原子=0 原子=8

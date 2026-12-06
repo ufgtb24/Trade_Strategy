@@ -1,0 +1,1718 @@
+{
+ "atoms": [
+  "阶跃阶段涨幅过大",
+  "稳定",
+  "大阴线",
+  "回吐比例太大",
+  "持续阴跌",
+  "阶跃上涨耗时较久",
+  "持续放量",
+  "进入平台以来已经经历大幅上涨",
+  "连续阴线"
+ ],
+ "feature_names": {
+  "w-pc-8": "底部平稳",
+  "w-pc-11": "站上新平台",
+  "w-pc-19": "放量",
+  "w-pc-26": "平台交界放量",
+  "w-pc-40": "触底放量",
+  "w-pc-88": "新平台有很长下影线",
+  "w-pc-115": "派发"
+ },
+ "name_clash": [],
+ "features_only": [
+  {
+   "key": "f-pc-104|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-104",
+   "label": "CAPR f-pc-104（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利"
+  },
+  {
+   "key": "f-pc-107|50|放量",
+   "source_type": "反馈 note",
+   "source": "f-pc-107",
+   "label": "GOVX f-pc-107（feedback）",
+   "pos": 50,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在已标的原子里面",
+   "atom": "持续放量",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 07-25 到 08-01 阶跃上涨耗时较久，且经历持续放量，疑似阶跃阶段涨幅过大本身，而不是上涨前的机构资金注入充值。",
+   "context": "上涨耗时较久，且经历持续【放量】，疑似阶跃阶段涨幅过大本"
+  },
+  {
+   "key": "f-pc-107|108|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-107",
+   "label": "GOVX f-pc-107（feedback）",
+   "pos": 108,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "3. 08-01 后持续阴跌，且回吐比例太大，坐实派发。",
+   "context": "跌，且回吐比例太大，坐实【派发】。"
+  },
+  {
+   "key": "f-pc-94|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-94",
+   "label": "IXHL f-pc-94（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利。前期已经持续放量太"
+  },
+  {
+   "key": "f-pc-94|24|放量",
+   "source_type": "反馈 note",
+   "source": "f-pc-94",
+   "label": "IXHL f-pc-94（feedback）",
+   "pos": 24,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在已标的原子里面",
+   "atom": "持续放量",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "经派发获利。前期已经持续【放量】太久了，剩余能量匮乏，而"
+  },
+  {
+   "key": "f-pc-101|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-101",
+   "label": "IZM f-pc-101（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利"
+  },
+  {
+   "key": "f-pc-108|27|底部平稳",
+   "source_type": "反馈 note",
+   "source": "f-pc-108",
+   "label": "JZ f-pc-108（feedback）",
+   "pos": 27,
+   "name": "底部平稳",
+   "ids": [
+    "w-pc-8"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "1. old_plat 是一个持续下降的趋势，没有经历底部平稳，机构吸筹不足，且套牢盘形成的阻力较大。",
+   "context": "持续下降的趋势，没有经历【底部平稳】，机构吸筹不足，且套牢盘"
+  },
+  {
+   "key": "f-pc-108|92|放量",
+   "source_type": "反馈 note",
+   "source": "f-pc-108",
+   "label": "JZ f-pc-108（feedback）",
+   "pos": 92,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在已标的原子里面",
+   "atom": "持续放量",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 2023-01-05→2023-01-13  阶跃上涨耗时较久，且经历持续放量，阶跃阶段涨幅过大，疑似机构盈利过程本身，拉升完就会套现离场。 而不是上涨前的机构资金注入充值。",
+   "context": "上涨耗时较久，且经历持续【放量】，阶跃阶段涨幅过大，疑似"
+  },
+  {
+   "key": "f-pc-95|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-95",
+   "label": "LUMN f-pc-95（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利。前期已经持续放量太"
+  },
+  {
+   "key": "f-pc-95|24|放量",
+   "source_type": "反馈 note",
+   "source": "f-pc-95",
+   "label": "LUMN f-pc-95（feedback）",
+   "pos": 24,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在已标的原子里面",
+   "atom": "持续放量",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "经派发获利。前期已经持续【放量】太久了，剩余能量匮乏，而"
+  },
+  {
+   "key": "f-upc-116|29|派发",
+   "source_type": "反馈 note",
+   "source": "f-upc-116",
+   "label": "SMMT f-upc-116（feedback）",
+   "pos": 29,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "进入平台以来已经经历大幅上涨，并且随后出现连续阴线，可能是派发",
+   "context": "随后出现连续阴线，可能是【派发】"
+  },
+  {
+   "key": "f-pc-93|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-93",
+   "label": "TNXP f-pc-93（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利"
+  },
+  {
+   "key": "pattern:new_step|43|站上新平台",
+   "source_type": "pattern 定义",
+   "source": "pattern:new_step",
+   "label": "pattern new_step 的定义",
+   "pos": 43,
+   "name": "站上新平台",
+   "ids": [
+    "w-pc-11"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "类似于跃迁函数走势，一根或者几根大幅上涨的强势K线比左右两侧的波动率都高，右侧在企稳后站上新平台。构成跃迁函数的竖线相比于两侧非常强势，大涨幅，放量。如果这次阶跃(机构大举买入)不是近期最强势的走势，本次阶跃的最高点依旧被前高压制，说明这次的行情不会太好，因为前期才跌下来，机构可能才从这只股票上赚过钱离场，而且底部吸筹肯定不足。",
+   "context": "波动率都高，右侧在企稳后【站上新平台】。构成跃迁函数的竖线相比"
+  },
+  {
+   "key": "pattern:new_step|72|放量",
+   "source_type": "pattern 定义",
+   "source": "pattern:new_step",
+   "label": "pattern new_step 的定义",
+   "pos": 72,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "类似于跃迁函数走势，一根或者几根大幅上涨的强势K线比左右两侧的波动率都高，右侧在企稳后站上新平台。构成跃迁函数的竖线相比于两侧非常强势，大涨幅，放量。如果这次阶跃(机构大举买入)不是近期最强势的走势，本次阶跃的最高点依旧被前高压制，说明这次的行情不会太好，因为前期才跌下来，机构可能才从这只股票上赚过钱离场，而且底部吸筹肯定不足。",
+   "context": "于两侧非常强势，大涨幅，【放量】。如果这次阶跃(机构大举"
+  },
+  {
+   "key": "def:w-pc-26|8|放量",
+   "source_type": "特征定义",
+   "source": "def:w-pc-26",
+   "label": "特征「平台交界放量」的定义",
+   "pos": 8,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃发生时，伴随放量",
+   "context": "阶跃发生时，伴随【放量】"
+  },
+  {
+   "key": "def:w-pc-40|7|放量",
+   "source_type": "特征定义",
+   "source": "def:w-pc-40",
+   "label": "特征「触底放量」的定义",
+   "pos": 7,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "在一路下跌后，放量，然后下跌趋势不再延续，似乎是通过放量来支撑住下跌",
+   "context": "在一路下跌后，【放量】，然后下跌趋势不再延续，"
+  },
+  {
+   "key": "def:w-pc-40|26|放量",
+   "source_type": "特征定义",
+   "source": "def:w-pc-40",
+   "label": "特征「触底放量」的定义",
+   "pos": 26,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "在一路下跌后，放量，然后下跌趋势不再延续，似乎是通过放量来支撑住下跌",
+   "context": "趋势不再延续，似乎是通过【放量】来支撑住下跌"
+  },
+  {
+   "key": "def:w-pc-115|100|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 100,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": false,
+   "line": "1. 派发必须伴随下跌迹象。",
+   "context": "离场」⏎都要有：⏎1. 【派发】必须伴随下跌迹象。⏎  "
+  },
+  {
+   "key": "def:w-pc-115|140|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 140,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-11-22「派发必须伴随下跌迹象」",
+   "context": " 2026-11-22「【派发】必须伴随下跌迹象」⏎有一"
+  },
+  {
+   "key": "def:w-pc-115|243|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 243,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-12-02「就是阶跃的涨幅被后续的下跌快速而猛烈的吃掉，那么就是派发」",
+   "context": "速而猛烈的吃掉，那么就是【派发】」⏎  出处：f-pc-"
+  },
+  {
+   "key": "def:w-pc-115|358|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 358,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：f-pc-107「08-01 后持续阴跌，且回吐比例太大，坐实派发」",
+   "context": "跌，且回吐比例太大，坐实【派发】」⏎  出处：账本 ne"
+  },
+  {
+   "key": "def:w-pc-115|391|放量",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 391,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-12-02「“放量上涨 + 长期阴跌没有支撑”」",
+   "context": "2026-12-02「“【放量】上涨 + 长期阴跌没有支"
+  },
+  {
+   "key": "def:w-pc-115|475|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 475,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-11-22「「涨幅过大」有利于确认是派发，但不足以确认是派发」",
+   "context": "「涨幅过大」有利于确认是【派发】，但不足以确认是派发」⏎"
+  },
+  {
+   "key": "def:w-pc-115|485|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 485,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-11-22「「涨幅过大」有利于确认是派发，但不足以确认是派发」",
+   "context": "认是派发，但不足以确认是【派发】」⏎反证：⏎1. 当天有"
+  },
+  {
+   "key": "def:w-pc-115|567|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 567,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-12-02「IXHL 07-25 不算派发，跌幅不够而且，当天是一个阳线，说明有稳住的可能性(不看未来)」",
+   "context": "XHL 07-25 不算【派发】，跌幅不够而且，当天是一"
+  },
+  {
+   "key": "def:w-pc-115|644|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 644,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-12-02「CAPR 12-05 也不算派发，跌幅相对于涨幅还是比较小的，而且可以看到当天阳线，且 close 大于前一日，这些都是稳住的迹象」",
+   "context": "PR 12-05 也不算【派发】，跌幅相对于涨幅还是比较"
+  }
+ ],
+ "features_and_atoms": [
+  {
+   "key": "f-pc-104|0|阶跃阶段涨幅过大",
+   "source_type": "反馈 note",
+   "source": "f-pc-104",
+   "label": "CAPR f-pc-104（feedback）",
+   "pos": 0,
+   "name": "阶跃阶段涨幅过大",
+   "ids": [
+    "atom:阶跃阶段涨幅过大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃阶段涨幅过大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "【阶跃阶段涨幅过大】，机构已经派发获利"
+  },
+  {
+   "key": "f-pc-104|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-104",
+   "label": "CAPR f-pc-104（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利"
+  },
+  {
+   "key": "s-pc-105|0|稳定",
+   "source_type": "样本 note",
+   "source": "s-pc-105",
+   "label": "CAPR s-pc-105（pos）",
+   "pos": 0,
+   "name": "稳定",
+   "ids": [
+    "atom:稳定"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "稳定",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "稳定住了，应该是一个马尔柯夫过程",
+   "context": "【稳定】住了，应该是一个马尔柯夫"
+  },
+  {
+   "key": "f-pc-114|11|稳定",
+   "source_type": "反馈 note",
+   "source": "f-pc-114",
+   "label": "CBUS f-pc-114（feedback）",
+   "pos": 11,
+   "name": "稳定",
+   "ids": [
+    "atom:稳定"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "稳定",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "波动率一直很大没有真的稳定",
+   "context": "波动率一直很大没有真的【稳定】"
+  },
+  {
+   "key": "f-pc-109|11|大阴线",
+   "source_type": "反馈 note",
+   "source": "f-pc-109",
+   "label": "CPOP f-pc-109（feedback）",
+   "pos": 11,
+   "name": "大阴线",
+   "ids": [
+    "atom:大阴线"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "大阴线",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "1. 阶跃回落后，出现大阴线 CPOP new_step day 2024-02-23",
+   "context": "1. 阶跃回落后，出现【大阴线】 CPOP new_st"
+  },
+  {
+   "key": "f-pc-109|47|回吐比例太大",
+   "source_type": "反馈 note",
+   "source": "f-pc-109",
+   "label": "CPOP f-pc-109（feedback）",
+   "pos": 47,
+   "name": "回吐比例太大",
+   "ids": [
+    "atom:回吐比例太大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "回吐比例太大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 回吐比例太大",
+   "context": "24-02-23⏎2. 【回吐比例太大】⏎3. 持续阴跌"
+  },
+  {
+   "key": "f-pc-109|57|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-109",
+   "label": "CPOP f-pc-109（feedback）",
+   "pos": 57,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "3. 持续阴跌",
+   "context": ". 回吐比例太大⏎3. 【持续阴跌】"
+  },
+  {
+   "key": "f-pc-74|0|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-74",
+   "label": "CRNC f-pc-74（feedback）",
+   "pos": 0,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "持续阴跌，没有一个强势支撑。我觉得应该添加正负性的判断，如果持续阴跌或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "context": "【持续阴跌】，没有一个强势支撑。我觉"
+  },
+  {
+   "key": "f-pc-74|30|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-74",
+   "label": "CRNC f-pc-74（feedback）",
+   "pos": 30,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "持续阴跌，没有一个强势支撑。我觉得应该添加正负性的判断，如果持续阴跌或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "context": "该添加正负性的判断，如果【持续阴跌】或者下跌K线很强势等，偏"
+  },
+  {
+   "key": "f-pc-110|4|稳定",
+   "source_type": "反馈 note",
+   "source": "f-pc-110",
+   "label": "CYPH f-pc-110（feedback）",
+   "pos": 4,
+   "name": "稳定",
+   "ids": [
+    "atom:稳定"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "稳定",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "下跌还没稳定",
+   "context": "下跌还没【稳定】"
+  },
+  {
+   "key": "f-pc-111|3|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-111",
+   "label": "CYPH f-pc-111（feedback）",
+   "pos": 3,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "1. 持续阴跌 ",
+   "context": "1. 【持续阴跌】 ⏎2. 相对于高点回吐"
+  },
+  {
+   "key": "f-pc-111|17|回吐比例太大",
+   "source_type": "反馈 note",
+   "source": "f-pc-111",
+   "label": "CYPH f-pc-111（feedback）",
+   "pos": 17,
+   "name": "回吐比例太大",
+   "ids": [
+    "atom:回吐比例太大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "回吐比例太大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 相对于高点回吐比例太大",
+   "context": "阴跌 ⏎2. 相对于高点【回吐比例太大】"
+  },
+  {
+   "key": "f-pc-107|36|阶跃上涨耗时较久",
+   "source_type": "反馈 note",
+   "source": "f-pc-107",
+   "label": "GOVX f-pc-107（feedback）",
+   "pos": 36,
+   "name": "阶跃上涨耗时较久",
+   "ids": [
+    "atom:阶跃上涨耗时较久"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃上涨耗时较久",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 07-25 到 08-01 阶跃上涨耗时较久，且经历持续放量，疑似阶跃阶段涨幅过大本身，而不是上涨前的机构资金注入充值。",
+   "context": "-25 到 08-01 【阶跃上涨耗时较久】，且经历持续放量，疑似阶"
+  },
+  {
+   "key": "f-pc-107|48|持续放量",
+   "source_type": "反馈 note",
+   "source": "f-pc-107",
+   "label": "GOVX f-pc-107（feedback）",
+   "pos": 48,
+   "name": "持续放量",
+   "ids": [
+    "atom:持续放量"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续放量",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 07-25 到 08-01 阶跃上涨耗时较久，且经历持续放量，疑似阶跃阶段涨幅过大本身，而不是上涨前的机构资金注入充值。",
+   "context": "阶跃上涨耗时较久，且经历【持续放量】，疑似阶跃阶段涨幅过大本"
+  },
+  {
+   "key": "f-pc-107|55|阶跃阶段涨幅过大",
+   "source_type": "反馈 note",
+   "source": "f-pc-107",
+   "label": "GOVX f-pc-107（feedback）",
+   "pos": 55,
+   "name": "阶跃阶段涨幅过大",
+   "ids": [
+    "atom:阶跃阶段涨幅过大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃阶段涨幅过大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 07-25 到 08-01 阶跃上涨耗时较久，且经历持续放量，疑似阶跃阶段涨幅过大本身，而不是上涨前的机构资金注入充值。",
+   "context": "久，且经历持续放量，疑似【阶跃阶段涨幅过大】本身，而不是上涨前的机构"
+  },
+  {
+   "key": "f-pc-107|93|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-107",
+   "label": "GOVX f-pc-107（feedback）",
+   "pos": 93,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "3. 08-01 后持续阴跌，且回吐比例太大，坐实派发。",
+   "context": "。⏎3. 08-01 后【持续阴跌】，且回吐比例太大，坐实派"
+  },
+  {
+   "key": "f-pc-107|99|回吐比例太大",
+   "source_type": "反馈 note",
+   "source": "f-pc-107",
+   "label": "GOVX f-pc-107（feedback）",
+   "pos": 99,
+   "name": "回吐比例太大",
+   "ids": [
+    "atom:回吐比例太大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "回吐比例太大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "3. 08-01 后持续阴跌，且回吐比例太大，坐实派发。",
+   "context": "8-01 后持续阴跌，且【回吐比例太大】，坐实派发。"
+  },
+  {
+   "key": "f-pc-107|108|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-107",
+   "label": "GOVX f-pc-107（feedback）",
+   "pos": 108,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "3. 08-01 后持续阴跌，且回吐比例太大，坐实派发。",
+   "context": "跌，且回吐比例太大，坐实【派发】。"
+  },
+  {
+   "key": "f-pc-72|0|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-72",
+   "label": "INDO f-pc-72（feedback）",
+   "pos": 0,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "持续阴跌，没有一个强势支撑。我觉得应该添加正负性的判断，如果持续阴跌或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "context": "【持续阴跌】，没有一个强势支撑。我觉"
+  },
+  {
+   "key": "f-pc-72|30|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-72",
+   "label": "INDO f-pc-72（feedback）",
+   "pos": 30,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "持续阴跌，没有一个强势支撑。我觉得应该添加正负性的判断，如果持续阴跌或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "context": "该添加正负性的判断，如果【持续阴跌】或者下跌K线很强势等，偏"
+  },
+  {
+   "key": "f-pc-94|0|阶跃阶段涨幅过大",
+   "source_type": "反馈 note",
+   "source": "f-pc-94",
+   "label": "IXHL f-pc-94（feedback）",
+   "pos": 0,
+   "name": "阶跃阶段涨幅过大",
+   "ids": [
+    "atom:阶跃阶段涨幅过大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃阶段涨幅过大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "【阶跃阶段涨幅过大】，机构已经派发获利。前期"
+  },
+  {
+   "key": "f-pc-94|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-94",
+   "label": "IXHL f-pc-94（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利。前期已经持续放量太"
+  },
+  {
+   "key": "f-pc-94|22|持续放量",
+   "source_type": "反馈 note",
+   "source": "f-pc-94",
+   "label": "IXHL f-pc-94（feedback）",
+   "pos": 22,
+   "name": "持续放量",
+   "ids": [
+    "atom:持续放量"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续放量",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "构已经派发获利。前期已经【持续放量】太久了，剩余能量匮乏，而"
+  },
+  {
+   "key": "f-pc-101|0|阶跃阶段涨幅过大",
+   "source_type": "反馈 note",
+   "source": "f-pc-101",
+   "label": "IZM f-pc-101（feedback）",
+   "pos": 0,
+   "name": "阶跃阶段涨幅过大",
+   "ids": [
+    "atom:阶跃阶段涨幅过大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃阶段涨幅过大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "【阶跃阶段涨幅过大】，机构已经派发获利"
+  },
+  {
+   "key": "f-pc-101|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-101",
+   "label": "IZM f-pc-101（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利"
+  },
+  {
+   "key": "f-pc-108|27|底部平稳",
+   "source_type": "反馈 note",
+   "source": "f-pc-108",
+   "label": "JZ f-pc-108（feedback）",
+   "pos": 27,
+   "name": "底部平稳",
+   "ids": [
+    "w-pc-8"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "1. old_plat 是一个持续下降的趋势，没有经历底部平稳，机构吸筹不足，且套牢盘形成的阻力较大。",
+   "context": "持续下降的趋势，没有经历【底部平稳】，机构吸筹不足，且套牢盘"
+  },
+  {
+   "key": "f-pc-108|78|阶跃上涨耗时较久",
+   "source_type": "反馈 note",
+   "source": "f-pc-108",
+   "label": "JZ f-pc-108（feedback）",
+   "pos": 78,
+   "name": "阶跃上涨耗时较久",
+   "ids": [
+    "atom:阶跃上涨耗时较久"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃上涨耗时较久",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 2023-01-05→2023-01-13  阶跃上涨耗时较久，且经历持续放量，阶跃阶段涨幅过大，疑似机构盈利过程本身，拉升完就会套现离场。 而不是上涨前的机构资金注入充值。",
+   "context": "2023-01-13  【阶跃上涨耗时较久】，且经历持续放量，阶跃阶"
+  },
+  {
+   "key": "f-pc-108|90|持续放量",
+   "source_type": "反馈 note",
+   "source": "f-pc-108",
+   "label": "JZ f-pc-108（feedback）",
+   "pos": 90,
+   "name": "持续放量",
+   "ids": [
+    "atom:持续放量"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续放量",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 2023-01-05→2023-01-13  阶跃上涨耗时较久，且经历持续放量，阶跃阶段涨幅过大，疑似机构盈利过程本身，拉升完就会套现离场。 而不是上涨前的机构资金注入充值。",
+   "context": "阶跃上涨耗时较久，且经历【持续放量】，阶跃阶段涨幅过大，疑似"
+  },
+  {
+   "key": "f-pc-108|95|阶跃阶段涨幅过大",
+   "source_type": "反馈 note",
+   "source": "f-pc-108",
+   "label": "JZ f-pc-108（feedback）",
+   "pos": 95,
+   "name": "阶跃阶段涨幅过大",
+   "ids": [
+    "atom:阶跃阶段涨幅过大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃阶段涨幅过大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 2023-01-05→2023-01-13  阶跃上涨耗时较久，且经历持续放量，阶跃阶段涨幅过大，疑似机构盈利过程本身，拉升完就会套现离场。 而不是上涨前的机构资金注入充值。",
+   "context": "时较久，且经历持续放量，【阶跃阶段涨幅过大】，疑似机构盈利过程本身，"
+  },
+  {
+   "key": "f-pc-108|158|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-108",
+   "label": "JZ f-pc-108（feedback）",
+   "pos": 158,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "3. 2023-01-13 后持续阴跌",
+   "context": "2023-01-13 后【持续阴跌】"
+  },
+  {
+   "key": "f-pc-89|0|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-89",
+   "label": "KULR f-pc-89（feedback）",
+   "pos": 0,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "持续阴跌，没有一个强势支撑。我觉得应该添加正负性的判断，如果持续阴跌或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "context": "【持续阴跌】，没有一个强势支撑。我觉"
+  },
+  {
+   "key": "f-pc-89|30|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-89",
+   "label": "KULR f-pc-89（feedback）",
+   "pos": 30,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "持续阴跌，没有一个强势支撑。我觉得应该添加正负性的判断，如果持续阴跌或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "context": "该添加正负性的判断，如果【持续阴跌】或者下跌K线很强势等，偏"
+  },
+  {
+   "key": "f-pc-95|0|阶跃阶段涨幅过大",
+   "source_type": "反馈 note",
+   "source": "f-pc-95",
+   "label": "LUMN f-pc-95（feedback）",
+   "pos": 0,
+   "name": "阶跃阶段涨幅过大",
+   "ids": [
+    "atom:阶跃阶段涨幅过大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃阶段涨幅过大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "【阶跃阶段涨幅过大】，机构已经派发获利。前期"
+  },
+  {
+   "key": "f-pc-95|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-95",
+   "label": "LUMN f-pc-95（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利。前期已经持续放量太"
+  },
+  {
+   "key": "f-pc-95|22|持续放量",
+   "source_type": "反馈 note",
+   "source": "f-pc-95",
+   "label": "LUMN f-pc-95（feedback）",
+   "pos": 22,
+   "name": "持续放量",
+   "ids": [
+    "atom:持续放量"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续放量",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利。前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "context": "构已经派发获利。前期已经【持续放量】太久了，剩余能量匮乏，而"
+  },
+  {
+   "key": "s-pc-47|0|稳定",
+   "source_type": "样本 note",
+   "source": "s-pc-47",
+   "label": "RGTI s-pc-47（pos）",
+   "pos": 0,
+   "name": "稳定",
+   "ids": [
+    "atom:稳定"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "稳定",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "稳定了",
+   "context": "【稳定】了"
+  },
+  {
+   "key": "f-upc-116|0|进入平台以来已经经历大幅上涨",
+   "source_type": "反馈 note",
+   "source": "f-upc-116",
+   "label": "SMMT f-upc-116（feedback）",
+   "pos": 0,
+   "name": "进入平台以来已经经历大幅上涨",
+   "ids": [
+    "atom:进入平台以来已经经历大幅上涨"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "进入平台以来已经经历大幅上涨",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "进入平台以来已经经历大幅上涨，并且随后出现连续阴线，可能是派发",
+   "context": "【进入平台以来已经经历大幅上涨】，并且随后出现连续阴线，"
+  },
+  {
+   "key": "f-upc-116|21|连续阴线",
+   "source_type": "反馈 note",
+   "source": "f-upc-116",
+   "label": "SMMT f-upc-116（feedback）",
+   "pos": 21,
+   "name": "连续阴线",
+   "ids": [
+    "atom:连续阴线"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "连续阴线",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "进入平台以来已经经历大幅上涨，并且随后出现连续阴线，可能是派发",
+   "context": "历大幅上涨，并且随后出现【连续阴线】，可能是派发"
+  },
+  {
+   "key": "f-upc-116|29|派发",
+   "source_type": "反馈 note",
+   "source": "f-upc-116",
+   "label": "SMMT f-upc-116（feedback）",
+   "pos": 29,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "进入平台以来已经经历大幅上涨，并且随后出现连续阴线，可能是派发",
+   "context": "随后出现连续阴线，可能是【派发】"
+  },
+  {
+   "key": "f-pc-93|0|阶跃阶段涨幅过大",
+   "source_type": "反馈 note",
+   "source": "f-pc-93",
+   "label": "TNXP f-pc-93（feedback）",
+   "pos": 0,
+   "name": "阶跃阶段涨幅过大",
+   "ids": [
+    "atom:阶跃阶段涨幅过大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "阶跃阶段涨幅过大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "【阶跃阶段涨幅过大】，机构已经派发获利"
+  },
+  {
+   "key": "f-pc-93|13|派发",
+   "source_type": "反馈 note",
+   "source": "f-pc-93",
+   "label": "TNXP f-pc-93（feedback）",
+   "pos": 13,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃阶段涨幅过大，机构已经派发获利",
+   "context": "跃阶段涨幅过大，机构已经【派发】获利"
+  },
+  {
+   "key": "f-pc-112|47|大阴线",
+   "source_type": "反馈 note",
+   "source": "f-pc-112",
+   "label": "YYAI f-pc-112（feedback）",
+   "pos": 47,
+   "name": "大阴线",
+   "ids": [
+    "atom:大阴线"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "大阴线",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 才经历大阴线",
+   "context": "能量变弱。⏎2. 才经历【大阴线】"
+  },
+  {
+   "key": "f-pc-113|3|回吐比例太大",
+   "source_type": "反馈 note",
+   "source": "f-pc-113",
+   "label": "YYAI f-pc-113（feedback）",
+   "pos": 3,
+   "name": "回吐比例太大",
+   "ids": [
+    "atom:回吐比例太大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "回吐比例太大",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃后回吐比例太大",
+   "context": "阶跃后【回吐比例太大】⏎才经历持续阴跌"
+  },
+  {
+   "key": "f-pc-113|13|持续阴跌",
+   "source_type": "反馈 note",
+   "source": "f-pc-113",
+   "label": "YYAI f-pc-113（feedback）",
+   "pos": 13,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "正好是已标的原子",
+   "atom": "持续阴跌",
+   "own_definition": false,
+   "quote_line": false,
+   "line": "才经历持续阴跌",
+   "context": "跃后回吐比例太大⏎才经历【持续阴跌】"
+  },
+  {
+   "key": "pattern:new_step|43|站上新平台",
+   "source_type": "pattern 定义",
+   "source": "pattern:new_step",
+   "label": "pattern new_step 的定义",
+   "pos": 43,
+   "name": "站上新平台",
+   "ids": [
+    "w-pc-11"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "类似于跃迁函数走势，一根或者几根大幅上涨的强势K线比左右两侧的波动率都高，右侧在企稳后站上新平台。构成跃迁函数的竖线相比于两侧非常强势，大涨幅，放量。如果这次阶跃(机构大举买入)不是近期最强势的走势，本次阶跃的最高点依旧被前高压制，说明这次的行情不会太好，因为前期才跌下来，机构可能才从这只股票上赚过钱离场，而且底部吸筹肯定不足。",
+   "context": "波动率都高，右侧在企稳后【站上新平台】。构成跃迁函数的竖线相比"
+  },
+  {
+   "key": "pattern:new_step|72|放量",
+   "source_type": "pattern 定义",
+   "source": "pattern:new_step",
+   "label": "pattern new_step 的定义",
+   "pos": 72,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "类似于跃迁函数走势，一根或者几根大幅上涨的强势K线比左右两侧的波动率都高，右侧在企稳后站上新平台。构成跃迁函数的竖线相比于两侧非常强势，大涨幅，放量。如果这次阶跃(机构大举买入)不是近期最强势的走势，本次阶跃的最高点依旧被前高压制，说明这次的行情不会太好，因为前期才跌下来，机构可能才从这只股票上赚过钱离场，而且底部吸筹肯定不足。",
+   "context": "于两侧非常强势，大涨幅，【放量】。如果这次阶跃(机构大举"
+  },
+  {
+   "key": "def:w-pc-11|14|稳定",
+   "source_type": "特征定义",
+   "source": "def:w-pc-11",
+   "label": "特征「站上新平台」的定义",
+   "pos": 14,
+   "name": "稳定",
+   "ids": [
+    "atom:稳定"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "稳定到一个比之前稳定价位更高的价位",
+   "context": "呈现明显的两段台阶走势⏎【稳定】到一个比之前稳定价位更高"
+  },
+  {
+   "key": "def:w-pc-11|22|稳定",
+   "source_type": "特征定义",
+   "source": "def:w-pc-11",
+   "label": "特征「站上新平台」的定义",
+   "pos": 22,
+   "name": "稳定",
+   "ids": [
+    "atom:稳定"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "稳定到一个比之前稳定价位更高的价位",
+   "context": "阶走势⏎稳定到一个比之前【稳定】价位更高的价位"
+  },
+  {
+   "key": "def:w-pc-26|8|放量",
+   "source_type": "特征定义",
+   "source": "def:w-pc-26",
+   "label": "特征「平台交界放量」的定义",
+   "pos": 8,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "阶跃发生时，伴随放量",
+   "context": "阶跃发生时，伴随【放量】"
+  },
+  {
+   "key": "def:w-pc-40|7|放量",
+   "source_type": "特征定义",
+   "source": "def:w-pc-40",
+   "label": "特征「触底放量」的定义",
+   "pos": 7,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "在一路下跌后，放量，然后下跌趋势不再延续，似乎是通过放量来支撑住下跌",
+   "context": "在一路下跌后，【放量】，然后下跌趋势不再延续，"
+  },
+  {
+   "key": "def:w-pc-40|26|放量",
+   "source_type": "特征定义",
+   "source": "def:w-pc-40",
+   "label": "特征「触底放量」的定义",
+   "pos": 26,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "在一路下跌后，放量，然后下跌趋势不再延续，似乎是通过放量来支撑住下跌",
+   "context": "趋势不再延续，似乎是通过【放量】来支撑住下跌"
+  },
+  {
+   "key": "def:w-pc-115|100|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 100,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": false,
+   "line": "1. 派发必须伴随下跌迹象。",
+   "context": "离场」⏎都要有：⏎1. 【派发】必须伴随下跌迹象。⏎  "
+  },
+  {
+   "key": "def:w-pc-115|140|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 140,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-11-22「派发必须伴随下跌迹象」",
+   "context": " 2026-11-22「【派发】必须伴随下跌迹象」⏎有一"
+  },
+  {
+   "key": "def:w-pc-115|243|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 243,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-12-02「就是阶跃的涨幅被后续的下跌快速而猛烈的吃掉，那么就是派发」",
+   "context": "速而猛烈的吃掉，那么就是【派发】」⏎  出处：f-pc-"
+  },
+  {
+   "key": "def:w-pc-115|306|持续阴跌",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 306,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": false,
+   "line": "2. 拉升后持续阴跌、回吐得多，没有支撑。",
+   "context": "话加：大半⏎2. 拉升后【持续阴跌】、回吐得多，没有支撑。⏎"
+  },
+  {
+   "key": "def:w-pc-115|343|持续阴跌",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 343,
+   "name": "持续阴跌",
+   "ids": [
+    "atom:持续阴跌"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": true,
+   "line": "  出处：f-pc-107「08-01 后持续阴跌，且回吐比例太大，坐实派发」",
+   "context": "-107「08-01 后【持续阴跌】，且回吐比例太大，坐实派"
+  },
+  {
+   "key": "def:w-pc-115|349|回吐比例太大",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 349,
+   "name": "回吐比例太大",
+   "ids": [
+    "atom:回吐比例太大"
+   ],
+   "is_atom_name": true,
+   "is_feature_name": false,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": true,
+   "line": "  出处：f-pc-107「08-01 后持续阴跌，且回吐比例太大，坐实派发」",
+   "context": "8-01 后持续阴跌，且【回吐比例太大】，坐实派发」⏎  出处："
+  },
+  {
+   "key": "def:w-pc-115|358|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 358,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：f-pc-107「08-01 后持续阴跌，且回吐比例太大，坐实派发」",
+   "context": "跌，且回吐比例太大，坐实【派发】」⏎  出处：账本 ne"
+  },
+  {
+   "key": "def:w-pc-115|391|放量",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 391,
+   "name": "放量",
+   "ids": [
+    "w-pc-19"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": false,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-12-02「“放量上涨 + 长期阴跌没有支撑”」",
+   "context": "2026-12-02「“【放量】上涨 + 长期阴跌没有支"
+  },
+  {
+   "key": "def:w-pc-115|475|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 475,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-11-22「「涨幅过大」有利于确认是派发，但不足以确认是派发」",
+   "context": "「涨幅过大」有利于确认是【派发】，但不足以确认是派发」⏎"
+  },
+  {
+   "key": "def:w-pc-115|485|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 485,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-11-22「「涨幅过大」有利于确认是派发，但不足以确认是派发」",
+   "context": "认是派发，但不足以确认是【派发】」⏎反证：⏎1. 当天有"
+  },
+  {
+   "key": "def:w-pc-115|567|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 567,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-12-02「IXHL 07-25 不算派发，跌幅不够而且，当天是一个阳线，说明有稳住的可能性(不看未来)」",
+   "context": "XHL 07-25 不算【派发】，跌幅不够而且，当天是一"
+  },
+  {
+   "key": "def:w-pc-115|644|派发",
+   "source_type": "特征定义",
+   "source": "def:w-pc-115",
+   "label": "特征「派发」的定义",
+   "pos": 644,
+   "name": "派发",
+   "ids": [
+    "w-pc-115"
+   ],
+   "is_atom_name": false,
+   "is_feature_name": true,
+   "atom_relation": "在没标的字里",
+   "atom": null,
+   "own_definition": true,
+   "quote_line": true,
+   "line": "  出处：账本 new_step 2026-12-02「CAPR 12-05 也不算派发，跌幅相对于涨幅还是比较小的，而且可以看到当天阳线，且 close 大于前一日，这些都是稳住的迹象」",
+   "context": "PR 12-05 也不算【派发】，跌幅相对于涨幅还是比较"
+  }
+ ]
+}

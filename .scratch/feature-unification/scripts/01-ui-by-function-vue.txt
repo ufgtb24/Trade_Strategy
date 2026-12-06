@@ -1,0 +1,112 @@
+components/AnnotationNotices.vue | 1: <template> | 39 50 71
+components/AnnotationNotices.vue | 161: const deleted = computed(() => { | 167 168 169
+components/AnnotationNotices.vue | 223: function label(c: AnnConflict): string | null { | 224
+components/AnnotationSidebar.vue | 1: <template> | 15
+components/AnnotationSidebar.vue | 44: const view = useViewStore() | 45
+components/AtomPeek.vue | 1: <template> | 3 6 27
+components/AtomPeek.vue | 46: <script setup lang="ts"> | 80 83
+components/AtomPeek.vue | 120: const lineNos = computed(() => (place.value && peek.atom !== null ? atomLineNos(place.value, peek.atom) : [])) | 120
+components/AtomPeek.vue | 122: const marks = computed(() => (place.value && peek.atom !== null ? peekMarks(place.value, peek.atom) : [])) | 122
+components/AtomPeek.vue | 205: <style scoped> | 219 221 222
+components/BoxName.vue | 14: const name = computed(() => ann.nameOf(props.box.feature)) | 14
+components/BoxPanel.vue | 1: <template> | 15 17 18 20 21 22 25 28 32 33 36 66 74 75 76 100
+components/BoxPanel.vue | 113: <script setup lang="ts"> | 136
+components/BoxPanel.vue | 224: const feature = computed(() => (sel.value?.box.feature ? ann.featureById.get(sel.value.box.feature) ?? null :  | 224
+components/BoxPanel.vue | 225: const picking = computed(() => !!sel.value && (!sel.value.box.feature || ann.renaming)) | 225
+components/BoxPanel.vue | 232: const suggestions = computed(() => (ann.state | 233
+components/BoxPanel.vue | 239: const kidWords = computed(() => (feature.value && ann.state | 239 240
+components/BoxPanel.vue | 244: const seenKey = computed(() => `${sel.value?.box.id}|${feature.value?.id}`) | 244
+components/BoxPanel.vue | 245: const attrWords = computed(() => { | 246 248 251
+components/BoxPanel.vue | 259: const hasChild = (w: string) => | 260
+components/BoxPanel.vue | 284: <style scoped> | 285
+components/ChartArea.vue | 1: <template> | 65
+components/DefinitionField.vue | 1: <template> | 3 7
+components/DefinitionField.vue | 25: const props = defineProps<{ feature: AnnFeature }>() | 25
+components/DefinitionField.vue | 37: const draft = ref(props.feature.definition ?? '') | 37
+components/DefinitionField.vue | 38: const area = ref<HTMLTextAreaElement | null>(null) | 43 44
+components/DefinitionField.vue | 55: async function startEdit(): Promise<void> { | 56
+components/DefinitionField.vue | 63: function save(): void { | 66
+components/DefinitionField.vue | 69: function cancel(): void { | 71
+components/FeatureBlockView.vue | 1: <template> | 2 6 8 14 15 24
+components/FeatureBlockView.vue | 28: <script setup lang="ts"> | 39
+components/FeatureBlockView.vue | 46: const name = computed(() => ann.nameOf(props.block.feature) ?? props.block.feature) | 46
+components/FeatureBlockView.vue | 47: const inKey = computed<CountKey>(() => ({ kind: 'in', feature: props.block.feature })) | 47
+components/FeatureBlockView.vue | 48: const attrs = computed(() => attrsUsed(props.samples, props.block.feature)) | 48
+components/FeatureBlockView.vue | 49: const attrKey = (w: string): CountKey => ({ kind: 'attr', feature: props.block.feature, attr: w }) | 49
+components/FeatureBlockView.vue | 70: <style scoped> | 71 72
+components/FeaturesPanel.vue | 1: <template> | 2 3 6 8 10 13 15 31 39
+components/FeaturesPanel.vue | 59: <script setup lang="ts"> | 74
+components/FeaturesPanel.vue | 81: const USAGE_TIP = bi('boxes using it as feature / as attr (judged true or false); across all charts and patter | 81 82
+components/FeaturesPanel.vue | 83: const PREVIEW_TIP = bi('boxes that will change: as feature / as attr', '会改动的框：as feature / as attr | 83
+components/FeaturesPanel.vue | 85: const MERGED_TIP = bi('boxes changed by the merge: as feature / as attr', '这次 merge 改动的框：as feat | 85
+components/FeaturesPanel.vue | 99: const features = computed(() => ann.state?.features ?? []) | 99
+components/FeaturesPanel.vue | 100: const usage = computed(() => (ann.state ? featureUsage(ann.state) : new Map())) | 100
+components/FeaturesPanel.vue | 103: const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid) | 103
+components/FeaturesPanel.vue | 105: const allCollapsed = computed(() => features.value.every(f => isCollapsed(f.id))) | 105
+components/FeaturesPanel.vue | 133: <style scoped> | 134
+components/FeedbackPage.vue | 1: <template> | 39 40 51 53 56 61 76
+components/FeedbackPage.vue | 133: <script setup lang="ts"> | 190 192 194
+components/FeedbackPage.vue | 243: const countOf = (g: FeedbackGroup, status: 'matched' | 'unjudged') => groupCount(g, status, fb.statusById) | 245 246 247 253
+components/FeedbackPage.vue | 293: const placesOf = (g: FeedbackGroup): AtomPlaces => | 294
+components/FeedbackPage.vue | 302: function toText(atom: string): void { | 302 305
+components/FeedbackPage.vue | 327: const renameOk = (atom: string) => validRename(atom, renameText(renameTyped.value)) | 327
+components/FeedbackPage.vue | 329: const mergeN = computed(() => { | 331 332
+components/FeedbackPage.vue | 336: function rename(atom: string): void { | 336 338 340
+components/FeedbackPanel.vue | 1: <template> | 46
+components/FeedbackPanel.vue | 111: <script setup lang="ts"> | 194 195
+components/FeedbackPanel.vue | 208: const props = defineProps<{ | 210
+components/FeedbackPanel.vue | 225: const openPlaces = (atom: string) => peek.open(atom, { from: fb.panelHints?.selfId ?? null }) | 225
+components/FeedbackPanel.vue | 227: const atomLocate = useAtomLocateStore() | 227
+components/FeedbackPanel.vue | 228: const locate = { can: (atom: string) => atomLocate.canLocate(atom), go: (atom: string) => { atomLocate.locate( | 228
+components/KlineChart.vue | 1: <template> | 69
+components/KlineChart.vue | 97: <script setup lang="ts"> | 135
+components/KlineChart.vue | 208: const annOrder = computed(() => featureOrder(ann.state ? patternSamples(ann.state, ann.currentPattern) : [])) | 208
+components/KlineChart.vue | 220: const annLanes = computed<Lane[]>(() => { | 222 223 225
+components/KlineChart.vue | 233: const cmpLayout = computed(() => { | 237 238
+components/KlineChart.vue | 366: function featureOfNode(node: string): string | null { | 366 368
+components/KlineChart.vue | 536: const bandExtras = computed<Record<string, BandLabelExtra>>(() => { | 543 545
+components/KlineChart.vue | 1390: const annGestures = createAnnotateGestures({ | 1420
+components/LinesEditor.vue | 1: <template> | 72 73 74 75 76 81 82 100 101 104 105 107 129 133 136
+components/LinesEditor.vue | 142: <script setup lang="ts"> | 248 254 257
+components/LinesEditor.vue | 268: export interface LinesOps { | 272
+components/LinesEditor.vue | 308: const props = withDefaults(defineProps<{ | 336 339
+components/LinesEditor.vue | 347: const ATOM_HINT = biJoin([bi('atom: one thing, to pick again at other places. Its words cannot be edited, only | 347 349
+components/LinesEditor.vue | 351: const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a line as a 原子, one thing to | 351 353
+components/LinesEditor.vue | 537: const featsOf = (line: DraftLine): FeatureMark[] => (props.hints ? featureMarks(line.text, props.hints.pool.fe | 537
+components/LinesEditor.vue | 540: function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; parts: HlPart[] }[] { | 540 544 545 558
+components/LinesEditor.vue | 561: const atomsOf = (i: number): readonly AtomSpan[] => props.lines[i]?.atoms ?? [] | 561
+components/LinesEditor.vue | 677: const markable = computed(() => { | 680
+components/LinesEditor.vue | 683: const curAtom = computed<string | null>(() => { | 686
+components/LinesEditor.vue | 691: const placesN = computed(() => (curAtom.value === null ? 0 | 692
+components/LinesEditor.vue | 702: function onSelChange() { | 707 709 711 714
+components/LinesEditor.vue | 742: function onHover(i: number, e: MouseEvent) { | 747 749
+components/LinesEditor.vue | 772: function carryCompCuts(ed: Edit, fresh: AtomSpan[]) { | 774
+components/LinesEditor.vue | 778: function commitLine(i: number, el: HTMLTextAreaElement, r: { text: string; atoms: AtomSpan[]; caret: number }) | 778 783
+components/LinesEditor.vue | 794: function onInput(i: number, e: Event) { | 813 817 818 819 823 829
+components/LinesEditor.vue | 854: function onCompEnd(i: number) { | 862
+components/LinesEditor.vue | 876: function dropAtom(i: number, a: AtomSpan) { | 883
+components/LinesEditor.vue | 888: function mark(i: number) { | 892 894
+components/LinesEditor.vue | 897: function setAtoms(i: number, el: HTMLTextAreaElement, atoms: AtomSpan[], s: number, e: number) { | 897 899
+components/LinesEditor.vue | 907: function unmark(i: number) { | 912 913
+components/LinesEditor.vue | 933: const hintCols = computed(() => { | 936 937
+components/LinesEditor.vue | 961: function refreshHint() { | 975 981
+components/LinesEditor.vue | 1005: const HINT_FEATURE = bi('feature: ', 'feature：') | 1005
+components/LinesEditor.vue | 1008: const HINT_ATOM = bi('atom: one thing, put in as a whole', 'atom：一件事，整个放进来') | 1008
+components/LinesEditor.vue | 1014: function hintTitle(it: HintItem): Bi { | 1015 1019
+components/LinesEditor.vue | 1026: function pickHint(it: HintItem) { | 1045 1046 1047 1048
+components/LinesEditor.vue | 1060: function onKey(i: number, e: KeyboardEvent) { | 1100 1109 1110 1112 1117 1119 1120 1122 1138 1140 1142 1144
+components/LinesEditor.vue | 1164: <style scoped> | 1213 1221 1222 1252
+components/MemberChain.vue | 71: const nameOf = (id: string) => ann.nameOf(box(id).feature) ?? 'unnamed' | 71
+components/PatternPanel.vue | 1: <template> | 68 71 73 74
+components/PatternPanel.vue | 97: <script setup lang="ts"> | 110
+components/PatternPanel.vue | 139: const SKELETON_TIP = bi('top-level 特征 of the member boxes, in order; nested boxes and attrs left out', | 139 140
+components/PatternPanel.vue | 155: const blocks = computed(() => (unsorted.value ? [] : featureBlocks(samples.value, daysOf, featureOrder(samples | 155
+components/PeekChart.vue | 6: <script setup lang="ts"> | 20
+components/SamplePanel.vue | 86: <script setup lang="ts"> | 118
+components/SamplePanel.vue | 206: const openPlaces = (atom: string) => peek.open(atom, { from: sn.hints?.selfId ?? null }) | 206
+render/chart.ts | 148: export interface BandLabelExtra { feature?: string | null; tag?: string | null; tagTip?: Bi | null } | 148
+render/chart.ts | 741: export function buildSubDecorGraphics( | 819 820
+render/compareLayout.ts | 28: export function compareLinks( | 30 59
+render/peekChart.ts |  | 19
+render/selSnapshot.ts | 22: export interface SnapCtx { | 31
+render/selSnapshot.ts | 81: export function snapshotOf(path: SelPath, c: SnapCtx): Snapshot | null { | 109
