@@ -10,8 +10,8 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 - 出处挂了没有:释义、每条条目、每条口径下都挂了出处;「会话加」标出的字在那一条的措辞里找得到。只查得出
   有没有挂、有没有标,查不出措辞是不是越出了原话,那一层靠用户看全文时确认。例图不要求挂出处(用户在题里选
   「这里不算」也会记成例图,那不是他说出内容的话),挂了的照样核;
-- 出处引文:这一次新挂的出处,引的原话在它所指的地方逐字找得到(写法见下);指着反馈的,和 note 只差一个改过名的
-  引用(note 里那一处主动引用是特征现在的名字,引文里是它以前的名字)也算找得到(mentions.renamed_back),别的差异
+- 出处引文:这一次新挂的出处,引的原话在它所指的地方逐字找得到(写法见下);指着反馈的,和 note 只差改过名的引用
+  (note 里那几处主动引用是特征现在的名字,引文里是它以前的名字)也算找得到(mentions.renamed_back),别的差异
   照旧报;
 - 定义的锁(上一版是四段写法时):同一编号的条目、口径措辞不改字;新加的条目取这一段现有最大号之后的号,新加的
   口径取这一条现有最大号之后的号;留下来的释义、条目、口径、例图,原来挂的出处一条不少。删掉、改了的编号不复用,
@@ -25,7 +25,7 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 ----------
 一行「出处：<所指处><原话>」。原话用「」括起,可以连着几段(「…」「…」),里面可以嵌套「」;最后一个」之后
 不再有字。所指处三种:
-    f-pc-107「跌回去了」             这条反馈的 note(新写法的反馈是各行原话连起来的那个 note;只差一个改过名的
+    f-pc-107「跌回去了」             这条反馈的 note(新写法的反馈是各行原话连起来的那个 note;只差改过名的
                                      引用也算,见上)
     账本 new_step 2026-11-22「…」     这个 pattern 的会话账本里,这一天记下的固定句里的用户原话(ledger.decisions 认出的
                                      quote;理由、改法这些会话自己写的字不算)
@@ -159,16 +159,16 @@ def _old_texts(old_text: Optional[str]) -> list[str]:
     return out
 
 
-def _feedback_notes(state: Mapping, history: Optional[Mapping] = None) -> dict:
-    """状态里全部反馈:{编号: [note, 改名前可能的样子…]}。后几样是 note 里一处改过名的主动引用换回旧名的样子
-    (mentions.renamed_back;history 是名字历史 by_name):引文和它们之一逐字对得上,就是只差一个改过名的引用。"""
-    features = state.get("features", [])
-    out = {}
-    for c in state.get("charts", []):
-        for f in c.get("feedback", []):
-            m = text_marks("feedback", f)
-            out[f["id"]] = [f.get("note") or "", *renamed_back(m["text"], m["atoms"], features, history)]
-    return out
+def _feedback_notes(state: Mapping) -> dict:
+    """状态里全部反馈:{编号: 反馈}。"""
+    return {f["id"]: f for c in state.get("charts", []) for f in c.get("feedback", [])}
+
+
+def _note_texts(fb: Mapping, features: list, history: Optional[Mapping]) -> list[str]:
+    """引文要在哪些字里找:反馈 fb 的 note,加上 note 里改过名的主动引用换回旧名的样子(mentions.renamed_back;
+    history 是名字历史 by_name)。引文和后几样之一逐字对得上,就是只差改过名的引用。"""
+    m = text_marks("feedback", fb)
+    return [fb.get("note") or "", *renamed_back(m["text"], m["atoms"], features, history)]
 
 
 def _ledger_quotes(rows: list, date: str) -> list[str]:
@@ -177,7 +177,7 @@ def _ledger_quotes(rows: list, date: str) -> list[str]:
 
 
 def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, old_text: Optional[str],
-                    ledger: LedgerRows) -> list[str]:
+                    ledger: LedgerRows, features: list, history: Optional[Mapping]) -> list[str]:
     """一条新挂的出处在所指处找不找得到;找得到为 []。"""
     head = f"{part} 的出处「{raw}」"
     if src is None:
@@ -188,7 +188,7 @@ def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, 
     if src.kind == FEEDBACK:
         if src.fid not in notes:
             return [f"{head}：标注里没有反馈 {src.fid}"]
-        where, texts = f"反馈 {src.fid} 的 note", notes[src.fid]
+        where, texts = f"反馈 {src.fid} 的 note", _note_texts(notes[src.fid], features, history)
     elif src.kind == LEDGER:
         try:
             rows = ledger(src.pattern)
@@ -300,13 +300,14 @@ def check_definition(new_text: str, old_text: Optional[str], state: Mapping, led
     rep.attached = _attached_problems(new)
     rep.lock = _lock_problems(old, new)
     known = {s for _, obj in (_entries(old) if old.structured else []) for s in obj.sources}
-    notes = _feedback_notes(state, history)
+    notes = _feedback_notes(state)
     for part, obj in _entries(new):
         for raw in obj.sources:
             if raw in known:
                 continue
             rep.checked += 1
-            rep.quotes += _quote_problems(part, raw, parse_source(raw), notes=notes, old_text=old_text, ledger=ledger)
+            rep.quotes += _quote_problems(part, raw, parse_source(raw), notes=notes, old_text=old_text, ledger=ledger,
+                                          features=state.get("features", []), history=history)
     return rep
 
 

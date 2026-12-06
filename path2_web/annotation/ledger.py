@@ -1202,7 +1202,7 @@ def _check_issue(issue) -> str:
     """升级的组名(同摘要「升级」:旧反馈是 issue 名——带 issue 值的写 issue 值,如 i-pc-1,不带的写它那一处的反馈编号;
     一行一行写的反馈是特征组(特征编号,如 w-pc-3)、共享的一行的共享标识,或 `<反馈编号>/<行号>`)。一个词,不能有空白、
     括号、顿号、逗号、半角双引号(句子用（）括住组名)。按原子成组的旧写法 `atom:<原子的字>` 不再收:现在按特征成组,
-    账本里也没有这种存量(原子并入特征 spec agent 默认 D27)。"""
+    账本里也没有这种存量(.scratch/feature-unification/spec.md agent 默认 D27)。"""
     if isinstance(issue, str) and issue.startswith("atom:"):
         raise LedgerError(f"组名 {issue!r} 是按原子成组的旧写法:一行一行写的反馈现在按特征成组,组名写特征编号(w-…),"
                           "照摘要「升级」里的组名抄")
@@ -1612,6 +1612,16 @@ def record_consent(path, fids: Sequence[str], quote: str, *, where: Optional[str
 
 
 # ───────────────────────── 引特征条目 ─────────────────────────
+def _feature_named(feature, features: Sequence[Mapping]) -> tuple[str, str]:
+    """特征(编号或名字,见 find_feature) → (编号, 现在的特征名);特征名里有「」或「；」(写进句子认不回来)
+    → LedgerError。"""
+    f = find_feature(feature, features)
+    name = check_text(f.get("name"), "特征名")
+    if "「" in name or "」" in name or "；" in name:
+        raise LedgerError(f"特征名「{name}」里有「」或「；」,写进账本会认不回来:请用户在页面上改个名字再记")
+    return f["id"], name
+
+
 _PART = re.compile(r"^\s*(都要有|有一种就算|辅证|反证)\s*(\d+)\s*(?:/\s*口径\s*(\d+)\s*)?$")
 _RE_CITE = re.compile(_D + CITE_MARK + r"(会话读出|用户定)）：(w-[^\s「」,，、:：/]+-\d+)「(＿*)」"
                       r"(都要有|有一种就算|辅证|反证) (\d+)(?: / 口径 (\d+))?，拿来(挡|要求)")
@@ -1693,9 +1703,7 @@ def _feature_item(feature, item: str, features: Sequence[Mapping]) -> tuple[str,
     口径 → LedgerError(列出有哪几条)。"""
     from path2_web.annotation.feature_definition import parse_definition
     f = find_feature(feature, features)
-    name = check_text(f.get("name"), "特征名")
-    if "「" in name or "」" in name or "；" in name:
-        raise LedgerError(f"特征名「{name}」里有「」或「；」,写进引用会认不回来:请用户在页面上改个名字再引")
+    name = _feature_named(f["id"], features)[1]
     role, number, measure = parse_part(item)
     d = parse_definition(f.get("definition"))
     if not d.structured:
@@ -1870,7 +1878,7 @@ _RE_FEATURE_SOURCE = re.compile(_D + re.escape(FEATURE_SOURCE_MARK) + r"(w-[^\s�
 
 @dataclass(frozen=True)
 class FeatureSource:
-    """条件行里的一句「出自特征」:这条条件出自特征 fid(认编号;name 是写下时的名字,只给人看,改名后照样留着)。
+    """条件行里的一句「出自特征」:这条条件出自特征 fid(认编号;name 是写下时的特征名,只给人看,改名后照样留着)。
     role 等几项是这条条件对着这个特征定义里的哪一条(没写为 None):by 是谁认的,session(会话读出,缺省)/ user
     (用户在题里定的);只用来找定义里那句话,不当归段的依据。"""
     date: str
@@ -1904,7 +1912,7 @@ def feature_sources(state) -> list:
     return out
 
 
-def feature_lines(state: Mapping, pattern: str, history: Optional[Mapping] = None) -> dict:
+def feature_lines(state: Mapping, pattern: str, history: Optional[Mapping]) -> dict:
     """这个 pattern 的反馈与样本原话里引用了各特征的行:{特征编号: [(记录编号, 行号)…]}(按记录先后,不重复)。
     认引用照 feature_checks.mention_places(主动引用、自动匹配都算,退出的不算;history 是名字历史 by_name,写着旧名的
     主动引用照它认)。state 是 read_annotations 的 state(这一轮里按定格时的)。命令行外壳与轮次检查调它,本模块的
@@ -1920,25 +1928,18 @@ def feature_lines(state: Mapping, pattern: str, history: Optional[Mapping] = Non
     return out
 
 
-def _feature_named(feature, features: Sequence[Mapping]) -> tuple[str, str]:
-    """特征(编号或名字,见 find_feature) → (编号, 现在的名字);名字里有「」或「；」(写进句子认不回来)→ LedgerError。"""
-    f = find_feature(feature, features)
-    name = check_text(f.get("name"), "特征名")
-    if "「" in name or "」" in name or "；" in name:
-        raise LedgerError(f"特征名「{name}」里有「」或「；」,写进账本会认不回来:请用户在页面上改个名字再记")
-    return f["id"], name
 
 
-def feature_source_sentence(feature, *, lines: Mapping, features: Sequence[Mapping], item: Optional[str] = None,
+def feature_source_sentence(feature, *, refs: Mapping, features: Sequence[Mapping], item: Optional[str] = None,
                             by: str = "session") -> str:
-    """一句「出自特征」:`出自特征 <特征编号>「<特征名>」[，<段> <n>[ / 口径 <m>]（会话读出|用户定）]`。名字是写下时
-    的名字,改名后照样留着,认的是编号。features 是标注里的特征(read_annotations 的 state["features"]),lines 是
-    feature_lines 的结果:这个特征要在这个 pattern 的反馈或样本原话里被引用过。给了 item 就写明这条条件对着这个特征
+    """一句「出自特征」:`出自特征 <特征编号>「<特征名>」[，<段> <n>[ / 口径 <m>]（会话读出|用户定）]`。特征名是写下
+    时的,改名后照样留着,认的是编号。features 是标注里的特征(read_annotations 的 state["features"]),refs 是
+    feature_lines 的结果({特征编号: [(记录编号, 行号)…]}):这个特征要在这个 pattern 的反馈或样本原话里被引用过。给了 item 就写明这条条件对着这个特征
     定义里的哪一条(核对同 cite_sentence),by 缺省 session(会话读出,不记成用户的)。"""
     fid, name = _feature_named(feature, features)
-    if not lines.get(fid):
+    if not refs.get(fid):
         names = {f["id"]: f.get("name") for f in features}
-        have = "、".join(f"{names.get(x, x)}（{x}）" for x in lines if lines[x]) or "(还没有引用)"
+        have = "、".join(f"{names.get(x, x)}（{x}）" for x in refs if refs[x]) or "(还没有引用)"
         raise LedgerError(f"这个 pattern 的反馈与样本原话里没有引用特征「{name}」({fid});引用了的有: {have}")
     s = f"{FEATURE_SOURCE_MARK}{fid}「{name}」"
     if item is None:
@@ -1949,11 +1950,11 @@ def feature_source_sentence(feature, *, lines: Mapping, features: Sequence[Mappi
     return s + f"，{part}（{CITE_BY[by]}）"
 
 
-def record_feature_source(path, feature_keys: Sequence[str], *, lines: Mapping, features: Sequence[Mapping],
+def record_feature_source(path, feature_keys: Sequence[str], *, refs: Mapping, features: Sequence[Mapping],
                           item: Optional[str] = None, by: str = "session", where: Optional[str] = None,
                           row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
                           head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
-    """在条件行上写明它出自哪几个特征(每个一句「出自特征」,见 feature_source_sentence;lines、features 同那里):接在
+    """在条件行上写明它出自哪几个特征(每个一句「出自特征」,见 feature_source_sentence;refs、features 同那里):接在
     where(重名时加 row,或只给 row)那一行后面,开头词不动;new=True 新起一行(要给 where、head)。每个特征要在这一行
     from 里至少一条记录的原话里被引用:from 记各处编号,特征记它们共有的那件事。给了 item 只能给一个特征。那一行已经
     记过同一个特征(按编号认,改过名也算同一个)、同一条的,不重写。"""
@@ -1964,11 +1965,11 @@ def record_feature_source(path, feature_keys: Sequence[str], *, lines: Mapping, 
         raise LedgerError("要给至少一个 --feature")
     if item is not None and len(fids) != 1:
         raise LedgerError("--item 只能配一个 --feature(说的是这条条件对着这个特征定义里的哪一条)")
-    sentences = [feature_source_sentence(f, lines=lines, features=features, item=item, by=by) for f in fids]
+    sentences = [feature_source_sentence(f, refs=refs, features=features, item=item, by=by) for f in fids]
     idxs = None if new else _need_rows(lay, where=where, row=row)
     ids = set(from_ids) if new else _row_ids(lay, idxs)
     for f in fids:
-        at = list(dict.fromkeys(rid for rid, _ in lines[f]))
+        at = list(dict.fromkeys(rid for rid, _ in refs[f]))
         if not set(at) & ids:
             raise LedgerError(f"特征 {f} 在 {'、'.join(at)} 的原话里被引用,{'--from' if new else '这一行的 from'} "
                               "里一条都没有:from 记引用它的各处编号")
@@ -2092,7 +2093,8 @@ def _check_line(addr, records: Mapping) -> tuple:
 def reads_sentence(nodes: Sequence[str], lines: Sequence[str] = (), *, records: Optional[Mapping] = None,
                    app_nodes=None) -> str:
     """一句「读哪一段」:`读哪一段：<node>[、<node>…][（出自 <记录编号>/<行号>[、…]）]`。nodes 是这条条件读的段
-    (node 名;给了 app_nodes 时要是这个 app 现在的 node);lines 是它从哪几行推出(要给 records,同 atom_sentence)。"""
+    (node 名;给了 app_nodes 时要是这个 app 现在的 node);lines 是它从哪几行推出(要给 records:标注里这个 pattern 的反馈与
+    样本 {编号: 记录},同 reading_sentence)。"""
     nodes = list(dict.fromkeys(nodes or ()))
     if not nodes:
         raise LedgerError("要给至少一个 node(这条条件读的是哪个 node 的段)")

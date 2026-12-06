@@ -43,6 +43,7 @@ tests/path2_web/fixtures/mention_examples.json(唯一的事实来源,不另抄�
 """
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence, Union
 
@@ -167,15 +168,16 @@ def mentions(body: Body, kind: Optional[str], features: Sequence[Mapping], *, ow
 
 def renamed_back(text: str, atoms: Sequence, features: Sequence[Mapping],
                  history: Optional[Mapping] = None) -> list:
-    """text 改名之前可能的样子,会话拿存下的引文(特征定义的出处、账本里读法所指的那一行)对现在的原话时用:只差一个
-    改过名的引用的算对上,别的差异照旧报(规格 .scratch/feature-unification/spec.md 第 11 节 R19、agent 默认 D21)。
-    这不是认法,前端没有对应,也不进共用例句表。
+    """text 改名之前可能的样子,会话拿存下的引文(特征定义的出处、账本里读法所指的那一行)对现在的原话时用:差的地方
+    都是改过名的引用就算对上,别的差异照旧报(规格 .scratch/feature-unification/spec.md 第 11 节 R19、agent 默认
+    D21)。这不是认法,前端没有对应,也不进共用例句表。
 
     改名把主动引用里的字换成新名字(规格第 6 节),所以只看主动引用:atoms 是 text 里各处主动引用的 [起, 止)
     (store.text_marks / body_marks 的 atoms)。一处的字正是某个特征现在的名字(features 同 mentions,名字去掉首尾
-    BLANK 后比),而名字历史 history({旧名: [特征编号…]},同 mentions)里这个特征以前还叫过别的名字,就把这一处换成
-    其中一个旧名,得出一种样子;一次只换一处(两处都改过名的不在内)。没标的字、没改过名的特征的引用不换。返回全部
-    这样的样子(不含 text 本身),没有为 []。"""
+    BLANK 后比),而名字历史 history({旧名: [特征编号…]},同 mentions)里这个特征以前还叫过别的名字,这一处就可以
+    换回其中一个旧名。返回这几处各取现名或一个旧名的全部组合(不含一处都没换的 text 本身);没有这样的主动引用为 []。
+    没标的字、没改过名的特征的引用不换;被删掉的特征叫过的名字不在名字历史里(store 模块说明「改名、合并与名字
+    历史」),所以只差一个被并掉的名字的照旧对不上。"""
     current: dict = {}
     for f in features:
         name = (f.get("name") or "").strip(BLANK)
@@ -185,9 +187,19 @@ def renamed_back(text: str, atoms: Sequence, features: Sequence[Mapping],
     for old, fids in (history or {}).items():
         for fid in fids:
             former.setdefault(fid, []).append(old)
-    out = []
-    for s, e in atoms:
+    slots = []
+    for s, e in sorted(atoms):
         word = text[s:e]
-        olds = dict.fromkeys(o for fid in current.get(word, ()) for o in former.get(fid, ()) if o != word)
-        out += [text[:s] + o + text[e:] for o in olds]
+        olds = list(dict.fromkeys(o for fid in current.get(word, ()) for o in former.get(fid, ()) if o != word))
+        if olds:
+            slots.append((s, e, [word, *olds]))
+    out = []
+    for pick in itertools.product(*(words for _, _, words in slots)):
+        if all(w == text[s:e] for w, (s, e, _) in zip(pick, slots)):
+            continue
+        parts, at = [], 0
+        for w, (s, e, _) in zip(pick, slots):
+            parts += [text[at:s], w]
+            at = e
+        out.append("".join(parts) + text[at:])
     return out

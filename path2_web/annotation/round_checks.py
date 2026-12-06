@@ -1142,11 +1142,11 @@ def _line_tokens(rid: str, k: int, line: Mapping) -> set:
 
 
 def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Mapping, records: Mapping,
-                        mod, by_feature: Optional[Mapping] = None) -> list[str]:
+                        mod, feature_refs: Mapping) -> list[str]:
     """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
     node 里(或是它们的子段);不在的,覆盖那几行的清单条里要有一条在第二段(问过用户)。哪几行推出它:「读哪一段」声明里写了
     「出自」的就是那几行(按它们挂的 node 的并核:一条条件可以出自几行;其中没挂 node 的不算,都没挂就不核);没写的,取这一行
-    「出自特征」那几个特征在 from 的记录里被引用的行(by_feature 是 ledger.feature_lines 的结果,按特征编号认;同样只拿
+    「出自特征」那几个特征在 from 的记录里被引用的行(feature_refs 是 ledger.feature_lines 的结果,按特征编号认;同样只拿
     挂了 node 的),再没有就取 from 里这些记录挂了 node 的全部行——这两种退路
     逐行核,每一行都对得上才放、每一行都对不上才要进第二段,
     有的行对得上、有的对不上就看不出是从哪一行推出的,要用 reads 写明「出自」。读的段:
@@ -1171,7 +1171,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
         if not headed:
             continue
         got, declared, why = _row_reads(row, specs)
-        cited = {x for f in feature_sources(state) for x in (by_feature or {}).get(f.fid, ())}
+        cited = {x for f in feature_sources(state) for x in feature_refs.get(f.fid, ())}
         if declared:      # 声明的行里没挂 node 的谈不上读错 node,只拿挂了的核;都没挂就不核
             src = [(rid, k, records[rid]["lines"][k - 1]) for rid, k in declared
                    if rid in records and k <= len(records[rid].get("lines") or ())

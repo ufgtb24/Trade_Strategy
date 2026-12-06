@@ -261,7 +261,7 @@ def _features(cfg) -> list:
     return read_annotations(cfg if cfg is not None else load_config())["state"]["features"]
 
 
-def _read(cfg, pattern: str, round_file: str | None) -> tuple[dict, dict]:
+def _state_and_history(cfg, pattern: str, round_file: str | None) -> tuple[dict, dict]:
     """标注的状态和名字历史 by_name(只经 read_annotations 读;cfg 缺省读网页那份配置)。给了 round 文件就按它定格时的
     标注(快照里的 seen),否则按现在的。"""
     from path2_web.annotation.store import read_annotations
@@ -277,8 +277,8 @@ def _read(cfg, pattern: str, round_file: str | None) -> tuple[dict, dict]:
 
 
 def _state(cfg, pattern: str, round_file: str | None) -> dict:
-    """标注的状态(时点同 _read)。"""
-    return _read(cfg, pattern, round_file)[0]
+    """标注的状态(时点同 _state_and_history)。"""
+    return _state_and_history(cfg, pattern, round_file)[0]
 
 
 def _records(cfg, pattern: str, round_file: str | None) -> dict:
@@ -357,8 +357,8 @@ def run(a, cfg: dict | None = None) -> str:
         return L.record_reading(path, a.fid, a.line, a.text, records=_records(cfg, a.pattern, a.round), where=a.where,
                                 row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
     if a.cmd == "source":
-        state, history = _read(cfg, a.pattern, a.round)
-        return L.record_feature_source(path, a.feature, lines=L.feature_lines(state, a.pattern, history),
+        state, history = _state_and_history(cfg, a.pattern, a.round)
+        return L.record_feature_source(path, a.feature, refs=L.feature_lines(state, a.pattern, history),
                                        features=state["features"], item=a.item, by="user" if a.user else "session",
                                        where=a.where, row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
     if a.cmd == "cutref":

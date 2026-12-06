@@ -150,7 +150,7 @@ from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.feature_checks import FAILED, PICKED, by_feature
 from path2_web.annotation.ledger import IN_APP_HEADS, readings, standardizations_in
 from path2_web.annotation.mentions import AUTO_MATCHED, MARKED, renamed_back
-from path2_web.annotation.store import cut_span, read_annotations, text_marks
+from path2_web.annotation.store import body_marks, cut_span, read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
 from path2_web.config import DEFAULT_CONFIG, load_config
@@ -1717,7 +1717,7 @@ def _digest_place(fb: Mapping, link: str, status: str, tag: Optional[str], buys:
 
 def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples: Mapping, buys: Mapping,
                    has_app: bool, m: Optional[Mapping], cuts: Optional[Mapping] = None, *,
-                   features: list = (), history: Optional[Mapping] = None) -> list[str]:
+                   features: list, history: Optional[Mapping]) -> list[str]:
     """「issue」一节:picked 的反馈按 issue 分组(_issue_groups),每组的 nodes、note 全文、账本里指着它的条件
     (连同读法过时,_stale_readings;features、history 是这一轮的特征与名字历史,同那里)、
     各处的状态与按天拆开的买点日。有处还在买的组在前,有还没评或 lost 的其次。answer、dag 不输出。末尾是
@@ -1793,12 +1793,12 @@ def _note_block(fb: Mapping) -> list[str]:
             *[f"  - 第 {k} 行 > {text}" for k, text in rows]]
 
 
-def _stale_readings(conds: list, picked: Mapping, ids: list, features: list = (),
-                    history: Optional[Mapping] = None) -> list[str]:
+def _stale_readings(conds: list, picked: Mapping, ids: list, features: list,
+                    history: Optional[Mapping]) -> list[str]:
     """这一组记录(反馈或样本,ids;picked 是它们的 {编号: 记录})上账本条件行 conds 记的读法(ledger.readings)里,
     所指的那一行记下之后改了字(指纹对不上)或已经没有字的,逐条点出:那条读法已经不指原来那句,不再照着读。没有这样
-    的读法时为空。那一行和记下时只差一个改过名的引用(_renamed_line:一处主动引用换回旧名后指纹对得上)不算改了字;
-    features、history 是特征与名字历史(by_name),不给就只认指纹原样对上。"""
+    的读法时为空。那一行和记下时只差改过名的引用(_renamed_line:改过名的主动引用换回旧名后指纹对得上)不算改了字;
+    features、history 是这一轮的特征与名字历史(by_name)。"""
     out = []
     for row in conds:
         for r in readings(row.get("state")):
@@ -1815,19 +1815,17 @@ def _stale_readings(conds: list, picked: Mapping, ids: list, features: list = ()
 
 
 def _renamed_line(rec: Mapping, k: int, features: list, history: Optional[Mapping]) -> list:
-    """记录 rec(反馈或样本)的 note 第 k 行改名之前可能的样子:这一行里一处改过名的主动引用换回旧名
-    (mentions.renamed_back,一次只换一处)。行号同 plan_marks「note 的行」;没有这一行为 []。"""
-    m = text_marks("sample" if str(rec.get("id", "")).startswith("s-") else "feedback", rec)
-    rows = m["text"].split("\n")
-    if not 1 <= k <= len(rows):
+    """记录 rec(反馈或样本)的 note 第 k 行改名之前可能的样子:这一行里改过名的主动引用换回旧名
+    (mentions.renamed_back)。带 lines 的记录第 k 行就是 lines 的第 k 行(note 由各行连起来);旧写法的 note 没有
+    主动引用,没有这一行也为 []。"""
+    lines = rec.get("lines") or []
+    if not 1 <= k <= len(lines):
         return []
-    lo = sum(len(x) + 1 for x in rows[:k - 1])
-    hi = lo + len(rows[k - 1])
-    return renamed_back(rows[k - 1], [(s - lo, e - lo) for s, e in m["atoms"] if lo <= s and e <= hi],
-                        features, history)
+    m = body_marks(lines[k - 1]["body"])
+    return renamed_back(m["text"], m["atoms"], features, history)
 
 def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mapping, buys: Mapping,
-                    has_app: bool, conds: list = (), history: Optional[Mapping] = None) -> list[str]:
+                    has_app: bool, conds: list = (), *, history: Optional[Mapping]) -> list[str]:
     """「样本」一节:这个 pattern 的全部样本,和 app 相反的排前;每张带 note、结论和它收的成员框,以及账本条件行 conds
     里挂在这张样本上、所指的那一行记下之后改了字的读法(读法过时,同 issue 一节;history 是名字历史)。"""
     lines = ["## 样本", ""]
@@ -2420,4 +2418,4 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
                      + _digest_cuts(cuts, samples, feedback, buys, has_app, conds)
                      + _digest_pos_conflicts(link, samples, picked, cuts)
                      + _digest_samples(link, samples, boxes, features, buys, has_app, conds,
-                                       read["name_history"]["by_name"]) + tail)
+                                       history=read["name_history"]["by_name"]) + tail)

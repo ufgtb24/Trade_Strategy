@@ -26,6 +26,7 @@ RECOGNIZERS = ("head_of", "decisions", "cites", "readings", "cut_refs", "reads",
 
 
 def _plain(x):
+    """识别结果(数据类、元组)转成能写进 JSON、能逐项比的普通值。"""
     if dataclasses.is_dataclass(x):
         return {k: _plain(v) for k, v in dataclasses.asdict(x).items()}
     if isinstance(x, (list, tuple)):
@@ -34,6 +35,7 @@ def _plain(x):
 
 
 def scan(folder: Path) -> dict:
+    """逐份读拷贝目录里的账本:读前读后的 sha256、各行经现有识别函数认出的结果、两样旧写法的存量。"""
     from path2_web.annotation import ledger as L
     out = {"files": {}}
     for f in sorted(folder.iterdir()):
@@ -57,6 +59,7 @@ def scan(folder: Path) -> dict:
 
 
 def compare(a: dict, b: dict) -> int:
+    """改前、改后两份 scan 结果逐份、逐行、逐个两版都有的识别函数比;有不同返回 1。"""
     bad = 0
     for name, fa in a["files"].items():
         fb = b["files"].get(name)
@@ -78,6 +81,7 @@ def compare(a: dict, b: dict) -> int:
 
 
 def main() -> int:
+    """命令行:给拷贝目录就重数(--out 存 JSON),给 --compare 就比两份 JSON。"""
     p = argparse.ArgumentParser()
     p.add_argument("folder", nargs="?")
     p.add_argument("--out")

@@ -1454,7 +1454,7 @@ def test_feature_source_written_and_read_back(mp):
     """出自特征一过:接在那一行后面,开头词不动、只动那一行,每个特征一句「出自特征 <编号>「<名字>」」(名字或编号都
     认得出特征)、认得回来(缺省会话读出,不带条目);对着定义里哪一条时写明谁认的;别的固定句照旧认得出;同一句不重写;
     新起一行要给 head。"""
-    out = L.record_feature_source(mp, ["持续阴跌", "w-pc-40"], lines=SRC_LINES, features=SRC_FEATURES,
+    out = L.record_feature_source(mp, ["持续阴跌", "w-pc-40"], refs=SRC_LINES, features=SRC_FEATURES,
                                   where="bo.today", date="2026-11-30")
     assert "接着写了条件 第 3 行" in out
     state = _session(mp)["conditions"][2]["state"]
@@ -1464,12 +1464,12 @@ def test_feature_source_written_and_read_back(mp):
         ("2026-11-30", "w-pc-41", "持续阴跌", None, "session"), ("2026-11-30", "w-pc-40", "派发", None, "session")]
     assert [d.kind for d in L.decisions(state)] == ["said"] and L.cites(state) == []
     text = _read(mp)
-    assert L.record_feature_source(mp, ["w-pc-41"], lines=SRC_LINES, features=SRC_FEATURES,
+    assert L.record_feature_source(mp, ["w-pc-41"], refs=SRC_LINES, features=SRC_FEATURES,
                                    where="bo.today") == "这一行已经记了这几句,没写"
     assert _read(mp) == text
-    L.record_feature_source(mp, ["派发"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
+    L.record_feature_source(mp, ["派发"], refs=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
                             where="bo.today", date="2026-11-30")
-    L.record_feature_source(mp, ["w-pc-40"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 1 / 口径 1",
+    L.record_feature_source(mp, ["w-pc-40"], refs=SRC_LINES, features=SRC_FEATURES, item="有一种就算 1 / 口径 1",
                             by="user", where="bo.today", date="2026-11-30")
     state = _session(mp)["conditions"][2]["state"]
     assert state.endswith("；2026-11-30 出自特征 w-pc-40「派发」，有一种就算 2（会话读出）"
@@ -1480,9 +1480,9 @@ def test_feature_source_written_and_read_back(mp):
         ("w-pc-40", "派发", "有一种就算", 1, 1, "有一种就算 1 / 口径 1", "user")]
     assert [d.kind for d in L.decisions(state)] == ["said"] and L.cites(state) == []
     with pytest.raises(L.LedgerError, match="--head"):
-        L.record_feature_source(mp, ["耗时较久"], lines=SRC_LINES, features=SRC_FEATURES, where="step.long", new=True,
+        L.record_feature_source(mp, ["耗时较久"], refs=SRC_LINES, features=SRC_FEATURES, where="step.long", new=True,
                                 from_ids=["f-pc-2"])
-    L.record_feature_source(mp, ["耗时较久"], lines=SRC_LINES, features=SRC_FEATURES, where="step.long", new=True,
+    L.record_feature_source(mp, ["耗时较久"], refs=SRC_LINES, features=SRC_FEATURES, where="step.long", new=True,
                             from_ids=["f-pc-2"], head="unmeasured", date="2026-11-30")
     assert _session(mp)["conditions"][-1] == {"where": "step.long", "from": ["f-pc-2"],
                                               "state": "unmeasured 2026-11-30 出自特征 w-pc-42「耗时较久」"}
@@ -1491,37 +1491,37 @@ def test_feature_source_written_and_read_back(mp):
 def test_feature_source_found_by_id_after_rename(mp):
     """记下之后特征改了名:按编号仍找得到这一行,写下时的名字原样留着;用新名字再记同一个特征(同一条)认得出是
     同一个,不重写。"""
-    L.record_feature_source(mp, ["持续阴跌"], lines=SRC_LINES, features=SRC_FEATURES, where="bo.today",
+    L.record_feature_source(mp, ["持续阴跌"], refs=SRC_LINES, features=SRC_FEATURES, where="bo.today",
                             date="2026-11-30")
     renamed = [dict(f, name="缓慢阴跌") if f["id"] == "w-pc-41" else f for f in SRC_FEATURES]
     rows = _session(mp)["conditions"]
     hit = [(i, s.name) for i, r in enumerate(rows, 1) for s in L.feature_sources(r["state"]) if s.fid == "w-pc-41"]
     assert hit == [(3, "持续阴跌")]
     text = _read(mp)
-    assert L.record_feature_source(mp, ["缓慢阴跌"], lines=SRC_LINES, features=renamed,
+    assert L.record_feature_source(mp, ["缓慢阴跌"], refs=SRC_LINES, features=renamed,
                                    where="bo.today") == "这一行已经记了这几句,没写"
     assert _read(mp) == text
 
 
 @pytest.mark.parametrize("call, pattern", [
-    (lambda p: L.record_feature_source(p, ["高位出货"], lines=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
+    (lambda p: L.record_feature_source(p, ["高位出货"], refs=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
      "标注里没有叫「高位出货」的特征"),
-    (lambda p: L.record_feature_source(p, ["底部平稳"], lines=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
+    (lambda p: L.record_feature_source(p, ["底部平稳"], refs=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
      "这个 pattern 的反馈与样本原话里没有引用特征「底部平稳」(w-pc-8);引用了的有: 持续阴跌（w-pc-41）、派发（w-pc-40）、"
      "耗时较久（w-pc-42）"),
-    (lambda p: L.record_feature_source(p, ["耗时较久"], lines=SRC_LINES, features=SRC_FEATURES, where="bo.calm"),
+    (lambda p: L.record_feature_source(p, ["耗时较久"], refs=SRC_LINES, features=SRC_FEATURES, where="bo.calm"),
      "特征 w-pc-42 在 f-pc-2 的原话里被引用,这一行的 from 里一条都没有"),
-    (lambda p: L.record_feature_source(p, ["耗时较久"], lines=SRC_LINES, features=SRC_FEATURES, where="step.long",
+    (lambda p: L.record_feature_source(p, ["耗时较久"], refs=SRC_LINES, features=SRC_FEATURES, where="step.long",
                                        new=True, from_ids=["s-pc-2"], head="noted"), "--from 里一条都没有"),
-    (lambda p: L.record_feature_source(p, ["持续阴跌", "派发"], lines=SRC_LINES, features=SRC_FEATURES,
+    (lambda p: L.record_feature_source(p, ["持续阴跌", "派发"], refs=SRC_LINES, features=SRC_FEATURES,
                                        item="有一种就算 2", where="bo.today"), "--item 只能配一个 --feature"),
-    (lambda p: L.record_feature_source(p, ["派发"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 3",
+    (lambda p: L.record_feature_source(p, ["派发"], refs=SRC_LINES, features=SRC_FEATURES, item="有一种就算 3",
                                        where="bo.today"), "现在的定义里没有「有一种就算 3」"),
-    (lambda p: L.record_feature_source(p, ["持续阴跌"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
+    (lambda p: L.record_feature_source(p, ["持续阴跌"], refs=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
                                        where="bo.today"), "定义不是四段写法"),
-    (lambda p: L.record_feature_source(p, ["派发"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
+    (lambda p: L.record_feature_source(p, ["派发"], refs=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
                                        by="both", where="bo.today"), "谁认的只能是"),
-    (lambda p: L.record_feature_source(p, [], lines=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
+    (lambda p: L.record_feature_source(p, [], refs=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
      "要给至少一个 --feature"),
     (lambda p: L.append_condition(p, "出自特征 w-pc-41「持续阴跌」", where="bo.today"), "这一句改用 source"),
 ])
@@ -1724,7 +1724,7 @@ def test_feature_source_name_with_brackets_refused(mp):
     """特征名里带「」或「；」:写进句子会认不回来,拒写并请用户在页面上改名,原文件不变。"""
     feats = [{"id": "w-pc-9", "name": "他说「不行」"}]
     with pytest.raises(L.LedgerError, match="写进账本会认不回来"):
-        L.record_feature_source(mp, ["w-pc-9"], lines={"w-pc-9": [("f-pc-1", 1)]}, features=feats,
+        L.record_feature_source(mp, ["w-pc-9"], refs={"w-pc-9": [("f-pc-1", 1)]}, features=feats,
                                 where="bo.no_chase")
     assert _read(mp) == BASE
 
