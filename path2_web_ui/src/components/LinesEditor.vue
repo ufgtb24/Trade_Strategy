@@ -1281,6 +1281,9 @@ defineExpose({ focusLine, growAll, takeEnter })
    正好在原子开头时补回原子左边那道深色竖条(白底会盖住它) */
 .ln-atom .ln-feat { background: #fff; text-underline-offset: 1px; }
 .ln-atom .ln-feat.is-head { box-shadow: inset 2px 0 0 #555; }
+/* 退出:字中间一道黑横线(和否认的日期划掉同一种画法;不靠颜色,高亮层里的字是透明的,线色另给);不加底色、不加边距
+   (会和字错开)。和特征名的下划线(实线、虚线)、别的股票的日期(波浪线)、原子(灰底)都分得开 */
+.ln-exit { text-decoration-line: line-through; text-decoration-color: var(--ink); text-decoration-thickness: 1.5px; }
 /* 别的股票的日期:高亮层里的字是透明的,只画一道黑色波浪下划线(不靠颜色) */
 .ln-date-mark { text-decoration: underline wavy var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .ln-foreign { gap: 4px; }

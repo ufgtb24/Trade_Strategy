@@ -39,7 +39,7 @@ async function mountEditor(start: DraftLine[], withPlaces = true, groups: string
   const located: string[] = []
   const ops: LinesOps = {
     focus: (i) => { cur.value = i },
-    setText: (i, text, atoms) => { lines.value = setText(lines.value, i, text, atoms); return cur.value },
+    setText: (i, text, atoms, exits) => { lines.value = setText(lines.value, i, text, atoms, exits); return cur.value },
     split: (i, at) => { lines.value = splitLine(lines.value, i, at); cur.value = i + 1 },
     mergeUp: (i) => { const r = mergeUp(lines.value, i); if (!r) return null; lines.value = r.lines; return r.caret },
     restore: (ls, c) => { lines.value = ls; cur.value = c },
