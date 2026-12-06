@@ -1207,9 +1207,9 @@ describe('一行一行写:新形状的存取与旧反馈改成新写法(D11)', (
     await enterCompare(view)
     fb.open({ id: 'f-pc-1' })
     expect(fb.panelLeaves).toBe(0)
-    // 光标在第一行(写着字):点 node 按钮另起一行;点原来点出的那个挂在这一行
+    // 光标在第一行(写着字):点 node 挂在这一行(不另起一行)
     fb.focusLine(0)
-    expect(fb.toggleNode('step', true)).toBe(0)
+    expect(fb.toggleNode('step')).toBe(0)
     expect(fb.panel?.lines.map(l => [l.text, l.nodes.map(b => b.node)])).toEqual([['阶跃太短', ['step']], ['当天追高', []]])
     expect(fb.panelNew).toBe(true)
     expect(fb.panelUnplaced).toEqual(['today'])               // 还没挂到任何一行:存了就不再记
@@ -1226,21 +1226,21 @@ describe('一行一行写:新形状的存取与旧反馈改成新写法(D11)', (
     expect(ann.state!.charts.find(c => c.symbol === 'BBB')!.feedback![0].issue).toBe('i-pc-4')
   })
 
-  it('原来点出的都挂上了就不再列;拿掉又列出来;点 node 按钮照起一行的规矩(写了字另起一行)', async () => {
+  it('原来点出的都挂上了就不再列;拿掉又列出来;点 node 按钮同一条规矩(写了字也挂在当前行,不另起一行)', async () => {
     const { view, fb } = await setup(olds())
     await enterCompare(view)
     fb.open({ id: 'f-pc-1' })
     fb.focusLine(0)
-    fb.toggleNode('step', true)
+    fb.toggleNode('step')
     fb.focusLine(1)
-    fb.toggleNode('today', true)
+    fb.toggleNode('today')
     expect(fb.panel?.lines[1].nodes).toEqual([TODAY_08])      // 这一处第一个买点日 01-08 那一组
     expect(fb.panelUnplaced).toEqual([])
-    fb.toggleNode('today', true)
+    fb.toggleNode('today')
     expect(fb.panelUnplaced).toEqual(['today'])
-    expect(fb.toggleNode('today')).toBe(2)                    // 当前行写着字:另起一行
+    expect(fb.toggleNode('today')).toBe(1)                    // 当前行写着字:照样挂在这一行
     expect(fb.panel?.lines.map(l => [l.text, l.nodes.map(b => b.node)]))
-      .toEqual([['阶跃太短', ['step']], ['当天追高', []], ['', ['today']]])
+      .toEqual([['阶跃太短', ['step']], ['当天追高', ['today']]])
     expect(fb.panelUnplaced).toEqual([])
   })
 

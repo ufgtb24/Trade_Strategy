@@ -9,7 +9,7 @@
  * 这里只换草稿里的 lines、cur、cuts 三个键,别的键原样留着。
  *
  * 草稿一行一行写(行的规则见 annotate/draftLines.ts):每行是行首挂的 node 加原话;cur 是当前行(光标在哪一行)。
- * - toggleNode 点一个 node 按钮:当前行行首已有它就拿掉,没有就加到当前行(还没写字时)或在它下面另起一行,块里的
+ * - toggleNode 点一个 node 按钮:当前行行首已有它就拿掉,没有就加到当前行(写没写字都是当前行,不另起一行),块里的
  *   见到的段、版本、对应的基准 event 起止在这一下现取(annotate/lineHeads.ts 的 headBlock,取这只股票这一次现算的结果;
  *   还没有结果、或宿主说这一处挂不了时点不了,canAttach);setLineText / splitLine / mergeUp 改字(连同原子)、另起一行、
  *   并回上一行;replaceLines 是原话编辑器的撤销 / 重做把各行整个换掉;
@@ -38,7 +38,7 @@
  * - 现象时段(只有 host.stretchable 的宿主,即反馈面板;正样本不挂,spec 第 8 节;原子反馈 spec 第 2 节「两种槽」
  *   「起一行」):toggleStretch 是点 `+stretch`——当前行已有现象时段就拿掉,否则等你在主图上拖一段
  *   (同补认那一层 await_drag;Esc 退出等待、什么都不留),拖完那一刻照当前行定落到哪一行(draftLines.ts 的
- *   placeStretch:当前行还没写字、也没有现象时段就挂在这一行,否则另起一行),点一根 = 一天;stretchDates 重拖一行已有的
+ *   placeStretch:总是当前行,不另起一行),点一根 = 一天;stretchDates 重拖一行已有的
  *   现象时段(行数变了就不再等:行号对不上了);stretchToDay 切换终点「到当天」。拨日期与挂现象时段各管各的:拨出的
  *   段不搬成现象时段(要改说位置,先 Backspace 撤回那一头,再 `+stretch` 拖一段)。
  * - 副图 band 上的横杠(原子反馈 spec 第 2 节「图上」,annotate/cutBars.ts):bars 是这份草稿各行行首的块画成的横杠,
@@ -266,17 +266,16 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
 
   /**
    * 点一个 node 按钮(规则见 annotate/draftLines.ts 的 toggleNode):返回加到或拿掉的那一行(界面把光标放进去),
-   * 点不了(没有草稿、canAttach 为假且是要加上)时返回 -1。加上时块里的四样现取(headBlock)。onLine 为真(点的是
-   * 旧反馈里原来点出的 node)时,当前行写了字也挂在这一行:用户把光标放进哪一行,就挂到哪一行。
+   * 点不了(没有草稿、canAttach 为假且是要加上)时返回 -1。加上时块里的四样现取(headBlock)。
    */
-  function toggleNode(node: string, onLine = false): number {
+  function toggleNode(node: string): number {
     const d = draft.value
     if (!d) return -1
     const sh = shapes.value, v = ver.value
     const onCur = d.lines[d.cur]?.nodes.some(b => b.node === node) ?? false
     if (!onCur && (!canAttach.value || !sh || !v)) return -1
     const r = toggleLineNode(d.lines, d.cur, node,
-                             () => headBlock(sh!, host.place(d), node, host.storedRefs(d), v!, 0, fallback.value), onLine)
+                             () => headBlock(sh!, host.place(d), node, host.storedRefs(d), v!, 0, fallback.value))
     setLines(r.lines, r.cur)
     return r.cur
   }

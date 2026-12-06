@@ -13,19 +13,18 @@ import { linesNote, type AnnLine, type AnnLineNode } from '../src/annotate/model
 const block = (node: string): AnnLineNode => ({ node, seen: [['2025-01-02', '2025-01-03']], ver: 'v1', seen_from: 'hit' })
 const line = (text: string, ...nodes: string[]): DraftLine => ({ text, nodes: nodes.map(block) })
 
-describe('起一行:点 node 按钮', () => {
+describe('挂 node:点 node 按钮(总是当前行,不另起一行)', () => {
   it('当前行还没写字:加到这一行的行首;再点一个也加在同一行', () => {
     let r = toggleNode([blankLine()], 0, 'step', () => block('step'))
     expect(r.cur).toBe(0)
     r = toggleNode(r.lines, r.cur, 'new_plat', () => block('new_plat'))
     expect(r).toEqual({ lines: [line('', 'step', 'new_plat')], cur: 0 })
   })
-  it('当前行已写了字:在它下面另起一行、行首是它,当前行落到新的一行', () => {
+  it('当前行已写了字:照样加到这一行的行首,不另起一行,当前行不变(写完话再补挂)', () => {
     const r = toggleNode([line('阶跃太短', 'step'), line('后面那行')], 0, 'old_plat', () => block('old_plat'))
-    expect(r).toEqual({ lines: [line('阶跃太短', 'step'), line('', 'old_plat'), line('后面那行')], cur: 1 })
-  })
-  it('只有空白的字不算写了字', () => {
-    expect(toggleNode([line('  ')], 0, 'step', () => block('step')).lines).toEqual([line('  ', 'step')])
+    expect(r).toEqual({ lines: [line('阶跃太短', 'step', 'old_plat'), line('后面那行')], cur: 0 })
+    expect(toggleNode([line('没挂过的一行')], 0, 'step', () => block('step')))
+      .toEqual({ lines: [line('没挂过的一行', 'step')], cur: 0 })
   })
   it('当前行行首已有它:拿掉(写了字也一样),不现取块', () => {
     let called = false
@@ -191,12 +190,12 @@ describe('note 可以不写的记录要存的内容(optionalNoteContent,正样�
 
 describe('现象时段(行首的另一种槽)', () => {
   const st = { start: '2025-01-02', end: '2025-01-06' }
-  it('拖完落到哪一行:当前行还没写字、也没有现象时段就挂这一行;写了字或已有现象时段就另起一行', () => {
+  it('拖完总是落到当前行:写没写字都一样,不另起一行;当前行已有现象时段就换成这一段', () => {
     expect(placeStretch([line('', 'step')], 0, st)).toEqual({ lines: [{ ...line('', 'step'), stretch: st }], cur: 0 })
-    expect(placeStretch([line('派发'), line('后面')], 0, st))
-      .toEqual({ lines: [line('派发'), { text: '', nodes: [], stretch: st }, line('后面')], cur: 1 })
+    expect(placeStretch([line('派发', 'step'), line('后面')], 0, st))
+      .toEqual({ lines: [{ ...line('派发', 'step'), stretch: st }, line('后面')], cur: 0 })
     const had = { ...line(''), stretch: { start: '2025-01-03', end: '2025-01-03' } }
-    expect(placeStretch([had], 0, st)).toEqual({ lines: [had, { text: '', nodes: [], stretch: st }], cur: 1 })
+    expect(placeStretch([had], 0, st)).toEqual({ lines: [{ ...line(''), stretch: st }], cur: 0 })
   })
   it('改、拿掉一行的现象时段;挂了现象时段就算有行首(存成新形状、不能并回上一行)', () => {
     const lines = setStretch([line('a'), line('b')], 1, st)

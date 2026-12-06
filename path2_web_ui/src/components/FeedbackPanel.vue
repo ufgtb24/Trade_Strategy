@@ -61,7 +61,7 @@
           <button v-for="n in p.legacy" :key="n" type="button"
                   :class="['ann-btn', { on: fb.panelCurNodes.includes(n) }]" data-testid="feedback-legacy-node" :data-node="n"
                   :title="tipText(LEGACY_HINT)" :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
-                  @mousedown.prevent @click="toggleNode(n, true)">{{ n }}</button>
+                  @mousedown.prevent @click="toggleNode(n)">{{ n }}</button>
         </div>
       </template>
 
@@ -131,18 +131,18 @@
  *     在原话编辑器的提示列表里(见下 lines);
  *   · nodes:node 按钮,拓扑里的全部 node、按 band 的顺序(按钮文字同 band 表头:node 名等宽 + 对到它的用户特征名
  *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
- *     虚线框)。点一个 = 挂到当前行的行首(当前行已写了字就在下面另起一行),按钮加黑边表示当前行挂着它,
+ *     虚线框)。点一个 = 挂到当前行的行首(写没写字都是当前行,不另起一行),按钮加黑边表示当前行挂着它,
  *     再点一下拿掉;这只股票的 app 还没跑出结果时点不了(块里的日期从它取)。没有可点的写灰字 none;
  *   · stretch:紧接 nodes 下面单独一行,只有 `+stretch` 一个按钮(不混在 node 按钮里,免得被当成又一个 node),给当前行
  *     挂现象时段(这一行说的事出在哪几天,不表态任何 node 怎么切):点了等你在主图上拖一段
- *     (按钮虚线框;点一根 = 一天;拖完落到当前行——还没写字、也没有现象时段时——或在它下面另起一行,光标落到那一行;
+ *     (按钮虚线框;点一根 = 一天;拖完落到当前行,写没写字都一样,光标落到那一行;
  *     Esc 只退出等待,再按才关面板;再点一下不再等);当前行已挂着时按钮亮着,再点拿掉。终点到当天、重拖在行首那一块上;
  *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂:
- *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(写了字也挂在这一行,不另起),再点拿掉;
+ *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(同上面的 node 按钮),再点拿掉;
  *     只改字时存回仍是旧形状、它们照旧;挂了行首或标了原子要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
  *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 issue leaving(存了就离开它,别处不动);
  *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
- *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行;选中自己打的一段字点 `to atom`
+ *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 或工具行的 `+line` 另起一行;选中自己打的一段字点 `to atom`
  *     (Alt+M)标成原子,原子里的字改不了、只能整个删,Ctrl+Z 撤销走编辑器自己的快照栈(每打开一次清空)。
  *     提示列表(挂上 node、话还空着时,或敲字时弹出;候选是 stores/feedback.ts 的 panelHints):↑↓ 移、Enter 或点一下
  *     挑——原子插成原子、特征插入名字、整行把这一行换成写过的那一行(和那几处共享,行首照这一处现取);整行挑来、
@@ -236,16 +236,16 @@ const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
   '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
 const NODES_TITLE = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
-  + '(on a new line below if the current one already has text), click again to take it off; '
+  + '(whether or not it already has text; for a new line use Shift+Enter or +line), click again to take it off; '
   + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell',
-  'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（当前行已经写了字就在下面另起一行），再点一次拿掉；'
+  'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（写没写字都挂这一行；要另起一行用 Shift+Enter 或 +line），再点一次拿掉；'
   + '一行可以挂几个 node，也可以一个不挂（这一行不是说哪个 node，或者说不清）')
 const STRETCH_ROW_TITLE = bi("what goes on a line from here is a 现象时段, not a node: on which days the thing the line "
     + 'describes happened, without saying how any node is cut',
   '这里给一行挂的是现象时段，不是 node：说这一行讲的事出在哪几天，不表态任何 node 怎么切')
 const LINES_TITLE = bi('what is wrong with buying here, in your own words, one line per point; at least one line needs text. '
-  + 'Enter saves; Shift+Enter starts a new line',
-  '这里买有什么不对，用你自己的话写，一点一行；至少一行要有字。Enter 保存；Shift+Enter 另起一行')
+  + 'Enter saves; Shift+Enter or +line starts a new line',
+  '这里买有什么不对，用你自己的话写，一点一行；至少一行要有字。Enter 保存；Shift+Enter 或 +line 另起一行')
 const LEGACY_TITLE = bi('nodes this feedback pointed at before it had lines; they are not put on any line for you',
   '这条 feedback 还没分行时点出的 node；不会替你挂到任何一行上')
 const LEGACY_HINT = bi('put this node on the 行首 of the line the cursor is in (even if the line has text); '
@@ -365,9 +365,9 @@ const STRETCH_ON_TIP = bi('+stretch: the current line has a 现象时段; click 
   '+stretch：当前这一行挂着现象时段；点一下拿掉')
 const STRETCH_OFF_TIP = bi('+stretch: say on which days the thing this line describes happened, without saying how any node is cut: '
     + 'click, then drag a span on the 主图 (a click is one day); it goes on the current line '
-    + '(on a new line below if the current one already has text)',
+    + '(whether or not it already has text)',
   '+stretch：说这一行讲的事出在哪几天，不表态任何 node 怎么切：点一下，再在主图上拖一段（点一下算一天）；'
-    + '挂到当前这一行（当前行已经写了字就在下面另起一行）')
+    + '挂到当前这一行（写没写字都挂这一行）')
 const plusStretchTitle = computed<Bi>(() => (fb.stretchWaiting ? STRETCH_WAIT_TIP
   : fb.panelCurStretch ? STRETCH_ON_TIP : STRETCH_OFF_TIP))
 /** 点 `+stretch`:拿掉当前行的现象时段时把光标放回那一行(按钮按下不夺焦点) */
@@ -375,13 +375,13 @@ function toggleStretch() {
   const i = fb.toggleStretch()
   if (i >= 0) void editor.value?.focusLine(i)
 }
-// 现象时段拖完、挂上了:光标落到挂上的那一行(另起的那一行,或原来那一行)
+// 现象时段拖完、挂上了:光标落到挂上的那一行(当前行)
 watch(() => fb.stretchLanded, () => { const p = fb.panel; if (p) void nextTick(() => editor.value?.focusLine(p.cur)) })
 
 /** 点一个 node 按钮(挂到行首或拿掉),随后把光标放进挂到的那一行的原话里:按钮按下不夺焦点,
  *  光标在原话里不妨碍接着点别的 node。 */
-function toggleNode(n: string, onLine = false) {
-  const i = fb.toggleNode(n, onLine)
+function toggleNode(n: string) {
+  const i = fb.toggleNode(n)
   if (i >= 0) void editor.value?.focusLine(i)
 }
 

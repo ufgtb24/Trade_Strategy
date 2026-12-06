@@ -329,7 +329,8 @@ test.describe('行首的否认、补认、买点 node、见到的段的退路', 
   test('退路 ①:当前版这一处不买、有候选:块来自候选,存下的来源与重开显示一致', async ({ page }) => {
     await openCompare(page, plan.candDay)
     await openRecord(page, CAND)
-    await clickNode(page, 'step')                                      // 旧反馈那一行写了字:另起一行挂
+    await panel(page).getByTestId('feedback-add-line').click()         // 旧反馈那一行写了字:+line 另起一行再挂
+    await clickNode(page, 'step')
     await clickNode(page, 'today')
     for (const n of ['step', 'today']) await expect(blockOf(page, n)).toHaveAttribute('data-from', 'candidate')
     const [s0, e0] = plan.cand.nodes.step[0]

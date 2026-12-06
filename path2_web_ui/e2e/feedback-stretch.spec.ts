@@ -18,7 +18,7 @@ import { hitShapes } from '../src/annotate/lineHeads'
  *    feedback-stretch-main.png(面板开着时主图上面三分之一)。
  * 2. 等你拖一段时按 Esc 只退出等待、面板还开着、什么都没挂上;再按 Esc 才关面板。
  * 3. 拨出的段不搬成现象时段:拨过 step 终点(存前、存下重开)块上都没有 `to stretch`;要改说位置,Backspace 撤回那一头、
- *    再 `+stretch` 拖一段(第一行已有字,另起一行),在那一行挂上 step(一行既挂 node 又挂现象时段,行首悬停写原子按哪段
+ *    `+line` 另起一行再 `+stretch` 拖一段(点 `+stretch` 只挂当前行),在那一行写完话再补挂 step(一行既挂 node 又挂现象时段,行首悬停写原子按哪段
  *    读,D7)→ 存后那份切法记录删掉了,现象时段在第二行。
  * 4. `dates`:收起 step 的日期存一次,记录除块上的 show 外逐键不变、切法记录逐键不变;再展开存一次,与最初逐键相同。
  *
@@ -316,21 +316,24 @@ test.describe('现象时段与 dates', () => {
     await expect(toStretch).toHaveCount(0)                                    // 存下重开也没有
     await expect(panel(page).getByRole('button', { name: 'to stretch' })).toHaveCount(0)
     await panelShot(page, testInfo, 'feedback-stretch-head.png')
-    // 要改说位置:Backspace 撤回那一头,再 +stretch 拖一段(第一行已有字:另起一行)
+    // 要改说位置:Backspace 撤回那一头,+line 另起一行,再 +stretch 拖一段(点 +stretch 只挂当前行,不另起)
     await inBlock(page, 'step', 'head-date').last().click()
     await page.keyboard.press('Backspace')
     await expect(inBlock(page, 'step', 'head-date').last()).toHaveAttribute('data-state', 'app')
+    await panel(page).getByTestId('feedback-add-line').click()
+    await expect(lines(page)).toHaveCount(2)
     await plus(page).click()
     const i = await freeBarNear(page, dates, day, 1)
     const [a, b] = await dragBars(page, dates, i, 1)
     await expect(lines(page)).toHaveCount(2)
     await expect(inLine(page, 'head-stretch', 1)).toHaveAttribute('data-start', a)
     await expect(inLine(page, 'head-stretch', 1)).toHaveAttribute('data-end', b)
-    // 这一行还没写字,挂上 step:一行既挂 node 又挂现象时段,行首悬停写原子按哪段读(D7)
+    await page.keyboard.type('这几天放量滞涨')                                // 不和写过的整行同字:提示列表不弹出来接 Enter
+    // 写完话再补挂 step:挂在这一行,不另起一行;一行既挂 node 又挂现象时段,行首悬停写原子按哪段读(D7)
     await clickNode(page, 'step')
+    await expect(lines(page)).toHaveCount(2)
     await expect(inBlock(page, 'step', 'head-block', 1)).toHaveCount(1)
     expect(await inLine(page, 'head', 1).getAttribute('title')).toContain('原子 are read against the 现象时段; whole-span 原子 against the node')
-    await page.keyboard.type('这几天放量滞涨')                                // 不和写过的整行同字:提示列表不弹出来接 Enter
     await save(page)
     expect(await cutsOf(page, 'step')).toEqual([])
     const after = await feedbackOn(page, day)

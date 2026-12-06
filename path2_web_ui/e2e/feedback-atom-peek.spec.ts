@@ -220,7 +220,8 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await openCompare(page, plan.dates[plan.days[1]])
     await feedbackTab(page)
     await editB(page)
-    // 挂 step(当前行有字:另起一行)、打半行字、拨一头,光标放回第一行原子后面
+    // +line 另起一行、挂 step(点 node 只挂当前行,不另起)、打半行字、拨一头,光标放回第一行原子后面
+    await panel(page).getByTestId('feedback-add-line').click()
     await panel(page).locator('[data-testid="feedback-node"][data-node="step"]').click()
     await page.keyboard.type('半行')
     const start = panel(page).locator('[data-testid="feedback-line"]').nth(1)

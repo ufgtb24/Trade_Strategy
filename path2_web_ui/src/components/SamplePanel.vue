@@ -92,11 +92,11 @@
  * - judgment 与 delete 的悬停写分流口诀(spec 6.14 G4):当天看得出不该买 → neg,样子就不是 → 挪走,数据错了 → 删;
  * - pattern(负样本挂在 unsorted 时显示灰字 pattern?)、judgment(pos / neg);
  * - note:和反馈面板同一个原话编辑器与行首(./LinesEditor.vue;原子反馈 spec 第 8 节),状态在 stores/sampleNote.ts:
- *   · nodes:node 按钮,点一个挂到当前行的行首(当前行已写了字就在下面另起一行),再点拿掉。只在 compare 下、样本的
+ *   · nodes:node 按钮,点一个挂到当前行的行首(写没写字都是当前行,不另起一行),再点拿掉。只在 compare 下、样本的
  *     pattern 是当前 pattern、这只股票的 app 跑完时能挂(块里的日期取这只股票这一次的现算结果,这一处是样本日那一天);
  *     别的时候只列行首上挂着的(点了拿掉),一个都没有写灰字 none,悬停写为什么。没有现象时段按钮(依据在哪几天
  *     由成员框给);
- *   · 原话一行一行写:Shift+Enter 另起一行、选中自己打的字点 to atom 标成原子、提示列表里挑原子、特征或写过的整行
+ *   · 原话一行一行写:Shift+Enter 或 `+line` 另起一行、选中自己打的字点 to atom 标成原子、提示列表里挑原子、特征或写过的整行
  *     (整行是复制、不共享:只记从哪一处挑来,不问 all / only this);行首的日期照反馈面板那样拨(先点日期再滚轮或
  *     ↑↓,空格认可、Backspace 回到没动、deny、add),拨出的是同一份切法记录(和反馈里同一个 node、相交的那份);
  *   · 按键(焦点在这一块里):Enter 存(提示列表开着时是挑提示);Esc 逐层退——先收起提示列表、再退出「等你在图上
@@ -207,13 +207,13 @@ const openPlaces = (atom: string) => peek.open(atom, { from: sn.hints?.selfId ??
 const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 
 const NODES_TIP = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
-  + '(on a new line below if the current one already has text), click again to take it off. '
+  + '(whether or not it already has text; for a new line use Shift+Enter or +line), click again to take it off. '
   + 'Nodes can be put on in compare, on a sample of the current pattern, once the app has run on this symbol',
-'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（当前行已经写了字就在下面另起一行），再点一次拿掉。'
+'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（写没写字都挂这一行；要另起一行用 Shift+Enter 或 +line），再点一次拿掉。'
   + '只有在 compare 下、当前 pattern 的 sample 上、app 在这只股票上跑完之后才挂得上')
 const NOTE_TIP = bi('note on this sample, in your own words, one line per point; may stay empty. '
-  + 'Enter saves; Shift+Enter starts a new line; Esc drops the changes not saved',
-'这个 sample 的 note，用你自己的话写，一点一行；可以空着。Enter 保存；Shift+Enter 另起一行；Esc 丢掉没存的改动')
+  + 'Enter saves; Shift+Enter or +line starts a new line; Esc drops the changes not saved',
+'这个 sample 的 note，用你自己的话写，一点一行；可以空着。Enter 保存；Shift+Enter 或 +line 另起一行；Esc 丢掉没存的改动')
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc drops the changes not saved',
                     '保存（Enter）；Shift+Enter 另起一行；Esc 丢掉没存的改动')
 const UNSAVED_TIP = bi('the note or the 行首 here differ from what is saved', '这里的 note 或行首和存下的不一样')

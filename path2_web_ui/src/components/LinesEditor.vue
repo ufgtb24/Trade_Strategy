@@ -122,6 +122,9 @@
       </div>
     </div>
     <div v-if="!single" class="ann-row ln-tools">
+      <button type="button" class="ann-btn" :data-testid="`${tid}-add-line`" :title="tipText(ADD_LINE_HINT)"
+              @mousedown.prevent @click="addLine">+line</button>
+      <span class="ann-grow" />
       <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(MARK_HINT)"
               @mousedown.prevent @click="markCur">to atom</button>
       <button type="button" class="ann-btn" :data-testid="`${tid}-unmark`" :disabled="!unmarkable"
@@ -143,7 +146,9 @@
  *
  * 状态不在这里:lines、cur(当前行)由装它的一方给,改动经 ops 回调(规则见 annotate/draftLines.ts)。
  * 按键(都在这一行自己的文本区上接,先于面板的守卫;输入法组字中一概不接,组字时 Enter 上屏、Esc 取消组字):
- * - Shift+Enter:在光标处另起一行(选中了字时先删掉选中的),光标落到新一行开头;
+ * - Shift+Enter:在光标处另起一行(选中了字时先删掉选中的),光标落到新一行开头;工具行最左的 `+line`(`<tid>-add-line`)
+ *   在当前行下面加一行空的(不管光标在哪、不拆当前行的字),光标落进去;single 时没有。另起一行只有这两种,
+ *   点 node、点 `+stretch` 都只作用在当前行;
  * - Backspace 在行首(没选中字):这一行没有行首就接到上一行末尾;有行首的不并(先在 nodes 里点掉);
  * - Delete 在行末(没选中字):下一行没有行首就把它接上来;
  * - ↑ 在一行开头、↓ 在一行末尾:换到上一行末尾、下一行开头。
@@ -345,6 +350,9 @@ const PLACES_HINT = bi('places n: open the 对照窗 of the 原子 the cursor is
   + 'blind marks and samples of every pattern), one at a time beside the chart, read-only; this panel stays as it is',
   'places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback、盲看标记和 sample），在图旁边一处一处'
   + '翻着看，只读；这个面板原样不动')
+const ADD_LINE_HINT = bi('+line: add an empty line below the current one and put the cursor in it; the words of the current '
+  + 'line stay whole (Shift+Enter splits it at the cursor instead)',
+  '+line：在当前这一行下面加一行空的，光标落进去；当前行的字不拆（Shift+Enter 是在光标处拆开）')
 const PLACES_OFF_HINT = bi('places: with the cursor next to a 原子, look through the places that use it',
   'places：光标挨着一个原子时，翻看用到它的各处')
 const PLACES_NONE_HINT = bi('places 0: this 原子 is not saved at any place yet', 'places 0：这个原子还没在哪一处存下')
@@ -886,6 +894,14 @@ function unmark(i: number) {
   if (a) setAtoms(i, el, unmarkAtom(line.atoms ?? [], a), s, e)
 }
 function unmarkCur() { if (sel.value) unmark(sel.value.line) }
+/** `+line`:在当前行下面加一行空的(当前行的字不拆、行首留在原行),光标落进去;撤销栈里记成一步,同 Shift+Enter */
+function addLine() {
+  if (props.single || !props.lines.length) return
+  const i = Math.min(Math.max(props.cur, 0), props.lines.length - 1)
+  expectChange({ kind: 'edit', struct: [{ kind: 'split', i }], caret: { line: i + 1, s: 0, e: 0 } })
+  props.ops.split(i, props.lines[i].text.length)
+  void focusLine(i + 1, 0)
+}
 
 // ── 提示列表(annotate/hints.ts):挂上 node、话还空着时,在一行里敲字时,或打了触发字 `[` / `【` 时弹出 ──
 /** 列表开在哪一行(-1 为没开)、列着哪几条、↑↓ 移到第几条、挑了替换这一行从哪到光标(正在打的那一段的起点;

@@ -16,9 +16,8 @@
  * 仍是用户写的那段话(原子的字就在 text 里);整条至少一行有字才存得了(saveable)。只有末尾既没字、也没行首的
  * 空行不存(多按了一下 Shift+Enter)。存成哪种形状:有一行挂了行首、标了原子或是整行挑来的就存成新形状(needsLines)。
  *
- * - 起一行(toggleNode):点一个 node 按钮,当前行行首已有它就拿掉;没有时,当前行还没写字(去首尾空白后为空)
- *   就加到这一行的行首,已写了字就在它下面另起一行、行首是它。返回新的各行与当前行。onLine 为真时(点的是
- *   旧反馈「原来点出的」node:用户挑哪一行就挂哪一行)写了字也挂在当前行,不另起;
+ * - 挂 node(toggleNode):点一个 node 按钮,当前行行首已有它就拿掉,没有就加到当前行的行首——写没写字都是当前行,
+ *   点 node 从不另起一行(另起只有 Shift+Enter 和 `+line`:一个点击只有一个意思)。返回新的各行与当前行;
  * - 另起一行(splitLine):在光标处把一行拆成两行,行首留在前一行,后一行没有行首;原子按位置分到两行
  *   (光标吸在原子边上,拆不到原子中间;真拆到了,拆点挪到这个原子末尾,原子不被切开);
  * - 并回上一行(mergeUp):没有行首的一行接到上一行末尾(在行首按 Backspace);有行首的不并(先拿掉行首);
@@ -130,11 +129,11 @@ export function draftNodes(lines: readonly DraftLine[]): string[] {
 }
 
 /**
- * 点一个 node 按钮(规则见模块说明):返回新的各行与当前行(加到的或拿掉的那一行)。block 现取要加的那一块。
- * cur 越界时按最后一行算;onLine 为真时写了字也挂在当前行。
+ * 点一个 node 按钮(规则见模块说明):返回新的各行与当前行(加到的或拿掉的那一行,总是当前行)。block 现取要加的
+ * 那一块。cur 越界时按最后一行算。
  */
 export function toggleNode(lines: readonly DraftLine[], cur: number, node: string,
-                           block: () => AnnLineNode, onLine = false): { lines: DraftLine[]; cur: number } {
+                           block: () => AnnLineNode): { lines: DraftLine[]; cur: number } {
   const all = lines.length ? lines.map(l => ({ ...l, nodes: [...l.nodes] })) : [blankLine()]
   const i = Math.min(Math.max(cur, 0), all.length - 1)
   const line = all[i]
@@ -142,29 +141,21 @@ export function toggleNode(lines: readonly DraftLine[], cur: number, node: strin
     line.nodes = line.nodes.filter(b => b.node !== node)
     return { lines: all, cur: i }
   }
-  if (onLine || line.text.trim() === '') {
-    line.nodes.push(block())
-    return { lines: all, cur: i }
-  }
-  all.splice(i + 1, 0, { text: '', nodes: [block()] })
-  return { lines: all, cur: i + 1 }
+  line.nodes.push(block())
+  return { lines: all, cur: i }
 }
 
 /**
- * 现象时段落到哪一行(点 `+stretch` 后在主图上拖出了一段;同 toggleNode 的「起一行」):当前行还没写字(去首尾空白后
- * 为空)、也还没有现象时段,就挂在这一行;否则在它下面另起一行、行首是它。返回新的各行与挂上的那一行。cur 越界时按
- * 最后一行算。
+ * 现象时段落到哪一行(点 `+stretch` 后在主图上拖出了一段;同 toggleNode):总是当前行,写没写字都一样,不另起一行;
+ * 当前行已有现象时段时换成这一段(界面上当前行挂着时 `+stretch` 是拿掉,走不到这里)。返回新的各行与挂上的那一行。
+ * cur 越界时按最后一行算。
  */
 export function placeStretch(lines: readonly DraftLine[], cur: number, st: DraftStretch): { lines: DraftLine[]; cur: number } {
   const all = lines.length ? [...lines] : [blankLine()]
   const i = Math.min(Math.max(cur, 0), all.length - 1)
   const line = all[i]
-  if (line.text.trim() === '' && !line.stretch) {
-    all[i] = { ...line, stretch: { ...st } }
-    return { lines: all, cur: i }
-  }
-  all.splice(i + 1, 0, { text: '', nodes: [], stretch: { ...st } })
-  return { lines: all, cur: i + 1 }
+  all[i] = { ...line, stretch: { ...st } }
+  return { lines: all, cur: i }
 }
 
 /** 第 i 行的现象时段换成 st(不给 = 拿掉);返回新的各行。 */

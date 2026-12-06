@@ -142,7 +142,7 @@ describe('+stretch:等你在主图上拖一段,挂到哪一行', () => {
     expect(fbOps()[0].value.lines[0].stretch).toEqual({ start: '2025-01-07', end: '2025-01-07' })
   })
 
-  it('当前行已写了字:拖完在它下面另起一行挂上,当前行落到新的那一行;拖完的那一下记一次(宿主把光标放进去)', async () => {
+  it('当前行已写了字:拖完照样挂在这一行,不另起一行(写完话再补挂);拖完的那一下记一次(宿主把光标放进去)', async () => {
     const { fb } = await setup()
     openRange(fb)
     fb.toggleNode('step')
@@ -151,8 +151,8 @@ describe('+stretch:等你在主图上拖一段,挂到哪一行', () => {
     const was = fb.stretchLanded
     fb.takeSpan('2025-01-06', '2025-01-08')
     expect(fb.panel!.lines.map(l => [l.text, l.nodes.map(b => b.node), l.stretch ?? null])).toEqual([
-      ['阶跃太短', ['step'], null], ['', [], { start: '2025-01-06', end: '2025-01-08' }]])
-    expect(fb.panel!.cur).toBe(1)
+      ['阶跃太短', ['step'], { start: '2025-01-06', end: '2025-01-08' }]])
+    expect(fb.panel!.cur).toBe(0)
     expect(fb.stretchLanded).toBe(was + 1)
   })
 
@@ -295,8 +295,9 @@ describe('拨出的段不搬成现象时段(块上没有 to stretch)', () => {
     expect(fb.panelHeads[0][0]).not.toHaveProperty('toStretch')
     fb.resetHead(0, 0, 'end')                                             // Backspace:那一头回到没动
     expect(fb.panelHeads[0][0].end).toMatchObject({ day: '2025-01-06', state: 'app' })
+    fb.splitLine(0, fb.panel!.lines[0].text.length)                       // 另起一行(+line / Shift+Enter)再挂:点 +stretch 不另起
     fb.toggleStretch()
-    fb.takeSpan('2025-01-06', '2025-01-07')                               // 第一行已有字:另起一行
+    fb.takeSpan('2025-01-06', '2025-01-07')
     expect(fb.panel!.lines.map(l => l.stretch ?? null)).toEqual([null, { start: '2025-01-06', end: '2025-01-07' }])
     write(fb, '这几天在派发', 1)
     fb.save()

@@ -299,9 +299,9 @@ describe('这一处当前版已不买时:见到的段的退路', () => {
   it('① 有候选:取候选里这个 node 的事件(来源 candidate、版本取当前版);候选里没有的 node 退到 ③ 空白', async () => {
     const { fb } = await setup(withCharts([oldFeedback('f-pc-1', '2025-01-14')]))
     fb.open({ id: 'f-pc-1' })
-    fb.toggleNode('step', true)
-    fb.toggleNode('today', true)
-    fb.toggleNode('mark', true)
+    fb.toggleNode('step')
+    fb.toggleNode('today')
+    fb.toggleNode('mark')
     expect(fb.panel!.lines[0].nodes).toEqual([
       { node: 'step', seen: STEP_SEEN, ver: 'v1', ref: REF, seen_from: 'candidate' },
       { node: 'today', seen: [['2025-01-14', '2025-01-14']], ver: 'v1', ref: REF, seen_from: 'candidate' },
@@ -317,20 +317,21 @@ describe('这一处当前版已不买时:见到的段的退路', () => {
                                          seen_from: 'hit' }] }, { body: ['二'], nodes: [{ node: 'step', seen: STEP_SEEN, ver: 'v0' }] }] })
     const { fb } = await setup(withCharts([oldFeedback('f-pc-1', '2025-01-15'), lined]))
     fb.open({ id: 'f-pc-1' })
-    fb.toggleNode('step', true)
+    fb.toggleNode('step')
     expect(fb.panel!.lines[0].nodes).toEqual([{ node: 'step', seen: STEP_SEEN, ver: 'v0', ref: REF, seen_from: 'old' }])
     expect(fb.panelHeads[0][0]).toMatchObject({ from: 'old', dialable: true, groups: 1, group: 0 })
     fb.open({ id: 'f-pc-2' })
     expect(fb.panelHeads.map(l => l[0].from)).toEqual(['hit', null])   // 存下的块原样显示
-    fb.toggleNode('mark')                                              // 第二行写了字:另起一行挂 mark
-    expect(fb.panel!.lines.at(-1)!.nodes).toEqual([{ node: 'mark', seen: [['2025-01-08', '2025-01-08']], ver: 'v-1', ref: REF,
-                                                     seen_from: 'old' }])
+    fb.toggleNode('mark')                                              // 当前行(第二行)写了字:照样挂在这一行
+    expect(fb.panel!.lines).toHaveLength(2)
+    expect(fb.panel!.lines[1].nodes.at(-1)).toEqual({ node: 'mark', seen: [['2025-01-08', '2025-01-08']], ver: 'v-1', ref: REF,
+                                                      seen_from: 'old' })
   })
 
   it('拨 old 块:不换成当前版的段(那是写反馈那一版的),切法记录照它的版本与见到的段', async () => {
     const { ann, fb } = await setup(withCharts([oldFeedback('f-pc-1', '2025-01-15')]))
     fb.open({ id: 'f-pc-1' })
-    fb.toggleNode('step', true)
+    fb.toggleNode('step')
     fb.dialHead(0, 0, 'end', 1)
     expect(fb.save()).toBe(true)
     await ann.flushed()
@@ -348,7 +349,7 @@ describe('这一处当前版已不买时:见到的段的退路', () => {
     view.setLinkedRun(r)
     await settle()
     fb.open({ id: 'f-pc-1' })
-    fb.toggleNode('step', true)
+    fb.toggleNode('step')
     expect(fb.panelHeads[0][0]).toMatchObject({ from: 'candidate', groups: 2, group: 0 })
     fb.cycleGroup(0, 0)
     expect(fb.panel!.lines[0].nodes[0]).toEqual({ node: 'step', seen: [['2025-01-09', '2025-01-09']], ver: 'v1',
@@ -374,11 +375,11 @@ describe('这一处当前版已不买时:见到的段的退路', () => {
   it('存下的来源与重开后显示的一致(candidate、old、空白各一)', async () => {
     const { ann, fb } = await setup(withCharts([oldFeedback('f-pc-1', '2025-01-14'), oldFeedback('f-pc-2', '2025-01-15')]))
     fb.open({ id: 'f-pc-1' })
-    fb.toggleNode('step', true)
-    fb.toggleNode('mark', true)
+    fb.toggleNode('step')
+    fb.toggleNode('mark')
     expect(fb.save()).toBe(true)
     fb.open({ id: 'f-pc-2' })
-    fb.toggleNode('step', true)
+    fb.toggleNode('step')
     expect(fb.save()).toBe(true)
     await ann.flushed()
     const stored = (id: string) => ann.state!.charts[0].feedback!.find(f => f.id === id)!.lines![0].nodes!
