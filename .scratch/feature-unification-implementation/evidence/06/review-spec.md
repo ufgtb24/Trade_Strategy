@@ -22,7 +22,7 @@
 
 ## 处理
 
-- (a)1：补上报告一侧。走完（finish）时把报告草稿里写的每个 `mention:` / `feature-group:` 编号和处理清单同一个核法核一遍（round_checks `report_mention_problems`，和清单共用 `_mention_problem`），对不上就不过；`mention:<…>` 这种说明写法不算编号。只用话写、不带编号的「某条记录引用了某特征」仍然机器查不出，由会话照 skill 交代。新测试 `test_finish_report_mentions_must_be_recognized`；checklist「会话不自己加引用」、check.py 的 finish 说明、原子反馈 spec 第 12 节 K1 单位那一条同步写上「清单和报告」。
+- (a)1：补上报告一侧。走完（finish）时把报告草稿里写的每个 `mention:` / `feature-group:` 编号和处理清单同一个核法核一遍（round_checks `report_mention_problems`，和清单共用 `_mention_problem`），对不上就不过；`mention:<…>` 这种说明写法不算编号。只用话写、不带编号的「某条记录引用了某特征」仍然机器查不出，由会话照 skill 交代。新测试 `test_finish_report_mentions_must_be_recognized`；checklist「会话不自己加引用」、check.py 的 finish 说明、原子反馈 spec 第 12 节 K1 单位那一条、annotation-path2 spec 6.13「会话核新写法」同步写上「清单和报告」。取编号只收 ASCII 字母数字、`/`、`-`、`_`：最初的写法排除一串标点，编号后面紧跟的汉字（「feature-group:w-pc-14的各处」）会被吞进编号、误拦，合回前改掉，测试的放行一半加了这几种写法。
 - (a)2：证据脚本加数账本（path2_apps/*/mapping.yaml 里的 `atom:`、`atom-group:`、`escalate:atom`、「出自原子」），0 处；改动之前的 plan_marks 解析对照也改由脚本自己算。重跑后标注拷贝的输入身份不变。
 - (b)：照留，完成记录里写明。
 - (c)：revision 说明改成「组 = heads.group_places 的分组，升级、处理清单的组同它」；前端 feedback.ts 两处、FeedbackPage.vue 一处说明改成「会话侧按特征分组，和这里不同」；前端测试去掉对已改名后端测试的引用、测试标题不再说和会话侧相同（只改注释和标题，断言不动）。

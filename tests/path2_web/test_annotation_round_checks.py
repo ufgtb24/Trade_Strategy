@@ -1772,7 +1772,7 @@ def test_finish_exam_cut_needs_its_sentence(fin_heads):
 
 def test_finish_report_mentions_must_be_recognized(env):
     """R9 报告一侧(feature-unification spec 第 11 节 R9):报告草稿里写的 mention: / feature-group: 编号和处理清单同一个
-    核法——对不上定格时认出的引用就不过,`mention:<…>` 这种说明写法不算编号。有了特征「耗时较久」,f-pc-1 第 1 行
+    核法——对不上定格时认出的引用就不过,`mention:<…>`、`mention:…` 这种说明写法不算编号,编号后面紧跟的汉字不算进编号。有了特征「耗时较久」,f-pc-1 第 1 行
     「阶跃上涨耗时较久」里自动匹配出第 1 处引用。"""
     plan = _plan(sec1="1. 阶跃耗时\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 stretch:f-pc-1/1 cut:c-pc-2 "
                       "feature-group:w-pc-14 -->",
@@ -1787,8 +1787,10 @@ def test_finish_report_mentions_must_be_recognized(env):
         d.write_text(text.replace(head, f"\n{extra}\n{head}", 1), encoding="utf-8")
 
     with_line("- f-pc-1 的「耗时较久」（`mention:f-pc-1/1/1`、`feature-group:w-pc-14`；写法 "
-              "`mention:<记录编号>/<行号>/<第几处>`）")
-    assert _finish(fin, save=False).ok
+              "`mention:<记录编号>/<行号>/<第几处>`）；feature-group:w-pc-14的各处、mention:f-pc-1/1/1那一处；"
+              "写 mention:… 或 feature-group:…")
+    out = _finish(fin, save=False)
+    assert out.ok, out.problems
     with_line("- 我把「阶跃上涨」也算成引用（`mention:f-pc-1/1/2`、feature-group:w-pc-99；mention:f-pc-1/1。）")
     out = _fails(fin, "的 mention:f-pc-1/1/2 对不上:f-pc-1 第 1 行没有第 2 处引用(认出的是:第 1 处「耗时较久」"
                       "(自动匹配,w-pc-14));会话不自己加引用",

@@ -1293,13 +1293,13 @@ def _mention_problem(token: str, records: Mapping, places: Mapping, cited: set) 
     return None
 
 
-_REPORT_TOKEN = re.compile(r"(?<![\w-])((?:mention|feature-group):[^\s`<>()（）、，,;；。：.「」\"'*\[\]]+)")
+_REPORT_TOKEN = re.compile(r"(?<![A-Za-z0-9_-])((?:mention|feature-group):[A-Za-z0-9/_-]+)")
 
 
 def report_mention_problems(text: str, state: Mapping, history: Optional[Mapping], pattern: str) -> list[str]:
     """报告草稿里写的 mention: / feature-group: 编号逐个核对(R9 报告一侧,和处理清单同一个核法,见 _mention_problem):
     写法不对的、对不上这一轮认出的引用的,每处一句。state、history 是定格时的标注状态与名字历史(同摘要、同报告)。
-    `mention:<…>` 这种带尖括号的写法说明不算编号。"""
+    编号只取 ASCII 字母数字、`/`、`-`、`_`(后面紧跟的汉字、标点不算进去);`mention:<…>`、`mention:…` 这种说明写法不算编号。"""
     samples, fbs = revision._pattern_objects(state, pattern)
     records = {**samples, **fbs}
     places = places_by_record(records, state["features"], history)
