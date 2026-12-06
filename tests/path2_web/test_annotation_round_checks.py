@@ -563,6 +563,33 @@ def test_plan_each_kind_of_token_must_be_covered(one, token, words):
     assert len(out.problems) == 1 and words in out.problems[0] and f"@covers 写了 {token}" in out.problems[0]
 
 
+def test_plan_unmapped_features_follow_where_they_are_used(env):
+    """「还没对到 node 的特征」照摘要同一个口径(feature-unification spec 第 10 节):框上记了属性的、正样本原话、pattern
+    定义里引用了的都要有去处;只在 feedback 原话里引用的不要(它由原话的每一句都有去处管)。摘要「定义」一节列的
+    那几个和检查要的逐个相同。"""
+    _save(env, _pat(definition="横盘后突破，派发的不买"),
+          *[_op("feature", w, {"id": w, "name": n}) for w, n in
+            (("w-pc-5", "底部平稳"), ("w-pc-6", "稳定"), ("w-pc-7", "放量"), ("w-pc-8", "派发"), ("w-pc-9", "长下影"))],
+          _op("box", "b-pc-4", {"id": "b-pc-4", "symbol": "AAA", "feature": None, "start": D[5], "end": D[10],
+                                "attrs": {"w-pc-9": False}}),
+          _fb("f-pc-1", "AAA", D[20], note="放量不够"),
+          {**_sample("s-pc-3", "AAA", D[10]),
+           "value": {**_sample("s-pc-3", "AAA", D[10])["value"], "members": ["b-pc-4"], "note": "这里稳定了"}})
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]], D[19]: [D[20]]})}
+    R = _round(env, "2026-12-06-1.json")
+    defs = _section(_digest(env, name="p/2026-12-06-1.json"), "定义")
+    listed = defs[defs.index("还没对到 node 的特征："):defs.index("只在 feedback 原话")]
+    assert [x.split("`")[1] for x in listed.splitlines() if x.startswith("- `")] == ["w-pc-6", "w-pc-8", "w-pc-9"]
+    assert "- `w-pc-7` 放量（用在：feedback 原话 1 处）" in defs[defs.index("只在 feedback 原话"):]
+    _write_plan(R, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 s-pc-3 w-pc-6 w-pc-8 w-pc-9 -->"))
+    out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
+    assert out.ok, out.problems
+    _write_plan(R, _plan(sec1="1. 其余\n<!-- @covers 1: f-pc-1 s-pc-3 w-pc-8 w-pc-9 -->"))
+    out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 1 and "还没对到 node 的特征 w-pc-6(稳定)" in out.problems[0]
+
+
 def test_plan_missing_or_broken(one):
     out = rc.check_plan("p", one.R, cfg=one.env.cfg, registry=one.env.registry)
     assert out.problems[0].startswith("还没有处理清单 2026-11-18-1.plan.md:每轮都要写")

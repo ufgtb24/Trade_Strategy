@@ -144,10 +144,10 @@ from urllib.parse import quote, urlencode
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import heads, match, plan_marks, standardized
-from path2_web.annotation.changes import pattern_changes
+from path2_web.annotation import feature_checks, heads, match, plan_marks, standardized
+from path2_web.annotation.changes import pattern_changes, renamed_old
 from path2_web.annotation.cut_check import check_cut
-from path2_web.annotation.feature_checks import FAILED, PICKED, by_feature
+from path2_web.annotation.feature_checks import BLIND, FAILED, NEG, PICKED, POS, by_feature
 from path2_web.annotation.ledger import IN_APP_HEADS, readings, standardizations_in
 from path2_web.annotation.mentions import AUTO_MATCHED, MARKED, renamed_back
 from path2_web.annotation.store import body_marks, cut_span, read_annotations
@@ -1211,6 +1211,7 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
     # 两次定格之间写进去的旧反馈标准化那一批:旧标注先换成那一批写之后的样子(standardized.as_standardized)
     state_old = (standardized.prior_state(cfg, m["session"] or {}, prev["seen"], snap["seen"])[0] if prev
                  else state_new)
+    state_old = renamed_old(state_old, state_new, pattern)[0]   # 改名一起换的字不算改写过反馈(changes.renamed_old)
     s_old, f_old = _pattern_objects(state_old, pattern)
     s_new, f_new = _pattern_objects(state_new, pattern)
     old_buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
@@ -1293,21 +1294,20 @@ def _feature_name(features: Mapping, fid: Optional[str]) -> str:
     return features[fid]["name"] if fid in features else f"{fid}（词表里没有）"
 
 
-def _definition_features(samples: Mapping, boxes: Mapping, m: Optional[Mapping]) -> set:
-    """「定义」一节列的特征:这个 pattern 的样本收的框用到的(当特征或当属性)加上 mapping 里写了的。"""
-    used = set(m["features"]) if m is not None else set()
-    for s in samples.values():
-        for bid in s["members"]:
-            box = boxes.get(bid)
-            if box is not None:
-                used |= {box["feature"], *box.get("attrs", {})} - {None}
-    return used
+_USE_WORDS = {feature_checks.MAPPING: "mapping", feature_checks.BOX: "框 {n} 个",
+              feature_checks.PATTERN_DEFINITION: "pattern 定义 {n} 处", POS: "positive sample 原话 {n} 处",
+              NEG: "negative sample 原话 {n} 处", PICKED: "feedback 原话 {n} 处", BLIND: "盲看标记原话 {n} 处"}
 
 
-def _digest_definitions(state: Mapping, pattern: str, samples: Mapping, boxes: Mapping,
-                        m: Optional[Mapping]) -> list[str]:
-    """「定义」一节:pattern 定义原文;这个 pattern 的样本收的框用到的特征(当特征或当属性)加上 mapping 里写了的
-    特征,各带定义原文与对到的 node,没对到 node 的单列。"""
+def _use_text(counts: Mapping) -> str:
+    """一个特征用在哪(feature_checks.used_features 的一项)写成一句:「mapping、框 2 个、feedback 原话 3 处」。"""
+    return "、".join(_USE_WORDS[src].format(n=n) for src, n in counts.items())
+
+
+def _digest_definitions(state: Mapping, pattern: str, m: Optional[Mapping], uses: Mapping) -> list[str]:
+    """「定义」一节:pattern 定义原文;这个 pattern 用到的特征(uses 是 feature_checks.used_features 的结果),各带
+    编号、名字、用在哪几处、定义原文、对到的 node,分三组:对到 node 的、还没对到 node 的(feature_checks.unmapped_of,
+    同轮次检查)、只在 feedback、negative sample 原话里用到的(不进那张清单)。"""
     lines = ["## 定义", ""]
     pat = next((p for p in state["patterns"] if p["name"] == pattern), None)
     if pat is None:
@@ -1316,24 +1316,33 @@ def _digest_definitions(state: Mapping, pattern: str, samples: Mapping, boxes: M
         lines += ["pattern 定义：", *_quoted(pat.get("definition")), ""]
     features = {f["id"]: f for f in state["features"]}
     mapped = dict(m["features"]) if m is not None else {}
-    used = _definition_features(samples, boxes, m)
-    order = [fid for fid in features if fid in used] + sorted(used - set(features))
+    listed = set(feature_checks.node_list(uses))
 
     def row(fid: str) -> list[str]:
         node = f" → node `{mapped[fid]}`" if fid in mapped else ""
+        used = f"（用在：{_use_text(uses[fid])}）"
         if fid not in features:
-            return [f"- `{fid}`（词表里没有这个编号）{node}"]
-        return [f"- `{fid}` {features[fid]['name']}{node}", *_quoted(features[fid].get("definition"), "  ")]
+            return [f"- `{fid}`（词表里没有这个编号）{node}{used}"]
+        return [f"- `{fid}` {features[fid]['name']}{node}{used}", *_quoted(features[fid].get("definition"), "  ")]
 
-    on_node = [fid for fid in order if fid in mapped]
-    off_node = [fid for fid in order if fid not in mapped]
-    if not order:
-        lines += ["这个 pattern 的样本还没有收框，mapping 里也没有写特征。", ""]
+    on_node = [fid for fid in uses if fid in mapped]
+    off_node = feature_checks.unmapped_of(uses, m)
+    elsewhere = [fid for fid in uses if fid not in listed]
+    if not uses:
+        lines += ["这个 pattern 还没有用到任何特征（mapping、样本收的框与属性、pattern 定义、样本原话、反馈原话里都没有）。",
+                  ""]
+    else:
+        lines += ["下面是这个 pattern 用到的特征：mapping 写了的、样本收的框与属性里有的、pattern 定义 / sample 原话 / "
+                  "feedback 原话里引用了的（主动引用和自动匹配都算，退出的不算），按此刻用在哪现算。每轮都读；"
+                  "别的特征用到才读。", ""]
     if on_node:
         lines += ["对到 node 的特征：", *[x for fid in on_node for x in row(fid)], ""]
     if off_node:
         lines += ["还没对到 node 的特征" + ("：" if m is not None else "（还没有 app）："),
                   *[x for fid in off_node for x in row(fid)], ""]
+    if elsewhere:
+        lines += ["只在 feedback 原话、negative sample 原话里用到的特征（不进上面「还没对到 node 的特征」；feedback "
+                  "原话里的各处由「每一句都有去处」管）：", *[x for fid in elsewhere for x in row(fid)], ""]
     return lines
 
 
@@ -1409,8 +1418,8 @@ def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optio
     """「按特征分组」一节(feature_checks.by_feature,口径见它的模块说明「按特征分组的口径」):每个被引用的特征一组,
     带三种次数、定义原文(「定义」一节已经列过的只写见上)、主动引用与自动匹配分开列的各处,negative sample 原话与
     盲看标记原话里的另列;随后没接上的主动引用(按字成组)、带 lines 的 feedback 里没有引用的行(按行成组,同侧栏)、
-    两种对不上、重名的特征。有 feedback 还在买的组排前(同 issue 一节)。没画过框、没对到 node 的特征(如市场行为)
-    只在这里看得到定义。
+    两种对不上、重名的特征。有 feedback 还在买的组排前(同 issue 一节)。shown 是「定义」一节列过的特征(这个
+    pattern 用到的);只在别的特征的定义、框的 note 里被引用的特征只在这里看得到定义。
     history 是名字历史 by_name;ctx_link(股票, 日期) 给链接(None 不带链接);now 是 {用户自己挑的反馈编号: 改之前那一版
     的状态}(None = 没比);cuts 是 match.pattern_cuts 的切法记录;dates 是 {股票: 交易日},核只给了起点的例图用。"""
     cuts = cuts or {}
@@ -1586,24 +1595,70 @@ def _digest_mapping(m: Optional[Mapping]) -> list[str]:
     return lines + [""]
 
 
+_MARK_CHANGES = ("atom_added", "atom_removed", "exit_added", "exit_removed")
+_RENAME_PLACES = (("feedback", "feedback 原话"), ("sample", "sample 原话"), ("pattern_definition", "pattern 定义"))
+
+
+def _exit_text(c: Mapping) -> str:
+    """一处退出的增删(changes.py 模块说明「退出、自动匹配开关……」)写成一句:退出 / 恢复了哪几个字,原来是什么。"""
+    if c["change"] == "exit_added":
+        was = "原来是主动引用" if c.get("prior") == "atom" else "原来是自动匹配或普通的字"
+        text = f"退出一处「{c['new']}」（{was}，从此当普通的字）"
+    else:
+        back = "恢复成主动引用" if c.get("prior") == "atom" else "恢复后照名字认"
+        text = f"恢复一处「{c['old']}」（{back}）"
+    return text + (f"，那一行：{_one_line(c['in_line'])}" if "in_line" in c else "")
+
+
+def _mark_change_text(c: Mapping) -> str:
+    """原子与退出的增删(反馈、样本逐行的,pattern 定义里的)写成一句。"""
+    if c["change"] == "atom_added":
+        return f"主动引用加了「{c['new']}」"
+    if c["change"] == "atom_removed":
+        return f"主动引用少了「{c['old']}」"
+    return _exit_text(c)
+
+
 def _feature_change_lines(changes: list[Mapping]) -> list[str]:
-    """一个特征定义的几条变化(changes.feature_changes)写成的细节行:definition 一条写改前改后全文,其余各条写
-    哪一段第几条、改前改后的措辞(出处、会话加那几行并成一行)。"""
+    """一个特征的几条变化(changes.feature_changes)写成的细节行:改名写从什么改成什么、这个 pattern 里换了几处主动
+    引用;自动匹配开关写开关;definition 一条写改前改后全文,定义的其余各条写哪一段第几条、改前改后的措辞(出处、
+    会话加那几行并成一行);文字之外的退出写哪几个字、哪一行。新建、删除只在头一行的改动名里。"""
     def quoted_line(text: Optional[str]) -> str:
         return "（没有）" if text is None else f"「{'；'.join(text.splitlines())}」"
 
     out: list[str] = []
     for c in changes:
-        if c["change"] == "definition":
+        ch = c["change"]
+        if ch in ("added", "removed"):
+            continue
+        if ch == "name":
+            places = c.get("places") or {}
+            n = sum(places.values())
+            spread = "、".join(f"{word} {places[k]}" for k, word in _RENAME_PLACES if places.get(k))
+            out.append(f"  - 改名：「{c['old']}」→「{c['new']}」；" + (
+                f"这个 pattern 里一起换了 {n} 处主动引用的字（{spread}），这几处不再逐条报原话改过" if n
+                else "这个 pattern 里没有一起换字的主动引用"))
+        elif ch == "auto_match":
+            out.append("  - 自动匹配：开着 → 关着（没标的字不再算引用它，亲手标的照算）" if not c["new"]
+                       else "  - 自动匹配：关着 → 开着（没标、和名字一字不差的字又算引用它）")
+        elif ch == "definition":
             out += ["  - 改前：", *_quoted(c["old"], "    "), "  - 改后：", *_quoted(c["new"], "    ")]
+        elif ch in ("exit_added", "exit_removed"):
+            out.append(f"  - 定义里{_exit_text(c)}")
         else:
-            out.append(f"  - `{c['change']}` {c['part']}：{quoted_line(c['old'])} → {quoted_line(c['new'])}")
+            out.append(f"  - `{ch}` {c['part']}：{quoted_line(c['old'])} → {quoted_line(c['new'])}")
     return out
 
 
+def _bare_new_features(by_obj: Mapping) -> list[str]:
+    """新建、只有名字(没写定义、别的什么都没变)的特征:编号,按变化里的次序。会话摘要把它们并成一行。"""
+    return [oid for (kind, oid), cs in by_obj.items() if kind == "feature" and [c["change"] for c in cs] == ["added"]]
+
+
 def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str, std_items=()) -> list[str]:
-    """「上一轮以来的变化」一节:pattern_changes 的结果,同一个对象的几条并成一行;特征定义另带细节行(改前改后
-    全文、改了哪一段第几条);没有上一轮时注明。std_items 是两次定格之间旧反馈标准化那一批的项
+    """「上一轮以来的变化」一节:pattern_changes 的结果,同一个对象的几条并成一行;特征另带细节行(改名与一起换了几处
+    主动引用、自动匹配开关、定义改前改后全文与改了哪一段第几条、定义上的退出),新建的只有名字的特征并成一行;
+    pattern 定义里引用与退出的增删、反馈与样本文字之外的退出另带细节行;没有上一轮时注明。std_items 是两次定格之间旧反馈标准化那一批的项
     (standardized.change_items),各写成一行排在最前;state_prev 已经过 standardized.as_standardized,那一批的结构
     改动不再逐条报。"""
     lines = ["## 上一轮以来的变化", ""]
@@ -1626,10 +1681,16 @@ def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str,
             where.update({("feedback", f["id"]): f"{c['symbol']} {_span(f['start'], f['end'])}"
                           for f in c.get("feedback", ())})
             where.update({("annotated_cut", x["id"]): f"{c['symbol']} `{x['node']}`" for x in c.get("annotated_cuts", ())})
+    bare = _bare_new_features(by_obj)
+    if bare:
+        lines.append(f"- 新建了 {len(bare)} 个只有名字的特征（没写定义，别的也没改）："
+                     + "、".join(f"`{oid}` {where.get(('feature', oid), '')}".rstrip() for oid in bare))
     for (kind, oid), changes in by_obj.items():
+        if kind == "feature" and oid in bare:
+            continue
         at = f"（{where[(kind, oid)]}）" if (kind, oid) in where else ""
         plain = [x for x in changes if "line" not in x]
-        names = "、".join(f"`{x['change']}`" for x in plain) or "逐行的改动见下"
+        names = "、".join(f"`{ch}`" for ch in dict.fromkeys(x["change"] for x in plain)) or "逐行的改动见下"
         lines.append(f"- {kind} `{oid}`{at}：{names}")
         if kind == "feature":
             lines += _feature_change_lines(changes)
@@ -1637,6 +1698,10 @@ def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str,
             lines += _cut_change_lines(plain)
         elif kind == "issue":
             lines += [f"  - 共享的一行各处一起改了，改过的几处：{'、'.join(x['places'])}" for x in plain]
+        elif kind == "pattern":
+            lines += [f"  - 定义里{_mark_change_text(x)}" for x in plain if x["change"] in _MARK_CHANGES]
+        elif kind in ("feedback", "sample"):
+            lines += [f"  - 文字之外{_exit_text(x)}" for x in plain if x["change"] in _MARK_CHANGES]
         lines += _line_change_lines([x for x in changes if "line" in x])
     return lines + [""]
 
@@ -1650,6 +1715,8 @@ def _line_change_lines(changes: list[Mapping]) -> list[str]:
         ch = c["change"]
         if ch in ("text", "line_added", "line_removed", "atom_added", "atom_removed"):
             body = (f"「{c['old']}」→「{c['new']}」" if ch == "text" else f"「{c.get('new', c.get('old'))}」")
+        elif ch in ("exit_added", "exit_removed"):
+            body = _exit_text(c)
         elif ch in ("node_added", "node_removed"):
             body = f"`{c['node']}`"
         elif ch == "to_stretch":
@@ -2291,8 +2358,10 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     再调,状态也不变(看改后的用 revision_report)。
 
     各节:
-    - 定义:pattern 定义原文;这个 pattern 的样本收的框用到的特征(当特征或当属性)加上 mapping 里写了的特征,
-      各带编号、名字、定义原文、对到的 node,没对到的单列;
+    - 定义:pattern 定义原文;这个 pattern 此刻用到的特征(feature_checks.used_features,口径见它的模块说明「用到」:
+      mapping、样本收的框与属性、pattern 定义、样本原话、反馈原话五个来源),各带编号、名字、用在哪几处、定义原文、
+      对到的 node,分对到 node 的、还没对到 node 的(只在反馈原话、负样本原话里用到的不进这张清单)、只在反馈原话、
+      负样本原话里用到的三组;会话每轮都读这一节,别的特征用到才读;
     - 按特征分组(feature_checks.by_feature,口径见它的模块说明「按特征分组的口径」):这个 pattern 用户写的五种文字
       (feedback 原话、sample 原话、pattern 定义、全部特征的定义、样本收的框的 note)里每个被引用的特征一组,带三种
       次数(样本上有它、因它失败、sample 原话里说到,各算各的)、定义原文、主动引用与自动匹配分开列的各处(记录种类、
@@ -2303,7 +2372,9 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     - 账本:会话段现有的 conditions、tags;
     - 提到特征名、没引它任何一条的条件(K6,feature_checks.unlinked_mentions);
     - 上一轮以来的变化:pattern_changes(上一轮定格的状态 → 这一轮定格的状态),含全部特征的定义改动(改前改后
-      全文、改了哪一段第几条)、逐行的行首与原话(第几行、改前改后)、共享的一行各处一起改了哪几处、切法记录的增删改
+      全文、改了哪一段第几条)、特征的新建(只有名字的并成一行)与删除、改名(一次改名一项:从什么改成什么、这个
+      pattern 里换了几处主动引用,那几处不再逐条报原话改过)、自动匹配开关、退出的增删(行里的、文字之外的)、
+      pattern 定义里引用的增删、逐行的行首与原话(第几行、改前改后)、共享的一行各处一起改了哪几处、切法记录的增删改
       (start、end 写认可没有;转成现象时段删掉的那份指回那一行),没有上一轮时注明;
     - 遗留题:这一轮之前最近一份改版报告「下一轮要问你的」,逐条编号(round_checks.legacy_questions);
     - 升级:最近两份改版报告都没走到改好了的组,逐个列出没改好的处和原因,用户答过升级题而这次不升级的另列
@@ -2364,8 +2435,9 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     samples, feedback = _pattern_objects(state, pattern)
     picked = {i: f for i, f in feedback.items() if f["source"] == "picked"}
     f_prev = None
-    if state_prev is not None:
-        f_prev = {i: f for i, f in _pattern_objects(state_prev, pattern)[1].items() if f["source"] == "picked"}
+    if state_prev is not None:      # 改名一起换的主动引用先换进上一轮的标注,不读成「内容改过」(changes.renamed_old)
+        f_prev = {i: f for i, f in _pattern_objects(renamed_old(state_prev, state, pattern)[0], pattern)[1].items()
+                  if f["source"] == "picked"}
     boxes = {b["id"]: {**b, "symbol": c["symbol"]} for c in state["charts"] for b in c["boxes"]}
     features = {f["id"]: f for f in state["features"]}
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
@@ -2404,9 +2476,10 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     cuts = match.pattern_cuts(state, pattern)
     verdicts, conds, pos_map = session.get("verdicts") or {}, session.get("conditions") or [], _pos_samples(samples)
     now = {fid: (_fb_status(fb, buys, verdicts, pos_map, cuts) if has_app else "na") for fid, fb in picked.items()}
-    return "\n".join(head + _digest_definitions(state, pattern, samples, boxes, m)
-                     + _digest_features(state, pattern, _definition_features(samples, boxes, m),
-                                        history=read["name_history"]["by_name"], ctx_link=link,
+    history = read["name_history"]["by_name"]
+    uses = feature_checks.used_features(state, pattern, m, history=history)
+    return "\n".join(head + _digest_definitions(state, pattern, m, uses)
+                     + _digest_features(state, pattern, set(uses), history=history, ctx_link=link,
                                         now=now if has_app else None, cuts=cuts,
                                         dates={sym: b.dates for sym, b in buys.items()})
                      + _digest_mapping(m) + _digest_unlinked(state, m)
