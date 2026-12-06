@@ -1,6 +1,6 @@
 # 合并带上主动引用；写着旧名的引用照记录认
 
-Status: ready-for-agent
+Status: needs-info
 Progress: not-started
 Blocked by: 03, 15
 
@@ -62,3 +62,4 @@ Blocked by: 03, 15
 ## Comments
 
 - 人审行写自建议，用户 2026-12-06 批准拆分时认可。
+- 待决 2026-12-06（parallel-tickets，ticket-03）：见 [Q01](../questions/Q01-merge-record-storage.md)
