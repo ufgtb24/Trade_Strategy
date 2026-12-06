@@ -1,6 +1,6 @@
 # 逐处退出：`to text` 对自动匹配上的字也生效，退掉的看得出、能恢复
 
-Status: ready-for-agent
+Status: needs-info
 Progress: not-started
 Blocked by: 01, 02, 08
 
@@ -61,3 +61,4 @@ Blocked by: 01, 02, 08
 
 - 人审行写自建议；合回前的告知出自 spec 第 14 节（`owned`）。用户 2026-12-06 批准拆分时认可。
 - 2026-12-06（parallel-tickets，ticket-02）：票 02 定下存储形状后，就地改写 Inherited Direction「盲看标记创建后不能改」一条与验收「已存下的盲看标记上退出一处」一条：退出存在记录上的 `note_exits`、原话不动（原文「存在记录之外，记录本身一个字不变」与 spec 第 3 节「那段文字之外」及定下的形状不符）。
+- 待决 2026-12-06（parallel-tickets，question-Q01）：见 [Q01](../questions/Q01-merge-record-storage.md)
