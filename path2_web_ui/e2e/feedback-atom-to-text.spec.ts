@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 
 /**
- * 原子退回普通文字(原子反馈 spec 第 1 节「原子退回普通文字」、第 7 节侧栏 `feedback` 页的 `all to text`)。临时后端加
+ * 原子退回普通文字(原子反馈 spec 第 1 节「原子退回普通文字」、第 7 节侧栏 `feedback` 页的 `all to text`;一处的 `to text`
+ * 自 `.scratch/feature-unification/spec.md` 第 4 节起留下一处退出,自动匹配上的字的那一半见 e2e/feedback-exit-one-place.spec.ts)。临时后端加
  * 临时标注目录,现成的 app new_step 加一份手写的 mapping(同 e2e/feedback-groups.spec.ts),股票 CRNC,开跑前在 compare
  * 里读一遍图上的买点日现挑。写只写在临时标注目录里。
  *
@@ -15,9 +16,10 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *
  * 覆盖(串行,后一条用前一条存下的):
  * 1. 反馈面板里 to text:从侧栏 edit 打开 C,光标没挨着原子时 `to text` 是灰的;挨着时点它,高亮层里这个原子没了、
- *    文本区的字不变;Ctrl+Z 恢复成原子;再点、Enter,共享的一行问 shared by 2 places、all / only this,选 only this;
- *    刷新后 C 那一行的字串并成一个、不再带共享标识、note 不变,D 不动。截图 atom-to-text-panel.png;
- * 2. 正样本 note 里 to text:选中 T,光标挨着原子点 `to text`,Enter 存;刷新后字串并成一个、note 不变;
+ *    换成一处退出,文本区的字不变;Ctrl+Z 恢复成原子;再点、Enter,共享的一行问 shared by 2 places、all / only this,
+ *    选 only this;刷新后 C 那一行是字串加退出({exit, prior: atom})、不再带共享标识、note 不变,D 不动。截图
+ *    atom-to-text-panel.png;
+ * 2. 正样本 note 里 to text:选中 T,光标挨着原子点 `to text`,Enter 存;刷新后原子换成退出、note 不变;
  * 3. all to text:反馈面板开着时按钮点不了(悬停写先存或关掉);关掉后点了出确认行,group 2 · samples 1 ·
  *    other_patterns 1 · blind_kept 1(截图 atom-to-text-confirm.png);confirm 一批存完、没有被拒;重读标注:盲看标记之外
  *    各处都没有 X、原话逐字不变、共享的那一行各处仍一样且共享标识不变;提示列表里 X 只剩盲看那一处;侧栏 X 那一组没了,
@@ -60,8 +62,8 @@ interface Plan { dates: string[]; days: number[] }
 let backend: Backend | null = null
 let plan: Plan
 
-const textOf = (body: any[]) => body.map(e => (typeof e === 'string' ? e : e.atom)).join('')
-const atomsOf = (rec: any): string[] => (rec.lines ?? []).flatMap((l: any) => l.body.filter((e: any) => typeof e !== 'string')
+const textOf = (body: any[]) => body.map(e => (typeof e === 'string' ? e : e.atom ?? e.exit)).join('')
+const atomsOf = (rec: any): string[] => (rec.lines ?? []).flatMap((l: any) => l.body.filter((e: any) => typeof e !== 'string' && 'atom' in e)
   .map((e: any) => e.atom))
 const view = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.view[key], k)
 const annOf = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.ann()[key], k)
@@ -235,7 +237,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await expect(btn).toHaveText('to text')
     await caret(page, 'feedback', 1)
     await expect(btn).toBeDisabled()                                       // 没挨着原子:灰的
-    await expect(btn).toHaveAttribute('title', /to text: turn the 原子 the cursor is next to/)
+    await expect(btn).toHaveAttribute('title', /^to text: with the cursor next to a 原子/)
     await caret(page, 'feedback', 2)                                       // 紧贴在原子前面
     await expect(btn).toBeEnabled()
     await shot(page, testInfo, 'feedback-panel', 'atom-to-text-panel.png')
@@ -254,12 +256,12 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await saved(page)
     const st = (await stored()).state
     const c = recOf(st, C), d = recOf(st, D)
-    expect(c.lines).toEqual([{ body: [`阶跃${Z}`] }])                       // 字串并成一个,另立(不带共享标识)
+    expect(c.lines).toEqual([{ body: ['阶跃', { exit: Z, prior: 'atom' }] }])  // 留下一处退出,另立(不带共享标识)
     expect(c.note).toBe(`阶跃${Z}`)
     expect(d.lines).toEqual([{ body: ['阶跃', { atom: Z }], issue: SHARED_Z }])
   })
 
-  test('正样本 note 里 to text:字串并成一个,note 不变', async ({ page }) => {
+  test('正样本 note 里 to text:原子换成退出,note 不变', async ({ page }) => {
     await openCompare(page, plan.dates[plan.days[2]])
     await selectSample(page, T)
     const btn = smp(page).getByTestId('sample-unmark')
@@ -270,7 +272,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await page.keyboard.press('Enter')
     await saved(page)
     const t = recOf((await stored()).state, T)
-    expect(t.lines).toEqual([{ body: [`${Z}了`] }])
+    expect(t.lines).toEqual([{ body: [{ exit: Z, prior: 'atom' }, '了'] }])
     expect(t.note).toBe(`${Z}了`)
   })
 
