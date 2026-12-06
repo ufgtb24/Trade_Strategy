@@ -4,7 +4,7 @@
 
 | 跑了什么 | 命令 | 结果 |
 | --- | --- | --- |
-| 共用例句表，后端 | `uv run pytest tests/path2_web/test_annotation_mentions.py` | 44 例逐处对上；覆盖类别与第 13 节 16 行的自检通过 |
+| 共用例句表，后端 | `uv run pytest tests/path2_web/test_annotation_mentions.py` | 41 例逐处对上（连同覆盖类别、第 13 节 16 行的自检共 44 个测试） |
 | 共用例句表，前端 | `VITE_API_BASE=http://127.0.0.1:9 npx vitest run tests/annotate.mention-examples.spec.ts`（path2_web_ui 里） | 41 例逐处对上（+1 例位置换算） |
 | 相关测试（test-suite 挑选，32 个单元含整套 vitest） | `python3 ~/.claude/skills/test-suite/scripts/select_tests.py --run` | ok=32 |
 | 前端构建（含类型检查） | `npm run build` | 退出码 0 |
