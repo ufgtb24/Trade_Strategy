@@ -17,8 +17,9 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
 ------
 一律照认引用的规则(path2_web/annotation/mentions.py,页面画线和提示的处数是同一条):原子(主动引用)的字是哪个特征
 现在的名字就算引用了它,它里面套着的短名字不另算;原子之外的字从左往右,每处取能对上的最长名字(「平台交界放量」里
-不再另算一个「放量」);退出的不算。有一行一行原话的记录按各行认(原子是边界),只有 note 的旧写法按 note 认;mapping
-说明、账本行这些会话写的字没有记录种类,照同一条规则认。只认字面:名字的同义说法、近似样子认不出,那一层由会话判。
+不再另算一个「放量」);退出的不算。用户写的原话经 store.text_marks / body_marks 取只带原子的写法和退出的各处(行里的
+与文字之外的)再认;mapping 说明、账本行这些会话写的字没有记录种类,照同一条规则认。只认字面:名字的同义说法、近似
+样子认不出,那一层由会话判。
 
 K6 的口径
 --------
@@ -64,8 +65,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable, Mapping, Optional, Sequence
 
+from path2_web.annotation import store
 from path2_web.annotation.feature_definition import Definition, parse_definition
-from path2_web.annotation.heads import record_lines
 from path2_web.annotation.ledger import CITE_USES, IN_APP_HEADS, cites, decisions, head_of, parse_part
 from path2_web.annotation.mentions import mentions
 
@@ -76,18 +77,24 @@ WIDER, NARROWER, SAME, MEASURE = "wider", "narrower", "same", "measure"
 
 
 # ───────────────────────── 找名字 ─────────────────────────
-def _bodies(rec: Mapping) -> list:
-    """一条反馈或样本的原话,一行一段:有 lines 的是各行的 body(原子是主动引用),旧写法的 note 按换行拆
-    (heads.record_lines)。"""
-    return [line["body"] for line in record_lines(rec)]
+def _marks(kind: str, value: Mapping) -> list:
+    """一条记录上那段用户写的文字,写成 _mentioned 要的 [(只带原子的 body, 退出的各处)](store.text_marks;
+    kind 是它的记录种类 feedback / sample / pattern)。"""
+    m = store.text_marks(kind, value)
+    return [(m["body"], m["exits"])]
 
 
-def _mentioned(bodies: Sequence, kind: Optional[str], features: Sequence[Mapping]) -> dict:
-    """几段文字(每段是 body 或字串)引用了的特征:{编号: [对上的字…]},按出现次序。认法见模块说明「找名字」;
-    kind 是记录种类(会话写的字为 None)。"""
+def _plain(text: Optional[str]) -> list:
+    """一段没有标记的文字(会话写的字),写成 _mentioned 要的样子。"""
+    return [(text or "", ())]
+
+
+def _mentioned(texts: Sequence, kind: Optional[str], features: Sequence[Mapping]) -> dict:
+    """几段文字(每段是 (body, 退出的各处))引用了的特征:{编号: [对上的字…]},按出现次序。认法见模块说明
+    「找名字」;kind 是记录种类(会话写的字为 None)。"""
     out: dict = {}
-    for body in bodies:
-        for m in mentions(body, kind, features):
+    for body, exits in texts:
+        for m in mentions(body, kind, features, exits=exits):
             if not m.counted:
                 continue
             for fid in m.fids:
@@ -118,19 +125,19 @@ class Named:
 
 
 def _pattern_texts(state: Mapping, pattern: str) -> list:
-    """这个 pattern 里会话要读的用户原话:[(在哪, 记录种类, 各段原话)]——pattern 定义、用户自己挑的反馈、正样本
-    (原话见 _bodies)。"""
+    """这个 pattern 里会话要读的用户原话:[(在哪, 记录种类, 原话)]——pattern 定义、用户自己挑的反馈、正样本
+    (原话见 _marks)。"""
     out = []
     pat = next((p for p in state.get("patterns", []) if p["name"] == pattern), None)
     if pat is not None and pat.get("definition"):
-        out.append(("pattern 定义", "pattern_definition", [pat["definition"]]))
+        out.append(("pattern 定义", "pattern_definition", _marks("pattern", pat)))
     for c in state.get("charts", []):
         for fb in c.get("feedback", []) or []:
             if fb.get("pattern") == pattern and fb.get("source") == "picked" and fb.get("note"):
-                out.append((fb["id"], "feedback", _bodies(fb)))
+                out.append((fb["id"], "feedback", _marks("feedback", fb)))
         for s in c.get("samples", []):
             if s.get("pattern") == pattern and s.get("judgment") == "pos" and s.get("note"):
-                out.append((s["id"], "sample", _bodies(s)))
+                out.append((s["id"], "sample", _marks("sample", s)))
     return out
 
 
@@ -139,8 +146,8 @@ def named_features(state: Mapping, pattern: str) -> list:
     不传名字历史),按标注里特征的次序。"""
     features = state.get("features", [])
     places: dict = {}
-    for where, kind, bodies in _pattern_texts(state, pattern):
-        for fid, words in _mentioned(bodies, kind, features).items():
+    for where, kind, texts in _pattern_texts(state, pattern):
+        for fid, words in _mentioned(texts, kind, features).items():
             places.setdefault(fid, []).extend((where, w) for w in words)
     return [Named(f["id"], f["name"], f.get("definition"), tuple(places[f["id"]])) for f in features if f["id"] in places]
 
@@ -195,12 +202,12 @@ def unlinked_mentions(features: Sequence[Mapping], m: Optional[Mapping]) -> list
         mine = {c.fid for c in cites(state)}
         where = r.get("where")
         key = (where, i if where == NONE_WHERE else None)
-        for fid in _mentioned([state or ""], None, features):
+        for fid in _mentioned(_plain(state), None, features):
             if fid in citable and fid not in mine and (where == NONE_WHERE or fid not in cited_at.get(where, set())):
                 add(key, fid, (f"账本第 {i} 行", state))
     mapped = dict(m.get("features") or {})
     for key, text in (m.get("notes") or {}).items():
-        for fid in _mentioned([text or ""], None, features):
+        for fid in _mentioned(_plain(text), None, features):
             if fid not in citable or fid in cited_at.get(key, set()):
                 continue
             if "." not in key and mapped.get(fid) == key:
@@ -320,7 +327,8 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
     using: dict = {}                                  # pattern → 用法集合(block / require;没写怎么用的记 None)
 
     for p in state.get("patterns", []):
-        lines = [x for x in (p.get("definition") or "").splitlines() if fid in _mentioned([x], "pattern_definition", features)]
+        marks = [store.body_marks(x["body"]) for x in store.definition_lines(p)]
+        lines = [m["text"] for m in marks if fid in _mentioned([(m["body"], m["exits"])], "pattern_definition", features)]
         if lines:
             using.setdefault(p["name"], set()).add(None)
             rep.uses.append(f"- pattern `{p['name']}` 的定义：")
@@ -348,16 +356,16 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
 
     for c in state.get("charts", []):
         for fb in c.get("feedback", []) or []:
-            if fb.get("source") == "picked" and fid in _mentioned(_bodies(fb), "feedback", features):
+            if fb.get("source") == "picked" and fid in _mentioned(_marks("feedback", fb), "feedback", features):
                 rep.words.append(f"- 反馈 {fb['id']}（{fb.get('pattern')}，{c['symbol']} {_span(fb['start'], fb['end'])}）："
                                  f"{_one_line(fb.get('note'))}")
         for s in c.get("samples", []):
-            if fid in _mentioned(_bodies(s), "sample", features):
+            if fid in _mentioned(_marks("sample", s), "sample", features):
                 rep.words.append(f"- 样本 {s['id']}（{s.get('pattern')}，{c['symbol']} {s['date']}）：{_one_line(s.get('note'))}")
     for m in mappings:
         for i, r in enumerate(_rows(m), 1):
             for d in decisions(r.get("state")):
-                if d.quote and fid in _mentioned([d.quote], None, features):
+                if d.quote and fid in _mentioned(_plain(d.quote), None, features):
                     rep.words.append(f"- app `{m.get('app')}` 账本第 {i} 行 `{r.get('where')}` {d.date} 用户原话：「{d.quote}」")
 
     widths = {width(c) for c in changes}

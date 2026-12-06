@@ -7,8 +7,9 @@ tests/path2_web/fixtures/mention_examples.json(唯一的事实来源,不另抄�
 
 输入(mentions 的参数;下面几样的形状是和存储、改名记录两边的接口,改形状要和那两边一起改)
 ------------------------------------------------------------------------------------------
-- body:一段文字连同里面的主动引用,同存储里一行原话的 body:字串与 {atom: 字} 交替的数组;没有主动引用的文字
-  (特征定义、框的 note、今天的 pattern 定义)给一个字串即可。
+- body:一段文字连同里面的主动引用,只带原子的写法:字串与 {atom: 字} 交替的数组;没有主动引用的文字给一个字串
+  即可。存储里的原话还带着行里的退出 {exit: 字}、记录上还有文字之外的退出清单,先经 store.text_marks(一条记录
+  的整段文字)或 store.body_marks(一行)摊成只带原子的 body 和退出的各处,再把两样传进来。
 - kind:这段文字是哪一种(记录种类),五种之一——feedback(feedback 原话,含盲看标记)、sample(sample 原话)、
   pattern_definition(pattern 定义)、feature_definition(特征定义)、box_note(框的 note)。会话自己写的字
   (mapping 说明、账本行、账本里抄下的用户原话)不是这五种,后端给 None:照同一条规则认,但自动匹配开关不管它
@@ -19,7 +20,7 @@ tests/path2_web/fixtures/mention_examples.json(唯一的事实来源,不另抄�
 - history:名字历史,{旧名: [这个旧名现在指向的特征编号…]}。缺省为空。
 - exits:这段文字上退出的各处,[[起, 止), …],位置按字数(Unicode 字符,即 Python 的 str 下标;前端按同一单位,
   不按 UTF-16)。缺省为空。
-今天的调用方 history、exits 都不给,特征清单里也没有 auto_match。
+今天的调用方不给 history。
 
 规则
 ----

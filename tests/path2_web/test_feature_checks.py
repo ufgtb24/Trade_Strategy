@@ -6,7 +6,8 @@
 
 钉住的要求(spec 第 12 节「让尺子量偏露出来的三件」「增删条目时的四项核对」、K6、摘要「被点名的特征」):
 - 找名字照认引用的规则(path2_web/annotation/mentions.py,例句表另测):取最长的那个,「平台交界放量」里不另算
-  「放量」;原子(主动引用)是边界,「持续放量」这个原子里不另算「放量」;
+  「放量」;原子(主动引用)是边界,「持续放量」这个原子里不另算「放量」;原话经存储的读法摊开,退出的不算,
+  pattern 定义里的原子同样是边界;
 - 被点名的特征:pattern 定义、反馈原话、正样本原话里引用了的都列出、带定义原文;只认现在的名字,改过名的特征,
   旧名字不再认(摘要那一例跨两轮真改一次名);负样本 note、别的 pattern 不算;
 - K6:no_dump 那种说明写着「机构已经派发获利」、条件行不引派发任何一条的,说明与那一行都列出;引了一条的不列;
@@ -136,6 +137,16 @@ def test_named_features_in_definition_feedback_and_positive_notes():
     assert got[DUMP_ID].definition == DUMP
     assert got["w-pc-19"].places == (("pattern 定义", "放量"),)
     assert got["w-pc-8"].places == (("s-pc-1", "底部平稳"),)
+
+
+def test_named_features_read_exits_and_pattern_definition_mentions():
+    """经存储的读法认:行里退出的「放量」不算;pattern 定义里标成原子的「持续放量」里面的「放量」不算,没标的照算。"""
+    fb = dict(_fb("f-pc-3", "AAA", "2024-01-05", "放量之后派发"), lines=[{"body": [{"exit": "放量"}, "之后派发"]}])
+    pat = {"name": "p", "definition": "前期持续放量\n后来放量",
+           "definition_lines": [{"body": ["前期", {"atom": "持续放量"}]}, {"body": ["后来放量"]}]}
+    charts = [{"symbol": "AAA", "boxes": [], "samples": [], "feedback": [fb]}]
+    got = {n.fid: n.places for n in FC.named_features(_state(charts=charts, patterns=[pat]), "p")}
+    assert got == {DUMP_ID: (("f-pc-3", "派发"),), "w-pc-19": (("pattern 定义", "放量"),)}
 
 
 def test_named_features_only_know_current_names():

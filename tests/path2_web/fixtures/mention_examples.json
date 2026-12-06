@@ -1,7 +1,7 @@
 {
  "about": [
   "认引用的共用例句表(规格 .scratch/feature-unification/spec.md 第 2 节「认的规则」、第 12 节第 1 条、第 13 节「这句算不算引用、读成什么」)。后端 path2_web/annotation/mentions.py 的 mentions 与前端 path2_web_ui/src/annotate/mentions.ts 的 mentions 都要逐例通过;答案手写在这里,两边的测试从这里读,不另抄。",
-  "每一例给齐全部输入:body 是一段文字连同里面的主动引用(字串与 {atom: 字} 交替,同存储里一行原话的 body;一个字串即没有主动引用);kind 是记录种类(feedback / sample / pattern_definition / feature_definition / box_note);owner 是 kind 为 feature_definition 时定义的主人(特征编号),别的为 null;features 是特征清单 {id, name, auto_match?}(auto_match 为 false 是自动匹配关着,缺这个键或 true 都是开着;名字去掉首尾空白后比,空白指空格、制表与换行、不换行空格、全角空格、U+FEFF);history 是名字历史 {旧名: [现在指向的特征编号…]};exits 是退出的各处 [[起, 止), …]。",
+  "每一例给齐全部输入:body 是一段文字连同里面的主动引用,只带原子的写法(字串与 {atom: 字} 交替,同 path2_web/annotation/store.py 的 body_marks / text_marks 给出的 body;一个字串即没有主动引用);kind 是记录种类(feedback / sample / pattern_definition / feature_definition / box_note);owner 是 kind 为 feature_definition 时定义的主人(特征编号),别的为 null;features 是特征清单 {id, name, auto_match?}(auto_match 为 false 是自动匹配关着,缺这个键或 true 都是开着;名字去掉首尾空白后比,空白指空格、制表与换行、不换行空格、全角空格、U+FEFF);history 是名字历史 {旧名: [现在指向的特征编号…]};exits 是退出的各处 [[起, 止), …](同 body_marks / text_marks 给出的 exits)。",
   "expect 是逐处的输出,按起点排:[s, e) 是位置,按字数(Unicode 字符;前端不按 UTF-16 算),text 是那几个字,fids 是指的特征(没接上为空,同名的几个按特征清单的次序),state 是 marked(主动引用)/ auto_matched(自动匹配)/ exited(退出),link 是 current(现在的名字)/ former(照名字历史认的旧名)/ unlinked(没接上),kind 原样带回。两边逐处比全部字段。",
   "covers 写这一例管哪一类(完成记录照它逐类列例号);row 有值的,是规格第 13 节「这句算不算引用」表的那一行(句子取自 2026-12-06 的真标注,标「设想」的是构造的),只取「状态」「算不算」两栏,「会话读成」那一栏不是这条规则的输出。"
  ],

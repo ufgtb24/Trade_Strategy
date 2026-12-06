@@ -6,14 +6,15 @@
  * 改认法时两边和例句表一起改。
  *
  * 输入(和存储、改名记录两边的接口,改形状要一起改):
- * - body:一段文字连同里面的主动引用,同存储里一行原话的 body(字串与 {atom: 字} 交替);没有主动引用的给一个字串;
+ * - body:一段文字连同里面的主动引用,只带原子的写法(字串与 {atom: 字} 交替);没有主动引用的给一个字串。存储里的
+ *   原话还可能带着行里的退出 {exit: 字},要先摊成只带原子的 body 和 exits(后端 store.body_marks 的同一种摊法)再传进来;
  * - kind:记录种类,feedback(含盲看标记)/ sample / pattern_definition / feature_definition / box_note;
  * - features:特征清单 {id, name, auto_match?};auto_match 为 false 是自动匹配关着,缺这个键或 true 都是开着;
  *   名字去掉首尾空白(BLANK 里的字,同后端)后比,空名字不参与;
  * - owner:kind 为 feature_definition 时定义的主人(特征编号);
  * - history:名字历史 {旧名: [这个旧名现在指向的特征编号…]};
  * - exits:退出的各处 [[起, 止), …]。
- * 今天的调用方 history、exits 都不给,特征清单里也没有 auto_match。
+ * 今天页面上的调用方 history、exits 都不给(页面还不读退出,读的那一步在逐处退出那张票)。
  *
  * 位置(exits 的输入、输出的 s / e)一律按字数算——一个 Unicode 字符算一个,和 Python 的 str 下标一样,不按 JS 字串的
  * UTF-16 单位;原话编辑器要在文本区里画线时用 utf16Offsets 换算。
