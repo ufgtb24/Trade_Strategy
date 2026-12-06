@@ -6,7 +6,7 @@
 
 1. `path2_web/annotation/store.py` 的 `_line_issue_diverged`（判断项，最接近硬性）：英文版拒收理由写成 `(原子 and 退出 included)`。依据 `.claude/rules/ui-tip-bilingual.md` 翻译规则 1、7：只有词表词头的第一名称能在英文版里照写中文。「原子」在 `path2_web/GLOSSARY.md:109`，可以照写；「退出」目前不是词头，应按普通词翻成 `exits`。
 2. 新存储键 `was`（`{exit: 字, was: "atom"}`）（判断项）：`GLOSSARY-MAP.md`「命名规则」第 1 条也管数据字段，名词指东西，过去分词或形容词指状态。`was` 是动词，单看键名读不出它存的是「退出前原来是原子」。
-3. `docs/research` 自查：字面 grep 改动文件命中 14 处，全是两份 `.scratch/*/spec.md` 里原有的行；本 diff 新增行命中 0 处，不构成违规。
+3. 研究目录自查：字面 grep 改动文件命中 14 处，全是两份 `.scratch/*/spec.md` 里原有的行；本 diff 新增行命中 0 处，不构成违规。
 
 ## 二、代码异味（都是判断项）
 
