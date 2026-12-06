@@ -1,7 +1,8 @@
 # 查得到一个名字以前是谁的：改过名的、并进了谁
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-03 @ worktree impl/03-name-history
 Blocked by: none
 
 ## Purpose

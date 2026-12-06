@@ -686,3 +686,28 @@ def test_feedback_status_missing_data_dir_is_503(adir, mapping_file, tmp_path):
                        [_fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point", reference=_ref("2025-12-02"))])
     r = _client(tmp_path / "no_such_dir", adir).get("/feedback/status", params={"pattern": "p"})
     assert r.status_code == 503 and "no_such_dir" in r.json()["detail"]
+
+
+def test_new_keys_pass_through_the_save_and_read_routes(snapshot, adir):
+    """存储新接住的三样(退出、特征上的自动匹配开关、pattern 定义里的引用)经保存接口写进去、读接口原样带出;
+    形状不对的回 400,原因带 message_bi,一个文件都不写。"""
+    client = _client(snapshot, adir)
+    lines = [{"body": ["右侧", {"atom": "站上新平台"}]}, {"body": ["大涨幅，", {"exit": "放量"}]}]
+    ops = [{"kind": "feature", "id": "w-pc-1", "base": None,
+            "value": {"id": "w-pc-1", "name": "放量", "definition": "1. 持续放量", "auto_match": False,
+                      "definition_exits": [{"line": "1. 持续放量", "line_nth": 0, "text": "放量", "nth": 0}]}},
+           {"kind": "pattern", "id": "new_step", "base": None,
+            "value": {"name": "new_step", "definition": "右侧站上新平台\n大涨幅，放量", "definition_lines": lines}}]
+    r = client.post("/annotations/batch", json={"ops": ops})
+    assert r.status_code == 200, r.json()
+    st = client.get("/annotations").json()["state"]
+    assert st["features"] == [ops[0]["value"]]
+    assert st["patterns"] == [ops[1]["value"]]
+    files = sorted(p.name for p in adir.iterdir())
+    bad = {**ops[1], "base": client.get("/annotations").json()["revs"]["pattern"]["new_step"],
+           "value": {**ops[1]["value"], "definition": "别的字"}}
+    r = client.post("/annotations/batch", json={"ops": [bad]})
+    assert r.status_code == 400
+    [reason] = r.json()["detail"]["reasons"]
+    assert reason["code"] == "bad_op" and "definition 应等于" in reason["message_bi"]["zh"] and reason["message_bi"]["en"]
+    assert sorted(p.name for p in adir.iterdir()) == files
