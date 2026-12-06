@@ -1,7 +1,7 @@
 # 认引用收成一条规则：一份共用例句表，页面、会话、提示处数都照它
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-06 parallel-tickets ticket-01 @ worktree impl/01-one-mention-rule
 Blocked by: none
 
@@ -59,3 +59,104 @@ Blocked by: none
 ## Comments
 
 - 人审行写自建议，用户 2026-12-06 批准拆分时认可。
+
+## 完成记录
+
+- **合回**：`d0fed5f`（`--no-ff` 合 `impl/01-one-mention-rule`）。被测提交 `ba32a07`（已含票 02），之后只改了证据。证据在 `evidence/01/`：`test-runs.md`（命令与结果）、`review-standards.md` / `review-spec.md`（独立审查）、`named-before.txt` / `named-after.txt` 与 `named_detail.py`（会话侧重数）、`dump_inputs.py` + `cross_check.ts`（真标注拷贝上前后端逐处核对；证据里不抄原话）。
+- **做了什么**
+  - 认引用的规则：后端 `path2_web/annotation/mentions.py` 的 `mentions()`，前端 `path2_web_ui/src/annotate/mentions.ts` 的 `mentions()`。共用例句表 `tests/path2_web/fixtures/mention_examples.json` 有 41 例，后端 `tests/path2_web/test_annotation_mentions.py`、前端 `path2_web_ui/tests/annotate.mention-examples.spec.ts` 各读一遍。
+  - 后端删掉 `feature_checks.find_names`、`name_index`。被点名的特征、K6、四项核对都改走这条规则。`named_features` 不再收以前各轮定格时的状态（`Named` 去掉 `old_names`），`revision._earlier_states` 删掉。会话读原话经票 02 的 `store.text_marks` / `body_marks`，所以票 02 存下的退出、自动匹配开关在会话侧已经生效。
+  - 前端 `hints.ts` 的 `featureMarks(body, features, kind)` 改成规则的一层换算：只换成文本区的 UTF-16 位置。提示里特征的处数也用这条规则数。`HintPool` 多了 `featureList`（认引用用的特征清单）；`HintSource` 多了 `kind`（样本面板给 `sample`）。
+- **`FU-V4`：通过。**例句表两边逐处相同，第 13 节「这句算不算引用」表的 16 行都在表里。真标注拷贝上另核一遍：28 条记录、50 处引用，前后端 0 处不同。
+- **接口**（别的票要用；改要走问题文件）
+  - 输入：
+    - `body`：只带原子的写法；存储里的原话先经 `store.text_marks` / `body_marks` 摊开。
+    - `kind`：记录种类，取 `feedback` / `sample` / `pattern_definition` / `feature_definition` / `box_note`。
+    - `features`：`{id, name, auto_match?}`。
+    - `owner`：特征定义的主人。
+    - `history`：`{旧名: [现在指向的特征编号…]}`，由票 03 给，今天不传。
+    - `exits`：`[[起, 止)]`，按 Unicode 字符数，和票 02 的 `text_marks` 同一单位。
+  - 输出：每处 `{s, e, text, fids, state, link, kind}`。`state` 取 `marked` / `auto_matched` / `exited`，`link` 取 `current` / `former` / `unlinked`。
+  - 和票 02：02 先合回。本票合进它之后，对过它在 `store.py` 说明里定下的形状：`text_marks` 给的 body 加 exits 正是本规则的输入，`auto_match` 只存 false。两边对得上，没开问题文件。
+- **例句表按类的例号**
+  - 三种状态：18。另外，主动引用 1–5、12、16、30、33；自动匹配 3、6–8、10、13、17、19、35、40；退出 9、18、29–33。
+  - 长名字盖住短名字：4、12、19、20、26。
+  - 特征定义写到自己：10、11、20、38。
+  - 没标的旧名不算：14、25。
+  - 主动引用写着旧名：
+    - 认成现在那个特征并标出：21、41；
+    - 旧名指向不止一个：22；
+    - 查不到：23、41；
+    - 现在的名字优先：24。
+  - 自动匹配关着：没标的字不算 16、39；它的名字照样盖住短名字 26。
+  - 主动引用是边界：3、4、23、27、28。
+  - 第 13 节「这句算不算引用」表：例 1–17。表有 16 行，「大涨幅，放量」那一行的两种情形拆成了 8、9 两例。
+  - 另外：同名的两条 34、38、39；位置按字数 36；三样新输入给了但用不上 37。
+- **验收逐条**
+  - **页面**：组件测试 `components.lines-editor-hints.spec.ts`「引用了特征的地方画线」一例。原子「持续放量阳线」里的「放量阳线」不画线；别处没标的照画；字就是特征名的原子整个画线。
+  - **会话**：在真标注的拷贝（2026-12-06）上重数。
+    - 改前「放量」被点名 5 处。其中 4 处（f-pc-94、f-pc-95、f-pc-107、f-pc-108）都是原子「持续放量」里面的「放量」，和 spec 量的 4 处一致。
+    - 改后只剩 pattern 定义那 1 处，别的特征逐处不变。
+    - 改过名的特征，没标的旧名不再认：`test_named_features_only_know_current_names`，以及摘要一例 `test_digest_lists_named_features_by_current_name_and_k6`（跨两轮真改一次名）。
+  - **提示处数**：`annotate.hints.spec.ts`「处数等于认引用的规则在同样原话上认出这个特征的记录数」，含长名字「平台交界放量」盖住「放量」、原子「持续放量」两种情形。处数的单位照旧是记录：同一条记录里写几次都算一处。
+  - **构建与测试**：`npm run build` 通过。相关单测、e2e 没有新增失败。合回前的全量 ran=2542，只剩清单里登记过的已知失败。改动文件里新增的 `docs/research` 为空。
+- **测试改动**（照新认法改的期望，不是新出的失败）
+  - `annotate.hints.spec.ts`：原子「持续放量」里的「放量」从算一处改成不算（f-lm-3）；`featureMarks` 各例改成新签名；「套在别的说法里的也认」改成主动引用里面不认。
+  - `components.lines-editor-hints.spec.ts`：「原子里的也画」改成不画。
+  - `test_feature_checks.py`：
+    - `find_names` 那一例换成 `named_features` 照规则认；
+    - 「改名前后的名字都找」两例改成只认现在的名字；
+    - 「第 3 轮照第 1 轮时的名字找」一例删掉，本票正是拿掉了这个行为；
+    - 新增一例：退出的不算，pattern 定义里的原子也是边界。
+  - `e2e/feedback-hints.spec.ts`：「缩量」「横盘」只写在原子「缩量横盘」里面，处数从 2 变成 0，列表次序跟着变。
+  - e2e 怎么跑的：本机没有 playwright 1.60.0 自带的 chromium，没下载，改用系统 Chrome。临时配置只加了 `channel: 'chrome'` 和一个没人用的前端端口 5301，用完已删；只用临时后端加临时标注目录。跑过的 8 个 spec 见 `test-runs.md`，一共 32 例通过。别的 e2e 不碰原话编辑器和提示，没跑。
+- **本票自己定下的**（`detail`，都在 D7 之外，已钉进例句表）
+  - 退出是边界：
+    - 退掉的那一截字不再往里认名字，也不和旁边的字连成长名字（29）；
+    - 退出压着主动引用的一部分时，整个主动引用都算退出，压着的普通字另成一处（33）；
+    - 退掉的字对不上任何名字时，照样输出一处「退出、没接上」（31）；
+    - 重叠的退出并成一处（32）。
+  - 同名的几条当一个特征：其中有一条是定义的主人、或有一条自动匹配关着，这个名字就不算（38、39）。
+  - 名字历史里特征清单没有的编号不算（41）。
+  - 名字首尾去掉的字：空格、制表与换行、不换行空格、全角空格、U+FEFF。前后端是同一组（40）。
+  - 位置按 Unicode 字符数算（36），前端画线时再换成 UTF-16。
+  - 会话自己写的字（mapping 说明、账本行、账本里抄下的用户原话）：后端给记录种类 None，照同一条规则认，但自动匹配开关不管它。这样 K6 不会因为用户关了某个特征的自动匹配，就不再报会话写的字里提到它的地方。这一条只在后端，不进共用例句表，后端另有测试。
+  - 提示的处数照旧按记录算。
+- **新起的名字**：都是数据取值，不上界面，也不进词表。
+  - `state` 取 `marked` / `auto_matched` / `exited`；`link` 取 `current` / `former` / `unlinked`。这两组照 `GLOSSARY-MAP.md` 命名规则第 1 条用过去分词或形容词。
+  - 记录种类 5 个；前端 `HintPool.featureList`（特征清单）。
+- **改了的现行文字**（新文字）
+  - `.scratch/annotation-path2/spec.md` 6.13 作答面板「原话里的特征名画线」改成：「原话里的特征名画线（2026-12-06 加）：这一行引用了特征的各处在字底下画黑线——字就是某个特征现在名字的原子整个画，原子之外的字和某个特征现在的名字一字不差的、每处取能对上的最长名字，原子里面套着的短名字不画（原子「持续放量」里的「放量」）；有定义的实线、没定义的虚线，悬停写定义全文。认法和会话找「被点名的特征」、提示里特征的处数是同一条规则，前后端各一份实现，由一份共用例句表（`tests/path2_web/fixtures/mention_examples.json`）钉住两边逐处相同；只认现在的名字，页面和会话都不认改名前的旧名；只是显示、不存。」
+  - 同上 6.13 的检查一句，改成：「摘要列出被点名的特征（只认现在的名字，原子里面套着的短名字不算）」
+  - 同上 6.14 第 2 步，改成：「名字出现在 pattern 定义、反馈 note 或正样本 note 里的特征（和页面画线同一条认法：只认现在的名字，原子里面套着的短名字不算；没画框、没对到 node 的也带定义原文）」
+  - `.scratch/feedback-atom-concept/spec.md` 第 1 节「提示」里画线那一条，改成：「认法和会话找「被点名的特征」、提示里特征的处数是同一条（字就是某个特征现在名字的原子整个算；原子之外每处取能对上的最长名字；原子里面套着的短名字不另算），所以画了线的地方就是会话算作点了名的地方；页面和会话都只认现在的名字，不认改名前的旧名。」
+  - `.scratch/annotation-path2/manual.md` ⑤ 作答面板「特征名底下的线」，改成：「标成原子的说法里面套着的名字不画线、也不算点名（原子「持续放量」里的「放量」）；原子的字整个就是某个特征的名字时，整个原子画线。没标的字里名字套在更长的特征名里的，只认长的那个。特征改过名时，旧名字不画线，会话也不再认它。」
+  - `.claude/skills/annotation-round/SKILL.md` 第 2 步摘要那段，改成：「被点名的特征（名字出现在 pattern 定义、反馈 note、正样本 note 里的，没画框的市场行为也带定义原文；和页面画线同一条认法：只认现在的名字，原子里面套着的短名字不算）」
+- **审查**：两份报告在 `evidence/01/`。
+  - 照报告修了：
+    - 同名的两条按名字算；
+    - 名字历史滤掉清单里没有的编号；
+    - 首尾空白前后端用同一组字；
+    - 会话写的字不受自动匹配开关管；
+    - 状态与认法的取值改名（命名规则第 1 条）；
+    - 模块说明不写还没实现的东西；
+    - 会话读原话经存储的读法。
+  - 没改的坏味道，各一句理由：
+    - `featureMarks` 把 body 拼回文字，和 `lineText` 同一段逻辑：画线要整行的 UTF-16 位置，拼一次最直接；
+    - 编辑器先拼 body，`featureMarks` 再拼回文字：规则的输入是 body，编辑器手上是字加原子区间，这一步换算省不掉；
+    - `HintPool` 里 `features` 和 `featureList` 并排：前者是提示候选，后者是 spec 说的「特征清单」，票 13 并提示列表时一起看；
+    - 记录种类写字面字符串：这五个值本身就是接口，例句表里也是字面；
+    - `mentions` 和 `featureMarks` 参数次序不同：`featureMarks` 的 `kind` 带缺省值，所以放在最后。
+- **留给别的票**（这些文字现在已经不对，按分工表归它们）
+  - `.scratch/feedback-atom-concept/spec.md` 第 12 节「摘要多出的」里「含改名前后两个名字」：票 04。
+  - 同一文件 Testing Decisions 里「被点名的特征（改名前后两个名字）」：票 19。
+  - `references/reading-feedback.md`「盯名字认得准不准」举的例子（原子「持续放量」里的「放量」被算成点名）现在已经不会发生：票 08 删这一段（D26）。
+  - 页面还认不得行里的退出 `{exit}`。前端 `mentions()` 收的是只带原子的 body；页面把退出摊开、传进 `exits`，在票 09 做。今天页面写不出退出，碰不到这个问题。
+- **研究脚本**：`.scratch/feature-unification/scripts/01-named-now.py`、`02-survey.py` 引入的 `find_names` / `name_index` 已经删掉，重跑会失败。它们是过程材料，没改。票 10 重数 `FU-V3`、`FU-V5` 时请改用 `mentions()`（可照 `evidence/01/named_detail.py`、`dump_inputs.py` 的做法）。
+- **共享机制改了什么**
+  - 认名字的函数换成了 `mentions`；
+  - `named_features` 的参数变了；
+  - 前端 `featureMarks` 的签名变了，`HintPool` 多了 `featureList`。
+  - 核对过未开始的票（04～19），没有哪一条因此变得不对。
+- **写到共享位置的**：无。标注只读了一份拷贝；拷贝和含原话的临时 json 放在会话暂存区，已删。
+- **人审**：无，票面写明全部可机检。

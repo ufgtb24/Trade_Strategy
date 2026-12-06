@@ -1,0 +1,559 @@
+{
+ "about": [
+  "认引用的共用例句表(规格 .scratch/feature-unification/spec.md 第 2 节「认的规则」、第 12 节第 1 条、第 13 节「这句算不算引用、读成什么」)。后端 path2_web/annotation/mentions.py 的 mentions 与前端 path2_web_ui/src/annotate/mentions.ts 的 mentions 都要逐例通过;答案手写在这里,两边的测试从这里读,不另抄。",
+  "每一例给齐全部输入:body 是一段文字连同里面的主动引用,只带原子的写法(字串与 {atom: 字} 交替,同 path2_web/annotation/store.py 的 body_marks / text_marks 给出的 body;一个字串即没有主动引用);kind 是记录种类(feedback / sample / pattern_definition / feature_definition / box_note);owner 是 kind 为 feature_definition 时定义的主人(特征编号),别的为 null;features 是特征清单 {id, name, auto_match?}(auto_match 为 false 是自动匹配关着,缺这个键或 true 都是开着;名字去掉首尾空白后比,空白指空格、制表与换行、不换行空格、全角空格、U+FEFF);history 是名字历史 {旧名: [现在指向的特征编号…]};exits 是退出的各处 [[起, 止), …](同 body_marks / text_marks 给出的 exits)。",
+  "expect 是逐处的输出,按起点排:[s, e) 是位置,按字数(Unicode 字符;前端不按 UTF-16 算),text 是那几个字,fids 是指的特征(没接上为空,同名的几个按特征清单的次序),state 是 marked(主动引用)/ auto_matched(自动匹配)/ exited(退出),link 是 current(现在的名字)/ former(照名字历史认的旧名)/ unlinked(没接上),kind 原样带回。两边逐处比全部字段。",
+  "covers 写这一例管哪一类(完成记录照它逐类列例号);row 有值的,是规格第 13 节「这句算不算引用」表的那一行(句子取自 2026-12-06 的真标注,标「设想」的是构造的),只取「状态」「算不算」两栏,「会话读成」那一栏不是这条规则的输出。"
+ ],
+ "cases": [
+  {
+   "no": 1,
+   "name": "sample 原话里主动引用「稳定」",
+   "covers": ["主动引用", "表"],
+   "row": "RGTI s-pc-47(positive sample):{稳定}了",
+   "kind": "sample", "owner": null,
+   "body": [{"atom": "稳定"}, "了"],
+   "features": [{"id": "w-pc-201", "name": "稳定"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "稳定", "fids": ["w-pc-201"], "state": "marked", "link": "current", "kind": "sample"}
+   ]
+  },
+  {
+   "no": 2,
+   "name": "否定词在主动引用外面",
+   "covers": ["主动引用", "表"],
+   "row": "CBUS f-pc-114:波动率一直很大没有真的{稳定}",
+   "kind": "feedback", "owner": null,
+   "body": ["波动率一直很大没有真的", {"atom": "稳定"}],
+   "features": [{"id": "w-pc-201", "name": "稳定"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 11, "e": 13, "text": "稳定", "fids": ["w-pc-201"], "state": "marked", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 3,
+   "name": "主动引用之后自动匹配上「派发」;主动引用里面的「涨幅」不认",
+   "covers": ["主动引用", "自动匹配", "主动引用是边界", "表"],
+   "row": "CAPR f-pc-104:{阶跃阶段涨幅过大},机构已经派发获利",
+   "kind": "feedback", "owner": null,
+   "body": [{"atom": "阶跃阶段涨幅过大"}, "，机构已经派发获利"],
+   "features": [{"id": "w-pc-203", "name": "阶跃阶段涨幅过大"}, {"id": "w-pc-115", "name": "派发"},
+                {"id": "w-pc-207", "name": "涨幅"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 8, "text": "阶跃阶段涨幅过大", "fids": ["w-pc-203"], "state": "marked", "link": "current", "kind": "feedback"},
+    {"s": 13, "e": 15, "text": "派发", "fids": ["w-pc-115"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 4,
+   "name": "程度词在主动引用外面;主动引用「持续放量」里的「放量」不另算",
+   "covers": ["主动引用", "长名字盖住短名字", "主动引用是边界", "表"],
+   "row": "IXHL f-pc-94:前期已经{持续放量}太久了",
+   "kind": "feedback", "owner": null,
+   "body": ["前期已经", {"atom": "持续放量"}, "太久了"],
+   "features": [{"id": "w-pc-202", "name": "持续放量"}, {"id": "w-pc-19", "name": "放量"},
+                {"id": "w-pc-26", "name": "平台交界放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 8, "text": "持续放量", "fids": ["w-pc-202"], "state": "marked", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 5,
+   "name": "主动引用在假设句里照样算引用",
+   "covers": ["主动引用", "表"],
+   "row": "CRNC f-pc-74:……如果{持续阴跌}或者下跌K线很强势等,偏负性……",
+   "kind": "feedback", "owner": null,
+   "body": ["……如果", {"atom": "持续阴跌"}, "或者下跌K线很强势等，偏负性……"],
+   "features": [{"id": "w-pc-204", "name": "持续阴跌"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 8, "text": "持续阴跌", "fids": ["w-pc-204"], "state": "marked", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 6,
+   "name": "没标的「底部平稳」自动匹配",
+   "covers": ["自动匹配", "表"],
+   "row": "JZ f-pc-108:没有经历底部平稳",
+   "kind": "feedback", "owner": null,
+   "body": "没有经历底部平稳",
+   "features": [{"id": "w-pc-8", "name": "底部平稳"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 8, "text": "底部平稳", "fids": ["w-pc-8"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 7,
+   "name": "pattern 定义里自动匹配「站上新平台」",
+   "covers": ["自动匹配", "表"],
+   "row": "pattern 定义:右侧在企稳后站上新平台",
+   "kind": "pattern_definition", "owner": null,
+   "body": "右侧在企稳后站上新平台",
+   "features": [{"id": "w-pc-11", "name": "站上新平台"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 6, "e": 11, "text": "站上新平台", "fids": ["w-pc-11"], "state": "auto_matched", "link": "current", "kind": "pattern_definition"}
+   ]
+  },
+  {
+   "no": 8,
+   "name": "pattern 定义里自动匹配「放量」",
+   "covers": ["自动匹配", "表"],
+   "row": "pattern 定义:大涨幅,放量(算引用放量)",
+   "kind": "pattern_definition", "owner": null,
+   "body": "大涨幅，放量",
+   "features": [{"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "pattern_definition"}
+   ]
+  },
+  {
+   "no": 9,
+   "name": "同一句对「放量」to text 之后这一处退出",
+   "covers": ["退出", "表"],
+   "row": "pattern 定义:大涨幅,放量(用户对这一处 to text 后不算)",
+   "kind": "pattern_definition", "owner": null,
+   "body": "大涨幅，放量",
+   "features": [{"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [[4, 6]],
+   "expect": [
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "exited", "link": "current", "kind": "pattern_definition"}
+   ]
+  },
+  {
+   "no": 10,
+   "name": "特征定义里写到别的特征两处,各自动匹配",
+   "covers": ["自动匹配", "特征定义写到自己", "表"],
+   "row": "站上新平台的定义:稳定到一个比之前稳定价位更高的价位",
+   "kind": "feature_definition", "owner": "w-pc-11",
+   "body": "稳定到一个比之前稳定价位更高的价位",
+   "features": [{"id": "w-pc-11", "name": "站上新平台"}, {"id": "w-pc-201", "name": "稳定"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "稳定", "fids": ["w-pc-201"], "state": "auto_matched", "link": "current", "kind": "feature_definition"},
+    {"s": 8, "e": 10, "text": "稳定", "fids": ["w-pc-201"], "state": "auto_matched", "link": "current", "kind": "feature_definition"}
+   ]
+  },
+  {
+   "no": 11,
+   "name": "特征定义写到自己的名字不算,写到别的特征照算",
+   "covers": ["特征定义写到自己", "表"],
+   "row": "派发的定义里出现的「派发」(真定义里 8 处,这里取 3 处)",
+   "kind": "feature_definition", "owner": "w-pc-115",
+   "body": "机构在高位派发；派发之后放量下跌，派发完毕",
+   "features": [{"id": "w-pc-115", "name": "派发"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 12, "e": 14, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feature_definition"}
+   ]
+  },
+  {
+   "no": 12,
+   "name": "另起的「不稳定」是它自己的特征,不算「稳定」",
+   "covers": ["主动引用", "长名字盖住短名字", "表"],
+   "row": "(设想)用户新建「不稳定」,写:{不稳定}",
+   "kind": "feedback", "owner": null,
+   "body": [{"atom": "不稳定"}],
+   "features": [{"id": "w-pc-201", "name": "稳定"}, {"id": "w-pc-205", "name": "不稳定"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 3, "text": "不稳定", "fids": ["w-pc-205"], "state": "marked", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 13,
+   "name": "只有「稳定」时,没标的「不稳定」里自动匹配上「稳定」",
+   "covers": ["自动匹配", "表"],
+   "row": "(设想)只有「稳定」这个特征,新写:下跌后不稳定",
+   "kind": "feedback", "owner": null,
+   "body": "下跌后不稳定",
+   "features": [{"id": "w-pc-201", "name": "稳定"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-201"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 14,
+   "name": "「稳定」改名「企稳」后,旧反馈里没标的「稳定」不再认",
+   "covers": ["没标的旧名不算", "表"],
+   "row": "(设想)「稳定」改名「企稳」后,旧反馈里没标的「稳定」",
+   "kind": "feedback", "owner": null,
+   "body": "下跌后终于稳定",
+   "features": [{"id": "w-pc-201", "name": "企稳"}],
+   "history": {"稳定": ["w-pc-201"]}, "exits": [],
+   "expect": []
+  },
+  {
+   "no": 15,
+   "name": "字面不同的说法不认",
+   "covers": ["表"],
+   "row": "(设想)反馈里写「企稳」,特征叫「稳定」",
+   "kind": "feedback", "owner": null,
+   "body": "终于企稳",
+   "features": [{"id": "w-pc-201", "name": "稳定"}],
+   "history": {}, "exits": [],
+   "expect": []
+  },
+  {
+   "no": 16,
+   "name": "all to text 之后:没标的字不再认,亲手标的照算",
+   "covers": ["自动匹配关着", "主动引用", "表"],
+   "row": "(设想)对「持续阴跌」点 all to text 后,新写的「持续阴跌」没标",
+   "kind": "feedback", "owner": null,
+   "body": ["之后持续阴跌，又", {"atom": "持续阴跌"}],
+   "features": [{"id": "w-pc-204", "name": "持续阴跌", "auto_match": false}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 8, "e": 12, "text": "持续阴跌", "fids": ["w-pc-204"], "state": "marked", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 17,
+   "name": "框的 note 里自动匹配",
+   "covers": ["自动匹配", "表"],
+   "row": "(设想)框的 note 里写「放量不够」",
+   "kind": "box_note", "owner": null,
+   "body": "放量不够",
+   "features": [{"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "box_note"}
+   ]
+  },
+  {
+   "no": 18,
+   "name": "三种状态在同一行",
+   "covers": ["三种状态", "主动引用", "自动匹配", "退出"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": ["放量后", {"atom": "稳定"}, "，再放量"],
+   "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-201", "name": "稳定", "auto_match": true}],
+   "history": {}, "exits": [[7, 9]],
+   "expect": [
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"},
+    {"s": 3, "e": 5, "text": "稳定", "fids": ["w-pc-201"], "state": "marked", "link": "current", "kind": "feedback"},
+    {"s": 7, "e": 9, "text": "放量", "fids": ["w-pc-19"], "state": "exited", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 19,
+   "name": "每处取能对上的最长名字,单独写的短名字照认",
+   "covers": ["长名字盖住短名字", "自动匹配"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "平台交界放量之后又放量",
+   "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-26", "name": "平台交界放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 6, "text": "平台交界放量", "fids": ["w-pc-26"], "state": "auto_matched", "link": "current", "kind": "feedback"},
+    {"s": 9, "e": 11, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 20,
+   "name": "特征定义里自己的名字不算,但照样盖住它里面的短名字",
+   "covers": ["特征定义写到自己", "长名字盖住短名字"],
+   "row": null,
+   "kind": "feature_definition", "owner": "w-pc-202",
+   "body": "持续放量是指连续多天放量",
+   "features": [{"id": "w-pc-202", "name": "持续放量"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 10, "e": 12, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feature_definition"}
+   ]
+  },
+  {
+   "no": 21,
+   "name": "主动引用写着旧名,名字历史只指向一个特征:认成现在那个、标出旧名",
+   "covers": ["主动引用写着旧名"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": ["没有真的", {"atom": "稳定"}],
+   "features": [{"id": "w-pc-206", "name": "企稳"}],
+   "history": {"稳定": ["w-pc-206"]}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-206"], "state": "marked", "link": "former", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 22,
+   "name": "主动引用写着旧名,名字历史指向不止一个特征:没接上",
+   "covers": ["主动引用写着旧名", "没接上"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": ["没有真的", {"atom": "稳定"}],
+   "features": [{"id": "w-pc-206", "name": "企稳"}, {"id": "w-pc-208", "name": "站稳"}],
+   "history": {"稳定": ["w-pc-206", "w-pc-208"]}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 6, "text": "稳定", "fids": [], "state": "marked", "link": "unlinked", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 23,
+   "name": "还没有特征记录的主动引用:没接上,里面套着的「放量」照样不另算(今天的原子)",
+   "covers": ["没接上", "主动引用是边界", "主动引用写着旧名"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": ["前期已经", {"atom": "持续放量"}, "太久了"],
+   "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-26", "name": "平台交界放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 8, "text": "持续放量", "fids": [], "state": "marked", "link": "unlinked", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 24,
+   "name": "主动引用的字既是现在的名字又是别的特征的旧名:现在的名字优先",
+   "covers": ["主动引用写着旧名"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": [{"atom": "稳定"}],
+   "features": [{"id": "w-pc-201", "name": "稳定"}, {"id": "w-pc-206", "name": "企稳"}],
+   "history": {"稳定": ["w-pc-206"]}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "稳定", "fids": ["w-pc-201"], "state": "marked", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 25,
+   "name": "旧名不自动匹配,也不盖住里面现在的名字",
+   "covers": ["没标的旧名不算"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "平台交界放量，后来企稳",
+   "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-201", "name": "稳定"}],
+   "history": {"平台交界放量": ["w-pc-19"], "企稳": ["w-pc-201"]}, "exits": [],
+   "expect": [
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 26,
+   "name": "自动匹配关着的特征:没标的字不算,但它的名字照样盖住里面的短名字",
+   "covers": ["自动匹配关着", "长名字盖住短名字"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "前期持续放量，后来又放量",
+   "features": [{"id": "w-pc-202", "name": "持续放量", "auto_match": false}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 10, "e": 12, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 27,
+   "name": "主动引用是右边界:「持续{放量}」不认「持续放量」",
+   "covers": ["主动引用是边界"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": ["持续", {"atom": "放量"}],
+   "features": [{"id": "w-pc-202", "name": "持续放量"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 2, "e": 4, "text": "放量", "fids": ["w-pc-19"], "state": "marked", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 28,
+   "name": "主动引用是左边界:「{平台交界}放量」只认后面的「放量」",
+   "covers": ["主动引用是边界", "没接上"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": [{"atom": "平台交界"}, "放量"],
+   "features": [{"id": "w-pc-26", "name": "平台交界放量"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 4, "text": "平台交界", "fids": [], "state": "marked", "link": "unlinked", "kind": "feedback"},
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 29,
+   "name": "退掉的一处是边界:里面不再认短名字,也不和旁边的字连成长名字",
+   "covers": ["退出"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "持续放量，平台交界放量",
+   "features": [{"id": "w-pc-202", "name": "持续放量"}, {"id": "w-pc-19", "name": "放量"},
+                {"id": "w-pc-26", "name": "平台交界放量"}],
+   "history": {}, "exits": [[2, 4], [5, 11]],
+   "expect": [
+    {"s": 2, "e": 4, "text": "放量", "fids": ["w-pc-19"], "state": "exited", "link": "current", "kind": "feedback"},
+    {"s": 5, "e": 11, "text": "平台交界放量", "fids": ["w-pc-26"], "state": "exited", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 30,
+   "name": "盲看标记里的主动引用退出:字不动,这一处退出",
+   "covers": ["退出", "主动引用"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": [{"atom": "稳定"}, "了，又放量"],
+   "features": [{"id": "w-pc-201", "name": "稳定"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [[0, 2]],
+   "expect": [
+    {"s": 0, "e": 2, "text": "稳定", "fids": ["w-pc-201"], "state": "exited", "link": "current", "kind": "feedback"},
+    {"s": 5, "e": 7, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 31,
+   "name": "退掉的字现在对不上任何特征名(比如改过名):照样是一处退出、没接上",
+   "covers": ["退出", "没接上"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "大涨幅，放量",
+   "features": [{"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [[0, 3]],
+   "expect": [
+    {"s": 0, "e": 3, "text": "大涨幅", "fids": [], "state": "exited", "link": "unlinked", "kind": "feedback"},
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 32,
+   "name": "退出的区间重叠的并成一处,只挨着的各算一处",
+   "covers": ["退出"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "放量放量放量",
+   "features": [{"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [[0, 2], [1, 4], [4, 6]],
+   "expect": [
+    {"s": 0, "e": 4, "text": "放量放量", "fids": [], "state": "exited", "link": "unlinked", "kind": "feedback"},
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "exited", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 33,
+   "name": "退出的区间一半压着主动引用:那个主动引用整处退出,压着的普通字另成一处",
+   "covers": ["退出", "主动引用"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": ["大", {"atom": "放量"}, "了"],
+   "features": [{"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [[0, 2]],
+   "expect": [
+    {"s": 0, "e": 1, "text": "大", "fids": [], "state": "exited", "link": "unlinked", "kind": "feedback"},
+    {"s": 1, "e": 3, "text": "放量", "fids": ["w-pc-19"], "state": "exited", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 34,
+   "name": "两台机器各建了一条同名特征:两条一起列,按特征清单的次序",
+   "covers": ["同名的两条"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": [{"atom": "放量"}, "后又放量"],
+   "features": [{"id": "w-upc-3", "name": "放量"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-upc-3", "w-pc-19"], "state": "marked", "link": "current", "kind": "feedback"},
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-upc-3", "w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 35,
+   "name": "名字去掉首尾空白后比;空名字不认",
+   "covers": ["自动匹配"],
+   "row": null,
+   "kind": "sample", "owner": null,
+   "body": "放量 后 放量",
+   "features": [{"id": "w-pc-19", "name": " 放量 "}, {"id": "w-pc-30", "name": "  "}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "sample"},
+    {"s": 5, "e": 7, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "sample"}
+   ]
+  },
+  {
+   "no": 36,
+   "name": "位置按字数:前面有 UTF-16 里占两个单位的字时,前端也按一个字算",
+   "covers": ["位置单位"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": ["𠀀放量，", {"atom": "稳定"}, "𠀁大涨幅放量"],
+   "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-201", "name": "稳定"}],
+   "history": {}, "exits": [[10, 12]],
+   "expect": [
+    {"s": 1, "e": 3, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"},
+    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-201"], "state": "marked", "link": "current", "kind": "feedback"},
+    {"s": 10, "e": 12, "text": "放量", "fids": ["w-pc-19"], "state": "exited", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 37,
+   "name": "没有任何退出、名字历史、关着的开关时照常认(这三样给了但用不上也不改结果)",
+   "covers": ["三样输入为空或用不上"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "放量之后稳定",
+   "features": [{"id": "w-pc-19", "name": "放量", "auto_match": true}, {"id": "w-pc-201", "name": "稳定"},
+                {"id": "w-pc-204", "name": "持续阴跌", "auto_match": false}],
+   "history": {"企稳": ["w-pc-201"]}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"},
+    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-201"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 38,
+   "name": "两台机器各建了一条同名特征,其中一条是定义的主人:这个名字在主人的定义里不算",
+   "covers": ["同名的两条", "特征定义写到自己"],
+   "row": null,
+   "kind": "feature_definition", "owner": "w-pc-115",
+   "body": "派发后放量",
+   "features": [{"id": "w-pc-115", "name": "派发"}, {"id": "w-upc-7", "name": "派发"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 3, "e": 5, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feature_definition"}
+   ]
+  },
+  {
+   "no": 39,
+   "name": "同名的两条里一条自动匹配关着:这个名字没标的字不算",
+   "covers": ["同名的两条", "自动匹配关着"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "又放量",
+   "features": [{"id": "w-pc-19", "name": "放量", "auto_match": false}, {"id": "w-upc-3", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": []
+  },
+  {
+   "no": 40,
+   "name": "名字首尾的全角空格、U+FEFF 也去掉(前后端去掉的是同一组字)",
+   "covers": ["自动匹配"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "放量，派发",
+   "features": [{"id": "w-pc-19", "name": "\ufeff放量"}, {"id": "w-pc-115", "name": "派发\u3000"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"},
+    {"s": 3, "e": 5, "text": "派发", "fids": ["w-pc-115"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 41,
+   "name": "名字历史里特征清单没有的编号不算:只剩一个就认成它,一个不剩就没接上",
+   "covers": ["主动引用写着旧名", "没接上"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": [{"atom": "稳定"}, "，", {"atom": "站稳"}],
+   "features": [{"id": "w-pc-206", "name": "企稳"}],
+   "history": {"稳定": ["w-pc-999"], "站稳": ["w-pc-206", "w-pc-999"]}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "稳定", "fids": [], "state": "marked", "link": "unlinked", "kind": "feedback"},
+    {"s": 3, "e": 5, "text": "站稳", "fids": ["w-pc-206"], "state": "marked", "link": "former", "kind": "feedback"}
+   ]
+  }
+ ]
+}

@@ -1,7 +1,8 @@
 // 原话编辑器的提示列表(src/components/LinesEditor.vue;原子反馈 spec 第 1 节「提示」「按键」,第 4 节「挑来时」),
 // 在 jsdom 里接上一份最小的宿主(各行的状态照 annotate/draftLines.ts 改):挂着 node、话还空着时弹出这个 node 用过的
 // 原子;敲字时弹出、就地筛;↑↓ 移、Enter 挑(原子插成原子、特征插名字的纯文字、整行交给宿主);点也是挑、按下不夺焦点;
-// 悬停写处数与一处股票日期;Esc 经宿主的逐层退收起,这一段打完之前不再弹;组字中不弹;挑了能撤销;别的股票的日期标出。
+// 悬停写处数与一处股票日期;Esc 经宿主的逐层退收起,这一段打完之前不再弹;组字中不弹;挑了能撤销;别的股票的日期标出;
+// 原话里引用了特征的地方画线(认引用的规则:原子里面套着的短名字不画)。
 // 真实浏览器里的整套流程见 e2e/feedback-hints.spec.ts。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -223,12 +224,15 @@ describe('触发字 [ / 【', () => {
 describe('原话里的特征名', () => {
   const marks = (k = 0) => w!.findAll('[data-testid="t-atoms"]')[k].findAll('[data-testid="t-feature"]')
     .map(x => [x.attributes('data-feature'), x.attributes('data-defined'), x.text(), x.classes().includes('is-def')])
-  it('字和特征名一字不差的地方画线(有定义的实线);原子里的也画;高亮层的字连起来还是这一行的字', async () => {
-    await mountEditor([{ text: '持续放量阳线，疑似放量阳线', atoms: [{ s: 0, e: 6 }], nodes: [] }])
+  it('引用了特征的地方画线(有定义的实线):原子「持续放量阳线」里的「放量阳线」不画,别处没标的照画,字就是特征名的原子整个画;'
+    + '高亮层的字连起来还是这一行的字', async () => {
+    await mountEditor([{ text: '持续放量阳线，疑似放量阳线，放量阳线', atoms: [{ s: 0, e: 6 }, { s: 14, e: 18 }], nodes: [] }])
     expect(marks()).toEqual([['放量阳线', 'true', '放量阳线', true], ['放量阳线', 'true', '放量阳线', true]])
     const hl = w!.find('[data-testid="t-atoms"]')
-    expect(hl.find('[data-testid="t-atom"] [data-testid="t-feature"]').exists()).toBe(true)
-    expect(hl.text().replace('\u200b', '')).toBe('持续放量阳线，疑似放量阳线')
+    const atoms = hl.findAll('[data-testid="t-atom"]')
+    expect(atoms.map(a => [a.attributes('data-atom'), a.find('[data-testid="t-feature"]').exists()]))
+      .toEqual([['持续放量阳线', false], ['放量阳线', true]])
+    expect(hl.text().replace('\u200b', '')).toBe('持续放量阳线，疑似放量阳线，放量阳线')
   })
   it('打着字就跟着画;没对上的不画', async () => {
     await mountEditor([{ text: '', nodes: [] }])

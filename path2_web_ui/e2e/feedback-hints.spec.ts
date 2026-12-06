@@ -18,7 +18,8 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  * 覆盖:
  * 1. 提示:点 step 按钮、话还空着就弹出 step 下用过的原子,按处数排(放量突破 4 处、缩量横盘 2 处;plateau 下的不列);
  *    悬停写处数和最近用过的那一处(AAPL 与日期),点它是挑、不换股票不跳页;敲字就地筛(特征与原子都列,筛中的那一段
- *    加粗);↓ 移到原子再按 Enter 插入,面板不关、不存;点一个特征只插入它的名字;Esc 先收起提示(面板还开着),
+ *    加粗;特征「缩量」「横盘」只写在原子「缩量横盘」里面,不算用过,排在原子后面);↓↑ 移、Enter 插入原子,面板不关、
+ *    不存;点一个特征只插入它的名字;Esc 先收起提示(面板还开着),
  *    同一段里接着打字不再弹,Enter 这才存;存下的原话与原子逐个对。截图 feedback-hints-list.png;
  * 2. 从另一只股票挑一整行:敲「阶跃太短」弹出那一行,Enter 挑来——字连同原子换成那一行的,行首挂 step、段取 CRNC
  *    这一版的(不是 AAPL 存下的),话里 AAPL 的两个日期标出、行下写 dates from AAPL;存的时候还没共享过的取一个新的
@@ -250,21 +251,25 @@ test.describe('提示列表、整行挑选与共享的一行(new_step + 手写 m
     await expect(hints(page)).toHaveCount(0)
     expect(await view(page, 'symbol')).toBe(SYMBOL)
     await expect(panel(page)).toBeVisible()
-    // 敲字:就地筛,特征与原子都列,筛中的那一段加粗;↓ 移到原子、Enter 插入(面板不关、不存)
+    // 敲字:就地筛,特征与原子都列,筛中的那一段加粗;↓↑ 移、Enter 插入原子(面板不关、不存)。特征「缩量」只写在原子
+    // 「缩量横盘」里面,不算用过(认引用的规则:原子里面套着的短名字不另算),排在后面
     await page.keyboard.type('，缩')
-    expect(await listed(page)).toEqual([['feature', '缩量', 2], ['atom', '缩量横盘', 2]])
+    expect(await listed(page)).toEqual([['atom', '缩量横盘', 2], ['feature', '缩量', 0]])
     await expect(hints(page).nth(1).locator('b')).toHaveText('缩')
     await page.keyboard.press('ArrowDown')
     await expect(hints(page).nth(1)).toHaveAttribute('data-on', 'true')
+    await page.keyboard.press('ArrowUp')
+    await expect(hints(page).nth(0)).toHaveAttribute('data-on', 'true')
     await page.keyboard.press('Enter')
     await expect(panel(page)).toBeVisible()
     expect(await lineState(page)).toMatchObject({ text: '放量突破，缩量横盘', atoms: ['放量突破', '缩量横盘'] })
     expect(await onDay(page, d)).toEqual([])
     // 点一个特征:只插入它的名字(纯文字);悬停写释义
     await page.keyboard.type('，横')
-    expect((await listed(page))[0]).toEqual(['feature', '横盘', 2])                  // 903、904 的原话里写着「横盘」
-    await expect(hints(page).first()).toHaveAttribute('title', 'feature: 价格在一段窄区间里来回\nclick to put its name here')
-    await hints(page).first().click()
+    // 903、904 的「横盘」写在原子「缩量横盘」里面,不算用过这个特征
+    expect(await listed(page)).toEqual([['atom', '缩量横盘', 2], ['feature', '横盘', 0]])
+    await expect(hints(page).nth(1)).toHaveAttribute('title', 'feature: 价格在一段窄区间里来回\nclick to put its name here')
+    await hints(page).nth(1).click()
     expect(await lineState(page)).toMatchObject({ text: '放量突破，缩量横盘，横盘', atoms: ['放量突破', '缩量横盘'] })
     // Esc 先收起提示,面板还开着;同一段里接着打字不再弹;这时 Enter 才存
     await page.keyboard.type('，放')

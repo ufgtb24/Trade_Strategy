@@ -5,9 +5,11 @@
 (spec 只有 node 与 where、事件只有起止与字段),不读真实标注、不读行情。
 
 钉住的要求(spec 第 12 节「让尺子量偏露出来的三件」「增删条目时的四项核对」、K6、摘要「被点名的特征」):
-- 找名字取最长的那个:「平台交界放量」里不另算「放量」;
-- 被点名的特征:pattern 定义、反馈 note、正样本 note 里出现名字的都列出、带定义原文;上一轮以来改过名的,改名前后
-  两个名字都找得到;负样本 note、别的 pattern 不算;
+- 找名字照认引用的规则(path2_web/annotation/mentions.py,例句表另测):取最长的那个,「平台交界放量」里不另算
+  「放量」;原子(主动引用)是边界,「持续放量」这个原子里不另算「放量」;原话经存储的读法摊开,退出的不算,
+  pattern 定义里的原子同样是边界;
+- 被点名的特征:pattern 定义、反馈原话、正样本原话里引用了的都列出、带定义原文;只认现在的名字,改过名的特征,
+  旧名字不再认(摘要那一例跨两轮真改一次名);负样本 note、别的 pattern 不算;
 - K6:no_dump 那种说明写着「机构已经派发获利」、条件行不引派发任何一条的,说明与那一行都列出;引了一条的不列;
   没有条目可引的特征、noted 行、mapping 已把它对到那个 node 的 node 说明不列;
 - 四项核对 ④ 四种作用(加有一种就算 / 加都要有 / 加辅证或反证 / 改口径)各一例,宽窄判得对,删是加的反向;
@@ -111,10 +113,15 @@ NO_DUMP_ROW = {"where": "plateau.no_dump", "from": ["f-pc-90"],
 
 # ───────────────────────── 找名字 ─────────────────────────
 
-def test_find_names_takes_the_longest_name():
-    index = FC.name_index(FEATURES)
-    assert [n for n, _ in FC.find_names("平台交界放量不够，放量也不够", index)] == ["平台交界放量", "放量"]
-    assert FC.find_names("", index) == [] and FC.find_names(None, index) == []
+def test_named_features_take_the_longest_name_and_stop_at_atoms():
+    """取最长的名字;一行一行写的原话里,原子「持续放量」里面的「放量」不算,原子外面没标的「放量」照算。"""
+    body = ["平台交界放量不够，前期", {"atom": "持续放量"}, "太久了"]
+    fb = dict(_fb("f-pc-3", "AAA", "2024-01-05", "平台交界放量不够，前期持续放量太久了"), lines=[{"body": body}])
+    fb2 = dict(_fb("f-pc-4", "AAA", "2024-01-06", "持续放量\n后来又放量"),
+               lines=[{"body": [{"atom": "持续放量"}]}, {"body": ["后来又放量"]}])
+    charts = [{"symbol": "AAA", "boxes": [], "samples": [], "feedback": [fb, fb2]}]
+    got = {n.fid: n.places for n in FC.named_features(_state(definition="横盘后突破", charts=charts), "p")}
+    assert got == {"w-pc-19": (("f-pc-4", "放量"),), "w-pc-26": (("f-pc-3", "平台交界放量"),)}
 
 
 # ───────────────────────── 被点名的特征 ─────────────────────────
@@ -127,25 +134,30 @@ def test_named_features_in_definition_feedback_and_positive_notes():
     got = {n.fid: n for n in FC.named_features(_state(charts=charts), "p")}
     assert set(got) == {DUMP_ID, "w-pc-19", "w-pc-8"}           # 负样本、别的 pattern 的反馈不算
     assert got[DUMP_ID].places == (("pattern 定义", "派发"), ("f-pc-3", "派发"))
-    assert got[DUMP_ID].definition == DUMP and got[DUMP_ID].old_names == ()
+    assert got[DUMP_ID].definition == DUMP
     assert got["w-pc-19"].places == (("pattern 定义", "放量"),)
     assert got["w-pc-8"].places == (("s-pc-1", "底部平稳"),)
 
 
-def test_named_features_find_both_names_after_a_rename():
-    """改名前后的名字都找得到:两轮前叫「出货」、上一轮叫「高位出货」、现在叫「派发」,三种写法的 note 都点到它
-    (改名早于上一轮定格的也找)。"""
-    older = _state(features=[_feature(DUMP_ID, "出货", DUMP)])
-    prev = _state(features=[_feature(DUMP_ID, "高位出货", DUMP)])
+def test_named_features_read_exits_and_pattern_definition_mentions():
+    """经存储的读法认:行里退出的「放量」不算;pattern 定义里标成原子的「持续放量」里面的「放量」不算,没标的照算。"""
+    fb = dict(_fb("f-pc-3", "AAA", "2024-01-05", "放量之后派发"), lines=[{"body": [{"exit": "放量"}, "之后派发"]}])
+    pat = {"name": "p", "definition": "前期持续放量\n后来放量",
+           "definition_lines": [{"body": ["前期", {"atom": "持续放量"}]}, {"body": ["后来放量"]}]}
+    charts = [{"symbol": "AAA", "boxes": [], "samples": [], "feedback": [fb]}]
+    got = {n.fid: n.places for n in FC.named_features(_state(charts=charts, patterns=[pat]), "p")}
+    assert got == {DUMP_ID: (("f-pc-3", "派发"),), "w-pc-19": (("pattern 定义", "放量"),)}
+
+
+def test_named_features_only_know_current_names():
+    """只认现在的名字:以前叫「出货」「高位出货」、现在叫「派发」,没标的旧名字不再认。"""
     charts = [{"symbol": "AAA", "boxes": [], "samples": [],
                "feedback": [_fb("f-pc-3", "AAA", "2024-01-05", "这里是出货"),
                             _fb("f-pc-4", "AAA", "2024-01-06", "这里是高位出货"),
                             _fb("f-pc-5", "AAA", "2024-01-08", "这里是派发")]}]
     now = _state(features=[_feature(DUMP_ID, "派发", DUMP)], definition="横盘后突破", charts=charts)
-    (n,) = FC.named_features(now, "p", [older, prev])
-    assert (n.fid, n.name, n.old_names) == (DUMP_ID, "派发", ("出货", "高位出货"))
-    assert n.places == (("f-pc-3", "出货"), ("f-pc-4", "高位出货"), ("f-pc-5", "派发"))
-    assert FC.named_features(now, "p") and FC.named_features(now, "p")[0].places == (("f-pc-5", "派发"),)
+    (n,) = FC.named_features(now, "p")
+    assert (n.fid, n.name, n.places) == (DUMP_ID, "派发", (("f-pc-5", "派发"),))
 
 
 # ───────────────────────── K6 ─────────────────────────
@@ -429,9 +441,10 @@ def test_cli_unknown_feature_exits_1(ann):
 # ───────────────────────── 摘要的两节 ─────────────────────────
 
 
-def test_digest_lists_named_features_with_both_names_and_k6(env, capsys):
-    """摘要「被点名的特征」:没画框、没 map 的派发也列出、带定义原文;上一轮叫「出货」、这一轮改叫「派发」,两种写法的
-    note 都点到它。「提到特征名、没引它任何一条的条件」:mapping 说明写着派发、账本不引它任何一条的列出。"""
+def test_digest_lists_named_features_by_current_name_and_k6(env, capsys):
+    """摘要「被点名的特征」:没画框、没 map 的派发也列出、带定义原文;上一轮叫「出货」、这一轮改叫「派发」,只认现在的
+    名字——写着「出货」的那条 note 不再点到它。「提到特征名、没引它任何一条的条件」:mapping 说明写着派发、账本不引它
+    任何一条的列出。"""
     op = lambda kind, oid, value, base=None: {"kind": kind, "id": oid, "base": base, "value": value}   # noqa: E731
     _save(env, op("feature", DUMP_ID, {"id": DUMP_ID, "name": "出货", "definition": DUMP}),
           op("pattern", "p", {"name": "p", "definition": "横盘后放量突破"}),
@@ -449,7 +462,7 @@ def test_digest_lists_named_features_with_both_names_and_k6(env, capsys):
     digest = _digest(env, name="r2.json")
 
     sec = _section(digest, "被点名的特征")
-    assert f"- `{DUMP_ID}` 派发（以前叫「出货」，改名前后的名字都找了）：f-pc-2「出货」、f-pc-3「派发」" in sec
+    assert f"- `{DUMP_ID}` 派发：f-pc-3「派发」" in sec and "出货" not in sec
     assert "  > 机构把股价拉上去赚了钱，在高位卖出离场" in sec
     k6 = _section(digest, "提到特征名、没引它任何一条的条件")
     assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条（清单里写 `cite:bo/{DUMP_ID}`）：" in k6
@@ -484,20 +497,3 @@ def test_plan_check_needs_a_place_for_each_k6_item(env, capsys):
     assert plan_marks.token_problem("cite:bo/f-pc-1") is not None
 
 
-def test_digest_finds_names_from_rounds_before_the_last_one(env, capsys):
-    """改名发生在第 1、2 轮之间:第 3 轮的摘要照样按第 1 轮时的名字找(读同一目录里更早的 round 文件)。"""
-    op = lambda kind, oid, value, base=None: {"kind": kind, "id": oid, "base": base, "value": value}   # noqa: E731
-    _save(env, op("feature", DUMP_ID, {"id": DUMP_ID, "name": "出货", "definition": DUMP}),
-          _sample("s-pc-1", "AAA", D[10]), _rev_fb("f-pc-2", "AAA", D[11], note="这里是出货"))
-    env.write_mapping()
-    env.app.buys = {"AAA": _buys({D[9]: [D[10], D[11]]})}
-    for k, name in enumerate(("出货", "派发", "派发"), 1):
-        if k == 2:
-            _save(env, op("feature", DUMP_ID, {"id": DUMP_ID, "name": "派发", "definition": DUMP},
-                          base=_rev(env, "feature", DUMP_ID)))
-        _start(env, name=f"r{k}.json")
-        env.write_mapping(session=_printed_session(capsys.readouterr().out))
-        if k < 3:
-            _finish(env, f"r{k}.json")
-    sec = _section(_digest(env, name="r3.json"), "被点名的特征")
-    assert f"- `{DUMP_ID}` 派发（以前叫「出货」，改名前后的名字都找了）：f-pc-2「出货」" in sec
