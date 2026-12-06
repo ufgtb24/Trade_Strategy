@@ -1,7 +1,8 @@
 # 处理清单与轮次检查按特征与引用
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-06 @ worktree impl/06-plan-and-checks-by-mention
 Blocked by: 04
 
 ## Purpose
