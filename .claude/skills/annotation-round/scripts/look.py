@@ -15,7 +15,7 @@
     uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --before 30
 
 只要一段日期的通用读数时加 `--generic`(app 那一格写什么都不跑 app):只出三样——根数、起点到最高的涨幅、平均量对
-前一段的倍数,不认任何走势,供会话按用户给的那段(他拨的切法、现象时段、原话里的日期)读原子:
+前一段的倍数,不认任何走势,供会话按用户给的那段(他拨的切法、现象时段、原话里的日期)读引用:
 
     uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --generic
 
