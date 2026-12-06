@@ -16,7 +16,7 @@
 - change_items:「上一轮以来的变化」里这一批另起一项(kind standardize,和 changes.pattern_changes 的每条变化同一个形状,
   GET /annotations/changes 把它排在最前),写哪一批、哪天认的表、换了哪几条;
 - issue_map:旧 issue 到新组的对应(OldIssue)。旧写法的反馈一个旧 issue 一组(组名是 issue 值,不带的是反馈编号);这一批写之后
-  那几处所在的组(heads.group_places:原子组、共享的一行、不共享的一行)就是它对到的新组。不抄进账本:由这一批写之前、
+  那几处所在的组(heads.group_places:特征组、共享的一行、不共享的一行)就是它对到的新组。不抄进账本:由这一批写之前、
   之后的值现算,和批次永远一致。用户在旧 issue 上答过的升级题照它接到新组(round_checks.escalations)。
 
 升级里的口径(round_checks.escalations 照这里用):答题时那一组的处,按「答题那一轮定格的标注过 as_standardized」认组;
@@ -130,9 +130,10 @@ class OldIssue:
     places: tuple
 
 
-def issue_map(batches: Sequence[Batch], pattern: str) -> dict:
+def issue_map(batches: Sequence[Batch], pattern: str, features=(), history: Optional[Mapping] = None) -> dict:
     """旧 issue 到新组的对应:{旧组名: OldIssue}。只认这一批里由旧写法换成新写法的、这个 pattern 的用户自己挑的反馈;
-    旧组名是旧 issue 值(不带的是反馈编号),新组按 heads.group_places 认这一处换之后的样子。"""
+    旧组名是旧 issue 值(不带的是反馈编号),新组按 heads.group_places 认这一处换之后的样子(features、history 是认引用
+    用的特征清单与名字历史,升级里给这一轮定格时的)。"""
     out: dict = {}
     for b in batches:
         for (kind, oid), (before, after) in sorted(b.records.items()):
@@ -142,7 +143,7 @@ def issue_map(batches: Sequence[Batch], pattern: str) -> dict:
                 continue
             old = before.get("issue") or oid
             was = out.get(old, OldIssue((), ()))
-            new = [name for name, _ in heads.group_places({oid: after})]
+            new = [name for name, _ in heads.group_places({oid: after}, features, history)]
             out[old] = OldIssue(tuple(dict.fromkeys((*was.groups, *new))), tuple(dict.fromkeys((*was.places, oid))))
     return out
 

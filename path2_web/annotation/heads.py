@@ -1,5 +1,5 @@
 """一行一行的原话(lines)、行首与切法记录在会话这一侧的事实:哪些股票要多存各 node 的事件、行首挂的 node 对着
-哪份切法记录、原子怎么成组(`.scratch/feedback-atom-concept/spec.md` 第 3 节「有切法记录的股票算『标过』」、
+哪份切法记录、反馈怎么成组(`.scratch/feedback-atom-concept/spec.md` 第 3 节「有切法记录的股票算『标过』」、
 第 4 节、第 5 节「round 文件」、第 12 节「摘要（每轮读齐输入）多出的」)。
 
 纯函数:输入是 read_annotations(...)["state"] 的形状(和 round 文件里的 AppBuys),不读文件、不读行情。只比日期、
@@ -9,7 +9,8 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
 ------------
 - 范围:有切法记录的股票(cut_symbols)、有行首或切法记录的股票(head_symbols)——定格与改版报告重跑时,前者
   没有样本、反馈也要跑,后者另存各个 node 的全部事件与每个 hit 绑了哪些事件(app_buys(nodes=True));
-- 记录:这个 pattern 带 lines 的记录(反馈不论来源、正样本与负样本),各行的原话、原子、原子之外的字;
+- 记录:这个 pattern 带 lines 的记录(反馈不论来源、正样本与负样本),各行的原话(line_text;里面的引用由
+  feature_checks.record_places 认);
 - 行首挂的 node 对着哪份切法记录(block_cuts 给拨过 / 认可 / 否认的一份与补认一份;block_cut 只要一份时取前者,
   没有前者取补认):同一只股票上 node 相同,且记录的用户那段(store.cut_span)或它的见到的段的外包络,和行首挂的
   这个 node 见到的段的外包络共用至少一根 K 线(原子反馈 spec 第 3 节「行首里这个 node……和它相交时显示的就是它」)。只按日期认,不看 app 版本、不按 ref 认(同一次形状里几组点事件共用一段基准 event
@@ -20,7 +21,8 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
   时不算:同一只股票上几个 app 什么都没认出的正样本各说各的,app 后来认出了形状、块重取后带上 ref,说它的那个
   样本照样认得回。不带日期的补认也对得回挂它的那一行;一块因此能同时对着一份拨过 / 认可 / 否认的和一份补认。
   界面行首认切法记录用的是同一条规矩(path2_web_ui/src/annotate/headCuts.ts 的 blockHasCut),两边要一起改;
-- 原子组(atom_groups):分组键只用原子;共享的一行里没有原子时按这一行成组;旧反馈一个旧 issue 算一组。
+- 反馈的组(group_places):一行一行写的按特征分组——一行里接上了特征的每处引用(主动引用、自动匹配)进那个特征的组;
+  一行里一处都没有时按这一行成组(共享的一行以共享标识为名);旧反馈一个旧 issue 算一组。
 """
 from __future__ import annotations
 
@@ -30,6 +32,7 @@ import re
 from typing import Mapping, Optional
 
 from path2_web.annotation import store
+from path2_web.annotation.feature_checks import record_places
 from path2_web.annotation.store import cut_span
 
 
@@ -68,20 +71,9 @@ def head_symbols(state: Mapping, pattern: str) -> set:
 
 
 # ───────────────────────── 一行的原话 ─────────────────────────
-def line_atoms(line: Mapping) -> list[str]:
-    """一行原话里的原子(按出现的先后,同一个原子出现几次就几项);退出了的不算(store 模块说明「退出……」)。"""
-    m = store.body_marks(line.get("body") or [])
-    return [m["text"][s:e] for s, e in m["atoms"]]
-
-
 def line_text(line: Mapping) -> str:
-    """一行原话去掉标记后的字(原子、行里的退出的字照原样连进去;同 store.lines_note 的一行)。"""
+    """一行原话去掉标记后的字(主动引用、行里的退出的字照原样连进去;同 store.lines_note 的一行)。"""
     return store.body_marks(line.get("body") or [])["text"]
-
-
-def outside_text(line: Mapping) -> str:
-    """一行原话里原子之外的字(按原样连起来,不去标点;行里的退出退回普通的字,算在内)。"""
-    return "".join(e for e in store.body_marks(line.get("body") or [])["body"] if isinstance(e, str))
 
 
 def record_lines(record: Mapping) -> list[dict]:
@@ -380,24 +372,28 @@ def against(said: Mapping, span: tuple, bars: Bars) -> dict:
             "covers": bars.count(*both) if both else 0, "total": bars.count(*span)}
 
 
-# ───────────────────────── 原子组 ─────────────────────────
-def group_places(picked: Mapping) -> list[tuple[str, list]]:
-    """用户自己挑的反馈(picked:{编号: 反馈})按组列出:[(组名, [(反馈编号, 行号或 None, 第几个原子或 None)])]。
-    - 带 lines 的(新写法):一行里每个原子的每次出现各进 `atom:<原子的字>` 那一组(一处有几个原子就同时在几组);
-      没有原子的一行,带共享标识的进以共享标识为名的一组(共享的一行),不带的自成一组,名字是 `<反馈编号>/<行号>`;
-    - 旧写法:带同一个 issue 值的是一组(名字是 issue 值),不带的各自一组(名字是反馈编号);行号、原子都为 None。
-    组按第一次出现的先后(反馈按编号);组内按反馈编号、行号、原子的先后。"""
+# ───────────────────────── 反馈的组 ─────────────────────────
+def group_places(picked: Mapping, features=(), history: Optional[Mapping] = None) -> list[tuple[str, list]]:
+    """用户自己挑的反馈(picked:{编号: 反馈})按组列出:[(组名, [(反馈编号, 行号或 None, 第几处引用或 None)])]。认引用
+    照 feature_checks.record_places(features 是特征清单,history 是名字历史 by_name;写着旧名的主动引用照它认)。
+    - 带 lines 的(新写法):一行里每处接上了特征的引用(主动引用、自动匹配;退出的不算)各进以特征编号为名的那一组
+      (一行引用了几个特征就同时在几组;重名的几条特征并成一组,名字取第一条的编号,同摘要「按特征分组」);
+      一处接上了特征的引用都没有的一行(没有引用,或只有没接上的主动引用),带共享标识的进以共享标识为名的一组
+      (共享的一行),不带的自成一组,名字是 `<反馈编号>/<行号>`;
+    - 旧写法:带同一个 issue 值的是一组(名字是 issue 值),不带的各自一组(名字是反馈编号);行号、第几处都为 None。
+    组按第一次出现的先后(反馈按编号);组内按反馈编号、行号、第几处的先后。"""
     groups: dict = {}
     for fid in sorted(picked):
         fb = picked[fid]
         if not fb.get("lines"):
             groups.setdefault(fb.get("issue") or fid, []).append((fid, None, None))
             continue
+        places = [p for p in record_places("feedback", fid, fb, features, history) if p.fids]
         for k, line in enumerate(fb["lines"], 1):
-            atoms = line_atoms(line)
-            for a, atom in enumerate(atoms, 1):
-                groups.setdefault(f"atom:{atom}", []).append((fid, k, a))
-            if not atoms:
+            here = [p for p in places if p.line == k]
+            for p in here:
+                groups.setdefault(p.fids[0], []).append((fid, k, p.n))
+            if not here:
                 groups.setdefault(line.get("issue") or f"{fid}/{k}", []).append((fid, k, None))
     return list(groups.items())
 

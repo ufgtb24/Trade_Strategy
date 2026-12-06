@@ -31,8 +31,8 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   name_history.by_name,原样当 history 传给规则)认成现在那个特征并标出。退出的各处、自动匹配关着的特征没标的字
   规则本身就不认,这里不出现。
 - 一处带:记录种类和来源(反馈分用户自己挑的 picked / 盲看标记 blind,样本分 pos / neg)、第几行(整段文字按换行
-  数,从 1 起)、主动引用是这一行第几个主动引用(同 heads.line_atoms 的编号:行里退出了的不占号)、主动引用还是自动匹配、
-  写的是现名还是旧名。
+  数,从 1 起)、是这一行第几处引用(主动引用、自动匹配一起按位置数,没接上的主动引用也占号,退出的不占号;处理清单
+  里这一处的编号 mention:<记录编号>/<行号>/<第几处> 就是它,见 plan_marks)、主动引用还是自动匹配、写的是现名还是旧名。
 - 重名的几条特征(存储不为重名收紧,万一出现)并成一组,组里列出各自的编号,另列在 duplicates 里。
 - 三种次数各算各的、互不相加,单位不同:
   · 样本上有它:这个 pattern 的正样本收的框里,直接框它或属性标「是」的框(按框数)。属性标「否」的另列成没有,
@@ -114,7 +114,7 @@ from typing import Callable, Mapping, Optional, Sequence
 from path2_web.annotation import store
 from path2_web.annotation.feature_definition import Definition, Example, parse_definition
 from path2_web.annotation.ledger import CITE_USES, IN_APP_HEADS, cites, decisions, head_of, parse_part
-from path2_web.annotation.mentions import EXITED, MARKED, mentions
+from path2_web.annotation.mentions import EXITED, mentions
 
 NONE_WHERE = "none"
 CONDITION_HEADS = (*IN_APP_HEADS, "pending")     # K6 看的条件行:在 app 里的,和待下一轮实施的
@@ -182,13 +182,15 @@ class Record:
 
 @dataclass(frozen=True)
 class Place:
-    """一处引用:record 是它写在哪条记录;line 是第几行(从 1 起),line_text 是那一行的字;nth 是主动引用在这一行
-    第几个主动引用(从 1 起,同 heads.line_atoms 的编号;自动匹配为 None);text 是那几个字;fids、state、link 同
-    mentions.Mention(state 只有 marked / auto_matched,退出的不出现)。"""
+    """一处引用:record 是它写在哪条记录;line 是第几行(从 1 起),line_text 是那一行的字;n 是这一行第几处引用(从 1
+    起,主动引用、自动匹配一起按位置数,退出的不占号;处理清单里这一处写 mention:<记录编号>/<line>/<n>);at 是它在
+    这一行里的起点(按字数);text 是那几个字;fids、state、link 同 mentions.Mention(state 只有 marked /
+    auto_matched,退出的不出现)。"""
     record: Record
     line: int
     line_text: str
-    nth: Optional[int]
+    n: int
+    at: int
     text: str
     fids: tuple
     state: str
@@ -295,25 +297,53 @@ def _records(state: Mapping, pattern: str) -> list:
     return out
 
 
+def _places(rec: Record, m: Mapping, features: Sequence[Mapping], owner: Optional[str],
+            history: Optional[Mapping]) -> list:
+    """一条记录(m 是它的 store.text_marks)里认出的各处引用,退出的不在内;第几行、第几处见 Place。"""
+    text = m["text"]
+    starts = [0] + [i + 1 for i, ch in enumerate(text) if ch == "\n"]
+    out, seen = [], {}
+    for x in mentions(m["body"], rec.kind, features, owner=owner, history=history, exits=m["exits"]):
+        if x.state == EXITED:
+            continue
+        k = bisect.bisect_right(starts, x.s)
+        lo = starts[k - 1]
+        hi = starts[k] - 1 if k < len(starts) else len(text)
+        seen[k] = seen.get(k, 0) + 1
+        out.append(Place(rec, k, text[lo:hi], seen[k], x.s - lo, x.text, x.fids, x.state, x.link))
+    return out
+
+
 def mention_places(state: Mapping, pattern: str, history: Optional[Mapping] = None) -> list:
     """这个 pattern 的五种用户文字里认出的各处引用(Place;退出的不在内),按记录先后、记录里按位置。认法照
     mentions.mentions;history 是名字历史(read_annotations 的 name_history.by_name),不给就只认现在的名字。"""
     features = state.get("features", [])
-    out = []
-    for rec, m, owner in _records(state, pattern):
-        text = m["text"]
-        starts = [0] + [i + 1 for i, ch in enumerate(text) if ch == "\n"]
-        for x in mentions(m["body"], rec.kind, features, owner=owner, history=history, exits=m["exits"]):
-            if x.state == EXITED:
-                continue
-            k = bisect.bisect_right(starts, x.s)
-            lo = starts[k - 1]
-            hi = starts[k] - 1 if k < len(starts) else len(text)
-            nth = None
-            if x.state == MARKED:
-                nth = sum(1 for a, _ in m["atoms"] if lo <= a <= x.s)
-            out.append(Place(rec, k, text[lo:hi], nth, x.text, x.fids, x.state, x.link))
-    return out
+    return [p for rec, m, owner in _records(state, pattern) for p in _places(rec, m, features, owner, history)]
+
+
+def record_places(kind: str, rid: str, value: Mapping, features: Sequence[Mapping],
+                  history: Optional[Mapping] = None) -> list:
+    """编号为 rid 的一条反馈(kind feedback)或样本(kind sample)的原话里认出的各处引用(同 mention_places 里这一条
+    记录的那几处;features 是特征清单,history 是名字历史 by_name)。没有 note 的为 []。"""
+    if not value.get("note"):
+        return []
+    if kind == "feedback":
+        rec = Record("feedback", rid, PICKED if value.get("source") == "picked" else BLIND, value.get("symbol"),
+                     value.get("start"), value.get("end"))
+    else:
+        rec = Record("sample", rid, POS if value.get("judgment") == "pos" else NEG, value.get("symbol"),
+                     value.get("date"), value.get("date"))
+    return _places(rec, store.text_marks(kind, value), features, None, history)
+
+
+def outside_text(line_text: str, places: Sequence) -> str:
+    """一行字里引用之外的字:去掉这一行各处引用(places 是这一行的 Place:主动引用含没接上的、自动匹配)的那几个字,
+    其余照原样连起来(退出的字退回普通的字,算在内;不去标点)。处理清单的 text: 要不要另给去处按它判。"""
+    out, at = [], 0
+    for p in sorted(places, key=lambda p: p.at):
+        out.append(line_text[at:p.at])
+        at = p.at + len(p.text)
+    return "".join(out) + line_text[at:]
 
 
 def _box_index(state: Mapping, pattern: str) -> tuple:
