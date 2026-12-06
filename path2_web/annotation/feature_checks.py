@@ -2,15 +2,17 @@
 .scratch/feedback-atom-concept/spec.md 第 12 节「读市场行为的规矩」「让尺子量偏露出来的三件」;词条见
 path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅证、反证」「例图」)。
 
-四样,对所有特征一样(不认哪个特征是市场行为、不认任何走势):
+五样,对所有特征一样(不认哪个特征是市场行为、不认任何走势):
 - 按特征分组 by_feature:这个 pattern 用户写的五种文字里认出的每一处引用(见下「找名字」),按被引用的特征成组,
   每处带记录种类;三种次数各算各的;两种对不上;没接上的主动引用单列(口径见下「按特征分组的口径」)。没画过框、
   没对到 node 的特征(如市场行为)只能靠它被会话看见;
+- 用到 used_features / unmapped_features:这个 pattern 此刻用到哪些特征、各用在哪几处,以及其中哪些进「还没对到
+  node 的特征」(口径见下「用到」);
 - K6 unlinked_mentions:mapping 说明与账本条件行里提到了某个特征的名字,却没引它任何一条(账本「引特征条目」,
   见 ledger.cite_sentence)。只看定义是四段写法、有条目可引的特征;
-- 四项核对 four_checks:增删条目之前(或用户在页面上改了之后),列出 ① 用到它的 pattern 定义、mapping、账本条件行,
-  ② 提到它的用户原话,③ 用到它的 pattern 的正样本与旧反馈,④ 框与属性按作用的宽窄会不会翻转。能列的这里列,
-  判断留会话;
+- 四项核对 four_checks:增删条目之前(或用户在页面上改了之后),列出 ① 用到它的 pattern 定义、别的特征的定义、
+  mapping、账本条件行,② 提到它的用户原话,③ 用到它的 pattern 的正样本与旧反馈,④ 框与属性按作用的宽窄会不会
+  翻转。能列的这里列,判断留会话;
 - 例图考题 exam:拿 app 现在的字段判定义里的每张例图,算的该认出、不算的不该认出,对不上就列出来。
 
 找名字
@@ -46,6 +48,20 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
     例图的日子照 example_days(只给了起点的从起点起 OPEN_DAYS 个交易日);交易日由调用方给。例图只给了起点、记录又
     不在起点之前就完了,而给的交易日里取不出这张例图的日子(没给这只股票,或给的那段够不着起点)时,列成核不了。
 
+用到
+----
+- 特征 F 在 pattern P 里用到 = 此刻在下面五个来源之一出现过,按出现的地方现算,不存在特征上(特征跨 pattern 共用,
+  存下的作用域会过期):P 的 mapping 的 features 写了它(mapping);P 的样本(正负都算)收的框直接框它、或框上记了
+  它这个属性,标是、否都算(box,按框数);P 的 pattern 定义里引用了它(pattern_definition);P 的样本原话里引用了它
+  (pos / neg,按处数);P 的反馈原话里引用了它(用户自己挑的 picked、盲看标记 blind,按处数)。原话里的引用照
+  mention_places 认(主动引用和自动匹配都算,退出的不算;写着旧名的主动引用照名字历史认)。特征定义、框的 note
+  里的引用不算用到。
+- 「还没对到 node 的特征」那张清单(on_list、unmapped_features):用到、并且来源里有 mapping、框与属性、pattern
+  定义、正样本原话之一的,再去掉 mapping 已对到 node 的。只在反馈原话(含盲看标记)、负样本原话里用到的不进:
+  反馈原话里的由处理清单「每一句都有去处」逐句管,抱怨里提到的东西不当成 app 必须认出来的一段。哪天它被画成框、
+  加成属性、写进正样本原话或 pattern 定义,它当场就进。
+- 依据只有此刻用在哪,不看特征是什么样的说法(没有「偏差」「市场行为」这类身份)。
+
 K6 的口径
 --------
 - 账本条件行:开头词表示条件在 app 里或待下一轮实施的行(ledger.IN_APP_HEADS 与 pending);noted、declined、
@@ -59,9 +75,13 @@ K6 的口径
 --------------
 - 一次改动 Change:add(加一条,给段)、remove(删一条,给段与编号)、measure(加、删或改了某一条下的口径)。一条
   原地改字(定义的锁不许,用户在页面上改的会出现)当删一条、加一条;一条换了段同样是删一条、加一条;
-- ① pattern 定义里提到它的那几行、mapping 的 features 把它对到哪个 node、账本里引了它的行(写明引的是哪几条、
-  拿来挡还是拿来要求,引的正是这次删、改口径的那一条的标出来),以及 K6 那种提到它却没引的行与说明;
+- ① pattern 定义里提到它的那几行;别的特征的定义里写到它的那几行(它自己的定义不认,四段写法的写明那一行在哪一段
+  第几条:定义写到它,它的意思一变,那个特征读起来的意思跟着变);mapping 的 features 把它对到哪个 node、账本里引了
+  它的行(写明引的是哪几条、拿来挡还是拿来要求,引的正是这次删、改口径的那一条的标出来),以及 K6 那种提到它却没引
+  的行与说明;
 - ② 反馈 note、样本 note 里提到它的,账本固定句里用户原话(ledger.decisions 认出的 quote)提到它的;
+- ①② 读用户写的字照「找名字」认,history 给了就照名字历史认写着旧名的主动引用(同按特征分组);别的特征的定义
+  只列在 ①,不在 ② 重列;
 - ③ 用到它的每个 pattern(① 里出现的):这次改动让它变宽、条件拿来挡,或变窄、拿来要求时,列正样本(这种样子
   出现在哪些正样本附近,会话去看);变宽、拿来要求,或变窄、拿来挡时,列旧反馈;口径改了、或没有引用说明怎么用的,
   两样都列;
@@ -115,12 +135,13 @@ def _plain(text: Optional[str]) -> list:
     return [(text or "", ())]
 
 
-def _mentioned(texts: Sequence, kind: Optional[str], features: Sequence[Mapping]) -> dict:
+def _mentioned(texts: Sequence, kind: Optional[str], features: Sequence[Mapping], *, owner: Optional[str] = None,
+               history: Optional[Mapping] = None) -> dict:
     """几段文字(每段是 (body, 退出的各处))引用了的特征:{编号: [对上的字…]},按出现次序。认法见模块说明
-    「找名字」;kind 是记录种类(会话写的字为 None)。"""
+    「找名字」;kind 是记录种类(会话写的字为 None);owner、history 同 mentions.mentions。"""
     out: dict = {}
     for body, exits in texts:
-        for m in mentions(body, kind, features, exits=exits):
+        for m in mentions(body, kind, features, owner=owner, history=history, exits=exits):
             if not m.counted:
                 continue
             for fid in m.fids:
@@ -386,6 +407,58 @@ def by_feature(state: Mapping, pattern: str, *, history: Optional[Mapping] = Non
     return ByFeature(tuple(groups), unl, tuple(unboxed), tuple(excluded), dups)
 
 
+# ───────────────────────── 这个 pattern 用到的特征 ─────────────────────────
+MAPPING, BOX, PATTERN_DEFINITION = "mapping", "box", "pattern_definition"
+USE_SOURCES = (MAPPING, BOX, PATTERN_DEFINITION, POS, NEG, PICKED, BLIND)   # 「用到」的来源,也是输出里的次序
+ON_LIST = (MAPPING, BOX, PATTERN_DEFINITION, POS)    # 进「还没对到 node 的特征」那张清单的来源
+
+
+def used_features(state: Mapping, pattern: str, m: Optional[Mapping] = None, *,
+                  history: Optional[Mapping] = None) -> dict:
+    """这个 pattern 此刻用到的特征(口径见模块说明「用到」):{特征编号: {来源: 几处}},来源取 USE_SOURCES、按它排;
+    特征按特征清单的次序,清单里没有的编号(框或 mapping 写着、词表里已没有)排最后。m 是这个 pattern 的 app 的
+    mapping(path2_web.mapping 读出的样子,只用 features;None = 还没有 app);history 是名字历史 by_name。"""
+    out: dict = {}
+
+    def add(fid, source) -> None:
+        counts = out.setdefault(fid, {})
+        counts[source] = counts.get(source, 0) + 1
+
+    for fid in (m or {}).get("features") or {}:
+        add(fid, MAPPING)
+    boxes, pos, neg = _box_index(state, pattern)
+    for bid in sorted(pos | neg):
+        box = boxes.get(bid)
+        if box is not None:
+            for fid in dict.fromkeys([box.get("feature"), *(box.get("attrs") or {})]):
+                if fid is not None:
+                    add(fid, BOX)
+    for p in mention_places(state, pattern, history):
+        source = PATTERN_DEFINITION if p.record.kind == "pattern_definition" else p.record.source
+        if p.record.kind in ("pattern_definition", "feedback", "sample"):
+            for fid in p.fids:
+                add(fid, source)
+    known = [f["id"] for f in state.get("features", [])]
+    order = [fid for fid in known if fid in out] + sorted(set(out) - set(known))
+    return {fid: {s: out[fid][s] for s in USE_SOURCES if s in out[fid]} for fid in order}
+
+
+def on_list(uses: Mapping) -> list:
+    """used_features 的结果里,进「还没对到 node 的特征」那张清单的(来源里有 ON_LIST 之一的;对没对到 node 由调用方
+    再按 mapping 筛)。只在 feedback 原话、盲看标记原话、negative sample 原话里用到的不在内。"""
+    return [fid for fid, counts in uses.items() if any(s in counts for s in ON_LIST)]
+
+
+def unmapped_features(state: Mapping, pattern: str, m: Optional[Mapping] = None, *,
+                      history: Optional[Mapping] = None) -> dict:
+    """「还没对到 node 的特征」:{特征编号: 名字}(词表里没有的编号写「词表里没有」),按 used_features 的次序。
+    摘要「定义」一节与轮次检查(处理清单漏项、自查)都照它,两边同一个口径。"""
+    names = {f["id"]: f.get("name") for f in state.get("features", [])}
+    mapped = set((m or {}).get("features") or {})
+    return {fid: names.get(fid, "词表里没有")
+            for fid in on_list(used_features(state, pattern, m, history=history)) if fid not in mapped}
+
+
 # ───────────────────────── K6 ─────────────────────────
 @dataclass(frozen=True)
 class Unlinked:
@@ -532,7 +605,7 @@ class FourChecks:
     def lines(self) -> list:
         """四节写成给会话读的 Markdown 行;某一节没东西写「没有。」。"""
         out = [f"# 四项核对：{self.feature}", "", "改动：" + "；".join(c.text for c in self.changes), ""]
-        for title, body in (("① 用到它的 pattern 定义、mapping 与账本条件行", self.uses),
+        for title, body in (("① 用到它的 pattern 定义、别的特征的定义、mapping 与账本条件行", self.uses),
                             ("② 提到它的用户原话", self.words),
                             ("③ 用到它的 pattern 的正样本与旧反馈", self.samples),
                             ("④ 框与属性按作用的宽窄翻转", self.flips)):
@@ -550,10 +623,46 @@ def _span(a: str, b: str) -> str:
     return a if a == b else f"{a}～{b}"
 
 
-def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], mappings: Sequence[Mapping]) -> FourChecks:
+def _part_at(d: Definition, line: int) -> Optional[str]:
+    """四段写法的定义里第 line 行(从 1 起)落在哪一条下:「释义」「有一种就算 2」「有一种就算 2 / 口径 1」「例图（不算）」
+    (一条的续行、出处、会话加行都算它的);旧写法,或落在第一条之前的为 None。"""
+    if not d.structured:
+        return None
+    marks = [(d.gloss.line, "释义")] if d.gloss is not None else []
+    for it in d.items:
+        marks.append((it.line, it.part))
+        marks += [(x.line, f"{it.part} / 口径 {x.number}") for x in it.measures]
+    marks += [(e.line, f"例图（{e.side}）") for e in d.examples]
+    before = [x for x in marks if 0 < x[0] <= line]
+    return max(before)[1] if before else None
+
+
+def _definition_uses(features: Sequence[Mapping], fid: str, history: Optional[Mapping]) -> list:
+    """① 里别的特征的定义写到 fid 的各行(它自己的定义不认,照「找名字」认,退出的不算),写成给会话读的 Markdown 行。"""
+    out = []
+    for f in features:
+        if f["id"] == fid or not f.get("definition"):
+            continue
+        m = store.text_marks("feature", f)
+        hits = sorted({m["text"].count("\n", 0, x.s) + 1
+                       for x in mentions(m["body"], "feature_definition", features, owner=f["id"], history=history,
+                                         exits=m["exits"]) if x.counted and fid in x.fids})
+        if not hits:
+            continue
+        rows, d = m["text"].split("\n"), parse_definition(f.get("definition"))
+        out.append(f"- 特征「{f.get('name')}」（{f['id']}）的定义：")
+        for k in hits:
+            part = _part_at(d, k)
+            out.append(f"  - 第 {k} 行" + (f"（{part}）" if part else "") + f"：{_one_line(rows[k - 1])}")
+    return out
+
+
+def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], mappings: Sequence[Mapping], *,
+                history: Optional[Mapping] = None) -> FourChecks:
     """一个特征的一组改动跑四项核对(口径见模块说明「四项核对的口径」)。state 是标注现在的状态;feature 是这个特征
     ({id, name, definition});mappings 是全部 app 的 mapping(path2_web.mapping 读出的样子,用 pattern、app、notes、
-    features、session)。"""
+    features、session);history 是名字历史 by_name(read_annotations 的 name_history.by_name),不给就只认现在的
+    名字。"""
     fid, name = feature["id"], feature["name"]
     features = state.get("features", [])
     rep = FourChecks(f"「{name}」（{fid}）", list(changes))
@@ -562,11 +671,13 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
 
     for p in state.get("patterns", []):
         marks = [store.body_marks(x["body"]) for x in store.definition_lines(p)]
-        lines = [m["text"] for m in marks if fid in _mentioned([(m["body"], m["exits"])], "pattern_definition", features)]
+        lines = [m["text"] for m in marks
+                 if fid in _mentioned([(m["body"], m["exits"])], "pattern_definition", features, history=history)]
         if lines:
             using.setdefault(p["name"], set()).add(None)
             rep.uses.append(f"- pattern `{p['name']}` 的定义：")
             rep.uses += [f"  - {_one_line(x)}" for x in lines]
+    rep.uses += _definition_uses(features, fid, history)
     for m in mappings:
         pattern, app = m.get("pattern"), m.get("app")
         node = (m.get("features") or {}).get(fid)
@@ -590,11 +701,12 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
 
     for c in state.get("charts", []):
         for fb in c.get("feedback", []) or []:
-            if fb.get("source") == "picked" and fid in _mentioned(_marks("feedback", fb), "feedback", features):
+            if fb.get("source") == "picked" and fid in _mentioned(_marks("feedback", fb), "feedback", features,
+                                                                  history=history):
                 rep.words.append(f"- 反馈 {fb['id']}（{fb.get('pattern')}，{c['symbol']} {_span(fb['start'], fb['end'])}）："
                                  f"{_one_line(fb.get('note'))}")
         for s in c.get("samples", []):
-            if fid in _mentioned(_marks("sample", s), "sample", features):
+            if fid in _mentioned(_marks("sample", s), "sample", features, history=history):
                 rep.words.append(f"- 样本 {s['id']}（{s.get('pattern')}，{c['symbol']} {s['date']}）：{_one_line(s.get('note'))}")
     for m in mappings:
         for i, r in enumerate(_rows(m), 1):

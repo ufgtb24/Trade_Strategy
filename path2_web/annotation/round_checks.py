@@ -74,8 +74,9 @@
 处理清单漏项(check_plan)
 -------------------------
 该有去处的编号(全按这一轮定格时的标注、round 文件里改之前的买点、定格前的账本算,和摘要同一个口径):
-摘要里的每条反馈(来源 picked,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(按 mapping
-现在的 features)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<组名>`、
+摘要里的每条反馈(来源 picked,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(样本收的框与
+属性、正样本原话、pattern 定义里用到的,按 mapping 现在的 features 还没对到 node 的;只在反馈原话、负样本原话里
+用到的不算,口径见 feature_checks 模块说明「用到」)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<组名>`、
 出局清单里要问的 `out:<名字>`、这一版抽看答「不是」的 `pool:<股票>/<日期>`(抽样文件按 round 文件的 app_ver 认)、
 提到特征名却没引它任何一条的 mapping 说明与账本条件行 `cite:<where>/<特征编号>`(K6,feature_checks.unlinked_mentions,
 按定格时的 mapping 与账本算,同摘要;放哪一段由会话定)。每个都要被某一条的 @covers 覆盖。
@@ -156,7 +157,7 @@ import yaml
 
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import heads, match, plan_marks, revision, standardized
-from path2_web.annotation.feature_checks import unlinked_mentions
+from path2_web.annotation.feature_checks import unlinked_mentions, unmapped_features
 from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, atom_sources, before_path, current_node,
                                          decisions, find_redefined_consent, head_of, reads, renames, snapshot_problem)
 from path2_web.annotation.cut_check import check_cut
@@ -328,6 +329,12 @@ def _mapping_at_freeze(before: Path, m: Optional[Mapping], at_freeze: Mapping) -
 
 def _state_at(cfg, seen) -> dict:
     return revision.read_annotations(cfg, as_of=seen)["state"]
+
+
+def _state_history_at(cfg, seen) -> tuple[dict, dict]:
+    """那组序号时的标注状态与名字历史 by_name(认写着旧名的主动引用要用,同摘要)。"""
+    read = revision.read_annotations(cfg, as_of=seen)
+    return read["state"], read["name_history"]["by_name"]
 
 
 def _picked(state: Mapping, pattern: str) -> tuple[dict, dict]:
@@ -818,18 +825,10 @@ def _plan(round_path, out: Outcome) -> Optional[plan_marks.PlanMarks]:
 
 
 # ───────────────────────── 处理清单漏项 ─────────────────────────
-def _unmapped(samples: Mapping, state: Mapping, m: Optional[Mapping]) -> dict:
-    """这一轮标注里样本收的框用到的特征(当特征或当属性)里,mapping 现在还没对到 node 的:{编号: 名字}。同摘要。"""
-    boxes = {b["id"]: b for c in state["charts"] for b in c["boxes"]}
-    used = set()
-    for s in samples.values():
-        for bid in s["members"]:
-            box = boxes.get(bid)
-            if box is not None:
-                used |= {box["feature"], *box.get("attrs", {})} - {None}
-    names = {f["id"]: f["name"] for f in state["features"]}
-    mapped = set((m or {}).get("features") or {})
-    return {w: names.get(w, "词表里没有") for w in sorted(used - mapped)}
+def _unmapped(state: Mapping, pattern: str, m: Optional[Mapping], history: Optional[Mapping]) -> dict:
+    """这一轮标注里「还没对到 node 的特征」(feature_checks.unmapped_features:样本收的框与属性、正样本原话、pattern
+    定义里用到的,mapping 现在还没对到 node 的;只在反馈原话、负样本原话里用到的不算):{编号: 名字}。同摘要。"""
+    return unmapped_features(state, pattern, m, history=history)
 
 
 def _pool_no(round_path, rnd: Mapping) -> list[tuple[str, str]]:
@@ -1286,7 +1285,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
                                 "日子按它算,数不了")
     red = {fid for sess in (at_freeze, now) for fid, t in (sess.get("tags") or {}).items()
            if t == mapping_mod.TAG_REDEFINED}
-    state = _state_at(cfg, rnd["snapshot"]["seen"])
+    state, history = _state_history_at(cfg, rnd["snapshot"]["seen"])
     samples, fbs = revision._pattern_objects(state, pattern)
     picked = {i: f for i, f in fbs.items() if f["source"] == "picked"}
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
@@ -1305,7 +1304,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         v = revision._verdict(s, buys) if has_app else None
         if v is not None and not v[1]:
             expected[sid] = f"和 app 相反的样本 {sid}({s['symbol']} {s['date']},{revision._JUDGMENT[s['judgment']]})"
-    for w, name in _unmapped(samples, state, m).items():
+    for w, name in _unmapped(state, pattern, m, history).items():
         expected[w] = f"还没对到 node 的特征 {w}({name})"
     for row in at_freeze.get("conditions") or []:
         if head_of(row.get("state")) == "pending":
@@ -1410,7 +1409,7 @@ def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Calla
         out.problems.append(f"mapping.yaml 有问题(compare 用不了):{m['problem']}")
     if m["session_problem"] is not None:
         out.problems.append(f"mapping.yaml 的会话段读不出:{m['session_problem']}")
-    state = _state_at(cfg, rnd["snapshot"]["seen"])
+    state, history = _state_history_at(cfg, rnd["snapshot"]["seen"])
     samples, _ = _picked(state, pattern)
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
     pos = sorted((s for s in samples.values() if s["judgment"] == "pos"),
@@ -1424,7 +1423,7 @@ def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Calla
             out.info.append(f"看图脚本在 {s['symbol']} {s['date']}(正样本 {s['id']})上跑通了")
         else:
             out.problems.append(f"看图脚本在 {s['symbol']} {s['date']}(正样本 {s['id']})上跑不通:\n{_tail(text)}")
-    unmapped = _unmapped(samples, state, m)
+    unmapped = _unmapped(state, pattern, m, history)
     if unmapped:
         p = plan_marks.plan_path(round_path)
         marks = None
