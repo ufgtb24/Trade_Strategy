@@ -35,8 +35,9 @@
 「改特征名」「合并」「拆回」都是新记的操作:改名 = 写一条 feature;合并 = 同一批里删掉被并的词,把它的框、属性改指
 留下的那个,原话里写着被并的词名字的原子换成留下那个的名字(三样都没有的,那一批就只有这一条删除);拆回 = 再写一批
 把它们改回去(被删的词用原编号、base 取它被删的那次修改)。旧记录从不回头改,下面两样都只从批次里读出来,不另存。
-- merges(还能拆回的合并):同一批里删掉一个词、又把一些框从这个词改成别的词(当特征或当属性),并且这个词到现在
-  还没有放回词表。每条带上被删的词、并进的词和那些框改前改后的值,任何机器、刷新之后都能拆回。只认按框的。
+- merges(还能拆回的合并):同一批里删掉一个词、又把一些框从这个词改成别的词(当特征或当属性),并且这个词从那以后
+  没有再放回词表(放回过又删掉的,那次合并不再列)。每条带上被删的词、并进的词和那些框改前改后的值,任何机器、
+  刷新之后都能拆回。只认按框的。
 - name_history(名字历史){features, by_name}:
   · features:[{id, former, deleted?, into?}],改过名或已删的词,按词第一次出现的先后。former 是它以前叫过的名字,
     按第一次叫的先后、不重复:还在的词不含现在的名字,已删的是它叫过的全部名字。deleted 只存 true。into 只有被并掉
@@ -357,7 +358,7 @@ class _Replay:
     conflicts: list = field(default_factory=list)
     unsynced: list = field(default_factory=list)
     merges: list = field(default_factory=list)          # 认出的合并,按重放先后(read_annotations 再筛还能拆回的)
-    last_merge: dict = field(default_factory=dict)      # 词编号 → 最后一次合并掉它的那条
+    last_merge: dict = field(default_factory=dict)      # 词编号 → 最后一次按框合并掉它的那条;写回就拿掉
     blind: dict = field(default_factory=dict)           # 盲看标记编号 → 它第一次以盲看标记(source 不是 picked)出现时的值
     names: dict = field(default_factory=dict)           # 词编号 → 它叫过的名字,按第一次叫它的先后、不重复
     merged_into: dict = field(default_factory=dict)     # 词编号 → 删掉它的那一批认出它并进了谁(按框或按引用);写回就拿掉
@@ -424,7 +425,7 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
             "consistent": local is not None and all(fp == local for fp in counts),
         },
         "merges": [m for m in r.merges if r.values.get(("feature", m["feature"]["id"])) is None
-                   and m is r.last_merge[m["feature"]["id"]]],
+                   and m is r.last_merge.get(m["feature"]["id"])],
         "name_history": _name_history(r),
         "revs": revs,
         "next_seq": _max_seq(r.values) + 1,
@@ -548,7 +549,8 @@ def _replay(batches: list[_Batch]) -> _Replay:
                 names = r.names.setdefault(key[1], [])
                 if op["value"]["name"] not in names:
                     names.append(op["value"]["name"])
-                r.merged_into.pop(key[1], None)          # 写回(拆回)了:之前那次合并不再算
+                r.merged_into.pop(key[1], None)          # 写回(拆回)了:之前那次合并不再算,以后再删也不认回来
+                r.last_merge.pop(key[1], None)
         _note_merges(r, b, before)
     return r
 
