@@ -1,7 +1,8 @@
 # 认引用收成一条规则：一份共用例句表，页面、会话、提示处数都照它
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-01 @ worktree impl/01-one-mention-rule
 Blocked by: none
 
 ## Purpose
