@@ -9,7 +9,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
-import type { AnnLine, AnnOp, AnnRead } from '../src/annotate/model'
+import { lineText, type AnnLine, type AnnOp, type AnnRead } from '../src/annotate/model'
 
 const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[] }))
 
@@ -43,7 +43,7 @@ import { usePanelsStore } from '../src/stores/panels'
 const X = '持续放量'
 const Y = '回吐过半'
 const Z = '放量滞涨'
-const noteOf = (ls: AnnLine[]) => ls.map(l => l.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')).join('\n')
+const noteOf = (ls: AnnLine[]) => ls.map(l => lineText(l)).join('\n')
 const fbRec = (id: string, pattern: string, lines: AnnLine[], extra: Record<string, unknown> = {}) =>
   ({ id, pattern, app_id: 'app1', app_ver: 'v0', start: '2025-01-06', end: '2025-01-06', target: 'point', source: 'picked',
      note: noteOf(lines), lines, ...extra }) as any

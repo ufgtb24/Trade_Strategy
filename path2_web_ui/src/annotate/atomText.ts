@@ -19,11 +19,25 @@
  * - atomAt / unmarkAtom:光标挨着、落在的那个原子,去掉它的标记、字不动(`to text`,spec 第 1 节「原子退回普通文字」);
  * - bodyWithoutAtom:存下的原话里某个原子都退回普通文字(侧栏的 `all to text`,见 annotate/atomToText.ts);
  * - atomEndingAt / atomStartingAt:光标紧贴原子的哪一边(Backspace / Delete 整个删、←/→ 一下跨过原子)。
+ *
+ * 退出(这一处引用退回普通的字、不算,`.scratch/feature-unification/spec.md` 第 4 节;存法见 annotate/model.ts 的
+ * AnnExitPart):编辑时和原子一样是这一行字里的区间(ExitSpan,UTF-16 下标,只在页面里用),存成 body 里的 {exit}。
+ * 规矩:按起点排好、互不重叠、也不和原子重叠、非空、不含换行。和原子不同,退出的字是普通的字:
+ * - 光标、选区不吸边,字照样能改;
+ * - 随字移动(moveExits):改动之前的不动、之后的平移,改了它旁边的字仍然退着;改到它里面的字(在中间插字、删掉
+ *   一部分)或整个删掉,只去掉这一处退出的标记,字照这次改动改(不像原子那样把剩下的字也删掉);
+ * - exitAtom / exitAuto:`to text` 把一处主动引用(原子,记下 prior: 'atom')或一处自动匹配上的字变成退出;
+ *   restoreExit:恢复成退出前的状态(原来是原子的变回原子,不是的去掉标记、照认);
+ * - spanAt:光标、选区挨着或落在哪一个区间上(atomAt 的同一种认法,`to text` 认原子、自动匹配、退出都用它)。
  */
-import type { AnnBodyPart } from './model'
+import { isAtomPart, isExitPart, partText, type AnnBodyPart } from './model'
 
 /** 原子在这一行字里的起止(UTF-16 下标,[s, e))。 */
 export interface AtomSpan { s: number; e: number }
+
+/** 退出在这一行字里的起止(UTF-16 下标,[s, e));prior 为 'atom' 是原来是原子(恢复时变回原子),不带的原来是
+ *  自动匹配上的字(恢复时去掉标记、照认)。 */
+export interface ExitSpan { s: number; e: number; prior?: 'atom' }
 
 /** 一次改动:从 start 起删到 remEnd(不含),插进 ins。 */
 export interface Edit { start: number; remEnd: number; ins: string }
@@ -51,8 +65,18 @@ export function sameAtoms(a: readonly AtomSpan[] | undefined, b: readonly AtomSp
   return x.length === y.length && x.every((p, i) => p.s === y[i].s && p.e === y[i].e)
 }
 
-/** 一行字加原子区间 → 存进记录的 body:字串与原子交替,相邻字串并成一个,空串去掉。 */
-export function bodyOf(text: string, atoms: readonly AtomSpan[] = []): AnnBodyPart[] {
+/** 一份退出区间的拷贝(不和草稿共用对象;prior 有才带)。 */
+export const copyExits = (exits: readonly ExitSpan[]): ExitSpan[] =>
+  exits.map(x => (x.prior ? { s: x.s, e: x.e, prior: x.prior } : { s: x.s, e: x.e }))
+
+/** 两份退出区间一样不一样(连 prior)。 */
+export function sameExits(a: readonly ExitSpan[] | undefined, b: readonly ExitSpan[] | undefined): boolean {
+  const x = a ?? [], y = b ?? []
+  return x.length === y.length && x.every((p, i) => p.s === y[i].s && p.e === y[i].e && p.prior === y[i].prior)
+}
+
+/** 一行字加原子、退出区间 → 存进记录的 body:字串、原子与退出交替,相邻字串并成一个,空串去掉。 */
+export function bodyOf(text: string, atoms: readonly AtomSpan[] = [], exits: readonly ExitSpan[] = []): AnnBodyPart[] {
   const out: AnnBodyPart[] = []
   const pushText = (t: string) => {
     if (!t) return
@@ -60,33 +84,41 @@ export function bodyOf(text: string, atoms: readonly AtomSpan[] = []): AnnBodyPa
     if (typeof last === 'string') out[out.length - 1] = last + t
     else out.push(t)
   }
+  const marks = [...atoms.map(a => ({ s: a.s, e: a.e, exit: false, prior: undefined as 'atom' | undefined })),
+                 ...exits.map(x => ({ s: x.s, e: x.e, exit: true, prior: x.prior }))].sort((a, b) => a.s - b.s)
   let i = 0
-  for (const a of atoms) {
-    pushText(text.slice(i, a.s))
-    out.push({ atom: text.slice(a.s, a.e) })
-    i = a.e
+  for (const m of marks) {
+    pushText(text.slice(i, m.s))
+    const t = text.slice(m.s, m.e)
+    out.push(!m.exit ? { atom: t } : m.prior ? { exit: t, prior: m.prior } : { exit: t })
+    i = m.e
   }
   pushText(text.slice(i))
   return out
 }
 
-/** 存下的 body → 一行字加原子区间(bodyOf 的反过来)。 */
-export function fromBody(body: readonly AnnBodyPart[]): { text: string; atoms: AtomSpan[] } {
+/** 存下的 body → 一行字加原子、退出区间(bodyOf 的反过来)。 */
+export function fromBody(body: readonly AnnBodyPart[]): { text: string; atoms: AtomSpan[]; exits: ExitSpan[] } {
   let text = ''
   const atoms: AtomSpan[] = []
+  const exits: ExitSpan[] = []
   for (const e of body) {
-    if (typeof e === 'string') { text += e; continue }
-    atoms.push({ s: text.length, e: text.length + e.atom.length })
-    text += e.atom
+    const t = partText(e)
+    if (isAtomPart(e)) atoms.push({ s: text.length, e: text.length + t.length })
+    else if (isExitPart(e)) exits.push(e.prior ? { s: text.length, e: text.length + t.length, prior: e.prior }
+      : { s: text.length, e: text.length + t.length })
+    text += t
   }
-  return { text, atoms }
+  return { text, atoms, exits }
 }
 
-/** 两段 body 一样不一样(逐元素比字与种类)。 */
+/** 两段 body 一样不一样(逐元素比字与种类;退出连 prior 也比)。 */
 export function sameBody(a: readonly AnnBodyPart[], b: readonly AnnBodyPart[]): boolean {
   return a.length === b.length && a.every((x, i) => {
     const y = b[i]
-    return typeof x === 'string' ? x === y : typeof y !== 'string' && x.atom === y.atom
+    if (typeof x === 'string' || typeof y === 'string') return x === y
+    if (isAtomPart(x)) return isAtomPart(y) && x.atom === y.atom
+    return isExitPart(y) && x.exit === y.exit && x.prior === y.prior
   })
 }
 
@@ -148,22 +180,39 @@ export function applyEdit(atoms: readonly AtomSpan[], ed: Edit): { atoms: AtomSp
 }
 
 /**
- * 从字里删掉几段(cuts 互不重叠、任意顺序),原子跟着平移,碰到被删段的原子一并去掉;caret 跟着挪。
- * 返回新字、新原子、新光标。
+ * 按一次改动挪退出(规矩见模块说明):改动之前的不动(紧贴着打字也算),之后的平移;整个落在删掉那段里的、被改到
+ * 里面的字的,只去掉标记(字照这次改动改,不另删)。
+ */
+export function moveExits(exits: readonly ExitSpan[], ed: Edit): ExitSpan[] {
+  const d = ed.ins.length - (ed.remEnd - ed.start)
+  const out: ExitSpan[] = []
+  for (const x of exits) {
+    if (x.e <= ed.start) out.push({ ...x })
+    else if (x.s >= ed.remEnd) out.push({ ...x, s: x.s + d, e: x.e + d })
+  }
+  return out
+}
+
+/**
+ * 从字里删掉几段(cuts 互不重叠、任意顺序),原子、退出跟着平移,碰到被删段的原子、退出一并去掉;caret 跟着挪。
+ * 返回新字、新原子、新退出、新光标。
  */
 export function removeRanges(text: string, atoms: readonly AtomSpan[], cuts: readonly AtomSpan[], caret: number,
-): { text: string; atoms: AtomSpan[]; caret: number } {
+                             exits: readonly ExitSpan[] = [],
+): { text: string; atoms: AtomSpan[]; exits: ExitSpan[]; caret: number } {
   let t = text
   let kept = copyAtoms(atoms)
+  let xs = copyExits(exits)
   let c = caret
   for (const r of [...cuts].sort((x, y) => y.s - x.s)) {
     const n = r.e - r.s
     if (n <= 0) continue
     t = t.slice(0, r.s) + t.slice(r.e)
     kept = kept.filter(a => a.e <= r.s || a.s >= r.e).map(a => (a.s >= r.e ? { s: a.s - n, e: a.e - n } : a))
+    xs = xs.filter(a => a.e <= r.s || a.s >= r.e).map(a => (a.s >= r.e ? { ...a, s: a.s - n, e: a.e - n } : a))
     c = c >= r.e ? c - n : c > r.s ? r.s : c
   }
-  return { text: t, atoms: kept, caret: c }
+  return { text: t, atoms: kept, exits: xs, caret: c }
 }
 
 /** 光标在不在某个原子里面(不算两边);在的话是哪个。 */
@@ -234,14 +283,19 @@ export function canMark(text: string, atoms: readonly AtomSpan[], s: number, e: 
 }
 
 /**
- * 光标、选区挨着或落在哪一个原子上(`to text` 把它退回普通文字):选中了字时,选区整个落在一个原子里(含正好是它);
+ * 光标、选区挨着或落在哪一个原子上(`to text` 把它变成退出):选中了字时,选区整个落在一个原子里(含正好是它);
  * 光标在原子里面时是那一个;光标紧贴原子时先取结束在这里的(光标在它后面,同 Backspace 整个删的那个),再取从这里
- * 开始的(两个原子挨着、光标在中间时退回前面那个)。都没有为 null。
+ * 开始的(两个原子挨着、光标在中间时取前面那个)。都没有为 null。
  */
 export function atomAt(atoms: readonly AtomSpan[], s: number, e: number): AtomSpan | null {
+  return spanAt(atoms, s, e)
+}
+
+/** 光标、选区挨着或落在一组互不重叠的区间里的哪一个(认法同 atomAt);都没有为 null。 */
+export function spanAt<T extends AtomSpan>(spans: readonly T[], s: number, e: number): T | null {
   const a = Math.min(s, e), b = Math.max(s, e)
-  if (a < b) return atoms.find(x => x.s <= a && b <= x.e) ?? null
-  return atomInside(atoms, a) ?? atomEndingAt(atoms, a) ?? atomStartingAt(atoms, a)
+  if (a < b) return spans.find(x => x.s <= a && b <= x.e) ?? null
+  return spans.find(x => x.s < a && a < x.e) ?? spans.find(x => x.e === a) ?? spans.find(x => x.s === a) ?? null
 }
 
 /** 去掉一个原子的标记(字不动):原子区间里拿掉起止和 span 一样的那个。 */
@@ -249,20 +303,48 @@ export function unmarkAtom(atoms: readonly AtomSpan[], span: AtomSpan): AtomSpan
   return atoms.filter(x => x.s !== span.s || x.e !== span.e).map(x => ({ s: x.s, e: x.e }))
 }
 
-/** 存下的原话里有没有字为 atom 的原子。 */
+/** 按起点排好的一份退出区间(拷贝)。 */
+const sortedExits = (exits: readonly ExitSpan[]): ExitSpan[] => copyExits(exits).sort((a, b) => a.s - b.s)
+
+/** 和 span 重叠的退出去掉(标原子时:新原子盖住的退出标记作废)。 */
+export function dropExits(exits: readonly ExitSpan[], span: AtomSpan): ExitSpan[] {
+  return copyExits(exits.filter(x => x.e <= span.s || x.s >= span.e))
+}
+
+/** `to text` 对一个原子:它从原子里拿掉、变成一处退出(prior: 'atom',恢复时变回原子);字不动。 */
+export function exitAtom(atoms: readonly AtomSpan[], exits: readonly ExitSpan[], span: AtomSpan,
+): { atoms: AtomSpan[]; exits: ExitSpan[] } {
+  return { atoms: unmarkAtom(atoms, span), exits: sortedExits([...exits, { s: span.s, e: span.e, prior: 'atom' }]) }
+}
+
+/** `to text` 对一处自动匹配上的字:这几个字变成一处退出(不带 prior,恢复时照认);字不动。 */
+export function exitAuto(exits: readonly ExitSpan[], span: AtomSpan): ExitSpan[] {
+  return sortedExits([...exits, { s: span.s, e: span.e }])
+}
+
+/** 恢复一处退出:原来是原子的(prior: 'atom')变回原子,不是的去掉标记(照认);字不动。 */
+export function restoreExit(atoms: readonly AtomSpan[], exits: readonly ExitSpan[], x: ExitSpan,
+): { atoms: AtomSpan[]; exits: ExitSpan[] } {
+  const rest = copyExits(exits.filter(y => y.s !== x.s || y.e !== x.e))
+  if (x.prior !== 'atom') return { atoms: copyAtoms(atoms), exits: rest }
+  return { atoms: [...copyAtoms(atoms), { s: x.s, e: x.e }].sort((a, b) => a.s - b.s), exits: rest }
+}
+
+/** 存下的原话里有没有字为 atom 的原子(退出不算)。 */
 export function bodyHasAtom(body: readonly AnnBodyPart[], atom: string): boolean {
-  return body.some(x => typeof x !== 'string' && x.atom === atom)
+  return body.some(x => isAtomPart(x) && x.atom === atom)
 }
 
 /**
- * 存下的原话里字为 atom 的原子都退回普通文字:换成同样的字,和前后的字串并成一个;别的原子照旧。字一个不动,
+ * 存下的原话里字为 atom 的原子都退回普通文字:换成同样的字,和前后的字串并成一个;别的原子、退出照旧。字一个不动,
  * 所以连出的字(lineText)不变。返回新的一份,不改入参。
  */
 export function bodyWithoutAtom(body: readonly AnnBodyPart[], atom: string): AnnBodyPart[] {
   const out: AnnBodyPart[] = []
   for (const x of body) {
-    if (typeof x !== 'string' && x.atom !== atom) { out.push({ atom: x.atom }); continue }
-    const t = typeof x === 'string' ? x : x.atom
+    if (isAtomPart(x) && x.atom !== atom) { out.push({ atom: x.atom }); continue }
+    if (isExitPart(x)) { out.push(x.prior ? { exit: x.exit, prior: x.prior } : { exit: x.exit }); continue }
+    const t = partText(x)
     if (!t) continue
     const last = out[out.length - 1]
     if (typeof last === 'string') out[out.length - 1] = last + t
@@ -272,27 +354,33 @@ export function bodyWithoutAtom(body: readonly AnnBodyPart[], atom: string): Ann
 }
 
 /**
- * 存下的原话里字为 atom 的原子都换成字为 to 的原子(改原子的字):别的原子、普通的字照旧。返回新的一份,不改入参。
- * to 已经是另一个原子的字时,两个原子从此是同一个。
+ * 存下的原话里字为 atom 的原子都换成字为 to 的原子(改原子的字):别的原子、退出、普通的字照旧。返回新的一份,
+ * 不改入参。to 已经是另一个原子的字时,两个原子从此是同一个。
  */
 export function bodyRenamed(body: readonly AnnBodyPart[], atom: string, to: string): AnnBodyPart[] {
-  return body.map(x => (typeof x === 'string' ? x : { atom: x.atom === atom ? to : x.atom }))
+  return body.map(x => (typeof x === 'string' ? x : isAtomPart(x) ? { atom: x.atom === atom ? to : x.atom }
+    : x.prior ? { exit: x.exit, prior: x.prior } : { exit: x.exit }))
 }
 
 /** 原子区间整体平移 d(并行、拆行时用)。 */
 export const shiftAtoms = (atoms: readonly AtomSpan[], d: number): AtomSpan[] => atoms.map(a => ({ s: a.s + d, e: a.e + d }))
+/** 退出区间整体平移 d(并行、拆行时用)。 */
+export const shiftExits = (exits: readonly ExitSpan[], d: number): ExitSpan[] => exits.map(x => ({ ...x, s: x.s + d, e: x.e + d }))
 
 /**
- * 一段可能带换行的字(粘贴进来的)连同原子,按换行拆成几行;每行的原子换成这一行里的下标。原子不跨换行
- * (原子里没有换行,粘进来的字不是原子),跨的(不该有)丢掉标记、字留着。
+ * 一段可能带换行的字(粘贴进来的)连同原子、退出,按换行拆成几行;每行的原子、退出换成这一行里的下标。原子、退出
+ * 不跨换行(它们里面没有换行,粘进来的字不是原子),跨的(不该有)丢掉标记、字留着。
  */
-export function splitByNewlines(text: string, atoms: readonly AtomSpan[]): { text: string; atoms: AtomSpan[] }[] {
-  const out: { text: string; atoms: AtomSpan[] }[] = []
+export function splitByNewlines(text: string, atoms: readonly AtomSpan[], exits: readonly ExitSpan[] = [],
+): { text: string; atoms: AtomSpan[]; exits: ExitSpan[] }[] {
+  const out: { text: string; atoms: AtomSpan[]; exits: ExitSpan[] }[] = []
   const re = /\r?\n/g
   let from = 0
   let m: RegExpExecArray | null
   const take = (to: number) => {
-    out.push({ text: text.slice(from, to), atoms: atoms.filter(a => a.s >= from && a.e <= to).map(a => ({ s: a.s - from, e: a.e - from })) })
+    out.push({ text: text.slice(from, to),
+               atoms: atoms.filter(a => a.s >= from && a.e <= to).map(a => ({ s: a.s - from, e: a.e - from })),
+               exits: exits.filter(a => a.s >= from && a.e <= to).map(a => ({ ...a, s: a.s - from, e: a.e - from })) })
   }
   while ((m = re.exec(text))) { take(m.index); from = m.index + m[0].length }
   take(text.length)

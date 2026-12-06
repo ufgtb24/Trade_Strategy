@@ -70,16 +70,18 @@
         <!-- 原话:原生文本区叠在字底下的灰底高亮层上;两层的盒子与排版一模一样,原子的灰底才对得上字 -->
         <div class="ln-ed">
           <div :ref="(el) => setHl(i, el)" class="ann-area ln-text ln-hl" aria-hidden="true" :data-testid="`${tid}-atoms`"
-          ><template v-for="(g, k) in segmentsOf(line, i)" :key="k"><span v-if="g.atom" class="ln-atom" :data-testid="`${tid}-atom`"
-                :data-atom="g.text"><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
-                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.atom && m === 0 }]" :data-testid="`${tid}-feature`"
-                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)"><span v-if="d.date" class="ln-date-mark"
+          ><template v-for="(g, k) in segmentsOf(line, i)" :key="k"><span v-if="g.kind !== 'text'"
+                :class="g.kind === 'atom' ? 'ln-atom' : 'ln-exit'" :data-testid="`${tid}-${g.kind}`"
+                :data-atom="g.kind === 'atom' ? g.text : undefined" :data-exit="g.kind === 'exit' ? g.text : undefined"
+                :data-prior="g.kind === 'exit' ? g.prior ?? '' : undefined"><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
+                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.kind === 'atom' && m === 0 }]" :data-testid="`${tid}-feature`"
+                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)" :data-state="d.feat.state"><span v-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></span
               ><span v-else-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template></span
           ><template v-else><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
-                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.atom && m === 0 }]" :data-testid="`${tid}-feature`"
-                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)"><span v-if="d.date" class="ln-date-mark"
+                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef']" :data-testid="`${tid}-feature`"
+                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)" :data-state="d.feat.state"><span v-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></span
               ><span v-else-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template></template></template>{{ '\u200b' }}</div>
@@ -127,8 +129,9 @@
       <span class="ann-grow" />
       <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(MARK_HINT)"
               @mousedown.prevent @click="markCur">to atom</button>
-      <button type="button" class="ann-btn" :data-testid="`${tid}-unmark`" :disabled="!unmarkable"
-              :title="tipText(UNMARK_HINT)" @mousedown.prevent @click="unmarkCur">to text</button>
+      <button type="button" :class="['ann-btn', { on: toTextOn }]" :data-testid="`${tid}-unmark`" :disabled="!unmarkable"
+              :data-on="String(toTextOn)" :data-target="curTarget?.kind ?? ''" :title="tipText(toTextTip)"
+              @mousedown.prevent @click="unmarkCur">to text</button>
       <button v-if="openPlaces && hints" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
               :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
               @mousedown.prevent @click="openPlacesCur">places{{ curAtom === null ? '' : ` ${placesN}` }}</button>
@@ -167,9 +170,15 @@
  * 同样宽,折行才一样)。
  * - 标原子:在一行里选中自己打的一段字,点 `to atom`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
  *   入库,标了就是原子;
- * - 退回普通文字(spec 第 1 节「原子退回普通文字」):光标挨着或落在一个原子上(或选区整个在一个原子里)时点 `to text`,
- *   这个原子变回普通文字,字和光标都不动,记一步撤销(Ctrl+Z 恢复成原子);挨着两个原子时退回前面那个(atomText.ts 的
- *   atomAt)。这一行和别处共享时,存的时候照共享的规矩问 all / only this(原子没了算内容变了,装它的一方管);
+ * - 逐处退出(`.scratch/feature-unification/spec.md` 第 4 节「`to text` 管这一处」;区间的规矩见 annotate/atomText.ts):
+ *   光标挨着或落在一处引用上(或选区整个在它里面)时 `to text` 点得了——一个原子(主动引用),或一处自动匹配上的字
+ *   (和某个特征现在的名字一字不差、画着线的;要装它的一方给了 hints 才认得出)。点了这一处变成退出:字和光标都不动,
+ *   原子的灰底、特征名的线没了,换成退出的样子(字中间一道黑横线),记一步撤销(Ctrl+Z 恢复);从此这一处不算,
+ *   也不会被自动匹配认回去,别处同样的字照认。光标挨着一处退出时 `to text` 是按下的样子,再点恢复成退出前的状态
+ *   (原来是原子的变回原子,原来是自动匹配的去掉标记、照认),同样记一步撤销。挨着几处时取法同 atomText.ts 的
+ *   spanAt(先取光标在它后面的,再取在它前面的)。退出的字是普通的字:光标不吸边、字照样能改;改了它旁边的字仍然
+ *   退着,改到它里面的字只去掉这一处退出的标记。这一行和别处共享时,存的时候照共享的规矩问 all / only this
+ *   (退出算内容变了,装它的一方管);
  * - 对照窗(装它的一方给了 openPlaces 与 hints 时;spec 第 1 节「对照窗」):`to text` 右边 `places n`,光标挨着或落在
  *   一个原子上时可点,n 是这个原子用过几处(同提示列表里它的处数,取自 hints);点了经 openPlaces 打开这个原子的
  *   对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着原子时写 `places`、是灰的;这个原子还没在哪一处存下
@@ -183,7 +192,7 @@
  * - 撤销用自己的快照栈(annotate/editHistory.ts):截下 Ctrl+Z、Ctrl+Y / Ctrl+Shift+Z 与右键菜单的撤销、重做;
  *   撤销只换回原话(字与原子),行首照现在的;连着打字并成一步,输入法一次上屏自成一步(组字中的改动不记)。
  *   historyKey 变了(面板关旧开新)就清空重来;
- * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6)。
+ * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6);悬停在退出上:写这几个字不算引用、怎么恢复。
  * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
  *
  * 提示列表(装它的一方给了 hints 时;候选与排法见 annotate/hints.ts):
@@ -236,11 +245,13 @@
  * (data-start;data-end,到当天时为空;data-to-day)、它的起止 `<tid>-stretch-dates`(data-waiting)、`<tid>-stretch-to-day`
  * (data-on);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
- * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、退回普通文字的按钮 `<tid>-unmark`、
+ * 原子的字)、每处退出 `<tid>-exit`(data-exit 是退出的字,data-prior 是 atom(原来是原子)或空)、标出的别的股票的日期
+ * `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、逐处退出的按钮 `<tid>-unmark`(data-target 是光标挨着的那一处:
+ * atom / auto / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
  * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带 data-atom);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
  * 原子那几条右边能点的处数 `<tid>-hint-places`;列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
- * 是有没有定义);
+ * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched);
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -252,9 +263,9 @@ import {
 } from '../annotate/hints'
 import type { EscLayer } from '../annotate/escLayers'
 import {
-  applyEdit, atomAt, atomEndingAt, atomStartingAt, bodyOf, canMark, findEdit, markAtom, removeRanges, snapCaret, snapSelection,
-  unmarkAtom,
-  type AtomSpan, type Edit, type EditHint,
+  applyEdit, atomAt, atomEndingAt, atomStartingAt, bodyOf, canMark, dropExits, exitAtom, exitAuto, findEdit, markAtom,
+  moveExits, removeRanges, restoreExit, snapCaret, snapSelection, spanAt,
+  type AtomSpan, type Edit, type EditHint, type ExitSpan,
 } from '../annotate/atomText'
 import {
   captureRows, clampCaret, createHistory, followExternal, pushSnap, rebaseTop, redo, restoreRows, undo,
@@ -263,14 +274,14 @@ import {
 import { blockDates, blockTitle, stretchDates } from '../annotate/lineHeads'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
-import type { AnnLineNode } from '../annotate/model'
+import { isAtomPart, isExitPart, partText, type AnnLineNode } from '../annotate/model'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
 
 export interface LinesOps {
   /** 光标进了第 i 行 */
   focus: (i: number) => void
-  /** 第 i 行的字与原子改成 text、atoms(text 可能带换行;atoms 是 text 里的原子区间);返回之后的当前行 */
-  setText: (i: number, text: string, atoms: readonly AtomSpan[]) => number
+  /** 第 i 行的字与原子、退出改成 text、atoms、exits(text 可能带换行;atoms、exits 是 text 里的区间);返回之后的当前行 */
+  setText: (i: number, text: string, atoms: readonly AtomSpan[], exits?: readonly ExitSpan[]) => number
   /** 第 i 行在第 at 个字处另起一行 */
   split: (i: number, at: number) => void
   /** 第 i 行接到上一行末尾;返回接缝处的光标位置,并不了返回 null */
@@ -372,9 +383,22 @@ const LOCATE_NONE_HINT = bi('locate: this 原子 has no group on the sidebar: th
 const PLACES_OFF_HINT = bi('places: with the cursor next to a 原子, look through the places that use it',
   'places：光标挨着一个原子时，翻看用到它的各处')
 const PLACES_NONE_HINT = bi('places 0: this 原子 is not saved at any place yet', 'places 0：这个原子还没在哪一处存下')
-const UNMARK_HINT = bi('to text: turn the 原子 the cursor is next to (or on) back into plain words; the words stay as they are '
-  + '(Ctrl+Z makes it a 原子 again). Shown grey when the cursor is not next to a 原子.',
-  'to text：把光标挨着（或落在上面）的那个原子退回普通文字，字不动（Ctrl+Z 恢复成原子）。光标没挨着原子时是灰的。')
+const TO_TEXT_OFF_HINT = bi('to text: with the cursor next to a 原子 or to underlined words (a 特征名 written here), '
+  + 'make that one place plain words that do not count',
+  'to text：光标挨着一个原子或画着线的字（写到的特征名）时，让这一处退成普通的字、不算')
+const TO_TEXT_ATOM_HINT = bi('to text: this 原子 no longer counts here; its words stay as they are and are not picked up '
+  + 'again by a 特征名; the same words elsewhere still count (Ctrl+Z, or to text again, brings it back)',
+  'to text：这个原子在这一处不算了；字不动，也不会再被特征名认回去；别处同样的字照算（Ctrl+Z 或再点 to text 恢复）')
+const TO_TEXT_AUTO_HINT = bi('to text: these underlined words (a 特征名) no longer count here; the words stay as they '
+  + 'are; the same words elsewhere still count (Ctrl+Z, or to text again, brings it back)',
+  'to text：这几个画着线的字（特征名）在这一处不算了；字不动；别处同样的字照算（Ctrl+Z 或再点 to text 恢复）')
+const TO_TEXT_ON_HINT = bi('to text (on): these words were taken out here and do not count; click to bring them back as they '
+  + 'were (a 原子 becomes a 原子 again, a 特征名 counts again)',
+  'to text（按下）：这几个字在这一处退出了、不算；点一下恢复成退出之前的样子（原子变回原子，特征名照算）')
+/** 退出的字的悬停 */
+const EXIT_HINT = bi('taken out here: these words do not count as the 特征 here (the same words elsewhere still count). '
+  + 'Put the cursor next to them and click to text to bring them back',
+  '在这一处退出了：这几个字在这里不算那个特征（别处同样的字照算）。把光标放在它旁边点 to text 恢复')
 
 const HEAD_HINT = bi("this line's 行首: the nodes this line is about, each with the dates the app cuts it at here, "
   + 'and its 现象时段 (the days the thing happened)',
@@ -534,17 +558,20 @@ function foreignTitle(i: number): Bi {
 }
 /** 高亮层里一段字里的一小截:是不是别的股票的日期(标出)、是不是特征名的一部分(画线;不是为 null) */
 interface HlPart { text: string; date: boolean; feat: FeatureMark | null }
-/** 这一行原话里引用了特征的各处(annotate/hints.ts 的 featureMarks,即认引用的规则;装它的一方没给 hints 时不认) */
+/** 高亮层里的一段:普通字、原子或退出(prior 见 ExitSpan),连起来就是这一行的字;parts 是它切开的各小截 */
+interface HlSeg { text: string; kind: 'text' | 'atom' | 'exit'; prior?: 'atom'; parts: HlPart[] }
+/** 这一行原话里引用了特征的各处(annotate/hints.ts 的 featureMarks,即认引用的规则,退出的不算;装它的一方没给 hints
+ *  时不认) */
 const featsOf = (line: DraftLine): FeatureMark[] => (props.hints
-  ? featureMarks(bodyOf(line.text, line.atoms), props.hints.pool.featureList, props.hints.kind) : [])
-/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名(画线:
- *  接上了特征的原子整个画,原子里面套着的短名字不画)切开 */
-function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; parts: HlPart[] }[] {
+  ? featureMarks(bodyOf(line.text, line.atoms, line.exits), props.hints.pool.featureList, props.hints.kind) : [])
+/** 高亮层里的各段:原子、退出或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名
+ *  (画线:接上了特征的原子整个画,原子里面套着的短名字不画)切开 */
+function segmentsOf(line: DraftLine, i: number): HlSeg[] {
   const dates = foreignOf(line, i)
   const feats = featsOf(line)
   let at = 0
-  return bodyOf(line.text, line.atoms).map((e) => {
-    const text = typeof e === 'string' ? e : e.atom
+  return bodyOf(line.text, line.atoms, line.exits).map((e) => {
+    const text = partText(e)
     const s0 = at
     at += text.length
     // 这一段里日期、特征名的各个边界切出的小截
@@ -557,10 +584,12 @@ function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; 
       parts.push({ text: line.text.slice(a, b), date: dates.some(d => d.s <= a && b <= d.e),
                    feat: feats.find(f => f.s <= a && b <= f.e) ?? null })
     }
-    return { text, atom: typeof e !== 'string', parts }
+    if (isExitPart(e)) return e.prior ? { text, kind: 'exit', prior: e.prior, parts } : { text, kind: 'exit', parts }
+    return { text, kind: isAtomPart(e) ? 'atom' : 'text', parts }
   })
 }
 const atomsOf = (i: number): readonly AtomSpan[] => props.lines[i]?.atoms ?? []
+const exitsOf = (i: number): readonly ExitSpan[] => props.lines[i]?.exits ?? []
 
 /** 高亮层跟上文本区:文本区出了竖滚动条时右边让出同样宽(折行才一样),滚动位置跟着文本区。 */
 function syncHl(i: number) {
@@ -688,7 +717,26 @@ const curAtom = computed<string | null>(() => {
   const a = x && line ? atomAt(line.atoms ?? [], x.s, x.e) : null
   return a && line ? line.text.slice(a.s, a.e) : null
 })
-const unmarkable = computed(() => curAtom.value !== null)
+/** `to text` 对着的那一处:光标挨着、落在的原子(atom)、自动匹配上的字(auto)或退出(exit)(取法同 spanAt);
+ *  没有为 null。自动匹配要装它的一方给了 hints 才认得出。 */
+const curTarget = computed<{ kind: 'atom' | 'auto' | 'exit'; s: number; e: number; prior?: 'atom' } | null>(() => {
+  const x = sel.value
+  const line = x ? props.lines[x.line] : null
+  if (!x || !line) return null
+  const spans = [
+    ...(line.atoms ?? []).map(a => ({ kind: 'atom' as const, s: a.s, e: a.e })),
+    ...(line.exits ?? []).map(a => ({ kind: 'exit' as const, s: a.s, e: a.e, prior: a.prior })),
+    ...featsOf(line).filter(f => f.state === 'auto_matched').map(f => ({ kind: 'auto' as const, s: f.s, e: f.e })),
+  ].sort((a, b) => a.s - b.s)
+  return spanAt(spans, x.s, x.e)
+})
+const unmarkable = computed(() => curTarget.value !== null)
+/** `to text` 按下的样子:光标挨着一处退出(再点是恢复) */
+const toTextOn = computed(() => curTarget.value?.kind === 'exit')
+const toTextTip = computed<Bi>(() => {
+  const k = curTarget.value?.kind
+  return k === 'exit' ? TO_TEXT_ON_HINT : k === 'atom' ? TO_TEXT_ATOM_HINT : k === 'auto' ? TO_TEXT_AUTO_HINT : TO_TEXT_OFF_HINT
+})
 /** 光标挨着的那个原子用过几处(同提示列表里它的处数;还没在哪一处存下为 0) */
 const placesN = computed(() => (curAtom.value === null ? 0
   : props.hints?.pool.atoms.find(a => a.text === curAtom.value)?.places.length ?? 0))
@@ -740,18 +788,20 @@ function onBlur(i: number) {
   if (hint.line === i) closeHint()
 }
 /** 悬停在原子、特征名上时文本区的悬停提示换成它们的(高亮层不接鼠标,按那几个字的位置认):特征名写它的定义全文
- *  (没写定义的写还没有定义);又在原子里的,两样都写。 */
+ *  (没写定义的写还没有定义);又在原子里的,两样都写;退出写它不算、怎么恢复。 */
 function onHover(i: number, e: MouseEvent) {
   const el = els[i], hl = hls[i]
   if (!el || !hl) return
   const under = (a: Element) => [...a.getClientRects()]
     .some(r => e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom)
   const overAtom = [...hl.querySelectorAll('.ln-atom')].some(under)
+  const overExit = [...hl.querySelectorAll('.ln-exit')].some(under)
   const feat = [...hl.querySelectorAll<HTMLElement>('.ln-feat')].find(under)
   const name = feat?.dataset.feature
   const mark = name ? featsOf(props.lines[i]).find(f => f.name === name) : null
   const featTip = mark ? biJoin([HINT_FEATURE, mark.name, '\n', mark.definition ?? HINT_NO_DEF]) : null
-  const want = featTip && overAtom ? biJoin([featTip, '\n\n', ATOM_HINT]) : featTip ?? (overAtom ? ATOM_HINT : null)
+  const want = overExit ? EXIT_HINT
+    : featTip && overAtom ? biJoin([featTip, '\n\n', ATOM_HINT]) : featTip ?? (overAtom ? ATOM_HINT : null)
   if (el.title !== tipText(want)) el.title = tipText(want)
 }
 
@@ -777,12 +827,12 @@ function carryCompCuts(ed: Edit, fresh: AtomSpan[]) {
 }
 
 /** 程序改第 i 行的值:文本区的值与光标先改好(装它的一方改完各行后不用再改),再经 ops 改各行,记一步快照。 */
-function commitLine(i: number, el: HTMLTextAreaElement, r: { text: string; atoms: AtomSpan[]; caret: number }) {
+function commitLine(i: number, el: HTMLTextAreaElement, r: { text: string; atoms: AtomSpan[]; exits: ExitSpan[]; caret: number }) {
   el.value = r.text
   el.setSelectionRange(r.caret, r.caret)
   prevSel = { line: i, s: r.caret, e: r.caret }
   expectChange({ kind: 'edit', struct: [], caret: { ...prevSel } })
-  props.ops.setText(i, r.text, r.atoms)
+  props.ops.setText(i, r.text, r.atoms, r.exits)
 }
 
 /** 改动之前:记下选区与删的方向(这时文本区还没改);右键菜单的撤销、重做走自己的快照栈。 */
@@ -818,11 +868,11 @@ function onInput(i: number, e: Event) {
   preEdit = null
   const ed = findEdit(line.text, nv, hint, atoms)
   const moved = applyEdit(atoms, ed)
-  let text = nv, next = moved.atoms, caret = el.selectionStart
+  let text = nv, next = moved.atoms, exits = moveExits(line.exits ?? [], ed), caret = el.selectionStart
   if (composing) carryCompCuts(ed, moved.cuts)
   else if (moved.cuts.length) {
-    const r = removeRanges(text, next, moved.cuts, caret)
-    text = r.text; next = r.atoms; caret = r.caret
+    const r = removeRanges(text, next, moved.cuts, caret, exits)
+    text = r.text; next = r.atoms; exits = r.exits; caret = r.caret
     el.value = text
     el.setSelectionRange(caret, caret)
   }
@@ -833,7 +883,7 @@ function onInput(i: number, e: Event) {
   const before = text.slice(0, caret)
   const at = k > 0 ? { line: i + (before.split('\n').length - 1), s: before.length - before.lastIndexOf('\n') - 1 } : null
   expectChange({ kind, struct: k > 0 ? [{ kind: 'paste', i, n: k }] : [], caret: at ? { ...at, e: at.s } : { line: i, s: caret, e: caret } })
-  props.ops.setText(i, text, next)
+  props.ops.setText(i, text, next, exits)
   prevSel = { line: i, s: caret, e: caret }
   if (at) void focusLine(at.line, at.s)
   else grow(i)
@@ -861,7 +911,7 @@ function onCompEnd(i: number) {
     const el = els[i]
     const line = props.lines[i]
     if (el && line && cuts.length && el.value === line.text) {
-      commitLine(i, el, removeRanges(line.text, line.atoms ?? [], cuts, el.selectionStart))
+      commitLine(i, el, removeRanges(line.text, line.atoms ?? [], cuts, el.selectionStart, line.exits ?? []))
       return
     }
     pushSnap(history, snapOf('edit', caretNow()))               // 一次上屏自成一步
@@ -882,37 +932,45 @@ function dropAtom(i: number, a: AtomSpan) {
   el.setSelectionRange(a.s, a.e)
   let done = false
   try { done = typeof document.execCommand === 'function' && document.execCommand('delete') } catch { done = false }
-  if (!done || el.value === line.text) commitLine(i, el, removeRanges(line.text, line.atoms ?? [], [a], a.s))
+  if (!done || el.value === line.text) commitLine(i, el, removeRanges(line.text, line.atoms ?? [], [a], a.s, line.exits ?? []))
   grow(i)
 }
 
-/** 第 i 行选中的字标成原子(标不了时不做事)。 */
+/** 第 i 行选中的字标成原子(标不了时不做事);它盖住的退出标记作废。 */
 function mark(i: number) {
   const el = els[i]
   const line = props.lines[i]
   if (!el || !line) return
   const r = markAtom(line.text, line.atoms ?? [], el.selectionStart, el.selectionEnd)
   if (typeof r === 'string') return
-  setAtoms(i, el, r.atoms, r.span.e, r.span.e)
+  setMarks(i, el, r.atoms, dropExits(line.exits ?? [], r.span), r.span.e, r.span.e)
 }
-/** 第 i 行只换原子区间(字不动),记一步撤销,光标、选区放到 [s, e)(标原子、退回普通文字用)。 */
-function setAtoms(i: number, el: HTMLTextAreaElement, atoms: AtomSpan[], s: number, e: number) {
+/** 第 i 行只换原子、退出区间(字不动),记一步撤销,光标、选区放到 [s, e)(标原子、逐处退出与恢复用)。 */
+function setMarks(i: number, el: HTMLTextAreaElement, atoms: AtomSpan[], exits: ExitSpan[], s: number, e: number) {
   expectChange({ kind: 'edit', struct: [], caret: { line: i, s, e } })
-  props.ops.setText(i, props.lines[i].text, atoms)
+  props.ops.setText(i, props.lines[i].text, atoms, exits)
   el.setSelectionRange(s, e)
   prevSel = { line: i, s, e }
   sel.value = { ...prevSel }
 }
 function markCur() { if (sel.value) mark(sel.value.line) }
 
-/** 第 i 行光标挨着、落在的那个原子退回普通文字(字与光标不动,记一步撤销);没有就不做事。 */
+/** `to text`:第 i 行光标挨着、落在的那一处(curTarget)——原子、自动匹配上的字变成退出,退出恢复成退出前的状态;
+ *  字与光标不动,记一步撤销。没有就不做事。 */
 function unmark(i: number) {
   const el = els[i]
   const line = props.lines[i]
-  if (!el || !line) return
+  const t = curTarget.value
+  if (!el || !line || !t || sel.value?.line !== i) return
   const s = el.selectionStart, e = el.selectionEnd
-  const a = atomAt(line.atoms ?? [], s, e)
-  if (a) setAtoms(i, el, unmarkAtom(line.atoms ?? [], a), s, e)
+  const atoms = line.atoms ?? [], exits = line.exits ?? []
+  if (t.kind === 'exit') {
+    const r = restoreExit(atoms, exits, t)
+    setMarks(i, el, r.atoms, r.exits, s, e)
+  } else if (t.kind === 'atom') {
+    const r = exitAtom(atoms, exits, t)
+    setMarks(i, el, r.atoms, r.exits, s, e)
+  } else setMarks(i, el, [...atoms], exitAuto(exits, t), s, e)
 }
 function unmarkCur() { if (sel.value) unmark(sel.value.line) }
 /** `+line`:在当前行下面加一行空的(当前行的字不拆、行首留在原行),光标落进去;撤销栈里记成一步,同 Shift+Enter */
@@ -1047,7 +1105,8 @@ function pickHint(it: HintItem) {
   const atoms = (line.atoms ?? []).map(a => (a.s >= caret ? { s: a.s + d, e: a.e + d } : { ...a }))
   if (it.kind === 'atom') atoms.push({ s: from, e: from + ins.length })
   atoms.sort((a, b) => a.s - b.s)
-  commitLine(i, el, { text: line.text.slice(0, from) + ins + line.text.slice(caret), atoms, caret: from + ins.length })
+  const exits = moveExits(line.exits ?? [], { start: from, remEnd: caret, ins })
+  commitLine(i, el, { text: line.text.slice(0, from) + ins + line.text.slice(caret), atoms, exits, caret: from + ins.length })
   grow(i)
 }
 /** 提示开着时的 Enter(装它的一方在更早一站截下 Enter 时转过来):挑 ↑↓ 移到的那一条;没开着返回 false。 */
@@ -1109,9 +1168,9 @@ function onKey(i: number, e: KeyboardEvent) {
       const line = props.lines[i]
       const ed: Edit = { start: s, remEnd: t, ins: '' }
       const moved = applyEdit(atoms, ed)
-      const r = removeRanges(line.text.slice(0, s) + line.text.slice(t), moved.atoms, moved.cuts, s)
+      const r = removeRanges(line.text.slice(0, s) + line.text.slice(t), moved.atoms, moved.cuts, s, moveExits(exitsOf(i), ed))
       at = r.caret
-      props.ops.setText(i, r.text, r.atoms)
+      props.ops.setText(i, r.text, r.atoms, r.exits)
     }
     expectChange({ kind: 'edit', struct: [{ kind: 'split', i }], caret: { line: i + 1, s: 0, e: 0 } })
     props.ops.split(i, at)

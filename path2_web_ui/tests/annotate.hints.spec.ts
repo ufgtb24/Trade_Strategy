@@ -10,19 +10,20 @@ import {
   type HintCtx,
 } from '../src/annotate/hints'
 import { counted, mentions } from '../src/annotate/mentions'
-import type { AnnChart, AnnFeedback, AnnLine, AnnSample, AnnState } from '../src/annotate/model'
+import { lineText, type AnnChart, type AnnFeedback, type AnnLine, type AnnSample, type AnnState } from '../src/annotate/model'
+import { bodyMarks } from '../src/annotate/exits'
 
 const blk = (node: string) => ({ node, seen: [] as [string, string][], ver: 'v1' })
 const line = (body: AnnLine['body'], nodes: string[] = [], extra: Partial<AnnLine> = {}): AnnLine =>
   ({ body, ...(nodes.length ? { nodes: nodes.map(blk) } : {}), ...extra })
 const fb = (id: string, lines: AnnLine[] | null, extra: Partial<AnnFeedback> = {}): AnnFeedback => ({
   id, pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-06', end: '2025-01-06', target: 'point', source: 'picked',
-  ...(lines ? { lines, note: lines.map(l => l.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')).join('\n') } : {}),
+  ...(lines ? { lines, note: lines.map(l => lineText(l)).join('\n') } : {}),
   ...extra,
 })
 const smp = (id: string, lines: AnnLine[], extra: Partial<AnnSample> = {}): AnnSample => ({
   id, date: '2025-02-03', pattern: 'p', judgment: 'pos', members: [], lines,
-  note: lines.map(l => l.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')).join('\n'), ...extra,
+  note: lines.map(l => lineText(l)).join('\n'), ...extra,
 })
 const chart = (symbol: string, feedback: AnnFeedback[] = [], samples: AnnSample[] = []): AnnChart =>
   ({ symbol, boxes: [], samples, ...(feedback.length ? { feedback } : {}) })
@@ -91,8 +92,8 @@ describe('特征用过几处:和画线同一条认法(认引用的规则)', () =
 
   it('处数等于认引用的规则在同样原话上认出这个特征的记录数', () => {
     const recs = st.charts.flatMap(c => [
-      ...(c.feedback ?? []).map(f => ({ id: f.id, kind: 'feedback' as const, bodies: f.lines?.map(l => l.body) ?? [f.note ?? ''] })),
-      ...c.samples.map(x => ({ id: x.id, kind: 'sample' as const, bodies: x.lines?.map(l => l.body) ?? [x.note ?? ''] })),
+      ...(c.feedback ?? []).map(f => ({ id: f.id, kind: 'feedback' as const, bodies: f.lines?.map(l => bodyMarks(l.body).body) ?? [f.note ?? ''] })),
+      ...c.samples.map(x => ({ id: x.id, kind: 'sample' as const, bodies: x.lines?.map(l => bodyMarks(l.body).body) ?? [x.note ?? ''] })),
     ])
     for (const f of st.features) {
       const want = recs.filter(r => r.bodies.some(b => mentions(b, r.kind, st.features).some(m => counted(m) && m.fids.includes(f.id))))
@@ -270,10 +271,10 @@ describe('原话里的特征名', () => {
                  { id: 'w-3', name: '派发', definition: '机构出货\n都要有：……' }, { id: 'w-4', name: '空定义', definition: '  ' }]
   it('字和名字一字不差的各处都认,带上那个特征的定义(没写、只有空白为 null)', () => {
     expect(featureMarks(['疑似派发，之后放量'], feats)).toEqual([
-      { s: 2, e: 4, name: '派发', definition: '机构出货\n都要有：……' },
-      { s: 7, e: 9, name: '放量', definition: null },
+      { s: 2, e: 4, name: '派发', definition: '机构出货\n都要有：……', state: 'auto_matched' },
+      { s: 7, e: 9, name: '放量', definition: null, state: 'auto_matched' },
     ])
-    expect(featureMarks(['空定义'], feats)).toEqual([{ s: 0, e: 3, name: '空定义', definition: null }])
+    expect(featureMarks(['空定义'], feats)).toEqual([{ s: 0, e: 3, name: '空定义', definition: null, state: 'auto_matched' }])
     expect(featureMarks(['阶跃太长'], feats)).toEqual([])
   })
   it('每处取能对上的最长名字,对上了就跳过它(同后端认引用的规则)', () => {
@@ -293,7 +294,7 @@ describe('原话里的特征名', () => {
   it('几个特征同名时取有定义的那个的定义;空名字不认', () => {
     expect(featureMarks(['放量'], [{ id: 'a', name: '放量' }, { id: 'b', name: '放量', definition: '量比放大' },
                                    { id: 'c', name: ' ', definition: 'x' }]))
-      .toEqual([{ s: 0, e: 2, name: '放量', definition: '量比放大' }])
+      .toEqual([{ s: 0, e: 2, name: '放量', definition: '量比放大', state: 'auto_matched' }])
   })
 })
 

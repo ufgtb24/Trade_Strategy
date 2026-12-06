@@ -81,7 +81,7 @@ describe('碰到原子的改动整个删这个原子', () => {
   })
   it('removeRanges:删几段,原子跟着平移,光标跟着挪', () => {
     const r = removeRanges('ab[cd]ef', [{ s: 2, e: 6 }], [{ s: 0, e: 1 }], 7)
-    expect(r).toEqual({ text: 'b[cd]ef', atoms: [{ s: 1, e: 5 }], caret: 6 })
+    expect(r).toEqual({ text: 'b[cd]ef', atoms: [{ s: 1, e: 5 }], exits: [], caret: 6 })
   })
 })
 
@@ -126,7 +126,8 @@ describe('标原子', () => {
 describe('粘进来带换行', () => {
   it('按换行拆成几行,原子分到各自那一行', () => {
     expect(splitByNewlines('ab\ncd\r\nef', [{ s: 0, e: 1 }, { s: 3, e: 5 }])).toEqual([
-      { text: 'ab', atoms: [{ s: 0, e: 1 }] }, { text: 'cd', atoms: [{ s: 0, e: 2 }] }, { text: 'ef', atoms: [] }])
+      { text: 'ab', atoms: [{ s: 0, e: 1 }], exits: [] }, { text: 'cd', atoms: [{ s: 0, e: 2 }], exits: [] },
+      { text: 'ef', atoms: [], exits: [] }])
   })
 })
 

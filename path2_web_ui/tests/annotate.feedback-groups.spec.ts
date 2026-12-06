@@ -9,13 +9,13 @@ import { describe, it, expect } from 'vitest'
 import {
   feedbackGroups, groupCount, groupsOf, sharedPlaces, sortFeedbackGroups, type FeedbackRow, type FeedbackStatusOf,
 } from '../src/annotate/feedback'
-import type { AnnFeedback, AnnLine } from '../src/annotate/model'
+import { lineText, type AnnFeedback, type AnnLine } from '../src/annotate/model'
 
 const fb = (id: string, extra: Partial<AnnFeedback> = {}): AnnFeedback => ({
   id, pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-06', end: '2025-01-06', target: 'point',
   source: 'picked', note: 'x', ...extra })
 const withLines = (id: string, lines: AnnLine[], extra: Partial<AnnFeedback> = {}): AnnFeedback =>
-  fb(id, { lines, note: lines.map(l => l.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')).join('\n'), ...extra })
+  fb(id, { lines, note: lines.map(l => lineText(l)).join('\n'), ...extra })
 const row = (symbol: string, f: AnnFeedback): FeedbackRow => ({ symbol, feedback: f })
 const st = (status: 'matched' | 'unjudged' | 'unmatched', red = status === 'matched'): FeedbackStatusOf =>
   ({ status, tag: null, red, reason: null })

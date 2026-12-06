@@ -281,7 +281,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     expect(gs[2]).toMatchObject({ note: '关系不对', nodes: ['step', 'plateau'] })
     expect(gs[0]).toMatchObject({ note: '追高', nodes: [] })
     // 组上不留 answer、dag(界面不显示它们)
-    for (const g of gs) expect(Object.keys(g).sort()).toEqual(['issue', 'key', 'nodes', 'note', 'rows'])
+    for (const g of gs) expect(Object.keys(g).sort()).toEqual(['issue', 'key', 'nodes', 'note', 'note_exits', 'rows'])
     // 盲看标记不参与共享:就算带了 issue 值也自成一组
     expect(issueKey({ id: 'f-pc-8', issue: 'i-pc-1', source: 'random' })).toBe('f-pc-8')
   })

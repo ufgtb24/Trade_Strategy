@@ -42,6 +42,7 @@
  *   时不存,返回 null;
  * - saveFeedback 可带上行首拨出的切法记录(cuts),和反馈在同一批里写:新的一份此刻取编号,两头都回到没动的删掉;
  *   也可带上共享的一行在别处要跟着改的(lineShares,annotate/sharedLines.ts 的 LineShareWrite),同一批里写;
+ * - setBlindExits:盲看标记上逐处退出与恢复,只换它的 note_exits(对照窗里点,components/AtomPeek.vue);
  * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录),
  *   删的这条行首挂的 node 对得上切法记录时,提示条多一句 annotated cut kept(lastDeletion.cutsKept);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
@@ -71,12 +72,12 @@ import { defineStore } from 'pinia'
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
 import {
-  applyOps, baseOf, boxValue, chartOf, copyAnnLine, cutValue, featureByName, featureValue, feedbackValue, findBox,
+  applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
   findCut, findFeedback, findSample, linesNodes, linesNote, mergePlan, mergeRecords, newId, sameSampleNote, sampleValue,
   toggleAttr, withSampleNote,
   toggleParent, unmergedBox, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
-  type MergePlan, type MergeRecord, type NoteContent, type ParentRow,
+  type MergePlan, type MergeRecord, type NoteContent, type NoteExit, type ParentRow,
 } from '../annotate/model'
 import { draftToFeedback, saveProblems, type FeedbackDraft } from '../annotate/feedback'
 import type { LineShareWrite } from '../annotate/sharedLines'
@@ -762,7 +763,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * reference(原样,不重算;没存过的不补)。
    * 记录和原来一模一样(连 app_ver 也没变)时不写。
    * draft.issue 是这一处要带的 issue 值(没有即不带)。others 是同一批里一起改的别的处(同一个 issue 的其余成员,
-   * 可在别的股票上):它们的 note、nodes、issue 换成这一处的,记录上以前存下的 answer、dag 一并拿掉(和这一处
+   * 可在别的股票上):它们的 note、nodes、issue、note_exits(旧形状 note 上的退出)换成这一处的,记录上以前存下的 answer、dag 一并拿掉(和这一处
    * 一样改写成不带这两个键的形状),其余字段(日期、app_ver 等)保持原值,各用各的
    * 修改记录作 base。后端要求带同一个 issue 值的各处内容相同,所以必须和这一处放在同一批里;保存时已不在、
    * 不是用户自己挑的、不属于当前 pattern 的成员跳过。
@@ -806,11 +807,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
         const o = oid === fid ? null : findFeedback(r.state, oid)
         // 一行一行写的(新形状)不带顶层 issue,不跟着旧 issue 一起改
         if (!o || o.feedback.source !== 'picked' || o.feedback.pattern !== pattern || o.feedback.lines) continue
-        const { note: _n, nodes: _s, dag: _d, issue: _i, answer: _a, ...rest } = o.feedback
+        const { note: _n, nodes: _s, dag: _d, issue: _i, answer: _a, note_exits: _x, ...rest } = o.feedback
         const next: AnnFeedback = { ...rest }
         if (fb.note) next.note = fb.note
         if (fb.nodes?.length) next.nodes = [...fb.nodes]
         if (fb.issue) next.issue = fb.issue
+        if (fb.note_exits?.length) next.note_exits = fb.note_exits
         const v2 = feedbackValue(o.chart.symbol, next)
         if (JSON.stringify(feedbackValue(o.chart.symbol, o.feedback)) !== JSON.stringify(v2)) {
           ops.push({ kind: 'feedback', id: oid, base: baseOf(r, 'feedback', oid), value: v2 })
@@ -821,6 +823,23 @@ export const useAnnotationStore = defineStore('annotation', () => {
       return ops
     })
     return fid
+  }
+
+  /**
+   * 盲看标记 id 上文字之外的退出换成 exits(规格 `.scratch/feature-unification/spec.md` 第 3 节:盲看标记创建后不能改,
+   * 只有 note_exits 能增删,原话 note、lines 和其余各键一个字不动;后端 blind_immutable 只放行它)。exits 为空就去掉这个
+   * 键(不写空清单)。不是盲看标记、找不到、和现在一样时不写。对照窗里逐处退出与恢复用(components/AtomPeek.vue)。
+   */
+  function setBlindExits(id: string, exits: readonly NoteExit[]): void {
+    commit((r) => {
+      const hit = findFeedback(r.state, id)
+      if (!hit || hit.feedback.source === 'picked') return []
+      const { note_exits: _x, ...rest } = hit.feedback
+      const next: AnnFeedback = exits.length ? { ...rest, note_exits: copyNoteExits(exits) } : rest
+      const value = feedbackValue(hit.chart.symbol, next)
+      if (JSON.stringify(feedbackValue(hit.chart.symbol, hit.feedback)) === JSON.stringify(value)) return []
+      return [{ kind: 'feedback', id, base: baseOf(r, 'feedback', id), value }]
+    })
   }
 
   /** 删一条反馈;盲看标记(source 不是 picked)删不得,什么都不做。可撤。切法记录不跟着删:这条行首挂的 node
@@ -1047,7 +1066,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
     toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
-    deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, feedbackOf, feedbackOfPattern,
+    deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, lastToText, atomToText, atomRename, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition,
   }

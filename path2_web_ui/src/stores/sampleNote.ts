@@ -101,7 +101,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     const hit = sampleId && ann.state ? findSample(ann.state, sampleId) : null
     if (!hit) { draft.value = null; return }
     const smp = hit.sample
-    const lines = smp.lines ? fromStored(smp.lines) : fromNote(smp.note ?? '')
+    const lines = smp.lines ? fromStored(smp.lines) : fromNote(smp.note ?? '', smp.note_exits)
     const d: SampleDraft = { sampleId: smp.id, symbol: hit.chart.symbol, date: smp.date, lines, cur: lines.length - 1, cuts: [] }
     if (smp.lines) d.storedNew = true
     draft.value = d

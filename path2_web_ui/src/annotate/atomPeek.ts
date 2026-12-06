@@ -24,11 +24,20 @@
  *
  * 默认图窗(peekWindow):这一处的日期范围、上面那些标记,从最早到最晚,两边各留 max(PEEK_PAD, 这一截一半) 根 K 线;
  * 一根都不在图上时为 null(调用方按全图画)。
+ *
+ * 原话一行切成几段(peekLineSegs):普通字、原子、退出;盲看标记那几处另认出自动匹配上的字(认引用的规则
+ * annotate/mentions.ts,连同它的 note_exits)。盲看标记的原话在页面上只在这里出现,所以它的逐处退出与恢复也在这里
+ * (`.scratch/feature-unification/spec.md` 第 4 节「`to text` 管这一处」;盲看标记创建后只有 note_exits 能增删):
+ * 原子、自动匹配上的字点了退出,退出点了恢复(blindExitsToggled 给出点完之后的 note_exits)。别的几处的原话在面板里改,
+ * 这里只读、只照样子画出行里的退出。
  */
 import { endIndex, startIndex } from './boxGeometry'
 import { toDayEnd } from './draftLines'
 import { bodyHasAtom } from './atomText'
-import type { AnnLine, AnnState } from './model'
+import { mentions, utf16Offsets } from './mentions'
+import { exitSpans, noteExitItems, recordMentionLines, type Span } from './exits'
+import { copyNoteExits, isAtomPart, isExitPart, lineText, linesNote, partText, type AnnFeature, type AnnLine, type AnnState,
+  type NoteExit } from './model'
 
 /** 一处的种类:feedback 用户自己挑的反馈、blind 盲看标记(反馈那种记录、来源不是 picked)、sample 样本。 */
 export type PeekKind = 'feedback' | 'blind' | 'sample'
@@ -44,6 +53,8 @@ export interface PeekPlace {
   /** 样本的正负;反馈没有 */
   judgment?: 'pos' | 'neg'
   lines: readonly AnnLine[]
+  /** 文字之外的退出(盲看标记的;别的几处的退出在行里) */
+  note_exits?: readonly NoteExit[]
 }
 
 /** 图上的一个标记是哪一级:stretch 现象时段、node 行首 node 写下时存的范围、range 这条记录的日期范围。 */
@@ -60,8 +71,10 @@ function allPlaces(state: AnnState): PeekPlace[] {
   const out: PeekPlace[] = []
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      out.push({ kind: f.source === 'picked' ? 'feedback' : 'blind', id: f.id, symbol: c.symbol, pattern: f.pattern,
-                 start: f.start, end: f.end, lines: f.lines ?? [] })
+      const p: PeekPlace = { kind: f.source === 'picked' ? 'feedback' : 'blind', id: f.id, symbol: c.symbol, pattern: f.pattern,
+                             start: f.start, end: f.end, lines: f.lines ?? [] }
+      if (f.note_exits) p.note_exits = f.note_exits
+      out.push(p)
     }
     for (const s of c.samples) {
       out.push({ kind: 'sample', id: s.id, symbol: c.symbol, pattern: s.pattern, start: s.date, end: s.date,
@@ -142,4 +155,67 @@ export function peekWindow(dates: readonly string[], p: Pick<PeekPlace, 'start' 
   const pad = Math.max(PEEK_PAD, Math.round((i1 - i0 + 1) / 2))
   const a = Math.max(0, i0 - pad), b = Math.min(n - 1, i1 + pad)
   return { start: (a / n) * 100, end: ((b + 1) / n) * 100 }
+}
+
+/**
+ * 对照窗里一行原话的一段:普通字(text)、原子(atom)、自动匹配上的字(auto,只在盲看标记那几处认)、退出(exit);
+ * s、e 是这一段在这条记录整段原话(各行连起来)里的位置(JS 下标);defined 是自动匹配上的那个特征写没写定义;
+ * click 为真的能点(盲看标记上的原子、自动匹配、退出)。
+ */
+export interface PeekSeg { text: string; kind: 'text' | 'atom' | 'auto' | 'exit'; s: number; e: number; defined: boolean; click: boolean }
+
+/**
+ * 这一处第 k 行原话切成的各段(见 PeekSeg;规则见模块说明)。盲看标记:按认引用的规则(记录种类 feedback,连同
+ * note_exits)认出原子(主动引用,接没接上特征都算)、自动匹配、退出,都能点;别的几处:照存下的原话画原子与行里的
+ * 退出,不能点。
+ * @param features 认引用用的特征清单(标注里的全部特征)
+ */
+export function peekLineSegs(p: Pick<PeekPlace, 'kind' | 'lines' | 'note_exits'>, k: number,
+                             features: readonly AnnFeature[]): PeekSeg[] {
+  const offset = p.lines.slice(0, k).reduce((n, l) => n + lineText(l).length + 1, 0)
+  const line = p.lines[k]
+  if (!line) return []
+  if (p.kind !== 'blind') {
+    let at = offset
+    return line.body.map((e) => {
+      const text = partText(e)
+      const seg: PeekSeg = { text, kind: isAtomPart(e) ? 'atom' : isExitPart(e) ? 'exit' : 'text', s: at, e: at + text.length,
+                             defined: false, click: false }
+      at += text.length
+      return seg
+    })
+  }
+  const m = recordMentionLines(p)[k]
+  const text = lineText(line)
+  const u = utf16Offsets(text)
+  const byId = new Map(features.map(f => [f.id, f]))
+  const out: PeekSeg[] = []
+  let at = 0
+  const plain = (to: number) => {
+    if (to > at) out.push({ text: text.slice(at, to), kind: 'text', s: offset + at, e: offset + to, defined: false, click: false })
+  }
+  for (const x of mentions(m.body, 'feedback', features, { exits: m.exits })) {
+    const s = u[x.s], e = u[x.e]
+    plain(s)
+    out.push({ text: text.slice(s, e), kind: x.state === 'marked' ? 'atom' : x.state === 'exited' ? 'exit' : 'auto',
+               s: offset + s, e: offset + e, defined: x.fids.some(id => !!byId.get(id)?.definition?.trim()), click: true })
+    at = e
+  }
+  plain(text.length)
+  return out
+}
+
+/**
+ * 盲看标记上点了一段之后的 note_exits:点的是退出就恢复(拿掉对到这一段上的各项),点的是原子、自动匹配上的字就退出
+ * (清单末尾加一项,写法见 annotate/exits.ts 的 noteExitItems)。别的项原样留着;返回新的一份。
+ */
+export function blindExitsToggled(p: Pick<PeekPlace, 'lines' | 'note_exits'>, seg: Pick<PeekSeg, 'kind' | 's' | 'e'>): NoteExit[] {
+  const note = linesNote(p.lines)
+  const now = copyNoteExits(p.note_exits ?? [])
+  if (seg.kind === 'exit') {
+    const hits = (x: NoteExit) => exitSpans(note, [x]).some(([a, b]) => a < seg.e && seg.s < b)
+    return now.filter(x => !hits(x))
+  }
+  const span: Span = [seg.s, seg.e]
+  return [...now, ...noteExitItems(note, [span])]
 }
