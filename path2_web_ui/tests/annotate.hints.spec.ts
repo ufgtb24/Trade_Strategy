@@ -70,6 +70,27 @@ describe('候选:原子按字去重、跨 pattern;整行按共享认', () => {
   })
 })
 
+describe('特征用过几处:和画线同一条认法(每处取能对上的最长名字)', () => {
+  const st = state([
+    chart('AAA', [
+      fb('f-lm-1', [line(['平台交界放量之后回落'], ['step'])]),                      // 只算「平台交界放量」
+      fb('f-lm-2', [line(['先放量,再到平台交界放量'], ['plateau'])]),                // 两个都写了
+      fb('f-lm-3', [line([{ atom: '持续放量' }], [])]),                              // 原子里的字也算
+      fb('f-lm-4', null, { note: '平台交界放量', nodes: ['step'] }),                      // 旧写法按 note
+    ]),
+  ], [{ id: 'w-lm-1', name: '放量' }, { id: 'w-lm-2', name: '平台交界放量' }, { id: 'w-lm-3', name: '  ' }])
+  const places = (name: string) => buildHintPool(st).features.find(e => e.text === name)!.places.map(p => p.id)
+
+  it('名字套在更长的特征名里的不算一处;单独写了的照算', () => {
+    expect(places('平台交界放量')).toEqual(['f-lm-1', 'f-lm-2', 'f-lm-4'])
+    expect(places('放量')).toEqual(['f-lm-2', 'f-lm-3'])
+  })
+
+  it('名字是空的特征一处也不算', () => {
+    expect(places('  ')).toEqual([])
+  })
+})
+
 describe('挂着 node、话还空着:这些 node 下用过的原子', () => {
   const st = state([
     chart('AAA', [

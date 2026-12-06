@@ -137,7 +137,8 @@ const placeOf = (r: Rec, nodes: string[]): HintPlace =>
   ({ id: r.id, symbol: r.symbol, pattern: r.pattern, start: r.start, end: r.end, seq: idSeq(r.id), nodes })
 
 /**
- * 从标注状态里取全部候选:原子(按字去重)、特征(词表全部,用过它 = 原话里写了它的名字)、整行(按共享认)。
+ * 从标注状态里取全部候选:原子(按字去重)、特征(词表全部,用过它 = 原话里写了它的名字,认法同画线的 featureMarks:
+ * 每处取能对上的最长名字,名字套在更长的特征名里的不算)、整行(按共享认)。
  * 跨股票、跨 pattern;盲看记录和正样本也算。
  */
 export function buildHintPool(state: AnnState): HintPool {
@@ -165,15 +166,20 @@ export function buildHintPool(state: AnnState): HintPool {
       groups.set(key, g)
     })
   }
-  const features: Entry[] = state.features.map((f) => {
-    const places: HintPlace[] = []
-    for (const r of recs) {
-      if (r.lines) {
-        for (const l of r.lines) if (lineText(l).includes(f.name)) addPlace(places, placeOf(r, (l.nodes ?? []).map(b => b.node)))
-      } else if ((r.note ?? '').includes(f.name)) addPlace(places, placeOf(r, [...(r.nodes ?? [])]))
-    }
-    return { kind: 'feature' as const, key: `feature:${f.id}`, text: f.name, places, definition: f.definition ?? null }
-  })
+  // 特征用过几处:和画线同一条认法(featureMarks:每处取能对上的最长名字),有「平台交界放量」这个特征时,写它的那一处不给「放量」记
+  const named = state.features.map(f => ({ text: f.name }))
+  const namesIn = (text: string) => new Set(featureMarks(text, named).map(m => m.name))
+  const usedAt = new Map<string, HintPlace[]>()
+  const use = (names: Set<string>, place: () => HintPlace) => {
+    for (const n of names) addPlace(usedAt.get(n) ?? usedAt.set(n, []).get(n)!, place())
+  }
+  for (const r of recs) {
+    if (r.lines) for (const l of r.lines) use(namesIn(lineText(l)), () => placeOf(r, (l.nodes ?? []).map(b => b.node)))
+    else use(namesIn(r.note ?? ''), () => placeOf(r, [...(r.nodes ?? [])]))
+  }
+  const features: Entry[] = state.features.map(f =>
+    ({ kind: 'feature' as const, key: `feature:${f.id}`, text: f.name, places: [...(usedAt.get(f.name.trim()) ?? [])],
+       definition: f.definition ?? null }))
   // 整行:一字不差的几条只留处数多的(一样多留最近用过的)
   const byBody = new Map<string, Entry>()
   for (const [key, g] of groups) {
