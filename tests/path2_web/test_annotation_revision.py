@@ -1090,12 +1090,12 @@ def _new_shape_round(env):
     return _digest(env)
 
 
-def test_round_digest_lists_line_heads_cuts_atom_groups_and_candidates(env):
+def test_round_digest_lists_line_heads_cuts_feature_groups_and_candidates(env):
     """摘要多出的各节(spec 第 12 节「摘要（每轮读齐输入）多出的」;都用 round 文件里改之前那一版的事件,不重跑 app):
     逐行的行首(原子与原子之外的字、挂的 node 对着的切法记录、现象时段、共享标识)、原话日期与行首的逐头对照、
     现象时段逐买点日的落点(截到当天、按你的切法再算一遍)、切法记录一节(含不挂反馈也不挂样本的,写下时的段、
-    挂着它的行、改之前那一版的状态、账本里这个 node 的切法行)、每次形状的切法汇总与两两之间的关系、按原子分组、
-    正样本冲突候选。"""
+    挂着它的行、改之前那一版的状态、账本里这个 node 的切法行)、每次形状的切法汇总与两两之间的关系、正样本冲突候选;
+    按特征分组里没有特征记录的原子按字成组(反馈与正样本两处)、没有引用的共享行按共享标识成组。"""
     digest = _new_shape_round(env)
     lines_sec = _section(digest, "逐行的行首")
     assert "### f-pc-1（[GOV" in lines_sec and "### s-pc-7（[GOV" in lines_sec and "### f-pc-2（[BBB" in lines_sec
@@ -1128,10 +1128,13 @@ def test_round_digest_lists_line_heads_cuts_atom_groups_and_candidates(env):
             in cuts_sec)
     assert "  - `step` 与 `plat`：相接（后一段起点是前一段终点的下一根）；起点差 7 根、终点差 9 根" in cuts_sec
 
-    groups = _section(digest, "按原子分组")
-    assert "### `atom:持续阴跌`（1 处，还在买 1 处）" in groups and "- 样本里也写了它：s-pc-7 第 1 行" in groups
-    assert f"f-pc-1 第 1 行第 1 个原子：「持续阴跌，坐实派发」；行首：`step`（你的段 {D[10]}～{D[16]}）、现象时段 {D[16]}～{D[24]}" in groups
-    assert "### `i-pc-9`（2 处，还在买 2 处）" in groups and "f-pc-2 第 1 行：" in groups
+    groups = _section(digest, "按特征分组")
+    assert ("#### 「持续阴跌」：还没有特征记录，或叫过这个名字的特征已删；2 处（feedback 原话 1 处、positive sample 原话 1 处）；"
+            "feedback 1 条，还在买 1 条") in groups
+    assert (f"f-pc-1 第 1 行第 1 个主动引用「持续阴跌」：「持续阴跌，坐实派发」；行首：`step`（你的段 {D[10]}～{D[16]}）、"
+            f"现象时段 {D[16]}～{D[24]}；`matched`") in groups
+    assert f"- positive sample 原话 [GOV {D[5]}]({_link(D[5], 'GOV')}) s-pc-7 第 1 行第 1 个主动引用「持续阴跌」：「持续阴跌」" in groups
+    assert "#### `i-pc-9`（2 处，还在买 2 处）" in groups and "f-pc-2 第 1 行：" in groups
 
     pos = _section(digest, "正样本冲突候选")
     assert f"s-pc-6 落进 c-pc-4 `plat` 你的段 {D[17]}～{D[25]}" in pos
@@ -1196,7 +1199,7 @@ def test_round_digest_without_new_shapes_has_no_new_sections(env):
     env.app.buys = {"AAA": _buys({D[9]: [D[12]]})}
     _start(env)
     heads_ = [l for l in _digest(env).splitlines() if l.startswith("## ")]
-    assert heads_ == ["## 定义", "## 被点名的特征", "## mapping", "## 账本", "## 提到特征名、没引它任何一条的条件",
+    assert heads_ == ["## 定义", "## 按特征分组", "## mapping", "## 账本", "## 提到特征名、没引它任何一条的条件",
                       "## 上一轮以来的变化", "## 遗留题", "## 升级", "## issue", "## 样本", "## 没比的"]
 
 

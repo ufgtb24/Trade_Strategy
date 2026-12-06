@@ -20,7 +20,7 @@ tests/path2_web/fixtures/mention_examples.json(唯一的事实来源,不另抄�
 - history:名字历史,{旧名: [这个旧名现在指向的特征编号…]}。缺省为空。
 - exits:这段文字上退出的各处,[[起, 止), …],位置按字数(Unicode 字符,即 Python 的 str 下标;前端按同一单位,
   不按 UTF-16)。缺省为空。
-今天的调用方不给 history。
+会话摘要的按特征分组(feature_checks.by_feature)给 read_annotations 的 name_history.by_name;别的调用方今天不给。
 
 规则
 ----
