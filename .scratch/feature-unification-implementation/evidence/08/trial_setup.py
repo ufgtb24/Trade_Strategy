@@ -32,6 +32,7 @@ OUT = Path(__file__).with_name("trial_counts.txt")
 
 
 def _identity(adir: Path) -> str:
+    """标注目录的输入身份:全部批次文件(文件名 + 内容 sha256)排好后的 sha256(同票 04)。"""
     h = hashlib.sha256()
     for p in sorted(x for x in adir.iterdir() if x.is_file()):
         h.update(p.name.encode() + b"\0" + hashlib.sha256(p.read_bytes()).hexdigest().encode() + b"\n")
