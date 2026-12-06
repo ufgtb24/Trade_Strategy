@@ -29,7 +29,7 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   name_history.by_name,原样当 history 传给规则)认成现在那个特征并标出。退出的各处、自动匹配关着的特征没标的字
   规则本身就不认,这里不出现。
 - 一处带:记录种类和来源(反馈分用户自己挑的 picked / 盲看标记 blind,样本分 pos / neg)、第几行(整段文字按换行
-  数,从 1 起)、主动引用是这一行第几个原子(同 heads.line_atoms 的编号:行里退出了的不占号)、主动引用还是自动匹配、
+  数,从 1 起)、主动引用是这一行第几个主动引用(同 heads.line_atoms 的编号:行里退出了的不占号)、主动引用还是自动匹配、
   写的是现名还是旧名。
 - 同名的几条特征(两台机器各建了一条)并成一组,组里列出各自的编号,另列在 duplicates 里。
 - 三种次数各算各的、互不相加,单位不同:
@@ -92,7 +92,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Mapping, Optional, Sequence
 
 from path2_web.annotation import store
-from path2_web.annotation.feature_definition import Definition, parse_definition
+from path2_web.annotation.feature_definition import Definition, Example, parse_definition
 from path2_web.annotation.ledger import CITE_USES, IN_APP_HEADS, cites, decisions, head_of, parse_part
 from path2_web.annotation.mentions import EXITED, MARKED, mentions
 
@@ -141,6 +141,7 @@ def _with_items(features: Sequence[Mapping]) -> dict:
 
 # ───────────────────────── 按特征分组 ─────────────────────────
 PICKED, BLIND, POS, NEG = "picked", "blind", "pos", "neg"
+FAILED, SAID = "failed", "said"            # 进哪种次数:因它失败、sample 原话里说到
 
 
 @dataclass(frozen=True)
@@ -161,7 +162,7 @@ class Record:
 @dataclass(frozen=True)
 class Place:
     """一处引用:record 是它写在哪条记录;line 是第几行(从 1 起),line_text 是那一行的字;nth 是主动引用在这一行
-    第几个原子(从 1 起,同 heads.line_atoms 的编号;自动匹配为 None);text 是那几个字;fids、state、link 同
+    第几个主动引用(从 1 起,同 heads.line_atoms 的编号;自动匹配为 None);text 是那几个字;fids、state、link 同
     mentions.Mention(state 只有 marked / auto_matched,退出的不出现)。"""
     record: Record
     line: int
@@ -176,9 +177,9 @@ class Place:
     def counted_as(self) -> Optional[str]:
         """这一处进哪种次数:failed(因它失败)/ said(sample 原话里说到)/ None(不进次数)。"""
         if self.record.kind == "feedback" and self.record.source == PICKED:
-            return "failed"
+            return FAILED
         if self.record.kind == "sample" and self.record.source == POS:
-            return "said"
+            return SAID
         return None
 
     @property
@@ -203,12 +204,12 @@ class FeatureGroup:
     @property
     def failed(self) -> tuple:
         """因它失败:原话引用了它的用户自己挑的反馈编号(不重复,按先后)。"""
-        return tuple(dict.fromkeys(p.record.rid for p in self.places if p.counted_as == "failed"))
+        return tuple(dict.fromkeys(p.record.rid for p in self.places if p.counted_as == FAILED))
 
     @property
     def said(self) -> tuple:
         """sample 原话里说到:原话引用了它的正样本编号(不重复,按先后)。"""
-        return tuple(dict.fromkeys(p.record.rid for p in self.places if p.counted_as == "said"))
+        return tuple(dict.fromkeys(p.record.rid for p in self.places if p.counted_as == SAID))
 
 
 @dataclass(frozen=True)
@@ -226,7 +227,7 @@ class ExcludedDay:
     checked 为 False 是核不了(例图只给了起点、又拿不到这只股票的交易日)。"""
     place: Place
     fid: str
-    example: object
+    example: Example
     checked: bool = True
 
 
@@ -352,7 +353,7 @@ def by_feature(state: Mapping, pattern: str, *, history: Optional[Mapping] = Non
     samples = {s["id"]: s for c in state.get("charts", []) for s in c.get("samples", [])}
     for g in groups:
         for p in g.places:
-            if p.counted_as != "said" or any(u.sample == p.record and u.group is g for u in unboxed):
+            if p.counted_as != SAID or any(u.sample == p.record and u.group is g for u in unboxed):
                 continue
             mine = [boxes[b] for b in samples[p.record.rid].get("members") or () if b in boxes]
             if not any(_has(b, g.fids) is True for b in mine):

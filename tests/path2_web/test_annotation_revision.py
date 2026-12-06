@@ -1129,8 +1129,8 @@ def test_round_digest_lists_line_heads_cuts_feature_groups_and_candidates(env):
     assert "  - `step` 与 `plat`：相接（后一段起点是前一段终点的下一根）；起点差 7 根、终点差 9 根" in cuts_sec
 
     groups = _section(digest, "按特征分组")
-    assert ("#### 「持续阴跌」：还没有特征记录，或叫过这个名字的特征已删；2 处（feedback 原话 1 处、positive sample 原话 1 处）"
-            in groups)
+    assert ("#### 「持续阴跌」：还没有特征记录，或叫过这个名字的特征已删；2 处（feedback 原话 1 处、positive sample 原话 1 处）；"
+            "feedback 1 条，还在买 1 条") in groups
     assert (f"f-pc-1 第 1 行第 1 个主动引用「持续阴跌」：「持续阴跌，坐实派发」；行首：`step`（你的段 {D[10]}～{D[16]}）、"
             f"现象时段 {D[16]}～{D[24]}；`matched`") in groups
     assert f"- positive sample 原话 [GOV {D[5]}]({_link(D[5], 'GOV')}) s-pc-7 第 1 行第 1 个主动引用「持续阴跌」：「持续阴跌」" in groups

@@ -147,7 +147,9 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import heads, match, plan_marks, standardized
 from path2_web.annotation.changes import pattern_changes
 from path2_web.annotation.cut_check import check_cut
+from path2_web.annotation.feature_checks import FAILED, PICKED, by_feature
 from path2_web.annotation.ledger import IN_APP_HEADS, readings, standardizations_in
+from path2_web.annotation.mentions import AUTO_MATCHED, MARKED
 from path2_web.annotation.store import cut_span, read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
@@ -1341,13 +1343,18 @@ _PLACE_KIND = {("feedback", "picked"): "feedback 原话", ("feedback", "blind"):
                ("box_note", None): "框的 note"}
 
 
+def _day_ref(symbol: str, start: str, end: str, ctx_link) -> str:
+    """一条反馈、样本所在的股票与日子:有 ctx_link 时写成落在 compare 那一天的链接。"""
+    text = f"{symbol} {_span(start, end)}"
+    return f"[{text}]({ctx_link(symbol, start)})" if ctx_link else text
+
+
 def _place_ref(p, ctx_link, current: Mapping, with_state: bool = False) -> str:
-    """一处引用写在哪:记录种类、哪条记录、第几行(主动引用写是这一行第几个主动引用)、字(写的是旧名的标出);with_state 时再写
-    主动引用还是自动匹配。current 是 {特征编号: 现在的名字}。"""
+    """一处引用写在哪:记录种类、哪条记录、第几行(主动引用写是这一行第几个主动引用)、字(写的是旧名的标出);
+    with_state 时再写主动引用还是自动匹配。current 是 {特征编号: 现在的名字}。"""
     r = p.record
     if r.kind in ("feedback", "sample"):
-        span = _span(r.start, r.end)
-        ref = (f"[{r.symbol} {span}]({ctx_link(r.symbol, r.start)})" if ctx_link else f"{r.symbol} {span}") + f" {r.rid}"
+        ref = f"{_day_ref(r.symbol, r.start, r.end, ctx_link)} {r.rid}"
     elif r.kind == "feature_definition":
         ref = f"`{r.rid}` {r.name}"
     elif r.kind == "box_note":
@@ -1355,21 +1362,20 @@ def _place_ref(p, ctx_link, current: Mapping, with_state: bool = False) -> str:
     else:
         ref = ""
     where = f"第 {p.line} 行" + (f"第 {p.nth} 个主动引用" if p.nth is not None else "")
-    how = ("主动引用" if p.state == "marked" else "自动匹配") if with_state else ""
+    how = ("主动引用" if p.state == MARKED else "自动匹配") if with_state else ""
     word = f"{how}「{p.text}」" + (f"（写的是旧名，现名「{current[p.fids[0]]}」）" if p.link == "former" else "")
     return f"{_PLACE_KIND[(r.kind, r.source)]}{' ' + ref if ref else ''} {where}{word}"
 
 
 def _place_line(p, ctx_link, fbs: Mapping, now: Optional[Mapping], cuts: Mapping, current: Mapping,
                 with_state: bool = False) -> str:
-    """按特征分组里的一处:_place_ref 加这一行的字;用户自己挑的反馈再写行首与状态。"""
+    """按特征分组里的一处:_place_ref 加这一行的字;用户自己挑的反馈(进「因它失败」的那种)再写行首与状态。"""
     text = f"- {_place_ref(p, ctx_link, current, with_state)}：「{p.line_text.strip()}」"
-    r = p.record
-    if r.kind == "feedback" and r.source == "picked":
-        fb = fbs[r.rid]
+    if p.counted_as == FAILED:
+        fb = fbs[p.record.rid]
         if fb.get("lines"):
             text += f"；行首：{_line_heads(fb, fb['lines'][p.line - 1], cuts)}"
-        text += "；" + (_status_text(now[r.rid]) if now is not None else "没比")
+        text += "；" + (_status_text(now[p.record.rid]) if now is not None else "没比")
     return text
 
 
@@ -1384,28 +1390,33 @@ def _line_heads(fb: Mapping, line: Mapping, cuts: Mapping) -> str:
     return "、".join(hd) or "没挂"
 
 
-def _still(fids, now: Optional[Mapping], unit: str = "条") -> str:
-    """一组用户自己挑的反馈里还在买、还没评几条(没比时为空)。"""
-    if now is None or not fids:
+def _still(fb_ids, now: Optional[Mapping], unit: str = "条") -> str:
+    """几条用户自己挑的反馈(编号)里还在买、还没评几条(没比时为空)。"""
+    if now is None or not fb_ids:
         return ""
-    still, unjudged = sum(now[f] == "matched" for f in fids), sum(now[f] == "unjudged" for f in fids)
+    still, unjudged = sum(now[i] == "matched" for i in fb_ids), sum(now[i] == "unjudged" for i in fb_ids)
     return f"，还在买 {still} {unit}" + (f"，还没评 {unjudged} {unit}" if unjudged else "")
+
+
+def _rank(fb_ids, now: Optional[Mapping]) -> int:
+    """按几条反馈的状态排前后(_issue_rank;没比时都排在一档)。"""
+    return _issue_rank([now[i] for i in fb_ids]) if now is not None else 2
 
 
 def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optional[Mapping] = None,
                      ctx_link=None, now: Optional[Mapping] = None, cuts: Optional[Mapping] = None,
                      dates: Optional[Mapping] = None) -> list[str]:
     """「按特征分组」一节(feature_checks.by_feature,口径见它的模块说明「按特征分组的口径」):每个被引用的特征一组,
-    带三种次数、定义原文(「定义」一节已经列过的只写见上)、主动引用与自动匹配分开列的各处,负样本原话与盲看标记原话
-    里的另列;随后没接上的主动引用(按字成组)、带 lines 的反馈里没有引用的行(按行成组,同侧栏)、两种对不上、
-    重名的特征。没画过框、没对到 node 的特征(如市场行为)只在这里看得到定义。
+    带三种次数、定义原文(「定义」一节已经列过的只写见上)、主动引用与自动匹配分开列的各处,negative sample 原话与
+    盲看标记原话里的另列;随后没接上的主动引用(按字成组)、带 lines 的 feedback 里没有引用的行(按行成组,同侧栏)、
+    两种对不上、重名的特征。有 feedback 还在买的组排前(同 issue 一节)。没画过框、没对到 node 的特征(如市场行为)
+    只在这里看得到定义。
     history 是名字历史 by_name;ctx_link(股票, 日期) 给链接(None 不带链接);now 是 {用户自己挑的反馈编号: 改之前那一版
     的状态}(None = 没比);cuts 是 match.pattern_cuts 的切法记录;dates 是 {股票: 交易日},核只给了起点的例图用。"""
-    from path2_web.annotation.feature_checks import by_feature
     cuts = cuts or {}
     bf = by_feature(state, pattern, history=history, dates=dates)
     _, feedback = _pattern_objects(state, pattern)
-    fbs = {i: f for i, f in feedback.items() if f["source"] == "picked"}
+    fbs = {i: f for i, f in feedback.items() if f["source"] == PICKED}
     current = {f["id"]: f["name"] for f in state["features"]}
 
     def place(p, with_state: bool = False) -> str:
@@ -1413,30 +1424,30 @@ def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optio
 
     lines = ["## 按特征分组", "",
              "读这个 pattern 的 feedback 原话、sample 原话、pattern 定义，全部特征的定义（写到它自己的不算），这个 pattern "
-             "的样本收的框的 note；认法和页面画线同一条（只认现在的名字，主动引用写着旧名的照名字历史认；退出的、自动匹配"
-             "关着的特征没标的字不算）。每处写明记录种类、主动引用还是自动匹配。",
-             "三种次数各算各的、互不相加：样本上有它（正样本收的框直接框它或属性标「是」，按框数）、因它失败（feedback "
-             "原话引用了它，按反馈条数）、sample 原话里说到（positive sample 原话引用了它，按样本数）。pattern 定义、特征"
-             "定义、框的 note 里的引用只列出、不进任何次数；negative sample 原话、盲看标记原话里的引用单列，也不进次数。",
+             "的 sample 收的框的 note；认法和页面画线同一条（只认现在的名字，主动引用写着旧名的照名字历史认；退出的、自动"
+             "匹配关着的特征没标的字不算）。每处写明记录种类、主动引用还是自动匹配。",
+             "三种次数各算各的、互不相加：样本上有它（positive sample 收的框直接框它或属性标「是」，按框数）、因它失败"
+             "（feedback 原话引用了它，按 feedback 条数）、sample 原话里说到（positive sample 原话引用了它，按 sample 数）。"
+             "pattern 定义、特征定义、框的 note 里的引用只列出、不进任何次数；negative sample 原话、盲看标记原话里的引用"
+             "单列，也不进次数。",
              ""]
     if not bf.groups:
         lines += ["没有哪个特征被引用。", ""]
-    order = sorted(bf.groups, key=lambda g: _issue_rank([now[f] for f in g.failed]) if now is not None else 2)
-    for g in order:
+    for g in sorted(bf.groups, key=lambda g: _rank(g.failed, now)):
         ids = "、".join(f"`{f}`" for f in g.fids)
         lines.append(f"### {ids} {g.name}" + ("（重名的几条并在这一组）" if len(g.fids) > 1 else ""))
         boxes = f"样本上有它 {len(g.boxes)} 个框" + (f"（{'、'.join(g.boxes)}）" if g.boxes else "")
-        lines.append(f"- 次数：{boxes}；因它失败 {len(g.failed)} 条反馈{_still(g.failed, now)}；"
-                     f"sample 原话里说到 {len(g.said)} 个样本")
+        lines.append(f"- 次数：{boxes}；因它失败 {len(g.failed)} 条 feedback{_still(g.failed, now)}；"
+                     f"sample 原话里说到 {len(g.said)} 个 sample")
         if g.boxes_no:
-            lines.append(f"- 正样本收的框里属性标「否」（没有它）：{'、'.join(g.boxes_no)}")
+            lines.append(f"- positive sample 收的框里属性标「否」（没有它）：{'、'.join(g.boxes_no)}")
         if g.neg_boxes:
-            lines.append(f"- 只在负样本收的框里有它（单列，不进次数）：{'、'.join(g.neg_boxes)}")
+            lines.append(f"- 只在 negative sample 收的框里有它（单列，不进次数）：{'、'.join(g.neg_boxes)}")
         for fid, definition in g.definitions:
             head = "- 定义" + (f"（`{fid}`）" if len(g.fids) > 1 else "")
             lines += [f"{head}：见上「定义」一节"] if fid in shown else [f"{head}：", *_quoted(definition, "  ")]
         main = [p for p in g.places if not p.aside]
-        for title, state_ in (("主动引用", "marked"), ("自动匹配", "auto_matched")):
+        for title, state_ in (("主动引用", MARKED), ("自动匹配", AUTO_MATCHED)):
             ps = [p for p in main if p.state == state_]
             if ps:
                 lines += [f"- {title}（{len(ps)} 处）：", *["  " + place(p) for p in ps]]
@@ -1449,27 +1460,30 @@ def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optio
     if bf.unlinked:
         lines += ["### 没接上的主动引用", "",
                   "字不是哪个特征现在的名字、名字历史里也认不出唯一一个的主动引用：按字成组，逐处列出；不进任何特征的组，"
-                  "也不进三种次数，照各处的记录种类读。", ""]
-        for text, fids, ps in bf.unlinked:
+                  "也不进三种次数，照各处的记录种类读。有 feedback 还在买的组排前。", ""]
+        unlinked = sorted(bf.unlinked, key=lambda u: _rank(_failed_ids(u[2]), now))
+        for text, fids, ps in unlinked:
             why = (f"旧名，指向不止一个特征：{'、'.join(f'`{f}`' for f in fids)}" if fids
                    else "还没有特征记录，或叫过这个名字的特征已删")
             kinds = "、".join(f"{k} {n} 处" for k, n in _counted_kinds(ps))
-            lines += [f"#### 「{text}」：{why}；{len(ps)} 处（{kinds}）", *[place(p) for p in ps], ""]
+            failed = _failed_ids(ps)
+            still = f"；feedback {len(failed)} 条{_still(failed, now)}" if failed else ""
+            lines += [f"#### 「{text}」：{why}；{len(ps)} 处（{kinds}）{still}", *[place(p) for p in ps], ""]
 
-    lines += _no_mention_lines(fbs, {(p.record.rid, p.line) for g in bf.groups for p in g.places}
-                               | {(p.record.rid, p.line) for _, _, ps in bf.unlinked for p in ps}, place_now=now,
-                               ctx_link=ctx_link, cuts=cuts)
+    mentioned = {(p.record.rid, p.line) for g in bf.groups for p in g.places}
+    mentioned |= {(p.record.rid, p.line) for _, _, ps in bf.unlinked for p in ps}
+    lines += _no_mention_lines(fbs, mentioned, now=now, ctx_link=ctx_link, cuts=cuts)
 
     lines += ["### 对不上：positive sample 原话说到、它收的框里没有", ""]
     if bf.unboxed:
         for u in bf.unboxed:
             r, g = u.sample, u.group
-            ref = f"[{r.symbol} {r.start}]({ctx_link(r.symbol, r.start)})" if ctx_link else f"{r.symbol} {r.start}"
             no = f"（属性标「否」：{'、'.join(u.boxes_no)}）" if u.boxes_no else ""
-            lines.append(f"- {ref} {r.rid} 的原话引用了「{g.name}」，它收的框里没有直接框它、属性也没标「是」{no}")
+            lines.append(f"- {_day_ref(r.symbol, r.start, r.end, ctx_link)} {r.rid} 的原话引用了「{g.name}」，"
+                         f"它收的框里没有直接框它、属性也没标「是」{no}")
     else:
         lines.append("没有。")
-    lines += ["", "### 对不上：原话引用了 X、X 的定义把这一天列为不算", ""]
+    lines += ["", "### 对不上：feedback 原话或 positive sample 原话引用了 X、X 的定义把这一天列为不算", ""]
     if bf.excluded_days:
         for e in bf.excluded_days:
             ex = e.example
@@ -1487,6 +1501,11 @@ def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optio
     return lines
 
 
+def _failed_ids(ps) -> tuple:
+    """几处引用里进「因它失败」的那些所在的 feedback 编号(不重复,按先后)。"""
+    return tuple(dict.fromkeys(p.record.rid for p in ps if p.counted_as == FAILED))
+
+
 def _counted_kinds(ps) -> list:
     """一组处按记录种类数:[(记录种类的说法, 处数)],按第一次出现的先后。"""
     out: dict = {}
@@ -1496,29 +1515,29 @@ def _counted_kinds(ps) -> list:
     return list(out.items())
 
 
-def _no_mention_lines(fbs: Mapping, mentioned: set, *, place_now: Optional[Mapping], ctx_link, cuts: Mapping) -> list:
+def _no_mention_lines(fbs: Mapping, mentioned: set, *, now: Optional[Mapping], ctx_link, cuts: Mapping) -> list:
     """带 lines 的用户自己挑的反馈里一处引用都没有的行,按行成组(同 heads.group_places:共享的一行以共享标识为名,
     不共享的是 <反馈编号>/<行号>);每组写几处、还在买几处,各处写行号、这一行的字与行首、状态。没有就不出。
     mentioned 是有引用的 (反馈编号, 行号)。"""
     groups: dict = {}
-    for fid in sorted(fbs):
-        for k, line in enumerate(fbs[fid].get("lines") or (), 1):
-            if (fid, k) not in mentioned:
-                groups.setdefault(line.get("issue") or f"{fid}/{k}", []).append((fid, k))
+    for rid in sorted(fbs):
+        for k, line in enumerate(fbs[rid].get("lines") or (), 1):
+            if (rid, k) not in mentioned:
+                groups.setdefault(line.get("issue") or f"{rid}/{k}", []).append((rid, k))
     if not groups:
         return []
     out = ["### 没有引用的行", "",
-           "带 lines 的反馈里一处引用都没有的行，按行成组：共享的一行以共享标识为名，不共享的是 `<反馈编号>/<行号>`。", ""]
+           "带 lines 的 feedback 里一处引用都没有的行，按行成组：共享的一行以共享标识为名，不共享的是 `<反馈编号>/<行号>`。",
+           ""]
     for name, places in groups.items():
-        ids = list(dict.fromkeys(fid for fid, _ in places))
-        out.append(f"#### `{name}`（{len(ids)} 处{_still(ids, place_now, '处')}）")
-        for fid, k in places:
-            fb = fbs[fid]
+        ids = list(dict.fromkeys(rid for rid, _ in places))
+        out.append(f"#### `{name}`（{len(ids)} 处{_still(ids, now, '处')}）")
+        for rid, k in places:
+            fb = fbs[rid]
             line = fb["lines"][k - 1]
-            span = _span(fb["start"], fb["end"])
-            ref = f"[{fb['symbol']} {span}]({ctx_link(fb['symbol'], fb['start'])})" if ctx_link else f"{fb['symbol']} {span}"
-            status = _status_text(place_now[fid]) if place_now is not None else "没比"
-            out.append(f"- {ref} {fid} 第 {k} 行：「{heads.line_text(line)}」；行首：{_line_heads(fb, line, cuts)}；{status}")
+            status = _status_text(now[rid]) if now is not None else "没比"
+            out.append(f"- {_day_ref(fb['symbol'], fb['start'], fb['end'], ctx_link)} {rid} 第 {k} 行："
+                       f"「{heads.line_text(line)}」；行首：{_line_heads(fb, line, cuts)}；{status}")
         out.append("")
     return out
 

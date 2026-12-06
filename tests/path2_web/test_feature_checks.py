@@ -556,7 +556,7 @@ def test_digest_groups_by_feature_by_current_name_and_k6(env, capsys):
 
     sec = _section(digest, "按特征分组")
     assert f"### `{DUMP_ID}` 派发" in sec and "高位派发" not in sec and "f-pc-2" not in sec
-    assert f"- 次数：样本上有它 0 个框；因它失败 2 条反馈，还在买 1 条；sample 原话里说到 0 个样本" in sec
+    assert f"- 次数：样本上有它 0 个框；因它失败 2 条 feedback，还在买 1 条；sample 原话里说到 0 个 sample" in sec
     assert "  > 机构把股价拉上去赚了钱，在高位卖出离场" in sec
     marked = sec[sec.index("- 主动引用（1 处）："):sec.index("- 自动匹配（1 处）：")]
     assert (f"  - feedback 原话 [AAA {D[13]}]({_link(D[13])}) f-pc-4 第 1 行第 1 个主动引用「出货」（写的是旧名，现名「派发」）："
@@ -582,8 +582,8 @@ def test_digest_feature_section_lists_kinds_asides_mismatches_and_duplicates():
               {"symbol": "CCC", "boxes": [], "samples": [], "feedback": [_fb("f-pc-3", "CCC", "2024-03-04", "坐实派发")]}]
     sec = "\n".join(_digest_features(_state(features=feats, definition="横盘后放量突破", charts=charts), "p", set()))
     assert "### `w-pc-1`、`w-upc-9` 放量（重名的几条并在这一组）" in sec
-    assert "- 次数：样本上有它 0 个框；因它失败 0 条反馈；sample 原话里说到 1 个样本" in sec
-    assert "- 正样本收的框里属性标「否」（没有它）：b-pc-9" in sec
+    assert "- 次数：样本上有它 0 个框；因它失败 0 条 feedback；sample 原话里说到 1 个 sample" in sec
+    assert "- positive sample 收的框里属性标「否」（没有它）：b-pc-9" in sec
     assert "  - pattern 定义 第 1 行「放量」：「横盘后放量突破」" in sec
     assert "  - 框的 note b-pc-9（AAA 2024-01-02～2024-01-05） 第 1 行「放量」：「放量不够」" in sec
     assert "  - positive sample 原话 AAA 2024-01-08 s-pc-5 第 1 行「放量」：「这里放量了」" in sec
