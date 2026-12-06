@@ -1,6 +1,6 @@
 # 特征页收拾：删空着的特征、重名的两条、按用在哪分段
 
-Status: ready-for-agent
+Status: needs-info
 Progress: not-started
 Blocked by: 10
 
@@ -55,3 +55,4 @@ Blocked by: 10
 ## Comments
 
 - 人审行写自建议，用户 2026-12-06 批准拆分时认可。
+- 待决 2026-12-06（parallel-tickets，question-Q01）：见 [Q01](../questions/Q01-merge-record-storage.md)
