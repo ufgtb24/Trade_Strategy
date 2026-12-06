@@ -13,11 +13,22 @@
       <span class="ann-k">app</span> <span class="ann-k">null</span>
     </div>
     <span v-if="!rows.length" class="ann-nil" data-testid="feedback-empty">empty</span>
-    <ul v-else class="fb-list">
-      <li v-for="g in groups" :key="g.key" class="fb-group" data-testid="feedback-group"
-          :data-key="g.key" :data-places="g.rows.length">
+    <!-- data-feedback-keep(页头按钮、各组的小三角):作答面板开着时收起、展开不算「点面板外」,面板不关 -->
+    <div v-else class="ann-hdr">
+      <span class="ann-grow" />
+      <button type="button" class="ann-btn" data-testid="feedback-collapse-all" data-feedback-keep
+              :data-all-collapsed="String(allCollapsed)" :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
+              @click="collapse.setAll('feedback', scope, !allCollapsed)">{{ allCollapsed ? 'expand all' : 'collapse all' }}</button>
+    </div>
+    <ul v-if="rows.length" class="fb-list">
+      <li v-for="g in groups" :key="g.key" :class="['fb-group', { on: holdsSelected(g) }]" data-testid="feedback-group"
+          :data-key="g.key" :data-places="g.rows.length" :data-collapsed="String(isCollapsed(g))"
+          :data-selected="String(holdsSelected(g))">
         <div class="fb-ghead">
           <div class="ann-row">
+            <button type="button" class="ann-btn fb-tri" data-testid="feedback-group-collapse" data-feedback-keep
+                    :title="tipText(collapseTip(g))"
+                    @click="collapse.toggle('feedback', scope, g.key)">{{ isCollapsed(g) ? '▸' : '▾' }}</button>
             <template v-if="g.kind === 'issue'">
               <span v-for="n in g.nodes" :key="n" class="ann-sym fb-node"
                     data-testid="feedback-row-node">{{ n }}</span>
@@ -66,6 +77,7 @@
                   :title="tipText(LINE_EMPTY_TIP)">none</span>
           </div>
         </div>
+        <template v-if="!isCollapsed(g)">
         <div v-for="r in g.rows" :key="r.feedback.id"
              :class="['fb-row', 'ann-row', toneOf(r), { on: fb.selectedId === r.feedback.id }]"
              data-testid="feedback-row" :data-id="r.feedback.id" :data-tone="toneOf(r)"
@@ -84,6 +96,7 @@
                   data-testid="feedback-row-delete" :title="tipText(DELETE_TIP)"
                   @click.stop="fb.remove(r.feedback.id)">delete</button>
         </div>
+        </template>
       </li>
     </ul>
   </div>
@@ -127,6 +140,10 @@
  *   原子都变回普通文字,这一组随之没了,图上方出一行 to text … undo(components/AnnotationNotices.vue);cancel 收起。
  *   同时只开一行确认。有面板开着没存时(stores/openDrafts.ts:反馈面板、副图 band 上起的 cut 面板、样本 note 有没存的改动)
  *   按钮和 confirm 都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动时,存完按存下的重开(它的草稿不再带这个原子)。
+ * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记):组头开头的小三角收起这一组,只留组头
+ *   (照原样全文,三个计数、places、all to text 与它的确认行照常),组里各处的行藏起来;页头 collapse all / expand all
+ *   一次全收、全展,之后新出现的组跟它走。选中的那一处(图上点记号选的也算)在一个收起的组里时,这一组不自动展开,
+ *   整组描黑粗边(同选中的行);一处在几组里,几组都描。
  */
 import { computed, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
@@ -135,6 +152,7 @@ import { useFeedbackStore } from '../stores/feedback'
 import { useLandingStore } from '../stores/landing'
 import { useSampleNoteStore } from '../stores/sampleNote'
 import { useAtomPeekStore } from '../stores/atomPeek'
+import { useItemCollapseStore } from '../stores/itemCollapse'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { atomPlaces, type AtomPlaces } from '../annotate/atomToText'
 import {
@@ -151,6 +169,7 @@ const fb = useFeedbackStore()
 const landing = useLandingStore()
 const sampleNote = useSampleNoteStore()
 const peek = useAtomPeekStore()
+const collapse = useItemCollapseStore()
 
 // 样式里用的颜色(scoped style 的 v-bind)
 const RED_BG = VERMILION
@@ -163,6 +182,25 @@ const TAG_EDGE = UNMAPPED_EDGE
 
 const rows = computed(() => ann.feedbackOfPattern().filter(r => r.feedback.source === 'picked'))
 const groups = computed(() => sortFeedbackGroups(rows.value, fb.statusById))
+// ── 收起与展开:各 pattern 各记各的(unsorted 没有反馈,用空串占位) ──
+const scope = computed(() => ann.currentPattern ?? '')
+const isCollapsed = (g: FeedbackGroup) => collapse.isCollapsed('feedback', scope.value, g.key)
+/** 这一页的组是不是都收起了(页头按钮写 expand all 还是 collapse all) */
+const allCollapsed = computed(() => groups.value.every(isCollapsed))
+/** 收起的组里有选中的那一处:整组描黑粗边(展开时由那一行自己描) */
+const holdsSelected = (g: FeedbackGroup) =>
+  isCollapsed(g) && fb.selectedId !== null && g.rows.some(r => r.feedback.id === fb.selectedId)
+const EXPAND_TIP = bi('expand: show the places of this group', '展开：显示这一组的各处')
+const EXPAND_SELECTED_TIP = bi('expand: show the places of this group; the selected feedback is in it (thick outline)',
+                               '展开：显示这一组的各处；选中的 feedback 在这一组里（粗黑边）')
+const COLLAPSE_TIP = bi('collapse: keep only the head of this group (remembered in this browser, per pattern)',
+                        '收起：只留这一组的组头（记在这个浏览器里，各 pattern 分开记）')
+const COLLAPSE_ALL_TIP = bi('collapse all: collapse every group of this pattern; groups that appear later start collapsed too',
+                            'collapse all：把这个 pattern 的每一组都收起；以后新出现的组也先收起')
+const EXPAND_ALL_TIP = bi('expand all: expand every group of this pattern; groups that appear later start expanded too',
+                          'expand all：把这个 pattern 的每一组都展开；以后新出现的组也先展开')
+const collapseTip = (g: FeedbackGroup): Bi =>
+  (!isCollapsed(g) ? COLLAPSE_TIP : holdsSelected(g) ? EXPAND_SELECTED_TIP : EXPAND_TIP)
 /** 这一组的各处里状态为 status 的有几处(matched:app 还在买;unjudged:还没评);一处在几组里,几组都算它。 */
 const countOf = (g: FeedbackGroup, status: 'matched' | 'unjudged') => groupCount(g, status, fb.statusById)
 /** 组头种类标记(原子组、按行成的组;旧形状的组不写标记,照旧写点出的 node)的悬停。 */
@@ -270,6 +308,9 @@ function edit(r: FeedbackRow): void {
   display: flex; flex-direction: column; gap: 3px; padding: 4px;
   border: 1px solid var(--line-strong); border-radius: 5px; background: #fff;
 }
+/* 收起的组里有选中的那一处:整组描黑粗边,粗细同选中的行(.fb-row.on) */
+.fb-group.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
+.fb-tri { padding: 0 3px; }
 .fb-ghead { display: flex; flex-direction: column; gap: 2px; padding: 0 2px 2px; }
 .fb-counts { display: inline-flex; gap: 8px; white-space: nowrap; }
 .fb-row {

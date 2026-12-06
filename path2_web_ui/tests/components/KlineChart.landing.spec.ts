@@ -88,6 +88,7 @@ import { useAppLinkStore } from '../../src/stores/appLink'
 import { useCompareStore } from '../../src/stores/compare'
 import { useDirectLinkStore } from '../../src/stores/directLinks'
 import { useFeedbackStore } from '../../src/stores/feedback'
+import { ITEM_COLLAPSE_KEY } from '../../src/stores/itemCollapse'
 import { dayIndexOnOrAfter, useLandingStore } from '../../src/stores/landing'
 import { useViewStore } from '../../src/stores/view'
 
@@ -145,6 +146,8 @@ beforeEach(() => {
   fake.zoom = null
   fake.pans = []
   localStorage.clear()
+  // 侧栏 feedback 页的组初始是收起的(stores/itemCollapse.ts);这里的用例要看组里的各处,基线先定成展开
+  localStorage.setItem(ITEM_COLLAPSE_KEY, JSON.stringify({ feedback: { collapsed: false } }))
   history.replaceState(null, '', '/')
 })
 afterEach(() => { useFeedbackStore().$dispose() })

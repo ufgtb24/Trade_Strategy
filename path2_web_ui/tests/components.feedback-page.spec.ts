@@ -10,6 +10,8 @@
 // - 行上 delete 删掉那条;
 // - 原子组组头的 all to text:确认行分四类数处数,confirm 一批存完(盲看标记不动)、这一组没了、图上方的提示条可撤;
 //   有面板开着没存时按钮、confirm、撤销都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动的存完按存下的重开。
+// - 收起与展开(stores/itemCollapse.ts):组初始收起、只留组头;小三角点开一组,页头按钮全收全展;各 pattern 分开记;
+//   选中的那一处在收起的组里时不自动展开、整组描粗边(一处在几组里几组都描);收起的组上 all to text 的确认行照常。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -58,6 +60,7 @@ import FeedbackPage from '../src/components/FeedbackPage.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useAppLinkStore } from '../src/stores/appLink'
 import { useFeedbackStore } from '../src/stores/feedback'
+import { ITEM_COLLAPSE_KEY } from '../src/stores/itemCollapse'
 import { useLandingStore } from '../src/stores/landing'
 import { useViewStore } from '../src/stores/view'
 import { rangeLinkWindow } from '../src/annotate/directLinks'
@@ -135,6 +138,8 @@ beforeEach(() => {
   ] }
   fake.mappings = [{ app: 'app1', pattern: 'p', features: {}, problem: null, session: null, session_problem: null }]
   localStorage.clear()
+  // 侧栏 feedback 页的组初始是收起的(stores/itemCollapse.ts);这里的用例要看组里的各处,基线先定成展开
+  localStorage.setItem(ITEM_COLLAPSE_KEY, JSON.stringify({ feedback: { collapsed: false } }))
 })
 afterEach(() => { useFeedbackStore().$dispose() })
 
@@ -610,7 +615,7 @@ describe('all to text', () => {
     await settle()
     expect(w.findAll('[data-testid="feedback-group-peek"]').length).toBe(2)              // 只在原子组
     const head = group(w, `atom:${X}`)
-    expect(head.get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['places', 'all to text'])
+    expect(head.get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'places', 'all to text'])
     fb.panel = { symbol: 'AAA', lines: [{ text: '', nodes: [] }], cur: 0, cuts: [] } as any
     await settle()
     const btn = head.get('[data-testid="feedback-group-peek"]')
@@ -678,6 +683,125 @@ describe('all to text', () => {
     expect(note.draft!.lines[0].atoms ?? []).toEqual([])
     expect(note.draft!.lines[0].text).toBe('回踩持续放量')
     expect(note.dirty).toBe(false)
+    w.unmount()
+  })
+
+  it('收起的原子组:all to text 的确认行照常出现;选中的一处在两个原子组里,两组都描粗边、都不展开;小三角与页头按钮不关面板', async () => {
+    seedAtoms()
+    localStorage.clear()                                   // 回到初始:组都收起
+    const { fb } = await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    const gx = () => group(w, `atom:${X}`), gy = () => group(w, 'atom:回吐过半')
+    expect(gx().attributes('data-collapsed')).toBe('true')
+    expect(w.findAll('[data-testid="feedback-row"]').length).toBe(0)
+    await gx().get('[data-testid="feedback-group-to-text"]').trigger('click')
+    expect(gx().find('[data-testid="feedback-to-text-confirm"]').exists()).toBe(true)
+    expect(gx().attributes('data-collapsed')).toBe('true')
+    await gx().get('[data-testid="feedback-to-text-cancel"]').trigger('click')
+    fb.select('f-pc-3')                                    // 两行:原子 X 与「回吐过半」
+    await settle()
+    for (const g of [gx(), gy()]) {
+      expect(g.attributes('data-collapsed')).toBe('true')
+      expect(g.attributes('data-selected')).toBe('true')
+      expect(g.classes()).toContain('on')
+      expect(g.get('[data-testid="feedback-group-collapse"]').attributes('title'))
+        .toBe('expand: show the places of this group; the selected feedback is in it (thick outline)')
+    }
+    expect(gx().get('[data-testid="feedback-group-collapse"]').attributes('data-feedback-keep')).toBeDefined()
+    expect(w.get('[data-testid="feedback-collapse-all"]').attributes('data-feedback-keep')).toBeDefined()
+    await gx().get('[data-testid="feedback-group-collapse"]').trigger('click')
+    expect(gx().classes()).not.toContain('on')            // 展开了:由那一行自己描
+    expect(gx().get('[data-testid="feedback-row"][data-id="f-pc-3"]').classes()).toContain('on')
+    expect(gy().classes()).toContain('on')
+    w.unmount()
+  })
+})
+
+describe('收起与展开', () => {
+  const groupsOf = (w: any) => w.findAll('[data-testid="feedback-group"]')
+  const rowsOf = (w: any) => w.findAll('[data-testid="feedback-row"]')
+  const all = (w: any) => w.get('[data-testid="feedback-collapse-all"]')
+  beforeEach(() => { localStorage.clear() })               // 回到初始:组都收起
+
+  it('初始都收起:只留组头(字、三个计数照常),各处的行不在;小三角点开一组、再点收起,只动这一组', async () => {
+    await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    const n = groupsOf(w).length
+    expect(n).toBeGreaterThan(1)
+    expect(rowsOf(w).length).toBe(0)
+    expect(groupsOf(w).every((g: any) => g.attributes('data-collapsed') === 'true')).toBe(true)
+    expect(groupsOf(w).every((g: any) => g.find('[data-testid="feedback-group-places"]').exists()
+      && g.find('[data-testid="feedback-group-matched"]').exists())).toBe(true)
+    expect(w.findAll('[data-testid="feedback-row-note"]').length).toBeGreaterThan(0)      // 组头的理由照原样
+    const g0 = () => groupsOf(w)[0]
+    const tri = () => g0().get('[data-testid="feedback-group-collapse"]')
+    expect(tri().text()).toBe('▸')
+    expect(tri().attributes('title')).toBe('expand: show the places of this group')
+    await tri().trigger('click')
+    expect(g0().attributes('data-collapsed')).toBe('false')
+    expect(tri().text()).toBe('▾')
+    expect(g0().findAll('[data-testid="feedback-row"]').length).toBe(Number(g0().attributes('data-places')))
+    expect(rowsOf(w).length).toBe(g0().findAll('[data-testid="feedback-row"]').length)
+    await tri().trigger('click')
+    expect(rowsOf(w).length).toBe(0)
+    w.unmount()
+  })
+
+  it('页头按钮:expand all 全展、collapse all 全收;重新挂上(切页签回来)状态还在;悬停两版', async () => {
+    await setup()
+    let w = mount(FeedbackPage)
+    await settle()
+    expect(all(w).text()).toBe('expand all')
+    await all(w).trigger('click')
+    expect(all(w).text()).toBe('collapse all')
+    expect(groupsOf(w).every((g: any) => g.attributes('data-collapsed') === 'false')).toBe(true)
+    expect(rowsOf(w).length).toBe(5)                       // 当前 pattern 用户挑的 5 处(都是一处一组)
+    await groupsOf(w)[1].get('[data-testid="feedback-group-collapse"]').trigger('click')
+    const key = groupsOf(w)[1].attributes('data-key')
+    w.unmount()
+    w = mount(FeedbackPage)
+    await settle()
+    expect(w.get(`[data-testid="feedback-group"][data-key="${key}"]`).attributes('data-collapsed')).toBe('true')
+    expect(rowsOf(w).length).toBe(4)
+    expect(all(w).text()).toBe('collapse all')            // 还有展开的
+    try {
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(all(w).attributes('title')).toBe('collapse all：把这个 pattern 的每一组都收起；以后新出现的组也先收起')
+      expect(groupsOf(w)[0].get('[data-testid="feedback-group-collapse"]').attributes('title'))
+        .toBe('收起：只留这一组的组头（记在这个浏览器里，各 pattern 分开记）')
+    } finally { tipLang.value = 'en' }
+    await all(w).trigger('click')
+    expect(rowsOf(w).length).toBe(0)
+    expect(all(w).text()).toBe('expand all')
+    w.unmount()
+  })
+
+  it('选中的一处在收起的组里:不自动展开,整组描粗边;各 pattern 分开记', async () => {
+    const { ann, fb } = await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    fb.select('f-pc-1')
+    await settle()
+    expect(rowsOf(w).length).toBe(0)
+    const marked = groupsOf(w).filter((g: any) => g.attributes('data-selected') === 'true')
+    expect(marked.length).toBe(1)
+    expect(marked[0].classes()).toContain('on')
+    await marked[0].get('[data-testid="feedback-group-collapse"]').trigger('click')
+    expect(w.get('[data-testid="feedback-row"][data-id="f-pc-1"]').classes()).toContain('on')
+    const key = marked[0].attributes('data-key')
+    ann.setCurrentPattern('q')
+    await settle()
+    expect(groupsOf(w).length).toBe(1)
+    expect(groupsOf(w)[0].attributes('data-collapsed')).toBe('true')
+    await groupsOf(w)[0].get('[data-testid="feedback-group-collapse"]').trigger('click')
+    expect(rowsOf(w).map((r: any) => r.attributes('data-id'))).toEqual(['f-pc-4'])
+    ann.setCurrentPattern('p')
+    await settle()
+    expect(groupsOf(w).filter((g: any) => g.attributes('data-collapsed') === 'false').map((g: any) => g.attributes('data-key')))
+      .toEqual([key])
     w.unmount()
   })
 })

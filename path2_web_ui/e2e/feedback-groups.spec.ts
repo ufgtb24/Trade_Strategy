@@ -22,6 +22,9 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  *    当前日竖线停在它的起点;
  * 3. 组内「各处一起改」(票 16 的机制):点 i-e2e-70 组里 954 那一行的 edit,打开它的面板,改字后问
  *    shared by 2 places 与 all / only this,选 all,两处一批改齐(各自的行首不动),侧栏还是一组、组头的字跟着变。
+ * 4. 收起与展开:初始各组都收起、只留组头(字与计数照常);选中一处(它在两个原子组里),两组都不展开、都描粗边;
+ *    小三角点开一组,刷新后还开着;开着面板点小三角、页头按钮,面板不关;expand all / collapse all 全展全收,
+ *    刷新后照旧。截图 feedback-groups-collapsed.png。
  * 断言里的记录都在刷新后对后端重放出的标注做,并确认没有被拒的批次。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -77,8 +80,8 @@ async function pickPattern(page: Page) {
 }
 
 /** 当前 pattern 是 W底、在 compare 里、CRNC 的 app 跑完了。 */
-async function openCompare(page: Page, day: string) {
-  await routeTo(page, backend!)
+async function openCompare(page: Page, day: string, opts: { itemsCollapsed?: boolean } = {}) {
+  await routeTo(page, backend!, opts)
   await page.goto(`/#symbol=${SYMBOL}&date=${day}`)
   await waitChart(page, SYMBOL)
   await pickPattern(page)
@@ -235,6 +238,65 @@ test.describe('侧栏 feedback 页按原子分组(new_step + 手写 mapping,CRNC
     await expect.poll(() => view(page, 'currentDay')).toBe(crnc.indexOf(plan.dates[plan.quiet]))
     await expect(row).toHaveClass(/\bon\b/)
     await expect(panel(page)).toHaveCount(0)                    // 点行只跳过去并选中,不开面板
+  })
+
+  test('收起与展开:初始都收起;选中的一处在收起的组里不展开、描粗边;点开的一组刷新后还开着;开着面板点它不关面板;全展全收', async ({ page }, testInfo) => {
+    await openCompare(page, plan.dates[plan.days[0]], { itemsCollapsed: true })
+    await feedbackTab(page)
+    const groups = page.getByTestId('feedback-group')
+    const rows = page.getByTestId('feedback-row')
+    const all = page.getByTestId('feedback-collapse-all')
+    const tri = (key: string) => group(page, key).getByTestId('feedback-group-collapse')
+    const collapsedOf = () => groups.evaluateAll(els => Object.fromEntries(els.map(e =>
+      [e.getAttribute('data-key'), e.getAttribute('data-collapsed')])))
+    // ── 初始:三组都收起,只留组头 ──
+    await expect(groups).toHaveCount(3)
+    await expect(rows).toHaveCount(0)
+    expect(await collapsedOf()).toEqual({ 'atom:持续放量': 'true', 'atom:回吐过半': 'true', [SHARED]: 'true' })
+    expect((await groupHead(page, 'atom:持续放量')).counts[0]).toBe('places 2')
+    expect((await groupHead(page, SHARED)).text).toEqual([expect.stringContaining('阶跃太短')])
+    await expect(all).toHaveText('expand all')
+    // ── 选中 951(在两个原子组里):两组都不展开、都描粗边;共享行那组不描 ──
+    await page.evaluate(id => (window as any).__e2e.fb().select(id), A)
+    const outline = (key: string) => group(page, key).evaluate(el => getComputedStyle(el).outlineStyle)
+    await expect.poll(() => outline('atom:持续放量')).toBe('solid')
+    expect(await outline('atom:回吐过半')).toBe('solid')
+    expect(await outline(SHARED)).toBe('none')
+    await expect(rows).toHaveCount(0)
+    await shot(page, testInfo, 'feedback-groups-collapsed.png')
+    // ── 小三角点开一组:只这一组展开,选中的那一行自己描边、组不再描 ──
+    await tri('atom:持续放量').click()
+    await expect(group(page, 'atom:持续放量').getByTestId('feedback-row')).toHaveCount(2)
+    await expect(rows).toHaveCount(2)
+    await expect(rowIn(page, 'atom:持续放量', A)).toHaveClass(/\bon\b/)
+    expect(await outline('atom:持续放量')).toBe('none')
+    // ── 开着面板点小三角、页头按钮:面板不关 ──
+    await rowIn(page, 'atom:持续放量', A).getByTestId('feedback-row-edit').click()
+    await expect(panel(page)).toBeVisible()
+    await tri('atom:回吐过半').click()
+    await expect(group(page, 'atom:回吐过半').getByTestId('feedback-row')).toHaveCount(2)
+    await tri('atom:回吐过半').click()
+    await expect(panel(page)).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    // ── 刷新:点开的那一组还开着,别的还收着 ──
+    await page.reload()
+    await waitChart(page, SYMBOL)
+    await feedbackTab(page)
+    expect(await collapsedOf()).toEqual({ 'atom:持续放量': 'false', 'atom:回吐过半': 'true', [SHARED]: 'true' })
+    await expect(all).toHaveText('collapse all')
+    // ── 全展、全收,刷新后照旧 ──
+    await all.click()
+    await expect(all).toHaveText('expand all')
+    await expect(rows).toHaveCount(0)
+    await all.click()
+    await expect(rows).toHaveCount(6)
+    expect(Object.values(await collapsedOf())).toEqual(['false', 'false', 'false'])
+    await page.reload()
+    await waitChart(page, SYMBOL)
+    await feedbackTab(page)
+    await expect(rows).toHaveCount(6)
+    await expect(all).toHaveText('collapse all')
   })
 
   test('组内「各处一起改」:点共享行那组里一处的 edit,改字选 all,两处一批改齐,还是一组、组头的字跟着变', async ({ page }) => {
