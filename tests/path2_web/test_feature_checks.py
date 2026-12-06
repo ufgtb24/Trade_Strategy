@@ -1,15 +1,19 @@
 """特征定义的几样核对(path2_web/annotation/feature_checks.py)与它的命令行外壳(skill 脚本 feature_check.py),
-以及摘要新加的「被点名的特征」「提到特征名、没引它任何一条的条件」两节。
+以及摘要里的「按特征分组」「提到特征名、没引它任何一条的条件」两节。
 
 只用合成数据:标注状态在测试里现造(命令行那几个写进临时标注目录),mapping 是内存里的样子或临时文件,app 是假的
 (spec 只有 node 与 where、事件只有起止与字段),不读真实标注、不读行情。
 
-钉住的要求(spec 第 12 节「让尺子量偏露出来的三件」「增删条目时的四项核对」、K6、摘要「被点名的特征」):
+钉住的要求(spec 第 12 节「让尺子量偏露出来的三件」「增删条目时的四项核对」、K6;feature-unification spec 第 9 节、
+第 11 节 R1、R2、R12、R16、第 12 节「退出生效」「默认读法带记录种类」、D16、D20):
 - 找名字照认引用的规则(path2_web/annotation/mentions.py,例句表另测):取最长的那个,「平台交界放量」里不另算
   「放量」;原子(主动引用)是边界,「持续放量」这个原子里不另算「放量」;原话经存储的读法摊开,退出的不算,
   pattern 定义里的原子同样是边界;
-- 被点名的特征:pattern 定义、反馈原话、正样本原话里引用了的都列出、带定义原文;只认现在的名字,改过名的特征,
-  旧名字不再认(摘要那一例跨两轮真改一次名);负样本 note、别的 pattern 不算;
+- 按特征分组:五种文字(feedback 原话、sample 原话、pattern 定义、特征定义、框的 note)各认得出、每处带记录种类,
+  特征定义写到它自己的不认;退出的一处、自动匹配关着的特征没标的字不出现;主动引用与自动匹配分开列;三种次数
+  (样本上有它、因它失败、sample 原话里说到)各算各的,pattern 定义、特征定义、框的 note 里的不进任何次数;负样本、
+  盲看标记原话里的单列、不进次数;只认现在的名字,写着旧名的主动引用照名字历史认、旧名指向不止一个或查不到的进
+  没接上那一栏;重名的并成一组;两种对不上;摘要那一例跨两轮真改一次名、定格后再改名不影响这一轮;
 - K6:no_dump 那种说明写着「机构已经派发获利」、条件行不引派发任何一条的,说明与那一行都列出;引了一条的不列;
   没有条目可引的特征、noted 行、mapping 已把它对到那个 node 的 node 说明不列;
 - 四项核对 ④ 四种作用(加有一种就算 / 加都要有 / 加辅证或反证 / 改口径)各一例,宽窄判得对,删是加的反向;
@@ -555,13 +559,44 @@ def test_digest_groups_by_feature_by_current_name_and_k6(env, capsys):
     assert f"- 次数：样本上有它 0 个框；因它失败 2 条反馈，还在买 1 条；sample 原话里说到 0 个样本" in sec
     assert "  > 机构把股价拉上去赚了钱，在高位卖出离场" in sec
     marked = sec[sec.index("- 主动引用（1 处）："):sec.index("- 自动匹配（1 处）：")]
-    assert (f"  - feedback 原话 [AAA {D[13]}]({_link(D[13])}) f-pc-4 第 1 行第 1 个原子「出货」（写的是旧名，现名「派发」）："
+    assert (f"  - feedback 原话 [AAA {D[13]}]({_link(D[13])}) f-pc-4 第 1 行第 1 个主动引用「出货」（写的是旧名，现名「派发」）："
             "「坐实出货」；行首：没挂；`matched`") in marked
     auto = sec[sec.index("- 自动匹配（1 处）："):]
     assert f"  - feedback 原话 [AAA {D[12]}]({_link(D[12])}) f-pc-3 第 1 行「派发」：「坐实派发」；`unmatched`" in auto
     k6 = _section(digest, "提到特征名、没引它任何一条的条件")
     assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条（清单里写 `cite:bo/{DUMP_ID}`）：" in k6
     assert "  - mapping 说明：放量突破，机构派发的不买" in k6
+
+
+def test_digest_feature_section_lists_kinds_asides_mismatches_and_duplicates():
+    """「按特征分组」一节只凭状态出(没比):每处写记录种类;负样本、盲看标记原话里的单列并写明主动引用还是自动匹配;
+    重名的两条并成一组并另列;两种对不上各一行;一处引用都没有的行按行成组。"""
+    from path2_web.annotation.revision import _digest_features
+    feats = [_feature("w-pc-1", "放量"), _feature("w-upc-9", "放量"), _feature("w-pc-2", "派发", EXCLUDING)]
+    pos = dict(_s("s-pc-5", "2024-01-08", "这里放量了"), members=["b-pc-9"])
+    neg = dict(_s("s-pc-6", "2024-01-09", "放量", judgment="neg"), members=[])
+    blind = dict(_fb("f-pc-4", "AAA", "2024-01-06", "放量", source="random"), answer="neg")
+    plain = dict(_fb("f-pc-8", "AAA", "2024-01-07", "量不够"), lines=[{"body": ["量不够"]}])
+    charts = [{"symbol": "AAA", "boxes": [_fbox("b-pc-9", "w-pc-2", attrs={"w-pc-1": False}, note="放量不够")],
+               "samples": [pos, neg], "feedback": [blind, plain]},
+              {"symbol": "CCC", "boxes": [], "samples": [], "feedback": [_fb("f-pc-3", "CCC", "2024-03-04", "坐实派发")]}]
+    sec = "\n".join(_digest_features(_state(features=feats, definition="横盘后放量突破", charts=charts), "p", set()))
+    assert "### `w-pc-1`、`w-upc-9` 放量（重名的几条并在这一组）" in sec
+    assert "- 次数：样本上有它 0 个框；因它失败 0 条反馈；sample 原话里说到 1 个样本" in sec
+    assert "- 正样本收的框里属性标「否」（没有它）：b-pc-9" in sec
+    assert "  - pattern 定义 第 1 行「放量」：「横盘后放量突破」" in sec
+    assert "  - 框的 note b-pc-9（AAA 2024-01-02～2024-01-05） 第 1 行「放量」：「放量不够」" in sec
+    assert "  - positive sample 原话 AAA 2024-01-08 s-pc-5 第 1 行「放量」：「这里放量了」" in sec
+    aside = sec[sec.index("- 单列（negative sample 原话、盲看标记原话，不进次数；2 处）："):]
+    assert "  - 盲看标记原话 AAA 2024-01-06 f-pc-4 第 1 行自动匹配「放量」：「放量」" in aside
+    assert "  - negative sample 原话 AAA 2024-01-09 s-pc-6 第 1 行自动匹配「放量」：「放量」" in aside
+    assert "- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行「派发」：「坐实派发」；没比" in sec
+    assert "#### `f-pc-8/1`（1 处）" in sec and "- AAA 2024-01-07 f-pc-8 第 1 行：「量不够」；行首：没挂；没比" in sec
+    assert ("- AAA 2024-01-08 s-pc-5 的原话引用了「放量」，它收的框里没有直接框它、属性也没标「是」"
+            "（属性标「否」：b-pc-9）") in sec
+    assert ("- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行自动匹配「派发」；`w-pc-2` 派发 的定义「例图（不算）」有 "
+            "CCC 2024-03-04") in sec
+    assert "- 「放量」：`w-pc-1`、`w-upc-9`" in sec[sec.index("### 重名的特征"):]
 
 
 def test_plan_check_needs_a_place_for_each_k6_item(env, capsys):

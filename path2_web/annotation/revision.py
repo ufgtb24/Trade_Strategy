@@ -1342,7 +1342,7 @@ _PLACE_KIND = {("feedback", "picked"): "feedback 原话", ("feedback", "blind"):
 
 
 def _place_ref(p, ctx_link, current: Mapping, with_state: bool = False) -> str:
-    """一处引用写在哪:记录种类、哪条记录、第几行(主动引用写第几个原子)、字(写的是旧名的标出);with_state 时再写
+    """一处引用写在哪:记录种类、哪条记录、第几行(主动引用写是这一行第几个主动引用)、字(写的是旧名的标出);with_state 时再写
     主动引用还是自动匹配。current 是 {特征编号: 现在的名字}。"""
     r = p.record
     if r.kind in ("feedback", "sample"):
@@ -1351,10 +1351,10 @@ def _place_ref(p, ctx_link, current: Mapping, with_state: bool = False) -> str:
     elif r.kind == "feature_definition":
         ref = f"`{r.rid}` {r.name}"
     elif r.kind == "box_note":
-        ref = f"框 {r.rid}（{r.symbol} {_span(r.start, r.end)}）"
+        ref = f"{r.rid}（{r.symbol} {_span(r.start, r.end)}）"
     else:
         ref = ""
-    where = f"第 {p.line} 行" + (f"第 {p.nth} 个原子" if p.nth is not None else "")
+    where = f"第 {p.line} 行" + (f"第 {p.nth} 个主动引用" if p.nth is not None else "")
     how = ("主动引用" if p.state == "marked" else "自动匹配") if with_state else ""
     word = f"{how}「{p.text}」" + (f"（写的是旧名，现名「{current[p.fids[0]]}」）" if p.link == "former" else "")
     return f"{_PLACE_KIND[(r.kind, r.source)]}{' ' + ref if ref else ''} {where}{word}"
@@ -1423,8 +1423,8 @@ def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optio
         lines += ["没有哪个特征被引用。", ""]
     order = sorted(bf.groups, key=lambda g: _issue_rank([now[f] for f in g.failed]) if now is not None else 2)
     for g in order:
-        dup = f"（重名：{'、'.join(f'`{f}`' for f in g.fids)}）" if len(g.fids) > 1 else ""
-        lines.append(f"### {'、'.join(f'`{f}`' for f in g.fids)} {g.name}{dup}" if dup else f"### `{g.fids[0]}` {g.name}")
+        ids = "、".join(f"`{f}`" for f in g.fids)
+        lines.append(f"### {ids} {g.name}" + ("（重名的几条并在这一组）" if len(g.fids) > 1 else ""))
         boxes = f"样本上有它 {len(g.boxes)} 个框" + (f"（{'、'.join(g.boxes)}）" if g.boxes else "")
         lines.append(f"- 次数：{boxes}；因它失败 {len(g.failed)} 条反馈{_still(g.failed, now)}；"
                      f"sample 原话里说到 {len(g.said)} 个样本")
