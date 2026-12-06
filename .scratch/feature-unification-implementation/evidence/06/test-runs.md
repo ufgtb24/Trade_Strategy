@@ -11,6 +11,7 @@
 | --- | --- | --- |
 | `0d16c30`（实现与测试） | 34 个（918 个测试） | 全过 |
 | `34dc87f` 加上审查修改（未提交时跑，随后提交为 `d995ff2`） | 35 个（919 个测试，含前端 vitest 那一个单元：前端改了说明与测试标题） | 全过 |
+| `4c4aa51`（报告里取编号的写法收紧之后；最终合回的代码） | 35 个（919 个测试，含前端 vitest） | 全过 |
 
 `select_tests.py` 列为 unseen 的是 `references/checklist.md`、`references/between-rounds.md`（说明文字，测试不读）、
 `scripts/check.py`（只改了说明）和 `scripts/write_definition.py`（`tests/path2_web/test_pattern_write.py` 按路径载入它，已在挑出的文件里）。
@@ -20,6 +21,7 @@
 | 提交 | 结果 |
 | --- | --- |
 | `d995ff2`（审查修完；调度分支 annotation-path2 没有新提交，不用再合） | complete，收 2604、跑 2604；ok 210 个单元，known 5 个文件（下列已登记的已知失败），没有未跑的，没有新登记的已知失败；vitest ok |
+| `4c4aa51`（报告里取编号只收 ASCII 字母数字与 `/` `-` `_`，编号后紧跟汉字不再误拦；最终合回的代码，调度分支仍没有新提交） | complete，收 2604、跑 2604；ok 210 个单元，known 5 个文件，同上；vitest ok |
 
 已知失败（都在清单 `.test-suite` 里登记过，与本票无关）：`tests/path2/atoms/test_throwback_v4.py` 4 条、
 `tests/path2/atoms/test_throwback_v2.py::test_detect_structure_real_data`、`tests/path2/test_self_contained.py::test_no_breakoutstrategy_imports_in_path2`、
