@@ -819,8 +819,8 @@ def build_router(*, registry, config_path, get_config, set_config,
 
     @router.get("/annotations")
     def annotations_read():
-        """当前标注:{state, conflicts, unsynced, violations, fingerprint, merges, revs, next_seq, ignored_files,
-        membership, match}。"""
+        """当前标注:{state, conflicts, unsynced, violations, fingerprint, merges, name_history, revs, next_seq,
+        ignored_files, membership, match}。"""
         try:
             return _annotation_read(get_config())
         except (OSError, ValueError) as e:
