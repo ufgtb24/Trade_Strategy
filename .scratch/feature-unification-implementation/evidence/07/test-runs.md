@@ -13,10 +13,11 @@ R19 的三个用例依赖 `mentions.renamed_back`：临时把它改成返回空�
 
 ## 全量（合回前）
 
-- 测过的提交：`11381fb9f46847d2dc930106db99b8bb611e7c12`（调度分支 `annotation-path2` 当时停在 `8470742`，已含在内，合进来时 Already up to date）。
+- 第一次：提交 `11381fb9f46847d2dc930106db99b8bb611e7c12`，`known=5 ok=209`。之后按审查又改了说法（含 `revision.py` 的文档字符串），所以重跑。
+- 最终测过的提交：`c7c1bc04f2e276c1a31834f00e8cd585bc27927f`（调度分支 `annotation-path2` 停在 `8470742`，已含在内，合进来时 Already up to date）。
 - 命令：`PT_TICKET=07 python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`
 - 结果：`collected=2571 ran=2571 complete=true`，`final: known=5 ok=209`；只剩清单里登记过的已知失败（throwback_v2 / v4、bb_v1 冒烟、serialize_tbseg、self_contained，原因都是共用数据缺 pkl 或早已登记的算法期望），没有新登记、没有未跑的测试。
-- 运行记录：`~/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261206T125051-1089638.json`。
+- 运行记录（照输出末尾的 `record:` 行）：`~/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261206T125632-1114824.json`。
 
 ## 改动文件里的研究目录
 
