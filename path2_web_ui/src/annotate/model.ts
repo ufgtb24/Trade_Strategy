@@ -4,7 +4,7 @@
  *
  * 形状与后端 path2_web/annotation/store.py 的读结果一致(GET /annotations):
  *   {state: {machine, data_fingerprint, features, patterns, charts}, conflicts, unsynced, violations,
- *    fingerprint, merges, revs, next_seq, ignored_files, membership}
+ *    fingerprint, merges, name_history, revs, next_seq, ignored_files, membership}
  * membership 是成员框推断的默认值 {gap, near},和会话用的参照实现读同一处设定。
  * 一条操作把一个对象改成新值 {kind, id, base, value};value 为 null 表示删除;框、样本、反馈、切法记录的 value
  * 带 symbol。读结果的 machines 是 {机器名: {through: n}}(这台机器从 1 起连续到齐的批次序号,会话定格用,界面不读)。
@@ -190,6 +190,8 @@ export interface AnnRead {
   violations: { code: string; message: string }[]
   fingerprint: AnnFingerprint
   merges: AnnMerge[]
+  /** 名字历史(后端 store.py「改名、合并与名字历史」);类型上可缺,手拼的读结果不用带 */
+  name_history?: NameHistory
   /** 后端每种 kind 都给一个桶;类型上可缺(读的人一律按「没有就是没改过」处理,见 baseOf) */
   revs: Partial<Record<AnnKind, Record<string, string>>>
   next_seq: number
@@ -215,6 +217,17 @@ export interface AnnMerge {
   feature: AnnFeature
   into: string
   boxes: { id: string; before: StoredBox; after: StoredBox }[]
+}
+
+/**
+ * 名字历史,只从批次里读出来(后端 store.py「改名、合并与名字历史」)。
+ * features:改过名或已删的特征,former_names 是以前叫过的名字(还在的不含现名,已删的是全部);survivor 是被并掉的
+ * 特征最后留下的那个(连并几次跟到底;认不出去向的不带)。by_name:{旧名: [特征编号…]},收还在的特征改名前的名字,
+ * 已删的特征叫过的名字不进。
+ */
+export interface NameHistory {
+  features: { id: string; former_names: string[]; deleted?: true; survivor?: string }[]
+  by_name: Record<string, string[]>
 }
 
 /** 编号末尾的序号(`f-<机器名>-<n>` 的 n);认不出为 0。没有时间戳可用时,「最近」按它比。 */

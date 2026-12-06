@@ -30,10 +30,30 @@
 - base:写这条操作时看到的这个对象的最后一次修改,写成 `<那个文件名去掉 .json>#<第几条,从 0 起>`;新建为 null;
 - value:改完后的整个对象;null 表示删除。
 
-「改特征名」「合并」「拆回」都是新记的操作:改名 = 写一条 feature;合并 = 同一批里改写涉及的框、删掉被并的词;
-拆回 = 再写一批把它们改回去(被删的词用原编号、base 取它被删的那次修改)。旧记录从不回头改。
-读的时候从文件里认出还能拆回的合并(merges):同一批里删掉一个词、又把一些框从这个词改成别的词(当特征或当
-属性),并且这个词到现在还没有放回词表。每条带上被删的词、并进的词和那些框改前改后的值,任何机器、刷新之后都能拆回。
+改名、合并与名字历史
+--------------------
+「改特征名」「合并」「拆回」都是新记的操作:改名 = 写一条 feature;合并 = 同一批里删掉被并的词,再改写涉及的记录;
+拆回 = 再写一批把它们改回去(被删的词用原编号、base 取它被删的那次修改)。旧记录从不回头改,下面两样都只从批次里
+读出来,不另存。读的时候认两种合并的形状(删掉一个词的那一批里):
+- 按框:又把一些框从这个词改成别的词(当特征的改成别的词,当属性的键拿掉)。并进的词取第一个当特征改走的框的
+  新特征,都是属性时取新加的属性键;
+- 按引用:同一批改了的反馈、样本、pattern 定义里,写着这个词叫过的某个名字的原子少了、写着另一个词名字的原子
+  多了(写着被并的词名字的原子换成留下那个的名字)。多出来的名字按这一批重放完时的词解,恰好一个词叫它才算。
+  按框认出了就不再按引用认。
+那一批只有这一条删除的(被并的词只在改不了的盲看标记里被引用,或合并的那台机器当时一处引用、一个框都看不到),
+认不出并进了谁,和单独删掉一个词分不开。
+- merges(还能拆回的合并):按框认出的,并且这个词从那以后没有再放回词表(放回过又删掉的,那次合并不再列)。每条
+  带上被删的词、并进的词和那些框改前改后的值,任何机器、刷新之后都能拆回。
+- name_history(名字历史){features, by_name}:
+  · features:[{id, former_names, deleted?, survivor?}],改过名或已删的词,按词第一次出现的先后。former_names 是它
+    以前叫过的名字,按第一次叫的先后、不重复:还在的词不含现在的名字,已删的是它叫过的全部名字。deleted 只存 true。
+    survivor 只有被并掉的词带:删掉它的那一批认出了合并(两种形状都算),顺着连并几次跟到最后留下的、还在的那个词;
+    它写回(拆回)之后那次合并不再算。认不出并进谁、跟到的词删掉了又认不出去向、或绕成环(两台机器同步前互相并)
+    的,不带 survivor。全部词叫过的全部名字 = state.features 的 name 加这里的 former_names;
+  · by_name:{旧名: [词编号…]},一个名字现在指向哪些词,原样就是认引用的规则要的名字历史(mentions.py 的 history;
+    恰好指向一个才认、现在叫这个名字的词优先,都由规则判)。收还在的词改名前叫过的名字,编号按词的先后:一个名字
+    先后被几个还在的词叫过,几个都列。已删的词叫过的名字整个不进(哪怕还在的词也叫过它):它现在指向谁说不准——
+    合并的去向有认不出的,单独删掉的也分不出是不是认不出的合并——写着它的残留引用一律显示成没接上、不代认。
 
 重放与冲突
 ----------
@@ -230,8 +250,8 @@ message_bi,以及涉及的 op 序号或样本、框编号):
 怎么用
 ------
 - 读(会话、GET /annotations 用的是同一个函数):`read_annotations(cfg)`,cfg 是 path2_web.config.load_config()
-  的结果。返回 {state, conflicts, unsynced, violations, fingerprint, merges, revs, next_seq, ignored_files,
-  machines};会话只要状态时取 `read_annotations(load_config())["state"]`。会话不写标注文件，例外有两个，都是 annotation-round
+  的结果。返回 {state, conflicts, unsynced, violations, fingerprint, merges, name_history, revs, next_seq,
+  ignored_files, machines};会话只要状态时取 `read_annotations(load_config())["state"]`。会话不写标注文件，例外有两个，都是 annotation-round
   两轮之间、用户逐次同意后经 append_batch 写：pattern 定义（该 skill 的 scripts/write_definition.py）；特征定义，
   或新建一个只带名字和定义的特征（scripts/write_feature_definition.py，核对与白名单见 feature_write.py）。
 - 一个批次改了什么(写之前、之后的值):`batch_changes(cfg, stem)`(会话认旧反馈标准化那一批时用)。
@@ -256,6 +276,7 @@ import json
 import os
 import re
 import threading
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -341,8 +362,10 @@ class _Replay:
     conflicts: list = field(default_factory=list)
     unsynced: list = field(default_factory=list)
     merges: list = field(default_factory=list)          # 认出的合并,按重放先后(read_annotations 再筛还能拆回的)
-    last_merge: dict = field(default_factory=dict)      # 词编号 → 最后一次合并掉它的那条
+    last_merge: dict = field(default_factory=dict)      # 词编号 → 最后一次按框合并掉它的那条;写回就拿掉
     blind: dict = field(default_factory=dict)           # 盲看标记编号 → 它第一次以盲看标记(source 不是 picked)出现时的值
+    names: dict = field(default_factory=dict)           # 词编号 → 它叫过的名字,按第一次叫它的先后、不重复
+    merged_into: dict = field(default_factory=dict)     # 词编号 → 删掉它的那一批认出它并进了谁(按框或按引用);写回就拿掉
 
 
 # ---------------------------------------------------------------- 读
@@ -355,7 +378,8 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     violations、fingerprint、merges、revs、next_seq 都只反映截出的那部分(这时的 revs、next_seq 不能拿来写);
     ignored_files、machines 照全部文件算。
 
-    返回 {state, conflicts, unsynced, violations, fingerprint, merges, revs, next_seq, ignored_files, machines}:
+    返回 {state, conflicts, unsynced, violations, fingerprint, merges, name_history, revs, next_seq, ignored_files,
+    machines}:
     - state:模块说明「状态的形状」;
     - conflicts:[{kind, id, base, later: {ref, machine, ts}, earlier: {ref, machine, ts}}],
       later 是没看到 earlier 就改了同一对象的那次修改(它生效);
@@ -366,8 +390,9 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
       本机副本的指纹(读不到为 null,原因在 local_error,悬停说明的两版在 local_error_bi;读得到时两者都为 null);
       recorded 是各批记下的指纹及批数;有任何一批与本机不同,或本机读不到,consistent 为 false;
     - merges:[{ref, machine, ts, feature, into, boxes: [{id, before, after}]}],还能拆回的合并(模块说明
-      「改特征名」一段):feature 是被删的词删之前的值,into 是并进的词,before / after 是那些框在这一批改前、
+      「改名、合并与名字历史」):feature 是被删的词删之前的值,into 是并进的词,before / after 是那些框在这一批改前、
       改后的值(带 symbol),按重放先后排;
+    - name_history:{features: [{id, former_names, deleted?, survivor?}], by_name: {旧名: [词编号…]}},同一节;
     - revs:{kind: {id: 最后一次修改的引用}},含已删的对象,写操作时取作 base;
     - next_seq:下一个可用的编号序号;
     - ignored_files:文件名不合格、没参与重放的非隐藏文件;
@@ -404,7 +429,8 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
             "consistent": local is not None and all(fp == local for fp in counts),
         },
         "merges": [m for m in r.merges if r.values.get(("feature", m["feature"]["id"])) is None
-                   and m is r.last_merge[m["feature"]["id"]]],
+                   and m is r.last_merge.get(m["feature"]["id"])],
+        "name_history": _name_history(r),
         "revs": revs,
         "next_seq": _max_seq(r.values) + 1,
         "ignored_files": ignored,
@@ -523,13 +549,21 @@ def _replay(batches: list[_Batch]) -> _Replay:
             r.last[key] = this
             if key[0] == "feedback" and op["value"] is not None and op["value"]["source"] != "picked":
                 r.blind.setdefault(key[1], op["value"])
+            if key[0] == "feature" and op["value"] is not None:
+                names = r.names.setdefault(key[1], [])
+                if op["value"]["name"] not in names:
+                    names.append(op["value"]["name"])
+                r.merged_into.pop(key[1], None)          # 写回(拆回)了:之前那次合并不再算,以后再删也不认回来
+                r.last_merge.pop(key[1], None)
         _note_merges(r, b, before)
     return r
 
 
 def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
-    """认出这一批里的合并:删掉一个词,同一批又把一些框从它改走(当特征的改成别的词,当属性的键拿掉)。
-    before 是这一批每个对象改前的值。并进的词取第一个当特征改走的框的新特征;都是属性时取新加的属性键。"""
+    """认出这一批里的合并:删掉一个词,同一批又把它的东西改指别的词(两种形状见模块说明「改名、合并与名字历史」)。
+    before 是这一批每个对象改前的值。先按框认,认出的进 merges(页面拆回用);认不出再按引用认
+    (_merged_by_mentions),只进名字历史。两种认出的都记进 merged_into。"""
+    owners = None                                       # 这一批重放完时:名字 → 叫这个名字的词编号(用到才算)
     for i, op in enumerate(b.ops):
         old = before[("feature", op["id"])] if op["kind"] == "feature" else None
         if op["value"] is not None or old is None:
@@ -553,6 +587,75 @@ def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
             m = {"ref": f"{b.stem}#{i}", "machine": b.machine, "ts": b.ts, "feature": old, "into": into, "boxes": boxes}
             r.merges.append(m)
             r.last_merge[fid] = m
+        else:
+            if owners is None:
+                owners = {}
+                for (kind, oid), v in r.values.items():
+                    if kind == "feature" and v is not None:
+                        owners.setdefault(v["name"], []).append(oid)
+            into = _merged_by_mentions(b, before, r.names.get(fid, ()), owners)
+        if into is not None:
+            r.merged_into[fid] = into
+
+
+def _merged_by_mentions(b: _Batch, before: dict, names, owners: dict) -> str | None:
+    """按引用认合并:同一批改了的记录里,有原话少了写着被删的词叫过的名字(names)的原子、又多了写着别的词名字的
+    原子。多出来的名字按这一批重放完时的词解(owners:名字 → 词编号);对到的词恰好一个才算,不止一个(重名,或换成
+    了几个不同的词)就不认。返回并进的词编号,认不出为 None。"""
+    targets: list = []
+    for op in b.ops:
+        was, now = before[(op["kind"], op["id"])], op["value"]
+        if op["kind"] not in _TEXT_KEYS or was is None or now is None:
+            continue
+        lost = _atom_counts(op["kind"], was) - _atom_counts(op["kind"], now)
+        gained = _atom_counts(op["kind"], now) - _atom_counts(op["kind"], was)
+        if any(n in lost for n in names):
+            targets += [t for n in gained for t in owners.get(n, ()) if t not in targets]
+    return targets[0] if len(targets) == 1 else None
+
+
+def _atom_counts(kind: str, v: dict) -> Counter:
+    """一条记录上那段文字(text_marks)里,各原子的字出现几次。"""
+    m = text_marks(kind, v)
+    return Counter(m["text"][start:end] for start, end in m["atoms"])
+
+
+def _name_history(r: _Replay) -> dict:
+    """名字历史(模块说明「改名、合并与名字历史」):{features, by_name}。按词第一次出现的先后,两台机器读出一样。"""
+    features, by_name = [], {}
+    for (kind, fid), v in r.values.items():
+        if kind != "feature" or fid not in r.names:
+            continue
+        former = [n for n in r.names[fid] if v is None or n != v["name"]]
+        if not former:
+            continue
+        entry = {"id": fid, "former_names": former}
+        if v is None:
+            entry["deleted"] = True
+            survivor = _merge_end(r, fid)
+            if survivor is not None:
+                entry["survivor"] = survivor
+        features.append(entry)
+    unsure = {n for e in features if e.get("deleted") for n in e["former_names"]}    # 已删的词叫过的名字
+    for e in features:
+        if not e.get("deleted"):
+            for n in e["former_names"]:
+                if n not in unsure:
+                    by_name.setdefault(n, []).append(e["id"])
+    return {"features": features, "by_name": by_name}
+
+
+def _merge_end(r: _Replay, fid: str) -> str | None:
+    """被并掉的词最后留下的是哪个词:顺着 merged_into 跟到第一个还在的词。跟到一个删掉了、又没认出并进谁的词,
+    或绕回走过的词(两台机器同步前各并一次,同步来的不经保存校验)→ None。"""
+    seen = {fid}
+    cur = r.merged_into.get(fid)
+    while cur is not None and r.values.get(("feature", cur)) is None:
+        if cur in seen:
+            return None
+        seen.add(cur)
+        cur = r.merged_into.get(cur)
+    return cur
 
 
 def _state(values: dict, machine: str, data_fingerprint: str | None) -> dict:
