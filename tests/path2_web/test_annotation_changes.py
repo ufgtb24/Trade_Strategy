@@ -369,6 +369,31 @@ def test_rename_is_one_item_with_places_and_other_edits_still_reported():
     assert got[0]["places"] == {"feedback": 2, "sample": 1, "pattern_definition": 1}
 
 
+def test_rename_pairs_place_by_place():
+    """改名逐处配对:改名之前先退出了一处的,那一处不算换的、照报一项主动引用退出(不报原话改字);改名之后在同一条记录
+    里另标同样的字的,改名换的那一处照样归进改名,另标的那一处报主动引用加了。"""
+    stable, renamed = {"atom": "稳定"}, {"atom": "企稳"}
+    feats_old, feats_new = [_f("w-pc-1", name="稳定")], [_f("w-pc-1", name="企稳")]
+    old = _mstate(feedback=[_mfb("f-pc-1", _ln("底部", stable), _ln(stable, "了"))], features=feats_old)
+    exited = _mstate(feedback=[_mfb("f-pc-1", _ln("底部", renamed), _ln({"exit": "稳定", "prior": "atom"}, "了"))],
+                     features=feats_new)
+    got = pattern_changes(old, exited, "p")
+    assert _lch(got) == [("feature", "w-pc-1", "name", None, None), ("feedback", "f-pc-1", "exit_added", 2, None)]
+    assert got[0]["places"] == {"feedback": 1} and (got[1]["new"], got[1]["prior"]) == ("稳定", "atom")
+    again = _mstate(feedback=[_mfb("f-pc-1", _ln("底部", renamed), _ln(stable, "了"), _ln("又是", stable))],
+                    features=[*feats_new, _f("w-pc-2", name="稳定")])
+    got = pattern_changes(old, again, "p")
+    assert _lch(got) == [("feature", "w-pc-1", "name", None, None), ("feature", "w-pc-2", "added", None, None),
+                         ("feedback", "f-pc-1", "line_added", 3, None)]
+    assert got[0]["places"] == {"feedback": 1}
+
+
+def test_new_feature_with_auto_match_off_reports_the_switch():
+    """新建时就关着自动匹配的特征:除了 added,另报 auto_match(开 → 关),不会被当成只有名字的一条并掉。"""
+    got = pattern_changes(_mstate(), _mstate(features=[{**_f("w-pc-3", name="派发"), "auto_match": False}]), "p")
+    assert [(c["change"], c.get("old"), c.get("new")) for c in got] == [("added", None, None), ("auto_match", True, False)]
+
+
 def test_new_name_only_and_removed_features_and_auto_match():
     """新建的只有名字的特征各报 added(带名字),删掉的报 removed(带原来的名字);自动匹配关上报 auto_match。"""
     old = _mstate(features=[_f("w-pc-1", name="放量"), _f("w-pc-2", name="空着的")])

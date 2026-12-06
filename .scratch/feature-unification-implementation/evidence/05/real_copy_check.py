@@ -31,7 +31,7 @@ from pathlib import Path
 
 from path2_web.annotation import revision, store
 from path2_web.annotation.changes import pattern_changes
-from path2_web.annotation.feature_checks import by_feature, on_list, unmapped_features, used_features
+from path2_web.annotation.feature_checks import by_feature, node_list, unmapped_features, used_features
 from path2_web.config import annotation_dir, load_config
 
 PATTERN = "new_step"
@@ -136,9 +136,9 @@ def main(argv=None) -> int:
             f"- 新口径多出的：{'、'.join(added) or '没有'}；少了的：{'、'.join(dropped) or '没有'}", "",
             "## 这个 pattern 用到的特征（来源与处数）", ""]
     for fid, counts in uses.items():
-        tag = "对到 node" if fid in m["features"] else ("还没对到 node" if fid in on_list(uses) else "只在 feedback / 负样本原话")
+        tag = "对到 node" if fid in m["features"] else ("还没对到 node" if fid in node_list(uses) else "只在 feedback / 负样本原话")
         out.append(f"- {names.get(fid, fid)}（{fid}，{tag}）：{counts}")
-    elsewhere = [names.get(f, f) for f in uses if f not in on_list(uses)]
+    elsewhere = [names.get(f, f) for f in uses if f not in node_list(uses)]
     out += ["", f"- 只在 feedback 原话、负样本原话里用到的：{len(elsewhere)} 个（{'、'.join(elsewhere)}）", ""]
     checks += [("新口径比今天多出的恰好是「稳定」「放量」", sorted(added) == sorted(["稳定", "放量"])),
                ("今天的口径里的一个都没少", not dropped),

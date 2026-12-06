@@ -56,7 +56,7 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   (pos / neg,按处数);P 的反馈原话里引用了它(用户自己挑的 picked、盲看标记 blind,按处数)。原话里的引用照
   mention_places 认(主动引用和自动匹配都算,退出的不算;写着旧名的主动引用照名字历史认)。特征定义、框的 note
   里的引用不算用到。
-- 「还没对到 node 的特征」那张清单(on_list、unmapped_features):用到、并且来源里有 mapping、框与属性、pattern
+- 「还没对到 node 的特征」那张清单(node_list、unmapped_of、unmapped_features):用到、并且来源里有 mapping、框与属性、pattern
   定义、正样本原话之一的,再去掉 mapping 已对到 node 的。只在反馈原话(含盲看标记)、负样本原话里用到的不进:
   反馈原话里的由处理清单「每一句都有去处」逐句管,抱怨里提到的东西不当成 app 必须认出来的一段。哪天它被画成框、
   加成属性、写进正样本原话或 pattern 定义,它当场就进。
@@ -410,7 +410,7 @@ def by_feature(state: Mapping, pattern: str, *, history: Optional[Mapping] = Non
 # ───────────────────────── 这个 pattern 用到的特征 ─────────────────────────
 MAPPING, BOX, PATTERN_DEFINITION = "mapping", "box", "pattern_definition"
 USE_SOURCES = (MAPPING, BOX, PATTERN_DEFINITION, POS, NEG, PICKED, BLIND)   # 「用到」的来源,也是输出里的次序
-ON_LIST = (MAPPING, BOX, PATTERN_DEFINITION, POS)    # 进「还没对到 node 的特征」那张清单的来源
+NODE_LIST_SOURCES = (MAPPING, BOX, PATTERN_DEFINITION, POS)    # 让特征进「还没对到 node 的特征」那张清单的来源
 
 
 def used_features(state: Mapping, pattern: str, m: Optional[Mapping] = None, *,
@@ -443,20 +443,25 @@ def used_features(state: Mapping, pattern: str, m: Optional[Mapping] = None, *,
     return {fid: {s: out[fid][s] for s in USE_SOURCES if s in out[fid]} for fid in order}
 
 
-def on_list(uses: Mapping) -> list:
-    """used_features 的结果里,进「还没对到 node 的特征」那张清单的(来源里有 ON_LIST 之一的;对没对到 node 由调用方
-    再按 mapping 筛)。只在 feedback 原话、盲看标记原话、negative sample 原话里用到的不在内。"""
-    return [fid for fid, counts in uses.items() if any(s in counts for s in ON_LIST)]
+def node_list(uses: Mapping) -> list:
+    """used_features 的结果里,够格进「还没对到 node 的特征」那张清单的(来源里有 NODE_LIST_SOURCES 之一的;对没对到
+    node 由 unmapped_of 再按 mapping 筛)。只在 feedback 原话、盲看标记原话、negative sample 原话里用到的不在内。"""
+    return [fid for fid, counts in uses.items() if any(s in counts for s in NODE_LIST_SOURCES)]
+
+
+def unmapped_of(uses: Mapping, m: Optional[Mapping]) -> list:
+    """「还没对到 node 的特征」:node_list 里 mapping(m,None = 还没有 app)没把它对到 node 的编号,按 uses 的次序。"""
+    mapped = set((m or {}).get("features") or {})
+    return [fid for fid in node_list(uses) if fid not in mapped]
 
 
 def unmapped_features(state: Mapping, pattern: str, m: Optional[Mapping] = None, *,
                       history: Optional[Mapping] = None) -> dict:
     """「还没对到 node 的特征」:{特征编号: 名字}(词表里没有的编号写「词表里没有」),按 used_features 的次序。
-    摘要「定义」一节与轮次检查(处理清单漏项、自查)都照它,两边同一个口径。"""
+    摘要「定义」一节(同经 unmapped_of)与轮次检查(处理清单漏项、自查)都照它,两边同一个口径。"""
     names = {f["id"]: f.get("name") for f in state.get("features", [])}
-    mapped = set((m or {}).get("features") or {})
     return {fid: names.get(fid, "词表里没有")
-            for fid in on_list(used_features(state, pattern, m, history=history)) if fid not in mapped}
+            for fid in unmapped_of(used_features(state, pattern, m, history=history), m)}
 
 
 # ───────────────────────── K6 ─────────────────────────

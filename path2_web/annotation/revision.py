@@ -1306,8 +1306,8 @@ def _use_text(counts: Mapping) -> str:
 
 def _digest_definitions(state: Mapping, pattern: str, m: Optional[Mapping], uses: Mapping) -> list[str]:
     """「定义」一节:pattern 定义原文;这个 pattern 用到的特征(uses 是 feature_checks.used_features 的结果),各带
-    编号、名字、用在哪几处、定义原文、对到的 node,分三组:对到 node 的、还没对到 node 的(feature_checks.on_list 那张
-    清单)、只在 feedback、negative sample 原话里用到的(不进那张清单)。"""
+    编号、名字、用在哪几处、定义原文、对到的 node,分三组:对到 node 的、还没对到 node 的(feature_checks.unmapped_of,
+    同轮次检查)、只在 feedback、negative sample 原话里用到的(不进那张清单)。"""
     lines = ["## 定义", ""]
     pat = next((p for p in state["patterns"] if p["name"] == pattern), None)
     if pat is None:
@@ -1316,7 +1316,7 @@ def _digest_definitions(state: Mapping, pattern: str, m: Optional[Mapping], uses
         lines += ["pattern 定义：", *_quoted(pat.get("definition")), ""]
     features = {f["id"]: f for f in state["features"]}
     mapped = dict(m["features"]) if m is not None else {}
-    listed = set(feature_checks.on_list(uses))
+    listed = set(feature_checks.node_list(uses))
 
     def row(fid: str) -> list[str]:
         node = f" → node `{mapped[fid]}`" if fid in mapped else ""
@@ -1326,7 +1326,7 @@ def _digest_definitions(state: Mapping, pattern: str, m: Optional[Mapping], uses
         return [f"- `{fid}` {features[fid]['name']}{node}{used}", *_quoted(features[fid].get("definition"), "  ")]
 
     on_node = [fid for fid in uses if fid in mapped]
-    off_node = [fid for fid in uses if fid in listed and fid not in mapped]
+    off_node = feature_checks.unmapped_of(uses, m)
     elsewhere = [fid for fid in uses if fid not in listed]
     if not uses:
         lines += ["这个 pattern 还没有用到任何特征（mapping、样本收的框与属性、pattern 定义、样本原话、反馈原话里都没有）。",
@@ -1683,8 +1683,8 @@ def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str,
             where.update({("annotated_cut", x["id"]): f"{c['symbol']} `{x['node']}`" for x in c.get("annotated_cuts", ())})
     bare = _bare_new_features(by_obj)
     if bare:
-        lines.append(f"- 新建了 {len(bare)} 个只有名字的特征（没写定义；页面保存时给主动引用补建的、画框起名新建的都在"
-                     "这里）：" + "、".join(f"`{oid}` {where.get(('feature', oid), '')}".rstrip() for oid in bare))
+        lines.append(f"- 新建了 {len(bare)} 个只有名字的特征（没写定义，别的也没改）："
+                     + "、".join(f"`{oid}` {where.get(('feature', oid), '')}".rstrip() for oid in bare))
     for (kind, oid), changes in by_obj.items():
         if kind == "feature" and oid in bare:
             continue

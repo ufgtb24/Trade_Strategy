@@ -1273,8 +1273,7 @@ def test_round_digest_reports_rename_new_features_exit_and_switch(env, capsys):
     digest = _digest(env, name="r2.json")
 
     sec = _section(digest, "上一轮以来的变化")
-    assert ("- 新建了 2 个只有名字的特征（没写定义；页面保存时给主动引用补建的、画框起名新建的都在这里）："
-            "`w-pc-8` 放量、`w-pc-9` 派发") in sec
+    assert "- 新建了 2 个只有名字的特征（没写定义，别的也没改）：`w-pc-8` 放量、`w-pc-9` 派发" in sec
     assert ("- feature `w-pc-7`（企稳）：`name`、`auto_match`\n"
             "  - 改名：「稳定」→「企稳」；这个 pattern 里一起换了 2 处主动引用的字（feedback 原话 1、pattern 定义 1），"
             "这几处不再逐条报原话改过\n"

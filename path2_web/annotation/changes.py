@@ -26,9 +26,10 @@
 ----
 改特征名时页面同一批把能改的主动引用(反馈、样本原话与 pattern 定义里的原子)一起换成新名。先把这次换字换进旧状态
 (renamed_old)再比,所以这些原话不逐条报成改过,只在那个特征的 name 一项里写换了几处(places,按这个 pattern 的
-反馈原话、样本原话、pattern 定义分开数)。换不换按记录看:旧状态里这条记录有写着旧名的原子、新状态里同一条记录一个
-都没有了,才算这次改名换的;盲看标记改不了,新状态里照旧写着旧名,不换也不数。合并(改成已有的名字)不在此列:
-被并的特征记一项删除,原话改字照常逐条报。
+反馈原话、样本原话、pattern 定义分开数)。逐处配对:同一条记录新旧两边的原话按元素排成一串,旧的一边写着旧名的
+原子按新名比,对上新状态里同一处写着新名的原子才算这次改名换的;改名之前先退出了的(新状态里那一处是退出)、盲看
+标记里改不了的(新状态里照旧写着旧名)、改名之后在同一条记录里另标的同样的字,都对不上,不换也不数。合并(改成
+已有的名字)不在此列:被并的特征记一项删除,原话改字照常逐条报。
 
 退出、自动匹配开关、pattern 定义里的引用
 ------------------------------------------
@@ -198,7 +199,7 @@ def _to_stretch(rec: Mapping, line_old: Mapping, line_new: Mapping, cuts_old: Ma
     return None
 
 
-def _marks(lines) -> tuple[Counter, Counter]:
+def _mark_counts(lines) -> tuple[Counter, Counter]:
     """几行原话里的原子与行里的退出:(原子的字 → 几个, (退出的字, prior) → 几个);prior 是 "atom"(原来是原子)或
     None(原来是自动匹配)。"""
     atoms, exits = Counter(), Counter()
@@ -212,7 +213,7 @@ def _marks(lines) -> tuple[Counter, Counter]:
 
 
 def _mark_items(at: Mapping, old: tuple, new: tuple) -> list[dict]:
-    """原子与行里的退出的增删(模块说明「行」与「退出、自动匹配开关」):at 是每条都带的键;old、new 是 _marks 的
+    """原子与行里的退出的增删(模块说明「行」与「退出、自动匹配开关」):at 是每条都带的键;old、new 是 _mark_counts 的
     结果。一个原子少了、同样的字多了一处原来是原子的退出,只报一项 exit_added(prior atom,主动引用退出);反过来
     只报一项 exit_removed(prior atom,恢复成主动引用)。"""
     (a_old, x_old), (a_new, x_new) = old, new
@@ -250,7 +251,7 @@ def _pair_items(kind: str, rec: Mapping, i: int, j: int, old: Mapping, new: Mapp
     out = []
     if heads.line_text(old) != heads.line_text(new):
         out.append({**at, "change": "text", "old": heads.line_text(old), "new": heads.line_text(new)})
-    out += _mark_items(at, _marks([old]), _marks([new]))
+    out += _mark_items(at, _mark_counts([old]), _mark_counts([new]))
     b_old, b_new = _blocks(old), _blocks(new)
     out += [{**at, "change": "node_removed", "node": k[0]} for k in b_old if k not in b_new]
     out += [{**at, "change": "node_added", "node": k[0]} for k in b_new if k not in b_old]
@@ -374,9 +375,9 @@ def lines_changes(old_state: Mapping, new_state: Mapping, pattern: str) -> list[
 
 
 def feature_changes(old_state: Mapping, new_state: Mapping, renamed: Optional[Mapping] = None) -> list[dict]:
-    """全部特征在两份重放状态之间的变化(见模块说明「特征」):每个特征依次是新建或删除、改名、自动匹配开关、定义
-    逐条的变化、定义上文字之外的退出。renamed 是 renamed_old 数出的 {特征编号: {记录种类: 换了几处}},写进改名那一项
-    的 places(不给为空)。"""
+    """全部特征在两份重放状态之间的变化(见模块说明「比哪些东西」「每条变化」):每个特征依次是新建或删除、改名、
+    自动匹配开关(新建时就关着的也报)、定义逐条的变化、定义上文字之外的退出。renamed 是 renamed_old 数出的
+    {特征编号: {记录种类: 换了几处}},写进改名那一项的 places(不给为空)。"""
     f_old = {f["id"]: f for f in old_state.get("features", [])}
     f_new = {f["id"]: f for f in new_state.get("features", [])}
     out: list[dict] = []
@@ -385,6 +386,8 @@ def feature_changes(old_state: Mapping, new_state: Mapping, renamed: Optional[Ma
         at = {"kind": "feature", "id": fid}
         if old is None:
             out.append({**at, "change": "added", "name": new.get("name")})
+            if not auto_match(new):                     # 新建就关着自动匹配:开关照样报出来,不并进只有名字的那一行
+                out.append({**at, "change": "auto_match", "old": True, "new": False})
         elif new is None:
             out.append({**at, "change": "removed", "name": old.get("name")})
         else:
@@ -394,12 +397,9 @@ def feature_changes(old_state: Mapping, new_state: Mapping, renamed: Optional[Ma
             if auto_match(old) != auto_match(new):
                 out.append({**at, "change": "auto_match", "old": auto_match(old), "new": auto_match(new)})
         out += [{**at, **c} for c in diff_definitions((old or {}).get("definition"), (new or {}).get("definition"))]
-        if old is not None and new is not None:
-            out += _outside_exit_items("feature", fid, old.get("definition_exits"), new.get("definition_exits"))
+        if new is not None:
+            out += _outside_exit_items("feature", fid, (old or {}).get("definition_exits"), new.get("definition_exits"))
     return out
-
-
-RENAME_KINDS = ("feedback", "sample", "pattern_definition")   # 改名换字的三种记录(places 的键)
 
 
 def _renames(old_state: Mapping, new_state: Mapping) -> dict:
@@ -409,16 +409,40 @@ def _renames(old_state: Mapping, new_state: Mapping) -> dict:
             if f["id"] in names and names[f["id"]] and names[f["id"]] != f.get("name")}
 
 
+def _element_key(e, renames: Optional[Mapping] = None) -> tuple:
+    """原话的一个元素写成可比的键(行与行之间的换行另给一个键);renames 给了时,写着旧名的原子按新名比。"""
+    if isinstance(e, str):
+        return ("text", e)
+    if "atom" in e:
+        return ("atom", renames[e["atom"]][1] if renames and e["atom"] in renames else e["atom"])
+    return tuple(sorted(e.items()))
+
+
 def _renamed_lines(lines: list, new_lines: list, renames: Mapping) -> tuple[Optional[list], Counter]:
-    """一条记录的行(旧状态里的)按改名换字:旧状态里有写着旧名的原子、新状态里同一条记录已经一个都没有的,那个旧名的
-    原子全换成新名(改名一次换全;盲看标记改不了、新状态里还写着旧名,不换)。返回 (换过的行或 None, {编号: 几处})。"""
-    a_old, a_new = _marks(lines)[0], _marks(new_lines)[0]
-    use = {o: renames[o] for o in renames if a_old[o] > 0 and a_new[o] == 0}
-    if not use:
+    """一条记录的行(旧状态里的)按改名换字,逐处配对(模块说明「改名」):两边的原话按元素排成一串(行与行之间夹一个
+    换行),旧的一边写着旧名的原子按新名比,对上新状态里同一处写着新名的原子,才算这次改名换的那一处;先退出了的、
+    盲看标记里改不了的、改名后另标的同样的字都对不上,不换。返回 (换过的行或 None, {编号: 几处})。"""
+    def tokens(ls, ren=None):
+        out = []
+        for i, line in enumerate(ls):
+            if i:
+                out.append((None, None, ("newline",)))
+            out += [(i, j, _element_key(e, ren)) for j, e in enumerate(line.get("body") or ())]
+        return out
+
+    old_t, new_t = tokens(lines, renames), tokens(new_lines)
+    sm = difflib.SequenceMatcher(a=[k for _, _, k in old_t], b=[k for _, _, k in new_t], autojunk=False)
+    hit: set = set()
+    for a, _, size in sm.get_matching_blocks():
+        for i, j, _ in old_t[a:a + size]:
+            e = None if i is None else lines[i]["body"][j]
+            if isinstance(e, dict) and e.get("atom") in renames:
+                hit.add((i, j))
+    if not hit:
         return None, Counter()
-    counts = Counter({use[o][0]: a_old[o] for o in use})
-    swapped = [{**line, "body": [{"atom": use[e["atom"]][1]} if isinstance(e, dict) and e.get("atom") in use else e
-                                 for e in line.get("body") or ()]} for line in lines]
+    counts = Counter(renames[lines[i]["body"][j]["atom"]][0] for i, j in hit)
+    swapped = [{**line, "body": [{"atom": renames[e["atom"]][1]} if (i, j) in hit else e
+                                 for j, e in enumerate(line.get("body") or ())]} for i, line in enumerate(lines)]
     return swapped, counts
 
 
@@ -471,14 +495,17 @@ def _pattern_mark_items(pattern: str, old: Optional[Mapping], new: Optional[Mapp
     """pattern 定义里引用的增删与退出的增删(整段定义比,不分行;文字本身的改动另由 definition 那一项报)。"""
     if old is None or new is None:
         return []
-    return _mark_items({"kind": "pattern", "id": pattern}, _marks(definition_lines(old)), _marks(definition_lines(new)))
+    return _mark_items({"kind": "pattern", "id": pattern}, _mark_counts(definition_lines(old)),
+                       _mark_counts(definition_lines(new)))
 
 
 def pattern_changes(old_state: Mapping, new_state: Mapping, pattern: str) -> list[dict]:
     """pattern 在两份重放状态之间的变化:[{kind, id, change}](取值见模块说明)。
 
     参数:old_state、new_state 是 read_annotations(...)["state"](旧的通常带 as_of 读出);pattern 是标注里的
-    pattern 名。只认这个 pattern 的样本、它们的成员框、pattern 本身和全部特征的定义,别的 pattern、别的框不管。
+    pattern 名。只认这个 pattern 的样本、它们的成员框、反馈与切法记录、pattern 本身(含定义里的引用与退出)和全部
+    特征(新建、删除、改名、自动匹配开关、定义、定义上的退出),别的 pattern、别的框不管。改名一起换的字先换进旧状态
+    再比(renamed_old);传进来的旧状态已经换过时,name 一项的 places 为空。
     """
     old_state, renamed = renamed_old(old_state, new_state, pattern)
     out: list[dict] = []

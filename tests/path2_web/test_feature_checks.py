@@ -287,7 +287,7 @@ def test_used_features_five_sources_each():
     assert uses == {"w-pc-1": {"pattern_definition": 1}, "w-pc-2": {"pos": 1}, "w-pc-3": {"picked": 1},
                     "w-pc-4": {"box": 1}, "w-pc-5": {"neg": 1}, "w-pc-6": {"mapping": 1, "blind": 1}}
     assert "w-pc-7" not in uses                     # 只在框的 note、别的特征的定义里写到的不算
-    assert FC.on_list(uses) == ["w-pc-1", "w-pc-2", "w-pc-4", "w-pc-6"]
+    assert FC.node_list(uses) == ["w-pc-1", "w-pc-2", "w-pc-4", "w-pc-6"]
     assert FC.unmapped_features(_use_state(), "p", _mapping(features={"w-pc-6": "bo"})) == {
         "w-pc-1": "放量", "w-pc-2": "稳定", "w-pc-4": "长下影"}
 
