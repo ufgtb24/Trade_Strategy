@@ -735,12 +735,12 @@ def test_name_history_through_the_routes(snapshot, adir):
     revs = client.get("/annotations").json()["revs"]
     r = client.post("/annotations/batch", json={"ops": [feature("w-pc-1", "稳住", revs["feature"]["w-pc-1"]),
                                                         *mentions("稳住", revs["feedback"])]})
-    assert r.json()["name_history"] == {"features": [{"id": "w-pc-1", "former": ["企稳"]}],
+    assert r.json()["name_history"] == {"features": [{"id": "w-pc-1", "former_names": ["企稳"]}],
                                         "by_name": {"企稳": ["w-pc-1"]}}
     revs = r.json()["revs"]
     r = client.post("/annotations/batch", json={"ops": [feature("w-pc-1", None, revs["feature"]["w-pc-1"]),
                                                         *mentions("平台", revs["feedback"])]})
     assert r.status_code == 200, r.text
-    want = {"features": [{"id": "w-pc-1", "former": ["企稳", "稳住"], "deleted": True, "into": "w-pc-2"}],
+    want = {"features": [{"id": "w-pc-1", "former_names": ["企稳", "稳住"], "deleted": True, "survivor": "w-pc-2"}],
             "by_name": {}}
     assert r.json()["name_history"] == client.get("/annotations").json()["name_history"] == want

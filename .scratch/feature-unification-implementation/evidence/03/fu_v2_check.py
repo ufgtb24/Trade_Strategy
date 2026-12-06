@@ -9,16 +9,19 @@
    B. 连着并两次(一次按引用、一次按框)跟到最后那一个;拆回之后不再列成并进了谁;
    C. 被并的特征没有框、主动引用只在盲看标记里(改不了,那一批里没有字可换):认不认得出,照实记;
    D. 合并的那台机器当时一处引用都看不到(另一台标的还没同步来):两个后端各用一个目录,手动同步,照实记;
-   E. 一个名字先后被两个特征叫过,历史里两个都列得出。
+   E. 一个名字先后被两个特征叫过,历史里两个都列得出;
+   F. 被并掉的特征的名字后来被另一个特征叫过、又改掉:写着它的残留引用说不准指谁,这个名字不进 by_name。
 2. golden:把真标注目录拷到临时目录(只读拷贝),用本票开工前那个提交的整个 path2_web 包(git archive 取出,另起
-   Python 进程)和本分支的代码各读一遍,除新增的 name_history 外逐键(连键的先后)相同。
+   Python 进程)和本分支的代码各读一遍,除 name_history 外逐键(连键的先后)相同。输入的身份记成全部批次文件
+   (文件名 + 内容 sha256)排好后的 sha256;真标注里的内容不写进结果,只写计数。
 
 运行(在本票 worktree 根目录):uv run python .scratch/feature-unification-implementation/evidence/03/fu_v2_check.py
-输出写到同目录 fu_v2_result.txt;各项的实际结果都写进去。A、B、E 与 golden 全过、C 与 D 照实记下时退出码 0。
+输出写到同目录 fu_v2_result.txt;各项的实际结果都写进去。A、B、E、F 与 golden 全过、C 与 D 照实记下时退出码 0。
 只写临时目录,不碰真标注。
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shutil
@@ -159,7 +162,7 @@ def main() -> int:
             log(f"  合并之后 name_history = {json.dumps(r['name_history'], ensure_ascii=False)}")
             log(f"  合并之后 merges = {json.dumps(r['merges'], ensure_ascii=False)}")
             check(r["name_history"]["features"] == [
-                {"id": "w-pc-1", "former": ["企稳", "稳住"], "deleted": True, "into": "w-pc-2"}],
+                {"id": "w-pc-1", "former_names": ["企稳", "稳住"], "deleted": True, "survivor": "w-pc-2"}],
                 "列得出 w-pc-1 以前叫过「企稳」「稳住」、并进了 w-pc-2(平台)")
             check(r["name_history"]["by_name"] == {}, "被并掉的名字不进 by_name(残留引用显示成没接上)")
         finally:
@@ -179,13 +182,13 @@ def main() -> int:
             r = be.post([box("b-pc-7", "w-pc-6", r["revs"]["box"]["b-pc-7"]), feature("w-pc-2", None, b_rev),
                          *mentions("持续放量", ids, r["revs"]["feedback"])])
             log(f"  并两次之后 features = {json.dumps(r['name_history']['features'], ensure_ascii=False)}")
-            check([e.get("into") for e in r["name_history"]["features"]] == ["w-pc-6", "w-pc-6"],
+            check([e.get("survivor") for e in r["name_history"]["features"]] == ["w-pc-6", "w-pc-6"],
                   "两个被并掉的都跟到最后那一个 w-pc-6(持续放量)")
             r = be.post([feature("w-pc-2", "量大", b_rev), box("b-pc-7", "w-pc-2", r["revs"]["box"]["b-pc-7"]),
                          *mentions("量大", ids, r["revs"]["feedback"])])
             log(f"  拆回「量大」之后 features = {json.dumps(r['name_history']['features'], ensure_ascii=False)}")
             check(r["name_history"]["features"] == [
-                {"id": "w-pc-1", "former": ["放量"], "deleted": True, "into": "w-pc-2"}],
+                {"id": "w-pc-1", "former_names": ["放量"], "deleted": True, "survivor": "w-pc-2"}],
                 "拆回「量大」后它不再列成被并掉的,「放量」跟到 w-pc-2")
             r = be.post([feature("w-pc-1", "放量", a_rev), *mentions("放量", ids, r["revs"]["feedback"])])
             log(f"  拆回「放量」之后 name_history = {json.dumps(r['name_history'], ensure_ascii=False)}")
@@ -202,8 +205,8 @@ def main() -> int:
             r = be.post([feature("w-pc-1", None, r["revs"]["feature"]["w-pc-1"])])
             got = r["name_history"]["features"]
             log(f"  实际结果 features = {json.dumps(got, ensure_ascii=False)}")
-            log(f"  认出并进了谁:{'是' if got and 'into' in got[0] else '否'}(照实记)")
-            c_recognized = bool(got and "into" in got[0])
+            log(f"  认出并进了谁:{'是' if got and 'survivor' in got[0] else '否'}(照实记)")
+            c_recognized = bool(got and "survivor" in got[0])
         finally:
             be.close()
 
@@ -230,7 +233,7 @@ def main() -> int:
             log(f"  同步后 pc 读出 {json.dumps(got_pc, ensure_ascii=False)}")
             log(f"  同步后 upc 读出 {json.dumps(got_upc, ensure_ascii=False)}")
             check(got_pc == got_upc, "两台读出同一份名字历史")
-            d_recognized = bool(got_pc["features"] and "into" in got_pc["features"][0])
+            d_recognized = bool(got_pc["features"] and "survivor" in got_pc["features"][0])
             log(f"  认出并进了谁:{'是' if d_recognized else '否'}(照实记)")
         finally:
             pc.close()
@@ -250,6 +253,22 @@ def main() -> int:
         finally:
             be.close()
 
+        # ------------------------------------------------ F
+        log("\nF. A「稳定」被盲看标记引用、按框并进「平台」;之后 B 起名「稳定」又改名「平稳」")
+        be = Backend(fresh("f"), "pc", tmp / "f.log")
+        try:
+            be.post([feature("w-pc-1", "稳定"), feature("w-pc-2", "平台"), box("b-pc-3", "w-pc-1"),
+                     blind("f-pc-4", "稳定")])
+            r = be.get()
+            be.post([box("b-pc-3", "w-pc-2", r["revs"]["box"]["b-pc-3"]),
+                     feature("w-pc-1", None, r["revs"]["feature"]["w-pc-1"])])
+            r = be.post([feature("w-pc-5", "稳定")])
+            r = be.post([feature("w-pc-5", "平稳", r["revs"]["feature"]["w-pc-5"])])
+            log(f"  name_history = {json.dumps(r['name_history'], ensure_ascii=False)}")
+            check("稳定" not in r["name_history"]["by_name"], "「稳定」不进 by_name(不会只剩 B、认给 B)")
+        finally:
+            be.close()
+
         # ------------------------------------------------ golden
         log("\ngolden:真标注的一份拷贝,旧版与本分支各读一遍,除 name_history 外逐键相同")
         sys.path.insert(0, str(ROOT))
@@ -258,7 +277,10 @@ def main() -> int:
         real = annotation_dir(load_config()).resolve()
         copy = tmp / "golden" / "annotations"
         shutil.copytree(real, copy)
-        n_files = sum(1 for p in copy.iterdir() if p.suffix == ".json")
+        batch_files = sorted(p for p in copy.iterdir() if p.suffix == ".json")
+        n_files = len(batch_files)
+        digest = hashlib.sha256("".join(f"{p.name}\t{hashlib.sha256(p.read_bytes()).hexdigest()}\n"
+                                        for p in batch_files).encode()).hexdigest()
         old_tree = tmp / "old_tree"
         old_tree.mkdir()
         archive = subprocess.run(["git", "-C", str(ROOT), "archive", OLD_COMMIT, "path2_web"], capture_output=True,
@@ -272,16 +294,16 @@ def main() -> int:
             return json.loads(p.stdout)
 
         old, new = read_with(old_tree), read_with(ROOT)
-        log(f"  拷贝了 {n_files} 个批次文件;旧版读的是 {Path(old['store_file']).relative_to(tmp)}")
+        log(f"  拷贝了 {n_files} 个批次文件,输入身份 sha256 {digest};旧版读的是 {Path(old['store_file']).relative_to(tmp)}")
         nh = new["read"].pop("name_history")
         check(Path(old["store_file"]).is_relative_to(old_tree) and Path(new["store_file"]).is_relative_to(ROOT),
               "两边读的确实是旧树与本分支的代码")
         check(list(old["read"]) == list(new["read"]) and old["read"] == new["read"],
               "除 name_history 外逐键(连键的先后)相同")
-        log(f"  真标注的 name_history = {json.dumps(nh, ensure_ascii=False)}")
+        log(f"  真标注的 name_history:{len(nh['features'])} 个特征有名字历史,by_name {len(nh['by_name'])} 个旧名")
 
     log("\n结论:")
-    log(f"  A、B、E 与 golden:{'全过' if not failed else '有不过的:' + '；'.join(failed)}")
+    log(f"  A、B、E、F 与 golden:{'全过' if not failed else '有不过的:' + '；'.join(failed)}")
     log(f"  C(盲看标记里的引用):{'认得出' if c_recognized else '认不出'};D(合并的机器看不到引用):"
         f"{'认得出' if d_recognized else '认不出'}")
     log("  FU-V2:" + ("过" if c_recognized and d_recognized and not failed else

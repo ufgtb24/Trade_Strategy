@@ -221,11 +221,12 @@ export interface AnnMerge {
 
 /**
  * 名字历史,只从批次里读出来(后端 store.py「改名、合并与名字历史」)。
- * features:改过名或已删的特征,former 是以前叫过的名字(还在的不含现名,已删的是全部);into 是被并掉的特征现在
- * 算在哪个特征上(认不出去向的不带)。by_name:{旧名: [特征编号…]},只收还在的特征改名前的名字,被并掉的名字不进。
+ * features:改过名或已删的特征,former_names 是以前叫过的名字(还在的不含现名,已删的是全部);survivor 是被并掉的
+ * 特征最后留下的那个(连并几次跟到底;认不出去向的不带)。by_name:{旧名: [特征编号…]},收还在的特征改名前的名字,
+ * 已删的特征叫过的名字不进。
  */
 export interface NameHistory {
-  features: { id: string; former: string[]; deleted?: true; into?: string }[]
+  features: { id: string; former_names: string[]; deleted?: true; survivor?: string }[]
   by_name: Record<string, string[]>
 }
 

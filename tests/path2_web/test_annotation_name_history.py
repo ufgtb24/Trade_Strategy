@@ -3,15 +3,17 @@
 
 钉住的要求:
 - 改名:还在的特征列出以前叫过的名字(不含现名),by_name 里旧名指向它;一个名字先后被两个特征叫过,两个都列;
-- 合并按引用也认得出(和票 16 约定的那一批:删掉被并的特征,写着它名字的原子换成留下那个的名字),没有框也认;
+- 合并按引用也认得出(删掉被并的特征的那一批里,写着它名字的原子换成留下那个的名字),没有框也认;
   建一个特征、标 3 处、改名、再并进另一个,列出的和实际做的一致;按框认的旧合并照旧认得出;
 - 连着并两次跟到最后那一个;拆回之后不再列成并进了谁;拆回后再删一次,那次旧合并不认回来(merges 也不再列);
-- 认不出去向的不带 into:那一批只有一条删除(被并的特征只在盲看标记里被引用;合并的那台机器当时一处引用都
+- 认不出去向的不带 survivor:那一批只有一条删除(被并的特征只在盲看标记里被引用;合并的那台机器当时一处引用都
   看不到),对到的名字有重名,两台机器互相并成环;
 - 正常的放过:只删、退成普通的字再删、同一批里给别的特征改名,都不算合并;
-- 被并掉的名字不进 by_name(残留引用显示成没接上、不代认);按引用认出的合并不进 merges(拆回原话不归这里);
+- 已删的特征叫过的名字不进 by_name(残留引用显示成没接上、不代认),哪怕还在的特征也叫过它;按引用认出的合并
+  不进 merges(拆回原话不归这里);
 - 两台机器重放出同一份名字历史。
-现有标注的 golden 重放除新增的 name_history 外逐键不变,见 test_annotation_store.py 的 golden 测试。
+例子标注的 golden 重放见 test_annotation_store.py;真标注拷贝上除 name_history 外逐键不变见票 03 的 FU-V2 证据脚本
+(要取开工前那个提交的代码)。
 """
 from __future__ import annotations
 
@@ -43,22 +45,24 @@ def _merge_by_mentions(cfg, fid, into_name, *, now) -> None:
 def test_golden_v1_lists_rename_and_box_merge():
     """例子文件里 pc 把「回调」改名「回踩」、upc 把「缩量」按框并进「回踩」:按框认的旧合并照旧认得出。"""
     assert _history(_cfg(FIXTURE / "batches", "pc")) == {
-        "features": [{"id": "w-pc-2", "former": ["回调"]},
-                     {"id": "w-upc-1", "former": ["缩量"], "deleted": True, "into": "w-pc-2"}],
+        "features": [{"id": "w-pc-2", "former_names": ["回调"]},
+                     {"id": "w-upc-1", "former_names": ["缩量"], "deleted": True, "survivor": "w-pc-2"}],
         "by_name": {"回调": ["w-pc-2"]}}
 
 
 def test_name_used_by_two_features_lists_both(tmp_path):
-    """「稳定」先是 A 的名字、A 改名后又给了 B:B 还叫它时旧名只指向 A(现名由规则优先);B 也改名后两个都列。"""
+    """「稳定」先是 A 的名字、A 改名后又给了 B:B 还叫它时旧名只指向 A(现名由规则优先);B 也改名后两个都列;
+    A 改回「稳定」后它只算 A 的现名,旧名里只剩 B。"""
     cfg = _cfg(_adir(tmp_path), "pc")
     store.append_batch(cfg, [_feature("w-pc-1", "稳定")], now=_at(9))
     store.append_batch(cfg, [_feature("w-pc-1", "企稳", base=_rev(cfg, "feature", "w-pc-1")),
                              _feature("w-pc-2", "稳定")], now=_at(9, 5))
-    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former": ["稳定"]}], "by_name": {"稳定": ["w-pc-1"]}}
+    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former_names": ["稳定"]}], "by_name": {"稳定": ["w-pc-1"]}}
     store.append_batch(cfg, [_feature("w-pc-2", "平稳", base=_rev(cfg, "feature", "w-pc-2"))], now=_at(9, 10))
+    assert _history(cfg)["by_name"] == {"稳定": ["w-pc-1", "w-pc-2"]}
     store.append_batch(cfg, [_feature("w-pc-1", "稳定", base=_rev(cfg, "feature", "w-pc-1"))], now=_at(9, 15))
     assert _history(cfg) == {
-        "features": [{"id": "w-pc-1", "former": ["企稳"]}, {"id": "w-pc-2", "former": ["稳定"]}],
+        "features": [{"id": "w-pc-1", "former_names": ["企稳"]}, {"id": "w-pc-2", "former_names": ["稳定"]}],
         "by_name": {"企稳": ["w-pc-1"], "稳定": ["w-pc-2"]}}
 
 
@@ -80,11 +84,11 @@ def test_renamed_then_merged_by_mentions(tmp_path):
                        now=_at(9))
     store.append_batch(cfg, [_feature("w-pc-1", "稳住", base=_rev(cfg, "feature", "w-pc-1")), *_mentions(cfg, "稳住")],
                        now=_at(9, 5))
-    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former": ["企稳"]}], "by_name": {"企稳": ["w-pc-1"]}}
+    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former_names": ["企稳"]}], "by_name": {"企稳": ["w-pc-1"]}}
     _merge_by_mentions(cfg, "w-pc-1", "平台", now=_at(9, 10))
     r = store.read_annotations(cfg)
     assert r["name_history"] == {
-        "features": [{"id": "w-pc-1", "former": ["企稳", "稳住"], "deleted": True, "into": "w-pc-2"}],
+        "features": [{"id": "w-pc-1", "former_names": ["企稳", "稳住"], "deleted": True, "survivor": "w-pc-2"}],
         "by_name": {}}
     assert r["merges"] == []
 
@@ -101,21 +105,21 @@ def test_merge_chain_followed_to_last_and_split_back_drops_it(tmp_path):
     store.append_batch(cfg, [_box("b-pc-7", "2024-03-01", "2024-03-05", "w-pc-6", base=box_rev),
                              _delete("feature", "w-pc-2", b_rev), *_mentions(cfg, "持续放量")], now=_at(9, 10))
     assert _history(cfg)["features"] == [
-        {"id": "w-pc-1", "former": ["放量"], "deleted": True, "into": "w-pc-6"},
-        {"id": "w-pc-2", "former": ["量大"], "deleted": True, "into": "w-pc-6"}]
+        {"id": "w-pc-1", "former_names": ["放量"], "deleted": True, "survivor": "w-pc-6"},
+        {"id": "w-pc-2", "former_names": ["量大"], "deleted": True, "survivor": "w-pc-6"}]
 
     # 拆回 B:B 用原编号放回,框和原话改回去
     store.append_batch(cfg, [_feature("w-pc-2", "量大", base=b_rev),
                              _box("b-pc-7", "2024-03-01", "2024-03-05", "w-pc-2", base=_rev(cfg, "box", "b-pc-7")),
                              *_mentions(cfg, "量大")], now=_at(9, 15))
-    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former": ["放量"], "deleted": True, "into": "w-pc-2"}],
+    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former_names": ["放量"], "deleted": True, "survivor": "w-pc-2"}],
                              "by_name": {}}
     store.append_batch(cfg, [_feature("w-pc-1", "放量", base=a_rev), *_mentions(cfg, "放量")], now=_at(9, 20))
     assert _history(cfg) == {"features": [], "by_name": {}}
 
 
 def test_split_back_then_deleted_again_is_not_merged(tmp_path):
-    """按框并掉、拆回、之后又单独删掉:那次旧合并不认回来,名字历史不带 into,merges 也不再列它。"""
+    """按框并掉、拆回、之后又单独删掉:那次旧合并不认回来,名字历史不带 survivor,merges 也不再列它。"""
     cfg = _cfg(_adir(tmp_path), "pc")
     store.append_batch(cfg, [_feature("w-pc-1", "放量"), _feature("w-pc-2", "量大"),
                              _box("b-pc-3", "2024-03-01", "2024-03-05", "w-pc-2")], now=_at(9))
@@ -129,8 +133,25 @@ def test_split_back_then_deleted_again_is_not_merged(tmp_path):
     store.append_batch(cfg, [_box("b-pc-3", "2024-03-01", "2024-03-05", None, base=_rev(cfg, "box", "b-pc-3")),
                              _delete("feature", "w-pc-2", _rev(cfg, "feature", "w-pc-2"))], now=_at(9, 15))
     r = store.read_annotations(cfg)
-    assert r["name_history"]["features"] == [{"id": "w-pc-2", "former": ["量大"], "deleted": True}]
+    assert r["name_history"]["features"] == [{"id": "w-pc-2", "former_names": ["量大"], "deleted": True}]
     assert r["merges"] == []
+
+
+def test_name_of_a_deleted_feature_stays_out_of_by_name(tmp_path):
+    """A「稳定」被盲看标记引用、按框并进「平台」;之后 B 起名「稳定」又改名「平稳」。写着「稳定」的残留引用可能指 A
+    也可能指 B,说不准:「稳定」不进 by_name(不能因为 A 已删就只剩 B、认给 B)。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    store.append_batch(cfg, [_feature("w-pc-1", "稳定"), _feature("w-pc-2", "平台"),
+                             _box("b-pc-3", "2024-03-01", "2024-03-05", "w-pc-1"),
+                             _lblind("f-pc-4", "2024-03-08", [_line("看着像", {"atom": "稳定"})])], now=_at(9))
+    store.append_batch(cfg, [_box("b-pc-3", "2024-03-01", "2024-03-05", "w-pc-2", base=_rev(cfg, "box", "b-pc-3")),
+                             _delete("feature", "w-pc-1", _rev(cfg, "feature", "w-pc-1"))], now=_at(9, 5))
+    store.append_batch(cfg, [_feature("w-pc-5", "稳定")], now=_at(9, 10))
+    store.append_batch(cfg, [_feature("w-pc-5", "平稳", base=_rev(cfg, "feature", "w-pc-5"))], now=_at(9, 15))
+    assert _history(cfg) == {
+        "features": [{"id": "w-pc-1", "former_names": ["稳定"], "deleted": True, "survivor": "w-pc-2"},
+                     {"id": "w-pc-5", "former_names": ["稳定"]}],
+        "by_name": {}}
 
 
 # ---------------------------------------------------------------- 认不出去向的
@@ -141,7 +162,7 @@ def test_merge_with_only_blind_mentions_is_not_recognized(tmp_path):
     store.append_batch(cfg, [_feature("w-pc-1", "企稳"), _feature("w-pc-2", "平台"),
                              _lblind("f-pc-3", "2024-03-08", [_line("看着像", {"atom": "企稳"})])], now=_at(9))
     store.append_batch(cfg, [_delete("feature", "w-pc-1", _rev(cfg, "feature", "w-pc-1"))], now=_at(9, 5))
-    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former": ["企稳"], "deleted": True}], "by_name": {}}
+    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former_names": ["企稳"], "deleted": True}], "by_name": {}}
 
 
 def test_merge_by_machine_that_sees_no_mentions_is_not_recognized(tmp_path):
@@ -154,11 +175,11 @@ def test_merge_by_machine_that_sees_no_mentions_is_not_recognized(tmp_path):
     store.append_batch(pc, [_delete("feature", "w-pc-1", _rev(pc, "feature", "w-pc-1"))], now=_at(9, 10))
     _sync(pc_dir, upc_dir)
     assert _history(pc) == _history(upc) == {
-        "features": [{"id": "w-pc-1", "former": ["企稳"], "deleted": True}], "by_name": {}}
+        "features": [{"id": "w-pc-1", "former_names": ["企稳"], "deleted": True}], "by_name": {}}
 
 
 def test_ambiguous_target_name_is_not_recognized(tmp_path):
-    """两台机器各建了一条「平台」(重名):原话换成「平台」认不出是哪一条,不带 into。"""
+    """两台机器各建了一条「平台」(重名):原话换成「平台」认不出是哪一条,不带 survivor。"""
     pc_dir, upc_dir = _adir(tmp_path, "pc"), _adir(tmp_path, "upc")
     pc, upc = _cfg(pc_dir, "pc"), _cfg(upc_dir, "upc")
     store.append_batch(pc, [_feature("w-pc-1", "企稳"), _feature("w-pc-2", "平台"), *_mentions(pc, "企稳", new=True)],
@@ -166,11 +187,11 @@ def test_ambiguous_target_name_is_not_recognized(tmp_path):
     store.append_batch(upc, [_feature("w-upc-1", "平台")], now=_at(9, 1))
     _sync(pc_dir, upc_dir)
     _merge_by_mentions(pc, "w-pc-1", "平台", now=_at(9, 5))
-    assert _history(pc)["features"] == [{"id": "w-pc-1", "former": ["企稳"], "deleted": True}]
+    assert _history(pc)["features"] == [{"id": "w-pc-1", "former_names": ["企稳"], "deleted": True}]
 
 
 def test_two_machines_merging_into_each_other_is_not_followed(tmp_path):
-    """同步前 pc 把 A 按框并进 B、upc 把 B 按框并进 A:同步后两个都删了、互相指,绕成环,都不带 into。"""
+    """同步前 pc 把 A 按框并进 B、upc 把 B 按框并进 A:同步后两个都删了、互相指,绕成环,都不带 survivor。"""
     pc_dir, upc_dir = _adir(tmp_path, "pc"), _adir(tmp_path, "upc")
     pc, upc = _cfg(pc_dir, "pc"), _cfg(upc_dir, "upc")
     store.append_batch(pc, [_feature("w-pc-1", "放量"), _feature("w-pc-2", "量大"),
@@ -183,8 +204,8 @@ def test_two_machines_merging_into_each_other_is_not_followed(tmp_path):
                              _delete("feature", "w-pc-2", _rev(upc, "feature", "w-pc-2"))], now=_at(9, 6))
     _sync(pc_dir, upc_dir)
     assert _history(pc) == _history(upc) == {
-        "features": [{"id": "w-pc-1", "former": ["放量"], "deleted": True},
-                     {"id": "w-pc-2", "former": ["量大"], "deleted": True}],
+        "features": [{"id": "w-pc-1", "former_names": ["放量"], "deleted": True},
+                     {"id": "w-pc-2", "former_names": ["量大"], "deleted": True}],
         "by_name": {}}
 
 
@@ -198,8 +219,8 @@ def test_plain_delete_and_to_text_then_delete_are_not_merges(tmp_path):
     store.append_batch(cfg, [_delete("feature", "w-pc-2", _rev(cfg, "feature", "w-pc-2"))], now=_at(9, 5))
     store.append_batch(cfg, [_delete("feature", "w-pc-1", _rev(cfg, "feature", "w-pc-1")),
                              *_mentions(cfg, "企稳", exit_=True)], now=_at(9, 10))
-    assert _history(cfg)["features"] == [{"id": "w-pc-1", "former": ["企稳"], "deleted": True},
-                                         {"id": "w-pc-2", "former": ["备用"], "deleted": True}]
+    assert _history(cfg)["features"] == [{"id": "w-pc-1", "former_names": ["企稳"], "deleted": True},
+                                         {"id": "w-pc-2", "former_names": ["备用"], "deleted": True}]
 
 
 def test_rename_in_same_batch_as_deleting_another_is_not_a_merge(tmp_path):
@@ -210,8 +231,8 @@ def test_rename_in_same_batch_as_deleting_another_is_not_a_merge(tmp_path):
     store.append_batch(cfg, [_feature("w-pc-1", "量大", base=_rev(cfg, "feature", "w-pc-1")),
                              _delete("feature", "w-pc-2", _rev(cfg, "feature", "w-pc-2")), *_mentions(cfg, "量大")],
                        now=_at(9, 5))
-    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former": ["放量"]},
-                                          {"id": "w-pc-2", "former": ["备用"], "deleted": True}],
+    assert _history(cfg) == {"features": [{"id": "w-pc-1", "former_names": ["放量"]},
+                                          {"id": "w-pc-2", "former_names": ["备用"], "deleted": True}],
                              "by_name": {"放量": ["w-pc-1"]}}
 
 
@@ -223,4 +244,4 @@ def test_mention_added_without_losing_the_deleted_name_is_not_a_merge(tmp_path):
                              *_mentions(cfg, "放量", new=True)], now=_at(9))
     store.append_batch(cfg, [_delete("feature", "w-pc-1", _rev(cfg, "feature", "w-pc-1")), *_mentions(cfg, "平台")],
                        now=_at(9, 5))
-    assert _history(cfg)["features"] == [{"id": "w-pc-1", "former": ["企稳"], "deleted": True}]
+    assert _history(cfg)["features"] == [{"id": "w-pc-1", "former_names": ["企稳"], "deleted": True}]

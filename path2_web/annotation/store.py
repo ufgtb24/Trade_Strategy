@@ -32,24 +32,28 @@
 
 改名、合并与名字历史
 --------------------
-「改特征名」「合并」「拆回」都是新记的操作:改名 = 写一条 feature;合并 = 同一批里删掉被并的词,把它的框、属性改指
-留下的那个,原话里写着被并的词名字的原子换成留下那个的名字(三样都没有的,那一批就只有这一条删除);拆回 = 再写一批
-把它们改回去(被删的词用原编号、base 取它被删的那次修改)。旧记录从不回头改,下面两样都只从批次里读出来,不另存。
-- merges(还能拆回的合并):同一批里删掉一个词、又把一些框从这个词改成别的词(当特征或当属性),并且这个词从那以后
-  没有再放回词表(放回过又删掉的,那次合并不再列)。每条带上被删的词、并进的词和那些框改前改后的值,任何机器、
-  刷新之后都能拆回。只认按框的。
+「改特征名」「合并」「拆回」都是新记的操作:改名 = 写一条 feature;合并 = 同一批里删掉被并的词,再改写涉及的记录;
+拆回 = 再写一批把它们改回去(被删的词用原编号、base 取它被删的那次修改)。旧记录从不回头改,下面两样都只从批次里
+读出来,不另存。读的时候认两种合并的形状(删掉一个词的那一批里):
+- 按框:又把一些框从这个词改成别的词(当特征的改成别的词,当属性的键拿掉)。并进的词取第一个当特征改走的框的
+  新特征,都是属性时取新加的属性键;
+- 按引用:同一批改了的反馈、样本、pattern 定义里,写着这个词叫过的某个名字的原子少了、写着另一个词名字的原子
+  多了(写着被并的词名字的原子换成留下那个的名字)。多出来的名字按这一批重放完时的词解,恰好一个词叫它才算。
+  按框认出了就不再按引用认。
+那一批只有这一条删除的(被并的词只在改不了的盲看标记里被引用,或合并的那台机器当时一处引用、一个框都看不到),
+认不出并进了谁,和单独删掉一个词分不开。
+- merges(还能拆回的合并):按框认出的,并且这个词从那以后没有再放回词表(放回过又删掉的,那次合并不再列)。每条
+  带上被删的词、并进的词和那些框改前改后的值,任何机器、刷新之后都能拆回。
 - name_history(名字历史){features, by_name}:
-  · features:[{id, former, deleted?, into?}],改过名或已删的词,按词第一次出现的先后。former 是它以前叫过的名字,
-    按第一次叫的先后、不重复:还在的词不含现在的名字,已删的是它叫过的全部名字。deleted 只存 true。into 只有被并掉
-    的词带:删掉它的那一批认出了合并,先按框(同 merges),认不出再按引用(同一批改了的反馈、样本、pattern 定义里,
-    写着它叫过的某个名字的原子少了、写着另一个词名字的原子多了;那个名字按这一批重放完时的词解,恰好一个词叫它
-    才算),连并几次的跟到最后一个还在的词;它写回(拆回)之后那次合并不再算。认不出并进谁(那一批只有一条删除:
-    被并的词只在改不了的盲看标记里被引用,或合并的那台机器当时一处引用、一个框都看不到)、跟到的词删掉了又认不出
-    去向、或绕成环(两台机器同步前互相并)的,不带 into。全部词叫过的全部名字 = state.features 的 name 加这里的 former;
+  · features:[{id, former_names, deleted?, survivor?}],改过名或已删的词,按词第一次出现的先后。former_names 是它
+    以前叫过的名字,按第一次叫的先后、不重复:还在的词不含现在的名字,已删的是它叫过的全部名字。deleted 只存 true。
+    survivor 只有被并掉的词带:删掉它的那一批认出了合并(两种形状都算),顺着连并几次跟到最后留下的、还在的那个词;
+    它写回(拆回)之后那次合并不再算。认不出并进谁、跟到的词删掉了又认不出去向、或绕成环(两台机器同步前互相并)
+    的,不带 survivor。全部词叫过的全部名字 = state.features 的 name 加这里的 former_names;
   · by_name:{旧名: [词编号…]},一个名字现在指向哪些词,是认引用的规则要的名字历史(恰好指向一个才认、现在叫这个
-    名字的词优先,都由规则判)。只收还在的词改名前叫过的名字,编号按词的先后:一个名字先后被几个词叫过,几个都列。
-    被并掉的词的名字不进 by_name(去向只在 features 的 into 里):合并的去向有认不出的情形,写着被并掉的名字的残留
-    引用一律显示成没接上、不代认,不让认得出的和认不出的两样对待。
+    名字的词优先,都由规则判)。收还在的词改名前叫过的名字,编号按词的先后:一个名字先后被几个还在的词叫过,几个都
+    列。已删的词叫过的名字整个不进(哪怕还在的词也叫过它):它现在指向谁说不准——合并的去向有认不出的,单独删掉
+    的也分不出是不是认不出的合并——写着它的残留引用一律显示成没接上、不代认。
 
 重放与冲突
 ----------
@@ -388,7 +392,7 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     - merges:[{ref, machine, ts, feature, into, boxes: [{id, before, after}]}],还能拆回的合并(模块说明
       「改名、合并与名字历史」):feature 是被删的词删之前的值,into 是并进的词,before / after 是那些框在这一批改前、
       改后的值(带 symbol),按重放先后排;
-    - name_history:{features: [{id, former, deleted?, into?}], by_name: {旧名: [词编号…]}},同一节;
+    - name_history:{features: [{id, former_names, deleted?, survivor?}], by_name: {旧名: [词编号…]}},同一节;
     - revs:{kind: {id: 最后一次修改的引用}},含已删的对象,写操作时取作 base;
     - next_seq:下一个可用的编号序号;
     - ignored_files:文件名不合格、没参与重放的非隐藏文件;
@@ -556,12 +560,9 @@ def _replay(batches: list[_Batch]) -> _Replay:
 
 
 def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
-    """认出这一批里的合并:删掉一个词,同一批又把它的东西改指别的词(模块说明「改名、合并与名字历史」)。
-    before 是这一批每个对象改前的值。两种认法,先按框、按框认不出再按引用:
-    - 按框:把一些框从它改走(当特征的改成别的词,当属性的键拿掉)。并进的词取第一个当特征改走的框的新特征;
-      都是属性时取新加的属性键。认出的进 merges(页面拆回用);
-    - 按引用:_merged_by_mentions。只进名字历史,不进 merges。
-    认出的都记进 merged_into。"""
+    """认出这一批里的合并:删掉一个词,同一批又把它的东西改指别的词(两种形状见模块说明「改名、合并与名字历史」)。
+    before 是这一批每个对象改前的值。先按框认,认出的进 merges(页面拆回用);认不出再按引用认
+    (_merged_by_mentions),只进名字历史。两种认出的都记进 merged_into。"""
     owners = None                                       # 这一批重放完时:名字 → 叫这个名字的词编号(用到才算)
     for i, op in enumerate(b.ops):
         old = before[("feature", op["id"])] if op["kind"] == "feature" else None
@@ -597,31 +598,26 @@ def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
             r.merged_into[fid] = into
 
 
-_MENTION_KINDS = ("feedback", "sample", "pattern")      # 原话里能有原子(主动引用)的记录
-
-
 def _merged_by_mentions(b: _Batch, before: dict, names, owners: dict) -> str | None:
-    """按引用认合并(和票 16 约定的那一批:写着被并的词名字的原子换成留下那个的名字):同一批改了的反馈、样本、
-    pattern 里,有原话少了写着被删的词叫过的名字(names)的原子、又多了写着别的词名字的原子。多出来的名字按这一批
-    重放完时的词解(owners:名字 → 词编号);对到的词恰好一个才算,不止一个(重名,或换成了几个不同的词)就不认。
-    返回并进的词编号,认不出为 None。"""
+    """按引用认合并:同一批改了的记录里,有原话少了写着被删的词叫过的名字(names)的原子、又多了写着别的词名字的
+    原子。多出来的名字按这一批重放完时的词解(owners:名字 → 词编号);对到的词恰好一个才算,不止一个(重名,或换成
+    了几个不同的词)就不认。返回并进的词编号,认不出为 None。"""
     targets: list = []
     for op in b.ops:
-        if op["kind"] not in _MENTION_KINDS:
-            continue
         was, now = before[(op["kind"], op["id"])], op["value"]
-        if was is None or now is None:
+        if op["kind"] not in _TEXT_KEYS or was is None or now is None:
             continue
-        a, c = _atom_counts(op["kind"], was), _atom_counts(op["kind"], now)
-        if any(n in a - c for n in names):
-            targets += [t for n in c - a for t in owners.get(n, ()) if t not in targets]
+        lost = _atom_counts(op["kind"], was) - _atom_counts(op["kind"], now)
+        gained = _atom_counts(op["kind"], now) - _atom_counts(op["kind"], was)
+        if any(n in lost for n in names):
+            targets += [t for n in gained for t in owners.get(n, ()) if t not in targets]
     return targets[0] if len(targets) == 1 else None
 
 
 def _atom_counts(kind: str, v: dict) -> Counter:
-    """一条反馈、样本(lines)或 pattern(definition_lines)的原话里,各原子的字出现几次。"""
-    lines = v.get("definition_lines" if kind == "pattern" else "lines") or ()
-    return Counter(e["atom"] for line in lines for e in line["body"] if isinstance(e, dict) and "atom" in e)
+    """一条记录上那段文字(text_marks)里,各原子的字出现几次。"""
+    m = text_marks(kind, v)
+    return Counter(m["text"][start:end] for start, end in m["atoms"])
 
 
 def _name_history(r: _Replay) -> dict:
@@ -633,21 +629,24 @@ def _name_history(r: _Replay) -> dict:
         former = [n for n in r.names[fid] if v is None or n != v["name"]]
         if not former:
             continue
-        entry = {"id": fid, "former": former}
+        entry = {"id": fid, "former_names": former}
         if v is None:
             entry["deleted"] = True
-            into = _merge_end(r, fid)
-            if into is not None:
-                entry["into"] = into
-        else:
-            for n in former:
-                by_name.setdefault(n, []).append(fid)
+            survivor = _merge_end(r, fid)
+            if survivor is not None:
+                entry["survivor"] = survivor
         features.append(entry)
+    unsure = {n for e in features if e.get("deleted") for n in e["former_names"]}    # 已删的词叫过的名字
+    for e in features:
+        if not e.get("deleted"):
+            for n in e["former_names"]:
+                if n not in unsure:
+                    by_name.setdefault(n, []).append(e["id"])
     return {"features": features, "by_name": by_name}
 
 
 def _merge_end(r: _Replay, fid: str) -> str | None:
-    """被并掉的词现在算在哪个词上:顺着 merged_into 跟到第一个还在的词。跟到一个删掉了、又没认出并进谁的词,
+    """被并掉的词最后留下的是哪个词:顺着 merged_into 跟到第一个还在的词。跟到一个删掉了、又没认出并进谁的词,
     或绕回走过的词(两台机器同步前各并一次,同步来的不经保存校验)→ None。"""
     seen = {fid}
     cur = r.merged_into.get(fid)
