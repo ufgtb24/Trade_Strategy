@@ -211,7 +211,7 @@ def test_by_feature_reads_former_names_by_history_only_for_marked_words():
 
 
 def test_by_feature_puts_same_named_features_in_one_group():
-    """两台机器各建了一条「放量」:并成一组、两个编号都列出,另列在重名里;框按其中任一条都算样本上有它。"""
+    """有两条特征都叫「放量」:并成一组、两个编号都列出,另列在重名里;框按其中任一条都算样本上有它。"""
     feats = [_feature("w-pc-1", "放量"), _feature("w-upc-2", "放量")]
     pos = dict(_s("s-pc-5", "2024-01-08"), members=["b-pc-9"])
     charts = [{"symbol": "AAA", "boxes": [_fbox("b-pc-9", "w-upc-2")], "samples": [pos],
