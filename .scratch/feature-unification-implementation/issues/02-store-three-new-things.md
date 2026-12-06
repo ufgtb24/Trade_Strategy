@@ -1,8 +1,9 @@
 # 标注存储接住新存的三样
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: none
+Claimed: 2026-12-06 parallel-tickets ticket-02 @ worktree impl/02-store-three-new-things
 
 ## Purpose
 
