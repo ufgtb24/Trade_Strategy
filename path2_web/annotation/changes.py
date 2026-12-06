@@ -100,9 +100,8 @@ def _added_removed(kind: str, oid: str, old: Optional[Mapping], new: Optional[Ma
 
 
 def _line_key(line: Mapping) -> tuple:
-    """对齐用的一行原话(字串与标记分开:原子标成 ('atom', 字),行里的退出标成 ('exit', 字, was))。"""
-    return tuple(e if isinstance(e, str) else ("atom", e["atom"]) if "atom" in e else ("exit", e["exit"], e.get("was"))
-                 for e in line.get("body") or ())
+    """对齐用的一行原话:字串照抄,标记(原子、行里的退出)写成排好键的元组,如 (('atom', 字),)。"""
+    return tuple(e if isinstance(e, str) else tuple(sorted(e.items())) for e in line.get("body") or ())
 
 
 def _similar(a: Mapping, b: Mapping) -> float:

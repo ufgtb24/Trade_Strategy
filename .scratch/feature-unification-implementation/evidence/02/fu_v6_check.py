@@ -132,7 +132,7 @@ def main() -> int:
               "没用新东西:旧版读出的 state 与新版逐键(连键的先后)相同")
         raw = "".join(p.read_text(encoding="utf-8") for p in sorted(plain.iterdir()))
         check(not any(f'"{k}"' in raw for k in ("auto_match", "definition_exits", "definition_lines", "note_exits",
-                                               "exit", "was")),
+                                               "exit", "prior", "line_nth")),
               "没用新东西:批次文件里没有任何新键、新元素")
 
         # 2. 新东西逐样各一个目录
@@ -161,11 +161,11 @@ def main() -> int:
             "行里的退出:sample": lambda a: edit(a, "sample", "s-pc-3", lines=[{"body": ["底部", {"exit": "放量"}]}]),
             "行里的退出:pattern 定义": lambda a: edit(a, "pattern", "new_step", definition_lines=pat_exit_lines),
             "文字之外的退出:特征定义": lambda a: edit(a, "feature", "w-pc-1", definition_exits=[
-                {"line": "1. 持续放量", "text": "放量", "nth": 0}]),
+                {"line": "1. 持续放量", "line_nth": 0, "text": "放量", "nth": 0}]),
             "文字之外的退出:盲看标记": lambda a: edit(a, "feedback", "f-pc-4", note_exits=[
-                {"line": "看着像持续阴跌", "text": "持续阴跌", "nth": 0}]),
+                {"line": "看着像持续阴跌", "line_nth": 0, "text": "持续阴跌", "nth": 0}]),
             "文字之外的退出:旧写法 note": lambda a: edit(a, "feedback", "f-pc-5", note_exits=[
-                {"line": "放量后放量", "text": "放量", "nth": 1}]),
+                {"line": "放量后放量", "line_nth": 0, "text": "放量", "nth": 1}]),
             "自动匹配开关": lambda a: edit(a, "feature", "w-pc-1", auto_match=False),
             "pattern 定义里的引用(原子)": lambda a: edit(a, "pattern", "new_step", definition_lines=pat_atom_lines),
         }
@@ -195,7 +195,7 @@ def main() -> int:
         check(value_of(adir, "pattern", "new_step")["definition"] == definition,
               "加了 pattern 定义里的引用之后,纯文字那一份一字不变")
         before = value_of(adir, "feedback", "f-pc-4")
-        edit(adir, "feedback", "f-pc-4", note_exits=[{"line": "看着像持续阴跌", "text": "持续阴跌", "nth": 0}])
+        edit(adir, "feedback", "f-pc-4", note_exits=[{"line": "看着像持续阴跌", "line_nth": 0, "text": "持续阴跌", "nth": 0}])
         after = value_of(adir, "feedback", "f-pc-4")
         check({k: v for k, v in after.items() if k != "note_exits"} == before and after["note"] == before["note"]
               and after["lines"] == before["lines"], "盲看标记加上退出后,原话一个字不变")

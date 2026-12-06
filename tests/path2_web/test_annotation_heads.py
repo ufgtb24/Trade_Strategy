@@ -226,7 +226,7 @@ def test_pos_conflicts_in_cut_span_and_stretch():
 
 def test_line_helpers_read_exits_as_plain_words():
     """原话里行里的退出({exit: 字},存储模块说明「退出……」)不算原子,字照样算进这一行的字和原子之外的字。"""
-    line = {"body": ["持续", {"exit": "放量", "was": "atom"}, "了", {"atom": "派发"}, {"exit": "企稳"}]}
+    line = {"body": ["持续", {"exit": "放量", "prior": "atom"}, "了", {"atom": "派发"}, {"exit": "企稳"}]}
     assert heads.line_atoms(line) == ["派发"]
     assert heads.line_text(line) == "持续放量了派发企稳"
     assert heads.outside_text(line) == "持续放量了企稳"

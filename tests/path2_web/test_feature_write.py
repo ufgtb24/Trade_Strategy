@@ -384,7 +384,7 @@ def test_check_ops_accepts_only_the_two_writes():
 def test_check_ops_carries_page_set_keys_unchanged():
     """改定义时,特征上用户在页面上定的自动匹配开关、定义里的退出原样带着放行;改了、丢了都拒(不能悄悄把开关
     翻回开着);新建的特征不能带它们。"""
-    ex = [{"line": "- 股票跌倒长期相对低位", "text": "低位", "nth": 0}]
+    ex = [{"line": "- 股票跌倒长期相对低位", "line_nth": 0, "text": "低位", "nth": 0}]
     state = {"features": [{**STATE["features"][0], "auto_match": False, "definition_exits": ex},
                           STATE["features"][1]], "charts": []}
     cur = state["features"][0]
@@ -400,7 +400,7 @@ def test_check_ops_carries_page_set_keys_unchanged():
 def test_write_keeps_auto_match_and_definition_exits(ann, tmp_path):
     """特征上关着自动匹配、定义里有退出时,会话代写定义(旧写法改成四段写法):新定义写进去,开关与退出原样留着;
     退出那一行在新定义里还在,仍对得上。"""
-    ex = [{"line": "1. 波动率相对于前期明显变小", "text": "波动率", "nth": 0}]
+    ex = [{"line": "1. 波动率相对于前期明显变小", "line_nth": 0, "text": "波动率", "nth": 0}]
     cur = _feature(ann, "w-pc-1")
     store.append_batch(ann, [_op("feature", "w-pc-1", {**cur, "auto_match": False, "definition_exits": ex},
                                  store.read_annotations(ann)["revs"]["feature"]["w-pc-1"])])

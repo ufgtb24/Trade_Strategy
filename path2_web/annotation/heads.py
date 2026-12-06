@@ -70,7 +70,8 @@ def head_symbols(state: Mapping, pattern: str) -> set:
 # ───────────────────────── 一行的原话 ─────────────────────────
 def line_atoms(line: Mapping) -> list[str]:
     """一行原话里的原子(按出现的先后,同一个原子出现几次就几项);退出了的不算(store 模块说明「退出……」)。"""
-    return [e["atom"] for e in line.get("body") or () if isinstance(e, dict) and "atom" in e]
+    m = store.body_marks(line.get("body") or [])
+    return [m["text"][s:e] for s, e in m["atoms"]]
 
 
 def line_text(line: Mapping) -> str:
@@ -80,8 +81,7 @@ def line_text(line: Mapping) -> str:
 
 def outside_text(line: Mapping) -> str:
     """一行原话里原子之外的字(按原样连起来,不去标点;行里的退出退回普通的字,算在内)。"""
-    return "".join(e if isinstance(e, str) else e["exit"] for e in line.get("body") or ()
-                   if isinstance(e, str) or "exit" in e)
+    return "".join(e for e in store.body_marks(line.get("body") or [])["body"] if isinstance(e, str))
 
 
 def record_lines(record: Mapping) -> list[dict]:
