@@ -1,6 +1,6 @@
 # 特征化：保存时补建特征记录，全部特征自动匹配，`all to text` 连同关掉自动匹配
 
-Status: ready-for-agent
+Status: needs-info
 Progress: not-started
 Blocked by: 09
 
@@ -76,3 +76,4 @@ Blocked by: 09
 ## Comments
 
 - 人审行写自建议，用户 2026-12-06 批准拆分时认可。本票合回时不再停下告知：票 09 合回前已把 spec 第 14 节整张表告诉用户。
+- 待决 2026-12-06（parallel-tickets，ticket-03）：见 [Q01](../questions/Q01-merge-record-storage.md)
