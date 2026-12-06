@@ -373,7 +373,7 @@ def against(said: Mapping, span: tuple, bars: Bars) -> dict:
 
 
 # ───────────────────────── 反馈的组 ─────────────────────────
-def group_places(picked: Mapping, features=(), history: Optional[Mapping] = None) -> list[tuple[str, list]]:
+def group_places(picked: Mapping, features, history: Optional[Mapping]) -> list[tuple[str, list]]:
     """用户自己挑的反馈(picked:{编号: 反馈})按组列出:[(组名, [(反馈编号, 行号或 None, 第几处引用或 None)])]。认引用
     照 feature_checks.record_places(features 是特征清单,history 是名字历史 by_name;写着旧名的主动引用照它认)。
     - 带 lines 的(新写法):一行里每处接上了特征的引用(主动引用、自动匹配;退出的不算)各进以特征编号为名的那一组

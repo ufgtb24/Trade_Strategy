@@ -1,12 +1,15 @@
 # 票 06 真标注与真清单拷贝上的核数
 
 ## D27 重数:处理清单里按原子写的旧编号
-- new_step/2026-11-16-1.plan.md sha256 7c70b38bcf6f77b3dcd908458766e519a67e3abe7eb7b6353d76c28214e64b81:{'atom:': 0, 'atom-group:': 0, 'escalate:atom': 0};解析不过:['全文:没有出局清单块(<!-- @outbound --> … <!-- @end -->;查过没有回不来的写法也要写,块里留空)']
-- new_step/2026-11-16-2.plan.md sha256 7b63a6baea083e8a5219b07aa874d21ccb29985f738ab4bf8cb3224a935f38c7:{'atom:': 0, 'atom-group:': 0, 'escalate:atom': 0};解析不过:['全文:没有出局清单块(<!-- @outbound --> … <!-- @end -->;查过没有回不来的写法也要写,块里留空)']
-- new_step/2026-11-19-1.plan.md sha256 d98c3aa5c87a0fdd2411d86d897a03e5769b55b13e78b8c7b41a0f65c0e83d9f:{'atom:': 0, 'atom-group:': 0, 'escalate:atom': 0};解析通过
+- new_step/2026-11-16-1.plan.md sha256 7c70b38bcf6f77b3dcd908458766e519a67e3abe7eb7b6353d76c28214e64b81:{'atom:': 0, 'atom-group:': 0, 'escalate:atom': 0};解析不过:['全文:没有出局清单块(<!-- @outbound --> … <!-- @end -->;查过没有回不来的写法也要写,块里留空)'];改动之前的 plan_marks:同上
+- new_step/2026-11-16-2.plan.md sha256 7b63a6baea083e8a5219b07aa874d21ccb29985f738ab4bf8cb3224a935f38c7:{'atom:': 0, 'atom-group:': 0, 'escalate:atom': 0};解析不过:['全文:没有出局清单块(<!-- @outbound --> … <!-- @end -->;查过没有回不来的写法也要写,块里留空)'];改动之前的 plan_marks:同上
+- new_step/2026-11-19-1.plan.md sha256 d98c3aa5c87a0fdd2411d86d897a03e5769b55b13e78b8c7b41a0f65c0e83d9f:{'atom:': 0, 'atom-group:': 0, 'escalate:atom': 0};解析通过;改动之前的 plan_marks:同上
 - 共 3 份;atom: 与 atom-group: 合计 0 处(escalate:atom 含在 atom: 里)
 
-- 标注拷贝的输入身份 sha256 5cf7a7452e53f89cd401527d52bee45abac5fafbb08cb67517c08b95b65ad204(批次文件 326 个)
+## D27 重数:账本里按原子写的旧写法
+- path2_apps/new_step/mapping.yaml sha256 6ae5f35900003ac56ac55d7fa691f788435f33695265e6677e7dde7d8307bce3:{'atom:': 0, 'atom-group:': 0, 'escalate:atom': 0, '出自原子': 0}
+
+- 标注拷贝的输入身份 sha256 5cf7a7452e53f89cd401527d52bee45abac5fafbb08cb67517c08b95b65ad204(文件 325 个)
 
 ## 补建之前(9 个说法还没有特征记录)
 - 特征 7 条;用户自己挑的反馈 20 条
@@ -41,10 +44,3 @@
 - K1 要的去处:70 项,其中引用 44 处(按状态、接没接上:{('marked', '接上'): 36, ('auto_matched', '接上'): 8});能用 feature-group: 一次覆盖的 44 处,只能逐处写 mention: 的 0 处
 
 结论:全部判据通过
-
-## 对照:改动之前的 plan_marks 解析同三份清单
-(在 scratchpad 里取 `git show c29fe63:path2_web/annotation/plan_marks.py` 当模块载入,read_plan 同三份拷贝)
-- new_step__2026-11-16-1.plan.md:全文:没有出局清单块
-- new_step__2026-11-16-2.plan.md:全文:没有出局清单块
-- new_step__2026-11-19-1.plan.md:解析通过
-和改动之后逐份相同。

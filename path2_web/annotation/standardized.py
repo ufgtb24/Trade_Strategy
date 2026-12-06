@@ -130,7 +130,7 @@ class OldIssue:
     places: tuple
 
 
-def issue_map(batches: Sequence[Batch], pattern: str, features=(), history: Optional[Mapping] = None) -> dict:
+def issue_map(batches: Sequence[Batch], pattern: str, features, history: Optional[Mapping]) -> dict:
     """旧 issue 到新组的对应:{旧组名: OldIssue}。只认这一批里由旧写法换成新写法的、这个 pattern 的用户自己挑的反馈;
     旧组名是旧 issue 值(不带的是反馈编号),新组按 heads.group_places 认这一处换之后的样子(features、history 是认引用
     用的特征清单与名字历史,升级里给这一轮定格时的)。"""

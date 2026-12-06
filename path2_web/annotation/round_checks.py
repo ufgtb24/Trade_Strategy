@@ -102,8 +102,8 @@ K1:用户原话的每一句、每处引用、每份切法记录、每段现象�
   引用),或 feature-group: 指的特征这一轮在要逐句核的记录里一处都没被引用(会话不自己加引用:R9。会话觉得一句话
   说的是某个特征、程序没认出的,在正文里写「我觉得这句说的是 X,但没算成引用它」,那一句用 text: / line: / 记录编号
   给去处)。按原子写的旧编号 atom: / atom-group: 不再收(plan_marks)。
-一句里的半句有没有去处、「被别的条件挡掉了」算不算去处、正文里写的「某条记录引用了某特征」对不对,这里查不出,由会话
-照 skill 的四条要求在那一条的正文里交代。
+一句里的半句有没有去处、「被别的条件挡掉了」算不算去处、正文里不带编号、只用话写的「某条记录引用了某特征」对不对,
+这里查不出,由会话照 skill 的四条要求在那一条的正文里交代(带编号的照上一项核,改版报告里的同样核,见「走完」)。
 
 K2(只做日期运算,不认事件类型):
 - 同一次形状(heads.shape_groups)上两份切法记录,app 在这只股票的 hit 里把这两个 node 的某两头切成同一条边界——每个同时
@@ -140,7 +140,8 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
 「基准 node 对不上的反馈」那一段里它那一行的待填已经填掉);报告里没有「待填」;「这一版按清单做了什么」
 「这一版的 invalidation」「下一轮要问你的」三节都在(Markdown 标题);清单每条的序号都在「这一版按清单做了什么」
 里以不缩进的「N.」起头出现;@defer 的每一条,在草稿按 legacy_questions(下一轮读遗留题的同一套读法)读出的
-「下一轮要问你的」各条里,有一条写着「第 N 条」;逐天题的回答都已记进逐天判断;每个 redefined 在账本里都找得到
+「下一轮要问你的」各条里,有一条写着「第 N 条」;逐天题的回答都已记进逐天判断;报告草稿里写的每个 mention: /
+feature-group: 编号都对得上定格时认出的引用(和处理清单同一个核法,R9 报告一侧;`mention:<…>` 这种说明写法不算);每个 redefined 在账本里都找得到
 用户同意的记录(只认账本:清单里的 @redefined 回答由 ledger.set_tag 挂标签时随同写进账本)。标注里有一行一行写的记录
 或切法记录时另核(重跑时连同有切法记录的股票一起跑,有行首或切法记录的股票带各 node 的事件):
 - K4:报告有「切法记录现在怎样」「你标的现象时段这一版落在哪」「会话读出、没记成你的」三节(revision 生成);
@@ -896,11 +897,16 @@ def _record_order(item) -> tuple:
     return rec["symbol"], rec.get("start") or rec["date"], rec.get("end") or rec["date"], rid
 
 
-def record_places(records: Mapping, features, history: Optional[Mapping]) -> dict:
+def places_by_record(records: Mapping, features, history: Optional[Mapping]) -> dict:
     """这几条反馈、样本原话里认出的各处引用:{记录编号: [feature_checks.Place]}(认法照 feature_checks.record_places;
-    features、history 是这一轮定格时的特征清单与名字历史,同摘要)。K1、K3 与清单编号的核对都按它。"""
+    features、history 是这一轮定格时的特征清单与名字历史,同摘要)。K1、K3 与清单、报告里编号的核对都按它。"""
     return {rid: feature_checks.record_places("sample" if "date" in rec else "feedback", rid, rec, features, history)
             for rid, rec in records.items()}
+
+
+def _line_places(places: Mapping, rid: str, k: int) -> list:
+    """places_by_record 的结果里记录 rid 第 k 行的各处引用。"""
+    return [p for p in places.get(rid, ()) if p.line == k]
 
 
 _STATE_WORD = {MARKED: "主动引用", AUTO_MATCHED: "自动匹配"}
@@ -918,7 +924,7 @@ def _line_outside(line: Mapping, places) -> str:
 
 
 def _sentence_needs(records: Mapping, places: Mapping) -> list[Need]:
-    """原话每一句、每处引用要的去处(K1 的单位,模块说明「处理清单漏项」;places 是 record_places 的结果):
+    """原话每一句、每处引用要的去处(K1 的单位,模块说明「处理清单漏项」;places 是 places_by_record 的结果):
     - 旧写法(不带 lines)的 note 有字的行不止一行:每一行一个 `line:`;同一个 issue、同一段 note 的几处共用一句话,
       写其中任一处的编号都算(编号按组里第一处排前)。只有一行的由记录编号本身覆盖(那一项在 expected 里,不在这里);
     - 一行一行写的(带 lines):引用之外的字去掉标点、空白后还剩字的,另要一个 `text:`。共享的一行(行上带同一个共享
@@ -940,7 +946,7 @@ def _sentence_needs(records: Mapping, places: Mapping) -> list[Need]:
             needs.append(Need((tok, *groups), f"{_record_text(rec)}第 {p.line} 行「{revision._short(p.line_text)}」"
                                               f"的第 {p.n} 处引用{_place_text(p)}", tok + how))
         for k, line in enumerate(rec.get("lines") or (), 1):
-            if plan_marks.has_words(_line_outside(line, [p for p in places.get(rid, ()) if p.line == k])):
+            if plan_marks.has_words(_line_outside(line, _line_places(places, rid, k))):
                 key = (line["issue"], heads.line_text(line)) if line.get("issue") else (rid, k)
                 shared.setdefault(key, (rid, rec, k, []))[3].append(plan_marks.text_token(rid, k))
     for rows, ids in old.values():
@@ -951,7 +957,7 @@ def _sentence_needs(records: Mapping, places: Mapping) -> list[Need]:
             needs.append(Need(tuple(plan_marks.line_token(rid, k) for rid in ids), why))
     for rid, rec, k, toks in shared.values():
         line = rec["lines"][k - 1]
-        rest = revision._short(_line_outside(line, [p for p in places.get(rid, ()) if p.line == k]).strip())
+        rest = revision._short(_line_outside(line, _line_places(places, rid, k)).strip())
         why = f"{_record_text(rec)}第 {k} 行「{revision._short(heads.line_text(line))}」里引用之外的字「{rest}」"
         if len(toks) > 1:
             why += f"(共享的一行,还有 {'、'.join(t.split(':', 1)[1] for t in toks[1:])},写其中任一处的编号也算)"
@@ -1180,7 +1186,7 @@ def _line_tokens(rid: str, k: int, places) -> set:
 
 
 def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Mapping, records: Mapping,
-                        mod, feature_refs: Mapping, record_mentions: Mapping) -> list[str]:
+                        mod, feature_refs: Mapping, by_record: Mapping) -> list[str]:
     """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
     node 里(或是它们的子段);不在的,覆盖那几行的清单条里要有一条在第二段(问过用户)。哪几行推出它:「读哪一段」声明里写了
     「出自」的就是那几行(按它们挂的 node 的并核:一条条件可以出自几行;其中没挂 node 的不算,都没挂就不核);没写的,取这一行
@@ -1190,7 +1196,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
     有的行对得上、有的对不上就看不出是从哪一行推出的,要用 reads 写明「出自」。读的段:
     有声明照声明;没有的照 where 的规则描述(_row_reads),读整个复合事件上的字段、或对不上 app 的,要用 reads 声明。
     只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。
-    record_mentions 是 record_places 的结果(覆盖那几行的编号按它算)。"""
+    by_record 是 places_by_record 的结果(覆盖那几行的编号按它算)。"""
     spec = _app_spec(mod)
     if spec is None:
         return []
@@ -1239,7 +1245,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
             continue
         if not (outside if declared else all(per_line)):
             continue
-        toks = set().union(*(_line_tokens(rid, k, [p for p in record_mentions.get(rid, ()) if p.line == k])
+        toks = set().union(*(_line_tokens(rid, k, _line_places(by_record, rid, k))
                              for rid, k, _ in src))
         if any(toks & set(it.tokens) for it in second):
             continue
@@ -1249,18 +1255,74 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
     return probs
 
 
+_MISSING = "这一轮标注里这个 pattern 没有 {}(反馈、盲看标记或样本)"
+_ADDED = ("会话不自己加引用:觉得这句说的是某个特征、程序没认出的,正文写「我觉得这句说的是 X,但没算成引用它」,"
+          "那一句用 text: / line: / 记录编号给去处")
+
+
+def _cited(sentences: Mapping, places: Mapping) -> set:
+    """要逐句核的记录(sentences)的原话里被引用到的特征编号。"""
+    return {f for rid in sentences for p in places.get(rid, ()) for f in p.fids}
+
+
+def _mention_problem(token: str, records: Mapping, places: Mapping, cited: set) -> Optional[str]:
+    """一个 mention: / feature-group: 编号对不上这一轮认出的引用时的一句说明,对得上(或不是这两种)为 None(R9:会话
+    写「某条记录引用了某特征」,程序核对这一处在认出的清单里)。records、places 同 _bad_tokens,cited 是 _cited 的结果。
+    写法先由 plan_marks.token_problem 核过(写法不对的这里也为 None)。"""
+    kind, _, rest = token.partition(":")
+    if kind == plan_marks.FEATURE_GROUP:
+        if rest in cited:
+            return None
+        return (f"这一轮 feedback、盲看标记、positive sample 的原话里没有哪一处引用了特征 {rest}"
+                f"(认法和页面画线同一条);{_ADDED}")
+    if kind != "mention" or (addr := plan_marks.line_address(token, kind)) is None:
+        return None
+    rid, k, i = addr
+    rec = records.get(rid)
+    if rec is None:
+        return _MISSING.format(rid)
+    lines = rec.get("lines")
+    if lines and not 1 <= k <= len(lines):
+        return f"{rid} 没有第 {k} 行(它有 {len(lines)} 行)"
+    if not lines and (why := plan_marks.line_problem(rid, rec.get("note"), k)):
+        return why
+    here = _line_places(places, rid, k)
+    if not 1 <= i <= len(here):
+        seen = "、".join(f"第 {p.n} 处{_place_text(p)}" for p in here) or "一处都没有"
+        return f"{rid} 第 {k} 行没有第 {i} 处引用(认出的是:{seen});{_ADDED}"
+    return None
+
+
+_REPORT_TOKEN = re.compile(r"(?<![\w-])((?:mention|feature-group):[^\s`<>()（）、，,;；。：.「」\"'*\[\]]+)")
+
+
+def report_mention_problems(text: str, state: Mapping, history: Optional[Mapping], pattern: str) -> list[str]:
+    """报告草稿里写的 mention: / feature-group: 编号逐个核对(R9 报告一侧,和处理清单同一个核法,见 _mention_problem):
+    写法不对的、对不上这一轮认出的引用的,每处一句。state、history 是定格时的标注状态与名字历史(同摘要、同报告)。
+    `mention:<…>` 这种带尖括号的写法说明不算编号。"""
+    samples, fbs = revision._pattern_objects(state, pattern)
+    records = {**samples, **fbs}
+    places = places_by_record(records, state["features"], history)
+    cited = _cited(_sentence_records(samples, fbs), places)
+    out = []
+    for n, line in enumerate(text.split("\n"), 1):
+        for m in _REPORT_TOKEN.finditer(line):
+            t = m.group(1)
+            why = plan_marks.token_problem(t) or _mention_problem(t, records, places, cited)
+            if why is not None:
+                out.append(f"报告草稿第 {n} 行的 {t} 对不上:{why}")
+    return out
+
+
 def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping, places: Mapping,
                 sentences: Mapping) -> list[str]:
     """清单里写的 line: / mention: / text: / stretch: / feature-group: / cut: / deny: / add: 对不上这一轮标注的,每处一句:
     记录、行不存在;旧写法的行写成了 text:,或一行一行写的写成了 line:;那一行没有第几处引用(写了一处认出的引用里
     没有的引用,R9);那一行没有现象时段、引用之外没有字;切法记录不在这个 pattern 里,或前缀和它的种类对不上;
     feature-group: 指的特征这一轮在要逐句核的记录(sentences)里一处都没被引用。records 是这个 pattern 的全部反馈
-    (不论来源)与样本,cuts 是 match.pattern_cuts 的结果,places 是 record_places(records) 的结果。"""
+    (不论来源)与样本,cuts 是 match.pattern_cuts 的结果,places 是 places_by_record(records) 的结果。"""
     by_id = {c["id"]: c for v in cuts.values() for c in v}
-    cited = {f for rid in sentences for p in places.get(rid, ()) for f in p.fids}
-    missing = "这一轮标注里这个 pattern 没有 {}(反馈、盲看标记或样本)"
-    added = ("会话不自己加引用:觉得这句说的是某个特征、程序没认出的,正文写「我觉得这句说的是 X,但没算成引用它」,"
-             "那一句用 text: / line: / 记录编号给去处")
+    cited = _cited(sentences, places)
     bad = []
     for n, it in sorted(marks.items.items()):
         for t in it.tokens:
@@ -1269,28 +1331,17 @@ def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping, pl
             if kind == "line" and (addr := plan_marks.line_address(t)) is not None:
                 rid, k = addr
                 rec = records.get(rid)
-                why = (missing.format(rid) if rec is None else
+                why = (_MISSING.format(rid) if rec is None else
                        f"{rid} 是一行一行写的,引用写 mention:{rid}/{k}/<第几处>,引用之外的字写 text:{rid}/{k}"
                        if rec.get("lines") else plan_marks.line_problem(rid, rec.get("note"), k))
-            elif kind == "mention" and (addr := plan_marks.line_address(t, kind)) is not None:
-                rid, k, i = addr
-                rec = records.get(rid)
-                here = [p for p in places.get(rid, ()) if p.line == k]
-                if rec is None:
-                    why = missing.format(rid)
-                elif rec.get("lines") and not 1 <= k <= len(rec["lines"]):
-                    why = f"{rid} 没有第 {k} 行(它有 {len(rec['lines'])} 行)"
-                elif not rec.get("lines") and plan_marks.line_problem(rid, rec.get("note"), k):
-                    why = plan_marks.line_problem(rid, rec.get("note"), k)
-                elif not 1 <= i <= len(here):
-                    seen = "、".join(f"第 {p.n} 处{_place_text(p)}" for p in here) or "一处都没有"
-                    why = f"{rid} 第 {k} 行没有第 {i} 处引用(认出的是:{seen});{added}"
+            elif kind in ("mention", plan_marks.FEATURE_GROUP):
+                why = _mention_problem(t, records, places, cited)
             elif kind in ("text", "stretch") and (addr := plan_marks.line_address(t, kind)) is not None:
                 rid, k = addr
                 rec = records.get(rid)
                 lines = (rec or {}).get("lines") or ()
                 if rec is None:
-                    why = missing.format(rid)
+                    why = _MISSING.format(rid)
                 elif not lines:
                     why = f"{rid} 是旧写法(一段 note),它的第几行写 line:{rid}/<行号>,不分行首"
                 elif not 1 <= k <= len(lines):
@@ -1300,9 +1351,6 @@ def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping, pl
                     why = f"{rid} 第 {k} 行引用之外没有字(只剩标点、空白的不用另给去处)"
                 elif kind == "stretch" and not lines[k - 1].get("stretch"):
                     why = f"{rid} 第 {k} 行没有挂现象时段"
-            elif kind == plan_marks.FEATURE_GROUP and rest not in cited:
-                why = (f"这一轮 feedback、盲看标记、positive sample 的原话里没有哪一处引用了特征 {rest}"
-                       f"(认法和页面画线同一条);{added}")
             elif kind in plan_marks.CUT_PREFIXES:
                 c = by_id.get(rest)
                 if c is None:
@@ -1384,7 +1432,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     for h in unlinked_mentions(state["features"], _mapping_at_freeze(before, m, at_freeze)):
         expected.setdefault(h.token, f"提到特征「{h.name}」（{h.fid}）、没引它任何一条的 {h.where}")
     sentences = _sentence_records(samples, fbs)
-    places = record_places({**samples, **fbs}, state["features"], history)
+    places = places_by_record({**samples, **fbs}, state["features"], history)
     for rid, why in _single_note_ids(sentences).items():
         expected.setdefault(rid, why)
     expected.update(_head_needs(sentences, cuts))
@@ -1648,7 +1696,7 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
     out.problems += plan_out.problems
 
     # 每处反馈的标签和状态;有一行一行写的记录或切法记录时,另核改版报告的几节(K4、K5)
-    state = _state_at(cfg, rnd["snapshot"]["seen"])
+    state, history = _state_history_at(cfg, rnd["snapshot"]["seen"])
     samples, picked = _picked(state, pattern)
     cuts = match.pattern_cuts(state, pattern)
     shapes = revision.has_new_shapes(state, pattern)
@@ -1691,6 +1739,7 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
         out.problems += _heads_report_problems(text, state, pattern, buys, marks)
 
     # 报告本身
+    out.problems += report_mention_problems(text, state, history, pattern)
     todo = [n for n, l in enumerate(text.split("\n"), 1) if TODO in l]
     if todo:
         out.problems.append(f"报告草稿里还有「{TODO}」:第 {'、'.join(map(str, todo[:10]))} 行"

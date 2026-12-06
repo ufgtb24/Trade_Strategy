@@ -1770,6 +1770,33 @@ def test_finish_exam_cut_needs_its_sentence(fin_heads):
     _fails(fin_heads, "c-pc-2", "这一轮当考题用(清单第 1 条)")
 
 
+def test_finish_report_mentions_must_be_recognized(env):
+    """R9 报告一侧(feature-unification spec 第 11 节 R9):报告草稿里写的 mention: / feature-group: 编号和处理清单同一个
+    核法——对不上定格时认出的引用就不过,`mention:<…>` 这种说明写法不算编号。有了特征「耗时较久」,f-pc-1 第 1 行
+    「阶跃上涨耗时较久」里自动匹配出第 1 处引用。"""
+    plan = _plan(sec1="1. 阶跃耗时\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 stretch:f-pc-1/1 cut:c-pc-2 "
+                      "feature-group:w-pc-14 -->",
+                 sec3="2. 否认\n<!-- @covers 2: deny:c-pc-3 -->")
+    fin = _fin_heads(env, _feat("w-pc-14", "耗时较久"), plan=plan)
+    assert _finish(fin, save=False).ok
+    d = rc.draft_path(fin.R)
+    text = d.read_text(encoding="utf-8")
+    head = "\n## 这一版按清单做了什么"
+
+    def with_line(extra):
+        d.write_text(text.replace(head, f"\n{extra}\n{head}", 1), encoding="utf-8")
+
+    with_line("- f-pc-1 的「耗时较久」（`mention:f-pc-1/1/1`、`feature-group:w-pc-14`；写法 "
+              "`mention:<记录编号>/<行号>/<第几处>`）")
+    assert _finish(fin, save=False).ok
+    with_line("- 我把「阶跃上涨」也算成引用（`mention:f-pc-1/1/2`、feature-group:w-pc-99；mention:f-pc-1/1。）")
+    out = _fails(fin, "的 mention:f-pc-1/1/2 对不上:f-pc-1 第 1 行没有第 2 处引用(认出的是:第 1 处「耗时较久」"
+                      "(自动匹配,w-pc-14));会话不自己加引用",
+                 "的 feature-group:w-pc-99 对不上:这一轮 feedback、盲看标记、positive sample 的原话里没有哪一处引用了"
+                 "特征 w-pc-99", "的 mention:f-pc-1/1 对不上:认不出的编号")
+    assert sum(p.startswith("报告草稿第 ") for p in out.problems) == 3, out.problems
+
+
 def test_report_and_finish_blind_stretch(env):
     """盲看标记一行一行写、挂了现象时段的,同样在「你标的现象时段这一版落在哪」里列一行;走完时少了它那一行不过。"""
     blind = _lines_fb("f-pc-7", "AAA", D[40], D[40], [_line("没放量", stretch={"start": D[35], "end": D[42]})],

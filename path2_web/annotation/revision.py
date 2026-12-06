@@ -83,7 +83,7 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
 报告开头写 app 改没改、对照的是哪两份、没比的股票;mapping 会话段写坏时写一句「会话段读不到」(原因标签没读到,
 朱红按没有标签算),否则 mapping 里的定格不是这一轮开头那份时提醒一句。
 ① 各条反馈的状态新旧对照(只列变了的;一条写成「链接（落在 node）「理由前几个字」（编号，issue 值）」,没点
-   node、没写理由的那一段就没有);随后「各组现在」(组 = 侧栏的分组,heads.group_places:旧写法的反馈一个 issue
+   node、没写理由的那一段就没有);随后「各组现在」(组 = heads.group_places 的分组,升级、处理清单的组同它:旧写法的反馈一个 issue
    一组,一行一行写的按特征(组名是特征编号)、一处接上了特征的引用都没有的一行按这一行;一处同时在几组就在几组里都算):有一处还在买、
    有一处还没评(unjudged)、有一处 lost、或这一版有一处状态变了的组各一行(标了几处、还在买几处、还没评几处、
    lost 几处、这一版变了几处),其余只给个数。「变了」= 旧状态 ≠ 新状态,
@@ -2197,7 +2197,7 @@ def _line_landing(fb: Mapping, line: Mapping, buys: Optional[AppBuys], verdicts:
 
 
 def _digest_lines(ctx_link, samples: Mapping, feedback: Mapping, buys: Mapping, verdicts: Mapping, pos_map: Mapping,
-                  cuts: Mapping, has_app: bool, features=(), history: Optional[Mapping] = None) -> list[str]:
+                  cuts: Mapping, has_app: bool, features, history: Optional[Mapping]) -> list[str]:
     """「逐行的行首」一节:这个 pattern 带 lines 的每条记录,逐行列出原话、引用与引用之外的字、行首(挂的 node 与
     对着的切法记录、现象时段)、共享标识与出处、原话日期与行首的逐头对照、现象时段逐买点日的落点。没有就不出这一节。
     引用照 feature_checks.record_places 认(features、history 是这一轮定格时的特征清单与名字历史),号同处理清单的

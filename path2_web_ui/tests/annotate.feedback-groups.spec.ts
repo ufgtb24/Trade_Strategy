@@ -4,8 +4,6 @@
 // - 没有原子的一行:共享的按共享标识成组(几处一组),不共享的按「反馈编号/第几行」自成一组;只有行首、没写字的一行也算;
 // - 旧反馈一个旧 issue 一组(组名是 issue 值,不带的是反馈编号),组上带 note 与点出的 node;
 // - 一处还红着(状态 matched),它所在的每一组都把它算进 matched;
-// - 组名与分法同会话侧 path2_web/annotation/heads.py 的 group_places(同一个例子见
-//   tests/path2_web/test_annotation_heads.py 的 test_group_places_by_atom_shared_line_and_old_issue);
 // - 组的次序照现行规则(有朱红的组在前……),一处在几组里,几组都按它排。
 import { describe, it, expect } from 'vitest'
 import {
@@ -60,7 +58,7 @@ describe('一条反馈落进哪几组(groupsOf)', () => {
 })
 
 describe('按原子分组(feedbackGroups)', () => {
-  it('和会话侧同一个例子分出同样的组(heads.group_places)', () => {
+  it('一处两个原子同时在两组、没有原子的行按行成组、旧 issue 一组', () => {
     const rows = [
       row('AAA', withLines('f-pc-1', [
         { body: [{ atom: '持续阴跌' }, '、', { atom: '回吐比例过大' }, '，坐实派发'] },

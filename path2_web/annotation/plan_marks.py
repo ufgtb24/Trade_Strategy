@@ -52,8 +52,8 @@ answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的�
   - 第 K 行行首挂的现象时段:`stretch:<记录编号>/<K>`;
 - 切法记录(按记录编号 c-…,不论挂没挂反馈、样本):拨过或认可的 `cut:<编号>`,否认 `deny:<编号>`,补认 `add:<编号>`
   (前缀要和那份记录的种类对上)。
-按原子写的旧写法 `atom:<记录编号>/<K>/<A>`、`atom-group:<原子的字>`、`escalate:atom:<原子的字>` 不再收(清单里没有这种
-存量:.scratch/feature-unification/spec.md agent 默认 D27),写了就报认不出、说明换成哪种。组名里有空格、逗号、顿号时,
+按原子写的旧写法 `atom:<记录编号>/<K>/<A>`、`atom-group:<原子的字>`、`escalate:atom:<原子的字>` 不再收
+(.scratch/feature-unification/spec.md agent 默认 D27),写了就报认不出、说明换成哪种。组名里有空格、逗号、顿号时,
 把它用「」括起来(`escalate:「…」`):解析时「」里面不切开,随后去掉这对「」。
 出局清单里的名字是会话起的短名(通常就是 where 名,如 plateau.new_hold;detector 的截断写 node 名加短名)。
 

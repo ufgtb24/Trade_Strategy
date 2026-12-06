@@ -4,7 +4,8 @@
 1. D27 重数:把各轮目录里的处理清单(outputs/annotation_rounds/<P>/*.plan.md)拷到临时目录,记下每份的 sha256;原样
    搜 `atom:`、`atom-group:`、`escalate:atom` 各几处;再用改过的 plan_marks.read_plan 逐份解析(升级认「答题那一轮」
    时会读它们,读不出就静默跳过那一轮):不许有「认不出的编号」。早期两轮的清单没有出局清单块,改动之前的
-   plan_marks 同样解析不过(结果见 real_copy_result.txt 末尾),与本票无关。
+   plan_marks 同样解析不过,与本票无关:改动之前的 plan_marks(git show 分叉点那一版,载进临时目录)同三份拷贝再解析
+   一遍,逐份对照。账本(path2_apps/*/mapping.yaml 的会话段)里按原子写的 `atom:`、`atom-group:`、「出自原子」也数一遍。
 2. 把真标注目录整份拷到临时目录(只读拷贝;断言读的是拷贝),记下输入身份(全部批次文件名 + 内容 sha256 排好后的
    sha256)。在拷贝上照这一轮会用的读法(read_annotations 的 state 与 name_history.by_name)算:
    - 原来按原子的分组(从各行原话里的 {atom} 现算,同已删的 heads.line_atoms):每个 `atom:<字>` 组里的各处
@@ -26,7 +27,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import shutil
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -34,41 +37,81 @@ from pathlib import Path
 from path2_web.annotation import heads, plan_marks, revision, round_checks, store
 
 PATTERN = "new_step"
+BASE = "c29fe63"          # 本票分支与调度分支的分叉点(改动之前的 plan_marks 取这一版)
+ROOT = Path(__file__).resolve().parents[4]
 OUT = Path(__file__).with_name("real_copy_result.txt")
+OLD_FORMS = ("atom:", "atom-group:", "escalate:atom")
 
 
 def _sha(p: Path) -> str:
+    """一个文件内容的 sha256。"""
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
 def _identity(adir: Path) -> str:
+    """标注目录的输入身份:全部批次文件名 + 内容 sha256 排好后再取 sha256。"""
     h = hashlib.sha256()
     for p in sorted(x for x in adir.iterdir() if x.is_file()):
         h.update(p.name.encode() + b"\0" + _sha(p).encode() + b"\n")
     return h.hexdigest()
 
 
+def _base_plan_marks(tmp: Path):
+    """改动之前的 plan_marks(分叉点那一版)载成一个模块,只用来对照解析结果。"""
+    src = subprocess.run(["git", "-C", str(ROOT), "show", f"{BASE}:path2_web/annotation/plan_marks.py"],
+                         check=True, capture_output=True, text=True).stdout
+    path = tmp / "plan_marks_base.py"
+    path.write_text(src, encoding="utf-8")
+    spec = importlib.util.spec_from_file_location("plan_marks_base", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod           # dataclass 要从 sys.modules 找到这个模块
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _parse(mod, path: Path) -> str:
+    """用 mod 的 read_plan 解析一份清单:「解析通过」或「解析不过:<各条问题>」。"""
+    try:
+        mod.read_plan(path)
+        return "解析通过"
+    except mod.PlanMarkError as e:
+        return f"解析不过:{e.problems}"
+
+
 def _plans(rounds: Path, tmp: Path, out: list) -> bool:
+    """D27 重数:各轮处理清单拷进临时目录,数旧编号、用改过的 plan_marks 解析,再和改动之前那一版的解析逐份对照。
+    判据:旧编号 0 处,且改过的解析不报「认不出的编号」、和改动之前的解析结论逐份相同。"""
     out.append("## D27 重数:处理清单里按原子写的旧编号")
     ok = True
     dst = tmp / "plans"
     dst.mkdir()
     files = sorted(rounds.glob("*/*.plan.md"))
+    base = _base_plan_marks(tmp)
     for f in files:
         copy = dst / f"{f.parent.name}__{f.name}"
         shutil.copyfile(f, copy)
         text = copy.read_text(encoding="utf-8")
-        counts = {k: text.count(k) for k in ("atom:", "atom-group:", "escalate:atom")}
-        try:
-            plan_marks.read_plan(copy)
-            parsed = "解析通过"
-        except plan_marks.PlanMarkError as e:      # 判据只看编号:别的毛病(早期清单没有出局清单块)与本票无关
-            parsed = f"解析不过:{e.problems}"
-            ok = ok and not any("认不出的编号" in x for x in e.problems)
-        ok = ok and not any(counts.values())
-        out.append(f"- {f.parent.name}/{f.name} sha256 {_sha(copy)}:{counts};{parsed}")
+        counts = {k: text.count(k) for k in OLD_FORMS}
+        parsed, before = _parse(plan_marks, copy), _parse(base, copy)
+        # 判据只看编号:别的毛病(早期清单没有出局清单块)改动之前同样有,与本票无关
+        ok = ok and "认不出的编号" not in parsed and parsed == before and not any(counts.values())
+        out.append(f"- {f.parent.name}/{f.name} sha256 {_sha(copy)}:{counts};{parsed};"
+                   f"改动之前的 plan_marks:{'同上' if parsed == before else before}")
     total = sum(f.read_text(encoding="utf-8").count(k) for f in files for k in ("atom:", "atom-group:"))
     out.append(f"- 共 {len(files)} 份;atom: 与 atom-group: 合计 {total} 处(escalate:atom 含在 atom: 里)")
+    out.append("")
+    return ok
+
+
+def _ledgers(out: list) -> bool:
+    """D27 重数的账本一半:各 app 的 mapping.yaml(会话账本在里面)里按原子写的旧写法几处。判据:0 处。"""
+    out.append("## D27 重数:账本里按原子写的旧写法")
+    ok = True
+    for f in sorted(ROOT.glob("path2_apps/*/mapping.yaml")):
+        text = f.read_text(encoding="utf-8")
+        counts = {k: text.count(k) for k in (*OLD_FORMS, "出自原子")}
+        ok = ok and not any(counts.values())
+        out.append(f"- {f.relative_to(ROOT)} sha256 {_sha(f)}:{counts}")
     out.append("")
     return ok
 
@@ -89,7 +132,9 @@ def _now_groups(picked: dict, features, history) -> dict:
     return {name: {(fid, k) for fid, k, _ in places} for name, places in heads.group_places(picked, features, history)}
 
 
-def _count(cfg, out: list, title: str, before: bool) -> tuple[bool, list]:
+def _count(cfg, out: list, title: str, before: bool) -> tuple[bool, list, list]:
+    """在拷贝上算一遍:原来按原子的各组在现在的分组里落在哪(before:补建之前,判据是一处不丢;否则判据是都在同名特征
+    的组里),以及 K1 要的去处。返回 (判据过没过, 引用那几项去处, 要逐句核的记录里的各处引用)。"""
     read = store.read_annotations(cfg)
     state, history = read["state"], read["name_history"]["by_name"]
     samples, fbs = revision._pattern_objects(state, PATTERN)
@@ -122,7 +167,7 @@ def _count(cfg, out: list, title: str, before: bool) -> tuple[bool, list]:
                + "、".join(f"{n}({next(f['name'] for f in features if f['id'] == n)})× {c}"
                           for n, c in sorted(feat_groups.items())))
     sentences = round_checks._sentence_records(samples, fbs)
-    places = round_checks.record_places({**samples, **fbs}, features, history)
+    places = round_checks.places_by_record({**samples, **fbs}, features, history)
     needs = round_checks._sentence_needs(sentences, places)
     mention_needs = [n for n in needs if n.tokens[0].startswith("mention:")]
     kinds = Counter()
@@ -133,10 +178,11 @@ def _count(cfg, out: list, title: str, before: bool) -> tuple[bool, list]:
     out.append(f"- K1 要的去处:{len(needs)} 项,其中引用 {len(mention_needs)} 处(按状态、接没接上:{dict(kinds)});"
                f"能用 feature-group: 一次覆盖的 {grouped} 处,只能逐处写 mention: 的 {len(mention_needs) - grouped} 处")
     out.append("")
-    return ok, mention_needs
+    return ok, mention_needs, [p for rid in sentences for p in places.get(rid, ())]
 
 
 def main() -> int:
+    """跑全部核数(见模块说明),结果写进 real_copy_result.txt;判据都过时返回 0。"""
     ap = argparse.ArgumentParser()
     ap.add_argument("real_dir")
     ap.add_argument("rounds_dir")
@@ -146,25 +192,26 @@ def main() -> int:
     tmp.mkdir(parents=True, exist_ok=False)
     out = ["# 票 06 真标注与真清单拷贝上的核数", ""]
     ok = _plans(rounds, tmp, out)
+    ok = _ledgers(out) and ok
 
     copy = tmp / "annotations"
     shutil.copytree(real, copy)
     assert copy.resolve() != real and not copy.is_symlink()
-    out += [f"- 标注拷贝的输入身份 sha256 {_identity(copy)}(批次文件 {len(list(copy.iterdir()))} 个)", ""]
+    out += [f"- 标注拷贝的输入身份 sha256 {_identity(copy)}(文件 {sum(1 for x in copy.iterdir() if x.is_file())} 个)",
+            ""]
     cfg = {"annotation_dir": str(copy), "machine": "pc"}
 
-    good, needs = _count(cfg, out, "补建之前(9 个说法还没有特征记录)", before=True)
-    ok = ok and good and all(len(n.tokens) == 1 for n in needs if "主动引用" in n.why)
+    good, needs, places = _count(cfg, out, "补建之前(9 个说法还没有特征记录)", before=True)
+    ok = ok and good and not any(p.fids for p in places if p.state == "marked")
     read = store.read_annotations(cfg)
-    words = sorted({w for _, w in ((None, n.why.split("引用「")[1].split("」")[0]) for n in needs
-                                   if "没接上特征" in n.why)})
+    words = sorted({p.text for p in places if not p.fids})
     taken = {f["name"] for f in read["state"]["features"]}
     ops = [{"kind": "feature", "id": f"w-pc-{9000 + i}", "base": None, "value": {"id": f"w-pc-{9000 + i}", "name": w}}
            for i, w in enumerate(words) if w not in taken]
     store.append_batch(cfg, ops)
     out.append(f"补建:{len(ops)} 条只有名字的特征记录({'、'.join(w for w in words)})")
     out.append("")
-    good, needs = _count(cfg, out, "补建之后", before=False)
+    good, needs, _ = _count(cfg, out, "补建之后", before=False)
     ok = ok and good and all(len(n.tokens) > 1 for n in needs)
     out.append(f"结论:{'全部判据通过' if ok else '有判据没过'}")
     OUT.write_text("\n".join(out) + "\n", encoding="utf-8")

@@ -146,7 +146,7 @@ def test_group_places_by_feature_shared_line_and_old_issue():
         ("f-pc-6/1", [("f-pc-6", 1, None)]),                  # 只有没接上的主动引用:按行成组
         ("f-pc-6/2", [("f-pc-6", 2, None)]),                  # 只有退出的:按行成组
         ("w-pc-4", [("f-pc-6", 3, 1)])]                       # 写着旧名的主动引用照名字历史认
-    assert heads.group_places(picked)[0] == ("f-pc-1/1", [("f-pc-1", 1, None)])     # 没有特征:都按行成组
+    assert heads.group_places(picked, (), None)[0] == ("f-pc-1/1", [("f-pc-1", 1, None)])     # 没有特征:都按行成组
 
 
 def test_text_dates_formats_and_years():
