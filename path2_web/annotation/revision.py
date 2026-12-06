@@ -149,8 +149,8 @@ from path2_web.annotation.changes import pattern_changes
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.feature_checks import FAILED, PICKED, by_feature
 from path2_web.annotation.ledger import IN_APP_HEADS, readings, standardizations_in
-from path2_web.annotation.mentions import AUTO_MATCHED, MARKED
-from path2_web.annotation.store import cut_span, read_annotations
+from path2_web.annotation.mentions import AUTO_MATCHED, MARKED, renamed_back
+from path2_web.annotation.store import cut_span, read_annotations, text_marks
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
 from path2_web.config import DEFAULT_CONFIG, load_config
@@ -1716,8 +1716,10 @@ def _digest_place(fb: Mapping, link: str, status: str, tag: Optional[str], buys:
 
 
 def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples: Mapping, buys: Mapping,
-                   has_app: bool, m: Optional[Mapping], cuts: Optional[Mapping] = None) -> list[str]:
-    """「issue」一节:picked 的反馈按 issue 分组(_issue_groups),每组的 nodes、note 全文、账本里指着它的条件、
+                   has_app: bool, m: Optional[Mapping], cuts: Optional[Mapping] = None, *,
+                   features: list = (), history: Optional[Mapping] = None) -> list[str]:
+    """「issue」一节:picked 的反馈按 issue 分组(_issue_groups),每组的 nodes、note 全文、账本里指着它的条件
+    (连同读法过时,_stale_readings;features、history 是这一轮的特征与名字历史,同那里)、
     各处的状态与按天拆开的买点日。有处还在买的组在前,有还没评或 lost 的其次。answer、dag 不输出。末尾是
     「还没评的日子」与「还算与正样本冲突的日子」(和改版报告同一种写法,按改之前的买点):出题问用户逐天判断时
     照它写题目正文;正样本日不出题。正样本日取这一轮定格时的标注里的正样本;cuts 是同一份标注里这个 pattern 的
@@ -1755,7 +1757,7 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
         mine = _conds_from(conds, ids)
         lines.append("- 账本：" + ("；".join(f"`{c['where']}`（{c['state'] or '没写'}）" for c in mine)
                                    if mine else "还没有条件"))
-        lines += _stale_readings(mine, picked, ids)
+        lines += _stale_readings(mine, picked, ids, features, history)
         lines.append("- 各处：")
         for fid in ids:
             fb = picked[fid]
@@ -1791,27 +1793,43 @@ def _note_block(fb: Mapping) -> list[str]:
             *[f"  - 第 {k} 行 > {text}" for k, text in rows]]
 
 
-def _stale_readings(conds: list, picked: Mapping, ids: list) -> list[str]:
+def _stale_readings(conds: list, picked: Mapping, ids: list, features: list = (),
+                    history: Optional[Mapping] = None) -> list[str]:
     """这一组记录(反馈或样本,ids;picked 是它们的 {编号: 记录})上账本条件行 conds 记的读法(ledger.readings)里,
     所指的那一行记下之后改了字(指纹对不上)或已经没有字的,逐条点出:那条读法已经不指原来那句,不再照着读。没有这样
-    的读法时为空。"""
+    的读法时为空。那一行和记下时只差一个改过名的引用(_renamed_line:一处主动引用换回旧名后指纹对得上)不算改了字;
+    features、history 是特征与名字历史(by_name),不给就只认指纹原样对上。"""
     out = []
     for row in conds:
         for r in readings(row.get("state")):
             if r.fid not in ids:
                 continue
-            now = dict(plan_marks.note_lines((picked.get(r.fid) or {}).get("note"))).get(r.line)
-            if now is not None and plan_marks.line_mark(now) == r.mark:
+            rec = picked.get(r.fid) or {}
+            now = dict(plan_marks.note_lines(rec.get("note"))).get(r.line)
+            if now is not None and any(plan_marks.line_mark(t) == r.mark
+                                       for t in (now, *_renamed_line(rec, r.line, features, history))):
                 continue
             what = "现在没有字了" if now is None else f"现在是「{_short(now.strip())}」"
             out.append(f"  - `{row['where']}` 那一行 {r.date} 记的 {r.fid} 第 {r.line} 行读法：这一行{what}")
     return ["- 读法过时（记下之后那一行的字改过，不再照着读；照现在的字重读，要记就重记一条）：", *out] if out else []
 
 
+def _renamed_line(rec: Mapping, k: int, features: list, history: Optional[Mapping]) -> list:
+    """记录 rec(反馈或样本)的 note 第 k 行改名之前可能的样子:这一行里一处改过名的主动引用换回旧名
+    (mentions.renamed_back,一次只换一处)。行号同 plan_marks「note 的行」;没有这一行为 []。"""
+    m = text_marks("sample" if str(rec.get("id", "")).startswith("s-") else "feedback", rec)
+    rows = m["text"].split("\n")
+    if not 1 <= k <= len(rows):
+        return []
+    lo = sum(len(x) + 1 for x in rows[:k - 1])
+    hi = lo + len(rows[k - 1])
+    return renamed_back(rows[k - 1], [(s - lo, e - lo) for s, e in m["atoms"] if lo <= s and e <= hi],
+                        features, history)
+
 def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mapping, buys: Mapping,
-                    has_app: bool, conds: list = ()) -> list[str]:
+                    has_app: bool, conds: list = (), history: Optional[Mapping] = None) -> list[str]:
     """「样本」一节:这个 pattern 的全部样本,和 app 相反的排前;每张带 note、结论和它收的成员框,以及账本条件行 conds
-    里挂在这张样本上、所指的那一行记下之后改了字的读法(读法过时,同 issue 一节)。"""
+    里挂在这张样本上、所指的那一行记下之后改了字的读法(读法过时,同 issue 一节;history 是名字历史)。"""
     lines = ["## 样本", ""]
     if not samples:
         return lines + ["这个 pattern 还没有样本。", ""]
@@ -1829,7 +1847,8 @@ def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mappin
                      f"{_JUDGMENT[s['judgment']]}{match_text}（{sid}）")
         if (s.get("note") or "").strip():
             lines.append(f"  - note：{_one_line(s['note'])}")
-        lines += ["  " + x for x in _stale_readings(_conds_from(list(conds), [sid]), samples, [sid])]
+        lines += ["  " + x for x in _stale_readings(_conds_from(list(conds), [sid]), samples, [sid],
+                                                    list(features.values()), history)]
         if not s["members"]:
             lines.append("  - （没收框）")
         for bid in s["members"]:
@@ -2293,8 +2312,8 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
       (round_checks.escalations,口径见它的模块说明;豁免句读 mapping 现在的会话段);
     - issue:来源是 picked 的反馈按 issue 分组(带同一个 issue 值的为一组,不带的各自一组、用反馈编号当名字)。
       每组:nodes、note 全文(旧反馈的 note 有几行时逐行标出行号,处理清单按行给去处)、账本里 from 含它任一处编号的
-      条件,以及其中所指的那一行记下之后改了字的读法(读法过时);各处:链接、target、状态、会话标签、按天拆开的
-      买点日(判法 feedback_check 的五组:范围里在买、说过还算、同一次形状上还没评、说过不算、同一次形状上是
+      条件,以及其中所指的那一行记下之后改了字的读法(读法过时;只差一个改过名的引用不算改了字);各处:链接、
+      target、状态、会话标签、按天拆开的买点日(判法 feedback_check 的五组:范围里在买、说过还算、同一次形状上还没评、说过不算、同一次形状上是
       用户正样本日的)、范围里用户自己的正样本、编号、相对上一轮是新标的还是内容(note、点出的 node、issue)改过。
       有处还在买的组在前,有还没评或 lost 的其次。末尾「还没评的日子」(逐天材料,两格待填;正样本日照列、不出题)
       与「还算与正样本冲突的日子」,和改版报告同一种写法;
@@ -2395,8 +2414,10 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
                      + _digest_mapping(m) + _digest_unlinked(state, m)
                      + _digest_changes(state_prev, state, pattern, standardized.change_items(std, pattern))
                      + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)
-                     + _digest_issues(link, picked, f_prev, samples, buys, has_app, m, cuts)
+                     + _digest_issues(link, picked, f_prev, samples, buys, has_app, m, cuts,
+                                      features=state["features"], history=read["name_history"]["by_name"])
                      + _digest_lines(link, samples, feedback, buys, verdicts, pos_map, cuts, has_app)
                      + _digest_cuts(cuts, samples, feedback, buys, has_app, conds)
                      + _digest_pos_conflicts(link, samples, picked, cuts)
-                     + _digest_samples(link, samples, boxes, features, buys, has_app, conds) + tail)
+                     + _digest_samples(link, samples, boxes, features, buys, has_app, conds,
+                                       read["name_history"]["by_name"]) + tail)

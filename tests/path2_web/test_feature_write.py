@@ -7,6 +7,8 @@ scripts/write_feature_definition.py)。全部在临时标注目录上写。
   删特征都拒;命令行里名字找不到不回退成新建;
 - 新挂的出处引文在所指处(反馈 note、账本固定句里的用户原话、旧定义的正文)逐字找不到就拒:改一个字、引了会话
   自己写的字、引了旧定义的「会话加」都算找不到;上一版已有的出处不重核;
+- 引文和反馈 note 只差一个改过名的引用(note 里那处主动引用是现在的名字,引文里是改名前的)算找得到;另外还差一个字、
+  差的那处是没标的字或没改过名的特征的引用、两处都改过名,照旧找不到(R19,票 07);命令行从同一次读标注取名字历史;
 - 存储冲突不写、先报:这个特征有冲突的修改;预览之后又被改过(base 对不上);
 - K7:释义、条目、口径有一条没挂出处就拒,都挂了放行;「会话加」的字不在措辞里也拒;
 - 定义的锁:同一编号改字、新条目用了不大于现有最大号的号、留下的条目丢了出处,都拒;释义改字只提示;
@@ -289,6 +291,58 @@ def test_quotes_must_be_found_verbatim_where_they_point():
     assert _check("一句话\n  出处：f-pc-3「一根大阳线不算」\n  出处：旧定义「跌回」\n", old=old4).quotes == []
     rep = _check("一句话\n  出处：f-pc-3「一根大阳线不算」\n  出处：旧定义「这里不该算」\n", old=old4)
     assert len(rep.quotes) == 1                                           # 出处那一行的字也不算
+
+
+def test_quote_differs_only_by_one_renamed_mention():
+    """R19:特征「企稳」改名成「稳住」之后,note 里主动引用的字换成了现名;引文还写着旧名,只差这一处就算找得到。"""
+    feats = [{"id": "w-pc-5", "name": "稳住"}, {"id": "w-pc-6", "name": "平台"}]
+    history = {"企稳": ["w-pc-5"]}
+    lines = {"f-pc-7": [["阶跃后", {"atom": "稳住"}, "才买"]],                    # 主动引用,改过名
+             "f-pc-8": [["阶跃后稳住才买"]],                                    # 没标的字
+             "f-pc-9": [["站上", {"atom": "平台"}, "才买"]],                     # 主动引用,特征没改过名
+             "f-pc-10": [[{"atom": "稳住"}, "后再", {"atom": "稳住"}]]}           # 两处都改过名
+    fbs = [{"id": fid, "note": "\n".join("".join(e if isinstance(e, str) else e["atom"] for e in b) for b in body),
+            "lines": [{"body": b} for b in body]} for fid, body in lines.items()]
+    state = {"features": feats, "charts": [{"symbol": "AAPL", "boxes": [], "samples": [], "feedback": fbs}]}
+
+    def one(src, hist=history):
+        return FW.check_definition(f"一句话\n  出处：{src}\n", OLD_FREE, state, _no_ledger, history=hist)
+
+    assert one("f-pc-7「阶跃后企稳才买」").ok
+    assert one("f-pc-7「阶跃后稳住才买」").ok                                        # 现名照旧对得上
+    for src, hist in (("f-pc-7「阶跃后企稳才买」", None),                           # 不给名字历史:不认改过名
+                      ("f-pc-7「阶跃后企稳再买」", history),                         # 另外还差一个字
+                      ("f-pc-8「阶跃后企稳才买」", history),                         # 差的那处是没标的字
+                      ("f-pc-9「站上企稳才买」", history),                            # 那处引用的特征没叫过企稳
+                      ("f-pc-10「企稳后再企稳」", history)):                          # 两处都改过名,不止差一个
+        rep = one(src, hist)
+        assert not rep.ok and len(rep.quotes) == 1 and "逐字找不到" in rep.quotes[0], (src, rep.quotes)
+    assert one("f-pc-10「企稳后再稳住」").ok
+
+
+def test_cli_takes_name_history_from_the_same_read(ann, tmp_path):
+    """命令行:特征「企稳」改名「稳住」、反馈原话里那处主动引用跟着换成现名之后,新挂的出处还写着旧名也写得进
+    (名字历史取自同一次 read_annotations)。"""
+    from tests.path2_web.test_annotation_revision import _lines_fb
+
+    def fb7(word):
+        return _lines_fb("f-pc-7", "AAPL", "2024-03-04", lines=[{"body": ["阶跃后", {"atom": word}, "才买"]}],
+                         target="point", reference={"node": "step", "spans": [["2024-03-04", "2024-03-04"]]})
+
+    store.append_batch(ann, [_op("feature", "w-pc-5", {"id": "w-pc-5", "name": "企稳"}), fb7("企稳")])
+    read = store.read_annotations(ann)
+    fb = next(f for c in read["state"]["charts"] for f in c.get("feedback", []) if f["id"] == "f-pc-7")
+    moved = fb7("稳住")
+    store.append_batch(ann, [_op("feature", "w-pc-5", {"id": "w-pc-5", "name": "稳住"},
+                                 base=read["revs"]["feature"]["w-pc-5"]),
+                             {**moved, "base": read["revs"]["feedback"]["f-pc-7"]}])
+    assert fb["note"] == "阶跃后企稳才买"
+    ok = FOUR.replace("  出处：f-pc-3「底部平稳里一根大阳线不算」\n", "  出处：f-pc-7「阶跃后企稳才买」\n")
+    code, out = _run(ann, "底部平稳", _text(tmp_path, ok))
+    assert code == 0, out
+    bad = ok.replace("阶跃后企稳才买", "阶跃后企稳再买")
+    code, out = _run(ann, "底部平稳", _text(tmp_path, bad, "bad.txt"))
+    assert code == 1 and "逐字找不到" in out
 
 
 def test_sources_already_in_the_old_definition_are_not_rechecked():

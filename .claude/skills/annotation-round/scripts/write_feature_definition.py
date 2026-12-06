@@ -150,7 +150,7 @@ def run(a, cfg: dict | None = None) -> None:
         print("没有变化，不写")
         return
     _print_changes(old, new)
-    rep = FW.check_definition(new, old or None, state, _ledger(a.mapping))
+    rep = FW.check_definition(new, old or None, state, _ledger(a.mapping), history=r["name_history"]["by_name"])
     _print_report(rep)
     base = FW.NEW_BASE if cur is None else r["revs"]["feature"][cur["id"]]
     print(f"base：{base}")

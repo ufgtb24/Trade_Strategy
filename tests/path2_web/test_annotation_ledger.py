@@ -18,11 +18,12 @@ test_annotation_revision 的假 app 与临时标注,不读真实标注、不读�
 - 会话取的读法(票 05):记在 from 含那条反馈(或样本)的行上、只记行号和那一行的指纹(不抄原话),认得回来,和引特征
   条目同在一行时两样都认得出;那一行不存在、记录不在这个 pattern 里、接的行 from 不含它、自由文字里手拼,都拒写;
   命令行给 --round 时按定格时的标注取那一行。
-- 行首新写法上的四样(票 20):出自原子、对着切法记录、读哪一段、node 改名,各自写得进、认得回来,和别的固定句同在
+- 行首新写法上的四样(票 20):出自特征、对着切法记录、读哪一段、node 改名,各自写得进、认得回来,和别的固定句同在
   一行时互不混;写法不对、对不上标注或 app 时照现行校验拒写、原文件逐字不变;自由文字里手拼拒写、原话里的同样字样
   不算;切法题的新作答(有意改、随手拨的、归哪个 node、单独一段、以哪处为准、否认的两种、原话日期就是起止)与说的是哪
-  一头认得回来,新起的切法行要写成 <node>.cut;命令行的 atom、cutref、reads、rename、cut --cuts 经 read_annotations
-  读标注。
+  一头认得回来,新起的切法行要写成 <node>.cut;命令行的 source、cutref、reads、rename、cut --cuts 经 read_annotations
+  读标注。出自特征记编号和写下时的名字,特征改名后按编号仍找得到、名字原样留着;按原子记的旧句子不再认;升级题的
+  组名按特征成组写特征编号,atom:<原子的字> 不再收(票 07)。
 """
 from __future__ import annotations
 
@@ -632,21 +633,26 @@ def test_report_counts_from_choice_and_by_session_as_in_app(env):
 # ───────────────────────── 审查后补的 ─────────────────────────
 
 def test_escalation_group_names_round_trip(mp):
-    """按组升级(票 21):原子组 atom:<原子的字>(字里可以有顿号、空格)、没有原子的一行 <反馈编号>/<行号>、共享标识,
-    写进升级题的句子后由 decisions 认回同一个组名,和清单里的 escalate:<组名>(「」括起来的去掉引号后)对得上;
-    组名里有括号的拒写。"""
+    """按组升级(票 21):特征组(特征编号)、没有引用的一行 <反馈编号>/<行号>、共享标识、旧反馈的 issue 名,写进升级题
+    的句子后由 decisions 认回同一个组名,和清单里的 escalate:<组名> 对得上;组名里有括号的拒写;按原子成组的旧写法
+    atom:<原子的字> 不再收(D27:账本里没有这种存量),原文件不变。"""
     from path2_web.annotation import plan_marks
-    for i, group in enumerate(("atom:放量、滞涨", "atom:持续 阴跌", "f-pc-2/3", "i-pc-9")):
+    for i, group in enumerate(("w-pc-3", "f-pc-2/3", "i-pc-9")):
         L.record_escalation(mp, group, ["f-pc-2"], "accept", date=f"2026-11-1{i}")
     found = [d.ids for r in _session(mp)["conditions"] for d in L.decisions(r["state"]) if d.kind == "escalation"]
-    assert found == [("atom:放量、滞涨",), ("atom:持续 阴跌",), ("f-pc-2/3",), ("i-pc-9",)]
+    assert found == [("w-pc-3",), ("f-pc-2/3",), ("i-pc-9",)]
     toks = plan_marks.parse_plan(
-        "## 一、我这一版直接改\n## 二、要你定\n1. 升级\n<!-- @covers 1: escalate:atom:「放量、滞涨」 escalate:atom:「持续 阴跌」 "
-        "escalate:f-pc-2/3 -->\n<!-- @defer 1: 下一轮 -->\n## 三、这一轮不改\n## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n"
+        "## 一、我这一版直接改\n## 二、要你定\n1. 升级\n<!-- @covers 1: escalate:w-pc-3 escalate:f-pc-2/3 -->\n"
+        "<!-- @defer 1: 下一轮 -->\n## 三、这一轮不改\n## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n"
     ).items[1].tokens
-    assert toks == tuple(f"escalate:{g[0]}" for g in found[:3])
+    assert toks == tuple(f"escalate:{g[0]}" for g in found[:2])
+    text = _read(mp)
     with pytest.raises(L.LedgerError, match="组名"):
-        L.record_escalation(mp, "atom:放量（大）", ["f-pc-2"], "accept")
+        L.record_escalation(mp, "w-pc-3（大）", ["f-pc-2"], "accept")
+    for old in ("atom:持续阴跌", "atom:放量、滞涨"):
+        with pytest.raises(L.LedgerError, match="按原子成组的旧写法"):
+            L.record_escalation(mp, old, ["f-pc-2"], "accept")
+    assert _read(mp) == text
 
 
 def test_escalation_on_two_adjacent_rows(tmp_path):
@@ -1438,65 +1444,100 @@ def _esc(text: str) -> str:
     return text.replace("(", r"\(").replace(")", r"\)").replace("|", r"\|")
 
 
-def test_atom_written_and_read_back(mp):
-    """出自原子一过:接在那一行后面,开头词不动、只动那一行,每个原子一句、认得回来(缺省会话读出,不带特征);对着特征的
-    哪一条写明谁认的;别的固定句照旧认得出;同一句不重写;新起一行要给 head。"""
-    out = L.record_atom(mp, ["持续阴跌", "回吐比例过大"], records=HEAD, where="bo.today", date="2026-11-30")
+# 这个 pattern 的反馈与样本原话里引用了各特征的行(feature_lines 的结果的样子):f-pc-2 第 1 行引用持续阴跌、派发,
+# 第 2 行引用耗时较久;s-pc-2 第 1 行引用持续阴跌;底部平稳哪儿都没被引用
+SRC_FEATURES = FEATURES + [{"id": "w-pc-41", "name": "持续阴跌"}, {"id": "w-pc-42", "name": "耗时较久"}]
+SRC_LINES = {"w-pc-41": [("f-pc-2", 1), ("s-pc-2", 1)], "w-pc-40": [("f-pc-2", 1)], "w-pc-42": [("f-pc-2", 2)]}
+
+
+def test_feature_source_written_and_read_back(mp):
+    """出自特征一过:接在那一行后面,开头词不动、只动那一行,每个特征一句「出自特征 <编号>「<名字>」」(名字或编号都
+    认得出特征)、认得回来(缺省会话读出,不带条目);对着定义里哪一条时写明谁认的;别的固定句照旧认得出;同一句不重写;
+    新起一行要给 head。"""
+    out = L.record_feature_source(mp, ["持续阴跌", "w-pc-40"], lines=SRC_LINES, features=SRC_FEATURES,
+                                  where="bo.today", date="2026-11-30")
     assert "接着写了条件 第 3 行" in out
     state = _session(mp)["conditions"][2]["state"]
-    assert state == ROW3_STATE + "；2026-11-30 出自原子「持续阴跌」；2026-11-30 出自原子「回吐比例过大」"
+    assert state == ROW3_STATE + "；2026-11-30 出自特征 w-pc-41「持续阴跌」；2026-11-30 出自特征 w-pc-40「派发」"
     assert _changed(BASE, _read(mp)) == [_lines().index(ROW3) + 1]
-    assert [(a.date, a.atom, a.feature, a.part, a.by) for a in L.atom_sources(state)] == [
-        ("2026-11-30", "持续阴跌", None, None, "session"), ("2026-11-30", "回吐比例过大", None, None, "session")]
+    assert [(a.date, a.fid, a.name, a.part, a.by) for a in L.feature_sources(state)] == [
+        ("2026-11-30", "w-pc-41", "持续阴跌", None, "session"), ("2026-11-30", "w-pc-40", "派发", None, "session")]
     assert [d.kind for d in L.decisions(state)] == ["said"] and L.cites(state) == []
     text = _read(mp)
-    assert L.record_atom(mp, ["持续阴跌"], records=HEAD, where="bo.today") == "这一行已经记了这几句,没写"
+    assert L.record_feature_source(mp, ["w-pc-41"], lines=SRC_LINES, features=SRC_FEATURES,
+                                   where="bo.today") == "这一行已经记了这几句,没写"
     assert _read(mp) == text
-    L.record_atom(mp, ["持续阴跌"], records=HEAD, feature="派发", item="有一种就算 2", features=FEATURES,
-                  where="bo.calm", date="2026-11-30")
-    L.record_atom(mp, ["持续阴跌"], records=HEAD, feature="w-pc-40", item="有一种就算 1 / 口径 1", features=FEATURES,
-                  by="user", where="bo.calm", date="2026-11-30")
-    state = _session(mp)["conditions"][1]["state"]
-    assert state.endswith("；2026-11-30 出自原子「持续阴跌」，会话读出是 w-pc-40「派发」有一种就算 2"
-                          "；2026-11-30 出自原子「持续阴跌」，用户定是 w-pc-40「派发」有一种就算 1 / 口径 1")
-    got = L.atom_sources(state)
-    assert [(a.feature, a.name, a.role, a.number, a.measure, a.part, a.by) for a in got] == [
+    L.record_feature_source(mp, ["派发"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
+                            where="bo.today", date="2026-11-30")
+    L.record_feature_source(mp, ["w-pc-40"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 1 / 口径 1",
+                            by="user", where="bo.today", date="2026-11-30")
+    state = _session(mp)["conditions"][2]["state"]
+    assert state.endswith("；2026-11-30 出自特征 w-pc-40「派发」，有一种就算 2（会话读出）"
+                          "；2026-11-30 出自特征 w-pc-40「派发」，有一种就算 1 / 口径 1（用户定）")
+    got = L.feature_sources(state)[2:]
+    assert [(a.fid, a.name, a.role, a.number, a.measure, a.part, a.by) for a in got] == [
         ("w-pc-40", "派发", "有一种就算", 2, None, "有一种就算 2", "session"),
         ("w-pc-40", "派发", "有一种就算", 1, 1, "有一种就算 1 / 口径 1", "user")]
-    assert [d.kind for d in L.decisions(state)] == ["outbound"] and L.cites(state) == []
+    assert [d.kind for d in L.decisions(state)] == ["said"] and L.cites(state) == []
     with pytest.raises(L.LedgerError, match="--head"):
-        L.record_atom(mp, ["耗时较久"], records=HEAD, where="step.long", new=True, from_ids=["f-pc-2"])
-    L.record_atom(mp, ["耗时较久"], records=HEAD, where="step.long", new=True, from_ids=["f-pc-2"], head="unmeasured",
-                  date="2026-11-30")
+        L.record_feature_source(mp, ["耗时较久"], lines=SRC_LINES, features=SRC_FEATURES, where="step.long", new=True,
+                                from_ids=["f-pc-2"])
+    L.record_feature_source(mp, ["耗时较久"], lines=SRC_LINES, features=SRC_FEATURES, where="step.long", new=True,
+                            from_ids=["f-pc-2"], head="unmeasured", date="2026-11-30")
     assert _session(mp)["conditions"][-1] == {"where": "step.long", "from": ["f-pc-2"],
-                                              "state": "unmeasured 2026-11-30 出自原子「耗时较久」"}
+                                              "state": "unmeasured 2026-11-30 出自特征 w-pc-42「耗时较久」"}
+
+
+def test_feature_source_found_by_id_after_rename(mp):
+    """记下之后特征改了名:按编号仍找得到这一行,写下时的名字原样留着;用新名字再记同一个特征(同一条)认得出是
+    同一个,不重写。"""
+    L.record_feature_source(mp, ["持续阴跌"], lines=SRC_LINES, features=SRC_FEATURES, where="bo.today",
+                            date="2026-11-30")
+    renamed = [dict(f, name="缓慢阴跌") if f["id"] == "w-pc-41" else f for f in SRC_FEATURES]
+    rows = _session(mp)["conditions"]
+    hit = [(i, s.name) for i, r in enumerate(rows, 1) for s in L.feature_sources(r["state"]) if s.fid == "w-pc-41"]
+    assert hit == [(3, "持续阴跌")]
+    text = _read(mp)
+    assert L.record_feature_source(mp, ["缓慢阴跌"], lines=SRC_LINES, features=renamed,
+                                   where="bo.today") == "这一行已经记了这几句,没写"
+    assert _read(mp) == text
 
 
 @pytest.mark.parametrize("call, pattern", [
-    (lambda p: L.record_atom(p, ["高位出货"], records=HEAD, where="bo.today"),
-     "这个 pattern 的标注里没有原子「高位出货」;有的是: 回吐比例过大、持续阴跌、耗时较久"),
-    (lambda p: L.record_atom(p, ["持续阴"], records=HEAD, where="bo.today"), "没有原子「持续阴」"),      # 逐字比
-    (lambda p: L.record_atom(p, ["耗时较久"], records=HEAD, where="bo.calm"),
-     "原子「耗时较久」出现在 f-pc-2,这一行的 from 里一条都没有"),
-    (lambda p: L.record_atom(p, ["耗时较久"], records=HEAD, where="step.long", new=True, from_ids=["s-pc-2"],
-                             head="noted"), "--from 里一条都没有"),
-    (lambda p: L.record_atom(p, ["持续阴跌", "耗时较久"], records=HEAD, feature="派发", item="有一种就算 2",
-                             features=FEATURES, where="bo.today"), "--feature 只能配一个 --atom"),
-    (lambda p: L.record_atom(p, ["持续阴跌"], records=HEAD, feature="派发", features=FEATURES, where="bo.today"),
-     "--feature 和 --item 要一起给"),
-    (lambda p: L.record_atom(p, ["持续阴跌"], records=HEAD, feature="派发", item="有一种就算 3", features=FEATURES,
-                             where="bo.today"), "现在的定义里没有「有一种就算 3」"),
-    (lambda p: L.record_atom(p, ["持续阴跌"], records=HEAD, feature="派发", item="有一种就算 2", features=FEATURES,
-                             by="both", where="bo.today"), "谁认的只能是"),
-    (lambda p: L.append_condition(p, "出自原子「持续阴跌」", where="bo.today"), "这一句改用 atom"),
+    (lambda p: L.record_feature_source(p, ["高位出货"], lines=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
+     "标注里没有叫「高位出货」的特征"),
+    (lambda p: L.record_feature_source(p, ["底部平稳"], lines=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
+     "这个 pattern 的反馈与样本原话里没有引用特征「底部平稳」(w-pc-8);引用了的有: 持续阴跌（w-pc-41）、派发（w-pc-40）、"
+     "耗时较久（w-pc-42）"),
+    (lambda p: L.record_feature_source(p, ["耗时较久"], lines=SRC_LINES, features=SRC_FEATURES, where="bo.calm"),
+     "特征 w-pc-42 在 f-pc-2 的原话里被引用,这一行的 from 里一条都没有"),
+    (lambda p: L.record_feature_source(p, ["耗时较久"], lines=SRC_LINES, features=SRC_FEATURES, where="step.long",
+                                       new=True, from_ids=["s-pc-2"], head="noted"), "--from 里一条都没有"),
+    (lambda p: L.record_feature_source(p, ["持续阴跌", "派发"], lines=SRC_LINES, features=SRC_FEATURES,
+                                       item="有一种就算 2", where="bo.today"), "--item 只能配一个 --feature"),
+    (lambda p: L.record_feature_source(p, ["派发"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 3",
+                                       where="bo.today"), "现在的定义里没有「有一种就算 3」"),
+    (lambda p: L.record_feature_source(p, ["持续阴跌"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
+                                       where="bo.today"), "定义不是四段写法"),
+    (lambda p: L.record_feature_source(p, ["派发"], lines=SRC_LINES, features=SRC_FEATURES, item="有一种就算 2",
+                                       by="both", where="bo.today"), "谁认的只能是"),
+    (lambda p: L.record_feature_source(p, [], lines=SRC_LINES, features=SRC_FEATURES, where="bo.today"),
+     "要给至少一个 --feature"),
+    (lambda p: L.append_condition(p, "出自特征 w-pc-41「持续阴跌」", where="bo.today"), "这一句改用 source"),
 ])
-def test_atom_refused(mp, call, pattern):
-    """出自原子一不过:原子不在这个 pattern 的标注里(逐字比)、不在这一行 from 的记录上、特征与原子配不上或条目不在、
-    自由文字里手拼,都拒写,原文件逐字不变;原话里的同样字样不算。"""
+def test_feature_source_refused(mp, call, pattern):
+    """出自特征一不过:特征不在标注里、这个 pattern 的原话里没引用它、引用它的记录不在这一行 from 里、条目给了几个特征、
+    条目不在定义里、自由文字里手拼,都拒写,原文件逐字不变;原话里的同样字样不算。"""
     with pytest.raises(L.LedgerError, match=_esc(pattern)):
         call(mp)
     assert _read(mp) == BASE
-    assert L.atom_sources("noted 2026-11-30 两轮之间用户定：「2026-11-30 出自原子「持续阴跌」」") == []
+    assert L.feature_sources("noted 2026-11-30 两轮之间用户定：「2026-11-30 出自特征 w-pc-41「持续阴跌」」") == []
+
+
+def test_old_atom_source_sentence_is_not_recognized():
+    """按原子记的旧句子「出自原子「…」」不再认(现有账本里没有这种存量):它只是普通的字,也不当成出自特征。"""
+    assert L.feature_sources("by_session 2026-11-30 门槛；2026-11-30 出自原子「持续阴跌」") == []
+    assert not hasattr(L, "atom_sources")
 
 
 def test_cut_ref_written_and_read_back(mp):
@@ -1679,40 +1720,46 @@ def test_cut_new_row_on_none_is_refused_even_when_a_none_row_exists(one_none):
     assert _read(one_none) == before
 
 
-def test_atom_with_paired_quotes_reads_back(mp):
-    """原子的字里带成对的「」:写进去认得回来,字不变。"""
-    recs = {"f-pc-1": {"id": "f-pc-1", "pattern": "p", "lines": [{"body": [{"atom": "他说「不行」"}]}]}}
-    L.record_atom(mp, ["他说「不行」"], records=recs, where="bo.no_chase", date="2026-11-30")
-    assert [a.atom for a in L.atom_sources(_session(mp)["conditions"][0]["state"])] == ["他说「不行」"]
+def test_feature_source_name_with_brackets_refused(mp):
+    """特征名里带「」或「；」:写进句子会认不回来,拒写并请用户在页面上改名,原文件不变。"""
+    feats = [{"id": "w-pc-9", "name": "他说「不行」"}]
+    with pytest.raises(L.LedgerError, match="写进账本会认不回来"):
+        L.record_feature_source(mp, ["w-pc-9"], lines={"w-pc-9": [("f-pc-1", 1)]}, features=feats,
+                                where="bo.no_chase")
+    assert _read(mp) == BASE
 
 
 def _head_cfg(tmp_path):
-    """临时标注目录:AAA 一条带行首的反馈 f-pc-2(两行,原子「持续阴跌」「耗时较久」)和一份切法记录 c-pc-1(step)。"""
+    """临时标注目录:特征持续阴跌(w-pc-41)、耗时较久(w-pc-42);AAA 一条带行首的反馈 f-pc-2(两行,主动引用「持续阴跌」
+    「耗时较久」)和一份切法记录 c-pc-1(step)。"""
     from path2_web.annotation import store
     adir = tmp_path / "annotations"
     adir.mkdir()
     cfg = {"annotation_dir": str(adir), "machine": "pc"}
     lines = [_line({"atom": "持续阴跌"}, "，坐实派发", nodes=[("step", [(D[18], D[20])])]),
              _line("阶跃上涨", {"atom": "耗时较久"})]
-    store.append_batch(cfg, [_lines_fb("f-pc-2", "AAA", D[20], lines=lines, target="point", reference=_ref(D[20])),
+    feats = [{"kind": "feature", "id": f, "base": None, "value": {"id": f, "name": n}}
+             for f, n in (("w-pc-41", "持续阴跌"), ("w-pc-42", "耗时较久"))]
+    store.append_batch(cfg, [*feats, _lines_fb("f-pc-2", "AAA", D[20], lines=lines, target="point",
+                                               reference=_ref(D[20])),
                              _cut("c-pc-1", "AAA", [(D[18], D[20])], node="step", end=D[21])])
     return cfg
 
 
 def test_ledger_cli_head_subcommands_read_annotations(mp, tmp_path, capsys):
-    """命令行的 atom、cutref、reads、cut --cuts 经 read_annotations 读这个 pattern 现在的标注;对不上的以 1 退出、
+    """命令行的 source、cutref、reads、cut --cuts 经 read_annotations 读这个 pattern 现在的标注;对不上的以 1 退出、
     文件不动;rename 不读标注。"""
     cfg = _head_cfg(tmp_path)
     cli = _script("ledger")
     run = lambda *args: cli.main(["p", "--mapping", str(mp), "--date", "2026-11-30", *args], cfg=cfg)
-    assert run("atom", "--where", "bo.today", "--atom", "高位出货") == 1
-    assert capsys.readouterr().out.startswith("没写：这个 pattern 的标注里没有原子「高位出货」;有的是: 持续阴跌、耗时较久")
+    assert run("source", "--where", "bo.today", "--feature", "高位出货") == 1
+    assert capsys.readouterr().out.startswith("没写：标注里没有叫「高位出货」的特征")
     assert run("cutref", "--where", "bo.today", "--cuts", "c-pc-9") == 1
     assert capsys.readouterr().out.startswith("没写：这个 pattern 的标注里没有切法记录 c-pc-9")
     assert run("reads", "--where", "bo.today", "--node", "step", "--line", "f-pc-2/3") == 1
     assert capsys.readouterr().out.startswith("没写：f-pc-2 没有第 3 行")
     assert _read(mp) == BASE
-    assert run("atom", "--where", "bo.today", "--atom", "持续阴跌") == 0
+    assert run("source", "--where", "bo.today", "--feature", "持续阴跌") == 0
     assert run("cutref", "--where", "bo.today", "--cuts", "c-pc-1") == 0
     assert run("reads", "--where", "bo.today", "--node", "step", "--line", "f-pc-2/2") == 0
     assert run("cut", "--where", "step.cut", "--new", "--from", "f-pc-2", "--choice", "to:plat", "--end", "end",
@@ -1720,12 +1767,32 @@ def test_ledger_cli_head_subcommands_read_annotations(mp, tmp_path, capsys):
     assert run("rename", "old_plat", "plat", "--new") == 0
     rows = _session(mp)["conditions"]
     state = rows[2]["state"]
-    assert [a.atom for a in L.atom_sources(state)] == ["持续阴跌"]
+    assert [(a.fid, a.name) for a in L.feature_sources(state)] == [("w-pc-41", "持续阴跌")]
     assert [(r.ids, r.nodes) for r in L.cut_refs(state)] == [(("c-pc-1",), ("step",))]
     assert L.reads(state)[0].lines == (("f-pc-2", 2),)
     assert [(d.value, d.end) for d in L.decisions(rows[-2]["state"])] == [("to:plat", "end")]
     assert L.cut_refs(rows[-2]["state"])[0].ids == ("c-pc-1",)
     assert rows[-1] == {"where": "plat", "from": [], "state": "noted 2026-11-30 node 改名：old_plat → plat"}
+
+
+def test_ledger_cli_source_after_feature_rename(mp, tmp_path):
+    """命令行 source 经 read_annotations 读特征与名字历史:特征改名之后,写着旧名的主动引用照名字历史认成它,用现在的
+    名字或编号都记得进,句中记的是现在的名字;给 --round 按定格时的标注(那时还叫旧名)记旧名。"""
+    from path2_web.annotation import store
+    cfg = _head_cfg(tmp_path)
+    rnd = tmp_path / "2026-11-30-1.json"
+    rnd.write_text('{"pattern": "p", "snapshot": {"seen": {"pc": 1}}}', encoding="utf-8")
+    rev = store.read_annotations(cfg)["revs"]["feature"]["w-pc-41"]
+    store.append_batch(cfg, [{"kind": "feature", "id": "w-pc-41", "base": rev,
+                              "value": {"id": "w-pc-41", "name": "缓慢阴跌"}}])
+    cli = _script("ledger")
+    run = lambda *args: cli.main(["p", "--mapping", str(mp), "--date", "2026-11-30", *args], cfg=cfg)
+    assert run("source", "--where", "bo.today", "--feature", "缓慢阴跌") == 0
+    assert run("source", "--where", "step.long", "--new", "--from", "f-pc-2", "--head", "noted",
+               "--feature", "持续阴跌", "--round", str(rnd)) == 0
+    rows = _session(mp)["conditions"]
+    assert [(a.fid, a.name) for a in L.feature_sources(rows[2]["state"])] == [("w-pc-41", "缓慢阴跌")]
+    assert [(a.fid, a.name) for a in L.feature_sources(rows[-1]["state"])] == [("w-pc-41", "持续阴跌")]
 
 
 # ───────────────────────── 旧反馈标准化那一批 ─────────────────────────

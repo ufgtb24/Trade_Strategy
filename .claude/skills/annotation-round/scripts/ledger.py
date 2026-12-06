@@ -48,10 +48,12 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
                                                        缺省 noted。F 要是这个 pattern 的反馈或样本、第 K 行要有字(读
                                                        标注只经 read_annotations;给 --round 按这一轮定格时的标注,
                                                        指纹取你读到的那一版字,不给按现在的)
-    atom (--where W | --row N) --atom A... [--feature F --item I [--user]] [--round R] [--new [--from ID...] --head H]
-                                                       写明这条条件出自哪几个原子(原子的字逐字照标注,要出现在这一行
-                                                       from 的某条记录里);--feature/--item:这个原子对着特征 F 的哪
-                                                       一条(句中写「会话读出」,--user 写「用户定」)
+    source (--where W | --row N) --feature F... [--item I [--user]] [--round R] [--new [--from ID...] --head H]
+                                                       写明这条条件出自哪几个特征(F 写编号或名字;句中记编号和写下时
+                                                       的名字;每个特征要在这一行 from 的某条记录的原话里被引用,主动
+                                                       引用、自动匹配都算,退出的不算);--item:对着这个特征定义里的
+                                                       哪一条(只配一个 --feature;句中写「会话读出」,--user 写「用户
+                                                       定」)
     cutref (--where W | --row N) --cuts CID... [--round R] [--new [--from ID...] --head H]
                                                        写明这条条件对着哪几份切法记录(要是这个 pattern 的)
     reads (--where W | --row N) --node NODE... [--line RID/K...] [--round R] [--new [--from ID...] --head H]
@@ -62,7 +64,7 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
     standardize --batch B --table T [--answers A]     记旧反馈标准化那一批:新起 noted 行(where none,from 是这一批换了的
                                                        这个 pattern 的记录,读标注只经 store),句中写批次、表文件、用户
                                                        每道题的回答
-    atom、cutref、reads、rename 读标注只经 read_annotations;不是 --mapping 试跑时,node 名要是这个 app 现在的 node
+    source、cutref、reads、rename 读标注只经 read_annotations;不是 --mapping 试跑时,node 名要是这个 app 现在的 node
     (rename 的旧名不能还在)。
 
 接着写已有的行时,where 重名(老账本里可能有)就用 --row 指明(条件的行号,从 1 起;可以和 --where 一起给)。--new
@@ -164,7 +166,7 @@ def _parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("escalation", help="升级题的作答")
     p.add_argument("--issue", required=True, help="组名(同摘要「升级」:旧反馈是 i-pc-1 这种 issue 值,不带的写那一处的"
-                                                  "反馈编号;一行一行写的是 atom:<原子的字>、共享标识或 <反馈编号>/<行号>)")
+                                                  "反馈编号;一行一行写的是特征编号 w-…、共享标识或 <反馈编号>/<行号>)")
     p.add_argument("--ids", nargs="+", required=True, help="这一组各处的反馈编号")
     p.add_argument("--answer", required=True, choices=["accept", "hindsight", "retranslate", "mark"])
     p.add_argument("--charts", help="去图上标时:哪几张图")
@@ -206,13 +208,12 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--line", type=int, required=True, help="note 的第几行(按换行数,从 1 起;只有一行的写 1)")
     p.add_argument("--text", required=True, help="会话取的读法(会话自己的话)")
 
-    p = sub.add_parser("atom", help="写明这条条件出自哪几个原子")
+    p = sub.add_parser("source", help="写明这条条件出自哪几个特征")
     row_args(p)
-    p.add_argument("--atom", nargs="+", required=True, help="原子的字(逐字照标注)")
-    p.add_argument("--feature", help="这个原子对着的特征(名字或编号;只配一个 --atom)")
-    p.add_argument("--item", help="对着那个特征的哪一条:「有一种就算 2」这种写法")
-    p.add_argument("--user", action="store_true", help="原子对着哪一条是用户在题里答的(缺省记成会话读出)")
-    p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注核原子(两轮之间不给)")
+    p.add_argument("--feature", nargs="+", required=True, help="特征的编号(w-…)或名字,照摘要「按特征分组」")
+    p.add_argument("--item", help="对着这个特征定义里的哪一条:「有一种就算 2」这种写法(只配一个 --feature)")
+    p.add_argument("--user", action="store_true", help="对着哪一条是用户在题里答的(缺省记成会话读出)")
+    p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注核引用(两轮之间不给)")
 
     p = sub.add_parser("cutref", help="写明这条条件对着哪几份切法记录")
     row_args(p)
@@ -260,9 +261,9 @@ def _features(cfg) -> list:
     return read_annotations(cfg if cfg is not None else load_config())["state"]["features"]
 
 
-def _state(cfg, pattern: str, round_file: str | None) -> dict:
-    """标注的状态(只经 read_annotations 读;cfg 缺省读网页那份配置)。给了 round 文件就按它定格时的标注(快照里的
-    seen),否则按现在的。"""
+def _read(cfg, pattern: str, round_file: str | None) -> tuple[dict, dict]:
+    """标注的状态和名字历史 by_name(只经 read_annotations 读;cfg 缺省读网页那份配置)。给了 round 文件就按它定格时的
+    标注(快照里的 seen),否则按现在的。"""
     from path2_web.annotation.store import read_annotations
     from path2_web.config import load_config
     seen = None
@@ -271,7 +272,13 @@ def _state(cfg, pattern: str, round_file: str | None) -> dict:
         if rnd.get("pattern") != pattern:
             raise ValueError(f"round 文件 {round_file} 是 pattern {rnd.get('pattern')!r} 的,不是 {pattern!r}")
         seen = rnd["snapshot"]["seen"]
-    return read_annotations(cfg if cfg is not None else load_config(), as_of=seen)["state"]
+    r = read_annotations(cfg if cfg is not None else load_config(), as_of=seen)
+    return r["state"], r["name_history"]["by_name"]
+
+
+def _state(cfg, pattern: str, round_file: str | None) -> dict:
+    """标注的状态(时点同 _read)。"""
+    return _read(cfg, pattern, round_file)[0]
 
 
 def _records(cfg, pattern: str, round_file: str | None) -> dict:
@@ -349,11 +356,11 @@ def run(a, cfg: dict | None = None) -> str:
     if a.cmd == "reading":
         return L.record_reading(path, a.fid, a.line, a.text, records=_records(cfg, a.pattern, a.round), where=a.where,
                                 row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
-    if a.cmd == "atom":
-        feats = _features(cfg) if a.feature else ()
-        return L.record_atom(path, a.atom, records=_records(cfg, a.pattern, a.round), feature=a.feature, item=a.item,
-                             features=feats, by="user" if a.user else "session", where=a.where, row=a.row, new=a.new,
-                             from_ids=a.from_ids, head=a.head, **d, **kw)
+    if a.cmd == "source":
+        state, history = _read(cfg, a.pattern, a.round)
+        return L.record_feature_source(path, a.feature, lines=L.feature_lines(state, a.pattern, history),
+                                       features=state["features"], item=a.item, by="user" if a.user else "session",
+                                       where=a.where, row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)
     if a.cmd == "cutref":
         return L.record_cut_ref(path, a.cuts, cut_records=_cut_records(cfg, a.pattern, a.round), where=a.where,
                                 row=a.row, new=a.new, from_ids=a.from_ids, head=a.head, **d, **kw)

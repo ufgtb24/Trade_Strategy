@@ -10,7 +10,9 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 - 出处挂了没有:释义、每条条目、每条口径下都挂了出处;「会话加」标出的字在那一条的措辞里找得到。只查得出
   有没有挂、有没有标,查不出措辞是不是越出了原话,那一层靠用户看全文时确认。例图不要求挂出处(用户在题里选
   「这里不算」也会记成例图,那不是他说出内容的话),挂了的照样核;
-- 出处引文:这一次新挂的出处,引的原话在它所指的地方逐字找得到(写法见下);
+- 出处引文:这一次新挂的出处,引的原话在它所指的地方逐字找得到(写法见下);指着反馈的,和 note 只差一个改过名的
+  引用(note 里那一处主动引用是特征现在的名字,引文里是它以前的名字)也算找得到(mentions.renamed_back),别的差异
+  照旧报;
 - 定义的锁(上一版是四段写法时):同一编号的条目、口径措辞不改字;新加的条目取这一段现有最大号之后的号,新加的
   口径取这一条现有最大号之后的号;留下来的释义、条目、口径、例图,原来挂的出处一条不少。删掉、改了的编号不复用,
   只查得出「不小于现有最大号」这一半:更早删掉的最大号,上一版里已经看不到;
@@ -23,7 +25,8 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 ----------
 一行「出处：<所指处><原话>」。原话用「」括起,可以连着几段(「…」「…」),里面可以嵌套「」;最后一个」之后
 不再有字。所指处三种:
-    f-pc-107「跌回去了」             这条反馈的 note(新写法的反馈是各行原话连起来的那个 note)
+    f-pc-107「跌回去了」             这条反馈的 note(新写法的反馈是各行原话连起来的那个 note;只差一个改过名的
+                                     引用也算,见上)
     账本 new_step 2026-11-22「…」     这个 pattern 的会话账本里,这一天记下的固定句里的用户原话(ledger.decisions 认出的
                                      quote;理由、改法这些会话自己写的字不算)
     旧定义「…」                       这个特征现在存着的定义(写之前那一版)。旧写法在整段原文里找;四段写法
@@ -33,7 +36,7 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 只核这一次新挂的出处:上一版里已经有的出处字串(写下时核过,或是用户在页面上自己写的)不重核,所以它指的那条
 反馈 note 后来改了、删了,出处照样常挂、不删。
 
-纯计算:状态、旧定义、账本都由调用方读好传进来。
+纯计算:状态、名字历史、旧定义、账本都由调用方读好传进来。
 """
 from __future__ import annotations
 
@@ -44,6 +47,8 @@ from typing import Callable, Mapping, Optional
 from path2_web.annotation.feature_definition import (
     SESSION_ADDED, Definition, Example, _parts_by_key, diff_definitions, parse_definition)
 from path2_web.annotation.ledger import decisions
+from path2_web.annotation.mentions import renamed_back
+from path2_web.annotation.store import text_marks
 from path2_web.config import MACHINE_PATTERN
 
 FEEDBACK, LEDGER, OLD_DEFINITION = "feedback", "ledger", "old_definition"
@@ -154,9 +159,16 @@ def _old_texts(old_text: Optional[str]) -> list[str]:
     return out
 
 
-def _feedback_notes(state: Mapping) -> dict:
-    """状态里全部反馈:{编号: note}。"""
-    return {f["id"]: f.get("note") or "" for c in state.get("charts", []) for f in c.get("feedback", [])}
+def _feedback_notes(state: Mapping, history: Optional[Mapping] = None) -> dict:
+    """状态里全部反馈:{编号: [note, 改名前可能的样子…]}。后几样是 note 里一处改过名的主动引用换回旧名的样子
+    (mentions.renamed_back;history 是名字历史 by_name):引文和它们之一逐字对得上,就是只差一个改过名的引用。"""
+    features = state.get("features", [])
+    out = {}
+    for c in state.get("charts", []):
+        for f in c.get("feedback", []):
+            m = text_marks("feedback", f)
+            out[f["id"]] = [f.get("note") or "", *renamed_back(m["text"], m["atoms"], features, history)]
+    return out
 
 
 def _ledger_quotes(rows: list, date: str) -> list[str]:
@@ -176,7 +188,7 @@ def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, 
     if src.kind == FEEDBACK:
         if src.fid not in notes:
             return [f"{head}：标注里没有反馈 {src.fid}"]
-        where, texts = f"反馈 {src.fid} 的 note", [notes[src.fid]]
+        where, texts = f"反馈 {src.fid} 的 note", notes[src.fid]
     elif src.kind == LEDGER:
         try:
             rows = ledger(src.pattern)
@@ -276,9 +288,11 @@ def _notices(old: Definition, new: Definition) -> list[str]:
     return []
 
 
-def check_definition(new_text: str, old_text: Optional[str], state: Mapping, ledger: LedgerRows) -> Report:
+def check_definition(new_text: str, old_text: Optional[str], state: Mapping, ledger: LedgerRows,
+                     history: Optional[Mapping] = None) -> Report:
     """写之前的全部核对(见模块说明)。old_text 是这个特征现在存着的定义(新建的为 None);state 是 read_annotations
-    的 state;ledger 按 pattern 名给账本条件行。"""
+    的 state,history 是同一次读出的名字历史(name_history.by_name;不给就不认改过名的引用);ledger 按 pattern 名给
+    账本条件行。"""
     new, old = parse_definition(new_text), parse_definition(old_text)
     rep = Report(format=_format_problems(new), notices=_notices(old, new))
     if not new.structured:
@@ -286,7 +300,7 @@ def check_definition(new_text: str, old_text: Optional[str], state: Mapping, led
     rep.attached = _attached_problems(new)
     rep.lock = _lock_problems(old, new)
     known = {s for _, obj in (_entries(old) if old.structured else []) for s in obj.sources}
-    notes = _feedback_notes(state)
+    notes = _feedback_notes(state, history)
     for part, obj in _entries(new):
         for raw in obj.sources:
             if raw in known:

@@ -1,6 +1,7 @@
 """认引用:用户写的一段文字里,哪几处写到了哪个特征、各是三种状态里的哪一种。页面画线、提示列表的处数、会话读原话都
 照这一条规则(规格见 .scratch/feature-unification/spec.md 第 2 节「认的规则」、第 6 节「没标的字只认现在的名字」
-「写着旧名的残留主动引用照改名记录认」)。纯函数,不读存储:输入由调用方读好传进来。
+「写着旧名的残留主动引用照改名记录认」)。纯函数,不读存储:输入由调用方读好传进来。另有 renamed_back:会话核存下的
+引文时用的「改名前可能的样子」,不是认法(见它的说明)。
 
 前端 path2_web_ui/src/annotate/mentions.ts 是同一条规则的另一份实现;两份都要逐例通过共用例句表
 tests/path2_web/fixtures/mention_examples.json(唯一的事实来源,不另抄答案)。改这里的认法,两边和例句表一起改。
@@ -162,3 +163,31 @@ def mentions(body: Body, kind: Optional[str], features: Sequence[Mapping], *, ow
             at = b
         scan(at, e)
     return sorted(out, key=lambda m: m.s)
+
+
+def renamed_back(text: str, atoms: Sequence, features: Sequence[Mapping],
+                 history: Optional[Mapping] = None) -> list:
+    """text 改名之前可能的样子,会话拿存下的引文(特征定义的出处、账本里读法所指的那一行)对现在的原话时用:只差一个
+    改过名的引用的算对上,别的差异照旧报(规格 .scratch/feature-unification/spec.md 第 11 节 R19、agent 默认 D21)。
+    这不是认法,前端没有对应,也不进共用例句表。
+
+    改名把主动引用里的字换成新名字(规格第 6 节),所以只看主动引用:atoms 是 text 里各处主动引用的 [起, 止)
+    (store.text_marks / body_marks 的 atoms)。一处的字正是某个特征现在的名字(features 同 mentions,名字去掉首尾
+    BLANK 后比),而名字历史 history({旧名: [特征编号…]},同 mentions)里这个特征以前还叫过别的名字,就把这一处换成
+    其中一个旧名,得出一种样子;一次只换一处(两处都改过名的不在内)。没标的字、没改过名的特征的引用不换。返回全部
+    这样的样子(不含 text 本身),没有为 []。"""
+    current: dict = {}
+    for f in features:
+        name = (f.get("name") or "").strip(BLANK)
+        if name:
+            current.setdefault(name, []).append(f["id"])
+    former: dict = {}
+    for old, fids in (history or {}).items():
+        for fid in fids:
+            former.setdefault(fid, []).append(old)
+    out = []
+    for s, e in atoms:
+        word = text[s:e]
+        olds = dict.fromkeys(o for fid in current.get(word, ()) for o in former.get(fid, ()) if o != word)
+        out += [text[:s] + o + text[e:] for o in olds]
+    return out
