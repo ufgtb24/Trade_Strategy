@@ -43,8 +43,8 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
 - 两种对不上(只看算进次数的两种原话:用户自己挑的反馈、正样本):
   · 正样本的原话说到某个特征,它收的框里却没有直接框它、属性也没标「是」;
   · 原话引用了 X(反馈按 start～end,正样本按样本日),而 X 的定义「例图（不算）」里有同一只股票、日子碰上的一张。
-    例图的日子照 example_days(只给了起点的从起点起 OPEN_DAYS 个交易日);交易日由调用方给,给不了而例图只给了
-    起点的,列成核不了。
+    例图的日子照 example_days(只给了起点的从起点起 OPEN_DAYS 个交易日);交易日由调用方给。例图只给了起点、记录又
+    不在起点之前就完了,而给的交易日里取不出这张例图的日子(没给这只股票,或给的那段够不着起点)时,列成核不了。
 
 K6 的口径
 --------
@@ -369,12 +369,16 @@ def by_feature(state: Mapping, pattern: str, *, history: Optional[Mapping] = Non
                 for ex in defs[fid].examples:
                     if ex.counts or ex.symbol != p.record.symbol:
                         continue
-                    if ex.end is None and p.record.symbol not in (dates or {}):
-                        excluded.append(ExcludedDay(p, fid, ex, checked=False))
+                    if ex.end is not None:
+                        days = [ex.start, ex.end]
+                    elif p.record.end < ex.start:            # 记录在例图起点之前就完了,碰不上
                         continue
-                    days = example_days(ex, (dates or {}).get(p.record.symbol, ())) if ex.end is None \
-                        else [ex.start, ex.end]
-                    if days and days[0] <= p.record.end and p.record.start <= days[-1]:
+                    else:
+                        days = example_days(ex, (dates or {}).get(p.record.symbol, ()))
+                        if not days:                         # 拿不到这只股票那几天的交易日
+                            excluded.append(ExcludedDay(p, fid, ex, checked=False))
+                            continue
+                    if days[0] <= p.record.end and p.record.start <= days[-1]:
                         excluded.append(ExcludedDay(p, fid, ex))
 
     unl = tuple((text, tuple((history or {}).get(text, ())), tuple(ps)) for text, ps in unlinked.items())

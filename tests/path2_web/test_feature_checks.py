@@ -247,6 +247,11 @@ def test_by_feature_lists_two_kinds_of_mismatch():
         ("f-pc-4", "w-pc-2", "CCC", True), ("f-pc-6", "w-pc-2", "DDD", True)]
     bf = FC.by_feature(state, "p")
     assert [(e.place.record.rid, e.checked) for e in bf.excluded_days] == [("f-pc-4", True), ("f-pc-6", False)]
+    bf = FC.by_feature(state, "p", dates={"DDD": []})                 # 给了这只股票、却是空的:同样核不了
+    assert [(e.place.record.rid, e.checked) for e in bf.excluded_days] == [("f-pc-4", True), ("f-pc-6", False)]
+    early = _fb("f-pc-7", "DDD", "2024-04-29", "派发")              # 在例图起点之前就完了:碰不上,不列成核不了
+    charts[2]["feedback"].append(early)
+    assert "f-pc-7" not in [e.place.record.rid for e in FC.by_feature(state, "p").excluded_days]
 
 
 # ───────────────────────── K6 ─────────────────────────
