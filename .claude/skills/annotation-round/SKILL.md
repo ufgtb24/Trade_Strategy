@@ -276,7 +276,7 @@ uv run python -c "from path2_web.annotation.revision import revision_report; pri
 
 ### 8. 记账，走完
 
-**先读 [references/ledger.md](references/ledger.md)**，照它用 `ledger.py` 把这一轮记进会话段：这一轮改 app 推出的每条条件一行（实施了的 `pending` 行接着写、换成现在的开头词）；照某个特征定义里某一条写的条件，用 `cite` 写明对的是哪一条（ledger.md「引特征条目」）；会话取的读法、只当理由不译成条件的半句，用 `reading --round <R>` 记在那一行旁边（ledger.md「读法」）；一行一行写的记录推出的条件，另用 `atom`、`cutref`、`reads` 记出自哪个原子、对着哪几份切法记录、读哪一段，改了 node 名的记 `rename`（ledger.md「行首上的几样」）；`.plan.md` 里出局核对、升级、切法等题的回答（切法题一个 node 一行，`<node>.cut`）；各处反馈的原因标签。
+**先读 [references/ledger.md](references/ledger.md)**，照它用 `ledger.py` 把这一轮记进会话段：这一轮改 app 推出的每条条件一行（实施了的 `pending` 行接着写、换成现在的开头词）；照某个特征定义里某一条写的条件，用 `cite` 写明对的是哪一条（ledger.md「引特征条目」）；会话取的读法、只当理由不译成条件的半句，用 `reading --round <R>` 记在那一行旁边（ledger.md「读法」）；一行一行写的记录推出的条件，另用 `source`、`cutref`、`reads` 记出自哪个特征、对着哪几份切法记录、读哪一段，改了 node 名的记 `rename`（ledger.md「行首上的几样」）；`.plan.md` 里出局核对、升级、切法等题的回答（切法题一个 node 一行，`<node>.cut`）；各处反馈的原因标签。
 
 ```bash
 uv run python .claude/skills/annotation-round/scripts/check.py finish <R>
@@ -355,7 +355,7 @@ uv run python .claude/skills/annotation-round/scripts/cutoff_chart.py <股票> <
 | 读不出 | 「<这一轮的哪份东西> 读不出来，我先停在这里」：存的对照（round 文件）、处理清单、抽的那份、app 的 mapping 文件 |
 | 函数名、脚本名、子命令、错误码、第几步 | 不说 |
 | 反馈编号、样本编号、issue 编号 | 用理由原话、「股票 + 日期」指代 |
-| 切法记录编号、`<node>.cut`、「出自原子」「对着切法记录」「读哪一段」这几句 | 「你在 <股票> <日期> 那一处把 <他的词> 的终点拨到了 <日期>」「这条条件读的是 <他的词> 那一段」；原子直接用它的字 |
+| 切法记录编号、`<node>.cut`、「出自特征」「对着切法记录」「读哪一段」这几句 | 「你在 <股票> <日期> 那一处把 <他的词> 的终点拨到了 <日期>」「这条条件读的是 <他的词> 那一段」；特征直接用它现在的名字，不报编号 |
 | 端点的四种（切出来的、跟着相邻段、参数定死、跟着买点日） | 说这一头在 app 里是怎么来的：「这一头是 app 按形状切的」「这一头总在买点前一天」「这一头是往前固定数 15 根」 |
 | where 名、node 名 | 用它对到的用户的词；必须提英文名时带上用户的词 |
 
