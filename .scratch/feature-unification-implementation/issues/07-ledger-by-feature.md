@@ -1,7 +1,8 @@
 # 账本按特征记出处
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-07 @ worktree impl/07-ledger-by-feature
 Blocked by: 04
 
 ## Purpose
