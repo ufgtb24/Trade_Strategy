@@ -35,23 +35,26 @@ answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的�
 - 反馈 f-<机器>-<n>、样本 s-<机器>-<n>、特征 w-<机器>-<n>(就是摘要里的编号);
 - 账本里的待办行(pending 行):`pending:<那一行的 where>`;
 - 上一份报告「下一轮要问你的」第 K 条(摘要里的遗留题号):`legacy:K`;
-- 该升级的 issue:`escalate:<issue 名>`(issue 名同摘要:带 issue 值的写 issue 值,如 i-pc-1;不带的写它那一处的
-  反馈编号);
+- 该升级的组:`escalate:<组名>`(组名同摘要「升级」:旧写法的反馈是 issue 名——带 issue 值的写 issue 值,如 i-pc-1,
+  不带的写它那一处的反馈编号;一行一行写的是特征组的特征编号 w-…、共享的一行的共享标识,或 `<反馈编号>/<行号>`);
 - 抽看(看你没标过的股票)答「不是」的买点:`pool:<股票>/<YYYY-MM-DD>`;
 - 出局清单里要问的那一处:`out:<出局清单里的名字>`;
 - 提到特征名、却没引它任何一条的条件(摘要「提到特征名、没引它任何一条的条件」那一节):`cite:<where>/<特征编号>`;
 - 旧写法(不带 lines)记录 note 的第 K 行(note 有几行时,每一行另要一个去处;行号见下「note 的行」):
   `line:<记录编号>/<K>`,记录编号是反馈 f-… 或样本 s-…;
-- 一行一行写的记录(带 lines;行号就是 lines 的下标,从 1 起,同摘要「逐行的行首」):
-  - 第 K 行里第 A 个原子(按这一行里出现的先后,同一个原子出现几次就占几个号):`atom:<记录编号>/<K>/<A>`;
-  - 一个原子在这一轮里的全部出现处(反馈、盲看标记、样本都算),一次覆盖:`atom-group:<原子的字>`;
-  - 第 K 行里原子之外的字(去掉标点、空白后还剩字的才要):`text:<记录编号>/<K>`;
+- 原话里的引用(一行一行写的和旧写法都有;行号同上,一行一行写的就是 lines 的下标,从 1 起,同摘要「逐行的行首」):
+  - 第 K 行里第 N 处引用(主动引用、自动匹配一起按位置数,没接上的主动引用也占号,退出的不占号;号同摘要「逐行的
+    行首」「按特征分组」):`mention:<记录编号>/<K>/<N>`;
+  - 一个特征在这一轮里被引用的全部各处(反馈、盲看标记、正样本的原话都算),一次覆盖:`feature-group:<特征编号>`;
+    没接上的主动引用(没有特征编号)不进任何特征组,只能逐处写 mention:;
+- 一行一行写的记录:
+  - 第 K 行里引用之外的字(去掉标点、空白后还剩字的才要):`text:<记录编号>/<K>`;
   - 第 K 行行首挂的现象时段:`stretch:<记录编号>/<K>`;
 - 切法记录(按记录编号 c-…,不论挂没挂反馈、样本):拨过或认可的 `cut:<编号>`,否认 `deny:<编号>`,补认 `add:<编号>`
   (前缀要和那份记录的种类对上)。
-`atom:` 两用,看后面跟什么:跟 `<记录编号>/<K>/<A>` 是上面那一处原子;组名(升级、各组的名字)里的 `atom:<原子的字>`
-只出现在 `escalate:` 后面(`escalate:atom:<原子的字>`)。原子的字、组名里有空格、逗号、顿号时,把它用「」括起来
-(`atom-group:「放量、滞涨」`、`escalate:atom:「放量、滞涨」`):解析时「」里面不切开,随后去掉这对「」。
+按原子写的旧写法 `atom:<记录编号>/<K>/<A>`、`atom-group:<原子的字>`、`escalate:atom:<原子的字>` 不再收
+(.scratch/feature-unification/spec.md agent 默认 D27),写了就报认不出、说明换成哪种。组名里有空格、逗号、顿号时,
+把它用「」括起来(`escalate:「…」`):解析时「」里面不切开,随后去掉这对「」。
 出局清单里的名字是会话起的短名(通常就是 where 名,如 plateau.new_hold;detector 的截断写 node 名加短名)。
 
 note 的行(note_lines、old_note_lines、line_problem、line_mark、line_token;处理清单的 line: 编号、账本里记的读法、
@@ -59,8 +62,8 @@ note 的行(note_lines、old_note_lines、line_problem、line_mark、line_token;
 --------------------------------------------------------------------------------------------------------
 note 按换行拆开,第 K 行就是第 K 段(从 1 起;只有空白的行也占一个号,但不算一行话、不要求去处)。不认用户自己写
 的「1.」「2.」:有的 note 没写编号。行号与标准化后一行一行的写法(lines)的下标一致:旧 note 只在已有的换行处拆。
-要逐行给去处的只有旧写法(不带 lines)里有字的行不止一行的 note(old_note_lines);一行一行写的新写法按原子与原子之外
-的字核(has_words),单行 note 由记录编号本身覆盖。
+要逐行给去处的只有旧写法(不带 lines)里有字的行不止一行的 note(old_note_lines);一行一行写的新写法按引用与引用之外
+的字核(has_words),单行 note 由记录编号本身覆盖;两种写法里的引用都另要逐处的去处。
 line_mark 是一行字的短指纹(去掉首尾空白后的 sha1 前 6 位):账本里的读法连同它记下,那一行的字后来改了,摘要据此
 看得出这条读法指的已不是原来那句。
 
@@ -103,10 +106,13 @@ _RID = re.compile(r"^[fs]-[^\s,，、:：/]+-\d+$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _CID = re.compile(r"^c-[^\s,，、:：/]+-\d+$")
 CUT_PREFIXES = ("cut", "deny", "add")     # 切法记录的编号前缀:就是它的种类名(heads.cut_form)
+FEATURE_GROUP = "feature-group"           # 一个特征被引用的全部各处一次覆盖的编号前缀
 _TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<组名>、pool:<股票>/<日期>、"
                 "out:<出局清单里的名字>、cite:<where>/<特征编号>、line:<记录编号>/<行号>、"
-                "atom:<记录编号>/<行号>/<第几个原子>、atom-group:<原子的字>、text:<记录编号>/<行号>、"
+                "mention:<记录编号>/<行号>/<第几处引用>、feature-group:<特征编号>、text:<记录编号>/<行号>、"
                 "stretch:<记录编号>/<行号>、cut: / deny: / add:<切法记录编号>")
+_OLD_ATOM = ("按原子写的旧写法不再收:一处引用写 mention:<记录编号>/<行号>/<第几处引用>(号照摘要「逐行的行首」),"
+             "一个特征的全部各处写 feature-group:<特征编号>,升级的组写 escalate:<组名>(特征组的组名是特征编号)")
 _TOKEN = re.compile(r"(?:「[^」]*」|[^\s,，、「])+")
 
 
@@ -213,6 +219,8 @@ def token_problem(token: str) -> Optional[str]:
     if _ID.match(token):
         return None
     kind, sep, rest = token.partition(":")
+    if kind in ("atom", "atom-group") or (kind == "escalate" and rest.startswith("atom:")):
+        return f"认不出的编号 {token!r}:{_OLD_ATOM}"
     if sep and rest:
         if kind in ("pending", "escalate", "out"):
             return None
@@ -228,9 +236,9 @@ def token_problem(token: str) -> Optional[str]:
                 return None
         if kind == "line" and line_address(token) is not None:
             return None
-        if kind in ("atom", "text", "stretch") and line_address(token, kind) is not None:
+        if kind in ("mention", "text", "stretch") and line_address(token, kind) is not None:
             return None
-        if kind == "atom-group":
+        if kind == FEATURE_GROUP and _ID.match(rest) and rest.startswith("w-"):
             return None
         if kind in CUT_PREFIXES and _CID.match(rest):
             return None
@@ -244,24 +252,24 @@ def line_token(rid: str, k) -> str:
 
 def line_address(token: str, kind: str = "line"):
     """一行(或一行里的一处)的编号拆开:kind 是 line / text / stretch 时 `<kind>:<记录编号>/<K>` → (记录编号, K);
-    kind 是 atom 时 `atom:<记录编号>/<K>/<A>` → (记录编号, K, A)。前缀不是 kind、或写法不对(记录编号是 f-… 或 s-…,
-    K、A 要是正整数)返回 None。"""
+    kind 是 mention 时 `mention:<记录编号>/<K>/<N>` → (记录编号, K, N)。前缀不是 kind、或写法不对(记录编号是 f-… 或
+    s-…,K、N 要是正整数)返回 None。"""
     head, sep, rest = token.partition(":")
     parts = rest.split("/")
-    want = 3 if kind == "atom" else 2
+    want = 3 if kind == "mention" else 2
     if (head == kind and sep and len(parts) == want and _RID.match(parts[0])
             and all(x.isdigit() and int(x) > 0 for x in parts[1:])):
         return (parts[0], *map(int, parts[1:]))
     return None
 
 
-def atom_token(rid: str, k: int, a: int) -> str:
-    """记录 rid 第 k 行第 a 个原子在处理清单里的编号。"""
-    return f"atom:{rid}/{k}/{a}"
+def mention_token(rid: str, k: int, n: int) -> str:
+    """记录 rid 第 k 行第 n 处引用在处理清单里的编号(n 同 feature_checks.Place.n)。"""
+    return f"mention:{rid}/{k}/{n}"
 
 
 def text_token(rid: str, k: int) -> str:
-    """记录 rid 第 k 行原子之外的字在处理清单里的编号。"""
+    """记录 rid 第 k 行引用之外的字在处理清单里的编号。"""
     return f"text:{rid}/{k}"
 
 
@@ -270,15 +278,13 @@ def stretch_token(rid: str, k: int) -> str:
     return f"stretch:{rid}/{k}"
 
 
-def group_token(atom: str) -> str:
-    """一个原子在这一轮全部出现处的编号 `atom-group:<原子的字>`(字里有空格、逗号、顿号时用「」括起来,解析时去掉)。"""
-    return f"atom-group:{_quoted(atom)}"
+def feature_group_token(fid: str) -> str:
+    """一个特征在这一轮被引用的全部各处的编号 `feature-group:<特征编号>`。"""
+    return f"{FEATURE_GROUP}:{fid}"
 
 
 def escalate_token(group: str) -> str:
     """升级的组在处理清单里的编号 `escalate:<组名>`(组名里有空格、逗号、顿号时用「」括起来)。"""
-    if group.startswith("atom:"):
-        return f"escalate:atom:{_quoted(group[5:])}"
     return f"escalate:{_quoted(group)}"
 
 
@@ -295,7 +301,7 @@ def _quoted(text: str) -> str:
 
 
 def has_words(text: Optional[str]) -> bool:
-    """一段字去掉标点、空白后还剩不剩字(一行原话里原子之外的字只剩标点、空白时,不另要去处)。"""
+    """一段字去掉标点、空白后还剩不剩字(一行原话里引用之外的字只剩标点、空白时,不另要去处)。"""
     return any(not ch.isspace() and not unicodedata.category(ch).startswith("P") for ch in text or "")
 
 

@@ -7,17 +7,18 @@
 - 缺段名、段名重复或次序错、缺出局清单块、块没收尾、标记没在一行里收尾、认不出的标记或编号、序号重复、回答指向
   不在第二段的条、同一天既还算又不算等,都报错,并写明是第几行;几处错一次报全;
 - note 的行号按换行数、空白行占号不列出,和 line: 编号、账本里的读法共用;
-- 一行一行写的记录与切法记录的编号(atom:、atom-group:、text:、stretch:、cut:、deny:、add:)认得出、写错的报错;
-  原子的字、组名用「」括起来时里面不切开。
+- 原话里的引用与切法记录的编号(mention:、feature-group:、text:、stretch:、cut:、deny:、add:)认得出、写错的报错;
+  组名用「」括起来时里面不切开;按原子写的旧编号(atom:、atom-group:、escalate:atom:)不再收,报错写明换成哪种(票 06,
+  .scratch/feature-unification/spec.md D27:清单里没有这种存量)。
 """
 from __future__ import annotations
 
 import pytest
 
-from path2_web.annotation.plan_marks import (PlanMarkError, atom_token, cut_token, escalate_token, group_token, has_words,
-                                             line_address, line_mark, line_problem, line_token, note_lines,
-                                             old_note_lines, parse_plan, plan_path, read_plan, stretch_token, text_token,
-                                             token_problem)
+from path2_web.annotation.plan_marks import (PlanMarkError, cut_token, escalate_token, feature_group_token, has_words,
+                                             line_address, line_mark, line_problem, line_token, mention_token,
+                                             note_lines, old_note_lines, parse_plan, plan_path, read_plan, stretch_token,
+                                             text_token, token_problem)
 
 PLAN = """# new_step 2026-11-18-1 处理清单
 
@@ -203,24 +204,39 @@ def test_line_token_and_note_lines():
 
 
 def test_new_shape_tokens():
-    """一行一行写的记录与切法记录的编号(D24):atom:<记录>/<行>/<第几个>、atom-group:<原子的字>、text:<记录>/<行>、
-    stretch:<记录>/<行>、cut: / deny: / add:<切法记录编号>;写法不对的认不出。原子的字、组名里有空格、逗号、顿号时用「」
-    括起来,解析时「」里面不切、随后去掉这对「」。"""
-    for ok in ("atom:f-pc-1/2/1", "atom:s-pc-3/1/2", "atom-group:持续阴跌", "text:f-pc-1/2", "stretch:f-pc-1/1",
-               "cut:c-pc-3", "deny:c-pc-5", "add:c-upc-7", "escalate:atom:持续阴跌", "escalate:f-pc-1/2"):
+    """原话里的引用与切法记录的编号:mention:<记录>/<行>/<第几处>、feature-group:<特征编号>、text:<记录>/<行>、
+    stretch:<记录>/<行>、cut: / deny: / add:<切法记录编号>;写法不对的认不出。组名里有空格、逗号、顿号时用「」括起来,
+    解析时「」里面不切、随后去掉这对「」。"""
+    for ok in ("mention:f-pc-1/2/1", "mention:s-pc-3/1/2", "feature-group:w-pc-4", "text:f-pc-1/2", "stretch:f-pc-1/1",
+               "cut:c-pc-3", "deny:c-pc-5", "add:c-upc-7", "escalate:w-pc-4", "escalate:f-pc-1/2"):
         assert token_problem(ok) is None, ok
-    for bad in ("atom:f-pc-1/2", "atom:f-pc-1/0/1", "text:f-pc-1", "text:w-pc-1/1", "stretch:f-pc-1/x",
-                "cut:f-pc-1", "deny:c-pc", "atom-group:", "claim:f-pc-1/1"):
+    for bad in ("mention:f-pc-1/2", "mention:f-pc-1/0/1", "mention:w-pc-1/1/1", "text:f-pc-1", "text:w-pc-1/1",
+                "stretch:f-pc-1/x", "cut:f-pc-1", "deny:c-pc", "feature-group:", "feature-group:持续阴跌",
+                "feature-group:f-pc-1", "claim:f-pc-1/1"):
         assert token_problem(bad) is not None, bad
-    assert line_address("atom:f-pc-1/2/3", "atom") == ("f-pc-1", 2, 3)
+    assert line_address("mention:f-pc-1/2/3", "mention") == ("f-pc-1", 2, 3)
     assert line_address("text:f-pc-1/2", "text") == ("f-pc-1", 2) and line_address("text:f-pc-1/2") is None
-    assert (atom_token("f-pc-1", 2, 1), text_token("f-pc-1", 2), stretch_token("s-pc-1", 1)) == (
-        "atom:f-pc-1/2/1", "text:f-pc-1/2", "stretch:s-pc-1/1")
+    assert (mention_token("f-pc-1", 2, 1), text_token("f-pc-1", 2), stretch_token("s-pc-1", 1)) == (
+        "mention:f-pc-1/2/1", "text:f-pc-1/2", "stretch:s-pc-1/1")
     assert cut_token({"id": "c-pc-1"}) == "cut:c-pc-1" and cut_token({"id": "c-pc-2", "deny": True}) == "deny:c-pc-2"
     assert cut_token({"id": "c-pc-3", "add": True}) == "add:c-pc-3"
-    assert group_token("放量、滞涨") == "atom-group:「放量、滞涨」" and group_token("持续阴跌") == "atom-group:持续阴跌"
-    assert escalate_token("atom:a b") == "escalate:atom:「a b」" and escalate_token("i-pc-1") == "escalate:i-pc-1"
+    assert feature_group_token("w-pc-4") == "feature-group:w-pc-4"
+    assert escalate_token("a b") == "escalate:「a b」" and escalate_token("i-pc-1") == "escalate:i-pc-1"
     plan = PLAN.replace("<!-- @covers 2: w-pc-8 -->",
-                        "<!-- @covers 2: w-pc-8 atom-group:「放量、滞涨」、escalate:atom:「a b」,text:f-pc-1/1 -->")
-    assert parse_plan(plan).items[2].tokens == ("w-pc-8", "atom-group:放量、滞涨", "escalate:atom:a b", "text:f-pc-1/1")
+                        "<!-- @covers 2: w-pc-8 feature-group:w-pc-8、escalate:「a b」,text:f-pc-1/1 -->")
+    assert parse_plan(plan).items[2].tokens == ("w-pc-8", "feature-group:w-pc-8", "escalate:a b", "text:f-pc-1/1")
+
+
+def test_atom_tokens_no_longer_accepted():
+    """按原子写的旧编号不再收(D27:清单里没有这种存量):atom:、atom-group:、escalate:atom: 都报认不出,并写明一处引用、
+    一个特征的全部各处、升级的组现在各怎么写。"""
+    for old in ("atom:f-pc-1/2/1", "atom-group:持续阴跌", "escalate:atom:持续阴跌"):
+        why = token_problem(old)
+        assert why is not None and "按原子写的旧写法不再收" in why and "mention:" in why and "feature-group:" in why, old
+    with pytest.raises(PlanMarkError) as e:
+        parse_plan(PLAN.replace("<!-- @covers 2: w-pc-8 -->", "<!-- @covers 2: w-pc-8 atom-group:持续阴跌 -->"))
+    assert any("atom-group:持续阴跌" in p and "旧写法" in p for p in e.value.problems)
+
+
+def test_has_words():
     assert has_words("，坐实派发") and has_words("→") and not has_words("，、。 ") and not has_words(None)

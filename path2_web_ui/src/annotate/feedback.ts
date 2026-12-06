@@ -36,8 +36,8 @@
  *   · 一次保存要动哪些记录(planIssueSave):这一处带不带 issue 值、同一批里还要改哪些别的处。后端要求带同一个
  *     issue 值的各处内容相同,所以改共享内容必须一批改完;
  *   · 和几处共享(sharedPlaces,图上记号的悬停):旧形状数它的 issue,一行一行写的数它共享得最多的那一行。
- * - 侧栏分组(groupsOf、feedbackGroups,原子反馈 spec 第 4 节「分组键只用原子」;分法与组名同会话侧
- *   path2_web/annotation/heads.py 的 group_places):一个原子一组,一处有几个原子就同时在几组;一行一行写的反馈里
+ * - 侧栏分组(groupsOf、feedbackGroups,原子反馈 spec 第 4 节「分组键只用原子」;会话侧
+ *   path2_web/annotation/heads.py 的 group_places 按特征分组,和这里的分法、组名不同):一个原子一组,一处有几个原子就同时在几组;一行一行写的反馈里
  *   没有原子的一行按这一行成组(共享的按共享标识);旧形状照旧一个 issue 一组。面板里挑旧 issue、改共享内容仍按
  *   上面的 issueGroups,和侧栏的分组是两回事;
  *   · 组的次序(sortFeedbackGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;同档按组里
@@ -500,8 +500,8 @@ export function sharedPlaces(rows: readonly FeedbackRow[]): Record<string, numbe
 // ── 侧栏分组:按原子(原子反馈 spec 第 4 节「分组键只用原子」、第 7 节) ──
 
 /**
- * 侧栏 feedback 页的一组,分法与组名同会话侧(path2_web/annotation/heads.py 的 group_places,摘要「按原子分组」、
- * 轮次检查的升级都用它),页面上看到的组就是会话报告里的组:
+ * 侧栏 feedback 页的一组(会话侧的摘要、升级用 path2_web/annotation/heads.py 的 group_places,按特征分组,
+ * 和这里的组不同):
  * - atom:一个原子,组名 `atom:<原子的字>`;一处的原话里有几个原子,就同时在几组里;
  * - line:一行一行写的反馈里没有原子的一行(只有行首、没写字的一行也算),组名是它的共享标识,不共享的是
  *   `<反馈编号>/<第几行>`(行从 1 起);

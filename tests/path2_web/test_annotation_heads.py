@@ -9,8 +9,9 @@
   说它的那个样本照样认得回;同一次形状的两个正样本照旧共用一份);一块同时对着拨过的和补认时 block_cuts 两份都给、
   block_cut 取拨过的;record_day:样本是样本日,反馈没有;
 - 「按你的切法」(hit_user_spans)只用拨过 / 认可的,补认、否认不算;
-- 原子组:每个原子各进一组(一行两个原子就在两组);没有原子的共享行按共享标识成组、不共享的按「反馈编号/行号」;
-  旧反馈按 issue 值或反馈编号;
+- 反馈的组(票 06):一行里接上了特征的每处引用(主动引用、自动匹配)进以特征编号为名的组(一行引用了两个特征就在两组);
+  一处接上了特征的引用都没有的行(没有引用、只有退出的、只有没接上的主动引用)按行成组——共享的按共享标识、不共享的
+  按「反馈编号/行号」;写着旧名的主动引用照名字历史认;旧反馈按 issue 值或反馈编号(里面的字对上特征名也照旧);
 - 原话里的日期:YYYY-MM-DD、MM-DD(年份按这一处推)、两个日子用 → / 到 / ～ 连成一段;「3-5 天」「1.」不认;
 - 两段的关系:重叠几根、相接、空档几根,起点终点各差几根;
 - 现象时段的落点:截到当天、之后几根当天看不到、落在各 node 几根、各段之外的几根和那几天别的事件;整段在当天之后;
@@ -123,20 +124,29 @@ def test_add_shared_by_samples_on_one_shape():
     assert not heads.block_hits_cut({**block, "ref": [D[20], D[22]]}, add, D[9])     # 另一次形状、不是说它的样本
 
 
-def test_group_places_by_atom_shared_line_and_old_issue():
+def test_group_places_by_feature_shared_line_and_old_issue():
+    features = [{"id": "w-pc-1", "name": "持续阴跌"}, {"id": "w-pc-2", "name": "回吐比例过大"},
+                {"id": "w-pc-3", "name": "派发"}, {"id": "w-pc-4", "name": "企稳"}]
     picked = {
         "f-pc-1": {"lines": [{"body": [{"atom": "持续阴跌"}, "、", {"atom": "回吐比例过大"}, "，坐实派发"]},
-                             {"body": ["没有原子"], "issue": "i-pc-9"}, {"body": ["也没有，不共享"]}]},
-        "f-pc-2": {"lines": [{"body": ["没有原子"], "issue": "i-pc-9"}, {"body": [{"atom": "持续阴跌"}]}]},
+                             {"body": ["没有引用"], "issue": "i-pc-9"}, {"body": ["也没有，不共享"]}]},
+        "f-pc-2": {"lines": [{"body": ["没有引用"], "issue": "i-pc-9"}, {"body": [{"atom": "持续阴跌"}]}]},
         "f-pc-3": {"note": "旧的", "issue": "i-pc-1"}, "f-pc-4": {"note": "旧的", "issue": "i-pc-1"},
-        "f-pc-5": {"note": "旧的，一处"}}
-    assert heads.group_places(picked) == [
-        ("atom:持续阴跌", [("f-pc-1", 1, 1), ("f-pc-2", 2, 1)]),
-        ("atom:回吐比例过大", [("f-pc-1", 1, 2)]),
+        "f-pc-5": {"note": "旧的，派发"},
+        "f-pc-6": {"lines": [{"body": [{"atom": "没建的说法"}]}, {"body": ["后来", {"exit": "派发"}]},
+                             {"body": [{"atom": "稳定"}, "了"]}]}}
+    assert heads.group_places(picked, features, {"稳定": ["w-pc-4"]}) == [
+        ("w-pc-1", [("f-pc-1", 1, 1), ("f-pc-2", 2, 1)]),
+        ("w-pc-2", [("f-pc-1", 1, 2)]),
+        ("w-pc-3", [("f-pc-1", 1, 3)]),                       # 「坐实派发」里的派发是自动匹配
         ("i-pc-9", [("f-pc-1", 2, None), ("f-pc-2", 1, None)]),
         ("f-pc-1/3", [("f-pc-1", 3, None)]),
         ("i-pc-1", [("f-pc-3", None, None), ("f-pc-4", None, None)]),
-        ("f-pc-5", [("f-pc-5", None, None)])]
+        ("f-pc-5", [("f-pc-5", None, None)]),                 # 旧写法照旧按 issue,不看里面的字
+        ("f-pc-6/1", [("f-pc-6", 1, None)]),                  # 只有没接上的主动引用:按行成组
+        ("f-pc-6/2", [("f-pc-6", 2, None)]),                  # 只有退出的:按行成组
+        ("w-pc-4", [("f-pc-6", 3, 1)])]                       # 写着旧名的主动引用照名字历史认
+    assert heads.group_places(picked, (), None)[0] == ("f-pc-1/1", [("f-pc-1", 1, None)])     # 没有特征:都按行成组
 
 
 def test_text_dates_formats_and_years():
@@ -224,9 +234,7 @@ def test_pos_conflicts_in_cut_span_and_stretch():
         ("s-pc-1", "cut", (D[0], D[5])), ("s-pc-2", "stretch", (D[28], D[31]))]
 
 
-def test_line_helpers_read_exits_as_plain_words():
-    """原话里行里的退出({exit: 字},存储模块说明「退出……」)不算原子,字照样算进这一行的字和原子之外的字。"""
+def test_line_text_reads_exits_as_plain_words():
+    """原话里行里的退出({exit: 字},存储模块说明「退出……」)的字照样算进这一行的字。"""
     line = {"body": ["持续", {"exit": "放量", "prior": "atom"}, "了", {"atom": "派发"}, {"exit": "企稳"}]}
-    assert heads.line_atoms(line) == ["派发"]
     assert heads.line_text(line) == "持续放量了派发企稳"
-    assert heads.outside_text(line) == "持续放量了企稳"
