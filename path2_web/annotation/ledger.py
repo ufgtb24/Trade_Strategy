@@ -58,7 +58,7 @@
   成对的「…」里面会遮掉,不成对的会把后面真的固定句一起遮掉);
 - 原话以外的自由文字(理由、改法、补充、拟改等)里出现固定句的开头(FIXED_MARKS:「出局核对：用户定为」「两轮之间
   用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」「读法（会话读出）」
-  「出自原子「」「对着切法记录 」「读哪一段：」「node 改名：」「旧反馈换成新写法：」,以及固定标志「按 setback 理解」「用户明说这样就算这次
+  「出自特征 」「对着切法记录 」「读哪一段：」「node 改名：」「旧反馈换成新写法：」,以及固定标志「按 setback 理解」「用户明说这样就算这次
   失败」):固定句、固定标志只能由专用的子命令(标志由 between、said 的 --setback 和 between
   的 --invalidation)生成。用户原话(--quote)里出现它们照写:识别固定句时跳过原话(见下面「固定句」末尾);
 - where 不是标识符写法(node、node.where、node.cut 这类,没点 node 写 none);
@@ -82,8 +82,9 @@
   的行」,只有空白的行不算),接着写的那一行 from 不含这条记录(新起的行 --from 给了却不含它);
 - 切法题时:作答不在 CUT_ANSWERS 与 to:<node>、prevail:<编号> 之内,说的那一头不是 start / end;新起的行 where 不是
   `<node>.cut`(一个 node 一行;接着写老账本里别的行照旧放行);
-- 记原子时:原子的字在标注里这个 pattern 的哪一行里都没有(逐字比),这一行(新起的看 --from)的 from 里没有一条记录
-  有这个原子;给了特征却不是一个原子,特征、条目的核对同引特征条目;
+- 记出自哪个特征时:特征按编号或名字找不到、名字不唯一、名字里有「」或「；」,这个 pattern 的反馈与样本原话里没有
+  引用它(认引用照 feature_checks.mention_places:主动引用、自动匹配都算,退出的不算),这一行(新起的看 --from)的 from
+  里没有一条记录的原话引用它;给了条目却不是一个特征,条目的核对同引特征条目;
 - 记切法记录时:编号写法不对,或不是标注里这个 pattern 的切法记录;
 - 记读哪一段时:node 不是标识符写法(不带点),给了 app 模块时不是这个 app 现在的 node;出自的行写法不对、记录不在、
   没有这一行(带 lines 的按 lines 数,旧写法按 note 的换行数),或那条记录不在这一行的 from 里;
@@ -104,15 +105,16 @@
   [；按 setback 理解]`;
 - 升级题:`升级题（<组名>）：用户定为接受` / `……用户定为这一类当天看不出` / `……用户定为换个译法` /
   `升级题（<组名>）：用户选去图上标（<股票 日期、…>）`(图里不许有全角括号;组名同摘要「升级」:旧反馈是 issue 名,
-  一行一行写的反馈是原子组 atom:<原子的字>、共享标识或 <反馈编号>/<行号>;一行的 from 可能跨几组,答的是哪一组只认句子
-  里写的,识别出的 Decision.ids 就是它;旧写法没有括号,ids 为空);
+  一行一行写的反馈是特征组(特征编号)、共享标识或 <反馈编号>/<行号>;按原子成组的 atom:<原子的字> 不再收;一行的 from
+  可能跨几组,答的是哪一组只认句子里写的,识别出的 Decision.ids 就是它;旧写法没有括号,ids 为空);
 - 切法题:`切法题：用户定为<作答>[（起点|终点）]；涉及 <股票 日期、…>`。作答是 改切法 / 现在的切法对 / 有意改，照用户
   拨的 / 随手拨的，照原来的认法 / 这几根归 <node> / 这几根是单独的一段 / 以 <编号> 那处为准 / 否认的那段根本不该有 /
   否认的那段并进前一次就对了 / 原话里的日期就是这一块的起止(键见 CUT_ANSWERS 上面的说明);括号里写作答
   说的是哪一头(「差一根无所谓」记现在的切法对并写明是哪一头),不说哪一头的不写。切法题一个 node 一行(`<node>.cut`);
-- 出自原子(条件行出自哪个原子;由 atom_sources 认、不进 decisions):`出自原子「<原子的字>」[，会话读出|用户定是
-  <特征编号>「<特征名>」<段> <n>[ / 口径 <m>]]`。原子的身份就是它的字(侧栏、清单的组名也是它),所以照抄字;后半句
-  写这个原子对着哪个特征的哪一条,缺省「会话读出」:只用来找定义里那句话,不当归段依据,不记成用户的;
+- 出自特征(条件行出自哪个特征;由 feature_sources 认、不进 decisions):`出自特征 <特征编号>「<特征名>」[，<段> <n>
+  [ / 口径 <m>]（会话读出|用户定）]`。认编号;名字是写下时的名字,只给人看,特征后来改了名照样留着(按编号仍找得到
+  这一行)。后半句写这条条件对着这个特征定义里的哪一条,括号里写谁认的,缺省「会话读出」:只用来找定义里那句话,
+  不当归段依据,不记成用户的;
 - 对着切法记录(条件或切法题对着哪几份切法记录;由 cut_refs 认):`对着切法记录 <编号>（<node>）[、<编号>（<node>）…]`。
   只记编号,不抄用户拨的日期(用户的陈述留在标注里);node 只给人看;
 - 读哪一段(条件读的是哪个 node 的段、从哪几行推出;由 reads 认):`读哪一段：<node>[、<node>…][（出自 <记录编号>/<行号>
@@ -157,8 +159,9 @@
   head_of、find_redefined_consent;
 - 引特征条目:cite_sentence、record_cite、parse_part、find_feature(要传标注里现在的特征 features,由命令行外壳读好;本模块不读标注);
 - 会话取的读法:reading_sentence、record_reading(要传标注里这个 pattern 的反馈与样本 records,同样由命令行外壳读好);
-- 行首新写法上的四样:atom_sentence、record_atom、atom_sources(出自原子);cut_ref_sentence、record_cut_ref、
-  cut_refs(对着切法记录,要传这个 pattern 的切法记录 cut_records);reads_sentence、record_reads、reads(读哪一段);
+- 行首新写法上的四样:feature_source_sentence、record_feature_source、feature_sources、feature_lines(出自特征;
+  feature_lines 给出这个 pattern 原话里引用了各特征的行,要传 read_annotations 的状态与名字历史,写入函数收它算好的
+  结果);cut_ref_sentence、record_cut_ref、cut_refs(对着切法记录,要传这个 pattern 的切法记录 cut_records);reads_sentence、record_reads、reads(读哪一段);
   rename_sentence、record_rename、renames_in、renames、current_node(node 改名);
 - 旧反馈标准化那一批:standardize_sentence、record_standardize、standardizations_in、standardizations;
 - 切法题的作答:CUT_ANSWERS、CUT_TO、CUT_PREVAIL、CUT_ENDS、cut_sentence;
@@ -244,7 +247,7 @@ SETBACK_MARK = "按 setback 理解"     # 两轮之间用户只说了「以后�
 INVALIDATION_MARK = "用户明说这样就算这次失败"   # 两轮之间用户明说这样就算这次失败:撑得住回不来的写法
 CITE_MARK = "引特征条目（"          # 条件行写明它对的是哪个特征的哪一条(cite_sentence)
 READING_MARK = "读法（会话读出）"     # 会话对用户原话某一行取的读法(reading_sentence)
-ATOM_MARK = "出自原子「"             # 条件行出自哪个原子(atom_sentence)
+FEATURE_SOURCE_MARK = "出自特征 "     # 条件行出自哪个特征(feature_source_sentence)
 CUT_REF_MARK = "对着切法记录 "        # 条件行、切法行对着哪几份切法记录(cut_ref_sentence)
 READS_MARK = "读哪一段："             # 条件读的是哪个 node 的段、从哪一行推出(reads_sentence)
 RENAME_MARK = "node 改名："           # node 改名时旧名到新名的对应(rename_sentence)
@@ -253,7 +256,7 @@ CITE_USES = {"block": "挡", "require": "要求"}   # 条件怎么用那一条:�
 CITE_BY = {"session": "会话读出", "user": "用户定"}  # 这条条件对哪一条是谁认的
 FIXED_MARKS = (("出局核对：用户定为", "outbound"), ("两轮之间用户定：", "between"), ("两轮之间用户说", "said"),
                ("升级题", "escalation"), ("切法题：用户定为", "cut"), ("用户同意不再作数（", "consent"),
-               (CITE_MARK, "cite"), (READING_MARK, "reading"), (ATOM_MARK, "atom"), (CUT_REF_MARK, "cutref"),
+               (CITE_MARK, "cite"), (READING_MARK, "reading"), (FEATURE_SOURCE_MARK, "source"), (CUT_REF_MARK, "cutref"),
                (READS_MARK, "reads"), (RENAME_MARK, "rename"), (STANDARDIZE_MARK, "standardize"),
                (SETBACK_MARK, "between / said 的 --setback"), (INVALIDATION_MARK, "between 的 --invalidation"))
 
@@ -1197,12 +1200,14 @@ ESCALATION_ANSWERS = {"accept": "接受", "hindsight": "这一类当天看不出
 
 def _check_issue(issue) -> str:
     """升级的组名(同摘要「升级」:旧反馈是 issue 名——带 issue 值的写 issue 值,如 i-pc-1,不带的写它那一处的反馈编号;
-    一行一行写的反馈是原子组 `atom:<原子的字>`、共享的一行的共享标识,或 `<反馈编号>/<行号>`)。原子的字可以带空格、
-    逗号、顿号(用户的原话),但不能有括号、半角双引号、换行(句子用（）括住组名)。"""
-    if isinstance(issue, str) and issue.startswith("atom:") and re.match(r"^atom:[^（）()\"\n]+$", issue):
-        return issue
+    一行一行写的反馈是特征组(特征编号,如 w-pc-3)、共享的一行的共享标识,或 `<反馈编号>/<行号>`)。一个词,不能有空白、
+    括号、顿号、逗号、半角双引号(句子用（）括住组名)。按原子成组的旧写法 `atom:<原子的字>` 不再收:现在按特征成组,
+    账本里也没有这种存量(.scratch/feature-unification/spec.md agent 默认 D27)。"""
+    if isinstance(issue, str) and issue.startswith("atom:"):
+        raise LedgerError(f"组名 {issue!r} 是按原子成组的旧写法:一行一行写的反馈现在按特征成组,组名写特征编号(w-…),"
+                          "照摘要「升级」里的组名抄")
     if not isinstance(issue, str) or not re.match(r"^[^\s（）()、,，\"]+$", issue):
-        raise LedgerError(f"组名要是一个词(如 i-pc-1、不带 issue 值的那一处的反馈编号,或 atom:<原子的字>): {issue!r}")
+        raise LedgerError(f"组名要是一个词(如 i-pc-1、不带 issue 值的那一处的反馈编号、特征编号 w-…): {issue!r}")
     return issue
 
 
@@ -1607,6 +1612,16 @@ def record_consent(path, fids: Sequence[str], quote: str, *, where: Optional[str
 
 
 # ───────────────────────── 引特征条目 ─────────────────────────
+def _feature_named(feature, features: Sequence[Mapping]) -> tuple[str, str]:
+    """特征(编号或名字,见 find_feature) → (编号, 现在的特征名);特征名里有「」或「；」(写进句子认不回来)
+    → LedgerError。"""
+    f = find_feature(feature, features)
+    name = check_text(f.get("name"), "特征名")
+    if "「" in name or "」" in name or "；" in name:
+        raise LedgerError(f"特征名「{name}」里有「」或「；」,写进账本会认不回来:请用户在页面上改个名字再记")
+    return f["id"], name
+
+
 _PART = re.compile(r"^\s*(都要有|有一种就算|辅证|反证)\s*(\d+)\s*(?:/\s*口径\s*(\d+)\s*)?$")
 _RE_CITE = re.compile(_D + CITE_MARK + r"(会话读出|用户定)）：(w-[^\s「」,，、:：/]+-\d+)「(＿*)」"
                       r"(都要有|有一种就算|辅证|反证) (\d+)(?: / 口径 (\d+))?，拿来(挡|要求)")
@@ -1688,9 +1703,7 @@ def _feature_item(feature, item: str, features: Sequence[Mapping]) -> tuple[str,
     口径 → LedgerError(列出有哪几条)。"""
     from path2_web.annotation.feature_definition import parse_definition
     f = find_feature(feature, features)
-    name = check_text(f.get("name"), "特征名")
-    if "「" in name or "」" in name or "；" in name:
-        raise LedgerError(f"特征名「{name}」里有「」或「；」,写进引用会认不回来:请用户在页面上改个名字再引")
+    name = _feature_named(f["id"], features)[1]
     role, number, measure = parse_part(item)
     d = parse_definition(f.get("definition"))
     if not d.structured:
@@ -1804,10 +1817,10 @@ def record_reading(path, fid: str, line: int, text: str, *, records: Mapping, wh
     return _row_or_new(path, lay, sentence, idxs=idxs, head=head, date=date, mod=mod)
 
 
-# ───────────────────────── 原子、切法记录、读哪一段、node 改名 ─────────────────────────
-# 一行一行写的反馈(行首 + 原话)上,条件行另能记四样(原子反馈 spec 第 12 节「账本」):出自哪个原子、对着哪几份切法
-# 记录、读的是哪个 node 的段、node 改名的对应。用户的陈述留在标注里,这里只记编号、地址、node 名和原子的字(原子的
-# 身份就是它的字,组名也是它)。都只在写下时核对得上标注或 app;后来那份记录删了、那一行改了,句子照样留着。
+# ───────────────────────── 特征、切法记录、读哪一段、node 改名 ─────────────────────────
+# 一行一行写的反馈(行首 + 原话)上,条件行另能记四样(原子反馈 spec 第 12 节「账本」):出自哪个特征、对着哪几份切法
+# 记录、读的是哪个 node 的段、node 改名的对应。用户的陈述留在标注里,这里只记编号、地址、node 名和特征编号(连同写下
+# 时的名字,只给人看)。都只在写下时核对得上标注或 app;后来那份记录删了、那一行改了、特征改了名,句子照样留着。
 _CUT_ID_RE = rf"c-{_MACHINE_RE}-\d+"
 _LINE_RE = rf"[fs]-{_MACHINE_RE}-\d+/\d+"
 
@@ -1858,20 +1871,19 @@ def _split_sentences(state) -> list:
     return parts
 
 
-# ── 出自哪个原子 ──
-_RE_ATOM = re.compile(_D + re.escape(ATOM_MARK) + r"(＿*)」(?:，(会话读出|用户定)是 (w-[^\s「」,，、:：/]+-\d+)「(＿*)」"
-                      r"(都要有|有一种就算|辅证|反证) (\d+)(?: / 口径 (\d+))?)?")
+# ── 出自哪个特征 ──
+_RE_FEATURE_SOURCE = re.compile(_D + re.escape(FEATURE_SOURCE_MARK) + r"(w-[^\s「」,，、:：/]+-\d+)「(＿*)」"
+                                r"(?:，(都要有|有一种就算|辅证|反证) (\d+)(?: / 口径 (\d+))?（(会话读出|用户定)）)?")
 
 
 @dataclass(frozen=True)
-class AtomSource:
-    """条件行里的一句「出自原子」:这条条件出自原子 atom(原子的字,也是它的组名)。feature 等几项是这个原子对着哪个
-    特征的哪一条(没写为 None):by 是谁认的,session(会话读出,缺省)/ user(用户在题里定的);只用来找定义里那句话,
-    不当归段的依据。"""
+class FeatureSource:
+    """条件行里的一句「出自特征」:这条条件出自特征 fid(认编号;name 是写下时的特征名,只给人看,改名后照样留着)。
+    role 等几项是这条条件对着这个特征定义里的哪一条(没写为 None):by 是谁认的,session(会话读出,缺省)/ user
+    (用户在题里定的);只用来找定义里那句话,不当归段的依据。"""
     date: str
-    atom: str
-    feature: Optional[str] = None
-    name: Optional[str] = None
+    fid: str
+    name: str
     role: Optional[str] = None
     number: Optional[int] = None
     measure: Optional[int] = None
@@ -1879,80 +1891,92 @@ class AtomSource:
 
     @property
     def part(self) -> Optional[str]:
-        """对着的那一条的规范写法「<段> <n>[ / 口径 <m>]」(同 cite_sentence 句中的写法);没写特征为 None。"""
+        """对着的那一条的规范写法「<段> <n>[ / 口径 <m>]」(同 cite_sentence 句中的写法);没写条目为 None。"""
         if self.role is None:
             return None
         return f"{self.role} {self.number}" + (f" / 口径 {self.measure}" if self.measure is not None else "")
 
 
-def atom_sources(state) -> list:
-    """一行 state 里的全部「出自原子」(按出现次序)。识别同 decisions:原话里面先遮掉,原话里的同样字样不算。"""
+def feature_sources(state) -> list:
+    """一行 state 里的全部「出自特征」(按出现次序)。识别同 decisions:原话里面先遮掉,原话里的同样字样不算。"""
     if not isinstance(state, str):
         return []
     ms = _mask_quotes(state)
     by = {v: k for k, v in CITE_BY.items()}
     out = []
-    for m in _RE_ATOM.finditer(ms):
-        num, measure = _g(state, m, 7), _g(state, m, 8)
-        out.append(AtomSource(_g(state, m, 1), _g(state, m, 2), _g(state, m, 4), _g(state, m, 5), _g(state, m, 6),
-                              int(num) if num else None, int(measure) if measure else None,
-                              by[_g(state, m, 3)] if _g(state, m, 3) else "session"))
+    for m in _RE_FEATURE_SOURCE.finditer(ms):
+        num, measure, who = _g(state, m, 5), _g(state, m, 6), _g(state, m, 7)
+        out.append(FeatureSource(_g(state, m, 1), _g(state, m, 2), _g(state, m, 3), _g(state, m, 4),
+                                 int(num) if num else None, int(measure) if measure else None,
+                                 by[who] if who else "session"))
     return out
 
 
-def _atom_places(atom: str, records: Mapping) -> list:
-    """原子 atom 出现在哪几条记录里(记录编号,按 records 的先后)。"""
-    from path2_web.annotation.heads import line_atoms
-    return [rid for rid, r in records.items() if any(atom in line_atoms(line) for line in r.get("lines") or ())]
+def feature_lines(state: Mapping, pattern: str, history: Optional[Mapping]) -> dict:
+    """这个 pattern 的反馈与样本原话里引用了各特征的行:{特征编号: [(记录编号, 行号)…]}(按记录先后,不重复)。
+    认引用照 feature_checks.mention_places(主动引用、自动匹配都算,退出的不算;history 是名字历史 by_name,写着旧名的
+    主动引用照它认)。state 是 read_annotations 的 state(这一轮里按定格时的)。命令行外壳与轮次检查调它,本模块的
+    写入函数只收它算好的结果(feature_checks 引了本模块,这里在函数里引它)。"""
+    from path2_web.annotation.feature_checks import mention_places
+    out: dict = {}
+    for p in mention_places(state, pattern, history):
+        if p.record.kind in ("feedback", "sample"):
+            for fid in p.fids:
+                got = out.setdefault(fid, [])
+                if (p.record.rid, p.line) not in got:
+                    got.append((p.record.rid, p.line))
+    return out
 
 
-def atom_sentence(atom, records: Mapping, *, feature=None, item: Optional[str] = None,
-                  features: Sequence[Mapping] = (), by: str = "session") -> str:
-    """一句「出自原子」:`出自原子「<原子的字>」[，会话读出|用户定是 <特征编号>「<特征名>」<段> <n>[ / 口径 <m>]]`。
-    records 是标注里这个 pattern 的反馈与样本({编号: 记录},由命令行外壳经 read_annotations 读好),原子要在某一行
-    里出现过(原子的字逐字相同);给了 feature 与 item 就写明这个原子对着那个特征的哪一条(核对同 cite_sentence),
-    by 缺省 session(会话读出,不记成用户的)。"""
-    from path2_web.annotation.heads import line_atoms
-    if not isinstance(atom, str) or not atom or "\n" in atom or '"' in atom:
-        raise LedgerError(f"原子的字要非空、一行、不含半角双引号: {atom!r}")
-    _balanced(atom, "原子的字", "这个原子写不进账本,把情况告诉用户")
-    if not _atom_places(atom, records):
-        have = sorted({a for r in records.values() for line in r.get("lines") or () for a in line_atoms(line)})
-        raise LedgerError(f"这个 pattern 的标注里没有原子「{atom}」;有的是: {'、'.join(have[:20]) or '(还没有原子)'}")
-    s = f"{ATOM_MARK}{atom}」"
-    if feature is None and item is None:
+
+
+def feature_source_sentence(feature, *, refs: Mapping, features: Sequence[Mapping], item: Optional[str] = None,
+                            by: str = "session") -> str:
+    """一句「出自特征」:`出自特征 <特征编号>「<特征名>」[，<段> <n>[ / 口径 <m>]（会话读出|用户定）]`。特征名是写下
+    时的,改名后照样留着,认的是编号。features 是标注里的特征(read_annotations 的 state["features"]),refs 是
+    feature_lines 的结果({特征编号: [(记录编号, 行号)…]}):这个特征要在这个 pattern 的反馈或样本原话里被引用过。给了 item 就写明这条条件对着这个特征
+    定义里的哪一条(核对同 cite_sentence),by 缺省 session(会话读出,不记成用户的)。"""
+    fid, name = _feature_named(feature, features)
+    if not refs.get(fid):
+        names = {f["id"]: f.get("name") for f in features}
+        have = "、".join(f"{names.get(x, x)}（{x}）" for x in refs if refs[x]) or "(还没有引用)"
+        raise LedgerError(f"这个 pattern 的反馈与样本原话里没有引用特征「{name}」({fid});引用了的有: {have}")
+    s = f"{FEATURE_SOURCE_MARK}{fid}「{name}」"
+    if item is None:
         return s
-    if feature is None or item is None:
-        raise LedgerError("原子对着哪个特征的哪一条:--feature 和 --item 要一起给")
     if by not in CITE_BY:
         raise LedgerError(f"谁认的只能是 session / user: {by!r}")
-    fid, name, part = _feature_item(feature, item, features)
-    return s + f"，{CITE_BY[by]}是 {fid}「{name}」{part}"
+    part = _feature_item(fid, item, features)[2]
+    return s + f"，{part}（{CITE_BY[by]}）"
 
 
-def record_atom(path, atoms: Sequence[str], *, records: Mapping, feature=None, item: Optional[str] = None,
-                features: Sequence[Mapping] = (), by: str = "session", where: Optional[str] = None,
-                row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
-                head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
-    """在条件行上写明它出自哪几个原子(每个一句「出自原子」,见 atom_sentence;records、features 同那里):接在 where
-    (重名时加 row,或只给 row)那一行后面,开头词不动;new=True 新起一行(要给 where、head)。每个原子要出现在这一行
-    from 里至少一条记录上:from 记各处编号,原子记它们共有的那件事。给了 feature 只能给一个原子。"""
+def record_feature_source(path, feature_keys: Sequence[str], *, refs: Mapping, features: Sequence[Mapping],
+                          item: Optional[str] = None, by: str = "session", where: Optional[str] = None,
+                          row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
+                          head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
+    """在条件行上写明它出自哪几个特征(每个一句「出自特征」,见 feature_source_sentence;refs、features 同那里):接在
+    where(重名时加 row,或只给 row)那一行后面,开头词不动;new=True 新起一行(要给 where、head)。每个特征要在这一行
+    from 里至少一条记录的原话里被引用:from 记各处编号,特征记它们共有的那件事。给了 item 只能给一个特征。那一行已经
+    记过同一个特征(按编号认,改过名也算同一个)、同一条的,不重写。"""
     path, lay = _open(path)
     date = _date(date)
-    atoms = list(dict.fromkeys(atoms or ()))
-    if feature is not None and len(atoms) != 1:
-        raise LedgerError("--feature 只能配一个 --atom(说的是这个原子对着哪个特征的哪一条)")
-    sentences = [atom_sentence(a, records, feature=feature, item=item, features=features, by=by) for a in atoms]
+    fids = list(dict.fromkeys(_feature_named(k, features)[0] for k in feature_keys or ()))
+    if not fids:
+        raise LedgerError("要给至少一个 --feature")
+    if item is not None and len(fids) != 1:
+        raise LedgerError("--item 只能配一个 --feature(说的是这条条件对着这个特征定义里的哪一条)")
+    sentences = [feature_source_sentence(f, refs=refs, features=features, item=item, by=by) for f in fids]
     idxs = None if new else _need_rows(lay, where=where, row=row)
     ids = set(from_ids) if new else _row_ids(lay, idxs)
-    for a in atoms:
-        if not set(_atom_places(a, records)) & ids:
-            raise LedgerError(f"原子「{a}」出现在 {'、'.join(_atom_places(a, records))},"
-                              f"{'--from' if new else '这一行的 from'} 里一条都没有:from 记这个原子的各处编号")
+    for f in fids:
+        at = list(dict.fromkeys(rid for rid, _ in refs[f]))
+        if not set(at) & ids:
+            raise LedgerError(f"特征 {f} 在 {'、'.join(at)} 的原话里被引用,{'--from' if new else '这一行的 from'} "
+                              "里一条都没有:from 记引用它的各处编号")
 
     def same(s: str):
-        got = atom_sources(f"{date} {s}")
-        return (got[0].atom, got[0].feature, got[0].part) if got else s
+        got = feature_sources(f"{date} {s}")
+        return (got[0].fid, got[0].part) if got else s
 
     return _record_sentences(path, lay, sentences, where=where, row=row, new=new, from_ids=from_ids, head=head,
                              date=date, mod=mod, same=same)
@@ -2069,7 +2093,8 @@ def _check_line(addr, records: Mapping) -> tuple:
 def reads_sentence(nodes: Sequence[str], lines: Sequence[str] = (), *, records: Optional[Mapping] = None,
                    app_nodes=None) -> str:
     """一句「读哪一段」:`读哪一段：<node>[、<node>…][（出自 <记录编号>/<行号>[、…]）]`。nodes 是这条条件读的段
-    (node 名;给了 app_nodes 时要是这个 app 现在的 node);lines 是它从哪几行推出(要给 records,同 atom_sentence)。"""
+    (node 名;给了 app_nodes 时要是这个 app 现在的 node);lines 是它从哪几行推出(要给 records:标注里这个 pattern 的反馈与
+    样本 {编号: 记录},同 reading_sentence)。"""
     nodes = list(dict.fromkeys(nodes or ()))
     if not nodes:
         raise LedgerError("要给至少一个 node(这条条件读的是哪个 node 的段)")

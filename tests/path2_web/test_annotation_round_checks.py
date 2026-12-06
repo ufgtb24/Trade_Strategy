@@ -787,6 +787,39 @@ def test_digest_flags_stale_readings_on_samples(env):
     assert "  - 读法过时" in sec and "s-pc-3 第 2 行读法：这一行现在是「站稳三天」" in sec and "第 1 行读法" not in sec
 
 
+
+def test_digest_reading_survives_renamed_mentions(env):
+    """R19(票 07):特征「企稳」改名「稳住」、原话里那处主动引用跟着换成现名之后,照改名前那一行记的读法不算过时(只差改过
+    名的引用);同一条记录上另一行真改了字的照旧点出;反馈(issue 一节)和样本(样本一节)都这样。"""
+    def fb(word, base=None):
+        op = _lines_fb("f-pc-1", "AAA", D[20], D[20], [_line("阶跃后", {"atom": word}, "才买"), _line("回撤太多")],
+                       target="point")
+        return {**op, "base": base}
+
+    def smp(word, base=None):
+        op = _sample("s-pc-3", "AAA", D[30], base=base)
+        lines = [_line({"atom": word}, "后放量")]
+        op["value"].update(lines=lines, note=store.lines_note(lines))
+        return op
+
+    _save(env, _pat(), _op("feature", "w-pc-5", {"id": "w-pc-5", "name": "企稳"}), fb("企稳"), smp("企稳"))
+    _save(env, {**_op("feature", "w-pc-5", {"id": "w-pc-5", "name": "稳住"}), "base": _rev(env, "feature", "w-pc-5")},
+          fb("稳住", _rev(env, "feedback", "f-pc-1")), smp("稳住", _rev(env, "sample", "s-pc-3")))
+    m1, m2 = plan_marks.line_mark("阶跃后企稳才买"), plan_marks.line_mark("回撤太大")
+    m3 = plan_marks.line_mark("企稳后放量")
+    env.write_mapping(session={"conditions": [
+        {"where": "none", "from": ["f-pc-1", "s-pc-3"],
+         "state": f"noted 2026-11-20 读法（会话读出）：f-pc-1/1 #{m1} 读作：企稳按收盘读"
+                  f"；2026-11-20 读法（会话读出）：f-pc-1/2 #{m2} 读作：回撤按收盘读"
+                  f"；2026-11-20 读法（会话读出）：s-pc-3/1 #{m3} 读作：放量按量比读"}]})
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]]})}
+    _round(env, "2026-11-22-1.json")
+    digest = _digest(env, name="p/2026-11-22-1.json")
+    stale = _section(digest, "issue").split("读法过时")[1]
+    assert "f-pc-1 第 2 行读法：这一行现在是「回撤太多」" in stale and "第 1 行读法" not in stale
+    assert "读法过时" not in _section(digest, "样本")
+
+
 # ───────────────────────── K1:一行一行写的记录与切法记录(票 21) ─────────────────────────
 
 GOVX = [{"atom": "持续阴跌"}, "、", {"atom": "回吐比例过大"}, "，坐实派发"]
@@ -1401,25 +1434,28 @@ def test_k3_follows_renames(env, k3):
     assert _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->")).ok
 
 
+QN = _op("feature", "w-pc-7", {"id": "w-pc-7", "name": "量能"})    # K3 退路用的特征:只在反馈原话里引用
+
+
 @pytest.mark.parametrize("extra, words", [
-    ("；2026-11-30 出自原子「放量」，会话读出；2026-11-30 读哪一段：new_plat",
+    ("；2026-11-30 出自特征 w-pc-7「量能」；2026-11-30 读哪一段：new_plat",
      "不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里"),
     ("；2026-11-30 读哪一段：new_plat", "看不出是从哪一行推出的:用 ledger.py reads 写明「出自」哪一行"),
     ("；2026-11-30 读哪一段：new_plat（出自 f-pc-1/2）", None),
 ])
 def test_k3_without_declared_lines(env, k3, extra, words):
-    """「读哪一段」没写「出自」时的两种退路,逐行核:有「出自原子」就取那个原子所在的行(第 1 行【放量】挂 step,读 new_plat
-    拦,要进第二段);什么都没写就取这条记录挂了 node 的全部行——第 1 行挂 step、第 2 行挂 new_plat,读 new_plat 时有的行
-    对得上、有的对不上,看不出出自哪一行,要写「出自」;写了「出自」第 2 行就放。"""
-    lines = [_line({"atom": "放量"}, "不够", nodes=[("step", [STEP])]),
+    """「读哪一段」没写「出自」时的两种退路,逐行核:有「出自特征」就取 from 的记录里引用那个特征的行(第 1 行【量能】挂
+    step,读 new_plat 拦,要进第二段);什么都没写就取这条记录挂了 node 的全部行——第 1 行挂 step、第 2 行挂 new_plat,读
+    new_plat 时有的行对得上、有的对不上,看不出出自哪一行,要写「出自」;写了「出自」第 2 行就放。"""
+    lines = [_line({"atom": "量能"}, "不够", nodes=[("step", [STEP])]),
                          _line("新平台站稳", nodes=[("new_plat", [PLAT])])]
-    _save(env, _pat(), _lines_fb("f-pc-1", "AAA", D[20], D[20], lines, target="point"))
+    _save(env, _pat(), QN, _lines_fb("f-pc-1", "AAA", D[20], D[20], lines, target="point"))
     env.write_mapping()
     env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
     R = _round(env, "2026-11-30-1.json")
     snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
     env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
-    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 atom-group:放量 text:f-pc-1/1 text:f-pc-1/2 -->"))
+    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 atom-group:量能 text:f-pc-1/1 text:f-pc-1/2 -->"))
     if words is None:
         assert out.ok, out.problems
     else:
@@ -1427,19 +1463,40 @@ def test_k3_without_declared_lines(env, k3, extra, words):
 
 
 @pytest.mark.parametrize("extra", ["；2026-11-30 读哪一段：new_plat（出自 f-pc-1/2）",
-                                   "；2026-11-30 出自原子「放量」，会话读出；2026-11-30 读哪一段：new_plat"])
+                                   "；2026-11-30 出自特征 w-pc-7「量能」；2026-11-30 读哪一段：new_plat"])
 def test_k3_unhung_source_lines_not_checked(env, k3, extra):
-    """推出这一行的那几行没挂 node 时谈不上读错 node:第 1 行挂 step、第 2 行【放量】没挂;声明「出自」第 2 行,或「出自原子」
-    放量(只在第 2 行)的,读 new_plat 都放——不退回去拿第 1 行核,也不要求再写「出自」。"""
-    lines = [_line("阶跃放量", nodes=[("step", [STEP])]), _line({"atom": "放量"}, "后面不够")]
-    _save(env, _pat(), _lines_fb("f-pc-1", "AAA", D[20], D[20], lines, target="point"))
+    """推出这一行的那几行没挂 node 时谈不上读错 node:第 1 行挂 step、第 2 行【量能】没挂;声明「出自」第 2 行,或「出自特征」
+    量能(只在第 2 行被引用)的,读 new_plat 都放——不退回去拿第 1 行核,也不要求再写「出自」。"""
+    lines = [_line("阶跃放量", nodes=[("step", [STEP])]), _line({"atom": "量能"}, "后面不够")]
+    _save(env, _pat(), QN, _lines_fb("f-pc-1", "AAA", D[20], D[20], lines, target="point"))
     env.write_mapping()
     env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
     R = _round(env, "2026-11-30-1.json")
     snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
     env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
-    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 atom-group:放量 text:f-pc-1/2 -->"))
+    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 atom-group:量能 text:f-pc-1/2 -->"))
     assert out.ok, out.problems
+
+
+@pytest.mark.parametrize("marked", [True, False])
+def test_k3_feature_source_found_by_id_after_rename(env, k3, marked):
+    """「出自特征」按编号找行:记下的是改名前的名字(量能),定格前特征改名成成交量——第 1 行写着旧名的主动引用照名字
+    历史认成它,第 1 行(挂 step)照样被找出来,读 new_plat 拦。marked=False:第 1 行没标、写的是现在的名字,自动匹配
+    认上,同样找得出。"""
+    first = _line({"atom": "量能"}, "不够", nodes=[("step", [STEP])]) if marked else \
+        _line("成交量不够", nodes=[("step", [STEP])])
+    lines = [first, _line("新平台站稳", nodes=[("new_plat", [PLAT])])]
+    _save(env, _pat(), QN, _lines_fb("f-pc-1", "AAA", D[20], D[20], lines, target="point"))
+    _save(env, {**_op("feature", "w-pc-7", {"id": "w-pc-7", "name": "成交量"}), "base": _rev(env, "feature", "w-pc-7")})
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+    R = _round(env, "2026-11-30-1.json")
+    snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
+    extra = "；2026-11-30 出自特征 w-pc-7「量能」；2026-11-30 读哪一段：new_plat"
+    env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
+    toks = "atom-group:量能 " if marked else ""
+    out = _plan_ok(env, R, _plan(sec1=f"1. 两行\n<!-- @covers 1: f-pc-1 {toks}text:f-pc-1/1 text:f-pc-1/2 -->"))
+    assert len(out.problems) == 1 and "不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里" in out.problems[0], out.problems
 
 
 # ───────────────────────── K4、K5:改版报告里行首与切法记录的几节(票 21) ─────────────────────────

@@ -107,9 +107,10 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
 行首挂了 node 的记录的,读的段要在推出它的那几行挂的 node 里(node 自己或它的子孙);不在的,覆盖那几行的条里要有一条在
 第二段。读的段:账本「读哪一段」的声明;没有的照 where 的规则描述(app 的 PATTERN_DAG:W.child 委托给子槽读子段,
 挂在叶子 node 上的读它自己),读整个复合事件上的字段、或对不上 app 里哪条 where 的,要用 ledger.py reads 声明。推出它的
-那几行:声明里「出自」的那几行(按它们挂的 node 的并核);没写的退到「出自原子」那几个原子所在的行,再没有就取 from 里
+那几行:声明里「出自」的那几行(按它们挂的 node 的并核);没写的退到 from 里这些记录原话引用了「出自特征」那几个特征的
+行(按特征编号认,改过名的照样认得出;认引用照定格时的标注与名字历史,ledger.feature_lines),再没有就取 from 里
 这些记录挂了 node 的全部行,逐行核:有的行挂着读的那个 node、有的行没有时看不出是从哪一行推出的,要写「出自」。推出它的
-那几行都没挂 node 的(声明「出自」的、或原子所在的行)谈不上读错 node,不核。行首里的 node 名经
+那几行都没挂 node 的(声明「出自」的、或引用那几个特征的行)谈不上读错 node,不核。行首里的 node 名经
 账本记下的改名换成现在的。只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦;这一轮的条件在第 8 步才
 写进账本,所以这一项主要在走完时拦下(出题前的检查读到的是定格时的账本)。
 
@@ -157,8 +158,9 @@ import yaml
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import heads, match, plan_marks, revision, standardized
 from path2_web.annotation.feature_checks import unlinked_mentions
-from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, atom_sources, before_path, current_node,
-                                         decisions, find_redefined_consent, head_of, reads, renames, snapshot_problem)
+from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, before_path, current_node, decisions,
+                                         feature_lines, feature_sources, find_redefined_consent, head_of, reads,
+                                         renames, snapshot_problem)
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.store import cut_span
 from path2_web.app_run import AppBuys
@@ -1140,11 +1142,12 @@ def _line_tokens(rid: str, k: int, line: Mapping) -> set:
 
 
 def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Mapping, records: Mapping,
-                        mod) -> list[str]:
+                        mod, feature_refs: Mapping) -> list[str]:
     """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
     node 里(或是它们的子段);不在的,覆盖那几行的清单条里要有一条在第二段(问过用户)。哪几行推出它:「读哪一段」声明里写了
     「出自」的就是那几行(按它们挂的 node 的并核:一条条件可以出自几行;其中没挂 node 的不算,都没挂就不核);没写的,取这一行
-    「出自原子」那几个原子所在的行(同样只拿挂了 node 的),再没有就取 from 里这些记录挂了 node 的全部行——这两种退路
+    「出自特征」那几个特征在 from 的记录里被引用的行(feature_refs 是 ledger.feature_lines 的结果,按特征编号认;同样只拿
+    挂了 node 的),再没有就取 from 里这些记录挂了 node 的全部行——这两种退路
     逐行核,每一行都对得上才放、每一行都对不上才要进第二段,
     有的行对得上、有的对不上就看不出是从哪一行推出的,要用 reads 写明「出自」。读的段:
     有声明照声明;没有的照 where 的规则描述(_row_reads),读整个复合事件上的字段、或对不上 app 的,要用 reads 声明。
@@ -1168,17 +1171,17 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
         if not headed:
             continue
         got, declared, why = _row_reads(row, specs)
-        atoms = {a.atom for a in atom_sources(state)}
+        cited = {x for f in feature_sources(state) for x in feature_refs.get(f.fid, ())}
         if declared:      # 声明的行里没挂 node 的谈不上读错 node,只拿挂了的核;都没挂就不核
             src = [(rid, k, records[rid]["lines"][k - 1]) for rid, k in declared
                    if rid in records and k <= len(records[rid].get("lines") or ())
                    and records[rid]["lines"][k - 1].get("nodes")]
             if not src:
                 continue
-        elif atoms and (at := [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
-                                if atoms & set(heads.line_atoms(line))]):
+        elif at := [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
+                    if (rid, k) in cited]:
             src = [x for x in at if x[2].get("nodes")]
-            if not src:   # 原子所在的行都没挂 node,同样不核
+            if not src:   # 引用那几个特征的行都没挂 node,同样不核
                 continue
         else:
             src = headed
@@ -1286,7 +1289,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
                                 "日子按它算,数不了")
     red = {fid for sess in (at_freeze, now) for fid, t in (sess.get("tags") or {}).items()
            if t == mapping_mod.TAG_REDEFINED}
-    state = _state_at(cfg, rnd["snapshot"]["seen"])
+    read = revision.read_annotations(cfg, as_of=rnd["snapshot"]["seen"])
+    state = read["state"]
     samples, fbs = revision._pattern_objects(state, pattern)
     picked = {i: f for i, f in fbs.items() if f["source"] == "picked"}
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
@@ -1356,7 +1360,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
             where = "、".join(f"第 {it.number} 条(第{'一二三'[it.section - 1]}段)" for it in both)
             out.problems.append(f"{need.why}:要放进第二段问用户(出题,或写明延到下一轮);现在在{where}")
     out.problems += _bad_tokens(marks, {**samples, **fbs}, cuts)
-    out.problems += _read_node_problems(marks, now, at_freeze, {**samples, **fbs}, mod)
+    out.problems += _read_node_problems(marks, now, at_freeze, {**samples, **fbs}, mod,
+                                        feature_lines(state, pattern, read["name_history"]["by_name"]))
     for t, why in second.items():
         cov = marks.covering(t)
         if not cov or any(it.section == 2 for it in cov):
