@@ -149,11 +149,12 @@ def test_by_feature_takes_the_longest_name_and_stops_at_atoms():
     assert set(g) == {"放量", "平台交界放量"}
     assert _where(g["放量"].places) == [("feature_definition", None, "w-pc-26", "auto_matched", "放量"),
                                        ("feedback", "picked", "f-pc-4", "auto_matched", "放量")]
-    assert [(p.line, p.nth, p.line_text) for p in g["放量"].places][1] == (2, None, "后来又放量")
+    assert [(p.line, p.n, p.line_text) for p in g["放量"].places][1] == (2, 1, "后来又放量")
     assert _where(g["平台交界放量"].places) == [("feedback", "picked", "f-pc-3", "auto_matched", "平台交界放量")]
     ((text, fids, ps),) = bf.unlinked
     assert (text, fids) == ("持续放量", ())
-    assert [(p.record.rid, p.line, p.nth, p.state) for p in ps] == [("f-pc-3", 1, 1, "marked"), ("f-pc-4", 1, 1, "marked")]
+    # 第几处:主动引用、自动匹配一起按位置数(f-pc-3 第 1 行先是自动匹配的「平台交界放量」)
+    assert [(p.record.rid, p.line, p.n, p.state) for p in ps] == [("f-pc-3", 1, 2, "marked"), ("f-pc-4", 1, 1, "marked")]
 
 
 def test_by_feature_reads_five_kinds_and_counts_three_ways_apart():
@@ -184,19 +185,20 @@ def test_by_feature_reads_five_kinds_and_counts_three_ways_apart():
 
 
 def test_by_feature_leaves_out_exits_and_unmarked_words_when_auto_match_is_off():
-    """退出的一处不出现;自动匹配关着的特征没标的字不出现、亲手标的照算;主动引用的编号同 heads.line_atoms(行里退出了的
-    不占号)。"""
+    """退出的一处不出现;自动匹配关着的特征没标的字不出现、亲手标的照算;第几处按位置数,主动引用、自动匹配、没接上的
+    主动引用都占号,退出的、关着的不占号(处理清单 mention: 的号,票 06);引用之外的字里退出的字算普通的字。"""
     feats = [_feature("w-pc-1", "放量"), {**_feature("w-pc-2", "派发"), "auto_match": False}]
     line = {"body": [{"exit": "放量", "prior": "atom"}, "后", {"atom": "持续阴跌"}, "，又放量，", {"atom": "派发"}, "，派发"]}
     fb = dict(_fb("f-pc-3", "AAA", "2024-01-05", "放量后持续阴跌，又放量，派发，派发"), lines=[line])
     charts = [{"symbol": "AAA", "boxes": [], "samples": [], "feedback": [fb]}]
     bf = FC.by_feature(_state(features=feats, definition="横盘后突破", charts=charts), "p")
     g = _groups(bf)
-    assert [(p.state, p.text, p.nth) for p in g["放量"].places] == [("auto_matched", "放量", None)]
-    assert [(p.state, p.text, p.nth) for p in g["派发"].places] == [("marked", "派发", 2)]
-    assert [(p.text, p.nth) for _, _, ps in bf.unlinked for p in ps] == [("持续阴跌", 1)]
-    from path2_web.annotation import heads
-    assert heads.line_atoms(line) == ["持续阴跌", "派发"]
+    assert [(p.state, p.text, p.n) for p in g["放量"].places] == [("auto_matched", "放量", 2)]
+    assert [(p.state, p.text, p.n) for p in g["派发"].places] == [("marked", "派发", 3)]
+    assert [(p.text, p.n) for _, _, ps in bf.unlinked for p in ps] == [("持续阴跌", 1)]
+    places = FC.record_places("feedback", "f-pc-3", fb, feats)
+    assert [(p.n, p.at, p.text) for p in places] == [(1, 3, "持续阴跌"), (2, 9, "放量"), (3, 12, "派发")]
+    assert FC.outside_text(places[0].line_text, places) == "放量后，又，，派发"
 
 
 def test_by_feature_reads_former_names_by_history_only_for_marked_words():
@@ -656,10 +658,11 @@ def test_digest_groups_by_feature_by_current_name_and_k6(env, capsys):
     assert f"- `{DUMP_ID}` 派发（用在：feedback 原话 2 处）\n  > 机构把股价拉上去赚了钱，在高位卖出离场" in elsewhere
     assert "还没对到 node 的特征：" not in defs and "还没对到 node 的特征（还没有 app）：" not in defs
     marked = sec[sec.index("- 主动引用（1 处）："):sec.index("- 自动匹配（1 处）：")]
-    assert (f"  - feedback 原话 [AAA {D[13]}]({_link(D[13])}) f-pc-4 第 1 行第 1 个主动引用「出货」（写的是旧名，现名「派发」）："
+    assert (f"  - feedback 原话 [AAA {D[13]}]({_link(D[13])}) f-pc-4 第 1 行第 1 处（`mention:f-pc-4/1/1`）「出货」（写的是旧名，现名「派发」）："
             "「坐实出货」；行首：没挂；`matched`") in marked
     auto = sec[sec.index("- 自动匹配（1 处）："):]
-    assert f"  - feedback 原话 [AAA {D[12]}]({_link(D[12])}) f-pc-3 第 1 行「派发」：「坐实派发」；`unmatched`" in auto
+    assert (f"  - feedback 原话 [AAA {D[12]}]({_link(D[12])}) f-pc-3 第 1 行第 1 处（`mention:f-pc-3/1/1`）「派发」："
+            "「坐实派发」；`unmatched`") in auto
     changes = _section(digest, "上一轮以来的变化")       # 改名本身一项;旧名的那条原子是改名之后才写的,不算一起换的
     assert (f"- feature `{DUMP_ID}`（派发）：`name`\n  - 改名：「出货」→「派发」；这个 pattern 里没有一起换字的主动引用"
             in changes)
@@ -686,15 +689,15 @@ def test_digest_feature_section_lists_kinds_asides_mismatches_and_duplicates():
     assert "- positive sample 收的框里属性标「否」（没有它）：b-pc-9" in sec
     assert "  - pattern 定义 第 1 行「放量」：「横盘后放量突破」" in sec
     assert "  - 框的 note b-pc-9（AAA 2024-01-02～2024-01-05） 第 1 行「放量」：「放量不够」" in sec
-    assert "  - positive sample 原话 AAA 2024-01-08 s-pc-5 第 1 行「放量」：「这里放量了」" in sec
+    assert "  - positive sample 原话 AAA 2024-01-08 s-pc-5 第 1 行第 1 处（`mention:s-pc-5/1/1`）「放量」：「这里放量了」" in sec
     aside = sec[sec.index("- 单列（negative sample 原话、盲看标记原话，不进次数；2 处）："):]
-    assert "  - 盲看标记原话 AAA 2024-01-06 f-pc-4 第 1 行自动匹配「放量」：「放量」" in aside
-    assert "  - negative sample 原话 AAA 2024-01-09 s-pc-6 第 1 行自动匹配「放量」：「放量」" in aside
-    assert "- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行「派发」：「坐实派发」；没比" in sec
+    assert "  - 盲看标记原话 AAA 2024-01-06 f-pc-4 第 1 行第 1 处（`mention:f-pc-4/1/1`）自动匹配「放量」：「放量」" in aside
+    assert "  - negative sample 原话 AAA 2024-01-09 s-pc-6 第 1 行第 1 处（`mention:s-pc-6/1/1`）自动匹配「放量」：「放量」" in aside
+    assert "- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行第 1 处（`mention:f-pc-3/1/1`）「派发」：「坐实派发」；没比" in sec
     assert "#### `f-pc-8/1`（1 处）" in sec and "- AAA 2024-01-07 f-pc-8 第 1 行：「量不够」；行首：没挂；没比" in sec
     assert ("- AAA 2024-01-08 s-pc-5 的原话引用了「放量」，它收的框里没有直接框它、属性也没标「是」"
             "（属性标「否」：b-pc-9）") in sec
-    assert ("- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行自动匹配「派发」；`w-pc-2` 派发 的定义「例图（不算）」有 "
+    assert ("- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行第 1 处（`mention:f-pc-3/1/1`）自动匹配「派发」；`w-pc-2` 派发 的定义「例图（不算）」有 "
             "CCC 2024-03-04") in sec
     assert "- 「放量」：`w-pc-1`、`w-upc-9`" in sec[sec.index("### 重名的特征"):]
 

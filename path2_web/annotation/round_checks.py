@@ -1180,7 +1180,7 @@ def _line_tokens(rid: str, k: int, places) -> set:
 
 
 def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Mapping, records: Mapping,
-                        mod, feature_refs: Mapping, places: Mapping) -> list[str]:
+                        mod, feature_refs: Mapping, record_mentions: Mapping) -> list[str]:
     """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
     node 里(或是它们的子段);不在的,覆盖那几行的清单条里要有一条在第二段(问过用户)。哪几行推出它:「读哪一段」声明里写了
     「出自」的就是那几行(按它们挂的 node 的并核:一条条件可以出自几行;其中没挂 node 的不算,都没挂就不核);没写的,取这一行
@@ -1190,7 +1190,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
     有的行对得上、有的对不上就看不出是从哪一行推出的,要用 reads 写明「出自」。读的段:
     有声明照声明;没有的照 where 的规则描述(_row_reads),读整个复合事件上的字段、或对不上 app 的,要用 reads 声明。
     只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。
-    places 是 record_places 的结果(覆盖那几行的编号按它算)。"""
+    record_mentions 是 record_places 的结果(覆盖那几行的编号按它算)。"""
     spec = _app_spec(mod)
     if spec is None:
         return []
@@ -1239,7 +1239,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
             continue
         if not (outside if declared else all(per_line)):
             continue
-        toks = set().union(*(_line_tokens(rid, k, [p for p in places.get(rid, ()) if p.line == k])
+        toks = set().union(*(_line_tokens(rid, k, [p for p in record_mentions.get(rid, ()) if p.line == k])
                              for rid, k, _ in src))
         if any(toks & set(it.tokens) for it in second):
             continue

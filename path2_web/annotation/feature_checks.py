@@ -324,8 +324,8 @@ def mention_places(state: Mapping, pattern: str, history: Optional[Mapping] = No
 def record_places(kind: str, rid: str, value: Mapping, features: Sequence[Mapping],
                   history: Optional[Mapping] = None) -> list:
     """编号为 rid 的一条反馈(kind feedback)或样本(kind sample)的原话里认出的各处引用(同 mention_places 里这一条
-    记录的那几处;features 是特征清单,history 是名字历史 by_name)。没有 note 的为 []。"""
-    if not value.get("note"):
+    记录的那几处;features 是特征清单,history 是名字历史 by_name)。没有原话的为 []。"""
+    if not value.get("note") and not value.get("lines"):
         return []
     if kind == "feedback":
         rec = Record("feedback", rid, PICKED if value.get("source") == "picked" else BLIND, value.get("symbol"),

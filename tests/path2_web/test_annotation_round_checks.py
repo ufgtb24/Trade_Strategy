@@ -17,15 +17,19 @@ mapping 原样、报告、处理清单都在测试里现造。不读真实标注
 - 旧反馈按句核(票 05):多行 note 只覆盖了几行不过、指出缺哪一行,各行都有去处(可分在几条、几段)过,单行 note 由
   反馈编号本身覆盖;line: 指向不存在的反馈或行不过;同一个 issue 共用的一段 note 每行一个去处就够;
   走完照样逐行核;摘要给多行 note 标行号,反馈和样本上记的读法所指的那一行改了字时点出「读法过时」;
-- K1(票 21):GOVX「【持续阴跌】、【回吐比例过大】，坐实派发」只覆盖两个原子不过、再覆盖原子之外的字过;只覆盖整行不放行
-  原子;atom-group 一次覆盖一轮里的全部出现处;共享的一行原子之外的字一处就够;正样本 note、盲看理由同样核,负样本不核;
+- K1(票 21,单位改成句和引用见票 06):GOVX「【持续阴跌】、【回吐比例过大】，坐实派发」只覆盖两处引用不过、再覆盖引用
+  之外的字过;有了「派发」这个特征,自动匹配上的那一处同样要去处;只覆盖整行不放行引用;feature-group 一次覆盖一轮里
+  一个特征的全部各处;没接上的主动引用逐处给;退出的、自动匹配关着的、pattern 定义 / 特征定义 / 框的 note 里的不要去处;
+  清单写了认出的引用里没有的 mention: 或没被引用的 feature-group: 拦、「我觉得……但没算成引用它」配 text: 放(R9);
+  共享的一行引用之外的字一处就够;正样本 note、盲看理由同样核,负样本不核;
   每份切法记录(含不挂反馈的否认、补认)与现象时段要有去处,前缀要对上种类;现象时段放在第一段就过(不当切法);
 - K2:相接的两头重叠、空着,父子同一头两个日子,同一 node 两份记录对同一头两个日子,要进第二段同一条;相接对得上、父子
   正常重叠、隔着一段的空档、只拨一边都放;判不了只写说明;正样本冲突候选要同一条覆盖样本与那份记录或现象时段;
 - K3:f-pc-92 那种(挂 step、声明读 new_plat)拦、进第二段放;where 自带读哪一段(W.child)按它核,挂父 node 也算在里面;
   读复合事件字段的、对不上 app 的要声明;只核这一轮写的行;按账本改名换名;没写「出自」的两种退路;
-- 升级按组:同一原子组两份都有没改好的处升级,一处在几组里几组都算,清单要 escalate:<组名>;豁免比这一组所在行的原话
-  与行首;旧反馈照旧按 issue;
+- 升级按组(票 06:特征组,组名是特征编号):同一特征组两份都有没改好的处升级,一处在几组里几组都算,清单要
+  escalate:<组名>;只有没接上的主动引用的行按行成组;豁免比这一组所在行的原话与行首,改名一起换的字不算改过;
+  旧反馈照旧按 issue;
 - K4、K5:改版报告的切法记录、现象时段、会话读出三节,切法记录这一版的归类和重算一致、每份一行、每段现象时段一行,
   这一轮当考题的写了现在对上没有;只有旧写法的标注不要求这几节;
 - 自查:测试、注册与 mapping、看图、特征对应,各一个通过、一个不通过;
@@ -246,42 +250,58 @@ def _edit_fb(env, fid, **changes):
     return {"kind": "feedback", "id": fid, "base": st["revs"]["feedback"][fid], "value": {**cur, **changes}}
 
 
+ATOM_FEATURES = [_op("feature", "w-pc-1", {"id": "w-pc-1", "name": "持续阴跌"}),
+                 _op("feature", "w-pc-2", {"id": "w-pc-2", "name": "回吐过大"}),
+                 _op("feature", "w-pc-3", {"id": "w-pc-3", "name": "放量"})]
+
+
 def _atom_fbs():
-    """按组升级用的两条一行一行写的反馈:f-pc-1(AAA D[20],在买)一行里两个原子【持续阴跌】、【回吐过大】,第 2 行
-    【放量】;f-pc-2(AAA D[40],不买)也写了【持续阴跌】。"""
-    return [_lines_fb("f-pc-1", "AAA", D[20], D[20], [_line({"atom": "持续阴跌"}, "、", {"atom": "回吐过大"}),
+    """按组升级用的两条一行一行写的反馈(连同三个特征 w-pc-1 持续阴跌、w-pc-2 回吐过大、w-pc-3 放量):f-pc-1(AAA D[20],
+    在买)一行里主动引用了【持续阴跌】、【回吐过大】,第 2 行【放量】;f-pc-2(AAA D[40],不买)也引用了【持续阴跌】。"""
+    return [*ATOM_FEATURES,
+            _lines_fb("f-pc-1", "AAA", D[20], D[20], [_line({"atom": "持续阴跌"}, "、", {"atom": "回吐过大"}),
                                                      _line({"atom": "放量"})], target="point"),
             _lines_fb("f-pc-2", "AAA", D[40], D[40], [_line({"atom": "持续阴跌"})], target="point")]
 
 
-def test_escalation_counts_by_atom_group(env):
-    """按组升级(原子反馈 spec 第 12 节「按组处理与升级」):同一原子组两份报告都有没改好的处就列进升级;一处同时在
-    几组里(一行两个原子、另一行再一个)就在几组里都算;「没改好」照旧按处判(f-pc-2 不买,不算)。清单要 escalate:<组名>。"""
+def test_escalation_counts_by_feature_group(env):
+    """按组升级(票 06:组键是特征编号):同一特征组两份报告都有没改好的处就列进升级;一处同时在几组里(一行引用了两个
+    特征、另一行再一个)就在几组里都算;「没改好」照旧按处判(f-pc-2 不买,不算)。清单要 escalate:<特征编号>;
+    feature-group: 一次覆盖一个特征的全部各处。"""
     r3 = _two_reports(env, BUYING, BUYING, fbs=_atom_fbs())
     c = rc.escalations("p", r3, cfg=env.cfg, session={})
-    assert [e.issue for e in c.issues] == ["atom:回吐过大", "atom:持续阴跌", "atom:放量"]
+    assert [e.issue for e in c.issues] == ["w-pc-1", "w-pc-2", "w-pc-3"]
     assert all([p.fid for p in e.places] == ["f-pc-1"] for e in c.issues)
-    assert c.issues[1].content == "「持续阴跌、回吐过大」"
+    assert c.issues[0].content == "「持续阴跌、回吐过大」"
     lines = "\n".join(rc.escalation_lines(c))
-    assert "两份里都有没走到改好了的处的组" in lines and "- `atom:持续阴跌`「持续阴跌、回吐过大」：" in lines
-    _write_plan(r3, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 f-pc-2 atom-group:持续阴跌 atom-group:回吐过大 "
-                               "atom-group:放量 -->"))
+    assert "两份里都有没走到改好了的处的组" in lines and "- `w-pc-1`「持续阴跌、回吐过大」：" in lines
+    groups = "w-pc-3 feature-group:w-pc-1 feature-group:w-pc-2 feature-group:w-pc-3"   # 放量在 pattern 定义里:还没对到 node
+    _write_plan(r3, _plan(sec1=f"1. 全部\n<!-- @covers 1: f-pc-1 f-pc-2 {groups} -->"))
     out = rc.check_plan("p", r3, cfg=env.cfg, registry=env.registry)
-    assert len(out.problems) == 3 and all("连续两份报告都没走到改好了的组 atom:" in p for p in out.problems)
-    _write_plan(r3, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 f-pc-2 atom-group:持续阴跌 atom-group:回吐过大 "
-                               "atom-group:放量 -->",
-                          sec2="2. 升级\n<!-- @covers 2: escalate:atom:持续阴跌 escalate:atom:回吐过大 escalate:atom:放量 -->"
-                               "\n<!-- @answer 2: escalate:atom:持续阴跌 => 接受 -->"))
+    assert len(out.problems) == 3 and all("连续两份报告都没走到改好了的组 w-pc-" in p for p in out.problems), out.problems
+    _write_plan(r3, _plan(sec1=f"1. 全部\n<!-- @covers 1: f-pc-1 f-pc-2 {groups} -->",
+                          sec2="2. 升级\n<!-- @covers 2: escalate:w-pc-1 escalate:w-pc-2 escalate:w-pc-3 -->"
+                               "\n<!-- @answer 2: escalate:w-pc-1 => 接受 -->"))
     assert rc.check_plan("p", r3, cfg=env.cfg, registry=env.registry).ok
 
 
+def test_escalation_lines_with_only_unlinked_mentions_group_by_line(env):
+    """没有特征记录的主动引用不进任何特征组:那一行按行成组(组名 <反馈编号>/<行号>),照样升级,不会因为没有组而永远
+    不升级;摘要「按行成组的行」与升级同一个分法。"""
+    fbs = [x for x in _atom_fbs() if x["kind"] != "feature"]
+    r3 = _two_reports(env, BUYING, BUYING, fbs=fbs)
+    c = rc.escalations("p", r3, cfg=env.cfg, session={})
+    assert [e.issue for e in c.issues] == ["f-pc-1/1", "f-pc-1/2"]
+
+
 def test_escalation_group_exemption_reads_the_group_lines(env):
-    """豁免在新写法上读作「这一组原子所在行的原话或行首改过」:答过「接受」的 atom:持续阴跌 组,改了 f-pc-1 另一行
-    (第 2 行【放量】)不作废;改了它所在的那一行(挂上 node)就照常升级。别的组不受这句豁免。"""
+    """豁免在新写法上读作「这一组所在行的原话或行首改过」:答过「接受」的 w-pc-1 组(持续阴跌),改了 f-pc-1 另一行
+    (第 2 行【放量】)不作废;改了它所在的那一行(挂上 node)就照常升级。别的组不受这句豁免。特征改名一起换的主动引用
+    不算改过(票 06)。"""
     r3 = _two_reports(env, BUYING, BUYING, fbs=_atom_fbs())
-    s = _row(f"declined {TODAY} 升级题（atom:持续阴跌）：用户定为接受")
+    s = _row(f"declined {TODAY} 升级题（w-pc-1）：用户定为接受")
     c = rc.escalations("p", r3, cfg=env.cfg, session=s)
-    assert [e.issue for e in c.issues] == ["atom:回吐过大", "atom:放量"] and "`atom:持续阴跌`" in c.exempt[0]
+    assert [e.issue for e in c.issues] == ["w-pc-2", "w-pc-3"] and "`w-pc-1`" in c.exempt[0]
     cur = {f["id"]: f for ch in revision.read_annotations(env.cfg)["state"]["charts"] for f in ch.get("feedback", [])}
     lines = cur["f-pc-1"]["lines"]
     _save(env, _edit_fb(env, "f-pc-1", lines=[lines[0], _line({"atom": "放量"}, "很大")], note="持续阴跌、回吐过大\n放量很大"))
@@ -289,14 +309,25 @@ def test_escalation_group_exemption_reads_the_group_lines(env):
     rc.report_path(r3).write_text(NEW, encoding="utf-8")
     r4 = _round(env, "2026-11-17-2.json")
     c = rc.escalations("p", r4, cfg=env.cfg, session=s)
-    assert "atom:持续阴跌" not in [e.issue for e in c.issues] and "不升级" in c.exempt[0]
-    step = ("step", [(D[19], D[20])])
-    _save(env, _edit_fb(env, "f-pc-1", lines=[_line({"atom": "持续阴跌"}, "、", {"atom": "回吐过大"}, nodes=[step]),
-                                              _line({"atom": "放量"}, "很大")], nodes=["step"]))
+    assert "w-pc-1" not in [e.issue for e in c.issues] and "不升级" in c.exempt[0]
+    # 改名:特征记录与两条反馈原话里的主动引用一起换成「阴跌不止」,豁免照旧
+    cur = {f["id"]: f for ch in revision.read_annotations(env.cfg)["state"]["charts"] for f in ch.get("feedback", [])}
+    renamed = [{**line, "body": [{"atom": "阴跌不止"} if e == {"atom": "持续阴跌"} else e for e in line["body"]]}
+               for line in cur["f-pc-1"]["lines"]]
+    _save(env, {**_op("feature", "w-pc-1", {"id": "w-pc-1", "name": "阴跌不止"}), "base": _rev(env, "feature", "w-pc-1")},
+          _edit_fb(env, "f-pc-1", lines=renamed, note=store.lines_note(renamed)),
+          _edit_fb(env, "f-pc-2", lines=[_line({"atom": "阴跌不止"})], note="阴跌不止"))
     rc.report_path(r4).write_text(NEW, encoding="utf-8")
-    r5 = _round(env, "2026-11-18-1.json")
+    r5 = _round(env, "2026-11-17-3.json")
     c = rc.escalations("p", r5, cfg=env.cfg, session=s)
-    assert "atom:持续阴跌" in [e.issue for e in c.issues] and "改过的 f-pc-1" in c.exempt[0], c.exempt
+    assert "w-pc-1" not in [e.issue for e in c.issues] and "不升级" in c.exempt[0], c.exempt
+    step = ("step", [(D[19], D[20])])
+    _save(env, _edit_fb(env, "f-pc-1", lines=[_line({"atom": "阴跌不止"}, "、", {"atom": "回吐过大"}, nodes=[step]),
+                                              _line({"atom": "放量"}, "很大")], nodes=["step"]))
+    rc.report_path(r5).write_text(NEW, encoding="utf-8")
+    r6 = _round(env, "2026-11-18-1.json")
+    c = rc.escalations("p", r6, cfg=env.cfg, session=s)
+    assert "w-pc-1" in [e.issue for e in c.issues] and "改过的 f-pc-1" in c.exempt[0], c.exempt
 
 
 def test_escalation_names_issues_by_this_round(env):
@@ -582,10 +613,17 @@ def test_plan_unmapped_features_follow_where_they_are_used(env):
     listed = defs[defs.index("还没对到 node 的特征："):defs.index("只在 feedback 原话")]
     assert [x.split("`")[1] for x in listed.splitlines() if x.startswith("- `")] == ["w-pc-6", "w-pc-8", "w-pc-9"]
     assert "- `w-pc-7` 放量（用在：feedback 原话 1 处）" in defs[defs.index("只在 feedback 原话"):]
+    # 原话里自动匹配上的「放量」「稳定」各要一个引用的去处(票 06);还没对到 node 的特征编号 w-pc-6 顶替不了它
     _write_plan(R, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 s-pc-3 w-pc-6 w-pc-8 w-pc-9 -->"))
     out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
+    assert [p.split(":没有去处")[0] for p in out.problems] == [
+        "正样本 s-pc-3(AAA 2024-01-15)第 1 行「这里稳定了」的第 1 处引用「稳定」(自动匹配,w-pc-6)",
+        "反馈 f-pc-1(AAA 2024-01-29)第 1 行「放量不够」的第 1 处引用「放量」(自动匹配,w-pc-7)"], out.problems
+    groups = "feature-group:w-pc-6 mention:f-pc-1/1/1"
+    _write_plan(R, _plan(sec1=f"1. 全部\n<!-- @covers 1: f-pc-1 s-pc-3 w-pc-6 w-pc-8 w-pc-9 {groups} -->"))
+    out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
     assert out.ok, out.problems
-    _write_plan(R, _plan(sec1="1. 其余\n<!-- @covers 1: f-pc-1 s-pc-3 w-pc-8 w-pc-9 -->"))
+    _write_plan(R, _plan(sec1=f"1. 其余\n<!-- @covers 1: f-pc-1 s-pc-3 w-pc-8 w-pc-9 {groups} -->"))
     out = rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
     assert len(out.problems) == 1 and "还没对到 node 的特征 w-pc-6(稳定)" in out.problems[0]
 
@@ -852,9 +890,9 @@ def test_digest_reading_survives_renamed_mentions(env):
 GOVX = [{"atom": "持续阴跌"}, "、", {"atom": "回吐比例过大"}, "，坐实派发"]
 
 
-def _k1(env, *ops, buys=None):
-    """一轮:p 的定义加上 ops;买点缺省 AAA 买 D[20]。返回 round 文件。"""
-    _save(env, _pat(), *ops)
+def _k1(env, *ops, buys=None, definition=None):
+    """一轮:p 的定义(缺省 _pat 的,给了 definition 就用它)加上 ops;买点缺省 AAA 买 D[20]。返回 round 文件。"""
+    _save(env, _pat() if definition is None else _pat(definition=definition), *ops)
     env.write_mapping()
     env.app.buys = buys or {"AAA": _buys({D[19]: [D[20]]})}
     return _round(env, "2026-11-30-1.json")
@@ -865,66 +903,148 @@ def _plan_ok(env, R, text):
     return rc.check_plan("p", R, cfg=env.cfg, registry=env.registry)
 
 
-def test_k1_govx_atoms_and_the_words_outside_them(env):
-    """K1 的单位(原子反馈 spec 第 12 节、第 13 节 GOVX 那一行):「【持续阴跌】、【回吐比例过大】，坐实派发」这一行,清单只
-    覆盖两个原子时不过、指出原子之外的「坐实派发」没有去处;再覆盖这一行原子之外的字(text:)后通过。"""
-    R = _k1(env, _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line(*GOVX)]))
-    out = _plan_ok(env, R, _plan(sec1="1. 两个原子\n<!-- @covers 1: f-pc-1 atom:f-pc-1/1/1 atom:f-pc-1/1/2 -->"))
+def _feat(fid, name, **extra):
+    return _op("feature", fid, {"id": fid, "name": name, **extra})
+
+
+K1_FEATURES = [_feat("w-pc-11", "持续阴跌"), _feat("w-pc-12", "回吐比例过大"), _feat("w-pc-14", "耗时较久")]
+
+
+def test_k1_govx_mentions_and_the_words_outside_them(env):
+    """K1 的单位是句和引用(feature-unification spec 第 11 节 R6;原子反馈 spec 第 13 节 GOVX 那一行):「【持续阴跌】、
+    【回吐比例过大】，坐实派发」这一行,清单只覆盖两处引用时不过、指出引用之外的「坐实派发」没有去处;再覆盖这一行引用之外
+    的字(text:)后通过。有了「派发」这个特征,「坐实派发」里的派发是自动匹配上的一处引用,同样要有去处,引用之外的字只剩
+    「坐实」。"""
+    R = _k1(env, *K1_FEATURES, _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line(*GOVX)]))
+    two = "mention:f-pc-1/1/1 mention:f-pc-1/1/2"
+    out = _plan_ok(env, R, _plan(sec1=f"1. 两处引用\n<!-- @covers 1: f-pc-1 {two} -->"))
     assert len(out.problems) == 1, out.problems
-    assert "第 1 行「持续阴跌、回吐比例过大，坐实派发」里原子之外的字「、，坐实派发」" in out.problems[0]
+    assert "第 1 行「持续阴跌、回吐比例过大，坐实派发」里引用之外的字「、，坐实派发」" in out.problems[0]
     assert "@covers 写了 text:f-pc-1/1" in out.problems[0]
-    out = _plan_ok(env, R, _plan(sec1="1. 两个原子\n<!-- @covers 1: f-pc-1 atom:f-pc-1/1/1 atom:f-pc-1/1/2 -->",
+    out = _plan_ok(env, R, _plan(sec1=f"1. 两处引用\n<!-- @covers 1: f-pc-1 {two} -->",
                                  sec2="2. 坐实派发\n<!-- @covers 2: text:f-pc-1/1 -->\n<!-- @defer 2: 下一轮 -->"))
     assert out.ok, out.problems
 
 
-def test_k1_whole_line_covered_is_not_enough_for_atoms(env):
-    """「这一行被覆盖」不放行原子:只写 text: 时两个原子各报一句,说明可以用 atom-group: 一次覆盖。只剩标点的原子之外
+def test_k1_auto_matched_mention_needs_a_place_too(env):
+    """有了「派发」这个特征,GOVX 那一行「坐实派发」里的派发是自动匹配上的第 3 处引用:同样要有去处(逐处 mention:,或
+    派发的 feature-group:),引用之外的字只剩「、，坐实」(R6:自动匹配也要去处)。"""
+    two = "mention:f-pc-1/1/1 mention:f-pc-1/1/2"
+    R = _k1(env, *K1_FEATURES, _feat("w-pc-13", "派发"), _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line(*GOVX)]))
+    out = _plan_ok(env, R, _plan(sec1=f"1. 两处引用\n<!-- @covers 1: f-pc-1 {two} text:f-pc-1/1 -->"))
+    assert [p.split(":没有去处")[0] for p in out.problems] == [
+        "反馈 f-pc-1(AAA 2024-01-25～2024-01-31)第 1 行「持续阴跌、回吐比例过大，坐实派发」的第 3 处引用「派发」"
+        "(自动匹配,w-pc-13)"], out.problems
+    assert _plan_ok(env, R, _plan(sec1=f"1. 全部\n<!-- @covers 1: f-pc-1 {two} feature-group:w-pc-13 "
+                                       "text:f-pc-1/1 -->")).ok
+    lines = _section(_digest(env, name="p/2026-11-30-1.json"), "逐行的行首")
+    assert ("  - 引用：1「持续阴跌」（主动引用，`w-pc-11`）、2「回吐比例过大」（主动引用，`w-pc-12`）、"
+            "3「派发」（自动匹配，`w-pc-13`）；引用之外的字：「、，坐实」") in lines
+    out = _plan_ok(env, R, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 mention:f-pc-1/1/1 mention:f-pc-1/1/2 "
+                                      "mention:f-pc-1/1/3 text:f-pc-1/1 -->"))
+    assert out.ok, out.problems
+
+
+def test_k1_whole_line_covered_is_not_enough_for_mentions(env):
+    """「这一行被覆盖」不放行引用:只写 text: 时两处引用各报一句,说明可以用 feature-group: 一次覆盖。只剩标点的引用之外
     的字不要去处;一行一行写的记录写 line: 报对不上。"""
-    R = _k1(env, _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line(*GOVX), _line({"atom": "耗时较久"}, "。")]))
+    R = _k1(env, *K1_FEATURES,
+            _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line(*GOVX), _line({"atom": "耗时较久"}, "。")]))
     out = _plan_ok(env, R, _plan(sec1="1. 一句\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 line:f-pc-1/2 -->"))
-    assert any("第 1 个原子「持续阴跌」" in p and "atom:f-pc-1/1/1(或一次覆盖这个原子全部出现处的 atom-group:持续阴跌)" in p
+    assert any("第 1 处引用「持续阴跌」(主动引用,w-pc-11)" in p
+               and "mention:f-pc-1/1/1(或一次覆盖这个特征全部各处的 feature-group:w-pc-11)" in p
                for p in out.problems), out.problems
-    assert any("第 2 个原子「回吐比例过大」" in p for p in out.problems)
-    assert any("第 2 行「耗时较久。」的第 1 个原子「耗时较久」" in p for p in out.problems)
+    assert any("第 2 处引用「回吐比例过大」" in p for p in out.problems)
+    assert any("第 2 行「耗时较久。」的第 1 处引用「耗时较久」" in p for p in out.problems)
     assert not any("text:f-pc-1/2" in p and "没有去处" in p for p in out.problems)
     assert any(p.startswith("清单第 1 条的 line:f-pc-1/2 对不上:f-pc-1 是一行一行写的") for p in out.problems)
     assert len(out.problems) == 4
 
 
-def test_k1_atom_group_covers_every_place_in_the_round(env):
-    """atom-group:<原子的字> 一次覆盖这一轮里这个原子的全部出现处(两条反馈、正样本里的也算);原子各处各算,没写组名
-    就每处一个 atom:。组名指的原子这一轮哪儿都没有,报对不上。"""
+def test_k1_feature_group_covers_every_place_in_the_round(env):
+    """feature-group:<特征编号> 一次覆盖这一轮里这个特征被引用的全部各处(两条反馈、正样本里的,主动引用和自动匹配都算);
+    各处各算,没写组就每处一个 mention:。清单里写的 mention: 指的那一处认出的引用里没有、feature-group: 指的特征这一轮
+    没被引用或没有这个特征,报对不上(会话不自己加引用,R9)。"""
     smp = _sample("s-pc-3", "AAA", D[30])
     smp["value"].update(note="持续阴跌", lines=[_line({"atom": "持续阴跌"})])
-    R = _k1(env, _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line({"atom": "持续阴跌"})]),
-            _lines_fb("f-pc-2", "AAA", D[40], D[41], [_line({"atom": "持续阴跌"})]), smp,
+    R = _k1(env, *K1_FEATURES, _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line({"atom": "持续阴跌"})]),
+            _lines_fb("f-pc-2", "AAA", D[40], D[41], [_line("持续阴跌")]), smp,
             buys={"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]]})})
-    out = _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 atom:f-pc-1/1/1 -->"))
+    # w-pc-11:正样本原话里引用了持续阴跌,它进「还没对到 node 的特征」——那是另一项去处,顶替不了各处引用
+    out = _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 w-pc-11 mention:f-pc-1/1/1 -->"))
     assert sorted(p.split("第 1 行")[0] for p in out.problems) == ["反馈 f-pc-2(AAA 2024-02-26～2024-02-27)",
                                                                   "正样本 s-pc-3(AAA 2024-02-12)"], out.problems
-    assert _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 atom-group:持续阴跌 -->")).ok
-    out = _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 atom-group:持续阴跌 atom-group:「放量、滞涨」 "
-                                      "atom:f-pc-1/1/2 atom:f-pc-1/2/1 -->"))
-    assert out.problems == [
-        "清单第 1 条的 atom-group:放量、滞涨 对不上:这一轮标注里这个 pattern 没有原子「放量、滞涨」(原子的字要逐字照标注)",
-        "清单第 1 条的 atom:f-pc-1/1/2 对不上:f-pc-1 第 1 行没有第 2 个原子(这一行有 1 个)",
-        "清单第 1 条的 atom:f-pc-1/2/1 对不上:f-pc-1 没有第 2 行(它有 1 行)"]
+    assert "(自动匹配,w-pc-11)" in next(p for p in out.problems if "f-pc-2" in p)
+    assert _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 w-pc-11 feature-group:w-pc-11 -->")).ok
+    out = _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 w-pc-11 feature-group:w-pc-11 "
+                                      "feature-group:w-pc-12 feature-group:w-pc-99 mention:f-pc-1/1/2 "
+                                      "mention:f-pc-1/2/1 -->"))
+    assert [p.split(";会话不自己加引用")[0] for p in out.problems] == [
+        "清单第 1 条的 feature-group:w-pc-12 对不上:这一轮 feedback、盲看标记、positive sample 的原话里没有哪一处"
+        "引用了特征 w-pc-12(认法和页面画线同一条)",
+        "清单第 1 条的 feature-group:w-pc-99 对不上:这一轮 feedback、盲看标记、positive sample 的原话里没有哪一处"
+        "引用了特征 w-pc-99(认法和页面画线同一条)",
+        "清单第 1 条的 mention:f-pc-1/1/2 对不上:f-pc-1 第 1 行没有第 2 处引用(认出的是:第 1 处「持续阴跌」"
+        "(主动引用,w-pc-11))",
+        "清单第 1 条的 mention:f-pc-1/2/1 对不上:f-pc-1 没有第 2 行(它有 1 行)"], out.problems
+
+
+def test_k1_session_does_not_add_mentions(env):
+    """会话不自己加引用(R9):「企稳了才买」里没有认出的引用(特征叫「稳定」),清单写这一处是一处引用(mention:)、或拿
+    「稳定」的特征组去覆盖它(稳定这一轮哪儿都没被引用),都拦;正文写「我觉得这句说的是稳定，但没算成引用它」、这一句用
+    text: 给去处,放行。"""
+    R = _k1(env, _feat("w-pc-21", "稳定"), _lines_fb("f-pc-5", "AAA", D[18], D[22], [_line("企稳了才买")]))
+    out = _plan_ok(env, R, _plan(sec1="1. 企稳就是稳定\n<!-- @covers 1: f-pc-5 mention:f-pc-5/1/1 -->"))
+    assert any(p.startswith("清单第 1 条的 mention:f-pc-5/1/1 对不上:f-pc-5 第 1 行没有第 1 处引用(认出的是:一处都没有)")
+               and "我觉得这句说的是 X,但没算成引用它" in p for p in out.problems), out.problems
+    out = _plan_ok(env, R, _plan(sec1="1. 企稳就是稳定\n<!-- @covers 1: f-pc-5 feature-group:w-pc-21 text:f-pc-5/1 -->"))
+    assert len(out.problems) == 1 and "feature-group:w-pc-21 对不上" in out.problems[0], out.problems
+    ok = _plan_ok(env, R, _plan(sec1="1. 企稳了才买：我觉得这句说的是稳定，但没算成引用它\n"
+                                     "<!-- @covers 1: f-pc-5 text:f-pc-5/1 -->"))
+    assert ok.ok, ok.problems
+
+
+def test_k1_unlinked_mentions_need_places_one_by_one(env):
+    """没接上的主动引用(还没有特征记录的)没有特征编号:照样要有去处,只能逐处写 mention:,不走特征组;漏了就拦。"""
+    R = _k1(env, _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line({"atom": "持续阴跌"}, "之后")]))
+    out = _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 -->"))
+    assert len(out.problems) == 1, out.problems
+    assert "第 1 处引用「持续阴跌」(主动引用,没接上特征)" in out.problems[0]
+    assert "mention:f-pc-1/1/1(没接上的主动引用没有特征编号,只能逐处写)" in out.problems[0]
+    assert _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 mention:f-pc-1/1/1 -->")).ok
+
+
+def test_k1_exits_and_other_records_need_no_mention_places(env):
+    """退出的一处不要去处(退出的字算引用之外的字,照常要 text:);自动匹配关着的特征没标的字不是引用;pattern 定义、
+    特征定义、框的 note 里的引用不要去处(R6、D28)。"""
+    box = _op("box", "b-pc-4", {"id": "b-pc-4", "symbol": "AAA", "feature": None, "start": D[5], "end": D[10],
+                                "note": "持续阴跌不够"})
+    smp = _sample("s-pc-3", "AAA", D[30])
+    smp["value"].update(members=["b-pc-4"])
+    R = _k1(env, *K1_FEATURES, _feat("w-pc-15", "放量", auto_match=False),
+            _feat("w-pc-16", "企稳", definition="持续阴跌之后走平"), box, smp,
+            _lines_fb("f-pc-1", "AAA", D[18], D[22], [_line({"exit": "持续阴跌", "prior": "atom"}, "之后放量")]),
+            buys={"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]]})}, definition="持续阴跌之后企稳")
+    out = _plan_ok(env, R, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 s-pc-3 w-pc-11 w-pc-16 text:f-pc-1/1 -->"))
+    assert out.ok, out.problems
+    out = _plan_ok(env, R, _plan(sec1="1. 全部\n<!-- @covers 1: f-pc-1 s-pc-3 w-pc-11 w-pc-16 mention:f-pc-1/1/1 -->"))
+    assert any("mention:f-pc-1/1/1 对不上" in p for p in out.problems) and any("text:f-pc-1/1" in p for p in out.problems)
 
 
 def test_k1_shared_line_words_need_one_place(env):
-    """共享的一行(行上同一个共享标识)原话相同:原子之外的字写其中任一处的 text: 就算;原子各处各算。"""
+    """共享的一行(行上同一个共享标识)原话相同:引用之外的字写其中任一处的 text: 就算;引用各处各算。"""
     shared = _line({"atom": "持续阴跌"}, "之后才买", issue="i-pc-9")
-    R = _k1(env, _lines_fb("f-pc-1", "AAA", D[18], D[22], [shared]),
+    R = _k1(env, *K1_FEATURES, _lines_fb("f-pc-1", "AAA", D[18], D[22], [shared]),
             _lines_fb("f-pc-2", "AAA", D[40], D[40], [shared], target="point"))
-    out = _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 atom-group:持续阴跌 -->"))
+    out = _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 feature-group:w-pc-11 -->"))
     assert len(out.problems) == 1 and "共享的一行,还有 f-pc-2/1" in out.problems[0], out.problems
-    assert _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 atom-group:持续阴跌 text:f-pc-2/1 -->")).ok
+    assert _plan_ok(env, R, _plan(sec1="1. 阴跌\n<!-- @covers 1: f-pc-1 f-pc-2 feature-group:w-pc-11 "
+                                       "text:f-pc-2/1 -->")).ok
 
 
 def test_k1_positive_and_blind_notes_need_places_negative_do_not(env):
     """正样本 note、盲看理由同样按句核(spec 第 8 节末条):单行旧 note 由记录编号覆盖、多行逐行 line:、一行一行写的按
-    原子与原子之外的字;负样本的 note 不要求。"""
+    引用与引用之外的字;负样本的 note 不要求。"""
     pos1, pos2, neg = _sample("s-pc-3", "AAA", D[30]), _sample("s-pc-4", "AAA", D[31]), _sample("s-pc-5", "AAA", D[32], "neg")
     pos1["value"]["note"] = "放量突破"
     pos2["value"].update(note="站稳三天", lines=[_line("站稳三天")])
@@ -934,7 +1054,7 @@ def test_k1_positive_and_blind_notes_need_places_negative_do_not(env):
     out = _plan_ok(env, R, _plan(sec1="1. 空\n<!-- @covers 1: s-pc-5 -->"))
     whys = sorted(p.split(":没有去处")[0] for p in out.problems)
     assert whys == ["正样本 s-pc-3(AAA 2024-02-12)note「放量突破」",
-                    "正样本 s-pc-4(AAA 2024-02-13)第 1 行「站稳三天」里原子之外的字「站稳三天」",
+                    "正样本 s-pc-4(AAA 2024-02-13)第 1 行「站稳三天」里引用之外的字「站稳三天」",
                     "盲看标记 f-pc-6(AAA 2024-02-26)note 第 1 行「跌回来了」",
                     "盲看标记 f-pc-6(AAA 2024-02-26)note 第 2 行「没放量」"], out.problems
     assert _plan_ok(env, R, _plan(sec1="1. 全部\n<!-- @covers 1: s-pc-5 s-pc-3 text:s-pc-4/1 line:f-pc-6/1 "
@@ -1414,7 +1534,7 @@ def test_k3_wrong_node_blocked_until_asked(env, k3):
     R = k3("step", _cond("plateau.new_hold", READS_NEW))
     out = _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->"))
     assert out.problems == ["账本 `plateau.new_hold` 这一行读的是 `new_plat`,不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里:"
-                            "要放进第二段问用户——第二段要有一条覆盖这几行(写这几行的原子、atom-group:… 或 text:…)"]
+                            "要放进第二段问用户——第二段要有一条覆盖这几行(写这几行的 mention:…、feature-group:… 或 text:…)"]
     out = _plan_ok(env, R, _plan(sec2=f"1. 判新平台行不行\n<!-- @covers 1: {K3_BASE} -->\n<!-- @answer 1: f-pc-1 => 判新平台 -->"))
     assert out.ok, out.problems
 
@@ -1482,7 +1602,7 @@ def test_k3_without_declared_lines(env, k3, extra, words):
     R = _round(env, "2026-11-30-1.json")
     snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
     env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
-    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 atom-group:量能 text:f-pc-1/1 text:f-pc-1/2 -->"))
+    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 feature-group:w-pc-7 text:f-pc-1/1 text:f-pc-1/2 -->"))
     if words is None:
         assert out.ok, out.problems
     else:
@@ -1501,7 +1621,7 @@ def test_k3_unhung_source_lines_not_checked(env, k3, extra):
     R = _round(env, "2026-11-30-1.json")
     snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
     env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
-    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 atom-group:量能 text:f-pc-1/2 -->"))
+    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 text:f-pc-1/1 feature-group:w-pc-7 text:f-pc-1/2 -->"))
     assert out.ok, out.problems
 
 
@@ -1509,7 +1629,7 @@ def test_k3_unhung_source_lines_not_checked(env, k3, extra):
 def test_k3_feature_source_found_by_id_after_rename(env, k3, marked):
     """「出自特征」按编号找行:记下的是改名前的名字(量能),定格前特征改名成成交量——第 1 行写着旧名的主动引用照名字
     历史认成它,第 1 行(挂 step)照样被找出来,读 new_plat 拦。marked=False:第 1 行没标、写的是现在的名字,自动匹配
-    认上,同样找得出。"""
+    认上,同样找得出;两种都是一处引用,用 feature-group: 给去处(票 06)。"""
     first = _line({"atom": "量能"}, "不够", nodes=[("step", [STEP])]) if marked else \
         _line("成交量不够", nodes=[("step", [STEP])])
     lines = [first, _line("新平台站稳", nodes=[("new_plat", [PLAT])])]
@@ -1521,8 +1641,7 @@ def test_k3_feature_source_found_by_id_after_rename(env, k3, marked):
     snap = json.loads(R.read_text(encoding="utf-8"))["snapshot"]
     extra = "；2026-11-30 出自特征 w-pc-7「量能」；2026-11-30 读哪一段：new_plat"
     env.write_mapping(session={"snapshot": snap, "conditions": [_cond("plateau.new_hold", extra)]})
-    toks = "atom-group:量能 " if marked else ""
-    out = _plan_ok(env, R, _plan(sec1=f"1. 两行\n<!-- @covers 1: f-pc-1 {toks}text:f-pc-1/1 text:f-pc-1/2 -->"))
+    out = _plan_ok(env, R, _plan(sec1="1. 两行\n<!-- @covers 1: f-pc-1 feature-group:w-pc-7 text:f-pc-1/1 text:f-pc-1/2 -->"))
     assert len(out.problems) == 1 and "不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里" in out.problems[0], out.problems
 
 
@@ -1587,7 +1706,7 @@ def test_report_heads_sections_generated(fin_heads):
     assert f"- f-pc-1 第 1 行的现象时段 {D[12]}～{D[22]}" in st and f"    - 买点日 {D[20]}：截到当天 {D[12]}～{D[20]}" in st
     assert "（这一版，会话读出）" in st
     ses = _section(r, "会话读出、没记成你的")
-    assert "- 没有挂了行首的原子。" in ses and "其余几类：" in ses and "待填" in ses
+    assert "- 没有挂了行首的引用。" in ses and "其余几类：" in ses and "待填" in ses
 
 
 def test_finish_heads_report_passes(fin_heads):
@@ -2017,9 +2136,10 @@ def test_check_cli_app_crash_and_reread_always(fin, monkeypatch, capsys):
 # ───────────────────────── 升级与旧反馈标准化那一批(D40) ─────────────────────────
 
 def _std_rounds(env, fbs, atoms: dict):
-    """第 1、2 轮出过报告(旧写法的反馈,都在买);第 2 轮之后写一批旧反馈标准化(atoms:{反馈编号: 换成的那一行的原子};
-    原话不变、旧 issue 转成行上的共享标识),再定格第 3 轮。返回 (第 3 轮, 账本里记这一批的那一行)。"""
-    _save(env, _pat(), *fbs)
+    """第 1、2 轮出过报告(旧写法的反馈,都在买);第 2 轮之后写一批旧反馈标准化(atoms:{反馈编号: 换成的那一行的主动
+    引用};原话不变、旧 issue 转成行上的共享标识),再定格第 3 轮。特征 w-pc-9「放量太久」一开始就有:换成新写法后
+    那几处进它的特征组。返回 (第 3 轮, 账本里记这一批的那一行)。"""
+    _save(env, _pat(), _op("feature", "w-pc-9", {"id": "w-pc-9", "name": "放量太久"}), *fbs)
     env.write_mapping()
     env.app.buys = BUYING
     _round(env, "2026-11-16-1.json", report=NEW)
@@ -2037,21 +2157,21 @@ def _std_rounds(env, fbs, atoms: dict):
 
 
 def test_escalation_answer_on_old_issue_carries_over_to_the_new_group(env):
-    """旧 issue i-pc-1 上答过「接受」,之后两处换成了新写法(原子组 atom:放量太久):两份报告里没改好的处按这一轮的新分组
+    """旧 issue i-pc-1 上答过「接受」,之后两处换成了新写法(特征组 w-pc-9 放量太久):两份报告里没改好的处按这一轮的新分组
     认组;那句豁免照账本记的这一批接到新组,标准化不算「改过」,不升级。账本里没记这一批时接不上,照常升级(对照)。"""
     fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
            _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1")]
     r3, std = _std_rounds(env, fbs, {"f-pc-1": "放量太久", "f-pc-2": "放量太久"})
     answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题（i-pc-1）：用户定为接受"}
     c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
-    assert c.issues == [] and "`atom:放量太久`" in c.exempt[0] and "不升级" in c.exempt[0], c.exempt
+    assert c.issues == [] and "`w-pc-9`" in c.exempt[0] and "不升级" in c.exempt[0], c.exempt
     c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer]})
-    assert [e.issue for e in c.issues] == ["atom:放量太久"] and c.exempt == []
+    assert [e.issue for e in c.issues] == ["w-pc-9"] and c.exempt == []
     assert sorted(p.fid for p in c.issues[0].places) == ["f-pc-1", "f-pc-2"]
 
 
 def test_escalation_other_old_issue_merged_into_the_group_counts_as_new(env):
-    """另一个旧 issue(i-pc-3,用户没答过)的一处换成新写法后并进同一个原子组:豁免只管原来那个旧 issue 的那几处,
+    """另一个旧 issue(i-pc-3,用户没答过)的一处换成新写法后并进同一个特征组:豁免只管原来那个旧 issue 的那几处,
     f-pc-3 算新标的,照常升级;并进来的那处也不靠「改过」认出。"""
     fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
            _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1"),
@@ -2059,20 +2179,20 @@ def test_escalation_other_old_issue_merged_into_the_group_counts_as_new(env):
     r3, std = _std_rounds(env, fbs, {f: "放量太久" for f in ("f-pc-1", "f-pc-2", "f-pc-3")})
     answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题（i-pc-1）：用户定为接受"}
     c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
-    assert [e.issue for e in c.issues] == ["atom:放量太久"]
+    assert [e.issue for e in c.issues] == ["w-pc-9"]
     assert "新标的 f-pc-3" in c.exempt[0] and "改过的" not in c.exempt[0] and "照常升级" in c.exempt[0], c.exempt
 
 
 def test_escalation_old_sentence_without_group_name_carries_over_only_its_issue(env):
     """不写组名的旧式升级句(对那一行 from 里每条反馈所在的每一组都算数):from 里的 f-pc-1 在标准化之前属于 i-pc-1,
-    豁免只管 i-pc-1 的那几处;i-pc-3 的 f-pc-3 并进同一个原子组,算新标的,照常升级。只有 i-pc-1 的两处时不升级。"""
+    豁免只管 i-pc-1 的那几处;i-pc-3 的 f-pc-3 并进同一个特征组,算新标的,照常升级。只有 i-pc-1 的两处时不升级。"""
     fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
            _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1"),
            _fb("f-pc-3", "AAA", D[20], note="放量太久", issue="i-pc-3")]
     r3, std = _std_rounds(env, fbs, {f: "放量太久" for f in ("f-pc-1", "f-pc-2", "f-pc-3")})
     answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题：用户定为接受"}
     c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
-    assert [e.issue for e in c.issues] == ["atom:放量太久"] and "新标的 f-pc-3" in c.exempt[0], c.exempt
+    assert [e.issue for e in c.issues] == ["w-pc-9"] and "新标的 f-pc-3" in c.exempt[0], c.exempt
 
 
 def test_escalation_old_sentence_without_group_name_exempts_its_own_places(env):
