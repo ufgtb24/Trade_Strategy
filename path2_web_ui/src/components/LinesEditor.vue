@@ -341,7 +341,7 @@ const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a 
   + 'other places; its words cannot be edited afterwards, only deleted whole.\n',
   'to atom（Alt+M）：把你在一行里选中的字标成原子，一件事，可以在别处再挑来用；标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
-const PLACES_HINT = bi('places n: open the places window of the 原子 the cursor is next to: the n places that use it (feedback, '
+const PLACES_HINT = bi('places n: open the 对照窗 of the 原子 the cursor is next to: the n places that use it (feedback, '
   + 'blind marks and samples of every pattern), one at a time beside the chart, read-only; this panel stays as it is',
   'places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback、盲看标记和 sample），在图旁边一处一处'
   + '翻着看，只读；这个面板原样不动')
@@ -965,7 +965,7 @@ function refreshHint() {
   if (!releaseEsc && props.holdEsc) releaseEsc = props.holdEsc('hints', () => { releaseEsc = null; dismissHint() })
 }
 /** 悬停:原子、整行写用过几处,附最近用过的那一处的股票与日期;特征写释义。只显示信息,点它就是挑它。 */
-const HINT_PLACES_HINT = bi('click to open the places window of this 原子 (it is not put in)',
+const HINT_PLACES_HINT = bi('click to open the 对照窗 of this 原子 (it is not put in)',
   '点一下打开这个原子的对照窗（不把它放进来）')
 const HINT_FEATURE = bi('feature: ', 'feature：')
 const HINT_NO_DEF = bi('no 定义 yet', '还没有定义')

@@ -133,3 +133,7 @@ _Avoid_: 切法陈述 —— 研究里的临时说法，指拨过的那一头，
 = three things the user can say about a node in a line head besides dialing an end: the app cut this end right (agree), this event should not be here at all (deny), there should be one here that the app did not find (add).
 都存进切法记录。认可只说这一头，没动的那一头不等于认可。否认只有一种意思：这里根本不该有；想说「不该单独算一次、该并进前一次」，去拨前一次那块的头。补认也只有一种意思：这里该有一个；只在正样本行首的 `none` 块上说（没买到的这个地方，这个 node 该在这几天），可以带日期。
 _Avoid_: 确认 —— 会和确认根 / confirm_idx、确认型（`path2/GLOSSARY.md:56`、`:59`）混，new_step 里两者都落在阶跃的头上；补认陈述 —— 已简称补认。
+
+**对照窗 / places / peek window**：
+= a small read-only window over the chart that shows, one place at a time, the price charts of the other places where the same 原子 was used.
+拿来看「别处用这个原子说的走势，和眼前这段像不像」。从 `places` 打开：原话编辑器里光标挨着原子时的 `places n`、提示列表里原子那一条右边的处数、侧栏 `feedback` 页原子组组头的 `places`。翻的是用到这个原子的每一条记录（所有 pattern 的反馈、盲看标记和样本）。窗里几乎全是 K 线，只列含这个原子的那句原话；图上只标这个原子指的范围：那一行声明了现象时段就标它，没声明就标行首 node 写下时存的范围（比原子本身指的宽），都没有就标那条记录的日期范围。只读，不换主图的股票、不让 app 重跑、不动写到一半的草稿；在最上层，压过作答面板。代码里叫 peek。

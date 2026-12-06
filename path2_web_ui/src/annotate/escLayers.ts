@@ -20,7 +20,7 @@ export type EscLayer = typeof ESC_LAYERS[number]
 /** 显示栏 Esc 一格的悬停:这一下退掉哪一层 */
 export const ESC_LAYER_TIP: Record<EscLayer, Bi> = {
   hints: bi('Esc: close the hint list', 'Esc：收起提示列表'),
-  peek: bi('Esc: close the places window', 'Esc：关掉对照窗'),
+  peek: bi('Esc: close the 对照窗', 'Esc：关掉对照窗'),
   await_drag: bi('Esc: stop waiting for a drag on the chart', 'Esc：不再等你在图上拖一段'),
 }
 
