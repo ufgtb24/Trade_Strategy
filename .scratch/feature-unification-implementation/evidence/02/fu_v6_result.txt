@@ -1,0 +1,27 @@
+新版:本分支 c4ea36620e3826e21121aae2e3f013fd09dc4038(工作区改动见 git status)
+旧版:989dd0272b7adb2379d1eb5634838bf3eab498ef 的 path2_web 包
+旧版 store 模块:/tmp/claude-1000/s/181573998082/scratchpad/fu_v6_5jllq6q1/old/path2_web/annotation/store.py
+通过 没用新东西:旧版读得出
+通过 没用新东西:旧版读出的 state 与新版逐键(连键的先后)相同
+通过 没用新东西:批次文件里没有任何新键、新元素
+通过 行里的退出:feedback:新版读得出
+通过 行里的退出:feedback:旧版整个目录报错(AnnotationFileError:批次文件读不懂: pc-20261206T151742.178Z-2.json: 第 0 条: feedback f-pc-2: lines 第 1 行的 body 的元素只能是字串或原子 {atom: 非空字串},实为 {'exit': '放量'})
+通过 行里的退出:sample:新版读得出
+通过 行里的退出:sample:旧版整个目录报错(AnnotationFileError:批次文件读不懂: pc-20261206T151742.375Z-2.json: 第 0 条: sample s-pc-3: lines 第 1 行的 body 的元素只能是字串或原子 {atom: 非空字串},实为 {'exit': '放量'})
+通过 行里的退出:pattern 定义:新版读得出
+通过 行里的退出:pattern 定义:旧版整个目录报错(AnnotationFileError:批次文件读不懂: pc-20261206T151742.578Z-2.json: 第 0 条: pattern new_step: 缺少 [],多出 ['definition_lines'])
+通过 文字之外的退出:特征定义:新版读得出
+通过 文字之外的退出:特征定义:旧版整个目录报错(AnnotationFileError:批次文件读不懂: pc-20261206T151742.822Z-2.json: 第 0 条: feature w-pc-1: 缺少 [],多出 ['definition_exits'])
+通过 文字之外的退出:盲看标记:新版读得出
+通过 文字之外的退出:盲看标记:旧版整个目录报错(AnnotationFileError:批次文件读不懂: pc-20261206T151743.041Z-2.json: 第 0 条: feedback f-pc-4: 缺少 [],多出 ['note_exits'])
+通过 文字之外的退出:旧写法 note:新版读得出
+通过 文字之外的退出:旧写法 note:旧版整个目录报错(AnnotationFileError:批次文件读不懂: pc-20261206T151743.240Z-2.json: 第 0 条: feedback f-pc-5: 缺少 [],多出 ['note_exits'])
+通过 自动匹配开关:新版读得出
+通过 自动匹配开关:旧版整个目录报错(AnnotationFileError:批次文件读不懂: pc-20261206T151743.442Z-2.json: 第 0 条: feature w-pc-1: 缺少 [],多出 ['auto_match'])
+通过 pattern 定义里的引用(原子):新版读得出
+通过 pattern 定义里的引用(原子):旧版整个目录报错(AnnotationFileError:批次文件读不懂: pc-20261206T151743.641Z-2.json: 第 0 条: pattern new_step: 缺少 [],多出 ['definition_lines'])
+通过 改了旁边的字之后仍然退着(现在的字「这几天一直持续放量了，派发」,退出 [(7, 9)])
+通过 加了 pattern 定义里的引用之后,纯文字那一份一字不变
+通过 盲看标记加上退出后,原话一个字不变
+通过 用了之后新版读出没有违规
+结论:FU-V6 通过
