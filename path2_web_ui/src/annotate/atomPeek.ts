@@ -12,10 +12,17 @@
  * pattern、日期范围(样本是样本日那一天)、样本的正负、各行原话(直接引用状态里的,不复制)。placeOf 按编号重新从
  * 状态里取(窗里翻到的那条已删时为 null)。
  *
- * 图上画什么(peekSpans):这条记录写下时存的东西,不为它跑 app——各行行首每个 node 存下的见到的段(seen,一段一条)、
- * 各行的现象时段(到当天的画到这一处范围的末日)。每条带行号(从 0 起)。
+ * 窗里只讲这个原子:原话只取含它的那几行(atomLineNos),图上只标它指的范围(peekMarks),这条记录别的行、别的
+ * 行首都不出现。
  *
- * 默认图窗(peekWindow):这一处的日期范围、上面那些段,从最早到最晚,两边各留 max(PEEK_PAD, 这一截一半) 根 K 线;
+ * 图上标什么(peekMarks):含这个原子的每一行各取一级,不为它跑 app——
+ * - 这一行声明了现象时段:标现象时段(到当天的画到这一处范围的末日);
+ * - 没声明、行首挂了 node:每个 node 标一段,从它写下时存的各段(seen,常是一批候选)里最早的起点到最晚的终点;
+ *   没存下段的 node 不算;
+ * - 都没有:标这条记录的日期范围(样本是样本日那一天),几行都落到这一级也只标一次。
+ * 所以每一处至少有一个标记。每个标记带行号(从 0 起;记录范围那一级没有)。
+ *
+ * 默认图窗(peekWindow):这一处的日期范围、上面那些标记,从最早到最晚,两边各留 max(PEEK_PAD, 这一截一半) 根 K 线;
  * 一根都不在图上时为 null(调用方按全图画)。
  */
 import { endIndex, startIndex } from './boxGeometry'
@@ -39,8 +46,11 @@ export interface PeekPlace {
   lines: readonly AnnLine[]
 }
 
-/** 图上的一段:node 存下的见到的段,或现象时段(node 为 null);line 是它所在的行(从 0 起)。 */
-export interface PeekSpan { node: string | null; line: number; start: string; end: string; toDay: boolean }
+/** 图上的一个标记是哪一级:stretch 现象时段、node 行首 node 写下时存的范围、range 这条记录的日期范围。 */
+export type PeekMarkKind = 'stretch' | 'node' | 'range'
+
+/** 图上的一个标记:哪一级、node 名(只有 node 那一级有)、所在的行(从 0 起;range 为 null)、起止、到不到当天。 */
+export interface PeekMark { kind: PeekMarkKind; node: string | null; line: number | null; start: string; end: string; toDay: boolean }
 
 /** 默认图窗两边至少留几根 K 线(待验证)。 */
 export const PEEK_PAD = 30
@@ -84,31 +94,47 @@ export function placeOf(state: AnnState, id: string): PeekPlace | null {
   return allPlaces(state).find(p => p.id === id) ?? null
 }
 
-/** 这一处要画的各段:各行行首每个 node 存下的每一段、各行的现象时段(到当天的画到这一处范围的末日)。 */
-export function peekSpans(p: Pick<PeekPlace, 'lines' | 'end'>): PeekSpan[] {
-  const out: PeekSpan[] = []
-  p.lines.forEach((l, k) => {
-    for (const b of l.nodes ?? []) {
-      for (const [s, e] of b.seen) out.push({ node: b.node, line: k, start: s, end: e, toDay: false })
-    }
+/** 这一处的原话里含原子 atom 的那几行的行号(从 0 起,升序)。 */
+export function atomLineNos(p: Pick<PeekPlace, 'lines'>, atom: string): number[] {
+  return p.lines.flatMap((l, k) => (bodyHasAtom(l.body, atom) ? [k] : []))
+}
+
+/** 这一处图上要标的范围(见模块说明):含原子 atom 的每一行,现象时段 → 行首各 node 的范围 → 这条记录的日期范围。 */
+export function peekMarks(p: Pick<PeekPlace, 'lines' | 'start' | 'end'>, atom: string): PeekMark[] {
+  const out: PeekMark[] = []
+  let bare = false
+  for (const k of atomLineNos(p, atom)) {
+    const l = p.lines[k]
     const stretch = l.stretch
     if (stretch) {
       const toDay = 'to_day' in stretch
-      out.push({ node: null, line: k, start: stretch.start, end: toDay ? toDayEnd(stretch.start, p.end) : stretch.end, toDay })
+      out.push({ kind: 'stretch', node: null, line: k, start: stretch.start, end: toDay ? toDayEnd(stretch.start, p.end) : stretch.end,
+                 toDay })
+      continue
     }
-  })
+    const nodes = (l.nodes ?? []).filter(b => b.seen.length)
+    if (!nodes.length) { bare = true; continue }
+    for (const b of nodes) {
+      const start = b.seen.reduce((m, [s]) => (s < m ? s : m), b.seen[0][0])
+      const end = b.seen.reduce((m, [, e]) => (e > m ? e : m), b.seen[0][1])
+      out.push({ kind: 'node', node: b.node, line: k, start, end, toDay: false })
+    }
+  }
+  if (bare || !out.length) out.push({ kind: 'range', node: null, line: null, start: p.start, end: p.end, toDay: false })
   return out
 }
 
 /**
- * 这一处的默认图窗(dataZoom 起止百分比,同 annotate/viewWindow.ts 的 zoomForWindow 的算法):日期范围与各段从最早到
+ * 这一处的默认图窗(dataZoom 起止百分比,同 annotate/viewWindow.ts 的 zoomForWindow 的算法):日期范围与各标记从最早到
  * 最晚,两边各留 max(PEEK_PAD, 这一截的一半) 根 K 线,夹在图的两头之内。一根都不在图上时为 null。
  * @param dates 图上全部 K 线的日期(升序)
+ * @param marks 图上要标的范围(peekMarks)
  */
-export function peekWindow(dates: readonly string[], p: Pick<PeekPlace, 'lines' | 'start' | 'end'>): { start: number; end: number } | null {
+export function peekWindow(dates: readonly string[], p: Pick<PeekPlace, 'start' | 'end'>,
+                           marks: readonly PeekMark[]): { start: number; end: number } | null {
   const n = dates.length
   if (!n) return null
-  const days = [p.start, p.end, ...peekSpans(p).flatMap(s => [s.start, s.end])]
+  const days = [p.start, p.end, ...marks.flatMap(s => [s.start, s.end])]
   const lo = days.reduce((a, b) => (b < a ? b : a)), hi = days.reduce((a, b) => (b > a ? b : a))
   if (hi < dates[0] || lo > dates[n - 1]) return null
   const i0 = startIndex(dates, lo), i1 = endIndex(dates, hi)

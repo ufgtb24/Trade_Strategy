@@ -17,12 +17,13 @@
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import * as echarts from 'echarts'
 import type { Bar } from '../types'
-import { peekWindow, type PeekPlace, type PeekSpan } from '../annotate/atomPeek'
+import { peekWindow, type PeekMark, type PeekPlace } from '../annotate/atomPeek'
 import { peekOption } from '../render/peekChart'
 import { visibleBars, zoomedAxesPatch } from '../render/chart'
 import { computeRightAnchoredZoom } from './klineCtrlZoom'
 
-const props = defineProps<{ bars: Bar[]; place: PeekPlace; spans: readonly PeekSpan[] }>()
+/** marks 是图上要标的范围(annotate/atomPeek.ts 的 peekMarks);numbered 为真时标记的小字带行号(窗里列了几行原话) */
+const props = defineProps<{ bars: Bar[]; place: PeekPlace; marks: readonly PeekMark[]; numbered: boolean }>()
 
 const el = ref<HTMLElement | null>(null)
 let chart: echarts.EChartsType | null = null
@@ -43,8 +44,8 @@ function updateShown(z: { start: number; end: number } | null) {
 /** 画一遍:reset 为真时回到这一处的默认图窗,否则图窗照旧 */
 function render(reset: boolean) {
   if (!chart) return
-  const zoom = reset ? peekWindow(props.bars.map(b => b.date), props.place) : zoomNow()
-  chart.setOption(peekOption(props.bars, props.place, props.spans, zoom, chart.getHeight()), true)
+  const zoom = reset ? peekWindow(props.bars.map(b => b.date), props.place, props.marks) : zoomNow()
+  chart.setOption(peekOption(props.bars, props.place, props.marks, props.numbered, zoom, chart.getHeight()), true)
   updateShown(zoomNow())
 }
 /** 缩放、平移之后:两条 y 轴与成交量柱跟上看得见的那一段 */
@@ -67,13 +68,13 @@ function onWheel(e: WheelEvent) {
 }
 
 watch(() => props.place.id, () => render(true))
-watch(() => [props.bars, props.place, props.spans], () => render(false))
+watch(() => [props.bars, props.place, props.marks, props.numbered], () => render(false))
 
 onMounted(() => {
   if (!el.value) return
   chart = echarts.init(el.value)
   chart.on('datazoom', onZoom)
-  // dev-only e2e hook:读小图的 option(各段、范围标记)
+  // dev-only e2e hook:读小图的 option(标记、样本三角)
   if ((import.meta as any).env?.DEV) (window as any).__e2ePeek = { chart: () => chart }
   render(true)
   el.value.addEventListener('wheel', onWheel, { capture: true, passive: false })

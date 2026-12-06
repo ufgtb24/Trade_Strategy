@@ -1,6 +1,6 @@
 // 同原子的对照窗(components/AtomPeek.vue,状态 stores/atomPeek.ts;原子反馈 spec 第 1 节「对照窗」):
-// - 打开:按次序记下各处,from 给了先翻到别处;页头写原子、第几处 / 共几处、股票、日期、种类、别的 pattern、当前 pattern
-//   的 feedback 的状态;原话逐行连同行首与现象时段,原子照原话里的样子画;
+// - 打开:按次序记下各处,from 给了先翻到别处;页头一行写原子、第几处 / 共几处、股票、日期,种类、样本正负、别的
+//   pattern、当前 pattern 的 feedback 的状态收在股票与日期的悬停里;原话只列含这个原子的那几行,不列行首;
 // - 翻:‹ › 与窗取得焦点时的 ← / →,到头绕回;别的键挡在窗里;
 // - K 线按股票只取一次(换回同一只不再取);读不到时写 bars load_failed、悬停写原因;那条记录删了写 deleted;
 // - Esc:没有面板接时(焦点不在打字的地方)由窗接下关掉,不往下传;焦点在输入框里不接;作答面板的 Esc 逐层退里它排在
@@ -99,32 +99,34 @@ describe('打开与页头', () => {
     expect(get('peek-count').text()).toBe('2/4')
     expect(get('peek-symbol').text()).toBe('AAA')
     expect(get('peek-range').text()).toBe('2025-02-03')
-    expect(get('peek-kind').text()).toBe('sample')
-    expect(get('peek-judgment').text()).toBe('pos')
-    expect(get('peek-pattern').exists()).toBe(false)                     // 当前 pattern 的不写
-    expect(get('peek-status').exists()).toBe(false)                      // 样本没有状态
-    expect(get('peek-as-written').text()).toBe('as_written')
+    // 种类、正负收在股票与日期的悬停里;当前 pattern 的不写 pattern,样本没有状态
+    const meta = get('peek-meta')
+    expect(meta.attributes()).toMatchObject({ 'data-kind': 'sample', 'data-judgment': 'pos', 'data-pattern': 'p', 'data-status': '' })
+    expect(meta.attributes('title')).toContain('sample')
+    expect(meta.attributes('title')).toContain('pos')
+    expect(meta.attributes('title')).not.toContain('pattern p')
+    expect(meta.attributes('title')).not.toContain('status ')
+    expect(w!.find('.peek-hdr').text()).toBe(`${X}2/4AAA2025-02-03‹›×`)   // 页头只有这一行
   })
 
-  it('反馈:原话逐行连同行首块(写下时见到的段)与现象时段;当前 pattern 的写状态;别的 pattern 的写 pattern', async () => {
+  it('反馈:原话只列含这个原子的那一行,不列行首;当前 pattern 的状态、别的 pattern 的名字在悬停里', async () => {
     const { peek } = await setup()
     peek.open(X)
     await flushPromises()
     expect(get('peek').attributes('data-id')).toBe('f-pc-1')
-    expect(get('peek-kind').text()).toBe('feedback')
-    expect(get('peek-status').text()).toBe('matched')
-    expect(w!.findAll('[data-testid="peek-line"]')).toHaveLength(2)
-    expect(get('peek-head-block').attributes('data-node')).toBe('step')
-    expect(get('peek-head-block').text()).toContain('01-06→01-08')
-    expect(get('peek-head-stretch').attributes('data-start')).toBe('2025-01-09')
-    expect(get('peek-head-stretch').attributes('data-end')).toBe('')
-    expect(texts('peek-body')).toEqual([`${X}后又回落`, '第二行'])
+    expect(get('peek-meta').attributes()).toMatchObject({ 'data-kind': 'feedback', 'data-status': 'matched' })
+    expect(get('peek-meta').attributes('title')).toContain('status matched')
+    expect(w!.findAll('[data-testid="peek-line"]').map(x => x.attributes('data-line'))).toEqual(['0'])
+    expect(texts('peek-body')).toEqual([`${X}后又回落`])               // 第二行没有这个原子:不列
+    expect(get('peek-line').attributes('title')).toBe(`${X}后又回落`)    // 截断时悬停出全文
     expect(texts('peek-body-atom')).toEqual([X])
+    expect(w!.find('.peek-no').exists()).toBe(false)                     // 只列一行:不写行号
+    expect(w!.text()).not.toContain('step')                              // 行首挂的 node 不列
     peek.step(-1)
     await flushPromises()
     expect(get('peek').attributes('data-id')).toBe('f-pc-2')            // 绕回到最后一处
-    expect(get('peek-pattern').text()).toBe('q')
-    expect(get('peek-status').exists()).toBe(false)
+    expect(get('peek-meta').attributes()).toMatchObject({ 'data-pattern': 'q', 'data-status': '' })
+    expect(get('peek-meta').attributes('title')).toContain('pattern q')
   })
 })
 

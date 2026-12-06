@@ -9,15 +9,17 @@ import { apiBase } from './ports'
  * (同 e2e/feedback-atom-to-text.spec.ts),主图股票 CRNC,开跑前在 compare 里读一遍图上的买点日现挑。写只写在临时标注目录里。
  *
  * 预置(经后端保存接口写,和页面同一个校验):一个原子 X 用在两只股票的三处反馈和一张正样本里,都在当前 pattern W底:
- * - A:CRNC 第一个买点日的反馈,两行——第一行「X后又回落」挂 step(存下的见到的段)与一段现象时段,第二行「第二行」;
- * - B:CRNC 第二个买点日的反馈,一行「X再跌」;
- * - C:AAPL 2025-03-03 的反馈,一行「又见X」挂 step(见到的段 02-24 → 02-28)与现象时段 02-26 → 02-27;
+ * - A:CRNC 第一个买点日的反馈,两行——第一行「X后又回落」挂 step(存下的见到的段)与一段现象时段,第二行「第二行」
+ *   (没有 X,窗里不列);
+ * - B:CRNC 第二个买点日的反馈,一行「X再跌」,行首什么都没挂;
+ * - C:AAPL 2025-03-03 的反馈,一行「又见X」挂 step(存下一批候选两段:02-24 → 02-27、02-24 → 02-28),没声明现象时段;
  * - S:CRNC 一个不是买点日的正样本,一行「回踩X」。
+ * 图上标的范围逐级退:A 是现象时段(实线)、C 是 step 那批候选合成的一段(虚线)、B 与 S 是日期范围(虚线)。
  * 窗里的次序(当前 pattern 的在前、再按股票、日期):C、S、A、B。
  *
  * 覆盖(串行):
  * 1. 不打扰:从侧栏 edit 打开 B 的面板,挂 step、打半行字、拨一头,光标放回第一行原子后面;点 `places 4` 打开对照窗
- *    (先翻到别处:C),页头、原话、图上的日期范围与 node 起止逐处和预置的对上;‹ › 翻遍(含 AAPL、正样本)、到头绕回,
+ *    (先翻到别处:C),页头一行、只列含 X 的那句原话、图上标的范围逐处和预置的对上,窗里大半是图;‹ › 翻遍(含 AAPL、正样本)、到头绕回,
  *    窗取得焦点时 ← / → 也翻;× 关掉——面板还开着,草稿(各行的字、原子、行首、拨过的头、当前行)和打开前一样,主图股票
  *    没变,这期间只发过读 K 线的请求(没有让 app 重跑的)。截图 peek-over-subchart.png(默认盖在副图上、主图 K 线可见);
  * 2. 三个入口与 Esc:提示列表两列(打 `[`)里原子的处数打开同一个窗、没挑中那一条,之后照常能挑;一列(敲字)里同样;
@@ -51,7 +53,8 @@ const X = '缩量阴跌'
 const A = 'f-e2e-981', B = 'f-e2e-982', C = 'f-e2e-983', S = 's-e2e-984'
 const C_DAY = '2025-03-03'
 const C_SEEN: [string, string] = ['2025-02-24', '2025-02-28']
-const C_STRETCH = { start: '2025-02-26', end: '2025-02-27' }
+/** C 的 step 存下的一批候选(同一个起点,终点一天天往后);图上合成一段 C_SEEN */
+const C_FAMILY: [string, string][] = [['2025-02-24', '2025-02-27'], C_SEEN]
 
 interface Plan { dates: string[]; days: number[]; quiet: number; aSeen: [string, string]; aStretch: { start: string; end: string } }
 let backend: Backend | null = null
@@ -72,15 +75,17 @@ const caret = (page: Page, at: number, k = 0) => page.evaluate(([at, k]) => {
   ta.setSelectionRange(at as number, at as number)
   document.dispatchEvent(new Event('selectionchange'))
 }, [at, k] as const)
-/** 小图上:日期范围标记、各段的起止、样本三角的日子;小图还没画出来(K 线在取)时为 null */
+/** 小图上:各标记(小字、起止、实线与否)、样本三角的日子、K 线区上沿离图顶几像素;小图还没画出来(K 线在取)时为 null */
 const peekChart = (page: Page) => page.evaluate(() => {
   const opt = (window as any).__e2ePeek?.chart()?.getOption()
   if (!opt) return null
   const dates: string[] = opt.xAxis[0].data
   const series = (name: string) => opt.series.find((s: any) => s.name === name)
+  const marks = series('peek-marks')
   return {
-    range: (series('annotation-marks')?.data ?? []).map((d: number[]) => [dates[d[0]], dates[d[1]]]),
-    spans: (series('peek-spans')?.data ?? []).map((d: number[]) => [dates[d[0]], dates[d[1]]]),
+    marks: (marks?.data ?? []).map((d: number[], i: number) =>
+      ({ label: marks.labels[i], start: dates[d[0]], end: dates[d[1]], solid: d[3] === 1 })),
+    gridTop: opt.grid[0].top as number,
     samples: (series('annotation-samples')?.data ?? []).map((d: number[]) => dates[d[0]]),
   }
 })
@@ -203,7 +208,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
         { body: [{ atom: X }, '后又回落'], nodes: [{ node: 'step', seen: [plan.aSeen], ver: 'v0' }], stretch: plan.aStretch },
         { body: ['第二行'] }]),
       seed(B, SYMBOL, at(days[1]), [{ body: [{ atom: X }, '再跌'] }]),
-      seed(C, OTHER, C_DAY, [{ body: ['又见', { atom: X }], nodes: [{ node: 'step', seen: [C_SEEN], ver: 'v0' }], stretch: C_STRETCH }]),
+      seed(C, OTHER, C_DAY, [{ body: ['又见', { atom: X }], nodes: [{ node: 'step', seen: C_FAMILY, ver: 'v0' }] }]),
       { kind: 'sample', id: S, base: null, value: {
         id: S, symbol: SYMBOL, date: at(quiet), pattern: PATTERN, judgment: 'pos', members: [], note: `回踩${X}`,
         lines: [{ body: ['回踩', { atom: X }] }] } },
@@ -241,19 +246,25 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await expect(page.getByTestId('peek-count')).toHaveText('1/4')
     await expect(page.getByTestId('peek-symbol')).toHaveText(OTHER)
     await expect(page.getByTestId('peek-range')).toHaveText(C_DAY)
-    await expect(page.getByTestId('peek-kind')).toHaveText('feedback')
-    await expect(page.getByTestId('peek-pattern')).toHaveCount(0)
-    await expect(page.getByTestId('peek-status')).toHaveText(statusC!)
+    // 种类、pattern、状态收在股票与日期的悬停里(页头只一行);当前 pattern 的不写 pattern
+    const meta = page.getByTestId('peek-meta')
+    await expect(meta).toHaveAttribute('data-kind', 'feedback')
+    await expect(meta).toHaveAttribute('data-status', statusC!)
+    await expect(meta).toHaveAttribute('title', new RegExp(`status ${statusC}`))
+    await expect(meta).not.toHaveAttribute('title', /pattern /)
     await expect(page.getByTestId('peek-body')).toHaveText([`又见${X}`])
     await expect(page.getByTestId('peek-body-atom')).toHaveText([X])
-    await expect(page.getByTestId('peek-head-block')).toHaveAttribute('data-seen', JSON.stringify([C_SEEN]))
-    await expect(page.getByTestId('peek-head-stretch')).toHaveAttribute('data-start', C_STRETCH.start)
-    await expect(page.getByTestId('peek-head-stretch')).toHaveAttribute('data-end', C_STRETCH.end)
+    await expect(peek(page)).not.toContainText('step')                            // 行首挂的 node 不列成文字
     await expect(page.getByTestId('peek-chart')).toBeVisible()
-    await expect.poll(async () => (await peekChart(page))?.range).toEqual([[C_DAY, C_DAY]])
-    expect((await peekChart(page))?.spans).toEqual([C_SEEN, [C_STRETCH.start, C_STRETCH.end]])
+    // 没声明现象时段:标行首 step 那批候选合成的一段(虚线),不是一段一条
+    await expect.poll(async () => (await peekChart(page))?.marks).toEqual(
+      [{ label: 'step', start: C_SEEN[0], end: C_SEEN[1], solid: false }])
     const sh = await shown(page)
-    expect(sh.from! <= C_SEEN[0] && sh.to! >= C_DAY).toBe(true)                   // 默认图窗包住范围与各段
+    expect(sh.from! <= C_SEEN[0] && sh.to! >= C_DAY).toBe(true)                   // 默认图窗包住范围与标记
+    // 窗里大半是图:K 线区贴着图顶,图占窗高的八成以上
+    expect((await peekChart(page))!.gridTop).toBeLessThan(12)
+    const chartBox = (await page.getByTestId('peek-chart').boundingBox())!
+    expect(chartBox.height / (await box(page)).height).toBeGreaterThan(0.8)
     await shot(page, testInfo, 'peek-over-subchart.png')
     // 窗默认盖在副图那一带,不遮主图的 K 线区
     const sub = (await page.locator('.sub-outer').boundingBox())!
@@ -270,26 +281,30 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await expect(page.getByTestId('peek-count')).toHaveText('2/4')
     await expect(page.getByTestId('peek-symbol')).toHaveText(SYMBOL)
     await expect(page.getByTestId('peek-range')).toHaveText(plan.dates[plan.quiet])
-    await expect(page.getByTestId('peek-kind')).toHaveText('sample')
-    await expect(page.getByTestId('peek-judgment')).toHaveText('pos')
-    await expect(page.getByTestId('peek-status')).toHaveCount(0)
+    await expect(meta).toHaveAttribute('data-kind', 'sample')
+    await expect(meta).toHaveAttribute('data-judgment', 'pos')
+    await expect(meta).toHaveAttribute('data-status', '')
     await expect(page.getByTestId('peek-body')).toHaveText([`回踩${X}`])
+    // 什么都没挂:标样本日那一天
+    await expect.poll(async () => (await peekChart(page))?.marks).toEqual(
+      [{ label: 'range', start: plan.dates[plan.quiet], end: plan.dates[plan.quiet], solid: false }])
     await expect.poll(async () => (await peekChart(page))?.samples).toEqual([plan.dates[plan.quiet]])
-    // A(两行,行首与现象时段)
+    // A(两行里只列含 X 的那一行;声明了现象时段:只标它,实线,行首的 step 不标)
     await page.getByTestId('peek-next').click()
     await expect(peek(page)).toHaveAttribute('data-id', A)
-    await expect(page.getByTestId('peek-body')).toHaveText([`${X}后又回落`, '第二行'])
-    await expect(page.getByTestId('peek-head-block')).toHaveAttribute('data-seen', JSON.stringify([plan.aSeen]))
-    await expect.poll(async () => (await peekChart(page))?.spans).toEqual([plan.aSeen, [plan.aStretch.start, plan.aStretch.end]])
-    expect((await peekChart(page))?.range).toEqual([[plan.dates[plan.days[0]], plan.dates[plan.days[0]]]])
+    await expect(page.getByTestId('peek-body')).toHaveText([`${X}后又回落`])
+    await expect.poll(async () => (await peekChart(page))?.marks).toEqual(
+      [{ label: 'stretch', start: plan.aStretch.start, end: plan.aStretch.end, solid: true }])
     // B(存下的那一版,不是面板里的草稿),再往后绕回 C
     await page.getByTestId('peek-next').click()
     await expect(peek(page)).toHaveAttribute('data-id', B)
     await expect(page.getByTestId('peek-body')).toHaveText([`${X}再跌`])
+    await expect.poll(async () => (await peekChart(page))?.marks).toEqual(
+      [{ label: 'range', start: plan.dates[plan.days[1]], end: plan.dates[plan.days[1]], solid: false }])
     await page.getByTestId('peek-next').click()
     await expect(peek(page)).toHaveAttribute('data-id', C)
     // 窗取得焦点时 ← / →
-    await page.getByTestId('peek-kind-label').click()
+    await page.getByTestId('peek-count').click()
     await page.keyboard.press('ArrowLeft')
     await expect(peek(page)).toHaveAttribute('data-id', B)
     await expect(page.getByTestId('peek-count')).toHaveText('4/4')
@@ -366,7 +381,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     }
     await open()
     const r0 = await box(page)
-    const hdr = (await page.getByTestId('peek-kind-label').boundingBox())!
+    const hdr = (await page.getByTestId('peek-count').boundingBox())!
     await page.mouse.move(hdr.x + hdr.width / 2, hdr.y + hdr.height / 2)
     await page.mouse.down()
     await page.mouse.move(hdr.x + 60, hdr.y - 120, { steps: 5 })
