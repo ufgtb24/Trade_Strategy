@@ -271,6 +271,14 @@ export function bodyWithoutAtom(body: readonly AnnBodyPart[], atom: string): Ann
   return out
 }
 
+/**
+ * 存下的原话里字为 atom 的原子都换成字为 to 的原子(改原子的字):别的原子、普通的字照旧。返回新的一份,不改入参。
+ * to 已经是另一个原子的字时,两个原子从此是同一个。
+ */
+export function bodyRenamed(body: readonly AnnBodyPart[], atom: string, to: string): AnnBodyPart[] {
+  return body.map(x => (typeof x === 'string' ? x : { atom: x.atom === atom ? to : x.atom }))
+}
+
 /** 原子区间整体平移 d(并行、拆行时用)。 */
 export const shiftAtoms = (atoms: readonly AtomSpan[], d: number): AtomSpan[] => atoms.map(a => ({ s: a.s + d, e: a.e + d }))
 

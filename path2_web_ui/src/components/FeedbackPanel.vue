@@ -69,7 +69,7 @@
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="fb.lineOps" tid="feedback" placeholder="required"
                    :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="fb.headOps" :history-key="fb.opens"
                    :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign"
-                   :stretch-redrag="fb.stretchRedrag" :open-places="openPlaces" />
+                   :stretch-redrag="fb.stretchRedrag" :open-places="openPlaces" :locate="locate" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="tipText(UNPLACED_HINT)">
       <span class="ann-k">dropped</span>
@@ -192,6 +192,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
 import { useAtomPeekStore } from '../stores/atomPeek'
+import { useAtomLocateStore } from '../stores/atomLocate'
 import type { FeedbackTarget } from '../annotate/model'
 import { feedbackStatusTip, tagHint, type IssueChoice } from '../annotate/feedback'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -222,6 +223,9 @@ const appLink = useAppLinkStore()
 const peek = useAtomPeekStore()
 /** 编辑器的 places n、提示列表里原子的处数:打开这个原子的对照窗(先翻到别处:正在改的这一条就在主图上) */
 const openPlaces = (atom: string) => peek.open(atom, { from: fb.panelHints?.selfId ?? null })
+/** 工具行的 locate:去侧栏 feedback 页里这个原子的那一组(面板不关、草稿不动) */
+const atomLocate = useAtomLocateStore()
+const locate = { can: (atom: string) => atomLocate.canLocate(atom), go: (atom: string) => { atomLocate.locate(atom) } }
 
 const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
 const SYMBOL_TIP = bi('symbol', '股票代码')

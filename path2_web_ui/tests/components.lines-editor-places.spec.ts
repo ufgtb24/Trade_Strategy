@@ -3,6 +3,8 @@
 //   没挨着原子写 places、是灰的;还没在哪一处存下的原子(n 为 0)也是灰的;宿主没给 openPlaces 时没有这个按钮;
 // - 提示列表里原子那几条右边的处数(一列、两列两种画法):点了交给 openPlaces,不挑这一条,列表还开着、之后照常能挑;
 //   整行、特征的处数不能点。
+// - 工具行 `locate`(定位到侧栏 feedback 页里这个原子的那一组):光标挨着一个在侧栏有组的原子时可点,点了交给宿主,
+//   字、光标不动;没挨着原子、这个原子没有组时是灰的,悬停写原因;宿主没给时没有这个按钮。
 // 真实浏览器里的整套流程见 e2e/feedback-atom-peek.spec.ts。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -30,10 +32,11 @@ let w: VueWrapper | null = null
 afterEach(() => { w?.unmount(); w = null })
 
 /** 装一个编辑器;opened 记着交给宿主的 openPlaces。 */
-async function mountEditor(start: DraftLine[], withPlaces = true) {
+async function mountEditor(start: DraftLine[], withPlaces = true, groups: string[] | null = null) {
   const lines = ref<DraftLine[]>(start)
   const cur = ref(0)
   const opened: string[] = []
+  const located: string[] = []
   const ops: LinesOps = {
     focus: (i) => { cur.value = i },
     setText: (i, text, atoms) => { lines.value = setText(lines.value, i, text, atoms); return cur.value },
@@ -45,10 +48,11 @@ async function mountEditor(start: DraftLine[], withPlaces = true) {
   const Host = defineComponent(() => () => h(LinesEditor, {
     lines: lines.value, cur: cur.value, ops, tid: 't', hints: SOURCE, holdEsc: () => () => {},
     ...(withPlaces ? { openPlaces: (a: string) => { opened.push(a) } } : {}),
+    ...(groups ? { locate: { can: (a: string) => groups.includes(a), go: (a: string) => { located.push(a) } } } : {}),
   }))
   w = mount(Host, { attachTo: document.body })
   await flushPromises()
-  return { opened, body: () => toStoredLines(lines.value).map(l => l.body) }
+  return { opened, located, body: () => toStoredLines(lines.value).map(l => l.body) }
 }
 const area = () => w!.find('[data-testid="t-note"]').element as HTMLTextAreaElement
 const btn = () => w!.find('[data-testid="t-places"]')
@@ -95,6 +99,37 @@ describe('工具行 places n', () => {
     w!.unmount()
     await mountEditor(LINE.map(l => ({ ...l })), false)
     expect(btn().exists()).toBe(false)
+  })
+})
+
+describe('工具行 locate', () => {
+  const loc = () => w!.find('[data-testid="t-locate"]')
+  it('挨着在侧栏有组的原子:可点,点了交给宿主,字和光标不动;没挨着原子是灰的', async () => {
+    const { located, body } = await mountEditor(LINE.map(l => ({ ...l })), true, ['放量突破'])
+    await place(0)
+    expect(loc().text()).toBe('locate')
+    expect(loc().attributes('disabled')).toBeDefined()
+    expect(loc().attributes('title')).toContain('with the cursor next to a 原子')
+    await place(5)
+    expect(loc().attributes('disabled')).toBeUndefined()
+    expect(loc().attributes('data-atom')).toBe('放量突破')
+    await loc().trigger('click')
+    expect(located).toEqual(['放量突破'])
+    expect(body()).toEqual([['先', { atom: '放量突破' }, '了']])
+    expect(document.activeElement).toBe(area())
+    expect(area().selectionStart).toBe(5)
+  })
+
+  it('这个原子在侧栏没有组:灰的,悬停写原因;宿主没给 locate 时没有这个按钮', async () => {
+    const { located } = await mountEditor(LINE.map(l => ({ ...l })), true, [])
+    await place(5)
+    expect(loc().attributes('disabled')).toBeDefined()
+    expect(loc().attributes('title')).toContain('has no group on the sidebar')
+    await loc().trigger('click')
+    expect(located).toEqual([])
+    w!.unmount()
+    await mountEditor(LINE.map(l => ({ ...l })))
+    expect(loc().exists()).toBe(false)
   })
 })
 

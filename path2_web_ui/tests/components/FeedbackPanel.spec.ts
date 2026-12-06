@@ -163,7 +163,7 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.get('[data-testid="feedback-symbol"]').text()).toBe('AAA')
     expect(w!.get('[data-testid="feedback-span"]').text()).toBe('2025-01-08 – 2025-01-10')
     expect(w!.get('[data-testid="feedback-target"]').text()).toBe('range')
-    expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', '+stretch', '+line', 'to atom', 'to text', 'places', 'save'])
+    expect(w!.findAll('button').map(b => b.text())).toEqual(['plateau', 'step一步', 'today', '+stretch', '+line', 'to atom', 'to text', 'places', 'locate', 'save'])
     expect(w!.findAll('.fb-kv > .ann-k').map(k => k.text())).toEqual(['nodes', 'stretch', 'lines'])  // 没有可挑的 issue:不出 issues 行
     // +stretch 不混在 node 按钮里:单独一行,行名 stretch,紧接在 nodes 一行下面,这一行只有它
     const nodesRow = w!.get('[data-testid="feedback-nodes"]')

@@ -23,6 +23,10 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *    各处都没有 X、原话逐字不变、共享的那一行各处仍一样且共享标识不变;提示列表里 X 只剩盲看那一处;侧栏 X 那一组没了,
  *    原来的各处按各自那一行成组;图上方一行 to text … undo;
  * 4. undo:各处恢复成原子(重读标注逐条和退回之前一样),那一组回来;再退一次、点 ok,没有 undo。
+ * 5. locate 与 rename(用还带着原子 Z 的 D):从侧栏 edit 打开 D,把 Z 那一组收起、侧栏翻到别的页;光标挨着原子点工具行的
+ *    `locate`,侧栏回到 feedback 页、那一组展开并标出来,面板还开着;面板开着时组头的 rename 点不了;关掉面板后点 rename,
+ *    输入框先填着原来的字,打新字、confirm,一批存完、没有被拒;重读标注:D 的原子换成新字、note 跟着变,别的记录不动;
+ *    侧栏换成新字的那一组并标出来,图上方一行 rename 旧 → 新(截图 atom-rename.png);undo 逐条换回。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -340,5 +344,71 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await note.getByTestId('notice-to-text-ok').click()
     await expect(page.getByTestId('notice-to-text-undo')).toHaveCount(0)
     expect(atomsOf(recOf((await stored()).state, A))).not.toContain(X)
+  })
+
+  test('locate:从面板定位到侧栏那一组,面板不关;rename:所有用到的地方一起换字,可撤', async ({ page }, testInfo) => {
+    const NEW = '成交萎缩'
+    await openCompare(page, plan.dates[plan.days[3]])
+    await feedbackTab(page)
+    const before = (await stored()).state
+    expect(atomsOf(recOf(before, D))).toEqual([Z])
+    const gz = group(page, `atom:${Z}`)
+    await rowIn(page, `atom:${Z}`, D).getByTestId('feedback-row-edit').click()
+    await expect(panel(page)).toHaveAttribute('data-editing', D)
+    // 没挨着原子:locate 是灰的;把那一组收起、侧栏翻到别的页,再挨着原子点 locate
+    await caret(page, 'feedback', 0)
+    const locate = panel(page).getByTestId('feedback-locate')
+    await expect(locate).toBeDisabled()
+    await gz.getByTestId('feedback-group-collapse').click()
+    await expect(gz).toHaveAttribute('data-collapsed', 'true')
+    await page.evaluate(() => { (window as any).__e2e.ann().tab = 'selection' })
+    await expect(page.getByTestId('feedback-page')).toHaveCount(0)
+    await caret(page, 'feedback', '阶跃'.length + Z.length)
+    await expect(locate).toBeEnabled()
+    await expect(locate).toHaveAttribute('data-atom', Z)
+    await locate.click()
+    await expect(gz).toBeVisible()
+    await expect(gz).toHaveAttribute('data-collapsed', 'false')
+    await expect(gz).toHaveAttribute('data-located', 'true')
+    await expect(gz).toBeInViewport()
+    await expect(panel(page)).toHaveAttribute('data-editing', D)                  // 面板还开着
+    expect((await lineState(page, 'feedback')).atoms).toEqual([Z])
+    await expect(gz).toHaveAttribute('data-located', 'false', { timeout: 10_000 })   // 闪一下就没
+    // 面板开着:rename 点不了;关掉面板后点
+    const rename = gz.getByTestId('feedback-group-rename')
+    await expect(rename).toBeDisabled()
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
+    await expect(rename).toBeEnabled()
+    await rename.click()
+    const input = gz.getByTestId('feedback-rename-input')
+    await expect(input).toHaveValue(Z)
+    await expect(input).toBeFocused()
+    await expect(gz.getByTestId('feedback-rename-confirm')).toBeDisabled()        // 字没变
+    await input.fill(NEW)
+    await expect(gz.getByTestId('feedback-rename-group')).toHaveText('group 1')
+    await expect(gz.getByTestId('feedback-rename-blind')).toHaveText('blind_kept 0')
+    await expect(gz.getByTestId('feedback-rename-merge')).toHaveCount(0)
+    await shot(page, testInfo, 'feedback-page', 'atom-rename.png')
+    await gz.getByTestId('feedback-rename-confirm').click()
+    await saved(page)
+    const after = (await stored()).state
+    expect(atomsOf(recOf(after, D))).toEqual([NEW])
+    expect(recOf(after, D).note).toBe(`阶跃${NEW}`)
+    expect(recOf(after, D).lines[0].issue).toBe(recOf(before, D).lines[0].issue)
+    for (const id of [A, B, S, O, BL, C, T]) expect(recOf(after, id), id).toEqual(recOf(before, id))
+    await expect(group(page, `atom:${Z}`)).toHaveCount(0)
+    await expect(group(page, `atom:${NEW}`)).toHaveAttribute('data-places', '1')
+    await expect(group(page, `atom:${NEW}`)).toHaveAttribute('data-collapsed', 'false')
+    const note = page.getByTestId('notice-to-text')
+    await expect(note.getByTestId('notice-to-text-kind')).toHaveText('rename')
+    await expect(note.getByTestId('notice-to-text-atom')).toHaveText(Z)
+    await expect(note.getByTestId('notice-to-text-to')).toHaveText(NEW)
+    // undo:逐条换回
+    await note.getByTestId('notice-to-text-undo').click()
+    await saved(page)
+    const back = (await stored()).state
+    for (const id of [A, B, S, O, BL, C, D, T]) expect(recOf(back, id), id).toEqual(recOf(before, id))
+    await expect(group(page, `atom:${Z}`)).toHaveCount(1)
   })
 })

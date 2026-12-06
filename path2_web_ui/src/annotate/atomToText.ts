@@ -1,6 +1,6 @@
 /**
- * 一个原子在所有地方一起退回普通文字(原子反馈 spec 第 7 节侧栏 `feedback` 页的 `all to text`、第 1 节「原子退回
- * 普通文字」):纯函数,不碰网络和界面。按钮与确认行在 components/FeedbackPage.vue,保存与撤销在 stores/annotation.ts,
+ * 一个原子在所有地方一起改:退回普通文字(原子反馈 spec 第 7 节侧栏 `feedback` 页的 `all to text`、第 1 节「原子退回
+ * 普通文字」),或换成另外的字(同一节的 `rename`,见下「改字」):纯函数,不碰网络和界面。按钮与确认行在 components/FeedbackPage.vue,保存与撤销在 stores/annotation.ts,
  * 撤销那一行在 components/AnnotationNotices.vue。原子的身份就是它的字(D12:原子库不另存),所以「这个原子」就是
  * 原话里字为它的那些原子。
  *
@@ -14,11 +14,16 @@
  * (atomText.ts 的 bodyWithoutAtom);字一个不动,所以 note 不变;行首、共享标识、其余键都不动。共享同一行的各处
  * 都是用户自己挑的反馈、都在这几类里,同一批一起改,改完仍一样(后端「共享的一行各处一样」照常过)。
  *
- * 撤销(undoToTextOps):另写一批,把退回时改了的那几行换回原来的原话。只换现在还是退回后那样的行(之后又改过的行、
+ * 改字(renameRecord、renameOps;validRename 判新字能不能用):同样这三类各处,原话里的这个原子换成字为新字的原子
+ * (atomText.ts 的 bodyRenamed)。和退回不同,字变了:各处的原话、反馈的 note 都跟着变,会话下一轮照新字面重读这一组。
+ * 盲看标记照原样留着旧字(成了单独的旧原子)。新字已经是另一个原子的字时,两个原子并成一个(界面在确认行里写明)。
+ * 新字去掉首尾空白后不能为空、不能含换行、不能和原来一样。记录里多一项 to(新字),撤销同下。
+ *
+ * 撤销(undoToTextOps):另写一批,把退回(或改字)时改了的那几行换回原来的原话。只换现在还是退回后那样的行(之后又改过的行、
  * 删掉的记录不动,同撤销删除「之后做的修改都保留」);换回的一行带共享标识时,带同一个标识、原话也还是退回后那样的
  * 别的行一起换回(之后又挑来共享这一行的也算),否则那几处不一样、整批被拒。
  */
-import { bodyHasAtom, bodyWithoutAtom, sameBody } from './atomText'
+import { bodyHasAtom, bodyRenamed, bodyWithoutAtom, sameBody } from './atomText'
 import {
   baseOf, copyAnnLine, copyBody, feedbackValue, linesNote, sampleValue, withSampleNote,
   type AnnBodyPart, type AnnLine, type AnnOp, type AnnRead, type AnnState,
@@ -31,8 +36,8 @@ export interface AtomPlaces { group: string[]; samples: string[]; other: string[
 export interface ToTextLine { k: number; before: AnnBodyPart[]; after: AnnBodyPart[] }
 /** 退回时改的一条记录:反馈或样本、编号、改的那几行。 */
 export interface ToTextPlace { kind: 'feedback' | 'sample'; id: string; lines: ToTextLine[] }
-/** 一次退回:哪个原子、改了哪几条记录(撤销照它换回)。 */
-export interface ToTextRecord { atom: string; places: ToTextPlace[] }
+/** 一次退回或改字:哪个原子、改了哪几条记录(撤销照它换回);to 是改字时的新字,退回普通文字时没有。 */
+export interface ToTextRecord { atom: string; places: ToTextPlace[]; to?: string }
 
 const uses = (lines: readonly AnnLine[] | undefined, atom: string) => (lines ?? []).some(l => bodyHasAtom(l.body, atom))
 
@@ -56,12 +61,16 @@ export function atomPlaces(state: AnnState, atom: string, pattern: string | null
   return out
 }
 
-/** 一条记录的各行里,用到 atom 的那几行退回之前与之后的原话。 */
-function changedLines(lines: readonly AnnLine[], atom: string): ToTextLine[] {
+/** 一行原话里的原子 atom 怎么改:to 给了换成字为 to 的原子,没给退回普通文字。 */
+const changedBody = (body: readonly AnnBodyPart[], atom: string, to?: string): AnnBodyPart[] =>
+  (to === undefined ? bodyWithoutAtom(body, atom) : bodyRenamed(body, atom, to))
+
+/** 一条记录的各行里,用到 atom 的那几行改之前与之后的原话(to 见 changedBody)。 */
+function changedLines(lines: readonly AnnLine[], atom: string, to?: string): ToTextLine[] {
   const out: ToTextLine[] = []
   lines.forEach((l, k) => {
     if (!bodyHasAtom(l.body, atom)) return
-    out.push({ k, before: copyBody(l.body), after: bodyWithoutAtom(l.body, atom) })
+    out.push({ k, before: copyBody(l.body), after: changedBody(l.body, atom, to) })
   })
   return out
 }
@@ -71,18 +80,40 @@ function changedLines(lines: readonly AnnLine[], atom: string): ToTextLine[] {
  * 不在里面。一处都没有时 places 为空。
  */
 export function toTextRecord(state: AnnState, atom: string): ToTextRecord {
+  return { atom, places: changedPlaces(state, atom) }
+}
+
+/** 原子 atom 在所有能改的地方要改哪几条记录、哪几行(to 见 changedBody)。 */
+function changedPlaces(state: AnnState, atom: string, to?: string): ToTextPlace[] {
   const places: ToTextPlace[] = []
   for (const t of currentLines(state).values()) {
-    const lines = changedLines(t.lines, atom)
+    const lines = changedLines(t.lines, atom, to)
     if (lines.length) places.push({ kind: t.kind, id: t.id, lines })
   }
-  return { atom, places }
+  return places
+}
+
+/** 改原子的字时用户打的新字整理成要存的样子:去掉首尾空白。 */
+export const renameText = (typed: string): string => typed.trim()
+
+/** 新字 to(已整理)能不能用:不为空、不含换行、和原来的不一样。 */
+export function validRename(atom: string, to: string): boolean {
+  return to !== '' && !/[\r\n]/.test(to) && to !== atom
+}
+
+/**
+ * 原子 atom 在所有能改的地方(用户自己挑的反馈,不分 pattern;样本)换成字为 to 的原子,要改哪几条记录、哪几行;盲看
+ * 标记不在里面。新字不能用(validRename)或一处都没有时 places 为空。
+ */
+export function renameRecord(state: AnnState, atom: string, to: string): ToTextRecord {
+  return { atom, to, places: validRename(atom, to) ? changedPlaces(state, atom, to) : [] }
 }
 
 /** 一条能改的记录(用户自己挑的反馈、样本):种类、编号、各行(一份拷贝,就地改)、改过没有(没改的不写)。 */
 interface Touched { kind: 'feedback' | 'sample'; id: string; lines: AnnLine[]; changed: boolean }
 
-/** 各行改好之后给出写操作:反馈的 note 照 lines 重新连(字没变,所以不变);样本照 withSampleNote 换。没变的不写。 */
+/** 各行改好之后给出写操作:反馈的 note 照 lines 重新连(退回时字没变,所以不变;改字时跟着变);样本照 withSampleNote 换。
+ *  没变的不写。 */
 function writeOps(r: AnnRead, touched: Iterable<Touched>): AnnOp[] {
   const ops: AnnOp[] = []
   for (const t of touched) {
@@ -121,18 +152,28 @@ function currentLines(state: AnnState): Map<string, Touched> {
 
 /** 退回这一批的写操作(在 r 上算):原子 atom 在用户自己挑的反馈(不分 pattern)与样本里都退回普通文字。 */
 export function toTextOps(r: AnnRead, atom: string): AnnOp[] {
+  return changeOps(r, atom)
+}
+
+/** 改字这一批的写操作(在 r 上算):原子 atom 在用户自己挑的反馈(不分 pattern)与样本里都换成字为 to 的原子。
+ *  新字不能用时不写。 */
+export function renameOps(r: AnnRead, atom: string, to: string): AnnOp[] {
+  return validRename(atom, to) ? changeOps(r, atom, to) : []
+}
+
+function changeOps(r: AnnRead, atom: string, to?: string): AnnOp[] {
   const all = currentLines(r.state)
   for (const t of all.values()) {
     t.lines.forEach((l, k) => {
       if (!bodyHasAtom(l.body, atom)) return
-      t.lines[k] = { ...l, body: bodyWithoutAtom(l.body, atom) }
+      t.lines[k] = { ...l, body: changedBody(l.body, atom, to) }
       t.changed = true
     })
   }
   return writeOps(r, all.values())
 }
 
-/** 撤销一次退回的写操作(在 r 上算;规则见模块说明)。 */
+/** 撤销一次退回或改字的写操作(在 r 上算;规则见模块说明)。 */
 export function undoToTextOps(r: AnnRead, rec: ToTextRecord): AnnOp[] {
   const all = currentLines(r.state)
   /** 换回的共享行:共享标识 → 退回后与退回前的原话 */

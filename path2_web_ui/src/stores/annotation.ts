@@ -59,7 +59,9 @@
  * annotate/atomToText.ts):
  * - atomToText:一批改完用户自己挑的反馈(不分 pattern)与样本里的这个原子,盲看标记照原样;记下「最近一次退回」
  *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
- * - undoToText 另写一批换回(只换现在还是退回后那样的行);
+ * - atomRename:同样这几处把这个原子换成另外的字(改原子的字),盲看标记照原样留着旧字;记在同一份 lastToText 里
+ *   (记录带 to),界面上一行 rename … undo;
+ * - undoToText 另写一批换回(只换现在还是退回或改字后那样的行);
  * - 「最近一次」只有一份:退回之后再删东西,换成那次删除(lastToText 清掉),删了之后再退回同样换掉 lastDeletion;
  *   撤过、点 ok、这次退回没保存成或刷新后消失。
  *
@@ -83,7 +85,7 @@ import { sampleMembers } from '../annotate/membership'
 import type { Bi } from '../i18n/tipText'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
-import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
+import { renameOps, renameRecord, toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
 import { useViewStore } from './view'
 
 /** 一个动作:拿到读结果,给出要保存的这一批操作(没什么要改时给空数组)。 */
@@ -872,7 +874,21 @@ export const useAnnotationStore = defineStore('annotation', () => {
     commit(it)
   }
 
-  /** 撤销最近一次退回(规则见 annotate/atomToText.ts 的 undoToTextOps);撤过就不能再撤。 */
+  /** 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起换成字为 to 的原子(改原子的字),一批存完;盲看标记照原样
+   *  留着旧字。可撤,和退回共用同一份「最近一次」(lastToText,记录里带 to)。新字不能用、一处都没有时不做事,返回 false。 */
+  function atomRename(atom: string, to: string): boolean {
+    const r = view.value
+    if (!r) return false
+    const record = renameRecord(r.state, atom, to)
+    if (!record.places.length) return false
+    const it: Intent = rr => renameOps(rr, atom, to)
+    lastToText.value = { record, intent: it }
+    lastDeletion.value = null
+    commit(it)
+    return true
+  }
+
+  /** 撤销最近一次退回或改字(规则见 annotate/atomToText.ts 的 undoToTextOps);撤过就不能再撤。 */
   function undoToText(): void {
     const rec = lastToText.value
     if (!rec) return
@@ -1032,7 +1048,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, feedbackOf, feedbackOfPattern,
-    lastDeletion, undoDeletion, lastToText, atomToText, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
+    lastDeletion, undoDeletion, lastToText, atomToText, atomRename, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition,
   }
 })

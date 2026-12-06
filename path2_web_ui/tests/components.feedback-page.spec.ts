@@ -615,7 +615,7 @@ describe('all to text', () => {
     await settle()
     expect(w.findAll('[data-testid="feedback-group-peek"]').length).toBe(2)              // 只在原子组
     const head = group(w, `atom:${X}`)
-    expect(head.get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'places', 'all to text'])
+    expect(head.get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'places', 'rename', 'all to text'])
     fb.panel = { symbol: 'AAA', lines: [{ text: '', nodes: [] }], cur: 0, cuts: [] } as any
     await settle()
     const btn = head.get('[data-testid="feedback-group-peek"]')

@@ -45,12 +45,17 @@
       <button type="button" class="ok" data-testid="notice-undo-ok" :title="tipText(UNDO_OK_TIP)"
               @click="ann.lastDeletion = null">ok</button>
     </div>
-    <div v-if="ann.lastToText" class="notice" data-testid="notice-to-text" :title="tipText(TO_TEXT_TIP)">
-      <span class="key">to text</span><span class="biz" data-testid="notice-to-text-atom">{{ ann.lastToText.record.atom }}</span>
+    <div v-if="ann.lastToText" class="notice" data-testid="notice-to-text" :title="tipText(renamedTo === null ? TO_TEXT_TIP : RENAME_TIP)">
+      <span class="key" data-testid="notice-to-text-kind">{{ renamedTo === null ? 'to text' : 'rename' }}</span><span
+        class="biz" data-testid="notice-to-text-atom">{{ ann.lastToText.record.atom }}</span>
+      <template v-if="renamedTo !== null">
+        <span class="key">→</span><span class="biz" data-testid="notice-to-text-to">{{ renamedTo }}</span>
+      </template>
       <span class="key" :title="tipText(TO_TEXT_PLACES_TIP)">places {{ ann.lastToText.record.places.length }}</span>
       <button type="button" class="ok" data-testid="notice-to-text-undo" :disabled="openDrafts.length > 0"
-              :title="tipText(openDraftsTip(openDrafts) ?? TO_TEXT_UNDO_TIP)" @click="undoToText">undo</button>
-      <button type="button" class="ok" data-testid="notice-to-text-ok" :title="tipText(TO_TEXT_OK_TIP)"
+              :title="tipText(openDraftsTip(openDrafts) ?? (renamedTo === null ? TO_TEXT_UNDO_TIP : RENAME_UNDO_TIP))"
+              @click="undoToText">undo</button>
+      <button type="button" class="ok" data-testid="notice-to-text-ok" :title="tipText(renamedTo === null ? TO_TEXT_OK_TIP : RENAME_OK_TIP)"
               @click="ann.lastToText = null">ok</button>
     </div>
     <div v-if="ann.saveError" class="notice block" data-testid="notice-save">
@@ -88,7 +93,8 @@
  * - deleted … undo:最近一次删框、删样本(连同一并删的框数)、删反馈,点 undo 放回(规则见 stores/annotation.ts
  *   的模块说明);再删一次换成新的,撤过、点 ok(放弃撤销)或刷新后消失。删的反馈行首上拨过切法时多一句
  *   annotated cut kept:切法记录是另一种记录,删反馈不删它(悬停写几份)。
- * - to text … undo:最近一次在侧栏 feedback 页把一个原子在所有地方一起退回普通文字(`all to text`),写原子的字与改了几处,
+ * - to text … undo(改原子的字 `rename` 时写 rename <旧字> → <新字> … undo,同一行、同一份记录):最近一次在侧栏 feedback 页
+ *   把一个原子在所有地方一起退回普通文字(`all to text`)或换了字,写原子的字与改了几处,
  *   点 undo 另写一批换回(规则见 annotate/atomToText.ts);和 deleted … undo 同一份「最近一次」:再删、再退回就换成新的,
  *   撤过、点 ok 或刷新后消失。有面板开着没存时(stores/openDrafts.ts)undo 点不了,悬停写先存或关掉哪一样;撤完选中的
  *   样本 note 没改动的按存下的重开。
@@ -128,6 +134,14 @@ const TO_TEXT_PLACES_TIP = bi('places changed (feedback and samples)', '改了�
 const TO_TEXT_UNDO_TIP = bi('make it a 原子 again in those places (lines changed since then are left as they are)',
                             '在那几处恢复成原子（之后又改过的行不动）')
 const TO_TEXT_OK_TIP = bi('hide; this all to text can no longer be undone', '收起；这次 all to text 就不能再撤销了')
+/** 最近一次是改原子的字时的新字;是退回普通文字(或没有)时为 null */
+const renamedTo = computed<string | null>(() => ann.lastToText?.record.to ?? null)
+const RENAME_TIP = bi('the last rename: the words of this 原子 were changed in every place that used it '
+  + '(blind marks kept the old words)',
+                      '最近一次 rename：这个原子的字在所有用到它的地方都换了（盲看标记照原样留着旧字）')
+const RENAME_UNDO_TIP = bi('put the old words back in those places (lines changed since then are left as they are)',
+                           '在那几处换回原来的字（之后又改过的行不动）')
+const RENAME_OK_TIP = bi('hide; this rename can no longer be undone', '收起；这次 rename 就不能再撤销了')
 /** undo:另写一批换回;选中的样本 note 没改动时按存下的重开(草稿跟上换回的原子)。 */
 function undoToText(): void {
   if (openDrafts.value.length) return

@@ -1,5 +1,5 @@
 <template>
-  <div class="feedback-page" data-testid="feedback-page">
+  <div ref="root" class="feedback-page" data-testid="feedback-page">
     <div v-if="sessionProblem" class="fb-head" data-testid="feedback-session-problem" :title="tipText(sessionProblemTip)">
       <span class="ann-k">session ledger:</span> <span class="ann-k">{{ sessionProblem }}</span>
     </div>
@@ -21,8 +21,9 @@
               @click="collapse.setAll('feedback', scope, !allCollapsed)">{{ allCollapsed ? 'expand all' : 'collapse all' }}</button>
     </div>
     <ul v-if="rows.length" class="fb-list">
-      <li v-for="g in groups" :key="g.key" :class="['fb-group', { on: holdsSelected(g) }]" data-testid="feedback-group"
+      <li v-for="g in groups" :key="g.key" :class="['fb-group', { on: holdsSelected(g), located: located === g.key }]" data-testid="feedback-group"
           :data-key="g.key" :data-places="g.rows.length" :data-collapsed="String(isCollapsed(g))"
+          :data-located="String(located === g.key)"
           :data-selected="String(holdsSelected(g))">
         <div class="fb-ghead">
           <div class="ann-row">
@@ -49,6 +50,9 @@
             <!-- data-feedback-keep:作答面板开着时点它不算「点面板外」,面板不关 -->
             <button v-if="g.kind === 'atom'" type="button" class="ann-btn" data-testid="feedback-group-peek" data-feedback-keep
                     :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
+            <button v-if="g.kind === 'atom'" type="button" :class="['ann-btn', { on: renaming === g.key }]"
+                    data-testid="feedback-group-rename" :data-on="String(renaming === g.key)" :disabled="held"
+                    :title="tipText(heldTip ?? RENAME_TIP)" @click="askRename(g)">rename</button>
             <button v-if="g.kind === 'atom'" type="button" :class="['ann-btn', { on: confirming === g.key }]"
                     data-testid="feedback-group-to-text" :data-on="String(confirming === g.key)" :disabled="held"
                     :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
@@ -67,6 +71,30 @@
                     :title="tipText(heldTip ?? CONFIRM_TIP)" @click="toText(g.text)">confirm</button>
             <button type="button" class="ann-btn" data-testid="feedback-to-text-cancel" :title="tipText(CANCEL_TIP)"
                     @click="confirming = null">cancel</button>
+          </div>
+          <!-- rename:打新字,下面同样列这个原子用在几处;新字已经是另一个原子时写 merge(两个并成一个) -->
+          <div v-if="g.kind === 'atom' && renaming === g.key" class="fb-confirm fb-rename" data-testid="feedback-rename">
+            <div class="ann-row">
+              <span class="ann-k" :title="tipText(RENAME_TO_TIP)">to</span>
+              <input v-model="renameTyped" class="ann-input fb-rename-input" data-testid="feedback-rename-input"
+                     spellcheck="false" autocomplete="off" @keydown.enter.prevent.stop="rename(g.text)" @keydown.esc.prevent.stop="renaming = null">
+            </div>
+            <div class="ann-row">
+              <span class="ann-k" data-testid="feedback-rename-group" :title="tipText(GROUP_TIP)">group {{ placesOf(g).group.length }}</span>
+              <span class="ann-k" data-testid="feedback-rename-samples"
+                    :title="tipText(SAMPLES_TIP)">samples {{ placesOf(g).samples.length }}</span>
+              <span class="ann-k" data-testid="feedback-rename-other"
+                    :title="tipText(OTHER_TIP)">other_patterns {{ placesOf(g).other.length }}</span>
+              <span class="ann-k" data-testid="feedback-rename-blind"
+                    :title="tipText(RENAME_BLIND_TIP)">blind_kept {{ placesOf(g).blind.length }}</span>
+              <span v-if="mergeN" class="ann-k" data-testid="feedback-rename-merge" :title="tipText(MERGE_TIP)">merge {{ mergeN }}</span>
+              <span class="ann-grow" />
+              <button type="button" class="ann-btn" data-testid="feedback-rename-confirm" :disabled="held || !renameOk(g.text)"
+                      :title="tipText(heldTip ?? (renameOk(g.text) ? RENAME_CONFIRM_TIP : RENAME_BAD_TIP))"
+                      @click="rename(g.text)">confirm</button>
+              <button type="button" class="ann-btn" data-testid="feedback-rename-cancel" :title="tipText(CANCEL_TIP)"
+                      @click="renaming = null">cancel</button>
+            </div>
           </div>
           <div v-if="g.kind === 'issue' && g.text" class="ann-row">
             <span class="ann-biz" data-testid="feedback-row-note">{{ g.text }}</span>
@@ -140,12 +168,20 @@
  *   原子都变回普通文字,这一组随之没了,图上方出一行 to text … undo(components/AnnotationNotices.vue);cancel 收起。
  *   同时只开一行确认。有面板开着没存时(stores/openDrafts.ts:反馈面板、副图 band 上起的 cut 面板、样本 note 有没存的改动)
  *   按钮和 confirm 都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动时,存完按存下的重开(它的草稿不再带这个原子)。
+ * - 原子组组头的 `rename`(`all to text` 左边,原子反馈 spec 第 7 节):改这个原子的字,所有用到它的地方一起换。点了在
+ *   组头下开一行:`to` 后面打新字(先填着原来的字,Enter 等于 confirm、Esc 等于 cancel),再一行同样四类处数(盲看标记
+ *   改不了,照原样留着旧字),新字已经是另一个原子的字时多写 `merge n`(那个原子用在 n 处,存了两个并成一个);confirm
+ *   一批存完(stores/annotation.ts 的 atomRename),各处原话里的这个原子换成新字,note 跟着变,这一组换成新字的那一组
+ *   (随即定位过去),图上方出一行 rename … undo。新字为空、含换行或没变时 confirm 点不了。和 all to text 同时只开一行;
+ *   有面板开着没存时同样点不了。
+ * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那个原子的组展开(收起着的话)、滚到
+ *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记):组头开头的小三角收起这一组,只留组头
  *   (照原样全文,三个计数、places、all to text 与它的确认行照常),组里各处的行藏起来;页头 collapse all / expand all
  *   一次全收、全展,之后新出现的组跟它走。选中的那一处(图上点记号选的也算)在一个收起的组里时,这一组不自动展开,
  *   整组描黑粗边(同选中的行);一处在几组里,几组都描。
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useAppLinkStore } from '../stores/appLink'
 import { useFeedbackStore } from '../stores/feedback'
@@ -153,8 +189,9 @@ import { useLandingStore } from '../stores/landing'
 import { useSampleNoteStore } from '../stores/sampleNote'
 import { useAtomPeekStore } from '../stores/atomPeek'
 import { useItemCollapseStore } from '../stores/itemCollapse'
+import { useAtomLocateStore } from '../stores/atomLocate'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
-import { atomPlaces, type AtomPlaces } from '../annotate/atomToText'
+import { atomPlaces, renameText, validRename, type AtomPlaces } from '../annotate/atomToText'
 import {
   feedbackStatusTip, feedbackTone, groupCount, sortFeedbackGroups, tagHint, type FeedbackGroup, type FeedbackRow,
 } from '../annotate/feedback'
@@ -170,6 +207,7 @@ const landing = useLandingStore()
 const sampleNote = useSampleNoteStore()
 const peek = useAtomPeekStore()
 const collapse = useItemCollapseStore()
+const loc = useAtomLocateStore()
 
 // 样式里用的颜色(scoped style 的 v-bind)
 const RED_BG = VERMILION
@@ -254,9 +292,10 @@ watch(groups, (gs) => { if (confirming.value && !gs.some(g => g.key === confirmi
 /** 一个原子组的原子用在哪几处(四类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
   (ann.state ? atomPlaces(ann.state, g.text, ann.currentPattern) : { group: [], samples: [], other: [], blind: [] })
-/** all to text:在这一组下开 / 收确认行(同时只开一行);有面板开着没存时不做事。 */
+/** all to text:在这一组下开 / 收确认行(同时只开一行,rename 那一行也收起);有面板开着没存时不做事。 */
 function askToText(key: string): void {
   if (held.value) return
+  renaming.value = null
   confirming.value = confirming.value === key ? null : key
 }
 /** confirm:一批存完;选中的样本 note 没改动时按存下的重开(草稿里不再带这个原子)。 */
@@ -266,6 +305,83 @@ function toText(atom: string): void {
   ann.atomToText(atom)
   if (sampleNote.draft) sampleNote.discard()
 }
+// ── rename:改原子的字,所有用到它的地方一起换 ──
+/** 开着改字那一行的那一组(组的 key);没开为 null。renameTyped 是输入框里的字 */
+const renaming = ref<string | null>(null)
+const renameTyped = ref('')
+watch(groups, (gs) => { if (renaming.value && !gs.some(g => g.key === renaming.value)) renaming.value = null })
+/** rename:在这一组下开 / 收改字那一行(同时只开一行,all to text 的确认行也收起);有面板开着没存时不做事。 */
+function askRename(g: FeedbackGroup): void {
+  if (held.value) return
+  confirming.value = null
+  renaming.value = renaming.value === g.key ? null : g.key
+  renameTyped.value = g.text
+  // 输入框挂上后取得焦点、全选(先填着原来的字)
+  if (renaming.value) void nextTick(() => {
+    const el = root.value?.querySelector<HTMLInputElement>('[data-testid="feedback-rename-input"]')
+    el?.focus()
+    el?.select()
+  })
+}
+/** 输入框里的字(去掉首尾空白)能不能当新字:不为空、不含换行、和原来的不一样 */
+const renameOk = (atom: string) => validRename(atom, renameText(renameTyped.value))
+/** 新字已经是另一个原子的字时,那个原子用在几处(四类合计;存了两个并成一个);不是为 0 */
+const mergeN = computed(() => {
+  const to = renameText(renameTyped.value)
+  if (!ann.state || renaming.value === null || `atom:${to}` === renaming.value) return 0
+  const p = atomPlaces(ann.state, to, ann.currentPattern)
+  return p.group.length + p.samples.length + p.other.length + p.blind.length
+})
+/** confirm:一批存完,定位到新字的那一组;选中的样本 note 没改动时按存下的重开(草稿跟上新字)。 */
+function rename(atom: string): void {
+  const to = renameText(renameTyped.value)
+  if (held.value || !validRename(atom, to)) return
+  renaming.value = null
+  if (!ann.atomRename(atom, to)) return
+  if (sampleNote.draft) sampleNote.discard()
+  loc.locate(to)
+}
+const RENAME_TIP = bi('rename: change the words of this 原子 in every place that uses it (feedback of every pattern, sample '
+  + 'notes), for the same thing said better. Your words in those places change with it, and the next round reads the '
+  + 'group by the new words; if the meaning changed, mark a new 原子 instead. Blind marks cannot be changed and keep the '
+  + 'old words. Shows the counts first and asks; the last one can be undone',
+                      'rename：改这个原子的字，所有用到它的地方（所有 pattern 的 feedback、sample 的 note）一起换；用在'
+  + '「同一件事，换个更准的说法」。那几处你的原话跟着变，下一轮会照新的字面重读这一组；意思变了就另标一个原子。'
+  + '盲看标记改不了，照原样留着旧字。先列出各处的数、问一下；最近这一次可以撤销')
+const RENAME_TO_TIP = bi('to: the new words of this 原子 (Enter confirms, Esc cancels)', 'to：这个原子的新字（Enter 确认，Esc 不改）')
+const RENAME_BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep the old words '
+  + '(as a separate 原子)', '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着旧字（成了单独的一个原子）')
+const MERGE_TIP = bi('merge: the new words are already a 原子, used at this many places; saved, the two become one 原子 '
+  + 'and the next round reads them as one thing',
+                     'merge：新字已经是另一个原子的字，它用在这么多处；存了两个就并成一个原子，下一轮当同一件事读')
+const RENAME_CONFIRM_TIP = bi('change the words in all these places, saved in one batch (undo is at the top of the chart); '
+  + 'the next round reads this group by the new words',
+                              '在这些地方一起换成新字，一批存完（图上方有 undo）；下一轮会照新的字面重读这一组')
+const RENAME_BAD_TIP = bi('the new words must not be empty or the same as before', '新字不能为空，也不能和原来一样')
+
+// ── 定位:反馈面板的 locate 让这一页把某一组展开、滚到看得见、闪一下 ──
+const root = ref<HTMLElement | null>(null)
+/** 正闪着的那一组(组的 key);没有为 null */
+const located = ref<string | null>(null)
+const LOCATE_FLASH_MS = 1600
+let flashTimer: ReturnType<typeof setTimeout> | null = null
+function showLocated(): void {
+  const key = loc.take()
+  if (key === null || !groups.value.some(g => g.key === key)) return
+  if (collapse.isCollapsed('feedback', scope.value, key)) collapse.toggle('feedback', scope.value, key)
+  located.value = key
+  void nextTick(() => {
+    const el = [...(root.value?.querySelectorAll<HTMLElement>('[data-testid="feedback-group"]') ?? [])]
+      .find(x => x.dataset.key === key)
+    el?.scrollIntoView?.({ block: 'nearest' })
+  })
+  if (flashTimer) clearTimeout(flashTimer)
+  flashTimer = setTimeout(() => { located.value = null; flashTimer = null }, LOCATE_FLASH_MS)
+}
+watch(() => loc.n, showLocated)
+onMounted(showLocated)
+onBeforeUnmount(() => { if (flashTimer) clearTimeout(flashTimer) })
+
 const PEEK_TIP = bi('places: look through the places that use this 原子 (feedback, blind marks and samples of every pattern) '
   + 'one at a time, in a window beside the chart; read-only, the 主图 and an open panel stay as they are',
                     'places：在图旁边的小窗里一处一处翻看用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample）；'
@@ -308,6 +424,11 @@ function edit(r: FeedbackRow): void {
   display: flex; flex-direction: column; gap: 3px; padding: 4px;
   border: 1px solid var(--line-strong); border-radius: 5px; background: #fff;
 }
+/* 定位过来的那一组:描一圈虚线粗边,闪一下就没(和选中的实线粗边分得开) */
+.fb-group.located { outline: 3px dashed var(--ink); outline-offset: -1.5px; }
+.fb-rename { display: flex; flex-direction: column; gap: 3px; }
+.fb-rename .ann-row { column-gap: 8px; }
+.fb-rename-input { flex: 1; min-width: 0; }
 /* 收起的组里有选中的那一处:整组描黑粗边,粗细同选中的行(.fb-row.on) */
 .fb-group.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
 .fb-tri { padding: 0 3px; }

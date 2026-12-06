@@ -108,7 +108,7 @@ _Avoid_: 理由 —— 会被读成整条反馈的 note；原因 —— 已是�
 
 **原子 / atom**：
 = a phrase the user marks inside a line of feedback so that the same thing can be picked again at other places.
-标成原子的说法就是一件事，可以在别的股票、别的反馈里挑来用；同一个原子 = 同一件事，改过字就是另一个原子。原子不绑 node、不绑日子，用在哪一段由那一行的行首给。原子跨 pattern 共用。和特征是两样东西：特征是图上标下来、带定义的东西，原子是反馈里的说法，不带定义。英文 atom 只作别名：代码里的 `path2/atoms/` 是放 detector 的目录，不是一回事。
+标成原子的说法就是一件事，可以在别的股票、别的反馈里挑来用；同一个原子 = 同一件事，改过字就是另一个原子。原子不绑 node、不绑日子，用在哪一段由那一行的行首给。原子跨 pattern 共用。和特征是两样东西：特征是图上标下来、带定义的东西，原子是反馈里的说法，不带定义；但会话是照原子的字面去翻条件的，叫什么有所谓。原话里的原子不能直接改字；要改，用侧栏组头的 `rename`，所有用到它的地方一起换（同一件事换个更准的说法才用，意思变了另标一个）。英文 atom 只作别名：代码里的 `path2/atoms/` 是放 detector 的目录，不是一回事。
 
 **行首 / line head**：
 = the part in front of one line of feedback that says which segment the line is about: zero or more nodes, and at most one 现象时段.

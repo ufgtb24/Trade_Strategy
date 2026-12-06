@@ -132,6 +132,9 @@
       <button v-if="openPlaces && hints" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
               :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
               @mousedown.prevent @click="openPlacesCur">places{{ curAtom === null ? '' : ` ${placesN}` }}</button>
+      <button v-if="locate" type="button" class="ann-btn" :data-testid="`${tid}-locate`" :disabled="!locatable"
+              :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? LOCATE_OFF_HINT : locatable ? LOCATE_HINT : LOCATE_NONE_HINT)"
+              @mousedown.prevent @click="locateCur">locate</button>
     </div>
   </div>
 </template>
@@ -233,7 +236,7 @@
  * (data-on);
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
  * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、退回普通文字的按钮 `<tid>-unmark`、
- * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空);提示列表 `<tid>-hints`(data-mode 为
+ * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带 data-atom);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
  * 原子那几条右边能点的处数 `<tid>-hint-places`;列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
  * 是有没有定义);
@@ -331,6 +334,9 @@ const props = withDefaults(defineProps<{
   /** 打开一个原子的对照窗(同原子的各处翻着看,stores/atomPeek.ts;装它的一方给);不给时工具行没有 `places`、
    *  提示列表里原子的处数不能点 */
   openPlaces?: (atom: string) => void
+  /** 定位到侧栏 feedback 页里一个原子的那一组(stores/atomLocate.ts;装它的一方给):can 说这个原子有没有组,go 去那一组;
+   *  不给时工具行没有 `locate` */
+  locate?: { can: (atom: string) => boolean; go: (atom: string) => void }
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
         stretchRedrag: null, single: false })
 
@@ -353,6 +359,15 @@ const PLACES_HINT = bi('places n: open the 对照窗 of the 原子 the cursor is
 const ADD_LINE_HINT = bi('+line: add an empty line below the current one and put the cursor in it; the words of the current '
   + 'line stay whole (Shift+Enter splits it at the cursor instead)',
   '+line：在当前这一行下面加一行空的，光标落进去；当前行的字不拆（Shift+Enter 是在光标处拆开）')
+const LOCATE_HINT = bi("locate: show the group of the 原子 the cursor is next to on the sidebar's feedback page (expanded and "
+  + 'scrolled into view), where the whole group can be handled (rename, all to text); this panel stays as it is',
+  'locate：在侧栏 feedback 页找到光标挨着的这个原子的那一组（展开、滚到看得见），整组的处理（rename、all to text）在那里；'
+  + '这个面板原样不动')
+const LOCATE_OFF_HINT = bi("locate: with the cursor next to a 原子, find its group on the sidebar's feedback page",
+  'locate：光标挨着一个原子时，在侧栏 feedback 页找到它那一组')
+const LOCATE_NONE_HINT = bi('locate: this 原子 has no group on the sidebar: the sidebar groups the feedback of the current '
+  + 'pattern that you picked, and none of those saved uses it yet',
+  'locate：这个原子在侧栏没有组：侧栏只按当前 pattern 里你自己挑的 feedback 成组，存下的那些里还没有用到它的')
 const PLACES_OFF_HINT = bi('places: with the cursor next to a 原子, look through the places that use it',
   'places：光标挨着一个原子时，翻看用到它的各处')
 const PLACES_NONE_HINT = bi('places 0: this 原子 is not saved at any place yet', 'places 0：这个原子还没在哪一处存下')
@@ -675,6 +690,10 @@ const unmarkable = computed(() => curAtom.value !== null)
 /** 光标挨着的那个原子用过几处(同提示列表里它的处数;还没在哪一处存下为 0) */
 const placesN = computed(() => (curAtom.value === null ? 0
   : props.hints?.pool.atoms.find(a => a.text === curAtom.value)?.places.length ?? 0))
+/** locate 点不点得了:光标挨着一个原子,而且它在侧栏有组 */
+const locatable = computed(() => curAtom.value !== null && !!props.locate?.can(curAtom.value))
+/** locate:去侧栏 feedback 页里光标挨着的那个原子的那一组 */
+function locateCur() { if (curAtom.value !== null && locatable.value) props.locate?.go(curAtom.value) }
 /** places n:打开光标挨着的那个原子的对照窗(它还没在哪一处存下时不做事) */
 function openPlacesCur() { if (curAtom.value !== null && placesN.value) props.openPlaces?.(curAtom.value) }
 
