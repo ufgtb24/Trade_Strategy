@@ -129,9 +129,9 @@
       <span class="ann-grow" />
       <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(MARK_HINT)"
               @mousedown.prevent @click="markCur">to atom</button>
-      <button type="button" :class="['ann-btn', { on: toTextOn }]" :data-testid="`${tid}-unmark`" :disabled="!unmarkable"
+      <button type="button" :class="['ann-btn', { on: toTextOn }]" :data-testid="`${tid}-unmark`" :disabled="!toTextEnabled"
               :data-on="String(toTextOn)" :data-target="curTarget?.kind ?? ''" :title="tipText(toTextTip)"
-              @mousedown.prevent @click="unmarkCur">to text</button>
+              @mousedown.prevent @click="toTextCur">to text</button>
       <button v-if="openPlaces && hints" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
               :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
               @mousedown.prevent @click="openPlacesCur">places{{ curAtom === null ? '' : ` ${placesN}` }}</button>
@@ -190,7 +190,7 @@
  *   浏览器自己的撤销记录还在,右键菜单的「撤销」不变灰;别处程序改值会清掉它(这时右键菜单的撤销可能是灰的,
  *   Ctrl+Z 照用)。浏览器自己撤销了、又没发能截下的 beforeinput 时,input 里退回原值、换成自己的快照栈。输入法组字中不改文本区的值(会打断组字),碰坏的原子当场去掉标记,剩下的字等组字结束再删;
  * - 撤销用自己的快照栈(annotate/editHistory.ts):截下 Ctrl+Z、Ctrl+Y / Ctrl+Shift+Z 与右键菜单的撤销、重做;
- *   撤销只换回原话(字与原子),行首照现在的;连着打字并成一步,输入法一次上屏自成一步(组字中的改动不记)。
+ *   撤销只换回原话(字与原子、退出),行首照现在的;连着打字并成一步,输入法一次上屏自成一步(组字中的改动不记)。
  *   historyKey 变了(面板关旧开新)就清空重来;
  * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6);悬停在退出上:写这几个字不算引用、怎么恢复。
  * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
@@ -247,7 +247,7 @@
  * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
  * 原子的字)、每处退出 `<tid>-exit`(data-exit 是退出的字,data-prior 是 atom(原来是原子)或空)、标出的别的股票的日期
  * `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、逐处退出的按钮 `<tid>-unmark`(data-target 是光标挨着的那一处:
- * atom / auto / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
+ * atom / auto_matched / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
  * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带 data-atom);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
  * 原子那几条右边能点的处数 `<tid>-hint-places`;列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
@@ -365,9 +365,9 @@ const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a 
   'to atom（Alt+M）：把你在一行里选中的字标成原子，一件事，可以在别处再挑来用；标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
 const PLACES_HINT = bi('places n: open the 对照窗 of the 原子 the cursor is next to: the n places that use it (feedback, '
-  + 'blind marks and samples of every pattern), one at a time beside the chart, read-only; this panel stays as it is',
+  + 'blind marks and samples of every pattern), one at a time beside the chart, read-only (on a blind mark, a 原子 or underlined words can be taken out or brought back one place at a time); this panel stays as it is',
   'places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback、盲看标记和 sample），在图旁边一处一处'
-  + '翻着看，只读；这个面板原样不动')
+  + '翻着看，只读（盲看标记上的原子、画线的字可以逐处退出、恢复）；这个面板原样不动')
 const ADD_LINE_HINT = bi('+line: add an empty line below the current one and put the cursor in it; the words of the current '
   + 'line stay whole (Shift+Enter splits it at the cursor instead)',
   '+line：在当前这一行下面加一行空的，光标落进去；当前行的字不拆（Shift+Enter 是在光标处拆开）')
@@ -717,25 +717,25 @@ const curAtom = computed<string | null>(() => {
   const a = x && line ? atomAt(line.atoms ?? [], x.s, x.e) : null
   return a && line ? line.text.slice(a.s, a.e) : null
 })
-/** `to text` 对着的那一处:光标挨着、落在的原子(atom)、自动匹配上的字(auto)或退出(exit)(取法同 spanAt);
+/** `to text` 对着的那一处:光标挨着、落在的原子(atom)、自动匹配上的字(auto_matched)或退出(exit)(取法同 spanAt);
  *  没有为 null。自动匹配要装它的一方给了 hints 才认得出。 */
-const curTarget = computed<{ kind: 'atom' | 'auto' | 'exit'; s: number; e: number; prior?: 'atom' } | null>(() => {
+const curTarget = computed<{ kind: 'atom' | 'auto_matched' | 'exit'; s: number; e: number; prior?: 'atom' } | null>(() => {
   const x = sel.value
   const line = x ? props.lines[x.line] : null
   if (!x || !line) return null
   const spans = [
     ...(line.atoms ?? []).map(a => ({ kind: 'atom' as const, s: a.s, e: a.e })),
     ...(line.exits ?? []).map(a => ({ kind: 'exit' as const, s: a.s, e: a.e, prior: a.prior })),
-    ...featsOf(line).filter(f => f.state === 'auto_matched').map(f => ({ kind: 'auto' as const, s: f.s, e: f.e })),
+    ...featsOf(line).filter(f => f.state === 'auto_matched').map(f => ({ kind: 'auto_matched' as const, s: f.s, e: f.e })),
   ].sort((a, b) => a.s - b.s)
   return spanAt(spans, x.s, x.e)
 })
-const unmarkable = computed(() => curTarget.value !== null)
+const toTextEnabled = computed(() => curTarget.value !== null)
 /** `to text` 按下的样子:光标挨着一处退出(再点是恢复) */
 const toTextOn = computed(() => curTarget.value?.kind === 'exit')
 const toTextTip = computed<Bi>(() => {
   const k = curTarget.value?.kind
-  return k === 'exit' ? TO_TEXT_ON_HINT : k === 'atom' ? TO_TEXT_ATOM_HINT : k === 'auto' ? TO_TEXT_AUTO_HINT : TO_TEXT_OFF_HINT
+  return k === 'exit' ? TO_TEXT_ON_HINT : k === 'atom' ? TO_TEXT_ATOM_HINT : k === 'auto_matched' ? TO_TEXT_AUTO_HINT : TO_TEXT_OFF_HINT
 })
 /** 光标挨着的那个原子用过几处(同提示列表里它的处数;还没在哪一处存下为 0) */
 const placesN = computed(() => (curAtom.value === null ? 0
@@ -957,7 +957,7 @@ function markCur() { if (sel.value) mark(sel.value.line) }
 
 /** `to text`:第 i 行光标挨着、落在的那一处(curTarget)——原子、自动匹配上的字变成退出,退出恢复成退出前的状态;
  *  字与光标不动,记一步撤销。没有就不做事。 */
-function unmark(i: number) {
+function toggleExit(i: number) {
   const el = els[i]
   const line = props.lines[i]
   const t = curTarget.value
@@ -972,7 +972,7 @@ function unmark(i: number) {
     setMarks(i, el, r.atoms, r.exits, s, e)
   } else setMarks(i, el, [...atoms], exitAuto(exits, t), s, e)
 }
-function unmarkCur() { if (sel.value) unmark(sel.value.line) }
+function toTextCur() { if (sel.value) toggleExit(sel.value.line) }
 /** `+line`:在当前行下面加一行空的(当前行的字不拆、行首留在原行),光标落进去;撤销栈里记成一步,同 Shift+Enter */
 function addLine() {
   if (props.single || !props.lines.length) return

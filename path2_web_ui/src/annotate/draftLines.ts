@@ -35,7 +35,7 @@
  * - 还是旧形状(一段 note)的:只多了退出不翻成新形状(退出不算进 needsLines:旧记录上点一下 `to text` 不该丢掉它
  *   没挂上的旧 node、离开它的旧 issue),退出写成文字之外的清单 note_exits(noteExitsOf;旧形状打开时 fromNote 按它
  *   还原);原来是原子的退出这时记不下 prior,恢复时照认;
- * - 盲看作答(页面还没有这一处;blindNoteContent 先备着):行里不放退出,原来是原子的照原子存,退出一律进 note_exits,
+ * - 盲看作答(blindNoteContent,盲看标记的存法):行里不放退出,原来是原子的照原子存,退出一律进 note_exits,
  *   原话一个字不动。
  */
 import { copyAnnLine, type AnnLine, type AnnLineNode, type AnnStretch, type NoteContent, type NoteExit } from './model'
@@ -303,8 +303,8 @@ export function optionalNoteContent(lines: readonly DraftLine[], storedNew: bool
 }
 
 /**
- * 盲看作答的原话要存的样子(页面还没有盲看作答这一处,先备着;规格 `.scratch/feature-unification/spec.md` 第 3 节、
- * 后端 store.py「退出……」一节):盲看标记的行里不能有退出,退出一律存进 note_exits、原话一个字不动——原来是原子的
+ * 盲看作答的原话要存的样子(作答时点的退出在创建那一刻就照它存进 note_exits;规格 `.scratch/feature-unification/spec.md`
+ * 第 3 节、后端 store.py「退出……」一节):盲看标记的行里不能有退出,退出一律存进 note_exits、原话一个字不动——原来是原子的
  * 退出照原子存在行里(note_exits 盖住它,恢复就是从清单里拿掉),别的退出只是普通的字。lines 是要存的各行
  * (toStoredLines 的规矩:挑来的整行只记出处),note_exits 有才给。
  */

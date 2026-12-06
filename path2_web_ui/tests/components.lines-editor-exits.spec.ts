@@ -66,7 +66,7 @@ describe('to text 对自动匹配上的字', () => {
     await place(el, 0)
     expect(btn().attributes('disabled')).toBeDefined()
     await place(el, 4)                                              // 紧贴在第一处「放量」后面
-    expect(btn().attributes('data-target')).toBe('auto')
+    expect(btn().attributes('data-target')).toBe('auto_matched')
     await btn().trigger('click')
     await flushPromises()
     expect(body()).toEqual([['持续', { exit: '放量' }, '后又放量']])

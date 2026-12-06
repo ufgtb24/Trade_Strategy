@@ -25,8 +25,8 @@
           <span v-if="numbered" class="ann-sym peek-no">{{ k + 1 }}</span>
           <div class="peek-body" data-testid="peek-body"><template v-for="(g, m) in segsOf(k)" :key="m"><span
             v-if="g.kind !== 'text'" :class="segClass(g)" :data-testid="`peek-body-${g.kind}`" :data-atom="g.kind === 'atom' ? g.text : undefined"
-            :data-text="g.text" :data-click="String(g.click)" :title="g.click ? tipText(segTip(g)) : undefined"
-            @click="g.click && toggle(g)">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></div>
+            :data-text="g.text" :data-click="String(g.click)" :title="tipText(g.click ? segTip(g) : null)"
+            @click="g.click && toggleBlindExit(g)">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></div>
         </div>
       </div>
       <div class="peek-chart-wrap">
@@ -47,7 +47,7 @@
 <script setup lang="ts">
 /**
  * 同原子的对照窗(原子反馈 spec 第 1 节「对照窗」;状态在 stores/atomPeek.ts,翻哪几处在 annotate/atomPeek.ts,
- * 图在 ./PeekChart.vue):浮在图区上的一个只读小窗,一处一处翻这个原子用过的地方(所有 pattern 的反馈、盲看标记、
+ * 图在 ./PeekChart.vue):浮在图区上的一个小窗(除了盲看标记上的逐处退出与恢复,只读),一处一处翻这个原子用过的地方(所有 pattern 的反馈、盲看标记、
  * 样本)。挂在 ./ChartArea.vue(annotate、compare 下)。
  *
  * 窗是拿来看走势的:文字压到最少,其余全是 K 线。
@@ -78,7 +78,7 @@
  * data-testid:窗 `peek`(data-atom、data-id 是翻到的那条记录的编号、data-at 是第几处,从 0 起)、页头 `peek-drag`、
  * `peek-atom`、`peek-count`、`peek-prev`、`peek-next`、`peek-close`、`peek-meta`(data-kind、data-judgment、data-pattern
  * (unsorted 为空)、data-status(不写状态的为空))、`peek-symbol`、`peek-range`;原话 `peek-line`(data-line 是原来的行号,
- * 从 0 起)、`peek-body`,里面一段一个:`peek-body-atom`(data-atom)、`peek-body-auto`、`peek-body-exit`(都带 data-text、
+ * 从 0 起)、`peek-body`,里面一段一个:`peek-body-atom`(data-atom)、`peek-body-auto_matched`、`peek-body-exit`(都带 data-text、
  * data-click:能不能点);图 `peek-chart`;写原因的 `peek-problem`(data-problem 为 loading /
  * bars_load_failed / deleted / none);右下角 `peek-resize`。
  */
@@ -137,17 +137,17 @@ function segClass(g: PeekSeg): (string | Record<string, boolean>)[] {
   return [kind, { 'is-click': g.click }]
 }
 /** 盲看标记上点一段:原子、自动匹配上的字退出,退出恢复(只换这条盲看标记的 note_exits) */
-function toggle(g: PeekSeg): void {
+function toggleBlindExit(g: PeekSeg): void {
   const p = place.value
   if (!p || p.kind !== 'blind') return
   ann.setBlindExits(p.id, blindExitsToggled(p, g))
 }
-const SEG_EXIT_TIP = bi('click: take this place out here, it stops counting (only this blind mark; its words stay as they '
+const SEG_TAKE_OUT_TIP = bi('click: take this place out here, it stops counting (only this blind mark; its words stay as they '
   + 'are); click again to bring it back',
   '点一下：这一处在这里退出、不算（只动这条盲看标记，它的字一个不动）；再点恢复')
-const SEG_ON_TIP = bi('taken out here: these words do not count here. Click to bring them back',
+const SEG_RESTORE_TIP = bi('taken out here: these words do not count here. Click to bring them back',
   '在这一处退出了：这几个字在这里不算。点一下恢复')
-const segTip = (g: PeekSeg): Bi => (g.kind === 'exit' ? SEG_ON_TIP : SEG_EXIT_TIP)
+const segTip = (g: PeekSeg): Bi => (g.kind === 'exit' ? SEG_RESTORE_TIP : SEG_TAKE_OUT_TIP)
 watch(() => place.value?.symbol, (sym) => { if (sym) peek.load(sym) }, { immediate: true })
 const countText = computed(() => (peek.ids.length ? `${peek.at + 1}/${peek.ids.length}` : '0/0'))
 const rangeText = computed(() => {
@@ -166,8 +166,8 @@ const barsErrorTip = computed<Bi>(() => {
 
 // ── 悬停 ──
 const PEEK_TIP = bi('the places that use this 原子 (feedback, blind marks and samples of every pattern), one at a time, '
-  + 'read-only. Drag this bar to move the window, drag its bottom-right corner to resize',
-  '用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample），一处一处翻着看，只读。按住这一条拖动窗口，'
+  + 'read-only (on a blind mark, a 原子 or underlined words can be taken out or brought back one place at a time). Drag this bar to move the window, drag its bottom-right corner to resize',
+  '用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample），一处一处翻着看，只读（盲看标记上的原子、画线的字可以逐处退出、恢复）。按住这一条拖动窗口，'
   + '拖右下角调大小')
 const COUNT_TIP = bi('which place / how many: the current pattern first, then by symbol and date',
   '第几处 / 共几处：当前 pattern 的在前，再按股票、日期')

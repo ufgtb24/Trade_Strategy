@@ -158,11 +158,11 @@ export function peekWindow(dates: readonly string[], p: Pick<PeekPlace, 'start' 
 }
 
 /**
- * 对照窗里一行原话的一段:普通字(text)、原子(atom)、自动匹配上的字(auto,只在盲看标记那几处认)、退出(exit);
+ * 对照窗里一行原话的一段:普通字(text)、原子(atom)、自动匹配上的字(auto_matched,只在盲看标记那几处认)、退出(exit);
  * s、e 是这一段在这条记录整段原话(各行连起来)里的位置(JS 下标);defined 是自动匹配上的那个特征写没写定义;
  * click 为真的能点(盲看标记上的原子、自动匹配、退出)。
  */
-export interface PeekSeg { text: string; kind: 'text' | 'atom' | 'auto' | 'exit'; s: number; e: number; defined: boolean; click: boolean }
+export interface PeekSeg { text: string; kind: 'text' | 'atom' | 'auto_matched' | 'exit'; s: number; e: number; defined: boolean; click: boolean }
 
 /**
  * 这一处第 k 行原话切成的各段(见 PeekSeg;规则见模块说明)。盲看标记:按认引用的规则(记录种类 feedback,连同
@@ -197,7 +197,7 @@ export function peekLineSegs(p: Pick<PeekPlace, 'kind' | 'lines' | 'note_exits'>
   for (const x of mentions(m.body, 'feedback', features, { exits: m.exits })) {
     const s = u[x.s], e = u[x.e]
     plain(s)
-    out.push({ text: text.slice(s, e), kind: x.state === 'marked' ? 'atom' : x.state === 'exited' ? 'exit' : 'auto',
+    out.push({ text: text.slice(s, e), kind: x.state === 'marked' ? 'atom' : x.state === 'exited' ? 'exit' : 'auto_matched',
                s: offset + s, e: offset + e, defined: x.fids.some(id => !!byId.get(id)?.definition?.trim()), click: true })
     at = e
   }

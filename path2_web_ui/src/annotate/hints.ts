@@ -39,7 +39,7 @@
  */
 import { counted, mentions, trimName, utf16Offsets, type MentionKind } from './mentions'
 import { copyBody, idSeq, isAtomPart, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
-import { bodyMarks, recordMentionLines, toCodePoints, type AtomBody, type Span } from './exits'
+import { bodyMarks, recordMentionLines, type AtomBody, type Span } from './exits'
 
 /** 一次最多列几条(D1,待验证)。 */
 export const HINT_MAX = 8
@@ -342,16 +342,13 @@ export interface FeatureMark { s: number; e: number; name: string; definition: s
  *   行里的退出不算、也是边界
  * @param features 认引用用的特征清单(HintPool.featureList)
  * @param kind 这一行写在哪种记录里(不给为 feedback)
- * @param outside 这一行上另外退出的各处(JS 下标;盲看标记的 note_exits 对到这一行上的,annotate/exits.ts 的
- *   exitSpans);不给为没有
  */
 export function featureMarks(body: readonly AnnBodyPart[], features: readonly AnnFeature[],
-                             kind: MentionKind = 'feedback', outside: readonly Span[] = []): FeatureMark[] {
-  const m0 = bodyMarks(body)
-  const at = utf16Offsets(m0.text)
+                             kind: MentionKind = 'feedback'): FeatureMark[] {
+  const flat = bodyMarks(body)
+  const at = utf16Offsets(flat.text)
   const byId = new Map(features.map(f => [f.id, f]))
-  const exits = [...m0.exits, ...toCodePoints(m0.text, outside)]
-  return mentions(m0.body, kind, features, { exits }).filter(counted).map((m) => {
+  return mentions(flat.body, kind, features, { exits: flat.exits }).filter(counted).map((m) => {
     const fs = m.fids.map(id => byId.get(id)!)
     const f = fs.find(x => x.definition?.trim()) ?? fs[0]
     return { s: at[m.s], e: at[m.e], name: trimName(f.name), definition: f.definition?.trim() ? f.definition! : null,

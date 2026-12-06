@@ -253,7 +253,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     await panel(page).getByTestId('feedback-places').click()
     const peek = page.getByTestId('peek')
     await expect(peek).toHaveAttribute('data-id', BL)
-    const auto = peek.locator('[data-testid="peek-body-auto"]')
+    const auto = peek.locator('[data-testid="peek-body-auto_matched"]')
     await expect(auto).toHaveAttribute('data-text', '放量')
     await expect(auto).toHaveAttribute('data-click', 'true')
     await expect(peek.locator('[data-testid="peek-body-atom"]')).toHaveAttribute('data-click', 'true')
@@ -282,7 +282,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     await exit.click()
     await saved(page)
     expect(recOf((await stored()).state, BL)).toEqual(before)
-    await expect(peek.locator('[data-testid="peek-body-auto"]')).toHaveAttribute('data-text', '放量')
+    await expect(peek.locator('[data-testid="peek-body-auto_matched"]')).toHaveAttribute('data-text', '放量')
   })
 
   test('自动匹配上的字:to text 这一处退出、别处照认;改旁边的字仍退着;恢复后又照认', async ({ page }, testInfo) => {
@@ -294,7 +294,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     await shot(page, testInfo, panel(page).getByTestId('feedback-line').first(), 'exit-three-states-before.png')
     await caret(page, 'feedback', 4)                                       // 紧贴在第一处「放量」后面
     await expect(btn).toBeEnabled()
-    await expect(btn).toHaveAttribute('data-target', 'auto')
+    await expect(btn).toHaveAttribute('data-target', 'auto_matched')
     await btn.click()
     await expect.poll(() => lineState(page, 'feedback')).toEqual(
       { text: '持续放量后又放量，大阴线', atoms: ['大阴线'], exits: ['放量'], feats: ['放量:auto_matched'] })
@@ -375,7 +375,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     await selectSample(page, P)
     await caret(page, 'sample', 1)
     const btn = smp(page).getByTestId('sample-unmark')
-    await expect(btn).toHaveAttribute('data-target', 'auto')
+    await expect(btn).toHaveAttribute('data-target', 'auto_matched')
     await btn.click()
     await expect.poll(async () => (await lineState(page, 'sample')).exits).toEqual(['放量'])
     await page.keyboard.press('Enter')

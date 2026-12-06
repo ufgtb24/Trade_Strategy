@@ -16,7 +16,7 @@
  *   (removeRanges;输入法组字中不能改输入框的值,留到组字结束再删,见 LinesEditor.vue);
  * - snapCaret / snapSelection:光标、选区落进原子就吸到边上;
  * - markAtom:选中的一段字标成原子(去掉首尾空白;碰到已有原子的不标);
- * - atomAt / unmarkAtom:光标挨着、落在的那个原子,去掉它的标记、字不动(`to text`,spec 第 1 节「原子退回普通文字」);
+ * - atomAt / unmarkAtom:光标挨着、落在的那个原子;去掉一个原子的标记、字不动(`to text` 对原子走 exitAtom,见下);
  * - bodyWithoutAtom:存下的原话里某个原子都退回普通文字(侧栏的 `all to text`,见 annotate/atomToText.ts);
  * - atomEndingAt / atomStartingAt:光标紧贴原子的哪一边(Backspace / Delete 整个删、←/→ 一下跨过原子)。
  *
@@ -30,7 +30,7 @@
  *   restoreExit:恢复成退出前的状态(原来是原子的变回原子,不是的去掉标记、照认);
  * - spanAt:光标、选区挨着或落在哪一个区间上(atomAt 的同一种认法,`to text` 认原子、自动匹配、退出都用它)。
  */
-import { isAtomPart, isExitPart, partText, type AnnBodyPart } from './model'
+import { exitPart, isAtomPart, isExitPart, partText, type AnnBodyPart } from './model'
 
 /** 原子在这一行字里的起止(UTF-16 下标,[s, e))。 */
 export interface AtomSpan { s: number; e: number }
@@ -90,7 +90,7 @@ export function bodyOf(text: string, atoms: readonly AtomSpan[] = [], exits: rea
   for (const m of marks) {
     pushText(text.slice(i, m.s))
     const t = text.slice(m.s, m.e)
-    out.push(!m.exit ? { atom: t } : m.prior ? { exit: t, prior: m.prior } : { exit: t })
+    out.push(!m.exit ? { atom: t } : exitPart(t, m.prior))
     i = m.e
   }
   pushText(text.slice(i))
@@ -343,7 +343,7 @@ export function bodyWithoutAtom(body: readonly AnnBodyPart[], atom: string): Ann
   const out: AnnBodyPart[] = []
   for (const x of body) {
     if (isAtomPart(x) && x.atom !== atom) { out.push({ atom: x.atom }); continue }
-    if (isExitPart(x)) { out.push(x.prior ? { exit: x.exit, prior: x.prior } : { exit: x.exit }); continue }
+    if (isExitPart(x)) { out.push(exitPart(x.exit, x.prior)); continue }
     const t = partText(x)
     if (!t) continue
     const last = out[out.length - 1]
@@ -359,7 +359,7 @@ export function bodyWithoutAtom(body: readonly AnnBodyPart[], atom: string): Ann
  */
 export function bodyRenamed(body: readonly AnnBodyPart[], atom: string, to: string): AnnBodyPart[] {
   return body.map(x => (typeof x === 'string' ? x : isAtomPart(x) ? { atom: x.atom === atom ? to : x.atom }
-    : x.prior ? { exit: x.exit, prior: x.prior } : { exit: x.exit }))
+    : exitPart(x.exit, x.prior)))
 }
 
 /** 原子区间整体平移 d(并行、拆行时用)。 */

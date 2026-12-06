@@ -40,6 +40,8 @@ export type AnnBodyPart = string | AnnAtomPart | AnnExitPart
 export const isAtomPart = (e: AnnBodyPart): e is AnnAtomPart => typeof e !== 'string' && 'atom' in e
 /** 原话的一个元素是不是退出。 */
 export const isExitPart = (e: AnnBodyPart): e is AnnExitPart => typeof e !== 'string' && 'exit' in e
+/** 一个退出元素:字为 t,prior 有才带(原来是原子的是 'atom')。 */
+export const exitPart = (t: string, prior?: 'atom'): AnnExitPart => (prior ? { exit: t, prior } : { exit: t })
 /** 原话的一个元素的字(字串照抄,原子、退出取它们的字)。 */
 export const partText = (e: AnnBodyPart): string => (typeof e === 'string' ? e : 'atom' in e ? e.atom : e.exit)
 /**
@@ -285,8 +287,7 @@ const copyPairs = (ps: readonly (readonly [string, string])[]): [string, string]
 
 /** 一行原话的一份拷贝(原子、退出另起对象,不和草稿、状态共用;退出的 prior 有才带)。 */
 export const copyBody = (body: readonly AnnBodyPart[]): AnnBodyPart[] =>
-  body.map(e => (typeof e === 'string' ? e : 'atom' in e ? { atom: e.atom }
-    : e.prior ? { exit: e.exit, prior: e.prior } : { exit: e.exit }))
+  body.map(e => (typeof e === 'string' ? e : isAtomPart(e) ? { atom: e.atom } : exitPart(e.exit, e.prior)))
 
 /** 一张文字之外的退出清单的拷贝。 */
 export const copyNoteExits = (xs: readonly NoteExit[]): NoteExit[] =>

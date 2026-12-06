@@ -132,9 +132,6 @@ describe('认引用:退出的不画线、不计处数,也是边界', () => {
     const body = ['前期', { exit: '放量' }, '，后来又放量，', { exit: '持续阴跌', prior: 'atom' as const }]
     expect(featureMarks(body, FEATS).map(m => [m.s, m.e, m.name, m.state])).toEqual([[8, 10, '放量', 'auto_matched']])
   })
-  it('featureMarks:另给的退出(盲看标记的 note_exits 对到这一行的)同样不画', () => {
-    expect(featureMarks(['放量又放量'], FEATS, 'feedback', [[0, 2]]).map(m => [m.s, m.e])).toEqual([[3, 5]])
-  })
   it('提示里特征的处数:退出的那几处不算(行里的、note_exits 的都是)', () => {
     const fb = (id: string, extra: Partial<AnnFeedback>): AnnFeedback => ({
       id, pattern: 'p', app_id: 'a', app_ver: 'v', start: '2025-01-06', end: '2025-01-06', target: 'point', source: 'picked', ...extra })
@@ -231,7 +228,7 @@ describe('对照窗里盲看标记的逐处退出与恢复', () => {
   it('盲看标记:原子、自动匹配上的字、退出各成一段,都能点;位置是在整段原话里的', () => {
     const segs = peekLineSegs(blind, 1, FEATS)
     expect(segs.map(g => [g.text, g.kind, g.s, g.e, g.click])).toEqual([
-      ['之后', 'text', 7, 9, false], ['放量', 'auto', 9, 11, true]])
+      ['之后', 'text', 7, 9, false], ['放量', 'auto_matched', 9, 11, true]])
     expect(peekLineSegs(blind, 0, FEATS).map(g => [g.text, g.kind, g.click])).toEqual([
       ['前期', 'text', false], ['持续阴跌', 'atom', true]])
   })
