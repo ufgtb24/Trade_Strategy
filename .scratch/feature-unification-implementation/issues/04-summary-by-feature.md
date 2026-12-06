@@ -1,8 +1,9 @@
 # 会话摘要按特征分组
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 01, 02, 03
+Claimed: 2026-12-06 parallel-tickets ticket-04 @ worktree impl/04-summary-by-feature
 
 ## Purpose
 
