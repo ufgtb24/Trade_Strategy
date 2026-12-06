@@ -711,3 +711,36 @@ def test_new_keys_pass_through_the_save_and_read_routes(snapshot, adir):
     [reason] = r.json()["detail"]["reasons"]
     assert reason["code"] == "bad_op" and "definition 应等于" in reason["message_bi"]["zh"] and reason["message_bi"]["en"]
     assert sorted(p.name for p in adir.iterdir()) == files
+
+
+def test_name_history_through_the_routes(snapshot, adir):
+    """名字历史经读路由带出(保存回来的读结果同样带):建「企稳」、在三处反馈的原话里标它、改名「稳住」(三处一起换)、
+    再照约定的那一批并进「平台」,读出它以前叫过「企稳」「稳住」、并进了「平台」(FU-V2 的例子)。"""
+    client = _client(snapshot, adir)
+
+    def feature(oid, name, base=None):
+        return {"kind": "feature", "id": oid, "base": base, "value": None if name is None else {"id": oid, "name": name}}
+
+    def mentions(name, revs=None):
+        out = []
+        for fid, day in (("f-pc-3", "2025-12-01"), ("f-pc-4", "2025-12-02"), ("f-pc-5", "2025-12-03")):
+            op = _feedback(fid, day, day, base=(revs or {}).get(fid), note=f"回踩之后{name}",
+                           lines=[{"body": ["回踩之后", {"atom": name}]}])
+            del op["value"]["answer"], op["value"]["nodes"]
+            out.append(op)
+        return out
+
+    assert client.post("/annotations/batch", json={"ops": [feature("w-pc-1", "企稳"), feature("w-pc-2", "平台"),
+                                                           *mentions("企稳")]}).status_code == 200
+    revs = client.get("/annotations").json()["revs"]
+    r = client.post("/annotations/batch", json={"ops": [feature("w-pc-1", "稳住", revs["feature"]["w-pc-1"]),
+                                                        *mentions("稳住", revs["feedback"])]})
+    assert r.json()["name_history"] == {"features": [{"id": "w-pc-1", "former": ["企稳"]}],
+                                        "by_name": {"企稳": ["w-pc-1"]}}
+    revs = r.json()["revs"]
+    r = client.post("/annotations/batch", json={"ops": [feature("w-pc-1", None, revs["feature"]["w-pc-1"]),
+                                                        *mentions("平台", revs["feedback"])]})
+    assert r.status_code == 200, r.text
+    want = {"features": [{"id": "w-pc-1", "former": ["企稳", "稳住"], "deleted": True, "into": "w-pc-2"}],
+            "by_name": {}}
+    assert r.json()["name_history"] == client.get("/annotations").json()["name_history"] == want

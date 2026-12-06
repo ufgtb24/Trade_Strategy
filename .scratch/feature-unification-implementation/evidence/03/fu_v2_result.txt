@@ -1,0 +1,42 @@
+代码:本分支 HEAD 6928ad48740de977a3f884c91f0c12d7e330a41f(path2_web、e2e 后端无未提交改动);旧版 a25caf52c313386682bb255b96fa31d0a27ad241
+
+A. 建「企稳」、在三处反馈的原话里标它(没有框)、改名「稳住」、再并进「平台」
+  改名之后 name_history = {"features": [{"id": "w-pc-1", "former": ["企稳"]}], "by_name": {"企稳": ["w-pc-1"]}}
+  合并之后 name_history = {"features": [{"id": "w-pc-1", "former": ["企稳", "稳住"], "deleted": true, "into": "w-pc-2"}], "by_name": {}}
+  合并之后 merges = []
+  [过] 列得出 w-pc-1 以前叫过「企稳」「稳住」、并进了 w-pc-2(平台)
+  [过] 被并掉的名字不进 by_name(残留引用显示成没接上)
+
+B. 「放量」按引用并进「量大」,「量大」再按框并进「持续放量」;再依次拆回
+  并两次之后 features = [{"id": "w-pc-1", "former": ["放量"], "deleted": true, "into": "w-pc-6"}, {"id": "w-pc-2", "former": ["量大"], "deleted": true, "into": "w-pc-6"}]
+  [过] 两个被并掉的都跟到最后那一个 w-pc-6(持续放量)
+  拆回「量大」之后 features = [{"id": "w-pc-1", "former": ["放量"], "deleted": true, "into": "w-pc-2"}]
+  [过] 拆回「量大」后它不再列成被并掉的,「放量」跟到 w-pc-2
+  拆回「放量」之后 name_history = {"features": [], "by_name": {}}
+  [过] 都拆回后不再列成并进了谁
+
+C. 被并的「企稳」没有框、主动引用只在盲看标记里;并进「平台」(那一批只有一条删除)
+  实际结果 features = [{"id": "w-pc-1", "former": ["企稳"], "deleted": true}]
+  认出并进了谁:否(照实记)
+
+D. upc 在三处原话里标了「企稳」,还没同步到 pc 时 pc 把「企稳」并进「平台」
+  同步后 pc 读出 {"features": [{"id": "w-pc-1", "former": ["企稳"], "deleted": true}], "by_name": {}}
+  同步后 upc 读出 {"features": [{"id": "w-pc-1", "former": ["企稳"], "deleted": true}], "by_name": {}}
+  [过] 两台读出同一份名字历史
+  认出并进了谁:否(照实记)
+
+E. 「稳定」先给 A、A 改名「企稳」后又给 B,B 再改名「平稳」
+  B 还叫「稳定」时 name_history = {"features": [{"id": "w-pc-1", "former": ["稳定"]}], "by_name": {"稳定": ["w-pc-1"]}}
+  B 改名之后 name_history = {"features": [{"id": "w-pc-1", "former": ["稳定"]}, {"id": "w-pc-2", "former": ["稳定"]}], "by_name": {"稳定": ["w-pc-1", "w-pc-2"]}}
+  [过] 「稳定」的历史里两个特征都列得出
+
+golden:真标注的一份拷贝,旧版与本分支各读一遍,除 name_history 外逐键相同
+  拷贝了 325 个批次文件;旧版读的是 old_tree/path2_web/annotation/store.py
+  [过] 两边读的确实是旧树与本分支的代码
+  [过] 除 name_history 外逐键(连键的先后)相同
+  真标注的 name_history = {"features": [], "by_name": {}}
+
+结论:
+  A、B、E 与 golden:全过
+  C(盲看标记里的引用):认不出;D(合并的机器看不到引用):认不出
+  FU-V2:不过(合并那一半有认不出的情形;改名那一半与认得出的合并照常)
