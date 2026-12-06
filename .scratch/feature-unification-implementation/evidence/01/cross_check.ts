@@ -7,7 +7,7 @@ import { mentions } from '../../../../path2_web_ui/src/annotate/mentions'
 const d = JSON.parse(readFileSync(process.argv[2], 'utf8'))
 let bad = 0
 for (const it of d.items) {
-  const js = mentions(it.body, it.kind, d.features, { owner: it.owner })
+  const js = mentions(it.body, it.kind, d.features, { owner: it.owner, exits: it.exits })
   if (JSON.stringify(js) !== JSON.stringify(it.py)) {
     bad++
     console.log('DIFF', JSON.stringify(it.body), JSON.stringify(js), JSON.stringify(it.py))
