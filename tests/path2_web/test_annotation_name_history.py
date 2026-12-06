@@ -11,13 +11,14 @@
 - 正常的放过:只删、退成普通的字再删、同一批里给别的特征改名,都不算合并;
 - 已删的特征叫过的名字不进 by_name(残留引用显示成没接上、不代认),哪怕还在的特征也叫过它;按引用认出的合并
   不进 merges(拆回原话不归这里);
-- 两台机器重放出同一份名字历史。
+- 两台机器重放出同一份名字历史;
+- by_name 原样当认引用规则(path2_web/annotation/mentions.py)的 history 用:写着旧名的主动引用认成改名后的那个。
 例子标注的 golden 重放见 test_annotation_store.py;真标注拷贝上除 name_history 外逐键不变见票 03 的 FU-V2 证据脚本
 (要取开工前那个提交的代码)。
 """
 from __future__ import annotations
 
-from path2_web.annotation import store
+from path2_web.annotation import mentions, store
 from tests.path2_web.test_annotation_store import (
     FIXTURE, _adir, _at, _box, _cfg, _delete, _feature, _lblind, _lfb, _line, _rev, _sync)
 
@@ -64,6 +65,17 @@ def test_name_used_by_two_features_lists_both(tmp_path):
     assert _history(cfg) == {
         "features": [{"id": "w-pc-1", "former_names": ["企稳"]}, {"id": "w-pc-2", "former_names": ["稳定"]}],
         "by_name": {"企稳": ["w-pc-1"], "稳定": ["w-pc-2"]}}
+
+
+def test_by_name_is_the_rule_history_input(tmp_path):
+    """「企稳」改名「稳住」后,原话里还写着{企稳}的主动引用,把 by_name 原样交给认引用的规则,认成改名后的那个(旧名)。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    store.append_batch(cfg, [_feature("w-pc-1", "企稳")], now=_at(9))
+    store.append_batch(cfg, [_feature("w-pc-1", "稳住", base=_rev(cfg, "feature", "w-pc-1"))], now=_at(9, 5))
+    r = store.read_annotations(cfg)
+    [m] = mentions.mentions(["回踩之后", {"atom": "企稳"}], "feedback", r["state"]["features"],
+                            history=r["name_history"]["by_name"])
+    assert (m.text, m.fids, m.state, m.link) == ("企稳", ("w-pc-1",), mentions.MARKED, mentions.FORMER)
 
 
 def test_never_renamed_features_not_listed(tmp_path):
