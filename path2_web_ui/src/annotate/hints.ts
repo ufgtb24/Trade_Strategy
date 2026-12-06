@@ -33,7 +33,7 @@
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
  */
-import { counted, mentions, utf16Offsets, type MentionKind } from './mentions'
+import { counted, mentions, trimName, utf16Offsets, type MentionKind } from './mentions'
 import { idSeq, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState } from './model'
 
 /** 一次最多列几条(D1,待验证)。 */
@@ -341,7 +341,7 @@ export function featureMarks(body: readonly AnnBodyPart[], features: readonly An
   return mentions(body, kind, features).filter(counted).map((m) => {
     const fs = m.fids.map(id => byId.get(id)!)
     const f = fs.find(x => x.definition?.trim()) ?? fs[0]
-    return { s: at[m.s], e: at[m.e], name: f.name.trim(), definition: f.definition?.trim() ? f.definition! : null }
+    return { s: at[m.s], e: at[m.e], name: trimName(f.name), definition: f.definition?.trim() ? f.definition! : null }
   })
 }
 

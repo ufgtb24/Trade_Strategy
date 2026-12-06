@@ -11,29 +11,31 @@ tests/path2_web/fixtures/mention_examples.json(唯一的事实来源,不另抄�
   (特征定义、框的 note、今天的 pattern 定义)给一个字串即可。
 - kind:这段文字是哪一种(记录种类),五种之一——feedback(feedback 原话,含盲看标记)、sample(sample 原话)、
   pattern_definition(pattern 定义)、feature_definition(特征定义)、box_note(框的 note)。会话自己写的字
-  (mapping 说明、账本行、账本里抄下的用户原话)不是这五种,后端给 None,照同一条规则认,输出的记录种类也是 None。
-- features:特征清单,每条 {id, name, auto_match?}。auto_match 是这个特征的自动匹配开关,只存 false(关着);
-  缺这个键或为 true 都是开着。名字去掉首尾空白后比;空名字不参与。
+  (mapping 说明、账本行、账本里抄下的用户原话)不是这五种,后端给 None:照同一条规则认,但自动匹配开关不管它
+  (开关只管用户写的五种文字),输出的记录种类也是 None。
+- features:特征清单,每条 {id, name, auto_match?}。auto_match 为 false 是这个特征的自动匹配关着,缺这个键或为
+  true 都是开着。名字去掉首尾空白(BLANK 里的字)后比;空名字不参与。
 - owner:kind 是 feature_definition 时,这段定义属于哪个特征(编号);别的种类为 None。
-- history:名字历史,{旧名: [这个旧名现在指向的特征编号…]}——改过名的、被并进别的特征的,旧名指到现在那个特征。
-  缺省为空。
+- history:名字历史,{旧名: [这个旧名现在指向的特征编号…]}。缺省为空。
 - exits:这段文字上退出的各处,[[起, 止), …],位置按字数(Unicode 字符,即 Python 的 str 下标;前端按同一单位,
   不按 UTF-16)。缺省为空。
+今天的调用方 history、exits 都不给,特征清单里也没有 auto_match。
 
 规则
 ----
 - 主动引用(state = marked):body 里的每个 {atom: 字}。字和某个特征现在的名字一字不差,就是那个特征
-  (link = current);现在没有特征叫这个名字时查名字历史,恰好指向一个特征就认成它(link = old_name),指向
-  不止一个或查不到就是没接上(link = unlinked,fids 为空)。现在的名字优先于旧名。自动匹配开关不管主动引用。
-- 自动匹配(state = auto):主动引用之外、退出之外的字里,从左往右,每处取能对上的最长名字(全部特征现在的
-  名字都参与比长短),对上了就跳过这几个字。只认现在的名字,旧名不认、也不盖住别的名字。这个名字的特征里,
-  自动匹配关着的、以及 feature_definition 里定义的主人自己,不算——但这个名字照样盖住它里面的短名字
-  (「持续放量」关着时,里面的「放量」也不认)。
+  (link = current);现在没有特征叫这个名字时查名字历史,恰好指向特征清单里的一个特征就认成它
+  (link = former),指向不止一个或查不到(含指向清单里没有的编号)就是没接上(link = unlinked,fids 为空)。
+  现在的名字优先于旧名。自动匹配开关不管主动引用。
+- 自动匹配(state = auto_matched):主动引用之外、退出之外的字里,从左往右,每处取能对上的最长名字(全部特征
+  现在的名字都参与比长短),对上了就跳过这几个字。只认现在的名字,旧名不认、也不盖住别的名字。同名的几条当
+  一个特征:其中有一条是 feature_definition 里定义的主人自己、或有一条自动匹配关着,这个名字就不算——但它照样
+  盖住它里面的短名字(「持续放量」关着时,里面的「放量」也不认)。
 - 主动引用是边界:名字不跨着它的边认(「持续{放量}」里不认「持续放量」),它里面套着的短名字也不另算——
   没接上的主动引用同样如此。
 - 退出(state = exited):exits 先把重叠的区间并起来;碰到主动引用的,那个主动引用整处退出(特征照主动引用认);
   落在主动引用之外的那一截字自成一处退出,它当普通的字,不再往里认名字,也是边界(特征按现在的名字认,对不上
-  为 unlinked)。退出照样输出,页面要靠它画出退掉的地方、让用户能恢复;算数的地方只数 marked、auto。
+  为 unlinked)。退出的各处照样输出;算数的地方只数 marked、auto_matched。
 - 同名的几个特征(两台机器各建了一条)一起列在 fids 里,按特征清单的次序。
 - 输出按起点排序。
 """
@@ -43,8 +45,9 @@ from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence, Union
 
 KINDS = ("feedback", "sample", "pattern_definition", "feature_definition", "box_note")
-MARKED, AUTO, EXITED = "marked", "auto", "exited"
-CURRENT, OLD_NAME, UNLINKED = "current", "old_name", "unlinked"
+MARKED, AUTO_MATCHED, EXITED = "marked", "auto_matched", "exited"
+CURRENT, FORMER, UNLINKED = "current", "former", "unlinked"
+BLANK = " \t\n\r\f\v\u00a0\u3000\ufeff"     # 名字首尾去掉的字(前端 mentions.ts 的 BLANK 同一组)
 
 Body = Union[str, Sequence[Union[str, Mapping]]]
 
@@ -52,7 +55,7 @@ Body = Union[str, Sequence[Union[str, Mapping]]]
 @dataclass(frozen=True)
 class Mention:
     """一处引用:[s, e) 是它在这段文字里的位置(按字数),text 是那几个字,fids 是它指的特征编号(没接上为空;同名的
-    几个一起列),state 是 marked / auto / exited,link 是 current / old_name / unlinked,kind 是记录种类。"""
+    几个一起列),state 是 marked / auto_matched / exited,link 是 current / former / unlinked,kind 是记录种类。"""
     s: int
     e: int
     text: str
@@ -110,10 +113,11 @@ def mentions(body: Body, kind: Optional[str], features: Sequence[Mapping], *, ow
     cuts = _merged(exits, len(text))
     by_name: dict = {}
     for f in features:
-        name = (f.get("name") or "").strip()
+        name = (f.get("name") or "").strip(BLANK)
         if name:
             by_name.setdefault(name, []).append(f)
     names = sorted(by_name, key=len, reverse=True)
+    known = {f["id"] for f in features}
 
     def current(word: str) -> tuple:
         return tuple(f["id"] for f in by_name.get(word, ()))
@@ -126,8 +130,8 @@ def mentions(body: Body, kind: Optional[str], features: Sequence[Mapping], *, ow
         word = text[s:e]
         fids, link = current(word), CURRENT
         if not fids:
-            old = tuple(dict.fromkeys((history or {}).get(word, ())))
-            fids, link = (old, OLD_NAME) if len(old) == 1 else ((), UNLINKED)
+            old = tuple(dict.fromkeys(fid for fid in (history or {}).get(word, ()) if fid in known))
+            fids, link = (old, FORMER) if len(old) == 1 else ((), UNLINKED)
         out.append(place(s, e, fids, EXITED if any(a < e and s < b for a, b in cuts) else MARKED, link))
 
     def scan(s: int, e: int) -> None:
@@ -137,9 +141,11 @@ def mentions(body: Body, kind: Optional[str], features: Sequence[Mapping], *, ow
             if hit is None:
                 i += 1
                 continue
-            fids = tuple(f["id"] for f in by_name[hit] if f.get("auto_match", True) is not False and f["id"] != owner)
-            if fids:
-                out.append(place(i, i + len(hit), fids, AUTO, CURRENT))
+            same = by_name[hit]
+            off = any(f["id"] == owner for f in same) or (
+                kind is not None and any(f.get("auto_match", True) is False for f in same))
+            if not off:
+                out.append(place(i, i + len(hit), tuple(f["id"] for f in same), AUTO_MATCHED, CURRENT))
             i += len(hit)
 
     edges = [0, *(x for m in marks for x in m), len(text)]

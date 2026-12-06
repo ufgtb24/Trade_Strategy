@@ -32,7 +32,7 @@ TABLE_ROWS = (
 )
 # 票要求例句表逐类覆盖的各类
 CATEGORIES = ("三种状态", "主动引用", "自动匹配", "退出", "长名字盖住短名字", "特征定义写到自己", "没标的旧名不算",
-              "主动引用写着旧名", "没接上", "自动匹配关着", "主动引用是边界", "表")
+              "主动引用写着旧名", "没接上", "自动匹配关着", "主动引用是边界", "同名的两条", "位置单位", "表")
 
 
 @pytest.mark.parametrize("case", CASES, ids=[f"{c['no']}-{c['name']}" for c in CASES])
@@ -49,17 +49,20 @@ def test_examples_cover_every_required_kind_of_case():
     for head in TABLE_ROWS:
         assert any(r.startswith(head) for r in rows), head
     assert {c["kind"] for c in CASES} == set(KINDS)
-    assert {m["state"] for c in CASES for m in c["expect"]} == {"marked", "auto", "exited"}
-    assert {m["link"] for c in CASES for m in c["expect"]} == {"current", "old_name", "unlinked"}
+    assert {m["state"] for c in CASES for m in c["expect"]} == {"marked", "auto_matched", "exited"}
+    assert {m["link"] for c in CASES for m in c["expect"]} == {"current", "former", "unlinked"}
 
 
 def test_case_numbers_are_unique():
     assert len({c["no"] for c in CASES}) == len(CASES)
 
 
-def test_session_text_has_no_kind_and_a_wrong_kind_is_refused():
-    feats = [{"id": "w-1", "name": "放量"}]
+def test_session_text_has_no_kind_and_ignores_the_auto_match_switch():
+    """会话自己写的字(mapping 说明、账本行)给 None:照同一条规则认,自动匹配开关不管它(开关只管用户写的五种文字);
+    给错了种类报错。"""
+    feats = [{"id": "w-1", "name": "放量", "auto_match": False}]
     (m,) = mentions("放量不够", None, feats)
-    assert (m.kind, m.state, m.fids) == (None, "auto", ("w-1",))
+    assert (m.kind, m.state, m.fids) == (None, "auto_matched", ("w-1",))
+    assert mentions("放量不够", "feedback", feats) == []
     with pytest.raises(ValueError):
         mentions("放量", "note", feats)

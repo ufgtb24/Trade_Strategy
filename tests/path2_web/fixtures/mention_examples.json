@@ -1,8 +1,8 @@
 {
  "about": [
   "认引用的共用例句表(规格 .scratch/feature-unification/spec.md 第 2 节「认的规则」、第 12 节第 1 条、第 13 节「这句算不算引用、读成什么」)。后端 path2_web/annotation/mentions.py 的 mentions 与前端 path2_web_ui/src/annotate/mentions.ts 的 mentions 都要逐例通过;答案手写在这里,两边的测试从这里读,不另抄。",
-  "每一例给齐全部输入:body 是一段文字连同里面的主动引用(字串与 {atom: 字} 交替,同存储里一行原话的 body;一个字串即没有主动引用);kind 是记录种类(feedback / sample / pattern_definition / feature_definition / box_note);owner 是 kind 为 feature_definition 时定义的主人(特征编号),别的为 null;features 是特征清单 {id, name, auto_match?}(auto_match 只写 false 表示自动匹配关着,缺这个键或 true 都是开着);history 是名字历史 {旧名: [现在指向的特征编号…]};exits 是退出的各处 [[起, 止), …]。",
-  "expect 是逐处的输出,按起点排:[s, e) 是位置,按字数(Unicode 字符;前端不按 UTF-16 算),text 是那几个字,fids 是指的特征(没接上为空,同名的几个按特征清单的次序),state 是 marked(主动引用)/ auto(自动匹配)/ exited(退出),link 是 current(现在的名字)/ old_name(照名字历史认的旧名)/ unlinked(没接上),kind 原样带回。两边逐处比全部字段。",
+  "每一例给齐全部输入:body 是一段文字连同里面的主动引用(字串与 {atom: 字} 交替,同存储里一行原话的 body;一个字串即没有主动引用);kind 是记录种类(feedback / sample / pattern_definition / feature_definition / box_note);owner 是 kind 为 feature_definition 时定义的主人(特征编号),别的为 null;features 是特征清单 {id, name, auto_match?}(auto_match 为 false 是自动匹配关着,缺这个键或 true 都是开着;名字去掉首尾空白后比,空白指空格、制表与换行、不换行空格、全角空格、U+FEFF);history 是名字历史 {旧名: [现在指向的特征编号…]};exits 是退出的各处 [[起, 止), …]。",
+  "expect 是逐处的输出,按起点排:[s, e) 是位置,按字数(Unicode 字符;前端不按 UTF-16 算),text 是那几个字,fids 是指的特征(没接上为空,同名的几个按特征清单的次序),state 是 marked(主动引用)/ auto_matched(自动匹配)/ exited(退出),link 是 current(现在的名字)/ former(照名字历史认的旧名)/ unlinked(没接上),kind 原样带回。两边逐处比全部字段。",
   "covers 写这一例管哪一类(完成记录照它逐类列例号);row 有值的,是规格第 13 节「这句算不算引用」表的那一行(句子取自 2026-12-06 的真标注,标「设想」的是构造的),只取「状态」「算不算」两栏,「会话读成」那一栏不是这条规则的输出。"
  ],
  "cases": [
@@ -44,7 +44,7 @@
    "history": {}, "exits": [],
    "expect": [
     {"s": 0, "e": 8, "text": "阶跃阶段涨幅过大", "fids": ["w-pc-203"], "state": "marked", "link": "current", "kind": "feedback"},
-    {"s": 13, "e": 15, "text": "派发", "fids": ["w-pc-115"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 13, "e": 15, "text": "派发", "fids": ["w-pc-115"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -84,7 +84,7 @@
    "features": [{"id": "w-pc-8", "name": "底部平稳"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 4, "e": 8, "text": "底部平稳", "fids": ["w-pc-8"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 4, "e": 8, "text": "底部平稳", "fids": ["w-pc-8"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -97,7 +97,7 @@
    "features": [{"id": "w-pc-11", "name": "站上新平台"}, {"id": "w-pc-19", "name": "放量"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 6, "e": 11, "text": "站上新平台", "fids": ["w-pc-11"], "state": "auto", "link": "current", "kind": "pattern_definition"}
+    {"s": 6, "e": 11, "text": "站上新平台", "fids": ["w-pc-11"], "state": "auto_matched", "link": "current", "kind": "pattern_definition"}
    ]
   },
   {
@@ -110,7 +110,7 @@
    "features": [{"id": "w-pc-19", "name": "放量"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "pattern_definition"}
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "pattern_definition"}
    ]
   },
   {
@@ -136,8 +136,8 @@
    "features": [{"id": "w-pc-11", "name": "站上新平台"}, {"id": "w-pc-201", "name": "稳定"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 0, "e": 2, "text": "稳定", "fids": ["w-pc-201"], "state": "auto", "link": "current", "kind": "feature_definition"},
-    {"s": 8, "e": 10, "text": "稳定", "fids": ["w-pc-201"], "state": "auto", "link": "current", "kind": "feature_definition"}
+    {"s": 0, "e": 2, "text": "稳定", "fids": ["w-pc-201"], "state": "auto_matched", "link": "current", "kind": "feature_definition"},
+    {"s": 8, "e": 10, "text": "稳定", "fids": ["w-pc-201"], "state": "auto_matched", "link": "current", "kind": "feature_definition"}
    ]
   },
   {
@@ -150,7 +150,7 @@
    "features": [{"id": "w-pc-115", "name": "派发"}, {"id": "w-pc-19", "name": "放量"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 12, "e": 14, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feature_definition"}
+    {"s": 12, "e": 14, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feature_definition"}
    ]
   },
   {
@@ -176,7 +176,7 @@
    "features": [{"id": "w-pc-201", "name": "稳定"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-201"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-201"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -224,7 +224,7 @@
    "features": [{"id": "w-pc-19", "name": "放量"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "box_note"}
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "box_note"}
    ]
   },
   {
@@ -237,7 +237,7 @@
    "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-201", "name": "稳定", "auto_match": true}],
    "history": {}, "exits": [[7, 9]],
    "expect": [
-    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"},
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"},
     {"s": 3, "e": 5, "text": "稳定", "fids": ["w-pc-201"], "state": "marked", "link": "current", "kind": "feedback"},
     {"s": 7, "e": 9, "text": "放量", "fids": ["w-pc-19"], "state": "exited", "link": "current", "kind": "feedback"}
    ]
@@ -252,8 +252,8 @@
    "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-26", "name": "平台交界放量"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 0, "e": 6, "text": "平台交界放量", "fids": ["w-pc-26"], "state": "auto", "link": "current", "kind": "feedback"},
-    {"s": 9, "e": 11, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 0, "e": 6, "text": "平台交界放量", "fids": ["w-pc-26"], "state": "auto_matched", "link": "current", "kind": "feedback"},
+    {"s": 9, "e": 11, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -266,7 +266,7 @@
    "features": [{"id": "w-pc-202", "name": "持续放量"}, {"id": "w-pc-19", "name": "放量"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 10, "e": 12, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feature_definition"}
+    {"s": 10, "e": 12, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feature_definition"}
    ]
   },
   {
@@ -279,7 +279,7 @@
    "features": [{"id": "w-pc-206", "name": "企稳"}],
    "history": {"稳定": ["w-pc-206"]}, "exits": [],
    "expect": [
-    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-206"], "state": "marked", "link": "old_name", "kind": "feedback"}
+    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-206"], "state": "marked", "link": "former", "kind": "feedback"}
    ]
   },
   {
@@ -331,7 +331,7 @@
    "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-201", "name": "稳定"}],
    "history": {"平台交界放量": ["w-pc-19"], "企稳": ["w-pc-201"]}, "exits": [],
    "expect": [
-    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -344,7 +344,7 @@
    "features": [{"id": "w-pc-202", "name": "持续放量", "auto_match": false}, {"id": "w-pc-19", "name": "放量"}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 10, "e": 12, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 10, "e": 12, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -371,7 +371,7 @@
    "history": {}, "exits": [],
    "expect": [
     {"s": 0, "e": 4, "text": "平台交界", "fids": [], "state": "marked", "link": "unlinked", "kind": "feedback"},
-    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -400,7 +400,7 @@
    "history": {}, "exits": [[0, 2]],
    "expect": [
     {"s": 0, "e": 2, "text": "稳定", "fids": ["w-pc-201"], "state": "exited", "link": "current", "kind": "feedback"},
-    {"s": 5, "e": 7, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 5, "e": 7, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -414,7 +414,7 @@
    "history": {}, "exits": [[0, 3]],
    "expect": [
     {"s": 0, "e": 3, "text": "大涨幅", "fids": [], "state": "exited", "link": "unlinked", "kind": "feedback"},
-    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -456,7 +456,7 @@
    "history": {}, "exits": [],
    "expect": [
     {"s": 0, "e": 2, "text": "放量", "fids": ["w-upc-3", "w-pc-19"], "state": "marked", "link": "current", "kind": "feedback"},
-    {"s": 4, "e": 6, "text": "放量", "fids": ["w-upc-3", "w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 4, "e": 6, "text": "放量", "fids": ["w-upc-3", "w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"}
    ]
   },
   {
@@ -469,8 +469,8 @@
    "features": [{"id": "w-pc-19", "name": " 放量 "}, {"id": "w-pc-30", "name": "  "}],
    "history": {}, "exits": [],
    "expect": [
-    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "sample"},
-    {"s": 5, "e": 7, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "sample"}
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "sample"},
+    {"s": 5, "e": 7, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "sample"}
    ]
   },
   {
@@ -483,7 +483,7 @@
    "features": [{"id": "w-pc-19", "name": "放量"}, {"id": "w-pc-201", "name": "稳定"}],
    "history": {}, "exits": [[10, 12]],
    "expect": [
-    {"s": 1, "e": 3, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"},
+    {"s": 1, "e": 3, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"},
     {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-201"], "state": "marked", "link": "current", "kind": "feedback"},
     {"s": 10, "e": 12, "text": "放量", "fids": ["w-pc-19"], "state": "exited", "link": "current", "kind": "feedback"}
    ]
@@ -499,8 +499,60 @@
                 {"id": "w-pc-204", "name": "持续阴跌", "auto_match": false}],
    "history": {"企稳": ["w-pc-201"]}, "exits": [],
    "expect": [
-    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto", "link": "current", "kind": "feedback"},
-    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-201"], "state": "auto", "link": "current", "kind": "feedback"}
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"},
+    {"s": 4, "e": 6, "text": "稳定", "fids": ["w-pc-201"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 38,
+   "name": "两台机器各建了一条同名特征,其中一条是定义的主人:这个名字在主人的定义里不算",
+   "covers": ["同名的两条", "特征定义写到自己"],
+   "row": null,
+   "kind": "feature_definition", "owner": "w-pc-115",
+   "body": "派发后放量",
+   "features": [{"id": "w-pc-115", "name": "派发"}, {"id": "w-upc-7", "name": "派发"}, {"id": "w-pc-19", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 3, "e": 5, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feature_definition"}
+   ]
+  },
+  {
+   "no": 39,
+   "name": "同名的两条里一条自动匹配关着:这个名字没标的字不算",
+   "covers": ["同名的两条", "自动匹配关着"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "又放量",
+   "features": [{"id": "w-pc-19", "name": "放量", "auto_match": false}, {"id": "w-upc-3", "name": "放量"}],
+   "history": {}, "exits": [],
+   "expect": []
+  },
+  {
+   "no": 40,
+   "name": "名字首尾的全角空格、U+FEFF 也去掉(前后端去掉的是同一组字)",
+   "covers": ["自动匹配"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": "放量，派发",
+   "features": [{"id": "w-pc-19", "name": "\ufeff放量"}, {"id": "w-pc-115", "name": "派发\u3000"}],
+   "history": {}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "放量", "fids": ["w-pc-19"], "state": "auto_matched", "link": "current", "kind": "feedback"},
+    {"s": 3, "e": 5, "text": "派发", "fids": ["w-pc-115"], "state": "auto_matched", "link": "current", "kind": "feedback"}
+   ]
+  },
+  {
+   "no": 41,
+   "name": "名字历史里特征清单没有的编号不算:只剩一个就认成它,一个不剩就没接上",
+   "covers": ["主动引用写着旧名", "没接上"],
+   "row": null,
+   "kind": "feedback", "owner": null,
+   "body": [{"atom": "稳定"}, "，", {"atom": "站稳"}],
+   "features": [{"id": "w-pc-206", "name": "企稳"}],
+   "history": {"稳定": ["w-pc-999"], "站稳": ["w-pc-206", "w-pc-999"]}, "exits": [],
+   "expect": [
+    {"s": 0, "e": 2, "text": "稳定", "fids": [], "state": "marked", "link": "unlinked", "kind": "feedback"},
+    {"s": 3, "e": 5, "text": "站稳", "fids": ["w-pc-206"], "state": "marked", "link": "former", "kind": "feedback"}
    ]
   }
  ]

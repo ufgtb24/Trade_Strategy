@@ -65,6 +65,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Mapping, Optional, Sequence
 
 from path2_web.annotation.feature_definition import Definition, parse_definition
+from path2_web.annotation.heads import record_lines
 from path2_web.annotation.ledger import CITE_USES, IN_APP_HEADS, cites, decisions, head_of, parse_part
 from path2_web.annotation.mentions import mentions
 
@@ -76,17 +77,16 @@ WIDER, NARROWER, SAME, MEASURE = "wider", "narrower", "same", "measure"
 
 # ───────────────────────── 找名字 ─────────────────────────
 def _bodies(rec: Mapping) -> list:
-    """一条反馈或样本的原话:有 lines 的是各行的 body(原子是主动引用),旧写法是整段 note。"""
-    if rec.get("lines"):
-        return [line["body"] for line in rec["lines"]]
-    return [rec.get("note") or ""]
+    """一条反馈或样本的原话,一行一段:有 lines 的是各行的 body(原子是主动引用),旧写法的 note 按换行拆
+    (heads.record_lines)。"""
+    return [line["body"] for line in record_lines(rec)]
 
 
-def _mentioned(bodies, kind: Optional[str], features: Sequence[Mapping]) -> dict:
-    """一段或几段文字(body 或字串;给一个字串即一段)引用了的特征:{编号: [对上的字…]},按出现次序。认法见模块
-    说明「找名字」;kind 是记录种类(会话写的字为 None)。"""
+def _mentioned(bodies: Sequence, kind: Optional[str], features: Sequence[Mapping]) -> dict:
+    """几段文字(每段是 body 或字串)引用了的特征:{编号: [对上的字…]},按出现次序。认法见模块说明「找名字」;
+    kind 是记录种类(会话写的字为 None)。"""
     out: dict = {}
-    for body in [bodies] if isinstance(bodies, str) else bodies:
+    for body in bodies:
         for m in mentions(body, kind, features):
             if not m.counted:
                 continue
@@ -135,8 +135,8 @@ def _pattern_texts(state: Mapping, pattern: str) -> list:
 
 
 def named_features(state: Mapping, pattern: str) -> list:
-    """这个 pattern 的 pattern 定义、反馈原话、正样本原话引用了的特征(认法见模块说明「找名字」;只认现在的名字),
-    按标注里特征的次序。名字历史(改过名的旧名指到谁)还没有来源,先不给。"""
+    """这个 pattern 的 pattern 定义、反馈原话、正样本原话引用了的特征(认法见模块说明「找名字」;只认现在的名字,
+    不传名字历史),按标注里特征的次序。"""
     features = state.get("features", [])
     places: dict = {}
     for where, kind, bodies in _pattern_texts(state, pattern):
@@ -195,12 +195,12 @@ def unlinked_mentions(features: Sequence[Mapping], m: Optional[Mapping]) -> list
         mine = {c.fid for c in cites(state)}
         where = r.get("where")
         key = (where, i if where == NONE_WHERE else None)
-        for fid in _mentioned(state or "", None, features):
+        for fid in _mentioned([state or ""], None, features):
             if fid in citable and fid not in mine and (where == NONE_WHERE or fid not in cited_at.get(where, set())):
                 add(key, fid, (f"账本第 {i} 行", state))
     mapped = dict(m.get("features") or {})
     for key, text in (m.get("notes") or {}).items():
-        for fid in _mentioned(text or "", None, features):
+        for fid in _mentioned([text or ""], None, features):
             if fid not in citable or fid in cited_at.get(key, set()):
                 continue
             if "." not in key and mapped.get(fid) == key:
@@ -320,7 +320,7 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
     using: dict = {}                                  # pattern → 用法集合(block / require;没写怎么用的记 None)
 
     for p in state.get("patterns", []):
-        lines = [x for x in (p.get("definition") or "").splitlines() if fid in _mentioned(x, "pattern_definition", features)]
+        lines = [x for x in (p.get("definition") or "").splitlines() if fid in _mentioned([x], "pattern_definition", features)]
         if lines:
             using.setdefault(p["name"], set()).add(None)
             rep.uses.append(f"- pattern `{p['name']}` 的定义：")
@@ -357,7 +357,7 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
     for m in mappings:
         for i, r in enumerate(_rows(m), 1):
             for d in decisions(r.get("state")):
-                if d.quote and fid in _mentioned(d.quote, None, features):
+                if d.quote and fid in _mentioned([d.quote], None, features):
                     rep.words.append(f"- app `{m.get('app')}` 账本第 {i} 行 `{r.get('where')}` {d.date} 用户原话：「{d.quote}」")
 
     widths = {width(c) for c in changes}
