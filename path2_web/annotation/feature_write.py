@@ -14,8 +14,10 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 - 定义的锁(上一版是四段写法时):同一编号的条目、口径措辞不改字;新加的条目取这一段现有最大号之后的号,新加的
   口径取这一条现有最大号之后的号;留下来的释义、条目、口径、例图,原来挂的出处一条不少。删掉、改了的编号不复用,
   只查得出「不小于现有最大号」这一半:更早删掉的最大号,上一版里已经看不到;
-- 白名单(append_batch 之前的最后一道):一批只有一条操作,它要么只改一个已有特征的定义(编号、名字原样),要么
-  新建一个只带编号、名字、定义的特征,名字不和已有的重。样本、框、反馈、属性、特征名、合并一律拒。
+- 白名单(append_batch 之前的最后一道):一批只有一条操作,它要么只改一个已有特征的定义(编号、名字原样;
+  特征上用户在页面上定的自动匹配开关 auto_match、定义里的退出 definition_exits 原样带着——会话不改它们,也不能
+  因为重新拼对象把它们悄悄丢掉,见 store 模块说明「退出、自动匹配开关……」),要么新建一个只带编号、名字、定义
+  的特征,名字不和已有的重。样本、框、反馈、属性、特征名、合并一律拒。
 
 出处的写法
 ----------
@@ -52,6 +54,7 @@ NEW_BASE = "new"                     # 新建特征时预览给的 base
 _FID = re.compile(rf"f-{MACHINE_PATTERN}-[1-9]\d*")
 _LEDGER_LOC = re.compile(LEDGER_WORD + r"\s+(\S+?)\s+(\d{4}-\d{2}-\d{2})")
 _FEATURE_KEYS = {"id", "name", "definition"}
+_CARRIED_KEYS = ("auto_match", "definition_exits")      # 改定义时原样带着、会话不改的键(用户在页面上定的)
 
 # ledger(pattern) → 这个 pattern 的账本条件行 [{where, from, state}];没有哪个 app 的账本写这个 pattern → None
 LedgerRows = Callable[[str], Optional[list]]
@@ -305,7 +308,8 @@ def item_changes(old_text: Optional[str], new_text: str) -> tuple[list[str], lis
 
 def check_ops(state: Mapping, ops) -> list[str]:
     """要送进 append_batch 的操作是不是两种写入之一;是为 [],否则每条原因一句。
-    - 改定义:{kind: feature, id: 已有特征, value: {id、name 原样, definition: 非空字串}};
+    - 改定义:{kind: feature, id: 已有特征, value: {id、name 原样, definition: 非空字串, 现在带着的 _CARRIED_KEYS
+      原样}};
     - 新建:{kind: feature, base: null, value: {id, name, definition}},编号不是已有特征的,名字不和已有特征重。"""
     if not isinstance(ops, list) or len(ops) != 1:
         return ["一次只能写一条操作：改一个特征的定义，或新建一个特征"]
@@ -316,14 +320,19 @@ def check_ops(state: Mapping, ops) -> list[str]:
     if not isinstance(value, dict):
         return [f"不能删特征 {oid}（合并、删词请用户在页面上做）"]
     out = []
-    extra = sorted(set(value) - _FEATURE_KEYS)
+    features = {f["id"]: f for f in state.get("features", [])}
+    cur = features.get(oid) if op.get("base") is not None else None
+    extra = sorted(set(value) - _FEATURE_KEYS - (set(_CARRIED_KEYS) if cur is not None else set()))
     if extra:
         out.append(f"只能写编号、名字、定义，多了 {extra}")
+    if cur is not None:
+        changed = [k for k in _CARRIED_KEYS if value.get(k) != cur.get(k)]
+        if changed:
+            out.append(f"{changed} 要原样带着（用户在页面上定的，会话不改，也不能丢）")
     if value.get("id") != oid:
         out.append("值里的编号和 id 不一致")
     if not isinstance(value.get("definition"), str) or not value["definition"].strip():
         out.append("定义要是非空的字")
-    features = {f["id"]: f for f in state.get("features", [])}
     if op.get("base") is None:
         if oid in features:
             out.append(f"{oid} 已经是一个特征，新建要取新编号")
@@ -333,7 +342,6 @@ def check_ops(state: Mapping, ops) -> list[str]:
         elif any(f["name"] == name for f in features.values()):
             out.append(f"已经有叫「{name}」的特征：改它的定义，不另建")
     else:
-        cur = features.get(oid)
         if cur is None:
             out.append(f"标注里没有特征 {oid}")
         elif value.get("name") != cur["name"]:

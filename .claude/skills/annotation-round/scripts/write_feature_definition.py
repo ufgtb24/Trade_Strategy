@@ -169,7 +169,7 @@ def run(a, cfg: dict | None = None) -> None:
         if pending:
             raise Refused(f"这个特征有冲突或还没同步到的修改：{pending}")
         op = {"kind": "feature", "id": cur["id"], "base": base,
-              "value": {"id": cur["id"], "name": cur["name"], "definition": new}}
+              "value": {**cur, "definition": new}}       # 自动匹配开关、定义里的退出原样带着(feature_write 白名单)
     else:
         oid = f"w-{machine_name(cfg)}-{r['next_seq']}"
         op = {"kind": "feature", "id": oid, "base": None, "value": {"id": oid, "name": name, "definition": new}}
