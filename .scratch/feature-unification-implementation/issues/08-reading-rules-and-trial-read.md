@@ -1,7 +1,8 @@
 # annotation-round 的读法规则改写，并在现有标注上试读一遍
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-08 @ worktree impl/08-reading-rules-and-trial-read
 Blocked by: 05, 06, 07
 
 ## Purpose
