@@ -730,3 +730,23 @@ def test_plan_check_needs_a_place_for_each_k6_item(env, capsys):
     assert plan_marks.token_problem("cite:bo/f-pc-1") is not None
 
 
+
+
+def test_digest_points_out_places_of_one_feature_on_different_nodes():
+    """反方向题对着同一个特征的各处引用出(R7,FU-V9 的触发):一个特征的几处引用挂在不同 node 上时,「按特征分组」那一组
+    点出各处挂的 node,提醒看图是不是同一件事、两种样子就出反方向题;各处都挂同一个 node、或没挂 node 的不点。"""
+    from path2_web.annotation.revision import _digest_features
+
+    def fb(fid, day, node, word="持续放量"):
+        line = {"body": [{"atom": word}, "太久"], "nodes": [{"node": node, "seen": [[day, day]]}] if node else []}
+        return dict(_fb(fid, "AAA", day, f"{word}太久"), lines=[line])
+    feats = [_feature("w-pc-1", "持续放量"), _feature("w-pc-2", "阴跌")]
+    charts = [{"symbol": "AAA", "boxes": [], "samples": [],
+               "feedback": [fb("f-pc-3", "2024-01-05", "step"), fb("f-pc-4", "2024-01-06", "new_plat"),
+                            fb("f-pc-5", "2024-01-07", "step"), fb("f-pc-6", "2024-01-08", None),
+                            fb("f-pc-7", "2024-01-09", "step", "阴跌"), fb("f-pc-8", "2024-01-10", "step", "阴跌")]}]
+    sec = "\n".join(_digest_features(_state(features=feats, definition="横盘后突破", charts=charts), "p", set()))
+    one = sec[sec.index("### `w-pc-1` 持续放量"):sec.index("### `w-pc-2` 阴跌")]
+    assert ("- 各处挂的 node 不同：`step`（f-pc-3 第 1 行、f-pc-5 第 1 行）；`new_plat`（f-pc-4 第 1 行）。"
+            "看图是不是同一件事；是两种样子就进第二段出反方向题，不自己拆开或合并") in one
+    assert "挂的 node 不同" not in sec[sec.index("### `w-pc-2` 阴跌"):]

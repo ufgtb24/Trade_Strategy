@@ -1438,3 +1438,16 @@ def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
     assert "旧反馈换成新写法" not in sec and "- feedback `f-pc-1`（AAA " in sec and "`atom_added`" in sec
     rewritten = _fb_all_parts(_report(env))["rewritten"]
     assert "「放量太久」（f-pc-1）：issue改过" in rewritten[0]
+
+
+def test_report_session_section_reads_every_mention_by_its_line_head():
+    """改版报告「会话读出、没记成你的」:每处引用(主动引用、自动匹配,没接上的也列;退出的不列)按这一行的行首写按哪段
+    读,号同处理清单的 mention:(票 06)。"""
+    from types import SimpleNamespace
+    line = _line({"atom": "持续阴跌"}, "后", {"exit": "派发"}, "又派发", nodes=[("step", [(D[1], D[2])])])
+    fb = {**_lines_fb("f-pc-1", "AAA", D[3], D[3], [line], target="point")["value"], "symbol": "AAA"}
+    ctx = SimpleNamespace(s_new={}, f_new={"f-pc-1": fb}, history={},
+                          state_new={"features": [{"id": "w-pc-2", "name": "派发"}]})
+    sec = "\n".join(revision._section_session(ctx))
+    assert ("- f-pc-1 第 1 行（行首：`step`）：引用 1「持续阴跌」（主动引用，没接上特征）、2「派发」（自动匹配，`w-pc-2`）："
+            "按 `step` 读") in sec

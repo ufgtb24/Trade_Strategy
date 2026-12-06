@@ -478,6 +478,26 @@ def test_outbound_definition_quote():
     assert any("a.def" in p and "定义里找不到" in p for p in rc.check_outbound(marks, list(s.values())))
 
 
+@pytest.mark.parametrize("marked", [False, True])
+def test_outbound_definition_with_mentions_compares_plain_text(env, marked):
+    """pattern 定义带引用(主动引用、退出)时,出局核对照纯文字比(R18、D23):引的原话里有一处主动引用,照样找得到;
+    改了一个字的照样找不到——结论和不带引用时一样。"""
+    text = "横盘后放量突破\n冲高回落吃掉大半就算失败"
+    value = {"name": "p", "definition": text}
+    if marked:
+        value["definition_lines"] = [{"body": ["横盘后", {"exit": "放量"}, "突破"]},
+                                     {"body": [{"atom": "冲高回落"}, "吃掉大半就算失败"]}]
+    _save(env, {"kind": "pattern", "id": "p", "base": None, "value": value})
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+    R = _round(env, "2026-11-30-1.json")
+    _write_plan(R, _plan(out="<!-- @out a.def: definition 「冲高回落吃掉大半就算失败」 -->\n"
+                             "<!-- @out a.bad: definition 「冲高回落吃掉一半就算失败」 -->"))
+    out = rc.outbound("p", R, cfg=env.cfg, registry=env.registry)
+    assert out.info == ["「a.def」:定义原话「冲高回落吃掉大半就算失败」"], out.info
+    assert len(out.problems) == 1 and "「冲高回落吃掉一半就算失败」在现在的 pattern 定义里找不到" in out.problems[0]
+
+
 def test_outbound_ledger_row_needs_a_fixed_sentence():
     ok = [{"where": "bo.led", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation，原话「跌回去就算」"}]
     _, s = _supports(OUT_PLAN.format(sec2=""), "", ok)
