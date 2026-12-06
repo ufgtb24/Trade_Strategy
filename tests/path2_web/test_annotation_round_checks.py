@@ -788,9 +788,9 @@ def test_digest_flags_stale_readings_on_samples(env):
 
 
 
-def test_digest_reading_survives_one_renamed_mention(env):
-    """R19(票 07):特征「企稳」改名「稳住」、原话里那处主动引用跟着换成现名之后,照改名前那一行记的读法不算过时(只差一个
-    改过名的引用);同一条记录上另一行真改了字的照旧点出;反馈(issue 一节)和样本(样本一节)都这样。"""
+def test_digest_reading_survives_renamed_mentions(env):
+    """R19(票 07):特征「企稳」改名「稳住」、原话里那处主动引用跟着换成现名之后,照改名前那一行记的读法不算过时(只差改过
+    名的引用);同一条记录上另一行真改了字的照旧点出;反馈(issue 一节)和样本(样本一节)都这样。"""
     def fb(word, base=None):
         op = _lines_fb("f-pc-1", "AAA", D[20], D[20], [_line("阶跃后", {"atom": word}, "才买"), _line("回撤太多")],
                        target="point")

@@ -294,7 +294,7 @@ def test_quotes_must_be_found_verbatim_where_they_point():
     assert len(rep.quotes) == 1                                           # 出处那一行的字也不算
 
 
-def test_quote_differs_only_by_one_renamed_mention():
+def test_quote_differs_only_by_renamed_mentions():
     """R19:特征「企稳」改名成「稳住」之后,note 里主动引用的字换成了现名;引文还写着旧名,差的只是这样的引用就算
     找得到(同一句里两处都改过名的也算)。"""
     feats = [{"id": "w-pc-5", "name": "稳住"}, {"id": "w-pc-6", "name": "平台"}]
