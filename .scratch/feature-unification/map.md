@@ -30,11 +30,12 @@
   - pc 与 upc 两台机器用 Syncthing 同步标注，存储形状的改动要两边都读得了——防一台写出另一台读不了的东西。
   - 不用 playwright 对真标注工具做写操作，要试写操作只在临时后端加临时标注目录上做。
 - 规格归属：本图出自己的 `spec.md`。它定下后，`.scratch/feedback-atom-concept/spec.md`、`.scratch/annotation-path2/spec.md`、`.scratch/annotation-path2/manual.md` 里因此不再成立的条款在实施时就地改写，只留一份现行规则；已关的票、已答的问题不动。
+- 会话侧也要跟着改写：annotation-round 的规则（`.claude/skills/annotation-round/SKILL.md` 与 `references/` 下各份）和它调的会话侧代码（`path2_web/annotation/` 下的 `revision.py`、`feature_checks.py`、`round_checks.py` 等）里因此不再成立的条款，合成 spec 时逐条写明怎么改、实施时就地改写。核对清单用 `docs/research/2026-12-06_feature-as-protocol/consumer.md`「现有条款逐条（32 条）」：每条标了统一之后是合并、只换说法、还是性质不同须分开写，以及出自哪个需求；按 spec 写出的规则与代码不得引用这份研究。
 - 用词：以 `path2/GLOSSARY.md`、`path2_web/GLOSSARY.md` 为准，对用户说话带「文件:行号」；查词先 grep 再只读那一段。词表在票「词表改写」批准前不动，各票里照现在的词说（原子仍叫原子）。
 - 票的规矩见 `docs/agents/decision-tickets.md`（认领、先和用户对倾向、答案经用户批准后才动地图、别的票和词表）。讨论票照例调 grilling 和 domain-modeling 两个技能；起名票走 `/grill-with-docs`；研究票由子代理做，结论写进 `research/<NN>-<slug>.md`，脚本和原始输出放 `scripts/`。
 - 对用户：用户是方向的决策者，不是参数的决定者。阈值、条数、界面文字这类给默认值并标「待验证」，不问。提问用 AskUserQuestion，推荐项放第一个、标签末尾标「(推荐)」，只列真有人会选的路；要用户审长内容时全文作为收尾消息贴出、这一回合不挂选择题；用户在问「为什么」或要求澄清时只回答，不紧接着挂选择题。说话用白话、不打比方。配色照 `~/.claude/rules/color-vision.md`。用户写下的话照字面当真，不请他解释、复述或回忆写过的话。
 - Costly resources: 用户手标的标注（`annotations/`，会话只读）；用户在标注之外留下的原话：pattern 定义、特征定义、会话账本里用户的原话和逐天判断；词表里用户已学会的词（本图要退掉其中一个「原子」，并改「特征」的意思）；验证段（每读一次都算一次检查、记次数，要用户放行；本图预计用不到）。
-- agent 默认（不开票，合成 spec 时列为 agent 默认、用起来再调，数值一律待验证）：侧栏 `feedback` 页按特征归类的具体样子与特征页的分类排法；对照窗、`places`、`locate`、`rename`、`all to text` 改成按特征；提示列表两列并成一列的排法；退出标记点在哪、清单在哪看；面板和侧栏上的固定文字与悬停；实施的先后分步。其中会动到用户已有东西的（侧栏分组换了依据、「原子」这个词退掉），动手前先告诉用户会变什么、他已有的东西会怎样。
+- agent 默认（不开票，合成 spec 时列为 agent 默认、用起来再调，数值一律待验证）：侧栏 `feedback` 页按特征归类的具体样子与特征页的分类排法；对照窗、`places`、`locate`、`rename`、`all to text` 改成按特征；提示列表两列并成一列的排法；退出标记点在哪、清单在哪看；面板和侧栏上的固定文字与悬停；pattern 定义的编辑处怎么放标记（票「会话把什么当成点了一个特征」定 pattern 定义能标特征才有）；实施的先后分步。其中会动到用户已有东西的（侧栏分组换了依据、「原子」这个词退掉），动手前先告诉用户会变什么、他已有的东西会怎样。
 
 ## Decisions so far
 
