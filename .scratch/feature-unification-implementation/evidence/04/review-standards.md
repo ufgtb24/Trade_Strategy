@@ -9,7 +9,7 @@
    - `Place` 的 docstring（`feature_checks.py:164`）写「nth 是主动引用在这一行第几个原子」；
    - 摘要输出已改成「第 N 个主动引用」，口径说明和输出说法不一致。
 2. 术语首名，取舍问题（CLAUDE.md「上下文入口」：输出只用词表第一个名字）：新节里「positive sample 原话 / feedback 原话」和「正样本收的框 / 负样本收的框 / 带 lines 的反馈」混用；revision.py 原有代码大量用「正样本」，spec 第 9 节自己也混写。
-3. 其余满足：中文 docstring 写了用途和参数；代码里没有具体特征的名字；新增行不含 `docs/research`；证据脚本由 cc 运行，用 argparse 不受限；`by_feature` 只给会话摘要用，不碰后端投影层红线。
+3. 其余满足：中文 docstring 写了用途和参数；代码里没有具体特征的名字；新增行不引研究目录；证据脚本由 cc 运行，用 argparse 不受限；`by_feature` 只给会话摘要用，不碰后端投影层红线。
 
 ## 二、代码坏味道（都属取舍）
 
