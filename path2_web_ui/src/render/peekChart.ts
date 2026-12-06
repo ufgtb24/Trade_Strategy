@@ -4,7 +4,8 @@
  *
  * 照主图画(手感照主图):K 线区 + 成交量带、悬停出这一根的 K 线、两条 y 轴按看得见的那一段算,都是主图的
  * buildMainOption;不画缩放滑块(窗小,滚轮缩放、拖动平移就够),K 线区上的拖动是平移(主图在 annotate / compare
- * 里把拖动留给画框,这里没有框可画)。K 线区贴着容器顶,整张图除了成交量带和日期刻度都是 K 线。
+ * 里把拖动留给画框,这里没有框可画)。K 线区贴着容器顶,整张图除了成交量带和日期刻度都是 K 线。悬停提示不挂 body、
+ * 留在窗里(窗在最上层,挂 body 的会被窗盖住)。
  *
  * 在上面叠的只有这个原子指的范围(只用黑白,和 K 线红绿分得开,不撞中蓝):每个标记一个竖直占满 K 线区的框
  * (很淡的底,同主图选中的范围),左上角压一个白底黑字的小字写它是哪一级——
@@ -98,6 +99,8 @@ export function peekOption(bars: Bar[], place: Pick<PeekPlace, 'id' | 'kind' | '
   const dates = bars.map(b => b.date)
   const opt: any = buildMainOption(bars, emptyEventBundle(bars), { sliderShow: false, zoomOverride: zoom }, { height })
   opt.grid = mainGridLayout(height, false, PEEK_TOP)
+  // 悬停提示留在窗里:主图的挂在 body 上(z-index 9999999),对照窗在它之上,挂 body 就被窗自己盖住了
+  opt.tooltip = { ...opt.tooltip, appendToBody: false, confine: true }
   // 一个 inside 缩放管两条 x 轴;标记是一段日期,只要有一头在图窗里就照画(同主图 annotate 的 weakFilter)
   opt.dataZoom = [{ type: 'inside', xAxisIndex: [0, 1], start: zoom?.start ?? 0, end: zoom?.end ?? 100,
                     filterMode: 'weakFilter' }]

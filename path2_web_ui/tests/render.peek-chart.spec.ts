@@ -45,6 +45,10 @@ describe('peekOption', () => {
     expect(s.labels).toEqual(['step 1', 'old_plat 1', 'stretch 2'])
   })
 
+  it('悬停提示留在窗里(不挂 body):窗在最上层,挂 body 的会被窗自己盖住', () => {
+    expect(peekOption(bars, fbPlace, marks, true, null, 400).tooltip).toMatchObject({ appendToBody: false, confine: true })
+  })
+
   it('整段在图外的标记不画', () => {
     const out: PeekMark = { kind: 'range', node: null, line: null, start: '2030-01-01', end: '2030-01-02', toDay: false }
     expect(seriesOf(peekOption(bars, fbPlace, [out], false, null, 400), PEEK_MARKS_SERIES).data).toEqual([])

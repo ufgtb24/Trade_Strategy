@@ -58,6 +58,7 @@
  * - 图:只读的 K 线带成交量(./PeekChart.vue),只标这个原子指的范围(annotate/atomPeek.ts 的 peekMarks:那一行的
  *   现象时段 → 行首 node 写下时存的范围 → 这条记录的日期范围);读不到行情时写 `bars load_failed`(悬停写原因),
  *   那条记录打开后删掉了写 `deleted`;
+ * - 层级:在最上层,压过作答面板、cut 面板和主图的悬停提示;
  * - 位置与大小:拖页头移动、拖右下角调大小(./useFloatingPanel.ts),记在本浏览器里(存不了只在本页记住),下次打开照旧;
  *   没记过时盖在副图那一带(副图左上角,宽高到默认为止;下面放不下时往上挪),不遮主图的 K 线;
  * - 不离开、不打扰:开着它、在里面翻,不换主图的股票、不让 app 重跑、不碰任何标注。根元素带 data-feedback-aside:
@@ -202,10 +203,10 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKey, true))
 
 <style src="./annotationPanel.css"></style>
 <style scoped>
-/* 浮在图区上;z-index 压在主图的悬停提示(ECharts 挂在 body 上,9999999)与作答面板(10000000)之下:
-   小图自己的悬停提示要压得住它,写到一半的面板也不被它盖住 */
+/* 最上层:压过主图的悬停提示(ECharts 挂在 body 上,9999999)和作答面板、cut 面板(10000000)——它是拿来看图的,
+   不让面板挡住(挡了面板就拖开它)。小图自己的悬停提示因此不挂 body,留在窗里(render/peekChart.ts) */
 .peek {
-  position: fixed; z-index: 9999990; display: flex; flex-direction: column; box-sizing: border-box;
+  position: fixed; z-index: 10000010; display: flex; flex-direction: column; box-sizing: border-box;
   background: #fff; border: 1px solid var(--line-strong); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   color: var(--ink); outline: none; overflow: hidden;
 }
