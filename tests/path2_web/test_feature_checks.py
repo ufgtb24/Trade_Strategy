@@ -14,9 +14,15 @@
   (样本上有它、因它失败、sample 原话里说到)各算各的,pattern 定义、特征定义、框的 note 里的不进任何次数;负样本、
   盲看标记原话里的单列、不进次数;只认现在的名字,写着旧名的主动引用照名字历史认、旧名指向不止一个或查不到的进
   没接上那一栏;重名的并成一组;两种对不上;摘要那一例跨两轮真改一次名、定格后再改名不影响这一轮;
+- 用到(feature-unification spec 第 10 节、R13、R14):五个来源(mapping、样本收的框与属性、pattern 定义、样本原话、
+  feedback 原话)各一例算成用到,特征定义、框的 note 里的不算;只有退出的一处、自动匹配关着的特征没标的字不算;写着
+  旧名的主动引用照名字历史算;只在 feedback 原话里用到的不进「还没对到 node 的特征」,加一个属性、写进 pattern
+  定义或正样本原话之后进;摘要「定义」一节把只在 feedback 里用到的另列、带定义原文;
 - K6:no_dump 那种说明写着「机构已经派发获利」、条件行不引派发任何一条的,说明与那一行都列出;引了一条的不列;
   没有条目可引的特征、noted 行、mapping 已把它对到那个 node 的 node 说明不列;
 - 四项核对 ④ 四种作用(加有一种就算 / 加都要有 / 加辅证或反证 / 改口径)各一例,宽窄判得对,删是加的反向;
+  ① 读别的特征的定义(R16、D24):写到它的行列出、四段写法的写明在哪一段第几条,它自己的定义不认、退出的不算,
+  命令行新建特征(--draft)那条路同样;
   ①～③ 在构造的标注上列得全(pattern 定义、mapping、引它的账本行与 K6 行;反馈、样本 note 与账本原话;按宽窄 ×
   怎么用列正样本或旧反馈);原地改字当删一条、加一条;
 - 例图考题:app 字段对一张「算」的认不出、对一张「不算」的认出了,两处都列出;都对上时不列;没有事件的判不了、
@@ -254,6 +260,65 @@ def test_by_feature_lists_two_kinds_of_mismatch():
     assert "f-pc-7" not in [e.place.record.rid for e in FC.by_feature(state, "p").excluded_days]
 
 
+# ───────────────────────── 这个 pattern 用到的特征 ─────────────────────────
+
+USE_FEATURES = [_feature("w-pc-1", "放量"), _feature("w-pc-2", "稳定"), _feature("w-pc-3", "派发"),
+                _feature("w-pc-4", "长下影"), _feature("w-pc-5", "持续阴跌"), _feature("w-pc-6", "大阴线"),
+                _feature("w-pc-7", "缩量", "量比前一段小，放量的反面")]
+
+
+def _use_state(definition="横盘后放量突破", pos_note="这里稳定了", neg_note="持续阴跌", attrs=None, extra_fb=()):
+    """一只股票:正样本(收一个框,属性 attrs)、负样本、一条 feedback 原话写着派发、一条盲看标记原话写着大阴线。"""
+    pos = dict(_s("s-pc-8", "2024-01-08", pos_note), members=["b-pc-9"])
+    neg = dict(_s("s-pc-10", "2024-01-09", neg_note, judgment="neg"), members=[])
+    blind = dict(_fb("f-pc-12", "AAA", "2024-01-06", "大阴线", source="random"), answer="neg")
+    charts = [{"symbol": "AAA", "boxes": [_fbox("b-pc-9", None, attrs=attrs if attrs is not None else {"w-pc-4": False},
+                                                note="放量不够")],
+               "samples": [pos, neg],
+               "feedback": [_fb("f-pc-11", "AAA", "2024-01-05", "坐实派发"), blind, *extra_fb]}]
+    return _state(features=USE_FEATURES, definition=definition, charts=charts)
+
+
+def test_used_features_five_sources_each():
+    """「用到」五个来源各一例(feature-unification spec 第 10 节):mapping 写了的、样本收的框上记了属性的(标「否」也算)、
+    pattern 定义、样本原话(正负都算)、feedback 原话(盲看标记也算)里引用了的;特征定义、框的 note 里的不算用到;
+    次数按框数、处数。"""
+    uses = FC.used_features(_use_state(), "p", _mapping(features={"w-pc-6": "bo"}))
+    assert uses == {"w-pc-1": {"pattern_definition": 1}, "w-pc-2": {"pos": 1}, "w-pc-3": {"picked": 1},
+                    "w-pc-4": {"box": 1}, "w-pc-5": {"neg": 1}, "w-pc-6": {"mapping": 1, "blind": 1}}
+    assert "w-pc-7" not in uses                     # 只在框的 note、别的特征的定义里写到的不算
+    assert FC.on_list(uses) == ["w-pc-1", "w-pc-2", "w-pc-4", "w-pc-6"]
+    assert FC.unmapped_features(_use_state(), "p", _mapping(features={"w-pc-6": "bo"})) == {
+        "w-pc-1": "放量", "w-pc-2": "稳定", "w-pc-4": "长下影"}
+
+
+def test_used_features_exit_and_auto_match_off_do_not_count():
+    """只有退出的一处、或自动匹配关着的特征没标的字:不算用到。"""
+    fb = dict(_fb("f-pc-13", "AAA", "2024-01-07", "放量突破"), lines=[{"body": [{"exit": "放量"}, "突破"]}])
+    state = _use_state(definition="横盘后突破", extra_fb=[fb])
+    assert "w-pc-1" not in FC.used_features(state, "p")
+    off = dict(state, features=[{**f, "auto_match": False} if f["id"] == "w-pc-3" else f for f in USE_FEATURES])
+    assert "w-pc-3" not in FC.used_features(off, "p")
+
+
+@pytest.mark.parametrize("how", ["attr", "pattern_definition", "pos_note"])
+def test_feedback_only_feature_joins_the_list_once_used_elsewhere(how):
+    """只在 feedback 原话里用到的特征(派发)不进「还没对到 node 的特征」;给它加一个属性、写进 pattern 定义、写进正样本
+    原话之后,它当场就进。"""
+    assert "w-pc-3" not in FC.unmapped_features(_use_state(), "p", _mapping())
+    kw = {"attr": {"attrs": {"w-pc-4": False, "w-pc-3": True}}, "pattern_definition": {"definition": "派发的不买"},
+          "pos_note": {"pos_note": "没有派发"}}[how]
+    assert "w-pc-3" in FC.unmapped_features(_use_state(**kw), "p", _mapping())
+
+
+def test_used_features_reads_former_names_of_marked_words():
+    """写着旧名的主动引用照名字历史认成现在那个特征,算用到(同按特征分组)。"""
+    fb = dict(_fb("f-pc-13", "AAA", "2024-01-07", "坐实出货"), lines=[{"body": ["坐实", {"atom": "出货"}]}])
+    state = _use_state(extra_fb=[fb])
+    assert FC.used_features(state, "p", history={"出货": ["w-pc-3"]})["w-pc-3"] == {"picked": 2}
+    assert FC.used_features(state, "p")["w-pc-3"] == {"picked": 1}
+
+
 # ───────────────────────── K6 ─────────────────────────
 
 def test_k6_lists_no_dump_note_and_row_without_a_cite():
@@ -352,6 +417,24 @@ def test_four_checks_lists_uses_words_and_samples():
     samples = "\n".join(rep.samples)
     assert "pattern `p`：正样本、旧反馈" in samples and "正样本 s-pc-1 AAA 2024-01-08" in samples
     assert "s-pc-2" not in samples and "反馈 f-pc-3 AAA 2024-01-05" in samples
+
+
+def test_four_checks_lists_other_feature_definitions_not_its_own():
+    """① 读别的特征的定义(R16、D24):写到它的那几行列出,四段写法的写明在哪一段第几条(出处行算它挂的那一条);
+    旧写法的只写第几行;它自己的定义写到自己不列;退出的一处不算。别的特征的定义只在 ① 列,② 不重列。"""
+    feats = [*FEATURES, _feature("w-pc-30", "持续阴跌")]
+    uses = "\n".join(FC.four_checks(_state(features=feats), feats[-1], [FC.Change("add", "辅证")], []).uses)
+    assert (f"- 特征「派发」（{DUMP_ID}）的定义：\n  - 第 12 行（有一种就算 2）：2. 持续阴跌、回吐得多、没有支撑\n"
+            "  - 第 13 行（有一种就算 2）：出处：f-pc-9「持续阴跌」") in uses
+    vol = FC.four_checks(_state(), FEATURES[1], [FC.Change("add", "辅证")], [])
+    assert "- 特征「平台交界放量」（w-pc-26）的定义：\n  - 第 1 行：阶跃发生时，伴随放量" in "\n".join(vol.uses)
+    assert "平台交界放量" not in "\n".join(vol.words)
+    own = "\n".join(FC.four_checks(_state(), FEATURES[0], [FC.Change("add", "辅证")], []).uses)
+    assert "特征「" not in own                                         # 派发的定义写到「派发」,不认它自己
+    exited = [FEATURES[0], FEATURES[1], {**FEATURES[2], "definition_exits": [
+        {"line": "阶跃发生时，伴随放量", "line_nth": 0, "text": "放量", "nth": 0}]}, FEATURES[3]]
+    gone = FC.four_checks(_state(features=exited), FEATURES[1], [FC.Change("add", "辅证")], [])
+    assert "特征「" not in "\n".join(gone.uses)
 
 
 def test_four_checks_samples_follow_width_times_use():
@@ -519,12 +602,16 @@ def test_cli_four_for_a_feature_not_created_yet(ann, tmp_path):
     adir.mkdir()
     cfg = {"annotation_dir": str(adir), "machine": "pc"}
     store.append_batch(cfg, [{"kind": "pattern", "id": "p", "base": None,
-                              "value": {"name": "p", "definition": "机构派发的不买"}}])
+                              "value": {"name": "p", "definition": "机构派发的不买"}},
+                             {"kind": "feature", "id": "w-pc-41", "base": None,
+                              "value": {"id": "w-pc-41", "name": "出货", "definition": "就是派发的一种"}}])
     code, out = _run(SimpleNamespace(cfg=cfg, mfile=ann.mfile), "four", "派发", "--draft", str(draft))
     assert code == 0, out
     assert "# 四项核对：「派发」（新建）" in out
     assert "改动：加一条「都要有」（都要有 1）；加一条「有一种就算」（有一种就算 1）" in out
     assert "pattern `p` 的定义：\n  - 机构派发的不买" in out and "`plateau.no_dump` 提到「派发」" in out
+    # 别的特征的定义写到它的列在 ①;草稿(它自己的定义)写到「派发」的不列
+    assert "- 特征「出货」（w-pc-41）的定义：\n  - 第 1 行：就是派发的一种" in out and "（新建）的定义" not in out
 
 
 def test_cli_unknown_feature_exits_1(ann):
@@ -562,12 +649,20 @@ def test_digest_groups_by_feature_by_current_name_and_k6(env, capsys):
     sec = _section(digest, "按特征分组")
     assert f"### `{DUMP_ID}` 派发" in sec and "高位派发" not in sec and "f-pc-2" not in sec
     assert f"- 次数：样本上有它 0 个框；因它失败 2 条 feedback，还在买 1 条；sample 原话里说到 0 个 sample" in sec
-    assert "  > 机构把股价拉上去赚了钱，在高位卖出离场" in sec
+    # 派发只在 feedback 原话里用到:定义原文在「定义」一节只在 feedback 里用到的那一组,这里写见上
+    assert "- 定义：见上「定义」一节" in sec
+    defs = _section(digest, "定义")
+    elsewhere = defs[defs.index("只在 feedback 原话、negative sample 原话里用到的特征"):]
+    assert f"- `{DUMP_ID}` 派发（用在：feedback 原话 2 处）\n  > 机构把股价拉上去赚了钱，在高位卖出离场" in elsewhere
+    assert "还没对到 node 的特征：" not in defs and "还没对到 node 的特征（还没有 app）：" not in defs
     marked = sec[sec.index("- 主动引用（1 处）："):sec.index("- 自动匹配（1 处）：")]
     assert (f"  - feedback 原话 [AAA {D[13]}]({_link(D[13])}) f-pc-4 第 1 行第 1 个主动引用「出货」（写的是旧名，现名「派发」）："
             "「坐实出货」；行首：没挂；`matched`") in marked
     auto = sec[sec.index("- 自动匹配（1 处）："):]
     assert f"  - feedback 原话 [AAA {D[12]}]({_link(D[12])}) f-pc-3 第 1 行「派发」：「坐实派发」；`unmatched`" in auto
+    changes = _section(digest, "上一轮以来的变化")       # 改名本身一项;旧名的那条原子是改名之后才写的,不算一起换的
+    assert (f"- feature `{DUMP_ID}`（派发）：`name`\n  - 改名：「出货」→「派发」；这个 pattern 里没有一起换字的主动引用"
+            in changes)
     k6 = _section(digest, "提到特征名、没引它任何一条的条件")
     assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条（清单里写 `cite:bo/{DUMP_ID}`）：" in k6
     assert "  - mapping 说明：放量突破，机构派发的不买" in k6

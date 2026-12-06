@@ -1019,8 +1019,9 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert "- 读不到行情、没比的股票：NOPE" in digest and "- 注意：bo_only 的 mapping.yaml 里的定格不是这一轮开头那份" in digest
     sec = _section(digest, "定义")
     assert "> 横盘后放量突破\n> 不追高" in sec
-    assert "对到 node 的特征：\n- `w-pc-1` 突破 → node `bo`\n  > 收盘站上平台上沿" in sec
-    assert "还没对到 node 的特征：\n- `w-pc-2` 放量\n  > （没写）" in sec and "w-pc-3" not in digest
+    assert "对到 node 的特征：\n- `w-pc-1` 突破 → node `bo`（用在：mapping、框 1 个、pattern 定义 1 处）\n  > 收盘站上平台上沿" in sec
+    assert ("还没对到 node 的特征：\n- `w-pc-2` 放量（用在：框 1 个、pattern 定义 1 处、feedback 原话 1 处）\n  > （没写）"
+            in sec and "w-pc-3" not in digest)
     assert "- notes：\n  - `bo`：放量突破那一根" in _section(digest, "mapping")
     sec = _section(digest, "账本")
     assert "- `bo.no_long_black` ← f-pc-8：unmeasured" in sec and "- f-pc-8 `for_tuning`" in sec
@@ -1242,6 +1243,46 @@ def test_round_digest_reports_feature_definition_changes(env, capsys):
     assert ("  - 改前：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回大半\n"
             "  - 改后：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回一半以上\n") in sec
     assert "  - `item_reworded` 有一种就算 1：「几天之内跌回大半」 → 「几天之内跌回一半以上」" in sec
+
+
+def test_round_digest_reports_rename_new_features_exit_and_switch(env, capsys):
+    """上一轮以来的变化(feature-unification spec D29):一次改名(特征记录的名字 + feedback 原话、pattern 定义里的主动
+    引用一起换)写成一项:从什么改成什么、这个 pattern 里换了几处;那条 feedback 不逐行报原话改过、pattern 定义不报
+    改了,issue 一节也不标内容改过。补建的两条只有名字的特征并成一行;关掉自动匹配、一处退出各写得出。"""
+    op = lambda kind, oid, value, base=None: {"kind": kind, "id": oid, "base": base, "value": value}   # noqa: E731
+
+    def pat(atom):
+        lines = [{"body": ["横盘", {"atom": atom}, "后突破"]}]
+        return {"name": "p", "definition": store.lines_note(lines), "definition_lines": lines}
+
+    _save(env, op("feature", "w-pc-7", {"id": "w-pc-7", "name": "稳定"}), op("pattern", "p", pat("稳定")),
+          _lines_fb("f-pc-2", "AAA", D[20], lines=[_line("底部", {"atom": "稳定"}), _line("放量不够")]),
+          _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]], D[19]: [D[20]]})}
+    _start(env, name="r1.json")
+    env.write_mapping(session=_printed_session(capsys.readouterr().out))
+    _save(env, op("feature", "w-pc-7", {"id": "w-pc-7", "name": "企稳", "auto_match": False},
+                  base=_rev(env, "feature", "w-pc-7")),
+          op("pattern", "p", pat("企稳"), base=_rev(env, "pattern", "p")),
+          {**_lines_fb("f-pc-2", "AAA", D[20], lines=[_line("底部", {"atom": "企稳"}), _line({"exit": "放量"}, "不够")]),
+           "base": _rev(env, "feedback", "f-pc-2")},
+          op("feature", "w-pc-8", {"id": "w-pc-8", "name": "放量"}), op("feature", "w-pc-9", {"id": "w-pc-9", "name": "派发"}))
+    _finish(env, "r1.json")
+    _start(env, name="r2.json")
+    digest = _digest(env, name="r2.json")
+
+    sec = _section(digest, "上一轮以来的变化")
+    assert ("- 新建了 2 个只有名字的特征（没写定义；页面保存时给主动引用补建的、画框起名新建的都在这里）："
+            "`w-pc-8` 放量、`w-pc-9` 派发") in sec
+    assert ("- feature `w-pc-7`（企稳）：`name`、`auto_match`\n"
+            "  - 改名：「稳定」→「企稳」；这个 pattern 里一起换了 2 处主动引用的字（feedback 原话 1、pattern 定义 1），"
+            "这几处不再逐条报原话改过\n"
+            "  - 自动匹配：开着 → 关着（没标的字不再算引用它，亲手标的照算）") in sec
+    assert (f"- feedback `f-pc-2`（AAA {D[20]}）：逐行的改动见下\n"
+            "  - 第 2 行 `exit_added`：退出一处「放量」（原来是自动匹配或普通的字，从此当普通的字）\n") in sec + "\n"
+    assert "`text`" not in sec and "pattern `p`" not in sec and "`atom_" not in sec
+    assert "内容改过" not in _section(digest, "issue")
 
 
 def test_round_digest_reports_line_head_and_cut_changes(env, capsys):

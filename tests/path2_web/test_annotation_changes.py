@@ -7,12 +7,19 @@
 - 别的 pattern 的样本、不是成员的框、没变的东西不出现;两份相同的状态没有变化;
 - 特征定义的改动对全部特征都报(没画过框、没被这个 pattern 用到的也报),排在 pattern 之后、样本之前:
   释义改、条目加、条目删、单条原地改字、例图加各报出对应的一项,先带一条改前改后全文;没改的特征不报;
-  不是四段写法的旧定义改了照样报改前改后;新建的特征带着定义算「从没有到有」。
-状态直接手写成 read_annotations(...)["state"] 的形状。
+  不是四段写法的旧定义改了照样报改前改后;新建的特征报 added,带着定义的再算定义「从没有到有」;
+- 改名、新建与删除、退出、自动匹配开关、pattern 定义里的引用(feature-unification spec 第 3 节、D29):一次改名
+  (特征记录的名字 + 反馈、样本原话、pattern 定义里的主动引用一起换)只报一项 name 并数出这个 pattern 里各换了几处,
+  那几处不逐条报原话改过(短行不被拆成一删一加),盲看标记里的旧名不换、不数,同一条记录里另改的字照常报;新建、
+  删掉的特征各报一项带名字;自动匹配开关;行里的退出(主动引用退出只报一项、自动匹配上的字退出、恢复)、文字之外
+  的退出(盲看标记、样本、特征定义)、pattern 定义里只标了字(不报 definition)各报得出;有一例走真存储(写批次、
+  read_annotations 截到定格读出两份状态)。
+其余状态直接手写成 read_annotations(...)["state"] 的形状。
 """
 from __future__ import annotations
 
 from path2_web.annotation.changes import pattern_changes
+from path2_web.annotation.store import lines_note
 
 
 def _state(samples=(), boxes=(), patterns=(), features=()):
@@ -144,13 +151,18 @@ def test_old_free_text_feature_definition_change_reports_before_and_after():
 
 
 def test_feature_changes_order_and_new_feature():
-    """特征排在 pattern 之后、样本之前;新建的特征带着定义报从没有到有,不带定义的新特征、改名不报。"""
+    """特征排在 pattern 之后、样本之前;新建的特征报 added(带着定义的再报定义从没有到有),不带定义的也报;改名报
+    name(这里没有原话要一起换,places 为空)。"""
     old = _state([_s("s-pc-1")], patterns=[{"name": "p", "definition": "a"}], features=[_f("w-pc-2", name="旧名")])
     new = _state([_s("s-pc-1", note="x")], patterns=[{"name": "p", "definition": "b"}],
                  features=[_f("w-pc-2", name="新名"), _f("w-pc-3", "在高位卖出离场"), _f("w-pc-4")])
-    assert _fch(pattern_changes(old, new, "p")) == [
-        ("pattern", "p", "definition", None), ("feature", "w-pc-3", "definition", None),
-        ("sample", "s-pc-1", "note", None)]
+    got = pattern_changes(old, new, "p")
+    assert _fch(got) == [
+        ("pattern", "p", "definition", None), ("feature", "w-pc-2", "name", None),
+        ("feature", "w-pc-3", "added", None), ("feature", "w-pc-3", "definition", None),
+        ("feature", "w-pc-4", "added", None), ("sample", "s-pc-1", "note", None)]
+    assert (got[1]["old"], got[1]["new"], got[1]["places"]) == ("旧名", "新名", {})
+    assert [c["name"] for c in got if c["change"] == "added"] == ["w-pc-3", "w-pc-4"]
 
 
 # ───────────────────── 一行一行的原话、行首、切法记录(原子反馈 spec 第 5 节「上一轮以来的变化」) ─────────────────────
@@ -315,3 +327,130 @@ def test_feedback_converted_from_old_shape_and_new_with_lines():
                          ("feedback", "f-pc-2", "added", None, None)]
     assert ("feedback", "f-pc-2", "removed", None, None) in _lch(pattern_changes(_lstate([_lfb("f-pc-2", _ln("x"))]),
                                                                                  _lstate(), "p"))
+
+
+# ───────────── 改名、新建与删除、退出、自动匹配开关、pattern 定义里的引用(feature-unification spec 第 3 节、D29) ─────────────
+
+def _mfb(oid, *lines, source="picked", **extra):
+    """一条带 lines 的反馈,note 按存储的规则由各行派生(原子、退出的字照样连进去)。"""
+    return {"id": oid, "pattern": "p", "app_id": "a", "app_ver": "v1", "start": "2025-07-25", "end": "2025-07-25",
+            "target": "point", "source": source, "lines": list(lines), "note": lines_note(list(lines)), **extra}
+
+
+def _mpat(*lines):
+    """带引用的 pattern 定义:definition 由各行派生。"""
+    return {"name": "p", "definition": lines_note(list(lines)), "definition_lines": list(lines)}
+
+
+def _mstate(feedback=(), samples=(), features=(), patterns=()):
+    return {"features": list(features), "patterns": list(patterns),
+            "charts": [{"symbol": "AAA", "boxes": [], "samples": list(samples), "feedback": list(feedback)}]}
+
+
+def test_rename_is_one_item_with_places_and_other_edits_still_reported():
+    """改名一批(特征记录的名字 + 反馈、样本原话、pattern 定义里的主动引用一起换)只报一项 name,写明这个 pattern 里
+    各换了几处;那几处不逐条报原话改过(短行也不会被拆成一删一加),样本的 note、pattern 的 definition 不报;盲看标记
+    照旧写着旧名,不换、不数;同一条记录里另改的字照常报。"""
+    stable = {"atom": "稳定"}
+    old = _mstate(
+        feedback=[_mfb("f-pc-1", _ln("底部", stable), _ln(stable), _ln("量不够")),
+                  _mfb("f-pc-2", _ln("看着", stable), source="random")],
+        samples=[_s("s-pc-3", note="稳定了", lines=[_ln(stable, "了")])],
+        features=[_f("w-pc-1", name="稳定")], patterns=[_mpat(_ln("横盘", stable, "后突破"))])
+    renamed = {"atom": "企稳"}
+    new = _mstate(
+        feedback=[_mfb("f-pc-1", _ln("底部", renamed), _ln(renamed), _ln("量还不够")),
+                  _mfb("f-pc-2", _ln("看着", stable), source="random")],
+        samples=[_s("s-pc-3", note="企稳了", lines=[_ln(renamed, "了")])],
+        features=[_f("w-pc-1", name="企稳")], patterns=[_mpat(_ln("横盘", renamed, "后突破"))])
+    got = pattern_changes(old, new, "p")
+    assert _lch(got) == [("feature", "w-pc-1", "name", None, None), ("feedback", "f-pc-1", "text", 3, None)]
+    assert (got[0]["old"], got[0]["new"]) == ("稳定", "企稳")
+    assert got[0]["places"] == {"feedback": 2, "sample": 1, "pattern_definition": 1}
+
+
+def test_new_name_only_and_removed_features_and_auto_match():
+    """新建的只有名字的特征各报 added(带名字),删掉的报 removed(带原来的名字);自动匹配关上报 auto_match。"""
+    old = _mstate(features=[_f("w-pc-1", name="放量"), _f("w-pc-2", name="空着的")])
+    new = _mstate(features=[{**_f("w-pc-1", name="放量"), "auto_match": False}, _f("w-pc-3", name="派发"),
+                            _f("w-pc-4", name="持续阴跌")])
+    got = pattern_changes(old, new, "p")
+    assert [(c["id"], c["change"], c.get("name"), c.get("old"), c.get("new")) for c in got] == [
+        ("w-pc-1", "auto_match", None, True, False), ("w-pc-2", "removed", "空着的", None, None),
+        ("w-pc-3", "added", "派发", None, None), ("w-pc-4", "added", "持续阴跌", None, None)]
+    back = pattern_changes(new, old, "p")
+    assert ("feature", "w-pc-1", "auto_match", None, None) in _lch(back) and back[0]["new"] is True
+
+
+def test_exits_in_lines_outside_text_and_pattern_definition_marks():
+    """行里的退出:主动引用退出只报一项 exit_added(prior atom),不另报原子少了;自动匹配上的字退出报 exit_added;
+    恢复报 exit_removed。文字之外的退出(盲看标记、样本的 note_exits,特征的 definition_exits)报 exit_added、带那一行,
+    样本不再报 note_exits 这个字段。pattern 定义里只标了字:报 atom_added,不报 definition。"""
+    note_exit = [{"line": "看着放量", "line_nth": 0, "text": "放量", "nth": 0}]
+    old = _mstate(
+        feedback=[_mfb("f-pc-1", _ln("持续", {"atom": "放量"}), _ln("底部平稳")),
+                  _mfb("f-pc-2", _ln("看着放量"), source="random"),
+                  _mfb("f-pc-5", _ln("站上", {"exit": "新平台", "prior": "atom"}))],
+        samples=[_s("s-pc-3", note="看着放量")],
+        features=[_f("w-pc-1", "1. 持续放量", name="派发")],
+        patterns=[{"name": "p", "definition": "横盘后放量突破"}])
+    new = _mstate(
+        feedback=[_mfb("f-pc-1", _ln("持续", {"exit": "放量", "prior": "atom"}), _ln("底部", {"exit": "平稳"})),
+                  _mfb("f-pc-2", _ln("看着放量"), source="random", note_exits=note_exit),
+                  _mfb("f-pc-5", _ln("站上", {"atom": "新平台"}))],
+        samples=[_s("s-pc-3", note="看着放量", note_exits=note_exit)],
+        features=[{**_f("w-pc-1", "1. 持续放量", name="派发"),
+                   "definition_exits": [{"line": "1. 持续放量", "line_nth": 0, "text": "放量", "nth": 0}]}],
+        patterns=[_mpat(_ln("横盘后", {"atom": "放量"}, "突破"))])
+    got = pattern_changes(old, new, "p")
+    assert _lch(got) == [
+        ("pattern", "p", "atom_added", None, None),
+        ("feature", "w-pc-1", "exit_added", None, None),
+        ("sample", "s-pc-3", "exit_added", None, None),
+        ("feedback", "f-pc-1", "exit_added", 1, None), ("feedback", "f-pc-1", "exit_added", 2, None),
+        ("feedback", "f-pc-2", "exit_added", None, None),
+        ("feedback", "f-pc-5", "exit_removed", 1, None)]
+    by = {(c["id"], c.get("line")): c for c in got}
+    assert by[("f-pc-1", 1)]["new"] == "放量" and by[("f-pc-1", 1)]["prior"] == "atom"
+    assert by[("f-pc-1", 2)]["new"] == "平稳" and "prior" not in by[("f-pc-1", 2)]
+    assert by[("f-pc-5", 1)]["old"] == "新平台" and by[("f-pc-5", 1)]["prior"] == "atom"
+    assert (by[("f-pc-2", None)]["new"], by[("f-pc-2", None)]["in_line"]) == ("放量", "看着放量")
+    assert by[("p", None)]["new"] == "放量" and by[("w-pc-1", None)]["in_line"] == "1. 持续放量"
+
+
+def test_changes_read_back_from_stored_batches(tmp_path):
+    """走真存储:三批写进临时标注目录,用 read_annotations 读出定格时与现在两份状态求差。改名一批只报一项、换了几处
+    对得上(盲看标记里的旧名不换);补建两条只有名字的特征、关掉自动匹配、盲看标记加一处文字之外的退出各报得出;
+    原话、pattern 定义、样本 note 都没有逐条的改动。"""
+    from path2_web.annotation import store
+    from tests.path2_web.test_annotation_store import _adir, _cfg, _feature, _lblind, _lfb, _line, _lsample, _op, _rev
+
+    def pat(atom):
+        lines = [{"body": ["横盘", {"atom": atom}, "后突破"]}]
+        return {"name": "new_step", "definition": store.lines_note(lines), "definition_lines": lines}
+
+    cfg = _cfg(_adir(tmp_path), "pc")
+    store.append_batch(cfg, [
+        _feature("w-pc-1", "稳定"), _op("pattern", "new_step", pat("稳定")),
+        _lfb("f-pc-2", "2024-03-08", [_line("底部", {"atom": "稳定"}), _line({"atom": "稳定"})]),
+        _lsample("s-pc-3", "2024-03-12", [_line({"atom": "稳定"}, "了")]),
+        _lblind("f-pc-4", "2024-04-02", [_line("看着", {"atom": "稳定"})])])
+    store.append_batch(cfg, [
+        _feature("w-pc-1", "企稳", base=_rev(cfg, "feature", "w-pc-1")),
+        _op("pattern", "new_step", pat("企稳"), base=_rev(cfg, "pattern", "new_step")),
+        _lfb("f-pc-2", "2024-03-08", [_line("底部", {"atom": "企稳"}), _line({"atom": "企稳"})],
+             base=_rev(cfg, "feedback", "f-pc-2")),
+        _lsample("s-pc-3", "2024-03-12", [_line({"atom": "企稳"}, "了")], base=_rev(cfg, "sample", "s-pc-3"))])
+    blind = next({**f, "symbol": c["symbol"]} for c in store.read_annotations(cfg)["state"]["charts"]
+                 for f in c.get("feedback", []) if f["id"] == "f-pc-4")
+    store.append_batch(cfg, [
+        _feature("w-pc-5", "放量"), _feature("w-pc-6", "派发"),
+        _feature("w-pc-1", "企稳", auto_match=False, base=_rev(cfg, "feature", "w-pc-1")),
+        _op("feedback", "f-pc-4", {**blind, "note_exits": [{"line": "看着稳定", "line_nth": 0, "text": "看着", "nth": 0}]},
+            base=_rev(cfg, "feedback", "f-pc-4"))])
+    old = store.read_annotations(cfg, as_of={"pc": 1})["state"]
+    got = pattern_changes(old, store.read_annotations(cfg)["state"], "new_step")
+    assert _lch(got) == [("feature", "w-pc-1", "name", None, None), ("feature", "w-pc-1", "auto_match", None, None),
+                         ("feature", "w-pc-5", "added", None, None), ("feature", "w-pc-6", "added", None, None),
+                         ("feedback", "f-pc-4", "exit_added", None, None)]
+    assert got[0]["places"] == {"feedback": 2, "sample": 1, "pattern_definition": 1}
