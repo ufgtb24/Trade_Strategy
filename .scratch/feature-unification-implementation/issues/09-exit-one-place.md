@@ -1,7 +1,8 @@
 # 逐处退出：`to text` 对自动匹配上的字也生效，退掉的看得出、能恢复
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-09 @ worktree impl/09-exit-one-place
 Blocked by: 01, 02, 08
 
 ## Purpose
