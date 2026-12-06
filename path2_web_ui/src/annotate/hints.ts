@@ -6,7 +6,8 @@
  * 候选三种:
  * - 原子(atom):全部记录(反馈、正样本、盲看记录,跨 pattern)的 lines 里出现过的原子,按字去重(原子的身份就是
  *   它的字,D12:原子库不另存);
- * - 特征(feature):词表里的全部特征;点它只插入它的名字(纯文字,D13),悬停写释义(定义的头一句);
+ * - 特征(feature):词表里的全部特征;点它只插入它的名字(纯文字,D13),悬停写释义(定义的头一句)。用过它的一处 =
+ *   一条记录的原话里引用了它(annotate/mentions.ts 认引用的规则:主动引用和自动匹配都算,退出的不算);
  * - 整行(line):写过的一行原话(连同原子),按共享认:带同一个共享标识 issue 的各行是一条,没带的一行自成一条;
  *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列;只有一个原子的行不列(和那个原子重了)。
  *   挑来是共享还是复制:挑来的那一处是同一个 pattern 里用户自己挑的反馈才共享;正样本、盲看记录里的(D14)、别的
@@ -25,14 +26,15 @@
  * - 排(用户定的次序):按档(同 pattern 同 node 用过 → 同 pattern 别的 node → 其余),同档处数多的在前,处数一样时
  *   最近用过的在前(D1),最后按字;一共最多 HINT_MAX 条(D1 约 8 条)。
  *
- * 原话里的特征名(featureMarks):一行的字里和某个特征的名字一字不差的各处(每处取能对上的最长名字,同后端
- * path2_web/annotation/feature_checks.py 的 find_names:会话读的时候照这条认「被点名的特征」;原子里的字也算),
- * 编辑器照它在字底下画线——有定义的实线、没定义的虚线。只认现在的名字(会话另认改名前的旧名)。
+ * 原话里的特征名(featureMarks):一行原话里引用了特征的各处(annotate/mentions.ts 认引用的规则,和会话认「被点名的
+ * 特征」是同一条:主动引用接上了特征的,以及自动匹配上的;主动引用是边界,它里面套着的短名字不另算;只认现在的名字),
+ * 编辑器照它在字底下画线——有定义的实线、没定义的虚线。
  *
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
  */
-import { idSeq, lineText, type AnnBodyPart, type AnnLine, type AnnState } from './model'
+import { counted, mentions, utf16Offsets, type MentionKind } from './mentions'
+import { idSeq, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState } from './model'
 
 /** 一次最多列几条(D1,待验证)。 */
 export const HINT_MAX = 8
@@ -71,8 +73,8 @@ interface Entry {
   line?: LinePick
 }
 
-/** 全部候选(buildHintPool 从标注状态里取)。 */
-export interface HintPool { atoms: Entry[]; features: Entry[]; lines: Entry[] }
+/** 全部候选(buildHintPool 从标注状态里取);featureList 是认引用用的特征清单(同标注状态里的 features)。 */
+export interface HintPool { atoms: Entry[]; features: Entry[]; lines: Entry[]; featureList: readonly AnnFeature[] }
 
 /** 列表里的一条。match 是筛中的那一段在 text 里的 [起, 止)(没筛为 null);latest 是悬停里附的那一处(最近用过的)。 */
 export interface HintItem {
@@ -90,8 +92,9 @@ export interface HintItem {
  *  挑来的整行一律复制(正样本、盲看里写,D14)。 */
 export interface HintCtx { pattern: string | null; nodes: readonly string[]; selfId: string | null; copyOnly?: boolean }
 
-/** 提示列表的来源(装原话编辑器的一方给):全部候选、当前 pattern、正在写的这条记录的编号;copyOnly 见 HintCtx。 */
-export interface HintSource { pool: HintPool; pattern: string | null; selfId: string | null; copyOnly?: boolean }
+/** 提示列表的来源(装原话编辑器的一方给):全部候选、当前 pattern、正在写的这条记录的编号;copyOnly 见 HintCtx;
+ *  kind 是正在写的原话是哪种记录(认引用的记录种类,不给为 feedback)。 */
+export interface HintSource { pool: HintPool; pattern: string | null; selfId: string | null; copyOnly?: boolean; kind?: MentionKind }
 /** 一行里别的股票的日期从哪来:挑来的那一处的股票与原话(两边写法一样的日期标出)。 */
 export interface ForeignSource { symbol: string; source: string }
 
@@ -102,9 +105,10 @@ function addPlace(places: HintPlace[], p: HintPlace): void {
   for (const n of p.nodes) if (!had.nodes.includes(n)) had.nodes.push(n)
 }
 
-/** 一条记录:编号、股票、pattern、日期范围、原话各行(新写法)或 note 与点出的 node(旧写法)、能不能共享行。 */
+/** 一条记录:编号、种类、股票、pattern、日期范围、原话各行(新写法)或 note 与点出的 node(旧写法)、能不能共享行。 */
 interface Rec {
   id: string
+  kind: MentionKind
   symbol: string
   pattern: string | null
   start: string
@@ -120,11 +124,11 @@ function recordsOf(state: AnnState): Rec[] {
   const out: Rec[] = []
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      out.push({ id: f.id, symbol: c.symbol, pattern: f.pattern, start: f.start, end: f.end, lines: f.lines,
+      out.push({ id: f.id, kind: 'feedback', symbol: c.symbol, pattern: f.pattern, start: f.start, end: f.end, lines: f.lines,
                  note: f.note, nodes: f.nodes, share: f.source === 'picked' })
     }
     for (const s of c.samples) {
-      out.push({ id: s.id, symbol: c.symbol, pattern: s.pattern, start: s.date, end: s.date, lines: s.lines,
+      out.push({ id: s.id, kind: 'sample', symbol: c.symbol, pattern: s.pattern, start: s.date, end: s.date, lines: s.lines,
                  note: s.note, share: false })
     }
   }
@@ -137,8 +141,8 @@ const placeOf = (r: Rec, nodes: string[]): HintPlace =>
   ({ id: r.id, symbol: r.symbol, pattern: r.pattern, start: r.start, end: r.end, seq: idSeq(r.id), nodes })
 
 /**
- * 从标注状态里取全部候选:原子(按字去重)、特征(词表全部,用过它 = 原话里写了它的名字,认法同画线的 featureMarks:
- * 每处取能对上的最长名字,名字套在更长的特征名里的不算)、整行(按共享认)。
+ * 从标注状态里取全部候选:原子(按字去重)、特征(词表全部,用过它 = 原话里引用了它,认法同画线的 featureMarks:
+ * annotate/mentions.ts 的规则,主动引用和自动匹配都算、退出的不算)、整行(按共享认)。
  * 跨股票、跨 pattern;盲看记录和正样本也算。
  */
 export function buildHintPool(state: AnnState): HintPool {
@@ -166,19 +170,20 @@ export function buildHintPool(state: AnnState): HintPool {
       groups.set(key, g)
     })
   }
-  // 特征用过几处:和画线同一条认法(featureMarks:每处取能对上的最长名字),有「平台交界放量」这个特征时,写它的那一处不给「放量」记
-  const named = state.features.map(f => ({ text: f.name }))
-  const namesIn = (text: string) => new Set(featureMarks(text, named).map(m => m.name))
+  // 特征用过几处:和画线同一条认法(annotate/mentions.ts),有「平台交界放量」这个特征时,写它的那一处不给「放量」记;
+  // 主动引用「持续放量」里的「放量」也不记
+  const fidsIn = (body: readonly AnnBodyPart[] | string, kind: MentionKind) =>
+    new Set(mentions(body, kind, state.features).filter(counted).flatMap(m => m.fids))
   const usedAt = new Map<string, HintPlace[]>()
-  const use = (names: Set<string>, place: () => HintPlace) => {
-    for (const n of names) addPlace(usedAt.get(n) ?? usedAt.set(n, []).get(n)!, place())
+  const use = (fids: Set<string>, place: () => HintPlace) => {
+    for (const id of fids) addPlace(usedAt.get(id) ?? usedAt.set(id, []).get(id)!, place())
   }
   for (const r of recs) {
-    if (r.lines) for (const l of r.lines) use(namesIn(lineText(l)), () => placeOf(r, (l.nodes ?? []).map(b => b.node)))
-    else use(namesIn(r.note ?? ''), () => placeOf(r, [...(r.nodes ?? [])]))
+    if (r.lines) for (const l of r.lines) use(fidsIn(l.body, r.kind), () => placeOf(r, (l.nodes ?? []).map(b => b.node)))
+    else use(fidsIn(r.note ?? '', r.kind), () => placeOf(r, [...(r.nodes ?? [])]))
   }
   const features: Entry[] = state.features.map(f =>
-    ({ kind: 'feature' as const, key: `feature:${f.id}`, text: f.name, places: [...(usedAt.get(f.name.trim()) ?? [])],
+    ({ kind: 'feature' as const, key: `feature:${f.id}`, text: f.name, places: [...(usedAt.get(f.id) ?? [])],
        definition: f.definition ?? null }))
   // 整行:一字不差的几条只留处数多的(一样多留最近用过的)
   const byBody = new Map<string, Entry>()
@@ -195,7 +200,7 @@ export function buildHintPool(state: AnnState): HintPool {
     if (!had || e.places.length > had.places.length
         || (e.places.length === had.places.length && latestSeq(e) > latestSeq(had))) byBody.set(bk, e)
   }
-  return { atoms: [...atoms.values()], features, lines: [...byBody.values()] }
+  return { atoms: [...atoms.values()], features, lines: [...byBody.values()], featureList: state.features }
 }
 
 const latestSeq = (e: Entry): number => Math.max(0, ...e.places.map(p => p.seq))
@@ -322,29 +327,22 @@ export function triggerHints(pool: HintPool, ctx: HintCtx, q: string): HintItem[
 export interface FeatureMark { s: number; e: number; name: string; definition: string | null }
 
 /**
- * 一行的字里出现的特征名(规则见模块说明「原话里的特征名」):从左到右,每处取能对上的最长名字,对上了就跳过它。
- * 几个特征同名时取有定义的那个的定义。
- * @param text 这一行的字(原子里的字也在里面)
- * @param features 全部特征(HintPool.features)
+ * 一行原话里引用了特征的各处(规则见模块说明「原话里的特征名」;认法是 annotate/mentions.ts 的 mentions,这里只把
+ * 算数的那几处——主动引用接上了特征的、自动匹配上的——换成画线要的样子)。[s, e) 换成这一行的字(JS 字串)里的位置;
+ * name 是那个特征现在的名字,几个特征同名时取有定义的那个的定义。
+ * @param body 这一行原话(字串与原子交替;编辑时由 annotate/atomText.ts 的 bodyOf 从字与原子区间拼出)
+ * @param features 认引用用的特征清单(HintPool.featureList)
+ * @param kind 这一行写在哪种记录里(不给为 feedback)
  */
-export function featureMarks(text: string, features: readonly { text: string; definition?: string | null }[]): FeatureMark[] {
-  const defs = new Map<string, string | null>()
-  for (const f of features) {
-    const name = f.text.trim()
-    if (!name) continue
-    const d = f.definition?.trim() ? f.definition : null
-    if (!defs.has(name) || (d && !defs.get(name))) defs.set(name, d)
-  }
-  const names = [...defs.keys()].sort((a, b) => b.length - a.length)
-  const out: FeatureMark[] = []
-  let i = 0
-  while (i < text.length) {
-    const hit = names.find(n => text.startsWith(n, i))
-    if (!hit) { i += 1; continue }
-    out.push({ s: i, e: i + hit.length, name: hit, definition: defs.get(hit) ?? null })
-    i += hit.length
-  }
-  return out
+export function featureMarks(body: readonly AnnBodyPart[], features: readonly AnnFeature[],
+                             kind: MentionKind = 'feedback'): FeatureMark[] {
+  const at = utf16Offsets(body.map(e => (typeof e === 'string' ? e : e.atom)).join(''))
+  const byId = new Map(features.map(f => [f.id, f]))
+  return mentions(body, kind, features).filter(counted).map((m) => {
+    const fs = m.fids.map(id => byId.get(id)!)
+    const f = fs.find(x => x.definition?.trim()) ?? fs[0]
+    return { s: at[m.s], e: at[m.e], name: f.name.trim(), definition: f.definition?.trim() ? f.definition! : null }
+  })
 }
 
 /** 一条候选的字按筛中的那一段切开(加粗那一段)。 */
