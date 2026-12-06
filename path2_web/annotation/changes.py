@@ -27,8 +27,9 @@
 改特征名时页面同一批把能改的主动引用(反馈、样本原话与 pattern 定义里的原子)一起换成新名。先把这次换字换进旧状态
 (renamed_old)再比,所以这些原话不逐条报成改过,只在那个特征的 name 一项里写换了几处(places,按这个 pattern 的
 反馈原话、样本原话、pattern 定义分开数)。逐处配对:同一条记录新旧两边的原话按元素排成一串,旧的一边写着旧名的
-原子按新名比,对上新状态里同一处写着新名的原子才算这次改名换的;改名之前先退出了的(新状态里那一处是退出)、盲看
-标记里改不了的(新状态里照旧写着旧名)、改名之后在同一条记录里另标的同样的字,都对不上,不换也不数。合并(改成
+原子按新名比,对上新状态里同一处写着新名的原子(或改名之后又退出的、写着新名的退出)才算这次改名换的;改名之前
+先退出了的(新状态里那一处是写着旧名的退出)、盲看标记里改不了的(新状态里照旧写着旧名)、改名之后在同一条记录里
+另标的同样的字,都对不上,不换也不数。合并(改成
 已有的名字)不在此列:被并的特征记一项删除,原话改字照常逐条报。
 
 退出、自动匹配开关、pattern 定义里的引用
@@ -410,18 +411,21 @@ def _renames(old_state: Mapping, new_state: Mapping) -> dict:
 
 
 def _element_key(e, renames: Optional[Mapping] = None) -> tuple:
-    """原话的一个元素写成可比的键(行与行之间的换行另给一个键);renames 给了时,写着旧名的原子按新名比。"""
+    """原话的一个元素写成配对用的键:原子和原来是原子的退出(prior atom)同一种键,只看字(改名之后再退出的那一处,
+    新状态里是写着新名的退出,照样对得上);renames 给了时,写着旧名的原子按新名比。"""
     if isinstance(e, str):
         return ("text", e)
     if "atom" in e:
-        return ("atom", renames[e["atom"]][1] if renames and e["atom"] in renames else e["atom"])
+        return ("mark", renames[e["atom"]][1] if renames and e["atom"] in renames else e["atom"])
+    if e.get("prior") == "atom":
+        return ("mark", e["exit"])
     return tuple(sorted(e.items()))
 
 
 def _renamed_lines(lines: list, new_lines: list, renames: Mapping) -> tuple[Optional[list], Counter]:
     """一条记录的行(旧状态里的)按改名换字,逐处配对(模块说明「改名」):两边的原话按元素排成一串(行与行之间夹一个
-    换行),旧的一边写着旧名的原子按新名比,对上新状态里同一处写着新名的原子,才算这次改名换的那一处;先退出了的、
-    盲看标记里改不了的、改名后另标的同样的字都对不上,不换。返回 (换过的行或 None, {编号: 几处})。"""
+    换行),旧的一边写着旧名的原子按新名比,对上新状态里同一处写着新名的原子(或改名后又退出的那一处),才算这次改名
+    换的;先退出了的、盲看标记里改不了的、改名后另标的同样的字都对不上,不换。返回 (换过的行或 None, {编号: 几处})。"""
     def tokens(ls, ren=None):
         out = []
         for i, line in enumerate(ls):

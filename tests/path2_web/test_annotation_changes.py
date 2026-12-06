@@ -370,8 +370,9 @@ def test_rename_is_one_item_with_places_and_other_edits_still_reported():
 
 
 def test_rename_pairs_place_by_place():
-    """改名逐处配对:改名之前先退出了一处的,那一处不算换的、照报一项主动引用退出(不报原话改字);改名之后在同一条记录
-    里另标同样的字的,改名换的那一处照样归进改名,另标的那一处报主动引用加了。"""
+    """改名逐处配对:改名之前先退出了一处的,那一处不算换的、照报一项主动引用退出(不报原话改字);改名之后再退出一处的,
+    那一处也算改名换的、另报一项退出;改名之后在同一条记录里另标同样的字的,改名换的那一处照样归进改名,另标的那一处
+    照常报。"""
     stable, renamed = {"atom": "稳定"}, {"atom": "企稳"}
     feats_old, feats_new = [_f("w-pc-1", name="稳定")], [_f("w-pc-1", name="企稳")]
     old = _mstate(feedback=[_mfb("f-pc-1", _ln("底部", stable), _ln(stable, "了"))], features=feats_old)
@@ -380,6 +381,11 @@ def test_rename_pairs_place_by_place():
     got = pattern_changes(old, exited, "p")
     assert _lch(got) == [("feature", "w-pc-1", "name", None, None), ("feedback", "f-pc-1", "exit_added", 2, None)]
     assert got[0]["places"] == {"feedback": 1} and (got[1]["new"], got[1]["prior"]) == ("稳定", "atom")
+    later = _mstate(feedback=[_mfb("f-pc-1", _ln("底部", renamed), _ln({"exit": "企稳", "prior": "atom"}, "了"))],
+                    features=feats_new)                 # 改名之后再把一处退出:两处都算改名换的,另报一项退出
+    got = pattern_changes(old, later, "p")
+    assert _lch(got) == [("feature", "w-pc-1", "name", None, None), ("feedback", "f-pc-1", "exit_added", 2, None)]
+    assert got[0]["places"] == {"feedback": 2} and (got[1]["new"], got[1]["prior"]) == ("企稳", "atom")
     again = _mstate(feedback=[_mfb("f-pc-1", _ln("底部", renamed), _ln(stable, "了"), _ln("又是", stable))],
                     features=[*feats_new, _f("w-pc-2", name="稳定")])
     got = pattern_changes(old, again, "p")
