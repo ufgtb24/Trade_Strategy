@@ -41,7 +41,7 @@
   或基准 node 对不上,却还挂着原因标签。状态用 match.feedback_check 算(连同用户的正样本日、并上切法记录,口径同页面)。
 - 格式旧的报告只数范围里还在买的处。认法看确定的标记,不看报告里的字样:第 j 份报告是新格式,当且仅当第 j 轮
   的 round 文件是新版本(revision.ROUND_FORMAT,第 2 版);第 1 版定格的各轮(第 1、2 轮)的报告都按旧格式数。
-- 按组数:组 = 侧栏的分组(heads.group_places,和摘要「按原子分组」同一个分法)——旧写法的反馈一个 issue 一组(带
+- 按组数:组 = 侧栏的分组(heads.group_places)——旧写法的反馈一个 issue 一组(带
   issue 值的组名是它,不带的是反馈编号);一行一行写的,每个原子一组 `atom:<原子的字>`,没有原子的一行按这一行成组
   (共享的一行是共享标识,不共享的是 `<反馈编号>/<行号>`)。「没走到改好了」仍按处判;一处同时在几组里(一行几个
   原子、几行各有原子),就在几组里都算。一组在两份里都有没走到改好了的处,就列进升级。两份报告里的处一律按这一轮
@@ -551,7 +551,7 @@ def _answers(session: Mapping, groups_of: Mapping, old_issues: Optional[Mapping]
 
 
 def _groups(picked: Mapping) -> dict:
-    """反馈按组(heads.group_places,和侧栏、摘要「按原子分组」同一个分法):{组名: {反馈编号: [行号, ...]}}。旧写法的
+    """反馈按组(heads.group_places,和侧栏同一个分法):{组名: {反馈编号: [行号, ...]}}。旧写法的
     反馈按 issue 成组,行号列表是 [None];一处的原话里有几个原子就同时在几组。"""
     out: dict = {}
     for name, places in heads.group_places(picked):
