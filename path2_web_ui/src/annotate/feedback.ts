@@ -58,7 +58,8 @@ import { recordMentionLines } from './exits'
 import { mentions, trimName, type MentionFeature, type MentionState } from './mentions'
 import {
   copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart, type AnnRead,
-  type AnnCut, type AnnFeedback, type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget, type NoteExit,
+  type AnnCut, type AnnFeature, type AnnFeedback, type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget,
+  type NoteExit,
 } from './model'
 
 /** 反馈落成的那段日期(还没作答):股票、起止、从哪来;family 另带这一族的起点日期;基准 event 起止 reference
@@ -544,9 +545,10 @@ export interface GroupRefs {
   history?: Readonly<Record<string, readonly string[]>>
 }
 
-/** 读结果(当前显示的,含还没存完的)里认引用要的那两样;还没读到时是空的特征清单。 */
-export const groupRefsOf = (r: AnnRead | null | undefined): GroupRefs =>
-  ({ features: r?.state.features ?? [], history: r?.name_history?.by_name })
+/** 读结果(当前显示的,含还没存完的)里认引用要的那两样(特征清单原样带着定义,对照窗画线要它);还没读到时是空的
+ *  特征清单。 */
+export const groupRefsOf = (r: Pick<AnnRead, 'state' | 'name_history'> | null | undefined):
+  GroupRefs & { features: readonly AnnFeature[] } => ({ features: r?.state.features ?? [], history: r?.name_history?.by_name })
 
 /** 一条反馈落进的一组(不带 rows、autoOnly);marked 是这一处在这一组里有没有主动引用。 */
 export type GroupOf = Omit<FeedbackGroup, 'rows' | 'autoOnly'> & { marked: boolean }

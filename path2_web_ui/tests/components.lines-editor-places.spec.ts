@@ -14,8 +14,8 @@ import { defineComponent, h, ref } from 'vue'
 import LinesEditor, { type LinesOps } from '../src/components/LinesEditor.vue'
 import { mergeUp, setText, splitLine, toStoredLines, type DraftLine } from '../src/annotate/draftLines'
 import { buildHintPool, type HintSource } from '../src/annotate/hints'
-import { peekCounts, peekRefsOf } from '../src/annotate/atomPeek'
-import { wordName } from '../src/annotate/feedback'
+import { peekCounts } from '../src/annotate/atomPeek'
+import { groupRefsOf, wordName } from '../src/annotate/feedback'
 import { lineText, type AnnFeedback, type AnnLine, type AnnState } from '../src/annotate/model'
 
 const fb = (id: string, lines: AnnLine[], start = '2025-01-06'): AnnFeedback => ({
@@ -31,7 +31,7 @@ const STATE: AnnState = {
   ] }],
 }
 const SOURCE: HintSource = { pool: buildHintPool({ state: STATE }), pattern: 'p', selfId: null }
-const REFS = peekRefsOf({ state: STATE })
+const REFS = groupRefsOf({ state: STATE })
 const COUNTS = peekCounts(STATE, REFS)
 
 let w: VueWrapper | null = null
@@ -150,7 +150,7 @@ describe('工具行 locate', () => {
     const { located } = await mountEditor(LINE.map(l => ({ ...l })), true, [])
     await place(5)
     expect(loc().attributes('disabled')).toBeDefined()
-    expect(loc().attributes('title')).toContain('has no group on the sidebar')
+    expect(loc().attributes('title')).toContain('has no group on the 标注侧栏')
     await loc().trigger('click')
     expect(located).toEqual([])
     w!.unmount()

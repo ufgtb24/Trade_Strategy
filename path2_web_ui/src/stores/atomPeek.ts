@@ -23,8 +23,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { getAllOhlc } from '../api'
 import type { Bar } from '../types'
-import { peekCounts, peekPlaces, peekRefsOf, placeOf, type PeekPlace } from '../annotate/atomPeek'
-import { wordName } from '../annotate/feedback'
+import { peekCounts, peekPlaces, placeOf, type PeekPlace } from '../annotate/atomPeek'
+import { groupRefsOf, wordName } from '../annotate/feedback'
 import type { SharedEscLayer } from '../annotate/escLayers'
 import { useAnnotationStore } from './annotation'
 
@@ -44,7 +44,7 @@ export const useAtomPeekStore = defineStore('atomPeek', () => {
   const focusReq = ref(0)
   const isOpen = computed(() => name.value !== null)
   /** 认引用要的特征清单与名字历史 */
-  const refs = computed(() => peekRefsOf(ann.view))
+  const refs = computed(() => groupRefsOf(ann.view))
   /** 各个特征被引用的处数 */
   const counts = computed(() => (ann.state ? peekCounts(ann.state, refs.value) : new Map<string, number>()))
   /** 一处引用的字(或特征名)指的特征的名字 */

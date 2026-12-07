@@ -11,10 +11,10 @@
 // - 默认图窗:日期范围与各标记从最早到最晚,两边留一段。
 import { describe, it, expect } from 'vitest'
 import {
-  mentionsFeature, peekCounts, peekLineNos, peekMarks, peekPlaces, peekRefsOf, peekWindow, placeOf, PEEK_PAD, type PeekMark,
+  mentionsFeature, peekCounts, peekLineNos, peekMarks, peekPlaces, peekWindow, placeOf, PEEK_PAD, type PeekMark,
 } from '../src/annotate/atomPeek'
 import { noteExitItems } from '../src/annotate/exits'
-import { wordName } from '../src/annotate/feedback'
+import { groupRefsOf, wordName } from '../src/annotate/feedback'
 import { buildHintPool } from '../src/annotate/hints'
 import { linesNote, type AnnFeedback, type AnnLine, type AnnSample, type AnnState, type NameHistory } from '../src/annotate/model'
 
@@ -67,7 +67,7 @@ function state(): AnnState {
 }
 const HISTORY: NameHistory = { features: [{ id: 'w-3', former_names: ['稳定'] }], by_name: { 稳定: ['w-3'] } }
 const read = () => ({ state: state(), name_history: HISTORY })
-const refs = () => peekRefsOf(read())
+const refs = () => groupRefsOf(read())
 
 describe('翻哪几处、怎么排', () => {
   it('主动引用、自动匹配、盲看标记、正负样本、旧写法都算;一条记录引用了几次算一处;退出的不在;当前 pattern 的在前,再按股票、日期', () => {

@@ -43,7 +43,6 @@ import { toDayEnd } from './draftLines'
 import { mentions, utf16Offsets, type Mention, type MentionKind } from './mentions'
 import { exitSpans, noteExitItems, recordMentionLines, type Span } from './exits'
 import { mentionName, type GroupRefs } from './feedback'
-import type { NamesRead } from './featureRecords'
 import { copyNoteExits, lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 
 /** 一处的种类:feedback 用户自己挑的反馈、blind 盲看标记(反馈那种记录、来源不是 picked)、sample 样本。 */
@@ -73,12 +72,9 @@ export interface PeekMark { kind: PeekMarkKind; node: string | null; line: numbe
 /** 默认图窗两边至少留几根 K 线(待验证)。 */
 export const PEEK_PAD = 30
 
-/** 认引用要的:特征清单(带定义,画线分实虚要它)与名字历史({旧名: [特征编号…]})。 */
+/** 认引用要的:特征清单(带定义,画线分实虚要它)与名字历史({旧名: [特征编号…]});读结果里取用 annotate/feedback.ts
+ *  的 groupRefsOf。 */
 export interface PeekRefs extends GroupRefs { features: readonly AnnFeature[] }
-
-/** 读结果(当前显示的,含还没存完的)里认引用要的那两样;还没读到时是空的特征清单。 */
-export const peekRefsOf = (r: NamesRead | null | undefined): PeekRefs =>
-  ({ features: r?.state.features ?? [], history: r?.name_history?.by_name })
 
 /** 没带 lines 的旧写法:按 note 的换行拆成只有字的几行(同 annotate/exits.ts 的 recordMentionLines)。 */
 const noteLines = (note: string | undefined): AnnLine[] => (note ? note.split('\n').map(t => ({ body: t ? [t] : [] })) : [])

@@ -129,10 +129,10 @@
               :data-on="String(toTextOn)" :data-target="curTarget?.kind ?? ''" :title="tipText(toTextTip)"
               @mousedown.prevent @click="toTextCur">to text</button>
       <button v-if="places" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
-              :data-word="curRef ?? ''" :title="tipText(curRef === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
-              @mousedown.prevent @click="openPlacesCur">places{{ curRef === null ? '' : ` ${placesN}` }}</button>
+              :data-word="curMention ?? ''" :title="tipText(curMention === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
+              @mousedown.prevent @click="openPlacesCur">places{{ curMention === null ? '' : ` ${placesN}` }}</button>
       <button v-if="locate" type="button" class="ann-btn" :data-testid="`${tid}-locate`" :disabled="!locatable"
-              :data-word="curRef ?? ''" :title="tipText(curRef === null ? LOCATE_OFF_HINT : locatable ? LOCATE_HINT : LOCATE_NONE_HINT)"
+              :data-word="curMention ?? ''" :title="tipText(curMention === null ? LOCATE_OFF_HINT : locatable ? LOCATE_HINT : LOCATE_NONE_HINT)"
               @mousedown.prevent @click="locateCur">locate</button>
     </div>
     <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
@@ -387,16 +387,16 @@ const PLACES_HINT = bi('places n: open the 对照窗 of the 特征 that the 引�
 const ADD_LINE_HINT = bi('+line: add an empty line below the current one and put the cursor in it; the words of the current '
   + 'line stay whole (Shift+Enter splits it at the cursor instead)',
   '+line：在当前这一行下面加一行空的，光标落进去；当前行的字不拆（Shift+Enter 是在光标处拆开）')
-const LOCATE_HINT = bi("locate: show the group of the 特征 that the 引用 the cursor is next to points at on the sidebar's "
-  + 'feedback page (expanded and scrolled into view), where the whole group can be handled (all to text); this panel stays '
-  + 'as it is',
-  'locate：在侧栏 feedback 页找到光标挨着的那处引用指的特征的那一组（展开、滚到看得见），整组的处理（all to text）在那里；'
-  + '这个面板原样不动')
-const LOCATE_OFF_HINT = bi("locate: with the cursor next to a 引用, find the group of its 特征 on the sidebar's feedback page",
-  'locate：光标挨着一处引用时，在侧栏 feedback 页找到它指的特征的那一组')
-const LOCATE_NONE_HINT = bi('locate: this 特征 has no group on the sidebar: the sidebar groups the feedback of the current '
-  + 'pattern that you picked, and none of those saved has a 引用 of it yet',
-  'locate：这个特征在侧栏没有组：侧栏只按当前 pattern 里你自己挑的 feedback 成组，存下的那些里还没有引用它的')
+const LOCATE_HINT = bi('locate: show the group of the 特征 that the 引用 the cursor is next to points at on the feedback '
+  + 'page of the 标注侧栏 (expanded and scrolled into view), where the whole group can be handled (all to text); this panel '
+  + 'stays as it is',
+  'locate：在标注侧栏的 feedback 页找到光标挨着的那处引用指的特征的那一组（展开、滚到看得见），整组的处理（all to text）'
+  + '在那里；这个面板原样不动')
+const LOCATE_OFF_HINT = bi('locate: with the cursor next to a 引用, find the group of its 特征 on the feedback page of the 标注侧栏',
+  'locate：光标挨着一处引用时，在标注侧栏的 feedback 页找到它指的特征的那一组')
+const LOCATE_NONE_HINT = bi('locate: this 特征 has no group on the 标注侧栏: it groups the feedback of the current pattern '
+  + 'that you picked, and none of those saved has a 引用 of it yet',
+  'locate：这个特征在标注侧栏没有组：标注侧栏只按当前 pattern 里你自己挑的 feedback 成组，存下的那些里还没有引用它的')
 const PLACES_OFF_HINT = bi('places: with the cursor next to a 引用, look through the places with a 引用 of its 特征',
   'places：光标挨着一处引用时，翻看引用了它指的特征的各处')
 const PLACES_NONE_HINT = bi('places 0: no saved place has a 引用 of this 特征 in its own words yet',
@@ -729,18 +729,20 @@ const markable = computed(() => {
   const line = x ? props.lines[x.line] : null
   return !!x && !!line && canMark(line.text, line.atoms ?? [], x.s, x.e)
 })
+/** 一行里的各处引用:主动引用(atom)与自动匹配上的特征名(auto_matched),不排序。自动匹配要装它的一方给了 hints
+ *  才认得出。 */
+const mentionSpans = (line: DraftLine): { kind: 'atom' | 'auto_matched'; s: number; e: number }[] => [
+  ...(line.atoms ?? []).map(a => ({ kind: 'atom' as const, s: a.s, e: a.e })),
+  ...featsOf(line).filter(f => f.state === 'auto_matched').map(f => ({ kind: 'auto_matched' as const, s: f.s, e: f.e })),
+]
 /** `to text` 对着的那一处:光标挨着、落在的原子(atom)、自动匹配上的字(auto_matched)或退出(exit)(取法同 spanAt);
  *  没有为 null。自动匹配要装它的一方给了 hints 才认得出。 */
 const curTarget = computed<{ kind: 'atom' | 'auto_matched' | 'exit'; s: number; e: number; prior?: 'atom' } | null>(() => {
   const x = sel.value
   const line = x ? props.lines[x.line] : null
   if (!x || !line) return null
-  const spans = [
-    ...(line.atoms ?? []).map(a => ({ kind: 'atom' as const, s: a.s, e: a.e })),
-    ...(line.exits ?? []).map(a => ({ kind: 'exit' as const, s: a.s, e: a.e, prior: a.prior })),
-    ...featsOf(line).filter(f => f.state === 'auto_matched').map(f => ({ kind: 'auto_matched' as const, s: f.s, e: f.e })),
-  ].sort((a, b) => a.s - b.s)
-  return spanAt(spans, x.s, x.e)
+  const exits = (line.exits ?? []).map(a => ({ kind: 'exit' as const, s: a.s, e: a.e, prior: a.prior }))
+  return spanAt([...mentionSpans(line), ...exits].sort((a, b) => a.s - b.s), x.s, x.e)
 })
 const toTextEnabled = computed(() => curTarget.value !== null)
 /** `to text` 按下的样子:光标挨着一处退出(再点是恢复) */
@@ -751,23 +753,21 @@ const toTextTip = computed<Bi>(() => {
 })
 /** 焦点所在那一行里光标挨着、落在的那处引用(主动引用,或自动匹配上的特征名;取法同 spanAt,退出的不算)的字
  *  (`places`、`locate` 用);没有为 null。自动匹配要装它的一方给了 hints 才认得出。 */
-const curRef = computed<string | null>(() => {
+const curMention = computed<string | null>(() => {
   const x = sel.value
   const line = x ? props.lines[x.line] : null
   if (!x || !line) return null
-  const spans = [...(line.atoms ?? []), ...featsOf(line).filter(f => f.state === 'auto_matched')]
-    .map(a => ({ s: a.s, e: a.e })).sort((a, b) => a.s - b.s)
-  const hit = spanAt(spans, x.s, x.e)
+  const hit = spanAt(mentionSpans(line).sort((a, b) => a.s - b.s), x.s, x.e)
   return hit ? line.text.slice(hit.s, hit.e) : null
 })
 /** 光标挨着的那处引用指的特征被引用的处数(和对照窗翻的是同一批;还没在哪一处存下的原话里被引用过为 0) */
-const placesN = computed(() => (curRef.value === null ? 0 : props.places?.count(curRef.value) ?? 0))
+const placesN = computed(() => (curMention.value === null ? 0 : props.places?.count(curMention.value) ?? 0))
 /** locate 点不点得了:光标挨着一处引用,而且它指的特征在侧栏有组 */
-const locatable = computed(() => curRef.value !== null && !!props.locate?.can(curRef.value))
+const locatable = computed(() => curMention.value !== null && !!props.locate?.can(curMention.value))
 /** locate:去侧栏 feedback 页里光标挨着的那处引用指的特征的那一组 */
-function locateCur() { if (curRef.value !== null && locatable.value) props.locate?.go(curRef.value) }
+function locateCur() { if (curMention.value !== null && locatable.value) props.locate?.go(curMention.value) }
 /** places n:打开光标挨着的那处引用指的特征的对照窗(还没在哪一处存下时不做事) */
-function openPlacesCur() { if (curRef.value !== null && placesN.value) props.places?.open(curRef.value) }
+function openPlacesCur() { if (curMention.value !== null && placesN.value) props.places?.open(curMention.value) }
 
 /** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
  *  记下这一次的选区。组字中、鼠标按着拖的时候不吸。 */
