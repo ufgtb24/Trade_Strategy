@@ -1,8 +1,9 @@
 # 改名一次改全
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 10
+Claimed: 2026-12-07 parallel-tickets ticket-15 @ worktree impl/15-rename-everywhere
 
 ## Purpose
 
