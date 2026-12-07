@@ -1,9 +1,9 @@
-// 侧栏 feedback 页原子组组头的 rename 与从反馈面板定位过来(components/FeedbackPage.vue、stores/atomLocate.ts、
+// 侧栏 feedback 页特征组组头的 rename 与从反馈面板定位过来(components/FeedbackPage.vue、stores/atomLocate.ts、
 // components/AnnotationNotices.vue;原子反馈 spec 第 7 节、第 1 节「定位到侧栏」):
 // - rename:眼下点不了(它只换原话里的字、不改特征记录,保存时补建会把一样东西分成两个;`.scratch/feature-unification/spec.md`
 //   第 6 节),点了不开那一行,悬停写明原因;
-// - 定位:canLocate 只认当前 pattern 里用户自己挑的反馈里用到的原子;locate 把标注侧栏展开、切到 feedback 页,那一页把
-//   那一组展开、标出来,过一会儿标记消失;没有组的原子不做事。
+// - 定位:canLocate 只认当前 pattern 里用户自己挑的反馈里用到的原子(落进它指的特征那一组);locate 把标注侧栏展开、
+//   切到 feedback 页,那一页把那一组展开、标出来,过一会儿标记消失;没有组的原子不做事。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -40,6 +40,7 @@ import AnnotationNotices from '../src/components/AnnotationNotices.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useAtomLocateStore } from '../src/stores/atomLocate'
 import { usePanelsStore } from '../src/stores/panels'
+import { useItemCollapseStore } from '../src/stores/itemCollapse'
 
 const X = '持续放量'
 const Y = '回吐过半'
@@ -90,7 +91,7 @@ async function setup() {
   await settle()
   return { ann, page, notices }
 }
-const group = (w: VueWrapper, atom: string) => w.find(`[data-testid="feedback-group"][data-key="atom:${atom}"]`)
+const group = (w: VueWrapper, atom: string) => w.find(`[data-testid="feedback-group"][data-key="feature:${atom}"]`)
 
 beforeEach(() => {
   setActivePinia(createPinia())
@@ -138,7 +139,9 @@ describe('定位到侧栏的那一组', () => {
     const panels = usePanelsStore()
     panels.annCollapsed = true
     ann.tab = 'selection'
-    expect(group(page, X).attributes('data-collapsed')).toBe('true')              // 组初始收起
+    useItemCollapseStore().setAll('feedback', 'p', true)                          // 先全收起
+    await settle()
+    expect(group(page, X).attributes('data-collapsed')).toBe('true')
     vi.useFakeTimers()
     try {
       expect(loc.locate(X)).toBe(true)
@@ -162,6 +165,7 @@ describe('定位到侧栏的那一组', () => {
     await ann.load()
     ann.setCurrentPattern('p')
     const loc = useAtomLocateStore()
+    useItemCollapseStore().setAll('feedback', 'p', true)
     expect(loc.locate(Y)).toBe(true)
     const page = mount(FeedbackPage, { attachTo: document.body })
     ws = [page]

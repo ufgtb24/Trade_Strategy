@@ -1,0 +1,151 @@
+{
+ "before": {
+  "feature": [
+   {
+    "name": "阶跃阶段涨幅过大",
+    "places": 7,
+    "auto": 0,
+    "linked": false
+   },
+   {
+    "name": "派发",
+    "places": 7,
+    "auto": 7,
+    "linked": true
+   },
+   {
+    "name": "稳定",
+    "places": 2,
+    "auto": 0,
+    "linked": false
+   },
+   {
+    "name": "大阴线",
+    "places": 2,
+    "auto": 0,
+    "linked": false
+   },
+   {
+    "name": "回吐比例太大",
+    "places": 4,
+    "auto": 0,
+    "linked": false
+   },
+   {
+    "name": "持续阴跌",
+    "places": 8,
+    "auto": 0,
+    "linked": false
+   },
+   {
+    "name": "阶跃上涨耗时较久",
+    "places": 2,
+    "auto": 0,
+    "linked": false
+   },
+   {
+    "name": "持续放量",
+    "places": 4,
+    "auto": 0,
+    "linked": false
+   },
+   {
+    "name": "底部平稳",
+    "places": 1,
+    "auto": 1,
+    "linked": true
+   },
+   {
+    "name": "进入平台以来已经经历大幅上涨",
+    "places": 1,
+    "auto": 0,
+    "linked": false
+   },
+   {
+    "name": "连续阴线",
+    "places": 1,
+    "auto": 0,
+    "linked": false
+   }
+  ],
+  "line": 5,
+  "issue": 0,
+  "collapsed": 0,
+  "features": 7
+ },
+ "after": {
+  "feature": [
+   {
+    "name": "阶跃阶段涨幅过大",
+    "places": 7,
+    "auto": 0,
+    "linked": true
+   },
+   {
+    "name": "派发",
+    "places": 7,
+    "auto": 7,
+    "linked": true
+   },
+   {
+    "name": "稳定",
+    "places": 2,
+    "auto": 0,
+    "linked": true
+   },
+   {
+    "name": "大阴线",
+    "places": 2,
+    "auto": 0,
+    "linked": true
+   },
+   {
+    "name": "回吐比例太大",
+    "places": 4,
+    "auto": 0,
+    "linked": true
+   },
+   {
+    "name": "持续阴跌",
+    "places": 8,
+    "auto": 0,
+    "linked": true
+   },
+   {
+    "name": "阶跃上涨耗时较久",
+    "places": 2,
+    "auto": 0,
+    "linked": true
+   },
+   {
+    "name": "持续放量",
+    "places": 4,
+    "auto": 0,
+    "linked": true
+   },
+   {
+    "name": "底部平稳",
+    "places": 1,
+    "auto": 1,
+    "linked": true
+   },
+   {
+    "name": "进入平台以来已经经历大幅上涨",
+    "places": 1,
+    "auto": 0,
+    "linked": true
+   },
+   {
+    "name": "连续阴线",
+    "places": 1,
+    "auto": 0,
+    "linked": true
+   }
+  ],
+  "line": 5,
+  "issue": 0,
+  "collapsed": 0,
+  "features": 16
+ },
+ "same_groups": true
+}

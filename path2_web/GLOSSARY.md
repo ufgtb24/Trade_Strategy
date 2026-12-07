@@ -86,8 +86,8 @@ _Avoid_: review —— 已是复核的名字；pos 反馈 —— 反馈没有 `p
 _Avoid_: 形状起止 —— 「形状」没有定义，会读成整个 hit 从头到买点的起止，实际只存基准 node 那一段（new_step 里是阶跃）。
 
 **issue / 问题**：
-= one line of feedback text, with the atoms in it, that one or more feedback share.
-用户对 app 挑出的一个毛病写成的一行原话（连同里面的原子），可以挑到好几处（不同股票、不同日期范围）；各处是各自的 feedback，共享这一行的字，行首各处各管各的。改字时，或各处一起改（把同一个 issue 说得更准），或只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按原子分组；一行里没有原子时，按这一行成组。一处的原话里有几个原子，就同时算进几组。组头写这一组标了几处、其中几处 app 还在买；颜色按处算、不按原子分，所以一处还红着，它所在的每一组都把它算进「还在买」。会话每轮按组给处理建议。旧反馈的 issue 是整段 note 加点出的 node，照旧算一组。
+= one line of feedback text, with the 引用 in it, that one or more feedback share.
+用户对 app 挑出的一个毛病写成的一行原话（连同里面的引用），可以挑到好几处（不同股票、不同日期范围）；各处是各自的 feedback，共享这一行的字，行首各处各管各的。改字时，或各处一起改（把同一个 issue 说得更准），或只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按特征分组；一行里没有引用时，按这一行成组。一处的原话里引用了几个特征（主动引用和自动匹配都算），就同时算进几组。组头写这一组标了几处、其中几处 app 还在买；颜色按处算、不按特征分，所以一处还红着，它所在的每一组都把它算进「还在买」。会话每轮按组给处理建议。旧反馈的 issue 是整段 note 加点出的 node，照旧算一组。
 _Avoid_: 理由 —— 会被读成整条反馈的 note；原因 —— 已是会话原因标签的说法（那一处为什么还红着）。
 
 **upheld、cleared、unjudged / 还算、不算、还没评**：
@@ -137,4 +137,4 @@ _Avoid_: 确认 —— 会和确认根 / confirm_idx、确认型（`path2/GLOSSA
 
 **对照窗 / places / peek window**：
 = a small read-only window over the chart that shows, one place at a time, the price charts of the other places where the same 原子 was used.
-拿来看「别处用这个原子说的走势，和眼前这段像不像」。从 `places` 打开：原话编辑器里光标挨着原子时的 `places n`、提示列表里原子那一条右边的处数、侧栏 `feedback` 页原子组组头的 `places`。翻的是用到这个原子的每一条记录（所有 pattern 的反馈、盲看标记和样本）。窗里几乎全是 K 线，只列含这个原子的那句原话；图上只标这个原子指的范围：那一行声明了现象时段就标它，没声明就标行首 node 写下时存的范围（比原子本身指的宽），都没有就标那条记录的日期范围。只读，不换主图的股票、不让 app 重跑、不动写到一半的草稿；在最上层，压过作答面板。代码里叫 peek。
+拿来看「别处用这个原子说的走势，和眼前这段像不像」。从 `places` 打开：原话编辑器里光标挨着原子时的 `places n`、提示列表里原子那一条右边的处数、侧栏 `feedback` 页特征组组头的 `places`。翻的是用到这个原子的每一条记录（所有 pattern 的反馈、盲看标记和样本）。窗里几乎全是 K 线，只列含这个原子的那句原话；图上只标这个原子指的范围：那一行声明了现象时段就标它，没声明就标行首 node 写下时存的范围（比原子本身指的宽），都没有就标那条记录的日期范围。只读，不换主图的股票、不让 app 重跑、不动写到一半的草稿；在最上层，压过作答面板。代码里叫 peek。

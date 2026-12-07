@@ -2,7 +2,9 @@
  * 一个原子在所有地方一起改:退回普通文字(原子反馈 spec 第 7 节侧栏 `feedback` 页的 `all to text`、第 1 节「原子退回
  * 普通文字」),或换成另外的字(同一节的 `rename`,见下「改字」):纯函数,不碰网络和界面。按钮与确认行在 components/FeedbackPage.vue,保存与撤销在 stores/annotation.ts,
  * 撤销那一行在 components/AnnotationNotices.vue。原子的身份就是它的字(D12:原子库不另存),所以「这个原子」就是
- * 原话里字为它的那些原子。
+ * 原话里字为它的那些原子。侧栏按特征分组后(`.scratch/feature-unification/spec.md` 第 8 节),一个特征的主动引用可能写着
+ * 几种字(现在的名字、照名字历史认到它的旧名),所以用到哪几处(atomPlaces)与退回(toTextRecord、toTextOps)都收一组字
+ * (words),哪个字都算;改字只收一个字。
  *
  * 用到它的地方(atomPlaces;一处 = 用到它的一条记录,同一条里用了几次算一处,同 annotate/hints.ts):
  * - group:当前 pattern 里用户自己挑的反馈(侧栏那一组列着的就是这些);
@@ -41,55 +43,60 @@ export interface ToTextPlace { kind: 'feedback' | 'sample'; id: string; lines: T
  *  关掉自动匹配的特征(本来开着的,或连同关着的开关新建的;撤销时重新打开,见 stores/annotation.ts 的 atomToText)。 */
 export interface ToTextRecord { atom: string; places: ToTextPlace[]; to?: string; auto?: string[] }
 
-const uses = (lines: readonly AnnLine[] | undefined, atom: string) => (lines ?? []).some(l => bodyHasAtom(l.body, atom))
+/** 一行原话里有没有写着 words 里任一个字的主动引用。 */
+const hasAny = (body: readonly AnnBodyPart[], words: readonly string[]) => words.some(w => bodyHasAtom(body, w))
+const uses = (lines: readonly AnnLine[] | undefined, words: readonly string[]) => (lines ?? []).some(l => hasAny(l.body, words))
 
 /**
- * 用到原子 atom 的各处,按四类分开(编号按标注里的先后)。
+ * 用到原子的各处,按四类分开(编号按标注里的先后)。
  * @param state 标注状态
- * @param atom 原子的字
+ * @param words 主动引用的字(几种字都算这一个,见模块说明)
  * @param pattern 当前 pattern(null 为 unsorted:那时没有 group,用户自己挑的反馈都算 other)
  */
-export function atomPlaces(state: AnnState, atom: string, pattern: string | null): AtomPlaces {
+export function atomPlaces(state: AnnState, words: readonly string[], pattern: string | null): AtomPlaces {
   const out: AtomPlaces = { group: [], samples: [], other: [], blind: [] }
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      if (!uses(f.lines, atom)) continue
+      if (!uses(f.lines, words)) continue
       if (f.source !== 'picked') out.blind.push(f.id)
       else if (pattern !== null && f.pattern === pattern) out.group.push(f.id)
       else out.other.push(f.id)
     }
-    for (const s of c.samples) if (uses(s.lines, atom)) out.samples.push(s.id)
+    for (const s of c.samples) if (uses(s.lines, words)) out.samples.push(s.id)
   }
   return out
 }
 
-/** 一行原话里的原子 atom 怎么改:to 给了换成字为 to 的原子,没给退回普通文字。 */
-const changedBody = (body: readonly AnnBodyPart[], atom: string, to?: string): AnnBodyPart[] =>
-  (to === undefined ? bodyWithoutAtom(body, atom) : bodyRenamed(body, atom, to))
+/** 一行原话里写着 words 里任一个字的主动引用怎么改:to 给了换成字为 to 的(改字只收一个字),没给退回普通文字。 */
+const changedBody = (body: readonly AnnBodyPart[], words: readonly string[], to?: string): AnnBodyPart[] =>
+  words.reduce<AnnBodyPart[]>((b, w) => (to === undefined ? bodyWithoutAtom(b, w) : bodyRenamed(b, w, to)), copyBody(body))
 
-/** 一条记录的各行里,用到 atom 的那几行改之前与之后的原话(to 见 changedBody)。 */
-function changedLines(lines: readonly AnnLine[], atom: string, to?: string): ToTextLine[] {
+/** 一条记录的各行里,用到 words 的那几行改之前与之后的原话(to 见 changedBody)。 */
+function changedLines(lines: readonly AnnLine[], words: readonly string[], to?: string): ToTextLine[] {
   const out: ToTextLine[] = []
   lines.forEach((l, k) => {
-    if (!bodyHasAtom(l.body, atom)) return
-    out.push({ k, before: copyBody(l.body), after: changedBody(l.body, atom, to) })
+    if (!hasAny(l.body, words)) return
+    out.push({ k, before: copyBody(l.body), after: changedBody(l.body, words, to) })
   })
   return out
 }
 
 /**
- * 原子 atom 在所有能改的地方(用户自己挑的反馈,不分 pattern;样本)退回普通文字,要改哪几条记录、哪几行;盲看标记
+ * 原子在所有能改的地方(用户自己挑的反馈,不分 pattern;样本)退回普通文字,要改哪几条记录、哪几行;盲看标记
  * 不在里面。一处都没有时 places 为空。
+ * @param state 标注状态
+ * @param atom 记下的名字(撤销那一行显示它)
+ * @param words 要退回的主动引用的字(缺省只有 atom;见模块说明)
  */
-export function toTextRecord(state: AnnState, atom: string): ToTextRecord {
-  return { atom, places: changedPlaces(state, atom) }
+export function toTextRecord(state: AnnState, atom: string, words: readonly string[] = [atom]): ToTextRecord {
+  return { atom, places: changedPlaces(state, words) }
 }
 
-/** 原子 atom 在所有能改的地方要改哪几条记录、哪几行(to 见 changedBody)。 */
-function changedPlaces(state: AnnState, atom: string, to?: string): ToTextPlace[] {
+/** 写着 words 里任一个字的主动引用在所有能改的地方要改哪几条记录、哪几行(to 见 changedBody)。 */
+function changedPlaces(state: AnnState, words: readonly string[], to?: string): ToTextPlace[] {
   const places: ToTextPlace[] = []
   for (const t of currentLines(state).values()) {
-    const lines = changedLines(t.lines, atom, to)
+    const lines = changedLines(t.lines, words, to)
     if (lines.length) places.push({ kind: t.kind, id: t.id, lines })
   }
   return places
@@ -108,7 +115,7 @@ export function validRename(atom: string, to: string): boolean {
  * 标记不在里面。新字不能用(validRename)或一处都没有时 places 为空。
  */
 export function renameRecord(state: AnnState, atom: string, to: string): ToTextRecord {
-  return { atom, to, places: validRename(atom, to) ? changedPlaces(state, atom, to) : [] }
+  return { atom, to, places: validRename(atom, to) ? changedPlaces(state, [atom], to) : [] }
 }
 
 /** 一条能改的记录(用户自己挑的反馈、样本):种类、编号、各行(一份拷贝,就地改)、改过没有(没改的不写)。 */
@@ -152,23 +159,23 @@ function currentLines(state: AnnState): Map<string, Touched> {
   return out
 }
 
-/** 退回这一批的写操作(在 r 上算):原子 atom 在用户自己挑的反馈(不分 pattern)与样本里都退回普通文字。 */
-export function toTextOps(r: AnnRead, atom: string): AnnOp[] {
-  return changeOps(r, atom)
+/** 退回这一批的写操作(在 r 上算):写着 words 里任一个字的主动引用在用户自己挑的反馈(不分 pattern)与样本里都退回普通文字。 */
+export function toTextOps(r: AnnRead, words: readonly string[]): AnnOp[] {
+  return changeOps(r, words)
 }
 
 /** 改字这一批的写操作(在 r 上算):原子 atom 在用户自己挑的反馈(不分 pattern)与样本里都换成字为 to 的原子。
  *  新字不能用时不写。 */
 export function renameOps(r: AnnRead, atom: string, to: string): AnnOp[] {
-  return validRename(atom, to) ? changeOps(r, atom, to) : []
+  return validRename(atom, to) ? changeOps(r, [atom], to) : []
 }
 
-function changeOps(r: AnnRead, atom: string, to?: string): AnnOp[] {
+function changeOps(r: AnnRead, words: readonly string[], to?: string): AnnOp[] {
   const all = currentLines(r.state)
   for (const t of all.values()) {
     t.lines.forEach((l, k) => {
-      if (!bodyHasAtom(l.body, atom)) return
-      t.lines[k] = { ...l, body: changedBody(l.body, atom, to) }
+      if (!hasAny(l.body, words)) return
+      t.lines[k] = { ...l, body: changedBody(l.body, words, to) }
       t.changed = true
     })
   }

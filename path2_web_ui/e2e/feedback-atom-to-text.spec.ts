@@ -230,7 +230,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
   test('反馈面板里 to text:挨着原子才点得了,字不变、Ctrl+Z 恢复;共享的一行存时问 all / only this', async ({ page }, testInfo) => {
     await openCompare(page, plan.dates[plan.days[2]])
     await feedbackTab(page)
-    await rowIn(page, `atom:${Z}`, C).getByTestId('feedback-row-edit').click()
+    await rowIn(page, `feature:${Z}`, C).getByTestId('feedback-row-edit').click()
     await expect(panel(page)).toBeVisible()
     await expect(panel(page)).toHaveAttribute('data-editing', C)
     const btn = panel(page).getByTestId('feedback-unmark')
@@ -280,9 +280,9 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     const before = (await stored()).state
     await openCompare(page, plan.dates[plan.days[0]])
     await feedbackTab(page)
-    const btn = group(page, `atom:${X}`).getByTestId('feedback-group-to-text')
+    const btn = group(page, `feature:${X}`).getByTestId('feedback-group-to-text')
     // 反馈面板开着:点不了,悬停写先存或关掉
-    await rowIn(page, `atom:${X}`, B).getByTestId('feedback-row-edit').click()
+    await rowIn(page, `feature:${X}`, B).getByTestId('feedback-row-edit').click()
     await expect(panel(page)).toBeVisible()
     await expect(btn).toBeDisabled()
     await expect(btn).toHaveAttribute('title', /^save or close first: the feedback panel/)
@@ -291,7 +291,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await expect(btn).toBeEnabled()
     // 确认行
     await btn.click()
-    const row = group(page, `atom:${X}`).getByTestId('feedback-to-text-confirm')
+    const row = group(page, `feature:${X}`).getByTestId('feedback-to-text-confirm')
     await expect(row).toBeVisible()
     const counts = await row.locator('.ann-k').allTextContents()
     expect(counts).toEqual(['group 2', 'samples 1', 'other_patterns 1', 'blind_kept 1', 'auto_match → false'])
@@ -315,7 +315,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     for (const id of [C, D, T]) expect(recOf(st, id)).toEqual(recOf(before, id))
     expect(st.features.find((f: any) => f.id === featureX.id)).toEqual({ ...featureX, auto_match: false })   // 自动匹配关掉
     // 侧栏:X 那一组没了,原来的各处按各自那一行成组
-    await expect(group(page, `atom:${X}`)).toHaveCount(0)
+    await expect(group(page, `feature:${X}`)).toHaveCount(0)
     await expect.poll(async () => (await rowIn(page, SHARED_X, A).count()) + (await rowIn(page, SHARED_X, B).count())).toBe(2)
     await expect(rowIn(page, `${A}/2`, A)).toHaveCount(1)
     // 图上方一行 to text … undo
@@ -340,10 +340,10 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     const back = (await stored()).state
     for (const id of [A, B, S, O, BL, C, D, T]) expect(recOf(back, id), id).toEqual(recOf(before, id))
     expect(back.features.find((f: any) => f.id === featureX.id)).toEqual(featureX)     // 开关一起恢复
-    await expect(group(page, `atom:${X}`)).toHaveCount(1)
+    await expect(group(page, `feature:${X}`)).toHaveCount(1)
     // 再退一次、点 ok:没有 undo
-    await group(page, `atom:${X}`).getByTestId('feedback-group-to-text').click()
-    await group(page, `atom:${X}`).getByTestId('feedback-to-text-confirm-btn').click()
+    await group(page, `feature:${X}`).getByTestId('feedback-group-to-text').click()
+    await group(page, `feature:${X}`).getByTestId('feedback-to-text-confirm-btn').click()
     await saved(page)
     await expect(note).toBeVisible()
     await note.getByTestId('notice-to-text-ok').click()
@@ -356,8 +356,8 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await feedbackTab(page)
     const before = (await stored()).state
     expect(atomsOf(recOf(before, D))).toEqual([Z])
-    const gz = group(page, `atom:${Z}`)
-    await rowIn(page, `atom:${Z}`, D).getByTestId('feedback-row-edit').click()
+    const gz = group(page, `feature:${Z}`)
+    await rowIn(page, `feature:${Z}`, D).getByTestId('feedback-row-edit').click()
     await expect(panel(page)).toHaveAttribute('data-editing', D)
     // 没挨着原子:locate 是灰的;把那一组收起、侧栏翻到别的页,再挨着原子点 locate
     await caret(page, 'feedback', 0)

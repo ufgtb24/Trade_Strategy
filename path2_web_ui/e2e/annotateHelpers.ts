@@ -72,7 +72,7 @@ export function stopBackend(b: Backend | null) {
 export const ITEM_COLLAPSE_KEY = 'path2_web_ui.itemCollapse.v1'
 
 /** 页面发往 apiBase 的请求全部转给测试后端;转之前核对它的机器名,确认不是用户的标注目录。
- *  侧栏 features 页、feedback 页的条目初始是收起的:这里先把两页的基线定成展开(只在还没存过时写,测试里收起、
+ *  侧栏 features 页的条目初始是收起的(feedback 页初始展开):这里先把两页的基线定成展开(只在还没存过时写,测试里收起、
  *  展开后刷新照样读得回来),各测试照旧直接看条目里面;要测初始收起的传 itemsCollapsed: true,不写。 */
 export async function routeTo(page: Page, b: Backend, opts: { itemsCollapsed?: boolean } = {}) {
   const machine = (await (await fetch(`${b.base}/annotations`)).json()).state.machine
@@ -81,7 +81,7 @@ export async function routeTo(page: Page, b: Backend, opts: { itemsCollapsed?: b
     await page.addInitScript((key) => {
       try {
         if (!localStorage.getItem(key)) {
-          localStorage.setItem(key, JSON.stringify({ features: { collapsed: false }, feedback: { collapsed: false } }))
+          localStorage.setItem(key, JSON.stringify({ features: { collapsed: false }, feedback: { collapsed: false, by: 'feature' } }))
         }
       } catch { /* 存不了就照页面的初始值 */ }
     }, ITEM_COLLAPSE_KEY)

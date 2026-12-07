@@ -223,7 +223,7 @@ test.describe('特征页收拾(CRNC,annotate)', () => {
   test('all to text 之后删掉,再标同样的字并保存:建的是新特征,自动匹配开着;deleted … undo 点不了', async ({ page }) => {
     await open(page)
     await page.getByTestId('annotation-tab-feedback').click()
-    const g = page.locator(`[data-testid="feedback-group"][data-key="atom:${DOWN}"]`)
+    const g = page.locator(`[data-testid="feedback-group"][data-key="feature:${DOWN}"]`)
     await g.getByTestId('feedback-group-to-text').click()
     await g.getByTestId('feedback-to-text-confirm-btn').click()
     await saved(page)
