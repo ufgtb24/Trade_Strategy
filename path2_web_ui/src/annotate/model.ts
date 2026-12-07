@@ -28,9 +28,28 @@ export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback' | 'a
 
 /**
  * 一行一行的原话(lines;反馈、正样本、盲看标记都可以带,字段与校验见后端 store.py 模块说明「一行一行的原话」)。
- * 原话是字串与原子交替的数组:字串非空、不含换行,原子 {atom} 只带原子的字,相邻两个字串并成一个;不存字符偏移。
+ * 原话是字串、原子与退出交替的数组:字串非空、不含换行,原子 {atom} 只带原子的字,退出 {exit} 只带退出的字(原来是
+ * 原子的另带 prior: 'atom',恢复时变回原子;不带的原来是自动匹配,恢复时照认),相邻两个字串并成一个;不存字符偏移。
+ * 盲看标记的行里没有退出(它的退出存在记录上的 note_exits,见 NoteExit)。退出的规矩见后端 store.py 模块说明
+ * 「退出、自动匹配开关、pattern 定义里的引用」。
  */
-export type AnnBodyPart = string | { atom: string }
+export type AnnAtomPart = { atom: string }
+export type AnnExitPart = { exit: string; prior?: 'atom' }
+export type AnnBodyPart = string | AnnAtomPart | AnnExitPart
+/** 原话的一个元素是不是原子。 */
+export const isAtomPart = (e: AnnBodyPart): e is AnnAtomPart => typeof e !== 'string' && 'atom' in e
+/** 原话的一个元素是不是退出。 */
+export const isExitPart = (e: AnnBodyPart): e is AnnExitPart => typeof e !== 'string' && 'exit' in e
+/** 一个退出元素:字为 t,prior 有才带(原来是原子的是 'atom')。 */
+export const exitPart = (t: string, prior?: 'atom'): AnnExitPart => (prior ? { exit: t, prior } : { exit: t })
+/** 原话的一个元素的字(字串照抄,原子、退出取它们的字)。 */
+export const partText = (e: AnnBodyPart): string => (typeof e === 'string' ? e : 'atom' in e ? e.atom : e.exit)
+/**
+ * 文字之外的一处退出(反馈、样本上的 note_exits:盲看标记、不带 lines 的旧写法 note 用;后端 store.py 同名一节):
+ * line 是那一行的全部字,line_nth 是它在一字不差的那几行里排第几(从 0 起),text 是退出的字,nth 是 text 在这一行里
+ * 第几次出现(从 0 起,重叠的也数)。按行认、不存字符偏移;对不上的读时跳过。
+ */
+export interface NoteExit { line: string; line_nth: number; text: string; nth: number }
 /** 见到的段从哪来:当前版的 hit、没成买点的候选、写反馈那一版存下的段;空白、自己设日期时不带。 */
 export type SeenFrom = 'hit' | 'candidate' | 'old'
 /**
@@ -101,6 +120,8 @@ export interface AnnSample {
   note?: string
   /** 一行一行的原话;正样本的行不挂现象时段、不带 issue */
   lines?: AnnLine[]
+  /** 文字之外的退出(只给不带 lines 的旧写法 note;带 lines 的退出存在行里) */
+  note_exits?: NoteExit[]
 }
 export interface AnnPattern { name: string; definition?: string; flags?: { feature: string; mapping_row: number }[] }
 /** 反馈落成的那段日期从哪来:point 一个买点日、family 一族 hit、range 拖出来的一段。 */
@@ -152,6 +173,8 @@ export interface AnnFeedback {
   reference?: FeedbackReference
   /** 一行一行的原话(新写法):带它时 note、nodes 由它派生(linesNote、linesNodes),不带顶层 issue(共享标识挂在行上) */
   lines?: AnnLine[]
+  /** 文字之外的退出(盲看标记,创建后只有它能增删;不带 lines 的旧写法 note);带 lines 的 picked 反馈的退出存在行里 */
+  note_exits?: NoteExit[]
 }
 /** 一张图:这只股票没有反馈时不出 feedback 键,没有切法记录时不出 annotated_cuts 键(同后端)。 */
 export interface AnnChart {
@@ -243,9 +266,9 @@ export function newId(letter: 'w' | 'b' | 's' | 'f' | 'c', machine: string, seq:
 
 // ── 一行一行的原话与切法记录 ──────────────────────────────────────────
 
-/** 一行原话去掉标记后的字:字串照抄,原子取它的字,依次连起来。 */
-export function lineText(line: AnnLine): string {
-  return line.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')
+/** 一行原话去掉标记后的字:字串照抄,原子、退出取它们的字,依次连起来。 */
+export function lineText(line: Pick<AnnLine, 'body'>): string {
+  return line.body.map(partText).join('')
 }
 
 /** 由 lines 派生的 note:各行原话依次连起来,行与行之间一个换行;不 trim。同后端 store.lines_note(对不上整批拒收)。 */
@@ -262,9 +285,13 @@ export function linesNodes(lines: readonly AnnLine[]): string[] {
 
 const copyPairs = (ps: readonly (readonly [string, string])[]): [string, string][] => ps.map(([a, b]) => [a, b])
 
-/** 一行原话的一份拷贝(原子另起对象,不和草稿、状态共用)。 */
+/** 一行原话的一份拷贝(原子、退出另起对象,不和草稿、状态共用;退出的 prior 有才带)。 */
 export const copyBody = (body: readonly AnnBodyPart[]): AnnBodyPart[] =>
-  body.map(e => (typeof e === 'string' ? e : { atom: e.atom }))
+  body.map(e => (typeof e === 'string' ? e : isAtomPart(e) ? { atom: e.atom } : exitPart(e.exit, e.prior)))
+
+/** 一张文字之外的退出清单的拷贝。 */
+export const copyNoteExits = (xs: readonly NoteExit[]): NoteExit[] =>
+  xs.map(x => ({ line: x.line, line_nth: x.line_nth, text: x.text, nth: x.nth }))
 
 /**
  * 一行的一份拷贝(存进记录时用,不和草稿、状态共用数组);键序同后端(body、nodes、stretch、issue、from)。
@@ -319,7 +346,8 @@ export function boxValue(symbol: string, b: AnnBox): Record<string, unknown> {
   return v
 }
 
-/** 样本存进操作的值:带 symbol;members_edited 只写 true,空的 note 不写;lines 有才写(拷一份)。键序同后端。 */
+/** 样本存进操作的值:带 symbol;members_edited 只写 true,空的 note 不写;lines、note_exits 有才写(拷一份;空清单不写)。
+ *  键序同后端。 */
 export function sampleValue(symbol: string, smp: AnnSample): Record<string, unknown> {
   const v: Record<string, unknown> = {
     id: smp.id, symbol, date: smp.date, pattern: smp.pattern, judgment: smp.judgment, members: [...smp.members],
@@ -327,25 +355,32 @@ export function sampleValue(symbol: string, smp: AnnSample): Record<string, unkn
   if (smp.members_edited) v.members_edited = true
   if (smp.note) v.note = smp.note
   if (smp.lines) v.lines = smp.lines.map(copyAnnLine)
+  if (smp.note_exits?.length) v.note_exits = copyNoteExits(smp.note_exits)
   return v
 }
 
-/** 一条 note 可以不写的记录(样本)要存的 note:新写法给 lines(note 由它派生),旧写法给一段 note;都不给 = 不带 note。 */
-export interface NoteContent { lines?: AnnLine[]; note?: string }
+/** 一条 note 可以不写的记录(样本)要存的 note:新写法给 lines(note 由它派生),旧写法给一段 note(连同它上面的退出
+ *  note_exits,有才给);都不给 = 不带 note。 */
+export interface NoteContent { lines?: AnnLine[]; note?: string; note_exits?: NoteExit[] }
 
 /**
  * 样本换上要存的 note,其余键不变:content.lines 给了是新写法,note 由它派生(linesNote;派生出空串时不带 note,
- * 同后端「正样本 note 可以为空串即不带」);没给是旧写法的一段 note(去首尾空白后为空就不带);都不给 = 不带 note。
+ * 同后端「正样本 note 可以为空串即不带」);没给是旧写法的一段 note(去首尾空白后为空就不带),连同 content 给的
+ * note_exits(只跟旧写法的 note 一起带);都不给 = 不带 note。原来的 note_exits 一律换成 content 的。
  */
 export function withSampleNote(smp: AnnSample, content: NoteContent): AnnSample {
   const next: AnnSample = { ...smp }
   delete next.note
   delete next.lines
+  delete next.note_exits
   if (content.lines) {
     next.lines = content.lines.map(copyAnnLine)
     const note = linesNote(next.lines)
     if (note) next.note = note
-  } else if (content.note?.trim()) next.note = content.note
+  } else if (content.note?.trim()) {
+    next.note = content.note
+    if (content.note_exits?.length) next.note_exits = copyNoteExits(content.note_exits)
+  }
   return next
 }
 
@@ -375,8 +410,9 @@ export function cutValue(symbol: string, c: AnnCut): Record<string, unknown> {
 /**
  * 反馈存进操作的值:带 symbol;answer、dag 记录上有才写(原样照抄:盲看标记与撤销删除写回旧形状的记录时用,
  * 面板保存的新形状本来就没有这两个键);空的 note、空的 nodes 不写;issue 有才写;family_start 只在 target 为
- * family 时写(后端只许 family 带它);reference 有才写;lines 有才写(拷一份)。其余字段照抄。
- * 键的先后同后端重放出来的(answer 在 source 之后,lines 在最后)。
+ * family 时写(后端只许 family 带它);reference 有才写;lines 有才写(拷一份);note_exits 有才写(拷一份,空清单不写:
+ * 后端拒收和「没用」等价的写法)。其余字段照抄。
+ * 键的先后同后端重放出来的(answer 在 source 之后,lines、note_exits 在最后)。
  */
 export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, unknown> {
   const v: Record<string, unknown> = {
@@ -391,6 +427,7 @@ export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, u
   if (fb.target === 'family' && fb.family_start) v.family_start = fb.family_start
   if (fb.reference) v.reference = copyReference(fb.reference)
   if (fb.lines) v.lines = fb.lines.map(copyAnnLine)
+  if (fb.note_exits?.length) v.note_exits = copyNoteExits(fb.note_exits)
   return v
 }
 

@@ -2,8 +2,8 @@
  * 原话编辑器自己的撤销栈(原子反馈 spec 第 1 节「原话编辑器的做法」:程序改输入框的值会打乱浏览器原生的撤销记录,
  * 所以用快照栈,截下 Ctrl+Z / Ctrl+Y 与右键菜单的撤销)。纯函数,不碰界面;编辑器在 components/LinesEditor.vue。
  *
- * 快照只装原话:每行的字、原子区间、原来的样子(base)和整行挑来的那一条(pick),外加光标;不装行首。撤销 / 重做
- * 把各行的字与原子换回去(挑来的那一条跟着换:撤掉一次整行挑选,这一行就不再连着挑来的那一条),行首照现在的带上——行首挂的 node、拨过的头、`×n` 绑的那一组都由装编辑器的一方另管(反馈面板的切法草稿按
+ * 快照只装原话:每行的字、原子与退出区间、原来的样子(base)和整行挑来的那一条(pick),外加光标;不装行首。撤销 /
+ * 重做把各行的字与原子、退出换回去(挑来的那一条跟着换:撤掉一次整行挑选,这一行就不再连着挑来的那一条),行首照现在的带上——行首挂的 node、拨过的头、`×n` 绑的那一组都由装编辑器的一方另管(反馈面板的切法草稿按
  * node 与绑的那组认),整份连行首一起回滚会让两边对不上。
  *
  * 行的身份:编辑器给每行一个编号(ids,和各行一一对应,只在编辑器里用、不存),快照按编号认行:
@@ -19,12 +19,12 @@
  * 连着打字并成一步:同一行上、间隔不到 COALESCE_MS 的打字快照并成一个。
  */
 import { headed, withText, type DraftLine } from './draftLines'
-import { copyAtoms, sameAtoms, type AtomSpan } from './atomText'
+import { copyAtoms, copyExits, sameAtoms, sameExits, type AtomSpan, type ExitSpan } from './atomText'
 import type { AnnLine } from './model'
 import type { LinePick } from './hints'
 
-/** 快照里的一行:编号、字、原子区间、原来的样子、整行挑来的那一条。 */
-export interface RowSnap { id: number; text: string; atoms: AtomSpan[]; base?: AnnLine; pick?: LinePick }
+/** 快照里的一行:编号、字、原子区间、退出区间、原来的样子、整行挑来的那一条。 */
+export interface RowSnap { id: number; text: string; atoms: AtomSpan[]; exits: ExitSpan[]; base?: AnnLine; pick?: LinePick }
 /** 光标:第几行、选区起止。 */
 export interface Caret { line: number; s: number; e: number }
 /** 一份快照。kind 为 type(打字,连着的并成一步)或 edit(自成一步的改动:整删原子、标原子、另起一行、并行、
@@ -41,7 +41,7 @@ export const HISTORY_MAX = 200
 /** 各行现在的样子 → 快照里的各行。 */
 export function captureRows(lines: readonly DraftLine[], ids: readonly number[]): RowSnap[] {
   return lines.map((l, k) => {
-    const r: RowSnap = { id: ids[k], text: l.text, atoms: copyAtoms(l.atoms ?? []) }
+    const r: RowSnap = { id: ids[k], text: l.text, atoms: copyAtoms(l.atoms ?? []), exits: copyExits(l.exits ?? []) }
     if (l.base) r.base = l.base
     if (l.pick) r.pick = l.pick
     return r
@@ -53,10 +53,10 @@ export function createHistory(first: Snapshot): History {
   return { stack: [first], i: 0 }
 }
 
-/** 两份快照里的原话一样不一样(行的编号、字、原子、挑来的那一条)。 */
+/** 两份快照里的原话一样不一样(行的编号、字、原子、退出、挑来的那一条)。 */
 function sameRows(a: readonly RowSnap[], b: readonly RowSnap[]): boolean {
   return a.length === b.length && a.every((r, k) => r.id === b[k].id && r.text === b[k].text
-    && sameAtoms(r.atoms, b[k].atoms) && r.pick === b[k].pick)
+    && sameAtoms(r.atoms, b[k].atoms) && sameExits(r.exits, b[k].exits) && r.pick === b[k].pick)
 }
 
 /**
@@ -136,7 +136,7 @@ export function restoreRows(rows: readonly RowSnap[], current: readonly DraftLin
   for (const r of rows) {
     const cur = now.get(r.id)
     const { pick: _p, ...kept }: DraftLine = cur ?? (r.base ? { text: '', nodes: [], base: r.base } : { text: '', nodes: [] })
-    const line = withText(kept, r.text, r.atoms)
+    const line = withText(kept, r.text, r.atoms, r.exits)
     if (r.pick) line.pick = r.pick
     out.push(line)
     outIds.push(r.id)
@@ -146,7 +146,7 @@ export function restoreRows(rows: readonly RowSnap[], current: readonly DraftLin
 }
 
 /**
- * 编辑器之外改了各行之后,各行的编号还认不认得出:各行的字与原子都没变(只是行首变了)时照旧;多了一行空着、
+ * 编辑器之外改了各行之后,各行的编号还认不认得出:各行的字与原子、退出都没变(只是行首变了)时照旧;多了一行空着、
  * 别的都没变(点 node 按钮另起的一行)时给它一个新编号;别的情形返回 null(清空撤销栈重来)。
  * @param prev 改之前的各行
  * @param prevIds 改之前各行的编号
@@ -155,11 +155,11 @@ export function restoreRows(rows: readonly RowSnap[], current: readonly DraftLin
  */
 export function followExternal(prev: readonly DraftLine[], prevIds: readonly number[], next: readonly DraftLine[],
                                newId: () => number): number[] | null {
-  const same = (a: DraftLine, b: DraftLine) => a.text === b.text && sameAtoms(a.atoms, b.atoms)
+  const same = (a: DraftLine, b: DraftLine) => a.text === b.text && sameAtoms(a.atoms, b.atoms) && sameExits(a.exits, b.exits)
   if (next.length === prev.length) return next.every((l, k) => same(l, prev[k])) ? [...prevIds] : null
   if (next.length !== prev.length + 1) return null
   for (let k = 0; k < next.length; k++) {
-    if (next[k].text !== '' || next[k].atoms?.length) continue
+    if (next[k].text !== '' || next[k].atoms?.length || next[k].exits?.length) continue
     const rest = [...next.slice(0, k), ...next.slice(k + 1)]
     if (rest.every((l, j) => same(l, prev[j]))) return [...prevIds.slice(0, k), newId(), ...prevIds.slice(k)]
   }

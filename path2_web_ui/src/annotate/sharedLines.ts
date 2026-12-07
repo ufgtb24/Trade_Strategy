@@ -16,7 +16,7 @@
  *
  * 规则(同旧形状 issue 的 planIssueSave):
  * - 别处没有了(只有这一处):照存,原来的 issue 值留着(没有就不带),不问;
- * - 别处还有、原话(字连同原子)和别处现在的一样:带上 issue(还没有值时取新值,同一批给挑来的那一行也带上);
+ * - 别处还有、原话(字连同原子、退出)和别处现在的一样:带上 issue(还没有值时取新值,同一批给挑来的那一行也带上);
  * - 别处还有、原话变了:要先问。all = 各处一批改成这一行(行首各处各管各的,不动);only_this = 这一行不带 issue,
  *   另立一行(只有一处,不用值),别处不动;
  * 一次保存只问一次,all / only_this 管这次全部改了的共享行。挑来的行一律记下 from(挑来的那一处的记录编号)。
@@ -70,7 +70,7 @@ export function planLineShares(lines: readonly DraftLine[], selfId: string | nul
     const from = l.pick?.from ?? l.base?.from
     if (from) out.from = from
     plan.lines.push(out)
-    const body = bodyOf(l.text, l.atoms)
+    const body = bodyOf(l.text, l.atoms, l.exits)
     let issue: string | null = null
     let others: Member[] = []
     let join: Member | null = null

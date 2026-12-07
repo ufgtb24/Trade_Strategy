@@ -89,7 +89,7 @@ async function mountBlind(day = DAY) {
     })
     const ops: LinesOps = {
       focus: i => ld.focusLine(i),
-      setText: (i, text, atoms) => ld.setLineText(i, text, atoms),
+      setText: (i, text, atoms, exits) => ld.setLineText(i, text, atoms, exits),
       split: (i, at) => ld.splitLine(i, at),
       mergeUp: i => ld.mergeUp(i),
       restore: (lines, cur) => ld.replaceLines(lines, cur),

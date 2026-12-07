@@ -7,14 +7,15 @@
  *
  * 输入(和存储、改名记录两边的接口,改形状要一起改):
  * - body:一段文字连同里面的主动引用,只带原子的写法(字串与 {atom: 字} 交替);没有主动引用的给一个字串。存储里的
- *   原话还可能带着行里的退出 {exit: 字},要先摊成只带原子的 body 和 exits(后端 store.body_marks 的同一种摊法)再传进来;
+ *   原话还可能带着行里的退出 {exit: 字}、记录上还可能带着 note_exits,要先摊成只带原子的 body 和 exits(annotate/exits.ts
+ *   的 bodyMarks、recordMentionLines,即后端 store.body_marks、text_marks 的同一种摊法)再传进来;
  * - kind:记录种类,feedback(含盲看标记)/ sample / pattern_definition / feature_definition / box_note;
  * - features:特征清单 {id, name, auto_match?};auto_match 为 false 是自动匹配关着,缺这个键或 true 都是开着;
  *   名字去掉首尾空白(BLANK 里的字,同后端)后比,空名字不参与;
  * - owner:kind 为 feature_definition 时定义的主人(特征编号);
  * - history:名字历史 {旧名: [这个旧名现在指向的特征编号…]};
  * - exits:退出的各处 [[起, 止), …]。
- * 今天页面上的调用方 history、exits 都不给(页面还不读退出,读的那一步在逐处退出那张票)。
+ * 今天页面上的调用方不给 history;exits 由调用方摊开存储时给(annotate/hints.ts 的 featureMarks、buildHintPool)。
  *
  * 位置(exits 的输入、输出的 s / e)一律按字数算——一个 Unicode 字符算一个,和 Python 的 str 下标一样,不按 JS 字串的
  * UTF-16 单位;原话编辑器要在文本区里画线时用 utf16Offsets 换算。
@@ -31,7 +32,7 @@
  *   认名字,也是边界(特征按现在的名字认,对不上为 unlinked)。退出的各处照样输出;算数的只有 marked、auto_matched。
  * - 同名的几个特征一起列在 fids 里,按特征清单的次序;输出按起点排。
  */
-import type { AnnBodyPart } from './model'
+import type { AnnAtomPart } from './model'
 
 /** 记录种类(这段文字是哪一种)。 */
 export type MentionKind = 'feedback' | 'sample' | 'pattern_definition' | 'feature_definition' | 'box_note'
@@ -69,7 +70,7 @@ export const trimName = (name: string): string => name.replace(EDGES, '')
 export const counted = (m: Mention): boolean => m.state !== 'exited' && m.fids.length > 0
 
 /** body → 按字切开的全文与主动引用的 [起, 止)(按字数)。 */
-function split(body: readonly AnnBodyPart[] | string): { chars: string[]; marks: [number, number][] } {
+function split(body: readonly (string | AnnAtomPart)[] | string): { chars: string[]; marks: [number, number][] } {
   if (typeof body === 'string') return { chars: Array.from(body), marks: [] }
   const chars: string[] = []
   const marks: [number, number][] = []
@@ -101,7 +102,7 @@ function merged(exits: readonly (readonly [number, number])[], n: number): [numb
  * @param kind 记录种类
  * @param features 特征清单
  */
-export function mentions(body: readonly AnnBodyPart[] | string, kind: MentionKind, features: readonly MentionFeature[],
+export function mentions(body: readonly (string | AnnAtomPart)[] | string, kind: MentionKind, features: readonly MentionFeature[],
                          opts: MentionOpts = {}): Mention[] {
   const { chars, marks } = split(body)
   const cuts = merged(opts.exits ?? [], chars.length)

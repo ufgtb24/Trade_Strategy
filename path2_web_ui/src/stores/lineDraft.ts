@@ -56,7 +56,7 @@ import {
   mergeUp as mergeLineUp, placeStretch, setStretch, setText, splitLine as splitDraftLine, toDayEnd,
   toggleNode as toggleLineNode, withText, type DraftLine, type DraftStretch,
 } from '../annotate/draftLines'
-import { fromBody, type AtomSpan } from '../annotate/atomText'
+import { fromBody, type AtomSpan, type ExitSpan } from '../annotate/atomText'
 import { buildHintPool, type ForeignSource, type HintPool, type LinePick } from '../annotate/hints'
 import {
   blockGroups, buyNodeOf, candidateShapes, headBlock, hitShapes, overlaps, placeCandidates, placeShapes,
@@ -184,11 +184,11 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const d = draft.value
     if (d && i >= 0 && i < d.lines.length && d.cur !== i) draft.value = { ...d, cur: i }
   }
-  /** 第 i 行的字与原子改成 text、atoms(带换行的按换行拆成几行,当前行落到拆出的最后一行);返回当前行。 */
-  function setLineText(i: number, text: string, atoms: readonly AtomSpan[] = []): number {
+  /** 第 i 行的字与原子、退出改成 text、atoms、exits(带换行的按换行拆成几行,当前行落到拆出的最后一行);返回当前行。 */
+  function setLineText(i: number, text: string, atoms: readonly AtomSpan[] = [], exits: readonly ExitSpan[] = []): number {
     const d = draft.value
     if (!d) return -1
-    const lines = setText(d.lines, i, text, atoms)
+    const lines = setText(d.lines, i, text, atoms, exits)
     setLines(lines, i + lines.length - d.lines.length)
     return draft.value!.cur
   }
@@ -249,7 +249,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
     const d = draft.value
     const line = d?.lines[i]
     if (!d || !line) return -1
-    const { text, atoms } = fromBody(pick.body)
+    const { text, atoms, exits } = fromBody(pick.body)
     const sh = shapes.value, v = ver.value
     const known = new Set((view.effectivePattern?.topology.nodes ?? []).map(n => n.node_id))
     const nodes = [...line.nodes]
@@ -259,7 +259,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
         nodes.push(headBlock(sh, host.place(d), n, host.storedRefs(d), v, 0, fallback.value))
       }
     }
-    const next: DraftLine = { ...withText(line, text, atoms), nodes, pick }
+    const next: DraftLine = { ...withText(line, text, atoms, exits), nodes, pick }
     setLines(d.lines.map((l, k) => (k === i ? next : l)), i)
     return i
   }

@@ -28,9 +28,21 @@
  *   下面另起的一行;setStretch 改、拿掉一行的现象时段;
  * - 旧形状(note + 点出的 node)打开时按换行拆成没有行首的行(fromNote,严格按 '\n' 拆,空行留着);
  * - toStoredLines:各行 → 存进记录的 lines。
+ *
+ * 退出(exits,见 annotate/atomText.ts 的 ExitSpan;没有退出时不带这个键)和原子一样跟着行走:另起、并回、粘贴拆行、
+ * 撤销都带着它。存法按记录分(后端 store.py 模块说明「退出、自动匹配开关、pattern 定义里的引用」):
+ * - 存成新形状(lines)的:退出存在行里({exit},toStoredLines);
+ * - 还是旧形状(一段 note)的:只多了退出不翻成新形状(退出不算进 needsLines:旧记录上点一下 `to text` 不该丢掉它
+ *   没挂上的旧 node、离开它的旧 issue),退出写成文字之外的清单 note_exits(noteExitsOf;旧形状打开时 fromNote 按它
+ *   还原);原来是原子的退出这时记不下 prior,恢复时照认;
+ * - 盲看作答(blindNoteContent,盲看标记的存法):行里不放退出,原来是原子的照原子存,退出一律进 note_exits,
+ *   原话一个字不动。
  */
-import { copyAnnLine, type AnnLine, type AnnLineNode, type AnnStretch, type NoteContent } from './model'
-import { bodyOf, copyAtoms, fromBody, sameBody, shiftAtoms, splitByNewlines, type AtomSpan } from './atomText'
+import { copyAnnLine, type AnnLine, type AnnLineNode, type AnnStretch, type NoteContent, type NoteExit } from './model'
+import {
+  bodyOf, copyAtoms, copyExits, fromBody, sameBody, shiftAtoms, shiftExits, splitByNewlines, type AtomSpan, type ExitSpan,
+} from './atomText'
+import { exitSpans, noteExitItems, type Span } from './exits'
 import type { LinePick } from './hints'
 
 /**
@@ -40,13 +52,14 @@ import type { LinePick } from './hints'
  */
 export interface DraftStretch { start: string; end?: string; toDay?: true }
 
-/** 草稿里的一行:原话的字、行首挂的 node;atoms 是字里的原子区间(没有原子时不带);stretch 是这一行的现象时段
- *  (没有不带);base 是打开已存的新形状反馈时这一行原来的样子(新加的行没有);pick 是这一次从提示里整行挑来的
- *  那一条(没挑过不带)。 */
+/** 草稿里的一行:原话的字、行首挂的 node;atoms 是字里的原子区间(没有原子时不带);exits 是字里的退出区间(没有
+ *  退出时不带);stretch 是这一行的现象时段(没有不带);base 是打开已存的新形状反馈时这一行原来的样子(新加的行没有);
+ *  pick 是这一次从提示里整行挑来的那一条(没挑过不带)。 */
 export interface DraftLine {
   text: string
   nodes: AnnLineNode[]
   atoms?: AtomSpan[]
+  exits?: ExitSpan[]
   stretch?: DraftStretch
   base?: AnnLine
   pick?: LinePick
@@ -66,25 +79,38 @@ export function storedStretch(st: DraftStretch): AnnStretch {
   return st.toDay ? { start: st.start, to_day: true } : { start: st.start, end: st.end ?? st.start }
 }
 
-/** 一行换上新的字与原子(没有原子就去掉 atoms 键),其余照旧。 */
-export function withText(line: DraftLine, text: string, atoms: readonly AtomSpan[] = []): DraftLine {
-  const { atoms: _old, ...rest } = line
-  return atoms.length ? { ...rest, text, atoms: copyAtoms(atoms) } : { ...rest, text }
+/** 一行换上新的字与原子、退出(没有原子、退出就去掉 atoms、exits 键),其余照旧。 */
+export function withText(line: DraftLine, text: string, atoms: readonly AtomSpan[] = [],
+                         exits: readonly ExitSpan[] = []): DraftLine {
+  const { atoms: _old, exits: _oldExits, ...rest } = line
+  const out: DraftLine = { ...rest, text }
+  if (atoms.length) out.atoms = copyAtoms(atoms)
+  if (exits.length) out.exits = copyExits(exits)
+  return out
 }
 
 /** 一行空白的草稿行。 */
 export const blankLine = (): DraftLine => ({ text: '', nodes: [] })
 
-/** 旧形状的 note 按换行拆成没有行首的行(严格按 '\n',空行留着;往回连出的 note 与原来一字不差)。 */
-export function fromNote(note: string): DraftLine[] {
-  return note.split('\n').map(text => ({ text, nodes: [] }))
+/** 旧形状的 note 按换行拆成没有行首的行(严格按 '\n',空行留着;往回连出的 note 与原来一字不差);记录上的
+ *  note_exits 对得上的各处成为各行的退出(恢复时照认),对不上的跳过。 */
+export function fromNote(note: string, noteExits?: readonly NoteExit[]): DraftLine[] {
+  const spans = exitSpans(note, noteExits)
+  let offset = 0
+  return note.split('\n').map((text) => {
+    const exits = spans.filter(([s, e]) => s >= offset && e <= offset + text.length)
+      .map(([s, e]) => ({ s: s - offset, e: e - offset }))
+    offset += text.length + 1
+    return withText({ text: '', nodes: [] }, text, [], exits)
+  })
 }
 
-/** 已存的新形状 lines → 草稿行(原话换成字与原子区间,行首挂的 node 拷一份、现象时段取出来,原来的样子记在 base)。 */
+/** 已存的新形状 lines → 草稿行(原话换成字与原子、退出区间,行首挂的 node 拷一份、现象时段取出来,原来的样子记在
+ *  base)。 */
 export function fromStored(lines: readonly AnnLine[]): DraftLine[] {
   return lines.map((l) => {
-    const { text, atoms } = fromBody(l.body)
-    const line = withText({ text: '', nodes: copyAnnLine(l).nodes ?? [] }, text, atoms)
+    const { text, atoms, exits } = fromBody(l.body)
+    const line = withText({ text: '', nodes: copyAnnLine(l).nodes ?? [] }, text, atoms, exits)
     if (l.stretch) line.stretch = draftStretch(l.stretch)
     return { ...line, base: copyAnnLine(l) }
   })
@@ -110,8 +136,29 @@ export function hasAtoms(lines: readonly DraftLine[]): boolean {
   return lines.some(l => !!l.atoms?.length)
 }
 
+/**
+ * 各行的退出写成文字之外的清单(note_exits 的写法,annotate/exits.ts 的 noteExitItems),对的是各行连起来的字
+ * (draftText)去掉首尾 trim 个字后的那段:trim 给了时按 JS 的 trim 去掉首尾空白(反馈的旧形状 note 存的是去掉首尾
+ * 空白的);落进去掉的那一截的退出不要。没有退出为 []。
+ */
+export function noteExitsOf(lines: readonly DraftLine[], trim = false): NoteExit[] {
+  const whole = draftText(lines)
+  const note = trim ? whole.trim() : whole
+  const lead = trim ? whole.length - whole.trimStart().length : 0
+  const spans: Span[] = []
+  let offset = 0
+  for (const l of lines) {
+    for (const x of l.exits ?? []) {
+      const s = offset + x.s - lead, e = offset + x.e - lead
+      if (s >= 0 && e <= note.length) spans.push([s, e])
+    }
+    offset += l.text.length + 1
+  }
+  return noteExitItems(note, spans)
+}
+
 /** 要不要存成新形状(lines):有一行挂了行首、标了原子或是整行挑来的(共享标识和 from 只存得在行上;D11:只改字、
- *  不挂行首、不标原子的旧反馈存回仍是旧形状)。 */
+ *  不挂行首、不标原子的旧反馈存回仍是旧形状;只多了退出也仍是旧形状,退出存成 note_exits,见 noteExitsOf)。 */
 export function needsLines(lines: readonly DraftLine[]): boolean {
   return hasHeads(lines) || hasAtoms(lines) || lines.some(l => !!l.pick)
 }
@@ -168,42 +215,46 @@ export function setStretch(lines: readonly DraftLine[], i: number, st?: DraftStr
 }
 
 /**
- * 在第 i 行第 at 个字处另起一行:行首和原来的样子留在前一行,后一行没有行首;原子按位置分到两行(at 落在原子
- * 中间时挪到这个原子末尾,原子不被切开)。返回新的各行。
+ * 在第 i 行第 at 个字处另起一行:行首和原来的样子留在前一行,后一行没有行首;原子、退出按位置分到两行(at 落在原子
+ * 中间时挪到这个原子末尾,原子不被切开;落在退出中间时这一处退出不要了,字照拆)。返回新的各行。
  */
 export function splitLine(lines: readonly DraftLine[], i: number, at: number): DraftLine[] {
   const out = [...lines]
   const line = out[i]
   if (!line) return out
   const atoms = line.atoms ?? []
+  const exits = line.exits ?? []
   const cut = atoms.find(a => a.s < at && at < a.e)?.e ?? at
-  out.splice(i, 1, withText(line, line.text.slice(0, cut), atoms.filter(a => a.e <= cut)),
-             withText({ text: '', nodes: [] }, line.text.slice(cut), shiftAtoms(atoms.filter(a => a.s >= cut), -cut)))
+  out.splice(i, 1, withText(line, line.text.slice(0, cut), atoms.filter(a => a.e <= cut), exits.filter(x => x.e <= cut)),
+             withText({ text: '', nodes: [] }, line.text.slice(cut), shiftAtoms(atoms.filter(a => a.s >= cut), -cut),
+                      shiftExits(exits.filter(x => x.s >= cut), -cut)))
   return out
 }
 
-/** 第 i 行(没有行首)接到上一行末尾(原子跟着接过去);返回新的各行与接缝处的光标位置。第 0 行、有行首的行不并,
- *  返回 null。 */
+/** 第 i 行(没有行首)接到上一行末尾(原子、退出跟着接过去);返回新的各行与接缝处的光标位置。第 0 行、有行首的行
+ *  不并,返回 null。 */
 export function mergeUp(lines: readonly DraftLine[], i: number): { lines: DraftLine[]; caret: number } | null {
   if (i <= 0 || i >= lines.length || headed(lines[i])) return null
   const prev = lines[i - 1]
   const out = [...lines]
   const atoms = [...(prev.atoms ?? []), ...shiftAtoms(lines[i].atoms ?? [], prev.text.length)]
-  out.splice(i - 1, 2, withText(prev, prev.text + lines[i].text, atoms))
+  const exits = [...(prev.exits ?? []), ...shiftExits(lines[i].exits ?? [], prev.text.length)]
+  out.splice(i - 1, 2, withText(prev, prev.text + lines[i].text, atoms, exits))
   return { lines: out, caret: prev.text.length }
 }
 
 /**
- * 第 i 行的字与原子改成 text、atoms(atoms 是 text 里的原子区间,编辑器按改动挪好的;不给为没有原子);
- * text 带换行时按换行拆成几行(拆出来的行没有行首,原子分到各自那一行)。返回新的各行。
+ * 第 i 行的字与原子、退出改成 text、atoms、exits(都是 text 里的区间,编辑器按改动挪好的;不给为没有);
+ * text 带换行时按换行拆成几行(拆出来的行没有行首,原子、退出分到各自那一行)。返回新的各行。
  */
 export function setText(lines: readonly DraftLine[], i: number, text: string,
-                        atoms: readonly AtomSpan[] = []): DraftLine[] {
+                        atoms: readonly AtomSpan[] = [], exits: readonly ExitSpan[] = []): DraftLine[] {
   const out = [...lines]
   const line = out[i]
   if (!line) return out
-  const [head, ...rest] = splitByNewlines(text, atoms)
-  out.splice(i, 1, withText(line, head.text, head.atoms), ...rest.map(r => withText({ text: '', nodes: [] }, r.text, r.atoms)))
+  const [head, ...rest] = splitByNewlines(text, atoms, exits)
+  out.splice(i, 1, withText(line, head.text, head.atoms, head.exits),
+             ...rest.map(r => withText({ text: '', nodes: [] }, r.text, r.atoms, r.exits)))
   return out
 }
 
@@ -212,7 +263,7 @@ export interface LineShare { issue?: string; from?: string }
 
 /** 一行存进记录的样子(规则见模块说明);share 不给时 issue 只在原话没改过时照原来的带、from 照挑来的或原来的带。 */
 function storedLine(l: DraftLine, share?: LineShare): AnnLine {
-  const body = bodyOf(l.text, l.atoms)
+  const body = bodyOf(l.text, l.atoms, l.exits)
   const out: AnnLine = { body }
   if (l.nodes.length) out.nodes = l.nodes
   if (l.stretch) out.stretch = storedStretch(l.stretch)
@@ -238,12 +289,32 @@ export function toStoredLines(lines: readonly DraftLine[], shares?: readonly Lin
 /**
  * note 可以不写的记录(正样本、负样本的 note)要存的内容:草稿里什么都没有(没有一行有字、挂了行首或是整行挑来的)
  * 时什么都不存(note、lines 都不带);要存成新形状(storedNew:改的这条原来就带 lines;或 needsLines)时存 lines
- * (note 由存储照它派生;挑来的整行只记出处、不带共享标识:正样本、盲看里挑整行是复制,D14);其余存一段 note,
- * 去首尾空白后为空就不存。存成新形状时整条至少一行有字才存得了(saveable),由调用方另查。
+ * (note 由存储照它派生;挑来的整行只记出处、不带共享标识:正样本、盲看里挑整行是复制,D14;退出在行里);其余存一段
+ * note(去首尾空白后为空就不存),各行的退出写成 note_exits 一起给(有才给)。存成新形状时整条至少一行有字才存得了
+ * (saveable),由调用方另查。
  */
 export function optionalNoteContent(lines: readonly DraftLine[], storedNew: boolean): NoteContent {
   if (!lines.some(l => l.text.trim() !== '' || headed(l) || !!l.pick)) return {}
   if (storedNew || needsLines(lines)) return { lines: toStoredLines(lines) }
   const note = draftText(lines)
-  return note.trim() ? { note } : {}
+  if (!note.trim()) return {}
+  const exits = noteExitsOf(lines)
+  return exits.length ? { note, note_exits: exits } : { note }
+}
+
+/**
+ * 盲看作答的原话要存的样子(作答时点的退出在创建那一刻就照它存进 note_exits;规格 `.scratch/feature-unification/spec.md`
+ * 第 3 节、后端 store.py「退出……」一节):盲看标记的行里不能有退出,退出一律存进 note_exits、原话一个字不动——原来是原子的
+ * 退出照原子存在行里(note_exits 盖住它,恢复就是从清单里拿掉),别的退出只是普通的字。lines 是要存的各行
+ * (toStoredLines 的规矩:挑来的整行只记出处),note_exits 有才给。
+ */
+export function blindNoteContent(lines: readonly DraftLine[]): { lines: AnnLine[]; note_exits?: NoteExit[] } {
+  const kept = linesToStore(lines)
+  const flat = kept.map((l) => {
+    const back = (l.exits ?? []).filter(x => x.prior === 'atom').map(x => ({ s: x.s, e: x.e }))
+    return withText(l, l.text, [...(l.atoms ?? []), ...back].sort((a, b) => a.s - b.s))
+  })
+  const stored = flat.map(l => storedLine(l))
+  const exits = noteExitsOf(kept)
+  return exits.length ? { lines: stored, note_exits: exits } : { lines: stored }
 }

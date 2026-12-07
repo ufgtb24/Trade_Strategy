@@ -27,14 +27,19 @@
  *   最近用过的在前(D1),最后按字;一共最多 HINT_MAX 条(D1 约 8 条)。
  *
  * 原话里的特征名(featureMarks):一行原话里引用了特征的各处(annotate/mentions.ts 认引用的规则,和会话认「被点名的
- * 特征」是同一条:主动引用接上了特征的,以及自动匹配上的;主动引用是边界,它里面套着的短名字不另算;只认现在的名字),
- * 编辑器照它在字底下画线——有定义的实线、没定义的虚线。
+ * 特征」是同一条:主动引用接上了特征的,以及自动匹配上的;主动引用是边界,它里面套着的短名字不另算;只认现在的名字;
+ * 退出的那几处不算,它们也是边界),编辑器照它在字底下画线——有定义的实线、没定义的虚线。
+ *
+ * 退出(annotate/exits.ts):行里的 {exit} 和记录上的 note_exits 一起算。用过特征的处数照认引用的规则,退出的不算;
+ * 原子的处数照旧只数原话里的原子元素(行里的退出已不是原子;盲看标记上由 note_exits 退出的原子仍在它的原话里、照旧算
+ * 一处,和对照窗 annotate/atomPeek.ts 翻的是同一批,在那里能恢复)。
  *
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
  */
 import { counted, mentions, trimName, utf16Offsets, type MentionKind } from './mentions'
-import { idSeq, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState } from './model'
+import { copyBody, idSeq, isAtomPart, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
+import { bodyMarks, recordMentionLines, type AtomBody, type Span } from './exits'
 
 /** 一次最多列几条(D1,待验证)。 */
 export const HINT_MAX = 8
@@ -115,6 +120,7 @@ interface Rec {
   end: string
   lines?: readonly AnnLine[]
   note?: string
+  note_exits?: readonly NoteExit[]
   nodes?: readonly string[]
   share: boolean
 }
@@ -125,11 +131,11 @@ function recordsOf(state: AnnState): Rec[] {
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
       out.push({ id: f.id, kind: 'feedback', symbol: c.symbol, pattern: f.pattern, start: f.start, end: f.end, lines: f.lines,
-                 note: f.note, nodes: f.nodes, share: f.source === 'picked' })
+                 note: f.note, note_exits: f.note_exits, nodes: f.nodes, share: f.source === 'picked' })
     }
     for (const s of c.samples) {
       out.push({ id: s.id, kind: 'sample', symbol: c.symbol, pattern: s.pattern, start: s.date, end: s.date, lines: s.lines,
-                 note: s.note, share: false })
+                 note: s.note, note_exits: s.note_exits, share: false })
     }
   }
   return out
@@ -154,16 +160,16 @@ export function buildHintPool(state: AnnState): HintPool {
     ;(r.lines ?? []).forEach((l, k) => {
       const nodes = (l.nodes ?? []).map(b => b.node)
       for (const e of l.body) {
-        if (typeof e === 'string') continue
+        if (!isAtomPart(e)) continue
         const a = atoms.get(e.atom) ?? { kind: 'atom' as const, key: `atom:${e.atom}`, text: e.atom, places: [] }
         addPlace(a.places, placeOf(r, nodes))
         atoms.set(e.atom, a)
       }
       // 没字的行不当整行;只有一个原子的行也不当(和那个原子重了,挑原子就是)
-      if (!lineText(l).trim() || (l.body.length === 1 && typeof l.body[0] !== 'string')) return
+      if (!lineText(l).trim() || (l.body.length === 1 && isAtomPart(l.body[0]))) return
       const issue = r.share && l.issue ? l.issue : null
       const key = issue ? `issue:${issue}` : `${r.id}#${k}`
-      const g = groups.get(key) ?? { body: l.body.map(e => (typeof e === 'string' ? e : { atom: e.atom })), issue,
+      const g = groups.get(key) ?? { body: copyBody(l.body), issue,
                                      places: [], members: [] }
       addPlace(g.places, placeOf(r, nodes))
       g.members.push({ rec: r, line: k, from: l.from, nodes })
@@ -171,16 +177,17 @@ export function buildHintPool(state: AnnState): HintPool {
     })
   }
   // 特征用过几处:和画线同一条认法(annotate/mentions.ts),有「平台交界放量」这个特征时,写它的那一处不给「放量」记;
-  // 主动引用「持续放量」里的「放量」也不记
-  const fidsIn = (body: readonly AnnBodyPart[] | string, kind: MentionKind) =>
-    new Set(mentions(body, kind, state.features).filter(counted).flatMap(m => m.fids))
+  // 主动引用「持续放量」里的「放量」也不记;退出的那几处(行里的、note_exits 的)不记
+  const fidsIn = (body: AtomBody, exits: readonly Span[], kind: MentionKind) =>
+    new Set(mentions(body, kind, state.features, { exits }).filter(counted).flatMap(m => m.fids))
   const usedAt = new Map<string, HintPlace[]>()
   const use = (fids: Set<string>, place: () => HintPlace) => {
     for (const id of fids) addPlace(usedAt.get(id) ?? usedAt.set(id, []).get(id)!, place())
   }
   for (const r of recs) {
-    if (r.lines) for (const l of r.lines) use(fidsIn(l.body, r.kind), () => placeOf(r, (l.nodes ?? []).map(b => b.node)))
-    else use(fidsIn(r.note ?? '', r.kind), () => placeOf(r, [...(r.nodes ?? [])]))
+    for (const m of recordMentionLines(r)) {
+      use(fidsIn(m.body, m.exits, r.kind), () => placeOf(r, m.line ? (m.line.nodes ?? []).map(b => b.node) : [...(r.nodes ?? [])]))
+    }
   }
   const features: Entry[] = state.features.map(f =>
     ({ kind: 'feature' as const, key: `feature:${f.id}`, text: f.name, places: [...(usedAt.get(f.id) ?? [])],
@@ -191,7 +198,7 @@ export function buildHintPool(state: AnnState): HintPool {
     // 挑来的那一处:最早写下这一行的(没有 from 的里序号最小的;都有 from 时取序号最小的)
     const src = [...g.members].sort((a, b) => Number(!!a.from) - Number(!!b.from) || idSeq(a.rec.id) - idSeq(b.rec.id))[0]
     const e: Entry = {
-      kind: 'line', key: `line:${key}`, text: g.body.map(x => (typeof x === 'string' ? x : x.atom)).join(''), places: g.places,
+      kind: 'line', key: `line:${key}`, text: lineText(g), places: g.places,
       line: { issue: g.issue, from: src.rec.id, line: src.line, share: g.members.some(m => m.rec.share),
               nodes: src.nodes, body: g.body },
     }
@@ -323,25 +330,29 @@ export function triggerHints(pool: HintPool, ctx: HintCtx, q: string): HintItem[
   return [...pickFrom(pool.atoms), ...pickFrom(pool.features)]
 }
 
-/** 原话里的一处特征名:[s, e) 是它在这一行里的位置,name 是对上的名字,definition 是那个特征的定义(没写为 null)。 */
-export interface FeatureMark { s: number; e: number; name: string; definition: string | null }
+/** 原话里的一处特征名:[s, e) 是它在这一行里的位置,name 是对上的名字,definition 是那个特征的定义(没写为 null),
+ *  state 是主动引用(marked)还是自动匹配(auto_matched)。 */
+export interface FeatureMark { s: number; e: number; name: string; definition: string | null; state: 'marked' | 'auto_matched' }
 
 /**
  * 一行原话里引用了特征的各处(规则见模块说明「原话里的特征名」;认法是 annotate/mentions.ts 的 mentions,这里只把
  * 算数的那几处——主动引用接上了特征的、自动匹配上的——换成画线要的样子)。[s, e) 换成这一行的字(JS 字串)里的位置;
  * name 是那个特征现在的名字,几个特征同名时取有定义的那个的定义。
- * @param body 这一行原话(字串与原子交替;编辑时由 annotate/atomText.ts 的 bodyOf 从字与原子区间拼出)
+ * @param body 这一行原话(字串、原子与退出交替;编辑时由 annotate/atomText.ts 的 bodyOf 从字与原子、退出区间拼出),
+ *   行里的退出不算、也是边界
  * @param features 认引用用的特征清单(HintPool.featureList)
  * @param kind 这一行写在哪种记录里(不给为 feedback)
  */
 export function featureMarks(body: readonly AnnBodyPart[], features: readonly AnnFeature[],
                              kind: MentionKind = 'feedback'): FeatureMark[] {
-  const at = utf16Offsets(body.map(e => (typeof e === 'string' ? e : e.atom)).join(''))
+  const flat = bodyMarks(body)
+  const at = utf16Offsets(flat.text)
   const byId = new Map(features.map(f => [f.id, f]))
-  return mentions(body, kind, features).filter(counted).map((m) => {
+  return mentions(flat.body, kind, features, { exits: flat.exits }).filter(counted).map((m) => {
     const fs = m.fids.map(id => byId.get(id)!)
     const f = fs.find(x => x.definition?.trim()) ?? fs[0]
-    return { s: at[m.s], e: at[m.e], name: trimName(f.name), definition: f.definition?.trim() ? f.definition! : null }
+    return { s: at[m.s], e: at[m.e], name: trimName(f.name), definition: f.definition?.trim() ? f.definition! : null,
+             state: m.state === 'marked' ? 'marked' : 'auto_matched' }
   })
 }
 

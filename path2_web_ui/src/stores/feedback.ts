@@ -78,7 +78,7 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getFeedbackStatus } from '../api'
-import { chartOf, findFeedback, type AnnState } from '../annotate/model'
+import { chartOf, findFeedback, type AnnState, type NoteExit } from '../annotate/model'
 import {
   findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
   posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, sharedPlaces, nodeChoices,
@@ -86,7 +86,7 @@ import {
   type IssueGroup,
 } from '../annotate/feedback'
 import {
-  blankLine, draftNodes, draftText, fromNote, fromStored, linesToStore, needsLines, toStoredLines, type DraftLine,
+  blankLine, draftNodes, draftText, fromNote, fromStored, linesToStore, needsLines, noteExitsOf, toStoredLines, type DraftLine,
 } from '../annotate/draftLines'
 import type { HintSource } from '../annotate/hints'
 import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
@@ -119,9 +119,13 @@ export interface FeedbackPanel extends FeedbackRange {
  *  另一份相交(存储只许一份,整批会被拒)。 */
 export type PanelProblem = FeedbackProblem | 'cut'
 
-/** 旧形状要比、要存的内容:各行连起来的字、原来点出的 node(issue 比的就是它们)。 */
-function oldContent(p: FeedbackPanel): { note: string; nodes: string[] } {
-  return { note: draftText(p.lines), nodes: p.legacy }
+/** 旧形状要比、要存的内容:各行连起来的字、原来点出的 node、字上的退出(issue 比的就是它们;退出写成文字之外的清单,
+ *  对的是去掉首尾空白后存下的那段 note,annotate/draftLines.ts 的 noteExitsOf)。 */
+function oldContent(p: FeedbackPanel): { note: string; nodes: string[]; note_exits?: NoteExit[] } {
+  const exits = noteExitsOf(p.lines, true)
+  const out: { note: string; nodes: string[]; note_exits?: NoteExit[] } = { note: draftText(p.lines), nodes: p.legacy }
+  if (exits.length) out.note_exits = exits
+  return out
 }
 
 /** 眼下用着的全部 issue 值:旧形状的顶层 issue 与各行上的共享标识(取新值时不能撞上任何一个)。 */
@@ -315,7 +319,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const hit = ann.state ? findFeedback(ann.state, id) : null
     if (!hit || hit.feedback.source !== 'picked' || hit.feedback.pattern !== ann.currentPattern) return false
     const fb = hit.feedback
-    const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '')
+    const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '', fb.note_exits)
     const p: FeedbackPanel = {
       symbol: hit.chart.symbol, start: fb.start, end: fb.end, target: fb.target,
       editingId: fb.id, lines, cur: lines.length - 1, legacy: fb.lines ? [] : [...(fb.nodes ?? [])], link: issueKey(fb),
@@ -340,7 +344,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if (!p || !g) return
     const { link, ...rest } = p
     if (link === key) { panel.value = rest; return }
-    const lines = fromNote(g.note)
+    const lines = fromNote(g.note, g.note_exits)
     panel.value = { ...rest, lines, cur: lines.length - 1, legacy: [...g.nodes], link: key }
   }
 
@@ -442,6 +446,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const draft: FeedbackDraft & { id: string } = { id, symbol: hit.chart.symbol, start, end, target: 'range', reference,
                                                      note: f.note, nodes: f.nodes, issue: f.issue }
     if (f.lines) draft.lines = f.lines
+    else if (f.note_exits) draft.note_exits = f.note_exits
     const problems = saveProblems(draft)          // 按新建查:改了起止的必须带重取的 reference
     if (problems.includes('reference')) return null
     if (problems.includes('note')) {

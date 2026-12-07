@@ -52,8 +52,8 @@ import { feedbackDaysLines } from '../render/feedbackStrip'
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { TRAIN_END } from './directLinks'
 import {
-  copyAnnLine, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart, type AnnCut, type AnnFeedback,
-  type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget,
+  copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, isAtomPart, lineText, linesNodes, linesNote, type AnnChart,
+  type AnnCut, type AnnFeedback, type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget, type NoteExit,
 } from './model'
 
 /** 反馈落成的那段日期(还没作答):股票、起止、从哪来;family 另带这一族的起点日期;基准 event 起止 reference
@@ -76,6 +76,8 @@ export interface FeedbackDraft extends FeedbackRange {
   nodes?: string[]
   issue?: string | null
   lines?: AnnLine[]
+  /** 旧形状 note 上的退出(文字之外的清单;对的是存下的那段 note,即去掉首尾空白后的);带 lines 的不带它 */
+  note_exits?: NoteExit[]
 }
 
 /** 后端状态接口给的一条去掉编号(stores/feedback.ts 按编号存):status 读不到行情时为 null。 */
@@ -279,7 +281,8 @@ export function saveProblems(d: FeedbackDraft, editing = false): FeedbackProblem
  * reference 有才带;source 恒为 picked。记录的出处(编号、pattern、app、app 版本)由调用方给。
  * - 带 lines(新形状):lines 拷一份,note 与 nodes 由它派生(linesNote 不 trim,同后端比对;nodes 有才带),
  *   不带顶层 issue(共享标识挂在行上);
- * - 不带(旧形状):理由去掉首尾空白(保存条件保证非空);nodes 点了才带;issue 有才带。
+ * - 不带(旧形状):理由去掉首尾空白(保存条件保证非空);nodes 点了才带;issue 有才带;note_exits 有才带(它对的就是
+ *   去掉首尾空白后的这段,由调用方照它算好)。
  */
 export function draftToFeedback(d: FeedbackDraft, origin: { id: string; pattern: string; app_id: string; app_ver: string }): AnnFeedback {
   const fb: AnnFeedback = {
@@ -295,6 +298,7 @@ export function draftToFeedback(d: FeedbackDraft, origin: { id: string; pattern:
     if (note) fb.note = note
     if (d.nodes?.length) fb.nodes = [...d.nodes]
     if (d.issue) fb.issue = d.issue
+    if (d.note_exits?.length) fb.note_exits = copyNoteExits(d.note_exits)
   }
   if (d.target === 'family' && d.family_start) fb.family_start = d.family_start
   if (d.reference) fb.reference = copyReference(d.reference)
@@ -367,8 +371,9 @@ export function sortFeedbackRows(rows: readonly FeedbackRow[],
 
 // ── issue:几处反馈共享同一份内容 ──
 
-/** 一个 issue 的内容(issue 之间比的就是它):理由、点出的 node。 */
-export interface IssueContent { note?: string; nodes?: readonly string[] }
+/** 一个 issue 的内容(issue 之间比的就是它):理由、点出的 node、理由上的退出(文字之外的清单;后端 issue_diverged
+ *  同样比它)。 */
+export interface IssueContent { note?: string; nodes?: readonly string[]; note_exits?: readonly NoteExit[] }
 
 /** 一个 issue:组键、记录上的 issue 值(各处都不带时为 null,即只有一处、还没和谁共享过)、内容、它的各处。 */
 export interface IssueGroup {
@@ -376,6 +381,8 @@ export interface IssueGroup {
   issue: string | null
   note: string
   nodes: string[]
+  /** 理由上的退出(组里第一处的;没有为 []) */
+  note_exits: NoteExit[]
   rows: FeedbackRow[]
 }
 
@@ -393,7 +400,8 @@ export function issueGroups(rows: readonly FeedbackRow[]): IssueGroup[] {
     const g = byKey.get(key)
     if (g) g.rows.push(r)
     else byKey.set(key, { key, issue: f.source === 'picked' ? f.issue ?? null : null,
-                          note: f.note ?? '', nodes: [...(f.nodes ?? [])], rows: [r] })
+                          note: f.note ?? '', nodes: [...(f.nodes ?? [])], note_exits: copyNoteExits(f.note_exits ?? []),
+                          rows: [r] })
   }
   return [...byKey.values()]
 }
@@ -410,11 +418,15 @@ export function issueChoices(rows: readonly FeedbackRow[], selfId: string | null
   return groups.sort((a, b) => recent(b) - recent(a) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
 }
 
-/** 两份内容一样不一样:note 去首尾空白后比,nodes 按集合比(不论顺序)。 */
+/** 两份内容一样不一样:note 去首尾空白后比,nodes、note_exits 按集合比(不论顺序;同后端 issue_diverged)。 */
 export function sameContent(a: IssueContent, b: IssueContent): boolean {
   if ((a.note ?? '').trim() !== (b.note ?? '').trim()) return false
-  const x = new Set(a.nodes ?? []), y = new Set(b.nodes ?? [])
-  return x.size === y.size && [...x].every(n => y.has(n))
+  const sameSet = (p: readonly string[], q: readonly string[]) => {
+    const x = new Set(p), y = new Set(q)
+    return x.size === y.size && [...x].every(n => y.has(n))
+  }
+  const key = (e: NoteExit) => JSON.stringify([e.line, e.line_nth, e.text, e.nth])
+  return sameSet(a.nodes ?? [], b.nodes ?? []) && sameSet((a.note_exits ?? []).map(key), (b.note_exits ?? []).map(key))
 }
 
 /** 新的 issue 值:`i-<机器名>-<n>`,n = used(眼下全部 issue 值)里同机器名的最大序号加一,没有则 1。 */
@@ -434,7 +446,7 @@ export type IssueChoice = 'all' | 'only_this'
 
 /**
  * 一次保存的安排:issue 是这一处要带的 issue 值(null 即不带);others 是同一批里还要改的别的处(编号),
- * 它们的 note、nodes 换成这一处的、issue 换成同一个值(并改写成不带 answer、不带 dag 的形状),其余不动;ask 为真表示还得先问 all / only_this,这次不存。
+ * 它们的 note、nodes、note_exits 换成这一处的、issue 换成同一个值(并改写成不带 answer、不带 dag 的形状),其余不动;ask 为真表示还得先问 all / only_this,这次不存。
  */
 export interface IssueSavePlan { ask: boolean; issue: string | null; others: string[] }
 
@@ -523,7 +535,7 @@ export function groupsOf(f: AnnFeedback): Omit<FeedbackGroup, 'rows'>[] {
   const out: Omit<FeedbackGroup, 'rows'>[] = []
   const add = (g: Omit<FeedbackGroup, 'rows'>) => { if (!out.some(x => x.key === g.key)) out.push(g) }
   f.lines.forEach((l, k) => {
-    const atoms = l.body.flatMap(e => (typeof e === 'string' ? [] : [e.atom]))
+    const atoms = l.body.flatMap(e => (isAtomPart(e) ? [e.atom] : []))
     for (const a of atoms) add({ kind: 'atom', key: `atom:${a}`, text: a, nodes: [] })
     if (!atoms.length) add({ kind: 'line', key: l.issue || `${f.id}/${k + 1}`, text: lineText(l), nodes: [] })
   })

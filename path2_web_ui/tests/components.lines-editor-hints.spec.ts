@@ -11,12 +11,12 @@ import LinesEditor, { type LinesOps } from '../src/components/LinesEditor.vue'
 import { mergeUp, setText, splitLine, toStoredLines, withText, type DraftLine } from '../src/annotate/draftLines'
 import { buildHintPool, type ForeignSource, type HintSource, type LinePick } from '../src/annotate/hints'
 import { fromBody } from '../src/annotate/atomText'
-import type { AnnFeedback, AnnLine, AnnLineNode, AnnState } from '../src/annotate/model'
+import { lineText, type AnnFeedback, type AnnLine, type AnnLineNode, type AnnState } from '../src/annotate/model'
 
 const blk = (node: string): AnnLineNode => ({ node, seen: [], ver: 'v1' })
 const fb = (id: string, lines: AnnLine[], start = '2025-01-06'): AnnFeedback => ({
   id, pattern: 'p', app_id: 'app1', app_ver: 'v1', start, end: start, target: 'point', source: 'picked', lines,
-  note: lines.map(l => l.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')).join('\n'),
+  note: lines.map(l => lineText(l)).join('\n'),
 })
 const STATE: AnnState = {
   machine: 'pc', data_fingerprint: null, patterns: [{ name: 'p' }],
@@ -41,7 +41,7 @@ async function mountEditor(start: DraftLine[], extra: { foreign?: (ForeignSource
   const picks: LinePick[] = []
   const ops: LinesOps = {
     focus: (i) => { cur.value = i },
-    setText: (i, text, atoms) => { lines.value = setText(lines.value, i, text, atoms); return cur.value },
+    setText: (i, text, atoms, exits) => { lines.value = setText(lines.value, i, text, atoms, exits); return cur.value },
     split: (i, at) => { lines.value = splitLine(lines.value, i, at); cur.value = i + 1 },
     mergeUp: (i) => { const r = mergeUp(lines.value, i); if (!r) return null; lines.value = r.lines; return r.caret },
     restore: (ls, c) => { lines.value = ls; cur.value = c },
