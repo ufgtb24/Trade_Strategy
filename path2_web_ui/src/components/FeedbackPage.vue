@@ -173,7 +173,8 @@
  *   (pattern_definition,一个 pattern 的定义算一处)、盲看标记里的(blind_kept,改不了,照原样留下);confirm 一批存完(stores/annotation.ts 的 atomToText),各处的这些主动引用都变回
  *   普通文字、这个特征的自动匹配关掉,这一组随之没了,图上方出一行 to text … undo(components/AnnotationNotices.vue);
  *   cancel 收起。只靠自动匹配成的组 group 等都是 0,confirm 只关自动匹配。
- *   同时只开一行确认。有面板开着没存时(stores/openDrafts.ts:反馈面板、副图 band 上起的 cut 面板、样本 note 有没存的改动)
+ *   同时只开一行确认。有面板开着没存时(stores/openDrafts.ts:反馈面板、副图 band 上起的 cut 面板、样本 note 与 pattern
+ *   定义有没存的改动)
  *   按钮和 confirm 都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动时,存完按存下的重开(它的草稿不再带这个原子)。
  * - 确认行多写 `auto_match → false`(已经关着时不写),撤销时一起重新打开。这个特征的自动匹配关着时(all to text 之后
  *   又亲手标了它),组头下多一行 `auto_match: false`,点了重新打开(同名的几条一起开)。只靠自动匹配成的组在关掉之后
@@ -328,7 +329,7 @@ function reopen(g: FeedbackGroup): void {
 }
 /** 一个特征组的主动引用写成的各种字:接上特征的照认引用的规则取(现在的名字、旧名);没接上的只有组上的字 */
 const wordsOf = (g: FeedbackGroup): string[] => (ann.view ? toTextWords(ann.view, g.text, g.fids) : [g.text])
-/** 一个特征组的主动引用在哪几处(四类) */
+/** 一个特征组的主动引用在哪几处(五类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
   (ann.state ? atomPlaces(ann.state, wordsOf(g), ann.currentPattern) : { group: [], samples: [], other: [], patterns: [], blind: [] })
 /** all to text:在这一组下开 / 收确认行(同时只开一行,rename 的确认也收起);有面板开着没存时不做事。 */

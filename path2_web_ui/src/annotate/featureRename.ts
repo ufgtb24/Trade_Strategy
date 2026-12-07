@@ -42,7 +42,7 @@ import { recordMentionLines } from './exits'
 import { markedWordsOf, nameTakenByOther } from './featureRecords'
 import { mentions, trimName, type Mention, type MentionKind } from './mentions'
 import {
-  baseOf, copyBody, featureValue, isAtomPart, partText,
+  baseOf, copyBody, definitionEditable, featureValue, isAtomPart, partText,
   type AnnBodyPart, type AnnFeature, type AnnLine, type AnnOp, type AnnRead, type AnnState, type NoteExit,
 } from './model'
 
@@ -77,7 +77,7 @@ function textRecords(state: AnnState): TextRec[] {
   for (const p of state.patterns) {
     const rec = p.definition_lines ? { lines: p.definition_lines as AnnLine[] } : { note: p.definition }
     if (rec.lines || rec.note) {
-      out.push({ kind: 'pattern_definition', bucket: 'pattern_definition', editable: !p.definition?.includes('\r'), rec })
+      out.push({ kind: 'pattern_definition', bucket: 'pattern_definition', editable: definitionEditable(p), rec })
     }
   }
   for (const f of state.features) {

@@ -8,8 +8,9 @@
  * (annotate/patternDefinition.ts 的 definitionDraft);opens 每打开一次加一(编辑器据此清空撤销栈);since 记下打开时各行的
  * 样子,改过没有(edited)和它比。
  * - 换了当前 pattern:草稿有没存的改动时先存(这一格从来是离开就存),再按新 pattern 存下的打开;
- * - 存下的定义变了(改名、合并、all to text、换成现名与它们的撤销换了定义里的字;另一台机器同步来的):草稿没改过时按存下
- *   的重开;改过的留着,存的时候照存下的新值比。
+ * - 存下的定义变了(改名、合并、all to text、换成现名与它们的撤销换了定义里的字;另一台机器同步来的):草稿没改过、或改过
+ *   但要存的样子和变之前存下的一样(只多了首尾空白之类,openDrafts 那时不挡改名、合并)时按存下的重开;真有没存的改动的
+ *   留着,存的时候照存下的新值比。
  * 存(save):有没存的改动(dirty:各行要存的样子换进 pattern 后和存下的不一样)才存,同一批里先建亲手标旧名时选了 new
  * 的特征(fresh;stores/annotation.ts 的 savePatternDefinition),存了按存下的重开。dirty 也给 stores/openDrafts.ts:
  * 有没存的改动时改原话的那几样(撤销 all to text、改名、合并……)先等它存。discard 丢掉没存的改动、按存下的重开。
@@ -80,14 +81,22 @@ export const usePatternDefinitionStore = defineStore('patternDefinition', () => 
     if (dirty.value) save()
     open(name)
   }, { immediate: true })
-  // 存下的定义变了(或标注刚读到):没改过的草稿按存下的重开
+  // 存下的定义变了(或标注刚读到):没改过的草稿按存下的重开;改过、但要存的样子和变之前存下的一样(比如只多敲了首尾
+  // 空白,Enter 时没写)也重开——不然它会拿变之前的字去比新存下的,算成有没存的改动,下次存就把改名、合并换掉的字写回去
   const storedKey = computed(() => {
     const name = ann.currentPattern
     if (!ann.state || name === null) return null
     const p = patternOf(name)
     return p ? JSON.stringify(patternValue(p)) : ''
   })
-  watch(storedKey, () => { if (!edited.value) open(ann.currentPattern) })
+  /** 草稿要存的样子和 key(storedKey 的一个值)那份存下的定义一样。 */
+  function savesAs(key: string | null | undefined): boolean {
+    const d = draft.value
+    if (!d || !key) return false
+    const p = JSON.parse(key) as AnnPattern
+    return p.name === d.pattern && sameDefinition(p, definitionToSave(d.lines, p.definition ?? ''))
+  }
+  watch(storedKey, (_, before) => { if (!edited.value || savesAs(before)) open(ann.currentPattern) })
 
   // ── 交给编辑器的改动(同 stores/lineDraft.ts 的那几样,没有行首) ──
 

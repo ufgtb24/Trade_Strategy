@@ -468,6 +468,10 @@ export function featureValue(f: AnnFeature): Record<string, unknown> {
 // 用换行连起来;一处原子、退出都没有就不带 definition_lines(后端 store.py「退出、自动匹配开关、pattern 定义里的引用」,
 // 对不上整批拒收)。页面上写 pattern 的地方(定义的编辑器、改名、合并、all to text、换成现名与它们的撤销)都经下面三个函数。
 
+/** pattern 定义能不能带引用、被改写(all to text、改名、合并、换成现名都照它):后端行里的字串不收回车符,定义里有回车符
+ *  的照原样留下。 */
+export const definitionEditable = (p: AnnPattern): boolean => !p.definition?.includes('\r')
+
 /** pattern 定义的各行:存了带引用的(definition_lines)就是它(拷一份);没存的由纯文字按换行拆,每行一个字串(空行为
  *  空的原话);没有定义为 []。同后端 store.definition_lines。 */
 export function patternLines(p: AnnPattern): AnnLine[] {

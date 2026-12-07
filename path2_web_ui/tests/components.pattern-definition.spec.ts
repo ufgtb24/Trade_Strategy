@@ -211,6 +211,29 @@ describe('草稿跟着存下的走', () => {
     expect(pd.dirty).toBe(true)
   })
 
+  it('只多敲了首尾空白(Enter 没写)后改名:草稿按改名后存下的重开,离开时不把旧名写回去', async () => {
+    const ann = await setup()
+    const pd = usePatternDefinitionStore()
+    const [first] = areas()
+    await place(first, 0)
+    await type(first, '  右侧在企稳后站上新平台', 2)
+    key(first, 'Enter')
+    await saved(ann)
+    expect(fake.batches).toEqual([])
+    expect(pd.dirty).toBe(false)
+    expect(useOpenDrafts().value).toEqual([])                // 改名不被挡
+    expect(ann.renameFeature('w-pc-1', '新平台', true)).toBe('ok')
+    await saved(ann)
+    expect(patternOp(fake.batches[0]).value.definition).toBe('右侧在企稳后新平台\n大涨幅，放量')
+    expect(pd.text).toBe('右侧在企稳后新平台\n大涨幅，放量')
+    expect(pd.dirty).toBe(false)
+    areas()[0].focus()
+    areas()[0].blur()
+    w!.unmount(); w = null
+    await saved(ann)
+    expect(fake.batches).toHaveLength(1)
+  })
+
   it('有没存的改动时算开着的面板;换当前 pattern 前先存', async () => {
     const ann = await setup()
     const open = useOpenDrafts()

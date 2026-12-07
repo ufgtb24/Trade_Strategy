@@ -68,7 +68,7 @@
  * 一个特征的主动引用在所有地方一起退回普通文字(侧栏 feedback 页特征组的 `all to text`,原子反馈 spec 第 7 节、
  * `.scratch/feature-unification/spec.md` 第 4、8 节;改哪几处、怎么撤见 annotate/atomToText.ts),或特征改名一次改全
  * (同一 spec 第 6 节;改哪几处见 annotate/featureRename.ts):
- * - atomToText:一批改完用户自己挑的反馈(不分 pattern)与样本里这个特征的主动引用(写着现在的名字、照名字历史认到
+ * - atomToText:一批改完用户自己挑的反馈(不分 pattern)、样本与 pattern 定义里这个特征的主动引用(写着现在的名字、照名字历史认到
  *   它的旧名;没接上特征的组只有组上的字),盲看标记照原样;记下「最近一次退回」
  *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
  * - renameFeature(特征页的 ✎、侧栏特征组组头的 `rename`,确认在 components/FeatureRename.vue):同一批改特征记录的名字,

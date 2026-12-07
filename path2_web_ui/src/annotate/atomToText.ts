@@ -30,7 +30,7 @@
  */
 import { bodyHasAtom, bodyWithoutAtom, sameBody } from './atomText'
 import {
-  baseOf, copyAnnLine, copyBody, feedbackValue, linesNote, patternLines, patternValue, sampleValue, withDefinitionLines,
+  baseOf, copyAnnLine, copyBody, definitionEditable, feedbackValue, linesNote, patternLines, patternValue, sampleValue, withDefinitionLines,
   withSampleNote,
   type AnnBodyPart, type AnnLine, type AnnOp, type AnnRead, type AnnState,
 } from './model'
@@ -61,7 +61,7 @@ const hasAny = (body: readonly AnnBodyPart[], words: readonly string[]) => words
 const uses = (lines: readonly AnnLine[] | undefined, words: readonly string[]) => (lines ?? []).some(l => hasAny(l.body, words))
 
 /**
- * 用到原子的各处,按四类分开(编号按标注里的先后)。
+ * 用到原子的各处,按五类分开(编号按标注里的先后;pattern 定义按名字)。
  * @param state 标注状态
  * @param words 主动引用的字(几种字都算这一个,见模块说明)
  * @param pattern 当前 pattern(null 为 unsorted:那时没有 group,用户自己挑的反馈都算 other)
@@ -162,7 +162,7 @@ export function editableRecords(state: AnnState): Map<string, Touched> {
     }
   }
   for (const p of state.patterns) {
-    if (p.definition && !p.definition.includes('\r')) {
+    if (p.definition && definitionEditable(p)) {
       out.set(`pattern:${p.name}`, { kind: 'pattern', id: p.name, lines: patternLines(p), changed: false })
     }
   }
