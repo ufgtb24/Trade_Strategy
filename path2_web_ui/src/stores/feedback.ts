@@ -611,9 +611,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
   /** 用户自己挑的全部反馈(全部股票、全部 pattern,含还没存完的):共享的一行按它找别处(后端校验不分 pattern)。 */
   const allPicked = computed<FeedbackRow[]>(() => (ann.state?.charts ?? [])
     .flatMap(c => (c.feedback ?? []).filter(f => f.source === 'picked').map(feedback => ({ symbol: c.symbol, feedback }))))
-  /** 交给原话编辑器的提示来源:候选、当前 pattern、正在改的这条(它自己的行不当整行候选);没开面板为 null。 */
+  /** 交给原话编辑器的提示来源:候选、当前 pattern 与它的 mapping 写了的特征、正在改的这条(它自己的行不当整行候选);
+   *  没开面板为 null。 */
   const panelHints = computed<HintSource | null>(() => (panel.value
-    ? { pool: lineDraft.hintPool.value, pattern: ann.currentPattern, selfId: panel.value.editingId ?? null } : null))
+    ? { pool: lineDraft.hintPool.value, pattern: ann.currentPattern, mapped: lineDraft.mappedOf(ann.currentPattern),
+        selfId: panel.value.editingId ?? null } : null))
   /** 共享的一行在保存时要不要先问(还没选 all / only this 时的安排);存成旧形状时为 null。 */
   const panelLinePlan = computed<LineSharePlan | null>(() => {
     const p = panel.value

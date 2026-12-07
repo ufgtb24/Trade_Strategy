@@ -91,27 +91,28 @@
                     @beforeinput="onBeforeInput(i, $event)" @compositionstart="onCompStart(i)" @compositionend="onCompEnd(i)"
                     @keyup="onSelChange" @mousedown="onMouseDown" @mousemove="onHover(i, $event)" @scroll="syncHl(i)" />
           <!-- 提示列表:挂在这一行下面,浮在后面几行上(不挤动面板);按下不夺焦点,光标留在原话里 -->
-          <div v-if="hint.line === i && hint.items.length" :class="['ln-hints', { up: hint.up, cols: hint.mode === 'trigger' }]"
+          <div v-if="hint.line === i && hint.items.length" :class="['ln-hints', { up: hint.up, browse: hint.mode === 'trigger' }]"
                :data-testid="`${tid}-hints`" :data-mode="hint.mode" @mousedown.prevent>
-            <div v-for="col in hintCols" :key="col.kind" class="ln-hint-col" :data-testid="`${tid}-hint-col`" :data-col="col.kind">
-              <div v-if="col.head" class="ann-sym ln-hint-head">{{ col.head }}</div>
-              <div v-for="{ it, k } in col.items" :key="it.key" :class="['ln-hint', { on: k === hint.active }]"
-                   :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-text="it.text" :data-places="it.places"
-                   :data-on="String(k === hint.active)" :title="tipText(hintTitle(it))" @click="pickHint(it)">
-                <span v-if="!col.head" class="ann-sym ln-hint-kind">{{ it.kind }}</span>
-                <span :class="['ln-hint-text', it.kind === 'atom' ? 'is-atom' : 'ann-biz',
-                               col.head && it.kind === 'feature' ? (it.definition?.trim() ? 'ln-feat is-def' : 'ln-feat is-nodef') : '']"
-                ><template v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
-                  v-else>{{ part.text }}</template></template></span>
-                <span v-if="col.head && it.kind === 'feature' && glossOf(it.definition)" class="ln-hint-gloss">{{ glossOf(it.definition) }}</span>
-                <span v-else-if="col.head && it.kind === 'feature'" class="ann-nil ln-hint-gloss">no def</span>
-                <span class="ann-grow" />
-                <button v-if="it.kind === 'atom' && openPlaces" type="button" class="ann-sym ln-hint-places ln-hint-peek"
-                        :data-testid="`${tid}-hint-places`" :title="tipText(HINT_PLACES_HINT)"
-                        @click.stop="openPlaces(it.text)">{{ it.places }}</button>
-                <span v-else class="ann-sym ln-hint-places">{{ it.places }}</span>
-              </div>
-              <div v-if="col.head && !col.items.length" class="ann-nil ln-hint-none">none</div>
+            <div v-for="(it, k) in hint.items" :key="it.key" :class="['ln-hint', { on: k === hint.active, seen: !!it.seen }]"
+                 :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-seen="it.seen ?? ''" :data-text="it.text"
+                 :data-places="it.places" :data-on="String(k === hint.active)" :title="tipText(hintTitle(it))" @click="pickHint(it)">
+              <span class="ann-sym ln-hint-kind">{{ it.seen ?? it.kind }}</span>
+              <span :class="['ln-hint-text', 'ann-biz', it.kind === 'feature' ? (it.definition?.trim() ? 'ln-feat is-def' : 'ln-feat is-nodef') : '']"
+              ><template v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
+                v-else>{{ part.text }}</template></template></span>
+              <span class="ann-grow" />
+              <template v-if="it.seen">
+                <span class="ann-sym ln-hint-places" :data-testid="`${tid}-hint-boxes`" :title="tipText(SEEN_BOX_HINT)"
+                >box×{{ it.box }} · attr×{{ it.attr }}</span>
+                <span class="ann-sym ln-hint-places" :data-testid="`${tid}-hint-words`" :title="tipText(SEEN_WORDS_HINT)"
+                >words×{{ it.places }}</span>
+              </template>
+              <button v-else-if="it.kind === 'feature' && it.peek && openPlaces" type="button" class="ann-sym ln-hint-places ln-hint-peek"
+                      :data-testid="`${tid}-hint-places`" :data-peek="it.peek" :title="tipText(HINT_PLACES_HINT)"
+                      @click.stop="openPlaces(it.peek)">{{ it.places }}</button>
+              <span v-else class="ann-sym ln-hint-places">{{ it.places }}</span>
+              <span v-if="hint.mode === 'trigger' && !it.seen && glossOf(it.definition)" class="ln-hint-gloss">{{ glossOf(it.definition) }}</span>
+              <span v-else-if="hint.mode === 'trigger' && !it.seen" class="ann-nil ln-hint-gloss">no def</span>
             </div>
           </div>
         </div>
@@ -181,9 +182,9 @@
  *   退着,改到它里面的字只去掉这一处退出的标记。这一行和别处共享时,存的时候照共享的规矩问 all / only this
  *   (退出算内容变了,装它的一方管);
  * - 对照窗(装它的一方给了 openPlaces 与 hints 时;spec 第 1 节「对照窗」):`to text` 右边 `places n`,光标挨着或落在
- *   一个原子上时可点,n 是这个原子用过几处(同提示列表里它的处数,取自 hints);点了经 openPlaces 打开这个原子的
- *   对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着原子时写 `places`、是灰的;这个原子还没在哪一处存下
- *   (n 为 0)时也是灰的;
+ *   一个原子上时可点,n 是写着这几个字的主动引用用过几处(取自 hints 的 marked,和对照窗翻的是同一批);点了经
+ *   openPlaces 打开这个原子的对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着原子时写 `places`、是灰的;
+ *   这个原子还没在哪一处存下(n 为 0)时也是灰的;
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
  *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
  *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
@@ -196,24 +197,27 @@
  * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6);悬停在退出上:写这几个字不算引用、怎么恢复。
  * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
  *
- * 提示列表(装它的一方给了 hints 时;候选与排法见 annotate/hints.ts):
- * - 何时弹:光标在一行里、这一行挂着 node、话还空着(列这些 node 下用过的原子);或刚在这一行里敲了字(先整行、再原子
- *   和特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛)。组字中不弹(上屏后再算),选中了字、光标挪走、
- *   焦点离开、筛不中时收起;
- * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),分两列列出全部原子(左,列头 `atoms`)和全部特征(右,列头
- *   `features`;名字底下照原话里的画法画线,后面带定义的头一句,没写定义的写 `no def`);不限条数,各列比框高时各自滚,
- *   移到的那条滚进框里;↑↓ 在一列里移,←/→ 换列;接着打的字拿来筛(一列筛空了写 `none`);挑了连触发字一起换成那个
- *   原子或那个特征的名字。两列都筛不中时收起;
+ * 提示列表(装它的一方给了 hints 时;候选与排法见 annotate/hints.ts):一列,每条前面写种类(`feature`、`line`;看得见
+ * 已有的写 `same_name`、`contained`)。
+ * - 何时弹:光标在一行里、这一行挂着 node、话还空着(列这些 node 下用过的特征);或刚在这一行里敲了字(先看得见已有的,
+ *   再整行、特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛);或在一行里选中了一段能标成特征的字
+ *   (只列看得见已有的)。组字中不弹(上屏后再算),光标挪走、焦点离开、筛不中时收起;
+ * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),一列列出全部特征(名字底下照原话里的画法画线,下面一行是
+ *   定义的头一句,没写定义的写 `no def`);不限条数,比框高时在框里滚,移到的那条滚进框里;接着打的字拿来筛;挑了连
+ *   触发字一起换成那个特征的主动引用。筛不中、也没有看得见已有的时收起;
+ * - 看得见已有的(`same_name` 和敲的字同名、`contained` 名字被敲的字包含):右边写 `box×n · attr×m`(框里)与 `words×n`
+ *   (原话里),在列表最上面,和下面能挑的隔一道线。只是信息:点了不做事,↑↓ 不移到,Enter 不挑(只列着它们时 Enter
+ *   照常归装它的一方,存就是存);
  * - 原话里的特征名:这一行引用了特征的各处(annotate/hints.ts 的 featureMarks,即 annotate/mentions.ts 认引用的规则,
- *   和会话认「被点名的特征」同一条:字是某个特征现在的名字的原子整个算,原子之外的字每处取能对上的最长名字,原子里面
+ *   和会话认「被引用的特征」同一条:字是某个特征现在的名字的原子整个算,原子之外的字每处取能对上的最长名字,原子里面
  *   套着的短名字不另算)在字底下画一道黑线,有定义的实线、没定义的虚线(原子的那几个字另换成白底,免得线和原子的
  *   下边框叠在一起);悬停写这个特征的定义全文(没有就写还没有定义);
- * - 挑:↑↓ 移(第一条默认移到)、Enter 或点一下挑。原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段;
+ * - 挑:↑↓ 在能挑的那几条里移(第一条能挑的默认移到)、Enter 或点一下挑。特征插成对它的主动引用,替换正在打的那一段;
  *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
- * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期,整行另写挑来是共享还是复制;特征:释义),
- *   点它就是挑它,不跳去别处;
- * - 原子那几条右边的处数(一列、两列两种画法里是同一个元素):装它的一方给了 openPlaces 时可点,点了打开这个原子的
- *   对照窗,不挑这一条(点这一条别的地方照旧是挑),列表照旧开着、之后照常能挑;
+ * - 悬停只写信息(特征:释义、用过几处,附最近用过的那一处的股票与日期;整行:用过几处、最近那一处,另写挑来是共享
+ *   还是复制;看得见已有的:为什么列出它、它不插入),点能挑的那几条就是挑它,不跳去别处;
+ * - 特征那几条右边的处数:装它的一方给了 openPlaces、这个特征在原话里有主动引用时可点,点了按写下的字打开对照窗
+ *   (写着现在名字的,没有就写着旧名的第一个),不挑这一条(点这一条别的地方照旧是挑),列表照旧开着、之后照常能挑;
  * - Esc:装它的一方给了 holdEsc 时列表弹着就叠一层 hints,由它的 Esc 逐层退来收起;没给时自己接 Esc。Esc 收起后,
  *   正在打的那一段打完(打了标点、空白,或换了行)之前不再弹;
  * - 列表浮在这一行下面(不挤动面板;下面放不下、上面放得下时开在上面),按下不夺焦点,光标一直留在原话里。
@@ -250,16 +254,17 @@
  * `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、逐处退出的按钮 `<tid>-unmark`(data-target 是光标挨着的那一处:
  * atom / auto_matched / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
  * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带 data-atom);提示列表 `<tid>-hints`(data-mode 为
- * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
- * 原子那几条右边能点的处数 `<tid>-hint-places`;列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
+ * node / typed / trigger / mark),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
+ * data-on 是不是移到的那一条);特征那几条右边能点的处数 `<tid>-hint-places`(data-peek 是打开对照窗用的字);看得见已有的那几条右边的
+ * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
  * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched);
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { DraftLine, DraftStretch } from '../annotate/draftLines'
 import {
-  featureMarks, foreignDates, glossOf, hintQuery, matchParts, nodeHints, triggerHints, triggerQuery, typedHints,
-  type FeatureMark, type ForeignSource, type HintItem, type HintSource,
+  featureMarks, foreignDates, glossOf, hintQuery, markHints, matchParts, nodeHints, triggerHints, triggerQuery, typedHints,
+  type FeatureMark, type ForeignSource, type HintCtx, type HintItem, type HintSource,
   type LinePick,
 } from '../annotate/hints'
 import type { EscLayer } from '../annotate/escLayers'
@@ -743,9 +748,8 @@ const toTextTip = computed<Bi>(() => {
   const k = curTarget.value?.kind
   return k === 'exit' ? TO_TEXT_ON_HINT : k === 'atom' ? TO_TEXT_ATOM_HINT : k === 'auto_matched' ? TO_TEXT_AUTO_HINT : TO_TEXT_OFF_HINT
 })
-/** 光标挨着的那个原子用过几处(同提示列表里它的处数;还没在哪一处存下为 0) */
-const placesN = computed(() => (curAtom.value === null ? 0
-  : props.hints?.pool.atoms.find(a => a.text === curAtom.value)?.places.length ?? 0))
+/** 光标挨着的那个主动引用的字用过几处(写着这几个字的主动引用,和对照窗翻的是同一批;还没在哪一处存下为 0) */
+const placesN = computed(() => (curAtom.value === null ? 0 : props.hints?.pool.marked.get(curAtom.value) ?? 0))
 /** locate 点不点得了:光标挨着一个原子,而且它在侧栏有组 */
 const locatable = computed(() => curAtom.value !== null && !!props.locate?.can(curAtom.value))
 /** locate:去侧栏 feedback 页里光标挨着的那个原子的那一组 */
@@ -989,19 +993,13 @@ function addLine() {
 }
 
 // ── 提示列表(annotate/hints.ts):挂上 node、话还空着时,在一行里敲字时,或打了触发字 `[` / `【` 时弹出 ──
-/** 列表开在哪一行(-1 为没开)、列着哪几条、↑↓ 移到第几条、挑了替换这一行从哪到光标(正在打的那一段的起点;
- *  话还空着时为 0;打了触发字时是触发字的位置)、哪一种(node:挂着 node、话还空着;typed:敲字;trigger:打了触发字
- *  `[` / `【`,列全部原子) */
-const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as 'node' | 'typed' | 'trigger',
-                       up: false })
-/** 列表按列画:打了触发字时两列——左原子、右特征,各带列头(一列没有候选时写 none);别的时候一列、不带列头。
- *  k 是这一条在 hint.items 里的位置(↑↓ 移、挑都按它)。 */
-const hintCols = computed(() => {
-  const all = hint.items.map((it, k) => ({ it, k }))
-  if (hint.mode !== 'trigger') return [{ kind: 'all', head: '', items: all }]
-  return [{ kind: 'atom', head: 'atoms', items: all.filter(x => x.it.kind === 'atom') },
-          { kind: 'feature', head: 'features', items: all.filter(x => x.it.kind === 'feature') }]
-})
+/** 列表开在哪一行(-1 为没开)、列着哪几条、↑↓ 移到第几条(-1 为没有能挑的:只列着看得见已有的)、挑了替换这一行从哪
+ *  到光标(正在打的那一段的起点;话还空着时为 0;打了触发字时是触发字的位置;选中了字时是选区的起点)、哪一种(node:
+ *  挂着 node、话还空着;typed:敲字;trigger:打了触发字 `[` / `【`,列全部特征;mark:选中了一段能标成特征的字) */
+type HintMode = 'node' | 'typed' | 'trigger' | 'mark'
+const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as HintMode, up: false })
+/** 能挑的那几条在 hint.items 里的位置(看得见已有的那几条只是信息,↑↓ 不移到、Enter 不挑) */
+const pickableAt = (items: readonly HintItem[]): number[] => items.flatMap((it, k) => (it.seen ? [] : [k]))
 /** 列表最高多高(像素,.ln-hints 的 max-height 用它;再多在框里滚动):这一行下面放不下、上面放得下时列表开在上面 */
 const HINTS_MAX_H = 240
 const HINTS_MAX_CSS = `${HINTS_MAX_H}px`
@@ -1023,21 +1021,30 @@ function dismissHint() {
   if (hint.line >= 0) dismissed = { line: hint.line, start: hint.start }
   closeHint()
 }
-/** 按光标所在的那一行与光标重新算提示列表(焦点不在原话里、组字中、选中了字、没有候选时收起)。 */
+/** 按光标所在的那一行与光标(或选区)重新算提示列表(焦点不在原话里、组字中、没有候选时收起)。 */
 function refreshHint() {
   const src = props.hints
   const i = els.findIndex(el => !!el && el === document.activeElement)
   const el = i >= 0 ? els[i] : null
   const line = i >= 0 ? props.lines[i] : null
-  if (!src || !el || !line || composing || el.selectionStart !== el.selectionEnd) { closeHint(); return }
+  if (!src || !el || !line || composing) { closeHint(); return }
   const caret = el.selectionStart
-  const ctx = { pattern: src.pattern, nodes: line.nodes.map(b => b.node), selfId: src.selfId, copyOnly: src.copyOnly }
+  const ctx: HintCtx = { pattern: src.pattern, nodes: line.nodes.map(b => b.node), selfId: src.selfId, copyOnly: src.copyOnly,
+                         mapped: src.mapped }
   let items: HintItem[] = []
   let start = 0
-  let mode: 'node' | 'typed' | 'trigger' = 'node'
-  if (line.text === '') items = nodeHints(src.pool, ctx)
+  let mode: HintMode = 'node'
+  if (el.selectionStart !== el.selectionEnd) {
+    // 选中了一段能标成特征的字:只列看得见已有的(和它同名、名字被它包含的特征),标不标由用户
+    const e = el.selectionEnd
+    if (canMark(line.text, line.atoms ?? [], caret, e)) {
+      start = caret
+      mode = 'mark'
+      items = markHints(src.pool, ctx, line.text.slice(caret, e))
+    }
+  } else if (line.text === '') items = nodeHints(src.pool, ctx)
   else if (typedAt?.line === i && typedAt.caret === caret) {
-    // 打了触发字 `[` / `【`:两列列出全部原子、全部特征(后面接着打的字拿来筛;都筛不中就收起)
+    // 打了触发字 `[` / `【`:一列列出全部特征(后面接着打的字拿来筛;都筛不中就收起)
     const t = triggerQuery(line.text, line.atoms ?? [], caret)
     if (t) {
       start = t.start
@@ -1061,35 +1068,53 @@ function refreshHint() {
   hint.start = start
   hint.mode = mode
   hint.items = items
-  const k = items.findIndex(it => it.key === was)
-  hint.active = k >= 0 ? k : 0
+  const ks = pickableAt(items)
+  hint.active = ks.find(k => items[k].key === was) ?? ks[0] ?? -1
   if (!releaseEsc && props.holdEsc) releaseEsc = props.holdEsc('hints', () => { releaseEsc = null; dismissHint() })
 }
-/** 悬停:原子、整行写用过几处,附最近用过的那一处的股票与日期;特征写释义。只显示信息,点它就是挑它。 */
-const HINT_PLACES_HINT = bi('click to open the 对照窗 of this 原子 (it is not put in)',
-  '点一下打开这个原子的对照窗（不把它放进来）')
+/** 悬停:特征写释义、用过几处与最近用过的那一处的股票与日期;整行写用过几处、最近那一处、挑来是共享还是复制;
+ *  看得见已有的那几条写为什么列出它、它不插入。只显示信息,点能挑的那几条就是挑它。 */
+const HINT_PLACES_HINT = bi('click to open the 对照窗 at the places where its words are marked by hand (主动引用); '
+  + 'it is not put in', '点一下打开对照窗，翻亲手标了它的字（主动引用）的各处；不把它放进来')
 const HINT_FEATURE = bi('feature: ', 'feature：')
 const HINT_NO_DEF = bi('no 定义 yet', '还没有定义')
-const HINT_PICK_NAME = bi('\nclick to put its name here', '\n点一下把它的名字放到这里')
-const HINT_ATOM = bi('atom: one thing, put in as a whole', 'atom：一件事，整个放进来')
+const HINT_PICK_FEATURE = bi('\nclick to put it here as a 主动引用 (marked by hand)', '\n点一下把它作为主动引用（亲手标的）放到这里')
 const HINT_LINE_SHARED = bi('line: the whole line, shared with the places using it (each place keeps its own 行首)',
   'line：整行，和用着它的几处共享（行首各处各管各的）')
 const HINT_LINE_COPIED = bi('line: the whole line, copied here (written in a positive sample, a blind review or another '
   + 'pattern: not shared)',
   'line：整行，复制到这里（写在 positive sample、盲看作答或别的 pattern 里：不共享）')
+const HINT_SEEN: Record<'same_name' | 'contained', Bi> = {
+  same_name: bi('same_name: a 特征 with this very name already exists, so these words already are a 引用 of it (same name, '
+    + 'same 特征); marking them makes a 主动引用 of it, not a new 特征. Shown so you see it; not put in',
+  'same_name：已经有叫这个名字的特征，这几个字就是引用它（同名就是同一个特征）；标成特征也是标成它，不会另起一个。'
+    + '只让你看见，不插入'),
+  contained: bi('contained: your words contain the name of this existing 特征. Words with a longer name are a different '
+    + '特征; to say this one, write its name on its own. Shown so you see it; not put in',
+  'contained：你的字里含着这个已有特征的名字。名字不同就是另一个特征；要说的就是它，就单独写它的名字。只让你看见，不插入'),
+}
+const SEEN_BOX_HINT = bi('box×n · attr×m: boxes drawn as this 特征, and boxes recording it as an attribute (all charts and patterns)',
+  'box×n · attr×m：画成这个特征的框数，和把它记成属性的框数（全部图、全部 pattern）')
+const SEEN_WORDS_HINT = bi('words×n: places whose own words have a 引用 of this 特征 (主动引用 or 自动匹配; feedback, blind marks '
+  + 'and samples of every pattern)',
+  'words×n：原话里引用了这个特征的处数（主动引用和自动匹配都算；所有 pattern 的 feedback、盲看标记和 sample）')
 function hintTitle(it: HintItem): Bi {
-  if (it.kind === 'feature') return biJoin([HINT_FEATURE, glossOf(it.definition) ?? HINT_NO_DEF, HINT_PICK_NAME])
+  const gloss = it.kind === 'feature' ? biJoin([HINT_FEATURE, glossOf(it.definition) ?? HINT_NO_DEF]) : null
+  if (it.seen) return biJoin([HINT_SEEN[it.seen], '\n', gloss!])
   const p = it.latest
   const at = p ? (p.start === p.end ? p.start : `${p.start} – ${p.end}`) : ''
   const where = p ? bi(`; latest ${p.symbol} ${at}`, `；最近一次 ${p.symbol} ${at}`) : null
-  const what = it.kind === 'atom' ? HINT_ATOM : it.line?.share ? HINT_LINE_SHARED : HINT_LINE_COPIED
-  return biJoin([what, bi(`\nused at ${it.places} place${it.places === 1 ? '' : 's'}`, `\n用过 ${it.places} 处`), where])
+  const used = bi(`\nused at ${it.places} place${it.places === 1 ? '' : 's'}`, `\n用过 ${it.places} 处`)
+  if (it.kind === 'feature') return biJoin([gloss!, used, where, HINT_PICK_FEATURE])
+  return biJoin([it.line?.share ? HINT_LINE_SHARED : HINT_LINE_COPIED, used, where])
 }
 /**
- * 挑一条:原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段(话还空着时插在光标处);整行把这一行
- * 换成挑来的那一行(经 ops.pickLine,行首由装它的一方现取)。都经编辑器改、记一步撤销;挑完收起。
+ * 挑一条:特征插成对它的主动引用(字是它的名字),替换正在打的那一段(话还空着时插在光标处;打了触发字时连触发字
+ * 一起换);整行把这一行换成挑来的那一行(经 ops.pickLine,行首由装它的一方现取)。都经编辑器改、记一步撤销;挑完
+ * 收起。看得见已有的那几条只是信息,点了不做事。
  */
 function pickHint(it: HintItem) {
+  if (it.seen) return
   const i = hint.line
   const el = els[i]
   const line = props.lines[i]
@@ -1109,16 +1134,17 @@ function pickHint(it: HintItem) {
   const ins = it.text
   const d = ins.length - (caret - from)
   const atoms = (line.atoms ?? []).map(a => (a.s >= caret ? { s: a.s + d, e: a.e + d } : { ...a }))
-  if (it.kind === 'atom') atoms.push({ s: from, e: from + ins.length })
+  atoms.push({ s: from, e: from + ins.length })
   atoms.sort((a, b) => a.s - b.s)
   const exits = moveExits(line.exits ?? [], { start: from, remEnd: caret, ins })
   commitLine(i, el, { text: line.text.slice(0, from) + ins + line.text.slice(caret), atoms, exits, caret: from + ins.length })
   grow(i)
 }
-/** 提示开着时的 Enter(装它的一方在更早一站截下 Enter 时转过来):挑 ↑↓ 移到的那一条;没开着返回 false。 */
+/** 提示开着时的 Enter(装它的一方在更早一站截下 Enter 时转过来):挑 ↑↓ 移到的那一条;没开着、或只列着看得见已有的
+ *  (没有能挑的)返回 false,Enter 照常归装它的一方。 */
 function takeEnter(): boolean {
   const it = hint.items[hint.active]
-  if (hint.line < 0 || !it) return false
+  if (hint.line < 0 || !it || it.seen) return false
   pickHint(it)
   return true
 }
@@ -1137,29 +1163,19 @@ function onKey(i: number, e: KeyboardEvent) {
   if (e.altKey && !mod && !e.shiftKey && e.code === 'KeyM') { e.preventDefault(); if (!props.single) mark(i); return }
   if (mod || e.altKey) return
   if (hint.line === i && hint.items.length) {
-    // 提示开着:↑↓ 在列表里移、Enter 挑、Esc 收起(装它的一方接 Esc 时由它的逐层退来收)
-    const cols = hintCols.value.map(c => c.items.map(x => x.k)).filter(c => c.length)
-    const ci = cols.findIndex(c => c.includes(hint.active))
-    // 列表比框高(触发字列出的全部原子、特征)时,移到的那一条滚进框里
-    const box = (e.target as HTMLElement).parentElement
-    const reveal = () => void nextTick(() => box?.querySelector<HTMLElement>('.ln-hint.on')?.scrollIntoView?.({ block: 'nearest' }))
-    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ci >= 0) {
-      // ↑↓ 只在这一列里移(到头绕回)
+    // 提示开着:↑↓ 在能挑的那几条里移(到头绕回;只列着看得见已有的时不拦)、Enter 挑、Esc 收起(装它的一方接 Esc
+    // 时由它的逐层退来收)
+    const ks = pickableAt(hint.items)
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && ks.length) {
       e.preventDefault()
-      const col = cols[ci], at = col.indexOf(hint.active)
-      hint.active = col[(at + (e.key === 'ArrowDown' ? 1 : col.length - 1)) % col.length]
-      reveal()
+      const at = ks.indexOf(hint.active)
+      hint.active = at < 0 ? ks[0] : ks[(at + (e.key === 'ArrowDown' ? 1 : ks.length - 1)) % ks.length]
+      // 列表比框高(触发字列出的全部特征)时,移到的那一条滚进框里
+      const box = (e.target as HTMLElement).parentElement
+      void nextTick(() => box?.querySelector<HTMLElement>('.ln-hint.on')?.scrollIntoView?.({ block: 'nearest' }))
       return
     }
-    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && cols.length > 1 && ci >= 0) {
-      // 两列时 ←/→ 换到另一列的同一排(那一列没这么多条就到它的最后一条);光标不动
-      e.preventDefault()
-      const to = cols[(ci + (e.key === 'ArrowRight' ? 1 : cols.length - 1)) % cols.length]
-      hint.active = to[Math.min(cols[ci].indexOf(hint.active), to.length - 1)]
-      reveal()
-      return
-    }
-    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); takeEnter(); return }
+    if (e.key === 'Enter' && !e.shiftKey && takeEnter()) { e.preventDefault(); return }
     if (e.key === 'Escape' && !props.holdEsc) { e.preventDefault(); e.stopPropagation(); dismissHint(); return }
   }
   const el = e.target as HTMLTextAreaElement
@@ -1299,27 +1315,21 @@ defineExpose({ focusLine, growAll, takeEnter })
   background: #fff; border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 .ln-hints.up { top: auto; bottom: 100%; margin: 0 0 2px; }
-/* 一列时列的那层不占位;触发字的两列并排,各自滚动,中间一道黑线 */
-.ln-hint-col { display: contents; }
-.ln-hints.cols { display: flex; align-items: stretch; overflow: hidden; }
-.ln-hints.cols .ln-hint-col {
-  display: block; flex: 1 1 0; min-width: 0; max-height: v-bind(HINTS_MAX_CSS); overflow-y: auto;
-}
-.ln-hints.cols .ln-hint-col + .ln-hint-col { border-left: 1px solid var(--ink); }
-.ln-hint-head { padding: 2px 8px; border-bottom: 1px solid var(--ink); position: sticky; top: 0; background: #fff; z-index: 1; }
-.ln-hint-none { padding: 2px 8px; }
-.ln-hints.cols .ln-hint { flex-wrap: wrap; }
+/* 触发字列出的全部特征:定义的头一句另起一行 */
+.ln-hints.browse .ln-hint { flex-wrap: wrap; }
 .ln-hint-gloss { flex-basis: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ln-hint { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 8px; cursor: pointer; }
 .ln-hint:hover { outline: 1px dashed var(--ink); outline-offset: -1px; }
 .ln-hint.on { outline: 1.5px solid var(--ink); outline-offset: -1.5px; box-shadow: inset 4px 0 0 var(--ink); }
-.ln-hint-kind { min-width: 4.6em; }
+.ln-hint-kind { min-width: 5.6em; }
+/* 看得见已有的:只是信息,点不了、↑↓ 不移到;和下面能挑的那几条隔一道线 */
+.ln-hint.seen { cursor: default; }
+.ln-hint.seen:hover { outline: none; }
+.ln-hint.seen + .ln-hint:not(.seen) { border-top: 1px solid var(--line-strong); }
 .ln-hint-text {
   min-width: 0; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-/* 原子照原话里的样子:中灰底加深色细框与左边竖条 */
-.ln-hint-text.is-atom { padding: 0 3px; background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
 .ln-hint-text b { font-weight: 700; }
 .ln-hint-places { white-space: nowrap; }
 /* 能点的处数(打开对照窗):白底细框的小按钮,和这一条别处(点了是挑)分得开 */

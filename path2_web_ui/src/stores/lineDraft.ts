@@ -57,7 +57,7 @@ import {
   toggleNode as toggleLineNode, withText, type DraftLine, type DraftStretch,
 } from '../annotate/draftLines'
 import { fromBody, type AtomSpan, type ExitSpan } from '../annotate/atomText'
-import { buildHintPool, type ForeignSource, type HintPool, type LinePick } from '../annotate/hints'
+import type { ForeignSource, HintPool, LinePick } from '../annotate/hints'
 import {
   blockGroups, buyNodeOf, candidateShapes, headBlock, hitShapes, overlaps, placeCandidates, placeShapes,
   type Fallback, type HeadPlace, type OldSegments, type Span,
@@ -73,6 +73,7 @@ import type { CutCheck } from '../types'
 import type { Bi } from '../i18n/tipText'
 import type { HeadOps, LinesOps } from '../components/LinesEditor.vue'
 import { useAnnotationStore, type CutWrite } from './annotation'
+import { useHintPoolStore } from './hintPool'
 import { useViewStore } from './view'
 
 /** 草稿里这里要读写的几样:哪只股票、各行、当前行、行首上拨过的切法草稿(按 node 与绑的那组认,不放进块里:
@@ -628,8 +629,11 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
 
   // ── 提示列表与别的股票的日期 ──
 
-  /** 原话编辑器提示列表的候选(annotate/hints.ts;全部记录,跨股票、跨 pattern)。 */
-  const hintPool = computed<HintPool>(() => (ann.state ? buildHintPool(ann.state) : { atoms: [], features: [], lines: [], featureList: [] }))
+  /** 原话编辑器提示列表的候选(annotate/hints.ts;全部记录,跨股票、跨 pattern;各处共用一份,stores/hintPool.ts)。 */
+  const hintPools = useHintPoolStore()
+  const hintPool = computed<HintPool>(() => hintPools.pool)
+  /** 这个 pattern 的 app 的 mapping 写了的特征编号(提示按「这个 pattern 用到没有」排时 mapping 也算用到)。 */
+  const mappedOf = (pattern: string | null): Set<string> => hintPools.mappedOf(pattern)
   /** 各行里别的股票的日期从哪来:整行挑来的(这一次挑的,或存下的 from)、挑来的那一处在别的股票上时,给那只股票和
    *  那一处的原话(编辑器标出两边写法一样的日期);别的为 null。 */
   const foreign = computed<(ForeignSource | null)[]>(() => {
@@ -697,7 +701,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   return {
     awaiting, stopAwait, focusLine, setLineText, replaceLines, splitLine, mergeUp, pickLine, toggleNode,
     canAttach, buyNode, heads, dialHead, dialToHead, agreeHead, resetHead, denyHead, addHead, addDatesHead, takeSpan,
-    cycleGroup, clash, cutWrites, hintPool, foreign, curNodes, lineOps, headOps,
+    cycleGroup, clash, cutWrites, hintPool, mappedOf, foreign, curNodes, lineOps, headOps,
     curStretch, stretchWaiting, stretchRedrag, stretchLanded, toggleStretch, stretchDates, stretchToDay,
     toggleShow, cutAt, addAt, heldCuts, bars,
   }

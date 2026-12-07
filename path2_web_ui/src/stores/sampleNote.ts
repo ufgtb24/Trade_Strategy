@@ -146,12 +146,13 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     if (draft.value) open(draft.value.sampleId)
   }
 
-  /** 交给原话编辑器的提示来源:候选、样本的 pattern、这个样本(它自己的行不当整行候选);挑来的整行一律复制;
-   *  认引用时记录种类是 sample。 */
+  /** 交给原话编辑器的提示来源:候选、样本的 pattern 与它的 mapping 写了的特征、这个样本(它自己的行不当整行候选);
+   *  挑来的整行一律复制;认引用时记录种类是 sample。 */
   const hints = computed<HintSource | null>(() => {
     const d = draft.value
-    return d ? { pool: lineDraft.hintPool.value, pattern: sampleOf(d)?.pattern ?? null, selfId: d.sampleId, copyOnly: true,
-                 kind: 'sample' as const }
+    const pattern = d ? sampleOf(d)?.pattern ?? null : null
+    return d ? { pool: lineDraft.hintPool.value, pattern, mapped: lineDraft.mappedOf(pattern), selfId: d.sampleId,
+                 copyOnly: true, kind: 'sample' as const }
       : null
   })
 
