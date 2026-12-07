@@ -9,7 +9,7 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  * mapping(同 e2e/feedback-lines.spec.ts),股票 CRNC,日子开始前在 compare 里读一遍图上的买点日现挑。
  *
  * 覆盖:
- * 1. 标原子、存、刷新:写一句,用键盘选中自己打的两个字、点 `to atom`,高亮层里出现这个原子(悬停在它上面写着原子的
+ * 1. 标原子、存、刷新:写一句,用键盘选中自己打的两个字、点 `to feature`,高亮层里出现这个原子(悬停在它上面写着主动引用的
  *    提示);不挂任何行首,Enter 存成新形状(lines 里只有原话,没有 nodes);刷新后重开,字与原子原样。
  *    再把一条只写一句存下的旧形状反馈打开、按 Alt+M 标一个原子:存成新形状,note 一字不差。截图 feedback-atoms-panel.png;
  * 2. 只能整个删:光标在原子后 Backspace 整个删,Ctrl+Z 整个回来;整删之后浏览器自己的撤销记录还在(右键菜单的
@@ -179,12 +179,12 @@ test.describe('原话里嵌原子(new_step + 手写 mapping,CRNC)', () => {
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('标原子:选中自己打的两个字点 to atom,不挂行首也存成新形状;刷新后原样;旧形状的反馈标了原子也换成新形状', async ({ page }, testInfo) => {
+  test('标原子:选中自己打的两个字点 to feature,不挂行首也存成新形状;刷新后原样;旧形状的反馈标了原子也换成新形状', async ({ page }, testInfo) => {
     const d = plan.dates[plan.days[0]]
     await openCompare(page, d)
     await openOnDay(page, plan.days[0])
     const mark = panel(page).getByTestId('feedback-mark')
-    await expect(mark).toHaveText('to atom')
+    await expect(mark).toHaveText('to feature')
     await note(page).click()
     await page.keyboard.type('突破后持续阴跌')
     await expect(mark).toBeDisabled()                               // 没选中字时点不了
@@ -195,10 +195,10 @@ test.describe('原话里嵌原子(new_step + 手写 mapping,CRNC)', () => {
     expect(await lineState(page)).toEqual({ text: '突破后持续阴跌', s: 7, e: 7, atoms: ['阴跌'] })
     await page.keyboard.type('了')
     expect(await lineState(page)).toEqual({ text: '突破后持续阴跌了', s: 8, e: 8, atoms: ['阴跌'] })
-    // 悬停在原子上:写着这是原子、该往原子里放什么(D6)
+    // 悬停在原子上:写着这是主动引用、该往里放什么
     const b = await atomBox(page)
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2)
-    await expect(note(page)).toHaveAttribute('title', /^atom: .*\nPut in a 原子 what can be seen on the chart/s)
+    await expect(note(page)).toHaveAttribute('title', /^主动引用: .*\nMark as a 特征 what can be seen on the chart/s)
     // 挪到原子前面紧挨着的普通字「续」上(再往前的「突破」是特征名,悬停写它的定义):不写原子的提示
     await page.mouse.move(b.x - 6, b.y + b.height / 2)
     await expect(note(page)).toHaveAttribute('title', '')

@@ -22,11 +22,11 @@
    | | pattern | feature |
    |---|---|---|
    | 概念（不加修饰） | pattern | feature |
-   | 用户的实物（annotate） | sample = annotated pattern | box / 属性 / 例图 = annotated feature |
+   | 用户的实物（annotate） | sample = annotated pattern | box / 属性 / 引用 / 例图 = annotated feature |
    | app 的定义（map） | dag = mapped pattern | node / where = mapped feature |
    | app 的实物（recognize） | hit = recognized pattern | event = recognized feature |
 
-   同一格里并列的几个名字按「落在哪」分，说的事不同，不能互相顶替：node 是声明里的一个位置，where 是位置上的一条条件；box 是图上的一段日子（这几天有它），属性是框上的一条（这个框上有 / 没有 / 没看过），例图是特征定义点名的一处（这一处算它 / 不算它）。
+   同一格里并列的几个名字按「落在哪」分，说的事不同，不能互相顶替：node 是声明里的一个位置，where 是位置上的一条条件；box 是图上的一段日子（这几天有它），引用是用户文字里的一处（这句话提到它），属性是框上的一条（这个框上有 / 没有 / 没看过），例图是特征定义点名的一处（这一处算它 / 不算它）。
 
 3. **组合名 = 修饰词 + 概念。** 阶段修饰词取那一行动作的过去分词；其余修饰词只能取这一格允许的状态词（在该格词条里列出，如 sample 允许 positive / negative、matched / unmatched，event 允许 detected / qualified）。个数不限，顺序固定：越是东西自身、越早定下的属性越靠近名词，即「比较结果 + 判断 + 阶段 + 概念」，如 unmatched positive annotated pattern。短词算作已展开的组合：positive sample = positive annotated pattern。
 4. **短词**：要进界面固定文字、数据字段，或在讨论中反复使用的组合，起短词；短词和组合名并存（node / where 与 mapped feature 指同一格）。讨论中遇到还没命名的格子，可直接用组合名，用到第二次就起短词、进词表。

@@ -290,14 +290,15 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     await feedbackTab(page)
     await openRow(page, `atom:大阴线`, E)
     const btn = panel(page).getByTestId('feedback-unmark')
-    expect((await lineState(page, 'feedback')).feats).toEqual(['放量:auto_matched', '放量:auto_matched'])
+    // 「大阴线」在第一条测试那次保存时补建了特征记录,主动引用整个画线
+    expect((await lineState(page, 'feedback')).feats).toEqual(['放量:auto_matched', '放量:auto_matched', '大阴线:marked'])
     await shot(page, testInfo, panel(page).getByTestId('feedback-line').first(), 'exit-three-states-before.png')
     await caret(page, 'feedback', 4)                                       // 紧贴在第一处「放量」后面
     await expect(btn).toBeEnabled()
     await expect(btn).toHaveAttribute('data-target', 'auto_matched')
     await btn.click()
     await expect.poll(() => lineState(page, 'feedback')).toEqual(
-      { text: '持续放量后又放量，大阴线', atoms: ['大阴线'], exits: ['放量'], feats: ['放量:auto_matched'] })
+      { text: '持续放量后又放量，大阴线', atoms: ['大阴线'], exits: ['放量'], feats: ['放量:auto_matched', '大阴线:marked'] })
     await expect(btn).toHaveAttribute('data-on', 'true')
     await shot(page, testInfo, panel(page).getByTestId('feedback-line').first(), 'exit-three-states.png')
     await shot(page, testInfo, panel(page), 'exit-three-states-panel.png')
@@ -314,12 +315,13 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     await feedbackTab(page)
     await openRow(page, `atom:大阴线`, E)
     await expect.poll(() => lineState(page, 'feedback')).toEqual(
-      { text: '前期持续放量后又放量，大阴线', atoms: ['大阴线'], exits: ['放量'], feats: ['放量:auto_matched'] })
+      { text: '前期持续放量后又放量，大阴线', atoms: ['大阴线'], exits: ['放量'], feats: ['放量:auto_matched', '大阴线:marked'] })
     // 恢复:光标落在退出里,按钮是按下的样子,点了照认
     await caret(page, 'feedback', 5)
     await expect(btn).toHaveAttribute('data-on', 'true')
     await btn.click()
-    await expect.poll(async () => (await lineState(page, 'feedback')).feats).toEqual(['放量:auto_matched', '放量:auto_matched'])
+    await expect.poll(async () => (await lineState(page, 'feedback')).feats)
+      .toEqual(['放量:auto_matched', '放量:auto_matched', '大阴线:marked'])
     await page.keyboard.press('Enter')
     await saved(page)
     expect(recOf((await stored()).state, E).lines[0].body).toEqual(['前期持续放量后又放量，', { atom: '大阴线' }])
