@@ -140,7 +140,8 @@ export function renameCounts(r: AnnRead, fid: string, markFirst: boolean): Renam
  * 一行存下的原话改名后的样子:spans(按改之前的字数的 [起, 止),每处都在一个字串里;存下的原话相邻两个字串已并成一个)
  * 先标成字为 to 的主动引用,words 里的主动引用换成 to;别的主动引用、退出、普通的字照旧。返回新的一份。
  */
-function renamedBody(body: readonly AnnBodyPart[], words: readonly string[], to: string, spans: readonly [number, number][]): AnnBodyPart[] {
+export function renamedBody(body: readonly AnnBodyPart[], words: readonly string[], to: string,
+                            spans: readonly [number, number][]): AnnBodyPart[] {
   const out: AnnBodyPart[] = []
   let at = 0
   for (const part of copyBody(body)) {

@@ -74,6 +74,17 @@
       <button type="button" class="ok" data-testid="notice-to-text-ok" :title="tipText(renamedTo === null ? TO_TEXT_OK_TIP : RENAME_OK_TIP)"
               @click="ann.lastToText = null">ok</button>
     </div>
+    <div v-if="merged" class="notice" data-testid="notice-merge" :title="tipText(MERGE_TIP)">
+      <span class="key">merge</span><span class="biz" data-testid="notice-merge-from">{{ merged.from }}</span>
+      <span class="key">→</span><span class="biz" data-testid="notice-merge-into">{{ merged.into }}</span>
+      <span class="key" data-testid="notice-merge-boxes" :title="tipText(MERGE_BOXES_TIP)">box×{{ merged.box }} · attr×{{ merged.attr }}</span>
+      <span class="key" data-testid="notice-merge-marked" :title="tipText(MERGE_MARKED_TIP)">marked×{{ merged.marked }}</span>
+      <button type="button" class="ok" data-testid="notice-merge-undo" :disabled="openDrafts.length > 0 || merged.blocked"
+              :title="tipText(merged.blocked ? MERGE_UNDO_TAKEN_TIP : openDraftsTip(openDrafts) ?? MERGE_UNDO_TIP)"
+              @click="undoMerge">undo</button>
+      <button type="button" class="ok" data-testid="notice-merge-ok" :title="tipText(MERGE_OK_TIP)"
+              @click="ann.lastMerge = null">ok</button>
+    </div>
     <div v-if="ann.saveError" class="notice block" data-testid="notice-save">
       <div class="line">
         <span class="key">save</span><span class="val">rejected</span>
@@ -122,6 +133,10 @@
  *   或刷新后消失。有面板开着没存时(stores/openDrafts.ts)undo 点不了,悬停写先存或关掉哪一样;改名之后原来的名字已被
  *   别的特征叫着时 undo 也点不了(撤了就有两个同名的特征)。撤完选中的样本 note 没改动的按存下的重开,开着的对照窗跟上
  *   换回的名字。
+ * - merge … undo:最近一次合并(特征页的 merge、改名时打了已有的名字),写被并的与留下的名字、改了几个框(当特征、当属性)、
+ *   原话里换了字的处数(marked×n,一处 = 一条记录)。点 undo 拆回(同特征页的 unmerge,规则见 annotate/featureMerge.ts):被并的
+ *   特征没有框和属性、主动引用只在盲看标记里时,特征页列不出这次合并,只有这里能撤。同一份「最近一次」;有面板开着没存、
+ *   被并的那个原来的名字已被别的特征叫着时点不了,悬停写明。撤完选中的样本 note 没改动的按存下的重开。
  */
 import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
@@ -129,6 +144,7 @@ import { useDirectLinkStore } from '../stores/directLinks'
 import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate/model'
 import { nameTakenByOther } from '../annotate/featureRecords'
 import { undoBlocked } from '../annotate/featureRename'
+import { unmergeBlocked } from '../annotate/featureMerge'
 import { sampleLetters, sampleTag, triOf } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -144,7 +160,7 @@ const openDrafts = useOpenDrafts()
 const fp = computed(() => ann.fingerprint)
 const mismatch = computed(() => !!fp.value && !fp.value.consistent)
 const shown = computed(() => mismatch.value || ann.newConflicts.length > 0 || !!ann.saveError || !!links.problem
-  || !!deleted.value || !!ann.lastToText || !!ann.sameName || ann.status === 'unavailable' || ann.status === 'load_failed')
+  || !!deleted.value || !!ann.lastToText || !!ann.lastMerge || !!ann.sameName || ann.status === 'unavailable' || ann.status === 'load_failed')
 
 const CONFLICT_TIP = bi('both machines changed the same object before syncing; the later change is in effect',
   '两台机器在同步前改了同一个对象；后改的那次生效')
@@ -201,6 +217,35 @@ function undoToText(): void {
   ann.undoToText()
   if (sampleNote.draft) sampleNote.discard()
   if (rec.to !== undefined) peek.renamed(rec.to, rec.atom)
+}
+/** 最近一次合并写成一行:被并的与留下的名字、框数、原话换了字的处数;blocked 是拆回会弄出两个同名的特征(undo 点不了)。 */
+const merged = computed(() => {
+  const rec = ann.lastMerge?.record
+  if (!rec) return null
+  return { from: rec.from.name, into: ann.nameOf(rec.into) ?? rec.into, box: rec.box, attr: rec.attr, marked: rec.places.length,
+           blocked: !!ann.state && unmergeBlocked(ann.state, rec) }
+})
+const MERGE_TIP = bi('the last merge: the first 特征 went into the second; its boxes and attributes switched to the second, its '
+  + '主动引用 in feedback and samples changed to the name of the second (blind marks kept the old name), and it was removed '
+  + 'with its 定义',
+                     '最近一次 merge：前一个特征并进了后一个；它的框和属性改指后一个，feedback、sample 里主动引用它的字换成了'
+  + '后一个的名字（盲看标记照原样留着），它连同定义拿掉了')
+const MERGE_BOXES_TIP = bi('boxes changed by the merge: as feature / as attr', '这次 merge 改动的框：as feature / as attr')
+const MERGE_MARKED_TIP = bi('marked×n: places (feedback and samples) whose 主动引用 changed to the name of the second 特征',
+                            'marked×n：主动引用的字换成后一个特征名字的处数（feedback 与 sample）')
+const MERGE_UNDO_TIP = bi('split back: the first 特征 returns with its 定义, the changed boxes revert, and the changed words get '
+  + 'their old 主动引用 back (lines edited since then are left as they are)',
+                          '拆回去：前一个特征连同定义回来，改过的框复原，换掉的字换回原来的主动引用（之后又改过的行不动）')
+const MERGE_UNDO_TAKEN_TIP = bi('undo: off — another 特征 now has the name of the merged one; splitting back would make two 特征 '
+  + 'with the same name', 'undo：点不了——现在已有别的特征叫被并掉的那个名字，拆回去就有两个同名的特征')
+const MERGE_OK_TIP = bi('hide; this merge can no longer be undone here (unmerge on the features page still can, when it is '
+  + 'listed there)', '收起；这次 merge 就不能在这里撤了（features 页列着它时，那里的 unmerge 照样能拆回）')
+/** undo:拆回;选中的样本 note 没改动时按存下的重开(开着的对照窗不动:留下的那个还在)。 */
+function undoMerge(): void {
+  const m = merged.value
+  if (openDrafts.value.length || !m || m.blocked) return
+  ann.undoMerge()
+  if (sampleNote.draft) sampleNote.discard()
 }
 const UNDO_BTN_TIP = bi('put back what this delete removed', '放回这次删掉的东西')
 const UNDO_OK_TIP = bi('hide; this delete can no longer be undone', '收起；这次删除就不能再撤销了')

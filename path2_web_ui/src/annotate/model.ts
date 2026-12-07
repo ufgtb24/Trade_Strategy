@@ -244,7 +244,8 @@ export type StoredBox = AnnBox & { symbol: string }
 export type StoredFeedback = AnnFeedback & { symbol: string }
 /** 存进文件的切法记录:状态里的再带上它所在的股票。 */
 export type StoredCut = AnnCut & { symbol: string }
-/** 读结果里一条还能拆回的合并:被删的词(删之前的值)、并进的词、那些框在合并那一批改前改后的值。 */
+/** 读结果里一条还能拆回的合并:被删的词(删之前的值)、并进的词、那些框在合并那一批改前改后的值,以及同一批里原话
+ *  换掉被并名字的反馈、样本、pattern 改前改后的值(没有就不带;后端 store.py「改名、合并与名字历史」)。 */
 export interface AnnMerge {
   ref: string
   machine: string
@@ -252,6 +253,7 @@ export interface AnnMerge {
   feature: AnnFeature
   into: string
   boxes: { id: string; before: StoredBox; after: StoredBox }[]
+  texts?: { kind: 'feedback' | 'sample' | 'pattern'; id: string; before: any; after: any }[]
 }
 
 /**
@@ -850,20 +852,6 @@ export function mergePlan(s: AnnState, from: string, into: string): MergePlan {
     changes.push({ symbol: c.symbol, before: b, after })
   }
   return { from, into, changes, box, attr }
-}
-
-/** 界面上的一条合并记录(由读结果的 merges 来):被并的词、并进的词、改过的框,以及当特征、当属性各改了几个框。 */
-export interface MergeRecord { from: AnnFeature; into: string; changes: MergeChange[]; box: number; attr: number }
-
-export function mergeRecords(r: AnnRead): MergeRecord[] {
-  return (r.merges ?? []).map(m => {
-    const changes = m.boxes.map(b => ({ symbol: b.before.symbol, before: b.before, after: b.after }))
-    return {
-      from: m.feature, into: m.into, changes,
-      box: changes.filter(c => c.before.feature === m.feature.id).length,
-      attr: changes.filter(c => !!c.before.attrs && m.feature.id in c.before.attrs).length,
-    }
-  })
 }
 
 /**
