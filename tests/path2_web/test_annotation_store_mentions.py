@@ -14,7 +14,10 @@
   的写法;文字之外的退出按行认:别的行增删不影响它,一字不差的几行只退指的那一行,对不上的跳过;auto_match、
   definition_lines;
 - 共享:共享的一行里退出算内容;旧形状 issue 的各处 note_exits 也要相同;
-- 重名的两条特征记录读得出(规则不收紧)。
+- 重名的两条特征记录读得出(规则不收紧);
+- 改名一批(页面的特征改名一次改全,规格 `.scratch/feature-unification/spec.md` 第 6 节):特征记录的名字与各处主动引用的字
+  (连同先标上的)一起变、共享的一行各处一起换、note 照 lines 重算对得上,整批放行;盲看标记、特征定义逐字不变;名字历史
+  记下改名前的名字;撤销那一批放行后逐字恢复。
 旧版本的存储代码读新版写出的批次(没用新东西读得出、用了就报错)不在这里测,见票 02 的 FU-V6 证据脚本
 (要取开工前那个提交的代码)。现有标注的 golden 重放逐键不变见 test_annotation_store.py。
 """
@@ -307,3 +310,53 @@ def test_deleting_and_restoring_keeps_new_keys(tmp_path):
     store.append_batch(cfg, [_op("feature", "w-pc-1", f["value"], _rev(cfg, "feature", "w-pc-1"))])
     assert _records(cfg)["w-pc-1"] == {"id": "w-pc-1", "name": "放量", "auto_match": False}
     assert json.loads(json.dumps(_state(cfg)))["features"] == [{"id": "w-pc-1", "name": "放量", "auto_match": False}]
+
+
+# ---------------------------------------------------------------- 改名一批
+
+
+def test_rename_batch_changes_name_and_marks_together_and_undo_restores(tmp_path):
+    """页面改名写出的那种一批:特征「稳定」改名「企稳」,共享一行的两条反馈、一个正样本里的主动引用换字(其中一行先把
+    没标的「稳定」标上再换),note 照 lines 重连;盲看标记、别的特征的定义不动。整批放行,重放出改后的样子;名字历史
+    记下「稳定」;撤销那一批(名字改回、各行换回)也放行,读出来和改名之前逐字一样。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    shared = _line("没有真的", {"atom": "稳定"}, nodes=[_STEP], issue="i-pc-1")
+    store.append_batch(cfg, [
+        _feature("w-pc-1", "稳定"), _feature("w-pc-2", "派发", definition="高位不稳定的出货"),
+        _lfb("f-pc-3", "2024-03-08", [shared, _line("价格稳定了"), _line({"exit": "稳定", "prior": "atom"}, "不算")]),
+        _lfb("f-pc-4", "2023-05-22", [_line("没有真的", {"atom": "稳定"}, issue="i-pc-1")], symbol="MSFT"),
+        _lsample("s-pc-5", "2024-03-01", [_line("回踩", {"atom": "稳定"})]),
+        _lblind("f-pc-6", "2024-03-11", [_line("像", {"atom": "稳定"}, "，又稳定")])])
+    before = _records(cfg)
+
+    def renamed(rec: dict, lines: list) -> dict:
+        out = {**rec, "lines": lines, "note": store.lines_note(lines)}
+        out.pop("symbol", None)
+        return out
+
+    def put(oid: str, rec: dict, symbol: str, kind: str = "feedback") -> dict:
+        return _op(kind, oid, {**rec, "symbol": symbol}, _rev(cfg, kind, oid))
+
+    new_shared = {**shared, "body": ["没有真的", {"atom": "企稳"}]}
+    after_lines = {"f-pc-3": [new_shared, _line("价格", {"atom": "企稳"}, "了"), before["f-pc-3"]["lines"][2]],
+                   "f-pc-4": [_line("没有真的", {"atom": "企稳"}, issue="i-pc-1")],
+                   "s-pc-5": [_line("回踩", {"atom": "企稳"})]}
+    store.append_batch(cfg, [
+        _feature("w-pc-1", "企稳", base=_rev(cfg, "feature", "w-pc-1")),
+        put("f-pc-3", renamed(before["f-pc-3"], after_lines["f-pc-3"]), "AAPL"),
+        put("f-pc-4", renamed(before["f-pc-4"], after_lines["f-pc-4"]), "MSFT"),
+        put("s-pc-5", renamed(before["s-pc-5"], after_lines["s-pc-5"]), "AAPL", "sample")])
+    got = _records(cfg)
+    assert got["w-pc-1"] == {"id": "w-pc-1", "name": "企稳"}
+    assert got["f-pc-3"]["note"] == "没有真的企稳\n价格企稳了\n稳定不算"
+    assert got["f-pc-4"]["lines"][0]["body"] == got["f-pc-3"]["lines"][0]["body"]
+    assert got["s-pc-5"]["note"] == "回踩企稳"
+    for oid in ("f-pc-6", "w-pc-2"):
+        assert got[oid] == before[oid]
+    assert store.read_annotations(cfg)["name_history"]["by_name"] == {"稳定": ["w-pc-1"]}
+
+    store.append_batch(cfg, [
+        _feature("w-pc-1", "稳定", base=_rev(cfg, "feature", "w-pc-1")),
+        *(put(oid, renamed(got[oid], before[oid]["lines"]), sym, kind)
+          for oid, sym, kind in (("f-pc-3", "AAPL", "feedback"), ("f-pc-4", "MSFT", "feedback"), ("s-pc-5", "AAPL", "sample")))])
+    assert _records(cfg) == before

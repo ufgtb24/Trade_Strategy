@@ -1,0 +1,132 @@
+<template>
+  <div class="feature-rename" data-testid="rename-row">
+    <div class="ann-row">
+      <span class="ann-k" :title="tipText(TO_TIP)">to</span>
+      <input ref="input" v-model="typed" class="ann-input rename-input" data-testid="rename-input"
+             spellcheck="false" autocomplete="off"
+             @keydown.enter.prevent.stop="confirm" @keydown.esc.prevent.stop="emit('close')">
+    </div>
+    <div class="ann-row">
+      <span class="ann-k" data-testid="rename-feedback" :title="tipText(FEEDBACK_TIP)">feedback {{ counts.feedback }}</span>
+      <span class="ann-k" data-testid="rename-samples" :title="tipText(SAMPLES_TIP)">samples {{ counts.samples }}</span>
+      <span class="ann-k" data-testid="rename-blind-kept" :title="tipText(BLIND_TIP)">blind_kept {{ counts.blind_kept }}</span>
+    </div>
+    <div class="ann-row">
+      <span class="ann-k" data-testid="rename-unmarked" :title="tipText(UNMARKED_TIP)">unmarked {{ counts.unmarked }}</span>
+      <span class="ann-k" data-testid="rename-fixed" :title="tipText(FIXED_TIP)">fixed {{ counts.fixed }}</span>
+      <button v-if="counts.markable" type="button" :class="['ann-btn', { on: markFirst }]" data-testid="rename-mark-first"
+              :data-on="String(markFirst)" :title="tipText(markFirst ? MARK_FIRST_ON_TIP : MARK_FIRST_TIP)"
+              @click="markFirst = !markFirst">mark_first {{ counts.markable }}</button>
+    </div>
+    <div class="ann-row">
+      <span v-if="problem === 'name_taken'" class="ann-sym status" data-testid="rename-status"
+            :title="tipText(NAME_TAKEN_TIP)">name_taken</span>
+      <span class="ann-grow" />
+      <button type="button" class="ann-btn" data-testid="rename-confirm" :disabled="held || problem !== null"
+              :title="tipText(heldTip ?? (problem ? PROBLEM_TIP[problem] : CONFIRM_TIP))" @click="confirm">confirm</button>
+      <button type="button" class="ann-btn" data-testid="rename-cancel" :title="tipText(CANCEL_TIP)"
+              @click="emit('close')">cancel</button>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+/**
+ * 特征改名的确认(规格 `.scratch/feature-unification/spec.md` 第 6 节「改名一次改全」「改名前报两个数」,agent 默认 D12):
+ * 特征页的 ✎(components/FeaturesPanel.vue)和侧栏 feedback 页特征组组头的 `rename`(components/FeedbackPage.vue)打开的
+ * 都是它,确认后走同一个动作、同一批(stores/annotation.ts 的 renameFeature;改哪几处、数怎么数见
+ * annotate/featureRename.ts)。
+ * - to:新名字的输入框,先填着现在的名字、全选;Enter 同 confirm,Esc 同 cancel。
+ * - 会换的,按 feedback 原话、sample 原话分开数(feedback、samples);盲看标记里主动引用它的不动,单独数(blind_kept)。
+ * - 没标、写着现在名字的(unmarked:改名后不再算引用它),其中标不了的单独数(fixed)。能标的有几处时多一个
+ *   `mark_first n`:按下后这几处同一批先标成主动引用、跟着换,上面几个数随之变(feedback / samples 加上,unmarked 只剩
+ *   fixed)。一处 = 一处引用,同一条记录里写了几次算几处。
+ * - 新名字和别的特征现在的名字一样:写 name_taken,confirm 点不了(改成已有的名字是合并,不在这里);空的、和原来
+ *   一样的,confirm 也点不了。有面板开着没存时(stores/openDrafts.ts)confirm 点不了,悬停写先存或关掉哪一样。
+ * - confirm 存完:选中的样本 note 没改动时按存下的重开(草稿跟上新名字);开着的对照窗认的是这个特征时跟上新名字;
+ *   发出 done(新名字),再发 close。可撤:图上方一行 rename … undo(components/AnnotationNotices.vue)。
+ */
+import { computed, nextTick, onMounted, ref } from 'vue'
+import { useAnnotationStore } from '../stores/annotation'
+import { useSampleNoteStore } from '../stores/sampleNote'
+import { useAtomPeekStore } from '../stores/atomPeek'
+import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
+import { renameCounts, renameProblem, type RenameCounts, type RenameProblem } from '../annotate/featureRename'
+import { trimName } from '../annotate/mentions'
+import { bi, tipText, type Bi } from '../i18n/tipText'
+
+const props = defineProps<{ fid: string }>()
+const emit = defineEmits<{ close: []; done: [name: string] }>()
+
+const ann = useAnnotationStore()
+const sampleNote = useSampleNoteStore()
+const peek = useAtomPeekStore()
+const openDrafts = useOpenDrafts()
+const held = computed(() => openDrafts.value.length > 0)
+const heldTip = computed<Bi | null>(() => openDraftsTip(openDrafts.value))
+
+const nameNow = computed(() => trimName(ann.state?.features.find(f => f.id === props.fid)?.name ?? ''))
+const typed = ref(nameNow.value)
+const markFirst = ref(false)
+const input = ref<HTMLInputElement | null>(null)
+const EMPTY: RenameCounts = { feedback: 0, samples: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
+const counts = computed<RenameCounts>(() => (ann.view ? renameCounts(ann.view, props.fid, markFirst.value) : EMPTY))
+const problem = computed<RenameProblem | null>(() => (ann.state ? renameProblem(ann.state, props.fid, typed.value) : 'empty'))
+
+onMounted(() => {
+  void nextTick(() => { input.value?.focus(); input.value?.select() })
+})
+
+function confirm(): void {
+  if (held.value || problem.value !== null) return
+  const from = nameNow.value
+  const to = trimName(typed.value)
+  if (ann.renameFeature(props.fid, typed.value, markFirst.value) !== 'ok') return
+  if (sampleNote.draft) sampleNote.discard()
+  peek.renamed(from, to)
+  emit('done', to)
+  emit('close')
+}
+
+const TO_TIP = bi('to: the new 特征名 (Enter confirms, Esc cancels)', 'to：新的特征名（Enter 确认，Esc 不改）')
+const FEEDBACK_TIP = bi('feedback: 主动引用 of this 特征 in feedback (every pattern) whose words change to the new name; '
+  + 'each 引用 counts once', 'feedback：feedback（不分 pattern）里会换成新名字的主动引用处数；一处引用算一处')
+const SAMPLES_TIP = bi('samples: 主动引用 of this 特征 in sample notes whose words change to the new name; each 引用 counts once',
+                       'samples：sample 的 note 里会换成新名字的主动引用处数；一处引用算一处')
+const BLIND_TIP = bi('blind_kept: 主动引用 of this 特征 in blind marks; they cannot be changed once made, so they keep the old '
+  + 'name and still count as this 特征 (read by its earlier names)',
+                     'blind_kept：盲看标记里主动引用这个特征的处数；盲看标记创建后不能改，照原样留着旧名，照以前的名字仍认作这个特征')
+const UNMARKED_TIP = bi('unmarked: words equal to the current name that are not marked by hand (自动匹配, in feedback, '
+  + 'samples, blind marks, 定义, pattern 定义 and box notes); after the rename they no longer count as this 特征, and nothing '
+  + 'reminds you later',
+                        'unmarked：没亲手标、和现在的名字一样的字的处数（自动匹配；feedback、sample、盲看标记、定义、'
+  + 'pattern 定义、框的 note 里的都算）；改名后它们不再算这个特征，之后也不再提醒')
+const FIXED_TIP = bi('fixed: of the unmarked, those that cannot be marked here (blind marks, 定义 of other 特征, pattern 定义, '
+  + 'box notes, old feedback without lines); their words stay as they are',
+                     'fixed：unmarked 里在这里标不了的处数（盲看标记、别的特征的定义、pattern 定义、框的 note、没分行的旧 '
+  + 'feedback）；字照原样留着')
+const MARK_FIRST_TIP = bi('mark_first: before renaming, mark these unmarked places in feedback and samples as 主动引用 of this '
+  + '特征, so they change to the new name too (same batch)',
+                          'mark_first：改名前先把 feedback、sample 里这几处没标的字标成这个特征的主动引用，让它们也跟着换成'
+  + '新名字（同一批）')
+const MARK_FIRST_ON_TIP = bi('mark_first (on): these places are marked first and change too; click to leave them unmarked',
+                             'mark_first（已按下）：这几处先标上、跟着换；再点一下就不标')
+const NAME_TAKEN_TIP = bi('another 特征 already has this name; use merge to combine them', '已有别的特征叫这个名字；用 merge 把它们合并')
+const PROBLEM_TIP: Record<RenameProblem, Bi> = {
+  empty: bi('the new name must not be empty', '新名字不能为空'),
+  same: bi('the new name is the same as the current one', '新名字和现在的一样'),
+  name_taken: NAME_TAKEN_TIP,
+}
+const CONFIRM_TIP = bi('rename this 特征 and change its 主动引用 in these places, saved in one batch (undo is at the top of the '
+  + 'chart); boxes and attributes show the new name',
+                       '给这个特征改名，并在这些地方换掉它的主动引用的字，一批存完（图上方有 undo）；框和属性跟着显示新名字')
+const CANCEL_TIP = bi('do nothing', '不改')
+</script>
+
+<style src="./annotationPanel.css"></style>
+<style scoped>
+.feature-rename { display: flex; flex-direction: column; gap: 3px; padding-top: 3px; border-top: 1px dashed var(--line-strong); }
+.feature-rename .ann-row { column-gap: 8px; }
+.rename-input { flex: 1; min-width: 0; }
+.status { padding: 0 4px; border: 1px solid var(--ink); border-radius: 3px; }
+</style>

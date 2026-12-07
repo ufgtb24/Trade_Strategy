@@ -62,15 +62,17 @@
  *   再删一次就换成新的;撤过、这次删除没保存成(被拒或保存时已没什么可删)或刷新后消失。
  *
  * 一个特征的主动引用在所有地方一起退回普通文字(侧栏 feedback 页特征组的 `all to text`,原子反馈 spec 第 7 节、
- * `.scratch/feature-unification/spec.md` 第 4、8 节;改哪几处、怎么撤见 annotate/atomToText.ts):
+ * `.scratch/feature-unification/spec.md` 第 4、8 节;改哪几处、怎么撤见 annotate/atomToText.ts),或特征改名一次改全
+ * (同一 spec 第 6 节;改哪几处见 annotate/featureRename.ts):
  * - atomToText:一批改完用户自己挑的反馈(不分 pattern)与样本里这个特征的主动引用(写着现在的名字、照名字历史认到
  *   它的旧名;没接上特征的组只有组上的字),盲看标记照原样;记下「最近一次退回」
  *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
- * - atomRename:同样这几处把这个原子换成另外的字(改原子的字),盲看标记照原样留着旧字;记在同一份 lastToText 里
- *   (记录带 to),界面上一行 rename … undo;
- * - undoToText 另写一批换回(只换现在还是退回或改字后那样的行);
- * - 「最近一次」只有一份:退回之后再删东西,换成那次删除(lastToText 清掉),删了之后再退回同样换掉 lastDeletion;
- *   撤过、点 ok、这次退回没保存成或刷新后消失。
+ * - renameFeature(特征页的 ✎、侧栏特征组组头的 `rename`,确认在 components/FeatureRename.vue):同一批改特征记录的名字,
+ *   并把这几处主动引用它的字换成新名字(可选先把能标的没标旧名标上),盲看标记照原样;记在同一份 lastToText 里(记录带
+ *   to、feature),界面上一行 rename … undo;
+ * - undoToText 另写一批换回(只换现在还是退回或改名后那样的行;改名的连同特征名改回);
+ * - 「最近一次」只有一份:退回、改名之后再删东西,换成那次删除(lastToText 清掉),删了之后再退回、改名同样换掉
+ *   lastDeletion;撤过、点 ok、这次退回或改名没保存成或刷新后消失。
  *
  * 保存时补建特征记录(规格 `.scratch/feature-unification/spec.md` 第 5 节;哪些名字建、哪些不建见
  * annotate/featureRecords.ts):每次保存,被主动引用、却没有特征记录的说法各建一条只有名字的特征,和那次保存同一批。
@@ -106,7 +108,8 @@ import { sampleMembers } from '../annotate/membership'
 import type { Bi } from '../i18n/tipText'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
-import { renameOps, renameRecord, toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
+import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
+import { renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked } from '../annotate/featureRename'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
   wordIsNew, type SameName,
@@ -451,7 +454,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   const daysBySymbol = shallowRef<Record<string, string[]>>({})   // 打开过的图的交易日(算框套框的长短)
   const ack = ref<Set<string>>(loadAck())
   const lastDeletion = shallowRef<LastDeletion | null>(null)       // 最近一次删除(可撤),见模块说明
-  const lastToText = shallowRef<LastToText | null>(null)           // 最近一次原子退回(可撤),见模块说明
+  const lastToText = shallowRef<LastToText | null>(null)           // 最近一次退回或特征改名(可撤),见模块说明
   const sameName = shallowRef<SameName[] | null>(null)               // 升级时的同名(没有或看过为 null),见模块说明
   /** 每个意图预留的补建序号(commit 时取定;保存完拿掉),见模块说明「保存时补建特征记录」 */
   const reserved = new Map<Intent, number[]>()
@@ -944,7 +947,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     commit((r) => undoOps(r, rec))
   }
 
-  // ── 原子在所有地方一起退回普通文字 ──
+  // ── 一个特征的主动引用在所有地方一起退回普通文字;特征改名 ──
 
   /**
    * 侧栏一个特征组的 `all to text`(规格 `.scratch/feature-unification/spec.md` 第 4、8 节):这个特征的主动引用在用户自己
@@ -987,27 +990,15 @@ export const useAnnotationStore = defineStore('annotation', () => {
     commit(r => autoMatchOps(r, [fid], true))
   }
 
-  /** 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起换成字为 to 的原子(改原子的字),一批存完;盲看标记照原样
-   *  留着旧字。可撤,和退回共用同一份「最近一次」(lastToText,记录里带 to)。新字不能用、一处都没有时不做事,返回 false。 */
-  function atomRename(atom: string, to: string): boolean {
-    const r = view.value
-    if (!r) return false
-    const record = renameRecord(r.state, atom, to)
-    if (!record.places.length) return false
-    const it: Intent = rr => renameOps(rr, atom, to)
-    lastToText.value = { record, intent: it }
-    lastDeletion.value = null
-    commit(it)
-    return true
-  }
-
-  /** 撤销最近一次退回或改字(规则见 annotate/atomToText.ts 的 undoToTextOps),退回时关掉的自动匹配一起重新打开;撤过就
-   *  不能再撤。 */
+  /** 撤销最近一次退回或改名(规则见 annotate/atomToText.ts 的 undoToTextOps),退回时关掉的自动匹配一起重新打开,改名的
+   *  特征名一起改回(annotate/featureRename.ts 的 renameBackOps);撤过就不能再撤。改名之后原来的名字已被别的特征叫着时
+   *  (undoBlocked:撤了就有两个同名的特征)不撤,保存时再判一次。 */
   function undoToText(): void {
     const rec = lastToText.value
-    if (!rec) return
+    if (!rec || (state.value && undoBlocked(state.value, rec.record))) return
     lastToText.value = null
-    commit(r => [...undoToTextOps(r, rec.record), ...autoMatchOps(r, rec.record.auto ?? [], true)])
+    commit(r => (undoBlocked(r.state, rec.record) ? []
+      : [...undoToTextOps(r, rec.record), ...autoMatchOps(r, rec.record.auto ?? [], true), ...renameBackOps(r, rec.record)]))
   }
 
   /** 这只股票上某个 pattern(缺省为当前 pattern)的反馈,按(start、end、编号);含盲看标记,看 source 分。 */
@@ -1025,18 +1016,25 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   // ── 词表 ──
 
-  /** 改名:改一处,用到它的框处处跟着变。重名不改,返回 name_taken。 */
-  function renameFeature(fid: string, name: string): 'ok' | 'empty' | 'name_taken' {
-    const t = name.trim()
-    if (!t) return 'empty'
-    const other = state.value ? featureByName(state.value, t) : null
-    if (other && other.id !== fid) return 'name_taken'
-    if (other) return 'ok'
-    commit((r) => {
-      const f = r.state.features.find(x => x.id === fid)
-      if (!f) return []
-      return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: featureValue({ ...f, name: t }) }]
-    })
+  /**
+   * 特征改名一次改全(规格 `.scratch/feature-unification/spec.md` 第 6 节;改哪几处见 annotate/featureRename.ts):同一批改特征
+   * 记录的名字(框和属性按编号指着它,跟着显示新名),并把用户自己挑的反馈(不分 pattern)与样本里主动引用它的字换成新名字;
+   * markFirst 为真时同一批先把那里没标、写着现在名字的几处标上,跟着换。盲看标记、特征定义、pattern 定义、框的 note 不动。
+   * 可撤,和退回、删除共用同一份「最近一次」(lastToText,记录里带 to、feature)。
+   * 返回 ok(改了,或和原来一样什么都不做)、empty(去掉首尾空白后为空)、name_taken(别的特征现在叫它:改成已有的名字是
+   * 合并,这里拦住)。保存时按当时的读结果再判一次,那时不能改了就整批不写、不留可撤的记录。
+   */
+  function renameFeature(fid: string, name: string, markFirst = false): 'ok' | 'empty' | 'name_taken' {
+    const r = view.value
+    if (!r) return 'ok'
+    const problem = renameProblem(r.state, fid, name)
+    if (problem === 'empty' || problem === 'name_taken') return problem
+    const record = renameRecord(r, fid, name, markFirst)
+    if (!record) return 'ok'
+    const it: Intent = rr => renameOps(rr, fid, name, markFirst)
+    lastToText.value = { record, intent: it }
+    lastDeletion.value = null
+    commit(it)
     return 'ok'
   }
 
@@ -1178,7 +1176,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
-    lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, atomRename, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
+    lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, reopenAutoMatch, sameName, ackSameName,
   }
 })

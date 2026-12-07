@@ -202,19 +202,34 @@ describe('delete', () => {
     expect(ann.lastDeletion).toBeNull()
   })
 
-  it('删后别的特征改成了这个名字:undo 点不了、悬停写明;撤销什么都不放回', async () => {
+  it('删后别的特征改成了这个名字(另一台同步来的):undo 点不了、悬停写明;撤销什么都不放回', async () => {
     const { n, ann } = await setup()
     ann.deleteFeature('w-pc-5', new Set())
     await flushPromises()
-    expect(ann.renameFeature('w-pc-1', '空')).toBe('ok')
+    // 另一台已把「放量」改名成「空」:下一批(改一个框的起止)被拒,重读到它
+    const synced = structuredClone(fake.read)
+    synced.state.features.find((f: { id: string }) => f.id === 'w-pc-1').name = '空'
+    fake.reject = synced
+    ann.resizeBox('b-pc-1', '2025-01-06', '2025-01-09')
     await flushPromises()
     const btn = n.get('[data-testid="notice-undo-btn"]')
     expect(btn.attributes('disabled')).toBeDefined()
     expect(btn.attributes('title')).toContain('another 特征 now has this name')
     ann.undoDeletion()
     await flushPromises()
-    expect(fake.batches).toHaveLength(2)                                                   // 删、改名;撤销没写东西
+    expect(fake.batches).toHaveLength(1)                                                   // 只有删;撤销没写东西
     expect(ann.state!.features.filter(f => f.name === '空').map(f => f.id)).toEqual(['w-pc-1'])
+  })
+
+  it('删后在本机改名:改名换掉「最近一次」(删除那一行没了,换成 rename 那一行)', async () => {
+    const { n, ann } = await setup()
+    ann.deleteFeature('w-pc-5', new Set())
+    await flushPromises()
+    expect(ann.renameFeature('w-pc-1', '空')).toBe('ok')
+    await flushPromises()
+    expect(ann.lastDeletion).toBeNull()
+    expect(n.find('[data-testid="notice-undo"]').exists()).toBe(false)
+    expect(n.get('[data-testid="notice-to-text-kind"]').text()).toBe('rename')
   })
 
   it('保存时已不空(重读后另一台同步来了一个用它的框):什么都不写,也不留可撤的记录', async () => {

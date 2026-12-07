@@ -63,11 +63,13 @@
       <template v-if="renamedTo !== null">
         <span class="key">→</span><span class="biz" data-testid="notice-to-text-to">{{ renamedTo }}</span>
       </template>
-      <span class="key" :title="tipText(TO_TEXT_PLACES_TIP)">places {{ ann.lastToText.record.places.length }}</span>
+      <span class="key" data-testid="notice-to-text-places"
+            :title="tipText(renamedTo === null ? TO_TEXT_PLACES_TIP : RENAME_PLACES_TIP)">places {{ placesN }}</span>
       <span v-if="ann.lastToText.record.auto?.length" class="key" data-testid="notice-to-text-auto-match"
             :title="tipText(TO_TEXT_AUTO_TIP)">auto_match: false</span>
-      <button type="button" class="ok" data-testid="notice-to-text-undo" :disabled="openDrafts.length > 0"
-              :title="tipText(openDraftsTip(openDrafts) ?? (renamedTo === null ? TO_TEXT_UNDO_TIP : RENAME_UNDO_TIP))"
+      <button type="button" class="ok" data-testid="notice-to-text-undo" :disabled="openDrafts.length > 0 || renameUndoBlocked"
+              :title="tipText(renameUndoBlocked ? RENAME_UNDO_TAKEN_TIP
+                : openDraftsTip(openDrafts) ?? (renamedTo === null ? TO_TEXT_UNDO_TIP : RENAME_UNDO_TIP))"
               @click="undoToText">undo</button>
       <button type="button" class="ok" data-testid="notice-to-text-ok" :title="tipText(renamedTo === null ? TO_TEXT_OK_TIP : RENAME_OK_TIP)"
               @click="ann.lastToText = null">ok</button>
@@ -112,27 +114,32 @@
  *   消失。删的反馈行首上拨过切法时多一句 annotated cut kept:切法记录是另一种记录,删反馈不删它(悬停写几份)。删的特征
  *   的名字眼下已被别的特征用了(删后又标了同样的字、保存时补建了一条,或别的特征改成了这个名字)时 undo 点不了,
  *   悬停写明:放回去就有两个同名的。
- * - to text … undo(改原子的字 `rename` 时写 rename <旧字> → <新字> … undo,同一行、同一份记录):最近一次在侧栏 feedback 页
- *   把一个原子在所有地方一起退回普通文字(`all to text`)或换了字,写原子的字与改了几处(`all to text` 同一批关掉了
- *   它那个特征的自动匹配时多写 auto_match: false,undo 一起重新打开),
- *   点 undo 另写一批换回(规则见 annotate/atomToText.ts);和 deleted … undo 同一份「最近一次」:再删、再退回就换成新的,
- *   撤过、点 ok 或刷新后消失。有面板开着没存时(stores/openDrafts.ts)undo 点不了,悬停写先存或关掉哪一样;撤完选中的
- *   样本 note 没改动的按存下的重开。
+ * - to text … undo(特征改名时写 rename <原来的名字> → <新名字> … undo,同一行、同一份记录):最近一次在侧栏 feedback 页
+ *   把一个特征的主动引用在所有地方一起退回普通文字(`all to text`),写组上的名字与改了几条记录(同一批关掉了它的自动匹配
+ *   时多写 auto_match: false,undo 一起重新打开);或最近一次特征改名(特征页的 ✎、侧栏组头的 `rename`),写原来与新的
+ *   名字、换了几处引用的字(一处 = 一处引用)。点 undo 另写一批换回(规则见 annotate/atomToText.ts;改名的特征名一起
+ *   改回,annotate/featureRename.ts);和 deleted … undo 同一份「最近一次」:再删、再退回、再改名就换成新的,撤过、点 ok
+ *   或刷新后消失。有面板开着没存时(stores/openDrafts.ts)undo 点不了,悬停写先存或关掉哪一样;改名之后原来的名字已被
+ *   别的特征叫着时 undo 也点不了(撤了就有两个同名的特征)。撤完选中的样本 note 没改动的按存下的重开,开着的对照窗跟上
+ *   换回的名字。
  */
 import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useDirectLinkStore } from '../stores/directLinks'
 import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate/model'
 import { nameTakenByOther } from '../annotate/featureRecords'
+import { undoBlocked } from '../annotate/featureRename'
 import { sampleLetters, sampleTag, triOf } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { useSampleNoteStore } from '../stores/sampleNote'
+import { useAtomPeekStore } from '../stores/atomPeek'
 
 const ann = useAnnotationStore()
 const links = useDirectLinkStore()
 const sampleNote = useSampleNoteStore()
+const peek = useAtomPeekStore()
 const openDrafts = useOpenDrafts()
 const fp = computed(() => ann.fingerprint)
 const mismatch = computed(() => !!fp.value && !fp.value.consistent)
@@ -167,19 +174,33 @@ const TO_TEXT_UNDO_TIP = bi('bring the 主动引用 back in those places (lines 
   + 'the 自动匹配 of their 特征 back on',
                             '在那几处恢复主动引用（之后又改过的行不动），并重新打开它们那个特征的自动匹配')
 const TO_TEXT_OK_TIP = bi('hide; this all to text can no longer be undone', '收起；这次 all to text 就不能再撤销了')
-/** 最近一次是改原子的字时的新字;是退回普通文字(或没有)时为 null */
+/** 最近一次是特征改名时的新名字;是退回普通文字(或没有)时为 null */
 const renamedTo = computed<string | null>(() => ann.lastToText?.record.to ?? null)
-const RENAME_TIP = bi('the last rename: the words of this 原子 were changed in every place that used it '
-  + '(blind marks kept the old words)',
-                      '最近一次 rename：这个原子的字在所有用到它的地方都换了（盲看标记照原样留着旧字）')
-const RENAME_UNDO_TIP = bi('put the old words back in those places (lines changed since then are left as they are)',
-                           '在那几处换回原来的字（之后又改过的行不动）')
+/** 改了几处:退回是改了几条记录,改名是换了几处引用的字 */
+const placesN = computed(() => {
+  const rec = ann.lastToText?.record
+  return rec ? (rec.to !== undefined ? rec.n ?? 0 : rec.places.length) : 0
+})
+/** 撤销这次改名会弄出两个同名的特征(原来的名字眼下已被别的特征叫着):undo 点不了 */
+const renameUndoBlocked = computed(() => !!ann.lastToText && !!ann.state && undoBlocked(ann.state, ann.lastToText.record))
+const RENAME_TIP = bi('the last rename: this 特征 got a new name, and its 主动引用 in feedback and samples changed with it '
+  + '(blind marks kept the old name)',
+                      '最近一次 rename：这个特征改了名，feedback、sample 里主动引用它的字一起换了（盲看标记照原样留着旧名）')
+const RENAME_PLACES_TIP = bi('places whose words were changed (feedback and samples; each 引用 counts once)',
+                             '换了字的处数（feedback 与 sample；一处引用算一处）')
+const RENAME_UNDO_TIP = bi('change the 特征名 back to the old one and put the old words back in those places (lines changed '
+  + 'since then are left as they are)',
+                           '把特征名改回原来的，并在那几处换回原来的字（之后又改过的行不动）')
+const RENAME_UNDO_TAKEN_TIP = bi('undo: off — another 特征 now has the old name; undoing would make two 特征 with the same name',
+                                 'undo：点不了——现在已有别的特征叫原来的名字，撤了就有两个同名的特征')
 const RENAME_OK_TIP = bi('hide; this rename can no longer be undone', '收起；这次 rename 就不能再撤销了')
-/** undo:另写一批换回;选中的样本 note 没改动时按存下的重开(草稿跟上换回的原子)。 */
+/** undo:另写一批换回;选中的样本 note 没改动时按存下的重开(草稿跟上换回的原话);撤的是改名时开着的对照窗跟上原来的名字。 */
 function undoToText(): void {
-  if (openDrafts.value.length) return
+  const rec = ann.lastToText?.record
+  if (openDrafts.value.length || !rec || renameUndoBlocked.value) return
   ann.undoToText()
   if (sampleNote.draft) sampleNote.discard()
+  if (rec.to !== undefined) peek.renamed(rec.to, rec.atom)
 }
 const UNDO_BTN_TIP = bi('put back what this delete removed', '放回这次删掉的东西')
 const UNDO_OK_TIP = bi('hide; this delete can no longer be undone', '收起；这次删除就不能再撤销了')

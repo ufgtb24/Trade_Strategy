@@ -18,6 +18,7 @@
  *   一层(escLayer,传给各自的 createEscLayers 的 shared),先收提示、再关它、最后才轮到面板原来的那几档;没有面板接
  *   这一下 Esc 时由窗自己接(components/AtomPeek.vue)。
  * - focusReq:要窗取得焦点(侧栏打开的:← / → 马上就能翻)时加一,窗看着它 focus 自己。
+ * - 特征改名、撤销改名之后(renamed):开着的窗认的是那个特征时跟上它现在的名字,能翻的各处不变。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
@@ -80,6 +81,10 @@ export const useAtomPeekStore = defineStore('atomPeek', () => {
     ids.value = []
     at.value = 0
   }
+  /** 特征从 from 改名成 to(或撤销改名换回)之后:开着的窗认的是 from 时换成 to,各处与翻到的位置不变。 */
+  function renamed(from: string, to: string): void {
+    if (name.value === from) name.value = to
+  }
   /** 翻到上一处(-1)或下一处(1),到头绕回。 */
   function step(d: 1 | -1): void {
     const n = ids.value.length
@@ -107,5 +112,5 @@ export const useAtomPeekStore = defineStore('atomPeek', () => {
   /** 各个面板的 Esc 逐层退里的对照窗那一层(见模块说明) */
   const escLayer: SharedEscLayer = { layer: 'peek', held: () => isOpen.value, exit: close }
 
-  return { name, ids, at, opens, focusReq, isOpen, id, place, refs, countOf, open, close, step, bars, load, escLayer }
+  return { name, ids, at, opens, focusReq, isOpen, id, place, refs, countOf, open, close, renamed, step, bars, load, escLayer }
 })
