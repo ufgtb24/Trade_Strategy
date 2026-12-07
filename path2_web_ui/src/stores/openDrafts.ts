@@ -4,8 +4,9 @@
  *
  * 算开着的四样:反馈面板开着(feedback)、副图 band 上起的切法记录面板开着(cut)、选中的样本 note 有没存的改动(note)、
  * pattern 页的 definition 有没存的改动(definition)。样本 note 的草稿在选中样本时一直在,所以只算有没存的改动的;没改动的
- * 那份在一批改完之后由按按钮的一方按存下的重开(stores/sampleNote.ts 的 discard)。definition 的草稿没改过时,存下的定义
- * 一变就自己按存下的重开(stores/patternDefinition.ts),焦点离开那一块就存,所以通常只在正写着的时候算开着。
+ * 那份在一批改完之后由按按钮的一方按存下的重开(stores/sampleNote.ts 的 discard)。definition 的草稿没有没存的改动时
+ * (没改过,或改过但要存的样子和存下的一样),存下的定义一变就自己按存下的重开(stores/patternDefinition.ts),焦点离开
+ * 那一块就存,所以通常只在正写着的时候算开着。
  */
 import { computed, type ComputedRef } from 'vue'
 import { bi, biJoin, type Bi } from '../i18n/tipText'
