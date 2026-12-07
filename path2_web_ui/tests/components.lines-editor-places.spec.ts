@@ -1,8 +1,8 @@
 // 原话编辑器里打开同原子的对照窗的两个入口(src/components/LinesEditor.vue;原子反馈 spec 第 1 节「对照窗」):
-// - 工具行 `places n`:光标挨着或落在一个原子上时可点,n 同提示列表里它的处数;点了交给宿主的 openPlaces,字、光标不动;
-//   没挨着原子写 places、是灰的;还没在哪一处存下的原子(n 为 0)也是灰的;宿主没给 openPlaces 时没有这个按钮;
-// - 提示列表里原子那几条右边的处数(一列、两列两种画法):点了交给 openPlaces,不挑这一条,列表还开着、之后照常能挑;
-//   整行、特征的处数不能点。
+// - 工具行 `places n`:光标挨着或落在一个原子上时可点,n 是写着这几个字的主动引用用过几处;点了交给宿主的 openPlaces,
+//   字、光标不动;没挨着原子写 places、是灰的;还没在哪一处存下的原子(n 为 0)也是灰的;宿主没给 openPlaces 时没有这个按钮;
+// - 提示列表里特征那几条右边的处数:这个特征在原话里有主动引用时能点,点了按写下的字交给 openPlaces,不挑这一条,
+//   列表还开着、之后照常能挑;只有自动匹配的特征、整行的处数不能点。
 // - 工具行 `locate`(定位到侧栏 feedback 页里这个原子的那一组):光标挨着一个在侧栏有组的原子时可点,点了交给宿主,
 //   字、光标不动;没挨着原子、这个原子没有组时是灰的,悬停写原因;宿主没给时没有这个按钮。
 // 真实浏览器里的整套流程见 e2e/feedback-atom-peek.spec.ts。
@@ -26,7 +26,7 @@ const STATE: AnnState = {
     fb('f-pc-3', [{ body: ['放量之后回落'] }, { body: ['放量阳线'] }]),
   ] }],
 }
-const SOURCE: HintSource = { pool: buildHintPool(STATE), pattern: 'p', selfId: null }
+const SOURCE: HintSource = { pool: buildHintPool({ state: STATE }), pattern: 'p', selfId: null }
 
 let w: VueWrapper | null = null
 afterEach(() => { w?.unmount(); w = null })
@@ -133,28 +133,30 @@ describe('工具行 locate', () => {
   })
 })
 
-describe('提示列表里原子的处数', () => {
-  it('两列(触发字):点原子的处数交给 openPlaces、不挑,列表还开着;之后照常能挑;特征的处数不能点', async () => {
+describe('提示列表里特征的处数', () => {
+  it('触发字列出的一列里:有主动引用的特征,点它的处数按写下的字交给 openPlaces、不挑,列表还开着;之后照常能挑;'
+    + '只有自动匹配的特征处数不能点', async () => {
     const { opened, body } = await mountEditor([{ text: '', nodes: [] }])
     await place(0)
     await type('[', 1)
-    const atomRow = w!.find('[data-testid="t-hint"][data-kind="atom"]')
-    await atomRow.find('[data-testid="t-hint-places"]').trigger('click')
+    const row = w!.find('[data-testid="t-hint"][data-text="放量突破"]')
+    expect(row.get('[data-testid="t-hint-places"]').attributes('data-peek')).toBe('放量突破')
+    await row.find('[data-testid="t-hint-places"]').trigger('click')
     expect(opened).toEqual(['放量突破'])
     expect(body()).toEqual([['[']])                                     // 没挑
     expect(w!.find('[data-testid="t-hints"]').exists()).toBe(true)
-    expect(w!.find('[data-testid="t-hint"][data-kind="feature"] [data-testid="t-hint-places"]').exists()).toBe(false)
-    await atomRow.trigger('click')                                        // 点这一条别的地方照旧是挑
+    expect(w!.find('[data-testid="t-hint"][data-text="放量阳线"] [data-testid="t-hint-places"]').exists()).toBe(false)
+    await row.trigger('click')                                            // 点这一条别的地方照旧是挑
     expect(body()).toEqual([[{ atom: '放量突破' }]])
   })
 
-  it('一列(敲字):原子的处数能点,整行的不能', async () => {
+  it('敲字时:特征的处数能点,整行的不能', async () => {
     const { opened } = await mountEditor([{ text: '', nodes: [] }])
     await place(0)
     await type('放量', 2)
     expect(w!.find('[data-testid="t-hints"]').attributes('data-mode')).toBe('typed')
     expect(w!.find('[data-testid="t-hint"][data-kind="line"] [data-testid="t-hint-places"]').exists()).toBe(false)
-    await w!.find('[data-testid="t-hint"][data-kind="atom"] [data-testid="t-hint-places"]').trigger('click')
+    await w!.find('[data-testid="t-hint"][data-text="放量突破"] [data-testid="t-hint-places"]').trigger('click')
     expect(opened).toEqual(['放量突破'])
   })
 })

@@ -60,10 +60,10 @@
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
  */
-import { featureUsage, copyBody, idSeq, isAtomPart, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnRead, type AnnState, type NoteExit } from './model'
+import { featureUsage, copyBody, idSeq, isAtomPart, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 import { counted, mentions, trimName, utf16Offsets, type MentionKind } from './mentions'
 import { bodyMarks, recordMentionLines } from './exits'
-import { wordIsNew } from './featureRecords'
+import { wordIsNew, type NamesRead } from './featureRecords'
 
 /** 一次最多列几条(D1,待验证)。 */
 export const HINT_MAX = 8
@@ -231,7 +231,7 @@ function addUse(e: FeatureEntry, pattern: string | null, source: UseSource): voi
  * 从标注读结果里取全部候选(规则见模块说明):特征(同名并成一条,加上下次保存会补建的主动引用)、整行(按共享认)、
  * 写下的各个主动引用的字用过几处。跨股票、跨 pattern;盲看记录和样本也算。
  */
-export function buildHintPool(read: AnnRead): HintPool {
+export function buildHintPool(read: NamesRead): HintPool {
   const state = read.state
   const history = read.name_history?.by_name
   const recs = recordsOf(state)

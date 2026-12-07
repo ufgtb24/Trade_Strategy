@@ -16,7 +16,7 @@ const STATE: AnnState = {
   machine: 'pc', data_fingerprint: null, patterns: [{ name: 'p' }], charts: [],
   features: [{ id: 'w-pc-1', name: '放量' }, { id: 'w-pc-2', name: '持续阴跌', definition: '一直跌' }],
 }
-const SOURCE: HintSource = { pool: buildHintPool(STATE), pattern: 'p', selfId: null }
+const SOURCE: HintSource = { pool: buildHintPool({ state: STATE }), pattern: 'p', selfId: null }
 
 let w: VueWrapper | null = null
 afterEach(() => { w?.unmount(); w = null })

@@ -1,8 +1,10 @@
-// 原话编辑器的提示列表(src/components/LinesEditor.vue;原子反馈 spec 第 1 节「提示」「按键」,第 4 节「挑来时」),
-// 在 jsdom 里接上一份最小的宿主(各行的状态照 annotate/draftLines.ts 改):挂着 node、话还空着时弹出这个 node 用过的
-// 原子;敲字时弹出、就地筛;↑↓ 移、Enter 挑(原子插成原子、特征插名字的纯文字、整行交给宿主);点也是挑、按下不夺焦点;
-// 悬停写处数与一处股票日期;Esc 经宿主的逐层退收起,这一段打完之前不再弹;组字中不弹;挑了能撤销;别的股票的日期标出;
-// 原话里引用了特征的地方画线(认引用的规则:原子里面套着的短名字不画)。
+// 原话编辑器的提示列表(src/components/LinesEditor.vue;规格 .scratch/feature-unification/spec.md 第 7 节,整行照
+// 原子反馈 spec 第 1 节「提示」「按键」、第 4 节「挑来时」),在 jsdom 里接上一份最小的宿主(各行的状态照
+// annotate/draftLines.ts 改):一列特征;挂着 node、话还空着时弹出这个 node 用过的特征;敲字时弹出、就地筛;↑↓ 移、
+// Enter 挑(特征插成主动引用、整行交给宿主);点也是挑、按下不夺焦点;看得见已有的(same_name / contained)只是信息,
+// ↑↓ 不移到、Enter 不挑;选中一段能标的字时也列看得见已有的;悬停写处数与一处股票日期;Esc 经宿主的逐层退收起,
+// 这一段打完之前不再弹;组字中不弹;挑了能撤销;别的股票的日期标出;原话里引用了特征的地方画线(认引用的规则:
+// 主动引用里面套着的短名字不画)。
 // 真实浏览器里的整套流程见 e2e/feedback-hints.spec.ts。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -28,7 +30,7 @@ const STATE: AnnState = {
     fb('f-pc-4', [{ body: ['放量之后回落'], nodes: [blk('plateau')] }]),
   ] }],
 }
-const SOURCE: HintSource = { pool: buildHintPool(STATE), pattern: 'p', selfId: null }
+const SOURCE: HintSource = { pool: buildHintPool({ state: STATE }), pattern: 'p', selfId: null }
 
 let w: VueWrapper | null = null
 afterEach(() => { w?.unmount(); w = null })
@@ -67,8 +69,9 @@ async function mountEditor(start: DraftLine[], extra: { foreign?: (ForeignSource
   return { lines, held, picks, key, body: () => toStoredLines(lines.value).map(l => l.body) }
 }
 const area = (k = 0) => w!.findAll('[data-testid="t-note"]')[k].element as HTMLTextAreaElement
-const items = () => w!.findAll('[data-testid="t-hint"]').map(x => [x.attributes('data-kind'), x.attributes('data-text'),
-                                                                     Number(x.attributes('data-places'))])
+/** 列表各条:[种类(看得见已有的写 same_name / contained), 字, 处数] */
+const items = () => w!.findAll('[data-testid="t-hint"]').map(x => [x.attributes('data-seen') || x.attributes('data-kind'),
+                                                                     x.attributes('data-text'), Number(x.attributes('data-places'))])
 const active = () => w!.findAll('[data-testid="t-hint"]').findIndex(x => x.attributes('data-on') === 'true')
 function key(el: HTMLElement, k: string, init: KeyboardEventInit = {}) {
   const ev = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init })
@@ -89,13 +92,13 @@ async function type(el: HTMLTextAreaElement, value: string, caret: number) {
 }
 
 describe('挂着 node、话还空着', () => {
-  it('光标进了这一行就弹出这个 node 用过的原子,按处数排;悬停写处数与最近用过的那一处', async () => {
+  it('光标进了这一行就弹出这个 node 用过的特征,按处数排;悬停写释义、处数与最近用过的那一处', async () => {
     await mountEditor([{ text: '', nodes: [blk('step')] }])
     await place(area(), 0)
-    expect(items()).toEqual([['atom', '放量突破', 2], ['atom', '缩量', 1]])
+    expect(items()).toEqual([['feature', '放量突破', 2], ['feature', '缩量', 1]])
     expect(active()).toBe(0)
     expect(w!.findAll('[data-testid="t-hint"]')[0].attributes('title'))
-      .toBe('atom: one thing, put in as a whole\nused at 2 places; latest BBB 2025-01-09')
+      .toBe('feature: no 定义 yet\nused at 2 places; latest BBB 2025-01-09\nclick to put it here as a 主动引用 (marked by hand)')
   })
   it('没挂 node 不弹;焦点离开就收起', async () => {
     await mountEditor([{ text: '', nodes: [] }, { text: '', nodes: [blk('step')] }])
@@ -107,7 +110,7 @@ describe('挂着 node、话还空着', () => {
     await flushPromises()
     expect(items()).toEqual([])
   })
-  it('↓ 移到第二条、Enter 挑:插成原子;挑完收起;Ctrl+Z 撤回', async () => {
+  it('↓ 移到第二条、Enter 挑:插成主动引用;挑完收起;Ctrl+Z 撤回', async () => {
     const { body } = await mountEditor([{ text: '', nodes: [blk('step')] }])
     const el = area()
     await place(el, 0)
@@ -126,29 +129,29 @@ describe('挂着 node、话还空着', () => {
 
 describe('触发字 [ / 【', () => {
   const mode = () => w!.find('[data-testid="t-hints"]').attributes('data-mode')
-  const cols = () => w!.findAll('[data-testid="t-hint-col"]').map(c => [c.attributes('data-col'),
-    c.findAll('[data-testid="t-hint"]').map(x => x.attributes('data-text'))])
-  it('行里已有字、没挂 node:打 [ 分两列列出全部原子和全部特征;接着打的字拿来筛;Enter 挑,连触发字一起换成原子', async () => {
+  const texts = () => w!.findAll('[data-testid="t-hint"]').map(x => x.attributes('data-text'))
+  it('行里已有字、没挂 node:打 [ 一列列出全部特征(这个 pattern 用到的在前);接着打的字拿来筛;Enter 挑,连触发字一起换成主动引用', async () => {
     const { body } = await mountEditor([{ text: '', nodes: [] }])
     const el = area()
     await place(el, 0)
     await type(el, '出现在[', 4)
     expect(mode()).toBe('trigger')
-    expect(cols()).toEqual([['atom', ['放量突破', '缩量']], ['feature', ['放量阳线']]])
-    expect(w!.findAll('.ln-hint-head').map(x => x.text())).toEqual(['atoms', 'features'])
-    // 特征那一条:名字照原话里的画法画线(有定义的实线),后面带定义的头一句
-    const feat = w!.find('[data-testid="t-hint"][data-kind="feature"]')
-    expect(feat.find('.ln-feat').classes()).toContain('is-def')
-    expect(feat.find('.ln-hint-gloss').text()).toBe('一根放量的阳线')
+    expect(texts()).toEqual(['放量突破', '缩量', '放量阳线'])
+    expect(w!.findAll('[data-testid="t-hint"]').map(x => x.attributes('data-kind'))).toEqual(['feature', 'feature', 'feature'])
+    // 名字照原话里的画法画线(有定义的实线、没定义的虚线),下面一行是定义的头一句,没写定义的写 no def
+    const rows = w!.findAll('[data-testid="t-hint"]')
+    expect(rows[2].find('.ln-feat').classes()).toContain('is-def')
+    expect(rows[2].find('.ln-hint-gloss').text()).toBe('一根放量的阳线')
+    expect(rows[0].find('.ln-feat').classes()).toContain('is-nodef')
+    expect(rows[0].find('.ln-hint-gloss').text()).toBe('no def')
     await type(el, '出现在[缩', 5)
-    expect(cols()).toEqual([['atom', ['缩量']], ['feature', []]])
-    expect(w!.find('[data-col="feature"] .ln-hint-none').text()).toBe('none')
+    expect(items()).toEqual([['feature', '缩量', 1]])
     expect(key(el, 'Enter')).toBe(true)
     await flushPromises()
     expect(body()).toEqual([['出现在', { atom: '缩量' }]])
     expect(items()).toEqual([])
   })
-  it('↑↓ 只在一列里移(到头绕回),→ / ← 换列;挑特征插入它的名字(纯文字),连触发字一起换掉', async () => {
+  it('↑↓ 在一列里移(到头绕回);←/→ 照常挪光标、不拦;挑一个特征插成主动引用,连触发字一起换掉', async () => {
     const { body } = await mountEditor([{ text: '', nodes: [] }])
     const el = area()
     await place(el, 0)
@@ -157,41 +160,42 @@ describe('触发字 [ / 【', () => {
     key(el, 'ArrowDown'); await flushPromises()
     expect(active()).toBe(1)
     key(el, 'ArrowDown'); await flushPromises()
-    expect(active()).toBe(0)                       // 原子那一列两条,绕回第一条,不进特征那一列
-    key(el, 'ArrowDown'); await flushPromises()
-    expect(key(el, 'ArrowRight')).toBe(true)       // 换到特征那一列:它只有一条,落在最后一条
-    await flushPromises()
     expect(active()).toBe(2)
+    key(el, 'ArrowDown'); await flushPromises()
+    expect(active()).toBe(0)
     key(el, 'ArrowUp'); await flushPromises()
     expect(active()).toBe(2)
-    key(el, 'ArrowLeft'); await flushPromises()
-    expect(active()).toBe(0)
-    key(el, 'ArrowRight'); await flushPromises()
+    expect(key(el, 'ArrowRight')).toBe(false)
+    expect(key(el, 'ArrowLeft')).toBe(false)
     key(el, 'Enter'); await flushPromises()
-    expect(body()).toEqual([['看放量阳线']])
+    expect(body()).toEqual([['看', { atom: '放量阳线' }]])
   })
-  it('全角【也算;行里已有原子时照样列', async () => {
+  it('全角【也算;行里已有主动引用时照样列', async () => {
     const { body } = await mountEditor([{ text: '放量突破之后', atoms: [{ s: 0, e: 4 }], nodes: [blk('step')] }])
     const el = area()
     await place(el, 6)
     await type(el, '放量突破之后【', 7)
-    expect(cols()[0]).toEqual(['atom', ['放量突破', '缩量']])
+    expect(texts()).toEqual(['放量突破', '缩量', '放量阳线'])
     key(el, 'ArrowDown')
     await flushPromises()
     key(el, 'Enter')
     await flushPromises()
     expect(body()).toEqual([[{ atom: '放量突破' }, '之后', { atom: '缩量' }]])
   })
-  it('只筛中特征:原子那一列写 none,移到的是特征那一条', async () => {
-    await mountEditor([{ text: '', nodes: [] }])
+  it('名字被触发字后面的字包含的特征列在前头(contained),只是信息:↑↓ 不移到,只列着它们时 Enter 不挑', async () => {
+    const { body } = await mountEditor([{ text: '', nodes: [] }])
     const el = area()
     await place(el, 0)
-    await type(el, '[阳线', 3)
+    await type(el, '[不缩量', 4)
     expect(mode()).toBe('trigger')
-    expect(cols()).toEqual([['atom', []], ['feature', ['放量阳线']]])
-    expect(active()).toBe(0)
+    expect(items()).toEqual([['contained', '缩量', 1]])
+    expect(active()).toBe(-1)
+    expect(key(el, 'ArrowDown')).toBe(false)
+    expect(key(el, 'Enter')).toBe(false)
+    await flushPromises()
+    expect(body()).toEqual([['[不缩量']])
   })
-  it('触发字后面的字原子、特征都筛不中:收起;删回去又列出来', async () => {
+  it('触发字后面的字都筛不中:收起;删回去又列出来', async () => {
     await mountEditor([{ text: '', nodes: [] }])
     const el = area()
     await place(el, 0)
@@ -199,14 +203,6 @@ describe('触发字 [ / 【', () => {
     expect(items()).toEqual([])
     await type(el, '[', 1)
     expect(items()).toHaveLength(3)
-  })
-  it('一列时(敲字)←/→ 照常挪光标,不拦', async () => {
-    await mountEditor([{ text: '', nodes: [] }])
-    const el = area()
-    await place(el, 0)
-    await type(el, '放量', 2)
-    expect(items().length).toBeGreaterThan(0)
-    expect(key(el, 'ArrowLeft')).toBe(false)
   })
   it('Esc 收起,触发字留在话里', async () => {
     const { held, body } = await mountEditor([{ text: '', nodes: [] }])
@@ -246,15 +242,15 @@ describe('原话里的特征名', () => {
 })
 
 describe('敲字', () => {
-  it('弹出、就地筛:先整行再原子和特征,筛中的那一段加粗;点一条插成原子,替换正在打的那一段,按下不夺焦点', async () => {
+  it('弹出、就地筛:先整行再特征,筛中的那一段加粗;点一条插成主动引用,替换正在打的那一段,按下不夺焦点', async () => {
     const { body } = await mountEditor([{ text: '', nodes: [blk('step')] }])
     const el = area()
     await place(el, 0)
     await type(el, '这里,放量', 5)
-    expect(items()).toEqual([['atom', '放量突破', 2], ['feature', '放量阳线', 0]])
+    expect(items()).toEqual([['feature', '放量突破', 2], ['feature', '放量阳线', 0]])
     await type(el, '放量', 2)
     // 整行:挂着同一个 node(step)的在前
-    expect(items()).toEqual([['line', '放量突破后回落', 1], ['line', '放量之后回落', 1], ['atom', '放量突破', 2],
+    expect(items()).toEqual([['line', '放量突破后回落', 1], ['line', '放量之后回落', 1], ['feature', '放量突破', 2],
                              ['feature', '放量阳线', 0]])
     expect(w!.findAll('[data-testid="t-hint"]')[2].find('b').text()).toBe('放量')
     await type(el, '这里,放量', 5)
@@ -267,16 +263,17 @@ describe('敲字', () => {
     expect(body()).toEqual([['这里,', { atom: '放量突破' }]])
     expect(document.activeElement).toBe(el)
   })
-  it('特征只插它名字的纯文字;悬停写释义', async () => {
+  it('有定义的特征照样插成主动引用;悬停写释义、处数、挑了是什么', async () => {
     const { body } = await mountEditor([{ text: '', nodes: [] }])
     const el = area()
     await place(el, 0)
     await type(el, '阳线', 2)
     expect(items()).toEqual([['feature', '放量阳线', 0]])
-    expect(w!.get('[data-testid="t-hint"]').attributes('title')).toBe('feature: 一根放量的阳线\nclick to put its name here')
+    expect(w!.get('[data-testid="t-hint"]').attributes('title'))
+      .toBe('feature: 一根放量的阳线\nused at 0 places\nclick to put it here as a 主动引用 (marked by hand)')
     key(el, 'Enter')
     await flushPromises()
-    expect(body()).toEqual([['放量阳线']])
+    expect(body()).toEqual([[{ atom: '放量阳线' }]])
   })
   it('整行交给宿主(字连同原子换成那一行的,记下挑来的那一条)', async () => {
     const { body, picks } = await mountEditor([{ text: '', nodes: [] }])
@@ -296,7 +293,7 @@ describe('敲字', () => {
     await type(el, '跌破', 2)
     expect(items()).toEqual([])
     await type(el, '缩', 1)
-    expect(items()).toEqual([['atom', '缩量', 1]])
+    expect(items()).toEqual([['feature', '缩量', 1]])
     await place(el, 0)
     expect(items()).toEqual([])
     el.dispatchEvent(new CompositionEvent('compositionstart'))
@@ -304,7 +301,58 @@ describe('敲字', () => {
     expect(items()).toEqual([])
     el.dispatchEvent(new CompositionEvent('compositionend'))
     await flushPromises()
-    expect(items()).toEqual([['atom', '缩量', 1]])
+    expect(items()).toEqual([['feature', '缩量', 1]])
+  })
+})
+
+describe('看得见已有的', () => {
+  it('敲的字含着已有特征的名字(contained)、和它同名(same_name):列在最前,带框里、原话里的处数;只是信息,点了不做事,'
+    + '只列着它们时 Enter 不挑(照常归宿主)', async () => {
+    const { body } = await mountEditor([{ text: '', nodes: [] }])
+    const el = area()
+    await place(el, 0)
+    await type(el, '不缩量', 3)
+    expect(items()).toEqual([['contained', '缩量', 1]])
+    const row = w!.get('[data-testid="t-hint"]')
+    expect(row.find('.ln-hint-kind').text()).toBe('contained')
+    expect(row.get('[data-testid="t-hint-boxes"]').text()).toBe('box×0 · attr×0')
+    expect(row.get('[data-testid="t-hint-words"]').text()).toBe('words×1')
+    expect(row.attributes('title')).toMatch(/^contained: your words contain the name of this existing 特征/)
+    expect(active()).toBe(-1)
+    expect(key(el, 'Enter')).toBe(false)
+    await row.trigger('click')
+    await flushPromises()
+    expect(body()).toEqual([['不缩量']])
+    await type(el, '缩量', 2)
+    expect(items()).toEqual([['same_name', '缩量', 1]])
+    expect(key(el, 'Enter')).toBe(false)
+  })
+  it('还有能挑的时,移到的(Enter 挑的)是第一条能挑的,不是看得见已有的', async () => {
+    const { picks } = await mountEditor([{ text: '', nodes: [] }])
+    const el = area()
+    await place(el, 0)
+    await type(el, '放量突破', 4)
+    expect(items()).toEqual([['same_name', '放量突破', 2], ['line', '放量突破后回落', 1]])
+    expect(active()).toBe(1)
+    key(el, 'ArrowDown'); await flushPromises()
+    expect(active()).toBe(1)
+    expect(key(el, 'Enter')).toBe(true)
+    await flushPromises()
+    expect(picks.map(p => p.from)).toEqual(['f-pc-1'])
+  })
+  it('选中一段能标成特征的字:列出看得见已有的(mark);标不标由用户,Alt+M 照常标', async () => {
+    const { body } = await mountEditor([{ text: '这里不缩量', nodes: [] }])
+    const el = area()
+    await place(el, 2, 5)
+    expect(w!.get('[data-testid="t-hints"]').attributes('data-mode')).toBe('mark')
+    expect(items()).toEqual([['contained', '缩量', 1]])
+    expect(key(el, 'Enter')).toBe(false)
+    await place(el, 0, 2)
+    expect(items()).toEqual([])
+    await place(el, 2, 5)
+    key(el, 'm', { code: 'KeyM', altKey: true })
+    await flushPromises()
+    expect(body()).toEqual([['这里', { atom: '不缩量' }]])
   })
 })
 
@@ -321,7 +369,7 @@ describe('Esc', () => {
     await type(el, '缩量', 2)
     expect(items()).toEqual([])
     await type(el, '缩量,缩', 4)
-    expect(items()).toEqual([['atom', '缩量', 1]])
+    expect(items()).toEqual([['feature', '缩量', 1]])
     await type(el, '缩量,缩了没', 6)
     expect(items()).toEqual([])
     expect(held.at(-1)!.released).toBe(true)

@@ -145,7 +145,7 @@ describe('认引用:退出的不画线、不计处数,也是边界', () => {
         fb('f-pc-4', { note: '又放量' }),
       ] }],
     }
-    const pool = buildHintPool(state)
+    const pool = buildHintPool({ state })
     expect(pool.features.find(f => f.text === '放量')!.places.map(p => p.id)).toEqual(['f-pc-4'])
   })
 })
