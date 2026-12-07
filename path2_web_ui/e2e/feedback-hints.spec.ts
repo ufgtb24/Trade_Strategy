@@ -16,11 +16,11 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  * 词表照 annotation_grouping_v1 的(含「缩量」「横盘」「放量」等特征)。
  *
  * 覆盖:
- * 1. 提示:点 step 按钮、话还空着就弹出 step 下用过的原子,按处数排(放量突破 4 处、缩量横盘 2 处;plateau 下的不列);
- *    悬停写处数和最近用过的那一处(AAPL 与日期),点它是挑、不换股票不跳页;敲字就地筛(特征与原子都列,筛中的那一段
- *    加粗;特征「缩量」「横盘」只写在原子「缩量横盘」里面,不算用过,排在原子后面);↓↑ 移、Enter 插入原子,面板不关、
- *    不存;点一个特征只插入它的名字;Esc 先收起提示(面板还开着),
- *    同一段里接着打字不再弹,Enter 这才存;存下的原话与原子逐个对。截图 feedback-hints-list.png;
+ * 1. 提示(一列特征,票 13):点 step 按钮、话还空着就弹出 step 下用过的特征,按处数排(放量突破 4 处、缩量横盘 2 处,
+ *    这两个还没有特征记录、下次保存补建;plateau 下的不列);悬停写处数和最近用过的那一处(AAPL 与日期),点它是挑、
+ *    不换股票不跳页;敲字就地筛(筛中的那一段加粗;特征「缩量」「横盘」只写在主动引用「缩量横盘」里面,不算用过,
+ *    排在后面);↓↑ 移、Enter 插入主动引用,面板不关、不存;点一个特征同样插成主动引用;Esc 先收起提示(面板还开着),
+ *    同一段里接着打字不再弹,Enter 这才存;存下的原话与主动引用逐个对。截图 feedback-hints-list.png;
  * 2. 从另一只股票挑一整行:敲「阶跃太短」弹出那一行,Enter 挑来——字连同原子换成那一行的,行首挂 step、段取 CRNC
  *    这一版的(不是 AAPL 存下的),话里 AAPL 的两个日期标出、行下写 dates from AAPL;存的时候还没共享过的取一个新的
  *    共享标识,同一批给 AAPL 那一行也带上(行首不动),这一行记下 from;重开改掉一个日期,只剩一个标着;改了字出
@@ -72,9 +72,9 @@ const hints = (page: Page) => panel(page).getByTestId('feedback-hint')
 const feedbackOf = (st: any, symbol = SYMBOL): any[] => st.charts.find((c: any) => c.symbol === symbol)?.feedback ?? []
 const onDay = async (page: Page, d: string) => feedbackOf(await annState(page)).filter((f: any) => f.start === d && f.end === d)
 const byId = async (page: Page, id: string, symbol = OTHER) => feedbackOf(await annState(page), symbol).find((f: any) => f.id === id)
-/** 列表里每条:种类、字、处数 */
+/** 列表里每条:种类(看得见已有的写 same_name / contained)、字、处数 */
 const listed = (page: Page) => hints(page).evaluateAll(els => els.map(e =>
-  [e.getAttribute('data-kind'), e.getAttribute('data-text'), Number(e.getAttribute('data-places'))]))
+  [e.getAttribute('data-seen') || e.getAttribute('data-kind'), e.getAttribute('data-text'), Number(e.getAttribute('data-places'))]))
 /** 第 k 行原话现在的样子:字、高亮层里的原子、标出的日期 */
 const lineState = (page: Page, k = 0) => page.evaluate((k) => {
   const ta = document.querySelectorAll<HTMLTextAreaElement>('[data-testid="feedback-note"]')[k]
@@ -231,30 +231,30 @@ test.describe('提示列表、整行挑选与共享的一行(new_step + 手写 m
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('提示:挂上 node 弹出用过的原子并按处数排;悬停只显示信息、点它是挑;敲字就地筛;↓ + Enter 插入不存;点特征插名字;Esc 先收提示', async ({ page }, testInfo) => {
+  test('提示:挂上 node 弹出用过的特征并按处数排;悬停只显示信息、点它是挑;敲字就地筛;↓ + Enter 插入不存;点特征插成主动引用;Esc 先收提示', async ({ page }, testInfo) => {
     const d = plan.dates[plan.days[0]]
     await openCompare(page, d)
     await openOnDay(page, plan.days[0])
     await clickNode(page, 'step')
-    // 话还空着:step 下用过的原子,按处数排(plateau 下的「量能不足」不列)
+    // 话还空着:step 下用过的特征,按处数排(plateau 下的「量能不足」不列)
     await expect(hints(page)).toHaveCount(2)
-    expect(await listed(page)).toEqual([['atom', '放量突破', 4], ['atom', '缩量横盘', 2]])
+    expect(await listed(page)).toEqual([['feature', '放量突破', 4], ['feature', '缩量横盘', 2]])
     await expect(panel(page).getByTestId('feedback-hints')).toHaveAttribute('data-mode', 'node')
     // 悬停:处数与最近用过的那一处(906,AAPL 2024-03-18)
     await hints(page).first().hover()
     await expect(hints(page).first()).toHaveAttribute('title',
-      'atom: one thing, put in as a whole\nused at 4 places; latest AAPL 2024-03-18')
+      'feature: no 定义 yet\nused at 4 places; latest AAPL 2024-03-18\nclick to put it here as a 主动引用 (marked by hand)')
     await shot(page, testInfo, 'feedback-hints-list.png')
-    // 点它是挑:插成原子,不换股票、不关面板
+    // 点它是挑:插成主动引用,不换股票、不关面板
     await hints(page).first().click()
     expect(await lineState(page)).toMatchObject({ text: '放量突破', atoms: ['放量突破'] })
     await expect(hints(page)).toHaveCount(0)
     expect(await view(page, 'symbol')).toBe(SYMBOL)
     await expect(panel(page)).toBeVisible()
-    // 敲字:就地筛,特征与原子都列,筛中的那一段加粗;↓↑ 移、Enter 插入原子(面板不关、不存)。特征「缩量」只写在原子
-    // 「缩量横盘」里面,不算用过(认引用的规则:原子里面套着的短名字不另算),排在后面
+    // 敲字:就地筛,筛中的那一段加粗;↓↑ 移、Enter 插入主动引用(面板不关、不存)。特征「缩量」只写在主动引用
+    // 「缩量横盘」里面,不算用过(认引用的规则:主动引用里面套着的短名字不另算),排在后面
     await page.keyboard.type('，缩')
-    expect(await listed(page)).toEqual([['atom', '缩量横盘', 2], ['feature', '缩量', 0]])
+    expect(await listed(page)).toEqual([['feature', '缩量横盘', 2], ['feature', '缩量', 0]])
     await expect(hints(page).nth(1).locator('b')).toHaveText('缩')
     await page.keyboard.press('ArrowDown')
     await expect(hints(page).nth(1)).toHaveAttribute('data-on', 'true')
@@ -264,13 +264,14 @@ test.describe('提示列表、整行挑选与共享的一行(new_step + 手写 m
     await expect(panel(page)).toBeVisible()
     expect(await lineState(page)).toMatchObject({ text: '放量突破，缩量横盘', atoms: ['放量突破', '缩量横盘'] })
     expect(await onDay(page, d)).toEqual([])
-    // 点一个特征:只插入它的名字(纯文字);悬停写释义
+    // 点一个有定义的特征:同样插成主动引用;悬停写释义
     await page.keyboard.type('，横')
-    // 903、904 的「横盘」写在原子「缩量横盘」里面,不算用过这个特征
-    expect(await listed(page)).toEqual([['atom', '缩量横盘', 2], ['feature', '横盘', 0]])
-    await expect(hints(page).nth(1)).toHaveAttribute('title', 'feature: 价格在一段窄区间里来回\nclick to put its name here')
+    // 903、904 的「横盘」写在主动引用「缩量横盘」里面,不算用过这个特征
+    expect(await listed(page)).toEqual([['feature', '缩量横盘', 2], ['feature', '横盘', 0]])
+    await expect(hints(page).nth(1)).toHaveAttribute('title',
+      'feature: 价格在一段窄区间里来回\nused at 0 places\nclick to put it here as a 主动引用 (marked by hand)')
     await hints(page).nth(1).click()
-    expect(await lineState(page)).toMatchObject({ text: '放量突破，缩量横盘，横盘', atoms: ['放量突破', '缩量横盘'] })
+    expect(await lineState(page)).toMatchObject({ text: '放量突破，缩量横盘，横盘', atoms: ['放量突破', '缩量横盘', '横盘'] })
     // Esc 先收起提示,面板还开着;同一段里接着打字不再弹;这时 Enter 才存
     await page.keyboard.type('，放')
     await expect(hints(page).first()).toBeVisible()
@@ -284,7 +285,7 @@ test.describe('提示列表、整行挑选与共享的一行(new_step + 手写 m
     await reload(page)
     const [rec] = await onDay(page, d)
     expect(rec.lines).toHaveLength(1)
-    expect(rec.lines[0].body).toEqual([{ atom: '放量突破' }, '，', { atom: '缩量横盘' }, '，横盘，放量'])
+    expect(rec.lines[0].body).toEqual([{ atom: '放量突破' }, '，', { atom: '缩量横盘' }, '，', { atom: '横盘' }, '，放量'])
     expect(rec.lines[0].nodes.map((b: any) => b.node)).toEqual(['step'])
     expect(['issue' in rec.lines[0], 'from' in rec.lines[0]]).toEqual([false, false])
   })

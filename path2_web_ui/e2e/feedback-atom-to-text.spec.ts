@@ -326,7 +326,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await selectSample(page, S)
     await caret(page, 'sample', 0)
     await page.keyboard.type('[')
-    const hint = smp(page).locator(`[data-testid="sample-hint-col"][data-col="atom"] [data-testid="sample-hint"][data-text="${X}"]`)
+    const hint = smp(page).locator(`[data-testid="sample-hint"][data-text="${X}"]`)
     await expect(hint).toHaveAttribute('data-places', '1')
     await page.keyboard.press('Escape')
     await page.keyboard.press('Escape')
