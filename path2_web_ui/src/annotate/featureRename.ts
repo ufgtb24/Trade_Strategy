@@ -7,7 +7,7 @@
  * - 特征记录的名字;框和属性按编号指着它,不用改;
  * - 能改的记录(用户自己挑的、带 lines 的反馈,不分 pattern;带 lines 的样本;annotate/atomToText.ts 的 editableRecords)
  *   原话里主动引用它的字换成新名字。「主动引用它的字」照认引用的规则(annotate/featureRecords.ts 的 markedWordsOf):现在的
- *   名字,和照名字历史认到它的旧名;退出的不算(它们是 {exit},不是原子)。反馈的 note、样本的 note 跟着重连;共享的一行
+ *   名字,和照名字历史认到它的旧名;退出的不算(存下的是 {exit},不是主动引用)。反馈的 note、样本的 note 跟着重连;共享的一行
  *   各处同批改,改完仍一样。
  * - 不动:主动引用外面的字、没标的同样的字、特征定义、pattern 定义、框的 note、盲看标记(创建后不能改;它们里面写着旧名
  *   的主动引用之后照名字历史认到这个特征)。
@@ -29,11 +29,11 @@
 import { sameBody } from './atomText'
 import { editableRecords, recordWriteOps, type ToTextPlace, type ToTextRecord, type Touched } from './atomToText'
 import { recordMentionLines } from './exits'
-import { markedWordsOf } from './featureRecords'
+import { markedWordsOf, nameTakenByOther } from './featureRecords'
 import { mentions, trimName, type Mention, type MentionKind } from './mentions'
 import {
   baseOf, copyBody, featureValue, isAtomPart, partText,
-  type AnnBodyPart, type AnnLine, type AnnOp, type AnnRead, type AnnState, type NoteExit,
+  type AnnBodyPart, type AnnFeature, type AnnLine, type AnnOp, type AnnRead, type AnnState, type NoteExit,
 } from './model'
 
 /** 改名前报的数(见模块说明)。 */
@@ -101,7 +101,13 @@ export function renameProblem(state: AnnState, fid: string, typed: string): Rena
   if (!to || /[\r\n]/.test(to)) return 'empty'
   const f = state.features.find(x => x.id === fid)
   if (f && trimName(f.name) === to) return 'same'
-  return keptNames(state, fid).has(to) ? 'name_taken' : null
+  return nameTakenByOther(state, fid, to) ? 'name_taken' : null
+}
+
+/** 要改名的特征与整理好的新名字;特征不在、新名字不能用(renameProblem)时为 null。 */
+function target(r: AnnRead, fid: string, typed: string): { f: AnnFeature; to: string } | null {
+  const f = r.state.features.find(x => x.id === fid)
+  return f && !renameProblem(r.state, fid, typed) ? { f, to: trimName(typed) } : null
 }
 
 /** 改名前报的数(见模块说明);markFirst 为真时按先把能标的标上算。 */
@@ -132,7 +138,7 @@ export function renameCounts(r: AnnRead, fid: string, markFirst: boolean): Renam
 
 /**
  * 一行存下的原话改名后的样子:spans(按改之前的字数的 [起, 止),每处都在一个字串里;存下的原话相邻两个字串已并成一个)
- * 先标成字为 to 的主动引用,words 里的主动引用换成 to;别的原子、退出、普通的字照旧。返回新的一份。
+ * 先标成字为 to 的主动引用,words 里的主动引用换成 to;别的主动引用、退出、普通的字照旧。返回新的一份。
  */
 function renamedBody(body: readonly AnnBodyPart[], words: readonly string[], to: string, spans: readonly [number, number][]): AnnBodyPart[] {
   const out: AnnBodyPart[] = []
@@ -179,32 +185,32 @@ function renamedRecords(r: AnnRead, fid: string, to: string, markFirst: boolean)
  * 新名字不能用(renameProblem)时不写。
  */
 export function renameOps(r: AnnRead, fid: string, typed: string, markFirst: boolean): AnnOp[] {
-  const f = r.state.features.find(x => x.id === fid)
-  if (!f || renameProblem(r.state, fid, typed)) return []
-  const to = trimName(typed)
-  return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: featureValue({ ...f, name: to }) },
-          ...recordWriteOps(r, renamedRecords(r, fid, to, markFirst).values())]
+  const t = target(r, fid, typed)
+  if (!t) return []
+  return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: featureValue({ ...t.f, name: t.to }) },
+          ...recordWriteOps(r, renamedRecords(r, fid, t.to, markFirst).values())]
 }
 
 /**
- * 一次改名记下的「最近一次」(撤销照它换回;ToTextRecord 的写法):原来的名字、新名字、特征编号、换了几处引用的字
- * (renameCounts 的 feedback + samples),以及改了哪几条记录的哪几行、改前改后的原话。新名字不能用时为 null。
+ * 一次改名记下的「最近一次」(撤销照它换回;ToTextRecord 的写法):原来的名字、新名字、特征编号、改了哪几条记录的哪几行
+ * (改前改后的原话),以及换了几处引用的字(n:各行改后比改前多出的写着新名字的主动引用,即 renameCounts 的
+ * feedback + samples)。新名字不能用时为 null。
  */
 export function renameRecord(r: AnnRead, fid: string, typed: string, markFirst: boolean): ToTextRecord | null {
-  const f = r.state.features.find(x => x.id === fid)
-  if (!f || renameProblem(r.state, fid, typed)) return null
-  const to = trimName(typed)
+  const t = target(r, fid, typed)
+  if (!t) return null
   const before = editableRecords(r.state)
   const places: ToTextPlace[] = []
-  for (const [key, t] of renamedRecords(r, fid, to, markFirst)) {
-    if (!t.changed) continue
+  for (const [key, rec] of renamedRecords(r, fid, t.to, markFirst)) {
+    if (!rec.changed) continue
     const was = before.get(key)!
-    const lines = t.lines.flatMap((l, k) => (sameBody(l.body, was.lines[k].body) ? []
+    const lines = rec.lines.flatMap((l, k) => (sameBody(l.body, was.lines[k].body) ? []
       : [{ k, before: copyBody(was.lines[k].body), after: copyBody(l.body) }]))
-    places.push({ kind: t.kind, id: t.id, lines })
+    places.push({ kind: rec.kind, id: rec.id, lines })
   }
-  const c = renameCounts(r, fid, markFirst)
-  return { atom: trimName(f.name), to, feature: fid, n: c.feedback + c.samples, places }
+  const named = (b: readonly AnnBodyPart[]) => b.filter(x => isAtomPart(x) && x.atom === t.to).length
+  const n = places.reduce((a, p) => a + p.lines.reduce((m, x) => m + named(x.after) - named(x.before), 0), 0)
+  return { atom: trimName(t.f.name), to: t.to, feature: fid, n, places }
 }
 
 /**
@@ -219,4 +225,4 @@ export function renameBackOps(r: AnnRead, rec: ToTextRecord): AnnOp[] {
 
 /** 撤销这次改名会不会弄出两个同名的特征:原来的名字眼下已被别的特征叫着(那时撤销点不了)。不是改名为假。 */
 export const undoBlocked = (state: AnnState, rec: ToTextRecord): boolean =>
-  !!rec.feature && keptNames(state, rec.feature).has(rec.atom)
+  !!rec.feature && nameTakenByOther(state, rec.feature, rec.atom)

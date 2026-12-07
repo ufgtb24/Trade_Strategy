@@ -188,8 +188,8 @@ const RENAME_TIP = bi('the last rename: this 特征 got a new name, and its 主�
                       '最近一次 rename：这个特征改了名，feedback、sample 里主动引用它的字一起换了（盲看标记照原样留着旧名）')
 const RENAME_PLACES_TIP = bi('places whose words were changed (feedback and samples; each 引用 counts once)',
                              '换了字的处数（feedback 与 sample；一处引用算一处）')
-const RENAME_UNDO_TIP = bi('give the 特征 its old name back and put the old words back in those places (lines changed since '
-  + 'then are left as they are)',
+const RENAME_UNDO_TIP = bi('change the 特征名 back to the old one and put the old words back in those places (lines changed '
+  + 'since then are left as they are)',
                            '把特征名改回原来的，并在那几处换回原来的字（之后又改过的行不动）')
 const RENAME_UNDO_TAKEN_TIP = bi('undo: off — another 特征 now has the old name; undoing would make two 特征 with the same name',
                                  'undo：点不了——现在已有别的特征叫原来的名字，撤了就有两个同名的特征')
