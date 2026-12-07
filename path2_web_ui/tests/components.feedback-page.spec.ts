@@ -4,7 +4,7 @@
 //   答案 / node / 理由;只列用户自己挑的(盲看标记不列);会话原因标签照接口给的挂(含不红的
 //   redefined);会话段有问题时页头一行;loading;
 // - 分组:旧形状一个 issue 一组;一行一行写的按特征分组(一处引用两个特征进两组、还红着的那处两组都算进 matched;
-//   自动匹配的处也进组,行上写 auto_matched;还没接上特征的主动引用按它的字成组),没有引用的一行按这一行成组;
+//   自动匹配的处也进组,行上写 auto;还没接上特征的主动引用按它的字成组),没有引用的一行按这一行成组;
 //   特征组一行写 feature、特征名与计数,按行成的组字在第二行;
 // - 点一行:compare 里打开那只股票,图窗包住那段日期,选中那条(当前日竖线停在范围起点走图的默认聚焦,
 //   挂上图在 tests/components/KlineChart.landing.spec.ts 里测);
@@ -309,7 +309,7 @@ describe('页内容', () => {
     w.unmount()
   })
 
-  it('按特征分组:一处引用两个特征进两组,还红着的那处两组都算进 matched;自动匹配的处进组并写 auto_matched;组头写 feature / line 与这一组的字;没写字的一行写 none;旧形状照旧', async () => {
+  it('按特征分组:一处引用两个特征进两组,还红着的那处两组都算进 matched;自动匹配的处进组并写 auto;组头写 feature / line 与这一组的字;没写字的一行写 none;旧形状照旧', async () => {
     const charts = fake.read.state.charts
     const lines = (ls: any[]) => ({ lines: ls, note: ls.map(l => l.body.map((e: any) => (typeof e === 'string' ? e : e.atom)).join('')).join('\n') })
     // 特征「持续放量」;「回吐过半」还没有特征(补建之前)。f-pc-3(AAA,matched、朱红):两行各一处主动引用;
@@ -341,7 +341,7 @@ describe('页内容', () => {
                                                                          r.find('[data-testid="feedback-row-auto"]').exists()]) }
     }
     // 特征组:组头写 feature 与特征名(浅灰底),不写 node(行首各处各管各的);计数按处:还红着的那处两组都算;
-    // 只靠自动匹配的那处(f-pc-1)行上写 auto_matched
+    // 只靠自动匹配的那处(f-pc-1)行上写 auto
     expect(head('feature:持续放量')).toEqual({ kind: ['feature'], text: ['持续放量'], none: [], nodes: [], note: [],
       counts: ['places 2', 'matched 1', 'unjudged 0'], rows: [['f-pc-3', 'red'], ['f-pc-1', 'fixed']],
       auto: [['marked', false], ['auto_matched', true]] })
@@ -360,7 +360,7 @@ describe('页内容', () => {
     expect(g.get('[data-testid="feedback-group-kind"]').attributes('title')).toContain('whatever node')
     expect(g.get('[data-testid="feedback-group-places"]').attributes('title')).toBe('places with a 引用 of this 特征')
     const autoTag = g.get('[data-testid="feedback-row-auto"]')
-    expect([autoTag.text(), autoTag.classes()]).toEqual(['auto_matched', expect.arrayContaining(['ann-k'])])
+    expect([autoTag.text(), autoTag.classes()]).toEqual(['auto', expect.arrayContaining(['ann-k'])])
     expect(autoTag.attributes('title')).toContain('only by 自动匹配')
     tipLang.value = 'zh'
     await nextTick()
@@ -655,7 +655,7 @@ describe('all to text', () => {
     w.unmount()
   })
 
-  it('只有自动匹配的特征:成组、行上写 auto_matched、没有 places;all to text 只关自动匹配(四类都是 0),组没了;撤销后组回来;重新打开自动匹配组也回来', async () => {
+  it('只有自动匹配的特征:成组、行上写 auto、没有 places;all to text 只关自动匹配(四类都是 0),组没了;撤销后组回来;重新打开自动匹配组也回来', async () => {
     fake.read.state.features = [{ id: 'w-pc-9', name: '派发' }]
     const [bbb, aaa] = fake.read.state.charts
     bbb.feedback[0] = { ...bbb.feedback[0], ...lines([{ body: ['放量后派发'] }]) }

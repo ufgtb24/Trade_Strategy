@@ -137,7 +137,7 @@ async function feedbackTab(page: Page) {
 
 /** 从侧栏 edit 打开 B 的面板。 */
 async function editB(page: Page) {
-  await rowIn(page, `atom:${X}`, B).getByTestId('feedback-row-edit').click()
+  await rowIn(page, `feature:${X}`, B).getByTestId('feedback-row-edit').click()
   await expect(panel(page)).toBeVisible()
   await expect(panel(page)).toHaveAttribute('data-editing', B)
 }
@@ -232,7 +232,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await caret(page, X.length)
     const before = await fbOf(page, 'panel')
     expect(before.cur).toBe(0)
-    const statusC = await rowIn(page, `atom:${X}`, C).getByTestId('feedback-row-status').textContent()
+    const statusC = await rowIn(page, `feature:${X}`, C).getByTestId('feedback-row-status').textContent()
     // 打开(先翻到别处:C)
     const reqs: string[] = []
     const onReq = (r: any) => { if (r.url().startsWith(apiBase)) reqs.push(`${r.method()} ${r.url().slice(apiBase.length)}`) }
@@ -361,7 +361,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await expect(panel(page)).toHaveCount(0)
     // 侧栏组头 places:面板开着点它不关面板;窗取得焦点
     await editB(page)
-    await group(page, `atom:${X}`).getByTestId('feedback-group-peek').click()
+    await group(page, `feature:${X}`).getByTestId('feedback-group-peek').click()
     await expect(peek(page)).toHaveAttribute('data-atom', X)
     await expect(page.getByTestId('peek-count')).toHaveText('1/4')
     await expect(panel(page)).toBeVisible()
@@ -377,7 +377,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await openCompare(page, plan.dates[plan.days[1]])
     await feedbackTab(page)
     const open = async () => {
-      await group(page, `atom:${X}`).getByTestId('feedback-group-peek').click()
+      await group(page, `feature:${X}`).getByTestId('feedback-group-peek').click()
       await expect(page.getByTestId('peek-chart')).toBeVisible()
     }
     await open()

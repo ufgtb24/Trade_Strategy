@@ -248,7 +248,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     const before = recOf((await stored()).state, BL)
     await openCompare(page, plan.dates[plan.days[1]])
     await feedbackTab(page)
-    await openRow(page, 'atom:持续阴跌', G)
+    await openRow(page, 'feature:持续阴跌', G)
     await caret(page, 'feedback', 6)
     await panel(page).getByTestId('feedback-places').click()
     const peek = page.getByTestId('peek')
@@ -274,7 +274,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     await page.keyboard.press('Escape')
     await openCompare(page, plan.dates[plan.days[1]])
     await feedbackTab(page)
-    await openRow(page, 'atom:持续阴跌', G)
+    await openRow(page, 'feature:持续阴跌', G)
     await caret(page, 'feedback', 6)
     await panel(page).getByTestId('feedback-places').click()
     const exit = peek.locator('[data-testid="peek-body-exit"]')
@@ -288,7 +288,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
   test('自动匹配上的字:to text 这一处退出、别处照认;改旁边的字仍退着;恢复后又照认', async ({ page }, testInfo) => {
     await openCompare(page, plan.dates[plan.days[0]])
     await feedbackTab(page)
-    await openRow(page, `atom:大阴线`, E)
+    await openRow(page, `feature:大阴线`, E)
     const btn = panel(page).getByTestId('feedback-unmark')
     // 「大阴线」在第一条测试那次保存时补建了特征记录,主动引用整个画线
     expect((await lineState(page, 'feedback')).feats).toEqual(['放量:auto_matched', '放量:auto_matched', '大阴线:marked'])
@@ -313,7 +313,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     // 重读:这一处仍然退着,别处照认
     await openCompare(page, plan.dates[plan.days[0]])
     await feedbackTab(page)
-    await openRow(page, `atom:大阴线`, E)
+    await openRow(page, `feature:大阴线`, E)
     await expect.poll(() => lineState(page, 'feedback')).toEqual(
       { text: '前期持续放量后又放量，大阴线', atoms: ['大阴线'], exits: ['放量'], feats: ['放量:auto_matched', '大阴线:marked'] })
     // 恢复:光标落在退出里,按钮是按下的样子,点了照认
@@ -327,14 +327,14 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
     expect(recOf((await stored()).state, E).lines[0].body).toEqual(['前期持续放量后又放量，', { atom: '大阴线' }])
     await openCompare(page, plan.dates[plan.days[0]])
     await feedbackTab(page)
-    await openRow(page, `atom:大阴线`, E)
+    await openRow(page, `feature:大阴线`, E)
     await expect.poll(async () => (await lineState(page, 'feedback')).exits).toEqual([])
   })
 
   test('主动引用(有同名特征):to text 后字留着、不是主动引用、也没被认回去;Ctrl+Z 恢复;存下 prior atom', async ({ page }) => {
     await openCompare(page, plan.dates[plan.days[1]])
     await feedbackTab(page)
-    await openRow(page, 'atom:持续阴跌', G)
+    await openRow(page, 'feature:持续阴跌', G)
     const btn = panel(page).getByTestId('feedback-unmark')
     expect((await lineState(page, 'feedback')).feats).toEqual(['持续阴跌:marked'])
     await caret(page, 'feedback', 6)

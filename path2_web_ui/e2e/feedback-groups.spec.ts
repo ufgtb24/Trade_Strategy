@@ -4,7 +4,8 @@ import { join } from 'node:path'
 import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 
 /**
- * 侧栏 feedback 页按原子分组(原子反馈 spec 第 4 节「分组键只用原子」、第 7 节;D12)。临时后端加临时标注目录,
+ * 侧栏 feedback 页的分组(`.scratch/feature-unification/spec.md` 第 8 节:按特征;这里的说法都还没有特征记录,
+ * 按主动引用的字成组,和补建之后那个特征的组同名;自动匹配、退出、只有自动匹配的特征见 e2e/feedback-feature-groups.spec.ts)。临时后端加临时标注目录,
  * 用现成的 app new_step 加一份手写的 mapping(同 e2e/feedback-hints.spec.ts),股票 CRNC,开跑前在 compare 里
  * 读一遍图上的买点日现挑。
  *
@@ -15,14 +16,14 @@ import { REPO, annState, routeTo, startBackend, stopBackend, type Backend } from
  * - 954、955(第 3、4 个买点日):共享 i-e2e-70 的一行「阶跃太短」,没有原子(954 挂 step,955 不挂)。
  *
  * 覆盖:
- * 1. 组头:atom:持续放量(951、952)、atom:回吐过半(951、953)、i-e2e-70(954、955)三组;原子组写 atom 与原子的字,
+ * 1. 组头:feature:持续放量(951、952)、feature:回吐过半(951、953)、i-e2e-70(954、955)三组;特征组写 feature 与名字,
  *    按行成的组写 line 与那一行的字;三个计数(places / matched / unjudged)与组里各处的状态对得上,还红着的 951
  *    两组都算进 matched;有朱红的组排前;组里不写行首挂的 node。截图 feedback-groups-sidebar.png;
- * 2. 点行跳 compare:从 AAPL 的 annotate 出发,点 atom:回吐过半 组里 953 那一行,切进 compare 打开 CRNC、选中 953,
+ * 2. 点行跳 compare:从 AAPL 的 annotate 出发,点 feature:回吐过半 组里 953 那一行,切进 compare 打开 CRNC、选中 953,
  *    当前日竖线停在它的起点;
  * 3. 组内「各处一起改」(票 16 的机制):点 i-e2e-70 组里 954 那一行的 edit,打开它的面板,改字后问
  *    shared by 2 places 与 all / only this,选 all,两处一批改齐(各自的行首不动),侧栏还是一组、组头的字跟着变。
- * 4. 收起与展开:初始各组都收起、只留组头(字与计数照常);选中一处(它在两个原子组里),两组都不展开、都描粗边;
+ * 4. 收起与展开:初始各组都展开;collapse all 全收、只留组头(字与计数照常);选中一处(它在两个特征组里),两组都不展开、都描粗边;
  *    小三角点开一组,刷新后还开着;开着面板点小三角、页头按钮,面板不关;expand all / collapse all 全展全收,
  *    刷新后照旧。截图 feedback-groups-collapsed.png。
  * 断言里的记录都在刷新后对后端重放出的标注做,并确认没有被拒的批次。
@@ -159,7 +160,7 @@ function seed(id: string, day: string, lines: any[]) {
 
 test.use({ viewport: { width: 2560, height: 1440 } })
 
-test.describe('侧栏 feedback 页按原子分组(new_step + 手写 mapping,CRNC)', () => {
+test.describe('侧栏 feedback 页按特征分组(new_step + 手写 mapping,CRNC)', () => {
   test.setTimeout(300_000)
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(300_000)
@@ -194,18 +195,18 @@ test.describe('侧栏 feedback 页按原子分组(new_step + 手写 mapping,CRNC
   })
   test.afterAll(() => { stopBackend(backend); backend = null })
 
-  test('组头:原子组写 atom 与原子的字,按行成的组写 line 与那一行的字;三个计数按处算,还红着的一处两组都算', async ({ page }, testInfo) => {
+  test('组头:特征组写 feature 与名字,按行成的组写 line 与那一行的字;三个计数按处算,还红着的一处两组都算', async ({ page }, testInfo) => {
     await openCompare(page, plan.dates[plan.days[0]])
     await feedbackTab(page)
     const keys = await page.getByTestId('feedback-group').evaluateAll(els => els.map(e => e.getAttribute('data-key')))
-    expect([...keys].sort()).toEqual(['atom:回吐过半', 'atom:持续放量', SHARED].sort())
+    expect([...keys].sort()).toEqual(['feature:回吐过半', 'feature:持续放量', SHARED].sort())
     const heads = {
-      grow: await groupHead(page, 'atom:持续放量'), back: await groupHead(page, 'atom:回吐过半'), line: await groupHead(page, SHARED),
+      grow: await groupHead(page, 'feature:持续放量'), back: await groupHead(page, 'feature:回吐过半'), line: await groupHead(page, SHARED),
     }
-    expect(heads.grow).toMatchObject({ kind: ['atom'], text: ['持续放量'], nodes: [] })
-    expect(heads.back).toMatchObject({ kind: ['atom'], text: ['回吐过半'], nodes: [] })
+    expect(heads.grow).toMatchObject({ kind: ['feature'], text: ['持续放量'], nodes: [] })
+    expect(heads.back).toMatchObject({ kind: ['feature'], text: ['回吐过半'], nodes: [] })
     expect(heads.line).toMatchObject({ kind: ['line'], text: ['阶跃太短'], nodes: [] })
-    expect(heads.grow.rows.map(r => r[0]).sort()).toEqual([A, B])       // 同一个原子挂在 step、plateau 上:一组
+    expect(heads.grow.rows.map(r => r[0]).sort()).toEqual([A, B])       // 同一个说法挂在 step、plateau 上:一组
     expect(heads.back.rows.map(r => r[0]).sort()).toEqual([A, C])
     expect(heads.line.rows.map(r => r[0]).sort()).toEqual([D, E])
     // 951 的范围里 app 还在买:朱红,在它所在的两组里都排第一、都算进 matched
@@ -217,19 +218,19 @@ test.describe('侧栏 feedback 页按原子分组(new_step + 手写 mapping,CRNC
     }
     expect(heads.grow.counts).toEqual(['places 2', 'matched 2', 'unjudged 0'])
     expect(heads.back.counts[1]).not.toBe('matched 0')
-    // 有朱红的组排前:两个原子组(都有 951)在 i-e2e-70 前面,除非它也有朱红
+    // 有朱红的组排前:两个特征组(都有 951)在 i-e2e-70 前面,除非它也有朱红
     if (heads.line.rows.every(r => r[2] !== 'red')) expect(keys.at(-1)).toBe(SHARED)
     await shot(page, testInfo, 'feedback-groups-sidebar.png')
   })
 
-  test('点行跳 compare:从 AAPL 的 annotate 点 atom:回吐过半 组里那一处,切进 compare 打开 CRNC、选中它', async ({ page }) => {
+  test('点行跳 compare:从 AAPL 的 annotate 点 feature:回吐过半 组里那一处,切进 compare 打开 CRNC、选中它', async ({ page }) => {
     await routeTo(page, backend!)
     await page.goto(`/#symbol=${OTHER}&date=2024-03-11`)
     await waitChart(page, OTHER)
     await pickPattern(page)
     expect(await view(page, 'mode')).toBe('annotate')
     await feedbackTab(page)
-    const row = rowIn(page, 'atom:回吐过半', C)
+    const row = rowIn(page, 'feature:回吐过半', C)
     await row.click()
     await waitChart(page, SYMBOL)
     await expect.poll(() => view(page, 'mode')).toBe('compare')
@@ -240,7 +241,7 @@ test.describe('侧栏 feedback 页按原子分组(new_step + 手写 mapping,CRNC
     await expect(panel(page)).toHaveCount(0)                    // 点行只跳过去并选中,不开面板
   })
 
-  test('收起与展开:初始都收起;选中的一处在收起的组里不展开、描粗边;点开的一组刷新后还开着;开着面板点它不关面板;全展全收', async ({ page }, testInfo) => {
+  test('收起与展开:初始都展开;全收后选中的一处在收起的组里不展开、描粗边;点开的一组刷新后还开着;开着面板点它不关面板;全展全收', async ({ page }, testInfo) => {
     await openCompare(page, plan.dates[plan.days[0]], { itemsCollapsed: true })
     await feedbackTab(page)
     const groups = page.getByTestId('feedback-group')
@@ -249,33 +250,37 @@ test.describe('侧栏 feedback 页按原子分组(new_step + 手写 mapping,CRNC
     const tri = (key: string) => group(page, key).getByTestId('feedback-group-collapse')
     const collapsedOf = () => groups.evaluateAll(els => Object.fromEntries(els.map(e =>
       [e.getAttribute('data-key'), e.getAttribute('data-collapsed')])))
-    // ── 初始:三组都收起,只留组头 ──
+    // ── 初始:三组都展开;collapse all 全收,只留组头 ──
     await expect(groups).toHaveCount(3)
+    await expect(rows).toHaveCount(6)
+    expect(Object.values(await collapsedOf())).toEqual(['false', 'false', 'false'])
+    await expect(all).toHaveText('collapse all')
+    await all.click()
     await expect(rows).toHaveCount(0)
-    expect(await collapsedOf()).toEqual({ 'atom:持续放量': 'true', 'atom:回吐过半': 'true', [SHARED]: 'true' })
-    expect((await groupHead(page, 'atom:持续放量')).counts[0]).toBe('places 2')
+    expect(await collapsedOf()).toEqual({ 'feature:持续放量': 'true', 'feature:回吐过半': 'true', [SHARED]: 'true' })
+    expect((await groupHead(page, 'feature:持续放量')).counts[0]).toBe('places 2')
     expect((await groupHead(page, SHARED)).text).toEqual([expect.stringContaining('阶跃太短')])
     await expect(all).toHaveText('expand all')
-    // ── 选中 951(在两个原子组里):两组都不展开、都描粗边;共享行那组不描 ──
+    // ── 选中 951(在两个特征组里):两组都不展开、都描粗边;共享行那组不描 ──
     await page.evaluate(id => (window as any).__e2e.fb().select(id), A)
     const outline = (key: string) => group(page, key).evaluate(el => getComputedStyle(el).outlineStyle)
-    await expect.poll(() => outline('atom:持续放量')).toBe('solid')
-    expect(await outline('atom:回吐过半')).toBe('solid')
+    await expect.poll(() => outline('feature:持续放量')).toBe('solid')
+    expect(await outline('feature:回吐过半')).toBe('solid')
     expect(await outline(SHARED)).toBe('none')
     await expect(rows).toHaveCount(0)
     await shot(page, testInfo, 'feedback-groups-collapsed.png')
     // ── 小三角点开一组:只这一组展开,选中的那一行自己描边、组不再描 ──
-    await tri('atom:持续放量').click()
-    await expect(group(page, 'atom:持续放量').getByTestId('feedback-row')).toHaveCount(2)
+    await tri('feature:持续放量').click()
+    await expect(group(page, 'feature:持续放量').getByTestId('feedback-row')).toHaveCount(2)
     await expect(rows).toHaveCount(2)
-    await expect(rowIn(page, 'atom:持续放量', A)).toHaveClass(/\bon\b/)
-    expect(await outline('atom:持续放量')).toBe('none')
+    await expect(rowIn(page, 'feature:持续放量', A)).toHaveClass(/\bon\b/)
+    expect(await outline('feature:持续放量')).toBe('none')
     // ── 开着面板点小三角、页头按钮:面板不关 ──
-    await rowIn(page, 'atom:持续放量', A).getByTestId('feedback-row-edit').click()
+    await rowIn(page, 'feature:持续放量', A).getByTestId('feedback-row-edit').click()
     await expect(panel(page)).toBeVisible()
-    await tri('atom:回吐过半').click()
-    await expect(group(page, 'atom:回吐过半').getByTestId('feedback-row')).toHaveCount(2)
-    await tri('atom:回吐过半').click()
+    await tri('feature:回吐过半').click()
+    await expect(group(page, 'feature:回吐过半').getByTestId('feedback-row')).toHaveCount(2)
+    await tri('feature:回吐过半').click()
     await expect(panel(page)).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(panel(page)).toHaveCount(0)
@@ -283,7 +288,7 @@ test.describe('侧栏 feedback 页按原子分组(new_step + 手写 mapping,CRNC
     await page.reload()
     await waitChart(page, SYMBOL)
     await feedbackTab(page)
-    expect(await collapsedOf()).toEqual({ 'atom:持续放量': 'false', 'atom:回吐过半': 'true', [SHARED]: 'true' })
+    expect(await collapsedOf()).toEqual({ 'feature:持续放量': 'false', 'feature:回吐过半': 'true', [SHARED]: 'true' })
     await expect(all).toHaveText('collapse all')
     // ── 全展、全收,刷新后照旧 ──
     await all.click()

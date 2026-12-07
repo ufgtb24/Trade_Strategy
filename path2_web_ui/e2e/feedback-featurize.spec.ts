@@ -241,7 +241,7 @@ test.describe('特征化(CRNC,annotate)', () => {
     }
     await expect(featureBlock(page, '缩量突破').getByTestId('merge-select')).toBeEnabled()
     await page.getByTestId('annotation-tab-feedback').click()
-    const rename = group(page, `atom:${DOWN}`).getByTestId('feedback-group-rename')
+    const rename = group(page, `feature:${DOWN}`).getByTestId('feedback-group-rename')
     await expect(rename).toBeDisabled()
     await expect(rename).toHaveAttribute('title', /^rename: off for now/)
   })
@@ -251,7 +251,7 @@ test.describe('特征化(CRNC,annotate)', () => {
     const down = featureNamed(before, DOWN)[0]
     await open(page)
     await page.getByTestId('annotation-tab-feedback').click()
-    const g = group(page, `atom:${DOWN}`)
+    const g = group(page, `feature:${DOWN}`)
     await g.getByTestId('feedback-group-to-text').click()
     const row = g.getByTestId('feedback-to-text-confirm')
     await expect(row.locator('.ann-k')).toHaveText(['group 2', 'samples 0', 'other_patterns 0', 'blind_kept 1', 'auto_match → false'])
