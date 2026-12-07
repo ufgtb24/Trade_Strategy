@@ -71,10 +71,11 @@
         <div class="ln-ed">
           <div :ref="(el) => setHl(i, el)" class="ann-area ln-text ln-hl" aria-hidden="true" :data-testid="`${tid}-atoms`"
           ><template v-for="(g, k) in segmentsOf(line, i)" :key="k"><span v-if="g.kind !== 'text'"
-                :class="g.kind === 'atom' ? 'ln-atom' : 'ln-exit'" :data-testid="`${tid}-${g.kind}`"
+                :class="g.kind === 'atom' ? ['ln-atom', { 'is-former': g.parts.some(d => d.feat?.former) }] : 'ln-exit'"
+                :data-testid="`${tid}-${g.kind}`"
                 :data-atom="g.kind === 'atom' ? g.text : undefined" :data-exit="g.kind === 'exit' ? g.text : undefined"
                 :data-prior="g.kind === 'exit' ? g.prior ?? '' : undefined"><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
-                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.kind === 'atom' && m === 0, 'is-former': d.feat.former }]"
+                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.kind === 'atom' && m === 0 }]"
                 :data-testid="`${tid}-feature`" :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)"
                 :data-state="d.feat.state" :data-former="String(d.feat.former)"><span v-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></span
@@ -142,11 +143,9 @@
          :title="tipText(FORMER_ROW_HINT)" @mousedown.prevent>
       <span class="ann-k">former_name</span>
       <span class="ann-biz">{{ choice.word }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ choice.now }}</span>
-      <span class="ann-grow" />
-      <button type="button" class="ann-btn" :data-testid="`${tid}-former-use`" :title="tipText(formerUseTip(choice))"
-              @click="useCurrent">use</button>
-      <button type="button" class="ann-btn" :data-testid="`${tid}-former-new`" :title="tipText(formerNewTip(choice))"
-              @click="useNew">new</button>
+      <span class="ln-former-acts"><button type="button" class="ann-btn" :data-testid="`${tid}-former-use`"
+              :title="tipText(formerUseTip(choice))" @click="useCurrent">use</button><button type="button" class="ann-btn"
+              :data-testid="`${tid}-former-new`" :title="tipText(formerNewTip(choice))" @click="useNew">new</button></span>
     </div>
     <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
     <FeatureSeen v-if="!single" :items="markSeen" :reuse="markReuse" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
@@ -231,7 +230,7 @@
  * - 原话里的特征名:这一行引用了特征的各处(annotate/hints.ts 的 featureMarks,即 annotate/mentions.ts 认引用的规则,
  *   和会话认「被引用的特征」同一条:字是某个特征现在的名字的主动引用整个算,主动引用之外的字每处取能对上的最长名字,
  *   主动引用里面套着的短名字不另算)在字底下画一道黑线,有定义的实线、没定义的虚线(主动引用的那几个字另换成白底,
- *   免得线和它的下边框叠在一起);写着旧名、照名字历史认到现在那个特征的主动引用画波浪线(规格
+ *   免得线和它的下边框叠在一起);写着旧名、照名字历史认到现在那个特征的主动引用,原子的框换成虚线框(规格
  *   `.scratch/feature-unification/spec.md` 第 6 节「写着旧名的残留主动引用照改名记录认」);悬停写这个特征的名字与定义全文
  *   (没有就写还没有定义),写着旧名的另写旧名、现名和换成现名的地方;没接上特征的主动引用不画线(只有灰底);
  * - 挑:↑↓ 在能挑的那几条里移(第一条能挑的默认移到)、Enter 或点一下挑。特征插成对它的主动引用,替换正在打的那一段;
@@ -1406,12 +1405,15 @@ defineExpose({ focusLine, growAll, takeEnter })
 .ln-feat { text-decoration-line: underline; text-decoration-color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .ln-feat.is-def { text-decoration-style: solid; }
 .ln-feat.is-nodef { text-decoration-style: dashed; }
-/* 写着旧名的主动引用:波浪线(和有定义的实线、没定义的虚线靠线型分开,不靠颜色) */
-.ln-feat.is-former { text-decoration-style: wavy; }
 /* 原子里的特征名:线会和原子的下边框叠在一起看不出,所以这几个字换成白底(灰底上开一个白窗)、线往上提;
    正好在原子开头时补回原子左边那道深色竖条(白底会盖住它) */
 .ln-atom .ln-feat { background: #fff; text-underline-offset: 1px; }
 .ln-atom .ln-feat.is-head { box-shadow: inset 2px 0 0 #555; }
+/* 写着旧名的主动引用:原子的框换成虚线框(左边深色竖条照留)。不再动字底下的线——线型已经在说有没有定义、别的股票的
+   日期是波浪线,原子框里也没地方再画一种线;框的上边空着,虚线一眼看得出(不靠颜色) */
+/* 亲手标旧名的二选一:use、new 两个按钮放不下时一起换行 */
+.ln-former-acts { display: inline-flex; gap: 4px; }
+.ln-atom.is-former { box-shadow: inset 2px 0 0 #555; outline: 1px dashed var(--ink); outline-offset: 0; }
 /* 退出:字中间一道黑横线(和否认的日期划掉同一种画法;不靠颜色,高亮层里的字是透明的,线色另给);不加底色、不加边距
    (会和字错开)。和特征名的下划线(实线、虚线)、别的股票的日期(波浪线)、原子(灰底)都分得开 */
 .ln-exit { text-decoration-line: line-through; text-decoration-color: var(--ink); text-decoration-thickness: 1.5px; }

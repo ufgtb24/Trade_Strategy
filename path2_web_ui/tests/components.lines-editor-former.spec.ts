@@ -72,10 +72,11 @@ const former = () => w!.find('[data-testid="t-former"]')
 const feats = () => w!.findAll('[data-testid="t-feature"]').map(x => [x.text(), x.attributes('data-feature'), x.attributes('data-former')])
 
 describe('写着旧名的主动引用', () => {
-  it('照名字历史认到现在那个特征,画波浪线;没接上的不画线', async () => {
+  it('照名字历史认到现在那个特征,原子框换成虚线框;没接上的不画线', async () => {
     await mountEditor([{ text: '稳定了，连续阴线', nodes: [], atoms: [{ s: 0, e: 2 }, { s: 4, e: 8 }] }])
     expect(feats()).toEqual([['稳定', '企稳', 'true']])
-    expect(w!.get('[data-testid="t-feature"]').classes()).toContain('is-former')
+    const atoms = w!.findAll('[data-testid="t-atom"]')
+    expect(atoms.map(a => a.classes().includes('is-former'))).toEqual([true, false])
   })
 })
 
