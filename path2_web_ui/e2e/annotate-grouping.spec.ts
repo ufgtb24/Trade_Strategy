@@ -100,7 +100,7 @@ test.describe('归组与 pattern 页', () => {
     await page.getByTestId('annotation-tab-pattern').click()
     const pg = page.getByTestId('pattern-page')
     await expect(pg.getByTestId('pattern-name')).toHaveText('W底')
-    await expect(pg.getByTestId('pattern-definition')).toHaveValue('')
+    await expect(pg.getByTestId('pattern-definition-note')).toHaveValue('')        // definition 是原话编辑器(票 17),一行一个文本区
     await expect(door(page, 'samples|pos')).toHaveText('pos 3')
     await expect(door(page, 'samples|neg')).toHaveText('neg 1')
     await expect(pg.locator('[data-testid="feature-block"] > .ann-row [data-testid="feature-name"]'))
@@ -142,8 +142,8 @@ test.describe('归组与 pattern 页', () => {
     await expect(page.getByTestId('count-parts')).toHaveCount(0)
 
     // ── definition 写进这个 pattern ──
-    await pg.getByTestId('pattern-definition').fill('两个低点,第二个不破第一个')
-    await pg.getByTestId('pattern-definition').press('Enter')
+    await pg.getByTestId('pattern-definition-note').fill('两个低点,第二个不破第一个')
+    await pg.getByTestId('pattern-definition-note').press('Enter')
     await settled(page)
     expect((await annState(page)).patterns.find((p: any) => p.name === 'W底').definition).toBe('两个低点,第二个不破第一个')
 
@@ -214,7 +214,7 @@ test.describe('归组与 pattern 页', () => {
     await pickPattern(page, 'W底')
     await expect(door(page, 'samples|pos')).toHaveText('pos 5')
     await expect(door(page, 'samples|neg')).toHaveText('neg 1')
-    await expect(page.getByTestId('pattern-definition')).toHaveValue('两个低点,第二个不破第一个')
+    await expect(page.getByTestId('pattern-definition-note')).toHaveValue('两个低点,第二个不破第一个')
 
     // ── 一个样本都没有的 pattern:计数全是 0,也照写 ──
     await pickPattern(page, '旗形')
@@ -222,7 +222,7 @@ test.describe('归组与 pattern 页', () => {
     await expect(door(page, 'samples|neg')).toHaveText('neg 0')
     await expect(page.getByTestId('samples-row')).toHaveText(['pos', 'neg'])                 // 没有样本的行也在
     await expect(page.locator('[data-testid="samples-row"] [data-testid="sample-card"]')).toHaveCount(0)
-    await expect(page.getByTestId('pattern-definition')).toHaveValue('上升途中的小平台')
+    await expect(page.getByTestId('pattern-definition-note')).toHaveValue('上升途中的小平台')
     await page.getByTestId('annotation-sidebar').screenshot({ path: testInfo.outputPath('04-empty-pattern.png') })
   })
 })
