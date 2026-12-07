@@ -120,7 +120,8 @@ export interface HintPool {
   featureList: readonly AnnFeature[]
   /** 名字历史({旧名: [特征编号…]},标注读结果的 name_history.by_name;没有为 undefined):原话编辑器认写着旧名的主动引用 */
   history?: Readonly<Record<string, readonly string[]>>
-  /** 名字被再用(annotate/featureRecords.ts 的 reusedNames):别的特征以前叫过、眼下没人叫的名字 → 写着它的主动引用的处数 */
+  /** 名字被再用(annotate/featureRecords.ts 的 reusedNames):别的特征以前叫过、眼下没人叫的名字 → 写着它的主动引用的处数
+   *  (哪儿都没写着的也在里面,处数为 0;原话编辑器据此认「亲手标的是一个旧名」) */
   reuse?: ReadonlyMap<string, number>
 }
 

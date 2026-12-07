@@ -1009,7 +1009,7 @@ function mark(i: number) {
     return
   }
   setMarks(i, el, r.atoms, dropExits(line.exits ?? [], r.span), r.span.e, r.span.e)
-  if (pool?.reuse?.has(word)) markFresh(word)
+  if (pool?.reuse?.has(word)) markFresh(word)    // 别的特征以前叫过、眼下没人叫的名字(处数为 0 的也在 reuse 里)
 }
 /** 存时另起一个叫 word 的新特征:交给装它的一方记进草稿(再经 props.fresh 回来,不当旧名画线) */
 function markFresh(word: string) {

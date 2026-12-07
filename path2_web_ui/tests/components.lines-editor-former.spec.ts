@@ -18,10 +18,12 @@ const fb = (id: string, lines: AnnLine[], extra: Partial<AnnFeedback> = {}): Ann
   id, pattern: 'p', app_id: 'app1', app_ver: 'v1', start: '2025-01-06', end: '2025-01-06', target: 'point', source: 'picked', lines,
   note: lines.map(l => lineText(l)).join('\n'), ...extra,
 })
-/** 「企稳」以前叫「稳定」,盲看标记里还写着{稳定};「连续阴线」被并掉(已删),盲看标记里还写着它 */
+/** 「企稳」以前叫「稳定」,盲看标记里还写着{稳定};「连续阴线」被并掉(已删),盲看标记里还写着它;「箱体」「平台」以前
+ *  先后都叫「震荡」、「大阴线」建了又删,这两个名字哪儿都没写着 */
 const STATE: AnnState = {
   machine: 'pc', data_fingerprint: null, patterns: [{ name: 'p' }],
-  features: [{ id: 'w-pc-1', name: '企稳', definition: '回踩后站稳' }, { id: 'w-pc-2', name: '持续阴跌' }],
+  features: [{ id: 'w-pc-1', name: '企稳', definition: '回踩后站稳' }, { id: 'w-pc-2', name: '持续阴跌' },
+             { id: 'w-pc-5', name: '箱体' }, { id: 'w-pc-6', name: '平台' }],
   charts: [{ symbol: 'BBB', boxes: [], samples: [], feedback: [
     fb('f-pc-3', [{ body: ['看着像', { atom: '稳定' }] }], { source: 'random', answer: 'neg' }),
     fb('f-pc-4', [{ body: [{ atom: '连续阴线' }] }], { source: 'random', answer: 'neg' }),
@@ -30,8 +32,10 @@ const STATE: AnnState = {
 const READ = {
   state: STATE,
   name_history: { features: [{ id: 'w-pc-1', former_names: ['稳定'] },
-                             { id: 'w-pc-9', former_names: ['连续阴线'], deleted: true, survivor: 'w-pc-2' }],
-                  by_name: { 稳定: ['w-pc-1'] } },
+                             { id: 'w-pc-9', former_names: ['连续阴线'], deleted: true, survivor: 'w-pc-2' },
+                             { id: 'w-pc-5', former_names: ['震荡'] }, { id: 'w-pc-6', former_names: ['震荡'] },
+                             { id: 'w-pc-8', former_names: ['大阴线'], deleted: true }],
+                  by_name: { 稳定: ['w-pc-1'], 震荡: ['w-pc-5', 'w-pc-6'] } },
 } as Pick<AnnRead, 'state' | 'name_history'>
 const SOURCE: HintSource = { pool: buildHintPool(READ), pattern: 'p', selfId: null }
 
@@ -140,6 +144,20 @@ describe('只被已删特征叫过的名字、现在的名字', () => {
     expect(former().exists()).toBe(false)
     expect(body()).toEqual([['又是', { atom: '连续阴线' }]])
     expect(fresh()).toEqual(['连续阴线'])
+  })
+
+  it('哪儿都没写着的「震荡」(先后两个还在的特征叫过)、「大阴线」(只被已删的叫过):不列 reuse,不问、照标,交给 ops.fresh', async () => {
+    for (const word of ['震荡', '大阴线']) {
+      const { body, fresh } = await mountEditor([{ text: `又是${word}`, nodes: [] }])
+      const el = area()
+      await place(el, 2, 2 + word.length)
+      expect(w!.find('[data-testid="t-mark-seen-reuse"]').exists()).toBe(false)
+      await altM(el)
+      expect(former().exists()).toBe(false)
+      expect(body()).toEqual([['又是', { atom: word }]])
+      expect(fresh()).toEqual([word])
+      w!.unmount(); w = null
+    }
   })
 
   it('现在的名字:照常标,不问、不交', async () => {

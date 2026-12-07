@@ -242,6 +242,20 @@ describe('亲手标旧名时选了另起:存的时候同一批建新特征', () 
     expect(fake.batches[0][0].value).toEqual({ id: 'w-pc-5', name: '稳定' })
   })
 
+  it('说不准是谁的旧名(两个还在的特征先后叫过)、只被已删的特征叫过的名字:另起的照建,各只建一条', async () => {
+    const r = read()
+    r.state.features.push({ id: 'w-pc-2', name: '箱体' }, { id: 'w-pc-3', name: '平台' })
+    r.name_history = { features: [{ id: 'w-pc-1', former_names: ['稳定'] }, { id: 'w-pc-2', former_names: ['震荡'] },
+                                  { id: 'w-pc-3', former_names: ['震荡'] }, { id: 'w-pc-4', former_names: ['大阴线'], deleted: true }],
+                       by_name: { 稳定: ['w-pc-1'], 震荡: ['w-pc-2', 'w-pc-3'] } }
+    const s = await ready(r)
+    s.saveSampleNote('s-pc-1', { lines: [{ body: [{ atom: '震荡' }, '和', { atom: '大阴线' }] }] }, [], ['震荡', '大阴线'])
+    await s.flushed()
+    const made = fake.batches[0].filter((o: AnnOp) => o.kind === 'feature').map((o: AnnOp) => o.value.name)
+    expect(made.sort()).toEqual(['大阴线', '震荡'])
+    expect(fake.batches[0].at(-1).kind).toBe('sample')
+  })
+
   it('标记已撤掉、或保存时已有特征叫这个名字:不建', async () => {
     const s = await ready(read())
     s.saveSampleNote('s-pc-1', { lines: [{ body: ['没有真的稳定'] }] }, [], ['稳定'])
