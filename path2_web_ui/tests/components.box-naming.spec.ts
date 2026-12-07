@@ -1,0 +1,162 @@
+// 给框起名、加属性时的提示(src/components/BoxPanel.vue + FeatureSeen.vue;规格 .scratch/feature-unification/spec.md
+// 第 7 节、D4～D6、D32):列出全部特征(下次保存会补建的主动引用也算),先按当前 pattern 用到没有、用到的里只在反馈原话
+// 里用到的排在有框或属性的后面,同档按框里加原话里的处数、最近用过排;这个 pattern 什么都没用过时按全局处数排;
+// 敲的字和已有特征同名、或含着它的名字时,输入框下面列出那个特征和它在框里、原话里用过几处,点它就是用它;
+// 回车用敲的名字(同名的就是那个特征,不另起)。加属性的下拉照同样的排法,输入框下面同样看得见已有的。
+// 后端换成内存里的假实现;别的读请求(含 mapping)一律挂起。
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { flushPromises, mount } from '@vue/test-utils'
+import { setActivePinia, createPinia } from 'pinia'
+import type { AnnOp, AnnRead } from '../src/annotate/model'
+
+const fake = vi.hoisted(() => ({ read: null as any, batches: [] as any[] }))
+
+vi.mock('../src/api', async (orig) => {
+  const m: Record<string, any> = await orig()
+  const model = await vi.importActual<typeof import('../src/annotate/model')>('../src/annotate/model')
+  const out: Record<string, any> = Object.fromEntries(Object.entries(m).map(([k, v]) =>
+    [k, typeof v === 'function' && /^[a-z]/.test(k) ? vi.fn(() => new Promise(() => {})) : v]))
+  return {
+    ...out,
+    getAnnotations: async () => structuredClone(fake.read),
+    postAnnotationBatch: async (ops: AnnOp[]) => {
+      fake.batches.push(structuredClone(ops))
+      const next = model.applyOps(fake.read, ops)
+      const revs = structuredClone(fake.read.revs)
+      ops.forEach((op, i) => { (revs[op.kind] ??= {})[op.id] = `pc-batch-${fake.batches.length}#${i}` })
+      fake.read = { ...next, revs }
+      return { file: 'x.json', ...structuredClone(fake.read) }
+    },
+  }
+})
+
+import BoxPanel from '../src/components/BoxPanel.vue'
+import { useAnnotationStore } from '../src/stores/annotation'
+
+const fb = (id: string, pattern: string, body: unknown[]) => ({
+  id, pattern, app_id: 'app1', app_ver: 'v0', start: '2025-01-20', end: '2025-01-20', target: 'point', source: 'picked',
+  lines: [{ body }], note: body.map(x => (typeof x === 'string' ? x : (x as { atom: string }).atom)).join(''),
+})
+
+// p:样本 s-pc-6 收着框 b-pc-1(框「横盘」、属性「缩量」);p 的反馈写了「持续阴跌」(一处亲手标、一处没标)、「派发」、
+// 还没有特征记录的「回吐」;「稳定」只在 q 的反馈里写过两处;r 什么都没用过。b-pc-2 还没起名。
+function annRead(): AnnRead {
+  return {
+    state: {
+      machine: 'pc', data_fingerprint: null,
+      features: [{ id: 'w-pc-1', name: '横盘' }, { id: 'w-pc-2', name: '缩量' }, { id: 'w-pc-3', name: '派发', definition: '高位卖出' },
+                 { id: 'w-pc-4', name: '稳定' }, { id: 'w-pc-5', name: '持续阴跌' }],
+      patterns: [{ name: 'p' }, { name: 'q' }, { name: 'r' }],
+      charts: [{ symbol: 'AAA',
+        boxes: [{ id: 'b-pc-1', feature: 'w-pc-1', start: '2025-01-06', end: '2025-01-10', attrs: { 'w-pc-2': true } },
+                { id: 'b-pc-2', feature: null, start: '2025-01-13', end: '2025-01-17' }],
+        samples: [{ id: 's-pc-6', date: '2025-02-10', pattern: 'p', judgment: 'pos', members: ['b-pc-1'] }],
+        feedback: [fb('f-pc-7', 'p', [{ atom: '持续阴跌' }, ',派发']), fb('f-pc-8', 'p', ['持续阴跌又来了']),
+                   fb('f-pc-9', 'q', ['稳定']), fb('f-pc-10', 'q', ['不稳定']), fb('f-pc-11', 'p', [{ atom: '回吐' }])] }],
+    } as any,
+    conflicts: [], unsynced: [], violations: [],
+    fingerprint: { local: 'fp', local_error: null, recorded: [], consistent: true }, merges: [],
+    revs: { feature: {}, pattern: {}, box: {}, sample: {}, feedback: {} }, next_seq: 20, ignored_files: [],
+    membership: { gap: 20, near: 40 }, match: { pos: 3, neg: 1, sub: 2 },
+  }
+}
+
+beforeEach(() => {
+  setActivePinia(createPinia())
+  fake.read = annRead()
+  fake.batches = []
+  localStorage.clear()
+})
+
+async function setup(box: string, pattern = 'p') {
+  const ann = useAnnotationStore()
+  await ann.load()
+  ann.setCurrentPattern(pattern)
+  ann.selectBox(box)
+  const w = mount(BoxPanel)
+  await flushPromises()
+  return { ann, w }
+}
+const suggestions = (w: ReturnType<typeof mount>) =>
+  w.get('[data-testid="feature-suggestions"]').findAll('button').map(b => [b.text(), b.classes().includes('near')])
+const seenRows = (w: ReturnType<typeof mount>, tid: string) => w.findAll(`[data-testid="${tid}-row"]`).map(r =>
+  [r.attributes('data-seen'), r.get(`[data-testid="${tid}-pick"]`).text(), r.get(`[data-testid="${tid}-boxes"]`).text(),
+   r.get(`[data-testid="${tid}-words"]`).text()])
+/** 最后一批里写框 b 的那一条的特征,和这一批新建的特征名 */
+const lastBatch = (b: string) => {
+  const ops = fake.batches.at(-1) as AnnOp[]
+  return { feature: (ops.find(o => o.kind === 'box' && o.id === b)!.value as any).feature,
+           created: ops.filter(o => o.kind === 'feature').map(o => (o.value as any).name) }
+}
+
+describe('起名:排法', () => {
+  it('当前 pattern 用到的在前;用到的里只在反馈原话里用到的排在有框或属性的后面;同档按框里加原话里的处数、最近用过', async () => {
+    const { w } = await setup('b-pc-2')
+    expect(suggestions(w).map(s => s[0])).toEqual(['横盘', '缩量', '持续阴跌', '回吐', '派发', '稳定'])
+  })
+
+  it('当前 pattern 什么都没用过:全部特征按全局处数排(D32)', async () => {
+    const { w } = await setup('b-pc-2', 'r')
+    expect(suggestions(w).map(s => s[0])).toEqual(['稳定', '持续阴跌', '回吐', '派发', '横盘', '缩量'])
+  })
+
+  it('敲了字:和它有共同字(名字或定义里)的排最前、加粗', async () => {
+    const { w } = await setup('b-pc-2')
+    await w.get('[data-testid="feature-input"]').setValue('卖出')
+    expect(suggestions(w)[0]).toEqual(['派发', true])
+    expect(suggestions(w).slice(1).every(s => !s[1])).toBe(true)
+  })
+})
+
+describe('起名:看得见已有的', () => {
+  it('敲「不稳定」:看得到「稳定」和它在框里、原话里用过几处;点它,框用的就是「稳定」,不新建特征', async () => {
+    const { w } = await setup('b-pc-2')
+    expect(w.find('[data-testid="feature-seen"]').exists()).toBe(false)
+    await w.get('[data-testid="feature-input"]').setValue('不稳定')
+    expect(seenRows(w, 'feature-seen')).toEqual([['contained', '稳定', 'box×0 · attr×0', 'words×2']])
+    await w.get('[data-testid="feature-seen-pick"]').trigger('click')
+    await flushPromises()
+    // 这一批顺带补建的只有还没有记录的「回吐」(每次保存都补),没有另起「稳定」
+    expect(lastBatch('b-pc-2')).toEqual({ feature: 'w-pc-4', created: ['回吐'] })
+  })
+
+  it('敲一个只在原话里用过的特征的名字:看得到它在原话里用过几处(same_name);回车,框用的就是那个特征', async () => {
+    const { w } = await setup('b-pc-2')
+    const input = w.get('[data-testid="feature-input"]')
+    await input.setValue('持续阴跌')
+    expect(seenRows(w, 'feature-seen')).toEqual([['same_name', '持续阴跌', 'box×0 · attr×0', 'words×2']])
+    await input.trigger('keydown', { key: 'Enter' })
+    await flushPromises()
+    expect(lastBatch('b-pc-2')).toEqual({ feature: 'w-pc-5', created: ['回吐'] })
+  })
+
+  it('还没有特征记录的说法也列着;选它就按这个名字建一条,框用它', async () => {
+    const { w } = await setup('b-pc-2')
+    await w.get('[data-testid="suggest-回吐"]').trigger('click')
+    await flushPromises()
+    const got = lastBatch('b-pc-2')
+    expect(got.created).toEqual(['回吐'])
+    expect(fake.read.state.features.find((f: any) => f.name === '回吐').id).toBe(got.feature)
+  })
+
+  it('看得见已有的最多列 5 个', async () => {
+    const { w } = await setup('b-pc-2')
+    await w.get('[data-testid="feature-input"]').setValue('横盘缩量派发稳定持续阴跌回吐')
+    expect(seenRows(w, 'feature-seen')).toHaveLength(5)
+  })
+})
+
+describe('加属性', () => {
+  it('下拉里的特征照起名的排法;敲的字含着已有特征的名字时输入框下面列出它,点它就加这个属性', async () => {
+    const { w } = await setup('b-pc-1')
+    expect(w.findAll('#ann-attr-words option').map(o => o.attributes('value')))
+      .toEqual(['横盘', '缩量', '持续阴跌', '回吐', '派发', '稳定'])
+    await w.get('[data-testid="attr-input"]').setValue('有派发')
+    expect(seenRows(w, 'attr-seen')).toEqual([['contained', '派发', 'box×0 · attr×0', 'words×1']])
+    await w.get('[data-testid="attr-seen-pick"]').trigger('click')
+    await flushPromises()
+    const ops = fake.batches.at(-1) as AnnOp[]
+    expect((ops.find(o => o.kind === 'box')!.value as any).attrs).toEqual({ 'w-pc-2': true, 'w-pc-3': true })
+    expect((w.get('[data-testid="attr-input"]').element as HTMLInputElement).value).toBe('')
+  })
+})
