@@ -1,6 +1,6 @@
 # 票 15 的测试运行记录
 
-代码版本：审查修正后的 `1382cb2`（之后只加 `.scratch` 下的本文件）。调度分支 `annotation-path2` 从本票起点 `b6d4bc3` 之后没有前进，合进来是空的。
+代码版本：审查修正后的 `1382cb2`（之后只加了 `.scratch` 下的本文件，和 `components.feedback-page-rename.spec.ts` 里一条单测：对照窗跟着改名、撤销换名，那一个文件重跑 8 条全过）。调度分支 `annotation-path2` 从本票起点 `b6d4bc3` 之后没有前进，合进来是空的。
 
 ## 环境
 
@@ -11,7 +11,7 @@
 ## 类型检查与构建
 
 - `npx vue-tsc -b`：没有输出，通过（审查修正前后各跑一次）。
-- `npm run build`（含类型检查）：`✓ built in 5.78s`，只有原有的分块体积提醒（审查修正前；修正只改了函数体与一句悬停，修正后 `vue-tsc -b` 照样通过）。
+- `npm run build`（含类型检查）：审查修正前 `✓ built in 5.78s`；审查修正后在 `4b0bb60` 上重跑 `✓ built in 5.73s`，都只有原有的分块体积提醒。
 
 ## 前端单测（vitest）
 
@@ -23,6 +23,7 @@
 
 - 审查修正前，`--workers=1`，25 个文件 102 条全过（8.2 分钟）：新的 `feature-rename.spec.ts`（3），改了断言的 `feedback-featurize.spec.ts`、`feedback-atom-to-text.spec.ts`，以及票 14 那一组（`feature-peek`、`feedback-atom-peek`、`feedback-exit-one-place`、`feedback-feature-groups`、`feature-hints`、`feedback-hints`、`sample-note`、`annotate-boxes`、`annotate-samples`、`feature-page-tidy`、`feedback-atoms`、`feedback-groups`、`feedback`、`annotate-feature-definition`、`annotate-direct-links`、`band-cuts`、`feedback-cuts`、`feedback-deny-add`、`feedback-lines`、`feedback-panel-keep`、`feedback-stretch`、`tip-lang`）。
 - 审查修正后：`feature-rename.spec.ts`、`feedback-atom-to-text.spec.ts` 7 条全过；`PATH2_E2E_SHOTS` 指到本目录，截图 `rename-confirm.png`、`rename-notice.png`、`rename-features-page.png` 是这一轮的。
+- 审查修正后（`4b0bb60`，代码同 `1382cb2`）又把上面那 25 个文件整组重跑：机器上另有作业占着磁盘（IO 等待 17%～20%），每条比第一轮慢十倍以上，跑了 38 分钟、50 条全过时停掉（按记下的进程号停了 playwright 与它起的 vite），没有失败。跑完的文件：`annotate-boxes`、`annotate-direct-links`、`annotate-feature-definition`、`annotate-samples`、`band-cuts`、`feature-hints`、`feature-page-tidy`、`feature-peek`、`feature-rename`、`feedback-atom-peek`、`feedback-atom-to-text`、`feedback-atoms`、`feedback-cuts`，`feedback-deny-add` 跑到一半；没跑到的 11 个文件不碰审查修正改的那几处（改名的纯函数内部、撤销的一句悬停、会话侧求变化），它们在第一轮全过。
 - 没跑的：`columns.spec.ts` 里直接请求平常后端 8001 的那一条、`shift-pair-feedback.spec.ts`（写死端口 5171），同票 10、11、14，都不经过本票改的代码。
 
 ## 后端
