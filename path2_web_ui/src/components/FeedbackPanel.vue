@@ -69,7 +69,7 @@
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="fb.lineOps" tid="feedback" placeholder="required"
                    :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="fb.headOps" :history-key="fb.opens"
                    :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign"
-                   :stretch-redrag="fb.stretchRedrag" :open-places="openPlaces" :locate="locate" />
+                   :stretch-redrag="fb.stretchRedrag" :places="places" :locate="locate" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="tipText(UNPLACED_HINT)">
       <span class="ann-k">dropped</span>
@@ -180,7 +180,7 @@
  *   KlineChart.vue 登记;拖它是拨那一头),它们也照上面还焦点;
  *   主图上按住 Shift 的按下被复制手势在更早一站截下(./shiftCopyGesture.ts),到不了这里。监听在每次打开后
  *   setTimeout(0) 才挂上,打开它的那次点击、拖选松手都碰不到它;显示栏的 feedback 按钮
- *   (data-feedback-opener)除外,它自己管开关;同原子的对照窗(data-feedback-aside,./AtomPeek.vue)里的按下也除外:
+ *   (data-feedback-opener)除外,它自己管开关;对照窗(data-feedback-aside,./AtomPeek.vue)里的按下也除外:
  *   不关面板,焦点也不还回面板(窗取得焦点时 ← / → 翻);
  * - 保存不了时标出缺什么(试过保存之后才标);app 还在跑(这只股票的现算结果还没回来)、没跑成等存不进去的原因
  *   随时写在面板里,免得按了 Enter 看不出为什么没存。条件都满足却没存成时兜底写 not saved,草稿一改就撤掉
@@ -221,11 +221,13 @@ const ann = useAnnotationStore()
 const view = useViewStore()
 const appLink = useAppLinkStore()
 const peek = useAtomPeekStore()
-/** 编辑器的 places n、提示列表里原子的处数:打开这个原子的对照窗(先翻到别处:正在改的这一条就在主图上) */
-const openPlaces = (atom: string) => peek.open(atom, { from: fb.panelHints?.selfId ?? null })
-/** 工具行的 locate:去侧栏 feedback 页里这个原子的那一组(面板不关、草稿不动) */
+/** 编辑器的 places n、提示列表里特征的处数:一处引用的字或特征名指的特征被引用几处、打开它的对照窗(先翻到别处:
+ *  正在改的这一条就在主图上) */
+const places = { count: (word: string) => peek.countOf(word),
+                 open: (word: string) => { peek.open(word, { from: fb.panelHints?.selfId ?? null }) } }
+/** 工具行的 locate:去侧栏 feedback 页里光标挨着的那处引用指的特征的那一组(面板不关、草稿不动) */
 const atomLocate = useAtomLocateStore()
-const locate = { can: (atom: string) => atomLocate.canLocate(atom), go: (atom: string) => { atomLocate.locate(atom) } }
+const locate = { can: (word: string) => atomLocate.canLocate(word), go: (word: string) => { atomLocate.locate(word) } }
 
 const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
 const SYMBOL_TIP = bi('symbol', '股票代码')

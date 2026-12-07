@@ -1,10 +1,12 @@
-// 原话编辑器里打开同原子的对照窗的两个入口(src/components/LinesEditor.vue;原子反馈 spec 第 1 节「对照窗」):
-// - 工具行 `places n`:光标挨着或落在一个原子上时可点,n 是写着这几个字的主动引用用过几处;点了交给宿主的 openPlaces,
-//   字、光标不动;没挨着原子写 places、是灰的;还没在哪一处存下的原子(n 为 0)也是灰的;宿主没给 openPlaces 时没有这个按钮;
-// - 提示列表里特征那几条右边的处数:这个特征在原话里有主动引用时能点,点了按写下的字交给 openPlaces,不挑这一条,
-//   列表还开着、之后照常能挑;只有自动匹配的特征、整行的处数不能点。
-// - 工具行 `locate`(定位到侧栏 feedback 页里这个原子的那一组):光标挨着一个在侧栏有组的原子时可点,点了交给宿主,
-//   字、光标不动;没挨着原子、这个原子没有组时是灰的,悬停写原因;宿主没给时没有这个按钮。
+// 原话编辑器里打开对照窗的两个入口与 locate(src/components/LinesEditor.vue;规格 `.scratch/feature-unification/spec.md`
+// 第 8 节「对照窗、`places`、`locate`」):
+// - 工具行 `places n`:光标挨着或落在一处引用上时(主动引用,或自动匹配上的特征名)可点,n 是这处引用指的特征被引用的
+//   处数(宿主的 places.count,这里接的是真的 peekCounts);点了把那几个字交给 places.open,字、光标不动;没挨着引用写
+//   places、是灰的;还没在哪一处存下的原话里被引用过(n 为 0)也是灰的;宿主没给 places 时没有这个按钮;
+// - 提示列表里特征那几条右边的处数:不为 0 就能点(只有自动匹配的特征也能),点了按特征名交给 places.open,不挑这一条,
+//   列表还开着、之后照常能挑;整行的处数不能点;
+// - 工具行 `locate`(定位到侧栏 feedback 页里那个特征的那一组):光标挨着一处在侧栏有组的引用时可点(自动匹配上的字也
+//   行),点了交给宿主,字、光标不动;没挨着引用、它没有组时是灰的,悬停写原因;宿主没给时没有这个按钮。
 // 真实浏览器里的整套流程见 e2e/feedback-atom-peek.spec.ts。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -12,6 +14,8 @@ import { defineComponent, h, ref } from 'vue'
 import LinesEditor, { type LinesOps } from '../src/components/LinesEditor.vue'
 import { mergeUp, setText, splitLine, toStoredLines, type DraftLine } from '../src/annotate/draftLines'
 import { buildHintPool, type HintSource } from '../src/annotate/hints'
+import { peekCounts } from '../src/annotate/atomPeek'
+import { groupRefsOf, wordName } from '../src/annotate/feedback'
 import { lineText, type AnnFeedback, type AnnLine, type AnnState } from '../src/annotate/model'
 
 const fb = (id: string, lines: AnnLine[], start = '2025-01-06'): AnnFeedback => ({
@@ -27,11 +31,13 @@ const STATE: AnnState = {
   ] }],
 }
 const SOURCE: HintSource = { pool: buildHintPool({ state: STATE }), pattern: 'p', selfId: null }
+const REFS = groupRefsOf({ state: STATE })
+const COUNTS = peekCounts(STATE, REFS)
 
 let w: VueWrapper | null = null
 afterEach(() => { w?.unmount(); w = null })
 
-/** 装一个编辑器;opened 记着交给宿主的 openPlaces。 */
+/** 装一个编辑器;opened 记着交给宿主的 places.open。 */
 async function mountEditor(start: DraftLine[], withPlaces = true, groups: string[] | null = null) {
   const lines = ref<DraftLine[]>(start)
   const cur = ref(0)
@@ -47,7 +53,8 @@ async function mountEditor(start: DraftLine[], withPlaces = true, groups: string
   }
   const Host = defineComponent(() => () => h(LinesEditor, {
     lines: lines.value, cur: cur.value, ops, tid: 't', hints: SOURCE, holdEsc: () => () => {},
-    ...(withPlaces ? { openPlaces: (a: string) => { opened.push(a) } } : {}),
+    ...(withPlaces ? { places: { count: (a: string) => COUNTS.get(wordName(REFS, a)) ?? 0,
+                                 open: (a: string) => { opened.push(a) } } } : {}),
     ...(groups ? { locate: { can: (a: string) => groups.includes(a), go: (a: string) => { located.push(a) } } } : {}),
   }))
   w = mount(Host, { attachTo: document.body })
@@ -71,9 +78,11 @@ async function type(value: string, caret: number) {
   await flushPromises()
 }
 const LINE: DraftLine[] = [{ text: '先放量突破了', nodes: [], atoms: [{ s: 1, e: 5 }] }]
+/** 只有自动匹配上的「放量阳线」(没标) */
+const AUTO: DraftLine[] = [{ text: '先放量阳线了', nodes: [] }]
 
 describe('工具行 places n', () => {
-  it('没挨着原子:写 places、灰的;挨着(前后都算)或落在里面:places 2,点了交给 openPlaces,字和光标不动', async () => {
+  it('没挨着引用:写 places、灰的;挨着主动引用(前后都算)或落在里面:places 2,点了交给 places.open,字和光标不动', async () => {
     const { opened, body } = await mountEditor(LINE.map(l => ({ ...l })))
     await place(0)
     expect(btn().text()).toBe('places')
@@ -82,7 +91,7 @@ describe('工具行 places n', () => {
       await place(at)
       expect(btn().text()).toBe('places 2')
       expect(btn().attributes('disabled')).toBeUndefined()
-      expect(btn().attributes('data-atom')).toBe('放量突破')
+      expect(btn().attributes('data-word')).toBe('放量突破')
     }
     await btn().trigger('click')
     expect(opened).toEqual(['放量突破'])
@@ -91,7 +100,16 @@ describe('工具行 places n', () => {
     expect(area().selectionStart).toBe(5)
   })
 
-  it('还没在哪一处存下的原子:places 0、灰的;宿主没给 openPlaces 时没有这个按钮', async () => {
+  it('挨着自动匹配上的特征名:places 是这个特征被引用的处数,点了交给 places.open', async () => {
+    const { opened } = await mountEditor(AUTO.map(l => ({ ...l })))
+    await place(3)
+    expect(btn().text()).toBe('places 1')
+    expect(btn().attributes('data-word')).toBe('放量阳线')
+    await btn().trigger('click')
+    expect(opened).toEqual(['放量阳线'])
+  })
+
+  it('还没在哪一处存下的主动引用:places 0、灰的;宿主没给 places 时没有这个按钮', async () => {
     await mountEditor([{ text: '新原子', nodes: [], atoms: [{ s: 0, e: 3 }] }])
     await place(3)
     expect(btn().text()).toBe('places 0')
@@ -104,15 +122,15 @@ describe('工具行 places n', () => {
 
 describe('工具行 locate', () => {
   const loc = () => w!.find('[data-testid="t-locate"]')
-  it('挨着在侧栏有组的原子:可点,点了交给宿主,字和光标不动;没挨着原子是灰的', async () => {
+  it('挨着在侧栏有组的主动引用:可点,点了交给宿主,字和光标不动;没挨着引用是灰的', async () => {
     const { located, body } = await mountEditor(LINE.map(l => ({ ...l })), true, ['放量突破'])
     await place(0)
     expect(loc().text()).toBe('locate')
     expect(loc().attributes('disabled')).toBeDefined()
-    expect(loc().attributes('title')).toContain('with the cursor next to a 主动引用')
+    expect(loc().attributes('title')).toContain('with the cursor next to a 引用')
     await place(5)
     expect(loc().attributes('disabled')).toBeUndefined()
-    expect(loc().attributes('data-atom')).toBe('放量突破')
+    expect(loc().attributes('data-word')).toBe('放量突破')
     await loc().trigger('click')
     expect(located).toEqual(['放量突破'])
     expect(body()).toEqual([['先', { atom: '放量突破' }, '了']])
@@ -120,11 +138,19 @@ describe('工具行 locate', () => {
     expect(area().selectionStart).toBe(5)
   })
 
-  it('这个原子在侧栏没有组:灰的,悬停写原因;宿主没给 locate 时没有这个按钮', async () => {
+  it('挨着自动匹配上的特征名:它的特征在侧栏有组就能 locate', async () => {
+    const { located } = await mountEditor(AUTO.map(l => ({ ...l })), true, ['放量阳线'])
+    await place(1)
+    expect(loc().attributes('disabled')).toBeUndefined()
+    await loc().trigger('click')
+    expect(located).toEqual(['放量阳线'])
+  })
+
+  it('它的特征在侧栏没有组:灰的,悬停写原因;宿主没给 locate 时没有这个按钮', async () => {
     const { located } = await mountEditor(LINE.map(l => ({ ...l })), true, [])
     await place(5)
     expect(loc().attributes('disabled')).toBeDefined()
-    expect(loc().attributes('title')).toContain('have no group on the sidebar')
+    expect(loc().attributes('title')).toContain('has no group on the 标注侧栏')
     await loc().trigger('click')
     expect(located).toEqual([])
     w!.unmount()
@@ -134,18 +160,20 @@ describe('工具行 locate', () => {
 })
 
 describe('提示列表里特征的处数', () => {
-  it('触发字列出的一列里:有主动引用的特征,点它的处数按写下的字交给 openPlaces、不挑,列表还开着;之后照常能挑;'
-    + '只有自动匹配的特征处数不能点', async () => {
+  it('触发字列出的一列里:点特征的处数按特征名交给 places.open、不挑,列表还开着;之后照常能挑;'
+    + '只有自动匹配的特征处数也能点', async () => {
     const { opened, body } = await mountEditor([{ text: '', nodes: [] }])
     await place(0)
     await type('[', 1)
     const row = w!.find('[data-testid="t-hint"][data-text="放量突破"]')
-    expect(row.get('[data-testid="t-hint-places"]').attributes('data-peek')).toBe('放量突破')
+    expect(row.get('[data-testid="t-hint-places"]').text()).toBe('2')
     await row.find('[data-testid="t-hint-places"]').trigger('click')
     expect(opened).toEqual(['放量突破'])
     expect(body()).toEqual([['[']])                                     // 没挑
     expect(w!.find('[data-testid="t-hints"]').exists()).toBe(true)
-    expect(w!.find('[data-testid="t-hint"][data-text="放量阳线"] [data-testid="t-hint-places"]').exists()).toBe(false)
+    await w!.find('[data-testid="t-hint"][data-text="放量阳线"] [data-testid="t-hint-places"]').trigger('click')
+    expect(opened).toEqual(['放量突破', '放量阳线'])
+    expect(body()).toEqual([['[']])
     await row.trigger('click')                                            // 点这一条别的地方照旧是挑
     expect(body()).toEqual([[{ atom: '放量突破' }]])
   })

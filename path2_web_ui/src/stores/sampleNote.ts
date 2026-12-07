@@ -28,7 +28,7 @@
  * 存(save):Enter 或点 save;条件满足才存,样本与行首拨出的切法记录同一批写(stores/annotation.ts 的 saveSampleNote),
  * 存了按存下的重开一份草稿(切法草稿换成存下的那几份)。dirty 为真表示有没存的改动(内容和存下的不一样,或有切法
  * 记录要写)。
- * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再关同原子的对照窗(开着时;stores/atomPeek.ts)、再退出「等你在图上
+ * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再关对照窗(开着时;stores/atomPeek.ts)、再退出「等你在图上
  * 拖一段」,都退完了 escape 返回 false,由界面丢掉没存的改动(discard)。
  */
 import { defineStore } from 'pinia'

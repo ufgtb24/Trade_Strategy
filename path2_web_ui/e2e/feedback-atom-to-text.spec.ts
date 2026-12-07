@@ -369,7 +369,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await expect(page.getByTestId('feedback-page')).toHaveCount(0)
     await caret(page, 'feedback', '阶跃'.length + Z.length)
     await expect(locate).toBeEnabled()
-    await expect(locate).toHaveAttribute('data-atom', Z)
+    await expect(locate).toHaveAttribute('data-word', Z)
     await locate.click()
     await expect(gz).toBeVisible()
     await expect(gz).toHaveAttribute('data-collapsed', 'false')

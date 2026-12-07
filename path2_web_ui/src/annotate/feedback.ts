@@ -58,7 +58,8 @@ import { recordMentionLines } from './exits'
 import { mentions, trimName, type MentionFeature, type MentionState } from './mentions'
 import {
   copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart, type AnnRead,
-  type AnnCut, type AnnFeedback, type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget, type NoteExit,
+  type AnnCut, type AnnFeature, type AnnFeedback, type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget,
+  type NoteExit,
 } from './model'
 
 /** 反馈落成的那段日期(还没作答):股票、起止、从哪来;family 另带这一族的起点日期;基准 event 起止 reference
@@ -544,9 +545,10 @@ export interface GroupRefs {
   history?: Readonly<Record<string, readonly string[]>>
 }
 
-/** 读结果(当前显示的,含还没存完的)里认引用要的那两样;还没读到时是空的特征清单。 */
-export const groupRefsOf = (r: AnnRead | null | undefined): GroupRefs =>
-  ({ features: r?.state.features ?? [], history: r?.name_history?.by_name })
+/** 读结果(当前显示的,含还没存完的)里认引用要的那两样(特征清单原样带着定义,对照窗画线要它);还没读到时是空的
+ *  特征清单。 */
+export const groupRefsOf = (r: Pick<AnnRead, 'state' | 'name_history'> | null | undefined):
+  GroupRefs & { features: readonly AnnFeature[] } => ({ features: r?.state.features ?? [], history: r?.name_history?.by_name })
 
 /** 一条反馈落进的一组(不带 rows、autoOnly);marked 是这一处在这一组里有没有主动引用。 */
 export type GroupOf = Omit<FeedbackGroup, 'rows' | 'autoOnly'> & { marked: boolean }
@@ -558,16 +560,31 @@ const featureKey = (name: string): string => `feature:${name}`
 const sameName = (refs: GroupRefs, name: string): string[] =>
   refs.features.filter(f => trimName(f.name) === name).map(f => f.id)
 
+/**
+ * 一处引用(认引用的规则认出的一处,三种状态都行)落在哪个特征上,按名字:认出了特征(fids 不空)是那个特征现在的
+ * 名字(去掉首尾空白);没接上的是它自己的字。侧栏的特征组、对照窗(annotate/atomPeek.ts)都按它认「同一个特征」。
+ */
+export function mentionName(refs: GroupRefs, m: { text: string; fids: readonly string[] }): string {
+  if (!m.fids.length) return m.text
+  const f = refs.features.find(x => x.id === m.fids[0])
+  return trimName(f?.name ?? m.text)
+}
+
+/**
+ * 原话编辑器里一处引用的字(主动引用的字,或自动匹配上的特征名)指的特征的名字(mentionName):照认引用的规则把它当
+ * 一个主动引用认,写着旧名的照名字历史认到现在那个特征;没接上的是它自己的字。
+ */
+export function wordName(refs: GroupRefs, word: string): string {
+  const [m] = mentions([{ atom: word }], 'feedback', refs.features, { history: refs.history })
+  return mentionName(refs, m)
+}
+
 /** 一处引用(没退出的)落进的特征组(不带 marked);退出的、不是引用的为 null。fids 为认出的特征(没接上为空)。 */
 function featureGroupOf(refs: GroupRefs, m: { text: string; fids: readonly string[]; state: MentionState }):
   Omit<GroupOf, 'marked'> | null {
-  if (m.state === 'exited') return null
-  if (!m.fids.length) {
-    return m.state === 'marked' ? { kind: 'feature', key: featureKey(m.text), text: m.text, fids: [], nodes: [] } : null
-  }
-  const f = refs.features.find(x => x.id === m.fids[0])
-  const name = trimName(f?.name ?? m.text)
-  return { kind: 'feature', key: featureKey(name), text: name, fids: sameName(refs, name), nodes: [] }
+  if (m.state === 'exited' || (!m.fids.length && m.state !== 'marked')) return null
+  const name = mentionName(refs, m)
+  return { kind: 'feature', key: featureKey(name), text: name, fids: m.fids.length ? sameName(refs, name) : [], nodes: [] }
 }
 
 /**
@@ -618,13 +635,10 @@ export function feedbackGroups(rows: readonly FeedbackRow[], refs: GroupRefs): F
 }
 
 /**
- * 原话编辑器里一个主动引用的字(locate 从那里来)在侧栏落进的那一组的组名:照认引用的规则认出它指的特征,组名按那个
- * 特征现在的名字;没接上的按它的字。
+ * 原话编辑器里一处引用的字(locate 从那里来;主动引用的字或自动匹配上的特征名)在侧栏落进的那一组的组名:组名按
+ * wordName 认出的名字。
  */
-export function wordGroupKey(refs: GroupRefs, word: string): string {
-  const [m] = mentions([{ atom: word }], 'feedback', refs.features, { history: refs.history })
-  return featureGroupOf(refs, m)?.key ?? featureKey(word)
-}
+export const wordGroupKey = (refs: GroupRefs, word: string): string => featureKey(wordName(refs, word))
 
 /**
  * 侧栏的分组与次序:rows 先按 sortFeedbackRows 排(组内各处、同档的组都照它),再按特征分组(feedbackGroups);

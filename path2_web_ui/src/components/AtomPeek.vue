@@ -1,9 +1,9 @@
 <template>
   <div v-if="peek.isOpen" ref="root" class="peek" data-testid="peek" data-feedback-aside tabindex="-1"
-       :data-atom="peek.atom" :data-id="peek.id ?? ''" :data-at="peek.at"
+       :data-feature="peek.name" :data-id="peek.id ?? ''" :data-at="peek.at"
        :style="{ left: `${rect.x}px`, top: `${rect.y}px`, width: `${rect.w}px`, height: `${rect.h}px` }" @keydown="onKey">
     <div class="peek-hdr" data-testid="peek-drag" @pointerdown="onDragPointerDown">
-      <span class="peek-atom" data-testid="peek-atom" :title="tipText(PEEK_TIP)">{{ peek.atom }}</span>
+      <span class="ann-biz peek-name" data-testid="peek-feature" :title="tipText(PEEK_TIP)">{{ peek.name }}</span>
       <span class="ann-sym" data-testid="peek-count" :title="tipText(COUNT_TIP)">{{ countText }}</span>
       <span v-if="place" class="peek-meta" data-testid="peek-meta" :data-kind="place.kind" :data-judgment="place.judgment ?? ''"
             :data-pattern="place.pattern ?? ''" :data-status="showStatus ? status ?? 'null' : ''" :title="tipText(metaTip)">
@@ -46,22 +46,24 @@
 
 <script setup lang="ts">
 /**
- * 同原子的对照窗(原子反馈 spec 第 1 节「对照窗」;状态在 stores/atomPeek.ts,翻哪几处在 annotate/atomPeek.ts,
- * 图在 ./PeekChart.vue):浮在图区上的一个小窗(除了盲看标记上的逐处退出与恢复,只读),一处一处翻这个原子用过的地方(所有 pattern 的反馈、盲看标记、
- * 样本)。挂在 ./ChartArea.vue(annotate、compare 下)。
+ * 对照窗(规格 `.scratch/feature-unification/spec.md` 第 8 节「对照窗、`places`、`locate`」;状态在 stores/atomPeek.ts,
+ * 翻哪几处在 annotate/atomPeek.ts,图在 ./PeekChart.vue):浮在图区上的一个小窗(除了盲看标记上的逐处退出与恢复,只读),
+ * 一处一处翻原话引用了这个特征的地方(主动引用和自动匹配都算;所有 pattern 的反馈、盲看标记、样本;盲看标记里它的引用
+ * 全退了的也列着,好在这里恢复)。挂在 ./ChartArea.vue(annotate、compare 下)。
  *
  * 窗是拿来看走势的:文字压到最少,其余全是 K 线。
- * - 页头一行(按住拖动窗口,按钮除外):原子的字(照原话里原子的样子)、第几处 / 共几处、股票与日期范围(样本是样本日)、
+ * - 页头一行(按住拖动窗口,按钮除外):特征名(用户起的名字,浅灰底)、第几处 / 共几处、股票与日期范围(样本是样本日)、
  *   `‹` `›`(到头绕回)、`×`。种类(feedback / blind / sample,样本的 pos / neg)、不是当前 pattern 时它属于哪个 pattern、
  *   当前 pattern 的 feedback 在侧栏那一处的状态、图上的框是什么,都写在股票与日期的悬停里;
- * - 原话:只列含这个原子的那几行,每行占一行(放不下截断,悬停出全文),原子照原话里的样子画,行里的退出照原话编辑器里
- *   的样子画(字中间一道黑横线);列了几行时左边写行号。这条记录别的行、行首挂的 node 都不列;
- * - 盲看标记那几处(这是页面上唯一看得到盲看标记原话的地方):原子、自动匹配上的字(特征名,字底下画线,有定义实线、
- *   没定义虚线)、退出都能点(annotate/atomPeek.ts 的 peekLineSegs):点原子或自动匹配上的字,这一处退出;点退出,恢复。
- *   只改盲看标记的 note_exits,原话和别的一个字不动(stores/annotation.ts 的 setBlindExits);别的几处只读;
- * - 图:只读的 K 线带成交量(./PeekChart.vue),只标这个原子指的范围(annotate/atomPeek.ts 的 peekMarks:那一行的
- *   现象时段 → 行首 node 写下时存的范围 → 这条记录的日期范围);读不到行情时写 `bars load_failed`(悬停写原因),
- *   那条记录打开后删掉了写 `deleted`;
+ * - 原话:只列引用了这个特征的那几行(盲看标记另加它的引用退在那里的行),每行占一行(放不下截断,悬停出全文),照认引用
+ *   的规则画(annotate/atomPeek.ts 的 peekLineSegs,哪个特征的都画,同原话编辑器):主动引用灰底,自动匹配上的字(特征名)
+ *   字底下画线(有定义实线、没定义虚线),退出字中间一道黑横线;列了几行时左边写行号。这条记录别的行、行首挂的 node 都不列;
+ * - 盲看标记那几处(这是页面上唯一看得到盲看标记原话的地方):主动引用、自动匹配上的字、退出都能点:点前两种,这一处
+ *   退出;点退出,恢复。只改盲看标记的 note_exits,原话和别的一个字不动(stores/annotation.ts 的 setBlindExits);别的
+ *   几处只读;
+ * - 图:只读的 K 线带成交量(./PeekChart.vue),只标列出的那几行里的引用指的范围(annotate/atomPeek.ts 的 peekMarks:
+ *   那一行的现象时段 → 行首 node 写下时存的范围 → 这条记录的日期范围),这个特征的框不画;读不到行情时写
+ *   `bars load_failed`(悬停写原因),那条记录打开后删掉了写 `deleted`;
  * - 层级:在最上层,压过作答面板、cut 面板和主图的悬停提示;
  * - 位置与大小:拖页头移动、拖右下角调大小(./useFloatingPanel.ts),记在本浏览器里(存不了只在本页记住),下次打开照旧;
  *   没记过时盖在副图那一带(副图左上角,宽高到默认为止;下面放不下时往上挪),不遮主图的 K 线;
@@ -75,10 +77,10 @@
  *   peek 层,annotate/escLayers.ts);没有面板接时(焦点不在打字的地方)由这里在 document 的捕获阶段接下、关掉它,
  *   不再往下传(主图的 Esc 退选中不跟着走)。焦点在打字的地方(面板外的输入框、样本 note 的原话)时不接:面板外的
  *   输入框自己管 Esc,样本 note 的原话由它的逐层退来关(先收它的提示)。
- * data-testid:窗 `peek`(data-atom、data-id 是翻到的那条记录的编号、data-at 是第几处,从 0 起)、页头 `peek-drag`、
- * `peek-atom`、`peek-count`、`peek-prev`、`peek-next`、`peek-close`、`peek-meta`(data-kind、data-judgment、data-pattern
+ * data-testid:窗 `peek`(data-feature 是特征名、data-id 是翻到的那条记录的编号、data-at 是第几处,从 0 起)、页头
+ * `peek-drag`、`peek-feature`、`peek-count`、`peek-prev`、`peek-next`、`peek-close`、`peek-meta`(data-kind、data-judgment、data-pattern
  * (unsorted 为空)、data-status(不写状态的为空))、`peek-symbol`、`peek-range`;原话 `peek-line`(data-line 是原来的行号,
- * 从 0 起)、`peek-body`,里面一段一个:`peek-body-atom`(data-atom)、`peek-body-auto_matched`、`peek-body-exit`(都带 data-text、
+ * 从 0 起)、`peek-body`,里面一段一个:`peek-body-atom`(主动引用,data-atom)、`peek-body-auto_matched`、`peek-body-exit`(都带 data-text、
  * data-click:能不能点);图 `peek-chart`;写原因的 `peek-problem`(data-problem 为 loading /
  * bars_load_failed / deleted / none);右下角 `peek-resize`。
  */
@@ -86,7 +88,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAtomPeekStore } from '../stores/atomPeek'
 import { useAnnotationStore } from '../stores/annotation'
 import { useFeedbackStore } from '../stores/feedback'
-import { atomLineNos, blindExitsToggled, peekLineSegs, peekMarks, type PeekKind, type PeekSeg } from '../annotate/atomPeek'
+import { blindExitsToggled, peekLineNos, peekLineSegs, peekMarks, type PeekKind, type PeekSeg } from '../annotate/atomPeek'
 import { feedbackStatusTip } from '../annotate/feedback'
 import { lineText } from '../annotate/model'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -122,21 +124,22 @@ watch(() => peek.focusReq, () => { void nextTick(() => root.value?.focus({ preve
 
 // ── 这一处 ──
 const place = computed(() => peek.place)
-/** 含这个原子的那几行的行号;列了几行时原话左边、图上标记的小字都带行号 */
-const lineNos = computed(() => (place.value && peek.atom !== null ? atomLineNos(place.value, peek.atom) : []))
+/** 列出的那几行的行号(引用了这个特征的行;盲看标记另加它的引用退在那里的行);列了几行时原话左边、图上标记的小字
+ *  都带行号 */
+const lineNos = computed(() => (place.value && peek.name !== null ? peekLineNos(place.value, peek.name, peek.refs) : []))
 const numbered = computed(() => lineNos.value.length > 1)
-const marks = computed(() => (place.value && peek.atom !== null ? peekMarks(place.value, peek.atom) : []))
+const marks = computed(() => (place.value ? peekMarks(place.value, lineNos.value) : []))
 const bars = computed(() => (place.value ? peek.bars.get(place.value.symbol) ?? null : null))
 /** 第 k 行原话切成的各段(盲看标记那几处能点) */
 function segsOf(k: number): PeekSeg[] {
-  return place.value ? peekLineSegs(place.value, k, ann.state?.features ?? []) : []
+  return place.value ? peekLineSegs(place.value, k, peek.refs) : []
 }
-/** 一段的样子:原子灰底、退出字中间一道横线、自动匹配上的字底下画线(有定义实线、没定义虚线);能点的悬停时描虚线框 */
+/** 一段的样子:主动引用灰底、退出字中间一道横线、自动匹配上的字底下画线(有定义实线、没定义虚线);能点的悬停时描虚线框 */
 function segClass(g: PeekSeg): (string | Record<string, boolean>)[] {
   const kind = g.kind === 'atom' ? 'peek-atom' : g.kind === 'exit' ? 'peek-exit' : g.defined ? 'peek-feat is-def' : 'peek-feat is-nodef'
   return [kind, { 'is-click': g.click }]
 }
-/** 盲看标记上点一段:原子、自动匹配上的字退出,退出恢复(只换这条盲看标记的 note_exits) */
+/** 盲看标记上点一段:主动引用、自动匹配上的字退出,退出恢复(只换这条盲看标记的 note_exits) */
 function toggleBlindExit(g: PeekSeg): void {
   const p = place.value
   if (!p || p.kind !== 'blind') return
@@ -165,12 +168,15 @@ const barsErrorTip = computed<Bi>(() => {
 })
 
 // ── 悬停 ──
-const PEEK_TIP = bi('the places that use this 原子 (feedback, blind marks and samples of every pattern), one at a time, '
-  + 'read-only (on a blind mark, a 原子 or underlined words can be taken out or brought back one place at a time). Drag this bar to move the window, drag its bottom-right corner to resize',
-  '用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample），一处一处翻着看，只读（盲看标记上的原子、画线的字可以逐处退出、恢复）。按住这一条拖动窗口，'
-  + '拖右下角调大小')
-const COUNT_TIP = bi('which place / how many: the current pattern first, then by symbol and date',
-  '第几处 / 共几处：当前 pattern 的在前，再按股票、日期')
+const PEEK_TIP = bi('the places whose own words have a 引用 of this 特征 (主动引用 or 自动匹配; feedback, blind marks and '
+  + 'samples of every pattern), one at a time, read-only (on a blind mark, a 引用 can be taken out or brought back one place '
+  + 'at a time). Drag this bar to move the window, drag its bottom-right corner to resize',
+  '原话里引用了这个特征的各处（主动引用和自动匹配都算；所有 pattern 的 feedback、盲看标记和 sample），一处一处翻着看，'
+  + '只读（盲看标记上的引用可以逐处退出、恢复）。按住这一条拖动窗口，拖右下角调大小')
+const COUNT_TIP = bi('which place / how many: the current pattern first, then by symbol and date. A blind mark whose 引用 '
+  + 'of this 特征 were all taken out is listed too, so it can be brought back here; it is not counted in places n',
+  '第几处 / 共几处：当前 pattern 的在前，再按股票、日期。盲看标记上这个特征的引用全退了的也列着，好在这里恢复；它不算进 '
+  + 'places n')
 const PREV_TIP = bi('previous place (←, when this window has the focus; wraps around)', '上一处（窗取得焦点时按 ←；到头绕回）')
 const NEXT_TIP = bi('next place (→, when this window has the focus; wraps around)', '下一处（窗取得焦点时按 →；到头绕回）')
 const CLOSE_TIP = bi('close (Esc)', '关掉（Esc）')
@@ -183,15 +189,16 @@ const JUDGMENT_TIP: Record<'pos' | 'neg', Bi> = {
   pos: bi('pos: a positive sample (solid triangle on its sample date)', 'pos：positive sample（sample date 上的实心三角）'),
   neg: bi('neg: a negative sample (hollow triangle on its sample date)', 'neg：negative sample（sample date 上的空心三角）'),
 }
-const MARK_TIP = bi('the frame on the chart is the range this 原子 points at. stretch: the 现象时段 declared on its line (solid). '
-  + "A node name: that node of the line's 行首, as saved when this place was written; wider than the 原子 itself (dashed). "
+const MARK_TIP = bi('the frame on the chart is the range the 引用 on the lines shown point at (boxes of this 特征 are not '
+  + 'drawn). stretch: the 现象时段 declared on its line (solid). '
+  + "A node name: that node of the line's 行首, as saved when this place was written; wider than the 引用 itself (dashed). "
   + 'range: the dates of this place, used when the line has neither (dashed). The app is not run for this window',
-  '图上的框是这个原子指的范围。stretch：它那一行声明的现象时段（实线）。node 名：那一行行首的这个 node，'
-  + '写下这一处时存的范围，比原子本身指的宽（虚线）。range：这一处的日期范围，那一行两样都没有时才用（虚线）。'
-  + '不为这个窗跑 app')
+  '图上的框是列出的那几行里的引用指的范围（这个特征的框不画）。stretch：它那一行声明的现象时段（实线）。node 名：那一行'
+  + '行首的这个 node，写下这一处时存的范围，比引用本身指的宽（虚线）。range：这一处的日期范围，那一行两样都没有时才用'
+  + '（虚线）。不为这个窗跑 app')
 const LOADING_TIP = bi('reading the bars of this symbol', '正在读这只股票的 K 线')
 const DELETED_TIP = bi('this record was deleted after the window opened', '打开这个窗之后，这条记录删掉了')
-const NONE_TIP = bi('no place uses this 原子 any more', '已经没有地方用这个原子')
+const NONE_TIP = bi('no place has a 引用 of this 特征 any more', '已经没有地方引用这个特征')
 const RESIZE_TIP = bi('drag to resize', '拖动调大小')
 /** 股票与日期的悬停:页头没写出来的几样(种类、样本正负、别的 pattern、状态),一行一样,最后是图上的框是什么 */
 const metaTip = computed<Bi>(() => {
@@ -241,13 +248,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKey, true))
 .peek:focus-within, .peek:focus { border-color: var(--ink); }
 .peek-hdr { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: move; border-bottom: 1px solid var(--line); }
 .peek-hdr button { cursor: pointer; }
-/* 股票与日期:窗窄时让它截断,原子、处数、按钮不挤掉 */
+/* 股票与日期:窗窄时让它截断,特征名、处数、按钮不挤掉 */
 .peek-meta { display: flex; align-items: center; gap: 4px; min-width: 0; overflow: hidden; white-space: nowrap; cursor: help; }
-.peek-hdr > .peek-atom, .peek-hdr > .ann-sym, .peek-hdr > button { flex: none; }
-/* 原子:照原话编辑器里原子的样子(中灰底、深色细框、左边一道竖条) */
+.peek-hdr > .peek-name, .peek-hdr > .ann-sym, .peek-hdr > button { flex: none; }
+.peek-hdr .peek-name { cursor: help; }
+/* 原话里的主动引用:照原话编辑器里的样子(中灰底、深色细框、左边一道竖条) */
 .peek-atom { padding: 0 2px; background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
-.peek-hdr .peek-atom { font-size: 13px; padding: 0 4px; }
-/* 原话:只列含这个原子的那几行,一行占一行(放不下截断,悬停出全文);行多了在框里滚,不挤图 */
+/* 原话:只列引用了这个特征的那几行,一行占一行(放不下截断,悬停出全文);行多了在框里滚,不挤图 */
 .peek-lines { flex: none; max-height: 64px; overflow-y: auto; padding: 3px 8px; display: flex; flex-direction: column; gap: 2px; }
 .peek-line { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
 .peek-no { min-width: 1.4em; text-align: right; flex: none; }
@@ -259,7 +266,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKey, true))
 /* 能点的(盲看标记上的):手形,悬停时描一圈黑虚线 */
 .is-click { cursor: pointer; }
 .is-click:hover { outline: 1px dashed var(--ink); outline-offset: 0; }
-/* 原话是用户写的、不在输入框里:正常字体加浅灰底(同侧栏的 ann-biz);原子是更深的灰底,仍分得开 */
+/* 原话是用户写的、不在输入框里:正常字体加浅灰底(同侧栏的 ann-biz);主动引用是更深的灰底,仍分得开 */
 .peek-body {
   font: 13px/1.45 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: var(--chip-bg); padding: 0 4px; border-radius: 3px; min-width: 0; max-width: 100%; box-sizing: border-box;

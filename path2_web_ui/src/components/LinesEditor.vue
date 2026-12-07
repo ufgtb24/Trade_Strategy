@@ -102,9 +102,9 @@
                 v-else>{{ part.text }}</template></template></span>
               <span class="ann-grow" />
               <SeenCounts v-if="it.seen" :item="it" :tid="`${tid}-hint`" />
-              <button v-else-if="it.kind === 'feature' && it.peek && openPlaces" type="button" class="ann-sym ln-hint-places ln-hint-peek"
-                      :data-testid="`${tid}-hint-places`" :data-peek="it.peek" :title="tipText(HINT_PLACES_HINT)"
-                      @click.stop="openPlaces(it.peek)">{{ it.places }}</button>
+              <button v-else-if="it.kind === 'feature' && it.places && places" type="button" class="ann-sym ln-hint-places ln-hint-peek"
+                      :data-testid="`${tid}-hint-places`" :title="tipText(HINT_PLACES_HINT)"
+                      @click.stop="places.open(it.text)">{{ it.places }}</button>
               <span v-else class="ann-sym ln-hint-places">{{ it.places }}</span>
               <span v-if="hint.mode === 'trigger' && !it.seen && glossOf(it.definition)" class="ln-hint-gloss">{{ glossOf(it.definition) }}</span>
               <span v-else-if="hint.mode === 'trigger' && !it.seen" class="ann-nil ln-hint-gloss">no def</span>
@@ -128,11 +128,11 @@
       <button type="button" :class="['ann-btn', { on: toTextOn }]" :data-testid="`${tid}-unmark`" :disabled="!toTextEnabled"
               :data-on="String(toTextOn)" :data-target="curTarget?.kind ?? ''" :title="tipText(toTextTip)"
               @mousedown.prevent @click="toTextCur">to text</button>
-      <button v-if="openPlaces && hints" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
-              :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
-              @mousedown.prevent @click="openPlacesCur">places{{ curAtom === null ? '' : ` ${placesN}` }}</button>
+      <button v-if="places" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
+              :data-word="curMention ?? ''" :title="tipText(curMention === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
+              @mousedown.prevent @click="openPlacesCur">places{{ curMention === null ? '' : ` ${placesN}` }}</button>
       <button v-if="locate" type="button" class="ann-btn" :data-testid="`${tid}-locate`" :disabled="!locatable"
-              :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? LOCATE_OFF_HINT : locatable ? LOCATE_HINT : LOCATE_NONE_HINT)"
+              :data-word="curMention ?? ''" :title="tipText(curMention === null ? LOCATE_OFF_HINT : locatable ? LOCATE_HINT : LOCATE_NONE_HINT)"
               @mousedown.prevent @click="locateCur">locate</button>
     </div>
     <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
@@ -178,10 +178,11 @@
  *   spanAt(先取光标在它后面的,再取在它前面的)。退出的字是普通的字:光标不吸边、字照样能改;改了它旁边的字仍然
  *   退着,改到它里面的字只去掉这一处退出的标记。这一行和别处共享时,存的时候照共享的规矩问 all / only this
  *   (退出算内容变了,装它的一方管);
- * - 对照窗(装它的一方给了 openPlaces 与 hints 时;spec 第 1 节「对照窗」):`to text` 右边 `places n`,光标挨着或落在
- *   一处主动引用上时可点,n 是写着这几个字的主动引用用过几处(取自 hints 的 marked,和对照窗翻的是同一批);点了经
- *   openPlaces 按这几个字打开对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着主动引用时写 `places`、是灰的;
- *   这几个字还没在哪一处存下(n 为 0)时也是灰的;
+ * - 对照窗(装它的一方给了 places 时;规格 `.scratch/feature-unification/spec.md` 第 8 节「对照窗、`places`、`locate`」):
+ *   `to text` 右边 `places n`,光标挨着或落在一处引用上时(主动引用,或自动匹配上的特征名;取法同 spanAt,退出的不算)
+ *   可点,n 是这处引用指的特征被引用的处数(places.count,和对照窗翻的是同一批);点了经 places.open 按这几个字打开
+ *   那个特征的对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着引用时写 `places`、是灰的;这个特征还没在
+ *   哪一处存下的原话里被引用过(n 为 0)时也是灰的;
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
  *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
  *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
@@ -215,8 +216,8 @@
  *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
  * - 悬停只写信息(特征:释义、用过几处,附最近用过的那一处的股票与日期;整行:用过几处、最近那一处,另写挑来是共享
  *   还是复制;看得见已有的:为什么列出它、它不插入),点能挑的那几条就是挑它,不跳去别处;
- * - 特征那几条右边的处数:装它的一方给了 openPlaces、这个特征在原话里有主动引用时可点,点了按写下的字打开对照窗
- *   (写着现在名字的,没有就写着旧名的第一个),不挑这一条(点这一条别的地方照旧是挑),列表照旧开着、之后照常能挑;
+ * - 特征那几条右边的处数:装它的一方给了 places、处数不为 0 时可点,点了按特征名打开这个特征的对照窗,不挑这一条
+ *   (点这一条别的地方照旧是挑),列表照旧开着、之后照常能挑;
  * - Esc:装它的一方给了 holdEsc 时列表弹着就叠一层 hints,由它的 Esc 逐层退来收起;没给时自己接 Esc。Esc 收起后,
  *   正在打的那一段打完(打了标点、空白,或换了行)之前不再弹;
  * - 列表浮在这一行下面(不挤动面板;下面放不下、上面放得下时开在上面),按下不夺焦点,光标一直留在原话里。
@@ -252,9 +253,10 @@
  * 原子的字)、每处退出 `<tid>-exit`(data-exit 是退出的字,data-prior 是 atom(原来是原子)或空)、标出的别的股票的日期
  * `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、逐处退出的按钮 `<tid>-unmark`(data-target 是光标挨着的那一处:
  * atom / auto_matched / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
- * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带 data-atom);提示列表 `<tid>-hints`(data-mode 为
+ * 打开对照窗的 `<tid>-places`(data-word 是光标挨着的那处引用的字,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带
+ * data-word);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
- * data-on 是不是移到的那一条);特征那几条右边能点的处数 `<tid>-hint-places`(data-peek 是打开对照窗用的字);看得见已有的那几条右边的
+ * data-on 是不是移到的那一条);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
  * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
  * (每条 `<tid>-mark-seen-row`,FeatureSeen.vue);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
  * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched);
@@ -269,7 +271,7 @@ import {
 } from '../annotate/hints'
 import type { EscLayer } from '../annotate/escLayers'
 import {
-  applyEdit, atomAt, atomEndingAt, atomStartingAt, bodyOf, canMark, dropExits, exitAtom, exitAuto, findEdit, markAtom,
+  applyEdit, atomEndingAt, atomStartingAt, bodyOf, canMark, dropExits, exitAtom, exitAuto, findEdit, markAtom,
   moveExits, removeRanges, restoreExit, snapCaret, snapSelection, spanAt,
   type AtomSpan, type Edit, type EditHint, type ExitSpan,
 } from '../annotate/atomText'
@@ -352,12 +354,12 @@ const props = withDefaults(defineProps<{
   /** 只有一行、只写字(副图上起的切法记录的那句话):Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,没有 `to feature`
    *  (Alt+M 也不标) */
   single?: boolean
-  /** 打开一个原子的对照窗(同原子的各处翻着看,stores/atomPeek.ts;装它的一方给);不给时工具行没有 `places`、
-   *  提示列表里原子的处数不能点 */
-  openPlaces?: (atom: string) => void
-  /** 定位到侧栏 feedback 页里一个原子的那一组(stores/atomLocate.ts;装它的一方给):can 说这个原子有没有组,go 去那一组;
-   *  不给时工具行没有 `locate` */
-  locate?: { can: (atom: string) => boolean; go: (atom: string) => void }
+  /** 对照窗(stores/atomPeek.ts;装它的一方给):count 是一处引用的字(主动引用的字或自动匹配上的特征名)或特征名指的
+   *  特征被引用的处数,open 打开那个特征的对照窗;不给时工具行没有 `places`、提示列表里特征的处数不能点 */
+  places?: { count: (word: string) => number; open: (word: string) => void }
+  /** 定位到侧栏 feedback 页里一处引用指的特征的那一组(stores/atomLocate.ts;装它的一方给):can 说它有没有组,go 去
+   *  那一组;收的是那处引用的字。不给时工具行没有 `locate` */
+  locate?: { can: (word: string) => boolean; go: (word: string) => void }
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
         stretchRedrag: null, single: false })
 
@@ -376,26 +378,29 @@ const MARK_HINT = biJoin([bi('to feature (Alt+M): mark the words you selected in
   'to feature（Alt+M）：把你在一行里选中的字标成叫这个名字的特征（主动引用），可以在别处再挑来用；还没有这个特征的，'
   + '保存时就建一个只有名字的。标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
-const PLACES_HINT = bi('places n: open the 对照窗 of the 主动引用 the cursor is next to: the n places that use the same words '
-  + '(feedback, blind marks and samples of every pattern), one at a time beside the chart, read-only (on a blind mark, a '
-  + '主动引用 or underlined words can be taken out or brought back one place at a time); this panel stays as it is',
-  'places n：打开光标挨着的那处主动引用的对照窗：用到同样这几个字的 n 处（所有 pattern 的 feedback、盲看标记和 sample），'
-  + '在图旁边一处一处翻着看，只读（盲看标记上的主动引用、画线的字可以逐处退出、恢复）；这个面板原样不动')
+const PLACES_HINT = bi('places n: open the 对照窗 of the 特征 that the 引用 the cursor is next to points at: the n places '
+  + 'whose own words have a 引用 of it (主动引用 or 自动匹配; feedback, blind marks and samples of every pattern), one at a '
+  + 'time beside the chart, read-only (on a blind mark, a 引用 can be taken out or brought back one place at a time); this '
+  + 'panel stays as it is',
+  'places n：打开光标挨着的那处引用指的特征的对照窗：原话里引用了它的 n 处（主动引用和自动匹配都算；所有 pattern 的 '
+  + 'feedback、盲看标记和 sample），在图旁边一处一处翻着看，只读（盲看标记上的引用可以逐处退出、恢复）；这个面板原样不动')
 const ADD_LINE_HINT = bi('+line: add an empty line below the current one and put the cursor in it; the words of the current '
   + 'line stay whole (Shift+Enter splits it at the cursor instead)',
   '+line：在当前这一行下面加一行空的，光标落进去；当前行的字不拆（Shift+Enter 是在光标处拆开）')
-const LOCATE_HINT = bi("locate: show the group of the 主动引用 the cursor is next to on the sidebar's feedback page (expanded "
-  + 'and scrolled into view), where the whole group can be handled (all to text); this panel stays as it is',
-  'locate：在侧栏 feedback 页找到光标挨着的这处主动引用的那一组（展开、滚到看得见），整组的处理（all to text）在那里；'
-  + '这个面板原样不动')
-const LOCATE_OFF_HINT = bi("locate: with the cursor next to a 主动引用, find its group on the sidebar's feedback page",
-  'locate：光标挨着一处主动引用时，在侧栏 feedback 页找到它那一组')
-const LOCATE_NONE_HINT = bi('locate: these words have no group on the sidebar: the sidebar groups the feedback of the current '
-  + 'pattern that you picked, and none of those saved marks them yet',
-  'locate：这几个字在侧栏没有组：侧栏只按当前 pattern 里你自己挑的 feedback 成组，存下的那些里还没有标它们的')
-const PLACES_OFF_HINT = bi('places: with the cursor next to a 主动引用, look through the places that use it',
-  'places：光标挨着一处主动引用时，翻看用到它的各处')
-const PLACES_NONE_HINT = bi('places 0: these words are not marked at any saved place yet', 'places 0：这几个字还没在哪一处存下的地方标过')
+const LOCATE_HINT = bi('locate: show the group of the 特征 that the 引用 the cursor is next to points at on the feedback '
+  + 'page of the 标注侧栏 (expanded and scrolled into view), where the whole group can be handled (all to text); this panel '
+  + 'stays as it is',
+  'locate：在标注侧栏的 feedback 页找到光标挨着的那处引用指的特征的那一组（展开、滚到看得见），整组的处理（all to text）'
+  + '在那里；这个面板原样不动')
+const LOCATE_OFF_HINT = bi('locate: with the cursor next to a 引用, find the group of its 特征 on the feedback page of the 标注侧栏',
+  'locate：光标挨着一处引用时，在标注侧栏的 feedback 页找到它指的特征的那一组')
+const LOCATE_NONE_HINT = bi('locate: this 特征 has no group on the 标注侧栏: it groups the feedback of the current pattern '
+  + 'that you picked, and none of those saved has a 引用 of it yet',
+  'locate：这个特征在标注侧栏没有组：标注侧栏只按当前 pattern 里你自己挑的 feedback 成组，存下的那些里还没有引用它的')
+const PLACES_OFF_HINT = bi('places: with the cursor next to a 引用, look through the places with a 引用 of its 特征',
+  'places：光标挨着一处引用时，翻看引用了它指的特征的各处')
+const PLACES_NONE_HINT = bi('places 0: no saved place has a 引用 of this 特征 in its own words yet',
+  'places 0：这个特征还没在哪一处存下的原话里被引用过')
 const TO_TEXT_OFF_HINT = bi('to text: with the cursor next to a 引用 (words marked by hand, or underlined words equal to a '
   + '特征名), make that one place plain words that do not count',
   'to text：光标挨着一处引用（亲手标的字，或画着线、和特征名一样的字）时，让这一处退成普通的字、不算')
@@ -724,25 +729,20 @@ const markable = computed(() => {
   const line = x ? props.lines[x.line] : null
   return !!x && !!line && canMark(line.text, line.atoms ?? [], x.s, x.e)
 })
-/** 焦点所在那一行里光标挨着、落在的那个原子的字(`to text`、`places` 用);没有为 null */
-const curAtom = computed<string | null>(() => {
-  const x = sel.value
-  const line = x ? props.lines[x.line] : null
-  const a = x && line ? atomAt(line.atoms ?? [], x.s, x.e) : null
-  return a && line ? line.text.slice(a.s, a.e) : null
-})
+/** 一行里的各处引用:主动引用(atom)与自动匹配上的特征名(auto_matched),不排序。自动匹配要装它的一方给了 hints
+ *  才认得出。 */
+const mentionSpans = (line: DraftLine): { kind: 'atom' | 'auto_matched'; s: number; e: number }[] => [
+  ...(line.atoms ?? []).map(a => ({ kind: 'atom' as const, s: a.s, e: a.e })),
+  ...featsOf(line).filter(f => f.state === 'auto_matched').map(f => ({ kind: 'auto_matched' as const, s: f.s, e: f.e })),
+]
 /** `to text` 对着的那一处:光标挨着、落在的原子(atom)、自动匹配上的字(auto_matched)或退出(exit)(取法同 spanAt);
  *  没有为 null。自动匹配要装它的一方给了 hints 才认得出。 */
 const curTarget = computed<{ kind: 'atom' | 'auto_matched' | 'exit'; s: number; e: number; prior?: 'atom' } | null>(() => {
   const x = sel.value
   const line = x ? props.lines[x.line] : null
   if (!x || !line) return null
-  const spans = [
-    ...(line.atoms ?? []).map(a => ({ kind: 'atom' as const, s: a.s, e: a.e })),
-    ...(line.exits ?? []).map(a => ({ kind: 'exit' as const, s: a.s, e: a.e, prior: a.prior })),
-    ...featsOf(line).filter(f => f.state === 'auto_matched').map(f => ({ kind: 'auto_matched' as const, s: f.s, e: f.e })),
-  ].sort((a, b) => a.s - b.s)
-  return spanAt(spans, x.s, x.e)
+  const exits = (line.exits ?? []).map(a => ({ kind: 'exit' as const, s: a.s, e: a.e, prior: a.prior }))
+  return spanAt([...mentionSpans(line), ...exits].sort((a, b) => a.s - b.s), x.s, x.e)
 })
 const toTextEnabled = computed(() => curTarget.value !== null)
 /** `to text` 按下的样子:光标挨着一处退出(再点是恢复) */
@@ -751,14 +751,23 @@ const toTextTip = computed<Bi>(() => {
   const k = curTarget.value?.kind
   return k === 'exit' ? TO_TEXT_ON_HINT : k === 'atom' ? TO_TEXT_ATOM_HINT : k === 'auto_matched' ? TO_TEXT_AUTO_HINT : TO_TEXT_OFF_HINT
 })
-/** 光标挨着的那个主动引用的字用过几处(写着这几个字的主动引用,和对照窗翻的是同一批;还没在哪一处存下为 0) */
-const placesN = computed(() => (curAtom.value === null ? 0 : props.hints?.pool.marked.get(curAtom.value) ?? 0))
-/** locate 点不点得了:光标挨着一个原子,而且它在侧栏有组 */
-const locatable = computed(() => curAtom.value !== null && !!props.locate?.can(curAtom.value))
-/** locate:去侧栏 feedback 页里光标挨着的那个原子的那一组 */
-function locateCur() { if (curAtom.value !== null && locatable.value) props.locate?.go(curAtom.value) }
-/** places n:打开光标挨着的那个原子的对照窗(它还没在哪一处存下时不做事) */
-function openPlacesCur() { if (curAtom.value !== null && placesN.value) props.openPlaces?.(curAtom.value) }
+/** 焦点所在那一行里光标挨着、落在的那处引用(主动引用,或自动匹配上的特征名;取法同 spanAt,退出的不算)的字
+ *  (`places`、`locate` 用);没有为 null。自动匹配要装它的一方给了 hints 才认得出。 */
+const curMention = computed<string | null>(() => {
+  const x = sel.value
+  const line = x ? props.lines[x.line] : null
+  if (!x || !line) return null
+  const hit = spanAt(mentionSpans(line).sort((a, b) => a.s - b.s), x.s, x.e)
+  return hit ? line.text.slice(hit.s, hit.e) : null
+})
+/** 光标挨着的那处引用指的特征被引用的处数(和对照窗翻的是同一批;还没在哪一处存下的原话里被引用过为 0) */
+const placesN = computed(() => (curMention.value === null ? 0 : props.places?.count(curMention.value) ?? 0))
+/** locate 点不点得了:光标挨着一处引用,而且它指的特征在侧栏有组 */
+const locatable = computed(() => curMention.value !== null && !!props.locate?.can(curMention.value))
+/** locate:去侧栏 feedback 页里光标挨着的那处引用指的特征的那一组 */
+function locateCur() { if (curMention.value !== null && locatable.value) props.locate?.go(curMention.value) }
+/** places n:打开光标挨着的那处引用指的特征的对照窗(还没在哪一处存下时不做事) */
+function openPlacesCur() { if (curMention.value !== null && placesN.value) props.places?.open(curMention.value) }
 
 /** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
  *  记下这一次的选区。组字中、鼠标按着拖的时候不吸。 */
@@ -1078,8 +1087,8 @@ function refreshHint() {
 }
 /** 悬停:特征写释义、用过几处与最近用过的那一处的股票与日期;整行写用过几处、最近那一处、挑来是共享还是复制;
  *  看得见已有的那几条写为什么列出它、它不插入。只显示信息,点能挑的那几条就是挑它。 */
-const HINT_PLACES_HINT = bi('click to open the 对照窗 at the places where its words are marked by hand (主动引用); '
-  + 'it is not put in', '点一下打开对照窗，翻亲手标了它的字（主动引用）的各处；不把它放进来')
+const HINT_PLACES_HINT = bi('click to open the 对照窗 of this 特征: the places whose own words have a 引用 of it (主动引用 '
+  + 'or 自动匹配); it is not put in', '点一下打开这个特征的对照窗：原话里引用了它的各处（主动引用和自动匹配都算）；不把它放进来')
 const HINT_FEATURE = bi('feature: ', 'feature：')
 const HINT_NO_DEF = bi('no 定义 yet', '还没有定义')
 const HINT_PICK_FEATURE = bi('\nclick to put it here as a 主动引用 (marked by hand)', '\n点一下把它作为主动引用（亲手标的）放到这里')

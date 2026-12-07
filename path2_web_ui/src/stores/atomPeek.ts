@@ -1,13 +1,19 @@
 /**
- * 同原子的对照窗的状态(原子反馈 spec 第 1 节「对照窗」;窗在 components/AtomPeek.vue,翻哪几处的规则在
- * annotate/atomPeek.ts):开着哪个原子、能翻的各处(打开时按次序记下编号)、翻到第几处,以及各股票的 K 线。
+ * 对照窗的状态(规格 `.scratch/feature-unification/spec.md` 第 8 节「对照窗、`places`、`locate`」;窗在
+ * components/AtomPeek.vue,翻哪几处的规则在 annotate/atomPeek.ts):开着哪个特征(按名字,同侧栏的特征组)、能翻的各处
+ * (打开时按次序记下编号)、翻到第几处,以及各股票的 K 线。认引用用当前显示的读结果(ann.view:特征清单连同名字历史)。
  *
- * - 打开(open):原话编辑器工具行的 `places n`、提示列表里原子的处数(都经装编辑器的面板给的 openPlaces)、侧栏
- *   `feedback` 页特征组组头的 `places`(按特征名)。打开时按当时的标注与当前 pattern 排好各处、记下编号;之后在里面翻(step,
- *   到头绕回)用这份编号,每一处的内容按编号现从标注里取(placeOf),翻到的那条已删时为 null(窗里写明)。from 给了
- *   时从第一处不是它的地方开始(面板里点开的,先翻到别处:正在写的这一条就在主图上)。
- * - 只读:不改任何标注,不换主图的股票,不让 app 重跑。K 线只经后端现成的 /ohlc(getAllOhlc:这只股票的全部 K 线,
- *   后端截到训练段末日)按股票取一次、留在这里;取不到时记下原因(窗里写明),再打开时重取。
+ * - 打开(open):原话编辑器工具行的 `places n`(光标挨着一处引用:主动引用,或自动匹配上的特征名)、提示列表里特征那一条
+ *   右边的处数(都经装编辑器的面板给的 places)、侧栏 `feedback` 页特征组组头的 `places`。给的是一处引用的字或特征名,
+ *   按认引用的规则认到特征(annotate/feedback.ts 的 wordName:写着旧名的照名字历史认到现在那个特征)。打开时按当时的
+ *   标注与当前 pattern 排好各处、记下编号;之后在里面翻(step,到头绕回)用这份编号,每一处的内容按编号现从标注里取
+ *   (placeOf),翻到的那条已删时为 null(窗里写明)。from 给了时从第一处不是它的地方开始(面板里点开的,先翻到别处:
+ *   正在写的这一条就在主图上)。
+ * - countOf(word):这个字指的特征被引用的处数(annotate/atomPeek.ts 的 peekCounts,按当前显示的标注算一次、缓存着),
+ *   编辑器工具行 `places n` 的 n。
+ * - 只读:除了盲看标记上的逐处退出与恢复(窗里点,stores/annotation.ts 的 setBlindExits)不改任何标注,不换主图的股票,
+ *   不让 app 重跑。K 线只经后端现成的 /ohlc(getAllOhlc:这只股票的全部 K 线,后端截到训练段末日)按股票取一次、留在
+ *   这里;取不到时记下原因(窗里写明),再打开时重取。
  * - Esc(annotate/escLayers.ts 的 peek 层):开着时各个面板(反馈面板、样本 note、cut 面板)把它算作叠在自己上面的
  *   一层(escLayer,传给各自的 createEscLayers 的 shared),先收提示、再关它、最后才轮到面板原来的那几档;没有面板接
  *   这一下 Esc 时由窗自己接(components/AtomPeek.vue)。
@@ -17,7 +23,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { getAllOhlc } from '../api'
 import type { Bar } from '../types'
-import { peekPlaces, placeOf, type PeekPlace } from '../annotate/atomPeek'
+import { peekCounts, peekPlaces, placeOf, type PeekPlace } from '../annotate/atomPeek'
+import { groupRefsOf, wordName } from '../annotate/feedback'
 import type { SharedEscLayer } from '../annotate/escLayers'
 import { useAnnotationStore } from './annotation'
 
@@ -26,8 +33,8 @@ export type PeekBars = { status: 'loading' } | { status: 'ok'; bars: Bar[] } | {
 
 export const useAtomPeekStore = defineStore('atomPeek', () => {
   const ann = useAnnotationStore()
-  /** 开着的原子(它的字);没开为 null */
-  const atom = ref<string | null>(null)
+  /** 开着的特征(它的名字,同侧栏特征组的组名去掉 feature: 前缀);没开为 null */
+  const name = ref<string | null>(null)
   /** 能翻的各处的编号(打开时排好) */
   const ids = ref<string[]>([])
   /** 翻到第几处(从 0 起) */
@@ -35,20 +42,29 @@ export const useAtomPeekStore = defineStore('atomPeek', () => {
   /** 打开过几次(每次打开加一:窗据此重新定位、图回到这一处的默认图窗) */
   const opens = ref(0)
   const focusReq = ref(0)
-  const isOpen = computed(() => atom.value !== null)
+  const isOpen = computed(() => name.value !== null)
+  /** 认引用要的特征清单与名字历史 */
+  const refs = computed(() => groupRefsOf(ann.view))
+  /** 各个特征被引用的处数 */
+  const counts = computed(() => (ann.state ? peekCounts(ann.state, refs.value) : new Map<string, number>()))
+  /** 一处引用的字(或特征名)指的特征的名字 */
+  const nameOf = (word: string): string => wordName(refs.value, word)
+  /** 一处引用的字(或特征名)指的特征被引用的处数(还没在哪一处存下为 0) */
+  const countOf = (word: string): number => counts.value.get(nameOf(word)) ?? 0
   /** 翻到的那一处(现从标注里取);没开、一处都没有为 null,那条已删也为 null(看 id 区分) */
   const id = computed(() => (isOpen.value ? ids.value[at.value] ?? null : null))
   const place = computed<PeekPlace | null>(() => (id.value && ann.state ? placeOf(ann.state, id.value) : null))
 
   /**
-   * 打开原子 a 的对照窗(已开着别的就换成它)。
-   * @param a 原子的字
+   * 打开 word 指的那个特征的对照窗(已开着别的就换成它)。
+   * @param word 一处引用的字(主动引用的字或自动匹配上的特征名),或特征名
    * @param opts.from 先翻到第一处不是它的地方(面板里正在写的那一条的编号)
    * @param opts.focus 打开后窗取得焦点
    */
-  function open(a: string, opts: { from?: string | null; focus?: boolean } = {}): void {
-    const list = ann.state ? peekPlaces(ann.state, a, ann.currentPattern) : []
-    atom.value = a
+  function open(word: string, opts: { from?: string | null; focus?: boolean } = {}): void {
+    const n = nameOf(word)
+    const list = ann.state ? peekPlaces(ann.state, refs.value, n, ann.currentPattern) : []
+    name.value = n
     ids.value = list.map(p => p.id)
     const k = opts.from ? list.findIndex(p => p.id !== opts.from) : 0
     at.value = Math.max(0, k)
@@ -60,7 +76,7 @@ export const useAtomPeekStore = defineStore('atomPeek', () => {
     if (opts.focus) focusReq.value++
   }
   function close(): void {
-    atom.value = null
+    name.value = null
     ids.value = []
     at.value = 0
   }
@@ -91,5 +107,5 @@ export const useAtomPeekStore = defineStore('atomPeek', () => {
   /** 各个面板的 Esc 逐层退里的对照窗那一层(见模块说明) */
   const escLayer: SharedEscLayer = { layer: 'peek', held: () => isOpen.value, exit: close }
 
-  return { atom, ids, at, opens, focusReq, isOpen, id, place, open, close, step, bars, load, escLayer }
+  return { name, ids, at, opens, focusReq, isOpen, id, place, refs, countOf, open, close, step, bars, load, escLayer }
 })
