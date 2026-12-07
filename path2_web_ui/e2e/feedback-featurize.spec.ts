@@ -16,13 +16,15 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *   BL「像{连续阴线}{持续阴跌}{大阴线}」。
  *
  * 覆盖(串行,后一条用前一条存下的):
- * 1. 第一次读到:图上方 same_name 列出「放量 places 1」(只算有框、属性或定义的特征);ok 后收起,刷新不再出现。
+ * 1. 第一次读到:图上方 same_name 列出「放量 places 1」(只算有框、属性或定义的特征;截图 same-name-notice.png);ok 后
+ *    收起,刷新不再出现。
  * 2. 第一次保存(新建一个 pattern):同一批恰好补建「持续阴跌」「大阴线」两条只有名字的特征;写着旧名的「稳定」、只被
  *    已删特征叫过的「连续阴线」、同名两条的「平台」都不建;各条记录的原话和主动引用逐字不变;再存一次不再新增。
  * 3. 新标一个还没有的说法:S1 里打字、选中、点 `to feature`、存,多一条只有名字的特征;只改字再存,不再新增。
  * 4. 特征页:列出全部特征(含只有名字的);有主动引用的(持续阴跌、写着旧名的企稳)merge 点不了,悬停写明;没有的
  *    (缩量突破)照旧能选;侧栏原子组组头的 rename 点不了,悬停写明。
- * 5. `all to text`(持续阴跌):确认行 group 2 · samples 0 · other_patterns 0 · blind_kept 1 · auto_match → false;confirm
+ * 5. `all to text`(持续阴跌):确认行 group 2 · samples 0 · other_patterns 0 · blind_kept 1 · auto_match → false(截图
+ *    all-to-text-confirm.png);confirm
  *    一批存完:F1、F2 里退回普通的字,特征上 auto_match: false,盲看标记原样;S1 里新写的「持续阴跌」没标不画线,亲手标了
  *    才画线;undo:主动引用与开关一起恢复。再退一次:特征页显示 auto_match: false(截图 feature-auto-match-off.png),点了重新
  *    打开,没标的「持续阴跌」又画线。
@@ -144,7 +146,7 @@ test.describe('特征化(CRNC,annotate)', () => {
     await putFixture(backend)
     const page = await browser.newPage({ viewport: { width: 2560, height: 1440 } })
     await routeTo(page, backend)
-    await page.goto(`/#symbol=${SYMBOL}`)
+    await page.goto(`/#symbol=${SYMBOL}&date=2025-01-02`)
     await expect.poll(() => page.evaluate(() =>
       ((window as any).__e2e.chartMain().getOption()?.xAxis?.[0]?.data ?? []).length), { timeout: 120_000 }).toBeGreaterThan(100)
     dates = await page.evaluate(() => (window as any).__e2e.chartMain().getOption().xAxis[0].data as string[])
@@ -253,6 +255,7 @@ test.describe('特征化(CRNC,annotate)', () => {
     await g.getByTestId('feedback-group-to-text').click()
     const row = g.getByTestId('feedback-to-text-confirm')
     await expect(row.locator('.ann-k')).toHaveText(['group 2', 'samples 0', 'other_patterns 0', 'blind_kept 1', 'auto_match → false'])
+    await shot(page, testInfo, 'feedback-page', 'all-to-text-confirm.png')
     await row.getByTestId('feedback-to-text-confirm-btn').click()
     await saved(page)
     let st = (await stored()).state
