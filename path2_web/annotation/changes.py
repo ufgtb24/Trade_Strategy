@@ -500,7 +500,8 @@ def _marked_and_renamed(body, renames: Mapping) -> tuple[list, Counter]:
 
 def renamed_old(old_state: Mapping, new_state: Mapping, pattern: str) -> tuple[Mapping, dict]:
     """改名带出的原话改动先换进旧状态(模块说明「改名」):这个 pattern 的反馈、样本(两边都在、带 lines 的)与 pattern
-    定义,旧状态里写着改了名的特征旧名的原子换成新名,由行派生的 note、definition 跟着重算。返回 (换过的旧状态,
+    定义(两边都在;旧的一边是纯文字时按 definition_lines 拆成的各行比,先把能标的标上那种也认得出),旧状态里写着改了名
+    的特征旧名的原子换成新名,由行派生的 note、definition 跟着重算。返回 (换过的旧状态,
     {特征编号: {记录种类: 换了几处}});没有改名时原样返回旧状态。"""
     renames = _renames(old_state, new_state)
     if not renames:
@@ -534,8 +535,9 @@ def renamed_old(old_state: Mapping, new_state: Mapping, pattern: str) -> tuple[M
     patterns = []
     p_new = {p["name"]: p for p in new_state.get("patterns", [])}
     for p in old_state.get("patterns", []):
-        if p["name"] == pattern and "definition_lines" in p and p["name"] in p_new:
-            lines, n = _renamed_lines(p["definition_lines"], definition_lines(p_new[p["name"]]), renames)
+        # 旧状态里还是纯文字的定义也比(页面改名时先把定义里没标的标上,旧的一边就没有 definition_lines)
+        if p["name"] == pattern and p.get("definition") and p["name"] in p_new:
+            lines, n = _renamed_lines(definition_lines(p), definition_lines(p_new[p["name"]]), renames)
             if lines is not None:
                 tally("pattern_definition", n)
                 p = {**p, "definition_lines": lines, "definition": lines_note(lines)}
