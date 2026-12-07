@@ -1,7 +1,9 @@
-// 侧栏 feedback 页特征组组头的 rename 与从反馈面板定位过来(components/FeedbackPage.vue、stores/atomLocate.ts、
-// components/AnnotationNotices.vue;原子反馈 spec 第 7 节、第 1 节「定位到侧栏」):
-// - rename:眼下点不了(它只换原话里的字、不改特征记录,保存时补建会把一样东西分成两个;`.scratch/feature-unification/spec.md`
-//   第 6 节),点了不开那一行,悬停写明原因;
+// 侧栏 feedback 页特征组组头的 rename 与从反馈面板定位过来(components/FeedbackPage.vue、components/FeatureRename.vue、
+// stores/atomLocate.ts、components/AnnotationNotices.vue;原子反馈 spec 第 7 节、第 1 节「定位到侧栏」,
+// `.scratch/feature-unification/spec.md` 第 6 节「上一份 spec 侧栏组头的 `rename` 并进特征改名」):
+// - rename 就是特征改名:点了在组头下开改名的确认,和特征页的 ✎ 是同一块(同样的数、同一批);确认后特征名与各处主动
+//   引用的字一起换,定位到新名字的那一组,图上方 rename … undo,撤销后逐字恢复;改成别的特征现在的名字写 name_taken、
+//   确认点不了;组没接上特征时点不了,悬停写明(中英两版);
 // - 定位:canLocate 只认当前 pattern 里用户自己挑的反馈里用到的原子(落进它指的特征那一组);locate 把标注侧栏展开、
 //   切到 feedback 页,那一页把那一组展开、标出来,过一会儿标记消失;没有组的原子不做事。
 // 后端换成内存里的假实现;别的读请求一律挂起。
@@ -36,6 +38,8 @@ vi.mock('../src/api', async (orig) => {
 })
 
 import FeedbackPage from '../src/components/FeedbackPage.vue'
+import FeaturesPanel from '../src/components/FeaturesPanel.vue'
+import FeatureRename from '../src/components/FeatureRename.vue'
 import AnnotationNotices from '../src/components/AnnotationNotices.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useAtomLocateStore } from '../src/stores/atomLocate'
@@ -45,17 +49,19 @@ import { useItemCollapseStore } from '../src/stores/itemCollapse'
 const X = '持续放量'
 const Y = '回吐过半'
 const Z = '放量滞涨'
+const W = '新说法'
 const noteOf = (ls: AnnLine[]) => ls.map(l => lineText(l)).join('\n')
 const fbRec = (id: string, pattern: string, lines: AnnLine[], extra: Record<string, unknown> = {}) =>
   ({ id, pattern, app_id: 'app1', app_ver: 'v0', start: '2025-01-06', end: '2025-01-06', target: 'point', source: 'picked',
      note: noteOf(lines), lines, ...extra }) as any
 
-/** X 用在:当前 pattern p 的 f-pc-1、f-pc-2(第二行还有 Y)、一个样本、pattern q 的 f-pc-4、盲看标记 f-pc-6;
- *  Y 另用在 f-pc-3;Z 只在样本和盲看标记里(侧栏没有它的组)。 */
+/** X、Y 是特征;X 用在:当前 pattern p 的 f-pc-1、f-pc-2(第二行还有 Y)、一个样本、pattern q 的 f-pc-4、盲看标记 f-pc-6;
+ *  Y 另用在 f-pc-3;Z 只在样本和盲看标记里(侧栏没有它的组);W 还没有特征记录(f-pc-7,组没接上特征)。 */
 function annRead(): AnnRead {
   return {
     state: {
-      machine: 'pc', data_fingerprint: null, features: [], patterns: [{ name: 'p' }, { name: 'q' }],
+      machine: 'pc', data_fingerprint: null, features: [{ id: 'w-pc-1', name: X }, { id: 'w-pc-2', name: Y }],
+      patterns: [{ name: 'p' }, { name: 'q' }],
       charts: [
         { symbol: 'AAA', boxes: [],
           samples: [{ id: 's-pc-8', date: '2025-01-03', pattern: 'p', judgment: 'pos', members: [],
@@ -66,12 +72,13 @@ function annRead(): AnnRead {
             fbRec('f-pc-3', 'p', [{ body: [{ atom: Y }] }]),
             fbRec('f-pc-4', 'q', [{ body: [{ atom: X }] }]),
             fbRec('f-pc-6', 'p', [{ body: [{ atom: X }, { atom: Z }] }], { source: 'random', answer: 'neg' }),
+            fbRec('f-pc-7', 'p', [{ body: [{ atom: W }] }]),
           ] },
       ],
     },
     conflicts: [], unsynced: [], violations: [],
     fingerprint: { local: null, local_error: null, recorded: [], consistent: true }, merges: [],
-    revs: { feedback: {}, sample: {} }, next_seq: 20, ignored_files: [], membership: { gap: 20, near: 40 },
+    revs: { feature: {}, feedback: {}, sample: {} }, next_seq: 20, ignored_files: [], membership: { gap: 20, near: 40 },
     match: { pos: 3, neg: 1, sub: 2 },
   } as any
 }
@@ -101,21 +108,101 @@ beforeEach(() => {
 })
 afterEach(() => { ws.forEach(w => w.unmount()); ws = [] })
 
+const RENAME_TIP_ZH = 'rename：给这个特征改名（同 features 页的 ✎）：它的框、属性，以及 feedback、sample 里主动引用它的字一起换；'
+  + '先报处数再确认；可撤'
+const counts = (w: Pick<VueWrapper, 'get'>) => ['feedback', 'samples', 'blind-kept', 'unmarked', 'fixed']
+  .map(k => w.get(`[data-testid="rename-${k}"]`).text())
+
 describe('rename', () => {
-  it('眼下点不了:点了不开那一行、不存;悬停写明原因(中英两版)', async () => {
-    const { page } = await setup()
-    const btn = () => group(page, X).get('[data-testid="feedback-group-rename"]')
-    expect(btn().text()).toBe('rename')
-    expect(btn().attributes('disabled')).toBeDefined()
-    expect(btn().attributes('title')).toContain('would make a new 特征 from the new words')
-    await btn().trigger('click')
+  it('开改名的确认:报会换几处(feedback、samples)与盲看标记里不动的;确认后一批改名、定位到新的那一组;撤销后逐字恢复', async () => {
+    const { ann, page, notices } = await setup()
+    const btn = group(page, X).get('[data-testid="feedback-group-rename"]')
+    expect(btn.attributes('disabled')).toBeUndefined()
+    await btn.trigger('click')
     await settle()
-    expect(group(page, X).find('[data-testid="feedback-rename"]').exists()).toBe(false)
+    const row = group(page, X).get('[data-testid="rename-row"]')
+    expect(group(page, X).findComponent(FeatureRename).exists()).toBe(true)
+    expect(counts(row)).toEqual(['feedback 3', 'samples 1', 'blind_kept 1', 'unmarked 0', 'fixed 0'])
+    expect(row.find('[data-testid="rename-mark-first"]').exists()).toBe(false)
+    expect((row.get('[data-testid="rename-input"]').element as HTMLInputElement).value).toBe(X)
+    await row.get('[data-testid="rename-input"]').setValue('一直放量')
+    await row.get('[data-testid="rename-confirm"]').trigger('click')
+    await settle()
+    expect(fake.batches).toHaveLength(1)
+    // 同一批后面接着保存时补建的两条(Z、W 还没有特征记录)
+    expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}`)).toEqual(['feature:w-pc-1', 'feedback:f-pc-1', 'feedback:f-pc-2',
+                                                                         'feedback:f-pc-4', 'sample:s-pc-8', 'feature:w-pc-20', 'feature:w-pc-21'])
+    expect(fake.batches[0].slice(5).map((o: AnnOp) => o.value.name)).toEqual([Z, W])
+    expect(ann.state!.features[0].name).toBe('一直放量')
+    expect(group(page, X).exists()).toBe(false)
+    expect(group(page, '一直放量').attributes('data-located')).toBe('true')
+    expect(notices.get('[data-testid="notice-to-text-kind"]').text()).toBe('rename')
+    expect(notices.get('[data-testid="notice-to-text-to"]').text()).toBe('一直放量')
+    expect(notices.get('[data-testid="notice-to-text-places"]').text()).toBe('places 4')
+    await notices.get('[data-testid="notice-to-text-undo"]').trigger('click')
+    await settle()
+    expect(fake.read.state.charts).toEqual(annRead().state.charts)
+    expect(fake.read.state.features[0]).toEqual({ id: 'w-pc-1', name: X })
+    expect(group(page, X).exists()).toBe(true)
+  })
+
+  it('和特征页的 ✎ 是同一块、同一批', async () => {
+    const one = await setup()
+    await group(one.page, X).get('[data-testid="feedback-group-rename"]').trigger('click')
+    await settle()
+    const fromGroup = counts(group(one.page, X).get('[data-testid="rename-row"]'))
+    await group(one.page, X).get('[data-testid="rename-input"]').setValue('一直放量')
+    await group(one.page, X).get('[data-testid="rename-input"]').trigger('keydown', { key: 'Enter' })
+    await settle()
+    const batch = fake.batches[0]
+    ws.forEach(w => w.unmount())
+    setActivePinia(createPinia())
+    fake.read = annRead()
+    fake.batches = []
+    const ann = useAnnotationStore()
+    await ann.load()
+    const fp = mount(FeaturesPanel, { attachTo: document.body })
+    ws = [fp]
+    await settle()
+    await fp.get(`[data-testid="feature-${X}"]`).get('[data-testid="rename"]').trigger('click')
+    await settle()
+    const row = fp.get(`[data-testid="feature-${X}"]`).get('[data-testid="rename-row"]')
+    expect(counts(row)).toEqual(fromGroup)
+    await row.get('[data-testid="rename-input"]').setValue('一直放量')
+    await row.get('[data-testid="rename-confirm"]').trigger('click')
+    await settle()
+    expect(fake.batches).toEqual([batch])
+  })
+
+  it('改成别的特征现在的名字:写 name_taken,确认点不了;cancel 收起、什么都不存', async () => {
+    const { page } = await setup()
+    await group(page, X).get('[data-testid="feedback-group-rename"]').trigger('click')
+    await settle()
+    const row = group(page, X).get('[data-testid="rename-row"]')
+    await row.get('[data-testid="rename-input"]').setValue(Y)
+    expect(row.get('[data-testid="rename-status"]').text()).toBe('name_taken')
+    expect(row.get('[data-testid="rename-confirm"]').attributes('disabled')).toBeDefined()
+    await row.get('[data-testid="rename-confirm"]').trigger('click')
+    await row.get('[data-testid="rename-cancel"]').trigger('click')
+    await settle()
+    expect(group(page, X).find('[data-testid="rename-row"]').exists()).toBe(false)
     expect(fake.batches).toEqual([])
+  })
+
+  it('悬停中英两版;组没接上特征时点不了,悬停写明', async () => {
+    const { page } = await setup()
+    const btn = group(page, X).get('[data-testid="feedback-group-rename"]')
+    const off = group(page, W).get('[data-testid="feedback-group-rename"]')
+    expect(off.attributes('disabled')).toBeDefined()
+    expect(off.attributes('title')).toContain('not connected to any 特征')
+    await off.trigger('click')
+    await settle()
+    expect(group(page, W).find('[data-testid="rename-row"]').exists()).toBe(false)
     tipLang.value = 'zh'
     await nextTick()
-    expect(btn().attributes('title')).toBe('rename：暂时点不了。它只换原话里的字、不改特征记录，下次保存就会按新字另建一个特征，'
-      + '一样东西被分成两个。改名要连特征记录一起改，等特征改名做好（票 15）再开')
+    expect(btn.attributes('title')).toBe(RENAME_TIP_ZH)
+    expect(off.attributes('title')).toBe('rename：点不了——这几个字没接上任何特征（没有特征现在叫、也没有特征以前叫过这个名字），'
+      + '没有可改名的特征')
     tipLang.value = 'en'
   })
 })

@@ -83,7 +83,7 @@
           </div>
           <!-- rename 的确认:同特征页 ✎ 打开的那一块(components/FeatureRename.vue) -->
           <FeatureRename v-if="g.kind === 'feature' && renaming === g.key && g.fids.length === 1" :fid="g.fids[0]"
-                         data-testid="feedback-rename" @close="renaming = null" @done="loc.locate($event)" />
+                         @close="renaming = null" @done="loc.locate($event)" />
           <div v-if="g.kind === 'issue' && g.text" class="ann-row">
             <span class="ann-biz" data-testid="feedback-row-note">{{ g.text }}</span>
           </div>
