@@ -28,6 +28,7 @@ Blocked by: 02, 06, 15, 16
 - pattern 页的 definition 换成能标字的编辑器：选中字标成主动引用（`to feature`）、`to text`、自动匹配画线、退出的线型，和原话编辑器同一套；没有行首、没有现象时段。
 - 存：纯文字那一份照旧，另存带引用的各行（票 02 的形状）；标一个还没有的说法，保存时照票 10 补建。
 - 票 15 的改名、票 10 的 `all to text`、票 16 的合并都管到 pattern 定义里的主动引用，确认里各多一项处数。
+- 合并里 pattern 定义那一项（票 16 起）：被并的那个在 pattern 定义里有主动引用时，合并预览另写 `pattern_definition×n`、`merge` 点不了（`components/MergePreview.vue` 的 `PATTERN_OFF_TIP`；store 的 `applyMerge` 同样拦着；数来自 `annotate/featureMerge.ts` 的 `mergeSides(...).pattern`）。合并管到 pattern 定义后接回来：去掉这一处置灰和它的悬停，这一项改成会换的处数；`mergeOps` 的换字、`mergeRecords` 读后端 `merges[].texts` 里 `kind: 'pattern'` 的那几条（眼下前端跳过）连同拆回一起接上。`to current`（`annotate/featureRename.ts` 的 `currentNameOps`，只换反馈与样本）同样要管到 pattern 定义里写着旧名的主动引用。
 - 文字（随本票改）：`path2_web/GLOSSARY.md` 引用词条补上「pattern 定义」那半句；`path2/GLOSSARY.md` 特征名词条补上「pattern 定义」；`.scratch/annotation-path2/spec.md` 里说 pattern 定义怎么写、怎么存的各节；`.scratch/annotation-path2/manual.md` 新加一段「pattern 定义里怎么引用特征」。
 
 ## Scope and exclusions
@@ -59,3 +60,4 @@ Blocked by: 02, 06, 15, 16
 ## Comments
 
 - 人审行写自建议，用户 2026-12-06 批准拆分时认可。
+- 2026-12-07（parallel-tickets，ticket-16）：What to build 加一条「合并里 pattern 定义那一项（票 16 起）……接回来」，与票 16 接回票 10 的 merge 置灰那一条对应。
