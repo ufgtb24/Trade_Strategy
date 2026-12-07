@@ -109,6 +109,11 @@ describe('改名前报的数', () => {
     expect(renameCounts(read(), W, true)).toEqual({ feedback: 5, samples: 1, pattern_definition: 2, blind_kept: 1, unmarked: 4,
                                                     fixed: 4, markable: 2 })
   })
+  it('别的特征的定义里退掉的那一处(definition_exits,票 18)不算没标的', () => {
+    const r = read()
+    r.state.features[1] = { ...r.state.features[1], definition_exits: [{ line: '高位不稳定的出货', line_nth: 0, text: '稳定', nth: 0 }] }
+    expect(renameCounts(r, W, false)).toMatchObject({ unmarked: 5, fixed: 3, markable: 2 })
+  })
   it('自动匹配关着时没有没标的;特征不在时全是 0', () => {
     const r = read()
     r.state.features[0] = { ...r.state.features[0], auto_match: false }
