@@ -51,10 +51,10 @@
             <button v-if="g.kind === 'feature'" type="button" class="ann-btn"
                     data-testid="feedback-group-peek" data-feedback-keep
                     :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
-            <!-- rename 眼下点不了(见模块说明);改字那一行留着、没有入口 -->
+            <!-- rename:特征改名,同特征页的 ✎(见模块说明);组没接上特征、或同名的有几条时点不了 -->
             <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: renaming === g.key }]"
-                    data-testid="feedback-group-rename" :data-on="String(renaming === g.key)" disabled
-                    :title="tipText(RENAME_OFF_TIP)">rename</button>
+                    data-testid="feedback-group-rename" :data-on="String(renaming === g.key)"
+                    :disabled="held || g.fids.length !== 1" :title="tipText(renameTip(g))" @click="askRename(g)">rename</button>
             <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: confirming === g.key }]"
                     data-testid="feedback-group-to-text" :data-on="String(confirming === g.key)" :disabled="held"
                     :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
@@ -81,30 +81,9 @@
             <button type="button" class="ann-btn" data-testid="feedback-to-text-cancel" :title="tipText(CANCEL_TIP)"
                     @click="confirming = null">cancel</button>
           </div>
-          <!-- rename:打新字,下面同样列这个原子用在几处;新字已经是另一个原子时写 merge(两个并成一个) -->
-          <div v-if="g.kind === 'feature' && renaming === g.key" class="fb-confirm fb-rename" data-testid="feedback-rename">
-            <div class="ann-row">
-              <span class="ann-k" :title="tipText(RENAME_TO_TIP)">to</span>
-              <input v-model="renameTyped" class="ann-input fb-rename-input" data-testid="feedback-rename-input"
-                     spellcheck="false" autocomplete="off" @keydown.enter.prevent.stop="rename(g.text)" @keydown.esc.prevent.stop="renaming = null">
-            </div>
-            <div class="ann-row">
-              <span class="ann-k" data-testid="feedback-rename-group" :title="tipText(GROUP_TIP)">group {{ placesOf(g).group.length }}</span>
-              <span class="ann-k" data-testid="feedback-rename-samples"
-                    :title="tipText(SAMPLES_TIP)">samples {{ placesOf(g).samples.length }}</span>
-              <span class="ann-k" data-testid="feedback-rename-other"
-                    :title="tipText(OTHER_TIP)">other_patterns {{ placesOf(g).other.length }}</span>
-              <span class="ann-k" data-testid="feedback-rename-blind"
-                    :title="tipText(RENAME_BLIND_TIP)">blind_kept {{ placesOf(g).blind.length }}</span>
-              <span v-if="mergeN" class="ann-k" data-testid="feedback-rename-merge" :title="tipText(MERGE_TIP)">merge {{ mergeN }}</span>
-              <span class="ann-grow" />
-              <button type="button" class="ann-btn" data-testid="feedback-rename-confirm" :disabled="held || !renameOk(g.text)"
-                      :title="tipText(heldTip ?? (renameOk(g.text) ? RENAME_CONFIRM_TIP : RENAME_BAD_TIP))"
-                      @click="rename(g.text)">confirm</button>
-              <button type="button" class="ann-btn" data-testid="feedback-rename-cancel" :title="tipText(CANCEL_TIP)"
-                      @click="renaming = null">cancel</button>
-            </div>
-          </div>
+          <!-- rename 的确认:同特征页 ✎ 打开的那一块(components/FeatureRename.vue) -->
+          <FeatureRename v-if="g.kind === 'feature' && renaming === g.key && g.fids.length === 1" :fid="g.fids[0]"
+                         data-testid="feedback-rename" @close="renaming = null" @done="loc.locate($event)" />
           <div v-if="g.kind === 'issue' && g.text" class="ann-row">
             <span class="ann-biz" data-testid="feedback-row-note">{{ g.text }}</span>
           </div>
@@ -188,9 +167,11 @@
  * - 确认行多写 `auto_match → false`(已经关着时不写),撤销时一起重新打开。这个特征的自动匹配关着时(all to text 之后
  *   又亲手标了它),组头下多一行 `auto_match: false`,点了重新打开(同名的几条一起开)。只靠自动匹配成的组在关掉之后
  *   就没了,`auto_match: false` 只在特征页上看得到、点得开,开了组回来。
- * - 特征组组头的 `rename`(`all to text` 左边)眼下点不了,悬停写明原因:它只换原话里的字、不动特征记录,保存时补建会按
- *   新字另建一个特征,一样东西被分成两个(同一 spec 第 6 节)。改字那一行(打新字、四类处数、`merge n`,confirm 交给
- *   stores/annotation.ts 的 atomRename)的代码保留着,眼下没有入口。
+ * - 特征组组头的 `rename`(`all to text` 左边)就是特征改名(同一 spec 第 6 节「上一份 spec 侧栏组头的 `rename` 并进特征
+ *   改名」):在组头下开改名的确认(components/FeatureRename.vue,和特征页的 ✎ 同一块、同一个动作、同一批),确认后定位到
+ *   新名字的那一组(组名按特征现在的名字取,改名后是新的一组)。同时只开一行(和 all to text 的确认行互相收起)。组没接上
+ *   特征(没有特征现在叫、也没有特征以前叫过这些字)、同名的特征有几条(两台机器各建了一条)时点不了,悬停写明;有面板
+ *   开着没存时同 all to text。
  * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那处引用指的特征的组展开(收起着的话)、滚到
  *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记;按原子分组时记下的不读,从全部展开起):
@@ -209,14 +190,15 @@ import { useAtomPeekStore } from '../stores/atomPeek'
 import { useItemCollapseStore } from '../stores/itemCollapse'
 import { useAtomLocateStore } from '../stores/atomLocate'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
-import { atomPlaces, renameText, validRename, type AtomPlaces } from '../annotate/atomToText'
+import { atomPlaces, type AtomPlaces } from '../annotate/atomToText'
 import { toTextWords } from '../annotate/featureRecords'
 import type { AnnFeature } from '../annotate/model'
 import {
-  feedbackStatusTip, feedbackTone, groupCount, groupRefsOf, sortFeedbackGroups, tagHint, wordGroupKey, type FeedbackGroup,
+  feedbackStatusTip, feedbackTone, groupCount, groupRefsOf, sortFeedbackGroups, tagHint, type FeedbackGroup,
   type FeedbackRow,
 } from '../annotate/feedback'
 import { rangeLinkWindow } from '../annotate/directLinks'
+import FeatureRename from './FeatureRename.vue'
 import type { AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -329,7 +311,7 @@ const wordsOf = (g: FeedbackGroup): string[] => (ann.view ? toTextWords(ann.view
 /** 一个特征组的主动引用在哪几处(四类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
   (ann.state ? atomPlaces(ann.state, wordsOf(g), ann.currentPattern) : { group: [], samples: [], other: [], blind: [] })
-/** all to text:在这一组下开 / 收确认行(同时只开一行,rename 那一行也收起);有面板开着没存时不做事。 */
+/** all to text:在这一组下开 / 收确认行(同时只开一行,rename 的确认也收起);有面板开着没存时不做事。 */
 function askToText(key: string): void {
   if (held.value) return
   renaming.value = null
@@ -342,47 +324,29 @@ function toText(g: FeedbackGroup): void {
   ann.atomToText(g.text, g.fids)
   if (sampleNote.draft) sampleNote.discard()
 }
-// ── rename:改原子的字,所有用到它的地方一起换 ──
-/** 开着改字那一行的那一组(组的 key);没开为 null。renameTyped 是输入框里的字 */
+// ── rename:特征改名(确认在 components/FeatureRename.vue) ──
+/** 开着改名确认的那一组(组的 key);没开为 null */
 const renaming = ref<string | null>(null)
-const renameTyped = ref('')
 watch(groups, (gs) => { if (renaming.value && !gs.some(g => g.key === renaming.value)) renaming.value = null })
-/** rename:在这一组下开 / 收改字那一行(同时只开一行,all to text 的确认行也收起);有面板开着没存时不做事。 */
+/** rename:在这一组下开 / 收改名的确认(同时只开一行,all to text 的确认行也收起);有面板开着没存、组没接上特征或同名的
+ *  有几条时不做事。 */
 function askRename(g: FeedbackGroup): void {
-  if (held.value) return
+  if (held.value || g.fids.length !== 1) return
   confirming.value = null
   renaming.value = renaming.value === g.key ? null : g.key
-  renameTyped.value = g.text
-  // 输入框挂上后取得焦点、全选(先填着原来的字)
-  if (renaming.value) void nextTick(() => {
-    const el = root.value?.querySelector<HTMLInputElement>('[data-testid="feedback-rename-input"]')
-    el?.focus()
-    el?.select()
-  })
 }
-/** 输入框里的字(去掉首尾空白)能不能当新字:不为空、不含换行、和原来的不一样 */
-const renameOk = (atom: string) => validRename(atom, renameText(renameTyped.value))
-/** 新字已经是另一个原子的字时,那个原子用在几处(四类合计;存了两个并成一个);不是为 0 */
-const mergeN = computed(() => {
-  const to = renameText(renameTyped.value)
-  if (!ann.state || renaming.value === null || wordGroupKey(refs.value, to) === renaming.value) return 0
-  const p = atomPlaces(ann.state, [to], ann.currentPattern)
-  return p.group.length + p.samples.length + p.other.length + p.blind.length
-})
-/** confirm:一批存完,定位到新字的那一组;选中的样本 note 没改动时按存下的重开(草稿跟上新字)。 */
-function rename(atom: string): void {
-  const to = renameText(renameTyped.value)
-  if (held.value || !validRename(atom, to)) return
-  renaming.value = null
-  if (!ann.atomRename(atom, to)) return
-  if (sampleNote.draft) sampleNote.discard()
-  loc.locate(to)
-}
-const RENAME_OFF_TIP = bi('rename: off for now. It would only change the words you wrote, not the 特征 record, so the next save '
-  + 'would make a new 特征 from the new words and split one thing into two. A rename has to change the 特征 together; it '
-  + 'comes back when renaming a 特征 is done (ticket 15)',
-                          'rename：暂时点不了。它只换原话里的字、不改特征记录，下次保存就会按新字另建一个特征，一样东西被分成'
-  + '两个。改名要连特征记录一起改，等特征改名做好（票 15）再开')
+const RENAME_TIP = bi('rename: rename this 特征 (same as ✎ on the features page): its boxes, attributes and the 主动引用 of it '
+  + 'in feedback and samples change together; shows the counts first and asks; can be undone',
+                      'rename：给这个特征改名（同 features 页的 ✎）：它的框、属性，以及 feedback、sample 里主动引用它的字一起换；'
+  + '先报处数再确认；可撤')
+const RENAME_UNLINKED_TIP = bi('rename: off — these words are not connected to any 特征 (no 特征 has this name now or had it '
+  + 'before), so there is no 特征 to rename',
+                               'rename：点不了——这几个字没接上任何特征（没有特征现在叫、也没有特征以前叫过这个名字），没有可改名的特征')
+const RENAME_TWO_TIP = bi('rename: off — more than one 特征 has this name; rename one of them on the features page',
+                          'rename：点不了——叫这个名字的特征不止一个；到 features 页给其中一个改名')
+/** rename 按钮的悬停:有面板开着没存、组没接上特征、同名的有几条时写为什么点不了 */
+const renameTip = (g: FeedbackGroup): Bi =>
+  (g.fids.length === 0 ? RENAME_UNLINKED_TIP : g.fids.length > 1 ? RENAME_TWO_TIP : heldTip.value ?? RENAME_TIP)
 const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
   + 'hand. Click to turn its 自动匹配 back on: such words count again without marking',
                               'auto_match: false：和这个特征名字一样的字，只有你亲手标的才算。点一下重新打开自动匹配：没标的同样的字'
@@ -392,16 +356,6 @@ const AUTO_MATCH_TO_OFF_TIP = bi('auto_match → false: confirming also turns of
   + 'turn it back on; undo turns it back on too',
                                  'auto_match → false：确认后这个特征的自动匹配也关掉：留下的同样的字不再算它；以后亲手标的照算。'
   + 'features 页上显示 auto_match: false，点它能重新打开；undo 也会一起打开')
-const RENAME_TO_TIP = bi('to: the new words of this 原子 (Enter confirms, Esc cancels)', 'to：这个原子的新字（Enter 确认，Esc 不改）')
-const RENAME_BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep the old words '
-  + '(as a separate 原子)', '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着旧字（成了单独的一个原子）')
-const MERGE_TIP = bi('merge: the new words are already a 原子, used at this many places; saved, the two become one 原子 '
-  + 'and the next round reads them as one thing',
-                     'merge：新字已经是另一个原子的字，它用在这么多处；存了两个就并成一个原子，下一轮当同一件事读')
-const RENAME_CONFIRM_TIP = bi('change the words in all these places, saved in one batch (undo is at the top of the chart); '
-  + 'the next round reads this group by the new words',
-                              '在这些地方一起换成新字，一批存完（图上方有 undo）；下一轮会照新的字面重读这一组')
-const RENAME_BAD_TIP = bi('the new words must not be empty or the same as before', '新字不能为空，也不能和原来一样')
 
 // ── 定位:反馈面板的 locate 让这一页把某一组展开、滚到看得见、闪一下 ──
 const root = ref<HTMLElement | null>(null)
@@ -475,9 +429,6 @@ function edit(r: FeedbackRow): void {
 }
 /* 定位过来的那一组:描一圈虚线粗边,闪一下就没(和选中的实线粗边分得开) */
 .fb-group.located { outline: 3px dashed var(--ink); outline-offset: -1.5px; }
-.fb-rename { display: flex; flex-direction: column; gap: 3px; }
-.fb-rename .ann-row { column-gap: 8px; }
-.fb-rename-input { flex: 1; min-width: 0; }
 /* 收起的组里有选中的那一处:整组描黑粗边,粗细同选中的行(.fb-row.on) */
 .fb-group.on { outline: 3.5px solid var(--ink); outline-offset: -1.5px; }
 .fb-tri { padding: 0 3px; }

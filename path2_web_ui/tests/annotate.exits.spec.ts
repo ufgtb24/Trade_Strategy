@@ -11,7 +11,7 @@
 // - 对照窗里盲看标记的逐处退出与恢复(annotate/atomPeek.ts)。
 import { describe, it, expect } from 'vitest'
 import {
-  bodyOf, bodyRenamed, bodyWithoutAtom, exitAtom, exitAuto, fromBody, moveExits, removeRanges, restoreExit, sameBody,
+  bodyOf, bodyWithoutAtom, exitAtom, exitAuto, fromBody, moveExits, removeRanges, restoreExit, sameBody,
   spanAt, splitByNewlines,
 } from '../src/annotate/atomText'
 import { bodyMarks, exitSpans, noteExitItems, recordMentionLines, toCodePoints } from '../src/annotate/exits'
@@ -42,10 +42,9 @@ describe('原话里的退出:和 body 互转', () => {
     expect(sameBody([{ exit: '放量' }], [{ atom: '放量' }])).toBe(false)
     expect(sameBody([{ exit: '放量', prior: 'atom' }], [{ exit: '放量' }])).toBe(false)
   })
-  it('全部退回、改原子的字时退出原样带着', () => {
+  it('全部退回时退出原样带着', () => {
     const body = [{ atom: '持续' }, { exit: '放量', prior: 'atom' as const }, '后']
     expect(bodyWithoutAtom(body, '持续')).toEqual(['持续', { exit: '放量', prior: 'atom' }, '后'])
-    expect(bodyRenamed(body, '持续', '一直')).toEqual([{ atom: '一直' }, { exit: '放量', prior: 'atom' }, '后'])
   })
 })
 
