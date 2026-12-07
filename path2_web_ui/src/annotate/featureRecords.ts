@@ -78,12 +78,15 @@ const countOf = (words: readonly string[]) => {
   return out
 }
 
+/** 只用到状态与名字历史的那几个函数要的读结果(手拼的读结果只带这两样也行)。 */
+export type NamesRead = Pick<AnnRead, 'state' | 'name_history'>
+
 /**
  * 名字的三种来历(都去掉首尾空白):current 是 after 里的特征现在的名字;alive 是还在的特征改名前叫过的(名字历史里
  * 没删的,加上 before → after 之间改了名的旧名);dead 是已删的特征叫过的(名字历史里已删的,加上 before → after 之间
  * 删掉的那些的名字)。名字历史里标着已删、after 里却还在的(拆回合并放回来的)算还在。
  */
-function nameSets(before: AnnRead, after: AnnState): { current: Set<string>; alive: Set<string>; dead: Set<string> } {
+function nameSets(before: NamesRead, after: AnnState): { current: Set<string>; alive: Set<string>; dead: Set<string> } {
   const current = new Set(after.features.map(f => trimName(f.name)).filter(Boolean))
   const alive = new Set<string>()
   const dead = new Set<string>()
@@ -194,7 +197,7 @@ export const toTextWords = (r: AnnRead, name: string, fids: readonly string[]): 
  * 主动引用的字 word 能不能在没有特征时新建一个:没有特征现在叫它、也没有哪个特征(还在的、已删的)以前叫过它。
  * `all to text` 在这时连同关着的开关建一条(同保存时补建的条件,只是不看有没有剩下的主动引用)。
  */
-export function wordIsNew(r: AnnRead, word: string): boolean {
+export function wordIsNew(r: NamesRead, word: string): boolean {
   if (!word || trimName(word) !== word) return false
   const { current, alive, dead } = nameSets(r, r.state)
   return !current.has(word) && !alive.has(word) && !dead.has(word)

@@ -22,7 +22,7 @@ import { apiBase } from './ports'
  *    (先翻到别处:C),页头一行、只列含 X 的那句原话、图上标的范围逐处和预置的对上,窗里大半是图;‹ › 翻遍(含 AAPL、正样本)、到头绕回,
  *    窗取得焦点时 ← / → 也翻;× 关掉——面板还开着,草稿(各行的字、原子、行首、拨过的头、当前行)和打开前一样,主图股票
  *    没变,这期间只发过读 K 线的请求(没有让 app 重跑的)。截图 peek-over-subchart.png(默认盖在副图上、主图 K 线可见);
- * 2. 三个入口与 Esc:提示列表两列(打 `[`)里原子的处数打开同一个窗、没挑中那一条,之后照常能挑;一列(敲字)里同样;
+ * 2. 三个入口与 Esc:提示列表(打 `[`)里这个原子的特征那一条的处数打开同一个窗、没挑中那一条,之后照常能挑;敲字时同样;
  *    侧栏组头 `places` 打开同一个窗、面板不关;Esc 先收提示、再关窗、再关面板;
  * 3. 拖页头移动、拖右下角调大小、滚轮缩放(看得见的根数变了)、拖动平移(看得见的日期变了);关掉重开、刷新后重开,
  *    位置与大小照旧。截图 peek-enlarged.png;
@@ -327,12 +327,12 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await feedbackTab(page)
     await editB(page)
     const line = () => page.evaluate(() => document.querySelector<HTMLTextAreaElement>('[data-testid="feedback-note"]')!.value)
-    // 两列(触发字)
+    // 触发字:一列特征
     await caret(page, X.length + 2)
     await page.keyboard.type('[')
     const hints = panel(page).getByTestId('feedback-hints')
     await expect(hints).toHaveAttribute('data-mode', 'trigger')
-    const row = hints.locator(`[data-testid="feedback-hint-col"][data-col="atom"] [data-testid="feedback-hint"][data-text="${X}"]`)
+    const row = hints.locator(`[data-testid="feedback-hint"][data-text="${X}"]`)
     await expect(row).toHaveAttribute('data-places', '4')
     await row.getByTestId('feedback-hint-places').click()
     await expect(peek(page)).toHaveAttribute('data-atom', X)
@@ -343,11 +343,11 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await expect.poll(line).toBe(`${X}再跌${X}`)
     await expect(peek(page)).toBeVisible()
     await page.getByTestId('peek-close').click()
-    // 一列(敲字)
+    // 敲字
     await caret(page, `${X}再跌${X}`.length)
     await page.keyboard.type(X.slice(0, 2))
     await expect(hints).toHaveAttribute('data-mode', 'typed')
-    await hints.locator(`[data-testid="feedback-hint"][data-kind="atom"][data-text="${X}"]`).getByTestId('feedback-hint-places').click()
+    await hints.locator(`[data-testid="feedback-hint"][data-kind="feature"][data-text="${X}"]`).getByTestId('feedback-hint-places').click()
     await expect(peek(page)).toHaveAttribute('data-atom', X)
     await expect(page.getByTestId('peek-count')).toHaveText('1/4')
     // Esc:先收提示、再关窗、再关面板

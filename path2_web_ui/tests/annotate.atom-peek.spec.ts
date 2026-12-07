@@ -55,8 +55,8 @@ describe('翻哪几处、怎么排', () => {
 
   it('处数和提示列表里这个原子的处数一样', () => {
     const st = state()
-    const pool = buildHintPool(st)
-    for (const a of pool.atoms) expect(peekPlaces(st, a.text, 'W底').length, a.text).toBe(a.places.length)
+    const pool = buildHintPool({ state: st })
+    for (const [w, n] of pool.marked) expect(peekPlaces(st, w, 'W底').length, w).toBe(n)
   })
 
   it('没人用的原子一处都没有;按编号重取,删掉的为 null', () => {
