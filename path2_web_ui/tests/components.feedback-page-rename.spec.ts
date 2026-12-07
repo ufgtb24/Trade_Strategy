@@ -3,7 +3,7 @@
 // `.scratch/feature-unification/spec.md` 第 6 节「上一份 spec 侧栏组头的 `rename` 并进特征改名」):
 // - rename 就是特征改名:点了在组头下开改名的确认,和特征页的 ✎ 是同一块(同样的数、同一批);确认后特征名与各处主动
 //   引用的字一起换,定位到新名字的那一组,图上方 rename … undo,撤销后逐字恢复;改成别的特征现在的名字写 name_taken、
-//   确认点不了;组没接上特征时点不了,悬停写明(中英两版);
+//   确认点不了;组没接上特征时点不了,悬停写明(中英两版);开着的对照窗认的是这个特征时改名、撤销后跟上它现在的名字;
 // - 定位:canLocate 只认当前 pattern 里用户自己挑的反馈里用到的原子(落进它指的特征那一组);locate 把标注侧栏展开、
 //   切到 feedback 页,那一页把那一组展开、标出来,过一会儿标记消失;没有组的原子不做事。
 // 后端换成内存里的假实现;别的读请求一律挂起。
@@ -43,6 +43,7 @@ import FeatureRename from '../src/components/FeatureRename.vue'
 import AnnotationNotices from '../src/components/AnnotationNotices.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useAtomLocateStore } from '../src/stores/atomLocate'
+import { useAtomPeekStore } from '../src/stores/atomPeek'
 import { usePanelsStore } from '../src/stores/panels'
 import { useItemCollapseStore } from '../src/stores/itemCollapse'
 
@@ -172,6 +173,30 @@ describe('rename', () => {
     await row.get('[data-testid="rename-confirm"]').trigger('click')
     await settle()
     expect(fake.batches).toEqual([batch])
+  })
+
+  it('开着的对照窗认的是这个特征:改名后跟上新名字,撤销后换回;认的是别的特征时不动', async () => {
+    const { page, notices } = await setup()
+    const peek = useAtomPeekStore()
+    peek.open(X)
+    const ids = [...peek.ids]
+    await group(page, X).get('[data-testid="feedback-group-rename"]').trigger('click')
+    await settle()
+    await group(page, X).get('[data-testid="rename-input"]').setValue('一直放量')
+    await group(page, X).get('[data-testid="rename-confirm"]').trigger('click')
+    await settle()
+    expect(peek.name).toBe('一直放量')
+    expect(peek.ids).toEqual(ids)
+    await notices.get('[data-testid="notice-to-text-undo"]').trigger('click')
+    await settle()
+    expect(peek.name).toBe(X)
+    peek.open(Y)
+    await group(page, X).get('[data-testid="feedback-group-rename"]').trigger('click')
+    await settle()
+    await group(page, X).get('[data-testid="rename-input"]').setValue('一直放量')
+    await group(page, X).get('[data-testid="rename-confirm"]').trigger('click')
+    await settle()
+    expect(peek.name).toBe(Y)
   })
 
   it('改成别的特征现在的名字:写 name_taken,确认点不了;cancel 收起、什么都不存', async () => {
