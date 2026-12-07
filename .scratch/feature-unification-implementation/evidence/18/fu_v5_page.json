@@ -1,0 +1,110 @@
+{
+ "features_before": 7,
+ "added": [
+  "阶跃阶段涨幅过大",
+  "稳定",
+  "大阴线",
+  "回吐比例太大",
+  "持续阴跌",
+  "阶跃上涨耗时较久",
+  "持续放量",
+  "进入平台以来已经经历大幅上涨",
+  "连续阴线"
+ ],
+ "with_definition": [
+  "w-pc-8",
+  "w-pc-11",
+  "w-pc-26",
+  "w-pc-40",
+  "w-pc-115"
+ ],
+ "page_places": [
+  {
+   "owner": "站上新平台",
+   "line": 2,
+   "at": 0,
+   "text": "稳定",
+   "feature": "稳定",
+   "state": "auto_matched",
+   "owner_id": "w-pc-11"
+  },
+  {
+   "owner": "站上新平台",
+   "line": 2,
+   "at": 8,
+   "text": "稳定",
+   "feature": "稳定",
+   "state": "auto_matched",
+   "owner_id": "w-pc-11"
+  },
+  {
+   "owner": "平台交界放量",
+   "line": 1,
+   "at": 8,
+   "text": "放量",
+   "feature": "放量",
+   "state": "auto_matched",
+   "owner_id": "w-pc-26"
+  },
+  {
+   "owner": "触底放量",
+   "line": 1,
+   "at": 7,
+   "text": "放量",
+   "feature": "放量",
+   "state": "auto_matched",
+   "owner_id": "w-pc-40"
+  },
+  {
+   "owner": "触底放量",
+   "line": 1,
+   "at": 26,
+   "text": "放量",
+   "feature": "放量",
+   "state": "auto_matched",
+   "owner_id": "w-pc-40"
+  },
+  {
+   "owner": "派发",
+   "line": 13,
+   "at": 6,
+   "text": "持续阴跌",
+   "feature": "持续阴跌",
+   "state": "auto_matched",
+   "owner_id": "w-pc-115"
+  },
+  {
+   "owner": "派发",
+   "line": 14,
+   "at": 21,
+   "text": "持续阴跌",
+   "feature": "持续阴跌",
+   "state": "auto_matched",
+   "owner_id": "w-pc-115"
+  },
+  {
+   "owner": "派发",
+   "line": 14,
+   "at": 27,
+   "text": "回吐比例太大",
+   "feature": "回吐比例太大",
+   "state": "auto_matched",
+   "owner_id": "w-pc-115"
+  },
+  {
+   "owner": "派发",
+   "line": 15,
+   "at": 29,
+   "text": "放量",
+   "feature": "放量",
+   "state": "auto_matched",
+   "owner_id": "w-pc-115"
+  }
+ ],
+ "page_count_by_feature": {
+  "稳定": 2,
+  "放量": 4,
+  "持续阴跌": 2,
+  "回吐比例太大": 1
+ }
+}
