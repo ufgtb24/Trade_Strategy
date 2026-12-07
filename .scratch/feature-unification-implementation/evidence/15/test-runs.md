@@ -36,7 +36,7 @@
 
 ## 研究目录自查
 
-`git diff --name-only b6d4bc3 HEAD` 列出的文件里，本票新增的行没有 `docs/research`（`git diff b6d4bc3 HEAD | grep '^+' | grep -c docs/research` 为 0）；文件里命中的只有 `.scratch/annotation-path2/spec.md`、`.scratch/feedback-atom-concept/spec.md` 原有的研究出处。
+本票改动的代码、测试、词表、说明书与两份 spec 新增的行里没有 `docs/research`；`git diff b6d4bc3 HEAD | grep '^+' | grep docs/research` 命中的 2 行都在本目录两份审查报告里，说的是这项自查本身。改动文件里命中的其余字，是 `.scratch/annotation-path2/spec.md`、`.scratch/feedback-atom-concept/spec.md` 原有的研究出处。
 
 ## 真标注上的重数（只读，经 `read_annotations`，没有拷贝）
 
