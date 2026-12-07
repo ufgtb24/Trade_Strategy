@@ -3,12 +3,15 @@
  * 存不了时只在本页记住)。两页切页签时组件会拆掉,所以状态放在 store 里。
  *
  * 每页存「基线 + 和基线不同的条目」,不存全量清单:
- * - 基线(collapsed):没点过的条目是收起还是展开,初始是收起。页头的 collapse all / expand all 按哪边,就把哪边定成
+ * - 基线(collapsed):没点过的条目是收起还是展开,初始 features 页收起、feedback 页展开。页头的 collapse all / expand all 按哪边,就把哪边定成
  *   这一页的基线,并清掉当前这一份(scope)里逐条的例外;之后新出现的条目跟基线走;
  * - 例外(items[scope][id]):逐条点过、和基线不同的条目。点回和基线相同时拿掉,它重新跟基线走;
  * - scope:features 页只有一份('');feedback 页按 pattern 各一份(各 pattern 的例外互不影响,基线两边共用)。
- *   id:features 页是特征编号(改名不丢),feedback 页是组的 key(原子改了字是新的一组,跟基线走)。
+ *   id:features 页是特征编号(改名不丢),feedback 页是组的 key(特征组按名字认,改了名是新的一组,跟基线走)。
  *   已经不存在的 id 不专门清理。
+ *
+ * feedback 页的分组依据从原子换成了特征(`.scratch/feature-unification/spec.md` D30):存下的 feedback 页带一项
+ * by: 'feature';没有它的(按原子分组时记下的)连同基线一起不读、不迁移,从全部展开起。features 页照旧读。
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
@@ -19,8 +22,11 @@ export type CollapsePage = 'features' | 'feedback'
 interface PageState { collapsed: boolean; items: Record<string, Record<string, boolean>> }
 type State = Record<CollapsePage, PageState>
 
-/** 读到的一页:基线不是布尔值按收起;例外里不是布尔值的丢掉。 */
-function normalizePage(v: unknown): PageState {
+/** 存下的 feedback 页按什么分组(见模块说明);不是它的不读。 */
+const FEEDBACK_BY = 'feature'
+
+/** 读到的一页:基线不是布尔值按 dflt(缺省收起);例外里不是布尔值的丢掉。 */
+function normalizePage(v: unknown, dflt = true): PageState {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>
   const items: PageState['items'] = {}
   if (o.items && typeof o.items === 'object') {
@@ -30,7 +36,7 @@ function normalizePage(v: unknown): PageState {
       if (kept.length) items[scope] = Object.fromEntries(kept) as Record<string, boolean>
     }
   }
-  return { collapsed: typeof o.collapsed === 'boolean' ? o.collapsed : true, items }
+  return { collapsed: typeof o.collapsed === 'boolean' ? o.collapsed : dflt, items }
 }
 
 function loadState(): State {
@@ -40,14 +46,21 @@ function loadState(): State {
     const parsed = raw ? JSON.parse(raw) : null
     if (parsed && typeof parsed === 'object') obj = parsed
   } catch { /* 读不到、坏值:回落默认 */ }
-  return { features: normalizePage(obj.features), feedback: normalizePage(obj.feedback) }
+  const fb = obj.feedback as { by?: unknown } | null | undefined
+  return {
+    features: normalizePage(obj.features),
+    feedback: fb && typeof fb === 'object' && fb.by === FEEDBACK_BY ? normalizePage(fb, false) : { collapsed: false, items: {} },
+  }
 }
 
 export const useItemCollapseStore = defineStore('itemCollapse', () => {
   const state = ref<State>(loadState())
 
   function persist(): void {
-    try { localStorage.setItem(ITEM_COLLAPSE_KEY, JSON.stringify(state.value)) } catch { /* 存不了:只在本页记住 */ }
+    const { features, feedback } = state.value
+    try {
+      localStorage.setItem(ITEM_COLLAPSE_KEY, JSON.stringify({ features, feedback: { ...feedback, by: FEEDBACK_BY } }))
+    } catch { /* 存不了:只在本页记住 */ }
   }
 
   /** 这一条现在是不是收起的:有例外按例外,没有按这一页的基线。 */

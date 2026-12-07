@@ -1,5 +1,6 @@
 // 一个原子在所有地方一起退回普通文字(src/annotate/atomToText.ts;原子反馈 spec 第 7 节侧栏 feedback 页的 all to text):
 // - 用到它的各处分四类(当前 pattern 的反馈、样本、别的 pattern 的反馈、盲看标记),一处 = 一条记录;
+// - 一个特征的主动引用写着几种字(现在的名字、旧名)时,几种字一起算、一起退回;
 // - 退回这一批:用户自己挑的反馈(不分 pattern)与样本里的这个原子都换成普通文字,相邻字串并成一个,note 不变,行首、
 //   共享标识、其余键不动;共享同一行的各处改完仍一样;盲看标记、别的原子、旧形状的反馈不碰;
 // - 撤销:只换回现在还是退回后那样的行,之后改过的行、删掉的记录不动;换回的共享行,之后又挑来共享它的别处一起换回。
@@ -63,21 +64,21 @@ const smpOf = (r: AnnRead, id: string) => r.state.charts.flatMap(c => c.samples)
 
 describe('用到它的各处', () => {
   it('分四类,一处 = 一条记录;旧形状的反馈没有原子不算', () => {
-    expect(atomPlaces(read().state, X, 'W底')).toEqual({
+    expect(atomPlaces(read().state, [X], 'W底')).toEqual({
       group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-3'], other: ['f-pc-5'], blind: ['f-pc-6'],
     })
     // f-pc-9 的盲看标记里 X 是普通字,不算
-    expect(atomPlaces(read().state, '缩量', 'W底')).toEqual({ group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-2'], other: [], blind: [] })
+    expect(atomPlaces(read().state, ['缩量'], 'W底')).toEqual({ group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-2'], other: [], blind: [] })
   })
   it('当前 pattern 为 unsorted 时用户自己挑的反馈都算别的 pattern', () => {
-    expect(atomPlaces(read().state, X, null).other).toEqual(['f-pc-1', 'f-pc-4', 'f-pc-5'])
+    expect(atomPlaces(read().state, [X], null).other).toEqual(['f-pc-1', 'f-pc-4', 'f-pc-5'])
   })
 })
 
 describe('退回这一批', () => {
   it('反馈(不分 pattern)与样本里的这个原子都退回,字串并成一个;note、行首、共享标识不变;盲看标记不动', () => {
     const r = read()
-    const ops = toTextOps(r, X)
+    const ops = toTextOps(r, [X])
     expect(ops.map(o => `${o.kind}:${o.id}:${o.base}`)).toEqual([
       'feedback:f-pc-1:r1', 'sample:s-pc-1:r6', 'feedback:f-pc-4:r4', 'feedback:f-pc-5:r5', 'sample:s-pc-3:r7'])
     const after = applyOps(r, ops)
@@ -91,8 +92,8 @@ describe('退回这一批', () => {
     expect(smpOf(after, 's-pc-1').note).toBe(`回踩${X}`)
     expect(smpOf(after, 's-pc-3').lines).toEqual([{ body: [X] }])
     expect(fbOf(after, 'f-pc-6')).toEqual(fbOf(r, 'f-pc-6'))                      // 盲看标记照原样
-    expect(atomPlaces(after.state, X, 'W底')).toEqual({ group: [], samples: [], other: [], blind: ['f-pc-6'] })
-    expect(toTextOps(after, X)).toEqual([])                                       // 再退一次没什么可改
+    expect(atomPlaces(after.state, [X], 'W底')).toEqual({ group: [], samples: [], other: [], blind: ['f-pc-6'] })
+    expect(toTextOps(after, [X])).toEqual([])                                       // 再退一次没什么可改
   })
   it('记下改了哪几条记录的哪几行、改前改后', () => {
     const rec = toTextRecord(read().state, X)
@@ -101,6 +102,19 @@ describe('退回这一批', () => {
       .toEqual(['feedback:f-pc-1:0,1', 'sample:s-pc-1:0', 'feedback:f-pc-4:0', 'feedback:f-pc-5:0', 'sample:s-pc-3:0'])
     expect(rec.places[0].lines[1]).toEqual({ k: 1, before: ['别的', { atom: X }], after: [`别的${X}`] })
     expect(toTextRecord(read().state, '没用过').places).toEqual([])
+  })
+  it('一组字(一个特征现在的名字和旧名)一起退回:同一行里两个字的原子都退,撤销换回原样;记下的名字是给的那个', () => {
+    const r = read()
+    const rec = toTextRecord(r.state, '新名', [X, '缩量'])
+    expect(rec.atom).toBe('新名')
+    expect(rec.places[0].lines[0]).toEqual({ k: 0, before: [{ atom: X }, '后又', { atom: '缩量' }], after: [`${X}后又缩量`] })
+    expect(atomPlaces(r.state, [X, '缩量'], 'W底'))
+      .toEqual({ group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-2', 's-pc-3'], other: ['f-pc-5'], blind: ['f-pc-6'] })
+    const after = applyOps(r, toTextOps(r, [X, '缩量']))
+    expect(fbOf(after, 'f-pc-4').lines![0].body).toEqual([`${X}后又缩量`])
+    expect(atomPlaces(after.state, [X, '缩量'], 'W底')).toEqual({ group: [], samples: [], other: [], blind: ['f-pc-6'] })
+    const back = applyOps(after, undoToTextOps(after, rec))
+    expect(JSON.stringify(back.state)).toBe(JSON.stringify(r.state))
   })
 })
 
@@ -113,14 +127,14 @@ describe('撤销', () => {
   it('马上撤:各处换回原来的原话(逐条和退回之前一样)', () => {
     const r = read()
     const rec = toTextRecord(r.state, X)
-    const after = applyOps(r, toTextOps(r, X))
+    const after = applyOps(r, toTextOps(r, [X]))
     const back = applyOps(after, undoToTextOps(after, rec))
     expect(JSON.stringify(back.state)).toBe(JSON.stringify(r.state))
   })
   it('之后改过的行、删掉的记录不动;别的行照样换回', () => {
     const r = read()
     const rec = toTextRecord(r.state, X)
-    let after = applyOps(r, toTextOps(r, X))
+    let after = applyOps(r, toTextOps(r, [X]))
     // f-pc-1 第二行之后又改了字;f-pc-5 删掉了
     after = rewrite(after, 'f-pc-1', [fbOf(after, 'f-pc-1').lines![0], { body: ['改过了'] }])
     after = applyOps(after, [{ kind: 'feedback', id: 'f-pc-5', base: null, value: null }])
@@ -133,7 +147,7 @@ describe('撤销', () => {
   it('换回的共享行:之后又挑来共享它的别处一起换回(否则各处不一样、整批被拒)', () => {
     const r = read()
     const rec = toTextRecord(r.state, X)
-    let after = applyOps(r, toTextOps(r, X))
+    let after = applyOps(r, toTextOps(r, [X]))
     const joined = fbOf(after, 'f-pc-1').lines![0]
     after = rewrite(after, 'f-pc-2', [{ body: joined.body, issue: 'i-1' }])        // 退回之后 f-pc-2 挑来共享 i-1
     const ops: AnnOp[] = undoToTextOps(after, rec)
@@ -170,15 +184,15 @@ describe('改字(rename)', () => {
     expect(smpOf(after, 's-pc-1').note).toBe(`回踩${Y}`)
     expect(fbOf(after, 'f-pc-6')).toEqual(fbOf(r, 'f-pc-6'))                      // 盲看标记照原样,留着旧字
     expect(fbOf(after, 'f-pc-3')).toEqual(fbOf(r, 'f-pc-3'))                      // 旧形状的 note 里只是普通字,不动
-    expect(atomPlaces(after.state, X, 'W底')).toEqual({ group: [], samples: [], other: [], blind: ['f-pc-6'] })
-    expect(atomPlaces(after.state, Y, 'W底')).toEqual({
+    expect(atomPlaces(after.state, [X], 'W底')).toEqual({ group: [], samples: [], other: [], blind: ['f-pc-6'] })
+    expect(atomPlaces(after.state, [Y], 'W底')).toEqual({
       group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-3'], other: ['f-pc-5'], blind: [] })
   })
   it('新字已经是另一个原子的字:两个并成一个(同一行里两个原子成了同字的两个)', () => {
     const r = read()
     const after = applyOps(r, renameOps(r, X, '缩量'))
     expect(fbOf(after, 'f-pc-1').lines![0].body).toEqual([{ atom: '缩量' }, '后又', { atom: '缩量' }])
-    expect(atomPlaces(after.state, '缩量', 'W底')).toEqual({
+    expect(atomPlaces(after.state, ['缩量'], 'W底')).toEqual({
       group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-2', 's-pc-3'], other: ['f-pc-5'], blind: [] })
   })
   it('记下新字与改前改后;马上撤:各处换回原来的原话(逐条和改字之前一样)', () => {

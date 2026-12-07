@@ -349,7 +349,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     }
     const picked = ROWS.slice(0, 4)
     const before = picked.map(r => r.feedback.id)
-    const gs = sortFeedbackGroups(picked, st)
+    const gs = sortFeedbackGroups(picked, st, { features: [] })
     expect(gs.map(g => [g.key, g.rows.map(r => r.feedback.id)])).toEqual([
       ['i-pc-1', ['f-pc-9', 'f-pc-2']],        // 组里有一处朱红:整组在前,朱红那处排组内第一
       ['f-pc-7', ['f-pc-7']],                  // 不买了、还挂着原因标签
@@ -357,6 +357,6 @@ describe('issue:几处反馈共享同一份内容', () => {
     expect(picked.map(r => r.feedback.id)).toEqual(before)
     expect(gs.every(g => g.kind === 'issue')).toBe(true)
     expect(gs.find(g => g.key === 'f-pc-7')).toMatchObject({ text: '关系不对', nodes: ['step', 'plateau'] })
-    expect(sortFeedbackGroups(picked, {}).map(g => g.key)).toEqual(['i-pc-1', 'f-pc-5', 'f-pc-7'])   // 都没状态:按股票、日期、编号
+    expect(sortFeedbackGroups(picked, {}, { features: [] }).map(g => g.key)).toEqual(['i-pc-1', 'f-pc-5', 'f-pc-7'])   // 都没状态:按股票、日期、编号
   })
 })

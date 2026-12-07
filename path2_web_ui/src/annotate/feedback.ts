@@ -36,13 +36,16 @@
  *   · 一次保存要动哪些记录(planIssueSave):这一处带不带 issue 值、同一批里还要改哪些别的处。后端要求带同一个
  *     issue 值的各处内容相同,所以改共享内容必须一批改完;
  *   · 和几处共享(sharedPlaces,图上记号的悬停):旧形状数它的 issue,一行一行写的数它共享得最多的那一行。
- * - 侧栏分组(groupsOf、feedbackGroups,原子反馈 spec 第 4 节「分组键只用原子」;会话侧
- *   path2_web/annotation/heads.py 的 group_places 按特征分组,和这里的分法、组名不同):一个原子一组,一处有几个原子就同时在几组;一行一行写的反馈里
- *   没有原子的一行按这一行成组(共享的按共享标识);旧形状照旧一个 issue 一组。面板里挑旧 issue、改共享内容仍按
- *   上面的 issueGroups,和侧栏的分组是两回事;
+ * - 侧栏分组(groupsOf、feedbackGroups;规格 `.scratch/feature-unification/spec.md` 第 8 节「侧栏 `feedback` 页按特征
+ *   分组」,和会话侧 path2_web/annotation/heads.py 的 group_places 同一种分法,只在下面「没接上的主动引用」一处不同):
+ *   一个特征一组,一处的原话里引用了几个特征(主动引用和自动匹配都算,退出的不算;认法是 annotate/mentions.ts 的同一条
+ *   规则,连同名字历史),就同时在几组;一行一行写的反馈里没有引用的一行按这一行成组(共享的按共享标识);旧形状照旧
+ *   一个 issue 一组。面板里挑旧 issue、改共享内容仍按上面的 issueGroups,和侧栏的分组是两回事;
+ *   · 没接上的主动引用(标的字还没有特征叫它,多是新版第一次保存之前、补建还没做的那些):按它的字成一组,和保存补建
+ *     之后那个特征的组是同一组(组名都按名字取)。会话侧把这种行按行成组;
  *   · 组的次序(sortFeedbackGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;同档按组里
  *     排第一的那一处(sortFeedbackRows 的次序),组内各处也按它排;
- *   · 组头的计数(groupCount):颜色按处算、不按原子分,一处还在买,它所在的每一组都算它。
+ *   · 组头的计数(groupCount):颜色按处算、不按特征分,一处还在买,它所在的每一组都算它。
  * - 侧栏排序(sortFeedbackRows):朱红在前、其次是 unjudged(同一次形状上还在买你没评过的日子)和不买了却还挂着原因标签的、
  *   其余在后,同档按股票、start、end、编号(同后端状态接口)。状态与朱红与否只照后端给的 status、red,前端不自己判。
  */
@@ -51,8 +54,10 @@ import { buyDaysOf } from '../render/fold'
 import { feedbackDaysLines } from '../render/feedbackStrip'
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { TRAIN_END } from './directLinks'
+import { recordMentionLines } from './exits'
+import { mentions, trimName, type MentionFeature } from './mentions'
 import {
-  copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, isAtomPart, lineText, linesNodes, linesNote, type AnnChart,
+  copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart,
   type AnnCut, type AnnFeedback, type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget, type NoteExit,
 } from './model'
 
@@ -509,67 +514,130 @@ export function sharedPlaces(rows: readonly FeedbackRow[]): Record<string, numbe
   return out
 }
 
-// ── 侧栏分组:按原子(原子反馈 spec 第 4 节「分组键只用原子」、第 7 节) ──
+// ── 侧栏分组:按特征(规格 `.scratch/feature-unification/spec.md` 第 8 节) ──
 
 /**
- * 侧栏 feedback 页的一组(会话侧的摘要、升级用 path2_web/annotation/heads.py 的 group_places,按特征分组,
- * 和这里的组不同):
- * - atom:一个原子,组名 `atom:<原子的字>`;一处的原话里有几个原子,就同时在几组里;
- * - line:一行一行写的反馈里没有原子的一行(只有行首、没写字的一行也算),组名是它的共享标识,不共享的是
+ * 侧栏 feedback 页的一组:
+ * - feature:一个特征,组名 `feature:<特征现在的名字>`,text 是这个名字,fids 是叫这个名字的各条特征(两台机器各建了
+ *   一条同名的,一起算一个);写着旧名、照名字历史认到它的引用也进这一组。没接上的主动引用按它的字成组,组名
+ *   `feature:<字>`,fids 为空(保存补建之后就是那个特征的组,组名不变)。auto 是只靠自动匹配引用它的那几处(反馈编号;
+ *   一处里有一个主动引用就不算);
+ * - line:一行一行写的反馈里没有引用的一行(只有退出的、只有行首没写字的一行也算),组名是它的共享标识,不共享的是
  *   `<反馈编号>/<第几行>`(行从 1 起);
  * - issue:旧形状(一段 note + 点出的 node)的一个 issue,组名是 issue 值,不带的是反馈编号(issueKey)。
- * text 是原子的字、那一行的字或旧形状的 note;nodes 只有旧形状才有(点出的 node 是旧 issue 内容的一部分;
- * 行首各处各管各的,不属于组)。rows 是各处,一处在一组里只出现一次(同一个原子用了两次也算一处)。
+ * text 是特征名、那一行的字或旧形状的 note;nodes 只有旧形状才有(点出的 node 是旧 issue 内容的一部分;行首各处各管
+ * 各的,不属于组)。rows 是各处,一处在一组里只出现一次(同一个特征引用了几次也算一处)。
  */
 export interface FeedbackGroup {
-  kind: 'atom' | 'line' | 'issue'
+  kind: 'feature' | 'line' | 'issue'
   key: string
   text: string
+  fids: string[]
   nodes: string[]
   rows: FeedbackRow[]
+  auto: string[]
 }
 
-/** 一条反馈落进的各组(不带 rows):按原话里出现的先后(逐行,一行里按原子的先后),同一组只列一次。 */
-export function groupsOf(f: AnnFeedback): Omit<FeedbackGroup, 'rows'>[] {
-  if (!f.lines?.length) return [{ kind: 'issue', key: issueKey(f), text: f.note ?? '', nodes: [...(f.nodes ?? [])] }]
-  const out: Omit<FeedbackGroup, 'rows'>[] = []
-  const add = (g: Omit<FeedbackGroup, 'rows'>) => { if (!out.some(x => x.key === g.key)) out.push(g) }
-  f.lines.forEach((l, k) => {
-    const atoms = l.body.flatMap(e => (isAtomPart(e) ? [e.atom] : []))
-    for (const a of atoms) add({ kind: 'atom', key: `atom:${a}`, text: a, nodes: [] })
-    if (!atoms.length) add({ kind: 'line', key: l.issue || `${f.id}/${k + 1}`, text: lineText(l), nodes: [] })
+/** 认引用要的特征清单与名字历史({旧名: [特征编号…]},标注读结果的 name_history.by_name;没有为 undefined)。 */
+export interface GroupRefs {
+  features: readonly MentionFeature[]
+  history?: Readonly<Record<string, readonly string[]>>
+}
+
+/** 一条反馈落进的一组(不带 rows、auto);marked 是这一处在这一组里有没有主动引用。 */
+export type GroupOf = Omit<FeedbackGroup, 'rows' | 'auto'> & { marked: boolean }
+
+/** 特征组的组名。 */
+const featureKey = (name: string): string => `feature:${name}`
+
+/** 叫 name(去掉首尾空白比)的各条特征的编号,按特征清单的次序。 */
+const sameName = (refs: GroupRefs, name: string): string[] =>
+  refs.features.filter(f => trimName(f.name) === name).map(f => f.id)
+
+/** 一处引用(没退出的)落进的特征组(不带 marked);退出的、不是引用的为 null。fids 为认出的特征(没接上为空)。 */
+function featureGroupOf(refs: GroupRefs, m: { text: string; fids: readonly string[]; state: string }):
+  Omit<GroupOf, 'marked'> | null {
+  if (m.state === 'exited') return null
+  if (!m.fids.length) {
+    return m.state === 'marked' ? { kind: 'feature', key: featureKey(m.text), text: m.text, fids: [], nodes: [] } : null
+  }
+  const f = refs.features.find(x => x.id === m.fids[0])
+  const name = trimName(f?.name ?? m.text)
+  return { kind: 'feature', key: featureKey(name), text: name, fids: sameName(refs, name), nodes: [] }
+}
+
+/**
+ * 一条反馈落进的各组(不带 rows):按原话里出现的先后(逐行,一行里按引用的先后),同一组只列一次;一处在一组里
+ * 有一个主动引用 marked 就是 true。
+ * @param f 一条反馈
+ * @param refs 特征清单与名字历史
+ */
+export function groupsOf(f: AnnFeedback, refs: GroupRefs): GroupOf[] {
+  if (!f.lines?.length) {
+    return [{ kind: 'issue', key: issueKey(f), text: f.note ?? '', fids: [], nodes: [...(f.nodes ?? [])], marked: false }]
+  }
+  const out: GroupOf[] = []
+  const add = (g: Omit<GroupOf, 'marked'>, marked: boolean) => {
+    const had = out.find(x => x.key === g.key)
+    if (had) had.marked ||= marked
+    else out.push({ ...g, marked })
+  }
+  recordMentionLines(f).forEach((ml, k) => {
+    let any = false
+    for (const m of mentions(ml.body, 'feedback', refs.features, { exits: ml.exits, history: refs.history })) {
+      const g = featureGroupOf(refs, m)
+      if (!g) continue
+      add(g, m.state === 'marked')
+      any = true
+    }
+    const l = f.lines![k]
+    if (!any) add({ kind: 'line', key: l.issue || `${f.id}/${k + 1}`, text: lineText(l), fids: [], nodes: [] }, false)
   })
   return out
 }
 
-/** 按原子分组(groupsOf):组的先后照各组第一处在 rows 里的先后,组内各处照 rows 里的先后;字取组里第一处的。 */
-export function feedbackGroups(rows: readonly FeedbackRow[]): FeedbackGroup[] {
+/**
+ * 按特征分组(groupsOf):组的先后照各组第一处在 rows 里的先后,组内各处照 rows 里的先后;字取组里第一处的。
+ * @param rows 各处
+ * @param refs 特征清单与名字历史
+ */
+export function feedbackGroups(rows: readonly FeedbackRow[], refs: GroupRefs): FeedbackGroup[] {
   const byKey = new Map<string, FeedbackGroup>()
   for (const r of rows) {
-    for (const g of groupsOf(r.feedback)) {
-      const had = byKey.get(g.key)
-      if (had) had.rows.push(r)
-      else byKey.set(g.key, { ...g, rows: [r] })
+    for (const { marked, ...g } of groupsOf(r.feedback, refs)) {
+      const had = byKey.get(g.key) ?? byKey.set(g.key, { ...g, rows: [], auto: [] }).get(g.key)!
+      had.rows.push(r)
+      if (g.kind === 'feature' && !marked) had.auto.push(r.feedback.id)
     }
   }
   return [...byKey.values()]
 }
 
 /**
- * 侧栏的分组与次序:rows 先按 sortFeedbackRows 排(组内各处、同档的组都照它),再按原子分组(feedbackGroups);
+ * 原话编辑器里一个主动引用的字(locate 从那里来)在侧栏落进的那一组的组名:照认引用的规则认出它指的特征,组名按那个
+ * 特征现在的名字;没接上的按它的字。
+ */
+export function wordGroupKey(refs: GroupRefs, word: string): string {
+  const [m] = mentions([{ atom: word }], 'feedback', refs.features, { history: refs.history })
+  return featureGroupOf(refs, m)?.key ?? featureKey(word)
+}
+
+/**
+ * 侧栏的分组与次序:rows 先按 sortFeedbackRows 排(组内各处、同档的组都照它),再按特征分组(feedbackGroups);
  * 有朱红的组在前、其次有 unjudged 或「不买了却还挂着原因标签」的,其余在后。颜色按处算:一处在几组里,几组都按它排。
  * 不改入参。
  */
 export function sortFeedbackGroups(rows: readonly FeedbackRow[],
-                                   statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): FeedbackGroup[] {
+                                   statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>,
+                                   refs: GroupRefs): FeedbackGroup[] {
   const rank = (g: FeedbackGroup) => Math.min(...g.rows.map(r => feedbackRank(statusById[r.feedback.id])))
-  const groups = feedbackGroups(sortFeedbackRows(rows, statusById))
+  const groups = feedbackGroups(sortFeedbackRows(rows, statusById), refs)
   return groups.map((g, i) => ({ g, i })).sort((a, b) => rank(a.g) - rank(b.g) || a.i - b.i).map(x => x.g)
 }
 
 /**
  * 组头的计数:这一组的各处里状态为 status 的有几处(matched:app 还在买;unjudged:同一次形状上还有没评的日子)。
- * 读作「这些处里还在买几处」;颜色按处算、不按原子分,一处还在买,它所在的每一组都算它。
+ * 读作「这些处里还在买几处」;颜色按处算、不按特征分,一处还在买,它所在的每一组都算它。
  */
 export function groupCount(g: Pick<FeedbackGroup, 'rows'>, status: 'matched' | 'unjudged',
                            statusById: Readonly<Record<string, FeedbackStatusOf | undefined>>): number {
