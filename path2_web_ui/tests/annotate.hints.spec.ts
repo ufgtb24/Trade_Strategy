@@ -7,7 +7,7 @@
 // 认引用的规则(annotate/mentions.ts):提示里一个特征的处数 = 规则在同样的原话上认出它的记录数。
 import { describe, it, expect } from 'vitest'
 import {
-  buildHintPool, datesIn, foreignDates, glossOf, hintQuery, HINT_MAX, LINE_MAX, SEEN_MAX, featureMarks, markHints, matchParts,
+  buildHintPool, datesIn, foreignDates, glossOf, hintQuery, HINT_MAX, LINE_MAX, SEEN_MAX, featureMarks, matchParts,
   namingHints, nodeHints, seenOf, triggerHints, triggerQuery, typedHints,
   type HintCtx, type HintItem,
 } from '../src/annotate/hints'
@@ -315,7 +315,12 @@ describe('看得见已有的(D6)', () => {
   it('同名的在前,其余按档、处数排;各带框数、属性数、原话里的处数', () => {
     expect(seenOf(p, ctx(), '稳定').map(i => [i.seen, i.text, i.box, i.attr, i.places])).toEqual([['same_name', '稳定', 1, 1, 1]])
     expect(seenOf(p, ctx(), '不稳定的平台').map(i => [i.seen, i.text])).toEqual([['contained', '稳定'], ['contained', '平台']])
-    expect(seenOf(p, ctx(), 'xvolx').map(i => i.text)).toEqual(['Vol'])
+    expect(seenOf(p, ctx(), 'xVolx').map(i => i.text)).toEqual(['Vol'])
+  })
+
+  it('名字一字不差才算(同认引用、起名:英文分大小写)', () => {
+    expect(seenOf(p, ctx(), 'vol')).toEqual([])
+    expect(seenOf(p, ctx(), 'xvolx')).toEqual([])
   })
 
   it('只有空白、和谁都不沾时为空;触发字后面接着打的字同名时不另列(那一条就是要挑的)', () => {
@@ -324,9 +329,9 @@ describe('看得见已有的(D6)', () => {
     expect(seenOf(p, ctx(), '稳定', false)).toEqual([])
   })
 
-  it('选中一段字要标成特征时:只列看得见已有的(首尾空白不算)', () => {
-    expect(pick(markHints(p, ctx(), ' 不稳定 '))).toEqual([['contained', '稳定', 1]])
-    expect(pick(markHints(p, ctx(), '持续阴跌'))).toEqual([['same_name', '持续阴跌', 1]])
+  it('首尾空白不算', () => {
+    expect(pick(seenOf(p, ctx(), ' 不稳定 '))).toEqual([['contained', '稳定', 1]])
+    expect(pick(seenOf(p, ctx(), ' 持续阴跌 '))).toEqual([['same_name', '持续阴跌', 1]])
   })
 
   it('起名时:看得见已有的另给;列表是全部特征,和敲的字有共同字(名字或定义里)的排最前、标 near', () => {

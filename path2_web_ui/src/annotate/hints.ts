@@ -11,7 +11,7 @@
  *   的主动引用(D5)。每条带:原话里用过几处(places;认引用的规则 annotate/mentions.ts,带名字历史:主动引用和自动
  *   匹配都算、退出的不算,一处 = 一条记录,feedback 含盲看标记,加 sample)、框里用过几处(box、attr:同特征页
  *   `box×n · attr×m`,跨全部图与 pattern 的用量)、各 pattern 里用在哪(uses,见下「用到」)、按哪个写下的字打开对照窗
- *   (peek:有主动引用写着现在的名字就用它,不然用写着旧名的第一个;没有主动引用为 null,对照窗眼下按写下的字翻);
+ *   (peek:对照窗按写下的字翻,有主动引用写着现在的名字就用它,不然用写着旧名的第一个;没有主动引用为 null);
  * - 整行(line):写过的一行原话(连同主动引用),按共享认:带同一个共享标识 issue 的各行是一条,没带的一行自成一条;
  *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列;只有一个主动引用的行不列(和那个特征重了)。
  *   挑来是共享还是复制:挑来的那一处是同一个 pattern 里用户自己挑的反馈才共享;正样本、盲看记录里的(D14)、别的
@@ -29,7 +29,7 @@
  * 排(D4、D32):特征先按这个 pattern 用到没有分前后;给框起名、加属性时(naming),用到的那一档里只在反馈原话里用到
  * 的排在别的(有框或属性等)后面,写原话时不加这一层。同一档里处数多的在前(写原话时数原话里的处数,起名时框里
  * 加原话里),一样多时最近用过的在前(原话里的那一处或用到它的框,编号的序号大的),最后按字。这个 pattern 什么都
- * 没用过时全部特征同在「没用到」一档,也就按全局处数排。整行照旧按档(同 pattern 同 node 用过 → 同 pattern 别的
+ * 没用过时全部特征同在「没用到」一档,也就按全局处数排。整行按档(同 pattern 同 node 用过 → 同 pattern 别的
  * node → 其余)、处数、最近、字排。
  *
  * 看得见已有的(D6;seenOf):敲一个说法、在原话里选中一段要标成特征、给框起名或加属性时,列出名字和敲的字一样的
@@ -47,11 +47,11 @@
  * - 打了触发字 `[` 或 `【`(triggerQuery / triggerHints):不管这一行有没有字,一列列出全部特征(不限条数),触发字后面
  *   接着打的字拿来筛;名字被它包含的另列在前头(看得见已有的,不含同名的:同名的就是要挑的那一条);挑了连触发字
  *   一起换成那个特征的主动引用。筛不中、也没有已有的时不列;
- * - 在一行里选中了一段字、能标成特征时(markHints):只列看得见已有的。
+ * 在一行里选中了一段能标成特征的字时,编辑器在工具行下面列 seenOf(选中的字)。
  *
  * 退出(annotate/exits.ts):行里的 {exit} 和记录上的 note_exits 一起算。用过特征的处数照认引用的规则,退出的不算;
- * marked 照旧只数原话里的主动引用元素(行里的退出已不是主动引用;盲看标记上由 note_exits 退出的仍在它的原话里、照旧
- * 算一处,和对照窗翻的是同一批,在那里能恢复)。
+ * marked 只数原话里的主动引用元素(行里的 {exit} 不是主动引用;盲看标记上由 note_exits 退出的仍在它的原话里、算一处,
+ * 和对照窗翻的是同一批,在那里能恢复)。
  *
  * 原话里的特征名(featureMarks):一行原话里引用了特征的各处(annotate/mentions.ts 认引用的规则,和会话认「被引用的
  * 特征」是同一条:主动引用接上了特征的,以及自动匹配上的;主动引用是边界,它里面套着的短名字不另算;只认现在的名字;
@@ -150,26 +150,25 @@ export interface HintItem {
   line?: LinePick
 }
 
-/** 列表的上下文:当前 pattern、这一行挂的 node、正在写的这条记录的编号(它自己的行不当整行候选);copyOnly 为真时
- *  挑来的整行一律复制(正样本、盲看里写,D14);mapped 是这个 pattern 的 app 的 mapping 写了的特征编号(没有 app 或
- *  还没读到为空);naming 为真是给框起名、加属性(排法多一层,见模块说明)。 */
-export interface HintCtx {
+/** 提示是在哪儿写的:当前 pattern、正在写的这条记录的编号(它自己的行不当整行候选);copyOnly 为真时挑来的整行一律
+ *  复制(正样本、盲看里写,D14);mapped 是这个 pattern 的 app 的 mapping 写了的特征编号(没有 app 或还没读到为空)。 */
+export interface HintScope {
   pattern: string | null
-  nodes: readonly string[]
   selfId: string | null
   copyOnly?: boolean
   mapped?: ReadonlySet<string>
+}
+
+/** 列表的上下文:写在哪儿(HintScope)、这一行挂的 node;naming 为真是给框起名、加属性(排法多一层,见模块说明)。 */
+export interface HintCtx extends HintScope {
+  nodes: readonly string[]
   naming?: boolean
 }
 
-/** 提示列表的来源(装原话编辑器的一方给):全部候选、当前 pattern、正在写的这条记录的编号;copyOnly、mapped 见 HintCtx;
- *  kind 是正在写的原话是哪种记录(认引用的记录种类,不给为 feedback)。 */
-export interface HintSource {
+/** 提示列表的来源(装原话编辑器的一方给):全部候选、写在哪儿(HintScope);kind 是正在写的原话是哪种记录(认引用的记录
+ *  种类,不给为 feedback)。 */
+export interface HintSource extends HintScope {
   pool: HintPool
-  pattern: string | null
-  selfId: string | null
-  copyOnly?: boolean
-  mapped?: ReadonlySet<string>
   kind?: MentionKind
 }
 /** 一行里别的股票的日期从哪来:挑来的那一处的股票与原话(两边写法一样的日期标出)。 */
@@ -461,15 +460,16 @@ const lineItem = (ctx: HintCtx) => ({ e, match }: { e: LineEntry; match: [number
 }
 
 /**
- * 看得见已有的(D6):名字和 q 一样的特征(same_name)、名字被 q 包含的特征(contained),英文不分大小写;同名的在前,
- * 其余按档、处数、最近、字排;最多 SEEN_MAX 条。q 只有空白时为空。
+ * 看得见已有的(D6):名字和 q(去掉首尾空白)一字不差的特征(same_name)、名字被 q 一字不差地包含的特征(contained);
+ * 和认引用、起名时「同名就是同一个特征」用同一种比法(英文分大小写)。同名的在前,其余按档、处数、最近、字排;最多
+ * SEEN_MAX 条。q 只有空白时为空。
  * @param withSame 同名的列不列(触发字后面接着打的字同名时,那一条就是要挑的,不另列)
  */
 export function seenOf(pool: HintPool, ctx: HintCtx, q: string, withSame = true): HintItem[] {
-  const ql = trimName(q).toLowerCase()
-  if (!ql) return []
-  const same = pool.features.filter(e => withSame && e.text.toLowerCase() === ql)
-  const inside = pool.features.filter(e => e.text.toLowerCase() !== ql && ql.includes(e.text.toLowerCase()))
+  const qt = trimName(q)
+  if (!qt) return []
+  const same = pool.features.filter(e => withSame && e.text === qt)
+  const inside = pool.features.filter(e => e.text !== qt && qt.includes(e.text))
   return [...rankFeatures(same, ctx, () => null).map(x => featureItem(x, 'same_name')),
           ...rankFeatures(inside, ctx, () => null).map(x => featureItem(x, 'contained'))].slice(0, SEEN_MAX)
 }
@@ -518,14 +518,6 @@ export function triggerHints(pool: HintPool, ctx: HintCtx, q: string): HintItem[
   const list = rankFeatures(pool.features.filter(e => !shown.has(e.key)), ctx, e => (q ? find(e.text, q) : null))
     .filter(x => !q || x.match).map(x => featureItem(x))
   return [...seen, ...list]
-}
-
-/**
- * 在一行里选中了一段字、要标成特征时列的:只有看得见已有的(拿选中的字比)。
- * @param text 选中的字(首尾空白不算)
- */
-export function markHints(pool: HintPool, ctx: HintCtx, text: string): HintItem[] {
-  return seenOf(pool, ctx, text)
 }
 
 /**

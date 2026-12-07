@@ -18,7 +18,7 @@
           <button v-for="s in naming.list" :key="s.key" type="button"
                   :class="['ann-btn', 'word', { near: s.near }]"
                   :data-testid="`suggest-${s.text}`"
-                  :title="tipText(suggestTip(s.definition))"
+                  :title="tipText(defTip(s.definition))"
                   @click="useFeature(s)">{{ s.text }}</button>
         </div>
         <div class="ann-row">
@@ -145,6 +145,7 @@ import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
 import DefinitionField from './DefinitionField.vue'
 import FeatureSeen from './FeatureSeen.vue'
+import { defTip } from './seenTips'
 import MemberChain from './MemberChain.vue'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -170,10 +171,6 @@ const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
 const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
                         '加一个属性（已有的特征，或新起一个）；起始为 true')
 const NOTE_TIP = bi('note on this box', '这个框的 note')
-/** 起名时候选词的悬停:有定义就显示定义原文(数据),没有写一句 */
-function suggestTip(def: string | null | undefined): Bi {
-  return def ? bi(`definition: ${def}`, `definition：${def}`) : bi('no 定义 yet', '还没有定义')
-}
 /** 「⊂ 词」一行的悬停 */
 function kidTip(w: string): Bi {
   const n = ann.nameOf(w)

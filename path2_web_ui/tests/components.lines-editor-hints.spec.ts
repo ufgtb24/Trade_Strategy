@@ -317,7 +317,7 @@ describe('看得见已有的', () => {
     expect(row.find('.ln-hint-kind').text()).toBe('contained')
     expect(row.get('[data-testid="t-hint-boxes"]').text()).toBe('box×0 · attr×0')
     expect(row.get('[data-testid="t-hint-words"]').text()).toBe('words×1')
-    expect(row.attributes('title')).toMatch(/^contained: your words contain the name of this existing 特征/)
+    expect(row.attributes('title')).toMatch(/^contained: these words contain the name of this existing 特征/)
     expect(active()).toBe(-1)
     expect(key(el, 'Enter')).toBe(false)
     await row.trigger('click')

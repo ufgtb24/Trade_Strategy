@@ -14,6 +14,7 @@ import { drawOnKline, routeTo, startBackend, stopBackend, type Backend } from '.
  * 覆盖(串行,后一条用前一条存下的):
  * 1. 给新画的框起名:候选按 W底 用到没有排,用到的里只在反馈原话里用到的「持续阴跌」排在有框、属性、mapping 的后面;
  *    敲「不稳定」输入框下面看得到「稳定」(contained)和它在框里、原话里各用了几处(截图 box-naming-seen.png);
+ *    敲的字含着全部 6 个特征的名字时只列 5 条;
  *    敲「持续阴跌」看得到它在原话里用过 2 处(same_name),回车后框用的就是它,特征没有多一条。
  * 2. 写原话时(S1 的 note,打 `[`):一列特征,种类都是 feature,W底 用到的在前(这一层不分只在反馈里的),同档按
  *    处数、最近用过;新形 什么都没用过(S2):全部特征按全局处数排。
@@ -197,6 +198,8 @@ test.describe('提示列表一列特征、看得见已有的(CRNC,annotate)', ()
     await expect(seen.getByTestId('feature-seen-boxes')).toHaveText('box×0 · attr×0')
     await expect(seen.getByTestId('feature-seen-words')).toHaveText('words×3')
     await shot(page, testInfo, panel, 'box-naming-seen.png')
+    await panel.getByTestId('feature-input').fill('横盘缩量平台持续阴跌稳定回踩')
+    await expect(seen).toHaveCount(5)
     await panel.getByTestId('feature-input').fill('持续阴跌')
     await expect(seen).toHaveAttribute('data-seen', 'same_name')
     await expect(seen.getByTestId('feature-seen-words')).toHaveText('words×2')

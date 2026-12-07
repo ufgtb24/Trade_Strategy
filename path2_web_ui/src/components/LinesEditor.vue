@@ -101,11 +101,7 @@
               ><template v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
                 v-else>{{ part.text }}</template></template></span>
               <span class="ann-grow" />
-              <span v-if="it.seen" class="ln-hint-counts">
-                <span class="ann-sym" :data-testid="`${tid}-hint-boxes`" :title="tipText(SEEN_BOX_TIP)">box×{{ it.box }} · attr×{{ it.attr }}</span>
-                <span class="ann-sym">·</span>
-                <span class="ann-sym" :data-testid="`${tid}-hint-words`" :title="tipText(SEEN_WORDS_TIP)">words×{{ it.places }}</span>
-              </span>
+              <SeenCounts v-if="it.seen" :item="it" :tid="`${tid}-hint`" />
               <button v-else-if="it.kind === 'feature' && it.peek && openPlaces" type="button" class="ann-sym ln-hint-places ln-hint-peek"
                       :data-testid="`${tid}-hint-places`" :data-peek="it.peek" :title="tipText(HINT_PLACES_HINT)"
                       @click.stop="openPlaces(it.peek)">{{ it.places }}</button>
@@ -267,7 +263,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { DraftLine, DraftStretch } from '../annotate/draftLines'
 import {
-  featureMarks, foreignDates, glossOf, hintQuery, markHints, matchParts, nodeHints, triggerHints, triggerQuery, typedHints,
+  featureMarks, foreignDates, glossOf, hintQuery, matchParts, nodeHints, seenOf, triggerHints, triggerQuery, typedHints,
   type FeatureMark, type ForeignSource, type HintCtx, type HintItem, type HintSource,
   type LinePick,
 } from '../annotate/hints'
@@ -283,7 +279,9 @@ import {
 } from '../annotate/editHistory'
 import { blockDates, blockTitle, stretchDates } from '../annotate/lineHeads'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
-import FeatureSeen, { SEEN_BOX_TIP, SEEN_WORDS_TIP } from './FeatureSeen.vue'
+import FeatureSeen from './FeatureSeen.vue'
+import SeenCounts from './SeenCounts.vue'
+import { SEEN_KIND_TIP } from './seenTips'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import { isAtomPart, isExitPart, partText, type AnnLineNode } from '../annotate/model'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
@@ -1027,14 +1025,14 @@ function dismissHint() {
   closeHint()
 }
 /** 提示的上下文:来源给的 pattern 等,加上这一行挂的 node */
-const ctxOf = (src: HintSource, line: DraftLine): HintCtx => ({ pattern: src.pattern, nodes: line.nodes.map(b => b.node),
-  selfId: src.selfId, copyOnly: src.copyOnly, mapped: src.mapped })
+const ctxOf = ({ pool: _pool, kind: _kind, ...scope }: HintSource, line: DraftLine): HintCtx =>
+  ({ ...scope, nodes: line.nodes.map(b => b.node) })
 /** 选中了一段能标成特征的字时看得见已有的(和它同名、名字被它包含的特征;工具行下面列出,标不标由用户);别的时候为空 */
 const markSeen = computed<HintItem[]>(() => {
   const x = sel.value, src = props.hints
   const line = x ? props.lines[x.line] : null
   if (!x || !src || !line || x.s === x.e || !canMark(line.text, line.atoms ?? [], x.s, x.e)) return []
-  return markHints(src.pool, ctxOf(src, line), line.text.slice(x.s, x.e))
+  return seenOf(src.pool, ctxOf(src, line), line.text.slice(x.s, x.e))
 })
 /** 按光标所在的那一行与光标重新算提示列表(焦点不在原话里、组字中、选中了字、没有候选时收起)。 */
 function refreshHint() {
@@ -1090,18 +1088,9 @@ const HINT_LINE_SHARED = bi('line: the whole line, shared with the places using 
 const HINT_LINE_COPIED = bi('line: the whole line, copied here (written in a positive sample, a blind review or another '
   + 'pattern: not shared)',
   'line：整行，复制到这里（写在 positive sample、盲看作答或别的 pattern 里：不共享）')
-const HINT_SEEN: Record<'same_name' | 'contained', Bi> = {
-  same_name: bi('same_name: a 特征 with this very name already exists, so these words already are a 引用 of it (same name, '
-    + 'same 特征); marking them makes a 主动引用 of it, not a new 特征. Shown so you see it; not put in',
-  'same_name：已经有叫这个名字的特征，这几个字就是引用它（同名就是同一个特征）；标成特征也是标成它，不会另起一个。'
-    + '只让你看见，不插入'),
-  contained: bi('contained: your words contain the name of this existing 特征. Words with a longer name are a different '
-    + '特征; to say this one, write its name on its own. Shown so you see it; not put in',
-  'contained：你的字里含着这个已有特征的名字。名字不同就是另一个特征；要说的就是它，就单独写它的名字。只让你看见，不插入'),
-}
 function hintTitle(it: HintItem): Bi {
   const gloss = it.kind === 'feature' ? biJoin([HINT_FEATURE, glossOf(it.definition) ?? HINT_NO_DEF]) : null
-  if (it.seen) return biJoin([HINT_SEEN[it.seen], '\n', gloss!])
+  if (it.seen) return biJoin([SEEN_KIND_TIP[it.seen], '\n', gloss!])
   const p = it.latest
   const at = p ? (p.start === p.end ? p.start : `${p.start} – ${p.end}`) : ''
   const where = p ? bi(`; latest ${p.symbol} ${at}`, `；最近一次 ${p.symbol} ${at}`) : null
@@ -1326,7 +1315,6 @@ defineExpose({ focusLine, growAll, takeEnter })
 /* 看得见已有的:只是信息,点不了、↑↓ 不移到;和下面能挑的那几条隔一道线;窄的时候两个数折到下一行、名字不挤 */
 .ln-hint.seen { cursor: default; flex-wrap: wrap; }
 .ln-hint.seen .ln-hint-text { flex-shrink: 0; }
-.ln-hint-counts { display: inline-flex; gap: 4px; margin-left: auto; white-space: nowrap; }
 .ln-hint.seen:hover { outline: none; }
 .ln-hint.seen + .ln-hint:not(.seen) { border-top: 1px solid var(--line-strong); }
 .ln-hint-text {
