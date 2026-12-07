@@ -59,7 +59,7 @@
                     data-testid="feedback-group-to-text" :data-on="String(confirming === g.key)" :disabled="held"
                     :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
           </div>
-          <!-- feedback、sample 里有写着这个特征旧名的主动引用时:一行 to current n,点了换成现名 -->
+          <!-- feedback、sample、pattern 定义里有写着这个特征旧名的主动引用时:一行 to current n,点了换成现名 -->
           <div v-if="g.kind === 'feature' && g.fids.length === 1 && hasFormer(g.fids[0])" class="ann-row">
             <ToCurrentName :fid="g.fids[0]" tid="feedback-group-to-current" />
           </div>
@@ -68,13 +68,15 @@
             <button type="button" class="ann-btn" data-testid="feedback-group-auto-match" :title="tipText(AUTO_MATCH_OFF_TIP)"
                     @click="reopen(g)">auto_match: false</button>
           </div>
-          <!-- all to text 的确认:这个特征的主动引用在几处,分四类数;盲看标记改不了、照原样留下 -->
+          <!-- all to text 的确认:这个特征的主动引用在几处,分五类数;盲看标记改不了、照原样留下 -->
           <div v-if="g.kind === 'feature' && confirming === g.key" class="ann-row fb-confirm" data-testid="feedback-to-text-confirm">
             <span class="ann-k" data-testid="feedback-to-text-group" :title="tipText(GROUP_TIP)">group {{ placesOf(g).group.length }}</span>
             <span class="ann-k" data-testid="feedback-to-text-samples"
                   :title="tipText(SAMPLES_TIP)">samples {{ placesOf(g).samples.length }}</span>
             <span class="ann-k" data-testid="feedback-to-text-other"
                   :title="tipText(OTHER_TIP)">other_patterns {{ placesOf(g).other.length }}</span>
+            <span class="ann-k" data-testid="feedback-to-text-pattern"
+                  :title="tipText(PATTERN_TIP)">pattern_definition {{ placesOf(g).patterns.length }}</span>
             <span class="ann-k" data-testid="feedback-to-text-blind"
                   :title="tipText(BLIND_TIP)">blind_kept {{ placesOf(g).blind.length }}</span>
             <span v-if="!autoOffOf(g).length" class="ann-k" data-testid="feedback-to-text-auto-match"
@@ -145,7 +147,7 @@
  *   主动引用就不算),日期后面多一个 auto(侧栏窄,不写全 auto_matched;行上 data-mention 照写 auto_matched / marked);
  *   主动引用写着这个特征旧名的那几处(特征改过名,规格 `.scratch/feature-unification/spec.md` 第 6 节「写着旧名的残留
  *   主动引用照改名记录认」)多一个 former_name,悬停写明现名;这时组头下多一行 `to current n`(components/ToCurrentName.vue,同特征页),
- *   点了把 feedback、sample 里这些旧名的字换成现名,可撤;
+ *   点了把 feedback、sample、pattern 定义里这些旧名的字换成现名,可撤;
  *   以前存下的记录上的 answer、dag 不显示;
  * - 排序(annotate/feedback.ts 的 sortFeedbackGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;
  *   同档的组、组内各处都按这三档,再按股票、日期;
@@ -167,8 +169,8 @@
  *   样本,主动引用和自动匹配都算),窗取得焦点(← / → 就能翻);作答面板开着时点它不关面板。只靠自动匹配成的组也有。
  * - 特征组的组头另有 `all to text`(原子反馈 spec 第 7 节、规格同上第 4 节;改哪几处、怎么撤见 annotate/atomToText.ts):点了
  *   先在组头下出一行确认,写这个特征的主动引用在几处(现在的名字、照名字历史认到它的旧名都算;没接上特征的组按组上
- *   的字),分开数:这一组里的(group)、样本里的(samples)、别的 pattern 里的(other_patterns)、盲看标记里的
- *   (blind_kept,改不了,照原样留下);confirm 一批存完(stores/annotation.ts 的 atomToText),各处的这些主动引用都变回
+ *   的字),分开数:这一组里的(group)、样本里的(samples)、别的 pattern 里的(other_patterns)、pattern 定义里的
+ *   (pattern_definition,一个 pattern 的定义算一处)、盲看标记里的(blind_kept,改不了,照原样留下);confirm 一批存完(stores/annotation.ts 的 atomToText),各处的这些主动引用都变回
  *   普通文字、这个特征的自动匹配关掉,这一组随之没了,图上方出一行 to text … undo(components/AnnotationNotices.vue);
  *   cancel 收起。只靠自动匹配成的组 group 等都是 0,confirm 只关自动匹配。
  *   同时只开一行确认。有面板开着没存时(stores/openDrafts.ts:反馈面板、副图 band 上起的 cut 面板、样本 note 有没存的改动)
@@ -318,7 +320,7 @@ watch(groups, (gs) => { if (confirming.value && !gs.some(g => g.key === confirmi
 /** 这个特征组指的特征里自动匹配关着的(一般至多一个;两台机器各建了一条同名的可能两个);没接上特征的组为空 */
 const autoOffOf = (g: FeedbackGroup): AnnFeature[] =>
   (ann.state?.features ?? []).filter(f => g.fids.includes(f.id) && f.auto_match === false)
-/** feedback、sample 里有没有写着这个特征旧名、能换成现名的主动引用(组头下那一行 to current 显示不显示) */
+/** feedback、sample、pattern 定义里有没有写着这个特征旧名、能换成现名的主动引用(组头下那一行 to current 显示不显示) */
 const hasFormer = (fid: string): boolean => !!ann.view && formerPlaces(ann.view, fid).editable > 0
 /** 组头的 auto_match: false:重新打开 */
 function reopen(g: FeedbackGroup): void {
@@ -328,7 +330,7 @@ function reopen(g: FeedbackGroup): void {
 const wordsOf = (g: FeedbackGroup): string[] => (ann.view ? toTextWords(ann.view, g.text, g.fids) : [g.text])
 /** 一个特征组的主动引用在哪几处(四类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
-  (ann.state ? atomPlaces(ann.state, wordsOf(g), ann.currentPattern) : { group: [], samples: [], other: [], blind: [] })
+  (ann.state ? atomPlaces(ann.state, wordsOf(g), ann.currentPattern) : { group: [], samples: [], other: [], patterns: [], blind: [] })
 /** all to text:在这一组下开 / 收确认行(同时只开一行,rename 的确认也收起);有面板开着没存时不做事。 */
 function askToText(key: string): void {
   if (held.value) return
@@ -354,9 +356,9 @@ function askRename(g: FeedbackGroup): void {
   renaming.value = renaming.value === g.key ? null : g.key
 }
 const RENAME_TIP = bi('rename: rename this 特征 (same as ✎ on the features page): its boxes, attributes and the 主动引用 of it '
-  + 'in feedback and samples change together; shows the counts first and asks; can be undone',
-                      'rename：给这个特征改名（同 features 页的 ✎）：它的框、属性，以及 feedback、sample 里主动引用它的字一起换；'
-  + '先报处数再确认；可撤')
+  + 'in feedback, samples and pattern 定义 change together; shows the counts first and asks; can be undone',
+                      'rename：给这个特征改名（同 features 页的 ✎）：它的框、属性，以及 feedback、sample、pattern 定义里主动引用'
+  + '它的字一起换；先报处数再确认；可撤')
 const RENAME_UNLINKED_TIP = bi('rename: off — these words are not connected to any 特征 (no 特征 has this name now or had it '
   + 'before), so there is no 特征 to rename',
                                'rename：点不了——这几个字没接上任何特征（没有特征现在叫、也没有特征以前叫过这个名字），没有可改名的特征')
@@ -404,16 +406,18 @@ const PEEK_TIP = bi('places: look through the places whose own words have a 引�
                     'places：在图旁边的小窗里一处一处翻看原话引用了这个特征的各处（主动引用和自动匹配都算；所有 pattern 的 '
   + 'feedback、盲看标记和 sample）；只读（盲看标记上的引用可以逐处退出、恢复），主图和开着的面板都不动')
 const TO_TEXT_TIP = bi('all to text: turn every 主动引用 of this 特征 back into plain words '
-  + '(feedback of every pattern, sample notes); the words stay as they are. Blind marks cannot be changed and keep them. '
+  + '(feedback of every pattern, sample notes, pattern 定义); the words stay as they are. Blind marks cannot be changed and keep them. '
   + 'Also turns off the 自动匹配 of its 特征, so the words left do not count again by themselves. '
   + 'Shows the counts first and asks; the last one can be undone',
-                       'all to text：把这个特征的主动引用在所有地方（所有 pattern 的 feedback、sample 的 note）一起退回普通文字，'
+                       'all to text：把这个特征的主动引用在所有地方（所有 pattern 的 feedback、sample 的 note、pattern 定义）一起退回普通文字，'
   + '字不动；盲看标记改不了，照原样留着。同时关掉它那个特征的自动匹配，留下的字不会再被自己认回去。'
   + '先列出各处的数、问一下；最近这一次可以撤销')
 const GROUP_TIP = bi('places in this group with a 主动引用 of this 特征 (feedback of the current pattern); places with it only by '
   + '自动匹配 are not counted', '这一组里主动引用了这个特征的处数（当前 pattern 的 feedback）；只是自动匹配上的不算')
 const SAMPLES_TIP = bi('samples whose note has a 主动引用 of this 特征 (every pattern)', 'note 里主动引用了这个特征的 sample 数（不分 pattern）')
 const OTHER_TIP = bi('feedback of other patterns with a 主动引用 of this 特征', '别的 pattern 里主动引用了这个特征的 feedback 数')
+const PATTERN_TIP = bi('pattern 定义 with a 主动引用 of this 特征 (every pattern; one 定义 counts once); the plain text of '
+  + 'the 定义 stays as it is', '主动引用了这个特征的 pattern 定义数（不分 pattern，一个定义算一处）；定义的纯文字不变')
 const BLIND_TIP = bi('blind marks with a 主动引用 of this 特征: they cannot be changed once made, so they keep it',
                      '主动引用了这个特征的盲看标记数：盲看标记创建后不能改，照原样留着')
 const CONFIRM_TIP = bi('turn it back into plain words in all these places and turn off the 自动匹配 of its 特征, saved in one '

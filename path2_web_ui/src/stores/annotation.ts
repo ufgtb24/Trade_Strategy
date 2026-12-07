@@ -119,7 +119,7 @@ import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../an
 import {
   currentNameOps, currentNameRecord, renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked,
 } from '../annotate/featureRename'
-import { mergeOps, mergeRecordOf, mergeRecords, mergeSides, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
+import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
 import { trimName } from '../annotate/mentions'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
@@ -995,7 +995,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /**
    * 侧栏一个特征组的 `all to text`(规格 `.scratch/feature-unification/spec.md` 第 4、8 节):这个特征的主动引用在用户自己
-   * 挑的反馈(不分 pattern)与样本里一起退回普通文字,同一批把它的自动匹配关掉,一批存完;盲看标记照原样。
+   * 挑的反馈(不分 pattern)、样本与 pattern 定义里一起退回普通文字,同一批把它的自动匹配关掉,一批存完;盲看标记照原样。
    * @param atom 组上的名字(撤销那一行显示它);组没接上特征(fids 为空)时也是要退回的主动引用的字
    * @param fids 组指的特征(同名的几条);给了时退回的是主动引用了它们的各种字(现在的名字、照名字历史认到的旧名,
    *   annotate/featureRecords.ts 的 toTextWords),关的是它们的开关;没给时按 atom 这个字认(featuresOfWord)。
@@ -1063,8 +1063,9 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /**
    * 特征改名一次改全(规格 `.scratch/feature-unification/spec.md` 第 6 节;改哪几处见 annotate/featureRename.ts):同一批改特征
-   * 记录的名字(框和属性按编号指着它,跟着显示新名),并把用户自己挑的反馈(不分 pattern)与样本里主动引用它的字换成新名字;
-   * markFirst 为真时同一批先把那里没标、写着现在名字的几处标上,跟着换。盲看标记、特征定义、pattern 定义、框的 note 不动。
+   * 记录的名字(框和属性按编号指着它,跟着显示新名),并把用户自己挑的反馈(不分 pattern)、样本与 pattern 定义里主动引用它的
+   * 字换成新名字(pattern 定义的纯文字跟着变);markFirst 为真时同一批先把那里没标、写着现在名字的几处标上,跟着换。盲看标记、
+   * 特征定义、框的 note 不动。
    * 可撤,和退回、删除共用同一份「最近一次」(lastToText,记录里带 to、feature)。
    * 返回 ok(改了,或和原来一样什么都不做)、empty(去掉首尾空白后为空)、name_taken(别的特征现在叫它:改成已有的名字是
    * 合并,这里拦住)。保存时按当时的读结果再判一次,那时不能改了就整批不写、不留可撤的记录。
@@ -1124,7 +1125,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function applyMerge(from: string, into: string): void {
     const r = view.value
     const record = r ? mergeRecordOf(r, from, into) : null
-    if (!r || !record || mergeSides(r, from, into).from.pattern) return
+    if (!r || !record) return
     pendingMerge.value = null
     const it: Intent = rr => mergeOps(rr, from, into)
     lastMerge.value = { record, intent: it }

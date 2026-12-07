@@ -5,20 +5,20 @@
  *
  * 一批里改(renameOps):
  * - 特征记录的名字;框和属性按编号指着它,不用改;
- * - 能改的记录(用户自己挑的、带 lines 的反馈,不分 pattern;带 lines 的样本;annotate/atomToText.ts 的 editableRecords)
- *   原话里主动引用它的字换成新名字。「主动引用它的字」照认引用的规则(annotate/featureRecords.ts 的 markedWordsOf):现在的
- *   名字,和照名字历史认到它的旧名;退出的不算(存下的是 {exit},不是主动引用)。反馈的 note、样本的 note 跟着重连;共享的一行
- *   各处同批改,改完仍一样。
- * - 不动:主动引用外面的字、没标的同样的字、特征定义、pattern 定义、框的 note、盲看标记(创建后不能改;它们里面写着旧名
- *   的主动引用之后照名字历史认到这个特征)。
+ * - 能改的记录(用户自己挑的、带 lines 的反馈,不分 pattern;带 lines 的样本;写了定义的 pattern;annotate/atomToText.ts 的
+ *   editableRecords)原话里主动引用它的字换成新名字。「主动引用它的字」照认引用的规则(annotate/featureRecords.ts 的
+ *   markedWordsOf):现在的名字,和照名字历史认到它的旧名;退出的不算(存下的是 {exit},不是主动引用)。反馈的 note、样本的
+ *   note、pattern 定义的纯文字跟着重连;共享的一行各处同批改,改完仍一样。
+ * - 不动:主动引用外面的字、没标的同样的字(pattern 定义里没标的也是)、特征定义、框的 note、盲看标记(创建后不能改;它们
+ *   里面写着旧名的主动引用之后照名字历史认到这个特征)。
  * - 同名的几条(两台机器各建了一条同名的):改的是这一条;那个名字别的特征还叫着,写着它的主动引用照旧指着那一条,不换。
  *
  * 先把能标的标上(markFirst):没标、写着现在的名字、眼下自动匹配上它的那几处(认引用的规则:长名字盖住的、退出的、
  * 自动匹配关着时都不算),在能改的记录里的,同一批先标成主动引用,再随改名一起换成新名字。标不了的(盲看标记、特征定义、
- * pattern 定义、框的 note、不带 lines 的旧写法记录)不动。
+ * 框的 note、不带 lines 的旧写法记录)不动。
  *
  * 改名前报的数(renameCounts;一处 = 一处引用,同一条记录里写了几次算几处,同会话那边报改名「换了几处」):
- * - feedback、samples:会换的(能改的反馈、样本里主动引用它的字;先标上时连同标上的);
+ * - feedback、samples、pattern_definition:会换的(能改的反馈、样本、pattern 定义里主动引用它的字;先标上时连同标上的);
  * - blind_kept:盲看标记里主动引用它的,不动;
  * - unmarked:没标、写着现在的名字、眼下自动匹配上它的,改名后不再算引用它(五种文字、全部 pattern;先标上时只剩标不了的);
  * - fixed:unmarked 里标不了的;markable:能先标上的(不随 markFirst 变)。
@@ -30,8 +30,8 @@
  * 写着旧名的主动引用一键换成现名(规格同一 spec 第 6 节「写着旧名的残留主动引用照改名记录认」,D14;按钮是侧栏特征组
  * 组头、特征页的 `to current`,保存与撤销在 stores/annotation.ts 的 toCurrentName、undoToText):
  * - 旧名的字(formerWords):主动引用里照名字历史认到这个特征、字又不是它现在名字的那些;
- * - 一批(currentNameOps)只换能改的记录里的这些字,换成现在的名字;盲看标记改不了,照原样留着、照旧认到它;
- * - 处数(formerPlaces;一处 = 一条记录):能换的(editable)、盲看标记里的(blind);
+ * - 一批(currentNameOps)只换能改的记录(含 pattern 定义)里的这些字,换成现在的名字;盲看标记改不了,照原样留着、照旧认到它;
+ * - 处数(formerPlaces;一处 = 一条记录,一个 pattern 的定义算一处):能换的(editable)、盲看标记里的(blind);
  * - 「最近一次」的记录(currentNameRecord):ToTextRecord 带 to(现在的名字)、former(标出是这一种);atom 是换掉的旧名,
  *   几个旧名用「、」连起来。撤销同改名,换回原话、不动特征名。
  * 换字的那一步(swappedRecords)合并也用。
@@ -47,7 +47,9 @@ import {
 } from './model'
 
 /** 改名前报的数(见模块说明)。 */
-export interface RenameCounts { feedback: number; samples: number; blind_kept: number; unmarked: number; fixed: number; markable: number }
+export interface RenameCounts {
+  feedback: number; samples: number; pattern_definition: number; blind_kept: number; unmarked: number; fixed: number; markable: number
+}
 
 /** 新名字不能用的原因:empty 空的(或含换行),same 和原来一样,name_taken 别的特征现在叫它。 */
 export type RenameProblem = 'empty' | 'same' | 'name_taken'
@@ -55,7 +57,7 @@ export type RenameProblem = 'empty' | 'same' | 'name_taken'
 /** 一条带文字的记录:记录种类、能不能在这里改(能改的记录)、文字(lines 或 note)与文字之外的退出、定义的主人。 */
 interface TextRec {
   kind: MentionKind
-  bucket: 'feedback' | 'samples' | 'blind' | 'other'
+  bucket: 'feedback' | 'samples' | 'pattern_definition' | 'blind' | 'other'
   editable: boolean
   rec: { lines?: readonly AnnLine[]; note?: string; note_exits?: readonly NoteExit[] }
   owner?: string
@@ -74,7 +76,9 @@ function textRecords(state: AnnState): TextRec[] {
   }
   for (const p of state.patterns) {
     const rec = p.definition_lines ? { lines: p.definition_lines as AnnLine[] } : { note: p.definition }
-    if (rec.lines || rec.note) out.push({ kind: 'pattern_definition', bucket: 'other', editable: false, rec })
+    if (rec.lines || rec.note) {
+      out.push({ kind: 'pattern_definition', bucket: 'pattern_definition', editable: !p.definition?.includes('\r'), rec })
+    }
   }
   for (const f of state.features) {
     if (f.definition) {
@@ -84,6 +88,9 @@ function textRecords(state: AnnState): TextRec[] {
   }
   return out
 }
+
+/** 能改的记录的种类 → 认引用的记录种类(pattern 改的是它的定义)。 */
+const mentionKindOf = (k: Touched['kind']): MentionKind => (k === 'pattern' ? 'pattern_definition' : k)
 
 /** 别的特征现在的名字(去掉首尾空白):这些字改名后照旧有特征叫,写着它们的不换、不算断开。 */
 const keptNames = (state: AnnState, fid: string): Set<string> =>
@@ -122,7 +129,7 @@ function target(r: AnnRead, fid: string, typed: string): { f: AnnFeature; to: st
 
 /** 改名前报的数(见模块说明);markFirst 为真时按先把能标的标上算。 */
 export function renameCounts(r: AnnRead, fid: string, markFirst: boolean): RenameCounts {
-  const out: RenameCounts = { feedback: 0, samples: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
+  const out: RenameCounts = { feedback: 0, samples: 0, pattern_definition: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
   if (!r.state.features.some(f => f.id === fid)) return out
   const kept = keptNames(r.state, fid)
   const words = new Set(renamedWords(r, fid))
@@ -209,7 +216,7 @@ function renamedRecords(r: AnnRead, fid: string, to: string, markFirst: boolean)
   const words = renamedWords(r, fid)
   const kept = keptNames(r.state, fid)
   for (const t of all.values()) {
-    const ms = markFirst ? lineMentions(r, { kind: t.kind, rec: { lines: t.lines } }) : []
+    const ms = markFirst ? lineMentions(r, { kind: mentionKindOf(t.kind), rec: { lines: t.lines } }) : []
     t.lines.forEach((l, k) => {
       const spans = (ms[k] ?? []).filter(m => breaks(m, fid, kept)).map(m => [m.s, m.e] as [number, number])
       if (!spans.length && !l.body.some(x => isAtomPart(x) && words.includes(x.atom))) return

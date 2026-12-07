@@ -186,7 +186,7 @@ const SAME_NAME_TIP = bi('same_name: in these places words you marked by hand (�
 const SAME_NAME_PLACES_TIP = bi('places that count as this 特征 this way (feedback, samples, blind marks)',
                                 '这样算到这个特征上的处数（feedback、sample、盲看标记）')
 const SAME_NAME_OK_TIP = bi('seen; do not show this again in this browser', '看过了；这个浏览器里不再显示')
-const TO_TEXT_PLACES_TIP = bi('places changed (feedback and samples)', '改了的处数（feedback 与 sample）')
+const TO_TEXT_PLACES_TIP = bi('places changed (feedback, samples and pattern 定义)', '改了的处数（feedback、sample 与 pattern 定义）')
 const TO_TEXT_UNDO_TIP = bi('bring the 主动引用 back in those places (lines changed since then are left as they are) and turn '
   + 'the 自动匹配 of their 特征 back on',
                             '在那几处恢复主动引用（之后又改过的行不动），并重新打开它们那个特征的自动匹配')
@@ -205,22 +205,23 @@ const placesN = computed(() => {
 })
 /** 撤销这次改名会弄出两个同名的特征(原来的名字眼下已被别的特征叫着):undo 点不了 */
 const renameUndoBlocked = computed(() => !!ann.lastToText && !!ann.state && undoBlocked(ann.state, ann.lastToText.record))
-const RENAME_TIP = bi('the last rename: this 特征 got a new name, and its 主动引用 in feedback and samples changed with it '
-  + '(blind marks kept the old name)',
-                      '最近一次 rename：这个特征改了名，feedback、sample 里主动引用它的字一起换了（盲看标记照原样留着旧名）')
-const RENAME_PLACES_TIP = bi('places whose words were changed (feedback and samples; each 引用 counts once)',
-                             '换了字的处数（feedback 与 sample；一处引用算一处）')
+const RENAME_TIP = bi('the last rename: this 特征 got a new name, and its 主动引用 in feedback, samples and pattern 定义 changed '
+  + 'with it (blind marks kept the old name)',
+                      '最近一次 rename：这个特征改了名，feedback、sample、pattern 定义里主动引用它的字一起换了（盲看标记照原样'
+  + '留着旧名）')
+const RENAME_PLACES_TIP = bi('places whose words were changed (feedback, samples and pattern 定义; each 引用 counts once)',
+                             '换了字的处数（feedback、sample 与 pattern 定义；一处引用算一处）')
 const RENAME_UNDO_TIP = bi('change the 特征名 back to the old one and put the old words back in those places (lines changed '
   + 'since then are left as they are)',
                            '把特征名改回原来的，并在那几处换回原来的字（之后又改过的行不动）')
 const RENAME_UNDO_TAKEN_TIP = bi('undo: off — another 特征 now has the old name; undoing would make two 特征 with the same name',
                                  'undo：点不了——现在已有别的特征叫原来的名字，撤了就有两个同名的特征')
 const RENAME_OK_TIP = bi('hide; this rename can no longer be undone', '收起；这次 rename 就不能再撤销了')
-const CURRENT_TIP = bi('the last to current: the 主动引用 written in earlier names of this 特征 in feedback and samples were '
-  + 'changed to its current name (blind marks kept the old name)',
-                       '最近一次 to current：feedback、sample 里写着这个特征以前名字的主动引用换成了它现在的名字（盲看标记照原样'
-  + '留着旧名）')
-const CURRENT_PLACES_TIP = bi('places changed (feedback and samples)', '改了的处数（feedback 与 sample）')
+const CURRENT_TIP = bi('the last to current: the 主动引用 written in earlier names of this 特征 in feedback, samples and '
+  + 'pattern 定义 were changed to its current name (blind marks kept the old name)',
+                       '最近一次 to current：feedback、sample、pattern 定义里写着这个特征以前名字的主动引用换成了它现在的名字'
+  + '（盲看标记照原样留着旧名）')
+const CURRENT_PLACES_TIP = bi('places changed (feedback, samples and pattern 定义)', '改了的处数（feedback、sample 与 pattern 定义）')
 const CURRENT_UNDO_TIP = bi('put the earlier names back in those places (lines changed since then are left as they are)',
                             '在那几处换回原来的旧名（之后又改过的行不动）')
 const CURRENT_OK_TIP = bi('hide; this to current can no longer be undone', '收起；这次 to current 就不能再撤销了')
@@ -246,13 +247,13 @@ const merged = computed(() => {
            blocked: !!ann.state && unmergeBlocked(ann.state, rec) }
 })
 const MERGE_TIP = bi('the last merge: the first 特征 went into the second; its boxes and attributes switched to the second, its '
-  + '主动引用 in feedback and samples changed to the name of the second (blind marks kept the old name), and it was removed '
-  + 'with its 定义',
-                     '最近一次 merge：前一个特征并进了后一个；它的框和属性改指后一个，feedback、sample 里主动引用它的字换成了'
-  + '后一个的名字（盲看标记照原样留着），它连同定义拿掉了')
+  + '主动引用 in feedback, samples and pattern 定义 changed to the name of the second (blind marks kept the old name), and it '
+  + 'was removed with its 定义',
+                     '最近一次 merge：前一个特征并进了后一个；它的框和属性改指后一个，feedback、sample、pattern 定义里主动引用它的字'
+  + '换成了后一个的名字（盲看标记照原样留着），它连同定义拿掉了')
 const MERGE_BOXES_TIP = bi('boxes changed by the merge: as feature / as attr', '这次 merge 改动的框：as feature / as attr')
-const MERGE_PLACES_TIP = bi('places n: places (feedback and samples) whose 主动引用 changed to the name of the second 特征',
-                            'places n：主动引用的字换成后一个特征名字的处数（feedback 与 sample）')
+const MERGE_PLACES_TIP = bi('places n: places (feedback, samples and pattern 定义) whose 主动引用 changed to the name of the '
+  + 'second 特征', 'places n：主动引用的字换成后一个特征名字的处数（feedback、sample 与 pattern 定义）')
 const MERGE_UNDO_TIP = bi('split back: the first 特征 returns with its 定义, the changed boxes revert, and the changed words get '
   + 'their old 主动引用 back (lines edited since then are left as they are)',
                           '拆回去：前一个特征连同定义回来，改过的框复原，换掉的字换回原来的主动引用（之后又改过的行不动）')

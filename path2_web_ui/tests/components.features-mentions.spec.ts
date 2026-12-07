@@ -123,19 +123,23 @@ describe('features 页:主动引用与 merge', () => {
       .toEqual(['feature:w-pc-3:del'])
   })
 
-  it('被并的那个在 pattern 定义里有主动引用:预览另写 pattern_definition×1,merge 点不了、悬停写明,不写一批', async () => {
+  it('被并的那个在 pattern 定义里有主动引用:预览另写 pattern_definition×1,照样能并,定义里的字同一批换成留下那个的名字(票 17)', async () => {
     fake.read.state.patterns = [{ name: 'p', definition: '右侧持续阴跌', definition_lines: [{ body: ['右侧', { atom: '持续阴跌' }] }] }]
     const w = await setup()
     await merge(w, '持续阴跌').setValue('w-pc-1')
     const pv = w.get('[data-testid="merge-preview"]')
     expect(pv.get('[data-testid="merge-from-marked"]').text()).toBe('marked×2')
     expect(pv.get('[data-testid="merge-from-pattern"]').text()).toBe('pattern_definition×1')
+    expect(pv.get('[data-testid="merge-from-pattern"]').attributes('title')).toContain('the plain text of the 定义 with them')
     const btn = pv.get('[data-testid="merge-apply"]')
-    expect(btn.attributes('disabled')).toBeDefined()
-    expect(btn.attributes('title')).toMatch(/^merge: off for now — a pattern 定义 marks the first 特征 by hand/)
-    useAnnotationStore().applyMerge('w-pc-2', 'w-pc-1')
+    expect(btn.attributes('disabled')).toBeUndefined()
+    expect(btn.attributes('title')).toContain('feedback, samples and pattern 定义 change to the name of the second')
+    await btn.trigger('click')
     await useAnnotationStore().flushed()
-    expect(fake.batches).toEqual([])
+    expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}:${o.value === null ? 'del' : 'put'}`))
+      .toEqual(['feedback:f-pc-5:put', 'feedback:f-pc-6:put', 'pattern:p:put', 'feature:w-pc-2:del'])
+    expect(fake.batches[0].find((o: AnnOp) => o.kind === 'pattern')!.value)
+      .toEqual({ name: 'p', definition: '右侧横盘', definition_lines: [{ body: ['右侧', { atom: '横盘' }] }] })
   })
 
   it('有框的并进别的:框改指留下的,一批里先框后删', async () => {

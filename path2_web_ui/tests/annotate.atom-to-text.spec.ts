@@ -1,8 +1,9 @@
 // 一个原子在所有地方一起退回普通文字(src/annotate/atomToText.ts;原子反馈 spec 第 7 节侧栏 feedback 页的 all to text):
-// - 用到它的各处分四类(当前 pattern 的反馈、样本、别的 pattern 的反馈、盲看标记),一处 = 一条记录;
+// - 用到它的各处分五类(当前 pattern 的反馈、样本、别的 pattern 的反馈、pattern 定义、盲看标记),一处 = 一条记录;
 // - 一个特征的主动引用写着几种字(现在的名字、旧名)时,几种字一起算、一起退回;
 // - 退回这一批:用户自己挑的反馈(不分 pattern)与样本里的这个原子都换成普通文字,相邻字串并成一个,note 不变,行首、
-//   共享标识、其余键不动;共享同一行的各处改完仍一样;盲看标记、别的原子、旧形状的反馈不碰;
+//   共享标识、其余键不动;共享同一行的各处改完仍一样;盲看标记、别的原子、旧形状的反馈不碰;pattern 定义里的同样退回,
+//   纯文字不变,最后一处原子、退出没了就不带 definition_lines(票 17);
 // - 撤销:只换回现在还是退回后那样的行,之后改过的行、删掉的记录不动;换回的共享行,之后又挑来共享它的别处一起换回。
 // 特征改名(同样这几处换字)另见 annotate.feature-rename.spec.ts。
 // 套用 model.ts 的乐观重放(applyOps)核对写出去的值;后端的校验在 e2e/feedback-atom-to-text.spec.ts 里真存一遍。
@@ -60,12 +61,13 @@ const fbOf = (r: AnnRead, id: string) => allFb(r).find(f => f.id === id)!
 const smpOf = (r: AnnRead, id: string) => r.state.charts.flatMap(c => c.samples).find(s => s.id === id)!
 
 describe('用到它的各处', () => {
-  it('分四类,一处 = 一条记录;旧形状的反馈没有原子不算', () => {
+  it('分五类,一处 = 一条记录;旧形状的反馈没有原子不算', () => {
     expect(atomPlaces(read().state, [X], 'W底')).toEqual({
-      group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-3'], other: ['f-pc-5'], blind: ['f-pc-6'],
+      group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-3'], other: ['f-pc-5'], patterns: [], blind: ['f-pc-6'],
     })
     // f-pc-9 的盲看标记里 X 是普通字,不算
-    expect(atomPlaces(read().state, ['缩量'], 'W底')).toEqual({ group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-2'], other: [], blind: [] })
+    expect(atomPlaces(read().state, ['缩量'], 'W底'))
+      .toEqual({ group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-2'], other: [], patterns: [], blind: [] })
   })
   it('当前 pattern 为 unsorted 时用户自己挑的反馈都算别的 pattern', () => {
     expect(atomPlaces(read().state, [X], null).other).toEqual(['f-pc-1', 'f-pc-4', 'f-pc-5'])
@@ -89,7 +91,7 @@ describe('退回这一批', () => {
     expect(smpOf(after, 's-pc-1').note).toBe(`回踩${X}`)
     expect(smpOf(after, 's-pc-3').lines).toEqual([{ body: [X] }])
     expect(fbOf(after, 'f-pc-6')).toEqual(fbOf(r, 'f-pc-6'))                      // 盲看标记照原样
-    expect(atomPlaces(after.state, [X], 'W底')).toEqual({ group: [], samples: [], other: [], blind: ['f-pc-6'] })
+    expect(atomPlaces(after.state, [X], 'W底')).toEqual({ group: [], samples: [], other: [], patterns: [], blind: ['f-pc-6'] })
     expect(toTextOps(after, [X])).toEqual([])                                       // 再退一次没什么可改
   })
   it('记下改了哪几条记录的哪几行、改前改后', () => {
@@ -106,12 +108,55 @@ describe('退回这一批', () => {
     expect(rec.atom).toBe('新名')
     expect(rec.places[0].lines[0]).toEqual({ k: 0, before: [{ atom: X }, '后又', { atom: '缩量' }], after: [`${X}后又缩量`] })
     expect(atomPlaces(r.state, [X, '缩量'], 'W底'))
-      .toEqual({ group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-2', 's-pc-3'], other: ['f-pc-5'], blind: ['f-pc-6'] })
+      .toEqual({ group: ['f-pc-1', 'f-pc-4'], samples: ['s-pc-1', 's-pc-2', 's-pc-3'], other: ['f-pc-5'], patterns: [],
+                 blind: ['f-pc-6'] })
     const after = applyOps(r, toTextOps(r, [X, '缩量']))
     expect(fbOf(after, 'f-pc-4').lines![0].body).toEqual([`${X}后又缩量`])
-    expect(atomPlaces(after.state, [X, '缩量'], 'W底')).toEqual({ group: [], samples: [], other: [], blind: ['f-pc-6'] })
+    expect(atomPlaces(after.state, [X, '缩量'], 'W底')).toEqual({ group: [], samples: [], other: [], patterns: [], blind: ['f-pc-6'] })
     const back = applyOps(after, undoToTextOps(after, rec))
     expect(JSON.stringify(back.state)).toBe(JSON.stringify(r.state))
+  })
+})
+
+describe('pattern 定义(票 17)', () => {
+  /** W底 的定义两行,第一行 {X} 与 {缩量},第二行一处退出;「其它」的定义只有 {X};「空」没写定义 */
+  function withDefs(): AnnRead {
+    const r = read()
+    r.state.patterns = [
+      { name: 'W底', definition: `底部${X}后缩量\n不是放量`,
+        definition_lines: [{ body: ['底部', { atom: X }, '后', { atom: '缩量' }] }, { body: ['不是', { exit: '放量' }] }] },
+      { name: '其它', definition: `要${X}`, flags: [{ feature: 'w-pc-1', mapping_row: 2 }],
+        definition_lines: [{ body: ['要', { atom: X }] }] },
+      { name: '空' },
+    ]
+    r.revs.pattern = { W底: 'rp1', 其它: 'rp2' }
+    return r
+  }
+  it('用到它的 pattern 定义单列一类(一个定义算一处)', () => {
+    expect(atomPlaces(withDefs().state, [X], 'W底').patterns).toEqual(['W底', '其它'])
+    expect(atomPlaces(withDefs().state, ['缩量'], 'W底').patterns).toEqual(['W底'])
+  })
+  it('退回:定义里的原子换成普通的字、纯文字一字不变;最后一处标记没了就不带 definition_lines;其余键照旧;撤销逐字换回', () => {
+    const r = withDefs()
+    const rec = toTextRecord(r.state, X)
+    expect(rec.places.filter(p => p.kind === 'pattern').map(p => p.id)).toEqual(['W底', '其它'])
+    const ops = toTextOps(r, [X]).filter(o => o.kind === 'pattern')
+    expect(ops).toEqual([
+      { kind: 'pattern', id: 'W底', base: 'rp1', value: { name: 'W底', definition: `底部${X}后缩量\n不是放量`,
+        definition_lines: [{ body: [`底部${X}后`, { atom: '缩量' }] }, { body: ['不是', { exit: '放量' }] }] } },
+      { kind: 'pattern', id: '其它', base: 'rp2',
+        value: { name: '其它', definition: `要${X}`, flags: [{ feature: 'w-pc-1', mapping_row: 2 }] } },
+    ])
+    const after = applyOps(r, toTextOps(r, [X]))
+    expect(after.state.patterns[1]).toEqual({ name: '其它', definition: `要${X}`, flags: [{ feature: 'w-pc-1', mapping_row: 2 }] })
+    expect(after.state.patterns[2]).toEqual({ name: '空' })
+    const back = applyOps(after, undoToTextOps(after, rec))
+    expect(back.state.patterns).toEqual(r.state.patterns)
+  })
+  it('定义里有回车符的 pattern 不碰(带不了引用)', () => {
+    const r = withDefs()
+    r.state.patterns.push({ name: '回车', definition: `a\r\n${X}` })
+    expect(toTextOps(r, [X]).some(o => o.id === '回车')).toBe(false)
   })
 })
 

@@ -19,7 +19,7 @@
     <div class="ann-row">
       <span class="ann-grow" />
       <button type="button" class="ann-btn" data-testid="merge-apply" :disabled="off"
-              :title="tipText(heldTip ?? (sides.from.pattern ? PATTERN_OFF_TIP : fromRename ? RENAME_APPLY_TIP : APPLY_TIP))"
+              :title="tipText(heldTip ?? (fromRename ? RENAME_APPLY_TIP : APPLY_TIP))"
               @click="apply">merge</button>
       <button type="button" class="ann-btn" data-testid="merge-cancel" :title="tipText(CANCEL_TIP)"
               @click="emit('cancel')">cancel</button>
@@ -35,8 +35,8 @@
  * - 两行:被并的那个(from)和留下的那个(into,前面一个 →),各写 box×n · attr×m(用它的框、把它记成属性的框)和
  *   marked×n(原话里主动引用它的处数,盲看标记里的、写着旧名的也算;一处 = 一条记录);被并的那个盲看标记里还有时
  *   另写 blind_kept×n(合并后照原样留着、从此没接上);被并的那个在 pattern 定义里有主动引用时另写
- *   pattern_definition×n,merge 点不了(合并还不换 pattern 定义里的字,并了那几处就悄悄断开)。数照当前显示的状态现算
- *   (annotate/featureMerge.ts 的 mergeSides)。
+ *   pattern_definition×n(一个 pattern 的定义算一处;合并后那几处的字换成留下那个的名字,定义的纯文字跟着变)。数照当前
+ *   显示的状态现算(annotate/featureMerge.ts 的 mergeSides)。
  * - merge:并,发出 done;有面板开着没存时点不了(合并要换原话里的字,同改名),悬停写先存或关掉哪一样。合并后选中的
  *   样本 note 没改动时按存下的重开,开着的对照窗认的是被并的那个时换成留下的那个。cancel 发出 cancel。
  * - fromRename:从改名打开时悬停多写一句「这个名字是别的特征的」。
@@ -58,8 +58,8 @@ const sampleNote = useSampleNoteStore()
 const peek = useAtomPeekStore()
 const openDrafts = useOpenDrafts()
 const held = computed(() => openDrafts.value.length > 0)
-/** merge 点不了:有面板开着没存,或被并的那个在 pattern 定义里有主动引用 */
-const off = computed(() => held.value || sides.value.from.pattern > 0)
+/** merge 点不了:有面板开着没存 */
+const off = held
 const heldTip = computed<Bi | null>(() => openDraftsTip(openDrafts.value))
 
 const EMPTY: MergeSide = { box: 0, attr: 0, marked: 0, blind: 0, pattern: 0 }
@@ -92,18 +92,16 @@ const INTO_MARKED_TIP = bi('marked×n: places whose own words mark this 特征 b
                            'marked×n：原话里亲手标了这个特征的处数（主动引用；所有 pattern 的 feedback、sample、盲看标记）；'
   + '它们不变')
 const APPLY_TIP = bi('merge: the first 特征 goes into the second. Its boxes and attributes switch to the second, its 主动引用 in '
-  + 'feedback and samples change to the name of the second, and it is removed together with its 定义; the 定义 of the second '
-  + 'stays. Saved in one batch; undo is at the top of the chart, unmerge stays below the second on the features page',
-                     'merge：把前一个特征并进后一个。它的框和属性改指后一个，feedback、sample 里主动引用它的字换成后一个的名字，'
-  + '它连同定义拿掉；后一个的定义不变。一批存完；图上方有 undo，features 页后一个的下面留着 unmerge')
+  + 'feedback, samples and pattern 定义 change to the name of the second, and it is removed together with its 定义; the 定义 '
+  + 'of the second stays. Saved in one batch; undo is at the top of the chart, unmerge stays below the second on the features page',
+                     'merge：把前一个特征并进后一个。它的框和属性改指后一个，feedback、sample、pattern 定义里主动引用它的字换成'
+  + '后一个的名字，它连同定义拿掉；后一个的定义不变。一批存完；图上方有 undo，features 页后一个的下面留着 unmerge')
 const RENAME_APPLY_TIP = biJoin([bi('this name belongs to another 特征, so the rename is a merge. ',
                                      '这个名字是另一个特征的，改成它就是合并。'), APPLY_TIP])
-const FROM_PATTERN_TIP = bi('pattern_definition×n: pattern 定义 that mark this 特征 by hand (主动引用)',
-                            'pattern_definition×n：亲手标了这个特征的 pattern 定义（主动引用）的条数')
-const PATTERN_OFF_TIP = bi('merge: off for now — a pattern 定义 marks the first 特征 by hand, and merging does not yet change '
-  + 'the words in pattern 定义 (a later change will), so that mark would quietly lose its 特征',
-                           'merge：暂时点不了——有 pattern 定义亲手标了前一个特征，合并还不换 pattern 定义里的字，并了那一处就'
-  + '悄悄没接上（以后的改动会管到 pattern 定义）')
+const FROM_PATTERN_TIP = bi('pattern_definition×n: pattern 定义 that mark this 特征 by hand (主动引用). After the merge those '
+  + 'words change to the name of the other 特征, and the plain text of the 定义 with them',
+                            'pattern_definition×n：亲手标了这个特征的 pattern 定义（主动引用）的条数。合并后那几处的字换成另一个'
+  + '特征的名字，定义的纯文字跟着变')
 const CANCEL_TIP = bi('do nothing', '不改')
 </script>
 

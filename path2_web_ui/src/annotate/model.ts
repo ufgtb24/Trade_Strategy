@@ -128,8 +128,8 @@ export interface AnnSample {
   /** 文字之外的退出(只给不带 lines 的旧写法 note;带 lines 的退出存在行里) */
   note_exits?: NoteExit[]
 }
-/** pattern:名字、定义的纯文字、flags;definition_lines 是带引用的定义(各行 {body},连起来等于 definition;页面还不写它,
- *  读得到时照原样带着)。 */
+/** pattern:名字、定义的纯文字、flags;definition_lines 是带引用的定义(各行 {body},连起来等于 definition;一处原子、
+ *  退出都没有时不带;读写见 patternLines、withDefinitionLines、patternValue)。 */
 export interface AnnPattern {
   name: string
   definition?: string
@@ -460,6 +460,49 @@ export function featureValue(f: AnnFeature): Record<string, unknown> {
   if (f.definition) v.definition = f.definition
   if (f.auto_match === false) v.auto_match = false
   if (f.definition && f.definition_exits?.length) v.definition_exits = copyNoteExits(f.definition_exits)
+  return v
+}
+
+// ── pattern 定义(规格 `.scratch/feature-unification/spec.md` 第 3 节「pattern 定义里的主动引用」) ──
+// 纯文字 definition 照旧一字不变;带引用的各行另存在 definition_lines(每行只有 body,不挂行首),definition 等于各行的字
+// 用换行连起来;一处原子、退出都没有就不带 definition_lines(后端 store.py「退出、自动匹配开关、pattern 定义里的引用」,
+// 对不上整批拒收)。页面上写 pattern 的地方(定义的编辑器、改名、合并、all to text、换成现名与它们的撤销)都经下面三个函数。
+
+/** pattern 定义的各行:存了带引用的(definition_lines)就是它(拷一份);没存的由纯文字按换行拆,每行一个字串(空行为
+ *  空的原话);没有定义为 []。同后端 store.definition_lines。 */
+export function patternLines(p: AnnPattern): AnnLine[] {
+  if (p.definition_lines) return p.definition_lines.map(l => ({ body: copyBody(l.body) }))
+  if (!p.definition) return []
+  return p.definition.split('\n').map(t => ({ body: t ? [t] : [] }))
+}
+
+/** pattern 定义的这几行里有没有原子或退出(有才带 definition_lines)。 */
+const hasMarks = (lines: readonly { body: readonly AnnBodyPart[] }[]) =>
+  lines.some(l => l.body.some(e => typeof e !== 'string'))
+
+/**
+ * pattern 换上这几行定义,其余键不变:definition 由各行连出(linesNote,不 trim);各行有原子或退出时 definition_lines
+ * 存各行(只留 body),没有时不带;连出空串时 definition、definition_lines 都不带(拿掉定义)。
+ */
+export function withDefinitionLines(p: AnnPattern, lines: readonly { body: readonly AnnBodyPart[] }[]): AnnPattern {
+  const next: AnnPattern = { ...p }
+  delete next.definition
+  delete next.definition_lines
+  const kept = lines.map(l => ({ body: copyBody(l.body) }))
+  const text = linesNote(kept)
+  if (!text) return next
+  next.definition = text
+  if (hasMarks(kept)) next.definition_lines = kept
+  return next
+}
+
+/** pattern 存进操作的值:定义为空不写;flags 有才写(拷一份);definition_lines 有才写(拷一份,每行只有 body)。键序同
+ *  后端(name、definition、flags、definition_lines)。 */
+export function patternValue(p: AnnPattern): Record<string, unknown> {
+  const v: Record<string, unknown> = { name: p.name }
+  if (p.definition) v.definition = p.definition
+  if (p.flags !== undefined) v.flags = p.flags.map(f => ({ feature: f.feature, mapping_row: f.mapping_row }))
+  if (p.definition && p.definition_lines) v.definition_lines = p.definition_lines.map(l => ({ body: copyBody(l.body) }))
   return v
 }
 
