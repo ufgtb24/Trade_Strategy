@@ -48,10 +48,11 @@
     <div v-if="deleted" class="notice" data-testid="notice-undo" :data-kind="deleted.kind" :title="tipText(UNDO_TIP)">
       <span class="key">deleted</span><span class="val">{{ deleted.kind }}</span>
       <span v-if="deleted.feature" class="biz">{{ deleted.feature }}</span>
-      <span class="key">{{ deleted.text }}</span>
+      <span v-if="deleted.text" class="key">{{ deleted.text }}</span>
       <span v-if="deleted.boxes" class="key" :title="tipText(BOXES_TIP)">+{{ deleted.boxes }} {{ deleted.boxes === 1 ? 'box' : 'boxes' }}</span>
       <span v-if="ann.lastDeletion?.cutsKept" class="key" data-testid="notice-cuts-kept" :title="tipText(CUTS_KEPT_TIP)">annotated cut kept</span>
-      <button type="button" class="ok" data-testid="notice-undo-btn" :title="tipText(UNDO_BTN_TIP)"
+      <button type="button" class="ok" data-testid="notice-undo-btn" :disabled="deleted.nameTaken"
+              :title="tipText(deleted.nameTaken ? UNDO_NAME_TAKEN_TIP : UNDO_BTN_TIP)"
               @click="ann.undoDeletion()">undo</button>
       <button type="button" class="ok" data-testid="notice-undo-ok" :title="tipText(UNDO_OK_TIP)"
               @click="ann.lastDeletion = null">ok</button>
@@ -106,9 +107,11 @@
  * - save rejected:这次保存没通过后端的校验(比如另一台机器同步来的修改让这个框成了某个样本的成员框,
  *   改起止就越过了那个样本日)。每条原因写出 code 和它说的是哪个框、哪个样本(按重读后的状态),悬停看后端的原话;
  *   这次改动没有保存,一直显示到点 ok。
- * - deleted … undo:最近一次删框、删样本(连同一并删的框数)、删反馈,点 undo 放回(规则见 stores/annotation.ts
- *   的模块说明);再删一次换成新的,撤过、点 ok(放弃撤销)或刷新后消失。删的反馈行首上拨过切法时多一句
- *   annotated cut kept:切法记录是另一种记录,删反馈不删它(悬停写几份)。
+ * - deleted … undo:最近一次删框、删样本(连同一并删的框数)、删反馈、删特征(特征页删空着的特征,写 deleted feature
+ *   与特征名),点 undo 放回(规则见 stores/annotation.ts 的模块说明);再删一次换成新的,撤过、点 ok(放弃撤销)或刷新后
+ *   消失。删的反馈行首上拨过切法时多一句 annotated cut kept:切法记录是另一种记录,删反馈不删它(悬停写几份)。删的特征
+ *   的名字眼下已被别的特征用了(删后又标了同样的字、保存时补建了一条,或别的特征改成了这个名字)时 undo 点不了,
+ *   悬停写明:放回去就有两个同名的。
  * - to text … undo(改原子的字 `rename` 时写 rename <旧字> → <新字> … undo,同一行、同一份记录):最近一次在侧栏 feedback 页
  *   把一个原子在所有地方一起退回普通文字(`all to text`)或换了字,写原子的字与改了几处(`all to text` 同一批关掉了
  *   它那个特征的自动匹配时多写 auto_match: false,undo 一起重新打开),
@@ -120,6 +123,7 @@ import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useDirectLinkStore } from '../stores/directLinks'
 import { findBox, findFeedback, findSample, type AnnConflict } from '../annotate/model'
+import { nameTakenByOther } from '../annotate/featureRecords'
 import { sampleLetters, sampleTag, triOf } from '../annotate/samples'
 import type { SaveProblem } from '../stores/annotation'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -179,6 +183,8 @@ function undoToText(): void {
 }
 const UNDO_BTN_TIP = bi('put back what this delete removed', '放回这次删掉的东西')
 const UNDO_OK_TIP = bi('hide; this delete can no longer be undone', '收起；这次删除就不能再撤销了')
+const UNDO_NAME_TAKEN_TIP = bi('undo: off — another 特征 now has this name; putting this one back would make two 特征 with '
+  + 'the same name', 'undo：点不了——现在已有别的特征叫这个名字，放回去就有两个同名的特征')
 /** annotated cut kept 的悬停:删的反馈行首上拨过的切法记录还在,几份 */
 const CUTS_KEPT_TIP = computed<Bi>(() => {
   const n = ann.lastDeletion?.cutsKept ?? 0
@@ -186,16 +192,23 @@ const CUTS_KEPT_TIP = computed<Bi>(() => {
     + 'a 切法记录 is a record of its own, deleting the feedback does not delete it',
             `这条 feedback 的行首上拨过的切法记录还留着（${n}）：切法记录是单独的一种记录，删 feedback 不会删它`)
 })
-/** 最近一次删除写成一行:删的是什么(框带特征名)、股票与日期、一并删了几个框。 */
+/** 最近一次删除写成一行:删的是什么(框带特征名,特征写它的名字)、股票与日期、一并删了几个框;nameTaken 是删的特征的
+ *  名字眼下已被别的特征用了(undo 点不了)。 */
 const deleted = computed(() => {
   const rec = ann.lastDeletion
   const head = rec?.removed[0]
   if (!rec || !head) return null
   const v = head.value
+  if (head.kind === 'feature') {
+    const nameTaken = !!ann.state && nameTakenByOther(ann.state, v.id, v.name)
+    return { kind: 'feature', feature: v.name as string, text: '', boxes: 0, nameTaken }
+  }
   const boxes = head.kind === 'sample' ? rec.removed.filter(x => x.kind === 'box').length : 0
-  if (head.kind === 'sample') return { kind: 'sample', feature: null, text: `${v.symbol} ${triOf(v.judgment)} ${v.date}`, boxes }
+  if (head.kind === 'sample') {
+    return { kind: 'sample', feature: null, text: `${v.symbol} ${triOf(v.judgment)} ${v.date}`, boxes, nameTaken: false }
+  }
   const feature = head.kind === 'box' && v.feature ? ann.nameOf(v.feature) : null
-  return { kind: head.kind, feature, text: `${v.symbol} ${v.start} – ${v.end}`, boxes }
+  return { kind: head.kind, feature, text: `${v.symbol} ${v.start} – ${v.end}`, boxes, nameTaken: false }
 })
 
 const URL_FORMS = bi('url forms: #symbol=<code>&date=<YYYY-MM-DD>, '

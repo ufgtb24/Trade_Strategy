@@ -33,6 +33,11 @@
  * 合并与拆回:合并是一批操作(改写涉及的框、删掉被并的词)。还能拆回的合并由后端从标注文件里认出来
  * (读结果的 merges),刷新、换机器后照样能拆回;拆回再写一批,把词用原编号放回、把框改回去。
  *
+ * 删空着的特征(deleteFeature,特征页的 delete):只有没有框、属性、定义、主动引用、也没对到 node 的特征能删,一批只删
+ * 这一条记录;可撤,撤销放在「最近一次删除」里(见下「删样本与撤销删除」)。拦在页面这一层:对到 node 记在 app 的
+ * mapping 里,存储读不到;合并也是一批删掉一个特征(连同定义,盲看标记里的主动引用照旧写着它的名字),存储分不出
+ * 这一批是合并还是单独删。
+ *
  * 反馈(spec 6.13,在 compare 里作答,侧栏 feedback 页 annotate 下也看得到;面板状态、状态接口在 stores/feedback.ts):
  * - saveFeedback:新建或改一条反馈(都写整条记录;一行一行写的带 lines,note、nodes 由它派生,见
  *   annotate/feedback.ts 的 draftToFeedback)。pattern 取当前 pattern;app_id、app_ver 取这只股票在
@@ -51,7 +56,7 @@
  * - deleteSample 可以带上几个框一起删(样本页先问「只服务它的框」要不要一并删,见 annotate/samples.ts 的
  *   boxesOnlyFor);框的删法同 deleteBox,但同一批一起删的框之间不清 attach(对同一个框既删又改,后端按
  *   duplicate_op 整批拒收);
- * - 删框、删样本、删反馈后记下「最近一次删除」(lastDeletion:删前的值,以及这一批顺带从样本成员里拿掉的框、
+ * - 删框、删样本、删反馈、删特征后记下「最近一次删除」(lastDeletion:删前的值,以及这一批顺带从样本成员里拿掉的框、
  *   顺带拿掉的 attach),界面上一行 deleted … undo。undoDeletion 另写一批:被删的对象用原编号写回原值(base 取
  *   当前 rev,同拆回合并);顺带改过的对象只把拿掉的那一项加回它的当前值,不整值覆盖(删之后的修改不被冲掉)。
  *   再删一次就换成新的;撤过、这次删除没保存成(被拒或保存时已没什么可删)或刷新后消失。
@@ -102,7 +107,8 @@ import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { renameOps, renameRecord, toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
 import {
-  autoMatchOps, backfillNames, backfillOps, featuresOfWord, upgradeSameName, wordIsNew, type SameName,
+  autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, upgradeSameName, usedBy,
+  wordIsNew, type SameName,
 } from '../annotate/featureRecords'
 import { useViewStore } from './view'
 
@@ -224,8 +230,9 @@ function deletionOps(r: AnnRead, sampleId: string | null, boxIds: readonly strin
   return ops
 }
 
-/** 一个框、样本、反馈或切法记录眼下存进文件的值(带 symbol);不在(已删、从没有过)为 null。 */
+/** 一个特征、框、样本、反馈或切法记录眼下存进文件的值(特征以外的带 symbol);不在(已删、从没有过)为 null。 */
 function storedValue(s: AnnState, kind: AnnKind, id: string): Record<string, unknown> | null {
+  if (kind === 'feature') { const f = s.features.find(x => x.id === id); return f ? featureValue(f) : null }
   if (kind === 'box') { const h = findBox(s, id); return h ? boxValue(h.chart.symbol, h.box) : null }
   if (kind === 'sample') { const h = findSample(s, id); return h ? sampleValue(h.chart.symbol, h.sample) : null }
   if (kind === 'feedback') { const h = findFeedback(s, id); return h ? feedbackValue(h.chart.symbol, h.feedback) : null }
@@ -341,7 +348,8 @@ function lineShareOps(r: AnnRead, fid: string, writes: readonly LineShareWrite[]
 
 /**
  * 撤销一次删除的那一批操作(在 r 上算):
- * - 被删的对象眼下不在就用原编号写回原值,base 取当前 rev(还在的不动:删除没保存成,或别处已放回);
+ * - 被删的对象眼下不在就用原编号写回原值,base 取当前 rev(还在的不动:删除没保存成,或别处已放回);删掉的特征,
+ *   眼下已有别的特征叫它的名字(删后又标了同样的字、保存时补建了一条,或别的特征改成了这个名字)就不放回,免得两条同名;
  *   写回的样本,成员里眼下已不在这只股票上或越过样本日的框不收回(否则后端拒收整批);
  *   写回的反馈属于某个 issue 且这个 issue 眼下还有别的处时,内容照那些处现在的写;行上带着共享标识的一行同样:
  *   那个共享眼下还有别的处时,那一行的原话照它们现在的写(行首不动);
@@ -351,7 +359,8 @@ function lineShareOps(r: AnnRead, fid: string, writes: readonly LineShareWrite[]
  * 删之后对这些对象的别的修改都留着。
  */
 function undoOps(r: AnnRead, rec: LastDeletion): AnnOp[] {
-  const back: AnnOp[] = rec.removed.filter(x => !storedValue(r.state, x.kind, x.id))
+  const back: AnnOp[] = rec.removed.filter(x => !storedValue(r.state, x.kind, x.id)
+    && !(x.kind === 'feature' && nameTakenByOther(r.state, x.id, x.value.name)))
     .map(x => ({ kind: x.kind, id: x.id, base: baseOf(r, x.kind, x.id), value: structuredClone(x.value) }))
   // 写回的反馈若属于某个 issue:这个 issue 眼下还有别的处时,内容照它们现在的写(删之后可能被 all 改过,
   // 照原值写回会和各处不一致、后端拒收整批);没有别的处就照原值。
@@ -1026,6 +1035,22 @@ export const useAnnotationStore = defineStore('annotation', () => {
     return 'ok'
   }
 
+  /**
+   * 删一个空着的特征(规格 `.scratch/feature-unification/spec.md` 第 5 节;空着的判法见 annotate/featureRecords.ts 的
+   * canDelete,mapped 是 mapping 里写了的特征编号,mappedFeatures 的结果,用点的那一刻的)。框、属性、定义、主动引用
+   * 在动作时和保存时各按当时的读结果判一次:保存时已不空(重读后另一台机器同步来了框、属性、定义或主动引用)就什么都
+   * 不写,也不留可撤的记录。可撤,和别的删除、退回共用同一份「最近一次」(lastDeletion)。选好的合并(pendingMerge)
+   * 用到它时一起清掉。
+   */
+  function deleteFeature(fid: string, mapped: ReadonlySet<string> | null): void {
+    const pm = pendingMerge.value
+    if (pm && (pm.from === fid || pm.into === fid)) pendingMerge.value = null
+    commitDeletion((r) => {
+      const u = usedBy(r, mapped).get(fid)
+      return u && canDelete(u) ? [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: null }] : []
+    })
+  }
+
   function previewMerge(from: string, into: string): MergePlan | null {
     return state.value ? mergePlan(state.value, from, into) : null
   }
@@ -1148,7 +1173,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
-    lastDeletion, undoDeletion, lastToText, atomToText, atomRename, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
+    lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, atomRename, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, reopenAutoMatch, sameName, ackSameName,
   }
 })

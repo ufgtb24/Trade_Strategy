@@ -23,6 +23,14 @@
  * 升级时的同名(upgradeSameName):旧版里标的原子和某个已有特征同名时,这几处算到了那个特征上。存储里分不出哪处是
  * 旧版标的,只能在这个浏览器第一次读到时数一遍(记号在 stores/annotation.ts);「已有特征」只算有框、属性或定义的,
  * 只有名字的那些多半是补建出来的。
+ *
+ * 空着的特征与特征页的分段(usedBy、featureSegment、canDelete;规格同上第 5、8 节):一个特征用在哪,看五样——
+ * 框、属性(框上记了 true 或 false 的)、定义、主动引用(同 markedPlaces)、对到 node(哪个 app 的 mapping 写了它的
+ * 编号,mappedFeatures)。五样都没有的是空着的,只有它能删(删的动作在 stores/annotation.ts 的 deleteFeature)。自动匹配
+ * 不算在内:字和名字一样、没标的那几处,删了之后不再算它。mapping 还没读到,或有一个 app 的 mapping 读不出(带着问题、
+ * 一个特征编号都没读出来)时,说不清对没对到 node,先不能删。
+ * 特征页按用在哪分三段:有框或属性的(box_attr);没有框和属性、但别的几样还用着的(words);空着的(empty),排最后。
+ * 每个特征恰好落一段;能删的只在 empty 段。
  */
 import { recordMentionLines } from './exits'
 import { mentions, trimName, type MentionKind } from './mentions'
@@ -190,6 +198,49 @@ export function autoMatchOps(r: AnnRead, fids: readonly string[], on: boolean): 
   }
   return ops
 }
+
+/**
+ * 一个特征眼下被什么用着:box、attr 是用它的框数、把它记成属性的框数(featureUsage),definition 是有没有写定义,marked
+ * 是主动引用了它的处数(markedPlaces),mapped 是有没有 app 的 mapping 写了它(说不清时为 null,见 mappedFeatures)。
+ */
+export interface UsedBy { box: number; attr: number; definition: boolean; marked: number; mapped: boolean | null }
+
+/** 特征页的一段:box_attr 有框或属性;words 没有框和属性,但有主动引用、定义或对到 node;empty 空着(能删)。 */
+export type FeatureSegment = 'box_attr' | 'words' | 'empty'
+
+/**
+ * 全部 app 的 mapping 里写了的特征编号。说不清时为 null:mappings 还没读到,或有一个 mapping 带着问题、一个特征编号
+ * 都没读出来(文件读不出、features 写坏了;后端这时给空的 features,里面写着哪些特征看不到)。
+ */
+export function mappedFeatures(mappings: readonly { features: Readonly<Record<string, string>>; problem: string | null }[] | null):
+  Set<string> | null {
+  if (mappings === null) return null
+  if (mappings.some(m => m.problem !== null && !Object.keys(m.features).length)) return null
+  return new Set(mappings.flatMap(m => Object.keys(m.features)))
+}
+
+/** 读结果 r 里每个特征被什么用着(规则见模块说明「空着的特征与特征页的分段」);mapped 是 mappedFeatures 的结果。 */
+export function usedBy(r: AnnRead, mapped: ReadonlySet<string> | null): Map<string, UsedBy> {
+  const usage = featureUsage(r.state)
+  const marked = markedPlaces(r)
+  return new Map(r.state.features.map(f => [f.id, {
+    box: usage.get(f.id)?.box ?? 0, attr: usage.get(f.id)?.attr ?? 0, definition: !!f.definition?.trim(),
+    marked: marked.get(f.id) ?? 0, mapped: mapped === null ? null : mapped.has(f.id),
+  }]))
+}
+
+/** 这个特征落在特征页的哪一段;说不清对没对到 node 时按没对到排(能不能删另看 canDelete)。 */
+export function featureSegment(u: UsedBy): FeatureSegment {
+  if (u.box || u.attr) return 'box_attr'
+  return u.definition || u.marked || u.mapped ? 'words' : 'empty'
+}
+
+/** 能不能删:空着的,并且说得清没对到 node。 */
+export const canDelete = (u: UsedBy): boolean => featureSegment(u) === 'empty' && u.mapped !== null
+
+/** 除了编号 id 那条,还有没有特征现在叫 name(去掉首尾空白比):撤销删除时有就不放回,免得两条同名。 */
+export const nameTakenByOther = (state: AnnState, id: string, name: string): boolean =>
+  state.features.some(f => f.id !== id && trimName(f.name) === trimName(name))
 
 /** 升级时同名的一个特征:编号、名字、主动引用了它的处数。 */
 export interface SameName { fid: string; name: string; places: number }
