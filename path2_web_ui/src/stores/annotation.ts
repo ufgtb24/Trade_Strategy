@@ -63,8 +63,8 @@
  *
  * 一个特征的主动引用在所有地方一起退回普通文字(侧栏 feedback 页特征组的 `all to text`,原子反馈 spec 第 7 节、
  * `.scratch/feature-unification/spec.md` 第 4、8 节;改哪几处、怎么撤见 annotate/atomToText.ts):
- * - atomToText:一批改完用户自己挑的反馈(不分 pattern)与样本里引用这个特征的原子(现在的名字、照名字历史认到它的
- *   旧名;没接上特征的组只有组上的字),盲看标记照原样;记下「最近一次退回」
+ * - atomToText:一批改完用户自己挑的反馈(不分 pattern)与样本里这个特征的主动引用(写着现在的名字、照名字历史认到
+ *   它的旧名;没接上特征的组只有组上的字),盲看标记照原样;记下「最近一次退回」
  *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
  * - atomRename:同样这几处把这个原子换成另外的字(改原子的字),盲看标记照原样留着旧字;记在同一份 lastToText 里
  *   (记录带 to),界面上一行 rename … undo;
@@ -108,7 +108,7 @@ import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { renameOps, renameRecord, toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
 import {
-  autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, markedWordsOf, nameTakenByOther, upgradeSameName, usedBy,
+  autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
   wordIsNew, type SameName,
 } from '../annotate/featureRecords'
 import { useViewStore } from './view'
@@ -949,9 +949,9 @@ export const useAnnotationStore = defineStore('annotation', () => {
   /**
    * 侧栏一个特征组的 `all to text`(规格 `.scratch/feature-unification/spec.md` 第 4、8 节):这个特征的主动引用在用户自己
    * 挑的反馈(不分 pattern)与样本里一起退回普通文字,同一批把它的自动匹配关掉,一批存完;盲看标记照原样。
-   * @param atom 组上的名字(撤销那一行显示它);组没接上特征(fids 为空)时也是要退回的原子的字
+   * @param atom 组上的名字(撤销那一行显示它);组没接上特征(fids 为空)时也是要退回的主动引用的字
    * @param fids 组指的特征(同名的几条);给了时退回的是主动引用了它们的各种字(现在的名字、照名字历史认到的旧名,
-   *   annotate/featureRecords.ts 的 markedWordsOf),关的是它们的开关;没给时按 atom 这个字认(featuresOfWord)。
+   *   annotate/featureRecords.ts 的 toTextWords),关的是它们的开关;没给时按 atom 这个字认(featuresOfWord)。
    * 只有自动匹配、没有主动引用的特征,这一批只关开关。没接上特征、也没有哪个特征叫过这个字时(新版第一次保存之前),
    * 连同关着的开关建一条(编号此刻取定)。记下这次关掉的特征(本来开着的、新建的),撤销时只重新打开它们。可撤
    * (lastToText,换掉上一次删除的记录)。既没有可退的、也没有可关的时不做事。
@@ -959,7 +959,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function atomToText(atom: string, fids: readonly string[] = []): void {
     const r = view.value
     if (!r || !machine.value) return
-    const words = fids.length ? markedWordsOf(r, fids) : [atom]
+    const words = toTextWords(r, atom, fids)
     const done = toTextRecord(r.state, atom, words)
     const linkedIn = (rr: AnnRead) => (fids.length ? rr.state.features.filter(f => fids.includes(f.id)) : featuresOfWord(rr, atom))
     const linked = linkedIn(r)

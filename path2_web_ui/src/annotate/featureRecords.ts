@@ -20,7 +20,8 @@
  * 主动引用了一个特征的处数(markedPlaces):照认引用的规则(带名字历史),一处 = 一条记录,盲看标记里的也算。特征页的
  * merge 看它:有主动引用的特征先不能并(并了原话里的字还写着被并掉的名字,拆不回)。
  *
- * 主动引用了某几个特征的字(markedWordsOf):现在的名字和照名字历史认到它们的旧名,侧栏特征组的 `all to text` 照它们退回。
+ * 主动引用了某几个特征的字(markedWordsOf、toTextWords):现在的名字和照名字历史认到它们的旧名,侧栏特征组的
+ * `all to text` 照它们退回。
  *
  * 升级时的同名(upgradeSameName):旧版里标的原子和某个已有特征同名时,这几处算到了那个特征上。存储里分不出哪处是
  * 旧版标的,只能在这个浏览器第一次读到时数一遍(记号在 stores/annotation.ts);「已有特征」只算有框、属性或定义的,
@@ -182,6 +183,12 @@ export function markedWordsOf(r: AnnRead, fids: readonly string[]): string[] {
   }
   return out
 }
+
+/**
+ * 侧栏一组的 `all to text` 要退回的字:组指着特征(fids)时是 markedWordsOf;组没接上特征时只有组上的字 name。
+ */
+export const toTextWords = (r: AnnRead, name: string, fids: readonly string[]): string[] =>
+  (fids.length ? markedWordsOf(r, fids) : [name])
 
 /**
  * 主动引用的字 word 能不能在没有特征时新建一个:没有特征现在叫它、也没有哪个特征(还在的、已删的)以前叫过它。

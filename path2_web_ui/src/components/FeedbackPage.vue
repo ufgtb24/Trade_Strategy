@@ -48,10 +48,10 @@
                     :title="tipText(UNJUDGED_TIP)">unjudged {{ countOf(g, 'unjudged') }}</span>
             </span>
             <!-- data-feedback-keep:作答面板开着时点它不算「点面板外」,面板不关 -->
-            <!-- places 眼下按字翻(对照窗按特征在后面的票),只有自动匹配的组没有可翻的,不给 -->
-            <button v-if="g.kind === 'feature' && g.auto.length < g.rows.length" type="button" class="ann-btn"
+            <!-- 对照窗按写下的字翻主动引用,只靠自动匹配成的组没有可翻的,不给 places -->
+            <button v-if="g.kind === 'feature' && g.autoOnly.length < g.rows.length" type="button" class="ann-btn"
                     data-testid="feedback-group-peek" data-feedback-keep
-                    :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
+                    :title="tipText(PEEK_TIP)" @click="peek.open(peekWord(g), { focus: true })">places</button>
             <!-- rename 眼下点不了(见模块说明);改字那一行留着、没有入口 -->
             <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: renaming === g.key }]"
                     data-testid="feedback-group-rename" :data-on="String(renaming === g.key)" disabled
@@ -175,9 +175,10 @@
  *   并预填(等同在图上点了那条记号:面板的锚点要图表算,所以落下后向 stores/feedback.ts 提 requestEdit,
  *   由 KlineChart.vue 接下);行上 delete 只删这一处(它在几组里就从几组里消失),别的处不动。共享的一行在组内照样
  *   能「各处一起改」:点 edit 打开面板改字,面板问 all / only this(stores/feedback.ts)。
- * - 特征组的组头另有 `places`(原子反馈 spec 第 7 节、第 1 节「对照窗」):按特征名打开对照窗(components/AtomPeek.vue,
- *   翻所有主动引用了这个字的地方:所有 pattern 的反馈、盲看标记、样本),窗取得焦点(← / → 就能翻);作答面板开着时点它
- *   不关面板。对照窗眼下按字翻,只靠自动匹配成的组没有可翻的,不给这个按钮。
+ * - 特征组的组头另有 `places`(原子反馈 spec 第 7 节、第 1 节「对照窗」):打开对照窗(components/AtomPeek.vue,
+ *   翻所有写着这个字的主动引用:所有 pattern 的反馈、盲看标记、样本),窗取得焦点(← / → 就能翻);作答面板开着时点它
+ *   不关面板。对照窗按写下的字翻:用特征名,主动引用都写着旧名时用第一个旧名(两种字都有时只翻写着现在名字的);
+ *   只靠自动匹配成的组没有可翻的,不给这个按钮。
  * - 特征组的组头另有 `all to text`(原子反馈 spec 第 7 节、规格同上第 4 节;改哪几处、怎么撤见 annotate/atomToText.ts):点了
  *   先在组头下出一行确认,写这个特征的主动引用在几处(现在的名字、照名字历史认到它的旧名都算;没接上特征的组按组上
  *   的字),分开数:这一组里的(group)、样本里的(samples)、别的 pattern 里的(other_patterns)、盲看标记里的
@@ -211,11 +212,11 @@ import { useItemCollapseStore } from '../stores/itemCollapse'
 import { useAtomLocateStore } from '../stores/atomLocate'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { atomPlaces, renameText, validRename, type AtomPlaces } from '../annotate/atomToText'
-import { markedWordsOf } from '../annotate/featureRecords'
+import { toTextWords } from '../annotate/featureRecords'
 import type { AnnFeature } from '../annotate/model'
 import {
-  feedbackStatusTip, feedbackTone, groupCount, sortFeedbackGroups, tagHint, wordGroupKey, type FeedbackGroup, type FeedbackRow,
-  type GroupRefs,
+  feedbackStatusTip, feedbackTone, groupCount, groupRefsOf, sortFeedbackGroups, tagHint, wordGroupKey, type FeedbackGroup,
+  type FeedbackRow,
 } from '../annotate/feedback'
 import { rangeLinkWindow } from '../annotate/directLinks'
 import type { AnnFeedback } from '../annotate/model'
@@ -242,7 +243,7 @@ const TAG_EDGE = UNMAPPED_EDGE
 
 const rows = computed(() => ann.feedbackOfPattern().filter(r => r.feedback.source === 'picked'))
 /** 认引用要的特征清单与名字历史(当前显示的,含还没存完的) */
-const refs = computed<GroupRefs>(() => ({ features: ann.state?.features ?? [], history: ann.view?.name_history?.by_name }))
+const refs = computed(() => groupRefsOf(ann.view))
 const groups = computed(() => sortFeedbackGroups(rows.value, fb.statusById, refs.value))
 // ── 收起与展开:各 pattern 各记各的(unsorted 没有反馈,用空串占位) ──
 const scope = computed(() => ann.currentPattern ?? '')
@@ -293,7 +294,7 @@ const ROW_AUTO_TIP = bi('auto: this place has this 特征 only by 自动匹配 (
                         'auto：这一处只是自动匹配上了这个特征（字和它的名字一样，没亲手标）')
 /** 一处在一组里怎么引用的:特征组里 marked(有主动引用)或 auto_matched(只靠自动匹配);别的组为 undefined。 */
 const mentionOf = (g: FeedbackGroup, r: FeedbackRow): 'marked' | 'auto_matched' | undefined =>
-  (g.kind !== 'feature' ? undefined : g.auto.includes(r.feedback.id) ? 'auto_matched' : 'marked')
+  (g.kind !== 'feature' ? undefined : g.autoOnly.includes(r.feedback.id) ? 'auto_matched' : 'marked')
 const sessionProblem = computed(() => appLink.mapping?.session_problem ?? null)
 /** 会话段形状问题的悬停:后端的 session_problem_bi;老接口只有 session_problem 时按原话 */
 const sessionProblemTip = computed<Bi | null>(() =>
@@ -326,7 +327,12 @@ function reopen(g: FeedbackGroup): void {
   for (const f of autoOffOf(g)) ann.reopenAutoMatch(f.id)
 }
 /** 一个特征组的主动引用写成的各种字:接上特征的照认引用的规则取(现在的名字、旧名);没接上的只有组上的字 */
-const wordsOf = (g: FeedbackGroup): string[] => (g.fids.length && ann.view ? markedWordsOf(ann.view, g.fids) : [g.text])
+const wordsOf = (g: FeedbackGroup): string[] => (ann.view ? toTextWords(ann.view, g.text, g.fids) : [g.text])
+/** 组头 places 按哪个字打开对照窗(对照窗按写下的字翻):有写着现在名字的就用它,不然用写着旧名的第一个 */
+const peekWord = (g: FeedbackGroup): string => {
+  const ws = wordsOf(g)
+  return ws.includes(g.text) ? g.text : ws[0] ?? g.text
+}
 /** 一个特征组的主动引用在哪几处(四类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
   (ann.state ? atomPlaces(ann.state, wordsOf(g), ann.currentPattern) : { group: [], samples: [], other: [], blind: [] })

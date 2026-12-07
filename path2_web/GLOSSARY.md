@@ -137,4 +137,4 @@ _Avoid_: 确认 —— 会和确认根 / confirm_idx、确认型（`path2/GLOSSA
 
 **对照窗 / places / peek window**：
 = a small read-only window over the chart that shows, one place at a time, the price charts of the other places where the same 原子 was used.
-拿来看「别处用这个原子说的走势，和眼前这段像不像」。从 `places` 打开：原话编辑器里光标挨着原子时的 `places n`、提示列表里原子那一条右边的处数、侧栏 `feedback` 页原子组组头的 `places`。翻的是用到这个原子的每一条记录（所有 pattern 的反馈、盲看标记和样本）。窗里几乎全是 K 线，只列含这个原子的那句原话；图上只标这个原子指的范围：那一行声明了现象时段就标它，没声明就标行首 node 写下时存的范围（比原子本身指的宽），都没有就标那条记录的日期范围。只读，不换主图的股票、不让 app 重跑、不动写到一半的草稿；在最上层，压过作答面板。代码里叫 peek。
+拿来看「别处用这个原子说的走势，和眼前这段像不像」。从 `places` 打开：原话编辑器里光标挨着原子时的 `places n`、提示列表里原子那一条右边的处数、侧栏 `feedback` 页特征组组头的 `places`。翻的是用到这个原子的每一条记录（所有 pattern 的反馈、盲看标记和样本）。窗里几乎全是 K 线，只列含这个原子的那句原话；图上只标这个原子指的范围：那一行声明了现象时段就标它，没声明就标行首 node 写下时存的范围（比原子本身指的宽），都没有就标那条记录的日期范围。只读，不换主图的股票、不让 app 重跑、不动写到一半的草稿；在最上层，压过作答面板。代码里叫 peek。

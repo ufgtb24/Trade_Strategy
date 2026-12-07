@@ -1,7 +1,7 @@
 // 侧栏 feedback 页按特征分组(annotate/feedback.ts 的 groupsOf、feedbackGroups、sortFeedbackGroups、groupCount、
 // wordGroupKey;`.scratch/feature-unification/spec.md` 第 8 节)与图上记号悬停的共享处数(sharedPlaces):
 // - 一处的原话里引用了两个特征 → 同时在两组;同一个特征在一条里引用了两次只算一处;主动引用和自动匹配都算,
-//   只靠自动匹配引用它的那几处记在 auto 里;退出的不算;
+//   只靠自动匹配引用它的那几处记在 autoOnly 里;退出的不算;
 // - 只有自动匹配、没有主动引用的特征也成组;自动匹配关着就没有;
 // - 写着旧名的主动引用照名字历史认到现在的特征,进它的组;同名的两条特征是一组;字面不同的特征仍分两组;
 // - 还没接上特征的主动引用按它的字成组(和补建之后那个特征的组同名);
@@ -97,7 +97,7 @@ describe('一条反馈落进哪几组(groupsOf)', () => {
 })
 
 describe('按特征分组(feedbackGroups)', () => {
-  it('一处引用两个特征同时在两组、自动匹配的处记在 auto、没有引用的行按行成组、旧 issue 一组', () => {
+  it('一处引用两个特征同时在两组、自动匹配的处记在 autoOnly、没有引用的行按行成组、旧 issue 一组', () => {
     const rows = [
       row('AAA', withLines('f-pc-1', [
         { body: [{ atom: '持续放量' }, '、回吐过半，坐实派发'] },
@@ -116,7 +116,7 @@ describe('按特征分组(feedbackGroups)', () => {
       ['f-pc-1/3', 'line', ['f-pc-1']],
       ['i-pc-1', 'issue', ['f-pc-3', 'f-pc-4']],
       ['f-pc-5', 'issue', ['f-pc-5']]])
-    expect(gs.map(g => g.auto)).toEqual([[], ['f-pc-1'], ['f-pc-1'], [], [], [], []])
+    expect(gs.map(g => g.autoOnly)).toEqual([[], ['f-pc-1'], ['f-pc-1'], [], [], [], []])
   })
 
   it('只有自动匹配、没有主动引用的特征也成组;自动匹配关着就没有这一组;退出的那处不进组', () => {
@@ -127,7 +127,7 @@ describe('按特征分组(feedbackGroups)', () => {
     ]
     expect(shape(feedbackGroups(rows, REFS))).toEqual([
       ['feature:派发', 'feature', ['f-pc-1', 'f-pc-2']], ['f-pc-3/1', 'line', ['f-pc-3']]])
-    expect(feedbackGroups(rows, REFS)[0].auto).toEqual(['f-pc-1', 'f-pc-2'])
+    expect(feedbackGroups(rows, REFS)[0].autoOnly).toEqual(['f-pc-1', 'f-pc-2'])
     const off: GroupRefs = { features: REFS.features.map(f => (f.id === 'w-3' ? { ...f, auto_match: false } : f)) }
     expect(shape(feedbackGroups(rows, off))).toEqual([
       ['f-pc-1/1', 'line', ['f-pc-1']], ['f-pc-2/1', 'line', ['f-pc-2']], ['f-pc-3/1', 'line', ['f-pc-3']]])

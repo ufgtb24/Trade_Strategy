@@ -715,6 +715,10 @@ describe('all to text', () => {
     expect(g().get('[data-testid="feedback-group-text"]').text()).toBe('缓慢阴跌')
     expect(g().findAll('[data-testid="feedback-row"]').map((r: any) => r.attributes('data-id')).sort())
       .toEqual(['f-pc-1', 'f-pc-3'])
+    // places 按写下的字翻:写着现在名字的有(f-pc-1),就用现在的名字
+    const peek = useAtomPeekStore()
+    await g().get('[data-testid="feedback-group-peek"]').trigger('click')
+    expect(peek.atom).toBe('缓慢阴跌')
     await g().get('[data-testid="feedback-group-to-text"]').trigger('click')
     expect(['group', 'samples', 'other', 'blind'].map(k =>
       g().get(`[data-testid="feedback-to-text-${k}"]`).text()))
@@ -730,6 +734,20 @@ describe('all to text', () => {
     expect(atomsIn(fake.read, 'f-pc-6')).toEqual([X])                                  // 盲看标记照原样
     expect(ann.lastToText?.record.atom).toBe('缓慢阴跌')
     expect(g().exists()).toBe(false)
+    w.unmount()
+  })
+
+  it('主动引用都写着旧名时,组头 places 按旧名打开对照窗', async () => {
+    seedAtoms()
+    fake.read.state.features = [{ id: 'w-pc-7', name: '缓慢阴跌' }, { id: 'w-pc-8', name: '回吐过半' }]
+    fake.read.name_history = { features: [{ id: 'w-pc-7', former_names: [X] }], by_name: { [X]: ['w-pc-7'] } }
+    await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    await group(w, 'feature:缓慢阴跌').get('[data-testid="feedback-group-peek"]').trigger('click')
+    const peek = useAtomPeekStore()
+    expect(peek.atom).toBe(X)
+    expect(peek.ids.length).toBe(5)
     w.unmount()
   })
 

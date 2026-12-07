@@ -10,8 +10,8 @@
  *   id:features 页是特征编号(改名不丢),feedback 页是组的 key(特征组按名字认,改了名是新的一组,跟基线走)。
  *   已经不存在的 id 不专门清理。
  *
- * feedback 页的分组依据从原子换成了特征(`.scratch/feature-unification/spec.md` D30):存下的 feedback 页带一项
- * by: 'feature';没有它的(按原子分组时记下的)连同基线一起不读、不迁移,从全部展开起。features 页照旧读。
+ * feedback 页的组按特征分(`.scratch/feature-unification/spec.md` D30):存下的 feedback 页带一项 by: 'feature';
+ * 不带它的值(组按原子分时记下的,组名对不上)连同基线一起不读、不迁移,从全部展开起。features 页照旧读。
  */
 import { defineStore } from 'pinia'
 import { ref } from 'vue'

@@ -55,9 +55,9 @@ import { feedbackDaysLines } from '../render/feedbackStrip'
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { TRAIN_END } from './directLinks'
 import { recordMentionLines } from './exits'
-import { mentions, trimName, type MentionFeature } from './mentions'
+import { mentions, trimName, type MentionFeature, type MentionState } from './mentions'
 import {
-  copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart,
+  copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart, type AnnRead,
   type AnnCut, type AnnFeedback, type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget, type NoteExit,
 } from './model'
 
@@ -520,8 +520,8 @@ export function sharedPlaces(rows: readonly FeedbackRow[]): Record<string, numbe
  * 侧栏 feedback 页的一组:
  * - feature:一个特征,组名 `feature:<特征现在的名字>`,text 是这个名字,fids 是叫这个名字的各条特征(两台机器各建了
  *   一条同名的,一起算一个);写着旧名、照名字历史认到它的引用也进这一组。没接上的主动引用按它的字成组,组名
- *   `feature:<字>`,fids 为空(保存补建之后就是那个特征的组,组名不变)。auto 是只靠自动匹配引用它的那几处(反馈编号;
- *   一处里有一个主动引用就不算);
+ *   `feature:<字>`,fids 为空(保存补建之后就是那个特征的组,组名不变)。autoOnly 是只靠自动匹配引用它的那几处(反馈
+ *   编号;一处里有一个主动引用就不算);
  * - line:一行一行写的反馈里没有引用的一行(只有退出的、只有行首没写字的一行也算),组名是它的共享标识,不共享的是
  *   `<反馈编号>/<第几行>`(行从 1 起);
  * - issue:旧形状(一段 note + 点出的 node)的一个 issue,组名是 issue 值,不带的是反馈编号(issueKey)。
@@ -535,7 +535,7 @@ export interface FeedbackGroup {
   fids: string[]
   nodes: string[]
   rows: FeedbackRow[]
-  auto: string[]
+  autoOnly: string[]
 }
 
 /** 认引用要的特征清单与名字历史({旧名: [特征编号…]},标注读结果的 name_history.by_name;没有为 undefined)。 */
@@ -544,8 +544,12 @@ export interface GroupRefs {
   history?: Readonly<Record<string, readonly string[]>>
 }
 
-/** 一条反馈落进的一组(不带 rows、auto);marked 是这一处在这一组里有没有主动引用。 */
-export type GroupOf = Omit<FeedbackGroup, 'rows' | 'auto'> & { marked: boolean }
+/** 读结果(当前显示的,含还没存完的)里认引用要的那两样;还没读到时是空的特征清单。 */
+export const groupRefsOf = (r: AnnRead | null | undefined): GroupRefs =>
+  ({ features: r?.state.features ?? [], history: r?.name_history?.by_name })
+
+/** 一条反馈落进的一组(不带 rows、autoOnly);marked 是这一处在这一组里有没有主动引用。 */
+export type GroupOf = Omit<FeedbackGroup, 'rows' | 'autoOnly'> & { marked: boolean }
 
 /** 特征组的组名。 */
 const featureKey = (name: string): string => `feature:${name}`
@@ -555,7 +559,7 @@ const sameName = (refs: GroupRefs, name: string): string[] =>
   refs.features.filter(f => trimName(f.name) === name).map(f => f.id)
 
 /** 一处引用(没退出的)落进的特征组(不带 marked);退出的、不是引用的为 null。fids 为认出的特征(没接上为空)。 */
-function featureGroupOf(refs: GroupRefs, m: { text: string; fids: readonly string[]; state: string }):
+function featureGroupOf(refs: GroupRefs, m: { text: string; fids: readonly string[]; state: MentionState }):
   Omit<GroupOf, 'marked'> | null {
   if (m.state === 'exited') return null
   if (!m.fids.length) {
@@ -605,9 +609,9 @@ export function feedbackGroups(rows: readonly FeedbackRow[], refs: GroupRefs): F
   const byKey = new Map<string, FeedbackGroup>()
   for (const r of rows) {
     for (const { marked, ...g } of groupsOf(r.feedback, refs)) {
-      const had = byKey.get(g.key) ?? byKey.set(g.key, { ...g, rows: [], auto: [] }).get(g.key)!
+      const had = byKey.get(g.key) ?? byKey.set(g.key, { ...g, rows: [], autoOnly: [] }).get(g.key)!
       had.rows.push(r)
-      if (g.kind === 'feature' && !marked) had.auto.push(r.feedback.id)
+      if (g.kind === 'feature' && !marked) had.autoOnly.push(r.feedback.id)
     }
   }
   return [...byKey.values()]
