@@ -98,7 +98,12 @@ export interface AnnCut {
   sample_date?: string
 }
 
-export interface AnnFeature { id: string; name: string; definition?: string }
+/**
+ * 一个特征(词):编号、名字、定义(没写不带)。auto_match 只存 false(这个特征的自动匹配关着,规格
+ * `.scratch/feature-unification/spec.md` 第 4 节 `all to text`),开着就不带;definition_exits 是定义里逐处退出的字
+ * (存在定义的字之外,见 NoteExit;只跟 definition 一起出现)。
+ */
+export interface AnnFeature { id: string; name: string; definition?: string; auto_match?: false; definition_exits?: NoteExit[] }
 export interface AnnBox {
   id: string
   feature: string | null
@@ -123,7 +128,14 @@ export interface AnnSample {
   /** 文字之外的退出(只给不带 lines 的旧写法 note;带 lines 的退出存在行里) */
   note_exits?: NoteExit[]
 }
-export interface AnnPattern { name: string; definition?: string; flags?: { feature: string; mapping_row: number }[] }
+/** pattern:名字、定义的纯文字、flags;definition_lines 是带引用的定义(各行 {body},连起来等于 definition;页面还不写它,
+ *  读得到时照原样带着)。 */
+export interface AnnPattern {
+  name: string
+  definition?: string
+  flags?: { feature: string; mapping_row: number }[]
+  definition_lines?: { body: AnnBodyPart[] }[]
+}
 /** 反馈落成的那段日期从哪来:point 一个买点日、family 一族 hit、range 拖出来的一段。 */
 export type FeedbackTarget = 'point' | 'family' | 'range'
 /** picked 是用户自己挑的(反馈恒为它);其余是盲看标记的来源(和反馈共用这个 kind,创建后不可改)。 */
@@ -431,9 +443,17 @@ export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, u
   return v
 }
 
-/** 词存进操作的值:定义为空就不写。 */
+/**
+ * 词存进操作的值:定义为空就不写;auto_match 只在关着时写 false;definition_exits 只跟定义一起写(拷一份,空清单不写:
+ * 后端拒收和「没用」等价的写法)。键的先后同后端(id、name、definition、auto_match、definition_exits)。改名、改定义、
+ * 拆回合并都经它,所以开关和定义里的退出不会被悄悄丢掉。
+ */
 export function featureValue(f: AnnFeature): Record<string, unknown> {
-  return f.definition ? { id: f.id, name: f.name, definition: f.definition } : { id: f.id, name: f.name }
+  const v: Record<string, unknown> = { id: f.id, name: f.name }
+  if (f.definition) v.definition = f.definition
+  if (f.auto_match === false) v.auto_match = false
+  if (f.definition && f.definition_exits?.length) v.definition_exits = copyNoteExits(f.definition_exits)
+  return v
 }
 
 export function findBox(s: AnnState, id: string): { chart: AnnChart; box: AnnBox } | null {

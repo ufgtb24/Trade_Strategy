@@ -128,7 +128,7 @@
               @mousedown.prevent @click="addLine">+line</button>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(MARK_HINT)"
-              @mousedown.prevent @click="markCur">to atom</button>
+              @mousedown.prevent @click="markCur">to feature</button>
       <button type="button" :class="['ann-btn', { on: toTextOn }]" :data-testid="`${tid}-unmark`" :disabled="!toTextEnabled"
               :data-on="String(toTextOn)" :data-target="curTarget?.kind ?? ''" :title="tipText(toTextTip)"
               @mousedown.prevent @click="toTextCur">to text</button>
@@ -162,14 +162,15 @@
  * Enter、Esc 归装它的一方(反馈面板在 window 捕获阶段截下)。
  * 行号只是显示、不存,只有一行时不显示。focusLine(i, caret) 把光标放进第 i 行(caret 不给为行末)。
  * single(副图上起的切法记录那句话):只有一行、只写字——Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,
- * 没有 `to atom`、`to text`,Alt+M 不标原子。
+ * 没有 `to feature`、`to text`,Alt+M 不标原子。
  *
  * 原子(spec 第 1 节「原话编辑器的做法」「标原子」;纯函数在 annotate/atomText.ts):每行的原话是原生文本区,
  * 原子画在字底下的灰底高亮层上(两层字体、字号、行高、内边距、边框宽、折行规则一样;原子不加粗、不换字体、
  * 不加边距,相邻两个原子靠左边一道深色竖条分开;文本区在框里滚动时高亮层跟着滚,出了滚动条时高亮层右边让出
  * 同样宽,折行才一样)。
- * - 标原子:在一行里选中自己打的一段字,点 `to atom`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
- *   入库,标了就是原子;
+ * - 标原子:在一行里选中自己打的一段字,点 `to feature`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
+ *   入库,标了就是原子,也就是对叫这个名字的特征的主动引用(还没有这个特征时,保存时补建一条只有名字的,见
+ *   stores/annotation.ts);
  * - 逐处退出(`.scratch/feature-unification/spec.md` 第 4 节「`to text` 管这一处」;区间的规矩见 annotate/atomText.ts):
  *   光标挨着或落在一处引用上(或选区整个在它里面)时 `to text` 点得了——一个原子(主动引用),或一处自动匹配上的字
  *   (和某个特征现在的名字一字不差、画着线的;要装它的一方给了 hints 才认得出)。点了这一处变成退出:字和光标都不动,
@@ -340,7 +341,7 @@ const props = withDefaults(defineProps<{
   foreign?: readonly (ForeignSource | null)[]
   /** 正在重拖哪一行的现象时段(那一行的起止虚线框);没有为 null */
   stretchRedrag?: number | null
-  /** 只有一行、只写字(副图上起的切法记录的那句话):Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,没有 `to atom`
+  /** 只有一行、只写字(副图上起的切法记录的那句话):Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,没有 `to feature`
    *  (Alt+M 也不标) */
   single?: boolean
   /** 打开一个原子的对照窗(同原子的各处翻着看,stores/atomPeek.ts;装它的一方给);不给时工具行没有 `places`、
@@ -353,48 +354,52 @@ const props = withDefaults(defineProps<{
         stretchRedrag: null, single: false })
 
 const LINE_NO_TIP = bi('line number (only shown, not saved)', '行号（只是显示，不存）')
-/** 原子的悬停(D6:该往原子里放什么) */
-const ATOM_WHAT = bi("Put in a 原子 what can be seen on the chart; write why it is bad in this place's own words",
-  '原子里放图上看得见的东西；为什么不好，用这一处自己的话写')
-const ATOM_HINT = biJoin([bi('atom: one thing, to pick again at other places. Its words cannot be edited, only deleted whole '
-  + '(Backspace / Delete next to it; Ctrl+Z brings it back).\n',
-  'atom：一件事，可以在别处再挑来用。里面的字改不了，只能整个删（在它旁边按 Backspace / Delete；Ctrl+Z 恢复）。\n'),
+/** 主动引用的悬停(该往里放什么) */
+const ATOM_WHAT = bi("Mark as a 特征 what can be seen on the chart; write why it is bad in this place's own words",
+  '标成特征的是图上看得见的东西；为什么不好，用这一处自己的话写')
+const ATOM_HINT = biJoin([bi('主动引用: these words are marked by hand as the 特征 with this name, to pick again at other '
+  + 'places. Its words cannot be edited, only deleted whole (Backspace / Delete next to it; Ctrl+Z brings it back).\n',
+  '主动引用：这几个字亲手标成了叫这个名字的特征，可以在别处再挑来用。里面的字改不了，只能整个删（在它旁边按 '
+  + 'Backspace / Delete；Ctrl+Z 恢复）。\n'),
   ATOM_WHAT])
-const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a line as a 原子, one thing to pick again at '
-  + 'other places; its words cannot be edited afterwards, only deleted whole.\n',
-  'to atom（Alt+M）：把你在一行里选中的字标成原子，一件事，可以在别处再挑来用；标完里面的字就改不了，只能整个删。\n'),
+const MARK_HINT = biJoin([bi('to feature (Alt+M): mark the words you selected in a line as the 特征 with this name (a 主动引用), '
+  + 'to pick again at other places; if there is no such 特征 yet, saving makes one with only the name. Its words cannot be '
+  + 'edited afterwards, only deleted whole.\n',
+  'to feature（Alt+M）：把你在一行里选中的字标成叫这个名字的特征（主动引用），可以在别处再挑来用；还没有这个特征的，'
+  + '保存时就建一个只有名字的。标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
-const PLACES_HINT = bi('places n: open the 对照窗 of the 原子 the cursor is next to: the n places that use it (feedback, '
-  + 'blind marks and samples of every pattern), one at a time beside the chart, read-only (on a blind mark, a 原子 or underlined words can be taken out or brought back one place at a time); this panel stays as it is',
-  'places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback、盲看标记和 sample），在图旁边一处一处'
-  + '翻着看，只读（盲看标记上的原子、画线的字可以逐处退出、恢复）；这个面板原样不动')
+const PLACES_HINT = bi('places n: open the 对照窗 of the 主动引用 the cursor is next to: the n places that use the same words '
+  + '(feedback, blind marks and samples of every pattern), one at a time beside the chart, read-only (on a blind mark, a '
+  + '主动引用 or underlined words can be taken out or brought back one place at a time); this panel stays as it is',
+  'places n：打开光标挨着的那处主动引用的对照窗：用到同样这几个字的 n 处（所有 pattern 的 feedback、盲看标记和 sample），'
+  + '在图旁边一处一处翻着看，只读（盲看标记上的主动引用、画线的字可以逐处退出、恢复）；这个面板原样不动')
 const ADD_LINE_HINT = bi('+line: add an empty line below the current one and put the cursor in it; the words of the current '
   + 'line stay whole (Shift+Enter splits it at the cursor instead)',
   '+line：在当前这一行下面加一行空的，光标落进去；当前行的字不拆（Shift+Enter 是在光标处拆开）')
-const LOCATE_HINT = bi("locate: show the group of the 原子 the cursor is next to on the sidebar's feedback page (expanded and "
-  + 'scrolled into view), where the whole group can be handled (rename, all to text); this panel stays as it is',
-  'locate：在侧栏 feedback 页找到光标挨着的这个原子的那一组（展开、滚到看得见），整组的处理（rename、all to text）在那里；'
+const LOCATE_HINT = bi("locate: show the group of the 主动引用 the cursor is next to on the sidebar's feedback page (expanded "
+  + 'and scrolled into view), where the whole group can be handled (all to text); this panel stays as it is',
+  'locate：在侧栏 feedback 页找到光标挨着的这处主动引用的那一组（展开、滚到看得见），整组的处理（all to text）在那里；'
   + '这个面板原样不动')
-const LOCATE_OFF_HINT = bi("locate: with the cursor next to a 原子, find its group on the sidebar's feedback page",
-  'locate：光标挨着一个原子时，在侧栏 feedback 页找到它那一组')
-const LOCATE_NONE_HINT = bi('locate: this 原子 has no group on the sidebar: the sidebar groups the feedback of the current '
-  + 'pattern that you picked, and none of those saved uses it yet',
-  'locate：这个原子在侧栏没有组：侧栏只按当前 pattern 里你自己挑的 feedback 成组，存下的那些里还没有用到它的')
-const PLACES_OFF_HINT = bi('places: with the cursor next to a 原子, look through the places that use it',
-  'places：光标挨着一个原子时，翻看用到它的各处')
-const PLACES_NONE_HINT = bi('places 0: this 原子 is not saved at any place yet', 'places 0：这个原子还没在哪一处存下')
-const TO_TEXT_OFF_HINT = bi('to text: with the cursor next to a 原子 or to underlined words (a 特征名 written here), '
-  + 'make that one place plain words that do not count',
-  'to text：光标挨着一个原子或画着线的字（写到的特征名）时，让这一处退成普通的字、不算')
-const TO_TEXT_ATOM_HINT = bi('to text: this 原子 no longer counts here; its words stay as they are and are not picked up '
+const LOCATE_OFF_HINT = bi("locate: with the cursor next to a 主动引用, find its group on the sidebar's feedback page",
+  'locate：光标挨着一处主动引用时，在侧栏 feedback 页找到它那一组')
+const LOCATE_NONE_HINT = bi('locate: these words have no group on the sidebar: the sidebar groups the feedback of the current '
+  + 'pattern that you picked, and none of those saved marks them yet',
+  'locate：这几个字在侧栏没有组：侧栏只按当前 pattern 里你自己挑的 feedback 成组，存下的那些里还没有标它们的')
+const PLACES_OFF_HINT = bi('places: with the cursor next to a 主动引用, look through the places that use it',
+  'places：光标挨着一处主动引用时，翻看用到它的各处')
+const PLACES_NONE_HINT = bi('places 0: these words are not marked at any saved place yet', 'places 0：这几个字还没在哪一处存下的地方标过')
+const TO_TEXT_OFF_HINT = bi('to text: with the cursor next to a 引用 (words marked by hand, or underlined words equal to a '
+  + '特征名), make that one place plain words that do not count',
+  'to text：光标挨着一处引用（亲手标的字，或画着线、和特征名一样的字）时，让这一处退成普通的字、不算')
+const TO_TEXT_ATOM_HINT = bi('to text: this 主动引用 no longer counts here; its words stay as they are and are not picked up '
   + 'again by a 特征名; the same words elsewhere still count (Ctrl+Z, or to text again, brings it back)',
-  'to text：这个原子在这一处不算了；字不动，也不会再被特征名认回去；别处同样的字照算（Ctrl+Z 或再点 to text 恢复）')
+  'to text：这处主动引用在这一处不算了；字不动，也不会再被特征名认回去；别处同样的字照算（Ctrl+Z 或再点 to text 恢复）')
 const TO_TEXT_AUTO_HINT = bi('to text: these underlined words (a 特征名) no longer count here; the words stay as they '
   + 'are; the same words elsewhere still count (Ctrl+Z, or to text again, brings it back)',
   'to text：这几个画着线的字（特征名）在这一处不算了；字不动；别处同样的字照算（Ctrl+Z 或再点 to text 恢复）')
 const TO_TEXT_ON_HINT = bi('to text (on): these words were taken out here and do not count; click to bring them back as they '
-  + 'were (a 原子 becomes a 原子 again, a 特征名 counts again)',
-  'to text（按下）：这几个字在这一处退出了、不算；点一下恢复成退出之前的样子（原子变回原子，特征名照算）')
+  + 'were (a 主动引用 becomes a 主动引用 again, a 特征名 counts again)',
+  'to text（按下）：这几个字在这一处退出了、不算；点一下恢复成退出之前的样子（主动引用变回主动引用，特征名照算）')
 /** 退出的字的悬停 */
 const EXIT_HINT = bi('taken out here: these words do not count as the 特征 here (the same words elsewhere still count). '
   + 'Put the cursor next to them and click to text to bring them back',
@@ -703,7 +708,7 @@ let arrowDir: -1 | 0 | 1 = 0
 /** 鼠标按着在拖(拖的时候不吸,改选区会打断浏览器的拖选;松手再吸) */
 let dragging = false
 let composing = false
-/** 焦点所在那一行的选区(`to atom` 按钮灰不灰用);焦点不在任何一行时为 null */
+/** 焦点所在那一行的选区(`to feature` 按钮灰不灰用);焦点不在任何一行时为 null */
 const sel = ref<Caret | null>(null)
 const markable = computed(() => {
   const x = sel.value

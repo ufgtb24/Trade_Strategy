@@ -66,7 +66,21 @@
  * - 「最近一次」只有一份:退回之后再删东西,换成那次删除(lastToText 清掉),删了之后再退回同样换掉 lastDeletion;
  *   撤过、点 ok、这次退回没保存成或刷新后消失。
  *
+ * 保存时补建特征记录(规格 `.scratch/feature-unification/spec.md` 第 5 节;哪些名字建、哪些不建见
+ * annotate/featureRecords.ts):每次保存,被主动引用、却没有特征记录的说法各建一条只有名字的特征,和那次保存同一批。
+ * 编号照「新对象的编号在动作发生时就取定」:commit 时按当前显示的状态算出这一批要补建几个、预留那么多序号(记在
+ * reserved 里,不改意图本身,删除、退回的「最近一次」照旧按意图认);显示与保存都跑同一个意图,再在它的操作之后接上
+ * 补建(opsOf)。保存时要补建的名字比预留的多(另一台机器同步来了新的),多出的留给下一次保存。
+ *
+ * 自动匹配开关(同一 spec 第 4 节):`all to text`(atomToText)同一批把这个特征的自动匹配关掉(特征上存 auto_match:
+ * false;那个说法还没有特征记录、也没有哪个特征叫过它时,连同关着的开关建一条),撤销时连同开关一起恢复(只重新打开
+ * 那次关掉的);setAutoMatch 在特征页、侧栏组头上重新打开(同名的几条一起开)。
+ *
  * 冲突提示一次:读结果里每条冲突以 later.ref 为准,看过的记在浏览器里,之后不再弹出。
+ *
+ * 升级时的同名(sameName,D34):这个浏览器第一次读到标注时,数一遍主动引用的字和已有特征同名的(规则见
+ * annotate/featureRecords.ts 的 upgradeSameName);有就在图上方列出特征名和处数,点 ok 后记在浏览器里、不再数;一处
+ * 都没有时当场记下。换一个浏览器会重新数一次。
  */
 import { defineStore } from 'pinia'
 import { computed, nextTick, ref, shallowRef } from 'vue'
@@ -87,6 +101,9 @@ import type { Bi } from '../i18n/tipText'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { renameOps, renameRecord, toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
+import {
+  autoMatchOps, backfillNames, backfillOps, featuresOfWord, upgradeSameName, wordIsNew, type SameName,
+} from '../annotate/featureRecords'
 import { useViewStore } from './view'
 
 /** 一个动作:拿到读结果,给出要保存的这一批操作(没什么要改时给空数组)。 */
@@ -106,6 +123,7 @@ export interface CutWrite { id: string | null; value: Omit<AnnCut, 'id'> | null 
 export interface SaveProblem { code: string; message: string; message_bi?: Bi | null; sample?: string; box?: string }
 
 const ACK_KEY = 'path2_web_ui.annotation.ack_conflicts.v1'
+const SAME_NAME_KEY = 'path2_web_ui.annotation.upgrade_same_name_seen.v1'
 const PATTERN_KEY = 'path2_web_ui.annotation.current_pattern.v1'
 
 function loadPattern(): string | null {
@@ -129,6 +147,15 @@ function loadAck(): Set<string> {
 
 function saveAck(s: Set<string>): void {
   try { localStorage.setItem(ACK_KEY, JSON.stringify([...s])) } catch { /* 存不了就只在本页记住 */ }
+}
+
+/** 这个浏览器数过升级时的同名没有(见模块说明)。 */
+function sameNameSeen(): boolean {
+  try { return localStorage.getItem(SAME_NAME_KEY) === '1' } catch { return false }
+}
+
+function markSameNameSeen(): void {
+  try { localStorage.setItem(SAME_NAME_KEY, '1') } catch { /* 存不了就只在本页记住 */ }
 }
 
 const sameSet = (a: readonly string[], b: readonly string[]) =>
@@ -415,12 +442,21 @@ export const useAnnotationStore = defineStore('annotation', () => {
   const ack = ref<Set<string>>(loadAck())
   const lastDeletion = shallowRef<LastDeletion | null>(null)       // 最近一次删除(可撤),见模块说明
   const lastToText = shallowRef<LastToText | null>(null)           // 最近一次原子退回(可撤),见模块说明
+  const sameName = shallowRef<SameName[] | null>(null)               // 升级时的同名(没有或看过为 null),见模块说明
+  /** 每个意图预留的补建序号(commit 时取定;保存完拿掉),见模块说明「保存时补建特征记录」 */
+  const reserved = new Map<Intent, number[]>()
+
+  /** 一个意图在读结果 r 上的这一批:意图给的操作,后面接上补建(用它预留的序号);意图没什么要改时为空。 */
+  function opsOf(it: Intent, r: AnnRead): AnnOp[] {
+    const ops = it(r)
+    return ops.length ? [...ops, ...backfillOps(r, ops, reserved.get(it) ?? [])] : ops
+  }
 
   /** 当前显示的读结果:后端的读结果,再套上还没保存完的动作。 */
   const view = computed<AnnRead | null>(() => {
     if (!server.value) return null
     let r = server.value
-    for (const it of queue.value) r = applyOps(r, it(r))
+    for (const it of queue.value) r = applyOps(r, opsOf(it, r))
     return r
   })
   const state = computed(() => view.value?.state ?? null)
@@ -458,6 +494,11 @@ export const useAnnotationStore = defineStore('annotation', () => {
       server.value = await getAnnotations()
       status.value = 'ready'
       loadError.value = null
+      if (sameName.value === null && !sameNameSeen()) {
+        const list = upgradeSameName(server.value.state)
+        if (list.length) sameName.value = list
+        else markSameNameSeen()
+      }
       if (currentPattern.value !== null && !server.value.state.patterns.some(p => p.name === currentPattern.value)) {
         setCurrentPattern(null)
       }
@@ -473,7 +514,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     try {
       while (queue.value.length && server.value) {
         const it = queue.value[0]
-        const ops = it(server.value)
+        const ops = opsOf(it, server.value)
         // 这次删除、退回保存时已没什么可改(别处已删掉、改掉):不留可撤的记录
         if (!ops.length && lastDeletion.value?.intent === it) lastDeletion.value = null
         if (!ops.length && lastToText.value?.intent === it) lastToText.value = null
@@ -487,6 +528,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
           if (e?.status === 503) status.value = 'unavailable'
           else if (e?.status === 400) await reread()
         }
+        reserved.delete(it)
         queue.value = queue.value.slice(1)
       }
     } finally {
@@ -499,12 +541,26 @@ export const useAnnotationStore = defineStore('annotation', () => {
     try { server.value = await getAnnotations() } catch { /* 读不到:留着原来的读结果 */ }
   }
 
-  /** 记下一个动作:马上显示,按顺序保存。 */
+  /** 记下一个动作:马上显示,按顺序保存。这一批要补建特征记录的,此刻按当前显示的状态预留序号(接在这一批自己的编号
+   *  之后)。 */
   function commit(it: Intent): void {
-    if (!server.value) return
+    const r = view.value
+    if (!server.value || !r) return
     saveError.value = null
+    const ops = it(r)
+    const n = backfillNames(r, ops).length
+    if (n) {
+      const start = applyOps(r, ops).next_seq
+      reserved.set(it, Array.from({ length: n }, (_, i) => start + i))
+    }
     queue.value = [...queue.value, it]
     void pump()
+  }
+
+  /** 看过升级时的同名提示:收起,记在浏览器里不再数。 */
+  function ackSameName(): void {
+    sameName.value = null
+    markSameNameSeen()
   }
 
   /** 等全部动作保存完(测试与换图前用)。 */
@@ -880,17 +936,41 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   // ── 原子在所有地方一起退回普通文字 ──
 
-  /** 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起退回普通文字,一批存完;盲看标记照原样。可撤
-   *  (lastToText,换掉上一次删除的记录)。一处都没有时不做事。 */
+  /**
+   * 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起退回普通文字,同一批把它指的特征的自动匹配关掉(规格
+   * `.scratch/feature-unification/spec.md` 第 4 节 `all to text`;指哪个特征见 annotate/featureRecords.ts 的
+   * featuresOfWord),一批存完;盲看标记照原样。这个说法还没有特征记录、也没有哪个特征叫过它时(新版第一次保存之前),
+   * 连同关着的开关建一条(编号此刻取定)。记下这次关掉的特征(本来开着的、新建的),撤销时只重新打开它们。可撤
+   * (lastToText,换掉上一次删除的记录)。一处都没有时不做事。
+   */
   function atomToText(atom: string): void {
     const r = view.value
-    if (!r) return
-    const record = toTextRecord(r.state, atom)
-    if (!record.places.length) return
-    const it: Intent = rr => toTextOps(rr, atom)
+    if (!r || !machine.value) return
+    const places = toTextRecord(r.state, atom)
+    if (!places.places.length) return
+    const linked = featuresOfWord(r, atom)
+    const created = !linked.length && wordIsNew(r, atom) ? newId('w', machine.value, takeSeqs(1)[0]) : null
+    const record: ToTextRecord = {
+      ...places, auto: created ? [created] : linked.filter(f => f.auto_match !== false).map(f => f.id),
+    }
+    const it: Intent = (rr) => {
+      const ops = toTextOps(rr, atom)
+      if (!ops.length) return []
+      const now = featuresOfWord(rr, atom)
+      if (now.length) return [...ops, ...autoMatchOps(rr, now.map(f => f.id), false)]
+      if (!created || !wordIsNew(rr, atom)) return ops
+      return [...ops, { kind: 'feature', id: created, base: null,
+                        value: featureValue({ id: created, name: atom, auto_match: false }) }]
+    }
     lastToText.value = { record, intent: it }
     lastDeletion.value = null
     commit(it)
+  }
+
+  /** 特征 fid 的自动匹配打开(on)或关上;打开时同名的几条一起开(annotate/featureRecords.ts 的 autoMatchOps)。特征页、
+   *  侧栏组头的 `auto_match: false` 点了重新打开。已经是那样时不写。 */
+  function setAutoMatch(fid: string, on: boolean): void {
+    commit(r => autoMatchOps(r, [fid], on))
   }
 
   /** 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起换成字为 to 的原子(改原子的字),一批存完;盲看标记照原样
@@ -907,12 +987,13 @@ export const useAnnotationStore = defineStore('annotation', () => {
     return true
   }
 
-  /** 撤销最近一次退回或改字(规则见 annotate/atomToText.ts 的 undoToTextOps);撤过就不能再撤。 */
+  /** 撤销最近一次退回或改字(规则见 annotate/atomToText.ts 的 undoToTextOps),退回时关掉的自动匹配一起重新打开;撤过就
+   *  不能再撤。 */
   function undoToText(): void {
     const rec = lastToText.value
     if (!rec) return
     lastToText.value = null
-    commit(r => undoToTextOps(r, rec.record))
+    commit(r => [...undoToTextOps(r, rec.record), ...autoMatchOps(r, rec.record.auto ?? [], true)])
   }
 
   /** 这只股票上某个 pattern(缺省为当前 pattern)的反馈,按(start、end、编号);含盲看标记,看 source 分。 */
@@ -1068,6 +1149,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, lastToText, atomToText, atomRename, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
-    editDefinition,
+    editDefinition, setAutoMatch, sameName, ackSameName,
   }
 })

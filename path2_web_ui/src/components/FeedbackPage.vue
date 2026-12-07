@@ -50,12 +50,18 @@
             <!-- data-feedback-keep:作答面板开着时点它不算「点面板外」,面板不关 -->
             <button v-if="g.kind === 'atom'" type="button" class="ann-btn" data-testid="feedback-group-peek" data-feedback-keep
                     :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
+            <!-- rename 眼下点不了(见模块说明);改字那一行留着、没有入口 -->
             <button v-if="g.kind === 'atom'" type="button" :class="['ann-btn', { on: renaming === g.key }]"
-                    data-testid="feedback-group-rename" :data-on="String(renaming === g.key)" :disabled="held"
-                    :title="tipText(heldTip ?? RENAME_TIP)" @click="askRename(g)">rename</button>
+                    data-testid="feedback-group-rename" :data-on="String(renaming === g.key)" disabled
+                    :title="tipText(RENAME_OFF_TIP)">rename</button>
             <button v-if="g.kind === 'atom'" type="button" :class="['ann-btn', { on: confirming === g.key }]"
                     data-testid="feedback-group-to-text" :data-on="String(confirming === g.key)" :disabled="held"
                     :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
+          </div>
+          <!-- 这个原子指的特征自动匹配关着时(all to text 之后又亲手标了):一行 auto_match: false,点了重新打开 -->
+          <div v-if="g.kind === 'atom' && offOf(g).length" class="ann-row">
+            <button type="button" class="ann-btn" data-testid="feedback-group-auto-match" :title="tipText(AUTO_MATCH_OFF_TIP)"
+                    @click="reopen(g)">auto_match: false</button>
           </div>
           <!-- all to text 的确认:这个原子用在几处,分四类数;盲看标记改不了、照原样留下 -->
           <div v-if="g.kind === 'atom' && confirming === g.key" class="ann-row fb-confirm" data-testid="feedback-to-text-confirm">
@@ -66,6 +72,8 @@
                   :title="tipText(OTHER_TIP)">other_patterns {{ placesOf(g).other.length }}</span>
             <span class="ann-k" data-testid="feedback-to-text-blind"
                   :title="tipText(BLIND_TIP)">blind_kept {{ placesOf(g).blind.length }}</span>
+            <span v-if="!offOf(g).length" class="ann-k" data-testid="feedback-to-text-auto-match"
+                  :title="tipText(AUTO_MATCH_TO_OFF_TIP)">auto_match → false</span>
             <span class="ann-grow" />
             <button type="button" class="ann-btn" data-testid="feedback-to-text-confirm-btn" :disabled="held"
                     :title="tipText(heldTip ?? CONFIRM_TIP)" @click="toText(g.text)">confirm</button>
@@ -168,12 +176,13 @@
  *   原子都变回普通文字,这一组随之没了,图上方出一行 to text … undo(components/AnnotationNotices.vue);cancel 收起。
  *   同时只开一行确认。有面板开着没存时(stores/openDrafts.ts:反馈面板、副图 band 上起的 cut 面板、样本 note 有没存的改动)
  *   按钮和 confirm 都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动时,存完按存下的重开(它的草稿不再带这个原子)。
- * - 原子组组头的 `rename`(`all to text` 左边,原子反馈 spec 第 7 节):改这个原子的字,所有用到它的地方一起换。点了在
- *   组头下开一行:`to` 后面打新字(先填着原来的字,Enter 等于 confirm、Esc 等于 cancel),再一行同样四类处数(盲看标记
- *   改不了,照原样留着旧字),新字已经是另一个原子的字时多写 `merge n`(那个原子用在 n 处,存了两个并成一个);confirm
- *   一批存完(stores/annotation.ts 的 atomRename),各处原话里的这个原子换成新字,note 跟着变,这一组换成新字的那一组
- *   (随即定位过去),图上方出一行 rename … undo。新字为空、含换行或没变时 confirm 点不了。和 all to text 同时只开一行;
- *   有面板开着没存时同样点不了。
+ * - `all to text` 同一批把这个原子指的特征的自动匹配关掉(规格 `.scratch/feature-unification/spec.md` 第 4 节;指哪个特征见
+ *   annotate/featureRecords.ts 的 featuresOfWord),确认行多写 `auto_match → false`(已经关着时不写),撤销时一起重新打开。
+ *   那个特征的自动匹配关着时(all to text 之后又亲手标了它),组头下多一行 `auto_match: false`,点了重新打开(同名的几条
+ *   一起开)。
+ * - 原子组组头的 `rename`(`all to text` 左边)眼下点不了,悬停写明原因:它只换原话里的字、不动特征记录,保存时补建会按
+ *   新字另建一个特征,一样东西被分成两个(同一 spec 第 6 节)。它原来那一行(打新字、四类处数、`merge n`,confirm 交给
+ *   stores/annotation.ts 的 atomRename)的代码还在,没有入口。
  * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那个原子的组展开(收起着的话)、滚到
  *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记):组头开头的小三角收起这一组,只留组头
@@ -192,6 +201,8 @@ import { useItemCollapseStore } from '../stores/itemCollapse'
 import { useAtomLocateStore } from '../stores/atomLocate'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { atomPlaces, renameText, validRename, type AtomPlaces } from '../annotate/atomToText'
+import { featuresOfWord } from '../annotate/featureRecords'
+import type { AnnFeature } from '../annotate/model'
 import {
   feedbackStatusTip, feedbackTone, groupCount, sortFeedbackGroups, tagHint, type FeedbackGroup, type FeedbackRow,
 } from '../annotate/feedback'
@@ -289,6 +300,13 @@ const held = computed(() => openDrafts.value.length > 0)
 const heldTip = computed<Bi | null>(() => openDraftsTip(openDrafts.value))
 /** 那一组没了(退回之后、别处删掉了)就收起确认行 */
 watch(groups, (gs) => { if (confirming.value && !gs.some(g => g.key === confirming.value)) confirming.value = null })
+/** 这个原子组指的特征里自动匹配关着的(一般至多一个;两台机器各建了一条同名的可能两个) */
+const offOf = (g: FeedbackGroup): AnnFeature[] =>
+  (ann.view ? featuresOfWord(ann.view, g.text).filter(f => f.auto_match === false) : [])
+/** 组头的 auto_match: false:重新打开 */
+function reopen(g: FeedbackGroup): void {
+  for (const f of offOf(g)) ann.setAutoMatch(f.id, true)
+}
 /** 一个原子组的原子用在哪几处(四类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
   (ann.state ? atomPlaces(ann.state, g.text, ann.currentPattern) : { group: [], samples: [], other: [], blind: [] })
@@ -341,13 +359,20 @@ function rename(atom: string): void {
   if (sampleNote.draft) sampleNote.discard()
   loc.locate(to)
 }
-const RENAME_TIP = bi('rename: change the words of this 原子 in every place that uses it (feedback of every pattern, sample '
-  + 'notes), for the same thing said better. Your words in those places change with it, and the next round reads the '
-  + 'group by the new words; if the meaning changed, mark a new 原子 instead. Blind marks cannot be changed and keep the '
-  + 'old words. Shows the counts first and asks; the last one can be undone',
-                      'rename：改这个原子的字，所有用到它的地方（所有 pattern 的 feedback、sample 的 note）一起换；用在'
-  + '「同一件事，换个更准的说法」。那几处你的原话跟着变，下一轮会照新的字面重读这一组；意思变了就另标一个原子。'
-  + '盲看标记改不了，照原样留着旧字。先列出各处的数、问一下；最近这一次可以撤销')
+const RENAME_OFF_TIP = bi('rename: off for now. It would only change the words in 原话, not the 特征 record, so the next save '
+  + 'would make a new 特征 from the new words and split one thing into two. A rename has to change the 特征 together; it '
+  + 'comes back when renaming a 特征 is done (ticket 15)',
+                          'rename：暂时点不了。它只换原话里的字、不改特征记录，下次保存就会按新字另建一个特征，一样东西被分成'
+  + '两个。改名要连特征记录一起改，等特征改名做好（票 15）再开')
+const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
+  + 'hand. Click to turn auto-match back on: such words count again without marking',
+                              'auto_match: false：和这个特征名字一样的字，只有你亲手标的才算。点一下重新打开自动匹配：没标的同样的字'
+  + '又照算')
+const AUTO_MATCH_TO_OFF_TIP = bi('auto_match → false: confirming also turns off auto-match of this 特征: the same words left '
+  + 'unmarked no longer count; words you mark by hand later still count. The 特征 page shows auto_match: false and can turn '
+  + 'it back on; undo turns it back on too',
+                                 'auto_match → false：确认后这个特征的自动匹配也关掉：留下的同样的字不再算它；以后亲手标的照算。'
+  + '特征页上显示 auto_match: false，点它能重新打开；undo 也会一起打开')
 const RENAME_TO_TIP = bi('to: the new words of this 原子 (Enter confirms, Esc cancels)', 'to：这个原子的新字（Enter 确认，Esc 不改）')
 const RENAME_BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep the old words '
   + '(as a separate 原子)', '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着旧字（成了单独的一个原子）')
@@ -388,16 +413,19 @@ const PEEK_TIP = bi('places: look through the places that use this 原子 (feedb
   + '只读（盲看标记上的原子、画线的字可以逐处退出、恢复），主图和开着的面板都不动')
 const TO_TEXT_TIP = bi('all to text: turn this 原子 back into plain words in every place that uses it '
   + '(feedback of every pattern, sample notes); the words stay as they are. Blind marks cannot be changed and keep it. '
+  + 'Also turns off auto-match of its 特征, so the words left do not count again by themselves. '
   + 'Shows the counts first and asks; the last one can be undone',
                        'all to text：把这个原子在所有用到它的地方（所有 pattern 的 feedback、sample 的 note）一起退回普通文字，'
-  + '字不动；盲看标记改不了，照原样留着。先列出各处的数、问一下；最近这一次可以撤销')
+  + '字不动；盲看标记改不了，照原样留着。同时关掉它那个特征的自动匹配，留下的字不会再被自己认回去。'
+  + '先列出各处的数、问一下；最近这一次可以撤销')
 const GROUP_TIP = bi('places listed in this group (feedback of the current pattern)', '这一组列着的处数（当前 pattern 的 feedback）')
 const SAMPLES_TIP = bi('samples whose note uses this 原子 (every pattern)', 'note 里用着这个原子的 sample 数（不分 pattern）')
 const OTHER_TIP = bi('feedback of other patterns that uses this 原子', '别的 pattern 里用着这个原子的 feedback 数')
 const BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep it',
                      '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着这个原子')
-const CONFIRM_TIP = bi('turn it back into plain words in all these places, saved in one batch (undo is at the top of the chart)',
-                       '在这些地方一起退回普通文字，一批存完（图上方有 undo）')
+const CONFIRM_TIP = bi('turn it back into plain words in all these places and turn off auto-match of its 特征, saved in one '
+  + 'batch (undo is at the top of the chart)',
+                       '在这些地方一起退回普通文字，并关掉它那个特征的自动匹配，一批存完（图上方有 undo）')
 const CANCEL_TIP = bi('do nothing', '不改')
 
 function jump(r: FeedbackRow): void {

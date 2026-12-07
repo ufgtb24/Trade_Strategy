@@ -1,5 +1,5 @@
 // 原话编辑器(src/components/LinesEditor.vue)悬停说明的两版:行首上每种控件(日期各状态、×n、deny、add 三态、补认日期、
-// dates、old、现象时段一块与它的起止、to_day 两态)、行号、`dates from`、`to atom` 都画出来,
+// dates、old、现象时段一块与它的起止、to_day 两态)、行号、`dates from`、`to feature` 都画出来,
 // 分别在 en、zh 下看悬停:没有拼坏的([object Object]、空串),两版不同;抽几句核对译文。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'

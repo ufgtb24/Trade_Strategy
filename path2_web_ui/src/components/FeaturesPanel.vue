@@ -25,11 +25,14 @@
           <b class="ann-biz">{{ f.name }}</b>
           <button type="button" class="ann-btn" data-testid="rename" :title="tipText(RENAME_TIP)" @click="startRename(f)">✎</button>
         </template>
-        <select class="ann-btn merge-pick" data-testid="merge-select" :title="tipText(MERGE_PICK_TIP)"
+        <select class="ann-btn merge-pick" data-testid="merge-select" :disabled="marked(f.id) > 0"
+                :title="tipText(marked(f.id) ? mergeOffTip(marked(f.id)) : MERGE_PICK_TIP)"
                 :value="pending?.from === f.id ? pending.into : ''" @change="pickMerge(f.id, $event)">
           <option value="">merge</option>
           <option v-for="o in features.filter(x => x.id !== f.id)" :key="o.id" :value="o.id">{{ o.name }}</option>
         </select>
+        <button v-if="f.auto_match === false" type="button" class="ann-btn" data-testid="feature-auto-match"
+                :title="tipText(AUTO_MATCH_OFF_TIP)" @click="ann.setAutoMatch(f.id, true)">auto_match: false</button>
         <span v-if="isCollapsed(f.id) && !f.definition" class="ann-sym" data-testid="def-null"
               :title="tipText(DEF_NULL_TIP)">def null</span>
         <span class="ann-grow" />
@@ -60,8 +63,13 @@
 /**
  * features 页:整张词表。每个词一块:
  * - ✎ 改名(改一处,所有用到它的框跟着变;和别的词重名不改,报 name_taken);
+ * - 列出全部特征,含只有名字的(原话里主动引用了、保存时补建出来的,规格 `.scratch/feature-unification/spec.md` 第 5 节);
  * - merge 选一个目标词,先预览会改多少个框,点 merge 才改;合并后目标词下面一行可以 unmerge(合并记在标注文件里,
- *   刷新、换机器后照样能拆回,直到拆回为止);
+ *   刷新、换机器后照样能拆回,直到拆回为止)。原话里有主动引用它的特征(盲看标记里的、写着旧名照名字历史认上的也算,
+ *   annotate/featureRecords.ts 的 markedPlaces)自己的 merge 点不了,悬停写明为什么:合并现在只改框,原话里的字还写着
+ *   被并掉的名字,从此接不上、也拆不回;它照样能被别的特征选作并进的目标;
+ * - 自动匹配关着的特征(`all to text` 关的)名字后面一个 `auto_match: false`,点了重新打开(同名的几条一起开);开着时
+ *   不显示;
  * - box×n · attr×m:跨全部图、全部 pattern 的用量;
  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(见 DefinitionField.vue);
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里):每块名字前的小三角收起这一块,只留名字这一行(改名、选 merge
@@ -72,12 +80,25 @@ import { computed, nextTick, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useItemCollapseStore } from '../stores/itemCollapse'
 import { featureUsage, type AnnFeature } from '../annotate/model'
+import { markedPlaces } from '../annotate/featureRecords'
 import DefinitionField from './DefinitionField.vue'
-import { bi, tipText } from '../i18n/tipText'
+import { bi, tipText, type Bi } from '../i18n/tipText'
 
 const NAME_TAKEN_TIP = bi('another 特征 already has this name; use merge to combine them', '已有别的特征叫这个名字；用 merge 把它们合并')
 const RENAME_TIP = bi('rename this 特征 in all charts', '在全部图里给这个特征改名')
 const MERGE_PICK_TIP = bi('merge this 特征 into another: preview first, then merge', '把这个特征并进另一个：先预览，再 merge')
+/** 有主动引用的特征 merge 点不了的悬停(n 是主动引用了它的处数) */
+const mergeOffTip = (n: number): Bi => bi(`merge: off for this 特征 for now. It is marked by hand in 原话 at ${n} `
+  + `${n === 1 ? 'place' : 'places'}; a merge now only changes boxes, so those words would keep the old name, no longer `
+  + 'connect to any 特征 and could not be split back. It comes back when merging can change those words too (ticket 16). '
+  + 'Other 特征 can still be merged into this one',
+                                          `merge：这个特征暂时不能并进别的。原话里有 ${n} 处亲手把字标成了它（主动引用）；`
+  + '合并现在只改框，那几处的字还写着被并掉的名字，从此接不上任何特征，也拆不回。要连原话里的引用一起换，'
+  + '等带引用的合并做好（票 16）再开。别的特征照样能并进它')
+const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
+  + 'hand. Click to turn auto-match back on: such words count again without marking',
+                              'auto_match: false：和这个特征名字一样的字，只有你亲手标的才算。点一下重新打开自动匹配：没标的同样的字'
+  + '又照算')
 const USAGE_TIP = bi('boxes using it as feature / as attr (judged true or false); across all charts and patterns',
                      '用到它的框，as feature / as attr（判了 true 或 false 的）；跨全部图和全部 pattern')
 const PREVIEW_TIP = bi('boxes that will change: as feature / as attr', '会改动的框：as feature / as attr')
@@ -98,6 +119,9 @@ const ann = useAnnotationStore()
 const collapse = useItemCollapseStore()
 const features = computed(() => ann.state?.features ?? [])
 const usage = computed(() => (ann.state ? featureUsage(ann.state) : new Map()))
+/** 每个特征被主动引用的处数(merge 看它) */
+const markedN = computed(() => (ann.view ? markedPlaces(ann.view) : new Map<string, number>()))
+const marked = (fid: string) => markedN.value.get(fid) ?? 0
 const pending = computed(() => ann.pendingMerge)
 const plan = computed(() => (pending.value ? ann.previewMerge(pending.value.from, pending.value.into) : null))
 const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid)
