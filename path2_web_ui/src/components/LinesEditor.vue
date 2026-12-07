@@ -139,6 +139,8 @@
               :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? LOCATE_OFF_HINT : locatable ? LOCATE_HINT : LOCATE_NONE_HINT)"
               @mousedown.prevent @click="locateCur">locate</button>
     </div>
+    <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
+    <FeatureSeen v-if="!single" :items="markSeen" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
   </div>
 </template>
 
@@ -181,9 +183,9 @@
  *   退着,改到它里面的字只去掉这一处退出的标记。这一行和别处共享时,存的时候照共享的规矩问 all / only this
  *   (退出算内容变了,装它的一方管);
  * - 对照窗(装它的一方给了 openPlaces 与 hints 时;spec 第 1 节「对照窗」):`to text` 右边 `places n`,光标挨着或落在
- *   一个原子上时可点,n 是写着这几个字的主动引用用过几处(取自 hints 的 marked,和对照窗翻的是同一批);点了经
- *   openPlaces 打开这个原子的对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着原子时写 `places`、是灰的;
- *   这个原子还没在哪一处存下(n 为 0)时也是灰的;
+ *   一处主动引用上时可点,n 是写着这几个字的主动引用用过几处(取自 hints 的 marked,和对照窗翻的是同一批);点了经
+ *   openPlaces 按这几个字打开对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着主动引用时写 `places`、是灰的;
+ *   这几个字还没在哪一处存下(n 为 0)时也是灰的;
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
  *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
  *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
@@ -199,8 +201,10 @@
  * 提示列表(装它的一方给了 hints 时;候选与排法见 annotate/hints.ts):一列,每条前面写种类(`feature`、`line`;看得见
  * 已有的写 `same_name`、`contained`)。
  * - 何时弹:光标在一行里、这一行挂着 node、话还空着(列这些 node 下用过的特征);或刚在这一行里敲了字(先看得见已有的,
- *   再整行、特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛);或在一行里选中了一段能标成特征的字
- *   (只列看得见已有的)。组字中不弹(上屏后再算),光标挪走、焦点离开、筛不中时收起;
+ *   再整行、特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛)。组字中不弹(上屏后再算),选中了字、
+ *   光标挪走、焦点离开、筛不中时收起;
+ * - 选中了一段能标成特征的字时:工具行下面列出看得见已有的(FeatureSeen.vue,只是信息;不用浮着的列表,免得盖住
+ *   `to feature`),标不标由用户;
  * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),一列列出全部特征(名字底下照原话里的画法画线,下面一行是
  *   定义的头一句,没写定义的写 `no def`);不限条数,比框高时在框里滚,移到的那条滚进框里;接着打的字拿来筛;挑了连
  *   触发字一起换成那个特征的主动引用。筛不中、也没有看得见已有的时收起;
@@ -208,9 +212,9 @@
  *   (原话里),在列表最上面,和下面能挑的隔一道线。只是信息:点了不做事,↑↓ 不移到,Enter 不挑(只列着它们时 Enter
  *   照常归装它的一方,存就是存);
  * - 原话里的特征名:这一行引用了特征的各处(annotate/hints.ts 的 featureMarks,即 annotate/mentions.ts 认引用的规则,
- *   和会话认「被引用的特征」同一条:字是某个特征现在的名字的原子整个算,原子之外的字每处取能对上的最长名字,原子里面
- *   套着的短名字不另算)在字底下画一道黑线,有定义的实线、没定义的虚线(原子的那几个字另换成白底,免得线和原子的
- *   下边框叠在一起);悬停写这个特征的定义全文(没有就写还没有定义);
+ *   和会话认「被引用的特征」同一条:字是某个特征现在的名字的主动引用整个算,主动引用之外的字每处取能对上的最长名字,
+ *   主动引用里面套着的短名字不另算)在字底下画一道黑线,有定义的实线、没定义的虚线(主动引用的那几个字另换成白底,
+ *   免得线和它的下边框叠在一起);悬停写这个特征的定义全文(没有就写还没有定义);
  * - 挑:↑↓ 在能挑的那几条里移(第一条能挑的默认移到)、Enter 或点一下挑。特征插成对它的主动引用,替换正在打的那一段;
  *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
  * - 悬停只写信息(特征:释义、用过几处,附最近用过的那一处的股票与日期;整行:用过几处、最近那一处,另写挑来是共享
@@ -253,9 +257,10 @@
  * `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、逐处退出的按钮 `<tid>-unmark`(data-target 是光标挨着的那一处:
  * atom / auto_matched / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
  * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带 data-atom);提示列表 `<tid>-hints`(data-mode 为
- * node / typed / trigger / mark),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
+ * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
  * data-on 是不是移到的那一条);特征那几条右边能点的处数 `<tid>-hint-places`(data-peek 是打开对照窗用的字);看得见已有的那几条右边的
- * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
+ * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
+ * (每条 `<tid>-mark-seen-row`,FeatureSeen.vue);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
  * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched);
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
@@ -278,7 +283,7 @@ import {
 } from '../annotate/editHistory'
 import { blockDates, blockTitle, stretchDates } from '../annotate/lineHeads'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
-import { SEEN_BOX_TIP, SEEN_WORDS_TIP } from './FeatureSeen.vue'
+import FeatureSeen, { SEEN_BOX_TIP, SEEN_WORDS_TIP } from './FeatureSeen.vue'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import { isAtomPart, isExitPart, partText, type AnnLineNode } from '../annotate/model'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
@@ -994,9 +999,9 @@ function addLine() {
 
 // ── 提示列表(annotate/hints.ts):挂上 node、话还空着时,在一行里敲字时,或打了触发字 `[` / `【` 时弹出 ──
 /** 列表开在哪一行(-1 为没开)、列着哪几条、↑↓ 移到第几条(-1 为没有能挑的:只列着看得见已有的)、挑了替换这一行从哪
- *  到光标(正在打的那一段的起点;话还空着时为 0;打了触发字时是触发字的位置;选中了字时是选区的起点)、哪一种(node:
- *  挂着 node、话还空着;typed:敲字;trigger:打了触发字 `[` / `【`,列全部特征;mark:选中了一段能标成特征的字) */
-type HintMode = 'node' | 'typed' | 'trigger' | 'mark'
+ *  到光标(正在打的那一段的起点;话还空着时为 0;打了触发字时是触发字的位置)、哪一种(node:挂着 node、话还空着;
+ *  typed:敲字;trigger:打了触发字 `[` / `【`,列全部特征) */
+type HintMode = 'node' | 'typed' | 'trigger'
 const hint = reactive({ line: -1, items: [] as HintItem[], active: 0, start: 0, mode: 'node' as HintMode, up: false })
 /** 能挑的那几条在 hint.items 里的位置(看得见已有的那几条只是信息,↑↓ 不移到、Enter 不挑) */
 const pickableAt = (items: readonly HintItem[]): number[] => items.flatMap((it, k) => (it.seen ? [] : [k]))
@@ -1021,28 +1026,29 @@ function dismissHint() {
   if (hint.line >= 0) dismissed = { line: hint.line, start: hint.start }
   closeHint()
 }
-/** 按光标所在的那一行与光标(或选区)重新算提示列表(焦点不在原话里、组字中、没有候选时收起)。 */
+/** 提示的上下文:来源给的 pattern 等,加上这一行挂的 node */
+const ctxOf = (src: HintSource, line: DraftLine): HintCtx => ({ pattern: src.pattern, nodes: line.nodes.map(b => b.node),
+  selfId: src.selfId, copyOnly: src.copyOnly, mapped: src.mapped })
+/** 选中了一段能标成特征的字时看得见已有的(和它同名、名字被它包含的特征;工具行下面列出,标不标由用户);别的时候为空 */
+const markSeen = computed<HintItem[]>(() => {
+  const x = sel.value, src = props.hints
+  const line = x ? props.lines[x.line] : null
+  if (!x || !src || !line || x.s === x.e || !canMark(line.text, line.atoms ?? [], x.s, x.e)) return []
+  return markHints(src.pool, ctxOf(src, line), line.text.slice(x.s, x.e))
+})
+/** 按光标所在的那一行与光标重新算提示列表(焦点不在原话里、组字中、选中了字、没有候选时收起)。 */
 function refreshHint() {
   const src = props.hints
   const i = els.findIndex(el => !!el && el === document.activeElement)
   const el = i >= 0 ? els[i] : null
   const line = i >= 0 ? props.lines[i] : null
-  if (!src || !el || !line || composing) { closeHint(); return }
+  if (!src || !el || !line || composing || el.selectionStart !== el.selectionEnd) { closeHint(); return }
   const caret = el.selectionStart
-  const ctx: HintCtx = { pattern: src.pattern, nodes: line.nodes.map(b => b.node), selfId: src.selfId, copyOnly: src.copyOnly,
-                         mapped: src.mapped }
+  const ctx = ctxOf(src, line)
   let items: HintItem[] = []
   let start = 0
   let mode: HintMode = 'node'
-  if (el.selectionStart !== el.selectionEnd) {
-    // 选中了一段能标成特征的字:只列看得见已有的(和它同名、名字被它包含的特征),标不标由用户
-    const e = el.selectionEnd
-    if (canMark(line.text, line.atoms ?? [], caret, e)) {
-      start = caret
-      mode = 'mark'
-      items = markHints(src.pool, ctx, line.text.slice(caret, e))
-    }
-  } else if (line.text === '') items = nodeHints(src.pool, ctx)
+  if (line.text === '') items = nodeHints(src.pool, ctx)
   else if (typedAt?.line === i && typedAt.caret === caret) {
     // 打了触发字 `[` / `【`:一列列出全部特征(后面接着打的字拿来筛;都筛不中就收起)
     const t = triggerQuery(line.text, line.atoms ?? [], caret)

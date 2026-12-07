@@ -2,7 +2,7 @@
 // 原子反馈 spec 第 1 节「提示」「按键」、第 4 节「挑来时」),在 jsdom 里接上一份最小的宿主(各行的状态照
 // annotate/draftLines.ts 改):一列特征;挂着 node、话还空着时弹出这个 node 用过的特征;敲字时弹出、就地筛;↑↓ 移、
 // Enter 挑(特征插成主动引用、整行交给宿主);点也是挑、按下不夺焦点;看得见已有的(same_name / contained)只是信息,
-// ↑↓ 不移到、Enter 不挑;选中一段能标的字时也列看得见已有的;悬停写处数与一处股票日期;Esc 经宿主的逐层退收起,
+// ↑↓ 不移到、Enter 不挑;选中一段能标的字时工具行下面列看得见已有的;悬停写处数与一处股票日期;Esc 经宿主的逐层退收起,
 // 这一段打完之前不再弹;组字中不弹;挑了能撤销;别的股票的日期标出;原话里引用了特征的地方画线(认引用的规则:
 // 主动引用里面套着的短名字不画)。
 // 真实浏览器里的整套流程见 e2e/feedback-hints.spec.ts。
@@ -340,20 +340,25 @@ describe('看得见已有的', () => {
     await flushPromises()
     expect(picks.map(p => p.from)).toEqual(['f-pc-1'])
   })
-  it('选中一段能标成特征的字:列出看得见已有的(mark);标不标由用户,Alt+M 照常标', async () => {
+  it('选中一段能标成特征的字:工具行下面列出看得见已有的(不浮在 to feature 上),浮着的列表不弹;标不标由用户,Alt+M 照常标', async () => {
     const { body } = await mountEditor([{ text: '这里不缩量', nodes: [] }])
     const el = area()
+    const seen = () => w!.findAll('[data-testid="t-mark-seen-row"]').map(r => [r.attributes('data-seen'),
+      r.get('[data-testid="t-mark-seen-name"]').text(), r.get('[data-testid="t-mark-seen-words"]').text()])
     await place(el, 2, 5)
-    expect(w!.get('[data-testid="t-hints"]').attributes('data-mode')).toBe('mark')
-    expect(items()).toEqual([['contained', '缩量', 1]])
+    expect(seen()).toEqual([['contained', '缩量', 'words×1']])
+    expect(w!.find('[data-testid="t-mark-seen-pick"]').exists()).toBe(false)
+    expect(items()).toEqual([])
     expect(key(el, 'Enter')).toBe(false)
     await place(el, 0, 2)
-    expect(items()).toEqual([])
+    expect(seen()).toEqual([])
     await place(el, 2, 5)
     key(el, 'm', { code: 'KeyM', altKey: true })
     await flushPromises()
     expect(body()).toEqual([['这里', { atom: '不缩量' }]])
+    expect(seen()).toEqual([])
   })
+
 })
 
 describe('Esc', () => {
