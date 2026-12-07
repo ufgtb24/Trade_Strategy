@@ -257,11 +257,11 @@ const LEGACY_TITLE = bi('nodes this feedback pointed at before it had lines; the
 const LEGACY_HINT = bi('put this node on the 行首 of the line the cursor is in (even if the line has text); '
   + 'click again to take it off',
   '把这个 node 挂到光标所在那一行的行首上（这一行写了字也挂）；再点一次拿掉')
-const UNPLACED_HINT = bi('these old nodes are on no line; saving with 行首 or 原子 drops them. Put them on a line to keep them',
-  '这些旧 node 不在任何一行上；带着行首或原子存，就会丢掉它们。要留着就把它们挂到某一行上')
-const LEAVES_HINT = bi('this place shares an issue with other places; saved with 行首 or 原子 it leaves that issue '
+const UNPLACED_HINT = bi('these old nodes are on no line; saving with 行首 or 主动引用 drops them. Put them on a line to keep them',
+  '这些旧 node 不在任何一行上；带着行首或主动引用存，就会丢掉它们。要留着就把它们挂到某一行上')
+const LEAVES_HINT = bi('this place shares an issue with other places; saved with 行首 or 主动引用 it leaves that issue '
   + '(like only this): the other places keep theirs',
-  '这一处和别的几处共享一条 issue；带着行首或原子存，它就离开那条 issue（同 only this）：别的几处保留各自的')
+  '这一处和别的几处共享一条 issue；带着行首或主动引用存，它就离开那条 issue（同 only this）：别的几处保留各自的')
 const ISSUES_TITLE = bi('issues already written under this pattern, across symbols, latest first; '
   + 'pick one to share it here: its nodes and note fill in',
   '这个 pattern 下已经写过的 issue，跨股票，最近的在前；挑一条在这里共享它：它的 node 和 note 会填进来')

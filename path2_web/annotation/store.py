@@ -895,10 +895,10 @@ def _line_issue_diverged(values: dict, touched: set) -> list[dict]:
         differ = [(oid, i) for oid, i, body in members[1:] if body != first_body]
         if differ:
             out.append(_reason("issue_diverged",
-                               f"the shared line {issue} should have the same words (原子 and exits included) everywhere: "
+                               f"the shared line {issue} should have the same words (主动引用 and exits included) everywhere: "
                                f"{', '.join(f'{oid} line {i + 1}' for oid, i in differ)} differ from "
                                f"{first_id} line {first_i + 1}",
-                               f"共享的一行 {issue} 各处原话（连同原子、退出）应相同："
+                               f"共享的一行 {issue} 各处原话（连同主动引用、退出）应相同："
                                f"{', '.join(f'{oid} 第 {i + 1} 行' for oid, i in differ)} 与 {first_id} 第 {first_i + 1} 行不一样",
                                issue=issue))
     return out
