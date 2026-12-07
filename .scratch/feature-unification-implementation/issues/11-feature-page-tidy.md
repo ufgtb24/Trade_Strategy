@@ -1,8 +1,9 @@
 # 特征页收拾：删空着的特征、按用在哪分段
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 10
+Claimed: 2026-12-06 parallel-tickets ticket-11 @ worktree impl/11-feature-page-tidy
 
 ## Purpose
 
