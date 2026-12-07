@@ -18,7 +18,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * 覆盖(串行,后一条用前一条存下的):
  * 1. 特征页把「连续阴线」改名成已有的「持续阴跌」:换成合并的预览,两边的框、属性、主动引用数对,Enter 不并;点 merge:
  *    并成一个,A、S 里的字换成{持续阴跌},BL1 不动、从此没接上(不新建「连续阴线」);名字历史列得出「连续阴线并进了持续阴跌」
- *    (后端从页面写的那一批认出);刷新后从特征页 unmerge:各处逐字恢复,「连续阴线」连同定义回来。截图 merge-preview.png、
+ *    (后端从页面写的那一批认出);对照窗里持续阴跌只有 A、B、S 三处(BL1 不算进去);刷新后从特征页 unmerge:各处逐字恢复,「连续阴线」连同定义回来。截图 merge-preview.png、
  *    merge-notice.png。
  * 2. 没有新建「稳定」;C 算在「企稳」那一组、行上标 old,组头下 to current 2(C、S3);S3 的 note 里那处标出旧名;对照窗里
  *    盲看标记那一处标出旧名;点 to current:C、S3 成了{企稳},old 没了,BL2 不动。截图 old-name-sidebar.png、
@@ -198,6 +198,11 @@ test.describe('合并带上主动引用;写着旧名的引用(CRNC,annotate)', (
       await expect(note.getByTestId('notice-merge-into')).toHaveText('持续阴跌')
       await expect(note.getByTestId('notice-merge-marked')).toHaveText('marked×2')
       await shot(page, testInfo, note, 'merge-notice.png')
+      // 盲看标记 BL1 写着的{连续阴线}不认成持续阴跌:它那几处只有 A、B、S
+      await page.getByTestId('annotation-tab-feedback').click()
+      await group(page, 'feature:持续阴跌').getByTestId('feedback-group-peek').click()
+      await expect(page.getByTestId('peek-count')).toHaveText(/\/3$/)
+      await page.getByTestId('peek-close').click()
 
       // 刷新后从特征页拆回
       await open(page)
