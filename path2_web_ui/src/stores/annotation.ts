@@ -102,8 +102,8 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
 import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
-  findCut, findFeedback, findSample, linesNodes, linesNote, newId, sameSampleNote, sampleValue,
-  toggleAttr, withSampleNote,
+  findCut, findFeedback, findSample, linesNodes, linesNote, newId, patternValue, sameSampleNote, sampleValue,
+  toggleAttr, withDefinitionLines, withSampleNote,
   toggleParent, isAtomPart, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type NoteContent, type NoteExit, type ParentRow,
@@ -121,6 +121,7 @@ import {
 } from '../annotate/featureRename'
 import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
 import { trimName } from '../annotate/mentions'
+import { sameDefinition } from '../annotate/patternDefinition'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
   wordIsNew, type SameName,
@@ -829,14 +830,24 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
-  /** pattern 的定义:写进这个 pattern;空着就拿掉定义。其余字段(flags)照旧。 */
-  function setPatternDefinition(name: string, text: string): void {
-    const t = text.trim()
+  /**
+   * pattern 的定义(pattern 页的 definition,stores/patternDefinition.ts;规格 `.scratch/feature-unification/spec.md` 第 3 节):
+   * 这几行换进这个 pattern(annotate/model.ts 的 withDefinitionLines:纯文字由各行连出,有原子或退出才另存 definition_lines,
+   * 连出空串就拿掉定义),其余字段(flags)照旧;和存下的一样时不写。行里标了一个还没有特征的说法时,同一批补建(commit 的
+   * 补建读 definition_lines)。fresh 是亲手标旧名时选了另起新特征的名字,同一批先建(只建那时还标着、又没有特征叫它的)。
+   * pattern 不在时不写。
+   */
+  function savePatternDefinition(name: string, lines: readonly { body: readonly AnnBodyPart[] }[],
+                                 fresh: readonly string[] = []): void {
+    if (!machine.value) return
+    const names = freshIn(fresh, lines)
+    const seqs = takeSeqs(names.length)
+    const made = names.map((n, k) => ({ name: n, id: newId('w', machine.value!, seqs[k]) }))
     commit((r) => {
       const p = r.state.patterns.find(x => x.name === name)
-      if (!p || (p.definition ?? '') === t) return []
-      const { definition: _d, ...rest } = p
-      return [{ kind: 'pattern', id: name, base: baseOf(r, 'pattern', name), value: t ? { ...rest, definition: t } : rest }]
+      if (!p || sameDefinition(p, lines)) return []
+      return [...freshOps(r, made),
+              { kind: 'pattern', id: name, base: baseOf(r, 'pattern', name), value: patternValue(withDefinitionLines(p, lines)) }]
     })
   }
 
@@ -1235,7 +1246,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
     toggleBoxParent, renameFeature, applyMerge, unmerge, selectBox,
-    placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
+    placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, reopenAutoMatch, sameName, ackSameName,
