@@ -74,7 +74,7 @@ beforeEach(() => {
 })
 
 describe('features 页:收起与展开', () => {
-  it('初始都收起:定义藏着、已合并的行不显示;定义空着的写 def null,有定义的不写;名字行的改名、merge、用量照常', async () => {
+  it('初始都收起:定义藏着、已合并的行不显示;定义空着的写 def null,有定义的不写;名字行的改名、merge、用量(空着的是 delete)照常', async () => {
     const w = await setup()
     for (const name of ['横盘', '放量']) {
       expect(blk(w, name).attributes('data-collapsed')).toBe('true')
@@ -82,8 +82,10 @@ describe('features 页:收起与展开', () => {
       expect(defShown(w, name)).toBe(false)
       expect(blk(w, name).find('[data-testid="rename"]').exists()).toBe(true)
       expect(blk(w, name).find('[data-testid="merge-select"]').exists()).toBe(true)
-      expect(blk(w, name).find('[data-testid="usage"]').exists()).toBe(true)
     }
+    // 用量照常;放量空着,在 empty 段,用量那里换成 delete
+    expect(blk(w, '横盘').find('[data-testid="usage"]').exists()).toBe(true)
+    expect(blk(w, '放量').find('[data-testid="feature-delete"]').exists()).toBe(true)
     expect(blk(w, '横盘').find('[data-testid="merged-盘整"]').exists()).toBe(false)
     expect(blk(w, '横盘').find('[data-testid="def-null"]').exists()).toBe(false)
     const mark = blk(w, '放量').get('[data-testid="def-null"]')

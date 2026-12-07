@@ -2,8 +2,8 @@
 // components/AnnotationNotices.vue 的 deleted … undo;规格 `.scratch/feature-unification/spec.md` 第 5、8 节,D2、D15、D17;
 // 票 11):
 // - 三段 box / attr、words、empty,段名与个数,空着的在最后;段内照词表的先后;没有特征的段不列;段名悬停两版;
-// - 只有空着的 delete 点得了;有框、属性、定义、主动引用、对到 node 的点不了,悬停写明还用在哪(两版);mapping 还没读到时
-//   都点不了;
+// - delete 只在 empty 段(那里不列 box×0 · attr×0);有框、属性、定义、主动引用、对到 node 的没有 delete;mapping 还没读到时
+//   空着的点不了,悬停写明;
 // - 点 delete:一批只删这一条;提示条 deleted feature <名字>,undo 用原编号放回原值(自动匹配开关一起);
 // - 和 all to text 共用同一份「最近一次」;选好的合并用到它时清掉;
 // - 删后名字被别的特征用了:undo 点不了、悬停写明,撤销什么都不放回;
@@ -128,28 +128,31 @@ describe('features 页的分段', () => {
 })
 
 describe('delete', () => {
-  it('只有空着的点得了;别的点不了,悬停写明还用在哪(两版)', async () => {
+  it('只在 empty 段,点得了,悬停两版;有框、属性、定义、主动引用、对到 node 的没有 delete(照旧列用量)', async () => {
     const { w } = await setup()
-    for (const n of ['放量', '空']) expect(del(w, n).attributes('disabled'), n).toBeUndefined()
-    for (const n of ['横盘', '缩量', '派发', '持续阴跌', '平台']) expect(del(w, n).attributes('disabled'), n).toBeDefined()
+    for (const n of ['放量', '空']) {
+      expect(del(w, n).attributes('disabled'), n).toBeUndefined()
+      expect(blk(w, n).find('[data-testid="usage"]').exists(), n).toBe(false)
+    }
+    for (const n of ['横盘', '缩量', '派发', '持续阴跌', '平台']) {
+      expect(blk(w, n).find('[data-testid="feature-delete"]').exists(), n).toBe(false)
+      expect(blk(w, n).find('[data-testid="usage"]').exists(), n).toBe(true)
+    }
     expect(del(w, '空').attributes('title')).toContain('delete: remove this 特征 (nothing uses it)')
-    expect(del(w, '横盘').attributes('title')).toBe('delete: off — only an empty 特征 can be deleted; this one is still used by: box×2')
-    expect(del(w, '缩量').attributes('title')).toContain('used by: attr×1')
-    expect(del(w, '派发').attributes('title')).toContain('used by: a 定义')
-    expect(del(w, '持续阴跌').attributes('title')).toContain('used by: 主动引用 at 2 places')
-    expect(del(w, '平台').attributes('title')).toContain('used by: the mapping of new_step')
     tipLang.value = 'zh'
     await nextTick()
-    expect(del(w, '持续阴跌').attributes('title')).toBe('delete：点不了——只有空着的特征能删；它还用在：2 处主动引用')
-    expect(del(w, '平台').attributes('title')).toContain('new_step 的 mapping')
+    expect(del(w, '空').attributes('title')).toBe('delete：删掉这个特征（没有地方用它）；图上方可以 undo。没标、和它名字一样的字'
+      + '（自动匹配）之后不再算')
   })
 
-  it('mapping 还没读到:都点不了,空着的悬停写原因', async () => {
+  it('mapping 还没读到:空着的点不了,悬停写原因;只对到 node 的说不清,也排在 empty 段、点不了', async () => {
     fake.mappings = null
     const { w } = await setup()
-    expect(del(w, '空').attributes('disabled')).toBeDefined()
-    expect(del(w, '空').attributes('title')).toContain('the mappings are not read yet')
-    expect(del(w, '平台').attributes('title')).toContain('the mappings are not read yet')   // 说不清对没对到 node
+    for (const n of ['空', '平台']) {
+      expect(blk(w, n).attributes('data-segment'), n).toBe('empty')
+      expect(del(w, n).attributes('disabled'), n).toBeDefined()
+      expect(del(w, n).attributes('title'), n).toContain('the mappings are not read yet')
+    }
   })
 
   it('点了一批只删这一条;提示条 deleted feature 名字;undo 用原编号放回原值(自动匹配开关一起)', async () => {

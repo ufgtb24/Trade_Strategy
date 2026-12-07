@@ -40,9 +40,10 @@
           <span v-if="isCollapsed(f.id) && !f.definition" class="ann-sym" data-testid="def-null"
                 :title="tipText(DEF_NULL_TIP)">def null</span>
           <span class="ann-grow" />
-          <span class="ann-sym" data-testid="usage" :title="tipText(USAGE_TIP)">box×{{ uses.get(f.id)?.box ?? 0 }} · attr×{{ uses.get(f.id)?.attr ?? 0 }}</span>
-          <button type="button" class="ann-btn" data-testid="feature-delete" :disabled="!deletable(f.id)"
-                  :title="tipText(deleteTip(f.id))" @click="ann.deleteFeature(f.id, mapped)">delete</button>
+          <button v-if="seg.key === 'empty'" type="button" class="ann-btn" data-testid="feature-delete"
+                  :disabled="!deletable(f.id)" :title="tipText(deletable(f.id) ? DELETE_TIP : DELETE_NO_MAPPING_TIP)"
+                  @click="ann.deleteFeature(f.id, mapped)">delete</button>
+          <span v-else class="ann-sym" data-testid="usage" :title="tipText(USAGE_TIP)">box×{{ uses.get(f.id)?.box ?? 0 }} · attr×{{ uses.get(f.id)?.attr ?? 0 }}</span>
         </div>
         <!-- 收起只藏不拆:定义写到一半的字还在 -->
         <div v-show="!isCollapsed(f.id)" class="ann-kv def"><DefinitionField :feature="f" /></div>
@@ -77,12 +78,13 @@
  *   被并掉的名字,从此接不上、也拆不回;它照样能被别的特征选作并进的目标;
  * - 自动匹配关着的特征(`all to text` 关的)名字后面一个 `auto_match: false`,点了重新打开(同名的几条一起开);开着时
  *   不显示;
- * - box×n · attr×m:跨全部图、全部 pattern 的用量;
- * - 按用在哪分三段(annotate/featureRecords.ts 的 featureSegment),每段前一行段名与个数,没有特征的段不显示:
- *   box / attr(有框或属性的)、words(没有框和属性,但有主动引用、定义或对到 node 的)、empty(空着的),段内照词表的先后;
- * - delete:只有空着的特征(没有框、属性、定义、主动引用,也没对到 node;对到 node 看全部 app 的 mapping,
- *   stores/appLink.ts)点得了,删这一条记录,图上方 deleted … undo 可撤(stores/annotation.ts 的 deleteFeature);别的
- *   点不了,悬停写明还用在哪;mapping 还没读到时都点不了;
+ * - box×n · attr×m:跨全部图、全部 pattern 的用量(empty 段的都是 0,那里换成 delete);
+ * - 按用在哪分三段(annotate/featureRecords.ts 的 featureSegment),每段前一行段名与个数(悬停写这一段收什么),没有特征
+ *   的段不显示:box / attr(有框或属性的)、words(没有框和属性,但有主动引用、定义或对到 node 的)、empty(空着的),
+ *   段内照词表的先后;
+ * - delete:只在 empty 段(没有框、属性、定义、主动引用,也没对到 node;对到 node 看全部 app 的 mapping,
+ *   stores/appLink.ts),删这一条记录,图上方 deleted … undo 可撤(stores/annotation.ts 的 deleteFeature);mapping 还没
+ *   读到时点不了,悬停写明。别的段没有 delete,为什么不空看段名的悬停;
  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(见 DefinitionField.vue);
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里):每块名字前的小三角收起这一块,只留名字这一行(改名、选 merge
  *   目标照常;选了目标后的预览行照常显示,否则没法确认),定义和已合并的那几行藏起来;定义还空着的收起时写 def null。
@@ -158,22 +160,8 @@ const uses = computed(() => (ann.view ? featureUses(ann.view, mapped.value) : ne
 const segments = computed(() => (['box_attr', 'words', 'empty'] as const)
   .map(key => ({ key, features: features.value.filter(f => uses.value.has(f.id) && featureSegment(uses.value.get(f.id)!) === key) }))
   .filter(s => s.features.length))
+/** 能不能删(empty 段里 mapping 还没读到的删不了) */
 const deletable = (fid: string) => { const u = uses.value.get(fid); return !!u && canDelete(u) }
-/** delete 的悬停:能删的写会怎样;点不了的写还用在哪(mapping 还没读到时写这个) */
-function deleteTip(fid: string): Bi | null {
-  const u = uses.value.get(fid)
-  if (!u) return null
-  if (canDelete(u)) return DELETE_TIP
-  if (featureSegment(u) === 'empty') return DELETE_NO_MAPPING_TIP
-  const en: string[] = [], zh: string[] = []
-  if (u.box) { en.push(`box×${u.box}`); zh.push(`box×${u.box}`) }
-  if (u.attr) { en.push(`attr×${u.attr}`); zh.push(`attr×${u.attr}`) }
-  if (u.marked) { en.push(`主动引用 at ${u.marked} ${u.marked === 1 ? 'place' : 'places'}`); zh.push(`${u.marked} 处主动引用`) }
-  if (u.definition) { en.push('a 定义'); zh.push('定义') }
-  if (u.mapped?.length) { en.push(`the mapping of ${u.mapped.join(', ')}`); zh.push(`${u.mapped.join('、')} 的 mapping`) }
-  return bi(`delete: off — only an empty 特征 can be deleted; this one is still used by: ${en.join(', ')}`,
-            `delete：点不了——只有空着的特征能删；它还用在：${zh.join('、')}`)
-}
 /** 每个特征被主动引用的处数(merge 看它) */
 const marked = (fid: string) => uses.value.get(fid)?.marked ?? 0
 const pending = computed(() => ann.pendingMerge)

@@ -48,7 +48,7 @@ function read(): AnnRead {
     match: { pos: 3, neg: 1, sub: 2 },
   } as any
 }
-const MAPPINGS = [
+const MAPPINGS: { app: string; features: Record<string, string> }[] = [
   { app: 'zeta', features: { 'w-pc-6': 'plateau' } },
   { app: 'alpha', features: { 'w-pc-6': 'step', 'w-pc-1': 'today' } },
   { app: 'broken', features: {} },
