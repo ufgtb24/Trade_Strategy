@@ -27,3 +27,7 @@
 - `same-name-notice.png`：升级同名提示（`same_name ×1`、特征名、`places n`、`ok`）。
 - `all-to-text-confirm.png`：侧栏 `all to text` 的确认行，多出 `auto_match → false`。
 - `feature-auto-match-off.png`：`features` 页上一个关着自动匹配的特征，`auto_match: false` 按钮。
+
+## 合回前全量（提交 c934609；调度分支 annotation-path2 没有新提交，不用并进来）
+
+`PT_TICKET=10 python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`：收集 2604 条、全部跑完（complete=true），210 个单元过，5 个单元是已登记的已知失败（缺共用行情 pkl 的三条、throwback_v4 的四条、`test_no_breakoutstrategy_imports_in_path2`），没有新失败。记录在 `~/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261206T223651-1927952.json`。
