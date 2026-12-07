@@ -141,7 +141,7 @@ describe('delete', () => {
     expect(del(w, '空').attributes('title')).toContain('delete: remove this 特征 (nothing uses it)')
     tipLang.value = 'zh'
     await nextTick()
-    expect(del(w, '空').attributes('title')).toBe('delete：删掉这个特征（没有地方用它）；图上方可以 undo。没标、和它名字一样的字'
+    expect(del(w, '空').attributes('title')).toBe('delete：删掉这个特征（没有地方用它）；图上方有 undo。没标、和它名字一样的字'
       + '（自动匹配）之后不再算')
   })
 
@@ -153,6 +153,13 @@ describe('delete', () => {
       expect(del(w, n).attributes('disabled'), n).toBeDefined()
       expect(del(w, n).attributes('title'), n).toContain('the mappings are not read yet')
     }
+  })
+
+  it('有一个 mapping 读不出:同样说不清,空着的点不了', async () => {
+    fake.mappings = [...MAPPINGS, { app: 'other', pattern: null, features: {}, problem: 'mapping.yaml cannot be read' }]
+    const { w } = await setup()
+    expect(del(w, '空').attributes('disabled')).toBeDefined()
+    expect(del(w, '空').attributes('title')).toContain('(or one of them cannot be read)')
   })
 
   it('点了一批只删这一条;提示条 deleted feature 名字;undo 用原编号放回原值(自动匹配开关一起)', async () => {
@@ -179,7 +186,7 @@ describe('delete', () => {
     await flushPromises()
     expect(ann.lastToText).not.toBeNull()
     ann.pendingMerge = { from: 'w-pc-2', into: 'w-pc-5' }
-    ann.deleteFeature('w-pc-5', new Map())
+    ann.deleteFeature('w-pc-5', new Set())
     await flushPromises()
     expect(ann.lastToText).toBeNull()
     expect(ann.lastDeletion?.removed[0]).toMatchObject({ kind: 'feature', id: 'w-pc-5' })
@@ -188,7 +195,7 @@ describe('delete', () => {
 
   it('不空的从 store 删也什么都不写', async () => {
     const { ann } = await setup()
-    ann.deleteFeature('w-pc-4', new Map())
+    ann.deleteFeature('w-pc-4', new Set())
     ann.deleteFeature('w-pc-5', null)
     await flushPromises()
     expect(fake.batches).toEqual([])
@@ -197,7 +204,7 @@ describe('delete', () => {
 
   it('删后别的特征改成了这个名字:undo 点不了、悬停写明;撤销什么都不放回', async () => {
     const { n, ann } = await setup()
-    ann.deleteFeature('w-pc-5', new Map())
+    ann.deleteFeature('w-pc-5', new Set())
     await flushPromises()
     expect(ann.renameFeature('w-pc-1', '空')).toBe('ok')
     await flushPromises()
@@ -217,7 +224,7 @@ describe('delete', () => {
     synced.state.charts[0].boxes.push({ id: 'b-upc-3', feature: 'w-pc-5', start: '2025-02-03', end: '2025-02-07' })
     fake.reject = synced
     ann.resizeBox('b-pc-1', '2025-01-06', '2025-01-09')
-    ann.deleteFeature('w-pc-5', new Map())
+    ann.deleteFeature('w-pc-5', new Set())
     expect(ann.lastDeletion?.removed[0]).toMatchObject({ kind: 'feature', id: 'w-pc-5' })
     await flushPromises()
     expect(fake.batches).toEqual([])

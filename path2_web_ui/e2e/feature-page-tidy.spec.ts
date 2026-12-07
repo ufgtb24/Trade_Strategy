@@ -45,7 +45,7 @@ const annOf = (page: Page, k: string) => page.evaluate(key => (window as any).__
 const smp = (page: Page) => page.getByTestId('sample-panel')
 const featureBlock = (page: Page, name: string) => page.locator(`[data-testid="feature-${name}"]`)
 const del = (page: Page, name: string) => featureBlock(page, name).getByTestId('feature-delete')
-/** 样本面板第 k 行原话现在的样子:字、原子、画线的特征名(连同状态) */
+/** 样本面板第 k 行原话现在的样子:字、主动引用、画线的特征名(连同状态) */
 const lineState = (page: Page, k = 0) => page.evaluate((k) => {
   const ta = document.querySelectorAll<HTMLTextAreaElement>('[data-testid="sample-note"]')[k]
   const hl = document.querySelectorAll('[data-testid="sample-atoms"]')[k]

@@ -1,14 +1,14 @@
-// 空着的特征与特征页的分段(annotate/featureRecords.ts 的 featureUses、featureSegment、canDelete、mappedApps、
+// 空着的特征与特征页的分段(annotate/featureRecords.ts 的 usedBy、featureSegment、canDelete、mappedFeatures、
 // nameTakenByOther;规格 `.scratch/feature-unification/spec.md` 第 5、8 节,票 11):
 // - 用在哪看五样:框、属性、定义、主动引用(盲看标记里的、写着旧名照名字历史认上的也算,退出的不算)、对到 node(全部
 //   app 的 mapping);五样都没有的空着、能删;各有一样的都删不了;
 // - 自动匹配上的字不算用着;
-// - mapping 还没读到时空着的照样排在 empty 段,但删不了;
+// - mapping 还没读到、或有一个读不出时,说不清对没对到 node:空着的照样排在 empty 段,但删不了;
 // - 分三段,每个特征恰好落一段,能删的只在 empty 段;
 // - 撤销删除时名字已被别的特征用了就不放回。
 import { describe, it, expect } from 'vitest'
 import {
-  canDelete, featureSegment, featureUses, mappedApps, nameTakenByOther, type FeatureUses,
+  canDelete, featureSegment, mappedFeatures, nameTakenByOther, usedBy, type UsedBy,
 } from '../src/annotate/featureRecords'
 import type { AnnFeature, AnnRead } from '../src/annotate/model'
 
@@ -48,43 +48,45 @@ function read(): AnnRead {
     match: { pos: 3, neg: 1, sub: 2 },
   } as any
 }
-const MAPPINGS: { app: string; features: Record<string, string> }[] = [
-  { app: 'zeta', features: { 'w-pc-6': 'plateau' } },
-  { app: 'alpha', features: { 'w-pc-6': 'step', 'w-pc-1': 'today' } },
-  { app: 'broken', features: {} },
+type Mapping = { app: string; features: Record<string, string>; problem: string | null }
+const MAPPINGS: Mapping[] = [
+  { app: 'zeta', features: { 'w-pc-6': 'plateau' }, problem: null },
+  { app: 'alpha', features: { 'w-pc-6': 'step', 'w-pc-1': 'today' }, problem: 'node today is not in the dag' },
+  { app: 'idle', features: {}, problem: null },
 ]
-const byName = (uses: Map<string, FeatureUses>, name: string) => uses.get(FEATURES.find(f => f.name === name)!.id)!
+const byName = (uses: Map<string, UsedBy>, name: string) => uses.get(FEATURES.find(f => f.name === name)!.id)!
 
-describe('对到 node 的 app', () => {
-  it('全部 app 的 mapping 都算(有问题、features 为空的照收),按 app 名排;没读到为 null', () => {
-    const m = mappedApps(MAPPINGS)!
-    expect(m.get('w-pc-6')).toEqual(['alpha', 'zeta'])
-    expect(m.get('w-pc-1')).toEqual(['alpha'])
-    expect(m.has('w-pc-9')).toBe(false)
-    expect(mappedApps(null)).toBeNull()
+describe('mapping 里写了的特征', () => {
+  it('全部 app 的 mapping 都算(带问题、但特征编号读出来了的照算;没写特征的照收);没读到为 null', () => {
+    expect([...mappedFeatures(MAPPINGS)!].sort()).toEqual(['w-pc-1', 'w-pc-6'])
+    expect(mappedFeatures(null)).toBeNull()
+  })
+
+  it('有一个 mapping 带着问题、一个特征编号都没读出来(文件读不出):说不清,为 null', () => {
+    expect(mappedFeatures([...MAPPINGS, { app: 'broken', features: {}, problem: 'mapping.yaml cannot be read' }])).toBeNull()
   })
 })
 
 describe('用在哪、能不能删', () => {
-  const uses = featureUses(read(), mappedApps(MAPPINGS))
+  const uses = usedBy(read(), mappedFeatures(MAPPINGS))
 
   it('五样各有一例的都删不了,用在哪各自对', () => {
-    expect(byName(uses, '框')).toMatchObject({ box: 1, attr: 0, definition: false, marked: 0, mapped: ['alpha'] })
+    expect(byName(uses, '框')).toMatchObject({ box: 1, attr: 0, definition: false, marked: 0, mapped: true })
     expect(byName(uses, '属性')).toMatchObject({ box: 0, attr: 1 })                     // 判 false 的属性也算当过属性
     expect(byName(uses, '定义')).toMatchObject({ definition: true })
     expect(byName(uses, '阴跌')).toMatchObject({ marked: 1 })
     expect(byName(uses, '企稳')).toMatchObject({ marked: 1 })                            // 盲看标记里写着旧名
-    expect(byName(uses, '平台')).toMatchObject({ mapped: ['alpha', 'zeta'] })
+    expect(byName(uses, '平台')).toMatchObject({ mapped: true })
     for (const n of ['框', '属性', '定义', '阴跌', '企稳', '平台']) expect(canDelete(byName(uses, n)), n).toBe(false)
   })
 
   it('空着的能删:什么都没有的、只有自动匹配上的字的、主动引用退出了的、定义只有空白的', () => {
-    expect(byName(uses, '放量')).toEqual({ box: 0, attr: 0, definition: false, marked: 0, mapped: [] })
+    expect(byName(uses, '放量')).toEqual({ box: 0, attr: 0, definition: false, marked: 0, mapped: false })
     for (const n of ['空', '放量', '退了', '空白定义']) expect(canDelete(byName(uses, n)), n).toBe(true)
   })
 
-  it('mapping 还没读到:空着的照样排在 empty 段,但删不了;别的段照旧', () => {
-    const u = featureUses(read(), null)
+  it('说不清对没对到 node:空着的照样排在 empty 段,但删不了;别的段照旧', () => {
+    const u = usedBy(read(), null)
     expect(byName(u, '空').mapped).toBeNull()
     expect(featureSegment(byName(u, '空'))).toBe('empty')
     expect(canDelete(byName(u, '空'))).toBe(false)
@@ -96,7 +98,7 @@ describe('用在哪、能不能删', () => {
 
 describe('特征页的分段', () => {
   it('有框或属性的 box_attr;没框和属性、但有主动引用、定义或对到 node 的 words;空着的 empty;能删的恰好是 empty 段', () => {
-    const uses = featureUses(read(), mappedApps(MAPPINGS))
+    const uses = usedBy(read(), mappedFeatures(MAPPINGS))
     const seg = Object.fromEntries(FEATURES.map(f => [f.name, featureSegment(uses.get(f.id)!)]))
     expect(seg).toEqual({
       框: 'box_attr', 属性: 'box_attr', 定义: 'words', 阴跌: 'words', 企稳: 'words', 平台: 'words',
@@ -108,7 +110,7 @@ describe('特征页的分段', () => {
   it('既有框又有主动引用、定义的仍在 box_attr', () => {
     const r = read()
     r.state.charts[0].boxes.push({ id: 'b-pc-3', feature: 'w-pc-4', start: '2025-01-02', end: '2025-01-03' })
-    expect(featureSegment(featureUses(r, new Map()).get('w-pc-4')!)).toBe('box_attr')
+    expect(featureSegment(usedBy(r, new Set()).get('w-pc-4')!)).toBe('box_attr')
   })
 })
 

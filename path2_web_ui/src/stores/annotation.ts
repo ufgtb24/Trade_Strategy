@@ -107,7 +107,7 @@ import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { renameOps, renameRecord, toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
 import {
-  autoMatchOps, backfillNames, backfillOps, canDelete, featureUses, featuresOfWord, nameTakenByOther, upgradeSameName,
+  autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, upgradeSameName, usedBy,
   wordIsNew, type SameName,
 } from '../annotate/featureRecords'
 import { useViewStore } from './view'
@@ -1037,15 +1037,16 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /**
    * 删一个空着的特征(规格 `.scratch/feature-unification/spec.md` 第 5 节;空着的判法见 annotate/featureRecords.ts 的
-   * canDelete,mapped 是对到 node 的 app 名,mappedApps 的结果)。动作时和保存时各按当时的读结果判一次:保存时已不空
-   * (另一台机器同步来了框、属性、定义或主动引用)就什么都不写,也不留可撤的记录。可撤,和别的删除、退回共用同一份
-   * 「最近一次」(lastDeletion)。选好的合并(pendingMerge)用到它时一起清掉。
+   * canDelete,mapped 是 mapping 里写了的特征编号,mappedFeatures 的结果,用点的那一刻的)。框、属性、定义、主动引用
+   * 在动作时和保存时各按当时的读结果判一次:保存时已不空(重读后另一台机器同步来了框、属性、定义或主动引用)就什么都
+   * 不写,也不留可撤的记录。可撤,和别的删除、退回共用同一份「最近一次」(lastDeletion)。选好的合并(pendingMerge)
+   * 用到它时一起清掉。
    */
-  function deleteFeature(fid: string, mapped: ReadonlyMap<string, readonly string[]> | null): void {
+  function deleteFeature(fid: string, mapped: ReadonlySet<string> | null): void {
     const pm = pendingMerge.value
     if (pm && (pm.from === fid || pm.into === fid)) pendingMerge.value = null
     commitDeletion((r) => {
-      const u = featureUses(r, mapped).get(fid)
+      const u = usedBy(r, mapped).get(fid)
       return u && canDelete(u) ? [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: null }] : []
     })
   }
