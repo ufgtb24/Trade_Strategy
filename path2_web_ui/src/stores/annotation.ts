@@ -74,7 +74,7 @@
  *
  * 自动匹配开关(同一 spec 第 4 节):`all to text`(atomToText)同一批把这个特征的自动匹配关掉(特征上存 auto_match:
  * false;那个说法还没有特征记录、也没有哪个特征叫过它时,连同关着的开关建一条),撤销时连同开关一起恢复(只重新打开
- * 那次关掉的);setAutoMatch 在特征页、侧栏组头上重新打开(同名的几条一起开)。
+ * 那次关掉的);reopenAutoMatch 在特征页、侧栏组头上重新打开(同名的几条一起开)。
  *
  * 冲突提示一次:读结果里每条冲突以 later.ref 为准,看过的记在浏览器里,之后不再弹出。
  *
@@ -946,12 +946,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function atomToText(atom: string): void {
     const r = view.value
     if (!r || !machine.value) return
-    const places = toTextRecord(r.state, atom)
-    if (!places.places.length) return
+    const done = toTextRecord(r.state, atom)
+    if (!done.places.length) return
     const linked = featuresOfWord(r, atom)
     const created = !linked.length && wordIsNew(r, atom) ? newId('w', machine.value, takeSeqs(1)[0]) : null
     const record: ToTextRecord = {
-      ...places, auto: created ? [created] : linked.filter(f => f.auto_match !== false).map(f => f.id),
+      ...done, auto: created ? [created] : linked.filter(f => f.auto_match !== false).map(f => f.id),
     }
     const it: Intent = (rr) => {
       const ops = toTextOps(rr, atom)
@@ -967,10 +967,10 @@ export const useAnnotationStore = defineStore('annotation', () => {
     commit(it)
   }
 
-  /** 特征 fid 的自动匹配打开(on)或关上;打开时同名的几条一起开(annotate/featureRecords.ts 的 autoMatchOps)。特征页、
-   *  侧栏组头的 `auto_match: false` 点了重新打开。已经是那样时不写。 */
-  function setAutoMatch(fid: string, on: boolean): void {
-    commit(r => autoMatchOps(r, [fid], on))
+  /** 重新打开特征 fid 的自动匹配,同名的几条一起开(annotate/featureRecords.ts 的 autoMatchOps)。特征页、侧栏组头的
+   *  `auto_match: false` 点了走这里。已经开着时不写。 */
+  function reopenAutoMatch(fid: string): void {
+    commit(r => autoMatchOps(r, [fid], true))
   }
 
   /** 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起换成字为 to 的原子(改原子的字),一批存完;盲看标记照原样
@@ -1149,6 +1149,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, lastToText, atomToText, atomRename, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
-    editDefinition, setAutoMatch, sameName, ackSameName,
+    editDefinition, reopenAutoMatch, sameName, ackSameName,
   }
 })

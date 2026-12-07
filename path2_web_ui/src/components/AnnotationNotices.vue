@@ -144,24 +144,24 @@ const UNDO_TIP = bi('undo the last delete: puts the deleted objects back under t
   + 'changes made since then are kept',
                     '撤销最近一次删除：把删掉的对象按原来的编号放回；之后做的修改都保留')
 const BOXES_TIP = bi('boxes deleted with it', '跟它一起删掉的框')
-const TO_TEXT_TIP = bi('the last all to text: this 原子 was turned back into plain words in every place that used it '
-  + '(blind marks kept it), and auto-match of its 特征 was turned off',
-                       '最近一次 all to text：这个原子在所有用到它的地方退回了普通文字（盲看标记照原样留着），它那个特征的自动匹配'
-  + '关掉了')
-const TO_TEXT_AUTO_TIP = bi('auto_match: false — the 特征 now counts only where marked by hand; undo turns its auto-match back on',
+const TO_TEXT_TIP = bi('the last all to text: the 主动引用 with these words were turned back into plain words in every place '
+  + '(blind marks kept them), and the 自动匹配 of their 特征 was turned off',
+                       '最近一次 all to text：这几个字的主动引用在所有地方退回了普通文字（盲看标记照原样留着），它们那个特征的'
+  + '自动匹配关掉了')
+const TO_TEXT_AUTO_TIP = bi('auto_match: false — the 特征 now counts only where marked by hand; undo turns its 自动匹配 back on',
                             'auto_match: false：这个特征现在只有亲手标的才算；undo 会把自动匹配一起重新打开')
-const SAME_NAME_TIP = bi('same_name: in these places a 原子 you marked has the same name as a 特征 you already had, so they '
-  + 'count as that 特征 (same name, same 特征). Nothing was changed; if they are not the same thing, take them out with '
-  + 'to text, or give one of them another name',
-                         'same_name：这几处你标的原子和你已有的一个特征同名，所以算到了那个特征上（同名就是同一个特征）。'
-  + '什么都没改；不是同一样东西的话，用 to text 退掉，或给其中一个另起名字')
+const SAME_NAME_TIP = bi('same_name: in these places words you marked by hand (主动引用) have the same name as a 特征 you '
+  + 'already had, so they count as that 特征 (same name, same 特征). Nothing was changed; if they are not the same thing, '
+  + 'take those places out with to text',
+                         'same_name：这几处你亲手标的字（主动引用）和你已有的一个特征同名，所以算到了那个特征上（同名就是同一个'
+  + '特征）。什么都没改；不是同一样东西的话，用 to text 把这几处退掉')
 const SAME_NAME_PLACES_TIP = bi('places that count as this 特征 this way (feedback, samples, blind marks)',
                                 '这样算到这个特征上的处数（feedback、sample、盲看标记）')
 const SAME_NAME_OK_TIP = bi('seen; do not show this again in this browser', '看过了；这个浏览器里不再显示')
 const TO_TEXT_PLACES_TIP = bi('places changed (feedback and samples)', '改了的处数（feedback 与 sample）')
-const TO_TEXT_UNDO_TIP = bi('make it a 原子 again in those places (lines changed since then are left as they are) and turn '
-  + 'auto-match of its 特征 back on',
-                            '在那几处恢复成原子（之后又改过的行不动），并重新打开它那个特征的自动匹配')
+const TO_TEXT_UNDO_TIP = bi('bring the 主动引用 back in those places (lines changed since then are left as they are) and turn '
+  + 'the 自动匹配 of their 特征 back on',
+                            '在那几处恢复主动引用（之后又改过的行不动），并重新打开它们那个特征的自动匹配')
 const TO_TEXT_OK_TIP = bi('hide; this all to text can no longer be undone', '收起；这次 all to text 就不能再撤销了')
 /** 最近一次是改原子的字时的新字;是退回普通文字(或没有)时为 null */
 const renamedTo = computed<string | null>(() => ann.lastToText?.record.to ?? null)

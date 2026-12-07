@@ -51,11 +51,15 @@ function textRecords(state: AnnState): TextRec[] {
   return out
 }
 
-/** 一条记录里算数的主动引用的字(没退出的),按出现的先后,重复的照列。 */
-function markedWords(t: TextRec): string[] {
+/** 一条记录里算数的主动引用(没退出的),按出现的先后;features、history 照认引用的规则给(不给时只看字)。 */
+function markedIn(t: TextRec, features: readonly AnnFeature[] = [],
+                  history?: Readonly<Record<string, readonly string[]>>) {
   return recordMentionLines(t.rec).flatMap(m =>
-    mentions(m.body, t.kind, [], { exits: m.exits }).filter(x => x.state === 'marked').map(x => x.text))
+    mentions(m.body, t.kind, features, { exits: m.exits, history }).filter(x => x.state === 'marked'))
 }
+
+/** 一条记录里算数的主动引用的字,按出现的先后,重复的照列。 */
+const markedWords = (t: TextRec): string[] => markedIn(t).map(x => x.text)
 
 const countOf = (words: readonly string[]) => {
   const out = new Map<string, number>()
@@ -137,12 +141,7 @@ export function markedPlaces(r: AnnRead): Map<string, number> {
   const out = new Map<string, number>()
   const history = historyOf(r)
   for (const t of textRecords(r.state)) {
-    const fids = new Set<string>()
-    for (const m of recordMentionLines(t.rec)) {
-      for (const x of mentions(m.body, t.kind, r.state.features, { exits: m.exits, history })) {
-        if (x.state === 'marked') for (const id of x.fids) fids.add(id)
-      }
-    }
+    const fids = new Set(markedIn(t, r.state.features, history).flatMap(x => x.fids))
     for (const id of fids) out.set(id, (out.get(id) ?? 0) + 1)
   }
   return out

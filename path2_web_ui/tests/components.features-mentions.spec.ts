@@ -83,7 +83,7 @@ describe('features 页:主动引用与 merge', () => {
     expect(w.findAll('[data-testid^="feature-"][data-collapsed]').map(x => x.attributes('data-testid')))
       .toEqual(['feature-横盘', 'feature-持续阴跌', 'feature-企稳', 'feature-放量'])
     expect(merge(w, '持续阴跌').attributes('disabled')).toBeDefined()
-    expect(merge(w, '持续阴跌').attributes('title')).toContain('marked by hand in 原话 at 2 places')
+    expect(merge(w, '持续阴跌').attributes('title')).toContain('marked by hand (主动引用) at 2 places')
     expect(merge(w, '企稳').attributes('disabled')).toBeDefined()
     expect(merge(w, '企稳').attributes('title')).toContain('at 1 place;')
     expect(merge(w, '放量').attributes('disabled')).toBeUndefined()                      // 只有自动匹配上的字不算

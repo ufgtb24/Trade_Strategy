@@ -65,8 +65,8 @@ describe('same_name', () => {
     expect(box.attributes('title')).toContain('so they count as that 特征')
     tipLang.value = 'zh'
     await nextTick()
-    expect(box.attributes('title')).toBe('same_name：这几处你标的原子和你已有的一个特征同名，所以算到了那个特征上（同名就是同一个特征）。'
-      + '什么都没改；不是同一样东西的话，用 to text 退掉，或给其中一个另起名字')
+    expect(box.attributes('title')).toBe('same_name：这几处你亲手标的字（主动引用）和你已有的一个特征同名，所以算到了那个特征上'
+      + '（同名就是同一个特征）。什么都没改；不是同一样东西的话，用 to text 把这几处退掉')
     await box.get('[data-testid="notice-same-name-ok"]').trigger('click')
     expect(w.find('[data-testid="notice-same-name"]').exists()).toBe(false)
     w.unmount()

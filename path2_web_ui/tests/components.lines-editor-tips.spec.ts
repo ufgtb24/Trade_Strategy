@@ -107,7 +107,7 @@ describe('LinesEditor 的悬停说明两版', () => {
       'add: one step should be here. Click, then drag a span on the 主图 for its dates (a click is one day), or press Esc '
       + 'to leave it without dates'])
     expect(stretch()[1]).toBe('stretch: the thing this line describes happened on these days; it says nothing about '
-      + 'how any node is cut (2025-01-03 → each buy point)\n原子 are read against the 现象时段; whole-span 原子 against the node')
+      + 'how any node is cut (2025-01-03 → each buy point)\n引用 are read against the 现象时段; whole-span 引用 against the node')
     tipLang.value = 'zh'
     await nextTick()
     expect(deny()).toBe('deny：这个事件根本不该出现在这里（只说这一点；它的日期仍按 app 切出来的为准）。如果想说它不该单独算、'
@@ -117,8 +117,8 @@ describe('LinesEditor 的悬停说明两版', () => {
     expect(groups()[1]).toBe('这里有 3 组 plat 的事件；哪一组都没绑（取自更早的 app）。点一下换绑下一组')
     expect(add()[0]).toBe('add：这里该有一个 step。再点一次撤回')
     expect(stretch()[1]).toBe('stretch：这一行讲的事出在这几天；不表态任何 node 怎么切（2025-01-03 → 每个 buy point）'
-      + '\n原子按现象时段读；说整段的原子按 node 读')
+      + '\n引用按现象时段读；说整段的引用按 node 读')
     expect(stretch()[0]).toBe('stretch：这一行讲的事出在这几天；不表态任何 node 怎么切（2025-01-03 → 2025-01-07）'
-      + '\n原子按现象时段读；说整段的原子按 node 读')
+      + '\n引用按现象时段读；说整段的引用按 node 读')
   })
 })

@@ -59,7 +59,7 @@
                     :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
           </div>
           <!-- 这个原子指的特征自动匹配关着时(all to text 之后又亲手标了):一行 auto_match: false,点了重新打开 -->
-          <div v-if="g.kind === 'atom' && offOf(g).length" class="ann-row">
+          <div v-if="g.kind === 'atom' && autoOffOf(g).length" class="ann-row">
             <button type="button" class="ann-btn" data-testid="feedback-group-auto-match" :title="tipText(AUTO_MATCH_OFF_TIP)"
                     @click="reopen(g)">auto_match: false</button>
           </div>
@@ -72,7 +72,7 @@
                   :title="tipText(OTHER_TIP)">other_patterns {{ placesOf(g).other.length }}</span>
             <span class="ann-k" data-testid="feedback-to-text-blind"
                   :title="tipText(BLIND_TIP)">blind_kept {{ placesOf(g).blind.length }}</span>
-            <span v-if="!offOf(g).length" class="ann-k" data-testid="feedback-to-text-auto-match"
+            <span v-if="!autoOffOf(g).length" class="ann-k" data-testid="feedback-to-text-auto-match"
                   :title="tipText(AUTO_MATCH_TO_OFF_TIP)">auto_match → false</span>
             <span class="ann-grow" />
             <button type="button" class="ann-btn" data-testid="feedback-to-text-confirm-btn" :disabled="held"
@@ -181,8 +181,8 @@
  *   那个特征的自动匹配关着时(all to text 之后又亲手标了它),组头下多一行 `auto_match: false`,点了重新打开(同名的几条
  *   一起开)。
  * - 原子组组头的 `rename`(`all to text` 左边)眼下点不了,悬停写明原因:它只换原话里的字、不动特征记录,保存时补建会按
- *   新字另建一个特征,一样东西被分成两个(同一 spec 第 6 节)。它原来那一行(打新字、四类处数、`merge n`,confirm 交给
- *   stores/annotation.ts 的 atomRename)的代码还在,没有入口。
+ *   新字另建一个特征,一样东西被分成两个(同一 spec 第 6 节)。改字那一行(打新字、四类处数、`merge n`,confirm 交给
+ *   stores/annotation.ts 的 atomRename)的代码保留着,眼下没有入口。
  * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那个原子的组展开(收起着的话)、滚到
  *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记):组头开头的小三角收起这一组,只留组头
@@ -301,11 +301,11 @@ const heldTip = computed<Bi | null>(() => openDraftsTip(openDrafts.value))
 /** 那一组没了(退回之后、别处删掉了)就收起确认行 */
 watch(groups, (gs) => { if (confirming.value && !gs.some(g => g.key === confirming.value)) confirming.value = null })
 /** 这个原子组指的特征里自动匹配关着的(一般至多一个;两台机器各建了一条同名的可能两个) */
-const offOf = (g: FeedbackGroup): AnnFeature[] =>
+const autoOffOf = (g: FeedbackGroup): AnnFeature[] =>
   (ann.view ? featuresOfWord(ann.view, g.text).filter(f => f.auto_match === false) : [])
 /** 组头的 auto_match: false:重新打开 */
 function reopen(g: FeedbackGroup): void {
-  for (const f of offOf(g)) ann.setAutoMatch(f.id, true)
+  for (const f of autoOffOf(g)) ann.reopenAutoMatch(f.id)
 }
 /** 一个原子组的原子用在哪几处(四类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
@@ -359,20 +359,20 @@ function rename(atom: string): void {
   if (sampleNote.draft) sampleNote.discard()
   loc.locate(to)
 }
-const RENAME_OFF_TIP = bi('rename: off for now. It would only change the words in 原话, not the 特征 record, so the next save '
+const RENAME_OFF_TIP = bi('rename: off for now. It would only change the words you wrote, not the 特征 record, so the next save '
   + 'would make a new 特征 from the new words and split one thing into two. A rename has to change the 特征 together; it '
   + 'comes back when renaming a 特征 is done (ticket 15)',
                           'rename：暂时点不了。它只换原话里的字、不改特征记录，下次保存就会按新字另建一个特征，一样东西被分成'
   + '两个。改名要连特征记录一起改，等特征改名做好（票 15）再开')
 const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
-  + 'hand. Click to turn auto-match back on: such words count again without marking',
+  + 'hand. Click to turn its 自动匹配 back on: such words count again without marking',
                               'auto_match: false：和这个特征名字一样的字，只有你亲手标的才算。点一下重新打开自动匹配：没标的同样的字'
   + '又照算')
-const AUTO_MATCH_TO_OFF_TIP = bi('auto_match → false: confirming also turns off auto-match of this 特征: the same words left '
-  + 'unmarked no longer count; words you mark by hand later still count. The 特征 page shows auto_match: false and can turn '
-  + 'it back on; undo turns it back on too',
+const AUTO_MATCH_TO_OFF_TIP = bi('auto_match → false: confirming also turns off the 自动匹配 of this 特征: the same words left '
+  + 'unmarked no longer count; words you mark by hand later still count. The features page shows auto_match: false and can '
+  + 'turn it back on; undo turns it back on too',
                                  'auto_match → false：确认后这个特征的自动匹配也关掉：留下的同样的字不再算它；以后亲手标的照算。'
-  + '特征页上显示 auto_match: false，点它能重新打开；undo 也会一起打开')
+  + 'features 页上显示 auto_match: false，点它能重新打开；undo 也会一起打开')
 const RENAME_TO_TIP = bi('to: the new words of this 原子 (Enter confirms, Esc cancels)', 'to：这个原子的新字（Enter 确认，Esc 不改）')
 const RENAME_BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep the old words '
   + '(as a separate 原子)', '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着旧字（成了单独的一个原子）')
@@ -413,7 +413,7 @@ const PEEK_TIP = bi('places: look through the places that use this 原子 (feedb
   + '只读（盲看标记上的原子、画线的字可以逐处退出、恢复），主图和开着的面板都不动')
 const TO_TEXT_TIP = bi('all to text: turn this 原子 back into plain words in every place that uses it '
   + '(feedback of every pattern, sample notes); the words stay as they are. Blind marks cannot be changed and keep it. '
-  + 'Also turns off auto-match of its 特征, so the words left do not count again by themselves. '
+  + 'Also turns off the 自动匹配 of its 特征, so the words left do not count again by themselves. '
   + 'Shows the counts first and asks; the last one can be undone',
                        'all to text：把这个原子在所有用到它的地方（所有 pattern 的 feedback、sample 的 note）一起退回普通文字，'
   + '字不动；盲看标记改不了，照原样留着。同时关掉它那个特征的自动匹配，留下的字不会再被自己认回去。'
@@ -423,7 +423,7 @@ const SAMPLES_TIP = bi('samples whose note uses this 原子 (every pattern)', 'n
 const OTHER_TIP = bi('feedback of other patterns that uses this 原子', '别的 pattern 里用着这个原子的 feedback 数')
 const BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep it',
                      '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着这个原子')
-const CONFIRM_TIP = bi('turn it back into plain words in all these places and turn off auto-match of its 特征, saved in one '
+const CONFIRM_TIP = bi('turn it back into plain words in all these places and turn off the 自动匹配 of its 特征, saved in one '
   + 'batch (undo is at the top of the chart)',
                        '在这些地方一起退回普通文字，并关掉它那个特征的自动匹配，一批存完（图上方有 undo）')
 const CANCEL_TIP = bi('do nothing', '不改')

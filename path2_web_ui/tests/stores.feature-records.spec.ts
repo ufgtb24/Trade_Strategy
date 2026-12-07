@@ -166,7 +166,7 @@ describe('自动匹配开关', () => {
     await s.flushed()
     expect(fake.batches.map(b => b[0].value)).toEqual([
       { id: 'w-pc-1', name: '大量', auto_match: false }, { id: 'w-pc-1', name: '大量', definition: '量比放大', auto_match: false }])
-    s.setAutoMatch('w-pc-1', true)
+    s.reopenAutoMatch('w-pc-1')
     await s.flushed()
     expect(fake.batches[2][0].value).toEqual({ id: 'w-pc-1', name: '大量', definition: '量比放大' })
   })

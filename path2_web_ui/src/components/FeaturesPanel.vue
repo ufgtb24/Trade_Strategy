@@ -32,7 +32,7 @@
           <option v-for="o in features.filter(x => x.id !== f.id)" :key="o.id" :value="o.id">{{ o.name }}</option>
         </select>
         <button v-if="f.auto_match === false" type="button" class="ann-btn" data-testid="feature-auto-match"
-                :title="tipText(AUTO_MATCH_OFF_TIP)" @click="ann.setAutoMatch(f.id, true)">auto_match: false</button>
+                :title="tipText(AUTO_MATCH_OFF_TIP)" @click="ann.reopenAutoMatch(f.id)">auto_match: false</button>
         <span v-if="isCollapsed(f.id) && !f.definition" class="ann-sym" data-testid="def-null"
               :title="tipText(DEF_NULL_TIP)">def null</span>
         <span class="ann-grow" />
@@ -88,7 +88,7 @@ const NAME_TAKEN_TIP = bi('another 特征 already has this name; use merge to co
 const RENAME_TIP = bi('rename this 特征 in all charts', '在全部图里给这个特征改名')
 const MERGE_PICK_TIP = bi('merge this 特征 into another: preview first, then merge', '把这个特征并进另一个：先预览，再 merge')
 /** 有主动引用的特征 merge 点不了的悬停(n 是主动引用了它的处数) */
-const mergeOffTip = (n: number): Bi => bi(`merge: off for this 特征 for now. It is marked by hand in 原话 at ${n} `
+const mergeOffTip = (n: number): Bi => bi(`merge: off for this 特征 for now. In your own words it is marked by hand (主动引用) at ${n} `
   + `${n === 1 ? 'place' : 'places'}; a merge now only changes boxes, so those words would keep the old name, no longer `
   + 'connect to any 特征 and could not be split back. It comes back when merging can change those words too (ticket 16). '
   + 'Other 特征 can still be merged into this one',
@@ -96,7 +96,7 @@ const mergeOffTip = (n: number): Bi => bi(`merge: off for this 特征 for now. I
   + '合并现在只改框，那几处的字还写着被并掉的名字，从此接不上任何特征，也拆不回。要连原话里的引用一起换，'
   + '等带引用的合并做好（票 16）再开。别的特征照样能并进它')
 const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
-  + 'hand. Click to turn auto-match back on: such words count again without marking',
+  + 'hand. Click to turn its 自动匹配 back on: such words count again without marking',
                               'auto_match: false：和这个特征名字一样的字，只有你亲手标的才算。点一下重新打开自动匹配：没标的同样的字'
   + '又照算')
 const USAGE_TIP = bi('boxes using it as feature / as attr (judged true or false); across all charts and patterns',

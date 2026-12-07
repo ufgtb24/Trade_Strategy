@@ -235,7 +235,7 @@
  *   `old`、补认的日期都不画,悬停写明只是没显示、切法还在。
  * 现象时段(这一行的 stretch;只有反馈的行有,存储不许正样本带):行首最后一块写 `stretch` 和起止(单日只写一个日子;
  * 终点到当天写成 `MM-DD→`,后面的 `to_day` 按下)。点起止重新在主图上拖一段(stretchRedrag 是正在重拖的那一行,
- * 起止虚线框),点 `to_day` 切换终点到当天。一行既挂 node 又挂现象时段时,行首的悬停写原子按哪段读(D7)。
+ * 起止虚线框),点 `to_day` 切换终点到当天。一行既挂 node 又挂现象时段时,行首的悬停写引用按哪段读(D7)。
  * 焦点一直留在同一个日期元素上(拨的时候只换里面的字),所以连着滚不会落空。
  * data-testid(前缀 tid):每行 `<tid>-line`(data-line 是行号,从 0 起)、行首 `<tid>-head`、一块 `<tid>-head-block`
  * (data-node)、一头的日期 `<tid>-head-date`(data-node、data-end 为 start / end,点事件为 day;data-state 为
@@ -408,11 +408,12 @@ const EXIT_HINT = bi('taken out here: these words do not count as the 特征 her
 const HEAD_HINT = bi("this line's 行首: the nodes this line is about, each with the dates the app cuts it at here, "
   + 'and its 现象时段 (the days the thing happened)',
   '这一行的行首：这一行说的 node，各带 app 在这里切的日期；还有它的现象时段（事情出在哪几天）')
-/** D7:一行既挂 node 又挂现象时段时,原子按哪段读 */
-const ATOMS_READ_HINT = bi('原子 are read against the 现象时段; whole-span 原子 against the node', '原子按现象时段读；说整段的原子按 node 读')
-/** 行首的悬停:一行既挂 node 又挂现象时段时另写原子按哪段读(D7) */
+/** D7:一行既挂 node 又挂现象时段时,引用按哪段读 */
+const MENTIONS_READ_HINT = bi('引用 are read against the 现象时段; whole-span 引用 against the node',
+  '引用按现象时段读；说整段的引用按 node 读')
+/** 行首的悬停:一行既挂 node 又挂现象时段时另写引用按哪段读(D7) */
 function headHint(line: DraftLine): Bi {
-  return line.nodes.length && line.stretch ? biJoin([HEAD_HINT, ATOMS_READ_HINT], '\n') : HEAD_HINT
+  return line.nodes.length && line.stretch ? biJoin([HEAD_HINT, MENTIONS_READ_HINT], '\n') : HEAD_HINT
 }
 const STRETCH_WHAT = bi('stretch: the thing this line describes happened on these days; it says nothing about how any node is cut',
   'stretch：这一行讲的事出在这几天；不表态任何 node 怎么切')
@@ -426,14 +427,14 @@ const TO_DAY_ON_HINT = bi('to_day: this 现象时段 runs up to each buy point h
   'to_day：这个现象时段一直延到这里的每个 buy point，终点跟着当天走。点一下改成在固定的某一天结束')
 const TO_DAY_OFF_HINT = bi('to_day: let this 现象时段 run up to each buy point here instead of ending on a fixed day',
   'to_day：让这个现象时段一直延到这里的每个 buy point，而不是在固定的某一天结束')
-/** 现象时段一块的悬停:它是什么(连同起止),一行既挂 node 又挂现象时段时另写原子按哪段读(D7) */
+/** 现象时段一块的悬停:它是什么(连同起止),一行既挂 node 又挂现象时段时另写引用按哪段读(D7) */
 function stretchTitle(line: DraftLine): Bi {
   const st = line.stretch!
   const to = st.end ?? st.start
   const days = st.toDay ? bi(` (${st.start} → each buy point)`, `（${st.start} → 每个 buy point）`)
     : bi(` (${st.start} → ${to})`, `（${st.start} → ${to}）`)
   const both = line.nodes.length > 0
-  return biJoin([STRETCH_WHAT, days, both ? '\n' : null, both ? ATOMS_READ_HINT : null])
+  return biJoin([STRETCH_WHAT, days, both ? '\n' : null, both ? MENTIONS_READ_HINT : null])
 }
 /** 现象时段的起止:单日写一个日子;终点到当天写成 `MM-DD→` */
 function stretchText(st: DraftStretch): string {

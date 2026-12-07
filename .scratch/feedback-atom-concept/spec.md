@@ -625,7 +625,7 @@ Status: ready-for-agent
 | D4 | 开口那一头第一次拨从第一个买点日那段的值起；几个事件组默认绑第一个买点日那次的 | detail | 待验证 · 检查 |
 | D5 | 界面固定文字：`agree`、`deny`、`add`、`≠app`、`dates`、`annotated cut kept`、提示悬停里 `atom` / `line`（票 06）；现象时段按钮 `+stretch`（合成补：照票 06 不用 period 对齐）；`none`、`×n`、`old`；侧栏组头是原子的字（浅灰底）加处数与在买数；特征定义里的段头用中文（都要有、有一种就算、辅证、反证、例图（算 / 不算）、出处、会话加） （这些词里说原子的，照 `.scratch/feature-unification/spec.md` D10 换成特征、引用，各随对应的功能上线） | detail | 待验证 · 用户（要学的词，上线时列给用户过目） |
 | D6 | 主动引用位置的悬停提示：「标成特征的是图上看得见的东西；为什么不好，用这一处自己的话写」（悬停里的「原子」照 `.scratch/feature-unification/spec.md` D10 换成特征、引用） | detail | 待验证 · 检查 |
-| D7 | 原子按哪段读的悬停：`atoms: stretch; whole-span atoms: node` | detail | 待验证 · 检查 |
+| D7 | 引用按哪段读的悬停（一行既挂 node 又挂现象时段时）：「引用按现象时段读；说整段的引用按 node 读」 | detail | 待验证 · 检查 |
 | D8 | 存储字段名：`lines`；行内 `nodes`（`node`、`seen`、`ver`、`ref`、`show`、`seen_from`）、`stretch`（`start`、`end` 或 `to_day`）、`body`（字串与 `{atom}`；`{atom}` 是主动引用的内部写法，不改）、`issue`（共享标识，合成补）、`from` | detail | 待验证 · 检查 |
 | D9 | 切法记录的 kind 名 `annotated_cut`、编号字母 `c`、重复的原因码 `annotated_cut_duplicate`（合成补） | detail | 待验证 · 检查 |
 | D10 | **共享标识挂在行上**（合成补）：新形状里共享的单位是一行，所以共享标识存在 `lines` 的每一行，沿用 `issue` 这个名字和 `issue_diverged` 原因码（词表里 issue 已改义为共享的一行）；顶层 `issue` 只留给旧形状 | detail | 待验证 · 检查 |

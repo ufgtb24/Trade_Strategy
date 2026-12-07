@@ -329,11 +329,11 @@ test.describe('现象时段与 dates', () => {
     await expect(inLine(page, 'head-stretch', 1)).toHaveAttribute('data-start', a)
     await expect(inLine(page, 'head-stretch', 1)).toHaveAttribute('data-end', b)
     await page.keyboard.type('这几天放量滞涨')                                // 不和写过的整行同字:提示列表不弹出来接 Enter
-    // 写完话再补挂 step:挂在这一行,不另起一行;一行既挂 node 又挂现象时段,行首悬停写原子按哪段读(D7)
+    // 写完话再补挂 step:挂在这一行,不另起一行;一行既挂 node 又挂现象时段,行首悬停写引用按哪段读(D7)
     await clickNode(page, 'step')
     await expect(lines(page)).toHaveCount(2)
     await expect(inBlock(page, 'step', 'head-block', 1)).toHaveCount(1)
-    expect(await inLine(page, 'head', 1).getAttribute('title')).toContain('原子 are read against the 现象时段; whole-span 原子 against the node')
+    expect(await inLine(page, 'head', 1).getAttribute('title')).toContain('引用 are read against the 现象时段; whole-span 引用 against the node')
     await save(page)
     expect(await cutsOf(page, 'step')).toEqual([])
     const after = await feedbackOn(page, day)
