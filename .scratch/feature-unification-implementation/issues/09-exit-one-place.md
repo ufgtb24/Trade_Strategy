@@ -65,3 +65,5 @@ Blocked by: 01, 02, 08
 - 待决 2026-12-06（parallel-tickets，question-Q01）：见 [Q01](../questions/Q01-merge-record-storage.md)
 - 2026-12-06 question-Q01：照 Q01 批准的修订措辞改写（合回前告知里删去「第一次保存只在一台上做」一句）。
 - 放行 2026-12-06（parallel-tickets）：Q01
+- 暂停 2026-12-06（parallel-tickets，等用户）：做完、审过，停在验收最后一条的合回前告知，已写成 [Q02](../questions/Q02-merge-notice-upgrade-order.md)；代码、测试、文档、证据都已提交在 impl/09-exit-one-place（497d354），worktree 里另有一个不入库的临时 playwright 配置 path2_web_ui/playwright.tmp09.config.ts（系统 Chrome，合回前删）；恢复：用户答 Q02 选 A 后，照 Q02「修订措辞」改 spec 那一句（若调度会话未代改），把 annotation-path2 合进分支，补跑其余面板 e2e（feedback、feedback-panel-keep、feedback-stretch、feedback-cuts、feedback-deny-add、feedback-verdicts、annotate-samples、shift-pair-feedback）与全量，写完成记录（含 D8 偏离、盲看标记只在对照窗里能退、旧形状新标又退的原子恢复不回原子、盲看标记退掉的原子在对照窗处数里照算、新界面文字与悬停中英两版、对照窗两份文档改写原属票 14），合回；选 B 则继续等
+- 恢复 2026-12-06（parallel-tickets）：ticket-09 继续
