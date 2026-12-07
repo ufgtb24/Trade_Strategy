@@ -303,6 +303,17 @@ def test_used_features_exit_and_auto_match_off_do_not_count():
     assert "w-pc-3" not in FC.used_features(off, "p")
 
 
+def test_pattern_definition_exit_and_mark():
+    """pattern 定义里退出的一处不算用到,这个 pattern 不再因它用到那个特征,也不进「还没对到 node 的特征」;主动引用的
+    一处照算 pattern_definition(票 17:页面上能在 pattern 定义里标字、逐处退出)。"""
+    state = _use_state()
+    pat = state["patterns"][0]
+    state["patterns"][0] = {**pat, "definition_lines": [{"body": ["横盘后", {"exit": "放量"}, "突破"]}]}
+    assert "w-pc-1" not in FC.used_features(state, "p") and "w-pc-1" not in FC.unmapped_features(state, "p")
+    state["patterns"][0] = {**pat, "definition_lines": [{"body": ["横盘后", {"atom": "放量"}, "突破"]}]}
+    assert FC.used_features(state, "p")["w-pc-1"] == {"pattern_definition": 1}
+
+
 @pytest.mark.parametrize("how", ["attr", "pattern_definition", "pos_note"])
 def test_feedback_only_feature_joins_the_list_once_used_elsewhere(how):
     """只在 feedback 原话里用到的特征(派发)不进「还没对到 node 的特征」;给它加一个属性、写进 pattern 定义、写进正样本
