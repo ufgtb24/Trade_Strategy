@@ -29,8 +29,10 @@
 反馈原话、样本原话、pattern 定义分开数)。逐处配对:同一条记录新旧两边的原话按元素排成一串,旧的一边写着旧名的
 原子按新名比,对上新状态里同一处写着新名的原子(或改名之后又退出的、写着新名的退出)才算这次改名换的;改名之前
 先退出了的(新状态里那一处是写着旧名的退出)、盲看标记里改不了的(新状态里照旧写着旧名)、改名之后在同一条记录里
-另标的同样的字,都对不上,不换也不数。合并(改成
-已有的名字)不在此列:被并的特征记一项删除,原话改字照常逐条报。
+另标的同样的字,都对不上,不换也不数。改名时页面还能先把没标、写着旧名的字标上一起换(「先把能标的标上」):逐处
+配对之后,一行和新状态里同一行(按行号)还对不上时,再试一次「这一行里写着旧名的普通字都标上、写着旧名的原子都换成
+新名」,换出来和新状态那一行的原话一字不差,就整行算这次改名换的(连同标上的那几处一起数);差一点都不算,照常报。
+合并(改成已有的名字)不在此列:被并的特征记一项删除,原话改字照常逐条报。
 
 退出、自动匹配开关、pattern 定义里的引用
 ------------------------------------------
@@ -425,7 +427,8 @@ def _element_key(e, renames: Optional[Mapping] = None) -> tuple:
 def _renamed_lines(lines: list, new_lines: list, renames: Mapping) -> tuple[Optional[list], Counter]:
     """一条记录的行(旧状态里的)按改名换字,逐处配对(模块说明「改名」):两边的原话按元素排成一串(行与行之间夹一个
     换行),旧的一边写着旧名的原子按新名比,对上新状态里同一处写着新名的原子(或改名后又退出的那一处),才算这次改名
-    换的;先退出了的、盲看标记里改不了的、改名后另标的同样的字都对不上,不换。返回 (换过的行或 None, {编号: 几处})。"""
+    换的;先退出了的、盲看标记里改不了的、改名后另标的同样的字都对不上,不换。之后还对不上的行,再按「先把能标的标上」
+    整行试一次(_marked_and_renamed)。返回 (换过的行或 None, {编号: 几处})。"""
     def tokens(ls, ren=None):
         out = []
         for i, line in enumerate(ls):
@@ -442,12 +445,57 @@ def _renamed_lines(lines: list, new_lines: list, renames: Mapping) -> tuple[Opti
             e = None if i is None else lines[i]["body"][j]
             if isinstance(e, dict) and e.get("atom") in renames:
                 hit.add((i, j))
-    if not hit:
-        return None, Counter()
     counts = Counter(renames[lines[i]["body"][j]["atom"]][0] for i, j in hit)
     swapped = [{**line, "body": [{"atom": renames[e["atom"]][1]} if (i, j) in hit else e
                                  for j, e in enumerate(line.get("body") or ())]} for i, line in enumerate(lines)]
+    for i, line in enumerate(lines):                                  # 先把能标的标上:整行换得出来才算
+        if i >= len(new_lines) or swapped[i].get("body") == new_lines[i].get("body"):
+            continue
+        body, n = _marked_and_renamed(line.get("body") or (), renames)
+        if n and body == new_lines[i].get("body"):
+            counts -= Counter(renames[lines[i]["body"][j]["atom"]][0] for ii, j in hit if ii == i)
+            counts += n
+            swapped[i] = {**line, "body": body}
+            hit.add((i, None))
+    if not hit:
+        return None, Counter()
     return swapped, counts
+
+
+def _marked_and_renamed(body, renames: Mapping) -> tuple[list, Counter]:
+    """一行原话里写着旧名的原子换成新名,普通字里写着旧名的(从左往右、先比长的)都标成写着新名的原子;退出不动。
+    返回 (换出来的原话, {编号: 换了几处});一处都没有时次数为空。"""
+    names = sorted(renames, key=len, reverse=True)
+    out, n = [], Counter()
+
+    def text(t: str) -> None:
+        if t:
+            if out and isinstance(out[-1], str):
+                out[-1] += t
+            else:
+                out.append(t)
+
+    for e in body:
+        if isinstance(e, dict) and e.get("atom") in renames:
+            fid, to = renames[e["atom"]]
+            out.append({"atom": to})
+            n[fid] += 1
+        elif isinstance(e, str):
+            i, start = 0, 0
+            while i < len(e):
+                hit = next((w for w in names if w and e.startswith(w, i)), None)
+                if hit is None:
+                    i += 1
+                    continue
+                text(e[start:i])
+                fid, to = renames[hit]
+                out.append({"atom": to})
+                n[fid] += 1
+                i = start = i + len(hit)
+            text(e[start:])
+        else:
+            out.append(e)
+    return out, n
 
 
 def renamed_old(old_state: Mapping, new_state: Mapping, pattern: str) -> tuple[Mapping, dict]:

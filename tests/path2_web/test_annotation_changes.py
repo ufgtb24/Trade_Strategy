@@ -394,6 +394,25 @@ def test_rename_pairs_place_by_place():
     assert got[0]["places"] == {"feedback": 1}
 
 
+def test_rename_with_marking_first_counts_the_marked_places():
+    """改名时先把能标的标上(页面的 mark_first):一行里写着旧名的普通字标成新名的原子、写着旧名的原子换成新名,和新状态
+    那一行一字不差,就整行算改名换的、连同标上的一起数,不报原话改过;同一行另改了别的字的照常报。"""
+    stable, renamed = {"atom": "稳定"}, {"atom": "企稳"}
+    feats_old, feats_new = [_f("w-pc-1", name="稳定")], [_f("w-pc-1", name="企稳")]
+    old = _mstate(feedback=[_mfb("f-pc-1", _ln("没有真的", stable), _ln("价格稳定了，又稳定"), _ln("量不够"))],
+                  features=feats_old)
+    new = _mstate(feedback=[_mfb("f-pc-1", _ln("没有真的", renamed), _ln("价格", renamed, "了，又", renamed), _ln("量不够"))],
+                  features=feats_new)
+    got = pattern_changes(old, new, "p")
+    assert _lch(got) == [("feature", "w-pc-1", "name", None, None)]
+    assert got[0]["places"] == {"feedback": 3}
+    edited = _mstate(feedback=[_mfb("f-pc-1", _ln("没有真的", renamed), _ln("价格", renamed, "了"), _ln("量不够"))],
+                     features=feats_new)                 # 第二行还删了几个字:不算改名换的,照常报
+    got = pattern_changes(old, edited, "p")
+    assert got[0]["places"] == {"feedback": 1}
+    assert ("feedback", "f-pc-1", "text", 2, None) in _lch(got)
+
+
 def test_new_feature_with_auto_match_off_reports_the_switch():
     """新建时就关着自动匹配的特征:除了 added,另报 auto_match(开 → 关),不会被当成只有名字的一条并掉。"""
     got = pattern_changes(_mstate(), _mstate(features=[{**_f("w-pc-3", name="派发"), "auto_match": False}]), "p")
