@@ -1,0 +1,2 @@
+path2/GLOSSARY.md 词头 55
+path2_web/GLOSSARY.md 词头 32

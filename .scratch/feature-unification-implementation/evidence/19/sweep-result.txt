@@ -1,0 +1,84 @@
+## 页面源码（悬停 bi() 与模板可见文字）
+path2_web_ui/src/components/AnnotationNotices.vue | 62 | text | {{ ann.lastToText.record.atom }}
+## skill 与三份文档
+.scratch/annotation-path2/spec.md | 1065 | 原子 |   - 面板开着时不关面板（2026-11-22 定，原子反馈 spec 第 1 节）：平移（在图上拖开）、缩放（滚轮、Ctr
+.scratch/annotation-path2/spec.md | 1070 | 原子 |   - 挑一整行（11-22 定，原子反馈 spec 第 1 节「提示」、第 4 节）：在一行里打字，原话
+.scratch/annotation-path2/spec.md | 1071 | 原子 | spec.md` 第 7 节、D4～D6、D32，12-07 改；整行照原子反馈 spec 第 1 节「提示」，D1）：候选只有一列特征（同名的
+.scratch/annotation-path2/spec.md | 1074 | 原子 |   - 一行一行写（2026-11-22 定，原子反馈 spec 第 1、2 节）：一行 = 行首 + 原话。行首是表
+.scratch/annotation-path2/spec.md | 1076 | 原子 |   - 旧反馈（一段 note 加点出的 node）在面板里改（原子反馈 spec「agent 默认」D11，owned）：打开或挑来时
+.scratch/annotation-path2/spec.md | 1080 | 原子 | - **node 按钮**（2026-11-22 改，原子反馈 spec 第 2 节「起一行」）：取当前 app 拓扑里的全部
+.scratch/annotation-path2/spec.md | 1080 | 原子 | （正样本、盲看标记不存，早先的旧反馈可能没存；2026-11-30 加，原子反馈 spec 第 5 节、D18），`ref` 退到这里基准 no
+.scratch/annotation-path2/spec.md | 1080 | 原子 | 一处当前版已不买时**（一个 hit 都没有；2026-11-22 加，原子反馈 spec 第 2 节），见到的段依次退到：① 这一处没成买点的
+.scratch/annotation-path2/spec.md | 1081 | 原子 | - **拨两头**（2026-11-22 加，原子反馈 spec 第 2 节「拨」、第 3 节）：行首块上每一头的日期
+.scratch/annotation-path2/spec.md | 1081 | 原子 | mple on them」——「该在这几天买」放正样本，不存成切法记录（原子反馈 spec 第 2 节，防同一句话存成两份）。
+.scratch/annotation-path2/spec.md | 1082 | 原子 | - **否认、补认**（2026-11-22 加，原子反馈 spec 第 2 节「认可、否认、补认」、第 3 节「存什么」
+.scratch/annotation-path2/spec.md | 1082 | 原子 | 没买到的这个地方，这个 node 该在这几天（2026-12-05 改，原子反馈 spec 第 2 节「认可、否认、补认」：原先反馈、盲看作答、
+.scratch/annotation-path2/spec.md | 1082 | 原子 | 组、不按日期认，按这次形状或说它的那个样本认（2026-12-05 改，原子反馈 spec 第 3 节「同一次形状同一 node 只存一份」）：
+.scratch/annotation-path2/spec.md | 1083 | 原子 | - **现象时段与 `dates`**（2026-11-30 加，原子反馈 spec 第 2 节「两种槽」「起一行」「显示时段」「图上」、
+.scratch/annotation-path2/spec.md | 1084 | 原子 | nd 上的横杠、从 band 起切法记录**（2026-11-30 加，原子反馈 spec 第 2 节「拨」「图上」、第 3 节入口与「存什么」
+.scratch/annotation-path2/spec.md | 1088 | 原子 | 行（光标在哪一行）拨得动的块的横杠，按住它的端头（左右约 5 像素以内，原子反馈 spec「agent 默认」D3，待验证）拖到哪根 K 线，这
+.scratch/annotation-path2/spec.md | 1089 | 原子 | es`、现象时段，没有提示列表；这里不新补认（2026-12-05 改，原子反馈 spec 第 2 节「认可、否认、补认」：补认只在正样本行首的
+.scratch/annotation-path2/spec.md | 1089 | 原子 | ：补认只在正样本行首的 `none` 块上补；2026-11-30 曾照原子反馈实施问题 Q03 在这里补上过）：块上没存着补认时没有 `add
+.scratch/feedback-atom-concept/spec.md | 1 | 原子 | # 原子反馈与市场行为：让会话读准你的反馈——规格
+.scratch/feedback-atom-concept/spec.md | 43 | 原子 | 9. **已有的旧反馈一次换成新写法**：会话拆行、挂行首、标原子，把近似的说法归成几组，用「这几处以后算同一件事吗」的题问用户；用户
+.scratch/feedback-atom-concept/spec.md | 121 | 原子 | 用户, I want 已有的旧反馈由会话一次换成新写法（拆行、挂行首、标原子），原话一字不改, so that 我不必逐条重写，会话也照新规矩读
+.scratch/feedback-atom-concept/spec.md | 191 | 原子 | 5 节）：原话里标下来的说法就是对特征的主动引用，标的字就是特征名；没有原子库，同名就是同一个特征。每个被主动引用的说法都有特征记录，还没有的由
+.scratch/feedback-atom-concept/spec.md | 246 | 原子 | 第 11 节截图核对工具）不依赖新编辑器，不等它（票 04 的方向「要等原子反馈新编辑器的一律不等」）。
+.scratch/feedback-atom-concept/spec.md | 388 | 原子 | - 侧栏 `feedback` 页从按 issue 分组改成按原子分组；共享的整行仍可「各处一起改」。
+.scratch/feedback-atom-concept/spec.md | 389 | 原子 | - 侧栏 `feedback` 页再从按原子分组换成按特征分组（12-07，`.scratch/feature-
+.scratch/feedback-atom-concept/spec.md | 401 | 原子 | （当时标的原子现在是对特征的主动引用，`.scratch/feature-unif
+.scratch/feedback-atom-concept/spec.md | 407 | 原子 | - **什么时候**：第 1～5、7 节（编辑器、行首、切法记录、原子与共享的行、存储、侧栏）和第 12 节会话读行首的规矩都上线以后，第
+.scratch/feedback-atom-concept/spec.md | 415 | 原子 |   | 标原子 | 写，标法见 D35；原子必须是所在行原话里逐字有的一段 |
+.scratch/feedback-atom-concept/spec.md | 415 | 原子 |   | 标原子 | 写，标法见 D35；原子必须是所在行原话里逐字有的一段 |
+.scratch/feedback-atom-concept/spec.md | 430 | 原子 | （第 12 节要求 4）。选项见 D37。字面完全相同的说法默认是同一个原子、不出题；会话看图觉得几处是两种样子时，照第 12 节出反方向题。—
+.scratch/feedback-atom-concept/spec.md | 431 | 原子 | 」：表里只留拿不准的那几行）；其余行（行首就是原来点的 node、只多了原子标记）也在表里，排在后面，一行一条（第 4 节：要拆只提议，用户逐条
+.scratch/feedback-atom-concept/spec.md | 431 | 原子 | ：要拆只提议，用户逐条认）。每一行列出原话和拆出的各行（行首 + 原话，原子用【】标）。用户可以改或划掉任何一处；改过的那几行再给他看一次；他说
+.scratch/feedback-atom-concept/spec.md | 431 | 原子 | 条留旧写法。用户对整张表同意后才写。——防：会话挂错的 node、标错的原子被当成用户的指认；表长时拿不准的几行被埋掉。
+.scratch/feedback-atom-concept/spec.md | 434 | 原子 | 的字比）；原来点的 node 都在某一行的行首里，或表里写明用户说不挂；原子是所在行原话里逐字有的一段；同一个旧 issue 的各处都在这一批、
+.scratch/feedback-atom-concept/spec.md | 470 | 原子 | `note` 差一个字、原来点的 node 没挂上且表里没写用户说不挂、原子不是原话里的一段、同一个旧 issue 只转了一部分、动了 `lin
+.scratch/feedback-atom-concept/spec.md | 477 | 原子 | 源票的原号，加来源前缀（见采用表「编号撞号」一行）：`AF-` 出自票「原子反馈做不做、第一批多大」，`MB-` 出自票「概念做不做、第一步多大
+.scratch/feedback-atom-concept/spec.md | 477 | 原子 | V8` 出自票「切法陈述在哪些地方能说」，`ED-1` 出自票「原话里嵌原子」，`MB-V5` 出自票「派发的读法与清单」，`NM-1` 出自票
+.scratch/feedback-atom-concept/spec.md | 521 | 原子 | **AF-V6 同一原子下的几处是不是同一件事**
+.scratch/feedback-atom-concept/spec.md | 522 | 原子 | - 验什么：分组键只用原子后组里没混进不同的事；用户挑的原子，会话看图后觉得不是同一件事的有没
+.scratch/feedback-atom-concept/spec.md | 522 | 原子 | - 验什么：分组键只用原子后组里没混进不同的事；用户挑的原子，会话看图后觉得不是同一件事的有没有被问。
+.scratch/feedback-atom-concept/spec.md | 523 | 原子 | - 何时验：第一个同一原子落在不同 node 或时段上的组出现时；或会话看图第一次觉得同一原子
+.scratch/feedback-atom-concept/spec.md | 523 | 原子 | 同一原子落在不同 node 或时段上的组出现时；或会话看图第一次觉得同一原子下几处是两种样子。
+.scratch/feedback-atom-concept/spec.md | 526 | 原子 | - 不过：回到分组键（回到「原子 + node」或加别的属性）；挡近似挑选的两条（改字即新原子、量级
+.scratch/feedback-atom-concept/spec.md | 526 | 原子 | 键（回到「原子 + node」或加别的属性）；挡近似挑选的两条（改字即新原子、量级写在原话里）。
+.scratch/feedback-atom-concept/spec.md | 560 | 原子 | **AF-A1 原子有没有被用到两处以上**（复用的前提）
+.scratch/feedback-atom-concept/spec.md | 562 | 原子 | - 怎么判：上线后三轮内（待验证）没有任何原子在两处以上被挑用，就是没过；读得对不对由 AF-V6 管。
+.scratch/feedback-atom-concept/spec.md | 564 | 原子 | - 不过：把事实摆给用户，问复用是靠整行挑选还是根本不复用；重看原子库单独一本和提示排序，不自动删功能。
+.scratch/feedback-atom-concept/spec.md | 566 | 原子 | **AF-A2 原子之外的话有没有变少；没定义的推断是否反复重打**
+.scratch/feedback-atom-concept/spec.md | 567 | 原子 | - 何时验：每轮定格时，把原子之外的话（推断、关系词、量级、把握程度）和上一批对比。
+.scratch/feedback-atom-concept/spec.md | 635 | 原子 | | D12 | 作废（12-06）：没有原子库，每个被主动引用的说法都有特征记录（页面在保存时补建），同名就是同
+.scratch/feedback-atom-concept/spec.md | 647 | 原子 | 接上特征的引用的共享行用共享标识，旧反馈用 issue 值或反馈编号。按原子写的 `atom:`、`atom-group:` 旧写法实施时存量 
+.scratch/feedback-atom-concept/spec.md | 657 | 原子 | 几处：照第 12 节（K1～K7、摘要、报告、账本、两轮之间的改动），从原子反馈研究第 6 节「要改」、行首研究 `round-side.md`
+.scratch/feedback-atom-concept/spec.md | 658 | 原子 | | D35 | **标准化时标原子的标法**（票「旧反馈换成新写法：谁来写」补）：同一个说法逐字出现在
+.scratch/feedback-atom-concept/spec.md | 658 | 原子 | （共享的一行算一行），或用户答「是，统一成某个说法」后逐字相同了，才标成原子；只出现一次的不标，用户以后自己标。特征名（含市场行为名，如派发）不
+.scratch/feedback-atom-concept/spec.md | 658 | 原子 | ；只出现一次的不标，用户以后自己标。特征名（含市场行为名，如派发）不标成原子（第 4 节：市场行为不进原子库）；推断和把握程度的话（如「坐实派发
+.scratch/feedback-atom-concept/spec.md | 658 | 原子 | 己标。特征名（含市场行为名，如派发）不标成原子（第 4 节：市场行为不进原子库）；推断和把握程度的话（如「坐实派发」）不标，留在原子之外的字里，
+.scratch/feedback-atom-concept/spec.md | 658 | 原子 | 节：市场行为不进原子库）；推断和把握程度的话（如「坐实派发」）不标，留在原子之外的字里，由 K1 照常要求去处（注：这是标准化当时的做法，不改；
+.scratch/feedback-atom-concept/spec.md | 658 | 原子 | ，由 K1 照常要求去处（注：这是标准化当时的做法，不改；「特征名不标成原子」这条限制已不存在——标下来的说法就是特征，`.scratch/fe
+.scratch/feedback-atom-concept/spec.md | 659 | 原子 | 出的 `note` 随之变；别的字一个不动，也只动这一题的这一组。理由：原子的身份就是它的字，不换字就并不成一个原子；不想换字的答「是，各处原话
+.scratch/feedback-atom-concept/spec.md | 659 | 原子 | 动，也只动这一题的这一组。理由：原子的身份就是它的字，不换字就并不成一个原子；不想换字的答「是，各处原话不动」，照 D12 记账本、侧栏仍分开（
+.scratch/feedback-atom-concept/spec.md | 659 | 原子 | 12 记账本、侧栏仍分开（注：这是标准化当时的做法，不改；「特征名不标成原子」这条限制已不存在——标下来的说法就是特征，`.scratch/fe
+.scratch/feedback-atom-concept/spec.md | 664 | 原子 |  node 都没点的留空；正样本只照字面点名挂；字面相同的说法默认同一个原子、不出题；不写切法记录与现象时段；整张表都给、拿不准的排最前（兼顾票
+.scratch/feedback-atom-concept/spec.md | 664 | 原子 | 本记一条、变化里归成一项（注：这是标准化当时的做法，不改；「特征名不标成原子」这条限制已不存在——标下来的说法就是特征，`.scratch/fe
+.scratch/feedback-atom-concept/spec.md | 678 | 原子 | ARY.md:88` issue，整条换成（随功能：新编辑器 + 侧栏按原子分组；之后随侧栏按特征分组又由 `.scratch/feature-
+.scratch/feedback-atom-concept/spec.md | 682 | 原子 |   用户对 app 挑出的一个毛病写成的一行原话（连同里面的原子），可以挑到好几处（不同股票、不同日期范围）；各处是各自的 feed
+.scratch/feedback-atom-concept/spec.md | 682 | 原子 | 只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按原子分组；一行里没有原子时，按这一行成组。一处的原话里有几个原子，就同时
+.scratch/feedback-atom-concept/spec.md | 682 | 原子 | 成新 issue）。侧栏 `feedback` 页按原子分组；一行里没有原子时，按这一行成组。一处的原话里有几个原子，就同时算进几组。组头写这一
+.scratch/feedback-atom-concept/spec.md | 682 | 原子 | ck` 页按原子分组；一行里没有原子时，按这一行成组。一处的原话里有几个原子，就同时算进几组。组头写这一组标了几处、其中几处 app 还在买；颜
+.scratch/feedback-atom-concept/spec.md | 682 | 原子 | 进几组。组头写这一组标了几处、其中几处 app 还在买；颜色按处算、不按原子分，所以一处还红着，它所在的每一组都把它算进「还在买」。会话每轮按组
+.scratch/feedback-atom-concept/spec.md | 694 | 原子 | 1.11「评什么」「评多大」「怎么点」：note 改成一行或几行、行首、原子、共享的一行（随新编辑器）；「核对」：并上用户对基准 node 的切
+.scratch/feedback-atom-concept/spec.md | 697 | 原子 | 板的几种操作、焦点在行首上的按键）；「状态判法」并上切法记录；「侧栏」按原子分组；「盲看抽样避开」加切法记录；「会话侧」归类改读行与行首；「检查
+.scratch/feedback-atom-concept/spec.md | 703 | 原子 | :40`、`:287`（定义的意思不能改）换成新锁；「反馈」一节写行首、原子、整行挑选、切法记录、`agree` / `deny` / `add
+.scratch/feedback-atom-concept/spec.md | 721 | 原子 | - 原话里的市场行为专用元素（D13）。（原子的页面合并与改字原在这里，用户 2026-12-06 让加上；现在走
+.claude/skills/annotation-round/references/checklist.md | 291 | 原子 | 名里有空格、逗号、顿号时用「」括起来（`escalate:「…」`）。按原子写的旧编号（`atom:`、`atom-group:`、`escal
+## 后端发出去的字符串（对照）
+path2_web/annotation/ledger.py | 1207 | str |  是按原子成组的旧写法:一行一行写的反馈现在按特征成组,组名写特征编号(w-…),照摘要「升级」里的组名抄
+path2_web/annotation/plan_marks.py | 114 | str | 按原子写的旧写法不再收:一处引用写 mention:<记录编号>/<行号>/<第几处引用>(号照摘要「逐行的行首」),一个特征的全部各处写 feature-group:<特征编号>,升级的组写 escalate:<组名>(特征组的组名是特征
+path2_web/annotation/store.py | 1421 | str | definition_lines 里一处原子、退出都没有:不带引用就不带这个键(纯文字只存在 definition)
+path2_web/annotation/store.py | 1347 | str |  应为数组(字串与原子、退出交替)
+path2_web/annotation/store.py | 1364 | str |  的退出应为 {exit: 非空字串} 或 {exit: 非空字串, prior: "atom"}(原来是原子的才带 prior),实为 
+path2_web/annotation/store.py | 1368 | str |  的元素只能是字串、原子 {atom: 非空字串}
