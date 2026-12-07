@@ -2,8 +2,8 @@
 // stores/atomLocate.ts、components/AnnotationNotices.vue;原子反馈 spec 第 7 节、第 1 节「定位到侧栏」,
 // `.scratch/feature-unification/spec.md` 第 6 节「上一份 spec 侧栏组头的 `rename` 并进特征改名」):
 // - rename 就是特征改名:点了在组头下开改名的确认,和特征页的 ✎ 是同一块(同样的数、同一批);确认后特征名与各处主动
-//   引用的字一起换,定位到新名字的那一组,图上方 rename … undo,撤销后逐字恢复;改成别的特征现在的名字写 name_taken、
-//   确认点不了;组没接上特征时点不了,悬停写明(中英两版);开着的对照窗认的是这个特征时改名、撤销后跟上它现在的名字;
+//   引用的字一起换,定位到新名字的那一组,图上方 rename … undo,撤销后逐字恢复;改成别的特征现在的名字换成合并的预览
+//   (Enter 不并,点 merge 才并;并后图上方 merge … undo 撤回逐字恢复);组没接上特征时点不了,悬停写明(中英两版);开着的对照窗认的是这个特征时改名、撤销后跟上它现在的名字;
 // - 定位:canLocate 只认当前 pattern 里用户自己挑的反馈里用到的原子(落进它指的特征那一组);locate 把标注侧栏展开、
 //   切到 feedback 页,那一页把那一组展开、标出来,过一会儿标记消失;没有组的原子不做事。
 // 后端换成内存里的假实现;别的读请求一律挂起。
@@ -199,19 +199,53 @@ describe('rename', () => {
     expect(peek.name).toBe(Y)
   })
 
-  it('改成别的特征现在的名字:写 name_taken,确认点不了;cancel 收起、什么都不存', async () => {
+  it('改成别的特征现在的名字:换成合并的预览(两边的数),Enter 不并;cancel 收起、什么都不存', async () => {
     const { page } = await setup()
     await group(page, X).get('[data-testid="feedback-group-rename"]').trigger('click')
     await settle()
     const row = group(page, X).get('[data-testid="rename-row"]')
     await row.get('[data-testid="rename-input"]').setValue(Y)
-    expect(row.get('[data-testid="rename-status"]').text()).toBe('name_taken')
-    expect(row.get('[data-testid="rename-confirm"]').attributes('disabled')).toBeDefined()
-    await row.get('[data-testid="rename-confirm"]').trigger('click')
-    await row.get('[data-testid="rename-cancel"]').trigger('click')
+    expect(row.find('[data-testid="rename-confirm"]').exists()).toBe(false)
+    const pv = row.get('[data-testid="merge-preview"]')
+    expect(pv.get('[data-testid="merge-from-marked"]').text()).toBe('marked×5')   // f-pc-1、2、4、样本、盲看标记
+    expect(pv.get('[data-testid="merge-from-blind"]').text()).toBe('blind_kept×1')
+    expect(pv.get('[data-testid="merge-into-marked"]').text()).toBe('marked×2')
+    expect(pv.get('[data-testid="merge-apply"]').attributes('title')).toMatch(/^this name belongs to another 特征/)
+    await row.get('[data-testid="rename-input"]').trigger('keydown', { key: 'Enter' })
+    await settle()
+    expect(fake.batches).toEqual([])
+    await pv.get('[data-testid="merge-cancel"]').trigger('click')
     await settle()
     expect(group(page, X).find('[data-testid="rename-row"]').exists()).toBe(false)
     expect(fake.batches).toEqual([])
+  })
+
+  it('改成别的特征现在的名字再点 merge:并进它,原话里写着它的字换成留下那个的名字;图上方 merge … undo 撤回后逐字恢复', async () => {
+    const { ann, page, notices } = await setup()
+    const before = structuredClone(fake.read.state)
+    await group(page, X).get('[data-testid="feedback-group-rename"]').trigger('click')
+    await settle()
+    const row = group(page, X).get('[data-testid="rename-row"]')
+    await row.get('[data-testid="rename-input"]').setValue(Y)
+    await row.get('[data-testid="merge-apply"]').trigger('click')
+    await ann.flushed()
+    await settle()
+    expect(fake.batches).toHaveLength(1)
+    expect(fake.read.state.features.map((f: any) => f.name)).toEqual([Y, Z, W])     // 同一批照常补建 Z、W
+    const fb = (id: string) => fake.read.state.charts[0].feedback.find((f: any) => f.id === id)
+    expect(fb('f-pc-1').lines[0].body).toEqual(['平台上', { atom: Y }])
+    expect(fb('f-pc-4').lines[0].body).toEqual([{ atom: Y }])
+    expect(fb('f-pc-6').lines[0].body).toEqual([{ atom: X }, { atom: Z }])          // 盲看标记不动
+    const n = notices.get('[data-testid="notice-merge"]')
+    expect(n.get('[data-testid="notice-merge-from"]').text()).toBe(X)
+    expect(n.get('[data-testid="notice-merge-into"]').text()).toBe(Y)
+    expect(n.get('[data-testid="notice-merge-marked"]').text()).toBe('marked×4')
+    await n.get('[data-testid="notice-merge-undo"]').trigger('click')
+    await ann.flushed()
+    await settle()
+    expect(fake.read.state.charts).toEqual(before.charts)
+    expect(fake.read.state.features.map((f: any) => f.name).sort()).toEqual([X, Y, Z, W].sort())
+    expect(notices.find('[data-testid="notice-merge"]').exists()).toBe(false)
   })
 
   it('悬停中英两版;组没接上特征时点不了,悬停写明', async () => {

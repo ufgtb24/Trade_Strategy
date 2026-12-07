@@ -182,6 +182,44 @@ describe('词表', () => {
     expect(fake.read.state.charts).toEqual(before.state.charts)
     expect(s.merges).toEqual([])
   })
+
+  it('合并进「最近一次」:undo 拆回(特征放回、框与原话改回);再删别的就换掉它', async () => {
+    const r = base()
+    r.state.features.push({ id: 'w-pc-5', name: '缩量' })
+    r.state.charts[0].feedback = [{ id: 'f-pc-6', pattern: 'p', app_id: 'a', app_ver: 'v', start: '2025-01-06', end: '2025-01-06',
+      target: 'point', source: 'picked', note: '又量大', lines: [{ body: ['又', { atom: '量大' }] }] }]
+    const before = structuredClone(r.state)
+    const s = await ready(r)
+    s.applyMerge('w-pc-2', 'w-pc-1')
+    expect(s.lastMerge?.record.from.name).toBe('量大')
+    expect(s.lastMerge?.record.places.map(p => p.id)).toEqual(['f-pc-6'])
+    await s.flushed()
+    expect(fake.read.state.charts[0].feedback[0].lines[0].body).toEqual(['又', { atom: '放量' }])
+    s.undoMerge()
+    await s.flushed()
+    expect(s.lastMerge).toBeNull()
+    expect(fake.read.state.charts).toEqual(before.charts)
+    expect(fake.read.state.features.map((f: any) => f.id).sort()).toEqual(['w-pc-1', 'w-pc-2', 'w-pc-5'])
+
+    s.applyMerge('w-pc-2', 'w-pc-1')
+    await s.flushed()
+    s.deleteFeature('w-pc-5', new Set())
+    expect(s.lastMerge).toBeNull()
+    expect(s.lastDeletion?.removed[0].id).toBe('w-pc-5')
+  })
+
+  it('最近一次合并:被并的那个原来的名字已被别的特征叫着时 undo 不拆', async () => {
+    const s = await ready(base())
+    s.applyMerge('w-pc-2', 'w-pc-1')
+    await s.flushed()
+    s.commit(() => [{ kind: 'feature', id: 'w-pc-9', base: null, value: { id: 'w-pc-9', name: '量大' } }])
+    await s.flushed()
+    const n = fake.batches.length
+    s.undoMerge()
+    await s.flushed()
+    expect(fake.batches.length).toBe(n)
+    expect(s.lastMerge).not.toBeNull()
+  })
 })
 
 describe('删框与保存失败', () => {
