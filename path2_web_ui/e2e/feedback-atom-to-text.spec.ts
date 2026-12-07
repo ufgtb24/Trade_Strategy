@@ -27,8 +27,8 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *    to text … undo;
  * 4. undo:各处恢复成原子、X 的自动匹配重新打开(重读标注逐条和退回之前一样),那一组回来;再退一次、点 ok,没有 undo。
  * 5. locate 与 rename(用还带着原子 Z 的 D):从侧栏 edit 打开 D,把 Z 那一组收起、侧栏翻到别的页;光标挨着原子点工具行的
- *    `locate`,侧栏回到 feedback 页、那一组展开并标出来,面板还开着;组头的 rename 眼下点不了(关掉面板也一样,悬停写明),
- *    点了不开改字那一行、什么都不存。
+ *    `locate`,侧栏回到 feedback 页、那一组展开并标出来,面板还开着;组头的 rename 面板开着时点不了(悬停写先存或关掉),
+ *    关掉后点了开改名的确认(特征改名,见 e2e/feature-rename.spec.ts),cancel 收起、什么都不存。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -351,7 +351,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     expect(atomsOf(recOf((await stored()).state, A))).not.toContain(X)
   })
 
-  test('locate:从面板定位到侧栏那一组,面板不关;rename 眼下点不了', async ({ page }) => {
+  test('locate:从面板定位到侧栏那一组,面板不关;rename 面板开着时点不了', async ({ page }) => {
     await openCompare(page, plan.dates[plan.days[3]])
     await feedbackTab(page)
     const before = (await stored()).state
@@ -378,15 +378,17 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     await expect(panel(page)).toHaveAttribute('data-editing', D)                  // 面板还开着
     expect((await lineState(page, 'feedback')).atoms).toEqual([Z])
     await expect(gz).toHaveAttribute('data-located', 'false', { timeout: 10_000 })   // 闪一下就没
-    // rename 眼下点不了(面板开着、关掉都一样),悬停写明原因;点了不开改字那一行、不存
+    // rename(特征改名):面板开着时点不了,悬停写先存或关掉;关掉后点了开改名的确认,cancel 收起、什么都不存
     const rename = gz.getByTestId('feedback-group-rename')
     await expect(rename).toBeDisabled()
+    await expect(rename).toHaveAttribute('title', /^save or close first/)
     await page.keyboard.press('Escape')
     await expect(panel(page)).toHaveCount(0)
-    await expect(rename).toBeDisabled()
-    await expect(rename).toHaveAttribute('title', /^rename: off for now/)
-    await rename.click({ force: true })
-    await expect(gz.getByTestId('feedback-rename')).toHaveCount(0)
+    await expect(rename).toBeEnabled()
+    await rename.click()
+    await expect(gz.getByTestId('rename-row')).toBeVisible()
+    await gz.getByTestId('rename-cancel').click()
+    await expect(gz.getByTestId('rename-row')).toHaveCount(0)
     const after = (await stored()).state
     for (const id of [A, B, S, O, BL, C, D, T]) expect(recOf(after, id), id).toEqual(recOf(before, id))
   })

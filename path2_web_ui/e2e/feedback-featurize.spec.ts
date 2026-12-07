@@ -5,7 +5,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
 
 /**
  * 特征化(`.scratch/feature-unification/spec.md` 第 4、5、8 节;票 10):保存时补建特征记录、全部特征自动匹配、`all to text`
- * 连同关掉自动匹配、特征页的 `auto_match: false` 与 merge、侧栏组头的 `rename`、升级时的同名提示。临时后端加临时标注
+ * 连同关掉自动匹配、特征页的 `auto_match: false` 与 merge、侧栏组头的 `rename` 能点、升级时的同名提示。临时后端加临时标注
  * 目录(例子标注 annotation_grouping_v1 打底,它的特征「放量」当过属性),股票 CRNC,在 annotate 下做;写只写在临时
  * 标注目录里。
  *
@@ -22,7 +22,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *    已删特征叫过的「连续阴线」、同名两条的「平台」都不建;各条记录的原话和主动引用逐字不变;再存一次不再新增。
  * 3. 新标一个还没有的说法:S1 里打字、选中、点 `to feature`、存,多一条只有名字的特征;只改字再存,不再新增。
  * 4. 特征页:列出全部特征(含只有名字的);有主动引用的(持续阴跌、写着旧名的企稳)merge 点不了,悬停写明;没有的
- *    (缩量突破)照旧能选;侧栏原子组组头的 rename 点不了,悬停写明。
+ *    (缩量突破)照旧能选;侧栏特征组组头的 rename 能点(特征改名,见 e2e/feature-rename.spec.ts)。
  * 5. `all to text`(持续阴跌):确认行 group 2 · samples 0 · other_patterns 0 · blind_kept 1 · auto_match → false(截图
  *    all-to-text-confirm.png);confirm
  *    一批存完:F1、F2 里退回普通的字,特征上 auto_match: false,盲看标记原样;S1 里新写的「持续阴跌」没标不画线,亲手标了
@@ -229,7 +229,7 @@ test.describe('特征化(CRNC,annotate)', () => {
     expect((await stored()).state.features.length).toBe(n0 + 1)
   })
 
-  test('特征页列出全部、有主动引用的 merge 点不了;侧栏组头的 rename 点不了', async ({ page }) => {
+  test('特征页列出全部、有主动引用的 merge 点不了;侧栏组头的 rename 能点', async ({ page }) => {
     const st = (await stored()).state
     await open(page)
     await page.getByTestId('annotation-tab-features').click()
@@ -242,8 +242,8 @@ test.describe('特征化(CRNC,annotate)', () => {
     await expect(featureBlock(page, '缩量突破').getByTestId('merge-select')).toBeEnabled()
     await page.getByTestId('annotation-tab-feedback').click()
     const rename = group(page, `feature:${DOWN}`).getByTestId('feedback-group-rename')
-    await expect(rename).toBeDisabled()
-    await expect(rename).toHaveAttribute('title', /^rename: off for now/)
+    await expect(rename).toBeEnabled()
+    await expect(rename).toHaveAttribute('title', /^rename: rename this 特征/)
   })
 
   test('all to text:确认行各类处数;主动引用退回、自动匹配关掉、盲看标记原样;没标的不算、亲手标了才算;undo 一起恢复;特征页重新打开', async ({ page }, testInfo) => {
