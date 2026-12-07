@@ -52,6 +52,7 @@ path2_web_ui/src/components/AnnotationNotices.vue | 62 | text | {{ ann.lastToTex
 .scratch/feedback-atom-concept/spec.md | 567 | 原子 | - 何时验：每轮定格时，把原子之外的话（推断、关系词、量级、把握程度）和上一批对比。
 .scratch/feedback-atom-concept/spec.md | 635 | 原子 | | D12 | 作废（12-06）：没有原子库，每个被主动引用的说法都有特征记录（页面在保存时补建），同名就是同
 .scratch/feedback-atom-concept/spec.md | 647 | 原子 | 接上特征的引用的共享行用共享标识，旧反馈用 issue 值或反馈编号。按原子写的 `atom:`、`atom-group:` 旧写法实施时存量 
+.scratch/feedback-atom-concept/spec.md | 656 | 原子 | ；把握分档重看：同一市场行为上用户在 2 处以上用同一类组合说「疑似」；原子复用观察期三轮 | detail | 待验证 · 检查 |
 .scratch/feedback-atom-concept/spec.md | 657 | 原子 | 几处：照第 12 节（K1～K7、摘要、报告、账本、两轮之间的改动），从原子反馈研究第 6 节「要改」、行首研究 `round-side.md`
 .scratch/feedback-atom-concept/spec.md | 658 | 原子 | | D35 | **标准化时标原子的标法**（票「旧反馈换成新写法：谁来写」补）：同一个说法逐字出现在
 .scratch/feedback-atom-concept/spec.md | 658 | 原子 | （共享的一行算一行），或用户答「是，统一成某个说法」后逐字相同了，才标成原子；只出现一次的不标，用户以后自己标。特征名（含市场行为名，如派发）不
@@ -61,9 +62,7 @@ path2_web_ui/src/components/AnnotationNotices.vue | 62 | text | {{ ann.lastToTex
 .scratch/feedback-atom-concept/spec.md | 658 | 原子 | ，由 K1 照常要求去处（注：这是标准化当时的做法，不改；「特征名不标成原子」这条限制已不存在——标下来的说法就是特征，`.scratch/fe
 .scratch/feedback-atom-concept/spec.md | 659 | 原子 | 出的 `note` 随之变；别的字一个不动，也只动这一题的这一组。理由：原子的身份就是它的字，不换字就并不成一个原子；不想换字的答「是，各处原话
 .scratch/feedback-atom-concept/spec.md | 659 | 原子 | 动，也只动这一题的这一组。理由：原子的身份就是它的字，不换字就并不成一个原子；不想换字的答「是，各处原话不动」，照 D12 记账本、侧栏仍分开（
-.scratch/feedback-atom-concept/spec.md | 659 | 原子 | 12 记账本、侧栏仍分开（注：这是标准化当时的做法，不改；「特征名不标成原子」这条限制已不存在——标下来的说法就是特征，`.scratch/fe
 .scratch/feedback-atom-concept/spec.md | 664 | 原子 |  node 都没点的留空；正样本只照字面点名挂；字面相同的说法默认同一个原子、不出题；不写切法记录与现象时段；整张表都给、拿不准的排最前（兼顾票
-.scratch/feedback-atom-concept/spec.md | 664 | 原子 | 本记一条、变化里归成一项（注：这是标准化当时的做法，不改；「特征名不标成原子」这条限制已不存在——标下来的说法就是特征，`.scratch/fe
 .scratch/feedback-atom-concept/spec.md | 678 | 原子 | ARY.md:88` issue，整条换成（随功能：新编辑器 + 侧栏按原子分组；之后随侧栏按特征分组又由 `.scratch/feature-
 .scratch/feedback-atom-concept/spec.md | 682 | 原子 |   用户对 app 挑出的一个毛病写成的一行原话（连同里面的原子），可以挑到好几处（不同股票、不同日期范围）；各处是各自的 feed
 .scratch/feedback-atom-concept/spec.md | 682 | 原子 | 只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按原子分组；一行里没有原子时，按这一行成组。一处的原话里有几个原子，就同时
