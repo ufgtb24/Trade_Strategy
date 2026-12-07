@@ -21,6 +21,9 @@
               :data-on="String(markFirst)" :title="tipText(markFirst ? MARK_FIRST_ON_TIP : MARK_FIRST_TIP)"
               @click="markFirst = !markFirst">mark_first {{ counts.markable }}</button>
     </div>
+    <div v-if="reuse" class="ann-row">
+      <span class="ann-k" data-testid="rename-reuse" :title="tipText(reuseTip(reuse))">reuse {{ reuse }}</span>
+    </div>
     <div class="ann-row">
       <span v-if="problem === 'name_taken'" class="ann-sym status" data-testid="rename-status"
             :title="tipText(NAME_TAKEN_TIP)">name_taken</span>
@@ -49,6 +52,9 @@
  *   下面换成合并的预览(components/MergePreview.vue,同特征页的 merge:两边各几个框、属性、主动引用),点 merge 才并,
  *   Enter 不并(防的是手滑打了个已有的名字);叫这个名字的别的特征不止一条时写 name_taken,confirm 点不了。空的、和原来
  *   一样的,confirm 也点不了。有面板开着没存时(stores/openDrafts.ts)confirm 点不了,悬停写先存或关掉哪一样。
+ * - 新名字是别的特征以前叫过、眼下没人叫的名字,还有主动引用写着它时(名字被再用,同一 spec 第 6 节):多一行 `reuse n`,
+ *   改名后这 n 处就算到这个特征上(现在的名字优先;annotate/featureRecords.ts 的 reusedNames)。只告知、不拦;新名字是它
+ *   自己以前的名字时不列(那几处本来就算它)。
  * - confirm 存完:选中的样本 note 没改动时按存下的重开(草稿跟上新名字);开着的对照窗认的是这个特征时跟上新名字;
  *   发出 done(新名字),再发 close。可撤:图上方一行 rename … undo(components/AnnotationNotices.vue)。
  */
@@ -60,6 +66,8 @@ import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { renameCounts, renameProblem, type RenameCounts, type RenameProblem } from '../annotate/featureRename'
 import { trimName } from '../annotate/mentions'
 import MergePreview from './MergePreview.vue'
+import { reusedNames } from '../annotate/featureRecords'
+import { reuseTip } from './seenTips'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
 const props = defineProps<{ fid: string }>()
@@ -79,6 +87,14 @@ const input = ref<HTMLInputElement | null>(null)
 const EMPTY: RenameCounts = { feedback: 0, samples: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
 const counts = computed<RenameCounts>(() => (ann.view ? renameCounts(ann.view, props.fid, markFirst.value) : EMPTY))
 const problem = computed<RenameProblem | null>(() => (ann.state ? renameProblem(ann.state, props.fid, typed.value) : 'empty'))
+/** 新名字被再用:别的特征以前叫过、眼下没人叫,写着它的主动引用的处数(没有、或是它自己以前的名字时为 0) */
+const reuse = computed(() => {
+  const to = trimName(typed.value)
+  const r = ann.view
+  if (!r || problem.value !== null) return 0
+  const mine = r.name_history?.features.find(h => h.id === props.fid)?.former_names.map(trimName) ?? []
+  return mine.includes(to) ? 0 : reusedNames(r).get(to) ?? 0
+})
 /** 新名字是另一个特征现在的名字(恰好一条)时,那个特征的编号:改名就是并进它;否则为 null */
 const mergeInto = computed<string | null>(() => {
   if (problem.value !== 'name_taken' || !ann.state) return null

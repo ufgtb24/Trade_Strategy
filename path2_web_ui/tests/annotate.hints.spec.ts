@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildHintPool, datesIn, foreignDates, glossOf, hintQuery, HINT_MAX, LINE_MAX, SEEN_MAX, featureMarks, matchParts,
-  namingHints, nodeHints, seenOf, triggerHints, triggerQuery, typedHints,
+  formerFeature, namingHints, nodeHints, reuseOf, seenOf, triggerHints, triggerQuery, typedHints,
   type HintCtx, type HintItem,
 } from '../src/annotate/hints'
 import { counted, mentions } from '../src/annotate/mentions'
@@ -328,6 +328,36 @@ describe('看得见已有的(D6)', () => {
     const got = namingHints(p, ctx([], { naming: true }), '不稳定')
     expect(got.seen.map(i => [i.seen, i.text])).toEqual([['contained', '稳定']])
     expect(got.list.map(i => [i.text, i.near])).toEqual([['稳定', true], ['持续阴跌', false], ['平台', false], ['Vol', false]])
+  })
+})
+
+describe('旧名与名字被再用(规格第 6 节)', () => {
+  // 「企稳」以前叫「稳定」;已删的「连续阴线」被并掉,盲看标记里还写着{连续阴线};「平台」以前叫「横盘」,「横盘」没人写
+  const st = state([chart('AAA', [
+    fb('f-pc-1', [line([{ atom: '稳定' }, '了'])]),
+    fb('f-pc-2', [line([{ atom: '连续阴线' }])], { source: 'random', answer: 'neg' }),
+    fb('f-pc-3', [line(['又', { atom: '稳定' }])], { source: 'random', answer: 'neg' }),
+  ])], [{ id: 'w-1', name: '企稳' }, { id: 'w-2', name: '平台' }])
+  const hist = { name_history: { features: [
+    { id: 'w-1', former_names: ['稳定'] }, { id: 'w-2', former_names: ['横盘'] },
+    { id: 'w-9', former_names: ['连续阴线'], deleted: true as const, survivor: 'w-2' }],
+    by_name: { 稳定: ['w-1'], 横盘: ['w-2'] } } }
+  const p = pool0(st, hist)
+
+  it('旧名恰好指向一个还在的特征:former_name 列出它(看得见已有的,带它的处数);现在的名字、说不准的不算', () => {
+    expect(formerFeature(p, ' 稳定 ')?.text).toBe('企稳')
+    expect(seenOf(p, ctx(), '稳定').map(i => [i.seen, i.text, i.places])).toEqual([['former_name', '企稳', 2]])
+    expect(formerFeature(p, '企稳')).toBeNull()
+    expect(formerFeature(p, '连续阴线')).toBeNull()
+    expect(formerFeature(pool0(st), '稳定')).toBeNull()                      // 没有名字历史
+  })
+
+  it('名字被再用:别的特征以前叫过、眼下没人叫,还有主动引用写着它时给出处数(一处 = 一条记录,盲看标记也算)', () => {
+    expect(reuseOf(p, '稳定')).toEqual({ name: '稳定', places: 2 })
+    expect(reuseOf(p, ' 连续阴线 ')).toEqual({ name: '连续阴线', places: 1 })
+    expect(reuseOf(p, '横盘')).toBeNull()                                    // 没人写着它
+    expect(reuseOf(p, '企稳')).toBeNull()                                    // 现在有特征叫它
+    expect([...p.reuse!.keys()].sort()).toEqual(['横盘', '稳定', '连续阴线'].sort())
   })
 })
 

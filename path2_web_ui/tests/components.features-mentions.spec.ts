@@ -133,6 +133,43 @@ describe('features 页:主动引用与 merge', () => {
   })
 })
 
+describe('features 页:改名成别的特征以前的名字(名字被再用)', () => {
+  it('改成「稳定」(企稳以前的名字,盲看标记里还写着):改名确认里多一行 reuse 1;企稳自己改回「稳定」时不列', async () => {
+    const w = await setup()
+    await blk(w, '横盘').get('[data-testid="rename"]').trigger('click')
+    await flushPromises()
+    await blk(w, '横盘').get('[data-testid="rename-input"]').setValue('稳定')
+    expect(blk(w, '横盘').get('[data-testid="rename-reuse"]').text()).toBe('reuse 1')
+    expect(blk(w, '横盘').get('[data-testid="rename-reuse"]').attributes('title')).toMatch(/^reuse: 1 place has 主动引用 written/)
+    await blk(w, '横盘').get('[data-testid="rename-input"]').setValue('横盘2')
+    expect(blk(w, '横盘').find('[data-testid="rename-reuse"]').exists()).toBe(false)
+    await blk(w, '企稳').get('[data-testid="rename"]').trigger('click')
+    await flushPromises()
+    await blk(w, '企稳').get('[data-testid="rename-input"]').setValue('稳定')
+    expect(blk(w, '企稳').find('[data-testid="rename-reuse"]').exists()).toBe(false)
+  })
+})
+
+describe('features 页:写着旧名的主动引用换成现名', () => {
+  it('只在盲看标记里写着旧名时没有 to current(换不了);feedback 里也写着时有 to current n,点了换成现名', async () => {
+    let w = await setup()
+    expect(blk(w, '企稳').find('[data-testid="feature-to-current"]').exists()).toBe(false)
+    w.unmount()
+    setActivePinia(createPinia())
+    fake.read.state.charts[0].feedback.push({ id: 'f-pc-8', pattern: 'p', app_id: 'a', app_ver: 'v', start: '2025-01-09',
+      end: '2025-01-09', target: 'point', source: 'picked', note: '没有真的稳定', lines: [{ body: ['没有真的', { atom: '稳定' }] }] })
+    w = await setup()
+    const btn = blk(w, '企稳').get('[data-testid="feature-to-current"]')
+    expect(btn.text()).toBe('to current 1')
+    expect(btn.attributes('title')).toContain('1 in blind marks cannot be changed')
+    await btn.trigger('click')
+    await useAnnotationStore().flushed()
+    expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}`)).toEqual(['feedback:f-pc-8'])
+    expect(fake.batches[0][0].value.lines[0].body).toEqual(['没有真的', { atom: '企稳' }])
+    expect(useAnnotationStore().lastToText?.record).toMatchObject({ atom: '稳定', to: '企稳', former: true })
+  })
+})
+
 describe('features 页:自动匹配开关', () => {
   it('关着的显示 auto_match: false,点了重新打开(只去掉开关);开着的不显示', async () => {
     const w = await setup()

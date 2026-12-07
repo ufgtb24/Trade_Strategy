@@ -222,6 +222,41 @@ describe('词表', () => {
   })
 })
 
+describe('亲手标旧名时选了另起:存的时候同一批建新特征', () => {
+  /** 「企稳」以前叫「稳定」;样本 s-pc-1 */
+  function read(): AnnRead {
+    const r = emptyRead({ features: [{ id: 'w-pc-1', name: '企稳' }],
+      charts: [{ symbol: 'AAA', boxes: [], samples: [{ id: 's-pc-1', date: '2025-02-03', pattern: null, judgment: 'pos', members: [] }] }] })
+    r.name_history = { features: [{ id: 'w-pc-1', former_names: ['稳定'] }], by_name: { 稳定: ['w-pc-1'] } }
+    r.next_seq = 5
+    return r
+  }
+  const lines = [{ body: ['没有真的', { atom: '稳定' }] }]
+
+  it('原话里还标着的另起名字:同一批先建只有名字的特征(编号在动作时取定),再存样本', async () => {
+    const s = await ready(read())
+    s.saveSampleNote('s-pc-1', { lines }, [], ['稳定'])
+    await s.flushed()
+    expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}`)).toEqual(['feature:w-pc-5', 'sample:s-pc-1'])
+    expect(fake.batches[0][0].value).toEqual({ id: 'w-pc-5', name: '稳定' })
+  })
+
+  it('标记已撤掉、或保存时已有特征叫这个名字:不建', async () => {
+    const s = await ready(read())
+    s.saveSampleNote('s-pc-1', { lines: [{ body: ['没有真的稳定'] }] }, [], ['稳定'])
+    await s.flushed()
+    expect(fake.batches[0].map((o: AnnOp) => o.kind)).toEqual(['sample'])
+    const r = read()
+    r.state.features.push({ id: 'w-pc-2', name: '稳定' })
+    setActivePinia(createPinia())
+    fake.batches = []
+    const s2 = await ready(r)
+    s2.saveSampleNote('s-pc-1', { lines }, [], ['稳定'])
+    await s2.flushed()
+    expect(fake.batches[0].map((o: AnnOp) => o.kind)).toEqual(['sample'])
+  })
+})
+
 describe('删框与保存失败', () => {
   it('删框:同一批把它从样本的成员里拿掉,挂在它上面的 attach 一并拿掉', async () => {
     const s = await ready(emptyRead({ charts: [{ symbol: 'AAA',
