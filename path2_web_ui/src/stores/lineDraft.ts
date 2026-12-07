@@ -77,12 +77,12 @@ import { useHintPoolStore } from './hintPool'
 import { useViewStore } from './view'
 
 /** 草稿里这里要读写的几样:哪只股票、各行、当前行、行首上拨过的切法草稿(按 node 与绑的那组认,不放进块里:
- *  两行挂同一组时是同一份)。 */
-export interface LineDraftCore { symbol: string; lines: DraftLine[]; cur: number; cuts: CutDraft[] }
+ *  两行挂同一组时是同一份)、亲手标时选了另起新特征的名字(fresh,存时同一批建;见 freshName)。 */
+export interface LineDraftCore { symbol: string; lines: DraftLine[]; cur: number; cuts: CutDraft[]; fresh?: string[] }
 
 /** 装编辑器的一方(宿主)给的几样;都按眼下的草稿现算。 */
 export interface LineDraftHost<D extends LineDraftCore> {
-  /** 草稿;没开为 null。这里只换 lines、cur、cuts */
+  /** 草稿;没开为 null。这里只换 lines、cur、cuts、fresh */
   draft: Ref<D | null>
   /** 这一处(取块字段、拨的时候认哪次形状):反馈是它的范围,正样本是样本日那一天 */
   place: (d: D) => HeadPlace
@@ -196,6 +196,13 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
   /** 各行整个换成 lines、当前行换成 cur(原话编辑器的撤销 / 重做:只换各行的字与原子,行首由编辑器照现在的带上)。 */
   function replaceLines(lines: DraftLine[], cur: number): void {
     if (draft.value) setLines(lines, cur)
+  }
+  /** 亲手标的 name 存时要另起一个同名的新特征(原话编辑器标旧名时选了 new 等,规格 `.scratch/feature-unification/spec.md`
+   *  第 6 节):记进草稿的 fresh(不重复)。存的时候宿主把它交给 stores/annotation.ts,只建那时原话里还标着、又没有特征叫它
+   *  的名字。 */
+  function freshName(name: string): void {
+    const d = draft.value
+    if (d && !(d.fresh ?? []).includes(name)) draft.value = { ...d, fresh: [...(d.fresh ?? []), name] }
   }
   /** 第 i 行在第 at 个字处另起一行(Shift+Enter);当前行落到新的那一行。 */
   function splitLine(i: number, at: number): void {
@@ -690,7 +697,7 @@ export function useLineDraft<D extends LineDraftCore>(host: LineDraftHost<D>) {
 
   /** 交给原话编辑器的改动(编辑器的 ops) */
   const lineOps: LinesOps = {
-    focus: focusLine, setText: setLineText, split: splitLine, mergeUp, restore: replaceLines, pickLine,
+    focus: focusLine, setText: setLineText, split: splitLine, mergeUp, restore: replaceLines, pickLine, fresh: freshName,
   }
   /** 交给原话编辑器的行首日期改动(编辑器的 headOps) */
   const headOps: HeadOps = {

@@ -137,8 +137,19 @@
               :data-word="curMention ?? ''" :title="tipText(curMention === null ? LOCATE_OFF_HINT : locatable ? LOCATE_HINT : LOCATE_NONE_HINT)"
               @mousedown.prevent @click="locateCur">locate</button>
     </div>
+    <!-- 亲手标的字是某个特征以前的名字:先二选一再标(use 字换成现名,new 照字标、存时另起一个同名的新特征) -->
+    <div v-if="choice" class="ann-row ln-former" :data-testid="`${tid}-former`" :data-word="choice.word" :data-now="choice.now"
+         :title="tipText(FORMER_ROW_HINT)" @mousedown.prevent>
+      <span class="ann-k">former_name</span>
+      <span class="ann-biz">{{ choice.word }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ choice.now }}</span>
+      <span class="ann-grow" />
+      <button type="button" class="ann-btn" :data-testid="`${tid}-former-use`" :title="tipText(formerUseTip(choice))"
+              @click="useCurrent">use</button>
+      <button type="button" class="ann-btn" :data-testid="`${tid}-former-new`" :title="tipText(formerNewTip(choice))"
+              @click="useNew">new</button>
+    </div>
     <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
-    <FeatureSeen v-if="!single" :items="markSeen" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
+    <FeatureSeen v-if="!single" :items="markSeen" :reuse="markReuse" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
   </div>
 </template>
 
@@ -171,6 +182,12 @@
  * - 标原子:在一行里选中自己打的一段字,点 `to feature`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
  *   入库,标了就是原子,也就是对叫这个名字的特征的主动引用(还没有这个特征时,保存时补建一条只有名字的,见
  *   stores/annotation.ts);
+ * - 标的是旧名(规格 `.scratch/feature-unification/spec.md` 第 6 节「用户此刻亲手标一个旧名时」;认法同认引用的规则:没有
+ *   特征现在叫它、名字历史里它恰好指向一个还在的特征,annotate/hints.ts 的 formerFeature):点 `to feature` 先不标,工具行
+ *   下面出一行 `former_name <字> → <现名>` 二选一:`use` 把这几个字换成现名再标成它(一步撤销),`new` 照字标上、存的时候
+ *   另起一个叫这个名字的新特征(ops.fresh,装它的一方记在草稿上;stores/lineDraft.ts 的 freshName)。选区一变这一行就收起、
+ *   什么都不标。标的字是别的特征以前叫过、却认不到恰好一个还在的特征的名字(只被已删的特征叫过,或名字历史里说不准)时
+ *   不问,照标,存的时候同样另起新特征;
  * - 逐处退出(`.scratch/feature-unification/spec.md` 第 4 节「`to text` 管这一处」;区间的规矩见 annotate/atomText.ts):
  *   光标挨着或落在一处引用上(或选区整个在它里面)时 `to text` 点得了——一个原子(主动引用),或一处自动匹配上的字
  *   (和某个特征现在的名字一字不差、画着线的;要装它的一方给了 hints 才认得出)。点了这一处变成退出:字和光标都不动,
@@ -203,7 +220,8 @@
  *   再整行、特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛)。组字中不弹(上屏后再算),选中了字、
  *   光标挪走、焦点离开、筛不中时收起;
  * - 选中了一段能标成特征的字时:工具行下面列出看得见已有的(FeatureSeen.vue,只是信息;不用浮着的列表,免得盖住
- *   `to feature`),标不标由用户;
+ *   `to feature`),标不标由用户;选中的字是别的特征以前叫过的名字、还有主动引用写着它时,另列一行 `reuse`(名字被再用:
+ *   用它另起新特征,那几处就算到新的上面,annotate/hints.ts 的 reuseOf);
  * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),一列列出全部特征(名字底下照原话里的画法画线,下面一行是
  *   定义的头一句,没写定义的写 `no def`);不限条数,比框高时在框里滚,移到的那条滚进框里;接着打的字拿来筛;挑了连
  *   触发字一起换成那个特征的主动引用。筛不中、也没有看得见已有的时收起;
@@ -263,13 +281,15 @@
  * data-on 是不是移到的那一条);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
  * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
  * (每条 `<tid>-mark-seen-row`,FeatureSeen.vue);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
- * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched、data-former 是不是写着旧名);
+ * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched、data-former 是不是写着旧名);标旧名时的二选一
+ * `<tid>-former`(data-word 是选中的字、data-now 是现名)与它的 `<tid>-former-use`、`<tid>-former-new`;
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import type { DraftLine, DraftStretch } from '../annotate/draftLines'
 import {
-  featureMarks, foreignDates, glossOf, hintQuery, matchParts, nodeHints, seenOf, triggerHints, triggerQuery, typedHints,
+  featureMarks, foreignDates, formerFeature, glossOf, hintQuery, matchParts, nodeHints, reuseOf, seenOf, triggerHints,
+  triggerQuery, typedHints,
   type FeatureMark, type ForeignSource, type HintCtx, type HintItem, type HintSource,
   type LinePick,
 } from '../annotate/hints'
@@ -305,6 +325,9 @@ export interface LinesOps {
   restore: (lines: DraftLine[], cur: number) => void
   /** 第 i 行换成从提示里整行挑来的那一行(字、原子、挑来的那一条,行首由装它的一方照这一处现取);不给时提示里不列整行 */
   pickLine?: (i: number, pick: LinePick) => number
+  /** 亲手标的这几个字存时要另起一个同名的新特征(标旧名时选了 new,或它是别的特征以前叫过、认不到恰好一个还在的特征的
+   *  名字;stores/lineDraft.ts 记在草稿上,存时同一批建);不给时不记 */
+  fresh?: (name: string) => void
 }
 
 
@@ -587,7 +610,9 @@ interface HlSeg { text: string; kind: 'text' | 'atom' | 'exit'; prior?: 'atom'; 
  *  时不认) */
 const featsOf = (line: DraftLine): FeatureMark[] => (props.hints
   ? featureMarks(bodyOf(line.text, line.atoms, line.exits), props.hints.pool.featureList, props.hints.kind,
-                 props.hints.pool.history) : [])
+                 props.hints.pool.history).filter(f => !(f.former && freshHere.value.has(f.text))) : [])
+/** 这次标的时候选了另起新特征的名字(ops.fresh 交出去的):存之前它们还认不到新特征,也不当旧名画线 */
+const freshHere = ref<ReadonlySet<string>>(new Set())
 /** 高亮层里的各段:原子、退出或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名
  *  (画线:接上了特征的原子整个画,原子里面套着的短名字不画)切开 */
 function segmentsOf(line: DraftLine, i: number): HlSeg[] {
@@ -965,15 +990,77 @@ function dropAtom(i: number, a: AtomSpan) {
   grow(i)
 }
 
-/** 第 i 行选中的字标成原子(标不了时不做事);它盖住的退出标记作废。 */
+/** 第 i 行选中的字标成原子(标不了时不做事);它盖住的退出标记作废。选中的字是某个还在的特征以前的名字时先不标,
+ *  出二选一(choice);是别的特征以前叫过、却认不到恰好一个还在的特征的名字时照标,并告诉装它的一方存时另起一个同名的
+ *  新特征(ops.fresh)。 */
 function mark(i: number) {
   const el = els[i]
   const line = props.lines[i]
   if (!el || !line) return
   const r = markAtom(line.text, line.atoms ?? [], el.selectionStart, el.selectionEnd)
   if (typeof r === 'string') return
+  const word = line.text.slice(r.span.s, r.span.e)
+  const pool = props.hints?.pool
+  const was = pool ? formerFeature(pool, word) : null
+  if (was) {
+    choice.value = { line: i, s: r.span.s, e: r.span.e, word, now: was.text, places: pool?.reuse?.get(word) ?? 0 }
+    return
+  }
   setMarks(i, el, r.atoms, dropExits(line.exits ?? [], r.span), r.span.e, r.span.e)
+  if (pool?.reuse?.has(word)) markFresh(word)
 }
+/** 存时另起一个叫 word 的新特征:交给装它的一方,这里也记下(不当旧名画线) */
+function markFresh(word: string) {
+  freshHere.value = new Set([...freshHere.value, word])
+  props.ops.fresh?.(word)
+}
+
+// ── 亲手标一个旧名时的二选一(规格 `.scratch/feature-unification/spec.md` 第 6 节「用户此刻亲手标一个旧名时」) ──
+/** 等着选的那一处:第几行、选中的 [s, e)、字、它指的特征现在的名字、别处写着这几个字的主动引用的处数;没有为 null */
+const choice = ref<{ line: number; s: number; e: number; word: string; now: string; places: number } | null>(null)
+watch(sel, (x) => {
+  const c = choice.value
+  if (c && (!x || x.line !== c.line || Math.min(x.s, x.e) !== c.s || Math.max(x.s, x.e) !== c.e)) choice.value = null
+})
+/** use:这几个字换成那个特征现在的名字,再标成它(一步撤销) */
+function useCurrent() {
+  const c = choice.value
+  const el = c ? els[c.line] : null
+  const line = c ? props.lines[c.line] : null
+  choice.value = null
+  if (!c || !el || !line || line.text.slice(c.s, c.e) !== c.word) return
+  const ins = c.now
+  const d = ins.length - (c.e - c.s)
+  const atoms = (line.atoms ?? []).map(a => (a.s >= c.e ? { s: a.s + d, e: a.e + d } : { ...a }))
+  atoms.push({ s: c.s, e: c.s + ins.length })
+  atoms.sort((a, b) => a.s - b.s)
+  const exits = moveExits(line.exits ?? [], { start: c.s, remEnd: c.e, ins })
+  commitLine(c.line, el, { text: line.text.slice(0, c.s) + ins + line.text.slice(c.e), atoms, exits, caret: c.s + ins.length })
+  grow(c.line)
+}
+/** new:照这几个字标上,存时另起一个叫这个名字的新特征(ops.fresh) */
+function useNew() {
+  const c = choice.value
+  const el = c ? els[c.line] : null
+  const line = c ? props.lines[c.line] : null
+  choice.value = null
+  if (!c || !el || !line) return
+  const r = markAtom(line.text, line.atoms ?? [], c.s, c.e)
+  if (typeof r === 'string') return
+  setMarks(c.line, el, r.atoms, dropExits(line.exits ?? [], r.span), r.span.e, r.span.e)
+  markFresh(c.word)
+}
+const FORMER_ROW_HINT = bi('former_name: the words you are marking are an earlier name of a 特征 that was renamed. Choose '
+  + 'whether they mean that 特征 (use) or a new 特征 with these words as its name (new); nothing is marked until you choose',
+  'former_name：你要标的字是一个改过名的特征以前的名字。选一下：说的就是那个特征（use），还是另起一个叫这几个字的新特征'
+  + '（new）；选之前什么都不标')
+const formerUseTip = (c: { word: string; now: string }): Bi => bi(`use: these words mean ${c.now}; they change to ${c.now} and `
+  + 'are marked as it', `use：说的就是 ${c.now}；这几个字换成 ${c.now} 并标成它`)
+const formerNewTip = (c: { word: string; now: string; places: number }): Bi => bi(`new: keep ${c.word} and mark it as a new 特征 `
+  + `with this name, made when you save${c.places ? `; then the ${c.places} ${c.places === 1 ? 'place' : 'places'} elsewhere `
+  + `written ${c.word} (now counted as ${c.now}) count as the new one (the current name wins)` : ''}`,
+  `new：照写 ${c.word}，标成一个叫这个名字的新特征，存的时候建${c.places ? `；之后别处写着 ${c.word} 的 ${c.places} 处`
+  + `（现在算 ${c.now}）改算新的那个（现在的名字优先）` : ''}`)
 /** 第 i 行只换原子、退出区间(字不动),记一步撤销,光标、选区放到 [s, e)(标原子、逐处退出与恢复用)。 */
 function setMarks(i: number, el: HTMLTextAreaElement, atoms: AtomSpan[], exits: ExitSpan[], s: number, e: number) {
   expectChange({ kind: 'edit', struct: [], caret: { line: i, s, e } })
@@ -1043,12 +1130,20 @@ function dismissHint() {
 /** 提示的上下文:来源给的 pattern 等,加上这一行挂的 node */
 const ctxOf = ({ pool: _pool, kind: _kind, ...scope }: HintSource, line: DraftLine): HintCtx =>
   ({ ...scope, nodes: line.nodes.map(b => b.node) })
-/** 选中了一段能标成特征的字时看得见已有的(和它同名、名字被它包含的特征;工具行下面列出,标不标由用户);别的时候为空 */
+/** 选中了一段能标成特征的字时看得见已有的(和它同名、它是以前的名字、名字被它包含的特征;工具行下面列出,标不标由用户);
+ *  别的时候为空 */
 const markSeen = computed<HintItem[]>(() => {
   const x = sel.value, src = props.hints
   const line = x ? props.lines[x.line] : null
   if (!x || !src || !line || x.s === x.e || !canMark(line.text, line.atoms ?? [], x.s, x.e)) return []
   return seenOf(src.pool, ctxOf(src, line), line.text.slice(x.s, x.e))
+})
+/** 选中了一段能标成特征的字、它是别的特征以前叫过的名字、还有主动引用写着它时:名字与处数(名字被再用的告知);否则 null */
+const markReuse = computed(() => {
+  const x = sel.value, src = props.hints
+  const line = x ? props.lines[x.line] : null
+  if (!x || !src || !line || x.s === x.e || !canMark(line.text, line.atoms ?? [], x.s, x.e)) return null
+  return reuseOf(src.pool, line.text.slice(Math.min(x.s, x.e), Math.max(x.s, x.e)))
 })
 /** 按光标所在的那一行与光标重新算提示列表(焦点不在原话里、组字中、选中了字、没有候选时收起)。 */
 function refreshHint() {

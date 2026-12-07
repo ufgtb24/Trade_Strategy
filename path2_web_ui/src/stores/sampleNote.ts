@@ -137,7 +137,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     const d = draft.value
     if (!d || problems.value.length) return false
     if (!dirty.value) return true
-    if (!ann.saveSampleNote(d.sampleId, content.value, lineDraft.cutWrites(d))) return false
+    if (!ann.saveSampleNote(d.sampleId, content.value, lineDraft.cutWrites(d), d.fresh ?? [])) return false
     open(d.sampleId)
     return true
   }

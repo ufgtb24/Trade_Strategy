@@ -104,7 +104,8 @@ import { biJoin, type Bi } from '../i18n/tipText'
 /** 作答面板的状态:范围;editingId 是正在改的那条(新建时没有);lines 是一行一行的草稿,cur 是当前行;
  *  legacy 是原来点出的 node(旧形状的记录、挑了旧 issue 时是它的;别的为空);stored 为真表示改的这条原来就是
  *  新形状(带 lines);link 是连着的旧 issue 的组键(没连着就没有这个键);cuts 是这一次在行首上拨过的切法草稿
- *  (面板一级,按 node 与绑的那组认,不放进块里:两行挂同一组时是同一份)。 */
+ *  (面板一级,按 node 与绑的那组认,不放进块里:两行挂同一组时是同一份);fresh 是亲手标时选了另起新特征的名字
+ *  (stores/lineDraft.ts 的 freshName,存时同一批建)。 */
 export interface FeedbackPanel extends FeedbackRange {
   editingId?: string
   lines: DraftLine[]
@@ -113,6 +114,7 @@ export interface FeedbackPanel extends FeedbackRange {
   storedNew?: true
   link?: string
   cuts: CutDraft[]
+  fresh?: string[]
 }
 
 /** 面板里标出来的缺项:保存条件(annotate/feedback.ts 的 saveProblems),外加 cut——拨出的切法记录和同一个 node 上
@@ -408,7 +410,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
       if (shared.ask) return false
       draft.lines = toStoredLines(p.lines, shared.lines)
     }
-    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, lineDraft.cutWrites(p), shared?.writes ?? [])
+    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, lineDraft.cutWrites(p), shared?.writes ?? [], p.fresh ?? [])
     if (!id) return false
     panel.value = null
     return true

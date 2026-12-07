@@ -60,7 +60,7 @@
 import { featureUsage, copyBody, idSeq, isAtomPart, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 import { counted, mentions, trimName, utf16Offsets, type MentionKind } from './mentions'
 import { bodyMarks, recordMentionLines } from './exits'
-import { wordIsNew, type NamesRead } from './featureRecords'
+import { reusedNames, wordIsNew, type NamesRead } from './featureRecords'
 
 /** 一次最多列几条(D1,待验证)。 */
 export const HINT_MAX = 8
@@ -120,6 +120,8 @@ export interface HintPool {
   featureList: readonly AnnFeature[]
   /** 名字历史({旧名: [特征编号…]},标注读结果的 name_history.by_name;没有为 undefined):原话编辑器认写着旧名的主动引用 */
   history?: Readonly<Record<string, readonly string[]>>
+  /** 名字被再用(annotate/featureRecords.ts 的 reusedNames):别的特征以前叫过、眼下没人叫的名字 → 写着它的主动引用的处数 */
+  reuse?: ReadonlyMap<string, number>
 }
 
 /** 空的候选(还没读到标注时)。 */
@@ -139,7 +141,7 @@ export interface HintItem {
   definition?: string | null
   box?: number
   attr?: number
-  seen?: 'same_name' | 'contained'
+  seen?: 'same_name' | 'contained' | 'former_name'
   near?: boolean
   line?: LinePick
 }
@@ -329,7 +331,7 @@ export function buildHintPool(read: NamesRead): HintPool {
     if (!had || e.places.length > had.places.length
         || (e.places.length === had.places.length && latestSeq(e.places) > latestSeq(had.places))) byBody.set(bk, e)
   }
-  return { features, lines: [...byBody.values()], featureList: state.features, history }
+  return { features, lines: [...byBody.values()], featureList: state.features, history, reuse: reusedNames(read) }
 }
 
 const latestSeq = (places: readonly HintPlace[]): number => Math.max(0, ...places.map(p => p.seq))
@@ -437,18 +439,42 @@ const lineItem = (ctx: HintCtx) => ({ e, match }: { e: LineEntry; match: [number
 }
 
 /**
- * 看得见已有的(D6):名字和 q(去掉首尾空白)一字不差的特征(same_name)、名字被 q 一字不差地包含的特征(contained);
- * 和认引用、起名时「同名就是同一个特征」用同一种比法(英文分大小写)。同名的在前,其余按档、处数、最近、字排;最多
- * SEEN_MAX 条。q 只有空白时为空。
+ * 看得见已有的(D6):名字和 q(去掉首尾空白)一字不差的特征(same_name)、q 是它以前的名字的特征(former_name:没有特征
+ * 现在叫 q,名字历史里 q 恰好指向它,同认引用的规则;规格 `.scratch/feature-unification/spec.md` 第 6 节「用户此刻亲手标
+ * 一个旧名时」)、名字被 q 一字不差地包含的特征(contained);和认引用、起名时「同名就是同一个特征」用同一种比法(英文分
+ * 大小写)。同名的、旧名的在前,其余按档、处数、最近、字排;最多 SEEN_MAX 条。q 只有空白时为空。
  * @param withSame 同名的列不列(触发字后面接着打的字同名时,那一条就是要挑的,不另列)
  */
 export function seenOf(pool: HintPool, ctx: HintCtx, q: string, withSame = true): HintItem[] {
   const qt = trimName(q)
   if (!qt) return []
   const same = pool.features.filter(e => withSame && e.text === qt)
-  const inside = pool.features.filter(e => e.text !== qt && qt.includes(e.text))
+  const formerOf = formerFeature(pool, qt)
+  const former = formerOf ? [formerOf] : []
+  const inside = pool.features.filter(e => e.text !== qt && e !== formerOf && qt.includes(e.text))
   return [...rankFeatures(same, ctx, () => null).map(x => featureItem(x, 'same_name')),
+          ...rankFeatures(former, ctx, () => null).map(x => featureItem(x, 'former_name')),
           ...rankFeatures(inside, ctx, () => null).map(x => featureItem(x, 'contained'))].slice(0, SEEN_MAX)
+}
+
+/**
+ * q(去掉首尾空白)是哪个特征以前的名字:没有特征现在叫 q、名字历史里 q 恰好指向一个还在的特征时是它那一条候选(同认引用
+ * 的规则),否则为 null。原话编辑器亲手标字时的二选一、起名时看得见已有的都照它。
+ */
+export function formerFeature(pool: HintPool, q: string): FeatureEntry | null {
+  const qt = trimName(q)
+  if (!qt || pool.features.some(e => e.text === qt && e.fids.length)) return null
+  const ids = [...new Set(pool.history?.[qt] ?? [])].filter(id => pool.featureList.some(f => f.id === id))
+  if (ids.length !== 1) return null
+  return pool.features.find(e => e.fids.includes(ids[0])) ?? null
+}
+
+/** 名字被再用:q(去掉首尾空白)是别的特征以前叫过、眼下没人叫的名字,而且还有主动引用写着它时,给出名字与处数;否则为
+ *  null(HintPool.reuse)。新建、改名成它之前先告知这几处会算到它上面。 */
+export function reuseOf(pool: HintPool, q: string): { name: string; places: number } | null {
+  const qt = trimName(q)
+  const n = pool.reuse?.get(qt) ?? 0
+  return qt && n > 0 ? { name: qt, places: n } : null
 }
 
 /**

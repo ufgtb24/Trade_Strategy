@@ -23,6 +23,10 @@
  * 主动引用了某几个特征的字(markedWordsOf、toTextWords):现在的名字和照名字历史认到它们的旧名,侧栏特征组的
  * `all to text` 照它们退回。
  *
+ * 名字被再用(reusedNames;规格同上第 6 节「名字被再用时让它看得见」):别的特征(还在的、已删的)以前叫过、眼下没有特征
+ * 叫的名字,各有几处主动引用写着它(一处 = 一条记录;盲看标记里的也算,退出的不算)。新建或改名成这样一个名字时,这几处
+ * 就算到它上面(现在的名字优先),页面先告知、不拦。
+ *
  * 升级时的同名(upgradeSameName):旧版里标的原子和某个已有特征同名时,这几处算到了那个特征上。存储里分不出哪处是
  * 旧版标的,只能在这个浏览器第一次读到时数一遍(记号在 stores/annotation.ts);「已有特征」只算有框、属性或定义的,
  * 只有名字的那些多半是补建出来的。
@@ -267,6 +271,22 @@ export const canDelete = (u: UsedBy): boolean => featureSegment(u) === 'empty' &
 /** 除了编号 id 那条,还有没有特征现在叫 name(去掉首尾空白比):撤销删除时有就不放回,免得两条同名。 */
 export const nameTakenByOther = (state: AnnState, id: string, name: string): boolean =>
   state.features.some(f => f.id !== id && trimName(f.name) === trimName(name))
+
+/**
+ * 名字被再用(见模块说明):别的特征以前叫过、眼下没有特征叫的名字 → 主动引用写着它的处数(没有为 0)。
+ */
+export function reusedNames(r: NamesRead): Map<string, number> {
+  const current = new Set(r.state.features.map(f => trimName(f.name)))
+  const out = new Map<string, number>()
+  for (const h of r.name_history?.features ?? []) {
+    for (const n of h.former_names) if (!current.has(trimName(n))) out.set(trimName(n), 0)
+  }
+  if (!out.size) return out
+  for (const t of textRecords(r.state)) {
+    for (const w of new Set(markedWords(t))) if (out.has(w)) out.set(w, out.get(w)! + 1)
+  }
+  return out
+}
 
 /** 升级时同名的一个特征:编号、名字、主动引用了它的处数。 */
 export interface SameName { fid: string; name: string; places: number }

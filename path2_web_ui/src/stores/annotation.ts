@@ -104,7 +104,7 @@ import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
   findCut, findFeedback, findSample, linesNodes, linesNote, mergePlan, newId, sameSampleNote, sampleValue,
   toggleAttr, withSampleNote,
-  toggleParent, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
+  toggleParent, isAtomPart, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type MergePlan, type NoteContent, type NoteExit, type ParentRow,
 } from '../annotate/model'
@@ -120,6 +120,7 @@ import {
   currentNameOps, currentNameRecord, renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked,
 } from '../annotate/featureRename'
 import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
+import { trimName } from '../annotate/mentions'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
   wordIsNew, type SameName,
@@ -315,6 +316,25 @@ function deletionRecord(r: AnnRead, ops: readonly AnnOp[], intent: Intent): Last
     }
   }
   return rec.removed.length ? rec : null
+}
+
+/**
+ * 亲手标时选了另起新特征的名字(草稿的 fresh,原话编辑器标旧名时选 new 等)里,要存的这份原话里还标着的那些(按 fresh 的
+ * 先后;撤销掉的标记不算)。
+ */
+function freshIn(fresh: readonly string[], lines: readonly { body: readonly AnnBodyPart[] }[] | undefined): string[] {
+  const marked = new Set((lines ?? []).flatMap(l => l.body.filter(isAtomPart).map(a => a.atom)))
+  return fresh.filter(n => marked.has(n))
+}
+
+/**
+ * 另起的新特征的写操作(在 r 上算,存反馈、样本 note 时接在那一批前面):made 里每个名字建一条只有名字的特征(编号在动作
+ * 发生时取定);保存时已有特征叫这个名字的不建(同名就是同一个特征)。规格 `.scratch/feature-unification/spec.md` 第 6 节
+ * 「用户此刻亲手标一个旧名时」选另起:建出来之后写着这个名字的主动引用都按现在的名字算它。
+ */
+function freshOps(r: AnnRead, made: readonly { name: string; id: string }[]): AnnOp[] {
+  return made.filter(m => !r.state.features.some(f => trimName(f.name) === m.name))
+    .map(m => ({ kind: 'feature' as const, id: m.id, base: null, value: featureValue({ id: m.id, name: m.name }) }))
 }
 
 /**
@@ -756,16 +776,21 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * 不要求 compare:只改字、标原子、整行挑来在 annotate 下照样存得了;切法记录只在有这只股票的现算结果时才会有。
    * 返回存没存(样本找不到、还没读到标注时不存)。
    */
-  function saveSampleNote(sampleId: string, content: NoteContent, cuts: readonly CutWrite[] = []): boolean {
+  function saveSampleNote(sampleId: string, content: NoteContent, cuts: readonly CutWrite[] = [],
+                          fresh: readonly string[] = []): boolean {
     const hit = state.value ? findSample(state.value, sampleId) : null
     if (!machine.value || !hit) return false
     const symbol = hit.chart.symbol
-    const cutOps = cutOpsFor(symbol, cuts, machine.value, takeSeqs(cuts.filter(c => c.id === null && c.value).length))
+    const names = freshIn(fresh, content.lines)
+    const seqs = takeSeqs(cuts.filter(c => c.id === null && c.value).length + names.length)
+    const made = names.map((name, k) => ({ name, id: newId('w', machine.value!, seqs[seqs.length - names.length + k]) }))
+    const cutOps = cutOpsFor(symbol, cuts, machine.value, seqs.slice(0, seqs.length - names.length))
     const write = sampleIntent(sampleId, x => withSampleNote(x, content))
     commit((r) => {
       const h = findSample(r.state, sampleId)
       if (!h) return []
-      return [...(sameSampleNote(h.chart.symbol, h.sample, content) ? [] : write(r)), ...cutWriteOps(r, cutOps)]
+      const ops = [...(sameSampleNote(h.chart.symbol, h.sample, content) ? [] : write(r)), ...cutWriteOps(r, cutOps)]
+      return ops.length ? [...freshOps(r, made), ...ops] : []
     })
     return true
   }
@@ -859,7 +884,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * pattern)。保存时已不在、不是用户自己挑的、没有那一行的跳过。
    */
   function saveFeedback(draft: FeedbackDraft & { id?: string }, others: readonly string[] = [],
-                        cuts: readonly CutWrite[] = [], lineShares: readonly LineShareWrite[] = []): string | null {
+                        cuts: readonly CutWrite[] = [], lineShares: readonly LineShareWrite[] = [],
+                        fresh: readonly string[] = []): string | null {
     if (!machine.value || !state.value || saveProblems(draft, !!draft.id).length) return null
     const v = useViewStore()
     const run = v.comparing && v.symbol === draft.symbol && v.linkedRun?.symbol === draft.symbol ? v.linkedRun : null
@@ -873,8 +899,10 @@ export const useAnnotationStore = defineStore('annotation', () => {
       if (!old || old.chart.symbol !== draft.symbol || old.feedback.source !== 'picked'
           || old.feedback.pattern !== pattern) return null
     }
-    const fresh = cuts.filter(c => c.id === null && c.value).length
-    const seqs = takeSeqs((id ? 0 : 1) + fresh)
+    const names = freshIn(fresh, draft.lines)
+    const seqs = takeSeqs((id ? 0 : 1) + cuts.filter(c => c.id === null && c.value).length + names.length)
+    const made = names.map((name, k) => ({ name, id: newId('w', machine.value!, seqs[seqs.length - names.length + k]) }))
+    seqs.splice(seqs.length - names.length)
     if (!id) id = newId('f', machine.value, seqs.shift()!)
     const fid = id
     const cutOps = cutOpsFor(draft.symbol, cuts, machine.value, seqs)
@@ -905,7 +933,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
       }
       ops.push(...lineShareOps(r, fid, lineShares))
       ops.push(...cutWriteOps(r, cutOps))
-      return ops
+      return ops.length ? [...freshOps(r, made), ...ops] : []
     })
     return fid
   }
