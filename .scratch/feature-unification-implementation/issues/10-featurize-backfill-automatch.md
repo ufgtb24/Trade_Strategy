@@ -1,7 +1,8 @@
 # 特征化：保存时补建特征记录，全部特征自动匹配，`all to text` 连同关掉自动匹配
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-10 @ worktree impl/10-featurize-backfill-automatch
 Blocked by: 09
 
 ## Purpose
