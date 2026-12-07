@@ -205,10 +205,11 @@ export function upgradeSameName(state: AnnState): SameName[] {
     const u = usage.get(f.id)
     return !!f.definition?.trim() || (u?.box ?? 0) > 0 || (u?.attr ?? 0) > 0
   })
+  const words = textRecords(state).map(t => new Set(markedWords(t)))
   const out: SameName[] = []
   for (const f of real) {
     const name = trimName(f.name)
-    const places = textRecords(state).filter(t => markedWords(t).includes(name)).length
+    const places = words.filter(w => w.has(name)).length
     if (places) out.push({ fid: f.id, name, places })
   }
   return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
