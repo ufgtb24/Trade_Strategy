@@ -1,6 +1,6 @@
 # 票 17 的测试运行记录
 
-- 代码版本：`c364096`（含审查修正）。之后只改了 `.scratch` 下 evidence 里的文件。
+- 代码版本：`1fcdbbe`。审查修正在 `c364096`；`1fcdbbe` 只多改了 `stores/openDrafts.ts` 的一段模块说明和 `.scratch/annotation-path2/spec.md` 的一句。之后只改了 `.scratch` 下 evidence 里的文件。
 - 调度分支：`annotation-path2` 从本票起点 `1516814` 之后没有前进，合进来是空的。
 
 ## 环境
@@ -88,7 +88,7 @@
 
 ## 全量（合回前）
 
-在 `c364096` 上跑 `PT_TICKET=17 python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`：
+`PT_TICKET=17 python3 ~/.claude/skills/test-suite/scripts/run_suite.py run` 在 `c364096` 与 `1fcdbbe` 上各跑一次（vitest 全量也在其中），两次结果相同：
 - 2609 条收齐、跑完（`complete=true`），`final: known=5 ok=210`；
 - 只剩清单里登记过的已知失败：数据缺 pkl 三条、`throwback_v4` 四条、`test_self_contained` 一条；
 - 没有新登记。
