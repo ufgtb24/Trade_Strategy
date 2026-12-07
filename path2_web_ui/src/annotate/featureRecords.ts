@@ -153,12 +153,13 @@ const historyOf = (r: AnnRead) => r.name_history?.by_name
 
 /**
  * 每个特征被主动引用的处数(一处 = 一条记录,同一条里引用了几次算一处;盲看标记里的也算;退出的不算;照名字历史
- * 认出的旧名也算)。没被主动引用的特征不在里面。
+ * 认出的旧名也算)。没被主动引用的特征不在里面。kinds 给了时只数这几种记录(反馈含盲看标记、样本、pattern 定义)。
  */
-export function markedPlaces(r: AnnRead): Map<string, number> {
+export function markedPlaces(r: AnnRead, kinds?: readonly MentionKind[]): Map<string, number> {
   const out = new Map<string, number>()
   const history = historyOf(r)
   for (const t of textRecords(r.state)) {
+    if (kinds && !kinds.includes(t.kind)) continue
     const fids = new Set(markedIn(t, r.state.features, history).flatMap(x => x.fids))
     for (const id of fids) out.set(id, (out.get(id) ?? 0) + 1)
   }

@@ -192,13 +192,15 @@ export function swappedRecords(r: AnnRead, words: readonly string[], to: string)
 export function swappedPlaces(before: ReadonlyMap<string, Touched>, after: ReadonlyMap<string, Touched>): ToTextPlace[] {
   const places: ToTextPlace[] = []
   for (const [key, rec] of after) {
-    if (!rec.changed) continue
-    const was = before.get(key)!
-    const lines = rec.lines.flatMap((l, k) => (sameBody(l.body, was.lines[k].body) ? []
-      : [{ k, before: copyBody(was.lines[k].body), after: copyBody(l.body) }]))
-    places.push({ kind: rec.kind, id: rec.id, lines })
+    if (rec.changed) places.push({ kind: rec.kind, id: rec.id, lines: changedLines(before.get(key)!.lines, rec.lines) })
   }
   return places
+}
+
+/** 一条记录改前改后,原话变了的那几行(按行号对;改后多出的行不算)。 */
+export function changedLines(before: readonly AnnLine[], after: readonly AnnLine[]): ToTextPlace['lines'] {
+  return after.flatMap((l, k) => (before[k] && !sameBody(before[k].body, l.body)
+    ? [{ k, before: copyBody(before[k].body), after: copyBody(l.body) }] : []))
 }
 
 /** 能改的各条记录改名后的样子(拷贝上改,changed 标出改了的;to、markFirst 见模块说明)。 */

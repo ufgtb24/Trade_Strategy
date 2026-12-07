@@ -20,7 +20,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *    并成一个,A、S 里的字换成{持续阴跌},BL1 不动、从此没接上(不新建「连续阴线」);名字历史列得出「连续阴线并进了持续阴跌」
  *    (后端从页面写的那一批认出);对照窗里持续阴跌只有 A、B、S 三处(BL1 不算进去);刷新后从特征页 unmerge:各处逐字恢复,「连续阴线」连同定义回来。截图 merge-preview.png、
  *    merge-notice.png。
- * 2. 没有新建「稳定」;C 算在「企稳」那一组、行上标 old,组头下 to current 2(C、S3);S3 的 note 里那处标出旧名;对照窗里
+ * 2. 没有新建「稳定」;C 算在「企稳」那一组、行上标 former_name,组头下 to current 2(C、S3);S3 的 note 里那处标出旧名;对照窗里
  *    盲看标记那一处标出旧名;点 to current:C、S3 成了{企稳},old 没了,BL2 不动。截图 old-name-sidebar.png、
  *    old-name-editor.png、old-name-peek.png。
  * 3. D:「震荡」说不准、「大阴线」只被已删的特征叫过,都显示没接上,存过之后也不新建。
@@ -196,7 +196,7 @@ test.describe('合并带上主动引用;写着旧名的引用(CRNC,annotate)', (
       const note = page.getByTestId('notice-merge')
       await expect(note.getByTestId('notice-merge-from')).toHaveText('连续阴线')
       await expect(note.getByTestId('notice-merge-into')).toHaveText('持续阴跌')
-      await expect(note.getByTestId('notice-merge-marked')).toHaveText('marked×2')
+      await expect(note.getByTestId('notice-merge-places')).toHaveText('places 2')
       await shot(page, testInfo, note, 'merge-notice.png')
       // 盲看标记 BL1 写着的{连续阴线}不认成持续阴跌:它那几处只有 A、B、S
       await page.getByTestId('annotation-tab-feedback').click()
@@ -208,7 +208,7 @@ test.describe('合并带上主动引用;写着旧名的引用(CRNC,annotate)', (
       await open(page)
       await page.getByTestId('annotation-tab-features').click()
       const merged = featureBlock(page, '持续阴跌').getByTestId('merged-连续阴线')
-      await expect(merged.getByTestId('merged-marked')).toHaveText('marked×2')
+      await expect(merged.getByTestId('merged-places')).toHaveText('places 2')
       await merged.getByTestId('unmerge').click()
       await saved(page)
       const back = (await stored()).state
@@ -217,16 +217,16 @@ test.describe('合并带上主动引用;写着旧名的引用(CRNC,annotate)', (
       await expect(featureBlock(page, '连续阴线')).toHaveCount(1)
     })
 
-  test('写着旧名{稳定}的反馈:不新建、算在企稳上并标 old;对照窗里盲看标记那处标出旧名;to current 换成现名', async ({ page }, testInfo) => {
+  test('写着旧名{稳定}的反馈:不新建、算在企稳上并标 former_name;对照窗里盲看标记那处标出旧名;to current 换成现名', async ({ page }, testInfo) => {
     await open(page)
     expect(names((await stored()).state)).not.toContain('稳定')
     await page.getByTestId('annotation-tab-feedback').click()
     const g = group(page, 'feature:企稳')
     const rowC = g.locator(`[data-testid="feedback-row"][data-id="${C}"]`)
-    await expect(rowC.getByTestId('feedback-row-old')).toHaveText('old')
+    await expect(rowC.getByTestId('feedback-row-former')).toHaveText('former_name')
     await expect(g.getByTestId('feedback-group-to-current')).toHaveText('to current 2')
     await shot(page, testInfo, g, 'old-name-sidebar.png')
-    // 样本 S3 的 note 里那个{稳定}标出旧名(波浪线),认到企稳
+    // 样本 S3 的 note 里那个{稳定}标出旧名(原子虚线框),认到企稳
     await page.evaluate(x => (window as any).__e2e.ann().selectSample(x), S3)
     await page.getByTestId('annotation-tab-selection').click()
     const feat = smp(page).locator('[data-testid="sample-feature"][data-former="true"]')
@@ -255,7 +255,7 @@ test.describe('合并带上主动引用;写着旧名的引用(CRNC,annotate)', (
     expect(recOf(st, S3).lines).toEqual([{ body: ['回踩', { atom: '企稳' }] }])
     expect(recOf(st, BL2)).toEqual(recOf(before, BL2))
     expect(names(st)).not.toContain('稳定')
-    await expect(rowC.getByTestId('feedback-row-old')).toHaveCount(0)
+    await expect(rowC.getByTestId('feedback-row-former')).toHaveCount(0)
     await expect(g.getByTestId('feedback-group-to-current')).toHaveCount(0)
     await expect(page.getByTestId('notice-to-text-kind')).toHaveText('to current')
   })

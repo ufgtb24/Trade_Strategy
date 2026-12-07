@@ -69,7 +69,7 @@
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="fb.lineOps" tid="feedback" placeholder="required"
                    :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="fb.headOps" :history-key="fb.opens"
                    :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign"
-                   :stretch-redrag="fb.stretchRedrag" :places="places" :locate="locate" />
+                   :stretch-redrag="fb.stretchRedrag" :places="places" :locate="locate" :fresh="p.fresh" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="tipText(UNPLACED_HINT)">
       <span class="ann-k">dropped</span>

@@ -25,23 +25,24 @@
  * annotate/atomToText.ts 的 undoToTextOps)。被并的特征原来的名字眼下已被别的特征叫着时不拆(unmergeBlocked:放回去就有
  * 两个同名的特征)。
  *
- * 预览两边的数(mergeSides;一处 = 一条记录,同特征页):box、attr 是用它的框数、把它记成属性的框数;marked 是主动引用了它的
- * 处数(含盲看标记里的、写着旧名照名字历史认到它的,annotate/featureRecords.ts 的 markedPlaces);blind 是其中盲看标记里的
- * 处数(被并的那一边:合并后照原样留着、从此没接上)。
+ * 预览两边的数(mergeSides;一处 = 一条记录,同特征页):box、attr 是用它的框数、把它记成属性的框数;marked 是反馈、样本里
+ * 主动引用了它的处数(含盲看标记里的、写着旧名照名字历史认到它的,annotate/featureRecords.ts 的 markedPlaces);blind 是其中
+ * 盲看标记里的处数(被并的那一边:合并后照原样留着、从此没接上);pattern 是 pattern 定义里主动引用了它的处数。合并还不换
+ * pattern 定义里的字(换了它们要连带纯文字那一份一起改),被并的那个在 pattern 定义里有主动引用时不并(MergePreview 的 merge
+ * 点不了),免得那几处悄悄断开。
  */
-import { sameBody } from './atomText'
 import { editableRecords, recordWriteOps, undoToTextOps, type Touched, type ToTextPlace } from './atomToText'
 import { recordMentionLines } from './exits'
 import { markedPlaces, markedWordsOf, nameTakenByOther } from './featureRecords'
-import { swappedPlaces, swappedRecords } from './featureRename'
+import { changedLines, swappedPlaces, swappedRecords } from './featureRename'
 import { mentions, trimName } from './mentions'
 import {
-  baseOf, boxValue, copyBody, featureUsage, featureValue, findBox, mergePlan, unmergedBox,
-  type AnnFeature, type AnnLine, type AnnOp, type AnnRead, type AnnState, type MergeChange,
+  baseOf, boxValue, featureUsage, featureValue, findBox, mergePlan, unmergedBox,
+  type AnnFeature, type AnnOp, type AnnRead, type AnnState, type MergeChange,
 } from './model'
 
 /** 预览一边的数(见模块说明)。 */
-export interface MergeSide { box: number; attr: number; marked: number; blind: number }
+export interface MergeSide { box: number; attr: number; marked: number; blind: number; pattern: number }
 
 /** 一次合并(见模块说明「一次合并的记录」)。 */
 export interface MergeRecord {
@@ -70,9 +71,11 @@ function blindPlaces(r: AnnRead, fid: string): number {
 /** 把 from 并进 into 之前,两边各自的数(见模块说明)。 */
 export function mergeSides(r: AnnRead, from: string, into: string): { from: MergeSide; into: MergeSide } {
   const usage = featureUsage(r.state)
-  const marked = markedPlaces(r)
+  const marked = markedPlaces(r, ['feedback', 'sample'])
+  const pattern = markedPlaces(r, ['pattern_definition'])
   const side = (fid: string): MergeSide => ({
     box: usage.get(fid)?.box ?? 0, attr: usage.get(fid)?.attr ?? 0, marked: marked.get(fid) ?? 0, blind: blindPlaces(r, fid),
+    pattern: pattern.get(fid) ?? 0,
   })
   return { from: side(from), into: side(into) }
 }
@@ -105,12 +108,6 @@ export function mergeOps(r: AnnRead, from: string, into: string): AnnOp[] {
     ...recordWriteOps(r, mergedRecords(r, from, trimName(p.t.name)).values()),
     { kind: 'feature', id: from, base: baseOf(r, 'feature', from), value: null },
   ]
-}
-
-/** 两份行(改前、改后)里不一样的那几行(第几行与改前改后的原话)。 */
-function changedLines(before: readonly AnnLine[], after: readonly AnnLine[]): ToTextPlace['lines'] {
-  return after.flatMap((l, k) => (before[k] && !sameBody(before[k].body, l.body)
-    ? [{ k, before: copyBody(before[k].body), after: copyBody(l.body) }] : []))
 }
 
 /** 框改前改后的几条 → 当特征、当属性各改了几个框。 */

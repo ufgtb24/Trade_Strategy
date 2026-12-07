@@ -1,9 +1,9 @@
 // 原话编辑器里的旧名(components/LinesEditor.vue;规格 `.scratch/feature-unification/spec.md` 第 6 节「写着旧名的残留主动引用
 // 照改名记录认」「用户此刻亲手标一个旧名时」「名字被再用时让它看得见」,第 13 节「『稳定』已改名『企稳』,用户在新一条反馈
 // 里亲手标{稳定}」一行):
-// - 写着旧名的主动引用照名字历史认到现在那个特征,画波浪线(data-former),悬停写旧名、现名;没接上的不画线;
+// - 写着旧名的主动引用照名字历史认到现在那个特征,原子框换成虚线框(data-former),悬停写旧名、现名;没接上的不画线;
 // - 选中一个旧名点 to feature / Alt+M:先不标,出 former_name 二选一;use 把字换成现名再标;new 照字标、交给装它的一方
-//   存时另起新特征(ops.fresh),之后这几个字不当旧名画线;选区一变二选一收起、什么都不标;
+//   存时另起新特征(ops.fresh,记进草稿再经 fresh 回来),之后这几个字不当旧名画线(草稿里没记着就照旧名画);选区一变二选一收起、什么都不标;
 // - 选中的字是别的特征以前叫过、还有主动引用写着它的名字时,工具行下面多一行 reuse(名字被再用);
 // - 只被已删特征叫过的名字:不问,照标,同样交给 ops.fresh;现在的名字照常标、不交。
 import { describe, it, expect, afterEach } from 'vitest'
@@ -41,21 +41,21 @@ afterEach(() => { w?.unmount(); w = null })
 async function mountEditor(start: DraftLine[]) {
   const lines = ref<DraftLine[]>(start)
   const cur = ref(0)
-  const fresh: string[] = []
+  const fresh = ref<string[]>([])
   const ops: LinesOps = {
     focus: (i) => { cur.value = i },
     setText: (i, text, atoms, exits) => { lines.value = setText(lines.value, i, text, atoms, exits); return cur.value },
     split: (i, at) => { lines.value = splitLine(lines.value, i, at); cur.value = i + 1 },
     mergeUp: (i) => { const r = mergeUp(lines.value, i); if (!r) return null; lines.value = r.lines; return r.caret },
     restore: (ls, c) => { lines.value = ls; cur.value = c },
-    fresh: (name) => { fresh.push(name) },
+    fresh: (name) => { if (!fresh.value.includes(name)) fresh.value = [...fresh.value, name] },
   }
   const Host = defineComponent(() => () => h(LinesEditor, {
-    lines: lines.value, cur: cur.value, ops, tid: 't', hints: SOURCE, historyKey: 0,
+    lines: lines.value, cur: cur.value, ops, tid: 't', hints: SOURCE, historyKey: 0, fresh: fresh.value,
   }))
   w = mount(Host, { attachTo: document.body })
   await flushPromises()
-  return { fresh, body: () => toStoredLines(lines.value).map(l => l.body) }
+  return { fresh: () => fresh.value, body: () => toStoredLines(lines.value).map(l => l.body), clearFresh: () => { fresh.value = [] } }
 }
 const area = () => w!.get('[data-testid="t-note"]').element as HTMLTextAreaElement
 async function place(el: HTMLTextAreaElement, s: number, e = s) {
@@ -97,12 +97,12 @@ describe('亲手标一个旧名:二选一', () => {
     await former().get('[data-testid="t-former-use"]').trigger('click')
     await flushPromises()
     expect(body()).toEqual([['没有真的', { atom: '企稳' }]])
-    expect(fresh).toEqual([])
+    expect(fresh()).toEqual([])
     expect(former().exists()).toBe(false)
   })
 
-  it('new:照字标上、交给装它的一方存时另起;之后不当旧名画线', async () => {
-    const { body, fresh } = await mountEditor([{ text: '没有真的稳定', nodes: [] }])
+  it('new:照字标上、交给装它的一方存时另起;之后不当旧名画线;草稿里没记着了(换了一份)又照旧名画', async () => {
+    const { body, fresh, clearFresh } = await mountEditor([{ text: '没有真的稳定', nodes: [] }])
     const el = area()
     await place(el, 4, 6)
     await w!.get('[data-testid="t-mark"]').trigger('click')
@@ -110,8 +110,11 @@ describe('亲手标一个旧名:二选一', () => {
     await former().get('[data-testid="t-former-new"]').trigger('click')
     await flushPromises()
     expect(body()).toEqual([['没有真的', { atom: '稳定' }]])
-    expect(fresh).toEqual(['稳定'])
+    expect(fresh()).toEqual(['稳定'])
     expect(feats()).toEqual([])
+    clearFresh()
+    await flushPromises()
+    expect(feats()).toEqual([['稳定', '企稳', 'true']])
   })
 
   it('选区一变二选一就收起,什么都不标', async () => {
@@ -123,7 +126,7 @@ describe('亲手标一个旧名:二选一', () => {
     await place(el, 0, 2)
     expect(former().exists()).toBe(false)
     expect(body()).toEqual([['没有真的稳定']])
-    expect(fresh).toEqual([])
+    expect(fresh()).toEqual([])
   })
 })
 
@@ -136,7 +139,7 @@ describe('只被已删特征叫过的名字、现在的名字', () => {
     await altM(el)
     expect(former().exists()).toBe(false)
     expect(body()).toEqual([['又是', { atom: '连续阴线' }]])
-    expect(fresh).toEqual(['连续阴线'])
+    expect(fresh()).toEqual(['连续阴线'])
   })
 
   it('现在的名字:照常标,不问、不交', async () => {
@@ -146,6 +149,6 @@ describe('只被已删特征叫过的名字、现在的名字', () => {
     expect(w!.find('[data-testid="t-mark-seen-reuse"]').exists()).toBe(false)
     await altM(el)
     expect(body()).toEqual([[{ atom: '持续阴跌' }, '了']])
-    expect(fresh).toEqual([])
+    expect(fresh()).toEqual([])
   })
 })

@@ -36,6 +36,7 @@ vi.mock('../src/api', async () => {
 })
 
 import { useAnnotationStore } from '../src/stores/annotation'
+import { mergeSides } from '../src/annotate/featureMerge'
 import { useViewStore } from '../src/stores/view'
 
 function emptyRead(state: Partial<AnnState> = {}): AnnRead {
@@ -149,8 +150,8 @@ describe('词表', () => {
 
   it('合并:先预览波及几个框;送出的一批改写涉及的框、删掉被并的词', async () => {
     const s = await ready(base())
-    const plan = s.previewMerge('w-pc-2', 'w-pc-1')!
-    expect([plan.box, plan.attr]).toEqual([1, 1])
+    const sides = mergeSides(s.view!, 'w-pc-2', 'w-pc-1')
+    expect([sides.from.box, sides.from.attr]).toEqual([1, 1])
     s.applyMerge('w-pc-2', 'w-pc-1')
     await s.flushed()
     const merged = fake.batches[0]
@@ -565,6 +566,22 @@ describe('反馈', () => {
        'reference'])
     expect(fake.read.state.charts[0].feedback).toHaveLength(1)
     expect(fake.read.state.charts[0].samples).toEqual([])
+  })
+
+  it('亲手标旧名时选了另起:反馈保存时同一批先建只有名字的特征(编号同一次取定),再存反馈', async () => {
+    const r = emptyRead({ patterns: [{ name: 'p' }], features: [{ id: 'w-pc-1', name: '企稳' }] })
+    r.name_history = { features: [{ id: 'w-pc-1', former_names: ['稳定'] }], by_name: { 稳定: ['w-pc-1'] } }
+    r.next_seq = 5
+    const s = await ready(r)
+    s.setCurrentPattern('p')
+    inCompare()
+    const reference = { node: 'step', spans: [['2025-01-03', '2025-01-03']] as [string, string][] }
+    const id = s.saveFeedback({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-06', target: 'point', reference,
+                                lines: [{ body: ['没有真的', { atom: '稳定' }] }] } as any, [], [], [], ['稳定'])
+    expect(id).toBe('f-pc-5')
+    await s.flushed()
+    expect(fake.batches.at(-1)!.map((o: AnnOp) => `${o.kind}:${o.id}`)).toEqual(['feature:w-pc-6', 'feedback:f-pc-5'])
+    expect(fake.batches.at(-1)![0].value).toEqual({ id: 'w-pc-6', name: '稳定' })
   })
 
   it('改:同编号整条重写,base 取最新,app_ver 刷新为当前值;改成 range 去掉 family_start;以前存下的 answer 拿掉;别的 pattern 的不改', async () => {

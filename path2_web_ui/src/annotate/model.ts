@@ -244,6 +244,11 @@ export type StoredBox = AnnBox & { symbol: string }
 export type StoredFeedback = AnnFeedback & { symbol: string }
 /** 存进文件的切法记录:状态里的再带上它所在的股票。 */
 export type StoredCut = AnnCut & { symbol: string }
+/** 合并那一批里原话改了的一条记录(改前改后的值;kind 定 before、after 是哪种记录)。 */
+export type AnnMergeText =
+  | { kind: 'feedback'; id: string; before: AnnFeedback; after: AnnFeedback }
+  | { kind: 'sample'; id: string; before: AnnSample; after: AnnSample }
+  | { kind: 'pattern'; id: string; before: AnnPattern; after: AnnPattern }
 /** 读结果里一条还能拆回的合并:被删的词(删之前的值)、并进的词、那些框在合并那一批改前改后的值,以及同一批里原话
  *  换掉被并名字的反馈、样本、pattern 改前改后的值(没有就不带;后端 store.py「改名、合并与名字历史」)。 */
 export interface AnnMerge {
@@ -253,7 +258,7 @@ export interface AnnMerge {
   feature: AnnFeature
   into: string
   boxes: { id: string; before: StoredBox; after: StoredBox }[]
-  texts?: { kind: 'feedback' | 'sample' | 'pattern'; id: string; before: any; after: any }[]
+  texts?: AnnMergeText[]
 }
 
 /**

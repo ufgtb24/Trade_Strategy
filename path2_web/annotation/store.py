@@ -603,34 +603,33 @@ def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
             r.merged_into[fid] = into
 
 
+def _lost_names(b: _Batch, before: dict, names):
+    """这一批里改了的、原话少了写着 names 里某个名字的原子的各条记录(带文字的种类,见 _TEXT_KEYS),按这一批里的先后:
+    逐条给出 (op, 改前的值, 各原子多出来的字数)。"""
+    for op in b.ops:
+        was, now = before[(op["kind"], op["id"])], op["value"]
+        if op["kind"] not in _TEXT_KEYS or was is None or now is None:
+            continue
+        old, new = _atom_counts(op["kind"], was), _atom_counts(op["kind"], now)
+        if any(n in old - new for n in names):
+            yield op, was, new - old
+
+
 def _merged_by_mentions(b: _Batch, before: dict, names, owners: dict) -> str | None:
     """按引用认合并:同一批改了的记录里,有原话少了写着被删的词叫过的名字(names)的原子、又多了写着别的词名字的
     原子。多出来的名字按这一批重放完时的词解(owners:名字 → 词编号);对到的词恰好一个才算,不止一个(重名,或换成
     了几个不同的词)就不认。返回并进的词编号,认不出为 None。"""
     targets: list = []
-    for op in b.ops:
-        was, now = before[(op["kind"], op["id"])], op["value"]
-        if op["kind"] not in _TEXT_KEYS or was is None or now is None:
-            continue
-        lost = _atom_counts(op["kind"], was) - _atom_counts(op["kind"], now)
-        gained = _atom_counts(op["kind"], now) - _atom_counts(op["kind"], was)
-        if any(n in lost for n in names):
-            targets += [t for n in gained for t in owners.get(n, ()) if t not in targets]
+    for _op, _was, gained in _lost_names(b, before, names):
+        targets += [t for n in gained for t in owners.get(n, ()) if t not in targets]
     return targets[0] if len(targets) == 1 else None
 
 
 def _merged_texts(b: _Batch, before: dict, names) -> list[dict]:
     """这一批里原话少了写着被删的词叫过的名字(names)的原子的那几条反馈、样本、pattern:[{kind, id, before, after}],
     改前改后的值(反馈、样本带 symbol),按这一批里的先后。拆回时照它把换掉的字换回来。"""
-    out = []
-    for op in b.ops:
-        was, now = before[(op["kind"], op["id"])], op["value"]
-        if op["kind"] not in ("feedback", "sample", "pattern") or was is None or now is None:
-            continue
-        lost = _atom_counts(op["kind"], was) - _atom_counts(op["kind"], now)
-        if any(n in lost for n in names):
-            out.append({"kind": op["kind"], "id": op["id"], "before": was, "after": now})
-    return out
+    return [{"kind": op["kind"], "id": op["id"], "before": was, "after": op["value"]}
+            for op, was, _gained in _lost_names(b, before, names) if op["kind"] in ("feedback", "sample", "pattern")]
 
 
 def _atom_counts(kind: str, v: dict) -> Counter:

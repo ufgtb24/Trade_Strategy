@@ -371,6 +371,9 @@ const props = withDefaults(defineProps<{
   historyKey?: number
   /** 提示列表的来源;不给时不弹提示 */
   hints?: HintSource | null
+  /** 这份草稿里亲手标时选了另起新特征的名字(装它的一方记在草稿上的 fresh,经 ops.fresh 记进去):存之前它们还认不到
+   *  新特征,也不当旧名画线;换一份草稿就跟着换 */
+  fresh?: readonly string[]
   /** 提示列表叠上时登记一层 Esc(装它的一方的 Esc 逐层退;返回撤下它的函数);不给时编辑器自己接 Esc */
   holdEsc?: (layer: EscLayer, exit: () => void) => () => void
   /** 各行里别的股票的日期从哪来(按行;null 为没有) */
@@ -610,8 +613,8 @@ interface HlSeg { text: string; kind: 'text' | 'atom' | 'exit'; prior?: 'atom'; 
 const featsOf = (line: DraftLine): FeatureMark[] => (props.hints
   ? featureMarks(bodyOf(line.text, line.atoms, line.exits), props.hints.pool.featureList, props.hints.kind,
                  props.hints.pool.history).filter(f => !(f.former && freshHere.value.has(f.text))) : [])
-/** 这次标的时候选了另起新特征的名字(ops.fresh 交出去的):存之前它们还认不到新特征,也不当旧名画线 */
-const freshHere = ref<ReadonlySet<string>>(new Set())
+/** 这份草稿里选了另起新特征的名字(props.fresh) */
+const freshHere = computed<ReadonlySet<string>>(() => new Set(props.fresh ?? []))
 /** 高亮层里的各段:原子、退出或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名
  *  (画线:接上了特征的原子整个画,原子里面套着的短名字不画)切开 */
 function segmentsOf(line: DraftLine, i: number): HlSeg[] {
@@ -1008,9 +1011,8 @@ function mark(i: number) {
   setMarks(i, el, r.atoms, dropExits(line.exits ?? [], r.span), r.span.e, r.span.e)
   if (pool?.reuse?.has(word)) markFresh(word)
 }
-/** 存时另起一个叫 word 的新特征:交给装它的一方,这里也记下(不当旧名画线) */
+/** 存时另起一个叫 word 的新特征:交给装它的一方记进草稿(再经 props.fresh 回来,不当旧名画线) */
 function markFresh(word: string) {
-  freshHere.value = new Set([...freshHere.value, word])
   props.ops.fresh?.(word)
 }
 
@@ -1129,21 +1131,21 @@ function dismissHint() {
 /** 提示的上下文:来源给的 pattern 等,加上这一行挂的 node */
 const ctxOf = ({ pool: _pool, kind: _kind, ...scope }: HintSource, line: DraftLine): HintCtx =>
   ({ ...scope, nodes: line.nodes.map(b => b.node) })
-/** 选中了一段能标成特征的字时看得见已有的(和它同名、它是以前的名字、名字被它包含的特征;工具行下面列出,标不标由用户);
- *  别的时候为空 */
-const markSeen = computed<HintItem[]>(() => {
-  const x = sel.value, src = props.hints
-  const line = x ? props.lines[x.line] : null
-  if (!x || !src || !line || x.s === x.e || !canMark(line.text, line.atoms ?? [], x.s, x.e)) return []
-  return seenOf(src.pool, ctxOf(src, line), line.text.slice(x.s, x.e))
-})
-/** 选中了一段能标成特征的字、它是别的特征以前叫过的名字、还有主动引用写着它时:名字与处数(名字被再用的告知);否则 null */
-const markReuse = computed(() => {
+/** 选中了一段能标成特征的字时:那一行、选中的字与提示来源;别的时候为 null(下面两项共用) */
+const markSel = computed(() => {
   const x = sel.value, src = props.hints
   const line = x ? props.lines[x.line] : null
   if (!x || !src || !line || x.s === x.e || !canMark(line.text, line.atoms ?? [], x.s, x.e)) return null
-  return reuseOf(src.pool, line.text.slice(Math.min(x.s, x.e), Math.max(x.s, x.e)))
+  return { line, src, word: line.text.slice(Math.min(x.s, x.e), Math.max(x.s, x.e)) }
 })
+/** 选中了一段能标成特征的字时看得见已有的(和它同名、它是以前的名字、名字被它包含的特征;工具行下面列出,标不标由用户);
+ *  别的时候为空 */
+const markSeen = computed<HintItem[]>(() => {
+  const m = markSel.value
+  return m ? seenOf(m.src.pool, ctxOf(m.src, m.line), m.word) : []
+})
+/** 选中的字是别的特征以前叫过的名字、还有主动引用写着它时:名字与处数(名字被再用的告知);否则 null */
+const markReuse = computed(() => (markSel.value ? reuseOf(markSel.value.src.pool, markSel.value.word) : null))
 /** 按光标所在的那一行与光标重新算提示列表(焦点不在原话里、组字中、选中了字、没有候选时收起)。 */
 function refreshHint() {
   const src = props.hints

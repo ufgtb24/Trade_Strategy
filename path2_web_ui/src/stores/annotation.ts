@@ -33,7 +33,7 @@
  * 合并与拆回(规格 `.scratch/feature-unification/spec.md` 第 6 节;一批改什么、怎么拆回见 annotate/featureMerge.ts):合并是
  * 一批操作(改写涉及的框、原话里主动引用被并特征的字换成留下那个的名字、删掉被并的特征)。还能拆回的合并由后端从标注
  * 文件里认出来(读结果的 merges),刷新、换机器后照样能拆回;拆回再写一批,把特征用原编号放回、框和原话改回去。合并也进
- * 「最近一次」(lastMerge,和删除、退回、改名共用一份,见下),图上方一行 merged … undo 当场撤:被并的特征没有框和属性、
+ * 「最近一次」(lastMerge,和删除、退回、改名共用一份,见下),图上方一行 merge … undo 当场撤:被并的特征没有框和属性、
  * 主动引用只在盲看标记里时,后端认不出那一批,只有这一条路能撤。拆回、撤销时被并的特征原来的名字已被别的特征叫着
  * 就不做(unmergeBlocked)。
  *
@@ -102,11 +102,11 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
 import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
-  findCut, findFeedback, findSample, linesNodes, linesNote, mergePlan, newId, sameSampleNote, sampleValue,
+  findCut, findFeedback, findSample, linesNodes, linesNote, newId, sameSampleNote, sampleValue,
   toggleAttr, withSampleNote,
   toggleParent, isAtomPart, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
-  type MergePlan, type NoteContent, type NoteExit, type ParentRow,
+  type NoteContent, type NoteExit, type ParentRow,
 } from '../annotate/model'
 import { draftToFeedback, saveProblems, type FeedbackDraft } from '../annotate/feedback'
 import type { LineShareWrite } from '../annotate/sharedLines'
@@ -119,7 +119,7 @@ import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../an
 import {
   currentNameOps, currentNameRecord, renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked,
 } from '../annotate/featureRename'
-import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
+import { mergeOps, mergeRecordOf, mergeRecords, mergeSides, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
 import { trimName } from '../annotate/mentions'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
@@ -1116,10 +1116,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
-  function previewMerge(from: string, into: string): MergePlan | null {
-    return state.value ? mergePlan(state.value, from, into) : null
-  }
-
   /**
    * 把 from 并进 into(一批改什么见 annotate/featureMerge.ts 的 mergeOps):同一批改写涉及的框、把原话里主动引用 from 的字
    * 换成 into 的名字、删掉 from(后端据这一批认出合并,拆回时用)。记进「最近一次」(lastMerge,换掉上一次删除、退回或
@@ -1128,7 +1124,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function applyMerge(from: string, into: string): void {
     const r = view.value
     const record = r ? mergeRecordOf(r, from, into) : null
-    if (!record) return
+    if (!r || !record || mergeSides(r, from, into).from.pattern) return
     pendingMerge.value = null
     const it: Intent = rr => mergeOps(rr, from, into)
     lastMerge.value = { record, intent: it }
@@ -1237,7 +1233,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     tab, tool, toggleTool, renaming, nameFocus, merges, pendingMerge, daysBySymbol,
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
-    toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
+    toggleBoxParent, renameFeature, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,

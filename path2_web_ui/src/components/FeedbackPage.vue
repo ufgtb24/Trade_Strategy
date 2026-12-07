@@ -106,8 +106,8 @@
           <span class="ann-sym" data-testid="feedback-row-range">{{ rangeText(r.feedback) }}</span>
           <span v-if="mentionOf(g, r) === 'auto_matched'" class="ann-k fb-auto" data-testid="feedback-row-auto"
                 :title="tipText(ROW_AUTO_TIP)">auto</span>
-          <span v-if="g.former.includes(r.feedback.id)" class="ann-k fb-auto" data-testid="feedback-row-old"
-                :title="tipText(ROW_OLD_TIP)">old</span>
+          <span v-if="g.former.includes(r.feedback.id)" class="ann-k fb-auto" data-testid="feedback-row-former"
+                :title="tipText(rowFormerTip(g.text))">former_name</span>
           <span class="ann-grow" />
           <span :class="statusOf(r) ? 'ann-k' : 'ann-nil'" data-testid="feedback-row-status"
                 :title="tipText(statusTip(r))">{{ statusOf(r) ?? 'null' }}</span>
@@ -144,7 +144,7 @@
  *   组头不写行首挂的 node(行首各处各管各的);组里每处一行。特征组里只靠自动匹配引用它的那几处(一处里有一个
  *   主动引用就不算),日期后面多一个 auto(侧栏窄,不写全 auto_matched;行上 data-mention 照写 auto_matched / marked);
  *   主动引用写着这个特征旧名的那几处(特征改过名,规格 `.scratch/feature-unification/spec.md` 第 6 节「写着旧名的残留
- *   主动引用照改名记录认」)多一个 old,悬停写明;这时组头下多一行 `to current n`(components/ToCurrentName.vue,同特征页),
+ *   主动引用照改名记录认」)多一个 former_name,悬停写明现名;这时组头下多一行 `to current n`(components/ToCurrentName.vue,同特征页),
  *   点了把 feedback、sample 里这些旧名的字换成现名,可撤;
  *   以前存下的记录上的 answer、dag 不显示;
  * - 排序(annotate/feedback.ts 的 sortFeedbackGroups):有朱红的组在前、其次有 unjudged 或不买了却还挂着原因标签的,其余在后;
@@ -281,10 +281,11 @@ const ROW_TIP = bi('open this range in compare', '在 compare 里打开这段日
 const EDIT_TIP = bi("open this feedback's panel on the chart", '在图上打开这条 feedback 的面板')
 const DELETE_TIP = bi('delete this place (from every group it is in); the other places stay',
                       '删掉这一处（从它所在的每一组里删）；别的处不动')
-const ROW_OLD_TIP = bi('old: here this 特征 is marked by hand under an earlier name of it (主动引用 written in an old name); it '
-  + 'counts as this 特征. to current under the group header changes such words to the current name',
-                       'old：这一处亲手标这个特征时写的是它以前的名字（写着旧名的主动引用），算作这个特征。组头下的 to current '
-  + '能把这些字换成现在的名字')
+const rowFormerTip = (now: string): Bi => bi(`former_name: here this 特征 is marked by hand under an earlier name of it `
+  + `(主动引用 written in an old name); it counts as this 特征, now called ${now}. to current under the group header changes `
+  + 'such words to the current name',
+                       `former_name：这一处亲手标这个特征时写的是它以前的名字（写着旧名的主动引用），算作这个特征，它现在叫 ${now}。`
+  + '组头下的 to current 能把这些字换成现在的名字')
 const ROW_AUTO_TIP = bi('auto: this place has this 特征 only by 自动匹配 (words equal to its name, not marked by hand)',
                         'auto：这一处只是自动匹配上了这个特征（字和它的名字一样，没亲手标）')
 /** 一处在一组里怎么引用的:特征组里 marked(有主动引用)或 auto_matched(只靠自动匹配);别的组为 undefined。 */

@@ -22,7 +22,7 @@
               @click="markFirst = !markFirst">mark_first {{ counts.markable }}</button>
     </div>
     <div v-if="reuse" class="ann-row">
-      <span class="ann-k" data-testid="rename-reuse" :title="tipText(reuseTip(reuse))">reuse {{ reuse }}</span>
+      <span class="ann-k" data-testid="rename-reuse" :title="tipText(reuseTip(reuse))">reused_name {{ reuse }}</span>
     </div>
     <div class="ann-row">
       <span v-if="problem === 'name_taken'" class="ann-sym status" data-testid="rename-status"
@@ -52,7 +52,7 @@
  *   下面换成合并的预览(components/MergePreview.vue,同特征页的 merge:两边各几个框、属性、主动引用),点 merge 才并,
  *   Enter 不并(防的是手滑打了个已有的名字);叫这个名字的别的特征不止一条时写 name_taken,confirm 点不了。空的、和原来
  *   一样的,confirm 也点不了。有面板开着没存时(stores/openDrafts.ts)confirm 点不了,悬停写先存或关掉哪一样。
- * - 新名字是别的特征以前叫过、眼下没人叫的名字,还有主动引用写着它时(名字被再用,同一 spec 第 6 节):多一行 `reuse n`,
+ * - 新名字是别的特征以前叫过、眼下没人叫的名字,还有主动引用写着它时(名字被再用,同一 spec 第 6 节):多一行 `reused_name n`,
  *   改名后这 n 处就算到这个特征上(现在的名字优先;annotate/featureRecords.ts 的 reusedNames)。只告知、不拦;新名字是它
  *   自己以前的名字时不列(那几处本来就算它)。
  * - confirm 存完:选中的样本 note 没改动时按存下的重开(草稿跟上新名字);开着的对照窗认的是这个特征时跟上新名字;

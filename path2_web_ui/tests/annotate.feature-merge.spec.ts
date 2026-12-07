@@ -75,9 +75,15 @@ function merged(r: AnnRead): AnnRead {
 describe('预览两边的数', () => {
   it('框、属性、主动引用各几处;被并的那边盲看标记里的单独数', () => {
     expect(mergeSides(read(), A, B)).toEqual({
-      from: { box: 1, attr: 1, marked: 5, blind: 1 },      // f-pc-1、f-pc-2、f-pc-3(旧名)、f-pc-9(盲看)、s-pc-1
-      into: { box: 1, attr: 0, marked: 1, blind: 0 },
+      from: { box: 1, attr: 1, marked: 5, blind: 1, pattern: 0 },      // f-pc-1、f-pc-2、f-pc-3(旧名)、f-pc-9(盲看)、s-pc-1
+      into: { box: 1, attr: 0, marked: 1, blind: 0, pattern: 0 },
     })
+  })
+  it('pattern 定义里的主动引用单独数,不进 marked(合并还不换它们,MergePreview 据此不让并)', () => {
+    const r = read()
+    r.state.patterns = [{ name: 'W底', definition: '右侧连续阴线', definition_lines: [{ body: ['右侧', { atom: '连续阴线' }] }] }]
+    const s = mergeSides(r, A, B)
+    expect([s.from.marked, s.from.pattern, s.into.pattern]).toEqual([5, 1, 0])
   })
 })
 

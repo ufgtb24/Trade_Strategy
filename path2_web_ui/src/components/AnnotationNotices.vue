@@ -78,7 +78,7 @@
       <span class="key">merge</span><span class="biz" data-testid="notice-merge-from">{{ merged.from }}</span>
       <span class="key">→</span><span class="biz" data-testid="notice-merge-into">{{ merged.into }}</span>
       <span class="key" data-testid="notice-merge-boxes" :title="tipText(MERGE_BOXES_TIP)">box×{{ merged.box }} · attr×{{ merged.attr }}</span>
-      <span class="key" data-testid="notice-merge-marked" :title="tipText(MERGE_MARKED_TIP)">marked×{{ merged.marked }}</span>
+      <span class="key" data-testid="notice-merge-places" :title="tipText(MERGE_PLACES_TIP)">places {{ merged.marked }}</span>
       <button type="button" class="ok" data-testid="notice-merge-undo" :disabled="openDrafts.length > 0 || merged.blocked"
               :title="tipText(merged.blocked ? MERGE_UNDO_TAKEN_TIP : openDraftsTip(openDrafts) ?? MERGE_UNDO_TIP)"
               @click="undoMerge">undo</button>
@@ -251,8 +251,8 @@ const MERGE_TIP = bi('the last merge: the first 特征 went into the second; its
                      '最近一次 merge：前一个特征并进了后一个；它的框和属性改指后一个，feedback、sample 里主动引用它的字换成了'
   + '后一个的名字（盲看标记照原样留着），它连同定义拿掉了')
 const MERGE_BOXES_TIP = bi('boxes changed by the merge: as feature / as attr', '这次 merge 改动的框：as feature / as attr')
-const MERGE_MARKED_TIP = bi('marked×n: places (feedback and samples) whose 主动引用 changed to the name of the second 特征',
-                            'marked×n：主动引用的字换成后一个特征名字的处数（feedback 与 sample）')
+const MERGE_PLACES_TIP = bi('places n: places (feedback and samples) whose 主动引用 changed to the name of the second 特征',
+                            'places n：主动引用的字换成后一个特征名字的处数（feedback 与 sample）')
 const MERGE_UNDO_TIP = bi('split back: the first 特征 returns with its 定义, the changed boxes revert, and the changed words get '
   + 'their old 主动引用 back (lines edited since then are left as they are)',
                           '拆回去：前一个特征连同定义回来，改过的框复原，换掉的字换回原来的主动引用（之后又改过的行不动）')

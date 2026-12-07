@@ -9,7 +9,7 @@
       <SeenCounts :item="it" :tid="tid" />
     </div>
     <div v-if="reuse" class="ann-row" :data-testid="`${tid}-reuse`" :data-text="reuse.name" :title="tipText(reuseTip(reuse.places))">
-      <span class="ann-sym seen-kind">reuse</span>
+      <span class="ann-sym seen-kind">reused_name</span>
       <span class="ann-biz">{{ reuse.name }}</span>
       <span class="ann-sym reuse-n" :data-testid="`${tid}-reuse-places`">words×{{ reuse.places }}</span>
     </div>
@@ -24,7 +24,7 @@
  * 才是用它(emit pick),回车照旧用敲的字;原话编辑器里选中一段要标的字时(不 pickable)只是信息。former_name 是敲的、选中的
  * 字是这个特征以前的名字(它改过名)。悬停见 seenTips.ts。
  * reuse(名字被再用,规格同上第 6 节;annotate/hints.ts 的 reuseOf):敲的、选中的字是别的特征以前叫过、眼下没人叫的名字,
- * 还有主动引用写着它时,最下面一行 `reuse <名字> words×n`:用它新建一个特征,这 n 处就算到新的上面。只告知、不拦。
+ * 还有主动引用写着它时,最下面一行 `reused_name <名字> words×n`:用它新建一个特征,这 n 处就算到新的上面。只告知、不拦。
  */
 import { biJoin, bi, tipText, type Bi } from '../i18n/tipText'
 import type { HintItem } from '../annotate/hints'

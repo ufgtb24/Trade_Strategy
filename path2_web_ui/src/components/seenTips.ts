@@ -36,10 +36,10 @@ export const NAMING_KIND_TIP: Record<SeenKind, Bi> = {
 }
 
 /** 名字被再用的那一行(FeatureSeen.vue 的 reuse):n 处主动引用写着这个名字,一个特征叫它之后就算到它上面 */
-export const reuseTip = (n: number): Bi => bi(`reuse: ${n} ${n === 1 ? 'place has' : 'places have'} 主动引用 written with this `
+export const reuseTip = (n: number): Bi => bi(`reused_name: ${n} ${n === 1 ? 'place has' : 'places have'} 主动引用 written with this `
   + 'name, an earlier name of another 特征 (they count now as the 特征 that had it before, or as none). Once a 特征 is called '
   + 'this, they count as it (the current name wins). Not blocked; shown so you see it',
-  `reuse：有 ${n} 处主动引用写着这个名字，它是别的特征以前的名字（这几处现在算作以前叫它的那个特征，或不算任何特征）。`
+  `reused_name：有 ${n} 处主动引用写着这个名字，它是别的特征以前的名字（这几处现在算作以前叫它的那个特征，或不算任何特征）。`
   + '一旦有特征叫这个名字，它们就算到它上面（现在的名字优先）。不拦，只让你看见')
 
 /** 一个特征的定义原文(用户的字,两版原样);没有写一句 */

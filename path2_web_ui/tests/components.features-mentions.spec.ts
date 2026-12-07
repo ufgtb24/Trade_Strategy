@@ -123,6 +123,21 @@ describe('features 页:主动引用与 merge', () => {
       .toEqual(['feature:w-pc-3:del'])
   })
 
+  it('被并的那个在 pattern 定义里有主动引用:预览另写 pattern_definition×1,merge 点不了、悬停写明,不写一批', async () => {
+    fake.read.state.patterns = [{ name: 'p', definition: '右侧持续阴跌', definition_lines: [{ body: ['右侧', { atom: '持续阴跌' }] }] }]
+    const w = await setup()
+    await merge(w, '持续阴跌').setValue('w-pc-1')
+    const pv = w.get('[data-testid="merge-preview"]')
+    expect(pv.get('[data-testid="merge-from-marked"]').text()).toBe('marked×2')
+    expect(pv.get('[data-testid="merge-from-pattern"]').text()).toBe('pattern_definition×1')
+    const btn = pv.get('[data-testid="merge-apply"]')
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.attributes('title')).toMatch(/^merge: off for now — a pattern 定义 marks the first 特征 by hand/)
+    useAnnotationStore().applyMerge('w-pc-2', 'w-pc-1')
+    await useAnnotationStore().flushed()
+    expect(fake.batches).toEqual([])
+  })
+
   it('有框的并进别的:框改指留下的,一批里先框后删', async () => {
     const w = await setup()
     await merge(w, '横盘').setValue('w-pc-2')
@@ -134,13 +149,13 @@ describe('features 页:主动引用与 merge', () => {
 })
 
 describe('features 页:改名成别的特征以前的名字(名字被再用)', () => {
-  it('改成「稳定」(企稳以前的名字,盲看标记里还写着):改名确认里多一行 reuse 1;企稳自己改回「稳定」时不列', async () => {
+  it('改成「稳定」(企稳以前的名字,盲看标记里还写着):改名确认里多一行 reused_name 1;企稳自己改回「稳定」时不列', async () => {
     const w = await setup()
     await blk(w, '横盘').get('[data-testid="rename"]').trigger('click')
     await flushPromises()
     await blk(w, '横盘').get('[data-testid="rename-input"]').setValue('稳定')
-    expect(blk(w, '横盘').get('[data-testid="rename-reuse"]').text()).toBe('reuse 1')
-    expect(blk(w, '横盘').get('[data-testid="rename-reuse"]').attributes('title')).toMatch(/^reuse: 1 place has 主动引用 written/)
+    expect(blk(w, '横盘').get('[data-testid="rename-reuse"]').text()).toBe('reused_name 1')
+    expect(blk(w, '横盘').get('[data-testid="rename-reuse"]').attributes('title')).toMatch(/^reused_name: 1 place has 主动引用 written/)
     await blk(w, '横盘').get('[data-testid="rename-input"]').setValue('横盘2')
     expect(blk(w, '横盘').find('[data-testid="rename-reuse"]').exists()).toBe(false)
     await blk(w, '企稳').get('[data-testid="rename"]').trigger('click')

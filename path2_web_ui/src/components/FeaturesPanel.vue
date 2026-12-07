@@ -47,7 +47,7 @@
           <div v-if="m.into === f.id && !isCollapsed(f.id)" class="ann-row line" :data-testid="`merged-${m.from.name}`">
             <span class="ann-biz">{{ m.from.name }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ f.name }}</span>
             <span class="ann-sym" :title="tipText(MERGED_TIP)">box×{{ m.box }} · attr×{{ m.attr }}</span>
-            <span class="ann-sym" data-testid="merged-marked" :title="tipText(MERGED_MARKED_TIP)">marked×{{ m.places.length }}</span>
+            <span class="ann-sym" data-testid="merged-places" :title="tipText(MERGED_PLACES_TIP)">places {{ m.places.length }}</span>
             <span class="ann-grow" />
             <button type="button" class="ann-btn" data-testid="unmerge" :disabled="unmergeOff(m) !== null"
                     :title="tipText(unmergeOff(m) ?? UNMERGE_TIP)" @click="unmergeAt(i, m)">unmerge</button>
@@ -112,8 +112,8 @@ const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of 
 const USAGE_TIP = bi('boxes using it as feature / as attr (judged true or false); across all charts and patterns',
                      '用到它的框，as feature / as attr（判了 true 或 false 的）；跨全部图和全部 pattern')
 const MERGED_TIP = bi('boxes changed by the merge: as feature / as attr', '这次 merge 改动的框：as feature / as attr')
-const MERGED_MARKED_TIP = bi('marked×n: places (feedback and samples) whose 主动引用 changed to this name in the merge',
-                             'marked×n：这次 merge 里主动引用的字换成这个名字的处数（feedback 与 sample）')
+const MERGED_PLACES_TIP = bi('places n: places (feedback and samples) whose 主动引用 changed to this name in the merge',
+                             'places n：这次 merge 里主动引用的字换成这个名字的处数（feedback 与 sample）')
 const UNMERGE_TIP = bi('split back: the merged 特征 returns with its 定义, the changed boxes revert, and the 主动引用 changed in '
   + 'the merge get their old words back (lines edited since then are left as they are)',
                        '拆回去：被并掉的那个特征连同定义回来，改过的框复原，合并时换掉的主动引用换回原来的字（之后又改过的行不动）')

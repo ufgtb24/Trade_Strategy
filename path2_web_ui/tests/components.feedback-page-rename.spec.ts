@@ -239,7 +239,7 @@ describe('rename', () => {
     const n = notices.get('[data-testid="notice-merge"]')
     expect(n.get('[data-testid="notice-merge-from"]').text()).toBe(X)
     expect(n.get('[data-testid="notice-merge-into"]').text()).toBe(Y)
-    expect(n.get('[data-testid="notice-merge-marked"]').text()).toBe('marked×4')
+    expect(n.get('[data-testid="notice-merge-places"]').text()).toBe('places 4')
     await n.get('[data-testid="notice-merge-undo"]').trigger('click')
     await ann.flushed()
     await settle()
