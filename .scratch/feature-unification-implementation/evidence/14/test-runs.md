@@ -36,7 +36,7 @@
 | `sample-note.spec.ts` | 8 |
 | `annotate-boxes.spec.ts`、`annotate-samples.spec.ts`、`feature-page-tidy.spec.ts`、`feedback-atoms.spec.ts`、`feedback-groups.spec.ts`、`feedback.spec.ts`、`annotate-feature-definition.spec.ts`、`annotate-direct-links.spec.ts`、`band-cuts.spec.ts`、`feedback-cuts.spec.ts`、`feedback-deny-add.spec.ts`、`feedback-lines.spec.ts`、`feedback-panel-keep.spec.ts`、`feedback-stretch.spec.ts`、`tip-lang.spec.ts` | 其余 59 |
 
-挑法同票 13：原话编辑器三处宿主（`feedback`、`sample`、`cut`）、提示列表、起名、对照窗入口、侧栏分组用到的 e2e 全部跑。
+挑法：原话编辑器三处宿主（`feedback`、`sample`、`cut`）、提示列表、起名、对照窗入口、侧栏分组用到的 e2e 全部跑（票 13 那 24 个文件，加本票新的 `feature-peek.spec.ts`）。票 13 那组里的 `columns.spec.ts` 另跑：`--grep-invert "scan 档扫描列表"` 排掉直接请求平常后端 8001 的那一条（它不走临时后端，测 scan 档翻页，不经过本票改的代码），其余 6 条全过（同一份代码）。
 
 审查修正前的一轮（同一组文件，代码在 `2aa463f`）：92 条过、1 条失败、3 条因同文件串行没跑。失败的是 `sample-note.spec.ts`「行首的 add：…拖一段给日期」：在主图上拖出的那一段比期望早一天（`03-10→03-11`，期望 `03-11→03-15`），是拖动落点的问题，和对照窗、`places`、`locate` 无关；同一份代码上单独重跑 `sample-note.spec.ts` 8 条全过，最终一轮也过。
 
