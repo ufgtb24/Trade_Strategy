@@ -1,7 +1,8 @@
 # 对照窗、`places`、`locate` 按特征
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-07 parallel-tickets ticket-14 @ worktree impl/14-peek-places-locate-by-feature
 Blocked by: 10, 12
 
 ## Purpose
