@@ -1,7 +1,8 @@
 # 收尾：「原子」退干净，说明书补齐，契约状态汇总
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-07 parallel-tickets ticket-19 @ worktree impl/19-wrap-up-atom-retired
 Blocked by: 11, 12, 13, 14, 15, 16, 17, 18
 
 ## Purpose
