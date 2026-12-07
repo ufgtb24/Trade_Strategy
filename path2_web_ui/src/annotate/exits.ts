@@ -128,11 +128,14 @@ export function noteExitItems(text: string, spans: readonly Span[]): NoteExit[] 
  * 只读显示的一段文字上点了一处之后的文字之外的退出清单:点的是退出就恢复(拿掉对到这一处上的各项),点的是一处引用
  * 就退出(清单末尾加一项,写法见 noteExitItems)。别的项原样留着(对不上 text 的也留着,读时照旧跳过);返回新的一份。
  * @param text 清单对的那段文字(盲看标记各行连起来的 note、特征的定义)
- * @param seg 点的那一处:kind 为 exit 是退出,别的是引用;s、e 是它在 text 里的位置(JS 下标)
+ * @param items 现在的清单(note_exits、definition_exits;没有为 undefined)
+ * @param seg 点的那一处:kind 为 exit 是退出,atom、auto_matched 是一处引用,text 是普通字(什么都不改);s、e 是它在
+ *   text 里的位置(JS 下标)
  */
 export function exitsToggled(text: string, items: readonly NoteExit[] | undefined,
-                             seg: { kind: string; s: number; e: number }): NoteExit[] {
+                             seg: { kind: 'text' | 'atom' | 'auto_matched' | 'exit'; s: number; e: number }): NoteExit[] {
   const now = copyNoteExits(items ?? [])
+  if (seg.kind === 'text') return now
   if (seg.kind === 'exit') {
     const hits = (x: NoteExit) => exitSpans(text, [x]).some(([a, b]) => a < seg.e && seg.s < b)
     return now.filter(x => !hits(x))

@@ -4,6 +4,9 @@
 
     python path2_web_ui/e2e/featureDigestOf.py <标注目录> <机器名> <pattern>
 
+摘要的公开入口 round_digest 要先有 start_round 写下的轮次文件,e2e 里没有,所以直接调出这一节的 _digest_features
+(round_digest 里同一个调用,参数照它给:没比、不带链接)。
+
 由测试调起、不给人手动运行,所以从命令行取参数。标注目录必须是已存在的临时目录,不能是用户的标注目录(同
 e2e/annotationBackend.py 的检查);其余配置照 configs/path2_web.yaml。
 """

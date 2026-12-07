@@ -57,6 +57,11 @@ describe('特征定义里逐处退出', () => {
     expect(definitionExitsToggled({ ...PLAT, definition_exits: exits }, after[0])).toEqual([])
   })
 
+  it('点的是普通字:清单不变', () => {
+    const exits = [{ line: PLAT.definition!, line_nth: 0, text: '稳定', nth: 1 }]
+    expect(definitionExitsToggled({ ...PLAT, definition_exits: exits }, { kind: 'text', s: 2, e: 4 })).toEqual(exits)
+  })
+
   it('点第二处:记成这一行里第 1 次出现;一字不差的几行里点后一行:记 line_nth', () => {
     const second = definitionSegs(PLAT, ALL).filter(g => g.kind === 'auto_matched')[1]
     expect(definitionExitsToggled(PLAT, second)).toEqual([{ line: PLAT.definition, line_nth: 0, text: '稳定', nth: 1 }])

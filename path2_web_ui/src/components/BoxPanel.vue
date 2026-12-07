@@ -183,7 +183,7 @@ const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
 const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
                         '加一个属性（已有的特征，或新起一个）；起始为 true')
 const NOTE_TIP = bi('note on this box', '这个框的 note')
-const NOTE_MARKS_TIP = bi('the saved note again, with the words equal to the name of a 特征 underlined (自动匹配): a box note only '
+const NOTE_MARKS_TIP = bi('the saved note again, with the words equal to a 特征名 underlined (自动匹配): a box note only '
   + 'mentions them, they are not counted anywhere, and they cannot be taken out one place at a time here',
 '再显示一遍存下的 note，和特征名一样的字画了线（自动匹配）：框的 note 只算提到了它们，不进任何次数，这里也不能逐处退出')
 /** 框的 note 里画线的字的悬停 */
