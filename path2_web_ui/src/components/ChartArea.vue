@@ -62,7 +62,7 @@
     <div v-if="noScan" class="no-scan" data-testid="no-scan"
          :title="tipText(NO_SCAN_TIP)">no_scan</div>
     <WorkingCopyDrawer :open="drawerOpen" @close="drawerOpen = false" />
-    <!-- annotate、compare:同原子的对照窗(浮在图区上,开关在 stores/atomPeek.ts) -->
+    <!-- annotate、compare:对照窗(浮在图区上,开关在 stores/atomPeek.ts) -->
     <AtomPeek v-if="annotating" />
     <!-- Task 12 · 全局一次性提示(如 scan 完成自动固化 WC) -->
     <div v-if="view.toastMsg" class="toast">{{ view.toastMsg }}</div>

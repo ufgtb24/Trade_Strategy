@@ -43,7 +43,7 @@
         <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
         <LinesEditor ref="editor" :lines="sn.draft.lines" :cur="sn.draft.cur" :ops="sn.lineOps" tid="sample"
                      :heads="sn.heads" :head-ops="sn.headOps" :history-key="sn.opens" :hints="sn.hints"
-                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" :open-places="openPlaces" />
+                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" :places="places" />
 
         <div v-if="sn.dirty || shownProblems.length" class="ann-hdr smp-foot" data-testid="sample-note-foot">
           <template v-if="shownProblems.length">
@@ -202,8 +202,10 @@ const sn = useSampleNoteStore()
 const view = useViewStore()
 const appLink = useAppLinkStore()
 const peek = useAtomPeekStore()
-/** 编辑器的 places n、提示列表里原子的处数:打开这个原子的对照窗(先翻到别处:这个样本就在主图上) */
-const openPlaces = (atom: string) => peek.open(atom, { from: sn.hints?.selfId ?? null })
+/** 编辑器的 places n、提示列表里特征的处数:一处引用的字或特征名指的特征被引用几处、打开它的对照窗(先翻到别处:
+ *  这个样本就在主图上) */
+const places = { count: (word: string) => peek.countOf(word),
+                 open: (word: string) => { peek.open(word, { from: sn.hints?.selfId ?? null }) } }
 const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 
 const NODES_TIP = bi("every node of the app, in band order: click one to put it on the current line's 行首 "

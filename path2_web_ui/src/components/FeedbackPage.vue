@@ -48,10 +48,9 @@
                     :title="tipText(UNJUDGED_TIP)">unjudged {{ countOf(g, 'unjudged') }}</span>
             </span>
             <!-- data-feedback-keep:作答面板开着时点它不算「点面板外」,面板不关 -->
-            <!-- 对照窗按写下的字翻主动引用,只靠自动匹配成的组没有可翻的,不给 places -->
-            <button v-if="g.kind === 'feature' && g.autoOnly.length < g.rows.length" type="button" class="ann-btn"
+            <button v-if="g.kind === 'feature'" type="button" class="ann-btn"
                     data-testid="feedback-group-peek" data-feedback-keep
-                    :title="tipText(PEEK_TIP)" @click="peek.open(peekWord(g), { focus: true })">places</button>
+                    :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
             <!-- rename 眼下点不了(见模块说明);改字那一行留着、没有入口 -->
             <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: renaming === g.key }]"
                     data-testid="feedback-group-rename" :data-on="String(renaming === g.key)" disabled
@@ -175,10 +174,9 @@
  *   并预填(等同在图上点了那条记号:面板的锚点要图表算,所以落下后向 stores/feedback.ts 提 requestEdit,
  *   由 KlineChart.vue 接下);行上 delete 只删这一处(它在几组里就从几组里消失),别的处不动。共享的一行在组内照样
  *   能「各处一起改」:点 edit 打开面板改字,面板问 all / only this(stores/feedback.ts)。
- * - 特征组的组头另有 `places`(原子反馈 spec 第 7 节、第 1 节「对照窗」):打开对照窗(components/AtomPeek.vue,
- *   翻所有写着这个字的主动引用:所有 pattern 的反馈、盲看标记、样本),窗取得焦点(← / → 就能翻);作答面板开着时点它
- *   不关面板。对照窗按写下的字翻:用特征名,主动引用都写着旧名时用第一个旧名(两种字都有时只翻写着现在名字的);
- *   只靠自动匹配成的组没有可翻的,不给这个按钮。
+ * - 特征组的组头另有 `places`(规格 `.scratch/feature-unification/spec.md` 第 8 节「对照窗、`places`、`locate`」):按
+ *   特征名打开这个特征的对照窗(components/AtomPeek.vue,翻原话引用了它的每一条记录:所有 pattern 的反馈、盲看标记、
+ *   样本,主动引用和自动匹配都算),窗取得焦点(← / → 就能翻);作答面板开着时点它不关面板。只靠自动匹配成的组也有。
  * - 特征组的组头另有 `all to text`(原子反馈 spec 第 7 节、规格同上第 4 节;改哪几处、怎么撤见 annotate/atomToText.ts):点了
  *   先在组头下出一行确认,写这个特征的主动引用在几处(现在的名字、照名字历史认到它的旧名都算;没接上特征的组按组上
  *   的字),分开数:这一组里的(group)、样本里的(samples)、别的 pattern 里的(other_patterns)、盲看标记里的
@@ -193,7 +191,7 @@
  * - 特征组组头的 `rename`(`all to text` 左边)眼下点不了,悬停写明原因:它只换原话里的字、不动特征记录,保存时补建会按
  *   新字另建一个特征,一样东西被分成两个(同一 spec 第 6 节)。改字那一行(打新字、四类处数、`merge n`,confirm 交给
  *   stores/annotation.ts 的 atomRename)的代码保留着,眼下没有入口。
- * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那个原子指的特征的组展开(收起着的话)、滚到
+ * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那处引用指的特征的组展开(收起着的话)、滚到
  *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记;按原子分组时记下的不读,从全部展开起):
  *   组头开头的小三角收起这一组,只留组头
@@ -328,11 +326,6 @@ function reopen(g: FeedbackGroup): void {
 }
 /** 一个特征组的主动引用写成的各种字:接上特征的照认引用的规则取(现在的名字、旧名);没接上的只有组上的字 */
 const wordsOf = (g: FeedbackGroup): string[] => (ann.view ? toTextWords(ann.view, g.text, g.fids) : [g.text])
-/** 组头 places 按哪个字打开对照窗(对照窗按写下的字翻):有写着现在名字的就用它,不然用写着旧名的第一个 */
-const peekWord = (g: FeedbackGroup): string => {
-  const ws = wordsOf(g)
-  return ws.includes(g.text) ? g.text : ws[0] ?? g.text
-}
 /** 一个特征组的主动引用在哪几处(四类) */
 const placesOf = (g: FeedbackGroup): AtomPlaces =>
   (ann.state ? atomPlaces(ann.state, wordsOf(g), ann.currentPattern) : { group: [], samples: [], other: [], blind: [] })
@@ -433,10 +426,11 @@ watch(() => loc.n, showLocated)
 onMounted(showLocated)
 onBeforeUnmount(() => { if (flashTimer) clearTimeout(flashTimer) })
 
-const PEEK_TIP = bi('places: look through the places that use this 原子 (feedback, blind marks and samples of every pattern) '
-  + 'one at a time, in a window beside the chart; read-only (on a blind mark, a 原子 or underlined words can be taken out or brought back one place at a time); the 主图 and an open panel stay as they are',
-                    'places：在图旁边的小窗里一处一处翻看用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample）；'
-  + '只读（盲看标记上的原子、画线的字可以逐处退出、恢复），主图和开着的面板都不动')
+const PEEK_TIP = bi('places: look through the places whose own words have a 引用 of this 特征 (主动引用 or 自动匹配; '
+  + 'feedback, blind marks and samples of every pattern) one at a time, in a window beside the chart; read-only (on a blind '
+  + 'mark, a 引用 can be taken out or brought back one place at a time); the 主图 and an open panel stay as they are',
+                    'places：在图旁边的小窗里一处一处翻看原话引用了这个特征的各处（主动引用和自动匹配都算；所有 pattern 的 '
+  + 'feedback、盲看标记和 sample）；只读（盲看标记上的引用可以逐处退出、恢复），主图和开着的面板都不动')
 const TO_TEXT_TIP = bi('all to text: turn every 主动引用 of this 特征 back into plain words '
   + '(feedback of every pattern, sample notes); the words stay as they are. Blind marks cannot be changed and keep them. '
   + 'Also turns off the 自动匹配 of its 特征, so the words left do not count again by themselves. '

@@ -9,7 +9,7 @@ import { bi, type Bi } from '../i18n/tipText'
 
 /**
  * 面板上会临时叠着、Esc 先退的几层,从上到下(spec 第 1 节「按键」:Esc 先关提示、再关对照窗、再退出「等你在图上
- * 拖一段」、最后关面板):hints = 原话编辑器弹出的提示列表;peek = 同原子的对照窗(stores/atomPeek.ts;它不属于哪个
+ * 拖一段」、最后关面板):hints = 原话编辑器弹出的提示列表;peek = 对照窗(stores/atomPeek.ts;它不属于哪个
  * 面板,开着时各个面板都把它算作叠在自己上面的一层,见 createEscLayers 的 shared);await_drag = 等你在图上拖一段——
  * 点了行首块上的 `add` 给补认日期,或点了 `+stretch`、现象时段的日期给现象时段(stores/lineDraft.ts 的 awaiting);
  * 退掉它只是不再等,补认留着、不带日期,新挂的现象时段什么都不留,重拖的照旧。
@@ -25,7 +25,7 @@ export const ESC_LAYER_TIP: Record<EscLayer, Bi> = {
 }
 
 /**
- * 不属于这个面板、开着时算叠在它上面的一层(同原子的对照窗):held 说它此刻开没开着,exit 是 Esc 退掉它时做的事。
+ * 不属于这个面板、开着时算叠在它上面的一层(对照窗):held 说它此刻开没开着,exit 是 Esc 退掉它时做的事。
  * 它不经 hold 登记、面板关了也不跟着退(clear 不碰它):它自己开关。
  */
 export interface SharedEscLayer { layer: EscLayer; held: () => boolean; exit: () => void }

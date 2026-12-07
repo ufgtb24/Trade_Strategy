@@ -10,16 +10,14 @@
  *   以前叫过它)也当一条特征列,挑它和挑已有的一样;只被已删的特征叫过、没接上的字不列。挑一条特征插进原话的是对它
  *   的主动引用(D5)。每条带:原话里用过几处(places;认引用的规则 annotate/mentions.ts,带名字历史:主动引用和自动
  *   匹配都算、退出的不算,一处 = 一条记录,feedback 含盲看标记,加 sample)、框里用过几处(box、attr:同特征页
- *   `box×n · attr×m`,跨全部图与 pattern 的用量)、各 pattern 里用在哪(uses,见下「用到」)、按哪个写下的字打开对照窗
- *   (peek:对照窗按写下的字翻,有主动引用写着现在的名字就用它,不然用写着旧名的第一个;没有主动引用为 null);
+ *   `box×n · attr×m`,跨全部图与 pattern 的用量)、各 pattern 里用在哪(uses,见下「用到」)。原话里的处数和对照窗
+ *   (annotate/atomPeek.ts)按这个特征翻的是同一批;
  * - 整行(line):写过的一行原话(连同主动引用),按共享认:带同一个共享标识 issue 的各行是一条,没带的一行自成一条;
  *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列;只有一个主动引用的行不列(和那个特征重了)。
  *   挑来是共享还是复制:挑来的那一处是同一个 pattern 里用户自己挑的反馈才共享;正样本、盲看记录里的(D14)、别的
  *   pattern 的(issue 是对一个 app 挑出的毛病)只复制;挑到正样本、盲看里的一律复制(装编辑器的一方给 copyOnly)。
  * 「一处」是用过它的一条记录(同一条里用了几次算一处)。每处记下股票、pattern、日期范围、编号的序号(最近用过
  * 按它比,没有时间戳可用,同 annotate/feedback.ts 的 issueChoices)和用到它的那几行挂的 node。
- * 另记写下的每个主动引用的字用过几处(marked:只数原话里写着这几个字的主动引用,和对照窗 annotate/atomPeek.ts 翻的
- * 是同一批;编辑器工具行的 `places n` 用它)。
  *
  * 用到(规格第 10 节,同后端 path2_web/annotation/feature_checks.py 的 used_features):特征在 pattern P 里用到 =
  * P 的 mapping 写了它(由装它的一方给 mapped)、P 的样本(正负都算)收的框框它或记了它这个属性、P 的 pattern 定义
@@ -49,9 +47,7 @@
  *   一起换成那个特征的主动引用。筛不中、也没有已有的时不列;
  * 在一行里选中了一段能标成特征的字时,编辑器在工具行下面列 seenOf(选中的字)。
  *
- * 退出(annotate/exits.ts):行里的 {exit} 和记录上的 note_exits 一起算。用过特征的处数照认引用的规则,退出的不算;
- * marked 只数原话里的主动引用元素(行里的 {exit} 不是主动引用;盲看标记上由 note_exits 退出的仍在它的原话里、算一处,
- * 和对照窗翻的是同一批,在那里能恢复)。
+ * 退出(annotate/exits.ts):行里的 {exit} 和记录上的 note_exits 一起算。用过特征的处数照认引用的规则,退出的不算。
  *
  * 原话里的特征名(featureMarks):一行原话里引用了特征的各处(annotate/mentions.ts 认引用的规则,和会话认「被引用的
  * 特征」是同一条:主动引用接上了特征的,以及自动匹配上的;主动引用是边界,它里面套着的短名字不另算;只认现在的名字;
@@ -99,8 +95,7 @@ export interface LinePick {
 export type UseSource = 'box' | 'pattern_definition' | 'pos' | 'neg' | 'picked' | 'blind'
 
 /** 一条特征候选(还没按这一行筛、排):键(feature:名字)、名字、同名的几条特征的编号(还没有特征记录的为空)、
- *  定义(同名几条里写了定义的那条的)、原话里用过的各处、框数与属性数、各 pattern 里用在哪、最近用过的序号、
- *  打开对照窗用的字。 */
+ *  定义(同名几条里写了定义的那条的)、原话里用过的各处、框数与属性数、各 pattern 里用在哪、最近用过的序号。 */
 export interface FeatureEntry {
   kind: 'feature'
   key: string
@@ -112,26 +107,23 @@ export interface FeatureEntry {
   attr: number
   uses: Map<string | null, Set<UseSource>>
   seq: number
-  peek: string | null
 }
 
 /** 一条整行候选。 */
 interface LineEntry { kind: 'line'; key: string; text: string; places: HintPlace[]; line: LinePick }
 
-/** 全部候选(buildHintPool 从标注读结果里取):特征、整行、写下的各个主动引用的字用过几处;featureList 是认引用用的
- *  特征清单(同标注状态里的 features)。 */
+/** 全部候选(buildHintPool 从标注读结果里取):特征、整行;featureList 是认引用用的特征清单(同标注状态里的 features)。 */
 export interface HintPool {
   features: FeatureEntry[]
   lines: LineEntry[]
-  marked: ReadonlyMap<string, number>
   featureList: readonly AnnFeature[]
 }
 
 /** 空的候选(还没读到标注时)。 */
-export const EMPTY_POOL: HintPool = { features: [], lines: [], marked: new Map(), featureList: [] }
+export const EMPTY_POOL: HintPool = { features: [], lines: [], featureList: [] }
 
 /** 列表里的一条。match 是筛中的那一段在 text 里的 [起, 止)(没筛为 null);latest 是悬停里附的那一处(最近用过的)。
- *  特征另带编号、定义、框数、属性数、打开对照窗用的字;seen 是看得见已有的那几条的来由(同名 / 名字被包含),
+ *  特征另带编号、定义、框数、属性数;seen 是看得见已有的那几条的来由(同名 / 名字被包含),
  *  原话编辑器里它们只是信息;near 是起名时和敲的字有共同字(起名、加属性时排最前、加粗);整行另带挑来要用的。 */
 export interface HintItem {
   kind: 'feature' | 'line'
@@ -144,7 +136,6 @@ export interface HintItem {
   definition?: string | null
   box?: number
   attr?: number
-  peek?: string | null
   seen?: 'same_name' | 'contained'
   near?: boolean
   line?: LinePick
@@ -227,23 +218,18 @@ function addUse(e: FeatureEntry, pattern: string | null, source: UseSource): voi
 }
 
 /**
- * 从标注读结果里取全部候选(规则见模块说明):特征(同名并成一条,加上下次保存会补建的主动引用)、整行(按共享认)、
- * 写下的各个主动引用的字用过几处。跨股票、跨 pattern;盲看记录和样本也算。
+ * 从标注读结果里取全部候选(规则见模块说明):特征(同名并成一条,加上下次保存会补建的主动引用)、整行(按共享认)。
+ * 跨股票、跨 pattern;盲看记录和样本也算。
  */
 export function buildHintPool(read: NamesRead): HintPool {
   const state = read.state
   const history = read.name_history?.by_name
   const recs = recordsOf(state)
-  const marked = new Map<string, HintPlace[]>()
   const groups = new Map<string, { body: AnnBodyPart[]; issue: string | null; places: HintPlace[];
                                    members: { rec: Rec; line: number; from?: string; nodes: string[] }[] }>()
   for (const r of recs) {
     ;(r.lines ?? []).forEach((l, k) => {
       const nodes = (l.nodes ?? []).map(b => b.node)
-      for (const e of l.body) {
-        if (!isAtomPart(e)) continue
-        addPlace(marked.get(e.atom) ?? marked.set(e.atom, []).get(e.atom)!, placeOf(r, nodes))
-      }
       // 没字的行不当整行;只有一个主动引用的行也不当(和那个特征重了,挑特征就是)
       if (!lineText(l).trim() || (l.body.length === 1 && isAtomPart(l.body[0]))) return
       const issue = r.share && l.issue ? l.issue : null
@@ -262,7 +248,7 @@ export function buildHintPool(read: NamesRead): HintPool {
     let e = byName.get(name)
     if (!e) {
       e = { kind: 'feature', key: `feature:${name}`, text: name, fids: [], definition: null, places: [], box: 0, attr: 0,
-            uses: new Map(), seq: 0, peek: null }
+            uses: new Map(), seq: 0 }
       byName.set(name, e)
     }
     return e
@@ -280,11 +266,10 @@ export function buildHintPool(read: NamesRead): HintPool {
     const e = byFid.get(id)
     if (e) { e.box += u.box; e.attr += u.attr }
   }
-  // 原话里用过的各处与 peek 的字:和画线同一条认法(annotate/mentions.ts,带名字历史);主动引用里面套着的短名字、
+  // 原话里用过的各处:和画线同一条认法(annotate/mentions.ts,带名字历史);主动引用里面套着的短名字、
   // 退出的那几处(行里的、note_exits 的)不记。还没有特征记录、下次保存会补建的主动引用当一条特征
   const pending = new Map<string, boolean>()
   const isPending = (w: string) => pending.get(w) ?? pending.set(w, wordIsNew(read, w)).get(w)!
-  const peekWords = new Map<FeatureEntry, string[]>()
   for (const r of recs) {
     for (const m of recordMentionLines(r)) {
       const nodes = m.line ? (m.line.nodes ?? []).map(b => b.node) : [...(r.nodes ?? [])]
@@ -293,13 +278,7 @@ export function buildHintPool(read: NamesRead): HintPool {
         if (x.state === 'exited') continue
         const es = x.fids.length ? x.fids.map(id => byFid.get(id)).filter((e): e is FeatureEntry => !!e)
           : x.state === 'marked' && isPending(x.text) ? [entryNamed(x.text)] : []
-        for (const e of es) {
-          hit.add(e)
-          if (x.state === 'marked') {
-            const ws = peekWords.get(e) ?? peekWords.set(e, []).get(e)!
-            if (!ws.includes(x.text)) ws.push(x.text)
-          }
-        }
+        for (const e of es) hit.add(e)
       }
       for (const e of hit) { addPlace(e.places, placeOf(r, nodes)); addUse(e, r.pattern, r.source) }
     }
@@ -330,11 +309,7 @@ export function buildHintPool(read: NamesRead): HintPool {
     }
   }
   const features = [...byName.values()]
-  for (const e of features) {
-    e.seq = Math.max(e.seq, ...e.places.map(p => p.seq))
-    const ws = peekWords.get(e) ?? []
-    e.peek = ws.includes(e.text) ? e.text : ws[0] ?? null
-  }
+  for (const e of features) e.seq = Math.max(e.seq, ...e.places.map(p => p.seq))
 
   // 整行:一字不差的几条只留处数多的(一样多留最近用过的)
   const byBody = new Map<string, LineEntry>()
@@ -351,8 +326,7 @@ export function buildHintPool(read: NamesRead): HintPool {
     if (!had || e.places.length > had.places.length
         || (e.places.length === had.places.length && latestSeq(e.places) > latestSeq(had.places))) byBody.set(bk, e)
   }
-  return { features, lines: [...byBody.values()], marked: new Map([...marked].map(([w, ps]) => [w, ps.length])),
-           featureList: state.features }
+  return { features, lines: [...byBody.values()], featureList: state.features }
 }
 
 const latestSeq = (places: readonly HintPlace[]): number => Math.max(0, ...places.map(p => p.seq))
@@ -447,7 +421,7 @@ const rankFeatures = (es: readonly FeatureEntry[], ctx: HintCtx, matchOf: (e: Fe
 /** 列表里的一条特征。 */
 const featureItem = ({ e, match }: { e: FeatureEntry; match: [number, number] | null }, seen?: HintItem['seen']): HintItem => {
   const it: HintItem = { kind: 'feature', key: e.key, text: e.text, places: e.places.length, latest: latestOf(e.places), match,
-                         fids: e.fids, definition: e.definition, box: e.box, attr: e.attr, peek: e.peek }
+                         fids: e.fids, definition: e.definition, box: e.box, attr: e.attr }
   if (seen) it.seen = seen
   return it
 }

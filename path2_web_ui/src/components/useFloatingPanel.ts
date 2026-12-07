@@ -1,6 +1,6 @@
 // 悬浮面板几何:位置/尺寸 + 拖拽/缩放 + 视口钳制 + localStorage 持久化。
 // 供 WorkingCopyDrawer 消费,把原「右侧贴边全高抽屉」变成可拖可缩的悬浮窗
-// (痛点=固定抽屉遮挡 K 线关注区);同原子的对照窗(AtomPeek)也用它,经 FloatingPanelOptions 换自己的存储键、
+// (痛点=固定抽屉遮挡 K 线关注区);对照窗(AtomPeek)也用它,经 FloatingPanelOptions 换自己的存储键、
 // 下限与默认位置。几何计算是纯函数,与 DOM 解耦,可单测。
 //
 // 两个实现约定,都有原因:
