@@ -76,10 +76,6 @@ describe('候选:一列特征(同名并一条,下次保存会补建的也算);�
     expect([f.fids, f.places.map(p => [p.id, p.nodes])]).toEqual([['w-pc-1'], [['f-pc-3', ['step']]]])
   })
 
-  it('写下的每个主动引用的字用过几处(编辑器工具行的 places n 用)', () => {
-    expect([...pool.marked]).toEqual([['持续阴跌', 3], ['放量', 2]])
-  })
-
   it('整行:带同一个 issue 的各行是一条,挑来的那一处取最早写下的(没有 from 的);字一样的只留处数多的;正样本、盲看里的只能复制', () => {
     const shared = pool.lines.find(e => e.text === '共享的一行')!
     expect(shared.places.map(p => p.id)).toEqual(['f-pc-5', 'f-pc-6'])
@@ -104,13 +100,7 @@ describe('候选:一列特征(同名并一条,下次保存会补建的也算);�
     const p = pool0(st2, { name_history: { features: [{ id: 'w-1', former_names: ['连续阴线'], deleted: true },
                                                       { id: 'w-2', former_names: ['稳定'] }],
                                            by_name: { 稳定: ['w-2'] } } })
-    expect(p.features.map(e => [e.text, e.places.map(x => x.id), e.peek])).toEqual([['企稳', ['f-pc-1'], '稳定']])
-  })
-
-  it('打开对照窗用的字:有写着现在名字的主动引用就用它;只有自动匹配的为 null', () => {
-    const p = pool0(state([chart('AAA', [fb('f-pc-1', [line(['放量了'])]), fb('f-pc-2', [line([{ atom: '缩量' }])])])],
-                          [{ id: 'w-1', name: '放量' }, { id: 'w-2', name: '缩量' }]))
-    expect(p.features.map(e => [e.text, e.peek])).toEqual([['放量', null], ['缩量', '缩量']])
+    expect(p.features.map(e => [e.text, e.places.map(x => x.id)])).toEqual([['企稳', ['f-pc-1']]])
   })
 })
 

@@ -224,29 +224,31 @@ describe('写进存储的值', () => {
 })
 
 describe('对照窗里盲看标记的逐处退出与恢复', () => {
+  const REFS = { features: FEATS }
   const blind = { kind: 'blind' as const, lines: [{ body: ['前期', { atom: '持续阴跌' }] }, { body: ['之后放量'] }] }
   it('盲看标记:原子、自动匹配上的字、退出各成一段,都能点;位置是在整段原话里的', () => {
-    const segs = peekLineSegs(blind, 1, FEATS)
+    const segs = peekLineSegs(blind, 1, REFS)
     expect(segs.map(g => [g.text, g.kind, g.s, g.e, g.click])).toEqual([
       ['之后', 'text', 7, 9, false], ['放量', 'auto_matched', 9, 11, true]])
-    expect(peekLineSegs(blind, 0, FEATS).map(g => [g.text, g.kind, g.click])).toEqual([
+    expect(peekLineSegs(blind, 0, REFS).map(g => [g.text, g.kind, g.click])).toEqual([
       ['前期', 'text', false], ['持续阴跌', 'atom', true]])
   })
   it('点自动匹配:清单末尾加一项;再点(这一处已是退出)恢复;原子同样', () => {
-    const g = peekLineSegs(blind, 1, FEATS)[1]
+    const g = peekLineSegs(blind, 1, REFS)[1]
     const once = blindExitsToggled(blind, g)
     expect(once).toEqual([{ line: '之后放量', line_nth: 0, text: '放量', nth: 0 }])
-    const exited = peekLineSegs({ ...blind, note_exits: once }, 1, FEATS)
+    const exited = peekLineSegs({ ...blind, note_exits: once }, 1, REFS)
     expect(exited.map(x => [x.text, x.kind])).toEqual([['之后', 'text'], ['放量', 'exit']])
     expect(blindExitsToggled({ ...blind, note_exits: once }, exited[1])).toEqual([])
-    const a = peekLineSegs(blind, 0, FEATS)[1]
+    const a = peekLineSegs(blind, 0, REFS)[1]
     const out = blindExitsToggled({ ...blind, note_exits: once }, a)
     expect(out).toEqual([...once, { line: '前期持续阴跌', line_nth: 0, text: '持续阴跌', nth: 0 }])
-    expect(peekLineSegs({ ...blind, note_exits: out }, 0, FEATS)[1].kind).toBe('exit')
+    expect(peekLineSegs({ ...blind, note_exits: out }, 0, REFS)[1].kind).toBe('exit')
   })
-  it('别的几处只读:原子、行里的退出照样子画,不能点', () => {
-    const picked = { kind: 'feedback' as const, lines: [{ body: [{ atom: '持续' }, { exit: '放量', prior: 'atom' as const }] }] }
-    expect(peekLineSegs(picked, 0, FEATS).map(g => [g.text, g.kind, g.click])).toEqual([
-      ['持续', 'atom', false], ['放量', 'exit', false]])
+  it('别的几处只读:主动引用、行里的退出、自动匹配上的字照样子画,不能点', () => {
+    const picked = { kind: 'feedback' as const,
+                     lines: [{ body: [{ atom: '持续' }, { exit: '放量', prior: 'atom' as const }, '又放量'] }] }
+    expect(peekLineSegs(picked, 0, REFS).map(g => [g.text, g.kind, g.click])).toEqual([
+      ['持续', 'atom', false], ['放量', 'exit', false], ['又', 'text', false], ['放量', 'auto_matched', false]])
   })
 })

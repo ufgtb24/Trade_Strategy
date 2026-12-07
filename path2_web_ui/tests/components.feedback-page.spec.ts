@@ -655,7 +655,7 @@ describe('all to text', () => {
     w.unmount()
   })
 
-  it('只有自动匹配的特征:成组、行上写 auto、没有 places;all to text 只关自动匹配(四类都是 0),组没了;撤销后组回来;重新打开自动匹配组也回来', async () => {
+  it('只有自动匹配的特征:成组、行上写 auto、有 places(按特征打开对照窗);all to text 只关自动匹配(四类都是 0),组没了;撤销后组回来;重新打开自动匹配组也回来', async () => {
     fake.read.state.features = [{ id: 'w-pc-9', name: '派发' }]
     const [bbb, aaa] = fake.read.state.charts
     bbb.feedback[0] = { ...bbb.feedback[0], ...lines([{ body: ['放量后派发'] }]) }
@@ -668,8 +668,11 @@ describe('all to text', () => {
     expect(g().attributes('data-places')).toBe('2')
     expect(g().findAll('[data-testid="feedback-row"]').map((r: any) => r.attributes('data-mention')))
       .toEqual(['auto_matched', 'auto_matched'])
-    expect(g().find('[data-testid="feedback-group-peek"]').exists()).toBe(false)
-    expect(g().get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'rename', 'all to text'])
+    expect(g().get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'places', 'rename', 'all to text'])
+    const peek = useAtomPeekStore()
+    await g().get('[data-testid="feedback-group-peek"]').trigger('click')
+    expect([peek.name, peek.ids.length]).toEqual(['派发', 2])
+    peek.close()
     await g().get('[data-testid="feedback-group-to-text"]').trigger('click')
     const row = g().get('[data-testid="feedback-to-text-confirm"]')
     expect(['group', 'samples', 'other', 'blind'].map(k => row.get(`[data-testid="feedback-to-text-${k}"]`).text()))
@@ -715,10 +718,11 @@ describe('all to text', () => {
     expect(g().get('[data-testid="feedback-group-text"]').text()).toBe('缓慢阴跌')
     expect(g().findAll('[data-testid="feedback-row"]').map((r: any) => r.attributes('data-id')).sort())
       .toEqual(['f-pc-1', 'f-pc-3'])
-    // places 按写下的字翻:写着现在名字的有(f-pc-1),就用现在的名字
+    // places 按特征翻:写着现在名字的(f-pc-1)和写着旧名的都在
     const peek = useAtomPeekStore()
     await g().get('[data-testid="feedback-group-peek"]').trigger('click')
-    expect(peek.atom).toBe('缓慢阴跌')
+    expect([peek.name, peek.ids.length]).toEqual(['缓慢阴跌', 5])
+    peek.close()
     await g().get('[data-testid="feedback-group-to-text"]').trigger('click')
     expect(['group', 'samples', 'other', 'blind'].map(k =>
       g().get(`[data-testid="feedback-to-text-${k}"]`).text()))
@@ -737,7 +741,7 @@ describe('all to text', () => {
     w.unmount()
   })
 
-  it('主动引用都写着旧名时,组头 places 按旧名打开对照窗', async () => {
+  it('主动引用都写着旧名时,组头 places 照样按特征打开对照窗,写着旧名的各处都翻得到', async () => {
     seedAtoms()
     fake.read.state.features = [{ id: 'w-pc-7', name: '缓慢阴跌' }, { id: 'w-pc-8', name: '回吐过半' }]
     fake.read.name_history = { features: [{ id: 'w-pc-7', former_names: [X] }], by_name: { [X]: ['w-pc-7'] } }
@@ -746,7 +750,7 @@ describe('all to text', () => {
     await settle()
     await group(w, 'feature:缓慢阴跌').get('[data-testid="feedback-group-peek"]').trigger('click')
     const peek = useAtomPeekStore()
-    expect(peek.atom).toBe(X)
+    expect(peek.name).toBe('缓慢阴跌')
     expect(peek.ids.length).toBe(5)
     w.unmount()
   })
@@ -772,7 +776,7 @@ describe('all to text', () => {
     n.unmount()
   })
 
-  it('组头的 places(在 all to text 左边):打开这个原子的对照窗、窗取得焦点;面板开着照样点得了、不算点面板外', async () => {
+  it('组头的 places(在 all to text 左边):打开这个特征的对照窗、窗取得焦点;面板开着照样点得了、不算点面板外', async () => {
     seedAtoms()
     const { fb } = await setup()
     const w = mount(FeedbackPage)
@@ -787,7 +791,7 @@ describe('all to text', () => {
     expect(btn.attributes('data-feedback-keep')).toBeDefined()
     const peek = useAtomPeekStore()
     await btn.trigger('click')
-    expect(peek.atom).toBe(X)
+    expect(peek.name).toBe(X)
     expect(peek.ids.length).toBe(5)                                                     // 同 all to text 的四类加盲看标记
     expect(peek.focusReq).toBe(1)
     w.unmount()
