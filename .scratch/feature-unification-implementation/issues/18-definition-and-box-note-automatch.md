@@ -54,3 +54,4 @@ Blocked by: 10
 ## Comments
 
 - 人审行写自建议，用户 2026-12-06 批准拆分时认可。
+- 2026-12-07（parallel-tickets，ticket-17）：票 17 合回后，pattern 页的 definition 是原话编辑器（自动匹配画线、能 `to text`）；本票验收里「定义的编辑框里不画线、没有 `to text`」只指特征定义的编辑框。
