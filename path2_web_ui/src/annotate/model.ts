@@ -637,26 +637,6 @@ export function featureByName(s: AnnState, name: string): AnnFeature | null {
   return s.features.find(f => f.name === t) ?? null
 }
 
-export interface Suggestion { feature: AnnFeature; near: boolean; score: number }
-
-/**
- * 起名时列哪些已有的词、怎么排:和输入有共同字(在词名或定义里)的算「相近」,排最前、按共同字数从多到少;
- * 其余只列当过框的特征的词,按用量从多到少。只当过属性或还没用过的词,相近时才列出来。
- */
-export function rankSuggestions(query: string, features: readonly AnnFeature[], usage: Map<string, Usage>): Suggestion[] {
-  const chars = [...new Set([...query.trim()].filter(c => c.trim() !== ''))]
-  const out: Suggestion[] = []
-  for (const f of features) {
-    const hay = f.name + (f.definition ?? '')
-    const score = chars.filter(c => hay.includes(c)).length
-    const used = (usage.get(f.id)?.box ?? 0) > 0
-    if (score > 0 || used) out.push({ feature: f, near: score > 0, score })
-  }
-  const boxN = (f: AnnFeature) => usage.get(f.id)?.box ?? 0
-  return out.sort((a, b) => b.score - a.score || boxN(b.feature) - boxN(a.feature)
-    || (a.feature.name < b.feature.name ? -1 : a.feature.name > b.feature.name ? 1 : 0))
-}
-
 /** 同一特征的框(全部图)用过的属性,按第一次出现的先后。 */
 export function attrWordsOf(fid: string, charts: readonly AnnChart[]): string[] {
   const out: string[] = []

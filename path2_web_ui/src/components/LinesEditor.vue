@@ -102,9 +102,9 @@
                 v-else>{{ part.text }}</template></template></span>
               <span class="ann-grow" />
               <template v-if="it.seen">
-                <span class="ann-sym ln-hint-places" :data-testid="`${tid}-hint-boxes`" :title="tipText(SEEN_BOX_HINT)"
+                <span class="ann-sym ln-hint-places" :data-testid="`${tid}-hint-boxes`" :title="tipText(SEEN_BOX_TIP)"
                 >box×{{ it.box }} · attr×{{ it.attr }}</span>
-                <span class="ann-sym ln-hint-places" :data-testid="`${tid}-hint-words`" :title="tipText(SEEN_WORDS_HINT)"
+                <span class="ann-sym ln-hint-places" :data-testid="`${tid}-hint-words`" :title="tipText(SEEN_WORDS_TIP)"
                 >words×{{ it.places }}</span>
               </template>
               <button v-else-if="it.kind === 'feature' && it.peek && openPlaces" type="button" class="ann-sym ln-hint-places ln-hint-peek"
@@ -279,6 +279,7 @@ import {
 } from '../annotate/editHistory'
 import { blockDates, blockTitle, stretchDates } from '../annotate/lineHeads'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
+import { SEEN_BOX_TIP, SEEN_WORDS_TIP } from './FeatureSeen.vue'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import { isAtomPart, isExitPart, partText, type AnnLineNode } from '../annotate/model'
 import { isComposingKey, NOTE_MAX_H, noteHeight } from './feedbackPanel'
@@ -1093,11 +1094,6 @@ const HINT_SEEN: Record<'same_name' | 'contained', Bi> = {
     + '特征; to say this one, write its name on its own. Shown so you see it; not put in',
   'contained：你的字里含着这个已有特征的名字。名字不同就是另一个特征；要说的就是它，就单独写它的名字。只让你看见，不插入'),
 }
-const SEEN_BOX_HINT = bi('box×n · attr×m: boxes drawn as this 特征, and boxes recording it as an attribute (all charts and patterns)',
-  'box×n · attr×m：画成这个特征的框数，和把它记成属性的框数（全部图、全部 pattern）')
-const SEEN_WORDS_HINT = bi('words×n: places whose own words have a 引用 of this 特征 (主动引用 or 自动匹配; feedback, blind marks '
-  + 'and samples of every pattern)',
-  'words×n：原话里引用了这个特征的处数（主动引用和自动匹配都算；所有 pattern 的 feedback、盲看标记和 sample）')
 function hintTitle(it: HintItem): Bi {
   const gloss = it.kind === 'feature' ? biJoin([HINT_FEATURE, glossOf(it.definition) ?? HINT_NO_DEF]) : null
   if (it.seen) return biJoin([HINT_SEEN[it.seen], '\n', gloss!])

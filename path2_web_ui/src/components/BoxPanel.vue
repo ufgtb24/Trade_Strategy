@@ -15,11 +15,11 @@
       <span class="ann-k" :title="tipText(FEATURE_TIP)">feature</span>
       <div v-if="picking" class="picker">
         <div class="ann-row" data-testid="feature-suggestions">
-          <button v-for="s in suggestions" :key="s.feature.id" type="button"
+          <button v-for="s in naming.list" :key="s.key" type="button"
                   :class="['ann-btn', 'word', { near: s.near }]"
-                  :data-testid="`suggest-${s.feature.name}`"
-                  :title="tipText(suggestTip(s.feature.definition))"
-                  @click="ann.setBoxFeature(sel.box.id, { id: s.feature.id })">{{ s.feature.name }}</button>
+                  :data-testid="`suggest-${s.text}`"
+                  :title="tipText(suggestTip(s.definition))"
+                  @click="useFeature(s)">{{ s.text }}</button>
         </div>
         <div class="ann-row">
           <input ref="nameInput" v-model="query" class="ann-input" data-testid="feature-input"
@@ -27,6 +27,7 @@
           <button type="button" class="ann-btn" :title="tipText(USE_NAME_TIP)" @click="pickTyped">+</button>
           <button v-if="sel.box.feature" type="button" class="ann-btn" @click="ann.renaming = false">cancel</button>
         </div>
+        <FeatureSeen :items="naming.seen" tid="feature-seen" @pick="useFeature" />
       </div>
       <div v-else class="ann-row">
         <b class="ann-biz" data-testid="box-feature">{{ feature?.name }}</b>
@@ -94,12 +95,13 @@
           </div>
           <div class="ann-row">
             <input v-model="attrDraft" class="ann-input attr-input" list="ann-attr-words" data-testid="attr-input"
-                   spellcheck="false" autocomplete="off" @keydown.enter.prevent="addAttr" />
-            <button type="button" class="ann-btn" :title="tipText(ADD_ATTR_TIP)" @click="addAttr">+ attr</button>
+                   spellcheck="false" autocomplete="off" @keydown.enter.prevent="addAttr()" />
+            <button type="button" class="ann-btn" :title="tipText(ADD_ATTR_TIP)" @click="addAttr()">+ attr</button>
             <datalist id="ann-attr-words">
-              <option v-for="f in ann.state?.features ?? []" :key="f.id" :value="f.name" />
+              <option v-for="f in attrChoices" :key="f.key" :value="f.text" />
             </datalist>
           </div>
+          <FeatureSeen :items="attrSeen" tid="attr-seen" @pick="it => addAttr(it.text)" />
         </div>
       </template>
 
@@ -116,13 +118,18 @@
  * - 顶上:这张图上有当前样本时,一条它的成员链(只显示),点样本回到它;
  * - member_of:收了它的全部样本(别的 pattern 的变淡、只读)和当前 pattern 里能收它的样本,点一下收进或拿掉;
  *   框跨过样本日的那个样本变灰、点不了。删框前在这里看得见会波及哪些样本;
- * - 起名:词表里和输入有共同字的已有词排最前、加粗;回车用输入的名字(有同名的词就用它,没有就新起);
+ * - 起名(annotate/hints.ts 的 namingHints,规格 `.scratch/feature-unification/spec.md` 第 7 节、D4～D6、D32):列出全部
+ *   特征(下次保存会补建的主动引用也算),和输入有共同字(名字或定义里)的排最前、加粗,其余先按这个 pattern 用到没有、
+ *   用到的里只在反馈原话里用到的排后,再按框里加原话里的处数、最近用过的排;输入框下面是看得见已有的(和输入同名、
+ *   名字被输入包含的特征,各带框里、原话里用过几处,FeatureSeen.vue),点它是用这个特征;回车用输入的名字(有同名的
+ *   特征就用它,没有就新起);
  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(格与写之前的提示见 DefinitionField.vue);
  * - parent:它现在属于的框(⊂ 亮,点掉 = detach 或拿掉 attach),以及能手动挂上的交叠、更长的框(⊂ 灭,点上 = attach);
  *   每行 ⊂ 后面写一个词说明两个框在日期上的关系:contains(那个框把它整个包住,只有这种才默认属于)、
  *   overlaps(只重合一部分,要手动点上才属于);规则全文在 parent 这个键的悬停里。只列它范围里的框:
  *   它被样本收着时,只列和它同被一个样本收着的框(别的样本各自的框不列);没被收着时列整张图上的;
- * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);
+ * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);加属性的输入框
+ *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;
  *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);
  * - compare 下特征 map 到 app 的某个 node 时多一行 node:app 用哪一部分认这个特征(⇣ node 名 + mapping 里的说明)。
  *   不写 app 把这个框认到哪一档:那是找 app 错在哪一步用的,归会话看
@@ -132,11 +139,12 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
-import {
-  attrState, attrWordsOf, chartParents, featureUsage, kidWordsOf, parentRows, rankSuggestions, type ParentRow,
-} from '../annotate/model'
+import { attrState, attrWordsOf, chartParents, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
+import { namingHints, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
+import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
 import DefinitionField from './DefinitionField.vue'
+import FeatureSeen from './FeatureSeen.vue'
 import MemberChain from './MemberChain.vue'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -229,8 +237,14 @@ const query = ref('')
 const nameInput = ref<HTMLInputElement | null>(null)
 const attrDraft = ref('')
 
-const suggestions = computed(() => (ann.state
-  ? rankSuggestions(query.value, ann.state.features, featureUsage(ann.state)) : []))
+const hintPools = useHintPoolStore()
+/** 起名、加属性的排法看当前 pattern 用到没有(mapping 写了的也算) */
+const namingCtx = computed<HintCtx>(() => ({ pattern: ann.currentPattern, nodes: [], selfId: null, naming: true,
+                                            mapped: hintPools.mappedOf(ann.currentPattern) }))
+const naming = computed(() => namingHints(hintPools.pool, namingCtx.value, query.value))
+/** 加属性:下拉里的特征按起名的排法;输入框下面是看得见已有的 */
+const attrChoices = computed(() => namingHints(hintPools.pool, namingCtx.value, '').list)
+const attrSeen = computed(() => seenOf(hintPools.pool, namingCtx.value, attrDraft.value))
 
 const pRows = computed(() => (sel.value
   ? parentRows(sel.value.box, sel.value.chart.boxes, sel.value.chart.samples, days.value) : []))
@@ -265,9 +279,17 @@ function pickTyped() {
   query.value = ''
 }
 
-function addAttr() {
-  if (!sel.value || !attrDraft.value.trim()) return
-  ann.addAttr(sel.value.box.id, attrDraft.value)
+/** 点一个候选或看得见已有的那一条:框用这个特征(还没有特征记录的按名字新起,同名就是它) */
+function useFeature(it: HintItem) {
+  if (!sel.value) return
+  const id = it.fids?.[0]
+  ann.setBoxFeature(sel.value.box.id, id ? { id } : { name: it.text })
+}
+
+/** 加属性:name 不给时用输入框里的字 */
+function addAttr(name: string = attrDraft.value) {
+  if (!sel.value || !name.trim()) return
+  ann.addAttr(sel.value.box.id, name)
   attrDraft.value = ''
 }
 
