@@ -98,6 +98,8 @@ async function open(page: Page, pattern = PATTERN) {
   await page.goto('about:blank')
   await page.goto(`/#symbol=${SYMBOL}&date=${dates[dates.length - 10]}`)
   await expect(page.locator(`.symbol-title-bar [data-symbol="${SYMBOL}"]`)).toBeVisible()
+  await expect.poll(() => page.evaluate(() =>
+    ((window as any).__e2e.chartMain().getOption()?.xAxis?.[0]?.data ?? []).length), { timeout: 120_000 }).toBeGreaterThan(100)
   await expect.poll(() => annOf(page, 'status')).toBe('ready')
   // 先在 W底 下等 mapping 读到(compare 点得了):排「用到没有」时 mapping 写了的「平台」也算用到
   if ((await annOf(page, 'currentPattern')) !== PATTERN) {

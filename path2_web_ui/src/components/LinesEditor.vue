@@ -101,12 +101,11 @@
               ><template v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
                 v-else>{{ part.text }}</template></template></span>
               <span class="ann-grow" />
-              <template v-if="it.seen">
-                <span class="ann-sym ln-hint-places" :data-testid="`${tid}-hint-boxes`" :title="tipText(SEEN_BOX_TIP)"
-                >box×{{ it.box }} · attr×{{ it.attr }}</span>
-                <span class="ann-sym ln-hint-places" :data-testid="`${tid}-hint-words`" :title="tipText(SEEN_WORDS_TIP)"
-                >words×{{ it.places }}</span>
-              </template>
+              <span v-if="it.seen" class="ln-hint-counts">
+                <span class="ann-sym" :data-testid="`${tid}-hint-boxes`" :title="tipText(SEEN_BOX_TIP)">box×{{ it.box }} · attr×{{ it.attr }}</span>
+                <span class="ann-sym">·</span>
+                <span class="ann-sym" :data-testid="`${tid}-hint-words`" :title="tipText(SEEN_WORDS_TIP)">words×{{ it.places }}</span>
+              </span>
               <button v-else-if="it.kind === 'feature' && it.peek && openPlaces" type="button" class="ann-sym ln-hint-places ln-hint-peek"
                       :data-testid="`${tid}-hint-places`" :data-peek="it.peek" :title="tipText(HINT_PLACES_HINT)"
                       @click.stop="openPlaces(it.peek)">{{ it.places }}</button>
@@ -1318,8 +1317,10 @@ defineExpose({ focusLine, growAll, takeEnter })
 .ln-hint:hover { outline: 1px dashed var(--ink); outline-offset: -1px; }
 .ln-hint.on { outline: 1.5px solid var(--ink); outline-offset: -1.5px; box-shadow: inset 4px 0 0 var(--ink); }
 .ln-hint-kind { min-width: 5.6em; }
-/* 看得见已有的:只是信息,点不了、↑↓ 不移到;和下面能挑的那几条隔一道线 */
-.ln-hint.seen { cursor: default; }
+/* 看得见已有的:只是信息,点不了、↑↓ 不移到;和下面能挑的那几条隔一道线;窄的时候两个数折到下一行、名字不挤 */
+.ln-hint.seen { cursor: default; flex-wrap: wrap; }
+.ln-hint.seen .ln-hint-text { flex-shrink: 0; }
+.ln-hint-counts { display: inline-flex; gap: 4px; margin-left: auto; white-space: nowrap; }
 .ln-hint.seen:hover { outline: none; }
 .ln-hint.seen + .ln-hint:not(.seen) { border-top: 1px solid var(--line-strong); }
 .ln-hint-text {

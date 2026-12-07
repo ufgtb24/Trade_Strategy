@@ -4,9 +4,11 @@
       <span class="ann-sym seen-kind" :title="tipText(KIND_TIP[it.seen ?? 'same_name'])">{{ it.seen }}</span>
       <button type="button" class="ann-btn word" :data-testid="`${tid}-pick`" :title="tipText(pickTip(it))"
               @click="emit('pick', it)">{{ it.text }}</button>
-      <span class="ann-grow" />
-      <span class="ann-sym" :data-testid="`${tid}-boxes`" :title="tipText(SEEN_BOX_TIP)">box×{{ it.box }} · attr×{{ it.attr }}</span>
-      <span class="ann-sym" :data-testid="`${tid}-words`" :title="tipText(SEEN_WORDS_TIP)">words×{{ it.places }}</span>
+      <span class="counts">
+        <span class="ann-sym" :data-testid="`${tid}-boxes`" :title="tipText(SEEN_BOX_TIP)">box×{{ it.box }} · attr×{{ it.attr }}</span>
+        <span class="ann-sym">·</span>
+        <span class="ann-sym" :data-testid="`${tid}-words`" :title="tipText(SEEN_WORDS_TIP)">words×{{ it.places }}</span>
+      </span>
     </div>
   </div>
 </template>
@@ -51,4 +53,5 @@ function pickTip(it: HintItem): Bi {
 <style scoped>
 .seen { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .seen-kind { min-width: 5.6em; }
+.counts { display: inline-flex; gap: 4px; margin-left: auto; white-space: nowrap; }
 </style>
