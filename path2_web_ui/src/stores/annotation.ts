@@ -52,6 +52,8 @@
  * - saveFeedback 可带上行首拨出的切法记录(cuts),和反馈在同一批里写:新的一份此刻取编号,两头都回到没动的删掉;
  *   也可带上共享的一行在别处要跟着改的(lineShares,annotate/sharedLines.ts 的 LineShareWrite),同一批里写;
  * - setBlindExits:盲看标记上逐处退出与恢复,只换它的 note_exits(对照窗里点,components/AtomPeek.vue);
+ * - toggleDefinitionExit:特征定义里自动匹配上的字逐处退出与恢复,只换这个特征的 definition_exits(定义的只读显示上点,
+ *   components/DefinitionField.vue);
  * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录),
  *   删的这条行首挂的 node 对得上切法记录时,提示条多一句 annotated cut kept(lastDeletion.cutsKept);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
@@ -122,6 +124,7 @@ import {
 import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
 import { trimName } from '../annotate/mentions'
 import { sameDefinition } from '../annotate/patternDefinition'
+import { definitionExitsToggled, type TextSeg } from '../annotate/textMentions'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
   wordIsNew, type SameName,
@@ -1239,6 +1242,23 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
+  /**
+   * 特征定义的只读显示上点了一段(规格 `.scratch/feature-unification/spec.md` 第 4 节末、D35):自动匹配上的字退出这一处,
+   * 退出的恢复。只换这个特征的 definition_exits(定义的字一个不动,别的字段照旧),清单空了就拿掉这个键;没有定义的
+   * 特征什么都不做。seg 的位置对的是这个特征现在的定义。
+   */
+  function toggleDefinitionExit(fid: string, seg: Pick<TextSeg, 'kind' | 's' | 'e'>): void {
+    commit((r) => {
+      const f = r.state.features.find(x => x.id === fid)
+      if (!f?.definition) return []
+      const exits = definitionExitsToggled(f, seg)
+      const { definition_exits: _x, ...rest } = f
+      const value = featureValue(exits.length ? { ...rest, definition_exits: exits } : rest)
+      if (JSON.stringify(featureValue(f)) === JSON.stringify(value)) return []
+      return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value }]
+    })
+  }
+
   return {
     server, view, state, status, loadError, saveError, saving, machine, membership, match,
     selectedBoxId, selectedBox, selectedSampleId, selectedSample, currentSampleId, currentSample, currentPattern, openCount,
@@ -1249,6 +1269,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
-    editDefinition, reopenAutoMatch, sameName, ackSameName,
+    editDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
   }
 })

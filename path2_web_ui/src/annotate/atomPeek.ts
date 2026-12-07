@@ -41,9 +41,9 @@
 import { endIndex, startIndex } from './boxGeometry'
 import { toDayEnd } from './draftLines'
 import { mentions, utf16Offsets, type Mention, type MentionKind } from './mentions'
-import { exitSpans, noteExitItems, recordMentionLines, type Span } from './exits'
+import { exitsToggled, recordMentionLines } from './exits'
 import { mentionName, type GroupRefs } from './feedback'
-import { copyNoteExits, lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
+import { lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 
 /** 一处的种类:feedback 用户自己挑的反馈、blind 盲看标记(反馈那种记录、来源不是 picked)、sample 样本。 */
 export type PeekKind = 'feedback' | 'blind' | 'sample'
@@ -259,15 +259,8 @@ export function peekLineSegs(p: Pick<PeekPlace, 'kind' | 'lines' | 'note_exits'>
 
 /**
  * 盲看标记上点了一段之后的 note_exits:点的是退出就恢复(拿掉对到这一段上的各项),点的是主动引用、自动匹配上的字就
- * 退出(清单末尾加一项,写法见 annotate/exits.ts 的 noteExitItems)。别的项原样留着;返回新的一份。
+ * 退出(清单末尾加一项)。别的项原样留着;返回新的一份(annotate/exits.ts 的 exitsToggled,对的是各行连起来的 note)。
  */
 export function blindExitsToggled(p: Pick<PeekPlace, 'lines' | 'note_exits'>, seg: Pick<PeekSeg, 'kind' | 's' | 'e'>): NoteExit[] {
-  const note = linesNote(p.lines)
-  const now = copyNoteExits(p.note_exits ?? [])
-  if (seg.kind === 'exit') {
-    const hits = (x: NoteExit) => exitSpans(note, [x]).some(([a, b]) => a < seg.e && seg.s < b)
-    return now.filter(x => !hits(x))
-  }
-  const span: Span = [seg.s, seg.e]
-  return [...now, ...noteExitItems(note, [span])]
+  return exitsToggled(linesNote(p.lines), p.note_exits, seg)
 }
