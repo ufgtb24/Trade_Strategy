@@ -222,8 +222,8 @@ const UNSAVED_TIP = bi('the note or the 行首 here differ from what is saved', 
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const PROBLEM_TEXT: Record<SampleNoteProblem, string> = { note: 'text', cut: 'cut' }
 const PROBLEM_TIP: Record<SampleNoteProblem, Bi> = {
-  note: bi('a line has a 行首 or a 原子: write something on at least one line, or clear the note',
-           '有一行挂了行首或标了原子：至少在一行里写点字，或者清空 note'),
+  note: bi('a line has a 行首 or a 主动引用: write something on at least one line, or clear the note',
+           '有一行挂了行首或有主动引用：至少在一行里写点字，或者清空 note'),
   cut: bi('a 切法 on a 行首 now overlaps another 切法记录 of the same node on this symbol; '
     + 'only one may cover a span of days: move it back, or press Backspace on its dates',
   '行首上的一个切法现在和这只股票上同一 node 的另一份切法记录重叠；同一段日子只能有一份：拨回去，或在它的日期上按 Backspace'),

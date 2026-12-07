@@ -553,7 +553,7 @@ describe('FeedbackPanel · issue', () => {
     expect(has('feedback-issues')).toBe(false)
     expect(w!.get('[data-testid="feedback-leaves"]').text()).toBe('issueleavingothers 1')
     expect(w!.get('[data-testid="feedback-leaves"]').attributes('title')).toBe('this place shares an issue with other '
-      + 'places; saved with 行首 or 原子 it leaves that issue (like only this): the other places keep theirs')
+      + 'places; saved with 行首 or 主动引用 it leaves that issue (like only this): the other places keep theirs')
     await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')    // 拿掉:又是旧形状、内容和它一样
     expect(has('feedback-leaves')).toBe(false)
     expect(has('feedback-share')).toBe(false)
