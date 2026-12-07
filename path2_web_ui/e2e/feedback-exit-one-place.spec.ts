@@ -357,7 +357,7 @@ test.describe('逐处退出(new_step + 手写 mapping,CRNC)', () => {
   test('共享的一行上退出后保存:问 all / only this,all 两处一批改齐', async ({ page }, testInfo) => {
     await openCompare(page, plan.dates[plan.days[2]])
     await feedbackTab(page)
-    await openRow(page, SHARED, H1)
+    await openRow(page, 'feature:放量', H1)                                // 共享的一行写着特征名「放量」:按特征成组
     await caret(page, 'feedback', 2)
     await panel(page).getByTestId('feedback-unmark').click()
     await expect.poll(async () => (await lineState(page, 'feedback')).exits).toEqual(['放量'])

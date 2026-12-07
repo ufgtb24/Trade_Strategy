@@ -158,7 +158,7 @@ export function markedPlaces(r: AnnRead): Map<string, number> {
 }
 
 /**
- * 一个主动引用的字(侧栏原子组的字)指的特征:有特征现在叫它就是那些(两台机器各建了一条同名的,一起算);没有时照
+ * 一个主动引用的字指的特征:有特征现在叫它就是那些(两台机器各建了一条同名的,一起算);没有时照
  * 名字历史恰好指向一个还在的特征就是它;都没有为空。同认引用的规则。
  */
 export function featuresOfWord(r: AnnRead, word: string): AnnFeature[] {
