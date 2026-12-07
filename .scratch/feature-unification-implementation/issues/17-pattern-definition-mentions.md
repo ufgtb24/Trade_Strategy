@@ -1,7 +1,8 @@
 # pattern 定义里主动引用特征
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-07 parallel-tickets ticket-17 @ worktree impl/17-pattern-definition-mentions
 Blocked by: 02, 06, 15, 16
 
 ## Purpose
