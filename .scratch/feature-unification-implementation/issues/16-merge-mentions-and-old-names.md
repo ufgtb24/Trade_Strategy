@@ -1,7 +1,8 @@
 # 合并带上主动引用；写着旧名的引用照记录认
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-07 parallel-tickets ticket-16 @ worktree impl/16-merge-mentions-and-old-names
 Blocked by: 03, 15
 
 ## Purpose
