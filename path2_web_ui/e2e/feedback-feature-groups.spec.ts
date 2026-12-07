@@ -143,8 +143,8 @@ test.describe('侧栏 feedback 页按特征分组(CRNC,annotate)', () => {
     await expect(head.getByTestId('feedback-group-text')).toHaveText('持续放量')
     await expect(head.getByTestId('feedback-group-places')).toHaveText('places 2')
     await expect(rowIn(page, 'feature:持续放量', P2).getByTestId('feedback-row-auto')).toHaveText('auto')
-    await expect(head.getByTestId('feedback-group-peek')).toHaveCount(1)                 // 有主动引用的有 places
-    await expect(group(page, 'feature:放量').getByTestId('feedback-group-peek')).toHaveCount(0)
+    await expect(head.getByTestId('feedback-group-peek')).toHaveCount(1)                 // 特征组都有 places
+    await expect(group(page, 'feature:放量').getByTestId('feedback-group-peek')).toHaveCount(1)  // 只靠自动匹配的也有
     await expect(group(page, 'feature:放量').getByTestId('feedback-group-to-text')).toBeEnabled()
     await shot(page, testInfo, 'feature-groups-sidebar.png')
   })

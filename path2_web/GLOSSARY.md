@@ -136,5 +136,5 @@ _Avoid_: 切法陈述 —— 研究里的临时说法，指拨过的那一头，
 _Avoid_: 确认 —— 会和确认根 / confirm_idx、确认型（`path2/GLOSSARY.md:56`、`:59`）混，new_step 里两者都落在阶跃的头上；补认陈述 —— 已简称补认。
 
 **对照窗 / places / peek window**：
-= a small read-only window over the chart that shows, one place at a time, the price charts of the other places where the same 原子 was used.
-拿来看「别处用这个原子说的走势，和眼前这段像不像」。从 `places` 打开：原话编辑器里光标挨着原子时的 `places n`、提示列表里特征那一条右边的处数（它在原话里有主动引用时，按写下的字开）、侧栏 `feedback` 页特征组组头的 `places`。翻的是用到这个原子的每一条记录（所有 pattern 的反馈、盲看标记和样本）。窗里几乎全是 K 线，只列含这个原子的那句原话；图上只标这个原子指的范围：那一行声明了现象时段就标它，没声明就标行首 node 写下时存的范围（比原子本身指的宽），都没有就标那条记录的日期范围。只读，不换主图的股票、不让 app 重跑、不动写到一半的草稿；在最上层，压过作答面板。代码里叫 peek。
+= a small read-only window over the chart that shows, one place at a time, the price charts of the other places where the same 特征 is mentioned.
+拿来看「别处引用这个特征说的走势，和眼前这段像不像」。从 `places` 打开：原话编辑器里光标挨着引用时的 `places n`、提示列表里特征那一条右边的处数、侧栏 `feedback` 页特征组组头的 `places`。翻的是引用这个特征的每一条记录（所有 pattern 的反馈、盲看标记和样本）。窗里几乎全是 K 线，只列引用它的那句原话；图上只标这一处引用指的范围：那一行声明了现象时段就标它，没声明就标行首 node 写下时存的范围（比引用本身指的宽），都没有就标那条记录的日期范围。只读（盲看标记例外：它别处不显示，窗里点它上面的一处引用就逐处退出，再点恢复，原话不动），不换主图的股票、不让 app 重跑、不动写到一半的草稿；在最上层，压过作答面板。代码里叫 peek。

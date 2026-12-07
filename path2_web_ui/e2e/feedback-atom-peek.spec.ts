@@ -5,10 +5,12 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
 import { apiBase } from './ports'
 
 /**
- * 同原子的对照窗(原子反馈 spec 第 1 节「对照窗」)。临时后端加临时标注目录,现成的 app new_step 加一份手写的 mapping
- * (同 e2e/feedback-atom-to-text.spec.ts),主图股票 CRNC,开跑前在 compare 里读一遍图上的买点日现挑。写只写在临时标注目录里。
+ * 对照窗的窗本身与几个入口(`.scratch/feature-unification/spec.md` 第 8 节「对照窗、`places`、`locate`」;按特征认、
+ * 自动匹配与退出见 e2e/feature-peek.spec.ts)。这里的 X 只在原话里标了、没有特征记录,按它的字认。临时后端加临时标注
+ * 目录,现成的 app new_step 加一份手写的 mapping(同 e2e/feedback-atom-to-text.spec.ts),主图股票 CRNC,开跑前在 compare
+ * 里读一遍图上的买点日现挑。写只写在临时标注目录里。
  *
- * 预置(经后端保存接口写,和页面同一个校验):一个原子 X 用在两只股票的三处反馈和一张正样本里,都在当前 pattern W底:
+ * 预置(经后端保存接口写,和页面同一个校验):一个说法 X 主动引用在两只股票的三处反馈和一张正样本里,都在当前 pattern W底:
  * - A:CRNC 第一个买点日的反馈,两行——第一行「X后又回落」挂 step(存下的见到的段)与一段现象时段,第二行「第二行」
  *   (没有 X,窗里不列);
  * - B:CRNC 第二个买点日的反馈,一行「X再跌」,行首什么都没挂;
@@ -19,10 +21,10 @@ import { apiBase } from './ports'
  *
  * 覆盖(串行):
  * 1. 不打扰:从侧栏 edit 打开 B 的面板,挂 step、打半行字、拨一头,光标放回第一行原子后面;点 `places 4` 打开对照窗
- *    (先翻到别处:C),页头一行、只列含 X 的那句原话、图上标的范围逐处和预置的对上,窗里大半是图;‹ › 翻遍(含 AAPL、正样本)、到头绕回,
+ *    (先翻到别处:C),页头一行、只列引用 X 的那句原话、图上标的范围逐处和预置的对上,窗里大半是图;‹ › 翻遍(含 AAPL、正样本)、到头绕回,
  *    窗取得焦点时 ← / → 也翻;× 关掉——面板还开着,草稿(各行的字、原子、行首、拨过的头、当前行)和打开前一样,主图股票
  *    没变,这期间只发过读 K 线的请求(没有让 app 重跑的)。截图 peek-over-subchart.png(默认盖在副图上、主图 K 线可见);
- * 2. 三个入口与 Esc:提示列表(打 `[`)里这个原子的特征那一条的处数打开同一个窗、没挑中那一条,之后照常能挑;敲字时同样;
+ * 2. 三个入口与 Esc:提示列表(打 `[`)里 X 那一条的处数打开同一个窗、没挑中那一条,之后照常能挑;敲字时同样;
  *    侧栏组头 `places` 打开同一个窗、面板不关;Esc 先收提示、再关窗、再关面板;
  * 3. 拖页头移动、拖右下角调大小、滚轮缩放(看得见的根数变了)、拖动平移(看得见的日期变了);关掉重开、刷新后重开,
  *    位置与大小照旧。截图 peek-enlarged.png;
@@ -179,7 +181,7 @@ function seed(id: string, symbol: string, day: string, lines: any[]) {
 
 test.use({ viewport: { width: 2560, height: 1440 } })
 
-test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', () => {
+test.describe('对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', () => {
   test.describe.configure({ mode: 'serial' })
   test.setTimeout(300_000)
 
@@ -241,7 +243,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await expect(places).toHaveText('places 4')
     await places.click()
     await expect(peek(page)).toBeVisible()
-    await expect(peek(page)).toHaveAttribute('data-atom', X)
+    await expect(peek(page)).toHaveAttribute('data-feature', X)
     // C(AAPL)
     await expect(peek(page)).toHaveAttribute('data-id', C)
     await expect(page.getByTestId('peek-count')).toHaveText('1/4')
@@ -335,7 +337,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     const row = hints.locator(`[data-testid="feedback-hint"][data-text="${X}"]`)
     await expect(row).toHaveAttribute('data-places', '4')
     await row.getByTestId('feedback-hint-places').click()
-    await expect(peek(page)).toHaveAttribute('data-atom', X)
+    await expect(peek(page)).toHaveAttribute('data-feature', X)
     await expect(page.getByTestId('peek-count')).toHaveText('1/4')
     expect(await line()).toBe(`${X}再跌[`)                                         // 没挑
     await expect(hints).toBeVisible()
@@ -348,7 +350,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     await page.keyboard.type(X.slice(0, 2))
     await expect(hints).toHaveAttribute('data-mode', 'typed')
     await hints.locator(`[data-testid="feedback-hint"][data-kind="feature"][data-text="${X}"]`).getByTestId('feedback-hint-places').click()
-    await expect(peek(page)).toHaveAttribute('data-atom', X)
+    await expect(peek(page)).toHaveAttribute('data-feature', X)
     await expect(page.getByTestId('peek-count')).toHaveText('1/4')
     // Esc:先收提示、再关窗、再关面板
     await page.keyboard.press('Escape')
@@ -362,7 +364,7 @@ test.describe('同原子的对照窗(new_step + 手写 mapping,CRNC 与 AAPL)', 
     // 侧栏组头 places:面板开着点它不关面板;窗取得焦点
     await editB(page)
     await group(page, `feature:${X}`).getByTestId('feedback-group-peek').click()
-    await expect(peek(page)).toHaveAttribute('data-atom', X)
+    await expect(peek(page)).toHaveAttribute('data-feature', X)
     await expect(page.getByTestId('peek-count')).toHaveText('1/4')
     await expect(panel(page)).toBeVisible()
     await expect.poll(() => page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('peek')
