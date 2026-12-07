@@ -29,6 +29,14 @@
 .ann-area { width: 100%; resize: vertical; min-height: 2.2em; }
 .ann-blk { border: 1px solid var(--line); border-radius: 4px; padding: 6px 8px; margin: 0 0 6px; }
 .ann-off { opacity: 0.45; }
+/* 只读显示的用户文字里的引用(特征定义、框的 note;同原话编辑器的画法,不靠颜色):自动匹配上的特征名字底下一道黑线,
+   有定义的实线、没定义的虚线;退出的字中间一道黑横线;能点的手形,悬停时描一圈黑虚线 */
+.ann-feat { text-decoration-line: underline; text-decoration-color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+.ann-feat.is-def { text-decoration-style: solid; }
+.ann-feat.is-nodef { text-decoration-style: dashed; }
+.ann-exit { text-decoration-line: line-through; text-decoration-color: var(--ink); text-decoration-thickness: 1.5px; }
+.ann-click { cursor: pointer; }
+.ann-click:hover { outline: 1px dashed var(--ink); outline-offset: 0; }
 /* 侧栏里代表一个框的块(成员链、others):成员框黑实线边;画了没收的用短虚线(它就是用户画的那个框,
    和图上同一种短虚线,右侧 ◂);跨过样本日收不进的变淡(右侧 ⇥)。 */
 .ann-chip {

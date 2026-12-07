@@ -13,12 +13,14 @@
  *   相邻字串并起来)和退出的各处(按字数,即 Unicode 码位,同后端的 Python 下标);
  * - exitSpans:一张文字之外的退出清单对到一段文字上(后端 store.exit_spans),返回 JS 下标(UTF-16)的各处;
  * - noteExitItems:反过来,一段文字上的各处退出(JS 下标)写成清单(存 note_exits 用);
+ * - exitsToggled:在只读显示的一段文字上点了一处之后的清单(盲看标记的 note_exits、特征定义的 definition_exits 都用它);
  * - recordMentionLines:一条反馈或样本逐行的认引用输入,行里的和文字之外的退出合在一起(提示处数、对照窗用);
  * - toCodePoints:JS 下标的区间换成按字数的(认引用的规则 annotate/mentions.ts 按字数算)。
  *
  * 出现次数按 JS 下标数和按字数数结果一样:要找的字以一个完整的字开头,落不到一个字的后半截上。
  */
-import { isAtomPart, isExitPart, partText, type AnnAtomPart, type AnnBodyPart, type AnnLine, type NoteExit } from './model'
+import { copyNoteExits, isAtomPart, isExitPart, partText, type AnnAtomPart, type AnnBodyPart, type AnnLine, type NoteExit,
+} from './model'
 
 /** 只带原子的原话(认引用的规则 annotate/mentions.ts 收的写法)。 */
 export type AtomBody = (string | AnnAtomPart)[]
@@ -120,6 +122,22 @@ export function noteExitItems(text: string, spans: readonly Span[]): NoteExit[] 
     }
   }
   return out
+}
+
+/**
+ * 只读显示的一段文字上点了一处之后的文字之外的退出清单:点的是退出就恢复(拿掉对到这一处上的各项),点的是一处引用
+ * 就退出(清单末尾加一项,写法见 noteExitItems)。别的项原样留着(对不上 text 的也留着,读时照旧跳过);返回新的一份。
+ * @param text 清单对的那段文字(盲看标记各行连起来的 note、特征的定义)
+ * @param seg 点的那一处:kind 为 exit 是退出,别的是引用;s、e 是它在 text 里的位置(JS 下标)
+ */
+export function exitsToggled(text: string, items: readonly NoteExit[] | undefined,
+                             seg: { kind: string; s: number; e: number }): NoteExit[] {
+  const now = copyNoteExits(items ?? [])
+  if (seg.kind === 'exit') {
+    const hits = (x: NoteExit) => exitSpans(text, [x]).some(([a, b]) => a < seg.e && seg.s < b)
+    return now.filter(x => !hits(x))
+  }
+  return [...now, ...noteExitItems(text, [[seg.s, seg.e]])]
 }
 
 /** JS 下标(UTF-16)的区间 → 按字数(码位)的区间。 */

@@ -108,6 +108,13 @@
       <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
       <input :key="sel.box.id" class="ann-input" data-testid="box-note" :value="sel.box.note ?? ''"
              @change="ann.setBoxNote(sel.box.id, ($event.target as HTMLInputElement).value)" />
+      <template v-if="noteSegs.some(g => g.kind !== 'text')">
+        <span />
+        <div class="ann-biz note-marks" data-testid="box-note-marks" :title="tipText(NOTE_MARKS_TIP)"><template
+          v-for="(g, k) in noteSegs" :key="k"><span v-if="g.kind !== 'text'" :class="['ann-feat', g.defined ? 'is-def' : 'is-nodef']"
+          data-testid="box-note-feature" :data-feature="g.name ?? ''" :data-state="g.kind"
+          :title="tipText(noteFeatTip(g))">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></div>
+      </template>
     </div>
   </div>
 </template>
@@ -131,6 +138,10 @@
  * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);加属性的输入框
  *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;
  *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);
+ * - note:输入框照旧(离开或回车存)。存下的 note 里有和特征名一样的字时,下面另显示一行存下的 note、那几个字底下画线
+ *   (自动匹配,有定义的实线、没定义的虚线;认法同原话编辑器与会话,annotate/textMentions.ts)。框的 note 里的引用只算
+ *   提到、不进任何次数,也不提供逐处退出,所以这一行只读、点不了(规格 `.scratch/feature-unification/spec.md` 第 2 节、
+ *   第 4 节末)。没有对上的字时不出这一行;
  * - compare 下特征 map 到 app 的某个 node 时多一行 node:app 用哪一部分认这个特征(⇣ node 名 + mapping 里的说明)。
  *   不写 app 把这个框认到哪一档:那是找 app 错在哪一步用的,归会话看
  *   (stores/compare.ts 的 boxReads;框的左端不比)。
@@ -143,6 +154,7 @@ import { attrState, attrWordsOf, chartParents, kidWordsOf, parentRows, type Pare
 import { namingHints, reuseOf, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
 import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
+import { boxNoteSegs, type TextSeg } from '../annotate/textMentions'
 import DefinitionField from './DefinitionField.vue'
 import FeatureSeen from './FeatureSeen.vue'
 import { defTip } from './seenTips'
@@ -171,6 +183,15 @@ const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
 const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
                         '加一个属性（已有的特征，或新起一个）；起始为 true')
 const NOTE_TIP = bi('note on this box', '这个框的 note')
+const NOTE_MARKS_TIP = bi('the saved note again, with the words equal to the name of a 特征 underlined (自动匹配): a box note only '
+  + 'mentions them, they are not counted anywhere, and they cannot be taken out one place at a time here',
+'再显示一遍存下的 note，和特征名一样的字画了线（自动匹配）：框的 note 只算提到了它们，不进任何次数，这里也不能逐处退出')
+/** 框的 note 里画线的字的悬停 */
+function noteFeatTip(g: TextSeg): Bi {
+  return bi(`these words equal the name of the 特征 ${g.name} (自动匹配); in a box note they only count as mentioning it, not `
+    + 'in any count, and cannot be taken out here',
+  `这几个字和特征「${g.name}」的名字一样（自动匹配）；框的 note 里只算提到了它，不进任何次数，这里也不能退出`)
+}
 /** 「⊂ 词」一行的悬停 */
 function kidTip(w: string): Bi {
   const n = ann.nameOf(w)
@@ -229,6 +250,8 @@ const memberOf = computed(() => (sel.value ? memberOfRows(sel.value.box, sel.val
 const feature = computed(() => (sel.value?.box.feature ? ann.featureById.get(sel.value.box.feature) ?? null : null))
 const picking = computed(() => !!sel.value && (!sel.value.box.feature || ann.renaming))
 const days = computed(() => (sel.value ? ann.daysBySymbol[sel.value.chart.symbol] ?? [] : []))
+/** 存下的 note 切成的各段:普通字、自动匹配上的特征名 */
+const noteSegs = computed(() => boxNoteSegs(sel.value?.box.note ?? '', ann.state?.features ?? []))
 
 const query = ref('')
 const nameInput = ref<HTMLInputElement | null>(null)
@@ -306,4 +329,6 @@ watch(() => [ann.nameFocus, picking.value], async () => {
 .pad { margin-left: 4px; }
 .ann-pat { font-family: system-ui, sans-serif; font-size: 12px; margin-left: 4px; padding: 0 3px; background: var(--chip-bg); border-radius: 3px; }
 .attr-input { width: 140px; }
+/* 存下的 note 再显示一遍:照原样折行 */
+.note-marks { white-space: pre-wrap; min-width: 0; }
 </style>
