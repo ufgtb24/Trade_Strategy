@@ -27,6 +27,7 @@ Blocked by: 03, 15
 
 - 合并预览加一项：两边主动引用各多少处（D13）；确认后照上面约定的那一批写；可拆回，拆回后被并的特征、它的定义、各处主动引用的字原样回来。
 - 改特征名时打了一个已有的名字：走合并的预览（接上票 15 里拦住的那一处）。
+- `features` 页上有主动引用的特征 merge 点不了（票 10 起，`FeaturesPanel.vue` 按 `markedPlaces` 置灰、悬停 `mergeOffTip`）：带引用的合并做好后接回来，去掉这一处置灰和它的悬停。
 - 写着旧名的主动引用（规则已认成现在那个特征）在页面上另有标示，悬停写明现名；能改的可以一键换成现名，入口在这个特征的组头或特征页（D14）。盲看标记里的换不了，只标示。
 - 没接上的主动引用原样显示成没接上。
 - 亲手标一个旧名：当场二选一——用现在那个特征（这几个字换成现名），或另起一个同名的新特征。
@@ -66,3 +67,4 @@ Blocked by: 03, 15
 - 待决 2026-12-06（parallel-tickets，ticket-03）：见 [Q01](../questions/Q01-merge-record-storage.md)
 - 2026-12-06 question-Q01：照 Q01 批准的修订措辞改写（Purpose、Source、继承方向、Scope、验收、Validation）。
 - 放行 2026-12-06（parallel-tickets）：Q01
+- 2026-12-06（parallel-tickets，ticket-10）：What to build 加一条「`features` 页上有主动引用的特征 merge 点不了（票 10 起）……接回来」，与票 15 接回侧栏 `rename` 那一条对应。
