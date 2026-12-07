@@ -1,0 +1,215 @@
+/**
+ * 特征记录与原话里的主动引用(规格 `.scratch/feature-unification/spec.md` 第 4、5 节):纯函数,不碰网络和界面。
+ * 保存在 stores/annotation.ts,按钮在 components/FeaturesPanel.vue、components/FeedbackPage.vue,升级时的提示在
+ * components/AnnotationNotices.vue。
+ *
+ * 带原话的记录(textRecords):反馈(含盲看标记)、样本、pattern 定义里带引用的各行(definition_lines)。一处主动引用
+ * 算不算、指哪个特征,一律照认引用的规则(annotate/mentions.ts);退掉的(行里的 {exit}、记录上的 note_exits)不算。
+ *
+ * 保存时补建(backfillNames、backfillOps):页面每次保存,把「被主动引用、却没有特征记录」的说法各建一条只有名字的特征,
+ * 和那次保存同一批。一个说法(主动引用的字)建不建,看它的名字:
+ * - 有特征现在叫它:不建(同名就是同一个特征);
+ * - 还在的特征改名前叫过它(名字历史 name_history.features 里没删的那些的 former_names,加上这一批里改了名的):不建,
+ *   照名字历史认;
+ * - 只被已删的特征叫过(名字历史里已删的,加上这一批里删掉的):这次保存里亲手新标的照建(是一个新特征),已经存着的
+ *   不建、显示没接上;「新标」= 这一批改到的某条记录里,这个说法的主动引用比改之前多;
+ * - 都不是:建。
+ * 字首尾带空白的主动引用永远接不上特征(认引用的规则拿它的字原样比去掉首尾空白的名字),不建。名字按在记录里第一次
+ * 出现的先后排。补建只认存在特征上的东西,原话一个字不动。
+ *
+ * 主动引用了一个特征的处数(markedPlaces):照认引用的规则(带名字历史),一处 = 一条记录,盲看标记里的也算。特征页的
+ * merge 看它:有主动引用的特征先不能并(并了原话里的字还写着被并掉的名字,拆不回)。
+ *
+ * 升级时的同名(upgradeSameName):旧版里标的原子和某个已有特征同名时,这几处算到了那个特征上。存储里分不出哪处是
+ * 旧版标的,只能在这个浏览器第一次读到时数一遍(记号在 stores/annotation.ts);「已有特征」只算有框、属性或定义的,
+ * 只有名字的那些多半是补建出来的。
+ */
+import { recordMentionLines } from './exits'
+import { mentions, trimName, type MentionKind } from './mentions'
+import {
+  applyOps, featureUsage, featureValue, newId, baseOf,
+  type AnnFeature, type AnnLine, type AnnOp, type AnnRead, type AnnState, type NoteExit,
+} from './model'
+
+/** 一条带原话的记录:认它的键(种类:编号,pattern 用名字)、记录种类、各行或旧写法的 note、文字之外的退出。 */
+interface TextRec {
+  key: string
+  kind: MentionKind
+  rec: { lines?: readonly AnnLine[]; note?: string; note_exits?: readonly NoteExit[] }
+}
+
+/** 状态里全部带原话的记录(反馈含盲看标记、样本、带引用的 pattern 定义),按标注里的先后。 */
+function textRecords(state: AnnState): TextRec[] {
+  const out: TextRec[] = []
+  for (const c of state.charts) {
+    for (const f of c.feedback ?? []) out.push({ key: `feedback:${f.id}`, kind: 'feedback', rec: f })
+    for (const s of c.samples) out.push({ key: `sample:${s.id}`, kind: 'sample', rec: s })
+  }
+  for (const p of state.patterns) {
+    if (p.definition_lines) out.push({ key: `pattern:${p.name}`, kind: 'pattern_definition', rec: { lines: p.definition_lines } })
+  }
+  return out
+}
+
+/** 一条记录里算数的主动引用(没退出的),按出现的先后;features、history 照认引用的规则给(不给时只看字)。 */
+function markedIn(t: TextRec, features: readonly AnnFeature[] = [],
+                  history?: Readonly<Record<string, readonly string[]>>) {
+  return recordMentionLines(t.rec).flatMap(m =>
+    mentions(m.body, t.kind, features, { exits: m.exits, history }).filter(x => x.state === 'marked'))
+}
+
+/** 一条记录里算数的主动引用的字,按出现的先后,重复的照列。 */
+const markedWords = (t: TextRec): string[] => markedIn(t).map(x => x.text)
+
+const countOf = (words: readonly string[]) => {
+  const out = new Map<string, number>()
+  for (const w of words) out.set(w, (out.get(w) ?? 0) + 1)
+  return out
+}
+
+/**
+ * 名字的三种来历(都去掉首尾空白):current 是 after 里的特征现在的名字;alive 是还在的特征改名前叫过的(名字历史里
+ * 没删的,加上 before → after 之间改了名的旧名);dead 是已删的特征叫过的(名字历史里已删的,加上 before → after 之间
+ * 删掉的那些的名字)。名字历史里标着已删、after 里却还在的(拆回合并放回来的)算还在。
+ */
+function nameSets(before: AnnRead, after: AnnState): { current: Set<string>; alive: Set<string>; dead: Set<string> } {
+  const current = new Set(after.features.map(f => trimName(f.name)).filter(Boolean))
+  const alive = new Set<string>()
+  const dead = new Set<string>()
+  const afterById = new Map(after.features.map(f => [f.id, f]))
+  for (const h of before.name_history?.features ?? []) {
+    for (const n of h.former_names) (afterById.has(h.id) ? alive : dead).add(trimName(n))
+  }
+  for (const f of before.state.features) {
+    const a = afterById.get(f.id)
+    const n = trimName(f.name)
+    if (!a) dead.add(n)
+    else if (trimName(a.name) !== n) alive.add(n)
+  }
+  return { current, alive, dead }
+}
+
+/**
+ * 这一批(ops,套在 before 上)保存时要补建的名字(规则见模块说明),按第一次出现的先后、不重复。ops 为空时为空。
+ */
+export function backfillNames(before: AnnRead, ops: readonly AnnOp[]): string[] {
+  if (!ops.length) return []
+  const after = applyOps(before, ops).state
+  const { current, alive, dead } = nameSets(before, after)
+  const recs = textRecords(after)
+  // 这一批改到的记录里多出来的主动引用(亲手新标的)
+  const touched = new Set(ops.filter(op => op.kind === 'feedback' || op.kind === 'sample' || op.kind === 'pattern')
+    .map(op => `${op.kind}:${op.id}`))
+  const old = new Map(textRecords(before.state).filter(t => touched.has(t.key)).map(t => [t.key, countOf(markedWords(t))]))
+  const fresh = new Set<string>()
+  const out: string[] = []
+  for (const t of recs) {
+    const words = markedWords(t)
+    if (touched.has(t.key)) {
+      const was = old.get(t.key)
+      for (const [w, n] of countOf(words)) if (n > (was?.get(w) ?? 0)) fresh.add(w)
+    }
+    for (const w of words) {
+      if (!w || trimName(w) !== w || out.includes(w) || current.has(w) || alive.has(w)) continue
+      if (dead.has(w) && !fresh.has(w)) continue
+      out.push(w)
+    }
+  }
+  return out
+}
+
+/**
+ * 补建这一批的写操作:backfillNames 的名字依次用 seqs 里预留的序号建只有名字的特征(编号带 before 的机器名);
+ * 名字比预留的序号多时,多出的留给下一次保存。
+ */
+export function backfillOps(before: AnnRead, ops: readonly AnnOp[], seqs: readonly number[]): AnnOp[] {
+  if (!seqs.length) return []
+  return backfillNames(before, ops).slice(0, seqs.length).map((name, i) => {
+    const id = newId('w', before.state.machine, seqs[i])
+    return { kind: 'feature' as const, id, base: null, value: featureValue({ id, name }) }
+  })
+}
+
+/** 名字历史里给认引用用的那一份({旧名: [特征编号…]});没有为 undefined。 */
+const historyOf = (r: AnnRead) => r.name_history?.by_name
+
+/**
+ * 每个特征被主动引用的处数(一处 = 一条记录,同一条里引用了几次算一处;盲看标记里的也算;退出的不算;照名字历史
+ * 认出的旧名也算)。没被主动引用的特征不在里面。
+ */
+export function markedPlaces(r: AnnRead): Map<string, number> {
+  const out = new Map<string, number>()
+  const history = historyOf(r)
+  for (const t of textRecords(r.state)) {
+    const fids = new Set(markedIn(t, r.state.features, history).flatMap(x => x.fids))
+    for (const id of fids) out.set(id, (out.get(id) ?? 0) + 1)
+  }
+  return out
+}
+
+/**
+ * 一个主动引用的字(侧栏原子组的字)指的特征:有特征现在叫它就是那些(两台机器各建了一条同名的,一起算);没有时照
+ * 名字历史恰好指向一个还在的特征就是它;都没有为空。同认引用的规则。
+ */
+export function featuresOfWord(r: AnnRead, word: string): AnnFeature[] {
+  const same = r.state.features.filter(f => trimName(f.name) === word)
+  if (same.length) return same
+  const ids = [...new Set(historyOf(r)?.[word] ?? [])]
+  const hit = r.state.features.filter(f => ids.includes(f.id))
+  return hit.length === 1 ? hit : []
+}
+
+/**
+ * 主动引用的字 word 能不能在没有特征时新建一个:没有特征现在叫它、也没有哪个特征(还在的、已删的)以前叫过它。
+ * `all to text` 在这时连同关着的开关建一条(同保存时补建的条件,只是不看有没有剩下的主动引用)。
+ */
+export function wordIsNew(r: AnnRead, word: string): boolean {
+  if (!word || trimName(word) !== word) return false
+  const { current, alive, dead } = nameSets(r, r.state)
+  return !current.has(word) && !alive.has(word) && !dead.has(word)
+}
+
+/**
+ * 把这几个特征的自动匹配开或关(on 为 true 是打开:去掉 auto_match;false 是关上:写 auto_match: false)的写操作。
+ * 已经是那样的、找不到的不写。打开时同名的几条(两台机器各建了一条)一起打开:同名的几条当一个特征,有一条关着
+ * 这个名字就不算(认引用的规则)。
+ */
+export function autoMatchOps(r: AnnRead, fids: readonly string[], on: boolean): AnnOp[] {
+  const pick = new Set(fids)
+  if (on) {
+    const names = new Set(r.state.features.filter(f => pick.has(f.id)).map(f => trimName(f.name)))
+    for (const f of r.state.features) if (names.has(trimName(f.name))) pick.add(f.id)
+  }
+  const ops: AnnOp[] = []
+  for (const f of r.state.features) {
+    if (!pick.has(f.id) || (f.auto_match !== false) === on) continue
+    const next: AnnFeature = { ...f }
+    if (on) delete next.auto_match
+    else next.auto_match = false
+    ops.push({ kind: 'feature', id: f.id, base: baseOf(r, 'feature', f.id), value: featureValue(next) })
+  }
+  return ops
+}
+
+/** 升级时同名的一个特征:编号、名字、主动引用了它的处数。 */
+export interface SameName { fid: string; name: string; places: number }
+
+/**
+ * 主动引用的字和一个已有特征(有框、属性或定义的)现在的名字一样的,各几处(一处 = 一条记录;退出的不算),按名字排。
+ * 规则见模块说明「升级时的同名」。
+ */
+export function upgradeSameName(state: AnnState): SameName[] {
+  const usage = featureUsage(state)
+  const real = state.features.filter(f => {
+    const u = usage.get(f.id)
+    return !!f.definition?.trim() || (u?.box ?? 0) > 0 || (u?.attr ?? 0) > 0
+  })
+  const words = textRecords(state).map(t => new Set(markedWords(t)))
+  const out: SameName[] = []
+  for (const f of real) {
+    const name = trimName(f.name)
+    const places = words.filter(w => w.has(name)).length
+    if (places) out.push({ fid: f.id, name, places })
+  }
+  return out.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+}

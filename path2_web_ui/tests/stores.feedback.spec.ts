@@ -1164,9 +1164,9 @@ describe('一行一行写:新形状的存取与旧反馈改成新写法(D11)', (
   const STEP = { node: 'step', seen: [['2025-01-06', '2025-01-06']], ver: 'v1', ref: REF, seen_from: 'hit' }
   const TODAY_08 = { node: 'today', seen: [['2025-01-08', '2025-01-08']], ver: 'v1', ref: REF, seen_from: 'hit' }
   // AAA 上 f-pc-1:旧形状 range 01-08~01-09,两行 note,点过 step、today,和 BBB 上的 f-pc-5 共享 i-pc-4;
-  // f-pc-2:新形状(两行,第一行挂 step,第二行带原子)
+  // f-pc-2:新形状(两行,第一行挂 step,第二行带原子;原子「放量」已有特征记录,保存时不再补建)
   const olds = () => {
-    const r = annRead({ charts: [
+    const r = annRead({ features: [{ id: 'w-pc-8', name: '放量' }], charts: [
       { symbol: 'AAA', boxes: [], samples: [], feedback: [
         fbRec('f-pc-1', { answer: undefined, target: 'range', family_start: undefined, note: '阶跃太短\n当天追高',
                           nodes: ['step', 'today'], issue: 'i-pc-4', reference: REF06 }),

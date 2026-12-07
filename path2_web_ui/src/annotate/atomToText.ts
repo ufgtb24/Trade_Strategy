@@ -12,7 +12,8 @@
  *
  * 退回(toTextRecord、toTextOps):group、samples、other 各处原话里的这个原子都换成同样的字,和前后的字串并成一个
  * (atomText.ts 的 bodyWithoutAtom);字一个不动,所以 note 不变;行首、共享标识、其余键都不动。共享同一行的各处
- * 都是用户自己挑的反馈、都在这几类里,同一批一起改,改完仍一样(后端「共享的一行各处一样」照常过)。
+ * 都是用户自己挑的反馈、都在这几类里,同一批一起改,改完仍一样(后端「共享的一行各处一样」照常过)。这个特征的自动
+ * 匹配同一批关掉(`.scratch/feature-unification/spec.md` 第 4 节),那一半在 stores/annotation.ts 的 atomToText。
  *
  * 改字(renameRecord、renameOps;validRename 判新字能不能用):同样这三类各处,原话里的这个原子换成字为新字的原子
  * (atomText.ts 的 bodyRenamed)。和退回不同,字变了:各处的原话、反馈的 note 都跟着变,会话下一轮照新字面重读这一组。
@@ -36,8 +37,9 @@ export interface AtomPlaces { group: string[]; samples: string[]; other: string[
 export interface ToTextLine { k: number; before: AnnBodyPart[]; after: AnnBodyPart[] }
 /** 退回时改的一条记录:反馈或样本、编号、改的那几行。 */
 export interface ToTextPlace { kind: 'feedback' | 'sample'; id: string; lines: ToTextLine[] }
-/** 一次退回或改字:哪个原子、改了哪几条记录(撤销照它换回);to 是改字时的新字,退回普通文字时没有。 */
-export interface ToTextRecord { atom: string; places: ToTextPlace[]; to?: string }
+/** 一次退回或改字:哪个原子、改了哪几条记录(撤销照它换回);to 是改字时的新字,退回普通文字时没有;auto 是退回时同一批
+ *  关掉自动匹配的特征(本来开着的,或连同关着的开关新建的;撤销时重新打开,见 stores/annotation.ts 的 atomToText)。 */
+export interface ToTextRecord { atom: string; places: ToTextPlace[]; to?: string; auto?: string[] }
 
 const uses = (lines: readonly AnnLine[] | undefined, atom: string) => (lines ?? []).some(l => bodyHasAtom(l.body, atom))
 

@@ -1,5 +1,5 @@
 // 原话编辑器里的原子(src/components/LinesEditor.vue;原子反馈 spec 第 1 节「原话编辑器的做法」「标原子」「按键」),
-// 在 jsdom 里接上一份最小的宿主(各行的状态照 annotate/draftLines.ts 改):选中字按 Alt+M 或点 to atom 标成原子,
+// 在 jsdom 里接上一份最小的宿主(各行的状态照 annotate/draftLines.ts 改):选中字按 Alt+M 或点 to feature 标成原子(主动引用),
 // 高亮层里画出它;光标紧贴原子按 Backspace / Delete 整个删,Ctrl+Z 整个回来、Ctrl+Y 再删掉;光标点进原子吸到边上;
 // 撤销不动行首(行首是宿主后来改的也留着);输入法组字中的按键编辑器一概不接;光标挨着原子时点 to text,这一处变成
 // 退出(字与光标不动,存成 {exit, prior: atom};Ctrl+Z 恢复成原子),没挨着时是灰的。自动匹配上的字的逐处退出见
@@ -57,7 +57,7 @@ async function type(el: HTMLTextAreaElement, value: string, caret: number) {
 }
 
 describe('标原子', () => {
-  it('选中自己打的两个字按 Alt+M:标成原子,高亮层画出它;to atom 按钮选中字时才点得了', async () => {
+  it('选中自己打的两个字按 Alt+M:标成原子,高亮层画出它;to feature 按钮选中字时才点得了', async () => {
     const { body } = await mountEditor([{ text: '', nodes: [] }])
     const el = area()
     await place(el, 0)
@@ -70,7 +70,7 @@ describe('标原子', () => {
     expect(body()).toEqual([['突破后持续', { atom: '阴跌' }]])
     expect(atomsShown()).toEqual(['阴跌'])
   })
-  it('点 to atom 也一样;选区只有空白、碰到已有原子时点不了', async () => {
+  it('点 to feature 也一样;选区只有空白、碰到已有原子时点不了', async () => {
     const { body } = await mountEditor([{ text: '放量 突破', nodes: [] }])
     const el = area()
     await place(el, 0, 3)                                  // 「放量 」:首尾空白不算

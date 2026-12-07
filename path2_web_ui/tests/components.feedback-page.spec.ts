@@ -523,8 +523,10 @@ describe('all to text', () => {
   const X = '持续放量'
   const lines = (ls: any[]) => ({ lines: ls, note: ls.map(l => l.body.map((e: any) => (typeof e === 'string' ? e : e.atom)).join('')).join('\n') })
   /** 原子 X 用在:当前 pattern p 的 f-pc-1(BBB)、f-pc-3(AAA,两行,第二行还有原子「回吐过半」)、BBB 的一个样本、
-   *  pattern q 的 f-pc-4、盲看标记 f-pc-6;f-pc-5 只用「回吐过半」。 */
-  function seedAtoms() {
+   *  pattern q 的 f-pc-4、盲看标记 f-pc-6;f-pc-5 只用「回吐过半」。features 为 true 时两个说法都已有特征记录
+   *  (补建过的状态:X 是 w-pc-7、回吐过半是 w-pc-8),为 false 时都还没有(新版第一次保存之前)。 */
+  function seedAtoms(features = true) {
+    if (features) fake.read.state.features = [{ id: 'w-pc-7', name: X }, { id: 'w-pc-8', name: '回吐过半' }]
     const [bbb, aaa] = fake.read.state.charts
     const answerless = (f: any) => { const { answer: _a, ...rest } = f; return rest }
     bbb.feedback[0] = { ...bbb.feedback[0], ...lines([{ body: ['平台上', { atom: X }] }]) }
@@ -539,7 +541,9 @@ describe('all to text', () => {
   const atomsIn = (r: AnnRead, id: string) => r.state.charts.flatMap(c => [...(c.feedback ?? []), ...c.samples])
     .find(x => x.id === id)!.lines!.flatMap(l => l.body.filter(e => typeof e !== 'string').map((e: any) => e.atom))
 
-  it('只在原子组的组头;点了出确认行,分四类数;confirm 一批存完,盲看标记不动,这一组没了;提示条可撤', async () => {
+  const featureOf = (r: AnnRead, id: string) => r.state.features.find(f => f.id === id)
+
+  it('只在原子组的组头;点了出确认行,分四类数;confirm 一批存完(连同关掉它那个特征的自动匹配),盲看标记不动,这一组没了;提示条可撤,撤时开关一起恢复', async () => {
     seedAtoms()
     const { ann } = await setup()
     const w = mount(FeedbackPage)
@@ -555,6 +559,7 @@ describe('all to text', () => {
     const row = group(w, `atom:${X}`).get('[data-testid="feedback-to-text-confirm"]')
     expect(['group', 'samples', 'other', 'blind'].map(k => row.get(`[data-testid="feedback-to-text-${k}"]`).text()))
       .toEqual(['group 2', 'samples 1', 'other_patterns 1', 'blind_kept 1'])
+    expect(row.get('[data-testid="feedback-to-text-auto-match"]').text()).toBe('auto_match → false')
     expect(fake.batches).toEqual([])
     // cancel 收起、不存
     await row.get('[data-testid="feedback-to-text-cancel"]').trigger('click')
@@ -563,8 +568,10 @@ describe('all to text', () => {
     await group(w, `atom:${X}`).get('[data-testid="feedback-to-text-confirm-btn"]').trigger('click')
     await settle()
     expect(fake.batches.length).toBe(1)
-    expect(fake.batches[0].map((o: AnnOp) => o.id).sort()).toEqual(['f-pc-1', 'f-pc-3', 'f-pc-4', 's-pc-8'])
+    expect(fake.batches[0].map((o: AnnOp) => o.id).sort()).toEqual(['f-pc-1', 'f-pc-3', 'f-pc-4', 's-pc-8', 'w-pc-7'])
+    expect(fake.batches[0].find((o: AnnOp) => o.id === 'w-pc-7').value).toEqual({ id: 'w-pc-7', name: X, auto_match: false })
     const after = fake.read as AnnRead
+    expect(featureOf(after, 'w-pc-8')).toEqual({ id: 'w-pc-8', name: '回吐过半' })          // 别的特征不动
     for (const id of ['f-pc-1', 'f-pc-3', 'f-pc-4', 's-pc-8']) expect(atomsIn(after, id)).not.toContain(X)
     expect(atomsIn(after, 'f-pc-3')).toEqual(['回吐过半'])                              // 别的原子照旧
     expect(atomsIn(after, 'f-pc-6')).toEqual([X])                                    // 盲看标记照原样
@@ -576,15 +583,58 @@ describe('all to text', () => {
     const note = n.get('[data-testid="notice-to-text"]')
     expect(note.get('[data-testid="notice-to-text-atom"]').text()).toBe(X)
     expect(note.text()).toContain('places 4')
+    expect(note.get('[data-testid="notice-to-text-auto-match"]').text()).toBe('auto_match: false')
     await note.get('[data-testid="notice-to-text-undo"]').trigger('click')
     await settle()
     expect(fake.batches.length).toBe(2)
     for (const id of ['f-pc-1', 'f-pc-3', 'f-pc-4', 's-pc-8']) expect(atomsIn(fake.read, id)).toContain(X)
+    expect(featureOf(fake.read, 'w-pc-7')).toEqual({ id: 'w-pc-7', name: X })               // 自动匹配一起重新打开
     expect(n.find('[data-testid="notice-to-text"]').exists()).toBe(false)
     expect(group(w, `atom:${X}`).exists()).toBe(true)
     expect(ann.lastToText).toBeNull()
     w.unmount()
     n.unmount()
+  })
+
+  it('还没有特征记录时(新版第一次保存之前):同一批连同关着的开关建一条;别的说法照常补建;撤销时重新打开', async () => {
+    seedAtoms(false)
+    const { ann } = await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    ann.atomToText(X)
+    await settle()
+    expect(fake.batches.length).toBe(1)
+    const fs = fake.batches[0].filter((o: AnnOp) => o.kind === 'feature').map((o: AnnOp) => o.value)
+    expect(fs).toEqual([{ id: 'w-pc-10', name: X, auto_match: false }, { id: 'w-pc-11', name: '回吐过半' }])
+    ann.undoToText()
+    await settle()
+    expect(featureOf(fake.read, 'w-pc-10')).toEqual({ id: 'w-pc-10', name: X })
+    expect(fake.read.state.features.length).toBe(2)                                     // 不再另建
+    w.unmount()
+  })
+
+  it('自动匹配关着的特征又被亲手标了:组头下一行 auto_match: false,点了重新打开(同名的两条一起开)', async () => {
+    seedAtoms()
+    fake.read.state.features = [{ id: 'w-pc-7', name: X, auto_match: false }, { id: 'w-upc-7', name: X, auto_match: false },
+                                { id: 'w-pc-8', name: '回吐过半' }]
+    const { ann } = await setup()
+    const w = mount(FeedbackPage)
+    await settle()
+    expect(group(w, 'atom:回吐过半').find('[data-testid="feedback-group-auto-match"]').exists()).toBe(false)
+    const btn = group(w, `atom:${X}`).get('[data-testid="feedback-group-auto-match"]')
+    expect(btn.text()).toBe('auto_match: false')
+    expect(btn.attributes('title')).toContain('count only where you marked them by hand')
+    // 已经关着时,all to text 的确认行不写 auto_match → false
+    await group(w, `atom:${X}`).get('[data-testid="feedback-group-to-text"]').trigger('click')
+    expect(group(w, `atom:${X}`).get('[data-testid="feedback-to-text-confirm"]')
+      .find('[data-testid="feedback-to-text-auto-match"]').exists()).toBe(false)
+    await btn.trigger('click')
+    await ann.flushed()
+    await settle()
+    expect(fake.batches.length).toBe(1)
+    expect(fake.read.state.features.map((f: any) => f.auto_match ?? true)).toEqual([true, true, true])
+    expect(group(w, `atom:${X}`).find('[data-testid="feedback-group-auto-match"]').exists()).toBe(false)
+    w.unmount()
   })
 
   it('ok 之后撤不了;再删一条换成那次删除', async () => {

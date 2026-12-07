@@ -21,6 +21,17 @@
         <span class="key" :title="tipText(EARLIER_TIP)">earlier</span><span class="val">{{ c.earlier ? `${c.earlier.machine} ${when(c.earlier.ts)}` : '—' }}</span>
       </div>
     </div>
+    <div v-if="ann.sameName" class="notice block" data-testid="notice-same-name" :title="tipText(SAME_NAME_TIP)">
+      <div class="line">
+        <span class="key">same_name</span><span class="val">×{{ ann.sameName.length }}</span>
+        <button type="button" class="ok" data-testid="notice-same-name-ok" :title="tipText(SAME_NAME_OK_TIP)"
+                @click="ann.ackSameName()">ok</button>
+      </div>
+      <div v-for="x in ann.sameName" :key="x.fid" class="line" data-testid="notice-same-name-row">
+        <span class="biz" data-testid="notice-same-name-feature">{{ x.name }}</span>
+        <span class="key" data-testid="notice-same-name-places" :title="tipText(SAME_NAME_PLACES_TIP)">places {{ x.places }}</span>
+      </div>
+    </div>
     <div v-if="links.problem" class="notice" data-testid="notice-url" :title="tipText(urlTip)">
       <span class="key">url</span>
       <template v-if="links.problem.code === 'not_found'">
@@ -52,6 +63,8 @@
         <span class="key">→</span><span class="biz" data-testid="notice-to-text-to">{{ renamedTo }}</span>
       </template>
       <span class="key" :title="tipText(TO_TEXT_PLACES_TIP)">places {{ ann.lastToText.record.places.length }}</span>
+      <span v-if="ann.lastToText.record.auto?.length" class="key" data-testid="notice-to-text-auto-match"
+            :title="tipText(TO_TEXT_AUTO_TIP)">auto_match: false</span>
       <button type="button" class="ok" data-testid="notice-to-text-undo" :disabled="openDrafts.length > 0"
               :title="tipText(openDraftsTip(openDrafts) ?? (renamedTo === null ? TO_TEXT_UNDO_TIP : RENAME_UNDO_TIP))"
               @click="undoToText">undo</button>
@@ -85,6 +98,9 @@
  * - 标注读不到(标注目录不在 / 读失败);
  * - data_fingerprint mismatched:标注是对着另一份训练段副本做的(或本机副本没有指纹)。只报出来,图照常显示;
  * - conflict:两台机器同步前改了同一个对象,后改的那次生效。每条冲突只提示一次,点 ok 后不再出现;
+ * - same_name:这个浏览器第一次读到标注时,主动引用的字和已有特征(有框、属性或定义的)同名的,列出特征名和处数:这几处
+ *   算到了那个特征上(升级时的同名,规格 `.scratch/feature-unification/spec.md` 第 5 节;规则见
+ *   annotate/featureRecords.ts 的 upgradeSameName)。不拦,点 ok 后不再出现;
  * - url:直达链接没跟成(股票代码、样本编号或 pattern 不存在,认不出的写法,或要落在 compare 却用不了),
  *   一直显示到点 ok;
  * - save rejected:这次保存没通过后端的校验(比如另一台机器同步来的修改让这个框成了某个样本的成员框,
@@ -94,7 +110,8 @@
  *   的模块说明);再删一次换成新的,撤过、点 ok(放弃撤销)或刷新后消失。删的反馈行首上拨过切法时多一句
  *   annotated cut kept:切法记录是另一种记录,删反馈不删它(悬停写几份)。
  * - to text … undo(改原子的字 `rename` 时写 rename <旧字> → <新字> … undo,同一行、同一份记录):最近一次在侧栏 feedback 页
- *   把一个原子在所有地方一起退回普通文字(`all to text`)或换了字,写原子的字与改了几处,
+ *   把一个原子在所有地方一起退回普通文字(`all to text`)或换了字,写原子的字与改了几处(`all to text` 同一批关掉了
+ *   它那个特征的自动匹配时多写 auto_match: false,undo 一起重新打开),
  *   点 undo 另写一批换回(规则见 annotate/atomToText.ts);和 deleted … undo 同一份「最近一次」:再删、再退回就换成新的,
  *   撤过、点 ok 或刷新后消失。有面板开着没存时(stores/openDrafts.ts)undo 点不了,悬停写先存或关掉哪一样;撤完选中的
  *   样本 note 没改动的按存下的重开。
@@ -116,7 +133,7 @@ const openDrafts = useOpenDrafts()
 const fp = computed(() => ann.fingerprint)
 const mismatch = computed(() => !!fp.value && !fp.value.consistent)
 const shown = computed(() => mismatch.value || ann.newConflicts.length > 0 || !!ann.saveError || !!links.problem
-  || !!deleted.value || !!ann.lastToText || ann.status === 'unavailable' || ann.status === 'load_failed')
+  || !!deleted.value || !!ann.lastToText || !!ann.sameName || ann.status === 'unavailable' || ann.status === 'load_failed')
 
 const CONFLICT_TIP = bi('both machines changed the same object before syncing; the later change is in effect',
   '两台机器在同步前改了同一个对象；后改的那次生效')
@@ -127,12 +144,24 @@ const UNDO_TIP = bi('undo the last delete: puts the deleted objects back under t
   + 'changes made since then are kept',
                     '撤销最近一次删除：把删掉的对象按原来的编号放回；之后做的修改都保留')
 const BOXES_TIP = bi('boxes deleted with it', '跟它一起删掉的框')
-const TO_TEXT_TIP = bi('the last all to text: this 原子 was turned back into plain words in every place that used it '
-  + '(blind marks kept it)',
-                       '最近一次 all to text：这个原子在所有用到它的地方退回了普通文字（盲看标记照原样留着）')
+const TO_TEXT_TIP = bi('the last all to text: the 主动引用 with these words were turned back into plain words in every place '
+  + '(blind marks kept them), and the 自动匹配 of their 特征 was turned off',
+                       '最近一次 all to text：这几个字的主动引用在所有地方退回了普通文字（盲看标记照原样留着），它们那个特征的'
+  + '自动匹配关掉了')
+const TO_TEXT_AUTO_TIP = bi('auto_match: false — the 特征 now counts only where marked by hand; undo turns its 自动匹配 back on',
+                            'auto_match: false：这个特征现在只有亲手标的才算；undo 会把自动匹配一起重新打开')
+const SAME_NAME_TIP = bi('same_name: in these places words you marked by hand (主动引用) have the same name as a 特征 you '
+  + 'already had, so they count as that 特征 (same name, same 特征). Nothing was changed; if they are not the same thing, '
+  + 'take those places out with to text',
+                         'same_name：这几处你亲手标的字（主动引用）和你已有的一个特征同名，所以算到了那个特征上（同名就是同一个'
+  + '特征）。什么都没改；不是同一样东西的话，用 to text 把这几处退掉')
+const SAME_NAME_PLACES_TIP = bi('places that count as this 特征 this way (feedback, samples, blind marks)',
+                                '这样算到这个特征上的处数（feedback、sample、盲看标记）')
+const SAME_NAME_OK_TIP = bi('seen; do not show this again in this browser', '看过了；这个浏览器里不再显示')
 const TO_TEXT_PLACES_TIP = bi('places changed (feedback and samples)', '改了的处数（feedback 与 sample）')
-const TO_TEXT_UNDO_TIP = bi('make it a 原子 again in those places (lines changed since then are left as they are)',
-                            '在那几处恢复成原子（之后又改过的行不动）')
+const TO_TEXT_UNDO_TIP = bi('bring the 主动引用 back in those places (lines changed since then are left as they are) and turn '
+  + 'the 自动匹配 of their 特征 back on',
+                            '在那几处恢复主动引用（之后又改过的行不动），并重新打开它们那个特征的自动匹配')
 const TO_TEXT_OK_TIP = bi('hide; this all to text can no longer be undone', '收起；这次 all to text 就不能再撤销了')
 /** 最近一次是改原子的字时的新字;是退回普通文字(或没有)时为 null */
 const renamedTo = computed<string | null>(() => ann.lastToText?.record.to ?? null)
