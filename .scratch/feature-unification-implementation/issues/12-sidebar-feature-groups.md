@@ -1,7 +1,8 @@
 # 侧栏 `feedback` 页按特征分组
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-06 parallel-tickets ticket-12 @ worktree impl/12-sidebar-feature-groups
 Blocked by: 10
 
 ## Purpose
