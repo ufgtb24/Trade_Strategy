@@ -30,8 +30,12 @@
  * - pattern 页的 definition:写进这个 pattern(空着就拿掉定义);
  * - 点开的计数(openCount):pattern 页上同时只点开一个数,换当前 pattern 时收起。
  *
- * 合并与拆回:合并是一批操作(改写涉及的框、删掉被并的词)。还能拆回的合并由后端从标注文件里认出来
- * (读结果的 merges),刷新、换机器后照样能拆回;拆回再写一批,把词用原编号放回、把框改回去。
+ * 合并与拆回(规格 `.scratch/feature-unification/spec.md` 第 6 节;一批改什么、怎么拆回见 annotate/featureMerge.ts):合并是
+ * 一批操作(改写涉及的框、原话里主动引用被并特征的字换成留下那个的名字、删掉被并的特征)。还能拆回的合并由后端从标注
+ * 文件里认出来(读结果的 merges),刷新、换机器后照样能拆回;拆回再写一批,把特征用原编号放回、框和原话改回去。合并也进
+ * 「最近一次」(lastMerge,和删除、退回、改名共用一份,见下),图上方一行 merge … undo 当场撤:被并的特征没有框和属性、
+ * 主动引用只在盲看标记里时,后端认不出那一批,只有这一条路能撤。拆回、撤销时被并的特征原来的名字已被别的特征叫着
+ * 就不做(unmergeBlocked)。
  *
  * 删空着的特征(deleteFeature,特征页的 delete):只有没有框、属性、定义、主动引用、也没对到 node 的特征能删,一批只删
  * 这一条记录;可撤,撤销放在「最近一次删除」里(见下「删样本与撤销删除」)。拦在页面这一层:对到 node 记在 app 的
@@ -71,8 +75,11 @@
  *   并把这几处主动引用它的字换成新名字(可选先把能标的没标旧名标上),盲看标记照原样;记在同一份 lastToText 里(记录带
  *   to、feature),界面上一行 rename … undo;
  * - undoToText 另写一批换回(只换现在还是退回或改名后那样的行;改名的连同特征名改回);
- * - 「最近一次」只有一份:退回、改名之后再删东西,换成那次删除(lastToText 清掉),删了之后再退回、改名同样换掉
- *   lastDeletion;撤过、点 ok、这次退回或改名没保存成或刷新后消失。
+ * - 写着旧名的主动引用一键换成现名(toCurrentName,侧栏特征组组头、特征页的 `to current`;改哪几处见
+ *   annotate/featureRename.ts 的 currentNameOps):同一批把能改的记录里照名字历史认到这个特征的旧名换成它现在的名字,
+ *   盲看标记照原样;记在同一份 lastToText 里(记录带 to、former),界面上一行 to current … undo;
+ * - 「最近一次」只有一份:删除(lastDeletion)、退回与改名(lastToText)、合并(lastMerge)三样里新的一样换掉另外两样;
+ *   撤过、点 ok、这次动作没保存成或刷新后消失。
  *
  * 保存时补建特征记录(规格 `.scratch/feature-unification/spec.md` 第 5 节;哪些名字建、哪些不建见
  * annotate/featureRecords.ts):每次保存,被主动引用、却没有特征记录的说法各建一条只有名字的特征,和那次保存同一批。
@@ -95,11 +102,11 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
 import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
-  findCut, findFeedback, findSample, linesNodes, linesNote, mergePlan, mergeRecords, newId, sameSampleNote, sampleValue,
+  findCut, findFeedback, findSample, linesNodes, linesNote, newId, sameSampleNote, sampleValue,
   toggleAttr, withSampleNote,
-  toggleParent, unmergedBox, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
+  toggleParent, isAtomPart, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
-  type MergePlan, type MergeRecord, type NoteContent, type NoteExit, type ParentRow,
+  type NoteContent, type NoteExit, type ParentRow,
 } from '../annotate/model'
 import { draftToFeedback, saveProblems, type FeedbackDraft } from '../annotate/feedback'
 import type { LineShareWrite } from '../annotate/sharedLines'
@@ -109,7 +116,11 @@ import type { Bi } from '../i18n/tipText'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
-import { renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked } from '../annotate/featureRename'
+import {
+  currentNameOps, currentNameRecord, renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked,
+} from '../annotate/featureRename'
+import { mergeOps, mergeRecordOf, mergeRecords, mergeSides, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
+import { trimName } from '../annotate/mentions'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
   wordIsNew, type SameName,
@@ -286,6 +297,9 @@ export interface LastDeletion {
  */
 export interface LastToText { record: ToTextRecord; intent: Intent }
 
+/** 最近一次合并(可撤):那次合并的记录(annotate/featureMerge.ts 的 MergeRecord,点的那一刻算的)与保存它的意图。 */
+export interface LastMerge { record: MergeRecord; intent: Intent }
+
 /** 由删除那一批操作(在 r 上算出的)和删前的状态,记下删前的值与顺带拿掉的那几项;什么都没删为 null。 */
 function deletionRecord(r: AnnRead, ops: readonly AnnOp[], intent: Intent): LastDeletion | null {
   const rec: LastDeletion = { removed: [], members: [], attach: [], intent }
@@ -302,6 +316,25 @@ function deletionRecord(r: AnnRead, ops: readonly AnnOp[], intent: Intent): Last
     }
   }
   return rec.removed.length ? rec : null
+}
+
+/**
+ * 亲手标时选了另起新特征的名字(草稿的 fresh,原话编辑器标旧名时选 new 等)里,要存的这份原话里还标着的那些(按 fresh 的
+ * 先后;撤销掉的标记不算)。
+ */
+function freshIn(fresh: readonly string[], lines: readonly { body: readonly AnnBodyPart[] }[] | undefined): string[] {
+  const marked = new Set((lines ?? []).flatMap(l => l.body.filter(isAtomPart).map(a => a.atom)))
+  return fresh.filter(n => marked.has(n))
+}
+
+/**
+ * 另起的新特征的写操作(在 r 上算,存反馈、样本 note 时接在那一批前面):made 里每个名字建一条只有名字的特征(编号在动作
+ * 发生时取定);保存时已有特征叫这个名字的不建(同名就是同一个特征)。规格 `.scratch/feature-unification/spec.md` 第 6 节
+ * 「用户此刻亲手标一个旧名时」选另起:建出来之后写着这个名字的主动引用都按现在的名字算它。
+ */
+function freshOps(r: AnnRead, made: readonly { name: string; id: string }[]): AnnOp[] {
+  return made.filter(m => !r.state.features.some(f => trimName(f.name) === m.name))
+    .map(m => ({ kind: 'feature' as const, id: m.id, base: null, value: featureValue({ id: m.id, name: m.name }) }))
 }
 
 /**
@@ -455,6 +488,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   const ack = ref<Set<string>>(loadAck())
   const lastDeletion = shallowRef<LastDeletion | null>(null)       // 最近一次删除(可撤),见模块说明
   const lastToText = shallowRef<LastToText | null>(null)           // 最近一次退回或特征改名(可撤),见模块说明
+  const lastMerge = shallowRef<LastMerge | null>(null)             // 最近一次合并(可撤),见模块说明
   const sameName = shallowRef<SameName[] | null>(null)               // 升级时的同名(没有或看过为 null),见模块说明
   /** 每个意图预留的补建序号(commit 时取定;保存完拿掉),见模块说明「保存时补建特征记录」 */
   const reserved = new Map<Intent, number[]>()
@@ -531,11 +565,13 @@ export const useAnnotationStore = defineStore('annotation', () => {
         // 这次删除、退回保存时已没什么可改(别处已删掉、改掉):不留可撤的记录
         if (!ops.length && lastDeletion.value?.intent === it) lastDeletion.value = null
         if (!ops.length && lastToText.value?.intent === it) lastToText.value = null
+        if (!ops.length && lastMerge.value?.intent === it) lastMerge.value = null
         try {
           if (ops.length) server.value = await postAnnotationBatch(ops)
         } catch (e: any) {
           if (lastDeletion.value?.intent === it) lastDeletion.value = null     // 删除没保存成:没什么可撤
           if (lastToText.value?.intent === it) lastToText.value = null         // 退回没保存成:没什么可撤
+          if (lastMerge.value?.intent === it) lastMerge.value = null           // 合并没保存成:没什么可撤
           saveError.value = e instanceof AnnotationSaveError ? e.reasons
             : [{ code: 'save_failed', message: String(e?.message ?? e) }]
           if (e?.status === 503) status.value = 'unavailable'
@@ -740,16 +776,21 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * 不要求 compare:只改字、标原子、整行挑来在 annotate 下照样存得了;切法记录只在有这只股票的现算结果时才会有。
    * 返回存没存(样本找不到、还没读到标注时不存)。
    */
-  function saveSampleNote(sampleId: string, content: NoteContent, cuts: readonly CutWrite[] = []): boolean {
+  function saveSampleNote(sampleId: string, content: NoteContent, cuts: readonly CutWrite[] = [],
+                          fresh: readonly string[] = []): boolean {
     const hit = state.value ? findSample(state.value, sampleId) : null
     if (!machine.value || !hit) return false
     const symbol = hit.chart.symbol
-    const cutOps = cutOpsFor(symbol, cuts, machine.value, takeSeqs(cuts.filter(c => c.id === null && c.value).length))
+    const names = freshIn(fresh, content.lines)
+    const seqs = takeSeqs(cuts.filter(c => c.id === null && c.value).length + names.length)
+    const made = names.map((name, k) => ({ name, id: newId('w', machine.value!, seqs[seqs.length - names.length + k]) }))
+    const cutOps = cutOpsFor(symbol, cuts, machine.value, seqs.slice(0, seqs.length - names.length))
     const write = sampleIntent(sampleId, x => withSampleNote(x, content))
     commit((r) => {
       const h = findSample(r.state, sampleId)
       if (!h) return []
-      return [...(sameSampleNote(h.chart.symbol, h.sample, content) ? [] : write(r)), ...cutWriteOps(r, cutOps)]
+      const ops = [...(sameSampleNote(h.chart.symbol, h.sample, content) ? [] : write(r)), ...cutWriteOps(r, cutOps)]
+      return ops.length ? [...freshOps(r, made), ...ops] : []
     })
     return true
   }
@@ -843,7 +884,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * pattern)。保存时已不在、不是用户自己挑的、没有那一行的跳过。
    */
   function saveFeedback(draft: FeedbackDraft & { id?: string }, others: readonly string[] = [],
-                        cuts: readonly CutWrite[] = [], lineShares: readonly LineShareWrite[] = []): string | null {
+                        cuts: readonly CutWrite[] = [], lineShares: readonly LineShareWrite[] = [],
+                        fresh: readonly string[] = []): string | null {
     if (!machine.value || !state.value || saveProblems(draft, !!draft.id).length) return null
     const v = useViewStore()
     const run = v.comparing && v.symbol === draft.symbol && v.linkedRun?.symbol === draft.symbol ? v.linkedRun : null
@@ -857,8 +899,10 @@ export const useAnnotationStore = defineStore('annotation', () => {
       if (!old || old.chart.symbol !== draft.symbol || old.feedback.source !== 'picked'
           || old.feedback.pattern !== pattern) return null
     }
-    const fresh = cuts.filter(c => c.id === null && c.value).length
-    const seqs = takeSeqs((id ? 0 : 1) + fresh)
+    const names = freshIn(fresh, draft.lines)
+    const seqs = takeSeqs((id ? 0 : 1) + cuts.filter(c => c.id === null && c.value).length + names.length)
+    const made = names.map((name, k) => ({ name, id: newId('w', machine.value!, seqs[seqs.length - names.length + k]) }))
+    seqs.splice(seqs.length - names.length)
     if (!id) id = newId('f', machine.value, seqs.shift()!)
     const fid = id
     const cutOps = cutOpsFor(draft.symbol, cuts, machine.value, seqs)
@@ -889,7 +933,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
       }
       ops.push(...lineShareOps(r, fid, lineShares))
       ops.push(...cutWriteOps(r, cutOps))
-      return ops
+      return ops.length ? [...freshOps(r, made), ...ops] : []
     })
     return fid
   }
@@ -935,7 +979,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     const r = view.value
     if (!r) return
     const rec = deletionRecord(r, it(r), it)
-    if (rec) { lastDeletion.value = rec; lastToText.value = null }
+    if (rec) { lastDeletion.value = rec; lastToText.value = null; lastMerge.value = null }
     commit(it)
   }
 
@@ -981,6 +1025,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     }
     lastToText.value = { record, intent: it }
     lastDeletion.value = null
+    lastMerge.value = null
     commit(it)
   }
 
@@ -1034,8 +1079,25 @@ export const useAnnotationStore = defineStore('annotation', () => {
     const it: Intent = rr => renameOps(rr, fid, name, markFirst)
     lastToText.value = { record, intent: it }
     lastDeletion.value = null
+    lastMerge.value = null
     commit(it)
     return 'ok'
+  }
+
+  /**
+   * 写着旧名的主动引用一键换成现名(侧栏特征组组头、特征页的 `to current`;规格 `.scratch/feature-unification/spec.md` 第 6 节、
+   * D14;换哪几处见 annotate/featureRename.ts 的 currentNameOps):同一批把能改的记录里照名字历史认到 fid 的旧名换成它现在的
+   * 名字,盲看标记照原样。可撤,和退回、改名同一份「最近一次」(lastToText,记录带 to、former)。一处可换的都没有时不做事。
+   */
+  function toCurrentName(fid: string): void {
+    const r = view.value
+    const record = r ? currentNameRecord(r, fid) : null
+    if (!record) return
+    const it: Intent = rr => currentNameOps(rr, fid)
+    lastToText.value = { record, intent: it }
+    lastDeletion.value = null
+    lastMerge.value = null
+    commit(it)
   }
 
   /**
@@ -1054,40 +1116,38 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
-  function previewMerge(from: string, into: string): MergePlan | null {
-    return state.value ? mergePlan(state.value, from, into) : null
-  }
-
-  /** 把 from 并进 into:同一批改写涉及的框、删掉 from(后端据这一批认出合并,拆回时用)。 */
+  /**
+   * 把 from 并进 into(一批改什么见 annotate/featureMerge.ts 的 mergeOps):同一批改写涉及的框、把原话里主动引用 from 的字
+   * 换成 into 的名字、删掉 from(后端据这一批认出合并,拆回时用)。记进「最近一次」(lastMerge,换掉上一次删除、退回或
+   * 改名的记录),图上方可撤。两个不都在、或是同一个时不做事。
+   */
   function applyMerge(from: string, into: string): void {
-    if (!state.value?.features.some(f => f.id === from) || from === into) return
+    const r = view.value
+    const record = r ? mergeRecordOf(r, from, into) : null
+    if (!r || !record || mergeSides(r, from, into).from.pattern) return
     pendingMerge.value = null
-    commit((r) => {
-      const plan = mergePlan(r.state, from, into)
-      return [
-        ...plan.changes.map(c => ({ kind: 'box' as const, id: c.after.id, base: baseOf(r, 'box', c.after.id),
-                                    value: boxValue(c.symbol, c.after) })),
-        { kind: 'feature', id: from, base: baseOf(r, 'feature', from), value: null },
-      ]
-    })
+    const it: Intent = rr => mergeOps(rr, from, into)
+    lastMerge.value = { record, intent: it }
+    lastDeletion.value = null
+    lastToText.value = null
+    commit(it)
   }
 
-  /** 拆回一次合并:被并的词用原编号放回词表,当时改过的框改回去(之后又动过的框只改回特征和属性)。 */
+  /** 拆回读结果里的第 i 条合并(annotate/featureMerge.ts 的 unmergeOps:特征放回、框和原话改回)。被并的特征原来的名字
+   *  已被别的特征叫着时不做(unmergeBlocked),保存时再判一次。最近一次合并就是它时,那一行一起收掉。 */
   function unmerge(i: number): void {
     const rec = merges.value[i]
-    if (!rec) return
-    commit((r) => {
-      const ops: AnnOp[] = []
-      if (!r.state.features.some(f => f.id === rec.from.id)) {
-        ops.push({ kind: 'feature', id: rec.from.id, base: baseOf(r, 'feature', rec.from.id), value: featureValue(rec.from) })
-      }
-      for (const c of rec.changes) {
-        const hit = findBox(r.state, c.after.id)
-        const next = hit ? unmergedBox(c, hit.box, rec.from.id, rec.into) : null
-        if (hit && next) ops.push({ kind: 'box', id: next.id, base: baseOf(r, 'box', next.id), value: boxValue(hit.chart.symbol, next) })
-      }
-      return ops
-    })
+    if (!rec || (state.value && unmergeBlocked(state.value, rec))) return
+    if (lastMerge.value?.record.from.id === rec.from.id) lastMerge.value = null
+    commit(r => unmergeOps(r, rec))
+  }
+
+  /** 撤销最近一次合并(同拆回,用点 merge 那一刻记下的记录);撤过就不能再撤。unmergeBlocked 时不撤。 */
+  function undoMerge(): void {
+    const rec = lastMerge.value
+    if (!rec || (state.value && unmergeBlocked(state.value, rec.record))) return
+    lastMerge.value = null
+    commit(r => unmergeOps(r, rec.record))
   }
 
   // ── 选中、提示 ──
@@ -1173,10 +1233,10 @@ export const useAnnotationStore = defineStore('annotation', () => {
     tab, tool, toggleTool, renaming, nameFocus, merges, pendingMerge, daysBySymbol,
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
-    toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
+    toggleBoxParent, renameFeature, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
-    lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
+    lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, reopenAutoMatch, sameName, ackSameName,
   }
 })

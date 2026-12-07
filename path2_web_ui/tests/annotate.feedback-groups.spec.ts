@@ -41,8 +41,8 @@ describe('一条反馈落进哪几组(groupsOf)', () => {
     const f = withLines('f-pc-1', [
       { body: [{ atom: '持续放量' }, '之后回吐过半'], nodes: [{ node: 'step', seen: [], ver: 'v1' }] }])
     expect(groupsOf(f, REFS)).toEqual([
-      { kind: 'feature', key: 'feature:持续放量', text: '持续放量', fids: ['w-1'], nodes: [], marked: true },
-      { kind: 'feature', key: 'feature:回吐过半', text: '回吐过半', fids: ['w-2'], nodes: [], marked: false }])
+      { kind: 'feature', key: 'feature:持续放量', text: '持续放量', fids: ['w-1'], nodes: [], marked: true, former: false },
+      { kind: 'feature', key: 'feature:回吐过半', text: '回吐过半', fids: ['w-2'], nodes: [], marked: false, former: false }])
   })
 
   it('同一个特征在一条里引用了两次(同一行或两行,一处标了一处没标):只进一次,算主动引用;有引用的行不再按行成组', () => {
@@ -61,11 +61,11 @@ describe('一条反馈落进哪几组(groupsOf)', () => {
       ['f-pc-3/1', 'line'], ['feature:派发', 'feature'], ['f-pc-3/3', 'line']])
   })
 
-  it('写着旧名的主动引用进现在那个特征的组;没接上特征的主动引用按它的字成组(fids 为空);只是普通字的旧名不算', () => {
+  it('写着旧名的主动引用进现在那个特征的组、标出 former;没接上特征的主动引用按它的字成组(fids 为空);只是普通字的旧名不算', () => {
     const f = withLines('f-pc-4', [{ body: [{ atom: '稳定' }, '，', { atom: '大阴线' }, '，稳定'] }])
     expect(groupsOf(f, REFS)).toEqual([
-      { kind: 'feature', key: 'feature:企稳', text: '企稳', fids: ['w-4'], nodes: [], marked: true },
-      { kind: 'feature', key: 'feature:大阴线', text: '大阴线', fids: [], nodes: [], marked: true }])
+      { kind: 'feature', key: 'feature:企稳', text: '企稳', fids: ['w-4'], nodes: [], marked: true, former: true },
+      { kind: 'feature', key: 'feature:大阴线', text: '大阴线', fids: [], nodes: [], marked: true, former: false }])
   })
 
   it('同名的两条特征(两台机器各建了一条)是一组,两个编号都在;自动匹配关着的不算', () => {
@@ -73,7 +73,7 @@ describe('一条反馈落进哪几组(groupsOf)', () => {
                                          { id: 'w-3', name: '派发', auto_match: false }] }
     const f = withLines('f-pc-5', [{ body: ['放量', { atom: '放量' }, '后派发'] }])
     expect(groupsOf(f, refs)).toEqual([
-      { kind: 'feature', key: 'feature:放量', text: '放量', fids: ['w-1', 'w-9'], nodes: [], marked: true }])
+      { kind: 'feature', key: 'feature:放量', text: '放量', fids: ['w-1', 'w-9'], nodes: [], marked: true, former: false }])
   })
 
   it('没有引用的一行:共享的按共享标识,不共享的按「编号/第几行」(从 1 起);只有行首没写字的也算一行', () => {
@@ -82,16 +82,16 @@ describe('一条反馈落进哪几组(groupsOf)', () => {
       { body: [], nodes: [{ node: 'plateau', seen: [], ver: 'v1' }] },
       { body: ['平台太宽'] }])
     expect(groupsOf(f, REFS)).toEqual([
-      { kind: 'line', key: 'i-pc-9', text: '阶跃太短', fids: [], nodes: [], marked: false },
-      { kind: 'line', key: 'f-pc-6/2', text: '', fids: [], nodes: [], marked: false },
-      { kind: 'line', key: 'f-pc-6/3', text: '平台太宽', fids: [], nodes: [], marked: false }])
+      { kind: 'line', key: 'i-pc-9', text: '阶跃太短', fids: [], nodes: [], marked: false, former: false },
+      { kind: 'line', key: 'f-pc-6/2', text: '', fids: [], nodes: [], marked: false, former: false },
+      { kind: 'line', key: 'f-pc-6/3', text: '平台太宽', fids: [], nodes: [], marked: false, former: false }])
   })
 
   it('旧反馈:一个旧 issue 一组(组名 issue 值,不带的是编号),带 note 与点出的 node;note 里写到特征名也照旧', () => {
     expect(groupsOf(fb('f-pc-7', { note: '派发后追高', nodes: ['step'], issue: 'i-pc-1' }), REFS))
-      .toEqual([{ kind: 'issue', key: 'i-pc-1', text: '派发后追高', fids: [], nodes: ['step'], marked: false }])
+      .toEqual([{ kind: 'issue', key: 'i-pc-1', text: '派发后追高', fids: [], nodes: ['step'], marked: false, former: false }])
     expect(groupsOf(fb('f-pc-8', { note: '太晚' }), REFS))
-      .toEqual([{ kind: 'issue', key: 'f-pc-8', text: '太晚', fids: [], nodes: [], marked: false }])
+      .toEqual([{ kind: 'issue', key: 'f-pc-8', text: '太晚', fids: [], nodes: [], marked: false, former: false }])
     expect(groupsOf(fb('f-pc-9', { note: '空行', lines: [] }), REFS).map(g => g.key)).toEqual(['f-pc-9'])   // lines 为空按旧形状
   })
 })
@@ -117,6 +117,14 @@ describe('按特征分组(feedbackGroups)', () => {
       ['i-pc-1', 'issue', ['f-pc-3', 'f-pc-4']],
       ['f-pc-5', 'issue', ['f-pc-5']]])
     expect(gs.map(g => g.autoOnly)).toEqual([[], ['f-pc-1'], ['f-pc-1'], [], [], [], []])
+    expect(gs.map(g => g.former)).toEqual([[], [], [], [], [], [], []])
+  })
+
+  it('写着旧名的主动引用:那几处记在 former 里(和写着现名的同一组)', () => {
+    const rows = [row('AAA', withLines('f-pc-1', [{ body: [{ atom: '稳定' }] }])),
+                  row('BBB', withLines('f-pc-2', [{ body: [{ atom: '企稳' }] }]))]
+    const [g] = feedbackGroups(rows, REFS)
+    expect([g.key, g.rows.map(r => r.feedback.id), g.former]).toEqual(['feature:企稳', ['f-pc-1', 'f-pc-2'], ['f-pc-1']])
   })
 
   it('只有自动匹配、没有主动引用的特征也成组;自动匹配关着就没有这一组;退出的那处不进组', () => {

@@ -38,9 +38,12 @@ export interface ToTextPlace { kind: 'feedback' | 'sample'; id: string; lines: T
  * 一次退回或特征改名(同一份「最近一次」):atom 是记下的名字(撤销那一行显示它;改名时是原来的名字),places 是改了
  * 哪几条记录(撤销照它换回);auto 是退回时同一批关掉自动匹配的特征(本来开着的,或连同关着的开关新建的;撤销时重新
  * 打开,见 stores/annotation.ts 的 atomToText)。改名时另有 to(新名字)、feature(改了名的特征编号,撤销时把名字改回
- * atom)、n(换了几处引用的字,一处 = 一处引用;见 annotate/featureRename.ts)。
+ * atom)、n(换了几处引用的字,一处 = 一处引用;见 annotate/featureRename.ts)。写着旧名的主动引用换成现名时另有 to
+ * (现在的名字)与 former(恒为 true),atom 是换掉的旧名,不带 feature(撤销不动特征名)。
  */
-export interface ToTextRecord { atom: string; places: ToTextPlace[]; to?: string; auto?: string[]; feature?: string; n?: number }
+export interface ToTextRecord {
+  atom: string; places: ToTextPlace[]; to?: string; auto?: string[]; feature?: string; n?: number; former?: true
+}
 
 /** 一行原话里有没有写着 words 里任一个字的主动引用。 */
 const hasAny = (body: readonly AnnBodyPart[], words: readonly string[]) => words.some(w => bodyHasAtom(body, w))

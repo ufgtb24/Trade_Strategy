@@ -43,7 +43,7 @@
         <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
         <LinesEditor ref="editor" :lines="sn.draft.lines" :cur="sn.draft.cur" :ops="sn.lineOps" tid="sample"
                      :heads="sn.heads" :head-ops="sn.headOps" :history-key="sn.opens" :hints="sn.hints"
-                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" :places="places" />
+                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" :places="places" :fresh="sn.draft.fresh" />
 
         <div v-if="sn.dirty || shownProblems.length" class="ann-hdr smp-foot" data-testid="sample-note-foot">
           <template v-if="shownProblems.length">

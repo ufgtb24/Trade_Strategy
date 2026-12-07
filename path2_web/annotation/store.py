@@ -42,8 +42,9 @@
   按框认出了就不再按引用认。
 那一批只有这一条删除的(被并的词只在改不了的盲看标记里被引用,或合并的那台机器当时一处引用、一个框都看不到),
 认不出并进了谁,和单独删掉一个词分不开。
-- merges(还能拆回的合并):按框认出的,并且这个词从那以后没有再放回词表(放回过又删掉的,那次合并不再列)。每条
-  带上被删的词、并进的词和那些框改前改后的值,任何机器、刷新之后都能拆回。
+- merges(还能拆回的合并):两种形状认出的都算,并且这个词从那以后没有再放回词表(放回过又删掉的,那次合并不再列)。
+  每条带上被删的词、并进的词、那些框改前改后的值,以及同一批里原话少了写着它名字的原子的那几条反馈、样本、pattern
+  (改前改后的值;没有就不带这一项),任何机器、刷新之后都能拆回:框改回去,原话里换掉的字换回来。
 - name_history(名字历史){features, by_name}:
   · features:[{id, former_names, deleted?, survivor?}],改过名或已删的词,按词第一次出现的先后。former_names 是它
     以前叫过的名字,按第一次叫的先后、不重复:还在的词不含现在的名字,已删的是它叫过的全部名字。deleted 只存 true。
@@ -362,7 +363,7 @@ class _Replay:
     conflicts: list = field(default_factory=list)
     unsynced: list = field(default_factory=list)
     merges: list = field(default_factory=list)          # 认出的合并,按重放先后(read_annotations 再筛还能拆回的)
-    last_merge: dict = field(default_factory=dict)      # 词编号 → 最后一次按框合并掉它的那条;写回就拿掉
+    last_merge: dict = field(default_factory=dict)      # 词编号 → 最后一次合并掉它的那条(按框或按引用);写回就拿掉
     blind: dict = field(default_factory=dict)           # 盲看标记编号 → 它第一次以盲看标记(source 不是 picked)出现时的值
     names: dict = field(default_factory=dict)           # 词编号 → 它叫过的名字,按第一次叫它的先后、不重复
     merged_into: dict = field(default_factory=dict)     # 词编号 → 删掉它的那一批认出它并进了谁(按框或按引用);写回就拿掉
@@ -389,9 +390,11 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     - fingerprint:{local, local_error, local_error_bi, recorded: [{fingerprint, batches}], consistent}。local 是
       本机副本的指纹(读不到为 null,原因在 local_error,悬停说明的两版在 local_error_bi;读得到时两者都为 null);
       recorded 是各批记下的指纹及批数;有任何一批与本机不同,或本机读不到,consistent 为 false;
-    - merges:[{ref, machine, ts, feature, into, boxes: [{id, before, after}]}],还能拆回的合并(模块说明
-      「改名、合并与名字历史」):feature 是被删的词删之前的值,into 是并进的词,before / after 是那些框在这一批改前、
-      改后的值(带 symbol),按重放先后排;
+    - merges:[{ref, machine, ts, feature, into, boxes: [{id, before, after}], texts?: [{kind, id, before, after}]}],
+      还能拆回的合并(模块说明「改名、合并与名字历史」):feature 是被删的词删之前的值,into 是并进的词,boxes 的
+      before / after 是那些框在这一批改前、改后的值(带 symbol;按引用认出的合并可以没有框),texts 是同一批里原话少了
+      写着被删的词名字的原子的反馈、样本(带 symbol)、pattern 改前改后的值(kind 是 feedback / sample / pattern,
+      pattern 的 id 是名字;没有就不带),按重放先后排;
     - name_history:{features: [{id, former_names, deleted?, survivor?}], by_name: {旧名: [词编号…]}},同一节;
     - revs:{kind: {id: 最后一次修改的引用}},含已删的对象,写操作时取作 base;
     - next_seq:下一个可用的编号序号;
@@ -561,8 +564,8 @@ def _replay(batches: list[_Batch]) -> _Replay:
 
 def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
     """认出这一批里的合并:删掉一个词,同一批又把它的东西改指别的词(两种形状见模块说明「改名、合并与名字历史」)。
-    before 是这一批每个对象改前的值。先按框认,认出的进 merges(页面拆回用);认不出再按引用认
-    (_merged_by_mentions),只进名字历史。两种认出的都记进 merged_into。"""
+    before 是这一批每个对象改前的值。先按框认,认不出再按引用认(_merged_by_mentions)。两种认出的都进 merges
+    (页面拆回用,带上这一批里换掉它名字的原话,_merged_texts)、记进 merged_into。"""
     owners = None                                       # 这一批重放完时:名字 → 叫这个名字的词编号(用到才算)
     for i, op in enumerate(b.ops):
         old = before[("feature", op["id"])] if op["kind"] == "feature" else None
@@ -583,11 +586,7 @@ def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
         if into is None:
             into = next((k for x in boxes for k in x["after"].get("attrs", {}) if k not in x["before"].get("attrs", {})),
                         None)
-        if boxes and into is not None:
-            m = {"ref": f"{b.stem}#{i}", "machine": b.machine, "ts": b.ts, "feature": old, "into": into, "boxes": boxes}
-            r.merges.append(m)
-            r.last_merge[fid] = m
-        else:
+        if not (boxes and into is not None):
             if owners is None:
                 owners = {}
                 for (kind, oid), v in r.values.items():
@@ -595,7 +594,25 @@ def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
                         owners.setdefault(v["name"], []).append(oid)
             into = _merged_by_mentions(b, before, r.names.get(fid, ()), owners)
         if into is not None:
+            m = {"ref": f"{b.stem}#{i}", "machine": b.machine, "ts": b.ts, "feature": old, "into": into, "boxes": boxes}
+            texts = _merged_texts(b, before, r.names.get(fid, ()))
+            if texts:
+                m["texts"] = texts
+            r.merges.append(m)
+            r.last_merge[fid] = m
             r.merged_into[fid] = into
+
+
+def _lost_names(b: _Batch, before: dict, names):
+    """这一批里改了的、原话少了写着 names 里某个名字的原子的各条记录(带文字的种类,见 _TEXT_KEYS),按这一批里的先后:
+    逐条给出 (op, 改前的值, 各原子多出来的字数)。"""
+    for op in b.ops:
+        was, now = before[(op["kind"], op["id"])], op["value"]
+        if op["kind"] not in _TEXT_KEYS or was is None or now is None:
+            continue
+        old, new = _atom_counts(op["kind"], was), _atom_counts(op["kind"], now)
+        if any(n in old - new for n in names):
+            yield op, was, new - old
 
 
 def _merged_by_mentions(b: _Batch, before: dict, names, owners: dict) -> str | None:
@@ -603,15 +620,16 @@ def _merged_by_mentions(b: _Batch, before: dict, names, owners: dict) -> str | N
     原子。多出来的名字按这一批重放完时的词解(owners:名字 → 词编号);对到的词恰好一个才算,不止一个(重名,或换成
     了几个不同的词)就不认。返回并进的词编号,认不出为 None。"""
     targets: list = []
-    for op in b.ops:
-        was, now = before[(op["kind"], op["id"])], op["value"]
-        if op["kind"] not in _TEXT_KEYS or was is None or now is None:
-            continue
-        lost = _atom_counts(op["kind"], was) - _atom_counts(op["kind"], now)
-        gained = _atom_counts(op["kind"], now) - _atom_counts(op["kind"], was)
-        if any(n in lost for n in names):
-            targets += [t for n in gained for t in owners.get(n, ()) if t not in targets]
+    for _op, _was, gained in _lost_names(b, before, names):
+        targets += [t for n in gained for t in owners.get(n, ()) if t not in targets]
     return targets[0] if len(targets) == 1 else None
+
+
+def _merged_texts(b: _Batch, before: dict, names) -> list[dict]:
+    """这一批里原话少了写着被删的词叫过的名字(names)的原子的那几条反馈、样本、pattern:[{kind, id, before, after}],
+    改前改后的值(反馈、样本带 symbol),按这一批里的先后。拆回时照它把换掉的字换回来。"""
+    return [{"kind": op["kind"], "id": op["id"], "before": was, "after": op["value"]}
+            for op, was, _gained in _lost_names(b, before, names) if op["kind"] in ("feedback", "sample", "pattern")]
 
 
 def _atom_counts(kind: str, v: dict) -> Counter:

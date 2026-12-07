@@ -36,6 +36,7 @@ vi.mock('../src/api', async () => {
 })
 
 import { useAnnotationStore } from '../src/stores/annotation'
+import { mergeSides } from '../src/annotate/featureMerge'
 import { useViewStore } from '../src/stores/view'
 
 function emptyRead(state: Partial<AnnState> = {}): AnnRead {
@@ -149,8 +150,8 @@ describe('词表', () => {
 
   it('合并:先预览波及几个框;送出的一批改写涉及的框、删掉被并的词', async () => {
     const s = await ready(base())
-    const plan = s.previewMerge('w-pc-2', 'w-pc-1')!
-    expect([plan.box, plan.attr]).toEqual([1, 1])
+    const sides = mergeSides(s.view!, 'w-pc-2', 'w-pc-1')
+    expect([sides.from.box, sides.from.attr]).toEqual([1, 1])
     s.applyMerge('w-pc-2', 'w-pc-1')
     await s.flushed()
     const merged = fake.batches[0]
@@ -181,6 +182,93 @@ describe('词表', () => {
     ])
     expect(fake.read.state.charts).toEqual(before.state.charts)
     expect(s.merges).toEqual([])
+  })
+
+  it('合并进「最近一次」:undo 拆回(特征放回、框与原话改回);再删别的就换掉它', async () => {
+    const r = base()
+    r.state.features.push({ id: 'w-pc-5', name: '缩量' })
+    r.state.charts[0].feedback = [{ id: 'f-pc-6', pattern: 'p', app_id: 'a', app_ver: 'v', start: '2025-01-06', end: '2025-01-06',
+      target: 'point', source: 'picked', note: '又量大', lines: [{ body: ['又', { atom: '量大' }] }] }]
+    const before = structuredClone(r.state)
+    const s = await ready(r)
+    s.applyMerge('w-pc-2', 'w-pc-1')
+    expect(s.lastMerge?.record.from.name).toBe('量大')
+    expect(s.lastMerge?.record.places.map(p => p.id)).toEqual(['f-pc-6'])
+    await s.flushed()
+    expect(fake.read.state.charts[0].feedback[0].lines[0].body).toEqual(['又', { atom: '放量' }])
+    s.undoMerge()
+    await s.flushed()
+    expect(s.lastMerge).toBeNull()
+    expect(fake.read.state.charts).toEqual(before.charts)
+    expect(fake.read.state.features.map((f: any) => f.id).sort()).toEqual(['w-pc-1', 'w-pc-2', 'w-pc-5'])
+
+    s.applyMerge('w-pc-2', 'w-pc-1')
+    await s.flushed()
+    s.deleteFeature('w-pc-5', new Set())
+    expect(s.lastMerge).toBeNull()
+    expect(s.lastDeletion?.removed[0].id).toBe('w-pc-5')
+  })
+
+  it('最近一次合并:被并的那个原来的名字已被别的特征叫着时 undo 不拆', async () => {
+    const s = await ready(base())
+    s.applyMerge('w-pc-2', 'w-pc-1')
+    await s.flushed()
+    s.commit(() => [{ kind: 'feature', id: 'w-pc-9', base: null, value: { id: 'w-pc-9', name: '量大' } }])
+    await s.flushed()
+    const n = fake.batches.length
+    s.undoMerge()
+    await s.flushed()
+    expect(fake.batches.length).toBe(n)
+    expect(s.lastMerge).not.toBeNull()
+  })
+})
+
+describe('亲手标旧名时选了另起:存的时候同一批建新特征', () => {
+  /** 「企稳」以前叫「稳定」;样本 s-pc-1 */
+  function read(): AnnRead {
+    const r = emptyRead({ features: [{ id: 'w-pc-1', name: '企稳' }],
+      charts: [{ symbol: 'AAA', boxes: [], samples: [{ id: 's-pc-1', date: '2025-02-03', pattern: null, judgment: 'pos', members: [] }] }] })
+    r.name_history = { features: [{ id: 'w-pc-1', former_names: ['稳定'] }], by_name: { 稳定: ['w-pc-1'] } }
+    r.next_seq = 5
+    return r
+  }
+  const lines = [{ body: ['没有真的', { atom: '稳定' }] }]
+
+  it('原话里还标着的另起名字:同一批先建只有名字的特征(编号在动作时取定),再存样本', async () => {
+    const s = await ready(read())
+    s.saveSampleNote('s-pc-1', { lines }, [], ['稳定'])
+    await s.flushed()
+    expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}`)).toEqual(['feature:w-pc-5', 'sample:s-pc-1'])
+    expect(fake.batches[0][0].value).toEqual({ id: 'w-pc-5', name: '稳定' })
+  })
+
+  it('说不准是谁的旧名(两个还在的特征先后叫过)、只被已删的特征叫过的名字:另起的照建,各只建一条', async () => {
+    const r = read()
+    r.state.features.push({ id: 'w-pc-2', name: '箱体' }, { id: 'w-pc-3', name: '平台' })
+    r.name_history = { features: [{ id: 'w-pc-1', former_names: ['稳定'] }, { id: 'w-pc-2', former_names: ['震荡'] },
+                                  { id: 'w-pc-3', former_names: ['震荡'] }, { id: 'w-pc-4', former_names: ['大阴线'], deleted: true }],
+                       by_name: { 稳定: ['w-pc-1'], 震荡: ['w-pc-2', 'w-pc-3'] } }
+    const s = await ready(r)
+    s.saveSampleNote('s-pc-1', { lines: [{ body: [{ atom: '震荡' }, '和', { atom: '大阴线' }] }] }, [], ['震荡', '大阴线'])
+    await s.flushed()
+    const made = fake.batches[0].filter((o: AnnOp) => o.kind === 'feature').map((o: AnnOp) => o.value.name)
+    expect(made.sort()).toEqual(['大阴线', '震荡'])
+    expect(fake.batches[0].at(-1).kind).toBe('sample')
+  })
+
+  it('标记已撤掉、或保存时已有特征叫这个名字:不建', async () => {
+    const s = await ready(read())
+    s.saveSampleNote('s-pc-1', { lines: [{ body: ['没有真的稳定'] }] }, [], ['稳定'])
+    await s.flushed()
+    expect(fake.batches[0].map((o: AnnOp) => o.kind)).toEqual(['sample'])
+    const r = read()
+    r.state.features.push({ id: 'w-pc-2', name: '稳定' })
+    setActivePinia(createPinia())
+    fake.batches = []
+    const s2 = await ready(r)
+    s2.saveSampleNote('s-pc-1', { lines }, [], ['稳定'])
+    await s2.flushed()
+    expect(fake.batches[0].map((o: AnnOp) => o.kind)).toEqual(['sample'])
   })
 })
 
@@ -492,6 +580,22 @@ describe('反馈', () => {
        'reference'])
     expect(fake.read.state.charts[0].feedback).toHaveLength(1)
     expect(fake.read.state.charts[0].samples).toEqual([])
+  })
+
+  it('亲手标旧名时选了另起:反馈保存时同一批先建只有名字的特征(编号同一次取定),再存反馈', async () => {
+    const r = emptyRead({ patterns: [{ name: 'p' }], features: [{ id: 'w-pc-1', name: '企稳' }] })
+    r.name_history = { features: [{ id: 'w-pc-1', former_names: ['稳定'] }], by_name: { 稳定: ['w-pc-1'] } }
+    r.next_seq = 5
+    const s = await ready(r)
+    s.setCurrentPattern('p')
+    inCompare()
+    const reference = { node: 'step', spans: [['2025-01-03', '2025-01-03']] as [string, string][] }
+    const id = s.saveFeedback({ symbol: 'AAA', start: '2025-01-06', end: '2025-01-06', target: 'point', reference,
+                                lines: [{ body: ['没有真的', { atom: '稳定' }] }] } as any, [], [], [], ['稳定'])
+    expect(id).toBe('f-pc-5')
+    await s.flushed()
+    expect(fake.batches.at(-1)!.map((o: AnnOp) => `${o.kind}:${o.id}`)).toEqual(['feature:w-pc-6', 'feedback:f-pc-5'])
+    expect(fake.batches.at(-1)![0].value).toEqual({ id: 'w-pc-6', name: '稳定' })
   })
 
   it('改:同编号整条重写,base 取最新,app_ver 刷新为当前值;改成 range 去掉 family_start;以前存下的 answer 拿掉;别的 pattern 的不改', async () => {

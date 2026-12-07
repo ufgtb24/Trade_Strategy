@@ -27,7 +27,7 @@
           <button type="button" class="ann-btn" :title="tipText(USE_NAME_TIP)" @click="pickTyped">+</button>
           <button v-if="sel.box.feature" type="button" class="ann-btn" @click="ann.renaming = false">cancel</button>
         </div>
-        <FeatureSeen :items="naming.seen" tid="feature-seen" @pick="useFeature" />
+        <FeatureSeen :items="naming.seen" :reuse="reuseOf(hintPools.pool, query)" tid="feature-seen" @pick="useFeature" />
       </div>
       <div v-else class="ann-row">
         <b class="ann-biz" data-testid="box-feature">{{ feature?.name }}</b>
@@ -101,7 +101,7 @@
               <option v-for="f in attrChoices" :key="f.key" :value="f.text" />
             </datalist>
           </div>
-          <FeatureSeen :items="attrSeen" tid="attr-seen" @pick="it => addAttr(it.text)" />
+          <FeatureSeen :items="attrSeen" :reuse="reuseOf(hintPools.pool, attrDraft)" tid="attr-seen" @pick="it => addAttr(it.text)" />
         </div>
       </template>
 
@@ -140,7 +140,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
 import { attrState, attrWordsOf, chartParents, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
-import { namingHints, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
+import { namingHints, reuseOf, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
 import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
 import DefinitionField from './DefinitionField.vue'

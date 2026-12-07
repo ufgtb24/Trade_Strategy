@@ -1,7 +1,7 @@
 // features 页上和主动引用有关的两样(components/FeaturesPanel.vue;规格 `.scratch/feature-unification/spec.md` 第 4、8 节):
 // - 列出全部特征,含只有名字的(保存时补建出来的);
-// - 有主动引用的特征(盲看标记里的、写着旧名照名字历史认上的也算)自己的 merge 点不了,悬停写明为什么(中英两版);
-//   没有主动引用的照旧能选、能并,也能选有主动引用的那个当并进的目标;
+// - merge 对每个特征都能点(有主动引用的也能);预览两边各几个框、属性、主动引用,被并的那个盲看标记里还有时另写
+//   blind_kept;并进后原话里主动引用它的字换成留下那个的名字,盲看标记不动;
 // - 自动匹配关着的特征显示 auto_match: false,点了重新打开(只去掉开关,别的不动);开着时不显示。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -78,29 +78,110 @@ beforeEach(() => {
 })
 
 describe('features 页:主动引用与 merge', () => {
-  it('列出全部特征,含只有名字的;有主动引用的(含盲看标记里写着旧名的)merge 点不了,悬停写明;没有的照旧能并,也能并进有主动引用的那个', async () => {
+  it('列出全部特征,含只有名字的;有主动引用的(含盲看标记里写着旧名的)merge 照样能点,悬停是同一句', async () => {
     const w = await setup()
     expect(w.findAll('[data-testid^="feature-"][data-collapsed]').map(x => x.attributes('data-testid')))
       .toEqual(['feature-横盘', 'feature-持续阴跌', 'feature-企稳', 'feature-放量'])
-    expect(merge(w, '持续阴跌').attributes('disabled')).toBeDefined()
-    expect(merge(w, '持续阴跌').attributes('title')).toContain('marked by hand (主动引用) at 2 places')
-    expect(merge(w, '企稳').attributes('disabled')).toBeDefined()
-    expect(merge(w, '企稳').attributes('title')).toContain('at 1 place;')
-    expect(merge(w, '放量').attributes('disabled')).toBeUndefined()                      // 只有自动匹配上的字不算
-    expect(merge(w, '横盘').attributes('disabled')).toBeUndefined()
-    expect(merge(w, '横盘').attributes('title')).toBe('merge this 特征 into another: preview first, then merge')
-    tipLang.value = 'zh'
-    await nextTick()
-    expect(merge(w, '持续阴跌').attributes('title')).toBe('merge：这个特征暂时不能并进别的。原话里有 2 处亲手把字标成了它'
-      + '（主动引用）；合并现在只改框，那几处的字还写着被并掉的名字，从此接不上任何特征，也拆不回。要连原话里的引用一起换，'
-      + '等带引用的合并做好（票 16）再开。别的特征照样能并进它')
-    tipLang.value = 'en'
+    for (const name of ['横盘', '持续阴跌', '企稳', '放量']) {
+      expect(merge(w, name).attributes('disabled')).toBeUndefined()
+      expect(merge(w, name).attributes('title')).toBe('merge this 特征 into another: preview first, then merge')
+    }
+  })
+
+  it('预览两边各几个框、属性、主动引用;并进后原话里写着它的字换成留下那个的名字,框改指留下的,它被删掉', async () => {
+    const w = await setup()
+    await merge(w, '持续阴跌').setValue('w-pc-1')
+    const pv = w.get('[data-testid="merge-preview"]')
+    expect(pv.get('[data-testid="merge-from"]').text()).toContain('持续阴跌')
+    expect(pv.get('[data-testid="merge-from-boxes"]').text()).toBe('box×0 · attr×0')
+    expect(pv.get('[data-testid="merge-from-marked"]').text()).toBe('marked×2')
+    expect(pv.find('[data-testid="merge-from-blind"]').exists()).toBe(false)
+    expect(pv.get('[data-testid="merge-into"]').text()).toContain('横盘')
+    expect(pv.get('[data-testid="merge-into-boxes"]').text()).toBe('box×1 · attr×0')
+    expect(pv.get('[data-testid="merge-into-marked"]').text()).toBe('marked×0')
+    await w.get('[data-testid="merge-apply"]').trigger('click')
+    await useAnnotationStore().flushed()
+    expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}:${o.value === null ? 'del' : 'put'}`))
+      .toEqual(['feedback:f-pc-5:put', 'feedback:f-pc-6:put', 'feature:w-pc-2:del'])
+    const fb = (id: string) => fake.read.state.charts[0].feedback.find((f: any) => f.id === id)
+    expect(fb('f-pc-5').lines[0].body).toEqual([{ atom: '横盘' }])
+    expect(fb('f-pc-6').lines[0].body).toEqual(['又', { atom: '横盘' }, '放量'])
+    expect(fb('f-pc-6').note).toBe('又横盘放量')
+    expect(fb('f-pc-7').lines[0].body).toEqual([{ atom: '稳定' }])                 // 盲看标记不动
+  })
+
+  it('只在盲看标记里写着旧名的特征:预览写 blind_kept×1,并进后那一批只有一条删除', async () => {
+    const w = await setup()
+    await merge(w, '企稳').setValue('w-pc-1')
+    const pv = w.get('[data-testid="merge-preview"]')
+    expect(pv.get('[data-testid="merge-from-marked"]').text()).toBe('marked×1')
+    expect(pv.get('[data-testid="merge-from-blind"]').text()).toBe('blind_kept×1')
+    expect(pv.get('[data-testid="merge-from-blind"]').attributes('title')).toContain('connect to no 特征')
+    await w.get('[data-testid="merge-apply"]').trigger('click')
+    await useAnnotationStore().flushed()
+    expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}:${o.value === null ? 'del' : 'put'}`))
+      .toEqual(['feature:w-pc-3:del'])
+  })
+
+  it('被并的那个在 pattern 定义里有主动引用:预览另写 pattern_definition×1,merge 点不了、悬停写明,不写一批', async () => {
+    fake.read.state.patterns = [{ name: 'p', definition: '右侧持续阴跌', definition_lines: [{ body: ['右侧', { atom: '持续阴跌' }] }] }]
+    const w = await setup()
+    await merge(w, '持续阴跌').setValue('w-pc-1')
+    const pv = w.get('[data-testid="merge-preview"]')
+    expect(pv.get('[data-testid="merge-from-marked"]').text()).toBe('marked×2')
+    expect(pv.get('[data-testid="merge-from-pattern"]').text()).toBe('pattern_definition×1')
+    const btn = pv.get('[data-testid="merge-apply"]')
+    expect(btn.attributes('disabled')).toBeDefined()
+    expect(btn.attributes('title')).toMatch(/^merge: off for now — a pattern 定义 marks the first 特征 by hand/)
+    useAnnotationStore().applyMerge('w-pc-2', 'w-pc-1')
+    await useAnnotationStore().flushed()
+    expect(fake.batches).toEqual([])
+  })
+
+  it('有框的并进别的:框改指留下的,一批里先框后删', async () => {
+    const w = await setup()
     await merge(w, '横盘').setValue('w-pc-2')
-    expect(w.find('[data-testid="merge-preview"]').exists()).toBe(true)
     await w.get('[data-testid="merge-apply"]').trigger('click')
     await useAnnotationStore().flushed()
     expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}:${o.value === null ? 'del' : 'put'}`))
       .toEqual(['box:b-pc-1:put', 'feature:w-pc-1:del'])
+  })
+})
+
+describe('features 页:改名成别的特征以前的名字(名字被再用)', () => {
+  it('改成「稳定」(企稳以前的名字,盲看标记里还写着):改名确认里多一行 reused_name 1;企稳自己改回「稳定」时不列', async () => {
+    const w = await setup()
+    await blk(w, '横盘').get('[data-testid="rename"]').trigger('click')
+    await flushPromises()
+    await blk(w, '横盘').get('[data-testid="rename-input"]').setValue('稳定')
+    expect(blk(w, '横盘').get('[data-testid="rename-reuse"]').text()).toBe('reused_name 1')
+    expect(blk(w, '横盘').get('[data-testid="rename-reuse"]').attributes('title')).toMatch(/^reused_name: 1 place has 主动引用 written/)
+    await blk(w, '横盘').get('[data-testid="rename-input"]').setValue('横盘2')
+    expect(blk(w, '横盘').find('[data-testid="rename-reuse"]').exists()).toBe(false)
+    await blk(w, '企稳').get('[data-testid="rename"]').trigger('click')
+    await flushPromises()
+    await blk(w, '企稳').get('[data-testid="rename-input"]').setValue('稳定')
+    expect(blk(w, '企稳').find('[data-testid="rename-reuse"]').exists()).toBe(false)
+  })
+})
+
+describe('features 页:写着旧名的主动引用换成现名', () => {
+  it('只在盲看标记里写着旧名时没有 to current(换不了);feedback 里也写着时有 to current n,点了换成现名', async () => {
+    let w = await setup()
+    expect(blk(w, '企稳').find('[data-testid="feature-to-current"]').exists()).toBe(false)
+    w.unmount()
+    setActivePinia(createPinia())
+    fake.read.state.charts[0].feedback.push({ id: 'f-pc-8', pattern: 'p', app_id: 'a', app_ver: 'v', start: '2025-01-09',
+      end: '2025-01-09', target: 'point', source: 'picked', note: '没有真的稳定', lines: [{ body: ['没有真的', { atom: '稳定' }] }] })
+    w = await setup()
+    const btn = blk(w, '企稳').get('[data-testid="feature-to-current"]')
+    expect(btn.text()).toBe('to current 1')
+    expect(btn.attributes('title')).toContain('1 in blind marks cannot be changed')
+    await btn.trigger('click')
+    await useAnnotationStore().flushed()
+    expect(fake.batches[0].map((o: AnnOp) => `${o.kind}:${o.id}`)).toEqual(['feedback:f-pc-8'])
+    expect(fake.batches[0][0].value.lines[0].body).toEqual(['没有真的', { atom: '企稳' }])
+    expect(useAnnotationStore().lastToText?.record).toMatchObject({ atom: '稳定', to: '企稳', former: true })
   })
 })
 

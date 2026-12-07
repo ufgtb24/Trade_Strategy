@@ -20,7 +20,8 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *    「稳定」。
  * 2. 特征页的 ✎ 打开同一块;按下 mark_first 后数变成 feedback 3 · unmarked 2(截图 rename-features-page.png);confirm:
  *    「价格稳定了」也成了「价格{企稳}了」;undo 后逐字恢复。
- * 3. 改成已有的名字「出货」:写 name_taken,confirm 点不了,什么都不存。
+ * 3. 改成已有的名字「出货」:换成合并的预览(没有 confirm),Enter 不并;cancel 收回,什么都不存(合并本身见
+ *    e2e/feature-merge.spec.ts)。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -202,17 +203,19 @@ test.describe('特征改名一次改全(CRNC,annotate)', () => {
     expect(featureOf(st, STABLE)).toEqual(featureOf(before, STABLE))
   })
 
-  test('改成已有的名字:name_taken,confirm 点不了,什么都不存', async ({ page }) => {
+  test('改成已有的名字:换成合并的预览,Enter 不并,cancel 什么都不存', async ({ page }) => {
     const n0 = readdirSync(join(backend!.root, 'annotations')).length
     await open(page)
     await page.getByTestId('annotation-tab-features').click()
     await featureBlock(page, '稳定').getByTestId('rename').click()
     const row = featureBlock(page, '稳定').getByTestId('rename-row')
     await row.getByTestId('rename-input').fill('出货')
-    await expect(row.getByTestId('rename-status')).toHaveText('name_taken')
-    await expect(row.getByTestId('rename-confirm')).toBeDisabled()
+    await expect(row.getByTestId('merge-preview')).toBeVisible()
+    await expect(row.getByTestId('merge-into')).toContainText('出货')
+    await expect(row.getByTestId('rename-confirm')).toHaveCount(0)
     await row.getByTestId('rename-input').press('Enter')
-    await row.getByTestId('rename-cancel').click()
+    await expect(row.getByTestId('merge-preview')).toBeVisible()
+    await row.getByTestId('merge-cancel').click()
     await expect(featureBlock(page, '稳定').getByTestId('rename-row')).toHaveCount(0)
     await saved(page)
     expect(readdirSync(join(backend!.root, 'annotations')).length).toBe(n0)

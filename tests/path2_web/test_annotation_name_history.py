@@ -9,8 +9,9 @@
 - 认不出去向的不带 survivor:那一批只有一条删除(被并的特征只在盲看标记里被引用;合并的那台机器当时一处引用都
   看不到),对到的名字有重名,两台机器互相并成环;
 - 正常的放过:只删、退成普通的字再删、同一批里给别的特征改名,都不算合并;
-- 已删的特征叫过的名字不进 by_name(残留引用显示成没接上、不代认),哪怕还在的特征也叫过它;按引用认出的合并
-  不进 merges(拆回原话不归这里);
+- 已删的特征叫过的名字不进 by_name(残留引用显示成没接上、不代认),哪怕还在的特征也叫过它;
+- 按引用认出的合并也进 merges(还能拆回),带上那一批里换掉被并名字的原话改前改后的值(texts);按框认出的同一批也
+  换了字时同样带;没换字的不带 texts;拆回之后不再列;
 - 两台机器重放出同一份名字历史;
 - by_name 原样当认引用规则(path2_web/annotation/mentions.py)的 history 用:写着旧名的主动引用认成改名后的那个。
 例子标注的 golden 重放见 test_annotation_store.py;真标注拷贝上除 name_history 外逐键不变见票 03 的 FU-V2 证据脚本
@@ -90,7 +91,8 @@ def test_never_renamed_features_not_listed(tmp_path):
 
 def test_renamed_then_merged_by_mentions(tmp_path):
     """建「企稳」、在三处反馈的原话里标它、改名「稳住」(三处引用的字一起换)、再并进「平台」(没有框):
-    列得出它以前叫过「企稳」「稳住」、并进了「平台」;被并掉的名字不进 by_name;这次合并不进 merges。"""
+    列得出它以前叫过「企稳」「稳住」、并进了「平台」;被并掉的名字不进 by_name;这次合并进 merges,没有框,
+    带着三处原话改前({稳住})改后({平台})的值。"""
     cfg = _cfg(_adir(tmp_path), "pc")
     store.append_batch(cfg, [_feature("w-pc-1", "企稳"), _feature("w-pc-2", "平台"), *_mentions(cfg, "企稳", new=True)],
                        now=_at(9))
@@ -102,7 +104,40 @@ def test_renamed_then_merged_by_mentions(tmp_path):
     assert r["name_history"] == {
         "features": [{"id": "w-pc-1", "former_names": ["企稳", "稳住"], "deleted": True, "survivor": "w-pc-2"}],
         "by_name": {}}
-    assert r["merges"] == []
+    [m] = r["merges"]
+    assert (m["feature"], m["into"], m["boxes"]) == ({"id": "w-pc-1", "name": "稳住"}, "w-pc-2", [])
+    assert [(t["kind"], t["id"]) for t in m["texts"]] == [("feedback", f) for f in ("f-pc-3", "f-pc-4", "f-pc-5")]
+    assert [t["before"]["lines"][0]["body"][1] for t in m["texts"]] == [{"atom": "稳住"}] * 3
+    assert [t["after"]["lines"][0]["body"][1] for t in m["texts"]] == [{"atom": "平台"}] * 3
+    assert m["texts"][0]["before"]["symbol"] == "AAPL"
+
+
+def test_merge_by_boxes_and_mentions_carries_both_and_split_back_drops_it(tmp_path):
+    """按框并掉、同一批也把原话里写着它的原子换成留下那个的名字:merges 里那条既有框、也有原话;别处没被换的原话
+    (只写着别的特征的)不进 texts。拆回(特征用原编号放回、框和原话改回)之后不再列。只按框并、没换字的不带 texts。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    store.append_batch(cfg, [_feature("w-pc-1", "企稳"), _feature("w-pc-2", "平台"), _feature("w-pc-6", "放量"),
+                             _box("b-pc-7", "2024-03-01", "2024-03-05", "w-pc-1"),
+                             *_mentions(cfg, "企稳", new=True),
+                             _lfb("f-pc-8", "2024-03-14", [_line("另一处", {"atom": "放量"})], base=None)], now=_at(9))
+    a_rev = _rev(cfg, "feature", "w-pc-1")
+    store.append_batch(cfg, [_box("b-pc-7", "2024-03-01", "2024-03-05", "w-pc-2", base=_rev(cfg, "box", "b-pc-7")),
+                             _delete("feature", "w-pc-1", a_rev), *_mentions(cfg, "平台"),
+                             _lfb("f-pc-8", "2024-03-14", [_line("另一处", {"atom": "放量"}), _line("补一句")],
+                                  base=_rev(cfg, "feedback", "f-pc-8"))], now=_at(9, 5))
+    [m] = store.read_annotations(cfg)["merges"]
+    assert m["into"] == "w-pc-2"
+    assert [b["id"] for b in m["boxes"]] == ["b-pc-7"]
+    assert [t["id"] for t in m["texts"]] == ["f-pc-3", "f-pc-4", "f-pc-5"]
+    store.append_batch(cfg, [_feature("w-pc-1", "企稳", base=a_rev),
+                             _box("b-pc-7", "2024-03-01", "2024-03-05", "w-pc-1", base=_rev(cfg, "box", "b-pc-7")),
+                             *_mentions(cfg, "企稳")], now=_at(9, 10))
+    assert store.read_annotations(cfg)["merges"] == []
+
+    store.append_batch(cfg, [_box("b-pc-7", "2024-03-01", "2024-03-05", "w-pc-6", base=_rev(cfg, "box", "b-pc-7")),
+                             _delete("feature", "w-pc-1", _rev(cfg, "feature", "w-pc-1"))], now=_at(9, 15))
+    [m] = store.read_annotations(cfg)["merges"]
+    assert m["into"] == "w-pc-6" and "texts" not in m
 
 
 def test_merge_chain_followed_to_last_and_split_back_drops_it(tmp_path):

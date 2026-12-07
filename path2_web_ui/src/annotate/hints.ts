@@ -50,8 +50,9 @@
  * 退出(annotate/exits.ts):行里的 {exit} 和记录上的 note_exits 一起算。用过特征的处数照认引用的规则,退出的不算。
  *
  * 原话里的特征名(featureMarks):一行原话里引用了特征的各处(annotate/mentions.ts 认引用的规则,和会话认「被引用的
- * 特征」是同一条:主动引用接上了特征的,以及自动匹配上的;主动引用是边界,它里面套着的短名字不另算;只认现在的名字;
- * 退出的那几处不算,它们也是边界),编辑器照它在字底下画线——有定义的实线、没定义的虚线。
+ * 特征」是同一条:主动引用接上了特征的——写着旧名、照名字历史认到现在那个特征的也算,标出 former——以及自动匹配上的;
+ * 主动引用是边界,它里面套着的短名字不另算;自动匹配只认现在的名字;退出的那几处不算,它们也是边界),编辑器照它在字
+ * 底下画线——有定义的实线、没定义的虚线;写着旧名的主动引用另把原子的框换成虚线框。
  *
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
@@ -59,7 +60,7 @@
 import { featureUsage, copyBody, idSeq, isAtomPart, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 import { counted, mentions, trimName, utf16Offsets, type MentionKind } from './mentions'
 import { bodyMarks, recordMentionLines } from './exits'
-import { wordIsNew, type NamesRead } from './featureRecords'
+import { reusedNames, wordIsNew, type NamesRead } from './featureRecords'
 
 /** 一次最多列几条(D1,待验证)。 */
 export const HINT_MAX = 8
@@ -117,6 +118,11 @@ export interface HintPool {
   features: FeatureEntry[]
   lines: LineEntry[]
   featureList: readonly AnnFeature[]
+  /** 名字历史({旧名: [特征编号…]},标注读结果的 name_history.by_name;没有为 undefined):原话编辑器认写着旧名的主动引用 */
+  history?: Readonly<Record<string, readonly string[]>>
+  /** 名字被再用(annotate/featureRecords.ts 的 reusedNames):别的特征以前叫过、眼下没人叫的名字 → 写着它的主动引用的处数
+   *  (哪儿都没写着的也在里面,处数为 0;原话编辑器据此认「亲手标的是一个旧名」) */
+  reuse?: ReadonlyMap<string, number>
 }
 
 /** 空的候选(还没读到标注时)。 */
@@ -136,7 +142,7 @@ export interface HintItem {
   definition?: string | null
   box?: number
   attr?: number
-  seen?: 'same_name' | 'contained'
+  seen?: 'same_name' | 'contained' | 'former_name'
   near?: boolean
   line?: LinePick
 }
@@ -326,7 +332,7 @@ export function buildHintPool(read: NamesRead): HintPool {
     if (!had || e.places.length > had.places.length
         || (e.places.length === had.places.length && latestSeq(e.places) > latestSeq(had.places))) byBody.set(bk, e)
   }
-  return { features, lines: [...byBody.values()], featureList: state.features }
+  return { features, lines: [...byBody.values()], featureList: state.features, history, reuse: reusedNames(read) }
 }
 
 const latestSeq = (places: readonly HintPlace[]): number => Math.max(0, ...places.map(p => p.seq))
@@ -434,18 +440,42 @@ const lineItem = (ctx: HintCtx) => ({ e, match }: { e: LineEntry; match: [number
 }
 
 /**
- * 看得见已有的(D6):名字和 q(去掉首尾空白)一字不差的特征(same_name)、名字被 q 一字不差地包含的特征(contained);
- * 和认引用、起名时「同名就是同一个特征」用同一种比法(英文分大小写)。同名的在前,其余按档、处数、最近、字排;最多
- * SEEN_MAX 条。q 只有空白时为空。
+ * 看得见已有的(D6):名字和 q(去掉首尾空白)一字不差的特征(same_name)、q 是它以前的名字的特征(former_name:没有特征
+ * 现在叫 q,名字历史里 q 恰好指向它,同认引用的规则;规格 `.scratch/feature-unification/spec.md` 第 6 节「用户此刻亲手标
+ * 一个旧名时」)、名字被 q 一字不差地包含的特征(contained);和认引用、起名时「同名就是同一个特征」用同一种比法(英文分
+ * 大小写)。同名的、旧名的在前,其余按档、处数、最近、字排;最多 SEEN_MAX 条。q 只有空白时为空。
  * @param withSame 同名的列不列(触发字后面接着打的字同名时,那一条就是要挑的,不另列)
  */
 export function seenOf(pool: HintPool, ctx: HintCtx, q: string, withSame = true): HintItem[] {
   const qt = trimName(q)
   if (!qt) return []
   const same = pool.features.filter(e => withSame && e.text === qt)
-  const inside = pool.features.filter(e => e.text !== qt && qt.includes(e.text))
+  const formerOf = formerFeature(pool, qt)
+  const former = formerOf ? [formerOf] : []
+  const inside = pool.features.filter(e => e.text !== qt && e !== formerOf && qt.includes(e.text))
   return [...rankFeatures(same, ctx, () => null).map(x => featureItem(x, 'same_name')),
+          ...rankFeatures(former, ctx, () => null).map(x => featureItem(x, 'former_name')),
           ...rankFeatures(inside, ctx, () => null).map(x => featureItem(x, 'contained'))].slice(0, SEEN_MAX)
+}
+
+/**
+ * q(去掉首尾空白)是哪个特征以前的名字:没有特征现在叫 q、名字历史里 q 恰好指向一个还在的特征时是它那一条候选(同认引用
+ * 的规则),否则为 null。原话编辑器亲手标字时的二选一、起名时看得见已有的都照它。
+ */
+export function formerFeature(pool: HintPool, q: string): FeatureEntry | null {
+  const qt = trimName(q)
+  if (!qt || pool.features.some(e => e.text === qt && e.fids.length)) return null
+  const ids = [...new Set(pool.history?.[qt] ?? [])].filter(id => pool.featureList.some(f => f.id === id))
+  if (ids.length !== 1) return null
+  return pool.features.find(e => e.fids.includes(ids[0])) ?? null
+}
+
+/** 名字被再用:q(去掉首尾空白)是别的特征以前叫过、眼下没人叫的名字,而且还有主动引用写着它时,给出名字与处数;否则为
+ *  null(HintPool.reuse)。新建、改名成它之前先告知这几处会算到它上面。 */
+export function reuseOf(pool: HintPool, q: string): { name: string; places: number } | null {
+  const qt = trimName(q)
+  const n = pool.reuse?.get(qt) ?? 0
+  return qt && n > 0 ? { name: qt, places: n } : null
 }
 
 /**
@@ -507,9 +537,11 @@ export function namingHints(pool: HintPool, ctx: HintCtx, query: string): { seen
   return { seen: seenOf(pool, ctx, query), list }
 }
 
-/** 原话里的一处特征名:[s, e) 是它在这一行里的位置,name 是对上的名字,definition 是那个特征的定义(没写为 null),
- *  state 是主动引用(marked)还是自动匹配(auto_matched)。 */
-export interface FeatureMark { s: number; e: number; name: string; definition: string | null; state: 'marked' | 'auto_matched' }
+/** 原话里的一处特征名:[s, e) 是它在这一行里的位置,name 是那个特征现在的名字,definition 是那个特征的定义(没写为 null),
+ *  state 是主动引用(marked)还是自动匹配(auto_matched),former 是写着旧名(照名字历史认到它的主动引用;字见 text)。 */
+export interface FeatureMark {
+  s: number; e: number; name: string; definition: string | null; state: 'marked' | 'auto_matched'; former: boolean; text: string
+}
 
 /**
  * 一行原话里引用了特征的各处(规则见模块说明「原话里的特征名」;认法是 annotate/mentions.ts 的 mentions,这里只把
@@ -519,17 +551,19 @@ export interface FeatureMark { s: number; e: number; name: string; definition: s
  *   行里的退出不算、也是边界
  * @param features 认引用用的特征清单(HintPool.featureList)
  * @param kind 这一行写在哪种记录里(不给为 feedback)
+ * @param history 名字历史(HintPool.history);不给时写着旧名的主动引用认不出、不画线
  */
 export function featureMarks(body: readonly AnnBodyPart[], features: readonly AnnFeature[],
-                             kind: MentionKind = 'feedback'): FeatureMark[] {
+                             kind: MentionKind = 'feedback',
+                             history?: Readonly<Record<string, readonly string[]>>): FeatureMark[] {
   const flat = bodyMarks(body)
   const at = utf16Offsets(flat.text)
   const byId = new Map(features.map(f => [f.id, f]))
-  return mentions(flat.body, kind, features, { exits: flat.exits }).filter(counted).map((m) => {
+  return mentions(flat.body, kind, features, { exits: flat.exits, history }).filter(counted).map((m) => {
     const fs = m.fids.map(id => byId.get(id)!)
     const f = fs.find(x => x.definition?.trim()) ?? fs[0]
     return { s: at[m.s], e: at[m.e], name: trimName(f.name), definition: f.definition?.trim() ? f.definition! : null,
-             state: m.state === 'marked' ? 'marked' : 'auto_matched' }
+             state: m.state === 'marked' ? 'marked' : 'auto_matched', former: m.link === 'former', text: m.text }
   })
 }
 

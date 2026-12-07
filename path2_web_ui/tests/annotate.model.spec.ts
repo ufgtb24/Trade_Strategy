@@ -3,9 +3,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   applyOps, attrCounts, attrState, attrWordsOf, boxValue, computeLanes, featureUsage, feedbackValue, findFeedback,
-  kidWordsOf, mergePlan, mergeRecords, newId, parentRows, toggleAttr, toggleParent, unmergedBox,
+  kidWordsOf, mergePlan, newId, parentRows, toggleAttr, toggleParent, unmergedBox,
   weekdaysCovering, type AnnBox, type AnnFeedback, type AnnRead, type AnnState,
 } from '../src/annotate/model'
+import { mergeRecords } from '../src/annotate/featureMerge'
 
 // 2025 年 1 月的交易日(1-01、1-20 休市)
 const DAYS = weekdaysCovering([{ start: '2025-01-02', end: '2025-01-31' }]).filter(d => d !== '2025-01-20')
@@ -328,7 +329,7 @@ describe('读结果里的合并记录', () => {
                   after: { ...box('b2', 'w3', '2025-01-06', '2025-01-07', { attrs: { w1: true } }), symbol: 'B' } },
     ] }]
     const [m] = mergeRecords(r)
-    expect([m.from.id, m.into, m.box, m.attr]).toEqual(['w2', 'w1', 1, 1])
+    expect([m.from.id, m.into, m.box, m.attr, m.places]).toEqual(['w2', 'w1', 1, 1, []])
     expect(m.changes.map(c => c.symbol)).toEqual(['A', 'B'])
   })
 })
