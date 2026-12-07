@@ -21,7 +21,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *    atom-to-text-panel.png;
  * 2. 正样本 note 里 to text:选中 T,光标挨着原子点 `to text`,Enter 存;刷新后原子换成退出、note 不变;
  * 3. all to text:反馈面板开着时按钮点不了(悬停写先存或关掉);关掉后点了出确认行,group 2 · samples 1 ·
- *    other_patterns 1 · blind_kept 1 · auto_match → false(截图 atom-to-text-confirm.png);confirm 一批存完、没有被拒;
+ *    other_patterns 1 · pattern_definition 0 · blind_kept 1 · auto_match → false(截图 atom-to-text-confirm.png);confirm 一批存完、没有被拒;
  *    重读标注:盲看标记之外各处都没有 X、原话逐字不变、共享的那一行各处仍一样且共享标识不变,X 的特征记录(第 1 条保存时
  *    补建的)自动匹配关掉;提示列表里 X 只剩盲看那一处;侧栏 X 那一组没了,原来的各处按各自那一行成组;图上方一行
  *    to text … undo;
@@ -294,7 +294,7 @@ test.describe('原子退回普通文字(new_step + 手写 mapping,CRNC)', () => 
     const row = group(page, `feature:${X}`).getByTestId('feedback-to-text-confirm')
     await expect(row).toBeVisible()
     const counts = await row.locator('.ann-k').allTextContents()
-    expect(counts).toEqual(['group 2', 'samples 1', 'other_patterns 1', 'blind_kept 1', 'auto_match → false'])
+    expect(counts).toEqual(['group 2', 'samples 1', 'other_patterns 1', 'pattern_definition 0', 'blind_kept 1', 'auto_match → false'])
     const featureX = before.features.find((f: any) => f.name === X)                 // 前面那条测试保存时补建的
     await shot(page, testInfo, 'feedback-page', 'atom-to-text-confirm.png')
     await row.getByTestId('feedback-to-text-confirm-btn').click()

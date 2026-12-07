@@ -5,13 +5,13 @@
  *
  * 把 from 并进 into 的一批(mergeOps):
  * - 框:当特征用 from 的改成 into,属性里的 from 挪到 into 上(annotate/model.ts 的 mergePlan,原有的做法);
- * - 原话:能改的记录(用户自己挑的、带 lines 的反馈,不分 pattern;带 lines 的样本;annotate/atomToText.ts 的 editableRecords)
- *   里主动引用 from 的字换成 into 现在的名字。「主动引用 from 的字」同改名(annotate/featureRecords.ts 的 markedWordsOf):现在的
- *   名字,和照名字历史认到它的旧名,去掉别的特征现在还叫着的(同名的两条并掉时字不用换)。退出的、引用外面的字、没标的同样
- *   的字、特征定义、pattern 定义、框的 note 不动;盲看标记改不了,照原样留着,那几处从此没接上(被删的特征叫过的名字不再指向
- *   任何特征,规格同一节「合并那一半不另记」);
+ * - 原话:能改的记录(用户自己挑的、带 lines 的反馈,不分 pattern;带 lines 的样本;写了定义的 pattern;annotate/atomToText.ts
+ *   的 editableRecords)里主动引用 from 的字换成 into 现在的名字(pattern 定义的纯文字跟着重连)。「主动引用 from 的字」同改名
+ *   (annotate/featureRecords.ts 的 markedWordsOf):现在的名字,和照名字历史认到它的旧名,去掉别的特征现在还叫着的(同名的
+ *   两条并掉时字不用换)。退出的、引用外面的字、没标的同样的字、特征定义、框的 note 不动;盲看标记改不了,照原样留着,那几处
+ *   从此没接上(被删的特征叫过的名字不再指向任何特征,规格同一节「合并那一半不另记」);
  * - 删掉 from,连同它的定义;into 的定义不变。
- * 这一批只用已有的几种写操作(框、反馈、样本、特征),后端照它认出「并进了谁」(path2_web/annotation/store.py 模块说明
+ * 这一批只用已有的几种写操作(框、反馈、样本、pattern、特征),后端照它认出「并进了谁」(path2_web/annotation/store.py 模块说明
  * 「改名、合并与名字历史」的两种形状)。
  *
  * 一次合并的记录(MergeRecord):被并的特征删之前的值、并进的编号、改过的框(改前改后)、按框数的当特征与当属性的个数,以及
@@ -27,9 +27,8 @@
  *
  * 预览两边的数(mergeSides;一处 = 一条记录,同特征页):box、attr 是用它的框数、把它记成属性的框数;marked 是反馈、样本里
  * 主动引用了它的处数(含盲看标记里的、写着旧名照名字历史认到它的,annotate/featureRecords.ts 的 markedPlaces);blind 是其中
- * 盲看标记里的处数(被并的那一边:合并后照原样留着、从此没接上);pattern 是 pattern 定义里主动引用了它的处数。合并还不换
- * pattern 定义里的字(换了它们要连带纯文字那一份一起改),被并的那个在 pattern 定义里有主动引用时不并(MergePreview 的 merge
- * 点不了),免得那几处悄悄断开。
+ * 盲看标记里的处数(被并的那一边:合并后照原样留着、从此没接上);pattern 是 pattern 定义里主动引用了它的处数(一处 = 一个
+ * pattern 的定义;被并的那一边合并后换成留下那个的名字)。
  */
 import { editableRecords, recordWriteOps, undoToTextOps, type Touched, type ToTextPlace } from './atomToText'
 import { recordMentionLines } from './exits'
@@ -37,8 +36,8 @@ import { markedPlaces, markedWordsOf, nameTakenByOther } from './featureRecords'
 import { changedLines, swappedPlaces, swappedRecords } from './featureRename'
 import { mentions, trimName } from './mentions'
 import {
-  baseOf, boxValue, featureUsage, featureValue, findBox, mergePlan, unmergedBox,
-  type AnnFeature, type AnnOp, type AnnRead, type AnnState, type MergeChange,
+  baseOf, boxValue, featureUsage, featureValue, findBox, mergePlan, patternLines, unmergedBox,
+  type AnnFeature, type AnnLine, type AnnMergeText, type AnnOp, type AnnRead, type AnnState, type MergeChange,
 } from './model'
 
 /** 预览一边的数(见模块说明)。 */
@@ -125,14 +124,17 @@ export function mergeRecordOf(r: AnnRead, from: string, into: string): MergeReco
   return { from: { ...p.f }, into, changes, ...boxCounts(from, changes), places }
 }
 
-/** 读结果里还能拆回的合并(后端认出的,按合并的先后;见模块说明)。原话那一项只收反馈、样本的。 */
+/** 合并那一批里一条记录改前或改后的各行:反馈、样本是 lines,pattern 是定义的各行(patternLines)。 */
+const textLines = (t: AnnMergeText, side: 'before' | 'after'): readonly AnnLine[] =>
+  (t.kind === 'pattern' ? patternLines(t[side]) : t[side].lines ?? [])
+
+/** 读结果里还能拆回的合并(后端认出的,按合并的先后;见模块说明)。原话那一项收反馈、样本与 pattern 定义的。 */
 export function mergeRecords(r: AnnRead): MergeRecord[] {
   return (r.merges ?? []).map((m) => {
     const changes = m.boxes.map(b => ({ symbol: b.before.symbol, before: b.before, after: b.after }))
     const places: ToTextPlace[] = []
     for (const t of m.texts ?? []) {
-      if (t.kind !== 'feedback' && t.kind !== 'sample') continue
-      const lines = changedLines(t.before.lines ?? [], t.after.lines ?? [])
+      const lines = changedLines(textLines(t, 'before'), textLines(t, 'after'))
       if (lines.length) places.push({ kind: t.kind, id: t.id, lines })
     }
     return { from: m.feature, into: m.into, changes, ...boxCounts(m.feature.id, changes), places }

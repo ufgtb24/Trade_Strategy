@@ -10,9 +10,12 @@
     <div class="ann-kv">
       <template v-if="!unsorted">
         <span class="ann-k" :title="tipText(DEFINITION_TIP)">definition</span>
-        <textarea :key="ann.currentPattern ?? ''" class="ann-area" data-testid="pattern-definition" rows="2"
-                  :title="tipText(DEFINITION_TIP)" :value="definition" @keydown.enter.exact.prevent="($event.target as HTMLTextAreaElement).blur()"
-                  @blur="ann.setPatternDefinition(ann.currentPattern!, ($event.target as HTMLTextAreaElement).value)" />
+        <!-- 原话编辑器(同 feedback、sample 的 note),没有行首、没有现象时段;焦点离开这一块就存 -->
+        <div v-if="pd.draft" class="pat-def" data-testid="pattern-definition" :title="tipText(DEFINITION_TIP)"
+             @keydown="onDefKey" @focusout="onDefOut">
+          <LinesEditor ref="editor" :lines="pd.draft.lines" :cur="pd.draft.cur" :ops="pd.lineOps" tid="pattern-definition"
+                       :history-key="pd.opens" :hints="pd.hints" :fresh="pd.draft.fresh" />
+        </div>
       </template>
       <span class="ann-k" :title="tipText(unsorted ? UNSORTED_SAMPLES_TIP : PATTERN_SAMPLES_TIP)">samples</span>
       <div class="ann-row" data-testid="samples-count">
@@ -102,16 +105,24 @@
  *   算没填完);
  * - 否则是 pattern 页:definition(写进这个 pattern)、samples 计数一行、features 区平铺(块之间一律画 ↓)、
  *   samples 表按 judgment 折行(pos、neg 两行,没有样本的那行也在;每行的个数就是页头的数,不另写)。
+ * definition 是原话编辑器(./LinesEditor.vue,规格 `.scratch/feature-unification/spec.md` 第 2 节:pattern 定义能主动引用特征,
+ * 不挂行首、没有现象时段;状态在 stores/patternDefinition.ts):选中字 `to feature` 标成主动引用、`to text` 逐处退出、
+ * 和特征名一样的字画线(自动匹配)、退出的字中间一道黑横线,同 feedback、sample 的 note;Shift+Enter 或 `+line` 另起一行。
+ * 存法照这一格原来的:Enter 存、焦点离开这一块就存(换页签、换当前 pattern 时也先存);Esc 先收起提示列表,再丢掉没存的
+ * 改动、焦点离开。按键都挡在这一块里,不往页面的全局快捷键传。
  * 计数一律数样本、点开就地分排(CountButton / CountParts,规则见 annotate/grouping.ts)。
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
+import { usePatternDefinitionStore } from '../stores/patternDefinition'
 import {
   featureBlocks, featureOrder, patternSamples, unsortedRows, type ChartSample, type CountKey, type SkeletonRow,
 } from '../annotate/grouping'
 import CountButton from './CountButton.vue'
 import CountParts from './CountParts.vue'
 import FeatureBlockView from './FeatureBlockView.vue'
+import LinesEditor from './LinesEditor.vue'
+import { keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
 import PatternPicker from './PatternPicker.vue'
 import SampleCard from './SampleCard.vue'
 import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -150,7 +161,6 @@ const ann = useAnnotationStore()
 const unsorted = computed(() => ann.currentPattern === null)
 const daysOf = (symbol: string) => ann.daysBySymbol[symbol]
 const samples = computed<ChartSample[]>(() => (ann.state ? patternSamples(ann.state, ann.currentPattern) : []))
-const definition = computed(() => ann.state?.patterns.find(p => p.name === ann.currentPattern)?.definition ?? '')
 const rows = computed<SkeletonRow[]>(() => (ann.state && unsorted.value ? unsortedRows(ann.state, daysOf, ann.nameOf) : []))
 const blocks = computed(() => (unsorted.value ? [] : featureBlocks(samples.value, daysOf, featureOrder(samples.value))))
 const rowsByJudgment = computed(() => ({
@@ -159,6 +169,42 @@ const rowsByJudgment = computed(() => ({
 }))
 
 const skeletonText = (r: SkeletonRow) => r.skeleton.map(f => (f === null ? 'unnamed' : ann.nameOf(f))).join(' → ')
+
+// ── definition:原话编辑器,焦点离开这一块就存 ──
+const pd = usePatternDefinitionStore()
+const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
+/**
+ * definition 这一块里的按键(冒泡到这里:编辑器里的元素先接到,打字、Shift+Enter、Alt+M 照常)。判法同 sample 的 note
+ * (./feedbackPanel.ts 的 panelKeyAction):Enter 存并让焦点离开(提示列表开着时编辑器已挑了提示,这里不再存);Esc 丢掉没存
+ * 的改动、焦点离开(提示列表开着时编辑器自己收起它,到不了这里)。按键一律挡在这一块里(修饰键本身除外);空格在不打字
+ * 的地方不做浏览器默认的「点一下」。
+ */
+function onDefKey(e: KeyboardEvent): void {
+  if (!keepsKeyInPanel(e)) return
+  e.stopPropagation()
+  const act = panelKeyAction(e)
+  if (act === 'save') {
+    if (e.defaultPrevented) return
+    e.preventDefault()
+    if (editor.value?.takeEnter()) return
+    pd.save()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  } else if (act === 'back') {
+    e.preventDefault()
+    pd.discard()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+  } else if (act === 'ignore') {
+    e.preventDefault()
+  } else if (e.key === ' ' && !typesText(e.target instanceof HTMLElement ? e.target : null)) e.preventDefault()
+}
+/** 焦点离开这一块(换到块外,不是块里换行):存 */
+function onDefOut(e: FocusEvent): void {
+  const to = e.relatedTarget as Node | null
+  if (to && (e.currentTarget as HTMLElement).contains(to)) return
+  pd.save()
+}
+// 换页签时这一块直接卸掉,不保证有失焦:卸掉前补存一次
+onBeforeUnmount(() => { pd.save() })
 </script>
 
 <style src="./annotationPanel.css"></style>
@@ -175,4 +221,5 @@ const skeletonText = (r: SkeletonRow) => r.skeleton.map(f => (f === null ? 'unna
 .cardline .cards { flex: 1; }
 .cardline .move { flex: none; margin-top: 4px; }
 .conn { padding: 0 0 2px 10px; }
+.pat-def { min-width: 0; }
 </style>

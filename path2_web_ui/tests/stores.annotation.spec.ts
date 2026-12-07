@@ -514,15 +514,39 @@ describe('归组与 pattern 页', () => {
 
   it('pattern 的定义:写进这个 pattern(flags 照旧),空着就拿掉;没改不送', async () => {
     const s = await withSamples()
-    s.setPatternDefinition('W底', ' 两个低点,第二个不破第一个 ')
-    s.setPatternDefinition('W底', '两个低点,第二个不破第一个')
+    s.savePatternDefinition('W底', [{ body: ['两个低点,第二个不破第一个'] }])
+    s.savePatternDefinition('W底', [{ body: ['两个低点,第二个不破第一个'] }])
     await s.flushed()
     expect(fake.batches).toEqual([[{ kind: 'pattern', id: 'W底', base: null, value: {
       name: 'W底', flags: [{ feature: 'w-pc-9', mapping_row: 1 }], definition: '两个低点,第二个不破第一个' } }]])
-    s.setPatternDefinition('W底', '  ')
+    s.savePatternDefinition('W底', [])
     await s.flushed()
     expect(fake.batches[1]).toEqual([{ kind: 'pattern', id: 'W底', base: 'pc-batch-1#0',
       value: { name: 'W底', flags: [{ feature: 'w-pc-9', mapping_row: 1 }] } }])
+  })
+
+  it('pattern 的定义带引用(票 17):纯文字由各行连出,另存 definition_lines;标的说法还没有特征时同一批补建;标记都没了就不带', async () => {
+    const s = await withSamples()
+    s.savePatternDefinition('W底', [{ body: ['右侧', { atom: '站上新平台' }] }, { body: ['大涨幅,', { exit: '放量' }] }])
+    await s.flushed()
+    expect(fake.batches[0]).toEqual([
+      { kind: 'pattern', id: 'W底', base: null, value: { name: 'W底', definition: '右侧站上新平台\n大涨幅,放量',
+        flags: [{ feature: 'w-pc-9', mapping_row: 1 }],
+        definition_lines: [{ body: ['右侧', { atom: '站上新平台' }] }, { body: ['大涨幅,', { exit: '放量' }] }] } },
+      { kind: 'feature', id: 'w-pc-10', base: null, value: { id: 'w-pc-10', name: '站上新平台' } },
+    ])
+    s.savePatternDefinition('W底', [{ body: ['右侧站上新平台'] }, { body: ['大涨幅,放量'] }])
+    await s.flushed()
+    expect(fake.batches[1]).toEqual([{ kind: 'pattern', id: 'W底', base: 'pc-batch-1#0', value: {
+      name: 'W底', definition: '右侧站上新平台\n大涨幅,放量', flags: [{ feature: 'w-pc-9', mapping_row: 1 }] } }])
+  })
+
+  it('pattern 的定义里亲手标旧名选了另起:同一批先建只有名字的特征;pattern 不在时不写', async () => {
+    const s = await withSamples()
+    s.savePatternDefinition('W底', [{ body: [{ atom: '稳定' }] }], ['稳定', '没标着的'])
+    s.savePatternDefinition('没有', [{ body: ['x'] }])
+    await s.flushed()
+    expect(fake.batches.map(b => b.map((o: AnnOp) => `${o.kind}:${o.id}`))).toEqual([['feature:w-pc-10', 'pattern:W底']])
   })
 
   it('点开的计数换当前 pattern 时收起;从 pattern 页打开样本时侧栏留在当前页', async () => {

@@ -68,7 +68,7 @@
  * 一个特征的主动引用在所有地方一起退回普通文字(侧栏 feedback 页特征组的 `all to text`,原子反馈 spec 第 7 节、
  * `.scratch/feature-unification/spec.md` 第 4、8 节;改哪几处、怎么撤见 annotate/atomToText.ts),或特征改名一次改全
  * (同一 spec 第 6 节;改哪几处见 annotate/featureRename.ts):
- * - atomToText:一批改完用户自己挑的反馈(不分 pattern)与样本里这个特征的主动引用(写着现在的名字、照名字历史认到
+ * - atomToText:一批改完用户自己挑的反馈(不分 pattern)、样本与 pattern 定义里这个特征的主动引用(写着现在的名字、照名字历史认到
  *   它的旧名;没接上特征的组只有组上的字),盲看标记照原样;记下「最近一次退回」
  *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
  * - renameFeature(特征页的 ✎、侧栏特征组组头的 `rename`,确认在 components/FeatureRename.vue):同一批改特征记录的名字,
@@ -102,8 +102,8 @@ import { computed, nextTick, ref, shallowRef } from 'vue'
 import { AnnotationSaveError, getAnnotations, postAnnotationBatch } from '../api'
 import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
-  findCut, findFeedback, findSample, linesNodes, linesNote, newId, sameSampleNote, sampleValue,
-  toggleAttr, withSampleNote,
+  findCut, findFeedback, findSample, linesNodes, linesNote, newId, patternValue, sameSampleNote, sampleValue,
+  toggleAttr, withDefinitionLines, withSampleNote,
   toggleParent, isAtomPart, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type NoteContent, type NoteExit, type ParentRow,
@@ -119,8 +119,9 @@ import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../an
 import {
   currentNameOps, currentNameRecord, renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked,
 } from '../annotate/featureRename'
-import { mergeOps, mergeRecordOf, mergeRecords, mergeSides, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
+import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
 import { trimName } from '../annotate/mentions'
+import { sameDefinition } from '../annotate/patternDefinition'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
   wordIsNew, type SameName,
@@ -829,14 +830,24 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
-  /** pattern 的定义:写进这个 pattern;空着就拿掉定义。其余字段(flags)照旧。 */
-  function setPatternDefinition(name: string, text: string): void {
-    const t = text.trim()
+  /**
+   * pattern 的定义(pattern 页的 definition,stores/patternDefinition.ts;规格 `.scratch/feature-unification/spec.md` 第 3 节):
+   * 这几行换进这个 pattern(annotate/model.ts 的 withDefinitionLines:纯文字由各行连出,有原子或退出才另存 definition_lines,
+   * 连出空串就拿掉定义),其余字段(flags)照旧;和存下的一样时不写。行里标了一个还没有特征的说法时,同一批补建(commit 的
+   * 补建读 definition_lines)。fresh 是亲手标旧名时选了另起新特征的名字,同一批先建(只建那时还标着、又没有特征叫它的)。
+   * pattern 不在时不写。
+   */
+  function savePatternDefinition(name: string, lines: readonly { body: readonly AnnBodyPart[] }[],
+                                 fresh: readonly string[] = []): void {
+    if (!machine.value) return
+    const names = freshIn(fresh, lines)
+    const seqs = takeSeqs(names.length)
+    const made = names.map((n, k) => ({ name: n, id: newId('w', machine.value!, seqs[k]) }))
     commit((r) => {
       const p = r.state.patterns.find(x => x.name === name)
-      if (!p || (p.definition ?? '') === t) return []
-      const { definition: _d, ...rest } = p
-      return [{ kind: 'pattern', id: name, base: baseOf(r, 'pattern', name), value: t ? { ...rest, definition: t } : rest }]
+      if (!p || sameDefinition(p, lines)) return []
+      return [...freshOps(r, made),
+              { kind: 'pattern', id: name, base: baseOf(r, 'pattern', name), value: patternValue(withDefinitionLines(p, lines)) }]
     })
   }
 
@@ -995,7 +1006,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /**
    * 侧栏一个特征组的 `all to text`(规格 `.scratch/feature-unification/spec.md` 第 4、8 节):这个特征的主动引用在用户自己
-   * 挑的反馈(不分 pattern)与样本里一起退回普通文字,同一批把它的自动匹配关掉,一批存完;盲看标记照原样。
+   * 挑的反馈(不分 pattern)、样本与 pattern 定义里一起退回普通文字,同一批把它的自动匹配关掉,一批存完;盲看标记照原样。
    * @param atom 组上的名字(撤销那一行显示它);组没接上特征(fids 为空)时也是要退回的主动引用的字
    * @param fids 组指的特征(同名的几条);给了时退回的是主动引用了它们的各种字(现在的名字、照名字历史认到的旧名,
    *   annotate/featureRecords.ts 的 toTextWords),关的是它们的开关;没给时按 atom 这个字认(featuresOfWord)。
@@ -1063,8 +1074,9 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /**
    * 特征改名一次改全(规格 `.scratch/feature-unification/spec.md` 第 6 节;改哪几处见 annotate/featureRename.ts):同一批改特征
-   * 记录的名字(框和属性按编号指着它,跟着显示新名),并把用户自己挑的反馈(不分 pattern)与样本里主动引用它的字换成新名字;
-   * markFirst 为真时同一批先把那里没标、写着现在名字的几处标上,跟着换。盲看标记、特征定义、pattern 定义、框的 note 不动。
+   * 记录的名字(框和属性按编号指着它,跟着显示新名),并把用户自己挑的反馈(不分 pattern)、样本与 pattern 定义里主动引用它的
+   * 字换成新名字(pattern 定义的纯文字跟着变);markFirst 为真时同一批先把那里没标、写着现在名字的几处标上,跟着换。盲看标记、
+   * 特征定义、框的 note 不动。
    * 可撤,和退回、删除共用同一份「最近一次」(lastToText,记录里带 to、feature)。
    * 返回 ok(改了,或和原来一样什么都不做)、empty(去掉首尾空白后为空)、name_taken(别的特征现在叫它:改成已有的名字是
    * 合并,这里拦住)。保存时按当时的读结果再判一次,那时不能改了就整批不写、不留可撤的记录。
@@ -1124,7 +1136,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function applyMerge(from: string, into: string): void {
     const r = view.value
     const record = r ? mergeRecordOf(r, from, into) : null
-    if (!r || !record || mergeSides(r, from, into).from.pattern) return
+    if (!r || !record) return
     pendingMerge.value = null
     const it: Intent = rr => mergeOps(rr, from, into)
     lastMerge.value = { record, intent: it }
@@ -1234,7 +1246,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
     toggleBoxParent, renameFeature, applyMerge, unmerge, selectBox,
-    placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
+    placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, reopenAutoMatch, sameName, ackSameName,

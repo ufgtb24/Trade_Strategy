@@ -6,7 +6,8 @@
 // - 合并后写着被并名字的盲看标记显示没接上(名字历史不收被删特征叫过的名字);
 // - 拆回(当场的记录、读结果里后端认出的记录走同一个):特征连同定义用原编号放回,框改回,原话逐字换回;之后又改过的行不动;
 //   被并的那个原来的名字已被别的特征叫着时不拆;
-// - 读结果里的合并(后端带 texts):换出改了的那几行。
+// - 读结果里的合并(后端带 texts):换出改了的那几行(反馈、样本与 pattern 定义的);
+// - pattern 定义里主动引用被并那个的字同一批换成留下那个的名字,纯文字跟着变;拆回逐字恢复(票 17)。
 // 套用 model.ts 的乐观重放(applyOps)核对写出去的值;后端认出「并进了谁」与拆回在 e2e/feature-merge.spec.ts 里真存一遍。
 import { describe, it, expect } from 'vitest'
 import { mergeOps, mergeRecordOf, mergeRecords, mergeSides, unmergeBlocked, unmergeOps } from '../src/annotate/featureMerge'
@@ -79,7 +80,7 @@ describe('预览两边的数', () => {
       into: { box: 1, attr: 0, marked: 1, blind: 0, pattern: 0 },
     })
   })
-  it('pattern 定义里的主动引用单独数,不进 marked(合并还不换它们,MergePreview 据此不让并)', () => {
+  it('pattern 定义里的主动引用单独数,不进 marked', () => {
     const r = read()
     r.state.patterns = [{ name: 'W底', definition: '右侧连续阴线', definition_lines: [{ body: ['右侧', { atom: '连续阴线' }] }] }]
     const s = mergeSides(r, A, B)
@@ -127,6 +128,45 @@ describe('合并这一批', () => {
   })
 })
 
+describe('pattern 定义(票 17)', () => {
+  /** W底 的定义里 {连续阴线} 与没标的「连续阴线」;「其它」的定义写着旧名 {阴线} */
+  function withDefs(): AnnRead {
+    const r = read()
+    r.state.patterns = [
+      { name: 'W底', definition: '右侧连续阴线，不是连续阴线就算',
+        definition_lines: [{ body: ['右侧', { atom: '连续阴线' }, '，不是连续阴线就算'] }] },
+      { name: '其它', definition: '要阴线', definition_lines: [{ body: ['要', { atom: '阴线' }] }] },
+    ]
+    return r
+  }
+  it('一批里定义的主动引用(含旧名)换成留下那个的名字、纯文字跟着变;没标的同样的字不动', () => {
+    const r = withDefs()
+    const out = applyOps(r, mergeOps(r, A, B))
+    expect(out.state.patterns).toEqual([
+      { name: 'W底', definition: '右侧持续阴跌，不是连续阴线就算',
+        definition_lines: [{ body: ['右侧', { atom: '持续阴跌' }, '，不是连续阴线就算'] }] },
+      { name: '其它', definition: '要持续阴跌', definition_lines: [{ body: ['要', { atom: '持续阴跌' }] }] },
+    ])
+  })
+  it('当场的记录拆回:定义逐字恢复', () => {
+    const r = withDefs()
+    const rec = mergeRecordOf(r, A, B)!
+    expect(rec.places.filter(p => p.kind === 'pattern').map(p => p.id)).toEqual(['W底', '其它'])
+    const m = applyOps(r, mergeOps(r, A, B))
+    expect(applyOps(m, unmergeOps(m, rec)).state.patterns).toEqual(r.state.patterns)
+  })
+  it('读结果里的合并带着 pattern 的改前改后:换出改了的那几行,拆回逐字恢复', () => {
+    const r = withDefs()
+    const m = applyOps(r, mergeOps(r, A, B))
+    m.merges = [{ ref: 'pc-1#6', machine: 'pc', ts: 't', feature: { id: A, name: '连续阴线', definition: '三根以上阴线' }, into: B,
+                  boxes: [], texts: [{ kind: 'pattern', id: '其它', before: r.state.patterns[1], after: m.state.patterns[1] }] }]
+    const [rec] = mergeRecords(m)
+    expect(rec.places).toEqual([{ kind: 'pattern', id: '其它', lines: [
+      { k: 0, before: ['要', { atom: '阴线' }], after: ['要', { atom: '持续阴跌' }] }] }])
+    expect(applyOps(m, unmergeOps(m, rec)).state.patterns[1]).toEqual(r.state.patterns[1])
+  })
+})
+
 describe('拆回', () => {
   it('当场的记录:特征连同定义放回、框改回、原话逐字换回(共享的一行一起换回)', () => {
     const r = read()
@@ -169,7 +209,7 @@ describe('拆回', () => {
     m.merges = [{ ref: 'pc-1#6', machine: 'pc', ts: 't', feature: { id: A, name: '连续阴线', definition: '三根以上阴线' }, into: B,
                   boxes: [{ id: 'b-pc-1', before: { ...boxOf(r, 'b-pc-1'), symbol: 'AAA' }, after: { ...boxOf(m, 'b-pc-1'), symbol: 'AAA' } }],
                   texts: [{ kind: 'feedback', id: 'f-pc-1', before: pick(r, 'f-pc-1'), after: pick(m, 'f-pc-1') },
-                          { kind: 'pattern', id: 'W底', before: { name: 'W底' }, after: { name: 'W底' } }] }]
+                          { kind: 'pattern', id: 'W底', before: { name: 'W底' }, after: { name: 'W底' } }] }]   // 没改字的不算
     const [rec] = mergeRecords(m)
     expect([rec.box, rec.attr]).toEqual([1, 0])
     expect(rec.places).toEqual([{ kind: 'feedback', id: 'f-pc-1', lines: [

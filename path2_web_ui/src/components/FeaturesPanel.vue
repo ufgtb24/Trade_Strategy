@@ -71,7 +71,7 @@
  *   规格 `.scratch/feature-unification/spec.md` 第 6 节)。合并后目标下面一行可以 unmerge(合并记在标注文件里,刷新、换机器
  *   后照样能拆回,直到拆回为止;框和原话里换掉的字一起改回,annotate/featureMerge.ts),marked×n 是那次换了字的处数;
  *   有面板开着没存、或被并的那个原来的名字已被别的特征叫着时 unmerge 点不了,悬停写明;
- * - feedback、sample 里有写着这个特征旧名的主动引用时(它改过名),名字后面一个 `to current n`(components/ToCurrentName.vue,
+ * - feedback、sample、pattern 定义里有写着这个特征旧名的主动引用时(它改过名),名字后面一个 `to current n`(components/ToCurrentName.vue,
  *   同侧栏特征组组头下的那个),点了把这些字换成现名,可撤;
  * - 自动匹配关着的特征(`all to text` 关的)名字后面一个 `auto_match: false`,点了重新打开(同名的几条一起开);开着时
  *   不显示;
@@ -101,9 +101,10 @@ import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { useSampleNoteStore } from '../stores/sampleNote'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
-const RENAME_TIP = bi('rename this 特征: its boxes, attributes and the 主动引用 of it in feedback and samples change together; '
-  + 'shows the counts first and asks; can be undone',
-                      '给这个特征改名：它的框、属性，以及 feedback、sample 里主动引用它的字一起换；先报处数再确认；可撤')
+const RENAME_TIP = bi('rename this 特征: its boxes, attributes and the 主动引用 of it in feedback, samples and pattern 定义 '
+  + 'change together; shows the counts first and asks; can be undone',
+                      '给这个特征改名：它的框、属性，以及 feedback、sample、pattern 定义里主动引用它的字一起换；先报处数再确认；'
+  + '可撤')
 const MERGE_PICK_TIP = bi('merge this 特征 into another: preview first, then merge', '把这个特征并进另一个：先预览，再 merge')
 const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
   + 'hand. Click to turn its 自动匹配 back on: such words count again without marking',
@@ -112,8 +113,8 @@ const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of 
 const USAGE_TIP = bi('boxes using it as feature / as attr (judged true or false); across all charts and patterns',
                      '用到它的框，as feature / as attr（判了 true 或 false 的）；跨全部图和全部 pattern')
 const MERGED_TIP = bi('boxes changed by the merge: as feature / as attr', '这次 merge 改动的框：as feature / as attr')
-const MERGED_PLACES_TIP = bi('places n: places (feedback and samples) whose 主动引用 changed to this name in the merge',
-                             'places n：这次 merge 里主动引用的字换成这个名字的处数（feedback 与 sample）')
+const MERGED_PLACES_TIP = bi('places n: places (feedback, samples and pattern 定义) whose 主动引用 changed to this name in the '
+  + 'merge', 'places n：这次 merge 里主动引用的字换成这个名字的处数（feedback、sample 与 pattern 定义）')
 const UNMERGE_TIP = bi('split back: the merged 特征 returns with its 定义, the changed boxes revert, and the 主动引用 changed in '
   + 'the merge get their old words back (lines edited since then are left as they are)',
                        '拆回去：被并掉的那个特征连同定义回来，改过的框复原，合并时换掉的主动引用换回原来的字（之后又改过的行不动）')

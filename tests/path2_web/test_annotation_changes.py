@@ -413,6 +413,21 @@ def test_rename_with_marking_first_counts_the_marked_places():
     assert ("feedback", "f-pc-1", "text", 2, None) in _lch(got)
 
 
+def test_rename_marking_first_in_a_plain_pattern_definition_folds_into_the_rename():
+    """页面改名时先把 pattern 定义里没标的标上(票 17:pattern 定义能标字了):旧的一边定义还是纯文字、没有
+    definition_lines,改名后成了带引用的定义;照样整句算改名换的、归进改名那一项,不报定义改了、也不报引用增加。
+    没先标上的(定义照旧是纯文字)什么都不报。"""
+    feats_old, feats_new = [_f("w-pc-1", name="稳定")], [_f("w-pc-1", name="企稳")]
+    plain = {"name": "p", "definition": "先稳定再突破"}
+    old = _mstate(features=feats_old, patterns=[plain])
+    new = _mstate(features=feats_new, patterns=[_mpat(_ln("先", {"atom": "企稳"}, "再突破"))])
+    got = pattern_changes(old, new, "p")
+    assert _lch(got) == [("feature", "w-pc-1", "name", None, None)]
+    assert got[0]["places"] == {"pattern_definition": 1}
+    kept = pattern_changes(old, _mstate(features=feats_new, patterns=[plain]), "p")
+    assert _lch(kept) == [("feature", "w-pc-1", "name", None, None)] and kept[0]["places"] == {}
+
+
 def test_new_feature_with_auto_match_off_reports_the_switch():
     """新建时就关着自动匹配的特征:除了 added,另报 auto_match(开 → 关),不会被当成只有名字的一条并掉。"""
     got = pattern_changes(_mstate(), _mstate(features=[{**_f("w-pc-3", name="派发"), "auto_match": False}]), "p")

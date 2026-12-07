@@ -23,7 +23,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * 3. 新标一个还没有的说法:S1 里打字、选中、点 `to feature`、存,多一条只有名字的特征;只改字再存,不再新增。
  * 4. 特征页:列出全部特征(含只有名字的);有主动引用的(持续阴跌、写着旧名的企稳)和没有的(缩量突破)merge 都能选
  *    (合并带上主动引用,见 e2e/feature-merge.spec.ts);侧栏特征组组头的 rename 能点(特征改名,见 e2e/feature-rename.spec.ts)。
- * 5. `all to text`(持续阴跌):确认行 group 2 · samples 0 · other_patterns 0 · blind_kept 1 · auto_match → false(截图
+ * 5. `all to text`(持续阴跌):确认行 group 2 · samples 0 · other_patterns 0 · pattern_definition 0 · blind_kept 1 · auto_match → false(截图
  *    all-to-text-confirm.png);confirm
  *    一批存完:F1、F2 里退回普通的字,特征上 auto_match: false,盲看标记原样;S1 里新写的「持续阴跌」没标不画线,亲手标了
  *    才画线;undo:主动引用与开关一起恢复。再退一次:特征页显示 auto_match: false(截图 feature-auto-match-off.png),点了重新
@@ -251,7 +251,8 @@ test.describe('特征化(CRNC,annotate)', () => {
     const g = group(page, `feature:${DOWN}`)
     await g.getByTestId('feedback-group-to-text').click()
     const row = g.getByTestId('feedback-to-text-confirm')
-    await expect(row.locator('.ann-k')).toHaveText(['group 2', 'samples 0', 'other_patterns 0', 'blind_kept 1', 'auto_match → false'])
+    await expect(row.locator('.ann-k')).toHaveText(['group 2', 'samples 0', 'other_patterns 0', 'pattern_definition 0', 'blind_kept 1',
+                                                    'auto_match → false'])
     await shot(page, testInfo, 'feedback-page', 'all-to-text-confirm.png')
     await row.getByTestId('feedback-to-text-confirm-btn').click()
     await saved(page)
