@@ -1,7 +1,8 @@
 # 提示列表并成一列特征，另起之前看得见已有的
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-07 parallel-tickets ticket-13 @ worktree impl/13-hints-one-column-see-existing
 Blocked by: 10
 
 ## Purpose
