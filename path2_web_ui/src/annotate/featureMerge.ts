@@ -33,7 +33,7 @@ import { sameBody } from './atomText'
 import { editableRecords, recordWriteOps, undoToTextOps, type Touched, type ToTextPlace } from './atomToText'
 import { recordMentionLines } from './exits'
 import { markedPlaces, markedWordsOf, nameTakenByOther } from './featureRecords'
-import { renamedBody } from './featureRename'
+import { swappedPlaces, swappedRecords } from './featureRename'
 import { mentions, trimName } from './mentions'
 import {
   baseOf, boxValue, copyBody, featureUsage, featureValue, findBox, mergePlan, unmergedBox,
@@ -91,20 +91,8 @@ function pair(s: AnnState, from: string, into: string): { f: AnnFeature; t: AnnF
 }
 
 /** 能改的各条记录合并后的样子(拷贝上改,changed 标出改了的):主动引用 from 的字换成 to。 */
-function mergedRecords(r: AnnRead, from: string, to: string): Map<string, Touched> {
-  const all = editableRecords(r.state)
-  const words = mergedWords(r, from)
-  if (!words.length) return all
-  for (const t of all.values()) {
-    t.lines.forEach((l, k) => {
-      const body = renamedBody(l.body, words, to, [])
-      if (sameBody(body, l.body)) return
-      t.lines[k] = { ...l, body }
-      t.changed = true
-    })
-  }
-  return all
-}
+const mergedRecords = (r: AnnRead, from: string, to: string): Map<string, Touched> =>
+  swappedRecords(r, mergedWords(r, from), to)
 
 /** 把 from 并进 into 这一批的写操作(在 r 上算;见模块说明)。两个不都在、或是同一个时不写。 */
 export function mergeOps(r: AnnRead, from: string, into: string): AnnOp[] {
@@ -136,11 +124,7 @@ export function mergeRecordOf(r: AnnRead, from: string, into: string): MergeReco
   const p = pair(r.state, from, into)
   if (!p) return null
   const changes = mergePlan(r.state, from, into).changes
-  const before = editableRecords(r.state)
-  const places: ToTextPlace[] = []
-  for (const [key, t] of mergedRecords(r, from, trimName(p.t.name))) {
-    if (t.changed) places.push({ kind: t.kind, id: t.id, lines: changedLines(before.get(key)!.lines, t.lines) })
-  }
+  const places = swappedPlaces(editableRecords(r.state), mergedRecords(r, from, trimName(p.t.name)))
   return { from: { ...p.f }, into, changes, ...boxCounts(from, changes), places }
 }
 

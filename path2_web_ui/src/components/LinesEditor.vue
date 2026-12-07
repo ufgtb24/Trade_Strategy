@@ -74,14 +74,16 @@
                 :class="g.kind === 'atom' ? 'ln-atom' : 'ln-exit'" :data-testid="`${tid}-${g.kind}`"
                 :data-atom="g.kind === 'atom' ? g.text : undefined" :data-exit="g.kind === 'exit' ? g.text : undefined"
                 :data-prior="g.kind === 'exit' ? g.prior ?? '' : undefined"><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
-                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.kind === 'atom' && m === 0 }]" :data-testid="`${tid}-feature`"
-                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)" :data-state="d.feat.state"><span v-if="d.date" class="ln-date-mark"
+                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.kind === 'atom' && m === 0, 'is-former': d.feat.former }]"
+                :data-testid="`${tid}-feature`" :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)"
+                :data-state="d.feat.state" :data-former="String(d.feat.former)"><span v-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></span
               ><span v-else-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template></span
           ><template v-else><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
                 :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef']" :data-testid="`${tid}-feature`"
-                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)" :data-state="d.feat.state"><span v-if="d.date" class="ln-date-mark"
+                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)" :data-state="d.feat.state"
+                data-former="false"><span v-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></span
               ><span v-else-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template></template></template>{{ '\u200b' }}</div>
@@ -211,7 +213,9 @@
  * - 原话里的特征名:这一行引用了特征的各处(annotate/hints.ts 的 featureMarks,即 annotate/mentions.ts 认引用的规则,
  *   和会话认「被引用的特征」同一条:字是某个特征现在的名字的主动引用整个算,主动引用之外的字每处取能对上的最长名字,
  *   主动引用里面套着的短名字不另算)在字底下画一道黑线,有定义的实线、没定义的虚线(主动引用的那几个字另换成白底,
- *   免得线和它的下边框叠在一起);悬停写这个特征的定义全文(没有就写还没有定义);
+ *   免得线和它的下边框叠在一起);写着旧名、照名字历史认到现在那个特征的主动引用画波浪线(规格
+ *   `.scratch/feature-unification/spec.md` 第 6 节「写着旧名的残留主动引用照改名记录认」);悬停写这个特征的名字与定义全文
+ *   (没有就写还没有定义),写着旧名的另写旧名、现名和换成现名的地方;没接上特征的主动引用不画线(只有灰底);
  * - 挑:↑↓ 在能挑的那几条里移(第一条能挑的默认移到)、Enter 或点一下挑。特征插成对它的主动引用,替换正在打的那一段;
  *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
  * - 悬停只写信息(特征:释义、用过几处,附最近用过的那一处的股票与日期;整行:用过几处、最近那一处,另写挑来是共享
@@ -259,7 +263,7 @@
  * data-on 是不是移到的那一条);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
  * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
  * (每条 `<tid>-mark-seen-row`,FeatureSeen.vue);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
- * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched);
+ * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched、data-former 是不是写着旧名);
  * 行下的 `<tid>-foreign`(data-line)与里面的股票 `<tid>-foreign-symbol`。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
@@ -582,7 +586,8 @@ interface HlSeg { text: string; kind: 'text' | 'atom' | 'exit'; prior?: 'atom'; 
 /** 这一行原话里引用了特征的各处(annotate/hints.ts 的 featureMarks,即认引用的规则,退出的不算;装它的一方没给 hints
  *  时不认) */
 const featsOf = (line: DraftLine): FeatureMark[] => (props.hints
-  ? featureMarks(bodyOf(line.text, line.atoms, line.exits), props.hints.pool.featureList, props.hints.kind) : [])
+  ? featureMarks(bodyOf(line.text, line.atoms, line.exits), props.hints.pool.featureList, props.hints.kind,
+                 props.hints.pool.history) : [])
 /** 高亮层里的各段:原子、退出或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名
  *  (画线:接上了特征的原子整个画,原子里面套着的短名字不画)切开 */
 function segmentsOf(line: DraftLine, i: number): HlSeg[] {
@@ -820,8 +825,10 @@ function onHover(i: number, e: MouseEvent) {
   const overExit = [...hl.querySelectorAll('.ln-exit')].some(under)
   const feat = [...hl.querySelectorAll<HTMLElement>('.ln-feat')].find(under)
   const name = feat?.dataset.feature
-  const mark = name ? featsOf(props.lines[i]).find(f => f.name === name) : null
-  const featTip = mark ? biJoin([HINT_FEATURE, mark.name, '\n', mark.definition ?? HINT_NO_DEF]) : null
+  const former = feat?.dataset.former === 'true'
+  const mark = name ? featsOf(props.lines[i]).find(f => f.name === name && f.former === former) : null
+  const featTip = mark ? biJoin([HINT_FEATURE, mark.name, '\n', mark.definition ?? HINT_NO_DEF,
+                                  ...(mark.former ? ['\n\n', formerTip(mark.text, mark.name)] : [])]) : null
   const want = overExit ? EXIT_HINT
     : featTip && overAtom ? biJoin([featTip, '\n\n', ATOM_HINT]) : featTip ?? (overAtom ? ATOM_HINT : null)
   if (el.title !== tipText(want)) el.title = tipText(want)
@@ -1091,6 +1098,12 @@ const HINT_PLACES_HINT = bi('click to open the 对照窗 of this 特征: the pla
   + 'or 自动匹配); it is not put in', '点一下打开这个特征的对照窗：原话里引用了它的各处（主动引用和自动匹配都算）；不把它放进来')
 const HINT_FEATURE = bi('feature: ', 'feature：')
 const HINT_NO_DEF = bi('no 定义 yet', '还没有定义')
+/** 写着旧名的主动引用的悬停(旧名、现在的名字都是用户起的字) */
+const formerTip = (old: string, now: string): Bi => bi(`old name: these words are an earlier name of this 特征 (${old}); it is `
+  + `now called ${now}, and they count as it. to current on its group in the feedback page, or on the features page, changes `
+  + 'them to the current name',
+  `旧名：这几个字是这个特征以前的名字（${old}）；它现在叫 ${now}，这几个字照样算它。feedback 页它那一组、或 features 页上的 `
+  + 'to current 能把它们换成现在的名字')
 const HINT_PICK_FEATURE = bi('\nclick to put it here as a 主动引用 (marked by hand)', '\n点一下把它作为主动引用（亲手标的）放到这里')
 const HINT_LINE_SHARED = bi('line: the whole line, shared with the places using it (each place keeps its own 行首)',
   'line：整行，和用着它的几处共享（行首各处各管各的）')
@@ -1298,6 +1311,8 @@ defineExpose({ focusLine, growAll, takeEnter })
 .ln-feat { text-decoration-line: underline; text-decoration-color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .ln-feat.is-def { text-decoration-style: solid; }
 .ln-feat.is-nodef { text-decoration-style: dashed; }
+/* 写着旧名的主动引用:波浪线(和有定义的实线、没定义的虚线靠线型分开,不靠颜色) */
+.ln-feat.is-former { text-decoration-style: wavy; }
 /* 原子里的特征名:线会和原子的下边框叠在一起看不出,所以这几个字换成白底(灰底上开一个白窗)、线往上提;
    正好在原子开头时补回原子左边那道深色竖条(白底会盖住它) */
 .ln-atom .ln-feat { background: #fff; text-underline-offset: 1px; }

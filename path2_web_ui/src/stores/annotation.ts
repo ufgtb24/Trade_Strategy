@@ -116,7 +116,9 @@ import type { Bi } from '../i18n/tipText'
 import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
-import { renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked } from '../annotate/featureRename'
+import {
+  currentNameOps, currentNameRecord, renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked,
+} from '../annotate/featureRename'
 import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
 import {
   autoMatchOps, backfillNames, backfillOps, canDelete, featuresOfWord, nameTakenByOther, toTextWords, upgradeSameName, usedBy,
@@ -1055,6 +1057,22 @@ export const useAnnotationStore = defineStore('annotation', () => {
   }
 
   /**
+   * 写着旧名的主动引用一键换成现名(侧栏特征组组头、特征页的 `to current`;规格 `.scratch/feature-unification/spec.md` 第 6 节、
+   * D14;换哪几处见 annotate/featureRename.ts 的 currentNameOps):同一批把能改的记录里照名字历史认到 fid 的旧名换成它现在的
+   * 名字,盲看标记照原样。可撤,和退回、改名同一份「最近一次」(lastToText,记录带 to、former)。一处可换的都没有时不做事。
+   */
+  function toCurrentName(fid: string): void {
+    const r = view.value
+    const record = r ? currentNameRecord(r, fid) : null
+    if (!record) return
+    const it: Intent = rr => currentNameOps(rr, fid)
+    lastToText.value = { record, intent: it }
+    lastDeletion.value = null
+    lastMerge.value = null
+    commit(it)
+  }
+
+  /**
    * 删一个空着的特征(规格 `.scratch/feature-unification/spec.md` 第 5 节;空着的判法见 annotate/featureRecords.ts 的
    * canDelete,mapped 是 mapping 里写了的特征编号,mappedFeatures 的结果,用点的那一刻的)。框、属性、定义、主动引用
    * 在动作时和保存时各按当时的读结果判一次:保存时已不空(重读后另一台机器同步来了框、属性、定义或主动引用)就什么都
@@ -1194,7 +1212,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
-    lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, selectSample, openSample, clearSelection, ackConflicts, setDays,
+    lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, reopenAutoMatch, sameName, ackSameName,
   }
 })

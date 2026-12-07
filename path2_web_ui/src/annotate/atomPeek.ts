@@ -214,9 +214,13 @@ export function peekWindow(dates: readonly string[], p: Pick<PeekPlace, 'start' 
 /**
  * 对照窗里一行原话的一段:普通字(text)、主动引用(atom)、自动匹配上的字(auto_matched)、退出(exit);s、e 是这一段在
  * 这条记录整段原话(各行连起来)里的位置(JS 下标);defined 是这一处指的特征写没写定义(自动匹配上的字按它画实线或
- * 虚线);click 为真的能点(盲看标记上的各处引用与退出)。
+ * 虚线);click 为真的能点(盲看标记上的各处引用与退出)。主动引用另带 link(认引用的规则认出的:现在的名字 current、
+ * 照名字历史认到的旧名 former、没接上 unlinked)与 name(接上了时那个特征现在的名字)。
  */
-export interface PeekSeg { text: string; kind: 'text' | 'atom' | 'auto_matched' | 'exit'; s: number; e: number; defined: boolean; click: boolean }
+export interface PeekSeg {
+  text: string; kind: 'text' | 'atom' | 'auto_matched' | 'exit'; s: number; e: number; defined: boolean; click: boolean
+  link?: 'current' | 'former' | 'unlinked'; name?: string
+}
 
 /**
  * 这一处第 k 行原话切成的各段(见 PeekSeg;规则见模块说明):按认引用的规则(连同名字历史、行里的退出与 note_exits)
@@ -240,8 +244,13 @@ export function peekLineSegs(p: Pick<PeekPlace, 'kind' | 'lines' | 'note_exits'>
   for (const x of mentions(m.body, kindOf(p), refs.features, { exits: m.exits, history: refs.history })) {
     const s = u[x.s], e = u[x.e]
     plain(s)
-    out.push({ text: text.slice(s, e), kind: x.state === 'marked' ? 'atom' : x.state === 'exited' ? 'exit' : 'auto_matched',
-               s: offset + s, e: offset + e, defined: x.fids.some(id => !!byId.get(id)?.definition?.trim()), click })
+    const seg: PeekSeg = { text: text.slice(s, e), kind: x.state === 'marked' ? 'atom' : x.state === 'exited' ? 'exit' : 'auto_matched',
+                           s: offset + s, e: offset + e, defined: x.fids.some(id => !!byId.get(id)?.definition?.trim()), click }
+    if (x.state === 'marked') {
+      seg.link = x.link
+      if (x.fids.length) seg.name = mentionName(refs, x)
+    }
+    out.push(seg)
     at = e
   }
   plain(text.length)

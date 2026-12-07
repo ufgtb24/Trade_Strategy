@@ -24,7 +24,17 @@
  * - fixed:unmarked 里标不了的;markable:能先标上的(不随 markFirst 变)。
  *
  * 新名字(renameProblem):去掉首尾空白(认引用比名字的那一组字,annotate/mentions.ts 的 trimName)后不能为空、不能含
- * 换行;和别的特征现在的名字一样时拦住(name_taken;改成已有的名字是合并,不走这里);和原来一样时什么都不做(same)。
+ * 换行;和别的特征现在的名字一样时拦住(name_taken;改成已有的名字是合并,annotate/featureMerge.ts);和原来一样时
+ * 什么都不做(same)。
+ *
+ * 写着旧名的主动引用一键换成现名(规格同一 spec 第 6 节「写着旧名的残留主动引用照改名记录认」,D14;按钮是侧栏特征组
+ * 组头、特征页的 `to current`,保存与撤销在 stores/annotation.ts 的 toCurrentName、undoToText):
+ * - 旧名的字(formerWords):主动引用里照名字历史认到这个特征、字又不是它现在名字的那些;
+ * - 一批(currentNameOps)只换能改的记录里的这些字,换成现在的名字;盲看标记改不了,照原样留着、照旧认到它;
+ * - 处数(formerPlaces;一处 = 一条记录):能换的(editable)、盲看标记里的(blind);
+ * - 「最近一次」的记录(currentNameRecord):ToTextRecord 带 to(现在的名字)、former(标出是这一种);atom 是换掉的旧名,
+ *   几个旧名用「、」连起来。撤销同改名,换回原话、不动特征名。
+ * 换字的那一步(swappedRecords)合并也用。
  */
 import { sameBody } from './atomText'
 import { editableRecords, recordWriteOps, type ToTextPlace, type ToTextRecord, type Touched } from './atomToText'
@@ -164,6 +174,33 @@ export function renamedBody(body: readonly AnnBodyPart[], words: readonly string
   return out
 }
 
+/** 能改的各条记录里写着 words 的主动引用换成 to 之后的样子(拷贝上改,changed 标出改了的);合并也用它。 */
+export function swappedRecords(r: AnnRead, words: readonly string[], to: string): Map<string, Touched> {
+  const all = editableRecords(r.state)
+  if (!words.length) return all
+  for (const t of all.values()) {
+    t.lines.forEach((l, k) => {
+      if (!l.body.some(x => isAtomPart(x) && words.includes(x.atom))) return
+      t.lines[k] = { ...l, body: renamedBody(l.body, words, to, []) }
+      t.changed = true
+    })
+  }
+  return all
+}
+
+/** before 里的各条能改的记录到 after(swappedRecords 等的结果)里改了的那几行(撤销照它换回)。 */
+export function swappedPlaces(before: ReadonlyMap<string, Touched>, after: ReadonlyMap<string, Touched>): ToTextPlace[] {
+  const places: ToTextPlace[] = []
+  for (const [key, rec] of after) {
+    if (!rec.changed) continue
+    const was = before.get(key)!
+    const lines = rec.lines.flatMap((l, k) => (sameBody(l.body, was.lines[k].body) ? []
+      : [{ k, before: copyBody(was.lines[k].body), after: copyBody(l.body) }]))
+    places.push({ kind: rec.kind, id: rec.id, lines })
+  }
+  return places
+}
+
 /** 能改的各条记录改名后的样子(拷贝上改,changed 标出改了的;to、markFirst 见模块说明)。 */
 function renamedRecords(r: AnnRead, fid: string, to: string, markFirst: boolean): Map<string, Touched> {
   const all = editableRecords(r.state)
@@ -200,15 +237,7 @@ export function renameOps(r: AnnRead, fid: string, typed: string, markFirst: boo
 export function renameRecord(r: AnnRead, fid: string, typed: string, markFirst: boolean): ToTextRecord | null {
   const t = target(r, fid, typed)
   if (!t) return null
-  const before = editableRecords(r.state)
-  const places: ToTextPlace[] = []
-  for (const [key, rec] of renamedRecords(r, fid, t.to, markFirst)) {
-    if (!rec.changed) continue
-    const was = before.get(key)!
-    const lines = rec.lines.flatMap((l, k) => (sameBody(l.body, was.lines[k].body) ? []
-      : [{ k, before: copyBody(was.lines[k].body), after: copyBody(l.body) }]))
-    places.push({ kind: rec.kind, id: rec.id, lines })
-  }
+  const places = swappedPlaces(editableRecords(r.state), renamedRecords(r, fid, t.to, markFirst))
   const named = (b: readonly AnnBodyPart[]) => b.filter(x => isAtomPart(x) && x.atom === t.to).length
   const n = places.reduce((a, p) => a + p.lines.reduce((m, x) => m + named(x.after) - named(x.before), 0), 0)
   return { atom: trimName(t.f.name), to: t.to, feature: fid, n, places }
@@ -227,3 +256,37 @@ export function renameBackOps(r: AnnRead, rec: ToTextRecord): AnnOp[] {
 /** 撤销这次改名会不会弄出两个同名的特征:原来的名字眼下已被别的特征叫着(那时撤销点不了)。不是改名为假。 */
 export const undoBlocked = (state: AnnState, rec: ToTextRecord): boolean =>
   !!rec.feature && nameTakenByOther(state, rec.feature, rec.atom)
+
+/** 主动引用里写着这个特征旧名的字(照名字历史认到它、字又不是它现在的名字),按第一次出现的先后、不重复。 */
+export function formerWords(r: AnnRead, fid: string): string[] {
+  const f = r.state.features.find(x => x.id === fid)
+  return f ? markedWordsOf(r, [fid]).filter(w => w !== trimName(f.name)) : []
+}
+
+/** 写着这个特征旧名的主动引用在几处(一处 = 一条记录):editable 能换成现名的(能改的记录),blind 盲看标记里的。 */
+export function formerPlaces(r: AnnRead, fid: string): { editable: number; blind: number } {
+  const out = { editable: 0, blind: 0 }
+  const words = new Set(formerWords(r, fid))
+  if (!words.size) return out
+  for (const t of textRecords(r.state)) {
+    if (t.bucket === 'other' || (t.bucket !== 'blind' && !t.editable)) continue
+    const hit = lineMentions(r, t).flat().some(m => m.state === 'marked' && m.fids.includes(fid) && words.has(m.text))
+    if (hit) out[t.bucket === 'blind' ? 'blind' : 'editable']++
+  }
+  return out
+}
+
+/** 写着旧名的主动引用换成现名这一批的写操作(在 r 上算):能改的记录里旧名的字换成这个特征现在的名字。 */
+export function currentNameOps(r: AnnRead, fid: string): AnnOp[] {
+  const f = r.state.features.find(x => x.id === fid)
+  return f ? recordWriteOps(r, swappedRecords(r, formerWords(r, fid), trimName(f.name)).values()) : []
+}
+
+/** 一次换成现名记下的「最近一次」(见模块说明);一处可换的都没有时为 null。 */
+export function currentNameRecord(r: AnnRead, fid: string): ToTextRecord | null {
+  const f = r.state.features.find(x => x.id === fid)
+  const words = formerWords(r, fid)
+  if (!f || !words.length) return null
+  const places = swappedPlaces(editableRecords(r.state), swappedRecords(r, words, trimName(f.name)))
+  return places.length ? { atom: words.join('、'), to: trimName(f.name), former: true, places } : null
+}

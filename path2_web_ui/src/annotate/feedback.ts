@@ -522,7 +522,7 @@ export function sharedPlaces(rows: readonly FeedbackRow[]): Record<string, numbe
  * - feature:一个特征,组名 `feature:<特征现在的名字>`,text 是这个名字,fids 是叫这个名字的各条特征(两台机器各建了
  *   一条同名的,一起算一个);写着旧名、照名字历史认到它的引用也进这一组。没接上的主动引用按它的字成组,组名
  *   `feature:<字>`,fids 为空(保存补建之后就是那个特征的组,组名不变)。autoOnly 是只靠自动匹配引用它的那几处(反馈
- *   编号;一处里有一个主动引用就不算);
+ *   编号;一处里有一个主动引用就不算);former 是有主动引用写着它旧名(照名字历史认到它)的那几处(反馈编号);
  * - line:一行一行写的反馈里没有引用的一行(只有退出的、只有行首没写字的一行也算),组名是它的共享标识,不共享的是
  *   `<反馈编号>/<第几行>`(行从 1 起);
  * - issue:旧形状(一段 note + 点出的 node)的一个 issue,组名是 issue 值,不带的是反馈编号(issueKey)。
@@ -537,6 +537,7 @@ export interface FeedbackGroup {
   nodes: string[]
   rows: FeedbackRow[]
   autoOnly: string[]
+  former: string[]
 }
 
 /** 认引用要的特征清单与名字历史({旧名: [特征编号…]},标注读结果的 name_history.by_name;没有为 undefined)。 */
@@ -550,8 +551,9 @@ export interface GroupRefs {
 export const groupRefsOf = (r: Pick<AnnRead, 'state' | 'name_history'> | null | undefined):
   GroupRefs & { features: readonly AnnFeature[] } => ({ features: r?.state.features ?? [], history: r?.name_history?.by_name })
 
-/** 一条反馈落进的一组(不带 rows、autoOnly);marked 是这一处在这一组里有没有主动引用。 */
-export type GroupOf = Omit<FeedbackGroup, 'rows' | 'autoOnly'> & { marked: boolean }
+/** 一条反馈落进的一组(不带 rows、autoOnly、former);marked 是这一处在这一组里有没有主动引用,former 是有没有写着旧名的
+ *  主动引用(认引用的规则认成 former 的)。 */
+export type GroupOf = Omit<FeedbackGroup, 'rows' | 'autoOnly' | 'former'> & { marked: boolean; former: boolean }
 
 /** 特征组的组名。 */
 const featureKey = (name: string): string => `feature:${name}`
@@ -579,9 +581,9 @@ export function wordName(refs: GroupRefs, word: string): string {
   return mentionName(refs, m)
 }
 
-/** 一处引用(没退出的)落进的特征组(不带 marked);退出的、不是引用的为 null。fids 为认出的特征(没接上为空)。 */
+/** 一处引用(没退出的)落进的特征组(不带 marked、former);退出的、不是引用的为 null。fids 为认出的特征(没接上为空)。 */
 function featureGroupOf(refs: GroupRefs, m: { text: string; fids: readonly string[]; state: MentionState }):
-  Omit<GroupOf, 'marked'> | null {
+  Omit<GroupOf, 'marked' | 'former'> | null {
   if (m.state === 'exited' || (!m.fids.length && m.state !== 'marked')) return null
   const name = mentionName(refs, m)
   return { kind: 'feature', key: featureKey(name), text: name, fids: m.fids.length ? sameName(refs, name) : [], nodes: [] }
@@ -589,26 +591,27 @@ function featureGroupOf(refs: GroupRefs, m: { text: string; fids: readonly strin
 
 /**
  * 一条反馈落进的各组(不带 rows):按原话里出现的先后(逐行,一行里按引用的先后),同一组只列一次;一处在一组里
- * 有一个主动引用 marked 就是 true。
+ * 有一个主动引用 marked 就是 true,有一个写着旧名的主动引用 former 就是 true。
  * @param f 一条反馈
  * @param refs 特征清单与名字历史
  */
 export function groupsOf(f: AnnFeedback, refs: GroupRefs): GroupOf[] {
   if (!f.lines?.length) {
-    return [{ kind: 'issue', key: issueKey(f), text: f.note ?? '', fids: [], nodes: [...(f.nodes ?? [])], marked: false }]
+    return [{ kind: 'issue', key: issueKey(f), text: f.note ?? '', fids: [], nodes: [...(f.nodes ?? [])], marked: false,
+              former: false }]
   }
   const out: GroupOf[] = []
-  const add = (g: Omit<GroupOf, 'marked'>, marked: boolean) => {
+  const add = (g: Omit<GroupOf, 'marked' | 'former'>, marked: boolean, former = false) => {
     const had = out.find(x => x.key === g.key)
-    if (had) had.marked ||= marked
-    else out.push({ ...g, marked })
+    if (had) { had.marked ||= marked; had.former ||= former }
+    else out.push({ ...g, marked, former })
   }
   recordMentionLines(f).forEach((ml, k) => {
     let any = false
     for (const m of mentions(ml.body, 'feedback', refs.features, { exits: ml.exits, history: refs.history })) {
       const g = featureGroupOf(refs, m)
       if (!g) continue
-      add(g, m.state === 'marked')
+      add(g, m.state === 'marked', m.state === 'marked' && m.link === 'former')
       any = true
     }
     const l = f.lines![k]
@@ -625,10 +628,11 @@ export function groupsOf(f: AnnFeedback, refs: GroupRefs): GroupOf[] {
 export function feedbackGroups(rows: readonly FeedbackRow[], refs: GroupRefs): FeedbackGroup[] {
   const byKey = new Map<string, FeedbackGroup>()
   for (const r of rows) {
-    for (const { marked, ...g } of groupsOf(r.feedback, refs)) {
-      const had = byKey.get(g.key) ?? byKey.set(g.key, { ...g, rows: [], autoOnly: [] }).get(g.key)!
+    for (const { marked, former, ...g } of groupsOf(r.feedback, refs)) {
+      const had = byKey.get(g.key) ?? byKey.set(g.key, { ...g, rows: [], autoOnly: [], former: [] }).get(g.key)!
       had.rows.push(r)
       if (g.kind === 'feature' && !marked) had.autoOnly.push(r.feedback.id)
+      if (former) had.former.push(r.feedback.id)
     }
   }
   return [...byKey.values()]

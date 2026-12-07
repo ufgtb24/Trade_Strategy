@@ -25,6 +25,7 @@
             <option value="">merge</option>
             <option v-for="o in features.filter(x => x.id !== f.id)" :key="o.id" :value="o.id">{{ o.name }}</option>
           </select>
+          <ToCurrentName :fid="f.id" tid="feature-to-current" />
           <button v-if="f.auto_match === false" type="button" class="ann-btn" data-testid="feature-auto-match"
                   :title="tipText(AUTO_MATCH_OFF_TIP)" @click="ann.reopenAutoMatch(f.id)">auto_match: false</button>
           <span v-if="isCollapsed(f.id) && !f.definition" class="ann-sym" data-testid="def-null"
@@ -70,6 +71,8 @@
  *   规格 `.scratch/feature-unification/spec.md` 第 6 节)。合并后目标下面一行可以 unmerge(合并记在标注文件里,刷新、换机器
  *   后照样能拆回,直到拆回为止;框和原话里换掉的字一起改回,annotate/featureMerge.ts),marked×n 是那次换了字的处数;
  *   有面板开着没存、或被并的那个原来的名字已被别的特征叫着时 unmerge 点不了,悬停写明;
+ * - feedback、sample 里有写着这个特征旧名的主动引用时(它改过名),名字后面一个 `to current n`(components/ToCurrentName.vue,
+ *   同侧栏特征组组头下的那个),点了把这些字换成现名,可撤;
  * - 自动匹配关着的特征(`all to text` 关的)名字后面一个 `auto_match: false`,点了重新打开(同名的几条一起开);开着时
  *   不显示;
  * - box×n · attr×m:跨全部图、全部 pattern 的用量(empty 段的都是 0,那里换成 delete);
@@ -92,6 +95,7 @@ import { useAppLinkStore } from '../stores/appLink'
 import DefinitionField from './DefinitionField.vue'
 import FeatureRename from './FeatureRename.vue'
 import MergePreview from './MergePreview.vue'
+import ToCurrentName from './ToCurrentName.vue'
 import { unmergeBlocked, type MergeRecord } from '../annotate/featureMerge'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { useSampleNoteStore } from '../stores/sampleNote'

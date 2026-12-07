@@ -25,7 +25,7 @@
           <span v-if="numbered" class="ann-sym peek-no">{{ k + 1 }}</span>
           <div class="peek-body" data-testid="peek-body"><template v-for="(g, m) in segsOf(k)" :key="m"><span
             v-if="g.kind !== 'text'" :class="segClass(g)" :data-testid="`peek-body-${g.kind}`" :data-atom="g.kind === 'atom' ? g.text : undefined"
-            :data-text="g.text" :data-click="String(g.click)" :title="tipText(g.click ? segTip(g) : null)"
+            :data-text="g.text" :data-click="String(g.click)" :data-link="g.link ?? ''" :title="tipText(segTitle(g))"
             @click="g.click && toggleBlindExit(g)">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></div>
         </div>
       </div>
@@ -57,7 +57,9 @@
  *   当前 pattern 的 feedback 在侧栏那一处的状态、图上的框是什么,都写在股票与日期的悬停里;
  * - 原话:只列引用了这个特征的那几行(盲看标记另加它的引用退在那里的行),每行占一行(放不下截断,悬停出全文),照认引用
  *   的规则画(annotate/atomPeek.ts 的 peekLineSegs,哪个特征的都画,同原话编辑器):主动引用灰底,自动匹配上的字(特征名)
- *   字底下画线(有定义实线、没定义虚线),退出字中间一道黑横线;列了几行时左边写行号。这条记录别的行、行首挂的 node 都不列;
+ *   字底下画线(有定义实线、没定义虚线),退出字中间一道黑横线,写着旧名的主动引用(照名字历史认到现在那个特征)字底下
+ *   一道波浪线,悬停写它现在叫什么;没接上任何特征的主动引用只有灰底,悬停写没接上(规格 `.scratch/feature-unification/spec.md`
+ *   第 6 节;盲看标记里的这两种只在这里看得到);列了几行时左边写行号。这条记录别的行、行首挂的 node 都不列;
  * - 盲看标记那几处(这是页面上唯一看得到盲看标记原话的地方):主动引用、自动匹配上的字、退出都能点:点前两种,这一处
  *   退出;点退出,恢复。只改盲看标记的 note_exits,原话和别的一个字不动(stores/annotation.ts 的 setBlindExits);别的
  *   几处只读;
@@ -137,7 +139,7 @@ function segsOf(k: number): PeekSeg[] {
 /** 一段的样子:主动引用灰底、退出字中间一道横线、自动匹配上的字底下画线(有定义实线、没定义虚线);能点的悬停时描虚线框 */
 function segClass(g: PeekSeg): (string | Record<string, boolean>)[] {
   const kind = g.kind === 'atom' ? 'peek-atom' : g.kind === 'exit' ? 'peek-exit' : g.defined ? 'peek-feat is-def' : 'peek-feat is-nodef'
-  return [kind, { 'is-click': g.click }]
+  return [kind, { 'is-click': g.click, 'is-former': g.link === 'former' }]
 }
 /** 盲看标记上点一段:主动引用、自动匹配上的字退出,退出恢复(只换这条盲看标记的 note_exits) */
 function toggleBlindExit(g: PeekSeg): void {
@@ -151,6 +153,18 @@ const SEG_TAKE_OUT_TIP = bi('click: take this place out here, it stops counting 
 const SEG_RESTORE_TIP = bi('taken out here: these words do not count here. Click to bring them back',
   '在这一处退出了：这几个字在这里不算。点一下恢复')
 const segTip = (g: PeekSeg): Bi => (g.kind === 'exit' ? SEG_RESTORE_TIP : SEG_TAKE_OUT_TIP)
+/** 主动引用写着旧名(照名字历史认到现在那个特征)、没接上任何特征时的悬停 */
+const formerTip = (g: PeekSeg): Bi => bi(`old name: these words are an earlier name of a 特征 that is now called ${g.name}; they `
+  + 'count as it', `旧名：这几个字是一个特征以前的名字，它现在叫 ${g.name}；这几个字照样算它`)
+const UNLINKED_TIP = bi('not connected: no 特征 has these words as its name now, and they cannot be read as an earlier name of '
+  + 'exactly one 特征 that still exists, so they count as no 特征', '没接上：现在没有特征叫这几个字，也认不成恰好一个还在的特征'
+  + '以前的名字，所以不算任何特征')
+/** 一段的悬停:主动引用写着旧名、没接上时说明;能点的另写点了做什么;都没有为 null */
+function segTitle(g: PeekSeg): Bi | null {
+  const what = g.link === 'former' ? formerTip(g) : g.link === 'unlinked' ? UNLINKED_TIP : null
+  const click = g.click ? segTip(g) : null
+  return what && click ? biJoin([what, '\n', click]) : what ?? click
+}
 watch(() => place.value?.symbol, (sym) => { if (sym) peek.load(sym) }, { immediate: true })
 const countText = computed(() => (peek.ids.length ? `${peek.at + 1}/${peek.ids.length}` : '0/0'))
 const rangeText = computed(() => {
@@ -263,6 +277,9 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKey, true))
 .peek-feat { text-decoration-line: underline; text-decoration-color: var(--ink); text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 .peek-feat.is-def { text-decoration-style: solid; }
 .peek-feat.is-nodef { text-decoration-style: dashed; }
+/* 写着旧名的主动引用:字底下一道波浪线(同原话编辑器;靠线型分开,不靠颜色) */
+.peek-atom.is-former { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-color: var(--ink);
+                       text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
 /* 能点的(盲看标记上的):手形,悬停时描一圈黑虚线 */
 .is-click { cursor: pointer; }
 .is-click:hover { outline: 1px dashed var(--ink); outline-offset: 0; }

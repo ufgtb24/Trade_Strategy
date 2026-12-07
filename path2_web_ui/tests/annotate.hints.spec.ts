@@ -391,10 +391,11 @@ describe('原话里的特征名', () => {
                  { id: 'w-3', name: '派发', definition: '机构出货\n都要有：……' }, { id: 'w-4', name: '空定义', definition: '  ' }]
   it('字和名字一字不差的各处都认,带上那个特征的定义(没写、只有空白为 null)', () => {
     expect(featureMarks(['疑似派发，之后放量'], feats)).toEqual([
-      { s: 2, e: 4, name: '派发', definition: '机构出货\n都要有：……', state: 'auto_matched' },
-      { s: 7, e: 9, name: '放量', definition: null, state: 'auto_matched' },
+      { s: 2, e: 4, name: '派发', definition: '机构出货\n都要有：……', state: 'auto_matched', former: false, text: '派发' },
+      { s: 7, e: 9, name: '放量', definition: null, state: 'auto_matched', former: false, text: '放量' },
     ])
-    expect(featureMarks(['空定义'], feats)).toEqual([{ s: 0, e: 3, name: '空定义', definition: null, state: 'auto_matched' }])
+    expect(featureMarks(['空定义'], feats)).toEqual([{ s: 0, e: 3, name: '空定义', definition: null, state: 'auto_matched',
+                                                       former: false, text: '空定义' }])
     expect(featureMarks(['阶跃太长'], feats)).toEqual([])
   })
   it('每处取能对上的最长名字,对上了就跳过它(同后端认引用的规则)', () => {
@@ -414,7 +415,13 @@ describe('原话里的特征名', () => {
   it('几个特征同名时取有定义的那个的定义;空名字不认', () => {
     expect(featureMarks(['放量'], [{ id: 'a', name: '放量' }, { id: 'b', name: '放量', definition: '量比放大' },
                                    { id: 'c', name: ' ', definition: 'x' }]))
-      .toEqual([{ s: 0, e: 2, name: '放量', definition: '量比放大', state: 'auto_matched' }])
+      .toEqual([{ s: 0, e: 2, name: '放量', definition: '量比放大', state: 'auto_matched', former: false, text: '放量' }])
+  })
+  it('给了名字历史:写着旧名的主动引用认到现在那个特征、标出 former 与写下的字;不给时认不出、不画线', () => {
+    const fs = [{ id: 'w-5', name: '企稳' }]
+    expect(featureMarks([{ atom: '稳定' }, '了'], fs, 'feedback', { 稳定: ['w-5'] }))
+      .toEqual([{ s: 0, e: 2, name: '企稳', definition: null, state: 'marked', former: true, text: '稳定' }])
+    expect(featureMarks([{ atom: '稳定' }, '了'], fs)).toEqual([])
   })
 })
 

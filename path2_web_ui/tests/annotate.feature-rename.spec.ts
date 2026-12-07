@@ -8,11 +8,16 @@
 // - 先把能标的标上:那几处同一批标成主动引用、跟着换,数相应变;标不了的照旧;
 // - 新名字:去掉首尾空白,空的、和原来一样的、别的特征现在叫的(name_taken)都不改;
 // - 撤销:原话逐字换回、特征名改回;原来的名字已被别的特征叫着时撤销点不了;
-// - 同名的两条:改的是这一条,那个名字别的特征还叫着,写着它的字不换。
+// - 同名的两条:改的是这一条,那个名字别的特征还叫着,写着它的字不换;
+// - 写着旧名的主动引用一键换成现名(D14):只换能改的记录里照名字历史认到它的旧名,盲看标记、别的字不动;处数分能换的与
+//   盲看标记里的;撤销逐字换回、特征名不动。
 // 套用 model.ts 的乐观重放(applyOps)核对写出去的值;后端的校验在 e2e/feature-rename.spec.ts 里真存一遍。
 import { describe, it, expect } from 'vitest'
 import { undoToTextOps } from '../src/annotate/atomToText'
-import { renameBackOps, renameCounts, renameOps, renameProblem, renameRecord, undoBlocked } from '../src/annotate/featureRename'
+import {
+  currentNameOps, currentNameRecord, formerPlaces, formerWords, renameBackOps, renameCounts, renameOps, renameProblem, renameRecord,
+  undoBlocked,
+} from '../src/annotate/featureRename'
 import { recordMentionLines } from '../src/annotate/exits'
 import { mentions } from '../src/annotate/mentions'
 import {
@@ -195,5 +200,43 @@ describe('同名的两条', () => {
     expect(nameOf(b, W)).toBe('企稳')
     expect(fbOf(b, 'f-pc-1')).toEqual(fbOf(r, 'f-pc-1'))
     expect(fbOf(b, 'f-pc-3').lines![0].body).toEqual(['写的是', { atom: '企稳' }])     // 只认到它的旧名照换
+  })
+})
+
+describe('写着旧名的主动引用换成现名', () => {
+  /** 「稳定」以前叫过「平稳」,盲看标记里另有一处写着 {平稳} */
+  function withBlindOld(): AnnRead {
+    const r = read()
+    r.state.charts[0].feedback!.push(fb('f-pc-8', [{ body: ['看着像', { atom: '平稳' }] }], { source: 'random', answer: 'neg' }))
+    return r
+  }
+  it('旧名的字、处数(能换的与盲看标记里的分开);现在的名字不算旧名', () => {
+    const r = withBlindOld()
+    expect(formerWords(r, W)).toEqual(['平稳'])
+    expect(formerPlaces(r, W)).toEqual({ editable: 1, blind: 1 })
+    expect(formerWords(r, 'w-pc-2')).toEqual([])
+    expect(formerPlaces(r, 'w-pc-2')).toEqual({ editable: 0, blind: 0 })
+  })
+  it('一批只换能改的记录里的旧名;别的字、写着现名的、盲看标记逐字不变;撤销逐字换回,特征名不动', () => {
+    const r = withBlindOld()
+    const ops = currentNameOps(r, W)
+    expect(ops.map(o => `${o.kind}:${o.id}`)).toEqual(['feedback:f-pc-3'])
+    const out = applyOps(r, ops)
+    expect(fbOf(out, 'f-pc-3').lines).toEqual([{ body: ['写的是', { atom: '稳定' }] }, { body: ['底部稳定'] }])
+    expect(fbOf(out, 'f-pc-3').note).toBe('写的是稳定\n底部稳定')
+    expect(fbOf(out, 'f-pc-8')).toEqual(fbOf(r, 'f-pc-8'))
+    expect(nameOf(out, W)).toBe('稳定')
+    const rec = currentNameRecord(r, W)!
+    expect(rec).toMatchObject({ atom: '平稳', to: '稳定', former: true })
+    expect(rec.feature).toBeUndefined()
+    expect(undoBlocked(out.state, rec)).toBe(false)
+    expect(renameBackOps(out, rec)).toEqual([])
+    expect(fbOf(applyOps(out, undoToTextOps(out, rec)), 'f-pc-3')).toEqual(fbOf(r, 'f-pc-3'))
+  })
+  it('一处能换的都没有:记录为 null、不写', () => {
+    const r = read()
+    const s = applyOps(r, currentNameOps(r, W))
+    expect(currentNameRecord(s, W)).toBeNull()
+    expect(currentNameOps(s, W)).toEqual([])
   })
 })

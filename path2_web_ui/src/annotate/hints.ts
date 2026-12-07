@@ -50,8 +50,9 @@
  * 退出(annotate/exits.ts):行里的 {exit} 和记录上的 note_exits 一起算。用过特征的处数照认引用的规则,退出的不算。
  *
  * 原话里的特征名(featureMarks):一行原话里引用了特征的各处(annotate/mentions.ts 认引用的规则,和会话认「被引用的
- * 特征」是同一条:主动引用接上了特征的,以及自动匹配上的;主动引用是边界,它里面套着的短名字不另算;只认现在的名字;
- * 退出的那几处不算,它们也是边界),编辑器照它在字底下画线——有定义的实线、没定义的虚线。
+ * 特征」是同一条:主动引用接上了特征的——写着旧名、照名字历史认到现在那个特征的也算,标出 former——以及自动匹配上的;
+ * 主动引用是边界,它里面套着的短名字不另算;自动匹配只认现在的名字;退出的那几处不算,它们也是边界),编辑器照它在字
+ * 底下画线——有定义的实线、没定义的虚线,写着旧名的波浪线。
  *
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
@@ -117,6 +118,8 @@ export interface HintPool {
   features: FeatureEntry[]
   lines: LineEntry[]
   featureList: readonly AnnFeature[]
+  /** 名字历史({旧名: [特征编号…]},标注读结果的 name_history.by_name;没有为 undefined):原话编辑器认写着旧名的主动引用 */
+  history?: Readonly<Record<string, readonly string[]>>
 }
 
 /** 空的候选(还没读到标注时)。 */
@@ -326,7 +329,7 @@ export function buildHintPool(read: NamesRead): HintPool {
     if (!had || e.places.length > had.places.length
         || (e.places.length === had.places.length && latestSeq(e.places) > latestSeq(had.places))) byBody.set(bk, e)
   }
-  return { features, lines: [...byBody.values()], featureList: state.features }
+  return { features, lines: [...byBody.values()], featureList: state.features, history }
 }
 
 const latestSeq = (places: readonly HintPlace[]): number => Math.max(0, ...places.map(p => p.seq))
@@ -507,9 +510,11 @@ export function namingHints(pool: HintPool, ctx: HintCtx, query: string): { seen
   return { seen: seenOf(pool, ctx, query), list }
 }
 
-/** 原话里的一处特征名:[s, e) 是它在这一行里的位置,name 是对上的名字,definition 是那个特征的定义(没写为 null),
- *  state 是主动引用(marked)还是自动匹配(auto_matched)。 */
-export interface FeatureMark { s: number; e: number; name: string; definition: string | null; state: 'marked' | 'auto_matched' }
+/** 原话里的一处特征名:[s, e) 是它在这一行里的位置,name 是那个特征现在的名字,definition 是那个特征的定义(没写为 null),
+ *  state 是主动引用(marked)还是自动匹配(auto_matched),former 是写着旧名(照名字历史认到它的主动引用;字见 text)。 */
+export interface FeatureMark {
+  s: number; e: number; name: string; definition: string | null; state: 'marked' | 'auto_matched'; former: boolean; text: string
+}
 
 /**
  * 一行原话里引用了特征的各处(规则见模块说明「原话里的特征名」;认法是 annotate/mentions.ts 的 mentions,这里只把
@@ -519,17 +524,19 @@ export interface FeatureMark { s: number; e: number; name: string; definition: s
  *   行里的退出不算、也是边界
  * @param features 认引用用的特征清单(HintPool.featureList)
  * @param kind 这一行写在哪种记录里(不给为 feedback)
+ * @param history 名字历史(HintPool.history);不给时写着旧名的主动引用认不出、不画线
  */
 export function featureMarks(body: readonly AnnBodyPart[], features: readonly AnnFeature[],
-                             kind: MentionKind = 'feedback'): FeatureMark[] {
+                             kind: MentionKind = 'feedback',
+                             history?: Readonly<Record<string, readonly string[]>>): FeatureMark[] {
   const flat = bodyMarks(body)
   const at = utf16Offsets(flat.text)
   const byId = new Map(features.map(f => [f.id, f]))
-  return mentions(flat.body, kind, features, { exits: flat.exits }).filter(counted).map((m) => {
+  return mentions(flat.body, kind, features, { exits: flat.exits, history }).filter(counted).map((m) => {
     const fs = m.fids.map(id => byId.get(id)!)
     const f = fs.find(x => x.definition?.trim()) ?? fs[0]
     return { s: at[m.s], e: at[m.e], name: trimName(f.name), definition: f.definition?.trim() ? f.definition! : null,
-             state: m.state === 'marked' ? 'marked' : 'auto_matched' }
+             state: m.state === 'marked' ? 'marked' : 'auto_matched', former: m.link === 'former', text: m.text }
   })
 }
 
