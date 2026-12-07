@@ -7,55 +7,62 @@
               :title="tipText(allCollapsed ? EXPAND_ALL_TIP : COLLAPSE_ALL_TIP)"
               @click="collapse.setAll('features', '', !allCollapsed)">{{ allCollapsed ? 'expand all' : 'collapse all' }}</button>
     </div>
-    <div v-for="f in features" :key="f.id" class="ann-blk" :data-testid="`feature-${f.name}`"
-         :data-collapsed="String(isCollapsed(f.id))">
-      <div class="ann-row">
-        <button type="button" class="ann-btn tri" data-testid="feature-collapse"
-                :title="tipText(isCollapsed(f.id) ? EXPAND_TIP : COLLAPSE_TIP)"
-                @click="collapse.toggle('features', '', f.id)">{{ isCollapsed(f.id) ? '▸' : '▾' }}</button>
-        <template v-if="editing === f.id">
-          <input ref="renameInput" v-model="renameDraft" class="ann-input" data-testid="rename-input"
-                 spellcheck="false" autocomplete="off"
-                 @keydown.enter.prevent="saveRename(f.id)" @keydown.esc.prevent="editing = null" />
-          <button type="button" class="ann-btn" @click="saveRename(f.id)">ok</button>
-          <span v-if="renameStatus" class="ann-sym status" data-testid="rename-status"
-                :title="tipText(NAME_TAKEN_TIP)">{{ renameStatus }}</span>
-        </template>
-        <template v-else>
-          <b class="ann-biz">{{ f.name }}</b>
-          <button type="button" class="ann-btn" data-testid="rename" :title="tipText(RENAME_TIP)" @click="startRename(f)">✎</button>
-        </template>
-        <select class="ann-btn merge-pick" data-testid="merge-select" :disabled="marked(f.id) > 0"
-                :title="tipText(marked(f.id) ? mergeOffTip(marked(f.id)) : MERGE_PICK_TIP)"
-                :value="pending?.from === f.id ? pending.into : ''" @change="pickMerge(f.id, $event)">
-          <option value="">merge</option>
-          <option v-for="o in features.filter(x => x.id !== f.id)" :key="o.id" :value="o.id">{{ o.name }}</option>
-        </select>
-        <button v-if="f.auto_match === false" type="button" class="ann-btn" data-testid="feature-auto-match"
-                :title="tipText(AUTO_MATCH_OFF_TIP)" @click="ann.reopenAutoMatch(f.id)">auto_match: false</button>
-        <span v-if="isCollapsed(f.id) && !f.definition" class="ann-sym" data-testid="def-null"
-              :title="tipText(DEF_NULL_TIP)">def null</span>
-        <span class="ann-grow" />
-        <span class="ann-sym" data-testid="usage" :title="tipText(USAGE_TIP)">box×{{ usage.get(f.id)?.box ?? 0 }} · attr×{{ usage.get(f.id)?.attr ?? 0 }}</span>
+    <template v-for="seg in segments" :key="seg.key">
+      <div class="ann-row seg" data-testid="features-segment" :data-key="seg.key" :title="tipText(SEGMENT_TIPS[seg.key])">
+        <span class="ann-sym">{{ SEGMENT_LABELS[seg.key] }}</span><span class="ann-sym">×{{ seg.features.length }}</span>
       </div>
-      <!-- 收起只藏不拆:定义写到一半的字还在 -->
-      <div v-show="!isCollapsed(f.id)" class="ann-kv def"><DefinitionField :feature="f" /></div>
-      <div v-if="pending?.from === f.id && plan" class="ann-row line" data-testid="merge-preview">
-        <span class="ann-biz">{{ f.name }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ ann.nameOf(pending.into) }}</span>
-        <span class="ann-sym" :title="tipText(PREVIEW_TIP)">box×{{ plan.box }} · attr×{{ plan.attr }}</span>
-        <span class="ann-grow" />
-        <button type="button" class="ann-btn" data-testid="merge-apply" :title="tipText(APPLY_TIP)" @click="ann.applyMerge(f.id, pending.into)">merge</button>
-        <button type="button" class="ann-btn" @click="ann.pendingMerge = null">cancel</button>
-      </div>
-      <template v-for="(m, i) in ann.merges" :key="`m-${i}`">
-        <div v-if="m.into === f.id && !isCollapsed(f.id)" class="ann-row line" :data-testid="`merged-${m.from.name}`">
-          <span class="ann-biz">{{ m.from.name }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ f.name }}</span>
-          <span class="ann-sym" :title="tipText(MERGED_TIP)">box×{{ m.box }} · attr×{{ m.attr }}</span>
+      <div v-for="f in seg.features" :key="f.id" class="ann-blk" :data-testid="`feature-${f.name}`"
+           :data-collapsed="String(isCollapsed(f.id))" :data-segment="seg.key">
+        <div class="ann-row">
+          <button type="button" class="ann-btn tri" data-testid="feature-collapse"
+                  :title="tipText(isCollapsed(f.id) ? EXPAND_TIP : COLLAPSE_TIP)"
+                  @click="collapse.toggle('features', '', f.id)">{{ isCollapsed(f.id) ? '▸' : '▾' }}</button>
+          <template v-if="editing === f.id">
+            <input ref="renameInput" v-model="renameDraft" class="ann-input" data-testid="rename-input"
+                   spellcheck="false" autocomplete="off"
+                   @keydown.enter.prevent="saveRename(f.id)" @keydown.esc.prevent="editing = null" />
+            <button type="button" class="ann-btn" @click="saveRename(f.id)">ok</button>
+            <span v-if="renameStatus" class="ann-sym status" data-testid="rename-status"
+                  :title="tipText(NAME_TAKEN_TIP)">{{ renameStatus }}</span>
+          </template>
+          <template v-else>
+            <b class="ann-biz">{{ f.name }}</b>
+            <button type="button" class="ann-btn" data-testid="rename" :title="tipText(RENAME_TIP)" @click="startRename(f)">✎</button>
+          </template>
+          <select class="ann-btn merge-pick" data-testid="merge-select" :disabled="marked(f.id) > 0"
+                  :title="tipText(marked(f.id) ? mergeOffTip(marked(f.id)) : MERGE_PICK_TIP)"
+                  :value="pending?.from === f.id ? pending.into : ''" @change="pickMerge(f.id, $event)">
+            <option value="">merge</option>
+            <option v-for="o in features.filter(x => x.id !== f.id)" :key="o.id" :value="o.id">{{ o.name }}</option>
+          </select>
+          <button v-if="f.auto_match === false" type="button" class="ann-btn" data-testid="feature-auto-match"
+                  :title="tipText(AUTO_MATCH_OFF_TIP)" @click="ann.reopenAutoMatch(f.id)">auto_match: false</button>
+          <span v-if="isCollapsed(f.id) && !f.definition" class="ann-sym" data-testid="def-null"
+                :title="tipText(DEF_NULL_TIP)">def null</span>
           <span class="ann-grow" />
-          <button type="button" class="ann-btn" data-testid="unmerge" :title="tipText(UNMERGE_TIP)" @click="ann.unmerge(i)">unmerge</button>
+          <span class="ann-sym" data-testid="usage" :title="tipText(USAGE_TIP)">box×{{ uses.get(f.id)?.box ?? 0 }} · attr×{{ uses.get(f.id)?.attr ?? 0 }}</span>
+          <button type="button" class="ann-btn" data-testid="feature-delete" :disabled="!deletable(f.id)"
+                  :title="tipText(deleteTip(f.id))" @click="ann.deleteFeature(f.id, mapped)">delete</button>
         </div>
-      </template>
-    </div>
+        <!-- 收起只藏不拆:定义写到一半的字还在 -->
+        <div v-show="!isCollapsed(f.id)" class="ann-kv def"><DefinitionField :feature="f" /></div>
+        <div v-if="pending?.from === f.id && plan" class="ann-row line" data-testid="merge-preview">
+          <span class="ann-biz">{{ f.name }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ ann.nameOf(pending.into) }}</span>
+          <span class="ann-sym" :title="tipText(PREVIEW_TIP)">box×{{ plan.box }} · attr×{{ plan.attr }}</span>
+          <span class="ann-grow" />
+          <button type="button" class="ann-btn" data-testid="merge-apply" :title="tipText(APPLY_TIP)" @click="ann.applyMerge(f.id, pending.into)">merge</button>
+          <button type="button" class="ann-btn" @click="ann.pendingMerge = null">cancel</button>
+        </div>
+        <template v-for="(m, i) in ann.merges" :key="`m-${i}`">
+          <div v-if="m.into === f.id && !isCollapsed(f.id)" class="ann-row line" :data-testid="`merged-${m.from.name}`">
+            <span class="ann-biz">{{ m.from.name }}</span><span class="ann-sym">→</span><span class="ann-biz">{{ f.name }}</span>
+            <span class="ann-sym" :title="tipText(MERGED_TIP)">box×{{ m.box }} · attr×{{ m.attr }}</span>
+            <span class="ann-grow" />
+            <button type="button" class="ann-btn" data-testid="unmerge" :title="tipText(UNMERGE_TIP)" @click="ann.unmerge(i)">unmerge</button>
+          </div>
+        </template>
+      </div>
+    </template>
   </div>
 </template>
 
@@ -71,6 +78,11 @@
  * - 自动匹配关着的特征(`all to text` 关的)名字后面一个 `auto_match: false`,点了重新打开(同名的几条一起开);开着时
  *   不显示;
  * - box×n · attr×m:跨全部图、全部 pattern 的用量;
+ * - 按用在哪分三段(annotate/featureRecords.ts 的 featureSegment),每段前一行段名与个数,没有特征的段不显示:
+ *   box / attr(有框或属性的)、words(没有框和属性,但有主动引用、定义或对到 node 的)、empty(空着的),段内照词表的先后;
+ * - delete:只有空着的特征(没有框、属性、定义、主动引用,也没对到 node;对到 node 看全部 app 的 mapping,
+ *   stores/appLink.ts)点得了,删这一条记录,图上方 deleted … undo 可撤(stores/annotation.ts 的 deleteFeature);别的
+ *   点不了,悬停写明还用在哪;mapping 还没读到时都点不了;
  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(见 DefinitionField.vue);
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里):每块名字前的小三角收起这一块,只留名字这一行(改名、选 merge
  *   目标照常;选了目标后的预览行照常显示,否则没法确认),定义和已合并的那几行藏起来;定义还空着的收起时写 def null。
@@ -79,8 +91,11 @@
 import { computed, nextTick, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useItemCollapseStore } from '../stores/itemCollapse'
-import { featureUsage, type AnnFeature } from '../annotate/model'
-import { markedPlaces } from '../annotate/featureRecords'
+import { type AnnFeature } from '../annotate/model'
+import {
+  canDelete, featureSegment, featureUses, mappedApps, type FeatureSegment, type FeatureUses,
+} from '../annotate/featureRecords'
+import { useAppLinkStore } from '../stores/appLink'
 import DefinitionField from './DefinitionField.vue'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -115,13 +130,52 @@ const EXPAND_ALL_TIP = bi('expand all: expand every 特征 on this page; ones ad
                           'expand all：把这一页的每个特征都展开；以后新加的也先展开')
 const DEF_NULL_TIP = bi('def null: this 特征 has no 定义 yet', 'def null：这个特征还没写定义')
 
+const SEGMENT_LABELS: Record<FeatureSegment, string> = { box_attr: 'box / attr', words: 'words', empty: 'empty' }
+const SEGMENT_TIPS: Record<FeatureSegment, Bi> = {
+  box_attr: bi('box / attr: 特征 drawn as a box or recorded as an attr on a box', 'box / attr：画成了框，或记成了框上属性的特征'),
+  words: bi('words: 特征 on no box, but still used: marked by hand in your words (主动引用), with a 定义, or written in the '
+    + 'mapping of an app', 'words：没在框上，但还用着的特征：原话里亲手标过（主动引用）、写了定义，或写进了某个 app 的 mapping'),
+  empty: bi('empty: 特征 with no box, attr, 定义 or 主动引用, and in no mapping; only these can be deleted. Words equal to the '
+    + 'name that are not marked (自动匹配) do not keep a 特征 here',
+            'empty：没有框、属性、定义、主动引用，也没写进 mapping 的特征；只有它们能删。没标、和名字一样的字（自动匹配）'
+    + '不算用着'),
+}
+const DELETE_TIP = bi('delete: remove this 特征 (nothing uses it); undo is at the top of the chart. Words equal to its name '
+  + 'that are not marked (自动匹配) no longer count',
+                      'delete：删掉这个特征（没有地方用它）；图上方可以 undo。没标、和它名字一样的字（自动匹配）之后不再算')
+const DELETE_NO_MAPPING_TIP = bi('delete: off — the mappings are not read yet, so it is unknown whether an app uses this 特征',
+                                 'delete：点不了——mapping 还没读到，不知道有没有 app 用到这个特征')
+
 const ann = useAnnotationStore()
 const collapse = useItemCollapseStore()
+const appLink = useAppLinkStore()
 const features = computed(() => ann.state?.features ?? [])
-const usage = computed(() => (ann.state ? featureUsage(ann.state) : new Map()))
+/** 对到 node 的 app 名(全部 app 的 mapping;还没读到为 null) */
+const mapped = computed(() => mappedApps(appLink.mappings))
+/** 每个特征用在哪(框、属性、定义、主动引用、对到 node) */
+const uses = computed(() => (ann.view ? featureUses(ann.view, mapped.value) : new Map<string, FeatureUses>()))
+/** 三段,段内照词表的先后;没有特征的段不列 */
+const segments = computed(() => (['box_attr', 'words', 'empty'] as const)
+  .map(key => ({ key, features: features.value.filter(f => uses.value.has(f.id) && featureSegment(uses.value.get(f.id)!) === key) }))
+  .filter(s => s.features.length))
+const deletable = (fid: string) => { const u = uses.value.get(fid); return !!u && canDelete(u) }
+/** delete 的悬停:能删的写会怎样;点不了的写还用在哪(mapping 还没读到时写这个) */
+function deleteTip(fid: string): Bi | null {
+  const u = uses.value.get(fid)
+  if (!u) return null
+  if (canDelete(u)) return DELETE_TIP
+  if (featureSegment(u) === 'empty') return DELETE_NO_MAPPING_TIP
+  const en: string[] = [], zh: string[] = []
+  if (u.box) { en.push(`box×${u.box}`); zh.push(`box×${u.box}`) }
+  if (u.attr) { en.push(`attr×${u.attr}`); zh.push(`attr×${u.attr}`) }
+  if (u.marked) { en.push(`主动引用 at ${u.marked} ${u.marked === 1 ? 'place' : 'places'}`); zh.push(`${u.marked} 处主动引用`) }
+  if (u.definition) { en.push('a 定义'); zh.push('定义') }
+  if (u.mapped?.length) { en.push(`the mapping of ${u.mapped.join(', ')}`); zh.push(`${u.mapped.join('、')} 的 mapping`) }
+  return bi(`delete: off — only an empty 特征 can be deleted; this one is still used by: ${en.join(', ')}`,
+            `delete：点不了——只有空着的特征能删；它还用在：${zh.join('、')}`)
+}
 /** 每个特征被主动引用的处数(merge 看它) */
-const markedN = computed(() => (ann.view ? markedPlaces(ann.view) : new Map<string, number>()))
-const marked = (fid: string) => markedN.value.get(fid) ?? 0
+const marked = (fid: string) => uses.value.get(fid)?.marked ?? 0
 const pending = computed(() => ann.pendingMerge)
 const plan = computed(() => (pending.value ? ann.previewMerge(pending.value.from, pending.value.into) : null))
 const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid)
@@ -160,5 +214,6 @@ function pickMerge(from: string, e: Event) {
 .tri { padding: 0 3px; }
 .def { margin-top: 4px; }
 .line { margin-top: 4px; }
+.seg { margin: 4px 0 4px; }
 .status { padding: 0 4px; border: 1px solid var(--ink); border-radius: 3px; }
 </style>
