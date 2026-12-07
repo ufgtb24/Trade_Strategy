@@ -1,7 +1,8 @@
 # 特征定义和框的 note 里的自动匹配看得见，定义里能逐处退出
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-07 parallel-tickets ticket-18 @ worktree impl/18-definition-and-box-note-automatch
 Blocked by: 10
 
 ## Purpose
