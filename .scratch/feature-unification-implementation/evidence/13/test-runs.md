@@ -34,7 +34,19 @@
 | `feedback.spec.ts` | 10 | 全过 |
 | `annotate-feature-definition.spec.ts` | 2 | 全过 |
 
-共 15 个文件 66 条，全过（`--workers=1`）。挑法：用到提示列表、框起名、加属性、处数、对照窗入口、原话编辑器的 e2e 全部。审查修正之前那一轮里 `feedback-featurize`、`sample-note` 各有一条失败：选中能标的字时「看得见已有的」浮在工具行上，盖住了 `to feature`；改成列在工具行下面之后全过（提交 `c5846c9`）。
+| `annotate-direct-links.spec.ts` | 2 | 全过 |
+| `band-cuts.spec.ts` | 5 | 全过 |
+| `columns.spec.ts` | 6 | 过，另 1 条没跑成（见下） |
+| `feedback-cuts.spec.ts` | 5 | 全过 |
+| `feedback-deny-add.spec.ts` | 6 | 全过 |
+| `feedback-lines.spec.ts` | 3 | 全过 |
+| `feedback-panel-keep.spec.ts` | 3 | 全过 |
+| `feedback-stretch.spec.ts` | 4 | 全过 |
+| `tip-lang.spec.ts` | 2 | 全过 |
+
+共 24 个文件 102 条过（`--workers=1`）。挑法：原话编辑器有三处宿主（`FeedbackPanel.vue` 的 `feedback`，盲看也用它；`SamplePanel.vue` 的 `sample`；`CutPanel.vue` 的 `cut`），用到这三个前缀加编辑器 testid 的 e2e、用到提示列表、框起名、加属性、对照窗入口的 e2e，全部跑了。审查修正之前那一轮里 `feedback-featurize`、`sample-note` 各有一条失败：选中能标的字时「看得见已有的」浮在工具行上，盖住了 `to feature`；改成列在工具行下面之后全过（提交 `c5846c9`）。
+
+没跑成的一条：`columns.spec.ts`「左栏收着时，scan 档扫描列表的 PageUp / PageDown 照样换图」。它不走临时后端，按 `configs/path2_web.yaml` 直接请求平常的后端（8001），没有扫描时还会发起一次扫描。这次 8001 上没有服务，第一个读请求就被拒绝（`ECONNREFUSED`），什么都没读到、没写；之后没有重跑它。它测的是 scan 档的翻页，不经过原话编辑器和提示，和本票无关。
 
 ## 全量（合回前）
 
