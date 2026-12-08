@@ -75,3 +75,4 @@ Blocked by: none
 - 2026-12-08 发布。人审规划照 `docs/agents/review-planning.md` 写：没有 build-on point，不设人审闸；发布时已在对话里告知用户。
 - 2026-12-08 同日改写（未开工）：用户定「定义显示在独立、可拖动的面板里，原话里的引用也用它」。面板从「列表旁的一块」改成两处共用、能拖动的一块，票 01 以本票为前置。
 - 暂停 2026-12-08（parallel-tickets，等用户）：Q01。代码、单测、e2e、独立审查与修正、截图都已提交在 `impl/03-hint-list-definition-panel`（0edfb34，worktree `Trade_Strategy-03-hint-list-definition-panel`）；调度分支没前进，已合过（Already up to date）。全量只差 `tests/news_sentiment/test_filter.py`、`test_time_decay.py` 两个文件：要从 HuggingFace 下模型，网络下不动，见 [Q01](../questions/Q01-news-model-download.md)。恢复：用户答 Q01 后说「继续 03」；选 A 就按合回流程合回、在完成记录里列这两个文件没跑；选 B 先补跑这两个文件（`run_suite.py run --only tests/news_sentiment/test_filter.py tests/news_sentiment/test_time_decay.py`），过了再合回。
+- 恢复 2026-12-08（parallel-tickets）：ticket-03 继续
