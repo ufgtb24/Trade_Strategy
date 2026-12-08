@@ -21,6 +21,7 @@ import { annState, routeTo, startBackend, stopBackend, type Backend } from './an
  *    在窗口里,再 ↑↓ 只换内容;接着打字照名字筛、焦点一直在原话里,筛到零条面板不留;Enter 挑的和之前一样,面板随列表
  *    关;原话里没定义的特征照旧画虚线。截图 panel-no-def.png、panel-def.png、panel-long-scrolled.png、panel-dragged.png;
  * 3. 把作答面板拖到窗口右边缘再打 `[`:定义面板出现在列表左侧、整块在窗口里,压在图上面。截图 panel-left.png;
+ *    鼠标移到不是 ↑↓ 移到的那一行:面板换成它、那一行描虚线;点它,挑的就是它,面板随列表关;
  * 4. 右栏样本原话里打 `[`:定义面板翻到列表左侧盖在图上,压得过图。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图与 order-trigger.json 另复制一份到那里(给人过目、做证据)。
@@ -391,6 +392,18 @@ test.describe('定义面板;「[」特征列表每条一行(new_step + 手写 ma
     await expect(defPanel(page)).toHaveAttribute('data-feature', '派发')
     expect((await rectOf(defPanel(page))).right).toBeLessThanOrEqual(l.left)
     await shot(page, testInfo, 'panel-left.png')
+    // 鼠标移到另一行(不是 ↑↓ 移到的):面板换成它、那一行描虚线;点它挑的就是它,面板随列表关
+    const r1 = (await hints(page).nth(1).boundingBox())!
+    await page.mouse.move(r1.x + 40, r1.y + r1.height / 2, { steps: 4 })
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量企稳')
+    await expect(hints(page).nth(1)).toHaveClass(/\bshown\b/)
+    await expect(hints(page).nth(2)).toHaveAttribute('data-on', 'true')
+    await page.mouse.click(r1.x + 40, r1.y + r1.height / 2)
+    await expect(list(page)).toHaveCount(0)
+    await expect(defPanel(page)).toHaveCount(0)
+    expect(await note(page).inputValue()).toBe('缩量企稳')
+    expect(await page.evaluate(() => [...document.querySelectorAll('[data-testid="feedback-atom"]')].map(a => a.getAttribute('data-atom'))))
+      .toEqual(['缩量企稳'])
   })
 
   test('右栏样本原话里打 [:定义面板翻到列表左侧盖在图上,压得过图', async ({ page }, testInfo) => {
