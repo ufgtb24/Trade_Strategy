@@ -1,7 +1,8 @@
 # 点不了的按钮变灰
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-08 parallel-tickets ticket-02 @ worktree impl/02-disabled-buttons-gray
 Blocked by: none
 
 本文件中所有项目内路径均相对 repo root。
