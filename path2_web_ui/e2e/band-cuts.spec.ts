@@ -304,6 +304,9 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     await expect(panel(page)).toHaveCount(0)
     expect([await dayOf(page, 'cut', 'step', 'start'), await dayOf(page, 'cut', 'step', 'end')]).toEqual([s, e])
     await expect(cutPanel(page).locator('[data-testid="cut-head-add"]')).toHaveCount(0)      // band 上不新补认
+    // 这一块还什么都没说:save 灰、悬停写缺什么(拨过一头才能点)
+    await expect(cutPanel(page).getByTestId('cut-save')).toBeDisabled()
+    await expect(cutPanel(page).getByTestId('cut-save')).toHaveAttribute('title', /^cannot save yet: move or agree at least one end/)
     // 块画成能拖的实线横杠;按住终点的端头往右拖一根
     await expect.poll(async () => (await barsOf(page)).filter(b => !b.dashed && b.start === s).length).toBe(1)
     const b = (await barsOf(page)).find(x => !x.dashed && x.start === s)!
@@ -312,6 +315,7 @@ test.describe('副图 band 上的横杠,从 band 起切法记录', () => {
     await expect.poll(() => dayOf(page, 'cut', 'step', 'end')).toBe(shift(plan.dates, e, 1))
     expect(await stateOf(page, 'cut', 'step', 'end')).toBe('moved')
     await expect(cutPanel(page)).toBeVisible()
+    await expect(cutPanel(page).getByTestId('cut-save')).toBeEnabled()
     // 写一句,Enter 存
     await cutPanel(page).getByTestId('cut-note').click()
     await page.keyboard.type('阶跃其实多走了一天')

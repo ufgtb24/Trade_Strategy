@@ -34,7 +34,8 @@
         <div class="ann-row" data-testid="sample-nodes">
           <button v-for="n in nodes" :key="n" type="button"
                   :class="['ann-btn', 'smp-node', { on: sn.curNodes.includes(n), gone: !known.has(n) }]"
-                  data-testid="sample-node" :data-node="n" :title="known.has(n) ? rawTip(nodeNote(n)) : tipText(nodeTip)"
+                  data-testid="sample-node" :data-node="n"
+                  :title="!sn.canAttach && !sn.curNodes.includes(n) ? tipText(noNodesTip) : known.has(n) ? rawTip(nodeNote(n)) : tipText(nodeTip)"
                   :disabled="!sn.canAttach && !sn.curNodes.includes(n)"
                   @mousedown.prevent @click="toggleNode(n)">{{ n }}</button>
           <span v-if="!nodes.length" class="ann-nil" data-testid="sample-nodes-none" :title="tipText(noNodesTip)">none</span>
@@ -251,7 +252,7 @@ function nodeNote(n: string): string {
 /** 拓扑里没有的 node(行首上挂着的)的悬停 */
 const nodeTip = computed<Bi>(() => (sn.canAttach ? bi('not in the current app', '当前 app 里没有')
   : bi('on a 行首 here; click to take it off', '挂在这里的一个行首上；点一下拿掉')))
-/** 一个 node 按钮都没有时 none 的悬停:为什么挂不上 */
+/** 为什么挂不上:一个 node 按钮都没有时 none 的悬停,也是挂不上时灰着的 node 按钮的悬停 */
 const noNodesTip = computed<Bi>(() => {
   const smp = sel.value?.sample
   if (!view.comparing) return bi('nodes can be put on 行首 in compare', '在 compare 下才能把 node 挂到行首上')

@@ -278,7 +278,7 @@ test.describe('点不了的按钮变灰(new_step + 手写 mapping,CRNC)', () => 
     await expect(panel(page)).toBeVisible()
   })
 
-  test('3. 别处的灰:显示栏 feedback(没选中东西时)、框面板的 + attr(输入框空着时);禁用的按钮都是统一的样子', async ({ page }) => {
+  test('3. 别处的灰:显示栏 feedback(没选中东西时)、副图缩放的 ↺(已在复位值上)、框面板的 + attr(输入框空着时);禁用的按钮都是统一的样子、带悬停', async ({ page }) => {
     await openCompare(page, plan.dates[plan.days[0]])
     await expect(page.getByTestId('sel-feedback')).toBeDisabled()
     await expect(page.getByTestId('band-zoom-reset')).toBeDisabled()                     // 副图缩放在复位值上:↺ 灰、悬停说已经是
