@@ -1,7 +1,7 @@
 <template>
   <div class="panel">
     <div class="topbar">
-      <button :disabled="scan.running" @click="scanDialogOpen = true">扫描 ⚙</button>
+      <button :disabled="scan.running" :title="tipText(scan.running ? RUNNING_TIP : null)" @click="scanDialogOpen = true">扫描 ⚙</button>
       <button @click="historyDialogOpen = true">打开历史 …</button>
     </div>
 
@@ -34,6 +34,8 @@ import { bi, tipText } from '../i18n/tipText'
 
 const HIT_STOCKS_TIP = bi('number of symbols with a hit', '有 hit 的股票数')
 const DONE_HIT_STOCKS_TIP = bi('hit_stocks: number of symbols with a hit', 'hit_stocks：有 hit 的股票数')
+/** 扫描 ⚙ 点不了时的悬停 */
+const RUNNING_TIP = bi('a 扫描 is running; wait for it to finish, or stop it below', '正在扫描；等它跑完，或在下面停止')
 
 const scan = useScanStore()
 const { progress, lastDone } = storeToRefs(scan)
@@ -62,7 +64,7 @@ watch(() => scan.running, (r) => { if (!r && stopDialogOpen.value) stopDialogOpe
 .topbar { display: flex; gap: 6px; }
 .topbar button { padding: 4px 10px; font-size: 12px; border: 1px solid #cbd5e1;
                  background: #fff; cursor: pointer; }
-.topbar button:disabled { opacity: 0.4; cursor: not-allowed; }
+/* 点不了(灰)的样子全界面一种,见 App.vue 的 button:disabled */
 .prog, .done { font-size: 11px; margin-top: 6px; display: flex; align-items: center; gap: 8px; }
 .sym { font-family: var(--mono); }
 .btn-stop { padding: 2px 8px; font-size: 11px; border: 1px solid #ef4444;

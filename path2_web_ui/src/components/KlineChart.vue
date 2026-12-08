@@ -76,19 +76,20 @@
       <!-- v2 event-debug(2026-07-15) · debug 菜单分支(marker + whitelist 命中) -->
       <template v-if="menuDispatch.menu === 'debug' && menuDispatch.anchors">
         <button v-for="a in menuDispatch.anchors" :key="a.key"
-                type="button" class="debug-menu-item"
-                :class="{ 'debug-menu-item-disabled': a.disabled }"
+                type="button" class="debug-menu-item" :disabled="a.disabled"
                 :title="tipText(a.disabled ? a.disabledReason : null)"
                 @click.stop="onDebugMenuClick(a)">
           <div class="menu-item-title">Debug {{ menuDebugClassName }} {{ a.disabled ? '(未定位)' : a.label }} (bar {{ a.bar }})</div>
           <div class="menu-item-hint">↳ {{ a.hint }}</div>
         </button>
         <div class="debug-menu-separator"></div>
-        <button type="button" class="copy-driver-btn" @click.stop="copyDriverScript">复制 driver 脚本</button>
+        <button type="button" class="copy-driver-btn" :disabled="!activePatternId" :title="tipText(activePatternId ? null : DRIVER_OFF_TIP)"
+                @click.stop="copyDriverScript">复制 driver 脚本</button>
       </template>
       <!-- driver 菜单分支(空白 K 线 / marker 不在 whitelist / 生产 env) -->
       <template v-else>
-        <button type="button" class="copy-driver-btn" @click.stop="copyDriverScript">复制 driver 脚本</button>
+        <button type="button" class="copy-driver-btn" :disabled="!activePatternId" :title="tipText(activePatternId ? null : DRIVER_OFF_TIP)"
+                @click.stop="copyDriverScript">复制 driver 脚本</button>
       </template>
     </div>
   </div>
@@ -942,6 +943,9 @@ watch(factorCap, (cap) => {
 })
 
 const formatFactor = (f: number) => f.toFixed(1) + '×'
+/** 右键菜单「复制 driver 脚本」点不了时的悬停:脚本要用加载的扫描的 active pattern,没加载扫描(如 app 档)时没有 */
+const DRIVER_OFF_TIP = bi('the driver script needs the active pattern of a loaded 扫描; no 扫描 is loaded',
+                          'driver 脚本要用加载的扫描的 active pattern；现在没加载扫描')
 const ZOOM_MINUS_TIP = bi('shrink the marker height (−0.2)', '缩小 marker 竖直尺寸（−0.2）')
 const ZOOM_PLUS_TIP = bi('enlarge the marker height (+0.2)', '放大 marker 竖直尺寸（+0.2）')
 const zoomResetTip = computed<Bi>(() => {
@@ -1900,8 +1904,7 @@ watch(activeDetailCard, (v, prev) => {
   line-height: 1;
   cursor: pointer;
 }
-.band-zoom-btn:hover:not(:disabled) { background: #e2e8f0; }
-.band-zoom-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.band-zoom-btn:hover:not(:disabled) { background: #e2e8f0; }   /* 点不了(灰)的样子见 App.vue 的 button:disabled */
 .band-zoom-readout {
   min-width: 36px;
   text-align: center;
@@ -2001,12 +2004,8 @@ watch(activeDetailCard, (v, prev) => {
   cursor: pointer;
   font-family: inherit;
 }
-.debug-menu-item:hover:not(.debug-menu-item-disabled) {
+.debug-menu-item:hover:not(:disabled) {
   background: #f0f0f0;
-}
-.debug-menu-item-disabled {
-  opacity: 0.5;
-  pointer-events: none;
 }
 .menu-item-title {
   font-size: 13px;

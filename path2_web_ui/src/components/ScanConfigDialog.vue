@@ -81,7 +81,7 @@
       <div class="footer">
         <button @click="onCancel">取消</button>
         <button class="primary"
-                :disabled="patterns.selectedIds.size === 0 || scan.running || badFilterFields.length > 0"
+                :disabled="startOff !== null" :title="tipText(startOff)"
                 @click="onStart">开始扫描</button>
       </div>
     </div>
@@ -100,6 +100,12 @@ import { validateScanName } from '../shared/scanName'
 import { bi, tipText } from '../i18n/tipText'
 
 const PARAM_SOURCE_TIP = bi('which params file this pattern uses in this 扫描', '本次扫描该 pattern 用哪份参数')
+/** 开始扫描点不了时的悬停(顺序同下面 startOff 的判断) */
+const START_OFF_TIP = {
+  none: bi('select at least one pattern first', '先至少选一个 pattern'),
+  running: bi('a 扫描 is already running', '已经有一个扫描在跑'),
+  filter: bi('some filter fields are not numbers (see the red line above)', '有过滤字段不是数字（见上面的红字）'),
+}
 
 const SELECTED_LS_KEY = 'p2wc:scan:selectedPatterns'
 const PARAM_SRC_LS_PREFIX = 'p2wc:scan:paramSource:'
@@ -145,6 +151,9 @@ const badFilterFields = computed(() => {
   }
   return out
 })
+/** 开始扫描此刻点不了的原因(悬停用),点得了为 null */
+const startOff = computed(() => (patterns.selectedIds.size === 0 ? START_OFF_TIP.none
+  : scan.running ? START_OFF_TIP.running : badFilterFields.value.length > 0 ? START_OFF_TIP.filter : null))
 // 参数源(per-pid):'wc' = Working Copy(按值直扫) | '<name>.yaml' = app 目录下的具名文件(按引用)。
 // 哨兵 'wc' 与文件名不会碰撞:白名单要求 .yaml 结尾。
 const paramSource = ref<Record<string, string>>({})
@@ -324,7 +333,7 @@ function onCancel() { emit('close') }
 .footer button { padding: 6px 14px; font-size: 12px; cursor: pointer;
                  border: 1px solid #cbd5e1; background: #fff; }
 .footer button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
-.footer button.primary:disabled { background: #94a3b8; border-color: #94a3b8; cursor: not-allowed; }
+/* 点不了(灰)的样子全界面一种,见 App.vue 的 button:disabled(蓝底按钮灰了也是白底灰字) */
 
 .hint { font-size: 11px; color: #64748b; margin-top: 4px; }
 </style>

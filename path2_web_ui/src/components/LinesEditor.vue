@@ -123,7 +123,8 @@
       </div>
     </div>
     <div v-if="!single" class="ann-row ln-tools">
-      <button type="button" class="ann-btn" :data-testid="`${tid}-add-line`" :title="tipText(ADD_LINE_HINT)"
+      <button type="button" class="ann-btn" :data-testid="`${tid}-add-line`" :disabled="emptyLine >= 0"
+              :title="tipText(emptyLine >= 0 ? ADD_LINE_OFF_HINT : ADD_LINE_HINT)"
               @mousedown.prevent @click="addLine">+line</button>
       <span class="ann-grow" />
       <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(MARK_HINT)"
@@ -173,8 +174,9 @@
  * 状态不在这里:lines、cur(当前行)由装它的一方给,改动经 ops 回调(规则见 annotate/draftLines.ts)。
  * 按键(都在这一行自己的文本区上接,先于面板的守卫;输入法组字中一概不接,组字时 Enter 上屏、Esc 取消组字):
  * - Shift+Enter:在光标处另起一行(选中了字时先删掉选中的),光标落到新一行开头;工具行最左的 `+line`(`<tid>-add-line`)
- *   在当前行下面加一行空的(不管光标在哪、不拆当前行的字),光标落进去;single 时没有。另起一行只有这两种,
- *   点 node、点 `+stretch` 都只作用在当前行;
+ *   在当前行下面加一行空的(不管光标在哪、不拆当前行的字),光标落进去;已经有一行空着(没字、行首也没挂东西)时
+ *   `+line` 点不了,悬停写原因(规格 `.scratch/def-nearby-gray-disabled/spec.md` D16;Shift+Enter 不受它管);
+ *   single 时没有。另起一行只有这两种,点 node、点 `+stretch` 都只作用在当前行;
  * - Backspace 在行首(没选中字):这一行没有行首就接到上一行末尾;有行首的不并(先在 nodes 里点掉);
  * - Delete 在行末(没选中字):下一行没有行首就把它接上来;
  * - ↑ 在一行开头、↓ 在一行末尾:换到上一行末尾、下一行开头。
@@ -449,6 +451,8 @@ const PLACES_HINT = bi('places n: open the 对照窗 of the 特征 that the 引�
 const ADD_LINE_HINT = bi('+line: add an empty line below the current one and put the cursor in it; the words of the current '
   + 'line stay whole (Shift+Enter splits it at the cursor instead)',
   '+line：在当前这一行下面加一行空的，光标落进去；当前行的字不拆（Shift+Enter 是在光标处拆开）')
+const ADD_LINE_OFF_HINT = bi('+line: a line is still empty (no words, nothing on its 行首); write in that one first',
+  '+line：还有一行空着（没写字，行首也没挂东西），先用那一行')
 const LOCATE_HINT = bi('locate: show the group of the 特征 that the 引用 the cursor is next to points at on the feedback '
   + 'page of the 标注侧栏 (expanded and scrolled into view), where the whole group can be handled (all to text); this panel '
   + 'stays as it is',
@@ -624,6 +628,8 @@ const hls: (HTMLElement | null)[] = []
 function setEl(i: number, el: unknown) { els[i] = el instanceof HTMLTextAreaElement ? el : null }
 function setHl(i: number, el: unknown) { hls[i] = el instanceof HTMLElement ? el : null }
 const anyText = computed(() => props.lines.some(l => l.text !== ''))
+/** 空着的行(没字、行首没挂 node 也没挂现象时段;只有空白也算没字)里头一个的下标,没有为 -1。有空着的行时 `+line` 点不了(D16) */
+const emptyLine = computed(() => props.lines.findIndex(l => !l.text.trim() && !l.nodes.length && !l.stretch))
 
 /** 第 i 行里别的股票的日期(整行挑来、挑来的那一处在别的股票上,和那一处原话里写法一样的日期) */
 function foreignOf(line: DraftLine, i: number): { s: number; e: number; text: string }[] {
@@ -1192,7 +1198,7 @@ function toggleExit(i: number) {
 function toTextCur() { if (sel.value) toggleExit(sel.value.line) }
 /** `+line`:在当前行下面加一行空的(当前行的字不拆、行首留在原行),光标落进去;撤销栈里记成一步,同 Shift+Enter */
 function addLine() {
-  if (props.single || !props.lines.length) return
+  if (props.single || !props.lines.length || emptyLine.value >= 0) return
   const i = Math.min(Math.max(props.cur, 0), props.lines.length - 1)
   expectChange({ kind: 'edit', struct: [{ kind: 'split', i }], caret: { line: i + 1, s: 0, e: 0 } })
   props.ops.split(i, props.lines[i].text.length)
@@ -1543,7 +1549,6 @@ defineExpose({ focusLine, growAll, takeEnter })
 }
 .ln-ctl.on { font-weight: 700; border: 1.5px solid var(--ink); }
 .ln-ctl.waiting { border: 1.5px dashed var(--ink); }
-.ln-ctl:disabled { cursor: default; }
 /* 否认着:日期划掉 */
 .ln-dates.is-denied { text-decoration: line-through; }
 /* old:见到的段是写反馈那一版存下的 */

@@ -1,7 +1,7 @@
 /* annotate 侧栏各页共用的样式(字体与色值见 App.vue 的 :root 变量)。
    - 程序固定文字(字段名、按钮、状态)用等宽字体:.ann-k、.ann-btn、.ann-sym;
    - 用户写的内容(特征名、定义、note)用正常字体,不在输入框里的加浅灰底:.ann-biz;
-   - 文字一律黑;灰字只留给空着或没判过的状态:.ann-nil;
+   - 文字一律黑;灰字只留给空着或没判过的状态(.ann-nil),和点不了的按钮(全界面一种样子,见 App.vue 的 button:disabled);
    - 按下的按钮靠黑边加粗与下划线区分,不靠颜色。 */
 .ann-hdr { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
 .ann-grow { flex: 1; }
@@ -18,8 +18,7 @@
   font-family: var(--mono); font-size: 12px; color: var(--ink); line-height: 1.5;
   padding: 0 6px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
-.ann-btn.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); font-weight: 700; }
-.ann-btn:disabled { cursor: default; }
+.ann-btn.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; font-weight: 700; }
 .ann-btn.word { font-family: inherit; font-size: 13px; background: var(--chip-bg); }
 .ann-btn.word.near { font-weight: 700; border-color: var(--ink); }
 .ann-input, .ann-area {
@@ -38,7 +37,7 @@
 .ann-click { cursor: pointer; }
 .ann-click:hover { outline: 1px dashed var(--ink); outline-offset: 0; }
 /* 侧栏里代表一个框的块(成员链、others):成员框黑实线边;画了没收的用短虚线(它就是用户画的那个框,
-   和图上同一种短虚线,右侧 ◂);跨过样本日收不进的变淡(右侧 ⇥)。 */
+   和图上同一种短虚线,右侧 ◂);跨过样本日收不进的和点不了的按钮一个样子(字灰、边浅,右侧 ⇥;见 App.vue)。 */
 .ann-chip {
   display: inline-flex; align-items: center; gap: 2px; padding: 0 3px; border-radius: 3px;
   border: 1px solid var(--line-strong); background: #fff; font: inherit;
@@ -46,5 +45,6 @@
 button.ann-chip { cursor: pointer; }
 .ann-chip.on { border: 1.5px solid var(--ink); }
 .ann-chip.unclaimed { border: 1.5px dashed var(--ink); }
-.ann-chip.crosses { opacity: 0.45; cursor: help; }
+.ann-chip.crosses { border-color: var(--line); cursor: help; }
+.ann-chip.crosses, .ann-chip.crosses * { color: var(--ink-off); }
 .ann-take { font-family: var(--mono); font-size: 12px; color: var(--ink); font-weight: 700; }

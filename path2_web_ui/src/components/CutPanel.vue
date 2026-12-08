@@ -19,7 +19,7 @@
     <div class="ann-hdr cut-foot">
       <span v-if="bc.dirty" class="ann-sym" data-testid="cut-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="cut-save" :title="tipText(SAVE_TIP)"
+      <button type="button" class="ann-btn" data-testid="cut-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
               @mousedown.prevent @click="trySave">save</button>
     </div>
   </div>
@@ -37,7 +37,8 @@
  *   重新在主图上拖一段;没存着补认的块不给,新补认只在正样本上补);副图这个 node 的 band 上这一块的横杠端头照样拖。
  *   下面一句话可写可不写(占位字 optional),存进这个面板存的每一份切法记录的 note;
  * - 页脚:有没存的改动时写 `unsaved`;save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
- *   认可一头,或 deny)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);
+ *   认可一头,或 deny)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);这一块还什么都没说时 save 是灰的、
+ *   点不了,悬停写原因,Enter 照旧试存(规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
  * - 位置、点面板外就关(点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
  *   按在主图上不算,带 data-feedback-await)、Enter 存、Esc 逐层退(先退出等你拖一段,再关)、焦点在面板里时按键
  *   挡在面板里,都同反馈面板(./FeedbackPanel.vue,判法共用 ./feedbackPanel.ts)。
@@ -51,7 +52,7 @@ import {
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
 import { pressKept } from './pressKeep'
-import { bi, tipText, type Bi } from '../i18n/tipText'
+import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 
 const props = defineProps<{
   /** 默认落点要用的竖带(选中的事件那几天)与显示栏(视口坐标);量不出来时为 null,面板落在视口底部正中 */
@@ -81,6 +82,10 @@ const PROBLEM_HINT: Record<BandCutProblem, Bi> = {
 }
 /** need 一行里各项的悬停 */
 const problemHint = (q: BandCutProblem): Bi => PROBLEM_HINT[q]
+/** save 此刻点不了的原因(点得了为 null):这一块还什么都没说(problems 的 end,和 save 用同一份判据;规格
+ *  `.scratch/def-nearby-gray-disabled/spec.md` D14)。灰着时 Enter 照旧试存、标出缺什么(D17)。 */
+const saveOff = computed<Bi | null>(() => (bc.problems.includes('end')
+  ? biJoin([bi('cannot save yet: ', '还存不了：'), PROBLEM_HINT.end]) : null))
 
 // 试过保存之后才标缺什么;每打开一次清掉
 const tried = ref(false)

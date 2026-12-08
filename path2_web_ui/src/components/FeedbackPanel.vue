@@ -94,16 +94,16 @@
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
       <span class="ann-sym" data-testid="feedback-share-count" :title="tipText(shareTitle)">shared by {{ fb.panelPlaces }} places</span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="feedback-share-all"
-              :title="tipText(fb.panelNew ? SHARE_ALL_LINES : SHARE_ALL_ISSUE)"
+      <button type="button" class="ann-btn" data-testid="feedback-share-all" :disabled="!!saveOff"
+              :title="tipText(saveOff ?? (fb.panelNew ? SHARE_ALL_LINES : SHARE_ALL_ISSUE))"
               @mousedown.prevent @click="trySave('all')">all</button>
-      <button type="button" class="ann-btn" data-testid="feedback-share-only"
-              :title="tipText(fb.panelNew ? SHARE_ONLY_LINES : SHARE_ONLY_ISSUE)"
+      <button type="button" class="ann-btn" data-testid="feedback-share-only" :disabled="!!saveOff"
+              :title="tipText(saveOff ?? (fb.panelNew ? SHARE_ONLY_LINES : SHARE_ONLY_ISSUE))"
               @mousedown.prevent @click="trySave('only_this')">only this</button>
     </div>
     <div v-else class="ann-hdr fb-foot">
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="feedback-save" :title="tipText(SAVE_TIP)"
+      <button type="button" class="ann-btn" data-testid="feedback-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
               @mousedown.prevent @click="trySave(null)">save</button>
     </div>
   </div>
@@ -185,7 +185,9 @@
  *   不关面板,焦点也不还回面板(窗取得焦点时 ← / → 翻);
  * - 保存不了时标出缺什么(试过保存之后才标);app 还在跑(这只股票的现算结果还没回来)、没跑成等存不进去的原因
  *   随时写在面板里,免得按了 Enter 看不出为什么没存。条件都满足却没存成时兜底写 not saved,草稿一改就撤掉
- *   (否则补齐缺的东西之后它会一直挂着)。
+ *   (否则补齐缺的东西之后它会一直挂着)。原话还没有一行有字、或面板里正写着存不进去的原因(not saved 除外)时,
+ *   save(与 all / only this)是灰的、点不了,悬停写原因;Enter 照旧试存、标出缺什么(规格
+ *   `.scratch/def-nearby-gray-disabled/spec.md` D14、D17)。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useFeedbackStore, type PanelProblem } from '../stores/feedback'
@@ -362,6 +364,17 @@ const reason = computed<Reason | null>(() => {
   if (!run.scan?.app_ver) return 'no app_ver'
   if (ann.currentPattern === null) return 'no pattern'
   return failed.value && !fb.problems.length ? 'not saved' : null
+})
+/**
+ * save(与 all / only this)此刻点不了的原因,点得了为 null。只看面板上此刻就看得见、点了一定存不进去的两样
+ * (规格 `.scratch/def-nearby-gray-disabled/spec.md` D14):原话还没有一行有字(problems 的 note,和 save 用同一份判据),
+ * 存不进去的原因正写在面板里(app 还在跑等;not saved 不算,它只说上次没存成)。别的缺项照旧试过保存才标出来,按钮不灰。
+ * 灰着时 Enter 照旧试存、标出缺什么(D17)。
+ */
+const saveOff = computed<Bi | null>(() => {
+  const why = fb.problems.includes('note') ? PROBLEM_HINT.note
+    : reason.value && reason.value !== 'not saved' ? REASON_HINT[reason.value] : null
+  return why ? biJoin([bi('cannot save yet: ', '还存不了：'), why]) : null
 })
 
 /** `+stretch` 的悬停:等着拖时写等什么;当前行挂着时写再点拿掉;否则写它是什么、怎么挂 */

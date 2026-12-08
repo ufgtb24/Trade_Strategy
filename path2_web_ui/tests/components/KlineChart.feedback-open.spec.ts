@@ -241,7 +241,6 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
     await settle()
     expect(fb.selTarget).toEqual({ id: 'f-pc-1' })      // 挡住它的只有「app 跑完」这一条
     expect(btn().attributes('disabled')).toBeDefined()
-    expect(btn().classes()).toContain('off')
     expect(enter().defaultPrevented).toBe(false)
     expect(fb.panel).toBeNull()
     release()
@@ -255,7 +254,6 @@ describe('KlineChart · 对选中的那一个打开反馈面板', () => {
   it('不能作答(没选中、选中的是 event):Enter 不开、不吞键,按钮灰', async () => {
     const { view, fb } = await setup()
     expect(btn().attributes('disabled')).toBeDefined()
-    expect(btn().classes()).toContain('off')
     expect(enter().defaultPrevented).toBe(false)
     expect(fb.panel).toBeNull()
     view.focusMark([T4.instance_id])

@@ -245,12 +245,18 @@ describe('FeedbackPanel · 样子', () => {
     expect(w!.emitted('hover-node')).toEqual([['step'], [null]])
   })
 
-  it('只挂 node 不写字:存不了,标出缺字;写了就能存(新形状:lines,note、nodes 由它派生),值里没有 answer、dag', async () => {
+  it('只挂 node 不写字:save 灰、点不了,悬停写缺字;Enter 照旧试存、标出缺字;写了就能存(新形状:lines,note、nodes 由它派生),值里没有 answer、dag', async () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
     await w!.findAll('[data-testid="feedback-node"]')[1].trigger('click')
-    await w!.get('[data-testid="feedback-save"]').trigger('click')
+    const save = () => w!.get('[data-testid="feedback-save"]')
+    expect(save().attributes('disabled')).toBeDefined()
+    expect(save().attributes('title')).toBe('cannot save yet: write something on at least one line first')
+    await save().trigger('click')                                             // 灰着:点了无事发生,也不标缺什么
+    expect(has('feedback-problems')).toBe(false)
+    expect(key('Enter')).toBe(false)                                          // Enter 照旧试存(D17)
+    await settle()
     const need = w!.get('[data-testid="feedback-problems"]')
     expect(need.findAll('[data-problem]').map(x => [x.attributes('data-problem'), x.text(), x.attributes('title')]))
       .toEqual([['note', 'text', 'write something on at least one line first']])
@@ -258,7 +264,9 @@ describe('FeedbackPanel · 样子', () => {
     expect(fake.batches).toEqual([])
     await w!.get('[data-testid="feedback-note"]').setValue('阶跃太小')
     expect(has('feedback-problems')).toBe(false)
-    await w!.get('[data-testid="feedback-save"]').trigger('click')
+    expect(save().attributes('disabled')).toBeUndefined()
+    expect(save().attributes('title')).toBe('save (Enter); Shift+Enter starts a new line; Esc closes without saving')
+    await save().trigger('click')
     await settle()
     expect(fb.panel).toBeNull()
     expect(fake.batches.at(-1)?.[0].value).toEqual({ id: 'f-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1',
@@ -327,7 +335,8 @@ describe('FeedbackPanel · 样子', () => {
     const { fb } = await setup()
     fb.open(RANGE)
     await mountPanel()
-    await w!.get('[data-testid="feedback-save"]').trigger('click')            // 缺 note:没存
+    key('Enter')                                                              // 缺 note:没存(save 灰着,Enter 照旧试存)
+    await flushPromises()
     expect(has('feedback-problems')).toBe(true)
     await w!.get('[data-testid="feedback-note"]').setValue('还在跌')
     expect(has('feedback-problems')).toBe(false)
@@ -436,6 +445,9 @@ describe('FeedbackPanel · 样子', () => {
     fb.open({ id: 'f-pc-1' })
     await mountPanel()
     expect(w!.get('[data-testid="feedback-blocked"]').text()).toBe('app running')
+    expect(w!.get('[data-testid="feedback-save"]').attributes('disabled')).toBeDefined()     // 一定存不进去:save 灰
+    expect(w!.get('[data-testid="feedback-save"]').attributes('title'))
+      .toBe('cannot save yet: the app is still running on this symbol; save after it finishes')
     key('Enter')
     await flushPromises()
     expect(fb.panel).not.toBeNull()
@@ -580,13 +592,18 @@ describe('FeedbackPanel · issue', () => {
       .toEqual([['f-pc-10', 'i-pc-1', '太高了,量也不够', false], ['f-pc-1', 'i-pc-1', '太高了,量也不够', false]])
   })
 
-  it('缺东西时点 all 也不存,照常标出缺什么', async () => {
+  it('缺字时 all、only this 灰、点不了;Enter 不存,照常标出缺什么', async () => {
     const { fb } = await setup(withRecord())
     fb.open(RANGE2)
     await mountPanel()
     await issues()[0].trigger('click')
     await w!.get('[data-testid="feedback-note"]').setValue('')               // 改了字(删光):要问
+    for (const t of ['feedback-share-all', 'feedback-share-only']) {
+      expect(w!.get(`[data-testid="${t}"]`).attributes('disabled')).toBeDefined()
+      expect(w!.get(`[data-testid="${t}"]`).attributes('title')).toBe('cannot save yet: write something on at least one line first')
+    }
     await w!.get('[data-testid="feedback-share-all"]').trigger('click')
+    key('Enter')
     await settle()
     expect(fb.panel).not.toBeNull()
     expect(fake.batches).toEqual([])
