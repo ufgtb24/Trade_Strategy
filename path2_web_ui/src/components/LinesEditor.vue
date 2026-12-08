@@ -223,9 +223,14 @@
  * - 选中了一段能标成特征的字时:工具行下面列出看得见已有的(FeatureSeen.vue,只是信息;不用浮着的列表,免得盖住
  *   `to feature`),标不标由用户;选中的字是别的特征以前叫过的名字、还有主动引用写着它时,另列一行 `reuse`(名字被再用:
  *   用它另起新特征,那几处就算到新的上面,annotate/hints.ts 的 reuseOf);
- * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),一列列出全部特征(名字底下照原话里的画法画线,下面一行是
- *   定义的头一句,没写定义的写 `no def`);不限条数,比框高时在框里滚,移到的那条滚进框里;接着打的字拿来筛;挑了连
- *   触发字一起换成那个特征的主动引用。筛不中、也没有看得见已有的时收起;
+ * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),一列列出全部特征,每条一行(种类、名字、处数;名字底下的线只
+ *   回答有没有定义:有定义的实线,没定义的不画线——别的提示、原话里照旧是没定义的虚线);不限条数,比框高时在框里滚,
+ *   移到的那条滚进框里;接着打的字拿来筛;挑了连触发字一起换成那个特征的主动引用。筛不中、也没有看得见已有的时收起。
+ *   选中的那一条的定义显示在列表旁的定义面板里(./DefinitionPanel.vue,规格 `.scratch/def-nearby-gray-disabled/spec.md`
+ *   第二节):「选中」是最后一次 ↑↓ 移到的那条,或之后鼠标真移到的那一行(坐标没变的 mousemove 不算,免得 ↑↓ 滚动
+ *   列表时停着不动的鼠标把面板抢走);鼠标那一路不改 ↑↓ 移到的那条,Enter 挑的照旧是它。面板默认在那一行右侧(放不下
+ *   到左侧),鼠标从那一行移进面板不关、不换;按住页头能拖开,拖开后留在那里只换内容;只读,不抢焦点,接着打字照旧筛;
+ *   看得见已有的那几条不出面板;列表收起(挑了、Esc、筛到零条、焦点离开)面板跟着关;
  * - 看得见已有的(`same_name` 和敲的字同名、`contained` 名字被敲的字包含):右边写 `box×n · attr×m`(框里)与 `words×n`
  *   (原话里),在列表最上面,和下面能挑的隔一道线。只是信息:点了不做事,↑↓ 不移到,Enter 不挑(只列着它们时 Enter
  *   照常归装它的一方,存就是存);
@@ -279,7 +284,7 @@
  * 打开对照窗的 `<tid>-places`(data-word 是光标挨着的那处引用的字,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带
  * data-word);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
- * data-on 是不是移到的那一条);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
+ * data-on 是不是移到的那一条、data-def 是不是定义面板显示的那一条);定义面板 `<tid>-def`(里面的见 ./DefinitionPanel.vue);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
  * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
  * (每条 `<tid>-mark-seen-row`,FeatureSeen.vue);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
  * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched、data-former 是不是写着旧名);标旧名时的二选一
