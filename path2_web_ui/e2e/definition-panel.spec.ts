@@ -13,9 +13,9 @@ import { annState, routeTo, startBackend, stopBackend, type Backend } from './an
  * 「缩量企稳」一处(「派发」谁都没用);CRNC 上 W底 的一条正样本,原话「看图」。
  *
  * 覆盖:
- * 1. 前后对照(本票前后各跑一遍,同一份预置):打 `[` 列出的次序、接着打「缩量」筛出的次序写进 order-trigger.json;
- *    边打字边出的提示(敲「缩量」)截图 typed-hints.png;挂上 node、话还空着时的提示截图 node-hints.png。只读
- *    data-text 等本票前就有的东西,本票前的代码上照样能跑;
+ * 1. 次序与外观的对照记录:打 `[` 列出的次序、接着打「缩量」筛出的次序写进 order-trigger.json;边打字边出的提示
+ *    (敲「缩量」)截图 typed-hints.png;挂上 node、话还空着时的提示截图 node-hints.png。只读列表原有的属性(data-text、
+ *    data-mode),不碰定义面板,所以哪一版代码上都能跑,拿两版跑出的产物逐字节比;
  * 2. 列表每条一行(名字下有定义的实线、没定义的不画线);↑↓ 移到哪条,右侧的定义面板就显示哪条(没定义写 no def;
  *    长的在面板里滚到最后一行,拖滚动条也能滚,焦点不离开原话);鼠标移到另一条换成那一条、从那一行移进面板不关;按住页头拖开,留在放下的地方、整块
  *    在窗口里,再 ↑↓ 只换内容;接着打字照名字筛、焦点一直在原话里,筛到零条面板不留;Enter 挑的和之前一样,面板随列表
@@ -201,7 +201,7 @@ test.describe('定义面板;「[」特征列表每条一行(new_step + 手写 ma
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('前后对照:打 [ 列出的次序、筛出的次序;边打字与挂着 node 时的提示外观', async ({ page }, testInfo) => {
+  test('对照记录:打 [ 列出的次序、筛出的次序;边打字与挂着 node 时的提示外观', async ({ page }, testInfo) => {
     await openPanel(page)
     await page.keyboard.type('[')
     await expect(list(page)).toHaveAttribute('data-mode', 'trigger')

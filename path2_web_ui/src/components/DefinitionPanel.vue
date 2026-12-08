@@ -17,7 +17,7 @@
 <script setup lang="ts">
 /**
  * 定义面板(规格 `.scratch/def-nearby-gray-disabled/spec.md` 第一节,D1～D3):一个独立的小面板,写一个特征的名字和
- * 定义全文。「[」特征列表(./LinesEditor.vue)用它显示选中那一条的定义;原话里的引用(票 01)也用它。
+ * 定义全文。「[」特征列表(./LinesEditor.vue)用它显示选中那一条的定义。
  *
  * - 显示哪个特征由用它的一方给(name、feature、features),面板不读列表、不读 store,自己不决定显示谁:
  *   name 是特征名(用户起的字,写在页头);feature 是它的特征记录(同名几条取写了定义的那条;还没有特征记录的说法
@@ -31,8 +31,7 @@
  *   placeBeside);按住页头拖动,整块留在窗口里(./feedbackPanel.ts 的 clampToViewport)。拖过之后留在放下的地方,
  *   anchor 再变也不跟,只换内容;面板关掉(用它的一方不再渲染它)再开回到默认位置——位置只记在这一个面板实例上。
  * - 不抢输入焦点(D3):整块按下都不取得焦点(mousedown 阻止默认),原话里的光标、正在打的字都不动;没有 tabindex。
- * - writable 是留给票 01 的口子:能不能在面板里写定义由用它的一方给。现在的使用方(「[」特征列表,D7 只读)不给,
- *   面板也只有只读的样子;写的样子与它的规矩由票 01 接上。
+ * - 只读(列表里的面板 D7):面板里没有写操作。
  * - 层级:position fixed,压过作答面板与图上的悬停提示,在对照窗(./AtomPeek.vue)之下。
  * data-testid(前缀 tid):面板 `<tid>`(data-feature 是特征名、data-defined 是有没有定义、data-dragged 是拖过没有)、
  * 页头 `<tid>-drag`、名字 `<tid>-name`、正文 `<tid>-body`、定义 `<tid>-text`(里面写到的别的特征名 `<tid>-feature`,带
@@ -45,18 +44,17 @@ import { bi, tipText } from '../i18n/tipText'
 import { placeBeside, type DefAnchor } from './definitionPanel'
 import { clampToViewport, type Pt, type Size } from './feedbackPanel'
 
-const props = withDefaults(defineProps<{
+const props = defineProps<{
   name: string
   feature: AnnFeature | null
   features: readonly AnnFeature[]
   anchor: DefAnchor
-  writable?: boolean
   tid: string
-}>(), { writable: false })
+}>()
 
 const DRAG_TIP = bi('the 定义 of this 特征, in full. Drag here to move the panel; it stays where you drop it until it closes',
                    '这个特征的定义全文。按住这里拖动面板；放下后留在那里，直到面板关掉')
-const NONE_TIP = bi('this 特征 has no 定义 yet', '这个特征还没有定义')
+const NONE_TIP = bi('this 特征 has no 定义 yet', '这个特征还没写定义')
 
 const defined = computed(() => !!props.feature?.definition?.trim())
 const segs = computed(() => (props.feature && defined.value ? definitionSegs(props.feature, props.features) : []))

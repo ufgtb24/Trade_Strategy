@@ -235,7 +235,8 @@ describe('定义面板(触发字那一列,规格 .scratch/def-nearby-gray-disabl
     expect(def().get('[data-testid="t-def-name"]').text()).toBe('放量突破')
     expect(def().attributes('data-defined')).toBe('false')
     expect(def().get('[data-testid="t-def-none"]').text()).toBe('no def')
-    expect(row(0).attributes('data-def')).toBe('true')
+    expect(row(0).attributes('data-panel')).toBe('true')
+    expect(row(0).classes()).not.toContain('shown')
     key(el, 'ArrowDown'); key(el, 'ArrowDown'); await flushPromises()
     expect(def().attributes('data-feature')).toBe('放量阳线')
     expect(def().attributes('data-defined')).toBe('true')
@@ -253,7 +254,8 @@ describe('定义面板(触发字那一列,规格 .scratch/def-nearby-gray-disabl
     await type(el, '看[', 2)
     move(row(2).element, 10, 50); await flushPromises()
     expect(def().attributes('data-feature')).toBe('放量阳线')
-    expect(row(2).attributes('data-def')).toBe('true')
+    expect(row(2).attributes('data-panel')).toBe('true')
+    expect(row(2).classes()).toContain('shown')         // 面板显示的不是 ↑↓ 移到的那条:那一行描虚线
     expect(active()).toBe(0)
     move(row(1).element, 10, 50); await flushPromises()     // 停着的鼠标底下换了一行(列表滚了):不算移到
     expect(def().attributes('data-feature')).toBe('放量阳线')
