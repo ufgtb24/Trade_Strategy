@@ -1,7 +1,7 @@
 # 定义面板；「[」特征列表每条一行，定义显示在面板里
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-08 parallel-tickets ticket-03 @ worktree impl/03-hint-list-definition-panel
 Blocked by: none
 
@@ -76,3 +76,124 @@ Blocked by: none
 - 2026-12-08 同日改写（未开工）：用户定「定义显示在独立、可拖动的面板里，原话里的引用也用它」。面板从「列表旁的一块」改成两处共用、能拖动的一块，票 01 以本票为前置。
 - 暂停 2026-12-08（parallel-tickets，等用户）：Q01。代码、单测、e2e、独立审查与修正、截图都已提交在 `impl/03-hint-list-definition-panel`（0edfb34，worktree `Trade_Strategy-03-hint-list-definition-panel`）；调度分支没前进，已合过（Already up to date）。全量只差 `tests/news_sentiment/test_filter.py`、`test_time_decay.py` 两个文件：要从 HuggingFace 下模型，网络下不动，见 [Q01](../questions/Q01-news-model-download.md)。恢复：用户答 Q01 后说「继续 03」；选 A 就按合回流程合回、在完成记录里列这两个文件没跑；选 B 先补跑这两个文件（`run_suite.py run --only tests/news_sentiment/test_filter.py tests/news_sentiment/test_time_decay.py`），过了再合回。
 - 恢复 2026-12-08（parallel-tickets）：ticket-03 继续
+
+## 完成记录
+
+2026-12-08 ticket-03。分支 `impl/03-hint-list-definition-panel` 最后一次代码提交 `0edfb34`，合进调度分支后的票分支尖 `d541525`，合回提交 `294eb23`（`--no-ff`）。
+
+### 做成了什么
+
+- **定义面板**（`path2_web_ui/src/components/DefinitionPanel.vue`，几何在 `definitionPanel.ts`）：
+  - 页头写特征名，正文写定义全文，多行照原样。写到别的特征的名字照 `selection` 页那一格的只读画法画线：有定义的实线、没定义的虚线；退出的字划掉。只看不点。
+  - 没定义写 `no def`。正文比面板高时在面板里滚，滚到头不带着外面滚。
+  - 默认贴在锚的右边、上沿对齐；右边放不下到左边。
+  - 按住页头拖动，整块留在窗口里（和反馈面板同一条 `clampToViewport`）。拖过之后留在放下的地方，只换内容；面板卸载后再开回到默认位置。
+  - 整块按下不取得焦点，没有 tabindex。层级 10000005：压过作答面板与图上的悬停提示，在对照窗之下。
+- **「[」/「【」那一列**（`LinesEditor.vue`）：
+  - 每条一行：种类、名字、处数。名字放不下截断。第二行（头一句、`no def`）去掉了。
+  - 名字下有定义的实线，没定义的不画线；只改这一列。挂着 node、边打字时的提示照旧是实线、虚线两种，原话里的画线没动。
+  - 面板只在这一列、能挑的特征上出；看得见已有的不出。面板随列表收起而关：挑了、Esc、筛到零条、焦点离开都算。
+- **排序、筛选、挑一条插进去的东西都没改**：`hints.ts` 没动；浏览器自带的悬停提示（D4）没动。
+
+### 给票 01 的口子
+
+- **显示哪个特征**：由使用方经 props 给，面板不读列表、不读 store。
+  - `name`：特征名；
+  - `feature`：它的特征记录，同名几条取写了定义的那条；还没有特征记录的说法给 `null`；
+  - `features`：全部特征，用来认定义里写到的别的特征名；
+  - `anchor`：默认贴着的那一块，视口坐标 `{left, right, top}`；
+  - `tid`：testid 前缀。
+- **开关**：使用方用 `v-if` 决定。卸载就忘掉拖过的位置，再开回到默认位置。现在面板显示哪条，只由触发字列表的状态决定（`LinesEditor.vue` 的 `panelItem`、`panelAnchor`）。
+- **能不能写：现在没有这个开关。** 票面写的是「能不能写由用它的一方给」。审查前加过一个 `writable` prop，但没有任何代码读它；它的说明还得写未实现的写法，违反「文档只写现状」。所以审查后拿掉了。票 01 加写的样子时：
+  - 加一个由使用方给的开关；
+  - 根元素整块 `@mousedown.prevent`，可写的格要放开，否则点不进去；
+  - 面板上现在没有关闭按钮。
+
+### agent 默认的取值（detail）
+
+- D1～D4、D6～D8 照默认。
+- D5 定为：「选中」是最后一次 ↑↓ 移到的那条，或之后鼠标真移到的那一行。
+  - 鼠标那一路不改 ↑↓ 移到的那条，Enter 挑的照旧是它。点一行照旧是挑那一行。
+  - 面板显示的不是 ↑↓ 那条时，那一行描一圈黑虚线（同悬停）。
+  - 坐标没变的 mousemove 不算，免得 ↑↓ 滚动列表时，停着不动的鼠标底下换了一行、把面板抢走。
+- D6 补一条：两边都放不下时放在空得多的那一边，再整块钳进窗口。
+- 面板在换了一条、任何地方滚动（列表、作答面板、侧栏）、窗口缩放后重新贴上锚。
+- 尺寸：宽 320px、正文最高 260px、和锚隔 4px。已由票面「未安排人审」那一行覆盖（大小与位置顺不顺眼）。
+
+### 新上的固定文字与悬停（中英两版）
+
+- 页头悬停：`the 定义 of this 特征, in full. Drag here to move the panel; it stays where you drop it until it closes` / 「这个特征的定义全文。按住这里拖动面板；放下后留在那里，直到面板关掉」。
+- `no def`（列表里原有的字，搬进面板）的悬停：`this 特征 has no 定义 yet` / 「这个特征还没写定义」（照 `features` 页同一句英文的译法）。
+- 列表行上的悬停没改。
+
+### 改了的文档句子
+
+- 改了：
+  - `.scratch/annotation-path2/spec.md` 6.13「提示列表的其余规矩」里的触发字一段；
+  - `.scratch/annotation-path2/manual.md` 步骤 ⑤「提示」里的触发字一段；
+  - `path2_web_ui/src/components/LinesEditor.vue` 模块说明的触发字一条，以及 testid 清单（行上 `data-panel`、面板 `<tid>-def`）。
+- 票外另改：`.scratch/feedback-atom-concept/spec.md` 第 1 节触发字一条。它也写着「名字下面一行是定义的头一句」，会变假。
+- 找过、没找到要改的句子，未改：
+  - `.scratch/feature-unification/spec.md` 第 7 节没有讲每条怎么显示的句子；
+  - `path2_web_ui/src/annotate/hints.ts` 模块说明只讲候选、排、筛；
+  - 两份 `GLOSSARY.md` 里没有同样的描述。
+- 词表：「定义面板」不在两份 `GLOSSARY.md` 里。它是用户起的名字，界面上没有这几个字。要不要进词表，由用户定；本票没改词表。
+
+### 验收与测试
+
+- **前端构建**：`npm run build`（含 `vue-tsc -b`）在最终代码上通过。
+- **单测**：
+  - 新增 `tests/components.definition-panel.spec.ts`：7 例，覆盖几何与面板显示。
+  - `tests/components.lines-editor-hints.spec.ts` 加了「定义面板」一组 4 例，并改了触发字一例的期望（一行、线型）。
+  - 前端单测全过：`run_suite.py run --only cmd:vitest`，在合进调度分支后的票分支上跑。
+- **e2e**：新增 `e2e/definition-panel.spec.ts`，4 例。
+  - 内容：前后对照；每条一行与线型；跟着 ↑↓ 与鼠标；长定义滚轮滚到最后一行、拖滚动条也能滚、焦点不离开原话；拖开留着只换内容、拖出窗口仍整块在窗口里；接着打字照筛、筛到零条不留；Enter 与点一下挑的都对、面板随列表关；原话里没定义的照旧虚线；作答面板拖到右边缘时面板到左侧；右栏样本里面板翻到左侧、压得过图。
+  - 连同相关的 13 个文件（`feature-hints`、`feedback-hints`、`feedback-groups`、`feedback-atom-to-text`、`feedback-atom-peek`、`feature-peek`、`feature-page-tidy`、`sample-note`、`feedback-atoms`、`feedback-lines`、`annotate-feature-definition`、`feature-definition-mentions`、`feedback-exit-one-place`），在 `0edfb34` 上 56 例全过。
+  - 开工前在 `86ecf16` 上跑了其中 8 个文件 34 例，全过；本票没有新增失败。
+  - 环境：本机没有 playwright 自带的 chromium，用系统 Chrome，配一份不入库的临时配置。e2e 的前后端端口临时改成 5281 / 8091，跑完已还原。全程是临时后端加临时标注目录，没碰真标注。
+- **排序、筛选前后一致**：同一份预置在 `86ecf16`（`before/`）和改后（`after/`）各跑一遍。`order-trigger.json` 内容相同；边打字的提示截图 `typed-hints.png`、挂着 node 的提示截图 `node-hints.png` 逐字节相同。
+  - 注：before 是藏着滚动条时取的，after 是显示滚动条时取的；两行的列表没有滚动条，图一样。
+- **全量**：在 `dcccc11` 上跑（之后的改动只有 e2e 文件、证据和 `.scratch`）。
+  - 207 个文件通过；5 个文件只剩登记过的已知失败（8 例，都是清单里原有的）；没有新失败。
+  - **没跑：`tests/news_sentiment/test_filter.py`、`tests/news_sentiment/test_time_decay.py` 共 29 例。** 这两个文件要从 HuggingFace 下模型，这台机器的 `/tmp/fastembed_cache` 没了，下载站 `us.aws.cdn.hf.co` 连不上。`test_filter` 卡 848 秒后被停掉，`test_time_decay` 没轮到。
+  - 用户在 Q01 选 A：照常合回，记为没跑。等网络能连上或模型缓存恢复后补跑：`run_suite.py run --only tests/news_sentiment/test_filter.py tests/news_sentiment/test_time_decay.py`。
+  - 本票没改任何 Python。
+- **`docs/research`**：改动文件里有命中，都不是本票新加的引用。新增行里只有一处，是 `evidence/03/review-standards.md` 里审查报告引述「搜 `docs/research`」这件事；两份规格里的命中都是原有的行。
+
+### 独立审查
+
+两份报告：`evidence/03/review-standards.md`、`evidence/03/review-spec.md`。
+
+修了的（`45f58ff`）：
+- 面板说明去掉还没做的用法，拿掉 `writable`；
+- e2e 说明不写「本票前后」；
+- `no def` 悬停照 `features` 页的译法；
+- 面板相关的名字改成 panel 开头（避免和「有没有定义」的 def 混），行上改用 `data-panel`；
+- 面板显示的那行描虚线；
+- 任何地方滚动、窗口缩放后重新贴上锚。
+- 另按审查后的复核补了 e2e「点不是 ↑↓ 那条的行」（`0edfb34`）。
+
+没改的坏味道与理由：
+- **拖动代码和反馈面板、cut 面板各有一份**：改那两处的拖动不在本票范围。
+- **定义正文的画法与 `DefinitionField.vue` 相近**：那边的画线字能点、会写，这边只读；票 01 加写法时再看要不要合成一个。
+- **「同名几条取写了定义的那条」和 `hints.ts` 各写一行**：只有一行，而且为了让「排序、筛选没变」的证据干净，`hints.ts` 没碰。
+- **`LinesEditor.vue` 变长**：面板跟随的状态就是提示列表的状态。
+- **鼠标坐标用字串比**：够用。
+
+### 动了的共享机制，与未开始票的核对
+
+- 动了的：`LinesEditor.vue` 触发字一列的渲染；它在 window 上挂了 `mousemove`、`scroll`（捕获阶段）与 `resize` 监听；新组件 `DefinitionPanel.vue`。
+- 核对了票 01、02，没有条文因此变假，未改。
+  - 票 01 接面板时照上面「给票 01 的口子」。
+  - 票 02 改的 `+line` 等按钮本票没碰。
+
+### 证据与留下的东西
+
+- 证据在 `.scratch/def-nearby-gray-disabled/evidence/03/`：
+  - `before/`、`after/` 的对照；
+  - 截图 `panel-no-def.png`、`panel-def.png`、`panel-long-scrolled.png`、`panel-dragged.png`、`panel-left.png`、`panel-sample-left.png`；
+  - 两份审查报告。
+- 写到共用位置的：
+  - `/tmp/fastembed_cache`：这次全量建出的半截模型缓存，照用户答复不动；
+  - `~/.cache/test-suite/` 下的跑测记录。
+- worktree 里被忽略的只有可再生的构建产物与缓存（`dist/`、`node_modules/`、`.venv/`、`test-results/`、`__pycache__` 等），不留。
