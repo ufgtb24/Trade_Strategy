@@ -85,3 +85,4 @@ Recommended: 照常合回，两个文件记为没跑
 
 - 2026-12-08 ticket-03 提出。同一次锁内把未开始的票 01、02 改成 needs-info。
 - 2026-12-08 调度会话：用户选 A，问题改 resolved；票 01、02 恢复 ready-for-agent。三张票合回时这两个文件都记为没跑，等网络能连上下载站或模型缓存恢复后补跑一次。
+- 2026-12-08 调度会话：用户说已不用情感分析模块，同意把 `tests/news_sentiment/` 挪到 `BreakoutStrategy/news_sentiment/tests/`，移出全量（清单里两行 `exclusive fastembed` 一并删）。票 03 完成记录里这两个文件的补跑因此不再需要；票 01、02 的全量不会再碰到它们。
