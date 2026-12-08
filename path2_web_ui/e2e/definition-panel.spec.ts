@@ -17,7 +17,7 @@ import { annState, routeTo, startBackend, stopBackend, type Backend } from './an
  *    边打字边出的提示(敲「缩量」)截图 typed-hints.png;挂上 node、话还空着时的提示截图 node-hints.png。只读
  *    data-text 等本票前就有的东西,本票前的代码上照样能跑;
  * 2. 列表每条一行(名字下有定义的实线、没定义的不画线);↑↓ 移到哪条,右侧的定义面板就显示哪条(没定义写 no def;
- *    长的在面板里滚到最后一行);鼠标移到另一条换成那一条、从那一行移进面板不关;按住页头拖开,留在放下的地方、整块
+ *    长的在面板里滚到最后一行,拖滚动条也能滚,焦点不离开原话);鼠标移到另一条换成那一条、从那一行移进面板不关;按住页头拖开,留在放下的地方、整块
  *    在窗口里,再 ↑↓ 只换内容;接着打字照名字筛、焦点一直在原话里,筛到零条面板不留;Enter 挑的和之前一样,面板随列表
  *    关;原话里没定义的特征照旧画虚线。截图 panel-no-def.png、panel-def.png、panel-long-scrolled.png、panel-dragged.png;
  * 3. 把作答面板拖到窗口右边缘再打 `[`:定义面板出现在列表左侧、整块在窗口里,压在图上面。截图 panel-left.png;
@@ -124,13 +124,14 @@ async function openPanel(page: Page) {
   await note(page).click()
 }
 
-/** 截图:element 给了截它,否则截作答面板连同弹着的提示列表、定义面板(它们浮在面板外)。 */
-async function shot(page: Page, testInfo: TestInfo, name: string, element?: Locator) {
+/** 截图:element 给了截它;否则截 union 里各块(不给为作答面板)连同弹着的提示列表、定义面板合起来的那一片(它们浮在面板外)。 */
+async function shot(page: Page, testInfo: TestInfo, name: string, element?: Locator,
+                    union: Locator[] = [panel(page), list(page), defPanel(page)]) {
   const path = testInfo.outputPath(name)
   if (element) await element.screenshot({ path, scale: 'device' })
   else {
-    const boxes = [(await panel(page).boundingBox())!]
-    for (const extra of [list(page), defPanel(page)]) if (await extra.count()) boxes.push((await extra.boundingBox())!)
+    const boxes = []
+    for (const extra of union) if (await extra.count()) boxes.push((await extra.boundingBox())!)
     const x = Math.min(...boxes.map(b => b.x)), y = Math.min(...boxes.map(b => b.y))
     const r = Math.max(...boxes.map(b => b.x + b.width)), b = Math.max(...boxes.map(b => b.y + b.height))
     await page.screenshot({ path, scale: 'device', clip: { x, y, width: r - x, height: b - y } })
@@ -161,7 +162,8 @@ function seed(id: string, day: string, body: any[]) {
     reference: { node: 'step', spans: [[day, day]] }, note: textOf(body), nodes: ['step'], lines: [line] } }
 }
 
-test.use({ viewport: { width: 2560, height: 1440 } })
+// 显示滚动条(无头浏览器默认藏起来):定义面板里拖滚动条那一步要用到,截图也和用户看到的一样
+test.use({ viewport: { width: 2560, height: 1440 }, launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } })
 
 test.describe('定义面板;「[」特征列表每条一行(new_step + 手写 mapping,CRNC)', () => {
   test.describe.configure({ mode: 'serial' })
@@ -229,5 +231,192 @@ test.describe('定义面板;「[」特征列表每条一行(new_step + 手写 ma
     await expect(list(page)).toHaveAttribute('data-mode', 'node')
     expect(await texts(hints(page))).toEqual(['缩量横盘', '缩量企稳'])
     await shot(page, testInfo, 'node-hints.png', list(page))
+  })
+
+  test('每条一行;定义面板跟着选中的那一条,长了能滚;鼠标移过去换、移进面板不关;拖开后留着只换内容;接着打字照筛;挑了随列表关', async ({ page }, testInfo) => {
+    await openPanel(page)
+    await page.keyboard.type('[')
+    await expect(list(page)).toHaveAttribute('data-mode', 'trigger')
+    expect(await texts(hints(page))).toEqual(['缩量横盘', '缩量企稳', '派发'])
+    // 每条一行:各行一样高、没有第二行;名字下有定义的实线,没定义的不画线
+    const heights = await hints(page).evaluateAll(els => els.map(e => e.getBoundingClientRect().height))
+    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThan(1)
+    const lineH = await hints(page).first().locator('.ln-hint-text').evaluate(e => parseFloat(getComputedStyle(e).lineHeight) || 18)
+    expect(Math.max(...heights)).toBeLessThan(lineH * 1.8)
+    const lines = await hints(page).evaluateAll(els => els.map(e => {
+      const cs = getComputedStyle(e.querySelector('.ln-hint-text')!)
+      return [e.getAttribute('data-text'), cs.textDecorationLine, cs.textDecorationStyle]
+    }))
+    expect(lines).toEqual([['缩量横盘', 'none', 'solid'], ['缩量企稳', 'underline', 'solid'], ['派发', 'underline', 'solid']])
+    // 第一条(移到的)没定义:面板里是 no def,在列表右侧
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量横盘')
+    await expect(defPanel(page).getByTestId('feedback-def-none')).toHaveText('no def')
+    expect((await rectOf(defPanel(page))).left).toBeGreaterThanOrEqual((await rectOf(list(page))).right)
+    await inWindow(page, defPanel(page))
+    expect(await onTop(defPanel(page))).toBe(true)
+    await shot(page, testInfo, 'panel-no-def.png')
+    // ↓ 到只有一句定义的
+    await page.keyboard.press('ArrowDown')
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量企稳')
+    await expect(defPanel(page).getByTestId('feedback-def-text')).toHaveText(SHORT_DEF)
+    await shot(page, testInfo, 'panel-def.png')
+    // ↓ 到长的:面板里滚得到最后一行;焦点一直在原话里
+    await page.keyboard.press('ArrowDown')
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '派发')
+    expect(await defPanel(page).getByTestId('feedback-def-text').evaluate(e => e.textContent)).toBe(LONG_DEF)
+    const body = defPanel(page).getByTestId('feedback-def-body')
+    expect(await body.evaluate(e => e.scrollHeight > e.clientHeight + 20)).toBe(true)
+    const bb = (await body.boundingBox())!
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2)
+    await page.mouse.wheel(0, 4000)
+    await expect.poll(() => body.evaluate(e => Math.ceil(e.scrollTop + e.clientHeight) >= e.scrollHeight)).toBe(true)
+    // 最后一行在面板里看得见
+    const lastVisible = await body.evaluate((e) => {
+      const t = e.querySelector('[data-testid="feedback-def-text"]')!
+      const range = document.createRange()
+      const node = [...t.childNodes].reverse().find(n => n.nodeType === Node.TEXT_NODE && n.textContent!.includes('最后一行'))!
+      range.setStart(node, node.textContent!.lastIndexOf('最后一行'))
+      range.setEnd(node, node.textContent!.length)
+      const r = range.getBoundingClientRect(), b = e.getBoundingClientRect()
+      return r.top >= b.top - 0.5 && r.bottom <= b.bottom + 0.5
+    })
+    expect(lastVisible).toBe(true)
+    await expect(defPanel(page).getByTestId('feedback-def-feature')).toHaveCount(25)
+    expect(await focusInNote(page)).toBe(true)
+    await shot(page, testInfo, 'panel-long-scrolled.png')
+    // 拖滚动条也能滚,拖完焦点照旧在原话里、列表与面板都还开着
+    await page.mouse.wheel(0, -4000)
+    await expect.poll(() => body.evaluate(e => e.scrollTop)).toBe(0)
+    const sb = await body.evaluate(e => ({ x: e.getBoundingClientRect().right - (e.offsetWidth - e.clientWidth) / 2,
+                                           y: e.getBoundingClientRect().top, bar: e.offsetWidth - e.clientWidth }))
+    expect(sb.bar).toBeGreaterThan(0)
+    await page.mouse.move(sb.x, sb.y + 30)          // 滚动条的滑块(最上面是一个箭头按钮)
+    await page.mouse.down()
+    await page.mouse.move(sb.x, sb.y + 200, { steps: 8 })
+    await page.mouse.up()
+    expect(await body.evaluate(e => e.scrollTop)).toBeGreaterThan(0)
+    expect(await focusInNote(page)).toBe(true)
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '派发')
+    // 鼠标移到另一条:面板换成那一条;从那一行移进面板不关、不换
+    const r0 = (await hints(page).nth(0).boundingBox())!
+    await page.mouse.move(r0.x + 40, r0.y + r0.height / 2, { steps: 4 })
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量横盘')
+    const r1 = (await hints(page).nth(1).boundingBox())!
+    await page.mouse.move(r1.x + 40, r1.y + r1.height / 2, { steps: 4 })
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量企稳')
+    const d1 = await rectOf(defPanel(page))
+    await page.mouse.move(d1.left + 60, r1.y + r1.height / 2, { steps: 12 })
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量企稳')
+    await page.mouse.move(d1.left + 60, d1.bottom - 8, { steps: 6 })
+    await page.mouse.wheel(0, 200)
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量企稳')
+    await expect(list(page)).toBeVisible()
+    // ↑↓ 之后又跟着移到的那条(Enter 挑的那条始终是 ↑↓ 移到的)
+    await page.keyboard.press('ArrowDown')
+    await expect(hints(page).nth(0)).toHaveAttribute('data-on', 'true')
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量横盘')
+    // 按住页头拖开:留在放下的地方、整块在窗口里;再 ↓ 只换内容
+    const before = await rectOf(defPanel(page))
+    const hdr = (await defPanel(page).getByTestId('feedback-def-drag').boundingBox())!
+    await page.mouse.move(hdr.x + hdr.width - 20, hdr.y + hdr.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(hdr.x + hdr.width - 20 + 260, hdr.y + hdr.height / 2 - 180, { steps: 6 })
+    await page.mouse.up()
+    await expect(defPanel(page)).toHaveAttribute('data-dragged', 'true')
+    const moved = await rectOf(defPanel(page))
+    expect(Math.abs(moved.left - (before.left + 260))).toBeLessThan(2)
+    expect(Math.abs(moved.top - (before.top - 180))).toBeLessThan(2)
+    await inWindow(page, defPanel(page))
+    expect(await focusInNote(page)).toBe(true)
+    await page.keyboard.press('ArrowDown')
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量企稳')
+    const still = await rectOf(defPanel(page))
+    expect([still.left, still.top]).toEqual([moved.left, moved.top])
+    await shot(page, testInfo, 'panel-dragged.png')
+    // 拖出窗口:整块留在窗口里
+    const hdr2 = (await defPanel(page).getByTestId('feedback-def-drag').boundingBox())!
+    const v = await viewportOf(page)
+    await page.mouse.move(hdr2.x + 20, hdr2.y + hdr2.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(v.w + 400, v.h + 400, { steps: 6 })
+    await page.mouse.up()
+    await inWindow(page, defPanel(page))
+    // 开着时接着打字:照名字筛,焦点一直在原话里;筛到零条面板不留
+    await page.keyboard.type('派')
+    expect(await texts(hints(page))).toEqual(['派发'])
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '派发')
+    expect(await focusInNote(page)).toBe(true)
+    await page.keyboard.type('x')
+    await expect(list(page)).toHaveCount(0)
+    await expect(defPanel(page)).toHaveCount(0)
+    // 删回去:列表、面板又出来(回到默认位置);Enter 挑的和之前一样:连触发字一起换成主动引用,面板随列表关
+    await page.keyboard.press('Backspace')
+    await page.keyboard.press('Backspace')
+    await expect(hints(page)).toHaveCount(3)
+    await expect(defPanel(page)).toHaveAttribute('data-dragged', 'false')
+    expect((await rectOf(defPanel(page))).left).toBeGreaterThanOrEqual((await rectOf(list(page))).right)
+    for (let k = 0; k < 3 && (await hints(page).nth(0).getAttribute('data-on')) !== 'true'; k++) await page.keyboard.press('ArrowDown')
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量横盘')
+    await page.keyboard.press('Enter')
+    await expect(list(page)).toHaveCount(0)
+    await expect(defPanel(page)).toHaveCount(0)
+    await expect(panel(page)).toBeVisible()
+    const atoms = await page.evaluate(() => [...document.querySelectorAll('[data-testid="feedback-atom"]')].map(a => a.getAttribute('data-atom')))
+    expect(atoms).toEqual(['缩量横盘'])
+    expect(await note(page).inputValue()).toBe('缩量横盘')
+    // 原话里没定义的特征照旧画虚线
+    const mark = panel(page).locator('[data-testid="feedback-feature"][data-feature="缩量横盘"]')
+    await expect(mark).toHaveAttribute('data-defined', 'false')
+    expect(await mark.evaluate(e => getComputedStyle(e).textDecorationStyle)).toBe('dashed')
+  })
+
+  test('作答面板拖到窗口右边缘再打 [:定义面板出现在列表左侧,整块在窗口里,压在图上面', async ({ page }, testInfo) => {
+    await openPanel(page)
+    const v = await viewportOf(page)
+    const hdr = (await page.getByTestId('feedback-drag').boundingBox())!
+    await page.mouse.move(hdr.x + 20, hdr.y + hdr.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(v.w + 200, hdr.y + hdr.height / 2, { steps: 8 })
+    await page.mouse.up()
+    expect((await rectOf(panel(page))).right).toBeGreaterThan(v.w - 2)
+    await note(page).click()
+    await page.keyboard.type('[')
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '缩量横盘')
+    const d = await rectOf(defPanel(page)), l = await rectOf(list(page))
+    expect(d.right).toBeLessThanOrEqual(l.left)
+    await inWindow(page, defPanel(page))
+    expect(await onTop(defPanel(page))).toBe(true)
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('ArrowDown')
+    await expect(defPanel(page)).toHaveAttribute('data-feature', '派发')
+    expect((await rectOf(defPanel(page))).right).toBeLessThanOrEqual(l.left)
+    await shot(page, testInfo, 'panel-left.png')
+  })
+
+  test('右栏样本原话里打 [:定义面板翻到列表左侧盖在图上,压得过图', async ({ page }, testInfo) => {
+    await routeTo(page, backend!)
+    await page.goto('about:blank')
+    await page.goto(`/#symbol=${SYMBOL}&date=${plan.dates[plan.dates.length - 10]}`)
+    await waitChart(page)
+    await page.evaluate(x => (window as any).__e2e.ann().selectSample(x), SAMPLE)
+    await page.getByTestId('annotation-tab-selection').click()
+    const smp = page.getByTestId('sample-panel')
+    await expect(smp).toBeVisible()
+    const ta = smp.getByTestId('sample-note').first()
+    await ta.click()
+    await page.keyboard.press('End')
+    await page.keyboard.type('，[')
+    const def = page.getByTestId('sample-def')
+    const first = (await texts(smp.getByTestId('sample-hint')))[0]
+    await expect(def).toHaveAttribute('data-feature', first!)
+    const d = await rectOf(def), l = await rectOf(smp.getByTestId('sample-hints'))
+    expect(d.right).toBeLessThanOrEqual(l.left)
+    await inWindow(page, def)
+    expect(await onTop(def)).toBe(true)
+    await page.keyboard.press('ArrowDown')
+    expect(await onTop(def)).toBe(true)
+    await shot(page, testInfo, 'panel-sample-left.png', undefined, [smp, smp.getByTestId('sample-hints'), def])
+    await page.keyboard.press('Escape')
+    await expect(def).toHaveCount(0)
   })
 })
