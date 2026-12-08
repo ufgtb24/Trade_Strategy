@@ -96,11 +96,13 @@
           <!-- 提示列表:挂在这一行下面,浮在后面几行上(不挤动面板);按下不夺焦点,光标留在原话里 -->
           <div v-if="hint.line === i && hint.items.length" :class="['ln-hints', { up: hint.up, browse: hint.mode === 'trigger' }]"
                :data-testid="`${tid}-hints`" :data-mode="hint.mode" @mousedown.prevent>
-            <div v-for="(it, k) in hint.items" :key="it.key" :class="['ln-hint', { on: k === hint.active, seen: !!it.seen }]"
+            <div v-for="(it, k) in hint.items" :key="it.key"
+                 :class="['ln-hint', { on: k === hint.active, seen: !!it.seen, shown: it === panelItem && k !== hint.active }]"
                  :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-seen="it.seen ?? ''" :data-text="it.text"
-                 :data-places="it.places" :data-on="String(k === hint.active)" :title="tipText(hintTitle(it))" @click="pickHint(it)">
+                 :data-places="it.places" :data-on="String(k === hint.active)" :data-panel="String(it === panelItem)"
+                 :title="tipText(hintTitle(it))" @click="pickHint(it)" @mousemove="onHintMove(it)">
               <span class="ann-sym ln-hint-kind">{{ it.seen ?? it.kind }}</span>
-              <span :class="['ln-hint-text', 'ann-biz', it.kind === 'feature' ? (it.definition?.trim() ? 'ln-feat is-def' : 'ln-feat is-nodef') : '']"
+              <span :class="['ln-hint-text', 'ann-biz', featLine(it)]"
               ><template v-for="(part, m) in matchParts(it)" :key="m"><b v-if="part.bold">{{ part.text }}</b><template
                 v-else>{{ part.text }}</template></template></span>
               <span class="ann-grow" />
@@ -109,8 +111,6 @@
                       :data-testid="`${tid}-hint-places`" :title="tipText(HINT_PLACES_HINT)"
                       @click.stop="places.open(it.text)">{{ it.places }}</button>
               <span v-else class="ann-sym ln-hint-places">{{ it.places }}</span>
-              <span v-if="hint.mode === 'trigger' && !it.seen && glossOf(it.definition)" class="ln-hint-gloss">{{ glossOf(it.definition) }}</span>
-              <span v-else-if="hint.mode === 'trigger' && !it.seen" class="ann-nil ln-hint-gloss">no def</span>
             </div>
           </div>
         </div>
@@ -149,6 +149,9 @@
     </div>
     <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
     <FeatureSeen v-if="!single" :items="markSeen" :reuse="markReuse" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
+    <!-- 触发字列出的特征:选中那一条的定义显示在列表旁的定义面板里(浮在最上面,按下不夺焦点) -->
+    <DefinitionPanel v-if="panelItem && panelAnchor" :name="panelItem.text" :feature="panelFeature"
+                     :features="hints?.pool.featureList ?? []" :anchor="panelAnchor" :tid="`${tid}-def`" />
   </div>
 </template>
 
@@ -221,9 +224,15 @@
  * - 选中了一段能标成特征的字时:工具行下面列出看得见已有的(FeatureSeen.vue,只是信息;不用浮着的列表,免得盖住
  *   `to feature`),标不标由用户;选中的字是别的特征以前叫过的名字、还有主动引用写着它时,另列一行 `reuse`(名字被再用:
  *   用它另起新特征,那几处就算到新的上面,annotate/hints.ts 的 reuseOf);
- * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),一列列出全部特征(名字底下照原话里的画法画线,下面一行是
- *   定义的头一句,没写定义的写 `no def`);不限条数,比框高时在框里滚,移到的那条滚进框里;接着打的字拿来筛;挑了连
- *   触发字一起换成那个特征的主动引用。筛不中、也没有看得见已有的时收起;
+ * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),一列列出全部特征,每条一行(种类、名字、处数;名字底下的线只
+ *   回答有没有定义:有定义的实线,没定义的不画线——别的提示、原话里照旧是没定义的虚线);不限条数,比框高时在框里滚,
+ *   移到的那条滚进框里;接着打的字拿来筛;挑了连触发字一起换成那个特征的主动引用。筛不中、也没有看得见已有的时收起。
+ *   选中的那一条的定义显示在列表旁的定义面板里(./DefinitionPanel.vue,规格 `.scratch/def-nearby-gray-disabled/spec.md`
+ *   第二节):「选中」是最后一次 ↑↓ 移到的那条,或之后鼠标真移到的那一行(坐标没变的 mousemove 不算,免得 ↑↓ 滚动
+ *   列表时停着不动的鼠标把面板抢走);鼠标那一路不改 ↑↓ 移到的那条,Enter 挑的照旧是它;面板显示的不是 ↑↓ 移到的那条时,
+ *   它那一行描一圈黑虚线(同悬停)。面板默认在那一行右侧(放不下到左侧;列表或外面滚动、窗口缩放后重新贴上),鼠标从
+ *   那一行移进面板不关、不换;按住页头能拖开,拖开后留在那里只换内容;只读,不抢焦点,接着打字照旧筛;
+ *   看得见已有的那几条不出面板;列表收起(挑了、Esc、筛到零条、焦点离开)面板跟着关;
  * - 看得见已有的(`same_name` 和敲的字同名、`contained` 名字被敲的字包含):右边写 `box×n · attr×m`(框里)与 `words×n`
  *   (原话里),在列表最上面,和下面能挑的隔一道线。只是信息:点了不做事,↑↓ 不移到,Enter 不挑(只列着它们时 Enter
  *   照常归装它的一方,存就是存);
@@ -277,7 +286,7 @@
  * 打开对照窗的 `<tid>-places`(data-word 是光标挨着的那处引用的字,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带
  * data-word);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
- * data-on 是不是移到的那一条);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
+ * data-on 是不是移到的那一条、data-panel 是不是定义面板显示的那一条);定义面板 `<tid>-def`(里面的见 ./DefinitionPanel.vue);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
  * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
  * (每条 `<tid>-mark-seen-row`,FeatureSeen.vue);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
  * 是有没有定义、data-state 是主动引用 marked 还是自动匹配 auto_matched、data-former 是不是写着旧名);标旧名时的二选一
@@ -304,8 +313,10 @@ import {
 } from '../annotate/editHistory'
 import { blockDates, blockTitle, stretchDates } from '../annotate/lineHeads'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
+import DefinitionPanel from './DefinitionPanel.vue'
 import FeatureSeen from './FeatureSeen.vue'
 import SeenCounts from './SeenCounts.vue'
+import type { DefAnchor } from './definitionPanel'
 import { SEEN_KIND_TIP } from './seenTips'
 import { SHIFT_STEP, type AddView, type HeadEnd, type HeadView } from '../annotate/headCuts'
 import { isAtomPart, isExitPart, partText, type AnnLineNode } from '../annotate/model'
@@ -1116,10 +1127,11 @@ let typedAt: { line: number; caret: number } | null = null
 let dismissed: { line: number; start: number } | null = null
 let releaseEsc: (() => void) | null = null
 
-/** 收起列表(不记「Esc 收起过」),撤下叠着的 Esc 层。 */
+/** 收起列表(不记「Esc 收起过」),撤下叠着的 Esc 层;定义面板随列表关。 */
 function closeHint() {
   hint.line = -1
   hint.items = []
+  panelHover.value = null
   releaseEsc?.()
   releaseEsc = null
 }
@@ -1127,6 +1139,59 @@ function closeHint() {
 function dismissHint() {
   if (hint.line >= 0) dismissed = { line: hint.line, start: hint.start }
   closeHint()
+}
+// ── 定义面板(./DefinitionPanel.vue;规格 `.scratch/def-nearby-gray-disabled/spec.md` 第二节,D5～D8):只在触发字列出的
+//    那一列上出,跟着「选中」的那一条——最后一次 ↑↓ 移到的(hint.active),或之后鼠标真移到的那一行(panelHover)。鼠标那一路
+//    不改 hint.active:Enter 挑的照旧是 ↑↓ 移到的那条。看得见已有的那几条不出面板 ──
+/** 鼠标最后移到的那一行(候选的键);↑↓、列表收起时清掉,回到跟着 hint.active */
+const panelHover = ref<string | null>(null)
+/** 鼠标上一次、这一次 mousemove 的位置(window 捕获阶段记):坐标没变的 mousemove(列表滚动、换了内容后浏览器补发的)
+ *  不算鼠标移到了哪一行,免得 ↑↓ 滚动列表时停着不动的鼠标底下换了一行、把面板抢走 */
+let mousePrev: string | null = null
+let mouseNow: string | null = null
+function onWinMove(e: MouseEvent) {
+  mousePrev = mouseNow
+  mouseNow = `${e.clientX},${e.clientY}`
+}
+/** 定义面板显示的那一条(没有为 null:不是触发字那一列、选中的是看得见已有的、没有能挑的) */
+const panelItem = computed<HintItem | null>(() => {
+  if (hint.line < 0 || hint.mode !== 'trigger') return null
+  const hov = panelHover.value === null ? undefined : hint.items.find(x => x.key === panelHover.value)
+  const it = hov ?? hint.items[hint.active]
+  return it && !it.seen && it.kind === 'feature' ? it : null
+})
+/** 那一条的特征记录:同名几条里写了定义的那条(同 annotate/hints.ts 的候选);还没有特征记录的说法为 null */
+const panelFeature = computed(() => {
+  const it = panelItem.value
+  const fs = it ? (props.hints?.pool.featureList ?? []).filter(f => it.fids?.includes(f.id)) : []
+  return fs.find(f => f.definition?.trim()) ?? fs[0] ?? null
+})
+/** 面板默认贴着放的那一块:选中的那一行(左右取列表的两边,上沿取那一行的);渲染后量。换了一条、任何地方滚动(列表、
+ *  作答面板、侧栏)、窗口缩放后重量 */
+const panelAnchor = ref<DefAnchor | null>(null)
+function anchorPanel() {
+  const it = panelItem.value
+  const box = it ? root.value?.querySelector<HTMLElement>('.ln-hints') : null
+  const row = box?.querySelectorAll<HTMLElement>('.ln-hint')[hint.items.indexOf(it!)]
+  if (!box || !row) { panelAnchor.value = null; return }
+  const b = box.getBoundingClientRect(), r = row.getBoundingClientRect()
+  panelAnchor.value = { left: b.left, right: b.right, top: r.top }
+}
+watch(panelItem, () => { void nextTick(anchorPanel) })
+/** 滚动(捕获阶段,哪里滚都算)、窗口缩放:面板开着时重新贴上 */
+function onLayoutShift() {
+  if (panelItem.value) anchorPanel()
+}
+/** 鼠标真移到一行上(触发字那一列、能挑的那几条):面板换成这一条 */
+function onHintMove(it: HintItem) {
+  if (hint.mode !== 'trigger' || it.seen || mouseNow === mousePrev) return
+  panelHover.value = it.key
+}
+/** 名字下的线:触发字那一列只回答有没有定义(有定义实线、没定义不画);别的提示照原话里的画法(有定义实线、没定义虚线) */
+function featLine(it: HintItem): string {
+  if (it.kind !== 'feature') return ''
+  if (it.definition?.trim()) return 'ln-feat is-def'
+  return hint.mode === 'trigger' ? '' : 'ln-feat is-nodef'
 }
 /** 提示的上下文:来源给的 pattern 等,加上这一行挂的 node */
 const ctxOf = ({ pool: _pool, kind: _kind, ...scope }: HintSource, line: DraftLine): HintCtx =>
@@ -1278,6 +1343,7 @@ function onKey(i: number, e: KeyboardEvent) {
       e.preventDefault()
       const at = ks.indexOf(hint.active)
       hint.active = at < 0 ? ks[0] : ks[(at + (e.key === 'ArrowDown' ? 1 : ks.length - 1)) % ks.length]
+      panelHover.value = null
       // 列表比框高(触发字列出的全部特征)时,移到的那一条滚进框里
       const box = (e.target as HTMLElement).parentElement
       void nextTick(() => box?.querySelector<HTMLElement>('.ln-hint.on')?.scrollIntoView?.({ block: 'nearest' }))
@@ -1342,10 +1408,16 @@ onMounted(() => {
   growAll()
   document.addEventListener('selectionchange', onSelChange)
   window.addEventListener('mouseup', onMouseUp)
+  window.addEventListener('mousemove', onWinMove, true)
+  window.addEventListener('scroll', onLayoutShift, true)
+  window.addEventListener('resize', onLayoutShift)
 })
 onBeforeUnmount(() => {
   document.removeEventListener('selectionchange', onSelChange)
   window.removeEventListener('mouseup', onMouseUp)
+  window.removeEventListener('mousemove', onWinMove, true)
+  window.removeEventListener('scroll', onLayoutShift, true)
+  window.removeEventListener('resize', onLayoutShift)
   closeHint()
 })
 
@@ -1428,12 +1500,11 @@ defineExpose({ focusLine, growAll, takeEnter })
   background: #fff; border: 1px solid var(--ink); border-radius: 3px; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
 }
 .ln-hints.up { top: auto; bottom: 100%; margin: 0 0 2px; }
-/* 触发字列出的全部特征:定义的头一句另起一行 */
-.ln-hints.browse .ln-hint { flex-wrap: wrap; }
-.ln-hint-gloss { flex-basis: 100%; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ln-hint { display: flex; align-items: center; gap: 6px; padding: 2px 6px 2px 8px; cursor: pointer; }
 .ln-hint:hover { outline: 1px dashed var(--ink); outline-offset: -1px; }
 .ln-hint.on { outline: 1.5px solid var(--ink); outline-offset: -1.5px; box-shadow: inset 4px 0 0 var(--ink); }
+/* 定义面板显示的那一条(鼠标移到的,不是 ↑↓ 移到的):同悬停,黑虚线框 */
+.ln-hint.shown { outline: 1px dashed var(--ink); outline-offset: -1px; }
 .ln-hint-kind { min-width: 5.6em; }
 /* 看得见已有的:只是信息,点不了、↑↓ 不移到;和下面能挑的那几条隔一道线;窄的时候两个数折到下一行、名字不挤 */
 .ln-hint.seen { cursor: default; flex-wrap: wrap; }
@@ -1445,6 +1516,8 @@ defineExpose({ focusLine, growAll, takeEnter })
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
 .ln-hint-text b { font-weight: 700; }
+/* 触发字列出的全部特征:每条一行,名字放不下截断(定义在旁边的定义面板里) */
+.ln-hints.browse .ln-hint-text { display: block; white-space: nowrap; text-overflow: ellipsis; }
 .ln-hint-places { white-space: nowrap; }
 /* 能点的处数(打开对照窗):白底细框的小按钮,和这一条别处(点了是挑)分得开 */
 .ln-hint-peek { padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer; }
