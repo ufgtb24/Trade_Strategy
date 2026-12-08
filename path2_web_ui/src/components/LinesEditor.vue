@@ -131,6 +131,9 @@
       <button type="button" :class="['ann-btn', { on: toTextOn }]" :data-testid="`${tid}-unmark`" :disabled="!toTextEnabled"
               :data-on="String(toTextOn)" :data-target="curTarget?.kind ?? ''" :title="tipText(toTextTip)"
               @mousedown.prevent @click="toTextCur">to text</button>
+      <button type="button" :class="['ann-btn', { on: defOn }]" :data-testid="`${tid}-def-btn`" :disabled="!defEnabled"
+              :data-on="String(defOn)" :data-word="defWord ?? curMention ?? ''" :title="tipText(defTip)"
+              @mousedown.prevent @click="toggleDef">def</button>
       <button v-if="places" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
               :data-word="curMention ?? ''" :title="tipText(curMention === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
               @mousedown.prevent @click="openPlacesCur">places{{ curMention === null ? '' : ` ${placesN}` }}</button>
@@ -149,6 +152,10 @@
     </div>
     <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
     <FeatureSeen v-if="!single" :items="markSeen" :reuse="markReuse" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
+    <!-- def:光标挨着的那处引用指的特征的定义,在面板里看、写、改(浮在最上面,按下不夺焦点;列表的面板排在它后面,压在它上面) -->
+    <DefinitionPanel v-if="defWord !== null && defAnchor" :name="defName" :feature="defTarget?.feature ?? null"
+                     :features="hints?.pool.featureList ?? []" :anchor="defAnchor" :tid="`${tid}-mention-def`"
+                     :writable="!!define && !!defTarget" @write="onDefWrite" @close="closeDef" />
     <!-- 触发字列出的特征:选中那一条的定义显示在列表旁的定义面板里(浮在最上面,按下不夺焦点) -->
     <DefinitionPanel v-if="panelItem && panelAnchor" :name="panelItem.text" :feature="panelFeature"
                      :features="hints?.pool.featureList ?? []" :anchor="panelAnchor" :tid="`${tid}-def`" />
@@ -183,7 +190,7 @@
  * 同样宽,折行才一样)。
  * - 标原子:在一行里选中自己打的一段字,点 `to feature`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
  *   入库,标了就是原子,也就是对叫这个名字的特征的主动引用(还没有这个特征时,保存时补建一条只有名字的,见
- *   stores/annotation.ts);
+ *   stores/annotation.ts;在 `def` 打开的面板里给它写了定义的,写下时就建,见下「看、写、改定义」);
  * - 标的是旧名(规格 `.scratch/feature-unification/spec.md` 第 6 节「用户此刻亲手标一个旧名时」;认法同认引用的规则:没有
  *   特征现在叫它、名字历史里它恰好指向一个还在的特征,annotate/hints.ts 的 formerFeature):点 `to feature` 先不标,工具行
  *   下面出一行 `former_name <字> → <现名>` 二选一:`use` 把这几个字换成现名再标成它(一步撤销),`new` 照字标上、存的时候
@@ -204,6 +211,15 @@
  *   可点,n 是这处引用指的特征被引用的处数(places.count,和对照窗翻的是同一批);点了经 places.open 按这几个字打开
  *   那个特征的对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着引用时写 `places`、是灰的;这个特征还没在
  *   哪一处存下的原话里被引用过(n 为 0)时也是灰的;
+ * - 看、写、改定义(`def`,`to text` 右边;规格 `.scratch/def-nearby-gray-disabled/spec.md` 第三节,D9～D13;single 时没有):
+ *   光标挨着或落在一处引用上(取法同 `places`)时可点,点了打开定义面板(./DefinitionPanel.vue,和「[」列表用的同一块),
+ *   显示这处引用指的特征,写到哪个特征照 annotate/featureRecords.ts 的 definitionTarget(写着旧名的显示现在那个;这份草稿里
+ *   选了另起新特征的名字、还没有特征记录的说法算新的;认不准的——以前叫过它的还在的特征不止一个,或字首尾带空白——
+ *   不开,悬停写原因)。面板默认贴在编辑器旁、上沿对齐那处引用
+ *   所在的那一行,能拖开;开着时光标挨到另一处(认得准的)引用就换成它,光标离开引用、焦点进了面板里那一格都留着上一个。
+ *   装它的一方给了 define 时面板可写(离开那一格经 define 存,和这份草稿存不存无关),没给时只读。再点 `def`、面板上的 ×、
+ *   Esc 关:装它的一方给了 holdEsc 时开着就叠一层 def,由它的 Esc 逐层退来关;没给时光标在原话里按 Esc 由编辑器自己关。
+ *   换一份草稿(historyKey 变了)、编辑器卸载时关;没挨着引用、面板也没开时是灰的,悬停写原因;
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
  *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
  *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
@@ -284,7 +300,8 @@
  * `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、逐处退出的按钮 `<tid>-unmark`(data-target 是光标挨着的那一处:
  * atom / auto_matched / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
  * 打开对照窗的 `<tid>-places`(data-word 是光标挨着的那处引用的字,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带
- * data-word);提示列表 `<tid>-hints`(data-mode 为
+ * data-word)、`def` 按钮 `<tid>-def-btn`(data-on 是面板开着;data-word 是面板显示的那处引用的字,没开时是光标挨着的那处的,
+ * 都没有为空)与它打开的定义面板 `<tid>-mention-def`(里面的见 ./DefinitionPanel.vue);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
  * data-on 是不是移到的那一条、data-panel 是不是定义面板显示的那一条);定义面板 `<tid>-def`(里面的见 ./DefinitionPanel.vue);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
  * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
@@ -302,6 +319,8 @@ import {
   type LinePick,
 } from '../annotate/hints'
 import type { EscLayer } from '../annotate/escLayers'
+import { definitionTarget } from '../annotate/featureRecords'
+import { trimName } from '../annotate/mentions'
 import {
   applyEdit, atomEndingAt, atomStartingAt, bodyOf, canMark, dropExits, exitAtom, exitAuto, findEdit, markAtom,
   moveExits, removeRanges, restoreExit, snapCaret, snapSelection, spanAt,
@@ -400,6 +419,9 @@ const props = withDefaults(defineProps<{
   /** 定位到侧栏 feedback 页里一处引用指的特征的那一组(stores/atomLocate.ts;装它的一方给):can 说它有没有组,go 去
    *  那一组;收的是那处引用的字。不给时工具行没有 `locate` */
   locate?: { can: (word: string) => boolean; go: (word: string) => void }
+  /** 写定义(装它的一方给,stores/annotation.ts 的 writeDefinition):`def` 打开的面板里写下、改下的定义经它存——name 是
+   *  特征名,fid 是它的编号(还没有特征记录为 null),text 是写下的字。不给时那块面板只读 */
+  define?: (name: string, fid: string | null, text: string) => void
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
         stretchRedrag: null, single: false })
 
@@ -413,10 +435,10 @@ const ATOM_HINT = biJoin([bi('主动引用: these words are marked by hand as th
   + 'Backspace / Delete；Ctrl+Z 恢复）。\n'),
   ATOM_WHAT])
 const MARK_HINT = biJoin([bi('to feature (Alt+M): mark the words you selected in a line as the 特征 with this name (a 主动引用), '
-  + 'to pick again at other places; if there is no such 特征 yet, saving makes one with only the name. Its words cannot be '
-  + 'edited afterwards, only deleted whole.\n',
+  + 'to pick again at other places; if there is no such 特征 yet, saving makes one with only the name (writing its 定义 '
+  + 'in the def panel makes it at once). Its words cannot be edited afterwards, only deleted whole.\n',
   'to feature（Alt+M）：把你在一行里选中的字标成叫这个名字的特征（主动引用），可以在别处再挑来用；还没有这个特征的，'
-  + '保存时就建一个只有名字的。标完里面的字就改不了，只能整个删。\n'),
+  + '保存时就建一个只有名字的（在 def 打开的面板里写了定义的，写下时就建）。标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
 const PLACES_HINT = bi('places n: open the 对照窗 of the 特征 that the 引用 the cursor is next to points at: the n places '
   + 'whose own words have a 引用 of it (主动引用 or 自动匹配; feedback, blind marks and samples of every pattern), one at a '
@@ -724,6 +746,7 @@ watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
     dismissed = null
     typedAt = null
     closeHint()
+    closeDef()
   } else if (!p) {
     const next = followExternal(prevLines, ids.value, lines, newId)
     if (next) { ids.value = next; rebaseTop(history, captureRows(lines, next)) } else resetHistory()
@@ -811,6 +834,72 @@ const locatable = computed(() => curMention.value !== null && !!props.locate?.ca
 function locateCur() { if (curMention.value !== null && locatable.value) props.locate?.go(curMention.value) }
 /** places n:打开光标挨着的那处引用指的特征的对照窗(还没在哪一处存下时不做事) */
 function openPlacesCur() { if (curMention.value !== null && placesN.value) props.places?.open(curMention.value) }
+
+// ── def:原话里的引用看、写、改定义(规格 `.scratch/def-nearby-gray-disabled/spec.md` 第三节,D9～D13;面板 ./DefinitionPanel.vue) ──
+/** 一处引用的字写定义时写到哪(annotate/featureRecords.ts 的 definitionTarget;这份草稿里选了另起新特征的名字算新的) */
+const defTargetOf = (word: string) =>
+  definitionTarget(props.hints?.pool.featureList ?? [], word, freshHere.value, props.hints?.pool.history)
+/** 面板显示的那处引用的字:打开时、开着时光标挨到另一处引用时记下;光标离开引用、焦点进了面板里那一格都留着。没开为 null */
+const defWord = ref<string | null>(null)
+/** 那处引用在第几行(面板默认贴在这一行旁边) */
+const defLine = ref(0)
+const defTarget = computed(() => (defWord.value === null ? null : defTargetOf(defWord.value)))
+/** 面板页头写的名字:特征现在的名字(写着旧名的引用写现名);还没有特征记录的写那几个字 */
+const defName = computed(() => {
+  const f = defTarget.value?.feature
+  return f ? trimName(f.name) : defWord.value ?? ''
+})
+const defOn = computed(() => defWord.value !== null)
+/** 光标挨着一处认得出写到哪的引用,或面板开着(再点是关) */
+const defEnabled = computed(() => defOn.value || (curMention.value !== null && !!defTargetOf(curMention.value)))
+const DEF_HINT = bi('def: show the 定义 of the 特征 that the 引用 the cursor is next to points at, in a panel you can drag '
+  + 'aside; write or edit it there (saved when you leave the box, whether or not this record is saved). While it is open, '
+  + 'it follows the cursor to another 引用',
+'def：在一块能拖开的面板里显示光标挨着的那处引用指的特征的定义，在那里写、改（离开那一格就存，和这条记录存不存无关）。'
+  + '开着时光标挨到另一处引用，面板跟着换')
+const DEF_ON_HINT = bi('def (on): close the panel (Esc too)', 'def（按下）：关掉面板（Esc 也行）')
+const DEF_OFF_HINT = bi('def: with the cursor next to a 引用, show the 定义 of its 特征 in a panel, to read, write or edit it',
+  'def：光标挨着一处引用时，在面板里显示它指的特征的定义，可看、可写、可改')
+const DEF_UNSURE_HINT = bi('def: it is unclear which 特征 these words mean (an earlier name of more than one 特征, or spaces '
+  + 'at either end)', 'def：认不准这几个字指的是哪个特征（以前是不止一个特征的名字，或首尾带空白）')
+const defTip = computed<Bi>(() => (defOn.value ? DEF_ON_HINT : curMention.value === null ? DEF_OFF_HINT
+  : defEnabled.value ? DEF_HINT : DEF_UNSURE_HINT))
+/** 面板默认贴着放的那一块:左右取编辑器的两边、上沿取那处引用所在的那一行(不盖住原话);渲染后量。换了一处引用、任何
+ *  地方滚动、窗口缩放后重量(拖过的面板不跟) */
+const defAnchor = ref<DefAnchor | null>(null)
+function anchorDef() {
+  const box = root.value?.getBoundingClientRect()
+  const line = root.value?.querySelectorAll<HTMLElement>('.ln')[defLine.value]
+  defAnchor.value = box && line ? { left: box.left, right: box.right, top: line.getBoundingClientRect().top } : null
+}
+let releaseDefEsc: (() => void) | null = null
+function openDef(word: string, line: number) {
+  defWord.value = word
+  defLine.value = line
+  anchorDef()
+  if (!releaseDefEsc && props.holdEsc) releaseDefEsc = props.holdEsc('def', () => { releaseDefEsc = null; defWord.value = null })
+}
+/** 关面板,撤下叠着的 Esc 层(面板里正写着的,面板卸载时先存) */
+function closeDef() {
+  defWord.value = null
+  releaseDefEsc?.()
+  releaseDefEsc = null
+}
+/** def:没开时打开光标挨着的那处引用的,开着时关 */
+function toggleDef() {
+  if (defWord.value !== null) { closeDef(); return }
+  const w = curMention.value
+  if (w !== null && sel.value && defTargetOf(w)) openDef(w, sel.value.line)
+}
+// 开着时光标挨到另一处(认得出写到哪的)引用:面板换成那一个(D10;面板里正写着的,换之前先存)
+watch(curMention, (w) => {
+  if (defWord.value === null || w === null || w === defWord.value || !sel.value || !defTargetOf(w)) return
+  defWord.value = w
+  defLine.value = sel.value.line
+  anchorDef()
+})
+/** 面板里离开写定义的那一格:交给装它的一方存 */
+function onDefWrite(name: string, fid: string | null, text: string) { props.define?.(name, fid, text) }
 
 /** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
  *  记下这一次的选区。组字中、鼠标按着拖的时候不吸。 */
@@ -1181,6 +1270,7 @@ watch(panelItem, () => { void nextTick(anchorPanel) })
 /** 滚动(捕获阶段,哪里滚都算)、窗口缩放:面板开着时重新贴上 */
 function onLayoutShift() {
   if (panelItem.value) anchorPanel()
+  if (defWord.value !== null) anchorDef()
 }
 /** 鼠标真移到一行上(触发字那一列、能挑的那几条):面板换成这一条 */
 function onHintMove(it: HintItem) {
@@ -1352,6 +1442,8 @@ function onKey(i: number, e: KeyboardEvent) {
     if (e.key === 'Enter' && !e.shiftKey && takeEnter()) { e.preventDefault(); return }
     if (e.key === 'Escape' && !props.holdEsc) { e.preventDefault(); e.stopPropagation(); dismissHint(); return }
   }
+  // def 打开的面板开着、装它的一方不接 Esc 时:Esc 关面板(提示列表开着时先收列表)
+  if (e.key === 'Escape' && !props.holdEsc && defWord.value !== null) { e.preventDefault(); e.stopPropagation(); closeDef(); return }
   const el = e.target as HTMLTextAreaElement
   const s = el.selectionStart, t = el.selectionEnd, n = el.value.length
   const atoms = atomsOf(i)
@@ -1419,6 +1511,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', onLayoutShift, true)
   window.removeEventListener('resize', onLayoutShift)
   closeHint()
+  closeDef()
 })
 
 defineExpose({ focusLine, growAll, takeEnter })

@@ -69,7 +69,8 @@
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="fb.lineOps" tid="feedback" placeholder="required"
                    :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="fb.headOps" :history-key="fb.opens"
                    :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign"
-                   :stretch-redrag="fb.stretchRedrag" :places="places" :locate="locate" :fresh="p.fresh" />
+                   :stretch-redrag="fb.stretchRedrag" :places="places" :locate="locate" :fresh="p.fresh"
+                   :define="ann.writeDefinition" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="tipText(UNPLACED_HINT)">
       <span class="ann-k">dropped</span>
@@ -487,7 +488,10 @@ function editable(el: HTMLElement | null): boolean {
 }
 function onKey(e: KeyboardEvent) {
   const t = e.target instanceof HTMLElement ? e.target : null
-  const act = panelKeyAction(e, editable(t) && !(root.value?.contains(t) ?? false))
+  // 原话编辑器里 def 打开的定义面板(./DefinitionPanel.vue,DOM 上在面板里)写定义的那一格同面板外的框:Enter 换行、Esc 放弃
+  // 这次改动都归那一格
+  const inDefPanel = !!t?.closest('[data-def-panel]')
+  const act = panelKeyAction(e, editable(t) && (inDefPanel || !(root.value?.contains(t) ?? false)))
   if (!act) return
   e.preventDefault()
   e.stopPropagation()

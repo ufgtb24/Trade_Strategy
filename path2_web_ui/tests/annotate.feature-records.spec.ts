@@ -3,12 +3,12 @@
 //   叫过的,这次亲手新标的照建、已经存着的不建;退出的、首尾带空白的不建;这一批里改名、删掉的同样算;盲看标记、样本、
 //   pattern 定义里带引用的行也算;补建后再算一遍为空;预留的序号不够时多出的留给下一次;
 // - 每个特征被主动引用的处数(merge 看它):一处 = 一条记录,盲看标记里的、照名字历史认的旧名也算,退出的不算;
-// - 主动引用的字指的特征、能不能新建;自动匹配开关的写操作(同名的一起开);
+// - 主动引用的字指的特征、能不能新建;定义面板里写定义写到哪(definitionTarget);自动匹配开关的写操作(同名的一起开);
 // - 升级时的同名:只算有框、属性或定义的特征;
 // - 特征存进操作的值带着开关与定义里的退出(改名、改定义不丢)。
 import { describe, it, expect } from 'vitest'
 import {
-  autoMatchOps, backfillNames, backfillOps, featuresOfWord, markedPlaces, upgradeSameName, wordIsNew,
+  autoMatchOps, backfillNames, backfillOps, definitionTarget, featuresOfWord, markedPlaces, upgradeSameName, wordIsNew,
 } from '../src/annotate/featureRecords'
 import { applyOps, featureValue, type AnnFeature, type AnnLine, type AnnOp, type AnnRead, type NameHistory } from '../src/annotate/model'
 
@@ -146,6 +146,26 @@ describe('主动引用的字指的特征、能不能新建', () => {
   it('能新建:没有特征现在叫它、也没有哪个特征以前叫过它', () => {
     expect([wordIsNew(r, '横盘'), wordIsNew(r, '放量'), wordIsNew(r, '稳定'), wordIsNew(r, '阴线'), wordIsNew(r, ' 横盘')])
       .toEqual([true, false, false, false, false])
+  })
+})
+
+describe('定义面板里写定义写到哪', () => {
+  const fs: AnnFeature[] = [{ id: 'w-pc-1', name: '企稳' }, { id: 'w-pc-2', name: '放量' },
+                            { id: 'w-upc-2', name: '放量', definition: '量比放大' }, { id: 'w-pc-3', name: '缩量' }]
+  const history = { 稳定: ['w-pc-1'], 阴线: ['w-pc-9'], 横走: ['w-pc-1', 'w-pc-3'] }
+  const at = (word: string, fresh: string[] = []) => {
+    const t = definitionTarget(fs, word, new Set(fresh), history)
+    return t === null ? null : t.feature?.id ?? 'new'
+  }
+  it('现在的名字:那个特征,同名几条取写了定义的那条;名字历史恰好指向一个还在的:那个特征', () => {
+    expect([at('企稳'), at('放量'), at('稳定')]).toEqual(['w-pc-1', 'w-upc-2', 'w-pc-1'])
+  })
+  it('新的:没被叫过、只被已删的叫过、这份草稿里选了另起新特征的旧名;现在的名字优先于选了另起', () => {
+    expect([at('横盘'), at('阴线'), at('稳定', ['稳定']), at('企稳', ['企稳'])]).toEqual(['new', 'new', 'new', 'w-pc-1'])
+  })
+  it('认不准(以前叫过它的还在的特征不止一个)、空串、首尾带空白:为 null;不给名字历史时只看现在的名字', () => {
+    expect([at('横走'), at(''), at(' 企稳')]).toEqual([null, null, null])
+    expect(definitionTarget(fs, '稳定', new Set())).toEqual({ feature: null })
   })
 })
 

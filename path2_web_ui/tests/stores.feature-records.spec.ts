@@ -6,6 +6,8 @@
 // - 写着旧名(还在的特征改名前叫过)的主动引用、盲看标记里只被已删特征叫过的名字:保存时不建;同名的两条记录读得出、
 //   不另建;
 // - 改名、改定义不丢关着的开关;
+// - 定义面板里写定义(writeDefinition):还没有记录的写下就建(带名字和定义),只有空白不写;保存时已有同名的不另建、写到
+//   没写定义的那条上,都写了定义的不改;
 // - 升级时的同名:第一次读到时列出,ok 后记在浏览器里不再数;一处都没有时当场记下。
 // 后端换成内存里的假实现:收到一批就套到状态上,给每条操作记一个引用,和真后端的 revs 一样。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -169,6 +171,44 @@ describe('自动匹配开关', () => {
     s.reopenAutoMatch('w-pc-1')
     await s.flushed()
     expect(fake.batches[2][0].value).toEqual({ id: 'w-pc-1', name: '大量', definition: '量比放大' })
+  })
+})
+
+describe('定义面板里写定义(writeDefinition)', () => {
+  it('还没有特征记录:写下的不空就建一条带名字和定义的(编号此刻取定);只有空白不写;给了编号就是改那个特征的定义', async () => {
+    const s = await ready(read({ features: [{ id: 'w-pc-1', name: '放量' }] }))
+    s.writeDefinition('缩量横走', null, '  ')
+    await s.flushed()
+    expect(fake.batches).toEqual([])
+    s.writeDefinition('缩量横走', null, '横着走\n量比小 ')
+    await s.flushed()
+    expect(featureOps(fake.batches[0])).toEqual([['w-pc-10', null, { id: 'w-pc-10', name: '缩量横走', definition: '横着走\n量比小' }]])
+    s.writeDefinition('放量', 'w-pc-1', '量比放大')
+    await s.flushed()
+    expect(fake.batches[1].map((o: AnnOp) => o.value)).toEqual([{ id: 'w-pc-1', name: '放量', definition: '量比放大' }])
+  })
+  it('保存时已有特征叫这个名字(这期间保存记录时补建了它):不另建,写到它上面', async () => {
+    const s = await ready(read({ charts: [{ symbol: 'AAA', boxes: [], samples: [smp('s-pc-2', [{ body: ['看图'] }])] }] }))
+    let release!: () => void
+    fake.hold = new Promise<void>((r) => { release = r })
+    s.saveSampleNote('s-pc-2', { lines: [{ body: ['又', { atom: '缩量横走' }] }] })
+    s.writeDefinition('缩量横走', null, '横着走')
+    release()
+    await s.flushed()
+    expect(fake.read.state.features).toEqual([{ id: 'w-pc-10', name: '缩量横走', definition: '横着走' }])
+  })
+  it('保存时同名的特征都已写了定义(别处同步来的):不改它、这次不写', async () => {
+    const s = await ready(read({ charts: [{ symbol: 'AAA', boxes: [], samples: [] }] }))
+    let release!: () => void
+    fake.hold = new Promise<void>((r) => { release = r })
+    s.createBox('AAA', '2025-01-06', '2025-01-08', null)
+    s.writeDefinition('新说法', null, '我写的')
+    // 动作之后、写定义那一批保存之前,后端多了一个同名、已写了定义的特征(别的机器写的),随前一批的回读带回来
+    fake.read = { ...fake.read, state: { ...fake.read.state, features: [{ id: 'w-upc-3', name: '新说法', definition: '别处写的' }] } }
+    release()
+    await s.flushed()
+    expect(fake.batches.map(b => b.map((o: AnnOp) => o.kind))).toEqual([['box']])
+    expect(fake.read.state.features).toEqual([{ id: 'w-upc-3', name: '新说法', definition: '别处写的' }])
   })
 })
 

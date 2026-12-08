@@ -1,7 +1,7 @@
 <template>
-  <span class="ann-k" :title="tipText(TIP)">definition</span>
+  <span class="ann-k" :title="tipText(DEF_TIP)">definition</span>
   <textarea v-if="editing || !feature.definition" ref="area" v-model="draft" class="ann-area def-area"
-            data-testid="definition-input" rows="2" :placeholder="PLACEHOLDER" :title="tipText(TIP)"
+            data-testid="definition-input" rows="2" :placeholder="DEF_PLACEHOLDER" :title="tipText(DEF_TIP)"
             @input="fit" @keydown.esc.prevent="cancel" @blur="save" />
   <div v-else class="def-view">
     <div class="ann-biz def-text" data-testid="definition-text"><template v-for="(g, k) in segs" :key="k"><span
@@ -9,7 +9,7 @@
       :data-testid="g.kind === 'exit' ? 'definition-exit' : 'definition-feature'" :data-feature="g.name ?? ''"
       :data-state="g.kind" :title="tipText(segTip(g))" @click.stop="toggle(g)">{{ g.text }}</span><template
       v-else>{{ g.text }}</template></template></div>
-    <button type="button" class="ann-btn" data-testid="definition-edit" :title="tipText(EDIT_TIP)" @click="startEdit">✎</button>
+    <button type="button" class="ann-btn" data-testid="definition-edit" :title="tipText(DEF_EDIT_TIP)" @click="startEdit">✎</button>
   </div>
 </template>
 
@@ -30,16 +30,9 @@ import { useAnnotationStore } from '../stores/annotation'
 import type { AnnFeature } from '../annotate/model'
 import { definitionSegs, type TextSeg } from '../annotate/textMentions'
 import { bi, tipText, type Bi } from '../i18n/tipText'
+import { DEF_EDIT_TIP, DEF_PLACEHOLDER, DEF_TIP } from './definitionTips'
 
 const props = defineProps<{ feature: AnnFeature }>()
-const TIP = bi('what it is; shared across charts. First line is the gloss: keep its meaning, or start a new 特征. '
-  + 'Items can be added or deleted; to reword one, delete it and add it with a new number. '
-  + 'The session sees every change next round',
-'它是什么；各张图共用。第一行是释义：意思不改，要改就另起一个特征。'
-  + '条目可以加、可以删；要改某一条的字，就删掉它、用新编号再加一条。会话下一轮会看到每一处改动')
-const PLACEHOLDER = 'gloss fixed · items add / delete · no reword'
-const EDIT_TIP = bi("edit the 定义: keep the gloss's meaning; add or delete items, never reword one",
-                   '改定义：释义的意思不变；条目可以加或删，不改某一条的字')
 const ann = useAnnotationStore()
 
 /** 只读显示切成的各段:普通字、自动匹配上的别的特征名、退出 */

@@ -14,7 +14,8 @@
         <div v-if="pd.draft" class="pat-def" data-testid="pattern-definition" :title="tipText(DEFINITION_TIP)"
              @keydown="onDefKey" @focusout="onDefOut">
           <LinesEditor ref="editor" :lines="pd.draft.lines" :cur="pd.draft.cur" :ops="pd.lineOps" tid="pattern-definition"
-                       :history-key="pd.opens" :hints="pd.hints" :fresh="pd.draft.fresh" />
+                       :history-key="pd.opens" :hints="pd.hints" :fresh="pd.draft.fresh"
+                       :define="ann.writeDefinition" />
         </div>
       </template>
       <span class="ann-k" :title="tipText(unsorted ? UNSORTED_SAMPLES_TIP : PATTERN_SAMPLES_TIP)">samples</span>
