@@ -170,7 +170,7 @@ const SPAN_TIP = bi('start – end; drag the box edges on its lane to change', '
 const DELETE_TIP = bi('delete this box now (key: Delete)', '立刻删掉这个框（按键：Delete）')
 const FEATURE_TIP = bi('the 特征 this box marks', '这个框标的特征')
 const USE_NAME_TIP = bi('use this name (an existing 特征 with the same name is reused)', '用这个名字（已有同名的特征就沿用它）')
-const USE_NAME_OFF_TIP = bi('type a name in the box first', '先在框里打一个名字')
+const USE_NAME_OFF_TIP = bi('type a name in the input first', '先在输入框里打一个名字')
 const CHANGE_FEATURE_TIP = bi('change the 特征 of this box', '给这个框换一个特征')
 const NODE_TIP = bi('compare: the part of the app that recognizes this 特征 (from the mapping)',
                     'compare：app 里认这个特征的那一部分（取自 mapping）')
@@ -185,7 +185,7 @@ const LACKS_TIP = bi('lacks; click again = back to null', '没有；再点一次
 const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
 const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
                         '加一个属性（已有的特征，或新起一个）；起始为 true')
-const ADD_ATTR_OFF_TIP = bi('type the name of an attribute in the box first', '先在框里打属性的名字')
+const ADD_ATTR_OFF_TIP = bi('type the name of an attribute in the input first', '先在输入框里打属性的名字')
 const NOTE_TIP = bi('note on this box', '这个框的 note')
 const NOTE_MARKS_TIP = bi('the saved note again, with the words equal to a 特征名 underlined (自动匹配): a box note only '
   + 'mentions them, they are not counted anywhere, and they cannot be taken out one place at a time here',

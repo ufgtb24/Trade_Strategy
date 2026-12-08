@@ -13,12 +13,12 @@
       <div class="band-zoom-controls" data-testid="band-zoom-controls" data-feedback-keep @wheel.stop>
         <button type="button" class="band-zoom-btn" data-testid="band-zoom-minus"
                 :disabled="bandZoomFactor <= BAND_ZOOM_MIN"
-                :title="tipText(ZOOM_MINUS_TIP)"
+                :title="tipText(bandZoomFactor <= BAND_ZOOM_MIN ? zoomMinTip : ZOOM_MINUS_TIP)"
                 @click="onBandZoomMinus">−</button>
         <span class="band-zoom-readout">{{ formatFactor(bandZoomFactor) }}</span>
         <button type="button" class="band-zoom-btn" data-testid="band-zoom-plus"
                 :disabled="bandZoomFactor >= factorCap"
-                :title="tipText(ZOOM_PLUS_TIP)"
+                :title="tipText(bandZoomFactor >= factorCap ? zoomCapTip : ZOOM_PLUS_TIP)"
                 @click="onBandZoomPlus">+</button>
         <button type="button" class="band-zoom-btn band-zoom-reset" data-testid="band-zoom-reset"
                 :disabled="bandZoomFactor === bandZoomHome"
@@ -950,8 +950,14 @@ const ZOOM_MINUS_TIP = bi('shrink the marker height (−0.2)', '缩小 marker �
 const ZOOM_PLUS_TIP = bi('enlarge the marker height (+0.2)', '放大 marker 竖直尺寸（+0.2）')
 const zoomResetTip = computed<Bi>(() => {
   const home = formatFactor(bandZoomHome.value)
-  return bi(`reset to ${home}`, `复位到 ${home}`)
+  return bandZoomFactor.value === bandZoomHome.value ? bi(`already at ${home}`, `已经是 ${home}`)
+    : bi(`reset to ${home}`, `复位到 ${home}`)
 })
+/** −、+ 灰着时的悬停:到了最小、到了上限(上限随窗口里给副图留的高度变) */
+const zoomMinTip = computed<Bi>(() => bi(`already at the smallest, ${formatFactor(BAND_ZOOM_MIN)}`,
+                                         `已经最小（${formatFactor(BAND_ZOOM_MIN)}）`))
+const zoomCapTip = computed<Bi>(() => bi(`already at the largest this window has room for, ${formatFactor(factorCap.value)}`,
+                                         `已经到这个窗口放得下的最大（${formatFactor(factorCap.value)}）`))
 const copySymbolTip = computed<Bi>(() => bi(`copy the symbol ${symbol.value ?? ''}`, `复制代码 ${symbol.value ?? ''}`))
 const BRUSH_TIP = bi('brush a period on the 主图 → list the attempts that failed at a 闸 inside that window (漏检入口 A · shortcut Shift+,)',
                      '框选主图时段 → 查询该窗口内在闸上失败的 attempt（漏检入口 A · 快捷键 Shift+,）')

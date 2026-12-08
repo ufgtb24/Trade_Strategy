@@ -19,7 +19,7 @@ import type { HitShape } from '../src/annotate/lineHeads'
  *    面板开着、光标留在原话里);打一个字后 save 与 +line 变黑能点;再点 +line 多出一行空的,+line 又灰(D16)、
  *    save 仍能点;灰着的 save 按 Enter 照旧试存、标出缺什么(D17)。截图 feedback-panel-empty-gray.png、
  *    feedback-panel-typed.png(及灰度版)。
- * 3. 显示栏的 feedback(没选中东西时)、框面板的 + attr(输入框空着时)也灰。
+ * 3. 显示栏的 feedback(没选中东西时)、副图缩放的 ↺(已在复位值上)、框面板的 + attr(输入框空着时)也灰,悬停说原因。
  * 以上各场景里,页面上所有禁用的按钮(连同按钮里的字)逐个取计算后的样式,都是统一的那一种;能点的按钮的字是黑的。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -129,14 +129,14 @@ async function disabledLooks(page: Page) {
 }
 /** 各场景查过的禁用按钮(给 PATH2_E2E_SHOTS 留一份 disabled-sweep.json:查法的结果) */
 const sweep: Record<string, Awaited<ReturnType<typeof disabledLooks>>> = {}
-/** 每一个禁用的按钮都是统一的样子(按钮里的字也灰);返回看过的按钮 */
+/** 每一个禁用的按钮都是统一的样子(按钮里的字也灰)、带悬停;返回看过的按钮 */
 async function expectUniform(page: Page, label: string): Promise<string[]> {
   const looks = await disabledLooks(page)
   sweep[label] = looks
   for (const l of looks) {
-    expect({ id: l.id, color: l.color, border: l.border, cursor: l.cursor, bg: l.bg, inner: l.inner })
+    expect({ id: l.id, color: l.color, border: l.border, cursor: l.cursor, bg: l.bg, inner: l.inner, titled: l.title !== '' })
       .toEqual({ id: l.id, color: GRAY, border: LINE, cursor: 'default', bg: 'rgb(255, 255, 255)',
-                 inner: l.inner.length ? [GRAY] : [] })
+                 inner: l.inner.length ? [GRAY] : [], titled: true })                // 悬停照旧说原因
   }
   return looks.map(l => l.id)
 }
@@ -281,6 +281,8 @@ test.describe('点不了的按钮变灰(new_step + 手写 mapping,CRNC)', () => 
   test('3. 别处的灰:显示栏 feedback(没选中东西时)、框面板的 + attr(输入框空着时);禁用的按钮都是统一的样子', async ({ page }) => {
     await openCompare(page, plan.dates[plan.days[0]])
     await expect(page.getByTestId('sel-feedback')).toBeDisabled()
+    await expect(page.getByTestId('band-zoom-reset')).toBeDisabled()                     // 副图缩放在复位值上:↺ 灰、悬停说已经是
+    await expect(page.getByTestId('band-zoom-reset')).toHaveAttribute('title', /^already at /)
     expect(await expectUniform(page, '3a compare 没选中东西')).toContain('sel-feedback')
     // 例子批次里的框在 AAPL 上:选中一个,框面板的 + attr 在输入框空着时灰
     await page.goto('/#symbol=AAPL&date=2024-03-11')
@@ -290,7 +292,7 @@ test.describe('点不了的按钮变灰(new_step + 手写 mapping,CRNC)', () => 
     await expect(page.getByTestId('box-panel')).toBeVisible()
     const add = page.getByTestId('attr-add')
     await expect(add).toBeDisabled()
-    await expect(add).toHaveAttribute('title', 'type the name of an attribute in the box first')
+    await expect(add).toHaveAttribute('title', 'type the name of an attribute in the input first')
     expect(await expectUniform(page, '3b 框面板')).toContain('attr-add')
     await page.getByTestId('attr-input').fill('放量')                     // 只看能不能点,不点(不写标注)
     await expect(add).toBeEnabled()

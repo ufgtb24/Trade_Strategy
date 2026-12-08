@@ -83,7 +83,7 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', keepFocusOnDisab
 /* 点不了的按钮,全界面一种样子:字(连同按钮里的字)--ink-off、边框 --line(比能点的按钮的边浅)、白底、
    指针不是手形;悬停照旧说原因。各组件的按钮样式是 scoped 的(带属性选择器,优先级更高),这里用 !important
    压住,组件里不再各写一套禁用样式。按下(.on)的下沿线写成 currentColor 的,随字一起变灰。
-   灰之外的颜色不用来表示「点不了」,灰也不拿去表示别的状态(~/.claude/rules/ui-text-style.md)。 */
+   灰之外的颜色不用来表示「点不了」;灰只用在空着、没选上和点不了这三种状态上(界面文字风格的规矩)。 */
 button:disabled, button:disabled * { color: var(--ink-off) !important; }
 button:disabled { border-color: var(--line) !important; background: #fff !important; cursor: default !important; }
 * { box-sizing: border-box; }

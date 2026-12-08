@@ -47,12 +47,12 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBandCutStore, type BandCutProblem } from '../stores/bandCut'
 import { isDrag } from '../annotate/boxGeometry'
 import {
-  clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
 import { pressKept } from './pressKeep'
-import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
+import { bi, tipText, type Bi } from '../i18n/tipText'
 
 const props = defineProps<{
   /** 默认落点要用的竖带(选中的事件那几天)与显示栏(视口坐标);量不出来时为 null,面板落在视口底部正中 */
@@ -85,7 +85,7 @@ const problemHint = (q: BandCutProblem): Bi => PROBLEM_HINT[q]
 /** save 此刻点不了的原因(点得了为 null):这一块还什么都没说(problems 的 end,和 save 用同一份判据;规格
  *  `.scratch/def-nearby-gray-disabled/spec.md` D14)。灰着时 Enter 照旧试存、标出缺什么(D17)。 */
 const saveOff = computed<Bi | null>(() => (bc.problems.includes('end')
-  ? biJoin([bi('cannot save yet: ', '还存不了：'), PROBLEM_HINT.end]) : null))
+  ? cannotSaveYet(PROBLEM_HINT.end) : null))
 
 // 试过保存之后才标缺什么;每打开一次清掉
 const tried = ref(false)

@@ -104,7 +104,7 @@ const PARAM_SOURCE_TIP = bi('which params file this pattern uses in this 扫描'
 const START_OFF_TIP = {
   none: bi('select at least one pattern first', '先至少选一个 pattern'),
   running: bi('a 扫描 is already running', '已经有一个扫描在跑'),
-  filter: bi('some filter fields are not numbers (see the red line above)', '有过滤字段不是数字（见上面的红字）'),
+  filter: bi('some filter fields are not numbers (the line above names them)', '有过滤字段不是数字（上面那一行写着是哪几个）'),
 }
 
 const SELECTED_LS_KEY = 'p2wc:scan:selectedPatterns'

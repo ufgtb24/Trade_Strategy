@@ -121,7 +121,7 @@ import { useAtomPeekStore } from '../stores/atomPeek'
 import { nodeChoices } from '../annotate/feedback'
 import { draftNodes } from '../annotate/draftLines'
 import { isDrag } from '../annotate/boxGeometry'
-import { keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
+import { cannotSaveYet, keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 /** pattern 那一格(PatternPicker)的悬停 */
@@ -233,7 +233,7 @@ const PROBLEM_TIP: Record<SampleNoteProblem, Bi> = {
 /** save 此刻点不了的原因(点得了为 null):要存成一行一行的写法、却还没有一行有字(problems 的 note,和 save 用同一份
  *  判据;规格 `.scratch/def-nearby-gray-disabled/spec.md` D14)。灰着时 Enter 照旧试存、标出缺什么(D17)。 */
 const saveOff = computed<Bi | null>(() => (sn.problems.includes('note')
-  ? biJoin([bi('cannot save yet: ', '还存不了：'), PROBLEM_TIP.note]) : null))
+  ? cannotSaveYet(PROBLEM_TIP.note) : null))
 function problemTip(q: SampleNoteProblem): Bi {
   // 相交的 node 名是数据,两版原样
   return q === 'cut' ? biJoin([sn.clash.join(', '), bi(': ', '：'), PROBLEM_TIP.cut]) : PROBLEM_TIP[q]

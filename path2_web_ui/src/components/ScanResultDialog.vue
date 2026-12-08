@@ -65,12 +65,9 @@
         <footer>
           <span class="hint">{{ selected.size }} selected · ↑↓ / Enter / Delete / Esc</span>
           <button @click="onCancel">Cancel</button>
-          <button data-testid="rename" :disabled="selected.size !== 1 || renaming"
-                  :title="tipText(selected.size !== 1 ? ONE_ONLY_TIP : null)" @click="startRename">Rename</button>
-          <button data-testid="copy-name" :disabled="selected.size !== 1" :title="tipText(selected.size !== 1 ? ONE_ONLY_TIP : null)"
-                  @click="copyName">Copy Name</button>
-          <button :disabled="selected.size !== 1" :title="tipText(selected.size !== 1 ? ONE_ONLY_TIP : null)"
-                  @click="onOpen">Open</button>
+          <button data-testid="rename" :disabled="!!oneOff || renaming" :title="tipText(oneOff)" @click="startRename">Rename</button>
+          <button data-testid="copy-name" :disabled="!!oneOff" :title="tipText(oneOff)" @click="copyName">Copy Name</button>
+          <button :disabled="!!oneOff" :title="tipText(oneOff)" @click="onOpen">Open</button>
         </footer>
 
         <div v-if="renaming" class="confirm-backdrop">
@@ -127,6 +124,8 @@ const { currentScanName } = storeToRefs(view)
 
 const rows = ref<ScanHistoryEntry[]>([])
 const selected = ref(new Set<string>())
+/** Rename / Copy Name / Open 此刻点不了的原因(悬停用;它们只对一个扫描),点得了为 null */
+const oneOff = computed(() => (selected.value.size !== 1 ? ONE_ONLY_TIP : null))
 const anchor = ref<number>(-1)
 const loading = ref(false)
 const error = ref<string | null>(null)

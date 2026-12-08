@@ -63,8 +63,11 @@ describe('标原子', () => {
     await place(el, 0)
     await type(el, '突破后持续阴跌', 7)
     expect(w!.get('[data-testid="t-mark"]').attributes('disabled')).toBeDefined()
+    expect(w!.get('[data-testid="t-mark"]').attributes('title'))                // 灰着时悬停说原因
+      .toMatch(/^to feature \(Alt\+M\): select some words you typed in one line first/)
     await place(el, 5, 7)
     expect(w!.get('[data-testid="t-mark"]').attributes('disabled')).toBeUndefined()
+    expect(w!.get('[data-testid="t-mark"]').attributes('title')).toMatch(/^to feature \(Alt\+M\): mark the words you selected/)
     expect(key(el, 'm', { code: 'KeyM', altKey: true })).toBe(true)
     await flushPromises()
     expect(body()).toEqual([['突破后持续', { atom: '阴跌' }]])

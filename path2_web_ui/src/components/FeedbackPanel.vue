@@ -39,7 +39,8 @@
       <div class="ann-row" data-testid="feedback-nodes">
         <button v-for="n in fb.panelNodes" :key="n" type="button"
                 :class="['ann-btn', 'fb-node', { on: fb.panelCurNodes.includes(n), gone: !known.has(n) }]"
-                data-testid="feedback-node" :data-node="n" :title="tipText(nodeTitle(n))"
+                data-testid="feedback-node" :data-node="n"
+                :title="tipText(!fb.canAttach && !fb.panelCurNodes.includes(n) ? NODE_OFF_TIP : nodeTitle(n))"
                 :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
                 @mousedown.prevent @click="toggleNode(n)"
                 @mouseenter="emit('hover-node', n)" @mouseleave="emit('hover-node', null)">
@@ -60,7 +61,8 @@
         <div class="ann-row" data-testid="feedback-legacy">
           <button v-for="n in p.legacy" :key="n" type="button"
                   :class="['ann-btn', { on: fb.panelCurNodes.includes(n) }]" data-testid="feedback-legacy-node" :data-node="n"
-                  :title="tipText(LEGACY_HINT)" :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
+                  :title="tipText(!fb.canAttach && !fb.panelCurNodes.includes(n) ? NODE_OFF_TIP : LEGACY_HINT)"
+                  :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
                   @mousedown.prevent @click="toggleNode(n)">{{ n }}</button>
         </div>
       </template>
@@ -202,7 +204,7 @@ import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { isDrag } from '../annotate/boxGeometry'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
-  clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
@@ -338,6 +340,9 @@ const spanText = computed(() => (p.value ? (p.value.start === p.value.end ? p.va
 /** 当前拓扑里有的 node(记录里留着、当前 app 已没有的 node 按钮另标) */
 const known = computed(() => new Set((view.effectivePattern?.topology.nodes ?? []).map(n => n.node_id)))
 const NOT_IN_APP_TIP = bi('not in the current app', '当前 app 里没有')
+/** node 按钮挂不上(点不了)时的悬停:块里的日期要从这只股票的现算结果取 */
+const NODE_OFF_TIP = bi('cannot put it on a 行首 yet: the app is still running on this symbol, or could not run',
+  '还挂不上行首：app 还在这只股票上跑，或者跑不起来')
 /** node 按钮的悬停:当前 app 已没有的写明;否则是 mapping 里这个 node 的原话(数据,两版相同),没有为 null */
 function nodeTitle(n: string): Bi | null {
   if (!known.value.has(n)) return NOT_IN_APP_TIP
@@ -374,7 +379,7 @@ const reason = computed<Reason | null>(() => {
 const saveOff = computed<Bi | null>(() => {
   const why = fb.problems.includes('note') ? PROBLEM_HINT.note
     : reason.value && reason.value !== 'not saved' ? REASON_HINT[reason.value] : null
-  return why ? biJoin([bi('cannot save yet: ', '还存不了：'), why]) : null
+  return why ? cannotSaveYet(why) : null
 })
 
 /** `+stretch` 的悬停:等着拖时写等什么;当前行挂着时写再点拿掉;否则写它是什么、怎么挂 */
