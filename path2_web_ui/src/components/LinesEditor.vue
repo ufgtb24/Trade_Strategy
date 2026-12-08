@@ -214,7 +214,8 @@
  * - 看、写、改定义(`def`,`to text` 右边;规格 `.scratch/def-nearby-gray-disabled/spec.md` 第三节,D9～D13;single 时没有):
  *   光标挨着或落在一处引用上(取法同 `places`)时可点,点了打开定义面板(./DefinitionPanel.vue,和「[」列表用的同一块),
  *   显示这处引用指的特征,写到哪个特征照 annotate/featureRecords.ts 的 definitionTarget(写着旧名的显示现在那个;这份草稿里
- *   选了另起新特征的名字、还没有特征记录的说法算新的;认不准的不开,悬停写原因)。面板默认贴在编辑器旁、上沿对齐那处引用
+ *   选了另起新特征的名字、还没有特征记录的说法算新的;认不准的——以前叫过它的还在的特征不止一个,或字首尾带空白——
+ *   不开,悬停写原因)。面板默认贴在编辑器旁、上沿对齐那处引用
  *   所在的那一行,能拖开;开着时光标挨到另一处(认得准的)引用就换成它,光标离开引用、焦点进了面板里那一格都留着上一个。
  *   装它的一方给了 define 时面板可写(离开那一格经 define 存,和这份草稿存不存无关),没给时只读。再点 `def`、面板上的 ×、
  *   Esc 关:装它的一方给了 holdEsc 时开着就叠一层 def,由它的 Esc 逐层退来关;没给时光标在原话里按 Esc 由编辑器自己关。
@@ -434,10 +435,10 @@ const ATOM_HINT = biJoin([bi('主动引用: these words are marked by hand as th
   + 'Backspace / Delete；Ctrl+Z 恢复）。\n'),
   ATOM_WHAT])
 const MARK_HINT = biJoin([bi('to feature (Alt+M): mark the words you selected in a line as the 特征 with this name (a 主动引用), '
-  + 'to pick again at other places; if there is no such 特征 yet, saving makes one with only the name. Its words cannot be '
-  + 'edited afterwards, only deleted whole.\n',
+  + 'to pick again at other places; if there is no such 特征 yet, saving makes one with only the name (writing its 定义 '
+  + 'in the def panel makes it at once). Its words cannot be edited afterwards, only deleted whole.\n',
   'to feature（Alt+M）：把你在一行里选中的字标成叫这个名字的特征（主动引用），可以在别处再挑来用；还没有这个特征的，'
-  + '保存时就建一个只有名字的。标完里面的字就改不了，只能整个删。\n'),
+  + '保存时就建一个只有名字的（在 def 打开的面板里写了定义的，写下时就建）。标完里面的字就改不了，只能整个删。\n'),
   ATOM_WHAT])
 const PLACES_HINT = bi('places n: open the 对照窗 of the 特征 that the 引用 the cursor is next to points at: the n places '
   + 'whose own words have a 引用 of it (主动引用 or 自动匹配; feedback, blind marks and samples of every pattern), one at a '
@@ -859,8 +860,8 @@ const DEF_HINT = bi('def: show the 定义 of the 特征 that the 引用 the curs
 const DEF_ON_HINT = bi('def (on): close the panel (Esc too)', 'def（按下）：关掉面板（Esc 也行）')
 const DEF_OFF_HINT = bi('def: with the cursor next to a 引用, show the 定义 of its 特征 in a panel, to read, write or edit it',
   'def：光标挨着一处引用时，在面板里显示它指的特征的定义，可看、可写、可改')
-const DEF_UNSURE_HINT = bi('def: these words are an earlier name of more than one 特征, so which one they mean is unclear',
-  'def：这几个字以前是不止一个特征的名字，认不准指的是哪一个')
+const DEF_UNSURE_HINT = bi('def: it is unclear which 特征 these words mean (an earlier name of more than one 特征, or spaces '
+  + 'at either end)', 'def：认不准这几个字指的是哪个特征（以前是不止一个特征的名字，或首尾带空白）')
 const defTip = computed<Bi>(() => (defOn.value ? DEF_ON_HINT : curMention.value === null ? DEF_OFF_HINT
   : defEnabled.value ? DEF_HINT : DEF_UNSURE_HINT))
 /** 面板默认贴着放的那一块:左右取编辑器的两边、上沿取那处引用所在的那一行(不盖住原话);渲染后量。换了一处引用、任何

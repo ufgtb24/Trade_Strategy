@@ -114,7 +114,7 @@ describe('LinesEditor · def', () => {
     await btn().trigger('click')
     await place(20)
     expect(btn().attributes('disabled')).toBeDefined()
-    expect(btn().attributes('title')).toMatch(/more than one 特征/)
+    expect(btn().attributes('title')).toMatch(/unclear which 特征 these words mean/)
   })
   it('开着时:光标挨到另一处引用换成它;离开引用留着上一个;认不准的不换', async () => {
     await mountEditor()

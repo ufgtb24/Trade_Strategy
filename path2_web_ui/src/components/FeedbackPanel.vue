@@ -490,8 +490,8 @@ function onKey(e: KeyboardEvent) {
   const t = e.target instanceof HTMLElement ? e.target : null
   // 原话编辑器里 def 打开的定义面板(./DefinitionPanel.vue,DOM 上在面板里)写定义的那一格同面板外的框:Enter 换行、Esc 放弃
   // 这次改动都归那一格
-  const own = !!t?.closest('[data-def-panel]')
-  const act = panelKeyAction(e, editable(t) && (own || !(root.value?.contains(t) ?? false)))
+  const inDefPanel = !!t?.closest('[data-def-panel]')
+  const act = panelKeyAction(e, editable(t) && (inDefPanel || !(root.value?.contains(t) ?? false)))
   if (!act) return
   e.preventDefault()
   e.stopPropagation()
