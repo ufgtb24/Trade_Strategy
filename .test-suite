@@ -20,11 +20,9 @@ mem 4G
 jobs 8
 timeout 20
 
-# 不能同时跑的：两份看板测试都起 snap 版 chromium；两个新闻情绪测试共用 /tmp/fastembed_cache，缓存缺了会同时下载
+# 不能同时跑的：两份看板测试都起 snap 版 chromium
 exclusive browser tests/test_wayfinder_board.py
 exclusive browser tests/test_implementation_board.py
-exclusive fastembed tests/news_sentiment/test_filter.py
-exclusive fastembed tests/news_sentiment/test_time_decay.py
 
 # 已知失败（test-suite「已知失败」）：2026-11-26 接入时调度分支 2da62a2 上就失败，与接入无关
 known tests/path2/atoms/test_throwback_v4.py::TestStable::test_new_high_arm_exit fail 算法输出与期望对不上（期望 rise，实际 timeout）
