@@ -1,8 +1,9 @@
 # 原话里的引用：在定义面板里看、写、改特征定义（`def`）
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 03
+Claimed: 2026-12-08 parallel-tickets ticket-01 @ worktree impl/01-def-in-lines-editor
 
 本文件中所有项目内路径均相对 repo root。
 
