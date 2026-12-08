@@ -48,8 +48,8 @@
  *   - 已有定义的只读显示,页头有 ✎,点了才变成一格可改的(带着原来的定义);还没有定义的(有特征记录没写定义,或还没有
  *     特征记录)直接是一格可写的;
  *   - 格里 Enter 换行;离开这一格就存(emit write:写到取得焦点时显示的那个特征——name 与它的编号,还没有记录为 null;
- *     去掉首尾空白后和原来一样的不发),和用它的一方那条记录存不存无关;Esc 放弃这次改动(格里的字回到原来的、离开这一格,
- *     不发);格里的按键不往外传(不走到作答面板、页面的快捷键;修饰键本身照常);
+ *     去掉首尾空白后和原来一样的不发),和用它的一方那条记录存不存无关;Esc 放弃这次改动(格里的字回到原来的,不发;焦点还给
+ *     进这一格之前的地方,即原话里的那一行);格里的按键不往外传(不走到作答面板、页面的快捷键;修饰键本身照常);
  *   - 正写着时换了一个特征(用它的一方换了 name、feature):先照「离开就存」写给原来那个,再换;面板关掉时正写着的同样先存;
  *   - 页头另有 ×(emit close),关不关由用它的一方定。
  *   只读的(列表里的面板,D7)没有这些。
@@ -105,10 +105,13 @@ const draft = ref(props.feature?.definition ?? '')
 const area = ref<HTMLTextAreaElement | null>(null)
 /** 那一格取得焦点时显示的是谁、原来的定义:离开时写给它 */
 let writing: { name: string; fid: string | null; was: string } | null = null
+/** 那一格取得焦点之前焦点在哪(原话里的那一行):Esc 放弃后还给它 */
+let back: HTMLElement | null = null
 let cancelled = false
 
-function onAreaFocus(): void {
+function onAreaFocus(e: FocusEvent): void {
   writing = { name: props.name, fid: props.feature?.id ?? null, was: props.feature?.definition ?? '' }
+  back = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null
 }
 
 /** 文本区跟着内容长高(比正文高时正文里滚)。 */
@@ -141,14 +144,18 @@ function flush(): void {
   if (draft.value.trim() !== w.was.trim()) emit('write', w.name, w.fid, draft.value)
 }
 
-/** 格里的按键不往外传(修饰键本身除外);Esc 放弃这次改动、离开这一格(输入法组字中的 Esc 是取消组字,不接) */
+/**
+ * 格里的按键不往外传(修饰键本身除外);Esc 放弃这次改动,焦点还给进这一格之前的地方(原话里的那一行;它已不在就只离开
+ * 这一格),不让焦点落空(pattern 定义那一块失焦就存)。输入法组字中的 Esc 是取消组字,不接。
+ */
 function onAreaKey(e: KeyboardEvent): void {
   if (!keepsKeyInPanel(e)) return
   e.stopPropagation()
   if (e.key !== 'Escape' || isComposingKey(e)) return
   e.preventDefault()
   cancelled = true
-  area.value?.blur()
+  if (back?.isConnected) back.focus({ preventScroll: true })
+  if (document.activeElement === area.value) area.value?.blur()
 }
 
 // 换了一个特征(逐项比:同一个特征换成内容相同的新对象不算):正写着的先写给原来那个(离开这一格),再换成新的那个的定义
