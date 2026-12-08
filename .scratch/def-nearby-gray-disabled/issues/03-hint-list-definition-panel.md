@@ -1,7 +1,8 @@
 # 定义面板；「[」特征列表每条一行，定义显示在面板里
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-08 parallel-tickets ticket-03 @ worktree impl/03-hint-list-definition-panel
 Blocked by: none
 
 本文件中所有项目内路径均相对 repo root。
