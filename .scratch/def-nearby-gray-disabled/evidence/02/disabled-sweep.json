@@ -1,0 +1,201 @@
+{
+ "1 feedback 页": [
+  {
+   "id": "band-zoom-reset",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "reset to 2.0×"
+  },
+  {
+   "id": "sel-feedback",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "select a buy point, a hit on it, a family of hits, or a feedback to give feedback on it; or a 事件 on a band to say how to cut it"
+  },
+  {
+   "id": "feedback-group-rename",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "rename: off — these words are not connected to any 特征 (no 特征 has this name now or had it before), so there is no 特征 to rename"
+  }
+ ],
+ "2a 反馈面板 原话空着": [
+  {
+   "id": "band-zoom-reset",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "reset to 2.0×"
+  },
+  {
+   "id": "feedback-add-line",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "+line: a line is still empty (no words, nothing on its 行首); write in that one first"
+  },
+  {
+   "id": "feedback-mark",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "to feature (Alt+M): mark the words you selected in a line as the 特征 with this name (a 主动引用), to pick again at other places; if there is no such 特征 yet, saving makes one with only the name (writing its 定义 in the def panel makes it at once). Its words cannot be edited afterwards, only deleted whole.\nMark as a 特征 what can be seen on the chart; write why it is bad in this place's own words"
+  },
+  {
+   "id": "feedback-unmark",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "to text: with the cursor next to a 引用 (words marked by hand, or underlined words equal to a 特征名), make that one place plain words that do not count"
+  },
+  {
+   "id": "feedback-def-btn",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "def: with the cursor next to a 引用, show the 定义 of its 特征 in a panel, to read, write or edit it"
+  },
+  {
+   "id": "feedback-places",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "places: with the cursor next to a 引用, look through the places with a 引用 of its 特征"
+  },
+  {
+   "id": "feedback-locate",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "locate: with the cursor next to a 引用, find the group of its 特征 on the feedback page of the 标注侧栏"
+  },
+  {
+   "id": "feedback-save",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "cannot save yet: write something on at least one line first"
+  }
+ ],
+ "2b 反馈面板 打了字、加了一行空的": [
+  {
+   "id": "band-zoom-reset",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "reset to 2.0×"
+  },
+  {
+   "id": "feedback-add-line",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "+line: a line is still empty (no words, nothing on its 行首); write in that one first"
+  },
+  {
+   "id": "feedback-mark",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "to feature (Alt+M): mark the words you selected in a line as the 特征 with this name (a 主动引用), to pick again at other places; if there is no such 特征 yet, saving makes one with only the name (writing its 定义 in the def panel makes it at once). Its words cannot be edited afterwards, only deleted whole.\nMark as a 特征 what can be seen on the chart; write why it is bad in this place's own words"
+  },
+  {
+   "id": "feedback-unmark",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "to text: with the cursor next to a 引用 (words marked by hand, or underlined words equal to a 特征名), make that one place plain words that do not count"
+  },
+  {
+   "id": "feedback-def-btn",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "def: with the cursor next to a 引用, show the 定义 of its 特征 in a panel, to read, write or edit it"
+  },
+  {
+   "id": "feedback-places",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "places: with the cursor next to a 引用, look through the places with a 引用 of its 特征"
+  },
+  {
+   "id": "feedback-locate",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "locate: with the cursor next to a 引用, find the group of its 特征 on the feedback page of the 标注侧栏"
+  }
+ ],
+ "3a compare 没选中东西": [
+  {
+   "id": "band-zoom-reset",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "reset to 2.0×"
+  },
+  {
+   "id": "sel-feedback",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "select a buy point, a hit on it, a family of hits, or a feedback to give feedback on it; or a 事件 on a band to say how to cut it"
+  }
+ ],
+ "3b 框面板": [
+  {
+   "id": "attr-add",
+   "color": "rgb(136, 136, 136)",
+   "border": "rgb(209, 213, 219)",
+   "cursor": "default",
+   "bg": "rgb(255, 255, 255)",
+   "inner": [],
+   "title": "type the name of an attribute in the box first"
+  }
+ ]
+}
