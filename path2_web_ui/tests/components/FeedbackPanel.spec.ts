@@ -719,6 +719,39 @@ describe('FeedbackPanel · 按键', () => {
     expect(fb.panel?.lines.map(l => [l.text, l.nodes.map(b => b.node)])).toEqual([['整体不像', ['plateau']], ['', ['step']]])
   })
 
+  it('+line:有一行空着(没字、行首也没挂东西)时灰、点不了,悬停写原因;只挂了行首的行不算空(D16);save 只看有没有一行有字', async () => {
+    const { fb } = await setup()
+    fb.open(RANGE)
+    await mountPanel()
+    const add = () => w!.get('[data-testid="feedback-add-line"]')
+    const save = () => w!.get('[data-testid="feedback-save"]')
+    const OFF = '+line: a line is still empty (no words, nothing on its 行首); write in that one first'
+    // 一打开:唯一的一行空着,+line 与 save 都灰
+    expect(add().attributes('disabled')).toBeDefined()
+    expect(add().attributes('title')).toBe(OFF)
+    expect(save().attributes('disabled')).toBeDefined()
+    await add().trigger('click')
+    expect(fb.panel?.lines).toHaveLength(1)
+    // 只挂了行首:这一行不算空,+line 能点;save 仍灰(还没有一行有字)
+    await w!.findAll('[data-testid="feedback-node"]')[0].trigger('click')
+    await flushPromises()
+    expect(add().attributes('disabled')).toBeUndefined()
+    expect(save().attributes('disabled')).toBeDefined()
+    // 只打空白:save 仍灰
+    await w!.get('[data-testid="feedback-note"]').setValue('  ')
+    expect(save().attributes('disabled')).toBeDefined()
+    // 打了字:都能点;+line 加出一行空的,+line 又灰,save 照旧能点
+    await w!.get('[data-testid="feedback-note"]').setValue('整体不像')
+    expect(add().attributes('disabled')).toBeUndefined()
+    expect(save().attributes('disabled')).toBeUndefined()
+    await add().trigger('click')
+    await settle()
+    expect(fb.panel?.lines.map(l => l.text)).toEqual(['整体不像', ''])
+    expect(add().attributes('disabled')).toBeDefined()
+    expect(add().attributes('title')).toBe(OFF)
+    expect(save().attributes('disabled')).toBeUndefined()
+  })
+
   it('行首按 Backspace 并回上一行、行末按 Delete 把下一行接上来;有行首的行不并;↑ ↓ 在行头行尾换行', async () => {
     const { fb } = await setup()
     fb.open(RANGE)

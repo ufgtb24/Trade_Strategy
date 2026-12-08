@@ -1079,7 +1079,10 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const firstNode = page.getByTestId('feedback-node').first()
     const picked = await firstNode.getAttribute('data-node')
     await firstNode.click()
-    await page.getByTestId('feedback-save').click()                          // 只点 node、不写 note:存不了
+    // 只点 node、不写 note:save 灰、点不了(悬停写缺字);Enter 照旧试存、标出缺字
+    await expect(page.getByTestId('feedback-save')).toBeDisabled()
+    await expect(page.getByTestId('feedback-save')).toHaveAttribute('title', 'cannot save yet: write something on at least one line first')
+    await page.keyboard.press('Enter')
     await expect(page.locator('[data-testid="feedback-problems"] [data-problem]')).toHaveText(['text'])
     await expect(panel(page)).toBeVisible()
     await page.getByTestId('feedback-note').fill('阶跃那根太弱')
