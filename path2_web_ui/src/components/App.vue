@@ -20,6 +20,7 @@ import { useFeedbackStore } from '../stores/feedback'
 import { useLastViewStore } from '../stores/lastView'
 import { parseLink } from '../annotate/directLinks'
 import { onColumnKey } from './columnKeys'
+import { keepFocusOnDisabled } from './disabledPress'
 
 // 启动即加载 config,使 loadScanFile 能读到持久化的 last_selected_pattern
 onMounted(() => { void useConfigStore().load() })
@@ -54,13 +55,17 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', _guard))
 // 左右栏的收起快捷键 Shift+L / Shift+R(columnKeys.ts)
 onMounted(() => window.addEventListener('keydown', onColumnKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onColumnKey))
+
+// 点在点不了的按钮上不夺走原话、输入框的焦点(./disabledPress.ts)
+onMounted(() => window.addEventListener('pointerdown', keepFocusOnDisabled, true))
+onBeforeUnmount(() => window.removeEventListener('pointerdown', keepFocusOnDisabled, true))
 </script>
 
 <style>
 /* 标注界面的共用字体与中性色(灰都取自用户确认过的安全色板):
    --mono       程序固定文字(字段名、状态、页签)的等宽字体
    --ink        文字一律黑
-   --ink-off    没选上的状态(如未选中的页签)
+   --ink-off    没选上的状态(如未选中的页签),和点不了的按钮(见下 button:disabled)
    --ink-empty  空着的状态(如空页、占位)
    --line       面板分隔线;--line-strong 输入框边;--line-soft 页签栏下沿;--bar-bg 顶栏底色
    --chip-bg    不在输入框里的业务内容(如清单里的股票代码)的浅灰底 */
@@ -75,6 +80,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onColumnKey))
   --bar-bg: #fafafa;
   --chip-bg: #f4f4f5;
 }
+/* 点不了的按钮,全界面一种样子:字(连同按钮里的字)--ink-off、边框 --line(比能点的按钮的边浅)、白底、
+   指针不是手形;悬停照旧说原因。各组件的按钮样式是 scoped 的(带属性选择器,优先级更高),这里用 !important
+   压住,组件里不再各写一套禁用样式。按下(.on)的下沿线写成 currentColor 的,随字一起变灰。
+   灰之外的颜色不用来表示「点不了」;灰只用在空着、没选上和点不了这三种状态上(界面文字风格的规矩)。 */
+button:disabled, button:disabled * { color: var(--ink-off) !important; }
+button:disabled { border-color: var(--line) !important; background: #fff !important; cursor: default !important; }
 * { box-sizing: border-box; }
 body { margin: 0; font-family: system-ui, sans-serif; color: #0f172a; }
 /* 左栏的宽度由它自己定(抽屉露出多少 + 靠图一侧的那条边,见 LeftPanel.vue),图区占其余 */

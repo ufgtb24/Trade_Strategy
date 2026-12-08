@@ -13,8 +13,15 @@
  *   (显示栏和副图都露着);clampToViewport:按住页头拖动时,面板整块留在视口里;
  * - rangeBandPx:贯穿主副图的竖带(拖选中的那条、选中的反馈那条)的左右(像素):整根 K 线对齐,裁到图区内;
  * - selectedBandPx:选中的反馈那条竖带,另给出哪一侧被图区裁掉(那一侧不画边线);
- * - NOTE_MAX_H / noteHeight:原话每一行的文本区随内容长高,到上限为止(再多就在框里滚动;LinesEditor 用)。
+ * - NOTE_MAX_H / noteHeight:原话每一行的文本区随内容长高,到上限为止(再多就在框里滚动;LinesEditor 用);
+ * - cannotSaveYet:save 一类按钮灰着时的悬停「还存不了：」+ 原因(反馈、样本 note、cut 三个面板共用)。
  */
+import { bi, biJoin, type Bi } from '../i18n/tipText'
+
+/** save 一类按钮点不了(灰)时的悬停:「还存不了：」后接原因 */
+export function cannotSaveYet(why: Bi): Bi {
+  return biJoin([bi('cannot save yet: ', '还存不了：'), why])
+}
 
 /** 判定要用到的按键字段(KeyboardEvent 的子集,单测好造)。 */
 export interface KeyLike {

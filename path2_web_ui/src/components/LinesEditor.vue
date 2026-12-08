@@ -36,16 +36,16 @@
                       :disabled="!headOps" @mousedown.prevent @click="headOps?.cycle(i, j)">×{{ headOf(i, j)!.groups }}</button>
               <button v-if="typeof headOf(i, j)?.deny === 'boolean' && headOps" type="button"
                       :class="['ln-ctl', { on: headOf(i, j)!.deny }]" :data-testid="`${tid}-head-deny`" :data-node="b.node"
-                      :data-on="String(headOf(i, j)!.deny)" :title="tipText(DENY_HINT)" :disabled="!headOf(i, j)!.editable"
+                      :data-on="String(headOf(i, j)!.deny)" :title="tipText(headOf(i, j)!.editable ? DENY_HINT : HEAD_OFF_HINT)" :disabled="!headOf(i, j)!.editable"
                       @mousedown.prevent @click="headOps.deny(i, j)">deny</button>
               <template v-if="headOps && addShown(headOf(i, j))">
                 <button type="button" :class="['ln-ctl', { on: headOf(i, j)!.add!.on, waiting: headOf(i, j)!.add!.waiting }]"
                         :data-testid="`${tid}-head-add`" :data-node="b.node" :data-on="String(headOf(i, j)!.add!.on)"
-                        :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="tipText(addTitle(b.node, headOf(i, j)!.add!))"
+                        :data-waiting="String(headOf(i, j)!.add!.waiting)" :title="tipText(headOf(i, j)!.editable ? addTitle(b.node, headOf(i, j)!.add!) : HEAD_OFF_HINT)"
                         :disabled="!headOf(i, j)!.editable" @mousedown.prevent @click="headOps.add(i, j)">add</button>
                 <button v-if="headOf(i, j)!.add!.start && b.show !== false" type="button" class="ln-ctl ln-add-dates"
                         :data-testid="`${tid}-head-add-dates`" :data-node="b.node" :data-start="headOf(i, j)!.add!.start"
-                        :data-end="headOf(i, j)!.add!.end" :title="tipText(ADD_DATES_HINT)" :disabled="!headOf(i, j)!.editable"
+                        :data-end="headOf(i, j)!.add!.end" :title="tipText(headOf(i, j)!.editable ? ADD_DATES_HINT : HEAD_OFF_HINT)" :disabled="!headOf(i, j)!.editable"
                         @mousedown.prevent @click="headOps.addDates(i, j)">{{ spanText(headOf(i, j)!.add!.start!,
                                                                                          headOf(i, j)!.add!.end!) }}</button>
               </template>
@@ -123,10 +123,11 @@
       </div>
     </div>
     <div v-if="!single" class="ann-row ln-tools">
-      <button type="button" class="ann-btn" :data-testid="`${tid}-add-line`" :title="tipText(ADD_LINE_HINT)"
+      <button type="button" class="ann-btn" :data-testid="`${tid}-add-line`" :disabled="hasEmptyLine"
+              :title="tipText(hasEmptyLine ? ADD_LINE_OFF_HINT : ADD_LINE_HINT)"
               @mousedown.prevent @click="addLine">+line</button>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(MARK_HINT)"
+      <button type="button" class="ann-btn" :data-testid="`${tid}-mark`" :disabled="!markable" :title="tipText(markable ? MARK_HINT : MARK_OFF_HINT)"
               @mousedown.prevent @click="markCur">to feature</button>
       <button type="button" :class="['ann-btn', { on: toTextOn }]" :data-testid="`${tid}-unmark`" :disabled="!toTextEnabled"
               :data-on="String(toTextOn)" :data-target="curTarget?.kind ?? ''" :title="tipText(toTextTip)"
@@ -173,8 +174,9 @@
  * 状态不在这里:lines、cur(当前行)由装它的一方给,改动经 ops 回调(规则见 annotate/draftLines.ts)。
  * 按键(都在这一行自己的文本区上接,先于面板的守卫;输入法组字中一概不接,组字时 Enter 上屏、Esc 取消组字):
  * - Shift+Enter:在光标处另起一行(选中了字时先删掉选中的),光标落到新一行开头;工具行最左的 `+line`(`<tid>-add-line`)
- *   在当前行下面加一行空的(不管光标在哪、不拆当前行的字),光标落进去;single 时没有。另起一行只有这两种,
- *   点 node、点 `+stretch` 都只作用在当前行;
+ *   在当前行下面加一行空的(不管光标在哪、不拆当前行的字),光标落进去;已经有一行空着(没字、行首也没挂东西)时
+ *   `+line` 点不了,悬停写原因(规格 `.scratch/def-nearby-gray-disabled/spec.md` D16;Shift+Enter 不受它管);
+ *   single 时没有。另起一行只有这两种,点 node、点 `+stretch` 都只作用在当前行;
  * - Backspace 在行首(没选中字):这一行没有行首就接到上一行末尾;有行首的不并(先在 nodes 里点掉);
  * - Delete 在行末(没选中字):下一行没有行首就把它接上来;
  * - ↑ 在一行开头、↓ 在一行末尾:换到上一行末尾、下一行开头。
@@ -446,9 +448,15 @@ const PLACES_HINT = bi('places n: open the 对照窗 of the 特征 that the 引�
   + 'panel stays as it is',
   'places n：打开光标挨着的那处引用指的特征的对照窗：原话里引用了它的 n 处（主动引用和自动匹配都算；所有 pattern 的 '
   + 'feedback、盲看标记和 sample），在图旁边一处一处翻着看，只读（盲看标记上的引用可以逐处退出、恢复）；这个面板原样不动')
+/** `to feature` 点不了时的悬停(规格 `.scratch/def-nearby-gray-disabled/spec.md` D14:灰的悬停说原因) */
+const MARK_OFF_HINT = bi('to feature (Alt+M): select some words you typed in one line first (not only spaces, '
+  + 'not overlapping a 主动引用)',
+  'to feature（Alt+M）：先在一行里选中你自己打的字（不能只有空白，不能碰到已经标过的主动引用）')
 const ADD_LINE_HINT = bi('+line: add an empty line below the current one and put the cursor in it; the words of the current '
   + 'line stay whole (Shift+Enter splits it at the cursor instead)',
   '+line：在当前这一行下面加一行空的，光标落进去；当前行的字不拆（Shift+Enter 是在光标处拆开）')
+const ADD_LINE_OFF_HINT = bi('+line: a line is still empty (no words, nothing on its 行首); write in that one first',
+  '+line：还有一行空着（没写字，行首也没挂东西），先用那一行')
 const LOCATE_HINT = bi('locate: show the group of the 特征 that the 引用 the cursor is next to points at on the feedback '
   + 'page of the 标注侧栏 (expanded and scrolled into view), where the whole group can be handled (all to text); this panel '
   + 'stays as it is',
@@ -532,6 +540,9 @@ const DENY_HINT = bi('deny: this 事件 should not be here at all (only that; it
   + 'one instead. Click again to take the deny back',
   'deny：这个事件根本不该出现在这里（只说这一点；它的日期仍按 app 切出来的为准）。如果想说它不该单独算、而该并进前一个，'
   + '就把它前面那个块的结束那一头拨过来盖住它。再点一次撤回 deny')
+/** 行首块上 deny、add、add 的日期点不了时的悬停(块拨不动:没有这一次的现算结果,或不在 compare、不是当前 pattern) */
+const HEAD_OFF_HINT = bi('not now: changing a 行首 needs the app of the current pattern run on this symbol (in compare)',
+  '现在点不了：改行首要有当前 pattern 的 app 在这只股票上现算的结果（在 compare 下）')
 const ADD_DATES_HINT = bi('the dates of this add; click, then drag a new span on the 主图 (a click is one day)',
   '这次 add 的日期；点一下，再在主图上重新拖一段（点一下算一天）')
 const ADD_WAIT_HINT = bi('waiting for a drag on the 主图 (a click is one day) for the dates of this add; '
@@ -624,6 +635,8 @@ const hls: (HTMLElement | null)[] = []
 function setEl(i: number, el: unknown) { els[i] = el instanceof HTMLTextAreaElement ? el : null }
 function setHl(i: number, el: unknown) { hls[i] = el instanceof HTMLElement ? el : null }
 const anyText = computed(() => props.lines.some(l => l.text !== ''))
+/** 有没有一行空着(没字、行首没挂 node 也没挂现象时段;只有空白也算没字)。有时 `+line` 点不了(D16) */
+const hasEmptyLine = computed(() => props.lines.some(l => !l.text.trim() && !l.nodes.length && !l.stretch))
 
 /** 第 i 行里别的股票的日期(整行挑来、挑来的那一处在别的股票上,和那一处原话里写法一样的日期) */
 function foreignOf(line: DraftLine, i: number): { s: number; e: number; text: string }[] {
@@ -1192,7 +1205,7 @@ function toggleExit(i: number) {
 function toTextCur() { if (sel.value) toggleExit(sel.value.line) }
 /** `+line`:在当前行下面加一行空的(当前行的字不拆、行首留在原行),光标落进去;撤销栈里记成一步,同 Shift+Enter */
 function addLine() {
-  if (props.single || !props.lines.length) return
+  if (props.single || !props.lines.length || hasEmptyLine.value) return
   const i = Math.min(Math.max(props.cur, 0), props.lines.length - 1)
   expectChange({ kind: 'edit', struct: [{ kind: 'split', i }], caret: { line: i + 1, s: 0, e: 0 } })
   props.ops.split(i, props.lines[i].text.length)
@@ -1543,7 +1556,6 @@ defineExpose({ focusLine, growAll, takeEnter })
 }
 .ln-ctl.on { font-weight: 700; border: 1.5px solid var(--ink); }
 .ln-ctl.waiting { border: 1.5px dashed var(--ink); }
-.ln-ctl:disabled { cursor: default; }
 /* 否认着:日期划掉 */
 .ln-dates.is-denied { text-decoration: line-through; }
 /* old:见到的段是写反馈那一版存下的 */

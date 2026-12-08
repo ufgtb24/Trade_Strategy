@@ -34,7 +34,8 @@
         <div class="ann-row" data-testid="sample-nodes">
           <button v-for="n in nodes" :key="n" type="button"
                   :class="['ann-btn', 'smp-node', { on: sn.curNodes.includes(n), gone: !known.has(n) }]"
-                  data-testid="sample-node" :data-node="n" :title="known.has(n) ? rawTip(nodeNote(n)) : tipText(nodeTip)"
+                  data-testid="sample-node" :data-node="n"
+                  :title="!sn.canAttach && !sn.curNodes.includes(n) ? tipText(noNodesTip) : known.has(n) ? rawTip(nodeNote(n)) : tipText(nodeTip)"
                   :disabled="!sn.canAttach && !sn.curNodes.includes(n)"
                   @mousedown.prevent @click="toggleNode(n)">{{ n }}</button>
           <span v-if="!nodes.length" class="ann-nil" data-testid="sample-nodes-none" :title="tipText(noNodesTip)">none</span>
@@ -53,8 +54,8 @@
           </template>
           <span v-else class="ann-sym" data-testid="sample-note-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
           <span class="ann-grow" />
-          <button type="button" class="ann-btn" data-testid="sample-note-save" :title="tipText(SAVE_TIP)"
-                  @mousedown.prevent @click="trySave">save</button>
+          <button type="button" class="ann-btn" data-testid="sample-note-save" :disabled="!!saveOff"
+                  :title="tipText(saveOff ?? SAVE_TIP)" @mousedown.prevent @click="trySave">save</button>
         </div>
       </div>
     </div>
@@ -105,10 +106,11 @@
  *     PageUp / PageDown 不换股、Enter 不开反馈面板……),空格在按钮、行首日期上不做浏览器默认的「点一下」;
  *     焦点在这一块里时到别处拖了一下(平移、补认在主图上拖日期),焦点还回原处(同反馈面板),点一下不还;
  *   · 有没存的改动时下面一行写 unsaved 和 save;存不了时(挂了行首或标了原子却一个字都没写、拨出的切法和另一份相交)
- *     试过保存之后写 need 与缺的那一样。换了选中的样本,没存的改动丢掉(同反馈面板关掉不存);
+ *     试过保存之后写 need 与缺的那一样;一个字都没写的那种 save 当场就是灰的、点不了,悬停写原因,Enter 照旧试存
+ *     (规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17)。换了选中的样本,没存的改动丢掉(同反馈面板关掉不存);
  * - members:成员链(MemberChain),点成员框拿掉、点画了没收的空槽收进;
  * - others:起点不晚于样本日、不是成员框的框,点一下收进;画了没收的排最前(短虚线、◂),
- *   跨过样本日的排最后(变淡、收不进,悬停写 crosses sample date);
+ *   跨过样本日的排最后(灰、收不进,悬停写 crosses sample date);
  * - compare 下成员链下面多一块 diagnose(SampleDiagnose:match 与样本日那天 app 在场的 event,只给类别)。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -120,7 +122,7 @@ import { useAtomPeekStore } from '../stores/atomPeek'
 import { nodeChoices } from '../annotate/feedback'
 import { draftNodes } from '../annotate/draftLines'
 import { isDrag } from '../annotate/boxGeometry'
-import { keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
+import { cannotSaveYet, keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 /** pattern 那一格(PatternPicker)的悬停 */
@@ -229,6 +231,10 @@ const PROBLEM_TIP: Record<SampleNoteProblem, Bi> = {
     + 'only one may cover a span of days: move it back, or press Backspace on its dates',
   '行首上的一个切法现在和这只股票上同一 node 的另一份切法记录重叠；同一段日子只能有一份：拨回去，或在它的日期上按 Backspace'),
 }
+/** save 此刻点不了的原因(点得了为 null):要存成一行一行的写法、却还没有一行有字(problems 的 note,和 save 用同一份
+ *  判据;规格 `.scratch/def-nearby-gray-disabled/spec.md` D14)。灰着时 Enter 照旧试存、标出缺什么(D17)。 */
+const saveOff = computed<Bi | null>(() => (sn.problems.includes('note')
+  ? cannotSaveYet(PROBLEM_TIP.note) : null))
 function problemTip(q: SampleNoteProblem): Bi {
   // 相交的 node 名是数据,两版原样
   return q === 'cut' ? biJoin([sn.clash.join(', '), bi(': ', '：'), PROBLEM_TIP.cut]) : PROBLEM_TIP[q]
@@ -246,7 +252,7 @@ function nodeNote(n: string): string {
 /** 拓扑里没有的 node(行首上挂着的)的悬停 */
 const nodeTip = computed<Bi>(() => (sn.canAttach ? bi('not in the current app', '当前 app 里没有')
   : bi('on a 行首 here; click to take it off', '挂在这里的一个行首上；点一下拿掉')))
-/** 一个 node 按钮都没有时 none 的悬停:为什么挂不上 */
+/** 为什么挂不上:一个 node 按钮都没有时 none 的悬停,也是挂不上时灰着的 node 按钮的悬停 */
 const noNodesTip = computed<Bi>(() => {
   const smp = sel.value?.sample
   if (!view.comparing) return bi('nodes can be put on 行首 in compare', '在 compare 下才能把 node 挂到行首上')

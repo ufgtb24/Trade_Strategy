@@ -282,9 +282,13 @@ test.describe('正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC)
     const start = smpDate(page, 'step', 'start'), end = smpDate(page, 'step', 'end')
     expect([await dayOf(start), await stateOf(start), await dayOf(end), await stateOf(end)])
       .toEqual([s0, 'app', shift(plan.dates, e0, 2), 'moved'])
+    // 挂了行首、一个字都没写:save 灰、悬停写缺什么;写了字就能点
+    await expect(smp(page).getByTestId('sample-note-save')).toBeDisabled()
+    await expect(smp(page).getByTestId('sample-note-save')).toHaveAttribute('title', /^cannot save yet: a line has a 行首/)
     // 写字、标原子、起点拨一根
     expect(await page.evaluate(() => document.activeElement?.getAttribute('data-testid'))).toBe('sample-note')
     await page.keyboard.type('放量阶跃，起点早一天')
+    await expect(smp(page).getByTestId('sample-note-save')).toBeEnabled()
     await select(page, 0, 4)
     await smp(page).getByTestId('sample-mark').click()
     await expect(smp(page).getByTestId('sample-atom')).toHaveAttribute('data-atom', '放量阶跃')

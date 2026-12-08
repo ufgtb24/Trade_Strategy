@@ -65,9 +65,9 @@
         <footer>
           <span class="hint">{{ selected.size }} selected · ↑↓ / Enter / Delete / Esc</span>
           <button @click="onCancel">Cancel</button>
-          <button data-testid="rename" :disabled="selected.size !== 1 || renaming" @click="startRename">Rename</button>
-          <button data-testid="copy-name" :disabled="selected.size !== 1" @click="copyName">Copy Name</button>
-          <button :disabled="selected.size !== 1" @click="onOpen">Open</button>
+          <button data-testid="rename" :disabled="!!oneOff || renaming" :title="tipText(oneOff)" @click="startRename">Rename</button>
+          <button data-testid="copy-name" :disabled="!!oneOff" :title="tipText(oneOff)" @click="copyName">Copy Name</button>
+          <button :disabled="!!oneOff" :title="tipText(oneOff)" @click="onOpen">Open</button>
         </footer>
 
         <div v-if="renaming" class="confirm-backdrop">
@@ -112,6 +112,8 @@ import { bi, tipText } from '../i18n/tipText'
 const OLD_SCAN_TIP = bi('this 扫描 did not record that prices were cut at 2025-12-31, so its results may use prices from 2026 on: '
   + 'results are not listed and it cannot be opened; run the 扫描 again',
   '没有记下行情截到 2025-12-31，成绩可能用到了 2026 年以后的走势：不列成绩、不能打开，请重新扫描')
+/** Rename / Copy Name / Open 点不了时的悬停(它们只对一个扫描) */
+const ONE_ONLY_TIP = bi('select exactly one 扫描 in the list', '在列表里只选中一个扫描')
 const STALE_PARAMS_TIP = bi('params structure differs (the code at that time differs from now)', '参数结构不一致（当时代码与当前不同）')
 
 const emit = defineEmits<{ (e: 'close'): void }>()
@@ -122,6 +124,8 @@ const { currentScanName } = storeToRefs(view)
 
 const rows = ref<ScanHistoryEntry[]>([])
 const selected = ref(new Set<string>())
+/** Rename / Copy Name / Open 此刻点不了的原因(悬停用;它们只对一个扫描),点得了为 null */
+const oneOff = computed(() => (selected.value.size !== 1 ? ONE_ONLY_TIP : null))
 const anchor = ref<number>(-1)
 const loading = ref(false)
 const error = ref<string | null>(null)

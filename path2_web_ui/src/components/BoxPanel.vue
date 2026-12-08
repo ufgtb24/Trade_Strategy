@@ -24,7 +24,8 @@
         <div class="ann-row">
           <input ref="nameInput" v-model="query" class="ann-input" data-testid="feature-input"
                  spellcheck="false" autocomplete="off" @keydown.enter.prevent="pickTyped" />
-          <button type="button" class="ann-btn" :title="tipText(USE_NAME_TIP)" @click="pickTyped">+</button>
+          <button type="button" class="ann-btn" data-testid="feature-use-typed" :disabled="!query.trim()"
+                  :title="tipText(query.trim() ? USE_NAME_TIP : USE_NAME_OFF_TIP)" @click="pickTyped">+</button>
           <button v-if="sel.box.feature" type="button" class="ann-btn" @click="ann.renaming = false">cancel</button>
         </div>
         <FeatureSeen :items="naming.seen" :reuse="reuseOf(hintPools.pool, query)" tid="feature-seen" @pick="useFeature" />
@@ -47,7 +48,7 @@
       <span class="ann-k" :title="tipText(MEMBER_OF_KEY_TIP)">member_of</span>
       <div class="ann-row" data-testid="box-member-of">
         <button v-for="r in memberOf" :key="r.sample.id" type="button"
-                :class="['ann-btn', { on: r.state === 'member', 'ann-off': !r.editable }]"
+                :class="['ann-btn', { on: r.state === 'member' }]"
                 :disabled="!r.editable" :data-testid="`member-of-${r.sample.id}`" :data-state="r.state"
                 :title="tipText(MEMBER_OF_TIP[r.editable ? r.state : r.state === 'member' ? 'other' : r.state])"
                 @click="ann.toggleMember(r.sample.id, sel.box.id)">
@@ -96,7 +97,8 @@
           <div class="ann-row">
             <input v-model="attrDraft" class="ann-input attr-input" list="ann-attr-words" data-testid="attr-input"
                    spellcheck="false" autocomplete="off" @keydown.enter.prevent="addAttr()" />
-            <button type="button" class="ann-btn" :title="tipText(ADD_ATTR_TIP)" @click="addAttr()">+ attr</button>
+            <button type="button" class="ann-btn" data-testid="attr-add" :disabled="!attrDraft.trim()"
+                    :title="tipText(attrDraft.trim() ? ADD_ATTR_TIP : ADD_ATTR_OFF_TIP)" @click="addAttr()">+ attr</button>
             <datalist id="ann-attr-words">
               <option v-for="f in attrChoices" :key="f.key" :value="f.text" />
             </datalist>
@@ -123,20 +125,20 @@
 /**
  * selection 页里选中一个框时的内容:起止、特征(起名或换特征)、定义、member_of、parent(框套框的 ⊂)、属性三态、note。
  * - 顶上:这张图上有当前样本时,一条它的成员链(只显示),点样本回到它;
- * - member_of:收了它的全部样本(别的 pattern 的变淡、只读)和当前 pattern 里能收它的样本,点一下收进或拿掉;
+ * - member_of:收了它的全部样本(别的 pattern 的灰、点不了,只读)和当前 pattern 里能收它的样本,点一下收进或拿掉;
  *   框跨过样本日的那个样本变灰、点不了。删框前在这里看得见会波及哪些样本;
  * - 起名(annotate/hints.ts 的 namingHints,规格 `.scratch/feature-unification/spec.md` 第 7 节、D4～D6、D32):列出全部
  *   特征(下次保存会补建的主动引用也算),和输入有共同字(名字或定义里)的排最前、加粗,其余先按这个 pattern 用到没有、
  *   用到的里只在反馈原话里用到的排后,再按框里加原话里的处数、最近用过的排;输入框下面是看得见已有的(和输入同名、
- *   名字被输入包含的特征,各带框里、原话里用过几处,FeatureSeen.vue),点它是用这个特征;回车用输入的名字(有同名的
- *   特征就用它,没有就新起);
+ *   名字被输入包含的特征,各带框里、原话里用过几处,FeatureSeen.vue),点它是用这个特征;回车或 `+` 用输入的名字(有同名的
+ *   特征就用它,没有就新起;输入框空着时 `+` 点不了);
  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(格与写之前的提示见 DefinitionField.vue);
  * - parent:它现在属于的框(⊂ 亮,点掉 = detach 或拿掉 attach),以及能手动挂上的交叠、更长的框(⊂ 灭,点上 = attach);
  *   每行 ⊂ 后面写一个词说明两个框在日期上的关系:contains(那个框把它整个包住,只有这种才默认属于)、
  *   overlaps(只重合一部分,要手动点上才属于);规则全文在 parent 这个键的悬停里。只列它范围里的框:
  *   它被样本收着时,只列和它同被一个样本收着的框(别的样本各自的框不列);没被收着时列整张图上的;
  * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);加属性的输入框
- *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;
+ *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;输入框空着时 `+ attr` 点不了;
  *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);
  * - note:输入框照旧(离开或回车存)。存下的 note 里有和特征名一样的字时,下面另显示一行存下的 note、那几个字底下画线
  *   (自动匹配,有定义的实线、没定义的虚线;认法同原话编辑器与会话,annotate/textMentions.ts)。框的 note 里的引用只算
@@ -168,6 +170,7 @@ const SPAN_TIP = bi('start – end; drag the box edges on its lane to change', '
 const DELETE_TIP = bi('delete this box now (key: Delete)', '立刻删掉这个框（按键：Delete）')
 const FEATURE_TIP = bi('the 特征 this box marks', '这个框标的特征')
 const USE_NAME_TIP = bi('use this name (an existing 特征 with the same name is reused)', '用这个名字（已有同名的特征就沿用它）')
+const USE_NAME_OFF_TIP = bi('type a name in the input first', '先在输入框里打一个名字')
 const CHANGE_FEATURE_TIP = bi('change the 特征 of this box', '给这个框换一个特征')
 const NODE_TIP = bi('compare: the part of the app that recognizes this 特征 (from the mapping)',
                     'compare：app 里认这个特征的那一部分（取自 mapping）')
@@ -182,6 +185,7 @@ const LACKS_TIP = bi('lacks; click again = back to null', '没有；再点一次
 const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
 const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
                         '加一个属性（已有的特征，或新起一个）；起始为 true')
+const ADD_ATTR_OFF_TIP = bi('type the name of an attribute in the input first', '先在输入框里打属性的名字')
 const NOTE_TIP = bi('note on this box', '这个框的 note')
 const NOTE_MARKS_TIP = bi('the saved note again, with the words equal to a 特征名 underlined (自动匹配): a box note only '
   + 'mentions them, they are not counted anywhere, and they cannot be taken out one place at a time here',

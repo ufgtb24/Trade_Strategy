@@ -11,9 +11,11 @@
         <span class="ann-sym" data-testid="peek-range">{{ rangeText }}</span>
       </span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="peek-prev" :disabled="peek.ids.length < 2" :title="tipText(PREV_TIP)"
+      <button type="button" class="ann-btn" data-testid="peek-prev" :disabled="peek.ids.length < 2"
+              :title="tipText(peek.ids.length < 2 ? ONE_PLACE_TIP : PREV_TIP)"
               @click="peek.step(-1)">‹</button>
-      <button type="button" class="ann-btn" data-testid="peek-next" :disabled="peek.ids.length < 2" :title="tipText(NEXT_TIP)"
+      <button type="button" class="ann-btn" data-testid="peek-next" :disabled="peek.ids.length < 2"
+              :title="tipText(peek.ids.length < 2 ? ONE_PLACE_TIP : NEXT_TIP)"
               @click="peek.step(1)">›</button>
       <button type="button" class="ann-btn" data-testid="peek-close" :title="tipText(CLOSE_TIP)" @click="peek.close()">×</button>
     </div>
@@ -194,6 +196,8 @@ const COUNT_TIP = bi('which place / how many: the current pattern first, then by
 const PREV_TIP = bi('previous place (←, when this window has the focus; wraps around)', '上一处（窗取得焦点时按 ←；到头绕回）')
 const NEXT_TIP = bi('next place (→, when this window has the focus; wraps around)', '下一处（窗取得焦点时按 →；到头绕回）')
 const CLOSE_TIP = bi('close (Esc)', '关掉（Esc）')
+/** ‹ › 灰着时的悬停 */
+const ONE_PLACE_TIP = bi('only one place; nothing to page through', '只有一处，没有可翻的')
 const KIND_TIP: Record<PeekKind, Bi> = {
   feedback: bi('feedback: picked by you', 'feedback：你自己挑的'),
   blind: bi('blind: a blind mark (it cannot be changed once made)', 'blind：盲看标记（创建后不能改）'),
