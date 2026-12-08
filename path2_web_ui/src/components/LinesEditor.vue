@@ -190,7 +190,7 @@
  * 同样宽,折行才一样)。
  * - 标原子:在一行里选中自己打的一段字,点 `to feature`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
  *   入库,标了就是原子,也就是对叫这个名字的特征的主动引用(还没有这个特征时,保存时补建一条只有名字的,见
- *   stores/annotation.ts);
+ *   stores/annotation.ts;在 `def` 打开的面板里给它写了定义的,写下时就建,见下「看、写、改定义」);
  * - 标的是旧名(规格 `.scratch/feature-unification/spec.md` 第 6 节「用户此刻亲手标一个旧名时」;认法同认引用的规则:没有
  *   特征现在叫它、名字历史里它恰好指向一个还在的特征,annotate/hints.ts 的 formerFeature):点 `to feature` 先不标,工具行
  *   下面出一行 `former_name <字> → <现名>` 二选一:`use` 把这几个字换成现名再标成它(一步撤销),`new` 照字标上、存的时候
@@ -211,6 +211,14 @@
  *   可点,n 是这处引用指的特征被引用的处数(places.count,和对照窗翻的是同一批);点了经 places.open 按这几个字打开
  *   那个特征的对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着引用时写 `places`、是灰的;这个特征还没在
  *   哪一处存下的原话里被引用过(n 为 0)时也是灰的;
+ * - 看、写、改定义(`def`,`to text` 右边;规格 `.scratch/def-nearby-gray-disabled/spec.md` 第三节,D9～D13;single 时没有):
+ *   光标挨着或落在一处引用上(取法同 `places`)时可点,点了打开定义面板(./DefinitionPanel.vue,和「[」列表用的同一块),
+ *   显示这处引用指的特征,写到哪个特征照 annotate/featureRecords.ts 的 definitionTarget(写着旧名的显示现在那个;这份草稿里
+ *   选了另起新特征的名字、还没有特征记录的说法算新的;认不准的不开,悬停写原因)。面板默认贴在编辑器旁、上沿对齐那处引用
+ *   所在的那一行,能拖开;开着时光标挨到另一处(认得准的)引用就换成它,光标离开引用、焦点进了面板里那一格都留着上一个。
+ *   装它的一方给了 define 时面板可写(离开那一格经 define 存,和这份草稿存不存无关),没给时只读。再点 `def`、面板上的 ×、
+ *   Esc 关:装它的一方给了 holdEsc 时开着就叠一层 def,由它的 Esc 逐层退来关;没给时光标在原话里按 Esc 由编辑器自己关。
+ *   换一份草稿(historyKey 变了)、编辑器卸载时关;没挨着引用、面板也没开时是灰的,悬停写原因;
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
  *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
  *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
@@ -291,7 +299,8 @@
  * `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、逐处退出的按钮 `<tid>-unmark`(data-target 是光标挨着的那一处:
  * atom / auto_matched / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
  * 打开对照窗的 `<tid>-places`(data-word 是光标挨着的那处引用的字,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带
- * data-word);提示列表 `<tid>-hints`(data-mode 为
+ * data-word)、`def` 按钮 `<tid>-def-btn`(data-on 是面板开着;data-word 是面板显示的那处引用的字,没开时是光标挨着的那处的,
+ * 都没有为空)与它打开的定义面板 `<tid>-mention-def`(里面的见 ./DefinitionPanel.vue);提示列表 `<tid>-hints`(data-mode 为
  * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
  * data-on 是不是移到的那一条、data-panel 是不是定义面板显示的那一条);定义面板 `<tid>-def`(里面的见 ./DefinitionPanel.vue);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
  * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
