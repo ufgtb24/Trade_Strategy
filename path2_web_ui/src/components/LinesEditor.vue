@@ -131,6 +131,9 @@
       <button type="button" :class="['ann-btn', { on: toTextOn }]" :data-testid="`${tid}-unmark`" :disabled="!toTextEnabled"
               :data-on="String(toTextOn)" :data-target="curTarget?.kind ?? ''" :title="tipText(toTextTip)"
               @mousedown.prevent @click="toTextCur">to text</button>
+      <button type="button" :class="['ann-btn', { on: defOn }]" :data-testid="`${tid}-def-btn`" :disabled="!defEnabled"
+              :data-on="String(defOn)" :data-word="defWord ?? curMention ?? ''" :title="tipText(defTip)"
+              @mousedown.prevent @click="toggleDef">def</button>
       <button v-if="places" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
               :data-word="curMention ?? ''" :title="tipText(curMention === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
               @mousedown.prevent @click="openPlacesCur">places{{ curMention === null ? '' : ` ${placesN}` }}</button>
@@ -149,6 +152,10 @@
     </div>
     <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
     <FeatureSeen v-if="!single" :items="markSeen" :reuse="markReuse" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
+    <!-- def:光标挨着的那处引用指的特征的定义,在面板里看、写、改(浮在最上面,按下不夺焦点;列表的面板排在它后面,压在它上面) -->
+    <DefinitionPanel v-if="defWord !== null && defAnchor" :name="defName" :feature="defTarget?.feature ?? null"
+                     :features="hints?.pool.featureList ?? []" :anchor="defAnchor" :tid="`${tid}-mention-def`"
+                     :writable="!!define && !!defTarget" @write="onDefWrite" @close="closeDef" />
     <!-- 触发字列出的特征:选中那一条的定义显示在列表旁的定义面板里(浮在最上面,按下不夺焦点) -->
     <DefinitionPanel v-if="panelItem && panelAnchor" :name="panelItem.text" :feature="panelFeature"
                      :features="hints?.pool.featureList ?? []" :anchor="panelAnchor" :tid="`${tid}-def`" />
@@ -302,6 +309,8 @@ import {
   type LinePick,
 } from '../annotate/hints'
 import type { EscLayer } from '../annotate/escLayers'
+import { definitionTarget } from '../annotate/featureRecords'
+import { trimName } from '../annotate/mentions'
 import {
   applyEdit, atomEndingAt, atomStartingAt, bodyOf, canMark, dropExits, exitAtom, exitAuto, findEdit, markAtom,
   moveExits, removeRanges, restoreExit, snapCaret, snapSelection, spanAt,
@@ -400,6 +409,9 @@ const props = withDefaults(defineProps<{
   /** 定位到侧栏 feedback 页里一处引用指的特征的那一组(stores/atomLocate.ts;装它的一方给):can 说它有没有组,go 去
    *  那一组;收的是那处引用的字。不给时工具行没有 `locate` */
   locate?: { can: (word: string) => boolean; go: (word: string) => void }
+  /** 写定义(装它的一方给,stores/annotation.ts 的 writeDefinition):`def` 打开的面板里写下、改下的定义经它存——name 是
+   *  特征名,fid 是它的编号(还没有特征记录为 null),text 是写下的字。不给时那块面板只读 */
+  define?: (name: string, fid: string | null, text: string) => void
 }>(), { tid: 'lines', placeholder: '', maxLineH: NOTE_MAX_H, historyKey: 0, hints: null, foreign: () => [],
         stretchRedrag: null, single: false })
 
@@ -724,6 +736,7 @@ watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
     dismissed = null
     typedAt = null
     closeHint()
+    closeDef()
   } else if (!p) {
     const next = followExternal(prevLines, ids.value, lines, newId)
     if (next) { ids.value = next; rebaseTop(history, captureRows(lines, next)) } else resetHistory()
@@ -811,6 +824,72 @@ const locatable = computed(() => curMention.value !== null && !!props.locate?.ca
 function locateCur() { if (curMention.value !== null && locatable.value) props.locate?.go(curMention.value) }
 /** places n:打开光标挨着的那处引用指的特征的对照窗(还没在哪一处存下时不做事) */
 function openPlacesCur() { if (curMention.value !== null && placesN.value) props.places?.open(curMention.value) }
+
+// ── def:原话里的引用看、写、改定义(规格 `.scratch/def-nearby-gray-disabled/spec.md` 第三节,D9～D13;面板 ./DefinitionPanel.vue) ──
+/** 一处引用的字写定义时写到哪(annotate/featureRecords.ts 的 definitionTarget;这份草稿里选了另起新特征的名字算新的) */
+const defTargetOf = (word: string) =>
+  definitionTarget(props.hints?.pool.featureList ?? [], word, freshHere.value, props.hints?.pool.history)
+/** 面板显示的那处引用的字:打开时、开着时光标挨到另一处引用时记下;光标离开引用、焦点进了面板里那一格都留着。没开为 null */
+const defWord = ref<string | null>(null)
+/** 那处引用在第几行(面板默认贴在这一行旁边) */
+const defLine = ref(0)
+const defTarget = computed(() => (defWord.value === null ? null : defTargetOf(defWord.value)))
+/** 面板页头写的名字:特征现在的名字(写着旧名的引用写现名);还没有特征记录的写那几个字 */
+const defName = computed(() => {
+  const f = defTarget.value?.feature
+  return f ? trimName(f.name) : defWord.value ?? ''
+})
+const defOn = computed(() => defWord.value !== null)
+/** 光标挨着一处认得出写到哪的引用,或面板开着(再点是关) */
+const defEnabled = computed(() => defOn.value || (curMention.value !== null && !!defTargetOf(curMention.value)))
+const DEF_HINT = bi('def: show the 定义 of the 特征 that the 引用 the cursor is next to points at, in a panel you can drag '
+  + 'aside; write or edit it there (saved when you leave the box, whether or not this record is saved). While it is open, '
+  + 'it follows the cursor to another 引用',
+'def：在一块能拖开的面板里显示光标挨着的那处引用指的特征的定义，在那里写、改（离开那一格就存，和这条记录存不存无关）。'
+  + '开着时光标挨到另一处引用，面板跟着换')
+const DEF_ON_HINT = bi('def (on): close the panel (Esc too)', 'def（按下）：关掉面板（Esc 也行）')
+const DEF_OFF_HINT = bi('def: with the cursor next to a 引用, show the 定义 of its 特征 in a panel, to read, write or edit it',
+  'def：光标挨着一处引用时，在面板里显示它指的特征的定义，可看、可写、可改')
+const DEF_UNSURE_HINT = bi('def: these words are an earlier name of more than one 特征, so which one they mean is unclear',
+  'def：这几个字以前是不止一个特征的名字，认不准指的是哪一个')
+const defTip = computed<Bi>(() => (defOn.value ? DEF_ON_HINT : curMention.value === null ? DEF_OFF_HINT
+  : defEnabled.value ? DEF_HINT : DEF_UNSURE_HINT))
+/** 面板默认贴着放的那一块:左右取编辑器的两边、上沿取那处引用所在的那一行(不盖住原话);渲染后量。换了一处引用、任何
+ *  地方滚动、窗口缩放后重量(拖过的面板不跟) */
+const defAnchor = ref<DefAnchor | null>(null)
+function anchorDef() {
+  const box = root.value?.getBoundingClientRect()
+  const line = root.value?.querySelectorAll<HTMLElement>('.ln')[defLine.value]
+  defAnchor.value = box && line ? { left: box.left, right: box.right, top: line.getBoundingClientRect().top } : null
+}
+let releaseDefEsc: (() => void) | null = null
+function openDef(word: string, line: number) {
+  defWord.value = word
+  defLine.value = line
+  anchorDef()
+  if (!releaseDefEsc && props.holdEsc) releaseDefEsc = props.holdEsc('def', () => { releaseDefEsc = null; defWord.value = null })
+}
+/** 关面板,撤下叠着的 Esc 层(面板里正写着的,面板卸载时先存) */
+function closeDef() {
+  defWord.value = null
+  releaseDefEsc?.()
+  releaseDefEsc = null
+}
+/** def:没开时打开光标挨着的那处引用的,开着时关 */
+function toggleDef() {
+  if (defWord.value !== null) { closeDef(); return }
+  const w = curMention.value
+  if (w !== null && sel.value && defTargetOf(w)) openDef(w, sel.value.line)
+}
+// 开着时光标挨到另一处(认得出写到哪的)引用:面板换成那一个(D10;面板里正写着的,换之前先存)
+watch(curMention, (w) => {
+  if (defWord.value === null || w === null || w === defWord.value || !sel.value || !defTargetOf(w)) return
+  defWord.value = w
+  defLine.value = sel.value.line
+  anchorDef()
+})
+/** 面板里离开写定义的那一格:交给装它的一方存 */
+function onDefWrite(name: string, fid: string | null, text: string) { props.define?.(name, fid, text) }
 
 /** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
  *  记下这一次的选区。组字中、鼠标按着拖的时候不吸。 */
@@ -1181,6 +1260,7 @@ watch(panelItem, () => { void nextTick(anchorPanel) })
 /** 滚动(捕获阶段,哪里滚都算)、窗口缩放:面板开着时重新贴上 */
 function onLayoutShift() {
   if (panelItem.value) anchorPanel()
+  if (defWord.value !== null) anchorDef()
 }
 /** 鼠标真移到一行上(触发字那一列、能挑的那几条):面板换成这一条 */
 function onHintMove(it: HintItem) {
@@ -1352,6 +1432,8 @@ function onKey(i: number, e: KeyboardEvent) {
     if (e.key === 'Enter' && !e.shiftKey && takeEnter()) { e.preventDefault(); return }
     if (e.key === 'Escape' && !props.holdEsc) { e.preventDefault(); e.stopPropagation(); dismissHint(); return }
   }
+  // def 打开的面板开着、装它的一方不接 Esc 时:Esc 关面板(提示列表开着时先收列表)
+  if (e.key === 'Escape' && !props.holdEsc && defWord.value !== null) { e.preventDefault(); e.stopPropagation(); closeDef(); return }
   const el = e.target as HTMLTextAreaElement
   const s = el.selectionStart, t = el.selectionEnd, n = el.value.length
   const atoms = atomsOf(i)
@@ -1419,6 +1501,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', onLayoutShift, true)
   window.removeEventListener('resize', onLayoutShift)
   closeHint()
+  closeDef()
 })
 
 defineExpose({ focusLine, growAll, takeEnter })

@@ -88,6 +88,8 @@
  * 编号照「新对象的编号在动作发生时就取定」:commit 时按当前显示的状态算出这一批要补建几个、预留那么多序号(记在
  * reserved 里,不改意图本身,删除、退回的「最近一次」照旧按意图认);显示与保存都跑同一个意图,再在它的操作之后接上
  * 补建(opsOf)。保存时要补建的名字比预留的多(另一台机器同步来了新的),多出的留给下一次保存。
+ * 原话编辑器的定义面板里给还没有特征记录的说法写下定义(writeDefinition),那一刻就建出带名字和定义的特征,不等记录保存;
+ * 之后保存记录时补建看到已有这个名字,不再另建(规格 `.scratch/def-nearby-gray-disabled/spec.md` 第三节)。
  *
  * 自动匹配开关(同一 spec 第 4 节):`all to text`(atomToText)同一批把这个特征的自动匹配关掉(特征上存 auto_match:
  * false;那个说法还没有特征记录、也没有哪个特征叫过它时,连同关着的开关建一条),撤销时连同开关一起恢复(只重新打开
@@ -1243,6 +1245,27 @@ export const useAnnotationStore = defineStore('annotation', () => {
   }
 
   /**
+   * 原话编辑器的定义面板里写下、改下一处引用的定义(components/DefinitionPanel.vue;规格
+   * `.scratch/def-nearby-gray-disabled/spec.md` 第三节),和这条记录存不存无关:
+   * - fid 给了:改这个特征的定义,同 editDefinition;
+   * - fid 为 null(这几个字 name 还没有特征记录,annotate/featureRecords.ts 的 definitionTarget):去掉首尾空白后不空,就建一个
+   *   叫 name、带这份定义的特征(编号此刻取定);空着什么都不做(只标了名字的照旧等保存时补建)。保存时已有特征现在叫这个
+   *   名字(这期间保存记录时补建了它,或别处同步来了)就不另建,写到其中没写定义的那条上;都写了定义的不改,这次不写。
+   */
+  function writeDefinition(name: string, fid: string | null, text: string): void {
+    if (fid) { editDefinition(fid, text); return }
+    const t = text.trim()
+    if (!t || !machine.value) return
+    const id = newId('w', machine.value, takeSeqs(1)[0])
+    commit((r) => {
+      const same = r.state.features.filter(f => trimName(f.name) === name)
+      if (!same.length) return [{ kind: 'feature', id, base: null, value: featureValue({ id, name, definition: t }) }]
+      const f = same.find(x => !x.definition?.trim())
+      return f ? [{ kind: 'feature', id: f.id, base: baseOf(r, 'feature', f.id), value: featureValue({ ...f, definition: t }) }] : []
+    })
+  }
+
+  /**
    * 特征定义的只读显示上点了一段(规格 `.scratch/feature-unification/spec.md` 第 4 节末、D35):自动匹配上的字退出这一处,
    * 退出的恢复。只换这个特征的 definition_exits(定义的字一个不动,别的字段照旧),清单空了就拿掉这个键;没有定义的
    * 特征什么都不做。seg 的位置对的是这个特征现在的定义。
@@ -1269,6 +1292,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
-    editDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
+    editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
   }
 })

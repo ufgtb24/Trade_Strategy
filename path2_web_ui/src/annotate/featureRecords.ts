@@ -17,6 +17,11 @@
  * 字首尾带空白的主动引用永远接不上特征(认引用的规则拿它的字原样比去掉首尾空白的名字),不建。名字按在记录里第一次
  * 出现的先后排。补建只认存在特征上的东西,原话一个字不动。
  *
+ * 写下定义就建(definitionTarget;规格 `.scratch/def-nearby-gray-disabled/spec.md` 第三节、D13):在原话编辑器的定义面板里
+ * 给一处还没有特征记录的引用写下定义,写下的那一刻(离开那一格)就建出这个特征,带名字和定义(stores/annotation.ts 的
+ * writeDefinition),和这条记录存不存无关:之后取消这条记录,特征和定义都还在;之后保存这条记录,补建看到已有这个名字,
+ * 不再另建。只标了名字、没写定义的,照旧等保存时补建。写到哪个特征照上面同一套看名字的判据。
+ *
  * 主动引用了一个特征的处数(markedPlaces):照认引用的规则(带名字历史),一处 = 一条记录,盲看标记里的也算。特征页的
  * merge 看它:有主动引用的特征先不能并(并了原话里的字还写着被并掉的名字,拆不回)。
  *
@@ -176,6 +181,29 @@ export function featuresOfWord(r: AnnRead, word: string): AnnFeature[] {
   const ids = [...new Set(historyOf(r)?.[word] ?? [])]
   const hit = r.state.features.filter(f => ids.includes(f.id))
   return hit.length === 1 ? hit : []
+}
+
+/**
+ * 原话里一处引用的字 word 在定义面板里写定义时写到哪(规格 `.scratch/def-nearby-gray-disabled/spec.md` D13,同保存时补建
+ * 的判据,只看名字):
+ * - 有特征现在叫它:那个特征(同名几条取写了定义的那条,同原话里画线取的那条);
+ * - 它在 fresh 里(这份草稿里亲手标时选了另起新特征的名字,保存时也照它新建):新的,feature 为 null;
+ * - 名字历史里它恰好指向一个还在的特征:那个特征(同认引用的规则);
+ * - 名字历史里它指向不止一个还在的特征:认不准,为 null(保存时也不补建);
+ * - 都不是(没被叫过,或只被已删的特征叫过):新的,feature 为 null,写下定义时建出的特征就叫这几个字。
+ * 空串、首尾带空白的字(永远接不上特征)为 null。
+ * @param history 名字历史({旧名: [特征编号…]},HintPool.history);不给时只看现在的名字
+ */
+export function definitionTarget(features: readonly AnnFeature[], word: string, fresh: ReadonlySet<string>,
+                                 history?: Readonly<Record<string, readonly string[]>>): { feature: AnnFeature | null } | null {
+  if (!word || trimName(word) !== word) return null
+  const same = features.filter(f => trimName(f.name) === word)
+  if (same.length) return { feature: same.find(f => f.definition?.trim()) ?? same[0] }
+  if (fresh.has(word)) return { feature: null }
+  const ids = new Set(history?.[word] ?? [])
+  const alive = features.filter(f => ids.has(f.id))
+  if (alive.length > 1) return null
+  return { feature: alive[0] ?? null }
 }
 
 /**
