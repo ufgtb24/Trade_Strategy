@@ -1,6 +1,6 @@
 # 合回前的全量测试跑不完：两个新闻情绪测试要从网上下模型，下不动
 
-Status: open
+Status: resolved
 Blocks: 03, 01, 02
 Raised: 2026-12-08 ticket-03
 Recommended: 照常合回，两个文件记为没跑
@@ -84,3 +84,4 @@ Recommended: 照常合回，两个文件记为没跑
 ## Comments
 
 - 2026-12-08 ticket-03 提出。同一次锁内把未开始的票 01、02 改成 needs-info。
+- 2026-12-08 调度会话：用户选 A，问题改 resolved；票 01、02 恢复 ready-for-agent。三张票合回时这两个文件都记为没跑，等网络能连上下载站或模型缓存恢复后补跑一次。
