@@ -1,6 +1,6 @@
 # 点不了的按钮变灰
 
-Status: ready-for-agent
+Status: needs-info
 Progress: not-started
 Blocked by: none
 
@@ -58,3 +58,4 @@ Blocked by: none
 ## Comments
 
 - 2026-12-08 发布。人审规划照 `docs/agents/review-planning.md` 写：没有 build-on point，不设人审闸；发布时已在对话里告知用户。
+- 待决 2026-12-08（parallel-tickets，ticket-03）：见 [Q01](../questions/Q01-news-model-download.md)
