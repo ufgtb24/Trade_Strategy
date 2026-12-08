@@ -236,6 +236,27 @@ before any other work. It touches only the ticket you are about to resolve.
 The next step, still before working the question, is settling its direction
 with the user (see **Ticket framing**).
 
+### Next step after resolving
+
+After a resolution and everything it propagates are committed, end the turn by
+telling the user what to run next. Recompute the frontier first; tickets claimed
+by other sessions are not on it, so name them as in progress.
+
+- **Prompt**: one line per session, exactly
+  `/mattpocock-skills:wayfinder <effort path> <NN>`. Name the ticket by its
+  title beside the prompt.
+- **Parallel or serial**: recommend parallel sessions only when both hold:
+  - no frontier ticket lists another under `Blocked by`, and no answer would
+    change another's question or inputs;
+  - at most one of them runs compute-heavy work (GPU jobs, GB-scale memory,
+    whole-batch runs, anything under `Costly resources`): independent sessions
+    cannot take turns on the machine. Count prototype tickets as heavy unless
+    their question says otherwise.
+  Otherwise give the order, upstream or heavier first, with one sentence why.
+- **Empty frontier**: say which tickets wait on what; when every ticket is
+  resolved, recommend spec synthesis instead.
+- Recommend only; never claim or start the next ticket.
+
 ## Implementation-stage validation
 
 - Questions that require implementation, training, or runtime evidence may be
