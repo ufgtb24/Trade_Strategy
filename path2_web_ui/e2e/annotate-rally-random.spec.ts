@@ -76,14 +76,18 @@ async function expectAnnotate(page: Page, symbol?: string) {
 }
 
 /** 看图记录的快照:仓库里的全部文件状态(含被忽略的,逐个列出)+ 临时后端目录(标注目录、扫描与缓存输出)里的文件。
- *  测试自己、开发服务器与运行环境的产物不算(测试结果、playwright 缓存、vite 预构建、Python 字节码、
- *  .venv 与 pytest 缓存:别的进程同时装依赖、跑测试时它们会变,和看图无关)。 */
+ *  测试自己、开发服务器与运行环境的产物不算(测试结果、HTML 报告、playwright 缓存、vite 预构建、Python 字节码、
+ *  .venv 与 pytest 缓存:别的进程同时装依赖、跑测试时它们会变,和看图无关)。
+ *  这几处在 git 那一侧就排除掉(EXCLUDE),不是读完再滤:.venv、node_modules 里各有成千上万个文件,整份输出有好几 MB,
+ *  而测试结果的文件名带中文,git 会给它加引号,按路径开头滤不掉。缓冲区仍放宽到 64 MiB:主目录里共用的数据目录也是
+ *  被忽略、逐个列出的,会越来越多。 */
+const EXCLUDE = ['.venv', '.pytest_cache', '.playwright-mcp', 'path2_web_ui/node_modules',
+                 'path2_web_ui/test-results', 'path2_web_ui/playwright-report']
 function recordsSnapshot(): string {
-  const skip = [/^.. path2_web_ui\/test-results\//, /^.. path2_web_ui\/playwright-report\//,
-                /^.. \.playwright-mcp\//, /^.. path2_web_ui\/node_modules\//, /__pycache__\//,
-                /^.. \.venv\//, /^.. \.pytest_cache\//]
-  const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })
-    .split('\n').filter(l => l && !skip.some(r => r.test(l)))
+  const pathspec = ['.', ...EXCLUDE.map(p => `':(exclude)${p}'`), "':(exclude,glob)**/__pycache__/**'"].join(' ')
+  const status = execSync(`git status --porcelain --ignored --untracked-files=all -- ${pathspec}`,
+                          { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\n').filter(Boolean)
   const tmp = execSync('find . -type f -printf "%p %s %T@\\n"', { cwd: backend().root, encoding: 'utf8' })
     .split('\n').filter(Boolean)
   return [...status, '--- backend', ...tmp].sort().join('\n')

@@ -1,0 +1,22 @@
+== 诊断第 1、2 遍：组件代码是 30c4a15c（量第一条数据行）；诊断脚本是 scripts/diag-long-list.spec.ts 的早期版本（第 1 遍另有一组给 html 设 CSS zoom: 1.1 的，第 2 遍加了 tbody 各行的高度转储）。
+== 注：DIAG05 行里的 rowH 是诊断脚本自己量的第一条数据行高度，不是组件用的值。
+--- 第 1 遍
+DIAG05 dpr1 mid before={"st":6000,"sh":13559,"ch":167,"rowH":26.5} after={"st":6000,"sh":13559}
+DIAG05 dpr1 bottom before={"st":13150,"sh":13317,"ch":167,"rowH":26.5} after={"st":12909,"sh":13322}
+  ✘  1 e2e/zz-diag-05.spec.ts:42:31 › dpr1 › 500 行 dpr 1 (2.7s)
+DIAG05 dpr1.25 mid before={"st":6000,"sh":13559,"ch":167,"rowH":26.5} after={"st":6000,"sh":13559}
+DIAG05 dpr1.25 bottom before={"st":13150,"sh":13317,"ch":167,"rowH":26.5} after={"st":12909,"sh":13322}
+  ✘  2 e2e/zz-diag-05.spec.ts:43:72 › dpr125 › 500 行 dpr 1.25 (2.8s)
+DIAG05 zoom1.1 mid before={"st":6000,"sh":14785,"ch":169,"rowH":29.078125} after={"st":6000,"sh":14785}
+  ✘  3 e2e/zz-diag-05.spec.ts:44:31 › zoom › 500 行 页面缩放 110% (2.0s)
+      38 |     console.log(`DIAG05 ${label} ${where} before=${JSON.stringify(before)} after=${JSON.stringify(after)}`)
+      38 |     console.log(`DIAG05 ${label} ${where} before=${JSON.stringify(before)} after=${JSON.stringify(after)}`)
+    Error: locator.evaluate: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')
+  3 failed
+--- 第 2 遍（只跑 dpr 1）
+DIAG05 dump mid {"n":25,"thead":59.59375,"head":["vpad:5724px:5724","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","vpad:7155px:7155"]}
+DIAG05 dpr1 mid before={"st":6000,"sh":13559,"ch":167,"rowH":26.5} after={"st":6000,"sh":13559}
+DIAG05 dump bottom {"n":16,"thead":59.59375,"head":["vpad:12852.5px:12852.5","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","row:-:27"]}
+DIAG05 dpr1 bottom before={"st":13150,"sh":13317,"ch":167,"rowH":26.5} after={"st":12909,"sh":13322}
+      45 |     console.log(`DIAG05 ${label} ${where} before=${JSON.stringify(before)} after=${JSON.stringify(after)}`)
+  1 failed
