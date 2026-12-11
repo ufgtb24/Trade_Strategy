@@ -1,7 +1,7 @@
 # 清点：全跑一遍 e2e，记下结果、用时和时间花在哪
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-11 parallel-tickets ticket-02 @ worktree impl/02-inventory
 Blocked by: 01
 
@@ -45,6 +45,79 @@ Blocked by: 01
 - 默认会跑的每个用例都有结果；没有结果的（被跳过、没跑到）逐条说明。
 - 每条失败都标了「旧的 / 票 01 带来的 / 时好时坏」，并写了判断依据（复现所用的提交，或失败原因）。
 - 测时间那几遍运行时，机器上没有别的全量或 e2e 在跑（记录里有查的命令与结果）。
+
+## 完成记录
+
+合回：38da265a（`--no-ff` 合入 `impl/02-inventory`，分支尖 303d5437）。全量跑在 6139b4e6（本票分支合进调度分支 c42a0c17 之后），`final: known=5 ok=198`，没有新失败（`evidence/02/fullsuite.log`）；之后只改了 `.scratch/` 下的证据。本票没改代码：改动全在 `.scratch/e2e-suite/evidence/02/` 下，没碰 `path2_web_ui/`、`path2_web/`、`.test-suite`，没登记已知失败。
+
+### 做了什么
+
+- 计时作业在机器空着时跑（2026-12-11 07:13–07:37，提交 a16657e9，e2e 与产品代码同 215a09af）：
+  - 启动开销单测；
+  - 单进程一遍；
+  - 默认 14 个 worker 两遍；
+  - 7 个 worker 一遍。
+  - 每遍套一个 systemd scope，scope 外每秒采样内存（PSS）与 CPU；自写的 reporter 记每例和 hook/fixture 的时间。
+- 单进程那遍的失败，在票 01 之前的 326ab558 上照老办法复现（单进程、自选临时端口、系统 Chrome、旧 C 类 spec 对着自起的临时后端）。
+- 两例失败的原因用临时诊断 spec 查明，spec 跑完已删，存档在 `scripts/diag-rally.spec.ts`。
+- 产出：
+  - `evidence/02/inventory.md`：主交付，开头先用白话说做了什么、说明什么、不说明什么；
+  - `analysis.md`：由 `scripts/analyze.py` 从 `raw/` 生成；
+  - `raw/`：每遍原始数据，各份数据所跑的代码与脚本版本见 `raw/VERSIONS.md`；
+  - `scripts/`：测量、复现与分析脚本。
+
+### 结果要点（详见 inventory.md）
+
+- **用时**：单进程 766 s；14 个 worker 211 s 与 206 s；7 个 worker 212 s。
+  - 多进程三遍都由最晚开跑的最长文件 `feedback.spec.ts` 收尾，所以 7 路与 14 路一样快。这是排序造成的，不是并行度本身的性质。
+  - 单进程时间 83% 在用例本身，16% 在 beforeAll（其中 `annotate-rally-random` 一个文件占 28 s）。
+  - 起后端（0.44 s）、起前端（0.21 s）、首次加载（0.65 s）都不到 1 s。
+- **失败判明**：
+  - 旧的 3 条：
+    - `annotate-rally-random.spec.ts:202`：git status 输出 3.7 MB，超过 execSync 的缓冲区，报 ENOBUFS；
+    - 同文件 `:265`：虚拟滚动按 26 px 一行估、实际 27 px，切回 scan 档时滚动位置被截短 4 px，期望 217、实得 213；
+    - `miss-detection-walkthrough.spec.ts:164`：共用数据缺 `datasets/pkls/DGNX.pkl`，文件的准备步骤失败，连带 4 例没跑到。
+  - 时好时坏 2 条：
+    - `feedback.spec.ts:487`：只在一遍 14 worker 里失败；
+    - `annotate-rally-random.spec.ts:163`：冒烟时 2 worker 下失败一次，是测试读图的竞态。
+  - 条件跳过 1 条：`sidebar-chart-focus.spec.ts:92`，每遍都跳过，默认跑法下从没真跑过。
+  - 票 01 带来的：无。
+- **清单参数**：每个 spec 文件一个单元，`mem 4G`，`timeout 5`（分钟），`jobs 7`，`weight 2`。这四个是 cc 按本票数字定的初值，待验证：由票 03 第一次照清单 `run_suite.py run` 跑出的记录核对（run_suite 之后也按实测历史自己装箱）。
+- **spec C3 的情形已出现**：`annotate-rally-random.spec.ts` 5 例里 2 例是旧失败，另 1 例时好时坏，按整个文件登记会盖住其余 2 例。由票 03 照 C3 停下问用户。
+- **给票 03 验收的提醒**：票 03 要求「失败集合与票 02 的旧失败一致」，并行跑时可能多出上面两条时好时坏的（`feedback.spec.ts:487`、rally 的 `:163`）。
+- **提速候选**：见 inventory 4.3。每条都写了单进程与并行下各省多少，以及依据。
+
+### 给后面的环境事实
+
+- **Chrome 主进程不受单元 scope 管。** 系统 Chrome 启动后，会把浏览器主进程挪进它自己建的 systemd scope（`app-com.google.Chrome-<进程号>.scope`）。所以：
+  - test-suite 每个单元的 scope 管不到它，`memory.peak` 也不含它（每个约 0.06～0.16 GB）；
+  - 单元超时被 `cgroup.kill` 后它会不会残留，没实测，留给票 03 核对。
+- **大涨段清单的准备步骤在 14 个 worker 下要 32.6 s**，超过 `routeTo` 转发的默认 30 s 时限。现在走的是 300 s 时限的直接请求，没出事。
+- **`/tmp` 下有 10 个 `playwright_chromiumdev_profile-*`**，时间都是 03:47，早于本票开工，不是本票留下的。没动，供调度会话参考（与票 01 的 I6 有关）。
+- **本票写过的共用位置**：
+  - `~/.cache/test-suite/`：合回前那次全量更新了 test-suite 的历史；
+  - `/tmp`：跑时建过本票的临时目录，都已删。
+  - 没写主目录的 `annotations/`、`outputs/`，没连用户开着的标注工具。
+
+### 审查
+
+code-review 两份报告：`evidence/02/code-review-standards.md`、`code-review-spec.md`。
+
+- **照改的：**
+  - `repro_old.sh` 的 rm 路径加 `${VAR:?}`；
+  - 证据记下脚本版本：旧提交复现用提交后的脚本重跑，新增 `raw/VERSIONS.md`；
+  - `analyze.py` 的 serial 一列改按计时所跑提交的 spec 读（不读工作区），补函数说明；执行记录改成具名元组，两种跳过统一标签；
+  - `sample_procs.py` 补函数说明，行为不变；
+  - inventory 改正 miss-detection 没跑到的原因（文件的准备步骤失败，不是 serial），14 路内存标成推算并给出两种估法，写明开跑前负载的出处，补齐「清单单元的粒度」「最长一例」两条提速候选的预计。
+- **没改的坏味道：**
+  - 脚本里的 `P`、`S` 等短名：一次性分析脚本，各只在一处定义；
+  - `mem()` 返回元组：只在一处解包；
+  - `state.txt` 列出桌面进程名：那是机器空着的核对依据，不含密钥。
+
+### 核对后续票
+
+- 合回时调度分支已加了票 04、改了 spec 的 I3、C1 与「五」：不改本票的条文。
+- 本票没改共用机制。核对未开始的票 03、04，没有条文因本票变得不成立，没改。
 
 ## Comments
 
