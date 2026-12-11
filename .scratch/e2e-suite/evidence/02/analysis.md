@@ -51,13 +51,13 @@
 | 　其中 beforeAll（起临时后端与各文件的准备） | 121.6 | 15.9% |
 | 　其中 afterAll（关临时后端） | 0.3 | 0.0% |
 | 　其中 beforeEach | 1.0 | 0.1% |
-| 　其中起浏览器（Fixture "browser"） | 1.8 | 0.2% |
-| 　其中关浏览器（Worker Cleanup） | 1.4 | 0.2% |
-| 　其余（用例本身，含页面 fixture） | 634.0 | 82.8% |
+| 　其中起浏览器（直接挂在 Before Hooks 下的几次） | 0.35 | 0.0% |
+| 　其中 Worker Cleanup（关浏览器） | 1.4 | 0.2% |
+| 　其余（用例本身，含页面 fixture） | 635.5 | 82.9% |
 | 例与例之间的空隙（换文件、重起 worker 等） | 3.7 | 0.5% |
 | 最后一例结束→退出（收尾、关开发服务） | 0.5 | 0.1% |
 
-beforeAll 共 52 次；起浏览器 7 次（浏览器是 worker 级的，出错后重起 worker、或文件换了 worker 级选项时才重起）。
+beforeAll 共 52 次。起浏览器 7 次，合计 0.64 s（各次 89, 116, 91, 85, 82, 94, 84 ms；其中 3 次嵌在 beforeAll / beforeEach 里）；关浏览器 3 次（各次 120, 1050, 242 ms，在 Worker Cleanup 里）。浏览器是 worker 级的，出错后重起 worker、或文件换了 worker 级选项时才重起。
 
 ### 3.1 最长的 15 例（S，墙钟含分到的 beforeAll）
 

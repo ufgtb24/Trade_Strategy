@@ -11,7 +11,10 @@
 #      与旧版只差文档字符串；标注目录、扫描输出在临时目录），相当于「旧 spec 对着自己的临时后端」；
 #   4. 旧 annotate-rally-random 的看图快照会 find -L annotations（用户的标注目录，经软链）：改成 find 临时后端的
 #      标注目录，不去列用户的目录（这一处正是票 01 改过的地方，与要复现的失败无关）；
-#   5. 跑完按进程号关后端、删临时文件，核对 git status 与跑前一致。
+#   5. 旧 miss-detection 的准备步骤调 path2_web_ui/e2e/fixtures/ 下的夹具脚本（现行版要一个参数）：改成调
+#      e2e_old/fixtures/ 里的旧版（同深度，REPO 一样解析到仓库根），stdio 照旧；跑完再把旧版、现行版夹具脚本各直接
+#      运行一次，命令与输出末尾写进 fixture.log；
+#   6. 跑完按进程号关后端、删临时文件，核对 git status 与跑前一致。
 set -u
 OUT=$(realpath -m "$1"); shift
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -44,6 +47,7 @@ export const baseURL = \`http://localhost:\${frontendPort}\`
 EOF
 mkdir -p "$TMP/ann"
 sed -i "s#find -L annotations -type f#find -L $TMP/ann -type f#" "$UI/e2e_old/annotate-rally-random.spec.ts"
+sed -i "s#path2_web_ui/e2e/fixtures/#path2_web_ui/e2e_old/fixtures/#" "$UI/e2e_old/miss-detection-walkthrough.spec.ts"
 cat > "$UI/playwright.old.config.ts" <<EOF
 import { defineConfig } from '@playwright/test'
 import { apiBase, baseURL, frontendPort } from './e2e_old/ports'
@@ -74,6 +78,16 @@ PT02_TIMING_OUT="$OUT/timing.jsonl" PLAYWRIGHT_JSON_OUTPUT_FILE="$OUT/report.jso
   npx playwright test -c playwright.old.config.ts "${args[@]}" --workers=1 \
   --reporter="$HERE/timing-reporter.cjs,json,line" > "$OUT/run.log" 2>&1
 RC=$?
+cd "$WT"
+{
+  for cmd in "uv run python path2_web_ui/e2e_old/fixtures/build_miss_detection_fixture.py" \
+             "uv run python path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py $TMP/fx-outputs"; do
+    echo "\$ $cmd"
+    $cmd 2>&1 | tail -3
+    echo "exit ${PIPESTATUS[0]}"
+  done
+  echo "\$ ls datasets/"; ls datasets/
+} > "$OUT/fixture.log" 2>&1
 kill -KILL -- -$BPID 2>/dev/null; sleep 0.5
 rm -rf "$UI/e2e_old" "$UI/playwright.old.config.ts" "$TMP"
 # 旧 miss-detection 的夹具若写成了，会在仓库 outputs/ 留一份 29991231T235959.json：查一下，有就记下并删掉

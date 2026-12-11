@@ -6,7 +6,9 @@
 口径：
 - 用例的墙钟 = reporter 的 testEnd 时刻 − testBegin 时刻（含这一例分到的 beforeAll / afterAll、页面 fixture、
   浏览器启停）；Playwright 自报的 duration 不含 beforeAll，所以不用它求和。
-- beforeAll / afterAll / 浏览器启动 / Worker Cleanup（关浏览器）取 reporter 记下的同名步骤（hook、fixture 两类，第一层）。
+- beforeAll / afterAll / beforeEach / Worker Cleanup 取 reporter 记下的同名步骤（第一层）。浏览器 fixture（Fixture "browser"）
+  不分层取：落在同一例 Worker Cleanup 里的是关浏览器（已算在 Worker Cleanup 里），其余是起浏览器；起浏览器嵌在
+  beforeAll / beforeEach 里的已算在那两项里，分解表只另减直接挂在 Before Hooks 下的那几次。
 - 文件的墙钟 = 本文件第一例开始到最后一例结束（多进程下文件只在一个 worker 里跑，出错重起 worker 时接着跑）。
 - 核数 = scope 的 cpu.stat usage_usec 增量 / 墙钟（不含挪出 scope 的 Chrome 浏览器主进程）；
   本遍以外的负载 = 整机忙碌 jiffies 增量 − scope 的 CPU 增量（含采样器自己与挪出 scope 的 Chrome 主进程）。
@@ -92,6 +94,19 @@ class Pass:
     def steps_by(self, title, depth=1):
         return [s for s in self.steps if s['title'] == title and s['depth'] == depth]
 
+    def browser_steps(self):
+        """浏览器 fixture 的步骤分成起（launch）与关（close）：落在同一例 Worker Cleanup 时段里的是关。"""
+        wc = collections.defaultdict(list)
+        for s in self.steps_by('Worker Cleanup', 0):
+            wc[s['id']].append((s['start'], s['start'] + s['dur']))
+        launch, close = [], []
+        for s in self.steps:
+            if s['title'] != 'Fixture "browser"':
+                continue
+            inside = any(a <= s['start'] and s['start'] + s['dur'] <= b for a, b in wc.get(s['id'], []))
+            (close if inside else launch).append(s)
+        return launch, close
+
     def outcome_counts(self):
         c = collections.Counter()
         for f in self.final:
@@ -114,7 +129,7 @@ class Pass:
             fs[self.id2file[s['id']]].setdefault('ba', []).append(s['dur'] / 1000)
         for s in self.steps_by('afterAll hook'):
             fs[self.id2file[s['id']]].setdefault('aa', []).append(s['dur'] / 1000)
-        for s in self.steps_by('Fixture "browser"'):
+        for s in self.browser_steps()[0]:
             fs[self.id2file[s['id']]].setdefault('br', []).append(s['dur'] / 1000)
         for s in self.steps_by('Worker Cleanup', 0):
             fs[self.id2file[s['id']]].setdefault('wc', []).append(s['dur'] / 1000)
@@ -224,7 +239,8 @@ sum_walls = sum(w[2] for w in walls)
 ba = sum(s['dur'] for s in S.steps_by('beforeAll hook')) / 1000
 aa = sum(s['dur'] for s in S.steps_by('afterAll hook')) / 1000
 be = sum(s['dur'] for s in S.steps_by('beforeEach hook')) / 1000
-br = sum(s['dur'] for s in S.steps_by('Fixture "browser"')) / 1000
+launch, close = S.browser_steps()
+br = sum(s['dur'] for s in launch if s['depth'] == 1) / 1000   # 嵌在 beforeAll / beforeEach 里的已算在那两项
 wcl = sum(s['dur'] for s in S.steps_by('Worker Cleanup', 0)) / 1000
 first = min(b['t'] for b in S.tb.values())
 last = max(e['t'] for e in S.te.values())
@@ -236,15 +252,17 @@ table(['项', '秒', '占总墙钟'], [
     ['　其中 beforeAll（起临时后端与各文件的准备）', round(ba, 1), f'{ba / S.wall:.1%}'],
     ['　其中 afterAll（关临时后端）', round(aa, 1), f'{aa / S.wall:.1%}'],
     ['　其中 beforeEach', round(be, 1), f'{be / S.wall:.1%}'],
-    ['　其中起浏览器（Fixture "browser"）', round(br, 1), f'{br / S.wall:.1%}'],
-    ['　其中关浏览器（Worker Cleanup）', round(wcl, 1), f'{wcl / S.wall:.1%}'],
+    ['　其中起浏览器（直接挂在 Before Hooks 下的几次）', round(br, 2), f'{br / S.wall:.1%}'],
+    ['　其中 Worker Cleanup（关浏览器）', round(wcl, 1), f'{wcl / S.wall:.1%}'],
     ['　其余（用例本身，含页面 fixture）', round(sum_walls - ba - aa - be - br - wcl, 1), f'{(sum_walls - ba - aa - be - br - wcl) / S.wall:.1%}'],
     ['例与例之间的空隙（换文件、重起 worker 等）', round(gaps, 1), f'{gaps / S.wall:.1%}'],
     ['最后一例结束→退出（收尾、关开发服务）', round(S.wall - S.rel(last), 1), f'{(S.wall - S.rel(last)) / S.wall:.1%}'],
 ])
 nba = len(S.steps_by('beforeAll hook'))
-nbr = len(S.steps_by('Fixture "browser"'))
-emit(f'beforeAll 共 {nba} 次；起浏览器 {nbr} 次（浏览器是 worker 级的，出错后重起 worker、或文件换了 worker 级选项时才重起）。')
+emit(f'beforeAll 共 {nba} 次。起浏览器 {len(launch)} 次，合计 {sum(s["dur"] for s in launch) / 1000:.2f} s'
+     f'（各次 {", ".join(str(s["dur"]) for s in launch)} ms；其中 {sum(1 for s in launch if s["depth"] > 1)} 次嵌在 '
+     f'beforeAll / beforeEach 里）；关浏览器 {len(close)} 次（各次 {", ".join(str(s["dur"]) for s in close)} ms，'
+     f'在 Worker Cleanup 里）。浏览器是 worker 级的，出错后重起 worker、或文件换了 worker 级选项时才重起。')
 emit()
 
 emit('### 3.1 最长的 15 例（S，墙钟含分到的 beforeAll）')

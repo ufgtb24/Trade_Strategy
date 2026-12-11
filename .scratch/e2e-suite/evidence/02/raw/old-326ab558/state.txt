@@ -1,9 +1,9 @@
-== 2026-12-11T07:44:30-05:00 commit-under-test 326ab558（e2e 与配置），产品代码取自 362d8284691fbe4c4964948db5c230437d902b5b
+== 2026-12-11T08:02:39-05:00 commit-under-test 326ab558（e2e 与配置），产品代码取自 d75d652a1caed74bb633a3b2c36259fa1add3f8c
 product-code-diff 0 个文件
-ports frontend=35041 backend=44507（ss 核对空着；不是 5171/8001）
+ports frontend=40591 backend=59125（ss 核对空着；不是 5171/8001）
 git-status-before da39a3ee5e6b
 specs annotate-rally-random.spec.ts miss-detection-walkthrough.spec.ts
-backend pid 1374300（进程组组长）
+backend pid 1379674（进程组组长）
 exit 1
 fixture-left none
 git-status-after da39a3ee5e6b
