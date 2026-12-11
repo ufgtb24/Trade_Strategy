@@ -1,8 +1,9 @@
 # 页面测试的后端盯梢收窄到接口层
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 04
+Claimed: 2026-12-11 parallel-tickets ticket-07 @ worktree impl/07-narrow-backend-watch
 
 本文件中所有项目内路径均相对 repo root。
 
