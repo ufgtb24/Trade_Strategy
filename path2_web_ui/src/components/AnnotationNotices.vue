@@ -67,12 +67,12 @@
             :title="tipText(TO_TEXT_TIPS[toTextKind].places)">places {{ placesN }}</span>
       <span v-if="ann.lastToText.record.auto?.length" class="key" data-testid="notice-to-text-auto-match"
             :title="tipText(TO_TEXT_AUTO_TIP)">auto_match: false</span>
-      <button type="button" class="ok" data-testid="notice-to-text-undo" :disabled="openDrafts.length > 0 || renameUndoBlocked"
-              :title="tipText(renameUndoBlocked ? RENAME_UNDO_TAKEN_TIP
-                : openDraftsTip(openDrafts) ?? TO_TEXT_TIPS[toTextKind].undo)"
+      <!-- data-feedback-keep:改名的 undo 在反馈面板开着时也点得了,点它和 ok 不算点面板外,面板不关 -->
+      <button type="button" class="ok" data-testid="notice-to-text-undo" data-feedback-keep :disabled="!!undoHeld || renameUndoBlocked"
+              :title="tipText(renameUndoBlocked ? RENAME_UNDO_TAKEN_TIP : undoHeld ?? TO_TEXT_TIPS[toTextKind].undo)"
               @click="undoToText">undo</button>
-      <button type="button" class="ok" data-testid="notice-to-text-ok" :title="tipText(TO_TEXT_TIPS[toTextKind].ok)"
-              @click="ann.lastToText = null">ok</button>
+      <button type="button" class="ok" data-testid="notice-to-text-ok" data-feedback-keep
+              :title="tipText(TO_TEXT_TIPS[toTextKind].ok)" @click="ann.lastToText = null">ok</button>
     </div>
     <div v-if="merged" class="notice" data-testid="notice-merge" :title="tipText(MERGE_TIP)">
       <span class="key">merge</span><span class="biz" data-testid="notice-merge-from">{{ merged.from }}</span>
@@ -130,9 +130,11 @@
  *   时多写 auto_match: false,undo 一起重新打开);或最近一次特征改名(特征页的 ✎、侧栏组头的 `rename`),写原来与新的
  *   名字、换了几处引用的字(一处 = 一处引用)。点 undo 另写一批换回(规则见 annotate/atomToText.ts;改名的特征名一起
  *   改回,annotate/featureRename.ts);和 deleted … undo 同一份「最近一次」:再删、再退回、再改名就换成新的,撤过、点 ok
- *   或刷新后消失。有面板开着没存时(stores/openDrafts.ts)undo 点不了,悬停写先存或关掉哪一样;改名之后原来的名字已被
- *   别的特征叫着时 undo 也点不了(撤了就有两个同名的特征)。撤完选中的样本 note 没改动的按存下的重开,开着的对照窗跟上
- *   换回的名字。写着旧名的主动引用一键换成现名(侧栏组头、特征页的 `to current`)也是这一行,写 to current <旧名> → <现名>
+ *   或刷新后消失。有面板开着没存时(stores/openDrafts.ts)to text、to current 的 undo 点不了,悬停写先存或关掉哪一样;
+ *   改名的 undo 不挡,开着的草稿里还写着新名字的那几处一起换回(规格 `.scratch/feature-edit-complete/spec.md` D4,
+ *   stores/annotation.ts 的 undoToText);undo、ok 带 data-feedback-keep,反馈面板开着时点它们面板不关。改名之后原来的名字
+ *   已被别的特征叫着时 undo 也点不了(撤了就有两个同名的特征)。撤完选中的样本 note 没改动的按存下的重开,开着的对照窗
+ *   跟上换回的名字。写着旧名的主动引用一键换成现名(侧栏组头、特征页的 `to current`)也是这一行,写 to current <旧名> → <现名>
  *   与换了几处(一处 = 一条记录),undo 换回原来的字。
  * - merge … undo:最近一次合并(特征页的 merge、改名时打了已有的名字),写被并的与留下的名字、改了几个框(当特征、当属性)、
  *   原话里换了字的处数(marked×n,一处 = 一条记录)。点 undo 拆回(同特征页的 unmerge,规则见 annotate/featureMerge.ts):被并的
@@ -205,6 +207,8 @@ const placesN = computed(() => {
 })
 /** 撤销这次改名会弄出两个同名的特征(原来的名字眼下已被别的特征叫着):undo 点不了 */
 const renameUndoBlocked = computed(() => !!ann.lastToText && !!ann.state && undoBlocked(ann.state, ann.lastToText.record))
+/** to text、to current 的 undo 被开着的草稿挡住时的悬停(先存或关掉哪一样);改名的 undo 不挡(草稿跟着换回),为 null */
+const undoHeld = computed<Bi | null>(() => (toTextKind.value === 'rename' ? null : openDraftsTip(openDrafts.value)))
 const RENAME_TIP = bi('the last rename: this 特征 got a new name, and its 主动引用 in feedback, samples and pattern 定义 changed '
   + 'with it (blind marks kept the old name)',
                       '最近一次 rename：这个特征改了名，feedback、sample、pattern 定义里主动引用它的字一起换了（盲看标记照原样'
@@ -231,12 +235,12 @@ const TO_TEXT_TIPS: Record<'to text' | 'rename' | 'to current', { row: Bi; place
   rename: { row: RENAME_TIP, places: RENAME_PLACES_TIP, undo: RENAME_UNDO_TIP, ok: RENAME_OK_TIP },
   'to current': { row: CURRENT_TIP, places: CURRENT_PLACES_TIP, undo: CURRENT_UNDO_TIP, ok: CURRENT_OK_TIP },
 }
-/** undo:另写一批换回;选中的样本 note 没改动时按存下的重开(草稿跟上换回的原话);撤的是改名时开着的对照窗跟上原来的名字。 */
+/** undo:另写一批换回(开着的草稿跟着换回、没改动的样本 note 按存下的重开,都在 stores/annotation.ts 的 undoToText 里);
+ *  撤的是改名时开着的对照窗跟上原来的名字。 */
 function undoToText(): void {
   const rec = ann.lastToText?.record
-  if (openDrafts.value.length || !rec || renameUndoBlocked.value) return
+  if (undoHeld.value || !rec || renameUndoBlocked.value) return
   ann.undoToText()
-  if (sampleNote.draft) sampleNote.discard()
   if (rec.to !== undefined && !rec.former) peek.renamed(rec.to, rec.atom)
 }
 /** 最近一次合并写成一行:被并的与留下的名字、框数、原话换了字的处数;blocked 是拆回会弄出两个同名的特征(undo 点不了)。 */

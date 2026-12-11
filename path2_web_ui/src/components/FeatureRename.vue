@@ -1,13 +1,14 @@
 <template>
-  <div class="feature-rename" data-testid="rename-row">
+  <!-- data-feedback-keep:反馈面板开着时在这一块里按下(打字、点 confirm、cancel、mark_first)不算点面板外,面板不关 -->
+  <div class="feature-rename" data-testid="rename-row" data-feedback-keep>
     <div class="ann-row">
       <span class="ann-k" :title="tipText(TO_TIP)">to</span>
       <input ref="input" v-model="typed" class="ann-input rename-input" data-testid="rename-input"
              spellcheck="false" autocomplete="off"
-             @keydown.enter.prevent.stop="confirm" @keydown.esc.prevent.stop="emit('close')">
+             @keydown.enter.prevent.stop="confirm" @keydown.esc.prevent.stop="close">
     </div>
     <!-- 打了一个别的特征现在的名字:改成它就是合并,换成合并的预览(Enter 不并,要点 merge) -->
-    <MergePreview v-if="mergeInto" :from="fid" :into="mergeInto" from-rename @done="emit('close')" @cancel="emit('close')" />
+    <MergePreview v-if="mergeInto" :from="fid" :into="mergeInto" from-rename @done="close" @cancel="close" />
     <template v-else>
     <div class="ann-row">
       <span class="ann-k" data-testid="rename-feedback" :title="tipText(FEEDBACK_TIP)">feedback {{ counts.feedback }}</span>
@@ -30,10 +31,10 @@
       <span v-if="problem === 'name_taken'" class="ann-sym status" data-testid="rename-status"
             :title="tipText(NAME_TAKEN_TIP)">name_taken</span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="rename-confirm" :disabled="held || problem !== null"
-              :title="tipText(heldTip ?? (problem ? PROBLEM_TIP[problem] : CONFIRM_TIP))" @click="confirm">confirm</button>
+      <button type="button" class="ann-btn" data-testid="rename-confirm" :disabled="problem !== null"
+              :title="tipText(problem ? PROBLEM_TIP[problem] : CONFIRM_TIP)" @click="confirm">confirm</button>
       <button type="button" class="ann-btn" data-testid="rename-cancel" :title="tipText(CANCEL_TIP)"
-              @click="emit('close')">cancel</button>
+              @click="close">cancel</button>
     </div>
     </template>
   </div>
@@ -54,41 +55,43 @@
  * - 新名字和别的特征现在的名字一样:改成已有的名字就是合并(规格 `.scratch/feature-unification/spec.md` 第 6 节),
  *   下面换成合并的预览(components/MergePreview.vue,同特征页的 merge:两边各几个框、属性、主动引用),点 merge 才并,
  *   Enter 不并(防的是手滑打了个已有的名字);叫这个名字的别的特征不止一条时写 name_taken,confirm 点不了。空的、和原来
- *   一样的,confirm 也点不了。有面板开着没存时(stores/openDrafts.ts)confirm 点不了,悬停写先存或关掉哪一样。
+ *   一样的,confirm 也点不了。有面板开着没存时照样能改名(规格 `.scratch/feature-edit-complete/spec.md` 第一节):开着的草稿
+ *   里主动引用它的字跟着换(stores/annotation.ts 的「开着的草稿跟着改名」),上面几个数把它们算进去(renameCountsOf);合并
+ *   的预览照旧被它们挡(./MergePreview.vue)。
  * - 新名字是别的特征以前叫过、眼下没人叫的名字,还有主动引用写着它时(名字被再用,同一 spec 第 6 节):多一行 `reused_name n`,
  *   改名后这 n 处就算到这个特征上(现在的名字优先;annotate/featureRecords.ts 的 reusedNames)。只告知、不拦;新名字是它
  *   自己以前的名字时不列(那几处本来就算它)。
- * - confirm 存完:选中的样本 note 没改动时按存下的重开(草稿跟上新名字);开着的对照窗认的是这个特征时跟上新名字;
- *   发出 done(新名字),再发 close。可撤:图上方一行 rename … undo(components/AnnotationNotices.vue)。
+ * - confirm 存完:开着的对照窗认的是这个特征时跟上新名字;发出 done(新名字),再发 close。可撤:图上方一行
+ *   rename … undo(components/AnnotationNotices.vue)。
+ * - 按键只管改名(D6c):Enter、Esc 在输入框上截下,不传到反馈面板与页面的快捷键(不存反馈、不逐层退)。打开时焦点在
+ *   原话里的一行上(从写着的原话里点过来的)时,做完、取消后焦点还回那一行,光标在原处(./noteFocus.ts)。
+ * - 根上带 data-feedback-keep:反馈面板开着时在这一块里按下不算点面板外,面板不关。
  */
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
-import { useSampleNoteStore } from '../stores/sampleNote'
 import { useAtomPeekStore } from '../stores/atomPeek'
-import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
-import { renameCounts, renameProblem, type RenameCounts, type RenameProblem } from '../annotate/featureRename'
+import { renameProblem, type RenameCounts, type RenameProblem } from '../annotate/featureRename'
 import { trimName } from '../annotate/mentions'
 import MergePreview from './MergePreview.vue'
 import { reusedNames } from '../annotate/featureRecords'
 import { reuseTip } from './seenTips'
 import { bi, tipText, type Bi } from '../i18n/tipText'
+import { noteLineOf, returnToNote } from './noteFocus'
 
 const props = defineProps<{ fid: string }>()
 const emit = defineEmits<{ close: []; done: [name: string] }>()
 
 const ann = useAnnotationStore()
-const sampleNote = useSampleNoteStore()
 const peek = useAtomPeekStore()
-const openDrafts = useOpenDrafts()
-const held = computed(() => openDrafts.value.length > 0)
-const heldTip = computed<Bi | null>(() => openDraftsTip(openDrafts.value))
+/** 打开这一块时焦点所在的那一行原话(从写着的原话里点过来的;不是为 null):做完、取消后焦点还回去 */
+const back = noteLineOf(document.activeElement)
 
 const nameNow = computed(() => trimName(ann.state?.features.find(f => f.id === props.fid)?.name ?? ''))
 const typed = ref(nameNow.value)
 const markFirst = ref(false)
 const input = ref<HTMLInputElement | null>(null)
 const EMPTY: RenameCounts = { feedback: 0, samples: 0, pattern_definition: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
-const counts = computed<RenameCounts>(() => (ann.view ? renameCounts(ann.view, props.fid, markFirst.value) : EMPTY))
+const counts = computed<RenameCounts>(() => (ann.view ? ann.renameCountsOf(props.fid, markFirst.value) : EMPTY))
 const problem = computed<RenameProblem | null>(() => (ann.state ? renameProblem(ann.state, props.fid, typed.value) : 'empty'))
 /** 新名字被再用:别的特征以前叫过、眼下没人叫,写着它的主动引用的处数(没有、或是它自己以前的名字时为 0) */
 const reuse = computed(() => {
@@ -111,14 +114,19 @@ onMounted(() => {
 })
 
 function confirm(): void {
-  if (held.value || problem.value !== null) return
+  if (problem.value !== null) return
   const from = nameNow.value
   const to = trimName(typed.value)
   if (ann.renameFeature(props.fid, typed.value, markFirst.value) !== 'ok') return
-  if (sampleNote.draft) sampleNote.discard()
   peek.renamed(from, to)
   emit('done', to)
+  close()
+}
+
+/** 收起(cancel、Esc、做完):焦点还回打开时的那一行原话。 */
+function close(): void {
   emit('close')
+  returnToNote(back)
 }
 
 const TO_TIP = bi('to: the new 特征名 (Enter confirms, Esc cancels)', 'to：新的特征名（Enter 确认，Esc 不改）')

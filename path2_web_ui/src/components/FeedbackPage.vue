@@ -51,10 +51,11 @@
             <button v-if="g.kind === 'feature'" type="button" class="ann-btn"
                     data-testid="feedback-group-peek" data-feedback-keep
                     :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
-            <!-- rename:特征改名,同特征页的 ✎(见模块说明);组没接上特征、或同名的有几条时点不了 -->
+            <!-- rename:特征改名,同特征页的 ✎(见模块说明);组没接上特征、或同名的有几条时点不了。
+                 data-feedback-keep:作答面板开着时也能改名,点它不算「点面板外」,面板不关 -->
             <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: renaming === g.key }]"
-                    data-testid="feedback-group-rename" :data-on="String(renaming === g.key)"
-                    :disabled="held || g.fids.length !== 1" :title="tipText(renameTip(g))" @click="askRename(g)">rename</button>
+                    data-testid="feedback-group-rename" data-feedback-keep :data-on="String(renaming === g.key)"
+                    :disabled="g.fids.length !== 1" :title="tipText(renameTip(g))" @click="askRename(g)">rename</button>
             <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: confirming === g.key }]"
                     data-testid="feedback-group-to-text" :data-on="String(confirming === g.key)" :disabled="held"
                     :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
@@ -183,7 +184,8 @@
  *   改名」):在组头下开改名的确认(components/FeatureRename.vue,和特征页的 ✎ 同一块、同一个动作、同一批),确认后定位到
  *   新名字的那一组(组名按特征现在的名字取,改名后是新的一组)。同时只开一行(和 all to text 的确认行互相收起)。组没接上
  *   特征(没有特征现在叫、也没有特征以前叫过这些字)、同名的特征有几条(两台机器各建了一条)时点不了,悬停写明;有面板
- *   开着没存时同 all to text。
+ *   开着没存时照样能改名(规格 `.scratch/feature-edit-complete/spec.md` 第一节:开着的草稿跟着换),按钮带
+ *   data-feedback-keep,作答面板开着时点它面板不关。
  * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那处引用指的特征的组展开(收起着的话)、滚到
  *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记;按原子分组时记下的不读,从全部展开起):
@@ -349,10 +351,10 @@ function toText(g: FeedbackGroup): void {
 /** 开着改名确认的那一组(组的 key);没开为 null */
 const renaming = ref<string | null>(null)
 watch(groups, (gs) => { if (renaming.value && !gs.some(g => g.key === renaming.value)) renaming.value = null })
-/** rename:在这一组下开 / 收改名的确认(同时只开一行,all to text 的确认行也收起);有面板开着没存、组没接上特征或同名的
- *  有几条时不做事。 */
+/** rename:在这一组下开 / 收改名的确认(同时只开一行,all to text 的确认行也收起);组没接上特征或同名的有几条时不做事。
+ *  有面板开着没存时照样开(草稿跟着换,见 components/FeatureRename.vue)。 */
 function askRename(g: FeedbackGroup): void {
-  if (held.value || g.fids.length !== 1) return
+  if (g.fids.length !== 1) return
   confirming.value = null
   renaming.value = renaming.value === g.key ? null : g.key
 }
@@ -365,9 +367,9 @@ const RENAME_UNLINKED_TIP = bi('rename: off — these words are not connected to
                                'rename：点不了——这几个字没接上任何特征（没有特征现在叫、也没有特征以前叫过这个名字），没有可改名的特征')
 const RENAME_TWO_TIP = bi('rename: off — more than one 特征 has this name; rename one of them on the features page',
                           'rename：点不了——叫这个名字的特征不止一个；到 features 页给其中一个改名')
-/** rename 按钮的悬停:有面板开着没存、组没接上特征、同名的有几条时写为什么点不了 */
+/** rename 按钮的悬停:组没接上特征、同名的有几条时写为什么点不了 */
 const renameTip = (g: FeedbackGroup): Bi =>
-  (g.fids.length === 0 ? RENAME_UNLINKED_TIP : g.fids.length > 1 ? RENAME_TWO_TIP : heldTip.value ?? RENAME_TIP)
+  (g.fids.length === 0 ? RENAME_UNLINKED_TIP : g.fids.length > 1 ? RENAME_TWO_TIP : RENAME_TIP)
 const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
   + 'hand. Click to turn its 自动匹配 back on: such words count again without marking',
                               'auto_match: false：和这个特征名字一样的字，只有你亲手标的才算。点一下重新打开自动匹配：没标的同样的字'

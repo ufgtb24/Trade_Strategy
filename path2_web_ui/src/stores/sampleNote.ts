@@ -25,6 +25,8 @@
  *   (problems 的 note);拨到和同一个 node 上另一份切法记录相交时存不了(problems 的 cut)。
  *
  * `≠app` 的悬停存后照状态接口给的核对事实,和反馈面板同一份(stores/feedback.ts 的 cutChecks)。
+ * 改名(stores/annotation.ts 的「开着的草稿跟着改名」):有没存的改动时草稿里主动引用它的字跟着换,没有的按存下的重开;
+ * 撤销改名同样。
  * 存(save):Enter 或点 save;条件满足才存,样本与行首拨出的切法记录同一批写(stores/annotation.ts 的 saveSampleNote),
  * 存了按存下的重开一份草稿(切法草稿换成存下的那几份)。dirty 为真表示有没存的改动(内容和存下的不一样,或有切法
  * 记录要写)。
@@ -145,6 +147,15 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   function discard(): void {
     if (draft.value) open(draft.value.sampleId)
   }
+
+  // 改名时草稿跟着换(stores/annotation.ts 的「开着的草稿跟着改名」):有没存的改动的照改名换,没有的按存下的重开
+  ann.registerDraftHost({
+    draft: () => (draft.value ? { kind: 'sample', record: { kind: 'sample', id: draft.value.sampleId }, lines: draft.value.lines,
+                                  fresh: draft.value.fresh } : null),
+    unsaved: () => dirty.value,
+    apply: (c) => { if (draft.value) draft.value = { ...draft.value, lines: c.lines, ...(c.fresh ? { fresh: c.fresh } : {}) } },
+    reopen: discard,
+  })
 
   /** 交给原话编辑器的提示来源:候选、样本的 pattern 与它的 mapping 写了的特征、这个样本(它自己的行不当整行候选);
    *  挑来的整行一律复制;认引用时记录种类是 sample。 */
