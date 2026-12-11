@@ -1,0 +1,17 @@
+## 试验 1：删掉 fold-rows 那一行
+ .test-suite-e2e | 1 -
+ 1 file changed, 1 deletion(-)
+E       AssertionError: .test-suite-e2e 的生成部分与代码不同步：在仓库根目录运行 python3 scripts/e2e_suite_manifest.py 重写后提交
+E         path2_web_ui/e2e/fold-rows.spec.ts 在 .test-suite-e2e 里出现 0 次（单元或「不跑」注释），应恰好 1 次
+E         .test-suite-e2e 提到的单元不存在：cmd:e2e-fold-rows（weight 一行）
+E       assert not ['.test-suite-e2e 的生成部分与代码不同步：在仓库根目录运行 python3 scripts/e2e_suite_manifest.py 重写后提交', 'path2_web_ui/e2e/fold-rows.spec.ts 在 .test-suite-e2e 里出现 0 次（单元或「不跑」注释），应恰好 1 次', '.test-suite-e2e 提到的单元不存在：cmd:e2e-fold-rows（weight 一行）']
+1 failed in 0.66s
+-- 恢复后
+1 passed in 0.63s
+## 试验 2：新加一个空的 spec 文件 zz-empty.spec.ts
+E       AssertionError: .test-suite-e2e 的生成部分与代码不同步：在仓库根目录运行 python3 scripts/e2e_suite_manifest.py 重写后提交
+E         path2_web_ui/e2e/zz-empty.spec.ts 在 .test-suite-e2e 里出现 0 次（单元或「不跑」注释），应恰好 1 次
+E       assert not ['.test-suite-e2e 的生成部分与代码不同步：在仓库根目录运行 python3 scripts/e2e_suite_manifest.py 重写后提交', 'path2_web_ui/e2e/zz-empty.spec.ts 在 .test-suite-e2e 里出现 0 次（单元或「不跑」注释），应恰好 1 次']
+1 failed in 0.65s
+-- 恢复后
+1 passed in 0.64s
