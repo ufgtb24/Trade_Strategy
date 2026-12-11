@@ -33,11 +33,12 @@ TMP=$(mktemp -d /tmp/pt02-old-XXXX)
   echo "product-code-diff $(git -C "$WT" diff --name-only $OLD HEAD -- . ':!.scratch' ':!path2_web_ui/e2e' ':!path2_web_ui/playwright.config.ts' | wc -l) 个文件"
   echo "ports frontend=$FE backend=$BE（ss 核对空着；不是 5171/8001）"
   echo "git-status-before $(git -C "$WT" status --porcelain -- . ':!.scratch' | sha1sum | cut -c1-12)"
+  echo "script-blob $(git -C "$WT" hash-object "$0")（本脚本）；scripts/ 未提交改动 $(git -C "$WT" status --porcelain -- "$HERE" | wc -l) 处"
   echo "specs $*"
 } > "$OUT/state.txt"
 
-rm -rf "$UI/e2e_old"; mkdir -p "$UI/e2e_old"
-git -C "$WT" archive $OLD path2_web_ui/e2e | tar -x -C "$TMP" && cp -r "$TMP/path2_web_ui/e2e/." "$UI/e2e_old/" && rm -rf "$TMP/path2_web_ui"
+rm -rf "${UI:?}/e2e_old"; mkdir -p "$UI/e2e_old"
+git -C "$WT" archive $OLD path2_web_ui/e2e | tar -x -C "$TMP" && cp -r "$TMP/path2_web_ui/e2e/." "$UI/e2e_old/" && rm -rf "${TMP:?}/path2_web_ui"
 cat > "$UI/e2e_old/ports.ts" <<EOF
 // 票 02 复现用：旧 ports.ts 读 configs/path2_web.yaml，这里换成自选的空闲端口
 export const backendPort = $BE
@@ -89,7 +90,7 @@ cd "$WT"
   echo "\$ ls datasets/"; ls datasets/
 } > "$OUT/fixture.log" 2>&1
 kill -KILL -- -$BPID 2>/dev/null; sleep 0.5
-rm -rf "$UI/e2e_old" "$UI/playwright.old.config.ts" "$TMP"
+rm -rf "${UI:?}/e2e_old" "${UI:?}/playwright.old.config.ts" "${TMP:?}"
 # 旧 miss-detection 的夹具若写成了，会在仓库 outputs/ 留一份 29991231T235959.json：查一下，有就记下并删掉
 LEFT=$(ls "$WT/outputs/path2_web/scans/29991231T235959.json" 2>/dev/null)
 {
@@ -98,5 +99,5 @@ LEFT=$(ls "$WT/outputs/path2_web/scans/29991231T235959.json" 2>/dev/null)
   echo "git-status-after $(git -C "$WT" status --porcelain -- . ':!.scratch' | sha1sum | cut -c1-12)"
   echo "tmp-removed $([ -d "$TMP" ] && echo no || echo yes)"
 } >> "$OUT/state.txt"
-[ -n "$LEFT" ] && rm -f "$LEFT"
+[ -n "$LEFT" ] && rm -f "${LEFT:?}"
 echo "old exit=$RC"

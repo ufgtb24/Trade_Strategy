@@ -32,6 +32,7 @@ stop = False
 
 
 def _term(*_):
+    """收到 SIGTERM：本次采样写完就退出。"""
     global stop
     stop = True
 
@@ -40,6 +41,7 @@ signal.signal(signal.SIGTERM, _term)
 
 
 def rd(p: str) -> str | None:
+    """读一个 /proc 或 cgroup 文件的全文；读不到（进程已退出等）返回 None。"""
     try:
         with open(p, 'rb') as fh:
             return fh.read().decode('utf-8', 'replace')
@@ -48,6 +50,7 @@ def rd(p: str) -> str | None:
 
 
 def role_of(cmd: str) -> str:
+    """按命令行给进程归角色（见模块说明）；python 子进程的最终角色由调用方按祖先再定。"""
     if 'workerProcessEntry' in cmd:
         return 'worker'
     if 'annotationBackend.py' in cmd:
@@ -64,6 +67,7 @@ def role_of(cmd: str) -> str:
 
 
 def stat_of(pid: int):
+    """/proc/<pid>/stat 里的 (父进程号, 用户态加内核态 CPU jiffies, 启动时刻)；进程已退出返回 None。"""
     s = rd(f'/proc/{pid}/stat')
     if not s:
         return None
@@ -74,6 +78,7 @@ def stat_of(pid: int):
 
 
 def pss_rss(pid: int):
+    """进程的 (PSS, RSS)，单位 KiB，取自 smaps_rollup。"""
     s = rd(f'/proc/{pid}/smaps_rollup')
     pss = rss = 0
     if s:
@@ -103,6 +108,7 @@ def widx(pid: int, kids: list[int]):
 
 
 def sysstat():
+    """整机 CPU 的 (忙碌 jiffies, 总 jiffies)，取 /proc/stat 第一行，空闲 = idle + iowait。"""
     s = rd('/proc/stat') or ''
     f = [int(x) for x in s.splitlines()[0].split()[1:]]
     idle = f[3] + f[4]
@@ -110,6 +116,7 @@ def sysstat():
 
 
 def meminfo():
+    """整机 MemAvailable（KiB）。"""
     for line in (rd('/proc/meminfo') or '').splitlines():
         if line.startswith('MemAvailable:'):
             return int(line.split()[1])
@@ -117,6 +124,7 @@ def meminfo():
 
 
 def cg_events():
+    """scope 的 memory.events（含 oom、oom_kill 次数）。"""
     d = {}
     for line in (rd(CG + '/memory.events') or '').splitlines():
         k, v = line.split()

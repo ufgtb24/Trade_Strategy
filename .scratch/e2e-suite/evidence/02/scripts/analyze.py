@@ -13,6 +13,8 @@
 - 核数 = scope 的 cpu.stat usage_usec 增量 / 墙钟（不含挪出 scope 的 Chrome 浏览器主进程）；
   本遍以外的负载 = 整机忙碌 jiffies 增量 − scope 的 CPU 增量（含采样器自己与挪出 scope 的 Chrome 主进程）。
 - 内存一律 PSS（共享页按份摊开，相加不重复）；scope 的 memory.peak 另列（含页缓存，不含挪出 scope 的进程）。
+「serial 模式」一列按计时作业所跑的那个提交（raw/S/state.txt 的 commit 行）里的 spec 判：用 git 读、不读工作区，
+spec 以后改了，重跑本脚本结果也不变。
 """
 from __future__ import annotations
 
@@ -20,39 +22,52 @@ import collections
 import json
 import os
 import statistics as st
+import subprocess
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RAW = os.path.join(os.path.dirname(HERE), 'raw')
 OUT = os.path.join(os.path.dirname(HERE), 'analysis.md')
 PASSES = ['S', 'M1', 'M2', 'W7']
-HZ = 100
-UI_E2E = os.path.join(os.path.dirname(HERE), '../../../../path2_web_ui/e2e')
+HZ = 100  # /proc/stat 的 jiffies 每秒个数
+REPO = subprocess.run(['git', '-C', HERE, 'rev-parse', '--show-toplevel'], capture_output=True, text=True, check=True).stdout.strip()
+SKIP_COND = '条件跳过'
+SKIP_NOT_RUN = '没跑到（前例或文件的准备步骤失败）'
+
+# 一次执行（一个用例的一次 run）：用例 id、文件、墙钟秒、状态、workerIndex、parallelIndex、开始与结束时刻（毫秒）
+TestRun = collections.namedtuple('TestRun', 'id file wall status worker par t0 t1')
 
 
 def load(p):
+    """读一遍的原始数据：reporter 的 JSON 行、采样的 JSON 行、state.txt 全文。"""
     rows = [json.loads(l) for l in open(os.path.join(RAW, p, 'timing.jsonl'))]
     samples = [json.loads(l) for l in open(os.path.join(RAW, p, 'samples.jsonl'))]
     state = open(os.path.join(RAW, p, 'state.txt')).read()
     return rows, samples, state
 
 
-def serial_files():
+def serial_files(commit):
+    """commit 里 path2_web_ui/e2e/ 下写了 mode: 'serial' 的 spec 文件名（用 git 读，不读工作区）。"""
+    def git(*a):
+        return subprocess.run(['git', '-C', REPO, *a], capture_output=True, text=True, check=True).stdout
     out = set()
-    for f in os.listdir(UI_E2E):
-        if f.endswith('.spec.ts') and "mode: 'serial'" in open(os.path.join(UI_E2E, f)).read():
-            out.add(f)
+    for path in git('ls-tree', '--name-only', commit, 'path2_web_ui/e2e/').split():
+        if path.endswith('.spec.ts') and "mode: 'serial'" in git('show', f'{commit}:{path}'):
+            out.add(os.path.basename(path))
     return out
 
 
-SERIAL = serial_files()
+RUN_COMMIT = load('S')[2].split('commit ')[1].split()[0]
+SERIAL = serial_files(RUN_COMMIT)
 lines: list[str] = []
 
 
 def emit(s=''):
+    """往 analysis.md 追加一行。"""
     lines.append(s)
 
 
 def table(head, rows):
+    """追加一张 Markdown 表。"""
     emit('| ' + ' | '.join(head) + ' |')
     emit('|' + '---|' * len(head))
     for r in rows:
@@ -61,19 +76,22 @@ def table(head, rows):
 
 
 def mb(kb):
+    """KiB 换成 MiB（取整）。"""
     return round(kb / 1024)
 
 
 class Pass:
+    """一遍运行：reporter 记录（开始、结束、每例、步骤、最终结果）、采样与 state.txt，及由它们算出的量。"""
+
     def __init__(self, name):
         self.name = name
         self.rows, self.samples, self.state = load(name)
         r = self.rows
         self.begin = r[0]
         self.end = [x for x in r if x['ev'] == 'end'][0]
-        self.ms = self.begin['mainStart']
-        self.tb = {x['id'] + f"#{x['retry']}": x for x in r if x['ev'] == 'testBegin'}
-        self.te = {x['id'] + f"#{x['retry']}": x for x in r if x['ev'] == 'testEnd'}
+        self.main_start = self.begin['mainStart']
+        self.begins = {x['id'] + f"#{x['retry']}": x for x in r if x['ev'] == 'testBegin'}
+        self.ends = {x['id'] + f"#{x['retry']}": x for x in r if x['ev'] == 'testEnd'}
         self.final = [x for x in r if x['ev'] == 'final']
         self.steps = [x for x in r if x['ev'] == 'step']
         self.id2file = {x['id']: x['file'] for x in self.final}
@@ -81,17 +99,28 @@ class Pass:
         self.wall = float(self.state.split('wall_sec ')[1].split()[0])
 
     def rel(self, t_ms):
-        return (t_ms - self.ms) / 1000
+        """绝对时刻（毫秒）换成相对主进程起点的秒数。"""
+        return (t_ms - self.main_start) / 1000
+
+    def first_t(self):
+        """第一例开始的时刻（毫秒）。"""
+        return min(b['t'] for b in self.begins.values())
+
+    def last_t(self):
+        """最后一例结束的时刻（毫秒）。"""
+        return max(e['t'] for e in self.ends.values())
 
     def test_walls(self):
+        """每次执行的 TestRun（有开始也有结束的）。"""
         out = []
-        for k, b in self.tb.items():
-            e = self.te.get(k)
+        for k, b in self.begins.items():
+            e = self.ends.get(k)
             if e:
-                out.append((b['id'], b['file'], (e['t'] - b['t']) / 1000, e['status'], b['worker'], b['par'], b['t'], e['t']))
+                out.append(TestRun(b['id'], b['file'], (e['t'] - b['t']) / 1000, e['status'], b['worker'], b['par'], b['t'], e['t']))
         return out
 
     def steps_by(self, title, depth=1):
+        """标题为 title、层级为 depth 的步骤。"""
         return [s for s in self.steps if s['title'] == title and s['depth'] == depth]
 
     def browser_steps(self):
@@ -107,24 +136,28 @@ class Pass:
             (close if inside else launch).append(s)
         return launch, close
 
+    @staticmethod
+    def label(final):
+        """一个用例的最终结果：expected / unexpected / flaky，或两种跳过之一（跑了一会儿才跳的是条件跳过；
+        时长为 0 或没有执行记录的是没跑到）。"""
+        res = final['results'][-1] if final['results'] else None
+        if res is None or (final['outcome'] == 'skipped' and res['dur'] == 0):
+            return SKIP_NOT_RUN
+        if final['outcome'] == 'skipped':
+            return SKIP_COND
+        return final['outcome']
+
     def outcome_counts(self):
-        c = collections.Counter()
-        for f in self.final:
-            if not f['results']:
-                c['did not run'] += 1
-            elif f['outcome'] == 'skipped':
-                st_ = f['results'][-1]['status']
-                c['skipped（串行文件前例失败，没跑）' if f['results'][-1]['dur'] == 0 else 'skipped（条件跳过）'] += 1
-            else:
-                c[f['outcome']] += 1
-        return c
+        """各种最终结果的用例数。"""
+        return collections.Counter(self.label(f) for f in self.final)
 
     def files(self):
+        """每个文件：例数、首例开始与末例结束时刻、用到的 worker、beforeAll / afterAll / 起浏览器 / Worker Cleanup 各次秒数。"""
         fs = collections.defaultdict(lambda: {'n': 0, 't0': 1e30, 't1': 0, 'walls': 0.0, 'workers': set(), 'par': set()})
-        for tid, f, w, stt, wi, pi, t0, t1 in self.test_walls():
-            d = fs[f]
-            d['n'] += 1; d['t0'] = min(d['t0'], t0); d['t1'] = max(d['t1'], t1); d['walls'] += w
-            d['workers'].add(wi); d['par'].add(pi)
+        for w in self.test_walls():
+            d = fs[w.file]
+            d['n'] += 1; d['t0'] = min(d['t0'], w.t0); d['t1'] = max(d['t1'], w.t1); d['walls'] += w.wall
+            d['workers'].add(w.worker); d['par'].add(w.par)
         for s in self.steps_by('beforeAll hook'):
             fs[self.id2file[s['id']]].setdefault('ba', []).append(s['dur'] / 1000)
         for s in self.steps_by('afterAll hook'):
@@ -136,6 +169,7 @@ class Pass:
         return fs
 
     def cpu(self):
+        """本遍 scope 的 CPU 秒数合计，以及逐秒的本遍核数、本遍以外的负载（核）。"""
         s = [x for x in self.samples if x['cg_cpu_usec'] is not None]
         cores, other = [], []
         for a, b in zip(s, s[1:]):
@@ -149,6 +183,9 @@ class Pass:
         return tot, cores, other
 
     def mem(self):
+        """内存峰值：(整遍 PSS 峰值, 峰值时各角色 PSS, 峰值时 worker 数, 时刻)、主进程 + 开发服务峰值、
+        各 worker 子树峰值（PSS, 构成, 时刻, parallelIndex）、挪出 scope 的 PSS 峰值、scope memory.peak、
+        整机可用内存最低、oom_kill 次数。"""
         peak_tot = (0, None)
         peak_mainvite = 0
         per_worker = {}
@@ -186,13 +223,10 @@ emit()
 rows = []
 for n, p in P.items():
     c = p.outcome_counts()
-    first = min(b['t'] for b in p.tb.values())
-    last = max(e['t'] for e in p.te.values())
     rows.append([n, p.begin['workers'], round(p.wall, 1), round(p.end['dur'] / 1000, 1),
-                 round(p.rel(first), 2), round(p.wall - p.rel(last), 2),
+                 round(p.rel(p.first_t()), 2), round(p.wall - p.rel(p.last_t()), 2),
                  c.get('expected', 0), c.get('unexpected', 0), c.get('flaky', 0),
-                 c.get('skipped（条件跳过）', 0), c.get('skipped（串行文件前例失败，没跑）', 0) + c.get('did not run', 0),
-                 sum(c.values())])
+                 c.get(SKIP_COND, 0), c.get(SKIP_NOT_RUN, 0), sum(c.values())])
 table(['遍', 'worker 数', '总墙钟 s（state.txt）', 'Playwright 自报 s', '主进程起点→第一例开始 s', '最后一例结束→退出 s',
        '通过', '失败', '重试后过', '条件跳过', '没跑到', '合计'], rows)
 
@@ -207,16 +241,11 @@ for n, p in P.items():
             continue
         k = (f['file'], f['line'])
         keys.setdefault(k, {'title': f['title']})
-        res = f['results'][-1] if f['results'] else None
-        if not res:
-            keys[k][n] = 'did not run'
-        elif res['status'] == 'skipped':
-            keys[k][n] = 'skipped' + ('（条件跳过）' if res['dur'] > 0 else '（前例失败）')
-        else:
-            keys[k][n] = res['status']
+        lab = p.label(f)
+        keys[k][n] = f['results'][-1]['status'] if lab in ('unexpected', 'flaky') else lab
 errs = {}
 for n, p in P.items():
-    for e in p.te.values():
+    for e in p.ends.values():
         if e['status'] not in ('passed', 'skipped'):
             k = (e['file'], p.id2title[e['id']][0])
             errs.setdefault(k, {})[n] = (e.get('err') or '').split('\n')[0][:160]
@@ -235,15 +264,14 @@ S = P['S']
 emit('## 3. 单进程（S）一遍的时间分解')
 emit()
 walls = S.test_walls()
-sum_walls = sum(w[2] for w in walls)
+sum_walls = sum(w.wall for w in walls)
 ba = sum(s['dur'] for s in S.steps_by('beforeAll hook')) / 1000
 aa = sum(s['dur'] for s in S.steps_by('afterAll hook')) / 1000
 be = sum(s['dur'] for s in S.steps_by('beforeEach hook')) / 1000
 launch, close = S.browser_steps()
 br = sum(s['dur'] for s in launch if s['depth'] == 1) / 1000   # 嵌在 beforeAll / beforeEach 里的已算在那两项
 wcl = sum(s['dur'] for s in S.steps_by('Worker Cleanup', 0)) / 1000
-first = min(b['t'] for b in S.tb.values())
-last = max(e['t'] for e in S.te.values())
+first, last = S.first_t(), S.last_t()
 gaps = (last - first) / 1000 - sum_walls
 table(['项', '秒', '占总墙钟'], [
     ['总墙钟', round(S.wall, 1), '100%'],
@@ -271,11 +299,11 @@ ba_by_id = collections.defaultdict(float)
 for s in S.steps_by('beforeAll hook'):
     ba_by_id[s['id']] += s['dur'] / 1000
 rows = []
-for tid, f, w, stt, wi, pi, t0, t1 in sorted(walls, key=lambda x: -x[2])[:15]:
-    rows.append([f'`{f}:{S.id2title[tid][0]}`', S.id2title[tid][1][:50], round(w, 1), round(ba_by_id.get(tid, 0), 1), stt])
+for w in sorted(walls, key=lambda x: -x.wall)[:15]:
+    rows.append([f'`{w.file}:{S.id2title[w.id][0]}`', S.id2title[w.id][1][:50], round(w.wall, 1), round(ba_by_id.get(w.id, 0), 1), w.status])
 table(['用例', '标题（截断）', '墙钟 s', '其中 beforeAll s', '结果'], rows)
-emit(f'用例墙钟分布（S，{len(walls)} 次执行）：中位数 {st.median(w[2] for w in walls):.1f} s，'
-     f'最长 5% 占用例总墙钟的 {sum(sorted((w[2] for w in walls), reverse=True)[:max(1, len(walls) // 20)]) / sum_walls:.1%}。')
+emit(f'用例墙钟分布（S，{len(walls)} 次执行）：中位数 {st.median(w.wall for w in walls):.1f} s，'
+     f'最长 5% 占用例总墙钟的 {sum(sorted((w.wall for w in walls), reverse=True)[:max(1, len(walls) // 20)]) / sum_walls:.1%}。')
 emit()
 
 # ---------- 4. 每个文件 ----------
@@ -288,7 +316,7 @@ for f, d in sorted(fsS.items(), key=lambda x: -(x[1]['t1'] - x[1]['t0'])):
     rows.append([f'`{f}`', d['n'], '是' if f in SERIAL else '', round((d['t1'] - d['t0']) / 1000, 1),
                  round(sum(d.get('ba', [])), 1), len(d.get('ba', [])), len(d['workers'])]
                 + [round((fsM[n][f]['t1'] - fsM[n][f]['t0']) / 1000, 1) for n in ['M1', 'M2', 'W7']])
-table(['文件', '例数', "serial 模式", 'S 墙钟 s', 'S beforeAll s', 'beforeAll 次数', 'S 用到的 worker 数（>1 = 出错重起）',
+table(['文件', '例数', f"serial 模式（按 {RUN_COMMIT[:8]} 的 spec）", 'S 墙钟 s', 'S beforeAll s', 'beforeAll 次数', 'S 用到的 worker 数（>1 = 出错重起）',
        'M1 墙钟 s', 'M2 墙钟 s', 'W7 墙钟 s'], rows)
 tot_files = sum((d['t1'] - d['t0']) / 1000 for d in fsS.values())
 emit(f'S 各文件墙钟之和 {tot_files:.1f} s；serial 模式文件 {sum(1 for f in fsS if f in SERIAL)} 个，墙钟之和 '
@@ -304,11 +332,9 @@ for n, p in P.items():
     fs = p.files()
     longest = max(fs.items(), key=lambda x: x[1]['t1'] - x[1]['t0'])
     lastf = max(fs.items(), key=lambda x: x[1]['t1'])
-    busy = sum(w[2] for w in p.test_walls())
-    par = len({w[5] for w in p.test_walls() if w[5] >= 0})  # 串行文件里前例失败没跑的例 parallelIndex 为 -1
-    first = min(b['t'] for b in p.tb.values())
-    last = max(e['t'] for e in p.te.values())
-    span = (last - first) / 1000
+    busy = sum(w.wall for w in p.test_walls())
+    par = len({w.par for w in p.test_walls() if w.par >= 0})  # 没跑到的例 parallelIndex 为 -1
+    span = (p.last_t() - p.first_t()) / 1000
     q = sorted(cores)
     rows.append([n, p.begin['workers'], round(p.wall, 1), round(tot, 0), round(tot / p.wall, 1),
                  round(q[int(len(q) * 0.95)], 1), round(max(cores), 1),
@@ -320,14 +346,12 @@ table(['遍', 'worker 数', '总墙钟 s', 'scope CPU 秒', '平均核数', '核
 
 for n in ['M1', 'M2', 'W7']:
     p = P[n]
-    first = min(b['t'] for b in p.tb.values())
     # 每 10 秒里同时在跑用例的 worker 数
     walls_ = p.test_walls()
     pts = []
-    t = first
-    lastt = max(w[7] for w in walls_)
-    while t < lastt:
-        pts.append(sum(1 for w in walls_ if w[6] <= t < w[7]))
+    t = p.first_t()
+    while t < p.last_t():
+        pts.append(sum(1 for w in walls_ if w.t0 <= t < w.t1))
         t += 10_000
     emit(f'- {n} 每 10 秒同时在跑用例的 worker 数：' + ' '.join(map(str, pts)))
 emit()

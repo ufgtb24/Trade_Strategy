@@ -19,11 +19,11 @@
 | `annotate-rally-random.spec.ts:265` | 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置 | failed | failed | failed | failed |
 | `feedback.spec.ts:487` | 反馈(new_step + 手写 mapping,CRNC) › 反馈带三种颜色、会话标签、侧栏排序;annotate  | passed | failed | passed | passed |
 | `miss-detection-walkthrough.spec.ts:164` | 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt( | failed | failed | failed | failed |
-| `miss-detection-walkthrough.spec.ts:205` | 入口 B · 拓扑面板点 burst→tb edge → PairListCard 出 miss_reasons 分布( | skipped（前例失败） | skipped（前例失败） | skipped（前例失败） | skipped（前例失败） |
-| `miss-detection-walkthrough.spec.ts:225` | 入口 D · shift+click burst+tb marker → PairDetailCard 出 4 subc | skipped（前例失败） | skipped（前例失败） | skipped（前例失败） | skipped（前例失败） |
-| `miss-detection-walkthrough.spec.ts:245` | 入口 D · 反向 shift+click(tb → burst)→ auto swap 提示 + 撤回按钮(LIXT) | skipped（前例失败） | skipped（前例失败） | skipped（前例失败） | skipped（前例失败） |
-| `miss-detection-walkthrough.spec.ts:274` | 入口 E · scan-top-miss workflow → markdown 榜含 DGNX | skipped（前例失败） | skipped（前例失败） | skipped（前例失败） | skipped（前例失败） |
-| `sidebar-chart-focus.spec.ts:92` | 点 ▼ 选中叠着几次的那一天:这天几行黑粗边、蓝条只挂 ↓ 第一个;↓ 进到其中一次只剩那一行 | skipped（条件跳过） | skipped（条件跳过） | skipped（条件跳过） | skipped（条件跳过） |
+| `miss-detection-walkthrough.spec.ts:205` | 入口 B · 拓扑面板点 burst→tb edge → PairListCard 出 miss_reasons 分布( | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） |
+| `miss-detection-walkthrough.spec.ts:225` | 入口 D · shift+click burst+tb marker → PairDetailCard 出 4 subc | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） |
+| `miss-detection-walkthrough.spec.ts:245` | 入口 D · 反向 shift+click(tb → burst)→ auto swap 提示 + 撤回按钮(LIXT) | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） |
+| `miss-detection-walkthrough.spec.ts:274` | 入口 E · scan-top-miss workflow → markdown 榜含 DGNX | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） | 没跑到（前例或文件的准备步骤失败） |
+| `sidebar-chart-focus.spec.ts:92` | 点 ▼ 选中叠着几次的那一天:这天几行黑粗边、蓝条只挂 ↓ 第一个;↓ 进到其中一次只剩那一行 | 条件跳过 | 条件跳过 | 条件跳过 | 条件跳过 |
 
 各遍首条错误（第一行，截断）：
 
@@ -83,7 +83,7 @@ beforeAll 共 52 次。起浏览器 7 次，合计 0.64 s（各次 89, 116, 91, 
 
 ## 4. 每个文件（按 S 的墙钟排序）
 
-| 文件 | 例数 | serial 模式 | S 墙钟 s | S beforeAll s | beforeAll 次数 | S 用到的 worker 数（>1 = 出错重起） | M1 墙钟 s | M2 墙钟 s | W7 墙钟 s |
+| 文件 | 例数 | serial 模式（按 a16657e9 的 spec） | S 墙钟 s | S beforeAll s | beforeAll 次数 | S 用到的 worker 数（>1 = 出错重起） | M1 墙钟 s | M2 墙钟 s | W7 墙钟 s |
 |---|---|---|---|---|---|---|---|---|---|
 | `feedback.spec.ts` | 10 |  | 102.4 | 3.0 | 1 | 1 | 139.4 | 137.4 | 121.8 |
 | `sample-note.spec.ts` | 8 | 是 | 50.7 | 1.5 | 1 | 1 | 73.9 | 73.8 | 63.4 |
