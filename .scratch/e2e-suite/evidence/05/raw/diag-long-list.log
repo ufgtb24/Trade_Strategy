@@ -1,0 +1,10 @@
+Running 2 tests using 1 worker
+DIAG05 dump mid {"n":25,"thead":59.59375,"head":["vpad:5724px:5724","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","vpad:7155px:7155"]}
+DIAG05 dpr1 mid before={"st":6000,"sh":13559,"ch":167,"rowH":26.5} after={"st":6000,"sh":13559}
+DIAG05 dump bottom {"n":16,"thead":59.59375,"head":["vpad:13095px:13095","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","row:-:27"]}
+DIAG05 dpr1 bottom before={"st":13392,"sh":13560,"ch":167,"rowH":26.5} after={"st":13392,"sh":13560}
+DIAG05 dump mid {"n":25,"thead":59.59375,"head":["vpad:5724px:5724","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","vpad:7155px:7155"]}
+DIAG05 dpr1.25 mid before={"st":6000,"sh":13559,"ch":167,"rowH":26.5} after={"st":6000,"sh":13559}
+DIAG05 dump bottom {"n":16,"thead":59.59375,"head":["vpad:13095px:13095","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","row:-:27"]}
+DIAG05 dpr1.25 bottom before={"st":13392,"sh":13560,"ch":167,"rowH":26.5} after={"st":13392,"sh":13560}
+  2 passed (7.9s)

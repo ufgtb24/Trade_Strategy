@@ -350,9 +350,11 @@ const botPad = computed(() => Math.max(0, (filteredSortedRows.value.length - end
 // 每 pid 的 sub-cell 数(colspan 用):所有 pid 同 shape,忽略参数,返回全局 visibleFields 数
 const fieldCountFor = (_pid: string) => visibleFields.value.size
 
-/** 量一行数据行(不量补白行、探索对照行)的实际高度写进 rowH;量出 0(藏起、还没渲染)不动。 */
+/** 量一行数据行(不量补白行、探索对照行)的实际高度写进 rowH;量出 0(藏起、还没渲染)不动。
+ *  表格边框是合并的:紧跟在补白行(没有边框)后面的那一行少分到半条边框、矮半个像素,所以有第二行时量第二行。 */
 function measureRowH() {
-  const tr = tbodyEl.value?.querySelector('tr:not(.vpad):not(.preview-row)')
+  const rows = tbodyEl.value?.querySelectorAll('tr:not(.vpad):not(.preview-row)')
+  const tr = rows?.[Math.min(1, rows.length - 1)]
   const h = tr ? tr.getBoundingClientRect().height : 0
   if (h > 0) rowH.value = h
 }
