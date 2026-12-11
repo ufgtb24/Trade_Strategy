@@ -1332,7 +1332,7 @@ function featLine(it: HintItem): string {
   return hint.mode === 'trigger' ? '' : 'ln-feat is-nodef'
 }
 /** 提示的上下文:来源给的 pattern 等,加上这一行挂的 node */
-const ctxOf = ({ pool: _pool, kind: _kind, ...scope }: HintSource, line: DraftLine): HintCtx =>
+const ctxOf = ({ pool: _pool, ...scope }: HintSource, line: DraftLine): HintCtx =>
   ({ ...scope, nodes: line.nodes.map(b => b.node) })
 /** 选中了一段能标成特征的字时:那一行、选中的字与提示来源;别的时候为 null(下面两项共用) */
 const markSel = computed(() => {

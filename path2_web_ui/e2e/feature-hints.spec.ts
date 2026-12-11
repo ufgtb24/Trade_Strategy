@@ -16,8 +16,9 @@ import { drawOnKline, routeTo, startBackend, stopBackend, type Backend } from '.
  *    敲「不稳定」输入框下面看得到「稳定」(contained)和它在框里、原话里各用了几处(截图 box-naming-seen.png);
  *    敲的字含着全部 6 个特征的名字时只列 5 条;
  *    敲「持续阴跌」看得到它在原话里用过 2 处(same_name),回车后框用的就是它,特征没有多一条。
- * 2. 写原话时(S1 的 note,打 `[`):一列特征,种类都是 feature,W底 用到的在前(这一层不分只在反馈里的),同档按
- *    处数、最近用过;新形 什么都没用过(S2):全部特征按全局处数排。
+ * 2. 写样本原话时(S1 的 note,打 `[`):一列特征,种类都是 feature,W底 用到的在前,用到的里只在反馈原话里用到的
+ *    「持续阴跌」排在有框、属性、mapping 的后面(同起名);同档按框数、属性数加样本原话里的处数(上一条给新框起名
+ *    「持续阴跌」后它有 1 个框)、最近用过;新形 什么都没用过(S2):全部特征按全局这些处数排。
  * 3. 敲「持续」挑「持续阴跌」:插进去的是主动引用;敲「不稳定」:列出「稳定」(contained)和 box×0 · attr×0 · words×3,
  *    它只是信息,移不到、Enter 不挑(截图 feature-hints-seen.png);选中「不稳定」这几个字(要标成特征时)工具行下面
  *    同样列出它、不盖住 to feature(截图 mark-seen.png);
@@ -211,16 +212,16 @@ test.describe('提示列表一列特征、看得见已有的(CRNC,annotate)', ()
     expect(st.features.map((f: any) => f.name).sort()).toEqual(['回踩', '平台', '持续阴跌', '横盘', '稳定', '缩量'].sort())
   })
 
-  test('写原话时:一列特征,W底 用到的在前、同档按处数与最近用过;什么都没用过的 pattern 按全局处数排', async ({ page }) => {
+  test('写样本原话时:一列特征,W底 用到的在前、只在反馈里用到的排后,同档按样本这边的处数与最近用过;什么都没用过的 pattern 按全局样本这边的处数排', async ({ page }) => {
     await open(page)
     await typeAtEnd(page, S1, '，[')
     await expect(smp(page).getByTestId('sample-hints')).toHaveAttribute('data-mode', 'trigger')
     expect(await hints(page).evaluateAll(els => els.map(e => e.getAttribute('data-kind')))).toEqual(Array(6).fill('feature'))
-    expect(await texts(page)).toEqual(['持续阴跌', '横盘', '缩量', '平台', '稳定', '回踩'])
+    expect(await texts(page)).toEqual(['横盘', '缩量', '平台', '持续阴跌', '稳定', '回踩'])
     await discard(page)
     await open(page, FRESH)
     await typeAtEnd(page, S2, '，[')
-    expect(await texts(page)).toEqual(['稳定', '持续阴跌', '横盘', '缩量', '回踩', '平台'])
+    expect(await texts(page)).toEqual(['持续阴跌', '横盘', '缩量', '稳定', '回踩', '平台'])
     await discard(page)
   })
 

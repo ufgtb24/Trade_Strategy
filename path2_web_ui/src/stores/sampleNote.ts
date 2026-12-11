@@ -159,7 +159,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   })
 
   /** 交给原话编辑器的提示来源:候选、样本的 pattern 与它的 mapping 写了的特征、这个样本(它自己的行不当整行候选);
-   *  挑来的整行一律复制;认引用时记录种类是 sample。 */
+   *  挑来的整行一律复制;记录种类是 sample(认引用照它;特征按样本里用过的排前,见 annotate/hints.ts「写在哪一边」)。 */
   const hints = computed<HintSource | null>(() => {
     const d = draft.value
     const pattern = d ? sampleOf(d)?.pattern ?? null : null
