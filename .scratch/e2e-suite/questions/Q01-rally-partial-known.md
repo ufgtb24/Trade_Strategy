@@ -1,6 +1,6 @@
 # 页面测试清单：`annotate-rally-random` 一个文件里有两例旧失败，按整个文件登记会盖住同文件另外三例
 
-Status: open
+Status: resolved
 Blocks: 03
 Raised: 2026-12-11 ticket-03
 Recommended: 修掉这两例
@@ -87,3 +87,4 @@ Recommended: 修掉这两例
 ## Comments
 
 - 2026-12-11 ticket-03 提出。票 03 不依赖答案的部分（清单、同步检查、执行者说明、第一遍照清单跑）照做，答复前不登记这个文件。
+- 2026-12-11 调度会话：用户选 A，问题改 resolved。spec 的票表与 C3 已由写规格的会话照「选 A 时改 spec 的措辞」改好，修复票是票 05（13b5c1b9，Blocked by 03）。票 03 在做，未开始的被挡票没有；已转告票 03：`annotate-rally-random` 先按整个文件登记，原因写明「由票 05 删掉」。
