@@ -1,0 +1,4 @@
+06:16:24 READY ports=[15171, 18001]
+06:16:25 CONNECT port=18001 from=::1 first=b'GET /positive-control-v4v6 HTTP/1.1\r\nHost: localhost:18001\r\nUser-Agent: curl/8.5.0\r\nAccept: */*\r\n\r\n'
+06:16:25 CONNECT port=15171 from=127.0.0.1 first=b'GET /positive-control-v4 HTTP/1.1\r\nHost: 127.0.0.1:15171\r\nUser-Agent: curl/8.5.0\r\nAccept: */*\r\n\r\n'
+06:16:25 CONNECT port=18001 from=::1 first=b'GET /positive-control-v6 HTTP/1.1\r\nHost: [::1]:18001\r\nUser-Agent: curl/8.5.0\r\nAccept: */*\r\n\r\n'

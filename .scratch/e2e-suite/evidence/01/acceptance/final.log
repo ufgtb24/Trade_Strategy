@@ -1,0 +1,139 @@
+
+Running 55 tests using 2 workers
+
+  ✓   1 e2e/annotate-compare.spec.ts:119:3 › compare / app 叠画(bo_only + 手写 mapping) › compare 是主视图那张图 + 标注层:event、hit 都画出来,⇣ / unmapped / diagnose,聚焦样本与 →,Delete 删不到框,不越过 2025-12-31;没有 mapping 的 pattern 下 compare 是灰的 (3.7s)
+  ✓   2 e2e/annotate-boxes.spec.ts:30:3 › 画框、起名与词表 › 拖框起名刷新后还在;轨上拖出带名字的框;改起止;属性回到 null;子框轨;改名处处生效;合并预览与拆回 (6.0s)
+  ✓   4 e2e/annotate-boxes.spec.ts:157:3 › 画框、起名与词表 › 工具默认不亮:拖动是平移;Shift+B 点亮,画完一个就熄;Esc 只熄工具不清选中;框边不亮时拖不动 (1.9s)
+  ✓   5 e2e/annotate-boxes.spec.ts:212:3 › 画框、起名与词表 › 选中框按 Delete 删框;焦点在输入框里时不删 (1.8s)
+  ✓   6 e2e/annotate-boxes.spec.ts:269:3 › 冲突与指纹不符 › 两种提示各出现一次,图照常显示;冲突看过后不再出现 (964ms)
+  ✓   7 e2e/annotate-open-by-symbol.spec.ts:61:3 › 按代码打开 · annotate › 副本里的代码回车打开:K 线止于 2025-12-31、只有 K 线和成交量;副本里没有的代码报 not_found (584ms)
+  ✓   8 e2e/annotate-open-by-symbol.spec.ts:98:3 › 按代码打开 · annotate › 现有扫描入口照旧能用:在 scan 档打开扫描;按代码打开切到 annotate;点 scan 回到扫描视图、从扫描列表选股 (1.5s)
+  ✓   9 e2e/annotate-open-by-symbol.spec.ts:140:3 › 按代码打开 · annotate › 后端:非法代码 400,不存在 404 (52ms)
+  ✓   3 e2e/annotate-compare.spec.ts:301:3 › compare / app 叠画(bo_only + 手写 mapping) › compare 下用样本卡、代码输入、random、左栏 rally 换股票不退出 compare;链接进来落在 annotate (13.7s)
+  ✓  10 e2e/annotate-rally-random.spec.ts:126:3 › 找图 · 左栏 rally / random 与顶栏 random › rally:打开页面就在左栏 rally 页;点一行 → 留在 annotate,图停在那段涨之前、看得见那段涨,止于 2025-12-31;PageDown 换到下一行 (647ms)
+  ✓  12 e2e/annotate-rally-random.spec.ts:163:3 › 找图 · 左栏 rally / random 与顶栏 random › random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档 (1.3s)
+  ✘  13 e2e/annotate-rally-random.spec.ts:202:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 (468ms)
+  ✓  11 e2e/columns.spec.ts:132:3 › 左右栏的收起与拖宽 › 左栏抽屉:拖窄从靠图一侧遮列、代码列最后遮,拖到最窄停住不收起,没有横向滚动条;换到窄页跟着缩、换回来恢复 (14.3s)
+  ✓  15 e2e/columns.spec.ts:182:3 › 左右栏的收起与拖宽 › 右栏拖宽:标注侧栏、诊断侧栏拖窄后内容换行、字段名完整,拖到最窄就停 (3.6s)
+  ✓  16 e2e/columns.spec.ts:252:3 › 左右栏的收起与拖宽 › 右栏收着时选中框、画新框都不打开,焦点不掉进看不见的起名框;Shift+R 打开后停在 selection 页、显示那个新框 (1.4s)
+  ✓  17 e2e/columns.spec.ts:288:3 › 左右栏的收起与拖宽 › 只藏不拆:charts 页的滚动位置、note 打了一半的字都留着;左栏收着时 PageUp / PageDown 照样换图 (1.4s)
+  ✓  18 e2e/columns.spec.ts:332:3 › 左右栏的收起与拖宽 › 记忆:收起状态和三份宽度在换股、切档、刷新后都还在,三份宽度互不影响 (3.7s)
+  ✓  19 e2e/columns.spec.ts:382:3 › 左右栏的收起与拖宽 › 图:收起左右栏前后日期范围不变、框和三角仍对着 K 线;拖边不平移、不画框,点亮的 box 还亮着 (1.9s)
+  ✓  20 e2e/columns.spec.ts:431:3 › scan 档扫描列表 › 左栏收着时,scan 档扫描列表的 PageUp / PageDown 照样换图 (1.5s)
+  ✓  14 e2e/annotate-rally-random.spec.ts:238:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到 scan 档再切回来:找图清单的页签和滚动位置都还在 (894ms)
+  ✘  22 e2e/annotate-rally-random.spec.ts:265:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 (1.2s)
+  ✓  21 e2e/feedback-atom-peek.spec.ts:221:3 › 对照窗(new_step + 手写 mapping,CRNC 与 AAPL) › 不打扰:翻遍各处再关掉,面板、草稿、主图股票都和打开前一样,没有让 app 重跑;页头、原话、图上的标记逐处对上 (4.4s)
+  ✓  23 e2e/feedback.spec.ts:487:3 › 反馈(new_step + 手写 mapping,CRNC) › 反馈带三种颜色、会话标签、侧栏排序;annotate 下只有侧栏 feedback 页、app 下没有反馈;Shift+F 只在 compare 生效 (4.3s)
+  ✓  24 e2e/feedback-atom-peek.spec.ts:327:3 › 对照窗(new_step + 手写 mapping,CRNC 与 AAPL) › 三个入口打开同一个窗;从提示列表的处数打开不挑中那一条、之后照常能挑;Esc 先收提示、再关窗、再关面板 (4.1s)
+  ✓  26 e2e/feedback-atom-peek.spec.ts:378:3 › 对照窗(new_step + 手写 mapping,CRNC 与 AAPL) › 拖页头移动、拖右下角调大小、滚轮缩放、拖动平移;关掉重开、刷新后重开,位置与大小照旧 (6.3s)
+  ✓  27 e2e/feedback-atom-peek.spec.ts:437:3 › 对照窗(new_step + 手写 mapping,CRNC 与 AAPL) › 读不到行情:窗里写明原因,面板照旧开着;翻到别处照常画图 (3.0s)
+  ✓  28 e2e/fold-rows.spec.ts:58:1 › 族行、当前日竖线、←/→ 与 Esc (2.9s)
+  ✓  25 e2e/feedback.spec.ts:641:3 › 反馈(new_step + 手写 mapping,CRNC) › 点 ▼ / 格 / 族 / 记号只选中,Enter 或显示栏 feedback 弹面板(竖带、默认落点、拖页头;一打开就是 issues / nodes / note);不抢焦点、Esc 先关面板、点别处关、按钮上 Enter 也保存;只点 node 不写 note 存不了;同范围打开那条、改、删与撤销;选中的框被取消;node 按钮悬停 band 加亮 (15.7s)
+  ✓  29 e2e/fold-rows.spec.ts:167:1 › 点一格:选中那个 event、粗框、当前日;点共用的阶跃格:选中的是这个 event、用到它的几次照常 (2.0s)
+  ✓  31 e2e/fold-rows.spec.ts:252:1 › 副图竖直放大:副图变高、主图变矮;族行数不变、行高按倍数变 (2.6s)
+  ✓  30 e2e/feedback.spec.ts:974:3 › 反馈(new_step + 手写 mapping,CRNC) › 双击 ▼ / 族 / 反馈记号 = 选中再按 Enter:直接弹对它的面板;面板开着时双击另一个 ▼ 换成它的;双击 event、K 线不弹(之前选中着 ▼ 也不弹) (6.7s)
+  ✓  32 e2e/hit-event-disambig.spec.ts:57:1 › 选中一个东西 → 显示栏写它是什么;选中的是共用的 event 时 ← / → 键槽写 into buys ×n,→ 进到其中一天 (1.1s)
+  ✓  34 e2e/hit-event-disambig.spec.ts:97:1 › Esc 往外退一层,退到头再按才清空:显示栏九格写回 —,条本身留着 (1.1s)
+  ✓  35 e2e/hit-event-disambig.spec.ts:128:1 › 切股清空选中 (1.0s)
+Traceback (most recent call last):
+  File "/home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py", line 112, in <module>
+    main()
+  File "/home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py", line 83, in main
+    per_pattern_out = _analyze_symbol(spec, params, symbol)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py", line 63, in _analyze_symbol
+    win = pd.read_pickle(pkl_path).reset_index()
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yu/PycharmProjects/Trade_Strategy-01-isolation/.venv/lib/python3.12/site-packages/pandas/io/pickle.py", line 185, in read_pickle
+    with get_handle(
+         ^^^^^^^^^^^
+  File "/home/yu/PycharmProjects/Trade_Strategy-01-isolation/.venv/lib/python3.12/site-packages/pandas/io/common.py", line 882, in get_handle
+    handle = open(handle, ioargs.mode)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/yu/PycharmProjects/Trade_Strategy-01-isolation/datasets/pkls/DGNX.pkl'
+  ✘  36 e2e/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX) (0ms)
+  -  37 e2e/miss-detection-walkthrough.spec.ts:205:1 › 入口 B · 拓扑面板点 burst→tb edge → PairListCard 出 miss_reasons 分布(LIXT)
+  -  38 e2e/miss-detection-walkthrough.spec.ts:225:1 › 入口 D · shift+click burst+tb marker → PairDetailCard 出 4 subcheck(LIXT)
+  -  39 e2e/miss-detection-walkthrough.spec.ts:245:1 › 入口 D · 反向 shift+click(tb → burst)→ auto swap 提示 + 撤回按钮(LIXT)
+  -  40 e2e/miss-detection-walkthrough.spec.ts:274:1 › 入口 E · scan-top-miss workflow → markdown 榜含 DGNX
+  ✓  41 e2e/scan-tier.spec.ts:95:3 › 顶栏 mode 四档与 scan 档 › 没加载扫描时 scan 落在 no_scan;进出 scan 时股票照规矩带 (2.9s)
+  ✓  33 e2e/feedback.spec.ts:1028:3 › 反馈(new_step + 手写 mapping,CRNC) › feedback 工具:点亮与熄灭;没有买点的范围不弹、提示 no buy in range;拖完松手面板还在;拖竖带的边把以前存下的带 dag 的那条改成 range (10.1s)
+  ✓  42 e2e/scan-tier.spec.ts:139:3 › 顶栏 mode 四档与 scan 档 › 扫描专用的按键与控件在前三档不起作用、scan 档照旧;休眠草稿横幅不出现在 compare (2.2s)
+  ✓  44 e2e/shift-copy-dates.spec.ts:175:3 › 主图上按住 Shift 复制一天、一段(四档) › annotate、compare:Shift+点 / 拖复制,选中与视窗不变;box、feedback 工具亮着照样复制;不按 Shift 照旧平移、取消选中 (4.2s)
+  ✓  43 e2e/feedback.spec.ts:1148:3 › 反馈(new_step + 手写 mapping,CRNC) › 侧栏点行跳到 compare、竖线停在范围起点并选中那条;落在 compare 的链接;落不成时提示;行上 delete (9.4s)
+  ✓  45 e2e/shift-copy-dates.spec.ts:271:3 › 主图上按住 Shift 复制一天、一段(四档) › app、scan:Shift+点 / 拖复制,选中与视窗不变;「框选」亮着不发查询;Shift+点记号照旧配对查询 (4.6s)
+  ✓  46 e2e/feedback.spec.ts:1221:3 › 反馈(new_step + 手写 mapping,CRNC) › annotate 下侧栏 feedback 页:不进 compare 也取到状态,点行切进 compare;刷新后回到 compare、那只股票、feedback 页 (2.2s)
+  ✓  48 e2e/feedback.spec.ts:1248:3 › 反馈(new_step + 手写 mapping,CRNC) › 删样本:有只服务它的框时先问 yes / no / cancel;删除可撤最近一次 (1.5s)
+  ✓  47 e2e/sidebar-chart-focus.spec.ts:69:1 › 侧栏 hits 列表点一行:选中这次 hit,只这一行黑粗边、蓝条;图上粗框在它那一格位,一族一行底线 (1.1s)
+  -  50 e2e/sidebar-chart-focus.spec.ts:92:1 › 点 ▼ 选中叠着几次的那一天:这天几行黑粗边、蓝条只挂 ↓ 第一个;↓ 进到其中一次只剩那一行
+  ✓  51 e2e/sidebar-chart-focus.spec.ts:113:1 › 图上点一格:hits 列表上它牵出的行挂蓝条、没有黑粗边;→ 走进买点日后这天的行黑粗边 (5.0s)
+  ✓  52 e2e/tip-lang.spec.ts:73:3 › 悬停说明的语言开关 › annotate:顶栏与标注轨的悬停切到 zh,按钮的字不变;刷新仍是 zh;切回 en 恢复 (1.6s)
+  ✓  53 e2e/tip-lang.spec.ts:114:3 › 悬停说明的语言开关 › compare:feedback 面板行首上 deny 的悬停切到 zh 变中文,按钮的字不变 (2.9s)
+  ✓  49 e2e/feedback.spec.ts:1305:3 › 反馈(new_step + 手写 mapping,CRNC) › 长 note 与 node:只点 node 不写 note 存不了;note 换行长高;记号上写 node 名;卡片 edit 打开预填面板;选中的竖带 (12.8s)
+  ✓  54 e2e/feedback.spec.ts:1535:3 › 反馈(new_step + 手写 mapping,CRNC) › issue 复用:跨股票挑一条共享(以前存下的也能挑);改字后 all / only this;没写 note 的要先补;再点一次不再共享;侧栏分组 (31.8s)
+  ✓  55 e2e/feedback.spec.ts:1811:3 › 反馈(new_step + 手写 mapping,CRNC) › 以前存下的记录:卡片 edit 改一条(保存后不带 answer);没写 note 的不补存不了;撤销删除照原值或照同一个 issue 的别处写回 (6.2s)
+
+
+  1) e2e/annotate-rally-random.spec.ts:202:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 
+
+    Error: spawnSync /bin/sh ENOBUFS
+
+      83 |                 /^.. \.playwright-mcp\//, /^.. path2_web_ui\/node_modules\//, /__pycache__\//,
+      84 |                 /^.. \.venv\//, /^.. \.pytest_cache\//]
+    > 85 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })
+         |                  ^
+      86 |     .split('\n').filter(l => l && !skip.some(r => r.test(l)))
+      87 |   const tmp = execSync('find . -type f -printf "%p %s %T@\\n"', { cwd: backend().root, encoding: 'utf8' })
+      88 |     .split('\n').filter(Boolean)
+        at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/annotate-rally-random.spec.ts:85:18)
+        at /home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/annotate-rally-random.spec.ts:207:25
+
+    Error Context: test-results/20261211T113637-1258338/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md
+
+    Error Context: test-results/20261211T113637-1258338/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md
+
+  2) e2e/annotate-rally-random.spec.ts:265:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m217[39m
+    Received: [31m213[39m
+
+      277 |     await page.getByTestId('mode-scan').click()
+      278 |     await expect(wrap).toBeVisible()
+    > 279 |     expect(await wrap.evaluate(el => el.scrollTop)).toBe(y)
+          |                                                     ^
+      280 |   })
+      281 | })
+      282 |
+        at /home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/annotate-rally-random.spec.ts:279:53
+
+    Error Context: test-results/20261211T113637-1258338/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md
+
+    Error Context: test-results/20261211T113637-1258338/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md
+
+  3) e2e/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX) 
+
+    Error: Command failed: uv run python path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py /tmp/path2-e2e-20261211T113637-1258338/backend-WWIKnS/outputs
+
+      32 |
+      33 | useBackend((b) => {
+    > 34 |   execFileSync(
+         |   ^
+      35 |     'uv', ['run', 'python', 'path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py', b.outputs],
+      36 |     { cwd: REPO_ROOT, stdio: 'inherit' },
+      37 |   )
+        at setup (/home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/miss-detection-walkthrough.spec.ts:34:3)
+        at /home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/annotateHelpers.ts:96:11
+
+    Error Context: test-results/20261211T113637-1258338/miss-detection-walkthrough-6d6e1-ard-出-gate-失败-attempt-DGNX-/error-context.md
+
+    Error Context: test-results/20261211T113637-1258338/miss-detection-walkthrough-6d6e1-ard-出-gate-失败-attempt-DGNX-/error-context.md
+
+  3 failed
+    e2e/annotate-rally-random.spec.ts:202:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 
+    e2e/annotate-rally-random.spec.ts:265:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 
+    e2e/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX) 
+  1 skipped
+  4 did not run
+  47 passed (2.6m)
