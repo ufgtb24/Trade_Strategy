@@ -1,7 +1,8 @@
 # 修掉「大涨段随机看图」页面测试的两例旧失败，删掉临时登记
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-11 parallel-tickets ticket-05 @ worktree impl/05-rally-old-failures
 Blocked by: 03
 
 本文件中所有项目内路径均相对 repo root。
