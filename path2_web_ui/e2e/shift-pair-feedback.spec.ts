@@ -2,6 +2,9 @@ import { test, expect } from '@playwright/test'
 import { baseURL } from './ports'
 import { gotoScanTier } from './scanTier'
 
+// 写死的历史扫描文件在本机已不存在,哪里都跑不过:打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。
+// 显式打开时页面请求发往没有服务的地址(ports.ts 的 apiBase),碰不到任何开着的后端。
+
 /**
  * 入口 D shift+click 沉默期反馈 e2e(spec 2026-07-10-shift-pair-feedback-design)。
  *
@@ -111,8 +114,8 @@ async function shiftClickMarker(page: import('@playwright/test').Page, eventId: 
   await page.keyboard.up('Shift')
 }
 
-test.describe('入口 D shift+click 沉默期反馈', () => {
-  // 串行跑:多场景共用同一后端 :8000 与前端 :5170 的 __e2e 全局 store,
+test.describe('入口 D shift+click 沉默期反馈', { tag: '@history-scan' }, () => {
+  // 串行跑:多场景共用同一后端与前端的 __e2e 全局 store,
   // 并行时会互相污染扫描历史加载/图表实例(与 subchart-scroll-drag 等 e2e 同类)。
   test.describe.configure({ mode: 'serial' })
 

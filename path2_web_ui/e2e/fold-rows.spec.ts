@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
-import { deleteSmallScan, openSmallScan, runSmallScan, smallScanName } from './smallScan'
+import { useBackend } from './annotateHelpers'
+import { openSmallScan, runSmallScan, smallScanName } from './smallScan'
 
 /**
  * 副图族行(真浏览器):
@@ -11,7 +12,7 @@ import { deleteSmallScan, openSmallScan, runSmallScan, smallScanName } from './s
  *    竖线落在它的终点,hits 行上它牵出的几次照常、不闪、没有粗框;
  * 5. 副图竖直放大:副图变高、主图变矮、读数跟着走;族行数不变,每一行按倍数变高。
  *
- * 夹具:new_step 小扫描(./smallScan.ts),整个文件共用一次,结束删掉。
+ * 夹具:在自己的临时后端上现扫一个 new_step 小扫描(./smallScan.ts),整个文件共用一次。
  */
 
 test.use({ viewport: { width: 2560, height: 1440 } })
@@ -19,8 +20,8 @@ test.use({ viewport: { width: 2560, height: 1440 } })
 const SCAN_NAME = smallScanName('fold_rows')
 const LS_KEY_BAND_ZOOM = 'kline-band-zoom-v1'
 
-test.beforeAll(async () => { await runSmallScan(SCAN_NAME) })
-test.afterAll(async () => { await deleteSmallScan(SCAN_NAME) })
+// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
+useBackend({ setup: b => runSmallScan(b, SCAN_NAME), route: { itemsCollapsed: true } })
 
 async function openScan(page: Page): Promise<boolean> {
   await openSmallScan(page, SCAN_NAME)

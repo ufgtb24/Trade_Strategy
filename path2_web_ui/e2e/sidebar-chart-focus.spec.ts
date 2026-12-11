@@ -1,5 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
-import { deleteSmallScan, openSmallScan, runSmallScan, smallScanName } from './smallScan'
+import { useBackend } from './annotateHelpers'
+import { openSmallScan, runSmallScan, smallScanName } from './smallScan'
 
 /**
  * 侧栏与图的选中联动(真浏览器):
@@ -10,14 +11,14 @@ import { deleteSmallScan, openSmallScan, runSmallScan, smallScanName } from './s
  * 3. 图上点一个格(选中格里那个 event):hits 列表上它牵出的行挂蓝条、没有黑粗边,hits 行上没有粗框;
  *    → 走进它牵出的买点日后,它退到外层(候选表不再当它是选中的),这天的行黑粗边,粗框在那个 ▼。
  *
- * 夹具:new_step 小扫描(./smallScan.ts),整个文件共用一次,结束删掉。
+ * 夹具:在自己的临时后端上现扫一个 new_step 小扫描(./smallScan.ts),整个文件共用一次。
  */
 
 test.use({ viewport: { width: 2560, height: 1440 } })
 
 const SCAN_NAME = smallScanName('sidebar_chart_focus')
-test.beforeAll(async () => { await runSmallScan(SCAN_NAME) })
-test.afterAll(async () => { await deleteSmallScan(SCAN_NAME) })
+// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
+useBackend({ setup: b => runSmallScan(b, SCAN_NAME), route: { itemsCollapsed: true } })
 
 /** 打开小扫描,换到同一天叠着几次 hit 最多的那只股票;返回那一族与那一天(没有叠着的为 null)。 */
 async function openScan(page: Page): Promise<{ familyKey: string; day: number } | null> {

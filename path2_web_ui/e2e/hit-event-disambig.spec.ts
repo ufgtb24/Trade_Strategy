@@ -1,16 +1,16 @@
 import { test, expect } from '@playwright/test'
-import { deleteSmallScan, openSmallScan, runSmallScan, smallScanName } from './smallScan'
+import { useBackend } from './annotateHelpers'
+import { openSmallScan, runSmallScan, smallScanName } from './smallScan'
 
-// 前提:后端 + 前端 dev server 在线(playwright.config.ts 的 webServer 自动启动前端;
-//        后端须外部启动 uv run python scripts/path2/run_path2_web.py)。
+// 前端由 playwright.config.ts 起,后端是本文件自己起的临时后端(useBackend),都不用外部启动。
 // 策略:用 window.__e2e.view.focusMark([实例]) 模拟「点 band 上的一个 event」,
 //       绕开在真实 K 线上精确点中记号的坐标依赖,专注验证显示栏(kind 那格、← / → 键槽)/ → 进去 / Esc 往外退 / 切股清空。
 //       被几次买在不同日子的 hit 共用的 event:选中它时 ← / → 键槽写 into buys ×n;找不到这样的 event 时退到选中一次 hit。
 
-// 夹具:new_step 小扫描(./smallScan.ts),整个文件共用一次,结束删掉。
+// 夹具:在自己的临时后端上现扫一个 new_step 小扫描(./smallScan.ts),整个文件共用一次。
 const SCAN_NAME = smallScanName('hit_event_disambig')
-test.beforeAll(async () => { await runSmallScan(SCAN_NAME) })
-test.afterAll(async () => { await deleteSmallScan(SCAN_NAME) })
+// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
+useBackend({ setup: b => runSmallScan(b, SCAN_NAME), route: { itemsCollapsed: true } })
 
 /** 打开小扫描,选中第一只 ticker,返回它的 symbol。 */
 async function ensureScanLoaded(page: any): Promise<string> {

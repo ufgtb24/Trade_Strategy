@@ -1,8 +1,11 @@
 import { test, expect } from '@playwright/test'
-import { apiBase as API_BASE } from './ports'
+import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
-// 前提:后端可达(端口由 configs/path2_web.yaml 决定);outputs 至少有 1 次扫描历史 (本测试自带触发)
+// 后端是本文件自己起的临时后端(useBackend),扫描历史一开始是空的,所以每次都在界面上全选 pattern、按默认范围整池现扫一遍,很重:打了 @full-scan 标签,默认不跑,显式打开见 playwright.config.ts。
+// 第 3、4 例删的是这个临时后端里的扫描。
+// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
+const backend = useBackend({ route: { itemsCollapsed: true } })
 
 async function gotoApp(page: any) {
   await gotoScanTier(page)
@@ -20,14 +23,14 @@ async function openScanDialogAndSelectAll(page: any) {
 async function ensureAtLeastOneScan(page: any) {
   await gotoApp(page)
   // 若历史已有记录则跳过扫描;否则触发一次等完成
-  const existing = await fetch(`${API_BASE}/scans/bottom_burst`).then(r => r.json()).catch(() => [])
+  const existing = await fetch(`${backend().base}/scans/bottom_burst`).then(r => r.json()).catch(() => [])
   if (Array.isArray(existing) && existing.length > 0) return
   await openScanDialogAndSelectAll(page)
   await page.getByRole('button', { name: /开始扫描/ }).click()
   await expect(page.locator('.done')).toBeVisible({ timeout: 300_000 })
 }
 
-test('1. open dialog → rows visible (列 Time/Hits/Size 都渲染)', async ({ page }) => {
+test('1. open dialog → rows visible (列 Time/Hits/Size 都渲染)', { tag: '@full-scan' }, async ({ page }) => {
   await ensureAtLeastOneScan(page)
   await page.getByRole('button', { name: /打开历史/ }).click()
   await expect(page.locator('.backdrop')).toBeVisible()
@@ -37,7 +40,7 @@ test('1. open dialog → rows visible (列 Time/Hits/Size 都渲染)', async ({ 
   await expect(page.locator('.file-list thead')).toContainText('Size')
 })
 
-test('2. row click + Open → main view loads scanFile', async ({ page }) => {
+test('2. row click + Open → main view loads scanFile', { tag: '@full-scan' }, async ({ page }) => {
   await ensureAtLeastOneScan(page)
   await page.getByRole('button', { name: /打开历史/ }).click()
   await page.locator('.file-list tbody tr').first().click()
@@ -47,11 +50,11 @@ test('2. row click + Open → main view loads scanFile', async ({ page }) => {
   await expect(page.locator('.hint')).toBeHidden({ timeout: 5_000 }).catch(() => {/* 无命中场景允许 */})
 })
 
-test('3. multi-select 2 rows + Delete → confirm → 行消失', async ({ page }) => {
+test('3. multi-select 2 rows + Delete → confirm → 行消失', { tag: '@full-scan' }, async ({ page }) => {
   // 跑两次扫描确保有 2 条历史
   await ensureAtLeastOneScan(page)
   // 确保至少 2 条:若历史已 ≥2 跳过第二次扫描
-  const existing2 = await fetch(`${API_BASE}/scans/bottom_burst`).then(r => r.json()).catch(() => [])
+  const existing2 = await fetch(`${backend().base}/scans/bottom_burst`).then(r => r.json()).catch(() => [])
   if (!Array.isArray(existing2) || existing2.length < 2) {
     await openScanDialogAndSelectAll(page)
     await page.getByRole('button', { name: /开始扫描/ }).click()
@@ -72,7 +75,7 @@ test('3. multi-select 2 rows + Delete → confirm → 行消失', async ({ page 
   await expect(page.locator('.file-list tbody tr')).toHaveCount(initialCount - 2)
 })
 
-test('4. select currentScanTs + Delete → 红字提示 + 删后主视图清空', async ({ page }) => {
+test('4. select currentScanTs + Delete → 红字提示 + 删后主视图清空', { tag: '@full-scan' }, async ({ page }) => {
   await ensureAtLeastOneScan(page)
   // 先 Open 一个加载到主视图
   await page.getByRole('button', { name: /打开历史/ }).click()
@@ -97,7 +100,7 @@ test('4. select currentScanTs + Delete → 红字提示 + 删后主视图清空'
   await expect(page.locator('.list .hint')).toContainText(/未加载/, { timeout: 5_000 })
 })
 
-test('5. Start scan → 按钮变红「停止扫描」→ click → cancel + 「扫描 ⚙」enabled', async ({ page }) => {
+test('5. Start scan → 按钮变红「停止扫描」→ click → cancel + 「扫描 ⚙」enabled', { tag: '@full-scan' }, async ({ page }) => {
   await gotoApp(page)
   await openScanDialogAndSelectAll(page)
   await page.getByRole('button', { name: /开始扫描/ }).click()

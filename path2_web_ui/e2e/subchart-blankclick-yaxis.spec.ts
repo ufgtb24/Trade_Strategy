@@ -10,7 +10,9 @@ import { enterScanTier } from './scanTier'
 //
 // fixture 用当前分支可用的 scan 20260629T100219(含 bottom_burst + BTMWW,低价前低后高,
 // 与截图同股)。setupChart 模式复用 subchart-band-zoom.spec.ts。
-// 须 --workers=1 串行(并行下共享后端 flaky);后端须外部启动。
+// 须 --workers=1 串行(并行下共享后端 flaky)。
+// 写死的历史扫描文件在本机已不存在,哪里都跑不过:打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。
+// 显式打开时页面请求发往没有服务的地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 
 const SCAN_TS = '2026-06-29 10:02:19'
 const TICKER = 'BTMWW'
@@ -70,7 +72,7 @@ async function zoomInAndReadMax(page: import('@playwright/test').Page): Promise<
   })
 }
 
-test('zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全窗(无留白)', async ({ page }) => {
+test('zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全窗(无留白)', { tag: '@history-scan' }, async ({ page }) => {
   const visMax = await zoomInAndReadMax(page)
 
   // 全窗上界:临时 zoom 回全集读一次,确认"可见窗上界 ≪ 全窗上界"(否则本 case 无鉴别力)。
@@ -105,7 +107,7 @@ test('zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全
   expect(afterMax).toBeLessThan(fullMax) // 冗余护栏:绝不回跳全窗
 })
 
-test('zoom-in 后 Esc 清选中触发全量 render → 主图 y 轴不回跳全窗(波及面同因)', async ({ page }) => {
+test('zoom-in 后 Esc 清选中触发全量 render → 主图 y 轴不回跳全窗(波及面同因)', { tag: '@history-scan' }, async ({ page }) => {
   const visMax = await zoomInAndReadMax(page)
 
   await page.evaluate(() => {

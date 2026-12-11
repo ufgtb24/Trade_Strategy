@@ -1,7 +1,10 @@
 import { test, expect } from '@playwright/test'
+import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
-// 前提:后端在 localhost:8000 在线;已有一次命中扫描(或本测试触发扫描)。
+// 后端是本文件自己起的临时后端(useBackend),扫描历史一开始是空的,所以每次都在界面上全选 pattern、按默认范围整池现扫一遍,很重:打了 @full-scan 标签,默认不跑,显式打开见 playwright.config.ts。
+// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
+useBackend({ route: { itemsCollapsed: true } })
 // 复用 flow.spec.ts 的 ensureScanLoaded 辅助模式(e2e 允许小重复)。
 
 async function openScanDialogAndSelectAll(page: any) {
@@ -32,7 +35,7 @@ async function ensureScanLoaded(page: any) {
   await expect(page.getByTestId('scan-side').locator('[data-symbol]').first()).toBeVisible({ timeout: 30_000 })
 }
 
-test.describe('symbol search e2e', () => {
+test.describe('symbol search e2e', { tag: '@full-scan' }, () => {
   test('empty state: search bar not rendered', async ({ page }) => {
     await page.goto('/')
     await expect(page.locator('[data-testid="symbol-search"]')).toHaveCount(0)

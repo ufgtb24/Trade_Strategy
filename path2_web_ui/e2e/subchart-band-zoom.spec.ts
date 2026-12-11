@@ -3,8 +3,9 @@ import { baseURL } from './ports'
 import { enterScanTier } from './scanTier'
 
 // 副图 band 竖直 zoom 交互 e2e (spec 2026-07-03-subchart-band-zoom):
-// 前置 = 后端在线 + 前端 dev server 在线 + BTMWW fixture 存在(playwright.config.ts
-// 的 webServer 自动启动前端;后端须外部启动 uv run python scripts/path2/run_path2_web.py)。
+// 前置 = 后端 + BTMWW fixture 存在(前端由 playwright.config.ts 的 webServer 起)。
+// 写死的历史扫描文件在本机已不存在,哪里都跑不过:打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。
+// 显式打开时页面请求发往没有服务的地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 // 5 case:UI 按钮 zoom / Shift+wheel zoom / 主图区 Shift+wheel = noop /
 // 与 subHeightOffset 正交(隐含于 button/wheel 两 case 均在 override=null 下驱动) / 持久化。
 //
@@ -67,7 +68,7 @@ test.beforeEach(async ({ page }) => {
   await setupChart(page)
 })
 
-test('C1: 点 + 按钮 → sub-inner height 涨、主图 flex 缩、readout 显示因子', async ({ page }) => {
+test('C1: 点 + 按钮 → sub-inner height 涨、主图 flex 缩、readout 显示因子', { tag: '@history-scan' }, async ({ page }) => {
   // SUB_CANVAS_MIN_H 已收窄为空数据专用兜底(非空内容 canvas 高 = 自然高),bracket 区随 z
   // 增长从 1.2× 即可观测;历史上「z=1.0..2.2 恒为 120,z=2.4 起才增长」的 clamp 地板前提已消失。
   // 连点 7 次(1.0→2.4×)保留:更大 delta 信号更稳,exercise 的仍是同一条
@@ -90,7 +91,7 @@ test('C1: 点 + 按钮 → sub-inner height 涨、主图 flex 缩、readout 显�
   await expect(page.locator('.band-zoom-readout')).toContainText('2.4×')
 })
 
-test('C2: 点 ↺ 按钮 → factor 回 1.0×、sub-inner height 回初始、↺ disabled', async ({ page }) => {
+test('C2: 点 ↺ 按钮 → factor 回 1.0×、sub-inner height 回初始、↺ disabled', { tag: '@history-scan' }, async ({ page }) => {
   // 先 + 一次
   await page.locator('.band-zoom-controls [data-testid="band-zoom-plus"]').click()
   await page.waitForTimeout(200)
@@ -103,7 +104,7 @@ test('C2: 点 ↺ 按钮 → factor 回 1.0×、sub-inner height 回初始、↺
   await expect(page.locator('.band-zoom-controls [data-testid="band-zoom-reset"]')).toBeDisabled()
 })
 
-test('C3: Shift+wheel over sub-outer → factor × 1.1(相对步进)', async ({ page }) => {
+test('C3: Shift+wheel over sub-outer → factor × 1.1(相对步进)', { tag: '@history-scan' }, async ({ page }) => {
   // 实测偏离(相对 plan 原稿真实 mouse.wheel):BTMWW/bottom_burst 副图 chartSub 的
   // echarts option 含 dataZoom:[{type:'inside',xAxisIndex:0,...}](chart.ts:529),
   // 'inside' 默认开 zoomOnMouseWheel——经实测确认,真实(trusted)wheel 事件落在
@@ -127,7 +128,7 @@ test('C3: Shift+wheel over sub-outer → factor × 1.1(相对步进)', async ({ 
   await expect(page.locator('.band-zoom-readout')).toContainText('1.1×')
 })
 
-test('C4: 主图区 Shift+wheel = noop(readout 不变、页面不滚动)', async ({ page }) => {
+test('C4: 主图区 Shift+wheel = noop(readout 不变、页面不滚动)', { tag: '@history-scan' }, async ({ page }) => {
   const main = page.locator('.main-chart')
   const box = (await main.boundingBox())!
   const scrollBefore = await page.evaluate(() => window.scrollY)
@@ -143,7 +144,7 @@ test('C4: 主图区 Shift+wheel = noop(readout 不变、页面不滚动)', async
   await expect(page.locator('.band-zoom-readout')).toContainText('1.0×')  // factor 未变
 })
 
-test('C5: 持久化 → factor=1.4 set → reload → 保留', async ({ page }) => {
+test('C5: 持久化 → factor=1.4 set → reload → 保留', { tag: '@history-scan' }, async ({ page }) => {
   // 连 + 两次 → 1.4×
   await page.locator('.band-zoom-controls [data-testid="band-zoom-plus"]').click()
   await page.waitForTimeout(150)
