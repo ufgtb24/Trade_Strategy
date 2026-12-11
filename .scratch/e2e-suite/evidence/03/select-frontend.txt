@@ -1,18 +1,24 @@
 $ git diff --cached --stat
- path2_web_ui/src/components/ScanConfigDialog.vue | 1 +
+ path2_web_ui/src/components/ScanResultDialog.vue | 1 +
  1 file changed, 1 insertion(+)
 $ python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --base HEAD
 base=HEAD  from=given
-changed=2  picked=12  unseen=0
+changed=1  picked=18  unseen=0
+pick: cmd:e2e-annotate-boxes
 pick: cmd:e2e-annotate-open-by-symbol
 pick: cmd:e2e-annotate-rally-random
 pick: cmd:e2e-band-cuts
 pick: cmd:e2e-columns
+pick: cmd:e2e-feature-merge
+pick: cmd:e2e-feature-name-def
+pick: cmd:e2e-feature-rename
 pick: cmd:e2e-feedback-exit-one-place
 pick: cmd:e2e-feedback-panel-keep
 pick: cmd:e2e-fold-rows
 pick: cmd:e2e-hit-event-disambig
 pick: cmd:e2e-miss-detection-walkthrough
+pick: cmd:e2e-pattern-definition-mentions
+pick: cmd:e2e-rename-with-drafts
 pick: cmd:e2e-scan-tier
 pick: cmd:e2e-shift-copy-dates
 pick: cmd:e2e-sidebar-chart-focus
