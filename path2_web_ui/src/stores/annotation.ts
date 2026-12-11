@@ -610,11 +610,11 @@ export const useAnnotationStore = defineStore('annotation', () => {
         if (!ops.length && lastMerge.value?.intent === it) lastMerge.value = null
         const renamed = pendingRenames.get(it)
         pendingRenames.delete(it)
-        if (!ops.length && renamed) followDrafts(d => revertDraft(d, renamed))   // 改名保存时已改不了:草稿换回
+        let failed = !ops.length                                                    // 改名保存时已改不了也算没保存成
         try {
           if (ops.length) server.value = await postAnnotationBatch(ops)
         } catch (e: any) {
-          if (renamed) followDrafts(d => revertDraft(d, renamed))                  // 改名没保存成:草稿换回
+          failed = true
           if (lastDeletion.value?.intent === it) lastDeletion.value = null     // 删除没保存成:没什么可撤
           if (lastToText.value?.intent === it) lastToText.value = null         // 退回没保存成:没什么可撤
           if (lastMerge.value?.intent === it) lastMerge.value = null           // 合并没保存成:没什么可撤
@@ -625,6 +625,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
         }
         reserved.delete(it)
         queue.value = queue.value.slice(1)
+        // 改名没保存成:草稿换回(这一批拿出队列之后再换,没存改动的草稿才按真正存下的重开)
+        if (renamed && failed) followDrafts(d => revertDraft(d, renamed))
       }
     } finally {
       saving.value = false

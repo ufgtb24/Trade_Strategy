@@ -45,6 +45,7 @@ import AnnotationNotices from '../src/components/AnnotationNotices.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useFeedbackStore } from '../src/stores/feedback'
 import { useSampleNoteStore } from '../src/stores/sampleNote'
+import { useBandCutStore } from '../src/stores/bandCut'
 import { tipLang } from '../src/i18n/tipText'
 
 const X = '持续放量', FID = 'w-pc-1'
@@ -218,6 +219,23 @@ describe('反馈面板开着时改名', () => {
     const undo = ws[1].get('[data-testid="notice-to-text-undo"]')
     expect(undo.attributes('disabled')).toBeDefined()
     expect(undo.attributes('title')).toMatch(/^save or close first: the feedback panel/)
+  })
+})
+
+describe('cut 面板开着', () => {
+  it('rename 点得了(cut 面板没有主动引用,不挡改名);all to text 照旧点不了', async () => {
+    const ann = useAnnotationStore()
+    await ann.load()
+    ann.setCurrentPattern('p')
+    useBandCutStore().draft = { symbol: 'AAA', lines: [{ text: '', nodes: [] }], cur: 0, cuts: [], instanceId: 'x',
+                                notePrefilled: '', place: { target: 'point', start: '2025-01-06', end: '2025-01-06' } } as any
+    const page = mount(FeedbackPage, { attachTo: document.body })
+    ws.push(page)
+    await settle()
+    const g = page.get(`[data-testid="feedback-group"][data-key="feature:${X}"]`)
+    expect(g.get('[data-testid="feedback-group-rename"]').attributes('disabled')).toBeUndefined()
+    expect(g.get('[data-testid="feedback-group-to-text"]').attributes('disabled')).toBeDefined()
+    expect(g.get('[data-testid="feedback-group-to-text"]').attributes('title')).toMatch(/^save or close first: the cut panel/)
   })
 })
 

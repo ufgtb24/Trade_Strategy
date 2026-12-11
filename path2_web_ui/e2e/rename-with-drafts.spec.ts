@@ -19,6 +19,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * 3. 草稿开着时打一个已有的名字 Z:换成合并的预览,merge 灰、点不了,悬停写先存或关掉 feedback 面板;all to text 照旧灰。
  * 4. 样本 note 有没存的改动、反馈面板又开着:改名后两样都换(浏览器里摆得出的组合)。
  * 5. 正写着 pattern 定义时去 features 页点 ✎ 改名:焦点离开先存下的那一批和改名不打架,定义里最后只有新名字。
+ * 6. 反馈面板开着时翻到 features 页(点页签面板不关),点 ✎ 改名:面板不关、草稿跟着换,焦点回到原话原来那一行。
  */
 
 const SYMBOL = 'CRNC'
@@ -340,5 +341,30 @@ test.describe('写着草稿时改名(new_step + 手写 mapping,CRNC)', () => {
     await page.getByTestId('annotation-tab-pattern').click()
     await expect.poll(() => page.evaluate(() =>
       (document.querySelector('[data-testid="pattern-definition-note"]') as HTMLTextAreaElement).value)).toBe(`先${X5}再突破吧`)
+  })
+
+  test('6. 面板开着时翻到 features 页点 ✎ 改名:面板不关、草稿跟着换、焦点回原行', async ({ page }) => {
+    const X5 = '回落阴跌了', X6 = '阴跌'
+    await openCompare(page, plan.dates[plan.days[0]])
+    await feedbackTab(page)
+    await editIn(page, X5, A)
+    await caret(page, 'feedback-note', X5.length, 0)
+    await page.getByTestId('annotation-tab-features').click()
+    await expect(panel(page)).toHaveAttribute('data-editing', A)                      // 翻页签面板不关
+    const block = page.getByTestId(`feature-${X5}`)
+    await block.getByTestId('rename').click()
+    await expect(panel(page)).toHaveAttribute('data-editing', A)
+    const input = block.getByTestId('rename-input')
+    await expect(input).toBeFocused()
+    await input.fill(X6)
+    await input.press('Enter')
+    await expect(page.getByTestId('rename-row')).toHaveCount(0)
+    await expect(panel(page)).toHaveAttribute('data-editing', A)
+    expect((await draftBodies(page, 'fb'))[0]).toEqual({ text: `${X6}后又回落`, atoms: [{ s: 0, e: X6.length }], exits: [] })
+    expect(await focusAt(page)).toEqual({ tid: 'feedback-note', line: 0, s: X6.length, e: X6.length })
+    await saved(page)
+    expect(namesOf((await stored()).state)).toContain(X6)
+    await page.keyboard.press('Escape')
+    await expect(panel(page)).toHaveCount(0)
   })
 })

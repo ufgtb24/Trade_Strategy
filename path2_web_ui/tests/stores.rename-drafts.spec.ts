@@ -237,6 +237,24 @@ describe('反馈面板开着时改名', () => {
     expect(fb.panel!.lines[0].base?.body).toEqual(['先', { atom: X }])
     expect(names()).toEqual([X])
   })
+
+  it('整行挑来的共享行(还没存):改名后照挑来的那一条改后的样子换,存时不问 all / only this,各处仍一样', async () => {
+    const { ann, fb } = await setup()
+    fb.open({ symbol: 'AAA', start: '2025-01-08', end: '2025-01-08', target: 'point' })
+    fb.pickLine(0, { issue: 'i-pc-5', from: 'f-pc-2', line: 0, share: true, nodes: [], body: ['先', { atom: X }] })
+    expect(bodies(fb.panel!.lines)).toEqual([['先', { atom: X }]])
+    ann.renameFeature(FID, X2)
+    expect(bodies(fb.panel!.lines)).toEqual([['先', { atom: X2 }]])
+    expect(fb.panel!.lines[0].pick?.body).toEqual(['先', { atom: X2 }])
+    expect(fb.panelNeedsChoice).toBe(false)
+    await ann.flushed()
+    expect(fb.save(null)).toBe(true)
+    await ann.flushed()
+    const mine = fake.read.state.charts[0].feedback.find((f: any) => !['f-pc-1'].includes(f.id))
+    expect(mine.lines.map((l: any) => [l.body, l.issue])).toEqual([[['先', { atom: X2 }], 'i-pc-5']])
+    expect(storedBodies('f-pc-2')).toEqual([['先', { atom: X2 }]])
+    expect(names()).toEqual([X2])
+  })
 })
 
 describe('样本 note、pattern 定义', () => {
@@ -265,6 +283,20 @@ describe('样本 note、pattern 定义', () => {
     expect(bodies(note.draft!.lines)).toEqual([['回踩', { atom: X2 }]])
     ann.undoToText()
     expect(note.opens).toBe(opens + 2)
+    expect(bodies(note.draft!.lines)).toEqual([['回踩', { atom: X }]])
+    expect(note.dirty).toBe(false)
+  })
+
+  it('改名被拒:没有改动的样本 note 按真正存下的重开,仍是旧名、没有没存的改动', async () => {
+    const { ann, note } = await setup()
+    ann.selectSample('s-pc-6', { keepTab: true })
+    await settle()
+    fake.reject = true
+    ann.renameFeature(FID, X2)
+    expect(bodies(note.draft!.lines)).toEqual([['回踩', { atom: X2 }]])
+    await ann.flushed()
+    await settle()
+    expect(ann.saveError?.[0].code).toBe('stale_base')
     expect(bodies(note.draft!.lines)).toEqual([['回踩', { atom: X }]])
     expect(note.dirty).toBe(false)
   })
