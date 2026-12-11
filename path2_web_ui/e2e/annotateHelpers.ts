@@ -1,19 +1,25 @@
-import { expect, type Page } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { spawn, type ChildProcess } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
-import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { apiBase } from './ports'
+import { apiBase, runTmp } from './ports'
 
 /**
- * 标注 e2e 共用的小工具:起一个标注目录在临时目录里的后端、把页面的请求转给它、打开股票、在图上拖框起名、
- * 读页面里的标注状态与图上的坐标。
+ * e2e 共用的小工具:起一个临时后端、把页面的请求转给它、打开股票、在图上拖框起名、读页面里的标注状态与图上的坐标。
  *
- * 标注会写批次文件,绝不能写进用户的标注目录:每组测试自己起一个后端(e2e/annotationBackend.py,
- * 标注目录是系统临时目录、机器名 e2e),页面发往 apiBase 的请求全部转给它。要能起 Python:默认
- * `uv run python`,环境变量 PATH2_E2E_PYTHON 可换成别的解释器。
+ * 要后端的 spec 一律自己起临时后端,不连任何已经开着的后端(用户的标注工具):
+ * - startBackend 起 e2e/annotationBackend.py:随机空闲端口,标注目录、扫描输出都在本次运行的临时目录
+ *   (ports.ts 的 runTmp)里,机器名 e2e,配置只在内存里覆盖、不落盘;各文件各起一个,互不共享状态
+ *   (「拿历史第一条」、往历史里塞夹具、核对仓库状态的几个 spec 共用一个就会互相干扰)。
+ * - 前端的请求发往 apiBase(没有服务的地址),routeTo 把它们转给这个后端;没转走的直接失败。
+ * - 测试代码里直接发给后端的请求(fetch、request.get/post)用 Backend.base,不用 apiBase。
+ * - 整个文件共用一个后端、每个测试的页面都转过去的,调 useBackend()。
+ * - 不经临时后端就跑不了的两类(写死历史扫描的 @history-scan、整池扫描的 @full-scan)默认不跑,
+ *   为什么、怎么显式打开见 playwright.config.ts。
+ *
+ * 要能起 Python:默认 `uv run python`,环境变量 PATH2_E2E_PYTHON 可换成别的解释器。
  */
 
 export const HERE = dirname(fileURLToPath(import.meta.url))
@@ -34,13 +40,20 @@ export function freePort(): Promise<number> {
   })
 }
 
-export interface Backend { base: string; proc: ChildProcess; root: string }
+/** 起后端的脚本;它的进程号记在后端目录里的这个文件里(globalTeardown.ts 据此收拾 afterAll 没跑到的后端)。 */
+export const BACKEND_SCRIPT = join(HERE, 'annotationBackend.py')
+export const BACKEND_PID_FILE = 'backend.pid'
+
+/** base:后端地址;proc:起它的进程(进程组组长);root:它的临时目录,标注目录是 root/annotations,
+ *  扫描输出是 outputs(= root/outputs,annotationBackend.py 用标注目录旁的 outputs/)。 */
+export interface Backend { base: string; proc: ChildProcess; root: string; outputs: string }
 
 /** 起一个标注目录在临时目录里的后端;fill 往标注目录里放初始文件。
  *  mappings 给了就让后端从临时目录读 app 的 mapping 文件({app: 文件内容},见 e2e/annotationBackend.py),
  *  不读 path2_apps/ 里的。 */
 export async function startBackend(fill?: (dir: string) => void, mappings?: Record<string, string>): Promise<Backend> {
-  const root = mkdtempSync(join(tmpdir(), 'path2-annotate-e2e-'))
+  mkdirSync(runTmp, { recursive: true })
+  const root = mkdtempSync(join(runTmp, 'backend-'))
   const dir = join(root, 'annotations')
   mkdirSync(dir)
   fill?.(dir)
@@ -53,19 +66,38 @@ export async function startBackend(fill?: (dir: string) => void, mappings?: Reco
   }
   const port = await freePort()
   const py = process.env.PATH2_E2E_PYTHON ? [process.env.PATH2_E2E_PYTHON] : ['uv', 'run', 'python']
-  const proc = spawn(py[0], [...py.slice(1), join(HERE, 'annotationBackend.py'), String(port), dir, MACHINE, ...extra],
-                     { cwd: REPO, stdio: ['ignore', 'inherit', 'inherit'] })
+  const proc = spawn(py[0], [...py.slice(1), BACKEND_SCRIPT, String(port), dir, MACHINE, ...extra],
+                     { cwd: REPO, stdio: ['ignore', 'inherit', 'inherit'], detached: true })
+  // 自成一个进程组(组号即这个进程号),关的时候连同 Python 后端、扫描子进程一起关。进程号记下来:
+  // afterAll 没跑到时,globalTeardown.ts 按它关掉还活着的后端
+  writeFileSync(join(root, BACKEND_PID_FILE), String(proc.pid))
   const base = `http://127.0.0.1:${port}`
   await expect.poll(async () => {
     try { return (await fetch(`${base}/annotations`)).status } catch { return 0 }
   }, { timeout: 120_000 }).toBe(200)
-  return { base, proc, root }
+  return { base, proc, root, outputs: join(root, 'outputs') }
 }
 
+/** 关掉后端、删掉它的临时目录。整个进程组立即结束(SIGKILL):温和地关,后端会先把手上的请求做完(如新起的后端
+ *  首次整池算大涨段清单,约半分钟),在目录删掉之后又把缓存写回去。 */
 export function stopBackend(b: Backend | null) {
   if (!b) return
-  b.proc.kill()
+  try { process.kill(-b.proc.pid!, 'SIGKILL') } catch { /* 已经退出 */ }
   rmSync(b.root, { recursive: true, force: true })
+}
+
+/** 本文件(或所在的 describe)共用一个临时后端:beforeAll 起、afterAll 关,每个测试的页面先 routeTo 它。
+ *  侧栏条目用页面自己的初始值(routeTo 的 itemsCollapsed: true,不写展开的基线)。
+ *  setup:后端起来之后、测试之前跑(如放夹具、现扫一个小扫描)。返回取后端的函数(beforeAll 之后才有值)。 */
+export function useBackend(setup?: (b: Backend) => Promise<void> | void): () => Backend {
+  let b: Backend | null = null
+  test.beforeAll(async () => {
+    b = await startBackend()
+    await setup?.(b)
+  })
+  test.afterAll(() => { stopBackend(b); b = null })
+  test.beforeEach(async ({ page }) => { await routeTo(page, b!, { itemsCollapsed: true }) })
+  return () => b!
 }
 
 /** 侧栏 features 页、feedback 页条目收起状态的存储键(src/stores/itemCollapse.ts 的 ITEM_COLLAPSE_KEY) */

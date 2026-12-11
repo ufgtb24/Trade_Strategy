@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { apiBase } from './ports'
+import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
 /**
@@ -10,13 +10,14 @@ import { gotoScanTier } from './scanTier'
  * - annotate 下图上没有 app 的产物(主图 app 系列全空、副图只有用户的框、没有 band/bracket),不显示档位与诊断侧栏;
  * - 成交量画在 K 线区下方。
  *
- * 前提:后端已按 configs/path2_web.yaml 的 backend_port 启动,读真实的训练段副本(只读)。
+ * 后端是本文件自己起的临时后端(useBackend),读真实的训练段副本(只读),扫描历史一开始是空的。
  * 代码从 /symbols 现取,不写死某只股票。还没有扫描结果时,先对少数几只股票跑一次小扫描。
  * 两张整页截图挂在测试结果里(annotate-*.png)。
  */
 
 const TRAIN_END = '2025-12-31'
 const ABSENT = 'ZZZQ26'     // 副本里没有的代码,代表「2026 年才上市」的那一类
+const backend = useBackend()
 
 async function openSymbol(page: Page, code: string) {
   const input = page.getByTestId('symbol-input')
@@ -38,9 +39,10 @@ async function mainOption(page: Page): Promise<any> {
 
 /** 本环境还没有扫描结果时,对少数几只股票跑一次小扫描(bo_only),等它落盘。 */
 async function ensureScan(request: APIRequestContext) {
-  const list = async () => (await (await request.get(`${apiBase}/scans/`)).json()) as any[]
+  const api = backend().base
+  const list = async () => (await (await request.get(`${api}/scans/`)).json()) as any[]
   if ((await list()).length > 0) return
-  const r = await request.post(`${apiBase}/scan`, { data: {
+  const r = await request.post(`${api}/scan`, { data: {
     pattern_ids: ['bo_only'], start_date: '2025-01-01', end_date: TRAIN_END,
     workers: 2, ticker_regex: '^AA', label_horizon: 20,
   } })
@@ -57,7 +59,7 @@ async function subSeriesCount(page: Page): Promise<number> {
 
 test.describe('按代码打开 · annotate', () => {
   test('副本里的代码回车打开:K 线止于 2025-12-31、只有 K 线和成交量;副本里没有的代码报 not_found', async ({ page, request }) => {
-    const symbols: string[] = await (await request.get(`${apiBase}/symbols`)).json()
+    const symbols: string[] = await (await request.get(`${backend().base}/symbols`)).json()
     expect(symbols.length).toBeGreaterThan(100)
     expect(symbols).not.toContain(ABSENT)
     const code = symbols[Math.floor(symbols.length / 2)]
@@ -136,7 +138,7 @@ test.describe('按代码打开 · annotate', () => {
   })
 
   test('后端:非法代码 400,不存在 404', async ({ request }) => {
-    expect((await request.get(`${apiBase}/ohlc?symbol=${encodeURIComponent('../x')}`)).status()).toBe(400)
-    expect((await request.get(`${apiBase}/ohlc?symbol=${ABSENT}`)).status()).toBe(404)
+    expect((await request.get(`${backend().base}/ohlc?symbol=${encodeURIComponent('../x')}`)).status()).toBe(400)
+    expect((await request.get(`${backend().base}/ohlc?symbol=${ABSENT}`)).status()).toBe(404)
   })
 })

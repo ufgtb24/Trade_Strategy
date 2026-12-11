@@ -2,8 +2,9 @@ import { test, expect } from '@playwright/test'
 import { baseURL } from './ports'
 import { gotoScanTier } from './scanTier'
 
-// 前提:后端 + 前端 dev server 在线(playwright.config.ts 的 webServer 自动启动前端;
-//        后端须外部启动 uv run python scripts/path2/run_path2_web.py)。
+// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
+// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
+// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 // 固定 fixture:2026-06-30 17:52:56 扫描历史(outputs/path2_web/scans/20260630T175256.json)
 // 含 bottom_burst pattern 下 BTMWW(2 条 hit,event_id 前缀 bottom_burst@),用于驱动
 // candidate/disambig 相关断言。
@@ -37,13 +38,13 @@ test.beforeEach(async ({ page }) => {
   await page.waitForTimeout(1500)
 })
 
-test('main-chart + sub-chart canvases both mount', async ({ page }) => {
+test('main-chart + sub-chart canvases both mount', { tag: '@history-scan' }, async ({ page }) => {
   await expect(page.locator('.main-chart canvas')).toBeVisible()
   await expect(page.locator('.sub-inner canvas')).toBeVisible()
   await expect(page.locator('.resizable-divider')).toBeVisible()
 })
 
-test('initial sub-outer height equals subCanvasH (auto-fit)', async ({ page }) => {
+test('initial sub-outer height equals subCanvasH (auto-fit)', { tag: '@history-scan' }, async ({ page }) => {
   // 初始 subHeightOffset === null → sub-outer.clientHeight === subCanvasH
   const outerH = await page.locator('.sub-outer').evaluate((el) => (el as HTMLElement).clientHeight)
   const subCanvasH = await page.evaluate(() => {
@@ -57,7 +58,7 @@ test('initial sub-outer height equals subCanvasH (auto-fit)', async ({ page }) =
   expect(stored === null || stored === undefined).toBe(true)
 })
 
-test('drag divider down compresses sub-outer + shows scrollbar', async ({ page }) => {
+test('drag divider down compresses sub-outer + shows scrollbar', { tag: '@history-scan' }, async ({ page }) => {
   const initialOuterH = await page.locator('.sub-outer').evaluate((el) => (el as HTMLElement).clientHeight)
   const divider = page.locator('.resizable-divider')
   const box = await divider.boundingBox()
@@ -84,7 +85,7 @@ test('drag divider down compresses sub-outer + shows scrollbar', async ({ page }
   expect(stored).toBeLessThan(0)
 })
 
-test('drag divider up cannot expand sub-outer beyond subCanvasH (hard cap)', async ({ page }) => {
+test('drag divider up cannot expand sub-outer beyond subCanvasH (hard cap)', { tag: '@history-scan' }, async ({ page }) => {
   // 先向下拖 100px 压缩(为 override 建立初值)
   const divider = page.locator('.resizable-divider')
   const box1 = await divider.boundingBox()
@@ -113,7 +114,7 @@ test('drag divider up cannot expand sub-outer beyond subCanvasH (hard cap)', asy
   expect(finalH).toBeLessThanOrEqual(subCanvasH)
 })
 
-test('double-click divider restores auto-fit', async ({ page }) => {
+test('double-click divider restores auto-fit', { tag: '@history-scan' }, async ({ page }) => {
   // 先压缩到 override 状态
   const divider = page.locator('.resizable-divider')
   const box = await divider.boundingBox()
@@ -137,7 +138,7 @@ test('double-click divider restores auto-fit', async ({ page }) => {
   expect(stored).toBeNull()
 })
 
-test('decor graphics survive zoom in (hits / bandLabels / subDivider / zebra remain in option.graphic)', async ({ page }) => {
+test('decor graphics survive zoom in (hits / bandLabels / subDivider / zebra remain in option.graphic)', { tag: '@history-scan' }, async ({ page }) => {
   // trigger dataZoom to smallest window: start=90 end=100
   await page.evaluate(() => {
     const c = (window as any).__e2e.chartSub()
@@ -166,7 +167,7 @@ test('decor graphics survive zoom in (hits / bandLabels / subDivider / zebra rem
   expect(rects.filter((r: any) => r.style?.fill === '#94a3b8')).toHaveLength(0)
 })
 
-test('walk bar sits outside sub-outer and stays put when scrolling', async ({ page }) => {
+test('walk bar sits outside sub-outer and stays put when scrolling', { tag: '@history-scan' }, async ({ page }) => {
   // 先下压副图制造滚动空间(fit 态无滚动可言;banner 已移出滚动容器)
   const divider = page.locator('.resizable-divider')
   const box = await divider.boundingBox()
@@ -207,7 +208,7 @@ test('walk bar sits outside sub-outer and stays put when scrolling', async ({ pa
   expect(bannerY1).toBeCloseTo(bannerY0, 0)
 })
 
-test('fit 态无滚动条:常态与选中后(显示栏写出选中的是什么)scrollHeight === clientHeight', async ({ page }) => {
+test('fit 态无滚动条:常态与选中后(显示栏写出选中的是什么)scrollHeight === clientHeight', { tag: '@history-scan' }, async ({ page }) => {
   const probe = () => page.locator('.sub-outer').evaluate((el) => {
     const e = el as HTMLElement
     return { client: e.clientHeight, scroll: e.scrollHeight }
@@ -229,7 +230,7 @@ test('fit 态无滚动条:常态与选中后(显示栏写出选中的是什么)s
   expect(withBanner.scroll).toBe(withBanner.client)
 })
 
-test('drag 后 shift+wheel:分界线随 zoom 移动、隐藏量守恒;dblclick 回 fit 且 zoom 不变', async ({ page }) => {
+test('drag 后 shift+wheel:分界线随 zoom 移动、隐藏量守恒;dblclick 回 fit 且 zoom 不变', { tag: '@history-scan' }, async ({ page }) => {
   // 起点归零:factor 若非 1.0 先点 ↺(disabled 即已是 1.0)
   const resetBtn = page.locator('.band-zoom-reset')
   if (await resetBtn.isEnabled()) {

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
 /**
@@ -11,7 +12,7 @@ import { gotoScanTier } from './scanTier'
  *  3. bar tooltip 8 行（Date/Volume/RV）+ Ctrl 模式 Price 单行——dispatchAction 文本断言
  *  4. hover marker（price-points）→ marker tooltip 优先——截图 + 内省字段功能验证
  *
- * 前提: 后端须已在 localhost:8000 启动（与 flow.spec.ts 相同约束）。
+ * 后端是本文件自己起的临时后端(useBackend),扫描历史一开始是空的,所以每次都在界面上全选 pattern、按默认范围整池现扫一遍,很重:打了 @full-scan 标签,默认不跑,显式打开见 playwright.config.ts。
  *
  * ECharts headless 限制（实测记录）:
  *  - dispatchAction({type:'showTip'}) 在 headless Playwright 中不挂载 tooltip DOM;
@@ -26,6 +27,8 @@ import { gotoScanTier } from './scanTier'
  *    buildBarTooltipFormatter 7 测试（lines 155-210）覆盖 Date:/Volume:/RV:/Price: 全路径。
  *    buildMarkerTooltipFormatter 3 测试（lines 211+）覆盖 clauses/raw 内省字段路径。
  */
+
+useBackend()
 
 // ─── 共用 helper ───────────────────────────────────────────────────────────────
 
@@ -87,7 +90,7 @@ async function waitForChartReady(page: Page) {
 // ─────────────────────────────────────────────────────────────────────────────
 // 场景 1: 初始 viewport ——截图基准（严格窗 + 灰阴影 baseline）
 // ─────────────────────────────────────────────────────────────────────────────
-test('1. initial viewport: strict window with grey shading — screenshot baseline', async ({ page }) => {
+test('1. initial viewport: strict window with grey shading — screenshot baseline', { tag: '@full-scan' }, async ({ page }) => {
   await ensureScanLoaded(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)  // 等 ECharts 完成最终渲染
@@ -129,7 +132,7 @@ test('1. initial viewport: strict window with grey shading — screenshot baseli
 // ─────────────────────────────────────────────────────────────────────────────
 // 场景 2: 左滑后灰区可见 + Task 8 条件验证（hover → setOption → 灰阴影仍在）
 // ─────────────────────────────────────────────────────────────────────────────
-test('2. after pan left, buffer bars visible; grey shading survives hover setOption (Task 8)', async ({ page }) => {
+test('2. after pan left, buffer bars visible; grey shading survives hover setOption (Task 8)', { tag: '@full-scan' }, async ({ page }) => {
   await ensureScanLoaded(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)
@@ -158,7 +161,7 @@ test('2. after pan left, buffer bars visible; grey shading survives hover setOpt
 // ─────────────────────────────────────────────────────────────────────────────
 // 场景 3: bar tooltip 8 行内容验证 + Ctrl 模式 Price 单行
 // ─────────────────────────────────────────────────────────────────────────────
-test('3. bar tooltip 8 lines (Date/Volume/RV); Ctrl toggles axisPointer to orange', async ({ page }) => {
+test('3. bar tooltip 8 lines (Date/Volume/RV); Ctrl toggles axisPointer to orange', { tag: '@full-scan' }, async ({ page }) => {
   await ensureScanLoaded(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)
@@ -310,7 +313,7 @@ test('3. bar tooltip 8 lines (Date/Volume/RV); Ctrl toggles axisPointer to orang
 // ─────────────────────────────────────────────────────────────────────────────
 // 场景 4: hover marker → marker tooltip 优先（path2 内省字段）
 // ─────────────────────────────────────────────────────────────────────────────
-test('4. hover price-point marker shows marker tooltip; path2 event fields present', async ({ page }) => {
+test('4. hover price-point marker shows marker tooltip; path2 event fields present', { tag: '@full-scan' }, async ({ page }) => {
   await ensureScanLoaded(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)

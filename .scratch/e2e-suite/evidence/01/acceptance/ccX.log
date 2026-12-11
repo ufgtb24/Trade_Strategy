@@ -1,0 +1,22 @@
+
+Running 16 tests using 2 workers
+
+  ✓   2 e2e/annotate-open-by-symbol.spec.ts:62:3 › 按代码打开 · annotate › 副本里的代码回车打开:K 线止于 2025-12-31、只有 K 线和成交量;副本里没有的代码报 not_found (1.2s)
+  ✓   3 e2e/annotate-open-by-symbol.spec.ts:99:3 › 按代码打开 · annotate › 现有扫描入口照旧能用:在 scan 档打开扫描;按代码打开切到 annotate;点 scan 回到扫描视图、从扫描列表选股 (1.8s)
+  ✓   4 e2e/annotate-open-by-symbol.spec.ts:141:3 › 按代码打开 · annotate › 后端:非法代码 400,不存在 404 (51ms)
+  ✓   1 e2e/fold-rows.spec.ts:59:1 › 族行、当前日竖线、←/→ 与 Esc (4.0s)
+  ✓   5 e2e/hit-event-disambig.spec.ts:58:1 › 选中一个东西 → 显示栏写它是什么;选中的是共用的 event 时 ← / → 键槽写 into buys ×n,→ 进到其中一天 (1.3s)
+  ✓   6 e2e/fold-rows.spec.ts:168:1 › 点一格:选中那个 event、粗框、当前日;点共用的阶跃格:选中的是这个 event、用到它的几次照常 (2.5s)
+  ✓   7 e2e/hit-event-disambig.spec.ts:98:1 › Esc 往外退一层,退到头再按才清空:显示栏九格写回 —,条本身留着 (1.6s)
+  ✓   9 e2e/hit-event-disambig.spec.ts:129:1 › 切股清空选中 (1.3s)
+  ✓   8 e2e/fold-rows.spec.ts:253:1 › 副图竖直放大:副图变高、主图变矮;族行数不变、行高按倍数变 (3.2s)
+  ✓  11 e2e/sidebar-chart-focus.spec.ts:70:1 › 侧栏 hits 列表点一行:选中这次 hit,只这一行黑粗边、蓝条;图上粗框在它那一格位,一族一行底线 (1.3s)
+  ✓  10 e2e/scan-tier.spec.ts:95:3 › 顶栏 mode 四档与 scan 档 › 没加载扫描时 scan 落在 no_scan;进出 scan 时股票照规矩带 (3.5s)
+  -  12 e2e/sidebar-chart-focus.spec.ts:93:1 › 点 ▼ 选中叠着几次的那一天:这天几行黑粗边、蓝条只挂 ↓ 第一个;↓ 进到其中一次只剩那一行
+  ✓  13 e2e/scan-tier.spec.ts:139:3 › 顶栏 mode 四档与 scan 档 › 扫描专用的按键与控件在前三档不起作用、scan 档照旧;休眠草稿横幅不出现在 compare (3.2s)
+  ✓  15 e2e/tip-lang.spec.ts:73:3 › 悬停说明的语言开关 › annotate:顶栏与标注轨的悬停切到 zh,按钮的字不变;刷新仍是 zh;切回 en 恢复 (2.1s)
+  ✓  14 e2e/sidebar-chart-focus.spec.ts:114:1 › 图上点一格:hits 列表上它牵出的行挂蓝条、没有黑粗边;→ 走进买点日后这天的行黑粗边 (5.6s)
+  ✓  16 e2e/tip-lang.spec.ts:114:3 › 悬停说明的语言开关 › compare:feedback 面板行首上 deny 的悬停切到 zh 变中文,按钮的字不变 (3.1s)
+
+  1 skipped
+  15 passed (26.0s)

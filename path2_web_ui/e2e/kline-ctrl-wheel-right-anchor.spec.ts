@@ -3,8 +3,9 @@ import { baseURL } from './ports'
 import { gotoScanTier } from './scanTier'
 
 // Ctrl+wheel 右锚定 x 缩放 e2e:
-// 前置 = 后端在线(uv run python scripts/path2/run_path2_web.py)+ 前端 dev server
-// (playwright.config.ts webServer 自动拉起)+ BTMWW fixture 存在。
+// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
+// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
+// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 // fixture/就绪等待承 subchart-band-zoom.spec.ts 的 setupChart;合成 WheelEvent 技巧
 // 承其 C3 注释(真实 wheel 会被 ECharts inside dataZoom 内部消费,合成 dispatchEvent
 // 直达 capture 监听;E4 用真实事件验证 capture 先于 ECharts 可达)。
@@ -73,7 +74,7 @@ test.beforeEach(async ({ page }) => {
   await setupChart(page)
 })
 
-test('E1: 主图 Ctrl+wheel 放大 → end 不变、start 按 0.85 公式增大、主副同步', async ({ page }) => {
+test('E1: 主图 Ctrl+wheel 放大 → end 不变、start 按 0.85 公式增大、主副同步', { tag: '@history-scan' }, async ({ page }) => {
   const before = await readZoom(page)
   await dispatchCtrlWheel(page, '.main-chart', -100)
   const after = await readZoom(page)
@@ -87,7 +88,7 @@ test('E1: 主图 Ctrl+wheel 放大 → end 不变、start 按 0.85 公式增大�
   expect(after.sub.end).toBeCloseTo(after.main.end, 6)
 })
 
-test('E2: 副图容器 Ctrl+wheel → 同 E1(副图 → chartMain 单入口链路)', async ({ page }) => {
+test('E2: 副图容器 Ctrl+wheel → 同 E1(副图 → chartMain 单入口链路)', { tag: '@history-scan' }, async ({ page }) => {
   const before = await readZoom(page)
   await dispatchCtrlWheel(page, '.sub-outer', -100)
   const after = await readZoom(page)
@@ -99,7 +100,7 @@ test('E2: 副图容器 Ctrl+wheel → 同 E1(副图 → chartMain 单入口链�
   expect(after.sub.end).toBeCloseTo(after.main.end, 6)
 })
 
-test('E3: 放大后缩小 → start 精确还原(0.85 与 1/0.85 互逆)', async ({ page }) => {
+test('E3: 放大后缩小 → start 精确还原(0.85 与 1/0.85 互逆)', { tag: '@history-scan' }, async ({ page }) => {
   const before = await readZoom(page)
   await dispatchCtrlWheel(page, '.main-chart', -100)
   await dispatchCtrlWheel(page, '.main-chart', +100)
@@ -109,7 +110,7 @@ test('E3: 放大后缩小 → start 精确还原(0.85 与 1/0.85 互逆)', async
   expect(after.main.end).toBeCloseTo(before.main.end, 6)
 })
 
-test('E4: 真实 Ctrl+wheel → 缩放生效、页面未被浏览器缩放、band zoom 未误触', async ({ page }) => {
+test('E4: 真实 Ctrl+wheel → 缩放生效、页面未被浏览器缩放、band zoom 未误触', { tag: '@history-scan' }, async ({ page }) => {
   const dprBefore = await page.evaluate(() => window.devicePixelRatio)
   const before = await readZoom(page)
 

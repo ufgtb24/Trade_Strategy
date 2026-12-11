@@ -1,8 +1,7 @@
 import { test, expect, type Page, type APIRequestContext } from '@playwright/test'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { apiBase } from './ports'
-import { REPO, TRAIN_END, boxOn, drawOnKline, laneY, openSymbol, routeTo, startBackend, stopBackend, xOf,
+import { REPO, TRAIN_END, boxOn, drawOnKline, laneY, openSymbol, routeTo, startBackend, stopBackend, useBackend, xOf,
          type Backend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
@@ -19,7 +18,7 @@ import { gotoScanTier } from './scanTier'
  * 6. 图:收起左右栏前后,第一根和最后一根 K 线的日期不变,框和样本三角仍对着各自的 K 线(点上去选得中);
  *    拖边时图不平移、不画框,点亮的 box 工具还亮着。
  * 1~6 用自己起的后端(标注在临时目录,夹具 annotation_grouping_v1,另放 60 只股票各一个框让 charts 页能滚动;
- * app 用 bo_only 加手写 mapping,同 annotate-compare);扫描列表那条用 configs/path2_web.yaml 的后端和历史里的扫描。
+ * app 用 bo_only 加手写 mapping,同 annotate-compare);扫描列表那条另起一个临时后端,在上面现扫一个小扫描。
  */
 
 const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
@@ -415,43 +414,48 @@ test.describe('左右栏的收起与拖宽', () => {
   })
 })
 
-async function ensureScan(request: APIRequestContext) {
-  const list = async () => (await (await request.get(`${apiBase}/scans/`)).json()) as any[]
+async function ensureScan(request: APIRequestContext, b: Backend) {
+  const list = async () => (await (await request.get(`${b.base}/scans/`)).json()) as any[]
   if ((await list()).length > 0) return
-  const r = await request.post(`${apiBase}/scan`, { data: {
+  const r = await request.post(`${b.base}/scan`, { data: {
     pattern_ids: ['bo_only'], start_date: '2025-01-01', end_date: TRAIN_END, workers: 2, ticker_regex: '^AA', label_horizon: 20,
   } })
   expect(r.ok()).toBe(true)
   await expect.poll(async () => (await list()).length, { timeout: 240_000 }).toBeGreaterThan(0)
 }
 
-test('左栏收着时,scan 档扫描列表的 PageUp / PageDown 照样换图', async ({ page, request }) => {
-  test.setTimeout(600_000)
-  await ensureScan(request)
-  await gotoScanTier(page)
-  await page.getByRole('button', { name: /打开历史/ }).click()
-  await expect(page.locator('.file-list tbody tr').first()).toBeVisible({ timeout: 15_000 })
-  await page.locator('.file-list tbody tr').first().click()
-  await page.getByRole('button', { name: /^Open$/ }).click()
-  const rows = page.getByTestId('scan-side').locator('td.sym[data-symbol]')
-  await expect(rows.first()).toBeVisible({ timeout: 30_000 })
-  const syms = await rows.evaluateAll(rs => rs.map(r => r.getAttribute('data-symbol')))
-  expect(syms.length).toBeGreaterThan(1)
-  await rows.first().click()
-  await expect.poll(() => view(page, 'symbol')).toBe(syms[0])
-  // 拖到最窄:扫描面板与扫描列表一起从右边遮,symbol 列还在
-  await dragEdge(page, 'left-edge', -2000)
-  const clip = await rect(page, 'left-clip')
-  expect(clip.width).toBe(70)
-  const symRight = await page.getByTestId('scan-side').locator('th.sym').first().evaluate(el => el.getBoundingClientRect().right)
-  expect(symRight).toBeLessThanOrEqual(clip.right)
-  expect(await horizontalScrollers(page)).toEqual([])
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  await page.keyboard.press('Shift+L')
-  await expect(page.getByTestId('scan-side')).toBeHidden()
-  await page.keyboard.press('PageDown')
-  await expect.poll(() => view(page, 'symbol')).toBe(syms[1])
-  await page.keyboard.press('PageUp')
-  await expect.poll(() => view(page, 'symbol')).toBe(syms[0])
-  await expect(page.getByTestId('scan-side')).toBeHidden()
+// 扫描列表这条用自己的临时后端(历史一开始是空的,现扫一个小扫描)
+test.describe('scan 档扫描列表', () => {
+  const scanBackend = useBackend()
+
+  test('左栏收着时,scan 档扫描列表的 PageUp / PageDown 照样换图', async ({ page, request }) => {
+    test.setTimeout(600_000)
+    await ensureScan(request, scanBackend())
+    await gotoScanTier(page)
+    await page.getByRole('button', { name: /打开历史/ }).click()
+    await expect(page.locator('.file-list tbody tr').first()).toBeVisible({ timeout: 15_000 })
+    await page.locator('.file-list tbody tr').first().click()
+    await page.getByRole('button', { name: /^Open$/ }).click()
+    const rows = page.getByTestId('scan-side').locator('td.sym[data-symbol]')
+    await expect(rows.first()).toBeVisible({ timeout: 30_000 })
+    const syms = await rows.evaluateAll(rs => rs.map(r => r.getAttribute('data-symbol')))
+    expect(syms.length).toBeGreaterThan(1)
+    await rows.first().click()
+    await expect.poll(() => view(page, 'symbol')).toBe(syms[0])
+    // 拖到最窄:扫描面板与扫描列表一起从右边遮,symbol 列还在
+    await dragEdge(page, 'left-edge', -2000)
+    const clip = await rect(page, 'left-clip')
+    expect(clip.width).toBe(70)
+    const symRight = await page.getByTestId('scan-side').locator('th.sym').first().evaluate(el => el.getBoundingClientRect().right)
+    expect(symRight).toBeLessThanOrEqual(clip.right)
+    expect(await horizontalScrollers(page)).toEqual([])
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Shift+L')
+    await expect(page.getByTestId('scan-side')).toBeHidden()
+    await page.keyboard.press('PageDown')
+    await expect.poll(() => view(page, 'symbol')).toBe(syms[1])
+    await page.keyboard.press('PageUp')
+    await expect.poll(() => view(page, 'symbol')).toBe(syms[0])
+    await expect(page.getByTestId('scan-side')).toBeHidden()
+  })
 })

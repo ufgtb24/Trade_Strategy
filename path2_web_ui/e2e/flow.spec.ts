@@ -1,7 +1,9 @@
 import { test, expect } from '@playwright/test'
+import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
-// 前提:B 在 localhost:8000 在线;已有一次命中扫描(或本测试触发扫描)。
+// 后端是本文件自己起的临时后端(useBackend),扫描历史一开始是空的,所以每次都在界面上全选 pattern、按默认范围整池现扫一遍,很重:打了 @full-scan 标签,默认不跑,显式打开见 playwright.config.ts。
+useBackend()
 
 // 扫描参数已搬进 ScanConfigDialog(点顶部工具条「扫描 ⚙」打开);
 // dialog 打开时 pattern 选择默认清空,需先全选才能启用「开始扫描」。
@@ -50,7 +52,7 @@ async function ensureScanLoaded(page: any) {
 // ─────────────────────────────────────────────────────────────────────────────
 // Test 1: 基础流程 + 5-node 拓扑校验
 // ─────────────────────────────────────────────────────────────────────────────
-test('scan → load → 5-node topology → sidebar funnel visible', async ({ page }) => {
+test('scan → load → 5-node topology → sidebar funnel visible', { tag: '@full-scan' }, async ({ page }) => {
   await ensureScanLoaded(page)
 
   // 拓扑控制器 5 节点(down / side / bo / burst / tb)
@@ -94,7 +96,7 @@ test('scan → load → 5-node topology → sidebar funnel visible', async ({ pa
 // ─────────────────────────────────────────────────────────────────────────────
 // Test 2: level 切档(in_hit / qualified / detected)
 // ─────────────────────────────────────────────────────────────────────────────
-test('level control: detected → qualified → in_hit active class + screenshot', async ({ page }) => {
+test('level control: detected → qualified → in_hit active class + screenshot', { tag: '@full-scan' }, async ({ page }) => {
   await ensureScanLoaded(page)
 
   const levelBar = page.locator('[data-testid="level-control"]')
@@ -135,7 +137,7 @@ test('level control: detected → qualified → in_hit active class + screenshot
 // ─────────────────────────────────────────────────────────────────────────────
 // Test 3: 双向高亮——点 sidebar 候选表行 → selectedEventId 更新 → 截图
 // ─────────────────────────────────────────────────────────────────────────────
-test('bidirectional highlight: sidebar candidate row click → selected class + chart screenshot', async ({ page }) => {
+test('bidirectional highlight: sidebar candidate row click → selected class + chart screenshot', { tag: '@full-scan' }, async ({ page }) => {
   await ensureScanLoaded(page)
 
   // 先切到 detected 档以确保有候选行
@@ -181,7 +183,7 @@ test('bidirectional highlight: sidebar candidate row click → selected class + 
 // ─────────────────────────────────────────────────────────────────────────────
 // Test 4: 漏斗 + 候选表展开——4 pattern node 行 + 1 bo 密度行 + 展开后有 clause 列
 // ─────────────────────────────────────────────────────────────────────────────
-test('funnel overview: 4 pattern-node rows + 1 bo badge row + expand shows clause table', async ({ page }) => {
+test('funnel overview: 4 pattern-node rows + 1 bo badge row + expand shows clause table', { tag: '@full-scan' }, async ({ page }) => {
   await ensureScanLoaded(page)
 
   // 等 diag 加载好

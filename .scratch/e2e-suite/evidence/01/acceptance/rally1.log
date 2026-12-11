@@ -1,0 +1,52 @@
+
+Running 5 tests using 1 worker
+
+  ✓  1 e2e/annotate-rally-random.spec.ts:127:3 › 找图 · 左栏 rally / random 与顶栏 random › rally:打开页面就在左栏 rally 页;点一行 → 留在 annotate,图停在那段涨之前、看得见那段涨,止于 2025-12-31;PageDown 换到下一行 (1.0s)
+  ✓  2 e2e/annotate-rally-random.spec.ts:164:3 › 找图 · 左栏 rally / random 与顶栏 random › random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档 (1.5s)
+  ✘  3 e2e/annotate-rally-random.spec.ts:203:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 (460ms)
+  ✓  4 e2e/annotate-rally-random.spec.ts:239:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到 scan 档再切回来:找图清单的页签和滚动位置都还在 (939ms)
+  ✘  5 e2e/annotate-rally-random.spec.ts:266:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 (1.3s)
+
+
+  1) e2e/annotate-rally-random.spec.ts:203:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 
+
+    Error: spawnSync /bin/sh ENOBUFS
+
+      84 |                 /^.. \.playwright-mcp\//, /^.. path2_web_ui\/node_modules\//, /__pycache__\//,
+      85 |                 /^.. \.venv\//, /^.. \.pytest_cache\//]
+    > 86 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })
+         |                  ^
+      87 |     .split('\n').filter(l => l && !skip.some(r => r.test(l)))
+      88 |   const tmp = execSync('find . -type f -printf "%p %s %T@\\n"', { cwd: backend().root, encoding: 'utf8' })
+      89 |     .split('\n').filter(Boolean)
+        at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/annotate-rally-random.spec.ts:86:18)
+        at /home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/annotate-rally-random.spec.ts:208:25
+
+    Error Context: test-results/20261211T112215-1241376/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md
+
+    Error Context: test-results/20261211T112215-1241376/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md
+
+  2) e2e/annotate-rally-random.spec.ts:266:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m217[39m
+    Received: [31m213[39m
+
+      278 |     await page.getByTestId('mode-scan').click()
+      279 |     await expect(wrap).toBeVisible()
+    > 280 |     expect(await wrap.evaluate(el => el.scrollTop)).toBe(y)
+          |                                                     ^
+      281 |   })
+      282 | })
+      283 |
+        at /home/yu/PycharmProjects/Trade_Strategy-01-isolation/path2_web_ui/e2e/annotate-rally-random.spec.ts:280:53
+
+    Error Context: test-results/20261211T112215-1241376/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md
+
+    Error Context: test-results/20261211T112215-1241376/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md
+
+  2 failed
+    e2e/annotate-rally-random.spec.ts:203:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 
+    e2e/annotate-rally-random.spec.ts:266:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 
+  3 passed (37.3s)

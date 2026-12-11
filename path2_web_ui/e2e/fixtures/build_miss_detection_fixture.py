@@ -1,8 +1,13 @@
 """E2E-only fixture builder · Task 24(path2 漏检调查工具 · Sprint 3 收尾)。
 
-产出 outputs/path2_web/scans/<FIXED_SCAN_TS>.json(MultiScanResultFile schema,
+产出 <扫描输出目录>/scans/<FIXED_SCAN_TS>.json(MultiScanResultFile schema,
 path2_web/scan.py:run_scan_multi 同款结构),供 miss-detection-walkthrough.spec.ts
-的 test.beforeAll 通过既有"打开历史"UI 流程加载。
+通过既有"打开历史"UI 流程加载。扫描输出目录由测试给:它自己起的临时后端的 outputs 目录
+(e2e/annotateHelpers.ts 的 startBackend),不写仓库的 outputs/。
+
+    python path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py <扫描输出目录>
+
+由测试调起、不给人手动运行,所以从命令行取参数。
 
 为什么不能直接用 uv run python scripts/path2/run_path2_web.py 起后再跑一次真实 /scan:
 真实 /scan(path2_web/scan.py:_scan_ticker_multi)对每只股票有 any_hit 闸——
@@ -69,6 +74,7 @@ def _analyze_symbol(spec, params, symbol: str) -> dict:
 
 
 def main() -> None:
+    outputs_root = sys.argv[1]
     params = bbb.load_params()
     spec = bbb.build_pattern(params)
 
@@ -98,7 +104,7 @@ def main() -> None:
         },
         "results": results,
     }
-    path = write_result_file_flat(result, FIXED_SCAN_TS, outputs_root=str(REPO / "outputs" / "path2_web"))
+    path = write_result_file_flat(result, FIXED_SCAN_TS, outputs_root=outputs_root)
     print(f"[fixture] wrote {path}")
 
 

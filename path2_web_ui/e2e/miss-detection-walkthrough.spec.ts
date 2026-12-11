@@ -1,10 +1,10 @@
 import { test, expect, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, mkdtempSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { dirname, resolve, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { baseURL } from './ports'
+import { useBackend } from './annotateHelpers'
+import { baseURL, runTmp } from './ports'
 import { gotoScanTier } from './scanTier'
 
 // path2 漏检调查工具(docs/superpowers/specs/2026-07-07-path2-miss-detection-tools-design.md)
@@ -14,8 +14,8 @@ import { gotoScanTier } from './scanTier'
 // 整支剔出结果——这恰恰挡住本 spec 要验证的核心场景(DGNX 就是"该出 pattern 却没出"的
 // 漏检典范)。e2e/fixtures/build_miss_detection_fixture.py 复刻单股分析链路但去掉该闸,
 // 强制把 DGNX(entry A)和 LIXT(entry B/C/D,真实 anchor 淘汰链 + 一对 4-subcheck 全清
-// pair)写进一个固定 scan_ts="29991231T235959" 的 MultiScanResultFile,历史列表(scan_ts
-// 降序)里恒排第一行。beforeAll 每次重新生成(幂等),不依赖本机是否已有旧 fixture。
+// pair)写进一个固定 scan_ts="29991231T235959" 的 MultiScanResultFile。夹具写进本文件自己起的
+// 临时后端的扫描目录(useBackend 的 setup),那里的历史只有它一条,不写仓库的 outputs/。
 //
 // 拓扑现状(dag_spec.py 已简化为 3 节点/1 边):bo(孤立流源,仅主图) → burst → tb(唯一
 // TemporalEdge)。brief 原始 Step 1 伪代码假设的 5-node(down/side/bo/burst/tb)拓扑 /
@@ -25,14 +25,14 @@ import { gotoScanTier } from './scanTier'
 // 存在)+ 通过读 chartSub 的 zrender 场景图定位 marker 真实屏幕坐标再做真实鼠标点击
 // (不绕过交互层、不直接调 store action)。
 //
-// 前提:后端 + 前端 dev server 在线(playwright.config.ts 的 webServer 自动启动前端;
-//       后端须外部启动 uv run python scripts/path2/run_path2_web.py)。
+// 前端由 playwright.config.ts 起,后端是本文件自己起的临时后端(useBackend),都不用外部启动。
+// 截图挂在测试结果里(entry_*.png)。
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
-test.beforeAll(() => {
+useBackend((b) => {
   execFileSync(
-    'uv', ['run', 'python', 'path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py'],
+    'uv', ['run', 'python', 'path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py', b.outputs],
     { cwd: REPO_ROOT, stdio: 'inherit' },
   )
 })
@@ -195,7 +195,7 @@ test('入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失�
   })
   expect(hasBurstChainBreak).toBe(true)
 
-  await page.screenshot({ path: resolve(REPO_ROOT, 'docs/superpowers/e2e_screenshots/entry_a_dgnx.png') })
+  await page.screenshot({ path: test.info().outputPath('entry_a_dgnx.png') })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -214,7 +214,7 @@ test('入口 B · 拓扑面板点 burst→tb edge → PairListCard 出 miss_reas
   await expect(card.locator('.miss-reasons')).toBeVisible()
   await expect(card.locator('header')).toContainText('burst_to_tb')
 
-  await page.screenshot({ path: resolve(REPO_ROOT, 'docs/superpowers/e2e_screenshots/entry_b_lixt.png') })
+  await page.screenshot({ path: test.info().outputPath('entry_b_lixt.png') })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -239,7 +239,7 @@ test('入口 D · shift+click burst+tb marker → PairDetailCard 出 4 subcheck(
   await expect(card).toContainText('burst_1054_1055')
   await expect(card).toContainText('tb_1057')
 
-  await page.screenshot({ path: resolve(REPO_ROOT, 'docs/superpowers/e2e_screenshots/entry_d_lixt.png') })
+  await page.screenshot({ path: test.info().outputPath('entry_d_lixt.png') })
 })
 
 test('入口 D · 反向 shift+click(tb → burst)→ auto swap 提示 + 撤回按钮(LIXT)', async ({ page }) => {
@@ -255,7 +255,7 @@ test('入口 D · 反向 shift+click(tb → burst)→ auto swap 提示 + 撤回�
   await expect(page.locator('.swap-notice')).toBeVisible({ timeout: 5_000 })
   await expect(page.locator('.undo-swap')).toBeVisible()
 
-  await page.screenshot({ path: resolve(REPO_ROOT, 'docs/superpowers/e2e_screenshots/entry_d_auto_swap.png') })
+  await page.screenshot({ path: test.info().outputPath('entry_d_auto_swap.png') })
 
   // 撤回:关掉查询卡片(backend 按 edge 存在性确定性判定方向,"撤回"=撤销本次查询展示)
   await page.locator('.undo-swap').click()
@@ -272,22 +272,29 @@ test('入口 D · 反向 shift+click(tb → burst)→ auto swap 提示 + 撤回�
 // 6048 支收窄到 1 支,收窄本身是脚本设计支持的合法用法)。
 // ─────────────────────────────────────────────────────────────────────────────
 test('入口 E · scan-top-miss workflow → markdown 榜含 DGNX', async () => {
-  const subsetDir = mkdtempSync(join(tmpdir(), 'path2-e2e-pkl-subset-'))
-  copyFileSync(
-    resolve(REPO_ROOT, 'datasets/pkls/DGNX.pkl'),
-    join(subsetDir, 'DGNX.pkl'),
-  )
-  const outDir = mkdtempSync(join(tmpdir(), 'path2-e2e-scan-top-miss-'))
-  const outPath = join(outDir, 'top_miss.md')
+  // 子集目录与输出建在本次运行的临时目录里,用完删掉
+  mkdirSync(runTmp, { recursive: true })
+  const work = mkdtempSync(join(runTmp, 'scan-top-miss-'))
+  try {
+    const subsetDir = join(work, 'pkls')
+    mkdirSync(subsetDir)
+    copyFileSync(
+      resolve(REPO_ROOT, 'datasets/pkls/DGNX.pkl'),
+      join(subsetDir, 'DGNX.pkl'),
+    )
+    const outPath = join(work, 'top_miss.md')
 
-  execFileSync('uv', [
-    'run', 'python', 'scripts/path2/scan-top-miss.py',
-    '--start=2025-07-15', '--end=2025-09-01', '--min-pct=25', '--top-k=20',
-    `--pkl-dir=${subsetDir}`, `--out=${outPath}`,
-  ], { cwd: REPO_ROOT, timeout: 60_000 })
+    execFileSync('uv', [
+      'run', 'python', 'scripts/path2/scan-top-miss.py',
+      '--start=2025-07-15', '--end=2025-09-01', '--min-pct=25', '--top-k=20',
+      `--pkl-dir=${subsetDir}`, `--out=${outPath}`,
+    ], { cwd: REPO_ROOT, timeout: 60_000 })
 
-  const content = readFileSync(outPath, 'utf-8')
-  expect(content).toContain('# scan-top-miss')
-  expect(content).toContain('DGNX')
-  expect(content).toContain('+713.8%')
+    const content = readFileSync(outPath, 'utf-8')
+    expect(content).toContain('# scan-top-miss')
+    expect(content).toContain('DGNX')
+    expect(content).toContain('+713.8%')
+  } finally {
+    rmSync(work, { recursive: true, force: true })
+  }
 })

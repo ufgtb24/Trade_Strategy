@@ -2,8 +2,9 @@ import { test, expect } from '@playwright/test'
 import { baseURL } from './ports'
 import { gotoScanTier } from './scanTier'
 
-// 前提:后端 + 前端 dev server 在线(playwright.config.ts 的 webServer 自动启动前端;
-//        后端须外部启动 uv run python scripts/path2/run_path2_web.py)。
+// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
+// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
+// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 //
 // S1/S2/S3 反证 + 正证 e2e:
 //
@@ -58,7 +59,7 @@ async function setupChart(page: import('@playwright/test').Page) {
   await page.waitForTimeout(200) // 稳定 render 后再交互
 }
 
-test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', () => {
+test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', { tag: '@history-scan' }, () => {
   test('hover 副图 marker → subOuter scrollHeight ≡ clientHeight + tooltip parent = body', async ({ page }) => {
     await setupChart(page)
 
@@ -138,7 +139,7 @@ test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', () => {
   })
 })
 
-test.describe('S2 单 tooltip(无跨图错位)', () => {
+test.describe('S2 单 tooltip(无跨图错位)', { tag: '@history-scan' }, () => {
   test('dispatchAction showTip on chartSub → DOM 仅 1 个可见 tooltip', async ({ page }) => {
     await setupChart(page)
 
@@ -160,7 +161,7 @@ test.describe('S2 单 tooltip(无跨图错位)', () => {
   })
 })
 
-test.describe('S3 overlay 贯穿', () => {
+test.describe('S3 overlay 贯穿', { tag: '@history-scan' }, () => {
   test('hover chartMain 中部 → overlay 可见 + 高度覆盖 kline-wrap-v2', async ({ page }) => {
     await setupChart(page)
 
