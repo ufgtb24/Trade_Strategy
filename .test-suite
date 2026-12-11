@@ -9,7 +9,8 @@ serial-command .venv/bin/python -m pytest -q -p no:cacheprovider tests; (cd path
 # 本机开着后端时没 mock 的测试会真打过去（2026-11-26 静态盘点）。票 worktree 里没装前端依赖时先 npm ci
 command vitest path2_web_ui,tests/path2_web/fixtures,path2_web/data.py cd path2_web_ui && (test -d node_modules || npm ci --no-audit --no-fund --loglevel=error) && VITE_API_BASE=http://127.0.0.1:9 npx --no-install vitest run
 
-# 测试不读的路径：只改这些不算改动（2026-11-26 核过没有测试读它们）
+# 测试不读的路径：只改这些不算改动，挑测试与合回时比代码都按这里（2026-11-26 核过没有测试读它们）。
+# *.md 只指根目录的：tests/path2/test_self_contained.py 读 path2/ 下的 Markdown，那些算改动。哪天有测试读了这里的路径，删掉对应的行
 unread docs
 unread *.md
 
