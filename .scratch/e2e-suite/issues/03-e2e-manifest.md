@@ -1,7 +1,8 @@
 # e2e 清单：单开的 test-suite 清单、按改动挑、已知失败登记
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-11 parallel-tickets ticket-03 @ worktree impl/03-e2e-manifest
 Blocked by: 02
 
 本文件中所有项目内路径均相对 repo root。
