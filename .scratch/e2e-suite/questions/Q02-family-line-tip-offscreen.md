@@ -1,6 +1,6 @@
 # 副图族底线的悬停摘要在图靠下时会超出屏幕底边
 
-Status: open
+Status: resolved
 Blocks: none
 Raised: 2026-12-11 ticket-04
 Recommended: 另开一张票修
@@ -43,3 +43,4 @@ Recommended: 另开一张票修
 ## Comments
 
 - 2026-12-11 ticket-04 提出。
+- 2026-12-11 调度会话：用户选 A，路线不改已定的决定与规格，问题改 resolved；没有被挡的票。修复票请写规格的「e2e test」会话写进这一批（它改的 `subchart-tooltip-crosshair.spec.ts` 票 04 也在改，前置宜为 04）。
