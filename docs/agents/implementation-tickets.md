@@ -502,10 +502,11 @@ with its reason, or the user directs it for that ticket.
    tracker checkout for the tracker branch) merge back with `--no-ff`, never squash
    or rebase: evidence pins commit ids and the completion record cites the merge
    commit. If the merged code differs from the tested code, rerun the full suite.
-   Changes confined to the tracker store, or to paths the project declares unread
-   by the suite (in its instruction file or its copy of these rules), do not
-   count: compare with `git diff --quiet <tested> HEAD -- . ':!.scratch'` plus one
-   `':(exclude,glob)<path>'` per declared path, so `*` stays within one directory.
+   Changes confined to the tracker store, or to paths the suite does not read, do
+   not count. Those paths are the `unread` lines of the project's test manifest
+   (test-suite skill), or, in a project without one, the paths its instruction file
+   declares. Compare with `git diff --quiet <tested> HEAD -- . ':!.scratch'` plus one
+   `':(exclude,glob)<path>'` per such path, so `*` stays within one directory.
 7. **Record completion**, and only then set `Progress: done`, so successors are
    not released before their prerequisite code is reachable.
 8. **Remove the worktree** from the tracker checkout: links as links, any ignore
@@ -535,13 +536,3 @@ belong in its design, without a separate definition of done or dependency semant
 Distribute these rules through `customize-issue-tracker`, preserving documented
 project differences. Rule installation does not modify official plugin caches,
 unrelated projects, models or existing ticket artifacts.
-
-## Project extension: paths the test suite does not read
-
-This section is local to this project; keep it when syncing the shared template.
-For the tested-versus-merged comparison (Execution in linked worktrees, step 6),
-changes confined to `docs/` and to Markdown files at the repository root do not
-count. No test reads them (checked 2026-11-26; `tests/path2/test_self_contained.py`
-reads Markdown under `path2/`, which therefore counts). A change that makes a test
-read one removes it here. The full comparison:
-`git diff --quiet <tested> HEAD -- . ':!.scratch' ':!docs' ':(exclude,glob)*.md'`
