@@ -31,6 +31,7 @@ Blocked by: 03
 - 10 个文件各自在自己的临时后端上经接口现扫少数几只股票作种子（F1）；B 类找满足本文件需要的 `bottom_burst` 命中，种子没有命中时报清楚原因。
 - `scan-dialog`：在对话框里填小范围发起扫描，取消、删扫描照旧在界面上做（F2）。
 - 过时的断言照 F3 处理；文件头注释写清现在的前提（种子怎么来、测的是什么）。
+- 以后要守的理由写进代码（本票做完后 spec 与票只是当时的记录，见 `docs/agents/issue-tracker.md`「Artifact boundaries」）：种子为什么只扫几只（整池扫描每次几分钟）、没命中为什么要报清楚（app 改了时分得清是种子坏了还是界面坏了）、`scan-dialog` 为什么在对话框里填股票代码。写在共用的种子辅助函数的说明里，各文件头注释指向它；没抽共用函数就写在各文件头注释里。
 - 去掉 `@history-scan`、`@full-scan`；`.test-suite-e2e` 里这 10 个文件从不跑的注释挪成自动跑的单元（F4），同步检查照旧通过。两个标签都不再用到时，连同 `ports.ts`、`playwright.config.ts`、`annotateHelpers.ts` 里关于它们的说明与 `PATH2_E2E_ALL` 一起删掉；还有用到的就留着。
 - `dev-ui-replication` 跑通后重拍它的截图基线（`e2e/dev-ui-replication.spec.ts-snapshots/`）。
 
