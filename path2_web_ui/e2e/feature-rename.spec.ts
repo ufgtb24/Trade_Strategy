@@ -18,7 +18,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *    没标的「价格稳定了」、退出的那一处、出货的定义、盲看标记逐字不变;框跟着显示新名(特征页那一块叫企稳、box×1);
  *    侧栏定位到「企稳」那一组;图上方 rename 稳定 → 企稳 places 3(截图 rename-notice.png);undo:各处逐字恢复、特征名回到
  *    「稳定」。
- * 2. 特征页的 ✎ 打开同一块;按下 mark_first 后数变成 feedback 3 · unmarked 2(截图 rename-features-page.png);confirm:
+ * 2. 特征页的 rename 打开同一块;按下 mark_first 后数变成 feedback 3 · unmarked 2(截图 rename-features-page.png);confirm:
  *    「价格稳定了」也成了「价格{企稳}了」;undo 后逐字恢复。
  * 3. 改成已有的名字「出货」:换成合并的预览(没有 confirm),Enter 不并;cancel 收回,什么都不存(合并本身见
  *    e2e/feature-merge.spec.ts)。
@@ -177,7 +177,7 @@ test.describe('特征改名一次改全(CRNC,annotate)', () => {
     await expect(featureBlock(page, '稳定')).toHaveCount(1)
   })
 
-  test('特征页的 ✎ 是同一块:mark_first 先把能标的标上,数跟着变;confirm 后那一处也换;undo 逐字恢复', async ({ page }, testInfo) => {
+  test('特征页的 rename 是同一块:mark_first 先把能标的标上,数跟着变;confirm 后那一处也换;undo 逐字恢复', async ({ page }, testInfo) => {
     await open(page)
     await page.getByTestId('annotation-tab-features').click()
     await featureBlock(page, '稳定').getByTestId('rename').click()

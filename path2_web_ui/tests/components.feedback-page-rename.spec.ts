@@ -1,7 +1,7 @@
 // 侧栏 feedback 页特征组组头的 rename 与从反馈面板定位过来(components/FeedbackPage.vue、components/FeatureRename.vue、
 // stores/atomLocate.ts、components/AnnotationNotices.vue;原子反馈 spec 第 7 节、第 1 节「定位到侧栏」,
 // `.scratch/feature-unification/spec.md` 第 6 节「上一份 spec 侧栏组头的 `rename` 并进特征改名」):
-// - rename 就是特征改名:点了在组头下开改名的确认,和特征页的 ✎ 是同一块(同样的数、同一批);确认后特征名与各处主动
+// - rename 就是特征改名:点了在组头下开改名的确认,和特征页的 rename 是同一块(同样的数、同一批);确认后特征名与各处主动
 //   引用的字一起换,定位到新名字的那一组,图上方 rename … undo,撤销后逐字恢复;改成别的特征现在的名字换成合并的预览
 //   (Enter 不并,点 merge 才并;并后图上方 merge … undo 撤回逐字恢复);组没接上特征时点不了,悬停写明(中英两版);开着的对照窗认的是这个特征时改名、撤销后跟上它现在的名字;
 // - 定位:canLocate 只认当前 pattern 里用户自己挑的反馈里用到的原子(落进它指的特征那一组);locate 把标注侧栏展开、
@@ -109,8 +109,8 @@ beforeEach(() => {
 })
 afterEach(() => { ws.forEach(w => w.unmount()); ws = [] })
 
-const RENAME_TIP_ZH = 'rename：给这个特征改名（同 features 页的 ✎）：它的框、属性，以及 feedback、sample、pattern 定义里主动引用'
-  + '它的字一起换；先报处数再确认；可撤'
+const RENAME_TIP_ZH = 'rename：改这个特征在各处的名字：所有图上它的框、属性，以及 feedback、sample、pattern 定义里主动引用它的字'
+  + '一起换；先报处数再确认；可撤'
 const counts = (w: Pick<VueWrapper, 'get'>) => ['feedback', 'samples', 'blind-kept', 'unmarked', 'fixed']
   .map(k => w.get(`[data-testid="rename-${k}"]`).text())
 
@@ -147,7 +147,7 @@ describe('rename', () => {
     expect(group(page, X).exists()).toBe(true)
   })
 
-  it('和特征页的 ✎ 是同一块、同一批', async () => {
+  it('和特征页的 rename 是同一块、同一批', async () => {
     const one = await setup()
     await group(one.page, X).get('[data-testid="feedback-group-rename"]').trigger('click')
     await settle()

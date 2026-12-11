@@ -668,7 +668,7 @@ describe('all to text', () => {
     expect(g().attributes('data-places')).toBe('2')
     expect(g().findAll('[data-testid="feedback-row"]').map((r: any) => r.attributes('data-mention')))
       .toEqual(['auto_matched', 'auto_matched'])
-    expect(g().get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'places', 'rename', 'all to text'])
+    expect(g().get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'places', 'rename', 'def', 'all to text'])
     const peek = useAtomPeekStore()
     await g().get('[data-testid="feedback-group-peek"]').trigger('click')
     expect([peek.name, peek.ids.length]).toEqual(['派发', 2])
@@ -783,7 +783,7 @@ describe('all to text', () => {
     await settle()
     expect(w.findAll('[data-testid="feedback-group-peek"]').length).toBe(2)              // 只在特征组
     const head = group(w, `feature:${X}`)
-    expect(head.get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'places', 'rename', 'all to text'])
+    expect(head.get('.fb-ghead').findAll('button').map((b: any) => b.text())).toEqual(['▾', 'places', 'rename', 'def', 'all to text'])
     fb.panel = { symbol: 'AAA', lines: [{ text: '', nodes: [] }], cur: 0, cuts: [] } as any
     await settle()
     const btn = head.get('[data-testid="feedback-group-peek"]')

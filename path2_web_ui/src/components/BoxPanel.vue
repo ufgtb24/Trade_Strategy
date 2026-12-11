@@ -12,6 +12,15 @@
       <button type="button" class="ann-btn" data-testid="box-delete" :title="tipText(DELETE_TIP)" @click="ann.deleteBox(sel.box.id)">delete</button>
     </div>
     <div class="ann-kv">
+      <!-- 名字加定义的那一块(FeatureNameDef.vue,和 features 页、定义面板同一块):占满两列,名字那一行前面写 feature,
+           定义在它下面(同样两列) -->
+      <FeatureNameDef v-if="feature && !picking" class="span2" :name="feature.name" :feature="feature" rename="id"
+                      name-tid="box-feature">
+        <template #lead><span class="ann-k fnd-key" :title="tipText(FEATURE_TIP)">feature</span></template>
+        <button type="button" class="ann-btn" data-testid="box-change-feature" :title="tipText(CHANGE_FEATURE_TIP)"
+                @click="ann.renaming = true">⇄</button>
+      </FeatureNameDef>
+      <template v-else>
       <span class="ann-k" :title="tipText(FEATURE_TIP)">feature</span>
       <div v-if="picking" class="picker">
         <div class="ann-row" data-testid="feature-suggestions">
@@ -32,10 +41,8 @@
       </div>
       <div v-else class="ann-row">
         <b class="ann-biz" data-testid="box-feature">{{ feature?.name }}</b>
-        <button type="button" class="ann-btn" data-testid="box-change-feature" :title="tipText(CHANGE_FEATURE_TIP)" @click="ann.renaming = true">⇄</button>
       </div>
-
-      <DefinitionField v-if="feature && !picking" :feature="feature" />
+      </template>
 
       <template v-if="read">
         <span class="ann-k" :title="tipText(NODE_TIP)">node</span>
@@ -124,6 +131,10 @@
 <script setup lang="ts">
 /**
  * selection 页里选中一个框时的内容:起止、特征(起名或换特征)、定义、member_of、parent(框套框的 ⊂)、属性三态、note。
+ * - 特征与定义:起好名的框是名字加定义的那一块(components/FeatureNameDef.vue,规格 `.scratch/feature-edit-complete/spec.md`
+ *   第二节,和 features 页、原话里 `def` 打开的定义面板同一块):名字、`rename`、⇄、定义。`rename` 改的是这个特征在各处的
+ *   名字(所有图上它的框、属性、主动引用它的字一起换,在名字下面开改名的确认,同 features 页);⇄ 是起名或换特征,换的是
+ *   这个框属于哪个特征,不改任何特征的名字(D10;两个的悬停各写清自己改的是什么)。
  * - 顶上:这张图上有当前样本时,一条它的成员链(只显示),点样本回到它;
  * - member_of:收了它的全部样本(别的 pattern 的灰、点不了,只读)和当前 pattern 里能收它的样本,点一下收进或拿掉;
  *   框跨过样本日的那个样本变灰、点不了。删框前在这里看得见会波及哪些样本;
@@ -157,7 +168,7 @@ import { namingHints, reuseOf, seenOf, type HintCtx, type HintItem } from '../an
 import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
 import { boxNoteSegs, type TextSeg } from '../annotate/textMentions'
-import DefinitionField from './DefinitionField.vue'
+import FeatureNameDef from './FeatureNameDef.vue'
 import FeatureSeen from './FeatureSeen.vue'
 import { defTip } from './seenTips'
 import MemberChain from './MemberChain.vue'
@@ -171,7 +182,10 @@ const DELETE_TIP = bi('delete this box now (key: Delete)', '立刻删掉这个�
 const FEATURE_TIP = bi('the 特征 this box marks', '这个框标的特征')
 const USE_NAME_TIP = bi('use this name (an existing 特征 with the same name is reused)', '用这个名字（已有同名的特征就沿用它）')
 const USE_NAME_OFF_TIP = bi('type a name in the input first', '先在输入框里打一个名字')
-const CHANGE_FEATURE_TIP = bi('change the 特征 of this box', '给这个框换一个特征')
+const CHANGE_FEATURE_TIP = bi('⇄: give this box another 特征 (pick one, or type a new name); this changes only which 特征 the box '
+  + 'marks, and no 特征 is renamed (rename does that)',
+                               '⇄：给这个框换一个特征（挑一个，或打一个新名字）；只改这个框属于哪个特征，不改任何特征的名字'
+  + '（改名用 rename）')
 const NODE_TIP = bi('compare: the part of the app that recognizes this 特征 (from the mapping)',
                     'compare：app 里认这个特征的那一部分（取自 mapping）')
 const MEMBER_OF_KEY_TIP = bi('samples this box is a member box of; click to add / remove. Samples of other patterns are read-only',
@@ -329,6 +343,9 @@ watch(() => [ann.nameFocus, picking.value], async () => {
 <style src="./annotationPanel.css"></style>
 <style scoped>
 .picker, .attrs, .parents { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* 名字加定义的那一块占满两列;feature 这个键和下面各键同宽,名字和下面各值对齐(两列网格的列距 8px,行里的间距 4px) */
+.span2 { grid-column: 1 / -1; min-width: 0; }
+.fnd-key { flex: 0 0 76px; margin-right: 4px; }
 .cur { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 .pad { margin-left: 4px; }
 .ann-pat { font-family: system-ui, sans-serif; font-size: 12px; margin-left: 4px; padding: 0 3px; background: var(--chip-bg); border-radius: 3px; }

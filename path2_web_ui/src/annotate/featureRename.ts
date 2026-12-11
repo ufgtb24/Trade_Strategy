@@ -1,6 +1,6 @@
 /**
  * 特征改名一次改全(规格 `.scratch/feature-unification/spec.md` 第 6 节「改名一次改全」「只换主动引用里面的字」「改名前
- * 报两个数」):纯函数,不碰网络和界面。确认那一块在 components/FeatureRename.vue(特征页的 ✎、侧栏特征组组头的 `rename`
+ * 报两个数」):纯函数,不碰网络和界面。确认那一块在 components/FeatureRename.vue(名字加定义的那一块与侧栏特征组组头的 `rename`
  * 共用),保存与撤销在 stores/annotation.ts 的 renameFeature、undoToText。
  *
  * 一批里改(renameOps):

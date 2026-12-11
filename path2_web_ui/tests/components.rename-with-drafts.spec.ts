@@ -159,7 +159,7 @@ describe('反馈面板开着时改名', () => {
     const btn = group(page).get('[data-testid="feedback-group-rename"]')
     expect(btn.attributes('disabled')).toBeUndefined()
     expect(btn.attributes('data-feedback-keep')).toBeDefined()
-    expect(btn.attributes('title')).toMatch(/^rename: rename this 特征/)
+    expect(btn.attributes('title')).toMatch(/^rename: change the name of this 特征 everywhere/)
     await btn.trigger('click')
     await settle()
     const row = group(page).get('[data-testid="rename-row"]')
@@ -240,7 +240,7 @@ describe('cut 面板开着', () => {
 })
 
 describe('features 页与样本 note', () => {
-  it('✎ 带 data-feedback-keep;选中的样本 note 有没存的改动时 confirm 不丢它,里面的字跟着换', async () => {
+  it('rename 带 data-feedback-keep;选中的样本 note 有没存的改动时 confirm 不丢它,里面的字跟着换', async () => {
     const ann = useAnnotationStore()
     await ann.load()
     ann.setCurrentPattern('p')

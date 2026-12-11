@@ -127,7 +127,7 @@
  *   悬停写明:放回去就有两个同名的。
  * - to text … undo(特征改名时写 rename <原来的名字> → <新名字> … undo,同一行、同一份记录):最近一次在侧栏 feedback 页
  *   把一个特征的主动引用在所有地方一起退回普通文字(`all to text`),写组上的名字与改了几条记录(同一批关掉了它的自动匹配
- *   时多写 auto_match: false,undo 一起重新打开);或最近一次特征改名(特征页的 ✎、侧栏组头的 `rename`),写原来与新的
+ *   时多写 auto_match: false,undo 一起重新打开);或最近一次特征改名(各处的 `rename`),写原来与新的
  *   名字、换了几处引用的字(一处 = 一处引用)。点 undo 另写一批换回(规则见 annotate/atomToText.ts;改名的特征名一起
  *   改回,annotate/featureRename.ts);和 deleted … undo 同一份「最近一次」:再删、再退回、再改名就换成新的,撤过、点 ok
  *   或刷新后消失。有面板开着没存时(stores/openDrafts.ts)to text、to current 的 undo 点不了,悬停写先存或关掉哪一样;

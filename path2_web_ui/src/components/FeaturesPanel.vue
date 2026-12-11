@@ -13,15 +13,14 @@
       </div>
       <div v-for="f in seg.features" :key="f.id" class="ann-blk" :data-testid="`feature-${f.name}`"
            :data-collapsed="String(isCollapsed(f.id))" :data-segment="seg.key">
-        <div class="ann-row">
-          <button type="button" class="ann-btn tri" data-testid="feature-collapse"
-                  :title="tipText(isCollapsed(f.id) ? EXPAND_TIP : COLLAPSE_TIP)"
-                  @click="collapse.toggle('features', '', f.id)">{{ isCollapsed(f.id) ? '▸' : '▾' }}</button>
-          <b class="ann-biz">{{ f.name }}</b>
-          <!-- data-feedback-keep:作答面板开着时也能改名,点 ✎ 不算「点面板外」,面板不关 -->
-          <button type="button" :class="['ann-btn', { on: editing === f.id }]" data-testid="rename" data-feedback-keep
-                  :data-on="String(editing === f.id)" :title="tipText(RENAME_TIP)"
-                  @click="editing = editing === f.id ? null : f.id">✎</button>
+        <!-- 名字加定义的那一块(FeatureNameDef.vue):名字、rename(在名字下面开改名的确认)、定义;收起只藏定义不拆,写到
+             一半的字还在 -->
+        <FeatureNameDef :name="f.name" :feature="f" rename="id" :def-hidden="isCollapsed(f.id)" name-tid="feature-name">
+          <template #lead>
+            <button type="button" class="ann-btn tri" data-testid="feature-collapse"
+                    :title="tipText(isCollapsed(f.id) ? EXPAND_TIP : COLLAPSE_TIP)"
+                    @click="collapse.toggle('features', '', f.id)">{{ isCollapsed(f.id) ? '▸' : '▾' }}</button>
+          </template>
           <select class="ann-btn merge-pick" data-testid="merge-select" :title="tipText(MERGE_PICK_TIP)"
                   :value="pending?.from === f.id ? pending.into : ''" @change="pickMerge(f.id, $event)">
             <option value="">merge</option>
@@ -37,11 +36,7 @@
                   :disabled="!deletable(f.id)" :title="tipText(deletable(f.id) ? DELETE_TIP : DELETE_NO_MAPPING_TIP)"
                   @click="ann.deleteFeature(f.id, mapped)">delete</button>
           <span v-else class="ann-sym" data-testid="usage" :title="tipText(USAGE_TIP)">box×{{ uses.get(f.id)?.box ?? 0 }} · attr×{{ uses.get(f.id)?.attr ?? 0 }}</span>
-        </div>
-        <!-- 改名的确认(同侧栏特征组组头的 rename) -->
-        <FeatureRename v-if="editing === f.id" :fid="f.id" class="line" @close="editing = null" />
-        <!-- 收起只藏不拆:定义写到一半的字还在 -->
-        <div v-show="!isCollapsed(f.id)" class="ann-kv def"><DefinitionField :feature="f" /></div>
+        </FeatureNameDef>
         <!-- 合并的预览(同改名时打了已有名字开的那一块) -->
         <MergePreview v-if="pending?.from === f.id" :from="f.id" :into="pending.into" class="line"
                       @done="ann.pendingMerge = null" @cancel="ann.pendingMerge = null" />
@@ -62,11 +57,12 @@
 
 <script setup lang="ts">
 /**
- * features 页:整张词表。每个词一块:
- * - ✎ 改名(规格 `.scratch/feature-unification/spec.md` 第 6 节):在名字下面开改名的确认(components/FeatureRename.vue,
+ * features 页:整张词表。每个词一块,名字、改名、定义是名字加定义的那一块(components/FeatureNameDef.vue,和框面板、
+ * 原话里 `def` 打开的定义面板同一块;规格 `.scratch/feature-edit-complete/spec.md` 第二节):
+ * - `rename` 改名(规格 `.scratch/feature-unification/spec.md` 第 6 节):在名字下面开改名的确认(components/FeatureRename.vue,
  *   和侧栏 feedback 页特征组组头的 `rename` 同一个):先报会换几处原话里的主动引用、另有几处没标的旧名改后不再算,
  *   确认后同一批改特征记录的名字(框和属性跟着显示新名)和原话里主动引用它的字,可撤;和别的特征重名不改,报 name_taken;
- *   再点 ✎ 收起;作答面板开着时也能改(开着的草稿跟着换),✎ 带 data-feedback-keep,点它面板不关;
+ *   再点 `rename` 收起;作答面板开着时也能改(开着的草稿跟着换),`rename` 带 data-feedback-keep,点它面板不关;
  * - 列出全部特征,含只有名字的(原话里主动引用了、保存时补建出来的,规格 `.scratch/feature-unification/spec.md` 第 5 节);
  * - merge 选一个目标,在下面开合并的预览(components/MergePreview.vue,同改名时打了已有名字开的那一块:两边各几个框、
  *   属性、主动引用),点 merge 才并(框、属性改指目标,原话里主动引用它的字换成目标的名字,它连同定义拿掉;
@@ -84,18 +80,17 @@
  * - delete:只在 empty 段(没有框、属性、定义、主动引用,也没对到 node;对到 node 看全部 app 的 mapping,
  *   stores/appLink.ts),删这一条记录,图上方 deleted … undo 可撤(stores/annotation.ts 的 deleteFeature);mapping 还没
  *   读到或有一个读不出时点不了,悬停写明。别的段没有 delete,为什么不空看段名的悬停;
- * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(见 DefinitionField.vue);
+ * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(见 DefinitionField.vue);✎ 只管改定义;
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里):每块名字前的小三角收起这一块,只留名字这一行(改名、选 merge
  *   目标照常;选了目标后的预览行照常显示,否则没法确认),定义和已合并的那几行藏起来;定义还空着的收起时写 def null。
  *   页头 collapse all / expand all 一次全收、全展,之后新加的特征跟它走。
  */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useItemCollapseStore } from '../stores/itemCollapse'
 import { canDelete, featureSegment, mappedFeatures, usedBy, type FeatureSegment, type UsedBy } from '../annotate/featureRecords'
 import { useAppLinkStore } from '../stores/appLink'
-import DefinitionField from './DefinitionField.vue'
-import FeatureRename from './FeatureRename.vue'
+import FeatureNameDef from './FeatureNameDef.vue'
 import MergePreview from './MergePreview.vue'
 import ToCurrentName from './ToCurrentName.vue'
 import { unmergeBlocked, type MergeRecord } from '../annotate/featureMerge'
@@ -103,10 +98,6 @@ import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { useSampleNoteStore } from '../stores/sampleNote'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
-const RENAME_TIP = bi('rename this 特征: its boxes, attributes and the 主动引用 of it in feedback, samples and pattern 定义 '
-  + 'change together; shows the counts first and asks; can be undone',
-                      '给这个特征改名：它的框、属性，以及 feedback、sample、pattern 定义里主动引用它的字一起换；先报处数再确认；'
-  + '可撤')
 const MERGE_PICK_TIP = bi('merge this 特征 into another: preview first, then merge', '把这个特征并进另一个：先预览，再 merge')
 const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
   + 'hand. Click to turn its 自动匹配 back on: such words count again without marking',
@@ -184,9 +175,6 @@ const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid)
 /** 这一页的特征是不是都收起了(页头按钮写 expand all 还是 collapse all) */
 const allCollapsed = computed(() => features.value.every(f => isCollapsed(f.id)))
 
-/** 开着改名确认的那个特征(编号);没开为 null */
-const editing = ref<string | null>(null)
-
 function pickMerge(from: string, e: Event) {
   const into = (e.target as HTMLSelectElement).value
   ann.pendingMerge = into ? { from, into } : null
@@ -198,7 +186,6 @@ function pickMerge(from: string, e: Event) {
 .features-panel { display: flex; flex-direction: column; }
 .merge-pick { padding: 0 2px; }
 .tri { padding: 0 3px; }
-.def { margin-top: 4px; }
 .line { margin-top: 4px; }
 .seg { margin: 4px 0 4px; }
 </style>

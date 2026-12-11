@@ -188,6 +188,13 @@ export function unrecordedProblem(r: Pick<AnnRead, 'state' | 'name_history'>, dr
   const to = trimName(typed)
   if (!to || /[\r\n]/.test(to)) return 'empty'
   if (to === name) return 'same'
+  return unrecordedOff(r, drafts, name, storedUnlinked)
+}
+
+/** 不看新名字就知道改不了的原因(recorded、stored、absent,见 UnrecordedProblem);改名按钮据此灰不灰。能改为 null。
+ *  参数同 unrecordedProblem。 */
+export function unrecordedOff(r: Pick<AnnRead, 'state' | 'name_history'>, drafts: readonly DraftText[], name: string,
+                              storedUnlinked: boolean): Exclude<UnrecordedProblem, 'empty' | 'same'> | null {
   if (r.state.features.some(f => trimName(f.name) === name)) return 'recorded'
   if (storedUnlinked) return 'stored'
   return drafts.some(d => unrecordedIn(d, r, name) > 0) ? null : 'absent'

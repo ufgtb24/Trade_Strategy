@@ -18,8 +18,8 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *    存下的与草稿都换回 X2,第二行打的字还在;改名后取消反馈(Esc 关面板):特征仍是新名字。
  * 3. 草稿开着时打一个已有的名字 Z:换成合并的预览,merge 灰、点不了,悬停写先存或关掉 feedback 面板;all to text 照旧灰。
  * 4. 样本 note 有没存的改动、反馈面板又开着:改名后两样都换(浏览器里摆得出的组合)。
- * 5. 正写着 pattern 定义时去 features 页点 ✎ 改名:焦点离开先存下的那一批和改名不打架,定义里最后只有新名字。
- * 6. 反馈面板开着时翻到 features 页(点页签面板不关),点 ✎ 改名:面板不关、草稿跟着换,焦点回到原话原来那一行。
+ * 5. 正写着 pattern 定义时去 features 页点 rename 改名:焦点离开先存下的那一批和改名不打架,定义里最后只有新名字。
+ * 6. 反馈面板开着时翻到 features 页(点页签面板不关),点 rename 改名:面板不关、草稿跟着换,焦点回到原话原来那一行。
  */
 
 const SYMBOL = 'CRNC'
@@ -343,7 +343,7 @@ test.describe('写着草稿时改名(new_step + 手写 mapping,CRNC)', () => {
       (document.querySelector('[data-testid="pattern-definition-note"]') as HTMLTextAreaElement).value)).toBe(`先${X5}再突破吧`)
   })
 
-  test('6. 面板开着时翻到 features 页点 ✎ 改名:面板不关、草稿跟着换、焦点回原行', async ({ page }) => {
+  test('6. 面板开着时翻到 features 页点 rename 改名:面板不关、草稿跟着换、焦点回原行', async ({ page }) => {
     const X5 = '回落阴跌了', X6 = '阴跌'
     await openCompare(page, plan.dates[plan.days[0]])
     await feedbackTab(page)
