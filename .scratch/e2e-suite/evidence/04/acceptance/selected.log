@@ -1,0 +1,253 @@
+base=annotation-p  from=given
+changed=34  picked=56  unseen=6
+pick: cmd:e2e-annotate-boxes
+pick: cmd:e2e-annotate-compare
+pick: cmd:e2e-annotate-direct-links
+pick: cmd:e2e-annotate-feature-definition
+pick: cmd:e2e-annotate-grouping
+pick: cmd:e2e-annotate-open-by-symbol
+pick: cmd:e2e-annotate-rally-random
+pick: cmd:e2e-annotate-ref-peaks
+pick: cmd:e2e-annotate-samples
+pick: cmd:e2e-band-cuts
+pick: cmd:e2e-columns
+pick: cmd:e2e-def-in-lines-editor
+pick: cmd:e2e-definition-panel
+pick: cmd:e2e-dev-ui-replication
+pick: cmd:e2e-disabled-buttons-gray
+pick: cmd:e2e-feature-definition-mentions
+pick: cmd:e2e-feature-hints
+pick: cmd:e2e-feature-merge
+pick: cmd:e2e-feature-name-def
+pick: cmd:e2e-feature-page-tidy
+pick: cmd:e2e-feature-peek
+pick: cmd:e2e-feature-rename
+pick: cmd:e2e-feedback
+pick: cmd:e2e-feedback-atom-peek
+pick: cmd:e2e-feedback-atom-to-text
+pick: cmd:e2e-feedback-atoms
+pick: cmd:e2e-feedback-cuts
+pick: cmd:e2e-feedback-deny-add
+pick: cmd:e2e-feedback-exit-one-place
+pick: cmd:e2e-feedback-feature-groups
+pick: cmd:e2e-feedback-featurize
+pick: cmd:e2e-feedback-groups
+pick: cmd:e2e-feedback-hints
+pick: cmd:e2e-feedback-lines
+pick: cmd:e2e-feedback-panel-keep
+pick: cmd:e2e-feedback-stretch
+pick: cmd:e2e-feedback-verdicts
+pick: cmd:e2e-flow
+pick: cmd:e2e-fold-rows
+pick: cmd:e2e-hit-event-disambig
+pick: cmd:e2e-kline-ctrl-wheel-right-anchor
+pick: cmd:e2e-miss-detection-walkthrough
+pick: cmd:e2e-pattern-definition-mentions
+pick: cmd:e2e-rename-with-drafts
+pick: cmd:e2e-sample-note
+pick: cmd:e2e-scan-dialog
+pick: cmd:e2e-scan-tier
+pick: cmd:e2e-shift-copy-dates
+pick: cmd:e2e-shift-pair-feedback
+pick: cmd:e2e-sidebar-chart-focus
+pick: cmd:e2e-subchart-band-zoom
+pick: cmd:e2e-subchart-blankclick-yaxis
+pick: cmd:e2e-subchart-scroll-drag
+pick: cmd:e2e-subchart-tooltip-crosshair
+pick: cmd:e2e-symbol-search
+pick: cmd:e2e-tip-lang
+unseen: .test-suite-e2e
+unseen: path2_web_ui/e2e/dev-ui-replication.spec.ts-snapshots/after-pan-left-linux.png
+unseen: path2_web_ui/e2e/dev-ui-replication.spec.ts-snapshots/hover-marker-linux.png
+unseen: path2_web_ui/e2e/dev-ui-replication.spec.ts-snapshots/initial-viewport-linux.png
+unseen: scripts/e2e_suite_manifest.py
+unseen: tests/test_e2e_suite_manifest.py
+plan   files=56  collected=0  whole=0  jobs=7  gpu_jobs=2  mem_budget=23.0G  logs=/home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/logs/20261211T112344-1769935
+start  par     cmd:e2e-feedback  cap=2.6G  vram_pred=0  cpu_pred=2.43  cpu_free=18.3  running=1
+end    par     cmd:e2e-feedback  status=ok  sec=104.7  mem_peak=1.7G  vram_peak=0
+start  par     cmd:e2e-sample-note  cap=2.3G  vram_pred=0  cpu_pred=2.78  cpu_free=27.6  running=1
+start  par     cmd:e2e-feedback-exit-one-place  cap=2.3G  vram_pred=0  cpu_pred=2.92  cpu_free=27.6  running=2
+start  par     cmd:e2e-feedback-hints  cap=2.2G  vram_pred=0  cpu_pred=2.91  cpu_free=27.6  running=3
+start  par     cmd:e2e-columns  cap=1.6G  vram_pred=0  cpu_pred=2.31  cpu_free=27.6  running=4
+start  par     cmd:e2e-def-in-lines-editor  cap=1.9G  vram_pred=0  cpu_pred=3.07  cpu_free=27.6  running=5
+start  par     cmd:e2e-rename-with-drafts  cap=1.7G  vram_pred=0  cpu_pred=2.83  cpu_free=27.6  running=6
+start  par     cmd:e2e-feature-name-def  cap=1.7G  vram_pred=0  cpu_pred=3.01  cpu_free=27.6  running=7
+end    par     cmd:e2e-feature-name-def  status=ok  sec=39.5  mem_peak=1.2G  vram_peak=0
+start  par     cmd:e2e-feedback-atoms  cap=2.0G  vram_pred=0  cpu_pred=3.1  cpu_free=26.8  running=7
+end    par     cmd:e2e-rename-with-drafts  status=ok  sec=39.9  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-feedback-atom-peek  cap=1.9G  vram_pred=0  cpu_pred=2.97  cpu_free=26.7  running=7
+end    par     cmd:e2e-def-in-lines-editor  status=ok  sec=44.2  mem_peak=1.3G  vram_peak=0
+start  par     cmd:e2e-band-cuts  cap=1.8G  vram_pred=0  cpu_pred=3.17  cpu_free=26.7  running=7
+end    par     cmd:e2e-columns  status=ok  sec=46.1  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-feedback-deny-add  cap=1.8G  vram_pred=0  cpu_pred=3.41  cpu_free=26.6  running=7
+end    par     cmd:e2e-feedback-hints  status=ok  sec=46.9  mem_peak=1.5G  vram_peak=0
+start  par     cmd:e2e-feedback-cuts  cap=1.6G  vram_pred=0  cpu_pred=3.25  cpu_free=26.2  running=7
+end    par     cmd:e2e-feedback-exit-one-place  status=ok  sec=59.8  mem_peak=1.5G  vram_peak=0
+start  par     cmd:e2e-feedback-stretch  cap=1.9G  vram_pred=0  cpu_pred=3.3  cpu_free=26.8  running=7
+end    par     cmd:e2e-feedback-atom-peek  status=ok  sec=31.8  mem_peak=1.3G  vram_peak=0
+start  par     cmd:e2e-feedback-atom-to-text  cap=1.7G  vram_pred=0  cpu_pred=3.22  cpu_free=26.8  running=7
+end    par     cmd:e2e-sample-note  status=ok  sec=74.5  mem_peak=1.6G  vram_peak=0
+start  par     cmd:e2e-annotate-compare  cap=1.6G  vram_pred=0  cpu_pred=2.46  cpu_free=26.9  running=7
+end    par     cmd:e2e-feedback-atoms  status=ok  sec=37.9  mem_peak=1.3G  vram_peak=0
+start  par     cmd:e2e-feedback-groups  cap=1.8G  vram_pred=0  cpu_pred=3.27  cpu_free=26.7  running=7
+end    par     cmd:e2e-feedback-cuts  status=ok  sec=32.2  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-feedback-lines  cap=1.8G  vram_pred=0  cpu_pred=3.33  cpu_free=26.6  running=7
+end    par     cmd:e2e-band-cuts  status=ok  sec=37.1  mem_peak=1.2G  vram_peak=0
+start  par     cmd:e2e-feature-peek  cap=1.7G  vram_pred=0  cpu_pred=3.03  cpu_free=26.6  running=7
+end    par     cmd:e2e-feedback-deny-add  status=ok  sec=38.9  mem_peak=1.2G  vram_peak=0
+start  par     cmd:e2e-annotate-samples  cap=1.8G  vram_pred=0  cpu_pred=3.01  cpu_free=26.6  running=7
+end    par     cmd:e2e-feedback-stretch  status=ok  sec=34.2  mem_peak=1.3G  vram_peak=0
+start  par     cmd:e2e-annotate-boxes  cap=1.8G  vram_pred=0  cpu_pred=3.96  cpu_free=26.9  running=7
+end    par     cmd:e2e-annotate-samples  status=ok  sec=18.7  mem_peak=1.2G  vram_peak=0
+start  par     cmd:e2e-annotate-rally-random  cap=1.5G  vram_pred=0  cpu_pred=2.06  cpu_free=26.9  running=7
+end    par     cmd:e2e-feedback-atom-to-text  status=ok  sec=33.1  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-definition-panel  cap=1.6G  vram_pred=0  cpu_pred=3.3  cpu_free=26.8  running=7
+end    par     cmd:e2e-annotate-compare  status=ok  sec=30.9  mem_peak=1.1G  vram_peak=0
+end    par     cmd:e2e-feedback-groups  status=ok  sec=27.8  mem_peak=1.2G  vram_peak=0
+start  par     cmd:e2e-feedback-panel-keep  cap=1.6G  vram_pred=0  cpu_pred=3.21  cpu_free=26.8  running=6
+start  par     cmd:e2e-disabled-buttons-gray  cap=1.6G  vram_pred=0  cpu_pred=3.29  cpu_free=26.8  running=7
+end    par     cmd:e2e-feature-peek  status=ok  sec=29.2  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-subchart-scroll-drag  cap=1.6G  vram_pred=0  cpu_pred=3.29  cpu_free=26.5  running=7
+end    par     cmd:e2e-feedback-lines  status=ok  sec=32.5  mem_peak=1.3G  vram_peak=0
+start  par     cmd:e2e-sidebar-chart-focus  cap=1.7G  vram_pred=0  cpu_pred=3.44  cpu_free=26.5  running=7
+end    par     cmd:e2e-annotate-boxes  status=ok  sec=22.4  mem_peak=1.2G  vram_peak=0
+start  par     cmd:e2e-pattern-definition-mentions  cap=1.6G  vram_pred=0  cpu_pred=3.97  cpu_free=26.8  running=7
+end    par     cmd:e2e-feedback-panel-keep  status=ok  sec=22.0  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-shift-copy-dates  cap=1.5G  vram_pred=0  cpu_pred=3.25  cpu_free=26.7  running=7
+end    par     cmd:e2e-disabled-buttons-gray  status=ok  sec=23.2  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-fold-rows  cap=1.5G  vram_pred=0  cpu_pred=2.97  cpu_free=26.4  running=7
+end    par     cmd:e2e-sidebar-chart-focus  status=ok  sec=17.9  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-dev-ui-replication  cap=1.5G  vram_pred=0  cpu_pred=2.29  cpu_free=26.2  running=7
+end    par     cmd:e2e-definition-panel  status=ok  sec=25.7  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-feature-definition-mentions  cap=1.6G  vram_pred=0  cpu_pred=3.66  cpu_free=26.2  running=7
+end    par     cmd:e2e-pattern-definition-mentions  status=ok  sec=19.9  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-feedback-verdicts  cap=1.7G  vram_pred=0  cpu_pred=3.33  cpu_free=26.6  running=7
+end    par     cmd:e2e-subchart-scroll-drag  status=ok  sec=26.7  mem_peak=977.3M  vram_peak=0
+start  par     cmd:e2e-feedback-featurize  cap=1.4G  vram_pred=0  cpu_pred=3.54  cpu_free=26.2  running=7
+end    par     cmd:e2e-annotate-rally-random  status=ok  sec=39.4  mem_peak=1.0G  vram_peak=0
+start  par     cmd:e2e-subchart-band-zoom  cap=1.6G  vram_pred=0  cpu_pred=3.44  cpu_free=26.0  running=7
+end    par     cmd:e2e-feature-definition-mentions  status=ok  sec=13.9  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-scan-tier  cap=2.0G  vram_pred=0  cpu_pred=3.62  cpu_free=26.1  running=7
+end    par     cmd:e2e-shift-copy-dates  status=ok  sec=17.4  mem_peak=1.1G  vram_peak=0
+end    par     cmd:e2e-fold-rows  status=ok  sec=16.2  mem_peak=1.0G  vram_peak=0
+start  par     cmd:e2e-feature-merge  cap=1.5G  vram_pred=0  cpu_pred=3.56  cpu_free=26.1  running=6
+start  par     cmd:e2e-annotate-feature-definition  cap=1.7G  vram_pred=0  cpu_pred=3.74  cpu_free=26.1  running=7
+end    par     cmd:e2e-dev-ui-replication  status=ok  sec=17.4  mem_peak=949.3M  vram_peak=0
+start  par     cmd:e2e-subchart-tooltip-crosshair  cap=1.5G  vram_pred=0  cpu_pred=3.15  cpu_free=26.0  running=7
+end    par     cmd:e2e-feedback-featurize  status=ok  sec=15.2  mem_peak=1012.2M  vram_peak=0
+start  par     cmd:e2e-tip-lang  cap=1.7G  vram_pred=0  cpu_pred=3.31  cpu_free=25.2  running=7
+end    par     cmd:e2e-feedback-verdicts  status=ok  sec=17.5  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-shift-pair-feedback  cap=1.5G  vram_pred=0  cpu_pred=2.91  cpu_free=25.0  running=7
+end    par     cmd:e2e-annotate-feature-definition  status=ok  sec=16.3  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-feature-page-tidy  cap=1.4G  vram_pred=0  cpu_pred=3.75  cpu_free=24.6  running=7
+end    par     cmd:e2e-scan-tier  status=ok  sec=17.9  mem_peak=1.3G  vram_peak=0
+end    par     cmd:e2e-feature-merge  status=ok  sec=17.6  mem_peak=1023.1M  vram_peak=0
+start  par     cmd:e2e-scan-dialog  cap=1.6G  vram_pred=0  cpu_pred=3.38  cpu_free=24.8  running=6
+start  par     cmd:e2e-flow  cap=1.5G  vram_pred=0  cpu_pred=2.91  cpu_free=24.8  running=7
+end    par     cmd:e2e-subchart-band-zoom  status=ok  sec=21.5  mem_peak=1.0G  vram_peak=0
+start  par     cmd:e2e-feature-hints  cap=1.5G  vram_pred=0  cpu_pred=3.79  cpu_free=25.2  running=7
+end    par     cmd:e2e-subchart-tooltip-crosshair  status=ok  sec=18.3  mem_peak=935.1M  vram_peak=0
+start  par     cmd:e2e-kline-ctrl-wheel-right-anchor  cap=1.5G  vram_pred=0  cpu_pred=2.88  cpu_free=25.2  running=7
+end    par     cmd:e2e-tip-lang  status=ok  sec=17.1  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-hit-event-disambig  cap=1.4G  vram_pred=0  cpu_pred=3.06  cpu_free=24.8  running=7
+end    par     cmd:e2e-shift-pair-feedback  status=ok  sec=19.0  mem_peak=950.5M  vram_peak=0
+start  par     cmd:e2e-annotate-direct-links  cap=1.5G  vram_pred=0  cpu_pred=2.96  cpu_free=24.7  running=7
+end    par     cmd:e2e-feature-page-tidy  status=ok  sec=13.4  mem_peak=979.7M  vram_peak=0
+start  par     cmd:e2e-feedback-feature-groups  cap=1.4G  vram_pred=0  cpu_pred=3.63  cpu_free=24.4  running=7
+end    par     cmd:e2e-flow  status=ok  sec=16.8  mem_peak=936.0M  vram_peak=0
+start  par     cmd:e2e-annotate-open-by-symbol  cap=1.4G  vram_pred=0  cpu_pred=3.03  cpu_free=24.7  running=7
+end    par     cmd:e2e-feature-hints  status=ok  sec=15.6  mem_peak=1.0G  vram_peak=0
+start  par     cmd:e2e-subchart-blankclick-yaxis  cap=1.5G  vram_pred=0  cpu_pred=2.75  cpu_free=24.8  running=7
+end    par     cmd:e2e-scan-dialog  status=ok  sec=18.4  mem_peak=1021.0M  vram_peak=0
+end    par     cmd:e2e-kline-ctrl-wheel-right-anchor  status=ok  sec=15.6  mem_peak=911.5M  vram_peak=0
+start  par     cmd:e2e-annotate-grouping  cap=1.6G  vram_pred=0  cpu_pred=2.81  cpu_free=24.7  running=6
+start  par     cmd:e2e-annotate-ref-peaks  cap=1.7G  vram_pred=0  cpu_pred=2.76  cpu_free=24.7  running=7
+end    par     cmd:e2e-annotate-direct-links  status=ok  sec=10.4  mem_peak=1.0G  vram_peak=0
+start  par     cmd:e2e-feature-rename  cap=1.4G  vram_pred=0  cpu_pred=3.38  cpu_free=24.9  running=7
+end    par     cmd:e2e-hit-event-disambig  status=ok  sec=16.2  mem_peak=1007.5M  vram_peak=0
+start  par     cmd:e2e-symbol-search  cap=1.5G  vram_pred=0  cpu_pred=2.78  cpu_free=25.2  running=7
+end    par     cmd:e2e-feedback-feature-groups  status=ok  sec=16.0  mem_peak=984.9M  vram_peak=0
+start  par     cmd:e2e-miss-detection-walkthrough  cap=1.0G  vram_pred=0  cpu_pred=3.62  cpu_free=25.3  running=7
+end    par     cmd:e2e-miss-detection-walkthrough  status=known  sec=3.0  mem_peak=585.2M  vram_peak=0
+end    par     cmd:e2e-annotate-open-by-symbol  status=ok  sec=14.6  mem_peak=987.2M  vram_peak=0
+end    par     cmd:e2e-annotate-ref-peaks  status=ok  sec=13.3  mem_peak=1.1G  vram_peak=0
+end    par     cmd:e2e-symbol-search  status=ok  sec=8.7  mem_peak=993.8M  vram_peak=0
+end    par     cmd:e2e-subchart-blankclick-yaxis  status=ok  sec=14.4  mem_peak=931.4M  vram_peak=0
+end    par     cmd:e2e-annotate-grouping  status=ok  sec=13.7  mem_peak=1.1G  vram_peak=0
+end    par     cmd:e2e-feature-rename  status=ok  sec=11.5  mem_peak=984.6M  vram_peak=0
+
+file                                   final            sec  mem_peak vram_peak   ran fail
+cmd:e2e-feedback                       ok             104.7      1.7G         0     1    0
+cmd:e2e-sample-note                    ok              74.5      1.6G         0     1    0
+cmd:e2e-feedback-exit-one-place        ok              59.8      1.5G         0     1    0
+cmd:e2e-feedback-hints                 ok              46.9      1.5G         0     1    0
+cmd:e2e-columns                        ok              46.1      1.1G         0     1    0
+cmd:e2e-def-in-lines-editor            ok              44.2      1.3G         0     1    0
+cmd:e2e-rename-with-drafts             ok              39.9      1.1G         0     1    0
+cmd:e2e-feature-name-def               ok              39.5      1.2G         0     1    0
+cmd:e2e-annotate-rally-random          ok              39.4      1.0G         0     1    0
+cmd:e2e-feedback-deny-add              ok              38.9      1.2G         0     1    0
+cmd:e2e-feedback-atoms                 ok              37.9      1.3G         0     1    0
+cmd:e2e-band-cuts                      ok              37.1      1.2G         0     1    0
+cmd:e2e-feedback-stretch               ok              34.2      1.3G         0     1    0
+cmd:e2e-feedback-atom-to-text          ok              33.1      1.1G         0     1    0
+cmd:e2e-feedback-lines                 ok              32.5      1.3G         0     1    0
+cmd:e2e-feedback-cuts                  ok              32.2      1.1G         0     1    0
+cmd:e2e-feedback-atom-peek             ok              31.8      1.3G         0     1    0
+cmd:e2e-annotate-compare               ok              30.9      1.1G         0     1    0
+cmd:e2e-feature-peek                   ok              29.2      1.1G         0     1    0
+cmd:e2e-feedback-groups                ok              27.8      1.2G         0     1    0
+cmd:e2e-subchart-scroll-drag           ok              26.7    977.3M         0     1    0
+cmd:e2e-definition-panel               ok              25.7      1.1G         0     1    0
+cmd:e2e-disabled-buttons-gray          ok              23.2      1.1G         0     1    0
+cmd:e2e-annotate-boxes                 ok              22.4      1.2G         0     1    0
+cmd:e2e-feedback-panel-keep            ok              22.0      1.1G         0     1    0
+cmd:e2e-subchart-band-zoom             ok              21.5      1.0G         0     1    0
+cmd:e2e-pattern-definition-mentions    ok              19.9      1.1G         0     1    0
+cmd:e2e-shift-pair-feedback            ok              19.0    950.5M         0     1    0
+cmd:e2e-annotate-samples               ok              18.7      1.2G         0     1    0
+cmd:e2e-scan-dialog                    ok              18.4   1021.0M         0     1    0
+cmd:e2e-subchart-tooltip-crosshair     ok              18.3    935.1M         0     1    0
+cmd:e2e-sidebar-chart-focus            ok              17.9      1.1G         0     1    0
+cmd:e2e-scan-tier                      ok              17.9      1.3G         0     1    0
+cmd:e2e-feature-merge                  ok              17.6   1023.1M         0     1    0
+cmd:e2e-feedback-verdicts              ok              17.5      1.1G         0     1    0
+cmd:e2e-shift-copy-dates               ok              17.4      1.1G         0     1    0
+cmd:e2e-dev-ui-replication             ok              17.4    949.3M         0     1    0
+cmd:e2e-tip-lang                       ok              17.1      1.1G         0     1    0
+cmd:e2e-flow                           ok              16.8    936.0M         0     1    0
+cmd:e2e-annotate-feature-definition    ok              16.3      1.1G         0     1    0
+cmd:e2e-fold-rows                      ok              16.2      1.0G         0     1    0
+cmd:e2e-hit-event-disambig             ok              16.2   1007.5M         0     1    0
+cmd:e2e-feedback-feature-groups        ok              16.0    984.9M         0     1    0
+cmd:e2e-feature-hints                  ok              15.6      1.0G         0     1    0
+cmd:e2e-kline-ctrl-wheel-right-anchor  ok              15.6    911.5M         0     1    0
+cmd:e2e-feedback-featurize             ok              15.2   1012.2M         0     1    0
+cmd:e2e-annotate-open-by-symbol        ok              14.6    987.2M         0     1    0
+cmd:e2e-subchart-blankclick-yaxis      ok              14.4    931.4M         0     1    0
+cmd:e2e-feature-definition-mentions    ok              13.9      1.1G         0     1    0
+cmd:e2e-annotate-grouping              ok              13.7      1.1G         0     1    0
+cmd:e2e-feature-page-tidy              ok              13.4    979.7M         0     1    0
+cmd:e2e-annotate-ref-peaks             ok              13.3      1.1G         0     1    0
+cmd:e2e-feature-rename                 ok              11.5    984.6M         0     1    0
+cmd:e2e-annotate-direct-links          ok              10.4      1.0G         0     1    0
+cmd:e2e-symbol-search                  ok               8.7    993.8M         0     1    0
+cmd:e2e-miss-detection-walkthrough     known            3.0    585.2M         0     1    1
+
+wall_sec=299.8  file_sec_sum=1464.0  collected=0  ran=0  complete=true
+final: known=1  ok=55
+known: cmd:e2e-miss-detection-walkthrough  fail  文件的准备步骤失败，5 例都没过：夹具脚本 e2e/fixtures/build_miss_detection_fixture.py 读 datasets/pkls/DGNX.pkl，共用数据里没有 datasets/pkls/（与 .test-suite 里三条「共用数据里没有 datasets/pkls/」同因）
+
+hot_share: slowest_5pct=2/56  share_of_test_time=12%
+hot_test:   104.7s  cmd:e2e-feedback
+hot_test:    74.5s  cmd:e2e-sample-note
+hot_test:    59.8s  cmd:e2e-feedback-exit-one-place
+hot_test:    46.9s  cmd:e2e-feedback-hints
+hot_test:    46.1s  cmd:e2e-columns
+hot_test:    44.2s  cmd:e2e-def-in-lines-editor
+hot_test:    39.9s  cmd:e2e-rename-with-drafts
+hot_test:    39.5s  cmd:e2e-feature-name-def
+hot_test:    39.4s  cmd:e2e-annotate-rally-random
+hot_test:    38.9s  cmd:e2e-feedback-deny-add
+record: /home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261211T112344-1769935.json
+exit=0 wall_sec=301
