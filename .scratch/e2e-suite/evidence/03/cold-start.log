@@ -1,0 +1,41 @@
+plan   files=8  collected=0  whole=0  jobs=7  gpu_jobs=2  mem_budget=23.7G  logs=/home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/logs/20261211T094611-1474983
+start  par     cmd:e2e-annotate-compare  cap=1.7G  vram_pred=0  cpu_pred=2.39  cpu_free=27.0  running=1
+start  par     cmd:e2e-annotate-boxes  cap=1.8G  vram_pred=0  cpu_pred=3.88  cpu_free=27.0  running=2
+start  par     cmd:e2e-fold-rows  cap=1.6G  vram_pred=0  cpu_pred=2.73  cpu_free=27.0  running=3
+start  par     cmd:e2e-scan-tier  cap=2.2G  vram_pred=0  cpu_pred=3.57  cpu_free=27.0  running=4
+start  par     cmd:e2e-annotate-grouping  cap=1.7G  vram_pred=0  cpu_pred=2.69  cpu_free=27.0  running=5
+start  par     cmd:e2e-annotate-direct-links  cap=1.6G  vram_pred=0  cpu_pred=2.85  cpu_free=27.0  running=6
+start  par     cmd:e2e-tip-lang  cap=1.9G  vram_pred=0  cpu_pred=3.41  cpu_free=27.0  running=7
+end    par     cmd:e2e-annotate-direct-links  status=ok  sec=14.9  mem_peak=1.4G  vram_peak=0
+start  par     cmd:e2e-feature-rename  cap=1.5G  vram_pred=0  cpu_pred=3.42  cpu_free=26.3  running=7
+end    par     cmd:e2e-annotate-grouping  status=ok  sec=15.3  mem_peak=1.4G  vram_peak=0
+end    par     cmd:e2e-tip-lang  status=ok  sec=17.5  mem_peak=1.5G  vram_peak=0
+end    par     cmd:e2e-scan-tier  status=ok  sec=18.7  mem_peak=1.6G  vram_peak=0
+end    par     cmd:e2e-fold-rows  status=ok  sec=19.5  mem_peak=1.4G  vram_peak=0
+end    par     cmd:e2e-annotate-boxes  status=ok  sec=23.4  mem_peak=1.5G  vram_peak=0
+end    par     cmd:e2e-feature-rename  status=ok  sec=9.2  mem_peak=982.6M  vram_peak=0
+end    par     cmd:e2e-annotate-compare  status=ok  sec=27.4  mem_peak=1.7G  vram_peak=0
+
+file                           final            sec  mem_peak vram_peak   ran fail
+cmd:e2e-annotate-compare       ok              27.4      1.7G         0     1    0
+cmd:e2e-annotate-boxes         ok              23.4      1.5G         0     1    0
+cmd:e2e-fold-rows              ok              19.5      1.4G         0     1    0
+cmd:e2e-scan-tier              ok              18.7      1.6G         0     1    0
+cmd:e2e-tip-lang               ok              17.5      1.5G         0     1    0
+cmd:e2e-annotate-grouping      ok              15.3      1.4G         0     1    0
+cmd:e2e-annotate-direct-links  ok              14.9      1.4G         0     1    0
+cmd:e2e-feature-rename         ok               9.2    982.6M         0     1    0
+
+wall_sec=27.8  file_sec_sum=145.9  collected=0  ran=0  complete=true
+final: ok=8
+
+hot_share: slowest_5pct=1/8  share_of_test_time=19%
+hot_test:    27.4s  cmd:e2e-annotate-compare
+hot_test:    23.4s  cmd:e2e-annotate-boxes
+hot_test:    19.5s  cmd:e2e-fold-rows
+hot_test:    18.7s  cmd:e2e-scan-tier
+hot_test:    17.5s  cmd:e2e-tip-lang
+hot_test:    15.3s  cmd:e2e-annotate-grouping
+hot_test:    14.9s  cmd:e2e-annotate-direct-links
+hot_test:     9.2s  cmd:e2e-feature-rename
+record: /home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261211T094611-1474983.json

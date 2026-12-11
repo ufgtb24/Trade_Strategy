@@ -1,0 +1,54 @@
+$ git diff --cached --stat
+ path2_web/api.py | 1 +
+ 1 file changed, 1 insertion(+)
+$ python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --base HEAD
+base=HEAD  from=given
+changed=1  picked=46  unseen=1
+pick: cmd:e2e-annotate-boxes
+pick: cmd:e2e-annotate-compare
+pick: cmd:e2e-annotate-direct-links
+pick: cmd:e2e-annotate-feature-definition
+pick: cmd:e2e-annotate-grouping
+pick: cmd:e2e-annotate-open-by-symbol
+pick: cmd:e2e-annotate-rally-random
+pick: cmd:e2e-annotate-ref-peaks
+pick: cmd:e2e-annotate-samples
+pick: cmd:e2e-band-cuts
+pick: cmd:e2e-columns
+pick: cmd:e2e-def-in-lines-editor
+pick: cmd:e2e-definition-panel
+pick: cmd:e2e-disabled-buttons-gray
+pick: cmd:e2e-feature-definition-mentions
+pick: cmd:e2e-feature-hints
+pick: cmd:e2e-feature-merge
+pick: cmd:e2e-feature-name-def
+pick: cmd:e2e-feature-page-tidy
+pick: cmd:e2e-feature-peek
+pick: cmd:e2e-feature-rename
+pick: cmd:e2e-feedback
+pick: cmd:e2e-feedback-atom-peek
+pick: cmd:e2e-feedback-atom-to-text
+pick: cmd:e2e-feedback-atoms
+pick: cmd:e2e-feedback-cuts
+pick: cmd:e2e-feedback-deny-add
+pick: cmd:e2e-feedback-exit-one-place
+pick: cmd:e2e-feedback-feature-groups
+pick: cmd:e2e-feedback-featurize
+pick: cmd:e2e-feedback-groups
+pick: cmd:e2e-feedback-hints
+pick: cmd:e2e-feedback-lines
+pick: cmd:e2e-feedback-panel-keep
+pick: cmd:e2e-feedback-stretch
+pick: cmd:e2e-feedback-verdicts
+pick: cmd:e2e-fold-rows
+pick: cmd:e2e-hit-event-disambig
+pick: cmd:e2e-miss-detection-walkthrough
+pick: cmd:e2e-pattern-definition-mentions
+pick: cmd:e2e-rename-with-drafts
+pick: cmd:e2e-sample-note
+pick: cmd:e2e-scan-tier
+pick: cmd:e2e-shift-copy-dates
+pick: cmd:e2e-sidebar-chart-focus
+pick: cmd:e2e-tip-lang
+unseen: path2_web/api.py
+exit=3
