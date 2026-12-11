@@ -36,7 +36,8 @@ let w: VueWrapper | null = null
 afterEach(() => { w?.unmount(); w = null })
 
 /** 装一个编辑器;held 记着叠上的 Esc 层(exit 是宿主按 Esc 时调的),picks 记着交给宿主的整行。 */
-async function mountEditor(start: DraftLine[], extra: { foreign?: (ForeignSource | null)[]; noEsc?: boolean } = {}) {
+async function mountEditor(start: DraftLine[],
+                           extra: { foreign?: (ForeignSource | null)[]; noEsc?: boolean; hints?: HintSource } = {}) {
   const lines = ref<DraftLine[]>(start)
   const cur = ref(0)
   const held: { layer: string; exit: () => void; released: boolean }[] = []
@@ -61,7 +62,8 @@ async function mountEditor(start: DraftLine[], extra: { foreign?: (ForeignSource
   }
   const key = ref(0)
   const Host = defineComponent(() => () => h(LinesEditor, {
-    lines: lines.value, cur: cur.value, ops, tid: 't', hints: SOURCE, foreign: extra.foreign ?? [], historyKey: key.value,
+    lines: lines.value, cur: cur.value, ops, tid: 't', hints: extra.hints ?? SOURCE, foreign: extra.foreign ?? [],
+    historyKey: key.value,
     ...(extra.noEsc ? {} : { holdEsc }),
   }))
   w = mount(Host, { attachTo: document.body })
@@ -170,6 +172,22 @@ describe('触发字 [ / 【', () => {
     expect(key(el, 'ArrowLeft')).toBe(false)
     key(el, 'Enter'); await flushPromises()
     expect(body()).toEqual([['看', { atom: '放量阳线' }]])
+  })
+  it('来源给的记录种类定写在哪一边:写样本原话时只画成框的特征排在只在反馈里用过的前面,写反馈时反过来', async () => {
+    const st: AnnState = { ...STATE, features: [{ id: 'w-pc-9', name: '站上新平台' }],
+      charts: [{ ...STATE.charts[0], samples: [{ id: 's-pc-8', date: '2025-02-03', pattern: 'p', judgment: 'pos',
+                                                  members: ['b-pc-7'], lines: [], note: '' }],
+                 boxes: [{ id: 'b-pc-7', feature: 'w-pc-9', start: '2025-01-02', end: '2025-01-03' }] }] }
+    const pool = buildHintPool({ state: st })
+    await mountEditor([{ text: '', nodes: [] }], { hints: { pool, pattern: 'p', selfId: null, kind: 'sample' } })
+    await place(area(), 0)
+    await type(area(), '[', 1)
+    expect(texts()).toEqual(['站上新平台', '缩量', '放量突破'])   // 后两条样本里都没用过:最近用过的在前
+    w!.unmount()
+    await mountEditor([{ text: '', nodes: [] }], { hints: { pool, pattern: 'p', selfId: null } })
+    await place(area(), 0)
+    await type(area(), '[', 1)
+    expect(texts()).toEqual(['放量突破', '缩量', '站上新平台'])
   })
   it('全角【也算;行里已有主动引用时照样列', async () => {
     const { body } = await mountEditor([{ text: '放量突破之后', atoms: [{ s: 0, e: 4 }], nodes: [blk('step')] }])

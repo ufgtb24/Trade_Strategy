@@ -1,6 +1,7 @@
 // 给框起名、加属性时的提示(src/components/BoxPanel.vue + FeatureSeen.vue;规格 .scratch/feature-unification/spec.md
 // 第 7 节、D4～D6、D32):列出全部特征(下次保存会补建的主动引用也算),先按当前 pattern 用到没有、用到的里只在反馈原话
-// 里用到的排在有框或属性的后面,同档按框里加原话里的处数、最近用过排;这个 pattern 什么都没用过时按全局处数排;
+// 里用到的排在有框或属性的后面,同档按框数、属性数加样本原话里的处数(反馈原话里的不算)、最近用过排;这个 pattern
+// 什么都没用过时按全局这些处数排;
 // 敲的字和已有特征同名、或含着它的名字时,输入框下面列出那个特征和它在框里、原话里用过几处,点它就是用它;
 // 回车用敲的名字(同名的就是那个特征,不另起)。加属性的下拉照同样的排法,输入框下面同样看得见已有的。
 // 后端换成内存里的假实现;别的读请求(含 mapping)一律挂起。
@@ -90,14 +91,16 @@ const lastBatch = (b: string) => {
 }
 
 describe('起名:排法', () => {
-  it('当前 pattern 用到的在前;用到的里只在反馈原话里用到的排在有框或属性的后面;同档按框里加原话里的处数、最近用过', async () => {
+  it('当前 pattern 用到的在前;用到的里只在反馈原话里用到的排在有框或属性的后面;同档按框数、属性数加样本原话里的处数、最近用过', async () => {
     const { w } = await setup('b-pc-2')
-    expect(suggestions(w).map(s => s[0])).toEqual(['横盘', '缩量', '持续阴跌', '回吐', '派发', '稳定'])
+    // 只在反馈原话里用到的三个样本里都没用过:最近用过的在前(回吐 f-pc-11、持续阴跌 f-pc-8、派发 f-pc-7)
+    expect(suggestions(w).map(s => s[0])).toEqual(['横盘', '缩量', '回吐', '持续阴跌', '派发', '稳定'])
   })
 
-  it('当前 pattern 什么都没用过:全部特征按全局处数排(D32)', async () => {
+  it('当前 pattern 什么都没用过:全部特征按全局框数、属性数加样本原话里的处数排(D32)', async () => {
     const { w } = await setup('b-pc-2', 'r')
-    expect(suggestions(w).map(s => s[0])).toEqual(['稳定', '持续阴跌', '回吐', '派发', '横盘', '缩量'])
+    // 横盘(框)、缩量(属性)各 1;其余 0,最近用过的在前(回吐 f-pc-11、稳定 f-pc-10、持续阴跌 f-pc-8、派发 f-pc-7)
+    expect(suggestions(w).map(s => s[0])).toEqual(['横盘', '缩量', '回吐', '稳定', '持续阴跌', '派发'])
   })
 
   it('敲了字:和它有共同字(名字或定义里)的排最前、加粗', async () => {
@@ -150,7 +153,7 @@ describe('加属性', () => {
   it('下拉里的特征照起名的排法;敲的字含着已有特征的名字时输入框下面列出它,点它就加这个属性', async () => {
     const { w } = await setup('b-pc-1')
     expect(w.findAll('#ann-attr-words option').map(o => o.attributes('value')))
-      .toEqual(['横盘', '缩量', '持续阴跌', '回吐', '派发', '稳定'])
+      .toEqual(['横盘', '缩量', '回吐', '持续阴跌', '派发', '稳定'])
     await w.get('[data-testid="attr-input"]').setValue('有派发')
     expect(seenRows(w, 'attr-seen')).toEqual([['contained', '派发', 'box×0 · attr×0', 'words×1']])
     await w.get('[data-testid="attr-seen-pick"]').trigger('click')

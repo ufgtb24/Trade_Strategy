@@ -145,7 +145,8 @@ export const usePatternDefinitionStore = defineStore('patternDefinition', () => 
     },
   }
 
-  /** 交给原话编辑器的提示来源:候选、当前 pattern 与它的 mapping 写了的特征;认引用时记录种类是 pattern 定义。 */
+  /** 交给原话编辑器的提示来源:候选、当前 pattern 与它的 mapping 写了的特征;记录种类是 pattern 定义(认引用照它;
+   *  特征不分反馈、样本哪边用过,见 annotate/hints.ts「写在哪一边」)。 */
   const hints = computed<HintSource | null>(() => {
     const d = draft.value
     return d ? { pool: hintPools.pool, pattern: d.pattern, mapped: hintPools.mappedOf(d.pattern), selfId: null,

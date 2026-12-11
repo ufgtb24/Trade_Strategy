@@ -1,0 +1,14 @@
+== 2026-12-11T10:30:17-05:00 在本票 worktree（30c4a15c）与主目录（只读）各跑一次 node scope_diff.mjs <仓库>
+repo /home/yu/PycharmProjects/Trade_Strategy-05-rally-old-failures
+old lines 16, new lines 8, new bytes 385
+only in old: 8
+  4	!! ".venv/lib/python3.12/site-packages/s…
+  4	!! "path2_web_ui/test-results/20261211T1…
+only in new: 0
+
+repo /home/yu/PycharmProjects/Trade_Strategy
+old lines 6490, new lines 6486, new bytes 275948
+only in old: 4
+  4	!! ".venv/lib/python3.12/site-packages/s…
+only in new: 0
+

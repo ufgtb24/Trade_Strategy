@@ -24,11 +24,19 @@
  * (带引用的各行,没有就是纯文字)里引用了它、P 的样本原话里引用了它、P 的反馈原话(用户自己挑的、盲看标记)里
  * 引用了它。特征定义、框的 note 里的引用不算。
  *
- * 排(D4、D32):特征先按这个 pattern 用到没有分前后;给框起名、加属性时(naming),用到的那一档里只在反馈原话里用到
- * 的排在别的(有框或属性等)后面,写原话时不加这一层。同一档里处数多的在前(写原话时数原话里的处数,起名时框里
- * 加原话里),一样多时最近用过的在前(原话里的那一处或用到它的框,编号的序号大的),最后按字。这个 pattern 什么都
- * 没用过时全部特征同在「没用到」一档,也就按全局处数排。整行按档(同 pattern 同 node 用过 → 同 pattern 别的
- * node → 其余)、处数、最近、字排。
+ * 写在哪一边(sideOf):反馈一边是写反馈原话(用户自己挑的、盲看标记);样本一边是写样本原话(正负样本都算)和给框
+ * 起名、加属性;pattern 定义两边都不是。特征本身不分正负:同一个特征在反馈里常带着否定写(「还没稳定」引用的是
+ * 「稳定」),在样本里照正面写,所以不按特征分类、不藏任何一条,只按它以前在哪一边用过排先后,让写反馈时样本那边的、
+ * 写样本时反馈那边的特征沉到后面。
+ *
+ * 排(D4、D32):特征先按这个 pattern 用到没有分前后。写在某一边时,用到的那一档里只在另一边用到的(写反馈时只有框、
+ * 属性、样本原话;写样本、起名时只有反馈原话)排在别的后面,三档:用到、只在另一边用到、没用到;mapping、pattern
+ * 定义两边都不算,写了它的照算用到。写 pattern 定义时两档:用到、没用到。同一档里这一边用过的处数多的在前(反馈
+ * 一边数反馈原话里的处数;样本一边数样本原话里的处数加框数、属性数;pattern 定义数全部原话里的处数),一样多时最近
+ * 用过的在前(原话里的那一处或用到它的框,编号的序号大的),最后按字。这个 pattern 什么都没用过时全部特征同在
+ * 「没用到」一档,也就按全局这一边的处数排。挂着 node、话还空着时同样按这一边的处数排。列表上显示的处数是全部
+ * 原话里的处数,和对照窗翻的是同一批。整行按档(同 pattern 同 node 用过 → 同 pattern 别的 node → 其余)、处数、
+ * 最近、字排。
  *
  * 看得见已有的(D6;seenOf):敲一个说法、在原话里选中一段要标成特征、给框起名或加属性时,列出名字和敲的字一样的
  * 特征(same_name)和名字被敲的字包含的特征(contained:敲「不稳定」时看得到「稳定」),最多 SEEN_MAX 条,同名的在前、
@@ -69,9 +77,11 @@ export const LINE_MAX = 3
 /** 看得见已有的最多列几条(D6,待验证)。 */
 export const SEEN_MAX = 5
 
-/** 用过一条候选的一处:那条记录的编号、股票、pattern、日期范围、编号的序号,和用到它的那几行挂的 node。 */
+/** 用过一条候选的一处:那条记录的编号、来源(用户自己挑的反馈、盲看标记、正 / 负样本)、股票、pattern、日期范围、
+ *  编号的序号,和用到它的那几行挂的 node。 */
 export interface HintPlace {
   id: string
+  source: RecordSource
   symbol: string
   pattern: string | null
   start: string
@@ -94,6 +104,8 @@ export interface LinePick {
 /** 一个特征在一个 pattern 里用在哪(同后端 used_features 的来源;mapping 由装它的一方另给):框与属性、pattern 定义、
  *  正 / 负样本原话、用户自己挑的反馈、盲看标记。 */
 export type UseSource = 'box' | 'pattern_definition' | 'pos' | 'neg' | 'picked' | 'blind'
+/** 原话写在哪种记录里(用到的来源里属于一条记录的那几种)。 */
+export type RecordSource = 'picked' | 'blind' | 'pos' | 'neg'
 
 /** 一条特征候选(还没按这一行筛、排):键(feature:名字)、名字、同名的几条特征的编号(还没有特征记录的为空)、
  *  定义(同名几条里写了定义的那条的)、原话里用过的各处、框数与属性数、各 pattern 里用在哪、最近用过的序号。 */
@@ -148,12 +160,14 @@ export interface HintItem {
 }
 
 /** 提示是在哪儿写的:当前 pattern、正在写的这条记录的编号(它自己的行不当整行候选);copyOnly 为真时挑来的整行一律
- *  复制(正样本、盲看里写,D14);mapped 是这个 pattern 的 app 的 mapping 写了的特征编号(没有 app 或还没读到为空)。 */
+ *  复制(正样本、盲看里写,D14);mapped 是这个 pattern 的 app 的 mapping 写了的特征编号(没有 app 或还没读到为空);
+ *  kind 是正在写的原话是哪种记录(认引用的记录种类,不给为 feedback;特征按它定写在哪一边排,见模块说明)。 */
 export interface HintScope {
   pattern: string | null
   selfId: string | null
   copyOnly?: boolean
   mapped?: ReadonlySet<string>
+  kind?: MentionKind
 }
 
 /** 列表的上下文:写在哪儿(HintScope)、这一行挂的 node;naming 为真是给框起名、加属性(排法多一层,见模块说明)。 */
@@ -162,11 +176,9 @@ export interface HintCtx extends HintScope {
   naming?: boolean
 }
 
-/** 提示列表的来源(装原话编辑器的一方给):全部候选、写在哪儿(HintScope);kind 是正在写的原话是哪种记录(认引用的记录
- *  种类,不给为 feedback)。 */
+/** 提示列表的来源(装原话编辑器的一方给):全部候选、写在哪儿(HintScope)。 */
 export interface HintSource extends HintScope {
   pool: HintPool
-  kind?: MentionKind
 }
 /** 一行里别的股票的日期从哪来:挑来的那一处的股票与原话(两边写法一样的日期标出)。 */
 export interface ForeignSource { symbol: string; source: string }
@@ -183,7 +195,7 @@ function addPlace(places: HintPlace[], p: HintPlace): void {
 interface Rec {
   id: string
   kind: MentionKind
-  source: UseSource
+  source: RecordSource
   symbol: string
   pattern: string | null
   start: string
@@ -215,7 +227,7 @@ function recordsOf(state: AnnState): Rec[] {
 const bodyKey = (body: readonly AnnBodyPart[]): string => JSON.stringify(body)
 /** 一条记录当一处(用到它的那几行挂的 node 另给)。 */
 const placeOf = (r: Rec, nodes: string[]): HintPlace =>
-  ({ id: r.id, symbol: r.symbol, pattern: r.pattern, start: r.start, end: r.end, seq: idSeq(r.id), nodes })
+  ({ id: r.id, source: r.source, symbol: r.symbol, pattern: r.pattern, start: r.start, end: r.end, seq: idSeq(r.id), nodes })
 
 /** 记一个来源:特征在 pattern 里用在了哪。 */
 function addUse(e: FeatureEntry, pattern: string | null, source: UseSource): void {
@@ -357,18 +369,40 @@ function usesIn(e: FeatureEntry, ctx: HintCtx): Set<UseSource | 'mapping'> {
   return out
 }
 
+/** 写在哪一边(模块说明「写在哪一边」):反馈、样本。 */
+export type HintSide = 'feedback' | 'sample'
+/** 这份上下文写在哪一边:起名、加属性和样本原话是样本一边,反馈原话(kind 不给也是)是反馈一边,pattern 定义等为 null。 */
+export function sideOf(ctx: HintCtx): HintSide | null {
+  if (ctx.naming) return 'sample'
+  const k = ctx.kind ?? 'feedback'
+  return k === 'feedback' ? 'feedback' : k === 'sample' ? 'sample' : null
+}
+/** 各边的来源:反馈一边是反馈原话(用户自己挑的、盲看标记),样本一边是框与属性、样本原话 */
+const SIDE_SOURCES: Record<HintSide, ReadonlySet<UseSource | 'mapping'>> = {
+  feedback: new Set(['picked', 'blind']),
+  sample: new Set(['box', 'pos', 'neg']),
+}
+const OTHER: Record<HintSide, HintSide> = { feedback: 'sample', sample: 'feedback' }
+
 /**
- * 特征的档(D4):这个 pattern 用到的在前。写原话时两档:0 用到、1 没用到;起名、加属性时(naming)三档:0 用到、
- * 不只在反馈原话里,1 只在反馈原话(用户自己挑的、盲看标记)里用到,2 没用到。
+ * 特征的档(D4):这个 pattern 用到的在前。写在某一边时(sideOf)三档:0 用到、不只在另一边,1 只在另一边用到,
+ * 2 没用到;两边都不是时(pattern 定义)两档:0 用到、1 没用到。
  */
 export function featureTier(e: FeatureEntry, ctx: HintCtx): number {
   const u = usesIn(e, ctx)
-  if (!u.size) return ctx.naming ? 2 : 1
-  return ctx.naming && [...u].every(s => s === 'picked' || s === 'blind') ? 1 : 0
+  const side = sideOf(ctx)
+  if (!u.size) return side ? 2 : 1
+  return side && [...u].every(s => SIDE_SOURCES[OTHER[side]].has(s)) ? 1 : 0
 }
 
-/** 同一档里比的处数:写原话时原话里的处数,起名、加属性时框里加原话里。 */
-const countOf = (e: FeatureEntry, ctx: HintCtx): number => e.places.length + (ctx.naming ? e.box + e.attr : 0)
+/** 同一档里比的处数:这一边用过几处(反馈一边数反馈原话里的,样本一边数样本原话里的加框数、属性数);两边都不是时
+ *  数全部原话里的。 */
+function countOf(e: FeatureEntry, ctx: HintCtx): number {
+  const side = sideOf(ctx)
+  if (!side) return e.places.length
+  const here = e.places.filter(p => SIDE_SOURCES[side].has(p.source)).length
+  return side === 'sample' ? here + e.box + e.attr : here
+}
 
 /** 正在打的那一段:从光标往回到最近的标点、空白、主动引用末尾或行首(D1 一带的默认,待验证)。 */
 const BREAK = /[\s,.;:!?()[\]{}<>"'`~|/\\\-—…、，。；：？！（）【】「」『』《》〈〉“”‘’·]/
@@ -480,13 +514,13 @@ export function reuseOf(pool: HintPool, q: string): { name: string; places: numb
 
 /**
  * 一行挂着 node、话还空着时列的:这些 node 下用过的特征(同 pattern 的在前,再是别的 pattern 上同名 node 的),
- * 同档处数多的在前、一样多时最近用过的在前;最多 HINT_MAX 条。没有挂 node 时为空。
+ * 同档这一边的处数(countOf)多的在前、一样多时最近用过的在前;最多 HINT_MAX 条。没有挂 node 时为空。
  */
 export function nodeHints(pool: HintPool, ctx: HintCtx): HintItem[] {
   if (!ctx.nodes.length) return []
   const on = (p: HintPlace) => p.nodes.some(n => ctx.nodes.includes(n))
   const list = pool.features.filter(e => e.places.some(on))
-    .map(e => ({ e, tier: e.places.some(p => on(p) && p.pattern === ctx.pattern) ? 0 : 1, n: e.places.length, match: null }))
+    .map(e => ({ e, tier: e.places.some(p => on(p) && p.pattern === ctx.pattern) ? 0 : 1, n: countOf(e, ctx), match: null }))
   return rank(list).slice(0, HINT_MAX).map(x => featureItem(x))
 }
 
