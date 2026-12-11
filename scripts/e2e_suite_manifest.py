@@ -61,6 +61,7 @@ COMMON = (
     'path2_web_ui/playwright.config.ts',
     'path2_web_ui/e2e/ports.ts',
     'path2_web_ui/e2e/globalTeardown.ts',
+    'path2_web_ui/e2e/runOutputs.ts',
     'path2_web_ui/package.json',
     'path2_web_ui/package-lock.json',
     'path2_web_ui/vite.config.ts',
