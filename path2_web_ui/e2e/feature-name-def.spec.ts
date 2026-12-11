@@ -9,9 +9,10 @@ import { routeTo, startBackend, stopBackend, type Backend } from './annotateHelp
  * 买点日打开作答面板写反馈。写下的一律到后端核对(读 GET /annotations),不只看页面。
  *
  * 预置(经后端保存接口写,和页面同一个校验):「派发」(有定义)、「缩量横盘」(没定义)、两条同名的「横盘」(两台机器各建
- * 一条的样子,一条有定义);CRNC 上一个框标「缩量横盘」;W底 一条存下的反馈,原话「{横盘}走平」。
+ * 一条的样子,一条有定义);CRNC 上一个框标「缩量横盘」;W底 一条存下的反馈,原话「{横盘}走平」;一条正样本,原话
+ * 「回踩{缩量横盘}」。
  *
- * 覆盖(都是票面验收项;存反馈的放在最后,前面各条开的都是新的一条、都取消):
+ * 覆盖(都是票面验收项;存反馈的只有第 5 条,前面各条开的都是新的一条、都取消):
  * 1. 还没有特征记录的说法:`def` 面板里 `rename` 只换草稿里的字(draft_only),后端没有多出特征,features 页没有它;
  *    光标离开那处引用后面板仍跟着新名字;
  * 2. 定义那一格正写着(还没有记录的说法)时点 `rename`:定义先写给它(建出原来名字的特征),再改的是这个特征;最后只有
@@ -25,6 +26,9 @@ import { routeTo, startBackend, stopBackend, type Backend } from './annotateHelp
  *    都不存反馈、不关面板,焦点回原话那一行;草稿里那几处变成「派发2」。第二行刚标的说法同样从 `def` 面板改名(只换草稿)。
  *    存反馈后存下的是「派发2」,第二行的说法建出的是新名字的特征、没有旧名的。
  *
+ * 6. 样本原话、pattern 定义里的 `def` 面板同样能改名:草稿改过时草稿跟着换、不存,面板开着;草稿没改过时按存下的重开(换了
+ *    一份草稿,def 面板随之关);Enter、Esc 不存、不丢那边的草稿,焦点回原处。
+ *
  * 截图(四处入口各一张、框面板两种操作的悬停各一张):环境变量 PATH2_E2E_SHOTS 给了目录时另复制一份到那里。悬停是浏览器
  * 原生的 title,截不到:截图前在按钮下面贴一块写着它的 title 的白底黑框(只为截图,截完拿掉)。
  */
@@ -33,7 +37,7 @@ const SYMBOL = 'CRNC'
 const PATTERN = 'W底'
 const APP = 'new_step'
 const FX = 'w-e2e-81', FN = 'w-e2e-83', FH1 = 'w-e2e-85', FH2 = 'w-e2e-86'
-const BOX = 'b-e2e-87', F1 = 'f-e2e-88'
+const BOX = 'b-e2e-87', F1 = 'f-e2e-88', S1 = 's-e2e-89'
 const X = '派发', N = '缩量横盘', H = '横盘'
 const MAPPING = [`pattern: ${PATTERN}`, 'reference: step', 'features:', `  ${FN}: step`, 'notes:', '  step: 阶跃', ''].join('\n')
 const GRAY = 'rgb(136, 136, 136)'
@@ -214,6 +218,8 @@ test.describe('名字加定义的那一块:四处都能改名、改定义(new_st
     const boxAt = got.dates[Math.max(10, got.days[0] - 40)], boxEnd = got.dates[Math.max(12, got.days[0] - 38)]
     await postOps(backend, [
       { kind: 'box', id: BOX, base: null, value: { id: BOX, symbol: SYMBOL, feature: FN, start: boxAt, end: boxEnd } },
+      { kind: 'sample', id: S1, base: null, value: { id: S1, symbol: SYMBOL, date: got.dates[got.dates.length - 20], pattern: PATTERN,
+        judgment: 'pos', members: [], note: `回踩${N}`, lines: [{ body: ['回踩', { atom: N }] }] } },
       { kind: 'feedback', id: F1, base: null, value: {
         id: F1, symbol: SYMBOL, pattern: PATTERN, app_id: APP, app_ver: 'v0', source: 'picked', start: quiet, end: quiet,
         target: 'point', reference: { node: 'step', spans: [[quiet, quiet]] }, note: `${H}走平`,
@@ -446,5 +452,113 @@ test.describe('名字加定义的那一块:四处都能改名、改定义(new_st
     expect(JSON.stringify(fb)).not.toContain(`"${X}"`)
     expect((await featureNamed('新词2')).length).toBe(1)
     expect(await featureNamed('新词')).toEqual([])
+  })
+
+  test('6. 样本原话、pattern 定义里的 def 面板:rename 改名(草稿没改过、改过两种),Enter、Esc 不存不丢草稿', async ({ page }) => {
+    const sel = (tid: string, k: number, s0: number) => page.evaluate(([tid, k, s0]) => {
+      const ta = document.querySelectorAll<HTMLTextAreaElement>(`[data-testid="${tid}-note"]`)[k as number]
+      ta.focus()
+      ta.setSelectionRange(s0 as number, s0 as number)
+      document.dispatchEvent(new Event('selectionchange'))
+    }, [tid, k, s0] as const)
+    const focusIn = (tid: string) => page.evaluate((t) => {
+      const a = document.activeElement as HTMLTextAreaElement | null
+      return a && a.dataset.testid === `${t}-note` ? { s: a.selectionStart, e: a.selectionEnd } : (a?.dataset.testid ?? a?.tagName ?? null)
+    }, tid)
+    await routeTo(page, backend!)
+    await page.goto('about:blank')
+    await page.goto(`/#symbol=${SYMBOL}&date=${plan.dates[plan.dates.length - 10]}`)
+    await waitChart(page)
+    await page.evaluate(p => (window as any).__e2e.ann().setCurrentPattern(p), PATTERN)
+    await page.evaluate(x => (window as any).__e2e.ann().selectSample(x), S1)
+    await page.getByTestId('annotation-tab-selection').click()
+    await expect(page.getByTestId('sample-panel')).toBeVisible()
+    // 样本:草稿没改过
+    await sel('sample', 0, 2 + N.length)
+    await page.getByTestId('sample-def-btn').click()
+    const sdef = page.getByTestId('sample-mention-def')
+    await expect(sdef.getByTestId('sample-mention-def-name')).toHaveText(N)
+    await sdef.getByTestId('rename').click()
+    await sdef.getByTestId('rename-input').fill('缩量横走')
+    await sdef.getByTestId('rename-input').press('Enter')
+    await saved(page)
+    // 草稿没改过:按存下的重开(换了一份草稿,def 面板随之关);字已是新名字,焦点、光标回原处,样本没多存
+    await expect(sdef).toHaveCount(0)
+    expect(await focusIn('sample')).toEqual({ s: 6, e: 6 })
+    expect(await page.getByTestId('sample-note').first().inputValue()).toBe('回踩缩量横走')
+    expect(await page.evaluate(() => (window as any).__e2e.sn().dirty)).toBe(false)
+    expect((await stored()).charts.find((c: any) => c.symbol === SYMBOL).samples.find((x: any) => x.id === S1).lines)
+      .toEqual([{ body: ['回踩', { atom: '缩量横走' }] }])
+    // 样本:草稿改过(末尾打字)
+    await sel('sample', 0, 2 + '缩量横走'.length)
+    await page.keyboard.press('End')
+    await page.keyboard.type('了')
+    await sel('sample', 0, 2 + '缩量横走'.length)
+    if (!(await sdef.count())) await page.getByTestId('sample-def-btn').click()
+    await sdef.getByTestId('rename').click()
+    await sdef.getByTestId('rename-input').fill('随便')
+    await sdef.getByTestId('rename-input').press('Escape')
+    // Esc:只收起改名,面板、草稿都在,焦点回原处
+    await expect(sdef.getByTestId('rename-row')).toHaveCount(0)
+    await expect(sdef).toHaveCount(1)
+    expect(await focusIn('sample')).toEqual({ s: 6, e: 6 })
+    expect(await page.getByTestId('sample-note').first().inputValue()).toBe('回踩缩量横走了')
+    expect(await page.evaluate(() => (window as any).__e2e.sn().dirty)).toBe(true)
+    await sdef.getByTestId('rename').click()
+    await sdef.getByTestId('rename-input').fill('缩量横盘')
+    await sdef.getByTestId('rename-input').press('Enter')
+    await saved(page)
+    // 草稿改过:Enter 改名,草稿跟着换、没存,面板开着,焦点回原处
+    await expect(sdef).toHaveCount(1)
+    expect(await focusIn('sample')).toEqual({ s: 6, e: 6 })
+    expect(await page.getByTestId('sample-note').first().inputValue()).toBe('回踩缩量横盘了')
+    expect(await page.evaluate(() => (window as any).__e2e.sn().dirty)).toBe(true)
+    expect((await featureNamed(N)).map((f: any) => f.id)).toEqual([FN])
+    // pattern 定义
+    await page.getByTestId('annotation-tab-pattern').click()
+    await expect(page.getByTestId('pattern-definition')).toBeVisible()
+    await page.getByTestId('pattern-definition-note').first().click()
+    await page.keyboard.type('先缩量横盘')
+    await page.evaluate(() => {
+      const ta = document.querySelectorAll<HTMLTextAreaElement>('[data-testid="pattern-definition-note"]')[0]
+      ta.focus(); ta.setSelectionRange(1, 5); document.dispatchEvent(new Event('selectionchange'))
+    })
+    await page.getByTestId('pattern-definition-mark').click()
+    await sel('pattern-definition', 0, 5)
+    await page.getByTestId('pattern-definition-def-btn').click()
+    const pdef = page.getByTestId('pattern-definition-mention-def')
+    await pdef.getByTestId('rename').click()
+    await pdef.getByTestId('rename-input').fill('随便')
+    await pdef.getByTestId('rename-input').press('Escape')
+    // pattern 定义里 Esc:不存、不丢定义的草稿
+    await expect(pdef).toHaveCount(1)
+    expect(await focusIn('pattern-definition')).toEqual({ s: 5, e: 5 })
+    expect(await page.getByTestId('pattern-definition-note').first().inputValue()).toBe('先缩量横盘')
+    expect((await stored()).patterns.find((p: any) => p.name === PATTERN).definition).toBeUndefined()
+    await pdef.getByTestId('rename').click()
+    await pdef.getByTestId('rename-input').fill('缩量横走')
+    await pdef.getByTestId('rename-input').press('Enter')
+    await saved(page)
+    // Enter 改名:定义的草稿跟着换、没存
+    await expect(pdef).toHaveCount(1)
+    expect(await focusIn('pattern-definition')).toEqual({ s: 5, e: 5 })
+    expect(await page.getByTestId('pattern-definition-note').first().inputValue()).toBe('先缩量横走')
+    expect((await stored()).patterns.find((p: any) => p.name === PATTERN).definition).toBeUndefined()
+    expect((await featureNamed('缩量横走')).map((f: any) => f.id)).toEqual([FN])
+    // pattern 定义:存下之后(草稿没改过)再改名
+    await page.getByTestId('annotation-tab-features').click()
+    await page.getByTestId('annotation-tab-pattern').click()
+    await sel('pattern-definition', 0, 5)
+    await page.getByTestId('pattern-definition-def-btn').click()
+    await pdef.getByTestId('rename').click()
+    await pdef.getByTestId('rename-input').fill('缩量横盘')
+    await pdef.getByTestId('rename-input').press('Enter')
+    await saved(page)
+    // 存下之后(草稿没改过)改名:存下的定义换了,重开的草稿是新名字(def 面板随之关),焦点回原处
+    await expect(pdef).toHaveCount(0)
+    expect(await focusIn('pattern-definition')).toEqual({ s: 5, e: 5 })
+    expect(await page.getByTestId('pattern-definition-note').first().inputValue()).toBe('先缩量横盘')
+    expect((await stored()).patterns.find((p: any) => p.name === PATTERN).definition).toBe('先缩量横盘')
+    expect((await featureNamed(N)).map((f: any) => f.id)).toEqual([FN])
   })
 })
