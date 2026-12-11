@@ -9,4 +9,4 @@
 - `collect.txt`：`run_suite.py --manifest .test-suite-e2e collect`（test-suite「接入项目」第 5 步）。
 - 挑选与 collect 用的脚本是 `~/.claude/skills/test-suite/scripts/` 下的 `select_tests.py`、`run_suite.py`，所在仓库 `~/.claude` 的提交 dce5558872b9c730289fb280ff80ea00148a682e。
 - `review-standards.md`、`review-spec.md`：code-review skill 两个审查子代理的报告（固定点 3019bd4d…，审到 bf7e820a）。
-- `fullsuite-summary.txt`：合进调度分支后在 ee8c391075ca3724556b81007759ddb3d7092850 上跑的全量汇总行与页面测试按改动挑的输出。
+- `fullsuite-summary.txt`：合进调度分支后的全量汇总行与页面测试按改动挑的输出（最后一次在 f45899fbc4c112da72c0c5c95641b8562c082332 上，附第一次的）。

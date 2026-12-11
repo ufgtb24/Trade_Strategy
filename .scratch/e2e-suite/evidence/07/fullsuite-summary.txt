@@ -1,5 +1,5 @@
-# 全量（.test-suite），在 ee8c391075ca3724556b81007759ddb3d7092850 上跑（run_suite.py run，只抄汇总行）
-wall_sec=42.7  file_sec_sum=238.2  collected=2524  ran=2524  complete=true
+# 全量（.test-suite），在 f45899fbc4c112da72c0c5c95641b8562c082332 上跑（第二次合进调度分支 51e1e921 后；run_suite.py run，只抄汇总行）
+wall_sec=40.8  file_sec_sum=234.5  collected=2524  ran=2524  complete=true
 final: known=5  ok=199
 known: tests/path2/atoms/test_throwback_v2.py::test_detect_structure_real_data  fail  共用数据里没有 datasets/pkls/AA.pkl（2026-12-05 票 26 全量时主目录 datasets/ 下已没有 pkls/，与票 26 无关）
 known: tests/path2/atoms/test_throwback_v4.py::TestGates::test_no_gate_on_normal_exits  fail  算法输出与期望对不上（期望 rise，实际 timeout）
@@ -10,10 +10,16 @@ known: tests/path2/test_self_contained.py::test_no_breakoutstrategy_imports_in_p
 known: tests/path2_apps/bb_v1/test_bb_v1.py::test_analyze_smoke_real_data  fail  共用数据里没有 datasets/pkls/AA.pkl（同上）
 known: tests/path2_web/test_serialize_tbseg.py::test_serialize_tbseg_walked_from_container  fail  共用数据里没有 datasets/pkls/ACUT.pkl
 
-# 页面测试按改动挑（select_tests.py --manifest .test-suite-e2e），同一提交，基点为调度分支 15aad9ae
-base=15aad9ae1772  from=main-worktree:annotation-path2
-changed=11  picked=0  unseen=3
+# 页面测试按改动挑（select_tests.py --manifest .test-suite-e2e），同一提交，基点为调度分支 51e1e921
+base=51e1e9217cc6  from=main-worktree:annotation-path2
+changed=12  picked=0  unseen=3
 unseen: .test-suite-e2e
 unseen: scripts/e2e_suite_manifest.py
 unseen: tests/test_e2e_suite_manifest.py
+exit=4
+
+# 第一次（合进 15aad9ae 后，ee8c391075ca3724556b81007759ddb3d7092850）
+wall_sec=42.7  file_sec_sum=238.2  collected=2524  ran=2524  complete=true
+final: known=5  ok=199
+changed=11  picked=0  unseen=3
 exit=4
