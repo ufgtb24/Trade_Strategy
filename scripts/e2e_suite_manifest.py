@@ -11,7 +11,8 @@
   `sh path2_web_ui/e2e/runSpec.sh <文件名>`；外加一行 `weight`（没测过核数时这个单元按几个核计）。
 
 盯着的路径（`select_tests.py` 按它挑单元）从代码推出，不靠人记。照实挑：没有别的全跑兜底，一个文件被哪些
-spec 用到（spec 跑起来会渲染或执行它），就都算上；推不准的地方往宽里算。
+spec 用到（spec 跑起来会渲染或执行它），就都算上；推不准的地方往宽里算。后端例外，只盯直接改变界面行为的部分，
+见第 5 条。
 1. 每个单元都盯：本 spec 文件，以及跑法与公共配置（COMMON）。
 2. e2e 侧：spec 顺着相对 import 用到的 e2e 辅助文件；这些文件（含 spec）里以字符串点名、且在仓库里（不算
    被 git 忽略的）的文件或目录：e2e 目录里的 Python 辅助脚本（`join(HERE, 'x.py')`）、夹具与脚本路径。
@@ -28,11 +29,11 @@ spec 用到（spec 跑起来会渲染或执行它），就都算上；推不准�
    入口不顺着 import 往下全取：App.vue 按顶栏 mode 的档和页面状态渲染整页，全取就每个单元都盯全部前端。
 5. 后端：点名了 e2e 目录里的 Python 脚本（起临时后端的 annotationBackend.py、各取数脚本）的，盯 BACKEND，
    只盯会直接改变界面行为的部分：接口层 `path2_web/` 整个目录、网页配置 `configs/path2_web.yaml`、各 app 的
-   `mapping.yaml`（接口层直接读的声明，写的是对照与基准 node）。
+   `mapping.yaml`（接口层直接读的声明：这个 app 对哪个 pattern、基准 node、特征对哪个 node）。
    不盯的：引擎 `path2/`、app 的其余文件（dag_spec、detector 参数文件等）、其余配置（股票名称表、数据错误登记
    这些只决定找图清单里有哪些股票）、Python 依赖。理由：页面测试查的是界面怎么反应，不查扫描结果对不对；
    引擎、app 改坏到后端起不来，由 pytest 全量报。代价：种子扫描用到的 app（e2e/smallScan.ts 等）改到种子没了
-   命中，要等下一张碰到上面这些路径或前端的改动、或手动全跑才报（报错会写明是种子没命中）。
+   命中，要等以后哪次改到上面这些路径或前端、或手动全跑才报（报错会写明是种子没命中）。
 """
 from __future__ import annotations
 
@@ -560,7 +561,8 @@ def check(root):
             _key, name, watch, cmd = line.split(None, 3)
             units.add(name)
             for p in watch.split(','):
-                if not glob.glob(os.path.join(root, p)):  # 不带 * 的即存在与否；带 * 的至少对上一个
+                full = os.path.join(root, p)
+                if not (glob.glob(full) if '*' in p else os.path.exists(full)):  # 带 * 的至少对上一个
                     problems.append(f'单元 {name} 盯着的路径不存在：{p}')
             refs = re.findall(r'[\w.-]+\.spec\.ts', cmd)
         else:

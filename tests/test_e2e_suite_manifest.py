@@ -7,6 +7,7 @@
   后端只盯直接改变界面行为的部分）。
 """
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -32,6 +33,14 @@ def test_manifest_in_sync():
 # 后端一侧不盯的：引擎、app 的其余文件、其余配置、Python 依赖（见 scripts/e2e_suite_manifest.py 模块说明第 5 条）
 UNWATCHED = ('path2/dag/_solve.py', 'path2_apps/app/params.yaml', 'path2_apps/app/dag_spec.py',
              'configs/security_names.csv', 'pyproject.toml', 'uv.lock')
+
+
+def _watches(watch: list, rel: str) -> bool:
+    """rel 的改动会不会挑中盯着 watch 的单元：照 test-suite 挑单元的口径（git glob，`*` 不跨目录；匹配路径本身
+    或它下面的文件）。"""
+    def rx(pat):
+        return re.compile('^' + ''.join('[^/]*' if c == '*' else re.escape(c) for c in pat) + '(/.*)?$')
+    return any(rx(w).match(rel) for w in watch)
 
 
 def _put(root: Path, rel: str, text: str = ''):
@@ -99,13 +108,15 @@ def test_watch_paths_follow_refs_render_and_backend(tree: Path):
         assert {ui + 'main.ts', ui + 'components/App.vue', ui + 'components/keys.ts',
                 ui + 'components/Bar.vue', ui + 'components/bar.css'} <= set(watch)
     assert ui + 'components/Other.vue' in b and ui + 'components/Other.vue' not in a
-    # a 经辅助文件点名了 e2e 里的 Python 脚本（起后端），盯后端里直接改变界面行为的部分；b 没有
-    backend = {'path2_web', 'configs/path2_web.yaml', 'path2_apps/*/mapping.yaml'}
-    assert {'path2_web_ui/e2e/helpers.ts', 'path2_web_ui/e2e/backend.py'} | backend <= set(a)
-    assert not backend & set(b)
-    # 引擎、app 的其余文件、其余配置、Python 依赖哪个单元都不盯，整目录的 path2、path2_apps、configs 也不盯
-    for watch in (a, b):
-        assert not {'path2', 'path2_apps', 'configs', 'pyproject.toml', 'uv.lock'} & set(watch)
+    # a 经辅助文件点名了 e2e 里的 Python 脚本（起后端），盯后端里直接改变界面行为的部分：接口层、网页配置、
+    # 各 app 的 mapping.yaml（新加的 app 也算）；b 没有
+    assert {'path2_web_ui/e2e/helpers.ts', 'path2_web_ui/e2e/backend.py'} <= set(a)
+    for rel in ('path2_web/__init__.py', 'configs/path2_web.yaml', 'path2_apps/app/mapping.yaml',
+                'path2_apps/new_app/mapping.yaml'):
+        assert _watches(a, rel) and not _watches(b, rel), rel
+    # 引擎、app 的其余文件、其余配置、Python 依赖：改了哪个单元都不挑
+    for rel in UNWATCHED:
+        assert not _watches(a, rel) and not _watches(b, rel), rel
 
 
 def test_check_catches_missing_unit_line(tree: Path):
