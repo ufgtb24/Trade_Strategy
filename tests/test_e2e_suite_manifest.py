@@ -1,7 +1,7 @@
 """页面测试清单 `.test-suite-e2e` 与代码的同步检查（生成与检查的规则见 scripts/e2e_suite_manifest.py）。
 
-- test_manifest_in_sync：本仓库的清单与代码同步——每个 path2_web_ui/e2e/*.spec.ts 恰好出现一次（单元或「不跑」
-  注释），提到的路径与单元都存在，生成部分与脚本现在推出的一致。失败时照提示重跑脚本再提交。
+- test_manifest_in_sync：本仓库的清单与代码同步——每个 path2_web_ui/e2e/*.spec.ts 恰好是一个单元，
+  提到的路径与单元都存在，生成部分与脚本现在推出的一致。失败时照提示重跑脚本再提交。
 - 其余几条在临时目录里搭一个最小的前端与 e2e 目录，核对检查本身抓得住：漏了一个 spec、多了一个新 spec、
   盯着的路径不存在、登记指向不存在的单元；以及盯着的路径怎么推（testid、子组件、入口、后端）。
 """
@@ -118,12 +118,3 @@ def test_check_catches_missing_path_and_stale_known(tree: Path):
     problems = mod.check(str(tree))
     assert any('不存在：path2_web_ui/src/stores/s.ts' in p for p in problems)
     assert any('cmd:e2e-gone' in p for p in problems)
-
-
-def test_tagged_spec_becomes_skip_comment(tree: Path):
-    _put(tree, 'path2_web_ui/e2e/b.spec.ts', "test('b', { tag: '@full-scan' }, async () => {})\n")
-    mod.write(str(tree))
-    text = (tree / mod.MANIFEST).read_text(encoding='utf-8')
-    assert 'e2e-b' not in _units(tree)
-    assert f'{mod.SKIP_PREFIX}path2_web_ui/e2e/b.spec.ts：@full-scan' in text
-    assert mod.check(str(tree)) == []

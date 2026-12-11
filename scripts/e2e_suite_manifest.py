@@ -9,9 +9,6 @@
 生成的部分：
 - `path2_web_ui/e2e/` 下每个 `*.spec.ts` 一个命令单元 `cmd:e2e-<文件名去掉 .spec.ts>`，命令是
   `sh path2_web_ui/e2e/runSpec.sh <文件名>`；外加一行 `weight`（没测过核数时这个单元按几个核计）。
-- 打了 `@history-scan` / `@full-scan` 标签的文件不进单元：默认的 `playwright test` 不跑它们（为什么见
-  `path2_web_ui/playwright.config.ts`），各写一行以 `# 不跑 ` 开头的注释和原因。文件里只要有一处打了这两个
-  标签就整个文件算不跑；去掉标签后重跑本脚本，它就挪成单元。
 
 盯着的路径（`select_tests.py` 按它挑单元）从代码推出，不靠人记。照实挑：没有别的全跑兜底，一个文件被哪些
 spec 用到（spec 跑起来会渲染或执行它），就都算上；推不准的地方往宽里算。
@@ -50,7 +47,6 @@ SRC = 'path2_web_ui/src'
 RUNNER = 'path2_web_ui/e2e/runSpec.sh'
 BEGIN = '# ---- 生成开始：scripts/e2e_suite_manifest.py 从代码推出，别手改 ----'
 END = '# ---- 生成结束 ----'
-SKIP_PREFIX = '# 不跑 '
 UNIT_PREFIX = 'e2e-'
 WEIGHT = 2  # 单个 spec 文件跑时平均约用 2 个核（Chrome 渲染 + 临时后端 + 开发服务转译，2026-12-11 实测）
 COMMON = (
@@ -69,10 +65,6 @@ ENTRY = ('path2_web_ui/src/main.ts', 'path2_web_ui/src/components/App.vue')  # �
 # 临时后端执行到的：后端本身、它启动时就载入的引擎与全部 app（pattern 发现）、它读的配置（path2_web.yaml、
 # 股票名称表、数据错误登记）、Python 依赖
 BACKEND = ('path2_web', 'path2', 'path2_apps', 'configs', 'pyproject.toml', 'uv.lock')
-SKIP_TAGS = {
-    '@history-scan': '写死了一份历史扫描文件（时间戳 + 股票 + pattern），那些文件在本机已不存在，在哪里都跑不过',
-    '@full-scan': '种子是整池扫描（训练段全部股票、全部 pattern），每次在自己的临时后端上现扫，很重',
-}
 NOT_PATHS = ('.scratch/', 'docs/')  # 注释式引用（规格、说明），不是依赖
 
 WILD = '\0'  # 拼法里 ${...} 的占位
@@ -426,15 +418,6 @@ def specs(root):
     return sorted(f for f in os.listdir(d) if f.endswith('.spec.ts') and os.path.isfile(os.path.join(d, f)))
 
 
-def skip_tag(root, spec):
-    """文件打了默认不跑的标签时返回那个标签，否则 None。"""
-    code = _code(root, f'{E2E}/{spec}')
-    for tag in SKIP_TAGS:
-        if re.search(r"""\btag\s*:\s*\[?[^\]\n)]*['"]""" + re.escape(tag) + r"""['"]""", code):
-            return tag
-    return None
-
-
 def _e2e_side(root, rel):
     """spec 与它顺着相对 import 用到的 e2e 辅助文件。"""
     return {r for r in _closure(root, [rel]) if r.startswith(E2E + '/')}
@@ -519,8 +502,7 @@ def generate(root):
     for cached in (_read, _code, _imports, _listed, _importers):  # 每次生成都按磁盘上的现状重读
         cached.cache_clear()
     frontend = Frontend(root)
-    tags = {spec: skip_tag(root, spec) for spec in specs(root)}
-    run_specs = [spec for spec, tag in tags.items() if not tag]
+    run_specs = specs(root)
     reached = {spec: _reached(root, frontend, _src_seeds(root, f'{E2E}/{spec}', frontend)) for spec in run_specs}
     entry_part = _entry_part(root, set().union(*reached.values()))
     lines = [BEGIN,
@@ -529,10 +511,6 @@ def generate(root):
         name = unit_name(spec)
         lines.append(f'command {name} {",".join(watched(root, spec, reached[spec], entry_part))} sh {RUNNER} {spec}')
         lines.append(f'weight cmd:{name} {WEIGHT}')
-    skipped = [f'{SKIP_PREFIX}{E2E}/{spec}：{tag}，{SKIP_TAGS[tag]}' for spec, tag in tags.items() if tag]
-    if skipped:
-        lines.append('# 默认不跑的（打了标签，默认的 playwright test 不跑）；去掉标签后重跑本脚本即挪成单元')
-        lines += skipped
     lines.append(END)
     return '\n'.join(lines) + '\n'
 
@@ -579,8 +557,6 @@ def check(root):
                 if not os.path.exists(os.path.join(root, p)):
                     problems.append(f'单元 {name} 盯着的路径不存在：{p}')
             refs = re.findall(r'[\w.-]+\.spec\.ts', cmd)
-        elif line.startswith(SKIP_PREFIX):
-            refs = [os.path.basename(p) for p in re.findall(r'[\w./-]+\.spec\.ts', line)][:1]
         else:
             continue
         for spec in refs:
@@ -591,7 +567,7 @@ def check(root):
         if spec not in existing:
             problems.append(f'{MANIFEST} 提到的 spec 不存在：{spec}')
         elif n != 1:
-            problems.append(f'{E2E}/{spec} 在 {MANIFEST} 里出现 {n} 次（单元或「不跑」注释），应恰好 1 次')
+            problems.append(f'{E2E}/{spec} 在 {MANIFEST} 的单元里出现 {n} 次，应恰好 1 次')
     for line in text.splitlines():
         if line.startswith('#'):
             continue

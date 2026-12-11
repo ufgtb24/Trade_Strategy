@@ -1,10 +1,9 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { gotoScanTier } from './scanTier'
+import { BOTTOM_BURST_SEED, openSeedChart, useSeedScan } from './smallScan'
 
 /**
- * Dev UI 复刻 E2E（参照 flow.spec.ts 的 ensureScanLoaded 启动 server + 扫描出命中）。
+ * Dev UI 复刻 E2E。
  *
  * 4 个场景:
  *  1. 初始加载: 严格窗与 markArea 灰阴影——截图 baseline
@@ -12,7 +11,10 @@ import { gotoScanTier } from './scanTier'
  *  3. bar tooltip 8 行（Date/Volume/RV）+ Ctrl 模式 Price 单行——dispatchAction 文本断言
  *  4. hover marker（price-points）→ marker tooltip 优先——截图 + 内省字段功能验证
  *
- * 后端是本文件自己起的临时后端(useBackend),扫描历史一开始是空的,所以每次都在界面上全选 pattern、按默认范围整池现扫一遍,很重:打了 @full-scan 标签,默认不跑,显式打开见 playwright.config.ts。
+ * 种子:在自己的临时后端上经接口现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
+ * 没命中为什么要报清楚见那里的说明),整个文件共用一次;显式打开截图基线那只股票(不点列表第一行)。
+ * 扫描名固定(不带时刻):三例对整页截图,名字会显示在页面上;本文件自己的临时后端历史是空的,不会撞名。
+ * 截图基线(dev-ui-replication.spec.ts-snapshots/)跟种子股票走:换种子股票要重拍(--update-snapshots)。
  *
  * ECharts headless 限制（实测记录）:
  *  - dispatchAction({type:'showTip'}) 在 headless Playwright 中不挂载 tooltip DOM;
@@ -28,48 +30,15 @@ import { gotoScanTier } from './scanTier'
  *    buildMarkerTooltipFormatter 3 测试（lines 211+）覆盖 clauses/raw 内省字段路径。
  */
 
-useBackend()
+const seed = useSeedScan(BOTTOM_BURST_SEED, 'e2e_dev_ui_replication', 1)
+/** 截图基线是这只股票的图(种子里排第一的那只) */
+const BASELINE_SYMBOL = 'KULR'
 
-// ─── 共用 helper ───────────────────────────────────────────────────────────────
-
-// 扫描参数已搬进 ScanConfigDialog(点顶部工具条「扫描 ⚙」打开）；
-// dialog 打开时 pattern 选择默认清空，需先全选才能启用「开始扫描」。
-async function openScanDialogAndSelectAll(page: Page) {
-  await page.getByRole('button', { name: /扫描 ⚙/ }).click()
-  await expect(page.locator('.pattern-list li').first()).toBeVisible({ timeout: 10_000 })
-  await page.locator('.backdrop').getByRole('button', { name: '全选' }).click()
-}
-
-/**
- * 辅助：等待扫描并选第一只命中股，返回 symbol。
- * 逻辑与 flow.spec.ts:ensureScanLoaded 一致。
- */
-async function ensureScanLoaded(page: Page): Promise<string | null> {
-  await gotoScanTier(page)
-
-  await page.getByRole('button', { name: /打开历史/ }).click()
-  // 历史列表异步加载:先等 Loading 态清空,再读 rowCount(同 symbol-search.spec.ts);
-  // 读到过渡态的 0 行会误判成没有扫描,去整池现扫一遍(每条要跑好几分钟)
-  await expect(page.locator('.state', { hasText: 'Loading' })).toHaveCount(0, { timeout: 15_000 })
-  await expect(page.locator('.file-list, .state')).toBeVisible({ timeout: 5_000 })
-  const rowCount = await page.locator('.file-list tbody tr').count()
-  if (rowCount === 0) {
-    await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.locator('.backdrop')).not.toBeVisible()
-    await openScanDialogAndSelectAll(page)
-    await page.getByRole('button', { name: /开始扫描/ }).click()
-    await expect(page.locator('.done')).toBeVisible({ timeout: 300_000 })
-    await page.getByRole('button', { name: /打开历史/ }).click()
-    await expect(page.locator('.file-list')).toBeVisible({ timeout: 5_000 })
-  }
-  await page.locator('.file-list tbody tr').first().click()
-  await page.getByRole('button', { name: /^Open$/ }).click()
-
-  await expect(page.getByTestId('scan-side').locator('[data-symbol]').first()).toBeVisible({ timeout: 30_000 })
-  const firstSym = page.getByTestId('scan-side').locator('[data-symbol]').first()
-  const symbol = await firstSym.getAttribute('data-symbol')
-  await firstSym.click()
-  return symbol
+/** 打开基线那只股票的图;种子里挑中的不是它(它没有命中了)就报清楚要换股票、重拍基线,不等到截图比对才失败。 */
+async function openBaselineChart(page: Page): Promise<void> {
+  expect(seed.symbol(), `截图基线是 ${BASELINE_SYMBOL} 的图,种子里挑中的却是 ${seed.symbol()}(${BASELINE_SYMBOL} 没有`
+    + ` ${seed.seed.pattern} 命中了):换种子股票(e2e/smallScan.ts)后用 --update-snapshots 重拍基线`).toBe(BASELINE_SYMBOL)
+  await openSeedChart(page, seed)
 }
 
 /** 等待 K 线 canvas 渲染完成（.main-chart canvas 可见且 chartMain 实例已初始化）。 */
@@ -90,8 +59,8 @@ async function waitForChartReady(page: Page) {
 // ─────────────────────────────────────────────────────────────────────────────
 // 场景 1: 初始 viewport ——截图基准（严格窗 + 灰阴影 baseline）
 // ─────────────────────────────────────────────────────────────────────────────
-test('1. initial viewport: strict window with grey shading — screenshot baseline', { tag: '@full-scan' }, async ({ page }) => {
-  await ensureScanLoaded(page)
+test('1. initial viewport: strict window with grey shading — screenshot baseline', async ({ page }) => {
+  await openBaselineChart(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)  // 等 ECharts 完成最终渲染
 
@@ -132,8 +101,8 @@ test('1. initial viewport: strict window with grey shading — screenshot baseli
 // ─────────────────────────────────────────────────────────────────────────────
 // 场景 2: 左滑后灰区可见 + Task 8 条件验证（hover → setOption → 灰阴影仍在）
 // ─────────────────────────────────────────────────────────────────────────────
-test('2. after pan left, buffer bars visible; grey shading survives hover setOption (Task 8)', { tag: '@full-scan' }, async ({ page }) => {
-  await ensureScanLoaded(page)
+test('2. after pan left, buffer bars visible; grey shading survives hover setOption (Task 8)', async ({ page }) => {
+  await openBaselineChart(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)
 
@@ -161,8 +130,8 @@ test('2. after pan left, buffer bars visible; grey shading survives hover setOpt
 // ─────────────────────────────────────────────────────────────────────────────
 // 场景 3: bar tooltip 8 行内容验证 + Ctrl 模式 Price 单行
 // ─────────────────────────────────────────────────────────────────────────────
-test('3. bar tooltip 8 lines (Date/Volume/RV); Ctrl toggles axisPointer to orange', { tag: '@full-scan' }, async ({ page }) => {
-  await ensureScanLoaded(page)
+test('3. bar tooltip 8 lines (Date/Volume/RV); Ctrl toggles axisPointer to orange', async ({ page }) => {
+  await openBaselineChart(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)
 
@@ -313,8 +282,8 @@ test('3. bar tooltip 8 lines (Date/Volume/RV); Ctrl toggles axisPointer to orang
 // ─────────────────────────────────────────────────────────────────────────────
 // 场景 4: hover marker → marker tooltip 优先（path2 内省字段）
 // ─────────────────────────────────────────────────────────────────────────────
-test('4. hover price-point marker shows marker tooltip; path2 event fields present', { tag: '@full-scan' }, async ({ page }) => {
-  await ensureScanLoaded(page)
+test('4. hover price-point marker shows marker tooltip; path2 event fields present', async ({ page }) => {
+  await openBaselineChart(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)
 
@@ -328,8 +297,9 @@ test('4. hover price-point marker shows marker tooltip; path2 event fields prese
 
   // ── Hard assertions: event path2 内省字段 ──
   const first = events[0]
-  expect(typeof first.class_id).toBe('string')
-  expect(typeof first.event_id).toBe('string')
+  // 事件身份是 node_id + instance_id(src/types.ts 的 EventDict)
+  expect(typeof first.node_id).toBe('string')
+  expect(typeof first.instance_id).toBe('string')
   expect(typeof first.start_idx).toBe('number')
   expect(typeof first.end_idx).toBe('number')
 
@@ -380,7 +350,7 @@ test('4. hover price-point marker shows marker tooltip; path2 event fields prese
     //   - 'formatter returns clause info when params has event_id'（clauses ✓/✗ 格式）
     //   - 'formatter result does NOT contain members key'
     //   - 'formatter includes raw fields (excluding members)'
-    // E2E 层已验证: events.length>0 + class_id/event_id/start_idx/end_idx 字段完整
+    // E2E 层已验证: events.length>0 + node_id/instance_id/start_idx/end_idx 字段完整
 
     await page.evaluate(() => {
       const chart = (window as any).__e2e?.chartMain()
@@ -389,31 +359,22 @@ test('4. hover price-point marker shows marker tooltip; path2 event fields prese
   }
 
   // ── 视觉验证：hover price-points marker 区域，截图 ──
-  const canvas = page.locator('.main-chart canvas').first()
-  const box = await canvas.boundingBox()
-  if (!box) throw new Error('canvas boundingBox null')
-
+  // 停在第 0 个价格点记号画出来的那个元素的中心(取 ECharts 元素的范围,同 feedback.spec.ts 的 itemBoxes):
+  // 记号画在价格锚点上方(带文字的框),用数据坐标 convertToPixel 算出的点落在 K 线上,弹的是 K 线的提示
   const markerPixel = await page.evaluate(() => {
     const chart = (window as any).__e2e?.chartMain()
-    if (!chart) return null
-    const opt = chart.getOption() as any
-    const ppSeries = opt?.series?.find((s: any) => s.name === 'price-points')
-    if (!ppSeries?.data?.length) return null
-
-    const d = ppSeries.data[0]
-    const xIdx = Array.isArray(d) ? d[0] : (d?.value?.[0] ?? null)
-    const yVal = Array.isArray(d) ? d[1] : (d?.value?.[1] ?? null)
-    if (xIdx == null || yVal == null) return null
-
-    const px = chart.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [xIdx, yVal])
-    if (!Array.isArray(px) || px[0] == null || px[1] == null) return null
-    return { x: px[0], y: px[1] }
+    const data = chart?.getModel().getSeriesByName('price-points')[0]?.getData()
+    const el = data && data.count() > 0 ? data.getItemGraphicEl(0) : null
+    if (!el) return null
+    const r = el.getBoundingRect().clone()
+    const m = el.getComputedTransform ? el.getComputedTransform() : el.transform
+    if (m) r.applyTransform(m)
+    const base = document.querySelector('.main-chart')!.getBoundingClientRect()
+    return { x: base.left + r.x + r.width / 2, y: base.top + r.y + r.height / 2 }
   })
 
   if (markerPixel) {
-    const cx = Math.max(0, Math.min(box.width - 1, markerPixel.x))
-    const cy = Math.max(0, Math.min(box.height - 1, markerPixel.y))
-    await page.mouse.move(box.x + cx, box.y + cy)
+    await page.mouse.move(markerPixel.x, markerPixel.y)
     await page.waitForTimeout(600)
   }
 

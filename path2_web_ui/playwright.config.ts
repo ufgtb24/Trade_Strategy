@@ -10,13 +10,7 @@ import { apiBase, baseURL, browserTmp, frontendPort, outputDir, reportDir } from
  *   的临时目录里:Chrome 在临时目录里建的下载用目录用完不删,放在那里随运行结束一起删掉。
  * - 输出:每次运行各用各的 outputDir(test-results/<运行编号>/)与 HTML 报告目录(--reporter=html 时,
  *   playwright-report/<运行编号>/);同时开着的几条运行互不清掉。临时目录由 e2e/globalTeardown.ts 在运行结束时删掉。
- * - 默认不跑的两类(打了标签,默认的 `playwright test` 与 `--list` 都不含):
- *   - @history-scan:写死了一份历史扫描文件(时间戳 + BTMWW + bottom_burst),那些文件在本机已不存在,
- *     在哪里都跑不过;
- *   - @full-scan:种子是整池扫描(训练段副本全部股票、全部 pattern),每次在自己的临时后端上现扫,很重。
- *   显式打开:环境变量 PATH2_E2E_ALL=1 时不排除它们,再用 --grep 挑,例如
- *   `PATH2_E2E_ALL=1 npx playwright test --grep @full-scan`。命令行的 --grep / --grep-invert 只能在
- *   这里的排除之上再收窄,打不开它们。
+ * - 要扫描结果才开得了图的 spec 在自己的临时后端上现扫几只股票当种子(e2e/smallScan.ts),不在界面上发起整池扫描。
  */
 
 process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ??= reportDir
@@ -26,7 +20,6 @@ export default defineConfig({
   timeout: 600_000,
   outputDir,
   globalTeardown: './e2e/globalTeardown.ts',
-  grepInvert: process.env.PATH2_E2E_ALL ? undefined : /@history-scan|@full-scan/,
   use: { baseURL, headless: true, channel: 'chrome', launchOptions: { env: { ...process.env, TMPDIR: browserTmp } } },
   webServer: {
     command: `npm run dev -- --port ${frontendPort} --strictPort`,
