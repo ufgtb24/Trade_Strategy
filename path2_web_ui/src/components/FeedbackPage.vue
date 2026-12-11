@@ -51,11 +51,16 @@
             <button v-if="g.kind === 'feature'" type="button" class="ann-btn"
                     data-testid="feedback-group-peek" data-feedback-keep
                     :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
-            <!-- rename:特征改名,同特征页的 ✎(见模块说明);组没接上特征、或同名的有几条时点不了。
+            <!-- rename:特征改名,同 features 页的 rename(见模块说明);组没接上特征、或同名的有几条时点不了。
                  data-feedback-keep:作答面板开着时也能改名,点它不算「点面板外」,面板不关 -->
             <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: renaming === g.key }]"
                     data-testid="feedback-group-rename" data-feedback-keep :data-on="String(renaming === g.key)"
                     :disabled="g.fids.length !== 1" :title="tipText(renameTip(g))" @click="askRename(g)">rename</button>
+            <!-- def:在组头旁打开这个特征的定义面板(同原话里 def 打开的那一块),能写能改;同样不关作答面板 -->
+            <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: defKey === g.key }]"
+                    data-testid="feedback-group-def" data-feedback-keep :data-on="String(defKey === g.key)"
+                    :disabled="defKey !== g.key && !defTargetOf(g)" :title="tipText(groupDefTip(g))"
+                    @click="toggleDef(g, $event)">def</button>
             <button v-if="g.kind === 'feature'" type="button" :class="['ann-btn', { on: confirming === g.key }]"
                     data-testid="feedback-group-to-text" :data-on="String(confirming === g.key)" :disabled="held"
                     :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
@@ -88,7 +93,7 @@
             <button type="button" class="ann-btn" data-testid="feedback-to-text-cancel" :title="tipText(CANCEL_TIP)"
                     @click="confirming = null">cancel</button>
           </div>
-          <!-- rename 的确认:同特征页 ✎ 打开的那一块(components/FeatureRename.vue) -->
+          <!-- rename 的确认:同 features 页 rename 打开的那一块(components/FeatureRename.vue) -->
           <FeatureRename v-if="g.kind === 'feature' && renaming === g.key && g.fids.length === 1" :fid="g.fids[0]"
                          @close="renaming = null" @done="loc.locate($event)" />
           <div v-if="g.kind === 'issue' && g.text" class="ann-row">
@@ -126,6 +131,10 @@
         </template>
       </li>
     </ul>
+    <!-- 组头 def 打开的定义面板(浮在最上面;data-feedback-keep:作答面板开着时在里面写、点不关作答面板) -->
+    <DefinitionPanel v-if="defGroup && defAnchor" :key="defGroup.key" data-feedback-keep :name="defName"
+                     :feature="defTarget?.feature ?? null" :features="ann.state?.features ?? []" :anchor="defAnchor"
+                     tid="feedback-group-def-panel" writable @write="ann.writeDefinition" @close="defKey = null" />
   </div>
 </template>
 
@@ -181,11 +190,17 @@
  *   又亲手标了它),组头下多一行 `auto_match: false`,点了重新打开(同名的几条一起开)。只靠自动匹配成的组在关掉之后
  *   就没了,`auto_match: false` 只在特征页上看得到、点得开,开了组回来。
  * - 特征组组头的 `rename`(`all to text` 左边)就是特征改名(同一 spec 第 6 节「上一份 spec 侧栏组头的 `rename` 并进特征
- *   改名」):在组头下开改名的确认(components/FeatureRename.vue,和特征页的 ✎ 同一块、同一个动作、同一批),确认后定位到
+ *   改名」):在组头下开改名的确认(components/FeatureRename.vue,和 features 页的 `rename` 同一块、同一个动作、同一批),确认后定位到
  *   新名字的那一组(组名按特征现在的名字取,改名后是新的一组)。同时只开一行(和 all to text 的确认行互相收起)。组没接上
  *   特征(没有特征现在叫、也没有特征以前叫过这些字)、同名的特征有几条(两台机器各建了一条)时点不了,悬停写明;有面板
  *   开着没存时照样能改名(规格 `.scratch/feature-edit-complete/spec.md` 第一节:开着的草稿跟着换),按钮带
  *   data-feedback-keep,作答面板开着时点它面板不关。
+ * - 特征组组头的 `def`(`rename` 右边;规格 `.scratch/feature-edit-complete/spec.md` D11):在这一组的组头旁打开这个特征的
+ *   定义面板(components/DefinitionPanel.vue,同原话里 `def` 打开的那一块,里面是名字加定义的那一块),能写能改(离开那一格
+ *   就存,components/DefinitionPanel.vue);写到哪个特征照 annotate/featureRecords.ts 的 definitionTarget(同原话里的 def:同名的
+ *   取写了定义的那条;没接上特征的组写下定义就建出这个名字的特征;认不准的点不了,悬停写原因)。改名照旧是组头的
+ *   `rename`,面板里不放。同时只开一块;再点 `def`、面板上的 × 关,那一组没了(改名后组换成新名字的一组)也关。按钮和面板
+ *   都带 data-feedback-keep,作答面板开着时在这里点、写不关作答面板。
  * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那处引用指的特征的组展开(收起着的话)、滚到
  *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记;按原子分组时记下的不读,从全部展开起):
@@ -205,7 +220,7 @@ import { useItemCollapseStore } from '../stores/itemCollapse'
 import { useAtomLocateStore } from '../stores/atomLocate'
 import { openDraftsTip, useOpenDrafts } from '../stores/openDrafts'
 import { atomPlaces, type AtomPlaces } from '../annotate/atomToText'
-import { toTextWords } from '../annotate/featureRecords'
+import { definitionTarget, toTextWords } from '../annotate/featureRecords'
 import { formerPlaces } from '../annotate/featureRename'
 import type { AnnFeature } from '../annotate/model'
 import {
@@ -215,6 +230,10 @@ import {
 import { rangeLinkWindow } from '../annotate/directLinks'
 import FeatureRename from './FeatureRename.vue'
 import ToCurrentName from './ToCurrentName.vue'
+import DefinitionPanel from './DefinitionPanel.vue'
+import type { DefAnchor } from './definitionPanel'
+import { RENAME_TIP, RENAME_TWO_TIP } from './renameTips'
+import { trimName } from '../annotate/mentions'
 import type { AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -358,18 +377,49 @@ function askRename(g: FeedbackGroup): void {
   confirming.value = null
   renaming.value = renaming.value === g.key ? null : g.key
 }
-const RENAME_TIP = bi('rename: rename this 特征 (same as ✎ on the features page): its boxes, attributes and the 主动引用 of it '
-  + 'in feedback, samples and pattern 定义 change together; shows the counts first and asks; can be undone',
-                      'rename：给这个特征改名（同 features 页的 ✎）：它的框、属性，以及 feedback、sample、pattern 定义里主动引用'
-  + '它的字一起换；先报处数再确认；可撤')
 const RENAME_UNLINKED_TIP = bi('rename: off — these words are not connected to any 特征 (no 特征 has this name now or had it '
   + 'before), so there is no 特征 to rename',
                                'rename：点不了——这几个字没接上任何特征（没有特征现在叫、也没有特征以前叫过这个名字），没有可改名的特征')
-const RENAME_TWO_TIP = bi('rename: off — more than one 特征 has this name; rename one of them on the features page',
-                          'rename：点不了——叫这个名字的特征不止一个；到 features 页给其中一个改名')
-/** rename 按钮的悬停:组没接上特征、同名的有几条时写为什么点不了 */
+/** rename 按钮的悬停(同 features 页、框面板、定义面板的 rename):组没接上特征、同名的有几条时写为什么点不了 */
 const renameTip = (g: FeedbackGroup): Bi =>
   (g.fids.length === 0 ? RENAME_UNLINKED_TIP : g.fids.length > 1 ? RENAME_TWO_TIP : RENAME_TIP)
+
+// ── def:组头打开这个特征的定义面板(components/DefinitionPanel.vue,同原话里 def 打开的那一块) ──
+/** 侧栏上没有草稿:没有「这份草稿里选了另起新特征的名字」 */
+const NO_FRESH: ReadonlySet<string> = new Set()
+/** 开着定义面板的那一组(组的 key);没开为 null */
+const defKey = ref<string | null>(null)
+/** 面板默认贴着放的那一块:那一组的组头(打开时量;拖过的面板不跟) */
+const defAnchor = ref<DefAnchor | null>(null)
+const defGroup = computed(() => (defKey.value === null ? null : groups.value.find(g => g.key === defKey.value) ?? null))
+/** 一组的字写定义时写到哪(annotate/featureRecords.ts 的 definitionTarget,同原话里的 def;认不准为 null) */
+const defTargetOf = (g: FeedbackGroup) =>
+  definitionTarget(ann.state?.features ?? [], g.text, NO_FRESH, ann.view?.name_history?.by_name)
+const defTarget = computed(() => (defGroup.value ? defTargetOf(defGroup.value) : null))
+/** 面板页头写的名字:特征现在的名字;还没接上特征的写组上的字 */
+const defName = computed(() => {
+  const f = defTarget.value?.feature
+  return f ? trimName(f.name) : defGroup.value?.text ?? ''
+})
+/** def:开 / 关这一组的定义面板(同时只开一块);认不准写到哪时不开 */
+function toggleDef(g: FeedbackGroup, e: MouseEvent): void {
+  if (defKey.value === g.key) { defKey.value = null; return }
+  if (!defTargetOf(g)) return
+  const head = (e.currentTarget as HTMLElement | null)?.closest('.fb-ghead')?.getBoundingClientRect()
+  defAnchor.value = head ? { left: head.left, right: head.right, top: head.top } : null
+  defKey.value = g.key
+}
+// 那一组没了(改名后组换成新名字的一组、退回之后、别处删掉了)就关面板
+watch(defGroup, (g) => { if (defKey.value !== null && !g) defKey.value = null })
+const DEF_TIP = bi('def: open the 定义 of this 特征 in a panel beside the group, to read, write or edit it (saved when you '
+  + 'leave the box); rename stays on this header',
+'def：在这一组旁边的面板里打开这个特征的定义，可看、可写、可改（离开那一格就存）；改名照旧用组头的 rename')
+const DEF_ON_TIP = bi('def (on): close the panel', 'def（按下）：关掉面板')
+const DEF_UNSURE_TIP = bi('def: off — it is unclear which 特征 these words mean (an earlier name of more than one 特征)',
+                          'def：点不了——认不准这几个字指的是哪个特征（以前是不止一个特征的名字）')
+/** def 按钮的悬停:开着时说关;认不准写到哪时说为什么点不了 */
+const groupDefTip = (g: FeedbackGroup): Bi =>
+  (defKey.value === g.key ? DEF_ON_TIP : defTargetOf(g) ? DEF_TIP : DEF_UNSURE_TIP)
 const AUTO_MATCH_OFF_TIP = bi('auto_match: false — words equal to the name of this 特征 count only where you marked them by '
   + 'hand. Click to turn its 自动匹配 back on: such words count again without marking',
                               'auto_match: false：和这个特征名字一样的字，只有你亲手标的才算。点一下重新打开自动匹配：没标的同样的字'

@@ -73,7 +73,7 @@
  * - atomToText:一批改完用户自己挑的反馈(不分 pattern)、样本与 pattern 定义里这个特征的主动引用(写着现在的名字、照名字历史认到
  *   它的旧名;没接上特征的组只有组上的字),盲看标记照原样;记下「最近一次退回」
  *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
- * - renameFeature(特征页的 ✎、侧栏特征组组头的 `rename`,确认在 components/FeatureRename.vue):同一批改特征记录的名字,
+ * - renameFeature(名字加定义的那一块与侧栏特征组组头的 `rename`,确认在 components/FeatureRename.vue):同一批改特征记录的名字,
  *   并把这几处主动引用它的字换成新名字(可选先把能标的没标旧名标上),盲看标记照原样;记在同一份 lastToText 里(记录带
  *   to、feature),界面上一行 rename … undo;
  * - undoToText 另写一批换回(只换现在还是退回或改名后那样的行;改名的连同特征名改回);
@@ -87,12 +87,13 @@
  * - 草稿的宿主(反馈面板 stores/feedback.ts、样本 note stores/sampleNote.ts、pattern 定义 stores/patternDefinition.ts)
  *   在各自的 store 里登记(registerDraftHost,DraftHost);这里不认得它们是谁。
  * - renameFeature 同一下把有没存的改动的草稿里主动引用它的字换成新名字(反馈面板开着就算;样本 note、pattern 定义看各自
- *   的 dirty),没有没存的改动的由宿主按存下的重开。改名立刻生效,之后取消那份草稿也不退(R2)。
+ *   的 dirty),没有没存的改动的由宿主按存下的重开。改名立刻生效,之后取消那份草稿也不退(R2:改名改的是特征自己,
+ *   不属于某一条反馈;要退用图上方那一行的 undo)。
  * - undoToText 撤的是改名时,草稿一起换回;撤别的(退回、换成现名)时没存改动的草稿同样按存下的重开。
  * - 改名这一批没保存成(被拒,或保存时已改不了):草稿换回,免得存草稿时按新名字另建一个特征。撤销那一批没保存成时
  *   草稿不再换过去(存下的原话里写着新名字的照名字历史认到这个特征)。
  * - 改名前报的数把这几份草稿算进去(renameCountsOf,D5);还没有特征记录的说法改名只换草稿里的字(renameUnrecorded,
- *   unrecordedRenameProblem,D6、D6b)。
+ *   unrecordedRenameProblem;改名按钮灰不灰看 unrecordedRenameOff;D6、D6b)。
  * - 合并、拆回、`all to text`、换成现名不跟草稿(R1):草稿开着时由界面挡住(stores/openDrafts.ts)。
  *
  * 保存时补建特征记录(规格 `.scratch/feature-unification/spec.md` 第 5 节;哪些名字建、哪些不建见
@@ -137,7 +138,7 @@ import {
   type RenameCounts,
 } from '../annotate/featureRename'
 import {
-  draftCounts, renameDraft, renameUnrecordedDraft, revertDraft, unrecordedProblem,
+  draftCounts, renameDraft, renameUnrecordedDraft, revertDraft, unrecordedOff, unrecordedProblem,
   type DraftChange, type DraftText, type UnrecordedProblem,
 } from '../annotate/draftRename'
 import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
@@ -1202,6 +1203,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
     const r = view.value
     return r ? unrecordedProblem(r, draftTexts(), name, typed, unlinkedStored(r, name)) : 'absent'
   }
+  /** 不看新名字就知道给还没有特征记录的说法 name 改不了名的原因(annotate/draftRename.ts 的 unrecordedOff;改名按钮据此
+   *  灰不灰);能改为 null。 */
+  function unrecordedRenameOff(name: string): Exclude<UnrecordedProblem, 'empty' | 'same'> | null {
+    const r = view.value
+    return r ? unrecordedOff(r, draftTexts(), name, unlinkedStored(r, name)) : 'absent'
+  }
   /**
    * 给还没有特征记录的说法改名(规格 `.scratch/feature-edit-complete/spec.md` D6):只换开着的草稿里写着 name、又没接上
    * 任何特征的主动引用(annotate/draftRename.ts 的 renameUnrecordedDraft),不写标注、不建特征记录,不进「最近一次」
@@ -1408,7 +1415,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
     tab, tool, toggleTool, renaming, nameFocus, merges, pendingMerge, daysBySymbol,
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
-    toggleBoxParent, renameFeature, renameCountsOf, renameUnrecorded, unrecordedRenameProblem, registerDraftHost,
+    toggleBoxParent, renameFeature, renameCountsOf, renameUnrecorded, unrecordedRenameProblem, unrecordedRenameOff,
+    registerDraftHost,
     applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,

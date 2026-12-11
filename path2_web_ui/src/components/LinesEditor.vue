@@ -153,10 +153,12 @@
     </div>
     <!-- 选中一段能标成特征的字时:工具行下面列出看得见已有的(只是信息,不盖住 to feature) -->
     <FeatureSeen v-if="!single" :items="markSeen" :reuse="markReuse" :tid="`${tid}-mark-seen`" :pickable="false" @mousedown.prevent />
-    <!-- def:光标挨着的那处引用指的特征的定义,在面板里看、写、改(浮在最上面,按下不夺焦点;列表的面板排在它后面,压在它上面) -->
+    <!-- def:光标挨着的那处引用指的特征的定义,在面板里看、写、改,可写时还能改名(浮在最上面,按下不夺焦点;列表的面板排在
+         它后面,压在它上面) -->
     <DefinitionPanel v-if="defWord !== null && defAnchor" :name="defName" :feature="defTarget?.feature ?? null"
                      :features="hints?.pool.featureList ?? []" :anchor="defAnchor" :tid="`${tid}-mention-def`"
-                     :writable="!!define && !!defTarget" @write="onDefWrite" @close="closeDef" />
+                     :writable="!!define && !!defTarget" :renamable="!!define && !!defTarget" @write="onDefWrite"
+                     @close="closeDef" @renamed="onDefRenamed" />
     <!-- 触发字列出的特征:选中那一条的定义显示在列表旁的定义面板里(浮在最上面,按下不夺焦点) -->
     <DefinitionPanel v-if="panelItem && panelAnchor" :name="panelItem.text" :feature="panelFeature"
                      :features="hints?.pool.featureList ?? []" :anchor="panelAnchor" :tid="`${tid}-def`" />
@@ -219,7 +221,8 @@
  *   选了另起新特征的名字、还没有特征记录的说法算新的;认不准的——以前叫过它的还在的特征不止一个,或字首尾带空白——
  *   不开,悬停写原因)。面板默认贴在编辑器旁、上沿对齐那处引用
  *   所在的那一行,能拖开;开着时光标挨到另一处(认得准的)引用就换成它,光标离开引用、焦点进了面板里那一格都留着上一个。
- *   装它的一方给了 define 时面板可写(离开那一格经 define 存,和这份草稿存不存无关),没给时只读。再点 `def`、面板上的 ×、
+ *   装它的一方给了 define 时面板可写(离开那一格经 define 存,和这份草稿存不存无关),页头还有 `rename`(改名,规格
+ *   `.scratch/feature-edit-complete/spec.md` 第二节;改完面板跟上新名字),没给时只读。再点 `def`、面板上的 ×、
  *   Esc 关:装它的一方给了 holdEsc 时开着就叠一层 def,由它的 Esc 逐层退来关;没给时光标在原话里按 Esc 由编辑器自己关。
  *   换一份草稿(historyKey 变了)、编辑器卸载时关;没挨着引用、面板也没开时是灰的,悬停写原因;
  * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
@@ -942,6 +945,9 @@ watch(curMention, (w) => {
 })
 /** 面板里离开写定义的那一格:交给装它的一方存 */
 function onDefWrite(name: string, fid: string | null, text: string) { props.define?.(name, fid, text) }
+/** 面板页头的 `rename` 改完名:面板跟上新名字(原话里那几处已换成它;光标不挨着那处引用、还没有特征记录的说法也照样跟上,
+ *  不留在已没人用的旧字上) */
+function onDefRenamed(name: string) { defWord.value = name }
 
 /** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
  *  记下这一次的选区。组字中、鼠标按着拖的时候不吸。 */

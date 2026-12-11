@@ -8,7 +8,8 @@
 // - 离开那一格,写下的交给装它的一方的 define(name、fid,还没有特征记录的 fid 为 null);装它的一方没给 define 时面板只读;
 // - 换一份草稿(historyKey 变了)面板关。
 // 真实浏览器里的整套流程(写下就建特征、取消反馈还在、三种编辑器)见 e2e/def-in-lines-editor.spec.ts。
-import { describe, it, expect, afterEach } from 'vitest'
+import { describe, it, expect, afterEach, beforeEach } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { defineComponent, h, ref } from 'vue'
 import LinesEditor, { type LinesOps } from '../src/components/LinesEditor.vue'
@@ -30,6 +31,8 @@ const TEXT = '先放量突破，之后派发、缩量横盘，稳定，平台'
 const LINE: DraftLine[] = [{ text: TEXT, nodes: [], atoms: [{ s: 1, e: 5 }, { s: 16, e: 18 }, { s: 19, e: 21 }] }]
 
 let w: VueWrapper | null = null
+// 可写的面板页头有 rename(名字加定义的那一块读标注 store 定灰不灰),要一份 pinia
+beforeEach(() => { setActivePinia(createPinia()) })
 afterEach(() => { w?.unmount(); w = null })
 
 /** 装一个编辑器;written 记着交给 define 的;held 记着叠上的 Esc 层(exit 留着,测试里调它模拟装它的一方按 Esc)。 */

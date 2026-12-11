@@ -62,7 +62,7 @@ async function setup(): Promise<VueWrapper<any>> {
 const blk = (w: VueWrapper<any>, name: string) => w.get(`[data-testid="feature-${name}"]`)
 const tri = (w: VueWrapper<any>, name: string) => blk(w, name).get('[data-testid="feature-collapse"]')
 /** 定义那一格看不看得见(v-show:收起时 display: none) */
-const defShown = (w: VueWrapper<any>, name: string) => (blk(w, name).get('.def').element as HTMLElement).style.display !== 'none'
+const defShown = (w: VueWrapper<any>, name: string) => (blk(w, name).get('.fnd-def').element as HTMLElement).style.display !== 'none'
 const all = (w: VueWrapper<any>) => w.get('[data-testid="features-collapse-all"]')
 
 beforeEach(() => {

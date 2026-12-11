@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest'
 import { bodyOf } from '../src/annotate/atomText'
 import {
-  caretMap, draftCounts, draftWordsOf, renameDraft, renameUnrecordedDraft, revertDraft, unrecordedIn, unrecordedProblem,
+  caretMap, draftCounts, draftWordsOf, renameDraft, renameUnrecordedDraft, revertDraft, unrecordedIn, unrecordedOff, unrecordedProblem,
   type DraftText,
 } from '../src/annotate/draftRename'
 import { fromStored, type DraftLine } from '../src/annotate/draftLines'
@@ -139,6 +139,11 @@ describe('还没有特征记录的说法', () => {
     expect(unrecordedProblem(r, [d], '新说法', '新说法2', true)).toBe('stored')
     expect(unrecordedProblem(r, [d], '没写过', '新的', false)).toBe('absent')
     expect(unrecordedProblem(r, [d], '新说法', '稳定', false)).toBeNull()      // 改成已有特征的名字:可以,就算到它上面
+    // 不看新名字就知道的(改名按钮灰不灰):同上面的 recorded、stored、absent,能改为 null
+    expect(unrecordedOff(r, [d], '稳定', false)).toBe('recorded')
+    expect(unrecordedOff(r, [d], '新说法', true)).toBe('stored')
+    expect(unrecordedOff(r, [d], '没写过', false)).toBe('absent')
+    expect(unrecordedOff(r, [d], '新说法', false)).toBeNull()
   })
 })
 
