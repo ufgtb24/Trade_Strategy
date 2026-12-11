@@ -16,8 +16,7 @@ import { apiBase, runTmp } from './ports'
  * - 前端的请求发往 apiBase(没有服务的地址),routeTo 把它们转给这个后端;没转走的直接失败。
  * - 测试代码里直接发给后端的请求(fetch、request.get/post)用 Backend.base,不用 apiBase。
  * - 整个文件共用一个后端、每个测试的页面都转过去的,调 useBackend()。
- * - 不经临时后端就跑不了的两类(写死历史扫描的 @history-scan、整池扫描的 @full-scan)默认不跑,
- *   为什么、怎么显式打开见 playwright.config.ts。
+ * - 要扫描结果的,在这个后端上现扫几只股票当种子(smallScan.ts)。
  *
  * 要能起 Python:默认 `uv run python`,环境变量 PATH2_E2E_PYTHON 可换成别的解释器。
  */

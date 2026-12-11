@@ -15,8 +15,6 @@ import { fileURLToPath } from 'node:url'
  * - 每次运行自己的目录:outputDir(测试结果,在 path2_web_ui/test-results/ 下,git 忽略)、reportDir(HTML 报告,
  *   在 path2_web_ui/playwright-report/ 下,git 忽略)与 runTmp(系统临时目录下,临时后端的标注目录、扫描输出,
  *   以及浏览器的临时目录 browserTmp 都在它里面,运行结束由 globalTeardown.ts 删掉)。同时开着的几条运行互不清掉。
- * - 页面请求只能经临时后端,所以写死历史扫描的(@history-scan)、整池扫描的(@full-scan)两类默认不跑,
- *   为什么、怎么显式打开见 playwright.config.ts。
  *
  * 主进程定好的值经环境变量传给各 worker(配置文件和本模块会在每个 worker 里重新求值,各自选会选出不同的端口);
  * worker 里读不到就报错,不另选。
