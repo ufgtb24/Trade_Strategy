@@ -16,7 +16,7 @@
     "preserveOutput": "always",
     "projects": [
       {
-        "outputDir": "/tmp/pt02-old-Bo7G/test-results",
+        "outputDir": "/tmp/pt02-old-FLBJ/test-results",
         "repeatEach": 1,
         "retries": 0,
         "metadata": {
@@ -55,12 +55,12 @@
     "version": "1.60.0",
     "workers": 1,
     "webServer": {
-      "command": "npm run dev -- --port 40591 --strictPort",
-      "url": "http://localhost:40591",
+      "command": "npm run dev -- --port 39193 --strictPort",
+      "url": "http://localhost:39193",
       "reuseExistingServer": false,
       "timeout": 60000,
       "env": {
-        "VITE_API_BASE": "http://localhost:59125"
+        "VITE_API_BASE": "http://localhost:54951"
       }
     }
   },
@@ -94,12 +94,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 955,
+                      "duration": 918,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-11T13:02:41.716Z",
+                      "startTime": "2026-12-11T13:19:50.311Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -128,12 +128,12 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 1754,
+                      "duration": 1889,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-11T13:02:57.238Z",
+                      "startTime": "2026-12-11T13:20:05.744Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -162,7 +162,7 @@
                       "workerIndex": 0,
                       "parallelIndex": 0,
                       "status": "failed",
-                      "duration": 764,
+                      "duration": 767,
                       "error": {
                         "message": "Error: spawnSync /bin/sh ENOBUFS",
                         "stack": "Error: spawnSync /bin/sh ENOBUFS\n    at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:82:18)\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:204:25",
@@ -171,7 +171,7 @@
                           "column": 18,
                           "line": 82
                         },
-                        "snippet": "  80 |                 /^.. \\.playwright-mcp\\//, /^.. path2_web_ui\\/node_modules\\//, /__pycache__\\//,\n  81 |                 /^.. \\.venv\\//, /^.. \\.pytest_cache\\//]\n> 82 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })\n     |                  ^\n  83 |     .split('\\n').filter(l => l && !skip.some(r => r.test(l)))\n  84 |   const ann = execSync('find -L /tmp/pt02-old-Bo7G/ann -type f -printf \"%p %s %T@\\\\n\" 2>/dev/null || true',\n  85 |                        { cwd: REPO, encoding: 'utf8' }).split('\\n').filter(Boolean)"
+                        "snippet": "  80 |                 /^.. \\.playwright-mcp\\//, /^.. path2_web_ui\\/node_modules\\//, /__pycache__\\//,\n  81 |                 /^.. \\.venv\\//, /^.. \\.pytest_cache\\//]\n> 82 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })\n     |                  ^\n  83 |     .split('\\n').filter(l => l && !skip.some(r => r.test(l)))\n  84 |   const ann = execSync('find -L /tmp/pt02-old-FLBJ/ann -type f -printf \"%p %s %T@\\\\n\" 2>/dev/null || true',\n  85 |                        { cwd: REPO, encoding: 'utf8' }).split('\\n').filter(Boolean)"
                       },
                       "errors": [
                         {
@@ -180,19 +180,19 @@
                             "column": 18,
                             "line": 82
                           },
-                          "message": "Error: spawnSync /bin/sh ENOBUFS\n\n  80 |                 /^.. \\.playwright-mcp\\//, /^.. path2_web_ui\\/node_modules\\//, /__pycache__\\//,\n  81 |                 /^.. \\.venv\\//, /^.. \\.pytest_cache\\//]\n> 82 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })\n     |                  ^\n  83 |     .split('\\n').filter(l => l && !skip.some(r => r.test(l)))\n  84 |   const ann = execSync('find -L /tmp/pt02-old-Bo7G/ann -type f -printf \"%p %s %T@\\\\n\" 2>/dev/null || true',\n  85 |                        { cwd: REPO, encoding: 'utf8' }).split('\\n').filter(Boolean)\n    at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:82:18)\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:204:25"
+                          "message": "Error: spawnSync /bin/sh ENOBUFS\n\n  80 |                 /^.. \\.playwright-mcp\\//, /^.. path2_web_ui\\/node_modules\\//, /__pycache__\\//,\n  81 |                 /^.. \\.venv\\//, /^.. \\.pytest_cache\\//]\n> 82 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })\n     |                  ^\n  83 |     .split('\\n').filter(l => l && !skip.some(r => r.test(l)))\n  84 |   const ann = execSync('find -L /tmp/pt02-old-FLBJ/ann -type f -printf \"%p %s %T@\\\\n\" 2>/dev/null || true',\n  85 |                        { cwd: REPO, encoding: 'utf8' }).split('\\n').filter(Boolean)\n    at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:82:18)\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:204:25"
                         }
                       ],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-11T13:02:58.999Z",
+                      "startTime": "2026-12-11T13:20:07.637Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "error-context",
                           "contentType": "text/markdown",
-                          "path": "/tmp/pt02-old-Bo7G/test-results/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md"
+                          "path": "/tmp/pt02-old-FLBJ/test-results/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md"
                         }
                       ],
                       "errorLocation": {
@@ -226,12 +226,12 @@
                       "workerIndex": 1,
                       "parallelIndex": 0,
                       "status": "passed",
-                      "duration": 863,
+                      "duration": 876,
                       "errors": [],
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-11T13:03:01.016Z",
+                      "startTime": "2026-12-11T13:20:09.575Z",
                       "annotations": [],
                       "attachments": []
                     }
@@ -260,7 +260,7 @@
                       "workerIndex": 1,
                       "parallelIndex": 0,
                       "status": "failed",
-                      "duration": 1215,
+                      "duration": 1222,
                       "error": {
                         "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m217\u001b[39m\nReceived: \u001b[31m213\u001b[39m",
                         "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m217\u001b[39m\nReceived: \u001b[31m213\u001b[39m\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:276:53",
@@ -284,13 +284,13 @@
                       "stdout": [],
                       "stderr": [],
                       "retry": 0,
-                      "startTime": "2026-12-11T13:03:02.718Z",
+                      "startTime": "2026-12-11T13:20:11.309Z",
                       "annotations": [],
                       "attachments": [
                         {
                           "name": "error-context",
                           "contentType": "text/markdown",
-                          "path": "/tmp/pt02-old-Bo7G/test-results/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md"
+                          "path": "/tmp/pt02-old-FLBJ/test-results/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md"
                         }
                       ],
                       "errorLocation": {
@@ -358,20 +358,20 @@
                   "stdout": [],
                   "stderr": [
                     {
-                      "buffer": "VHJhY2ViYWNrIChtb3N0IHJlY2VudCBjYWxsIGxhc3QpOgogIEZpbGUgIi9ob21lL3l1L1B5Y2hhcm1Qcm9qZWN0cy9UcmFkZV9TdHJhdGVneS0wMi1pbnZlbnRvcnkvcGF0aDJfd2ViX3VpL2UyZV9vbGQvZml4dHVyZXMvYnVpbGRfbWlzc19kZXRlY3Rpb25fZml4dHVyZS5weSIsIGxpbmUgMTA2LCBpbiA8bW9kdWxlPgogICAgbWFpbigpCiAgRmlsZSAiL2hvbWUveXUvUHljaGFybVByb2plY3RzL1RyYWRlX1N0cmF0ZWd5LTAyLWludmVudG9yeS9wYXRoMl93ZWJfdWkvZTJlX29sZC9maXh0dXJlcy9idWlsZF9taXNzX2RldGVjdGlvbl9maXh0dXJlLnB5IiwgbGluZSA3NywgaW4gbWFpbgogICAgcGVyX3BhdHRlcm5fb3V0ID0gX2FuYWx5emVfc3ltYm9sKHNwZWMsIHBhcmFtcywgc3ltYm9sKQogICAgICAgICAgICAgICAgICAgICAgXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXgogIEZpbGUgIi9ob21lL3l1L1B5Y2hhcm1Qcm9qZWN0cy9UcmFkZV9TdHJhdGVneS0wMi1pbnZlbnRvcnkvcGF0aDJfd2ViX3VpL2UyZV9vbGQvZml4dHVyZXMvYnVpbGRfbWlzc19kZXRlY3Rpb25fZml4dHVyZS5weSIsIGxpbmUgNTgsIGluIF9hbmFseXplX3N5bWJvbAo="
+                      "buffer": "VHJhY2ViYWNrIChtb3N0IHJlY2VudCBjYWxsIGxhc3QpOgogIEZpbGUgIi9ob21lL3l1L1B5Y2hhcm1Qcm9qZWN0cy9UcmFkZV9TdHJhdGVneS0wMi1pbnZlbnRvcnkvcGF0aDJfd2ViX3VpL2UyZV9vbGQvZml4dHVyZXMvYnVpbGRfbWlzc19kZXRlY3Rpb25fZml4dHVyZS5weSIsIGxpbmUgMTA2LCBpbiA8bW9kdWxlPgo="
                     },
                     {
-                      "buffer": "ICAgIHdpbiA9IHBkLnJlYWRfcGlja2xlKHBrbF9wYXRoKS5yZXNldF9pbmRleCgpCiAgICAgICAgICBeXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl4KICBGaWxlICIvaG9tZS95dS9QeWNoYXJtUHJvamVjdHMvVHJhZGVfU3RyYXRlZ3ktMDItaW52ZW50b3J5Ly52ZW52L2xpYi9weXRob24zLjEyL3NpdGUtcGFja2FnZXMvcGFuZGFzL2lvL3BpY2tsZS5weSIsIGxpbmUgMTg1LCBpbiByZWFkX3BpY2tsZQogICAgd2l0aCBnZXRfaGFuZGxlKAogICAgICAgICBeXl5eXl5eXl5eXgogIEZpbGUgIi9ob21lL3l1L1B5Y2hhcm1Qcm9qZWN0cy9UcmFkZV9TdHJhdGVneS0wMi1pbnZlbnRvcnkvLnZlbnYvbGliL3B5dGhvbjMuMTIvc2l0ZS1wYWNrYWdlcy9wYW5kYXMvaW8vY29tbW9uLnB5IiwgbGluZSA4ODIsIGluIGdldF9oYW5kbGUKICAgIGhhbmRsZSA9IG9wZW4oaGFuZGxlLCBpb2FyZ3MubW9kZSkKICAgICAgICAgICAgIF5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl4KRmlsZU5vdEZvdW5kRXJyb3I6IFtFcnJubyAyXSBObyBzdWNoIGZpbGUgb3IgZGlyZWN0b3J5OiAnL2hvbWUveXUvUHljaGFybVByb2plY3RzL1RyYWRlX1N0cmF0ZWd5LTAyLWludmVudG9yeS9kYXRhc2V0cy9wa2xzL0RHTlgucGtsJwo="
+                      "buffer": "ICAgIG1haW4oKQogIEZpbGUgIi9ob21lL3l1L1B5Y2hhcm1Qcm9qZWN0cy9UcmFkZV9TdHJhdGVneS0wMi1pbnZlbnRvcnkvcGF0aDJfd2ViX3VpL2UyZV9vbGQvZml4dHVyZXMvYnVpbGRfbWlzc19kZXRlY3Rpb25fZml4dHVyZS5weSIsIGxpbmUgNzcsIGluIG1haW4KICAgIHBlcl9wYXR0ZXJuX291dCA9IF9hbmFseXplX3N5bWJvbChzcGVjLCBwYXJhbXMsIHN5bWJvbCkKICAgICAgICAgICAgICAgICAgICAgIF5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl4KICBGaWxlICIvaG9tZS95dS9QeWNoYXJtUHJvamVjdHMvVHJhZGVfU3RyYXRlZ3ktMDItaW52ZW50b3J5L3BhdGgyX3dlYl91aS9lMmVfb2xkL2ZpeHR1cmVzL2J1aWxkX21pc3NfZGV0ZWN0aW9uX2ZpeHR1cmUucHkiLCBsaW5lIDU4LCBpbiBfYW5hbHl6ZV9zeW1ib2wKICAgIHdpbiA9IHBkLnJlYWRfcGlja2xlKHBrbF9wYXRoKS5yZXNldF9pbmRleCgpCiAgICAgICAgICBeXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl4KICBGaWxlICIvaG9tZS95dS9QeWNoYXJtUHJvamVjdHMvVHJhZGVfU3RyYXRlZ3ktMDItaW52ZW50b3J5Ly52ZW52L2xpYi9weXRob24zLjEyL3NpdGUtcGFja2FnZXMvcGFuZGFzL2lvL3BpY2tsZS5weSIsIGxpbmUgMTg1LCBpbiByZWFkX3BpY2tsZQogICAgd2l0aCBnZXRfaGFuZGxlKAogICAgICAgICBeXl5eXl5eXl5eXgogIEZpbGUgIi9ob21lL3l1L1B5Y2hhcm1Qcm9qZWN0cy9UcmFkZV9TdHJhdGVneS0wMi1pbnZlbnRvcnkvLnZlbnYvbGliL3B5dGhvbjMuMTIvc2l0ZS1wYWNrYWdlcy9wYW5kYXMvaW8vY29tbW9uLnB5IiwgbGluZSA4ODIsIGluIGdldF9oYW5kbGUKICAgIGhhbmRsZSA9IG9wZW4oaGFuZGxlLCBpb2FyZ3MubW9kZSkKICAgICAgICAgICAgIF5eXl5eXl5eXl5eXl5eXl5eXl5eXl5eXl4KRmlsZU5vdEZvdW5kRXJyb3I6IFtFcnJubyAyXSBObyBzdWNoIGZpbGUgb3IgZGlyZWN0b3J5OiAnL2hvbWUveXUvUHljaGFybVByb2plY3RzL1RyYWRlX1N0cmF0ZWd5LTAyLWludmVudG9yeS9kYXRhc2V0cy9wa2xzL0RHTlgucGtsJwo="
                     }
                   ],
                   "retry": 0,
-                  "startTime": "2026-12-11T13:03:05.310Z",
+                  "startTime": "2026-12-11T13:20:13.850Z",
                   "annotations": [],
                   "attachments": [
                     {
                       "name": "error-context",
                       "contentType": "text/markdown",
-                      "path": "/tmp/pt02-old-Bo7G/test-results/miss-detection-walkthrough-6d6e1-ard-出-gate-失败-attempt-DGNX-/error-context.md"
+                      "path": "/tmp/pt02-old-FLBJ/test-results/miss-detection-walkthrough-6d6e1-ard-出-gate-失败-attempt-DGNX-/error-context.md"
                     }
                   ],
                   "errorLocation": {
@@ -410,7 +410,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-11T13:03:05.618Z",
+                  "startTime": "2026-12-11T13:20:14.123Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -444,7 +444,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-11T13:03:05.619Z",
+                  "startTime": "2026-12-11T13:20:14.123Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -478,7 +478,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-11T13:03:05.619Z",
+                  "startTime": "2026-12-11T13:20:14.123Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -512,7 +512,7 @@
                   "stdout": [],
                   "stderr": [],
                   "retry": 0,
-                  "startTime": "2026-12-11T13:03:05.619Z",
+                  "startTime": "2026-12-11T13:20:14.123Z",
                   "annotations": [],
                   "attachments": []
                 }
@@ -530,8 +530,8 @@
   ],
   "errors": [],
   "stats": {
-    "startTime": "2026-12-11T13:02:40.714Z",
-    "duration": 24925.93,
+    "startTime": "2026-12-11T13:19:49.307Z",
+    "duration": 24840.711,
     "expected": 3,
     "skipped": 4,
     "unexpected": 3,

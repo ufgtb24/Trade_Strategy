@@ -13,12 +13,12 @@ Running 10 tests using 1 worker
     > 82 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })
          |                  ^
       83 |     .split('\n').filter(l => l && !skip.some(r => r.test(l)))
-      84 |   const ann = execSync('find -L /tmp/pt02-old-Bo7G/ann -type f -printf "%p %s %T@\\n" 2>/dev/null || true',
+      84 |   const ann = execSync('find -L /tmp/pt02-old-FLBJ/ann -type f -printf "%p %s %T@\\n" 2>/dev/null || true',
       85 |                        { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean)
         at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:82:18)
         at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:204:25
 
-    Error Context: ../../../../../tmp/pt02-old-Bo7G/test-results/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md
+    Error Context: ../../../../../tmp/pt02-old-FLBJ/test-results/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md
 
 
 [1A[2K[4/10] e2e_old/annotate-rally-random.spec.ts:235:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到 scan 档再切回来:找图清单的页签和滚动位置都还在
@@ -39,21 +39,21 @@ Running 10 tests using 1 worker
       279 |
         at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/annotate-rally-random.spec.ts:276:53
 
-    Error Context: ../../../../../tmp/pt02-old-Bo7G/test-results/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md
+    Error Context: ../../../../../tmp/pt02-old-FLBJ/test-results/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md
 
 
 [1A[2K[6/10] e2e_old/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX)
 [1A[2Ke2e_old/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX)
 Traceback (most recent call last):
   File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/fixtures/build_miss_detection_fixture.py", line 106, in <module>
-    main()
+
+
+[1A[2K    main()
   File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/fixtures/build_miss_detection_fixture.py", line 77, in main
     per_pattern_out = _analyze_symbol(spec, params, symbol)
                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/fixtures/build_miss_detection_fixture.py", line 58, in _analyze_symbol
-
-
-[1A[2K    win = pd.read_pickle(pkl_path).reset_index()
+    win = pd.read_pickle(pkl_path).reset_index()
           ^^^^^^^^^^^^^^^^^^^^^^^^
   File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/.venv/lib/python3.12/site-packages/pandas/io/pickle.py", line 185, in read_pickle
     with get_handle(
@@ -77,7 +77,7 @@ FileNotFoundError: [Errno 2] No such file or directory: '/home/yu/PycharmProject
       37 |   )
         at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e_old/miss-detection-walkthrough.spec.ts:34:3
 
-    Error Context: ../../../../../tmp/pt02-old-Bo7G/test-results/miss-detection-walkthrough-6d6e1-ard-出-gate-失败-attempt-DGNX-/error-context.md
+    Error Context: ../../../../../tmp/pt02-old-FLBJ/test-results/miss-detection-walkthrough-6d6e1-ard-出-gate-失败-attempt-DGNX-/error-context.md
 
 
 [1A[2K[7/10] e2e_old/miss-detection-walkthrough.spec.ts:205:1 › 入口 B · 拓扑面板点 burst→tb edge → PairListCard 出 miss_reasons 分布(LIXT)
@@ -89,4 +89,4 @@ FileNotFoundError: [Errno 2] No such file or directory: '/home/yu/PycharmProject
     e2e_old/annotate-rally-random.spec.ts:262:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 
     e2e_old/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX) 
   4 did not run
-  3 passed (24.9s)
+  3 passed (24.8s)
