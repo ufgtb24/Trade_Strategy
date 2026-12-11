@@ -16,13 +16,14 @@ import { routeTo, startBackend, stopBackend, type Backend } from './annotateHelp
  *    光标离开那处引用后面板仍跟着新名字;
  * 2. 定义那一格正写着(还没有记录的说法)时点 `rename`:定义先写给它(建出原来名字的特征),再改的是这个特征;最后只有
  *    新名字的特征、带着定义,features 页没有旧名的;焦点回原话那一行;
- * 3. `.scratch/def-nearby-gray-disabled` 票 01 留下的那条路:定义格里有字、还没离开时直接再点 `def`,或直接点反馈的
- *    `save`:定义存下了;
+ * 3. 定义格里有字、还没离开时直接再点 `def`,或直接点反馈的 `save`(面板关掉时才写入定义,经原话编辑器转交):
+ *    定义存下了;
  * 4. features 页、框面板、侧栏组头:features 页名字后面是 `rename`、✎ 只在定义上;框面板 `rename` 与 ⇄ 的悬停各说清(两版),
  *    ⇄ 换特征不改任何特征的名字;侧栏组头 `def` 打开的面板能写能改定义、没有 `rename`,作答面板开着时点它不关作答面板;
  *    同名的有几条时组头 `rename` 灰着、悬停说原因;「[」列表里的面板仍只读、没有 `rename`;
  * 5. 反馈面板开着、原话里标着「派发」:`def` 面板点 `rename`,改名输入框里 Esc 什么都不改、Enter 改成「派发2」,
- *    都不存反馈、不关面板,焦点回原话那一行;草稿里那几处变成「派发2」;存反馈后存下的是「派发2」。
+ *    都不存反馈、不关面板,焦点回原话那一行;草稿里那几处变成「派发2」。第二行刚标的说法同样从 `def` 面板改名(只换草稿)。
+ *    存反馈后存下的是「派发2」,第二行的说法建出的是新名字的特征、没有旧名的。
  *
  * 截图(四处入口各一张、框面板两种操作的悬停各一张):环境变量 PATH2_E2E_SHOTS 给了目录时另复制一份到那里。悬停是浏览器
  * 原生的 title,截不到:截图前在按钮下面贴一块写着它的 title 的白底黑框(只为截图,截完拿掉)。
@@ -358,11 +359,11 @@ test.describe('名字加定义的那一块:四处都能改名、改定义(new_st
     await expect(bp.getByTestId('box-feature')).toHaveText(N)
     await shot(testInfo, 'box-panel.png', bp)
     const rn = bp.getByTestId('rename'), sw = bp.getByTestId('box-change-feature')
-    await expect(rn).toHaveAttribute('title', /^rename: change the name of this 特征 everywhere/)
-    await expect(sw).toHaveAttribute('title', /^⇄: give this box another 特征 .*no 特征 is renamed/)
+    await expect(rn).toHaveAttribute('title', /^rename: change the 特征名 of this 特征 everywhere/)
+    await expect(sw).toHaveAttribute('title', /^⇄: give this box another 特征 .*no 特征名 changes/)
     await tipLang(page, 'zh')
-    await expect(rn).toHaveAttribute('title', /^rename：改这个特征在各处的名字/)
-    await expect(sw).toHaveAttribute('title', /^⇄：给这个框换一个特征.*不改任何特征的名字/)
+    await expect(rn).toHaveAttribute('title', /^rename：在各处改这个特征的特征名/)
+    await expect(sw).toHaveAttribute('title', /^⇄：给这个框换一个特征.*不改任何特征名/)
     await hoverShot(page, testInfo, 'box-panel-rename-tip.png', rn, bp.locator('.fnd-row'))
     await hoverShot(page, testInfo, 'box-panel-change-tip.png', sw, bp.locator('.fnd-row'))
     await tipLang(page, 'en')
@@ -408,13 +409,42 @@ test.describe('名字加定义的那一块:四处都能改名、改定义(new_st
     await saved(page)
     expect(await featureNamed(X)).toEqual([])
     expect((await featureNamed('派发2')).map((f: any) => f.id)).toEqual([FX])
-    // 存反馈(Enter):存下的是「派发2」
+    // 第二行:刚标的说法「新词」,从 def 面板改成「新词2」(只换草稿里的字)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Shift+Enter')
+    await page.keyboard.type('又见新词')
+    await page.evaluate(() => {
+      const ta = document.querySelectorAll<HTMLTextAreaElement>('[data-testid="feedback-note"]')[1]
+      ta.focus()
+      ta.setSelectionRange(2, 4)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+    await page.getByTestId('feedback-mark').click()
+    await page.evaluate(() => {                                                       // 光标放到「新词」后面
+      const ta = document.querySelectorAll<HTMLTextAreaElement>('[data-testid="feedback-note"]')[1]
+      ta.focus()
+      ta.setSelectionRange(4, 4)
+      document.dispatchEvent(new Event('selectionchange'))
+    })
+    await expect(mdef(page).getByTestId('feedback-mention-def-name')).toHaveText('新词')    // 面板跟着光标换成它
+    await mdef(page).getByTestId('rename').click()
+    await expect(mdef(page).getByTestId('rename-row')).toHaveAttribute('data-unrecorded', 'true')
+    await mdef(page).getByTestId('rename-input').fill('新词2')
+    await mdef(page).getByTestId('rename-input').press('Enter')
+    await expect(mdef(page).getByTestId('rename-row')).toHaveCount(0)
+    expect(await focusAt(page)).toEqual({ line: 1, s: 5, e: 5 })
+    await saved(page)
+    expect(await featureNamed('新词2')).toEqual([])                                   // 存反馈之前还没有它
+    // 存反馈(Enter):存下的是「派发2」;第二行的说法建出的是新名字的特征
     await page.keyboard.press('Enter')
     await expect(panel(page)).toHaveCount(0)
     await saved(page)
     const fb = (await stored()).charts.find((c: any) => c.symbol === SYMBOL).feedback
       .filter((f: any) => f.start === plan.dates[plan.days[0]])
-    expect(fb.map((f: any) => f.lines.map((l: any) => l.body))).toEqual([[[{ atom: '派发2' }, '后又回落']]])
+    expect(fb.map((f: any) => f.lines.map((l: any) => l.body))).toEqual([[[{ atom: '派发2' }, '后又回落'],
+                                                                          ['又见', { atom: '新词2' }]]])
     expect(JSON.stringify(fb)).not.toContain(`"${X}"`)
+    expect((await featureNamed('新词2')).length).toBe(1)
+    expect(await featureNamed('新词')).toEqual([])
   })
 })

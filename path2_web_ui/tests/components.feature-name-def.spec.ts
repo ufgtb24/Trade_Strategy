@@ -124,9 +124,9 @@ async function bothTips(el: () => { attributes: (k: string) => string | undefine
   await flushPromises()
   return [en, zh]
 }
-const RENAME_EN = 'rename: change the name of this 特征 everywhere: its boxes and attributes on every chart, and the 主动引用 '
+const RENAME_EN = 'rename: change the 特征名 of this 特征 everywhere: its boxes and attributes on every chart, and the 主动引用 '
   + 'of it in feedback, samples and pattern 定义, change together; shows the counts first and asks; can be undone'
-const RENAME_ZH = 'rename：改这个特征在各处的名字：所有图上它的框、属性，以及 feedback、sample、pattern 定义里主动引用它的字一起换；'
+const RENAME_ZH = 'rename：在各处改这个特征的特征名：所有图上它的框、属性，以及 feedback、sample、pattern 定义里主动引用它的字一起换；'
   + '先报处数再确认；可撤'
 /** 特征名(OLD 不算:任何一次保存都会照规矩给存下却没建上记录的主动引用补建它) */
 const names = () => useAnnotationStore().state!.features.map(f => f.name).filter(n => n !== OLD)
@@ -178,6 +178,22 @@ describe('features 页', () => {
   })
 })
 
+describe('改名的确认同时只开一个', () => {
+  it('features 页开着一个,再开另一块的:前一个收起', async () => {
+    await loaded()
+    const w = mount(FeaturesPanel, { attachTo: document.body })
+    ws.push(w)
+    await settle()
+    await w.get(`[data-testid="feature-${X}"]`).get('[data-testid="rename"]').trigger('click')
+    await settle()
+    await w.get(`[data-testid="feature-${Y}"]`).get('[data-testid="rename"]').trigger('click')
+    await settle()
+    expect(w.findAll('[data-testid="rename-row"]').length).toBe(1)
+    expect(w.get(`[data-testid="feature-${Y}"]`).find('[data-testid="rename-row"]').exists()).toBe(true)
+    expect(w.get(`[data-testid="feature-${X}"]`).get('[data-testid="rename"]').attributes('data-on')).toBe('false')
+  })
+})
+
 describe('框面板', () => {
   async function setup() {
     const ann = await loaded()
@@ -192,9 +208,9 @@ describe('框面板', () => {
     expect(w.get('[data-testid="box-feature"]').text()).toBe(X)
     expect(await bothTips(() => w.get('[data-testid="rename"]'))).toEqual([RENAME_EN, RENAME_ZH])
     expect(await bothTips(() => w.get('[data-testid="box-change-feature"]'))).toEqual([
-      '⇄: give this box another 特征 (pick one, or type a new name); this changes only which 特征 the box marks, and no 特征 '
-        + 'is renamed (rename does that)',
-      '⇄：给这个框换一个特征（挑一个，或打一个新名字）；只改这个框属于哪个特征，不改任何特征的名字（改名用 rename）',
+      '⇄: give this box another 特征 (pick one, or type a new name); this changes only which 特征 the box marks, and no 特征名 '
+        + 'changes (rename does that)',
+      '⇄：给这个框换一个特征（挑一个，或打一个新名字）；只改这个框属于哪个特征，不改任何特征名（改特征名用 rename）',
     ])
     expect(w.get('[data-testid="definition-text"]').text()).toBe('高位卖出')       // 定义在同一块里
   })
@@ -296,8 +312,10 @@ describe('定义面板(原话里 def 打开的)', () => {
     expect(btn().attributes('disabled')).toBeUndefined()
     expect(await bothTips(btn)).toEqual([
       'rename: no 特征 has these words yet (marked in an open draft, not saved): only these words in the open drafts change; '
-        + 'no 特征 is made, and there is no undo',
-      'rename：还没有叫这几个字的特征（在开着的草稿里刚标、还没存）：只换开着的草稿里的这几处字，不建特征，也没有 undo',
+        + 'no 特征 is made, and there is no undo. If you are writing its 定义 here, the 定义 is saved first, which makes the '
+        + '特征, and that 特征 is renamed',
+      'rename：还没有叫这几个字的特征（在开着的草稿里刚标、还没存）：只换开着的草稿里的这几处字，不建特征，也没有 undo。'
+        + '正在这里写它的定义时，定义先存下、建出这个特征，改的是这个特征',
     ])
     await btn().trigger('click')
     await settle()
@@ -346,6 +364,32 @@ describe('定义面板(原话里 def 打开的)', () => {
     expect(feats.find(f => f.name === '新说法2')?.definition).toBe('新的定义')
     expect(useFeedbackStore().panel!.lines.map(l => bodyOf(l.text, l.atoms))).toEqual([['出现', { atom: '新说法2' }, '了']])
     expect(w.get('[data-testid="d-name"]').text()).toBe('新说法2')
+  })
+
+  it('改名的确认开着时点进定义那一格:确认先收起,之后写下的定义存给原来那个说法,不会改完名后按旧名另建', async () => {
+    await loaded()
+    openPanel([line('出现新说法了', ['新说法'])])
+    const note = noteLine()
+    const { w } = mountPanel('新说法')
+    await settle()
+    await w.get('[data-testid="rename"]').trigger('click')
+    await settle()
+    expect(w.get('[data-testid="rename-row"]').attributes('data-unrecorded')).toBe('true')
+    const area = w.get('[data-testid="d-input"]')
+    ;(area.element as HTMLTextAreaElement).focus()
+    await settle()
+    expect(w.find('[data-testid="rename-row"]').exists()).toBe(false)                     // 收起了
+    await area.setValue('新的定义')
+    await w.get('[data-testid="rename"]').trigger('click')                               // 写完再点 rename:走 D12b
+    await settle()
+    expect(w.get('[data-testid="rename-row"]').attributes('data-unrecorded')).toBe('false')
+    await w.get('[data-testid="rename-input"]').setValue('新说法2')
+    await w.get('[data-testid="rename-confirm"]').trigger('click')
+    await settle()
+    expect(document.activeElement).toBe(note)                                             // 焦点仍还给原话那一行
+    const feats = useAnnotationStore().state!.features
+    expect(feats.map(f => f.name)).not.toContain('新说法')
+    expect(feats.find(f => f.name === '新说法2')?.definition).toBe('新的定义')
   })
 
   it('定义正写着时点 rename(有记录、还没定义):定义先存给它,再改名,定义在新名字上', async () => {

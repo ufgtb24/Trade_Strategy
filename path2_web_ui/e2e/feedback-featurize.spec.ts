@@ -240,7 +240,7 @@ test.describe('特征化(CRNC,annotate)', () => {
     await page.getByTestId('annotation-tab-feedback').click()
     const rename = group(page, `feature:${DOWN}`).getByTestId('feedback-group-rename')
     await expect(rename).toBeEnabled()
-    await expect(rename).toHaveAttribute('title', /^rename: change the name of this 特征 everywhere/)
+    await expect(rename).toHaveAttribute('title', /^rename: change the 特征名 of this 特征 everywhere/)
   })
 
   test('all to text:确认行各类处数;主动引用退回、自动匹配关掉、盲看标记原样;没标的不算、亲手标了才算;undo 一起恢复;特征页重新打开', async ({ page }, testInfo) => {

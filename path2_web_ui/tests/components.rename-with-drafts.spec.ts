@@ -159,7 +159,7 @@ describe('反馈面板开着时改名', () => {
     const btn = group(page).get('[data-testid="feedback-group-rename"]')
     expect(btn.attributes('disabled')).toBeUndefined()
     expect(btn.attributes('data-feedback-keep')).toBeDefined()
-    expect(btn.attributes('title')).toMatch(/^rename: change the name of this 特征 everywhere/)
+    expect(btn.attributes('title')).toMatch(/^rename: change the 特征名 of this 特征 everywhere/)
     await btn.trigger('click')
     await settle()
     const row = group(page).get('[data-testid="rename-row"]')

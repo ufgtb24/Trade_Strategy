@@ -158,6 +158,9 @@ function confirm(): void {
   close()
 }
 
+/** 改完、取消后焦点还给的那一行原话(装它的一方收起它、焦点另有去处时接着用) */
+defineExpose({ noteLine })
+
 /** 收起(cancel、Esc、做完):焦点还回打开时的那一行原话。 */
 function close(): void {
   emit('close')
@@ -212,8 +215,8 @@ const EXISTING_TIP = bi('existing: a 特征 already has this name; after the cha
 const U_CONFIRM_TIP = bi('change these words in the open drafts to the new name', '把开着的草稿里的这几处字换成新名字')
 /** 还没有特征记录的说法改不了的原因 */
 const U_PROBLEM_TIP: Record<UnrecordedProblem, Bi> = {
-  empty: bi('the new name must not be empty', '新名字不能为空'),
-  same: bi('the new name is the same as the current one', '新名字和现在的一样'),
+  empty: PROBLEM_TIP.empty,
+  same: PROBLEM_TIP.same,
   recorded: bi('recorded: a 特征 now has these words as its name; cancel and click rename again',
                'recorded：现在已有叫这几个字的特征；cancel 后再点一次 rename'),
   stored: bi('stored: these words are marked in a saved record, but no 特征 was made for them; save that record once more '

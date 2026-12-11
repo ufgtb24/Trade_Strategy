@@ -109,7 +109,7 @@ beforeEach(() => {
 })
 afterEach(() => { ws.forEach(w => w.unmount()); ws = [] })
 
-const RENAME_TIP_ZH = 'rename：改这个特征在各处的名字：所有图上它的框、属性，以及 feedback、sample、pattern 定义里主动引用它的字'
+const RENAME_TIP_ZH = 'rename：在各处改这个特征的特征名：所有图上它的框、属性，以及 feedback、sample、pattern 定义里主动引用它的字'
   + '一起换；先报处数再确认；可撤'
 const counts = (w: Pick<VueWrapper, 'get'>) => ['feedback', 'samples', 'blind-kept', 'unmarked', 'fixed']
   .map(k => w.get(`[data-testid="rename-${k}"]`).text())

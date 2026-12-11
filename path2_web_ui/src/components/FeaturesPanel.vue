@@ -15,7 +15,7 @@
            :data-collapsed="String(isCollapsed(f.id))" :data-segment="seg.key">
         <!-- 名字加定义的那一块(FeatureNameDef.vue):名字、rename(在名字下面开改名的确认)、定义;收起只藏定义不拆,写到
              一半的字还在 -->
-        <FeatureNameDef :name="f.name" :feature="f" rename="id" :def-hidden="isCollapsed(f.id)" name-tid="feature-name">
+        <FeatureNameDef :name="f.name" :feature="f" rename-by="id" :def-hidden="isCollapsed(f.id)" name-tid="feature-name">
           <template #lead>
             <button type="button" class="ann-btn tri" data-testid="feature-collapse"
                     :title="tipText(isCollapsed(f.id) ? EXPAND_TIP : COLLAPSE_TIP)"

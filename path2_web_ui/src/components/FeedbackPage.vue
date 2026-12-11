@@ -93,7 +93,7 @@
             <button type="button" class="ann-btn" data-testid="feedback-to-text-cancel" :title="tipText(CANCEL_TIP)"
                     @click="confirming = null">cancel</button>
           </div>
-          <!-- rename 的确认:同特征页 ✎ 打开的那一块(components/FeatureRename.vue) -->
+          <!-- rename 的确认:同 features 页 rename 打开的那一块(components/FeatureRename.vue) -->
           <FeatureRename v-if="g.kind === 'feature' && renaming === g.key && g.fids.length === 1" :fid="g.fids[0]"
                          @close="renaming = null" @done="loc.locate($event)" />
           <div v-if="g.kind === 'issue' && g.text" class="ann-row">
@@ -200,7 +200,8 @@
  *   就存,components/DefinitionPanel.vue);写到哪个特征照 annotate/featureRecords.ts 的 definitionTarget(同原话里的 def:同名的
  *   取写了定义的那条;没接上特征的组写下定义就建出这个名字的特征;认不准的点不了,悬停写原因)。改名照旧是组头的
  *   `rename`,面板里不放。同时只开一块;再点 `def`、面板上的 × 关,那一组没了(改名后组换成新名字的一组)也关。按钮和面板
- *   都带 data-feedback-keep,作答面板开着时在这里点、写不关作答面板。反馈面板原话编辑器工具行的 `locate` 发起):把那处引用指的特征的组展开(收起着的话)、滚到
+ *   都带 data-feedback-keep,作答面板开着时在这里点、写不关作答面板。
+ * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那处引用指的特征的组展开(收起着的话)、滚到
  *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
  * - 收起与展开(stores/itemCollapse.ts,记在本浏览器里,各 pattern 分开记;按原子分组时记下的不读,从全部展开起):
  *   组头开头的小三角收起这一组,只留组头

@@ -3,7 +3,7 @@
        :data-dragged="String(!!dragged)" :data-writable="String(!!writable)"
        :style="{ left: `${pos.x}px`, top: `${pos.y}px` }" @mousedown="onRootDown">
     <!-- 名字加定义的那一块(./FeatureNameDef.vue):名字那一行就是页头(按住拖动),定义是正文 -->
-    <FeatureNameDef :name="name" :feature="feature" :rename="writable && renamable ? 'name' : undefined" :settle="settle"
+    <FeatureNameDef ref="block" :name="name" :feature="feature" :rename-by="writable && renamable ? 'name' : undefined" :settle="settle"
                     :row-tid="`${tid}-drag`" :name-tid="`${tid}-name`" :row-tip="DRAG_TIP"
                     @mousedown="onHdrDown" @renamed="emit('renamed', $event)">
       <template v-if="writable">
@@ -64,7 +64,8 @@
  *   改定义),在页头下开改名的确认(./FeatureRename.vue):有特征记录的走特征改名(同名的有几条时点不了),还没有特征记录的
  *   说法只换开着的草稿里的字,早先存下却没建上记录的点不了(悬停说先存一次那条记录)。定义那一格正写着时点 `rename`
  *   (D12b):先照「离开就存」写给原来那个特征(还没有记录的这时建出,名字是原来的),焦点还给原话里那一行,再定改谁,
- *   所以定义跟着特征走,不落在旧名上。改名输入框里 Enter、Esc 只管改名,做完、取消后焦点回原话里原来那一行。改完发
+ *   所以定义跟着特征走,不落在旧名上;反过来,改名的确认开着时点进定义那一格,先收起改名的确认(免得改完名后那一格才
+ *   按改名前的字存下、另建一个旧名的特征)。改名输入框里 Enter、Esc 只管改名,做完、取消后焦点回原话里原来那一行。改完发
  *   renamed(新名字),用它的一方据此跟上。
  * - 层级:position fixed,压过作答面板与图上的悬停提示,在对照窗(./AtomPeek.vue)之下。
  * 根上带 data-def-panel(作答面板据此让格里的 Enter、Esc 归这一格,./FeedbackPanel.vue)。
@@ -124,13 +125,18 @@ const draft = ref(props.feature?.definition ?? '')
 const area = ref<HTMLTextAreaElement | null>(null)
 /** 那一格取得焦点时显示的是谁、原来的定义:离开时写给它 */
 let writing: { name: string; fid: string | null; was: string } | null = null
+/** 名字加定义的那一块(收起它的改名确认用) */
+const block = ref<InstanceType<typeof FeatureNameDef> | null>(null)
 /** 那一格取得焦点之前焦点在哪(原话里的那一行):Esc 放弃后还给它 */
 let back: HTMLElement | null = null
 let cancelled = false
 
 function onAreaFocus(e: FocusEvent): void {
   writing = { name: props.name, fid: props.feature?.id ?? null, was: props.feature?.definition ?? '' }
-  back = e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null
+  // 改名的确认开着时开始写定义:先收起它(D12b:要改名就写完再点 rename,定义先存给原来那个特征,不按改名前的字存);
+  // 焦点是从它的输入框来的,之后该还的是它本要还的那一行原话
+  const kept = block.value?.closeRename() ?? null
+  back = kept ?? (e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null)
 }
 
 /** 文本区跟着内容长高(比正文高时正文里滚)。 */

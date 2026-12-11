@@ -14,7 +14,7 @@
     <div class="ann-kv">
       <!-- 名字加定义的那一块(FeatureNameDef.vue,和 features 页、定义面板同一块):占满两列,名字那一行前面写 feature,
            定义在它下面(同样两列) -->
-      <FeatureNameDef v-if="feature && !picking" class="span2" :name="feature.name" :feature="feature" rename="id"
+      <FeatureNameDef v-if="feature && !picking" class="span2" :name="feature.name" :feature="feature" rename-by="id"
                       name-tid="box-feature">
         <template #lead><span class="ann-k fnd-key" :title="tipText(FEATURE_TIP)">feature</span></template>
         <button type="button" class="ann-btn" data-testid="box-change-feature" :title="tipText(CHANGE_FEATURE_TIP)"
@@ -183,9 +183,9 @@ const FEATURE_TIP = bi('the 特征 this box marks', '这个框标的特征')
 const USE_NAME_TIP = bi('use this name (an existing 特征 with the same name is reused)', '用这个名字（已有同名的特征就沿用它）')
 const USE_NAME_OFF_TIP = bi('type a name in the input first', '先在输入框里打一个名字')
 const CHANGE_FEATURE_TIP = bi('⇄: give this box another 特征 (pick one, or type a new name); this changes only which 特征 the box '
-  + 'marks, and no 特征 is renamed (rename does that)',
-                               '⇄：给这个框换一个特征（挑一个，或打一个新名字）；只改这个框属于哪个特征，不改任何特征的名字'
-  + '（改名用 rename）')
+  + 'marks, and no 特征名 changes (rename does that)',
+                               '⇄：给这个框换一个特征（挑一个，或打一个新名字）；只改这个框属于哪个特征，不改任何特征名'
+  + '（改特征名用 rename）')
 const NODE_TIP = bi('compare: the part of the app that recognizes this 特征 (from the mapping)',
                     'compare：app 里认这个特征的那一部分（取自 mapping）')
 const MEMBER_OF_KEY_TIP = bi('samples this box is a member box of; click to add / remove. Samples of other patterns are read-only',
