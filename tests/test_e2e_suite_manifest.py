@@ -3,9 +3,11 @@
 - test_manifest_in_sync：本仓库的清单与代码同步——每个 path2_web_ui/e2e/*.spec.ts 恰好是一个单元，
   提到的路径与单元都存在，生成部分与脚本现在推出的一致。失败时照提示重跑脚本再提交。
 - 其余几条在临时目录里搭一个最小的前端与 e2e 目录，核对检查本身抓得住：漏了一个 spec、多了一个新 spec、
-  盯着的路径不存在、登记指向不存在的单元；以及盯着的路径怎么推（testid、子组件、入口、后端）。
+  盯着的路径不存在（通配的至少对上一个）、登记指向不存在的单元；以及盯着的路径怎么推（testid、子组件、入口、
+  后端只盯直接改变界面行为的部分）。
 """
 import importlib.util
+import re
 from pathlib import Path
 
 import pytest
@@ -28,6 +30,19 @@ def test_manifest_in_sync():
     assert not problems, '\n'.join(problems)
 
 
+# 后端一侧不盯的：引擎、app 的其余文件、其余配置、Python 依赖（见 scripts/e2e_suite_manifest.py 模块说明第 5 条）
+UNWATCHED = ('path2/dag/_solve.py', 'path2_apps/app/params.yaml', 'path2_apps/app/dag_spec.py',
+             'configs/security_names.csv', 'pyproject.toml', 'uv.lock')
+
+
+def _watches(watch: list, rel: str) -> bool:
+    """rel 的改动会不会挑中盯着 watch 的单元：照 test-suite 挑单元的口径（git glob，`*` 不跨目录；匹配路径本身
+    或它下面的文件）。"""
+    def rx(pat):
+        return re.compile('^' + ''.join('[^/]*' if c == '*' else re.escape(c) for c in pat) + '(/.*)?$')
+    return any(rx(w).match(rel) for w in watch)
+
+
 def _put(root: Path, rel: str, text: str = ''):
     p = root / rel
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -37,9 +52,13 @@ def _put(root: Path, rel: str, text: str = ''):
 @pytest.fixture
 def tree(tmp_path: Path) -> Path:
     """最小的仓库：两个 spec，a 经辅助文件起后端。App 一定渲染 Panel（传 tid 前缀）与 Bar，带条件地渲染 Other；
-    Panel 带条件地渲染 Leaf、import 一个 store，Bar 引一份样式表。a 用 Panel 的 testid，b 用 Other 的。"""
+    Panel 带条件地渲染 Leaf、import 一个 store，Bar 引一份样式表。a 用 Panel 的 testid，b 用 Other 的。
+    后端一侧：BACKEND 里的通配落成一个 app（path2_apps/app/mapping.yaml），另有不盯的引擎、app 其余文件、其余配置。"""
     for rel in mod.COMMON + mod.BACKEND:
+        rel = rel.replace('*', 'app')
         _put(tmp_path, rel if '.' in Path(rel).name else rel + '/__init__.py')
+    for rel in UNWATCHED:
+        _put(tmp_path, rel)
     _put(tmp_path, 'path2_web_ui/src/main.ts', "import App from './components/App.vue'\n")
     _put(tmp_path, 'path2_web_ui/src/components/App.vue',
          "<template><Panel tid=\"side\" /><Bar /><div v-if=\"x\"><Other /></div></template>\n"
@@ -89,9 +108,15 @@ def test_watch_paths_follow_refs_render_and_backend(tree: Path):
         assert {ui + 'main.ts', ui + 'components/App.vue', ui + 'components/keys.ts',
                 ui + 'components/Bar.vue', ui + 'components/bar.css'} <= set(watch)
     assert ui + 'components/Other.vue' in b and ui + 'components/Other.vue' not in a
-    # a 经辅助文件点名了 e2e 里的 Python 脚本（起后端），盯后端；b 没有
-    assert {'path2_web_ui/e2e/helpers.ts', 'path2_web_ui/e2e/backend.py', 'path2_web'} <= set(a)
-    assert 'path2_web' not in b
+    # a 经辅助文件点名了 e2e 里的 Python 脚本（起后端），盯后端里直接改变界面行为的部分：接口层、网页配置、
+    # 各 app 的 mapping.yaml（新加的 app 也算）；b 没有
+    assert {'path2_web_ui/e2e/helpers.ts', 'path2_web_ui/e2e/backend.py'} <= set(a)
+    for rel in ('path2_web/__init__.py', 'configs/path2_web.yaml', 'path2_apps/app/mapping.yaml',
+                'path2_apps/new_app/mapping.yaml'):
+        assert _watches(a, rel) and not _watches(b, rel), rel
+    # 引擎、app 的其余文件、其余配置、Python 依赖：改了哪个单元都不挑
+    for rel in UNWATCHED:
+        assert not _watches(a, rel) and not _watches(b, rel), rel
 
 
 def test_check_catches_missing_unit_line(tree: Path):
@@ -118,3 +143,12 @@ def test_check_catches_missing_path_and_stale_known(tree: Path):
     problems = mod.check(str(tree))
     assert any('不存在：path2_web_ui/src/stores/s.ts' in p for p in problems)
     assert any('cmd:e2e-gone' in p for p in problems)
+
+
+def test_check_glob_path_needs_a_match(tree: Path):
+    # 通配的 mapping.yaml 对上至少一个文件就算存在；新加一个 app 的不改生成部分，一个都没有了才报
+    _put(tree, 'path2_apps/other/mapping.yaml')
+    assert mod.check(str(tree)) == []
+    for p in tree.glob('path2_apps/*/mapping.yaml'):
+        p.unlink()
+    assert any('不存在：path2_apps/*/mapping.yaml' in p for p in mod.check(str(tree)))

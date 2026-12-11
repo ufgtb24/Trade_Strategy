@@ -11,7 +11,8 @@
   `sh path2_web_ui/e2e/runSpec.sh <文件名>`；外加一行 `weight`（没测过核数时这个单元按几个核计）。
 
 盯着的路径（`select_tests.py` 按它挑单元）从代码推出，不靠人记。照实挑：没有别的全跑兜底，一个文件被哪些
-spec 用到（spec 跑起来会渲染或执行它），就都算上；推不准的地方往宽里算。
+spec 用到（spec 跑起来会渲染或执行它），就都算上；推不准的地方往宽里算。后端例外，只盯直接改变界面行为的部分，
+见第 5 条。
 1. 每个单元都盯：本 spec 文件，以及跑法与公共配置（COMMON）。
 2. e2e 侧：spec 顺着相对 import 用到的 e2e 辅助文件；这些文件（含 spec）里以字符串点名、且在仓库里（不算
    被 git 忽略的）的文件或目录：e2e 目录里的 Python 辅助脚本（`join(HERE, 'x.py')`）、夹具与脚本路径。
@@ -26,12 +27,18 @@ spec 用到（spec 跑起来会渲染或执行它），就都算上；推不准�
      弹窗等）不算，spec 要用到它们会在第 3 条对上；
    - 哪个 spec 都推不到的组件，当作每个 spec 都可能渲染，每个单元都盯。
    入口不顺着 import 往下全取：App.vue 按顶栏 mode 的档和页面状态渲染整页，全取就每个单元都盯全部前端。
-5. 后端：点名了 e2e 目录里的 Python 脚本（起临时后端的 annotationBackend.py、各取数脚本）的，盯 BACKEND：
-   后端、引擎、全部 app、配置目录与 Python 依赖，按目录整个盯。
+5. 后端：点名了 e2e 目录里的 Python 脚本（起临时后端的 annotationBackend.py、各取数脚本）的，盯 BACKEND，
+   只盯会直接改变界面行为的部分：接口层 `path2_web/` 整个目录、网页配置 `configs/path2_web.yaml`、各 app 的
+   `mapping.yaml`（接口层直接读的声明：这个 app 对哪个 pattern、基准 node、特征对哪个 node）。
+   不盯的：引擎 `path2/`、app 的其余文件（dag_spec、detector 参数文件等）、其余配置（股票名称表、数据错误登记
+   这些只决定找图清单里有哪些股票）、Python 依赖。理由：页面测试查的是界面怎么反应，不查扫描结果对不对；
+   引擎、app 改坏到后端起不来，由 pytest 全量报。代价：种子扫描用到的 app（e2e/smallScan.ts 等）改到种子没了
+   命中，要等以后哪次改到上面这些路径或前端、或手动全跑才报（报错会写明是种子没命中）。
 """
 from __future__ import annotations
 
 import functools
+import glob
 import html.parser
 import os
 import re
@@ -62,9 +69,9 @@ COMMON = (
     'path2_web_ui/index.html',
 )
 ENTRY = ('path2_web_ui/src/main.ts', 'path2_web_ui/src/components/App.vue')  # 前端入口，见模块说明第 4 条
-# 临时后端执行到的：后端本身、它启动时就载入的引擎与全部 app（pattern 发现）、它读的配置（path2_web.yaml、
-# 股票名称表、数据错误登记）、Python 依赖
-BACKEND = ('path2_web', 'path2', 'path2_apps', 'configs', 'pyproject.toml', 'uv.lock')
+# 临时后端里会直接改变界面行为的部分（见模块说明第 5 条）。带 * 的是通配（git glob 口径，* 不跨目录），
+# 新 app 加了 mapping.yaml 不用重新生成
+BACKEND = ('path2_web', 'configs/path2_web.yaml', 'path2_apps/*/mapping.yaml')
 NOT_PATHS = ('.scratch/', 'docs/')  # 注释式引用（规格、说明），不是依赖
 
 WILD = '\0'  # 拼法里 ${...} 的占位
@@ -554,7 +561,8 @@ def check(root):
             _key, name, watch, cmd = line.split(None, 3)
             units.add(name)
             for p in watch.split(','):
-                if not os.path.exists(os.path.join(root, p)):
+                full = os.path.join(root, p)
+                if not (glob.glob(full) if '*' in p else os.path.exists(full)):  # 带 * 的至少对上一个
                     problems.append(f'单元 {name} 盯着的路径不存在：{p}')
             refs = re.findall(r'[\w.-]+\.spec\.ts', cmd)
         else:
