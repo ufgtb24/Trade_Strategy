@@ -25,7 +25,8 @@
 4. 前端，每个单元都盯的入口部分：`main.ts`、`App.vue` 与它们 import 的非组件模块（每次打开页面都执行）；
    再加上哪个 spec 的起点闭包都到不了的组件及其往下（当作每个 spec 都可能渲染）。App.vue 按档位和状态渲染
    整页，顺着它把子组件全算上，每个单元就都盯全部前端，挑相关也就没有意义了。
-5. 后端：点名了 e2e 目录里的 Python 脚本（起临时后端的 annotationBackend.py、各取数脚本）的，盯 BACKEND。
+5. 后端：点名了 e2e 目录里的 Python 脚本（起临时后端的 annotationBackend.py、各取数脚本）的，盯 BACKEND：
+   后端、引擎、全部 app、配置目录与 Python 依赖，按目录整个盯。
 """
 from __future__ import annotations
 
@@ -54,10 +55,14 @@ COMMON = (
     'path2_web_ui/package.json',
     'path2_web_ui/package-lock.json',
     'path2_web_ui/vite.config.ts',
+    'path2_web_ui/tsconfig.json',
+    'path2_web_ui/tsconfig.node.json',
     'path2_web_ui/index.html',
 )
 ENTRY = ('path2_web_ui/src/main.ts', 'path2_web_ui/src/components/App.vue')  # 前端入口，见模块说明第 4 条
-BACKEND = ('path2_web', 'configs/path2_web.yaml')
+# 临时后端执行到的：后端本身、它启动时就载入的引擎与全部 app（pattern 发现）、它读的配置（path2_web.yaml、
+# 股票名称表、数据错误登记）、Python 依赖
+BACKEND = ('path2_web', 'path2', 'path2_apps', 'configs', 'pyproject.toml', 'uv.lock')
 SKIP_TAGS = {
     '@history-scan': '写死了一份历史扫描文件（时间戳 + 股票 + pattern），那些文件在本机已不存在，在哪里都跑不过',
     '@full-scan': '种子是整池扫描（训练段全部股票、全部 pattern），每次在自己的临时后端上现扫，很重',
@@ -86,6 +91,20 @@ _TAG = re.compile(r'<([A-Za-z][\w-]*)')
 _SPEC_GET = re.compile(r'''getByTestId\(\s*(['"`])((?:(?!\1).)*)\1''')
 _SPEC_ATTR = re.compile(r'''data-testid([\^*$]?)=\\?["']([^"'\\\]]*)''')
 _SPEC_HOOK = re.compile(r'\b(__e2e\w*)\b')
+# 按 class、data-* 属性、按钮名与文字找元素（在字符串里找）
+_SPEC_CLASS = re.compile(r'(?<![\w$./-])\.([A-Za-z_][\w-]*)')
+_SPEC_DATA_ATTR = re.compile(r'\[(data-[\w-]+)')
+_SPEC_TEXT_SEL = re.compile(r'text=([^\'"`]+)')
+_SPEC_SELECTOR = re.compile(r'''\b(?:locator|querySelector|querySelectorAll|closest|matches|waitForSelector)\(\s*(['"`])((?:(?!\1).)*)\1''', re.DOTALL)
+_SPEC_NAME = re.compile(r'''\b(?:name|hasText)\s*:\s*(?:(['"])((?:(?!\1).)+)\1|/((?:\\.|[^/\\\n])+)/)''')
+# 前端里定义 class、data-* 属性的写法
+_SRC_CLASS_STATIC = re.compile(r'(?<![:\w-])class="([^"]*)"')
+_SRC_CLASS_BOUND = re.compile(r'(?::|v-bind:)class="([^"]*)"')
+_OBJ_KEY = re.compile(r'''(?:^|[{,]\s*)(?:'([\w-]+)'|([A-Za-z_][\w-]*))\s*:''')
+_SRC_CLASSLIST = re.compile(r'''classList\.(?:add|toggle|remove|contains)\(\s*(['"])([\w-]+)\1''')
+_SRC_DATA_ATTR = re.compile(r'(?<![\w-])(?::|v-bind:)?(data-[\w-]+)=')
+_SRC_DATASET = re.compile(r'\bdataset\.([A-Za-z]\w*)')
+_TEMPLATE = re.compile(r'<template>(.*)</template>', re.DOTALL)
 
 
 @functools.cache
@@ -201,6 +220,45 @@ def _spec_testids(code):
     return {p for p in pats if p.strip(WILD)}
 
 
+def _regex_literal(rx):
+    """正则里最长的一段字面文字：/^Open$/ → 'Open'。"""
+    parts = re.split(r'(?<!\\)[.*+?|()\[\]{}^$]', rx)
+    return re.sub(r'\\(.)', r'\1', max(parts, key=len)).strip()
+
+
+def _spec_selectors(code):
+    """spec 代码里按 class、data-* 属性（data-testid 以外）、按钮名或文字找元素用到的：(classes, attrs, texts)。
+    class、属性与 text= 只从选择器参数（locator、querySelector 等的第一个参数）里取。"""
+    classes, attrs, texts = set(), set(), set()
+    for _q, s in _SPEC_SELECTOR.findall(code):
+        s = _pattern(s)
+        classes.update(_SPEC_CLASS.findall(s))
+        attrs.update(a for a in _SPEC_DATA_ATTR.findall(s) if a != 'data-testid')
+        texts.update(t.strip() for t in _SPEC_TEXT_SEL.findall(s))
+    for _q, lit, rx in _SPEC_NAME.findall(code):
+        texts.add(lit if lit else _regex_literal(rx))
+    return classes, attrs, {t for t in texts if len(t) >= 2 and WILD not in t}
+
+
+def _src_classes(code):
+    out = set()
+    for value in _SRC_CLASS_STATIC.findall(code):
+        out.update(value.split())
+    for expr in _SRC_CLASS_BOUND.findall(code):
+        for st in _strings(expr):
+            out.update(st.split())
+        for quoted, bare in _OBJ_KEY.findall(expr):
+            out.add(quoted or bare)
+    out.update(name for _q, name in _SRC_CLASSLIST.findall(code))
+    return {c for c in out if WILD not in c}
+
+
+def _src_data_attrs(code):
+    out = set(_SRC_DATA_ATTR.findall(code))
+    out.update('data-' + re.sub(r'([A-Z])', lambda g: '-' + g.group(1).lower(), n) for n in _SRC_DATASET.findall(code))
+    return out - {'data-testid'}
+
+
 def _src_files(root):
     out = []
     for dp, dns, fns in os.walk(os.path.join(root, SRC)):
@@ -212,12 +270,16 @@ def _src_files(root):
 
 
 class Frontend:
-    """前端各文件定义的 testid 拼法与挂的 window 钩子。"""
+    """前端各文件定义的 testid 拼法、class、data-* 属性、模板文字，与挂的 window 钩子。"""
 
     def __init__(self, root):
-        self.testids, self.hooks = {}, {}
+        self.testids, self.hooks, self.classes, self.attrs, self.templates = {}, {}, {}, {}, {}
         for rel in _src_files(root):
             code = _code(root, rel)
+            self.classes[rel] = _src_classes(code)
+            self.attrs[rel] = _src_data_attrs(code)
+            tpl = _TEMPLATE.search(code) if rel.endswith('.vue') else None
+            self.templates[rel] = tpl.group(1) if tpl else ''
             own, children = _src_testids(root, rel, code)
             self.testids.setdefault(rel, set()).update(own)
             for child, pats in children.items():
@@ -227,6 +289,14 @@ class Frontend:
 
     def defining(self, spec_pats):
         return {rel for rel, pats in self.testids.items() if any(_matches(s, p) for s in spec_pats for p in pats)}
+
+    def selecting(self, classes, attrs, texts):
+        """按 class、data-* 属性、按钮名或文字对得上的文件。文字只在组件模板里找，前后不能紧挨着字母数字。"""
+        out = {rel for rel, cs in self.classes.items() if cs & classes}
+        out |= {rel for rel, a in self.attrs.items() if a & attrs}
+        pats = [re.compile(r'(?<!\w)' + re.escape(t) + r'(?!\w)') for t in texts]
+        out |= {rel for rel, tpl in self.templates.items() if tpl and any(p.search(tpl) for p in pats)}
+        return out
 
 
 def _named_paths(root, rel, code):
@@ -289,14 +359,18 @@ def skip_tag(root, spec):
 
 
 def _src_seeds(root, rel, frontend):
-    """一个 spec 在前端的起点：它与它的 e2e 辅助文件用到的 testid、钩子对上的文件，以及直接 import 的 src 模块。"""
-    seeds, spec_pats, hooks = set(), set(), set()
+    """一个 spec 在前端的起点：它与它的 e2e 辅助文件用到的 testid、class、data-* 属性、按钮名与文字、钩子对上的
+    文件，以及直接 import 的 src 模块。"""
+    seeds, spec_pats, hooks, classes, attrs, texts = set(), set(), set(), set(), set(), set()
     for r in _e2e_side(root, rel):
         code = _code(root, r)
         spec_pats |= _spec_testids(code)
         hooks.update(_SPEC_HOOK.findall(code))
         seeds |= {i for i in _imports(root, r) if i.startswith(SRC + '/')}
+        c, a, t = _spec_selectors(code)
+        classes, attrs, texts = classes | c, attrs | a, texts | t
     seeds |= frontend.defining(spec_pats)
+    seeds |= frontend.selecting(classes, attrs, texts)
     for h in hooks:
         seeds |= frontend.hooks.get(h, set())
     return seeds
