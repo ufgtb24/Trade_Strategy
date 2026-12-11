@@ -52,3 +52,4 @@ Blocked by: 02
 ## Comments
 
 - 2026-12-11 写票：人审来源——清单与说明是给执行者用的工具，跑得对不对由上面的命令判明，没有只有用户能判断的部分，不设人审闸。C3 的问用户是方向问题（要不要改用户级 skill），不是人审。
+- 暂停 2026-12-11（parallel-tickets，等独占）：清单、同步检查、CLAUDE.md、审查修改都已做完并提交（worktree 分支 impl/03-e2e-manifest 尖 80a39e24，已合进调度分支 bbfe80f3 并跑过全量 known=5 ok=199）；只差验收要比用时的那一遍照清单全跑，它同时是合回前在合起来的代码上的页面测试，要整台机器空着（约 4～5 分钟，单独跑 feedback 约 100 s 后其余 7 路）；恢复：收到「机器已空出」后在 worktree 根目录 `PT_TICKET=03 python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run > .scratch/e2e-suite/evidence/03/run2.log 2>&1`（前台等，每几分钟锁 check），再按用例核对失败集合、写完成记录、合回
