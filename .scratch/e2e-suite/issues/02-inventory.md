@@ -49,3 +49,4 @@ Blocked by: 01
 ## Comments
 
 - 2026-12-11 写票：人审来源——本票产出的是数字与判明的失败，下游（票 03、04）机器照用，没有只有用户能判断的部分，不设人审闸。结论里如果出现要用户定方向的事（例如要改用户级 test-suite skill 才能按用例登记），由票 03 照 spec C3 问。
+- 暂停 2026-12-11（parallel-tickets，等独占）：计时装置已备好并冒烟（worktree 分支 impl/02-inventory 提交 a16657e9，脚本在 evidence/02/scripts/）；计时作业依次跑启动开销单测、单进程一遍、默认 14 个 worker 两遍、7 个 worker 一遍，预计共 20～40 分钟（待实测），默认两遍各占十几个核；恢复：收到「机器已空出」后在 worktree 根目录 `PT_TICKET=02 setsid nohup bash .scratch/e2e-suite/evidence/02/scripts/timed_all.sh > .scratch/e2e-suite/evidence/02/raw/timed_all.log 2>&1 &`，写「作业运行中」标记
