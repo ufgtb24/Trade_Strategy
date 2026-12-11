@@ -27,7 +27,7 @@ Status: ready-for-agent（方向由用户 2026-12-11 在调度会话 trade-strat
 
 ### 规模
 
-`npx playwright test --list` 报 55 个 spec 文件、223 例。其中 22 个文件内部串行（`test.describe.configure({ mode: 'serial' })`）。Playwright 默认按文件多进程并行，但执行者一直用 `--workers=1`。
+`npx playwright test --list` 报 56 个 spec 文件、229 例（`.scratch/feature-edit-complete` 票 02 合回后）。其中 22 个文件内部串行（`test.describe.configure({ mode: 'serial' })`）。Playwright 默认按文件多进程并行，但执行者一直用 `--workers=1`。
 
 ### 端口与后端
 
@@ -45,19 +45,24 @@ Status: ready-for-agent（方向由用户 2026-12-11 在调度会话 trade-strat
 **A. 自带扫描（3 个文件）**：各自现扫一个带时间戳名字的小扫描（`e2e/smallScan.ts`：`new_step`、RGTI 与 CRNC 两只、2024-01-01～2025-06-30），用完删掉。对任何读训练段副本的后端都能跑。
 `fold-rows`、`hit-event-disambig`、`sidebar-chart-focus`。
 
-**C. 拿扫描历史的第一条（7 个文件，加 `columns.spec.ts` 第 428 行那一例）**：历史为空时自己扫一次（`bo_only`、`^AA`，或在界面上点扫描），不空就直接开第一条。
-`annotate-open-by-symbol`、`annotate-rally-random`、`dev-ui-replication`、`flow`、`miss-detection-walkthrough`、`scan-dialog`、`symbol-search`。
-- 主目录 `outputs/path2_web/scans/` 现有的 3 份扫描都没有 `data_until` 字段，打开会被数据墙拒绝（推断）；历史又不空，所以不会现扫——在用户的后端上这几个多半跑不通。
-- `scan-dialog` 会删扫描：第 3 例删最新的两份、第 4 例删打开的那份。打在用户的后端上就是删用户的扫描。
+**C. 拿扫描历史的第一条、种子扫描小（3 个文件，加 `columns.spec.ts` 第 428 行那一例）**：历史为空时经接口扫一次 `bo_only`、`^AA`（几十只股票），不空就直接开第一条；`miss-detection-walkthrough` 不扫，自己生成一份夹具扫描。
+`annotate-open-by-symbol`、`annotate-rally-random`、`miss-detection-walkthrough`。
+- 主目录 `outputs/path2_web/scans/` 现有的 3 份扫描都没有 `data_until` 字段，打开会被数据墙拒绝（推断）；历史又不空，所以不会现扫——在用户的后端上这几个多半跑不通（`columns.spec.ts` 那一例在票 `.scratch/feature-edit-complete` 02 的执行中报连不上，见它的完成记录）。
 - `miss-detection-walkthrough` 的准备步骤（`e2e/fixtures/build_miss_detection_fixture.py`）直接往仓库的 `outputs/path2_web/scans/` 写一份 `29991231T235959.json`、不删；它在历史里会排第一，挡住别的「拿第一条」的 spec（推断）。
-- `annotate-rally-random` 第 3 例核对整个仓库的 `git status --ignored` 没变，和同时在写 `outputs/` 的 spec 会互相干扰。
+- `annotate-rally-random` 先要整池算一遍大涨段（新起的后端首次约半分钟）；第 3 例核对整个仓库的 `git status --ignored` 没变，和同时在写 `outputs/` 的 spec 会互相干扰。
+
+**D. 拿扫描历史的第一条、种子是整池扫描（4 个文件）**：历史为空时在界面上打开扫描对话框、全选 pattern、点「开始扫描」，扫描范围取配置的默认值，即训练段副本全部 5768 只股票、全部 pattern。
+`dev-ui-replication`、`flow`、`symbol-search`、`scan-dialog`。
+- 在自己的临时后端上历史永远是空的，所以每次都要整池扫一遍，很重。
+- `scan-dialog` 本身测的就是扫描对话框：五例里四例各发起整池扫描；第 3 例删最新的两份扫描、第 4 例删打开的那份。打在用户的后端上就是删用户的扫描。
 - `flow`、`scan-dialog` 找的下拉文字「底部反转突破爆发」在前端源码里已经没有，`flow` 期望的 5 个 node 也与现状不符（推断：它们已过时）。
+- 用户原来点名不自动跑的三个里，`dev-ui-replication`、`scan-dialog` 在这一类（`subchart-band-zoom` 在 B 类）。
 
 **B. 要历史扫描（6 个文件）**：写死了一份扫描的时间戳和股票 BTMWW、pattern `bottom_burst`。
 `kline-ctrl-wheel-right-anchor`（`2026-06-30 17:52:56`）、`shift-pair-feedback`（`2026-07-11 15:39:23`）、`subchart-band-zoom`、`subchart-scroll-drag`、`subchart-tooltip-crosshair`（都是 `2026-06-30 17:52:56`）、`subchart-blankclick-yaxis`（`2026-06-29 10:02:19`，头注释要求单进程）。
 - 这几份扫描文件在本机任何地方都已不存在，所以这 6 个文件（31 例）现在在哪里都跑不了，手动也不行。
 
-**都会改用户的配置**：B 类和 C 类里在界面上切到 `bottom_burst` 或点「开始扫描」的，会经 `PUT /config` 改写 `configs/path2_web.yaml`（`last_selected_pattern`、扫描参数）。用户的后端会把它落盘；临时后端用 `config_override`，不落盘。
+**都会改用户的配置**：B 类和 D 类里在界面上切到 `bottom_burst` 或点「开始扫描」的，会经 `PUT /config` 改写 `configs/path2_web.yaml`（`last_selected_pattern`、扫描参数）。用户的后端会把它落盘；临时后端用 `config_override`，不落盘。
 
 ### 执行者现在的变通做法
 
@@ -80,12 +85,13 @@ Status: ready-for-agent（方向由用户 2026-12-11 在调度会话 trade-strat
 - 防的是：跑到别的 worktree 或用户工具里的代码上，测试结果不代表本票的代码。
 
 **I2 测试默认碰不到用户的后端。** e2e 不再读 `configs/path2_web.yaml` 的端口。前端的 `VITE_API_BASE` 默认指向一个没有服务的地址（同前端单测的 `http://127.0.0.1:9`），没被转走的请求直接失败，而不是落到谁的后端上。要后端的 spec 一律自己起临时后端（`startBackend` + `routeTo`，各文件各起一个，互不共享状态），测试代码里直接发给后端的请求也发给它。
-- 防的是：e2e 在用户真在用的后端上建扫描、删扫描、写标注、改配置。原来只有用 `routeTo` 的 spec 有保护，上面 A、C、B 三类没有。
+- 防的是：e2e 在用户真在用的后端上建扫描、删扫描、写标注、改配置。原来只有用 `routeTo` 的 spec 有保护，上面 A～D 四类没有。
 - 各文件各起一个而不是整次运行共用一个：C 类「拿第一条」、`miss-detection-walkthrough` 往历史里塞夹具、`annotate-rally-random` 核对仓库状态，共用一个后端就会互相干扰。这是写规格时选的起点，执行中有更好的做法可以换，在完成记录里写明换了什么、为什么。
-- A、C 两类改成在自己的临时后端上跑通：历史是空的，它们会自己现扫；`miss-detection-walkthrough` 的夹具写进它那个临时后端的扫描目录。改完仍不过的（例如 C 类里已过时的）不在本节修，留给票 02 清点。
+- A、C、D 三类都改成在自己的临时后端上跑（历史是空的，它们会自己现扫；`miss-detection-walkthrough` 的夹具写进它那个临时后端的扫描目录），这样手动跑它们也碰不到用户的后端。改完仍不过的（例如 D 类里已过时的）不在本节修。
 
-**I3 要历史扫描的 spec（B 类）单独标出、默认不跑。** 用 Playwright 的标签（或等价办法）标出来，默认的 `playwright test` 不跑它们。它们写死的扫描文件已经不存在，怎么处理另定（见「待定」）。
-- 防的是：自动跑必然失败、白占执行者的时间，或者为了让它们过去又连回用户的后端。
+**I3 B 类与 D 类单独标出、默认不跑。** 用 Playwright 的标签（或等价办法）标出来，默认的 `playwright test` 不跑它们，显式打开才跑。B 类写死的扫描文件已经不存在；D 类每次要整池扫描。怎么处理另定（见「待定」）。
+- 防的是：自动跑必然失败或白占几分钟整池扫描，或者为了让它们过去又连回用户的后端。用户原来定的是「要真扫描结果的 spec 单独标出、不自动跑」，点名的三个都在 B、D 两类里。
+- 默认跑的就是：原来就用 `routeTo` 的、A 类、C 类（含 `columns.spec.ts` 那一例）。
 
 **I4 系统 Chrome 配置进库。** `playwright.config.ts` 用 `channel: 'chrome'`，不再要各票写临时配置。
 
@@ -97,12 +103,12 @@ Status: ready-for-agent（方向由用户 2026-12-11 在调度会话 trade-strat
 
 ## 二、清点（票 02）
 
-在票 01 之后的代码上，把默认会跑的 spec（不含 B 类）全跑一遍，留下以后提速和登记已知失败要用的数字：
+在票 01 之后的代码上，把默认会跑的 spec（不含 B、D 类）全跑一遍，留下以后提速和登记已知失败要用的数字：
 
 - 每例的结果与用时（Playwright 的 JSON 报告），每个文件的用时。
 - 至少两种跑法：单进程（与过去的用时可比），和 Playwright 默认的多进程；多进程至少跑两遍，找出时好时坏的。
 - 时间花在哪：起临时后端、前端开发服务冷启动与首次加载、最长的用例、文件内串行把整个文件拖成一条线的程度；每个 worker 的内存峰值（Chrome 加临时后端）。
-- 没过的逐条判明：旧的（以后登记已知失败）还是票 01 带来的（票 01 的毛病，另开票或问题去修）。票 01 不改产品代码，只看失败是不是它改测试框架或改那个 spec 带来的；旧失败各写一句原因（夹具过期、真毛病、时好时坏）。
+- 没过的逐条判明：旧的（以后登记已知失败）还是票 01 带来的（票 01 的毛病，另开票或问题去修）。新旧按单进程那一遍判：过去一直单进程跑，只在多进程下失败的不算旧的，单独列出，留给清单定同时跑几个和提速票。票 01 不改产品代码，只看失败是不是它改测试框架或改那个 spec 带来的；旧失败各写一句原因（夹具过期、真毛病、时好时坏）。
 - 结论里给出：e2e 清单用什么粒度（每个 spec 文件一个单元，还是更粗），初始的内存上限、时限、同时跑几个；以及提速票的候选，每条带预计省多少。
 
 本票不修测试、不改产品代码。
@@ -112,7 +118,7 @@ Status: ready-for-agent（方向由用户 2026-12-11 在调度会话 trade-strat
 **C1 单开清单。** 仓库根目录新建 `.test-suite-e2e`，照 test-suite 的清单格式；不并进 `.test-suite`。
 - 跑全部：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run`；
 - 挑相关：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e [--run]`。
-- 要历史扫描的 spec 不进自动跑的单元，在清单里用注释列出、写明为什么不跑。
+- 默认不跑的 B、D 类不进自动跑的单元，在清单里用注释列出、写明为什么不跑（用户另定处理办法后照改）。
 
 **C2 按改动挑。** 每个单元写明它盯着的路径（前端源码、后端 `path2_web/`、`e2e/` 里它用的辅助文件）。挑得偏窄：漏挑的由整批收尾的全跑兜底。盯着的路径不靠人记：有一条进全量（`.test-suite`）的检查保证清单与代码同步——每个 spec 文件恰好在清单里出现一次（自动跑的单元或不跑的注释）、清单里提到的路径都存在；路径怎么得出（由脚本从代码推出，还是手写）执行者定，选脚本推出时检查就比对脚本输出。
 
@@ -128,7 +134,7 @@ Status: ready-for-agent（方向由用户 2026-12-11 在调度会话 trade-strat
 
 ## 待定
 
-- **B 类 6 个文件怎么办**（2026-12-11 待用户定）：用户原来定的是「要真扫描结果的单独标出、不自动跑」，前提是手动还能跑；现在它们写死的扫描已不存在，哪里都跑不了。写规格的会话推荐改写成自带扫描（在自己的临时后端上现扫 `bottom_burst`，找一只有命中的股票），另开一张票、前置票 01；另一条路是删掉。用户定之前，票 01 只给它们打标签。
+- **B、D 两类 10 个文件怎么办**（2026-12-11 待用户定）：用户原来定的是「要真扫描结果的单独标出、不自动跑」，前提是手动还能跑。现在 B 类写死的扫描已不存在、哪里都跑不了；D 类能跑，但每次整池扫描。写规格的会话推荐另开一张票（前置票 01）把它们改成自带小扫描：B 类在自己的临时后端上现扫 `bottom_burst`、找一只有命中的股票；D 类的种子改成经接口的小扫描，`scan-dialog` 在对话框里填小范围；改完进默认跑，已过时的断言照现状改。另两条路：删掉，或留着标签不跑。用户定之前，票 01 只给它们打标签。
 
 ## 规格外的配套改动（不在本仓库）
 
