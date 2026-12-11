@@ -1,0 +1,14 @@
+== 2026-12-11T08:03:20-05:00 在本票 worktree 根目录（d75d652a）
+$ git status --porcelain --ignored --untracked-files=all | wc -c
+3695977
+$ ... | wc -l
+44594
+$ ... | cut -c4- | cut -d/ -f1-2 | sort | uniq -c | sort -rn | head -6   # 按前两级目录数行
+  36036 .venv/lib
+   7812 path2_web_ui/node_modules
+    556 "path2_web_ui/test-results
+     59 .venv/bin
+     19 path2_web/__pycache__
+     17 path2_web_ui/test-results
+$ node -e "...execSync 默认 maxBuffer"
+ENOBUFS

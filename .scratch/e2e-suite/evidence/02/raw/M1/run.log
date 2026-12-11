@@ -1,0 +1,310 @@
+
+Running 183 tests using 14 workers
+
+[1A[2K[1/183] e2e/annotate-samples.spec.ts:78:3 › 放样本与成员框 › 自动收进之前的框、刷新不变;跨过样本日收不进;拖框边停在样本日;换掉当前样本后冻结;手动点进点出
+[1A[2K[2/183] e2e/annotate-rally-random.spec.ts:126:3 › 找图 · 左栏 rally / random 与顶栏 random › rally:打开页面就在左栏 rally 页;点一行 → 留在 annotate,图停在那段涨之前、看得见那段涨,止于 2025-12-31;PageDown 换到下一行
+[1A[2K[3/183] e2e/annotate-open-by-symbol.spec.ts:61:3 › 按代码打开 · annotate › 副本里的代码回车打开:K 线止于 2025-12-31、只有 K 线和成交量;副本里没有的代码报 not_found
+[1A[2K[4/183] e2e/annotate-ref-peaks.spec.ts:47:3 › 参照层 peaks › 默认关;勾上画出峰线(同 /peaks、止于 2025-12-31);换股票自动关
+[1A[2K[5/183] e2e/annotate-grouping.spec.ts:88:3 › 归组与 pattern 页 › pattern 页的计数与点开分排、definition、打开样本、轨序;unsorted 页按骨架分行、整行 move、刷新后还在
+[1A[2K[6/183] e2e/columns.spec.ts:132:3 › 左右栏的收起与拖宽 › 左栏抽屉:拖窄从靠图一侧遮列、代码列最后遮,拖到最窄停住不收起,没有横向滚动条;换到窄页跟着缩、换回来恢复
+[1A[2K[7/183] e2e/feature-hints.spec.ts:185:3 › 提示列表一列特征、看得见已有的(CRNC,annotate) › 给框起名:按 W底 用到没有排、只在反馈里用到的排在有框或属性的后面;敲的字含着、或就是已有特征的名字时看得到它
+[1A[2K[8/183] e2e/disabled-buttons-gray.spec.ts:208:3 › 点不了的按钮变灰(new_step + 手写 mapping,CRNC) › 1. 侧栏 feedback 页没接上特征的组:组头 rename 灰、点不了,悬停写原因;页面上禁用的按钮都是统一的样子
+[1A[2K[9/183] e2e/annotate-direct-links.spec.ts:63:3 › 直达链接 › 股票 + 日期:打开对的股票、图窗停在那天附近、落在 annotate;晚于 2025-12-31 的截到 2025-12-31;代码不存在有提示
+[1A[2K[10/183] e2e/annotate-boxes.spec.ts:30:3 › 画框、起名与词表 › 拖框起名刷新后还在;轨上拖出带名字的框;改起止;属性回到 null;子框轨;改名处处生效;合并预览与拆回
+[1A[2K[11/183] e2e/annotate-feature-definition.spec.ts:31:3 › 特征定义能改 › 写之前就有新锁的提示;已有定义改成多行,原样显示,刷新后还在
+[1A[2K[12/183] e2e/band-cuts.spec.ts:240:3 › 副图 band 上的横杠,从 band 起切法记录 › 作答面板的行首画成横杠;拨过的端头加粗;拖起点端头改了块上的日期、面板没关;按下不拖也不关
+[1A[2K[13/183] e2e/feature-definition-mentions.spec.ts:135:3 › 特征定义和框的 note 里的自动匹配(CRNC,annotate) › 1. 站上新平台的定义里两处「稳定」画线;派发的定义里写到它自己的不画;会话那一头稳定 2 处
+[1A[2K[14/183] e2e/annotate-compare.spec.ts:119:3 › compare / app 叠画(bo_only + 手写 mapping) › compare 是主视图那张图 + 标注层:event、hit 都画出来,⇣ / unmapped / diagnose,聚焦样本与 →,Delete 删不到框,不越过 2025-12-31;没有 mapping 的 pattern 下 compare 是灰的
+[1A[2K[15/183] e2e/annotate-open-by-symbol.spec.ts:98:3 › 按代码打开 · annotate › 现有扫描入口照旧能用:在 scan 档打开扫描;按代码打开切到 annotate;点 scan 回到扫描视图、从扫描列表选股
+[1A[2K[16/183] e2e/annotate-direct-links.spec.ts:98:3 › 直达链接 › 样本编号:打开样本所在的图并选中它;不存在的编号、认不出的写法有明确提示
+[1A[2K[17/183] e2e/feature-definition-mentions.spec.ts:147:3 › 特征定义和框的 note 里的自动匹配(CRNC,annotate) › 2. 点第一处「稳定」退出:另一处照认,定义逐字不变、只多 definition_exits;刷新后照旧;会话那一头 1 处;点它恢复
+[1A[2K[18/183] e2e/annotate-ref-peaks.spec.ts:85:3 › 参照层 peaks › app 下不能用:复选框变灰、不能勾
+[1A[2K[19/183] e2e/feature-hints.spec.ts:214:3 › 提示列表一列特征、看得见已有的(CRNC,annotate) › 写原话时:一列特征,W底 用到的在前、同档按处数与最近用过;什么都没用过的 pattern 按全局处数排
+[1A[2K[20/183] e2e/annotate-feature-definition.spec.ts:82:3 › 特征定义能改 › features 页收起与展开:初始都收起、定义空着的写 def null;点开写定义;收起时选 merge 目标预览照出;刷新后状态还在;全展全收
+[1A[2K[21/183] e2e/feature-merge.spec.ts:162:3 › 合并带上主动引用;写着旧名的引用(CRNC,annotate) › 改名成已有的名字是合并:预览两边的数;并后原话里的字换掉、盲看标记没接上;名字历史认出并进了谁;刷新后拆回逐字恢复
+[1A[2K[22/183] e2e/annotate-open-by-symbol.spec.ts:140:3 › 按代码打开 · annotate › 后端:非法代码 400,不存在 404
+[1A[2K[23/183] e2e/feature-page-tidy.spec.ts:171:3 › 特征页收拾(CRNC,annotate) › 分段:box / attr、words、empty,空着的在最后
+[1A[2K[24/183] e2e/feature-name-def.spec.ts:231:3 › 名字加定义的那一块:四处都能改名、改定义(new_step + 手写 mapping,CRNC) › 1. 还没有特征记录的说法:def 面板的 rename 只换草稿里的字,后端与 features 页都没有它;面板跟着新名字
+[1A[2K[25/183] e2e/feature-peek.spec.ts:232:3 › 对照窗、places、locate 按特征(new_step + 手写 mapping,CRNC 与 AAPL) › 翻得到两处主动引用、两处自动匹配,退出的那处不在,places 4;每处只列引用它的那句、图上只标这一处的范围;框不画进窗里
+[1A[2K[26/183] e2e/annotate-compare.spec.ts:301:3 › compare / app 叠画(bo_only + 手写 mapping) › compare 下用样本卡、代码输入、random、左栏 rally 换股票不退出 compare;链接进来落在 annotate
+[1A[2K[27/183] e2e/feature-hints.spec.ts:227:3 › 提示列表一列特征、看得见已有的(CRNC,annotate) › 挑一个特征插进去的是主动引用;敲「不稳定」看得到「稳定」和它各用了几处,它只是信息;Enter 照常存,特征不多一条
+[1A[2K[28/183] e2e/band-cuts.spec.ts:284:3 › 副图 band 上的横杠,从 band 起切法记录 › compare 里存下的切法记录画成虚线、一直画;重开那条反馈时画成实线、不重复
+[1A[2K[29/183] e2e/feature-definition-mentions.spec.ts:174:3 › 特征定义和框的 note 里的自动匹配(CRNC,annotate) › 3. 改定义的格里不画线、没有退出
+[1A[2K[30/183] e2e/disabled-buttons-gray.spec.ts:226:3 › 点不了的按钮变灰(new_step + 手写 mapping,CRNC) › 2. 反馈面板原话空着:工具行与 save 灰、点了无事发生;打字后 save 与 +line 变黑;+line 加一行空的后又灰、save 仍能点
+[1A[2K[31/183] e2e/feature-page-tidy.spec.ts:181:3 › 特征页收拾(CRNC,annotate) › 有框、当过属性、有定义、有主动引用、对到 node 的:都删不了(没有 delete);空着的点得了
+[1A[2K[32/183] e2e/feature-definition-mentions.spec.ts:184:3 › 特征定义和框的 note 里的自动匹配(CRNC,annotate) › 4. 框的 note「放量不够」:「放量」画线、点了不写;会话那一头只列出、三种次数都是 0
+[1A[2K[33/183] e2e/feature-rename.spec.ts:140:3 › 特征改名一次改全(CRNC,annotate) › 侧栏组头的 rename:报两个数;改名一批存完,只换主动引用里的字;框跟着显示新名;undo 逐字恢复
+[1A[2K[34/183] e2e/feature-page-tidy.spec.ts:192:3 › 特征页收拾(CRNC,annotate) › 空着的删掉:存下的、特征页、提示里都没有它;undo 原样回来
+[1A[2K[35/183] e2e/band-cuts.spec.ts:297:3 › 副图 band 上的横杠,从 band 起切法记录 › 副图 band 上选中一个事件拖一头、写一句,存出不挂反馈的切法记录;之后反馈里挂同一 node 显示的是这一份
+[1A[2K[36/183] e2e/feedback-atom-peek.spec.ts:221:3 › 对照窗(new_step + 手写 mapping,CRNC 与 AAPL) › 不打扰:翻遍各处再关掉,面板、草稿、主图股票都和打开前一样,没有让 app 重跑;页头、原话、图上的标记逐处对上
+[1A[2K[37/183] e2e/feature-merge.spec.ts:220:3 › 合并带上主动引用;写着旧名的引用(CRNC,annotate) › 写着旧名{稳定}的反馈:不新建、算在企稳上并标 former_name;对照窗里盲看标记那处标出旧名;to current 换成现名
+[1A[2K[38/183] e2e/annotate-samples.spec.ts:230:3 › 保存被拒 › 另一台机器同步来的修改让本页的改动越界:界面写出原因,重读后框还在,再拖就停在样本日
+[1A[2K[39/183] e2e/feedback-atom-to-text.spec.ts:230:3 › 原子退回普通文字(new_step + 手写 mapping,CRNC) › 反馈面板里 to text:挨着原子才点得了,字不变、Ctrl+Z 恢复;共享的一行存时问 all / only this
+[1A[2K[40/183] e2e/annotate-boxes.spec.ts:157:3 › 画框、起名与词表 › 工具默认不亮:拖动是平移;Shift+B 点亮,画完一个就熄;Esc 只熄工具不清选中;框边不亮时拖不动
+[1A[2K[41/183] e2e/disabled-buttons-gray.spec.ts:281:3 › 点不了的按钮变灰(new_step + 手写 mapping,CRNC) › 3. 别处的灰:显示栏 feedback(没选中东西时)、副图缩放的 ↺(已在复位值上)、框面板的 + attr(输入框空着时);禁用的按钮都是统一的样子、带悬停
+[1A[2K[42/183] e2e/feature-page-tidy.spec.ts:223:3 › 特征页收拾(CRNC,annotate) › all to text 之后删掉,再标同样的字并保存:建的是新特征,自动匹配开着;deleted … undo 点不了
+[1A[2K[43/183] e2e/feature-rename.spec.ts:180:3 › 特征改名一次改全(CRNC,annotate) › 特征页的 rename 是同一块:mark_first 先把能标的标上,数跟着变;confirm 后那一处也换;undo 逐字恢复
+[1A[2K[44/183] e2e/feature-merge.spec.ts:263:3 › 合并带上主动引用;写着旧名的引用(CRNC,annotate) › 说不准的旧名、只被已删特征叫过的名字:没接上,存过之后也不新建、不代认
+[1A[2K[45/183] e2e/feature-merge.spec.ts:279:3 › 合并带上主动引用;写着旧名的引用(CRNC,annotate) › 样本 note 里亲手标{稳定}:先告知、二选一;use 换成企稳;new 存后多一个新的稳定,盲看标记改算它
+[1A[2K[46/183] e2e/feature-rename.spec.ts:206:3 › 特征改名一次改全(CRNC,annotate) › 改成已有的名字:换成合并的预览,Enter 不并,cancel 什么都不存
+[1A[2K[47/183] e2e/feedback-atoms.spec.ts:182:3 › 原话里嵌原子(new_step + 手写 mapping,CRNC) › 标原子:选中自己打的两个字点 to feature,不挂行首也存成新形状;刷新后原样;旧形状的反馈标了原子也换成新形状
+[1A[2K[48/183] e2e/feature-name-def.spec.ts:267:3 › 名字加定义的那一块:四处都能改名、改定义(new_step + 手写 mapping,CRNC) › 2. 定义那一格正写着(还没有记录的说法)时点 rename:定义跟着特征走,只有新名字的特征;焦点回原话
+[1A[2K[49/183] e2e/feedback-cuts.spec.ts:177:3 › 行首拨两头,写出切法记录 › 先点再滚、↑↓ 一格一根、Shift 加速、←/→ 不动、空格认可、Backspace 回到没动、拨回 app 那天不存;≠app 写前写后一样
+[1A[2K[50/183] e2e/annotate-boxes.spec.ts:212:3 › 画框、起名与词表 › 选中框按 Delete 删框;焦点在输入框里时不删
+[1A[2K[51/183] e2e/feedback-deny-add.spec.ts:217:3 › 行首的否认、补认、买点 node、见到的段的退路 › deny:存成带否认标记、不带起止的切法记录;日期划掉、拨不动;重开显示否认
+[1A[2K[52/183] e2e/feature-peek.spec.ts:276:3 › 对照窗、places、locate 按特征(new_step + 手写 mapping,CRNC 与 AAPL) › 三个入口打开同一个特征的窗:光标挨着自动匹配上的字、提示列表里特征那一条、侧栏特征组组头;locate 展开那一组
+[1A[2K[53/183] e2e/feedback-exit-one-place.spec.ts:234:3 › 逐处退出(new_step + 手写 mapping,CRNC) › 没点过 to text:只改字、存,写出的批次里没有退出、note_exits
+[1A[2K[54/183] e2e/band-cuts.spec.ts:346:3 › 副图 band 上的横杠,从 band 起切法记录 › 开口端:band 上对一个新平台事件拨的终点,整族作答面板的块上显示的是同一天、拨过
+[1A[2K[55/183] e2e/feedback-feature-groups.spec.ts:131:3 › 侧栏 feedback 页按特征分组(CRNC,annotate) › 一处引用两个特征同时在两组;自动匹配的处进组、行上写 auto;退出的不进组;没有引用的行按行成组;只有自动匹配的特征成组
+[1A[2K[56/183] e2e/annotate-boxes.spec.ts:269:3 › 冲突与指纹不符 › 两种提示各出现一次,图照常显示;冲突看过后不再出现
+[1A[2K[57/183] e2e/feature-name-def.spec.ts:295:3 › 名字加定义的那一块:四处都能改名、改定义(new_step + 手写 mapping,CRNC) › 3. 定义格里有字、还没离开时直接再点 def 或点 save:定义存下了
+[1A[2K[58/183] e2e/annotate-rally-random.spec.ts:163:3 › 找图 · 左栏 rally / random 与顶栏 random › random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档
+[1A[2K[59/183] e2e/columns.spec.ts:182:3 › 左右栏的收起与拖宽 › 右栏拖宽:标注侧栏、诊断侧栏拖窄后内容换行、字段名完整,拖到最窄就停
+[1A[2K[60/183] e2e/feedback-atom-peek.spec.ts:327:3 › 对照窗(new_step + 手写 mapping,CRNC 与 AAPL) › 三个入口打开同一个窗;从提示列表的处数打开不挑中那一条、之后照常能挑;Esc 先收提示、再关窗、再关面板
+[1A[2K[61/183] e2e/band-cuts.spec.ts:369:3 › 副图 band 上的横杠,从 band 起切法记录 › 副图 band 上已存着的补认:add 亮着、日期在;点日期重新在主图上拖一段、写一句存回这一份;重开、反馈行首里显示的都是这一份;点掉存后没了
+[1A[2K[62/183] e2e/feedback-feature-groups.spec.ts:152:3 › 侧栏 feedback 页按特征分组(CRNC,annotate) › 只有自动匹配的特征点 all to text:只关自动匹配,组没了;特征页显示 auto_match: false,重开后组回来
+[1A[2K[63/183] e2e/feature-peek.spec.ts:330:3 › 对照窗、places、locate 按特征(new_step + 手写 mapping,CRNC 与 AAPL) › 盲看标记:窗里退掉这一处,places 少一处、它照旧列在窗里;关窗重开还在,点它恢复,places 加回
+[1A[2K[64/183] e2e/feedback-atom-to-text.spec.ts:264:3 › 原子退回普通文字(new_step + 手写 mapping,CRNC) › 正样本 note 里 to text:原子换成退出,note 不变
+[1A[2K[65/183] e2e/feedback-featurize.spec.ts:179:3 › 特征化(CRNC,annotate) › 第一次读到:same_name 列出已有特征的同名处数;ok 后刷新不再出现
+[1A[2K[66/183] e2e/annotate-rally-random.spec.ts:202:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空
+[1A[2K[67/183] e2e/feedback-feature-groups.spec.ts:184:3 › 侧栏 feedback 页按特征分组(CRNC,annotate) › 浏览器里按原子分组时记下的收起状态不读:页面不报错,各组从展开起
+[1A[2K[68/183] e2e/feedback-cuts.spec.ts:257:3 › 行首拨两头,写出切法记录 › 两条反馈里拨同一只股票、同一 node、相交的两段:存储里只有一份,两处块显示一致
+[1A[2K  1) e2e/annotate-rally-random.spec.ts:202:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 
+
+    Error: spawnSync /bin/sh ENOBUFS
+
+      83 |                 /^.. \.playwright-mcp\//, /^.. path2_web_ui\/node_modules\//, /__pycache__\//,
+      84 |                 /^.. \.venv\//, /^.. \.pytest_cache\//]
+    > 85 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })
+         |                  ^
+      86 |     .split('\n').filter(l => l && !skip.some(r => r.test(l)))
+      87 |   const tmp = execSync('find . -type f -printf "%p %s %T@\\n"', { cwd: backend().root, encoding: 'utf8' })
+      88 |     .split('\n').filter(Boolean)
+        at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:85:18)
+        at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:207:25
+
+    Error Context: test-results/20261211T122652-1318749/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md
+
+    Error Context: test-results/20261211T122652-1318749/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md
+
+
+[1A[2K[69/183] e2e/feedback-groups.spec.ts:198:3 › 侧栏 feedback 页按特征分组(new_step + 手写 mapping,CRNC) › 组头:特征组写 feature 与名字,按行成的组写 line 与那一行的字;三个计数按处算,还红着的一处两组都算
+[1A[2K[70/183] e2e/annotate-rally-random.spec.ts:238:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到 scan 档再切回来:找图清单的页签和滚动位置都还在
+[1A[2K[71/183] e2e/feedback-exit-one-place.spec.ts:247:3 › 逐处退出(new_step + 手写 mapping,CRNC) › 盲看标记:在对照窗里逐处退出,只多了 note_exits、后端不拒收;重读后是退出;点它恢复
+[1A[2K[72/183] e2e/feedback-deny-add.spec.ts:250:3 › 行首的否认、补认、买点 node、见到的段的退路 › 反馈上不新补认:有事件的块上没有 add
+[1A[2K[73/183] e2e/feedback-atom-to-text.spec.ts:279:3 › 原子退回普通文字(new_step + 手写 mapping,CRNC) › all to text:面板开着点不了;确认行分四类数;一批存完、盲看标记照原样;提示列表与侧栏跟着变;undo 换回;ok 后撤不了
+[1A[2K[74/183] e2e/feature-name-def.spec.ts:322:3 › 名字加定义的那一块:四处都能改名、改定义(new_step + 手写 mapping,CRNC) › 4. features 页、框面板、侧栏组头、「[」列表:rename 与 ✎ 各管各的;⇄ 不改名;组头 def 能写能改;列表面板只读
+[1A[2K[75/183] e2e/feedback-hints.spec.ts:234:3 › 提示列表、整行挑选与共享的一行(new_step + 手写 mapping,CRNC) › 提示:挂上 node 弹出用过的特征并按处数排;悬停只显示信息、点它是挑;敲字就地筛;↓ + Enter 插入不存;点特征插成主动引用;Esc 先收提示
+[1A[2K[76/183] e2e/feedback-featurize.spec.ts:195:3 › 特征化(CRNC,annotate) › 第一次保存:同一批只补建持续阴跌、大阴线;旧名、已删的名字、同名两条都不建;原话不动;再存不再新增
+[1A[2K[77/183] e2e/feedback-lines.spec.ts:201:3 › 反馈一行一行写、行首挂 node(new_step + 手写 mapping,CRNC) › 起一行:挂一个 node、再挂第二个,Shift+Enter 另起一行再挂别的,写字,Enter 存;块字段与后端同一批 hit 取出的逐键相同;刷新后原样
+[1A[2K[78/183] e2e/feedback-atom-peek.spec.ts:378:3 › 对照窗(new_step + 手写 mapping,CRNC 与 AAPL) › 拖页头移动、拖右下角调大小、滚轮缩放、拖动平移;关掉重开、刷新后重开,位置与大小照旧
+[1A[2K[79/183] e2e/columns.spec.ts:252:3 › 左右栏的收起与拖宽 › 右栏收着时选中框、画新框都不打开,焦点不掉进看不见的起名框;Shift+R 打开后停在 selection 页、显示那个新框
+[1A[2K[80/183] e2e/feedback-featurize.spec.ts:212:3 › 特征化(CRNC,annotate) › 新标一个还没有的说法:存时多一条只有名字的特征;只改字再存不再新增
+[1A[2K[81/183] e2e/feedback-atoms.spec.ts:243:3 › 原话里嵌原子(new_step + 手写 mapping,CRNC) › 只能整个删:Backspace 整删、Ctrl+Z 整个回来;点进原子吸到边上;从原子中间拖选包住整个原子;长句滚动时两层对得上
+[1A[2K[82/183] e2e/feedback-deny-add.spec.ts:266:3 › 行首的否认、补认、买点 node、见到的段的退路 › 已存着的补认:add 亮着、日期在;点日期重新拖一段,Esc 只退出等待;点掉存后那份记录没了
+[1A[2K[83/183] e2e/feedback-cuts.spec.ts:284:3 › 行首拨两头,写出切法记录 › 删反馈:切法记录还在,提示条写 annotated cut kept
+[1A[2K[84/183] e2e/feedback-stretch.spec.ts:201:3 › 现象时段与 dates › +stretch 拖一段存下;点一根 = 一天;到当天存成起点加 to_day;刷新后原样,主图顶上画着
+[1A[2K[85/183] e2e/feedback-featurize.spec.ts:232:3 › 特征化(CRNC,annotate) › 特征页列出全部、有没有主动引用的 merge 都能选;侧栏组头的 rename 能点
+[1A[2K[86/183] e2e/feedback-featurize.spec.ts:246:3 › 特征化(CRNC,annotate) › all to text:确认行各类处数;主动引用退回、自动匹配关掉、盲看标记原样;没标的不算、亲手标了才算;undo 一起恢复;特征页重新打开
+[1A[2K[87/183] e2e/columns.spec.ts:288:3 › 左右栏的收起与拖宽 › 只藏不拆:charts 页的滚动位置、note 打了一半的字都留着;左栏收着时 PageUp / PageDown 照样换图
+[1A[2K[88/183] e2e/feedback-groups.spec.ts:226:3 › 侧栏 feedback 页按特征分组(new_step + 手写 mapping,CRNC) › 点行跳 compare:从 AAPL 的 annotate 点 feature:回吐过半 组里那一处,切进 compare 打开 CRNC、选中它
+[1A[2K[89/183] e2e/feature-name-def.spec.ts:384:3 › 名字加定义的那一块:四处都能改名、改定义(new_step + 手写 mapping,CRNC) › 5. 反馈面板开着、原话里标着「派发」:def 面板 rename,Esc 什么都不改、Enter 改成「派发2」,都不存不关、焦点回原行;存后是「派发2」
+[1A[2K[90/183] e2e/feedback-atom-to-text.spec.ts:354:3 › 原子退回普通文字(new_step + 手写 mapping,CRNC) › locate:从面板定位到侧栏那一组,面板不关;rename 面板开着时也点得了、面板不关
+[1A[2K[91/183] e2e/feedback-verdicts.spec.ts:217:3 › 反馈状态按逐天判断定颜色(new_step + 手写 mapping,CRNC) › 三档:接口、图上记号、悬停、侧栏同一个说法;牵出的 hit 与后端判法同一批
+[1A[2K[92/183] e2e/columns.spec.ts:332:3 › 左右栏的收起与拖宽 › 记忆:收起状态和三份宽度在换股、切档、刷新后都还在,三份宽度互不影响
+[1A[2K[93/183] e2e/feedback-cuts.spec.ts:300:3 › 行首拨两头,写出切法记录 › 开口端:整族的新平台终点各不相同,块上写 …;第一次拨从第一个买点日那段的终点起
+[1A[2K[94/183] e2e/feedback-deny-add.spec.ts:305:3 › 行首的否认、补认、买点 node、见到的段的退路 › 买点 node(today)只能挂:拨不动,悬停指向正样本,没有 deny / add;存下来没有它的切法记录
+[1A[2K[95/183] e2e/feedback-groups.spec.ts:244:3 › 侧栏 feedback 页按特征分组(new_step + 手写 mapping,CRNC) › 收起与展开:初始都展开;全收后选中的一处在收起的组里不展开、描粗边;点开的一组刷新后还开着;开着面板点它不关面板;全展全收
+[1A[2K[96/183] e2e/feedback-exit-one-place.spec.ts:288:3 › 逐处退出(new_step + 手写 mapping,CRNC) › 自动匹配上的字:to text 这一处退出、别处照认;改旁边的字仍退着;恢复后又照认
+[1A[2K[97/183] e2e/feedback-atom-peek.spec.ts:437:3 › 对照窗(new_step + 手写 mapping,CRNC 与 AAPL) › 读不到行情:窗里写明原因,面板照旧开着;翻到别处照常画图
+[1A[2K[98/183] e2e/feedback-cuts.spec.ts:324:3 › 行首拨两头,写出切法记录 › 点事件 node 起止一起挪;×n 换到第二组后拨的是第二组
+[1A[2K[99/183] e2e/feature-name-def.spec.ts:457:3 › 名字加定义的那一块:四处都能改名、改定义(new_step + 手写 mapping,CRNC) › 6. 样本原话、pattern 定义里的 def 面板:rename 改名(草稿没改过、改过两种),Enter、Esc 不存不丢草稿
+[1A[2K[100/183] e2e/feedback-deny-add.spec.ts:329:3 › 行首的否认、补认、买点 node、见到的段的退路 › 退路 ①:当前版这一处不买、有候选:块来自候选,存下的来源与重开显示一致
+[1A[2K[101/183] e2e/feedback.spec.ts:487:3 › 反馈(new_step + 手写 mapping,CRNC) › 反馈带三种颜色、会话标签、侧栏排序;annotate 下只有侧栏 feedback 页、app 下没有反馈;Shift+F 只在 compare 生效
+[1A[2K[102/183] e2e/feedback-hints.spec.ts:293:3 › 提示列表、整行挑选与共享的一行(new_step + 手写 mapping,CRNC) › 从另一只股票挑一整行:行首取这一处的段、别的股票的日期标出;头一回共享两处一起带上;改字出 all / only this,only this 另立
+[1A[2K[103/183] e2e/feedback-lines.spec.ts:250:3 › 反馈一行一行写、行首挂 node(new_step + 手写 mapping,CRNC) › 只写一句、不挂 node:按键和以前一样,存成一段 note(没有 nodes、lines)
+[1A[2K[104/183] e2e/fold-rows.spec.ts:58:1 › 族行、当前日竖线、←/→ 与 Esc
+[1A[2K[105/183] e2e/hit-event-disambig.spec.ts:57:1 › 选中一个东西 → 显示栏写它是什么;选中的是共用的 event 时 ← / → 键槽写 into buys ×n,→ 进到其中一天
+[1A[2K[106/183] e2e/columns.spec.ts:382:3 › 左右栏的收起与拖宽 › 图:收起左右栏前后日期范围不变、框和三角仍对着 K 线;拖边不平移、不画框,点亮的 box 还亮着
+[1A[2K[107/183] e2e/feedback-groups.spec.ts:307:3 › 侧栏 feedback 页按特征分组(new_step + 手写 mapping,CRNC) › 组内「各处一起改」:点共享行那组里一处的 edit,改字选 all,两处一批改齐,还是一组、组头的字跟着变
+[1A[2K[108/183] e2e/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX)
+[1A[2Ke2e/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX)
+Traceback (most recent call last):
+
+
+[1A[2K  File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py", line 112, in <module>
+
+
+[1A[2K    main()
+
+
+[1A[2K  File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py", line 83, in main
+
+
+[1A[2K    per_pattern_out = _analyze_symbol(spec, params, symbol)
+
+
+[1A[2K                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py", line 63, in _analyze_symbol
+    win = pd.read_pickle(pkl_path).reset_index()
+          ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/.venv/lib/python3.12/site-packages/pandas/io/pickle.py", line 185, in read_pickle
+    with get_handle(
+         ^^^^^^^^^^^
+  File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/.venv/lib/python3.12/site-packages/pandas/io/common.py", line 882, in get_handle
+    handle = open(handle, ioargs.mode)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/yu/PycharmProjects/Trade_Strategy-02-inventory/datasets/pkls/DGNX.pkl'
+
+
+[1A[2K[109/183] e2e/feedback-deny-add.spec.ts:349:3 › 行首的否认、补认、买点 node、见到的段的退路 › 退路 ②③:没有候选:基准 node 退到存下的段(old);新平台空白(none),没有 deny、也没有 add;存下的来源与显示一致
+[1A[2K  2) e2e/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX) 
+
+    Error: Command failed: uv run python path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py /tmp/path2-e2e-20261211T122652-1318749/backend-2HXIhY/outputs
+
+      32 |
+      33 | useBackend((b) => {
+    > 34 |   execFileSync(
+         |   ^
+      35 |     'uv', ['run', 'python', 'path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py', b.outputs],
+      36 |     { cwd: REPO_ROOT, stdio: 'inherit' },
+      37 |   )
+        at setup (/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/miss-detection-walkthrough.spec.ts:34:3)
+        at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotateHelpers.ts:96:11
+
+    Error Context: test-results/20261211T122652-1318749/miss-detection-walkthrough-6d6e1-ard-出-gate-失败-attempt-DGNX-/error-context.md
+
+    Error Context: test-results/20261211T122652-1318749/miss-detection-walkthrough-6d6e1-ard-出-gate-失败-attempt-DGNX-/error-context.md
+
+
+[1A[2K[110/183] e2e/miss-detection-walkthrough.spec.ts:205:1 › 入口 B · 拓扑面板点 burst→tb edge → PairListCard 出 miss_reasons 分布(LIXT)
+[1A[2K[111/183] e2e/miss-detection-walkthrough.spec.ts:225:1 › 入口 D · shift+click burst+tb marker → PairDetailCard 出 4 subcheck(LIXT)
+[1A[2K[112/183] e2e/miss-detection-walkthrough.spec.ts:245:1 › 入口 D · 反向 shift+click(tb → burst)→ auto swap 提示 + 撤回按钮(LIXT)
+[1A[2K[113/183] e2e/miss-detection-walkthrough.spec.ts:274:1 › 入口 E · scan-top-miss workflow → markdown 榜含 DGNX
+[1A[2K[114/183] e2e/feedback-stretch.spec.ts:280:3 › 现象时段与 dates › 等你拖一段时按 Esc 只退出等待、面板还开着、什么都没挂上;再按 Esc 才关面板
+[1A[2K[115/183] e2e/feedback-lines.spec.ts:263:3 › 反馈一行一行写、行首挂 node(new_step + 手写 mapping,CRNC) › 旧反馈在新面板里改(D11):只改字仍是旧形状;挂了行首拆成行、原来点出的单独摆着自己挂、没挂上的提示;共享的旧 issue 那一处离开、别处不动
+[1A[2K[116/183] e2e/pattern-definition-mentions.spec.ts:143:3 › pattern 定义里主动引用特征(CRNC,annotate) › 1. 原话编辑器,没有行首与现象时段;标「站上新平台」存后纯文字不变、另存带引用的各行,刷新后是主动引用
+[1A[2K[117/183] e2e/columns.spec.ts:431:3 › scan 档扫描列表 › 左栏收着时,scan 档扫描列表的 PageUp / PageDown 照样换图
+[1A[2K[118/183] e2e/rename-with-drafts.spec.ts:199:3 › 写着草稿时改名(new_step + 手写 mapping,CRNC) › 1. 面板开着时组头 rename:草稿跟着换、面板不关、Enter 只管改名、焦点回原行;存时不问 all / only this
+[1A[2K[119/183] e2e/feedback-atoms.spec.ts:308:3 › 原话里嵌原子(new_step + 手写 mapping,CRNC) › 模拟组字:原子紧前、紧后、两个原子之间组字,字落在原子外;组字中 Enter 不存、Esc 不关面板
+[1A[2K[120/183] e2e/annotate-rally-random.spec.ts:265:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在
+[1A[2K[121/183] e2e/hit-event-disambig.spec.ts:97:1 › Esc 往外退一层,退到头再按才清空:显示栏九格写回 —,条本身留着
+[1A[2K[122/183] e2e/feedback-stretch.spec.ts:295:3 › 现象时段与 dates › 拨过一头的块上没有 to stretch;要改说位置:Backspace 撤回那一头,再 +stretch 拖一段
+[1A[2K[123/183] e2e/fold-rows.spec.ts:167:1 › 点一格:选中那个 event、粗框、当前日;点共用的阶跃格:选中的是这个 event、用到它的几次照常
+[1A[2K[124/183] e2e/sample-note.spec.ts:256:3 › 正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC) › 反馈里拨、正样本里接着拨是同一份切法记录;没有现象时段按钮;焦点在行首日期上时全局快捷键不生效
+[1A[2K[125/183] e2e/scan-tier.spec.ts:95:3 › 顶栏 mode 四档与 scan 档 › 没加载扫描时 scan 落在 no_scan;进出 scan 时股票照规矩带
+[1A[2K[126/183] e2e/pattern-definition-mentions.spec.ts:167:3 › pattern 定义里主动引用特征(CRNC,annotate) › 2. 「放量」to text:这一处不算、纯文字照旧;改旁边的字仍退着;会话那一头不再因这一处用到放量
+[1A[2K[127/183] e2e/hit-event-disambig.spec.ts:128:1 › 切股清空选中
+[1A[2K  3) e2e/annotate-rally-random.spec.ts:265:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m217[39m
+    Received: [31m213[39m
+
+      277 |     await page.getByTestId('mode-scan').click()
+      278 |     await expect(wrap).toBeVisible()
+    > 279 |     expect(await wrap.evaluate(el => el.scrollTop)).toBe(y)
+          |                                                     ^
+      280 |   })
+      281 | })
+      282 |
+        at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:279:53
+
+    Error Context: test-results/20261211T122652-1318749/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md
+
+    Error Context: test-results/20261211T122652-1318749/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md
+
+
+[1A[2K[128/183] e2e/shift-copy-dates.spec.ts:175:3 › 主图上按住 Shift 复制一天、一段(四档) › annotate、compare:Shift+点 / 拖复制,选中与视窗不变;box、feedback 工具亮着照样复制;不按 Shift 照旧平移、取消选中
+[1A[2K[129/183] e2e/sidebar-chart-focus.spec.ts:69:1 › 侧栏 hits 列表点一行:选中这次 hit,只这一行黑粗边、蓝条;图上粗框在它那一格位,一族一行底线
+[1A[2K[130/183] e2e/tip-lang.spec.ts:73:3 › 悬停说明的语言开关 › annotate:顶栏与标注轨的悬停切到 zh,按钮的字不变;刷新仍是 zh;切回 en 恢复
+[1A[2K[131/183] e2e/fold-rows.spec.ts:252:1 › 副图竖直放大:副图变高、主图变矮;族行数不变、行高按倍数变
+[1A[2K[132/183] e2e/feedback-exit-one-place.spec.ts:334:3 › 逐处退出(new_step + 手写 mapping,CRNC) › 主动引用(有同名特征):to text 后字留着、不是主动引用、也没被认回去;Ctrl+Z 恢复;存下 prior atom
+[1A[2K[133/183] e2e/feedback-hints.spec.ts:349:3 › 提示列表、整行挑选与共享的一行(new_step + 手写 mapping,CRNC) › 共享的一行:挑来没改直接存;改字后 all 各处一批改齐(行首各管各的);内容没变不问
+[1A[2K[134/183] e2e/pattern-definition-mentions.spec.ts:191:3 › pattern 定义里主动引用特征(CRNC,annotate) › 3. 只改字、没标没退:批次里那条 op 只有 name、definition,没有新键
+[1A[2K[135/183] e2e/def-in-lines-editor.spec.ts:173:3 › 原话里的引用:在定义面板里看、写、改定义(new_step + 手写 mapping,CRNC) › 1. 新标的说法写下定义就建出特征,反馈没存;取消反馈后特征与定义都在(words 段、[ 挑得到)
+[1A[2K[136/183] e2e/definition-panel.spec.ts:205:3 › 定义面板;「[」特征列表每条一行(new_step + 手写 mapping,CRNC) › 对照记录:打 [ 列出的次序、筛出的次序;边打字与挂着 node 时的提示外观
+[1A[2K  4) e2e/feedback.spec.ts:487:3 › 反馈(new_step + 手写 mapping,CRNC) › 反馈带三种颜色、会话标签、侧栏排序;annotate 下只有侧栏 feedback 页、app 下没有反馈;Shift+F 只在 compare 生效 
+
+    Error: [2mexpect([22m[31mlocator[39m[2m).[22mtoBeVisible[2m([22m[2m)[22m failed
+
+    Locator: locator('body > div').filter({ hasText: 'nodes: plateau' }).first()
+    Expected: visible
+    Timeout: 5000ms
+    Error: element(s) not found
+
+    Call log:
+    [2m  - Expect "toBeVisible" with timeout 5000ms[22m
+    [2m  - waiting for locator('body > div').filter({ hasText: 'nodes: plateau' }).first()[22m
+
+
+      573 |     await page.mouse.move(plainMark.x + plainMark.w / 2, plainMark.y + plainMark.h / 2)
+      574 |     const tipPlain = page.locator('body > div').filter({ hasText: 'nodes: plateau' })
+    > 575 |     await expect(tipPlain.first()).toBeVisible()
+          |                                    ^
+      576 |     await expect(tipPlain.first()).toContainText('nodes: plateau')
+      577 |     await expect(tipPlain.first()).not.toContainText(/answer|off_pattern|note:|undefined/)
+      578 |     await page.mouse.move(10, 10)
+        at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/feedback.spec.ts:575:36
+
+    Error Context: test-results/20261211T122652-1318749/feedback-反馈-new-step-手写-ma-626aa-下没有反馈-Shift-F-只在-compare-生效/error-context.md
+
+    Error Context: test-results/20261211T122652-1318749/feedback-反馈-new-step-手写-ma-626aa-下没有反馈-Shift-F-只在-compare-生效/error-context.md
+
+
+[1A[2K[137/183] e2e/feedback.spec.ts:641:3 › 反馈(new_step + 手写 mapping,CRNC) › 点 ▼ / 格 / 族 / 记号只选中,Enter 或显示栏 feedback 弹面板(竖带、默认落点、拖页头;一打开就是 issues / nodes / note);不抢焦点、Esc 先关面板、点别处关、按钮上 Enter 也保存;只点 node 不写 note 存不了;同范围打开那条、改、删与撤销;选中的框被取消;node 按钮悬停 band 加亮
+[1A[2K[138/183] e2e/pattern-definition-mentions.spec.ts:203:3 › pattern 定义里主动引用特征(CRNC,annotate) › 4. 改名:确认里 pattern_definition 一项;定义里主动引用的字换了、纯文字跟着变;没标的同样的字不动
+[1A[2K[139/183] e2e/sidebar-chart-focus.spec.ts:92:1 › 点 ▼ 选中叠着几次的那一天:这天几行黑粗边、蓝条只挂 ↓ 第一个;↓ 进到其中一次只剩那一行
+[1A[2K[140/183] e2e/pattern-definition-mentions.spec.ts:225:3 › pattern 定义里主动引用特征(CRNC,annotate) › 5. all to text:确认行有 pattern_definition 一项;定义里的主动引用退回普通的字、纯文字不变
+[1A[2K[141/183] e2e/feedback-stretch.spec.ts:343:3 › 现象时段与 dates › dates:收起日期前后存下的记录除显示开关外逐键不变;切法记录逐键不变;再展开与最初相同
+[1A[2K[142/183] e2e/tip-lang.spec.ts:114:3 › 悬停说明的语言开关 › compare:feedback 面板行首上 deny 的悬停切到 zh 变中文,按钮的字不变
+[1A[2K[143/183] e2e/sidebar-chart-focus.spec.ts:113:1 › 图上点一格:hits 列表上它牵出的行挂蓝条、没有黑粗边;→ 走进买点日后这天的行黑粗边
+[1A[2K[144/183] e2e/feedback-panel-keep.spec.ts:184:3 › 反馈面板开着时草稿不丢 › 平移、缩放、副图滚动、Shift 复制都不关面板、草稿原样;平移完接着打字;点别处照旧关、不存
+[1A[2K[145/183] e2e/pattern-definition-mentions.spec.ts:238:3 › pattern 定义里主动引用特征(CRNC,annotate) › 6. 合并:预览有 pattern_definition 一项、点得了;定义里的字换成留下那个的名字;刷新后 unmerge 逐字恢复
+[1A[2K[146/183] e2e/scan-tier.spec.ts:139:3 › 顶栏 mode 四档与 scan 档 › 扫描专用的按键与控件在前三档不起作用、scan 档照旧;休眠草稿横幅不出现在 compare
+[1A[2K[147/183] e2e/rename-with-drafts.spec.ts:240:3 › 写着草稿时改名(new_step + 手写 mapping,CRNC) › 2. Esc 取消不存、焦点回原行;改名后 undo:存下的与草稿都换回,又打的字还在;改名后取消反馈:特征仍是新名字
+[1A[2K[148/183] e2e/shift-copy-dates.spec.ts:271:3 › 主图上按住 Shift 复制一天、一段(四档) › app、scan:Shift+点 / 拖复制,选中与视窗不变;「框选」亮着不发查询;Shift+点记号照旧配对查询
+[1A[2K[149/183] e2e/pattern-definition-mentions.spec.ts:262:3 › pattern 定义里主动引用特征(CRNC,annotate) › 7. 会话代写定义的脚本改掉一句:别处的主动引用原样在,存储不拒收,页面照样显示
+[1A[2K[150/183] e2e/feedback-exit-one-place.spec.ts:357:3 › 逐处退出(new_step + 手写 mapping,CRNC) › 共享的一行上退出后保存:问 all / only this,all 两处一批改齐
+[1A[2K[151/183] e2e/definition-panel.spec.ts:237:3 › 定义面板;「[」特征列表每条一行(new_step + 手写 mapping,CRNC) › 每条一行;定义面板跟着选中的那一条,长了能滚;鼠标移过去换、移进面板不关;拖开后留着只换内容;接着打字照筛;挑了随列表关
+[1A[2K[152/183] e2e/rename-with-drafts.spec.ts:282:3 › 写着草稿时改名(new_step + 手写 mapping,CRNC) › 3. 草稿开着时打已有的名字:merge 灰、悬停写先存或关掉;all to text 照旧灰
+[1A[2K[153/183] e2e/sample-note.spec.ts:331:3 › 正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC) › 整行挑来是复制:只记出处、不带共享标识,存的时候不问 all / only this,源头反馈不动
+[1A[2K[154/183] e2e/feedback-panel-keep.spec.ts:312:3 › 反馈面板开着时草稿不丢 › 焦点在面板里:Delete、PageUp / PageDown、Shift+F / Shift+B、空格只作用于面板;离开面板后照旧
+[1A[2K[155/183] e2e/feedback-hints.spec.ts:386:3 › 提示列表、整行挑选与共享的一行(new_step + 手写 mapping,CRNC) › 只有这一处的共享行:改字直接存,共享标识留着、不问;组字中不弹提示,上屏后才弹
+[1A[2K[156/183] e2e/def-in-lines-editor.spec.ts:211:3 › 原话里的引用:在定义面板里看、写、改定义(new_step + 手写 mapping,CRNC) › 2. 新标、点开 def 不写、取消:特征清单一字不差
+[1A[2K[157/183] e2e/feedback-exit-one-place.spec.ts:375:3 › 逐处退出(new_step + 手写 mapping,CRNC) › 正样本 note 里退出、存、重读后是退出
+[1A[2K[158/183] e2e/definition-panel.spec.ts:374:3 › 定义面板;「[」特征列表每条一行(new_step + 手写 mapping,CRNC) › 作答面板拖到窗口右边缘再打 [:定义面板出现在列表左侧,整块在窗口里,压在图上面
+[1A[2K[159/183] e2e/rename-with-drafts.spec.ts:301:3 › 写着草稿时改名(new_step + 手写 mapping,CRNC) › 4. 样本 note 有没存的改动、反馈面板又开着:改名后两样都换
+[1A[2K[160/183] e2e/def-in-lines-editor.spec.ts:225:3 › 原话里的引用:在定义面板里看、写、改定义(new_step + 手写 mapping,CRNC) › 3. 只读带 ✎、滚到最后一行;换到别处引用;写没定义的;拖开后打字;✎ 加一条;Esc 放弃;取消反馈后改动都在
+[1A[2K[161/183] e2e/feedback-panel-keep.spec.ts:406:3 › 反馈面板开着时草稿不丢 › Esc 关面板、不存;Shift+L / Shift+R 改栏宽时面板还开着、在视口里,焦点在面板里时不收栏
+[1A[2K[162/183] e2e/definition-panel.spec.ts:409:3 › 定义面板;「[」特征列表每条一行(new_step + 手写 mapping,CRNC) › 右栏样本原话里打 [:定义面板翻到列表左侧盖在图上,压得过图
+[1A[2K[163/183] e2e/sample-note.spec.ts:365:3 › 正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC) › Esc 逐层退:先收起提示,再丢掉没存的改动、焦点离开
+[1A[2K[164/183] e2e/rename-with-drafts.spec.ts:325:3 › 写着草稿时改名(new_step + 手写 mapping,CRNC) › 5. 正写着 pattern 定义时去 features 页改名:先存下的那份和改名不打架,定义里最后只有新名字
+[1A[2K[165/183] e2e/sample-note.spec.ts:385:3 › 正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC) › annotate 下:行首照样显示、拨不动,只有挂着的 node;只改字照样能存,行首与切法记录不变
+[1A[2K[166/183] e2e/def-in-lines-editor.spec.ts:315:3 › 原话里的引用:在定义面板里看、写、改定义(new_step + 手写 mapping,CRNC) › 4. D13:新标的字和已有特征同名,面板就是它,写下的定义落在它上面,没有多建
+[1A[2K[167/183] e2e/rename-with-drafts.spec.ts:346:3 › 写着草稿时改名(new_step + 手写 mapping,CRNC) › 6. 面板开着时翻到 features 页点 rename 改名:面板不关、草稿跟着换、焦点回原行
+[1A[2K[168/183] e2e/feedback.spec.ts:974:3 › 反馈(new_step + 手写 mapping,CRNC) › 双击 ▼ / 族 / 反馈记号 = 选中再按 Enter:直接弹对它的面板;面板开着时双击另一个 ▼ 换成它的;双击 event、K 线不弹(之前选中着 ▼ 也不弹)
+[1A[2K[169/183] e2e/sample-note.spec.ts:410:3 › 正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC) › 行首的 add:没买到那天的 none 块有 add、买点 node 没有;拖一段给日期、焦点还回原话,Enter 存成补认;点掉存后没了
+[1A[2K[170/183] e2e/def-in-lines-editor.spec.ts:330:3 › 原话里的引用:在定义面板里看、写、改定义(new_step + 手写 mapping,CRNC) › 5a. 样本原话里同样有 def:新标的说法写下定义就建出特征;格里 Enter、Esc 不存、不丢样本的草稿
+[1A[2K[171/183] e2e/def-in-lines-editor.spec.ts:364:3 › 原话里的引用:在定义面板里看、写、改定义(new_step + 手写 mapping,CRNC) › 5b. pattern 定义里同样有 def:新标的说法写下定义就建出特征;格里 Enter、Esc 不存、不丢定义的草稿
+[1A[2K[172/183] e2e/def-in-lines-editor.spec.ts:394:3 › 原话里的引用:在定义面板里看、写、改定义(new_step + 手写 mapping,CRNC) › 6. 不写定义照常保存:补建的特征只有名字
+[1A[2K[173/183] e2e/feedback.spec.ts:1028:3 › 反馈(new_step + 手写 mapping,CRNC) › feedback 工具:点亮与熄灭;没有买点的范围不弹、提示 no buy in range;拖完松手面板还在;拖竖带的边把以前存下的带 dag 的那条改成 range
+[1A[2K[174/183] e2e/def-in-lines-editor.spec.ts:404:3 › 原话里的引用:在定义面板里看、写、改定义(new_step + 手写 mapping,CRNC) › 7. 重做 1 并保存反馈:这个名字的特征仍只有一条
+[1A[2K[175/183] e2e/sample-note.spec.ts:469:3 › 正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC) › 已存着的补认:有事件的块本来没有 add;块现在有事件也照样亮着、日期在;点掉存后那份没了
+[1A[2K[176/183] e2e/sample-note.spec.ts:494:3 › 正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC) › 补认各说各的:两个 app 什么都没认出的正样本,第二个上 add 不亮、不带第一个的日期;各补各的、存得下,各显示在自己的样本上
+[1A[2K[177/183] e2e/feedback.spec.ts:1148:3 › 反馈(new_step + 手写 mapping,CRNC) › 侧栏点行跳到 compare、竖线停在范围起点并选中那条;落在 compare 的链接;落不成时提示;行上 delete
+[1A[2K[178/183] e2e/sample-note.spec.ts:534:3 › 正样本的 note 接新编辑器(new_step + 手写 mapping,CRNC) › 拿掉重挂:块按当前版重取、带上基准 event 起止,说它的那个样本上补认照样亮着、点得掉
+[1A[2K[179/183] e2e/feedback.spec.ts:1221:3 › 反馈(new_step + 手写 mapping,CRNC) › annotate 下侧栏 feedback 页:不进 compare 也取到状态,点行切进 compare;刷新后回到 compare、那只股票、feedback 页
+[1A[2K[180/183] e2e/feedback.spec.ts:1248:3 › 反馈(new_step + 手写 mapping,CRNC) › 删样本:有只服务它的框时先问 yes / no / cancel;删除可撤最近一次
+[1A[2K[181/183] e2e/feedback.spec.ts:1305:3 › 反馈(new_step + 手写 mapping,CRNC) › 长 note 与 node:只点 node 不写 note 存不了;note 换行长高;记号上写 node 名;卡片 edit 打开预填面板;选中的竖带
+[1A[2K[182/183] e2e/feedback.spec.ts:1535:3 › 反馈(new_step + 手写 mapping,CRNC) › issue 复用:跨股票挑一条共享(以前存下的也能挑);改字后 all / only this;没写 note 的要先补;再点一次不再共享;侧栏分组
+[1A[2K[183/183] e2e/feedback.spec.ts:1811:3 › 反馈(new_step + 手写 mapping,CRNC) › 以前存下的记录:卡片 edit 改一条(保存后不带 answer);没写 note 的不补存不了;撤销删除照原值或照同一个 issue 的别处写回
+[1A[2K  4 failed
+    e2e/annotate-rally-random.spec.ts:202:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 
+    e2e/annotate-rally-random.spec.ts:265:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 
+    e2e/feedback.spec.ts:487:3 › 反馈(new_step + 手写 mapping,CRNC) › 反馈带三种颜色、会话标签、侧栏排序;annotate 下只有侧栏 feedback 页、app 下没有反馈;Shift+F 只在 compare 生效 
+    e2e/miss-detection-walkthrough.spec.ts:164:1 › 入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失败 attempt(DGNX) 
+  1 skipped
+  4 did not run
+  174 passed (3.5m)
