@@ -1,0 +1,42 @@
+== pre 2026-12-11T07:02:55-05:00
+commit b06ca86548ef93ac2222c86d174320777feb10dc
+git-status-porcelain-sha1 d3c1710dac10 lines=1
+vite-cache present
+uptime  07:02:55 up  8:03,  1 user,  load average: 0.08, 0.21, 0.66
+free                total        used        free      shared  buff/cache   available
+free Mem:           31870        4019       20447          49        7790       27850
+free Swap:           8191           0        8191
+-- 别的测试进程（playwright / pytest / vitest / run_suite / vite 开发服务；不含本遍 scope）
+-- CPU 占用前 10 的进程
+   2138  9.2   28973 Xorg
+   2530  7.7   28950 ToDesk
+  15503  3.6   13866 claude
+   1914  3.2   28979 ToDesk_Service
+   2370  2.4   28960 gnome-shell
+1114237  2.0    5222 claude
+  10647  1.9   13905 ghostty
+   3404  0.6   28939 verge-mihomo
+   2061  0.3   28974 syncthing
+  26272  0.2   13779 ibus-engine-rim
+unit pt02-smoke-1796990575 args e2e/scan-tier.spec.ts e2e/annotate-rally-random.spec.ts --workers=2
+exit 1 wall_sec 53.747989573
+== post 2026-12-11T07:03:49-05:00
+commit b06ca86548ef93ac2222c86d174320777feb10dc
+git-status-porcelain-sha1 d3c1710dac10 lines=1
+vite-cache present
+uptime  07:03:49 up  8:04,  1 user,  load average: 1.19, 0.51, 0.74
+free                total        used        free      shared  buff/cache   available
+free Mem:           31870        4317       20143          49        7796       27552
+free Swap:           8191           0        8191
+-- 别的测试进程（playwright / pytest / vitest / run_suite / vite 开发服务；不含本遍 scope）
+-- CPU 占用前 10 的进程
+   2138  9.2   29026 Xorg
+   2530  7.7   29004 ToDesk
+  15503  3.6   13920 claude
+   1914  3.2   29033 ToDesk_Service
+   2370  2.4   29014 gnome-shell
+1114237  2.0    5276 claude
+  10647  1.9   13959 ghostty
+   3404  0.6   28992 verge-mihomo
+   2061  0.3   29028 syncthing
+  26272  0.2   13833 ibus-engine-rim
