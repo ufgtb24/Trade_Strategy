@@ -2,7 +2,7 @@
 // 第 1 节「提示」、第 4 节):候选只有特征(同名的并一条,下次保存会补建的主动引用也算)和整行;挂着 node、话还空着时
 // 列这些 node 下用过的特征;敲字时先是看得见已有的(同名、名字被包含),再整行、特征,就地筛(只留含着筛的字的,
 // 筛中的那一段加粗);特征先按这个 pattern 用到没有排(用到 = mapping、样本收的框与属性、pattern 定义、样本原话、
-// 反馈原话),起名时用到的里只在反馈原话里用到的排后,同档按处数、最近用过排;整行只在同一个 pattern 里共享,
+// 反馈原话),写在反馈或样本一边时用到的里只在另一边用到的排后,同档按这一边用过的处数、最近用过排,不藏任何一条;整行只在同一个 pattern 里共享,
 // 别的 pattern 的、正样本与盲看里的只复制;正在打的那一段;别的股票的日期。特征用过几处、原话里画线的特征名都照
 // 认引用的规则(annotate/mentions.ts):提示里一个特征的处数 = 规则在同样的原话上认出它的记录数。
 import { describe, it, expect } from 'vitest'
@@ -154,13 +154,24 @@ describe('用到(同后端 used_features 的五个来源)与排法(D4、D32)', (
   const pool = pool0(st)
   const order = (items: HintItem[]) => items.map(i => i.text)
 
-  it('写原话时:用到的在前(框、属性、pattern 定义、反馈原话、mapping 都算),同档按处数、最近、字', () => {
-    const got = triggerHints(pool, ctx([], { mapped: new Set(['w-7']) }), '')
+  it('写 pattern 定义时两档:用到的在前(框、属性、pattern 定义、反馈原话、mapping 都算),同档按全部原话里的处数、最近、字', () => {
+    const got = triggerHints(pool, ctx([], { mapped: new Set(['w-7']), kind: 'pattern_definition' }), '')
     // 用到:派发 2 处 → 其余 0 处,最近用到的框(横盘、缩量)在前;没用到:突破 3、回踩 1
     expect(order(got)).toEqual(['派发', '横盘', '缩量', '企稳', '放量', '突破', '回踩'])
   })
 
-  it('起名时多一层:只在反馈原话里用到的排在有框或属性(等)的后面;同档按框里加原话里的处数', () => {
+  it('写反馈时(不给 kind 也是):只在框、属性、样本原话里用到的排在用到的后面;同档按反馈原话里的处数', () => {
+    const want = ['派发', '企稳', '放量', '横盘', '缩量', '突破', '回踩']
+    expect(order(triggerHints(pool, ctx([], { mapped: new Set(['w-7']) }), ''))).toEqual(want)
+    expect(order(triggerHints(pool, ctx([], { mapped: new Set(['w-7']), kind: 'feedback' }), ''))).toEqual(want)
+  })
+
+  it('写样本原话时同起名:只在反馈原话里用到的排在后面;同档按样本原话里的处数加框数、属性数', () => {
+    expect(order(triggerHints(pool, ctx([], { mapped: new Set(['w-7']), kind: 'sample' }), '')))
+      .toEqual(['横盘', '缩量', '企稳', '放量', '派发', '突破', '回踩'])
+  })
+
+  it('起名时:只在反馈原话里用到的排在有框或属性(等)的后面;同档按框数、属性数加样本原话里的处数', () => {
     const got = namingHints(pool, ctx([], { naming: true, mapped: new Set(['w-7']) }), '').list
     expect(order(got)).toEqual(['横盘', '缩量', '企稳', '放量', '派发', '突破', '回踩'])
     // 框数一样时,最近用到的框(编号的序号大)在前
@@ -183,10 +194,41 @@ describe('用到(同后端 used_features 的五个来源)与排法(D4、D32)', (
     expect(order(triggerHints(p2, ctx(), ''))).toEqual(['缩量', '放量', '横盘'])
   })
 
-  it('这个 pattern 什么都没用过:全部特征同在一档,按全局处数排(D32)', () => {
+  it('这个 pattern 什么都没用过:全部特征同在一档,按全局这一边的处数排(D32)', () => {
+    // 写反馈:反馈原话里突破 3、派发 2、回踩 1,其余 0 按最近
     expect(order(triggerHints(pool, ctx([], { pattern: 'new' }), ''))).toEqual(['突破', '派发', '回踩', '横盘', '缩量', '企稳', '放量'])
+    // 起名:框里横盘 1、缩量 1,其余 0 按最近(突破 f-pc-6、回踩 f-pc-3、派发 f-pc-2)
     expect(order(namingHints(pool, ctx([], { pattern: 'new', naming: true }), '').list))
-      .toEqual(['突破', '派发', '回踩', '横盘', '缩量', '企稳', '放量'])
+      .toEqual(['横盘', '缩量', '突破', '回踩', '派发', '企稳', '放量'])
+  })
+})
+
+describe('写在哪一边:反馈、样本各按自己那一边用过的排,不藏', () => {
+  // 「稳定」反馈里带着否定写(还没稳定),正样本里照正面写;「持续阴跌」只在反馈里;「站上新平台」只画成框
+  const st = state([
+    chart('AAA', [
+      fb('f-pc-1', [line([{ atom: '持续阴跌' }], ['step'])]),
+      fb('f-pc-2', [line(['还没', { atom: '稳定' }], ['step'])]),
+      fb('f-pc-3', [line([{ atom: '持续阴跌' }], ['step'])]),
+    ], [smp('s-pc-4', [line([{ atom: '稳定' }, '了'], ['step'])], { members: ['b-pc-5'] }),
+        smp('s-pc-6', [line([{ atom: '稳定' }])])],
+    [bx('b-pc-5', 'w-3')]),
+  ], [{ id: 'w-1', name: '稳定' }, { id: 'w-2', name: '持续阴跌' }, { id: 'w-3', name: '站上新平台' }])
+  const pool = pool0(st)
+
+  it('写反馈:反馈里用过的在前,两边都用的照样在用到那一档;只画成框的排后;一条不少,显示的处数是全部原话里的', () => {
+    expect(pick(triggerHints(pool, ctx(), ''))).toEqual([
+      ['feature', '持续阴跌', 2], ['feature', '稳定', 3], ['feature', '站上新平台', 0]])
+  })
+
+  it('写样本原话:样本里用过的(原话、框)在前,只在反馈里用过的排后', () => {
+    expect(pick(triggerHints(pool, ctx([], { kind: 'sample' }), ''))).toEqual([
+      ['feature', '稳定', 3], ['feature', '站上新平台', 0], ['feature', '持续阴跌', 2]])
+  })
+
+  it('挂着 node、话还空着:同样按这一边的处数排', () => {
+    expect(pick(nodeHints(pool, ctx(['step'])))).toEqual([['feature', '持续阴跌', 2], ['feature', '稳定', 3]])
+    expect(pick(nodeHints(pool, ctx(['step'], { kind: 'sample' })))).toEqual([['feature', '稳定', 3], ['feature', '持续阴跌', 2]])
   })
 })
 

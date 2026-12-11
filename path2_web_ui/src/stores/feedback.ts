@@ -624,7 +624,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const allPicked = computed<FeedbackRow[]>(() => (ann.state?.charts ?? [])
     .flatMap(c => (c.feedback ?? []).filter(f => f.source === 'picked').map(feedback => ({ symbol: c.symbol, feedback }))))
   /** 交给原话编辑器的提示来源:候选、当前 pattern 与它的 mapping 写了的特征、正在改的这条(它自己的行不当整行候选);
-   *  没开面板为 null。 */
+   *  不给记录种类即反馈(特征按反馈里用过的排前,见 annotate/hints.ts「写在哪一边」)。没开面板为 null。 */
   const panelHints = computed<HintSource | null>(() => (panel.value
     ? { pool: lineDraft.hintPool.value, pattern: ann.currentPattern, mapped: lineDraft.mappedOf(ann.currentPattern),
         selfId: panel.value.editingId ?? null } : null))
