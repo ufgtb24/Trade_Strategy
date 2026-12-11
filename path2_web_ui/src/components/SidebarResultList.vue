@@ -331,7 +331,7 @@ function onArrowKey(e: KeyboardEvent) {
 // 行高按实际渲染的数据行量出(rowH),上下补白、可视行区间、PageUp / PageDown 跟随都用它。
 // 行高随字体、缩放、边框合并方式变,写死的数一旦和实际差 1 px,补白加真实行的总高就随渲染区间变:
 // 列表被 v-show 藏起时只渲染开头几行,总高缩水,浏览器把滚动位置截短,切回来就往回缩了。
-// 藏起时量出 0,保留上次量到的值;第一次量到之前(还没有数据行、jsdom)按 ROW_H_FALLBACK 估。
+// 藏起时量出 0,保留上次量到的值;第一次量到之前(还没有数据行)按 ROW_H_FALLBACK 估。
 const ROW_H_FALLBACK = 26
 const OVERSCAN = 8
 const rowH = ref(ROW_H_FALLBACK)

@@ -1,5 +1,5 @@
 /**
- * 扫描列表的虚拟滚动:藏起再显示后滚动位置不变。
+ * 扫描结果列表的虚拟滚动:藏起再显示后滚动位置不变。
  *
  * 切到前三档时 scan 档左栏被 v-show 藏起,列表按 0 高度重算、只渲染开头几行,其余用补白行撑高。
  * 补白按行高算;用的行高和实际渲染的行高差 1 px,藏起时内容总高就缩水,浏览器把滚动位置截短,
@@ -16,8 +16,8 @@ import { mount, type VueWrapper } from '@vue/test-utils'
 import SidebarResultList from '../../src/components/SidebarResultList.vue'
 import { useViewStore } from '../../src/stores/view'
 
-const ROW_H = 27
-const ROW_H_AFTER_PAD = 26.5
+const REAL_ROW_H = 27
+const REAL_ROW_H_AFTER_PAD = 26.5
 const VIEWPORT_H = 167
 const THEAD_H = 60
 const N = 500
@@ -37,7 +37,7 @@ function isDataRow(el: Element): boolean {
 
 /** 数据行在真实浏览器里的高度:紧跟补白行的那一行矮半个像素。 */
 function rowHeight(tr: Element): number {
-  return tr.previousElementSibling?.classList.contains('vpad') ? ROW_H_AFTER_PAD : ROW_H
+  return tr.previousElementSibling?.classList.contains('vpad') ? REAL_ROW_H_AFTER_PAD : REAL_ROW_H
 }
 
 function longScanFile() {
