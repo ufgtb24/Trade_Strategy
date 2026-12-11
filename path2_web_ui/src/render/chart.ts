@@ -894,10 +894,15 @@ export function buildSubOption(
   const zoomStart = zoomOverride?.start ?? (hasBuffer ? (sw!.startIdx / N) * 100 : 0)
   const zoomEnd   = zoomOverride?.end   ?? (hasBuffer ? ((sw!.endIdx + 1) / N) * 100 : 100)
 
+  // 按屏幕位置翻转的提示定位(靠下翻到上方、靠右翻到左边,整个留在屏幕里):记号与族底线共用。
+  // confine 必须关:开着时 ECharts 会把定位结果再钳回副图画布,副图画布伸到屏幕外时提示框照样出屏
+  const viewportPlacement = {
+    confine: false,
+    position: opts?.getChartEl ? makeViewportAwarePosition(opts.getChartEl) : viewportAwareTooltipPosition,
+    extraCssText: 'max-height: calc(100vh - 16px); overflow-y: auto;',
+  }
   const markerTooltip = (tooltipResolver || hitLabel)
-    ? { trigger: 'item' as const, show: true, confine: false,
-        position: opts?.getChartEl ? makeViewportAwarePosition(opts.getChartEl) : viewportAwareTooltipPosition,
-        extraCssText: 'max-height: calc(100vh - 16px); overflow-y: auto;',
+    ? { trigger: 'item' as const, show: true, ...viewportPlacement,
         formatter: buildMarkerTooltipFormatter(tooltipResolver, hitLabel,
           { hits: input.hits ?? [], events: input.events ?? [], selectedHitId: input.selectedHitId ?? null }) }
     : undefined
@@ -952,12 +957,13 @@ export function buildSubOption(
     yAxis: [{ scale: true, gridIndex: 0, show: false }],
     dataZoom: [{ type: 'inside', xAxisIndex: 0, start: zoomStart, end: zoomEnd }],
     series: [
-      // 族底线(z:8,在条与格下层);透明命中区给族摘要悬停
+      // 族底线(z:8,在条与格下层);透明命中区给族摘要悬停,摘要框与记号的提示同一套翻转定位
       { type: 'custom', name: 'family-lines', xAxisIndex: 0, yAxisIndex: 0, clip: true,
         data: bundle.familyLineData,
         renderItem: makeRenderFamilyLine(bundle.familyLineData, subGeom.bandGeom, z),
         encode: { x: [0, 1] }, z: 8,
-        tooltip: { show: true, formatter: (p: any) => bundle.familyLineData[p.dataIndex]?.summary ?? '' } },
+        tooltip: { show: true, ...viewportPlacement,
+                   formatter: (p: any) => bundle.familyLineData[p.dataIndex]?.summary ?? '' } },
       // intervals (z:9):整条与格
       { type: 'custom', name: 'intervals', xAxisIndex: 0, yAxisIndex: 0, clip: true,
         data: intervalData,
@@ -1774,7 +1780,7 @@ export function buildVolumeSeriesAndYAxis(bars: Bar[], visStart: number, visEnd:
 /**
  * Viewport-aware tooltip position(borrowed from dev UI BreakoutStrategy/UI/charts/tooltip_anchor.py 思路)。
  *
- * 用于 markerTooltip 的 ECharts position 字段:显式 confine tooltip 到 window viewport,
+ * 用于 markerTooltip(及副图族底线摘要)的 ECharts position 字段:显式 confine tooltip 到 window viewport,
  * 不只 chart 矩形——ECharts 内置 confine 用的是 chart canvas 维度,当 chart_bottom == viewport_bottom
  * 时,tooltip 起点 + 尺寸仍可能出 viewport 底(R5T2 实测 90px 溢出)。
  *
@@ -1824,7 +1830,7 @@ function viewportAwareTooltipPosition(
 /**
  * Viewport-aware tooltip position factory —— 双实例架构下必须用此 factory 传入
  * 正确的源 chart element getter,否则 querySelector('[_echarts_instance_]') 返回
- * DOM 第一个匹配(通常 chartMain),副图 markerTooltip 的 flip 判定会拿到错的
+ * DOM 第一个匹配(通常 chartMain),副图 markerTooltip 与族底线摘要的 flip 判定会拿到错的
  * chartRect(cursorPageY 少了副图 top offset)导致不翻转、tooltip 超屏。
  * 逻辑与 legacy `viewportAwareTooltipPosition` 一致,只是 chartRect 源改自参数。
  */

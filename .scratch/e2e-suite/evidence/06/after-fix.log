@@ -1,0 +1,13 @@
+# 改动后：subchart-tooltip-crosshair.spec.ts 整个文件（7 例），工作区 = 提交 fb81200b + chart.ts 改动 + 测试注释
+# 族底线一例测量：hoverY=682 top=526 bottom=674 height=148 viewportH=720
+
+Running 7 tests using 1 worker
+
+[1/7] e2e/subchart-tooltip-crosshair.spec.ts:30:3 › S1 sub-outer 不再溢出 + tooltip 挂 body › hover 副图 marker → subOuter scrollHeight ≡ clientHeight + tooltip parent = body
+[2/7] e2e/subchart-tooltip-crosshair.spec.ts:57:3 › S1 sub-outer 不再溢出 + tooltip 挂 body › zoom in 后 hover 副图 marker → tooltip flip 到 marker 上方,完全在 viewport 内
+[3/7] e2e/subchart-tooltip-crosshair.spec.ts:157:3 › 族底线摘要 › 图靠近屏幕底边时用真实鼠标停在族底线上 → 摘要框整个在屏幕里
+[4/7] e2e/subchart-tooltip-crosshair.spec.ts:185:3 › S2 单 tooltip(无跨图错位) › dispatchAction showTip on chartSub → DOM 仅 1 个可见 tooltip
+[5/7] e2e/subchart-tooltip-crosshair.spec.ts:204:3 › S3 overlay 贯穿 › hover chartMain 中部 → overlay 可见 + 高度覆盖 kline-wrap-v2
+[6/7] e2e/subchart-tooltip-crosshair.spec.ts:229:3 › S3 overlay 贯穿 › hover chartSub 中部 → overlay 对称可见
+[7/7] e2e/subchart-tooltip-crosshair.spec.ts:246:3 › S3 overlay 贯穿 › 鼠标移出图 → overlay 消失
+  7 passed (12.2s)
