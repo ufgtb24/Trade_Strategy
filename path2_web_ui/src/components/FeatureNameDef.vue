@@ -20,8 +20,8 @@
 
 <script setup lang="ts">
 /**
- * 名字加定义的那一块(规格 `.scratch/feature-edit-complete/spec.md` 第二节,D8～D13):一个特征的名字、`rename`、定义,
- * 四处用的都是它——features 页每个特征一块(./FeaturesPanel.vue)、selection 页框面板里这个框的特征(./BoxPanel.vue)、
+ * 名字加定义的那一块(规格 `.scratch/feature-edit-complete/spec.md` 第二节,D8～D13):一个特征的名字、`rename`、定义。
+ * 改名和改定义都是改特征,用户在哪里看到一个特征,就在哪里两样都能改,所以四处用的是同一块,不是各处各加按钮——features 页每个特征一块(./FeaturesPanel.vue)、selection 页框面板里这个框的特征(./BoxPanel.vue)、
  * 原话里 `def` 打开的定义面板(./DefinitionPanel.vue,经 ./LinesEditor.vue)、侧栏 feedback 页特征组组头打开的定义面板
  * (./FeedbackPage.vue;那里改名照旧是组头的 `rename`,面板里不放)。
  * - 名字那一行:lead 插槽(名字前,如 features 页的小三角)、名字、`rename`、默认插槽(名字后各处自己的按钮,如 merge、⇄、
@@ -32,7 +32,8 @@
  *   - 'name':这一块是一处引用的字指的特征(定义面板),同名的特征有几条时点不了;还没有特征记录的说法改名只换开着的草稿
  *     里的字(D6,stores/annotation.ts 的 renameUnrecorded);早先存下、却没建上特征记录的(D6b)和开着的草稿里已没有它的,
  *     点不了(unrecordedRenameOff);
- *   - 不给:没有 `rename`(「[」列表里的只读面板,D12;侧栏组头打开的面板)。
+ *   - 不给:没有 `rename`。「[」列表里的只读面板(D12):那一条还没挑进原话,不在它上面改东西;侧栏组头打开的面板:组头上
+ *     就有 `rename`,面板里再放一个是同一件事的两个入口。
  * - 点 `rename` 时先叫 settle(装它的一方给):把正写着的定义照「离开就存」存给原来那个特征(D12b;还没有记录的这时建出,
  *   名字是原来的名字),返回改完、取消后焦点该还给的那一行原话。之后按 store 里此刻的特征定走哪条:有记录(含刚建出的,
  *   按名字认)走特征改名,没有的只换草稿——所以定义跟着特征走,不落在旧名上、不另建旧名的特征。

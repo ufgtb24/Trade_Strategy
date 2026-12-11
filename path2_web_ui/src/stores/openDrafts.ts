@@ -3,7 +3,8 @@
  * unmerge 与图上方的 merge … undo)、侧栏 feedback 页的 `all to text`、换成现名(`to current`),以及退回、换成现名的撤销。
  * 面板里那份草稿是按打开时存下的原话取的,这时一批改掉各处原话,之后存面板会把原来的字写回去、和刚改的记录对不上。
  * 改名和它的撤销不在其内(规格 `.scratch/feature-edit-complete/spec.md` 第一节):开着的草稿跟着改名一起换
- * (stores/annotation.ts 的「开着的草稿跟着改名」),所以不挡。
+ * (stores/annotation.ts 的「开着的草稿跟着改名」),所以不挡。合并(含改名时打了已有的名字)照旧挡:它还改框和属性、
+ * 拿掉一个特征连同它的定义,草稿怎么跟着并没定过;代价是写着反馈时要并,得先存掉反馈。
  *
  * 算开着的四样:反馈面板开着(feedback)、副图 band 上起的切法记录面板开着(cut)、选中的样本 note 有没存的改动(note)、
  * pattern 页的 definition 有没存的改动(definition)。样本 note 的草稿在选中样本时一直在,所以只算有没存的改动的;没改动的
