@@ -59,8 +59,9 @@ export async function startBackend(fill?: (dir: string) => void, mappings?: Reco
   const port = await freePort()
   const py = process.env.PATH2_E2E_PYTHON ? [process.env.PATH2_E2E_PYTHON] : ['uv', 'run', 'python']
   const proc = spawn(py[0], [...py.slice(1), join(HERE, 'annotationBackend.py'), String(port), dir, MACHINE, ...extra],
-                     { cwd: REPO, stdio: ['ignore', 'inherit', 'inherit'] })
-  // 进程号记下来:afterAll 没跑到时,globalTeardown.ts 按它关掉还活着的后端
+                     { cwd: REPO, stdio: ['ignore', 'inherit', 'inherit'], detached: true })
+  // 自成一个进程组(组号即这个进程号),关的时候连同 Python 后端、扫描子进程一起关。进程号记下来:
+  // afterAll 没跑到时,globalTeardown.ts 按它关掉还活着的后端
   writeFileSync(join(root, 'backend.pid'), String(proc.pid))
   const base = `http://127.0.0.1:${port}`
   await expect.poll(async () => {
@@ -69,9 +70,11 @@ export async function startBackend(fill?: (dir: string) => void, mappings?: Reco
   return { base, proc, root }
 }
 
+/** 关掉后端、删掉它的临时目录。整个进程组立即结束(SIGKILL):温和地关,后端会先把手上的请求做完(如新起的后端
+ *  首次整池算大涨段清单,约半分钟),在目录删掉之后又把缓存写回去。 */
 export function stopBackend(b: Backend | null) {
   if (!b) return
-  b.proc.kill()
+  try { process.kill(-b.proc.pid!, 'SIGKILL') } catch { /* 已经退出 */ }
   rmSync(b.root, { recursive: true, force: true })
 }
 
