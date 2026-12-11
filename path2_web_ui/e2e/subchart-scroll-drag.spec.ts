@@ -1,50 +1,29 @@
 import { test, expect } from '@playwright/test'
-import { baseURL } from './ports'
-import { gotoScanTier } from './scanTier'
+import { useBackend } from './annotateHelpers'
+import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
 
-// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
-// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
-// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
-// 固定 fixture:2026-06-30 17:52:56 扫描历史(outputs/path2_web/scans/20260630T175256.json)
-// 含 bottom_burst pattern 下 BTMWW(2 条 hit,event_id 前缀 bottom_burst@),用于驱动
-// candidate/disambig 相关断言。
+// 副图滚动容器与分界线拖动(压缩、上限、双击回 fit、zoom 后装饰仍在、显示栏不随滚动)。
+// 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
+// 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 2 个 hit 的(几例要选中一个 hit、看 hit 底色)。
 
-const SCAN_TS = '2026-06-30 17:52:56'
-const TICKER = 'BTMWW'
-
-test.beforeEach(async ({ page }) => {
-  await gotoScanTier(page, baseURL + '/')
-  await page.getByRole('button', { name: '打开历史' }).click()
-  await page.locator(`tr:has-text("${SCAN_TS}")`).click()
-  await page.getByRole('button', { name: 'Open' }).click()
-  await page.waitForTimeout(2500)
-
-  // 切 active pattern → bottom_burst(main select,DOM 元素固定不虚拟化,按原计划 dispatch change)
-  await page.evaluate(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement | null
-    if (!sel) return
-    sel.value = 'bottom_burst'
-    sel.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await page.waitForTimeout(300)
-
-  // 选股:直接调 view.selectSymbol(与 SidebarResultList.vue td.sym 的 click handler 同函数)
-  // 而非 DOM 查找 td 文本点击——sidebar 列表按 symbol 字母序虚拟滚动渲染(SidebarResultList.vue
-  // visibleRows = sortedRows.slice(startIdx,endIdx)),BTMWW 在本 fixture 4825 只股票中字母序
-  // 排第 715 位,不在初始可见窗口内,DOM 查找会找不到该行、click 静默 no-op。
-  await page.evaluate((sym) => {
-    ;(window as any).__e2e?.view?.selectSymbol(sym)
-  }, TICKER)
-  await page.waitForTimeout(1500)
+const SCAN_NAME = smallScanName('subchart_scroll_drag')
+let symbol = ''
+useBackend(async (b) => {
+  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
+  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 2)
 })
 
-test('main-chart + sub-chart canvases both mount', { tag: '@history-scan' }, async ({ page }) => {
+test.beforeEach(async ({ page }) => {
+  await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+})
+
+test('main-chart + sub-chart canvases both mount', async ({ page }) => {
   await expect(page.locator('.main-chart canvas')).toBeVisible()
   await expect(page.locator('.sub-inner canvas')).toBeVisible()
   await expect(page.locator('.resizable-divider')).toBeVisible()
 })
 
-test('initial sub-outer height equals subCanvasH (auto-fit)', { tag: '@history-scan' }, async ({ page }) => {
+test('initial sub-outer height equals subCanvasH (auto-fit)', async ({ page }) => {
   // 初始 subHeightOffset === null → sub-outer.clientHeight === subCanvasH
   const outerH = await page.locator('.sub-outer').evaluate((el) => (el as HTMLElement).clientHeight)
   const subCanvasH = await page.evaluate(() => {
@@ -58,7 +37,7 @@ test('initial sub-outer height equals subCanvasH (auto-fit)', { tag: '@history-s
   expect(stored === null || stored === undefined).toBe(true)
 })
 
-test('drag divider down compresses sub-outer + shows scrollbar', { tag: '@history-scan' }, async ({ page }) => {
+test('drag divider down compresses sub-outer + shows scrollbar', async ({ page }) => {
   const initialOuterH = await page.locator('.sub-outer').evaluate((el) => (el as HTMLElement).clientHeight)
   const divider = page.locator('.resizable-divider')
   const box = await divider.boundingBox()
@@ -85,7 +64,7 @@ test('drag divider down compresses sub-outer + shows scrollbar', { tag: '@histor
   expect(stored).toBeLessThan(0)
 })
 
-test('drag divider up cannot expand sub-outer beyond subCanvasH (hard cap)', { tag: '@history-scan' }, async ({ page }) => {
+test('drag divider up cannot expand sub-outer beyond subCanvasH (hard cap)', async ({ page }) => {
   // 先向下拖 100px 压缩(为 override 建立初值)
   const divider = page.locator('.resizable-divider')
   const box1 = await divider.boundingBox()
@@ -114,7 +93,7 @@ test('drag divider up cannot expand sub-outer beyond subCanvasH (hard cap)', { t
   expect(finalH).toBeLessThanOrEqual(subCanvasH)
 })
 
-test('double-click divider restores auto-fit', { tag: '@history-scan' }, async ({ page }) => {
+test('double-click divider restores auto-fit', async ({ page }) => {
   // 先压缩到 override 状态
   const divider = page.locator('.resizable-divider')
   const box = await divider.boundingBox()
@@ -138,7 +117,7 @@ test('double-click divider restores auto-fit', { tag: '@history-scan' }, async (
   expect(stored).toBeNull()
 })
 
-test('decor graphics survive zoom in (hits / bandLabels / subDivider / zebra remain in option.graphic)', { tag: '@history-scan' }, async ({ page }) => {
+test('decor graphics survive zoom in (hits / bandLabels / subDivider / zebra remain in option.graphic)', async ({ page }) => {
   // trigger dataZoom to smallest window: start=90 end=100
   await page.evaluate(() => {
     const c = (window as any).__e2e.chartSub()
@@ -167,7 +146,7 @@ test('decor graphics survive zoom in (hits / bandLabels / subDivider / zebra rem
   expect(rects.filter((r: any) => r.style?.fill === '#94a3b8')).toHaveLength(0)
 })
 
-test('walk bar sits outside sub-outer and stays put when scrolling', { tag: '@history-scan' }, async ({ page }) => {
+test('walk bar sits outside sub-outer and stays put when scrolling', async ({ page }) => {
   // 先下压副图制造滚动空间(fit 态无滚动可言;banner 已移出滚动容器)
   const divider = page.locator('.resizable-divider')
   const box = await divider.boundingBox()
@@ -208,7 +187,7 @@ test('walk bar sits outside sub-outer and stays put when scrolling', { tag: '@hi
   expect(bannerY1).toBeCloseTo(bannerY0, 0)
 })
 
-test('fit 态无滚动条:常态与选中后(显示栏写出选中的是什么)scrollHeight === clientHeight', { tag: '@history-scan' }, async ({ page }) => {
+test('fit 态无滚动条:常态与选中后(显示栏写出选中的是什么)scrollHeight === clientHeight', async ({ page }) => {
   const probe = () => page.locator('.sub-outer').evaluate((el) => {
     const e = el as HTMLElement
     return { client: e.clientHeight, scroll: e.scrollHeight }
@@ -230,7 +209,7 @@ test('fit 态无滚动条:常态与选中后(显示栏写出选中的是什么)s
   expect(withBanner.scroll).toBe(withBanner.client)
 })
 
-test('drag 后 shift+wheel:分界线随 zoom 移动、隐藏量守恒;dblclick 回 fit 且 zoom 不变', { tag: '@history-scan' }, async ({ page }) => {
+test('drag 后 shift+wheel:分界线随 zoom 移动、隐藏量守恒;dblclick 回 fit 且 zoom 不变', async ({ page }) => {
   // 起点归零:factor 若非 1.0 先点 ↺(disabled 即已是 1.0)
   const resetBtn = page.locator('.band-zoom-reset')
   if (await resetBtn.isEnabled()) {
