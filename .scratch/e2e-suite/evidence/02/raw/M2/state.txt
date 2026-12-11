@@ -1,0 +1,43 @@
+== pre 2026-12-11T07:30:24-05:00
+commit a16657e999e22b4d2b0a1da02878be035ef17ff9
+git-status-porcelain-sha1 da39a3ee5e6b lines=0（不含 .scratch）
+vite-cache present
+uptime  07:30:24 up  8:31,  1 user,  load average: 10.61, 14.54, 7.54
+free                total        used        free      shared  buff/cache   available
+free Mem:           31870        3986       20395          49        7879       27884
+free Swap:           8191           0        8191
+-- 别的测试进程（playwright / pytest / vitest / run_suite / vite 开发服务；不含本遍 scope）
+-- CPU 占用前 10 的进程
+   2138  8.7   30621 Xorg
+   2530  7.6   30599 ToDesk
+  15503  3.5   15515 claude
+   1914  3.1   30628 ToDesk_Service
+   2370  2.7   30609 gnome-shell
+1114237  1.9    6871 claude
+  10647  1.9   15554 ghostty
+   3404  0.7   30587 verge-mihomo
+   2061  0.3   30623 syncthing
+  26272  0.3   15428 ibus-engine-rim
+unit pt02-M2-1796992224 args 
+cgroup /sys/fs/cgroup/user.slice/user-1000.slice/user@1000.service/claude.slice/claude-work.slice/pt02-M2-1796992224.scope
+exit 1 wall_sec 206.114596052
+== post 2026-12-11T07:33:51-05:00
+commit a16657e999e22b4d2b0a1da02878be035ef17ff9
+git-status-porcelain-sha1 da39a3ee5e6b lines=0（不含 .scratch）
+vite-cache present
+uptime  07:33:51 up  8:34,  1 user,  load average: 12.78, 21.77, 12.53
+free                total        used        free      shared  buff/cache   available
+free Mem:           31870        4096       20267          49        7898       27774
+free Swap:           8191           0        8191
+-- 别的测试进程（playwright / pytest / vitest / run_suite / vite 开发服务；不含本遍 scope）
+-- CPU 占用前 10 的进程
+1355776  100       0 ps
+   2138  8.7   30829 Xorg
+   2530  7.6   30806 ToDesk
+  15503  3.5   15723 claude
+   1914  3.1   30835 ToDesk_Service
+   2370  2.9   30816 gnome-shell
+1114237  2.0    7078 claude
+  10647  1.9   15761 ghostty
+   3404  0.7   30795 verge-mihomo
+  26272  0.3   15635 ibus-engine-rim
