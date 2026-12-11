@@ -1,0 +1,15 @@
+== 2026-12-11T07:45:20-05:00 旧夹具脚本（326ab558 版，放在 path2_web_ui/e2e_old/fixtures/ 与原位置同深度，REPO 一样解析到仓库根）
+  File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/.venv/lib/python3.12/site-packages/pandas/io/common.py", line 882, in get_handle
+    handle = open(handle, ioargs.mode)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/yu/PycharmProjects/Trade_Strategy-02-inventory/datasets/pkls/DGNX.pkl'
+exit 1
+== 现行夹具脚本（输出目录给临时目录）
+  File "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/.venv/lib/python3.12/site-packages/pandas/io/common.py", line 882, in get_handle
+    handle = open(handle, ioargs.mode)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/yu/PycharmProjects/Trade_Strategy-02-inventory/datasets/pkls/DGNX.pkl'
+exit 1
+== 共用数据目录
+pkls_until_20251231
+ls: cannot access 'datasets/pkls': No such file or directory
