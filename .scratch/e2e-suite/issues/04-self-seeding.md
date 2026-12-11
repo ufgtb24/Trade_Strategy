@@ -1,8 +1,9 @@
 # 默认不跑的 10 个页面测试改成自带小扫描，进默认跑和清单
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 03
+Claimed: 2026-12-11 parallel-tickets ticket-04 @ worktree impl/04-self-seeding
 
 本文件中所有项目内路径均相对 repo root。
 
