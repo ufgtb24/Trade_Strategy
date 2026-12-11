@@ -1,44 +1,28 @@
 import { test, expect } from '@playwright/test'
 import { useBackend } from './annotateHelpers'
-import { gotoScanTier } from './scanTier'
+import { BOTTOM_BURST_SEED, openSmallScan, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
 
-// 后端是本文件自己起的临时后端(useBackend),扫描历史一开始是空的,所以每次都在界面上全选 pattern、按默认范围整池现扫一遍,很重:打了 @full-scan 标签,默认不跑,显式打开见 playwright.config.ts。
-useBackend()
-
-// 扫描参数已搬进 ScanConfigDialog(点顶部工具条「扫描 ⚙」打开);
-// dialog 打开时 pattern 选择默认清空,需先全选才能启用「开始扫描」。
-async function openScanDialogAndSelectAll(page: any) {
-  await page.getByRole('button', { name: /扫描 ⚙/ }).click()
-  await expect(page.locator('.pattern-list li').first()).toBeVisible({ timeout: 10_000 })
-  await page.locator('.backdrop').getByRole('button', { name: '全选' }).click()
-}
+// 种子:在自己的临时后端上经接口现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
+// 没命中为什么要报清楚见那里的说明),整个文件共用一次;种子里要有一只至少 1 个 hit 的(结果文件只收有 hit 的股票,
+// 左栏扫描列表才有股票可点)。截图写进本次运行的测试结果目录。
+//
+// 期望的 node 与漏斗行照 path2_apps/bottom_burst/dag_spec.py 现在的声明:5 个 node(bo、pk、burst、tb、tb_seg),
+// 只有一条边 burst → tb,所以有边的 burst、tb 是完整漏斗行(带 ▸),孤立的 bo、pk、tb_seg 是「原始检测」密度行。
+// 拓扑面板和右侧诊断侧栏默认收着(src/stores/panels.ts),先点图上方的 Topology、Sidebar 打开。
+const NODES = ['bo', 'pk', 'burst', 'tb', 'tb_seg']
+const EDGED = ['burst', 'tb']
+const ISOLATED = ['bo', 'pk', 'tb_seg']
+const SCAN_NAME = smallScanName('flow')
+useBackend(async (b) => {
+  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
+  await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
+})
 
 /**
- * 辅助:等待扫描并返回首只命中股的 symbol。
- * 若已有历史记录则直接复用首条,否则触发新扫描。
+ * 辅助:打开种子扫描,点左栏扫描列表的第一只股票,返回它的 symbol。
  */
 async function ensureScanLoaded(page: any) {
-  await gotoScanTier(page)
-  // pattern 已自动加载
-  await expect(page.locator('select')).toContainText('底部反转突破爆发')
-
-  // 检查是否已有历史记录(若有则直接复用)
-  await page.getByRole('button', { name: /打开历史/ }).click()
-  // wait for dialog to open
-  await expect(page.locator('.file-list, .state')).toBeVisible({ timeout: 5_000 })
-  let rowCount = await page.locator('.file-list tbody tr').count()
-  if (rowCount === 0) {
-    // 关 dialog(点 Cancel),开扫描配置 dialog 全选 pattern 后触发扫描,再开
-    await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.locator('.backdrop')).not.toBeVisible()
-    await openScanDialogAndSelectAll(page)
-    await page.getByRole('button', { name: /开始扫描/ }).click()
-    await expect(page.locator('.done')).toBeVisible({ timeout: 180_000 })
-    await page.getByRole('button', { name: /打开历史/ }).click()
-    await expect(page.locator('.file-list')).toBeVisible({ timeout: 5_000 })
-  }
-  await page.locator('.file-list tbody tr').first().click()
-  await page.getByRole('button', { name: /^Open$/ }).click()
+  await openSmallScan(page, SCAN_NAME)
 
   // 等命中列表出现
   await expect(page.getByTestId('scan-side').locator('[data-symbol]').first()).toBeVisible({ timeout: 30_000 })
@@ -46,20 +30,26 @@ async function ensureScanLoaded(page: any) {
   const firstSym = page.getByTestId('scan-side').locator('[data-symbol]').first()
   const symbol = await firstSym.getAttribute('data-symbol')
   await firstSym.click()
+  // 拓扑面板与诊断侧栏默认收着:点开(没开才点)
+  for (const key of ['topology', 'sidebar']) {
+    const btn = page.getByTestId(`panel-toggle-${key}`)
+    if (!/\bactive\b/.test((await btn.getAttribute('class')) ?? '')) await btn.click()
+    await expect(btn).toHaveClass(/\bactive\b/)
+  }
   return symbol
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 1: 基础流程 + 5-node 拓扑校验
+// Test 1: 基础流程 + 拓扑 node 校验
 // ─────────────────────────────────────────────────────────────────────────────
-test('scan → load → 5-node topology → sidebar funnel visible', { tag: '@full-scan' }, async ({ page }) => {
+test('scan → load → topology nodes → sidebar funnel visible', async ({ page }, testInfo) => {
   await ensureScanLoaded(page)
 
-  // 拓扑控制器 5 节点(down / side / bo / burst / tb)
-  await expect(page.locator('[data-node-id]')).toHaveCount(5)
+  // 拓扑控制器:声明里的每个 node 一个
+  await expect(page.locator('[data-node-id]')).toHaveCount(NODES.length)
 
   // 每个节点都存在
-  for (const nodeId of ['down', 'side', 'bo', 'burst', 'tb']) {
+  for (const nodeId of NODES) {
     await expect(page.locator(`[data-node-id="${nodeId}"]`)).toBeVisible()
   }
 
@@ -70,33 +60,31 @@ test('scan → load → 5-node topology → sidebar funnel visible', { tag: '@fu
   // 等 diag 加载完成(sidebar 出现漏斗行)
   await expect(page.locator('.funnel-row').first()).toBeVisible({ timeout: 15_000 })
 
-  // 共 5 行(对应 5 nodes)
-  await expect(page.locator('.funnel-row')).toHaveCount(5)
+  // 每个 node 一行
+  await expect(page.locator('.funnel-row')).toHaveCount(NODES.length)
 
-  // pattern nodes(down/side/burst/tb,有边): 含 ▸
-  for (const nodeId of ['down', 'side', 'burst', 'tb']) {
-    // funnel-row 按 v-for nodes 顺序渲染,找含 ▸ 的行(funnel-arrow span)
+  // 有边的 node(burst / tb): 含 ▸
+  for (const nodeId of EDGED) {
+    await expect(page.locator('.funnel-row').filter({ hasText: nodeId }).filter({ has: page.locator('.funnel-arrow') }).first()).toBeVisible()
   }
-  // 至少存在一个 funnel-arrow 元素(有边 node 的漏斗行)
-  await expect(page.locator('.funnel-arrow').first()).toBeVisible()
 
-  // bo 是 isolated node → 含 .badge("原始检测 N")
+  // 孤立 node(bo / pk / tb_seg)→ 含 .badge("原始检测 N")
   const badgeEl = page.locator('.badge').filter({ hasText: '原始检测' })
-  await expect(badgeEl).toBeVisible()
+  await expect(badgeEl).toHaveCount(ISOLATED.length)
 
   // 关 bo node → 截图核对
   await page.locator('[data-node-id="bo"]').click()
-  await page.screenshot({ path: 'e2e-bo-off.png' })
+  await page.screenshot({ path: testInfo.outputPath('e2e-bo-off.png') })
 
   // 再开 bo node
   await page.locator('[data-node-id="bo"]').click()
-  await page.screenshot({ path: 'e2e-bo-on.png' })
+  await page.screenshot({ path: testInfo.outputPath('e2e-bo-on.png') })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Test 2: level 切档(in_hit / qualified / detected)
 // ─────────────────────────────────────────────────────────────────────────────
-test('level control: detected → qualified → in_hit active class + screenshot', { tag: '@full-scan' }, async ({ page }) => {
+test('level control: detected → qualified → in_hit active class + screenshot', async ({ page }, testInfo) => {
   await ensureScanLoaded(page)
 
   const levelBar = page.locator('[data-testid="level-control"]')
@@ -117,27 +105,27 @@ test('level control: detected → qualified → in_hit active class + screenshot
   await expect(detectedBtn).toHaveClass(/active/)
   await expect(inHitBtn).not.toHaveClass(/active/)
   await expect(tracedBtn).not.toHaveClass(/active/)
-  await page.screenshot({ path: 'e2e-level-detected.png' })
+  await page.screenshot({ path: testInfo.outputPath('e2e-level-detected.png') })
 
   // 切到 qualified
   await tracedBtn.click()
   await expect(tracedBtn).toHaveClass(/active/)
   await expect(inHitBtn).not.toHaveClass(/active/)
   await expect(detectedBtn).not.toHaveClass(/active/)
-  await page.screenshot({ path: 'e2e-level-qualified.png' })
+  await page.screenshot({ path: testInfo.outputPath('e2e-level-qualified.png') })
 
   // 切回 in_hit
   await inHitBtn.click()
   await expect(inHitBtn).toHaveClass(/active/)
   await expect(tracedBtn).not.toHaveClass(/active/)
   await expect(detectedBtn).not.toHaveClass(/active/)
-  await page.screenshot({ path: 'e2e-level-in_hit.png' })
+  await page.screenshot({ path: testInfo.outputPath('e2e-level-in_hit.png') })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Test 3: 双向高亮——点 sidebar 候选表行 → selectedEventId 更新 → 截图
 // ─────────────────────────────────────────────────────────────────────────────
-test('bidirectional highlight: sidebar candidate row click → selected class + chart screenshot', { tag: '@full-scan' }, async ({ page }) => {
+test('bidirectional highlight: sidebar candidate row click → selected class + chart screenshot', async ({ page }, testInfo) => {
   await ensureScanLoaded(page)
 
   // 先切到 detected 档以确保有候选行
@@ -167,7 +155,7 @@ test('bidirectional highlight: sidebar candidate row click → selected class + 
   await expect(firstAttrRow).toHaveClass(/attr-row--selected/)
 
   // 截图:chart 上 highlight 描边应出现(白色描边 marker)
-  await page.screenshot({ path: 'e2e-highlight-selected.png' })
+  await page.screenshot({ path: testInfo.outputPath('e2e-highlight-selected.png') })
 
   // 点第二行(若存在)以测试选中切换
   const secondAttrRow = page.locator('.attr-row').nth(1)
@@ -176,30 +164,30 @@ test('bidirectional highlight: sidebar candidate row click → selected class + 
     await secondAttrRow.click()
     await expect(secondAttrRow).toHaveClass(/attr-row--selected/)
     await expect(firstAttrRow).not.toHaveClass(/attr-row--selected/)
-    await page.screenshot({ path: 'e2e-highlight-selected-2.png' })
+    await page.screenshot({ path: testInfo.outputPath('e2e-highlight-selected-2.png') })
   }
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Test 4: 漏斗 + 候选表展开——4 pattern node 行 + 1 bo 密度行 + 展开后有 clause 列
+// Test 4: 漏斗 + 候选表展开——有边 node 的漏斗行 + 孤立 node 的密度行 + 展开后有 clause 列
 // ─────────────────────────────────────────────────────────────────────────────
-test('funnel overview: 4 pattern-node rows + 1 bo badge row + expand shows clause table', { tag: '@full-scan' }, async ({ page }) => {
+test('funnel overview: pattern-node rows + isolated badge rows + expand shows clause table', async ({ page }, testInfo) => {
   await ensureScanLoaded(page)
 
   // 等 diag 加载好
   await expect(page.locator('.funnel-row').first()).toBeVisible({ timeout: 15_000 })
 
-  // 5 个 funnel-row
-  await expect(page.locator('.funnel-row')).toHaveCount(5)
+  // 每个 node 一个 funnel-row
+  await expect(page.locator('.funnel-row')).toHaveCount(NODES.length)
 
-  // 4 个 pattern node 行(含 funnel-arrow ▸)— 即有边 node
+  // 有边 node 的漏斗行(含 funnel-arrow ▸)
   const patternNodeRows = page.locator('.funnel-row').filter({ has: page.locator('.funnel-arrow') })
-  await expect(patternNodeRows).toHaveCount(4)
+  await expect(patternNodeRows).toHaveCount(EDGED.length)
 
-  // 1 个 bo 密度行(含 .badge "原始检测")
-  const boRow = page.locator('.funnel-row').filter({ has: page.locator('.badge') })
-  await expect(boRow).toHaveCount(1)
-  await expect(boRow.locator('.badge')).toContainText('原始检测')
+  // 孤立 node 的密度行(含 .badge "原始检测")
+  const isolatedRows = page.locator('.funnel-row').filter({ has: page.locator('.badge') })
+  await expect(isolatedRows).toHaveCount(ISOLATED.length)
+  for (let i = 0; i < ISOLATED.length; i++) await expect(isolatedRows.nth(i).locator('.badge')).toContainText('原始检测')
 
   // 切到 detected 档确保候选行非空
   await page.locator('[data-testid="level-control"]').getByRole('button', { name: 'detected' }).click()
@@ -208,11 +196,8 @@ test('funnel overview: 4 pattern-node rows + 1 bo badge row + expand shows claus
   const firstPatternRow = patternNodeRows.first()
   await firstPatternRow.click()
 
-  // 候选表容器出现
+  // 候选表容器出现(就地展开在这一行下方,不再另有「X 候选」标题)
   await expect(page.locator('.candidate-table-wrap')).toBeVisible({ timeout: 5_000 })
-
-  // 候选表标题(含 "候选")
-  await expect(page.locator('.candidate-table-title')).toContainText('候选')
 
   // 有表头(clause 列)或"无候选数据"提示
   const hasTable = await page.locator('.candidate-table').isVisible().catch(() => false)
@@ -227,12 +212,12 @@ test('funnel overview: 4 pattern-node rows + 1 bo badge row + expand shows claus
   }
 
   // 截图:展开状态
-  await page.screenshot({ path: 'e2e-funnel-expanded.png' })
+  await page.screenshot({ path: testInfo.outputPath('e2e-funnel-expanded.png') })
 
   // 点同一行收起
   await firstPatternRow.click()
   await expect(page.locator('.candidate-table-wrap')).not.toBeVisible()
 
   // 截图:收起状态
-  await page.screenshot({ path: 'e2e-funnel-collapsed.png' })
+  await page.screenshot({ path: testInfo.outputPath('e2e-funnel-collapsed.png') })
 })
