@@ -20,11 +20,11 @@ def _load():
     return mod
 
 
-m = _load()
+mod = _load()
 
 
 def test_manifest_in_sync():
-    problems = m.check(str(REPO))
+    problems = mod.check(str(REPO))
     assert not problems, '\n'.join(problems)
 
 
@@ -36,16 +36,20 @@ def _put(root: Path, rel: str, text: str = ''):
 
 @pytest.fixture
 def tree(tmp_path: Path) -> Path:
-    """最小的仓库：两个 spec、一个辅助文件起后端；App 下面挂着两个组件，一个有 spec 用它的 testid。"""
-    for rel in m.COMMON + m.BACKEND:
+    """最小的仓库：两个 spec，a 经辅助文件起后端。App 一定渲染 Panel（传 tid 前缀）与 Bar，带条件地渲染 Other；
+    Panel 带条件地渲染 Leaf、import 一个 store，Bar 引一份样式表。a 用 Panel 的 testid，b 用 Other 的。"""
+    for rel in mod.COMMON + mod.BACKEND:
         _put(tmp_path, rel if '.' in Path(rel).name else rel + '/__init__.py')
     _put(tmp_path, 'path2_web_ui/src/main.ts', "import App from './components/App.vue'\n")
     _put(tmp_path, 'path2_web_ui/src/components/App.vue',
-         "<template><Panel tid=\"side\" /><Other /></template>\n<script setup lang=\"ts\">\n"
-         "import Panel from './Panel.vue'\nimport Other from './Other.vue'\nimport { keys } from './keys'\n</script>\n")
+         "<template><Panel tid=\"side\" /><Bar /><div v-if=\"x\"><Other /></div></template>\n"
+         "<script setup lang=\"ts\">\nimport Panel from './Panel.vue'\nimport Bar from './Bar.vue'\n"
+         "import Other from './Other.vue'\nimport { keys } from './keys'\n</script>\n")
+    _put(tmp_path, 'path2_web_ui/src/components/Bar.vue', '<template><nav /></template>\n<style src="./bar.css"></style>\n')
+    _put(tmp_path, 'path2_web_ui/src/components/bar.css', 'nav {}\n')
     _put(tmp_path, 'path2_web_ui/src/components/keys.ts', 'export const keys = 1\n')
     _put(tmp_path, 'path2_web_ui/src/components/Panel.vue',
-         "<template><div :data-testid=\"`${tid}-box`\"><Leaf /></div></template>\n<script setup lang=\"ts\">\n"
+         "<template><div :data-testid=\"`${tid}-box`\"><Leaf v-if=\"open\" /></div></template>\n<script setup lang=\"ts\">\n"
          "import Leaf from './Leaf.vue'\nimport { s } from '../stores/s'\n</script>\n")
     _put(tmp_path, 'path2_web_ui/src/components/Leaf.vue', '<template><b data-testid="leaf" /></template>\n')
     _put(tmp_path, 'path2_web_ui/src/components/Other.vue', '<template><i data-testid="other" /></template>\n')
@@ -55,31 +59,35 @@ def tree(tmp_path: Path) -> Path:
     _put(tmp_path, 'path2_web_ui/e2e/a.spec.ts',
          "import { BACKEND } from './helpers'\ntest('a', async ({ page }) => { page.getByTestId('side-box') })\n")
     _put(tmp_path, 'path2_web_ui/e2e/b.spec.ts', "test('b', async ({ page }) => { page.getByTestId('other') })\n")
-    _put(tmp_path, m.MANIFEST, f'mem 4G\n{m.BEGIN}\n{m.END}\n')
-    m.write(str(tmp_path))
-    assert m.check(str(tmp_path)) == []
+    _put(tmp_path, mod.MANIFEST, f'mem 4G\n{mod.BEGIN}\n{mod.END}\n')
+    mod.write(str(tmp_path))
+    assert mod.check(str(tmp_path)) == []
     return tmp_path
 
 
 def _units(root: Path) -> dict:
     out = {}
-    for line in (root / m.MANIFEST).read_text(encoding='utf-8').splitlines():
+    for line in (root / mod.MANIFEST).read_text(encoding='utf-8').splitlines():
         if line.startswith('command '):
             _key, name, watch, _cmd = line.split(None, 3)
             out[name] = watch.split(',')
     return out
 
 
-def test_watch_paths_follow_testids_children_entry_and_backend(tree: Path):
+def test_watch_paths_follow_refs_render_and_backend(tree: Path):
     units = _units(tree)
     a, b = units['e2e-a'], units['e2e-b']
     ui = 'path2_web_ui/src/'
-    # a 用的 testid side-box 是 App 传给 Panel 的前缀拼出来的：Panel 和它往下（Leaf、store）都算 a 的
+    # a 用的 testid side-box 是 App 传给 Panel 的前缀拼出来的：Panel 往下全算 a 的，带条件的 Leaf 也算
     assert {ui + 'components/Panel.vue', ui + 'components/Leaf.vue', ui + 'stores/s.ts'} <= set(a)
-    assert ui + 'components/Panel.vue' not in b
-    # 入口与它 import 的非组件模块每个单元都盯；Other 由 b 的 testid 用到，不算进入口部分
+    # b 没用 Panel，但 App 一定渲染它：Panel 本身和它的 store 算 b 的，Panel 里带条件的 Leaf 不算
+    assert {ui + 'components/Panel.vue', ui + 'stores/s.ts'} <= set(b)
+    assert ui + 'components/Leaf.vue' not in b
+    # 入口、它 import 的非组件模块、它一定渲染的 Bar（连同 <style src> 引的样式表）每个单元都盯；
+    # 带条件的 Other 只算用到它的 b
     for watch in (a, b):
-        assert {ui + 'main.ts', ui + 'components/App.vue', ui + 'components/keys.ts'} <= set(watch)
+        assert {ui + 'main.ts', ui + 'components/App.vue', ui + 'components/keys.ts',
+                ui + 'components/Bar.vue', ui + 'components/bar.css'} <= set(watch)
     assert ui + 'components/Other.vue' in b and ui + 'components/Other.vue' not in a
     # a 经辅助文件点名了 e2e 里的 Python 脚本（起后端），盯后端；b 没有
     assert {'path2_web_ui/e2e/helpers.ts', 'path2_web_ui/e2e/backend.py', 'path2_web'} <= set(a)
@@ -87,35 +95,35 @@ def test_watch_paths_follow_testids_children_entry_and_backend(tree: Path):
 
 
 def test_check_catches_missing_unit_line(tree: Path):
-    path = tree / m.MANIFEST
+    path = tree / mod.MANIFEST
     path.write_text(''.join(l for l in path.read_text(encoding='utf-8').splitlines(keepends=True)
                             if not l.startswith('command e2e-b ')), encoding='utf-8')
-    problems = m.check(str(tree))
+    problems = mod.check(str(tree))
     assert any('b.spec.ts' in p and '0 次' in p for p in problems)
     assert any('不同步' in p for p in problems)
 
 
 def test_check_catches_new_spec(tree: Path):
     _put(tree, 'path2_web_ui/e2e/c.spec.ts')
-    problems = m.check(str(tree))
+    problems = mod.check(str(tree))
     assert any('c.spec.ts' in p and '0 次' in p for p in problems)
-    m.write(str(tree))
-    assert m.check(str(tree)) == []
+    mod.write(str(tree))
+    assert mod.check(str(tree)) == []
 
 
 def test_check_catches_missing_path_and_stale_known(tree: Path):
     (tree / 'path2_web_ui/src/stores/s.ts').unlink()
-    with open(tree / m.MANIFEST, 'a', encoding='utf-8') as fh:
+    with open(tree / mod.MANIFEST, 'a', encoding='utf-8') as fh:
         fh.write('known cmd:e2e-gone fail 旧的\n')
-    problems = m.check(str(tree))
+    problems = mod.check(str(tree))
     assert any('不存在：path2_web_ui/src/stores/s.ts' in p for p in problems)
     assert any('cmd:e2e-gone' in p for p in problems)
 
 
 def test_tagged_spec_becomes_skip_comment(tree: Path):
     _put(tree, 'path2_web_ui/e2e/b.spec.ts', "test('b', { tag: '@full-scan' }, async () => {})\n")
-    m.write(str(tree))
-    text = (tree / m.MANIFEST).read_text(encoding='utf-8')
+    mod.write(str(tree))
+    text = (tree / mod.MANIFEST).read_text(encoding='utf-8')
     assert 'e2e-b' not in _units(tree)
-    assert f'{m.SKIP_PREFIX}path2_web_ui/e2e/b.spec.ts：@full-scan' in text
-    assert m.check(str(tree)) == []
+    assert f'{mod.SKIP_PREFIX}path2_web_ui/e2e/b.spec.ts：@full-scan' in text
+    assert mod.check(str(tree)) == []
