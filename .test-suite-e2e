@@ -1,7 +1,8 @@
 # test-suite 清单：页面测试（path2_web_ui/e2e/ 下的 Playwright spec），每个 spec 文件一个命令单元（~/.claude/skills/test-suite/SKILL.md）。
 # 单开、不并进 .test-suite：合回前的全量要快。跑全部、挑相关、跑单个文件的写法见 CLAUDE.md「开发环境」。
 # 「生成开始」到「生成结束」之间由 scripts/e2e_suite_manifest.py 从代码推出（盯着的路径怎么推见它的说明），别手改；
-# .test-suite 里的同步检查（tests/test_e2e_suite_manifest.py）报不同步时，重跑那个脚本再提交。
+# .test-suite 里的同步检查（tests/test_e2e_suite_manifest.py）报不同步时，重跑那个脚本再提交。合并分支时这部分冲突
+# 不手解：任取一边，重跑脚本再提交。
 
 # 没有 Python 测试：起点目录里没有 test_*.py，collect 只为让跑器能用
 python {root}/.venv/bin/python
@@ -13,9 +14,12 @@ serial-command cd path2_web_ui && (test -d node_modules || npm ci --no-audit --n
 # 临时后端用本 worktree 的 .venv 起，不经 uv run（uv 会去核对依赖、可能要连网）
 env PATH2_E2E_PYTHON={root}/.venv/bin/python
 
-# 测试不读的路径：只改这些不算改动（同 .test-suite）
+# 测试不读的路径：只改这些不算改动。前两行同 .test-suite；后两行是后端目录里的词表（页面测试盯着整个后端、
+# 引擎目录，词表不在页面测试执行的代码里）
 unread docs
 unread *.md
+unread path2/*.md
+unread path2_web/*.md
 
 # 每个单元一个带内存上限的 scope，挂在共用的 claude-work.slice 下（同 .test-suite）。初值按 2026-12-11 全跑一遍的实测：
 # 单元的内存峰值最重约 2.4G（worker、Chrome、临时后端加主进程与前端开发服务），最长的文件单独跑约 2 分钟；

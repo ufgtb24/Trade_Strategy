@@ -244,22 +244,23 @@ def _src_data_attrs(code):
 
 class _ChildTags(html.parser.HTMLParser):
     """在一个组件的模板里找子组件标签，分出一定渲染的：它自己和外层元素都没有 v-if、v-else-if、v-else。
-    names：标签名（小写、去掉连字符）→ 子组件文件。v-show、v-for 不算条件（藏着也挂载、列表通常非空）。"""
+    names：标签名（小写、去掉连字符）→ 子组件文件。v-show、v-for 不算条件（藏着也挂载、列表通常非空）。
+    标签没有成对闭合时记 broken，调用方把这个组件 import 的子组件都算作一定渲染（推不准就往宽里算）。"""
 
     VOID = frozenset({'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track',
                       'wbr'})
 
     def __init__(self, names):
         super().__init__(convert_charrefs=True)
-        self.names, self.stack, self.always = names, [], set()
+        self.names, self.stack, self.always, self.broken = names, [], set(), False
 
     def _visit(self, tag, attrs, opens):
-        under = any(k in ('v-if', 'v-else-if', 'v-else') for k, _v in attrs) or bool(self.stack and self.stack[-1])
+        under = any(k in ('v-if', 'v-else-if', 'v-else') for k, _v in attrs) or bool(self.stack and self.stack[-1][1])
         child = self.names.get(tag.replace('-', ''))
         if child and not under:
             self.always.add(child)
         if opens and tag not in self.VOID:
-            self.stack.append(under)
+            self.stack.append((tag, under))
 
     def handle_starttag(self, tag, attrs):
         self._visit(tag, attrs, True)
@@ -268,18 +269,25 @@ class _ChildTags(html.parser.HTMLParser):
         self._visit(tag, attrs, False)
 
     def handle_endtag(self, tag):
-        if self.stack:
-            self.stack.pop()
+        if not self.stack or self.stack[-1][0] != tag:
+            self.broken = True
+        while self.stack:
+            if self.stack.pop()[0] == tag:
+                break
 
 
 def _always_children(root, rel, code, template):
-    """一个前端文件只要渲染就一定渲染的子组件。.ts 文件（如 main.ts）把它 import 的组件都算上。"""
+    """一个前端文件只要渲染就一定渲染的子组件。.ts 文件（如 main.ts）、模板认不清的组件，把它 import 的组件
+    都算上。"""
     vue = {i for i in _imports(root, rel) if i.endswith('.vue')}
     if not rel.endswith('.vue'):
         return vue
     names = {name.lower(): _resolve_import(root, rel, spec) for name, spec in _VUE_IMPORT.findall(code)}
     parser = _ChildTags({k: v for k, v in names.items() if v})
     parser.feed(template)
+    parser.close()
+    if parser.broken or parser.stack:
+        return vue
     return parser.always & vue
 
 
