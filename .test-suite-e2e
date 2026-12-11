@@ -35,7 +35,6 @@ timeout 5
 serial cmd:e2e-feedback
 
 # 已知失败（test-suite「已知失败」）：一个单元整个算一例，登记了就盖住这个文件里所有用例的新失败
-known cmd:e2e-annotate-rally-random fail 临时登记，由票 05 修掉这两例后删掉（整个文件登记会盖住同文件另外 3 例）：「看过什么一律不记、random 页不落盘」用 execSync 读整个仓库的 git status，有 .venv 时输出约 3.7 MB，超过默认 1 MiB 缓冲区（ENOBUFS）；「切到前三档再回 scan 档：扫描列表的滚动位置还在」扫描列表按每行 26 px 估、实际 27 px，切回时滚动位置往回缩（期望 217，实得 213）
 known cmd:e2e-miss-detection-walkthrough fail 文件的准备步骤失败，5 例都没过：夹具脚本 e2e/fixtures/build_miss_detection_fixture.py 读 datasets/pkls/DGNX.pkl，共用数据里没有 datasets/pkls/（与 .test-suite 里三条「共用数据里没有 datasets/pkls/」同因）
 
 # ---- 生成开始：scripts/e2e_suite_manifest.py 从代码推出，别手改 ----
