@@ -1,7 +1,8 @@
 # e2e 不碰用户开着的前端和后端，系统 Chrome 配置进库
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-11 parallel-tickets ticket-01 @ worktree impl/01-isolation
 Blocked by: none
 
 本文件中所有项目内路径均相对 repo root。
