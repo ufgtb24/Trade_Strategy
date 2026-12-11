@@ -13,16 +13,19 @@
   `path2_web_ui/playwright.config.ts`），各写一行以 `# 不跑 ` 开头的注释和原因。文件里只要有一处打了这两个
   标签就整个文件算不跑；去掉标签后重跑本脚本，它就挪成单元。
 
-盯着的路径（`select_tests.py` 按它挑单元）从代码推出，不靠人记。挑得偏窄：漏挑的由整批收尾的全跑兜底。
-1. 每个单元都盯：本 spec 文件，以及跑法、公共配置与前端入口（COMMON）。
-2. e2e 侧：spec 顺着相对 import 用到的 e2e 辅助文件；这些文件（含 spec）里以字符串点名、且存在的文件或
-   目录：e2e 目录里的 Python 辅助脚本（`join(HERE, 'x.py')`）、仓库里的夹具与脚本路径。
-3. 前端：spec 与它的 e2e 辅助文件里用到的 data-testid，对上 src 里定义它的文件；用到的 `window.__e2e*`
-   钩子，对上挂钩子的文件；spec 直接 import 的 src 模块。再从这些文件顺着 import 往下取闭包。
-   - 组件经 `tid` 一类属性把前缀传给子组件、子组件拼成 `${tid}-x` 的，前缀算在传它的父组件上（父组件的
-     闭包里有子组件）；以 `${...}` 打头的拼法本身不参与对照，否则什么都对得上。
-   - `App.vue`、`main.ts` 是入口，放在 COMMON 里、不取闭包，否则每个单元都盯全部前端。
-4. 后端：点名了 e2e 目录里的 Python 脚本（起临时后端的 annotationBackend.py、各取数脚本）的，盯 BACKEND。
+盯着的路径（`select_tests.py` 按它挑单元）从代码推出，不靠人记。宁宽勿窄：没有别的全跑兜底，一个文件
+可能被哪些 spec 用到，就都算上（只按 import 静态地推，推不出某个组件此刻渲没渲染，就当渲染了）。
+1. 每个单元都盯：本 spec 文件，以及跑法与公共配置（COMMON）。
+2. e2e 侧：spec 顺着相对 import 用到的 e2e 辅助文件；这些文件（含 spec）里以字符串点名、且在仓库里（不算
+   被 git 忽略的）的文件或目录：e2e 目录里的 Python 辅助脚本（`join(HERE, 'x.py')`）、夹具与脚本路径。
+3. 前端，spec 自己的起点：spec 与它的 e2e 辅助文件里用到的 data-testid，对上 src 里定义它的文件；用到的
+   `window.__e2e*` 钩子，对上挂钩子的文件；spec 直接 import 的 src 模块。从起点顺着 import 往下全取。
+   - 组件经 `tid` 一类属性把前缀传给子组件、子组件拼成 `${tid}-x` 的，前缀同时算在父组件和那个子组件上；
+     以 `${...}` 打头的拼法本身不参与对照，否则什么都对得上。
+4. 前端，每个单元都盯的入口部分：`main.ts`、`App.vue` 与它们 import 的非组件模块（每次打开页面都执行）；
+   再加上哪个 spec 的起点闭包都到不了的组件及其往下（当作每个 spec 都可能渲染）。App.vue 按档位和状态渲染
+   整页，顺着它把子组件全算上，每个单元就都盯全部前端，挑相关也就没有意义了。
+5. 后端：点名了 e2e 目录里的 Python 脚本（起临时后端的 annotationBackend.py、各取数脚本）的，盯 BACKEND。
 """
 from __future__ import annotations
 
@@ -53,7 +56,7 @@ COMMON = (
     'path2_web_ui/vite.config.ts',
     'path2_web_ui/index.html',
 )
-ENTRY = ('path2_web_ui/src/main.ts', 'path2_web_ui/src/components/App.vue')  # 前端入口：每个单元都从它们取闭包
+ENTRY = ('path2_web_ui/src/main.ts', 'path2_web_ui/src/components/App.vue')  # 前端入口，见模块说明第 4 条
 BACKEND = ('path2_web', 'configs/path2_web.yaml')
 SKIP_TAGS = {
     '@history-scan': '写死了一份历史扫描文件（时间戳 + 股票 + pattern），那些文件在本机已不存在，在哪里都跑不过',
@@ -63,11 +66,11 @@ NOT_PATHS = ('.scratch/', 'docs/')  # 注释式引用（规格、说明），不
 
 WILD = '\0'  # 拼法里 ${...} 的占位
 
-_BLOCK_COMMENT = re.compile(r'(^|\s)/\*.*?\*/', re.S)
-_HTML_COMMENT = re.compile(r'<!--.*?-->', re.S)
-_LINE_COMMENT = re.compile(r'^\s*//.*$', re.M)
+_BLOCK_COMMENT = re.compile(r'(^|\s)/\*.*?\*/', re.DOTALL)
+_HTML_COMMENT = re.compile(r'<!--.*?-->', re.DOTALL)
+_LINE_COMMENT = re.compile(r'^\s*//.*$', re.MULTILINE)
 _IMPORT = re.compile(r'''(?:^\s*(?:import|export)\b[^'"`;]*?\bfrom\s*|^\s*import\s*|\bimport\(\s*)['"]([^'"]+)['"]''',
-                     re.M)
+                     re.MULTILINE)
 _STRING = re.compile(r"""'([^'\\\n]*)'|"([^"\\\n]*)"|`([^`\\]*)`""")
 _TPL_HOLE = re.compile(r'\$\{[^}]*\}')
 # 前端里定义 testid 的写法
@@ -77,7 +80,7 @@ _SRC_TID_ATTR = re.compile(r'(?<![\w-])(:|v-bind:)?((?:\w+-)*tid)="([^"]*)"')
 _SRC_TESTID_PROP = re.compile(r'''\btestid\s*:\s*(['"`])((?:(?!\1).)*)\1''')
 _SRC_SET_ATTR = re.compile(r'''setAttribute\(\s*['"]data-testid['"]\s*,\s*(['"`])((?:(?!\1).)*)\1''')
 _SRC_HOOK = re.compile(r'\.(__e2e\w*)\s*=')
-_VUE_IMPORT = re.compile(r'''^\s*import\s+(\w+)\s+from\s+['"](\.[^'"]+\.vue)['"]''', re.M)
+_VUE_IMPORT = re.compile(r'''^\s*import\s+(\w+)\s+from\s+['"](\.[^'"]+\.vue)['"]''', re.MULTILINE)
 _TAG = re.compile(r'<([A-Za-z][\w-]*)')
 # spec 里用 testid 的写法
 _SPEC_GET = re.compile(r'''getByTestId\(\s*(['"`])((?:(?!\1).)*)\1''')
@@ -85,13 +88,13 @@ _SPEC_ATTR = re.compile(r'''data-testid([\^*$]?)=\\?["']([^"'\\\]]*)''')
 _SPEC_HOOK = re.compile(r'\b(__e2e\w*)\b')
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _read(root, rel):
     with open(os.path.join(root, rel), encoding='utf-8') as fh:
         return fh.read()
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _code(root, rel):
     """去掉注释后的源码：块注释、整行的 // 注释、HTML 注释（.vue 的模板里）。"""
     text = _BLOCK_COMMENT.sub(r'\1', _read(root, rel))
@@ -115,7 +118,7 @@ def _resolve_import(root, from_rel, spec):
     return None
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _imports(root, rel):
     out = set()
     for m in _IMPORT.finditer(_code(root, rel)):
@@ -126,8 +129,8 @@ def _imports(root, rel):
 
 
 def _closure(root, seeds, vue_ok=None):
-    """seeds 顺着 import 往下的闭包。给了 vue_ok 时，不在 seeds 里的 .vue 只进 vue_ok 里的：一个组件 import 了
-    子组件，不等于用到它的 spec 碰得到子组件（KlineChart.vue 就 import 了反馈面板、定义面板一串）。"""
+    """seeds 顺着 import 往下的闭包。给了 vue_ok 时，不在 seeds 里的 .vue 只进 vue_ok 里的（入口部分用它，
+    见 _entry_part）。"""
     seen, stack = set(), list(seeds)
     while stack:
         rel = stack.pop()
@@ -143,9 +146,9 @@ def _pattern(text):
     return _TPL_HOLE.sub(WILD, text)
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _regex(pat):
-    return re.compile(''.join('.*' if c == WILD else re.escape(c) for c in pat), re.S)
+    return re.compile(''.join('.*' if c == WILD else re.escape(c) for c in pat), re.DOTALL)
 
 
 def _matches(a, b):
@@ -163,7 +166,8 @@ def _kept(pats):
 
 def _src_testids(root, rel, code):
     """一个前端文件定义的 testid 拼法，以及它经 tid 一类属性传给子组件的前缀：返回 (自己的, {子组件文件: 拼法})。
-    以占位打头的拼法（子组件里的 `${tid}-x`）不收。"""
+    传给子组件的前缀由子组件渲染，算子组件的；认不出是哪个子组件时算自己的。以占位打头的拼法（子组件里的
+    `${tid}-x`）不收。"""
     pats = set(_SRC_STATIC.findall(code))
     for expr in _SRC_BOUND.findall(code):
         pats.update(_strings(expr))
@@ -176,11 +180,12 @@ def _src_testids(root, rel, code):
         passed = set()
         for p in (_strings(value) if bound else [value]):
             passed.update((p, p + '-' + WILD))  # 子组件拼成 前缀 或 前缀-xxx
-        pats |= passed
         tag = _TAG.findall(code, 0, m.start())
         child = comps.get(_pascal(tag[-1])) if tag else None
         if child:
             children.setdefault(child, set()).update(passed)
+        else:
+            pats |= passed
     return _kept(pats), {c: _kept(p) for c, p in children.items()}
 
 
@@ -244,11 +249,11 @@ def _named_paths(root, rel, code):
     return out
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def _listed(root):
     """git 管着或可以加进去的文件（不含被忽略的）及它们的各级目录；不在 git 里时 None。"""
     r = subprocess.run(['git', '-C', root, 'ls-files', '-co', '--exclude-standard', '-z'],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, check=False)
     if r.returncode != 0:
         return None
     files = {f for f in r.stdout.split('\0') if f}
@@ -301,15 +306,15 @@ def _e2e_side(root, rel):
     return {r for r in _closure(root, [rel]) if r.startswith(E2E + '/')}
 
 
-def watched(root, spec, frontend, vue_ok):
-    """一个 spec 文件的单元盯着的路径（spec 自己排第一，其余排序）。vue_ok：没被任何 spec 直接用到的组件，
-    顺着 import 进得去（见 generate）。"""
+def watched(root, spec, frontend, entry_part):
+    """一个 spec 文件的单元盯着的路径（spec 自己排第一，其余排序）。entry_part：每个单元都盯的那份入口闭包
+    （见 generate）。"""
     rel = f'{E2E}/{spec}'
-    paths = set()
+    paths = set(entry_part)
     for r in _e2e_side(root, rel):
         paths.add(r)
         paths |= _named_paths(root, r, _code(root, r))
-    paths |= _closure(root, _src_seeds(root, rel, frontend) | set(ENTRY), vue_ok)
+    paths |= _reached(root, _src_seeds(root, rel, frontend))
     if any(p.startswith(E2E + '/') and p.endswith('.py') for p in paths):
         paths.update(BACKEND)
     paths.update(COMMON)
@@ -317,12 +322,40 @@ def watched(root, spec, frontend, vue_ok):
     return [rel] + sorted(paths)
 
 
-def _unaddressed(root, run, frontend):
-    """没有一个 spec 直接用到（testid、钩子、import）的组件：它们由用到其父组件的 spec 兜着。"""
-    direct = set(ENTRY)
+def _reached(root, seeds):
+    """从起点推出的、spec 可能执行到的前端文件：起点往下全取（子组件可能渲染）；起点组件的各级父组件也在渲染，
+    算上它们本身和它们 import 的非组件模块（父组件的别的子组件不算）。入口文件即使是起点也不往下全取，
+    它们已在每个单元都盯的入口部分里（见 _entry_part）。"""
+    seeds = set(seeds) - set(ENTRY)
+    importers = _importers(root)
+    ancestors, stack = set(), [s for s in seeds if s.endswith('.vue')]
+    while stack:
+        for parent in importers.get(stack.pop(), ()):
+            if parent not in ancestors:
+                ancestors.add(parent)
+                stack.append(parent)
+    return _closure(root, seeds) | _closure(root, ancestors, vue_ok=frozenset())
+
+
+@functools.cache
+def _importers(root):
+    """前端文件 → import 它的前端文件。"""
+    out = {}
+    for rel in _src_files(root):
+        for dep in _imports(root, rel):
+            out.setdefault(dep, set()).add(rel)
+    return out
+
+
+def _entry_part(root, run, frontend):
+    """每个单元都盯的入口闭包：main.ts、App.vue 与它们 import 的非组件模块（每次打开页面都会执行），加上
+    没有一个 spec 用得到（顺着自己的起点闭包都到不了）的组件及其往下。App.vue 按档位和状态渲染整页，
+    顺着它把子组件全算上，每个单元就盯全部前端；各 spec 用到的组件已由它自己的起点闭包算上。"""
+    reached = set()
     for spec in run:
-        direct |= _src_seeds(root, f'{E2E}/{spec}', frontend)
-    return {f for f in _src_files(root) if f.endswith('.vue')} - direct
+        reached |= _reached(root, _src_seeds(root, f'{E2E}/{spec}', frontend))
+    nobody = {f for f in _src_files(root) if f.endswith('.vue')} - reached
+    return _closure(root, ENTRY, vue_ok=nobody)
 
 
 def unit_name(spec):
@@ -331,17 +364,17 @@ def unit_name(spec):
 
 def generate(root=ROOT):
     """清单里生成部分的全文（含首尾两行标记）。"""
-    for cached in (_read, _code, _imports, _listed):  # 每次生成都按磁盘上的现状重读
+    for cached in (_read, _code, _imports, _listed, _importers):  # 每次生成都按磁盘上的现状重读
         cached.cache_clear()
     frontend = Frontend(root)
     tags = {spec: skip_tag(root, spec) for spec in specs(root)}
     run = [spec for spec, tag in tags.items() if not tag]
-    vue_ok = _unaddressed(root, run, frontend)
+    entry_part = _entry_part(root, run, frontend)
     lines = [BEGIN,
              '# 每个 spec 文件一个单元：command <名字> <盯着的路径，逗号分隔> <命令>；weight 是没测过核数时按几个核计']
     for spec in run:
         name = unit_name(spec)
-        lines.append(f'command {name} {",".join(watched(root, spec, frontend, vue_ok))} sh {RUNNER} {spec}')
+        lines.append(f'command {name} {",".join(watched(root, spec, frontend, entry_part))} sh {RUNNER} {spec}')
         lines.append(f'weight cmd:{name} {WEIGHT}')
     skipped = [f'{SKIP_PREFIX}{E2E}/{spec}：{tag}，{SKIP_TAGS[tag]}' for spec, tag in tags.items() if tag]
     if skipped:

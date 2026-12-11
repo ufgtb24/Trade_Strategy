@@ -1,0 +1,121 @@
+"""页面测试清单 `.test-suite-e2e` 与代码的同步检查（生成与检查的规则见 scripts/e2e_suite_manifest.py）。
+
+- test_manifest_in_sync：本仓库的清单与代码同步——每个 path2_web_ui/e2e/*.spec.ts 恰好出现一次（单元或「不跑」
+  注释），提到的路径与单元都存在，生成部分与脚本现在推出的一致。失败时照提示重跑脚本再提交。
+- 其余几条在临时目录里搭一个最小的前端与 e2e 目录，核对检查本身抓得住：漏了一个 spec、多了一个新 spec、
+  盯着的路径不存在、登记指向不存在的单元；以及盯着的路径怎么推（testid、子组件、入口、后端）。
+"""
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def _load():
+    spec = importlib.util.spec_from_file_location('e2e_suite_manifest', REPO / 'scripts' / 'e2e_suite_manifest.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+m = _load()
+
+
+def test_manifest_in_sync():
+    problems = m.check(str(REPO))
+    assert not problems, '\n'.join(problems)
+
+
+def _put(root: Path, rel: str, text: str = ''):
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text, encoding='utf-8')
+
+
+@pytest.fixture
+def tree(tmp_path: Path) -> Path:
+    """最小的仓库：两个 spec、一个辅助文件起后端；App 下面挂着两个组件，一个有 spec 用它的 testid。"""
+    for rel in m.COMMON + m.BACKEND:
+        _put(tmp_path, rel if '.' in Path(rel).name else rel + '/__init__.py')
+    _put(tmp_path, 'path2_web_ui/src/main.ts', "import App from './components/App.vue'\n")
+    _put(tmp_path, 'path2_web_ui/src/components/App.vue',
+         "<template><Panel tid=\"side\" /><Other /></template>\n<script setup lang=\"ts\">\n"
+         "import Panel from './Panel.vue'\nimport Other from './Other.vue'\nimport { keys } from './keys'\n</script>\n")
+    _put(tmp_path, 'path2_web_ui/src/components/keys.ts', 'export const keys = 1\n')
+    _put(tmp_path, 'path2_web_ui/src/components/Panel.vue',
+         "<template><div :data-testid=\"`${tid}-box`\"><Leaf /></div></template>\n<script setup lang=\"ts\">\n"
+         "import Leaf from './Leaf.vue'\nimport { s } from '../stores/s'\n</script>\n")
+    _put(tmp_path, 'path2_web_ui/src/components/Leaf.vue', '<template><b data-testid="leaf" /></template>\n')
+    _put(tmp_path, 'path2_web_ui/src/components/Other.vue', '<template><i data-testid="other" /></template>\n')
+    _put(tmp_path, 'path2_web_ui/src/stores/s.ts', 'export const s = 1\n')
+    _put(tmp_path, 'path2_web_ui/e2e/helpers.ts', "export const BACKEND = join(HERE, 'backend.py')\n")
+    _put(tmp_path, 'path2_web_ui/e2e/backend.py')
+    _put(tmp_path, 'path2_web_ui/e2e/a.spec.ts',
+         "import { BACKEND } from './helpers'\ntest('a', async ({ page }) => { page.getByTestId('side-box') })\n")
+    _put(tmp_path, 'path2_web_ui/e2e/b.spec.ts', "test('b', async ({ page }) => { page.getByTestId('other') })\n")
+    _put(tmp_path, m.MANIFEST, f'mem 4G\n{m.BEGIN}\n{m.END}\n')
+    m.write(str(tmp_path))
+    assert m.check(str(tmp_path)) == []
+    return tmp_path
+
+
+def _units(root: Path) -> dict:
+    out = {}
+    for line in (root / m.MANIFEST).read_text(encoding='utf-8').splitlines():
+        if line.startswith('command '):
+            _key, name, watch, _cmd = line.split(None, 3)
+            out[name] = watch.split(',')
+    return out
+
+
+def test_watch_paths_follow_testids_children_entry_and_backend(tree: Path):
+    units = _units(tree)
+    a, b = units['e2e-a'], units['e2e-b']
+    ui = 'path2_web_ui/src/'
+    # a 用的 testid side-box 是 App 传给 Panel 的前缀拼出来的：Panel 和它往下（Leaf、store）都算 a 的
+    assert {ui + 'components/Panel.vue', ui + 'components/Leaf.vue', ui + 'stores/s.ts'} <= set(a)
+    assert ui + 'components/Panel.vue' not in b
+    # 入口与它 import 的非组件模块每个单元都盯；Other 由 b 的 testid 用到，不算进入口部分
+    for watch in (a, b):
+        assert {ui + 'main.ts', ui + 'components/App.vue', ui + 'components/keys.ts'} <= set(watch)
+    assert ui + 'components/Other.vue' in b and ui + 'components/Other.vue' not in a
+    # a 经辅助文件点名了 e2e 里的 Python 脚本（起后端），盯后端；b 没有
+    assert {'path2_web_ui/e2e/helpers.ts', 'path2_web_ui/e2e/backend.py', 'path2_web'} <= set(a)
+    assert 'path2_web' not in b
+
+
+def test_check_catches_missing_unit_line(tree: Path):
+    path = tree / m.MANIFEST
+    path.write_text(''.join(l for l in path.read_text(encoding='utf-8').splitlines(keepends=True)
+                            if not l.startswith('command e2e-b ')), encoding='utf-8')
+    problems = m.check(str(tree))
+    assert any('b.spec.ts' in p and '0 次' in p for p in problems)
+    assert any('不同步' in p for p in problems)
+
+
+def test_check_catches_new_spec(tree: Path):
+    _put(tree, 'path2_web_ui/e2e/c.spec.ts')
+    problems = m.check(str(tree))
+    assert any('c.spec.ts' in p and '0 次' in p for p in problems)
+    m.write(str(tree))
+    assert m.check(str(tree)) == []
+
+
+def test_check_catches_missing_path_and_stale_known(tree: Path):
+    (tree / 'path2_web_ui/src/stores/s.ts').unlink()
+    with open(tree / m.MANIFEST, 'a', encoding='utf-8') as fh:
+        fh.write('known cmd:e2e-gone fail 旧的\n')
+    problems = m.check(str(tree))
+    assert any('不存在：path2_web_ui/src/stores/s.ts' in p for p in problems)
+    assert any('cmd:e2e-gone' in p for p in problems)
+
+
+def test_tagged_spec_becomes_skip_comment(tree: Path):
+    _put(tree, 'path2_web_ui/e2e/b.spec.ts', "test('b', { tag: '@full-scan' }, async () => {})\n")
+    m.write(str(tree))
+    text = (tree / m.MANIFEST).read_text(encoding='utf-8')
+    assert 'e2e-b' not in _units(tree)
+    assert f'{m.SKIP_PREFIX}path2_web_ui/e2e/b.spec.ts：@full-scan' in text
+    assert m.check(str(tree)) == []
