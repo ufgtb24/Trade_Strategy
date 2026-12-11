@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test'
 import { baseURL } from './ports'
 import { gotoScanTier } from './scanTier'
 
-// 前提:后端 + 固定 fixture(前端由 playwright.config.ts 的 webServer 起)。
-// 写死的历史扫描文件在本机已不存在,哪里都跑不过:打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。
-// 显式打开时页面请求发往没有服务的地址(ports.ts 的 apiBase),碰不到任何开着的后端。
+// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
+// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
+// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 // 固定 fixture:2026-06-30 17:52:56 扫描历史(outputs/path2_web/scans/20260630T175256.json)
 // 含 bottom_burst pattern 下 BTMWW(2 条 hit,event_id 前缀 bottom_burst@),用于驱动
 // candidate/disambig 相关断言。

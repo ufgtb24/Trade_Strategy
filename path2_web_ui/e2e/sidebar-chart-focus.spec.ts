@@ -17,8 +17,7 @@ import { openSmallScan, runSmallScan, smallScanName } from './smallScan'
 test.use({ viewport: { width: 2560, height: 1440 } })
 
 const SCAN_NAME = smallScanName('sidebar_chart_focus')
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-useBackend({ setup: b => runSmallScan(b, SCAN_NAME), route: { itemsCollapsed: true } })
+useBackend(b => runSmallScan(b, SCAN_NAME))
 
 /** 打开小扫描,换到同一天叠着几次 hit 最多的那只股票;返回那一族与那一天(没有叠着的为 null)。 */
 async function openScan(page: Page): Promise<{ familyKey: string; day: number } | null> {

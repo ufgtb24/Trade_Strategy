@@ -1,6 +1,5 @@
 import { defineConfig } from '@playwright/test'
-import { join } from 'node:path'
-import { apiBase, baseURL, browserTmp, frontendPort, outputDir } from './e2e/ports'
+import { apiBase, baseURL, browserTmp, frontendPort, outputDir, reportDir } from './e2e/ports'
 
 /**
  * e2e(Playwright)配置。端口、地址、每次运行的目录从哪来见 e2e/ports.ts,临时后端见 e2e/annotateHelpers.ts。
@@ -9,8 +8,8 @@ import { apiBase, baseURL, browserTmp, frontendPort, outputDir } from './e2e/por
  *   地址,页面请求只能经 routeTo 转到各 spec 自己起的临时后端,碰不到用户开着的后端。
  * - 浏览器:系统 Chrome(channel 'chrome')。本机没有 Playwright 自带的 chromium。它的临时目录(TMPDIR)放在本次运行
  *   的临时目录里:Chrome 在临时目录里建的下载用目录用完不删,放在那里随运行结束一起删掉。
- * - 输出:每次运行各用各的 outputDir(test-results/<运行编号>/),HTML 报告(--reporter=html 时)也放在里面;
- *   同时开着的几条运行互不清掉。临时目录由 e2e/globalTeardown.ts 在运行结束时删掉。
+ * - 输出:每次运行各用各的 outputDir(test-results/<运行编号>/)与 HTML 报告目录(--reporter=html 时,
+ *   playwright-report/<运行编号>/);同时开着的几条运行互不清掉。临时目录由 e2e/globalTeardown.ts 在运行结束时删掉。
  * - 默认不跑的两类(打了标签,默认的 `playwright test` 与 `--list` 都不含):
  *   - @history-scan:写死了一份历史扫描文件(时间戳 + BTMWW + bottom_burst),那些文件在本机已不存在,
  *     在哪里都跑不过;
@@ -20,7 +19,7 @@ import { apiBase, baseURL, browserTmp, frontendPort, outputDir } from './e2e/por
  *   这里的排除之上再收窄,打不开它们。
  */
 
-process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ??= join(outputDir, 'report')
+process.env.PLAYWRIGHT_HTML_OUTPUT_DIR ??= reportDir
 
 export default defineConfig({
   testDir: './e2e',

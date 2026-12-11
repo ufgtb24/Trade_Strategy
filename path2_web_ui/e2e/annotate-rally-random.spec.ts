@@ -27,8 +27,7 @@ import { gotoScanTier } from './scanTier'
 const TRAIN_END = '2025-12-31'
 const RANDOM_BARS = 250
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-const backend = useBackend({ route: { itemsCollapsed: true } })
+const backend = useBackend()
 
 type RallyItem = { symbol: string; date: string; peak_date: string; rise: number; rel: number;
                    view_start: string; view_end: string }

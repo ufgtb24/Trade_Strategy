@@ -4,8 +4,7 @@ import { gotoScanTier } from './scanTier'
 
 // 后端是本文件自己起的临时后端(useBackend),扫描历史一开始是空的,所以每次都在界面上全选 pattern、按默认范围整池现扫一遍,很重:打了 @full-scan 标签,默认不跑,显式打开见 playwright.config.ts。
 // 第 3、4 例删的是这个临时后端里的扫描。
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-const backend = useBackend({ route: { itemsCollapsed: true } })
+const backend = useBackend()
 
 async function gotoApp(page: any) {
   await gotoScanTier(page)

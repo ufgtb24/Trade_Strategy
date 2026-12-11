@@ -16,6 +16,8 @@ import { apiBase, runTmp } from './ports'
  * - 前端的请求发往 apiBase(没有服务的地址),routeTo 把它们转给这个后端;没转走的直接失败。
  * - 测试代码里直接发给后端的请求(fetch、request.get/post)用 Backend.base,不用 apiBase。
  * - 整个文件共用一个后端、每个测试的页面都转过去的,调 useBackend()。
+ * - 不经临时后端就跑不了的两类(写死历史扫描的 @history-scan、整池扫描的 @full-scan)默认不跑,
+ *   为什么、怎么显式打开见 playwright.config.ts。
  *
  * 要能起 Python:默认 `uv run python`,环境变量 PATH2_E2E_PYTHON 可换成别的解释器。
  */
@@ -38,7 +40,13 @@ export function freePort(): Promise<number> {
   })
 }
 
-export interface Backend { base: string; proc: ChildProcess; root: string }
+/** 起后端的脚本;它的进程号记在后端目录里的这个文件里(globalTeardown.ts 据此收拾 afterAll 没跑到的后端)。 */
+export const BACKEND_SCRIPT = join(HERE, 'annotationBackend.py')
+export const BACKEND_PID_FILE = 'backend.pid'
+
+/** base:后端地址;proc:起它的进程(进程组组长);root:它的临时目录,标注目录是 root/annotations,
+ *  扫描输出是 outputs(= root/outputs,annotationBackend.py 用标注目录旁的 outputs/)。 */
+export interface Backend { base: string; proc: ChildProcess; root: string; outputs: string }
 
 /** 起一个标注目录在临时目录里的后端;fill 往标注目录里放初始文件。
  *  mappings 给了就让后端从临时目录读 app 的 mapping 文件({app: 文件内容},见 e2e/annotationBackend.py),
@@ -58,16 +66,16 @@ export async function startBackend(fill?: (dir: string) => void, mappings?: Reco
   }
   const port = await freePort()
   const py = process.env.PATH2_E2E_PYTHON ? [process.env.PATH2_E2E_PYTHON] : ['uv', 'run', 'python']
-  const proc = spawn(py[0], [...py.slice(1), join(HERE, 'annotationBackend.py'), String(port), dir, MACHINE, ...extra],
+  const proc = spawn(py[0], [...py.slice(1), BACKEND_SCRIPT, String(port), dir, MACHINE, ...extra],
                      { cwd: REPO, stdio: ['ignore', 'inherit', 'inherit'], detached: true })
   // 自成一个进程组(组号即这个进程号),关的时候连同 Python 后端、扫描子进程一起关。进程号记下来:
   // afterAll 没跑到时,globalTeardown.ts 按它关掉还活着的后端
-  writeFileSync(join(root, 'backend.pid'), String(proc.pid))
+  writeFileSync(join(root, BACKEND_PID_FILE), String(proc.pid))
   const base = `http://127.0.0.1:${port}`
   await expect.poll(async () => {
     try { return (await fetch(`${base}/annotations`)).status } catch { return 0 }
   }, { timeout: 120_000 }).toBe(200)
-  return { base, proc, root }
+  return { base, proc, root, outputs: join(root, 'outputs') }
 }
 
 /** 关掉后端、删掉它的临时目录。整个进程组立即结束(SIGKILL):温和地关,后端会先把手上的请求做完(如新起的后端
@@ -79,16 +87,16 @@ export function stopBackend(b: Backend | null) {
 }
 
 /** 本文件(或所在的 describe)共用一个临时后端:beforeAll 起、afterAll 关,每个测试的页面先 routeTo 它。
- *  返回取后端的函数(beforeAll 之后才有值)。setup 在后端起来之后、测试之前跑(如放夹具、现扫一个小扫描)。 */
-export function useBackend(opts: { setup?: (b: Backend) => Promise<void> | void; route?: { itemsCollapsed?: boolean } } = {}):
-    () => Backend {
+ *  侧栏条目用页面自己的初始值(routeTo 的 itemsCollapsed: true,不写展开的基线)。
+ *  setup:后端起来之后、测试之前跑(如放夹具、现扫一个小扫描)。返回取后端的函数(beforeAll 之后才有值)。 */
+export function useBackend(setup?: (b: Backend) => Promise<void> | void): () => Backend {
   let b: Backend | null = null
   test.beforeAll(async () => {
     b = await startBackend()
-    await opts.setup?.(b)
+    await setup?.(b)
   })
   test.afterAll(() => { stopBackend(b); b = null })
-  test.beforeEach(async ({ page }) => { await routeTo(page, b!, opts.route) })
+  test.beforeEach(async ({ page }) => { await routeTo(page, b!, { itemsCollapsed: true }) })
   return () => b!
 }
 

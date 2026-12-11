@@ -20,8 +20,7 @@ test.use({ viewport: { width: 2560, height: 1440 } })
 const SCAN_NAME = smallScanName('fold_rows')
 const LS_KEY_BAND_ZOOM = 'kline-band-zoom-v1'
 
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-useBackend({ setup: b => runSmallScan(b, SCAN_NAME), route: { itemsCollapsed: true } })
+useBackend(b => runSmallScan(b, SCAN_NAME))
 
 async function openScan(page: Page): Promise<boolean> {
   await openSmallScan(page, SCAN_NAME)

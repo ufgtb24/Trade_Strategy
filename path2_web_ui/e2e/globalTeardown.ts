@@ -1,6 +1,9 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
+import { BACKEND_PID_FILE, BACKEND_SCRIPT } from './annotateHelpers'
 import { runTmp } from './ports'
+
+const gone = (pid: number) => !existsSync(`/proc/${pid}`)
 
 /**
  * 整次运行结束后(主进程里,所有 worker 都已退出)收尾:删掉本次运行的临时目录 runTmp。
@@ -10,18 +13,16 @@ import { runTmp } from './ports'
  * (runTmp/<后端目录>/backend.pid,也是它的进程组号)关掉命令行确是 annotationBackend.py 的进程组,
  * 等它退出,再删整个 runTmp,免得它退出前又往里写。
  */
-const gone = (pid: number) => !existsSync(`/proc/${pid}`)
-
 export default async function globalTeardown() {
   if (!existsSync(runTmp)) return
   const pids: number[] = []
   for (const d of readdirSync(runTmp)) {
-    const f = join(runTmp, d, 'backend.pid')
+    const f = join(runTmp, d, BACKEND_PID_FILE)
     if (!existsSync(f)) continue
     const pid = Number(readFileSync(f, 'utf8'))
     let cmd = ''
     try { cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8') } catch { continue }
-    if (!cmd.includes('annotationBackend.py')) continue
+    if (!cmd.includes(basename(BACKEND_SCRIPT))) continue
     try { process.kill(-pid, 'SIGKILL') } catch { /* 已经退出 */ }
     pids.push(pid)
   }

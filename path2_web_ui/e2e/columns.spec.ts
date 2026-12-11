@@ -424,9 +424,9 @@ async function ensureScan(request: APIRequestContext, b: Backend) {
   await expect.poll(async () => (await list()).length, { timeout: 240_000 }).toBeGreaterThan(0)
 }
 
-// 扫描列表这条用自己的临时后端(历史一开始是空的,现扫一个小扫描);侧栏条目用页面自己的初始值(原来就没写基线)
+// 扫描列表这条用自己的临时后端(历史一开始是空的,现扫一个小扫描)
 test.describe('scan 档扫描列表', () => {
-  const scanBackend = useBackend({ route: { itemsCollapsed: true } })
+  const scanBackend = useBackend()
 
   test('左栏收着时,scan 档扫描列表的 PageUp / PageDown 照样换图', async ({ page, request }) => {
     test.setTimeout(600_000)

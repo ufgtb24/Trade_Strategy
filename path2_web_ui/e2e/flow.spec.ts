@@ -3,8 +3,7 @@ import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
 // 后端是本文件自己起的临时后端(useBackend),扫描历史一开始是空的,所以每次都在界面上全选 pattern、按默认范围整池现扫一遍,很重:打了 @full-scan 标签,默认不跑,显式打开见 playwright.config.ts。
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-useBackend({ route: { itemsCollapsed: true } })
+useBackend()
 
 // 扫描参数已搬进 ScanConfigDialog(点顶部工具条「扫描 ⚙」打开);
 // dialog 打开时 pattern 选择默认清空,需先全选才能启用「开始扫描」。

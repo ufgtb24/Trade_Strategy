@@ -12,6 +12,7 @@ export function smallScanName(tag: string): string {
   return `e2e_${tag}_${Date.now()}`
 }
 
+/** 在后端 b 上发起这个小扫描,名字(扫描文件名)用 name,等它落盘(最多 4 分钟)。 */
 export async function runSmallScan(b: Backend, name: string): Promise<void> {
   const r = await fetch(`${b.base}/scan`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

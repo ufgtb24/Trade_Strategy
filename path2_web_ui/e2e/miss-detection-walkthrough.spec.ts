@@ -30,15 +30,11 @@ import { gotoScanTier } from './scanTier'
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
 
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-useBackend({
-  setup: (b) => {
-    execFileSync(
-      'uv', ['run', 'python', 'path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py', join(b.root, 'outputs')],
-      { cwd: REPO_ROOT, stdio: 'inherit' },
-    )
-  },
-  route: { itemsCollapsed: true },
+useBackend((b) => {
+  execFileSync(
+    'uv', ['run', 'python', 'path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py', b.outputs],
+    { cwd: REPO_ROOT, stdio: 'inherit' },
+  )
 })
 
 // ─── setup:打开固定 fixture(DGNX 为 results[0],加载后自动选中)+ 显示 Sidebar/Topology

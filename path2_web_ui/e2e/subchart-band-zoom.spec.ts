@@ -3,9 +3,9 @@ import { baseURL } from './ports'
 import { enterScanTier } from './scanTier'
 
 // 副图 band 竖直 zoom 交互 e2e (spec 2026-07-03-subchart-band-zoom):
-// 前置 = 后端 + BTMWW fixture 存在(前端由 playwright.config.ts 的 webServer 起)。
-// 写死的历史扫描文件在本机已不存在,哪里都跑不过:打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。
-// 显式打开时页面请求发往没有服务的地址(ports.ts 的 apiBase),碰不到任何开着的后端。
+// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
+// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
+// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 // 5 case:UI 按钮 zoom / Shift+wheel zoom / 主图区 Shift+wheel = noop /
 // 与 subHeightOffset 正交(隐含于 button/wheel 两 case 均在 override=null 下驱动) / 持久化。
 //

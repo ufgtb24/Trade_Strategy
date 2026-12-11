@@ -17,8 +17,7 @@ import { gotoScanTier } from './scanTier'
 
 const TRAIN_END = '2025-12-31'
 const ABSENT = 'ZZZQ26'     // 副本里没有的代码,代表「2026 年才上市」的那一类
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-const backend = useBackend({ route: { itemsCollapsed: true } })
+const backend = useBackend()
 
 async function openSymbol(page: Page, code: string) {
   const input = page.getByTestId('symbol-input')

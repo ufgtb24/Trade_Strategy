@@ -10,9 +10,10 @@ import { enterScanTier } from './scanTier'
 //
 // fixture 用当前分支可用的 scan 20260629T100219(含 bottom_burst + BTMWW,低价前低后高,
 // 与截图同股)。setupChart 模式复用 subchart-band-zoom.spec.ts。
-// 须 --workers=1 串行(并行下共享后端 flaky)。
-// 写死的历史扫描文件在本机已不存在,哪里都跑不过:打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。
-// 显式打开时页面请求发往没有服务的地址(ports.ts 的 apiBase),碰不到任何开着的后端。
+// 须 --workers=1 串行(几个用例读同一份扫描历史,并行下 flaky)。
+// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
+// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
+// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 
 const SCAN_TS = '2026-06-29 10:02:19'
 const TICKER = 'BTMWW'

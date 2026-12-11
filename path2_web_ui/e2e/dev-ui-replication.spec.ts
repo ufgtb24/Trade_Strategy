@@ -28,8 +28,7 @@ import { gotoScanTier } from './scanTier'
  *    buildMarkerTooltipFormatter 3 测试（lines 211+）覆盖 clauses/raw 内省字段路径。
  */
 
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-useBackend({ route: { itemsCollapsed: true } })
+useBackend()
 
 // ─── 共用 helper ───────────────────────────────────────────────────────────────
 

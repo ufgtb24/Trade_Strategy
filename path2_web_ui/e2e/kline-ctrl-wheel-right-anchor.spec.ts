@@ -3,9 +3,9 @@ import { baseURL } from './ports'
 import { gotoScanTier } from './scanTier'
 
 // Ctrl+wheel 右锚定 x 缩放 e2e:
-// 前置 = 后端 + BTMWW fixture 存在(前端由 playwright.config.ts 的 webServer 起)。
-// 写死的历史扫描文件在本机已不存在,哪里都跑不过:打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。
-// 显式打开时页面请求发往没有服务的地址(ports.ts 的 apiBase),碰不到任何开着的后端。
+// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
+// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
+// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
 // fixture/就绪等待承 subchart-band-zoom.spec.ts 的 setupChart;合成 WheelEvent 技巧
 // 承其 C3 注释(真实 wheel 会被 ECharts inside dataZoom 内部消费,合成 dispatchEvent
 // 直达 capture 监听;E4 用真实事件验证 capture 先于 ECharts 可达)。

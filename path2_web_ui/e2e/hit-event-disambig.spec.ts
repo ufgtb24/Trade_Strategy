@@ -9,8 +9,7 @@ import { openSmallScan, runSmallScan, smallScanName } from './smallScan'
 
 // 夹具:在自己的临时后端上现扫一个 new_step 小扫描(./smallScan.ts),整个文件共用一次。
 const SCAN_NAME = smallScanName('hit_event_disambig')
-// 侧栏条目用页面自己的初始值(itemsCollapsed: true 即不写展开的基线;本文件原来就没写)
-useBackend({ setup: b => runSmallScan(b, SCAN_NAME), route: { itemsCollapsed: true } })
+useBackend(b => runSmallScan(b, SCAN_NAME))
 
 /** 打开小扫描,选中第一只 ticker,返回它的 symbol。 */
 async function ensureScanLoaded(page: any): Promise<string> {
