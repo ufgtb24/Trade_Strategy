@@ -1,5 +1,5 @@
 <template>
-  <!-- data-feedback-keep:反馈面板开着时在这一块里按下(打字、点 confirm、cancel、mark_first)不算点面板外,面板不关 -->
+  <!-- data-feedback-keep:作答面板开着时在这一块里按下(打字、点 confirm、cancel、mark_first)不算点面板外,面板不关 -->
   <div class="feature-rename" data-testid="rename-row" data-feedback-keep>
     <div class="ann-row">
       <span class="ann-k" :title="tipText(TO_TIP)">to</span>
@@ -65,7 +65,7 @@
  *   rename … undo(components/AnnotationNotices.vue)。
  * - 按键只管改名(D6c):Enter、Esc 在输入框上截下,不传到反馈面板与页面的快捷键(不存反馈、不逐层退)。打开时焦点在
  *   原话里的一行上(从写着的原话里点过来的)时,做完、取消后焦点还回那一行,光标在原处(./noteFocus.ts)。
- * - 根上带 data-feedback-keep:反馈面板开着时在这一块里按下不算点面板外,面板不关。
+ * - 根上带 data-feedback-keep:作答面板开着时在这一块里按下不算点面板外,面板不关。
  */
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
@@ -84,14 +84,13 @@ const emit = defineEmits<{ close: []; done: [name: string] }>()
 const ann = useAnnotationStore()
 const peek = useAtomPeekStore()
 /** 打开这一块时焦点所在的那一行原话(从写着的原话里点过来的;不是为 null):做完、取消后焦点还回去 */
-const back = noteLineOf(document.activeElement)
+const noteLine = noteLineOf(document.activeElement)
 
 const nameNow = computed(() => trimName(ann.state?.features.find(f => f.id === props.fid)?.name ?? ''))
 const typed = ref(nameNow.value)
 const markFirst = ref(false)
 const input = ref<HTMLInputElement | null>(null)
-const EMPTY: RenameCounts = { feedback: 0, samples: 0, pattern_definition: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
-const counts = computed<RenameCounts>(() => (ann.view ? ann.renameCountsOf(props.fid, markFirst.value) : EMPTY))
+const counts = computed<RenameCounts>(() => ann.renameCountsOf(props.fid, markFirst.value))
 const problem = computed<RenameProblem | null>(() => (ann.state ? renameProblem(ann.state, props.fid, typed.value) : 'empty'))
 /** 新名字被再用:别的特征以前叫过、眼下没人叫,写着它的主动引用的处数(没有、或是它自己以前的名字时为 0) */
 const reuse = computed(() => {
@@ -126,7 +125,7 @@ function confirm(): void {
 /** 收起(cancel、Esc、做完):焦点还回打开时的那一行原话。 */
 function close(): void {
   emit('close')
-  returnToNote(back)
+  returnToNote(noteLine)
 }
 
 const TO_TIP = bi('to: the new 特征名 (Enter confirms, Esc cancels)', 'to：新的特征名（Enter 确认，Esc 不改）')

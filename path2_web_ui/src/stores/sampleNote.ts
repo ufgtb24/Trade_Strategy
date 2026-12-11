@@ -37,6 +37,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { findSample, sameSampleNote } from '../annotate/model'
 import { fromNote, fromStored, optionalNoteContent, saveable } from '../annotate/draftLines'
+import { withChange } from '../annotate/draftRename'
 import type { HintSource } from '../annotate/hints'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
 import { useAtomPeekStore } from './atomPeek'
@@ -153,7 +154,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     draft: () => (draft.value ? { kind: 'sample', record: { kind: 'sample', id: draft.value.sampleId }, lines: draft.value.lines,
                                   fresh: draft.value.fresh } : null),
     unsaved: () => dirty.value,
-    apply: (c) => { if (draft.value) draft.value = { ...draft.value, lines: c.lines, ...(c.fresh ? { fresh: c.fresh } : {}) } },
+    apply: (c) => { if (draft.value) draft.value = withChange(draft.value, c) },
     reopen: discard,
   })
 

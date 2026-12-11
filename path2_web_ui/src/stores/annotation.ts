@@ -1100,7 +1100,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     if (!rec || (state.value && undoBlocked(state.value, rec.record))) return
     lastToText.value = null
     const renamed = rec.record.to !== undefined && !rec.record.former
-    followDrafts(d => (renamed ? revertDraft(d, rec.record) : { lines: [...d.lines], changed: false }), () => commit(r =>
+    followDrafts(renamed ? d => revertDraft(d, rec.record) : null, () => commit(r =>
       (undoBlocked(r.state, rec.record) ? []
         : [...undoToTextOps(r, rec.record), ...autoMatchOps(r, rec.record.auto ?? [], true), ...renameBackOps(r, rec.record)])))
   }
@@ -1153,48 +1153,52 @@ export const useAnnotationStore = defineStore('annotation', () => {
     draftHosts.push(h)
     return () => { const i = draftHosts.indexOf(h); if (i >= 0) draftHosts.splice(i, 1) }
   }
-  /** 开着的各份草稿;unsaved 为真时只要有没存的改动的。 */
-  function openDrafts(unsaved = false): DraftText[] {
+  /** 开着的各份草稿(登记了的宿主交来的;不含切法记录面板,它没有主动引用);unsaved 为真时只要有没存的改动的。 */
+  function draftTexts(unsaved = false): DraftText[] {
     return draftHosts.flatMap((h) => {
       const d = h.draft()
       return d && (!unsaved || h.unsaved()) ? [d] : []
     })
   }
   /**
-   * 开着的各份草稿跟着换:有没存的改动的照 change 换成的样子换,没有的由宿主按存下的重开(reopen)。先记下谁有没存的改动、
-   * 算好换成什么,再做 before(commit 这一批:重开要看它之后存下的),再换。
+   * 开着的各份草稿跟着换:有没存的改动的照 change 换成的样子换(change 为 null 时不换),没有的由宿主按存下的重开(reopen)。
+   * 先记下谁有没存的改动、算好换成什么,再 commitFirst(commit 这一批:重开要看它之后存下的),再换。
    */
-  function followDrafts(change: (d: DraftText) => DraftChange, before?: () => void): void {
+  function followDrafts(change: ((d: DraftText) => DraftChange) | null, commitFirst?: () => void): void {
     const plan = draftHosts.map((h) => {
       const d = h.draft()
-      return { h, open: !!d, change: d && h.unsaved() ? change(d) : null }
+      const unsaved = !!d && h.unsaved()
+      return { h, open: !!d, unsaved, change: d && unsaved && change ? change(d) : null }
     })
-    before?.()
+    commitFirst?.()
     for (const p of plan) {
-      if (p.change) { if (p.change.changed) p.h.apply(p.change) } else if (p.open) p.h.reopen?.()
+      if (!p.open) continue
+      if (!p.unsaved) p.h.reopen?.()
+      else if (p.change?.changed) p.h.apply(p.change)
     }
   }
 
   /**
    * 改名前报的数(annotate/featureRename.ts 的 renameCounts),把开着、有没存的改动的草稿算进去(规格
-   * `.scratch/feature-edit-complete/spec.md` D5):草稿里主动引用它的处数算进 feedback、samples、pattern_definition;
-   * 草稿对着一条存下的记录时,那条记录的主动引用按草稿里的数(不两头都算);没标的、能先标上的照存下的数。
+   * `.scratch/feature-edit-complete/spec.md` D5;草稿里怎么数见 annotate/draftRename.ts 的 draftCounts):草稿对着一条存下的
+   * 记录时,那条记录整个按草稿里的数(不两头都算)。
    */
   function renameCountsOf(fid: string, markFirst: boolean): RenameCounts {
     const r = view.value
     if (!r) return { feedback: 0, samples: 0, pattern_definition: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
-    const open = openDrafts(true)
+    const open = draftTexts(true)
     const drafted = new Set(open.flatMap(d => (d.record ? [`${d.record.kind}:${d.record.id}`] : [])))
     const out = renameCounts(r, fid, markFirst, drafted)
-    const add = draftCounts(open, r, fid)
+    const add = draftCounts(open, r, fid, markFirst)
     return { ...out, feedback: out.feedback + add.feedback, samples: out.samples + add.samples,
-             pattern_definition: out.pattern_definition + add.pattern_definition }
+             pattern_definition: out.pattern_definition + add.pattern_definition, unmarked: out.unmarked + add.unmarked,
+             markable: out.markable + add.markable }
   }
 
   /** 给还没有特征记录的说法 name 改名成 typed 行不行(annotate/draftRename.ts 的 UnrecordedProblem);行为 null。 */
   function unrecordedRenameProblem(name: string, typed: string): UnrecordedProblem | null {
     const r = view.value
-    return r ? unrecordedProblem(r, openDrafts(), name, typed, unlinkedStored(r, name)) : 'absent'
+    return r ? unrecordedProblem(r, draftTexts(), name, typed, unlinkedStored(r, name)) : 'absent'
   }
   /**
    * 给还没有特征记录的说法改名(规格 `.scratch/feature-edit-complete/spec.md` D6):只换开着的草稿里写着 name、又没接上

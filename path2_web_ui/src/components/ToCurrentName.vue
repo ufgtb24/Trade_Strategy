@@ -12,7 +12,8 @@
  *   记录,一个 pattern 的定义算一处;
  *   annotate/featureRename.ts 的 formerPlaces)。盲看标记改不了,不算在 n 里,悬停另写几处;
  * - 点了一批存完,图上方一行 to current … undo 可撤(components/AnnotationNotices.vue);有面板开着没存时点不了(换的是原话,
- *   同改名),悬停写先存或关掉哪一样;选中的样本 note 没改动时存完按存下的重开。
+ *   开着的草稿不跟着换;只有改名会跟着换,stores/openDrafts.ts),悬停写先存或关掉哪一样;选中的样本 note 没改动时存完按
+ *   存下的重开。
  */
 import { computed } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'

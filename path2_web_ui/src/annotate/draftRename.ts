@@ -17,8 +17,9 @@
  *
  * 撤销改名、或这次改名没保存成时换回(revertDraft):
  * - 这一行还是改后的样子(和来处那一行的 after 一样):换回 before;
- * - 别的行按原子换回:写着新名字的主动引用换回原来的名字(原子里的字改不了,只能整删,所以还写着新名字的就是没动过的,
- *   之后新标的同名的也指着这个特征,一并换回);用户之后改过的字、删掉的原子、退出的字不动(D4)。
+ * - 别的行按一处一处的主动引用换回:写着新名字的主动引用换回原来的名字(主动引用里的字改不了,只能整删,所以还写着新名字
+ *   的就是没动过的;改名之后新标的同名的也指着这个特征,一并换回,不然撤销后它们只能照名字历史认到它);用户之后改过的字、
+ *   删掉的主动引用、退出的字不动(D4)。
  * - base、pick 还是那一行改后的样子的换回 before。
  *
  * 还没有特征记录的说法改名(renameUnrecordedDraft,D6):只换草稿里写着它、又没接上任何特征的主动引用(没有特征现在叫它、
@@ -26,10 +27,11 @@
  * 时,这几处就算到那个特征上,不另建。能不能改见 unrecordedProblem。
  *
  * 改名前报的数(draftCounts,D5):各份草稿里主动引用它的处数(一处 = 一处引用),按草稿种类归 feedback、samples、
- * pattern_definition;对着存下记录的草稿,那条记录的数由 annotate/featureRename.ts 的 renameCounts 换成草稿里的。
+ * pattern_definition;没标、自动匹配上它的另数(和来处一字不差的行能先标上,别的行不能);对着存下记录的草稿,那条记录的数
+ * 整个换成草稿里的(annotate/featureRename.ts 的 renameCounts 跳过它)。
  *
- * 光标(caretMap):一行只是原子里的字换了(原子个数、原子之间的普通字都没变)时,改之前的光标位置 → 改之后的:普通字里的
- * 照它在那一段里的位置,原子两头的落在同一个原子的同一头;别的改动给 null。
+ * 光标(caretMap):一行只是主动引用里的字换了(主动引用的个数、它们之间的普通字都没变)时,改之前的光标位置 → 改之后的:
+ * 普通字里的照它在那一段里的位置,挨着主动引用两头的落在同一处主动引用的同一头;别的改动给 null。
  */
 import { bodyOf, fromBody, sameBody, type AtomSpan } from './atomText'
 import type { EditableKind, ToTextLine, ToTextRecord } from './atomToText'
@@ -51,10 +53,10 @@ export interface DraftText {
 /** 一份草稿改完的样子:各行(没改的那几行是原来的对象)、fresh,changed 为真表示有一行变了。 */
 export interface DraftChange { lines: DraftLine[]; fresh?: string[]; changed: boolean }
 
-/** 一行草稿的原话(字、原子、退出连成存储的 body)。 */
+/** 一行草稿的原话(字、主动引用、退出连成存储的 body)。 */
 const bodyOfLine = (l: DraftLine): AnnBodyPart[] => bodyOf(l.text, l.atoms, l.exits)
 
-/** 一行换成 body 那样的字、原子、退出,别的键照旧。 */
+/** 一行换成 body 那样的字、主动引用、退出,别的键照旧。 */
 function withBody(l: DraftLine, body: readonly AnnBodyPart[]): DraftLine {
   const t = fromBody(body)
   return withText(l, t.text, t.atoms, t.exits)
@@ -138,10 +140,10 @@ export function renameDraft(d: DraftText, r: Pick<AnnRead, 'state' | 'name_histo
  * @param rec 那次改名的记录(atom 是原来的名字,to 是新名字)
  */
 export function revertDraft(d: DraftText, rec: ToTextRecord): DraftChange {
-  const back = rec.to && !(d.fresh ?? []).includes(rec.to) ? [rec.to] : []
+  const newWords = rec.to && !(d.fresh ?? []).includes(rec.to) ? [rec.to] : []
   return eachLine(d, rec, 'back', (l, body) => {
     const own = l.pick ? placeLines(rec, l.pick.from) : d.record ? placeLines(rec, d.record.id, d.record.kind) : []
-    return moved(own, body, 'back') ?? (back.length ? renamedBody(body, back, rec.atom, []) : body)
+    return moved(own, body, 'back') ?? (newWords.length ? renamedBody(body, newWords, rec.atom, []) : body)
   })
 }
 
@@ -206,20 +208,46 @@ export function renameUnrecordedDraft(d: DraftText, r: Pick<AnnRead, 'state' | '
   return fresh ? { lines, fresh, changed } : { lines, changed }
 }
 
-/** 各份草稿里主动引用 fid 的处数,按 feedback、samples、pattern_definition 分(见模块说明)。 */
-export function draftCounts(drafts: readonly DraftText[], r: Pick<AnnRead, 'state' | 'name_history'>, fid: string):
-  { feedback: number; samples: number; pattern_definition: number } {
-  const out = { feedback: 0, samples: 0, pattern_definition: 0 }
+/** 改名前报的数里草稿那一份(见 draftCounts)。 */
+export interface DraftCounts { feedback: number; samples: number; pattern_definition: number; unmarked: number; markable: number }
+
+/**
+ * 改名前报的数里各份草稿那一份(D5;一处 = 一处引用):
+ * - 主动引用它的,按草稿种类归 feedback、samples、pattern_definition;
+ * - 没标、写着现在的名字、眼下自动匹配上它的:这一行和来处一字不差时(改名时照存下那一行改后的样子换,见 renameDraft)
+ *   能先标上(markable),markFirst 为真时跟着换、算进对应那一项,不然算 unmarked;别的行里的算 unmarked(先标上不作用在
+ *   草稿里,由用户自己标)。
+ */
+export function draftCounts(drafts: readonly DraftText[], r: Pick<AnnRead, 'state' | 'name_history'>, fid: string,
+                            markFirst = false): DraftCounts {
+  const out: DraftCounts = { feedback: 0, samples: 0, pattern_definition: 0, unmarked: 0, markable: 0 }
+  const kept = new Set(r.state.features.filter(f => f.id !== fid).map(f => trimName(f.name)))
+  const history = r.name_history?.by_name
   for (const d of drafts) {
+    const bucket = d.kind === 'feedback' ? 'feedback' : d.kind === 'sample' ? 'samples' : 'pattern_definition'
     const words = new Set(draftWordsOf(d, r, fid))
-    if (!words.size) continue
-    const n = d.lines.reduce((a, l) => a + bodyOfLine(l).filter(x => isAtomPart(x) && words.has(x.atom)).length, 0)
-    out[d.kind === 'feedback' ? 'feedback' : d.kind === 'sample' ? 'samples' : 'pattern_definition'] += n
+    for (const l of d.lines) {
+      const body = bodyOfLine(l)
+      out[bucket] += body.filter(x => isAtomPart(x) && words.has(x.atom)).length
+      const from = sourceBody(l)
+      const follows = !!from && sameBody(body, from)
+      const flat = bodyMarks(body)
+      const auto = mentions(flat.body, d.kind, r.state.features, { exits: flat.exits, history })
+        .filter(m => m.state === 'auto_matched' && m.fids.includes(fid) && !kept.has(m.text)).length
+      if (follows) out.markable += auto
+      if (follows && markFirst) out[bucket] += auto
+      else out.unmarked += auto
+    }
   }
   return out
 }
 
-/** 一行按原子切开的普通字各段(原子个数 + 1 段)。 */
+/** 草稿换上改好的样子(各行、fresh;别的键照旧)。各宿主的 apply 用它。 */
+export function withChange<T extends { lines: DraftLine[]; fresh?: string[] }>(d: T, c: DraftChange): T {
+  return { ...d, lines: c.lines, ...(c.fresh ? { fresh: c.fresh } : {}) }
+}
+
+/** 一行按主动引用切开的普通字各段(主动引用的个数 + 1 段)。 */
 function plainSegments(text: string, atoms: readonly AtomSpan[]): string[] {
   const out: string[] = []
   let at = 0
@@ -229,7 +257,7 @@ function plainSegments(text: string, atoms: readonly AtomSpan[]): string[] {
 }
 
 /**
- * 一行只是原子里的字换了时,改之前的光标位置 → 改之后的(见模块说明);别的改动为 null。
+ * 一行只是主动引用里的字换了时,改之前的光标位置 → 改之后的(见模块说明);别的改动为 null。
  * @param prev 改之前的那一行
  * @param next 改之后的那一行
  */
@@ -243,7 +271,7 @@ export function caretMap(prev: Pick<DraftLine, 'text' | 'atoms'>, next: Pick<Dra
     let at = 0                                        // 第 k 段普通字在改之前的起点
     for (let k = 0; k < pa.length; k++) {
       if (pos <= pa[k].s) return (k ? na[k - 1].e : 0) + (pos - at)
-      if (pos < pa[k].e) return na[k].e               // 落在原子中间(编辑器里吸到边上,到不了):放到它末尾
+      if (pos < pa[k].e) return na[k].e               // 落在主动引用中间(编辑器里吸到边上,到不了):放到它末尾
       at = pa[k].e
     }
     return (pa.length ? na[pa.length - 1].e : 0) + (pos - at)

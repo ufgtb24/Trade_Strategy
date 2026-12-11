@@ -92,6 +92,7 @@ import {
 } from '../annotate/draftLines'
 import type { HintSource } from '../annotate/hints'
 import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
+import { withChange } from '../annotate/draftRename'
 import type { CutDraft } from '../annotate/headCuts'
 import { buyDaysOf } from '../render/fold'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
@@ -202,7 +203,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     draft: () => (panel.value ? { kind: 'feedback', lines: panel.value.lines, fresh: panel.value.fresh,
                                   record: panel.value.editingId ? { kind: 'feedback', id: panel.value.editingId } : null } : null),
     unsaved: () => !!panel.value,
-    apply: (c) => { if (panel.value) panel.value = { ...panel.value, lines: c.lines, ...(c.fresh ? { fresh: c.fresh } : {}) } },
+    apply: (c) => { if (panel.value) panel.value = withChange(panel.value, c) },
   })
   /** 面板是对选中的哪一节打开的:那时路径上的反馈编号与族键(openSelected 记下;别的打开法——拖选、侧栏 edit、
    *  改起止补 note——经 open / openRecord 清成 null) */

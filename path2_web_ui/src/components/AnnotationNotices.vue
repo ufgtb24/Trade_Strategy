@@ -67,7 +67,7 @@
             :title="tipText(TO_TEXT_TIPS[toTextKind].places)">places {{ placesN }}</span>
       <span v-if="ann.lastToText.record.auto?.length" class="key" data-testid="notice-to-text-auto-match"
             :title="tipText(TO_TEXT_AUTO_TIP)">auto_match: false</span>
-      <!-- data-feedback-keep:改名的 undo 在反馈面板开着时也点得了,点它和 ok 不算点面板外,面板不关 -->
+      <!-- data-feedback-keep:改名的 undo 在作答面板开着时也点得了,点它和 ok 不算点面板外,面板不关 -->
       <button type="button" class="ok" data-testid="notice-to-text-undo" data-feedback-keep :disabled="!!undoHeld || renameUndoBlocked"
               :title="tipText(renameUndoBlocked ? RENAME_UNDO_TAKEN_TIP : undoHeld ?? TO_TEXT_TIPS[toTextKind].undo)"
               @click="undoToText">undo</button>
@@ -132,7 +132,7 @@
  *   改回,annotate/featureRename.ts);和 deleted … undo 同一份「最近一次」:再删、再退回、再改名就换成新的,撤过、点 ok
  *   或刷新后消失。有面板开着没存时(stores/openDrafts.ts)to text、to current 的 undo 点不了,悬停写先存或关掉哪一样;
  *   改名的 undo 不挡,开着的草稿里还写着新名字的那几处一起换回(规格 `.scratch/feature-edit-complete/spec.md` D4,
- *   stores/annotation.ts 的 undoToText);undo、ok 带 data-feedback-keep,反馈面板开着时点它们面板不关。改名之后原来的名字
+ *   stores/annotation.ts 的 undoToText);undo、ok 带 data-feedback-keep,作答面板开着时点它们面板不关。改名之后原来的名字
  *   已被别的特征叫着时 undo 也点不了(撤了就有两个同名的特征)。撤完选中的样本 note 没改动的按存下的重开,开着的对照窗
  *   跟上换回的名字。写着旧名的主动引用一键换成现名(侧栏组头、特征页的 `to current`)也是这一行,写 to current <旧名> → <现名>
  *   与换了几处(一处 = 一条记录),undo 换回原来的字。

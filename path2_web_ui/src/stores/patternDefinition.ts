@@ -21,6 +21,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { draftText, mergeUp, setText, splitLine, type DraftLine } from '../annotate/draftLines'
 import { definitionDraft, definitionToSave, sameDefinition, type DefinitionLine } from '../annotate/patternDefinition'
+import { withChange } from '../annotate/draftRename'
 import { patternValue, type AnnPattern } from '../annotate/model'
 import type { HintSource } from '../annotate/hints'
 import type { AtomSpan, ExitSpan } from '../annotate/atomText'
@@ -106,7 +107,7 @@ export const usePatternDefinitionStore = defineStore('patternDefinition', () => 
     draft: () => (draft.value ? { kind: 'pattern_definition', record: { kind: 'pattern', id: draft.value.pattern },
                                   lines: draft.value.lines, fresh: draft.value.fresh } : null),
     unsaved: () => dirty.value,
-    apply: (c) => { if (draft.value) draft.value = { ...draft.value, lines: c.lines, ...(c.fresh ? { fresh: c.fresh } : {}) } },
+    apply: (c) => { if (draft.value) draft.value = withChange(draft.value, c) },
   })
 
   // ── 交给编辑器的改动(同 stores/lineDraft.ts 的那几样,没有行首) ──

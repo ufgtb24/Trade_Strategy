@@ -37,7 +37,8 @@
  *   另写 blind_kept×n(合并后照原样留着、从此没接上);被并的那个在 pattern 定义里有主动引用时另写
  *   pattern_definition×n(一个 pattern 的定义算一处;合并后那几处的字换成留下那个的名字,定义的纯文字跟着变)。数照当前
  *   显示的状态现算(annotate/featureMerge.ts 的 mergeSides)。
- * - merge:并,发出 done;有面板开着没存时点不了(合并要换原话里的字,同改名),悬停写先存或关掉哪一样。合并后选中的
+ * - merge:并,发出 done;有面板开着没存时点不了(合并要换原话里的字,开着的草稿不跟着合并;改名会跟着换,规格
+ *   `.scratch/feature-edit-complete/spec.md` R1),悬停写先存或关掉哪一样。合并后选中的
  *   样本 note 没改动时按存下的重开,开着的对照窗认的是被并的那个时换成留下的那个。cancel 发出 cancel。
  * - fromRename:从改名打开时悬停多写一句「这个名字是别的特征的」。
  */

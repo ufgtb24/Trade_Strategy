@@ -189,6 +189,30 @@ describe('反馈面板开着时改名', () => {
     expect(names()).toEqual([X])
   })
 
+  it('先把能标的标上(mark_first):草稿里没改过的共享行照存下那一行一起标上、存时不问;改过的行里没标的字不动', async () => {
+    // f-pc-1、f-pc-2 共享的那一行里另有一处没标的「派发」
+    const { ann, fb } = await setup((r) => {
+      for (const c of r.state.charts) {
+        for (const f of c.feedback ?? []) {
+          const l = (f.lines ?? []).find(x => x.issue === 'i-pc-5')
+          if (l) { l.body = ['先', { atom: X }, `又${X}`]; f.note = linesNote(f.lines!) }
+        }
+      }
+    })
+    fb.open({ id: 'f-pc-1' })
+    fb.panel = { ...fb.panel!, lines: [fb.panel!.lines[0], { ...fb.panel!.lines[1], text: `价格${X}了吗` }] }
+    expect(ann.renameCountsOf(FID, true)).toMatchObject({ feedback: 4, unmarked: 1, markable: 2 })   // f-pc-1 按草稿数
+    ann.renameFeature(FID, X2, true)
+    expect(bodies(fb.panel!.lines)).toEqual([['先', { atom: X2 }, '又', { atom: X2 }], [`价格${X}了吗`]])
+    expect(fb.panelNeedsChoice).toBe(false)
+    await ann.flushed()
+    expect(fb.save(null)).toBe(true)
+    await ann.flushed()
+    expect(storedBodies('f-pc-1')).toEqual([['先', { atom: X2 }, '又', { atom: X2 }], [`价格${X}了吗`]])
+    expect(storedBodies('f-pc-2')).toEqual([['先', { atom: X2 }, '又', { atom: X2 }]])
+    expect(names()).toEqual([X2])
+  })
+
   it('改名后取消这条反馈:特征仍是新名字(R2)', async () => {
     const { ann, fb } = await setup()
     fb.open({ id: 'f-pc-1' })

@@ -143,14 +143,21 @@ describe('还没有特征记录的说法', () => {
 })
 
 describe('draftCounts', () => {
-  it('各份草稿里主动引用它的处数,按种类分', () => {
+  it('各份草稿里主动引用它的处数,按种类分;没标的另数,和来处一字不差的行能先标上', () => {
     const r = read()
     const ds: DraftText[] = [
       newDraft([line('稳定和平稳', ['稳定', '平稳']), line('稳定')]),
       { kind: 'sample', record: { kind: 'sample', id: 's-1' }, lines: [line('稳定', ['稳定'])] },
       { kind: 'pattern_definition', record: { kind: 'pattern', id: 'W底' }, lines: [line('不稳定', [])] },
     ]
-    expect(draftCounts(ds, r, W)).toEqual({ feedback: 2, samples: 1, pattern_definition: 0 })
+    expect(draftCounts(ds, r, W)).toEqual({ feedback: 2, samples: 1, pattern_definition: 0, unmarked: 2, markable: 0 })
+    // 和来处一字不差的行:没标的能先标上,按下先标上时算进对应那一项;用户改过的行里没标的只算 unmarked
+    const lines = fromStored(r.state.charts[0].feedback![0].lines!)
+    const same: DraftText = { kind: 'feedback', record: { kind: 'feedback', id: 'f-pc-1' }, lines }
+    expect(draftCounts([same], r, W)).toEqual({ feedback: 1, samples: 0, pattern_definition: 0, unmarked: 1, markable: 1 })
+    expect(draftCounts([same], r, W, true)).toEqual({ feedback: 2, samples: 0, pattern_definition: 0, unmarked: 0, markable: 1 })
+    const edited: DraftText = { ...same, lines: [lines[0], { ...lines[1], text: '价格稳定了吗' }] }
+    expect(draftCounts([edited], r, W, true)).toEqual({ feedback: 1, samples: 0, pattern_definition: 0, unmarked: 1, markable: 0 })
   })
 })
 
