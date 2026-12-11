@@ -91,6 +91,11 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 - 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest（`path2_web_ui/`）。
   - **全量**：照清单 `.test-suite` 跑。装了 test-suite skill 时运行 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟），否则照清单里的 `serial-command` 跑。
   - **单个文件**：在仓库根目录 `uv run pytest <文件>`；别不带路径直接跑 `pytest`，那会多收 `BreakoutStrategy/` 下的测试。前端在 `path2_web_ui/` 里 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run <文件>`：请求打到空端口，碰不到本机开着的后端（它有写标注、删扫描的接口）。
+  - **页面测试（e2e，`path2_web_ui/e2e/` 下的 Playwright spec）**：单开清单 `.test-suite-e2e`，每个 spec 文件一个单元，不在上面的全量里（全跑约 3～4 分钟）。`--manifest` 要写在子命令前面。实施票里什么时候跑见 `docs/agents/implementation-tickets.md` 末尾「Project extension: page tests (e2e)」。
+    - 挑相关：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --run`（去掉 `--run` 只看挑中哪些）。退出码 3（有 `unseen:` 行，改了 Python 文件时必然有）照常；4 是改动碰不到页面测试。
+    - 全部：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run`。
+    - 单个文件：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run --only cmd:e2e-<文件名去掉 .spec.ts>`，或 `sh path2_web_ui/e2e/runSpec.sh <文件名>`。
+    - 清单的单元与盯着的路径由 `scripts/e2e_suite_manifest.py` 从代码推出；全量里的同步检查报清单不同步时，运行 `python3 scripts/e2e_suite_manifest.py` 重写后提交。
 
 ## 在 git worktree 里开发
 
