@@ -1,7 +1,8 @@
 # 清点：全跑一遍 e2e，记下结果、用时和时间花在哪
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-11 parallel-tickets ticket-02 @ worktree impl/02-inventory
 Blocked by: 01
 
 本文件中所有项目内路径均相对 repo root。
