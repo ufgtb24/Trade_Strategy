@@ -124,11 +124,11 @@ describe('computeEventData · 族行', () => {
     expect(mainZ('current-day')).toBe(0)
   })
 
-  it('族底线的摘要框按屏幕位置翻转:靠近窗口底边时翻到鼠标上方,和记号的提示框同一套定位', () => {
+  it('族底线的摘要框按屏幕位置翻转:靠近屏幕底边时翻到鼠标上方,和记号的提示框同一套定位', () => {
     const inp = input(TIERS, { hitLabel: () => null })
     const b = computeEventData(bars, [...fam, single], [], inp)
     const geom = computeSubGeometry({ bracketLaneCount: 0, bandLaneCounts: [2] })
-    // 副图画布顶边离窗口底 100 像素:鼠标停在画布内 y=60 处,摘要框高 148,照默认放在鼠标下方会出窗口
+    // 副图画布顶边离屏幕底(window.innerHeight)100 像素:鼠标停在画布内 y=60 处,摘要框高 148,照默认放在鼠标下方会出屏
     const chartTop = window.innerHeight - 100
     const el = { getBoundingClientRect: () => ({ left: 0, top: chartTop }) } as unknown as HTMLElement
     const sub: any = buildSubOption(bars, b, geom, inp, 800, { getChartEl: () => el })

@@ -9,7 +9,7 @@ import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './
 // S1 反证:hover 副图 marker → sub-outer 不再溢出、tooltip DOM 挂 document.body
 // S2 反证:showTip on chartSub → 全屏只 1 个 tooltip DOM,不再跨图错位
 // S3 正证:hover chartMain/chartSub → overlay dashed 竖线可见 + 高度贯穿 kline-wrap-v2
-// 族底线摘要:图靠下时真实鼠标停在族底线上 → 族摘要框翻到上方、整个在窗口里
+// 族底线摘要:图靠下时真实鼠标停在族底线上 → 族摘要框翻到上方、整个在屏幕里
 
 const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('subchart_tooltip_crosshair'), 1)
 
@@ -105,7 +105,7 @@ test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', () => {
 
 /** 族底线上悬停得到族摘要的候选点(页坐标),最靠下的排在前面。族底线的透明命中区占整行高,但格、条、点、▼ 这些记号
  *  压在它上面,点到记号弹的是记号的提示,所以去掉落在任何别的会响应鼠标的系列图形里的点;只留在副图可见范围
- *  (.sub-outer 的可见框)与窗口里的点。 */
+ *  (.sub-outer 的可见框)与屏幕里的点。 */
 async function familyLineHoverPoints(page: import('@playwright/test').Page): Promise<Array<{ x: number; y: number }>> {
   return page.evaluate(() => {
     const sub = (window as any).__e2e.chartSub()
@@ -140,7 +140,7 @@ async function familyLineHoverPoints(page: import('@playwright/test').Page): Pro
   })
 }
 
-/** 窗口里那个看得见的提示框(ECharts 的提示框 z-index 很大):边框与文字;没有就是 null。 */
+/** 屏幕里那个看得见的提示框(ECharts 的提示框 z-index 很大):边框与文字;没有就是 null。 */
 async function visibleTooltip(page: import('@playwright/test').Page) {
   return page.evaluate(() => {
     const tt = Array.from(document.querySelectorAll<HTMLElement>('div[style*="position: absolute"]')).find((el) => {
@@ -156,24 +156,24 @@ async function visibleTooltip(page: import('@playwright/test').Page) {
 test.describe('族底线摘要', () => {
   test('图靠近屏幕底边时用真实鼠标停在族底线上 → 摘要框整个在屏幕里', async ({ page }) => {
     // 族底线的摘要和记号的提示框用同一套按屏幕位置翻转的定位(makeViewportAwarePosition);没用的时候,副图靠下时
-    // 摘要框照默认往下画,底边超出窗口。停在族底线上(避开压在上面的记号)取最靠下、弹出族摘要的那一点。
+    // 摘要框照默认往下画,底边超出屏幕。停在族底线上(避开压在上面的记号)取最靠下、弹出族摘要的那一点。
     await openSeedChart(page, seed)
 
     const pts = await familyLineHoverPoints(page)
     expect(pts.length, '副图可见范围里找不到没被记号盖住的族底线点').toBeGreaterThan(0)
-    let hit: { x: number; y: number; tip: NonNullable<Awaited<ReturnType<typeof visibleTooltip>>> } | null = null
+    let familyHover: { x: number; y: number; tip: NonNullable<Awaited<ReturnType<typeof visibleTooltip>>> } | null = null
     for (const p of pts.slice(0, 40)) {
       await page.mouse.move(p.x, p.y)
       await page.waitForTimeout(150)
       const tip = await visibleTooltip(page)
       // 族摘要的第一行是 `start: <日期>`(chart.ts 的 familySummary),记号的提示不是这样开头
-      if (tip && tip.text.startsWith('start:') && tip.text.includes('members:')) { hit = { ...p, tip }; break }
+      if (tip && tip.text.startsWith('start:') && tip.text.includes('members:')) { familyHover = { ...p, tip }; break }
     }
-    expect(hit, '停在族底线上没弹出族摘要').not.toBeNull()
-    const { y, tip } = hit!
+    expect(familyHover, '停在族底线上没弹出族摘要').not.toBeNull()
+    const { y, tip } = familyHover!
     test.info().annotations.push({ type: 'family-tip',
       description: `hoverY=${y} top=${tip.top} bottom=${tip.bottom} height=${tip.height} viewportH=${tip.viewportH}` })
-    // 前提:这一点靠下到摘要框照默认放在鼠标下方会超出窗口,否则这一例测不到翻转
+    // 前提:这一点靠下到摘要框照默认放在鼠标下方会超出屏幕,否则这一例测不到翻转
     expect(y + 8 + tip.height, `悬停点 y=${y} 不够靠下(摘要框高 ${tip.height},窗口高 ${tip.viewportH})`)
       .toBeGreaterThan(tip.viewportH - 8)
     expect(tip.top, `摘要框顶边 ${tip.top}`).toBeGreaterThanOrEqual(0)
