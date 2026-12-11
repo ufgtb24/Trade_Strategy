@@ -1,7 +1,8 @@
 # 改名时开着的草稿跟着换；草稿开着不再挡改名
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-11 parallel-tickets ticket-01 @ worktree impl/01-drafts-follow-rename
 Blocked by: none
 
 本文件中所有项目内路径均相对 repo root。
