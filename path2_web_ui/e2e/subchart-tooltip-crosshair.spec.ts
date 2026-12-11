@@ -9,11 +9,12 @@ import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './
 // S1 反证:hover 副图 marker → sub-outer 不再溢出、tooltip DOM 挂 document.body
 // S2 反证:showTip on chartSub → 全屏只 1 个 tooltip DOM,不再跨图错位
 // S3 正证:hover chartMain/chartSub → overlay dashed 竖线可见 + 高度贯穿 kline-wrap-v2
+// 族底线摘要:图靠下时真实鼠标停在族底线上 → 族摘要框翻到上方、整个在窗口里
 
 const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('subchart_tooltip_crosshair'), 1)
 
 // 副图 marker 的系列:intervals(burst、tb 等区间 event 的记号,带 viewport 感知的 markerTooltip)。按名字找,
-// 不用固定下标:副图第 0 个系列是族底线(family-lines,悬停给族摘要,用 ECharts 默认的提示定位)。
+// 不用固定下标:副图第 0 个系列是族底线(family-lines,悬停给族摘要,同一套翻转定位,见「族底线摘要」那一例)。
 const MARKER_SERIES = 'intervals'
 
 /** dispatchAction showTip 到副图 marker 系列的第 0 个记号。 */
