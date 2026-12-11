@@ -1,9 +1,9 @@
-"""共享 ParamsBase 形式协议:三 app 的 to_dict / from_dict / from_yaml 行为一致。
+"""共享 ParamsBase 形式协议:各 app 的 to_dict / from_dict / from_yaml 行为一致。
 
 覆盖抽取后的不变式:
-- 三 app 的 Params 都继承 ParamsBase(形式协议单一来源);
-- to_dict → from_dict 往返相等(sandbox try_conplex_where 此前缺 to_dict/from_dict,
-  抽取后获得该能力——正是 snapshot 消失 bug 的结构性修复);
+- 各 app 的 Params 都继承 ParamsBase(形式协议单一来源);
+- to_dict → from_dict 往返相等(曾有沙盒 app 缺 to_dict/from_dict 而丢失 snapshot,
+  抽取后各 app 天生具备——正是那个 bug 的结构性修复);
 - from_dict(strict=True) 对未知字段 raise;
 - from_yaml 校验未知顶层 section(bo_only 此前不校验,抽取后统一升级)。
 """
@@ -11,7 +11,7 @@ import importlib
 
 import pytest
 
-APPS = ["bottom_burst", "bo_only", "try_conplex_where", "bb_v1"]
+APPS = ["bottom_burst", "bo_only", "bb_v1"]
 
 
 def _params_cls(app):
