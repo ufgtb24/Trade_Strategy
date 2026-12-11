@@ -1,7 +1,8 @@
 # 副图族底线的悬停摘要按屏幕位置翻转，图靠下时不超出屏幕
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-11 parallel-tickets ticket-06 @ worktree impl/06-family-line-tip
 Blocked by: 04
 
 本文件中所有项目内路径均相对 repo root。
