@@ -32,7 +32,7 @@ Blocked by: 03
 - `scan-dialog`：在对话框里填小范围发起扫描，取消、删扫描照旧在界面上做（F2）。
 - 过时的断言照 F3 处理；文件头注释写清现在的前提（种子怎么来、测的是什么）。
 - 以后要守的理由写进代码（本票做完后 spec 与票只是当时的记录，见 `docs/agents/issue-tracker.md`「Artifact boundaries」）：种子为什么只扫几只（整池扫描每次几分钟）、没命中为什么要报清楚（app 改了时分得清是种子坏了还是界面坏了）、`scan-dialog` 为什么在对话框里填股票代码。写在共用的种子辅助函数的说明里，各文件头注释指向它；没抽共用函数就写在各文件头注释里。
-- 去掉 `@history-scan`、`@full-scan`；`.test-suite-e2e` 里这 10 个文件从不跑的注释挪成自动跑的单元（F4），同步检查照旧通过。两个标签都不再用到时，连同 `ports.ts`、`playwright.config.ts`、`annotateHelpers.ts` 里关于它们的说明与 `PATH2_E2E_ALL` 一起删掉；还有用到的就留着。
+- 去掉 `@history-scan`、`@full-scan`；`.test-suite-e2e` 里这 10 个文件从不跑的注释挪成自动跑的单元（F4）：清单的生成部分由 `scripts/e2e_suite_manifest.py` 从代码推出，去掉标签后重跑它即可，不手挪；同步检查照旧通过。两个标签都不再用到时，连同 `ports.ts`、`playwright.config.ts`、`annotateHelpers.ts` 里关于它们的说明与 `PATH2_E2E_ALL`、生成脚本里管标签的部分（`SKIP_TAGS`、`skip_tag`、写「不跑」注释那段）和 `tests/test_e2e_suite_manifest.py` 的 `test_tagged_spec_becomes_skip_comment` 一起删掉；还有用到的就留着。
 - `dev-ui-replication` 跑通后重拍它的截图基线（`e2e/dev-ui-replication.spec.ts-snapshots/`）。
 
 ## Scope and exclusions
@@ -53,3 +53,4 @@ Blocked by: 03
 ## Comments
 
 - 2026-12-11 写票：用户在对话里答「好」，同意另开这张票（spec「五」）。人审来源——本票没有只有用户能判断的部分：断言改得对不对按 F3 有依据才改、没依据的写成问题问用户，不设人审闸。前置票 03：清单由票 03 先建，本票再把这 10 个文件挪进去，避免两张票同时改清单。
+- 2026-12-11 票 03 合回（51c4a8e3）后照它的做法改了「What to build」里挪单元与标签退役那一条：清单生成部分由脚本推出，标签退役时生成脚本与同步检查里管标签的部分一起删。
