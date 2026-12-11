@@ -1,73 +1,37 @@
 import { test, expect } from '@playwright/test'
-import { baseURL } from './ports'
-import { gotoScanTier } from './scanTier'
+import { useBackend } from './annotateHelpers'
+import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
 
-// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
-// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
-// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
+// 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
+// 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 1 个 hit 的(副图上要有 marker 才能悬停)。
 //
 // S1/S2/S3 反证 + 正证 e2e:
 //
 // S1 反证:hover 副图 marker → sub-outer 不再溢出、tooltip DOM 挂 document.body
 // S2 反证:showTip on chartSub → 全屏只 1 个 tooltip DOM,不再跨图错位
 // S3 正证:hover chartMain/chartSub → overlay dashed 竖线可见 + 高度贯穿 kline-wrap-v2
-//
-// 数据:复用 subchart-scroll-drag.spec.ts 现有 setup pattern(固定 fixture
-// 2026-06-30 17:52:56,pattern=bottom_burst,ticker=BTMWW)。
 
-const SCAN_TS = '2026-06-30 17:52:56'
-const TICKER = 'BTMWW'
+const SCAN_NAME = smallScanName('subchart_tooltip_crosshair')
+let symbol = ''
+useBackend(async (b) => {
+  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
+  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
+})
 
-async function setupChart(page: import('@playwright/test').Page) {
-  await gotoScanTier(page, baseURL + '/')
-  await page.getByRole('button', { name: '打开历史' }).click()
-  await page.locator(`tr:has-text("${SCAN_TS}")`).click()
-  await page.getByRole('button', { name: 'Open' }).click()
-  await page.waitForTimeout(2500)
+// 副图 marker 的系列:intervals(burst、tb 等区间 event 的记号,带 viewport 感知的 markerTooltip)。按名字找,
+// 不用固定下标:副图第 0 个系列现在是族底线(family-lines,悬停给族摘要,用 ECharts 默认的提示定位)。
+const MARKER_SERIES = 'intervals'
 
-  // 切 active pattern → bottom_burst(main select,DOM 元素固定不虚拟化,dispatch change)。
-  // 并发跑多 spec 文件时后端/前端负载升高,固定 sleep 可能在 'bottom_burst' 选项渲染出来前
-  // 就设值 → 浏览器静默拒绝非法 <option> value、select 停留在默认 'bo_only',下游全错位。
-  // 改为轮询等选项就绪、且切换后再轮询确认真正生效,消除该竞态。
-  await page.waitForFunction(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement | null
-    return !!sel && Array.from(sel.options).some((o) => o.value === 'bottom_burst')
-  })
-  await page.evaluate(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement
-    sel.value = 'bottom_burst'
-    sel.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await page.waitForFunction(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement | null
-    return sel?.value === 'bottom_burst'
-  })
-
-  // 选股:直接调 view.selectSymbol(与 subchart-scroll-drag.spec.ts 相同做法,绕开
-  // sidebar 虚拟滚动导致 BTMWW 不在初始可见窗口的问题)
-  await page.evaluate((sym) => {
-    ;(window as any).__e2e?.view?.selectSymbol(sym)
-  }, TICKER)
-  await page.waitForTimeout(1500)
-
-  // 等 chart 完全就绪:window.__e2e.chartMain / chartSub 是 getter 函数(见 KlineChart.vue),
-  // 需调用取得实际 echarts 实例后再判空
-  await page.waitForFunction(() => {
-    const e = (window as any).__e2e
-    return !!(e && typeof e.chartMain === 'function' && typeof e.chartSub === 'function' && e.chartMain() && e.chartSub())
-  })
-  await page.waitForTimeout(200) // 稳定 render 后再交互
-}
-
-test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', { tag: '@history-scan' }, () => {
+test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', () => {
   test('hover 副图 marker → subOuter scrollHeight ≡ clientHeight + tooltip parent = body', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
 
     // Trigger:dispatchAction showTip 到 chartSub 第 0 系列第 0 项
-    await page.evaluate(() => {
+    await page.evaluate((name) => {
       const sub = (window as any).__e2e.chartSub()
-      sub.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: 0 })
-    })
+      const seriesIndex = sub.getOption().series.findIndex((x: any) => x.name === name)
+      sub.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: 0 })
+    }, MARKER_SERIES)
     await page.waitForTimeout(200)
 
     const metrics = await page.evaluate(() => {
@@ -96,20 +60,24 @@ test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', { tag: '@history-s
     // (少了副图 top offset),不翻转,tooltip 一路向下超出 viewport 底。
     // Factory pattern(makeViewportAwarePosition + opts.getChartEl)确保源 chart rect 正确,
     // flip 判定 (cursorPageY + tooltipH > viewport-margin) 正确触发,tooltip 翻到 marker 上方。
-    await setupChart(page)
+    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
 
-    // Zoom in 到 dataIndex 162 附近(marker 中心 = burst_162_163),
+    // Zoom in 到第 0 个 marker 附近(可见窗宽 20%,以它的起点为中心),
     // marker 保持在 sub-inner 底半区靠近 viewport 底,是原 bug 触发条件
-    await page.evaluate(() => {
-      const main = (window as any).__e2e.chartMain()
-      main.dispatchAction({ type: 'dataZoom', start: 40, end: 60 })
-    })
+    await page.evaluate((name) => {
+      const e = (window as any).__e2e
+      const n = e.chartMain().getOption().xAxis[0].data.length
+      const first = e.chartSub().getOption().series.find((x: any) => x.name === name).data[0]
+      const c = (first.value[0] / n) * 100
+      e.chartMain().dispatchAction({ type: 'dataZoom', start: Math.max(0, c - 10), end: Math.min(100, c + 10) })
+    }, MARKER_SERIES)
     await page.waitForTimeout(200)
 
-    await page.evaluate(() => {
+    await page.evaluate((name) => {
       const sub = (window as any).__e2e.chartSub()
-      sub.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: 0 })
-    })
+      const seriesIndex = sub.getOption().series.findIndex((x: any) => x.name === name)
+      sub.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: 0 })
+    }, MARKER_SERIES)
     await page.waitForTimeout(200)
 
     const metrics = await page.evaluate(() => {
@@ -139,14 +107,15 @@ test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', { tag: '@history-s
   })
 })
 
-test.describe('S2 单 tooltip(无跨图错位)', { tag: '@history-scan' }, () => {
+test.describe('S2 单 tooltip(无跨图错位)', () => {
   test('dispatchAction showTip on chartSub → DOM 仅 1 个可见 tooltip', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
 
-    await page.evaluate(() => {
+    await page.evaluate((name) => {
       const sub = (window as any).__e2e.chartSub()
-      sub.dispatchAction({ type: 'showTip', seriesIndex: 0, dataIndex: 0 })
-    })
+      const seriesIndex = sub.getOption().series.findIndex((x: any) => x.name === name)
+      sub.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: 0 })
+    }, MARKER_SERIES)
     await page.waitForTimeout(200)
 
     const tooltipCount = await page.evaluate(() => {
@@ -161,9 +130,9 @@ test.describe('S2 单 tooltip(无跨图错位)', { tag: '@history-scan' }, () =>
   })
 })
 
-test.describe('S3 overlay 贯穿', { tag: '@history-scan' }, () => {
+test.describe('S3 overlay 贯穿', () => {
   test('hover chartMain 中部 → overlay 可见 + 高度覆盖 kline-wrap-v2', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
 
     const mainBox = await page.locator('.main-chart canvas').first().boundingBox()
     if (!mainBox) throw new Error('main-chart canvas 未渲染')
@@ -188,7 +157,7 @@ test.describe('S3 overlay 贯穿', { tag: '@history-scan' }, () => {
   })
 
   test('hover chartSub 中部 → overlay 对称可见', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
 
     const subBox = await page.locator('.sub-inner').boundingBox()
     if (!subBox) throw new Error('.sub-inner 未渲染')
@@ -205,7 +174,7 @@ test.describe('S3 overlay 贯穿', { tag: '@history-scan' }, () => {
   })
 
   test('鼠标移出图 → overlay 消失', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
 
     const mainBox = await page.locator('.main-chart canvas').first().boundingBox()
     if (!mainBox) throw new Error('main-chart canvas 未渲染')

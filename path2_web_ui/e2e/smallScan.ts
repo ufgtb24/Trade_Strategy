@@ -26,9 +26,9 @@ export interface Seed { pattern: string; symbols: string[]; start: string; end: 
 export const NEW_STEP_SEED: Seed = { pattern: 'new_step', symbols: ['RGTI', 'CRNC'], start: '2024-01-01', end: '2025-06-30' }
 
 /** bottom_burst 小扫描,图上交互(副图缩放、拖动、悬停、Shift 配对、K 线滚轮)的 spec 用。三只在这个区间里各有
- *  5～6 个 hit,而且前低后高(全窗最高价是窗口头四分之一里最高价的 6 倍以上,subchart-blankclick-yaxis 要这个);
- *  2026-12-11 照当时的 bottom_burst 挑的。 */
-export const BOTTOM_BURST_SEED: Seed = { pattern: 'bottom_burst', symbols: ['KULR', 'BNC', 'NXL'], start: '2024-01-01', end: '2025-06-30' }
+ *  3 个 hit(按 path2_apps/bottom_burst/params.yaml),而且前低后高(全窗最高价是窗口头四分之一里最高价的 7 倍以上,
+ *  subchart-blankclick-yaxis 要这个);2026-12-11 照当时的 bottom_burst 挑的。 */
+export const BOTTOM_BURST_SEED: Seed = { pattern: 'bottom_burst', symbols: ['KULR', 'TGEN', 'TIL'], start: '2024-01-01', end: '2025-06-30' }
 
 /** 只匹配种子这几只股票的 ticker regex(扫描请求和扫描对话框的 ticker regex 一栏同一个写法)。 */
 export function seedTickerRegex(seed: Seed): string {

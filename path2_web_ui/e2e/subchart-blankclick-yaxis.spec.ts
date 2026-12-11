@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
-import { baseURL } from './ports'
-import { enterScanTier } from './scanTier'
+import { useBackend } from './annotateHelpers'
+import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
 
 // 回归 e2e:水平 zoom-in 后触发全量 render(false)(点副图空白 / Esc 清选中)不得让主图
 // y 轴范围回跳到「全窗价格」——那会把可见段 K 线压到底部、上方留大片留白。
@@ -8,54 +8,25 @@ import { enterScanTier } from './scanTier'
 // 根因:buildMainOption 曾用固定 strictWindow/全窗算 yAxis min/max,忽略当前 zoom;
 // 修复后 y 轴计算窗口跟随 zoomOverride,与 datazoom handler 口径一致。
 //
-// fixture 用当前分支可用的 scan 20260629T100219(含 bottom_burst + BTMWW,低价前低后高,
-// 与截图同股)。setupChart 模式复用 subchart-band-zoom.spec.ts。
-// 须 --workers=1 串行(几个用例读同一份扫描历史,并行下 flaky)。
-// 要一份写死的历史扫描(时间戳见下方 SCAN_TS),那份扫描文件在本机已不存在,本文件也不起临时后端:
-// 哪里都跑不过,打了 @history-scan 标签,默认不跑(见 playwright.config.ts)。显式打开时页面请求发往没有服务的
-// 地址(ports.ts 的 apiBase),碰不到任何开着的后端。
+// 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
+// 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 1 个 hit 的(要选中一个 hit)。种子股票都是
+// 前低后高(第一例要可见窗上界远低于全窗上界才有鉴别力)。
 
-const SCAN_TS = '2026-06-29 10:02:19'
-const TICKER = 'BTMWW'
+const SCAN_NAME = smallScanName('subchart_blankclick_yaxis')
+let symbol = ''
+useBackend(async (b) => {
+  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
+  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
+})
+
 const LS_KEY_BAND_ZOOM = 'kline-band-zoom-v1'
 
 async function setupChart(page: import('@playwright/test').Page) {
-  await page.goto(baseURL + '/')
+  await page.goto('/')
   await page.evaluate((key) => {
     try { localStorage.removeItem(key) } catch { /* noop */ }
   }, LS_KEY_BAND_ZOOM)
-  await page.reload()
-  await enterScanTier(page)
-  await page.getByRole('button', { name: '打开历史' }).click()
-  await page.locator(`tr:has-text("${SCAN_TS}")`).click()
-  await page.getByRole('button', { name: 'Open' }).click()
-  await page.waitForTimeout(2500)
-
-  // 切 active pattern → bottom_burst
-  await page.waitForFunction(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement | null
-    return !!sel && Array.from(sel.options).some((o) => o.value === 'bottom_burst')
-  })
-  await page.evaluate(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement
-    sel.value = 'bottom_burst'
-    sel.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await page.waitForFunction(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement | null
-    return sel?.value === 'bottom_burst'
-  })
-
-  await page.evaluate((sym) => {
-    ;(window as any).__e2e?.view?.selectSymbol(sym)
-  }, TICKER)
-  await page.waitForTimeout(1500)
-
-  await page.waitForFunction(() => {
-    const e = (window as any).__e2e
-    return !!(e && typeof e.chartMain === 'function' && typeof e.chartSub === 'function' && e.chartMain() && e.chartSub())
-  })
-  await page.waitForTimeout(200)
+  await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -73,7 +44,7 @@ async function zoomInAndReadMax(page: import('@playwright/test').Page): Promise<
   })
 }
 
-test('zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全窗(无留白)', { tag: '@history-scan' }, async ({ page }) => {
+test('zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全窗(无留白)', async ({ page }) => {
   const visMax = await zoomInAndReadMax(page)
 
   // 全窗上界:临时 zoom 回全集读一次,确认"可见窗上界 ≪ 全窗上界"(否则本 case 无鉴别力)。
@@ -82,7 +53,7 @@ test('zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全
   })
   await page.waitForTimeout(200)
   const fullMax = await page.evaluate(() => (window as any).__e2e.chartMain().getOption().yAxis[0].max as number)
-  expect(fullMax).toBeGreaterThan(visMax * 2) // BTMWW 前低后高,全窗 max 远大于前段
+  expect(fullMax, `种子股票 ${symbol} 不是前低后高,本例没有鉴别力`).toBeGreaterThan(visMax * 2) // 前低后高,全窗 max 远大于前段
 
   // 回到 zoom-in 状态
   const visMax2 = await zoomInAndReadMax(page)
@@ -108,7 +79,7 @@ test('zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全
   expect(afterMax).toBeLessThan(fullMax) // 冗余护栏:绝不回跳全窗
 })
 
-test('zoom-in 后 Esc 清选中触发全量 render → 主图 y 轴不回跳全窗(波及面同因)', { tag: '@history-scan' }, async ({ page }) => {
+test('zoom-in 后 Esc 清选中触发全量 render → 主图 y 轴不回跳全窗(波及面同因)', async ({ page }) => {
   const visMax = await zoomInAndReadMax(page)
 
   await page.evaluate(() => {
