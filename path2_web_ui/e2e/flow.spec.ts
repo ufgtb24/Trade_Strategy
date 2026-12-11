@@ -1,28 +1,34 @@
 import { test, expect } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { BOTTOM_BURST_SEED, openSmallScan, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
+import { BOTTOM_BURST_SEED, openSmallScan, smallScanName, useSeedScan } from './smallScan'
 
 // 种子:在自己的临时后端上经接口现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
 // 没命中为什么要报清楚见那里的说明),整个文件共用一次;种子里要有一只至少 1 个 hit 的(结果文件只收有 hit 的股票,
 // 左栏扫描列表才有股票可点)。截图写进本次运行的测试结果目录。
 //
-// 期望的 node 与漏斗行照 path2_apps/bottom_burst/dag_spec.py 现在的声明:5 个 node(bo、pk、burst、tb、tb_seg),
-// 只有一条边 burst → tb,所以有边的 burst、tb 是完整漏斗行(带 ▸),孤立的 bo、pk、tb_seg 是「原始检测」密度行。
-// 拓扑面板和右侧诊断侧栏默认收着(src/stores/panels.ts),先点图上方的 Topology、Sidebar 打开。
-const NODES = ['bo', 'pk', 'burst', 'tb', 'tb_seg']
-const EDGED = ['burst', 'tb']
-const ISOLATED = ['bo', 'pk', 'tb_seg']
-const SCAN_NAME = smallScanName('flow')
-useBackend(async (b) => {
-  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
-  await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
-})
+// 期望的 node 与漏斗行从种子扫描里这个 app 的拓扑推出(后端照 app 声明序列化的 pattern_spec):每个 node 一个拓扑节点、
+// 一行漏斗;有边的 node 是完整漏斗行(带 ▸),孤立的是「原始检测」密度行。例如 bottom_burst 声明了 bo、pk、burst、tb、
+// tb_seg 五个 node,只有一条边 burst → tb。拓扑面板和右侧诊断侧栏默认收着(src/stores/panels.ts),先点图上方的
+// Topology、Sidebar 打开。
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('flow'), 1)
+
+/** 种子扫描里这个 app 的拓扑:全部 node、有边的、孤立的(都按声明顺序)。 */
+async function topology(): Promise<{ nodes: string[]; edged: string[]; isolated: string[] }> {
+  const file = await (await fetch(`${seed.backend().base}/scans/${encodeURIComponent(seed.name)}`)).json()
+  const t = file.per_pattern[seed.seed.pattern].pattern_spec.topology
+  const nodes: string[] = t.nodes.map((n: any) => n.node_id)
+  const inEdge = new Set<string>(t.edges.flatMap((e: any) => [e.src, e.dst]))
+  const edged = nodes.filter((n) => inEdge.has(n))
+  expect(edged.length, `${seed.seed.pattern} 没有带边的 node,漏斗行展开、候选表几例测不了`).toBeGreaterThan(0)
+  return { nodes, edged, isolated: nodes.filter((n) => !inEdge.has(n)) }
+}
 
 /**
- * 辅助:打开种子扫描,点左栏扫描列表的第一只股票,返回它的 symbol。
+ * 辅助:打开种子扫描,点左栏扫描列表的第一只股票,打开拓扑面板与诊断侧栏,返回这只股票。
  */
-async function ensureScanLoaded(page: any) {
-  await openSmallScan(page, SCAN_NAME)
+async function openFirstSymbol(page: any) {
+  await openSmallScan(page, seed.name)
+  // 单 pattern 的扫描:图上方的 pattern 下拉框自动选着它
+  await expect(page.locator('select[data-role="active-pattern"]')).toHaveValue(seed.seed.pattern)
 
   // 等命中列表出现
   await expect(page.getByTestId('scan-side').locator('[data-symbol]').first()).toBeVisible({ timeout: 30_000 })
@@ -43,49 +49,50 @@ async function ensureScanLoaded(page: any) {
 // Test 1: 基础流程 + 拓扑 node 校验
 // ─────────────────────────────────────────────────────────────────────────────
 test('scan → load → topology nodes → sidebar funnel visible', async ({ page }, testInfo) => {
-  await ensureScanLoaded(page)
+  await openFirstSymbol(page)
+  const { nodes, edged, isolated } = await topology()
 
   // 拓扑控制器:声明里的每个 node 一个
-  await expect(page.locator('[data-node-id]')).toHaveCount(NODES.length)
+  await expect(page.locator('[data-node-id]')).toHaveCount(nodes.length)
 
   // 每个节点都存在
-  for (const nodeId of NODES) {
+  for (const nodeId of nodes) {
     await expect(page.locator(`[data-node-id="${nodeId}"]`)).toBeVisible()
   }
 
   // level-control 出现
   await expect(page.locator('[data-testid="level-control"]')).toBeVisible()
 
-  // sidebar 漏斗总览:pattern nodes(有边)渲染 ▸ 行;bo 渲染"原始检测"密度行
+  // sidebar 漏斗总览:pattern nodes(有边)渲染 ▸ 行;孤立 node 渲染"原始检测"密度行
   // 等 diag 加载完成(sidebar 出现漏斗行)
   await expect(page.locator('.funnel-row').first()).toBeVisible({ timeout: 15_000 })
 
   // 每个 node 一行
-  await expect(page.locator('.funnel-row')).toHaveCount(NODES.length)
+  await expect(page.locator('.funnel-row')).toHaveCount(nodes.length)
 
-  // 有边的 node(burst / tb): 含 ▸
-  for (const nodeId of EDGED) {
+  // 有边的 node: 含 ▸
+  for (const nodeId of edged) {
     await expect(page.locator('.funnel-row').filter({ hasText: nodeId }).filter({ has: page.locator('.funnel-arrow') }).first()).toBeVisible()
   }
 
-  // 孤立 node(bo / pk / tb_seg)→ 含 .badge("原始检测 N")
+  // 孤立 node → 含 .badge("原始检测 N")
   const badgeEl = page.locator('.badge').filter({ hasText: '原始检测' })
-  await expect(badgeEl).toHaveCount(ISOLATED.length)
+  await expect(badgeEl).toHaveCount(isolated.length)
 
-  // 关 bo node → 截图核对
-  await page.locator('[data-node-id="bo"]').click()
-  await page.screenshot({ path: testInfo.outputPath('e2e-bo-off.png') })
+  // 关第一个 node → 截图核对
+  await page.locator(`[data-node-id="${nodes[0]}"]`).click()
+  await page.screenshot({ path: testInfo.outputPath('e2e-node-off.png') })
 
-  // 再开 bo node
-  await page.locator('[data-node-id="bo"]').click()
-  await page.screenshot({ path: testInfo.outputPath('e2e-bo-on.png') })
+  // 再开它
+  await page.locator(`[data-node-id="${nodes[0]}"]`).click()
+  await page.screenshot({ path: testInfo.outputPath('e2e-node-on.png') })
 })
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Test 2: level 切档(in_hit / qualified / detected)
 // ─────────────────────────────────────────────────────────────────────────────
 test('level control: detected → qualified → in_hit active class + screenshot', async ({ page }, testInfo) => {
-  await ensureScanLoaded(page)
+  await openFirstSymbol(page)
 
   const levelBar = page.locator('[data-testid="level-control"]')
   await expect(levelBar).toBeVisible()
@@ -126,7 +133,7 @@ test('level control: detected → qualified → in_hit active class + screenshot
 // Test 3: 双向高亮——点 sidebar 候选表行 → selectedEventId 更新 → 截图
 // ─────────────────────────────────────────────────────────────────────────────
 test('bidirectional highlight: sidebar candidate row click → selected class + chart screenshot', async ({ page }, testInfo) => {
-  await ensureScanLoaded(page)
+  await openFirstSymbol(page)
 
   // 先切到 detected 档以确保有候选行
   await page.locator('[data-testid="level-control"]').getByRole('button', { name: 'detected' }).click()
@@ -172,22 +179,23 @@ test('bidirectional highlight: sidebar candidate row click → selected class + 
 // Test 4: 漏斗 + 候选表展开——有边 node 的漏斗行 + 孤立 node 的密度行 + 展开后有 clause 列
 // ─────────────────────────────────────────────────────────────────────────────
 test('funnel overview: pattern-node rows + isolated badge rows + expand shows clause table', async ({ page }, testInfo) => {
-  await ensureScanLoaded(page)
+  await openFirstSymbol(page)
+  const { nodes, edged, isolated } = await topology()
 
   // 等 diag 加载好
   await expect(page.locator('.funnel-row').first()).toBeVisible({ timeout: 15_000 })
 
   // 每个 node 一个 funnel-row
-  await expect(page.locator('.funnel-row')).toHaveCount(NODES.length)
+  await expect(page.locator('.funnel-row')).toHaveCount(nodes.length)
 
   // 有边 node 的漏斗行(含 funnel-arrow ▸)
   const patternNodeRows = page.locator('.funnel-row').filter({ has: page.locator('.funnel-arrow') })
-  await expect(patternNodeRows).toHaveCount(EDGED.length)
+  await expect(patternNodeRows).toHaveCount(edged.length)
 
   // 孤立 node 的密度行(含 .badge "原始检测")
   const isolatedRows = page.locator('.funnel-row').filter({ has: page.locator('.badge') })
-  await expect(isolatedRows).toHaveCount(ISOLATED.length)
-  for (let i = 0; i < ISOLATED.length; i++) await expect(isolatedRows.nth(i).locator('.badge')).toContainText('原始检测')
+  await expect(isolatedRows).toHaveCount(isolated.length)
+  for (let i = 0; i < isolated.length; i++) await expect(isolatedRows.nth(i).locator('.badge')).toContainText('原始检测')
 
   // 切到 detected 档确保候选行非空
   await page.locator('[data-testid="level-control"]').getByRole('button', { name: 'detected' }).click()
@@ -196,7 +204,7 @@ test('funnel overview: pattern-node rows + isolated badge rows + expand shows cl
   const firstPatternRow = patternNodeRows.first()
   await firstPatternRow.click()
 
-  // 候选表容器出现(就地展开在这一行下方,不再另有「X 候选」标题)
+  // 候选表容器出现(就地展开在这一行下方)
   await expect(page.locator('.candidate-table-wrap')).toBeVisible({ timeout: 5_000 })
 
   // 有表头(clause 列)或"无候选数据"提示

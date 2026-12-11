@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
+import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 
 // 副图 band 竖直 zoom 交互 e2e (spec 2026-07-03-subchart-band-zoom):
 // 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
@@ -8,18 +7,12 @@ import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallSca
 // 5 case:UI 按钮 zoom / Shift+wheel zoom / 主图区 Shift+wheel = noop /
 // 与 subHeightOffset 正交(隐含于 button/wheel 两 case 均在 override=null 下驱动) / 持久化。
 //
-// 每 case 独立 —— goto 后先清 localStorage 的 band-zoom 键、reload 一次,保证每个 test
-// 从 1.0× 起跑(factor 会跨 test 持久化到 localStorage,不清会被前一 test 的残留值污染)。
-// 注意不用 page.addInitScript:那会对该 page 之后所有导航生效,C5 case 里 setup 结束后再
-// 显式 page.reload() 时会把刚设好的 1.4× 又清掉——所以改为「goto → 清 → reload 一次」,
-// 只影响 setup 阶段这一次导航,不污染 test body 自己触发的 reload。
+// 每 case 独立 —— 先打开首页、清 localStorage 的 band-zoom 键,再打开种子的图(openSeedChart 重新导航一次),
+// 保证每个 test 从 1.0× 起跑(factor 会跨 test 持久化到 localStorage,不清会被前一 test 的残留值污染)。
+// 不用 page.addInitScript:那会对该 page 之后所有导航生效,C5 case 里 setup 结束后再
+// 显式 page.reload() 时会把刚设好的 1.4× 又清掉;只在 setup 这一次导航前清,不污染 test body 自己触发的 reload。
 
-const SCAN_NAME = smallScanName('subchart_band_zoom')
-let symbol = ''
-useBackend(async (b) => {
-  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
-  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
-})
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('subchart_band_zoom'), 1)
 
 const LS_KEY_BAND_ZOOM = 'kline-band-zoom-v1'
 
@@ -28,7 +21,7 @@ async function setupChart(page: import('@playwright/test').Page) {
   await page.evaluate((key) => {
     try { localStorage.removeItem(key) } catch { /* noop */ }
   }, LS_KEY_BAND_ZOOM)
-  await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+  await openSeedChart(page, seed)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -72,7 +65,7 @@ test('C2: 点 ↺ 按钮 → factor 回 1.0×、sub-inner height 回初始、↺
 })
 
 test('C3: Shift+wheel over sub-outer → factor × 1.1(相对步进)', async ({ page }) => {
-  // 实测偏离(相对 plan 原稿真实 mouse.wheel):BTMWW/bottom_burst 副图 chartSub 的
+  // 实测偏离(相对 plan 原稿真实 mouse.wheel):bottom_burst 副图 chartSub 的
   // echarts option 含 dataZoom:[{type:'inside',xAxisIndex:0,...}](chart.ts:529),
   // 'inside' 默认开 zoomOnMouseWheel——经实测确认,真实(trusted)wheel 事件落在
   // chartSub 的 canvas 上时,echarts 自己的 x 轴 zoom 会先消费该事件并在其内部

@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
+import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 
 // 回归 e2e:水平 zoom-in 后触发全量 render(false)(点副图空白 / Esc 清选中)不得让主图
 // y 轴范围回跳到「全窗价格」——那会把可见段 K 线压到底部、上方留大片留白。
@@ -12,12 +11,7 @@ import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallSca
 // 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 1 个 hit 的(要选中一个 hit)。种子股票都是
 // 前低后高(第一例要可见窗上界远低于全窗上界才有鉴别力)。
 
-const SCAN_NAME = smallScanName('subchart_blankclick_yaxis')
-let symbol = ''
-useBackend(async (b) => {
-  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
-  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
-})
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('subchart_blankclick_yaxis'), 1)
 
 const LS_KEY_BAND_ZOOM = 'kline-band-zoom-v1'
 
@@ -26,7 +20,7 @@ async function setupChart(page: import('@playwright/test').Page) {
   await page.evaluate((key) => {
     try { localStorage.removeItem(key) } catch { /* noop */ }
   }, LS_KEY_BAND_ZOOM)
-  await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+  await openSeedChart(page, seed)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -53,7 +47,7 @@ test('zoom-in 后点副图空白触发全量 render → 主图 y 轴不回跳全
   })
   await page.waitForTimeout(200)
   const fullMax = await page.evaluate(() => (window as any).__e2e.chartMain().getOption().yAxis[0].max as number)
-  expect(fullMax, `种子股票 ${symbol} 不是前低后高,本例没有鉴别力`).toBeGreaterThan(visMax * 2) // 前低后高,全窗 max 远大于前段
+  expect(fullMax, `种子股票 ${seed.symbol()} 不是前低后高,本例没有鉴别力`).toBeGreaterThan(visMax * 2) // 前低后高,全窗 max 远大于前段
 
   // 回到 zoom-in 状态
   const visMax2 = await zoomInAndReadMax(page)

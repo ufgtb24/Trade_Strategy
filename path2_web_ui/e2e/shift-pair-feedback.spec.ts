@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
+import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 
 /**
  * 入口 D shift+click 沉默期反馈 e2e(spec 2026-07-10-shift-pair-feedback-design)。
@@ -20,17 +19,10 @@ import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallSca
  * Shift+点用真实按住的 Shift(keyboard.down/up 包住 mouse.click),不合成事件。
  */
 
-const SCAN_NAME = smallScanName('shift_pair_feedback')
-let symbol = ''
-useBackend(async (b) => {
-  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
-  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
-})
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('shift_pair_feedback'), 1)
 const BANNER_TEXT = 'pair 1/2'
-
-async function setupChart(page: import('@playwright/test').Page) {
-  await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
-}
+/** 点的记号所在的副图系列 */
+const MARKER_SERIES = 'intervals'
 
 async function zoomAroundBar(page: import('@playwright/test').Page, centerIdx: number, halfWindowPct = 8): Promise<void> {
   await page.evaluate(({ centerIdx, halfWindowPct }) => {
@@ -42,22 +34,22 @@ async function zoomAroundBar(page: import('@playwright/test').Page, centerIdx: n
   await page.waitForTimeout(300)
 }
 
-/** 副图 intervals 系列第 index 个记号的 instance_id 与起点下标(用于 zoom 定位)。 */
+/** 副图记号系列第 index 个记号的 instance_id 与起点下标(用于 zoom 定位)。 */
 async function nthMarker(page: import('@playwright/test').Page, index: number) {
-  return page.evaluate((i) => {
+  return page.evaluate(([i, name]) => {
     const sub = (window as any).__e2e.chartSub()
-    const s = sub.getOption().series.find((x: any) => x.name === 'intervals')
+    const s = sub.getOption().series.find((x: any) => x.name === name)
     const d = s?.data?.[i]
     if (!d) return null
     return { instance_id: d.instance_id as string, startIdx: d.value[0] as number }
-  }, index)
+  }, [index, MARKER_SERIES] as const)
 }
 
-/** 副图 intervals 系列里这个 event 的记号画在页面上的中心点(取 ECharts 画出来的元素的范围);不在可见窗里为 null。 */
+/** 副图记号系列里这个 event 的记号画在页面上的中心点(取 ECharts 画出来的元素的范围);不在可见窗里为 null。 */
 async function locateMarkerPixel(page: import('@playwright/test').Page, instanceId: string) {
-  return page.evaluate((iid) => {
+  return page.evaluate(([iid, name]) => {
     const sub = (window as any).__e2e.chartSub()
-    const data = sub.getModel().getSeriesByName('intervals')[0]?.getData()
+    const data = sub.getModel().getSeriesByName(name)[0]?.getData()
     if (!data) return null
     const base = document.querySelector('.sub-inner')!.getBoundingClientRect()
     for (let i = 0; i < data.count(); i++) {
@@ -70,7 +62,7 @@ async function locateMarkerPixel(page: import('@playwright/test').Page, instance
       return { x: base.left + r.x + r.width / 2, y: base.top + r.y + r.height / 2 }
     }
     return null
-  }, instanceId)
+  }, [instanceId, MARKER_SERIES] as const)
 }
 
 /** page.mouse.click(...,{modifiers:['Shift']}) 对 Mouse.click 无效(Playwright 只在
@@ -90,7 +82,7 @@ test.describe('入口 D shift+click 沉默期反馈', () => {
   test.describe.configure({ mode: 'serial' })
 
   test('场景 1: 第 1 击 → banner + marker 描边', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, seed)
     const m = await nthMarker(page, 0)
     expect(m).not.toBeNull()
     await zoomAroundBar(page, m!.startIdx)
@@ -98,8 +90,8 @@ test.describe('入口 D shift+click 沉默期反馈', () => {
 
     await expect(page.getByTestId('walk-pair')).toHaveText(BANNER_TEXT)
     // shift-veil 数据(spec 2026-07-11):副图 shift-veil / 主图 shift-veil-price series
-    // 之一含此 event(instance_id);不再断言本体 marker itemStyle.borderColor(Task 4 mutate 路径已回滚)。
-    const veilHit = await page.evaluate((eid) => {
+    // 之一含此 event(instance_id);不断言本体 marker 的描边。
+    const veilHit = await page.evaluate((iid) => {
       const readVeilData = (chart: any, name: string) => {
         const s = chart.getOption().series.find((x: any) => x.name === name)
         return s?.data ?? []
@@ -107,13 +99,13 @@ test.describe('入口 D shift+click 沉默期反馈', () => {
       const sub = (window as any).__e2e.chartSub()
       const main = (window as any).__e2e.chartMain()
       const combined = [...readVeilData(sub, 'shift-veil'), ...readVeilData(main, 'shift-veil-price')]
-      return combined.some((d: any) => (d.member_ids ?? [d.instance_id]).includes(eid))
+      return combined.some((d: any) => (d.member_ids ?? [d.instance_id]).includes(iid))
     }, m!.instance_id)
     expect(veilHit).toBe(true)
   })
 
   test('场景 2: Esc 取消 → banner 消失 + shift 累积器空', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, seed)
     const m = await nthMarker(page, 0)
     expect(m).not.toBeNull()
     await zoomAroundBar(page, m!.startIdx)
@@ -127,7 +119,7 @@ test.describe('入口 D shift+click 沉默期反馈', () => {
   })
 
   test('场景 3: 空白 click 取消 → banner 消失 + shift 累积器空', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, seed)
     const m = await nthMarker(page, 0)
     expect(m).not.toBeNull()
     await zoomAroundBar(page, m!.startIdx)
@@ -145,13 +137,12 @@ test.describe('入口 D shift+click 沉默期反馈', () => {
   })
 
   test('场景 4: 第 2 击 → banner 消失 + shift 累积器 length=2(pair query 触发)', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, seed)
     const m1 = await nthMarker(page, 0)
     expect(m1).not.toBeNull()
     const m2 = await nthMarker(page, 1)
-    if (!m2) {
-      test.skip(true, '种子股票副图 intervals 不足 2 个记号,场景 4 无法真实驱动第 2 击')
-    }
+    // 种子股票只要有 1 个 hit,副图就有它的 burst 与 tb 两个记号;不足 2 个说明种子坏了,报清楚而不是跳过
+    expect(m2, `种子股票 ${seed.symbol()} 的副图记号不足 2 个,场景 4 驱动不了第 2 击:换种子股票(e2e/smallScan.ts)`).not.toBeNull()
 
     await zoomAroundBar(page, m1!.startIdx)
     await shiftClickMarker(page, m1!.instance_id)
@@ -166,7 +157,7 @@ test.describe('入口 D shift+click 沉默期反馈', () => {
   })
 
   test('场景 5: 第 3 击重置 → banner 再次出现', async ({ page }) => {
-    await setupChart(page)
+    await openSeedChart(page, seed)
     const m1 = await nthMarker(page, 0)
     expect(m1).not.toBeNull()
     await zoomAroundBar(page, m1!.startIdx)

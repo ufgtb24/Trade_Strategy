@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
+import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 
 // Ctrl+wheel 右锚定 x 缩放 e2e:
 // 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
@@ -9,12 +8,7 @@ import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallSca
 // 直达 capture 监听;E4 用真实事件验证 capture 先于 ECharts 可达)。
 // 断言核心:Ctrl 缩放 end 恒不变(右锚定)、start 按 0.85 公式变化、主副图同步。
 
-const SCAN_NAME = smallScanName('kline_ctrl_wheel')
-let symbol = ''
-useBackend(async (b) => {
-  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
-  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
-})
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('kline_ctrl_wheel'), 1)
 
 /** 读主/副图 dataZoom[0] 的 {start, end} */
 function readZoom(page: import('@playwright/test').Page) {
@@ -37,7 +31,7 @@ async function dispatchCtrlWheel(page: import('@playwright/test').Page, selector
 }
 
 test.beforeEach(async ({ page }) => {
-  await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+  await openSeedChart(page, seed)
 })
 
 test('E1: 主图 Ctrl+wheel 放大 → end 不变、start 按 0.85 公式增大、主副同步', async ({ page }) => {

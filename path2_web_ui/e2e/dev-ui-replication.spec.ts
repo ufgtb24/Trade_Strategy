@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan } from './smallScan'
+import { BOTTOM_BURST_SEED, openSeedChart, useSeedScan } from './smallScan'
 
 /**
  * Dev UI 复刻 E2E。
@@ -13,7 +12,7 @@ import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan } from '.
  *  4. hover marker（price-points）→ marker tooltip 优先——截图 + 内省字段功能验证
  *
  * 种子:在自己的临时后端上经接口现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
- * 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 1 个 hit 的,显式打开它(不点列表第一行)。
+ * 没命中为什么要报清楚见那里的说明),整个文件共用一次;显式打开截图基线那只股票(不点列表第一行)。
  * 扫描名固定(不带时刻):三例对整页截图,名字会显示在页面上;本文件自己的临时后端历史是空的,不会撞名。
  * 截图基线(dev-ui-replication.spec.ts-snapshots/)跟种子股票走:换种子股票要重拍(--update-snapshots)。
  *
@@ -31,16 +30,15 @@ import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan } from '.
  *    buildMarkerTooltipFormatter 3 测试（lines 211+）覆盖 clauses/raw 内省字段路径。
  */
 
-const SCAN_NAME = 'e2e_dev_ui_replication'
-let symbol = ''
-useBackend(async (b) => {
-  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
-  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
-})
+const seed = useSeedScan(BOTTOM_BURST_SEED, 'e2e_dev_ui_replication', 1)
+/** 截图基线是这只股票的图(种子里排第一的那只) */
+const BASELINE_SYMBOL = 'KULR'
 
-/** 打开种子扫描里挑好的那只股票。 */
-async function ensureScanLoaded(page: Page): Promise<void> {
-  await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+/** 打开基线那只股票的图;种子里挑中的不是它(它没有命中了)就报清楚要换股票、重拍基线,不等到截图比对才失败。 */
+async function openBaselineChart(page: Page): Promise<void> {
+  expect(seed.symbol(), `截图基线是 ${BASELINE_SYMBOL} 的图,种子里挑中的却是 ${seed.symbol()}(${BASELINE_SYMBOL} 没有`
+    + ` ${seed.seed.pattern} 命中了):换种子股票(e2e/smallScan.ts)后用 --update-snapshots 重拍基线`).toBe(BASELINE_SYMBOL)
+  await openSeedChart(page, seed)
 }
 
 /** 等待 K 线 canvas 渲染完成（.main-chart canvas 可见且 chartMain 实例已初始化）。 */
@@ -62,7 +60,7 @@ async function waitForChartReady(page: Page) {
 // 场景 1: 初始 viewport ——截图基准（严格窗 + 灰阴影 baseline）
 // ─────────────────────────────────────────────────────────────────────────────
 test('1. initial viewport: strict window with grey shading — screenshot baseline', async ({ page }) => {
-  await ensureScanLoaded(page)
+  await openBaselineChart(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)  // 等 ECharts 完成最终渲染
 
@@ -104,7 +102,7 @@ test('1. initial viewport: strict window with grey shading — screenshot baseli
 // 场景 2: 左滑后灰区可见 + Task 8 条件验证（hover → setOption → 灰阴影仍在）
 // ─────────────────────────────────────────────────────────────────────────────
 test('2. after pan left, buffer bars visible; grey shading survives hover setOption (Task 8)', async ({ page }) => {
-  await ensureScanLoaded(page)
+  await openBaselineChart(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)
 
@@ -133,7 +131,7 @@ test('2. after pan left, buffer bars visible; grey shading survives hover setOpt
 // 场景 3: bar tooltip 8 行内容验证 + Ctrl 模式 Price 单行
 // ─────────────────────────────────────────────────────────────────────────────
 test('3. bar tooltip 8 lines (Date/Volume/RV); Ctrl toggles axisPointer to orange', async ({ page }) => {
-  await ensureScanLoaded(page)
+  await openBaselineChart(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)
 
@@ -285,7 +283,7 @@ test('3. bar tooltip 8 lines (Date/Volume/RV); Ctrl toggles axisPointer to orang
 // 场景 4: hover marker → marker tooltip 优先（path2 内省字段）
 // ─────────────────────────────────────────────────────────────────────────────
 test('4. hover price-point marker shows marker tooltip; path2 event fields present', async ({ page }) => {
-  await ensureScanLoaded(page)
+  await openBaselineChart(page)
   await waitForChartReady(page)
   await page.waitForTimeout(500)
 
@@ -299,7 +297,7 @@ test('4. hover price-point marker shows marker tooltip; path2 event fields prese
 
   // ── Hard assertions: event path2 内省字段 ──
   const first = events[0]
-  // 事件身份是 node_id + instance_id(src/types.ts 的 EventDict;旧身份字段 class_id / event_id 已退役)
+  // 事件身份是 node_id + instance_id(src/types.ts 的 EventDict)
   expect(typeof first.node_id).toBe('string')
   expect(typeof first.instance_id).toBe('string')
   expect(typeof first.start_idx).toBe('number')

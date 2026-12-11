@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
+import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 
 // 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
 // 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 1 个 hit 的(副图上要有 marker 才能悬停)。
@@ -11,27 +10,27 @@ import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallSca
 // S2 反证:showTip on chartSub → 全屏只 1 个 tooltip DOM,不再跨图错位
 // S3 正证:hover chartMain/chartSub → overlay dashed 竖线可见 + 高度贯穿 kline-wrap-v2
 
-const SCAN_NAME = smallScanName('subchart_tooltip_crosshair')
-let symbol = ''
-useBackend(async (b) => {
-  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
-  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 1)
-})
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('subchart_tooltip_crosshair'), 1)
 
 // 副图 marker 的系列:intervals(burst、tb 等区间 event 的记号,带 viewport 感知的 markerTooltip)。按名字找,
-// 不用固定下标:副图第 0 个系列现在是族底线(family-lines,悬停给族摘要,用 ECharts 默认的提示定位)。
+// 不用固定下标:副图第 0 个系列是族底线(family-lines,悬停给族摘要,用 ECharts 默认的提示定位)。
 const MARKER_SERIES = 'intervals'
+
+/** dispatchAction showTip 到副图 marker 系列的第 0 个记号。 */
+async function showFirstMarkerTip(page: import('@playwright/test').Page): Promise<void> {
+  await page.evaluate((name) => {
+    const sub = (window as any).__e2e.chartSub()
+    const seriesIndex = sub.getOption().series.findIndex((x: any) => x.name === name)
+    sub.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: 0 })
+  }, MARKER_SERIES)
+}
 
 test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', () => {
   test('hover 副图 marker → subOuter scrollHeight ≡ clientHeight + tooltip parent = body', async ({ page }) => {
-    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+    await openSeedChart(page, seed)
 
-    // Trigger:dispatchAction showTip 到 chartSub 第 0 系列第 0 项
-    await page.evaluate((name) => {
-      const sub = (window as any).__e2e.chartSub()
-      const seriesIndex = sub.getOption().series.findIndex((x: any) => x.name === name)
-      sub.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: 0 })
-    }, MARKER_SERIES)
+    // Trigger:dispatchAction showTip 到副图第 0 个 marker
+    await showFirstMarkerTip(page)
     await page.waitForTimeout(200)
 
     const metrics = await page.evaluate(() => {
@@ -60,7 +59,7 @@ test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', () => {
     // (少了副图 top offset),不翻转,tooltip 一路向下超出 viewport 底。
     // Factory pattern(makeViewportAwarePosition + opts.getChartEl)确保源 chart rect 正确,
     // flip 判定 (cursorPageY + tooltipH > viewport-margin) 正确触发,tooltip 翻到 marker 上方。
-    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+    await openSeedChart(page, seed)
 
     // Zoom in 到第 0 个 marker 附近(可见窗宽 20%,以它的起点为中心),
     // marker 保持在 sub-inner 底半区靠近 viewport 底,是原 bug 触发条件
@@ -73,11 +72,7 @@ test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', () => {
     }, MARKER_SERIES)
     await page.waitForTimeout(200)
 
-    await page.evaluate((name) => {
-      const sub = (window as any).__e2e.chartSub()
-      const seriesIndex = sub.getOption().series.findIndex((x: any) => x.name === name)
-      sub.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: 0 })
-    }, MARKER_SERIES)
+    await showFirstMarkerTip(page)
     await page.waitForTimeout(200)
 
     const metrics = await page.evaluate(() => {
@@ -109,13 +104,9 @@ test.describe('S1 sub-outer 不再溢出 + tooltip 挂 body', () => {
 
 test.describe('S2 单 tooltip(无跨图错位)', () => {
   test('dispatchAction showTip on chartSub → DOM 仅 1 个可见 tooltip', async ({ page }) => {
-    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+    await openSeedChart(page, seed)
 
-    await page.evaluate((name) => {
-      const sub = (window as any).__e2e.chartSub()
-      const seriesIndex = sub.getOption().series.findIndex((x: any) => x.name === name)
-      sub.dispatchAction({ type: 'showTip', seriesIndex, dataIndex: 0 })
-    }, MARKER_SERIES)
+    await showFirstMarkerTip(page)
     await page.waitForTimeout(200)
 
     const tooltipCount = await page.evaluate(() => {
@@ -132,7 +123,7 @@ test.describe('S2 单 tooltip(无跨图错位)', () => {
 
 test.describe('S3 overlay 贯穿', () => {
   test('hover chartMain 中部 → overlay 可见 + 高度覆盖 kline-wrap-v2', async ({ page }) => {
-    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+    await openSeedChart(page, seed)
 
     const mainBox = await page.locator('.main-chart canvas').first().boundingBox()
     if (!mainBox) throw new Error('main-chart canvas 未渲染')
@@ -157,7 +148,7 @@ test.describe('S3 overlay 贯穿', () => {
   })
 
   test('hover chartSub 中部 → overlay 对称可见', async ({ page }) => {
-    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+    await openSeedChart(page, seed)
 
     const subBox = await page.locator('.sub-inner').boundingBox()
     if (!subBox) throw new Error('.sub-inner 未渲染')
@@ -174,7 +165,7 @@ test.describe('S3 overlay 贯穿', () => {
   })
 
   test('鼠标移出图 → overlay 消失', async ({ page }) => {
-    await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+    await openSeedChart(page, seed)
 
     const mainBox = await page.locator('.main-chart canvas').first().boundingBox()
     if (!mainBox) throw new Error('main-chart canvas 未渲染')

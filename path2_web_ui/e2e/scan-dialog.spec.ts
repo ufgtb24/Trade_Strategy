@@ -12,10 +12,6 @@ import { NEW_STEP_SEED, seedTickerRegex } from './smallScan'
 const backend = useBackend()
 const SEED = NEW_STEP_SEED
 
-async function gotoApp(page: any) {
-  await gotoScanTier(page)
-}
-
 // 扫描参数在 ScanConfigDialog(点左栏「扫描 ⚙」打开);单击 pattern 那一行就只选它一个。
 // tickerRegex:这次扫哪些股票(默认种子的两只)。
 async function startScanInDialog(page: any, tickerRegex = seedTickerRegex(SEED)) {
@@ -37,7 +33,7 @@ async function scanCount(): Promise<number> {
 }
 
 async function ensureAtLeastOneScan(page: any) {
-  await gotoApp(page)
+  await gotoScanTier(page)
   // 若历史已有记录则跳过扫描;否则在对话框里发起一次、等完成
   if (await scanCount() > 0) return
   await startScanInDialog(page)
@@ -113,10 +109,10 @@ test('4. select currentScanTs + Delete → 红字提示 + 删后主视图清空'
 })
 
 test('5. Start scan → 按钮变红「停止扫描」→ click → cancel + 「扫描 ⚙」enabled', async ({ page }) => {
-  await gotoApp(page)
+  await gotoScanTier(page)
   // 这一例要在扫描跑着的时候点停止:两只股票的扫描不到一秒就扫完,点停止时可能已经结束(结束了就测不到取消),
-  // 所以扫 A 开头的股票(训练段副本里五百多只,仍带代码筛选、不是整池),点了停止就取消,不会扫完
-  await startScanInDialog(page, '^A')
+  // 所以扫代码以 AU 开头的股票(训练段副本里十几只,仍是代码筛选的小范围)
+  await startScanInDialog(page, '^AU')
   // 立刻看按钮变红
   const stopBtn = page.getByRole('button', { name: /停止扫描/ })
   await expect(stopBtn).toBeVisible({ timeout: 5_000 })

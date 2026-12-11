@@ -1,14 +1,12 @@
 import { test, expect } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { openSmallScan, runSmallScan, smallScanName } from './smallScan'
+import { NEW_STEP_SEED, openSmallScan, smallScanName, useSeedScan } from './smallScan'
 
-// 种子:在自己的临时后端上经接口现扫 new_step 的两只股票(./smallScan.ts 的 NEW_STEP_SEED,为什么只扫几只见那里的
-// 说明),整个文件共用一次;打开它,左栏扫描列表里就有股票可搜。
-const SCAN_NAME = smallScanName('symbol_search')
-useBackend(b => runSmallScan(b, SCAN_NAME))
+// 种子:在自己的临时后端上经接口现扫 new_step 的两只股票(./smallScan.ts 的 NEW_STEP_SEED,为什么只扫几只、没命中为什么
+// 要报清楚见那里的说明),整个文件共用一次;要至少一只有 hit(结果文件只收有 hit 的股票,左栏扫描列表才有股票可搜)。
+const seed = useSeedScan(NEW_STEP_SEED, smallScanName('symbol_search'), 1)
 
 async function ensureScanLoaded(page: any) {
-  await openSmallScan(page, SCAN_NAME)
+  await openSmallScan(page, seed.name)
   await expect(page.getByTestId('scan-side').locator('[data-symbol]').first()).toBeVisible({ timeout: 30_000 })
 }
 

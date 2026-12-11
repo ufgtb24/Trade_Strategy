@@ -1,20 +1,14 @@
 import { test, expect } from '@playwright/test'
-import { useBackend } from './annotateHelpers'
-import { BOTTOM_BURST_SEED, openSeedChart, pickSeedSymbol, runSeedScan, smallScanName } from './smallScan'
+import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 
 // 副图滚动容器与分界线拖动(压缩、上限、双击回 fit、zoom 后装饰仍在、显示栏不随滚动)。
 // 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
 // 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 2 个 hit 的(几例要选中一个 hit、看 hit 底色)。
 
-const SCAN_NAME = smallScanName('subchart_scroll_drag')
-let symbol = ''
-useBackend(async (b) => {
-  await runSeedScan(b, BOTTOM_BURST_SEED, SCAN_NAME)
-  symbol = await pickSeedSymbol(b, BOTTOM_BURST_SEED, SCAN_NAME, 2)
-})
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('subchart_scroll_drag'), 2)
 
 test.beforeEach(async ({ page }) => {
-  await openSeedChart(page, BOTTOM_BURST_SEED, SCAN_NAME, symbol)
+  await openSeedChart(page, seed)
 })
 
 test('main-chart + sub-chart canvases both mount', async ({ page }) => {
