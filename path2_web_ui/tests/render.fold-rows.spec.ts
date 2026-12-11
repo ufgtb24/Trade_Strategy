@@ -123,6 +123,24 @@ describe('computeEventData · 族行', () => {
     for (const n of ['kline', 'price-points']) expect(mainZ(n)).toBeGreaterThan(mainZ('current-day'))
     expect(mainZ('current-day')).toBe(0)
   })
+
+  it('族底线的摘要框按屏幕位置翻转:靠近屏幕底边时翻到鼠标上方,和记号的提示框同一套定位', () => {
+    const inp = input(TIERS, { hitLabel: () => null })
+    const b = computeEventData(bars, [...fam, single], [], inp)
+    const geom = computeSubGeometry({ bracketLaneCount: 0, bandLaneCounts: [2] })
+    // 副图画布顶边离屏幕底(window.innerHeight)100 像素:鼠标停在画布内 y=60 处,摘要框高 148,照默认放在鼠标下方会出屏
+    const chartTop = window.innerHeight - 100
+    const el = { getBoundingClientRect: () => ({ left: 0, top: chartTop }) } as unknown as HTMLElement
+    const sub: any = buildSubOption(bars, b, geom, inp, 800, { getChartEl: () => el })
+    const tipOf = (n: string) => sub.series.find((s: any) => s.name === n).tooltip
+    const family = tipOf('family-lines')
+    // confine 开着 ECharts 会把定位结果再钳回副图画布,翻转就白做了
+    expect(family.confine).toBe(false)
+    expect(family.position).toBe(tipOf('intervals').position)
+    const [, y] = family.position([100, 60], null, null, null, { contentSize: [200, 148], viewSize: [800, 200] })
+    expect(chartTop + y + 148).toBeLessThanOrEqual(window.innerHeight)
+    expect(chartTop + y + 148).toBeLessThanOrEqual(chartTop + 60)   // 整个在鼠标上方
+  })
 })
 
 describe('族底线与当前日竖线的渲染', () => {
