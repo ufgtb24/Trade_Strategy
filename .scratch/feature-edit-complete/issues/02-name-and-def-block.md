@@ -1,8 +1,9 @@
 # 名字加定义的那一块：四处都能改名、改定义
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 01
+Claimed: 2026-12-11 parallel-tickets ticket-02 @ worktree impl/02-name-and-def-block
 
 本文件中所有项目内路径均相对 repo root。
 
