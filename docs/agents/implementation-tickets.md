@@ -545,32 +545,3 @@ count. No test reads them (checked 2026-11-26; `tests/path2/test_self_contained.
 reads Markdown under `path2/`, which therefore counts). A change that makes a test
 read one removes it here. The full comparison:
 `git diff --quiet <tested> HEAD -- . ':!.scratch' ':!docs' ':(exclude,glob)*.md'`
-
-## Project extension: page tests (e2e)
-
-This section is local to this project; keep it when syncing the shared template.
-The Playwright page tests under `path2_web_ui/e2e/` have their own test-suite
-manifest, `.test-suite-e2e`, with one command unit per spec file. They are not
-part of the full suite, so the full-suite steps above do not run them. Run them as
-below; the commands are in the project instruction file (CLAUDE.md, 开发环境).
-
-- **No baseline before starting.** Old failures are registered as known failures
-  in `.test-suite-e2e`; a failure reported as `known:` is not the ticket's.
-- **During development and after review fixes,** run the units the selector picks
-  for the ticket's changes (`select_tests.py --manifest .test-suite-e2e --run`).
-  Exit 3 with `unseen:` lines is normal here: this manifest has no Python tests,
-  and the full suite's selector covers those files. Exit 4 means the changes reach
-  no page test.
-- **Before merging back,** in the same step as the full suite (Execution in linked
-  worktrees, step 5, after merging the base branch in), run the picked units once
-  more on the merged code. When the merged code differs from the tested code at
-  step 6, rerun them under the same rule as the full suite.
-- **No batch-end full run.** The selector errs wide (a file counts for every spec
-  that might reach it), because nothing else catches what it misses. To run
-  everything, use `run_suite.py --manifest .test-suite-e2e run`.
-- **Known failures** follow the test-suite rules. A registration covers the whole
-  spec file, so it also hides later failures of the file's other cases; when the
-  file has cases that pass, ask the user before registering.
-- When the full suite's sync check (`tests/test_e2e_suite_manifest.py`) reports the
-  manifest out of date, run `python3 scripts/e2e_suite_manifest.py` and commit the
-  rewritten manifest.
