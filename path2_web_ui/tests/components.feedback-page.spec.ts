@@ -811,14 +811,14 @@ describe('all to text', () => {
     await settle()
     expect(btn().attributes('disabled')).toBeDefined()
     expect(btn().attributes('title')).toBe('save or close first: the feedback panel '
-      + '(its draft was taken from the words saved when it opened; changing them now would not match it)')
+      + '(its draft was taken from the words saved when it opened and does not follow this change; only a rename does)')
     expect(group(w, `feature:${X}`).get('[data-testid="feedback-to-text-confirm-btn"]').attributes('disabled')).toBeDefined()
     const undo = n.get('[data-testid="notice-to-text-undo"]')
     expect(undo.attributes('disabled')).toBeDefined()
     expect(undo.attributes('title')).toContain('the feedback panel')
     tipLang.value = 'zh'
     await nextTick()
-    expect(btn().attributes('title')).toBe('先存或关掉：feedback 面板（它的草稿是按打开时存下的原话取的，这时改了原话就和它对不上）')
+    expect(btn().attributes('title')).toBe('先存或关掉：feedback 面板（它的草稿是按打开时存下的原话取的，这一下改的原话不会跟进草稿；只有改名会跟着换）')
     tipLang.value = 'en'
     fb.panel = null
     await settle()

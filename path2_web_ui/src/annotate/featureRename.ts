@@ -22,6 +22,9 @@
  * - blind_kept:盲看标记里主动引用它的,不动;
  * - unmarked:没标、写着现在的名字、眼下自动匹配上它的,改名后不再算引用它(五种文字、全部 pattern;先标上时只剩标不了的);
  * - fixed:unmarked 里标不了的;markable:能先标上的(不随 markFirst 变)。
+ * 开着的草稿(反馈面板、样本 note 与 pattern 定义没存的改动)另算(规格 `.scratch/feature-edit-complete/spec.md` D5):对着一条
+ * 存下记录的草稿,那条记录在这里不数(renameCounts 的 drafted),换成草稿里的(annotate/draftRename.ts 的 draftCounts,
+ * stores/annotation.ts 的 renameCountsOf 合起来)。改名时这几份草稿里主动引用它的字同样换成新名字(annotate/draftRename.ts)。
  *
  * 新名字(renameProblem):去掉首尾空白(认引用比名字的那一组字,annotate/mentions.ts 的 trimName)后不能为空、不能含
  * 换行;和别的特征现在的名字一样时拦住(name_taken;改成已有的名字是合并,annotate/featureMerge.ts);和原来一样时
@@ -56,6 +59,7 @@ export type RenameProblem = 'empty' | 'same' | 'name_taken'
 
 /** 一条带文字的记录:记录种类、能不能在这里改(能改的记录)、文字(lines 或 note)与文字之外的退出、定义的主人。 */
 interface TextRec {
+  key: string
   kind: MentionKind
   bucket: 'feedback' | 'samples' | 'pattern_definition' | 'blind' | 'other'
   editable: boolean
@@ -69,20 +73,24 @@ function textRecords(state: AnnState): TextRec[] {
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
       const picked = f.source === 'picked'
-      out.push({ kind: 'feedback', bucket: picked ? 'feedback' : 'blind', editable: picked && !!f.lines, rec: f })
+      out.push({ key: `feedback:${f.id}`, kind: 'feedback', bucket: picked ? 'feedback' : 'blind', editable: picked && !!f.lines,
+                 rec: f })
     }
-    for (const s of c.samples) out.push({ kind: 'sample', bucket: 'samples', editable: !!s.lines, rec: s })
-    for (const b of c.boxes) if (b.note) out.push({ kind: 'box_note', bucket: 'other', editable: false, rec: { note: b.note } })
+    for (const s of c.samples) out.push({ key: `sample:${s.id}`, kind: 'sample', bucket: 'samples', editable: !!s.lines, rec: s })
+    for (const b of c.boxes) {
+      if (b.note) out.push({ key: `box:${b.id}`, kind: 'box_note', bucket: 'other', editable: false, rec: { note: b.note } })
+    }
   }
   for (const p of state.patterns) {
     const rec = p.definition_lines ? { lines: p.definition_lines as AnnLine[] } : { note: p.definition }
     if (rec.lines || rec.note) {
-      out.push({ kind: 'pattern_definition', bucket: 'pattern_definition', editable: definitionEditable(p), rec })
+      out.push({ key: `pattern:${p.name}`, kind: 'pattern_definition', bucket: 'pattern_definition', editable: definitionEditable(p),
+                 rec })
     }
   }
   for (const f of state.features) {
     if (f.definition) {
-      out.push({ kind: 'feature_definition', bucket: 'other', editable: false, owner: f.id,
+      out.push({ key: `feature:${f.id}`, kind: 'feature_definition', bucket: 'other', editable: false, owner: f.id,
                  rec: { note: f.definition, note_exits: f.definition_exits } })
     }
   }
@@ -127,13 +135,19 @@ function target(r: AnnRead, fid: string, typed: string): { f: AnnFeature; to: st
   return f && !renameProblem(r.state, fid, typed) ? { f, to: trimName(typed) } : null
 }
 
-/** 改名前报的数(见模块说明);markFirst 为真时按先把能标的标上算。 */
-export function renameCounts(r: AnnRead, fid: string, markFirst: boolean): RenameCounts {
+/**
+ * 改名前报的数(见模块说明);markFirst 为真时按先把能标的标上算。drafted 是有开着的草稿的记录(`feedback:<编号>`、
+ * `sample:<编号>`、`pattern:<名字>`):这几条不在这里数,由调用方换成草稿里的数(annotate/draftRename.ts 的 draftCounts;
+ * 规格 `.scratch/feature-edit-complete/spec.md` D5)。
+ */
+export function renameCounts(r: AnnRead, fid: string, markFirst: boolean,
+                             drafted: ReadonlySet<string> = new Set()): RenameCounts {
   const out: RenameCounts = { feedback: 0, samples: 0, pattern_definition: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
   if (!r.state.features.some(f => f.id === fid)) return out
   const kept = keptNames(r.state, fid)
   const words = new Set(renamedWords(r, fid))
   for (const t of textRecords(r.state)) {
+    if (drafted.has(t.key)) continue
     for (const m of lineMentions(r, t).flat()) {
       if (m.state === 'marked' && m.fids.includes(fid) && words.has(m.text)) {
         if (t.bucket === 'blind') out.blind_kept++
@@ -151,6 +165,16 @@ export function renameCounts(r: AnnRead, fid: string, markFirst: boolean): Renam
     }
   }
   return out
+}
+
+/**
+ * 存下的原话(五种文字、全部 pattern)里有没有写着 word、又没接上任何特征的主动引用(没有特征现在叫它、名字历史也认不到
+ * 恰好一个还在的特征):这样的说法早先存下了、却没建上特征记录,不能只换草稿里的字给它改名(规格
+ * `.scratch/feature-edit-complete/spec.md` D6b)。
+ */
+export function unlinkedStored(r: AnnRead, word: string): boolean {
+  return textRecords(r.state).some(t => lineMentions(r, t).flat()
+    .some(m => m.state === 'marked' && m.text === word && m.fids.length === 0))
 }
 
 /**

@@ -83,6 +83,18 @@
  * - 「最近一次」只有一份:删除(lastDeletion)、退回与改名(lastToText)、合并(lastMerge)三样里新的一样换掉另外两样;
  *   撤过、点 ok、这次动作没保存成或刷新后消失。
  *
+ * 开着的草稿跟着改名(规格 `.scratch/feature-edit-complete/spec.md` 第一节;换哪几处见 annotate/draftRename.ts):
+ * - 草稿的宿主(反馈面板 stores/feedback.ts、样本 note stores/sampleNote.ts、pattern 定义 stores/patternDefinition.ts)
+ *   在各自的 store 里登记(registerDraftHost,DraftHost);这里不认得它们是谁。
+ * - renameFeature 同一下把有没存的改动的草稿里主动引用它的字换成新名字(反馈面板开着就算;样本 note、pattern 定义看各自
+ *   的 dirty),没有没存的改动的由宿主按存下的重开。改名立刻生效,之后取消那份草稿也不退(R2)。
+ * - undoToText 撤的是改名时,草稿一起换回;撤别的(退回、换成现名)时没存改动的草稿同样按存下的重开。
+ * - 改名这一批没保存成(被拒,或保存时已改不了):草稿换回,免得存草稿时按新名字另建一个特征。撤销那一批没保存成时
+ *   草稿不再换过去(存下的原话里写着新名字的照名字历史认到这个特征)。
+ * - 改名前报的数把这几份草稿算进去(renameCountsOf,D5);还没有特征记录的说法改名只换草稿里的字(renameUnrecorded,
+ *   unrecordedRenameProblem,D6、D6b)。
+ * - 合并、拆回、`all to text`、换成现名不跟草稿(R1):草稿开着时由界面挡住(stores/openDrafts.ts)。
+ *
  * 保存时补建特征记录(规格 `.scratch/feature-unification/spec.md` 第 5 节;哪些名字建、哪些不建见
  * annotate/featureRecords.ts):每次保存,被主动引用、却没有特征记录的说法各建一条只有名字的特征,和那次保存同一批。
  * 编号照「新对象的编号在动作发生时就取定」:commit 时按当前显示的状态算出这一批要补建几个、预留那么多序号(记在
@@ -121,8 +133,13 @@ import { memberIds, precedence } from '../annotate/samples'
 import { sampleWindow } from '../annotate/grouping'
 import { toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
 import {
-  currentNameOps, currentNameRecord, renameBackOps, renameOps, renameProblem, renameRecord, undoBlocked,
+  currentNameOps, currentNameRecord, renameBackOps, renameCounts, renameOps, renameProblem, renameRecord, undoBlocked, unlinkedStored,
+  type RenameCounts,
 } from '../annotate/featureRename'
+import {
+  draftCounts, renameDraft, renameUnrecordedDraft, revertDraft, unrecordedProblem,
+  type DraftChange, type DraftText, type UnrecordedProblem,
+} from '../annotate/draftRename'
 import { mergeOps, mergeRecordOf, mergeRecords, unmergeBlocked, unmergeOps, type MergeRecord } from '../annotate/featureMerge'
 import { trimName } from '../annotate/mentions'
 import { sameDefinition } from '../annotate/patternDefinition'
@@ -144,6 +161,21 @@ export type Tool = 'box' | 'point' | 'feedback'
 /** 存反馈、样本的 note 时一起写的一份切法记录(stores/lineDraft.ts 的 cutWrites):id 为 null 是新的一份(编号存时取);
  *  value 为 null 是删掉 id 那份(两头都回到没动)。value 不带编号与股票(股票取这条记录的)。 */
 export interface CutWrite { id: string | null; value: Omit<AnnCut, 'id'> | null }
+
+/**
+ * 一份开着的草稿的宿主(反馈面板、样本 note、pattern 定义;各自在自己的 store 里经 registerDraftHost 登记),改名时跟着换
+ * (见模块说明「开着的草稿跟着改名」):
+ * - draft:开着的那份草稿(annotate/draftRename.ts 的 DraftText);没开为 null;
+ * - unsaved:有没有没存的改动(反馈面板开着就算;样本 note、pattern 定义看各自的 dirty)。没有的不在这里换:存下的一变,
+ *   宿主按存下的重开(给了 reopen 的由这里调它,没给的宿主自己跟);
+ * - apply:草稿换成改好的样子(各行、fresh;别的键照旧)。
+ */
+export interface DraftHost {
+  draft: () => DraftText | null
+  unsaved: () => boolean
+  apply: (change: DraftChange) => void
+  reopen?: () => void
+}
 
 /** 一条保存被拒的原因:code、后端的原话(message_bi 是它的悬停说明两版;页面自己造的 save_failed 只有原话),
  *  以及涉及的样本、框编号(有就带)。 */
@@ -498,6 +530,10 @@ export const useAnnotationStore = defineStore('annotation', () => {
   const sameName = shallowRef<SameName[] | null>(null)               // 升级时的同名(没有或看过为 null),见模块说明
   /** 每个意图预留的补建序号(commit 时取定;保存完拿掉),见模块说明「保存时补建特征记录」 */
   const reserved = new Map<Intent, number[]>()
+  /** 登记了的草稿宿主(见 DraftHost) */
+  const draftHosts: DraftHost[] = []
+  /** 还没保存完的改名:意图 → 那次改名的记录(这一批没保存成时草稿换回,见模块说明「开着的草稿跟着改名」) */
+  const pendingRenames = new Map<Intent, ToTextRecord>()
 
   /** 一个意图在读结果 r 上的这一批:意图给的操作,后面接上补建(用它预留的序号);意图没什么要改时为空。 */
   function opsOf(it: Intent, r: AnnRead): AnnOp[] {
@@ -572,9 +608,13 @@ export const useAnnotationStore = defineStore('annotation', () => {
         if (!ops.length && lastDeletion.value?.intent === it) lastDeletion.value = null
         if (!ops.length && lastToText.value?.intent === it) lastToText.value = null
         if (!ops.length && lastMerge.value?.intent === it) lastMerge.value = null
+        const renamed = pendingRenames.get(it)
+        pendingRenames.delete(it)
+        let failed = !ops.length                                                    // 改名保存时已改不了也算没保存成
         try {
           if (ops.length) server.value = await postAnnotationBatch(ops)
         } catch (e: any) {
+          failed = true
           if (lastDeletion.value?.intent === it) lastDeletion.value = null     // 删除没保存成:没什么可撤
           if (lastToText.value?.intent === it) lastToText.value = null         // 退回没保存成:没什么可撤
           if (lastMerge.value?.intent === it) lastMerge.value = null           // 合并没保存成:没什么可撤
@@ -585,6 +625,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
         }
         reserved.delete(it)
         queue.value = queue.value.slice(1)
+        // 改名没保存成:草稿换回(这一批拿出队列之后再换,没存改动的草稿才按真正存下的重开)
+        if (renamed && failed) followDrafts(d => revertDraft(d, renamed))
       }
     } finally {
       saving.value = false
@@ -1053,13 +1095,16 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /** 撤销最近一次退回或改名(规则见 annotate/atomToText.ts 的 undoToTextOps),退回时关掉的自动匹配一起重新打开,改名的
    *  特征名一起改回(annotate/featureRename.ts 的 renameBackOps);撤过就不能再撤。改名之后原来的名字已被别的特征叫着时
-   *  (undoBlocked:撤了就有两个同名的特征)不撤,保存时再判一次。 */
+   *  (undoBlocked:撤了就有两个同名的特征)不撤,保存时再判一次。开着的草稿跟着换回(撤的是改名时;见模块说明
+   *  「开着的草稿跟着改名」)。 */
   function undoToText(): void {
     const rec = lastToText.value
     if (!rec || (state.value && undoBlocked(state.value, rec.record))) return
     lastToText.value = null
-    commit(r => (undoBlocked(r.state, rec.record) ? []
-      : [...undoToTextOps(r, rec.record), ...autoMatchOps(r, rec.record.auto ?? [], true), ...renameBackOps(r, rec.record)]))
+    const renamed = rec.record.to !== undefined && !rec.record.former
+    followDrafts(renamed ? d => revertDraft(d, rec.record) : null, () => commit(r =>
+      (undoBlocked(r.state, rec.record) ? []
+        : [...undoToTextOps(r, rec.record), ...autoMatchOps(r, rec.record.auto ?? [], true), ...renameBackOps(r, rec.record)])))
   }
 
   /** 这只股票上某个 pattern(缺省为当前 pattern)的反馈,按(start、end、编号);含盲看标记,看 source 分。 */
@@ -1082,7 +1127,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * 记录的名字(框和属性按编号指着它,跟着显示新名),并把用户自己挑的反馈(不分 pattern)、样本与 pattern 定义里主动引用它的
    * 字换成新名字(pattern 定义的纯文字跟着变);markFirst 为真时同一批先把那里没标、写着现在名字的几处标上,跟着换。盲看标记、
    * 特征定义、框的 note 不动。
-   * 可撤,和退回、删除共用同一份「最近一次」(lastToText,记录里带 to、feature)。
+   * 可撤,和退回、删除共用同一份「最近一次」(lastToText,记录里带 to、feature)。开着的草稿同一下跟着换(见模块说明
+   * 「开着的草稿跟着改名」)。
    * 返回 ok(改了,或和原来一样什么都不做)、empty(去掉首尾空白后为空)、name_taken(别的特征现在叫它:改成已有的名字是
    * 合并,这里拦住)。保存时按当时的读结果再判一次,那时不能改了就整批不写、不留可撤的记录。
    */
@@ -1097,7 +1143,81 @@ export const useAnnotationStore = defineStore('annotation', () => {
     lastToText.value = { record, intent: it }
     lastDeletion.value = null
     lastMerge.value = null
-    commit(it)
+    pendingRenames.set(it, record)
+    followDrafts(d => renameDraft(d, r, fid, record), () => commit(it))
+    return 'ok'
+  }
+
+  // ── 开着的草稿跟着改名(见模块说明) ──
+
+  /** 登记一份草稿的宿主(见 DraftHost);返回撤下它的函数。 */
+  function registerDraftHost(h: DraftHost): () => void {
+    draftHosts.push(h)
+    return () => { const i = draftHosts.indexOf(h); if (i >= 0) draftHosts.splice(i, 1) }
+  }
+  /** 开着的各份草稿(登记了的宿主交来的;不含切法记录面板,它没有主动引用);unsaved 为真时只要有没存的改动的。 */
+  function draftTexts(unsaved = false): DraftText[] {
+    return draftHosts.flatMap((h) => {
+      const d = h.draft()
+      return d && (!unsaved || h.unsaved()) ? [d] : []
+    })
+  }
+  /**
+   * 开着的各份草稿跟着换:有没存的改动的照 change 换成的样子换(change 为 null 时不换),没有的由宿主按存下的重开(reopen)。
+   * 先记下谁有没存的改动、算好换成什么,再 commitFirst(commit 这一批:重开要看它之后存下的),再换。
+   */
+  function followDrafts(change: ((d: DraftText) => DraftChange) | null, commitFirst?: () => void): void {
+    const plan = draftHosts.map((h) => {
+      const d = h.draft()
+      const unsaved = !!d && h.unsaved()
+      return { h, open: !!d, unsaved, change: d && unsaved && change ? change(d) : null }
+    })
+    commitFirst?.()
+    for (const p of plan) {
+      if (!p.open) continue
+      if (!p.unsaved) p.h.reopen?.()
+      else if (p.change?.changed) p.h.apply(p.change)
+    }
+  }
+
+  /**
+   * 改名前报的数(annotate/featureRename.ts 的 renameCounts),把开着、有没存的改动的草稿算进去(规格
+   * `.scratch/feature-edit-complete/spec.md` D5;草稿里怎么数见 annotate/draftRename.ts 的 draftCounts):草稿对着一条存下的
+   * 记录时,那条记录整个按草稿里的数(不两头都算)。
+   */
+  function renameCountsOf(fid: string, markFirst: boolean): RenameCounts {
+    const r = view.value
+    if (!r) return { feedback: 0, samples: 0, pattern_definition: 0, blind_kept: 0, unmarked: 0, fixed: 0, markable: 0 }
+    const open = draftTexts(true)
+    const drafted = new Set(open.flatMap(d => (d.record ? [`${d.record.kind}:${d.record.id}`] : [])))
+    const out = renameCounts(r, fid, markFirst, drafted)
+    const add = draftCounts(open, r, fid, markFirst)
+    return { ...out, feedback: out.feedback + add.feedback, samples: out.samples + add.samples,
+             pattern_definition: out.pattern_definition + add.pattern_definition, unmarked: out.unmarked + add.unmarked,
+             markable: out.markable + add.markable }
+  }
+
+  /** 给还没有特征记录的说法 name 改名成 typed 行不行(annotate/draftRename.ts 的 UnrecordedProblem);行为 null。 */
+  function unrecordedRenameProblem(name: string, typed: string): UnrecordedProblem | null {
+    const r = view.value
+    return r ? unrecordedProblem(r, draftTexts(), name, typed, unlinkedStored(r, name)) : 'absent'
+  }
+  /**
+   * 给还没有特征记录的说法改名(规格 `.scratch/feature-edit-complete/spec.md` D6):只换开着的草稿里写着 name、又没接上
+   * 任何特征的主动引用(annotate/draftRename.ts 的 renameUnrecordedDraft),不写标注、不建特征记录,不进「最近一次」
+   * (没有可撤的;要改回就再改一次)。新名字是别的特征现在的名字时,这几处就算到那个特征上。存那份草稿时照常补建
+   * 新名字的特征。返回 ok,或改不了的原因(unrecordedRenameProblem)。
+   */
+  function renameUnrecorded(name: string, typed: string): UnrecordedProblem | 'ok' {
+    const problem = unrecordedRenameProblem(name, typed)
+    const r = view.value
+    if (problem || !r) return problem ?? 'absent'
+    const to = trimName(typed)
+    for (const h of draftHosts) {
+      const d = h.draft()
+      const c = d ? renameUnrecordedDraft(d, r, name, to) : null
+      if (c?.changed) h.apply(c)
+    }
     return 'ok'
   }
 
@@ -1288,7 +1408,8 @@ export const useAnnotationStore = defineStore('annotation', () => {
     tab, tool, toggleTool, renaming, nameFocus, merges, pendingMerge, daysBySymbol,
     newConflicts, fingerprint, featureById, nameOf, definitionOf,
     load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
-    toggleBoxParent, renameFeature, applyMerge, unmerge, selectBox,
+    toggleBoxParent, renameFeature, renameCountsOf, renameUnrecorded, unrecordedRenameProblem, registerDraftHost,
+    applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,

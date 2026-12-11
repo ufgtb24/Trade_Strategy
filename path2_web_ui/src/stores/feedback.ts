@@ -54,6 +54,8 @@
  *   各行的字、原来点出的 node 填成它的(再点已连着的那条 = 不连了,内容留着);panelIssue 是 link 指的那一组。
  *   panelIssues 是面板里可挑的(当前 pattern 的全部旧形状 issue,一打开就有;草稿要存成新形状时没有);
  *   panelNeedsChoice 为真表示连着的 issue 还有别的处、内容又改了,得先问 all / only_this(新形状问的是共享的一行,见上);
+ * - 改名(stores/annotation.ts 的「开着的草稿跟着改名」):面板开着时照样能改名,草稿里主动引用它的字跟着换成新名字、
+ *   撤销改名时换回;
  * - save(choice):保存条件满足才存(存了就关面板),返回存没存;problems 是还缺什么(面板里标出来)。
  *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue(旧形状)或那一行(新形状)的各处在同一批里一起改;
  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
@@ -90,6 +92,7 @@ import {
 } from '../annotate/draftLines'
 import type { HintSource } from '../annotate/hints'
 import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
+import { withChange } from '../annotate/draftRename'
 import type { CutDraft } from '../annotate/headCuts'
 import { buyDaysOf } from '../render/fold'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
@@ -194,6 +197,13 @@ export const useFeedbackStore = defineStore('feedback', () => {
     cutChecks: () => cutChecks.value,
     holdEsc,
     stretchable: true,
+  })
+  // 改名时面板里的草稿跟着换(stores/annotation.ts 的「开着的草稿跟着改名」):面板开着就算有没存的改动
+  ann.registerDraftHost({
+    draft: () => (panel.value ? { kind: 'feedback', lines: panel.value.lines, fresh: panel.value.fresh,
+                                  record: panel.value.editingId ? { kind: 'feedback', id: panel.value.editingId } : null } : null),
+    unsaved: () => !!panel.value,
+    apply: (c) => { if (panel.value) panel.value = withChange(panel.value, c) },
   })
   /** 面板是对选中的哪一节打开的:那时路径上的反馈编号与族键(openSelected 记下;别的打开法——拖选、侧栏 edit、
    *  改起止补 note——经 open / openRecord 清成 null) */

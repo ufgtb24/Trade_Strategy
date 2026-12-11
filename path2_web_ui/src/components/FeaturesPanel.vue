@@ -18,8 +18,10 @@
                   :title="tipText(isCollapsed(f.id) ? EXPAND_TIP : COLLAPSE_TIP)"
                   @click="collapse.toggle('features', '', f.id)">{{ isCollapsed(f.id) ? '▸' : '▾' }}</button>
           <b class="ann-biz">{{ f.name }}</b>
-          <button type="button" :class="['ann-btn', { on: editing === f.id }]" data-testid="rename" :data-on="String(editing === f.id)"
-                  :title="tipText(RENAME_TIP)" @click="editing = editing === f.id ? null : f.id">✎</button>
+          <!-- data-feedback-keep:作答面板开着时也能改名,点 ✎ 不算「点面板外」,面板不关 -->
+          <button type="button" :class="['ann-btn', { on: editing === f.id }]" data-testid="rename" data-feedback-keep
+                  :data-on="String(editing === f.id)" :title="tipText(RENAME_TIP)"
+                  @click="editing = editing === f.id ? null : f.id">✎</button>
           <select class="ann-btn merge-pick" data-testid="merge-select" :title="tipText(MERGE_PICK_TIP)"
                   :value="pending?.from === f.id ? pending.into : ''" @change="pickMerge(f.id, $event)">
             <option value="">merge</option>
@@ -64,7 +66,7 @@
  * - ✎ 改名(规格 `.scratch/feature-unification/spec.md` 第 6 节):在名字下面开改名的确认(components/FeatureRename.vue,
  *   和侧栏 feedback 页特征组组头的 `rename` 同一个):先报会换几处原话里的主动引用、另有几处没标的旧名改后不再算,
  *   确认后同一批改特征记录的名字(框和属性跟着显示新名)和原话里主动引用它的字,可撤;和别的特征重名不改,报 name_taken;
- *   再点 ✎ 收起;
+ *   再点 ✎ 收起;作答面板开着时也能改(开着的草稿跟着换),✎ 带 data-feedback-keep,点它面板不关;
  * - 列出全部特征,含只有名字的(原话里主动引用了、保存时补建出来的,规格 `.scratch/feature-unification/spec.md` 第 5 节);
  * - merge 选一个目标,在下面开合并的预览(components/MergePreview.vue,同改名时打了已有名字开的那一块:两边各几个框、
  *   属性、主动引用),点 merge 才并(框、属性改指目标,原话里主动引用它的字换成目标的名字,它连同定义拿掉;

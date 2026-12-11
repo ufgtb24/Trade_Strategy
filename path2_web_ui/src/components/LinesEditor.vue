@@ -88,7 +88,7 @@
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></span
               ><span v-else-if="d.date" class="ln-date-mark"
                 :data-testid="`${tid}-foreign-date`">{{ d.text }}</span><template v-else>{{ d.text }}</template></template></template></template>{{ '\u200b' }}</div>
-          <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text ln-in" :data-testid="`${tid}-note`" rows="1"
+          <textarea :ref="(el) => setEl(i, el)" class="ann-area ln-text ln-in" :data-testid="`${tid}-note`" data-note-line rows="1"
                     spellcheck="false" :value="line.text" :placeholder="i === 0 && !anyText ? placeholder : ''"
                     @focus="onFocus(i)" @blur="onBlur(i)" @input="onInput(i, $event)" @keydown="onKey(i, $event)"
                     @beforeinput="onBeforeInput(i, $event)" @compositionstart="onCompStart(i)" @compositionend="onCompEnd(i)"
@@ -231,6 +231,8 @@
  * - 撤销用自己的快照栈(annotate/editHistory.ts):截下 Ctrl+Z、Ctrl+Y / Ctrl+Shift+Z 与右键菜单的撤销、重做;
  *   撤销只换回原话(字与原子、退出),行首照现在的;连着打字并成一步,输入法一次上屏自成一步(组字中的改动不记)。
  *   historyKey 变了(面板关旧开新)就清空重来;
+ * - 改名(装它的一方在编辑器之外把主动引用里的字换成新名字,或撤销改名时换回):各行的光标、选区照主动引用长短的变化挪好,
+ *   留在原来那个字的同一个位置上(keepCarets);撤销栈清空重来,Ctrl+Z 不会把旧名字带回来;
  * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6);悬停在退出上:写这几个字不算引用、怎么恢复。
  * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
  *
@@ -297,7 +299,7 @@
  * 块上 data-from 是见到的段从哪来(空白为空)、data-show 是日期显示着;现象时段 `<tid>-head-stretch`
  * (data-start;data-end,到当天时为空;data-to-day)、它的起止 `<tid>-stretch-dates`(data-waiting)、`<tid>-stretch-to-day`
  * (data-on);
- * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
+ * 原话的文本区 `<tid>-note`(写字的地方;带 data-note-line,焦点还回原话时认它,./noteFocus.ts)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
  * 原子的字)、每处退出 `<tid>-exit`(data-exit 是退出的字,data-prior 是 atom(原来是原子)或空)、标出的别的股票的日期
  * `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、逐处退出的按钮 `<tid>-unmark`(data-target 是光标挨着的那一处:
  * atom / auto_matched / exit,没有为空;data-on 为 true 时光标挨着退出、点了是恢复)、
@@ -332,6 +334,7 @@ import {
   captureRows, clampCaret, createHistory, followExternal, pushSnap, rebaseTop, redo, restoreRows, undo,
   type Caret, type History, type Snapshot,
 } from '../annotate/editHistory'
+import { caretMap } from '../annotate/draftRename'
 import { blockDates, blockTitle, stretchDates } from '../annotate/lineHeads'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import DefinitionPanel from './DefinitionPanel.vue'
@@ -762,7 +765,10 @@ watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
     closeDef()
   } else if (!p) {
     const next = followExternal(prevLines, ids.value, lines, newId)
-    if (next) { ids.value = next; rebaseTop(history, captureRows(lines, next)) } else resetHistory()
+    if (next) { ids.value = next; rebaseTop(history, captureRows(lines, next)) } else {
+      keepCarets(prevLines, lines)
+      resetHistory()
+    }
   } else if (p.kind === 'restore') ids.value = p.ids!
   else {
     ids.value = followRows(ids.value, p.struct)
@@ -772,6 +778,29 @@ watch([() => props.historyKey, () => props.lines], ([key, lines], [oldKey]) => {
   prevLines = lines
   void nextTick(() => { growAll(); refreshHint() })
 })
+
+/**
+ * 编辑器之外只把主动引用里的字换了(改名、撤销改名时开着的草稿跟着换,stores/annotation.ts 的「开着的草稿跟着改名」):文本区的
+ * 值一换,浏览器把选区挪到末尾;这里在换之前(这个 watch 先于重画)读下各行的选区,按 annotate/draftRename.ts 的 caretMap
+ * 挪好,重画后放回(焦点不在这一行也放:焦点还回来时光标就在原处,见 ./noteFocus.ts)。别的外部改动不管。
+ */
+function keepCarets(prev: readonly DraftLine[], next: readonly DraftLine[]) {
+  if (prev.length !== next.length) return
+  const keep: { el: HTMLTextAreaElement; s: number; e: number }[] = []
+  next.forEach((l, i) => {
+    const el = els[i]
+    const map = el && prev[i] !== l && prev[i].text !== l.text ? caretMap(prev[i], l) : null
+    if (el && map) keep.push({ el, s: map(el.selectionStart), e: map(el.selectionEnd) })
+  })
+  if (!keep.length) return
+  void nextTick(() => {
+    for (const k of keep) {
+      if (!k.el.isConnected) continue
+      k.el.setSelectionRange(k.s, k.e)
+      if (k.el === document.activeElement) prevSel = { line: els.indexOf(k.el), s: k.s, e: k.e }
+    }
+  })
+}
 
 /** 换回一份快照(撤销 / 重做):只换原话,行首照现在的;光标放回那时的地方。 */
 function applySnap(snap: Snapshot | null) {
