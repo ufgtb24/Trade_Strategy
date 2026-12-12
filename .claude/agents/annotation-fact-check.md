@@ -30,7 +30,7 @@ model: opus
 - `uv run python .claude/skills/annotation-round/scripts/look.py <app> <股票> <起> <止>`：这一版在这段日期买了哪几天、各段起止、每条 where 的实测值与门槛、没成买点的候选卡在哪条、K 线。出题前 app 还没改，它给的就是题里说的「这一版」。
 - `uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --generic`：一段日期的根数、涨幅、量比，不跑 app（核按用户写的日期量的数）。
 - `uv run python .claude/skills/annotation-round/scripts/giveback.py <app> <股票> <当天> --node <node> [--his <起> <止>]`：这天 app 切出的那一段被吃掉几成，按价格、按对数两种，另报几个「最高点」各在哪天。
-- `uv run python .claude/skills/annotation-round/scripts/cutoff_chart.py <股票> <当天> --out <草稿目录>/<名>.png [--span <起> <止> <标签>]`：截到当天的图，核峰值在哪、阴线阳线、形状这类目视的事实（用法见 `.claude/skills/annotation-round/SKILL.md`「截到当天的图：对着图核对」）。
+- `uv run python .claude/skills/annotation-round/scripts/cutoff_chart.py <股票> <当天> --out <草稿目录>/<名>.png [--span <起> <止> <标签>]`：截到当天的图，核峰值在哪、阴线阳线、形状这类目视的事实（用法见 `.claude/skills/annotation-round/references/cutoff-chart.md`）。
 
 ## 核什么
 

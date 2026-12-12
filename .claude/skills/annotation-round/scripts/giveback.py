@@ -16,7 +16,7 @@ app 当天的买点与候选里取,不收手填:
 口径见 path2_web/annotation/giveback.py 的模块说明(底 = 段起点前一根的收盘;峰值 = 段内实体顶最高的那一根;
 按价格、按对数两种成数都给;另报段内最高价最高、收盘最高各在哪天,免得几个「最高点」混用)。它是会话默认的量法:
 用户的定义、账本里他的裁决写了别的量法时照他的,这把尺子只当参照;和 app 里管这件事的条件读数不一样时照
-references/market-behavior.md 第 2 节。量完照 SKILL.md「截到当天的图：对着图核对」画图核对。
+references/market-behavior.md 第 2 节。量完照 references/cutoff-chart.md 画图核对。
 
 只读:跑的是现在工作区里的 app 和默认参数(同 look.py),行情只读训练段副本,不写任何文件。
 """
