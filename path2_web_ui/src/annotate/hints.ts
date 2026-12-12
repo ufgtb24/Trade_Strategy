@@ -34,8 +34,9 @@
  * 定义两边都不算,写了它的照算用到。写 pattern 定义时两档:用到、没用到。同一档里这一边用过的处数多的在前(反馈
  * 一边数反馈原话里的处数;样本一边数样本原话里的处数加框数、属性数;pattern 定义数全部原话里的处数),一样多时最近
  * 用过的在前(原话里的那一处或用到它的框,编号的序号大的),最后按字。这个 pattern 什么都没用过时全部特征同在
- * 「没用到」一档,也就按全局这一边的处数排。挂着 node、话还空着时同样按这一边的处数排。列表上显示的处数是全部
- * 原话里的处数,和对照窗翻的是同一批。整行按档(同 pattern 同 node 用过 → 同 pattern 别的 node → 其余)、处数、
+ * 「没用到」一档,也就按全局这一边的处数排。挂着 node、话还空着时同样按这一边的处数排。列表上每条特征显示的数
+ * (count)就是排序用的这一边的处数,最近用过的那一处也只在这一边的原话里取;places 仍是全部原话里的处数,和对照窗
+ * 翻的是同一批。整行按档(同 pattern 同 node 用过 → 同 pattern 别的 node → 其余)、处数、
  * 最近、字排。
  *
  * 看得见已有的(D6;seenOf):敲一个说法、在原话里选中一段要标成特征、给框起名或加属性时,列出名字和敲的字一样的
@@ -140,7 +141,9 @@ export interface HintPool {
 /** 空的候选(还没读到标注时)。 */
 export const EMPTY_POOL: HintPool = { features: [], lines: [], featureList: [] }
 
-/** 列表里的一条。match 是筛中的那一段在 text 里的 [起, 止)(没筛为 null);latest 是悬停里附的那一处(最近用过的)。
+/** 列表里的一条。match 是筛中的那一段在 text 里的 [起, 止)(没筛为 null);latest 是悬停里附的那一处(最近用过的;
+ *  特征只在这一边的原话里取);places 是用过几处(特征是全部原话里的,和对照窗翻的同一批);count 是列表上显示的数
+ *  (特征是排序用的这一边的处数,见 countOf;整行同 places);side 是特征那一条按哪一边排的(sideOf)。
  *  特征另带编号、定义、框数、属性数;seen 是看得见已有的那几条的来由(同名 / 名字被包含),
  *  原话编辑器里它们只是信息;near 是起名时和敲的字有共同字(起名、加属性时排最前、加粗);整行另带挑来要用的。 */
 export interface HintItem {
@@ -148,6 +151,8 @@ export interface HintItem {
   key: string
   text: string
   places: number
+  count: number
+  side?: HintSide | null
   latest: HintPlace | null
   match: [number, number] | null
   fids?: string[]
@@ -395,12 +400,16 @@ export function featureTier(e: FeatureEntry, ctx: HintCtx): number {
   return side && [...u].every(s => SIDE_SOURCES[OTHER[side]].has(s)) ? 1 : 0
 }
 
-/** 同一档里比的处数:这一边用过几处(反馈一边数反馈原话里的,样本一边数样本原话里的加框数、属性数);两边都不是时
- *  数全部原话里的。 */
+/** 这一边的原话里用过的各处:反馈一边取反馈原话(用户自己挑的、盲看标记)的,样本一边取样本原话的;两边都不是时全部。 */
+function sidePlaces(e: FeatureEntry, side: HintSide | null): HintPlace[] {
+  return side ? e.places.filter(p => SIDE_SOURCES[side].has(p.source)) : e.places
+}
+
+/** 同一档里比的处数,也是列表上显示的数:这一边用过几处(反馈一边数反馈原话里的,样本一边数样本原话里的加框数、
+ *  属性数);两边都不是时数全部原话里的。 */
 function countOf(e: FeatureEntry, ctx: HintCtx): number {
   const side = sideOf(ctx)
-  if (!side) return e.places.length
-  const here = e.places.filter(p => SIDE_SOURCES[side].has(p.source)).length
+  const here = sidePlaces(e, side).length
   return side === 'sample' ? here + e.box + e.attr : here
 }
 
@@ -458,10 +467,13 @@ function rank<E extends { text: string; places: readonly HintPlace[]; seq?: numb
 const rankFeatures = (es: readonly FeatureEntry[], ctx: HintCtx, matchOf: (e: FeatureEntry) => [number, number] | null) =>
   rank(es.map(e => ({ e, tier: featureTier(e, ctx), n: countOf(e, ctx), match: matchOf(e) })))
 
-/** 列表里的一条特征。 */
-const featureItem = ({ e, match }: { e: FeatureEntry; match: [number, number] | null }, seen?: HintItem['seen']): HintItem => {
-  const it: HintItem = { kind: 'feature', key: e.key, text: e.text, places: e.places.length, latest: latestOf(e.places), match,
-                         fids: e.fids, definition: e.definition, box: e.box, attr: e.attr }
+/** 列表里的一条特征:n 是排序用的这一边的处数(countOf),显示的就是它。 */
+const featureItem = ({ e, n, match }: { e: FeatureEntry; n: number; match: [number, number] | null }, ctx: HintCtx,
+                     seen?: HintItem['seen']): HintItem => {
+  const side = sideOf(ctx)
+  const it: HintItem = { kind: 'feature', key: e.key, text: e.text, places: e.places.length, count: n, side,
+                         latest: latestOf(sidePlaces(e, side)), match, fids: e.fids, definition: e.definition, box: e.box,
+                         attr: e.attr }
   if (seen) it.seen = seen
   return it
 }
@@ -469,7 +481,7 @@ const featureItem = ({ e, match }: { e: FeatureEntry; match: [number, number] | 
 /** 列表里的一条整行;共享只在挑来的那一处和当前 pattern 相同、又不是只复制的地方时成立(别的 pattern 的只复制)。 */
 const lineItem = (ctx: HintCtx) => ({ e, match }: { e: LineEntry; match: [number, number] | null }): HintItem => {
   const src = e.places.find(p => p.id === e.line.from)
-  return { kind: 'line', key: e.key, text: e.text, places: e.places.length, latest: latestOf(e.places), match,
+  return { kind: 'line', key: e.key, text: e.text, places: e.places.length, count: e.places.length, latest: latestOf(e.places), match,
            line: { ...e.line, share: e.line.share && !ctx.copyOnly && src?.pattern === ctx.pattern } }
 }
 
@@ -487,9 +499,9 @@ export function seenOf(pool: HintPool, ctx: HintCtx, q: string, withSame = true)
   const formerOf = formerFeature(pool, qt)
   const former = formerOf ? [formerOf] : []
   const inside = pool.features.filter(e => e.text !== qt && e !== formerOf && qt.includes(e.text))
-  return [...rankFeatures(same, ctx, () => null).map(x => featureItem(x, 'same_name')),
-          ...rankFeatures(former, ctx, () => null).map(x => featureItem(x, 'former_name')),
-          ...rankFeatures(inside, ctx, () => null).map(x => featureItem(x, 'contained'))].slice(0, SEEN_MAX)
+  return [...rankFeatures(same, ctx, () => null).map(x => featureItem(x, ctx, 'same_name')),
+          ...rankFeatures(former, ctx, () => null).map(x => featureItem(x, ctx, 'former_name')),
+          ...rankFeatures(inside, ctx, () => null).map(x => featureItem(x, ctx, 'contained'))].slice(0, SEEN_MAX)
 }
 
 /**
@@ -521,7 +533,7 @@ export function nodeHints(pool: HintPool, ctx: HintCtx): HintItem[] {
   const on = (p: HintPlace) => p.nodes.some(n => ctx.nodes.includes(n))
   const list = pool.features.filter(e => e.places.some(on))
     .map(e => ({ e, tier: e.places.some(p => on(p) && p.pattern === ctx.pattern) ? 0 : 1, n: countOf(e, ctx), match: null }))
-  return rank(list).slice(0, HINT_MAX).map(x => featureItem(x))
+  return rank(list).slice(0, HINT_MAX).map(x => featureItem(x, ctx))
 }
 
 /**
@@ -540,7 +552,8 @@ export function typedHints(pool: HintPool, ctx: HintCtx, whole: string | null, q
   const seen = seenOf(pool, ctx, q)
   const shown = new Set(seen.map(s => s.key))
   const rest = q
-    ? rankFeatures(pool.features.filter(e => !shown.has(e.key)), ctx, e => find(e.text, q)).filter(x => x.match).map(x => featureItem(x))
+    ? rankFeatures(pool.features.filter(e => !shown.has(e.key)), ctx, e => find(e.text, q)).filter(x => x.match)
+      .map(x => featureItem(x, ctx))
     : []
   return [...seen, ...[...lines, ...rest].slice(0, HINT_MAX)]
 }
@@ -554,7 +567,7 @@ export function triggerHints(pool: HintPool, ctx: HintCtx, q: string): HintItem[
   const seen = q ? seenOf(pool, ctx, q, false) : []
   const shown = new Set(seen.map(s => s.key))
   const list = rankFeatures(pool.features.filter(e => !shown.has(e.key)), ctx, e => (q ? find(e.text, q) : null))
-    .filter(x => !q || x.match).map(x => featureItem(x))
+    .filter(x => !q || x.match).map(x => featureItem(x, ctx))
   return [...seen, ...list]
 }
 
@@ -567,7 +580,7 @@ export function namingHints(pool: HintPool, ctx: HintCtx, query: string): { seen
   const chars = [...new Set([...query.trim()].filter(c => c.trim() !== ''))]
   const score = (e: FeatureEntry) => chars.filter(c => (e.text + (e.definition ?? '')).includes(c)).length
   const ranked = rankFeatures(pool.features, ctx, () => null).map(x => ({ x, s: score(x.e) }))
-  const list = ranked.sort((a, b) => b.s - a.s).map(({ x, s }) => ({ ...featureItem(x), near: s > 0 }))
+  const list = ranked.sort((a, b) => b.s - a.s).map(({ x, s }) => ({ ...featureItem(x, ctx), near: s > 0 }))
   return { seen: seenOf(pool, ctx, query), list }
 }
 

@@ -226,6 +226,16 @@ describe('写在哪一边:反馈、样本各按自己那一边用过的排,不�
       ['feature', '稳定', 3], ['feature', '站上新平台', 0], ['feature', '持续阴跌', 2]])
   })
 
+  it('列表上显示的数(count)就是排序用的这一边的处数;places 仍是全部原话里的;最近用过的那一处只在这一边取', () => {
+    const cnt = (items: HintItem[]) => items.map(i => [i.text, i.count, i.places, i.latest?.id ?? null])
+    expect(cnt(triggerHints(pool, ctx(), ''))).toEqual([
+      ['持续阴跌', 2, 2, 'f-pc-3'], ['稳定', 1, 3, 'f-pc-2'], ['站上新平台', 0, 0, null]])
+    expect(cnt(triggerHints(pool, ctx([], { kind: 'sample' }), ''))).toEqual([
+      ['稳定', 2, 3, 's-pc-6'], ['站上新平台', 1, 0, null], ['持续阴跌', 0, 2, null]])
+    expect(cnt(triggerHints(pool, ctx([], { kind: 'pattern_definition' }), '')).map(x => x.slice(0, 3))).toEqual([
+      ['稳定', 3, 3], ['持续阴跌', 2, 2], ['站上新平台', 0, 0]])
+  })
+
   it('挂着 node、话还空着:同样按这一边的处数排', () => {
     expect(pick(nodeHints(pool, ctx(['step'])))).toEqual([['feature', '持续阴跌', 2], ['feature', '稳定', 3]])
     expect(pick(nodeHints(pool, ctx(['step'], { kind: 'sample' })))).toEqual([['feature', '稳定', 3], ['feature', '持续阴跌', 2]])

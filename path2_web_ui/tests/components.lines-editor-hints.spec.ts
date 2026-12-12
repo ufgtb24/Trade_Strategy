@@ -100,7 +100,8 @@ describe('挂着 node、话还空着', () => {
     expect(items()).toEqual([['feature', '放量突破', 2], ['feature', '缩量', 1]])
     expect(active()).toBe(0)
     expect(w!.findAll('[data-testid="t-hint"]')[0].attributes('title'))
-      .toBe('feature: no 定义 yet\nused at 2 places; latest BBB 2025-01-09\nclick to put it here as a 主动引用 (marked by hand)')
+      .toBe('feature: no 定义 yet\nused at 2 places in feedback words (feedback and blind marks of every pattern); latest BBB 2025-01-09\n'
+            + 'click to put it here as a 主动引用 (marked by hand)')
   })
   it('没挂 node 不弹;焦点离开就收起', async () => {
     await mountEditor([{ text: '', nodes: [] }, { text: '', nodes: [blk('step')] }])
@@ -183,11 +184,18 @@ describe('触发字 [ / 【', () => {
     await place(area(), 0)
     await type(area(), '[', 1)
     expect(texts()).toEqual(['站上新平台', '缩量', '放量突破'])   // 后两条样本里都没用过:最近用过的在前
+    // 显示的数是样本这边的(框、属性加样本原话),data-places 仍是全部原话里的;悬停拆开写,最近一次只在样本这边取(没有就不写)
+    const rows = w!.findAll('[data-testid="t-hint"]')
+    expect(rows.map(r => [r.attributes('data-text'), r.find('.ln-hint-places').text(), r.attributes('data-places')]))
+      .toEqual([['站上新平台', '1', '0'], ['缩量', '0', '1'], ['放量突破', '0', '2']])
+    expect(rows[0].attributes('title')).toBe('feature: no 定义 yet\nused 1 time in boxes and sample words (boxes 1, '
+      + 'attributes 0, sample words 0; all charts and patterns)\nclick to put it here as a 主动引用 (marked by hand)')
     w!.unmount()
     await mountEditor([{ text: '', nodes: [] }], { hints: { pool, pattern: 'p', selfId: null } })
     await place(area(), 0)
     await type(area(), '[', 1)
     expect(texts()).toEqual(['放量突破', '缩量', '站上新平台'])
+    expect(w!.findAll('[data-testid="t-hint"]').map(r => r.find('.ln-hint-places').text())).toEqual(['2', '1', '0'])
   })
   it('全角【也算;行里已有主动引用时照样列', async () => {
     const { body } = await mountEditor([{ text: '放量突破之后', atoms: [{ s: 0, e: 4 }], nodes: [blk('step')] }])
@@ -400,7 +408,7 @@ describe('敲字', () => {
     await type(el, '阳线', 2)
     expect(items()).toEqual([['feature', '放量阳线', 0]])
     expect(w!.get('[data-testid="t-hint"]').attributes('title'))
-      .toBe('feature: 一根放量的阳线\nused at 0 places\nclick to put it here as a 主动引用 (marked by hand)')
+      .toBe('feature: 一根放量的阳线\nused at 0 places in feedback words (feedback and blind marks of every pattern)\nclick to put it here as a 主动引用 (marked by hand)')
     key(el, 'Enter')
     await flushPromises()
     expect(body()).toEqual([[{ atom: '放量阳线' }]])

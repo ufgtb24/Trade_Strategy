@@ -167,6 +167,9 @@ describe('提示列表里特征的处数', () => {
     await type('[', 1)
     const row = w!.find('[data-testid="t-hint"][data-text="放量突破"]')
     expect(row.get('[data-testid="t-hint-places"]').text()).toBe('2')
+    expect(row.get('[data-testid="t-hint-places"]').attributes('title')).toBe('click to open the 对照窗 of this 特征: all 2 '
+      + 'places whose own words have a 引用 of it (主动引用 or 自动匹配; feedback, blind marks and samples of every pattern); '
+      + 'it is not put in')
     await row.find('[data-testid="t-hint-places"]').trigger('click')
     expect(opened).toEqual(['放量突破'])
     expect(body()).toEqual([['[']])                                     // 没挑

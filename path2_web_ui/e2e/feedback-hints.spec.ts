@@ -243,7 +243,8 @@ test.describe('提示列表、整行挑选与共享的一行(new_step + 手写 m
     // 悬停:处数与最近用过的那一处(906,AAPL 2024-03-18)
     await hints(page).first().hover()
     await expect(hints(page).first()).toHaveAttribute('title',
-      'feature: no 定义 yet\nused at 4 places; latest AAPL 2024-03-18\nclick to put it here as a 主动引用 (marked by hand)')
+      'feature: no 定义 yet\nused at 4 places in feedback words (feedback and blind marks of every pattern); latest AAPL 2024-03-18\n'
+      + 'click to put it here as a 主动引用 (marked by hand)')
     await shot(page, testInfo, 'feedback-hints-list.png')
     // 点它是挑:插成主动引用,不换股票、不关面板
     await hints(page).first().click()
@@ -269,7 +270,8 @@ test.describe('提示列表、整行挑选与共享的一行(new_step + 手写 m
     // 903、904 的「横盘」写在主动引用「缩量横盘」里面,不算用过这个特征
     expect(await listed(page)).toEqual([['feature', '缩量横盘', 2], ['feature', '横盘', 0]])
     await expect(hints(page).nth(1)).toHaveAttribute('title',
-      'feature: 价格在一段窄区间里来回\nused at 0 places\nclick to put it here as a 主动引用 (marked by hand)')
+      'feature: 价格在一段窄区间里来回\nused at 0 places in feedback words (feedback and blind marks of every pattern)\n'
+      + 'click to put it here as a 主动引用 (marked by hand)')
     await hints(page).nth(1).click()
     expect(await lineState(page)).toMatchObject({ text: '放量突破，缩量横盘，横盘', atoms: ['放量突破', '缩量横盘', '横盘'] })
     // Esc 先收起提示,面板还开着;同一段里接着打字不再弹;这时 Enter 才存

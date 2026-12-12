@@ -99,7 +99,8 @@
             <div v-for="(it, k) in hint.items" :key="it.key"
                  :class="['ln-hint', { on: k === hint.active, seen: !!it.seen, shown: it === panelItem && k !== hint.active }]"
                  :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-seen="it.seen ?? ''" :data-text="it.text"
-                 :data-places="it.places" :data-on="String(k === hint.active)" :data-panel="String(it === panelItem)"
+                 :data-places="it.places" :data-count="it.count" :data-on="String(k === hint.active)"
+                 :data-panel="String(it === panelItem)"
                  :title="tipText(hintTitle(it))" @click="pickHint(it)" @mousemove="onHintMove(it)">
               <span class="ann-sym ln-hint-kind">{{ it.seen ?? it.kind }}</span>
               <span :class="['ln-hint-text', 'ann-biz', featLine(it)]"
@@ -108,9 +109,9 @@
               <span class="ann-grow" />
               <SeenCounts v-if="it.seen" :item="it" :tid="`${tid}-hint`" />
               <button v-else-if="it.kind === 'feature' && it.places && places" type="button" class="ann-sym ln-hint-places ln-hint-peek"
-                      :data-testid="`${tid}-hint-places`" :title="tipText(HINT_PLACES_HINT)"
-                      @click.stop="places.open(it.text)">{{ it.places }}</button>
-              <span v-else class="ann-sym ln-hint-places">{{ it.places }}</span>
+                      :data-testid="`${tid}-hint-places`" :title="tipText(hintPlacesTip(it))"
+                      @click.stop="places.open(it.text)">{{ it.count }}</button>
+              <span v-else class="ann-sym ln-hint-places">{{ it.count }}</span>
             </div>
           </div>
         </div>
@@ -267,10 +268,12 @@
  *   (没有就写还没有定义),写着旧名的另写旧名、现名和换成现名的地方;没接上特征的主动引用不画线(只有灰底);
  * - 挑:↑↓ 在能挑的那几条里移(第一条能挑的默认移到)、Enter 或点一下挑。特征插成对它的主动引用,替换正在打的那一段;
  *   整行经 ops.pickLine 交给装它的一方,把这一行整个换掉(ops 没给 pickLine 时不列整行)。都记一步撤销;挑完收起;
- * - 悬停只写信息(特征:释义、用过几处,附最近用过的那一处的股票与日期;整行:用过几处、最近那一处,另写挑来是共享
- *   还是复制;看得见已有的:为什么列出它、它不插入),点能挑的那几条就是挑它,不跳去别处;
- * - 特征那几条右边的处数:装它的一方给了 places、处数不为 0 时可点,点了按特征名打开这个特征的对照窗,不挑这一条
- *   (点这一条别的地方照旧是挑),列表照旧开着、之后照常能挑;
+ * - 悬停只写信息(特征:释义、写在哪一边就写那一边用过几处(样本一边拆成框、属性、样本原话),附这一边最近用过的那一处
+ *   的股票与日期;整行:用过几处、最近那一处,另写挑来是共享还是复制;看得见已有的:为什么列出它、它不插入),点能挑的
+ *   那几条就是挑它,不跳去别处;
+ * - 特征那几条右边的数:排序用的这一边的处数(annotate/hints.ts 的 count;写 pattern 定义时是全部原话里的处数)。装它的
+ *   一方给了 places、原话里引用过它(不分哪一边)时可点,点了按特征名打开这个特征的对照窗(翻全部各处,悬停写明有几处),
+ *   不挑这一条(点这一条别的地方照旧是挑),列表照旧开着、之后照常能挑;
  * - Esc:装它的一方给了 holdEsc 时列表弹着就叠一层 hints,由它的 Esc 逐层退来收起;没给时自己接 Esc。Esc 收起后,
  *   正在打的那一段打完(打了标点、空白,或换了行)之前不再弹;
  * - 列表浮在这一行下面(不挤动面板;下面放不下、上面放得下时开在上面),按下不夺焦点,光标一直留在原话里。
@@ -309,7 +312,8 @@
  * 打开对照窗的 `<tid>-places`(data-word 是光标挨着的那处引用的字,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带
  * data-word)、`def` 按钮 `<tid>-def-btn`(data-on 是面板开着;data-word 是面板显示的那处引用的字,没开时是光标挨着的那处的,
  * 都没有为空)与它打开的定义面板 `<tid>-mention-def`(里面的见 ./DefinitionPanel.vue);提示列表 `<tid>-hints`(data-mode 为
- * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、data-places、
+ * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 feature / line、data-seen 为 same_name / contained 或空、data-text、
+ * data-places 全部原话里的处数、data-count 显示的数、
  * data-on 是不是移到的那一条、data-panel 是不是定义面板显示的那一条);定义面板 `<tid>-def`(里面的见 ./DefinitionPanel.vue);特征那几条右边能点的处数 `<tid>-hint-places`;看得见已有的那几条右边的
  * `<tid>-hint-boxes`(box×n · attr×m)与 `<tid>-hint-words`(words×n);选中能标的字时工具行下面的 `<tid>-mark-seen`
  * (每条 `<tid>-mark-seen-row`,FeatureSeen.vue);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
@@ -1393,8 +1397,27 @@ function refreshHint() {
 }
 /** 悬停:特征写释义、用过几处与最近用过的那一处的股票与日期;整行写用过几处、最近那一处、挑来是共享还是复制;
  *  看得见已有的那几条写为什么列出它、它不插入。只显示信息,点能挑的那几条就是挑它。 */
-const HINT_PLACES_HINT = bi('click to open the 对照窗 of this 特征: the places whose own words have a 引用 of it (主动引用 '
-  + 'or 自动匹配); it is not put in', '点一下打开这个特征的对照窗：原话里引用了它的各处（主动引用和自动匹配都算）；不把它放进来')
+/** 特征右边那个数能点时的悬停:显示的是这一边的数,对照窗翻的是全部原话里的各处,写明有几处 */
+const hintPlacesTip = (it: HintItem): Bi => bi(`click to open the 对照窗 of this 特征: all ${it.places} `
+  + `place${it.places === 1 ? '' : 's'} whose own words have a 引用 of it (主动引用 or 自动匹配; feedback, blind marks and `
+  + 'samples of every pattern); it is not put in',
+  `点一下打开这个特征的对照窗：原话里引用了它的全部 ${it.places} 处（主动引用和自动匹配都算；所有 pattern 的 feedback、`
+  + '盲看标记和 sample）；不把它放进来')
+/** 特征用过几处(悬停):写在哪一边就写那一边的,样本一边拆成框、属性、样本原话 */
+function featureUsedTip(it: HintItem): Bi {
+  const n = it.count
+  if (it.side === 'feedback') {
+    return bi(`\nused at ${n} place${n === 1 ? '' : 's'} in feedback words (feedback and blind marks of every pattern)`,
+              `\nfeedback 原话里用过 ${n} 处（所有 pattern 的 feedback 和盲看标记）`)
+  }
+  if (it.side === 'sample') {
+    const box = it.box ?? 0, attr = it.attr ?? 0, words = n - box - attr
+    return bi(`\nused ${n} time${n === 1 ? '' : 's'} in boxes and sample words (boxes ${box}, attributes ${attr}, `
+              + `sample words ${words}; all charts and patterns)`,
+              `\n框和 sample 原话里用过 ${n} 次（框 ${box}、属性 ${attr}、sample 原话 ${words} 处；全部图、全部 pattern）`)
+  }
+  return bi(`\nused at ${n} place${n === 1 ? '' : 's'}`, `\n用过 ${n} 处`)
+}
 const HINT_FEATURE = bi('feature: ', 'feature：')
 const HINT_NO_DEF = bi('no 定义 yet', '还没有定义')
 /** 写着旧名的主动引用的悬停(旧名、现在的名字都是用户起的字) */
@@ -1415,8 +1438,8 @@ function hintTitle(it: HintItem): Bi {
   const p = it.latest
   const at = p ? (p.start === p.end ? p.start : `${p.start} – ${p.end}`) : ''
   const where = p ? bi(`; latest ${p.symbol} ${at}`, `；最近一次 ${p.symbol} ${at}`) : null
+  if (it.kind === 'feature') return biJoin([gloss!, featureUsedTip(it), where, HINT_PICK_FEATURE])
   const used = bi(`\nused at ${it.places} place${it.places === 1 ? '' : 's'}`, `\n用过 ${it.places} 处`)
-  if (it.kind === 'feature') return biJoin([gloss!, used, where, HINT_PICK_FEATURE])
   return biJoin([it.line?.share ? HINT_LINE_SHARED : HINT_LINE_COPIED, used, where])
 }
 /**
