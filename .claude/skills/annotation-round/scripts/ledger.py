@@ -28,7 +28,9 @@ path2_web/annotation/ledger.py(模块说明写了前提、校验、固定句),�
     escalation --issue I --ids ID... --answer accept|hindsight|retranslate|mark [--charts C] [--where W | --row N]
                [--new] [--head H]                      升级题的作答
     cut (--where W | --row N) --choice CH --charts C [--end start|end] [--cuts CID... [--round R]]
-        [--new [--from ID...]] [--head H]              切法题的作答(开头词同 outbound;新起的行 where 写成
+        [--new [--from ID...]] [--head H]              切法题的作答(开头词同 outbound,要改切法的作答 change /
+                                                       intended / to:<node> / separate 落在 <node>.cut 行上自动是
+                                                       pending、落在别的行上要给 --head;新起的行 where 写成
                                                        <node>.cut,一个 node 一行)。CH:change / keep / intended /
                                                        casual / to:<node> / separate / prevail:<编号> / absent / merge /
                                                        text_dates(含义见 --help);--end:作答说的是哪一头;--cuts:这道题问的
@@ -144,7 +146,7 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("between", help="两轮之间的决定")
     row_args(p)
     p.add_argument("--quote", required=True)
-    p.add_argument("--charts", help="对上的图:股票 日期、股票 日期")
+    p.add_argument("--charts", help="对上的图:股票 日期、股票 日期(图里别用全角括号,补充说明用逗号接)")
     p.add_argument("--extra", help="补充(写不下的细节指向哪个文件之类)")
     p.add_argument("--setback", action="store_true",
                    help="他只说了「以后别买」、没明说这一次从此不买:句中带固定标志「按 setback 理解」")
@@ -169,7 +171,7 @@ def _parser() -> argparse.ArgumentParser:
                                                   "反馈编号;一行一行写的是特征编号 w-…、共享标识或 <反馈编号>/<行号>)")
     p.add_argument("--ids", nargs="+", required=True, help="这一组各处的反馈编号")
     p.add_argument("--answer", required=True, choices=["accept", "hindsight", "retranslate", "mark"])
-    p.add_argument("--charts", help="去图上标时:哪几张图")
+    p.add_argument("--charts", help="去图上标时:哪几张图(图里别用全角括号,补充说明用逗号接)")
     p.add_argument("--where")
     p.add_argument("--row", type=int, help=ROW_HELP)
     p.add_argument("--new", action="store_true")
@@ -181,7 +183,8 @@ def _parser() -> argparse.ArgumentParser:
                    help="change(改切法)/ keep(现在的切法对)/ intended(有意改,照他拨的)/ casual(随手拨的,照原来的认法)/ "
                         "to:<node>(这几根归 <node>)/ separate(是单独的一段)/ prevail:<编号>(以那一处为准)/ "
                         "absent(否认的那段根本不该有)/ merge(否认的那段并进前一次就对了)/ text_dates(原话里的日期就是这一块的起止)")
-    p.add_argument("--charts", required=True)
+    p.add_argument("--charts", required=True,
+                   help="涉及的几次形状:股票 日期、股票 日期(图里别用全角括号,补充说明用逗号接)")
     p.add_argument("--end", choices=["start", "end"], help="作答说的是哪一头(如「差一根无所谓」记 keep 并写明是哪一头)")
     p.add_argument("--cuts", nargs="+", default=[], help="这道题问的是哪几份切法记录(c-…),同一次写入里接一句")
     p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注核切法记录(两轮之间不给)")

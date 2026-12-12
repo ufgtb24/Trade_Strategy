@@ -47,7 +47,7 @@ class PatternSpec:
     def __post_init__(self) -> None:
         self._normalize_produced_by()    # ★ 归一化先于 R1-R4(孤儿/多父在此报错)
         self._validate_node_ids()        # 必先于下列校验:它们都用去重后的 _node_ids() set,会掩盖重复
-        self._validate_substructure()   # ★ 子结构死字段(where/consumes_stream/render_grid)
+        self._validate_substructure()   # ★ 子结构死字段(consumes_stream/render_grid;where 只管诊断显示)
         self._validate_dag()
         self._validate_detector_dag()
         self._validate_where_clauses()

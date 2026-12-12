@@ -22,7 +22,13 @@
     finish <R>        走完(第 8 步末尾):用现在的 app 重跑有反馈或切法记录的股票(一两分钟),核对账本与报告草稿
                       <R 去掉 .json>.report.draft.md(含 K4、K5:切法记录、现象时段、会话读出三节都在,切法记录的
                       这一版归类和重算的一致,这一轮当考题的写了现在对上没有;草稿里写的 mention: / feature-group: 编号
-                      对得上定格时认出的引用);全部通过才把草稿存成 .report.md、删掉草稿
+                      对得上定格时认出的引用;会话补写的各节正文里没有内部编号和条件名);全部通过才把草稿存成
+                      .report.md、删掉草稿
+    amend <R>         报告封存之后、下一轮定格之前更正:核已存下的 .report.md 有「更正：」那一处、写了「更正：」的
+                      行没有内部编号、mention: 编号对得上;不重跑清单检查和 app;下一轮已定格的拦下;不存档、不改文件
+    factcheck-stamp <R> N...
+                      打印清单第 N 条的事实核对节首标记 <!-- @factcheck N <摘要值> -->(只读;核对员每核一条先跑它;
+                      清单里没有的条号,先印有的,再报读不出、以 1 退出)
 
 选项(写在子命令后面):--mapping(直接给 mapping 文件:同一个 app 换一份 mapping,试跑用)、--apps-pkg(app 所在的
 包,试跑用)、--annotation-dir(标注目录,试跑用)。
@@ -45,7 +51,8 @@ import yaml
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
 STOP = "照 SKILL 红线 10 办：这一轮漏做的就补上、重跑到通过再往下；认为是检查脚本本身错了，停下告诉用户，不自己放行"
-NAMES = {"outbound": "出局清单核对", "plan": "处理清单漏项", "selfcheck": "自查", "finish": "走完"}
+NAMES = {"outbound": "出局清单核对", "plan": "处理清单漏项", "selfcheck": "自查", "finish": "走完",
+         "amend": "更正后的核对"}
 BEFORE = "处理清单漏项（出题前）"
 
 
@@ -103,6 +110,19 @@ def run(a) -> int:
     if a.annotation_dir:
         cfg = {**cfg, "annotation_dir": a.annotation_dir}
     pattern = rc.load_round(a.round)["pattern"]
+    if a.cmd == "factcheck-stamp":
+        from path2_web.annotation import plan_marks
+        path = plan_marks.plan_path(a.round)
+        text = path.read_text(encoding="utf-8")
+        marks = plan_marks.parse_plan(text)
+        for n in a.items:              # 有的先印:少印一条不该让别的几条也拿不到
+            if n in marks.items:
+                print(plan_marks.stamp_mark(n, plan_marks.item_stamp(plan_marks.item_text(text, marks, n))))
+        bad = [n for n in a.items if n not in marks.items]
+        if bad:
+            print(f"读不出：清单里没有第 {'、'.join(map(str, bad))} 条({path.name})")
+            return 1
+        return 0
     if a.cmd == "legacy":
         prev = rc.previous_report(a.round, pattern)
         qs = rc.legacy_questions(prev.read_text(encoding="utf-8")) if prev is not None else None
@@ -134,6 +154,8 @@ def run(a) -> int:
     elif a.cmd == "selfcheck":
         root = _root()
         out = rc.self_check(pattern, a.round, run_tests=_run_tests(root), run_look=_run_look(root, a.apps_pkg), **kw)
+    elif a.cmd == "amend":
+        out = rc.finish(pattern, a.round, amend=True, **kw)
     else:
         out = rc.finish(pattern, a.round, **kw)
     return _print_outcome(NAMES[a.cmd], out)
@@ -148,9 +170,11 @@ def main(argv=None) -> int:
     try:
         ap = argparse.ArgumentParser(description="annotation-round 的轮次检查")
         sub = ap.add_subparsers(dest="cmd", required=True)
-        for name in ("legacy", "escalation", "outbound", "plan", "selfcheck", "finish"):
+        for name in ("legacy", "escalation", "outbound", "plan", "selfcheck", "finish", "amend", "factcheck-stamp"):
             p = sub.add_parser(name)
             p.add_argument("round", help="这一轮的 round 文件")
+            if name == "factcheck-stamp":
+                p.add_argument("items", type=int, nargs="+", help="清单里的序号")
             p.add_argument("--mapping", help="直接给 mapping 文件(试跑用)")
             p.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
             p.add_argument("--annotation-dir", help="标注目录(试跑用)")

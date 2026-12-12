@@ -16,7 +16,8 @@
   会话段写坏时开头说明、原因标签当作没有,不误报「定格没写」;
 - 逐天判断(mapping 会话段 verdicts)新旧两版都按它判;「还没评的日子」:日子与 feedback_check 的 unjudged 是同一批
   (合成数据与判法例子文件逐例核),按有没有这种日子挑反馈、不按状态,离范围几根按交易日带正负号,译出的条件只算
-  在 app 里的行,点在基准 node 上的写明,两格留待填;「无变化」的报告与摘要末尾同样出;带逐天判断、上一轮之后
+  在 app 里的行,点在基准 node 上的写明,条件两格与事实由脚本算(合成数据里没有事件字段,写「没跑出」;算法见
+  test_annotation_day_cells.py),按字面读写「问到这几天的那一轮再判」,没有待填;只跑有还没评日子的那几只股票;「无变化」的报告与摘要末尾同样出;带逐天判断、上一轮之后
   note / node / issue 改过的反馈,报告列出请用户核对,摘要那一处注明判断照旧保留;
 - 用户自己的正样本日(这一轮定格时标注里的正样本,新旧两版都按它判):判法归进正样本日一组的日子不出逐天题、
   照列并写明按正样本算「不算」,只剩这种日子的反馈不算还没评;段首说明正样本日的半句只在列了正样本日时才有,
@@ -27,8 +28,8 @@
   混在一起时报告与摘要照常出;
 - 还没有 app 时 start_round 照常定格(不跑买点);对这种 round 文件 round_digest 照出,revision_report 在建好
   app 之后出「第一版」报告(各样本的结论),还没有 app 时报错;
-- round_digest:定义、mapping、账本、上一轮以来的变化、按 issue 分组的反馈(状态用改之前的买点)、全部样本及其
-  成员框,相反的样本排前;
+- round_digest:定义、mapping、账本、上一轮以来的变化、按 issue 分组的反馈(状态用改之前的买点;写反馈时存下的段
+  并排写改之前那一版同一次形状的段,挪了标「已挪动」、认不出写明)、全部样本及其成员框,相反的样本排前;
 - 范围外砍掉的、新长出来的按族折叠(整族新长、同一族多买几天两种写法),两节合起来细看 12 族,按变化天数从大到小,
   其余给个数;链接格式;
 - 样本结论的翻转只数两边都有结论的,按原因拆:app 改的(变坏、变好)、标注改的(改判);新放、挪进的另起一行计数;
@@ -147,6 +148,15 @@ def env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(revision, "app_buys", fake_app_buys)
     monkeypatch.setattr(revision, "app_ver", lambda mod: app.ver)
+    # 逐天材料的条件格与事实要事件上的字段:合成数据里没有,缺省一只都不给(格子写「没跑出」);要测时往
+    # app.day_runs 里放 day_cells.DayRun,app.day_run_calls 记每次要了哪几只
+    app.day_runs, app.day_run_calls = {}, []
+
+    def fake_day_runs(mod, cfg, symbols, reference):
+        app.day_run_calls.append(sorted(symbols))
+        return {s: app.day_runs[s] for s in symbols if s in app.day_runs}
+
+    monkeypatch.setattr(revision, "_day_runs", fake_day_runs)
     # 这里的一天、一段反馈照补存之前的旧记录写(不带基准 event 起止,只按范围判):保存时不查「新建必带」等
     # reference 的保存规则(它们的测试在 test_annotation_store.py),带了的照常查形状
     monkeypatch.setattr(store, "_reference_save_rules", lambda r, ops: [])
@@ -482,15 +492,16 @@ def test_unjudged_material_same_days_as_the_judge(env):
     assert "（f-pc-1）：还没评 3 天" in block
     assert "（f-pc-3）：还没评 0 天，另有 1 天是你的正样本、按「不算」算" in block
     assert "  - 这条点在基准 node `bo` 上（这一次形状以它为准）" in block
-    assert block.count("说的是形状本身、没明说这样就算这次失败的，单凭原文读不出往后的日子") == 3     # 只在 f-pc-1 的三天
-    assert block.count("引得出你对这条反馈说过的原话、这天又对得上那一句的") == 4     # f-pc-1 三天 + f-pc-2 一天
+    assert block.count("按字面读：问到这几天的那一轮再判") == 4     # f-pc-1 三天 + f-pc-2 一天:报告不判,问到那一轮再判
     assert (f"  - [{D[50]}]({_link(D[50])})：离你标的范围 +9 根；这天是你的正样本（s-pc-9）："
             "按你的正样本算「不算」，不出题") in block                    # 正样本日不出题
-    assert block.count("待填") == block.split("（f-pc-3）")[0].count("待填")   # f-pc-3 那一块没有一格待填
-    assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（待填：挡没挡）" in block    # f-pc-2
-    assert block.count("译出的条件这天：（待填：过没过）") == 1
+    assert "待填" not in block                                           # 答案唯一的格由脚本算,没有一格留给会话
+    assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（这只股票没跑出逐天读数）" in block    # f-pc-2
+    assert block.count("译出的条件这天：（这只股票没跑出逐天读数）") == 1
     assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 1          # f-pc-1(pending);f-pc-3 不出题、不写
-    assert f"  - [{D[17]}]({_link(D[17])})：离你标的范围 -5 根；译出的条件这天：（待填：过没过）；按字面读：" in block
+    assert (f"  - [{D[17]}]({_link(D[17])})：离你标的范围 -5 根；译出的条件这天：（这只股票没跑出逐天读数）；"
+            "按字面读：问到这几天的那一轮再判") in block
+    assert env.app.day_run_calls[-1] == ["AAA"]                          # 只跑有还没评日子的反馈所在的股票
 
     _finish(env)
     _start(env, name="r2.json")
@@ -543,7 +554,7 @@ def test_pos_days_in_report_and_digest_status_and_conflicts(env):
 
 _UNJUDGED_HEAD = ("还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错"
                   "（每天三格：离你标的范围几根；这条译出的条件在你标的那几天挡没挡、这天过没过；按你原话的字面读，"
-                  "这天带不带着这个毛病）")
+                  "这天带不带着这个毛病——这一格问到这几天的那一轮再判；每天下面附几样事实）")
 
 
 def test_pos_half_sentence_and_conflicts_only_where_they_apply(env):
@@ -602,9 +613,9 @@ def test_target_text_writes_stored_reference_for_any_target():
     ref = {"node": "step", "spans": [[D[1], D[2]], [D[5], D[5]]]}
     f = revision._target_text
     assert f({"target": "family", "family_start": D[0], "reference": ref}) == \
-        f"`family`（起点 {D[0]}，基准 step：{D[1]}～{D[2]}、{D[5]}）"
+        f"`family`（起点 {D[0]}，写反馈时存下的基准 step：{D[1]}～{D[2]}、{D[5]}）"
     assert f({"target": "family", "family_start": D[0]}) == f"`family`（起点 {D[0]}，没存基准 event 起止）"
-    assert f({"target": "point", "reference": ref}) == f"`point`（基准 step：{D[1]}～{D[2]}、{D[5]}）"
+    assert f({"target": "point", "reference": ref}) == f"`point`（写反馈时存下的基准 step：{D[1]}～{D[2]}、{D[5]}）"
     assert f({"target": "range"}) == "`range`"
 
 
@@ -1031,7 +1042,8 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert "共 2 个 issue、3 处；还在买 2 处、还没评 0 处、基准 node 对不上 0 处。" in sec
     assert sec.index("### `f-pc-8`") < sec.index("### `i-pc-1`")       # 同是还在买的,按名字
     assert "### `i-pc-1`（2 处，还在买 1 处）\n- 落在：bo\n- note：\n  > 追高了\n- 账本：还没有条件" in sec
-    assert (f"  - [AAA {D[9]}～{D[12]}]({_link(D[9])}) `family`（起点 {D[9]}，基准 bo：{D[9]}） `matched`；"
+    assert (f"  - [AAA {D[9]}～{D[12]}]({_link(D[9])}) `family`（起点 {D[9]}，写反馈时存下的基准 bo：{D[9]}，"
+            f"改之前那一版同一次形状的 bo：{D[9]}） `matched`；"
             f"范围里在买 2 天：{D[10]}、{D[11]}；"
             f"范围里你的正样本：{D[10]}（s-pc-5）（f-pc-9，上一轮之后新标的）") in sec
     assert (f"  - [BBB {D[20]}～{D[22]}]({_link(D[20], 'BBB')}) `range` `unmatched`；范围里在买 0 天"
@@ -1367,9 +1379,12 @@ def test_family_judged_by_reference_and_shape_bought_outside_range(env):
     _finish(env)
     _start(env, name="r2.json")
     sec = _section(_digest(env, name="r2.json"), "issue")
-    assert (f"`family`（起点 {D[29]}，基准 bo：{D[30]}） `matched`；范围里在买 1 天：{D[32]}；"
+    # 写反馈时存下的段和改之前那一版的切法并排写:挪了几根的标「已挪动」,认不出的写明(H1:别拿存下的段当这一版的段)
+    assert (f"`family`（起点 {D[29]}，写反馈时存下的基准 bo：{D[30]}，改之前那一版同一次形状的 bo：{D[29]}～{D[31]}，"
+            f"已挪动） `matched`；范围里在买 1 天：{D[32]}；"
             f"同一次形状上还没评 1 天：{D[40]}（f-pc-1") in sec
-    assert f"`family`（起点 {D[59]}，基准 bo：{D[60]}） `lost`；范围里在买 0 天（f-pc-2" in sec
+    assert (f"`family`（起点 {D[59]}，写反馈时存下的基准 bo：{D[60]}，改之前那一版认不出同一次形状的 bo） `lost`；"
+            "范围里在买 0 天（f-pc-2") in sec
 
 
 def test_missing_reference_round_starts_but_report_refused(env, capsys):

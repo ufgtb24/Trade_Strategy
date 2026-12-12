@@ -122,6 +122,19 @@ def test_cli_dropped_marks_listed_and_same_text_is_no_change(tmp_path):
     assert code == 0 and "没有变化，不写" in out and sorted(Path(cfg["annotation_dir"]).iterdir()) == files
 
 
+def test_cli_refusals_say_not_written(tmp_path):
+    """拒写同别的写入脚本:打印「没写：<原因>」、以 1 退出,一个文件都不写。"""
+    cfg = _cfg(tmp_path)
+    empty = tmp_path / "empty.txt"
+    empty.write_text("\n", encoding="utf-8")
+    files = sorted(Path(cfg["annotation_dir"]).iterdir())
+    code, out = _run(cfg, "nope", str(empty), "--write")
+    assert code == 1 and "没写：标注里没有叫 'nope' 的 pattern" in out
+    code, out = _run(cfg, "p", str(empty), "--write")
+    assert code == 1 and "没写：新定义是空的" in out
+    assert sorted(Path(cfg["annotation_dir"]).iterdir()) == files
+
+
 @pytest.mark.parametrize("marked", [True, False])
 def test_comparing_two_versions_does_not_read_a_new_mention_as_changed_words(marked):
     """比两版定义:只多了一处主动引用(纯文字一样),「上一轮以来的变化」不报 definition 改了,只报引用的增删。"""

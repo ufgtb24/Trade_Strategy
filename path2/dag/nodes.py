@@ -36,8 +36,10 @@ class NodeSpec:
     produced_by:      子结构 node 的物化来源父 node_id。可空——PatternSpec 归一化
                       自 children 逆映射回填(单父确定/孤儿报错/多父报错)。
     children:         child slot 名 → 子 node_id(声明引用)。子结构 node 只有
-                      node_id/event_cls/children 有意义(where/consumes_stream/
-                      render_grid 是死字段,PatternSpec 校验拒绝非默认值)。
+                      node_id/event_cls/children/where 有意义:它的 where 只管
+                      诊断显示(这一段在页面上显示到哪一档),不进求解,决定买不买
+                      的是父 node 的 where(W.child / W.children);consumes_stream/render_grid
+                      是死字段,PatternSpec 校验拒绝非默认值。
     where:            节点级一元谓词 (clause_id, fn) 列表,AND 合取。
     consumes_stream:  detector 输入是 df(None)还是上游某节点流。
     produces_stream:  输出取本 detector 的哪条命名流(None = 唯一流)。

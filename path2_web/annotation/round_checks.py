@@ -33,7 +33,8 @@
 
 升级计数的口径
 --------------
-- 取这一轮(round 文件 R)之前、同一目录里最近两份 `.report.md` 对应的两轮。第 j 轮改完的样子,取下一轮(j+1,
+- 取这一轮(round 文件 R)之前、同一目录里最近两份 `.report.md` 对应的两轮;清单写了 `@only` 的轮次(只做一件事的
+  一轮,按设计不碰别的反馈)不算,往前再取一份。第 j 轮改完的样子,取下一轮(j+1,
   最新那份的下一轮就是 R 自己)定格时存下的东西:买点取那份 round 文件;标注重放到它快照里的批次;账本(原因
   标签、逐天判断)取它定格前存下的 `.mapping-before.yaml`。不解析报告里会话写的中文句子。缺 round 文件、缺
   mapping 原样、会话段读不出 → 数不了(problems),不当成没有。
@@ -126,8 +127,18 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
 账本记下的改名换成现在的。只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦;这一轮的条件在第 8 步才
 写进账本,所以这一项主要在走完时拦下(出题前的检查读到的是定格时的账本)。
 
-其中遗留题、升级、要问的出局项、同一次形状上有还没评日子的反馈(挂着 redefined 的除外:用户已经说过它不再作数),
-要有一条在第二段;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的每一条都要有回答标记(@answer /
+出题前的模式另查两份产物(before_asking 模块说明):第一段每条、第二段没写 @defer 的每条都有事实核对结果,核的是
+现在的正文(摘要值对得上),每处「错 / 撑不住 / 口径没写清」都有处理行;第二段没写 @defer 的逐天题(写了
+`unjudged:<反馈编号>` 的条)都有「按字面读」的判读,按现在的 app 判的。完整模式(题答完、走完)只查这两样在不在、
+处理过没有,不核摘要值和指纹:答题后补的标记、交还后追加的更正说明不该让核对作废,跳过了核对的照样拦下;app 改过
+之后才发现缺的,写了 `@unchecked` 的条不再要(app 没改过时这个标记不认),走完时要求报告那一条写明出题前没核过。
+
+定格时账本里有待实施的改切法(开头词 pending 的 `<node>.cut` 行)时,清单要写 `@only cut`,写了 `@only cut` 时定格
+时的账本里要有这种行;走完时 `@only cut` 那一轮的改切法行不能还是 pending(实施了要换开头词,不然下一轮开头又判成
+只改切法)。
+
+其中遗留题、升级、要问的出局项、逐天题(同一次形状上有还没评日子的反馈,编号 `unjudged:<反馈编号>`;挂着 redefined
+的除外:用户已经说过它不再作数),要有一条在第二段;反馈编号本身照常要有去处,可以和逐天题同一条;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的每一条都要有回答标记(@answer /
 @days / @redefined),或 @defer 写明延到下一轮——出题前的模式(before_answers=True,命令行 --before-answers)不查这一项,
 其余照查,好在发清单、出题之前先查出漏项。定格前那份 mapping 原样的会话段读不出时记为问题(不当成空的)。
 
@@ -142,7 +153,9 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
 里以不缩进的「N.」起头出现;@defer 的每一条,在草稿按 legacy_questions(下一轮读遗留题的同一套读法)读出的
 「下一轮要问你的」各条里,有一条写着「第 N 条」;逐天题的回答都已记进逐天判断;报告草稿里写的每个 mention: /
 feature-group: 编号都对得上定格时认出的引用(和处理清单同一个核法,R9 报告一侧;`mention:<…>` 这种说明写法不算);每个 redefined 在账本里都找得到
-用户同意的记录(只认账本:清单里的 @redefined 回答由 ledger.set_tag 挂标签时随同写进账本)。标注里有一行一行写的记录
+用户同意的记录(只认账本:清单里的 @redefined 回答由 ledger.set_tag 挂标签时随同写进账本);会话补写的各节
+(SESSION_TITLES)去掉 HTML 注释后,正文里没有内部编号(f- / s- / w- / c- / i- 开头的那种)、规格编号、app 的 where 名
+(session_text_problems:给用户的是白话,要核的 mention: 编号写进注释)。标注里有一行一行写的记录
 或切法记录时另核(重跑时连同有切法记录的股票一起跑,有行首或切法记录的股票带各 node 的事件):
 - K4:报告有「切法记录现在怎样」「你标的现象时段这一版落在哪」「会话读出、没记成你的」三节(revision 生成);
   「切法记录现在怎样」里每份切法记录一行,写的这一版归类和用现在的 app 重算的(revision.cut_state,第 6 节的每版
@@ -151,6 +164,14 @@ feature-group: 编号都对得上定格时认出的引用(和处理清单同一�
   当考题」那一句(现在对上没有,由会话按这一头是谁定的写;它留着的待填由上面「报告里没有待填」那一项拦)。
   定格时还没有 app 的那一轮(第一版报告只有样本结论,没有上一版可比)不要求这几节。
 全过才把草稿存成 .report.md(已存在就拒绝),再删草稿。
+
+封存之后的更正(amend,命令 check.py amend):报告存下之后、这个 pattern 下一轮定格之前才发现写错了,会话改 .report.md
+里自己补写的那几节,改处写「更正：…」。只核更正可能弄坏的几项:至少有一处「更正：」;会话写的那几节里写了「更正：」
+的行没有内部编号(其余正文不倒查);
+报告里的 mention: 编号对得上定格时的标注。不重跑清单检查、不重跑 app、不比快照:旧报告不该被封存之后才加的规矩倒查,
+app 与账本也可能已经往前走了。这一轮之后已经定格了新的一轮的,不改旧报告(拦下):更正写进新一轮报告「这一版按清单
+做了什么」里单列的一条「上一份报告的更正」。不存档、不改文件。只改会话补写的那几节、账本记一句、交还消息里点出更正了
+什么,由 skill 规定(脚本分不出哪几行是脚本生成的)。
 
 各函数都接受显式的路径(round 文件、mapping 文件),cfg、registry 缺省同 revision。跑 app 一律经
 revision._run_all,mapping 文件经 mapping.mapping_path 现取。
@@ -169,7 +190,7 @@ from typing import Callable, Mapping, Optional
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import feature_checks, heads, match, plan_marks, revision, standardized
+from path2_web.annotation import before_asking, feature_checks, heads, match, plan_marks, revision, standardized
 from path2_web.annotation.changes import renamed_old
 from path2_web.annotation.feature_checks import unlinked_mentions, unmapped_features
 from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, before_path, current_node, decisions,
@@ -182,10 +203,18 @@ from path2_web.app_run import AppBuys
 
 LEGACY_TITLE = "下一轮要问你的"
 DONE_TITLE = "这一版按清单做了什么"
+UNCHECKED_WORDS = "这一条出题前没核过"
 INVALIDATION_TITLE = "这一版的 invalidation"
 REPORT_TITLES = (DONE_TITLE, INVALIDATION_TITLE, LEGACY_TITLE)
 LOST_HEAD = "基准 node 对不上的反馈"
 TODO = "待填"
+CORRECTION = "更正："       # 报告封存之后更正时,改处写的开头(不悄悄覆盖)
+# 会话补写的各节:给用户读的白话,正文里不出现内部编号(反馈、样本、特征、切法记录、issue 的编号,规格编号,where 名);
+# 走完时的检查要核的引用编号写进 HTML 注释(<!-- mention:… -->),交还时连同注释一起去掉
+SESSION_TITLES = (DONE_TITLE, INVALIDATION_TITLE, LEGACY_TITLE, "引用读成了什么", "会话认成了哪一种")
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_INNER_ID = re.compile(r"(?<![A-Za-z0-9_-])[fswci]-[a-z]+-\d+(?![\w-])")
+_SPEC_ID = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{2,3}-[A-Z]{0,2}\d{1,3}(?![\w-])")
 
 
 class CheckError(ValueError):
@@ -639,7 +668,7 @@ def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping
     if rounds[files[i]].get("app_id") is None:
         out.note = "这一轮定格时还没有 app，不数"
         return out
-    reported = [k for k in range(i) if report_path(files[k]).is_file()]
+    reported = [k for k in range(i) if report_path(files[k]).is_file() and not _only_round(files[k])]
     if len(reported) < 2:
         out.note = f"这一轮之前只有 {len(reported)} 份改版报告，连续两份还数不了"
         return out
@@ -1315,12 +1344,13 @@ def report_mention_problems(text: str, state: Mapping, history: Optional[Mapping
 
 
 def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping, places: Mapping,
-                sentences: Mapping) -> list[str]:
-    """清单里写的 line: / mention: / text: / stretch: / feature-group: / cut: / deny: / add: 对不上这一轮标注的,每处一句:
-    记录、行不存在;旧写法的行写成了 text:,或一行一行写的写成了 line:;那一行没有第几处引用(写了一处认出的引用里
-    没有的引用,R9);那一行没有现象时段、引用之外没有字;切法记录不在这个 pattern 里,或前缀和它的种类对不上;
-    feature-group: 指的特征这一轮在要逐句核的记录(sentences)里一处都没被引用。records 是这个 pattern 的全部反馈
-    (不论来源)与样本,cuts 是 match.pattern_cuts 的结果,places 是 places_by_record(records) 的结果。"""
+                sentences: Mapping, open_days: Mapping = None) -> list[str]:
+    """清单里写的 line: / mention: / text: / stretch: / feature-group: / cut: / deny: / add: / unjudged: 对不上这一轮
+    标注的,每处一句:记录、行不存在;旧写法的行写成了 text:,或一行一行写的写成了 line:;那一行没有第几处引用(写了
+    一处认出的引用里没有的引用,R9);那一行没有现象时段、引用之外没有字;切法记录不在这个 pattern 里,或前缀和它的
+    种类对不上;feature-group: 指的特征这一轮在要逐句核的记录(sentences)里一处都没被引用;unjudged: 指的反馈同一次
+    形状上没有还没评的日子。records 是这个 pattern 的全部反馈(不论来源)与样本,cuts 是 match.pattern_cuts 的结果,
+    places 是 places_by_record(records) 的结果,open_days 是 {反馈编号: 还没评的日子}(要出逐天题的)。"""
     by_id = {c["id"]: c for v in cuts.values() for c in v}
     cited = _cited(sentences, places)
     bad = []
@@ -1351,6 +1381,10 @@ def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping, pl
                     why = f"{rid} 第 {k} 行引用之外没有字(只剩标点、空白的不用另给去处)"
                 elif kind == "stretch" and not lines[k - 1].get("stretch"):
                     why = f"{rid} 第 {k} 行没有挂现象时段"
+            elif kind == plan_marks.UNJUDGED:
+                if rest not in (open_days or {}):
+                    why = (_MISSING.format(rest) if rest not in records else
+                           f"{rest} 同一次形状上没有要出逐天题的日子(没有还没评的,或用户说过不再作数)")
             elif kind in plan_marks.CUT_PREFIXES:
                 c = by_id.get(rest)
                 if c is None:
@@ -1360,6 +1394,34 @@ def _bad_tokens(marks: plan_marks.PlanMarks, records: Mapping, cuts: Mapping, pl
             if why is not None:
                 bad.append(f"清单第 {n} 条的 {t} 对不上:{why}")
     return bad
+
+
+def _done_entry(lines: list, n: int) -> str:
+    """「这一版按清单做了什么」里第 n 条的全文:从不缩进、以「n.」起头的那一行,到下一条不缩进的编号行之前。"""
+    out, on = [], False
+    for l in lines:
+        x = re.match(r"^(\d+)\s*[.、．]", l)
+        if x:
+            on = int(x.group(1)) == n
+        if on:
+            out.append(l)
+    return "\n".join(out)
+
+
+def pending_cuts(session: Optional[Mapping]) -> list[str]:
+    """账本(会话段)里待实施的改切法:where 是 `<node>.cut`、开头词 pending 的行的 where。开头判断据此判「只改切法」
+    的一轮,清单检查据此要 `@only cut`,走完据此核这一行实施了没有。"""
+    return [row["where"] for row in (session or {}).get("conditions") or []
+            if str(row.get("where") or "").endswith(".cut") and head_of(row.get("state")) == "pending"]
+
+
+def _only_round(round_path) -> bool:
+    """这一轮的清单写了 @only(只做一件事的一轮);没有清单或标记读不出当作不是。升级计数跳过这种轮次的报告。"""
+    f = plan_marks.plan_path(round_path)
+    try:
+        return f.is_file() and plan_marks.read_plan(f).only is not None
+    except plan_marks.PlanMarkError:
+        return False
 
 
 def unanswered(marks: plan_marks.PlanMarks) -> list[int]:
@@ -1402,6 +1464,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     has_app = rnd.get("app_id") is not None
     pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
     expected, second = {}, {}            # 编号 → 来历;第二段才行的编号 → 来历
+    open_days: dict = {}                 # 反馈编号 → 同一次形状上还没评的日子(要出逐天题的)
     for fid, fb in sorted(picked.items(), key=lambda x: (_issue_of(x[1]), x[1]["symbol"], x[1]["start"], x[0])):
         expected[fid] = _fb_text(fb)
         b = buys.get(fb["symbol"])
@@ -1409,7 +1472,10 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
             days = match.feedback_check(fb, b, (at_freeze.get("verdicts") or {}).get(fid),
                                         pos_days=pos.get(fb["symbol"]), cuts=cuts.get(fb["symbol"]))[1]
             if days["unjudged"] and fid not in red:      # 用户说过不再作数的,不再要求出逐天题
-                second[fid] = f"{_fb_text(fb)}同一次形状上还有 {len(days['unjudged'])} 天没评"
+                t = plan_marks.unjudged_token(fid)
+                expected[t] = second[t] = (f"{_fb_text(fb)}同一次形状上还有 {len(days['unjudged'])} 天没评"
+                                           f"(逐天题写 {t})")
+                open_days[fid] = days["unjudged"]
     for sid, s in sorted(samples.items(), key=lambda x: (x[1]["symbol"], x[1]["date"], x[0])):
         v = revision._verdict(s, buys) if has_app else None
         if v is not None and not v[1]:
@@ -1465,7 +1531,13 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         elif need.second and not any(it.section == 2 for it in both):
             where = "、".join(f"第 {it.number} 条(第{'一二三'[it.section - 1]}段)" for it in both)
             out.problems.append(f"{need.why}:要放进第二段问用户(出题,或写明延到下一轮);现在在{where}")
-    out.problems += _bad_tokens(marks, {**samples, **fbs}, cuts, places, sentences)
+    out.problems += _bad_tokens(marks, {**samples, **fbs}, cuts, places, sentences, open_days)
+    frozen_cuts = pending_cuts(at_freeze)
+    if frozen_cuts and marks.only != "cut":
+        out.problems.append(f"定格时账本里有待实施的改切法({'、'.join(frozen_cuts)}):这一轮只改切法(SKILL.md「只做一件事的"
+                            "一轮」),清单开头写 <!-- @only cut -->(升级计数据此跳过这一轮的报告)")
+    elif marks.only == "cut" and not frozen_cuts:
+        out.problems.append("清单写了 <!-- @only cut -->,定格时账本里却没有待实施的改切法(开头词 pending 的 <node>.cut 行)")
     out.problems += _read_node_problems(marks, now, at_freeze, {**samples, **fbs}, mod,
                                         feature_lines(state, pattern, history), places)
     for t, why in second.items():
@@ -1487,8 +1559,25 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
                     + (f";另有原话的 {len(line_needs)} 句(多行 note 的各行、各处引用、各行引用之外的字),每句要有去处"
                        if line_needs else "")
                     + f";清单 {len(marks.items)} 条")
-    if before_answers:
+    if before_answers:      # 出题前另查两份产物:事实核对、逐天题的判读(before_asking 模块说明)
+        try:
+            text = plan_marks.plan_path(round_path).read_text(encoding="utf-8")
+        except OSError as e:
+            out.problems.append(f"处理清单读不出:{type(e).__name__}")
+        else:
+            out.problems += before_asking.factcheck_problems(round_path, text, marks)
+        said = {fid: [d for days in (v or {}).values() for d in (days or ())]
+                for fid, v in (now.get("verdicts") or {}).items()}
+        out.problems += before_asking.unjudged_problems(round_path, marks, open_days,
+                                                        revision.app_ver(mod) if mod is not None else None, said)
         out.info.append("出题前的检查:没查第二段每条有没有回答;题答完后不带 --before-answers 再跑一次完整检查")
+    else:                   # 答题之后只查两份产物在不在、处理过没有(不核摘要值和指纹)
+        try:
+            text = plan_marks.plan_path(round_path).read_text(encoding="utf-8")
+        except OSError:
+            text = None
+        changed = (revision.app_ver(mod) if mod is not None else None) != rnd.get("app_ver")
+        out.problems += before_asking.presence_problems(round_path, marks, text, app_changed=changed)
     return out, marks
 
 
@@ -1643,6 +1732,30 @@ def _heads_report_problems(text: str, state: Mapping, pattern: str, buys: Mappin
     return probs
 
 
+def session_text_problems(text: str, wheres=()) -> list[str]:
+    """会话补写的各节(SESSION_TITLES)去掉 HTML 注释后,正文里出现的内部编号、规格编号、where 名(wheres 是 app 里全部
+    `<node>.<条件名>`),每节一句。用户只认得原话、股票和日期;要给检查核的编号写进注释。"""
+    probs = []
+    sections = _sections(text)
+    for title in SESSION_TITLES:
+        body = _section(sections, title)
+        if body is None:
+            continue
+        plain = _COMMENT.sub("", "\n".join(body))
+        found = sorted(set(_INNER_ID.findall(plain)) | set(_SPEC_ID.findall(plain))
+                       | {w for w in wheres if re.search(rf"(?<![\w.]){re.escape(w)}(?![\w])", plain)})
+        if found:
+            probs.append(f"「{title}」正文里有内部编号或条件名:{'、'.join(found[:8])}"
+                         + (f" 等 {len(found)} 个" if len(found) > 8 else "")
+                         + "(用原话、股票 + 日期和用户的词指代;给检查核的 mention: 编号写进 <!-- … -->)")
+    return probs
+
+
+def _wheres(mod) -> list[str]:
+    spec = _app_spec(mod) if mod is not None else None
+    return [f"{n.node_id}.{cid}" for n in getattr(spec, "nodes", ()) for cid, _ in n.where]
+
+
 def _save_report(draft: Path, target: Path) -> bool:
     """草稿原样存成报告:先写同目录临时文件,再硬链接成目标,最后删草稿;返回 True。目标已存在(检查期间别处存下了)
     就不覆盖、不删草稿,返回 False。"""
@@ -1662,10 +1775,15 @@ def _save_report(draft: Path, target: Path) -> bool:
     return True
 
 
-def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=None, save: bool = True) -> Outcome:
+def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=None, save: bool = True,
+           amend: bool = False) -> Outcome:
     """走完(命令 check.py finish;核对的各项见模块说明「走完」)。全部通过且 save 时把草稿存成 .report.md、删掉草稿,
-    Outcome.saved 是存下的路径。报告已存在 → 什么都不查、不改,Outcome.already 是那份报告;草稿不存在 → CheckError。"""
+    Outcome.saved 是存下的路径。报告已存在 → 什么都不查、不改,Outcome.already 是那份报告;草稿不存在 → CheckError。
+
+    amend:报告封存之后更正(命令 check.py amend),交给 amend_check(只核更正可能弄坏的几项,见模块说明)。"""
     cfg, registry = _defaults(cfg, registry)
+    if amend:
+        return amend_check(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file)
     rnd = load_round(round_path, pattern)
     target, draft = report_path(round_path), draft_path(round_path)
     if target.exists():
@@ -1740,6 +1858,7 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
 
     # 报告本身
     out.problems += report_mention_problems(text, state, history, pattern)
+    out.problems += session_text_problems(text, _wheres(mod) if m is not None else ())
     todo = [n for n, l in enumerate(text.split("\n"), 1) if TODO in l]
     if todo:
         out.problems.append(f"报告草稿里还有「{TODO}」:第 {'、'.join(map(str, todo[:10]))} 行"
@@ -1748,12 +1867,20 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
     for title in REPORT_TITLES:
         if _section(sections, title) is None:
             out.problems.append(f"报告草稿里没有「{title}」这一节(要写成 Markdown 标题,如「## {title}」)")
+    if marks is not None and marks.only == "cut":
+        for w in pending_cuts(session):
+            out.problems.append(f"只改切法的这一轮,账本里改切法那一行({w})开头词还是 pending:实施了照 ledger.md 接着写"
+                                "「第 N 轮实施」并把开头词换成 from_choice(不换,下一轮开头还会判成只改切法)")
     if marks is not None:
         done = _section(sections, DONE_TITLE)
         if done is not None:
             nums = {int(x.group(1)) for l in done if (x := re.match(r"^(\d+)\s*[.、．]", l))}
             for n in sorted(set(marks.items) - nums):
                 out.problems.append(f"清单第 {n} 条在「{DONE_TITLE}」里没有交代(要有一条不缩进、以「{n}.」起头)")
+            for n in sorted(set(marks.unchecked) & nums):
+                if UNCHECKED_WORDS not in _done_entry(done, n):
+                    out.problems.append(f"清单第 {n} 条写了 @unchecked(出题前没核过),「{DONE_TITLE}」那一条要写明"
+                                        f"「{UNCHECKED_WORDS}」,并告诉他这道题的选择可能建在没核过的事实上、觉得受影响可以撤回")
         nxt = legacy_questions(text)      # 和下一轮读遗留题同一套读法
         if nxt is not None:
             for n in sorted(marks.deferred):
@@ -1777,6 +1904,33 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
             out.saved = target
         else:
             return Outcome(already=target)
+    return out
+
+
+def amend_check(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=None) -> Outcome:
+    """封存之后的更正(命令 check.py amend;口径见模块说明):核已存下的 .report.md(没有 → CheckError)。这一轮之后这个
+    pattern 已经定格了新的一轮 → 拦下,更正写进新一轮的报告。否则只核:至少一处「更正：」、会话写的那几节里写了
+    「更正：」的行没有内部编号、mention: 编号对得上定格时的标注。不跑清单检查、不跑 app、不比快照;不存档、不改任何文件。"""
+    cfg, registry = _defaults(cfg, registry)
+    rnd = load_round(round_path, pattern)
+    target = report_path(round_path)
+    if not target.exists():
+        raise CheckError(f"还没有存下的报告 {target.name}:更正只用于封存之后;还没封存的直接改草稿,再跑 finish")
+    out = Outcome()
+    later = [f for f in round_files(Path(round_path).parent, pattern) if round_key(f) > round_key(round_path)]
+    if later:
+        out.problems.append(f"这一轮之后已经定格了新的一轮({'、'.join(f.name for f in later)}):不改旧报告;更正写进新一轮"
+                            f"报告「{DONE_TITLE}」里单列的一条「上一份报告的更正」,账本照样接着写一句")
+        return out
+    text = target.read_text(encoding="utf-8")
+    if CORRECTION not in _COMMENT.sub("", text):
+        out.problems.append(f"报告里没有「{CORRECTION}」:改了哪里就在那里写「{CORRECTION}…」,不悄悄覆盖")
+    m, mod = _current(pattern, registry, mapping_file)
+    state, history = _state_history_at(cfg, rnd["snapshot"]["seen"])
+    out.problems += report_mention_problems(text, state, history, pattern)
+    # 内部编号只查写了「更正：」的那几行(更正能弄坏的只有它自己写的字),其余正文不拿封存之后才加的规矩倒查
+    fixed = "\n".join(l for l in text.split("\n") if l.lstrip().startswith("#") or CORRECTION in _COMMENT.sub("", l))
+    out.problems += session_text_problems(fixed, _wheres(mod) if m is not None else ())
     return out
 
 
@@ -1862,9 +2016,12 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     app 注册上没有、pattern 名对不对得上、会话段、写不写得进快照、快照写没写、定格时有没有 app、版本指纹变没变、
     有没有处理清单、第二段的题问完了没有)。
     处理清单在出题前就写好了(第 3 步):第二段还有既没回答、也没写 @defer 的,这一轮停在第 4 步(app 还没动),
-    结论是「从第 4 步续跑」——用户可能没见过清单,先重发;账本里已经记了的逐天判断补进 @days,不再问。app 已经
+    结论是「从第 4 步续跑」——重发之前先过出题前的检查(断在核对途中时,事实核对或逐天判读可能没做完、核后又改过),
+    用户可能没见过清单,通过后先重发;账本里已经记了的逐天判断补进 @days,不再问。app 已经
     改过(指纹变了,或第一版已经建出来)而题还没问完的,同样从第 4 步续跑,另说先把题问完、再对照清单看 app 改得
-    对不对。题全答完才是「从第 5 步续跑」。只读。"""
+    对不对。题全答完才是「从第 5 步续跑」;但 app 还没动、出题前那次事实核对或逐天判读缺了(第二段全部延期、没题
+    可问的也照样要核第一段),结论是「从第 3 步末尾续跑」,补完再往下。这一轮没有题、第一或第三段有内容时,清单要他
+    回过「好」或异议才往下(2026-12-12 用户定),续跑看不到对话,第 3、5 步的结论后面另说先重发清单、等他回话。只读。"""
     cfg, registry = _defaults(cfg, registry)
     R = Path(round_path)
     rnd = load_round(R)
@@ -1877,16 +2034,29 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     if report_path(R).is_file():
         return Opening("这一轮已经走完（有报告）：跑不带参数的 round_state.py 看下一步", basis)
     open_items: list = []
+    gap: list = []                       # 题都答了时:出题前那次事实核对、逐天判读缺了的
+    ok_tail = ""                         # 没有题、第一或第三段有内容时:清单要他回过「好」
     if plan:
         try:
-            open_items = unanswered(plan_marks.read_plan(plan_file))
+            marks = plan_marks.read_plan(plan_file)
         except plan_marks.PlanMarkError as e:
             return Opening(f"先修 {_shown(plan_file)}：标记有错({e}),只改标记、修到读得出;修完重跑本命令", basis)
+        open_items = unanswered(marks)
         basis.append(f"处理清单第二段:{f'还有 {len(open_items)} 条没回答也没写 @defer' if open_items else '题都答了'}")
+        if not open_items:     # 只在 app 没改过的几支用(那里 @unchecked 本来就不认)
+            gap = before_asking.presence_problems(R, marks, plan_file.read_text(encoding="utf-8"))
+            asked = any(it.section == 2 and marks.answered(n) for n, it in marks.items.items())
+            if not asked and any(it.section in (1, 3) for it in marks.items.values()):
+                ok_tail = (";这一轮没有题,清单要他回过「好」或异议才往下:对话里看不到他对清单回话的(续跑多半看不到),"
+                           "先把清单作收尾消息重发、等他回话")
     answered = plan and not open_items
+    step3 = (f"从第 3 步末尾续跑：题都答了(或第二段全部延到下一轮),但出题前那次事实核对、逐天判读没做完;"
+             f"照 references/agents.md 补派、处理,跑 check.py plan {_shown(R)} --before-answers 通过再往第 5 步走"
+             "(答过的题不重问;核出要改的条,改完告诉用户改了什么)" + ok_tail)
     step4 = (f"从第 4 步续跑：处理清单写好了,第二段还有 {len(open_items)} 条既没回答也没写延到下一轮(第 "
-             f"{'、'.join(map(str, open_items))} 条);用户可能没见过清单,先把清单重发给他再出题;账本里已经记了的"
-             "逐天判断补进 @days,不再问")
+             f"{'、'.join(map(str, open_items))} 条);重发之前先跑 check.py plan {_shown(R)} --before-answers"
+             "(事实核对、逐天题的判读做完没有、核后改没改),没通过就补派、补处理;通过后用户可能没见过清单,"
+             "先把清单重发给他、等他回话再出题;账本里已经记了的逐天判断补进 @days,不再问")
     mappings = mapping_mod.read_mappings(registry)
     disk = disk_mappings(getattr(registry, "apps_pkg", None)) if disk is None else disk
     mine = [m for m in mappings if m["pattern"] == P]
@@ -1914,7 +2084,10 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
                            "改了名、挪走了)", basis)
         if not plan:
             return Opening("从第 2 步续跑：定格时还没有 app、app 还没建", basis)
-        return Opening("从第 5 步续跑：定格时还没有 app、app 还没建好,照 .plan.md 建" if answered else step4, basis)
+        if answered and gap:
+            return Opening(step3, basis + [f"事实核对、逐天判读缺 {len(gap)} 处:{gap[0]}"])
+        return Opening("从第 5 步续跑：定格时还没有 app、app 还没建好,照 .plan.md 建" + ok_tail if answered else step4,
+                       basis)
     if len(mine) > 1:
         return Opening(f"停下告诉用户：pattern {P} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
                        "由他定留哪个", basis)
@@ -1940,7 +2113,9 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     if same_fp:
         if not plan:
             return Opening("从第 2 步续跑：app 没改过、还没有处理清单,题要重新问", basis)
-        return Opening("从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改" if answered else step4, basis)
+        if answered and gap:
+            return Opening(step3, basis + [f"事实核对、逐天判读缺 {len(gap)} 处:{gap[0]}"])
+        return Opening("从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改" + ok_tail if answered else step4, basis)
     if open_items:
         return Opening(step4 + ";app 已经改过（指纹变了），先把题问完，再对照清单看 app 改得对不对", basis)
     return Opening("从第 6 步续跑：app 已经改过(先对照 .plan.md 看要改的都改了没有)", basis)
@@ -1951,7 +2126,8 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
     """开头判断:新开一轮、续跑(带上 resume 的结论)、先修哪一处,或问用户 / 告诉用户什么。依次看:哪个 pattern、
     各轮目录读不读得出、有没有没走完的一轮、mapping 读不读得出、app 注册上没有、几个 app 写同一个 pattern、会话段、
     写不写得进快照(同定格前那道拦:会话段不是最后一个顶层键之类,ledger.snapshot_problem)、
-    会话段有快照却没有 round 文件、pattern 改没改名、有反馈却找不到 app、还没有 app。只读。
+    会话段有快照却没有 round 文件、pattern 改没改名、有反馈却找不到 app、还没有 app;新开一轮时账本里有开头词
+    pending 的 `<node>.cut` 行(用户选了改切法、还没实施),这一轮只改切法、不看没标过的股票。只读。
     pattern 不给时,标注里只有一个 pattern 就是它。today 缺省今天(只用来起下一轮 round 文件的名字)。"""
     import datetime as dt
     cfg, registry = _defaults(cfg, registry)
@@ -2039,7 +2215,13 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         if r["conflicts"] or r["violations"] or not r["fingerprint"]["consistent"]:
             basis.append(f"另记(写进第 3 步清单第一行):标注冲突 {len(r['conflicts'])}、越界 {len(r['violations'])}、"
                          f"数据指纹一致 {r['fingerprint']['consistent']}")
-        # 11. 新开一轮
+        # 11. 新开一轮;账本里有待实施的改切法时,这一轮只改切法
+        cut_rows = pending_cuts(m["session"])
+        if cut_rows:
+            basis.append(f"账本里有待实施的改切法：{'、'.join(cut_rows)}")
+            R = _shown(_next_round(rounds_dir, pattern, today))
+            return Opening(f"新开一轮（只改切法）：不看没标过的股票,直接定格(freeze.py {pattern} {R}),照 SKILL.md"
+                           "「只做一件事的一轮」只改切法(清单开头写 <!-- @only cut -->)", basis)
         return Opening(_fresh(rounds_dir, pattern, registry.get(m["app"]), today), basis)
     # 8~10. 没有 mapping 写这个 pattern
     if n_f > 0:

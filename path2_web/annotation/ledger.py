@@ -942,9 +942,17 @@ def _from_note(lay: _Layout, idxs, fids) -> str:
     return f"(注意:这一行的 from 不含 {', '.join(miss)})" if miss else ""
 
 
+def _undated(text: str, date: str) -> str:
+    """text 开头已经写了这一句的日期(会话顺手写的)就去掉它:日期由账本自己加,写两遍读起来像两句。只认日期后面
+    紧跟空白的(「2026-11-18 第 3 轮实施」);日期连着别的字(「2026-11-18～11-20 的几天」)是内容,不动。"""
+    rest = text[len(date):]
+    return rest.lstrip() if text.startswith(date) and rest[:1].isspace() and rest.strip() else text
+
+
 def _appended(state: str, text: str, date: str, head: Optional[str]) -> str:
     """在 state 后面接着写「；日期 text」;head 给了就先把原来的开头词换成它。没给 head 时原来的开头词必须在九个
-    之内。"""
+    之内。text 开头重复写了同一个日期的去掉一个(_undated)。"""
+    text = _undated(text, date)
     words = state.split(maxsplit=1)
     if head is None:
         if head_of(state) not in HEADS:
@@ -989,7 +997,8 @@ def _new_row(lay: _Layout, where, from_ids, head, text, date) -> dict:
     """新起的一行。where 不能和已有的行重名(以后接着写要靠 where 认行);占位的 none 例外,但 where、from 都一样的
     也拒(同一条条件只占一行)。"""
     where, ids = _check_where(where), _check_ids(from_ids)
-    state = f"{_check_head(head)} {_date(date)} {check_text(text, '理由')}"
+    day = _date(date)
+    state = f"{_check_head(head)} {day} {_undated(check_text(text, '理由'), day)}"
     same = [i for i, r in enumerate(_rows(lay)) if r.get("where") == where]
     if where == NONE_WHERE:
         same = [i for i in same if sorted(_rows(lay)[i].get("from") or []) == sorted(ids)]
@@ -1233,6 +1242,7 @@ CUT_ANSWERS = {"change": "改切法", "keep": "现在的切法对",
                "absent": "否认的那段根本不该有", "merge": "否认的那段并进前一次就对了",
                "text_dates": "原话里的日期就是这一块的起止"}
 CUT_TO, CUT_PREVAIL = "to:", "prevail:"
+CUT_CHANGES = ("change", "intended", "separate")   # 连同 to:<node>:要改切法的作答,记成待实施(pending)
 CUT_ENDS = {"start": "起点", "end": "终点"}       # 作答说的是哪一头(如「差一根无所谓」记 keep 并写明是终点)
 _NODE_RE = r"[A-Za-z_][A-Za-z0-9_]*"
 _NODE = re.compile(rf"^{_NODE_RE}$")
@@ -1582,9 +1592,18 @@ def record_cut(path, choice: str, charts: str, *, end: Optional[str] = None, cut
     `<node>.cut`,一个 node 一行;开头词缺省 from_choice),否则接在 where(重名时加 row,或只给 row)那一行后面(开头词
     同 record_outbound:来源词自动换成 from_choice,去向词不换,给了 head 照给的;老账本里切法写在别的行上的照接)。
     cuts:这道题问的是哪几份切法记录(编号),给了就在同一次写入里接一句「对着切法记录」(cut_ref_sentence,
-    cut_records 同那里)。给了 mod 时 to:<node> 的 node 要是这个 app 现在的 node。"""
+    cut_records 同那里)。给了 mod 时 to:<node> 的 node 要是这个 app 现在的 node。
+    要改切法的作答(CUT_CHANGES 与 to:<node>)不给 head 时:落在 `<node>.cut` 行上的自动记成 pending(改切法推到
+    下一轮单独做,开头判断据此判只改切法的一轮);落在别的行上的拒写,要给 head 写明去向(不静默落成 from_choice)。"""
     path, lay = _open(path)
     date = _date(date)
+    if head is None and (choice in CUT_CHANGES or str(choice).startswith(CUT_TO)):
+        target = where if new else _rows(lay)[_need_rows(lay, where=where, row=row)[0]]["where"]
+        if str(target or "").endswith(".cut"):
+            head = "pending"
+        else:
+            raise LedgerError(f"作答 {choice} 要改切法:记在 <node>.cut 行上(开头词自动是 pending);接在 {target!r} 这种"
+                              "别的行上要给 --head 写明去向")
     if (new and isinstance(where, str) and not _CUT_WHERE.match(where)
             and (where == NONE_WHERE or not _find_rows(lay, where=where))):
         # 已有同名的行时不在这里拦:让下面照常提示「去掉 --new、接着写那一行」(老账本里切法写在别的行上的照接);
@@ -2293,9 +2312,40 @@ def _outside_snapshot(data: bytes) -> list:
     return [l for i, l in enumerate(lay.lines) if i not in drop]
 
 
+def _round_order(f: Path) -> tuple:
+    """round 文件按「日期、当天第几轮」排(同 round_checks.round_key;本模块不引 round_checks)。"""
+    date, _, n = Path(f).stem.rpartition("-")
+    return (date, int(n)) if n.isdigit() else (Path(f).stem, 0)
+
+
+def later_rounds(round_path) -> list[Path]:
+    """同一个目录里、同一个 pattern、排在 round_path 之后的 round 文件(读不出的跳过)。"""
+    r = Path(round_path)
+    try:
+        pattern = json.loads(r.read_text(encoding="utf-8")).get("pattern")
+    except (OSError, ValueError):
+        return []
+    out = []
+    for f in r.parent.glob("*.json"):
+        if f == r or _round_order(f) <= _round_order(r):
+            continue
+        try:
+            if json.loads(f.read_text(encoding="utf-8")).get("pattern") == pattern:
+                out.append(f)
+        except (OSError, ValueError):
+            continue
+    return sorted(out, key=_round_order)
+
+
 def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = False) -> str:
     """把 round 文件里的快照写进 mapping(path),再核对除快照那一块外逐字没变;不过就用写之前的原样恢复,
-    LedgerError。save_before=True 时先把写之前的原样存成 before_path(round_path)(已存在且内容不同就拒写)。"""
+    LedgerError。save_before=True 时先把写之前的原样存成 before_path(round_path)(已存在且内容不同就拒写)。
+    round_path 之后这个 pattern 已经定格了新的一轮时拒写(LedgerError):账本里的快照是最新那一轮的,补写旧轮次的
+    会把它换回去。"""
+    later = later_rounds(round_path)
+    if later:
+        raise LedgerError(f"{Path(round_path).name} 之后已经定格了新的一轮({'、'.join(f.name for f in later)}):"
+                          "账本里的快照该是最新那一轮的,不补写旧轮次的快照")
     rnd = json.loads(Path(round_path).read_text(encoding="utf-8"))
     path = Path(path)
     data = path.read_bytes()

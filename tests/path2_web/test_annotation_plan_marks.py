@@ -156,7 +156,13 @@ def _line_of(text: str, needle: str) -> int:
      ["第 {L} 行", "f-pc-7 不在第 4 条的 @covers 里"]),
     (lambda t: t.replace("@days 3: f-pc-92 还算", "@days 3: f-pc-93 还算"), "f-pc-93 还算",
      ["第 {L} 行", "f-pc-93 不在第 3 条的 @covers 里"]),
+    (lambda t: t.replace("<!-- @defer 5: 一轮最多 5 题，留到下一轮 -->",
+                         "<!-- @defer 5: 一轮最多 5 题，留到下一轮 -->\n<!-- @answer 5: legacy:2 => 选了 -->"), "@defer 5",
+     ["第 {L} 行", "第 5 条既写了 @defer 又有回答"]),
+    (lambda t: t.replace("<!-- @covers 2: w-pc-8 -->", "<!-- @covers 2: unjudged:s-pc-3 -->"), "@covers 2",
+     ["第 {L} 行", "认不出的编号"]),
 ])
+
 def test_errors_name_the_line(edit, needle, expect):
     text = edit(PLAN)
     with pytest.raises(PlanMarkError) as e:
@@ -165,6 +171,12 @@ def test_errors_name_the_line(edit, needle, expect):
     line = _line_of(text, needle) if needle and "\n" not in needle else None
     for want in expect:
         assert want.replace("{L}", str(line)) in msg, msg
+
+
+def test_unjudged_token_counts_as_covering_for_days():
+    """逐天题写 unjudged:<反馈编号>;@days 点名的反馈只出现在 unjudged: 里也算在这一条的 @covers 里。"""
+    marks = parse_plan(PLAN.replace("<!-- @covers 3: f-pc-92 escalate", "<!-- @covers 3: unjudged:f-pc-92 escalate"))
+    assert "unjudged:f-pc-92" in marks.items[3].tokens and marks.days
 
 
 def test_several_errors_reported_at_once():

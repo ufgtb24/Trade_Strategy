@@ -10,6 +10,9 @@ path2_web/annotation/store.py 的 append_batch 新写一个批次文件（与网
 文件），base 取读出的最后一次修改。pattern 的其它键（flags）原样保留；带引用的各行（definition_lines）照
 path2_web/annotation/pattern_write.py 换到新文字上，没动到的引用、退出原样留着。只比纯文字：文字一样就是没有
 变化，不写。有冲突或未同步的修改时不写，先报出来。
+
+拒写时打印「没写：<原因>」（同 ledger.py 等写入脚本），文件一个字没动，以 1 退出。原因是「有冲突或还没同步到的修改」
+时不要重试：请用户先在页面上把这个 pattern 的冲突处理掉（或等另一台机器的修改同步过来），再预览。
 """
 from __future__ import annotations
 
@@ -43,7 +46,7 @@ def _run(argv, cfg) -> int:
     r = read_annotations(cfg)
     found = [p for p in r["state"]["patterns"] if p["name"] == a.pattern]
     if not found:
-        print(f"标注里没有叫 {a.pattern!r} 的 pattern", file=sys.stderr)
+        print(f"没写：标注里没有叫 {a.pattern!r} 的 pattern")
         return 1
     cur = found[0]
     old = cur.get("definition") or ""
@@ -54,7 +57,7 @@ def _run(argv, cfg) -> int:
     print("== 要写成 ==")
     print(new)
     if not new.strip():
-        print("新定义是空的，不写", file=sys.stderr)
+        print("没写：新定义是空的")
         return 1
     if new == old:
         print("没有变化，不写")
@@ -72,7 +75,7 @@ def _run(argv, cfg) -> int:
     pending = [c for c in r["conflicts"] if c["kind"] == "pattern" and c["id"] == a.pattern]
     pending += [u for u in r["unsynced"] if u["kind"] == "pattern" and u["id"] == a.pattern]
     if pending:
-        print(f"这个 pattern 有冲突或还没同步到的修改，不写：{pending}", file=sys.stderr)
+        print(f"没写：这个 pattern 有冲突或还没同步到的修改，请用户先在页面上处理：{pending}")
         return 1
     name = append_batch(cfg, [{"kind": "pattern", "id": a.pattern,
                                "base": r["revs"]["pattern"].get(a.pattern), "value": done.value}])

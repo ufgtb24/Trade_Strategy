@@ -161,6 +161,18 @@ def test_append_keeps_where_and_from_bytes_and_can_change_head(mp):
     assert _session(mp)["conditions"][0]["state"].endswith("待下一轮实施；2026-11-18 第 3 轮实施")
 
 
+def test_leading_date_written_by_session_is_not_doubled(mp):
+    """会话在正文开头又写了一遍当天的日期:账本自己加日期,去掉重复的那个(只去开头、只去同一天)。"""
+    L.append_condition(mp, "2026-11-18 第 3 轮实施", where="bo.calm", date="2026-11-18")
+    assert _session(mp)["conditions"][1]["state"].endswith("；2026-11-18 第 3 轮实施")
+    L.add_condition(mp, "bo.dated", ["f-pc-5"], "unmeasured", "2026-11-18 用户同意新加", date="2026-11-18")
+    assert _session(mp)["conditions"][-1]["state"] == "unmeasured 2026-11-18 用户同意新加"
+    L.append_condition(mp, "2026-11-17 那天说的", where="bo.dated", date="2026-11-18")   # 别的日期是内容,不动
+    assert _session(mp)["conditions"][-1]["state"].endswith("；2026-11-18 2026-11-17 那天说的")
+    L.append_condition(mp, "2026-11-18～11-20 那几天不算", where="bo.dated", date="2026-11-18")  # 日期连着字:内容
+    assert _session(mp)["conditions"][-1]["state"].endswith("；2026-11-18 2026-11-18～11-20 那几天不算")
+
+
 def test_append_rewrites_a_block_style_row_as_one_line(tmp_path):
     """写成多行块状的那一行被接着写时重写成标准的一行;别的行不动。"""
     p = tmp_path / "m.yaml"
@@ -225,8 +237,8 @@ def test_outbound_and_cut_sentences_new_and_appended(mp):
     rows = _session(mp)["conditions"]
     assert rows[3] == {"where": "bo.max_wait", "from": [],
                        "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation"}
-    assert rows[4] == {"where": "bo.cut", "from": ["f-pc-5"],
-                       "state": "from_choice 2026-11-18 切法题：用户定为改切法；涉及 AAA 2025-01-07、BBB 2025-02-03"}
+    assert rows[4] == {"where": "bo.cut", "from": ["f-pc-5"],          # 改切法:自动记成待实施
+                       "state": "pending 2026-11-18 切法题：用户定为改切法；涉及 AAA 2025-01-07、BBB 2025-02-03"}
     with pytest.raises(L.LedgerError, match="已经有 where=bo.calm"):
         L.record_outbound(mp, "setback", where="bo.calm", new=True)
     with pytest.raises(L.LedgerError, match="加 --new"):
@@ -253,8 +265,18 @@ def test_outbound_and_cut_switch_source_heads_to_from_choice(mp, tmp_path):
     L.record_cut(p, "keep", "AAA 2025-01-07", where="bo.calm", date="2026-11-18")
     state = _session(p)["conditions"][1]["state"]
     assert L.head_of(state) == "from_choice" and state.endswith("；2026-11-18 切法题：用户定为现在的切法对；涉及 AAA 2025-01-07")
-    L.record_cut(p, "change", "AAA 2025-01-07", where="bo.no_chase", date="2026-11-18")   # pending 不换
+    with pytest.raises(L.LedgerError, match="要改切法:记在 <node>.cut 行上"):      # 改切法落在别的行上:要明说去向
+        L.record_cut(p, "change", "AAA 2025-01-07", where="bo.no_chase", date="2026-11-18")
+    L.record_cut(p, "change", "AAA 2025-01-07", where="bo.no_chase", head="pending", date="2026-11-18")
     assert L.head_of(_session(p)["conditions"][0]["state"]) == "pending"
+
+
+def test_oral_cut_for_one_place_can_be_noted(mp):
+    """用户口头给某一处的切法、不愿去拨:between 新起 <node>.cut 行,给 --head noted 照记(不是待实施的改切法)。"""
+    L.record_between(mp, "这一段应该算到 01-13", where="step.cut", charts="AAA 2025-01-13", new=True, head="noted",
+                     date="2026-12-12")
+    row = _session(mp)["conditions"][-1]
+    assert row["where"] == "step.cut" and L.head_of(row["state"]) == "noted" and "待下一轮实施" not in row["state"]
 
 
 def test_setback_flag_only_from_its_switch(mp):
@@ -616,6 +638,24 @@ def test_write_round_snapshot_from_an_existing_round(env):
     assert not L.before_path(env.round()).exists()
 
 
+def test_write_round_snapshot_refuses_an_older_round(env):
+    """这个 pattern 之后已经定格了新的一轮:不补写旧轮次的快照(会把账本里新一轮的快照换回去);最新那一轮照写。"""
+    import shutil
+    _save(env, _sample("s-pc-1", "AAA", D[10]))
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    p = _mapping_file(env, BASE)
+    _start(env)
+    old = env.round().with_name("2026-11-18-1.json")
+    newer = old.with_name("2099-01-01-1.json")
+    shutil.copy(env.round(), newer)
+    shutil.move(env.round(), old)
+    before = _read(p)
+    with pytest.raises(L.LedgerError, match="之后已经定格了新的一轮.*2099-01-01-1.json"):
+        L.write_round_snapshot(old, p)
+    assert _read(p) == before
+    assert "快照已写进" in L.write_round_snapshot(newer, p)
+
+
 # ───────────────────────── 改版报告认新开头词 ─────────────────────────
 
 def test_report_counts_from_choice_and_by_session_as_in_app(env):
@@ -627,7 +667,7 @@ def test_report_counts_from_choice_and_by_session_as_in_app(env):
     env.app.buys = {"AAA": _buys({D[10]: [D[15]]})}
     _start(env)
     block = "\n".join(_fb_all_parts(_report(env))["unjudged"])
-    assert "  - 译出的条件：`bo.a`、`bo.b`；在你标的那几天：（待填：挡没挡）" in block
+    assert "  - 译出的条件：`bo.a`、`bo.b`；在你标的那几天：（这只股票没跑出逐天读数）" in block
 
 
 # ───────────────────────── 审查后补的 ─────────────────────────
@@ -1670,12 +1710,14 @@ def test_rename_refused(mp, call, pattern):
     ("text_dates", None, "原话里的日期就是这一块的起止"),
 ])
 def test_cut_answers_written_and_read_back(mp, choice, end, text):
-    """切法题的新作答一过:新起的 <node>.cut 行写得进,作答与说的是哪一头认得回来(decisions 的 value / end)。"""
+    """切法题的新作答一过:新起的 <node>.cut 行写得进,作答与说的是哪一头认得回来(decisions 的 value / end);要改
+    切法的作答(有意改、这几根归哪、单独一段)开头词自动是 pending,其余 from_choice。"""
     L.record_cut(mp, choice, "AAA 2025-01-07", end=end, where="step.cut", new=True, from_ids=["f-pc-2"],
                  date="2026-11-30")
     row = _session(mp)["conditions"][-1]
+    head = "pending" if choice in L.CUT_CHANGES or choice.startswith(L.CUT_TO) else "from_choice"
     assert row == {"where": "step.cut", "from": ["f-pc-2"],
-                   "state": f"from_choice 2026-11-30 切法题：用户定为{text}；涉及 AAA 2025-01-07"}
+                   "state": f"{head} 2026-11-30 切法题：用户定为{text}；涉及 AAA 2025-01-07"}
     assert [(d.kind, d.value, d.end, d.charts) for d in L.decisions(row["state"])] == \
         [("cut", choice, end, "AAA 2025-01-07")]
 
@@ -1683,7 +1725,7 @@ def test_cut_answers_written_and_read_back(mp, choice, end, text):
 def test_cut_with_cut_records_writes_both_sentences_in_one_write(mp):
     """切法题带上问的是哪几份切法记录:同一次写入里接一句「对着切法记录」,两样都认得出;接着写老账本里别的行照旧放行。"""
     L.record_cut(mp, "intended", "AAA 2025-01-07", cuts=["c-pc-2"], cut_records=CUTS, where="bo.calm",
-                 date="2026-11-30")
+                 head="from_choice", date="2026-11-30")
     state = _session(mp)["conditions"][1]["state"]
     assert state.endswith("；2026-11-30 切法题：用户定为有意改，照用户拨的；涉及 AAA 2025-01-07"
                           "；2026-11-30 对着切法记录 c-pc-2（step）")
