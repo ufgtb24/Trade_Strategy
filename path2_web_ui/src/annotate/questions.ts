@@ -6,7 +6,7 @@
  * 改要先问用户)。题型三类:buy(该不该买,贴着 app 的一个买点日)、选择题(CHOICE_TYPES,字段相同、type 只说来源:
  * 一句关于哪件事 topic、题干 text、两三个白话选项 options、推荐的选项键 recommendation,可贴着一张图也可不带)和
  * 起草题(draft:会话照他的原话起草的定义改动,一处或几处,每处给新句、被换掉的旧句、出处原话与会话加的字;不带图;
- * 他点 agree 才写进定义,形状见后端 path2_web/annotation/draft.py「一处(part)存成什么」)。
+ * 他点 approve 才写进定义,形状见后端 path2_web/annotation/draft.py「一处(part)存成什么」)。
  * 回答由页面写进标注(格式见后端 store.py「题带出的作答」「回答记录」):
  * - yes / no(该不该买):一条反馈这种记录,source 为 asked、question 为题号、answer 为 pos / neg;yes 是题问的那一天
  *   (point);no 是他点的这一天(point)或这一族(family);other(题带了 about 时才有)也是 no,另带 other,必须附话;
@@ -14,14 +14,14 @@
  *   在题问的那天买时才答得了 yes / no / other;
  * - 选择题点了一个选项:一条回答记录(kind reply),value 为 choice、option 为选项键(a / b / c,题里第几个),附的一句
  *   存在 note;不看当前 app 买不买,任何时候都能答;
- * - 起草题点了 agree(好,照这稿写)/ disagree(不好):一条回答记录(kind reply),value 就是它,附的一句存在 note;
+ * - 起草题点了 approve(好,照这稿写)/ reject(不好):一条回答记录(kind reply),value 就是它,附的一句存在 note;
  *   任何时候都能答;
  * - drop(不问了)/ later(先放着):一条回答记录(kind reply),附的一句存在 note;任何时候都能答;
  * - 一道题只留一个作答:标注里有这道题的作答(题带出的作答或回答记录),它就不再摆着(answeredKeys,和会话读回同一个
  *   判法,后端 questions.answers)。
  * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
  * 他没标过的买点(unannotated)的题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题都带);
- * 起草题推荐 agree、排第一。
+ * 起草题推荐 approve、排第一。
  */
 import { buyDaysOf } from '../render/fold'
 import { referenceSpans } from './feedback'
@@ -98,10 +98,10 @@ export const chartOf = (q: Question): { symbol: string; date: string } | null =>
   'symbol' in q && q.symbol !== undefined && q.date !== undefined ? { symbol: q.symbol, date: q.date } : null
 
 /** 页面上的答法:yes / no / other(该不该买)、option(选择题点了一个选项,点的哪个在草稿的 option;存成回答记录的
- *  value choice)、agree / disagree(起草题)、drop / later。 */
-export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'agree' | 'disagree' | 'drop' | 'later'
-/** 起草题的答法,推荐的 agree 在前。 */
-export const DRAFT_CHOICES = ['agree', 'disagree'] as const
+ *  value choice)、approve / reject(起草题)、drop / later。 */
+export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'approve' | 'reject' | 'drop' | 'later'
+/** 起草题的答法,推荐的 approve 在前。 */
+export const DRAFT_CHOICES = ['approve', 'reject'] as const
 /** 答 no / other 时的范围。 */
 export type QuestionScope = 'point' | 'family'
 
@@ -213,7 +213,7 @@ export type AnswerProblem = 'choice' | 'scope' | 'note' | 'not_bought' | 'no_fam
 export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): AnswerProblem[] {
   if (d.choice === null) return ['choice']
   if (d.choice === 'option') return d.option ? [] : ['choice']
-  if (d.choice === 'drop' || d.choice === 'later' || d.choice === 'agree' || d.choice === 'disagree') return []
+  if (d.choice === 'drop' || d.choice === 'later' || d.choice === 'approve' || d.choice === 'reject') return []
   const out: AnswerProblem[] = []
   if (!ranges?.point) out.push('not_bought')
   if (d.choice !== 'yes') {
@@ -242,10 +242,10 @@ export function askedFeedback(q: BuyQuestion, d: AnswerDraft, ranges: BuyRanges,
   return fb
 }
 
-/** 回答记录(选择题的选项 / 起草题的 agree、disagree / drop / later;条件已满足时调用)的值。 */
+/** 回答记录(选择题的选项 / 起草题的 approve、reject / drop / later;条件已满足时调用)的值。 */
 export function replyOf(q: Question, d: AnswerDraft, id: string): AnnReply {
   const value = d.choice === 'option' ? 'choice'
-    : d.choice === 'agree' || d.choice === 'disagree' || d.choice === 'drop' ? d.choice : 'later'
+    : d.choice === 'approve' || d.choice === 'reject' || d.choice === 'drop' ? d.choice : 'later'
   const r: AnnReply = { id, pattern: q.pattern, question: q.id, value }
   const note = d.note.trim()
   if (note) r.note = note

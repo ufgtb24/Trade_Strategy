@@ -1,5 +1,5 @@
 /**
- * 写进定义(票 12):起草题在答题那一块里的纯函数(src/annotate/questions.ts:起草题不带图、agree / disagree 不看图就存得了、
+ * 写进定义(票 12):起草题在答题那一块里的纯函数(src/annotate/questions.ts:起草题不带图、approve / reject 不看图就存得了、
  * 存成回答记录、会话加的字单独成段)与定义上看得出出处(src/annotate/lineAuthors.ts:读结果的 drafted_lines 对到显示的
  * 定义上,行数对不上不标)。
  */
@@ -20,20 +20,20 @@ const draft: DraftQuestion = {
 const d = (extra: Partial<AnswerDraft>): AnswerDraft => ({ choice: null, option: null, scope: null, note: '', ...extra })
 
 describe('起草题', () => {
-  it('不是选择题、不带图;推荐的 agree 排第一', () => {
+  it('不是选择题、不带图;推荐的 approve 排第一', () => {
     expect(isDraft(draft)).toBe(true)
     expect(isChoice(draft)).toBe(false)
     expect(chartOf(draft)).toBeNull()
-    expect(DRAFT_CHOICES[0]).toBe('agree')
+    expect(DRAFT_CHOICES[0]).toBe('approve')
   })
 
-  it('agree / disagree 不看图就存得了,存成回答记录(附的话去掉首尾空白)', () => {
-    expect(answerProblems(d({ choice: 'agree' }), null)).toEqual([])
-    expect(answerProblems(d({ choice: 'disagree' }), null)).toEqual([])
-    expect(replyOf(draft, d({ choice: 'agree' }), 'r-pc-9'))
-      .toEqual({ id: 'r-pc-9', pattern: 'new_step', question: 'q-pc-3', value: 'agree' })
-    expect(replyOf(draft, d({ choice: 'disagree', note: ' 别加几天之内 ' }), 'r-pc-9'))
-      .toEqual({ id: 'r-pc-9', pattern: 'new_step', question: 'q-pc-3', value: 'disagree', note: '别加几天之内' })
+  it('approve / reject 不看图就存得了,存成回答记录(附的话去掉首尾空白)', () => {
+    expect(answerProblems(d({ choice: 'approve' }), null)).toEqual([])
+    expect(answerProblems(d({ choice: 'reject' }), null)).toEqual([])
+    expect(replyOf(draft, d({ choice: 'approve' }), 'r-pc-9'))
+      .toEqual({ id: 'r-pc-9', pattern: 'new_step', question: 'q-pc-3', value: 'approve' })
+    expect(replyOf(draft, d({ choice: 'reject', note: ' 别加几天之内 ' }), 'r-pc-9'))
+      .toEqual({ id: 'r-pc-9', pattern: 'new_step', question: 'q-pc-3', value: 'reject', note: '别加几天之内' })
   })
 
   it('新句里会话加的字单独成段,出现几处标几处;没有会话加的整句一段', () => {

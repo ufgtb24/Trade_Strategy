@@ -128,10 +128,10 @@ def _run(cfg, *argv) -> tuple[int, str]:
     return code, buf.getvalue()
 
 
-def _agreed(cfg, tmp_path, feature: str, text: str, *, new: bool = False) -> list[str]:
+def _approved(cfg, tmp_path, feature: str, text: str, *, new: bool = False) -> list[str]:
     """这一处起草成题、他点了「好」:返回写的时候要带的参数(--question、--rounds-dir、--write)。"""
     rounds = tmp_path / "rounds"
-    qid = H.agreed(cfg, rounds, "feature", feature, text, new=new)
+    qid = H.approved(cfg, rounds, "feature", feature, text, new=new)
     return ["--question", qid, "--rounds-dir", str(rounds), "--write"]
 
 
@@ -160,11 +160,11 @@ def test_preview_writes_nothing(ann, tmp_path):
     assert code == 1 and "「股价跌到」不在这一条的出处原话里，也没标会话加" in out and _files(ann) == before
 
 
-def test_write_with_an_agreed_draft_writes_one_marked_batch_and_changes_only_the_definition(ann, tmp_path):
+def test_write_with_an_approved_draft_writes_one_marked_batch_and_changes_only_the_definition(ann, tmp_path):
     """第 13 节:用户说「底部平稳里一根大阳线不算」,会话加一条挂这句原话,摆成起草题,他点了「好」后写——放;写的那一批
     带会话代写的标记和题号。"""
     path = _text(tmp_path, FOUR_MARKED)
-    args = _agreed(ann, tmp_path, "底部平稳", FOUR_MARKED)
+    args = _approved(ann, tmp_path, "底部平稳", FOUR_MARKED)
     before_state = store.read_annotations(ann)["state"]
     before = _files(ann)
     code, out = _run(ann, "底部平稳", path, *args)
@@ -194,7 +194,7 @@ def test_annotation_dir_reads_and_writes_only_there(ann, tmp_path):
     path = _text(tmp_path, FOUR_MARKED)
     code, out = _run(decoy, "底部平稳", path, "--annotation-dir", copy)
     assert code == 0, out
-    args = _agreed(ann, tmp_path, "底部平稳", FOUR_MARKED)
+    args = _approved(ann, tmp_path, "底部平稳", FOUR_MARKED)
     code, out = _run(decoy, "底部平稳", path, "--annotation-dir", copy, *args)
     assert code == 0, out
     assert _feature(ann, "w-pc-1")["definition"] == FOUR_MARKED.rstrip("\n") and _files(decoy) == before
@@ -202,7 +202,7 @@ def test_annotation_dir_reads_and_writes_only_there(ann, tmp_path):
     assert code == 1 and "没写：改指的标注目录不存在" in out and _files(decoy) == before
 
 
-def test_write_needs_a_draft_he_agreed_to(ann, tmp_path):
+def test_write_needs_a_draft_he_approved(ann, tmp_path):
     """写只认他点了「好」的起草题:不带题号、他还没答、点了不好 / 先放着、题里没有改这个特征的一处、文本和题里那一版
     不一样,都不写。"""
     path = _text(tmp_path, FOUR_MARKED)
@@ -214,7 +214,7 @@ def test_write_needs_a_draft_he_agreed_to(ann, tmp_path):
     args = ["--question", q["id"], "--rounds-dir", str(rounds), "--write"]
     code, out = _run(ann, "底部平稳", path, *args)
     assert code == 1 and "他还没答" in out
-    H.answer(ann, q, "disagree", note="释义别改")
+    H.answer(ann, q, "reject", note="释义别改")
     before = _files(ann)
     code, out = _run(ann, "底部平稳", path, *args)
     assert code == 1 and "他点的是「不好」，附话「释义别改」" in out and _files(ann) == before
@@ -222,15 +222,15 @@ def test_write_needs_a_draft_he_agreed_to(ann, tmp_path):
     code, out = _run(ann, "放量", path, *args)
     assert code == 1 and "里没有改这个定义的一处" in out
     other = _text(tmp_path, FOUR_MARKED.replace("例图（不算）：\nAAPL 2024-03-04\n", ""), "other.txt")
-    agreed = _agreed(ann, tmp_path, "底部平稳", FOUR_MARKED)
-    code, out = _run(ann, "底部平稳", other, *agreed)
+    approved = _approved(ann, tmp_path, "底部平稳", FOUR_MARKED)
+    code, out = _run(ann, "底部平稳", other, *approved)
     assert code == 1 and "和起草题里他看过的那一版不一样" in out
 
 
 def test_edit_on_page_after_drafting_is_not_overwritten(ann, tmp_path):
     """第 13 节:起草之后他在页面上又改了同一个定义——不写、先报,重新起草。"""
     path = _text(tmp_path, FOUR_MARKED)
-    args = _agreed(ann, tmp_path, "底部平稳", FOUR_MARKED)
+    args = _approved(ann, tmp_path, "底部平稳", FOUR_MARKED)
     page = OLD_FREE + "\n- 页面上刚补的一句"
     store.append_batch(ann, [_op("feature", "w-pc-1", {"id": "w-pc-1", "name": "底部平稳", "definition": page},
                                  store.read_annotations(ann)["revs"]["feature"]["w-pc-1"])])
@@ -261,7 +261,7 @@ def test_store_conflict_is_reported_not_written(tmp_path):
     assert store.read_annotations(cfg)["conflicts"]
     text = _with_item("pc 改", "旧定义「pc 改」")
     path = _text(tmp_path, text)
-    args = _agreed(cfg, tmp_path, "底部平稳", text)
+    args = _approved(cfg, tmp_path, "底部平稳", text)
     before = {p.name for p in adir.iterdir()}
     code, out = _run(cfg, "底部平稳", path, *args)
     assert code == 1 and "冲突" in out and {p.name for p in adir.iterdir()} == before
@@ -274,7 +274,7 @@ def test_quote_not_found_is_not_written(ann, tmp_path):
     before = _files(ann)
     code, out = _run(ann, "底部平稳", path)
     assert code == 1 and "逐字找不到" in out
-    args = _agreed(ann, tmp_path, "底部平稳", text)                      # 题照样摆了、他也点了「好」:写时再核,照拦
+    args = _approved(ann, tmp_path, "底部平稳", text)                      # 题照样摆了、他也点了「好」:写时再核,照拦
     before = _files(ann)
     code, out = _run(ann, "底部平稳", path, *args)
     assert code == 1 and "逐字找不到" in out and _files(ann) == before
@@ -285,7 +285,7 @@ def test_new_feature_has_only_name_and_definition(ann, tmp_path):
     path = _text(tmp_path, body)
     code, out = _run(ann, "派发", path, "--new")
     assert code == 0 and "（新建）" in out
-    code, out = _run(ann, "派发", path, "--new", *_agreed(ann, tmp_path, "派发", body, new=True))
+    code, out = _run(ann, "派发", path, "--new", *_approved(ann, tmp_path, "派发", body, new=True))
     assert code == 0, out
     new = [f for f in store.read_annotations(ann)["state"]["features"] if f["name"] == "派发"]
     assert new == [{"id": new[0]["id"], "name": "派发", "definition": body.rstrip("\n")}]
@@ -554,7 +554,7 @@ def test_write_keeps_auto_match_and_definition_exits(ann, tmp_path):
                                  store.read_annotations(ann)["revs"]["feature"]["w-pc-1"])])
     new = FOUR_MARKED.rstrip("\n")
     path = _text(tmp_path, FOUR_MARKED)
-    code, out = _run(ann, "底部平稳", path, *_agreed(ann, tmp_path, "底部平稳", FOUR_MARKED))
+    code, out = _run(ann, "底部平稳", path, *_approved(ann, tmp_path, "底部平稳", FOUR_MARKED))
     assert code == 0, out
     f = _feature(ann, "w-pc-1")
     assert f == {"id": "w-pc-1", "name": "底部平稳", "definition": new, "auto_match": False, "definition_exits": ex}

@@ -92,11 +92,11 @@ def _pattern(cfg):
     return next(p for p in store.read_annotations(cfg)["state"]["patterns"] if p["name"] == "p")
 
 
-def _agreed(cfg, tmp_path, text: str, said: str = "新平台明显缩量") -> list[str]:
+def _approved(cfg, tmp_path, text: str, said: str = "新平台明显缩量") -> list[str]:
     """这一处起草成题(出处是他在对话里说的 said)、他点了「好」:返回写的时候要带的参数。"""
     rounds = tmp_path / "rounds"
     talk = H.transcript(tmp_path / "talk.jsonl", [("2026-12-14", said)])
-    qid = H.agreed(cfg, rounds, "pattern", "p", text, sources=[f"对话 2026-12-14「{said}」"], transcripts=[talk])
+    qid = H.approved(cfg, rounds, "pattern", "p", text, sources=[f"对话 2026-12-14「{said}」"], transcripts=[talk])
     return ["--question", qid, "--rounds-dir", str(rounds), "--write"]
 
 
@@ -111,7 +111,7 @@ def test_cli_rewrites_one_sentence_and_keeps_the_rest(tmp_path):
     assert code == 0 and "== 原样带过去的引用、退出 ==" in out and "第 1 行「企稳」（主动引用）" in out
     assert "第 2 行「新平台」（主动引用）" in out and "只是预览" in out
     assert sorted(Path(cfg["annotation_dir"]).iterdir()) == before
-    code, out = _run(cfg, "p", str(new), *_agreed(cfg, tmp_path, new.read_text(encoding="utf-8")))
+    code, out = _run(cfg, "p", str(new), *_approved(cfg, tmp_path, new.read_text(encoding="utf-8")))
     assert code == 0 and "已写入批次文件" in out and "会话代写" in out, out
     p = _pattern(cfg)
     assert p["definition"] == "右侧在企稳后站上新平台。大涨幅，放量\n新平台明显缩量" and p["flags"] == FLAGS
@@ -129,7 +129,7 @@ def test_cli_dropped_marks_listed_and_same_text_is_no_change(tmp_path):
     new.write_text("右侧在企稳后站上新平台。大涨幅\n新平台缩量", encoding="utf-8")
     code, out = _run(cfg, "p", str(new))
     assert code == 0 and "落在改了的字上、不再带的" in out and "第 1 行「放量」（退出）" in out
-    args = _agreed(cfg, tmp_path, new.read_text(encoding="utf-8"))
+    args = _approved(cfg, tmp_path, new.read_text(encoding="utf-8"))
     code, out = _run(cfg, "p", str(new), *args)
     assert code == 0 and _pattern(cfg)["definition_lines"][0] == {"body": ["右侧在", {"atom": "企稳"}, "后站上新平台。大涨幅"]}
     same = tmp_path / "same.txt"
@@ -176,7 +176,7 @@ def test_cli_annotation_dir_reads_and_writes_only_there(tmp_path):
     before, copy_before = _listing(decoy), _listing(copy)
     new = tmp_path / "def.txt"
     new.write_text("右侧在企稳后站上新平台。大涨幅，放量\n新平台明显缩量\n", encoding="utf-8")
-    args = _agreed(copy, tmp_path, new.read_text(encoding="utf-8"))
+    args = _approved(copy, tmp_path, new.read_text(encoding="utf-8"))
     copy_before = _listing(copy)
     code, out = _run(decoy, "p", str(new), "--annotation-dir", copy["annotation_dir"], *args)
     assert code == 0 and "已写入批次文件" in out, out

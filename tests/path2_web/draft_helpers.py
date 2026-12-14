@@ -48,7 +48,7 @@ def place(rounds: Path, parts: list, *, pattern: str = "new_step", topic: str = 
     return Q.place(rounds, pattern, q, machine="pc")
 
 
-def answer(cfg: dict, q: dict, value: str = "agree", note: str | None = None) -> str:
+def answer(cfg: dict, q: dict, value: str = "approve", note: str | None = None) -> str:
     """替他在页面上答这道题:写一条回答记录(页面写的那种批次,不带会话代写的标记),返回它的编号。"""
     r = store.read_annotations(cfg)
     rid = f"r-pc-{r['next_seq']}"
@@ -57,8 +57,8 @@ def answer(cfg: dict, q: dict, value: str = "agree", note: str | None = None) ->
     return rid
 
 
-def agreed(cfg: dict, rounds: Path, kind: str, key: str, text: str, *, new: bool = False,
-           sources: Sequence[str] = (), added: Sequence[str] = (), transcripts: Sequence[Path] = ()) -> str:
+def approved(cfg: dict, rounds: Path, kind: str, key: str, text: str, *, new: bool = False,
+             sources: Sequence[str] = (), added: Sequence[str] = (), transcripts: Sequence[Path] = ()) -> str:
     """起草一处、摆成题、他点了「好」:返回题号。"""
     q = place(rounds, [part(cfg, kind, key, text, new=new, sources=sources, added=added)], transcripts=transcripts)
     answer(cfg, q)

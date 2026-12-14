@@ -6,13 +6,14 @@
   对话记录里都找不到 → 拒(含逐字找到了、却不是出处写的那天说的);他点了「好」、出处逐字找得到、会话加的字都标了
   → 写成;
 - 起草题(questions.py「起草题」):摆题前先过规则二,不过不摆;题里有新句、旧句、出处、会话加的字;作答只认
-  agree;
+  approve;
 - 会话代写的批次(store「会话代写的批次」):写的那一批带标记与题号;别的形状拒收;配置 drafted_legacy 点名的旧批次
   同样算;
 - 改了什么(changes.pattern_changes):会话代写的那一批单列成 drafted,不算他的改动;同一个定义他先改、会话再写、
   他又改,他的两段照报;
 - 定义逐行出处(authorship.line_authors):会话代写的行带题号,他后来改过的那一行算他写的;
-- 开着的轮里也能写:写定义脚本不看轮次。
+- 开着的轮里也能写:写定义脚本不看轮次;
+- 一道题几处:写第一处之前其余几处也都得写得了,有一处写不了就一处都不写(免得只写进他同意的一半)。
 """
 from __future__ import annotations
 
@@ -39,6 +40,7 @@ def _load(name: str):
 
 
 write_definition = _load("write_definition")
+write_feature_definition = _load("write_feature_definition")
 questions_cli = _load("questions")
 
 DEF = "类似于跃迁函数走势\n注意新平台要缩量"
@@ -108,6 +110,13 @@ def test_rule_two_a_single_shared_character_does_not_count_as_said(env):
     assert _pattern_problems(env, text, ["对话 2026-12-14「吃掉了涨幅」"]) == ["「的」不在他的原话里，也没标会话加"]
 
 
+def test_rule_two_a_pure_deletion_still_needs_a_source(env):
+    """只删字也要有出处:删掉一个「要」,新句里没有新字,意思却变了;没出处拦,有出处(逐字找得到)放。"""
+    text = "类似于跃迁函数走势\n注意新平台缩量"
+    assert _pattern_problems(env, text, []) == ["改了 pattern 定义，却没给出处：每处改动（删字也算）都要有他的原话撑着"]
+    assert _pattern_problems(env, text, ["s-pc-3「阶跃后站稳三天才买」"]) == []
+
+
 def test_rule_two_sources_must_be_found_verbatim_on_the_day_he_said_them(env):
     """拦:出处原话在标注和这次对话里都找不到;逐字找到了、却不是出处写的那天说的(出处日期写说这话的那天,不写记账
     那天)。放:页面上写的(反馈、样本、回答记录附的话)到标注里找得到。"""
@@ -121,7 +130,7 @@ def test_rule_two_sources_must_be_found_verbatim_on_the_day_he_said_them(env):
     assert _pattern_problems(env, DEF + "\n拉升完就会套现离场", ["f-pc-2「拉升完就会套现离场」"]) == []
     got = _pattern_problems(env, DEF + "\n拉升完就会套现离场", ["f-pc-9「拉升完就会套现离场」"])
     assert len(got) == 1 and "标注里没有反馈 f-pc-9" in got[0]
-    assert _pattern_problems(env, DEF + "\n这种别买", []) == ["改了 pattern 定义的字，却没给出处：每处新句都要有他的原话撑着",
+    assert _pattern_problems(env, DEF + "\n这种别买", []) == ["改了 pattern 定义，却没给出处：每处改动（删字也算）都要有他的原话撑着",
                                                               "「这种别买」不在他的原话里，也没标会话加"]
 
 
@@ -148,6 +157,21 @@ def test_pieces_show_new_and_replaced_lines(env):
     assert part["base"] == DEF and part["pieces"] == [{"old": "注意新平台要缩量", "new": "注意新平台要明显缩量\n再加一句"}]
     part = draft.build_part(state, draft.Target("pattern", "new_step"), "再加一句\n" + DEF)
     assert part["pieces"] == [{"new": "再加一句"}]
+
+
+def test_pieces_of_a_new_feature_or_a_first_rewrite_go_entry_by_entry(env):
+    """新建的特征、或旧写法第一次改成四段写法的,逐条比不了:旧全文一处 old,新版每一条一处 new,带这一条的出处与会话加。"""
+    state, _ = _state(env["cfg"])
+    text = ("机构拉升后离场\n  出处：f-pc-2「拉升完就会套现离场」\n都要有：\n1. 几天之内套现离场\n"
+            "  出处：f-pc-2「拉升完就会套现离场」\n  会话加：几天之内")
+    part = draft.build_part(state, draft.Target("feature", "离场"), text)
+    assert part["pieces"] == [{"at": "释义", "new": "机构拉升后离场", "sources": ["f-pc-2「拉升完就会套现离场」"]},
+                              {"at": "都要有 1", "new": "几天之内套现离场", "sources": ["f-pc-2「拉升完就会套现离场」"],
+                               "added": ["几天之内"]}]
+    _put(env["cfg"], "feature", "w-pc-9", {"id": "w-pc-9", "name": "离场", "definition": "拉升完就会套现离场"})
+    state, _ = _state(env["cfg"])
+    part = draft.build_part(state, draft.Target("feature", "离场", "w-pc-9"), text)
+    assert part["pieces"][0] == {"old": "拉升完就会套现离场"} and [p["at"] for p in part["pieces"][1:]] == ["释义", "都要有 1"]
 
 
 # ── 起草题 ──
@@ -187,13 +211,13 @@ def test_cli_places_a_draft_only_after_rule_two(env):
 
 
 def test_draft_question_shape_and_answers(env):
-    """起草题的形状:pattern 那一处不带 feature、特征那一处不带出处与会话加;作答 agree / disagree 是回答记录。"""
+    """起草题的形状:pattern 那一处不带 feature、特征那一处不带出处与会话加;作答 approve / reject 是回答记录。"""
     state, _ = _state(env["cfg"])
     good = draft.build_part(state, draft.Target("pattern", "new_step"), DEF + "\n这种别买", sources=["x「这种别买」"])
     q = H.place(env["rounds"], [good])
-    assert Q.agreed(store.read_annotations(env["cfg"]), q) == f"起草题 {q['id']} 他还没答"
+    assert Q.unapproved(store.read_annotations(env["cfg"]), q) == f"起草题 {q['id']} 他还没答"
     H.answer(env["cfg"], q, "later")
-    assert "先放着" in Q.agreed(store.read_annotations(env["cfg"]), q)
+    assert "先放着" in Q.unapproved(store.read_annotations(env["cfg"]), q)
     bad = [{**good, "feature": "w-pc-1"}, {**good, "pieces": []}, {**good, "target": "box"},
            {**good, "pieces": [{"at": "x"}]}]
     feat = draft.build_part(state, draft.Target("feature", "派发", "w-pc-1"), "甲")
@@ -202,9 +226,9 @@ def test_draft_question_shape_and_answers(env):
         with pytest.raises(Q.Refused):
             Q.place(env["rounds"], "new_step", {"type": "draft", "topic": "t", "parts": [p]}, machine="pc")
     q2 = H.place(env["rounds"], [good])
-    H.answer(env["cfg"], q2, "agree")
+    H.answer(env["cfg"], q2, "approve")
     r = store.read_annotations(env["cfg"])
-    assert Q.agreed(r, q2) is None and Q.answers(r)[("new_step", q2["id"])].value == "agree"
+    assert Q.unapproved(r, q2) is None and Q.answers(r)[("new_step", q2["id"])].value == "approve"
 
 
 # ── 写:带标记、开着的轮里也能写 ──
@@ -223,8 +247,8 @@ def test_write_while_a_round_is_open_marks_the_batch(env):
     (rounds / "new_step").mkdir(parents=True)
     (rounds / "new_step" / "2026-12-14-1.json").write_text("{}", encoding="utf-8")     # 定格了、还没交还的一轮
     text = DEF + "\n阶跃以后几天之内就跌回去了，这种别买"
-    qid = H.agreed(cfg, rounds, "pattern", "new_step", text, added=["之内"], transcripts=[env["talk"]],
-                   sources=["对话 2026-12-14「阶跃以后几天就跌回去了，吃掉了涨幅，这种别买」"])
+    qid = H.approved(cfg, rounds, "pattern", "new_step", text, added=["之内"], transcripts=[env["talk"]],
+                     sources=["对话 2026-12-14「阶跃以后几天就跌回去了，吃掉了涨幅，这种别买」"])
     code, out = _write(cfg, "new_step", "--question", qid, "--rounds-dir", str(rounds), "--write")
     assert code == 0 and "会话代写、起草题" in out, out
     drafted = store.read_annotations(cfg)["state"]["drafted"]
@@ -236,13 +260,52 @@ def test_write_rechecks_rule_two_at_write_time(env):
     """写入当时再核一遍:摆题之后对话记录没了(cc 定期清理),出处找不到,照拦。"""
     cfg, rounds = env["cfg"], env["rounds"]
     text = DEF + "\n这种别买"
-    qid = H.agreed(cfg, rounds, "pattern", "new_step", text, sources=["对话 2026-12-14「这种别买」"],
-                   transcripts=[env["talk"]])
+    qid = H.approved(cfg, rounds, "pattern", "new_step", text, sources=["对话 2026-12-14「这种别买」"],
+                     transcripts=[env["talk"]])
     env["talk"].unlink()
     before = sorted(p.name for p in Path(cfg["annotation_dir"]).iterdir())
     code, out = _write(cfg, "new_step", "--question", qid, "--rounds-dir", str(rounds), "--write")
     assert code == 1 and "规则二没过" in out and "没给对话记录" in out
     assert sorted(p.name for p in Path(cfg["annotation_dir"]).iterdir()) == before
+
+
+def _write_feature(cfg, *argv) -> tuple[int, str]:
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        code = write_feature_definition.main(list(argv), cfg=cfg)
+    return code, buf.getvalue()
+
+
+def test_a_draft_with_several_parts_is_written_whole_or_not_at_all(env):
+    """一道题两处(pattern 定义、特征定义),他一起点的「好」:点了之后他在页面上又改了特征那一处,写 pattern 那一处也拦、
+    一个字不写;没改过的,先写 pattern 那一处,再写特征那一处时不再核已经照这道题写进去的那一处,两处都写成。"""
+    cfg, rounds = env["cfg"], env["rounds"]
+    feature = (H.part(cfg, "feature", "派发", "x")["base"] + "\n有一种就算：\n1. 阶跃以后几天之内就跌回去了\n"
+               "  出处：对话 2026-12-14「阶跃以后几天就跌回去了，吃掉了涨幅，这种别买」\n  会话加：几天之内")
+    parts = [H.part(cfg, "pattern", "new_step", DEF + "\n这种别买", sources=["对话 2026-12-14「这种别买」"]),
+             H.part(cfg, "feature", "派发", feature)]
+    q = H.place(rounds, parts, transcripts=[env["talk"]])
+    H.answer(cfg, q)
+    args = ("--question", q["id"], "--rounds-dir", str(rounds), "--write")
+    state = store.read_annotations(cfg)["state"]
+    pai = next(f for f in state["features"] if f["id"] == "w-pc-1")
+    _put(cfg, "feature", "w-pc-1", {**pai, "definition": pai["definition"] + "\n例图（算）：\nAAPL 2024-03-04～2024-03-08"})
+    before = sorted(p.name for p in Path(cfg["annotation_dir"]).iterdir())
+    code, out = _write(cfg, "new_step", *args)
+    assert code == 1 and "同一道题里另有写不了的" in out and "同一道题里的另一处（feature 派发）：起草之后这个定义又改过" in out
+    assert sorted(p.name for p in Path(cfg["annotation_dir"]).iterdir()) == before
+
+    q = H.place(rounds, [H.part(cfg, "pattern", "new_step", DEF + "\n这种别买", sources=["对话 2026-12-14「这种别买」"]),
+                         H.part(cfg, "feature", "派发", feature + "\n例图（算）：\nAAPL 2024-03-04～2024-03-08")],
+                transcripts=[env["talk"]])
+    H.answer(cfg, q)
+    args = ("--question", q["id"], "--rounds-dir", str(rounds), "--write")
+    code, out = _write(cfg, "new_step", *args)
+    assert code == 0 and "会话代写、起草题" in out, out
+    code, out = _write_feature(cfg, "派发", *args)
+    assert code == 0 and "会话代写、起草题" in out, out
+    assert [(d["question"], d["kind"], d["id"]) for d in store.read_annotations(cfg)["state"]["drafted"]] == [
+        (q["id"], "pattern", "new_step"), (q["id"], "feature", "w-pc-1")]
 
 
 # ── 存储:会话代写的批次 ──

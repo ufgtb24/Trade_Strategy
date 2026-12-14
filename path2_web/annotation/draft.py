@@ -21,7 +21,8 @@
 - sources、added:只在 pattern 定义上。pattern 定义是他的原话照用、改在原处,文字里不挂出处,所以出处(写法同特征定义的
   「出处：」后面那一段,见 feature_write.py「出处的写法」)和会话加的字放在这一处上,对整处的新句都算。
 pattern 定义按行比:一段连着改的几行合成一处(old、new 各是那几行);特征定义按条比(feature_definition.diff_definitions,
-不报整段那一条),旧写法第一次改成四段写法的整段算一处。
+不报整段那一条)。新建的特征、或旧写法第一次改成四段写法的,逐条比不了:旧的全文(有的话)算一处 old,新版的每一条各算
+一处 new,同样带这一条的出处与会话加。
 
 规则二(写进定义的出处)
 ----------------------
@@ -34,13 +35,18 @@ pattern 定义按行比:一段连着改的几行合成一处(old、new 各是那
   到处都有、不算),要么在标出的「会话加」的字里;标点、空白不算。pattern 定义只看新加、改了的字(按行、再按字对齐旧
   定义),没动的字不看;特征定义看新加、改了措辞的每一条的整段措辞,只拿这一条自己的出处和会话加比。引他旧定义里的话
   写成出处「旧定义「…」」;
-- 会话加的字在新句里找得到;pattern 定义改了字就要有出处;特征定义另过 feature_write.check_definition 的全部核对
-  (格式、每条挂了出处、定义的锁)。
+- 会话加的字在新句里找得到;pattern 定义有改动(删字也算:删掉一个「不」意思就反了)就要有出处;特征定义另过
+  feature_write.check_definition 的全部核对(格式、每条挂了出处、定义的锁)。
 拦:新句里有「几天之内」「大半」却没标会话加;出处原话在标注和这次对话里都找不到。放:他点了「好」、出处逐字找得到、
 会话加的字都标了。
 
-状态、对话记录、账本都由调用方给(questions.py 的命令和两个写定义脚本);只有 ledger_rows、session_transcripts 两个
-给命令行用的取法读文件。
+写的时候(write_problems,两个写定义脚本共用)
+------------------------------------------
+写一处之前:他点了「好」之后这个定义没再改过(stale)、这一处过规则二;同一道题里别的几处(已经带这道题的标记写进去的
+除外)也都还写得了——几处是他一起点的「好」,有一处写不了就一处都不写,免得定义里只进了他同意的一半。
+
+状态、对话记录、账本都由调用方给(questions.py 的命令和两个写定义脚本);只有 ledger_rows、session_transcripts、
+transcripts_for 三个给命令行用的取法读文件。
 """
 from __future__ import annotations
 
@@ -89,11 +95,11 @@ def resolve(state: Mapping, kind: str, key: str, *, new: bool = False) -> Target
     features = state.get("features", [])
     if new:
         if any(f["name"] == key for f in features):
-            raise Refused([f"已经有叫「{key}」的特征：改它的定义，不另建"])
+            raise Refused([f"已经有叫「{key}」的特征：改它的定义，不另建（起草题里写 feature，写定义脚本去掉 --new）"])
         return Target(FEATURE, key)
     found = [f for f in features if f["id"] == key] or [f for f in features if f["name"] == key]
     if not found:
-        raise Refused([f"标注里没有叫「{key}」的特征（要新建一个他说过名字的特征，标成新建）"])
+        raise Refused([f"标注里没有叫「{key}」的特征（要新建一个他说过名字的特征：起草题里写 new_feature，写定义脚本加 --new）"])
     if len(found) > 1:
         raise Refused([f"有几个特征都叫「{key}」：{'、'.join(f['id'] for f in found)}，改用编号"])
     return Target(FEATURE, found[0]["name"], found[0]["id"])
@@ -140,11 +146,28 @@ def pattern_pieces(base: str, text: str) -> list[dict]:
     return out
 
 
+def _entry_piece(at: str, obj) -> dict:
+    """新版里整条新加的一处:这一条的措辞,连同它挂的出处与会话加的字(例图只有那一行)。"""
+    piece: dict = {"at": at, "new": FW._wording(obj)}
+    if not isinstance(obj, Example):
+        if obj.sources:
+            piece["sources"] = list(obj.sources)
+        if obj.session_added:
+            piece["added"] = list(obj.session_added)
+    return piece
+
+
 def feature_pieces(base: str, text: str) -> list[dict]:
-    """特征定义改了的几处(按条比;两版不都是四段写法时整段一处)。新加的条带它挂的出处与会话加的字。"""
+    """特征定义改了的几处(按条比;逐条比不了时旧全文一处、新版每条一处;新版也不是四段写法时整段一处)。新加的条带它
+    挂的出处与会话加的字。"""
     changes = [c for c in diff_definitions(base or None, text or None) if c["change"] != "definition"]
     if not changes:
-        return [{k: v for k, v in (("old", base or None), ("new", text or None)) if v}] if base != text else []
+        if base == text:
+            return []
+        new_def = parse_definition(text or None)
+        if not new_def.structured:
+            return [{k: v for k, v in (("old", base or None), ("new", text or None)) if v}]
+        return ([{"old": base}] if base else []) + [_entry_piece(at, obj) for at, obj in FW._entries(new_def)]
     entries = dict(FW._entries(parse_definition(text)))      # 位置 → 那一条(释义、条目、口径、例图)
     old_sources = {part: set(obj.sources) for part, obj in FW._entries(parse_definition(base))} if base else {}
     out = []
@@ -246,8 +269,8 @@ def _pattern_problems(part: Mapping, state: Mapping, *, ledger, history, transcr
     if not text.strip():
         out.append("新定义是空的")
     spans = _inserted_spans(base, text)
-    if spans and not sources:
-        out.append("改了 pattern 定义的字，却没给出处：每处新句都要有他的原话撑着")
+    if text != base and not sources:
+        out.append("改了 pattern 定义，却没给出处：每处改动（删字也算）都要有他的原话撑着")
     for raw in sources:
         out += FW.source_problems("这一处", raw, state, old_text=base, ledger=ledger, history=history,
                                   transcripts=transcripts)
@@ -365,3 +388,41 @@ def stale(part: Mapping, state: Mapping) -> Optional[str]:
     if current(state, target) != part["base"]:
         return "起草之后这个定义又改过（页面上改的，或另一台机器同步来的）"
     return None
+
+
+def transcripts_for(q: Optional[Mapping], given: Sequence = ()) -> list[Path]:
+    """核对话出处用的对话记录:命令行给的、起草题摆题时记下的(本机还在的)、这次对话的,去重。"""
+    paths = [Path(t) for t in given] + [Path(t) for t in (q or {}).get("transcripts", ()) if Path(t).is_file()]
+    return list(dict.fromkeys(paths + session_transcripts()))
+
+
+def _written(q: Mapping, part: Mapping, state: Mapping) -> bool:
+    """这一处已经照起草题 q 写进去了:状态里有带 q 的标记、改的是这个定义的批次。"""
+    t = part_target(part)
+    for d in state.get("drafted", ()):
+        if d["question"] != q["id"] or d["kind"] != t.kind:
+            continue
+        if t.kind == PATTERN and d["id"] == t.name:
+            return True
+        if t.kind == FEATURE and (d["id"] == t.feature or (t.feature is None and (d["after"] or {}).get("name") == t.name)):
+            return True
+    return False
+
+
+def write_problems(q: Mapping, part: Mapping, read_result: Mapping, *, ledger=None,
+                   transcripts: Sequence[Path] = (), others_only: bool = False) -> list[str]:
+    """照起草题 q 写 part 之前的核对(模块说明「写的时候」):通过为 [],否则每个问题一句。read_result 是
+    store.read_annotations 的结果;others_only 为真时只核同一道题里别的几处(这一处由调用方自己核、自己报)。"""
+    state, history = read_result["state"], read_result["name_history"]["by_name"]
+    out: list[str] = []
+    for other in q["parts"]:
+        mine = other == part
+        if (mine and others_only) or (not mine and _written(q, other, state)):
+            continue
+        label = "" if mine else f"同一道题里的另一处（{other['target']} {other['name']}）："
+        why = stale(other, state)
+        if why is not None:
+            out.append(f"{label}{why}")
+            continue
+        out += [f"{label}{p}" for p in problems(other, state, history=history, ledger=ledger, transcripts=transcripts)]
+    return out

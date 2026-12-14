@@ -6,7 +6,7 @@ import { REPO, routeTo, settled, startBackend, stopBackend, type Backend } from 
 
 /**
  * 写进定义(票 12):会话侧命令摆一道起草题(两处:pattern W底 的定义加一句、特征 放量 的定义改成四段写法)→ 页面上答题
- * 那一块摆出新句、旧句、会话加的字、出处,推荐的 agree 排第一 → 点 agree 存下 → 两个写定义脚本照这道题写,写的批次带
+ * 那一块摆出新句、旧句、会话加的字、出处,推荐的 approve 排第一 → 点 approve 存下 → 两个写定义脚本照这道题写,写的批次带
  * 会话代写的标记 → 「上一轮以来的变化」把这两批单列成 drafted、不算他的改动 → 页面上的定义标出会话起草的那几行。
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/),用现成的 app
@@ -17,8 +17,8 @@ import { REPO, routeTo, settled, startBackend, stopBackend, type Backend } from 
  *
  * 覆盖(票 12 的验收:写进的批次带标记;改了什么把它单列、不算他的改动;页面上那条显示会话起草):
  * 1. 摆题:页签上数 1,行上题型 draft、关于哪件事;点开:两处(pattern W底、feature 放量),W底 那一处的新句里「几天之内」
- *    加了底线、出处原话照摆;放量 那一处有旧句与新句;答法 agree(rec,排第一)/ disagree、drop / later;截图(答题那一格)。
- * 2. 点 agree → save:题不再摆;会话侧命令读回「好（照这稿写）」。
+ *    加了底线、出处原话照摆;放量 那一处(旧写法第一次改成四段写法)旧全文一处、新版每一条一处,各带出处;答法 approve(rec,排第一)/ reject、drop / later;截图(答题那一格)。
+ * 2. 点 approve → save:题不再摆;会话侧命令读回「好（照这稿写）」。
  * 3. 两个写定义脚本带 --question 写:各新写一批,顶层带 drafted 与这道题的题号。
  * 4. GET /annotations/changes:只有两项 drafted(题号、改了哪个定义),没有 pattern、feature 的改动。
  * 5. 刷新页面:pattern 页 definition 下的 drafted 列出会话起草的那一行;features 页 放量 的定义每一行都带 drafted
@@ -126,7 +126,7 @@ test.describe('起草题(new_step + 手写 mapping)', () => {
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('摆起草题 → agree → 带标记写 → 改了什么单列 → 定义上标出会话起草的行', async ({ page }, testInfo) => {
+  test('摆起草题 → approve → 带标记写 → 改了什么单列 → 定义上标出会话起草的行', async ({ page }, testInfo) => {
     await routeTo(page, backend!)
     await page.goto('/')
     await page.getByTestId('finder-tab-questions').click()
@@ -134,7 +134,7 @@ test.describe('起草题(new_step + 手写 mapping)', () => {
     await expect(page.getByTestId('question-type')).toHaveText(['draft'])
     await expect(rows(page).nth(0).getByTestId('question-head-topic')).toHaveText(`你 12-14 说的「${SAID}」写进定义`)
 
-    // ── 1. 点开:两处,新句里会话加的字加底线、出处照摆、旧句;agree 推荐、排第一 ──
+    // ── 1. 点开:两处,新句里会话加的字加底线、出处照摆、旧句;approve 推荐、排第一 ──
     await rows(page).nth(0).locator('.head').click()
     await expect(card(page)).toBeVisible()
     const parts = card(page).getByTestId('draft-part')
@@ -145,19 +145,21 @@ test.describe('起草题(new_step + 手写 mapping)', () => {
     await expect(parts.nth(0).getByTestId('draft-source')).toHaveText([`对话 ${DAY}「${SAID}」`])
     await expect(parts.nth(0).getByTestId('draft-old')).toHaveCount(0)
     await expect(parts.nth(1)).toHaveAttribute('data-name', '放量')
-    await expect(parts.nth(1).getByTestId('draft-old')).toHaveText('成交量明显放大')
-    await expect(parts.nth(1).getByTestId('draft-new-text')).toContainText('1. 放量突破颈线')
-    await expect(card(page).locator('[data-testid^="question-choice-"]')).toHaveText(['agreerec', 'disagree', 'drop', 'later'])
+    await expect(parts.nth(1).getByTestId('draft-old')).toHaveText(['成交量明显放大'])      // 旧写法:旧全文一处,新版逐条
+    await expect(parts.nth(1).getByTestId('draft-at')).toHaveText(['释义', '都要有 1'])
+    await expect(parts.nth(1).getByTestId('draft-new-text')).toHaveText(['成交量明显放大', '放量突破颈线'])
+    await expect(parts.nth(1).getByTestId('draft-source')).toHaveText(['旧定义「成交量明显放大」', `对话 ${DAY}「${SAID}」`])
+    await expect(card(page).locator('[data-testid^="question-choice-"]')).toHaveText(['approverec', 'reject', 'drop', 'later'])
     await expect(card(page).getByTestId('question-save')).toBeDisabled()
     await shot(testInfo, page.getByTestId('finder-page-questions'), 'questions-draft-card.png')
 
-    // ── 2. agree → save:题不再摆;会话侧读回「好」 ──
-    await card(page).getByTestId('question-choice-agree').click()
+    // ── 2. approve → save:题不再摆;会话侧读回「好」 ──
+    await card(page).getByTestId('question-choice-approve').click()
     await card(page).getByTestId('question-save').click()
     await settled(page)
     expect(await ann(page, 'saveError')).toBeNull()
     await expect(page.getByTestId('questions-count')).toHaveCount(0)
-    await expect(page.getByTestId('question-last')).toContainText('agree')
+    await expect(page.getByTestId('question-last')).toContainText('approve')
     expect(run('questions.py', 'answers', PATTERN, ...dirs())).toContain(`${qid}  起草  不带图  → 好（照这稿写）`)
 
     // ── 3. 两个写定义脚本照这道题写:各新写一批,顶层带 drafted 与题号 ──
@@ -177,7 +179,7 @@ test.describe('起草题(new_step + 手写 mapping)', () => {
     expect(ch.changes.map((c: any) => [c.kind, c.id, c.target, c.of])).toEqual([
       ['drafted', qid, 'pattern', PATTERN], ['drafted', qid, 'feature', 'w-pc-4']])
 
-    // ── 5. 刷新:pattern 页列出会话起草的那一行;features 页 放量 每一行带 drafted,别的特征不带 ──
+    // ── 5. 刷新:pattern 页列出会话起草的那一行的行号;features 页 放量 每一行带 drafted,别的特征不带 ──
     await page.reload()
     await expect.poll(() => ann(page, 'status')).toBe('ready')
     await pickPattern(page, PATTERN)
@@ -185,7 +187,7 @@ test.describe('起草题(new_step + 手写 mapping)', () => {
     const drafted = page.getByTestId('pattern-page').getByTestId('pattern-drafted-line')
     await expect(drafted).toHaveCount(1)
     await expect(drafted).toHaveAttribute('data-line', '1')
-    await expect(drafted).toContainText(NEW_LINE)
+    await expect(drafted).toHaveText('1')
     await page.getByTestId('annotation-tab-features').click()
     const blk = page.getByTestId('feature-放量')
     await expect(blk.getByTestId('definition-line')).toHaveCount(5)

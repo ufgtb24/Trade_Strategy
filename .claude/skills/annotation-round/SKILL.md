@@ -271,7 +271,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | [references/resume.md](references/resume.md) | 开头判断、续跑、压缩之后 | 现行；开头判断的命令与结论票 07 补 |
 | [references/digest.md](references/digest.md) | 第 2 步读齐输入 | 现行 |
 | [references/between-rounds.md](references/between-rounds.md) | 两轮之间他在会话里说话；开轮先记没记的话；写进定义 | 骨架现行（写进定义现行）；各节细则票 08、16、19 填 |
-| [references/questions.md](references/questions.md) | 摆题、读回、没答的接着摆、题怎么结束 | 现行（「该不该买」、选择题、起草题）；结束检查票 15 补 |
+| [references/questions.md](references/questions.md) | 摆题、读回、没答的接着摆、题怎么结束 | 现行（「该不该买」与选择题）；结束检查票 15 补 |
 | 「他说的一句话落到哪」 | 改版中读回回答、两轮之间记话：粒度、挂哪个特征、盖不盖 | 票 13 新写，14 补 |
 | 「读成 X 与给他看的字」 | 改版中写说明；发给他的字查内部词 | 票 10 新写 |
 | 「工具出毛病时」 | 检查不过、脚本报错、他说「这里不对」；起修的运行 | 票 16 新写，17 补 |

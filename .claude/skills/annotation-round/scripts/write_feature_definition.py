@@ -10,9 +10,10 @@
 - <文本文件>:新定义的全文(UTF-8,末尾空行会去掉),四段写法,每条下面挂出处、标出会话加的字。起草时用;带 --question
   时可以不给(取起草题里这一处的全文),给了就得和它一字不差。
 - 不带 --question 只预览(起草时看):打印现在的定义、要写成的定义、改了什么、核对结果(含规则二:新挂的出处逐字找得到、
-  他没说过的字都标了会话加),一个字不写。核对过了,照 references/questions.md「起草题」摆成题。
+  他没说过的字都标了会话加),一个字不写。核对过了,照 references/between-rounds.md「写进定义」摆成起草题。
 - --question:他点了「好」的那道起草题。核对:题里有改这个特征的一处、他点的是「好」;这个特征的定义还是起草时那一版
-  (之后页面上又改过、改了名对上编号照样认、删了、或别处新建了同名特征,就不写,重新起草);规则二在写入当时再核一遍。
+  (之后页面上又改过、改了名对上编号照样认、删了、或别处新建了同名特征,就不写,重新起草);规则二在写入当时再核一遍;
+  同一道题里别的几处(已经照这道题写进去的除外)也都还写得了才写,免得只写进他同意的一半。
   不带 --write 只预览这些;带 --write 才写:经 path2_web/annotation/store.py 的 append_batch 新写一个批次文件,带会话
   代写的标记和这道题的题号(store 模块说明「会话代写的批次」),不管开没开着一轮。这个特征有冲突或未同步的修改时也不写。
   定义已经是题里那一版(写过了)就不重写。
@@ -56,19 +57,13 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _target(state: dict, key: str, new: bool):
-    """(要改的特征或 None, 名字)。"""
-    features = state["features"]
-    if new:
-        if any(f["name"] == key for f in features):
-            raise Refused(f"已经有叫「{key}」的特征：去掉 --new，改它的定义")
-        return None, key
-    by_id = [f for f in features if f["id"] == key]
-    found = by_id or [f for f in features if f["name"] == key]
-    if not found:
-        raise Refused(f"标注里没有叫「{key}」的特征（要新建一个用户说过名字的特征，加 --new）")
-    if len(found) > 1:
-        raise Refused(f"有几个特征都叫「{key}」：{'、'.join(f['id'] for f in found)}，改用编号")
-    return found[0], found[0]["name"]
+    """(要改的特征或 None, 名字);认法同 path2_web/annotation/draft.py 的 resolve。"""
+    from path2_web.annotation import draft
+    try:
+        t = draft.resolve(state, draft.FEATURE, key, new=new)
+    except draft.Refused as e:
+        raise Refused("；".join(e.reasons)) from None
+    return next((f for f in state["features"] if f["id"] == t.feature), None), t.name
 
 
 def _print_changes(old: str, new: str) -> None:
@@ -109,13 +104,6 @@ def _ledger_line(old: str, new: str, name: str) -> str:
     added, removed = item_changes(old, new)
     tail = "".join([f"；加 {'、'.join(added)}" if added else "", f"；删 {'、'.join(removed)}" if removed else ""])
     return f"已写进定义（特征 {name}{tail}）"
-
-
-def _transcripts(a, q: dict | None) -> list[Path]:
-    """核对话出处用的对话记录:命令行给的、起草题摆题时用过的(本机还在的)、这次对话的,去重。"""
-    from path2_web.annotation import draft
-    paths = [Path(t) for t in a.transcript] + [Path(t) for t in (q or {}).get("transcripts", ()) if Path(t).is_file()]
-    return list(dict.fromkeys(paths + draft.session_transcripts()))
 
 
 def run(a, cfg: dict | None = None) -> None:
@@ -161,14 +149,25 @@ def run(a, cfg: dict | None = None) -> None:
         if why is not None:
             raise Refused(f"{why}：重新起草、摆一道新题，他点了「好」再写")
     _print_changes(old, new)
-    rep = FW.check_definition(new, old or None, state, draft.ledger_rows(a.mapping),
-                              history=r["name_history"]["by_name"], transcripts=_transcripts(a, q))
+    try:
+        ledger = draft.ledger_rows(a.mapping)
+    except draft.Refused as e:
+        raise Refused("；".join(e.reasons)) from None
+    transcripts = draft.transcripts_for(q, a.transcript)
+    rep = FW.check_definition(new, old or None, state, ledger, history=r["name_history"]["by_name"],
+                              transcripts=transcripts)
     _print_report(rep, draft.unmarked_entries(old, new))
     if not rep.ok or draft.unmarked_entries(old, new):
         raise Refused("核对没过（见上），改好草稿再预览")
+    if part is not None:
+        others = draft.write_problems(q, part, r, ledger=ledger, transcripts=transcripts, others_only=True)
+        if others:
+            print("== 同一道题里的另外几处 ==")
+            print("\n".join(f"- {p}" for p in others))
+            raise Refused("同一道题里另有写不了的（见上）：几处是他一起点的「好」，都写得了才写；重新起草、摆一道新题")
     if not a.write:
         print("（只是预览。" + ("核对都过了，加 --write 写入）" if part is not None else
-                               "核对过了就照 references/questions.md「起草题」摆成题，他点了「好」再带 --question 写）"))
+                               "核对过了就照 references/between-rounds.md「写进定义」摆成起草题，他点了「好」再带 --question 写）"))
         return
     base = FW.NEW_BASE if cur is None else r["revs"]["feature"][cur["id"]]
     if cur is not None:

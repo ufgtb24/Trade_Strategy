@@ -196,10 +196,10 @@ export interface AnnFeedback {
 }
 /**
  * 回答记录(kind reply,后端 store.py「回答记录」):题的「不问了 / 先放着」、选择题点了一个选项、起草题点了「好 / 不好」,
- * 不挂在哪张图上,在状态顶层 replies(一条都没有时不出这个键)。value:drop / later / choice / agree / disagree;
+ * 不挂在哪张图上,在状态顶层 replies(一条都没有时不出这个键)。value:drop / later / choice / approve / reject;
  * option 只跟 choice,是点的那个选项的键(题里第 1、2、3 个选项为 a、b、c);note 是他附的一句(可选)。
  */
-export type ReplyValue = 'drop' | 'later' | 'choice' | 'agree' | 'disagree'
+export type ReplyValue = 'drop' | 'later' | 'choice' | 'approve' | 'reject'
 /** 选择题的选项键(同后端 store.OPTION_KEYS)。 */
 export const OPTION_KEYS = ['a', 'b', 'c'] as const
 export type OptionKey = typeof OPTION_KEYS[number]
@@ -270,7 +270,7 @@ export interface AnnRead {
    *  pattern 按名字、特征按编号,和现在的定义逐行对齐;null 是他写的 */
   drafted_lines?: { pattern: Record<string, LineAuthor[]>; feature: Record<string, LineAuthor[]> }
 }
-/** 定义的一行是谁写的:null 是他写的;{question} 是会话照他的原话起草、他在答题那一块点了 agree 的那道起草题
+/** 定义的一行是谁写的:null 是他写的;{question} 是会话照他的原话起草、他在答题那一块点了 approve 的那道起草题
  *  (标记出现之前认出的旧批次题号为 null)。 */
 export type LineAuthor = { question: string | null } | null
 export interface AnnOp { kind: AnnKind; id: string; base: string | null; value: any }

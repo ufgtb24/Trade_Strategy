@@ -3,7 +3,7 @@
     python compat.py dump    <标注目录> [drafted_legacy 批次…]  read_annotations 的整个结果(去掉 fingerprint)的 sha256、
                                                                状态里 drafted 的条数(或打印异常)
     python compat.py drafted <标注目录>                       会话代写一批:给 new_step 的定义末尾加一行,带标记 q-pc-9001
-    python compat.py agree   <标注目录>                       写一条起草题的回答记录(value agree)
+    python compat.py approve <标注目录>                       写一条起草题的回答记录(value approve)
     python compat.py place   <轮次目录>                       摆一道起草题(pattern new_step 加一行)
     python compat.py read    <轮次目录>                       读题:每道题的题号与题型,读不出的文件逐条
 """
@@ -37,13 +37,13 @@ elif cmd == "drafted":
     v.pop("definition_lines", None)
     print(store.append_batch(cfg, [{"kind": "pattern", "id": "new_step", "base": r["revs"]["pattern"]["new_step"],
                                     "value": v}], drafted="q-pc-9001"))
-elif cmd == "agree":
+elif cmd == "approve":
     from path2_web.annotation import store
     r = store.read_annotations(cfg)
     rid = f"r-pc-{r['next_seq']}"
     print(store.append_batch(cfg, [{"kind": "reply", "id": rid, "base": None,
                                     "value": {"id": rid, "pattern": "new_step", "question": "q-pc-9001",
-                                              "value": "agree"}}]))
+                                              "value": "approve"}}]))
 elif cmd == "place":
     from path2_web.annotation import questions as Q
     part = {"target": "pattern", "name": "new_step", "base": "甲", "definition": "甲\n乙", "pieces": [{"new": "乙"}],

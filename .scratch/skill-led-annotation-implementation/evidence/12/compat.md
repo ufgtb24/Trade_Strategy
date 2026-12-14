@@ -6,7 +6,7 @@
 - 副本：主目录 `annotations/` 当时的 346 个批次文件，整目录拷到 scratchpad（只读拷贝，真标注没动）。
 - 旧代码：本票分叉点 `c95a09f1d54161130c47ad60ac10a50ecb54fe39` 的 `path2_web`（`git archive` 解到 scratchpad，
   用 `PYTHONPATH` 指过去；`compat.py` 在 stderr 打出实际导入的是哪份 `path2_web`，每次都核对过）。
-- 新代码：本票分支 `78ac8b96`。
+- 新代码：本票分支 `78ac8b96`；审查修完（回答取值由 agree / disagree 改名 approve / reject）后第 1 节与第 2 节回答记录一行重跑，结果如下。
 - 脚本：`compat.py`（读、写临时目录）、`rule2_calib.py`（规则二校准）、`legacy.py`（旧批次认定），都只读副本或写临时目录。
 
 ## 1. 现有标注副本重放逐键不变
@@ -27,7 +27,7 @@
 | 写了什么 | 新代码 | 旧代码 |
 |---|---|---|
 | 会话代写一批（new_step 的定义加一行，顶层带 `drafted: {question: q-pc-9001}`） | 照读，drafted 1 条 | `AnnotationFileError: 批次文件读不懂: pc-20261214T220351.149Z-324.json: 顶层应为 {schema, data_fingerprint, ops},schema 为 path2_web.annotation/1` |
-| 一条回答记录 value `agree`（起草题点「好」） | 照读 | `AnnotationFileError: 批次文件读不懂: pc-20261214T220352.090Z-324.json: 第 0 条: reply r-pc-131: value 应为 drop / later / choice 之一,实为 'agree'` |
+| 一条回答记录 value `approve`（起草题点「好」） | 照读 | `AnnotationFileError: 批次文件读不懂: pc-20261214T222455.663Z-324.json: 第 0 条: reply r-pc-131: value 应为 drop / later / choice 之一,实为 'approve'` |
 | 一道起草题（`new_step/questions/2026-12-14-q-pc-1.json`） | 照读，题型 draft | 题不列出，读不出的文件里写 `题型 'draft' 这份代码不认识(只认 buy / … / chat;另一台机器的代码更新?先更新这台)` |
 
 即：另一台机器没更新代码时，写过定义或答过起草题的标注目录整个读不出、页面报错并点名那个批次文件，不会悄悄少读；

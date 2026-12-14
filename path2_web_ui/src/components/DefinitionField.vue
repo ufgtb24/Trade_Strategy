@@ -28,7 +28,7 @@
  *   实线、没定义的虚线;它自己的名字不画。点画线的字就在这一处 `to text`(退出:字中间一道黑横线,定义的字一个不动、
  *   存在特征的 definition_exits 里,别处同样的字照认),点退出的字恢复(规格 `.scratch/feature-unification/spec.md`
  *   第 4 节末、D35)。只读显示没有光标,点字不和打字抢(同对照窗里盲看标记的逐处退出)。改定义的格里不画线、不能退。
- * - 定义上看得出出处(annotate/lineAuthors.ts):会话照他的原话起草、他点了 agree 写进来的那几行,只读显示时一行一块、
+ * - 定义上看得出出处(annotate/lineAuthors.ts):会话照他的原话起草、他点了 approve 写进来的那几行,只读显示时一行一块、
  *   行首带 `drafted`(悬停说是哪道起草题);他写的行不标。没有会话起草的行时照旧整段显示。
  */
 import { computed, nextTick, ref, watch } from 'vue'

@@ -1,6 +1,6 @@
 /**
  * 定义上看得出出处(spec §7.1):pattern 定义、特征定义的每一行是他写的,还是会话照他的原话起草、他在答题那一块点了
- * agree 的。哪一行是谁写的由后端算好(GET /annotations 的 drafted_lines,后端 path2_web/annotation/authorship.py),
+ * approve 的。哪一行是谁写的由后端算好(GET /annotations 的 drafted_lines,后端 path2_web/annotation/authorship.py),
  * 这里只把它对到页面上显示的定义上:会话起草的那几行带一个 `drafted` 标记,悬停说是哪道起草题;他写的不标。
  * 读结果里的行数和眼下显示的定义对不上(页面上刚改了、还没重读)时不标,免得标错行。
  */
@@ -36,12 +36,13 @@ export function definitionRows<T extends { text: string }>(segs: readonly T[], a
   return rows.length === authors.length ? { rows, authors } : { rows: [segs.slice()], authors: null }
 }
 
-/** 会话起草的那一行的悬停:是哪道起草题(标记出现之前认出的旧批次没有题号)。 */
+/** 会话起草的那一行的悬停:是哪道起草题;标记出现之前认出的旧批次没有题号,那时他是在对话里同意的。 */
 export function draftedTip(a: LineAuthor): Bi | null {
   if (!a) return null
   return a.question
-    ? bi(`drafted: annotation-round drafted this line from your words and you agreed (question ${a.question})`,
-         `drafted：annotation-round 照你的原话起草、你点了 agree 的（题 ${a.question}）`)
-    : bi('drafted: annotation-round drafted this line from your words and you agreed (written before drafts were marked)',
-         'drafted：annotation-round 照你的原话起草、你同意的（起草题出现之前写的）')
+    ? bi(`drafted: annotation-round drafted this line from your words and you approved (question ${a.question})`,
+         `drafted：annotation-round 照你的原话起草、你点了 approve 的（题 ${a.question}）`)
+    : bi('drafted: annotation-round drafted this line from your words and you agreed to it in the conversation '
+         + '(written before draft questions existed)',
+         'drafted：annotation-round 照你的原话起草、你在对话里同意的（起草题出现之前写的）')
 }

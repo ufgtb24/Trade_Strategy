@@ -48,7 +48,7 @@
   draft.py)。topic:一句关于哪件事(如「你 12-14 说的『阶跃涨得特别猛的先站几天』写进定义」);parts:一处或几处
   (同一次谈话里的几处合成一道题),每处改一个 pattern 定义或一个特征定义,形状见 draft.py「一处(part)存成什么」:
   新句、被换掉的旧句、每处出处原话与标出的会话加的字都在里面;transcripts:摆题时核对话出处用的对话记录(本机路径),
-  写的时候再拿它们核一遍。没有图、没有选项:页面上答「好 / 不好」(agree / disagree,推荐 agree,排第一),
+  写的时候再拿它们核一遍。没有图、没有选项:页面上答「好 / 不好」(approve / reject,推荐 approve,排第一),
   可附一句话;不好的,会话照他附的话重新起草再摆一道。
 - 读的时候(read):格式版本比这份代码新、题型这份代码不认识、字段不对的文件逐个报进 problems,不妨碍读其余题:
   另一台机器的新代码摆了新题型,这台旧代码不会把它当成认识的题读错。
@@ -62,8 +62,8 @@ D14,接口):
   这条在侧栏里显示成反馈,他能照常改;
 - 选择题点了一个选项:一条回答记录(kind reply),value 为 choice、option 为那个选项的键(a / b / c),附的一句是
   note;读回(answers)时带上题里那个选项的原文(option_text),「他点的那个选项」以它为准;
-- 起草题点了「好 / 不好」:一条回答记录(kind reply),value 为 agree / disagree,附的一句是 note;写定义脚本只认
-  agree;
+- 起草题点了「好 / 不好」:一条回答记录(kind reply),value 为 approve / reject,附的一句是 note;写定义脚本只认
+  approve;
 - 「不问了 / 先放着」(drop / later):一条回答记录(kind reply),value 为 drop / later,附的一句是 note;
 - 时刻与机器名不另存,取写它的那条操作(revs 里的引用 `<机器名>-<时刻>-<序号>#<第几条>`):时刻是那一批的时间戳
   (写入时取当前时刻与目录里已有最晚时刻 +1 毫秒中较晚的,正常就是墙钟),读回时截到秒。他后来在侧栏里改了那条
@@ -77,7 +77,7 @@ D14,接口):
 - answers(read_result, questions=None):每道题现在的作答 {(pattern, 题号): Answer};read_result 是
   store.read_annotations 的结果;给了 questions(read 读出的题)时,选择题的作答带上选项原文;
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
-- find(rounds_dir, 题号):按题号找一道题;agreed(read_result, 题):起草题他点了「好」没有;draft_part:写定义脚本
+- find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
   要写的那一处(起草题里改这个定义的,且他点了「好」);
 - place(rounds_dir, pattern, question, machine=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 → Refused。
 """
@@ -103,7 +103,6 @@ CHOICE_TYPES = ("reading", "supersession", "granularity", "placement", "cap", "c
                 "deferral", "fix", "chat")    # 选择题,字段相同、只是来源不同(模块说明「选择题」)
 DRAFT = "draft"                                # 起草题(模块说明「起草题」)
 TYPES = ("buy",) + CHOICE_TYPES + (DRAFT,)
-DRAFT_ANSWERS = ("agree", "disagree")          # 起草题的回答取值(回答记录的 value);推荐 agree
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
 MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
@@ -139,7 +138,7 @@ class Reading:
 
 @dataclass(frozen=True)
 class Answer:
-    """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice / agree / disagree(回答记录);record 是
+    """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice / approve / reject(回答记录);record 是
     那条记录的编号;
     kind:feedback / reply;scope:答 no 的范围 point / family(他后来拖成 range 的就是 range),其余为 None;
     other:答 no 时点了「不是这个毛病、是别的」;note:他附的一句(没附为 None);symbol、start、end:题带出的作答
@@ -427,15 +426,15 @@ def find(rounds_dir: Path, qid: str) -> dict:
     raise Refused(bad or [f"轮次目录 {rounds_dir} 里没有题 {qid}"])
 
 
-def agreed(read_result: Mapping, q: Mapping) -> Optional[str]:
-    """起草题 q 他点了「好」没有:点了为 None,否则一句原因(还没答、点了不好、不问了、先放着)。"""
+def unapproved(read_result: Mapping, q: Mapping) -> Optional[str]:
+    """起草题 q 还不能照着写的原因:他点了「好」(approve)为 None,否则一句(还没答、点了不好、不问了、先放着)。"""
     if q.get("type") != DRAFT:
         return f"{q.get('id')} 不是起草题"
     a = answers(read_result, [dict(q)]).get((q["pattern"], q["id"]))
     if a is None:
         return f"起草题 {q['id']} 他还没答"
-    if a.value != "agree":
-        said = {"disagree": "不好", "drop": "不问了", "later": "先放着"}.get(a.value, a.value)
+    if a.value != "approve":
+        said = {"reject": "不好", "drop": "不问了", "later": "先放着"}.get(a.value, a.value)
         return f"起草题 {q['id']} 他点的是「{said}」" + (f"，附话「{a.note}」" if a.note else "")
     return None
 
@@ -451,7 +450,7 @@ def draft_part(rounds_dir: Path, qid: str, read_result: Mapping, target: "draft.
         else p.get("feature") == target.feature)]
     if not hits:
         raise Refused([f"起草题 {qid} 里没有改这个定义的一处（题里的：{'、'.join(p['name'] for p in q['parts'])}）"])
-    why = agreed(read_result, q)
+    why = unapproved(read_result, q)
     if why is not None:
         raise Refused([why])
     return q, hits[0]

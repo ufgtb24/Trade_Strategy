@@ -156,7 +156,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 回答记录(reply)
 ----------------
 题的其余作答各存成一条回答记录,不挂在哪张图上:{id, pattern, question, value, note?, option?}。value 取 drop(不问了)、
-later(先放着)、choice(选择题点了一个选项,questions.py「选择题」)、agree / disagree(起草题点了「好 / 不好」,
+later(先放着)、choice(选择题点了一个选项,questions.py「选择题」)、approve / reject(起草题点了「好 / 不好」,
 questions.py「起草题」);option 是点的那个选项的键(OPTION_KEYS 之一,题里第几个选项),只跟 choice、choice 必带;
 note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加取值。
 时刻、机器名同上取自操作。本模块只查形状,不对题文件(选项键是不是那道题有的、那道题是不是选择题由读的人对):题在
@@ -166,11 +166,11 @@ note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加�
 没用到这两样时,一个新键、新元素都不出现(读结果的 revs 也只在有回答记录时才多出 reply 一项),旧标注读出的结果
 逐键不变;用到之后,旧版本的本模块读到 source 为 asked、kind 为 reply 的记录,整个目录报 AnnotationFileError
 (不认识的取值),不会悄悄少读。value 为 choice 的回答记录同样:只认 drop / later 的版本读到它整个目录报错;
-agree / disagree 同样:只认 drop / later / choice 的版本读到它整个目录报错。
+approve / reject 同样:只认 drop / later / choice 的版本读到它整个目录报错。
 
 会话代写的批次(drafted)
 ------------------------
-会话照他的原话起草定义的改动、摆成起草题,他在页面上点了「好」(agree)之后,由 annotation-round 的两个写定义脚本
+会话照他的原话起草定义的改动、摆成起草题,他在页面上点了「好」(approve)之后,由 annotation-round 的两个写定义脚本
 写进来(path2_web/annotation/draft.py)。这样的一批在文件顶层带 {"drafted": {"question": <起草题的题号>}},读的人据此
 把它和他自己在页面上的改动分开:「上一轮以来他改了什么」单列它、不算他的改动(changes.py),页面上的定义看得出哪几行
 是会话起草他同意的(authorship.py)。防:会话写的话被下一轮当成他的新改动读回来。
@@ -361,7 +361,7 @@ EDITABLE_SOURCES = ("picked", "asked")                 # 可改、可删、能�
 FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 answer 的反馈(模块说明「反馈」)
 ASKED_ANSWERS = ("pos", "neg")                         # source = asked:题问的那天该买(pos)/ 不该买(neg)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
-REPLY_VALUES = ("drop", "later", "choice", "agree", "disagree")   # 回答记录(reply)的 value(模块说明「回答记录」)
+REPLY_VALUES = ("drop", "later", "choice", "approve", "reject")   # 回答记录(reply)的 value(模块说明「回答记录」)
 DRAFTED_KINDS = ("pattern", "feature")                 # 会话代写的批次只改这两种(模块说明「会话代写的批次」)
 OPTION_KEYS = ("a", "b", "c")                          # 选择题的选项键:题里第 1、2、3 个选项(questions.py「选择题」)
 SEEN_FROM = ("hit", "candidate", "old")                # 行首挂的 node 见到的段从哪来(模块说明「一行一行的原话」)

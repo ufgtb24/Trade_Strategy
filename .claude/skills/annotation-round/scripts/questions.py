@@ -116,7 +116,7 @@ def _show(q: dict) -> str:
 
 
 _VALUE = {"yes": "是（该买）", "no": "不是（不该买）", "drop": "不问了", "later": "先放着", "choice": "选了",
-          "agree": "好（照这稿写）", "disagree": "不好"}
+          "approve": "好（照这稿写）", "reject": "不好"}
 _SCOPE = {"point": "这一天", "family": "这一族", "range": "一段"}
 
 
@@ -168,7 +168,7 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
         spec = yaml.safe_load(Path(a.draft).read_text(encoding="utf-8")) or {}
         r = read_annotations(cfg)
         parts = _draft_parts(spec, r["state"])
-        transcripts = list(dict.fromkeys([Path(t).resolve() for t in a.transcript] + draft.session_transcripts()))
+        transcripts = draft.transcripts_for(None, [Path(t).resolve() for t in a.transcript])
         problems = [f"「{p['name']}」：{why}" for p in parts
                     for why in draft.problems(p, r["state"], history=r["name_history"]["by_name"],
                                               ledger=draft.ledger_rows(a.mapping), transcripts=transcripts)]
