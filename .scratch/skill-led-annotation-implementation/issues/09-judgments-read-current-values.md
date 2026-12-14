@@ -59,3 +59,9 @@ Blocked by: 08
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）。
 - 待决 2026-12-14（parallel-tickets，ticket-04）：见 [Q01](../questions/Q01-replay-old-rounds-blind-spots.md)
+- 2026-12-14 08 合回后补（parallel-tickets，ticket-08）：
+  - 新账本在 `path2_web/annotation/ledger.py`（形状见模块说明），旧格式的识别在 `ledger_legacy.py`。下面这些代码还只读旧格式会话段（`conditions` / `tags` / `verdicts` 与固定句），在新格式账本上会悄悄读成空、不报错；本票改读现在的值时一并改，最迟在 23 迁移落盘之前：`round_checks.py`（逐天判断与原因标签约 329、564、1459、1474、1572、1812 行；条件行约 586、853、1236、1416、1487、1517 行；约 1267、1274 行两处提示「用 ledger.py reads」，这个子命令已没有，新的是 `ledger.py cond <where> --segment … --lines …`）、`revision.py`（约 1295、1670、1910、2598 行）、`feature_checks.py`（引条目、四项、考题，约 524 行）、`feature_write.py`（decisions）、`standardized.py`（`/annotations/changes` 的标准化）、`.claude/skills/annotation-round/scripts/feature_check.py`、`write_feature_definition.py`（约 63 行）。
+  - 08 已做、本票直接用：`counts <反馈>` 一处的值（no / yes，撤回就写 yes，带原话）；`ledger.set_tag(…, "redefined")` 要求这条反馈现在的 `counts` 是 no；`escalation <组>` 一处一个现在的答法；`ledger.rename_node` 把账本里引旧名的地方就地换掉、不留改名链。
+  - 缺口：标注里写着的旧 node 名（行首、切法记录）账本改不了，新格式又不留改名链；`line-heads.md` 第 13 节「读的时候：账本里记了 node 改名的……顺着它对到现在的名字再读」那段还是旧账本的做法。读标注时旧名怎么对到新名，本票定。
+  - 条件（`by_session.conditions` 每条一个现在的值）里还没有「出处那句改了、要重译」的标记，本票加。
+  - `references/ledger.md` 的「他说的：一处的值」「条件」「原因标签」「node 改名」几节是 08 写的现状，本票改判断时跟着改。
