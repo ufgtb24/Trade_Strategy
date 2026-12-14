@@ -100,10 +100,12 @@ look.py / giveback.py / cutoff_chart.py 的测量(参数由会话当场定;selfc
 输出与退出码
 ------------
 报告(Markdown)打到标准输出:开头是两份代码、替换规则、护栏结果、耗时,接着逐轮一张表(每步一样 / 不一样 /
-跳过),最后逐处列「不一样」。每处差异在标准输出最多列 --max-lines 行,--out 写一份不截断的。处处一样以 0 退出;
-有不一样以 1 退出;拒绝、准备失败、副本核对不过或护栏拦下以 2 退出。
+跳过),最后逐处列「不一样」。每处差异在标准输出最多列 --max-lines 行,--out 写一份不截断的。差异内容里有用户的
+原话(反馈、账本里记的话):要提交进 git 的证据用 --brief(只列哪一轮、哪一步、哪一项和行数),全文留在临时目录。
+处处一样以 0 退出;有不一样以 1 退出;拒绝、准备失败、副本核对不过或护栏拦下以 2 退出。
 
-耗时:new_step 旧 4 轮两边并行约几分钟(建 checkout 与运行环境另计;带 --pool 每边每轮多两三分钟)。
+耗时:new_step 旧 4 轮两边并行约两分半钟(每边四轮合计约 150 秒,一轮 17～67 秒,随股票数和标注量涨;建
+checkout 与运行环境几秒);带 --pool 每边每轮多两三分钟。
 
 只用标准库,不导入任何一份被比的代码:被比的代码都在各自的 checkout 里、用各自的 .venv 跑。
 """
@@ -741,6 +743,8 @@ def run(argv=None) -> int:
     ap.add_argument("--keep", action="store_true", help="跑完不删临时目录")
     ap.add_argument("--max-lines", type=int, default=60, help="标准输出里每处差异最多列几行(缺省 60)")
     ap.add_argument("--out", help="另写一份不截断的报告到这个文件")
+    ap.add_argument("--brief", action="store_true",
+                    help="差异只列哪一轮、哪一步、哪一项和行数,不列内容(内容里有用户原话;要进 git 的证据用它)")
     ap.add_argument("--save", help="把两边每轮每步的原始输出(替换之后)存到这个目录:<边>/<轮>/<序号>-<步>.txt")
     a = ap.parse_args(argv)
     try:
@@ -879,7 +883,11 @@ def _report(a, source, rounds, specs, results, guard0, guard1, today, work, seco
         put("## 不一样的地方")
         put()
         for f in findings:
-            put(f"### {f.stem} · `{f.key}`({TITLES.get(f.key, f.key)})· {f.item}")
+            head = f"### {f.stem} · `{f.key}`({TITLES.get(f.key, f.key)})· {f.item}"
+            if a.brief:
+                put(f"{head}:差异 {len(f.lines)} 行(--brief 不列内容)")
+                continue
+            put(head)
             put("```")
             for i, ln in enumerate(f.lines):
                 put(ln, cap_only=i >= a.max_lines)

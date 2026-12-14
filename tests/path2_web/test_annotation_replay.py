@@ -122,3 +122,92 @@ def test_steps_table_matches_run_round():
     src = (ROOT / ".claude/skills/annotation-round/scripts/replay.py").read_text(encoding="utf-8")
     for key, _title in replay.STEPS:
         assert f'"{key}"' in src.split("def _run_round", 1)[1], key
+
+
+# ───────── 代码版本的写法、每一轮怎么摆副本(临时 git 仓库与临时目录,不建 checkout、不跑代码) ─────────
+def _git(cwd, *args):
+    import subprocess
+    subprocess.run(["git", "-C", str(cwd), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True,
+                   capture_output=True)
+
+
+@pytest.fixture
+def repo(tmp_path):
+    r = tmp_path / "repo"
+    r.mkdir()
+    _git(r, "init", "-q")
+    (r / "a.txt").write_text("1")
+    _git(r, "add", "a.txt")
+    _git(r, "commit", "-q", "-m", "c1")
+    return r
+
+
+def _head(r):
+    import subprocess
+    return subprocess.run(["git", "-C", str(r), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+
+def test_resolve_spec_revision_directory_and_round(repo, tmp_path):
+    head = _head(repo)
+    cs = replay.resolve_spec("HEAD", repo, None)
+    assert cs.commit == head and cs.overlay_dir is None and cs.repo is None
+    cs = replay.resolve_spec(str(repo), tmp_path, None)          # 目录:取它的 HEAD,另带没提交的改动,从它的仓库 clone
+    assert cs.commit == head and cs.overlay_dir == repo and cs.repo == repo
+    with pytest.raises(replay.Refused, match="没记提交号"):
+        replay.resolve_spec("round", repo, {"snapshot": {}})
+    cv = {"skill": {"commit": head, "dirty": [".claude/skills/annotation-round/SKILL.md", "path2_apps/x/mapping.yaml"]},
+          "session": {"commit": head, "dirty": ["path2_web/a.py", "notes.txt"]}}
+    cs = replay.resolve_spec("round", repo, {"code_version": cv})
+    assert cs.commit == head
+    assert cs.notes and ".claude/skills/annotation-round/SKILL.md" in cs.notes[0] and "path2_web/a.py" in cs.notes[0]
+    assert "mapping.yaml" not in cs.notes[0] and "notes.txt" not in cs.notes[0]
+    with pytest.raises(replay.Refused, match="不一致"):
+        replay.resolve_spec("round", repo, {"code_version": {"skill": {"commit": head}, "session": {"commit": "f" * 40}}})
+    with pytest.raises(replay.Refused, match="认不出"):
+        replay.resolve_spec("no-such-rev", repo, None)
+
+
+def test_prepare_round_lays_out_asof_copy(tmp_path):
+    src, root = tmp_path / "src", tmp_path / "co"
+    ann = src / "annotations"
+    ann.mkdir(parents=True)
+    for n in ("pc-20261104T020512.326Z-1.json", "pc-20261104T020513.939Z-2.json", "upc-20261206T050941.695Z-1.json"):
+        (ann / n).write_text("{}")
+    rd = src / "outputs/annotation_rounds/new_step"
+    (rd / "pool").mkdir(parents=True)
+    for n in ("2026-11-16-1.json", "2026-11-16-1.report.md", "2026-11-19-1.json", "2026-11-19-1.mapping-before.yaml",
+              "2026-11-19-1.plan.md", "2026-12-11-1.json", "notes.md"):
+        (rd / n).write_text(n)
+    (rd / "pool/2026-11-18-aa.yaml").write_text("p")
+    (rd / "pool/2026-12-02-bb.yaml").write_text("p")
+    (root / "path2_apps/new_step").mkdir(parents=True)
+    (root / "path2_apps/new_step/mapping.yaml").write_text("code's own")
+    (root / "annotations").symlink_to(ann)                  # 像 worktree 准备那样的软链:必须换成真目录
+    case = replay.RoundCase("new_step", "2026-11-19-1", {"app_id": "new_step", "snapshot": {"seen": {"pc": 1}}},
+                            ["2026-11-16-1"], "2026-12-11-1", False)
+    co = replay.Checkout(root, replay.CodeSpec("HEAD", "0" * 40), src)
+    assert replay._prepare_round(co, case) == []
+    assert not (root / "annotations").is_symlink()
+    assert sorted(p.name for p in (root / "annotations").iterdir()) == ["pc-20261104T020512.326Z-1.json"]
+    assert sorted(p.name for p in ann.iterdir()) == ["pc-20261104T020512.326Z-1.json", "pc-20261104T020513.939Z-2.json",
+                                                     "upc-20261206T050941.695Z-1.json"]   # 真标注一个不少
+    dst = root / "outputs/annotation_rounds/new_step"
+    assert sorted(p.name for p in dst.iterdir() if p.is_file()) == ["2026-11-16-1.json", "2026-11-16-1.report.md"]
+    assert [p.name for p in (dst / "pool").iterdir()] == ["2026-11-18-aa.yaml"]
+    assert (root / "path2_apps/new_step/mapping.yaml").read_text() == "2026-11-19-1.mapping-before.yaml"
+    # 走完那几步的账本:下一轮的 mapping-before;下一轮没有它时取源仓库里这个 app 现在的 mapping.yaml
+    ledger, why = replay._post_ledger(co, case)
+    assert ledger == src / "path2_apps/new_step/mapping.yaml" and "现在的 mapping.yaml" in why
+    (rd / "2026-12-11-1.mapping-before.yaml").write_text("after")
+    ledger, why = replay._post_ledger(co, case)
+    assert ledger == rd / "2026-12-11-1.mapping-before.yaml"
+
+
+def test_checkout_guard_refuses_link_into_source(tmp_path):
+    src, root = tmp_path / "src", tmp_path / "co"
+    (src / "annotations").mkdir(parents=True)
+    root.mkdir()
+    (root / "annotations").symlink_to(src / "annotations")
+    co = replay.Checkout(root, replay.CodeSpec("HEAD", "0" * 40), src)
+    with pytest.raises(replay.Refused, match="软链"):
+        co.guard()
