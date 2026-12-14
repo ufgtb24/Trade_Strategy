@@ -19,8 +19,8 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  *    点 no 之后不点这一天 / 这一族存不了(save 灰、标 need scope、在附话里按 Enter 也不存);点 family、附一句带特征名
  *    「派发」的话(refs 列出 派发)→ save;第二道(没标过的买点)不显示推荐,点 later → save;页签上数 1。截图(答题那一格)。
  * 2. 会话侧命令读回两条:不是 · 这一族 · 附话(带 派发),先放着;时刻到秒、机器名 e2e。
- * 3. 答「不是」的那条在侧栏 feedback 页里是一条反馈:edit 改附话、保存 → 读回仍是题带出的作答(source asked、带题号),
- *    附话是改过的。
+ * 3. 答「不是」的那条在侧栏 feedback 页里是一条反馈(行上标 asked):edit 改附话、保存 → 读回仍是题带出的作答
+ *    (source asked、带题号),附话是改过的。
  * 4. 关掉页面再开、轮次目录里多出一个新的 round 文件之后,没答的第三道照旧摆着;undo 撤回刚答的那一道,它又摆回来。
  * 5. 轮次目录里一个写坏的题文件(没标过的买点带了推荐)不当题摆,只在页尾记 unreadable 1。
  *
@@ -211,6 +211,7 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     await page.getByTestId('annotation-tab-feedback').click()
     const row = page.locator(`[data-testid="feedback-row"][data-id="${fid}"]`)
     await expect(row).toBeVisible()
+    await expect(row.getByTestId('feedback-row-asked')).toHaveText('asked')
     await row.getByTestId('feedback-row-edit').click()
     await expect(page.getByTestId('feedback-panel')).toHaveAttribute('data-editing', fid)
     await page.getByTestId('feedback-note').fill(`${NOTE}，量也不够`)

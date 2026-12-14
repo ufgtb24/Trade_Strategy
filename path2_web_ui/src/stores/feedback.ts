@@ -74,6 +74,7 @@
  *   图表组件知道,所以由 components/KlineChart.vue 接下、打开面板后 takeEditRequest() 消费掉。
  *   换股票、换模式时作废。
  * 面板派生量:panelPosInside(范围里有没有当前 pattern 的正样本)、panelNodes(node 按钮)、panelNew(存成新形状)、
+ * panelAsked(改的是题带出的作答,答「不是」的那条:附的话可以不写,来源、题号、答法原样带着,见 stores/annotation.ts)、
  * panelUnplaced、panelLeaves(见上)、canAttach(node 按钮点不点得了)。
  * placesById:当前 pattern 里每条用户自己挑的反馈和几处共享(图上记号的悬停用;口径见 annotate/feedback.ts 的 sharedPlaces)。
  */
@@ -385,9 +386,12 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return d
   }
 
+  /** 面板改的是题带出的作答(答「不是」的那条):附的话可以不写(面板上 note 的占位字随它)。 */
+  const panelAsked = computed(() => !!panel.value && editingRecord(panel.value)?.source === 'asked')
+
   /** 保存条件还缺什么(面板里标出来);没开面板为空。 */
   const problems = computed<PanelProblem[]>(() => (panel.value
-    ? [...saveProblems(draftOf(panel.value), !!panel.value.editingId, editingRecord(panel.value)?.source === 'asked'),
+    ? [...saveProblems(draftOf(panel.value), !!panel.value.editingId, panelAsked.value),
        ...(lineDraft.clash.value.length ? ['cut' as const] : [])]
     : []))
 
@@ -682,7 +686,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   return {
     statusById, loading, error, app, appVer, reason, reasonBi, refresh,
     panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
-    panelNew, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
+    panelNew, panelAsked, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
     cutChecks,
     dialHead: lineDraft.dialHead, dialToHead: lineDraft.dialToHead, agreeHead: lineDraft.agreeHead,
     resetHead: lineDraft.resetHead, cycleGroup: lineDraft.cycleGroup, panelBars: lineDraft.bars, panelHeldCuts: lineDraft.heldCuts,
