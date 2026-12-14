@@ -1,7 +1,8 @@
 # annotation-round 新骨架：一轮四步、红线、停下的时刻、交还那几句
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-02 @ worktree impl/02-new-skeleton
 Blocked by: none
 
 ## Purpose
