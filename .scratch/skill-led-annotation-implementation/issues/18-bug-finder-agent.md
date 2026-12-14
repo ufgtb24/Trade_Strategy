@@ -1,7 +1,8 @@
 # 找毛病代理：读这一轮的对话记录、按凭据关记（过 SL-V8）
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-18 @ worktree impl/18-bug-finder-agent
 Blocked by: 03
 
 ## Purpose
