@@ -146,3 +146,49 @@ def test_two_machines_answering_once_each_keeps_the_later(tmp_path):
     got = Q.answers(store.read_annotations({"annotation_dir": str(adir), "machine": "pc"}))
     a = got[("new_step", "q-pc-1")]
     assert (a.value, a.record, a.machine, a.at, a.also) == ("no", "f-upc-2", "upc", "2026-12-14T11:00:00Z", ("r-pc-1",))
+
+
+# ---------------------------------------------------------------- 会话侧命令(skill 脚本 questions.py)
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / ".claude" / "skills" / "annotation-round" / "scripts" / "questions.py"
+
+
+def _cli():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("_ars_questions", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_cli_place_open_answers(tmp_path, capsys):
+    """摆两题 → open 列两题;页面写进一条「不是 · 这一族 · 附话」与一条「先放着」→ answers 读回两条(时刻到秒、
+    机器名),open 不再列;不合格的题以 1 退出、打印「没摆：」。"""
+    from path2_web.config import load_config, machine_name
+    cli, me = _cli(), machine_name(load_config())
+    rounds, adir = tmp_path / "rounds", tmp_path / "annotations"
+    adir.mkdir()
+    base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
+    assert cli.main(["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--about", "阶跃放量够不够",
+                     *base[:2]]) == 0
+    assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unlabeled", "--rank", "2",
+                     *base[:2]]) == 0
+    out = capsys.readouterr().out
+    assert f"摆好了：q-{me}-1  AAPL 2024-03-08" in out and f"摆好了：q-{me}-2  MSFT 2024-05-02  rank 2  没标过的买点" in out
+    assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unlabeled",
+                     "--recommend", "yes", *base[:2]]) == 1
+    assert "没摆：" in capsys.readouterr().out
+    assert cli.main(["open", "new_step", "--json", *base]) == 0
+    assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1", f"q-{me}-2"]
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    store.append_batch(cfg, [_asked("f-pc-1", f"q-{me}-1", target="family", family_start="2024-02-20",
+                                    start="2024-03-06", end="2024-03-12", note="派发了")], now=_at(10, 5, 9))
+    store.append_batch(cfg, [_reply("r-pc-2", f"q-{me}-2", "later")], now=_at(10, 6))
+    assert cli.main(["answers", "new_step", *base]) == 0
+    out = capsys.readouterr().out
+    assert f"q-{me}-1  AAPL 2024-03-08  → 不是（不该买）（这一族 2024-03-06～2024-03-12）  附话「派发了」  " \
+           "2026-12-14T10:05:09Z pc" in out
+    assert f"q-{me}-2  MSFT 2024-05-02  → 先放着  2026-12-14T10:06:00Z pc" in out
+    assert cli.main(["open", "new_step", *base]) == 0
+    assert "还没答的题 0 道" in capsys.readouterr().out
