@@ -275,14 +275,13 @@ def _result(e, b, where, at, order, his, marks, verbatim, asks, tool_names):
     tid = b.get("tool_use_id")
     text = _result_text(b.get("content"))
     name, inp = tool_names.get(tid, ("?", ""))
-    if tid in asks:
-        asked_at, asked_where = asks[tid]
-        r = e.get("toolUseResult")
-        if isinstance(r, dict) and isinstance(r.get("answers"), dict):
-            return [Event(at, order, where, f"他·作答({asked_where} 那道,{_span(asked_at, at)})",
-                          _answers(r, his, e.get("uuid"), marks, verbatim))]
-        return [Event(at, order, where, f"他没作答({asked_where} 那道,{_span(asked_at, at)})",
-                      [_first_line(text, ERROR_CLIP)])]
+    r = e.get("toolUseResult")
+    asked = asks.get(tid)
+    which = f"{asked[1]} 那道,{_span(asked[0], at)}" if asked else "问的那条不在记录里"
+    if isinstance(r, dict) and isinstance(r.get("answers"), dict):
+        return [Event(at, order, where, f"他·作答({which})", _answers(r, his, e.get("uuid"), marks, verbatim))]
+    if asked:
+        return [Event(at, order, where, f"他没作答({which})", [_first_line(text, ERROR_CLIP)])]
     if text.startswith(_REJECTED):
         return [Event(at, order, where, f"他拒绝了一次工具调用({name}:{inp})", [])]
     if b.get("is_error"):
