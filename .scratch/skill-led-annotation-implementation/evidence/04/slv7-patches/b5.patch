@@ -1,0 +1,12 @@
+diff --git a/path2_web/annotation/revision.py b/path2_web/annotation/revision.py
+index ba134d5c..e5984e11 100644
+--- a/path2_web/annotation/revision.py
++++ b/path2_web/annotation/revision.py
+@@ -2612,7 +2612,6 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
+                                         now=now if has_app else None, cuts=cuts,
+                                         dates={sym: b.dates for sym, b in buys.items()})
+                      + _digest_mapping(m) + _digest_unlinked(state, m)
+-                     + _digest_changes(state_prev, state, pattern, standardized.change_items(std, pattern))
+                      + _digest_legacy(pattern, round_path) + _digest_escalation(pattern, round_path, cfg, m)
+                      + _digest_issues(link, picked, f_prev, samples, buys, has_app, m, cuts,
+                                       features=state["features"], history=read["name_history"]["by_name"],

@@ -1,6 +1,6 @@
 # 几样判断改读现在的值
 
-Status: ready-for-agent
+Status: needs-info
 Progress: not-started
 Blocked by: 08
 
@@ -58,3 +58,4 @@ Blocked by: 08
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）。
+- 待决 2026-12-14（parallel-tickets，ticket-04）：见 [Q01](../questions/Q01-replay-old-rounds-blind-spots.md)
