@@ -236,6 +236,14 @@ before any other work. It touches only the ticket you are about to resolve.
 The next step, still before working the question, is settling its direction
 with the user (see **Ticket framing**).
 
+### Next step after charting
+
+Once the map and its first tickets are committed, end the turn with the decision
+board command (Boards in [issue-tracker.md](issue-tracker.md)), as one code line
+holding only the command and the effort path, with no commentary about it:
+
+`python3 scripts/wayfinder_board.py .scratch/<effort> --serve`
+
 ### Next step after resolving
 
 After a resolution and everything it propagates are committed, end the turn by

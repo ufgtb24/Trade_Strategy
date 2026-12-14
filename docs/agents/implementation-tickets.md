@@ -82,13 +82,16 @@ tracker.
   read as implementation defects. Freeze generated manifests too; no check may
   require copying a ticket field or editing unchanged content.
 
-Where the personal `parallel-tickets` dispatcher is installed
-(`~/.agents/skills/parallel-tickets/`), once the approved tickets are published,
-end the turn with the dispatch prompt, as one code line holding only the skill
-call and the implementation store path, with no instructions added to it and no
-commentary about it:
+Once the approved tickets are published, end the turn with the implementation
+board command (Boards in [issue-tracker.md](issue-tracker.md)) and, where the
+personal `parallel-tickets` dispatcher is installed
+(`~/.agents/skills/parallel-tickets/`), the dispatch prompt. Give each as one
+code line holding only the command or skill call and the implementation store
+path, with no instructions added to it and no commentary about it:
 
 `/parallel-tickets .scratch/<effort>-implementation`
+
+`python3 scripts/implementation_board.py .scratch/<effort>-implementation --serve`
 
 For existing efforts, inspect their current layout before applying this convention;
 changing the rule alone is not an instruction to relocate existing artifacts.
