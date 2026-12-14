@@ -1,7 +1,8 @@
 # 三个脚本能指向标注副本，轮次文件记下代码版本
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-01 @ worktree impl/01-annotation-dir-param-and-round-commits
 Blocked by: none
 
 ## Purpose
