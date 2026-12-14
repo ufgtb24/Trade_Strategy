@@ -1,0 +1,3 @@
+# round 文件: /tmp/claude-1000/s/820398668513/scratchpad/t01b/rounds/new_step/2026-12-14-1.json(股票 24 只,读不到行情 0 只)
+快照已写进 /home/yu/PycharmProjects/Trade_Strategy-01-annotation-dir-param-and-round-commits/path2_apps/new_step/mapping.yaml(只换了 snapshot 那一块);写之前的原样存在 /tmp/claude-1000/s/820398668513/scratchpad/t01b/rounds/new_step/2026-12-14-1.mapping-before.yaml
+规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference
