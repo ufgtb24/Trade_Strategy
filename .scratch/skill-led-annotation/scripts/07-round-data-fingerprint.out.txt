@@ -1,0 +1,5 @@
+2026-11-16-1 seen {'pc': 299} recorded [{'fingerprint': '40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559', 'batches': 299}] consistent True
+2026-11-16-2 seen {'pc': 299} recorded [{'fingerprint': '40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559', 'batches': 299}] consistent True
+2026-11-19-1 seen {'pc': 321} recorded [{'fingerprint': '40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559', 'batches': 321}] consistent True
+2026-12-11-1 seen {'pc': 323, 'upc': 21} recorded [{'fingerprint': '40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559', 'batches': 344}] consistent True
+本机现在的副本指纹 40508e77199b91e351ea09182fe7d3b87aadb2f50c6d82f4ddb30d578cbcf559

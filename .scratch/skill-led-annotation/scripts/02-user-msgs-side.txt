@@ -1,0 +1,67 @@
+===== 2026-11-30 01:05 [4d9de39d] p=- 票 06 待办事项
+票 06 需要我做什么
+===== 2026-11-30 01:25 [4d9de39d] p=1e9de01b 票 06 待办事项
+我懒得测了，之前的标注工具中英文都没有问题，为什么这次要重新测输入法？
+===== 2026-11-30 01:31 [4d9de39d] p=a81e2189 票 06 待办事项
+我的输入法使用 space 作为中文的确认的，不用 Enter
+===== 2026-11-30 01:39 [4d9de39d] p=731bb9a0 票 06 待办事项
+第2条无法打 「yin」 或者 「阴跌」弹出选项
+===== 2026-11-30 01:45 [4d9de39d] p=731bb9a0 票 06 待办事项
+我手动测试完了，都没有问题
+===== 2026-11-30 01:49 [4d9de39d] p=2184de97 票 06 待办事项
+1. Edge
+2. 可以按此收口
+===== 2026-11-30 01:54 [4d9de39d] p=0e2ff89e 票 06 待办事项
+可以删 worktree
+===== 2026-12-01 02:36 [ce1fe9ce] p=92b2f0d1 23
+[答题] Your questions have been answered: "【旧反馈换新写法 · 第 1/6 题】下面几处说的「阴跌」，以后算同一件事吗？算同一件事的会标成同一个原子（path2_web/GLOSSARY.md:109），侧栏归一组。请点链接看图判断。
+
+· 「持续阴跌」（这三处逐字相同，已算一件事）：
+  CPOP http://localhost:5171/#symbol=CPOP&date=2024-02-28&pattern=new_step&mode=compare
+  GOVX http://localhost:5171/#symbol=GOVX&date=2022-09-09&pattern=new_step&mode=compare
+  JZ http://localhost:5171/#symbol=JZ&date=2023-02-17&pattern=new_step&mode=compare
+· 「较长时间的阴跌」（同一行后面还有一处「长期阴跌」），INDO、CRNC、KULR 共用这段原话：
+  INDO http://localhost:5171/#symbol=INDO&date=2022-03-08&pattern=new_step&mode=compare
+  CRNC http://localhost:5171/#symbol=CRNC&date=2025-01-07&pattern=new_step&mode=compare
+  KULR http://localhost:5171/#symbol=KULR&date=2024-04-12&pattern=new_step&mode=compare
+· 「阴跌」：CYPH http://localhost:5171/#symbol=CYPH&date=2025-10-23&pattern=new_step&mode=compare
+· 「漫长阴跌」：YYAI http://localhost:5171/#symbol=YYAI&date=2025-09-10&pattern=new_step&mode=compare"="是，统一成「持续阴跌」", "【旧反馈换新写法 · 第 2/6 题】下面几处说的「回吐 / 回撤」，以后算同一件事吗？请点链接看图判断。
+
+· 「回吐比例太大」：GOVX http://localhost:5171/#symbol=GOVX&date=2022-09-09&pattern=new_step&mode=compare
+· 「回吐比例过大」：CPOP http://localhost:5171/#symbol=CPOP&date=2024-02-28&pattern=new_step&mode=compare
+· 「（相对于高点）大幅回撤」：CYPH http://localhost:5171/#symbol=CYPH&date=2025-10-23&pattern=new_step&mode=compare
+· 「（阶跃后）回撤太多」：YYAI http://localhost:5171/#symbol=YYAI&date=2025-09-10&pattern=new_step&mode=compare"="是，统一成「回吐比例太大」", "【旧反馈换新写法 · 第 3/6 题】下面几处说的「稳」，以后算同一件事吗？两张正样本说稳了，两条反馈说没稳；原子只标「稳定 / 企稳 / 平稳」这个词本身，「没有真的」「还没」留在原子外面。请点链接看图判断。
+
+· 「稳定」（两张正样本，逐字相同，已算一件事）：
+  CAPR 正样本「稳定住了，…」 http://localhost:5171/#symbol=CAPR&date=2025-12-19&pattern=new_step&mode=compare
+  RGTI 正样本「稳定了」 http://localhost:5171/#symbol=RGTI&date=2024-12-04&pattern=new_step&mode=compare
+· 「企稳」：CBUS「波动率一直很大没有真的企稳」 http://localhost:5171/#symbol=CBUS&date=2023-01-20&pattern=new_step&mode=compare
+· 「平稳」：CYPH「下跌还没平稳」 http://localhost:5171/#symbol=CYPH&date=2025-10-14&pattern=new_step&mode=compare"="是，统一成「稳定」", "【旧反馈换新写法 · 第 4/6 题】「阶跃阶段涨幅过大」和「大幅拉升」，以后算同一件事吗？请点链接看图判断。
+
+· 「阶跃阶段涨幅过大」（TNXP、IZM、CAPR 共用一段原话；IXHL、LUMN 共用另一段，开头也是这句）：
+  TNXP http://localhost:5171/#symbol=TNXP&date=2024-12-30&pattern=new_step&mode=compare
+  IZM http://localhost:5171/#symbol=IZM&date=2024-04-16&pattern=new_step&mode=compare
+  CAPR http://localhost:5171/#symbol=CAPR&date=2025-12-05&pattern=new_step&mode=compare
+  IXHL http://localhost:5171/#symbol=IXHL&date=2025-07-25&pattern=new_step&mode=compare
+  LUMN http://localhost:5171/#symbol=LUMN&date=2024-08-09&pattern=new_step&mode=compare
+· 「大幅拉升」：
+  GOVX「…疑似大幅拉升本身…」 http://localhost:5171/#symbol=GOVX&date=2022-09-09&pattern=new_step&mode=compare
+  JZ「…且经历持续放量，大幅拉升，…」 http://localhost:5171/#symbol=JZ&date=2023-02-17&pattern=new_step&mode=compare"="是，统一成「阶跃阶段涨幅过大」". You can now continue with these answers in mind.
+===== 2026-12-01 02:39 [ce1fe9ce] p=7c08658f 23
+[答题] Your questions have been answered: "【旧反馈换新写法 · 第 5/6 题】「持续放量」和「连续放量」，以后算同一件事吗？请点链接看图判断。
+
+· 「持续放量」（逐字相同，已算一件事）：
+  GOVX「…且经历持续放量…」 http://localhost:5171/#symbol=GOVX&date=2022-09-09&pattern=new_step&mode=compare
+  JZ「…且经历持续放量…」 http://localhost:5171/#symbol=JZ&date=2023-02-17&pattern=new_step&mode=compare
+· 「连续放量」：IXHL、LUMN 共用的「…前期已经连续放量太久了…」
+  IXHL http://localhost:5171/#symbol=IXHL&date=2025-07-25&pattern=new_step&mode=compare
+  LUMN http://localhost:5171/#symbol=LUMN&date=2024-08-09&pattern=new_step&mode=compare"="是，统一成「持续放量」", "【旧反馈换新写法 · 第 6/6 题】「大阴线」和「强势大阴线」，以后算同一件事吗？请点链接看图判断。
+
+· 「大阴线」：CPOP「1. 阶跃回落后，出现大阴线 CPOP new_step day 2024-02-23」 http://localhost:5171/#symbol=CPOP&date=2024-02-28&pattern=new_step&mode=compare
+· 「强势大阴线」：YYAI「2. 才经历强势大阴线」 http://localhost:5171/#symbol=YYAI&date=2025-08-28&pattern=new_step&mode=compare"="是，统一成「大阴线」". You can now continue with these answers in mind.
+===== 2026-12-01 02:43 [ce1fe9ce] p=53bc1a14 23
+[答题] Your questions have been answered: "JZ 2023-02-17～03-08 那条反馈（http://localhost:5171/#symbol=JZ&date=2023-02-17&pattern=new_step&mode=compare）原来只点了 `plateau`（整段：旧平台→阶跃→新平台）。拆成三行后我逐行挂了更细的段：第 1 行「old_plat 是一个持续下降的趋势…」挂旧平台，第 2 行「2023-01-05→2023-01-13 阶跃上涨耗时较久…」挂阶跃，第 3 行「2023-01-13 后持续阴跌」挂新平台。原来的整段没挂到任何一行，要你定：不挂，还是挂到某一行？（不挂就是以后这条只按三行各自的段读；挂上就是那一行同时也说整段。）"="不挂 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-01 03:03 [ce1fe9ce] p=2c502591 23
+同意
+===== 2026-12-01 05:27 [ce1fe9ce] p=5275c71c 23
+现在该干啥

@@ -1,0 +1,1619 @@
+===== 2026-11-22 09:14 [680c8d19] p=- parallel-tickets 反馈原子概念实施
+[命令 /parallel-tickets] .scratch/feedback-atom-concept-implementation
+===== 2026-11-22 10:02 [680c8d19] p=cf2799ff parallel-tickets 反馈原子概念实施
+能不能从状态栏读取 token 周限额用了的百分比
+===== 2026-11-22 10:03 [680c8d19] p=ef667ecb parallel-tickets 反馈原子概念实施
+周用量过 55% 就先不派新票
+===== 2026-11-22 10:04 [680c8d19] p=8d58dd9a parallel-tickets 反馈原子概念实施
+不要，只是这次按这个来
+===== 2026-11-22 22:09 [680c8d19] p=a94d5a57 parallel-tickets 反馈原子概念实施
+[答题] Your questions have been answered: "Q01：在反馈行首把一个只占一天的事件（比如 bo）拨走几根、存成切法记录后，重开这条反馈，那一块要认回你自己那份。spec 只说「块和记录相交时显示它」，没说拿记录的哪一段比。只拿你拨后的那段比，拨走的那根就对不上了：块显示成没动，再拨就给同一个事件存出第二份记录。票 10 多比了一样「你拨它时块上写的 app 的段」，19 也照这个做了。这道题不挡任何票。全文：.scratch/feedback-atom-concept-implementation/questions/Q01-head-block-cut-match.md"="也看见到的段 (推荐)". You can now continue with these answers in mind.
+===== 2026-11-26 21:09 [680c8d19] p=3fbe9a09 parallel-tickets 反馈原子概念实施
+实施票看板命令
+===== 2026-11-26 21:13 [680c8d19] p=d96396e7 parallel-tickets 反馈原子概念实施
+继续
+===== 2026-11-26 21:21 [680c8d19] p=991ccacb parallel-tickets 反馈原子概念实施
+暂停
+===== 2026-11-26 21:31 [680c8d19] p=28928b5f parallel-tickets 反馈原子概念实施
+[命令 /parallel-tickets] 关闭限额
+===== 2026-11-26 21:33 [680c8d19] p=1bba1624 parallel-tickets 反馈原子概念实施
+实施票看板命令换一个端口，有另一个项目占用了该端口
+===== 2026-11-30 00:51 [680c8d19] p=284bff10 parallel-tickets 反馈原子概念实施
+继续
+===== 2026-11-30 00:58 [680c8d19] p=43a406bb parallel-tickets 反馈原子概念实施
+给我实施票看板命令
+===== 2026-11-30 00:59 [680c8d19] p=0dab12a2 parallel-tickets 反馈原子概念实施
+[命令 /human-ticket] 06 开工
+===== 2026-11-30 01:00 [680c8d19] p=3b70a174 parallel-tickets 反馈原子概念实施
+[答题] Your questions have been answered: "06 开工要在票上写认领人：这张票由你来做，认领行和以后的人工票都写同一个名字。实施存储里还没有人工认领过，用哪个名字？"="ufgtb24 (推荐)". You can now continue with these answers in mind.
+===== 2026-11-30 01:53 [680c8d19] p=a8f4869a parallel-tickets 反馈原子概念实施
+啥是「补认」，给我完整解释一下这个使用场景
+===== 2026-11-30 02:04 [680c8d19] p=cea96a40 parallel-tickets 反馈原子概念实施
+选A
+===== 2026-11-30 02:08 [680c8d19] p=e6b6ef27 parallel-tickets 反馈原子概念实施
+06 完成了
+===== 2026-11-30 02:10 [680c8d19] p=2972f1ae parallel-tickets 反馈原子概念实施
+你来决定实施顺序
+===== 2026-11-30 05:02 [680c8d19] p=f55ef1a0 parallel-tickets 反馈原子概念实施
+当前的实施票中的测试是否按照最新的 /test-suite 来执行
+===== 2026-11-30 05:21 [680c8d19] p=0dbf2fc2 parallel-tickets 反馈原子概念实施
+[命令 /test-suite] 的测试规则是否有利于加速当前工作的测试
+===== 2026-11-30 05:42 [680c8d19] p=8a85c141 parallel-tickets 反馈原子概念实施
+要修隐患
+===== 2026-11-30 10:16 [680c8d19] p=987c91bb parallel-tickets 反馈原子概念实施
+[答题] Your questions have been answered: "Q03（不挡任何票）：票 14 做了「从副图 band 上起切法记录」——在 band 上选中一个事件，打开一个只有一行的小面板，能拨两头、认可、否认、写一句话，存下的只是切法记录、不生成反馈。但这个面板不给补认，所以买对了、没买到、什么都不判的地方，你没法从 band 上说「这里还该有另一次」，只能先写一条反馈。spec 有一句话读起来像 band 上也该能补认，另一句只说「拨」，两种读法都说得通。补上：另开一张前端小票，面板加 add（可带日期，同反馈行首），存储和会话都不用改；不补：spec 第 2 节写明 band 上只拨，补认只在反馈、正样本、盲看作答的行首说，不开票。全文见 .scratch/feedback-atom-concept-implementation/questions/Q03-band-cut-add.md"="补上 (推荐)". You can now continue with these answers in mind.
+===== 2026-11-30 10:34 [680c8d19] p=0a133996 parallel-tickets 反馈原子概念实施
+残留 worktree 为什么 /parallel-tickets 不负责自动完成后删除？
+===== 2026-11-30 10:36 [680c8d19] p=aa46ab8c parallel-tickets 反馈原子概念实施
+改 skill
+===== 2026-11-30 10:37 [680c8d19] p=0f1a8e6c parallel-tickets 反馈原子概念实施
+提交并删掉，票 24 批准
+===== 2026-11-30 21:14 [680c8d19] p=6eab4766 parallel-tickets 反馈原子概念实施
+刚才断网了，继续
+===== 2026-12-01 01:06 [680c8d19] p=66042475 parallel-tickets 反馈原子概念实施
+接下来该干啥
+===== 2026-12-01 01:08 [680c8d19] p=8c8bf086 parallel-tickets 反馈原子概念实施
+[命令 /human-ticket] 23 开工
+===== 2026-12-01 01:18 [680c8d19] p=919076ba parallel-tickets 反馈原子概念实施
+给出 prompt
+===== 2026-12-01 01:19 [680c8d19] p=f69ed22e parallel-tickets 反馈原子概念实施
+你直接给会话‘23’发消息吧
+===== 2026-12-01 05:28 [680c8d19] p=103ebc17 parallel-tickets 反馈原子概念实施
+[命令 /human-ticket] 23 收尾
+===== 2026-12-02 03:34 [680c8d19] p=9eae6a3c parallel-tickets 反馈原子概念实施
+[命令 /human-ticket] 23
+===== 2026-12-02 03:35 [680c8d19] p=4cc7a379 parallel-tickets 反馈原子概念实施
+合回
+===== 2026-12-02 03:35 [680c8d19] p=9eae6a3c parallel-tickets 反馈原子概念实施
+接下来该干啥
+===== 2026-12-02 03:36 [680c8d19] p=44f91b7a parallel-tickets 反馈原子概念实施
+[答题] Your questions have been answered: "票 23 已经合回调度分支，worktree 里只剩缓存、依赖和两条指向主目录的软链，没有要留的东西。现在删掉票 23 的 worktree 和它的分支吗？"="删掉 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-02 03:36 [680c8d19] p=4cc7a379 parallel-tickets 反馈原子概念实施
+合回
+===== 2026-12-02 03:45 [680c8d19] p=f678adbe parallel-tickets 反馈原子概念实施
+- 开张小票删掉没人调用的 setDefinition
+- cut 不进词表
+===== 2026-12-02 03:48 [680c8d19] p=07a388e9 parallel-tickets 反馈原子概念实施
+批准
+===== 2026-12-02 04:35 [680c8d19] p=a0acda9b parallel-tickets 反馈原子概念实施
+新一轮应该在新会话，对么
+===== 2026-12-02 04:38 [680c8d19] p=46cc2866 parallel-tickets 反馈原子概念实施
+先帮我复习一下，feedback 中的条目颜色分别什么含义？[Image #1]
+===== 2026-12-02 04:43 [680c8d19] p=f62f22ff parallel-tickets 反馈原子概念实施
+如何查看现有的「原子」和「市场行为」
+===== 2026-12-02 04:45 [680c8d19] p=95381177 parallel-tickets 反馈原子概念实施
+features 中为啥看不到「派发」?
+===== 2026-12-02 04:46 [993a1628] p=- 草稿内容请求
+把派发写进特征定义
+===== 2026-12-02 04:47 [680c8d19] p=f0e5873c parallel-tickets 反馈原子概念实施
+当前主目录中还有没有没有实施完的 effort，是否还有效，是否但前开发已经出现分叉？
+===== 2026-12-02 04:48 [680c8d19] p=f0e5873c parallel-tickets 反馈原子概念实施
+当前主目录中还有没有没有实施完的 effort，是否还有效，是否开发已经出现分叉？
+===== 2026-12-02 04:48 [680c8d19] p=f0e5873c parallel-tickets 反馈原子概念实施
+当前主目录中还有没有没有实施完的 effort，是否还有效，是否开发进度已经出现分叉？
+===== 2026-12-02 04:52 [680c8d19] p=04f75434 parallel-tickets 反馈原子概念实施
+顺手清理的那几样都做了吧
+===== 2026-12-02 04:54 [680c8d19] p=f9123b52 parallel-tickets 反馈原子概念实施
+删
+===== 2026-12-02 04:57 [680c8d19] p=6b055b04 parallel-tickets 反馈原子概念实施
+[Image #2] 在定义「派发」时，会话让我审核，但是我看不全定义，有 13 行内容被隐藏了
+===== 2026-12-02 04:58 [680c8d19] p=6b055b04 parallel-tickets 反馈原子概念实施
+[Image #2] 在定义「派发」时，会话让我审核，但是我看不全定义，有 13 行内容被隐藏了。我想知道 cc 有没有机制可以浏览显示不全的选项
+===== 2026-12-02 05:02 [680c8d19] p=2fa1076e parallel-tickets 反馈原子概念实施
+做 2
+===== 2026-12-02 05:02 [993a1628] p=e21050e2 草稿内容请求
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:
+The user wants to clarify these questions.
+    This means they may have additional information, context or questions for you.
+    Take their response into account and then reformulate the questions if appropriate.
+    Start by asking them what they would like to clarify.
+
+    Questions asked:
+- "要不要照右边这份新建「派发」特征、把定义写进标注？内容就是你 11-22 批过的读法和清单，每条下面挂着你的原话作出处。其中 4 处是我加的字（标了「会话加」）：第 1 种的「几天之内」「大半」、第 2 种的「回吐得多」、反证里的「或」——加「或」是因为 IXHL 07-25 收阳、但收盘比前一日低，CAPR 12-05 两样都占，所以写成占一样就算。同意这份不等于认了「大半」：GOVX 2022 两天急跌只吃掉 42%，你也把它看成第 1 种，这道题照旧留着。写进去以后 new_step 的买点不变。核对时没发现要你现在定的新问题，已有的两处冲突照旧留到下一轮问。"
+  (No answer provided)
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-02 05:02 [993a1628] p=27309f06 草稿内容请求
+请我完整贴出你的草稿
+===== 2026-12-02 05:04 [680c8d19] p=dd4b00c6 parallel-tickets 反馈原子概念实施
+另外还有一个通用问题：使用 AskUserQuestion 的场景中，是否一定要列出多个选项？有的时候可能你很肯定答案，只是找我确认你认为的答案，会不会为了凑选项数而硬编出其他几个选项？
+===== 2026-12-02 05:04 [680c8d19] p=dd4b00c6 parallel-tickets 反馈原子概念实施
+另外还有一个问题：AskUserQuestion 是否一定要列出多个选项？有的时候可能你很肯定答案，只是找我确认你认为的答案，会不会为了凑选项数而硬编出其他几个选项？
+===== 2026-12-02 05:06 [680c8d19] p=d38110d7 parallel-tickets 反馈原子概念实施
+写进 CLAUDE.md
+===== 2026-12-02 05:08 [993a1628] p=9bcacdd8 草稿内容请求
+同意
+===== 2026-12-02 05:10 [680c8d19] p=186cd741 parallel-tickets 反馈原子概念实施
+市场行为 在软件数据结构上和 特征 完全一致吗？除了内容之外，有没有额外的区别
+===== 2026-12-02 05:12 [680c8d19] p=2d30afe5 parallel-tickets 反馈原子概念实施
+但是特征的用法是给框赋值，但是市场行为怎么用？
+===== 2026-12-02 05:14 [680c8d19] p=819a12ab parallel-tickets 反馈原子概念实施
+语言中使用 [派发]，没有软件结构上的保证，会话会识别到它的定义吗
+===== 2026-12-02 05:16 [680c8d19] p=5a33f061 parallel-tickets 反馈原子概念实施
+你觉得是否应该仿照反馈中使用的「原子」，来规范化 feature 和 市场行为 的使用？因为原子也是在语言中使用的
+===== 2026-12-02 05:21 [680c8d19] p=f502e194 parallel-tickets 反馈原子概念实施
+写进 annotation-round 的规矩，将来是否能撤销
+===== 2026-12-02 05:21 [680c8d19] p=f502e194 parallel-tickets 反馈原子概念实施
+如果写进 annotation-round 的规矩，将来是否能撤销
+===== 2026-12-02 05:22 [680c8d19] p=8ed04763 parallel-tickets 反馈原子概念实施
+加上，带到期条件
+===== 2026-12-02 05:24 [993a1628] p=a86322a8 草稿内容请求
+[命令 /annotation-round] 新一轮反馈
+===== 2026-12-02 05:28 [680c8d19] p=f0991b6f parallel-tickets 反馈原子概念实施
+现在有没有什么实施票可以供我在另一台电脑上完成标注，而对换电脑这件事保持透明
+===== 2026-12-02 05:30 [680c8d19] p=0436715a parallel-tickets 反馈原子概念实施
+[命令 /human-ticket] 12 开工
+===== 2026-12-02 05:31 [680c8d19] p=81ec51a8 parallel-tickets 反馈原子概念实施
+推送一下 ~/.claude 仓库
+===== 2026-12-02 06:55 [993a1628] p=aeb3a9b3 草稿内容请求
+[答题] Your questions have been answered: "BMRA 2025-01-23（http://localhost:5171/#symbol=BMRA&date=2025-01-23&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="是", "SMMT 2023-01-12（http://localhost:5171/#symbol=SMMT&date=2023-01-12&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="不是", "TECX 2023-02-16（http://localhost:5171/#symbol=TECX&date=2023-02-16&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="不是", "OPEN 2025-08-21（http://localhost:5171/#symbol=OPEN&date=2025-08-21&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="不是". You can now continue with these answers in mind.
+===== 2026-12-02 07:26 [993a1628] p=d1b8573f 草稿内容请求
+[答题] Your questions have been answered: "XMAX 2025-11-03（http://localhost:5171/#symbol=XMAX&date=2025-11-03&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="不是", "MATH 2023-02-24（http://localhost:5171/#symbol=MATH&date=2023-02-24&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="是", "HODO 2025-09-15（http://localhost:5171/#symbol=HODO&date=2025-09-15&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="不是", "RRGB 2025-07-22（http://localhost:5171/#symbol=RRGB&date=2025-07-22&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="不是". You can now continue with these answers in mind.
+===== 2026-12-02 07:29 [993a1628] p=adab6e07 草稿内容请求
+[答题] Your questions have been answered: "KOSS 2024-05-24（http://localhost:5171/#symbol=KOSS&date=2024-05-24&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="是", "FNGR 2022-12-01（http://localhost:5171/#symbol=FNGR&date=2022-12-01&pattern=new_step&mode=compare）：在 compare 里看这天，这是你要的那种买点吗？后续走势也看得见，别按后来涨没涨判。"="不是". You can now continue with these answers in mind.
+===== 2026-12-03 21:39 [993a1628] p=d9e8bca7 草稿内容请求
+给我运行标注工具的命令
+===== 2026-12-03 21:52 [69e135b8] p=- 悬停文本 Ctrl+C 复制
+[命令 /mattpocock-skills:grill-me] [Image #1] 为界面中的所有悬停文本增加复制功能，如果出现悬停文本，则 ctrl +c 复制该悬停文本，优先于复制其他内容。
+我指出得悬停文本指的是所有深色背景的英文说明提示，为了追求表述准确性，软件采用英文说明，有的时候我想要翻译，所以需要复制下来。
+不包含 K 线主图上 tooltip，因为那不是说明文本
+===== 2026-12-03 21:53 [680c8d19] p=af455cdb parallel-tickets 反馈原子概念实施
+[Image #3] deny add  是啥意思？
+===== 2026-12-03 21:57 [69e135b8] p=2d737606 悬停文本 Ctrl+C 复制
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-03 21:57 [69e135b8] p=77fdc6d7 悬停文本 Ctrl+C 复制
+算了，我打算为整个软件设置一个悬停语言选项，支持英文/中文 切换
+===== 2026-12-03 21:59 [69e135b8] p=77fdc6d7 悬停文本 Ctrl+C 复制
+算了，改一下需求，我打算为整个软件设置一个悬停说明的语言选项，支持英文/中文 切换。只用来覆盖悬停说明，悬停说明中，即使切换了中文，如果特定的术语是英文，那么该术语保持英文
+===== 2026-12-03 22:00 [69e135b8] p=77fdc6d7 悬停文本 Ctrl+C 复制
+算了，改一下需求，我打算为整个软件设置一个悬停说明的语言选项，支持英文/中文 切换。
+只作用于覆盖悬停说明的语言而不涉及软件中的其他文字
+悬停说明中，即使切换了中文，如果特定的术语是英文，那么该术语保持英文
+===== 2026-12-03 22:02 [69e135b8] p=77fdc6d7 悬停文本 Ctrl+C 复制
+算了，改一下需求，我打算为整个软件设置一个悬停说明的语言选项，支持英文/中文 切换。
+只作用于覆盖悬停说明的语言而不涉及软件中的其他文字
+悬停说明的文字选择不覆盖术语的表示：如果术语是英文，那么即使文字说明选择中文，该术语仍保持英文；如果术语是中文，那么即使文字说明选择英文，该术语仍保持中文
+===== 2026-12-04 02:05 [69e135b8] p=a32f8d8c 悬停文本 Ctrl+C 复制
+[答题] The user answered: "悬停说明里的术语，切换语言时按哪种写法固定不动？
+问题在于：词表里不少术语的规范词是中文（事件、现象时段、切法、主图），但现在的英文说明里它们写作 event、stretch、cut、main chart，和界面上的按钮名一致。
+A：术语保持它现在在说明里的写法。现有说明绝大多数是英文，所以中文版里会是「这个 event 根本不该出现…」；英文版和今天一字不差。少数本来是中文的说明（K 线图上方几个按钮），里面的中文术语如「主图」在英文版里保持中文。代价：同一个概念在不同说明里可能一处写 main chart、另一处写主图。
+B：术语一律用词表的规范词。说法全局统一，但英文版也要改成「this 事件 should not be here…」这样，且和按钮上的 stretch 等字样对不上。"="我倾向于2，用词表的第一名称。但是需要对词表做进一步规范，如果一个术语同时有中文和英文，那么第一名称是英文。例如 event 是第一名称，事件 是第二名称。", "以后新增或修改的悬停说明，是否强制中英两版都写？
+强制：加一道自动检查，哪条说明缺一种语言测试就不过，保证切到中文时永远没有漏的；代价是以后每次改界面都要多写一版（由 cc 写，不耗你时间）。
+不强制：允许只写一种语言，缺的那种显示原文；时间久了中文模式下会逐渐混进英文说明。"="强制两版都写 (推荐)", "现有约 300 条说明的中文版由 cc 翻译。你想怎么把关翻译准不准？
+方式一：cc 翻译后再派一个独立的核对者逐条对照英文原文和术语规则检查；你在日常使用中碰到不准的再指出来改。不占你时间，但上线前你没看过。
+方式二：上线前把全部中英对照表贴给你逐条过目，你同意后再上线。最稳，但要读完约 300 条。"="独立核对+用中反馈 (推荐)". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.
+===== 2026-12-04 02:09 [69e135b8] p=d8047b28 悬停文本 Ctrl+C 复制
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-04 02:10 [69e135b8] p=cca3217d 悬停文本 Ctrl+C 复制
+我决定还是把术语的前后和翻译的使用进行解耦合比较好。只需要记住，翻译使用第一术语。至于第一术语是中文还是英文，不是咱们当前应该关心的，谁是第一术语不应该按语言来规定，而是用使用习惯。
+===== 2026-12-04 02:13 [69e135b8] p=f4334f10 悬停文本 Ctrl+C 复制
+好
+===== 2026-12-04 02:31 [ecd9ce0f] p=- hover-tip-language-toggle
+Implement the following plan:
+
+# 悬停说明中英切换（`tip: en | zh`）
+
+本 plan 中所有项目内路径均相对 repo root。前端路径简写：`ui/` = `path2_web_ui/src/`，`web/` = `path2_web/`。
+
+## 你回「好」之后我补定的几处（给用户看）
+
+- **原样透传的服务器报错不翻译**：标注文件读不了、数据目录缺失这类出错时，悬停里显示的是服务器原话（状态码加原始报错），没有结构可翻。所以 en 模式下这几种报错仍可能是中文。
+- **副图反馈带的悬停框**：它是「键: 值」排的数据框，键和 `pos sample inside` 这类短标签不翻，只有其中 `reason:` 后面那句后端说明跟着切换。
+- **在新 worktree 的新分支 `tip-lang` 上做**，做完提交但不合并，由你决定合不合。
+- **不改 CLAUDE.md**：只新建一个规则文件，以后有人改界面文件时它会自动带上「悬停说明要写中英两版」的规矩。
+
+## Context
+
+界面的悬停说明（主要是浏览器自带的深色悬停框，约 295 处、400–450 条不同文字）为了表述准确一直用英文写；用户有时想看中文。用户 2026-12-04 拍板的需求：
+
+1. 全软件加一个悬停说明的语言开关，en / zh。**只切换悬停说明**；按钮、字段名、表头、底部提示条、输入框占位文字等其他界面文字一律不变。
+2. **术语在中英两版里都写词表第一名称**，不管它是中文还是英文（例：词表 `path2/GLOSSARY.md` 的「事件 / event」第一名称是「事件」，所以英文版写 `this 事件 should not be here`；「node」第一名称是英文，中文版照写 node）。词表条目顺序不动，本次不调整。
+3. **以后新增或修改悬停说明必须中英都写**，加自动检查，缺一种语言测试就不过。
+4. 翻译把关：实施者翻译，再派独立核对者逐条检查；用户在使用中发现不准再指出。上线前不要求用户逐条过目。
+5. 早先提过的「Ctrl+C 复制悬停说明」已作废，不做。
+
+用户已同意的默认：
+- 开关放顶栏，写作 `tip: en | zh`，默认 en，记在浏览器里（刷新不丢）。
+- 原本是中文的悬停说明（TopBar、DetailSidebar、FinderList 等）补写英文版；en 模式下它们显示英文。
+- 后端给出的、会出现在悬停里的固定说明句子也出两版，同样受自动检查约束。
+- 翻译中碰到词表没有、但像本项目专有概念的词（如 LinesEditor 里的 block），先按普通词翻，最后列清单交用户决定要不要进词表（不改词表文件）。
+
+## 范围
+
+**包括**
+- 所有原生 `title` 悬停说明：静态 `title="…"` 约 133 处、绑定 `:title` 约 162 处、命令式 1 处（`ui/components/LinesEditor.vue` 的 `el.title = over ? ATOM_HINT : ''`），以及经 props 传进组件的说明（`CountButton` 的 `tip`、`CountParts` 的 `tips`、`ColumnEdge` 的 `closeTip/openTip`、`PatternPicker` 的 `title`、LinesEditor 的 `heads[].tag`）。
+- ECharts 悬停框里的**固定说明句子**：`ui/render/annotateLanes.ts` 里 `tips.push([...])` 的 4 句（如 `maybe drawn but not added; click ◂ to add`）；`ui/render/chart.ts` 的 band 头 `tagTip`（即 `ui/components/KlineChart.vue` 的 `APP_ONLY_TIP`）；`ui/render/feedbackStrip.ts` `feedbackTip`（副图反馈带，键值排的数据框）里**只有 `reason:` 的值**（后端说明句，走 `reason_bi`），键名与 `pos sample inside`、`shared: N places` 等短标签不翻。
+- 后端写的、出现在悬停里的固定句子（见下文「后端」）。
+
+**不包括**（数据或字段标签，不是说明）
+- K 线主图的 bar 悬停框、marker 悬停框（含其中的 Identity / Clauses / Attributes / Refs、组成 / 引用 / 被引 等标签）、`familySummary`、`PatternStatsTooltip.vue`、FinderList 的悬停弹框、`hitLabel`。
+- 悬停里显示的数据：用户写的特征定义与特征名、`mapping.yaml` 的 `notes`、反馈 note、judgment 等枚举值、日期、数字、文件名、诊断 where 规则（`TopologyControl` 的 `ruleText` 数据部分；其中文兜底 `(无类级阈值)` 属说明，要双语）。
+- 原样透传的 HTTP 错误正文（`ui/api.ts` 的 `HttpError.message`，显示在 `AnnotationNotices.vue` 的 `ann.loadError`、`FeedbackPage.vue` 的 `fb.error`）：它是状态行 + 后端原始报错，没有结构可翻，按数据处理（`rawTip`）。完工汇报里向用户说明这一处例外。
+- `placeholder`、`aria-label`、拖动后 2 秒的 `FB_HINT` 弹字、debug 菜单可见的 `hint` 文字。
+
+## 接口契约（各批共同遵守，先于实现定死）
+
+前端（新文件 `ui/i18n/tipText.ts`）：
+```ts
+export type TipLang = 'en' | 'zh'
+export interface Bi { readonly en: string; readonly zh: string }   // 一条悬停说明的两版
+export const tipLang: Ref<TipLang>                // 模块级 vue ref；默认 'en'
+export function setTipLang(l: TipLang): void      // 只在用户切换时写 localStorage
+export function bi(en: string, zh: string): Bi    // 任一版为空串即 throw（开发期错误，测试会炸）
+export function tipText(b: Bi | null | undefined): string   // 取当前语言；null → ''；传进普通字符串即 throw
+export function rawTip(s: string | null | undefined): string // 标记「这是数据、不翻译」；null → ''
+export function biJoin(parts: ReadonlyArray<Bi | string | null>, sep?: Bi | string): Bi
+  // 拼接：string 部分是数据，两版相同；null 跳过
+```
+- localStorage 键 `path2_web_ui.tip_lang.v1`，读写包 try/catch、失败静默（照 `ui/stores/panels.ts` 的做法）。**只在 `setTipLang` 改值时写**，store 建立时不写：`tests/components/FinderList.spec.ts:157-173` 和 `e2e/annotate-rally-random.spec.ts`（:90-96、:205、:224）比较前后的 storage 快照，建立时写默认值会让它们失败。
+- 不用 pinia：`render/`、`annotate/` 下的纯函数与 ECharts formatter 也要读语言，模块级 ref 最简单；测试里直接设 `tipLang.value` 并在 afterEach 复位。
+- **不缓存已取好语言的字符串**：Bi 一路传到显示那一刻才 `tipText()`。模板、computed 读 ref 自然响应；ECharts formatter 在悬停时调用、命令式 `el.title` 在 mousemove 时赋值，都会拿到当前语言，切换后下一次悬停即生效，不需要重建图表。
+- 没有说明时返回 `null`，不要写 `bi('', '')`。
+
+后端（新文件 `web/tip_text.py`）：`def bi(en: str, zh: str) -> dict[str, str]`，任一为空 `ValueError`。各接口**保留原字段原值不变**（Python 消费者 `web/annotation/round_checks.py`、skill 脚本、现有测试继续读它），新增同级 `<字段>_bi`，前端只读 `_bi`：
+
+| 接口 | 原字段（保留） | 新字段 |
+|---|---|---|
+| `GET /mappings` 每项 | `problem`、`session_problem` | `problem_bi`、`session_problem_bi`（原字段为 null 时也为 null） |
+| `GET /feedback/status` | 顶层 `reason`；`items[].reason` | `reason_bi`；`items[].reason_bi` |
+| 标注保存被拒（HTTP 400 `detail.reasons[]`） | `message` | `message_bi` |
+| `GET /annotations` 的 `fingerprint` | `local_error` | `local_error_bi` |
+
+原字段的值取自同一个 bi 对象里原来那种语言（英文来源的 `problem = b["en"]`，中文来源的 `message = b["zh"]`），文字只写一处。`ui/types.ts` 同步加这些可空字段（类型 `Bi | null`）。
+
+## 翻译规则（实施者与核对者都照此）
+
+开工前读两份词表的词头：`grep -n '^\*\*' path2/GLOSSARY.md path2_web/GLOSSARY.md`。词头形如 `**A / B / C**：`，**第一名称 = 第一个 ` / ` 之前的部分**；用顿号并列的词头（如 `点事件、span 事件`）每一项各自是第一名称。
+
+0. **以共用对照表为准**：第 1 步主会话写一张对照表（见执行步骤），各批与核对者一律照表；表里没有的情况再按下面规则判断，并在汇报里列出来由主会话补进表。
+1. **术语**：说明里某个词**按意思**指的是词表里的某个概念（不论现有说明用什么写法：别名、英文译法如 `main chart` 指「主图」、`feature` 指「特征」、`definition` 指「定义」），中英两版都写该词条的第一名称，原样照抄（中文第一名称在英文版里也写中文，如 `事件`、`现象时段`、`切法`、`主图`、`扫描`、`特征`、`定义`；英文第一名称在中文版里也写英文，如 `node`、`pattern`、`sample`、`band`、`hit`）。只在这个词作概念名使用时替换；同形的普通动词、形容词照普通词翻（如 `as the app cuts them` 里的动词 cut 不换成「切法」）。
+2. **界面标签**：说明里点名的按钮、页签、字段、按键（`deny`、`add`、`dates`、`+stretch`、`to stretch`、`Esc`、`Shift`、字段名等）照界面上显示的写，两版一样，即使它和某个术语同形。
+3. **插入的数据**（node 名、app 名、日期、数字、样本号、用户文字）两版原样不动。
+4. **其余的词**正常翻译。中文版用白话、短句、全角标点，语气参照现有的中文悬停说明；保留 `·`、`→`、`◂` 等符号。
+5. **同一句英文在各处必须译成同一句中文**（现有说明里有不少跨文件复制的句子，如 `missing before it can be saved`、`crosses sample date`、`maybe drawn but not added`、`not saved; reload the page and try again`、`pick the pattern it looks like`）。
+6. 原本是中文的说明，英文版按同样规则写，术语照第一名称（如中文说明里的「主图」在英文版仍写「主图」）。
+7. **词表外的专有词**（如 block、line、span 这类本项目界面概念）按普通词翻，并记进「词表候选清单」（词、出现位置、所选译法），完工时交给用户；**不改词表文件**。
+8. 现有英文版中因规则 1 需要改写的术语（如 event → 事件），en 版也随之改写——这是用户定的，不是误改。
+
+样例（`ui/components/LinesEditor.vue` 的 `DENY_HINT`）：
+- en：`deny: this 事件 should not be here at all (only that; its dates stay as the app cuts them). To say it should not count on its own but belong to the one before, move the end of the block before it over this one instead. Click again to take the deny back`
+- zh：`deny：这个事件根本不该出现在这里（只此一点；它的日期仍按 app 切出来的为准）。如果想说它不该单独算、而该归到前一个里，就把它前面那个块的末端拖过来盖住它。再点一次撤回 deny`
+
+## 迁移写法（按来源分类）
+
+- 静态 `title="文字"` → 脚本里定义 `const X = bi('…', '…')`，模板写 `:title="tipText(X)"`。
+- 文件内常量（如 `DENY_HINT`）→ 改成 `bi(…)`；模板 `tipText(DENY_HINT)`。
+- 拼字符串的函数 / computed（如 `addTitle()`、`statusTip`）→ 返回 `Bi | null`，在模板处 `tipText(...)`。
+- 条件式 → `tipText(cond ? A : B)` 或 `cond ? tipText(A) : ''`。
+- 数据 → `:title="rawTip(x)"`；数据外面套着固定句子的，用 `biJoin` 或带插值的 `bi(...)`。
+- 命令式 `el.title = over ? tipText(ATOM_HINT) : ''`。
+- 经 props 传的说明：prop 类型改为 `Bi`（`PatternPicker` 的 `title` prop 改名 `tip`，避免与原生 title 混淆），组件内部 `tipText()`；`CountButton` 的后缀 `; click to list these` 用 `biJoin` 接上。
+- 跨文件共用的说明函数改为返回 Bi：`ui/annotate/feedback.ts`（`tagHint`/`TAG_HINT`、`feedbackStatusTip`）、`ui/render/feedbackStrip.ts`（`feedbackTip`、`feedbackDaysLines`）、`ui/annotate/escLayers.ts`（`ESC_LAYER_TIP`）、`ui/annotate/lineHeads.ts`（`blockTitle`）、`ui/annotate/headCuts.ts`（`tagTitle`，经 `ui/stores/lineDraft.ts` 的 heads[].tag 进 LinesEditor）、`ui/render/selSnapshot.ts`（esc 片段 `up: …`、`clear`）、`ui/stores/view.ts`（`disabledReason`）、`ui/stores/directLinks.ts`（链接问题原因，喂 `AnnotationNotices.vue` 的 `urlTip`）。
+- ECharts：`annotateLanes.ts` 的 `tips` 改存 `Bi | null`，formatter 里 `tipText()`（`monoTip` 包装不变）；`chart.ts` 的 `tagTip` 若在建 option 时就成了字符串，改为传 Bi、在 formatter 里取。
+- **依赖英文措辞的代码要先改掉**：`ui/components/WalkStatusBar.vue:121` 用 `text.startsWith('into ')` 判断，和 `selSnapshot.ts` 拼的 esc 文字——改为传结构化标志 / 分段，不再靠字符串判断。
+- 不顺手合并跨文件重复的常量，原地翻译即可（规则 5 保证一致）。
+
+## 开关（`ui/components/TopBar.vue`）
+
+- 新增一组 `<div class="grp" data-testid="tip-group"><span class="key">tip</span>` + 两个按钮 `en`、`zh`，照 `mode` 组（:28-45）的 `class="entry"` + `on` / `off` 样式（等宽、黑字，按 `~/.claude/rules/ui-text-style.md`）；按钮 `data-testid="tip-en"` / `"tip-zh"`，点击调 `setTipLang`。放在 `ref` 组之后、`status` 之前。
+- 组本身的悬停说明也双语，例：en `language of the hover explanations (this one included); buttons, field names and terms stay as they are`；zh `悬停说明的语言（包括这一条）；按钮、字段名和术语不随之改变`。
+- TopBar 顶部注释（:81-97，含「看过什么一律不记」）补一句：`tip` 是设置、不是浏览记录，记在 localStorage。
+
+## 自动检查
+
+前端新测试 `path2_web_ui/tests/tip-text.coverage.spec.ts`（用 node `fs` 扫 `src/**/*.vue`、`src/**/*.ts`；项目里还没有扫源码的前端测试，这是第一个），违反即失败，失败信息写明改法（「固定说明用 `bi(en, zh)` + `tipText()`；数据用 `rawTip()`」），让以后的会话看报错就能自己改对：
+- R1：`.vue` 模板里不得有非空的静态 `title="…"`。
+- R2：每个 `:title` / `v-bind:title` 表达式必须含 `tipText(` 或 `rawTip(`。
+- R3：`tip` / `tips` / `close-tip` / `open-tip` 这几个说明类 prop 不得写成静态字符串（必须 `:` 绑定 Bi）。
+- R4：`.title =` 赋值与 `setAttribute('title'` 的右边必须含 `tipText(` 或 `rawTip(`。
+- R5：`bi(` 调用不得有字面空串参数。
+- R6：`rawTip(` 的参数不得是字符串字面量或模板字面量（防止把固定句子当数据绕过检查）；纯数据的拼接放进具名函数或变量再传。
+- 运行时兜底：`tipText` 收到普通字符串即 throw（vitest 不做类型检查，这条防 `tipText('…')` 漏网）。
+- 另写单元测试 `path2_web_ui/tests/i18n.tip-text.spec.ts`：`bi` 空串 throw、`tipText`/`rawTip`/`biJoin`、`setTipLang` 只在改值时写 localStorage、读到非法值回落 en。
+- ECharts 里的说明句子无法正则检查：在 `render.compare-layer` / `render.feedback-strip` 等已有测试里加 zh 用例，断言切到 zh 后悬停文字是中文版。
+
+后端新测试 `tests/path2_web/test_tip_text.py`：`bi` 空串报错；每个新 `_bi` 字段在至少一条现有出错路径上存在、两版非空、与原字段同一来源（原字段 == 对应语言版本）。
+
+TypeScript 的类型检查（`npx vue-tsc -b`，即 `npm run build` 的前半）不在 `.test-suite` 里：实施前先在 worktree 跑一次记下基线错误，完工后不得新增错误。
+
+## 后端改动
+
+- `web/tip_text.py`：`bi()`。
+- `web/mapping.py`：problem 句子（约 :139、:141、:238、:255、:261、:267、:276、:280，及 `read_mappings` 里 `pattern also mapped by app …`）与 `_session_problem`、`_verdicts_problem`（约 :173-218）改为先建 bi，再填原字段与 `_bi`。
+- `web/api.py`：`/feedback/status` 的 `reason`（约 :848、:850、:903）、`items[].reason`（约 :931，`f"{symbol}: {e}"`）；`_mappings_of` 的包装句同理。`items[].reason` 里的异常：`NoSymbol`（`web/app_run.py:62`，`pkl not found: …`）与 `BadSymbol`（`web/data.py:27`，`非法代码: …`）加一个 `tip` 属性存 bi；其他异常的 `str(e)` 是数据，两版相同。
+- `web/annotation/store.py`：`_reason(code, message, …)`（:586）改为 `_reason(code, en, zh, …)`，产出原 `message`（=中文版，保持现值）与 `message_bi`；约 20 个调用点（:594 起，另有 `web/api.py:834`）补英文版。`_local_fingerprint` 的 `local_error`（:551 固定句、:555 `str(e)`）同理。
+- 响应模型（pydantic 或 dict 构造处）同步加字段。前端消费处分两拨：
+  - 第 1 步（主会话）改：`ui/types.ts`、`ui/stores/appLink.ts`（`${app}: ${problem}` 拼接 → biJoin，对外给 Bi）、`ui/stores/directLinks.ts`、`ui/stores/feedback.ts`、`ui/annotate/feedback.ts` 的 `feedbackStatusTip`、`ui/render/feedbackStrip.ts` 的 `reason:` 行。它们按契约读 `_bi`，后端没写好之前对应字段为 undefined、显示为空，不影响其他批。
+  - 批 D 改：`ui/components/FeedbackPage.vue`（:3、:12、:56）、`ui/components/AnnotationNotices.vue`（:7 `fingerprintTip`、:53 `r.message` → `message_bi`）。TopBar 的 `modeTitle` 归批 C，只读 appLink 给出的 Bi。
+
+## 执行步骤（单 session；逐批派子代理实施，主会话统筹）
+
+**0. 开 worktree。** 主目录有用户未提交的改动、且用户可能正开着标注工具（主目录代码热更新会让半成品上屏），所以在 linked worktree 里做：
+```
+git worktree add ../Trade_Strategy-tip-lang -b tip-lang annotation-path2
+cd ../Trade_Strategy-tip-lang && bash ~/.claude/skills/worktree-prep/scripts/worktree_prep.sh && uv sync
+(cd path2_web_ui && npm ci)
+```
+`annotations/` 是指向主目录真实标注的软链：只读，不写。它被 git 忽略，`git status` 看不出改动，所以开工前给真实目录拍快照：`find -L annotations -type f -print0 | sort -z | xargs -0 sha256sum > <scratchpad>/annotations.before.sha`（`<scratchpad>` 用本 session 系统提示给出的 scratchpad 目录绝对路径），完工时同样再拍一次并 diff，必须一致。跑 `npx vue-tsc -b` 记基线。
+
+**1. 地基（主会话亲自做，其余批次都依赖它）。**
+- `ui/i18n/tipText.ts` + 单元测试；`ui/types.ts` 加契约字段；「后端改动」一节里归第 1 步的前端消费处。
+- **共用对照表** `<scratchpad>/tip-terms.md`（四个并行子代理看不到彼此的产出，术语一致不能只靠各自理解规则）：先通读全部现有悬停说明，写三部分——
+  1. 术语对照：现有说明里出现的每种写法（`event`、`main chart`、`feature`、`definition`、`stretch`、`cut`、`scan`……）→ 词表第一名称及所在词条行号；
+  2. 原样标签：保持界面显示写法的按钮 / 字段 / 按键清单，特别写明 `cut`、`stretch`、`feature` 等词哪些位置是标签、哪些是概念；
+  3. 重复句：每句跨文件重复的英文说明定一个中文译法。
+  这张表原文贴进每个批次子代理和核对者的 prompt。
+- TopBar 开关组（TopBar 其余说明留给批 C）。
+- 覆盖检查测试先写成「列出全部违规」，确认能抓到现状的约 300 处（之后各批逐步清零）。
+- 改所有跨文件共用的说明函数（见「迁移写法」那一串 `.ts` 文件）与收说明 prop 的组件（CountButton、CountParts、ColumnEdge、PatternPicker、LinesEditor heads[].tag 的类型），**连同它们在各处的调用点**一起改并翻译，让后面各批只碰自己文件内部。
+- 改掉依赖英文措辞的两处（WalkStatusBar、selSnapshot）。
+- 跑这些文件对应的测试。
+
+**2. 四批并行（文件互不相交，各派一个子代理）。** 每个子代理的 prompt 里放：本 plan 的「接口契约」「翻译规则」「迁移写法」三节原文、共用对照表原文、它负责的文件清单、「只改清单内文件；只改并只跑 vitest / pytest，不碰 e2e、不起 dev server」、`.claude/rules/tool-call-discipline.md` 文末的可粘贴片段，以及「对照表没覆盖到的术语 / 标签 / 重复句，和词表外专有词（规则 7），都列进汇报」。e2e 断言的修改和运行全部由主会话在四批交付后统一做（多个 e2e 文件横跨几批，且并行起 dev server 会抢端口）。
+- 批 A（反馈）：`FeedbackPanel.vue`、`LinesEditor.vue`、`CutPanel.vue`、`WalkStatusBar.vue`。
+- 批 B（标注面板）：`SamplePanel.vue`、`SampleDiagnose.vue`、`PatternPanel.vue`、`BoxPanel.vue`、`FeaturesPanel.vue`、`FeatureBlockView.vue`、`MemberChain.vue`、`FocusedSamplePanel.vue`、`SampleCard.vue`、`DefinitionField.vue`。
+- 批 C（原中文说明及其余）：TopBar 其余说明、`DetailSidebar.vue`、`FinderList.vue`、`WorkingCopyDrawer.vue`、`KlineChart.vue`（含 `APP_ONLY_TIP`；给「放大 / 缩小 / 复位」按钮补 `data-testid`）、`ParamsChip.vue`、`SidebarScanPanel.vue`、`ScanConfigDialog.vue`、`ScanResultDialog.vue`、`StopScanDialog.vue`、`ChartArea.vue`、`LeftPanel.vue`、`TopologyControl.vue`、`FailedAttemptsCard.vue`、`PatternPicker.vue` 内部静态说明、`CountButton.vue`、`ColumnEdge.vue` 内部的 `DRAG_TIP`。
+- 批 D（后端）：「后端改动」一节里的 Python 部分与 Python 测试，加 `AnnotationNotices.vue`、`FeedbackPage.vue`。
+- 各批更新自己文件对应的 vitest / pytest 断言。默认 en，所以只有「术语被改写的英文句」和「原中文说明」相关的断言会失败；已知要动的测试见下方「受影响测试」。
+- 批次交付后主会话：把各批报上来的对照表缺项补进表并统一改齐；覆盖检查测试转为严格模式，必须全绿；然后改并跑「受影响测试」里的 e2e 与新 e2e。
+
+**3. 独立核对翻译（新派一个只读子代理，不给它实施者的推理过程）。** 输入：两份词表、本 plan 的「翻译规则」、共用对照表，以及前后端全部 `bi(` 调用（让它自己 grep）。输出逐条问题清单：意思不符、术语没写第一名称（两个方向都查）、界面标签被改、同一英文句译法不一致、中文生硬、漏译。主会话逐条修，再合并四批与核对者记下的词表候选清单。
+
+**4. 全量验证**（见下）。
+
+**5. 提交。** 在 `tip-lang` 分支提交（提交前跑 `git diff --cached --name-only -z --diff-filter=AM | xargs -0 -r stat -c '%s %n' | awk '$1 > 1048576'` 必须为空；提交说明末尾加 `Claude-Session: https://claude.ai/code/session_01XubwzKBhtyf7bWwbuJcUZd`）。不合并、不开 PR，向用户报告分支名，由用户决定合并。
+
+**6. 文档（在第 5 步提交之前做，一起提交）。**
+- 新建 `.claude/rules/ui-tip-bilingual.md`，frontmatter `paths: ["path2_web_ui/src/**", "path2_web/**"]`，写明：悬停说明一律 `bi()` + `tipText()`、数据用 `rawTip()`、后端 `_bi` 同级字段约定、翻译规则 0–7 的精简版（对照表只在本次实施用，不入库；规则文件里写「术语按意思对到词表第一名称」）。以后改界面的会话读到这些文件时自动拿到规则。
+- 不改 `CLAUDE.md`：上面的规则文件按路径自动加载，已覆盖需要它的场景。
+
+## 受影响测试（先改这些）
+
+- vitest：`tests/components/FeedbackPanel.spec.ts`、`tests/components.feedback-page.spec.ts`、`tests/components.walk-status-bar.spec.ts`、`tests/stores.band-cut.spec.ts`、`tests/components.delete-undo-hints.spec.ts`（断言 en 版全小写，保留）、`tests/components.lines-editor-hints.spec.ts`、`tests/components/TopBar.mode.spec.ts`、`tests/components/scan-tier.spec.ts`、`tests/params-chip.spec.ts`、`tests/components.scan-result-dialog.spec.ts`、`tests/components.DetailSidebar-debug-card.spec.ts`、`tests/components/TopologyControl.spec.ts`、`tests/render.compare-layer.spec.ts`、`tests/render.feedback-strip.spec.ts`、`tests/annotate.head-cuts.spec.ts`（均在 `path2_web_ui/` 下）。
+- e2e（`path2_web_ui/e2e/`）：`subchart-band-zoom.spec.ts`、`fold-rows.spec.ts` 用 `title*="放大"` / `title*="复位"` 选按钮，**先改成 data-testid**；`annotate-feature-definition.spec.ts` 会抓整页 `[title]` 文字；另有 `annotate-samples`、`annotate-grouping`、`annotate-direct-links`、`band-cuts`、`feedback-atoms`、`feedback-cuts`、`feedback-deny-add`、`feedback-hints`、`feedback-lines`、`feedback-stretch`、`feedback-verdicts`、`feedback`、`sample-note` 断言具体悬停文字。
+- Python：`tests/path2_web/test_mapping.py`、`test_annotation_store.py`、`test_annotation_api.py`（原字段值若因术语规则改写才需要动）。
+
+## 验证
+
+1. 全量：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（在 worktree 根目录；含 pytest 与 vitest）。
+2. 类型检查：`cd path2_web_ui && npx vue-tsc -b`，错误数不超过第 0 步的基线。
+3. e2e：跑上面列的受影响 e2e，加新 spec `path2_web_ui/e2e/tip-lang.spec.ts`（照现有 e2e 起临时后端）：切到 zh → 断言 deny 按钮、TopBar 某按钮、标注轨悬停框的说明变成中文版；刷新 → 仍是 zh；切回 en → 恢复英文；并对 `[data-testid="tip-group"]` 截一张元素图（`scale: 'device'`）存到 scratchpad，交付时给用户看开关长相。
+4. 自查：改动文件里 grep `docs/research` 为空；`annotations/` 的前后 sha256 快照 diff 为空。
+
+## 交付时向用户汇报
+
+- 分支名 `tip-lang`，以及怎么看效果（切顶栏 `tip`）。
+- 词表候选清单（词、出现位置、所选译法），请用户逐个说进不进词表。
+- 例外：原样透传的 HTTP 错误正文没有翻译（理由见「范围」）。
+- en 模式下的可见变化：原中文说明变英文；英文说明里属于中文第一名称的术语改写成中文（举 2–3 个实例）。
+- 顶栏新标签 `tip` 也问一句要不要进 `path2_web/GLOSSARY.md`。
+- 顺带提一句（只告知、不动手）：`GLOSSARY-MAP.md`「命名规则」第 1 条写的是「英文名为规范名」，和用户 2026-12-04 说的「第一名称按使用习惯、不按语言定」不一致，等用户有空时再定怎么处理。
+
+## 已排除的方案
+
+- **vue-i18n 等库 / 集中翻译表**：只翻悬停说明一类文字，库的键名体系反而让说明和使用处分离；就地 `bi(en, zh)` 让两版和用处挨着，改界面时不会漏。
+- **把原生 title 全换成自绘提示框**：本需求只要求切语言，原生 title 足够，换框会改变全部提示的外观与时机。
+- **后端字段直接改成 `{en, zh}`**：会打断读这些字段的 Python 代码（`web/annotation/round_checks.py`、skill 脚本、大量测试），改为同级加 `_bi`。
+- **按语言统一调整词表条目顺序**：用户明确不做；翻译只认现有第一名称。
+
+
+If you need specific details from before exiting plan mode (like exact code snippets, error messages, or content you generated), read the full transcript at: /home/yu/.claude/projects/-home-yu-PycharmProjects-Trade-Strategy/69e135b8-0c04-423c-bab9-143fea90e5cd.jsonl
+
+If this plan can be broken down into multiple independent tasks, consider spawning named teammates with the Agent tool (pass a `name`) to parallelize the work.
+===== 2026-12-04 04:11 [ecd9ce0f] p=0df51fdf hover-tip-language-toggle
+都不进
+===== 2026-12-04 04:12 [ecd9ce0f] p=8a62d1fa hover-tip-language-toggle
+把 tip-lang 合并到 annotation-path2
+===== 2026-12-04 04:18 [ecd9ce0f] p=7c5443d5 hover-tip-language-toggle
+帮我关闭当前电脑中的 PyCharm，好像卡死了，关不掉
+===== 2026-12-04 04:20 [ecd9ce0f] p=7c5443d5 hover-tip-language-toggle
+这两处已经被我提交了
+===== 2026-12-04 04:21 [ecd9ce0f] p=f7ca3509 hover-tip-language-toggle
+[答题] Your questions have been answered: "tip-lang 的 3 个提交要压成一个再合进 annotation-path2，提交说明用哪种？推荐的版本是一行标题加四行要点，概括前后端、自动检查和规则文件；也可以只留标题一行。"="只留标题一行" selected preview:
+悬停说明中英切换：顶栏 tip: en | zh，全部悬停说明写成两版. You can now continue with these answers in mind.
+===== 2026-12-04 04:25 [ecd9ce0f] p=3b167ba3 hover-tip-language-toggle
+好
+===== 2026-12-04 07:18 [ecd9ce0f] p=7636ff65 hover-tip-language-toggle
+都删
+===== 2026-12-04 07:24 [ecd9ce0f] p=dfe0c802 hover-tip-language-toggle
+删
+===== 2026-12-04 07:41 [ecd9ce0f] p=4b68165c hover-tip-language-toggle
+[Image #2]我对反馈编辑面板中的 deny 和 add 有点疑问：
+1. 反馈难道不是默认负反馈，也就是对误检的 hit 提出质疑，如果是这样，那么应该默认 deny，为什么还要设置 deny 选项？
+2. add 是不是正反馈，但是既然反馈都是基于 hit，那么点击之处已经被 app 识别到了，那么没有 add 的必要啊
+===== 2026-12-04 20:40 [993a1628] p=2677ac24 草稿内容请求
+现在应该干啥
+===== 2026-12-04 20:42 [993a1628] p=b9c55dc7 草稿内容请求
+打开标注工具的命令是啥
+===== 2026-12-04 21:33 [680c8d19] p=1443af85 parallel-tickets 反馈原子概念实施
+这里有一点不理解：明明标注是针对 hit 的，为啥要对 node 做否认和补认
+===== 2026-12-04 21:38 [680c8d19] p=4dd5c0cd parallel-tickets 反馈原子概念实施
+但是反馈只能点在 hit 上，那么说明此处是被命中的，那么再点 add 岂不是多余？
+===== 2026-12-04 22:19 [680c8d19] p=494dfed9 parallel-tickets 反馈原子概念实施
+你说的 add 用途1，我的理解对不对：
+同一个买点日，用户认为可以包含两次不同的命中，但是 pattern 只命中了一次。add 就是指出另一种 node 组合的存在
+===== 2026-12-04 22:20 [680c8d19] p=494dfed9 parallel-tickets 反馈原子概念实施
+你说的 add 用途1，我的理解对不对：
+同一个买点日，用户认为可以包含两次不同的命中，但是 pattern 只命中了一次。add 就是指出另一种 node 组合的存在。因为单独加一个 node 是不可能构成选中的 hit 的，一个 hit 是多个 node 的组合，因此不会单独 add 一个 node，而是需要将所有构成该 pattern 的 node 都添加 add
+===== 2026-12-04 22:21 [680c8d19] p=494dfed9 parallel-tickets 反馈原子概念实施
+你说的 add 用途1，我的理解对不对：
+同一个买点日，用户认为可以包含两次不同的命中，但是 pattern 只命中了一次。add 就是指出另一种 node 组合的存在。因为单独加一个 node 是不可能构成选中的 hit 的，一个 hit 是多个 node 的组合，因此不会单独 add 一个 node，而是需要将所有构成该 pattern 的 node 都添加 add。 但是这样一来似乎很麻烦，不如直接添加一个同样本日的正样本
+===== 2026-12-04 22:21 [680c8d19] p=494dfed9 parallel-tickets 反馈原子概念实施
+你说的 add 用途1，我的理解对不对：
+同一个买点日，用户认为可以包含两次不同的命中，但是 pattern 只命中了一次。add 就是指出另一种 node 组合的存在。因为单独加一个 node 是不可能构成选中的 hit 的，一个 hit 是多个 node 的组合，因此不会单独 add 一个 node，而是需要将所有构成该 pattern 的 node 都添加 add。 但是这样一来似乎很麻烦，不如直接用正样本来添加
+===== 2026-12-04 22:36 [680c8d19] p=494dfed9 parallel-tickets 反馈原子概念实施
+你说的 add 用途1，我的理解对不对：
+同一个买点日，用户认为可以包含两次不同的命中，但是 pattern 只命中了一次。add 就是指出另一种 node 组合的存在。因为单独加一个 node 是不可能构成选中的 hit 的，一个 hit 是多个 node 的组合，因此不会单独 add 一个 node，而是需要将所有构成该 pattern 的 node 都添加 add。 但是这样一来似乎很麻烦，不如直接添加一个同样本日的正样本
+===== 2026-12-04 22:42 [680c8d19] p=03a55514 parallel-tickets 反馈原子概念实施
+「在同一天加正样本并没有用」为什么？当前标注工具的同一天的正样本只支持一种标注方式，而 app 却支持同日出现 hit 叠加，对么？
+===== 2026-12-04 22:45 [680c8d19] p=bc8d78f0 parallel-tickets 反馈原子概念实施
+但是在创建 app 之前，会话是要看标注方式的，从而获悉用户要的 dag。而和 app 结果的比较不需要。对么
+===== 2026-12-04 22:46 [ecd9ce0f] p=2236c63b hover-tip-language-toggle
+[Image #3] stretch 的功能是啥
+===== 2026-12-04 22:53 [680c8d19] p=02f0a16c parallel-tickets 反馈原子概念实施
+你的意思是说「在同一天加正样本并没有用」是在反馈阶段没用，但是在第一次标注，让会话创建 app 时是有用的，对么
+===== 2026-12-04 23:04 [680c8d19] p=8b241f3e parallel-tickets 反馈原子概念实施
+回到之前关于 add 按钮的问题，关于之前你的回答：
+「
+
+
+<pasted_content id="02af">
+add 和正样本回答的是两个不同的问题，不能互相替代：
+- 正样本说「该在这几天买」，管的是结果。会话核对的是这一版在这几天买了没有。
+- 补认说「app 该在这几天认出这个 node」，管的是错在哪一部分。会话核对的是这个 node 认没认出来。
+
+所以你设想的情况，在同一天加正样本并没有用。那天 app 本来就在买，正样本说「该买」等于没说什么新东西；而反馈说的又是「这里买有不对」，两者还互相矛盾。
+
+两者真正配合的场合是没买到的地方。在那里放一张正样本，说这几天该买；再在这张正样本的行首上 add 一个 step，说没买到是因为这里的阶跃没认出来。
+</pasted_content id="02af">
+
+」
+我有一些疑问：
+1. 对于现有 hit 的反馈，是否有必要使用 add？ 难道是为了反馈：虽然 hit 到了，但是 hit 的方式不对？
+2. 对于你说的添加正样本和 add 配合，我又不理解，既然正样本自带 box，为啥还要用 add 来指定 node? 是不是为了让后续的 round 充分利用之前已经创建的 app，而不是从头开始(box 是用来创建 node 的，后续 round 中既然已经有了 node，那就用更加精确的 node，而不用初始阶段反应粗略意图的 box)
+===== 2026-12-04 23:16 [680c8d19] p=e986aafc parallel-tickets 反馈原子概念实施
+需要一些解耦合：
+- 维度1，阶段： 初始标注(无 app) vs 反馈(已经有 app)
+- 维度2，是否命中：有 hit vs 无 hit
+分析这两个维度中 add 的作用，是否需要保留
+===== 2026-12-04 23:17 [680c8d19] p=e986aafc parallel-tickets 反馈原子概念实施
+需要一些解耦合：
+- 维度1，阶段： 初始标注(无 app) vs 反馈(已经有 app)
+- 维度2，是否命中：有 hit vs 无 hit
+分析这两个维度中 add 的作用，是否需要保留。也就是 2x2 种场景
+===== 2026-12-04 23:18 [680c8d19] p=e986aafc parallel-tickets 反馈原子概念实施
+需要一些解耦合：
+- 维度1，阶段： 初始标注(无 app) vs 反馈(已经有 app)
+- 维度2，是否命中：有 hit vs 无 hit
+分析这两个维度  2x2 种场景 中， add 和 正样本的作用。如何分工。是否多余。分析现有设计是否需要改进。
+===== 2026-12-05 00:17 [680c8d19] p=11b164bf parallel-tickets 反馈原子概念实施
+有 app、没买到：在正样本挂 add，说明「还该有另一次」是啥意思？连第一次都没有，谈何「另」？
+===== 2026-12-05 00:21 [680c8d19] p=03dced18 parallel-tickets 反馈原子概念实施
+「块」是啥？
+===== 2026-12-05 00:25 [680c8d19] p=03dced18 parallel-tickets 反馈原子概念实施
+第一种的作用是：允许用户把正样本的粒度精确到 node，对么？不光告诉会话这里应该有买点，还告诉会话这里应该有某个 event。对么
+===== 2026-12-05 00:27 [680c8d19] p=84d9ecbd parallel-tickets 反馈原子概念实施
+「有 app、买了」的情况下是不是应该取消 add，而直接用拖拽日期来反馈
+===== 2026-12-05 00:27 [680c8d19] p=84d9ecbd parallel-tickets 反馈原子概念实施
+「有 app、买了」的情况下是不是应该取消 add，而直接用拖拽日期来反馈。因为买了说明不缺 node，只是 node 位置不对
+===== 2026-12-05 00:29 [680c8d19] p=84d9ecbd parallel-tickets 反馈原子概念实施
+「有 app、买了」的情况下是不是应该取消 add，而直接用拖拽日期来反馈。因为既然都买了，那么 node 肯定存在，能反馈的情况就是没切对时段，但不存在缺失 node 的情况。对么
+===== 2026-12-05 00:37 [680c8d19] p=b834fb99 parallel-tickets 反馈原子概念实施
+「还该有另一次」我真的不理解。关于一个 hit，特定的 node 只应该有一次，所以两种情况：
+- 现在没有：使用 add 表示应该有
+- 现在有一个： 使用 stretch 表示切法不对
+
+我不理解什么叫「还该有一次」，难道一个 hit 要对应2个同类型 node 吗？
+===== 2026-12-05 00:40 [680c8d19] p=b37bb27e parallel-tickets 反馈原子概念实施
+开票
+===== 2026-12-05 00:41 [680c8d19] p=b37bb27e parallel-tickets 反馈原子概念实施
+另外，对于现有 hit 的反馈，是不是应该取消 add，只在正样本中保留 add?
+===== 2026-12-05 00:47 [680c8d19] p=ae54b1fc parallel-tickets 反馈原子概念实施
+「这里不能有 X」做 node：我觉得否定句和肯定句一样，都只是一种现象，用户只需要判断这个现象是否成立来判断就行。因此「这里不能有 X」做 node 并没有什么特殊性
+===== 2026-12-05 00:48 [680c8d19] p=22fd1a7c parallel-tickets 反馈原子概念实施
+开票
+===== 2026-12-05 00:52 [680c8d19] p=fd809616 parallel-tickets 反馈原子概念实施
+批准
+===== 2026-12-05 00:54 [680c8d19] p=30bd4691 parallel-tickets 反馈原子概念实施
+派 26
+===== 2026-12-05 01:01 [680c8d19] p=2de30ec1 parallel-tickets 反馈原子概念实施
+另外，给我解释一下 stretch 和 拨日期 有啥区别，我觉得都是用来反馈 node 识别的时段不准
+===== 2026-12-05 01:12 [680c8d19] p=e15ef85b parallel-tickets 反馈原子概念实施
+现象指的是什么，举个例子
+===== 2026-12-05 01:13 [680c8d19] p=e15ef85b parallel-tickets 反馈原子概念实施
+「派发」不是属于「市场行为」吗，也就是一种特征，为啥又被成为「现象」？这些术语是不是一个意思
+===== 2026-12-05 01:14 [680c8d19] p=9b506b6e parallel-tickets 反馈原子概念实施
+为什么不叫做「特征时段」，而引入「现象」这个新词
+===== 2026-12-05 01:26 [680c8d19] p=df270add parallel-tickets 反馈原子概念实施
+[Image #6] 但是为啥要把 stretch 的显示位置混到 node 中，很容易让人以为它是某个 node 名
+===== 2026-12-05 01:26 [680c8d19] p=d08a52bf parallel-tickets 反馈原子概念实施
+开票
+===== 2026-12-05 01:29 [680c8d19] p=8094d0e4 parallel-tickets 反馈原子概念实施
+[Image #7] 滚动完日期后，右侧出现 to stretch  和 ≠app 是什么意思
+===== 2026-12-05 01:32 [680c8d19] p=d5a64de0 parallel-tickets 反馈原子概念实施
+但我觉得这是增加模糊性的过度设计，应该所有操作都各司其职才对
+===== 2026-12-05 01:33 [680c8d19] p=d5a64de0 parallel-tickets 反馈原子概念实施
+但我觉得这是增加模糊性的过度设计，应该所有操作都各司其职才对。滚动日期就是滚动日期，声明现象时段就是声明现象时段，为什么要把一个操作划向另一个功能？
+===== 2026-12-05 01:36 [680c8d19] p=5c66d636 parallel-tickets 反馈原子概念实施
+批准
+===== 2026-12-05 06:17 [680c8d19] p=a12affc7 parallel-tickets 反馈原子概念实施
+[答题] Your questions have been answered: "Q04（不挡任何票）：补认现在只出现在正样本上。如果某只股票上有两张正样本，app 在这两天都什么也没认出来，那么同一个 node 只能存一份补认：你在第二张上看到的是第一张的日期，在第二张上点掉或重拖，改的也是第一张那份，会话也会把这份补认同时算到两张样本头上。A 的做法是让补认记下自己是哪一天的正样本说的，各管各的；顺带修好另一处毛病：把 node 从行首拿掉再挂回去后，原来那份补认认不回、点不掉。代价是另开一张票，改前后端认补认的办法，存储加一个可选的日期字段，需要改 spec 第 3 节两条和 D18。B 维持现状，只在悬停里说明，出错时没有任何提示。眼下 16 张正样本还没碰上这种情况。全文：.scratch/feedback-atom-concept-implementation/questions/Q04-refless-add-shared-across-samples.md"="按形状或样本日认 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-05 06:49 [680c8d19] p=91ec3c3a parallel-tickets 反馈原子概念实施
+现在在干啥
+===== 2026-12-05 06:50 [680c8d19] p=3e826c99 parallel-tickets 反馈原子概念实施
+批准
+===== 2026-12-05 07:53 [660d8d16] p=- annotation-round 标注反馈轮次
+[命令 /annotation-round] 新一轮反馈
+===== 2026-12-05 07:59 [680c8d19] p=636f9663 parallel-tickets 反馈原子概念实施
+原子能不能删除
+===== 2026-12-05 08:01 [680c8d19] p=5177a408 parallel-tickets 反馈原子概念实施
+经常需要「退回成普通文字」
+===== 2026-12-05 08:04 [680c8d19] p=c0aef924 parallel-tickets 反馈原子概念实施
+当我把光标移到原子前，出现了带有序号的提示，是什么功能
+===== 2026-12-05 08:04 [680c8d19] p=c0aef924 parallel-tickets 反馈原子概念实施
+当我把光标移到原子前，出现了带有序号的提示，是什么功能[Image #8]
+===== 2026-12-05 08:08 [680c8d19] p=02a4e808 parallel-tickets 反馈原子概念实施
+所以整行文字是会被保存的么？还是说临时查找这个原子被哪些整行使用
+===== 2026-12-05 08:11 [680c8d19] p=1e72267b parallel-tickets 反馈原子概念实施
+[Image #9] 如何删除下面误点击创建的 line 2
+===== 2026-12-05 08:13 [680c8d19] p=9f6732d6 parallel-tickets 反馈原子概念实施
+[Image #10] 如何在 Line 1 的原话中再加一个原子
+===== 2026-12-05 08:15 [680c8d19] p=10ba0c05 parallel-tickets 反馈原子概念实施
+我想让此处直接弹出原子下拉菜单来选择，怎么做
+===== 2026-12-05 08:16 [680c8d19] p=4b24ae49 parallel-tickets 反馈原子概念实施
+之前的设计是不是可以通过 [ 触发下拉菜单？
+===== 2026-12-05 08:17 [680c8d19] p=c94405be parallel-tickets 反馈原子概念实施
+加上，直接做，不用开票
+===== 2026-12-05 08:20 [660d8d16] p=21ef7dcc annotation-round 标注反馈轮次
+[Image #1] lines 中的一行称作什么
+===== 2026-12-05 08:21 [660d8d16] p=1af12467 annotation-round 标注反馈轮次
+deny 是说这个 hit 对应的选中 node 不该存在，对么？
+===== 2026-12-05 08:23 [660d8d16] p=a6d6a6d8 annotation-round 标注反馈轮次
+如果我既滚动了日期，由点击来 deny，代表什么
+===== 2026-12-05 08:31 [680c8d19] p=1821e8f0 parallel-tickets 反馈原子概念实施
+[Image #11] 我推断这是个「派发」，但是「派发」无法出现在推荐列表中，为什么
+===== 2026-12-05 08:36 [680c8d19] p=83563835 parallel-tickets 反馈原子概念实施
+有一个问题，这种输入无法让我知道「派发」已经是一个被充分定义过的市场行为，我不知道要不要附带一大堆解释。如果能否被提示出，「派发」已经被充分定义，也许我就不用写一整行的解释。所以我觉得两点改进：
+- 可以类似于 [ 那样显式的选择市场行为或特征
+===== 2026-12-05 08:38 [680c8d19] p=83563835 parallel-tickets 反馈原子概念实施
+有一个问题，这种输入无法让我知道「派发」已经是一个被充分定义过的市场行为，我不知道要不要附带一大堆解释。如果能否被提示出，「派发」已经被充分定义，也许我就不用写一整行的解释。所以我觉得两点改进：
+- 可以类似于 [ 那样显式的选择市场行为或特征。如果用户记得曾经创建过能够描述该问题的特征，用户可以直接选。
+- 如果已经被定义，那么在 line 的描述中用特殊符号标识，类似于原子那样。让用户知道这是被定义过的。
+你觉得是否有道理。否则对用来说很模糊
+===== 2026-12-05 08:38 [680c8d19] p=83563835 parallel-tickets 反馈原子概念实施
+有一个问题，这种输入无法让我知道「派发」已经是一个被充分定义过的市场行为，我不知道要不要附带一大堆解释。如果被提示出「派发」已经被充分定义，也许我就不用写一整行的解释。所以我觉得两点改进：
+- 可以类似于 [ 那样显式的选择市场行为或特征。如果用户记得曾经创建过能够描述该问题的特征，用户可以直接选。
+- 如果已经被定义，那么在 line 的描述中用特殊符号标识，类似于原子那样。让用户知道这是被定义过的。
+你觉得是否有道理。否则对用来说很模糊
+===== 2026-12-05 08:40 [680c8d19] p=318fca3f parallel-tickets 反馈原子概念实施
+[命令 /mattpocock-skills:grill-me] 思考一下
+===== 2026-12-05 08:46 [680c8d19] p=c8237ee2 parallel-tickets 反馈原子概念实施
+[答题] The user answered: "原话里写到一个特征的名字（比如「派发」），怎样才算「点了这个特征」并被标出来？现状是：会话读反馈时照字面找名字，一字不差就算。你现在有 7 个特征，其中「派发」有 845 字的分段定义，「放量」「新平台有很长下影线」还没写定义，「放量」又是个常用词。"="照字面自动认 (推荐)", "打 `[` 弹出的列表里放什么？现在只列原子。你提出想能像挑原子那样，显式挑一个建过的特征或市场行为。"="原子和特征的区别是不是：原子只是为了节约输入的模版，没有背后的定义；而特征有背后的定义". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.
+===== 2026-12-05 08:47 [680c8d19] p=7527b381 parallel-tickets 反馈原子概念实施
+可以，但是[ 触发的原子和特征要分成两列
+===== 2026-12-05 08:49 [660d8d16] p=50b2ade3 annotation-round 标注反馈轮次
+[Image #2] 如何把刚才 to atom 设置的原子退回普通文字
+===== 2026-12-05 08:50 [680c8d19] p=f95ad367 parallel-tickets 反馈原子概念实施
+[答题] Your questions have been answered: "哪些特征名在原话里要画下划线？你的 7 个特征里，「放量」和「新平台有很长下影线」还没有写定义。会话读的时候，没定义的特征名也算点了名，只是没有定义可以带上。"="都标，有无定义分两种线 (推荐)", "特征名出现在原子里面时（比如原子「持续放量」里的「放量」，或者把「疑似派发」整个标成原子），算不算点了这个特征？现状是会话照字面找，原子里的也算。"="算，原子里也画线 (推荐)", "这次改动（原话里给特征名画线、`[` 列表分原子和特征两列）怎么做？它只改前端页面，不改存储；上一个 `[` 触发字的改动还没提交，改的是同一块代码。"="这个会话直接做 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-05 08:53 [660d8d16] p=16fa251b annotation-round 标注反馈轮次
+暂时不打算写反馈，我要完善功能
+===== 2026-12-05 08:53 [680c8d19] p=aa68edf2 parallel-tickets 反馈原子概念实施
+做
+===== 2026-12-05 08:59 [680c8d19] p=58989db4 parallel-tickets 反馈原子概念实施
+原子中包含的特征的下划线会不会被原子下边框挡住从而看不出特征
+===== 2026-12-05 09:05 [660d8d16] p=480b1f72 annotation-round 标注反馈轮次
+[命令 /mattpocock-skills:grill-me] 能不能加一个删原子按键(也许是两个)，包括两个功能：
+- 将本处退回普通文字
+- 彻底从原子库删除，其他反馈中都退回普通文字，但是这个功能需要列出该原子有几处使用
+===== 2026-12-05 09:07 [660d8d16] p=480b1f72 annotation-round 标注反馈轮次
+[命令 /mattpocock-skills:grill-me] 能不能加一个删原子按键(也许是两个)，包括两个功能：
+- 将本处退回普通文字
+- 彻底从原子库删除，其他反馈中都退回普通文字，但是这个功能需要列出该原子有几处使用
+===== 2026-12-05 09:11 [660d8d16] p=3eb3729d annotation-round 标注反馈轮次
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:
+The user wants to clarify these questions.
+    This means they may have additional information, context or questions for you.
+    Take their response into account and then reformulate the questions if appropriate.
+    Start by asking them what they would like to clarify.
+
+    Questions asked:
+- "「把这一处退回普通文字」做成什么样？现在光标贴着原子时 `to atom` 按钮是灰的。一种做法是让这同一个按钮在光标贴着原子时变成 `to text`，点它（或按 Alt+M）就把这个原子退回普通文字，字保留，Ctrl+Z 可以撤回。另一种是另加一个常驻按钮。"
+  Answer: 同一个按钮变身 (推荐)
+- "「彻底删除这个原子」的入口放在哪？点了之后先列出这个原子用在哪几处（股票、日期、是反馈还是正样本），你确认后才把各处都退回普通文字，字都保留。"
+  (No answer provided)
+- "彻底删除后要不要能撤回？它会一次改写所有用到这个原子的记录，面板里的 Ctrl+Z 管不到。删错了的话，只能去各处重新选中那几个字再标一遍。"
+  (No answer provided)
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-05 09:14 [680c8d19] p=9faaada7 parallel-tickets 反馈原子概念实施
+[命令 /mattpocock-skills:grill-me] 能不能加一个删原子按键(也许是两个)，包括两个功能：
+- 将本处退回普通文字
+- 彻底从原子库删除，其他反馈中都退回普通文字，但是这个功能需要列出该原子被几处使用。
+- 也许还应该为上一条添加一个导航功能，让用户可以比较使用同一个原子的走势是否类似。但是要支持回退。在界面顶部设置导航的前进回退按钮
+===== 2026-12-05 09:19 [660d8d16] p=480b1f72 annotation-round 标注反馈轮次
+[Image #3] 反馈窗口下面的这行是啥意思
+===== 2026-12-05 09:21 [680c8d19] p=74feede6 parallel-tickets 反馈原子概念实施
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:
+The user wants to clarify these questions.
+    This means they may have additional information, context or questions for you.
+    Take their response into account and then reformulate the questions if appropriate.
+    Start by asking them what they would like to clarify.
+
+    Questions asked:
+- "「把一个原子在所有地方都退回普通文字」的入口放在哪？现状：侧栏的 feedback 页已经按原子分组，组头写着这个原子标了几处，组里逐处列出股票和日期。比如「持续阴跌」现在有 11 处。"
+  Answer: 侧栏那一组的组头上 (推荐)
+- "你会在什么时候去比较「用同一个原子的几处走势像不像」？这决定要不要处理没存的草稿。现状：写反馈的面板开着时换股票，面板会关掉，没存的字会丢。"
+  (No answer provided)
+- "顶部的前进、回退按钮记哪些跳转？"
+  (No answer provided)
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-05 09:23 [680c8d19] p=e2c4b0fb parallel-tickets 反馈原子概念实施
+我之前忘了侧栏有 feedback tab，可以直接导航到同原子的使用处。请你从第一性原理设计交互，让我在写新反馈时可以导航到同原子，还能回来
+===== 2026-12-05 09:24 [680c8d19] p=e2c4b0fb parallel-tickets 反馈原子概念实施
+我之前忘了侧栏有 feedback tab，可以直接导航到同原子的使用处。请你从第一性原理触发，贴合用户心理和使用场景，设计交互，让我在写新反馈时可以导航到同原子，还能回来
+===== 2026-12-05 09:32 [680c8d19] p=fceb829b parallel-tickets 反馈原子概念实施
+我希望这个小 K 线图可以移动，拖拽调整大小，鼠标滚轮可以放大缩小(复用主图)
+===== 2026-12-05 09:34 [680c8d19] p=25002a13 parallel-tickets 反馈原子概念实施
+[答题] Your questions have been answered: "顶部的前进、回退按钮还要不要做？有了对照窗以后，写反馈时不用离开当前的图；回头审一组时，侧栏 feedback 页那一组本身就能点到任何一处。"="先不做 (推荐)", "点「全部退回普通文字」时，改哪些地方？侧栏那一组只列当前 pattern 的反馈，但原子是跨 pattern 共用的，正样本的 note 里也能用。比如「稳定」现在有 4 处：2 条反馈、2 张正样本，侧栏那一组里只看得到反馈的 2 处。"="所有用到它的地方 (推荐)", "这三样（这一处退回普通文字、全部退回普通文字、对照窗）怎么做？对照窗是一个新组件，拖动、缩放都要在真实浏览器里测；而上两次直接改的东西（`[` 触发字、特征名画线）还没提交。"="开票派执行者 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-05 09:36 [680c8d19] p=4076b843 parallel-tickets 反馈原子概念实施
+确认
+===== 2026-12-05 09:37 [660d8d16] p=1c438e88 annotation-round 标注反馈轮次
+为啥是共用的，我明明选中这个 hit 然后写反馈
+===== 2026-12-05 09:41 [680c8d19] p=0b41e533 parallel-tickets 反馈原子概念实施
+批准，实施 agent 用 opus
+===== 2026-12-05 09:44 [660d8d16] p=a6cbd897 annotation-round 标注反馈轮次
+[命令 /mattpocock-skills:grill-me] 为 features 和 feedback tab 增加条目的收起展开
+===== 2026-12-05 09:49 [660d8d16] p=0b384c02 annotation-round 标注反馈轮次
+[答题] The user answered: "features 页（每个特征一块：名字、用量、定义）和 feedback 页（每个原子或每行话一组：组头加下面各处）打开时，条目默认是收起还是展开？这决定你每次进这两页先看到「一列标题」还是「全部内容」。"="做成 local storage", "条目收起后，标题那部分留多少？features 页的标题就是名字那一行，本来就短；差别主要在 feedback 页里「按整行话成的组」和旧反馈的组，它们的标题是一整段原话，可能有好几行。"="标题照原样全文显示", "你在图上点中一条反馈的记号时，它在 feedback 页所属的组如果是收起的，页面该怎么办？注意一处反馈的原话里有几个原子，它就同时在几组里。"="不展开，只在组头做记号 (推荐)", "两页的页头要不要各加一个「全部收起 / 全部展开」的按钮？"="做". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.
+===== 2026-12-05 09:52 [660d8d16] p=27a80124 annotation-round 标注反馈轮次
+[答题] Your questions have been answered: "feedback 页的组收起后，组里各处那几行的底色（朱红 = 还在买、浅黄 = 还没评、浅蓝 = 改好了）就看不到了，只剩组头的 places / matched / unjudged 三个数。收起的组头要不要补一个颜色记号，让你不读数字也能一眼看出哪些组还有事？"="不加，只看数字", "features 页的特征收起后只剩名字和用量，看不出它的定义写没写。要不要在定义还空着的特征标题上加一个记号？"="做". You can now continue with these answers in mind.
+===== 2026-12-05 10:01 [660d8d16] p=a1979838 annotation-round 标注反馈轮次
+另外一个会话正在实施 .scratch/feedback-atom-concept-implementation 29 30 两张票。当前任务是否和那两张票有冲突
+===== 2026-12-05 10:01 [660d8d16] p=a1979838 annotation-round 标注反馈轮次
+另外一个分支正在实施 .scratch/feedback-atom-concept-implementation 29 30 两张票。当前任务是否和那两张票有冲突
+===== 2026-12-05 10:04 [660d8d16] p=5c3c3a34 annotation-round 标注反馈轮次
+写成文件留着
+===== 2026-12-05 10:04 [660d8d16] p=ad6b76ba annotation-round 标注反馈轮次
+那不如直接等那边做完你再开始
+===== 2026-12-05 10:16 [680c8d19] p=9284137a parallel-tickets 反馈原子概念实施
+这边的实施票都结束后，给会话“折叠侧栏”发消息，让它开始做“折叠侧栏”
+===== 2026-12-05 22:59 [a538af62] p=- annotation-round 标注轮次
+[命令 /annotation-round] 新一轮
+===== 2026-12-05 23:02 [a538af62] p=- annotation-round 标注轮次
+[命令 /annotation-round] 新一轮反馈
+===== 2026-12-05 23:02 [a538af62] p=5b37b4e2 annotation-round 标注轮次
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-05 23:03 [a538af62] p=e6e945de annotation-round 标注轮次
+[答题] Your questions have been answered: "上次（12-02）我从这一版 app 在全部股票上的买点里抽了 10 个你没标过的，你答了 7 个「不是」：SMMT 2023-01-12、TECX 2023-02-16、OPEN 2025-08-21、XMAX 2025-11-03、HODO 2025-09-15、RRGB 2025-07-22、FNGR 2022-12-01。这 7 处现在都还没有反馈。我接下来会把你现在的标注和 app 的买点记一份作为这一轮的对照，记完之后再写的反馈只能进下一轮。这 7 处要不要先在 compare 里写上哪里不像，再开始这一轮？（链接形如 http://localhost:5171/#symbol=SMMT&date=2023-01-12&pattern=new_step&mode=compare，换股票和日期即可）"="我先去写，写完叫你 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-05 23:06 [680c8d19] p=c4f82292 parallel-tickets 反馈原子概念实施
+[Image #12] places 弹出如图，并不是 K线图，我怎么看
+===== 2026-12-05 23:09 [680c8d19] p=f7b3cc03 parallel-tickets 反馈原子概念实施
+几个疑问：
+- [Image #13] 这是什么，有什么作用？
+- [Image #14] 我要看的是大阴线，为啥列出这支股票的其他原子？还有下面一大串 plateau 有啥用
+===== 2026-12-05 23:13 [680c8d19] p=e3367dd3 parallel-tickets 反馈原子概念实施
+[命令 /mattpocock-skills:grill-me] 能不能给我更加图形化的表达，直接画出使用原子股票的K线图，标出这个原子指代的K线中的范围。减少文字，我用这个小图主要是看其他被该原子描述的走势。
+===== 2026-12-05 23:14 [680c8d19] p=e3367dd3 parallel-tickets 反馈原子概念实施
+[命令 /mattpocock-skills:grill-me] 能不能给我更加图形化的表达，直接画出使用原子股票的K线图，标出这个原子指代的K线中的范围。
+减少文字，我用这个小图主要是看其他被该原子描述的走势。
+减少无效信息，比如该股票使用的其他原子，比如 plateau 的横线。
+尽量让K线图占比最大
+===== 2026-12-05 23:14 [680c8d19] p=e3367dd3 parallel-tickets 反馈原子概念实施
+[命令 /mattpocock-skills:grill-me] 能不能给我更加图形化的表达，直接画出使用原子股票的K线图，标出这个原子指代的K线中的范围。
+减少文字，我用这个小图主要是看其他被该原子描述的走势。
+减少无效信息，比如该股票使用的其他原子，比如 plateau 的横线。
+让K线图占比尽量大
+===== 2026-12-05 23:49 [680c8d19] p=6f191386 parallel-tickets 反馈原子概念实施
+[答题] The user answered: "小图上「这个原子指的范围」标哪一段？先说一个查到的事实：现有 24 行含原子的原话里，没有一行声明过现象时段；19 行挂了行首 node，5 行什么都没挂。所以眼下数据里没有「大阴线精确在哪几天」，最接近的是那一行行首 node 的范围（例如 CPOP 那句挂的 new_plat，大阴线就落在它里面，却在反馈日期范围之外）。"="逐级退 (推荐)", "对照窗里文字留多少？现在是页头两行加整条反馈的全部原话。"="页头一行 + 一句原话 (推荐)", "这次改动由谁做？它要重写对照窗的显示、改 spec 里「对照窗」的条文、重写现有的真实浏览器测试。"="本会话直接改，我已经关闭我的工具". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.
+===== 2026-12-06 00:07 [680c8d19] p=3f302f4b parallel-tickets 反馈原子概念实施
+[Image #15] 这个小K线图叫什么，让它位于最上层
+===== 2026-12-06 00:09 [680c8d19] p=71309a71 parallel-tickets 反馈原子概念实施
+进词库
+===== 2026-12-06 00:14 [680c8d19] p=a96120d8 parallel-tickets 反馈原子概念实施
+反馈窗口的行首的 deny 按钮是不是说当前这个 node 不应该存在？
+===== 2026-12-06 00:24 [680c8d19] p=a96120d8 parallel-tickets 反馈原子概念实施
+能不能在反馈面板中一行已经写完原话的 line 添加 node 或 stretch，或者两者都添加。现在的行为是，只要原话写完，再点击 node 或 stretch，都会创建一个新 Line，而不是叠加在当前 line 中。[Image #16]
+===== 2026-12-06 00:27 [680c8d19] p=a96179d9 parallel-tickets 反馈原子概念实施
+我觉得这么判定，光标要是不在当前 line 的输入框中，则点 node、点 +stretch 都新建 line
+===== 2026-12-06 00:28 [680c8d19] p=a96179d9 parallel-tickets 反馈原子概念实施
+我觉得可以这么判定：只要光标不在当前 line 的输入框中，则点 node、点 +stretch 都新建 line。如果要给当前 line 添加 node 或 stretch，必须把光标留在输入框(随时可打字的状态)。你觉得如何
+===== 2026-12-06 00:31 [680c8d19] p=ee7c1c0c parallel-tickets 反馈原子概念实施
+Shift+Enter
+ +line
+都做，直接在本会话做
+===== 2026-12-06 00:42 [680c8d19] p=04a40c91 parallel-tickets 反馈原子概念实施
+原子是和 node 绑定的吗
+===== 2026-12-06 00:44 [a538af62] p=8cf97b65 annotation-round 标注轮次
+如果我觉得这其中的一些之前认为的反例中其实有一些可以被视作 pattern 的买点，如何反悔
+===== 2026-12-06 00:56 [680c8d19] p=d6a576d3 parallel-tickets 反馈原子概念实施
+能不能编辑现有原子的文字，并应用到所有使用该原子的地方？
+===== 2026-12-06 00:59 [680c8d19] p=f544729b parallel-tickets 反馈原子概念实施
+那也许应该增加一个从反馈面板 Line 中选中原子，然后导航到侧栏相应条目的功能，这样就不用再去侧栏翻找该原子
+===== 2026-12-06 01:01 [680c8d19] p=4ec5816c parallel-tickets 反馈原子概念实施
+另外我想知道原子的文字语义是否会对会话的翻译产生影响，还是说它只是一个名称，叫什么无所谓？
+===== 2026-12-06 01:04 [680c8d19] p=3d959391 parallel-tickets 反馈原子概念实施
+直接在本会话做
+===== 2026-12-06 01:16 [680c8d19] p=d1e8857c parallel-tickets 反馈原子概念实施
+一起提交
+===== 2026-12-06 01:20 [680c8d19] p=bc8de01f parallel-tickets 反馈原子概念实施
+有一个矛盾：
+原子的文本就是其语义本身(不像特征，包含 名称 + 定义)，需要精确的语义描述。
+但是它又是一个需要能够在列表里列出来的条目，需要简短
+===== 2026-12-06 01:24 [680c8d19] p=3a3fc0da parallel-tickets 反馈原子概念实施
+从数据结构上看，我能不能理解为原子是特征的特例(不包含定义的特征)，特征的作用完全可以囊括原子的作用
+===== 2026-12-06 01:24 [680c8d19] p=3a3fc0da parallel-tickets 反馈原子概念实施
+从数据结构上看，我能不能理解为原子是特征的特例，特征的作用完全可以囊括原子的作用
+===== 2026-12-06 01:24 [680c8d19] p=3a3fc0da parallel-tickets 反馈原子概念实施
+我能不能理解为原子是特征的特例，特征的作用完全可以囊括原子的作用
+===== 2026-12-06 01:34 [680c8d19] p=759a24f9 parallel-tickets 反馈原子概念实施
+如果将原子统一成一种特征，原话中是不是不再会出现原子嵌套特征的歧义，特征不会再被按字面匹配误引用，而是可以精准由用户控制引用
+===== 2026-12-06 01:34 [680c8d19] p=759a24f9 parallel-tickets 反馈原子概念实施
+如果将原子统一成一种特征，原话中是不是不再会出现特征被按字面匹配误引用，而是可以精准由用户控制引用。
+===== 2026-12-06 01:35 [680c8d19] p=3e3060a7 parallel-tickets 反馈原子概念实施
+如果将原子统一成一种特征，原话中是不是不再会出现特征被按字面匹配误引用，而是可以精准由用户控制引用。
+===== 2026-12-06 01:38 [680c8d19] p=d17d7379 parallel-tickets 反馈原子概念实施
+我觉得可以同时使用：主动引用 + 自动匹配
+关键是要增加一个对自动匹配退出标记的功能。
+你觉得呢
+===== 2026-12-06 01:41 [680c8d19] p=055b20dd parallel-tickets 反馈原子概念实施
+但是我觉得从本质上说，原子，特征，市场行为 都是一种东西，就是“描述某种K线走势的语义”，你觉得呢
+===== 2026-12-06 01:43 [680c8d19] p=e774fd0f parallel-tickets 反馈原子概念实施
+我能不能开一个新的 effort 把原子这个定义取消，同时在标注中也统一使用特征，包括侧栏也使用特征来归类 feedback
+===== 2026-12-06 01:45 [680c8d19] p=e774fd0f parallel-tickets 反馈原子概念实施
+我能不能开一个新的 effort 把原子这个定义取消，同时在标注中也统一使用特征，包括侧栏也使用特征来归类 feedback. 并且如果有必要的话，可以对侧栏 feature 的条目进行分类。也就是说 特征 可以用户标注 box，也可以用于写反馈原话。因为本质上，box 和 反馈 要的都是走势的语义。
+===== 2026-12-06 01:46 [680c8d19] p=fb38e83c parallel-tickets 反馈原子概念实施
+另外我想知道这种数据结构的统一对整个标注系统是不是一件好事
+===== 2026-12-06 01:48 [680c8d19] p=76fbb99e parallel-tickets 反馈原子概念实施
+特征池的内容增加，会不会让会话的检索复杂度上升，因为以前分开原子和特征，那么在算法上就是分治法检索，可能复杂度会低。
+===== 2026-12-06 01:48 [680c8d19] p=76fbb99e parallel-tickets 反馈原子概念实施
+特征池的条目增加，会不会让会话的检索复杂度上升，因为以前分开原子和特征，那么在算法上就是分治法检索，可能复杂度会低。
+===== 2026-12-06 01:51 [680c8d19] p=dcf687cf parallel-tickets 反馈原子概念实施
+既然要分别对待，那么合并还有意义吗
+===== 2026-12-06 01:55 [680c8d19] p=779a2946 parallel-tickets 反馈原子概念实施
+那现在开始做
+===== 2026-12-06 01:55 [680c8d19] p=779a2946 parallel-tickets 反馈原子概念实施
+那现在开始做，如何开始
+===== 2026-12-06 01:56 [680c8d19] p=779a2946 parallel-tickets 反馈原子概念实施
+[命令 /mattpocock-skills:wayfinder] 现在开始创建 effort
+===== 2026-12-06 02:03 [680c8d19] p=a700d4e2 parallel-tickets 反馈原子概念实施
+批准
+===== 2026-12-06 02:25 [680c8d19] p=bbc6134f parallel-tickets 反馈原子概念实施
+批准
+===== 2026-12-06 02:29 [680c8d19] p=38b5f311 parallel-tickets 反馈原子概念实施
+把那两处现有问题修掉
+===== 2026-12-06 02:38 [680c8d19] p=682c073c parallel-tickets 反馈原子概念实施
+[答题] Your questions have been answered: "第一处已修好并提交（提示清单里特征的处数，现在和原话画线是同一条认法）。第二处「页面只认特征现在的名字，会话还认改名前的旧名」要不要现在修？查下来的事实：① 现在没有任何特征改过名，所以今天页面和会话看到的完全一样，这个差异只在将来给特征改名后才会出现；② 会话的旧名是从「这个 pattern 以前各轮定格时的名字」来的，页面不分 pattern、也读不到轮次文件，要照抄就得给页面后端新开一条读轮次文件的路，还得先定「按哪个 pattern 的轮次算」；③ 新 effort 里那张待定的票「会话把什么当成点了一个特征」正要重定这条认法，现在做的多半要按它的结论重写。"="留给那张票定 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-06 02:40 [680c8d19] p=f79d762e parallel-tickets 反馈原子概念实施
+推送 annotation-path2
+===== 2026-12-06 02:40 [680c8d19] p=0a0a7f9e parallel-tickets 反馈原子概念实施
+本 effort 是否负责特征的标准化
+===== 2026-12-06 02:43 [680c8d19] p=e92caa2a parallel-tickets 反馈原子概念实施
+是否需要对特征进行分类，比如说一个特征数据结构根据其使用场景不同有不同的属性
+===== 2026-12-06 02:44 [680c8d19] p=e92caa2a parallel-tickets 反馈原子概念实施
+是否需要对特征的数据结构进行继承和扩展？比如说特征是一个基类，包含子类。或者特征是一个带有某些属性的数据结构，一个特征实例根据其使用场景不同有不同的属性
+===== 2026-12-06 02:46 [680c8d19] p=6d6b8d22 parallel-tickets 反馈原子概念实施
+那如果特征之间没有墙，遍历的复杂度是否会变大
+===== 2026-12-06 02:47 [680c8d19] p=d63eb12d parallel-tickets 反馈原子概念实施
+「哪些每轮必读、哪些用到才读」难道不是一个属性？
+===== 2026-12-06 02:49 [680c8d19] p=a9284411 parallel-tickets 反馈原子概念实施
+程序遍历无所谓，主要是会话对特征的遍历，是消耗 token 的
+===== 2026-12-06 02:52 [680c8d19] p=3b10884c parallel-tickets 反馈原子概念实施
+接下来应该干啥
+===== 2026-12-06 02:53 [d2764df5] p=- wayfinder 功能统一规划
+[命令 /mattpocock-skills:wayfinder] .scratch/feature-unification
+===== 2026-12-06 03:01 [d2764df5] p=a14ef3db wayfinder 功能统一规划
+[答题] The user answered: "票「偏差类说法并进特征后算什么」开工前先对倾向。原子（path2_web/GLOSSARY.md:109）并进特征（path2/GLOSSARY.md:133）后，「没有真的稳定」「阶跃阶段涨幅过大」「持续放量太久」这类说「没有、过头、不够」的话，细节打架时往哪边靠？
+
+背景（研究票重数的）：现有 9 个原子里，说的是「已有特征偏了」的只有「持续放量」1 个；另 3 个（阶跃阶段涨幅过大、回吐比例太大、阶跃上涨耗时较久）是程度词写在名字里，偏的那样东西不是现有特征；「稳定」用了 4 处，其中 2 处的否定词写在外面（没有真的{稳定}、下跌还没{稳定}）。当初「约一半是偏差」是统一写法之前的数，现在不成立了。"="一般来说，特征用于标注 box，说的都是这个 box 的特征；而特征用来写反馈，说的都是这个 Hit 失败的原因(因为反馈本来就是负反馈)，那么原话应该怎么写？ 是写「阶跃过大」还是写「不应该阶跃过大」？". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.
+===== 2026-12-06 03:07 [d2764df5] p=2ee67654 wayfinder 功能统一规划
+解释你的问题
+===== 2026-12-06 03:12 [d2764df5] p=4014b7a1 wayfinder 功能统一规划
+按我的经验，我更倾向于把原因本身存为会被原话复用的特征，比如说「没有稳定」，因为复用效率高，我不会存「稳定」，因为每次原话还得加个「没有」，很麻烦
+===== 2026-12-06 03:14 [d2764df5] p=fd1dc0ba wayfinder 功能统一规划
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). STOP what you are doing and wait for the user to tell you how to proceed.
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-06 03:21 [d2764df5] p=57885693 wayfinder 功能统一规划
+标注 box 可能会频繁用到"稳定"，而提供负反馈可能会频繁用到"不稳定"，而二者说的"稳定"应该是一个意思。
+所以我觉得如果标注时已经创建了「稳定」特征，那么负反馈可以直接用"不「稳定」"来维护定义的统一性。
+当然这是一种用户选择，如何选择是用户的自由，也许用户不想让反馈中的"不稳定"复用「稳定」特征，并且想要专门用于描述失败原因的特征，用户当然也可以选择创建「不稳定」，并频繁的用于写负反馈。
+你觉得有道理吗
+===== 2026-12-06 03:22 [d2764df5] p=57885693 wayfinder 功能统一规划
+标注 box 可能会频繁用到"稳定"，而提供负反馈可能会频繁用到"不稳定"，而二者说的"稳定"应该是一个意思。
+所以我觉得如果标注时已经创建了「稳定」特征，那么负反馈可以直接用"不「稳定」"来维护定义的统一性。
+当然这是一种用户选择，如何选择是用户的自由，也许用户不想让反馈中的"不稳定"复用「稳定」特征，并且想要专门用于描述失败原因的特征，用户当然也可以选择创建「不稳定」，并频繁的用于写负反馈。
+是创建「不稳定」还是使用“不「稳定」”由用户是否想要维持统一性的意愿来决定。
+你觉得有道理吗
+===== 2026-12-06 03:23 [d2764df5] p=6a673258 wayfinder 功能统一规划
+好
+===== 2026-12-06 03:29 [d2764df5] p=3207088e wayfinder 功能统一规划
+同意
+===== 2026-12-06 03:31 [91317367] p=- wayfinder 计划 feature-unification 工作地图
+[命令 /mattpocock-skills:wayfinder] .scratch/feature-unification
+===== 2026-12-06 03:32 [d2764df5] p=2051c7f8 wayfinder 功能统一规划
+推荐接下来解哪张票
+===== 2026-12-06 03:40 [91317367] p=- wayfinder 计划 feature-unification 工作地图
+[命令 /mattpocock-skills:wayfinder] .scratch/feature-unification 05
+===== 2026-12-06 03:54 [91317367] p=3397335e wayfinder 计划 feature-unification 工作地图
+[答题] Your questions have been answered: "票「存下的原子怎么接到特征上」定的是：你已标下的 9 个原子（path2_web/GLOSSARY.md:109）和以后新标的，怎么算成特征（path2/GLOSSARY.md:133）。细节打架时我打算这样偏：宁可你多点一下，也不让系统悄悄替你把两样东西认成同一个；宁可旧标注原样留着，也不为了整齐去改你存下的东西。这样偏可以吗？"="可以 (推荐)", "以后给特征改名（比如「稳定」改叫「企稳」），你原话里标着它的那几个字要不要跟着换？已查到：现在原子在侧栏的 `rename` 就是逐处换字；存储规定整段原话必须和各行的字对得上，所以标记里一定留着字，区别只在改名时动不动它。"="跟着换 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-06 04:01 [91317367] p=5e9d54a8 wayfinder 计划 feature-unification 工作地图
+[答题] The user answered: "现有 9 个原子（持续阴跌、稳定、大阴线……共标了 36 处）怎么变成特征？已查到：没有一个和现有 7 个特征同名；特征要有一条自己的记录才有编号，有编号才能画框、写定义、对到 node；会话不能替你写标注，所以记录只能由页面在你动手时建。"="选项1 所指的功能是专门为这次原子转特征功能开发的吗？转化完，以后不再有原子概念了，那这个按钮还有用么". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.
+===== 2026-12-06 04:03 [91317367] p=1887fc04 wayfinder 计划 feature-unification 工作地图
+我不理解的是，现在需要的是编号，那么为啥不能直接给没有定义的特征直接分配编号
+===== 2026-12-06 04:04 [91317367] p=6d0a2030 wayfinder 计划 feature-unification 工作地图
+好
+===== 2026-12-06 04:45 [91317367] p=bd0076f2 wayfinder 计划 feature-unification 工作地图
+批准
+===== 2026-12-06 04:47 [680c8d19] p=332e44e9 parallel-tickets 反馈原子概念实施
+还有几个问题，我想顺便在这个 effort 中决定：
+1. 是否需要在标注(非反馈)时也引入和反馈同样的原话写法，既 line 中引入特征，也可以使用自然语言
+2. 特征是否应该支持嵌套
+3. 特征是否应该设置作用域，比如说这个 pattern，还是所有 pattern 都可以复用
+===== 2026-12-06 04:49 [680c8d19] p=332e44e9 parallel-tickets 反馈原子概念实施
+还有几个问题，我想顺便在这个 effort 中决定：
+1. 是否需要在标注(非反馈)时也引入和反馈同样的原话写法，既 line 中引入特征，也可以使用自然语言
+2. 特征是否应该支持嵌套
+3. 特征是否应该设置作用域，比如说这个 pattern，还是所有 pattern 都可以复用
+
+从第一性原理思考，这些需求都是为了让特征作为一种协议使用起来更加规范，一旦规范，也许 /annotation-round 的规则和软件程序都可以简化，可以一套规则多处复用。
+===== 2026-12-06 04:50 [680c8d19] p=332e44e9 parallel-tickets 反馈原子概念实施
+还有几个问题，我想顺便在这个 effort 中决定：
+1. 是否需要在标注(非反馈)时也引入和反馈同样的原话写法，既 line 中引入特征，也可以使用自然语言
+2. 特征是否应该支持嵌套
+3. 特征是否应该设置作用域，比如说这个 pattern，还是所有 pattern 都可以复用
+
+从第一性原理思考，不考虑工程量。
+这些需求都是为了让特征作为一种协议使用起来更加规范，一旦规范，也许 /annotation-round 的规则和软件程序都可以简化，丁可以一套规则多处复用，减少补丁。
+===== 2026-12-06 04:51 [680c8d19] p=332e44e9 parallel-tickets 反馈原子概念实施
+还有几个问题，我想顺便在这个 effort 中决定：
+1. 是否需要在标注(非反馈)时也引入和反馈同样的原话写法，既 line 中引入特征，也可以使用自然语言
+2. 特征是否应该支持嵌套
+3. 特征是否应该设置作用域，比如说这个 pattern，还是所有 pattern 都可以复用
+
+从第一性原理思考，不考虑工程量和已有约定
+这些需求都是为了让特征作为一种协议使用起来更加规范，一旦规范，也许 /annotation-round 的规则和软件程序都可以简化，丁可以一套规则多处复用，减少补丁。
+===== 2026-12-06 04:53 [91317367] p=ed1bf5a3 wayfinder 计划 feature-unification 工作地图
+现在的决策票执行是否有一票解完自动推荐下一票并给出 prompt 的规则
+===== 2026-12-06 04:53 [91317367] p=ed1bf5a3 wayfinder 计划 feature-unification 工作地图
+现在的决策票执行是否有一票解完自动推荐下一票并给出 prompt 的规范
+===== 2026-12-06 04:54 [91317367] p=87edbaa8 wayfinder 计划 feature-unification 工作地图
+查看一下 /customize-issue-tracker 中有没有这个规定
+===== 2026-12-06 04:55 [91317367] p=fb89b1e1 wayfinder 计划 feature-unification 工作地图
+先提交，然后跑 /customize-issue-tracker 同步
+===== 2026-12-06 05:02 [680c8d19] p=3ab1a02d parallel-tickets 反馈原子概念实施
+从第一性原理，你是否觉得我的前两个规范化通用化的需求是改进和提升
+===== 2026-12-06 05:04 [680c8d19] p=7a8b7f1e parallel-tickets 反馈原子概念实施
+是否应该把属性也改为一种特征，和原子一样，这样所有东西都是特征
+===== 2026-12-06 05:04 [680c8d19] p=7a8b7f1e parallel-tickets 反馈原子概念实施
+能不能把属性也改为一种特征，和原子一样
+===== 2026-12-06 05:06 [91317367] p=37916688 wayfinder 计划 feature-unification 工作地图
+提交已经解完的票的答案
+===== 2026-12-06 05:14 [680c8d19] p=7db0c9ea parallel-tickets 反馈原子概念实施
+[命令 /agent-team] 还有几个问题：
+  1. 是否需要在标注(非反馈)时也引入和反馈同样的原话写法，既 line 中引入特征，也可以使用自然语言
+  2. 特征是否应该支持嵌套，现在标注时使用的属性(attrs)是否也应该统一作为特征的一种 ，也就是所有反应走势规律的描述都是特征，只是粒度不同[Image #20]
+  3. 特征是否应该设置作用域，比如说这个 pattern，还是所有 pattern 都可以复用
+
+从第一性原理思考上述需求的合理性，不考虑工程量和已有约定。
+我想到这些需求都是为了让特征作为一种协议使用起来更加通用，一旦通用，也许 /annotation-round 的规则和软件程序都可以简化，详细的设计一套规则可以在多处复用，设计的性价比高。
+如果认为合理，你觉得应该并入当前 effort 还是开新 effort
+===== 2026-12-06 06:06 [680c8d19] p=c3a848da parallel-tickets 反馈原子概念实施
+好
+===== 2026-12-06 06:17 [50caa2c0] p=- Wayfinder 规划 feature-unification 04
+[命令 /mattpocock-skills:wayfinder] .scratch/feature-unification 04
+===== 2026-12-06 06:19 [680c8d19] p=a2ac0824 parallel-tickets 反馈原子概念实施
+至于 /annotation-round 和界面如何修改是否都囊括在 map 中了？
+===== 2026-12-06 06:20 [680c8d19] p=6c6cd85b parallel-tickets 反馈原子概念实施
+好
+===== 2026-12-06 06:23 [50caa2c0] p=0feb7add Wayfinder 规划 feature-unification 04
+好
+===== 2026-12-06 07:09 [50caa2c0] p=cbfdc377 Wayfinder 规划 feature-unification 04
+[答题] The user answered: "pattern 定义里，能不能像写反馈原话那样，亲手把几个字标成特征？（现在 pattern 定义是纯文字，只能按字面认。真实例子：定义里「大涨幅，放量」的「放量」今天被字面认成特征「放量」，其实说的是阶跃那几根 K 线放量。）"="能标 (推荐)", "退出（让一处按字面认上的字不算点了这个特征）记在哪：记在「说法」上，还是记在「位置」上？"="这不就是当前 to text 按钮和侧栏中 atom 的 delete 的区别么，为啥要重新问？ (Image attached)", "随手标下的说法（只有名字）和认真定下的特征（写了定义、画了框），要不要由你给每个特征选一个类型来区分对待？"="不选类型，看事实 (推荐)", "特征改名之后，原话里「没标的」旧名字还算不算点了它？（标着的字已定：跟着换成新名。这里只问没标的。今天没有任何特征改过名，是在定以后的规矩。）"="不算，改名时先告诉我 (推荐)". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.
+===== 2026-12-06 07:14 [50caa2c0] p=849c8b4f Wayfinder 规划 feature-unification 04
+对
+===== 2026-12-06 07:16 [50caa2c0] p=849c8b4f Wayfinder 规划 feature-unification 04
+all to text 现在已经存在于当前 effort 的地图中了吗
+===== 2026-12-06 07:16 [50caa2c0] p=849c8b4f Wayfinder 规划 feature-unification 04
+all to text 现在已经存在于当前的地图中了吗
+===== 2026-12-06 07:17 [50caa2c0] p=849c8b4f Wayfinder 规划 feature-unification 04
+对
+===== 2026-12-06 07:18 [50caa2c0] p=91047985 Wayfinder 规划 feature-unification 04
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:
+The user wants to clarify these questions.
+    This means they may have additional information, context or questions for you.
+    Take their response into account and then reformulate the questions if appropriate.
+    Start by asking them what they would like to clarify.
+
+    Questions asked:
+- "特征改名时，pattern 定义里「标着的」那几个字跟不跟着换成新名？（反馈原话里标着的字你已定「跟着换」。pattern 定义以前没有标记，所以上一张票写的是「pattern 定义里的字改名时一个不动」；现在它能标了，要你亲口定。）"
+  (No answer provided)
+- "哪些特征参与「没标也按字面认上」？"
+  (No answer provided)
+- "你 12-06 提的「特征的作用域」：一个特征和某个 pattern 有没有关系，是存在特征上由你指定，还是从它用在哪算出来？"
+  (No answer provided)
+- "只在 feedback 里出现过的特征（现在如「回吐比例太大」「持续放量」），进不进会话摘要里「还没对到 node 的特征」那一节？（那一节是会话的欠账清单：app 该认出来、却还没有哪个 node 在认的东西。）"
+  (No answer provided)
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-06 07:19 [50caa2c0] p=49a52306 Wayfinder 规划 feature-unification 04
+关于「换名字」我不太理解，我只是改变数据结构，为什么要换名字？是为了把当前原子的「文本就是全部」变成特征的「名字+定义」么？
+===== 2026-12-06 07:23 [50caa2c0] p=1523650b Wayfinder 规划 feature-unification 04
+重新问
+===== 2026-12-06 07:29 [50caa2c0] p=3c86ed6f Wayfinder 规划 feature-unification 04
+[答题] The user answered: "以后你哪天点改名按钮给一个特征换名字时，pattern 定义里「标着它的」那几个字，要不要和反馈原话里标着它的字一样，一起换成新名字？（合并本身不改任何名字；这只是定改名按钮以后的规矩。）"="一起换 (推荐)", "哪些特征参与「没标也按字面认上」？"="全部特征 (推荐)", "你 12-06 提的「特征的作用域」：一个特征和某个 pattern 有没有关系，是存在特征上由你指定，还是从它用在哪算出来？"="不存，从用在哪算出来 (推荐)", "只在 feedback 里出现过的特征（现在如「回吐比例太大」「持续放量」），进不进会话摘要里「还没对到 node 的特征」那一节？（那一节是会话的欠账清单：app 该认出来、却还没有哪个 node 在认的东西。）"="用来对应 node 的特征和抱怨里创建的特征有使用场景上的严格区分吗？比如说我在创建 node 时如果想要说明一个要求，难道就不能复用以前抱怨用到的内容吗。现在创建 node 偶尔需要用到属性，那么属性的内容和抱怨的内容我感觉很类似，都是加一些要求。". Read the answers carefully — they may request clarification, changes, or that you not proceed — and follow what they actually say.
+===== 2026-12-06 07:31 [50caa2c0] p=5bdb5d45 Wayfinder 规划 feature-unification 04
+按你推荐来
+===== 2026-12-06 07:34 [50caa2c0] p=5bdb5d45 Wayfinder 规划 feature-unification 04
+不重复记，用到样本那边就自动进
+===== 2026-12-06 07:42 [680c8d19] p=588d6a26 parallel-tickets 反馈原子概念实施
+我能不能理解为这套系统倾向于每个特征创建一个小的代码，然后自底向上搭建 path2 DAG，也就是说特征的嵌套其实是代码的嵌套
+===== 2026-12-06 08:02 [680c8d19] p=43440d03 parallel-tickets 反馈原子概念实施
+我感觉特征库像一个语义的积木库，可以排列组合复用来描述各种股票走势。
+是否需要据此搭建一个代码的积木库，从而可以排列组合来构建 app?
+下面两种[语义-代码]的映射方法哪种更好：
+1. 在小粒度上建立语义和代码的映射，这样语义和代码在各个粒度上都是严格映射的
+2. 在语言端自下到上拼凑出全貌，再通过会话，利用语义的全貌自上到下的写出代码
+===== 2026-12-06 08:03 [680c8d19] p=43440d03 parallel-tickets 反馈原子概念实施
+我感觉特征库像一个语义的积木库，可以排列组合复用来描述各种股票走势。
+是否需要据此搭建一个代码的积木库，从而可以排列组合复用来构建 app?
+下面两种[语义-代码]的映射方法哪种更好：
+1. 在小粒度上建立语义和代码的映射，这样语义和代码在各个粒度上都是严格映射的
+2. 在语言端自下到上拼凑出全貌，再通过会话，利用语义的全貌自上到下的写出代码
+===== 2026-12-06 08:09 [680c8d19] p=49f481e1 parallel-tickets 反馈原子概念实施
+我的理解对么：
+语言是有上下文的， 同样一个特征放到不同的上下文中意思不一样，所以语言到代码的映射是模糊的，无法做到一一对应，对么。所以第1种没有利用 claude 的理解力和智能。
+===== 2026-12-06 08:11 [50caa2c0] p=485b243e Wayfinder 规划 feature-unification 04
+同意
+===== 2026-12-06 08:12 [0f57daec] p=- Wayfinder 规划 feature-unification 06
+[命令 /mattpocock-skills:wayfinder] .scratch/feature-unification 06
+===== 2026-12-06 08:17 [0f57daec] p=33d94bce Wayfinder 规划 feature-unification 06
+[答题] Your questions have been answered: "票「词表改写：原子退掉，特征收什么」的倾向：细节打架时往哪边靠？这张票要把「原子」从词表退掉、放宽「特征」的意思，并决定前三张票带来的新东西（原话里对特征的引用及其三种状态、三种次数、特征「不再自动认」的状态）哪些值得立成你要学的词。"="少立词，用你说过的词 (推荐)", "改好的词条什么时候写进词表？眼下页面还在按原子分组，按钮还叫 to atom，悬停说明里写的也是原子；功能要等 spec 和实施票做完才上线。"="逐条看今天成不成立 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-06 08:23 [0f57daec] p=94c78dac Wayfinder 规划 feature-unification 06
+[答题] Your questions have been answered: "原话里写到一个特征的那一处，词表里叫什么？原子退掉后，这是唯一一样每轮报告都要反复说到的新东西：它有三种状态（你亲手标的、没标但字面和特征名一样被系统认上的、你退掉不算的）。不给它定说法，会话每次各说各的，你就分不清报告里哪些是你标的、哪些是系统替你认上的。你当初说的是「主动引用 + 自动匹配……退出标记」，前三张票里写的是「亲手标的、按字面认上的、退出的」，指同一组东西。"="立「引用」，用你的原话 (推荐)", "「属性」要不要单独立一个词条？现状：框上的属性存的就是特征编号，和框用的是同一份特征清单，属性不是特征之外的另一样东西；词表只在「特征」词条里带了半句「也可以是框上的一条属性」。你 12-06 提「属性统一成特征」时是把它当成另一样东西来问的，说明这半句不够显眼。"="不立，改显眼 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-06 08:32 [0f57daec] p=cdcd2844 Wayfinder 规划 feature-unification 06
+同意
+===== 2026-12-06 08:35 [0a96de6e] p=- feature-unification 规格说明
+[命令 /mattpocock-skills:to-spec] .scratch/feature-unification
+===== 2026-12-06 08:39 [0f57daec] p=d02e62b2 Wayfinder 规划 feature-unification 06
+标准的流程是不是应该先 /mattpocock-skills:to-spec ,再 /mattpocock-skills:to-tickets ?
+===== 2026-12-06 08:54 [0a96de6e] p=bcd6ea03 feature-unification 规格说明
+应该使用新会话，还是在本会话拆票
+===== 2026-12-06 08:54 [0a96de6e] p=2315fe2c feature-unification 规格说明
+提交
+===== 2026-12-06 08:55 [d1a22e22] p=- to-tickets 拆分 feature-unification 票据
+[命令 /mattpocock-skills:to-tickets] .scratch/feature-unification
+===== 2026-12-06 09:07 [d1a22e22] p=3e27ac5f to-tickets 拆分 feature-unification 票据
+同意
+===== 2026-12-06 09:29 [d1a22e22] p=90c376bf to-tickets 拆分 feature-unification 票据
+接下来干嘛
+===== 2026-12-06 09:30 [d1a22e22] p=886cbee4 to-tickets 拆分 feature-unification 票据
+提交
+===== 2026-12-06 09:30 [d1a22e22] p=1573b37a to-tickets 拆分 feature-unification 票据
+给我实施看板的打开命令
+===== 2026-12-06 09:31 [d1a22e22] p=b61cb7d6 to-tickets 拆分 feature-unification 票据
+如果我在调度会话设置 model 为 opus，那么是不是所有实施 agent 都会用 opus?
+===== 2026-12-06 09:33 [c6e44930] p=dc537f6c 并行派发 feature-unification 实施票
+[命令 /parallel-tickets] .scratch/feature-unification-implementation/
+===== 2026-12-06 11:36 [c6e44930] p=c089200e 并行派发 feature-unification 实施票
+我的机器之间是通过同步软件同步的，而不进git管理，并且不会同时在两台电脑标注。所以标注文件在不同机器完全一致。所以我认为不用记录开发过程，标注只反应当前情况即可
+===== 2026-12-06 11:36 [c6e44930] p=c089200e 并行派发 feature-unification 实施票
+标注数据在机器之间是通过同步软件同步的，而不进git管理，并且不会同时在两台电脑标注。所以标注文件在不同机器完全一致。所以我认为不用记录开发过程，标注只反应当前情况即可
+===== 2026-12-06 11:39 [c6e44930] p=1d4a9c90 并行派发 feature-unification 实施票
+通过同步软件同步的方法是不是支持 Q01 选择 B？
+===== 2026-12-06 11:41 [c6e44930] p=88243f66 并行派发 feature-unification 实施票
+忙看标记难道是只在当轮生效，几轮过后还有用么？
+===== 2026-12-06 11:42 [c6e44930] p=88243f66 并行派发 feature-unification 实施票
+盲看标记难道不是只在当轮生效？几轮过后还有用么？
+===== 2026-12-06 11:45 [c6e44930] p=50d2259c 并行派发 feature-unification 实施票
+忙看是啥意思，就是「用户把会话给的一些股票判定买点是否属于 pattern，不属于的给出反馈」，对么？
+===== 2026-12-06 11:45 [c6e44930] p=50d2259c 并行派发 feature-unification 实施票
+盲看就是「用户把会话给的一些股票判定买点是否属于 pattern，不属于的给出反馈」，对么？
+===== 2026-12-06 11:45 [c6e44930] p=50d2259c 并行派发 feature-unification 实施票
+盲看是啥意思，就是「用户把会话给的一些股票判定买点是否属于 pattern，不属于的给出反馈」，对么？
+===== 2026-12-06 11:46 [c6e44930] p=50d2259c 并行派发 feature-unification 实施票
+选B
+===== 2026-12-06 11:48 [c6e44930] p=1d4960a4 并行派发 feature-unification 实施票
+Q01 选 B
+===== 2026-12-06 11:50 [c6e44930] p=8e59c3f8 并行派发 feature-unification 实施票
+同意
+===== 2026-12-06 11:51 [c6e44930] p=43c213d9 并行派发 feature-unification 实施票
+等等，「改名：不动。盲看标记里写着旧名的，照旧认成改名后的特征，并标出「写的是旧名」」我有疑问：我的理解是，改名就是 refactor，应该全局替换才对。不是吗
+===== 2026-12-06 20:53 [c6e44930] p=39767688 并行派发 feature-unification 实施票
+A
+===== 2026-12-07 11:19 [c6e44930] p=85b4949a 并行派发 feature-unification 实施票
+用中文总结
+===== 2026-12-08 08:00 [c6e44930] p=fd30e653 并行派发 feature-unification 实施票
+现在是不是可以使用标注工具了
+===== 2026-12-08 08:05 [c6e44930] p=d4e8b805 并行派发 feature-unification 实施票
+之前没做完的第三轮反馈能不能在统一成特征的新版本上做？
+===== 2026-12-08 08:05 [c6e44930] p=d4e8b805 并行派发 feature-unification 实施票
+但是之前没做完的第三轮反馈能不能在统一成特征的新版本上做？
+===== 2026-12-08 08:07 [c6e44930] p=3e1c16a2 并行派发 feature-unification 实施票
+'/annotation-round' 是否也在「统一成特征」 的 effort 中被修改过？
+===== 2026-12-08 08:07 [c6e44930] p=3e1c16a2 并行派发 feature-unification 实施票
+'/annotation-round' 是否在「统一成特征」 的 effort 中被修改过？
+===== 2026-12-08 08:10 [c6e44930] p=655e0c24 并行派发 feature-unification 实施票
+标注和反馈是不是都包含「盲看」环节？
+===== 2026-12-08 08:14 [c6e44930] p=27b2ce14 并行派发 feature-unification 实施票
+标注工具命令
+===== 2026-12-08 08:19 [50576bd9] p=- 反馈机制答疑
+[命令 /annotation-round] 新一轮
+===== 2026-12-08 08:20 [50576bd9] p=e1ddd2c4 反馈机制答疑
+[答题] Your questions have been answered: "上次抽看的 10 个没标过的买点里，你答「不是」的有 7 个；其中 SMMT、XMAX 已经写了反馈，TECX 2023-02-16、OPEN 2025-08-21、HODO 2025-09-15、RRGB 2025-07-22、FNGR 2022-12-01 这 5 个还没有反馈。我一开始就会把你现在的标注记一份作对照，之后再写的反馈要等下一轮才处理。这 5 个要不要先写？"="我先去写，写完叫你". You can now continue with these answers in mind.
+===== 2026-12-08 08:25 [cc3ffa4d] p=- 侧栏 Features 与 Feedback 标签特征对比
+[Image #1] 侧栏中，features tab 中的特征和 feedback tab 中的特征是不重合的对么？
+===== 2026-12-08 08:27 [cc3ffa4d] p=cd8a2963 侧栏 Features 与 Feedback 标签特征对比
+[Image #2] 没找到「进入平台以来已经经历大幅上涨」
+===== 2026-12-08 08:31 [cc3ffa4d] p=3e64f086 侧栏 Features 与 Feedback 标签特征对比
+[Image #3] 在反馈时创建并使用新特征时，如何分别创建名字和定义？
+===== 2026-12-08 08:31 [cc3ffa4d] p=3e64f086 侧栏 Features 与 Feedback 标签特征对比
+[Image #3] 在反馈时创建新特征时，如何分别创建名字和定义？
+===== 2026-12-08 08:33 [cc3ffa4d] p=9334d865 侧栏 Features 与 Feedback 标签特征对比
+locate 是导航到 feedback 页 还是导航到 features 页？
+===== 2026-12-08 08:38 [cc3ffa4d] p=5566b414 侧栏 Features 与 Feedback 标签特征对比
+是否应该再加个 def 按钮，导航到 features 页，让我写定义，或者最好能直接在反馈面板创建时既写名字又写定义
+===== 2026-12-08 08:46 [cc3ffa4d] p=7e491647 侧栏 Features 与 Feedback 标签特征对比
+[命令 /mattpocock-skills:grill-me] 但我觉得写定义是特征比之前原子好的地方，特征可以在原话中保留很短的名字，但是可以用更加详细准确的语言取完善定义，不是么，所以我觉得应该做。
+===== 2026-12-08 08:49 [cc3ffa4d] p=7e491647 侧栏 Features 与 Feedback 标签特征对比
+[命令 /mattpocock-skills:grill-me] 但我觉得写定义是特征比之前原子好的地方，特征可以在原话中保留很短的名字，但是可以用更加详细准确的语言取完善定义，不是么，所以我觉得应该做。
+除此之外，我还希望将整个界面当前不可用的按钮设为灰色，比如 line 是空的，那么下面这些按钮应该都是不可点击的灰色 [Image #5]。另外，此刻[Image #6] 中的 rename 也点击无效，分析原因
+===== 2026-12-08 08:51 [cc3ffa4d] p=92872318 侧栏 Features 与 Feedback 标签特征对比
+[答题] Your questions have been answered: "在反馈面板里就地写定义，要管到哪些特征？这决定的是：你在原话里引用一个特征时，当场能看到、能写多少。无论选哪条，写下的定义都跟这条反馈一起保存，取消就不留。"="新的和没定义的可写 (推荐)", "点不了的按钮要变灰，这条规则放在哪？查下来，原话下面那排按钮和组头的 rename 其实已经是点不了的状态，悬停会说原因，只是外观没变。原因是当初照你的界面规则「文字一律黑，灰字只留给空着或没选上的状态」做的，所以要灰掉就得给规则加第三种灰：点不了的按钮。"="改用户级规则 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-08 08:57 [cc3ffa4d] p=8e4c84fa 侧栏 Features 与 Feedback 标签特征对比
+[Image #7] 使用'[' 打开特征列表时最好也能显示每种特征的定义，不过有的特征没有定义。需要设计合适的UI让用户能方便的选取需要的特征，并且能了解这个特征是否有更详细的定义还是只有名字，这决定用户根据什么筛选
+===== 2026-12-08 08:59 [cc3ffa4d] p=e5d936f0 侧栏 Features 与 Feedback 标签特征对比
+[答题] The user doesn't want to proceed with this tool use. The tool use was rejected (eg. if it was a file edit, the new_string was NOT written to the file). To tell you how to proceed, the user said:
+The user wants to clarify these questions.
+    This means they may have additional information, context or questions for you.
+    Take their response into account and then reformulate the questions if appropriate.
+    Start by asking them what they would like to clarify.
+
+    Questions asked:
+- "「[」打开的特征列表怎么排版？现在每条固定占两行：有定义的第二行是定义的第一句（超长截断），没定义的第二行写 no def，白占一行。这一题决定：一屏能看到多少条，以及定义能看到多全。"
+  (No answer provided)
+- "列表里有定义的特征要不要排到前面？现在的排法是：这个 pattern 用到的在前，其中用得多的在前，不看有没有定义。"
+  (No answer provided)
+- "在「[」后面打字筛选时，要不要连定义里的字也筛？现在只筛名字：打「机构」找不到「派发」，哪怕它的定义里写着机构。"
+  (No answer provided)
+
+Note: The user's next message may contain a correction or preference. Pay close attention — if they explain what went wrong or how they'd prefer you to work, consider saving that to memory for future sessions.
+===== 2026-12-08 09:00 [cc3ffa4d] p=91f60cc7 侧栏 Features 与 Feedback 标签特征对比
+单行显示名字，如果有定义，从选中行右侧弹出一个新的面板专门用来显示全部定义，如果定义过长，还可以设置滚动条。
+===== 2026-12-08 09:01 [cc3ffa4d] p=91f60cc7 侧栏 Features 与 Feedback 标签特征对比
+单行显示名字，如果有定义，从选中行右侧弹出一个新的面板专门用来显示全部定义，如果定义过长，还可以设置滚动条。如果无定义，则也弹出一个面板，写着 no def
+===== 2026-12-08 09:04 [cc3ffa4d] p=d4c251e7 侧栏 Features 与 Feedback 标签特征对比
+同意
+===== 2026-12-08 09:04 [cc3ffa4d] p=24a1248d 侧栏 Features 与 Feedback 标签特征对比
+既然实线已经表示有定义。为啥还要虚线表示无定义？
+===== 2026-12-08 09:19 [cc3ffa4d] p=3c386938 侧栏 Features 与 Feedback 标签特征对比
+已经出现在原话中的特征名如何显示定义？[Image #8]
+===== 2026-12-08 09:21 [cc3ffa4d] p=7fd1519d 侧栏 Features 与 Feedback 标签特征对比
+能不能显示为独立的面板，和选择栏中的显示方式一致，并且支持拖拽定义面板移动，这样不会遮挡原话。
+===== 2026-12-08 09:22 [cc3ffa4d] p=7fd1519d 侧栏 Features 与 Feedback 标签特征对比
+能不能显示为独立的面板，和选择栏中的显示方式一致，这样可以更好的适配定义很长的情况，例如「派发」，并且支持拖拽定义面板移动，这样不会遮挡原话。
+===== 2026-12-08 09:22 [cc3ffa4d] p=7fd1519d 侧栏 Features 与 Feedback 标签特征对比
+能不能显示为独立的面板，和选择栏中的显示方式一致，这样可以更好的适配定义很长的情况，例如「派发」，并且支持拖拽定义面板移动，这样不会遮挡原话。如果编辑定义也采用该面板就更好了
+===== 2026-12-08 09:25 [cc3ffa4d] p=a5b2a050 侧栏 Features 与 Feedback 标签特征对比
+[答题] Your questions have been answered: "定义面板里，已经有定义的特征能不能改？之前定的是：新说法和还没定义的特征可以就地写，已有定义的只显示、要改去 features 页。现在定义放进独立面板、能拖开，你说编辑也用这个面板，所以要确认范围扩不扩到已有的定义。无论选哪条，新写和没定义的都在这个面板里写。"="已有的也能改 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-08 09:30 [cc3ffa4d] p=6d3f98b6 侧栏 Features 与 Feedback 标签特征对比
+是否应该将特征的创建和反馈/标注的保存解耦合？如果我单纯发现一个更好的特征细节，但是后来我又不想保存反馈，怎么办
+===== 2026-12-08 09:31 [cc3ffa4d] p=7481de5e 侧栏 Features 与 Feedback 标签特征对比
+好
+===== 2026-12-08 09:37 [cc3ffa4d] p=ad9ebbf2 侧栏 Features 与 Feedback 标签特征对比
+现在在原话中选择不同的特征名时，需要每选择一个特征名都重新弹出定义面板，还是定义面板在关掉前常驻，切换选择特征名，自动变更定义内容
+===== 2026-12-08 09:38 [cc3ffa4d] p=ae3c92e2 侧栏 Features 与 Feedback 标签特征对比
+特征名没有定义时，定义面板如何显示
+===== 2026-12-08 09:39 [cc3ffa4d] p=92d65256 侧栏 Features 与 Feedback 标签特征对比
+提交规格和票
+===== 2026-12-08 09:41 [cc3ffa4d] p=9b1530d4 侧栏 Features 与 Feedback 标签特征对比
+这次没有用 /mattpocock-skills:wayfinder ，直接用 /mattpocock-skills:grill-me 。所以创建了哪些文件？应该如何实施？
+===== 2026-12-08 09:41 [cc3ffa4d] p=9b1530d4 侧栏 Features 与 Feedback 标签特征对比
+这次没有用 /mattpocock-skills:wayfinder ，直接用 /mattpocock-skills:grill-me 。所以创建的了哪些文件？应该如何实施
+===== 2026-12-08 09:42 [cc3ffa4d] p=9b1530d4 侧栏 Features 与 Feedback 标签特征对比
+这次没有用 /mattpocock-skills:wayfinder ，直接用 /mattpocock-skills:grill-me 。
+之前用 wayfinder，我习惯于 地图 -> 决策票 -> to_spec -> to_tickets-> /parallel-tickets  的过程。
+这次直接用 grill-me 创建了哪些文件？
+应该如何实施？
+===== 2026-12-08 09:44 [cc3ffa4d] p=a7a543ad 侧栏 Features 与 Feedback 标签特征对比
+但是这次我没有显式 to-spec 和 to-tickets，/grill-me 会自动调用这两个 skill 吗
+===== 2026-12-08 09:48 [cc3ffa4d] p=74cbd384 侧栏 Features 与 Feedback 标签特征对比
+新会话输入「 /parallel-tickets  .scratch/def-nearby-gray-disabled」 是不是就可以
+===== 2026-12-08 09:49 [49baeb81] p=- Parallel-tickets 滚动派单
+[命令 /parallel-tickets] .scratch/def-nearby-gray-disabled 票 02 和 03 都改原话编辑器组件，一张合回再派下一张
+===== 2026-12-08 09:54 [cc3ffa4d] p=37c83d4d 侧栏 Features 与 Feedback 标签特征对比
+运行后为什么提示：
+"已接管调度（上次调度会话意外中断，没留下现场）"
+有什么意外中断？能查到吗
+===== 2026-12-08 09:54 [cc3ffa4d] p=37c83d4d 侧栏 Features 与 Feedback 标签特征对比
+运行后为什么提示：
+"已接管调度（上次调度会话意外中断，没留下现场）"
+有什么意外中断？能查到吗？我感觉之前的 effort 都是完整结束的
+===== 2026-12-08 09:59 [cc3ffa4d] p=59aefe05 侧栏 Features 与 Feedback 标签特征对比
+是不是当调度工具把所有事实票都做完后，应该把「运行中」的标签取消。
+我不知道「用户暂停」和「运行中」是关于某个 effort 的还是关于调度工具自身的？
+调度工具是否会维护已经完成的 effort 的历史？
+===== 2026-12-08 10:02 [cc3ffa4d] p=c201e20e 侧栏 Features 与 Feedback 标签特征对比
+但是如果我同时在两个项目中使用 /parallel-tickets 呢？状态会互相污染吗？
+===== 2026-12-08 10:02 [cc3ffa4d] p=c201e20e 侧栏 Features 与 Feedback 标签特征对比
+但是如果我同时在两个项目中同时使用 /parallel-tickets 呢？状态会互相污染吗？
+===== 2026-12-08 10:05 [cc3ffa4d] p=cbe1d768 侧栏 Features 与 Feedback 标签特征对比
+比如 A 项目处于「运行中」，在 B 项目中调用 /parallel-tickets ，是否会弹出现在遇到的「意外暂停」的提示
+===== 2026-12-08 10:07 [cc3ffa4d] p=cbe1d768 侧栏 Features 与 Feedback 标签特征对比
+做
+===== 2026-12-08 11:02 [cc3ffa4d] p=9b1530d4 侧栏 Features 与 Feedback 标签特征对比
+这次是否需要修改 /annotation-round
+===== 2026-12-08 11:05 [49baeb81] p=a0a7fb61 Parallel-tickets 滚动派单
+03 的实施为什么这么慢
+===== 2026-12-08 11:08 [49baeb81] p=71b079de Parallel-tickets 滚动派单
+[命令 /test-suite] 中不是明确的说过，只需要测试和修改内容相关的东西就行吗
+===== 2026-12-08 11:09 [49baeb81] p=927de9a7 Parallel-tickets 滚动派单
+我想知道之前 effort 的全量测试为什么没有在此处卡住？
+===== 2026-12-08 11:10 [49baeb81] p=927de9a7 Parallel-tickets 滚动派单
+我想知道之前的 effort 的全量测试为什么没有在此处卡住？
+===== 2026-12-08 11:12 [49baeb81] p=3bb92bf6 Parallel-tickets 滚动派单
+[答题] Your questions have been answered: "票 03 做完了，但合回前的全量测试跑不完：新闻情绪模块的两个测试文件（29 例）要从网上下载模型，现在的出口连不上下载站，一直下不动。03 只改了前端和文档，一行 Python 都没改，跟这两个文件不相干；全量里其余部分都过了，没有新失败。这个问题挡着 03 合回，01、02 排在它后面，也一起等着。选「照常合回」，01、02 合回时也照此办理，这两个文件等网络好了再补跑一次。选「先准备模型」，就要你先让机器拿到模型（换出口、用 dlproxy 临时下载，或从别的机器拷 /tmp/fastembed_cache 过来），然后三张票才往下走。问题全文：.scratch/def-nearby-gray-disabled/questions/Q01-news-model-download.md"="照常合回，记为没跑 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-08 11:14 [49baeb81] p=83454e26 Parallel-tickets 滚动派单
+如何让情感分析模型不每次都卡测试？
+===== 2026-12-08 11:16 [49baeb81] p=acc5842d Parallel-tickets 滚动派单
+我现在已经不用情感分析模块了，能不能不测它
+===== 2026-12-08 11:18 [49baeb81] p=4cf24dd1 Parallel-tickets 滚动派单
+好
+===== 2026-12-08 11:21 [49baeb81] p=32373767 Parallel-tickets 滚动派单
+以后新的 effort 在实施时，还会测情感分析模块吗
+===== 2026-12-08 17:11 [49baeb81] p=96a628fe Parallel-tickets 滚动派单
+提交+推送
+===== 2026-12-09 02:34 [49baeb81] p=f243f994 Parallel-tickets 滚动派单
+现在应该如何修改一个特征的名称，在反馈窗口是否只能修改特征的定义？
+===== 2026-12-09 02:43 [49baeb81] p=ad2522c7 Parallel-tickets 滚动派单
+反馈的原话应该写“现象”还是写“不应该出现 xx 现象”
+===== 2026-12-09 02:45 [49baeb81] p=ad2522c7 Parallel-tickets 滚动派单
+在哪能修改定义
+===== 2026-12-11 03:14 [49baeb81] p=64c58d22 Parallel-tickets 滚动派单
+但是特征名称和定义的修改入口为什么不一致？
+我认为修改名称和定义都是修改特征，那么修改特征的入口应该是完整的
+===== 2026-12-11 03:17 [49baeb81] p=61108479 Parallel-tickets 滚动派单
+选 A
+===== 2026-12-11 03:24 [49baeb81] p=a50dafa9 Parallel-tickets 滚动派单
+同意
+===== 2026-12-11 03:31 [49baeb81] p=8d425cda Parallel-tickets 滚动派单
+提交
+===== 2026-12-11 03:32 [49baeb81] p=f9b8f712 Parallel-tickets 滚动派单
+[命令 /parallel-tickets] .scratch/feature-edit-complete
+===== 2026-12-11 04:06 [49baeb81] p=3a91e566 Parallel-tickets 滚动派单
+01 进度
+===== 2026-12-11 04:08 [49baeb81] p=43323764 Parallel-tickets 滚动派单
+- 为什么测试耗时这么久，是否采用 /test-suite ?
+- 为什么浏览器测试我没看到 chrome 被打开？是否使用了 playwright?
+===== 2026-12-11 04:12 [49baeb81] p=44d3fc9d Parallel-tickets 滚动派单
+是否应该把 e2e 加入 /test-suite ?
+===== 2026-12-11 04:15 [49baeb81] p=108ab7f0 Parallel-tickets 滚动派单
+关于「页面测试用的是 Playwright 的测试运行器（npx playwright test），不是你平时看到会开窗口的 Playwright 浏览器工具」疑问：使用前者还是后者是由谁决定的
+===== 2026-12-11 04:18 [49baeb81] p=0b95bd8c Parallel-tickets 滚动派单
+二者有啥区别？不都是让 cc 看图么?
+===== 2026-12-11 04:23 [49baeb81] p=108ab7f0 Parallel-tickets 滚动派单
+「给 e2e 单独开一份测试清单」会让测试变快么
+===== 2026-12-11 04:24 [49baeb81] p=e4af9ac8 Parallel-tickets 滚动派单
+好，这批做完后写进规格
+===== 2026-12-11 04:32 [49baeb81] p=a9d1ea22 Parallel-tickets 滚动派单
+为啥无论我要开发什么，本仓库默认都会走 「spec + 实施票 」的流程，是在哪里规定的？为啥不直接开发？
+===== 2026-12-11 04:47 [49baeb81] p=1ea450e6 Parallel-tickets 滚动派单
+我觉得每个 effort 是独立的且只负责单次需求开发，并不代表项目需要遵守的需求。一旦一个 spec 的实施票被实施完，那么这个 spec 成为一种「当时的决策」而不是项目永远的规范。你认同吗
+===== 2026-12-11 04:55 [49baeb81] p=e4dea5ab Parallel-tickets 滚动派单
+哪条规则要求维护  .scratch/annotation-path2/manual.md 了？ 如果没有，不用刻意强调“不维护”，你甚至可以将 manual.md 改名，从而消除误解
+===== 2026-12-11 05:05 [49baeb81] p=82a8fdf7 Parallel-tickets 滚动派单
+我觉得 .scratch/ 中的每个 effort 都应该是独立的，即时的，做完就不再被当作协议遵守。你认同吗？如果认同那么你觉得应该把这个观点写在什么地方？
+何时采用「规格+实施票」，何时直接开发或者使用 cc 内置 plan mode 应该由谁决定，是否应该自动选择执行方式，还是由用户选择？
+===== 2026-12-11 05:10 [49baeb81] p=7d848de4 Parallel-tickets 滚动派单
+另外我想说，一般来说 plan mode 的计划和事实票的内容我从来不看(一般都是直接同意)，你可以从你需要的角度来选择
+===== 2026-12-11 05:12 [49baeb81] p=b34cd10d Parallel-tickets 滚动派单
+好
+===== 2026-12-11 05:13 [49baeb81] p=b34cd10d Parallel-tickets 滚动派单
+好，另外 ~/.claude 仓库的远程有新的推送，你也许应该先同步
+===== 2026-12-11 05:13 [49baeb81] p=b34cd10d Parallel-tickets 滚动派单
+好，另外 ~/.claude 仓库的远程有新的推送，你也许应该先同步再修改 /customize-issue-tracker 模版
+===== 2026-12-11 05:18 [49baeb81] p=578c0c9f Parallel-tickets 滚动派单
+提交+推送
+===== 2026-12-11 05:21 [49baeb81] p=ed324179 Parallel-tickets 滚动派单
+「选开发方式」是不是应该写到用户级 CLAUDE.md ，如果它是通用的话
+===== 2026-12-11 05:22 [49baeb81] p=c05eb677 Parallel-tickets 滚动派单
+好
+===== 2026-12-11 05:24 [49baeb81] p=840712ca Parallel-tickets 滚动派单
+如何在其他项目中同步这些规则
+===== 2026-12-11 05:27 [49baeb81] p=8f18c2cd Parallel-tickets 滚动派单
+好
+===== 2026-12-11 05:29 [49baeb81] p=f7bbda3e Parallel-tickets 滚动派单
+更新那条笔记
+===== 2026-12-11 05:30 [49baeb81] p=f7bbda3e Parallel-tickets 滚动派单
+更新那条笔记
+===== 2026-12-11 05:31 [49baeb81] p=a6cf694c Parallel-tickets 滚动派单
+提交+推送
+===== 2026-12-11 05:33 [49baeb81] p=f7ac2e84 Parallel-tickets 滚动派单
+02 进度
+===== 2026-12-11 05:34 [49baeb81] p=fcd2b691 Parallel-tickets 滚动派单
+那现在可以在这里做「把 e2e 纳入 /test-suite 」吗？
+===== 2026-12-11 05:40 [49baeb81] p=14fc4611 Parallel-tickets 滚动派单
+你可以把这件事情发消息委派给会话“e2d test”告诉他咱们要做什么的来龙去脉，我会在那边和它继续聊
+===== 2026-12-11 07:16 [afc0c49b] p=9994879c e2e test
+好
+===== 2026-12-11 07:21 [afc0c49b] p=de706fbb e2e test
+那 10 个文件能不能不测
+===== 2026-12-11 07:23 [afc0c49b] p=3922afa8 e2e test
+04 打算怎么处理这 10 个文件？
+6 个跑不了的怎么测？
+4 个很重的怎么测？
+===== 2026-12-11 07:26 [afc0c49b] p=27825255 e2e test
+04 的决策会写入 /test-suite 还是写入项目中？
+===== 2026-12-11 07:26 [afc0c49b] p=27825255 e2e test
+04 的决策会写入 test-suite skill 中还是写入项目中？
+===== 2026-12-11 07:29 [afc0c49b] p=8949b003 e2e test
+"整批结束时把页面测试全跑一遍：写进 parallel-tickets skill 的收尾一节" 有疑问： parallel-tickets skill 并不是本项目专用，为啥要在其中写页面测试的要求？很多项目不是网页项目，根本不适用
+===== 2026-12-11 07:32 [afc0c49b] p=5f278706 e2e test
+我还是不理解， parallel-tickets 已经是每个实施票合回都要跑全量，为啥还要最后多跑一遍？
+===== 2026-12-11 07:32 [afc0c49b] p=5f278706 e2e test
+我还是不理解， parallel-tickets 已经是每个实施票合回都要跑全量，为啥还要规定最后多跑一遍？
+===== 2026-12-11 07:32 [afc0c49b] p=5f278706 e2e test
+我还是不理解， parallel-tickets 每个实施票合回都要跑全量，为啥还要最后多跑一遍？
+===== 2026-12-11 07:47 [afc0c49b] p=c81b74c6 e2e test
+那我想知道对于非 e2e 有没有类似的规矩（整批结束跑真全量）
+===== 2026-12-11 07:49 [afc0c49b] p=5c138312 e2e test
+那么其他类型测试的「把调度分支的最新代码合进自己的分支，再跑全量。」是在哪个文件中规定的？
+===== 2026-12-11 07:52 [afc0c49b] p=b3562fa7 e2e test
+在没有关于 e2e 全量怎么跑的独立规定之前，是不是按照上述的规定进行 e2e 全量测试，所以才慢？
+===== 2026-12-11 07:52 [afc0c49b] p=b3562fa7 e2e test
+我想知道在没有关于 e2e 全量怎么跑的独立规定之前，是不是按照上述的规定同样适用于 e2e 全量，所以才慢？
+===== 2026-12-11 07:52 [afc0c49b] p=b3562fa7 e2e test
+我想知道在没有关于 e2e 全量怎么跑的独立规定之前，是不是按照上述的规定进行 e2e 全量测试，所以才慢？
+===== 2026-12-11 07:54 [afc0c49b] p=9ea3b649 e2e test
+但是我不理解的是，这个 /parallel-tickets 是我创建的，如果不用该 skill，按照官方的 matt skill 来实施，那么怎么测试 e2e?
+===== 2026-12-11 07:59 [afc0c49b] p=9d3e7913 e2e test
+如果一个新用户使用 matt skill 时，没有创建票规，那么是由 cc 自行决定怎么测试吗？我之所以问这个问题，是希望咱们不要制定超出 cc 开发需要的多余测试
+===== 2026-12-11 08:03 [afc0c49b] p=a1d94216 e2e test
+但是如果 /parallel-tickets 整批写代码耗时 20 分钟改了1个文件，却要把所有页面跑一遍再耗时20分钟，这样会不会很小题大做
+===== 2026-12-11 08:08 [afc0c49b] p=f9a35152 e2e test
+这样改，到底是把 e2e 和其他测试类型统一，还是区分？我记得其他测试类型是 worktree 内挑测试，合回跑全量。e2e 只有 worktre 内挑测试(统一)，却没有合回跑全量(区分)。对么？
+===== 2026-12-11 08:19 [afc0c49b] p=4a7fe536 e2e test
+e2e 的规则是不是也是写到 /test-suite 中，然后让 /test-suite 在项目中根据项目类型进行扩散
+===== 2026-12-11 08:28 [918b8520] p=af106e86 annotation-round 标注轮次流程
+给我一下打开标注工具的命令
+===== 2026-12-11 08:32 [e7eabcd8] p=- feature-edit-complete 实施总结
+.scratch/feature-edit-complete 中实施了什么，给我总结一下
+===== 2026-12-11 08:40 [afc0c49b] p=2683ae11 e2e test
+但是为啥之前可以 45 秒，现在反而增多，这岂不是一种额外的消耗？
+===== 2026-12-11 08:43 [afc0c49b] p=f928956b e2e test
+我建议分开
+===== 2026-12-11 08:45 [afc0c49b] p=f928956b e2e test
+cc 的默认行为就是挑着跑对么？全量是我创建的规则对么？
+===== 2026-12-11 08:47 [afc0c49b] p=c7083a74 e2e test
+理论上 Playwright  本就是一种比代码更奢侈的测试，因为要多模态看图，对么
+===== 2026-12-11 08:49 [afc0c49b] p=6c3fab30 e2e test
+那页面测试也是时间上奢侈的测试，对么
+===== 2026-12-11 08:50 [afc0c49b] p=3a039efc e2e test
+我觉得应该分开
+===== 2026-12-11 08:55 [afc0c49b] p=bce8eb89 e2e test
+A
+===== 2026-12-11 08:56 [afc0c49b] p=e26f7c5a e2e test
+「这些都写在项目的 CLAUDE.md 和票务约定的项目扩展节里」中后者具体指哪个文件？
+===== 2026-12-11 08:58 [afc0c49b] p=cd5b2f34 e2e test
+但是我印象中 docs/agents/implementation-tickets.md 末尾那一节 是通过 test-suite 引导写入的对么？否则新项目中用户没办法自己写
+===== 2026-12-11 09:03 [afc0c49b] p=62c44d51 e2e test
+我的目标就是让用户可以通过调用 test-suite 完成所有设置。是否可以让项目根据 test-suite 的指示和自身的情况来写 CLAUDE.md。你觉得合理么？
+===== 2026-12-11 09:05 [afc0c49b] p=462ae56c e2e test
+e2e 测试和现有的其他类型测试(例如 pytest)的规则创建流程应该是对应的，你认同吗？
+===== 2026-12-11 09:06 [afc0c49b] p=b3947304 e2e test
+好
+===== 2026-12-11 09:10 [afc0c49b] p=09bf1fdc e2e test
+下次我在新项目中，如果有网页开发，是不是只要使用 /test-suite 就可以自动创建测试规则？如果没有网页， /test-suite 也不会引入页面测试的规则。对么
+===== 2026-12-11 09:31 [afc0c49b] p=c500ce3c e2e test
+「哪些路径测试不读」应该如何去重
+===== 2026-12-11 09:33 [afc0c49b] p=8e15f1b5 e2e test
+好
+===== 2026-12-11 09:34 [afc0c49b] p=23c06824 e2e test
+好
+===== 2026-12-11 09:39 [afc0c49b] p=c3d986a7 e2e test
+去重后的唯一源头是哪个文件
+===== 2026-12-11 09:41 [afc0c49b] p=90a77707 e2e test
+调度正在实施的 ticket-03 的内容是啥
+===== 2026-12-11 09:43 [afc0c49b] p=84680aaa e2e test
+但是正规流程下，建立清单难道不是应该用 /test-suite 来完成吗？为啥用实施票来完成
+===== 2026-12-11 09:46 [e7eabcd8] p=61e644e4 feature-edit-complete 实施总结
+[Image #1] 这个反馈时新建的特征下面的虚线是啥意思
+===== 2026-12-11 09:46 [e7eabcd8] p=61e644e4 feature-edit-complete 实施总结
+[Image #1] 这个新建的特征下面的虚线是啥意思
+===== 2026-12-11 09:51 [e7eabcd8] p=d1cee246 feature-edit-complete 实施总结
+但我觉得有无定义的显示区分方式有点多此一举：实线 + 虚线 的区分不如 有线 + 无线
+不是吗？
+===== 2026-12-11 09:52 [e7eabcd8] p=d1cee246 feature-edit-complete 实施总结
+但我觉得有无定义的显示区分方式有点多此一举：实/虚线 的区分不如 有线/无线
+不是吗？
+===== 2026-12-11 09:52 [e7eabcd8] p=d1cee246 feature-edit-complete 实施总结
+但我觉得有无定义的显示区分方式有点多此一举：实线/虚线 的区分不如 有线/无线
+不是吗？
+===== 2026-12-11 09:57 [e7eabcd8] p=2af2e595 feature-edit-complete 实施总结
+主动引用 和 自动匹配 在会话看来有啥区别吗？
+===== 2026-12-11 10:04 [e7eabcd8] p=61e644e4 feature-edit-complete 实施总结
+[命令 /mattpocock-skills:grill-me] [Image #2] 为啥 line 中的 stretch 无法在 K线图中看出区间，我觉得应该增加该区间显示
+===== 2026-12-11 10:07 [e7eabcd8] p=f76c3980 feature-edit-complete 实施总结
+我看到来显示，但是我该怎么知道 stretch 和 反馈区间 的对应关系？如果这个 K线图中有多个反馈，每个反馈都有 stretch 该怎么理解
+===== 2026-12-11 10:08 [e7eabcd8] p=f76c3980 feature-edit-complete 实施总结
+[Image #3]我看到了 stretch 显示，但是我该怎么知道 stretch 和 反馈区间 的对应关系？如果这个 K线图中有多个反馈，每个反馈都有 stretch 该怎么理解
+===== 2026-12-11 10:26 [e7eabcd8] p=f76c3980 feature-edit-complete 实施总结
+是否应该将特征分为正向特征和负向特征，这样我在反馈的时候，主动引用列表中可以选择负向特征，在标注框的时候可以选择正向特征
+===== 2026-12-11 10:26 [e7eabcd8] p=f76c3980 feature-edit-complete 实施总结
+是否应该将特征分为正向特征和负向特征，这样我在反馈的时候，主动引用列表中可以选择负向特征，在标注框的时候可以选择正向特征。从而让不同环节的特征选择减少反向选项的干扰
+===== 2026-12-11 10:27 [e7eabcd8] p=f76c3980 feature-edit-complete 实施总结
+是否应该将特征分为正向特征和负向特征，这样我在反馈的时候，主动引用列表中可以选择负向特征，在标注正样本时可以选择正向特征。从而让不同环节的特征选择减少反向选项的干扰
+===== 2026-12-11 10:31 [e7eabcd8] p=638db115 feature-edit-complete 实施总结
+好（stretch 我觉得不需要改进了，不再聊）
+===== 2026-12-11 10:44 [49baeb81] p=34b14180 Parallel-tickets 滚动派单
+我能不能理解为 04 05 是 e2e 测试发现问题的修复，而不是开发 e2e 规则本身
+===== 2026-12-11 10:46 [49baeb81] p=caf887ee Parallel-tickets 滚动派单
+04、05 是在 worktree 中进行对么
+===== 2026-12-11 10:47 [e7eabcd8] p=c8bd4105 feature-edit-complete 实施总结
+提交吧
+===== 2026-12-11 10:50 [e7eabcd8] p=ea525617 feature-edit-complete 实施总结
+改成只显示这一类的次数。
+===== 2026-12-11 10:53 [afc0c49b] p=10ea61f1 e2e test
+好
+===== 2026-12-11 10:55 [afc0c49b] p=0fe31ee6 e2e test
+e2e 测试的时机和次数是由 /test-suite 规定吗
+===== 2026-12-11 10:55 [afc0c49b] p=0fe31ee6 e2e test
+我想知道这个 e2e 测试的时机和次数是由 /test-suite 规定吗
+===== 2026-12-11 10:59 [afc0c49b] p=ecbd59dd e2e test
+上一个修改是在「压缩挑测试的范围」 和「压缩测试次数」之间选择了后者，对么？为什么不选前者？
+===== 2026-12-11 11:06 [afc0c49b] p=2dfde125 e2e test
+如果不把 e2e 测试标准化，那么开发完是不是有可能不进行 e2e 测试（更省时间），也可能杂乱无章的过度测试(更浪费时间)？
+===== 2026-12-11 11:08 [49baeb81] p=809aa5cd Parallel-tickets 滚动派单
+A
+===== 2026-12-11 11:09 [afc0c49b] p=57cbcab9 e2e test
+灵魂一问，e2e 到底有没有必要纳入常规标准测试？
+===== 2026-12-11 11:13 [afc0c49b] p=6f3d70e4 e2e test
+继续探讨 e2e 标准化的必要性。我记得以前的开发结束后，reviewer 会使用 playwright 打开浏览器看一下图，仅此而已。我的理解是，reviewer agent 有自己的判断力，知道应该看什么。而标准化是不再依赖 reviewer 的判断力
+===== 2026-12-11 11:19 [afc0c49b] p=c4874662 e2e test
+「把引擎和 app 从页面测试的盯梢范围里拿掉」我觉得比较合理。毕竟如果没有 e2e 标准化，引擎和 app 的修改是不会触发 e2e 的，对么？所以标准化做的是纯增量，不会更差，对么
+===== 2026-12-11 11:20 [afc0c49b] p=f1186b83 e2e test
+好
+===== 2026-12-11 11:22 [afc0c49b] p=4fe3b032 e2e test
+但是这是关于 e2e 规则的更改，是不是改了 /test-suite 就能应用于其他项目。
+===== 2026-12-11 11:24 [afc0c49b] p=4f9f104d e2e test
+好
+===== 2026-12-11 11:24 [afc0c49b] p=945b38b0 e2e test
+而项目专有的，按照规范流程也是应该通过 /test-suite 生成的对么？07 只是替 /test-suite 完成任务。对么
+===== 2026-12-11 11:31 [e7eabcd8] p=7697b0f1 feature-edit-complete 实施总结
+[Image #4] 如果在写反馈时针对一段 new_plat node 上出现的持续阴跌，那么应该挂 stretch 指出阴跌范围，还是应该挂  new_plat？还是二者都挂？
+===== 2026-12-11 11:41 [50576bd9] p=af106e86 反馈机制答疑
+反馈写完了
+===== 2026-12-11 11:43 [afc0c49b] p=71185fb4 e2e test
+删
+===== 2026-12-11 11:57 [49baeb81] p=98b1be80 Parallel-tickets 滚动派单
+07 实施完后，e2e 是不是依旧采用挑测试而不是全量测试？
+===== 2026-12-11 12:26 [afc0c49b] p=26b1e03f e2e test
+3. 能不能测完清理
+===== 2026-12-11 12:28 [afc0c49b] p=2d7cd5ad e2e test
+这个规则应该写在哪？是写在 /test-suite 内吗？
+===== 2026-12-11 12:29 [afc0c49b] p=61144122 e2e test
+但是新项目如何添加该规则？由哪个 skill 导入
+===== 2026-12-11 12:30 [afc0c49b] p=46a88c28 e2e test
+能不能不建票，直接做
+===== 2026-12-12 01:13 [50576bd9] p=d15fe3a7 反馈机制答疑
+[答题] Your questions have been answered: "阶跃该不该收在最高点？GOVX 2022-07 你写「阶跃终点不对，应该在最高点结束」：app 把 07-25～07-26 算阶跃，07-27、07-28 最高价没超过 07-26（收盘还在涨），07-29～08-01 冲到最高点被另算成一次阶跃。IXHL 2025-07（阶跃到 07-21，07-24 冲到最高点那天算进新平台）、JZ 2023-01（你写 01-05→01-13，app 切 01-04～01-11）也是停在最高点之前。你给派发定的「峰值钉在阶跃里」也靠这一条量对。"="这几根归到阶跃（改切法）(推荐)", "慢慢吐回去的，算这一次作废还是暂时利空？GOVX「08-01 后持续阴跌，且回吐比例太大，坐实派发」、JZ「2023-01-13 后持续阴跌」、FNGR「之前出现持续阴跌，说明很利空」，都是阶跃后慢慢跌回去、吐回大半（你派发定义第 2 种）。第 3 轮第 9 题你选过「收盘跌回旧平台、吐回大半」只算暂时利空。app 现在：几天之内吐回大半才算这一次作废；慢慢跌的由「回落不超过阶跃高度三成」那条挡，涨回来照样买。"="setback：好转了照样买 (推荐)", "「稳定」连续两轮没改好：CBUS 2023-01～03「波动率一直很大没有真的稳定」两轮后范围里还买 17 天；CYPH 2025-10-14「下跌还没稳定」还买这一天。现在的「企稳」只查当天没创新平台以来的收盘新低（只能这样，因为你的正样本 KULR 2024-04-01 就是创新低后第二天反弹买的）；第 3 轮量过「新平台波动大」和你的正样本 INDO 2022-02、RGTI 2024-11 分不开。怎么办？"="我去这几张图上标出差在哪 (推荐)", "「大阴线」「新平台是凹函数」连续两轮没改好：CPOP 2024-02「阶跃回落后，出现大阴线」（现在已不买）；YYAI 2025-08「new_plat 走势是一个凹函数，先涨后跌……」「才经历大阴线」，两轮后还买 08-28、08-29（新平台涨到 19 万多再回落，08-27 一根跌 19%）。定义和你定过的都没提到；第 3 轮量过，大阴线、新平台先涨后跌和你的正样本 DXYZ 2024-11、GEVO 2024-09 分不开。怎么办？"="我去这几张图上标出差在哪 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-12 04:09 [918b8520] p=d7066219 annotation-round 标注轮次流程
+分段写法是一种 /annotation-round 能识别的模版吗？如果是的话，是否应该让定义输入框按照分段写法来显示，类似 excel 那种，方便用户按照模版填写
+===== 2026-12-12 04:12 [918b8520] p=d7066219 annotation-round 标注轮次流程
+分段写法是一种 /annotation-round 能识别的模版吗？如果是的话，是否应该让定义输入框采用类似 excel 那种支持分段填写的UI，取代当前的简单输入框 [Image #1]
+===== 2026-12-12 04:51 [50576bd9] p=d7066219 反馈机制答疑
+我关于反馈，我是否必须提供最为严谨，能够囊括所有被反馈 hit 的特征，还是说会话能帮我根据被反馈走势的共同K线特征帮我修改反馈？
+反馈是我给会话的线索，可能带有偏差或模糊性，如果会话从反馈语言中理解了我的诉求，那么是否有必要反过来修改我的语言？
+「反馈 -> app」是否应该是单向的？一旦会话理解了反馈的意图，是否有必要反过来修改反馈语言？或者只修改特征？
+从最终目的出发，反馈的语言(原话或者特征)是否会被翻译成代码？还是说只有正向特征值得被翻译成代码。
+比如说「支撑不稳」的「刚出现第一天上涨」会被如何翻译：
+1. 排除法(排除不稳)：  if 上涨日==1: return
+2. 过滤法(筛选出稳)：if 上涨日>=2: 继续看下一个条件
+===== 2026-12-12 05:00 [50576bd9] p=b3d00f97 反馈机制答疑
+在 app 中，是不是「拿来挡」和「拿来要求」的代码块不是二选一，而是都有可能被使用？
+===== 2026-12-12 05:02 [918b8520] p=d7066219 annotation-round 标注轮次流程
+「大涨转下跌」同意
+「支撑不稳」我修改了定义
+===== 2026-12-12 05:06 [918b8520] p=6052e5f8 annotation-round 标注轮次流程
+现在需要我干啥
+===== 2026-12-12 05:07 [918b8520] p=826df03e annotation-round 标注轮次流程
+给我介绍一下流程，从我上一次说「新一轮」开始，都经历了什么
+===== 2026-12-12 05:13 [918b8520] p=a0f1b60e annotation-round 标注轮次流程
+我说的「新一轮」中的「轮」和你说的 「一轮只问得了 4 道」中的「轮」说的是同一件事吗？
+===== 2026-12-12 05:24 [918b8520] p=a05de0e5 annotation-round 标注轮次流程
+确认我的理解：
+- 是不是只有第一轮的标注需要用户选股票(rally 或者 random)，第二轮开始就进入反馈轮，不再需要用户选股票，会话会帮用户选 app 识别出来的，用户只需要对误识别 hit 提供负反馈就行
+- 每轮内的顺序：用户给反馈->会话处理反馈给出修改 app 的清单让用户决定是否采纳->改 app
+- 两轮之间：确认会话理解的定义，或者修改反馈。
+- 会话在>=2 轮之后不会要求用户提供正反馈
+===== 2026-12-12 08:11 [918b8520] p=30d72a2f annotation-round 标注轮次流程
+好的我要你把整个流程用最精简的语言，有条理的写成说明，放入 /annotation-round 。写清楚 skill 的工作和需要用户做的工作，包括「两轮之间」的工作。方便我快速查看。
+===== 2026-12-12 08:11 [918b8520] p=30d72a2f annotation-round 标注轮次流程
+我要你把整个流程用最精简的语言，有条理的写成说明，放入 /annotation-round 。写清楚 skill 的工作和需要用户做的工作，包括「两轮之间」的工作。方便我快速查看。
+===== 2026-12-12 08:13 [918b8520] p=a99a2ad4 annotation-round 标注轮次流程
+加
+===== 2026-12-12 08:13 [918b8520] p=a46e0aa5 annotation-round 标注轮次流程
+我该如何调用这个说明
+===== 2026-12-12 08:14 [918b8520] p=e9b42009 annotation-round 标注轮次流程
+能不能直接用 「/annotation-round 说明」集成到一个 skill 中
+===== 2026-12-12 08:18 [918b8520] p=48de016b annotation-round 标注轮次流程
+算了，不要通过 skill 调用说明了，还是作为一个独立文档，我自己去 pycharm 中看
+===== 2026-12-12 08:25 [e177e894] p=ba8335c3 PyCharm Markdown 预览模式光标感知
+为啥 pycharm 中的 markdown  文档在 preview 模式下不能被 cc 的输入栏感知到光标在哪一行，但是在 Editor 模式下就能感知到？有没有办法让 preview 模式也能被 cc 感知选中行
+===== 2026-12-12 08:27 [918b8520] p=a46e0aa5 annotation-round 标注轮次流程
+「还没评的日子」是啥意思？前面并没有说明
+===== 2026-12-12 08:29 [e177e894] p=2155ac93 PyCharm Markdown 预览模式光标感知
+帮我写这个插件并安装
+===== 2026-12-12 08:37 [918b8520] p=9b34727b annotation-round 标注轮次流程
+但是我怎么没看到让我写反馈的环节
+===== 2026-12-12 08:42 [918b8520] p=c9daf8b2 annotation-round 标注轮次流程
+「交还时 」是不是就是开启「两轮之间」的入口，只要我不说「下一轮」就算两轮之间？
+===== 2026-12-12 08:43 [918b8520] p=e4a9a494 annotation-round 标注轮次流程
+是否应该让这个 skill 包含独立的 agent?
+===== 2026-12-12 08:46 [918b8520] p=0a5d5b9c annotation-round 标注轮次流程
+我不是说把 skill 改成 agent，而是在问「是否应该在 .claude/agents 中创建 agent，然后让 skill 调用？」
+===== 2026-12-12 08:46 [918b8520] p=0a5d5b9c annotation-round 标注轮次流程
+我不是说把 skill 改成 agent，而是在问「是否应该在 .claude/agents 中创建专门用来完成特定任务的 agent，然后让 skill 调用？」
+===== 2026-12-12 08:49 [e177e894] p=eb7c4fe7 PyCharm Markdown 预览模式光标感知
+这个插件能跨机器通过 pycharm 账号同步吗？
+===== 2026-12-12 09:06 [e177e894] p=43c3f259 PyCharm Markdown 预览模式光标感知
+选中的序号是几？
+===== 2026-12-12 09:07 [e177e894] p=ef9286ac PyCharm Markdown 预览模式光标感知
+使用这个插件是否会增加 cc 的 token 使用？
+===== 2026-12-12 09:09 [e177e894] p=3d0dc83d PyCharm Markdown 预览模式光标感知
+能不能直接定位到选中的行中的选中内容，而不是直接发送这一行？
+===== 2026-12-12 09:11 [e177e894] p=8a65989a PyCharm Markdown 预览模式光标感知
+没装插件前，在 editor 模式下选中特定内容，是发送选中内容，还是发送选中内容所在的整行？
+===== 2026-12-12 09:17 [918b8520] p=c8eb8d0c annotation-round 标注轮次流程
+[命令 /agent-team] 再思考一下，看看使用 agent 是否对标注 skill 有好处，如果有，设计并修改标注 skill，让它使用 agent 。
+注意，我不希望使用 opus 之下的模型。
+在设计和修改过程中，如果发现 '/annotation-round' 有其他不合理的，或者需要改进的内容，也顺便改进。
+允许直接修改而不只是出方案。
+===== 2026-12-12 09:25 [918b8520] p=d67c2eb3 annotation-round 标注轮次流程
+你误会了，我是说如果让标注skill采用固定的 agent ，那么这些 agent 不要使用 opus 以下的模型
+===== 2026-12-12 10:58 [918b8520] p=4fa0671e annotation-round 标注轮次流程
+标注 skill 的流程是否合理，是否有欠缺或冗余？
+===== 2026-12-12 11:02 [918b8520] p=7f2cac2a annotation-round 标注轮次流程
+skill 是否应该做分场景的拆分+引用，还是应该都压在一个文档中？
+===== 2026-12-12 11:05 [918b8520] p=22de6c14 annotation-round 标注轮次流程
+把这个拆分+引用的后续优化方向写入最终文档
+===== 2026-12-12 11:26 [918b8520] p=8294a0d6 annotation-round 标注轮次流程
+[答题] Your questions have been answered: "「还没评的日子」指 app 在同一次形状上还在买、你还没说算不算这条反馈之错的那些天，上一轮积了约 100 天，全部延到了下一轮。以后这些天怎么处理？（报告里每天三格：条件过没过、你标的那几天挡没挡、按你原话字面读带不带着毛病；前两格这次会改成脚本算，问的是第三格「按字面读」）"="对话里问，延期的只摆事实 (推荐)", "skill 现在规定每轮定格后，要对照两份旧设计规格的「验证契约」逐条核一遍，写进报告。那两份规格对应的开发已全部完成；其中几项是「每轮记一笔」，永远核不完；每轮多读约 8 千字，还把 AF-V1 这类内部编号写进了给你的报告。删不删这项核对？"="删 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-12 11:30 [918b8520] p=0a57ce49 annotation-round 标注轮次流程
+「之前在 haiku 上查到的说法都没进报告，报告里用到的平台事实是改用 opus、对照官方文档原文重新核过的。」没有必要，我从来没要求研究用什么模型，我的愿意是如果要让 /annotation-round 调用 agent，那么它调用的 agent 至少是 opus 模型
+===== 2026-12-12 11:50 [918b8520] p=7da0da33 annotation-round 标注轮次流程
+确认一下这次团队找出来的问题都是真问题，不是为了修改而硬找的
+===== 2026-12-12 12:38 [918b8520] p=28980f7e annotation-round 标注轮次流程
+[答题] Your questions have been answered: "一轮里没有要你定的题、只有「我直接改」和「这一轮不改」两段时，处理清单怎么给你看？（有题的轮次已定：清单单独发，你回话后再出题。「贴完清单接着干」违反项目里长文不和工具调用混写的规矩，不在选项里。）"="停下等你回「好」 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-12 13:14 [918b8520] p=2c081349 annotation-round 标注轮次流程
+标注 skill 的流程是否合理，是否有欠缺或冗余？如果有，也修改。
+===== 2026-12-12 13:42 [918b8520] p=cf7ec868 annotation-round 标注轮次流程
+[答题] Your questions have been answered: "上一轮你选的「改切法」（收窄到 GOVX 那种：阶跃后停两天、又猛涨创新高的，把这几根归进阶跃）。对图核过，GOVX 这个前提成立。账本里它还是旧记法，不改的话下一轮会当成普通一轮、把这道题再问你一次。怎么办？"="记成下一轮直接做 (推荐)", "「只改切法」那种一轮只做这一件事，其余反馈写在清单「这一轮不改」里顺延。如果你看了清单反对、要它顺带改别的，怎么办？（顺带改的代价：这一轮的材料都是改切法之前那一版，改完切法再改别的容易把旧切法当新切法用，报告也分不清哪个改动起了作用）"="先讲代价，你坚持就照你 (推荐)", "积压：上一轮留下 14 道遗留题，下一轮还会升级出约 8 组题，而「只改切法」的一轮一题不问。要不要让这种轮也照常问 3～5 道遗留题（只记你的答案、这一轮不照它改 app）？"="不问，照现在 (推荐)", "SKILL.md 这次从约 2.56 万字涨到约 2.82 万字。瘦身方案已列好：第 2 步、第 7 步的细节搬进两份新参考文档，主文件降到约 2.05 万字。搬家和这次改规矩要分开审，要先把这批改动提交。怎么安排？"="修完提交，再单独瘦身 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-12 14:27 [918b8520] p=42712d8c annotation-round 标注轮次流程
+提交
+===== 2026-12-12 14:41 [918b8520] p=648ae954 annotation-round 标注轮次流程
+之前说的拆分+引用做了么
+===== 2026-12-12 14:44 [918b8520] p=12b9043c annotation-round 标注轮次流程
+继续拆分的话，除了风险以外，是否有收益
+===== 2026-12-12 14:44 [918b8520] p=12b9043c annotation-round 标注轮次流程
+除了风险意外，收益有什么
+===== 2026-12-12 14:46 [918b8520] p=3052e67c annotation-round 标注轮次流程
+好
+===== 2026-12-12 14:51 [918b8520] p=716796db annotation-round 标注轮次流程
+做完了？
+===== 2026-12-13 06:15 [918b8520] p=e8bab71b annotation-round 标注轮次流程
+两轮之间是不是可以提前完成一部分原本需要放在新一轮反馈中完成的任务？只是更加偏向自然语言来传递信息。对么
+===== 2026-12-13 06:52 [918b8520] p=6227d6ae annotation-round 标注轮次流程
+接下来该干啥
+===== 2026-12-13 08:18 [918b8520] p=5811ff69 annotation-round 标注轮次流程
+提交
+===== 2026-12-13 21:40 [918b8520] p=afe4acbd annotation-round 标注轮次流程
+我现在换到 pc 电脑上了，帮我看一下标注所需的数据是否完全同步了
+===== 2026-12-13 21:47 [918b8520] p=8c176546 annotation-round 标注轮次流程
+那边已经推送了
+===== 2026-12-13 21:56 [918b8520] p=18e0cbda annotation-round 标注轮次流程
+帮我会看一下项目 scope 的 skills 的使用情况，看看哪些 skills 事实上没有被使用，如何清理
+===== 2026-12-13 21:56 [918b8520] p=18e0cbda annotation-round 标注轮次流程
+帮我看一下项目 scope 的 skills 的使用情况，看看哪些 skills 事实上没有被使用，如何清理
+===== 2026-12-13 22:53 [918b8520] p=a2775ee2 annotation-round 标注轮次流程
+annotation-round 依赖 feature-study 的部分多么？
+feature-study 中依赖 tune-gates 的部分多么？
+===== 2026-12-13 22:59 [918b8520] p=3fbc5c5c annotation-round 标注轮次流程
+tune-gates-v3 会不会反向依赖 feature-study？
+===== 2026-12-13 23:00 [918b8520] p=3fbc5c5c annotation-round 标注轮次流程
+tune-gates-v3 是否依赖 feature-study？
+===== 2026-12-13 23:03 [918b8520] p=02313541 annotation-round 标注轮次流程
+好，旧版 tune-gates 和 feature-study 也一起删
+删 web-loop ，用的太少
+删 domain-note-keeper
+===== 2026-12-14 01:01 [918b8520] p=e6fde0f3 annotation-round 标注轮次流程
+现在是不是可以新一轮反馈
+===== 2026-12-14 01:03 [918b8520] p=5b4a8529 annotation-round 标注轮次流程
+提交
+===== 2026-12-14 01:06 [0e7b93da] p=e0e6f0b8 /annotation-round 轮数累积与整理
+当前的 /annotation-round 会不会随着轮数增加而累积一些无效反馈或者标注，是否需要在几轮之后整理？
+===== 2026-12-14 01:16 [0e7b93da] p=08bdc99f /annotation-round 轮数累积与整理
+「后来改口推翻的」我认为没必要保留历史，你觉得呢，为了让用户的观点更加干净清晰
+===== 2026-12-14 01:16 [0e7b93da] p=08bdc99f /annotation-round 轮数累积与整理
+「后来改口推翻的」我认为没必要保留历史，只保留用户最新的有效观点。你觉得呢，为了让用户的观点更加干净清晰
+===== 2026-12-14 01:18 [918b8520] p=275b7fd1 annotation-round 标注轮次流程
+我打算撤销这一轮标注，还原一下
+===== 2026-12-14 01:23 [0e7b93da] p=d09b172c /annotation-round 轮数累积与整理
+把「问题积压」和「过时观点保留」一次修改掉
+===== 2026-12-14 01:30 [0e7b93da] p=46bdb959 /annotation-round 轮数累积与整理
+停止
+===== 2026-12-14 01:59 [0e7b93da] p=d09b172c /annotation-round 轮数累积与整理
+把「问题积压」和「过时观点保留」可能只是一个大问题的体现：
+我使用标注工具和 skill 的这段时间，总是处于一种 「使用 <-> 工具迭代」 的循环中，说明工具或 skill 不够完善。
+有的时候还是不太理解工具或 skill 的用法，陷入对工具和 skill 机制的追问，从而耽误标注工作本身。说明工具或 skill 不够用户友好，不够傻瓜式，我希望工具或 skill 能够主导标注，也就是有更强的自主挖掘用户意愿的能力，用户只是扮演一个必要时候提供观点的角色，然后观点给到 skill 后它能够整合这个信息(包括判断这个信息覆盖了之前的哪个信息)。 也就是 skill 只是给用户一个界面，然后主导整个流程的同时，并让用户通俗易懂的明白自己处在哪个环节。
+
+
+咱们的沟通中，开发 和 使用 大多数时候是隔离的，也就是说开发一轮，使用一轮。无论是修复工具缺陷，还是使用工具标注，这两种会话都很低效。
+标注过程因为功能不完善而不得不屡屡停下，然后修改了工具或 skill 后继续标注，但是每标注一轮又会遇到新的工具问题而停下。
+我想让「工具迭代 + 使用」的总流程更加顺畅自动。也就是说如何把 「工具迭代」和「工具使用」这两种会话的交替流程更加无缝衔接。
+有下面几种选择：
+1. 让 skill 自更新，或者使用某种 cc 的机制(例如 mod)让 /annotation-round 会话可以自己反思「工具或 skill 有哪些不完善的，低效的，或者不够用户友好的缺陷。」
+2. 建立一个 effort 专门处理类似上述 「问题积压拖慢标注」和「过时观点保留降低会话阅读效率」等隐藏问题。以及挖掘如何提高效率，用户更友好。
+3. 创建一个 agent team ，包含一个模拟用户的 teammates 来使用标注工具，然后完成一个流程，其他 teammates 负责帮助「模拟用户mate」提升效率
+请你结合 cc 的特性和咱们的产品特性，以提高「工具迭代+使用」的整体流程效率和用户友好度为目的，告诉我我该采用上述哪种提升方案。
+===== 2026-12-14 02:00 [0e7b93da] p=d09b172c /annotation-round 轮数累积与整理
+「问题积压」和「过时观点保留」可能只是一个大问题的体现：
+我使用标注工具和 skill 的这段时间，总是处于一种 「使用 <-> 工具迭代」 的循环中，说明工具或 skill 不够完善。
+有的时候还是不太理解工具或 skill 的用法，陷入对工具和 skill 机制的追问，从而耽误标注工作本身。说明工具或 skill 不够用户友好，不够傻瓜式，我希望工具或 skill 能够主导标注，也就是有更强的自主挖掘用户意愿的能力，用户只是扮演一个必要时候提供观点的角色，然后观点给到 skill 后它能够整合这个信息(包括判断这个信息覆盖了之前的哪个信息)。 也就是 skill 只是给用户一个界面，然后主导整个流程的同时，并让用户通俗易懂的明白自己处在哪个环节。
+
+
+咱们的沟通中，开发 和 使用 大多数时候是隔离的，也就是说开发一轮，使用一轮。无论是修复工具缺陷，还是使用工具标注，这两种会话都很低效。
+标注过程因为功能不完善而不得不屡屡停下，然后修改了工具或 skill 后继续标注，但是每标注一轮又会遇到新的工具问题而停下。
+我想让「工具迭代 + 使用」的总流程更加顺畅自动。也就是说如何把 「工具迭代」和「工具使用」这两种会话的交替流程更加无缝衔接。
+有下面几种选择：
+1. 让 skill 自更新，或者使用某种 cc 的机制(例如 mod)让 /annotation-round 会话可以自己反思「工具或 skill 有哪些不完善的，低效的，或者不够用户友好的缺陷。」
+2. 建立一个 effort 专门处理类似上述 「问题积压拖慢标注」和「过时观点保留降低会话阅读效率」等隐藏问题。以及挖掘如何提高效率，用户更友好。
+3. 创建一个 agent team ，包含一个模拟用户的 teammates 来使用标注工具，然后完成一个流程，其他 teammates 负责帮助「模拟用户mate」提升效率
+请你结合 cc 的特性和咱们的产品特性，以提高「工具迭代+使用」的整体流程效率和用户友好度为目的，告诉我我该采用上述哪种提升方案。
+===== 2026-12-14 02:06 [0e7b93da] p=82e626dd /annotation-round 轮数累积与整理
+继续
+===== 2026-12-14 02:13 [0e7b93da] p=c3ff91ad /annotation-round 轮数累积与整理
+创建一个新分支和 worktree，名为 recursive ，专门负责上面的「迭代+开发」提升。并且将本会话切过去
+===== 2026-12-14 02:14 [918b8520] p=5b4a8529 annotation-round 标注轮次流程
+我已经提交了，新一轮
+===== 2026-12-14 02:17 [0e7b93da] p=ca8d34b5 /annotation-round 轮数累积与整理
+删
+===== 2026-12-14 02:17 [0e7b93da] p=11434700 /annotation-round 轮数累积与整理
+算了，我打算回到主目录做
+===== 2026-12-14 02:19 [0e7b93da] p=c3ff91ad /annotation-round 轮数累积与整理
+[命令 /mattpocock-skills:wayfinder] 方案2
+===== 2026-12-14 02:22 [0e7b93da] p=dc3db8ee /annotation-round 轮数累积与整理
+[答题] Your questions have been answered: "这次重新设计，要不要把标注页面也算进来？（主要要改的是 annotation-round 这个 skill 和它背后的脚本；页面指你在浏览器里标注、看 compare 的那个工具）"="页面只改必须配合的 (推荐)", "重新设计时，允许大删大改现有的 skill 吗？"="允许大删大改，你的东西不丢 (推荐)", "这次开发期间，标注和改版照常进行吗？"="先停标注，等新流程", "这次设计里，改坏了代价最大、动之前必须先停下来问你的东西，我打算记成三样：你亲手做的标注和定义；你定过的观点（账本里记的）；你每轮答题花的时间（比如一次要问你很多题之前先说明）。照这份记吗？"="照这份记 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-14 02:24 [0e7b93da] p=33e136d9 /annotation-round 轮数累积与整理
+[答题] Your questions have been answered: "「用的时候记下工具的毛病、两轮之间把它修好」这套开发和使用的衔接做法，这次只给标注（annotation-round 和标注工具）用，还是顺带做成别的 skill（比如调参）也能用的通用做法？"="只给标注用 (推荐)". You can now continue with these answers in mind.
+===== 2026-12-14 02:31 [0e7b93da] p=531d7318 /annotation-round 轮数累积与整理
+是否应该加入「自动反思工具哪些功能不完善(高效，人性化)」的设计，甚至在用户明确提出问题之前？
+是否应该预设「用户是一个懒惰的人」，让他能用最高效的方式表达自己的意图，会话承担更多理解和整合」？
+===== 2026-12-14 02:31 [0e7b93da] p=531d7318 /annotation-round 轮数累积与整理
+是否应该加入「自动反思工具哪些功能不完善(高效，人性化)」的设计？
+是否应该预设「用户是一个懒惰的人」，让他能用最高效的方式表达自己的意图，会话承担更多理解和整合」？
+===== 2026-12-14 02:32 [0e7b93da] p=531d7318 /annotation-round 轮数累积与整理
+是否应该加入「在用户明确提出功能问题之前，自动反思工具哪些功能不完善(高效，人性化)」的设计？
+是否应该预设「用户是一个懒惰的人」，让他能用最高效的方式表达自己的意图，会话承担更多理解和整合」？
+===== 2026-12-14 02:34 [0e7b93da] p=c6e0e423 /annotation-round 轮数累积与整理
+好
+===== 2026-12-14 02:37 [0e7b93da] p=2e3d651b /annotation-round 轮数累积与整理
+是否应该在界面上提示用户，一共有几步，当前处在哪一步，应该干啥
+===== 2026-12-14 02:38 [0e7b93da] p=fe2971c1 /annotation-round 轮数累积与整理
+好
+===== 2026-12-14 02:41 [0e7b93da] p=ca9a2b92 /annotation-round 轮数累积与整理
+两轮之间的修改是否应该同时支持：「会话主动发现毛病」和「用户指出毛病」
+===== 2026-12-14 02:42 [0e7b93da] p=8c8005d2 /annotation-round 轮数累积与整理
+好
+===== 2026-12-14 02:42 [0e7b93da] p=d069b975 /annotation-round 轮数累积与整理
+是否应该创建独立的模块来完成自动修改，还是压缩在 /annotation-round 中
+===== 2026-12-14 02:44 [0e7b93da] p=f1c2a4f4 /annotation-round 轮数累积与整理
+好
+===== 2026-12-14 02:46 [0e7b93da] p=7f94993e /annotation-round 轮数累积与整理
+自动修改是否需要调用 cc 的特定机制，比如说 grill-me，wayfinder，plan mode 之类

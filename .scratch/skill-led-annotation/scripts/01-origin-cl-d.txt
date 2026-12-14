@@ -1,0 +1,27 @@
+### `.plan.md` 每轮都写，三段都为空也写
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+### 最晚一句是 setback 的撑不住
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+### 检查认它定哪几条要判读
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 只覆盖整行（`text:`）不算引用有去处
+981c2d5a 2026-12-06 票 06：skill 文字——checklist 三段清单、升级、出题、存下清单、K1 按引用与特征组；between-rounds 代写 pattern 定义保留引用；check.py 说明
+### 按原子写的旧编号
+6dbc78fa 2026-12-06 票 06 WIP：处理清单按引用编号（mention:、feature-group:）、K1 按引用核、升级按特征成组、代写 pattern 定义保留没动到的标记；测试未改（�
+981c2d5a 2026-12-06 票 06：skill 文字——checklist 三段清单、升级、出题、存下清单、K1 按引用与特征组；between-rounds 代写 pattern 定义保留引用；check.py 说明
+### 不再成立的遗留题写 `@withdraw
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+### 每一项写它防的是什么，免得你只补个标记
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### 一句话或一处引用不见了，页面却显示改好了
+981c2d5a 2026-12-06 票 06：skill 文字——checklist 三段清单、升级、出题、存下清单、K1 按引用与特征组；between-rounds 代写 pattern 定义保留引用；check.py 说明
+### 他自己的两样标注打架，会话替他挑一边
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### 结构给了、会话照样读成别的 node
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### 报告里的切法事实和 app 现在的对不上，用户照着旧数读
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### 改切法的那一轮只交代了改了什么，没说对上没有
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### K2～K5 都不起作用
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查

@@ -1,0 +1,50 @@
+### 按去向分三段发给用户
+72d6b5aa 2026-11-10 new skill
+### 正样本 note、盲看理由同样每句要有去处
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### 他把定义过的词用到没定过后果的情形上的
+ad9c330d 2026-11-22 票 05：照审查修——line: 与读法认反馈和样本（同 D24 记录编号）、读法 --round 按定格时的标注取指纹；行号、取行、报错收进 plan_marks �
+### 被新一版并进更大同名事件的否认
+b1a795ec 2026-11-30 票 20：SKILL 各步与 ledger.md 接上读行首的规矩（行首上的几样、切法题新作答、反方向题与认法的记法、对用户怎么说）；下一步 checklist
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### 只拨不写的一行放进这一次形状的考题
+b1a795ec 2026-11-30 票 20：SKILL 各步与 ledger.md 接上读行首的规矩（行首上的几样、切法题新作答、反方向题与认法的记法、对用户怎么说）；下一步 checklist
+### 有切法记录的那次形状不再出「这几根归哪段」那道题
+b1a795ec 2026-11-30 票 20：SKILL 各步与 ledger.md 接上读行首的规矩（行首上的几样、切法题新作答、反方向题与认法的记法、对用户怎么说）；下一步 checklist
+### 打算让条件读的段不在推出它的那一行挂的 node 里的
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### 一轮 3～5 题
+72d6b5aa 2026-11-10 new skill
+66771f5b 2026-11-18 annotation-round：按第一性原理研究改流程（定格前抽看没标过的买点、逐天题按原话给推荐、正样本日算不算、报告固定「下一轮要问你�
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 先把清单全文连同标记写进
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+### 选择框会挡住同一回合里先写的字
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 这一轮没有要你定的题，看完回『好』我就照第一段改
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 只有三段都为空时不单独发清单
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 先照他的意思挪段、改 `.plan.md`
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 记早了，第 7 步的报告才按用户的答案定颜色
+25290507 2026-11-17 票 20：annotation-round 的 SKILL、checklist、ledger、between-rounds 接上逐天判断（结论 2、3、4、7、8、9、10）；下一步说明书
+### 已按不算算，不出题、不记
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+### 自己改完，不逐层找用户确认
+72d6b5aa 2026-11-10 new skill
+### 同一步里更新 `mapping.yaml` 的 `notes`
+72d6b5aa 2026-11-10 new skill
+### 新条件补一条测试
+72d6b5aa 2026-11-10 new skill
+### 这一步响了不出题，只停止在那次形状上打补丁
+a20694dc 2026-11-16 annotation-round：先怀疑切法等四条规则（第 1 轮反思）
+### 切法记录不进 app 的条件
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+b1a795ec 2026-11-30 票 20：SKILL 各步与 ledger.md 接上读行首的规矩（行首上的几样、切法题新作答、反方向题与认法的记法、对用户怎么说）；下一步 checklist
+### 不打下游补丁
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+b1a795ec 2026-11-30 票 20：SKILL 各步与 ledger.md 接上读行首的规矩（行首上的几样、切法题新作答、反方向题与认法的记法、对用户怎么说）；下一步 checklist
+### 改完从 `.plan.md` 的出局清单块里删掉
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算

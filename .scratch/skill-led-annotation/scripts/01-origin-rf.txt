@@ -1,0 +1,40 @@
+### 四条防的是同一件事：读错了，页面和报告却显示改好了
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+### 那条条件哪天一松，它就无声地丢了
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+### 一行里有两层话的，正文里两层各写一句去处
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+### 脚本眼下只逐行查旧反馈的 note
+ad9c330d 2026-11-22 票 05：照审查修——line: 与读法认反馈和样本（同 D24 记录编号）、读法 --round 按定格时的标注取指纹；行号、取行、报错收进 plan_marks �
+### 会话不自己加引用
+6dbc78fa 2026-12-06 票 06 WIP：处理清单按引用编号（mention:、feature-group:）、K1 按引用核、升级按特征成组、代写 pattern 定义保留没动到的标记；测试未改（�
+981c2d5a 2026-12-06 票 06：skill 文字——checklist 三段清单、升级、出题、存下清单、K1 按引用与特征组；between-rounds 代写 pattern 定义保留引用；check.py 说明
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 默认读法看引用写在哪种记录里
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 三种次数互不相加
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 引用外面的字改了意思时，读整句
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 标的字里面的就归那个特征
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 他定的意思只来自他自己的原话
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+### 没写定义的特征只照这几个字在那句话里的意思读
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 两种对不上照实列，不选边
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 「不应该」不进特征名
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 比对他明说的切法不用容差
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+### 链接的两头取同一种切法
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 不请他解释、复述或回忆他写过的话，那会让他的标注白做
+2da44849 2026-11-22 票 05：照第二次核对补——要求 4 的「不请他解释、复述或回忆」放回 reading-feedback 第 4 节；样本上的读法摘要同样比对指纹；走完逐行
+### 回忆题（他当时是什么意思）隔几天答不上
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+### 先拿这个差别去图上找对应的量
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+ad9c330d 2026-11-22 票 05：照审查修——line: 与读法认反馈和样本（同 D24 记录编号）、读法 --round 按定格时的标注取指纹；行号、取行、报错收进 plan_marks �

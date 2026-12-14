@@ -1,0 +1,926 @@
+=== 19c5a53a 2025-11-20
+finish UI load cache JSON
+
+=== b9c6c9ef 2025-12-12
+about to adjust param
+
+=== 34333841 2026-03-29
+template + news
+
+=== a896a293 2026-04-07
+重构因子和数据挖掘代码结构，修改 add factor skill，挖掘流程完成。
+
+=== 9e4979a7 2026-04-06
+完成文档系统的重构
+
+=== 0a422d44 2026-05-23
+Path2
+
+=== 94e21934 2026-06-26
+dag + about to multi pattern
+
+=== 9f265a5c 2026-08-03
+new label
+
+=== 20d67c76 2026-11-03
+票 02：标注存储模块（批次文件追加、按时间戳/机器名/序号重放、冲突、因果校验、指纹比对）；下一步写测试与例子文件
+
+Claude-Session: https://claude.ai/code/session_01XubwzNLT5Pkmwn74atcKmL
+
+=== 01248cbd 2026-11-03
+票 02：按独立审查修改——只同步到一半时记 unsynced 不报假冲突；状态的 data_fingerprint 改为标注所依据的指纹；编号序号接全部文件的最大号；配置加 view_dataset_dir 与 MACHINE_PATTERN 供共用；注释只写现状、补 docstring；CLAUDE.md 红线注明标注读写
+
+Claude-Session: https://claude.ai/code/session_01XubwzNLT5Pkmwn74atcKmL
+
+=== fe9148cc 2026-11-03
+票 03：成员推断、骨架、框套框的参照实现与共用例子
+
+path2_web/annotation/membership.py 写出归属、成员推断（含冻结、当前样本新画的框、手动进出）、
+成员树与骨架、dup、空槽两种原因；例子文件 tests/path2_web/fixtures/membership_examples.json
+19 例，测试从文件读答案。下一步：uv 环境就绪后跑 pytest，补包说明。
+
+Claude-Session: https://claude.ai/code/session_01XubwzNLT5Pkmwn74atcKmL
+
+=== d8910fa5 2026-11-03
+票 03：包说明加上 membership；第 3 步与常数注释改成只写现状。下一步：跑 pytest
+
+Claude-Session: https://claude.ai/code/session_01XubwzNLT5Pkmwn74atcKmL
+
+=== c7187263 2026-11-03
+票 03：按独立审查修改——空槽按「还在图上、不晚于样本日」读存下的成员框，补例子 stored_member_now_crossing；
+说明只写现状、不说单独的「成员」、不写票号；交叠与包住做成框自己的方法；范围起点改名 range_start；测试里遍历下标共用一个函数。
+下一步：uv 环境就绪后跑 pytest
+
+Claude-Session: https://claude.ai/code/session_01XubwzNLT5Pkmwn74atcKmL
+
+=== ed9463e8 2026-11-03
+票 05：按独立审查修改——合并记在标注文件里（读结果加 merges，刷新、换机器后照样能拆回）；parent 列出全部能挂上的框；去掉前端没有调用者的骨架函数，只过 parents 例子；unnamed 用等宽字体、色值起常量、状态写 mismatched、提示条浅灰底给特征名；定义格抽成组件、手势与存储去掉重复；审查报告与截图进 evidence/05。下一步：写完成记录、合回
+
+=== 307891d3 2026-11-03
+票 06：标注读路由带出成员框推断的默认值 membership {gap, near}，界面与参照实现读同一处设定。下一步：前端移植成员框推断、骨架、空槽
+
+Claude-Session: https://claude.ai/code/session_01XubwzNLT5Pkmwn74atcKmL
+
+=== aa145397 2026-11-06
+band 折叠与 compare 共存：同起点成一族、梳子画法、compare 并进主视图副图
+
+折叠：同 node 同起点的 event 折成一族，多成员画梳子（中性底线 + 每成员终点一格），档位用高度与深浅；
+点击同买入日直选、←/→ 换下一个；当前日竖线穿到副图底；聚焦不改档位。
+compare：用户轨插进主视图副图，⇣ <node> 表头，bracket 分 user / hits 两行，▲ 后 ✓ / ✗，
+selection 页 diagnose 列没过的 where 并配用户原话；默认只聚焦不选中；副图缩放挪到顶栏。
+后端：is_point 投影、新调色板（冷暖按 CIELAB b* 判）、match 容差唯一定义在 annotation/match.py。
+
+Claude-Session: https://claude.ai/code/session_01XubwzNLT5Pkmwn74atcKmL
+
+=== 397baf4d 2026-11-09
+标注工具反馈功能：compare 里对 app 买点挑刺（spec 6.13 与 6.14 随反馈部分）
+
+- 存储：标注文件新增 kind feedback（编号 f），按来源校验，盲看标记不可改；read_annotations 加 as_of 截止、machines 连续到齐序号
+- 后端：反馈状态接口（matched / unmatched / lost，朱红只在后端判）、自上次以来的变化接口、mapping 会话段（原因标签、定格）、预览带 app_ver；跑 app 抽成 app_run
+- 前端：hits 行点 ▼ / 格 / 族与 feedback 工具拖选弹作答面板，hits 行下的反馈带，侧栏 feedback 页，落在 compare 的链接
+- 页面引导：特征定义写前提示、分流口诀悬停、删样本连带只服务它的框、删除可撤最近一次
+- 会话侧：每轮定格与改版报告（revision.py）
+- 朱红调浅一档配黑字；说明书补反馈用法
+
+Claude-Session: https://claude.ai/code/session_01XubwzNLT5Pkmwn74atcKmL
+
+=== 72d6b5aa 2026-11-10
+new skill
+
+=== 7fb1d3a7 2026-11-11
+update
+
+=== cffd027b 2026-11-11
+标注工具：界面标签只回答用户的问题（spec 1.13）
+
+标准：界面上给用户看的标签要不看说明就说得出为什么出现，回答的是「买得对不对、
+意思有没有被接住」；「app 错在哪一步」的诊断读数归会话。引擎层面的查看能力
+（档位按钮、diagnose、拓扑）保留。
+
+- 反馈状态 lost 在页面上并进 unmatched（后端 match.shown_status）；会话照旧分三态，
+  改版报告里改写成「起点认不出」。原因标签挂不挂由后端判一次（match.shown_tag）：
+  还在买的，以及起点认不出而会话挂了标签的（页面上是 unmatched 加标签）
+- 会话原因标签每个取值配悬停说明；invisible 改名 hindsight
+- 去掉框悬停里的 start not compared、顶栏不起作用的 tiers 勾选框、反馈记号悬停里的内部编号
+- band 表头的 app_only 加悬停说明
+- 选中样本时的 diagnose 改成键值排：头四行 match / node / date / events（按档位计数），
+  每个 event 一块（start / first_diff / level / failed），配对的标 paired
+- link tag 从第二段计划里划掉
+- annotation-round：对用户不说 lost，起点认不出的说成「这一段不买了，但起点认不出了」；
+  ledger 的标签取值跟着改名
+- 规格、说明书改成现状
+
+=== 4cf856c6 2026-11-16
+update
+
+=== a20694dc 2026-11-16
+annotation-round：先怀疑切法等四条规则（第 1 轮反思）
+
+- checklist.md 新增「先怀疑切法」：同一次形状被不同原因卡住两次以上，或回不来是相邻段 K 线造成的，就用日期讲清切法、出切法题，这几次形状先不打下游补丁
+- writing-app.md：note 每层理由都要有去处；词表里有、app 里没有的词先对词表的意思
+- 固定选项「写进定义」改成 setback 措辞
+- SKILL.md 第 7 步：用户点过头的说法要交代兑现没有，方向被证伪才重问
+- ledger.md：切法题的记账写法
+- 研究记录：docs/research/2026-11-16_annotation-round-reflection/
+
+Claude-Session: https://claude.ai/code/session_01XubwzL2NLqkzj2CvWvrsgv
+
+=== 72ec173c 2026-11-16
+annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+
+- 新增 references/between-rounds.md：交还后用户在对话里做的决定当场记成 pending 行（带原话与已标注的股票日期），下一轮放进「直接改」；用户自己说出内容的话可经他逐次同意写进 pattern 定义（改在原处、不追加）
+- 新增 scripts/write_definition.py：默认预览，--write 经 append_batch 写定义
+- 归类与出题改看「定义 + 会话记录里用户定过的」，不再请用户往定义里贴话；选项「写进定义」改为「加上这条」
+- 第 0 步先判断这次调起是记决定还是处理标注；上下文压缩后重读规则，脚本输出末行带重读指针
+- 同步 spec、说明书、CLAUDE.md、store.py 说明里「会话不写标注文件」的唯一例外；new_step 账本里四处「待贴进定义」作废
+
+Claude-Session: https://claude.ai/code/session_01XubwzL2NLqkzj2CvWvrsgv
+
+=== 6d0808e5 2026-11-16
+票 17：AppBuys 带基准 event(每个 hit 的、全部的);match 按共用 K 线判整族反馈、加 feedback_hits;共用例子文件 reference_examples.json;下一步改存储校验
+
+Claude-Session: https://claude.ai/code/session_01XubwzNUzXnr5hZEGqZ1yoe
+
+=== f63b0e27 2026-11-16
+票 17：存储校验 reference(只许 family 带、形状;新建必带、写下后原样带着);下一步改状态接口与改版报告
+
+Claude-Session: https://claude.ai/code/session_01XubwzNUzXnr5hZEGqZ1yoe
+
+=== 7399f326 2026-11-16
+票 17：改版报告按基准 node 判整族反馈、round 文件存基准 event、说法改成「基准 node 对不上」,没声明基准 node 不出报告;下一步前端
+
+Claude-Session: https://claude.ai/code/session_01XubwzNUzXnr5hZEGqZ1yoe
+
+=== 8f814854 2026-11-16
+票 17：annotation-round 的 SKILL、checklist、ledger 与说明书改成基准 node 的说法;剩下两处注释同改;下一步全套测试与真数据核对
+
+Claude-Session: https://claude.ai/code/session_01XubwzNUzXnr5hZEGqZ1yoe
+
+=== b179a094 2026-11-16
+票 17：按独立审查修:改版报告摘要只把同一次形状上的 hit 算作范围外还买(same_shape_hits);没声明基准 node 时各 hit 照样有买点日;ref_events 改名 ref_spans;前端抽出 copyReference、去掉转手的 referenceNode;两份审查报告存证
+
+Claude-Session: https://claude.ai/code/session_01XubwzNUzXnr5hZEGqZ1yoe
+
+=== e5c73e70 2026-11-17
+决策票 17 批准并发布实施票 19～22：同一次形状上没标的买点交用户逐天判
+
+- 决策票 17（.scratch/annotation-path2/issues/17-unreviewed-same-shape-days.md）：按用户逐天判断定颜色（还算朱红、还没评浅黄、不算不计）；一天和一段的反馈也存基准 event 起止并补存已有 6 条；会话定的「往后最多看多少根」上限收紧要问；同一 issue 连续两轮没改好就问；QBTS f-pc-92 按阶跃读、05-08/05-09 还算
+- spec 1.11、1.13、6.13、第 7 节 V17-1、第 10 节同步（本次一并提交了另一会话在 spec 上未提交的段落：侧栏三档配色、feedback 页进 annotate、刷新后回到上次）
+- 地图、项目 CLAUDE.md 边界红线、path2_web/GLOSSARY.md feedback 词条同步
+- 实施票 19～22 与拆分清单第六批（未开工）
+- annotation-round：翻出的条件判用户点的 node / 说的那一段，换对象先问（writing-app.md 第 3 节第 4 条、checklist.md 第二段）
+- new_step 会话账本：「上方有前高」改判阶跃本身（pending，定义已写入）；f-pc-92 按阶跃读；新平台缩量只算照定义加的
+- 研究：docs/research/2026-11-17_shift-check-vs-setback（平移判断与暂时利空，agent team）
+
+Claude-Session: https://claude.ai/code/session_01XubwzL2NLqkzj2CvWvrsgv
+
+=== bf3dc83c 2026-11-17
+票 19：反馈状态按逐天判断定颜色（后端判法、账本校验、状态接口、改版报告接线；前端类型与判色进行中）
+
+下一步：前端单测、e2e、真数据核对
+
+=== 143b81c1 2026-11-17
+票 19：照独立审查改——侧栏排序三处说明补上 unjudged、状态悬停函数移到 annotate/feedback.ts、判法里的变量改名、核对脚本参数放进 main
+
+下一步：e2e 对照基线、合回
+
+=== 0e620ccf 2026-11-17
+票 21：判法让存了形状起止的一天、一段反馈和整族一个规矩，例子文件加票 21 各例与 ranges；下一步改存储 store.py
+
+=== 7de763d6 2026-11-17
+票 20：改版报告与摘要按天列「还没评」的材料（日子取判法 feedback_check），改写过的反馈请核对；测试
+
+摘要各处的买点日改按判法的四组列，不再只对整族自算同一次形状。下一步：skill 文字与说明书。
+
+Claude-Session: https://claude.ai/code/session_01XubwzK9HXpn2FNcaPvVgVF
+
+=== b16d9d76 2026-11-17
+票 20：摘要里存下的基准 event 起止对三种反馈都写（照票 21 转告放开只认整族的闸）；下一步 skill 文字
+
+Claude-Session: https://claude.ai/code/session_01XubwzK9HXpn2FNcaPvVgVF
+
+=== c906e3f2 2026-11-17
+票 21：存储放开一天、一段带 reference，新建必带、起止没变原样保留、拖边要带重取的；测试夹具跟着带上；下一步改前端
+
+=== 25290507 2026-11-17
+票 20：annotation-round 的 SKILL、checklist、ledger、between-rounds 接上逐天判断（结论 2、3、4、7、8、9、10）；下一步说明书
+
+Claude-Session: https://claude.ai/code/session_01XubwzK9HXpn2FNcaPvVgVF
+
+=== e3840018 2026-11-17
+票 20：续跑说明补上逐天题答案与还没评待填格；lost 那段说明去掉指向下文的说法
+
+Claude-Session: https://claude.ai/code/session_01XubwzK9HXpn2FNcaPvVgVF
+
+=== b15e291e 2026-11-17
+票 20：照独立审查改——译出的条件只算在 app 里的行（不再显示开头词）；两轮之间记不算的原话行直接写 declined；升级题答过重新数、接受与当天看不出的不数；对不上那侧全答不算按改好了交代；测试开头说明补齐；触发说明加逐天判断的说法；真数据核对记代码提交
+
+Claude-Session: https://claude.ai/code/session_01XubwzK9HXpn2FNcaPvVgVF
+
+=== 11ff6783 2026-11-17
+票 20：升级题的出口改成只认用户答过（记在账本那个 issue 的行里），不按标签值放过；还没评的日子一节对齐代码；第 0 步认还没记的逐天判断；题数上限的半句
+
+Claude-Session: https://claude.ai/code/session_01XubwzK9HXpn2FNcaPvVgVF
+
+=== 5a41a9c5 2026-11-17
+票 20：模块说明里基准 node 一条改成按存没存起止说（照票 21 转告）
+
+Claude-Session: https://claude.ai/code/session_01XubwzK9HXpn2FNcaPvVgVF
+
+=== e28be3b5 2026-11-17
+票 21：照独立审查改——保存规则函数改名 _reference_save_rules、测试注释不提还没做的票；两份审查报告；下一步在干净 checkout 跑 e2e 主体
+
+=== 83b2d7b8 2026-11-17
+Merge branch 'annotation-path2' into impl/21-point-range-reference
+
+=== 962ed04d 2026-11-17
+词表加「基准 event 起止」，「形状起止」进 _Avoid_
+
+path2_web/GLOSSARY.md 在 feedback 后新增词条（规范词「基准 event 起止」，用户 2026-11-17 定）；「形状起止」因「形状」无定义、易读成整个 hit 的起止而避免。spec 第 10 节、annotation-round checklist、path2/GLOSSARY.md 基准 node 词条里的旧说法同步改成规范词。
+
+Claude-Session: https://claude.ai/code/session_01XubwzK9HXpn2FNcaPvVgVF
+
+=== 7259571f 2026-11-17
+撤回替用户记的「还算」，形状本身的毛病默认按暂时利空
+
+- 账本：QBTS f-pc-92 的 05-08、05-09 按用户 11-17 原话改记 cleared（之前的 upheld 是会话从读法推的）；
+  「下一轮按阶跃本身放量另处理」改为只能写成回得来的、先出题
+- annotation-round：「按字面读」不再写「同一次形状上哪天都带着」，没明说出局的写「读不出，要你看图定」；
+  逐天判断示例改正；选了 note 按哪个 node 读不算逐天判断；出局核对免检收窄到定义原话，
+  从反馈 note 新加的只读定型段条件进第二段问
+- 改版报告模板与测试同步；spec 1.11、6.13、V17-1，说明书、map、研究报告改正；票 17 末尾加指针
+- 词表：新增 upheld、cleared、unjudged；feedback 词条改用界面上的状态值；命名规则加「词表跟界面走」
+
+Claude-Session: https://claude.ai/code/session_01XubwzL2NLqkzj2CvWvrsgv
+
+=== 66771f5b 2026-11-18
+annotation-round：按第一性原理研究改流程（定格前抽看没标过的买点、逐天题按原话给推荐、正样本日算不算、报告固定「下一轮要问你的」）
+
+- 新增 scripts/pool_sample.py：每轮定格前从训练段全池抽没标过的买点给用户看
+- 逐天题只在引得出用户原话、那天又对得上时给推荐；用户的正样本日当已判「不算」
+- 升级题与新的「分不开题」加「我去这几张图上标」；升级也数旧报告
+- 出局核对 setback 排第一；invalidation 只认用户明说算失败的话
+- 账本会话段四行照实改写；spec 6.10/6.13/6.14、manual、map 同步
+- 研究目录：annotation-round 第一性原理评审与盲回放
+
+Claude-Session: https://claude.ai/code/session_01XubwzL2NLqkzj2CvWvrsgv
+
+=== a0c1ad86 2026-11-18
+annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+
+- 新增 path2_web/annotation/ledger.py（会话段事务写入、九个开头词、固定句）、plan_marks.py（处理清单标记）、round_checks.py（开头判断、续跑、遗留题、升级、出局核对、清单自查、走完）
+- skill 脚本新增 ledger.py、freeze.py、check.py；round_state.py、pool_sample.py 扩参；SKILL.md 与 references 按脚本改写
+- 反馈状态扣掉用户的正样本日（范围外、同一次形状上、当天），悬停多一组 pos_sample；round 文件升 /2
+- new_step 账本 17 行按新开头词重标；界面词表加 pos_sample
+
+Claude-Session: https://claude.ai/code/session_01XubwzL2NLqkzj2CvWvrsgv
+
+=== 2dbf8ffb 2026-11-22
+annotation-round：look.py 的 ✗ 打在让条件没过的那一片上
+
+取反的条件原来显示的是内层过没过，正好反了（new_step 的企稳、高位派发作废）；「任一」里有一片成立、整条已过时，其余片仍打 ✗。现在按整条的要求逐层定谁拖后腿：取反内层成立才打，任一全不成立才打，整条过了不打。嵌套不再压平：任一里的组合片按片编号（任一1: / 任一2:），取反包着一组时写明「取反(全部)」「取反(任一)」。实例：INDO 2022-02-04（买到的 hit）、IZM 2024-04-17～04-25。只改显示，不碰 app 与判定。
+
+Claude-Session: https://claude.ai/code/session_01XubwzNorrmncKtqKxbyYBJ
+
+=== 8ce554e1 2026-11-22
+票 01：特征定义正文的解析与两版求差，变化求差报出全部特征的定义改动
+
+下一步：摘要测试、前端定义格放开编辑
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 1818a886 2026-11-22
+WIP 票 08：存储接住 lines、行级共享与切法记录（后端校验与重放、前端类型与乐观重放），未跑测试
+
+下一步：等 worktree 的 .venv 装好，留真标注基线，写后端与前端测试。
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== e933fd26 2026-11-22
+票 01：摘要写出特征定义改动的细节；旧 spec 1.12、6.14，说明书，checklist 换成新锁
+
+下一步：前端定义格放开编辑、基线与测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 04c72604 2026-11-22
+票 08：按审查修改（术语改用「行首挂的 node」、copyLine 改名 copyAnnLine、去掉没人用的 sameCut、抽出派生 note 与键检查的共用函数、测试共用拒收辅助函数）；存审查报告与真标注重放核对
+
+下一步：worktree 自己的 .venv 装好后跑全量测试，再合回。
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 0a3d674e 2026-11-22
+票 13：判法认同一次形状时并上这一次形状上基准 node 的切法记录（前后端同一份例子文件）；下一步核对函数的测试
+
+=== 5c24165b 2026-11-22
+票 13：切法记录的每版核对纯函数 check_cut 与测试；反馈状态接口并上切法记录、顶层 cuts 给出每份的核对事实；下一步把切法记录接进改版报告与轮次检查的判法调用
+
+=== 7b9812f4 2026-11-22
+票 13：改版报告、摘要、轮次检查的判法调用都并上切法记录（与页面同一份判法）；下一步真数据核一次接通
+
+=== c8c6a923 2026-11-22
+票 13：按审查改——核对函数认同一次形状时 ref 与用户那段两路都算、候选一直算组（只在没有 hit 绑着时报各头）；事实字段改名 overlaps / inside / varied / exceeded，CUT_KINDS；shape_spans 改名 reference_spans_with_cuts（避开词表弃用的「形状起止」）；说明不写还没实现的用处；代码地图同步；存两份审查报告
+
+=== 6541c2f0 2026-11-22
+Merge branch 'annotation-path2' into impl/01-feature-definition-editable
+
+=== 1e0f63cc 2026-11-22
+票 13：核对函数认同一次形状时只对基准 node 两路都算，别的 node 照 spec 先 ref、认不出才退到用户那段（防相邻形状的复合事件被并进来）；补一例
+
+=== 55939579 2026-11-22
+票 01：按审查修——条目写成几行算续行、例图按股票与起止认、模块说明只写现有用途、占位提示压短、G3 写明只提示不灰掉；存两份审查报告
+
+下一步：e2e 复跑、完成记录与合回
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== ecbc589e 2026-11-22
+Merge branch 'annotation-path2' into impl/01-feature-definition-editable
+
+=== 46b75fcc 2026-11-22
+票 03：截到当天的 K 线图工具与单测；下一步 SKILL.md 列出它、真数据出图
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== d1a4575f 2026-11-22
+票 03：SKILL.md 列出截到当天的图；GOVX 真数据出图取证；下一步合调度分支、跑测试、审查
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 1acbf39e 2026-11-22
+票 01：定义格逐项比特征编号与定义（空格里打着的字不被重渲染清掉）；小数开头的续行不当编号；checklist 去掉还没有的那一步
+
+下一步：两个 e2e 复跑、更新测试记录、合回
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 2acc1116 2026-11-22
+票 03：按审查修——段终点和调用者给的当天比、文档写明越过当天整张不画、去掉没人用的参数与默认值、补 docstring、测试别名改名；下一步记测试、合回
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== f3a97395 2026-11-22
+Merge branch 'annotation-path2' into impl/03-cutoff-chart-tool
+
+=== 6bed54b5 2026-11-22
+票 03：SKILL.md 去掉图存哪的约定（审查报的规格外多做）；测试记录措辞改准
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 2ea750d7 2026-11-22
+票 02：写特征定义的核对模块与命令行外壳（格式、K7、出处引文、锁、白名单、预览给 base）；下一步写测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 8079da9c 2026-11-22
+票 02：写特征定义的测试（预览不写、带 base 才写、两种写入以外都拒、引文逐字核、冲突不写、K7、锁）；旧定义里会话加标出的字不算引文；下一步真数据只读核一次、改 skill 与文档
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== d8c7859f 2026-11-22
+票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面增删记一笔；下一步项目 CLAUDE.md、store.py 说明、词表与旧 spec
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== e208972d 2026-11-22
+票 02：项目 CLAUDE.md、store.py 说明写两个写入例外；词表「定义 / 特征定义」换成定稿文字；旧 spec 第 10 步两轮之间加特征定义那一步，1.1、5.9 与说明书三方分工的「只一个例外」一并改；下一步全量测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 7edfa9ec 2026-11-22
+Merge branch 'annotation-path2' into impl/02-feature-definition-writer
+
+=== 4e8495fc 2026-11-22
+票 02：按审查修——输出不带内部检查编号、锁的核对复用条目键、例图按类型认、补两处 docstring、账本读取去重、CLAUDE.md 补新建特征、旧写法不同意整段改写时不写；存两份审查报告
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 4fa359d2 2026-11-22
+票 02：规矩 1 写明先记账再引的命令（接 noted 行、新起行加 --head noted）与出处日期是记账那天；第 5 步流程措辞与具体做法一致；测试记录补记账试跑与 docs/research 检查口径
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 473b8aad 2026-11-22
+票 04：账本条件行能引特征的某一条（引特征条目固定句、cite 子命令、写时核条目在不在）；下一步特征核对模块（被点名的特征、K6、四项核对、例图考题）
+
+=== a846b083 2026-11-22
+票 04：特征核对模块与命令行（被点名的特征、K6、四项核对、例图考题），摘要加两节；下一步真数据只读核对、skill 与文档
+
+=== 5265016e 2026-11-22
+票 04：skill 写进读市场行为的规矩（新 reference market-behavior.md）、报告逐处写会话认成了哪一种、两把尺子并排、K6 进清单、特征定义那一步接四项核对与例图考题、页面直改照删旧加新核对、定格那步加验证契约指针；ledger.md 加引特征条目；旧 spec 6.13 检查、6.14 第 2 步与脚本 spec 账本模块各补一句；下一步全量测试与审查
+
+=== 1dc0a436 2026-11-22
+票 04：按审查修——引用句标会话读出/用户定、K6 进清单漏项（cite: 编号）、考题照都要有×有一种就算组合判、摘要按以前各轮的名字找改名、D33 进 skill、报告不写字段名、去重复（find_feature、parse_part、CITE_USES）；存两份审查报告与测试记录
+
+=== d79b2240 2026-11-22
+票 04：还没建的特征也能照草稿跑四项核对（派发第一次写进定义时就是这种），skill 措辞对上；补三轮摘要找旧名的测试、旧 spec 6.13 补一句 K6 要有去处；真数据核对脚本存进证据
+
+=== 9b368f37 2026-11-22
+票 05：处理清单按句核旧反馈——多行 note 的每一行要被 line:<反馈编号>/<行号> 覆盖，line: 对不上真实的行也报；测试
+
+下一步：账本记会话取的读法（ledger reading），摘要给多行 note 标行号、读法过时提示
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 7fea3da8 2026-11-22
+票 05：账本记会话取的读法——ledger reading 子命令，句中写行号与那一行的指纹、不抄原话；一过一不过的测试
+
+下一步：摘要给多行 note 标行号、读法指的那一行改过字时点出
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== cad4d9f1 2026-11-22
+票 05：摘要给旧反馈的多行 note 标行号，读法所指的那一行改过字时点出「读法过时」；测试
+
+下一步：skill 写进四条要求（新 reference + 各步一句），跑全量后端测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 7b0ccc2e 2026-11-22
+票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts spec 两模块各加一句、旧 spec 6.13「检查」补一句
+
+下一步：真数据只读核对、合调度分支、code-review
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== c80d265a 2026-11-22
+票 05：按句核的报错只写股票日期与那一行的字；真数据只读核对脚本存进证据
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== ad9c330d 2026-11-22
+票 05：照审查修——line: 与读法认反馈和样本（同 D24 记录编号）、读法 --round 按定格时的标注取指纹；行号、取行、报错收进 plan_marks 一处；skill 文字限定旧反馈、要求 2 接进第 2、3 步、去掉重复与禁止式；旧 spec 6.14 第 2 步补摘要两项；两份审查报告存进证据
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 2da44849 2026-11-22
+票 05：照第二次核对补——要求 4 的「不请他解释、复述或回忆」放回 reading-feedback 第 4 节；样本上的读法摘要同样比对指纹；走完逐行核的测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== b28b2f6f 2026-11-22
+票 19：定格与改版报告重跑时只有切法记录的股票也跑，有行首或切法记录的股票另存各 node 的事件与 hit 绑定；抽看把有切法记录的股票算标过；下一步：变化求差
+
+=== 319f1753 2026-11-22
+票 19：变化求差多比三样——逐行的行首（块增删、换组、现象时段、转成时段）与原话、原子，共享的一行各处一起改，切法记录增删改（拨过、认可、否认、补认）；旧标注逐项不变；下一步：摘要新节
+
+=== 37706328 2026-11-22
+票 19 WIP：摘要新节（逐行的行首、切法记录与每次形状的汇总、按原子分组、正样本冲突候选）与变化的新写法；真数据三轮摘要逐字不变；下一步：摘要测试
+
+=== 8f01f67c 2026-11-22
+票 19：摘要新节的测试（逐行行首、原话日期对照、现象时段落点、切法记录一节含不挂反馈的、每次形状的汇总、按原子分组、正样本冲突候选、变化的新写法、旧标注不出新节、round 文件缺各 node 事件时核不了）；下一步：小单测、量 round 文件大小、skill 与旧 spec
+
+=== cf842322 2026-11-22
+票 19：revision 模块说明写上摘要新节、变化的新写法、round 文件的大小；下一步：skill 与旧 spec
+
+=== ac5043b5 2026-11-22
+票 19：skill 抽看、定格、第 2 步读齐输入写上新几节与怎么用；between-rounds 跑到的股票含切法记录；旧 spec 6.14 第 0 步抽看「标过」、第 2 步摘要；下一步：6.13 会话侧（等调度回话）、合调度分支、审查
+
+=== 3d91b436 2026-11-22
+票 19：照审查修——转成时段只认同一只股票、同一个 app、这一行挂的 node 对着的那份；切法记录一节写来源与挂着它的行；原话里认不出的日期写法照列；字段名不再一名两格（visible、count、source）；说明不写历史与实测数；去掉提前生效的读法规矩；三选一、到当天、见到的段那一头、没事件可比的原因各合成一处；下一步：完成记录与合回
+
+=== 0ed4cbf1 2026-11-22
+票 19：annotation 包说明加 heads、changes 跟上；revision 对照口径写明逐行的行首一节也列盲看标记；只写月-日的日期不推到训练段末日之后
+
+=== 4c5ef67a 2026-11-26
+票 20：账本加四种条件行写法（出自原子、对着切法记录、读哪一段、node 改名）与切法题的新作答；下一步写测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 30fee23e 2026-11-30
+票 20：账本测试（出自原子、对着切法记录、读哪一段、node 改名、切法题新作答与 --cuts、命令行各子命令，各一过一不过）；改名改回去按后记的算、去掉绕回拒写；下一步 look.py 通用读数开关
+
+=== 95779a9c 2026-11-30
+票 20：切法题 --new 的 where 已有同名行时照旧提示接着写那一行（先于 <node>.cut 写法的检查）；账本测试全过；下一步 look.py 通用读数开关
+
+=== 2850465c 2026-11-30
+票 20：look.py 加 --generic 通用读数开关（根数、起点到最高的涨幅、平均量对前一段的倍数，不跑 app、不认走势）及测试；下一步 skill 各步的读行首规矩
+
+=== 7e37ff54 2026-11-30
+票 20：记改名按现在的对应判重（改回去之后再改过来照记）；下一步 skill 各步的读行首规矩
+
+=== 0380061a 2026-11-30
+票 20：切法题作答措辞改成说「该怎样」（否认的那段并进前一次就对了、随手拨的）；下一步 skill 各步的读行首规矩
+
+=== fbf8c86f 2026-11-30
+票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+
+=== b1a795ec 2026-11-30
+票 20：SKILL 各步与 ledger.md 接上读行首的规矩（行首上的几样、切法题新作答、反方向题与认法的记法、对用户怎么说）；下一步 checklist、market-behavior、between-rounds、reading-feedback、writing-app
+
+=== a119e2b3 2026-11-30
+票 20：checklist（先怀疑切法对有切法记录的形状、行首切法题、反方向题、提议认法）、market-behavior 取段次序、reading-feedback、between-rounds 口头给切法；下一步 writing-app 改名一条、旧 spec 与脚本 spec
+
+=== 7da72906 2026-11-30
+票 20：writing-app 读行首那段与改名记账；脚本 spec 账本模块指向行首部分；旧 spec 6.13 会话侧归类改读行与行首；下一步自查对照表、相关测试、审查
+
+=== fc057330 2026-11-30
+票 11：补认按形状对回行首的块（同一 node、ref 相交；前端 sameAdd / blockHasCut，后端 heads.block_hits_cut 同一条，hit_user_spans 照旧按日期）；切法草稿加 deny / add，isEmptyCut；相交拦截算上否认与带日期的补认。下一步：面板 store 接退路、否认、补认、买点 node
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 09fafad9 2026-11-30
+票 20：审查修订（现象时段与「说法」用词、归类依据改读行与行首、改名的读法与拆分按日期判、行首切法题推荐口径、看不准的记法、作答键 text_dates、编号正则共用机器名、look.py 共用读行情、补 docstring）；两份审查报告存 evidence/20；下一步合调度分支、跑全量
+
+=== a6d2286b 2026-11-30
+票 20：切法题 --new --where none 照样要 <node>.cut（none 行能重名，不走同名提示的退路）；补带「」原子认得回来一例；ledger.md 写明 rename 只加 --new；下一步重跑全量、合回
+
+=== 53395165 2026-11-30
+票 21：处理清单编号加 D24 新写法（atom:、atom-group:、text:、stretch:、cut:/deny:/add:，「」括起来的不切开），账本升级题收原子组名；下一步 K1
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 40045a3b 2026-11-30
+票 21：K1——切法记录、现象时段要有去处；一行一行写的记录按原子与原子之外的字核，正样本 note、盲看理由同样核（旧写法单行由编号覆盖、多行逐行）；下一步按组升级
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 26ffc533 2026-11-30
+票 21：升级按组计（heads.group_places 分组，一处在几组都算，豁免在新写法上比这一组所在行的原话与行首）；下一步改版报告的各组与新节
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 861be0dd 2026-11-30
+票 21：改版报告按组列「各组现在」、新加切法记录现在怎样 / 现象时段这一版落在哪 / 会话读出、没记成你的 / 已不买几处见到的段从哪来；走完核 K4、K5（重跑带上切法记录的股票与各 node 事件）；下一步 K2
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 5c9e8ecc 2026-11-30
+票 21：K2——app 切成同一条边界的两头你都拨了却对不上（重叠、空档、同一头两个日子）要进第二段同一条；正样本冲突候选要同一条覆盖样本与那份记录或现象时段；下一步 K3
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 89fd7e11 2026-11-30
+Merge branch 'annotation-path2' into impl/11-deny-add-seen-fallback
+
+=== b0b33dcc 2026-11-30
+票 21：K3——这一轮写的条件行，读的段要在推出它的那几行挂的 node 里（有声明照声明，没有照 where 的规则描述；读复合事件字段的要声明），不在的要进第二段；下一步模块说明与 skill
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== f693951b 2026-11-30
+票 21：模块说明与命令行说明跟上 K1～K5 与按组升级；下一步 skill 与 checklist
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 14327ea4 2026-11-30
+票 11（Q02 定 A）：摘要「逐行的行首」一块对着的拨过 / 认可 / 否认那份与补认那份都列（heads.block_cuts，block_cut 只要一份时取前者）；「按你的切法」（hit_user_spans）排除补认；annotation-round SKILL.md 与 line-heads.md 的「它对着的那份切法记录」补上两份都列。各带一例测试（去掉改动时会挂）
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 715bf357 2026-11-30
+票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== aad6618c 2026-11-30
+票 11（Q02 定 A）：照复审改——写反馈那一版存下的基准 event 起止在一段都没存时不退 ref；退出来取第一段收成 firstRef、空白块的 ref 收成 blankRef；摘要「行首」一行仍用 block_cut 取「你的段」、两份都列另取 block_cuts；headCuts.ts、heads.py 模块说明与 @param 跟上；补一例单测（没存时候选只照 hit 的先后、old 不退 ref，两处去掉改动都会挂）
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== fcef734e 2026-11-30
+票 21：审查修订（K3 没写「出自」时逐行核、几行对不上就要求写「出自」；K4 现象时段连盲看标记；报告里「对上」的口径写明；共用 heads.cut_form、revision 的组内容与报告行读回；改名 _outside、补 docstring）；两份审查报告存 evidence/21；下一步合调度分支、跑全量
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== c85c2e16 2026-11-30
+票 21：复查修两处误拦——K3 推出它的行都没挂 node 时不核；定格时没有 app 的一轮走完不要求行首与切法几节；K2 没存各 node 事件时写一句说明；补盲看现象时段、已不买几处见到的段两条生成路径的测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== b1a9ef21 2026-11-30
+合并调度分支 annotation-path2（票 11 已合回）进票 21
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 6f6860cb 2026-11-30
+票 22：存储加 batch_changes（一个批次写之前、之后的值），模块说明加临时的第三个写入例外；下一步：账本记一条标准化
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 0cb36390 2026-11-30
+票 22：账本记一条旧反馈标准化（固定句、认法、ledger.py standardize 子命令）与测试；下一步：会话侧把标准化那一批归一（standardized.py）
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 825eef64 2026-11-30
+票 22：会话侧 D40——standardized.py 归一化点（两次定格之间的标准化那一批先换进上一轮的标注、变化里另起一项、旧 issue 到新组的对应），接进摘要、改版报告与升级；摘要与报告测试；下一步：升级的三例测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== d3c77a39 2026-11-30
+票 22：一次性的旧反馈标准化脚本（表、块字段取法照搬 lineHeads.ts 并过共用例子、写前写后核对）与它的测试；下一步：四处临时例外文字与账本说明
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 3ef1242e 2026-11-30
+票 22：四处临时例外文字（SKILL 红线 4、between-rounds 第 7 步、项目 CLAUDE.md、store 模块说明已在前），账本说明与清单里标准化那一项；下一步：相关测试、审查
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== d738e0ab 2026-11-30
+票 22：审查修改——归一化收成 standardized.prior_state 一处、OldIssue 代替下标元组、不写组名的旧式升级句同样只豁免原来那几个旧 issue（补测试，改前不过）、批次名正则只写一遍、读法文字写上 batch_changes；两份审查报告与处理进 evidence/22；下一步：相关测试、合调度分支、全量
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== bc19b3cb 2026-11-30
+票 22：GET /annotations/changes 也过归一化（标准化那一批归成一项）、摘要 issue 一节不把记那一批的账本行列成条件、脚本只拦现版本上的冲突，各补测试；下一步：重跑相关测试与全量
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 732aa624 2026-12-01
+票 23：旧反馈标准化——用户认过的表写成一批（pc-20261201T080615.692Z-322，20 条），写后核对全过；账本记一条；删一次性脚本、它的测试与四处临时写入例外
+
+- 表：主目录 outputs/annotation_rounds/new_step/standardize/2026-12-01.{json,md}（副本与 sha256 在 evidence/23/）
+- 写后核对（MG-1 前四样）83 项全过；下一轮「上一轮以来的变化」把这一批归成一项（不归一时会逐条报 87 条）
+- 例子文件说明里提到已删脚本的那一句改成只说后端那一半
+
+Claude-Session: https://claude.ai/code/session_01XubwzJu1JVswsm7U6p7mRy
+
+=== c6ff07f5 2026-12-04
+update
+
+=== d6fc8dca 2026-12-04
+悬停说明中英切换：顶栏 tip: en | zh，全部悬停说明写成两版
+
+Claude-Session: https://claude.ai/code/session_01XubwzKBhtyf7bWwbuJcUZd
+
+=== d8abb46d 2026-12-05
+票 26：补认只在正样本 none 块上新补，已存的补认各面板照样显示（代码与悬停）
+
+下一步：改测试（反馈、band、正样本、盲看）
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== c187d5c7 2026-12-05
+票 26：band e2e 的补认预置挪到第 5 条开头；文字侧（词表、line-heads、旧 spec、说明书）照新规则改写
+
+下一步：e2e 全组、相关测试、code-review
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 357eec03 2026-12-05
+票 26：审查修改——heads.py 说明改成新意思；买点 node 的判断并进 showsAdd；宿主选项改名 addOnNone；编辑器 add 显示条件一处
+
+下一步：重跑 e2e 三个文件，写审查报告与问题
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 0676fe53 2026-12-05
+票 28 后端：补认记下样本日(sample_date)、按形状或样本日认
+
+- store:切法记录可选键 sample_date(只跟补认、日期合法不晚于训练段末日)
+- heads:block_hits_cut / block_cuts / block_cut 带这一行所在记录的 record_day;去掉「两边都没有 ref 也算」
+- revision / changes:调用处带上 record_day;摘要写出补认是哪个样本日的正样本说的
+- 测试:heads 三种情形、store 收拒 sample_date、摘要两个正样本各列各的
+
+下一步:前端 headCuts / lineDraft / sampleNote / model
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== 8435960c 2026-12-05
+票 28：照审查修——摘要里没记样本日的补认来源不再说成 band 上起的；e2e 第 6 例预置补认记下 A 的样本日（同一次形状共用）
+
+审查报告存进 evidence/28/
+
+下一步:重跑相关测试与 sample-note e2e,合进调度分支跑全量
+
+Claude-Session: https://claude.ai/code/session_01XubwzLq8SY6TSYJS84JUB8
+
+=== b96462c2 2026-12-06
+票 01：认引用的规则（后端）与共用例句表
+
+下一步：前端同一条规则、例句表的 vitest
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 9ceb962f 2026-12-06
+票 02：存储接住退出、自动匹配开关、pattern 定义里的引用（形状、校验、读法）；下一步补测试
+
+=== ddb88406 2026-12-06
+票 01：会话「被点名的特征」、K6、四项核对改走认引用的规则
+
+不再另认各轮定格时的旧名；原子是边界。下一步：真标注拷贝上重数、文档
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 03cb35a1 2026-12-06
+票 02：会话读原话的三处认得行里的退出；代写特征定义原样带着自动匹配开关与定义里的退出；下一步 FU-V6 证据脚本
+
+=== 395e0aa8 2026-12-06
+票 01：现行规则文字照新认法改（画线认法、只认现名）
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== c4ea3662 2026-12-06
+票 02：按审查修——文字之外的退出加 line_nth 只退这一处；was 改名 prior；读法另给只带原子的 body；旧写法 note 转 lines 时的交代；校验去重；接口一级测试
+
+=== 49aef22b 2026-12-06
+票 01：照审查修认法边角与命名
+
+同名的几条当一个特征（主人、开关关着按名字算）；名字历史里清单没有的编号不算；首尾空白前后端同一组字；
+会话自己写的字不受自动匹配开关管；状态与认法取值改成 auto_matched、former；原话按 record_lines 拆。
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== efd25d3c 2026-12-06
+Merge branch 'annotation-path2' into impl/01-one-mention-rule
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== ba32a07a 2026-12-06
+票 01：会话读原话改经票 02 的读法（只带原子的 body 加退出的各处），对齐认引用规则的输入
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 05942aea 2026-12-06
+票 03：重放读出名字历史（改过名的、并进了谁），按引用也认得出合并；下一步写测试
+
+=== 6928ad48 2026-12-06
+票 03：名字历史的测试（改名、按引用认合并、连并与拆回、认不出的几种、正常的放过）；拆回后再删不认回旧合并；下一步接口测试与 FU-V2 证据
+
+=== 531b1407 2026-12-06
+票 03：照审查修——已删特征叫过的名字不进 by_name（防残留引用认给后来改名的特征）、字段改名 former_names / survivor、模块说明只写认得出的形状、按引用认合并复用 text_marks、证据记输入身份；下一步重跑证据与相关测试
+
+=== 3c56d1d6 2026-12-06
+Merge branch 'annotation-path2' into impl/03-name-history
+
+=== d5ac44f2 2026-12-06
+票 03：合进 annotation-path2（票 01 已合回）后，名字历史说明指向认引用规则的 history 入参（形状一致）；下一步跑全量
+
+=== e0619f4c 2026-12-06
+票 04：摘要「按特征分组」一节（by_feature 纯计算 + 渲染），替掉「被点名的特征」「按原子分组」；下一步改测试
+
+=== 10d4555b 2026-12-06
+票 04：skill 第 2 步、reading-feedback、market-behavior、两份 spec 里说摘要的句子改成按特征分组；round_checks 说明里不再指向已删的那一节；下一步代码审查
+
+=== 9d2d1dc2 2026-12-06
+票 04：节内渲染一例（记录种类、单列、重名、两种对不上、没有引用的行）；序号写成第几个主动引用；重跑拷贝核数；下一步代码审查
+
+=== d53eaa1e 2026-12-06
+票 04：照审查修——口径说明用「第几个主动引用」、常量替字面串、抽出日子链接、编号变量改名、没接上的组带还在买并排序、第二种对不上标题带记录种类、mentions 说明里 history 的调用方；审查两份报告；下一步合基线跑全量
+
+=== 47b7d520 2026-12-06
+票 04：重名的说明不再写成两台机器各建（随 Q01 的修订）；下一步跑全量
+
+=== f2428327 2026-12-06
+票 04：只给起点的「不算」例图，交易日给了却取不出日子的也列成核不了（不再悄悄跳过），记录在起点之前就完了的不列；补测试；下一步重跑全量
+
+=== 424e022e 2026-12-06
+票 05 WIP：用到的特征按五个来源现算（摘要「定义」一节与轮次检查同一份）、四项核对 ① 加别的特征的定义、变化求差多比改名/新建删除/自动匹配开关/退出/pattern 定义里的引用；下一步改测试、加测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== de4f698e 2026-12-06
+票 07：账本记「出自特征」（编号加当时的名字，按编号认）、source 子命令取代 atom；升级组名不再收 atom:；存下的引文（定义出处、读法指纹）只差一个改过名的引用算对上；K3 退路按特征找行；测试跟上。下一步改文字
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== a1f3dc75 2026-12-06
+票 07：文字跟上——ledger.md 行首上的几样与每种回答怎么记、line-heads.md 第 13 节、SKILL.md 两行（调度允许）、原子反馈 spec 第 12 节账本与第 9 节写入脚本一句；下一步跑相关测试与改后重数
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== a1ff3391 2026-12-06
+票 05：skill 第 2、3 步与自查一句、checklist、market-behavior 第 5、6 节、annotation-path2 spec 6.14 第 2、3 步、feedback-atom-concept spec 第 5 节变化与 D33 改成按用到现算、只在 feedback 里用到的不进清单、四项核对读别的特征的定义、回头看的触发与变化多比的几样；下一步真标注拷贝上核数
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 11381fb9 2026-12-06
+票 07：照独立审查修——引文差的各处都是改过名的引用就算对上（D21 由一处放宽）、引文核对只对被引的反馈现算、读法指纹按单行 body_marks、_feature_item 复用 _feature_named、参数 lines 改 refs、去掉没人用的缺省、补被并掉名字的用例；两份审查报告进证据。下一步合进调度分支跑全量
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== cd055271 2026-12-06
+票 05：照独立审查修——改名逐处配对（先退出的、改名后另标的同样的字不算换的）、新建就关着自动匹配的照报开关、摘要与 skill 不写还没实现的页面补建、清单函数改名为 node_list / unmapped_of 并让摘要与检查同经它、去掉转手的 _unmapped 和没用的常量、改过时的说明；两份审查报告入证据；真标注拷贝重跑结果不变
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== c7c1bc04 2026-12-06
+票 07：D21 放宽后的说法统一（不再写「只差一个」）；撤掉原子反馈 spec 第 9 节那句括注（不在本票分工内，第 12 节已写明）；下一步改后重数与全量重跑
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 2ffe6aed 2026-12-06
+票 05：改名之后再退出的那一处也算改名换的（原子与原来是原子的退出同一种配对键），补测试；annotation-path2 spec 6.13 会话侧「读」与检查补上本票那部分
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 8458eeb1 2026-12-06
+Merge branch 'annotation-path2' into impl/05-used-features-and-changes（合进票 07；round_checks 两处冲突两边都留：导入合并、check_plan 读一次标注同时取状态与名字历史）
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 6dbc78fa 2026-12-06
+票 06 WIP：处理清单按引用编号（mention:、feature-group:）、K1 按引用核、升级按特征成组、代写 pattern 定义保留没动到的标记；测试未改（下一步改测试）
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== fe3097d5 2026-12-06
+票 06：测试改成按引用编号与特征组（K1、K3、升级、摘要编号、旧编号拒收）；下一步补代写 pattern 定义、出局核对、反方向题提示的测试
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 981c2d5a 2026-12-06
+票 06：skill 文字——checklist 三段清单、升级、出题、存下清单、K1 按引用与特征组；between-rounds 代写 pattern 定义保留引用；check.py 说明
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== d995ff2a 2026-12-06
+票 06：审查修改——报告草稿里的 mention: / feature-group: 编号同清单一个核法（R9 报告一侧）；认引用的 features、history 改必传；places_by_record 改名、_line_places 收拢；前端与 revision 说明不再说分组同侧栏；证据脚本补 docstring、数账本、自算改动之前的解析对照（重跑，输入身份不变）；两份审查报告
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 4c4aa516 2026-12-06
+票 06：报告里取编号只收 ASCII 字母数字与 / - _（编号后紧跟汉字不再被吞进去误拦），测试放行一半加这几种写法；annotation-path2 spec 6.13 写上报告里的编号同样核
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 204d48bc 2026-12-06
+票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种题、R8/R20 换说法、FU-V8～V10 指针）；试读准备脚本
+
+下一步：两份旧 spec 的文字，试读子代理
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== b147f581 2026-12-06
+票 08：独立审查后修——次数按 feedback / sample 条数扣（不是按处）、两种新题给推荐（照现在的标注）、「照 X 读」改成去页面上改这句（标出不同的字连不到 X）、去掉写开发历史的半句；证据不抄原话用字，判分加报告第一小节；两份审查报告
+
+下一步：合进调度分支、全量
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== c3055df8 2026-12-06
+票 08：两种新题写明 @covers / @answer 的写法（临时测试过 check_plan 收：text: 可与别的条重复、两个 w- 编号；空 @covers 拒）；账本 source 只收原话里引用了的特征；试读说明补上能说明什么、不能说明什么
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 40e87529 2026-12-06
+票 10：词表三处照定稿改、path2_web 词表后移一行的行号核改；e2e 期望照新文字与补建改
+
+下一步：新写本票的 e2e（补建、all to text 与开关、merge/rename 置灰、升级同名提示），再改三份文档。
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 83410586 2026-12-06
+票 10：三份文档与 between-rounds 照「上线时同步改」分到本票的各句改写（标字即主动引用、保存时补建、全部特征自动匹配、all to text 关自动匹配、rename 与有引用的 merge 暂时点不了、升级次序加开关）
+
+下一步：FU-V3、FU-V5 在真标注拷贝上验。
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== 139bb2a6 2026-12-07
+票 15：后端测试（改名一批、撤销放行）；会话变化求差把先标上再换的行归进改名一项。下一步：文档
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== c26f9e5b 2026-12-07
+票 15：审查修正（悬停用特征名、新注释不用「原子」、复用 nameTakenByOther、改名校验收成一处、处数从改的行里数、去掉凑数的 hit）；两份审查报告与截图。下一步：重跑相关测试、合调度分支、全量
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== c161280d 2026-12-07
+票 16：后端还能拆回的合并也收按引用认出的，并带上换掉被并名字的原话改前改后（texts）
+
+下一步：前端合并的纯函数（两边处数、带主动引用的一批、拆回）
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== c2d14875 2026-12-07
+票 16：审查修正——被并的特征在 pattern 定义里有主动引用时不并（预览另写 pattern_definition×n、merge 点不了，票 17 接上前不悄悄断开）；选了 new 的名字跟着草稿走（换一份草稿不再漏标旧名）；侧栏 old 改叫 former_name、悬停写现名，reuse 改叫 reused_name，合并后的处数写 places n（和预览的 marked×n 分开）；反馈保存带另起特征补单测；去掉只剩测试在用的 previewMerge，合并的原话改前改后定类型，逐行比对与后端按引用认合并的循环各收成一处；两份审查报告
+
+Claude-Session: https://claude.ai/code/session_01XubwzMA9gVyhjfFjx4bbrv
+
+=== ae409504 2026-12-07
+票 17：会话侧求变化把「改名时先标上 pattern 定义里没标的字」也归进改名那一项（旧的一边是纯文字定义时照拆成的各行比）；下一步定义的编辑器
+
+=== 672b5d39 2026-12-07
+票 19：页面三处悬停与共享行的拒收理由里「原子」换成主动引用（中英两版），测试期望随改。下一步：三份文档扫「原子」、词表行号核改
+
+=== c761aa18 2026-12-07
+票 19：原子反馈 spec 余下的「原子」换成主动引用 / 引用 / 特征（编辑器、退出、共享行、存储、侧栏、User Stories 31～33、Testing Decisions、验证契约 ED-1/AF-V1/AF-V2/MB-V1/MG-1 的说法、D5/D6/D11/D26/D33 的说法与 D35/D36/D41 的注），第 9 节补改名放宽与页面补建；词表行号改对（含 skill 一处）。下一步：逐行核文档改写表、出证据表
+
+=== 3b34aa29 2026-12-12
+update
+
+=== 96865661 2026-12-12
+annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文），由检查拦着：出题前查核对覆盖、摘要值、处理行，答题后与走完按条查核过、处理齐；逐天材料的条件两格与事实包改由报告脚本算（条件名取 mapping 说明的用户说法），延期日子的「按字面读」写「问到那一轮再判」（用户定，改掉票 17 结论 3）；摘要并列写反馈时存下的段与改之前那一版的切法、标已挪动；派发回吐尺子做成脚本、段从 app 当天候选取；封存后更正 check.py amend（限下一轮定格前、只查更正行）；清单永远单独作收尾消息、没题也等回「好」；改切法、调参走「只做一件事的一轮」（@only，账本 pending 的 .cut 开轮即判只改切法，record_cut 改切法自动 pending，升级计数跳过）；删定格后对照 .scratch 规格的核对；报告补写各节的内部编号收进注释；复审（audit2）修 amend 倒查旧报告、答题后补派判读卡死、重排序号误判核后改过、口头切法锁成只改切法、重核撞名（.re.md / .redo.md）、@unchecked 收场；一条规矩一个家；L5 只改 nodes.py、spec.py、mapping.py 的过期注释。研究、审计与用户决定在 docs/research/2026-12-12_annotation-round-agents/。全量 known=5 ok=200，页面测试挑中 56 个 ok=55 known=1；真 agent 类型在主会话调起核清单第 3 条，报出 IXHL、JZ 与「停一两天」非用户原话，检查读得出。
+
+Claude-Session: https://claude.ai/code/session_01XubwzMHwzR5rGnCVtp8hBL
+
+=== 53022ba0 2026-12-12
+annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1～8、数与链接口径、行首与切法那几节搬进新建 references/report.md，抽看出题与记回答搬进新建 references/pool.md；SKILL.md 原处各留一句「先读」，节名、步号 0～9、红线编号不动；checklist.md、reading-feedback.md 指向新文件具体节；补两处搬走后失了指代的地方（第 6 步「会话认成了哪一种」一节、digest.md「这几节」）。SKILL.md 28,208 → 20,920 字。逐句比对基线 96865661：对不上的 9 句全是指代、主语或指针的字面变化，条件、数字、例外无增删；按节名、步号与脚本「规则：重读」的指针都命中。全量 known=5 ok=200。搬家对照表在 docs/research/2026-12-12_annotation-round-agents/瘦身对照表.md。
+
+Claude-Session: https://claude.ai/code/session_01XubwzMHwzR5rGnCVtp8hBL
+
+=== 5e532445 2026-12-12
+annotation-round：SKILL.md「截到当天的图：对着图核对」整节原样搬进新建 references/cutoff-chart.md（开头加一句何时读），SKILL.md 留同名节头与一句「先读」；核对员定义、market-behavior.md、giveback.py 三处按节名的指针改指新文件——核对员每轮派 3～6 次，只读这约 700 字，不再打开整份 SKILL.md。逐句比对基线 53022ba0 无增删，全仓无落空指针，全量 known=5 ok=200。
+
+Claude-Session: https://claude.ai/code/session_01XubwzMHwzR5rGnCVtp8hBL
+
+=== eb773fa3 2026-12-14
+删掉四个不再用的项目 skill：旧版 tune-gates、feature-study（整套建在旧版 tune-gates 上，只支持 bb_v1，9 月后没用过）、web-loop（7 月后没用过）、domain-note-keeper（从没用过），连同 docs/domain_notes、讲旧版调参的 4 篇通俗解释、根目录 .web-loop-refresh.md 与 .gitignore 里 web-loop 那一行，共 90 个文件。指向它们的地方跟着改：annotation-round 转交表那一行只转 tune-gates-v3、清单里「量归 feature-study」改成「这里不量」；tune-gates-v3 开工时「旧版轮次交回旧版续跑」那一步删掉、后面重新编号，它的通俗解释第 1 节与流程图同步；CLAUDE.md 删掉指向从未存在的 eval-discipline 的半句；feature_candidates.md 页头、它的规则、path2_web/config.py 注释、write-detector 参考各去掉一处旧 skill 名。docs/sample_usage/ 保留：v3 开工时读它避开旧版预留过的数据。path2 里只为旧工具留的过滤型参数声明、prev_bar_atr_pct、scripts/path2/scan-wide.py 没动，待定。全量 known=5 ok=200。
+
+Claude-Session: https://claude.ai/code/session_01XubwzMHwzR5rGnCVtp8hBL
+

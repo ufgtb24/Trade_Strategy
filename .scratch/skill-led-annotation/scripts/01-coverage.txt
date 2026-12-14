@@ -1,0 +1,57 @@
+== SKILL.md  没盖住 6 行
+  2: name: annotation-round
+  3: description: 照用户在标注工具里的标注和反馈，做出或改一版 path2 app 的一轮固定流程：先定格，读齐上次以来改了什么和全部 issue，给一份「我直接改 / 要
+  53: 记 `<P>` = 标注里的 pattern 名，`<app>` = 写了这个 pattern 的那个 app，`<R>` = 本轮的 round 文件 `outputs/anno
+  120: 做完的标志：`round_state.py <R>` 的结论是「从第 2 步续跑」。
+  205: - 其余情形见下面「转给别的 skill」。
+  275: | 遇到 | 转给 | 带过去什么 |
+== agents.md  没盖住 1 行
+  5: 记号同 SKILL.md：`<R>` 是 round 文件，`<stem>` 是它去掉 `.json`，`<app>` 是 app 名。
+== between-rounds.md  没盖住 5 行
+  42: 他说的是某条反馈的某几天还算、不算（同一次形状上他没标的日子，或范围里的日子）时：
+  61: 按他的话分三类：
+  71: 具体做法：
+  104: **几条规矩**：
+  113: **具体做法**：
+== checklist.md  没盖住 6 行
+  3: 第 3、4 步读。归到哪一段是你的判断；这里规定每条必须交代什么、怎么问、`.plan.md` 怎么写。
+  9: | 段 | 放什么 | 用户要不要选 |
+  42: 两个信号，任一个响就照下面三步做：
+  65: | 这一处 | 去处 | 出局清单 |
+  155: 只对第二段，用 AskUserQuestion。
+  304: | 项 | 什么时候查 | 查什么 | 防的是 |
+== digest.md  没盖住 1 行
+  3: 第 2 步读：摘要（`round_digest`）各节是什么，读其中几节照哪份 reference，以及读完的标志。摘要的命令、看图、记看图笔记见 SKILL.md 第 2 步。
+== line-heads.md  没盖住 1 行
+  7: 例子取自 new_step（只示范写法）。
+== market-behavior.md  没盖住 1 行
+  12: 几种情形：
+== pool.md  没盖住 1 行
+  3: 新开一轮、第 1 步之前，SKILL.md「定格之前：看你没标过的股票」那一步读：`pool_sample.py <P>` 打印出抽中的买点之后，照这里出题、记下回答。
+== reading-feedback.md  没盖住 6 行
+  5: 例子取自 new_step 第 3 轮（只示范写法）：
+  6: - JZ f-pc-108 的 note 三行：① old_plat 持续下降、没有经历底部平稳、机构吸筹不足……；② 2023-01-05→2023-01-13 阶跃上涨耗时较久
+  7: - GOVX f-pc-107 第 3 行：「08-01 后持续阴跌，且回吐比例太大，坐实派发。」
+  91: | 写法 | 拦 / 放 |
+  93: | 「你写 01-05 时是在说阶跃起点吗」 | 拦 |
+  94: | 「JZ 阶跃起点该算 01-04 还是 01-05」 | 放 |
+== report.md  没盖住 1 行
+  3: 第 7 步读：报告草稿出来之后，哪几处待你填、哪几段原样交、哪几节要你补写，以及标注里有一行一行写的记录或切法记录时报告末尾那几节。出报告的命令、开头的两句提醒、改了 app 要重
+== resume.md  没盖住 1 行
+  7: 结论管不到、要你自己对的几件事：
+== writing-app.md  没盖住 4 行
+  3: 改 mapping 和 app 那一步才读；第 11 节在第 3 步出局核对时就要读。这里只写「看代码也不容易看出来」的东西：考题怎么批、分工、契约、会静默出错的写法。
+  9: 输入只有标注和 mapping：pattern 定义、特征定义、样本（judgment、成员框、note）、框（名字、属性、框套框）、issue。
+  39: 反馈「还在不在买」的判法在 [checklist.md](checklist.md)「一条反馈怎样才算改好」。
+  82: 几条容易漏的：
+== annotation-fact-check.md  没盖住 4 行
+  2: name: annotation-fact-check
+  3: description: 只由 annotation-round 在出题前派：照图逐句核处理清单里写给用户看的事实（日期、段的起止、读数、app 现在怎么切、引的原话），以及每个例
+  4: tools: Bash, Read, Grep, Glob, Write
+  5: model: opus
+== annotation-unjudged-days.md  没盖住 4 行
+  2: name: annotation-unjudged-days
+  3: description: 只由 annotation-round 在出逐天题之前派：给这一轮要问的「还没评的日子」逐天判「按你原话的字面读」那一格——只照用户对这条反馈说过的原话，
+  4: tools: Bash, Read, Grep, Glob, Write
+  5: model: opus
+合计没盖住 42

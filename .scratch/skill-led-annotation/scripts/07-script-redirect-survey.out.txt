@@ -1,0 +1,37 @@
+check.py                     annotation-dir=2 rounds-dir=0 mapping=1 apps-pkg=3 load_config()=1 写标注入口=0
+cutoff_chart.py              annotation-dir=0 rounds-dir=0 mapping=0 apps-pkg=0 load_config()=1 写标注入口=0
+feature_check.py             annotation-dir=0 rounds-dir=0 mapping=1 apps-pkg=1 load_config()=1 写标注入口=0
+freeze.py                    annotation-dir=0 rounds-dir=0 mapping=0 apps-pkg=0 load_config()=0 写标注入口=0
+giveback.py                  annotation-dir=0 rounds-dir=0 mapping=0 apps-pkg=1 load_config()=1 写标注入口=0
+ledger.py                    annotation-dir=0 rounds-dir=0 mapping=1 apps-pkg=2 load_config()=3 写标注入口=0
+look.py                      annotation-dir=0 rounds-dir=0 mapping=0 apps-pkg=2 load_config()=2 写标注入口=0
+pool_sample.py               annotation-dir=0 rounds-dir=1 mapping=0 apps-pkg=0 load_config()=1 写标注入口=0
+round_state.py               annotation-dir=2 rounds-dir=2 mapping=0 apps-pkg=2 load_config()=1 写标注入口=0
+write_definition.py          annotation-dir=0 rounds-dir=0 mapping=0 apps-pkg=0 load_config()=1 写标注入口=8
+write_feature_definition.py  annotation-dir=0 rounds-dir=0 mapping=1 apps-pkg=0 load_config()=1 写标注入口=10
+
+# 会话侧库函数里缺省读 configs/path2_web.yaml 的地方（cfg=None 时 load_config()）
+path2_web/annotation/revision.py:376:    cfg = load_config() if cfg is None else cfg
+path2_web/annotation/revision.py:1258:    cfg = load_config() if cfg is None else cfg
+path2_web/annotation/revision.py:2532:    cfg = load_config() if cfg is None else cfg
+path2_web/annotation/round_checks.py:350:    return load_config() if cfg is None else cfg
+.claude/skills/annotation-round/scripts/feature_check.py:138:    cfg = cfg if cfg is not None else load_config()
+.claude/skills/annotation-round/scripts/giveback.py:95:    cfg = load_config() if cfg is None else cfg
+.claude/skills/annotation-round/scripts/ledger.py:264:    return read_annotations(cfg if cfg is not None else load_config())["state"]["features"]
+.claude/skills/annotation-round/scripts/ledger.py:278:    r = read_annotations(cfg if cfg is not None else load_config(), as_of=seen)
+.claude/skills/annotation-round/scripts/ledger.py:305:        ops = batch_changes(cfg if cfg is not None else load_config(), batch)["ops"]
+.claude/skills/annotation-round/scripts/look.py:139:    cfg = load_config() if cfg is None else cfg
+.claude/skills/annotation-round/scripts/look.py:276:    cfg = load_config() if cfg is None else cfg
+.claude/skills/annotation-round/scripts/write_definition.py:45:    cfg = cfg if cfg is not None else load_config()
+.claude/skills/annotation-round/scripts/write_feature_definition.py:137:    cfg = cfg if cfg is not None else load_config()
+
+# 后端：create_app 的 config_override / config_path；e2e 临时后端的拦截
+31:def create_app(*, config_override=None, config_path=DEFAULT_PATH,
+34:    state = {"config": config_override if config_override is not None else load_config(config_path)}
+41:        if config_override is None:          # 仅在非测试覆盖时落盘
+36:    if not adir.is_dir() or adir == real or real in adir.parents:
+
+# worktree 准备清单里链到主目录的路径
+link datasets
+link annotations
+run echo "提醒：在 worktree 根目录运行 uv sync，建这个 worktree 自己的 .venv；不要用主目录的 .venv。"

@@ -1,0 +1,47 @@
+### 断在派核对、判读途中时，产物可能没做完或核后又改过
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 用户可能还没见过清单：把清单作为收尾消息重发
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 核出要改的条，改完在往下走之前告诉用户改了哪条、改成什么
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 指纹没变不等于 mapping 没动
+72d6b5aa 2026-11-10 new skill
+### 这一轮新建的 app 还没进 git，diff 是空的
+72d6b5aa 2026-11-10 new skill
+### app 改过，旧草稿作不得数
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+### 这一轮先收尾，你后来改的下一轮处理
+72d6b5aa 2026-11-10 new skill
+### 那是请他按你的翻译去读
+66771f5b 2026-11-18 annotation-round：按第一性原理研究改流程（定格前抽看没标过的买点、逐天题按原话给推荐、正样本日算不算、报告固定「下一轮要问你�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 你不代写，也不替他猜原因
+66771f5b 2026-11-18 annotation-round：按第一性原理研究改流程（定格前抽看没标过的买点、逐天题按原话给推荐、正样本日算不算、报告固定「下一轮要问你�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 不当负样本、不进任何计数、不拿来定门槛
+66771f5b 2026-11-18 annotation-round：按第一性原理研究改流程（定格前抽看没标过的买点、逐天题按原话给推荐、正样本日算不算、报告固定「下一轮要问你�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 段取错了、峰值取错了，数字照样看着正常
+d1a4575f 2026-11-22 票 03：SKILL.md 列出截到当天的图；GOVX 真数据出图取证；下一步合调度分支、跑测试、审查
+5e532445 2026-12-12 annotation-round：SKILL.md「截到当天的图：对着图核对」整节原样搬进新建 references/cutoff-chart.md（开头加一句何时读），SKILL.md 留同名节头与
+### 不拿眼睛改数，也不拿图替用户下判断
+d1a4575f 2026-11-22 票 03：SKILL.md 列出截到当天的图；GOVX 真数据出图取证；下一步合调度分支、跑测试、审查
+5e532445 2026-12-12 annotation-round：SKILL.md「截到当天的图：对着图核对」整节原样搬进新建 references/cutoff-chart.md（开头加一句何时读），SKILL.md 留同名节头与
+### 核对员的价值就在于不带你的前提
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### new_step 第 4 轮逐天材料错的 13 格就是这样来的
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 每组至多 3 条（待验证）
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 只写「我认为对」不算
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 这一行靠自觉：检查只看它在不在
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 一条最多重核一次
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 核对员看到的是改过的 app，核不了清单里说的那一版
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 判读文件只有一份，只为缺的那条派会把别的反馈那几块覆盖掉
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 不手改核对员的结论
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�

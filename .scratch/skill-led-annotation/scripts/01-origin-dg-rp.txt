@@ -1,0 +1,46 @@
+### 抱怨里提到的东西不当成 app 必须认出来的一段，不为它造 node
+a1ff3391 2026-12-06 票 05：skill 第 2、3 步与自查一句、checklist、market-behavior 第 5、6 节、annotation-path2 spec 6.14 第 2、3 步、feedback-atom-concept spec 第 5 节变化与 D
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 「用到」是按此刻用在哪现算的，不存在特征上
+a1ff3391 2026-12-06 票 05：skill 第 2、3 步与自查一句、checklist、market-behavior 第 5、6 节、annotation-path2 spec 6.14 第 2、3 步、feedback-atom-concept spec 第 5 节变化与 D
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 摘要都不判
+3d91b436 2026-11-22 票 19：照审查修——转成时段只认同一只股票、同一个 app、这一行挂的 node 对着的那份；切法记录一节写来源与挂着它的行；原话里认�
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 说得出「他要的、app 的、差在哪」
+ac5043b5 2026-11-22 票 19：skill 抽看、定格、第 2 步读齐输入写上新几节与怎么用；between-rounds 跑到的股票含切法记录；旧 spec 6.14 第 0 步抽看「标过」、第 
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 自动结论不信
+8f814854 2026-11-16 票 17：annotation-round 的 SKILL、checklist、ledger 与说明书改成基准 node 的说法;剩下两处注释同改;下一步全套测试与真数据核对
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 三段由脚本写全，原样交给用户，不补不改
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 用户点过头不等于这一条不再讨论，但也不是一没兑现就推回给用户
+a20694dc 2026-11-16 annotation-round：先怀疑切法等四条规则（第 1 轮反思）
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 账本里只记日子，用户的话在这里找得到
+25290507 2026-11-17 票 20：annotation-round 的 SKILL、checklist、ledger、between-rounds 接上逐天判断（结论 2、3、4、7、8、9、10）；下一步说明书
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 每轮都列，没有变化也列——用户只在这里看得到它们
+4cf856c6 2026-11-16 update
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 不能悄悄留着
+72d6b5aa 2026-11-10 new skill
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 读反了的话用户只在这里看得见
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 注释交还时去掉
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 下一轮的摘要从这一节逐条读出遗留题
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 走完时的检查拦正文里的编号
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�
+### 数都是脚本算的，你只填「待填」、不改数
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+53022ba0 2026-12-12 annotation-round SKILL.md 瘦身（只搬家、不改规矩）：第 2 步摘要各节、读法指针与读完的标志搬进新建 references/digest.md，第 7 步补写各节 1�

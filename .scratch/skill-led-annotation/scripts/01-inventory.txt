@@ -1,0 +1,482 @@
+## 1. md 各节（起行-止行  字数  标题）
+
+== .claude/skills/annotation-round/SKILL.md  全文 18805 字
+   6-  21    1196  # 标注的一轮
+  22-  34    1618  ## 红线
+  35-  50    1054  ## 脚本的输出怎么认
+  51-  54     213  ## 一轮的顺序
+  55-  89    1421  ### 0. 认对象，判断新开还是续跑
+  90- 103     484  ### 定格之前：看你没标过的股票
+ 104- 121     720  ### 1. 定格
+ 122- 153    1454  ### 2. 读齐输入
+ 154- 179    1686  ### 3. 出处理清单
+ 180- 193     733  ### 4. 出题，存下清单
+ 194- 206     780  ### 5. 改 mapping 和 app
+ 207- 216     417  ### 6. 自查
+ 217- 230     621  ### 7. 改版报告
+ 231- 240     725  ### 8. 记账，走完
+ 241- 246     522  ### 9. 交还用户
+ 247- 255     652  ### 报告封存之后发现写错了
+ 256- 268     685  ### 还没有 app 时
+ 269- 272     134  ## 截到当天的图：对着图核对
+ 273- 294    1800  ## 转给别的 skill
+ 295- 298     159  ## 尚未实现，本 skill 不做
+ 299- 322    1356  ## 对用户怎么说
+      红线 1 行 24  423 字  先定格，再碰 app。
+      红线 2 行 25  59 字  一轮只定格一次。
+      红线 3 行 26  88 字  旧版买点只从 round 文件取。
+      红线 4 行 27  333 字  标注只读，pattern 定义与特征定义例外。
+      红线 5 行 28  121 字  行情只到 2025-12-31。
+      红线 6 行 29  90 字  不动用户开着的服务。
+      红线 7 行 30  160 字  不拧门槛让记号变常色。
+      红线 8 行 31  25 字  不提交。
+      红线 9 行 32  126 字  会话段只经 `ledger.py` 写
+      红线 10 行 33  189 字  检查不过不往下走。
+
+== .claude/skills/annotation-round/references/agents.md  全文 2782 字
+   1-   6     348  # 派 agent：事实核对、逐天判读
+   7-  13     376  ## 怎么派
+  14-  28     800  ## 事实核对（`annotation-fact-check`）
+  29-  38     473  ## 逐天判读（`annotation-unjudged-days`）
+  39-  44     308  ## 答题之后才发现缺核对
+  45-  56     477  ## 出题前的检查拦下时
+
+== .claude/skills/annotation-round/references/between-rounds.md  全文 6967 字
+   1-   6     254  # 两轮之间：用户在流程外做的决定
+   7-  10     206  ## 1. 认出是决定
+  11-  17     183  ## 2. 对上图
+  18-  31     761  ## 3. 记进账本
+  32-  39     386  ### 口头给切法
+  40-  54     928  ### 逐天判断
+  55-  83    1214  ## 4. 对照定义，提议改定义
+  84- 129    2757  ## 5. 特征定义：照他的话起草，他同意后代写
+ 130- 132     278  ## 6. 下一轮怎么接
+
+== .claude/skills/annotation-round/references/checklist.md  全文 21289 字
+   1-   4      57  # 处理清单与出题
+   5-  35    4257  ## 一份清单，按去向分三段
+  36-  60    1395  ## 先怀疑切法
+  61-  82    1812  ## 出局核对
+  83-  98    1395  ## 一条反馈怎样才算改好
+  99- 113    1700  ## 还没评的日子
+ 114- 117     414  ## 升级
+ 118- 152    1032  ## 给用户看的格式
+ 153- 259    5771  ## 出题
+ 260- 276     418  ## 存下清单
+ 277- 299    1835  ## 出局清单
+ 300- 312    1203  ## 检查查什么
+
+== .claude/skills/annotation-round/references/cutoff-chart.md  全文 620 字
+   1-  20     620  # 截到当天的图：对着图核对
+
+== .claude/skills/annotation-round/references/digest.md  全文 3373 字
+   1-   4      86  # 读摘要
+   5-  28    2397  ## 摘要各节
+  29-  36     579  ## 读法指针
+  37-  41     311  ## 读完的标志
+
+== .claude/skills/annotation-round/references/ledger.md  全文 9763 字
+   1-   4     142  # 记账
+   5-  16     572  ## 只经 ledger.py 写
+  17-  26     332  ### 手修：脚本无从下手时
+  27-  36     403  ## 条件：每条一行
+  37-  52     670  ### 开头词
+  53-  67     737  ### 引特征条目
+  68-  82     641  ### 读法
+  83- 108    1886  ### 行首上的几样
+ 109- 130    2792  ## 每种回答怎么记
+ 131- 147     506  ## 原因标签
+ 148- 157     398  ### `redefined`
+ 158- 168     684  ## 逐天判断
+
+== .claude/skills/annotation-round/references/line-heads.md  全文 5084 字
+   1-   8     473  # 读行首：一行说的是哪一块、哪几天
+   9-  19     288  ## 1. 四种日期各说一件事
+  20-  24     121  ## 2. 挂的 node 两头都没动
+  25-  43     783  ## 3. 拨过的那一头
+  44-  54     595  ## 4. 每一头是谁定的
+  55-  60     190  ## 5. 一行既挂 node 又挂现象时段
+  61-  67     261  ## 6. 现象时段
+  68-  75     390  ## 7. 否认、补认
+  76-  81     204  ## 8. 两头的说法互相碰上时
+  82-  87     343  ## 9. 只拨不写的一行、同一个特征的两种样子、逐天题
+  88-  92     265  ## 10. 红线 7 的「字面」、这一处已不买时
+  93-  99     382  ## 11. 提议一句认法、转 write-detector
+ 100- 105     174  ## 12. 还要猜的只剩三处
+ 106- 117     615  ## 13. 记账
+
+== .claude/skills/annotation-round/references/market-behavior.md  全文 4632 字
+   1-   4     237  # 读市场行为：照用户的定义认，让尺子量偏露出来
+   5-  23    1256  ## 1. 认是哪一种
+  24-  33     355  ## 2. 两把尺子不一致时听谁的
+  34-  45     316  ## 3. 改版报告里逐处写
+  46-  68    1016  ## 4. 账本引条目，例图当考题
+  69-  86    1056  ## 5. 增删条目时的四项核对
+  87-  95     396  ## 6. 什么时候回头重看
+
+== .claude/skills/annotation-round/references/pool.md  全文 508 字
+   1-  11     508  # 定格之前：给没标过的买点出题
+
+== .claude/skills/annotation-round/references/reading-feedback.md  全文 4666 字
+   1-   8     407  # 读用户原话：四条要求
+   9-  32     851  ## 1. 每一句都有去处
+  33-  67    2480  ## 2. 引用照记录种类读，定义过的词按定义读
+  68-  82     515  ## 3. 话里的日期照他的读、照他的量
+  83-  94     413  ## 4. 照字面当真，只问「该怎样」
+
+== .claude/skills/annotation-round/references/report.md  全文 3658 字
+   1-   4     107  # 补写改版报告
+   5-  36    3051  ## 补写改版报告
+  37-  43     500  ## 行首与切法那几节
+
+== .claude/skills/annotation-round/references/resume.md  全文 1614 字
+   1-  18    1614  # 续跑：上一轮断在哪
+
+== .claude/skills/annotation-round/references/writing-app.md  全文 10985 字
+   1-   6     316  # 照标注写 app：声明层的契约与陷阱
+   7-  27     969  ## 1. 从标注到声明
+  28-  40     714  ## 2. 考题怎么批
+  41-  68    2353  ## 3. 由 issue 加一条条件
+  69-  89    1316  ## 4. app 包的骨架
+  90- 103    1201  ## 5. node（`path2/dag/nodes.py` 的 `NodeSpec`）
+ 104- 123    1097  ## 6. 边（`path2/dag/edges.py`）与 where 的分工
+ 124- 136     433  ## 7. where 的写法（`path2/dag/where.py`，习惯 `from path2.dag import where as W`）
+ 137- 145     661  ## 8. 参数与 `eval_meta`
+ 146- 151     304  ## 9. 选 detector
+ 152- 160     334  ## 10. 改完没买点、或该买的没买到
+ 161- 173    1287  ## 11. 能不能回来：invalidation 与 setback
+
+== .claude/agents/annotation-fact-check.md  全文 3075 字
+   8-  11     167  # 处理清单的事实核对
+  12-  15     130  ## 派工给你什么
+  16-  19     170  ## 开工先打标记
+  20-  27     619  ## 读什么
+  28-  34     647  ## 看图（从仓库根运行，输出重定向到草稿目录再 grep）
+  35-  46     536  ## 核什么
+  47-  50     148  ## 只读
+  51-  55     168  ## 交回
+  56-  57      13  # 事实核对：<R 的文件名>
+  58-  67     291  ## 第 N 条
+
+== .claude/agents/annotation-unjudged-days.md  全文 1725 字
+   8-  11     161  # 还没评的日子：按字面读
+  12-  15     129  ## 派工给你什么
+  16-  19     139  ## 规矩在哪
+  20-  29     581  ## 读什么
+  30-  33     147  ## 只读
+  34-  38      61  ## 交回
+  39-  46     302  ## <反馈编号>
+
+全部 md 合计 99546 字
+
+## 2. 含「用户定」的行
+.claude/skills/annotation-round/SKILL.md:3: …单，改 mapping 和 app，出改版报告并记账；两轮之间用户在对话里对这一版做的决定也由它记下、用用户的原话提议改 pattern 定义，照他的话起草特征定义、他同意后代写。用户说「看看我的标注」「处理一下反馈」「看看我标的问题」「根据我标的改一版」「照…
+.claude/skills/annotation-round/SKILL.md:10: …本 skill 管一轮的顺序、每步交什么、怎么对用户说、怎么记账。答案唯一的步骤（判断新开还是续跑、写账本、数遗留题和升级、算逐…
+.claude/skills/annotation-round/SKILL.md:76: …| 新开一轮（只改切法） | 账本里有用户选了、还没实施的改切法。照「转给别的 skill」里「只做一件事的一轮」做：…
+.claude/skills/annotation-round/SKILL.md:92: …轮」时做，在第 1 步之前。每一轮的门槛和对照都只在用户标过的那些股票上量，app 会越改越贴这几只，流程自己看不出来；这一步让他每一版都看几个没标过的买点（2026-11-17 用户定；抽几个、怎么抽是默认值，待验证）。…
+.claude/skills/annotation-round/SKILL.md:178: …完整检查都通过后跳过第 5、6 步，照第 7、8 步出报告、走完；第 9 步收尾消息的第一句写「这一轮没有要处理的」，原本要写在清单第一行的话也并进那条消息（2026-12-12 用户定）。…
+.claude/skills/annotation-round/SKILL.md:196: …改第一段全部，加第二段里用户选了「加上这条」或同意的。**先读 [references/writing-…
+.claude/skills/annotation-round/SKILL.md:204: …- 出局核对、上限题里用户选了 setback、你改成能回来写法的那几处，改完从 `.plan.md`…
+.claude/skills/annotation-round/SKILL.md:277: …node 上能读的字段、什么时候不产（你写 where 时用，不讲给用户）；没认出的考题及原因、连带动了哪些别的 app（用白话写进改版报告里你补的那一节的对应条目）；它交回的「待用户定」的方向分叉（写进改版报告的「下一轮要问你的」，下一轮放进清单第二段出题）…
+.claude/skills/annotation-round/SKILL.md:291: …对第三段、要这一轮顺带改别的：先用一两句讲清代价——摘要和题里的材料是改切法（调参）之前那一版，顺带改了，报告分不清哪个改动起的作用；他坚持就照他挪进第一段（2026-12-12 用户定）。…
+.claude/skills/annotation-round/SKILL.md:305: …| 内部的 | 对用户说 |…
+.claude/skills/annotation-round/SKILL.md:322: …还没评的日子）、`unmatched`（不买了）、`for_tuning`（留给调参）等。页面上没有的词不说：基准 node 对不上的反馈，页面上显示成 `unmatched`，对用户说「这一段不买了，但新一版里认不出它是不是同一次形状（基准 node 对不上…
+.claude/skills/annotation-round/references/agents.md:9: …- 用 Agent 工具，`subagent_type` 写 agent 名，**每次都显式传 `model: "opus"`**（派工参数优先于定义；用户定了一律不低于 opus）。…
+.claude/skills/annotation-round/references/checklist.md:24: …- **逐天判断和存下的基准 event 起止只管颜色和报告**：它们只回答「用户说的是哪一次形状、哪几天」，不进 app 的条件、不进门槛量取、不当正样本，…
+.claude/skills/annotation-round/references/checklist.md:59: …用户选「现在的切法对」，就照常在下游处理，账本记一行；下一轮同一次形状上又出现新…
+.claude/skills/annotation-round/references/checklist.md:77: …某一处回不来、要改成能回来之前，先看让它回不来的是什么：如果是一两根按用户定义本该在相邻段里的 K 线，就是「先怀疑切法」的第二个信号——这一处这一轮…
+.claude/skills/annotation-round/references/checklist.md:89: …| 没存写反馈时那次形状的起止 | 范围里还有一天在买（用户说过「不算」的那几天不计）；或用户说过「还算」的日子在买 | 没有这一档 |…
+.claude/skills/annotation-round/references/checklist.md:104: …出题前派人判（[agents.md](agents.md)「逐天判读」），交回后你只复核写了结论的格；延到下一轮的，报告里写「问到这几天的那一轮再判」，不判（2026-12-12 用户定）。判法：只照他的话读这天带不带着他说的毛病，不拿译出的条件去读。能写结论…
+.claude/skills/annotation-round/references/checklist.md:159: …，标签末尾加「(推荐)」。这几类题例外、不给推荐：逐天题里读不出的日子（见下），定格之前那一步看没标过的买点（[pool.md](pool.md)）（这两类 2026-11-17 用户定），「不再作数」那道题（见下）；行首切法题里写着「不推荐」的几种和反方向题…
+.claude/skills/annotation-round/references/checklist.md:160: …- 不让用户定门槛，不让他在 node 和 where 之间选，不问拓扑和 detect…
+.claude/skills/annotation-round/references/checklist.md:172: …- **出局核对查出的、拿不准的那一处，选项固定三个**（题目正文写清：这一处现在怎么回不来、在哪几张图上会因此不买、用户定义里有关的原话和他定过的）：…
+.claude/skills/annotation-round/references/checklist.md:221: …- **「先怀疑切法」查出的，选项固定三个**（正文写清：app 在这几张图上怎么切的、卡住了哪几天、用户定义里有关的原话和他定过的；这几次形状上有你暂时保留成回不来的写法时，加一句…
+.claude/skills/annotation-round/references/ledger.md:41: …| `from_definition` | 照用户定义原文里的话 | 在 |…
+.claude/skills/annotation-round/references/ledger.md:49: …| `pending` | 两轮之间用户定下、待下一轮实施；也用于改切法（不论是题里答的还是他拨的切法推出的，都推到…
+.claude/skills/annotation-round/references/ledger.md:51: …tuning`、`unmeasured` 优先，都不是才在 `from_definition`、`from_choice`、`by_session` 里按来源挑，来源写进理由。例如用户选「加上这条」、还没量，记 `unmeasured`；条件出自定义、门槛由会…
+.claude/skills/annotation-round/references/ledger.md:66: …- 这条条件对哪一条，缺省是会话认的，句中写「会话读出」，不记成用户的；报告里说到它时同样写「会话读出」。用户在题里答了「这条条件是第 n 种」的，加 `--user`，句中写「用户定」。条目后来被删了，这一句照样留着，四项核对据此找到它。…
+.claude/skills/annotation-round/references/ledger.md:96: …特征定义里的哪一条时加 `--item`（只配一个特征，写法同「引特征条目」，句中写「会话读出」）：只用来找定义里那句话，不当归段的依据；用户在题里答了的加 `--user`，写「用户定」。…
+.claude/skills/annotation-round/references/ledger.md:140: …| `accepted` | 用户说过这种可以买 |…
+.claude/skills/annotation-round/references/ledger.md:142: …| `unhandled` | 还没处理，含用户选了「先放着」的、这一版改了但还在买的 |…
+.claude/skills/annotation-round/references/market-behavior.md:22: …- 把握程度（疑似、坐实）、对立的两种看法、暂缓的分歧不进定义，留在 note 和账本的原话里。用户说出一种新的作用、新的段，第一次出现时标出来，交 `/grill-with-…
+.claude/skills/annotation-round/references/pool.md:8: …- 选项固定三个，按这个次序，都不加「(推荐)」：「是」「不是」「看不准」。这类题是「推荐放第一」的例外（2026-11-17 用户定）。…
+.claude/skills/annotation-round/references/reading-feedback.md:35: …用户定义过的词是 pattern 定义里的说法和特征（含市场行为，如派发）。原话…
+.claude/skills/annotation-round/references/report.md:33: …的分歧（market-behavior.md 第 2 节）；第 5 步才响的切法信号；「没算成引用它」「可能是一回事」两种题里选了去页面上改的（checklist.md「出题」）；用户选了「我去这几张图上标出差在哪」的（写明请他标哪几张图、标什么；下一轮那几张…
+.claude/skills/annotation-round/references/resume.md:18: …- 用户说「新一轮」而这一轮还没走完，也是先把这一轮收尾（走到 `check.py …
+.claude/skills/annotation-round/references/writing-app.md:14: …| 用户说的 | 落成 |…
+.claude/skills/annotation-round/references/writing-app.md:23: … `dag_spec.py` 开头的对照表里写一行「用户的词 → where 名：读哪个字段」；同时在 `mapping.yaml` 的 `notes` 里给这条 where 写上用户定义里的原话。用户在页面上看到的就是这个名字和这句话。…
+.claude/skills/annotation-round/references/writing-app.md:53: …- 反馈点了 node 的，翻出的条件读那个 node 自己的量。例（new_step f-pc-92，2026-11-17 用户定）：点在 step 上的「相对成交量不够大」，读阶跃本身相对旧平台的放量，…
+.claude/skills/annotation-round/references/writing-app.md:55: …- 用户在对话里说的条件，判他说的那一段。例（new_step，2026-11-17 用户定）：「阶跃冲高有没有越过前高」判阶跃的最高点，不判每天的收盘。这样改成读定…
+.claude/skills/annotation-round/references/writing-app.md:58: …r 的，在这几只股票上直接跑一次（一次性的，放 scratchpad，不挂进 app）；没有的，照词条的描述看 K 线。对不上——标的那几处不出现，没标的正样本附近反倒出现——说明用户说的不是词表那个意思：进清单第二段出一道选项题，选项挂在他标的图上，把你的理…
+.claude/skills/annotation-round/references/writing-app.md:168: …k.py` 表里同族各行是否相同看。用户定义里的形态本身（「这一段要够大」「要够平」）这样写是对的，它决定的是这一次算不算这个 pattern，不是算了之后还能不能回来，不归本节；用户说的是「暂时不该买」（「涨得太猛，先别买」），这样写就把 setback 写…
+.claude/skills/annotation-round/scripts/write_feature_definition.py:8: …- <特征>:已有特征的名字或编号(w-…);带 --new 时是要新建的特征名(只在用户说过这个名字、页面上又建不出来时用)。…
+.claude/skills/annotation-round/scripts/write_feature_definition.py:40: …ap.add_argument("--new", action="store_true", help="新建一个用户说过名字的特征(只建名字和定义)")…
+.claude/skills/annotation-round/scripts/write_feature_definition.py:87: …raise Refused(f"标注里没有叫「{key}」的特征（要新建一个用户说过名字的特征，加 --new）")…
+path2_web/annotation/ledger.py:39: …from_definition   照用户定义原文里的话                               …
+path2_web/annotation/ledger.py:47: …pending           两轮之间用户定下、待下一轮实施                             …
+path2_web/annotation/ledger.py:59: …- 原话以外的自由文字(理由、改法、补充、拟改等)里出现固定句的开头(FIXED_MARKS:「出局核对：用户定为」「两轮之间…
+path2_web/annotation/ledger.py:60: …用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」「读…
+path2_web/annotation/ledger.py:97: …- 出局核对、上限题的作答:`出局核对：用户定为 setback|invalidation[，原话「…」][；<改法>]…
+path2_web/annotation/ledger.py:99: …- 两轮之间的决定:`两轮之间用户定：「<原话>」[；图：<股票 日期、…>][；按 setback 理解|；…
+path2_web/annotation/ledger.py:103: …- 两轮之间对逐天说的话:`两轮之间用户说：「<原话>」；<股票 日期、…> 记还算|不算[；按 setback 理…
+path2_web/annotation/ledger.py:104: …的 pending 行写 `两轮之间用户说还算：「<原话>」；<股票 日期、…> 记还算；拟改：<…>（会话拟，未经…
+path2_web/annotation/ledger.py:106: …- 升级题:`升级题（<组名>）：用户定为接受` / `……用户定为这一类当天看不出` / `……用户定为换个译法…
+path2_web/annotation/ledger.py:107: …`升级题（<组名>）：用户选去图上标（<股票 日期、…>）`(图里不许有全角括号;组名同摘要「升级」:…
+path2_web/annotation/ledger.py:110: …- 切法题:`切法题：用户定为<作答>[（起点|终点）]；涉及 <股票 日期、…>`。作答是 改切法 …
+path2_web/annotation/ledger.py:115: …[ / 口径 <m>]（会话读出|用户定）]`。认编号;名字是写下时的名字,只给人看,特征后来改了名照样留着(按编…
+path2_web/annotation/ledger.py:131: …`引特征条目（会话读出|用户定）：<特征编号>「<特征名>」<段> <n>[ / 口径 <m>]，拿来挡…
+path2_web/annotation/ledger.py:132: …哪一条是谁认的:缺省「会话读出」(会话照条件的写法认的,不记成用户的),用户在题里答了的才写「用户定」。段是…
+path2_web/annotation/ledger.py:146: …旧行兼容:现有账本里的「出局核对：用户定为 setback」「两轮之间用户定：「…」」「两轮之间用户说：「…」」…
+path2_web/annotation/ledger.py:147: …「升级题：用户定为……」照新句子的写法认得出;只写了「出局核对：」没写「用户定为」、只写「…
+path2_web/annotation/ledger.py:256: …CITE_BY = {"session": "会话读出", "user": "用户定"}  # 这条条件对哪一条是谁认的…
+path2_web/annotation/ledger.py:257: …FIXED_MARKS = (("出局核对：用户定为", "outbound"), ("两轮之间用户定：", "between"), ("两轮之间用户说", "said"),…
+path2_web/annotation/ledger.py:258: …("升级题", "escalation"), ("切法题：用户定为", "cut"), ("用户同意不再作数（", "consent"),…
+path2_web/annotation/ledger.py:1165: …s = f"出局核对：用户定为 {choice}"…
+path2_web/annotation/ledger.py:1182: …s = f"两轮之间用户定：「{_check_quote(quote)}」"…
+path2_web/annotation/ledger.py:1202: …return (f"两轮之间用户说还算：「{_check_quote(quote)}」；{_text(day…
+path2_web/annotation/ledger.py:1204: …return f"两轮之间用户说：「{_check_quote(quote)}」；{_text(days_…
+path2_web/annotation/ledger.py:1231: …return f"{head}用户选去图上标（{charts}）"…
+path2_web/annotation/ledger.py:1234: …return f"{head}用户定为{ESCALATION_ANSWERS[answer]}"…
+path2_web/annotation/ledger.py:1280: …s = f"切法题：用户定为{_cut_answer(choice, app_nodes)}"…
+path2_web/annotation/ledger.py:1337: …_RE_OUTBOUND = re.compile(_D + r"出局核对：用户定为 ?(setback|invalidation)(?![A-Za-z0-…
+path2_web/annotation/ledger.py:1338: …_RE_BETWEEN = re.compile(_D + r"两轮之间用户定：(?=「)")…
+path2_web/annotation/ledger.py:1339: …_RE_SAID = re.compile(_D + r"两轮之间用户说(还算)?：(?=「)")…
+path2_web/annotation/ledger.py:1341: …_RE_CUT = re.compile(_D + r"切法题：用户定为(?:(" + "|".join(map(re.escape, CUT_…
+path2_web/annotation/ledger.py:1645: …_RE_CITE = re.compile(_D + CITE_MARK + r"(会话读出|用户定)）：(w-[^\s「」,，、:：/]+-\d+)「(＿*)」"…
+path2_web/annotation/ledger.py:1707: …"""一句「引特征条目」:`引特征条目（会话读出|用户定）：<编号>「<名字>」<段> <n>[ / 口径 <m>]，拿来挡|拿来…
+path2_web/annotation/ledger.py:1895: …r"(?:，(都要有|有一种就算|辅证|反证) (\d+)(?: / 口径 (\d+))?（(会话读出|用户定)）)?")…
+path2_web/annotation/ledger.py:1954: …"""一句「出自特征」:`出自特征 <特征编号>「<特征名>」[，<段> <n>[ / 口径 <m>]（会话读出|用户定）]`。特征名是写下…
+path2_web/annotation/match.py:30: …upheld 的日子是用户说「还算」(这天 app 在买就还算这条的错),cleared 是「不算」(…
+path2_web/annotation/match.py:35: …由调用方每次从标注现取现传,样本删掉或挪走那天就自动回到还没评;范围里的日子、用户说过「还算」或「不算」的…
+path2_web/annotation/match.py:122: …"""这条反馈的逐天判断:(用户说「还算」的日子, 说「不算」的日子)。没有记录为两个空集。"""…
+path2_web/annotation/match.py:132: …买点日在 [start, end] 里且用户没说「不算」;或买点日是用户说「还算」的(不论哪一族);或它在同一次形状上…
+path2_web/annotation/match.py:162: …- upheld:范围外在买、用户说「还算」的(不论是不是同一次形状:用户答过还算的,只要当前在买就算;…
+path2_web/annotation/match.py:165: …- cleared:本该计进上面几组、但用户说「不算」的(只给悬停写来由,不计;同一天两样都记了时「不算」优先,…
+path2_web/annotation/match.py:178: …不退回按 family_start 对。同一次形状上在买的日子全被用户说了「不算」、或是正样本日时,形状还认得出,…
+path2_web/annotation/match.py:189: …upheld_out = {d for d in buys.buy_days if d in upheld} - in_range     # 范围外在买、用户说还算的…
+path2_web/annotation/match.py:218: …"""页面上显示的反馈状态:matched(app 还在买用户说不该买的日子)/ unjudged(同一次形状上还在买用户没评过的…
+path2_web/annotation/revision.py:181: …# 由会话账本的写入模块校验,后端不校验)。逐天材料只把这几种行算作「这条反馈译出的条件」:其余的(用户说不加、…
+path2_web/annotation/revision.py:598: …返回 (行, 列没列正样本日)。不放「上一版买不买这天」一类的列:旧版买不买和这天带不带着用户说的毛病无关。"""…
+path2_web/annotation/revision.py:1875: …范围里在买的(总是写,用户说过不算的不在里面)、说过还算的、同一次形状上还没评的、说过不算的、…
+path2_web/annotation/round_checks.py:71: …的行,要有出局核对或两轮之间的固定句(ledger.decisions 认,不认开头词);几句里最晚的那句算数:「出局核对:用户定为 invalidation」,或两轮之间用户定的话带着固定标志…
+path2_web/annotation/round_checks.py:72: …「用户明说这样就算这次失败」(between --invalidation),才算撑着;最晚那句是「出局核对:用户定为 setback」、…
+path2_web/annotation/round_checks.py:73: …带着「按 setback 理解」的两轮之间的话(between、said)、或两轮之间用户定的话没带任何标志的,都不算撑着——用户…
+path2_web/annotation/round_checks.py:728: …out.exempt.append(f"`{group}`：{d.date} 升级题用户定为{said}，{files[k].stem} 定格之后没有新标的处、"…
+path2_web/annotation/round_checks.py:733: …out.exempt.append(f"`{group}`：{d.date} 升级题用户定为{said}，但 {files[k].stem} 定格之后有{why}，…
+path2_web/annotation/round_checks.py:735: …out.exempt.append(f"`{group}`：{d.date} 升级题用户选了{said}，从 {files[k].stem} 起重新数，"…
+path2_web/annotation/round_checks.py:816: …what = (f"出局核对:用户定为 {last.value}" if last.kind == "outb…
+path2_web/annotation/round_checks.py:1387: …f"{rest} 同一次形状上没有要出逐天题的日子(没有还没评的,或用户说过不再作数)")…
+path2_web/annotation/round_checks.py:1474: …if days["unjudged"] and fid not in red:      # 用户说过不再作数的,不再要求出逐天题…
+path2_web/annotation/round_checks.py:2024: …回过「好」或异议才往下(2026-12-12 用户定),续跑看不到对话,第 3、5 步的结论后面另说先重发清单、等他回话。只读…
+path2_web/annotation/round_checks.py:2130: …pending 的 `<node>.cut` 行(用户选了改切法、还没实施),这一轮只改切法、不看没标过的股票。只读。…
+
+## 3. 代码里的核对与拒写（固定前缀）
+
+== .claude/skills/annotation-round/scripts/check.py  命中 11 行
+   14: K1(每句、每处引用——主动引用与自动匹配,退出的不算——、每份切法记录、每段现象时段有去处;
+   15: 清单里写了认出的引用里没有的 mention:、这一轮没被引用的 feature-group: 都拦)、K2(两头对不上
+   16: 同一条边界的进第二段,正样本冲突候选有去处)、K3(这一轮写的条件读的段在推出它的那一行挂的
+   23: <R 去掉 .json>.report.draft.md(含 K4、K5:切法记录、现象时段、会话读出三节都在,切法记录的
+   28: 行没有内部编号、mention: 编号对得上;不重跑清单检查和 app;下一轮已定格的拦下;不存档、不改文件
+   36: 输出:通过打印「<哪一项>：通过」和说明,以 0 退出;不通过打印「<哪一项>：没通过，N 项」并逐条列出,再一句怎么办
+   39: 「读不出：…」,以 1 退出;走完时用现在的 app 重跑、app 自己抛了异常,打印「app 跑崩了：…」和原样的报错,以 1 退出;别的异常照常
+   53: STOP = "照 SKILL 红线 10 办：这一轮漏做的就补上、重跑到通过再往下；认为是检查脚本本身错了，停下告诉用户，不自己放行"
+   94: print(f"{name}：没通过，{len(out.problems)} 项")
+  123: print(f"读不出：清单里没有第 {'、'.join(map(str, bad))} 条({path.name})")
+  187: print(f"读不出：{e}")
+
+== .claude/skills/annotation-round/scripts/cutoff_chart.py  命中 0 行
+
+== .claude/skills/annotation-round/scripts/feature_check.py  命中 4 行
+   21: 只读:不写标注、不写 mapping。读标注只经 read_annotations。找不到特征、参数写错时打印「读不出：…」并以 1 退出。
+   36: """读不出:消息是原因。"""
+   74: raise Refused(f"{path} 读不出：{type(e).__name__}") from e
+  196: print(f"读不出：{e}")
+
+== .claude/skills/annotation-round/scripts/freeze.py  命中 4 行
+    6: 做的事:用改之前的 app 把要看的股票全跑一遍、存进 round 文件 <R>(revision.start_round,它的各种拦截照旧);
+   10: 成功打印 round 文件、股票数、写快照的结果,以 0 退出;定格被拦(round 文件已存在、还有没走完的一轮、没有 app 等)
+   11: 或写快照没过,打印「定格没做成：<原因>」,以 1 退出。旧版 app 在某只股票上跑崩这类别的异常原样抛出。
+   41: print(f"定格没做成：{e}")
+
+== .claude/skills/annotation-round/scripts/giveback.py  命中 0 行
+
+== .claude/skills/annotation-round/scripts/ledger.py  命中 2 行
+   77: 写成功打印写了什么、落在哪;拒写打印「没写：<原因>」并以 1 退出,原文件一个字没动。末行固定一句「规则:重读……」。
+  392: print(f"没写：{e}")
+
+== .claude/skills/annotation-round/scripts/look.py  命中 0 行
+
+== .claude/skills/annotation-round/scripts/pool_sample.py  命中 2 行
+   37: 「没写：<原因>」,以 1 退出。旧文件里手写成不加引号的 yes / no(读出来是真假值)照「是」「不是」显示。
+  195: print(f"没写：{e}")
+
+== .claude/skills/annotation-round/scripts/round_state.py  命中 5 行
+    7: 输出末尾是「判断依据」几行和一行「结论：…」:新开还是续跑、续跑从哪一步、先修什么、要问用户什么,由脚本判断
+    8: (新开一轮 / 续跑某一轮从第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么;标注里不止一个 pattern 又没给
+   37: 标记错、yaml 错、文件不存在)打印「读不出：…」,以 1 退出;别的异常照常抛出。末行的「规则:重读……」什么情况下都印。
+  241: print(f"结论：{op.conclusion}")
+  244: print(f"读不出：{e}")
+
+== .claude/skills/annotation-round/scripts/write_definition.py  命中 4 行
+   14: 拒写时打印「没写：<原因>」（同 ledger.py 等写入脚本），文件一个字没动，以 1 退出。原因是「有冲突或还没同步到的修改」
+   49: print(f"没写：标注里没有叫 {a.pattern!r} 的 pattern")
+   60: print("没写：新定义是空的")
+   78: print(f"没写：这个 pattern 有冲突或还没同步到的修改，请用户先在页面上处理：{pending}")
+
+== .claude/skills/annotation-round/scripts/write_feature_definition.py  命中 4 行
+   16: 拒写时打印「没写：<原因>」,退出码 1。
+   66: raise ValueError(f"{given[pattern]} 读不出：{type(e).__name__}") from e
+  197: print(f"没写：{e}")
+  200: print(f"没写：{e}")
+
+== path2_web/annotation/__init__.py  命中 3 行
+   20: - round_checks:一轮里答案只取决于磁盘状态的那几样——开头判断(新开 / 续跑从哪一步 / 先修什么 / 问用户什么)、
+   21: 遗留题、按组的升级计数、出局清单与处理清单的核对(含一行一行写的记录与切法记录的 K1～K3)、自查、走完(含报告里
+   22: 切法记录与现象时段几节的 K4、K5;全部通过才把报告草稿存成 .report.md)。会话经
+
+== path2_web/annotation/before_asking.py  命中 1 行
+   33: 答题后补的标记、交还后追加的「更正见报告第 N 条」不该让核对作废,但跳过了出题前那次核对的照样拦得住。
+
+== path2_web/annotation/changes.py  命中 0 行
+
+== path2_web/annotation/cut_check.py  命中 0 行
+
+== path2_web/annotation/day_cells.py  命中 0 行
+
+== path2_web/annotation/feature_checks.py  命中 8 行
+   11: - K6 unlinked_mentions:mapping 说明与账本条件行里提到了某个特征的名字,却没引它任何一条(账本「引特征条目」,
+   65: K6 的口径
+   80: 它的行(写明引的是哪几条、拿来挡还是拿来要求,引的正是这次删、改口径的那一条的标出来),以及 K6 那种提到它却没引
+  120: CONDITION_HEADS = (*IN_APP_HEADS, "pending")     # K6 看的条件行:在 app 里的,和待下一轮实施的
+  497: # ───────────────────────── K6 ─────────────────────────
+  500: """K6 的一处:where(mapping 说明的键或账本行的 where;为 none 的账本行各算一处,row 是它的行号,从 1 起)、
+  524: """一个 app 的 mapping 里 K6 列出的各处(口径见模块说明「K6 的口径」),按 where、特征编号排。m 是
+  563: """K6 的各处写成给会话读的 Markdown 行(摘要的那一节、四项核对 ① 都用它)。"""
+
+== path2_web/annotation/feature_definition.py  命中 1 行
+    6: 变化求差(changes.py)照它比两版定义。纯计算,不读文件;对任何文字都不抛异常(页面不拦写法,认不出的行记进
+
+== path2_web/annotation/feature_write.py  命中 4 行
+   81: """一次核对的结果。各列表里是给会话看的一句话;notices 只提示、不拦。checked 是核了几条新挂的出处。"""
+   83: attached: list = field(default_factory=list)       # K7:出处挂了没有、会话加标得对不对
+  229: """K7:释义、条目、口径都挂了出处;每条「会话加」的字在那一条的措辞里。"""
+  279: """只提示、不拦的:旧写法第一次整段换成四段写法;释义改了字(意思变没变由用户确认)。"""
+
+== path2_web/annotation/giveback.py  命中 0 行
+
+== path2_web/annotation/heads.py  命中 1 行
+  130: 补认在一处一个 node 只说一份,不带日期的存储拦不住第二份(同一次形状上两个样本各补一份不带日期的),同样取先
+
+== path2_web/annotation/ledger.py  命中 7 行
+   28: (写之前已有的问题不拦:定格不拦 mapping 的问题,第 0 步说留到改 app 那一步修),会话段问题为 None;
+   75: 注释行不算进它,加行、删行时原样留着。快照那一块是例外:定格、补写快照时整块换掉,里面的注释不保留,也不拦
+   76: (拦了定格就停在半截);
+  756: if key != "snapshot":       # 快照整块换,不拦(定格不能因为它停在半截)
+ 1609: # 已有同名的行时不在这里拦:让下面照常提示「去掉 --new、接着写那一行」(老账本里切法写在别的行上的照接);
+ 2384: 两处口径一样——开头判断放行了、定格却拦下,会话就会在两条命令之间打转。只读。"""
+ 2396: revision.start_round(它的各种拦截照旧)→ 存 mapping 原样到
+
+== path2_web/annotation/match.py  命中 0 行
+
+== path2_web/annotation/membership.py  命中 0 行
+
+== path2_web/annotation/mentions.py  命中 0 行
+
+== path2_web/annotation/pattern_write.py  命中 0 行
+
+== path2_web/annotation/plan_marks.py  命中 1 行
+  218: 序号}(几条都覆盖时取序号最小的)。改版报告据此在那份记录下面留一句「这一轮当考题」,走完时核它写了(K5)。"""
+
+== path2_web/annotation/revision.py  命中 12 行
+  128: 走完时的检查(round_checks.finish 的 K4、K5)按这几节核。
+  172: # 这句里不能有「待填」两个字:走完时的检查按它拦没填完的报告)
+  203: mapping 的 problem(features、notes 对不上 dag 等)不拦:改版途中 app 改了 node 名、mapping 还没跟上是常事。"""
+  247: 定格时把有 app 的 pattern 当成没有 app,旧版买点就没存下,这一轮再也补不回;所以两种情形一律拦:
+  362: → ValueError,先修好再来,否则分不清上一轮定在哪);几个 app 的 mapping 写了这个 pattern → ValueError;
+  399: raise ValueError(f"app {m['app']} 的 mapping 会话段写坏了,先修好: {m['session_problem']}")
+  990: EXAM_MARK = "这一轮当考题"          # 切法记录那一行下面的一句:这一轮当考题用的,会话写现在对上没有(轮次检查 K5 认它)
+ 1015: 走完时的检查(K4)用它读回。"""
+ 1085: """报告里留给会话填的一格(走完时的检查拦一切「待填」)。"""
+ 1636: """「提到特征名、没引它任何一条的条件」一节(K6,feature_checks.unlinked_mentions):只看定义是四段写法、有条目
+ 1664: return lines + ["会话段读不到，账本当作空的；先修好再记账。", ""]
+ 2488: - 提到特征名、没引它任何一条的条件(K6,feature_checks.unlinked_mentions);
+
+== path2_web/annotation/round_checks.py  命中 67 行
+   14: - 开头判断 opening(pattern) / resume(round 文件):新开还是续跑、续跑从哪一步、先修什么、要问用户什么,由这里判断,
+   15: 算成一行结论(新开一轮 / 续跑从第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么)和判断依据;SKILL 只写照
+   20: 记录的 K1、K2、K3;K 编号同 `.scratch/feedback-atom-concept/spec.md` 第 12 节「处理清单与检查」,K6 是提到特征名却
+   21: 没引它任何一条的条件,K7 在写特征定义的脚本里)。
+   22: - 自查 self_check(第 6 步),走完 finish(第 8 步末尾:全部通过才把报告草稿存成 .report.md;含 K4、K5)。
+   27: round 文件:有读不出、或不是定格写的 .json 时,读各轮的函数报 CheckError,开头判断给「停下告诉用户」;
+   84: 提到特征名却没引它任何一条的 mapping 说明与账本条件行 `cite:<where>/<特征编号>`(K6,feature_checks.unlinked_mentions,
+   87: K1:用户原话的每一句、每处引用、每份切法记录、每段现象时段都要有去处(只覆盖整条记录会让其中一句不见了也照样放行;
+  109: K2(只做日期运算,不认事件类型):
+  115: 这只股票上没有同时绑着两个 node 的 hit 时判不了,只写一句说明、不拦,由会话按拓扑判;
+  119: K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里的,切法题那种 `<node>.cut` 行除外),from 里有一行一行写、
+  127: 账本记下的改名换成现在的。只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦;这一轮的条件在第 8 步才
+  128: 写进账本,所以这一项主要在走完时拦下(出题前的检查读到的是定格时的账本)。
+  133: 处理过没有,不核摘要值和指纹:答题后补的标记、交还后追加的更正说明不该让核对作废,跳过了核对的照样拦下;app 改过
+  160: - K4:报告有「切法记录现在怎样」「你标的现象时段这一版落在哪」「会话读出、没记成你的」三节(revision 生成);
+  163: - K5:这一轮当考题用的切法记录(plan_marks.exam_cuts:清单第一段的条、第二段答了的条覆盖的)那一行下面,有「这一轮
+  164: 当考题」那一句(现在对上没有,由会话按这一头是谁定的写;它留着的待填由上面「报告里没有待填」那一项拦)。
+  172: app 与账本也可能已经往前走了。这一轮之后已经定格了新的一轮的,不改旧报告(拦下):更正写进新一轮报告「这一版按清单
+  267: raise CheckError(f"round 文件读不出: {p}({type(e).__name__})") from None
+  499: raise CheckError(f"上一份报告读不出: {prev.name}({type(e).__name__})") from None
+  557: raise CheckError(f"{before.name} 的会话段读不出:{problem}")
+  874: out.problems.append(f"处理清单读不出:{p.name}({type(e).__name__})")
+  887: raise CheckError(f"抽样文件读不出: {f.name}({type(e).__name__})") from None
+  931: features、history 是这一轮定格时的特征清单与名字历史,同摘要)。K1、K3 与清单、报告里编号的核对都按它。"""
+  956: """原话每一句、每处引用要的去处(K1 的单位,模块说明「处理清单漏项」;places 是 places_by_record 的结果):
+ 1022: """行首与切法记录要的去处(K1 前一半):每份切法记录(含不挂反馈、不挂样本的)按种类 `cut:` / `deny:` / `add:`;
+ 1038: """要由同一条清单覆盖的一对编号(K2):tokens 两个编号都要写在同一条的 @covers 里;second:那一条要在第二段;
+ 1069: """K2 前一半(只做日期运算):同一次形状上两份切法记录,app 把这两个 node 的某两头切成同一条边界(_shared_ends),
+ 1121: """K2 后一半:正样本冲突候选(heads.pos_conflicts:你的正样本日落进你给的段——切法记录的段、现象时段)每个都要有去处:
+ 1144: """app 的类型级声明(make_app 装配的 PATTERN_DAG);没有为 None。K3 据此看一条 where 读的是哪个 node。"""
+ 1210: 引用):K3 看这一行有没有进第二段。"""
+ 1219: """K3:这一轮(定格之后)新写或接着写过的条件行,出自一行一行写、行首挂了 node 的记录的,读的段要在推出它的那几行挂的
+ 1227: 只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。
+ 1455: out.problems.append(f"定格前存下的 mapping 原样({before.name})的会话段读不出:{problem};待办行、还没评的"
+ 1566: out.problems.append(f"处理清单读不出:{type(e).__name__}")
+ 1612: out.problems.append(f"mapping.yaml 的会话段读不出:{m['session_problem']}")
+ 1698: """K4、K5(有一行一行写的记录或切法记录时):报告草稿有「切法记录现在怎样」「你标的现象时段这一版落在哪」「会话读出、
+ 1701: 覆盖的),它那一行下面有「这一轮当考题」那一句(写现在对上没有;待填由「报告里没有待填」那一项拦)。buys 是现在的
+ 1804: out.problems.append(f"mapping.yaml 的会话段读不出:{m['session_problem']}")
+ 1816: # 每处反馈的标签和状态;有一行一行写的记录或切法记录时,另核改版报告的几节(K4、K5)
+ 1912: pattern 已经定格了新的一轮 → 拦下,更正写进新一轮的报告。否则只核:至少一处「更正：」、会话写的那几节里写了
+ 1980: """mapping 写不进快照时的结论(同定格前的那道拦,ledger.snapshot_problem);写得进为 None。"""
+ 1983: return None if problem is None else f"先修 {path}：{problem}；修完重跑本命令"
+ 2015: """一轮没走完时,从哪一步接着做,或先修哪一处 / 停下告诉用户什么(依次看:处理清单读不读得出、mapping 读不读得出、
+ 2043: return Opening(f"先修 {_shown(plan_file)}：标记有错({e}),只改标记、修到读得出;修完重跑本命令", basis)
+ 2058: "(事实核对、逐天题的判读做完没有、核后改没改),没通过就补派、补处理;通过后用户可能没见过清单,"
+ 2066: return Opening("先修 " + ";".join(f"{_mapping_file_of(registry, m)}(读不出它对哪个 pattern:{m['problem']})"
+ 2076: return Opening(f"停下告诉用户：目录 {d} 的 app 没注册上({why})。这一轮还没动过 app(题还没问完),"
+ 2081: return Opening(f"先修 {_mapping_file_of(registry, same[0])}：pattern 那一行写的是 {same[0]['pattern']!r},"
+ 2083: return Opening(f"停下告诉用户：定格时的 app {rnd['app_id']} 现在找不到了(mapping.yaml 删了,或 app 目录"
+ 2092: return Opening(f"停下告诉用户：pattern {P} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
+ 2097: return Opening(f"先修 {_mapping_file_of(registry, m)} 的会话段(只动 session 段)：{m['session_problem']};"
+ 2126: """开头判断:新开一轮、续跑(带上 resume 的结论)、先修哪一处,或问用户 / 告诉用户什么。依次看:哪个 pattern、
+ 2128: 写不写得进快照(同定格前那道拦:会话段不是最后一个顶层键之类,ledger.snapshot_problem)、
+ 2148: return Opening("问用户：" + (f"标注里有 {len(patterns)} 个 pattern({'、'.join(patterns)}),这次要处理哪个"
+ 2153: return Opening(f"问用户：标注里没有叫 {pattern} 的 pattern(有:{'、'.join(patterns) or '没有'}),是哪个", basis)
+ 2163: return Opening(f"停下告诉用户：这个 pattern 的各轮目录({_shown(folder)})里有读不出、或不是定格写的 round 文件"
+ 2170: return Opening(f"停下告诉用户：pattern {pattern} 有 {len(unfinished)} 轮都没走完({'、'.join(f.name for f in unfinished)}),"
+ 2178: return Opening("先修 " + ";".join(f"{_mapping_file_of(registry, m)}(读不出它对哪个 pattern:{m['problem']})"
+ 2185: return Opening(f"停下告诉用户：目录 {d} 的 app 没注册上({_why_unregistered(registry, d)}),它的 mapping.yaml "
+ 2190: return Opening(f"停下告诉用户：pattern {pattern} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
+ 2197: return Opening(f"先修 {_mapping_file_of(registry, m)} 的会话段(只动 session 段)：{m['session_problem']};"
+ 2199: # 6'. 写不进快照(定格会拦下)
+ 2210: return Opening("问用户：上一次我有没有把改版报告交给你(会话段里有快照,各轮目录里却没有这个 pattern 的 round "
+ 2214: basis.append(f"另记(不拦定格,第 5 步和 app 一起修):mapping 问题 {m['problem']}")
+ 2228: tail = (f"停下告诉用户：找不到 {pattern} 的 app(它有 {n_f} 条反馈,一定有过 app;mapping.yaml 可能被删了,"
+ 2236: return Opening(f"问用户：这个 pattern 是不是改过名字,原来叫 {s['pattern']}(app {s['app']} 的 mapping 写的是它)。"
+
+== path2_web/annotation/standardized.py  命中 0 行
+
+== path2_web/annotation/store.py  命中 4 行
+  248: 读的时候和本机的比:有任何一批不同,或本机读不到指纹,fingerprint.consistent 为 false;状态照常返回,不拦。
+  338: """一批操作没通过校验,一条也没写。reasons:[{code, message, message_bi, ...}],code 见模块说明「保存时的校验」;
+  739: 没通过 → BatchRejected(一条也不写);标注目录不存在 → AnnotationDirMissing;机器名不合格 → ValueError。
+  977: 的样本——别处已有的问题不拦这一批。"""
+
+== path2_web/annotation/where_eval.py  命中 0 行

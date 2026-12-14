@@ -1,0 +1,58 @@
+### 再跑一次那个特征的例图考题
+5265016e 2026-11-22 票 04：skill 写进读市场行为的规矩（新 reference market-behavior.md）、报告逐处写会话认成了哪一种、两把尺子并排、K6 进清单、特征定义那�
+### 它用现在的 app 重跑这一轮涉及的全部股票
+72d6b5aa 2026-11-10 new skill
+### 交给用户的那份里不应再有这两句
+72d6b5aa 2026-11-10 new skill
+### 的数和归类不手改
+715bf357 2026-11-30 票 21：skill 第 2～8 步、checklist（新编号、按组升级、检查查什么）、line-heads 与 ledger 指向改版报告新节；下一步两份 spec 的句子、审查
+### 「改好了」只按报告里的新旧对照说
+72d6b5aa 2026-11-10 new skill
+### 说明的是「你指出的地方和你的样本现在怎样」
+72d6b5aa 2026-11-10 new skill
+### 会话取的读法、只当理由不译成条件的半句
+7b0ccc2e 2026-11-22 票 05：skill 写进读原话的四条要求（新 reference reading-feedback.md，第 2、3、4、7、8 步与 checklist、ledger、writing-app 各接一处）；round-scripts sp
+### 这就是「这一轮走完了」的标记，你不自己存
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+### 原样给，不改写
+72d6b5aa 2026-11-10 new skill
+### 不另起一套看图确认，也不请他往定义里贴话
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 在这条消息里点出那一句，请他用自己的话重说
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 一般规则留在他的原话里，切法记录只是考题
+b1a795ec 2026-11-30 票 20：SKILL 各步与 ledger.md 接上读行首的规矩（行首上的几样、切法题新作答、反方向题与认法的记法、对用户怎么说）；下一步 checklist
+### 下一轮已经定格了才发现的，不改旧报告
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 改处写「更正：<原来写的>，实为 <对的>」
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 原文不改，后面追加一行「更正见报告第 N 条」
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 它是你对「真的还没有 app」的确认
+a0c1ad86 2026-11-18 annotation-round：机械活写成脚本（写账本、开头判断、遗留题、升级、出局核对、清单与走完检查），正样本日直接算不算
+### app 名自己起：英文短标签
+72d6b5aa 2026-11-10 new skill
+### 不问拓扑、选型、门槛
+72d6b5aa 2026-11-10 new skill
+### 该用哪个 detector、约束放哪一层、where 的门槛仍由本 skill 定
+72d6b5aa 2026-11-10 new skill
+### 它会牵动读到被挪边界的全部条件，所以单独一轮做
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 转出去之前，第 1 步必须已经做完
+72d6b5aa 2026-11-10 new skill
+### 两边混着读会把旧切法当新切法
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 升级计数据此跳过这一轮的报告
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 只调参的检查认不出，靠这一句
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 用户问到时如实说还没做
+72d6b5aa 2026-11-10 new skill
+### 定格之前那一步看几个没标过的买点不是盲看
+66771f5b 2026-11-18 annotation-round：按第一性原理研究改流程（定格前抽看没标过的买点、逐天题按原话给推荐、正样本日算不算、报告固定「下一轮要问你�
+### 这一节只管**你自己写的话**
+72d6b5aa 2026-11-10 new skill
+### 页面上没有的词不说
+cffd027b 2026-11-11 标注工具：界面标签只回答用户的问题（spec 1.13）
+### 第一次出现时附 `文件:行号`
+72d6b5aa 2026-11-10 new skill

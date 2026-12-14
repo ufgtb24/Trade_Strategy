@@ -1,0 +1,177 @@
+eb773fa3 2026-12-14 [] [] 删掉四个不再用的项目 skill：旧版 tune-gates、f
+5e532445 2026-12-12 [] [] annotation-round：SKILL.md「截到当天的图：对着图
+53022ba0 2026-12-12 [] [docs/research/2026-12-12_annotation-round-agents,] annotation-round SKILL.md 瘦身（只搬家、不改规矩�
+96865661 2026-12-12 [] [docs/research/2026-12-12_annotation-round-agents,] annotation-round 加出题前事实核对与逐天判读两�
+3b34aa29 2026-12-12 [] [] update
+c761aa18 2026-12-07 [feedback-atom-concept,] [] 票 19：原子反馈 spec 余下的「原子」换成主动
+672b5d39 2026-12-07 [] [] 票 19：页面三处悬停与共享行的拒收理由里「
+ae409504 2026-12-07 [] [] 票 17：会话侧求变化把「改名时先标上 pattern 
+c2d14875 2026-12-07 [annotation-path2,feature-unification-implementation,] [] 票 16：审查修正——被并的特征在 pattern 定义
+c161280d 2026-12-07 [] [] 票 16：后端还能拆回的合并也收按引用认出的
+c26f9e5b 2026-12-07 [feature-unification-implementation,] [] 票 15：审查修正（悬停用特征名、新注释不用
+139bb2a6 2026-12-07 [] [] 票 15：后端测试（改名一批、撤销放行）；会
+83410586 2026-12-06 [annotation-path2,feedback-atom-concept,] [] 票 10：三份文档与 between-rounds 照「上线时同�
+40e87529 2026-12-06 [annotation-path2,feature-unification,feedback-atom-concept,] [] 票 10：词表三处照定稿改、path2_web 词表后移�
+c3055df8 2026-12-06 [feature-unification-implementation,] [] 票 08：两种新题写明 @covers / @answer 的写法（�
+b147f581 2026-12-06 [feature-unification-implementation,] [] 票 08：独立审查后修——次数按 feedback / sample
+204d48bc 2026-12-06 [feature-unification-implementation,] [] 票 08：annotation-round 读法规则改写（引用照记�
+4c4aa516 2026-12-06 [annotation-path2,feature-unification-implementation,] [] 票 06：报告里取编号只收 ASCII 字母数字与 / - 
+d995ff2a 2026-12-06 [feature-unification-implementation,feedback-atom-concept,] [] 票 06：审查修改——报告草稿里的 mention: / fea
+981c2d5a 2026-12-06 [] [] 票 06：skill 文字——checklist 三段清单、升级�
+fe3097d5 2026-12-06 [] [] 票 06：测试改成按引用编号与特征组（K1、K3�
+6dbc78fa 2026-12-06 [] [] 票 06 WIP：处理清单按引用编号（mention:、featur
+8458eeb1 2026-12-06 [feature-unification-implementation,feedback-atom-concept,] [] Merge branch 'annotation-path2' into impl/05-used-features-a
+2ffe6aed 2026-12-06 [annotation-path2,] [] 票 05：改名之后再退出的那一处也算改名换的
+c7c1bc04 2026-12-06 [feedback-atom-concept,] [] 票 07：D21 放宽后的说法统一（不再写「只差�
+cd055271 2026-12-06 [feature-unification-implementation,] [] 票 05：照独立审查修——改名逐处配对（先退
+11381fb9 2026-12-06 [feature-unification-implementation,] [] 票 07：照独立审查修——引文差的各处都是改
+a1ff3391 2026-12-06 [annotation-path2,feedback-atom-concept,] [] 票 05：skill 第 2、3 步与自查一句、checklist、ma
+a1f3dc75 2026-12-06 [feedback-atom-concept,] [] 票 07：文字跟上——ledger.md 行首上的几样与�
+de4f698e 2026-12-06 [] [] 票 07：账本记「出自特征」（编号加当时的名
+424e022e 2026-12-06 [] [] 票 05 WIP：用到的特征按五个来源现算（摘要�
+f2428327 2026-12-06 [] [] 票 04：只给起点的「不算」例图，交易日给了
+47b7d520 2026-12-06 [] [] 票 04：重名的说明不再写成两台机器各建（随
+d53eaa1e 2026-12-06 [feature-unification-implementation,] [] 票 04：照审查修——口径说明用「第几个主动
+9d2d1dc2 2026-12-06 [] [] 票 04：节内渲染一例（记录种类、单列、重名
+10d4555b 2026-12-06 [annotation-path2,feedback-atom-concept,] [] 票 04：skill 第 2 步、reading-feedback、market-behavio
+e0619f4c 2026-12-06 [] [] 票 04：摘要「按特征分组」一节（by_feature 纯�
+d5ac44f2 2026-12-06 [] [] 票 03：合进 annotation-path2（票 01 已合回）后，
+3c56d1d6 2026-12-06 [annotation-path2,feature-unification-implementation,feedback-atom-concept,] [] Merge branch 'annotation-path2' into impl/03-name-history
+531b1407 2026-12-06 [feature-unification-implementation,] [] 票 03：照审查修——已删特征叫过的名字不进
+6928ad48 2026-12-06 [] [] 票 03：名字历史的测试（改名、按引用认合并
+05942aea 2026-12-06 [] [] 票 03：重放读出名字历史（改过名的、并进了
+ba32a07a 2026-12-06 [] [] 票 01：会话读原话改经票 02 的读法（只带原�
+efd25d3c 2026-12-06 [annotation-path2,feature-unification-implementation,feedback-atom-concept,] [] Merge branch 'annotation-path2' into impl/01-one-mention-rul
+49aef22b 2026-12-06 [] [] 票 01：照审查修认法边角与命名
+c4ea3662 2026-12-06 [annotation-path2,feature-unification-implementation,feedback-atom-concept,] [] 票 02：按审查修——文字之外的退出加 line_nth
+395e0aa8 2026-12-06 [annotation-path2,feedback-atom-concept,] [] 票 01：现行规则文字照新认法改（画线认法、
+03cb35a1 2026-12-06 [] [] 票 02：会话读原话的三处认得行里的退出；代
+ddb88406 2026-12-06 [] [] 票 01：会话「被点名的特征」、K6、四项核对�
+9ceb962f 2026-12-06 [] [] 票 02：存储接住退出、自动匹配开关、pattern �
+b96462c2 2026-12-06 [feature-unification-implementation,] [] 票 01：认引用的规则（后端）与共用例句表
+8435960c 2026-12-05 [feedback-atom-concept-implementation,] [] 票 28：照审查修——摘要里没记样本日的补认
+0676fe53 2026-12-05 [] [] 票 28 后端：补认记下样本日(sample_date)、按形�
+357eec03 2026-12-05 [] [] 票 26：审查修改——heads.py 说明改成新意思；
+c187d5c7 2026-12-05 [annotation-path2,] [] 票 26：band e2e 的补认预置挪到第 5 条开头；文
+d8abb46d 2026-12-05 [] [] 票 26：补认只在正样本 none 块上新补，已存的
+d6fc8dca 2026-12-04 [] [] 悬停说明中英切换：顶栏 tip: en | zh，全部悬�
+c6ff07f5 2026-12-04 [] [] update
+732aa624 2026-12-01 [feedback-atom-concept-implementation,] [] 票 23：旧反馈标准化——用户认过的表写成一
+bc19b3cb 2026-11-30 [feedback-atom-concept-implementation,] [] 票 22：GET /annotations/changes 也过归一化（标准�
+d738e0ab 2026-11-30 [feedback-atom-concept-implementation,] [] 票 22：审查修改——归一化收成 standardized.prio
+3ef1242e 2026-11-30 [] [] 票 22：四处临时例外文字（SKILL 红线 4、between
+d3c77a39 2026-11-30 [] [] 票 22：一次性的旧反馈标准化脚本（表、块字
+825eef64 2026-11-30 [] [] 票 22：会话侧 D40——standardized.py 归一化点（�
+0cb36390 2026-11-30 [] [] 票 22：账本记一条旧反馈标准化（固定句、认
+6f6860cb 2026-11-30 [] [] 票 22：存储加 batch_changes（一个批次写之前、�
+b1a9ef21 2026-11-30 [annotation-path2,feedback-atom-concept-implementation,] [] 合并调度分支 annotation-path2（票 11 已合回）进
+c85c2e16 2026-11-30 [annotation-path2,annotation-round-scripts,feedback-atom-concept-implementation,] [] 票 21：复查修两处误拦——K3 推出它的行都没
+fcef734e 2026-11-30 [annotation-path2,feedback-atom-concept-implementation,] [] 票 21：审查修订（K3 没写「出自」时逐行核、
+aad6618c 2026-11-30 [] [] 票 11（Q02 定 A）：照复审改——写反馈那一版
+715bf357 2026-11-30 [] [] 票 21：skill 第 2～8 步、checklist（新编号、按�
+14327ea4 2026-11-30 [] [] 票 11（Q02 定 A）：摘要「逐行的行首」一块对
+f693951b 2026-11-30 [] [] 票 21：模块说明与命令行说明跟上 K1～K5 与按
+b0b33dcc 2026-11-30 [] [] 票 21：K3——这一轮写的条件行，读的段要在�
+89fd7e11 2026-11-30 [annotation-path2,annotation-round-scripts,feedback-atom-concept,feedback-atom-concept-implementation,] [] Merge branch 'annotation-path2' into impl/11-deny-add-seen-f
+5c9e8ecc 2026-11-30 [] [] 票 21：K2——app 切成同一条边界的两头你都拨
+861be0dd 2026-11-30 [] [] 票 21：改版报告按组列「各组现在」、新加切
+26ffc533 2026-11-30 [] [] 票 21：升级按组计（heads.group_places 分组，一�
+40045a3b 2026-11-30 [] [] 票 21：K1——切法记录、现象时段要有去处；�
+53395165 2026-11-30 [] [] 票 21：处理清单编号加 D24 新写法（atom:、atom-
+a6d2286b 2026-11-30 [] [] 票 20：切法题 --new --where none 照样要 <node>.cut�
+09fafad9 2026-11-30 [annotation-path2,feedback-atom-concept-implementation,] [] 票 20：审查修订（现象时段与「说法」用词、
+fc057330 2026-11-30 [] [] 票 11：补认按形状对回行首的块（同一 node、r
+7da72906 2026-11-30 [annotation-path2,annotation-round-scripts,] [] 票 20：writing-app 读行首那段与改名记账；脚本
+a119e2b3 2026-11-30 [] [] 票 20：checklist（先怀疑切法对有切法记录的形
+b1a795ec 2026-11-30 [] [] 票 20：SKILL 各步与 ledger.md 接上读行首的规矩�
+fbf8c86f 2026-11-30 [] [] 票 20：skill 新加 reference line-heads.md（读行首的
+0380061a 2026-11-30 [] [] 票 20：切法题作答措辞改成说「该怎样」（否
+7e37ff54 2026-11-30 [] [] 票 20：记改名按现在的对应判重（改回去之后
+2850465c 2026-11-30 [] [] 票 20：look.py 加 --generic 通用读数开关（根数�
+95779a9c 2026-11-30 [] [] 票 20：切法题 --new 的 where 已有同名行时照旧�
+30fee23e 2026-11-30 [] [] 票 20：账本测试（出自原子、对着切法记录、
+4c5ef67a 2026-11-26 [] [] 票 20：账本加四种条件行写法（出自原子、对
+0ed4cbf1 2026-11-22 [] [] 票 19：annotation 包说明加 heads、changes 跟上；re
+3d91b436 2026-11-22 [] [] 票 19：照审查修——转成时段只认同一只股票
+ac5043b5 2026-11-22 [annotation-path2,] [] 票 19：skill 抽看、定格、第 2 步读齐输入写上
+cf842322 2026-11-22 [] [] 票 19：revision 模块说明写上摘要新节、变化的
+8f01f67c 2026-11-22 [] [] 票 19：摘要新节的测试（逐行行首、原话日期
+37706328 2026-11-22 [] [] 票 19 WIP：摘要新节（逐行的行首、切法记录�
+319f1753 2026-11-22 [] [] 票 19：变化求差多比三样——逐行的行首（块
+b28b2f6f 2026-11-22 [] [] 票 19：定格与改版报告重跑时只有切法记录的
+2da44849 2026-11-22 [] [] 票 05：照第二次核对补——要求 4 的「不请他
+ad9c330d 2026-11-22 [annotation-path2,feedback-atom-concept-implementation,] [] 票 05：照审查修——line: 与读法认反馈和样本
+c80d265a 2026-11-22 [feedback-atom-concept-implementation,] [] 票 05：按句核的报错只写股票日期与那一行的
+7b0ccc2e 2026-11-22 [annotation-path2,annotation-round-scripts,] [] 票 05：skill 写进读原话的四条要求（新 referenc
+cad4d9f1 2026-11-22 [] [] 票 05：摘要给旧反馈的多行 note 标行号，读法
+7fea3da8 2026-11-22 [] [] 票 05：账本记会话取的读法——ledger reading 子
+9b368f37 2026-11-22 [] [] 票 05：处理清单按句核旧反馈——多行 note 的
+d79b2240 2026-11-22 [annotation-path2,feedback-atom-concept-implementation,] [] 票 04：还没建的特征也能照草稿跑四项核对（
+1dc0a436 2026-11-22 [feedback-atom-concept-implementation,] [] 票 04：按审查修——引用句标会话读出/用户�
+5265016e 2026-11-22 [annotation-path2,annotation-round-scripts,] [] 票 04：skill 写进读市场行为的规矩（新 referenc
+a846b083 2026-11-22 [] [] 票 04：特征核对模块与命令行（被点名的特征
+473b8aad 2026-11-22 [] [] 票 04：账本条件行能引特征的某一条（引特征
+4fa359d2 2026-11-22 [feedback-atom-concept-implementation,] [] 票 02：规矩 1 写明先记账再引的命令（接 noted
+4e8495fc 2026-11-22 [feedback-atom-concept-implementation,] [] 票 02：按审查修——输出不带内部检查编号、
+7edfa9ec 2026-11-22 [annotation-path2,feedback-atom-concept-implementation,] [] Merge branch 'annotation-path2' into impl/02-feature-definit
+e208972d 2026-11-22 [annotation-path2,] [] 票 02：项目 CLAUDE.md、store.py 说明写两个写入�
+d8c7859f 2026-11-22 [] [] 票 02：skill 加特征定义那一步（between-rounds 第
+8079da9c 2026-11-22 [] [] 票 02：写特征定义的测试（预览不写、带 base 
+2ea750d7 2026-11-22 [] [] 票 02：写特征定义的核对模块与命令行外壳（
+6bed54b5 2026-11-22 [feedback-atom-concept-implementation,] [] 票 03：SKILL.md 去掉图存哪的约定（审查报的规
+f3a97395 2026-11-22 [annotation-path2,feedback-atom-concept-implementation,] [] Merge branch 'annotation-path2' into impl/03-cutoff-chart-to
+2acc1116 2026-11-22 [feedback-atom-concept-implementation,] [] 票 03：按审查修——段终点和调用者给的当天
+1acbf39e 2026-11-22 [] [] 票 01：定义格逐项比特征编号与定义（空格里
+d1a4575f 2026-11-22 [feedback-atom-concept-implementation,] [] 票 03：SKILL.md 列出截到当天的图；GOVX 真数据�
+46b75fcc 2026-11-22 [] [] 票 03：截到当天的 K 线图工具与单测；下一步
+ecbc589e 2026-11-22 [annotation-path2,feedback-atom-concept-implementation,] [] Merge branch 'annotation-path2' into impl/01-feature-definit
+55939579 2026-11-22 [annotation-path2,feedback-atom-concept-implementation,] [] 票 01：按审查修——条目写成几行算续行、例
+1e0f63cc 2026-11-22 [] [] 票 13：核对函数认同一次形状时只对基准 node 
+6541c2f0 2026-11-22 [annotation-path2,feedback-atom-concept-implementation,] [] Merge branch 'annotation-path2' into impl/01-feature-definit
+c8c6a923 2026-11-22 [feedback-atom-concept-implementation,] [] 票 13：按审查改——核对函数认同一次形状时
+7b9812f4 2026-11-22 [] [] 票 13：改版报告、摘要、轮次检查的判法调用
+5c24165b 2026-11-22 [] [] 票 13：切法记录的每版核对纯函数 check_cut 与�
+0a3d674e 2026-11-22 [] [] 票 13：判法认同一次形状时并上这一次形状上
+04c72604 2026-11-22 [annotation-path2,feedback-atom-concept-implementation,] [] 票 08：按审查修改（术语改用「行首挂的 node�
+e933fd26 2026-11-22 [annotation-path2,] [] 票 01：摘要写出特征定义改动的细节；旧 spec 
+1818a886 2026-11-22 [] [] WIP 票 08：存储接住 lines、行级共享与切法记�
+8ce554e1 2026-11-22 [] [] 票 01：特征定义正文的解析与两版求差，变化
+2dbf8ffb 2026-11-22 [] [] annotation-round：look.py 的 ✗ 打在让条件没过的�
+a0c1ad86 2026-11-18 [] [] annotation-round：机械活写成脚本（写账本、开�
+66771f5b 2026-11-18 [annotation-path2,] [docs/research/2026-11-17_annotation-round-first-principles,] annotation-round：按第一性原理研究改流程（定�
+7259571f 2026-11-17 [annotation-path2,] [docs/research/2026-11-17_shift-check-vs-setback,] 撤回替用户记的「还算」，形状本身的毛病默
+962ed04d 2026-11-17 [annotation-path2,] [] 词表加「基准 event 起止」，「形状起止」进 _
+83b2d7b8 2026-11-17 [annotation-path2,annotation-path2-implementation,] [] Merge branch 'annotation-path2' into impl/21-point-range-ref
+e28be3b5 2026-11-17 [annotation-path2-implementation,] [] 票 21：照独立审查改——保存规则函数改名 _r
+5a41a9c5 2026-11-17 [] [] 票 20：模块说明里基准 node 一条改成按存没存
+11ff6783 2026-11-17 [annotation-path2,] [] 票 20：升级题的出口改成只认用户答过（记在
+b15e291e 2026-11-17 [annotation-path2,annotation-path2-implementation,] [] 票 20：照独立审查改——译出的条件只算在 ap
+e3840018 2026-11-17 [] [] 票 20：续跑说明补上逐天题答案与还没评待填
+25290507 2026-11-17 [] [] 票 20：annotation-round 的 SKILL、checklist、ledger、b
+c906e3f2 2026-11-17 [] [] 票 21：存储放开一天、一段带 reference，新建�
+b16d9d76 2026-11-17 [] [] 票 20：摘要里存下的基准 event 起止对三种反�
+7de763d6 2026-11-17 [annotation-path2-implementation,] [] 票 20：改版报告与摘要按天列「还没评」的材
+0e620ccf 2026-11-17 [] [] 票 21：判法让存了形状起止的一天、一段反馈
+143b81c1 2026-11-17 [annotation-path2-implementation,] [] 票 19：照独立审查改——侧栏排序三处说明补
+bf3dc83c 2026-11-17 [] [] 票 19：反馈状态按逐天判断定颜色（后端判法
+e5c73e70 2026-11-17 [annotation-path2,annotation-path2-implementation,] [docs/research/2026-11-17_shift-check-vs-setback,] 决策票 17 批准并发布实施票 19～22：同一次形
+b179a094 2026-11-16 [annotation-path2-implementation,] [] 票 17：按独立审查修:改版报告摘要只把同一�
+8f814854 2026-11-16 [annotation-path2,] [] 票 17：annotation-round 的 SKILL、checklist、ledger 与
+7399f326 2026-11-16 [] [] 票 17：改版报告按基准 node 判整族反馈、round 
+f63b0e27 2026-11-16 [] [] 票 17：存储校验 reference(只许 family 带、形状;�
+6d0808e5 2026-11-16 [] [] 票 17：AppBuys 带基准 event(每个 hit 的、全部的)
+72ec173c 2026-11-16 [annotation-path2,] [] annotation-round：两轮之间的决定记进会话记录�
+a20694dc 2026-11-16 [] [docs/research/2026-11-16_annotation-round-reflection,] annotation-round：先怀疑切法等四条规则（第 1 �
+4cf856c6 2026-11-16 [annotation-path2,] [] update
+cffd027b 2026-11-11 [annotation-path2,] [] 标注工具：界面标签只回答用户的问题（spec 1
+7fb1d3a7 2026-11-11 [annotation-path2,annotation-path2-implementation,] [docs/research/2026-11-11_annotation-scan-page-layout,] update
+72d6b5aa 2026-11-10 [annotation-path2,annotation-path2-implementation,] [docs/research/2026-11-10_feedback-unify-and-session-skill,] new skill
+397baf4d 2026-11-09 [annotation-path2,annotation-path2-implementation,] [] 标注工具反馈功能：compare 里对 app 买点挑刺�
+aa145397 2026-11-06 [annotation-path2,annotation-path2-implementation,] [] band 折叠与 compare 共存：同起点成一族、梳子�
+307891d3 2026-11-03 [] [] 票 06：标注读路由带出成员框推断的默认值 me
+ed9463e8 2026-11-03 [annotation-path2-implementation,] [] 票 05：按独立审查修改——合并记在标注文件
+c7187263 2026-11-03 [] [] 票 03：按独立审查修改——空槽按「还在图上
+d8910fa5 2026-11-03 [] [] 票 03：包说明加上 membership；第 3 步与常数注�
+fe9148cc 2026-11-03 [] [] 票 03：成员推断、骨架、框套框的参照实现与
+01248cbd 2026-11-03 [] [] 票 02：按独立审查修改——只同步到一半时记
+20d67c76 2026-11-03 [] [] 票 02：标注存储模块（批次文件追加、按时间

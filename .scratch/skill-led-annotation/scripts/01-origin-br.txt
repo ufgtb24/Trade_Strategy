@@ -1,0 +1,54 @@
+### 口头给某一处的切法的，先请他去页面上拨
+a119e2b3 2026-11-30 票 20：checklist（先怀疑切法对有切法记录的形状、行首切法题、反方向题、提议认法）、market-behavior 取段次序、reading-feedback、between-round
+### 这里的决定只记下来、提议改定义，不改 app
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 他在提问、想弄清楚、和你推敲时只回答，不记
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 别的股票改完看不出改对没有
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 下一轮照默认写成能回来的，不当成他定的 invalidation
+66771f5b 2026-11-18 annotation-round：按第一性原理研究改流程（定格前抽看没标过的买点、逐天题按原话给推荐、正样本日算不算、报告固定「下一轮要问你�
+### 你记一笔就只剩一句话
+a119e2b3 2026-11-30 票 20：checklist（先怀疑切法对有切法记录的形状、行首切法题、反方向题、提议认法）、market-behavior 取段次序、reading-feedback、between-round
+### 记成 `pending` 会让下一轮被判成只改切法的一轮
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 先把这一问讲给他，请他就这一问再说一句
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 它不改 app，不等下一轮：页面刷新就按它定颜色
+25290507 2026-11-17 票 20：annotation-round 的 SKILL、checklist、ledger、between-rounds 接上逐天判断（结论 2、3、4、7、8、9、10）；下一步说明书
+### 拟的改法要不要做照常判断，不当成他定的
+66771f5b 2026-11-18 annotation-round：按第一性原理研究改流程（定格前抽看没标过的买点、逐天题按原话给推荐、正样本日算不算、报告固定「下一轮要问你�
+### 一句和他现在想法相反的旧话会把会话带偏
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 写进去就是把 app 反过来翻译成定义
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 定义只反映他现在的想法，不记历史
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 后保存的会盖掉先保存的
+72ec173c 2026-11-16 annotation-round：两轮之间的决定记进会话记录，定义只用用户原话更新
+### 标过的引用变回普通的字
+981c2d5a 2026-12-06 票 06：skill 文字——checklist 三段清单、升级、出题、存下清单、K1 按引用与特征组；between-rounds 代写 pattern 定义保留引用；check.py 说明
+### 不重试，请他先在页面上把冲突处理掉
+96865661 2026-12-12 annotation-round 加出题前事实核对与逐天判读两个 agent（.claude/agents/，model: opus，派工显式传 opus，调不起时退路 general-purpose + 定义正文）�
+### 只改被他的话碰到的那个特征
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�
+### 编号不复用
+2ea750d7 2026-11-22 票 02：写特征定义的核对模块与命令行外壳（格式、K7、出处引文、锁、白名单、预览给 base）；下一步写测试
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�
+### 出处常挂、不删
+2ea750d7 2026-11-22 票 02：写特征定义的核对模块与命令行外壳（格式、K7、出处引文、锁、白名单、预览给 base）；下一步写测试
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�
+### 查不出措辞越没越出原话
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�
+### 他的话改变了这个特征是什么，不改释义
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�
+### 不丢一句
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�
+### 名字用他说过的那几个字，不自己起
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�
+### 不改他的原话凑出处
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�
+### `pending` 下一轮会被当成他定的改动直接实施
+4fa359d2 2026-11-22 票 02：规矩 1 写明先记账再引的命令（接 noted 行、新起行加 --head noted）与出处日期是记账那天；第 5 步流程措辞与具体做法一致；测试�
+### 说明释义本身可能不对
+d8c7859f 2026-11-22 票 02：skill 加特征定义那一步（between-rounds 第 5 步）、红线 4 第二个写入例外、description 补词、checklist 补「已写进定义不再问」与页面�

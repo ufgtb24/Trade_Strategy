@@ -1,0 +1,47 @@
+### 切法记录是这一次形状的考题，不是规则
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 当规则用会推错
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 没动不表态切法，也不认可 app
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 即使他已经拨过，也问一句是不是有意
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 对齐之前不打下游补丁
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 另一头没动，不等于认可
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 几个 hit 里一直不变的头是定下的
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 是新本事：转 `write-detector`
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 引用默认按现象时段读
+204d48bc 2026-12-06 票 08：annotation-round 读法规则改写（引用照记录种类读、引用外面的否定/程度/假设读整句、报告「引用读成了什么」、要你定里的两种�
+### 对现象时段不用
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 这是我起的疑，你标的是现象的日子
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 否认只读作「这里根本不该有」
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+b1a795ec 2026-11-30 票 20：SKILL 各步与 ledger.md 接上读行首的规矩（行首上的几样、切法题新作答、反方向题与认法的记法、对用户怎么说）；下一步 checklist
+### 不单凭它当考题推动改认法
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 补认只来自正样本
+c187d5c7 2026-12-05 票 26：band e2e 的补认预置挪到第 5 条开头；文字侧（词表、line-heads、旧 spec、说明书）照新规则改写
+### 后写的不自动盖掉先写的
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 不自己拆组或合并
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 逐天题不放宽
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 这是攒成一批再提的节奏，不是够数才准提
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 他说的那句才是认法
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 还要猜的只剩三处
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 整行挑来带来的日期
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 他的陈述（拨的日期、写的话）留在标注里，不抄进账本
+fbf8c86f 2026-11-30 票 20：skill 新加 reference line-heads.md（读行首的规矩）；下一步 ledger.md 与 SKILL 各步接上
+### 不是改名、不记
+09fafad9 2026-11-30 票 20：审查修订（现象时段与「说法」用词、归类依据改读行与行首、改名的读法与拆分按日期判、行首切法题推荐口径、看不准的记法
