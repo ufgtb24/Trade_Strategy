@@ -142,7 +142,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Mapping, Optional
+from typing import Callable, Mapping, Optional
 from urllib.parse import quote, urlencode
 
 import yaml
@@ -344,13 +344,15 @@ def _unjudged_symbols(fbs: Mapping, buys: Mapping, verdicts: Mapping, pos: Mappi
 
 # ───────────────────────── ① 开头定格 ─────────────────────────
 def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[dict] = None,
-                registry=None, code_version: Optional[dict] = None) -> dict:
+                registry=None, code_version: Optional[dict] = None,
+                backlog: Optional[Callable[[dict], dict]] = None) -> dict:
     """一轮开头:定格 + 用改之前的 app 存下旧买点。
 
     参数:pattern 是标注里的 pattern 名;out_path 是 round 文件(JSON,位置见模块说明「round 文件」;已存在 →
     FileExistsError);no_app=True 表示调用方确认这个 pattern 真的还没有 app(见下);cfg、registry 缺省见
     模块说明;code_version 是定格时的代码版本(code_version.round_code_version 的结果,定格脚本给),原样写进
-    round 文件,不给为 None。
+    round 文件,不给为 None;backlog 给了(有 app 时)就拿着算好买点与快照的 round 文件内容调它,结果写进 round 文件的
+    backlog 键(开轮的积压数,path2_web/annotation/backlog.py 的 opening;定格脚本给),不给就没有这个键。
 
     下面几种情形一律 ValueError、不写 round 文件(都是定格错了补不回的):
     - out_path 所在目录里,这个 pattern 还有没走完的一轮(有 round 文件、没有同名 .report.md):接着那一轮做;
@@ -368,7 +370,7 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本、反馈或切法记录的股票,当前 app 逐只跑出买点;
        新快照时有行首或切法记录的股票另取各个 node 的事件(模块说明「对照的口径」);
     4. 写 round 文件 {format, pattern, app_id, app_ver, prev, snapshot, buys: {股票: AppBuys}, unavailable:
-       {读不到行情的股票: 原因}, code_version},打印要写进 mapping 的新快照 YAML。
+       {读不到行情的股票: 原因}, code_version, backlog?},打印要写进 mapping 的新快照 YAML。
     返回写进 round 文件的那个字典。
 
     这个 pattern 还没有 app(没有哪个 mapping 写它)时照常定格:不跑买点,round 文件里 app_id、app_ver、prev 为
@@ -420,6 +422,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
            "app_ver": app_ver(mod) if m is not None else None, "prev": prev, "snapshot": snapshot,
            "buys": {s: b.to_dict() for s, b in buys.items()}, "unavailable": missing,
            "code_version": code_version}
+    if backlog is not None and m is not None:
+        rnd["backlog"] = backlog(rnd)
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "x", encoding="utf-8") as f:
         f.write(json.dumps(rnd, ensure_ascii=False, indent=1) + "\n")

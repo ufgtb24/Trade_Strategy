@@ -1,0 +1,825 @@
+"""积压与去处:题怎么结束、他的反馈交还时不悄悄挂着、没答的题与待办一轮轮涨了看得见(spec §4.2、§4.5、§4.6、§4.7)。
+annotation-round 的会话侧命令 check.py handback(交还前的检查)、question_end.py(题的另两种结束)、freeze.py(开轮的
+积压数)调这里。
+
+为什么要有它
+------------
+旧流程靠处理清单「每句原话都有去处」和升级题兜着他的话;清单和报告去掉之后,题可能被会话觉得「不要紧了」就放掉,
+他指出的毛病可能一轮轮挂着没人管(第 4 轮「回吐比例太大」连着两轮没改好)。这里把这几样做成只看磁盘的检查:会话
+做判断、改 app,检查只核磁盘上记下的事对不对得上。检查分两种待遇(spec §5.7):下面「交还前的检查」各项都管
+「记下什么、判成什么」,改它拦什么要问用户,不自动放宽;只修崩溃、读错格式。
+
+谁的反馈
+--------
+他的反馈 = store.own_feedback(他自己挑的 picked,和题带出的作答里答「不是」的);盲看标记、答「是」的作答不算
+(D14 的防:skill 挑来问的日子和他自己挑的混在一起——答「是」的作答说的是该买,没有要改的毛病)。他说过「不再作数」
+(账本 counts <反馈> 现在的值是 no)的不算。取这一轮定格时的标注(此后他改的归下一轮)。
+
+「还在买」= 用现在的 app 重跑,这条反馈的状态是朱红(match.feedback_status 为 matched、没挂「定义改过」,match.is_red);
+逐天判断只用他说的(ledger.user_verdicts,页面与对话取晚的),正样本日与切法记录同页面。
+
+题对到哪一处
+------------
+题文件上没有「问的是哪条反馈」的字段:题贴着的图(symbol + date)落在一条反馈的起止里,就算这道题牵涉这条反馈
+(covers)。所以摆关于某条反馈的题,要贴着这条反馈那几天里的一天。不带图的题不对到任何一处。
+
+这一轮改了哪条反馈
+------------------
+看账本:定格前存下的 mapping 原样(<R>.mapping-before.yaml)与现在的 mapping 比,会话定的条件(by_session.conditions)
+与读法(readings)里变了的(加、删、改,不算只改了时刻),它们 from 里的反馈、lines 里那几行所在的反馈、读法所在的
+反馈,就是这一轮改了的(touched)。原因标签不算改:挂了「还没处理」也是什么都没做。app 改了却没记进账本的,检查认不出
+它改过——账本里每条条件记 from 是 references/ledger.md 的规矩,这道检查顺带逼着它。
+
+交还前的检查(check;拦下的每项一句业务话,全过才交还)
+------------------------------------------------------
+先由脚本结束一种题(close_unbought):问某一天的题(questions.DAY_TYPES)没答、那天现在的 app 不再买,写一条 unbought
+结束记录,交还时报「N 天这一版不再买」。其余题举的图变了的不结束(见「要做的」)。然后:
+1. 每道提过的题都有着落:开轮时还摆着的题(round 文件 backlog.open_questions)和题目录里现有的每道题,要么还摆着
+   (没答的照旧在页面上)、要么答了(页面上的作答,或会话在对话里替他记下的 answer <题号>)、要么有结束记录;
+   开轮时记着、现在哪儿都找不到的拦;读不出的题文件、结束记录也拦(读不出就等于没摆出来);换图的接替题不在的拦。
+2. 他点了「先放着」的题(页面或对话里的 later)进了待办:账本里有一条 question 是这道题的待办。
+3. 每条还在买的反馈都有去处:这一轮改了;牵涉它的题还没答(不论题型);有一条管它的待办(feedback 里有它);这一轮
+   被挪出去了(毛病记录里这一轮 moved_out 的那一处的键里写着它的编号);或他对它的升级题现在的答法是接受 / 当天
+   看不出(账本 escalation <反馈> 为 accept、hindsight)。都没有的拦:摆一道 orphan 题(贴着这条反馈那几天里的一天)。
+   只做一件事的一轮(round 文件 backlog.only)这一项不查:按设计不碰别的反馈(spec §1.5、D31)。
+4. 连着两轮改了还在买(ESCALATE_AFTER,D8)的反馈,要有一道牵涉它的 escalation 题:还摆着没答,或是这一轮摆的。连着
+   几轮从这一轮往前数,只数摆了上一道牵涉它的 escalation 题之后定格的轮;每一轮要「这一轮改了它、改完还在买」;
+   只做一件事的一轮里没改它的跳过(不算、也不断开,D31);别的没改它的一轮断开。
+5. 这一轮的改动挡掉了他的正样本(定格时的正样本,改之前的买点里 matched、现在 unmatched)的,要有一道贴着那张样本
+   那天的 collision 题(还摆着,或这一轮摆的)。挡掉它的是会话定的数值上限还是别的新条件,都成题(§4.7、SKILL.md
+   「新条件挡掉他的正样本，成一道题」)。
+6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(问某一天的题与 orphan / escalation / collision 这三种结果题除外,
+   HOLD_EXEMPT)牵涉的反馈,账本里引它的条件或读法在这道题摆出之后改了的拦。只按账本认:没答的题牵涉的反馈的买点
+   因为别的改动跟着变了,不拦,列进「要做的」。
+
+要做的(不拦,会话照着做或在交还时说):
+- 题举的图这一版变了(还摆着没答、不是问某一天的题,贴着的那天改之前买、现在不买,或反过来):换成看得出差别的图
+  另摆一道、写 replaced;处处看不出差别的,照旧那张图另摆一道并在题干注明「这一版这里已不买，你这句以后碰到时按
+  哪种」,同样写 replaced。
+- 没答的题牵涉的反馈,买点这一版跟着别的改动变了。
+- 这一轮到期的待办还在。
+
+交还那几句里归这里的数(numbers):还剩几道题没答、其中牵涉几条反馈(几处等答了再改);这一版不再买、题自然没了的
+几天;这一轮做了哪几条待办(开轮时在、现在没了的);会话定的数值上限新加或改了的(条件带门槛、门槛不是由样本定的、
+不读定义里的句子:skill 自己定的数,spec §4.7);这一轮挪出去几处。检查全过、给了交还那几句时,存成
+<R 去掉 .json>.handback.md(已存过的不覆盖:交还之后发现说错了,在下一条消息里更正)。
+
+开轮的积压数(opening;spec §4.5、§4.6、D9、D10)
+-----------------------------------------------
+定格时算好、写进 round 文件的 backlog 键:
+    {at: 定格时刻(UTC 到秒), only?: 只做一件事的一轮做什么(一句),
+     open_questions: [[题号, 一句标签]…](这时还摆着没答的), todos: [待办编号…](这时在的),
+     due: [待办编号…](到这一轮该做的,含过期的), overdue: [[待办编号, 过期几轮]…],
+     carried: [这一处的键…](上一轮挪出去的,这一轮回来要做),
+     counts: {open_questions, oldest_question_rounds, todos, oldest_todo_rounds, handback_chars, notes, moved_out,
+              stuck_feedback}}
+- open_questions / oldest_question_rounds:还摆着没答的题几道、最老一道等了几轮(它摆出之后定格了几轮,含这一轮);
+- todos / oldest_todo_rounds:待办几条、最老一条记下之后定格了几轮;
+- handback_chars:上一轮交还那几句的字数(上一轮存下的 .handback.md;没有为 null);
+- notes:页面上贴的说明条数——说明还没有存法,先为 null;
+- moved_out:上一轮挪出去几处(毛病记录里上一轮的 moved_out;没有上一轮为 null);
+- stuck_feedback:还在买的反馈里,连着两轮以上(这一轮定格时、上一轮定格时都还在买)没改好的条数;只做一件事的
+  一轮里没改它的那一轮跳过(D31);没有上一轮为 null。
+数不了的记 null,不记 0:否则下一轮是一次假的「涨」。旧轮次没有 backlog 键,同样当数不了。
+- 连着涨(RISING):这一轮、上一轮、上上一轮的同一个数都数得了,且一轮比一轮多,记一条毛病(tool_bugs 的 counted,
+  键「<pattern> 计数 <数名>」,还没修完时不重记)。
+- 待办到期:when 是 next 的,到期在它记下之后定格的第一轮;round <R> 的到期在那一轮(那一轮不在各轮里时按名字排进
+  去);after <一句话> 的没有机器判得了的到期,每轮开头都列进 due,由会话看那件事做完没有,不算过期(待验证 · 检查)。
+  过期两轮(OVERDUE_ROUNDS,D10:到期那轮之后又定格了两轮)还在的记一条毛病(键「<pattern> 待办 <编号>」)。
+- 比先后:有 backlog.at 的轮按它比;旧轮只有快照日期,和一个时刻同一天时当作在那之后(往多报的方向)——数等了几轮、
+  到期没有都这样取。升级的连着几轮另取(同一天当作在那之前):同一天摆的升级题不该让那一轮又算进来,否则那道题
+  刚摆出、检查又要一道。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Callable, Mapping, Optional, Sequence
+
+from path2_web import mapping as mapping_mod
+from path2_web.annotation import ledger as L
+from path2_web.annotation import match, store, tool_bugs, verbatim
+from path2_web.annotation import questions as Q
+from path2_web.annotation.store import read_annotations
+
+ESCALATE_AFTER = 2          # D8:连着几轮改了还在买就问他差在哪(待验证 · 检查)
+OVERDUE_ROUNDS = 2          # D10:待办过期几轮记成毛病(待验证 · 检查)
+RISING_ROUNDS = 2           # D9:一个数连着几轮涨记成毛病(待验证 · 检查)
+STUCK_ROUNDS = 2            # 「连着几轮没改好」算进 stuck_feedback 的轮数(待验证 · 检查)
+RESULT_TYPES = ("orphan", "escalation", "collision")    # 交还前的检查要的三种结果题
+HOLD_EXEMPT = Q.DAY_TYPES + RESULT_TYPES     # 没答也不拦「那一处这一轮不改」的题型
+STANDING = ("accept", "hindsight")           # 他对升级题现在的答法里,算这条反馈有去处的
+COUNTS = (("open_questions", "没答的题"), ("oldest_question_rounds", "最老一道没答的题等的轮数"),
+          ("todos", "待办"), ("oldest_todo_rounds", "最老一条待办等的轮数"),
+          ("handback_chars", "上一轮交还那几句的字数"), ("notes", "页面上贴的说明"),
+          ("moved_out", "上一轮挪出去的处数"), ("stuck_feedback", "连着两轮以上没改好的反馈"))
+HANDBACK_SUFFIX = ".handback.md"
+_FID = re.compile(r"f-[A-Za-z0-9]+-\d+")
+
+
+class BacklogError(ValueError):
+    """读不了要核的东西(round 文件、mapping、账本):消息是给会话看的一句中文。"""
+
+
+# ───────────────────────── 各轮 ─────────────────────────
+@dataclass
+class Round:
+    """一轮:path 是 round 文件,rnd 是它的内容。"""
+    path: Path
+    rnd: dict
+
+    @property
+    def stem(self) -> str:
+        return self.path.stem
+
+    @property
+    def backlog(self) -> dict:
+        return self.rnd.get("backlog") or {}
+
+    @property
+    def at(self) -> str:
+        """定格时刻:有 backlog.at 用它(到秒),否则只有快照日期。"""
+        return self.backlog.get("at") or (self.rnd.get("snapshot") or {}).get("at") or ""
+
+    @property
+    def only(self) -> Optional[str]:
+        return self.backlog.get("only")
+
+
+def round_order(path: Path) -> tuple:
+    """round 文件按「日期、当天第几轮」排(同 round_checks.round_key)。"""
+    date, _, n = Path(path).stem.rpartition("-")
+    return (date, int(n)) if n.isdigit() else (Path(path).stem, 0)
+
+
+def rounds_until(round_path: Path, pattern: str, current: Optional[dict] = None) -> list[Round]:
+    """同一个目录里这个 pattern 的各轮,排到 round_path 为止(含它)。current 给了就用它当 round_path 的内容(定格时
+    round 文件还没写下);读不出、不是定格写的 .json 跳过(各轮目录的整洁由开头判断管,这里只数)。"""
+    from path2_web.annotation.revision import ROUND_FORMATS
+    target = Path(round_path)
+    out = []
+    folder = target.parent
+    for f in folder.glob("*.json") if folder.is_dir() else ():
+        if f.name == target.name or round_order(f) > round_order(target):
+            continue
+        try:
+            rnd = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(rnd, dict) and rnd.get("format") in ROUND_FORMATS and rnd.get("pattern") == pattern:
+            out.append(Round(f, rnd))
+    if current is None:
+        try:
+            current = json.loads(target.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            raise BacklogError(f"round 文件读不出: {target}({type(e).__name__})") from None
+    out.append(Round(target, current))
+    return sorted(out, key=lambda r: round_order(r.path))
+
+
+def _moment(at: str) -> tuple[dt.datetime, bool]:
+    """时刻 → (UTC 时刻, 是否到秒)。只到天的取那天 0 点;空的当最早。"""
+    if not at:
+        return dt.datetime.min.replace(tzinfo=dt.timezone.utc), False
+    if len(at) == 10:
+        return dt.datetime.fromisoformat(at).replace(tzinfo=dt.timezone.utc), False
+    return dt.datetime.fromisoformat(at.replace("Z", "+00:00")), True
+
+
+def frozen_after(r: Round, at: str, *, same_day_after: bool) -> bool:
+    """这一轮是不是在时刻 at 之后定格的。两边都到秒时直接比;有一边只到天时比日子,同一天按 same_day_after 取
+    (模块说明「比先后」)。"""
+    a, a_full = _moment(r.at)
+    b, b_full = _moment(at)
+    if a_full and b_full:
+        return a > b
+    if a.date() != b.date():
+        return a.date() > b.date()
+    return same_day_after
+
+
+def _earlier(a: str, b: str) -> bool:
+    """时刻 a 是不是早于 b;有一边只到天时比日子,同一天不算早(往多报的方向:当作在那之后)。"""
+    x, x_full = _moment(a)
+    y, y_full = _moment(b)
+    return x < y if x_full and y_full else x.date() < y.date()
+
+
+def rounds_since(rounds: Sequence[Round], at: str) -> int:
+    """时刻 at 之后定格了几轮(同一天当作在那之后)。"""
+    return sum(frozen_after(r, at, same_day_after=True) for r in rounds)
+
+
+# ───────────────────────── 账本:这一轮改了哪条反馈 ─────────────────────────
+def _cited(cond: Optional[Mapping]) -> set:
+    """一条条件引到的反馈:from 里的、lines 里那几行所在的。"""
+    if not cond:
+        return set()
+    out = {x for x in cond.get("from") or () if _FID.fullmatch(x)}
+    out |= {x.split("/")[0] for x in cond.get("lines") or () if _FID.fullmatch(x.split("/")[0])}
+    return out
+
+
+def _bare(v: Optional[Mapping]) -> Optional[dict]:
+    """比较用:去掉时刻。"""
+    return None if v is None else {k: x for k, x in v.items() if k != "at"}
+
+
+@dataclass(frozen=True)
+class Touch:
+    """这一轮改了一条反馈的一处:what 是条件的 where 或读法的键,at 是改后的时刻(删掉的为 None)。"""
+    what: str
+    at: Optional[str]
+
+
+def touched(before: Optional[L.Ledger], after: L.Ledger) -> dict:
+    """两份账本之间会话定的条件、读法变了的,按反馈分:{反馈编号: [Touch…]}(模块说明「这一轮改了哪条反馈」)。
+    before 为 None(没存定格前的 mapping)时当作空账本。"""
+    out: dict = {}
+    b = before.by_session if before is not None else {}
+    a = after.by_session
+    for key in ("conditions", "readings"):
+        old, new = b.get(key) or {}, a.get(key) or {}
+        for k in sorted(set(old) | set(new)):
+            o, n = old.get(k), new.get(k)
+            if _bare(o) == _bare(n):
+                continue
+            fids = (_cited(o) | _cited(n)) if key == "conditions" else {k.split("/")[0]}
+            for f in sorted(fids):
+                out.setdefault(f, []).append(Touch(k, (n or {}).get("at")))
+    return out
+
+
+def _ledger_at(path: Path) -> Optional[L.Ledger]:
+    """读一份 mapping 原样里的账本;文件不在为 None,读不出 → BacklogError。"""
+    if not Path(path).is_file():
+        return None
+    try:
+        return L.load(path)
+    except L.LedgerError as e:
+        raise BacklogError(f"{Path(path).name} 的账本读不出:{e}") from None
+
+
+# ───────────────────────── 读齐 ─────────────────────────
+@dataclass
+class Facts:
+    """交还前的检查与开轮的数要读的全部东西(gather 读齐)。"""
+    pattern: str
+    round_path: Path
+    rounds_dir: Path
+    rounds: list                 # 排到这一轮为止的各轮(Round)
+    ledger: L.Ledger             # 现在的账本
+    before: Optional[L.Ledger]   # 这一轮定格前的账本
+    values: dict                 # 每处现在的值(账本 + 页面,取晚的)
+    feedback: dict               # 他的反馈 {编号: 反馈},定格时的,不含不再作数的
+    samples: dict                # 这个 pattern 的样本 {编号: 样本},定格时的
+    pos: dict                    # {股票: {正样本日: 编号}}
+    cuts: dict                   # 切法记录(match.pattern_cuts)
+    old_buys: dict               # {股票: AppBuys}:这一轮改之前(round 文件)
+    new_buys: dict               # {股票: AppBuys}:现在的 app(定格时为 None)
+    reading: Q.Reading
+    bugs: tool_bugs.Reading
+    machine: str
+
+    @property
+    def stem(self) -> str:
+        return self.round_path.stem
+
+    @property
+    def tags(self) -> dict:
+        return dict(self.ledger.by_session.get("tags") or {})
+
+    @property
+    def verdicts(self) -> dict:
+        return L.user_verdicts(self.values)
+
+    def answer(self, qid: str) -> Optional[L.Value]:
+        return self.values.get(f"answer {qid}")
+
+
+def _buys_of(rnd: Mapping) -> dict:
+    from path2_web.app_run import AppBuys
+    return {s: AppBuys.from_dict(d) for s, d in (rnd.get("buys") or {}).items()}
+
+
+def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None, mapping_file=None,
+           current: Optional[dict] = None, run_app: bool = True) -> Facts:
+    """读齐一轮的东西。round_path 是这一轮的 round 文件(定格时还没写下,内容由 current 给);mapping_file 缺省是
+    这个 pattern 的 app 的 mapping;run_app 为真时用现在的 app 把要看的股票重跑一遍(交还时),否则不跑(定格时)。"""
+    from path2_web.annotation import revision
+    from path2_web.config import load_config
+    cfg = load_config() if cfg is None else cfg
+    registry = revision._registry() if registry is None else registry
+    R = Path(round_path)
+    rounds = rounds_until(R, pattern, current)
+    rnd = rounds[-1].rnd
+    found = revision._find_mapping(pattern, registry)
+    if found is None:
+        raise BacklogError(f"没有哪个已注册 app 的 mapping 写了 pattern {pattern}:这一轮还没有 app,没有可核的")
+    m, mod = found
+    mapping_file = Path(mapping_file) if mapping_file is not None else mapping_mod.mapping_path(mod)
+    ledger = _ledger_at(mapping_file)
+    if ledger is None:
+        raise BacklogError(f"mapping 文件不在: {mapping_file}")
+    before = _ledger_at(L.before_path(R)) if current is None else ledger
+    now_read = read_annotations(cfg)
+    values = L.now(ledger.session, L.page_values(now_read, pattern))
+    state = read_annotations(cfg, as_of=rnd["snapshot"]["seen"])["state"]
+    samples, fbs = revision._pattern_objects(state, pattern)
+    feedback = {i: f for i, f in fbs.items() if store.own_feedback(f)
+                and getattr(values.get(f"counts {i}"), "value", None) != "no"}
+    old_buys = _buys_of(rnd)
+    reading = Q.read(R.parent.parent, pattern)
+    new_buys = None
+    if run_app:
+        symbols = set(old_buys) | {f["symbol"] for f in feedback.values()} | {s["symbol"] for s in samples.values()} \
+            | {q["symbol"] for q in reading.questions if "symbol" in q}
+        revision._require_reference(m)
+        new_buys, _missing = revision._run_all(mod, cfg, symbols, m["reference"])
+    return Facts(pattern=pattern, round_path=R, rounds_dir=R.parent.parent, rounds=rounds, ledger=ledger,
+                 before=before, values=values, feedback=feedback, samples=samples,
+                 pos=revision._pos_samples(samples), cuts=match.pattern_cuts(state, pattern), old_buys=old_buys,
+                 new_buys=new_buys, reading=reading, bugs=tool_bugs.read(R.parent.parent),
+                 machine=cfg.get("machine") or "pc")
+
+
+def _red(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[bool]:
+    """这条反馈在这组买点下还在买(朱红)没有;这只股票没跑出买点为 None。"""
+    b = (buys or {}).get(fb["symbol"])
+    if b is None:
+        return None
+    st = match.feedback_status(fb, b, f.verdicts.get(fb["id"]), pos_days=f.pos.get(fb["symbol"]),
+                               cuts=f.cuts.get(fb["symbol"]))
+    return match.is_red(st, f.tags.get(fb["id"]))
+
+
+def covers(fb: Mapping, q: Mapping) -> bool:
+    """题 q 贴着的图落在反馈 fb 的起止里(模块说明「题对到哪一处」)。"""
+    return "symbol" in q and fb["symbol"] == q["symbol"] and fb["start"] <= q["date"] <= fb["end"]
+
+
+def _label(q: Mapping) -> str:
+    """题的一句标签:贴着图的写股票与日期,不带图的写关于哪件事。"""
+    where = f"{q['symbol']} {q['date']}" if "symbol" in q else (q.get("topic") or q.get("text") or "")
+    return f"{where}（{Q_NAMES.get(q['type'], q['type'])}）"
+
+
+Q_NAMES = {"buy": "该不该买", "reading": "读法", "supersession": "盖掉还是两句都留", "granularity": "粒度",
+           "placement": "挂哪个特征", "cap": "上限那层意思", "collision": "和正样本相撞", "orphan": "什么都没做的反馈",
+           "escalation": "连着两轮还在买", "deferral": "第二次挪出去", "fix": "修工具转的", "chat": "会话里问过没答的",
+           "draft": "起草"}
+
+
+def _fb_label(fb: Mapping) -> str:
+    span = fb["start"] if fb["start"] == fb["end"] else f"{fb['start']}～{fb['end']}"
+    note = " ".join((fb.get("note") or "").split())
+    return f"{fb['symbol']} {span}" + (f"「{note[:16]}{'…' if len(note) > 16 else ''}」" if note else "")
+
+
+def _bug_round(pattern: str, stem: str) -> str:
+    """毛病记录里写的「哪一轮」:<pattern>/<round 名>(同 tool_bugs 模块说明的写法)。"""
+    return f"{pattern}/{stem}"
+
+
+def moved_out_places(bugs: tool_bugs.Reading, pattern: str, stem: str) -> list[str]:
+    """这一轮挪出去的各处(毛病记录里这一轮的 moved_out)的键。"""
+    rnd = _bug_round(pattern, stem)
+    return [e["place"] for e in bugs.entries if e["source"] == tool_bugs.MOVED_OUT and e["round"] == rnd]
+
+
+# ───────────────────────── 题的结束:脚本算的、他的话盖掉的、换图 ─────────────────────────
+def close_unbought(f: Facts) -> list[tuple[str, str, str]]:
+    """问某一天的题(DAY_TYPES)没答、那天现在的 app 不再买的,写 unbought 结束记录。返回 [(题号, 股票, 日期)]。
+    这只股票没跑出买点的不动。"""
+    out = []
+    for q in f.reading.questions:
+        if q["type"] not in Q.DAY_TYPES or f.answer(q["id"]) is not None:
+            continue
+        b = (f.new_buys or {}).get(q["symbol"])
+        if b is None or q["date"] in b.buy_days:
+            continue
+        Q.end_question(f.rounds_dir, f.pattern, q["id"], Q.UNBOUGHT,
+                       {"symbol": q["symbol"], "date": q["date"], "round": f.stem}, machine=f.machine)
+        out.append((q["id"], q["symbol"], q["date"]))
+    if out:
+        f.reading = Q.read(f.rounds_dir, f.pattern)
+    return out
+
+
+def supersede(rounds_dir: Path, pattern: str, qid: str, quote: str, said: str, *, machine: str,
+              transcripts: Sequence[Path] = (), record: Optional[str] = None, cfg: Optional[dict] = None,
+              rnd: Optional[str] = None) -> dict:
+    """他后来的话盖掉了这道题问的那句:写 superseded 结束记录。原话要逐字找得到——transcripts 给了在对话记录里他打的字
+    里找(verbatim.check_quote),record 给了在标注里那条记录(反馈、样本、框、pattern、特征)现在的文字里找(两边去掉
+    空白再比)。找不到 → Q.Refused。盖不盖照 spec §2.4 由会话判;这里只管依据在不在。"""
+    if bool(transcripts) == (record is not None):
+        raise Q.Refused(["原话在哪:对话记录(--transcript)与标注里的记录(--record)恰好给一种"])
+    fields: dict = {"quote": quote, "said": said}
+    if rnd is not None:
+        fields["round"] = rnd
+    if transcripts:
+        c = verbatim.check_quote([Path(t) for t in transcripts], quote, verbatim.WORDS)
+        if not c.found:
+            raise Q.Refused([f"「{tool_bugs.clip(quote)}」{c.problem}"])
+        fields["locations"] = [loc.to_dict() for loc in c.locations]
+    else:
+        text = _record_text(read_annotations(cfg)["state"], record)
+        if text is None:
+            raise Q.Refused([f"标注里没有记录 {record}"])
+        q = verbatim.squeeze(quote)
+        if len(q) < verbatim.MIN_CHARS or q not in verbatim.squeeze(text):
+            raise Q.Refused([f"「{tool_bugs.clip(quote)}」在 {record} 现在的文字里逐字找不到(或太短)"])
+        fields["record"] = record
+    return Q.end_question(rounds_dir, pattern, qid, Q.SUPERSEDED, fields, machine=machine)
+
+
+def _record_text(state: Mapping, rid: str) -> Optional[str]:
+    """标注里一条记录现在的文字(store.text_marks):反馈、样本按编号,框按编号,pattern 按名字,特征按编号(定义)。"""
+    for c in state.get("charts", []):
+        for kind, key in (("feedback", "feedback"), ("sample", "samples"), ("box", "boxes")):
+            for v in c.get(key) or ():
+                if v.get("id") == rid:
+                    return store.text_marks(kind, v)["text"]
+    for p in state.get("patterns", []):
+        if p.get("name") == rid:
+            return store.text_marks("pattern", p)["text"]
+    for w in state.get("features", []):
+        if w.get("id") == rid:
+            return w.get("definition") or ""
+    return None
+
+
+def replace(rounds_dir: Path, pattern: str, qid: str, by: str, *, machine: str, rnd: Optional[str] = None) -> dict:
+    """换图:qid 由另摆好的 by 接替,写 replaced 结束记录。"""
+    fields: dict = {"by": by}
+    if rnd is not None:
+        fields["round"] = rnd
+    return Q.end_question(rounds_dir, pattern, qid, Q.REPLACED, fields, machine=machine)
+
+
+# ───────────────────────── 交还前的检查 ─────────────────────────
+@dataclass
+class Outcome:
+    """交还前的检查:problems 拦(每项一句业务话);todo 不拦、要做或要说的;numbers 交还那几句里归这里的数;
+    closed 这一次由脚本结束的逐天题 [(题号, 股票, 日期)];saved 存下的交还那几句(没存为 None)。"""
+    problems: list = field(default_factory=list)
+    todo: list = field(default_factory=list)
+    numbers: dict = field(default_factory=dict)
+    closed: list = field(default_factory=list)
+    saved: Optional[Path] = None
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+
+def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None, mapping_file=None,
+          handback: Optional[str] = None) -> Outcome:
+    """交还前的检查(模块说明各项):先结束这一版不再买那天的逐天题,再核。handback 是交还那几句:全过时存成
+    <R>.handback.md(已存过的不覆盖,写进 problems)。"""
+    f = gather(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file)
+    out = Outcome(closed=close_unbought(f))
+    touches = touched(f.before, f.ledger)
+    still = {i: fb for i, fb in f.feedback.items() if _red(f, fb, f.new_buys)}
+    live = [q for q in f.reading.questions if f.answer(q["id"]) is None]
+    out.problems += _question_problems(f)
+    out.problems += _later_problems(f)
+    if not f.rounds[-1].only:
+        out.problems += _orphan_problems(f, still, touches, live)
+    out.problems += _escalation_problems(f, still, touches)
+    out.problems += _collision_problems(f)
+    holds, side = _hold(f, live, touches)
+    out.problems += holds
+    out.todo += _chart_changes(f, live) + side + _due_left(f)
+    out.numbers = _numbers(f, live, out.closed)
+    if handback is not None and out.ok:
+        target = f.round_path.with_name(f.stem + HANDBACK_SUFFIX)
+        if target.exists():
+            out.problems.append(f"交还那几句已经存过({target.name}):交还之后发现说错了,在下一条消息里告诉他更正了什么,"
+                                "不改记录")
+        else:
+            target.write_text(handback.rstrip("\n") + "\n", encoding="utf-8")
+            out.saved = target
+    return out
+
+
+def _question_problems(f: Facts) -> list[str]:
+    """第 1 项:每道提过的题都有着落。"""
+    out = [f"题目录里有读不出的文件 {where}（{why}）:读不出就等于没摆出来,修好它" for where, why in f.reading.unreadable]
+    known = {q["id"] for q in f.reading.questions} | {q["id"] for q, _e in f.reading.ended}
+    for qid, label in f.rounds[-1].backlog.get("open_questions") or ():
+        if qid not in known:
+            out.append(f"题 {qid}（{label}）开轮时还摆着,现在既不在页面上、也没有结束方式:照原样重摆,或照它真正的结束"
+                       "方式记下")
+    for q, e in f.reading.ended:
+        if e["kind"] == Q.REPLACED and e["by"] not in known:
+            out.append(f"题 {q['id']}（{_label(q)}）写了由 {e['by']} 接替,接替的题不在:先把接替的题摆好")
+    return out
+
+
+def _later_problems(f: Facts) -> list[str]:
+    """第 2 项:点了「先放着」的题进了待办。"""
+    linked = {t.get("question") for t in f.ledger.user.get("todos") or ()}
+    every = f.reading.questions + [q for q, _e in f.reading.ended]
+    return [f"题 {q['id']}（{_label(q)}）他点了「先放着」,还没进待办:记一条带 --question {q['id']} 的待办"
+            f"（原话是他附的那句,没附写「先放着」）"
+            for q in every if getattr(f.answer(q["id"]), "value", None) == "later" and q["id"] not in linked]
+
+
+def _destinations(f: Facts, fid: str, touches: Mapping, live: Sequence[Mapping]) -> bool:
+    """第 3 项的去处:这一轮改了、牵涉它的题没答、有管它的待办、这一轮挪出去了、他对它的升级题答了接受或当天看不出。"""
+    fb = f.feedback[fid]
+    if fid in touches or any(covers(fb, q) for q in live):
+        return True
+    if any(fid in (t.get("feedback") or ()) for t in f.ledger.user.get("todos") or ()):
+        return True
+    if any(fid in place.split() for place in moved_out_places(f.bugs, f.pattern, f.stem)):
+        return True
+    return getattr(f.values.get(f"escalation {fid}"), "value", None) in STANDING
+
+
+def _orphan_problems(f: Facts, still: Mapping, touches: Mapping, live: Sequence[Mapping]) -> list[str]:
+    """第 3 项:每条还在买的反馈都有去处。"""
+    return [f"反馈 {fid}（{_fb_label(fb)}）还在买,这一轮没改、没有牵涉它的没答的题、没有管它的待办、也没挪出去:"
+            "摆一道 orphan 题,贴着这条反馈那几天里的一天"
+            for fid, fb in sorted(still.items()) if not _destinations(f, fid, touches, live)]
+
+
+def _escalation_problems(f: Facts, still: Mapping, touches: Mapping) -> list[str]:
+    """第 4 项:连着两轮改了还在买的,要有一道牵涉它的 escalation 题。"""
+    out = []
+    every = f.reading.questions + [q for q, _e in f.reading.ended]
+    for fid, fb in sorted(still.items()):
+        asked = [q for q in every if q["type"] == "escalation" and covers(fb, q)]
+        if any(_open_or_new(f, q) for q in asked):
+            continue
+        latest = max((q["created"] for q in asked), default=None)
+        n = escalation_streak(f, fid, touches, since=latest)
+        if n >= ESCALATE_AFTER:
+            out.append(f"反馈 {fid}（{_fb_label(fb)}）连着 {n} 轮改了还在买:摆一道 escalation 题问他差在哪,贴着这条"
+                       "反馈那几天里的一天")
+    return out
+
+
+def escalation_streak(f: Facts, fid: str, touches_now: Mapping, *, since: Optional[str] = None) -> int:
+    """从这一轮往前数,连着几轮「这一轮改了它、改完还在买」(模块说明第 4 项)。since 是上一道牵涉它的 escalation 题
+    摆出的时刻:只数那之后定格的轮(同一天当作在那之前)。"""
+    fb = f.feedback[fid]
+    n = 0
+    for k in range(len(f.rounds) - 1, -1, -1):
+        r = f.rounds[k]
+        if since is not None and not frozen_after(r, since, same_day_after=False):
+            break
+        if k == len(f.rounds) - 1:
+            changed, red = fid in touches_now, _red(f, fb, f.new_buys)
+        else:
+            nxt = f.rounds[k + 1]
+            changed = fid in touched(_ledger_at(L.before_path(r.path)), _ledger_at(L.before_path(nxt.path))
+                                     or L.Ledger({"format": L.FORMAT}))
+            red = _red(f, fb, _buys_of(nxt.rnd))
+        if r.only and not changed:
+            continue
+        if not (changed and red):
+            break
+        n += 1
+    return n
+
+
+def _open_or_new(f: Facts, q: Mapping) -> bool:
+    """题还摆着没答,或是这一轮摆的(这一轮定格之后摆的;同一天、旧轮只有日期时当作这一轮摆的)。"""
+    live = any(x["id"] == q["id"] for x in f.reading.questions) and f.answer(q["id"]) is None
+    return live or not frozen_after(f.rounds[-1], q["created"], same_day_after=False)
+
+
+def _collision_problems(f: Facts) -> list[str]:
+    """第 5 项:这一轮的改动挡掉了他的正样本,要有一道贴着那张样本那天的 collision 题。"""
+    out = []
+    every = f.reading.questions + [q for q, _e in f.reading.ended]
+    for _sid, s in sorted(f.samples.items()):
+        if s.get("judgment") != "pos":
+            continue
+        old, new = f.old_buys.get(s["symbol"]), (f.new_buys or {}).get(s["symbol"])
+        if old is None or new is None or not _sample_matched(s, old) or _sample_matched(s, new):
+            continue
+        if not any(q["type"] == "collision" and q.get("symbol") == s["symbol"] and q.get("date") == s["date"]
+                   and _open_or_new(f, q) for q in every):
+            out.append(f"这一轮的改动挡掉了他的正样本 {s['symbol']} {s['date']}（改之前买得到、现在买不到）:"
+                       "摆一道 collision 题,贴着那天")
+    return out
+
+
+def _sample_matched(s: Mapping, b) -> bool:
+    return match.sample_match(s["date"], "pos", b.buy_days, b.dates) == "matched"
+
+
+def _hold(f: Facts, live: Sequence[Mapping], touches: Mapping) -> tuple[list[str], list[str]]:
+    """第 6 项:没答的题牵涉的那一处这一轮不改。返回 (拦的, 只列出的:买点跟着别的改动变了的)。"""
+    holds, side = [], []
+    for q in live:
+        if q["type"] in HOLD_EXEMPT:
+            continue
+        for fid, fb in sorted(f.feedback.items()):
+            if not covers(fb, q):
+                continue
+            after = [t.what for t in touches.get(fid, ()) if t.at is None or not _earlier(t.at, q["created"])]
+            if after:
+                holds.append(f"题 {q['id']}（{_label(q)}）还没答,它牵涉的反馈 {fid}（{_fb_label(fb)}）这一轮改了"
+                             f"（{'、'.join(after)}）:没答的那一处这一轮不改,照上一版;改动挪到他答了之后")
+            elif _days_in(fb, f.old_buys) != _days_in(fb, f.new_buys):
+                side.append(f"题 {q['id']}（{_label(q)}）还没答,它牵涉的反馈 {fid}（{_fb_label(fb)}）的买点这一版跟着别的"
+                            "改动变了:交还时说一句")
+    return holds, side
+
+
+def _days_in(fb: Mapping, buys: Optional[Mapping]) -> Optional[tuple]:
+    b = (buys or {}).get(fb["symbol"])
+    return None if b is None else tuple(d for d in b.buy_days if fb["start"] <= d <= fb["end"])
+
+
+def _chart_changes(f: Facts, live: Sequence[Mapping]) -> list[str]:
+    """要做的:题举的图这一版变了(不是问某一天的题)。"""
+    out = []
+    for q in live:
+        if q["type"] in Q.DAY_TYPES or "symbol" not in q:
+            continue
+        old, new = f.old_buys.get(q["symbol"]), (f.new_buys or {}).get(q["symbol"])
+        if old is None or new is None or (q["date"] in old.buy_days) == (q["date"] in new.buy_days):
+            continue
+        was = "改之前买、现在不买" if q["date"] in old.buy_days else "改之前不买、现在买"
+        out.append(f"题 {q['id']}（{_label(q)}）举的图这一版变了（{was}）:换成看得出差别的图另摆一道并写 replaced;处处看"
+                   "不出差别的,照旧那张图另摆一道、题干注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced")
+    return out
+
+
+def _due_left(f: Facts) -> list[str]:
+    """要做的:开轮时到期的待办还在。"""
+    have = {t["id"]: t for t in f.ledger.user.get("todos") or ()}
+    return [f"待办 {tid}（{have[tid]['what']}）这一轮到期,还在:做掉、变成题,或他改了主意就拿掉"
+            for tid in f.rounds[-1].backlog.get("due") or () if tid in have]
+
+
+def _numbers(f: Facts, live: Sequence[Mapping], closed: Sequence) -> dict:
+    """交还那几句里归这里的数(模块说明)。"""
+    waiting = sorted({fid for q in live if q["type"] not in HOLD_EXEMPT for fid, fb in f.feedback.items()
+                      if covers(fb, q)})
+    start_todos = f.rounds[-1].backlog.get("todos")
+    now_todos = {t["id"]: t for t in f.ledger.user.get("todos") or ()}
+    before_todos = {t["id"]: t for t in (f.before.user.get("todos") if f.before else None) or ()}
+    done = None if start_todos is None else [
+        {"id": tid, "what": before_todos.get(tid, {}).get("what")} for tid in start_todos if tid not in now_todos]
+    return {"unanswered": len(live), "waiting_feedback": waiting,
+            "unbought_days": [{"question": qid, "symbol": s, "date": d} for qid, s, d in closed],
+            "todos_done": done, "caps": session_caps(f.before, f.ledger),
+            "moved_out": len(moved_out_places(f.bugs, f.pattern, f.stem))}
+
+
+def session_caps(before: Optional[L.Ledger], after: L.Ledger) -> list[dict]:
+    """会话定的数值上限这一轮新加或改了的:条件带门槛、门槛不是由样本定的(threshold.by 空)、也不读定义里的句子
+    (reads 空)——skill 自己定的数。[{where, value, was}],was 是改之前的门槛(新加的为 None)。"""
+    def caps(led: Optional[L.Ledger]) -> dict:
+        conds = (led.by_session.get("conditions") or {}) if led is not None else {}
+        return {w: c["threshold"]["value"] for w, c in conds.items()
+                if c.get("threshold") and not c["threshold"].get("by") and not c.get("reads")}
+    old, new = caps(before), caps(after)
+    return [{"where": w, "value": v, "was": old.get(w)} for w, v in sorted(new.items()) if old.get(w) != v]
+
+
+# ───────────────────────── 开轮的积压数 ─────────────────────────
+def opening(pattern: str, round_path, rnd: Mapping, *, cfg: Optional[dict] = None, registry=None,
+            mapping_file=None, only: Optional[str] = None, now: Optional[dt.datetime] = None) -> dict:
+    """定格时算 round 文件的 backlog 键(模块说明「开轮的积压数」)。rnd 是要写下的 round 文件内容(买点、快照已算好)。"""
+    t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
+    at = t.strftime("%Y-%m-%dT%H:%M:%SZ")
+    cur = {**rnd, "backlog": {"at": at, **({"only": only} if only else {})}}
+    f = gather(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file, current=cur, run_app=False)
+    rounds = f.rounds
+    live = [q for q in f.reading.questions if f.answer(q["id"]) is None]
+    todos = list(f.ledger.user.get("todos") or ())
+    prev = rounds[-2] if len(rounds) > 1 else None
+    due, overdue = [], []
+    for todo in todos:
+        k = due_index(rounds, todo)
+        if k is None or todo["when"].startswith("after "):
+            due.append(todo["id"])
+            continue
+        late = len(rounds) - 1 - k
+        if late >= 0:
+            due.append(todo["id"])
+        if late >= OVERDUE_ROUNDS:
+            overdue.append([todo["id"], late])
+    counts = {
+        "open_questions": len(live),
+        "oldest_question_rounds": max((rounds_since(rounds, q["created"]) for q in live), default=0),
+        "todos": len(todos),
+        "oldest_todo_rounds": max((rounds_since(rounds, t["at"] or "") for t in todos), default=0),
+        "handback_chars": _handback_chars(prev),
+        "notes": None,
+        "moved_out": None if prev is None else len(moved_out_places(f.bugs, pattern, prev.stem)),
+        "stuck_feedback": _stuck(f) if prev is not None else None,
+    }
+    return {**cur["backlog"], "open_questions": [[q["id"], _label(q)] for q in live],
+            "todos": [x["id"] for x in todos], "due": due, "overdue": overdue,
+            "carried": [] if prev is None else moved_out_places(f.bugs, pattern, prev.stem), "counts": counts}
+
+
+def due_index(rounds: Sequence[Round], todo: Mapping) -> Optional[int]:
+    """待办到期在第几轮(rounds 的下标):next 是它记下之后定格的第一轮;round <R> 是那一轮(不在各轮里时按名字排进去,
+    排在最后也算这一轮之后);after 的为 None。还没到为比最后一轮大的下标。"""
+    when = todo["when"]
+    if when.startswith("after "):
+        return None
+    if when.startswith("round "):
+        name = when[6:]
+        key = round_order(Path(name + ".json"))
+        return sum(round_order(r.path) < key for r in rounds)
+    for k, r in enumerate(rounds):
+        if frozen_after(r, todo.get("at") or "", same_day_after=True):
+            return k
+    return len(rounds)
+
+
+def _handback_chars(prev: Optional[Round]) -> Optional[int]:
+    if prev is None:
+        return None
+    p = prev.path.with_name(prev.stem + HANDBACK_SUFFIX)
+    return len(p.read_text(encoding="utf-8").strip()) if p.is_file() else None
+
+
+def _stuck(f: Facts) -> int:
+    """还在买的反馈里,连着 STUCK_ROUNDS 轮以上没改好的条数(模块说明 stuck_feedback)。第 k 轮之后还在买 = 第 k+1 轮
+    定格时的买点下还在买。"""
+    n = 0
+    for fid, fb in f.feedback.items():
+        streak = 0
+        for k in range(len(f.rounds) - 2, -1, -1):
+            r, nxt = f.rounds[k], f.rounds[k + 1]
+            if r.only:
+                after = _ledger_at(L.before_path(nxt.path)) if k + 1 < len(f.rounds) - 1 else f.ledger
+                if fid not in touched(_ledger_at(L.before_path(r.path)), after or L.Ledger({"format": L.FORMAT})):
+                    continue
+            if not _red(f, fb, _buys_of(nxt.rnd)):
+                break
+            streak += 1
+        n += streak >= STUCK_ROUNDS
+    return n
+
+
+def record_bugs(pattern: str, round_path, backlog: Mapping, *, machine: str,
+                rounds: Optional[Sequence[Round]] = None) -> list[str]:
+    """开轮时把连着涨的数、过期的待办记成毛病(tool_bugs.record_counted,写在 round 文件所在的轮次目录)。返回给会话
+    看的几句(记了什么、哪件已有没修完的一条)。"""
+    R = Path(round_path)
+    rounds = list(rounds) if rounds is not None else rounds_until(R, pattern)
+    out = []
+    rnd = _bug_round(pattern, R.stem)
+    step = "开轮（定格）"
+    last = [r.backlog.get("counts") or {} for r in rounds[-(RISING_ROUNDS + 1):]]
+    if len(last) == RISING_ROUNDS + 1:
+        names = dict(COUNTS)
+        for key, _label_ in COUNTS:
+            vals = [c.get(key) for c in last]
+            if any(v is None for v in vals) or not all(a < b for a, b in zip(vals, vals[1:])):
+                continue
+            text = (f"每轮开头数的「{names[key]}」连着 {RISING_ROUNDS} 轮涨:"
+                    + " → ".join(f"{v}（{r.stem}）" for v, r in zip(vals, rounds[-(RISING_ROUNDS + 1):])))
+            e = tool_bugs.record_counted(R.parent.parent, rnd=rnd, step=step, place=f"{pattern} 计数 {key}",
+                                         text=text, machine=machine, category="积压")
+            out.append(("记成一条毛病:" if e else "已有没修完的一条:") + text)
+    for tid, late in backlog.get("overdue") or ():
+        text = f"待办 {tid} 到期之后又定格了 {late} 轮,还没做"
+        e = tool_bugs.record_counted(R.parent.parent, rnd=rnd, step=step, place=f"{pattern} 待办 {tid}",
+                                     text=text, machine=machine, category="积压")
+        out.append(("记成一条毛病:" if e else "已有没修完的一条:") + text)
+    return out
+
+
+def opening_lines(backlog: Mapping, todos: Sequence[Mapping]) -> list[str]:
+    """定格之后给会话看的几行:这一轮到期的待办、上一轮挪出去要回来做的、各数。"""
+    by_id = {t["id"]: t for t in todos}
+    out = []
+    for tid in backlog.get("due") or ():
+        t = by_id.get(tid, {})
+        out.append(f"到期的待办 {tid}（{t.get('when')}）:{t.get('what')}——这一轮开头做掉,或变成答题那一块里的题")
+    for place in backlog.get("carried") or ():
+        out.append(f"上一轮挪出去的一处回来了:{place}")
+    if backlog.get("only"):
+        out.append(f"这一轮只做一件事:{backlog['only']}")
+    c = backlog.get("counts") or {}
+    out.append("积压:" + "，".join(f"{label} {'数不了' if c.get(k) is None else c[k]}" for k, label in COUNTS))
+    return out
+
+
+def opening_fn(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None, only: Optional[str] = None
+               ) -> Callable[[dict], dict]:
+    """给 revision.start_round 的 backlog 参数:拿着算好买点、快照的 round 文件内容,返回 backlog 键。读不了要数的
+    东西(账本、mapping)时不挡定格:backlog 只记时刻、only 与 problem(没数成的原因),各数当数不了。"""
+    def run(rnd: dict) -> dict:
+        now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        try:
+            return opening(pattern, round_path, rnd, cfg=cfg, registry=registry, only=only, now=now)
+        except (BacklogError, L.LedgerError) as e:
+            return {"at": now.strftime("%Y-%m-%dT%H:%M:%SZ"), **({"only": only} if only else {}), "problem": str(e)}
+    return run
