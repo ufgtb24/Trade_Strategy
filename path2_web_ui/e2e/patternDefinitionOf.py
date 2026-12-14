@@ -5,7 +5,9 @@
   不给 mapping,即还没有 app):{used: {特征编号: {来源: 几处}}, unmapped: {特征编号: 名字}}。只读。
 - rewrite:用会话代写 pattern 定义的脚本(.claude/skills/annotation-round/scripts/write_definition.py,带 --write)把
   这个 pattern 的定义换成文本文件里的纯文字,打印脚本的输出;脚本经 append_batch 新写一个批次文件(和页面保存同一个
-  校验),没动到的主动引用、退出原样带过去。
+  校验),没动到的主动引用、退出原样带过去。脚本只照他点了「好」的起草题写,所以先照起草题的流程搭好:在临时标注目录
+  旁边造一份对话记录(他今天把新定义逐行说过一遍)、摆一道起草题(出处就是这几句)、替他点「好」(tests/path2_web/
+  draft_helpers.py),再带 --question 写。
 
     python path2_web_ui/e2e/patternDefinitionOf.py <标注目录> <机器名> used <pattern>
     python path2_web_ui/e2e/patternDefinitionOf.py <标注目录> <机器名> rewrite <pattern> <文本文件>
@@ -25,6 +27,7 @@ if str(REPO) not in sys.path:
     sys.path.insert(0, str(REPO))
 
 WRITE_DEFINITION = REPO / ".claude/skills/annotation-round/scripts/write_definition.py"
+DRAFT_HELPERS = REPO / "tests/path2_web/draft_helpers.py"
 
 
 def main() -> None:
@@ -44,10 +47,24 @@ def main() -> None:
                           "unmapped": feature_checks.unmapped_features(r["state"], pattern, None, history=history)},
                          ensure_ascii=False))
     elif cmd == "rewrite":
+        import datetime as dt
+
+        spec = importlib.util.spec_from_file_location("e2e_draft_helpers", DRAFT_HELPERS)   # 按路径载入:别的包里
+        H = importlib.util.module_from_spec(spec)                                            # 也有叫 tests 的
+        spec.loader.exec_module(H)
+        text = Path(sys.argv[5]).read_text(encoding="utf-8").rstrip("\n")
+        lines = [t for t in text.split("\n") if t.strip()]
+        today = dt.date.today().isoformat()
+        talk = H.transcript(adir.parent / "talk.jsonl", [(today, t) for t in lines])
+        rounds = adir.parent / "rounds"
+        q = H.place(rounds, [H.part(cfg, "pattern", pattern, text, sources=[f"对话 {today}「{t}」" for t in lines])],
+                    pattern=pattern, transcripts=[talk])
+        H.answer(cfg, q)
         spec = importlib.util.spec_from_file_location("annotation_round_write_definition", WRITE_DEFINITION)
         script = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(script)
-        raise SystemExit(script.main([pattern, sys.argv[5], "--write"], cfg))
+        raise SystemExit(script.main([pattern, sys.argv[5], "--question", q["id"], "--rounds-dir", str(rounds),
+                                      "--transcript", str(talk), "--write"], cfg))
     else:
         raise SystemExit(f"不认识的命令:{cmd}")
 

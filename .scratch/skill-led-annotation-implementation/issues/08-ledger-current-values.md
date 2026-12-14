@@ -133,6 +133,16 @@ Blocked by: 02, 04
 - 给 ticket-06（选择题作答对到哪一处）、ticket-12（`write_feature_definition.py` 第 190 行「账本接着写」的提示与 `between-rounds.md` §5 末句指向旧写法；`feature_write.py` 改从 `ledger_legacy` 导入）、ticket-22（照留说明里的旧指针，22 已合回，由本票改）发过消息。
 - 主目录里只改了票文件（本票，以及 09、10、11、13、14、15、23 的 Comments）。真账本、真标注、轮次目录没写。
 
+**合回后补（调度会话要求，22 合回后）**
+
+合回提交 `2fc9edba`（分支尖 `5cd98fa4`，只改 skill 文字；全量在 `5cd98fa4` 上重跑：207 个单元通过、已知失败 5 个，同前）。22 列的照留说明里指向旧账本的几处，逐处核过、全部改成新的；只改指针，其余条款没动：
+- `line-heads.md` 第 13 节：「行首上的几样」改指 ledger.md「条件」「node 改名」（随 `3e0ba935` 合回）；
+- `writing-app.md` 第 3 节第 4 条：`reads` 改成 `cond <where> --segment … --lines …`（随 `3e0ba935`）；
+- `writing-app.md` 第 3 节第 8 条：`rename` 改指 ledger.md「node 改名」，说的是把账本里的旧名换成新名、行首与切法记录存的仍是旧名（新格式不留改名链，标注里旧名怎么对见 09 的 Comments）；
+- `writing-app.md` 第 10 节：`for_tuning`（ledger.md「开头词」）——新账本没有开头词，改成在那条条件上写明只差门槛、留给调参（`cond <where> --why …`，ledger.md「条件」）；
+- `market-behavior.md` 第 4 节：`ledger.py cite` 与「引特征条目」改成 `cond … --reads-feature … --item … --use …`（随 `3e0ba935`）；「`cite` 加 `--user`」改成用 `cond --reads-feature` 记、他的回答留在那道题的作答里；
+- `reading-feedback.md` 第 1 节「记账时」那条与第 4 节：改成 `cond` 与 `reading`，`not_worth` 是原因标签（随 `3e0ba935`）。
+
 未安排人审：无。
 
 ## Comments

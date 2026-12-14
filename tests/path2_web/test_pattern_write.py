@@ -6,7 +6,8 @@ scripts/write_definition.py)。全部在临时标注目录上写。
   不拒收,读回来认引用的规则照样认出它们;
 - 落在改了的字上的标记不带,预览里逐处列出(退出丢了那几个字会被自动匹配认回去,用户看全文时看不出);一处都不剩
   时不带 definition_lines;重复的行按次序配;
-- 比两版定义只比纯文字:文字没变就是没有变化、不写;只多了一处引用的,「上一轮以来的变化」不报成定义的字改了。
+- 比两版定义只比纯文字:文字没变就是没有变化、不写;只多了一处引用的,「上一轮以来的变化」不报成定义的字改了;
+- 写只认他点了「好」的起草题(--question),写的那一批带会话代写的标记(起草题与规则二另见 test_annotation_draft.py)。
 """
 from __future__ import annotations
 
@@ -20,6 +21,13 @@ import pytest
 from path2_web.annotation import changes, store
 from path2_web.annotation.mentions import mentions
 from path2_web.annotation.pattern_write import mark_lines, rewrite
+from tests.path2_web import draft_helpers as H
+
+@pytest.fixture(autouse=True)
+def _no_session(monkeypatch):
+    """不读跑测试那个 Claude Code 会话的对话记录(写定义脚本缺省会带上它)。"""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+
 
 _SCRIPT = Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts/write_definition.py"
 _spec = importlib.util.spec_from_file_location("annotation_round_write_definition", _SCRIPT)
@@ -84,6 +92,14 @@ def _pattern(cfg):
     return next(p for p in store.read_annotations(cfg)["state"]["patterns"] if p["name"] == "p")
 
 
+def _approved(cfg, tmp_path, text: str, said: str = "新平台明显缩量") -> list[str]:
+    """这一处起草成题(出处是他在对话里说的 said)、他点了「好」:返回写的时候要带的参数。"""
+    rounds = tmp_path / "rounds"
+    talk = H.transcript(tmp_path / "talk.jsonl", [("2026-12-14", said)])
+    qid = H.approved(cfg, rounds, "pattern", "p", text, sources=[f"对话 2026-12-14「{said}」"], transcripts=[talk])
+    return ["--question", qid, "--rounds-dir", str(rounds), "--write"]
+
+
 def test_cli_rewrites_one_sentence_and_keeps_the_rest(tmp_path):
     """命令行:改第 2 行那一句,预览列出带过去的几处、一个文件都不写;--write 之后存储收下,第 1 行的主动引用「企稳」、
     退出的「放量」原样在,认引用照样认出「企稳」、不认退出的「放量」;只是多出几个字以外,纯文字逐字是新写的。"""
@@ -95,8 +111,8 @@ def test_cli_rewrites_one_sentence_and_keeps_the_rest(tmp_path):
     assert code == 0 and "== 原样带过去的引用、退出 ==" in out and "第 1 行「企稳」（主动引用）" in out
     assert "第 2 行「新平台」（主动引用）" in out and "只是预览" in out
     assert sorted(Path(cfg["annotation_dir"]).iterdir()) == before
-    code, out = _run(cfg, "p", str(new), "--write")
-    assert code == 0 and "已写入批次文件" in out, out
+    code, out = _run(cfg, "p", str(new), *_approved(cfg, tmp_path, new.read_text(encoding="utf-8")))
+    assert code == 0 and "已写入批次文件" in out and "会话代写" in out, out
     p = _pattern(cfg)
     assert p["definition"] == "右侧在企稳后站上新平台。大涨幅，放量\n新平台明显缩量" and p["flags"] == FLAGS
     assert p["definition_lines"][0] == LINES[0]
@@ -113,13 +129,16 @@ def test_cli_dropped_marks_listed_and_same_text_is_no_change(tmp_path):
     new.write_text("右侧在企稳后站上新平台。大涨幅\n新平台缩量", encoding="utf-8")
     code, out = _run(cfg, "p", str(new))
     assert code == 0 and "落在改了的字上、不再带的" in out and "第 1 行「放量」（退出）" in out
-    code, out = _run(cfg, "p", str(new), "--write")
+    args = _approved(cfg, tmp_path, new.read_text(encoding="utf-8"))
+    code, out = _run(cfg, "p", str(new), *args)
     assert code == 0 and _pattern(cfg)["definition_lines"][0] == {"body": ["右侧在", {"atom": "企稳"}, "后站上新平台。大涨幅"]}
     same = tmp_path / "same.txt"
     same.write_text("右侧在企稳后站上新平台。大涨幅\n新平台缩量", encoding="utf-8")
     files = sorted(Path(cfg["annotation_dir"]).iterdir())
-    code, out = _run(cfg, "p", str(same), "--write")
-    assert code == 0 and "没有变化，不写" in out and sorted(Path(cfg["annotation_dir"]).iterdir()) == files
+    code, out = _run(cfg, "p", str(same))
+    assert code == 0 and "没有变化，不写" in out
+    code, out = _run(cfg, "p", str(same), *args)
+    assert code == 0 and "写过了" in out and sorted(Path(cfg["annotation_dir"]).iterdir()) == files
 
 
 def test_cli_refusals_say_not_written(tmp_path):
@@ -128,9 +147,11 @@ def test_cli_refusals_say_not_written(tmp_path):
     empty = tmp_path / "empty.txt"
     empty.write_text("\n", encoding="utf-8")
     files = sorted(Path(cfg["annotation_dir"]).iterdir())
-    code, out = _run(cfg, "nope", str(empty), "--write")
-    assert code == 1 and "没写：标注里没有叫 'nope' 的 pattern" in out
     code, out = _run(cfg, "p", str(empty), "--write")
+    assert code == 1 and "没写：写要带起草题的题号" in out
+    code, out = _run(cfg, "nope", str(empty))
+    assert code == 1 and "没写：标注里没有叫 'nope' 的 pattern" in out
+    code, out = _run(cfg, "p", str(empty))
     assert code == 1 and "没写：新定义是空的" in out
     assert sorted(Path(cfg["annotation_dir"]).iterdir()) == files
 
@@ -155,11 +176,13 @@ def test_cli_annotation_dir_reads_and_writes_only_there(tmp_path):
     before, copy_before = _listing(decoy), _listing(copy)
     new = tmp_path / "def.txt"
     new.write_text("右侧在企稳后站上新平台。大涨幅，放量\n新平台明显缩量\n", encoding="utf-8")
-    code, out = _run(decoy, "p", str(new), "--write", "--annotation-dir", copy["annotation_dir"])
+    args = _approved(copy, tmp_path, new.read_text(encoding="utf-8"))
+    copy_before = _listing(copy)
+    code, out = _run(decoy, "p", str(new), "--annotation-dir", copy["annotation_dir"], *args)
     assert code == 0 and "已写入批次文件" in out, out
     assert len(set(_listing(copy)) - set(copy_before)) == 1 and _listing(decoy) == before
     assert _pattern(copy)["definition"] == "右侧在企稳后站上新平台。大涨幅，放量\n新平台明显缩量"
-    code, out = _run(decoy, "p", str(new), "--write", "--annotation-dir", str(tmp_path / "nope"))
+    code, out = _run(decoy, "p", str(new), "--annotation-dir", str(tmp_path / "nope"), *args)
     assert code == 1 and "没写：改指的标注目录不存在" in out and _listing(decoy) == before
 
 

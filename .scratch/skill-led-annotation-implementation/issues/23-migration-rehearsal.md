@@ -62,3 +62,4 @@ Blocked by: 09, 10, 11, 12, 13, 14, 15
   - 转换没搬的：门槛（旧账本写在自由文字里，一律去 skill_note；新形状有 `threshold` 字段可存）；一处的值里 KULR 切法题作答、f-pc-92 说的是哪段、step_short 先放着、与 no_dump 的两处冲突，落在待迁移组；§8.2 的待办只转出 GOVX 一条（t-1）。
   - 从旧账本转来的升级题等值没有原话（`quote` 为空，`at` 只到天或为空），落盘前能补的补上。
   - node 改名转换时按最后的名字换掉；标注里的旧名怎么对见 09 的 Comments。
+- 2026-12-14 12 合回时补（parallel-tickets，ticket-12）：起草题摆法 `questions.py place <P> --type draft --draft <yaml>`（YAML 与读回见 `references/between-rounds.md` 第 4 节），摆之前过规则二；写定义脚本只认他点了 `approve` 的题，演练在副本上替他点只为演练写入，不当他答过。注意：核「账本 …」出处的读法仍只认旧格式会话段（09 的同日 Comment），副本迁移成新格式后，引账本的出处会一律找不到被拦。§8.1 要起草的句子多半只住在账本里（11 月的对话记录按 D11 已清或将清），所以起草引账本时，摆题与写入都带 `--mapping <pattern>=<迁移前旧格式 mapping 的留底>`（题里不记 mapping，写入时要再给一次）；12 在真标注副本上核过：派发定义里 7 处「账本 …」出处，带旧格式 mapping 全部找得到。或等 09 改读现在的值。D16 旧批次：12 认出三批（`evidence/12/compat.md` 第 4 节），演练时在副本的配置里配 `drafted_legacy` 核读出与改了什么单列。

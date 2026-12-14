@@ -136,7 +136,7 @@ def test_replaced_needs_a_newer_question_about_the_same_thing(tmp_path):
         return EARLY + dt.timedelta(minutes=k)
     earlier = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=D[19]), machine="pc", now=at(0))
     old = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc", now=at(1))
-    other = Q.place(tmp_path, P, _reading_q(topic="别的事"), machine="pc", now=at(2))
+    other = Q.place(tmp_path, P, _reading_q(topic="别的事", symbol="AAA", date=DAY), machine="pc", now=at(2))
     buy = Q.place(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc", now=at(3))
     for by, words in ((earlier, "比它摆得早"), (other, "一字不差"), (buy, "题型要一样")):
         with pytest.raises(Q.Refused, match=words):
@@ -239,6 +239,26 @@ def test_a_buy_question_whose_day_is_gone_stays_and_asks_for_a_new_chart(env):
     assert out.closed == [] and [x["id"] for x in Q.read(_rounds(env), P).questions] == [q["id"]]
     assert _has(out.todo, q["id"], "举的图这一版变了")
 
+
+
+def test_a_draft_question_counts_as_unanswered_until_approved(env):
+    """起草题(没贴图)没答时算没答、照摆,不对到任何反馈、不拦改动,也不能写换图;他点了「好」就算答了。"""
+    from tests.path2_web import draft_helpers as DH
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY), {"kind": "pattern", "id": P, "base": None,
+                                           "value": {"name": P, "definition": "阶跃之后买"}})
+    q = DH.place(_rounds(env), [DH.part(env.cfg, "pattern", P, "阶跃之后站稳几天再买")], pattern=P)
+    q2 = DH.place(_rounds(env), [DH.part(env.cfg, "pattern", P, "阶跃之后站稳三天再买")], pattern=P)
+    R, _msg = _freeze(env, "2026-12-14-1")
+    _cond()
+    out = _check(env, R)
+    assert out.ok, out.problems
+    assert out.numbers["unanswered"] == 2 and out.numbers["waiting_feedback"] == []
+    with pytest.raises(Q.Refused, match="没贴图"):
+        Q.end_question(_rounds(env), P, q["id"], Q.REPLACED, {"by": q2["id"]}, machine="pc")
+    DH.answer(env.cfg, q)
+    DH.answer(env.cfg, q2, "reject", note="站稳不是看天数")
+    assert _check(env, R).numbers["unanswered"] == 0
 
 @pytest.mark.parametrize("where", ["none", "changed", "question", "todo", "moved", "accepted", "only"])
 def test_feedback_still_bought_needs_somewhere_to_go(env, where):

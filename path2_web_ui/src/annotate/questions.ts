@@ -3,8 +3,10 @@
  * 不碰网络和界面;状态在 stores/questions.ts,界面在 components/QuestionList.vue。
  *
  * 题只经会话侧脚本写进轮次目录,后端 GET /questions 原样投影(格式见后端 path2_web/annotation/questions.py,接口,
- * 改要先问用户)。题型两类:buy(该不该买,贴着 app 的一个买点日)和选择题(CHOICE_TYPES,字段相同、type 只说来源:
- * 一句关于哪件事 topic、题干 text、两三个白话选项 options、推荐的选项键 recommendation,可贴着一张图也可不带)。
+ * 改要先问用户)。题型三类:buy(该不该买,贴着 app 的一个买点日)、选择题(CHOICE_TYPES,字段相同、type 只说来源:
+ * 一句关于哪件事 topic、题干 text、两三个白话选项 options、推荐的选项键 recommendation,可贴着一张图也可不带)和
+ * 起草题(draft:会话照他的原话起草的定义改动,一处或几处,每处给新句、被换掉的旧句、出处原话与会话加的字;不带图;
+ * 他点 approve 才写进定义,形状见后端 path2_web/annotation/draft.py「一处(part)存成什么」)。
  * 回答由页面写进标注(格式见后端 store.py「题带出的作答」「回答记录」):
  * - yes / no(该不该买):一条反馈这种记录,source 为 asked、question 为题号、answer 为 pos / neg;yes 是题问的那一天
  *   (point);no 是他点的这一天(point)或这一族(family);other(题带了 about 时才有)也是 no,另带 other,必须附话;
@@ -12,11 +14,14 @@
  *   在题问的那天买时才答得了 yes / no / other;
  * - 选择题点了一个选项:一条回答记录(kind reply),value 为 choice、option 为选项键(a / b / c,题里第几个),附的一句
  *   存在 note;不看当前 app 买不买,任何时候都能答;
+ * - 起草题点了 approve(好,照这稿写)/ reject(不好):一条回答记录(kind reply),value 就是它,附的一句存在 note;
+ *   任何时候都能答;
  * - drop(不问了)/ later(先放着):一条回答记录(kind reply),附的一句存在 note;任何时候都能答;
  * - 一道题只留一个作答:标注里有这道题的作答(题带出的作答或回答记录),它就不再摆着(answeredKeys,和会话读回同一个
  *   判法,后端 questions.answers)。
  * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
- * 他没标过的买点(unannotated)的题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题都带)。
+ * 他没标过的买点(unannotated)的题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题都带);
+ * 起草题推荐 approve、排第一。
  */
 import { buyDaysOf } from '../render/fold'
 import { referenceSpans } from './feedback'
@@ -61,16 +66,42 @@ export interface ChoiceQuestion extends QuestionBase {
   symbol?: string
   date?: string
 }
-export type Question = BuyQuestion | ChoiceQuestion
+/** 起草题里的一条改动:at 是特征定义里那一条的位置;old 被换掉的旧句、new 新句(只有一边的是删掉或新加);特征定义的
+ *  一条另带它新挂的出处 sources 与会话加的字 added。 */
+export interface DraftPiece { at?: string; old?: string; new?: string; sources?: string[]; added?: string[] }
+/** 起草题的一处:改哪个定义(pattern 名,或特征:feature 是编号,新建为 null)、起草时的全文 base、要写成的全文
+ *  definition、摆给他看的几条改动;pattern 定义的出处与会话加的字放在这一处上(sources、added)。 */
+export interface DraftPart {
+  target: 'pattern' | 'feature'
+  name: string
+  feature?: string | null
+  base: string
+  definition: string
+  pieces: DraftPiece[]
+  sources?: string[]
+  added?: string[]
+}
+/** 起草题:topic 关于哪件事、parts 一处或几处(同一次谈话里的几处合成一道题);transcripts 是会话核对话出处用的
+ *  对话记录,页面不读。 */
+export interface DraftQuestion extends QuestionBase {
+  type: 'draft'
+  topic: string
+  parts: DraftPart[]
+  transcripts?: string[]
+}
+export type Question = BuyQuestion | ChoiceQuestion | DraftQuestion
 
-export const isChoice = (q: Question): q is ChoiceQuestion => q.type !== 'buy'
-/** 题贴着的那张图;不带图的选择题为 null。 */
+export const isChoice = (q: Question): q is ChoiceQuestion => (CHOICE_TYPES as readonly string[]).includes(q.type)
+export const isDraft = (q: Question): q is DraftQuestion => q.type === 'draft'
+/** 题贴着的那张图;不带图的选择题、起草题为 null。 */
 export const chartOf = (q: Question): { symbol: string; date: string } | null =>
-  q.symbol !== undefined && q.date !== undefined ? { symbol: q.symbol, date: q.date } : null
+  'symbol' in q && q.symbol !== undefined && q.date !== undefined ? { symbol: q.symbol, date: q.date } : null
 
 /** 页面上的答法:yes / no / other(该不该买)、option(选择题点了一个选项,点的哪个在草稿的 option;存成回答记录的
- *  value choice)、drop / later。 */
-export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'drop' | 'later'
+ *  value choice)、approve / reject(起草题)、drop / later。 */
+export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'approve' | 'reject' | 'drop' | 'later'
+/** 起草题的答法,推荐的 approve 在前。 */
+export const DRAFT_CHOICES = ['approve', 'reject'] as const
 /** 答 no / other 时的范围。 */
 export type QuestionScope = 'point' | 'family'
 
@@ -115,6 +146,23 @@ export function shownRecommendation(q: BuyQuestion): 'yes' | 'no' | null {
 export function optionOrder(q: ChoiceQuestion): { key: OptionKey; text: string }[] {
   const all = q.options.map((text, i) => ({ key: OPTION_KEYS[i], text }))
   return [...all.filter(o => o.key === q.recommendation), ...all.filter(o => o.key !== q.recommendation)]
+}
+
+/** 一句新句切成几段:会话加的字(added 里的,按出现处)单独成段、标 added,其余是他原话里的字。重叠时先出现的那处
+ *  为准;空的会话加不算。 */
+export function addedSegs(text: string, added: readonly string[] | undefined): { text: string; added: boolean }[] {
+  const hit = new Array<boolean>(text.length).fill(false)
+  for (const w of added ?? []) {
+    if (!w) continue
+    for (let at = text.indexOf(w); at >= 0; at = text.indexOf(w, at + 1)) hit.fill(true, at, at + w.length)
+  }
+  const out: { text: string; added: boolean }[] = []
+  for (let i = 0; i < text.length; i++) {
+    const last = out[out.length - 1]
+    if (last && last.added === hit[i]) last.text += text[i]
+    else out.push({ text: text[i], added: hit[i] })
+  }
+  return out
 }
 
 /** 选择题里键为 key 的那个选项的原文(题里没有为 null)。 */
@@ -165,7 +213,7 @@ export type AnswerProblem = 'choice' | 'scope' | 'note' | 'not_bought' | 'no_fam
 export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): AnswerProblem[] {
   if (d.choice === null) return ['choice']
   if (d.choice === 'option') return d.option ? [] : ['choice']
-  if (d.choice === 'drop' || d.choice === 'later') return []
+  if (d.choice === 'drop' || d.choice === 'later' || d.choice === 'approve' || d.choice === 'reject') return []
   const out: AnswerProblem[] = []
   if (!ranges?.point) out.push('not_bought')
   if (d.choice !== 'yes') {
@@ -194,9 +242,10 @@ export function askedFeedback(q: BuyQuestion, d: AnswerDraft, ranges: BuyRanges,
   return fb
 }
 
-/** 回答记录(选择题的选项 / drop / later;条件已满足时调用)的值。 */
+/** 回答记录(选择题的选项 / 起草题的 approve、reject / drop / later;条件已满足时调用)的值。 */
 export function replyOf(q: Question, d: AnswerDraft, id: string): AnnReply {
-  const value = d.choice === 'option' ? 'choice' : d.choice === 'drop' ? 'drop' : 'later'
+  const value = d.choice === 'option' ? 'choice'
+    : d.choice === 'approve' || d.choice === 'reject' || d.choice === 'drop' ? d.choice : 'later'
   const r: AnnReply = { id, pattern: q.pattern, question: q.id, value }
   const note = d.note.trim()
   if (note) r.note = note

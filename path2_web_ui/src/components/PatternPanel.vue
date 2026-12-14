@@ -17,6 +17,13 @@
                        :history-key="pd.opens" :hints="pd.hints" :fresh="pd.draft.fresh"
                        :define="ann.writeDefinition" />
         </div>
+        <template v-if="draftedLines.length">
+          <span class="ann-k" :title="tipText(DRAFTED_TIP)">drafted</span>
+          <div class="pat-drafted" data-testid="pattern-drafted">
+            <span v-for="d in draftedLines" :key="d.no" class="ann-sym" data-testid="pattern-drafted-line"
+                  :data-line="d.no" :title="tipText(draftedTip(d.author))">{{ d.no }}</span>
+          </div>
+        </template>
       </template>
       <span class="ann-k" :title="tipText(unsorted ? UNSORTED_SAMPLES_TIP : PATTERN_SAMPLES_TIP)">samples</span>
       <div class="ann-row" data-testid="samples-count">
@@ -112,6 +119,8 @@
  * 存法照这一格原来的:Enter 存、焦点离开这一块就存(换页签、换当前 pattern 时也先存);Esc 先收起提示列表,再丢掉没存的
  * 改动、焦点离开。按键都挡在这一块里,不往页面的全局快捷键传。
  * 计数一律数样本、点开就地分排(CountButton / CountParts,规则见 annotate/grouping.ts)。
+ * definition 下面的 drafted 一行(有才出,annotate/lineAuthors.ts):存下的定义里会话照他的原话起草、他点了 approve 写进来
+ * 的那几行的行号(同编辑器左边的行号;字在编辑器里,不再列一遍),悬停说是哪道起草题;没列的行都是他写的。
  */
 import { computed, onBeforeUnmount, ref } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
@@ -126,6 +135,8 @@ import LinesEditor from './LinesEditor.vue'
 import { keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
 import PatternPicker from './PatternPicker.vue'
 import SampleCard from './SampleCard.vue'
+import { draftedTip, lineAuthors } from '../annotate/lineAuthors'
+import type { LineAuthor } from '../annotate/model'
 import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
 
 const JUDGMENTS = ['pos', 'neg'] as const
@@ -142,6 +153,9 @@ const JUDGMENT_TIP = bi('pos: should buy on the sample date; neg: looks like it 
 const DEFINITION_TIP = bi('one sentence: what this pattern should catch; grading follows this sentence',
                          '一句话：这个 pattern 该抓住什么；定级照这句来')
 const ORDER_TIP = bi('order: the one above comes first', '先后：上面的在前')
+const DRAFTED_TIP = bi('drafted: line numbers (as on the left of the editor above) of the saved 定义 that annotation-round drafted '
+  + 'from your words and you approved; every line not listed here you wrote yourself',
+'drafted：存下的定义里，annotation-round 照你的原话起草、你点了 approve 的那几行的行号（同上面编辑器左边的）；没列出的行都是你自己写的')
 const PATTERN_KEY_TIP = bi('current pattern; switch it in the top bar', '当前 pattern；在顶栏切换')
 const UNSORTED_NAME_TIP = bi('not a pattern: samples not yet assigned to one', '不是一个 pattern：还没归到哪个 pattern 的 sample')
 const UNSORTED_SAMPLES_TIP = bi('samples not yet in a pattern', '还没进任何 pattern 的 sample')
@@ -173,6 +187,13 @@ const skeletonText = (r: SkeletonRow) => r.skeleton.map(f => (f === null ? 'unna
 
 // ── definition:原话编辑器,焦点离开这一块就存 ──
 const pd = usePatternDefinitionStore()
+/** 存下的定义里会话起草、他点了 approve 的那几行(行号从 1 起、哪道起草题)。 */
+const draftedLines = computed<{ no: number; author: LineAuthor }[]>(() => {
+  const name = ann.currentPattern
+  const text = name === null ? undefined : ann.state?.patterns.find(p => p.name === name)?.definition
+  const tags = name === null ? null : lineAuthors(ann.server, 'pattern', name, text)
+  return (tags ?? []).flatMap((a, i) => (a ? [{ no: i + 1, author: a }] : []))
+})
 const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 /**
  * definition 这一块里的按键(冒泡到这里:编辑器里的元素先接到,打字、Shift+Enter、Alt+M 照常)。判法同 sample 的 note
@@ -223,4 +244,5 @@ onBeforeUnmount(() => { pd.save() })
 .cardline .move { flex: none; margin-top: 4px; }
 .conn { padding: 0 0 2px 10px; }
 .pat-def { min-width: 0; }
+.pat-drafted { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 </style>
