@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 Progress: not-started
-Blocked by: none
+Blocked by: 02
 
 ## Purpose
 
@@ -24,6 +24,7 @@ annotation-round 的规则不再堆到难懂：照留的几份说明只留能指
 
 - 五份说明逐条判：留的标明防哪一类；删的列出 grep 结果。
 - 数五份改前改后的字数（D25 的数法）。
+- 五份里指向已删的 `checklist.md`、`report.md` 和把处理清单、改版报告当现行步骤的说法，改成新流程的去处（去处照 02 合回后的 SKILL.md 与说明索引；02 合回时数的是 53 行：reading-feedback 11、line-heads 13、market-behavior 16、writing-app 12、cutoff-chart 1）。writing-app.md 第 11 节「在第 3 步出局核对时就要读」的触发点改成改 app 时每轮过一遍（SKILL.md「改 app」）。
 
 ## Scope and exclusions
 
@@ -43,3 +44,4 @@ annotation-round 的规则不再堆到难懂：照留的几份说明只留能指
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行由拆票时按推荐写）。
+- 2026-12-14 02 合回时补（parallel-tickets，ticket-02，调度同意）：02 删了 checklist.md、report.md，五份里指向它们和旧流程的说法没有别的票接；本票原来只写删条款，补上改落点一条，Blocked by 加 02（落点要照 02 的新骨架）。
