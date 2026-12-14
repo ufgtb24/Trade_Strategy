@@ -1556,7 +1556,8 @@ def later_rounds(round_path) -> list[Path]:
 
 def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = False) -> str:
     """把 round 文件里的快照写进 mapping(path),再核对除快照外没变;不过就用写之前的原样恢复,LedgerError。
-    save_before=True 时先把写之前的原样存成 before_path(round_path)(已存在且内容不同就拒写)。round_path 之后这个
+    save_before=True 时先把写之前的原样存成 before_path(round_path)(已存在且内容不同就拒写;快照和上一轮的恰好一样、
+    不用写时也存,重跑时不存)。round_path 之后这个
     pattern 已经定格了新的一轮时拒写:账本里的快照是最新那一轮的,补写旧轮次的会把它换回去。"""
     later = later_rounds(round_path)
     if later:
@@ -1566,10 +1567,11 @@ def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = Fals
     path = Path(path)
     data = path.read_bytes()
     raw = yaml.safe_load(data.decode("utf-8")) or {}
-    if _same(((raw.get("session") if isinstance(raw, dict) else None) or {}).get("snapshot"), rnd["snapshot"]):
-        return "快照已经是这一份,没写"
     before = before_path(round_path)
-    if save_before:
+    same = _same(((raw.get("session") if isinstance(raw, dict) else None) or {}).get("snapshot"), rnd["snapshot"])
+    # 快照已经是这一份时:是这一轮新定格、快照恰好和上一轮一样(同一天、标注没动;round 文件里 prev 就是这一份),照样
+    # 存原样——每一轮都要有定格前的原样,比这一轮改了什么靠它;是重跑(快照已由这一轮写进去,prev 是上一轮的)则不存
+    if save_before and (not same or _same(rnd.get("prev"), rnd["snapshot"])):
         try:
             with open(before, "xb") as f:
                 f.write(data)
@@ -1577,6 +1579,8 @@ def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = Fals
             if before.read_bytes() != data:
                 raise LedgerError(f"{before} 已经存在、内容和现在的 mapping 不一样:不覆盖它(那是这一轮定格前的原样)。"
                                   "快照没写;把情况告诉用户") from None
+    if same:
+        return "快照已经是这一份,没写" + (f";写之前的原样存在 {before}" if save_before and before.exists() else "")
     msg = write_snapshot(path, rnd["snapshot"], mod=mod)
     after = path.read_bytes()
     problems = []
@@ -1621,7 +1625,7 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
     mapping」那几行吞掉不印。"""
     from path2_web.annotation import backlog as backlog_mod
     from path2_web.annotation import revision
-    from path2_web.config import load_config
+    from path2_web.config import load_config, machine_name
     cfg = load_config() if cfg is None else cfg
     registry = revision._registry() if registry is None else registry
     found = None if no_app else revision._find_mapping(pattern, registry)
@@ -1655,7 +1659,7 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
         todos = (load(mapping_mod.mapping_path(mod)).user.get("todos") or [])
         notes += backlog_mod.opening_lines(bl, todos)
         try:
-            notes += backlog_mod.record_bugs(pattern, round_path, bl, machine=cfg.get("machine") or "pc")
+            notes += backlog_mod.record_bugs(pattern, round_path, bl, machine=machine_name(cfg))
         except (backlog_mod.tool_bugs.Refused, OSError, ValueError) as e:
             notes.append(f"连着涨的积压数、过期的待办没记成毛病:{e}")
     return rnd, "\n".join(notes)

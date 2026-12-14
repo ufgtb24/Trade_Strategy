@@ -149,6 +149,7 @@ import yaml
 
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import day_cells, feature_checks, heads, match, plan_marks, standardized
+from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation.changes import pattern_changes, renamed_old
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.feature_checks import BLIND, FAILED, NEG, PICKED, POS, by_feature
@@ -367,7 +368,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
        → ValueError,先修好再来,否则分不清上一轮定在哪);几个 app 的 mapping 写了这个 pattern → ValueError;
     2. 读当前标注,新快照 = {seen: {机器: 从 1 起连续到齐的序号}, samples: 这个 pattern 的样本编号(按 seen
        截出的状态), at: 今天};
-    3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本、反馈或切法记录的股票,当前 app 逐只跑出买点;
+    3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本、反馈或切法记录的股票,加上 round 文件所在的
+       轮次目录里这个 pattern 还摆着的题贴着的股票(path2_web/annotation/questions.py),当前 app 逐只跑出买点;
        新快照时有行首或切法记录的股票另取各个 node 的事件(模块说明「对照的口径」);
     4. 写 round 文件 {format, pattern, app_id, app_ver, prev, snapshot, buys: {股票: AppBuys}, unavailable:
        {读不到行情的股票: 原因}, code_version, backlog?},打印要写进 mapping 的新快照 YAML。
@@ -411,6 +413,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     if m is None and not samples and not feedback and pattern not in {p["name"] for p in state["patterns"]}:
         raise ValueError(f"标注里没有 pattern {pattern!r} 的任何东西(没有样本、反馈,pattern 表里也没有):名字敲错了?")
     symbols = _symbols(samples, feedback) | heads.cut_symbols(state, pattern)
+    # 还摆着的题贴着的股票也跑:交还时要比题举的图改之前、改之后买不买(path2_web/annotation/backlog.py)
+    symbols |= {q["symbol"] for q in annotation_questions.read(out.parent.parent, pattern).questions if "symbol" in q}
     if prev is not None:
         prev_state = read_annotations(cfg, as_of=prev["seen"])["state"]
         symbols |= _symbols(*_pattern_objects(prev_state, pattern)) | heads.cut_symbols(prev_state, pattern)

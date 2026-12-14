@@ -1,0 +1,366 @@
+"""积压与去处(path2_web/annotation/backlog.py)、题的结束记录(questions.py「题的结束」),连同交还前的检查的命令
+(check.py handback)、题的另两种结束的命令(question_end.py)、定格时写进 round 文件的开轮积压数。
+
+只用合成数据:标注、mapping、轮次目录都在临时目录,假 app 的买点同 test_annotation_revision 的 env(改 env.app.buys
+就是「改 app」)。账本是新格式(format 2)。不读行情、不碰真标注与主目录的轮次目录。
+
+钉住的要求(spec §4.2 的拦 / 放例子各一条,外加 §1.5 / D31、§4.5、§4.6):
+- 拦:上一轮还摆着的几道题,这一轮不在页面上也没有结束方式(题文件丢了);读不出的题文件也拦;
+- 拦:会话照自己的读法改了牵涉一道还没答的题的那条反馈(账本里引它的条件变了);
+- 放:他点「先放着」→ 进了待办(带原话、记着题号)就过,题从页面上撤下;对话里替他记的「先放着」同样要待办;
+- 放:问某一天的题那天这一版不再买 → 脚本写结束记录、题从页面上没了、计进「N 天不再买」;带图的读法题同样的情形
+  不结束,只列成「题举的图变了」;
+- 拦:一条还在买的反馈这一轮没改、没题、没待办、没挪出去;五种去处任一种在就过;只做一件事的一轮里不查;
+- 连着两轮改了还在买要一道升级题;只做一件事的一轮里没改它的那一轮跳过(不算、不断开);
+- 挡掉他正样本的要一道相撞题;
+- 开轮:积压数写进 round 文件;只做一件事的一轮里没改的反馈不算进「连着两轮没改好」;一个数连着两轮涨、待办过期
+  两轮各记成一条毛病,同一件事没修完不重记;
+- 交还那几句里的数:没答几道、做了哪几条待办、会话定的上限;全过时存下交还那几句,已存过的不覆盖。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+from pathlib import Path
+
+import pytest
+
+import path2_apps.bo_only.dag_spec as bo_only
+from path2_web import mapping as mapping_mod
+from path2_web.annotation import backlog as B
+from path2_web.annotation import ledger as L
+from path2_web.annotation import questions as Q
+from path2_web.annotation import store, tool_bugs
+from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
+
+P = "p"
+UTC = dt.timezone.utc
+EARLY = dt.datetime(2026, 1, 5, 9, 0, 0, tzinfo=UTC)
+DAY = D[20]                    # 反馈与题的那一天
+OLD = {D[18]: [D[20], D[21]]}  # 改之前:一族,买 DAY 与后一天
+
+
+def _setup(env, buys=None):
+    env.write_mapping(session={"format": 2})
+    env.app.buys["AAA"] = _buys(buys or OLD)
+
+
+def _mfile() -> Path:
+    return mapping_mod.mapping_path(bo_only)
+
+
+def _rounds(env) -> Path:
+    return env.round("x").parent
+
+
+def _freeze(env, name: str, only=None) -> tuple[Path, str]:
+    R = env.round(f"p/{name}.json")
+    R.parent.mkdir(parents=True, exist_ok=True)
+    _rnd, msg = L.freeze_round(P, R, cfg=env.cfg, registry=env.registry, only=only)
+    return R, msg
+
+
+def _done(R: Path) -> None:
+    """旧流程认「这一轮走完」靠同名报告(定格时 start_round 的拦截):多轮的场景造出它。"""
+    R.with_name(R.stem + ".report.md").write_text("报告\n", encoding="utf-8")
+
+
+def _place(env, now=EARLY, **q) -> dict:
+    return Q.place(_rounds(env), P, q, machine="pc", now=now)
+
+
+def _reading_q(**extra) -> dict:
+    return {"type": "reading", "topic": "你说的「支撑不稳」", "text": "按哪段看?", "options": ["按阶跃", "按平台"],
+            "recommendation": "a", **extra}
+
+
+def _check(env, R, **kw) -> B.Outcome:
+    return B.check(P, R, cfg=env.cfg, registry=env.registry, **kw)
+
+
+def _cond(fid="f-pc-1", where="bo.vol", why="照他的读法") -> str:
+    return L.set_condition(_mfile(), where, from_ids=[fid], why=why)
+
+
+def _has(items, *words) -> bool:
+    return any(all(w in x for w in words) for x in items)
+
+
+# ───────────────────────── 题的结束记录 ─────────────────────────
+def test_end_record_hides_the_question_and_old_readers_see_an_error(tmp_path):
+    """写了结束记录的题不再算还摆着(挪进 ended);同一题不能再结束;读法题不能写「这一版不再买」;接替题要先摆好;
+    结束记录写坏了、对的题不在,都报进读不出。"""
+    a = Q.place(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc")
+    b = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc")
+    with pytest.raises(Q.Refused, match="不是问某一天的题"):
+        Q.end_question(tmp_path, P, b["id"], Q.UNBOUGHT, {"symbol": "AAA", "date": DAY, "round": "2026-12-14-1"},
+                       machine="pc")
+    with pytest.raises(Q.Refused, match="不在这个 pattern 还摆着的题里"):
+        Q.end_question(tmp_path, P, b["id"], Q.REPLACED, {"by": "q-pc-9"}, machine="pc")
+    Q.end_question(tmp_path, P, a["id"], Q.UNBOUGHT, {"symbol": "AAA", "date": DAY, "round": "2026-12-14-1"},
+                   machine="pc")
+    r = Q.read(tmp_path, P)
+    assert [q["id"] for q in r.questions] == [b["id"]]
+    assert [(q["id"], e["kind"]) for q, e in r.ended] == [(a["id"], "unbought")]
+    with pytest.raises(Q.Refused, match="已经结束过"):
+        Q.end_question(tmp_path, P, a["id"], Q.REPLACED, {"by": b["id"]}, machine="pc")
+    folder = Q.question_dir(tmp_path, P)
+    (folder / "2026-12-14-q-pc-7.end.json").write_text(json.dumps(
+        {"schema": 1, "question": "q-pc-7", "pattern": P, "kind": "replaced", "at": "2026-12-14T10:00:00Z",
+         "machine": "pc", "by": b["id"]}), encoding="utf-8")
+    (folder / "2026-12-14-q-pc-8.end.json").write_text("{", encoding="utf-8")
+    probs = Q.read(tmp_path, P).problems
+    assert _has(probs, "q-pc-7.end.json", "读不出或不在") and _has(probs, "q-pc-8.end.json", "读不出")
+
+
+# ───────────────────────── 交还前的检查 ─────────────────────────
+def test_lost_questions_from_the_opening_are_stopped(env):
+    """开轮时还摆着的题,交还时既不在页面上也没有结束方式 → 拦(第 2 轮报告末 4 道方向题那种丢法);读不出的题文件
+    也拦。"""
+    _setup(env)
+    qs = [_place(env, **_reading_q(topic=f"方向题 {k}")) for k in range(4)]
+    R, _msg = _freeze(env, "2026-12-14-1")
+    assert [x[0] for x in json.loads(R.read_text(encoding="utf-8"))["backlog"]["open_questions"]] == \
+        [q["id"] for q in qs]
+    folder = Q.question_dir(_rounds(env), P)
+    for q in qs[2:]:
+        next(folder.glob(f"*-{q['id']}.json")).unlink()
+    next(folder.glob(f"*-{qs[1]['id']}.json")).write_text("{", encoding="utf-8")
+    out = _check(env, R)
+    assert _has(out.problems, qs[2]["id"], "既不在页面上、也没有结束方式")
+    assert _has(out.problems, qs[3]["id"], "既不在页面上、也没有结束方式")
+    assert _has(out.problems, "读不出的文件", qs[1]["id"])
+    assert not _has(out.problems, qs[0]["id"])
+
+
+def test_changing_the_place_of_an_unanswered_question_is_stopped(env):
+    """会话照自己的读法改了「支撑不稳」(账本里引它的条件这一轮变了),那道读法题还挂着没答 → 拦;他答了就过。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="支撑不稳"))
+    q = _place(env, **_reading_q(symbol="AAA", date=DAY))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    _cond()
+    out = _check(env, R)
+    assert _has(out.problems, q["id"], "f-pc-1", "bo.vol", "这一轮不改")
+    store.append_batch(env.cfg, [{"kind": "reply", "id": "r-pc-1", "base": None,
+                                  "value": {"id": "r-pc-1", "pattern": P, "question": q["id"], "value": "choice",
+                                            "option": "a"}}])
+    assert not _has(_check(env, R).problems, "这一轮不改")
+
+
+def test_later_goes_into_a_todo_and_leaves_the_page(env):
+    """他在页面上点「先放着」:没有记着这道题的待办 → 拦;记了(带原话)就过;题从页面上撤下。对话里替他记的「先放着」
+    同样要待办;「不问了」不要。"""
+    _setup(env)
+    q1 = _place(env, **_reading_q())
+    q2 = _place(env, **_reading_q(topic="另一道"))
+    q3 = _place(env, **_reading_q(topic="第三道"))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    store.append_batch(env.cfg, [{"kind": "reply", "id": "r-pc-1", "base": None,
+                                  "value": {"id": "r-pc-1", "pattern": P, "question": q1["id"], "value": "later",
+                                            "note": "等改完切法再说"}}])
+    L.say(_mfile(), [f"answer {q2['id']}"], "later", "这个先放着")
+    L.say(_mfile(), [f"answer {q3['id']}"], "drop", "这个不用问了")
+    out = _check(env, R)
+    assert _has(out.problems, q1["id"], "先放着", "没进待办") and _has(out.problems, q2["id"], "没进待办")
+    assert not _has(out.problems, q3["id"])
+    L.add_todo(_mfile(), "改完切法再问", "等改完切法再说", "after 改完切法", question=q1["id"])
+    L.add_todo(_mfile(), "下一轮再问", "这个先放着", "next", question=q2["id"])
+    assert not _has(_check(env, R).problems, "没进待办")
+    read = store.read_annotations(env.cfg)
+    left = Q.unanswered(Q.read(_rounds(env), P).questions, Q.answers(read))
+    assert q1["id"] not in [q["id"] for q in left]
+
+
+def test_a_day_no_longer_bought_ends_its_question_but_a_charted_reading_question_stays(env):
+    """问某一天的题(该不该买)那天这一版不再买 → 写 unbought 结束记录、页面上没了、计进「N 天不再买」;同一天贴着的
+    读法题不结束(派发口径那道),列成「题举的图变了」。"""
+    _setup(env)
+    day_q = _place(env, symbol="AAA", date=D[21], unannotated=False)
+    read_q = _place(env, **_reading_q(symbol="AAA", date=D[21]))
+    R, _msg = _freeze(env, "2026-12-14-1")
+    env.app.buys["AAA"] = _buys({D[18]: [D[20]]})          # 改 app:D[21] 不再买
+    out = _check(env, R)
+    assert out.closed == [(day_q["id"], "AAA", D[21])]
+    r = Q.read(_rounds(env), P)
+    assert [q["id"] for q in r.questions] == [read_q["id"]]
+    assert [(q["id"], e["kind"], e["round"]) for q, e in r.ended] == [(day_q["id"], "unbought", R.stem)]
+    assert out.numbers["unbought_days"] == [{"question": day_q["id"], "symbol": "AAA", "date": D[21]}]
+    assert _has(out.todo, read_q["id"], "举的图这一版变了", "改之前买、现在不买")
+    assert not _has(out.problems, read_q["id"])
+
+
+@pytest.mark.parametrize("where", ["none", "changed", "question", "todo", "moved", "accepted", "only"])
+def test_feedback_still_bought_needs_somewhere_to_go(env, where):
+    """一条还在买的反馈:这一轮没改、没题、没待办、没挪出去 → 拦(摆 orphan 题);五种去处任一种在就过;只做一件事的
+    一轮里不查(按设计不碰)。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R, _msg = _freeze(env, "2026-12-14-1", only="改切法" if where == "only" else None)
+    if where == "changed":
+        _cond()
+    elif where == "question":
+        _place(env, now=dt.datetime.now(UTC), **_reading_q(type="orphan", symbol="AAA", date=DAY))
+    elif where == "todo":
+        L.add_todo(_mfile(), "下一轮改它", "这条下一轮再说", "next", feedback=["f-pc-1"])
+    elif where == "moved":
+        tool_bugs.record_moved_out(_rounds(env), rnd=f"{P}/{R.stem}", step="第 4 步", place="f-pc-1",
+                                   reason="检查把它判错了", errors=["报错"], machine="pc")
+    elif where == "accepted":
+        L.say(_mfile(), ["escalation f-pc-1"], "accept", "这样也行")
+    out = _check(env, R)
+    assert _has(out.problems, "f-pc-1", "还在买", "orphan") == (where == "none")
+
+
+def test_feedback_not_his_does_not_need_a_destination(env):
+    """答「是」的作答、他说过不再作数的反馈不要求去处;答「不是」的作答是他的反馈,要。"""
+    _setup(env)
+    pos = {"kind": "feedback", "id": "f-pc-2", "base": None,
+           "value": {**_fb("f-pc-2", "AAA", DAY)["value"], "source": "asked", "answer": "pos", "question": "q-pc-9"}}
+    neg = {"kind": "feedback", "id": "f-pc-3", "base": None,
+           "value": {**_fb("f-pc-3", "AAA", D[21])["value"], "source": "asked", "answer": "neg", "question": "q-pc-8"}}
+    _save(env, _fb("f-pc-1", "AAA", DAY), pos, neg)
+    L.say(_mfile(), ["counts f-pc-1"], "no", "这条不算了")
+    R, _msg = _freeze(env, "2026-12-14-1")
+    out = _check(env, R)
+    assert not _has(out.problems, "f-pc-1") and not _has(out.problems, "f-pc-2")
+    assert _has(out.problems, "f-pc-3", "orphan")
+
+
+@pytest.mark.parametrize("only", [False, True])
+def test_escalation_after_two_changed_rounds_and_only_rounds_are_skipped(env, only):
+    """第 1 轮改了还在买、第 2 轮没改、第 3 轮改了还在买:第 2 轮是只做一件事的一轮时跳过,连着 2 轮 → 要升级题;
+    不是时第 2 轮断开,只连着 1 轮 → 不要。摆了升级题就过。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R1, _ = _freeze(env, "2026-12-14-1")
+    _cond(why="第一次")
+    _done(R1)
+    R2, _ = _freeze(env, "2026-12-14-2", only="改切法" if only else None)
+    _done(R2)
+    R3, _ = _freeze(env, "2026-12-14-3")
+    _cond(where="bo.width")
+    out = _check(env, R3)
+    assert _has(out.problems, "f-pc-1", "连着 2 轮", "escalation") == only
+    if only:
+        _place(env, now=dt.datetime.now(UTC) + dt.timedelta(seconds=1),
+               **_reading_q(type="escalation", symbol="AAA", date=DAY))
+        assert not _has(_check(env, R3).problems, "escalation")
+
+
+def test_a_blocked_positive_sample_needs_a_collision_question(env):
+    """这一轮的改动挡掉了他的正样本(改之前买得到、现在买不到)→ 拦;贴着那天摆一道 collision 题就过。"""
+    _setup(env)
+    _save(env, _sample("s-pc-1", "AAA", D[21]))
+    R, _ = _freeze(env, "2026-12-14-1")
+    env.app.buys["AAA"] = _buys({D[40]: [D[40]]})
+    out = _check(env, R)
+    assert _has(out.problems, "正样本 AAA " + D[21], "collision")
+    _place(env, now=dt.datetime.now(UTC) + dt.timedelta(seconds=1),
+           **_reading_q(type="collision", symbol="AAA", date=D[21]))
+    assert not _has(_check(env, R).problems, "collision")
+
+
+def test_handback_numbers_and_saving(env):
+    """交还那几句里的数:没答几道、牵涉哪几条反馈、做了哪几条待办、会话定的上限新加的;全过时存下交还那几句,已存过的
+    不覆盖。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    L.add_todo(_mfile(), "下一轮看看", "下一轮看看", "next", at="2026-01-01T00:00:00Z")
+    q = _place(env, **_reading_q(symbol="AAA", date=DAY))
+    R, _ = _freeze(env, "2026-12-14-1")
+    L.remove_todo(_mfile(), "t-1")
+    L.set_condition(_mfile(), "bo.days", threshold={"value": "40"}, why="阶跃之后最多看 40 天")
+    out = _check(env, R)
+    assert out.ok, out.problems
+    n = out.numbers
+    assert (n["unanswered"], n["waiting_feedback"]) == (1, ["f-pc-1"])
+    assert n["todos_done"] == [{"id": "t-1", "what": "下一轮看看"}]
+    assert n["caps"] == [{"where": "bo.days", "value": "40", "was": None}]
+    assert n["moved_out"] == 0 and q["id"]
+    out = _check(env, R, handback="改了 1 处。\n")
+    assert out.saved == R.with_name(R.stem + B.HANDBACK_SUFFIX) and out.saved.read_text(encoding="utf-8") == "改了 1 处。\n"
+    assert _has(_check(env, R, handback="又一遍").problems, "已经存过")
+
+
+# ───────────────────────── 开轮的积压数 ─────────────────────────
+@pytest.mark.parametrize("only", [False, True])
+def test_stuck_feedback_skips_untouched_feedback_in_an_only_round(env, only):
+    """反馈在第 1、2 轮定格时都还在买:第 2 轮开轮算第 3 轮的数时,连着两轮没改好 → 1 条;第 2 轮是只做一件事的一轮、
+    没改它时不算(D31)→ 0 条。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R1, _ = _freeze(env, "2026-12-14-1")
+    _done(R1)
+    R2, _ = _freeze(env, "2026-12-14-2", only="改切法" if only else None)
+    _done(R2)
+    R3, msg = _freeze(env, "2026-12-14-3")
+    counts = json.loads(R3.read_text(encoding="utf-8"))["backlog"]["counts"]
+    assert counts["stuck_feedback"] == (0 if only else 1)
+    assert "积压:" in msg
+
+
+def test_first_round_counts_what_it_cannot_count_as_null(env):
+    """第一轮:没有上一轮的几样记成数不了(null),不记 0;页面上贴的说明还没有存法,同样数不了。"""
+    _setup(env)
+    R, _ = _freeze(env, "2026-12-14-1")
+    bl = json.loads(R.read_text(encoding="utf-8"))["backlog"]
+    assert {k for k, v in bl["counts"].items() if v is None} == {"handback_chars", "notes", "moved_out",
+                                                                  "stuck_feedback"}
+    assert bl["at"].endswith("Z") and bl["open_questions"] == [] and bl["due"] == []
+
+
+def test_rising_counts_and_overdue_todos_become_one_bug_each(env):
+    """没答的题数连着两轮涨(1 → 2 → 3)、待办到期之后又定格了两轮还在,各记成一条毛病(counted);下一轮还涨、还在,
+    同一件事已有没修完的一条,不重记。"""
+    _setup(env)
+    L.add_todo(_mfile(), "下一轮直接改切法", "下一轮改切法", "next", at="2026-01-01T00:00:00Z")
+    names = ["2026-12-14-1", "2026-12-14-2", "2026-12-14-3", "2026-12-14-4"]
+    msgs = []
+    for k, name in enumerate(names):
+        _place(env, **_reading_q(topic=f"题 {k}"))
+        R, msg = _freeze(env, name)
+        msgs.append(msg)
+        _done(R)
+    bugs = tool_bugs.read(_rounds(env)).entries
+    places = sorted(e["place"] for e in bugs)
+    assert "p 计数 open_questions" in places and "p 待办 t-1" in places
+    assert len(places) == len(set(places))           # 第 4 轮没重记
+    assert all(e["source"] == tool_bugs.COUNTED and e["round"].startswith("p/") for e in bugs)
+    assert "记成一条毛病" in msgs[2] and "已有没修完的一条" in msgs[3]
+    third = json.loads(env.round("p/2026-12-14-3.json").read_text(encoding="utf-8"))["backlog"]
+    assert third["counts"]["open_questions"] == 3 and third["overdue"] == [["t-1", 2]] and "t-1" in third["due"]
+
+
+def test_due_index_by_kind():
+    """待办到期:next 是记下之后定格的第一轮;round <R> 是那一轮(不在各轮里时按名字排进去);after 没有到期。"""
+    rs = [B.Round(Path(f"/x/2026-12-0{k}-1.json"), {"snapshot": {"at": f"2026-12-0{k}"}}) for k in (1, 3, 5)]
+    assert B.due_index(rs, {"when": "next", "at": "2026-12-02T10:00:00Z"}) == 1
+    assert B.due_index(rs, {"when": "next", "at": "2026-12-03T10:00:00Z"}) == 1      # 同一天当作在那之后(多报)
+    assert B.due_index(rs, {"when": "round 2026-12-04-1"}) == 2
+    assert B.due_index(rs, {"when": "round 2026-12-09-1"}) == 3                      # 还没到
+    assert B.due_index(rs, {"when": "after 改完切法"}) is None
+
+
+# ───────────────────────── 命令行 ─────────────────────────
+def test_question_end_command_checks_the_quote(env, tmp_path, capsys):
+    """question_end.py superseded:原话在标注那条记录里逐字找得到才写;找不到打印「没写」、以 1 退出。replaced 照写。"""
+    from importlib import import_module
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts"))
+    try:
+        cmd = import_module("question_end")
+    finally:
+        sys.path.pop(0)
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, note="阶跃之后放量不够也可以买"))
+    q = _place(env, **_reading_q())
+    q2 = _place(env, **_reading_q(topic="接替的"))
+    base = [P, q["id"], "--rounds-dir", str(_rounds(env)), "--annotation-dir", env.cfg["annotation_dir"]]
+    assert cmd.main(["superseded", *base, "--quote", "放量够了就买", "--said", "2026-12-14",
+                     "--record", "f-pc-1"]) == 1
+    assert "没写" in capsys.readouterr().out
+    assert cmd.main(["superseded", *base, "--quote", "放量不够也可以买", "--said", "2026-12-14",
+                     "--record", "f-pc-1"]) == 0
+    assert [e["kind"] for _q, e in Q.read(_rounds(env), P).ended] == ["superseded"]
+    assert cmd.main(["replaced", P, q2["id"], "--by", q["id"], "--rounds-dir", str(_rounds(env))]) == 1

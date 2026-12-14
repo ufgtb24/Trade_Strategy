@@ -310,7 +310,7 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
     """读齐一轮的东西。round_path 是这一轮的 round 文件(定格时还没写下,内容由 current 给);mapping_file 缺省是
     这个 pattern 的 app 的 mapping;run_app 为真时用现在的 app 把要看的股票重跑一遍(交还时),否则不跑(定格时)。"""
     from path2_web.annotation import revision
-    from path2_web.config import load_config
+    from path2_web.config import load_config, machine_name
     cfg = load_config() if cfg is None else cfg
     registry = revision._registry() if registry is None else registry
     R = Path(round_path)
@@ -343,7 +343,7 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
                  before=before, values=values, feedback=feedback, samples=samples,
                  pos=revision._pos_samples(samples), cuts=match.pattern_cuts(state, pattern), old_buys=old_buys,
                  new_buys=new_buys, reading=reading, bugs=tool_bugs.read(R.parent.parent),
-                 machine=cfg.get("machine") or "pc")
+                 machine=machine_name(cfg))
 
 
 def _red(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[bool]:
@@ -577,8 +577,8 @@ def escalation_streak(f: Facts, fid: str, touches_now: Mapping, *, since: Option
             changed, red = fid in touches_now, _red(f, fb, f.new_buys)
         else:
             nxt = f.rounds[k + 1]
-            changed = fid in touched(_ledger_at(L.before_path(r.path)), _ledger_at(L.before_path(nxt.path))
-                                     or L.Ledger({"format": L.FORMAT}))
+            after = _ledger_at(L.before_path(nxt.path))
+            changed = after is not None and fid in touched(_ledger_at(L.before_path(r.path)), after)
             red = _red(f, fb, _buys_of(nxt.rnd))
         if r.only and not changed:
             continue
@@ -758,7 +758,7 @@ def _stuck(f: Facts) -> int:
             r, nxt = f.rounds[k], f.rounds[k + 1]
             if r.only:
                 after = _ledger_at(L.before_path(nxt.path)) if k + 1 < len(f.rounds) - 1 else f.ledger
-                if fid not in touched(_ledger_at(L.before_path(r.path)), after or L.Ledger({"format": L.FORMAT})):
+                if after is None or fid not in touched(_ledger_at(L.before_path(r.path)), after):
                     continue
             if not _red(f, fb, _buys_of(nxt.rnd)):
                 break
