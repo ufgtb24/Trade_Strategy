@@ -1,5 +1,8 @@
+import os, subprocess
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+ROOT = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True, check=True).stdout.strip()
 import re, sys, json, collections
-base='/home/yu/PycharmProjects/Trade_Strategy/.scratch/'
+base=ROOT+'/.scratch/'
 files={'AP2':base+'annotation-path2/spec.md','FAC':base+'feedback-atom-concept/spec.md','FU':base+'feature-unification/spec.md'}
 lines={k:open(v,encoding='utf-8').read().split('\n') for k,v in files.items()}
 MARK=re.compile(r'用户(?:.{0,6}?)(?:定(?!义)|认(?!出|得|为)|选(?!项)|决定|拍板|同意|批准|点头|过目|改定)|批准|点头|过目|改定|(?:20\d\d-)?\d{1,2}-\d{1,2} ?(?:用户)?(?:定|拍板)(?!义)|用户作答|用户答')

@@ -1,8 +1,11 @@
+import os, subprocess
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+ROOT = subprocess.run(['git', 'rev-parse', '--show-toplevel'], capture_output=True, text=True, check=True).stdout.strip()
 import json, re, subprocess, collections, sys
 sys.path.insert(0, '.')
 from rows import R
 
-W = '/home/yu/PycharmProjects/Trade_Strategy-02-new-skeleton'
+W = ROOT
 SK = W + '/.claude/skills/annotation-round/'
 FILES = {'S': SK + 'SKILL.md', 'RS': SK + 'references/resume.md', 'DG': SK + 'references/digest.md',
          'BR': SK + 'references/between-rounds.md', 'RF': SK + 'references/reading-feedback.md',

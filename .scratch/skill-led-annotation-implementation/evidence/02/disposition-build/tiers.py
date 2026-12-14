@@ -1,6 +1,6 @@
 import json,re,collections
 d=json.load(open('hits.json'))
-base='/home/yu/PycharmProjects/Trade_Strategy/.scratch/'
+base=ROOT+'/.scratch/'
 files={'AP2':base+'annotation-path2/spec.md','FAC':base+'feedback-atom-concept/spec.md','FU':base+'feature-unification/spec.md'}
 L={k:open(v,encoding='utf-8').read().split('\n') for k,v in files.items()}
 AG=re.compile(r'agent 默认|会话默认|合成补|cc 默认')
