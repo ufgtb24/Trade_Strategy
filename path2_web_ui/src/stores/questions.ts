@@ -6,12 +6,13 @@
  *   (同 stores/appLink.ts 重读 mapping 的时机:会话摆完题,切回浏览器就看得到)。只在页面内存里,不写浏览器存储。
  * - 摆着的题(shown):还没有作答的,按 rank、摆题时刻、题号排;跨轮常驻:题只要没答就一直在,换一轮、刷新都在。
  *   作答取当前显示的标注(含还没存完的),答完立刻不再摆;撤回、另一台机器的作答同步来了,照标注重算。
- * - 开着的题(current):点一行就开它——落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线停在题问的
- *   那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare 的原因放在
- *   landProblem,那一格里显示。再点一次同一行收起。
- * - 答:先点答法(yes / no / other / drop / later),no、other 再点这一天 / 这一族(缺省都不点,D4),可附一句;save 存。
- *   yes / no / other 要当前 app 在题问的那天买(ranges 由这张图眼下现算的结果取;那天不买、图还没落定时答不了,只能
- *   drop、later);存不了的原因见 problems。存了就关上这一格,作答记进 lastAnswer(那一页顶上一行 answered … undo,
+ * - 开着的题(current):点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
+ *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
+ *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
+ * - 答:先点答法——该不该买是 yes / no / other,选择题是它的一个选项(choice,点的哪个在 draft.option);两种都有
+ *   drop / later。no、other 再点这一天 / 这一族(缺省都不点,D4),可附一句;save 存。yes / no / other 要当前 app 在
+ *   题问的那天买(ranges 由这张图眼下现算的结果取;那天不买、图还没落定时答不了,只能 drop、later);选择题的选项不看
+ *   图,落不了图也答得了。存不了的原因见 problems。存了就关上这一格,作答记进 lastAnswer(那一页顶上一行 answered … undo,
  *   撤回 = 删掉那条记录,题又摆回来);再答一道就换成新的,刷新就没了。
  */
 import { defineStore } from 'pinia'
@@ -19,8 +20,9 @@ import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { getQuestions } from '../api'
 import { feedbackValue } from '../annotate/model'
 import type { Bi } from '../i18n/tipText'
+import type { OptionKey } from '../annotate/model'
 import {
-  FIRST_SCREEN, answerProblems, askedFeedback, buyRanges, openQuestions, questionKey, replyOf,
+  FIRST_SCREEN, answerProblems, askedFeedback, buyRanges, chartOf, openQuestions, questionKey, replyOf,
   type AnswerDraft, type AnswerProblem, type BuyRanges, type Question, type QuestionChoice, type QuestionScope,
 } from '../annotate/questions'
 import { useAnnotationStore } from './annotation'
@@ -29,10 +31,12 @@ import { useViewStore } from './view'
 
 export type QuestionsStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
 
-/** 刚答的那一道:撤回要删的那条记录。 */
-export interface LastAnswer { kind: 'feedback' | 'reply'; id: string; question: Question; choice: QuestionChoice }
+/** 刚答的那一道:撤回要删的那条记录;option 是选择题点的选项键(其余为 null)。 */
+export interface LastAnswer {
+  kind: 'feedback' | 'reply'; id: string; question: Question; choice: QuestionChoice; option: OptionKey | null
+}
 
-const blank = (): AnswerDraft => ({ choice: null, scope: null, note: '' })
+const blank = (): AnswerDraft => ({ choice: null, option: null, scope: null, note: '' })
 
 export const useQuestionsStore = defineStore('questions', () => {
   const view = useViewStore()
@@ -76,32 +80,39 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** q 是不是开着的那一道。 */
   const isCurrent = (q: Question): boolean => current.value !== null && questionKey(q.pattern, q.id) === currentKey.value
 
-  /** 开一道题:落到它那张图上,摆开答题的那一格;再点开着的那道就收起。 */
+  /** 开一道题:摆开答题的那一格,贴着图的落到它那张图上;再点开着的那道就收起。 */
   async function select(q: Question): Promise<void> {
     const key = questionKey(q.pattern, q.id)
     if (currentKey.value === key) { currentKey.value = null; return }
     currentKey.value = key
     draft.value = blank()
     landProblem.value = null
-    const problem = await useDirectLinkStore().openCompare({ kind: 'compare', symbol: q.symbol, date: q.date,
+    const chart = chartOf(q)
+    if (!chart) return
+    const problem = await useDirectLinkStore().openCompare({ kind: 'compare', symbol: chart.symbol, date: chart.date,
                                                              pattern: q.pattern })
     if (currentKey.value === key) landProblem.value = problem
   }
 
-  /** 开着的那道题在当前这张图上的范围;图还没落到它(不在 compare、不是这只股票或 pattern、还没有现算结果)为 null。 */
+  /** 开着的那道该不该买的题在当前这张图上的范围;不是该不该买的题,或图还没落到它(不在 compare、不是这只股票或
+   *  pattern、还没有现算结果)为 null。 */
   const ranges = computed<BuyRanges | null>(() => {
     const q = current.value
     const a = view.effectiveAnalysis
-    if (!q || !a || !view.comparing || view.symbol !== q.symbol || ann.currentPattern !== q.pattern) return null
+    if (!q || q.type !== 'buy' || !a || !view.comparing || view.symbol !== q.symbol
+        || ann.currentPattern !== q.pattern) return null
     if (view.linkedRun?.symbol !== q.symbol) return null
     return buyRanges(a.hits, a.events, view.endNode, view.barDates, q.date, view.referenceNode)
   })
   /** 存不了的原因(那一格里标出来);没开着题为空。 */
   const problems = computed<AnswerProblem[]>(() => (current.value ? answerProblems(draft.value, ranges.value) : []))
 
-  function choose(c: QuestionChoice): void {
-    draft.value = { ...draft.value, choice: c, scope: c === 'no' || c === 'other' ? draft.value.scope : null }
+  function choose(c: Exclude<QuestionChoice, 'choice'>): void {
+    const scope = c === 'no' || c === 'other' ? draft.value.scope : null
+    draft.value = { ...draft.value, choice: c, option: null, scope }
   }
+  /** 选择题点一个选项。 */
+  function chooseOption(k: OptionKey): void { draft.value = { ...draft.value, choice: 'choice', option: k, scope: null } }
   function setScope(s: QuestionScope): void { draft.value = { ...draft.value, scope: s } }
   function setNote(note: string): void { draft.value = { ...draft.value, note } }
 
@@ -111,16 +122,16 @@ export const useQuestionsStore = defineStore('questions', () => {
     if (!q || problems.value.length) return false
     const d = draft.value
     let rec: LastAnswer | null = null
-    if (d.choice === 'drop' || d.choice === 'later') {
+    if (d.choice === 'choice' || d.choice === 'drop' || d.choice === 'later') {
       const id = ann.saveAnswer('reply', id => ({ ...replyOf(q, d, id) }))
-      if (id) rec = { kind: 'reply', id, question: q, choice: d.choice }
-    } else {
+      if (id) rec = { kind: 'reply', id, question: q, choice: d.choice, option: d.option }
+    } else if (q.type === 'buy') {
       const run = view.linkedRun
       const appVer = run?.scan.app_ver
       if (!run || !appVer || !ranges.value) return false
       const id = ann.saveAnswer('feedback', id => feedbackValue(q.symbol, askedFeedback(q, d, ranges.value!,
                                                                                       { id, app_id: run.app, app_ver: appVer })))
-      if (id) rec = { kind: 'feedback', id, question: q, choice: d.choice! }
+      if (id) rec = { kind: 'feedback', id, question: q, choice: d.choice!, option: null }
     }
     if (!rec) return false
     lastAnswer.value = rec
@@ -140,6 +151,6 @@ export const useQuestionsStore = defineStore('questions', () => {
 
   return {
     all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
-    refresh, select, choose, setScope, setNote, save, undo, ackLast,
+    refresh, select, choose, chooseOption, setScope, setNote, save, undo, ackLast,
   }
 })

@@ -2,9 +2,13 @@
   <section class="question-list" data-testid="question-list">
     <div v-if="qs.lastAnswer" class="last" data-testid="question-last">
       <span class="key" :title="tipText(LAST_TIP)">answered</span>
-      <span class="chip">{{ qs.lastAnswer.question.symbol }}</span>
-      <span class="num">{{ qs.lastAnswer.question.date }}</span>
-      <span class="key">{{ qs.lastAnswer.choice }}</span>
+      <template v-if="lastChart">
+        <span class="chip">{{ lastChart.symbol }}</span>
+        <span class="num">{{ lastChart.date }}</span>
+      </template>
+      <span v-else class="key">{{ qs.lastAnswer.question.type }}</span>
+      <span v-if="lastOption !== null" class="ann-biz clip">{{ lastOption }}</span>
+      <span v-else class="key">{{ qs.lastAnswer.choice }}</span>
       <button type="button" class="ann-btn" data-testid="question-undo" :title="tipText(UNDO_TIP)" @click="qs.undo()">undo</button>
       <button type="button" class="ann-btn" :title="tipText(OK_TIP)" @click="qs.ackLast()">ok</button>
     </div>
@@ -16,39 +20,64 @@
 
     <div v-for="q in qs.visible" :key="`${q.pattern}/${q.id}`" :class="['q', { current: isCurrent(q) }]"
          data-testid="question-row" :data-question="q.id" :data-symbol="q.symbol" :data-date="q.date">
-      <div class="head" :title="tipText(ROW_TIP)" @click="qs.select(q)">
-        <span class="chip">{{ q.symbol }}</span>
-        <span class="num">{{ q.date }}</span>
+      <div class="head" :title="tipText(chartOf(q) ? ROW_TIP : ROW_BARE_TIP)" @click="qs.select(q)">
+        <template v-if="chartOf(q)">
+          <span class="chip">{{ q.symbol }}</span>
+          <span class="num">{{ q.date }}</span>
+        </template>
         <PatternNames :patterns="[q.pattern]" />
-        <span class="key" :title="tipText(TYPE_TIP)">buy</span>
+        <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
+        <span v-if="isChoice(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       </div>
 
       <div v-if="isCurrent(q)" class="card" data-testid="question-card">
-        <div v-if="q.text" class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
-        <div v-if="q.about" class="kv">
-          <span class="key" :title="tipText(ABOUT_TIP)">about</span>
-          <span class="ann-biz say" data-testid="question-about">{{ q.about }}</span>
-        </div>
+        <template v-if="isChoice(q)">
+          <div class="kv">
+            <span class="key" :title="tipText(TOPIC_TIP)">topic</span>
+            <span class="ann-biz say" data-testid="question-topic">{{ q.topic }}</span>
+          </div>
+          <div class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
+          <div class="opts">
+            <button v-for="o in optionOrder(q)" :key="o.key" type="button"
+                    :class="['ann-btn', 'word', 'opt', { on: qs.draft.choice === 'choice' && qs.draft.option === o.key }]"
+                    :data-testid="`question-option-${o.key}`" :title="tipText(OPTION_TIP)"
+                    @click="qs.chooseOption(o.key)">{{ o.text }}<span v-if="o.key === q.recommendation" class="rec"
+                                                                     data-testid="question-rec" :title="tipText(REC_TIP)">rec</span></button>
+          </div>
+          <div class="row">
+            <button v-for="c in LATER_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
+                    :data-testid="`question-choice-${c}`" :title="tipText(CHOICE_TIP[c])"
+                    @click="qs.choose(c)">{{ c }}</button>
+          </div>
+        </template>
 
-        <div class="row">
-          <button v-for="c in choiceOrder(q)" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
-                  :data-testid="`question-choice-${c}`" :disabled="!bought" :title="tipText(choiceTip(c))"
-                  @click="qs.choose(c)">{{ c }}<span v-if="shownRecommendation(q) === c" class="rec"
-                                                      data-testid="question-rec" :title="tipText(REC_TIP)">rec</span></button>
-          <span class="gap" />
-          <button v-for="c in LATER_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
-                  :data-testid="`question-choice-${c}`" :title="tipText(CHOICE_TIP[c])"
-                  @click="qs.choose(c)">{{ c }}</button>
-        </div>
+        <template v-else>
+          <div v-if="q.text" class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
+          <div v-if="q.about" class="kv">
+            <span class="key" :title="tipText(ABOUT_TIP)">about</span>
+            <span class="ann-biz say" data-testid="question-about">{{ q.about }}</span>
+          </div>
 
-        <div v-if="qs.draft.choice === 'no' || qs.draft.choice === 'other'" class="row" data-testid="question-scope">
-          <span class="key" :title="tipText(SCOPE_TIP)">scope</span>
-          <button type="button" :class="['ann-btn', { on: qs.draft.scope === 'point' }]" data-testid="question-scope-point"
-                  :title="tipText(POINT_TIP)" @click="qs.setScope('point')">point</button>
-          <button type="button" :class="['ann-btn', { on: qs.draft.scope === 'family' }]" data-testid="question-scope-family"
-                  :disabled="!qs.ranges?.family" :title="tipText(qs.ranges?.family ? FAMILY_TIP : NO_FAMILY_TIP)"
-                  @click="qs.setScope('family')">family</button>
-        </div>
+          <div class="row">
+            <button v-for="c in choiceOrder(q)" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
+                    :data-testid="`question-choice-${c}`" :disabled="!bought" :title="tipText(choiceTip(c))"
+                    @click="qs.choose(c)">{{ c }}<span v-if="shownRecommendation(q) === c" class="rec"
+                                                        data-testid="question-rec" :title="tipText(REC_TIP)">rec</span></button>
+            <span class="gap" />
+            <button v-for="c in LATER_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
+                    :data-testid="`question-choice-${c}`" :title="tipText(CHOICE_TIP[c])"
+                    @click="qs.choose(c)">{{ c }}</button>
+          </div>
+
+          <div v-if="qs.draft.choice === 'no' || qs.draft.choice === 'other'" class="row" data-testid="question-scope">
+            <span class="key" :title="tipText(SCOPE_TIP)">scope</span>
+            <button type="button" :class="['ann-btn', { on: qs.draft.scope === 'point' }]" data-testid="question-scope-point"
+                    :title="tipText(POINT_TIP)" @click="qs.setScope('point')">point</button>
+            <button type="button" :class="['ann-btn', { on: qs.draft.scope === 'family' }]" data-testid="question-scope-family"
+                    :disabled="!qs.ranges?.family" :title="tipText(qs.ranges?.family ? FAMILY_TIP : NO_FAMILY_TIP)"
+                    @click="qs.setScope('family')">family</button>
+          </div>
+        </template>
 
         <input class="ann-input note" data-testid="question-note" :value="qs.draft.note" placeholder="note"
                :title="tipText(NOTE_TIP)" @input="qs.setNote(($event.target as HTMLInputElement).value)"
@@ -80,18 +109,22 @@
 <script setup lang="ts">
 /**
  * 左栏 questions 页:答题那一块(状态在 stores/questions.ts,纯函数在 annotate/questions.ts)。
- * - 一行一道还摆着的题:股票、题问的那天、pattern、题型;按要紧排,前几道摆开、其余折在 more 后面(D3);
- * - 点一行:落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格:题干、题问的毛病(about)、答法
- *   (yes / no,带了 about 再加 other;推荐的排第一、标 rec,没标过的买点不标)、drop / later;no、other 再点
- *   point(这一天)/ family(这一族),缺省都不点;一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);
- *   save 存,缺什么在旁边标出;
+ * - 一行一道还摆着的题:股票、题问的那天(不带图的选择题没有这两样)、pattern、题型,选择题再跟一句关于哪件事;
+ *   按要紧排,前几道摆开、其余折在 more 后面(D3);
+ * - 点一行:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。
+ *   · 该不该买:题干、题问的毛病(about)、答法(yes / no,带了 about 再加 other;推荐的排第一、标 rec,没标过的买点
+ *     不标)、drop / later;no、other 再点 point(这一天)/ family(这一族),缺省都不点;
+ *   · 选择题:关于哪件事(topic)、题干、两三个选项(会话写的白话,推荐的排第一、标 rec)、drop / later;不看图,
+ *     落不了图也答得了;
+ *   两种都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
  * - 答完那道不再摆,顶上一行 answered … undo 可撤回。
  * 题面的字(text、about)是会话写的业务话:正常字体、浅灰底;按钮、字段名是程序固定文字:等宽(界面文字风格)。
  */
 import { computed } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
-  choiceOrder, shownRecommendation, type AnswerProblem, type Question, type QuestionChoice,
+  chartOf, choiceOrder, isChoice, optionOrder, optionText, shownRecommendation, type AnswerProblem, type Question,
+  type QuestionChoice,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore, type QuestionsStatus } from '../stores/questions'
@@ -116,10 +149,36 @@ const EMPTY_TIP = bi('no question waiting for you: every question annotation-rou
                      '没有等你答的题：annotation-round 摆在这里的题都答了')
 const ROW_TIP = bi('click to open this chart in compare (the current-day line on the day asked) and answer here; click again to fold',
                    '点开：落到这张图的 compare（当前日竖线停在题问的那天），在这里答；再点收起')
-const TYPE_TIP = bi('buy: should this day be bought? (the app buys on this day)', 'buy：这天该不该买？（app 在这天买了）')
+const ROW_BARE_TIP = bi('click to answer here (this question has no chart); click again to fold', '点开：在这里答（这道题不带图）；再点收起')
+const TYPE_TIP: Record<Question['type'], Bi> = {
+  buy: bi('buy: should this day be bought? (the app buys on this day)', 'buy：这天该不该买？（app 在这天买了）'),
+  reading: bi('reading: your words can be read two ways with different results, or do not cover this case: which way should it go?',
+              'reading：你的原话有两种读法、结果不同，或没说到眼前这种情形：该怎样？'),
+  supersession: bi('supersession: does your new line replace an earlier one, or should both stay?',
+                   'supersession：你的新话是盖掉以前那句，还是两句都留？'),
+  granularity: bi('granularity: is your line only about one 特征 here, or a verdict on the whole day?',
+                  'granularity：你这句只是说某个特征在这里算，还是对整天下判断？'),
+  placement: bi('placement: which 特征 a line of yours goes under (or the pattern itself, or a new 特征)',
+                'placement：你的一句话挂在哪个特征下（或挂 pattern，或新起一个特征）'),
+  cap: bi('cap: a number annotation-round set (such as how many days to look at): once past it, should this time stop buying?',
+          'cap：annotation-round 定的数值上限（比如最多看几天）：过了这个数，这一次是不是就不再买？'),
+  collision: bi('collision: a new condition or cap blocks one of your positive samples',
+                'collision：新条件或 annotation-round 定的上限挡掉了你的一个 positive sample'),
+  orphan: bi('orphan: a feedback still bought with nothing done about it this round (no change, no question, no to-do, not put off)',
+             'orphan：还在买的 feedback，这一轮什么都没做（没改、没题、没待办、没挪到下一轮）'),
+  escalation: bi('escalation: a feedback still bought after two rounds of changes: what is still off?',
+                 'escalation：改了两轮还在买的 feedback：还差在哪？'),
+  deferral: bi('deferral: this place was put off to the next round twice; instead of a third time, you decide',
+               'deferral：这一处已经两次挪到下一轮，不再挪第三次，请你定'),
+  fix: bi('fix: a change to the tool that would change what it does for you, or whose mistakes would not show: make it or not?',
+          'fix：一处工具修改会改变工具替你做的事，或改错了平时看不出：做不做？'),
+  chat: bi('chat: asked in the conversation and not answered there', 'chat：会话里问过你、你没答的'),
+}
+const TOPIC_TIP = bi('topic: what this question is about', 'topic：这道题关于哪件事')
+const OPTION_TIP = bi('an option: click to pick it', '一个选项：点它就是选它')
 const ABOUT_TIP = bi('about: the problem this question asks about', 'about：这道题问的是哪个毛病')
 const REC_TIP = bi('rec: the recommended answer', 'rec：推荐的答法')
-const CHOICE_TIP: Record<QuestionChoice, Bi> = {
+const CHOICE_TIP: Record<Exclude<QuestionChoice, 'choice'>, Bi> = {
   yes: bi('yes: this day should be bought', 'yes：这天该买'),
   no: bi('no: this day should not be bought; then pick point or family', 'no：这天不该买；再点 point 或 family'),
   other: bi('other: should not be bought, but not for the problem asked about; write what it is in note',
@@ -150,6 +209,12 @@ const PROBLEM_TIP: Record<AnswerProblem, Bi> = {
 }
 
 const isCurrent = qs.isCurrent
+/** 刚答的那道贴着的图(不带图的为 null)与它点的选项原文(不是选择题的选项为 null)。 */
+const lastChart = computed(() => (qs.lastAnswer ? chartOf(qs.lastAnswer.question) : null))
+const lastOption = computed(() => {
+  const a = qs.lastAnswer
+  return a && a.choice === 'choice' && isChoice(a.question) ? optionText(a.question, a.option) : null
+})
 /** yes / no / other 能不能点:当前 app 在题问的那天买(图已落定)。 */
 const bought = computed(() => !!qs.ranges?.point)
 function choiceTip(c: 'yes' | 'no' | 'other'): Bi {
@@ -195,7 +260,15 @@ const refs = computed<string[]>(() => {
 .say { white-space: pre-wrap; max-width: 36em; }
 .key { font-family: var(--mono); font-size: 12px; }
 .need { padding: 0 3px; border: 1px solid var(--line-strong); border-radius: 2px; }
-.rec { margin-left: 4px; padding: 0 2px; border: 1px solid currentColor; border-radius: 2px; font-size: 10px; }
+.rec {
+  margin-left: 4px; padding: 0 2px; border: 1px solid currentColor; border-radius: 2px;
+  font-family: var(--mono); font-size: 10px;
+}
+/* 选择题的选项:会话写的白话(.ann-btn.word:正常字体、浅灰底),一行一个,长的折行 */
+.opts { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
+.opt { max-width: 36em; text-align: left; white-space: normal; }
+/* 行头、刚答那一行里的业务字只露一截,整句在答题那一格里 */
+.clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note { min-width: 18em; }
 .more {
   align-self: flex-start; margin: 4px 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 2px;

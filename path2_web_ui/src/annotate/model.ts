@@ -195,11 +195,17 @@ export interface AnnFeedback {
   other?: true
 }
 /**
- * 回答记录(kind reply,后端 store.py「回答记录」):题的「不问了 / 先放着」等作答,不挂在哪张图上,在状态顶层
- * replies(一条都没有时不出这个键)。value 现在只有 drop / later;note 是他附的一句(可选)。
+ * 回答记录(kind reply,后端 store.py「回答记录」):题的「不问了 / 先放着」与选择题点了一个选项,不挂在哪张图上,在
+ * 状态顶层 replies(一条都没有时不出这个键)。value:drop / later / choice;option 只跟 choice,是点的那个选项的键
+ * (题里第 1、2、3 个选项为 a、b、c);note 是他附的一句(可选)。
  */
-export type ReplyValue = 'drop' | 'later'
-export interface AnnReply { id: string; pattern: string; question: string; value: ReplyValue; note?: string }
+export type ReplyValue = 'drop' | 'later' | 'choice'
+/** 选择题的选项键(同后端 store.OPTION_KEYS)。 */
+export const OPTION_KEYS = ['a', 'b', 'c'] as const
+export type OptionKey = typeof OPTION_KEYS[number]
+export interface AnnReply {
+  id: string; pattern: string; question: string; value: ReplyValue; note?: string; option?: OptionKey
+}
 
 /** 用户的反馈(侧栏列它、图上画它、面板能改):他自己挑的(picked),和题带出的作答里答「不是」的(asked、neg)。
  *  同后端 store.own_feedback。注释里「用户的反馈」指它;「用户写的反馈」指不是盲看标记的(picked 与全部 asked)。 */
