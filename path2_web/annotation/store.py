@@ -19,7 +19,10 @@
 内容:
     {"schema": "path2_web.annotation/1",
      "data_fingerprint": <保存时本机训练段副本的指纹,读不到为 null>,
+     "drafted"?: {"question": <起草题的题号>},
      "ops": [{"ts", "machine", "kind", "id", "base", "value"}, ...]}
+
+drafted 只在会话代写定义的那一批上(见下「会话代写的批次」),页面写的批次从不带它。
 
 每条操作(op)把一个对象改成新值:
 - ts、machine:同文件名里的时间戳与机器名(每条操作自带,单拿出来也说得清是谁、什么时候改的);
@@ -79,7 +82,8 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
                               note?, nodes?, dag?, issue?, family_start?, reference?, lines?, note_exits?}],
                  annotated_cuts?: [{id, pattern, app_id, app_ver, node, seen, start?, end?, deny?, add?,
                                     ref?, note?, sample_date?}]}],
-     replies?: [{id, pattern, question, value, note?, option?}]}
+     replies?: [{id, pattern, question, value, note?, option?}],
+     drafted?: [{batch, question, kind, id, before, after}]}
 
 - machine 是读的这台机器;data_fingerprint 是标注所依据的训练段副本指纹:全部批次记的都是同一个时取它,
   批次之间不一致或还没有批次时为 null。拿它和本机副本的指纹比,就知道标注和眼下读的 K 线是不是同一份;
@@ -89,6 +93,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 - patterns[].flags 的形状是 [{feature, mapping_row}],本模块只校验形状、不解释它;
 - 回答记录不属于哪张图,在顶层 replies,按(pattern、题号、编号)排;一条都没有时不出这个键;反馈的 question、other
   两个键只在题带出的作答上(见「题带出的作答」);
+- drafted 是会话代写的批次,按重放先后,一批都没有时不出这个键(见「会话代写的批次」);
 - 这只股票没有反馈时不出 feedback 键、没有切法记录时不出 annotated_cuts 键(旧标注重放出的状态逐键不变);
   只有反馈或切法记录、没有框和样本的股票照样在 charts 里出一项(boxes、samples 为空数组);一张图里的键
   依次是 symbol、boxes、samples、feedback、annotated_cuts;
@@ -151,15 +156,34 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 回答记录(reply)
 ----------------
 题的其余作答各存成一条回答记录,不挂在哪张图上:{id, pattern, question, value, note?, option?}。value 取 drop(不问了)、
-later(先放着)或 choice(选择题点了一个选项,questions.py「选择题」);option 是点的那个选项的键(OPTION_KEYS 之一,
-题里第几个选项),只跟 choice、choice 必带;note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加取值。
+later(先放着)、choice(选择题点了一个选项,questions.py「选择题」)、agree / disagree(起草题点了「好 / 不好」,
+questions.py「起草题」);option 是点的那个选项的键(OPTION_KEYS 之一,题里第几个选项),只跟 choice、choice 必带;
+note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加取值。
 时刻、机器名同上取自操作。本模块只查形状,不对题文件(选项键是不是那道题有的、那道题是不是选择题由读的人对):题在
 轮次目录、不在标注里,两个目录同步的先后也不保证。
 一道题只留一个现在的作答(题带出的作答与回答记录合起来算):本批动到的作答所答的题改完以后有两条作答,整批拒收
 (question_answered);要换答法,同一批里删掉原来那条。两台机器同步前各答一次的,读的时候列在 violations 里。
 没用到这两样时,一个新键、新元素都不出现(读结果的 revs 也只在有回答记录时才多出 reply 一项),旧标注读出的结果
 逐键不变;用到之后,旧版本的本模块读到 source 为 asked、kind 为 reply 的记录,整个目录报 AnnotationFileError
-(不认识的取值),不会悄悄少读。value 为 choice 的回答记录同样:只认 drop / later 的版本读到它整个目录报错。
+(不认识的取值),不会悄悄少读。value 为 choice 的回答记录同样:只认 drop / later 的版本读到它整个目录报错;
+agree / disagree 同样:只认 drop / later / choice 的版本读到它整个目录报错。
+
+会话代写的批次(drafted)
+------------------------
+会话照他的原话起草定义的改动、摆成起草题,他在页面上点了「好」(agree)之后,由 annotation-round 的两个写定义脚本
+写进来(path2_web/annotation/draft.py)。这样的一批在文件顶层带 {"drafted": {"question": <起草题的题号>}},读的人据此
+把它和他自己在页面上的改动分开:「上一轮以来他改了什么」单列它、不算他的改动(changes.py),页面上的定义看得出哪几行
+是会话起草他同意的(authorship.py)。防:会话写的话被下一轮当成他的新改动读回来。
+- 只有一种形状:这一批恰好一条操作,改一个 pattern 或一个特征(kind pattern / feature),value 不为 null;题号写法同
+  questions.py 的题号。别的形状保存与读取一律拒(bad_drafted)。页面写的批次不带(POST /annotations/batch 不收它),
+  只有 append_batch 的 drafted 参数写得出它。
+- 状态的 drafted 一批一项,按重放先后:{batch: 批次文件名去掉 .json, question: 题号, kind, id, before: 这一批写之前
+  这个对象的值(新建为 None), after: 这一批写的值};值的形状同批次文件。
+- 标记出现之前会话代写的批次没有标记;迁移时照账本与提交说明认出的,写进配置 drafted_legacy(批次文件名去掉 .json
+  的列表),读的时候同样算进 drafted,question 为 None。认不出的照他写的算。配置里点名、却不是上面那种形状的批次
+  (或本机还没有这个文件)不算:它不是写定义的那种批次,算进来会把别的改动标成会话写的。
+- 没用到时不出任何新键,旧标注读出的结果逐键不变;用到之后,旧版本的本模块读到顶层多出的 drafted,整个目录报
+  AnnotationFileError(顶层应为 {schema, data_fingerprint, ops}),点名那个批次文件,不会把会话写的读成他的。
 
 一行一行的原话(lines,反馈、正样本、盲看标记都可以带)
 -----------------------------------------------------
@@ -275,7 +299,9 @@ message_bi,以及涉及的 op 序号或样本、框编号):
   再改)。只放行 note_exits 的增删(文字之外的退出,见「退出、自动匹配开关……」);
 - annotated_cut_duplicate:本批动到的切法记录和同一只股票、同一个 app、同一个 node 上的另一份,用户那段共用
   K 线(模块说明「切法记录」的身份);
-- question_answered:本批动到的作答所答的题,改完以后有不止一条作答(模块说明「回答记录」)。
+- question_answered:本批动到的作答所答的题,改完以后有不止一条作答(模块说明「回答记录」);
+- bad_drafted:带会话代写标记(append_batch 的 drafted)的一批不是那一种形状,或题号写法不对(模块说明「会话代写的
+  批次」)。
 两台机器各自合规的修改,合起来也可能让某个成员框越过样本日、让两份切法记录相交、让一道题有两条作答;同步来的
 修改也不经保存校验,可能删改了盲看标记。读的时候把这四种情况列在 violations 里,不改数据。
 
@@ -290,8 +316,9 @@ message_bi,以及涉及的 op 序号或样本、框编号):
 - 读(会话、GET /annotations 用的是同一个函数):`read_annotations(cfg)`,cfg 是 path2_web.config.load_config()
   的结果。返回 {state, conflicts, unsynced, violations, fingerprint, merges, name_history, revs, next_seq,
   ignored_files, machines};会话只要状态时取 `read_annotations(load_config())["state"]`。会话不写标注文件，例外有两个，都是 annotation-round
-  两轮之间、用户逐次同意后经 append_batch 写：pattern 定义（该 skill 的 scripts/write_definition.py）；特征定义，
-  或新建一个只带名字和定义的特征（scripts/write_feature_definition.py，核对与白名单见 feature_write.py）。
+  在他对起草题点了「好」之后经 append_batch 写、带 drafted 标记（不论开没开着一轮）：pattern 定义（该 skill 的
+  scripts/write_definition.py）；特征定义，或新建一个只带名字和定义的特征（scripts/write_feature_definition.py，
+  核对与白名单见 feature_write.py）。
 - 一个批次改了什么(写之前、之后的值):`batch_changes(cfg, stem)`(会话认旧反馈标准化那一批时用)。
 - 会话定格:machines 是 {机器名: {through: n}},n 是这台机器从 1 起连续到齐的最大批次序号(Syncthing 不按
   顺序拉文件,中间缺号时停在缺口前)。会话每轮开头记下 {机器名: n},下一轮用
@@ -300,7 +327,8 @@ message_bi,以及涉及的 op 序号或样本、框编号):
   新的再报一次:只多报、不漏报。例外:同一台机器同一序号的两个文件(两个后端进程同时写同一目录时才会出现)
   若先后到达,定格之后才到的那个序号不超过定格值,会被 as_of 包进去,下一轮不报。
 - 写(POST /annotations/batch 调它):`append_batch(cfg, ops)`,ops 是 [{kind, id, base, value}]。
-  base 取读结果的 revs[kind][id](没有就是 null);新对象的编号用读结果的 next_seq 依次往上取。
+  base 取读结果的 revs[kind][id](没有就是 null);新对象的编号用读结果的 next_seq 依次往上取。会话代写定义另带
+  `drafted=<起草题的题号>`(见「会话代写的批次」)。
 - 标注目录不存在时读写都报 AnnotationDirMissing,不自动创建:worktree 里少了指向主目录的软链时,
   自动建目录会把标注写进随 worktree 一起删掉的地方。
 - 文件名合格、内容读不懂的批次文件报 AnnotationFileError 并指出是哪个文件,整个读取失败:跳过它会让
@@ -333,7 +361,8 @@ EDITABLE_SOURCES = ("picked", "asked")                 # 可改、可删、能�
 FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 answer 的反馈(模块说明「反馈」)
 ASKED_ANSWERS = ("pos", "neg")                         # source = asked:题问的那天该买(pos)/ 不该买(neg)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
-REPLY_VALUES = ("drop", "later", "choice")             # 回答记录(reply)的 value(模块说明「回答记录」)
+REPLY_VALUES = ("drop", "later", "choice", "agree", "disagree")   # 回答记录(reply)的 value(模块说明「回答记录」)
+DRAFTED_KINDS = ("pattern", "feature")                 # 会话代写的批次只改这两种(模块说明「会话代写的批次」)
 OPTION_KEYS = ("a", "b", "c")                          # 选择题的选项键:题里第 1、2、3 个选项(questions.py「选择题」)
 SEEN_FROM = ("hit", "candidate", "old")                # 行首挂的 node 见到的段从哪来(模块说明「一行一行的原话」)
 
@@ -365,6 +394,9 @@ _ID_RE = re.compile(rf"([wbsfcr])-({MACHINE_PATTERN})-([1-9]\d*)")         # 字
 _CHART_KEY = {"box": "boxes", "sample": "samples", "feedback": "feedback", "annotated_cut": "annotated_cuts"}
 _CHART_ORDER = ("symbol", "boxes", "samples", "feedback", "annotated_cuts")
 _FILE_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}}\.\d{{3}}Z)-([1-9]\d*)\.json")
+_QUESTION_RE = re.compile(rf"q-{MACHINE_PATTERN}-[1-9]\d*")                # 题号(questions.py 的写法)
+_DOC_KEYS = ("schema", "data_fingerprint", "ops")                            # 批次文件顶层必有的键
+_DRAFTED_KEY = "drafted"                                                     # 会话代写的批次另带的顶层键
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _OP_KEYS = ("kind", "id", "base", "value")                     # 界面送来的一条操作
 _STORED_OP_KEYS = ("ts", "machine", *_OP_KEYS)                 # 文件里的一条操作
@@ -391,13 +423,15 @@ class BatchRejected(ValueError):
 
 @dataclass(frozen=True)
 class _Batch:
-    """一个批次文件。stem 是文件名去掉 .json,也是操作引用 `<stem>#<i>` 的前缀。"""
+    """一个批次文件。stem 是文件名去掉 .json,也是操作引用 `<stem>#<i>` 的前缀;drafted 是会话代写那一批的起草题题号
+    (模块说明「会话代写的批次」),别的批次为 None。"""
     stem: str
     machine: str
     ts: str
     seq: int
     data_fingerprint: str | None
     ops: tuple
+    drafted: str | None = None
 
 
 @dataclass
@@ -413,6 +447,7 @@ class _Replay:
     blind: dict = field(default_factory=dict)           # 盲看标记编号 → 它第一次以盲看标记(source 不是 picked)出现时的值
     names: dict = field(default_factory=dict)           # 词编号 → 它叫过的名字,按第一次叫它的先后、不重复
     merged_into: dict = field(default_factory=dict)     # 词编号 → 删掉它的那一批认出它并进了谁(按框或按引用);写回就拿掉
+    drafted: list = field(default_factory=list)         # 会话代写的批次,按重放先后(模块说明「会话代写的批次」)
 
 
 # ---------------------------------------------------------------- 读
@@ -454,7 +489,7 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     machines = _machines(batches)
     if as_of is not None:
         batches = [b for b in batches if b.seq <= as_of.get(b.machine, 0)]
-    r = _replay(batches)
+    r = _replay(batches, legacy=_legacy_drafted(cfg))
     local, local_error = _local_fingerprint(cfg)      # 读不到时是原因的两版,原字段取中文版(即原话)
     counts: dict = {}
     for b in batches:
@@ -464,7 +499,7 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
         revs.setdefault(kind, {})[oid] = last["ref"]
     recorded = next(iter(counts)) if len(counts) == 1 else None
     return {
-        "state": _state(r.values, machine, recorded),
+        "state": _state(r.values, machine, recorded, r.drafted),
         "conflicts": r.conflicts,
         "unsynced": r.unsynced,
         "violations": _causality(r.values, touched=None) + _blind_changes(r.blind, r.values, touched=None)
@@ -491,18 +526,22 @@ def batch_changes(cfg: dict, stem: str) -> dict:
     """一个批次改了什么(会话认「旧反馈标准化那一批」时用:那一批写进去之前、之后各条记录的值)。
 
     stem 是批次文件名去掉 .json(读结果 revs 里引用的 `<stem>#<i>` 的前半)。按重放顺序把这一批之前的批次全部
-    重放一遍,返回 {machine, seq, ops: [{kind, id, before, after}]}:machine、seq 是写它的机器和这台机器的第几批
+    重放一遍,返回 {machine, seq, ops: [{kind, id, before, after}], drafted?}:machine、seq 是写它的机器和这台机器的第几批
     (和 as_of 比就知道某次定格包不包括它);before 是重放到这一批之前这个对象的值(新建为 None),after 是这一批写的
-    值(删除为 None);值的形状同批次文件(带 symbol)。批次不在 → KeyError。只读,不写任何文件。"""
+    值(删除为 None);值的形状同批次文件(带 symbol);drafted 只在会话代写的那一批上,是它的起草题题号。批次不在 →
+    KeyError。只读,不写任何文件。"""
     batches, _ = _load_batches(annotation_dir(cfg))
     k = next((i for i, b in enumerate(batches) if b.stem == stem), None)
     if k is None:
         raise KeyError(f"标注目录里没有批次 {stem}")
     r = _replay(batches[:k])
     b = batches[k]
-    return {"machine": b.machine, "seq": b.seq,
-            "ops": [{"kind": op["kind"], "id": op["id"], "before": r.values.get((op["kind"], op["id"])),
-                     "after": op["value"]} for op in b.ops]}
+    out = {"machine": b.machine, "seq": b.seq,
+           "ops": [{"kind": op["kind"], "id": op["id"], "before": r.values.get((op["kind"], op["id"])),
+                    "after": op["value"]} for op in b.ops]}
+    if b.drafted is not None:
+        out["drafted"] = b.drafted
+    return out
 
 
 def _machines(batches: list[_Batch]) -> dict:
@@ -555,8 +594,9 @@ def _parse_batch(path: Path, machine: str, ts: str, seq: int) -> _Batch:
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
         raise AnnotationFileError(f"批次文件读不懂: {path.name}: {e}") from None
     problems = []
-    if not isinstance(doc, dict) or set(doc) != {"schema", "data_fingerprint", "ops"} or doc["schema"] != SCHEMA:
-        problems.append(f"顶层应为 {{schema, data_fingerprint, ops}},schema 为 {SCHEMA}")
+    keys = set(doc) - {_DRAFTED_KEY} if isinstance(doc, dict) else None
+    if keys != set(_DOC_KEYS) or doc["schema"] != SCHEMA:
+        problems.append(f"顶层应为 {{schema, data_fingerprint, ops}}(会话代写的另带 drafted),schema 为 {SCHEMA}")
     else:
         if doc["data_fingerprint"] is not None and not isinstance(doc["data_fingerprint"], str):
             problems.append("data_fingerprint 应为字符串或 null")
@@ -570,17 +610,29 @@ def _parse_batch(path: Path, machine: str, ts: str, seq: int) -> _Batch:
                     problems.append(f"第 {i} 条的 ts / machine 与文件名不一致")
                 else:
                     problems += [f"第 {i} 条: {p}" for p in _op_problems(op)]
+            if _DRAFTED_KEY in doc and not problems:
+                problems += _drafted_problems(doc[_DRAFTED_KEY], doc["ops"])
     if problems:
         raise AnnotationFileError(f"批次文件读不懂: {path.name}: " + "; ".join(problems))
-    return _Batch(path.name[:-len(".json")], machine, ts, seq, doc["data_fingerprint"], tuple(doc["ops"]))
+    drafted = doc[_DRAFTED_KEY]["question"] if _DRAFTED_KEY in doc else None
+    return _Batch(path.name[:-len(".json")], machine, ts, seq, doc["data_fingerprint"], tuple(doc["ops"]), drafted)
 
 
-def _replay(batches: list[_Batch]) -> _Replay:
+def _drafted_problems(mark, ops) -> list[str]:
+    """批次顶层的会话代写标记 {question: 题号} 与这一批的形状(模块说明「会话代写的批次」)。"""
+    if not isinstance(mark, dict) or set(mark) != {"question"} or not isinstance(mark["question"], str) \
+            or not _QUESTION_RE.fullmatch(mark["question"]):
+        return [f"drafted 应为 {{question: 题号 q-<机器名>-<n>}},实为 {mark!r}"]
+    return _drafted_shape_problems(ops)
+
+
+def _replay(batches: list[_Batch], legacy: frozenset = frozenset()) -> _Replay:
     """按给定顺序(已按时间戳、机器名、序号排好)逐条重放,每条都生效。base 指向本机没有的修改 → 记 unsynced;
     否则 base 不是当时的最后一次修改 → 记冲突。
 
     base 若在本机,一定已经重放过:写它的那台机器当时有 base 所在的文件,时间戳排在那个文件之后。
-    每一批重放完,顺带认出其中的合并(_note_merges);盲看标记第一次出现时的值记进 blind。"""
+    每一批重放完,顺带认出其中的合并(_note_merges);盲看标记第一次出现时的值记进 blind;会话代写的批次(带标记的,
+    或 legacy 里点名、形状合格的那几批)记进 drafted。"""
     r = _Replay()
     present = {f"{b.stem}#{i}" for b in batches for i in range(len(b.ops))}
     for b in batches:
@@ -605,7 +657,31 @@ def _replay(batches: list[_Batch]) -> _Replay:
                 r.merged_into.pop(key[1], None)          # 写回(拆回)了:之前那次合并不再算,以后再删也不认回来
                 r.last_merge.pop(key[1], None)
         _note_merges(r, b, before)
+        if b.drafted is not None or (b.stem in legacy and not _drafted_shape_problems(b.ops)):
+            op = b.ops[0]
+            r.drafted.append({"batch": b.stem, "question": b.drafted, "kind": op["kind"], "id": op["id"],
+                              "before": before[(op["kind"], op["id"])], "after": op["value"]})
     return r
+
+
+def _legacy_drafted(cfg: dict) -> frozenset:
+    """配置 drafted_legacy 点名的旧批次(标记出现之前会话代写的,模块说明「会话代写的批次」)。"""
+    names = cfg.get("drafted_legacy") or ()
+    if isinstance(names, str) or not all(isinstance(n, str) for n in names):
+        raise ValueError(f"配置 drafted_legacy 应为批次文件名(去掉 .json)的列表,实为 {names!r}")
+    return frozenset(names)
+
+
+def _drafted_shape_problems(ops) -> list[str]:
+    """会话代写的批次的形状(模块说明「会话代写的批次」):恰好一条操作,改一个 pattern 或特征,value 不为 null。"""
+    if len(ops) != 1:
+        return [f"会话代写的批次只能有一条操作,这一批有 {len(ops)} 条"]
+    op = ops[0]
+    if op.get("kind") not in DRAFTED_KINDS:
+        return [f"会话代写的批次只改 {' / '.join(DRAFTED_KINDS)},这一条是 {op.get('kind')!r}"]
+    if op.get("value") is None:
+        return ["会话代写的批次不删对象"]
+    return []
 
 
 def _note_merges(r: _Replay, b: _Batch, before: dict) -> None:
@@ -722,10 +798,11 @@ def _merge_end(r: _Replay, fid: str) -> str | None:
     return cur
 
 
-def _state(values: dict, machine: str, data_fingerprint: str | None) -> dict:
+def _state(values: dict, machine: str, data_fingerprint: str | None, drafted: list = ()) -> dict:
     """把重放出的对象排成「状态的形状」(模块说明)。框、样本、反馈、切法记录按 kind 分到各自的键;
     feedback、annotated_cuts 键只在这只股票有这种对象时才加;一张图里各键的先后固定(_CHART_ORDER)。
-    回答记录不属于哪张图,放在顶层 replies(有才加这个键),按(pattern、题号、编号)排。"""
+    回答记录不属于哪张图,放在顶层 replies(有才加这个键),按(pattern、题号、编号)排;会话代写的批次 drafted 同样
+    有才加,按重放先后。"""
     features, patterns, replies, charts = [], [], [], {}
     for (kind, _), v in values.items():
         if v is None:
@@ -751,6 +828,8 @@ def _state(values: dict, machine: str, data_fingerprint: str | None) -> dict:
            "charts": [{k: charts[s][k] for k in _CHART_ORDER if k in charts[s]} for s in sorted(charts)]}
     if replies:
         out["replies"] = sorted(replies, key=lambda x: (x["pattern"], x["question"], _seq_key(x["id"])))
+    if drafted:
+        out["drafted"] = list(drafted)
     return out
 
 
@@ -790,14 +869,19 @@ def _local_fingerprint(cfg: dict) -> tuple[str | None, dict | None]:
 
 # ---------------------------------------------------------------- 写
 
-def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None) -> str:
+def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None, drafted: str | None = None) -> str:
     """校验一批操作 [{kind, id, base, value}],通过就在标注目录里新写一个批次文件,返回它的文件名。
 
     now:保存时刻(带时区),缺省取当前 UTC 时刻;测试用它模拟两台机器的钟。
+    drafted:会话代写定义时给起草题的题号,这一批带上会话代写的标记(模块说明「会话代写的批次」;形状不对整批拒收,
+    code bad_drafted);页面保存不给。
     没通过 → BatchRejected(一条也不写);标注目录不存在 → AnnotationDirMissing;机器名不合格 → ValueError。
     """
     adir, machine = annotation_dir(cfg), machine_name(cfg)
     reasons = _envelope_reasons(ops)
+    if not reasons and drafted is not None:
+        reasons = [_reason("bad_drafted", f"session-drafted batch: {p}", f"会话代写的批次:{p}")
+                   for p in _drafted_problems({"question": drafted}, ops)]
     if reasons:
         raise BatchRejected(reasons)
     fingerprint, _ = _local_fingerprint(cfg)
@@ -811,6 +895,7 @@ def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None) -> str:
         seq = 1 + max((b.seq for b in batches if b.machine == machine), default=0)
         name = f"{machine}-{ts}-{seq}.json"
         doc = {"schema": SCHEMA, "data_fingerprint": fingerprint,
+               **({_DRAFTED_KEY: {"question": drafted}} if drafted is not None else {}),
                "ops": [{"ts": ts, "machine": machine, **{k: op[k] for k in _OP_KEYS}} for op in ops]}
         _write_new(adir / name, json.dumps(doc, ensure_ascii=False, indent=1) + "\n")
     return name
