@@ -1,0 +1,11 @@
+# 护栏的独立核对（重放脚本之外，用 find 与 git status 另记）
+# 每行：哪次 · 哪份清单 · 跑前 sha256 · 跑后 sha256 · 行数（跑前/跑后）
+self-check · annotations · 6429eefbfe4fa5e2 · 6429eefbfe4fa5e2 · 347/347
+self-check · rounds · 6a2b2c180536bc17 · 6a2b2c180536bc17 · 91/91
+self-check · status · e3b0c44298fc1c14 · e3b0c44298fc1c14 · 0/0
+slv7 · annotations · 6429eefbfe4fa5e2 · 6429eefbfe4fa5e2 · 347/347
+slv7 · rounds · 6a2b2c180536bc17 · 6a2b2c180536bc17 · 91/91
+slv7 · status · e3b0c44298fc1c14 · e3b0c44298fc1c14 · 0/0
+
+# 清单的取法：annotations、outputs/annotation_rounds 下 find -type f -printf '%P %s %T@'（文件名、大小、修改时刻）排序；status 为主目录 git status --porcelain（两次都为空）
+# self-check 一行只覆盖那次旧 4 轮全量自检（之前在临时 clone 里的单轮试跑没另记）；slv7 那次覆盖 5 处改坏合在一起的一次与逐处各一次，共 6 次重放
