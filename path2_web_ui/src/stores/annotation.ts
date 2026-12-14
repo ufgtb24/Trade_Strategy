@@ -57,6 +57,10 @@
  * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录),
  *   删的这条行首挂的 node 对得上切法记录时,提示条多一句 annotated cut kept(lastDeletion.cutsKept);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
+ * - 答「不是」的题带出的作答(source asked)也是他的反馈(annotate/model.ts 的 isOwnFeedback):上面几样照常对它,
+ *   saveFeedback 改它时附的话可以不写,来源、题号、答法原样带着;盲看标记另用 isBlindMark 认。
+ *
+ * 题的作答(答题那一块,stores/questions.ts):saveAnswer 写一条题带出的作答或回答记录,deleteAnswer 撤回它。
  *
  * 删样本与撤销删除(spec 6.14 G4):
  * - deleteSample 可以带上几个框一起删(样本页先问「只服务它的框」要不要一并删,见 annotate/samples.ts 的
@@ -1026,6 +1030,28 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
+  /**
+   * 写一道题的作答(答题那一块,stores/questions.ts;格式见后端 store.py「题带出的作答」「回答记录」):题带出的作答
+   * (kind feedback,source 为 asked)或回答记录(kind reply)。编号此刻取定,值由调用方照编号拼好(make 给出存进操作的
+   * 值,反馈带 symbol);返回编号,没读到标注、没有机器名时为 null。一道题只留一个作答由后端把关(question_answered):
+   * 另一台机器先答了的,这一批被拒,原因进 saveError、重读标注。
+   */
+  function saveAnswer(kind: 'feedback' | 'reply', make: (id: string) => Record<string, unknown>): string | null {
+    if (!machine.value || !state.value) return null
+    const id = newId(kind === 'feedback' ? 'f' : 'r', machine.value, takeSeqs(1)[0])
+    const value = make(id)
+    commit(() => [{ kind, id, base: null, value }])
+    return id
+  }
+
+  /** 撤回一道题的作答(答题那一块刚答完那一行的 undo):删掉那条记录;已经不在了就什么都不做。 */
+  function deleteAnswer(kind: 'feedback' | 'reply', id: string): void {
+    commit((r) => {
+      const there = kind === 'feedback' ? !!findFeedback(r.state, id) : (r.state.replies ?? []).some(x => x.id === id)
+      return there ? [{ kind, id, base: baseOf(r, kind, id), value: null }] : []
+    })
+  }
+
   /** 删一条反馈;盲看标记(source 不是 picked)删不得,什么都不做。可撤。切法记录不跟着删:这条行首挂的 node
    *  对得上的(同一只股票、这条反馈的 app,annotate/headCuts.ts 的 cutsOfLines;反馈这一处不是一天)有几份记进
    *  lastDeletion.cutsKept。 */
@@ -1432,6 +1458,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
+    saveAnswer, deleteAnswer,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
   }

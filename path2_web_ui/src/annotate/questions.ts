@@ -1,0 +1,156 @@
+/**
+ * 答题那一块(左栏 questions 页)的纯函数:题的形状、哪些题还摆着、答「不是」时这一天 / 这一族的范围、作答存成什么。
+ * 不碰网络和界面;状态在 stores/questions.ts,界面在 components/QuestionList.vue。
+ *
+ * 题只经会话侧脚本写进轮次目录,后端 GET /questions 原样投影(格式见后端 path2_web/annotation/questions.py,接口,
+ * 改要先问用户)。回答由页面写进标注(格式见后端 store.py「题带出的作答」「回答记录」):
+ * - yes / no(该不该买):一条反馈这种记录,source 为 asked、question 为题号、answer 为 pos / neg;yes 是题问的那一天
+ *   (point);no 是他点的这一天(point)或这一族(family);other(题带了 about 时才有)也是 no,另带 other,必须附话;
+ *   附的一句存在 note。和他自己挑的反馈一样带 reference(这天或这一族在买的 hit 的基准 event 起止),所以只有当前 app
+ *   在题问的那天买时才答得了 yes / no / other;
+ * - drop(不问了)/ later(先放着):一条回答记录(kind reply),附的一句存在 note;任何时候都能答;
+ * - 一道题只留一个作答:标注里有这道题的作答(题带出的作答或回答记录),它就不再摆着(answeredKeys,和会话读回同一个
+ *   判法,后端 questions.answers)。
+ * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
+ * 他没标过的买点(unlabeled)的题不显示推荐;其余题带了 recommend 的,推荐的那个答法排在第一个。
+ */
+import { buyDaysOf } from '../render/fold'
+import { referenceSpans } from './feedback'
+import { idSeq, type AnnFeedback, type AnnReply, type AnnState, type FeedbackReference, type ReplyValue } from './model'
+import type { EventDict, HitDict } from '../types'
+
+/** 一道题(后端 questions.py「一道题的字段」;现在只有 buy 一种题型)。 */
+export interface Question {
+  schema: number
+  id: string
+  pattern: string
+  type: 'buy'
+  created: string
+  machine: string
+  rank: number
+  round?: string
+  text?: string
+  symbol: string
+  date: string
+  unlabeled: boolean
+  about?: string
+  recommend?: 'yes' | 'no'
+}
+
+/** 页面上的五种答法。 */
+export type QuestionChoice = 'yes' | 'no' | 'other' | 'drop' | 'later'
+/** 答 no / other 时的范围。 */
+export type QuestionScope = 'point' | 'family'
+
+/** 首屏摆开几道(其余折起;待验证)。 */
+export const FIRST_SCREEN = 5
+
+/** 一道题的键:pattern 加题号(题号只在一个 pattern 里唯一)。 */
+export const questionKey = (pattern: string, id: string): string => `${pattern}\u0000${id}`
+
+/** 标注里已有作答的题(题带出的作答与回答记录),键见 questionKey。 */
+export function answeredKeys(state: AnnState | null): Set<string> {
+  const out = new Set<string>()
+  if (!state) return out
+  for (const c of state.charts) {
+    for (const f of c.feedback ?? []) if (f.source === 'asked' && f.question) out.add(questionKey(f.pattern, f.question))
+  }
+  for (const r of state.replies ?? []) out.add(questionKey(r.pattern, r.question))
+  return out
+}
+
+/** 还摆着的题:没有作答的,按 rank、摆题时刻、题号排。 */
+export function openQuestions(questions: readonly Question[], state: AnnState | null): Question[] {
+  const done = answeredKeys(state)
+  return questions.filter(q => !done.has(questionKey(q.pattern, q.id))).sort((a, b) =>
+    a.rank - b.rank || (a.created < b.created ? -1 : a.created > b.created ? 1 : 0)
+    || idSeq(a.id) - idSeq(b.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+}
+
+/** 答法按钮的先后:yes、no(带了 about 再加 other);带了推荐(且不是没标过的买点)时推荐的那个排第一。 */
+export function choiceOrder(q: Question): ('yes' | 'no' | 'other')[] {
+  const base: ('yes' | 'no' | 'other')[] = q.about ? ['yes', 'no', 'other'] : ['yes', 'no']
+  const rec = shownRecommend(q)
+  return rec ? [rec, ...base.filter(c => c !== rec)] : base
+}
+
+/** 页面上显示的推荐:没标过的买点的题一律不显示。 */
+export function shownRecommend(q: Question): 'yes' | 'no' | null {
+  return q.unlabeled ? null : q.recommend ?? null
+}
+
+/** 题问的那天在当前 app 下:这一天(point)、这一族(family)的范围与基准 event 起止;那天不买时 point 为 null,
+ *  取不出一族时 family 为 null。refNode 是 mapping 声明的基准 node(没声明时取不出 reference,也为 null)。
+ *  这一族:买点日含这天的第一个 hit 所在的那一族(hits 行里起点相同的那些 hit),范围是这一族全部买点日的首尾,
+ *  起点 family_start 是这一族的起点日期(同侧栏选中一族时打开面板的取法,stores/feedback.ts 的 selTarget)。 */
+export interface BuyRanges {
+  point: { start: string; end: string; reference: FeedbackReference } | null
+  family: { start: string; end: string; family_start: string; reference: FeedbackReference } | null
+}
+
+export function buyRanges(hits: readonly HitDict[], events: readonly EventDict[], endNode: string | null | undefined,
+                          dates: readonly string[], date: string, refNode: string | null): BuyRanges {
+  const none: BuyRanges = { point: null, family: null }
+  const day = dates.indexOf(date)
+  if (day < 0 || refNode === null) return none
+  const byId = new Map(events.map(e => [e.instance_id, e]))
+  const buying = hits.filter(h => buyDaysOf(h, byId, endNode).includes(day))
+  if (!buying.length) return none
+  const spans = referenceSpans(buying, events, refNode, dates)
+  if (!spans.length) return none
+  const point = { start: date, end: date, reference: { node: refNode, spans } }
+  const fam = hits.filter(h => h.start_idx === buying[0].start_idx)
+  const days = fam.flatMap(h => buyDaysOf(h, byId, endNode))
+  const famSpans = referenceSpans(fam, events, refNode, dates)
+  const start = dates[Math.min(...days)], end = dates[Math.max(...days)], famStart = dates[buying[0].start_idx]
+  const family = start && end && famStart && famSpans.length
+    ? { start, end, family_start: famStart, reference: { node: refNode, spans: famSpans } } : null
+  return { point, family }
+}
+
+/** 一次作答的草稿:点了哪个答法、范围、附的一句。 */
+export interface AnswerDraft { choice: QuestionChoice | null; scope: QuestionScope | null; note: string }
+
+/** 存不了的原因:choice 没点答法;scope 答 no / other 没点这一天 / 这一族;note 答 other 没写是什么毛病;
+ *  not_bought 当前 app 不在题问的那天买(或这张图还没在 compare 里打开),答不了 yes / no / other;
+ *  no_family 点了这一族、却取不出这一族。 */
+export type AnswerProblem = 'choice' | 'scope' | 'note' | 'not_bought' | 'no_family'
+
+export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): AnswerProblem[] {
+  if (d.choice === null) return ['choice']
+  if (d.choice === 'drop' || d.choice === 'later') return []
+  const out: AnswerProblem[] = []
+  if (!ranges?.point) out.push('not_bought')
+  if (d.choice !== 'yes') {
+    if (d.scope === null) out.push('scope')
+    else if (d.scope === 'family' && ranges?.point && !ranges.family) out.push('no_family')
+  }
+  if (d.choice === 'other' && !d.note.trim()) out.push('note')
+  return out
+}
+
+/** 题带出的作答(yes / no / other;条件已满足时调用):状态里的反馈形状(不带 symbol,存时经 feedbackValue 带上)。
+ *  附的一句去掉首尾空白,空的不带。 */
+export function askedFeedback(q: Question, d: AnswerDraft, ranges: BuyRanges,
+                              origin: { id: string; app_id: string; app_ver: string }): AnnFeedback {
+  const fam = d.choice !== 'yes' && d.scope === 'family' ? ranges.family! : null
+  const range = fam ?? ranges.point!
+  const fb: AnnFeedback = {
+    id: origin.id, pattern: q.pattern, app_id: origin.app_id, app_ver: origin.app_ver,
+    start: range.start, end: range.end, target: fam ? 'family' : 'point', source: 'asked',
+    answer: d.choice === 'yes' ? 'pos' : 'neg', reference: range.reference, question: q.id,
+  }
+  const note = d.note.trim()
+  if (note) fb.note = note
+  if (fam) fb.family_start = fam.family_start
+  if (d.choice === 'other') fb.other = true
+  return fb
+}
+
+/** 回答记录(drop / later)的值。 */
+export function replyOf(q: Question, d: AnswerDraft, id: string): AnnReply {
+  const r: AnnReply = { id, pattern: q.pattern, question: q.id, value: d.choice as ReplyValue }
+  const note = d.note.trim()
+  if (note) r.note = note
+  return r
+}

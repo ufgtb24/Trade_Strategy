@@ -5,6 +5,7 @@ import type {
   FeedbackStatusResp,
 } from './types'
 import type { AnnOp, AnnRead } from './annotate/model'
+import type { Question } from './annotate/questions'
 import type { Bi } from './i18n/tipText'
 // Task 10 · ParamsChip(及 Task 11 抽屉)按 `from '../api'` 消费 diff 响应类型,故随 getParamsDiff 一并重导出。
 export type { ParamsDiffResp }
@@ -61,6 +62,10 @@ export function getMappings(): Promise<AppMapping[]> {
  *  行情目录不在时 503(抛 HttpError)。 */
 export function getFeedbackStatus(pattern: string): Promise<FeedbackStatusResp> {
   return getJson(`/feedback/status?pattern=${encodeURIComponent(pattern)}`)
+}
+/** annotation-round 摆在轮次目录里的全部题(GET /questions,只读;格式见 annotate/questions.ts):problems 是读不出的文件。 */
+export function getQuestions(): Promise<{ questions: Question[]; problems: string[] }> {
+  return getJson('/questions')
 }
 /** 当前标注:全部批次文件重放出的状态,连同冲突、指纹比对、revs、next_seq(GET /annotations)。 */
 export function getAnnotations(): Promise<AnnRead> {

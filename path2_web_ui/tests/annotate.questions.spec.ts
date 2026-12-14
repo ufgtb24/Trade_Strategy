@@ -1,0 +1,122 @@
+/**
+ * 答题那一块的纯函数(src/annotate/questions.ts):哪些题还摆着、怎么排、答法的先后与推荐、答「不是」时这一天 / 这一族的
+ * 范围、存不了的原因、作答存成什么(和后端 path2_web/annotation/store.py「题带出的作答」「回答记录」同一形状)。
+ */
+import { describe, it, expect } from 'vitest'
+import {
+  answerProblems, answeredKeys, askedFeedback, buyRanges, choiceOrder, openQuestions, replyOf, shownRecommend,
+  type AnswerDraft, type Question,
+} from '../src/annotate/questions'
+import type { AnnState } from '../src/annotate/model'
+import type { EventDict, HitDict } from '../src/types'
+
+const q = (id: string, extra: Partial<Question> = {}): Question => ({
+  schema: 1, id, pattern: 'new_step', type: 'buy', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 1,
+  symbol: 'AAA', date: '2025-01-08', unlabeled: false, ...extra,
+})
+const state = (extra: Partial<AnnState> = {}): AnnState => ({
+  machine: 'pc', data_fingerprint: null, features: [], patterns: [], charts: [], ...extra,
+})
+
+describe('摆着的题', () => {
+  it('有作答(题带出的作答或回答记录)的不再摆;别的 pattern 同号的题照摆;按 rank、摆题时刻、题号排', () => {
+    const qs = [q('q-pc-1', { rank: 2 }), q('q-pc-2'), q('q-pc-3', { created: '2026-12-14T09:00:00Z' }), q('q-pc-10'),
+                q('q-pc-4'), q('q-pc-5'), q('q-pc-1', { pattern: 'bb' })]
+    const st = state({
+      charts: [{ symbol: 'AAA', boxes: [], samples: [], feedback: [
+        { id: 'f-pc-9', pattern: 'new_step', app_id: 'a', app_ver: 'v', start: '2025-01-08', end: '2025-01-08',
+          target: 'point', source: 'asked', answer: 'pos', question: 'q-pc-4' },
+        { id: 'f-pc-8', pattern: 'new_step', app_id: 'a', app_ver: 'v', start: '2025-01-08', end: '2025-01-08',
+          target: 'point', source: 'picked', note: '自己挑的不算作答' },
+      ] }],
+      replies: [{ id: 'r-pc-7', pattern: 'new_step', question: 'q-pc-5', value: 'later' }],
+    })
+    expect([...answeredKeys(st)].length).toBe(2)
+    expect(openQuestions(qs, st).map(x => `${x.pattern}/${x.id}`))
+      .toEqual(['new_step/q-pc-3', 'bb/q-pc-1', 'new_step/q-pc-2', 'new_step/q-pc-10', 'new_step/q-pc-1'])
+    expect(openQuestions(qs, null)).toHaveLength(7)
+  })
+})
+
+describe('答法的先后与推荐', () => {
+  it('带了 about 才有 other;推荐的排第一;没标过的买点不显示推荐', () => {
+    expect(choiceOrder(q('a'))).toEqual(['yes', 'no'])
+    expect(choiceOrder(q('a', { about: '放量够不够' }))).toEqual(['yes', 'no', 'other'])
+    expect(choiceOrder(q('a', { about: '放量够不够', recommend: 'no' }))).toEqual(['no', 'yes', 'other'])
+    expect(shownRecommend(q('a', { recommend: 'no' }))).toBe('no')
+    expect(shownRecommend(q('a', { unlabeled: true, recommend: 'no' }))).toBeNull()
+    expect(choiceOrder(q('a', { unlabeled: true, recommend: 'no' }))).toEqual(['yes', 'no'])
+  })
+})
+
+// 容器 plateau 引用 step / today;买点 node = plateau.today,基准 node = step。
+// 一族(起点 0):阶跃到 2、今天 4;阶跃到 2、今天 5～6。另一族(起点 1):阶跃到 3、今天 6。
+const ev = (node: string, s: number, e: number, idx = 0, child_refs: Record<string, string[]> = {}): EventDict =>
+  ({ instance_id: `${node}_${s}_${e}#${idx}`, node_id: node, instance_idx: idx, start_idx: s, end_idx: e, child_refs })
+const S2 = ev('step', 2, 2), S3 = ev('step', 3, 3), T4 = ev('today', 4, 4), T6 = ev('today', 5, 6), U6 = ev('today', 6, 6)
+const P4 = ev('plateau', 0, 4, 0, { step: [S2.instance_id], today: [T4.instance_id] })
+const P6 = ev('plateau', 0, 6, 0, { step: [S2.instance_id], today: [T6.instance_id] })
+const Q6 = ev('plateau', 1, 6, 0, { step: [S3.instance_id], today: [U6.instance_id] })
+const hit = (id: string, p: EventDict): HitDict => ({
+  hit_id: id, start_idx: p.start_idx, end_idx: p.end_idx, node_index: { plateau: p.instance_id }, children: [] })
+const EVENTS = [S2, S3, T4, T6, U6, P4, P6, Q6]
+const HITS = [hit('h4', P4), hit('h6', P6), hit('k6', Q6)]
+const DATES = ['2025-01-02', '2025-01-03', '2025-01-06', '2025-01-07', '2025-01-08', '2025-01-09', '2025-01-10']
+const ranges = (date: string, ref: string | null = 'step') => buyRanges(HITS, EVENTS, 'plateau.today', DATES, date, ref)
+
+describe('这一天 / 这一族的范围', () => {
+  it('这一天:那天在买的 hit 的基准 event 起止;这一族:第一个在买的 hit 那一族的全部买点日、起点', () => {
+    expect(ranges('2025-01-08')).toEqual({
+      point: { start: '2025-01-08', end: '2025-01-08', reference: { node: 'step', spans: [['2025-01-06', '2025-01-06']] } },
+      family: { start: '2025-01-08', end: '2025-01-10', family_start: '2025-01-02',
+                reference: { node: 'step', spans: [['2025-01-06', '2025-01-06']] } },
+    })
+    // 01-10 两族都在买:这一天收两段;这一族取第一个在买的(起点 0 那族)
+    const r = ranges('2025-01-10')
+    expect(r.point?.reference.spans).toEqual([['2025-01-06', '2025-01-06'], ['2025-01-07', '2025-01-07']])
+    expect(r.family?.family_start).toBe('2025-01-02')
+  })
+
+  it('那天不买、不是交易日、没声明基准 node:都取不出', () => {
+    expect(ranges('2025-01-07')).toEqual({ point: null, family: null })
+    expect(ranges('2025-01-04')).toEqual({ point: null, family: null })
+    expect(ranges('2025-01-08', null)).toEqual({ point: null, family: null })
+  })
+})
+
+describe('存不了的原因与存成什么', () => {
+  const d = (extra: Partial<AnswerDraft>): AnswerDraft => ({ choice: null, scope: null, note: '', ...extra })
+  const r8 = ranges('2025-01-08')
+
+  it('没点答法;no / other 没点这一天 / 这一族;other 没写话;那天不买时答不了 yes / no,drop / later 照样能存', () => {
+    expect(answerProblems(d({}), r8)).toEqual(['choice'])
+    expect(answerProblems(d({ choice: 'yes' }), r8)).toEqual([])
+    expect(answerProblems(d({ choice: 'no' }), r8)).toEqual(['scope'])
+    expect(answerProblems(d({ choice: 'no', scope: 'family' }), r8)).toEqual([])
+    expect(answerProblems(d({ choice: 'other', scope: 'point' }), r8)).toEqual(['note'])
+    expect(answerProblems(d({ choice: 'other', scope: 'point', note: '是派发' }), r8)).toEqual([])
+    expect(answerProblems(d({ choice: 'yes' }), null)).toEqual(['not_bought'])
+    expect(answerProblems(d({ choice: 'no', scope: 'point' }), ranges('2025-01-07'))).toEqual(['not_bought'])
+    expect(answerProblems(d({ choice: 'drop' }), null)).toEqual([])
+    expect(answerProblems(d({ choice: 'later', note: '等改切法' }), null)).toEqual([])
+  })
+
+  it('yes 是那一天;no 点这一族存成 family;other 另带 other;附话去首尾空白、空的不带;drop / later 是回答记录', () => {
+    const o = { id: 'f-pc-3', app_id: 'new_step', app_ver: 'v1' }
+    expect(askedFeedback(q('q-pc-1'), d({ choice: 'yes', note: '  ' }), r8, o)).toEqual({
+      id: 'f-pc-3', pattern: 'new_step', app_id: 'new_step', app_ver: 'v1', start: '2025-01-08', end: '2025-01-08',
+      target: 'point', source: 'asked', answer: 'pos', reference: r8.point!.reference, question: 'q-pc-1',
+    })
+    expect(askedFeedback(q('q-pc-1'), d({ choice: 'no', scope: 'family', note: ' 派发了 ' }), r8, o)).toEqual({
+      id: 'f-pc-3', pattern: 'new_step', app_id: 'new_step', app_ver: 'v1', start: '2025-01-08', end: '2025-01-10',
+      target: 'family', source: 'asked', answer: 'neg', reference: r8.family!.reference, question: 'q-pc-1',
+      note: '派发了', family_start: '2025-01-02',
+    })
+    const other = askedFeedback(q('q-pc-1'), d({ choice: 'other', scope: 'point', note: '是派发' }), r8, o)
+    expect([other.target, other.answer, other.other, other.note]).toEqual(['point', 'neg', true, '是派发'])
+    expect(replyOf(q('q-pc-2'), d({ choice: 'later', note: '等改切法' }), 'r-pc-4'))
+      .toEqual({ id: 'r-pc-4', pattern: 'new_step', question: 'q-pc-2', value: 'later', note: '等改切法' })
+    expect(replyOf(q('q-pc-2'), d({ choice: 'drop' }), 'r-pc-4'))
+      .toEqual({ id: 'r-pc-4', pattern: 'new_step', question: 'q-pc-2', value: 'drop' })
+  })
+})
