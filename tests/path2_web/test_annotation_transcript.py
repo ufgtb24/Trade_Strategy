@@ -164,6 +164,8 @@ def test_question_answer_wait_and_rejection(tmp_path):
         _result("r3", "2026-12-14T07:16:05Z", "b2", "Exit code 2\nls: cannot access 'x'", is_error=True),
     ])
     text = "\n".join(_lines([f]))
+    assert "ls: cannot access" not in text                      # 报错缺省只列头一行
+    assert "ls: cannot access 'x'" in "\n".join(_lines([f], full=(1, 5, 6)))   # --full 列全文,好照抄
     assert "[1:1] 会话·选择题: 问 1:阶跃该不该收在最高点？" in text
     assert "选项「改切法 (推荐)」:接进阶跃" in text
     assert "[1:2] 他·作答([1:1] 那道,隔 13 小时 10 分): 问 1 → 点了选项「改切法 (推荐)」" in text
