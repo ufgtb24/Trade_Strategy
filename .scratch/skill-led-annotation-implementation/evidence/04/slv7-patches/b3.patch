@@ -1,0 +1,13 @@
+diff --git a/path2_web/annotation/match.py b/path2_web/annotation/match.py
+index 5763f4da..93a2be14 100644
+--- a/path2_web/annotation/match.py
++++ b/path2_web/annotation/match.py
+@@ -196,8 +196,6 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
+             POS_SAMPLE: sorted(open_days & pos)}
+     if days["in_range"] or days["upheld"]:
+         return "matched", days
+-    if days["unjudged"]:
+-        return "unjudged", days
+     if target != "family" and not fb.get("reference"):
+         return "unmatched", days
+     spans = reference_spans_with_cuts(fb, buys, cuts)
