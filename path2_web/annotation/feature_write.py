@@ -209,12 +209,12 @@ def _conversation_problems(head: str, src: Source, transcripts: Sequence[Path]) 
     for q in src.quotes:
         got = verbatim.check_quote(transcripts, q)
         if not got.found:
-            out.append(f"{head}:「{q}」{got.problem}")
+            out.append(f"{head}：「{q}」{got.problem}")
             continue
         days = sorted({d for d in map(_said_on, got.locations) if d})
         if src.date not in days:
-            out.append(f"{head}:「{q}」是 {'、'.join(days) or '哪天说的认不出'} 说的,出处日期写成了 {src.date}"
-                       "(写他说这话的那天,不写记下它的那天)")
+            out.append(f"{head}：「{q}」是 {'、'.join(days) or '哪天说的认不出'} 说的，出处日期写成了 {src.date}"
+                       "（写他说这话的那天，不写记下它的那天）")
     return out
 
 

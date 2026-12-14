@@ -29,6 +29,12 @@ from path2_web.annotation import feature_write as FW
 from path2_web.annotation import store
 from tests.path2_web import draft_helpers as H
 
+@pytest.fixture(autouse=True)
+def _no_session(monkeypatch):
+    """不读跑测试那个 Claude Code 会话的对话记录(写定义脚本缺省会带上它)。"""
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+
+
 _SCRIPT = Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts/write_feature_definition.py"
 _spec = importlib.util.spec_from_file_location("annotation_round_write_feature_definition", _SCRIPT)
 script = importlib.util.module_from_spec(_spec)
