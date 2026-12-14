@@ -3,7 +3,7 @@
  * 不碰网络和界面;记录形状见 annotate/model.ts 的 AnnFeedback,读写与面板状态见 stores/feedback.ts。
  *
  * - 同范围查重(findSameRange):这只股票、这个 pattern 已有 start、end 完全相同的反馈时,面板直接打开那条;
- *   只认用户自己挑的(source = picked),盲看标记创建后不可改,不拿来打开;
+ *   只认用户的反馈(isOwnFeedback),盲看标记创建后不可改,不拿来打开;
  * - 范围里的正样本(posSamplesInside):这只股票上当前 pattern 的 pos 样本,样本日落在 [start, end] 里。
  *   面板与记号悬停提示 `pos sample inside`,不拦;
  * - 买点日(buyDatesIn / hitsBuyingIn):hit 的买点日按 eval_meta 的买点 node 取(render/fold.ts 的 buyDaysOf,
@@ -57,7 +57,7 @@ import { TRAIN_END } from './directLinks'
 import { recordMentionLines } from './exits'
 import { mentions, trimName, type MentionFeature, type MentionState } from './mentions'
 import {
-  copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, lineText, linesNodes, linesNote, type AnnChart, type AnnRead,
+  copyAnnLine, copyNoteExits, copyReference, cutSpan, idSeq, isOwnFeedback, lineText, linesNodes, linesNote, type AnnChart, type AnnRead,
   type AnnCut, type AnnFeature, type AnnFeedback, type AnnLine, type AnnSample, type FeedbackReference, type FeedbackTarget,
   type NoteExit,
 } from './model'
@@ -108,11 +108,11 @@ export type FeedbackProblem =
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-/** 同范围查重:这只股票上这个 pattern 已有 start、end 完全相同、用户自己挑的反馈就给出它,没有为 null。 */
+/** 同范围查重:这只股票上这个 pattern 已有 start、end 完全相同、用户的反馈就给出它,没有为 null。 */
 export function findSameRange(chart: AnnChart | null | undefined, pattern: string | null,
                               start: string, end: string): AnnFeedback | null {
   if (!chart || pattern === null) return null
-  return chart.feedback?.find(f => f.source === 'picked' && f.pattern === pattern
+  return chart.feedback?.find(f => isOwnFeedback(f) && f.pattern === pattern
                                    && f.start === start && f.end === end) ?? null
 }
 
@@ -265,11 +265,12 @@ function referenceOk(r: FeedbackReference): boolean {
 }
 
 /** 保存条件(同后端校验):返回没满足的地方,空数组即可以存。editing 为真表示改一条已有反馈的 note、node、issue
- *  (以前存下的反馈可能没有 reference,改的时候照样存得进);新建的、拖边改起止的按 editing 为假查(必须带)。 */
-export function saveProblems(d: FeedbackDraft, editing = false): FeedbackProblem[] {
+ *  (以前存下的反馈可能没有 reference,改的时候照样存得进);新建的、拖边改起止的按 editing 为假查(必须带)。
+ *  noteOptional 为真表示改的是题带出的作答(答「不是」的那条):附的话本来就可以不写,不查 note。 */
+export function saveProblems(d: FeedbackDraft, editing = false, noteOptional = false): FeedbackProblem[] {
   const out: FeedbackProblem[] = []
   const picked = d.lines ? linesNodes(d.lines) : d.nodes ?? []
-  if (d.lines ? !d.lines.some(l => lineText(l).trim()) : !(d.note ?? '').trim()) out.push('note')
+  if (!noteOptional && (d.lines ? !d.lines.some(l => lineText(l).trim()) : !(d.note ?? '').trim())) out.push('note')
   if (picked.some(s => typeof s !== 'string' || s === '') || new Set(picked).size !== picked.length) out.push('nodes')
   const datesOk = DATE_RE.test(d.start) && DATE_RE.test(d.end)
   if (!datesOk || d.start > d.end) out.push('range')
@@ -394,7 +395,7 @@ export interface IssueGroup {
 
 /** 一条反馈属于哪个 issue:记录上的 issue 值;不带的(以及盲看标记)用自己的编号,自成一组。 */
 export function issueKey(fb: Pick<AnnFeedback, 'id' | 'issue' | 'source'>): string {
-  return fb.source === 'picked' && fb.issue ? fb.issue : fb.id
+  return isOwnFeedback(fb) && fb.issue ? fb.issue : fb.id
 }
 
 /** 按 issue 分组:组的先后照各组第一处在 rows 里的先后,组内各处照 rows 里的先后;内容取组里第一处的。 */
@@ -405,7 +406,7 @@ export function issueGroups(rows: readonly FeedbackRow[]): IssueGroup[] {
     const key = issueKey(f)
     const g = byKey.get(key)
     if (g) g.rows.push(r)
-    else byKey.set(key, { key, issue: f.source === 'picked' ? f.issue ?? null : null,
+    else byKey.set(key, { key, issue: isOwnFeedback(f) ? f.issue ?? null : null,
                           note: f.note ?? '', nodes: [...(f.nodes ?? [])], note_exits: copyNoteExits(f.note_exits ?? []),
                           rows: [r] })
   }
@@ -413,12 +414,12 @@ export function issueGroups(rows: readonly FeedbackRow[]): IssueGroup[] {
 }
 
 /**
- * 面板里可挑的 issue:rows 是当前 pattern 的全部反馈(跨股票);只取用户自己挑的、旧形状的各组(一行一行写的
+ * 面板里可挑的 issue:rows 是当前 pattern 的全部反馈(跨股票);只取用户的反馈里旧形状的各组(一行一行写的
  * 新形状不带顶层 issue,共享挂在行上,不在这里挑),去掉「只有 selfId 这一处自己」的那一组(没有别的处可共享)。
  * 最近用过的在前:按组内各处编号序号的最大值从大到小(待验证),同值按组键。
  */
 export function issueChoices(rows: readonly FeedbackRow[], selfId: string | null = null): IssueGroup[] {
-  const groups = issueGroups(rows.filter(r => r.feedback.source === 'picked' && !r.feedback.lines))
+  const groups = issueGroups(rows.filter(r => isOwnFeedback(r.feedback) && !r.feedback.lines))
     .filter(g => g.rows.some(r => r.feedback.id !== selfId))
   const recent = (g: IssueGroup) => Math.max(...g.rows.map(r => idSeq(r.feedback.id)))
   return groups.sort((a, b) => recent(b) - recent(a) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
@@ -490,7 +491,7 @@ export function needsIssueChoice(draft: IssueContent, group: IssueGroup | null, 
 }
 
 /**
- * 图上记号悬停的 `shared: n places`:每条反馈和几处共享(连同它自己;rows 是当前 pattern 里用户自己挑的反馈)。
+ * 图上记号悬停的 `shared: n places`:每条反馈和几处共享(连同它自己;rows 是当前 pattern 里用户的反馈)。
  * 旧形状是它的 issue 有几处;一行一行写的,共享挂在行上,取它带共享标识的各行里共享的处数最多的那一行
  * (同面板 panelPlaces 取最多);不共享为 1。
  */

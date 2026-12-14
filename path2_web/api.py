@@ -29,7 +29,7 @@ from path2_web import scan as scan_mod
 from path2_web.app_run import (BarsUnavailable, NoDataDir, NoSymbol, app_buys, load_bars,
                                require_eval_meta, run_app)
 from path2_web.app_version import app_ver
-from path2_web.config import finder_settings, train_segment
+from path2_web.config import finder_settings, rounds_dir, train_segment
 from path2_web.data import TRAIN_END, list_symbols, serialize_ohlc, slice_window
 from path2_web.diagnose import diagnose_symbol, derive_response, Query
 from path2_web.finder import Finder, random_window
@@ -43,6 +43,7 @@ from path2_web.annotation import membership as annotation_membership
 from path2_web.annotation import match as annotation_match
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation import store as annotation_store
+from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation import standardized
 from path2_web.annotation.changes import pattern_changes
 from path2_web.config import view_dataset_dir
@@ -840,6 +841,17 @@ def build_router(*, registry, config_path, get_config, set_config,
         except (OSError, ValueError) as e:
             raise _annotation_failure(e) from None
 
+    @router.get("/questions")
+    def questions_read():
+        """annotation-round 摆在轮次目录里的全部题(path2_web/annotation/questions.py,只读投影;题只经会话侧脚本写):
+        {questions: [题…], problems: [读不出的文件「位置：原因」…], problems_bi: [同一条的悬停两版…]}。questions 按
+        pattern、rank、摆题时刻、题号排,答没答由页面照标注里的作答判(同一份判法见 questions.answers),这里不筛。
+        problems_bi 里原因是逐字段的形状原话,两版原样(同保存被拒里的形状校验原话,path2_web/tip_text.py),只有分隔
+        换成各自那种语言的;外面那层说明由页面加。轮次目录取配置的 rounds_dir,不存在就是一道也没有。"""
+        r = annotation_questions.read(rounds_dir(get_config()))
+        return {"questions": r.questions, "problems": r.problems,
+                "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
+
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。
 
@@ -877,7 +889,8 @@ def build_router(*, registry, config_path, get_config, set_config,
 
     @router.get("/feedback/status")
     def get_feedback_status(pattern: str):
-        """这个 pattern 的全部反馈(source 为 picked 的;盲看标记不在内)在当前 app 下的状态。
+        """这个 pattern 的全部反馈(source 为 picked 的,和题带出的作答里答「不是」的 asked;盲看标记、答「是」的
+        作答不在内)在当前 app 下的状态。
 
         当前 app = 写了这个 pattern、没有问题的那个 mapping 的 app;找不到(没有、几个 app 都写了、mapping 有问题,
         含没写基准 node reference、或它指向不存在的 node)→ {app: null, app_ver: null, items: [], reason: 原因}。
@@ -923,7 +936,7 @@ def build_router(*, registry, config_path, get_config, set_config,
         except (OSError, ValueError) as e:
             raise _annotation_failure(e) from None
         fbs = [(c["symbol"], fb) for c in state["charts"] for fb in c.get("feedback", [])
-               if fb["pattern"] == pattern and fb["source"] == "picked"]
+               if fb["pattern"] == pattern and annotation_store.own_feedback(fb)]
         pos_days = {c["symbol"]: {s["date"] for s in c["samples"]
                                   if s["pattern"] == pattern and s["judgment"] == "pos"}
                     for c in state["charts"]}   # 每只股票上这个 pattern 的正样本日

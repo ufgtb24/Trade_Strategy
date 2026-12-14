@@ -3,10 +3,11 @@
     <nav class="tabs" role="tablist">
       <button v-for="t in FINDER_TABS" :key="t" type="button" role="tab"
               :class="['tab', { on: finder.tab === t }]" :aria-selected="finder.tab === t"
-              :data-testid="`finder-tab-${t}`" :title="tipText(TAB_HINT[t])" @click="finder.setTab(t)">{{ t }}</button>
+              :data-testid="`finder-tab-${t}`" :title="tipText(TAB_HINT[t])" @click="finder.setTab(t)">{{ t }}<span
+              v-if="t === 'questions' && qs.shown.length" class="count" data-testid="questions-count">{{ qs.shown.length }}</span></button>
     </nav>
 
-    <!-- 三页各是一个滚动区,只显示当前页:左栏的内容全宽按当前页定(左栏抽屉见 LeftPanel.vue,换到内容更窄的页
+    <!-- 四页各是一个滚动区,只显示当前页:左栏的内容全宽按当前页定(左栏抽屉见 LeftPanel.vue,换到内容更窄的页
          露出宽度跟着缩)。切页签、切到 scan 档、收起左栏都只藏不拆:滚动位置、rally 的排序都留着 -->
     <div class="pages">
       <div v-show="finder.tab === 'rally'" ref="rallyEl" class="page" data-testid="finder-page-rally">
@@ -97,6 +98,10 @@
           </tbody>
         </table>
       </div>
+
+      <div v-show="finder.tab === 'questions'" class="page" data-testid="finder-page-questions">
+        <QuestionList />
+      </div>
     </div>
 
     <!-- 悬停 patterns 一格:列出算进来的样本 -->
@@ -115,12 +120,13 @@
 
 <script setup lang="ts">
 /**
- * 标注三档(annotate / compare / app)的左栏:找图清单,三页 rally / random / charts(状态在 stores/finder.ts,
+ * 标注三档(annotate / compare / app)的左栏:找图清单,四页 rally / random / charts / questions(状态在 stores/finder.ts,
  * 每行标过什么在 annotate/finderList.ts)。
  * - rally:训练段里的大涨段清单,按 symbol / date / rise 排(点表头切换,再点反向);每行写这张图窗里标过的
  *   pattern 名和框数,悬停 pattern 名一格列出算进来的样本;
  * - random:这次用顶栏 random 抽过的图,按抽的先后;每行同样写标过什么;
- * - charts:全部标过的股票,一只一行,写 pattern 名、正负样本数、框数。
+ * - charts:全部标过的股票,一只一行,写 pattern 名、正负样本数、框数;
+ * - questions:答题那一块(components/QuestionList.vue),页签上带还没答的道数;PageUp / PageDown 挨个开题。
  * 点一行,或在当前页签上按 PageUp / PageDown 挨个翻,换到那张图;换图不换档(view.openFromFinder)。
  * 焦点在任何输入框(单行、多行)、下拉框里时翻页键不切(守卫同 Delete 删框,另加自绘下拉的菜单开着时);
  * scan 档里左栏换成扫描列表,这里的翻页键不接。不带「敲字母搜股票」,搜股票用顶栏 symbol。
@@ -133,6 +139,8 @@ import { FINDER_TABS, useFinderStore, type FinderTab, type RallyStatus } from '.
 import { chartsBySymbol, chartsRows, marksInWindow, stepIndex, type Marks } from '../annotate/finderList'
 import { RALLY_SORT_KEYS, formatRise, sortRally, type RallySortKey } from '../annotate/rallyList'
 import PatternNames from './PatternNames.vue'
+import QuestionList from './QuestionList.vue'
+import { useQuestionsStore } from '../stores/questions'
 import { focusBlocksKeys } from './keyGuard'
 import type { RallyItem, RandomWindow, ViewWindow } from '../types'
 import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -140,6 +148,7 @@ import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
 const view = useViewStore()
 const ann = useAnnotationStore()
 const finder = useFinderStore()
+const qs = useQuestionsStore()
 
 const TAB_HINT: Record<FinderTab, Bi> = {
   rally: bi('list of big rallies in the 训练段; click a row to open the chart just before that rise',
@@ -147,6 +156,9 @@ const TAB_HINT: Record<FinderTab, Bi> = {
   random: bi("charts picked with the top bar's random this time, in the order picked; cleared on refresh",
              '这次用顶栏 random 抽过的图，按抽的先后；刷新就清空'),
   charts: bi('every symbol you have annotated (drew a box or placed a sample)', '全部标过的股票（画了框或放了 sample）'),
+  questions: bi('questions annotation-round put here for you, the most urgent first; the number is how many wait for an answer. '
+                + 'Click one to open its chart and answer it there; unanswered ones stay here across rounds',
+                'annotation-round 摆给你的题，最要紧的在前；数字是还没答的道数。点一道打开它的图、就地答；没答的跨轮一直在这里'),
 }
 const RALLY_HINT: Record<RallyStatus, Bi | null> = {
   idle: bi('the big-rally list is not fetched yet', '还没取大涨段清单'),
@@ -239,6 +251,11 @@ function currentPage(): { n: number; cur: number; open: (i: number) => void; el:
     return { n: randomRows.value.length, cur: randomCur.value, open: i => openRandom(randomRows.value[i].draw),
              el: randomEl.value }
   }
+  if (finder.tab === 'questions') {
+    const rows = qs.visible
+    const cur = rows.findIndex(qs.isCurrent)
+    return { n: rows.length, cur, open: i => void qs.select(rows[i]), el: null }
+  }
   return { n: chartRows.value.length, cur: chartsCur.value, open: i => view.openFromFinder(chartRows.value[i].symbol),
            el: chartsEl.value }
 }
@@ -270,6 +287,7 @@ function onPageKey(e: KeyboardEvent) {
 
 onMounted(() => {
   void finder.loadRally()
+  void qs.refresh()
   document.addEventListener('keydown', onPageKey)
 })
 onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey))
@@ -290,6 +308,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey))
   background: none; color: var(--ink-off); cursor: pointer; font-family: var(--mono); font-size: 12px;
 }
 .tab.on { color: var(--ink); border-bottom-color: var(--ink); }
+.count { margin-left: 4px; padding: 0 3px; border: 1px solid currentColor; border-radius: 2px; font-size: 11px; }
 .pages { flex: 1; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / auto; }
 .page { grid-area: 1 / 1; min-height: 0; overflow: auto; }
 .status { display: block; padding: 8px 12px; font-family: var(--mono); font-size: 12px; }

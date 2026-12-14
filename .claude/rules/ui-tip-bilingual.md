@@ -18,7 +18,7 @@ paths:
 
 ## 后端（`path2_web/tip_text.py`）
 
-接口里会进悬停的固定说明句子，原字段原值保留（Python 一侧的代码和测试读它），另加同级 `<字段>_bi`（`bi(en, zh)` 的结果），前端只读 `_bi`。原字段等于同一个 bi 里原来那种语言的版本，文字只写一处。现有的：`/mappings` 的 `problem_bi`、`session_problem_bi`；`/feedback/status` 的 `reason_bi`、`items[].reason_bi`；保存被拒的 `reasons[].message_bi`；`/annotations` 的 `fingerprint.local_error_bi`。
+接口里会进悬停的固定说明句子，原字段原值保留（Python 一侧的代码和测试读它），另加同级 `<字段>_bi`（`bi(en, zh)` 的结果），前端只读 `_bi`。原字段等于同一个 bi 里原来那种语言的版本，文字只写一处。现有的：`/mappings` 的 `problem_bi`、`session_problem_bi`；`/feedback/status` 的 `reason_bi`、`items[].reason_bi`；保存被拒的 `reasons[].message_bi`；`/annotations` 的 `fingerprint.local_error_bi`；`/questions` 的 `problems_bi`（读不出的题文件，原因是逐字段的形状原话，同保存被拒的例外原样带着）。
 
 ## 翻译规则
 

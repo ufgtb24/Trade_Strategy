@@ -1,7 +1,8 @@
 /**
  * 标注三档左栏找图清单(components/FinderList.vue)的状态:当前页签、大涨段清单、这次抽过的图。
  *
- * - 页签:rally / random / charts,打开、刷新页面时落在 rally;切到 scan 档再切回来还是原来那页(左栏只藏不拆)。
+ * - 页签:rally / random / charts / questions,打开、刷新页面时落在 rally;切到 scan 档再切回来还是原来那页(左栏只藏不拆)。
+ *   questions 是答题那一块(状态在 stores/questions.ts)。
  * - 大涨段清单:页面一打开就向后端要一次(后端首次整池算一遍约半分钟,之后读缓存),拿到后留在这里。
  * - 这次抽过的图:顶栏 random 每抽一张就按先后加一行(TopBar.vue 调 addDraw),点回去、挨个翻都不改它。
  *
@@ -12,7 +13,7 @@ import { ref, shallowRef } from 'vue'
 import { getRally } from '../api'
 import type { RallyItem, RandomWindow } from '../types'
 
-export const FINDER_TABS = ['rally', 'random', 'charts'] as const
+export const FINDER_TABS = ['rally', 'random', 'charts', 'questions'] as const
 export type FinderTab = typeof FINDER_TABS[number]
 export type RallyStatus = 'idle' | 'loading' | 'load_failed' | 'empty' | 'ready'
 

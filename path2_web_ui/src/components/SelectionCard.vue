@@ -24,7 +24,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useFeedbackStore } from '../stores/feedback'
 import { useCopyRefStore } from '../stores/copyRef'
-import { chartOf } from '../annotate/model'
+import { chartOf, isOwnFeedback } from '../annotate/model'
 import { sampleLetters } from '../annotate/samples'
 import { CARD_ROWS, SEL_NA as NA, SEL_NONE as NONE } from '../render/selSnapshot'
 import type { EventDict } from '../types'
@@ -61,7 +61,7 @@ const ownDates = computed<Set<string>>(() => {
 const feedbackLines = computed<string[] | null>(() => {
   const i = info.value
   if (!i || !view.comparing || i.kind === 'sample' || i.kind === 'box' || i.kind === 'event') return null
-  const all = (chart.value?.feedback ?? []).filter(f => f.source === 'picked' && f.pattern === ann.currentPattern)
+  const all = (chart.value?.feedback ?? []).filter(f => isOwnFeedback(f) && f.pattern === ann.currentPattern)
   const mine = i.kind === 'feedback' ? all.filter(f => f.id === i.id)
     : all.filter(f => [...ownDates.value].some(x => f.start <= x && x <= f.end)
         || (f.target === 'family' && view.feedbackHitIdsOf(f.id).some(h => ownHitIds.value.has(h))))

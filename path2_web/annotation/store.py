@@ -23,10 +23,12 @@
 
 每条操作(op)把一个对象改成新值:
 - ts、machine:同文件名里的时间戳与机器名(每条操作自带,单拿出来也说得清是谁、什么时候改的);
-- kind:feature(词)/ pattern / box(框)/ sample(样本)/ feedback(反馈)/ annotated_cut(切法记录);
-- id:对象编号。词、框、样本、反馈、切法记录的编号是 `w-<机器名>-<n>`、`b-<机器名>-<n>`、`s-<机器名>-<n>`、
-  `f-<机器名>-<n>`、`c-<机器名>-<n>`。n 取自计数器:这五种对象、两台机器共用一个序列,接在全部文件里用过的
-  最大号之后,删掉的对象的号也不再用;编号带机器名,两台在同步前各自取号也不会撞。pattern 没有编号,用名字;
+- kind:feature(词)/ pattern / box(框)/ sample(样本)/ feedback(反馈)/ annotated_cut(切法记录)/
+  reply(回答记录);
+- id:对象编号。词、框、样本、反馈、切法记录、回答记录的编号是 `w-<机器名>-<n>`、`b-<机器名>-<n>`、
+  `s-<机器名>-<n>`、`f-<机器名>-<n>`、`c-<机器名>-<n>`、`r-<机器名>-<n>`。n 取自计数器:这六种对象、两台机器共用
+  一个序列,接在全部文件里用过的最大号之后,删掉的对象的号也不再用;编号带机器名,两台在同步前各自取号也不会撞。
+  pattern 没有编号,用名字;
 - base:写这条操作时看到的这个对象的最后一次修改,写成 `<那个文件名去掉 .json>#<第几条,从 0 起>`;新建为 null;
 - value:改完后的整个对象;null 表示删除。
 
@@ -76,7 +78,8 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
                  feedback?: [{id, pattern, app_id, app_ver, start, end, target, source, answer?,
                               note?, nodes?, dag?, issue?, family_start?, reference?, lines?, note_exits?}],
                  annotated_cuts?: [{id, pattern, app_id, app_ver, node, seen, start?, end?, deny?, add?,
-                                    ref?, note?, sample_date?}]}]}
+                                    ref?, note?, sample_date?}]}],
+     replies?: [{id, pattern, question, value, note?}]}
 
 - machine 是读的这台机器;data_fingerprint 是标注所依据的训练段副本指纹:全部批次记的都是同一个时取它,
   批次之间不一致或还没有批次时为 null。拿它和本机副本的指纹比,就知道标注和眼下读的 K 线是不是同一份;
@@ -84,6 +87,8 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 - feature 是特征编号,框还没起名时为 null;attrs 是特征编号 → true / false,键不在就是 null(没看过);
 - pattern 为 null 表示 unsorted;members 是冻结后的成员框编号,读的人不用重算推断;
 - patterns[].flags 的形状是 [{feature, mapping_row}],本模块只校验形状、不解释它;
+- 回答记录不属于哪张图,在顶层 replies,按(pattern、题号、编号)排;一条都没有时不出这个键;反馈的 question、other
+  两个键只在题带出的作答上(见「题带出的作答」);
 - 这只股票没有反馈时不出 feedback 键、没有切法记录时不出 annotated_cuts 键(旧标注重放出的状态逐键不变);
   只有反馈或切法记录、没有框和样本的股票照样在 charts 里出一项(boxes、samples 为空数组);一张图里的键
   依次是 symbol、boxes、samples、feedback、annotated_cuts;
@@ -96,19 +101,20 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 - pattern 是标注里的 pattern 名;app_id 是 app 模块名;app_ver 是记录时 app 的版本指纹,只记出处,本模块不解释;
 - target:point(一天,start == end)/ family(一族 hit,另存这一族的起点 family_start ≤ start)/
   range(拖出来的一段);只有 family 带 family_start;
-- reference(三种 target 都可以带,只有 picked 能带):{node, spans},node 是写反馈时 mapping 声明的基准 node
+- reference(三种 target 都可以带,只有 picked、asked 能带):{node, spans},node 是写反馈时 mapping 声明的基准 node
   (非空字符串),spans 是写反馈时当天、这段日期或这一族在买的各 hit 的基准 event 起止 [[start, end], …](非空;
   每段 start ≤ end ≤ 训练段末日)。起止由页面算,本模块只查形状。判状态时拿当前 app 的基准 event 和它比有没有
   共用 K 线(path2_web/annotation/match.py)。保存时另有三条要看现有标注才查得了(只在保存时查,读文件时不查——
-  旧的反馈没有它,读文件要照样读得出),只管 picked:
+  旧的反馈没有它,读文件要照样读得出),只管 picked(题带出的作答 asked 同样适用):
   · 编号从没出现过的(新建的)必须带;
   · 改一条已有的、start、end、target 都没变(改 note、nodes、issue):原来带着的必须原样带着(不按当前版 app
     重算,挪了位置才认得出来);原来没有的照样存得进,也可以补上(补存走这条路);
   · 改了 start、end 或 target(拖竖带的边改起止,页面按当前这一版重取新范围里在买的 hit 的起止,旧值丢弃):
     必须带。
   删掉之后再写回同一个编号(撤销删除)不算修改,只查形状;
-- source:picked(用户自己挑的,反馈恒为它)或盲看标记的来源 random / added / removed / tuned_added /
-  tuned_removed(盲看标记和反馈共用这个 kind,现在只为「创建后不可改」能测);
+- source:picked(用户自己挑的)、asked(题带出的作答,见下一节)或盲看标记的来源 random / added / removed /
+  tuned_added / tuned_removed(盲看标记和反馈共用这个 kind,现在只为「创建后不可改」能测)。picked 与 asked 是
+  用户写的(EDITABLE_SOURCES:可改、可删,能带 reference、issue、行里的退出),其余是盲看标记;
 - 反馈(picked)的内容是 note 加 nodes:note 是用户写的一句(这里买有什么不对),必须非空;nodes(node_id 数组,
   不重复,可以不带)说「问题落在这几个 node 上」,一个都不点表示不在某一个 node 上或说不清。不带 answer、
   不带 dag;
@@ -120,10 +126,37 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
   读不出;
 - 盲看标记:answer 必有,取 pos / neg / off_pattern;target 只能是 point;neg、off_pattern 必须写 note(作答时
   看不见结构,不要求 nodes / dag);
-- issue(可选,非空字符串,只有 picked 能带):几处反馈共享同一份内容(pattern、note、nodes)时带同一个 issue 值;
+- issue(可选,非空字符串,只有 picked、asked 能带):几处反馈共享同一份内容(pattern、note、nodes)时带同一个 issue 值;
   不带的自成一个只有一处的 issue。本模块不解释这个值的写法,只保证带同一个值的各处内容相同(保存时查,
   见 issue_diverged;answer、dag 不属于内容,各处不同、带不带 answer 混着都不算);要改就在一批里把各处一起改;
-- 盲看标记(source 不是 picked)创建后不能删、不能改:每条都和它第一次以盲看标记出现时的值比(lines 也在内)。
+- 盲看标记(source 不是 picked、asked)创建后不能删、不能改:每条都和它第一次以盲看标记出现时的值比(lines 也在内)。
+
+题带出的作答(source 为 asked)
+------------------------------
+会话在轮次目录里摆的「该不该买」的题(path2_web/annotation/questions.py),用户在页面上答「是 / 不是」,作答存成一条
+反馈这种记录,source 为 asked:和他自己挑的(picked)分得开,不和他自己挑的日子混在一起。读的人按三类分:他的反馈
+(own_feedback:picked,和答「不是」的那条,它在侧栏里显示成反馈、能照常改)、盲看标记(blind_mark)、答「是」的
+作答(两样都不是;它拿来做什么还没定,读的人不把它当反馈,也不当盲看标记)。要「他自己挑的」时只认 picked。键:
+- question(必有):题号(questions.py 的题的 id);pattern 是题的 pattern;
+- answer(必有):pos(是:这天该买)/ neg(不是:这天不该买)。取值和盲看标记的 answer 同一套(那一格说的也是
+  「这天该不该买」);yes / no 是题的选项名(questions.py),不进这个键;
+- 答 pos 的:target 只能是 point(题问的那一天),只可另附一句 note;不带 nodes、issue、lines、note_exits、other;
+- 答 neg 的:target 是用户点的 point(这一天)或 family(这一族,带 family_start);以后他照常改,可以拖成 range、
+  挂行首、一行一行写、和别处共享,规则同 picked;
+- note 可有可无(题一点就能答):不带就是没附话;带 lines 的照 lines 派生(可以是空串);
+- other(只存 true,只跟 neg):「不是题里说的毛病、是别的毛病」,必须附话写是什么;题没说毛病时不出现;
+- 不带 dag;reference 的三条保存规则同 picked(新建的必须带,页面只在当前 app 在那天买时让答「是 / 不是」)。
+- 时刻与机器名不另存:就是写它的那条操作的 ts(到毫秒)与 machine,读的人从 revs 的引用取(questions.py)。
+
+回答记录(reply)
+----------------
+题的其余作答各存成一条回答记录,不挂在哪张图上:{id, pattern, question, value, note?}。value 现在只有 drop(不问了)
+与 later(先放着);note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加取值。时刻、机器名同上取自操作。
+一道题只留一个现在的作答(题带出的作答与回答记录合起来算):本批动到的作答所答的题改完以后有两条作答,整批拒收
+(question_answered);要换答法,同一批里删掉原来那条。两台机器同步前各答一次的,读的时候列在 violations 里。
+没用到这两样时,一个新键、新元素都不出现(读结果的 revs 也只在有回答记录时才多出 reply 一项),旧标注读出的结果
+逐键不变;用到之后,旧版本的本模块读到 source 为 asked、kind 为 reply 的记录,整个目录报 AnnotationFileError
+(不认识的取值),不会悄悄少读。
 
 一行一行的原话(lines,反馈、正样本、盲看标记都可以带)
 -----------------------------------------------------
@@ -141,7 +174,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
   old(空白、自己设日期时不带)。没动的那一头跟着 app 走,不存在这里;拨过、认可过的头存进切法记录;
 - stretch:现象时段(「现象出在这几天」,对任何 node 怎么切都不表态),{start, end} 或 {start, to_day: true}
   (终点到当天)。正样本的行不带(依据在哪几天由成员框给);
-- issue:共享标识,几处共享同一行原话时带同一个值;只有用户自己挑的反馈(picked)的行能带(正样本、盲看里挑
+- issue:共享标识,几处共享同一行原话时带同一个值;只有用户写的反馈(picked、asked)的行能带(正样本、盲看里挑
   整行是复制、不共享);
 - from:挑来的那一处的记录编号(只记出处)。
 带 lines 时:
@@ -177,7 +210,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
   那一行上)。读的时候(exit_spans)对不上的(那一行不在了,或这一行里没有第 nth 处)跳过、不报错,那一行原样
   回来时又生效。保存与读文件只查一项自己说得通(text 在 line 里至少出现 nth + 1 次),不查它对不对得上文字:
   那会随别的合法修改变(会话重写定义删掉一条),放进读文件的校验会让整个目录读不出。
-  note_exits 只给盲看标记和不带 lines 的反馈、样本;带 lines 的反馈(picked)、样本的退出只存在行里,盲看标记
+  note_exits 只给盲看标记和不带 lines 的反馈、样本;带 lines 的反馈(picked、asked)、样本的退出只存在行里,盲看标记
   的行里不能有行里的退出(它的退出只存在 note_exits)。盲看标记创建后不能改,只有 note_exits 可以增删
   (_blind_changes 不看它)。旧写法的 note:还存成旧写法时,改了字由页面重新对一遍清单再存;存成 lines 的那一次
   (挂了行首、标了原子),清单里的各处要换成行里的退出 {exit},note_exits 不再带(带 lines 的记录带它整批拒收)。
@@ -238,9 +271,10 @@ message_bi,以及涉及的 op 序号或样本、框编号):
 - blind_immutable:本批删掉了一条盲看标记,或把它改得和第一次出现时不一样(连 source 也算,防先改成 picked
   再改)。只放行 note_exits 的增删(文字之外的退出,见「退出、自动匹配开关……」);
 - annotated_cut_duplicate:本批动到的切法记录和同一只股票、同一个 app、同一个 node 上的另一份,用户那段共用
-  K 线(模块说明「切法记录」的身份)。
-两台机器各自合规的修改,合起来也可能让某个成员框越过样本日、让两份切法记录相交;同步来的修改也不经保存校验,
-可能删改了盲看标记。读的时候把这三种情况列在 violations 里,不改数据。
+  K 线(模块说明「切法记录」的身份);
+- question_answered:本批动到的作答所答的题,改完以后有不止一条作答(模块说明「回答记录」)。
+两台机器各自合规的修改,合起来也可能让某个成员框越过样本日、让两份切法记录相交、让一道题有两条作答;同步来的
+修改也不经保存校验,可能删改了盲看标记。读的时候把这四种情况列在 violations 里,不改数据。
 
 数据指纹
 --------
@@ -287,12 +321,16 @@ from path2_web.snapshot_fingerprint import read_fingerprint
 from path2_web.tip_text import bi
 
 SCHEMA = "path2_web.annotation/1"
-KINDS = ("feature", "pattern", "box", "sample", "feedback", "annotated_cut")
+KINDS = ("feature", "pattern", "box", "sample", "feedback", "annotated_cut", "reply")
+_ADDED_KINDS = ("reply",)          # 后加的 kind:没用到时读结果里不出它的键(revs),旧标注读出的结果逐键不变
 JUDGMENTS = ("pos", "neg")
 FEEDBACK_TARGETS = ("point", "family", "range")
-FEEDBACK_SOURCES = ("picked", "random", "added", "removed", "tuned_added", "tuned_removed")
+FEEDBACK_SOURCES = ("picked", "asked", "random", "added", "removed", "tuned_added", "tuned_removed")
+EDITABLE_SOURCES = ("picked", "asked")                 # 可改、可删、能带 reference / issue / 行里退出;其余是盲看标记
 FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 answer 的反馈(模块说明「反馈」)
+ASKED_ANSWERS = ("pos", "neg")                         # source = asked:题问的那天该买(pos)/ 不该买(neg)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
+REPLY_VALUES = ("drop", "later")                       # 回答记录(reply)的 value(模块说明「回答记录」)
 SEEN_FROM = ("hit", "candidate", "old")                # 行首挂的 node 见到的段从哪来(模块说明「一行一行的原话」)
 
 # 每种对象:(必填键, 可选键);两者连起来就是状态里的键序(symbol 只在文件里,状态里按它分到 charts)
@@ -304,17 +342,21 @@ _VALUE_KEYS = {
     "sample": (("id", "symbol", "date", "pattern", "judgment", "members"),
                ("members_edited", "note", "lines", "note_exits")),
     # answer 排在可选键的第一个:带 answer 的记录重放出来键序不变;lines 排在旧键之后,旧记录的键序不变
+    # question、other 只给 source 为 asked 的(模块说明「题带出的作答」),排在最后:旧记录的键序不变
     "feedback": (("id", "symbol", "pattern", "app_id", "app_ver", "start", "end", "target", "source"),
-                 ("answer", "note", "nodes", "dag", "issue", "family_start", "reference", "lines", "note_exits")),
+                 ("answer", "note", "nodes", "dag", "issue", "family_start", "reference", "lines", "note_exits",
+                  "question", "other")),
     "annotated_cut": (("id", "symbol", "pattern", "app_id", "app_ver", "node", "seen"),
                       ("start", "end", "deny", "add", "ref", "note", "sample_date")),
+    "reply": (("id", "pattern", "question", "value"), ("note",)),
 }
 _LINE_KEYS = (("body",), ("nodes", "stretch", "issue", "from"))                    # 一行:(必填键, 可选键)
 _DEFINITION_LINE_KEYS = (("body",), ())                                            # pattern 定义的一行:不挂行首
 _BLOCK_KEYS = (("node", "seen", "ver"), ("ref", "show", "seen_from"))               # 行首挂的一个 node
 _EXIT_ITEM_KEYS = ("line", "line_nth", "text", "nth")                              # 文字之外的一处退出
-_ID_LETTER = {"feature": "w", "box": "b", "sample": "s", "feedback": "f", "annotated_cut": "c"}  # 带机器名编号的对象
-_ID_RE = re.compile(rf"([wbsfc])-({MACHINE_PATTERN})-([1-9]\d*)")          # 字母与 _ID_LETTER 一致
+_ID_LETTER = {"feature": "w", "box": "b", "sample": "s", "feedback": "f", "annotated_cut": "c",
+              "reply": "r"}                                                  # 带机器名编号的对象
+_ID_RE = re.compile(rf"([wbsfcr])-({MACHINE_PATTERN})-([1-9]\d*)")         # 字母与 _ID_LETTER 一致
 # 挂在 charts 下的对象 → 所在的键;_CHART_ORDER 是一张图里各键的先后(不随重放先后变)
 _CHART_KEY = {"box": "boxes", "sample": "samples", "feedback": "feedback", "annotated_cut": "annotated_cuts"}
 _CHART_ORDER = ("symbol", "boxes", "samples", "feedback", "annotated_cuts")
@@ -413,16 +455,16 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     counts: dict = {}
     for b in batches:
         counts[b.data_fingerprint] = counts.get(b.data_fingerprint, 0) + 1
-    revs: dict = {kind: {} for kind in KINDS}
+    revs: dict = {kind: {} for kind in KINDS if kind not in _ADDED_KINDS}    # 后加的 kind 用到了才出键
     for (kind, oid), last in r.last.items():
-        revs[kind][oid] = last["ref"]
+        revs.setdefault(kind, {})[oid] = last["ref"]
     recorded = next(iter(counts)) if len(counts) == 1 else None
     return {
         "state": _state(r.values, machine, recorded),
         "conflicts": r.conflicts,
         "unsynced": r.unsynced,
         "violations": _causality(r.values, touched=None) + _blind_changes(r.blind, r.values, touched=None)
-                      + _cut_duplicates(r.values, touched=None),
+                      + _cut_duplicates(r.values, touched=None) + _answered_twice(r.values, touched=None),
         "fingerprint": {
             "local": local,
             "local_error": local_error and local_error["zh"],
@@ -550,7 +592,7 @@ def _replay(batches: list[_Batch]) -> _Replay:
                                     "later": this, "earlier": prev})
             r.values[key] = op["value"]
             r.last[key] = this
-            if key[0] == "feedback" and op["value"] is not None and op["value"]["source"] != "picked":
+            if key[0] == "feedback" and op["value"] is not None and op["value"]["source"] not in EDITABLE_SOURCES:
                 r.blind.setdefault(key[1], op["value"])
             if key[0] == "feature" and op["value"] is not None:
                 names = r.names.setdefault(key[1], [])
@@ -678,8 +720,9 @@ def _merge_end(r: _Replay, fid: str) -> str | None:
 
 def _state(values: dict, machine: str, data_fingerprint: str | None) -> dict:
     """把重放出的对象排成「状态的形状」(模块说明)。框、样本、反馈、切法记录按 kind 分到各自的键;
-    feedback、annotated_cuts 键只在这只股票有这种对象时才加;一张图里各键的先后固定(_CHART_ORDER)。"""
-    features, patterns, charts = [], [], {}
+    feedback、annotated_cuts 键只在这只股票有这种对象时才加;一张图里各键的先后固定(_CHART_ORDER)。
+    回答记录不属于哪张图,放在顶层 replies(有才加这个键),按(pattern、题号、编号)排。"""
+    features, patterns, replies, charts = [], [], [], {}
     for (kind, _), v in values.items():
         if v is None:
             continue
@@ -687,6 +730,8 @@ def _state(values: dict, machine: str, data_fingerprint: str | None) -> dict:
             features.append(_ordered(kind, v))
         elif kind == "pattern":
             patterns.append(_ordered(kind, v))
+        elif kind == "reply":
+            replies.append(_ordered(kind, v))
         else:
             chart = charts.setdefault(v["symbol"], {"symbol": v["symbol"], "boxes": [], "samples": []})
             chart.setdefault(_CHART_KEY[kind], []).append(_ordered(kind, v))
@@ -697,9 +742,18 @@ def _state(values: dict, machine: str, data_fingerprint: str | None) -> dict:
             chart["feedback"].sort(key=lambda f: (f["start"], f["end"], f["id"]))
         if "annotated_cuts" in chart:
             chart["annotated_cuts"].sort(key=_cut_order)
-    return {"machine": machine, "data_fingerprint": data_fingerprint,
-            "features": features, "patterns": patterns,
-            "charts": [{k: charts[s][k] for k in _CHART_ORDER if k in charts[s]} for s in sorted(charts)]}
+    out = {"machine": machine, "data_fingerprint": data_fingerprint,
+           "features": features, "patterns": patterns,
+           "charts": [{k: charts[s][k] for k in _CHART_ORDER if k in charts[s]} for s in sorted(charts)]}
+    if replies:
+        out["replies"] = sorted(replies, key=lambda x: (x["pattern"], x["question"], _seq_key(x["id"])))
+    return out
+
+
+def _seq_key(oid: str) -> tuple:
+    """带机器名的编号按(序号、机器名)排:同一序列里先取的号在前。"""
+    m = _ID_RE.fullmatch(oid)
+    return (int(m.group(3)), m.group(2)) if m else (0, oid)
 
 
 def _cut_order(c: dict) -> tuple:
@@ -804,21 +858,64 @@ def _batch_reasons(r: _Replay, ops: list[dict], machine: str) -> list[dict]:
     after = {**r.values, **{(op["kind"], op["id"]): op["value"] for op in ops}}
     fb_touched = {op["id"] for op in ops if op["kind"] == "feedback"}
     cut_touched = {op["id"] for op in ops if op["kind"] == "annotated_cut"}
+    answer_touched = {(op["kind"], op["id"]) for op in ops if op["kind"] in ("feedback", "reply")}
     return out + _reference_save_rules(r, ops) + _causality(after, touched={(op["kind"], op["id"]) for op in ops}) \
         + _issue_diverged(after, fb_touched) + _line_issue_diverged(after, fb_touched) \
-        + _blind_changes(r.blind, after, touched=fb_touched) + _cut_duplicates(after, touched=cut_touched)
+        + _blind_changes(r.blind, after, touched=fb_touched) + _cut_duplicates(after, touched=cut_touched) \
+        + _answered_twice(after, answer_touched)
 
 
 _RANGE_KEYS = ("start", "end", "target")     # 这三样有一样变了,就是改了起止(拖竖带的边)
 
 
+def own_feedback(v: dict) -> bool:
+    """这条反馈这种记录算不算用户的反馈(侧栏列它、判它在当前 app 下的状态):他自己挑的(picked),和题带出的作答里
+    答「不是」的(asked、answer 为 neg)。盲看标记、答「是」的作答不算。"""
+    return v.get("source") == "picked" or (v.get("source") == "asked" and v.get("answer") == "neg")
+
+
+def blind_mark(v: dict) -> bool:
+    """这条反馈这种记录是不是盲看标记(source 不是 picked、asked;创建后不能删、不能改)。题带出的作答不是。"""
+    return v.get("source") not in EDITABLE_SOURCES
+
+
+def answer_records(values: dict) -> dict:
+    """每道题现有的作答:{(pattern, 题号): [(kind, 编号), …]}。作答是题带出的作答(反馈、source 为 asked)与回答记录
+    (reply);values 是 (kind, 编号) → 值(None 为已删,不算)。"""
+    out: dict = {}
+    for (kind, oid), v in values.items():
+        if not isinstance(v, dict):
+            continue
+        if (kind == "feedback" and v.get("source") == "asked") or kind == "reply":
+            if _nonempty(v.get("pattern")) and _nonempty(v.get("question")):
+                out.setdefault((v["pattern"], v["question"]), []).append((kind, oid))
+    return out
+
+
+def _answered_twice(values: dict, touched: set) -> list[dict]:
+    """一道题只有一个现在的作答(模块说明「回答记录」):本批动到的作答所答的题,改完以后不能有两条作答。要换答法,
+    同一批里把原来那条删掉。两台机器同步前各答一次的,读的时候列在 violations 里(touched 为 None 时查全部)。"""
+    out = []
+    for (pattern, qid), recs in sorted(answer_records(values).items()):
+        if len(recs) < 2 or (touched is not None and not any(r in touched for r in recs)):
+            continue
+        ids = ", ".join(oid for _, oid in sorted(recs, key=lambda r: r[1]))
+        out.append(_reason("question_answered",
+                           f"question {qid} of {pattern} has more than one answer ({ids}): a question keeps one answer; "
+                           "to change it, delete the old one in the same batch",
+                           f"{pattern} 的题 {qid} 有不止一条作答（{ids}）：一道题只留一个作答，要换答法就在同一批里删掉原来那条",
+                           question=qid, pattern=pattern))
+    return out
+
+
 def _reference_save_rules(r: _Replay, ops: list[dict]) -> list[dict]:
-    """反馈(picked)的 reference 三条保存规则(模块说明「反馈」):新建(编号从没出现过)的必须带;起止没变的修改,
-    原来带着的必须原样带着、原来没有的照样存得进;改了起止的必须带(页面按当前版重取)。删掉之后的写回不查。"""
+    """反馈(picked,以及题带出的作答 asked)的 reference 三条保存规则(模块说明「反馈」):新建(编号从没出现过)的
+    必须带;起止没变的修改,原来带着的必须原样带着、原来没有的照样存得进;改了起止的必须带(页面按当前版重取)。
+    删掉之后的写回不查。"""
     out = []
     for i, op in enumerate(ops):
         v = op["value"]
-        if op["kind"] != "feedback" or not isinstance(v, dict) or v.get("source") != "picked":
+        if op["kind"] != "feedback" or not isinstance(v, dict) or v.get("source") not in EDITABLE_SOURCES:
             continue
         key = ("feedback", op["id"])
         if key not in r.values:
@@ -1108,6 +1205,14 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
         _feedback_problems(v, bad)
     elif kind == "annotated_cut":
         _cut_problems(v, bad)
+    elif kind == "reply":
+        for key in ("pattern", "question"):
+            if not _nonempty(v[key]):
+                bad(f"{key} 应为非空字符串")
+        if v["value"] not in REPLY_VALUES:
+            bad(f"value 应为 {' / '.join(REPLY_VALUES)} 之一,实为 {v['value']!r}")
+        if "note" in v and not _nonempty(v["note"]):
+            bad("note 应为非空字符串,没附话就不带这个键")
     else:  # sample
         _check_symbol(v["symbol"], bad)
         _check_date("date", v["date"], bad)
@@ -1140,6 +1245,7 @@ def _feedback_problems(v: dict, bad) -> None:
     if span_ok and v["start"] > v["end"]:
         bad(f"start {v['start']} 晚于 end {v['end']}")
     target, source, answer = v["target"], v["source"], v.get("answer")
+    own = source in EDITABLE_SOURCES                               # 用户写的(picked、asked);其余是盲看标记
     plain = source == "picked" and "answer" not in v        # 不带 answer 的反馈(界面写出的形状)
     if target not in FEEDBACK_TARGETS:
         bad(f"target 应为 {' / '.join(FEEDBACK_TARGETS)} 之一,实为 {target!r}")
@@ -1155,7 +1261,7 @@ def _feedback_problems(v: dict, bad) -> None:
     elif "family_start" in v:
         bad("只有 target 为 family 时才有 family_start")
     if "reference" in v:
-        if source != "picked":
+        if not own:
             bad("盲看标记不能带 reference")
         else:
             _reference_problems(v["reference"], bad)
@@ -1165,12 +1271,11 @@ def _feedback_problems(v: dict, bad) -> None:
         bad("nodes 应为不重复的 node_id 数组")
     has_note = _nonempty(v.get("note"))
     if "note_exits" in v:
-        _note_exits_problems(v, bad, blind=source != "picked")
+        _note_exits_problems(v, bad, blind=not own)
     if "lines" in v:
         if "issue" in v:
             bad("带 lines 的反馈不带顶层 issue(共享标识挂在行上;顶层 issue 只给旧形状)")
-        if _lines_problems(v["lines"], bad, allow_stretch=True, allow_issue=source == "picked",
-                           allow_exit=source == "picked"):
+        if _lines_problems(v["lines"], bad, allow_stretch=True, allow_issue=own, allow_exit=own):
             _derived_note_problem(v, bad)
             if v.get("nodes", []) != lines_nodes(v["lines"]):
                 bad(f"nodes 应为各行行首挂的 node 的并集(按第一次出现的先后),由 lines 算出是 {lines_nodes(v['lines'])}")
@@ -1185,11 +1290,17 @@ def _feedback_problems(v: dict, bad) -> None:
     if "issue" in v:
         if not _nonempty(v["issue"]):
             bad("issue 应为非空字符串,不共享就不带这个键")
-        elif source != "picked":
+        elif not own:
             bad("盲看标记不能带 issue")
+    if source != "asked":
+        for key in ("question", "other"):
+            if key in v:
+                bad(f"只有题带出的作答(source 为 asked)才带 {key}")
     if plain:
         if not has_note:
             bad("反馈的 note 不能为空")
+    elif source == "asked":                 # 题带出的作答(模块说明「题带出的作答」)
+        _asked_problems(v, has_note, bad)
     elif source == "picked":                # 带 answer 的反馈(旧形状):规则不变
         if answer not in FEEDBACK_ANSWERS:
             bad(f"反馈的 answer 应为 {' / '.join(FEEDBACK_ANSWERS)} 之一,实为 {answer!r}")
@@ -1206,6 +1317,34 @@ def _feedback_problems(v: dict, bad) -> None:
             bad(f"盲看标记的 answer 应为 {' / '.join(BLIND_ANSWERS)} 之一,实为 {answer!r}")
         elif answer != "pos" and not has_note:
             bad(f"盲看标记 answer 为 {answer} 时 note 不能为空")
+
+
+def _asked_problems(v: dict, has_note: bool, bad) -> None:
+    """题带出的作答(source 为 asked)自己的规则(模块说明「题带出的作答」):必有题号 question 与 answer(pos / neg);
+    答 pos 的只是一天(point),只可附一句 note;答 neg 的照反馈一样能挂行首、一行一行写、共享;other 只存 true、
+    只跟 neg,且必须附话;note 不带就是没附话(带 lines 的照 lines 派生,可以是空串)。不带 dag。"""
+    if not _nonempty(v.get("question")):
+        bad("题带出的作答必有 question(题号,非空字符串)")
+    answer = v.get("answer")
+    if answer not in ASKED_ANSWERS:
+        bad(f"题带出的作答的 answer 应为 {' / '.join(ASKED_ANSWERS)} 之一,实为 {answer!r}")
+    if "dag" in v:
+        bad("题带出的作答不带 dag")
+    if "note" in v and "lines" not in v and not _nonempty(v["note"]):
+        bad("note 应为非空字符串,没附话就不带这个键")
+    if answer == "pos":
+        if v["target"] != "point":
+            bad("答「是」的只是题问的那一天,target 只能是 point")
+        extra = [k for k in ("nodes", "issue", "lines", "note_exits", "other") if k in v]
+        if extra:
+            bad(f"答「是」的只附一句 note,不带 {', '.join(extra)}")
+    if "other" in v:
+        if v["other"] is not True:
+            bad("other 只存 true,不是「别的毛病」就不带这个键")
+        elif answer != "neg":
+            bad("other 只跟答「不是」的(answer 为 neg)")
+        elif not has_note:
+            bad("答「不是这个毛病、是别的」时必须附一句写是什么")
 
 
 def _reference_problems(ref, bad) -> None:
@@ -1294,7 +1433,7 @@ def _lines_problems(lines, bad, *, allow_exit: bool, allow_stretch: bool = False
                     key: str = "lines", line_keys: tuple = _LINE_KEYS) -> bool:
     """lines 的形状(模块说明「一行一行的原话」),不合格经 bad 报问题;合格返回 True(这时才能派生 note、nodes)。
     allow_exit:原话里能不能有行里的退出(盲看标记不能,它的退出存在 note_exits);allow_stretch:这种记录的行能不能
-    挂现象时段(只有正样本不能);allow_issue:行上能不能带共享标识 issue(只有 picked 的反馈能)。key、line_keys:
+    挂现象时段(只有正样本不能);allow_issue:行上能不能带共享标识 issue(只有 picked、asked 的反馈能)。key、line_keys:
     报问题时叫它什么、一行有哪些键(pattern 的 definition_lines 只有 body)。只查形状:日期格式与先后、node 名非空、
     原话元素只有三种;不认事件类型。"""
     if not isinstance(lines, list) or not lines:

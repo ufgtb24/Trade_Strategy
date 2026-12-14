@@ -15,6 +15,7 @@
  *   标注读不到时不记:提示条已经写了标注的状态。
  * - 认不出的写法 → 记下 bad_url。
  * 记下的原因(problem)显示在 annotate 的提示条上,一直到点 ok,或下一个链接跟成。
+ * openCompare 也给答题那一块用(stores/questions.ts 点一道题落到它那张图):没跟成的原因交给调用方自己显示,不进提示条。
  */
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
@@ -110,5 +111,5 @@ export const useDirectLinkStore = defineStore('directLinks', () => {
     useViewStore().enterAnnotate()
   }
 
-  return { problem, follow }
+  return { problem, follow, openCompare }
 })

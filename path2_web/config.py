@@ -42,6 +42,9 @@ DEFAULT_CONFIG = {
     # 标注目录:用户的标注文件放这里(相对 repo root)。git 忽略,两台机器用 Syncthing 同步;
     # worktree 里经 .worktree-prep 软链到主目录的同一目录
     "annotation_dir": "annotations",
+    # 轮次目录:annotation-round 每轮的文件与摆给用户的题放这里(相对 repo root)。git 忽略,两台机器用 Syncthing
+    # 同步;worktree 里没有它(只有主目录那份),页面读题读的是后端所在仓库的这一份
+    "rounds_dir": "outputs/annotation_rounds",
     # 机器名:区分 pc 与 upc 各自写下的标注,两台机器各用各的。null = 取本机主机名。
     # 别在这份进 git 的配置里写死某台机器的名字,否则另一台拉取后会冒用它
     "machine": None,
@@ -131,6 +134,11 @@ def view_dataset_dir(cfg: dict) -> Path:
 def annotation_dir(cfg: dict) -> Path:
     """标注目录:配置的 annotation_dir。"""
     return repo_path(cfg["annotation_dir"])
+
+
+def rounds_dir(cfg: dict) -> Path:
+    """轮次目录:配置的 rounds_dir(缺项时取默认的 outputs/annotation_rounds)。"""
+    return repo_path(cfg.get("rounds_dir") or DEFAULT_CONFIG["rounds_dir"])
 
 
 def with_annotation_dir(cfg: dict, raw) -> dict:

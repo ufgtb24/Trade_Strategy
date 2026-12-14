@@ -184,6 +184,26 @@ def test_by_feature_reads_five_kinds_and_counts_three_ways_apart():
     assert (g.boxes, g.failed, g.said, g.neg_boxes, g.boxes_no) == (("b-pc-9",), ("f-pc-3",), ("s-pc-5",), ("b-pc-10",), ())
 
 
+def test_by_feature_puts_question_answers_aside():
+    """题带出的作答(source asked)答「是」「不是」都单列、不进「因它失败」:它们是 skill 挑来问的日子,不和用户自己挑的
+    混在一起(处理清单那边还没分,先不算);处理清单的「按特征分组」一节照常出,写成单列的那种,不报错。"""
+    from path2_web.annotation.revision import _digest_features
+    no = dict(_fb("f-pc-4", "AAA", "2024-01-06", "放量不够", source="asked"), answer="neg", question="q-pc-1",
+              reference={"node": "step", "spans": [["2024-01-02", "2024-01-03"]]})
+    yes = dict(_fb("f-pc-5", "AAA", "2024-01-07", "放量够了", source="asked"), answer="pos", question="q-pc-2",
+               reference={"node": "step", "spans": [["2024-01-02", "2024-01-03"]]})
+    charts = [{"symbol": "AAA", "boxes": [], "samples": [],
+               "feedback": [_fb("f-pc-3", "AAA", "2024-01-05", "放量之后跌了"), no, yes]}]
+    state = _state(definition="横盘后突破", charts=charts)
+    g = _groups(FC.by_feature(state, "p"))["放量"]
+    assert [(p.record.rid, p.record.source, p.counted_as, p.aside) for p in g.places if p.record.kind == "feedback"] == [
+        ("f-pc-3", "picked", "failed", False), ("f-pc-4", "blind", None, True), ("f-pc-5", "blind", None, True)]
+    assert g.failed == ("f-pc-3",)
+    assert [p.record.source for p in FC.record_places("feedback", "f-pc-4", {**no, "symbol": "AAA"}, FEATURES)] == ["blind"]
+    sec = "\n".join(_digest_features(state, "p", set()))
+    assert "因它失败 1 条 feedback" in sec and "f-pc-4" in sec and "f-pc-5" in sec
+
+
 def test_by_feature_leaves_out_exits_and_unmarked_words_when_auto_match_is_off():
     """退出的一处不出现;自动匹配关着的特征没标的字不出现、亲手标的照算;第几处按位置数,主动引用、自动匹配、没接上的
     主动引用都占号,退出的、关着的不占号(处理清单 mention: 的号,票 06);引用之外的字里退出的字算普通的字。"""

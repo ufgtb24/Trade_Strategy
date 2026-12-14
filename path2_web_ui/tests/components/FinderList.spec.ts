@@ -41,6 +41,7 @@ vi.mock('../../src/api', () => ({
   getMappings: vi.fn(() => Promise.resolve([])),
   getAnnotations: vi.fn(() => new Promise(() => {})),
   getFeedbackStatus: vi.fn(() => new Promise(() => {})),
+  getQuestions: vi.fn(() => Promise.resolve({ questions: [], problems: [], problems_bi: [] })),
   postAnnotationBatch: vi.fn(),
 }))
 
@@ -94,9 +95,9 @@ const tierOf = (view: ReturnType<typeof useViewStore>) =>
   (view.scanView ? 'scan' : view.mode)
 
 describe('FinderList · 三页的内容', () => {
-  it('打开时落在 rally 页:三个页签,rally 选中;按 rise 降序;一打开就取一次清单', async () => {
+  it('打开时落在 rally 页:四个页签(答题那一块 questions 在最后),rally 选中;按 rise 降序;一打开就取一次清单', async () => {
     const { w } = await mountFinder()
-    expect(w.findAll('[role="tab"]').map(t => t.text())).toEqual(['rally', 'random', 'charts'])
+    expect(w.findAll('[role="tab"]').map(t => t.text())).toEqual(['rally', 'random', 'charts', 'questions'])
     expect(w.get('[data-testid="finder-tab-rally"]').attributes('aria-selected')).toBe('true')
     expect(w.get('[data-testid="finder-page-rally"]').isVisible()).toBe(true)
     expect(w.get('[data-testid="finder-page-random"]').isVisible()).toBe(false)

@@ -31,7 +31,10 @@
   整段 issue 照旧;盲看标记的 lines 改不了、删不掉;
 - 切法记录:三种写法写进去、重放原样;每条形状规则(否认带起止等)各一例被拒;用户那段相交的第二份被拒
   (annotated_cut_duplicate),不相交、不同 node / app / 股票、不带日期的补认放行;两台机器同步后才相交的列进
-  violations;删反馈不删切法记录。
+  violations;删反馈不删切法记录;
+- 题带出的作答(反馈、source 为 asked)与回答记录(reply):写进去、重放原样,没用到时读结果不多出任何键;每条取值
+  规则各一例被拒;新建的作答必须带 reference;答「不是」的那条能照常改、删(不按盲看标记拦);一道题只留一个作答
+  (question_answered),同步来的第二条列进 violations。
 """
 from __future__ import annotations
 
@@ -1447,3 +1450,123 @@ def test_blind_mark_lines_cannot_be_changed_or_deleted(tmp_path):
     store.append_batch(cfg, [_op("feedback", "f-pc-1", v, base), _cut("c-pc-2", start="2024-02-23")])
     [chart] = store.read_annotations(cfg)["state"]["charts"]
     assert chart["feedback"] == [_value(blind)] and [c["id"] for c in chart["annotated_cuts"]] == ["c-pc-2"]
+
+
+# ---------------------------------------------------------------- 题带出的作答(asked)与回答记录(reply)
+
+def _asked(oid, date="2024-03-08", answer="neg", question="q-pc-1", base=None, **extra):
+    """一条题带出的作答:缺省答「不是」、这一天(point)、带一段基准 event 起止、没附话;extra 覆盖任何字段。"""
+    v = {"id": oid, "symbol": "AAPL", "pattern": "new_step", "app_id": "new_step", "app_ver": _V,
+         "start": date, "end": date, "target": "point", "source": "asked", "answer": answer,
+         "reference": REF_ONE, "question": question, **extra}
+    return _op("feedback", oid, {k: x for k, x in v.items() if x is not None}, base)
+
+
+def _reply(oid, value="later", question="q-pc-2", base=None, **extra):
+    return _op("reply", oid, {"id": oid, "pattern": "new_step", "question": question, "value": value, **extra}, base)
+
+
+def test_asked_answers_and_replies_round_trip(tmp_path):
+    """答「是」(一天、可附话)、答「不是」(这一族、附话、别的毛病)、「先放着」「不问了」(回答记录,可附话)写进去、重放原样;
+    作答的键排在反馈旧键之后、回答记录在顶层 replies(按 pattern、题号、编号);回答记录和别的对象共用编号序列,
+    revs 里多出 reply 一项。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    yes = _asked("f-pc-1", answer="pos", note="放量够了")
+    no = _asked("f-pc-2", question="q-pc-3", target="family", family_start="2024-02-20", start="2024-03-06",
+                end="2024-03-12", note="不是放量的事，是派发", other=True)
+    later, drop = _reply("r-pc-3", note="等改切法"), _reply("r-pc-4", value="drop", question="q-pc-4")
+    store.append_batch(cfg, [yes, no, later, drop])
+    result = store.read_annotations(cfg)
+    [chart] = result["state"]["charts"]
+    assert chart["feedback"] == [_value(no), _value(yes)]           # 按 start 排
+    assert list(chart["feedback"][0]) == ["id", "pattern", "app_id", "app_ver", "start", "end", "target", "source",
+                                          "answer", "note", "family_start", "reference", "question", "other"]
+    assert result["state"]["replies"] == [{k: x for k, x in later["value"].items()},
+                                          {k: x for k, x in drop["value"].items()}]
+    assert sorted(result["revs"]["reply"]) == ["r-pc-3", "r-pc-4"] and result["next_seq"] == 5
+    assert result["violations"] == []
+
+
+def test_no_reply_key_when_unused(tmp_path):
+    """没用到回答记录时,读结果的 revs 不出 reply、状态不出 replies(旧标注读出的结果逐键不变);删光之后 replies
+    也不出。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    store.append_batch(cfg, [_plain("f-pc-1", "2024-03-08")])
+    result = store.read_annotations(cfg)
+    assert set(result["revs"]) == {"feature", "pattern", "box", "sample", "feedback", "annotated_cut"}
+    assert "replies" not in result["state"]
+    store.append_batch(cfg, [_reply("r-pc-2")])
+    store.append_batch(cfg, [_delete("reply", "r-pc-2", _rev(cfg, "reply", "r-pc-2"))])
+    assert "replies" not in store.read_annotations(cfg)["state"]
+
+
+@pytest.mark.parametrize("op, fragment", [
+    (_asked("f-pc-1", question=None), "必有 question"),
+    (_asked("f-pc-1", answer="off_pattern"), "answer 应为 pos / neg"),
+    (_asked("f-pc-1", answer=None), "answer 应为 pos / neg"),
+    (_asked("f-pc-1", answer="pos", target="family", family_start="2024-03-01"), "target 只能是 point"),
+    (_asked("f-pc-1", answer="pos", nodes=["step"]), "不带 nodes"),
+    (_asked("f-pc-1", other=True), "必须附一句"),
+    (_asked("f-pc-1", answer="pos", note="放量够了", other=True), "other 只跟答「不是」"),
+    (_asked("f-pc-1", note="x", other=False), "other 只存 true"),
+    (_asked("f-pc-1", note=""), "没附话就不带这个键"),
+    (_asked("f-pc-1", dag=True, note="x"), "不带 dag"),
+    (_plain("f-pc-1", "2024-03-08", question="q-pc-1"), "只有题带出的作答"),
+    (_feedback("f-pc-1", "2024-03-08", source="random", other=True), "只有题带出的作答"),
+    (_reply("r-pc-1", value="yes"), "value 应为 drop / later"),
+    (_reply("r-pc-1", question=""), "question 应为非空字符串"),
+    (_reply("r-pc-1", note=""), "没附话就不带这个键"),
+    (_reply("r-xx-1"), ""),
+])
+def test_rejects_malformed_answers(tmp_path, op, fragment):
+    """题带出的作答、回答记录的每条取值规则各一例被拒。"""
+    adir = _adir(tmp_path)
+    with pytest.raises(store.BatchRejected) as e:
+        store.append_batch(_cfg(adir, "pc"), [op])
+    assert {r["code"] for r in e.value.reasons} <= {"bad_op", "bad_new_id"}
+    assert any(fragment in r["message"] for r in e.value.reasons), e.value.reasons
+    assert list(adir.iterdir()) == []
+
+
+def test_new_asked_answer_must_carry_reference(tmp_path):
+    """题带出的作答和 picked 一样:新建的必须带 reference(页面只在 app 买那天时让答「是 / 不是」)。"""
+    adir = _adir(tmp_path)
+    _rejected(adir, _cfg(adir, "pc"), [_asked("f-pc-1", reference=None)], "bad_op", "必须带 reference")
+
+
+def test_asked_answer_is_editable_like_feedback(tmp_path):
+    """答「不是」的那条是他的反馈:能改附的话、挂行首、拖成 range(带重取的 reference)、删掉,不按盲看标记拦;改完
+    仍是 asked、带着题号。"""
+    adir = _adir(tmp_path)
+    cfg = _cfg(adir, "pc")
+    store.append_batch(cfg, [_asked("f-pc-1")])
+    lines = [_line("阶跃放量不够", nodes=[_STEP])]
+    edited = _asked("f-pc-1", base=_rev(cfg, "feedback", "f-pc-1"), note=store.lines_note(lines), lines=lines,
+                    nodes=["step"])
+    store.append_batch(cfg, [edited])
+    resized = _asked("f-pc-1", base=_rev(cfg, "feedback", "f-pc-1"), target="range", start="2024-03-07",
+                     end="2024-03-08", reference=REF_TWO, note="阶跃放量不够")
+    store.append_batch(cfg, [resized])
+    [chart] = store.read_annotations(cfg)["state"]["charts"]
+    assert chart["feedback"] == [_value(resized)] and chart["feedback"][0]["question"] == "q-pc-1"
+    store.append_batch(cfg, [_delete("feedback", "f-pc-1", _rev(cfg, "feedback", "f-pc-1"))])
+    assert store.read_annotations(cfg)["violations"] == []
+
+
+def test_one_answer_per_question(tmp_path):
+    """一道题只留一个作答:再答一次(回答记录或题带出的作答)整批被拒;同一批里删掉原来那条再答放行;两台机器同步
+    前各答一次的,读的时候列进 violations、数据不改。"""
+    adir = _adir(tmp_path)
+    cfg = _cfg(adir, "pc")
+    store.append_batch(cfg, [_reply("r-pc-1", question="q-pc-1")])
+    for op in (_reply("r-pc-2", question="q-pc-1", value="drop"), _asked("f-pc-2", question="q-pc-1")):
+        reasons = _rejected(adir, cfg, [op], "question_answered", "q-pc-1")
+        assert reasons[0]["question"] == "q-pc-1"
+    store.append_batch(cfg, [_delete("reply", "r-pc-1", _rev(cfg, "reply", "r-pc-1")), _asked("f-pc-2", question="q-pc-1")])
+    store.append_batch(cfg, [_reply("r-pc-3", question="q-pc-9")])        # 别的题照常
+    _write_raw(adir, "upc", "20990101T000000.000Z", 1,
+               [{"kind": "reply", "id": "r-upc-9", "base": None,
+                 "value": {"id": "r-upc-9", "pattern": "new_step", "question": "q-pc-9", "value": "drop"}}])
+    result = store.read_annotations(cfg)
+    assert [v["code"] for v in result["violations"]] == ["question_answered"]
+    assert [x["id"] for x in result["state"]["replies"]] == ["r-pc-3", "r-upc-9"]
