@@ -34,7 +34,7 @@
 - 一次性源仓库：主目录的 `git clone --shared`，`annotations/` 与 `outputs/annotation_rounds/new_step/` 是主目录的拷贝，
   `datasets` 软链主目录那份，`path2_apps/new_step/mapping.yaml` 拷主目录现在的。主目录没写。
 - 跑两次，都是 A = 调度分支 `annotation-path2`（`76943c4e`，没有本票）、B = 本票 worktree（`af5b4724`），旧 4 轮全跑
-  （`replay-questions.sh`）：
+  （`replay-questions.sh`，当时命令的留底，路径是那次的 worktree 与一次性源仓库）：
   1. 轮次目录里没有题文件：`replay-noq.brief.md`，退出码 0，四轮每步「一样」（其中 features、report、report.original
      在前几轮是「两边都没走到实质内容」，与 04 的自检相同）。
   2. 用新代码摆一道题、时刻设在 2026-11-16 之前（文件 `questions/2026-11-15-q-pc-1.json`，四轮都会拷进去）：
