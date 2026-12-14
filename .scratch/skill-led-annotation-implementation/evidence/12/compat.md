@@ -6,7 +6,7 @@
 - 副本：主目录 `annotations/` 当时的 346 个批次文件，整目录拷到 scratchpad（只读拷贝，真标注没动）。
 - 旧代码：本票分叉点 `c95a09f1d54161130c47ad60ac10a50ecb54fe39` 的 `path2_web`（`git archive` 解到 scratchpad，
   用 `PYTHONPATH` 指过去；`compat.py` 在 stderr 打出实际导入的是哪份 `path2_web`，每次都核对过）。
-- 新代码：本票分支 `78ac8b96`；审查修完（回答取值由 agree / disagree 改名 approve / reject）后第 1 节与第 2 节回答记录一行重跑，结果如下。
+- 新代码：本票分支 `78ac8b96`；审查修完（回答取值由 agree / disagree 改名 approve / reject）后第 2 节回答记录一行重跑；并入调度分支（含票 08）之后在分支尖 `a2f18069` 上第 1 节与第 2 节新代码三份读法重跑，sha256 与下表、第 2 节一致。
 - 脚本：`compat.py`（读、写临时目录）、`rule2_calib.py`（规则二校准）、`legacy.py`（旧批次认定），都只读副本或写临时目录。
 
 ## 1. 现有标注副本重放逐键不变
