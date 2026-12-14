@@ -135,6 +135,34 @@ def test_cli_refusals_say_not_written(tmp_path):
     assert sorted(Path(cfg["annotation_dir"]).iterdir()) == files
 
 
+def _listing(cfg) -> dict:
+    return {f.name: f.stat().st_size for f in Path(cfg["annotation_dir"]).iterdir()}
+
+
+def _decoy(tmp_path) -> dict:
+    """配置里那份标注(当它是真标注):只有别的 pattern,读了它就找不到 p。"""
+    adir = tmp_path / "decoy"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    store.append_batch(cfg, [{"kind": "pattern", "id": "q", "base": None, "value": {"name": "q", "definition": "别的"}}])
+    return cfg
+
+
+def test_cli_annotation_dir_reads_and_writes_only_there(tmp_path):
+    """--annotation-dir(重放与修的运行用):这一次读和写都走给的那份,配置里那份一个文件不动;核对照旧。"""
+    copy = _cfg(tmp_path)
+    decoy = _decoy(tmp_path)
+    before, copy_before = _listing(decoy), _listing(copy)
+    new = tmp_path / "def.txt"
+    new.write_text("右侧在企稳后站上新平台。大涨幅，放量\n新平台明显缩量\n", encoding="utf-8")
+    code, out = _run(decoy, "p", str(new), "--write", "--annotation-dir", copy["annotation_dir"])
+    assert code == 0 and "已写入批次文件" in out, out
+    assert len(set(_listing(copy)) - set(copy_before)) == 1 and _listing(decoy) == before
+    assert _pattern(copy)["definition"] == "右侧在企稳后站上新平台。大涨幅，放量\n新平台明显缩量"
+    code, out = _run(decoy, "p", str(new), "--write", "--annotation-dir", str(tmp_path / "nope"))
+    assert code == 1 and "没写：改指的标注目录不存在" in out and _listing(decoy) == before
+
+
 @pytest.mark.parametrize("marked", [True, False])
 def test_comparing_two_versions_does_not_read_a_new_mention_as_changed_words(marked):
     """比两版定义:只多了一处主动引用(纯文字一样),「上一轮以来的变化」不报 definition 改了,只报引用的增删。"""

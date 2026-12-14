@@ -1,0 +1,200 @@
+"""毛病记录的读写命令。记什么、放哪、凭据关、状态与「已生效」怎么认,全在 path2_web/annotation/tool_bugs.py 的
+模块说明里;这里只是外壳。从任何 worktree 调用,读写的都是主目录轮次目录里那一份(两台机器经 Syncthing 共用)。
+
+    P=.claude/skills/annotation-round/scripts/tool_bug.py
+    uv run python $P said  --round R --step S --quote 他的原话 [--quote …] [--cost C] [--category K]
+    uv run python $P moved --round R --step S --place 那一处 --reason 为什么挪 (--quote 原话 | --error 报错)…
+                           [--cost C] [--category K]
+    uv run python $P spotted --round R --step S --transcript 对话记录.jsonl [--transcript …]
+                           (--quote 原话 | --error 报错)… --cost 让他多花了什么 [--category K]
+    uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--tier 档] [--category K]
+    uv run python $P list  [--open | --status S …] [--place 那一处]
+    uv run python $P show  <编号> [--branch B]
+    uv run python $P effective <编号> [--branch B]
+    uv run python $P find-quote --transcript 对话记录.jsonl … (--quote 原话 | --error 报错)
+
+- said:annotation-round 记他说的,照字面、不核原话。moved:annotation-round 记它挪出这一轮的那一处。
+- spotted:找毛病代理记的,过凭据关——每段 --quote 要在 --transcript 的他打的字里逐字找到,每段 --error 要在工具
+  输出里逐字找到,还要有 --cost;不过就一条也不写。
+- update:修的模块改状态(recorded / fixed / declined / asked / unfixable / unfounded;unfixable、unfounded
+  要带 --note 写为什么)、写给他看的一句话(--summary)与档(--tier:direct / notice / question)。
+- list:默认列全部;--open 只列没修完的(recorded,与只修不了过一次的 unfixable;他说的排前面);--status 可给
+  几次。读不出的文件在末尾逐个报出。
+- show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。effective:只报生效没有。
+- find-quote:只查不写,报找到的位置。
+- --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):认生效看的仓库,
+  缺省是主目录。
+
+拒绝时打印「没记：」或「没改：」加每条原因,以 1 退出;找不到某条、读不出也以 1 退出。
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+
+def _parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是主目录的 outputs/annotation_rounds)")
+    common.add_argument("--repo", help="认生效看的仓库(试跑用;缺省是主目录)")
+    ap = argparse.ArgumentParser(description="毛病记录的读写")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    def add_where_args(p):
+        p.add_argument("--round", required=True, help="哪一轮")
+        p.add_argument("--step", required=True, help="哪一步")
+        p.add_argument("--cost", help="让他多花了什么")
+        p.add_argument("--category", help="像哪一类")
+
+    def add_text_args(p):
+        p.add_argument("--quote", action="append", default=[], help="他的原话(可给几次)")
+        p.add_argument("--error", action="append", default=[], help="报错(可给几次)")
+
+    p = sub.add_parser("said", parents=[common], help="记他说的(照字面)")
+    add_where_args(p)
+    p.add_argument("--quote", action="append", default=[], required=True, help="他的原话(可给几次)")
+    p = sub.add_parser("moved", parents=[common], help="记挪出这一轮的那一处")
+    add_where_args(p)
+    add_text_args(p)
+    p.add_argument("--place", required=True, help="那一处的键")
+    p.add_argument("--reason", required=True, help="为什么挪")
+    p = sub.add_parser("spotted", parents=[common], help="记找毛病代理找出来的(过凭据关)")
+    add_where_args(p)
+    add_text_args(p)
+    p.add_argument("--transcript", action="append", default=[], required=True, help="对话记录(可给几次)")
+    p = sub.add_parser("update", parents=[common], help="改状态、一句话、档、类")
+    p.add_argument("id")
+    p.add_argument("--status")
+    p.add_argument("--note", help="随状态写的说明")
+    p.add_argument("--summary", help="给他看的一句话")
+    p.add_argument("--tier", help="档")
+    p.add_argument("--category", help="像哪一类")
+    p = sub.add_parser("list", parents=[common], help="列条目")
+    p.add_argument("--open", action="store_true", help="只列没修完的")
+    p.add_argument("--status", action="append", default=[], help="只列这些状态(可给几次)")
+    p.add_argument("--place", help="只列这一处的")
+    for name in ("show", "effective"):
+        p = sub.add_parser(name, parents=[common])
+        p.add_argument("id")
+        p.add_argument("--branch", help="认生效看的分支(缺省是主目录当前检出的分支)")
+    p = sub.add_parser("find-quote", parents=[common], help="只查原话、不写")
+    add_text_args(p)
+    p.add_argument("--transcript", action="append", default=[], required=True, help="对话记录(可给几次)")
+    return ap
+
+
+def _line(e: dict, tb) -> str:
+    """list 里一条一行。"""
+    q = tb.clip(e["quotes"][0]["text"])
+    more = f" 等 {len(e['quotes'])} 段" if len(e["quotes"]) > 1 else ""
+    place = f" | 那一处 {e['place']}" if e["place"] else ""
+    return f"- {e['id']} | {e['status']} | {e['source']} | {e['round']} · {e['step']}{place} | 「{q}」{more}"
+
+
+def _located_lines(e: dict, tb) -> list[str]:
+    """找毛病代理记的条目里每段引文找到的位置,记下后回执里打印。"""
+    return [f"  「{tb.clip(q['text'])}」→ {loc['transcript']}:{loc['line']}"
+            for q in e["quotes"] for loc in q.get("locations") or []]
+
+
+def run(a, tb, rounds: Path, repo, machine: str) -> int:
+    """执行一条子命令;repo() 给认生效看的仓库(用到才找)。拒绝 → tb.Refused 交给 main 打印。"""
+    if a.cmd == "said":
+        e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost,
+                           category=a.category)
+    elif a.cmd == "moved":
+        e = tb.record_moved_out(rounds, rnd=a.round, step=a.step, place=a.place, reason=a.reason, machine=machine,
+                                quotes=a.quote, errors=a.error, cost=a.cost, category=a.category)
+    elif a.cmd == "spotted":
+        e = tb.record_spotted(rounds, rnd=a.round, step=a.step, transcripts=[Path(t) for t in a.transcript],
+                            cost=a.cost, machine=machine, quotes=a.quote, errors=a.error, category=a.category)
+    elif a.cmd == "update":
+        e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary, tier=a.tier,
+                      category=a.category)
+        print(f"改好：{e['id']} 状态 {e['status']}")
+        return 0
+    elif a.cmd == "list":
+        return _list(a, tb, rounds)
+    elif a.cmd in ("show", "effective"):
+        e = tb.get(rounds, a.id)
+        branch = a.branch or tb.checked_out_branch(repo())
+        on = e["id"] in tb.effective_ids(repo(), branch)
+        if a.cmd == "show":
+            print(json.dumps(e, ensure_ascii=False, indent=1))
+        print(f"{'生效' if on else '没生效'}：{e['id']}(分支 {branch})")
+        return 0
+    else:
+        return _find_quote(a, tb)
+    print(f"记下：{e['id']}")
+    for line in _located_lines(e, tb):
+        print(line)
+    return 0
+
+
+def _list(a, tb, rounds: Path) -> int:
+    """list:按 --open / --status / --place 筛,读不出的文件在末尾逐个报出。"""
+    r = tb.read(rounds)
+    entries = tb.open_entries(r.entries) if a.open else r.entries
+    if a.status:
+        bad = [s for s in a.status if s not in tb.STATUSES]
+        if bad:
+            raise tb.Refused([f"状态只能是 {'、'.join(tb.STATUSES)} 之一:{bad}"])
+        entries = [e for e in entries if e["status"] in a.status]
+    if a.place is not None:
+        entries = [e for e in entries if e["place"] == a.place]
+    print(f"{len(entries)} 条" + ("(没修完的)" if a.open else ""))
+    for e in entries:
+        print(_line(e, tb))
+    for p in r.problems:
+        print(f"读不出：{p}")
+    return 0
+
+
+def _find_quote(a, tb) -> int:
+    """find-quote:逐段核引文、报位置,不写任何东西;有一段找不到就以 1 退出。"""
+    from path2_web.annotation import verbatim
+    files = [Path(t) for t in a.transcript]
+    asked = [(q, verbatim.WORDS) for q in a.quote] + [(q, verbatim.ERROR) for q in a.error]
+    if not asked:
+        raise tb.Refused(["没给 --quote 或 --error"])
+    code = 0
+    for text, scope in asked:
+        c = verbatim.check_quote(files, text, scope)
+        if c.found:
+            print(f"找到：「{tb.clip(text)}」")
+            for loc in c.locations:
+                print(f"  {loc.transcript}:{loc.line}({loc.part},{loc.timestamp})")
+        else:
+            print(f"找不到：「{tb.clip(text)}」{c.problem}")
+            code = 1
+    return code
+
+
+def main(argv=None) -> int:
+    """命令行入口。主目录按本脚本所在的仓库问 git 找,不随当前目录变。"""
+    here = Path(__file__).resolve()
+    root = here.parents[4]
+    if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
+        sys.path.insert(0, str(root))
+    from path2_web.annotation import tool_bugs as tb
+    from path2_web.config import load_config, machine_name
+    a = _parser().parse_args(argv)
+    verb = {"said": "没记", "moved": "没记", "spotted": "没记", "update": "没改"}.get(a.cmd, "读不出")
+    try:
+        rounds = Path(a.rounds_dir) if a.rounds_dir else tb.rounds_dir_of(tb.main_checkout(here.parent))
+
+        def repo() -> Path:
+            return Path(a.repo) if a.repo else tb.main_checkout(here.parent)
+        return run(a, tb, rounds, repo, machine_name(load_config()))
+    except tb.Refused as e:
+        print(f"{verb}：" + ("\n- " + "\n- ".join(e.reasons) if len(e.reasons) > 1 else e.reasons[0]))
+        return 1
+    except (tb.NotInRepo, RuntimeError, OSError, ValueError) as e:
+        print(f"{verb}：{e}")
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

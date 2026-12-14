@@ -156,6 +156,25 @@ def test_write_with_base_writes_one_batch_and_changes_only_the_definition(ann, t
     assert "已写进定义（特征 底部平稳）" in out
 
 
+def test_annotation_dir_reads_and_writes_only_there(ann, tmp_path):
+    """--annotation-dir(重放与修的运行用):预览与写都走给的那份(特征只在那份里),配置里那份一个文件不动;base、
+    核对照旧;给的目录不存在就不写。"""
+    decoy_dir = tmp_path / "decoy"
+    decoy_dir.mkdir()
+    decoy = _cfg(decoy_dir)
+    store.append_batch(decoy, [_op("feature", "w-pc-1", {"id": "w-pc-1", "name": "别的特征"})])
+    before = _files(decoy)
+    copy = ann["annotation_dir"]
+    path = _text(tmp_path, FOUR)
+    code, out = _run(decoy, "底部平稳", path, "--annotation-dir", copy)
+    assert code == 0, out
+    code, out = _run(decoy, "底部平稳", path, "--annotation-dir", copy, "--write", "--base", _base(out))
+    assert code == 0, out
+    assert _feature(ann, "w-pc-1")["definition"] == FOUR.rstrip("\n") and _files(decoy) == before
+    code, out = _run(decoy, "底部平稳", path, "--annotation-dir", str(tmp_path / "nope"))
+    assert code == 1 and "没写：改指的标注目录不存在" in out and _files(decoy) == before
+
+
 def test_write_needs_the_preview_base(ann, tmp_path):
     before = _files(ann)
     code, out = _run(ann, "底部平稳", _text(tmp_path, FOUR), "--write")
