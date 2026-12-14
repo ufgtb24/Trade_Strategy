@@ -66,7 +66,7 @@ path2_web.discovery.PatternRegistry()。两者都可传入(测试用)。
   hit 里)和每个 hit 绑了哪些事件(app_buys(nodes=True)),一并存进 round 文件:摘要不重跑 app,切法记录在改之前
   那一版的状态、现象时段的落点都要用到没被点到的 node。范围按股票收窄、不按 node 收窄;别的股票只存买点与
   基准 event(AppBuys.to_dict 不写各 node 的那几个键)。
-- 反馈只看用户自己挑的(来源 picked);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes(一行一行
+- 反馈只看他的反馈(store.own_feedback:他自己挑的,和题带出的作答里答「不是」的);盲看标记的回归等盲看实施时再加。一条反馈的内容是 note 加 nodes(一行一行
   写的,note、nodes 由各行的原话与行首派生);记录里若还带着 answer、dag(store 模块说明「反馈」),报告和摘要都不
   输出、不拿来分类。例外:摘要「逐行的行首」一节连盲看标记的行也列(盲看理由同样每句要有去处)。
 - issue:带同一个 issue 值的几处反馈是一个 issue,不带的各自一个(用反馈编号当名字)。
@@ -152,10 +152,10 @@ from path2_web.annotation import day_cells, feature_checks, heads, match, plan_m
 from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation.changes import pattern_changes, renamed_old
 from path2_web.annotation.cut_check import check_cut
-from path2_web.annotation.feature_checks import BLIND, FAILED, NEG, PICKED, POS, by_feature
+from path2_web.annotation.feature_checks import ASKED, BLIND, FAILED, NEG, PICKED, POS, by_feature
 from path2_web.annotation.ledger_legacy import IN_APP_HEADS, readings, standardizations_in
 from path2_web.annotation.mentions import AUTO_MATCHED, MARKED, renamed_back
-from path2_web.annotation.store import body_marks, cut_span, read_annotations
+from path2_web.annotation.store import blind_mark, body_marks, cut_span, own_feedback, read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app
 from path2_web.app_version import app_ver
 from path2_web.config import DEFAULT_CONFIG, load_config
@@ -1298,13 +1298,13 @@ def revision_report(pattern: str, round_path, link_base: Optional[str] = None, *
     session = m["session"] or {}
     ctx = _Ctx(pattern=pattern, link_base=link_base, old_buys=old_buys, new_buys=new_buys,
                s_old=s_old, s_new=s_new,
-               f_old={i: f for i, f in f_old.items() if f["source"] == "picked"},
-               f_new={i: f for i, f in f_new.items() if f["source"] == "picked"},
+               f_old={i: f for i, f in f_old.items() if own_feedback(f)},
+               f_new={i: f for i, f in f_new.items() if own_feedback(f)},
                state_new=state_new, tags=dict(session.get("tags") or {}),
                verdicts=dict(session.get("verdicts") or {}), conds=list(session.get("conditions") or []),
                reference=m["reference"], ann_changes=changes, pos=_pos_samples(s_new),
                cuts=match.pattern_cuts(state_new, pattern),
-               blind={i: f for i, f in f_new.items() if f["source"] != "picked"},
+               blind={i: f for i, f in f_new.items() if blind_mark(f)},
                history=read_new["name_history"]["by_name"], notes=dict(m.get("notes") or {}))
     ctx.runs = _day_runs(mod, cfg, _unjudged_symbols(ctx.f_new, new_buys, ctx.verdicts, ctx.pos, ctx.cuts),
                          m["reference"])
@@ -1370,7 +1370,8 @@ def _feature_name(features: Mapping, fid: Optional[str]) -> str:
 
 _USE_WORDS = {feature_checks.MAPPING: "mapping", feature_checks.BOX: "框 {n} 个",
               feature_checks.PATTERN_DEFINITION: "pattern 定义 {n} 处", POS: "positive sample 原话 {n} 处",
-              NEG: "negative sample 原话 {n} 处", PICKED: "feedback 原话 {n} 处", BLIND: "盲看标记原话 {n} 处"}
+              NEG: "negative sample 原话 {n} 处", PICKED: "feedback 原话 {n} 处", ASKED: "题带出的作答原话 {n} 处",
+              BLIND: "盲看标记原话 {n} 处"}
 
 
 def _use_text(counts: Mapping) -> str:
@@ -1420,7 +1421,8 @@ def _digest_definitions(state: Mapping, pattern: str, m: Optional[Mapping], uses
     return lines
 
 
-_PLACE_KIND = {("feedback", "picked"): "feedback 原话", ("feedback", "blind"): "盲看标记原话",
+_PLACE_KIND = {("feedback", "picked"): "feedback 原话", ("feedback", "asked"): "题带出的作答原话",
+               ("feedback", "blind"): "盲看标记原话",
                ("sample", "pos"): "positive sample 原话", ("sample", "neg"): "negative sample 原话",
                ("pattern_definition", None): "pattern 定义", ("feature_definition", None): "特征定义",
                ("box_note", None): "框的 note"}
@@ -1500,7 +1502,7 @@ def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optio
     cuts = cuts or {}
     bf = by_feature(state, pattern, history=history, dates=dates)
     samples, feedback = _pattern_objects(state, pattern)
-    fbs = {i: f for i, f in feedback.items() if f["source"] == PICKED}
+    fbs = {i: f for i, f in feedback.items() if own_feedback(f)}
     current = {f["id"]: f["name"] for f in state["features"]}
     records = {**samples, **feedback}
 
@@ -1538,7 +1540,7 @@ def _digest_features(state: Mapping, pattern: str, shown: set, *, history: Optio
                 lines += [f"- {title}（{len(ps)} 处）：", *["  " + place(p) for p in ps]]
         aside = [p for p in g.places if p.aside]
         if aside:
-            lines += [f"- 单列（negative sample 原话、盲看标记原话，不进次数；{len(aside)} 处）：",
+            lines += [f"- 单列（negative sample 原话、盲看标记原话、题带出的作答，不进次数；{len(aside)} 处）：",
                       *["  " + place(p, True) for p in aside]]
         lines += _apart_nodes(g.places, records)
         lines.append("")
@@ -2157,7 +2159,8 @@ def _check_text(cut: Mapping, buys: Optional[AppBuys], has_app: bool) -> str:
 def _lined_records(samples: Mapping, feedback: Mapping) -> list[tuple[str, Mapping]]:
     """这个 pattern 带 lines 的记录:[(种类说法, 记录)],按(股票、反馈在前、起点、编号)排。种类说法:反馈 / 盲看标记 /
     正样本 / 负样本。"""
-    out = [("反馈" if f["source"] == "picked" else "盲看标记", f) for f in feedback.values() if f.get("lines")]
+    out = [("盲看标记" if blind_mark(f) else "反馈" if own_feedback(f) else "答「是」的作答", f)
+           for f in feedback.values() if f.get("lines")]
     out += [(_JUDGMENT[s["judgment"]], s) for s in samples.values() if s.get("lines")]
     return sorted(out, key=lambda kr: (kr[1]["symbol"], kr[0] not in ("反馈", "盲看标记"),
                                        kr[1].get("start") or kr[1].get("date"), kr[1]["id"]))
@@ -2562,11 +2565,11 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     # 两次定格之间写进去的旧反馈标准化那一批:上一轮的标注先换成那一批写之后的样子,结构改动不读成用户改了意见
     state_prev, std = (standardized.prior_state(cfg, session, prev["seen"], snap["seen"]) if prev else (None, []))
     samples, feedback = _pattern_objects(state, pattern)
-    picked = {i: f for i, f in feedback.items() if f["source"] == "picked"}
+    picked = {i: f for i, f in feedback.items() if own_feedback(f)}
     f_prev = None
     if state_prev is not None:      # 改名一起换的主动引用先换进上一轮的标注,不读成「内容改过」(changes.renamed_old)
         f_prev = {i: f for i, f in _pattern_objects(renamed_old(state_prev, state, pattern)[0], pattern)[1].items()
-                  if f["source"] == "picked"}
+                  if own_feedback(f)}
     boxes = {b["id"]: {**b, "symbol": c["symbol"]} for c in state["charts"] for b in c["boxes"]}
     features = {f["id"]: f for f in state["features"]}
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}

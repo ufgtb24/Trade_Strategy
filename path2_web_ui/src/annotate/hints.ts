@@ -21,10 +21,10 @@
  *
  * 用到(规格第 10 节,同后端 path2_web/annotation/feature_checks.py 的 used_features):特征在 pattern P 里用到 =
  * P 的 mapping 写了它(由装它的一方给 mapped)、P 的样本(正负都算)收的框框它或记了它这个属性、P 的 pattern 定义
- * (带引用的各行,没有就是纯文字)里引用了它、P 的样本原话里引用了它、P 的反馈原话(用户写的、盲看标记)里
- * 引用了它。特征定义、框的 note 里的引用不算。
+ * (带引用的各行,没有就是纯文字)里引用了它、P 的样本原话里引用了它、P 的反馈原话(用户写的 picked、题带出的作答
+ * asked、盲看标记 blind,分法同后端 feature_checks.feedback_source)里引用了它。特征定义、框的 note 里的引用不算。
  *
- * 写在哪一边(sideOf):反馈一边是写反馈原话(用户写的、盲看标记);样本一边是写样本原话(正负样本都算)和给框
+ * 写在哪一边(sideOf):反馈一边是写反馈原话(用户写的、题带出的作答、盲看标记);样本一边是写样本原话(正负样本都算)和给框
  * 起名、加属性;pattern 定义两边都不是。特征本身不分正负:同一个特征在反馈里常带着否定写(「还没稳定」引用的是
  * 「稳定」),在样本里照正面写,所以不按特征分类、不藏任何一条,只按它以前在哪一边用过排先后,让写反馈时样本那边的、
  * 写样本时反馈那边的特征沉到后面。
@@ -66,7 +66,7 @@
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
  */
-import { featureUsage, copyBody, idSeq, isAtomPart, isBlindMark, isOwnFeedback, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
+import { featureUsage, copyBody, idSeq, isAtomPart, isBlindMark, isOwnFeedback, lineText, type AnnBodyPart, type AnnFeature, type AnnFeedback, type AnnLine, type AnnState, type NoteExit } from './model'
 import { counted, mentions, trimName, utf16Offsets, type MentionKind } from './mentions'
 import { bodyMarks, recordMentionLines } from './exits'
 import { reusedNames, wordIsNew, type NamesRead } from './featureRecords'
@@ -78,7 +78,7 @@ export const LINE_MAX = 3
 /** 看得见已有的最多列几条(D6,待验证)。 */
 export const SEEN_MAX = 5
 
-/** 用过一条候选的一处:那条记录的编号、来源(用户写的反馈、盲看标记、正 / 负样本)、股票、pattern、日期范围、
+/** 用过一条候选的一处:那条记录的编号、来源(用户写的反馈、题带出的作答、盲看标记、正 / 负样本)、股票、pattern、日期范围、
  *  编号的序号,和用到它的那几行挂的 node。 */
 export interface HintPlace {
   id: string
@@ -103,10 +103,10 @@ export interface LinePick {
 }
 
 /** 一个特征在一个 pattern 里用在哪(同后端 used_features 的来源;mapping 由装它的一方另给):框与属性、pattern 定义、
- *  正 / 负样本原话、用户写的反馈、盲看标记。 */
-export type UseSource = 'box' | 'pattern_definition' | 'pos' | 'neg' | 'picked' | 'blind'
+ *  正 / 负样本原话、用户写的反馈、题带出的作答、盲看标记。 */
+export type UseSource = 'box' | 'pattern_definition' | 'pos' | 'neg' | 'picked' | 'asked' | 'blind'
 /** 原话写在哪种记录里(用到的来源里属于一条记录的那几种)。 */
-export type RecordSource = 'picked' | 'blind' | 'pos' | 'neg'
+export type RecordSource = 'picked' | 'asked' | 'blind' | 'pos' | 'neg'
 
 /** 一条特征候选(还没按这一行筛、排):键(feature:名字)、名字、同名的几条特征的编号(还没有特征记录的为空)、
  *  定义(同名几条里写了定义的那条的)、原话里用过的各处、框数与属性数、各 pattern 里用在哪、最近用过的序号。 */
@@ -212,12 +212,18 @@ interface Rec {
   share: boolean
 }
 
+/** 一条反馈这种记录按谁挑的那天分来源:用户自己挑的 picked、题带出的作答 asked(答「是」「不是」都算)、盲看标记
+ *  blind;同后端 feature_checks.feedback_source。能不能共享另按 isOwnFeedback(答「不是」的作答是他的反馈,能共享)。 */
+function feedbackSource(f: Pick<AnnFeedback, 'source'>): RecordSource {
+  return isBlindMark(f) ? 'blind' : f.source === 'picked' ? 'picked' : 'asked'
+}
+
 /** 标注状态里的全部反馈(含盲看记录)与样本,摊成一样的形状(样本的日期范围是样本日那一天)。 */
 function recordsOf(state: AnnState): Rec[] {
   const out: Rec[] = []
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      out.push({ id: f.id, kind: 'feedback', source: isBlindMark(f) ? 'blind' : 'picked', symbol: c.symbol,
+      out.push({ id: f.id, kind: 'feedback', source: feedbackSource(f), symbol: c.symbol,
                  pattern: f.pattern, start: f.start, end: f.end, lines: f.lines, note: f.note, note_exits: f.note_exits,
                  nodes: f.nodes, share: isOwnFeedback(f) })
     }
@@ -382,9 +388,9 @@ export function sideOf(ctx: HintCtx): HintSide | null {
   const k = ctx.kind ?? 'feedback'
   return k === 'feedback' ? 'feedback' : k === 'sample' ? 'sample' : null
 }
-/** 各边的来源:反馈一边是反馈原话(用户写的、盲看标记),样本一边是框与属性、样本原话 */
+/** 各边的来源:反馈一边是反馈原话(用户写的、题带出的作答、盲看标记),样本一边是框与属性、样本原话 */
 const SIDE_SOURCES: Record<HintSide, ReadonlySet<UseSource | 'mapping'>> = {
-  feedback: new Set(['picked', 'blind']),
+  feedback: new Set(['picked', 'asked', 'blind']),
   sample: new Set(['box', 'pos', 'neg']),
 }
 const OTHER: Record<HintSide, HintSide> = { feedback: 'sample', sample: 'feedback' }
@@ -400,7 +406,7 @@ export function featureTier(e: FeatureEntry, ctx: HintCtx): number {
   return side && [...u].every(s => SIDE_SOURCES[OTHER[side]].has(s)) ? 1 : 0
 }
 
-/** 这一边的原话里用过的各处:反馈一边取反馈原话(用户写的、盲看标记)的,样本一边取样本原话的;两边都不是时全部。 */
+/** 这一边的原话里用过的各处:反馈一边取反馈原话(用户写的、题带出的作答、盲看标记)的,样本一边取样本原话的;两边都不是时全部。 */
 function sidePlaces(e: FeatureEntry, side: HintSide | null): HintPlace[] {
   return side ? e.places.filter(p => SIDE_SOURCES[side].has(p.source)) : e.places
 }

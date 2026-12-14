@@ -77,7 +77,7 @@
 处理清单漏项(check_plan)
 -------------------------
 该有去处的编号(全按这一轮定格时的标注、round 文件里改之前的买点、定格前的账本算,和摘要同一个口径):
-摘要里的每条反馈(来源 picked,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(样本收的框与
+摘要里的每条反馈(他的反馈 store.own_feedback,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(样本收的框与
 属性、正样本原话、pattern 定义里用到的,按 mapping 现在的 features 还没对到 node 的;只在反馈原话、负样本原话里
 用到的不算,口径见 feature_checks 模块说明「用到」)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<组名>`、
 出局清单里要问的 `out:<名字>`、这一版抽看答「不是」的 `pool:<股票>/<日期>`(抽样文件按 round 文件的 app_ver 认)、
@@ -190,7 +190,7 @@ from typing import Callable, Mapping, Optional
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import before_asking, feature_checks, heads, match, plan_marks, revision, standardized
+from path2_web.annotation import before_asking, feature_checks, heads, match, plan_marks, revision, standardized, store
 from path2_web.annotation.changes import renamed_old
 from path2_web.annotation.feature_checks import unlinked_mentions, unmapped_features
 from path2_web.annotation.ledger import before_path, snapshot_problem
@@ -386,7 +386,7 @@ def _state_history_at(cfg, seen) -> tuple[dict, dict]:
 
 def _picked(state: Mapping, pattern: str) -> tuple[dict, dict]:
     samples, fbs = revision._pattern_objects(state, pattern)
-    return samples, {i: f for i, f in fbs.items() if f["source"] == "picked"}
+    return samples, {i: f for i, f in fbs.items() if store.own_feedback(f)}
 
 
 def _issue_of(fb: Mapping) -> str:
@@ -910,7 +910,7 @@ def _record_text(rec: Mapping) -> str:
     """一条要逐句给去处的记录的业务说法:反馈 / 盲看标记 / 正样本 + 编号 + 股票与日期。"""
     if "date" in rec:
         return f"{revision._JUDGMENT[rec['judgment']]} {rec['id']}({rec['symbol']} {rec['date']})"
-    kind = "反馈" if rec["source"] == "picked" else "盲看标记"
+    kind = "盲看标记" if store.blind_mark(rec) else "反馈" if store.own_feedback(rec) else "答「是」的作答"
     return f"{kind} {rec['id']}({_place(rec)})"
 
 
@@ -997,11 +997,12 @@ def _sentence_needs(records: Mapping, places: Mapping) -> list[Need]:
 
 
 def _single_note_ids(records: Mapping) -> dict:
-    """旧写法、note 只有一行的盲看标记与正样本:这一句的去处就是记录编号本身被覆盖(用户挑的反馈另有「每条反馈」那一项)。
+    """旧写法、note 只有一行的盲看标记、答「是」的作答与正样本:这一句的去处就是记录编号本身被覆盖(他的反馈另有「每条
+    反馈」那一项)。
     {编号: 来历}。"""
     out = {}
     for rid, rec in sorted(records.items(), key=_record_order):
-        if rec.get("source") == "picked" or rec.get("lines"):
+        if store.own_feedback(rec) or rec.get("lines"):
             continue
         rows = plan_marks.note_lines(rec.get("note"))
         if len(rows) == 1:
@@ -1461,7 +1462,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     read = revision.read_annotations(cfg, as_of=rnd["snapshot"]["seen"])
     state, history = read["state"], read["name_history"]["by_name"]
     samples, fbs = revision._pattern_objects(state, pattern)
-    picked = {i: f for i, f in fbs.items() if f["source"] == "picked"}
+    picked = {i: f for i, f in fbs.items() if store.own_feedback(f)}
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
     has_app = rnd.get("app_id") is not None
     pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
