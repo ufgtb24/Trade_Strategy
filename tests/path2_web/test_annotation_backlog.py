@@ -364,3 +364,26 @@ def test_question_end_command_checks_the_quote(env, tmp_path, capsys):
                      "--record", "f-pc-1"]) == 0
     assert [e["kind"] for _q, e in Q.read(_rounds(env), P).ended] == ["superseded"]
     assert cmd.main(["replaced", P, q2["id"], "--by", q["id"], "--rounds-dir", str(_rounds(env))]) == 1
+
+
+def test_handback_printout(capsys):
+    """check.py handback 的打印:拦下的逐条、要做的、交还那几句里的数;拦下时以 1 退出并印红线 10 的办法(挪出去、
+    不自己放行),全过以 0 退出。"""
+    from importlib import import_module
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts"))
+    try:
+        cmd = import_module("check")
+    finally:
+        sys.path.pop(0)
+    nums = {"unanswered": 2, "waiting_feedback": ["f-pc-1"], "unbought_days": [{"question": "q-pc-1", "symbol": "AAA",
+            "date": DAY}], "todos_done": None, "caps": [{"where": "bo.days", "value": "40", "was": "30"}], "moved_out": 1}
+    bad = B.Outcome(problems=["反馈 f-pc-2 还在买"], todo=["题 q-pc-3 举的图这一版变了"], numbers=nums,
+                    closed=[("q-pc-1", "AAA", DAY)])
+    assert cmd._print_handback(bad) == 1
+    out = capsys.readouterr().out
+    for words in ("没通过，1 项", "- 反馈 f-pc-2 还在买", "要做的", "还剩 2 道题没答，其中牵涉 1 条反馈", f"AAA {DAY}",
+                  "数不了", "bo.days（30 → 40）", "挪出去 1 处", "挪出这一轮"):
+        assert words in out, words
+    assert cmd._print_handback(B.Outcome(numbers={**nums, "todos_done": []})) == 0
+    assert "交还前的检查：通过" in capsys.readouterr().out
