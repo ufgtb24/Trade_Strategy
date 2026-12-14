@@ -43,7 +43,7 @@ import { toDayEnd } from './draftLines'
 import { mentions, utf16Offsets, type Mention, type MentionKind } from './mentions'
 import { exitsToggled, recordMentionLines } from './exits'
 import { mentionName, type GroupRefs } from './feedback'
-import { lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
+import { isBlindMark, lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 
 /** 一处的种类:feedback 用户自己挑的反馈、blind 盲看标记(反馈那种记录、来源不是 picked)、sample 样本。 */
 export type PeekKind = 'feedback' | 'blind' | 'sample'
@@ -84,7 +84,7 @@ function allPlaces(state: AnnState): PeekPlace[] {
   const out: PeekPlace[] = []
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      const p: PeekPlace = { kind: f.source === 'picked' ? 'feedback' : 'blind', id: f.id, symbol: c.symbol, pattern: f.pattern,
+      const p: PeekPlace = { kind: isBlindMark(f) ? 'blind' : 'feedback', id: f.id, symbol: c.symbol, pattern: f.pattern,
                              start: f.start, end: f.end, lines: f.lines ?? noteLines(f.note) }
       if (f.note_exits) p.note_exits = f.note_exits
       out.push(p)

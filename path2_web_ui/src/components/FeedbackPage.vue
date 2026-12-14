@@ -234,7 +234,7 @@ import DefinitionPanel from './DefinitionPanel.vue'
 import type { DefAnchor } from './definitionPanel'
 import { RENAME_TIP, RENAME_TWO_TIP } from './renameTips'
 import { trimName } from '../annotate/mentions'
-import type { AnnFeedback } from '../annotate/model'
+import { isOwnFeedback, type AnnFeedback } from '../annotate/model'
 import { UNMAPPED_EDGE, VERMILION } from '../render/annotateLanes'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 
@@ -256,7 +256,7 @@ const FIXED_BG = '#9DC8E8'
 const UNSURE_BG = '#F5D76E'
 const TAG_EDGE = UNMAPPED_EDGE
 
-const rows = computed(() => ann.feedbackOfPattern().filter(r => r.feedback.source === 'picked'))
+const rows = computed(() => ann.feedbackOfPattern().filter(r => isOwnFeedback(r.feedback)))
 /** 认引用要的特征清单与名字历史(当前显示的,含还没存完的) */
 const refs = computed(() => groupRefsOf(ann.view))
 const groups = computed(() => sortFeedbackGroups(rows.value, fb.statusById, refs.value))

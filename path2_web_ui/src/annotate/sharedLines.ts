@@ -24,7 +24,7 @@
 import { bodyOf, sameBody } from './atomText'
 import type { DraftLine, LineShare } from './draftLines'
 import type { FeedbackRow, IssueChoice } from './feedback'
-import type { AnnBodyPart } from './model'
+import { isOwnFeedback, type AnnBodyPart } from './model'
 
 /** 同一批里对别处一行的改动:改成 body、带上 issue。join 给了是头一回共享时挑来的那一处那一行(记录编号、第几行),
  *  没给就是带这个 issue 的各行(正在存的这条除外)一起改。 */
@@ -46,7 +46,7 @@ interface Member { id: string; line: number; body: AnnBodyPart[] }
 function membersOf(rows: readonly FeedbackRow[], issue: string, selfId: string | null): Member[] {
   const out: Member[] = []
   for (const { feedback: f } of rows) {
-    if (f.source !== 'picked' || f.id === selfId) continue
+    if (!isOwnFeedback(f) || f.id === selfId) continue
     ;(f.lines ?? []).forEach((l, k) => { if (l.issue === issue) out.push({ id: f.id, line: k, body: l.body }) })
   }
   return out
@@ -78,7 +78,7 @@ export function planLineShares(lines: readonly DraftLine[], selfId: string | nul
       if (!l.pick.share) return
       issue = l.pick.issue
       if (!issue) {
-        const src = rows.find(r => r.feedback.id === l.pick!.from && r.feedback.source === 'picked')?.feedback
+        const src = rows.find(r => r.feedback.id === l.pick!.from && isOwnFeedback(r.feedback))?.feedback
         const line = src && src.id !== selfId ? src.lines?.[l.pick.line] : undefined
         if (line?.issue) issue = line.issue
         else if (line) join = { id: src!.id, line: l.pick.line, body: line.body }

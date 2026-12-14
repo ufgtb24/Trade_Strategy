@@ -45,7 +45,7 @@ import { recordMentionLines } from './exits'
 import { markedWordsOf, nameTakenByOther } from './featureRecords'
 import { mentions, trimName, type Mention, type MentionKind } from './mentions'
 import {
-  baseOf, copyBody, definitionEditable, featureValue, isAtomPart, partText,
+  baseOf, copyBody, definitionEditable, featureValue, isAtomPart, isBlindMark, partText,
   type AnnBodyPart, type AnnFeature, type AnnLine, type AnnOp, type AnnRead, type AnnState, type NoteExit,
 } from './model'
 
@@ -72,7 +72,7 @@ function textRecords(state: AnnState): TextRec[] {
   const out: TextRec[] = []
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      const picked = f.source === 'picked'
+      const picked = !isBlindMark(f)
       out.push({ key: `feedback:${f.id}`, kind: 'feedback', bucket: picked ? 'feedback' : 'blind', editable: picked && !!f.lines,
                  rec: f })
     }

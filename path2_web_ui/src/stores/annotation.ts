@@ -121,7 +121,7 @@ import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
   findCut, findFeedback, findSample, linesNodes, linesNote, newId, patternValue, sameSampleNote, sampleValue,
   toggleAttr, withDefinitionLines, withSampleNote,
-  toggleParent, isAtomPart, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
+  toggleParent, isAtomPart, isBlindMark, isOwnFeedback, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type NoteContent, type NoteExit, type ParentRow,
 } from '../annotate/model'
@@ -381,12 +381,20 @@ function freshOps(r: AnnRead, made: readonly { name: string; id: string }[]): An
  * 没给的改带这个 issue 的各行(fid 那条除外);一条记录里改了几行合成一条操作,note、nodes 照 lines 重新派生。
  * 已不在、不是用户自己挑的、没有 lines 或没有那一行的跳过;改完和原来一样的不写。
  */
+/** 题带出的作答改写时要原样带着的几样:来源、答法、题号、「别的毛病」(后端 store.py「题带出的作答」)。 */
+function askedKeys(f: AnnFeedback): Pick<AnnFeedback, 'source' | 'answer' | 'question' | 'other'> {
+  const out: Pick<AnnFeedback, 'source' | 'answer' | 'question' | 'other'> = { source: 'asked', answer: f.answer,
+                                                                             question: f.question }
+  if (f.other) out.other = true
+  return out
+}
+
 function lineShareOps(r: AnnRead, fid: string, writes: readonly LineShareWrite[]): AnnOp[] {
   const touched = new Map<string, { symbol: string; fb: AnnFeedback }>()
   const take = (id: string) => {
     if (touched.has(id)) return touched.get(id)!
     const hit = id === fid ? null : findFeedback(r.state, id)
-    if (!hit || hit.feedback.source !== 'picked' || !hit.feedback.lines) return null
+    if (!hit || !isOwnFeedback(hit.feedback) || !hit.feedback.lines) return null
     const t = { symbol: hit.chart.symbol, fb: { ...hit.feedback, lines: hit.feedback.lines.map(copyAnnLine) } }
     touched.set(id, t)
     return t
@@ -450,7 +458,7 @@ function undoOps(r: AnnRead, rec: LastDeletion): AnnOp[] {
     let changed = false
     lines.forEach((l, k) => {
       if (!l.issue) return
-      const now = r.state.charts.flatMap(c => c.feedback ?? []).filter(f => f.id !== op.id && f.source === 'picked')
+      const now = r.state.charts.flatMap(c => c.feedback ?? []).filter(f => f.id !== op.id && isOwnFeedback(f))
         .flatMap(f => f.lines ?? []).find(x => x.issue === l.issue)
       if (now && JSON.stringify(now.body) !== JSON.stringify(l.body)) {
         lines[k] = copyAnnLine({ ...l, body: now.body })
@@ -945,7 +953,10 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function saveFeedback(draft: FeedbackDraft & { id?: string }, others: readonly string[] = [],
                         cuts: readonly CutWrite[] = [], lineShares: readonly LineShareWrite[] = [],
                         fresh: readonly string[] = []): string | null {
-    if (!machine.value || !state.value || saveProblems(draft, !!draft.id).length) return null
+    // 改的是题带出的作答(答「不是」的那条):附的话可以不写,来源、题号、答法原样带着(后端 store.py「题带出的作答」)
+    const asked = draft.id && state.value ? findFeedback(state.value, draft.id)?.feedback ?? null : null
+    const keepAsked = asked?.source === 'asked' ? asked : null
+    if (!machine.value || !state.value || saveProblems(draft, !!draft.id, !!keepAsked).length) return null
     const v = useViewStore()
     const run = v.comparing && v.symbol === draft.symbol && v.linkedRun?.symbol === draft.symbol ? v.linkedRun : null
     const appVer = run?.scan.app_ver
@@ -955,7 +966,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     if (pattern === null) return null
     if (id) {
       const old = findFeedback(state.value, id)
-      if (!old || old.chart.symbol !== draft.symbol || old.feedback.source !== 'picked'
+      if (!old || old.chart.symbol !== draft.symbol || !isOwnFeedback(old.feedback)
           || old.feedback.pattern !== pattern) return null
     }
     const names = freshIn(fresh, draft.lines)
@@ -966,11 +977,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
     const fid = id
     const cutOps = cutOpsFor(draft.symbol, cuts, machine.value, seqs)
     const fb = draftToFeedback(draft, { id: fid, pattern, app_id: run.app, app_ver: appVer })
+    if (keepAsked) Object.assign(fb, askedKeys(keepAsked))
     const value = feedbackValue(draft.symbol, fb)
     const editing = !!draft.id
     commit((r) => {
       const hit = findFeedback(r.state, fid)
-      if (editing && (!hit || hit.feedback.source !== 'picked')) return []      // 保存前已被删(或换成了盲看标记)
+      if (editing && (!hit || !isOwnFeedback(hit.feedback))) return []      // 保存前已被删(或换成了盲看标记)
       const ops: AnnOp[] = []
       if (!hit || JSON.stringify(feedbackValue(hit.chart.symbol, hit.feedback)) !== JSON.stringify(value)) {
         ops.push({ kind: 'feedback', id: fid, base: baseOf(r, 'feedback', fid), value })
@@ -978,9 +990,9 @@ export const useAnnotationStore = defineStore('annotation', () => {
       for (const oid of others) {
         const o = oid === fid ? null : findFeedback(r.state, oid)
         // 一行一行写的(新形状)不带顶层 issue,不跟着旧 issue 一起改
-        if (!o || o.feedback.source !== 'picked' || o.feedback.pattern !== pattern || o.feedback.lines) continue
+        if (!o || !isOwnFeedback(o.feedback) || o.feedback.pattern !== pattern || o.feedback.lines) continue
         const { note: _n, nodes: _s, dag: _d, issue: _i, answer: _a, note_exits: _x, ...rest } = o.feedback
-        const next: AnnFeedback = { ...rest }
+        const next: AnnFeedback = { ...rest, ...(o.feedback.source === 'asked' ? askedKeys(o.feedback) : {}) }
         if (fb.note) next.note = fb.note
         if (fb.nodes?.length) next.nodes = [...fb.nodes]
         if (fb.issue) next.issue = fb.issue
@@ -1005,7 +1017,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function setBlindExits(id: string, exits: readonly NoteExit[]): void {
     commit((r) => {
       const hit = findFeedback(r.state, id)
-      if (!hit || hit.feedback.source === 'picked') return []
+      if (!hit || !isBlindMark(hit.feedback)) return []
       const { note_exits: _x, ...rest } = hit.feedback
       const next: AnnFeedback = exits.length ? { ...rest, note_exits: copyNoteExits(exits) } : rest
       const value = feedbackValue(hit.chart.symbol, next)
@@ -1024,7 +1036,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
                     null).length : 0
     commitDeletion((r) => {
       const h = findFeedback(r.state, id)
-      return h && h.feedback.source === 'picked'
+      return h && isOwnFeedback(h.feedback)
         ? [{ kind: 'feedback', id, base: baseOf(r, 'feedback', id), value: null }] : []
     })
     const rec = lastDeletion.value

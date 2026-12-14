@@ -30,7 +30,7 @@
  */
 import { bodyHasAtom, bodyWithoutAtom, sameBody } from './atomText'
 import {
-  baseOf, copyAnnLine, copyBody, definitionEditable, feedbackValue, linesNote, patternLines, patternValue, sampleValue, withDefinitionLines,
+  baseOf, copyAnnLine, copyBody, definitionEditable, feedbackValue, isBlindMark, linesNote, patternLines, patternValue, sampleValue, withDefinitionLines,
   withSampleNote,
   type AnnBodyPart, type AnnLine, type AnnOp, type AnnRead, type AnnState,
 } from './model'
@@ -71,7 +71,7 @@ export function atomPlaces(state: AnnState, words: readonly string[], pattern: s
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
       if (!uses(f.lines, words)) continue
-      if (f.source !== 'picked') out.blind.push(f.id)
+      if (isBlindMark(f)) out.blind.push(f.id)
       else if (pattern !== null && f.pattern === pattern) out.group.push(f.id)
       else out.other.push(f.id)
     }
@@ -155,7 +155,7 @@ export function editableRecords(state: AnnState): Map<string, Touched> {
   const out = new Map<string, Touched>()
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      if (f.source === 'picked' && f.lines) out.set(`feedback:${f.id}`, { kind: 'feedback', id: f.id, lines: f.lines.map(copyAnnLine), changed: false })
+      if (!isBlindMark(f) && f.lines) out.set(`feedback:${f.id}`, { kind: 'feedback', id: f.id, lines: f.lines.map(copyAnnLine), changed: false })
     }
     for (const s of c.samples) {
       if (s.lines) out.set(`sample:${s.id}`, { kind: 'sample', id: s.id, lines: s.lines.map(copyAnnLine), changed: false })

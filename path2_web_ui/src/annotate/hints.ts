@@ -66,7 +66,7 @@
  * 别的股票的日期(foreignDates):整行挑来的一行里,和挑来那一处原话里一样的日期标出(要改这类日期就是
  * only this,D17),用户改动过的日期不再标。
  */
-import { featureUsage, copyBody, idSeq, isAtomPart, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
+import { featureUsage, copyBody, idSeq, isAtomPart, isBlindMark, isOwnFeedback, lineText, type AnnBodyPart, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 import { counted, mentions, trimName, utf16Offsets, type MentionKind } from './mentions'
 import { bodyMarks, recordMentionLines } from './exits'
 import { reusedNames, wordIsNew, type NamesRead } from './featureRecords'
@@ -217,9 +217,9 @@ function recordsOf(state: AnnState): Rec[] {
   const out: Rec[] = []
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      out.push({ id: f.id, kind: 'feedback', source: f.source === 'picked' ? 'picked' : 'blind', symbol: c.symbol,
+      out.push({ id: f.id, kind: 'feedback', source: isBlindMark(f) ? 'blind' : 'picked', symbol: c.symbol,
                  pattern: f.pattern, start: f.start, end: f.end, lines: f.lines, note: f.note, note_exits: f.note_exits,
-                 nodes: f.nodes, share: f.source === 'picked' })
+                 nodes: f.nodes, share: isOwnFeedback(f) })
     }
     for (const s of c.samples) {
       out.push({ id: s.id, kind: 'sample', source: s.judgment === 'pos' ? 'pos' : 'neg', symbol: c.symbol, pattern: s.pattern,

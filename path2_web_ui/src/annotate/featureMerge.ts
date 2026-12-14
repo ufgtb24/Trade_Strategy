@@ -36,7 +36,7 @@ import { markedPlaces, markedWordsOf, nameTakenByOther } from './featureRecords'
 import { changedLines, swappedPlaces, swappedRecords } from './featureRename'
 import { mentions, trimName } from './mentions'
 import {
-  baseOf, boxValue, featureUsage, featureValue, findBox, mergePlan, patternLines, unmergedBox,
+  baseOf, boxValue, featureUsage, featureValue, findBox, isBlindMark, mergePlan, patternLines, unmergedBox,
   type AnnFeature, type AnnLine, type AnnMergeText, type AnnOp, type AnnRead, type AnnState, type MergeChange,
 } from './model'
 
@@ -58,7 +58,7 @@ function blindPlaces(r: AnnRead, fid: string): number {
   let n = 0
   for (const c of r.state.charts) {
     for (const f of c.feedback ?? []) {
-      if (f.source === 'picked') continue
+      if (!isBlindMark(f)) continue
       const hit = recordMentionLines(f).some(m => mentions(m.body, 'feedback', r.state.features,
         { exits: m.exits, history: r.name_history?.by_name }).some(x => x.state === 'marked' && x.fids.includes(fid)))
       if (hit) n++

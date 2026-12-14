@@ -24,7 +24,7 @@
 import { canAttach, chartParents as scopedParents, chartScope, encloses, rankOf, type NestBox } from './membership'
 import type { Bi } from '../i18n/tipText'
 
-export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback' | 'annotated_cut'
+export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback' | 'annotated_cut' | 'reply'
 
 /**
  * 一行一行的原话(lines;反馈、正样本、盲看标记都可以带,字段与校验见后端 store.py 模块说明「一行一行的原话」)。
@@ -138,9 +138,11 @@ export interface AnnPattern {
 }
 /** 反馈落成的那段日期从哪来:point 一个买点日、family 一族 hit、range 拖出来的一段。 */
 export type FeedbackTarget = 'point' | 'family' | 'range'
-/** picked 是用户自己挑的(反馈恒为它);其余是盲看标记的来源(和反馈共用这个 kind,创建后不可改)。 */
-export type FeedbackSource = 'picked' | 'random' | 'added' | 'removed' | 'tuned_added' | 'tuned_removed'
-/** 带答案的记录里答案的取值:盲看标记三选一(pos / neg / off_pattern);用户自己挑的反馈只有旧记录才带(neg / off_pattern)。 */
+/** picked 是用户自己挑的;asked 是题带出的作答(他在答题那一块答「是 / 不是」,后端 store.py「题带出的作答」);
+ *  其余是盲看标记的来源(和反馈共用这个 kind,创建后不可改)。 */
+export type FeedbackSource = 'picked' | 'asked' | 'random' | 'added' | 'removed' | 'tuned_added' | 'tuned_removed'
+/** 带答案的记录里答案的取值:盲看标记三选一(pos / neg / off_pattern);用户自己挑的反馈只有旧记录才带(neg / off_pattern);
+ *  题带出的作答恒带(pos 是 / neg 不是)。 */
 export type FeedbackAnswer = 'neg' | 'off_pattern' | 'pos'
 /**
  * 一条反馈(状态里的,不带 symbol;存进文件时带上,见 feedbackValue)。
@@ -187,6 +189,26 @@ export interface AnnFeedback {
   lines?: AnnLine[]
   /** 文字之外的退出(盲看标记,创建后只有它能增删;不带 lines 的旧写法 note);带 lines 的 picked 反馈的退出存在行里 */
   note_exits?: NoteExit[]
+  /** 题号:只有题带出的作答(source = asked)带 */
+  question?: string
+  /** 「不是这个毛病、是别的毛病」:只有答「不是」的作答可带,只存 true */
+  other?: true
+}
+/**
+ * 回答记录(kind reply,后端 store.py「回答记录」):题的「不问了 / 先放着」等作答,不挂在哪张图上,在状态顶层
+ * replies(一条都没有时不出这个键)。value 现在只有 drop / later;note 是他附的一句(可选)。
+ */
+export type ReplyValue = 'drop' | 'later'
+export interface AnnReply { id: string; pattern: string; question: string; value: ReplyValue; note?: string }
+
+/** 用户的反馈(侧栏列它、图上画它、面板能改):他自己挑的(picked),和题带出的作答里答「不是」的(asked、neg)。
+ *  同后端 store.own_feedback。 */
+export function isOwnFeedback(f: Pick<AnnFeedback, 'source' | 'answer'>): boolean {
+  return f.source === 'picked' || (f.source === 'asked' && f.answer === 'neg')
+}
+/** 盲看标记:来源不是 picked、asked 的反馈这种记录(创建后不可改)。 */
+export function isBlindMark(f: Pick<AnnFeedback, 'source'>): boolean {
+  return f.source !== 'picked' && f.source !== 'asked'
 }
 /** 一张图:这只股票没有反馈时不出 feedback 键,没有切法记录时不出 annotated_cuts 键(同后端)。 */
 export interface AnnChart {
@@ -202,6 +224,8 @@ export interface AnnState {
   features: AnnFeature[]
   patterns: AnnPattern[]
   charts: AnnChart[]
+  /** 回答记录,按(pattern、题号、编号)排;一条都没有时不出这个键(同后端) */
+  replies?: AnnReply[]
 }
 export interface AnnEdit { ref: string; machine: string; ts: string }
 export interface AnnConflict { kind: AnnKind; id: string; base: string | null; later: AnnEdit; earlier: AnnEdit | null }
@@ -278,8 +302,8 @@ export function idSeq(id: string): number {
   return m ? Number(m[1]) : 0
 }
 
-/** 带机器名的新编号:词 w、框 b、样本 s、反馈 f、切法记录 c。 */
-export function newId(letter: 'w' | 'b' | 's' | 'f' | 'c', machine: string, seq: number): string {
+/** 带机器名的新编号:词 w、框 b、样本 s、反馈 f、切法记录 c、回答记录 r。 */
+export function newId(letter: 'w' | 'b' | 's' | 'f' | 'c' | 'r', machine: string, seq: number): string {
   return `${letter}-${machine}-${seq}`
 }
 
@@ -430,8 +454,8 @@ export function cutValue(symbol: string, c: AnnCut): Record<string, unknown> {
  * 反馈存进操作的值:带 symbol;answer、dag 记录上有才写(原样照抄:盲看标记与撤销删除写回旧形状的记录时用,
  * 面板保存的新形状本来就没有这两个键);空的 note、空的 nodes 不写;issue 有才写;family_start 只在 target 为
  * family 时写(后端只许 family 带它);reference 有才写;lines 有才写(拷一份);note_exits 有才写(拷一份,空清单不写:
- * 后端拒收和「没用」等价的写法)。其余字段照抄。
- * 键的先后同后端重放出来的(answer 在 source 之后,lines、note_exits 在最后)。
+ * 后端拒收和「没用」等价的写法);题号 question 有才写,other 只写 true(题带出的作答)。其余字段照抄。
+ * 键的先后同后端重放出来的(answer 在 source 之后,lines、note_exits、question、other 在最后)。
  */
 export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, unknown> {
   const v: Record<string, unknown> = {
@@ -447,6 +471,8 @@ export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, u
   if (fb.reference) v.reference = copyReference(fb.reference)
   if (fb.lines) v.lines = fb.lines.map(copyAnnLine)
   if (fb.note_exits?.length) v.note_exits = copyNoteExits(fb.note_exits)
+  if (fb.question !== undefined) v.question = fb.question
+  if (fb.other) v.other = true
   return v
 }
 
@@ -546,7 +572,7 @@ export function chartOf(s: AnnState, symbol: string | null): AnnChart | null {
   return symbol ? s.charts.find(c => c.symbol === symbol) ?? null : null
 }
 
-const ID_SEQ = /^[wbsfc]-[A-Za-z0-9_]+-([1-9]\d*)$/
+const ID_SEQ = /^[wbsfcr]-[A-Za-z0-9_]+-([1-9]\d*)$/
 
 function stripSymbol(v: any): any {
   const { symbol: _s, ...rest } = v
@@ -569,6 +595,14 @@ const cutOrder = (a: AnnCut, b: AnnCut) => {
   return 0
 }
 
+/** 回答记录的先后:pattern、题号、编号的序号(同后端)。 */
+const replyOrder = (a: AnnReply, b: AnnReply) => {
+  const x: (string | number)[] = [a.pattern, a.question, idSeq(a.id), a.id]
+  const y: (string | number)[] = [b.pattern, b.question, idSeq(b.id), b.id]
+  for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1
+  return 0
+}
+
 /** 挂在 charts 下的 kind → 所在的键(同后端 _CHART_KEY)。 */
 const CHART_KEY = { box: 'boxes', sample: 'samples', feedback: 'feedback', annotated_cut: 'annotated_cuts' } as const
 type ChartKind = keyof typeof CHART_KEY
@@ -585,6 +619,7 @@ function canonicalChart(c: AnnChart): AnnChart {
  * next_seq 接到用过的最大号之后;revs、冲突等不动(真正保存时 base 取后端回来的 revs)。
  * 按 kind 分桶:框进 boxes、样本进 samples、反馈进 feedback、切法记录进 annotated_cuts(同后端);一只股票的反馈
  * 或切法记录删光了就不出那个键,框、样本、反馈、切法记录都没有的股票从 charts 里拿掉;一张图里键的先后同后端。
+ * 回答记录进顶层 replies(按 pattern、题号、编号排),删光了就不出这个键。
  */
 export function applyOps(r: AnnRead, ops: readonly AnnOp[]): AnnRead {
   const s: AnnState = {
@@ -612,6 +647,14 @@ export function applyOps(r: AnnRead, ops: readonly AnnOp[]): AnnRead {
   for (const op of ops) {
     const m = ID_SEQ.exec(op.id)
     if (m) seq = Math.max(seq, Number(m[1]) + 1)
+    if (op.kind === 'reply') {
+      const list = (s.replies ?? []).filter(x => x.id !== op.id)
+      if (op.value !== null) list.push({ ...op.value })
+      list.sort(replyOrder)
+      if (list.length) s.replies = list
+      else delete s.replies
+      continue
+    }
     if (op.kind === 'feature' || op.kind === 'pattern') {
       const list: any[] = op.kind === 'feature' ? s.features : s.patterns
       const key = op.kind === 'feature' ? 'id' : 'name'

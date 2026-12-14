@@ -10,6 +10,7 @@
  * - locate(word):有组时把标注侧栏展开(收起着的话)、切到 feedback 页,记下一份请求(pending:组的 key;n 每次加一,
  *   同一组连点两次也再闪一次)。侧栏那一页可能这时才挂上,所以请求留着,由它挂上或看到 n 变了时取走(take)。
  */
+import { isOwnFeedback } from '../annotate/model'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { feedbackGroups, groupRefsOf, wordGroupKey } from '../annotate/feedback'
@@ -28,7 +29,7 @@ export const useAtomLocateStore = defineStore('atomLocate', () => {
   function keyOf(word: string): string | null {
     const r = groupRefsOf(ann.view)
     const key = wordGroupKey(r, word)
-    const rows = ann.feedbackOfPattern().filter(x => x.feedback.source === 'picked')
+    const rows = ann.feedbackOfPattern().filter(x => isOwnFeedback(x.feedback))
     return feedbackGroups(rows, r).some(g => g.key === key) ? key : null
   }
   function canLocate(word: string): boolean {

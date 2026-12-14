@@ -15,7 +15,7 @@
  * - 悬停文字不写任何「旧版本 / 过期」提示(反馈不过期,1.11);nodes 里当前拓扑已没有的 node 原样显示;
  * - 以前存下的记录上的 answer、dag 不上记号、不进悬停。
  */
-import type { AnnFeedback } from '../annotate/model'
+import { isOwnFeedback, type AnnFeedback } from '../annotate/model'
 import type { FeedbackStatusOf } from '../annotate/feedback'
 import type { FeedbackDays } from '../types'
 import { endIndex, startIndex } from '../annotate/boxGeometry'
@@ -101,7 +101,7 @@ export function feedbackMarks(list: readonly AnnFeedback[], dates: readonly stri
                               look?: (id: string) => { dim: boolean; under: boolean }): FeedbackMark[] {
   const spans: { start_idx: number; end_idx: number; fb: AnnFeedback }[] = []
   for (const fb of list) {
-    if (fb.source !== 'picked') continue
+    if (!isOwnFeedback(fb)) continue
     const span = dateSpanToIdx(dates, fb.start, fb.end)
     if (span) spans.push({ start_idx: span[0], end_idx: span[1], fb })
   }

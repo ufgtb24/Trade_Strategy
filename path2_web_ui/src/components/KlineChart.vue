@@ -130,7 +130,7 @@ import CrosshairOverlay from './CrosshairOverlay.vue'
 import FeedbackPanel from './FeedbackPanel.vue'
 import { rangeBandPx, selectedBandPx, type PanelAnchor } from './feedbackPanel'
 import { useAnnotationStore } from '../stores/annotation'
-import { chartOf, computeLanes, type AnnBox } from '../annotate/model'
+import { chartOf, computeLanes, isOwnFeedback, type AnnBox } from '../annotate/model'
 import { emptySlots } from '../annotate/membership'
 import { boxMarks, resizeLimit, sampleLetters, sampleRange, sampleTag } from '../annotate/samples'
 import { featureOrder, patternSamples } from '../annotate/grouping'
@@ -276,7 +276,7 @@ const shownStretches = computed(() => {
     return stretchBarsOf(p.lines.map(l => (l.stretch ? { stretch: storedStretch(l.stretch) } : {})), p.end, p.cur)
   }
   const id = focusedFeedbackId.value
-  const f = id ? cmpFeedbackList.value.find(x => x.id === id && x.source === 'picked') : null
+  const f = id ? cmpFeedbackList.value.find(x => x.id === id && isOwnFeedback(x)) : null
   return f?.lines ? stretchBarsOf(f.lines, f.end, null) : []
 })
 // ── 副图 band 上的横杠(annotate/cutBars.ts、render/cutBars.ts;原子反馈 spec 第 2 节「图上」「拨」)──
@@ -427,7 +427,7 @@ function onFeedbackResized(id: string, start: string, end: string, at: { x: numb
 function selectedFeedbackRange(): { id: string; start: string; end: string } | null {
   const id = focusedFeedbackId.value
   if (fb.panel && fb.panel.editingId !== id) return null
-  const f = id ? cmpFeedbackList.value.find(x => x.id === id && x.source === 'picked') : null
+  const f = id ? cmpFeedbackList.value.find(x => x.id === id && isOwnFeedback(x)) : null
   return f ? { id: f.id, start: f.start, end: f.end } : null
 }
 // 作答面板管的那段日期(面板开着时),或选中的那条反馈的竖带(相对 kline-wrap 的像素):反馈是这只股票、当前 pattern、
@@ -437,7 +437,7 @@ const selectedSpan = computed(() => {
   const p = fb.panel
   if (p && p.symbol === symbol.value) return dateSpanToIdx(annDates.value, p.start, p.end)
   const id = focusedFeedbackId.value
-  const f = id ? cmpFeedbackList.value.find(x => x.id === id && x.source === 'picked') : null
+  const f = id ? cmpFeedbackList.value.find(x => x.id === id && isOwnFeedback(x)) : null
   return f ? dateSpanToIdx(annDates.value, f.start, f.end) : null
 })
 const selectedBand = ref<{ left: number; width: number; cutLeft: boolean; cutRight: boolean } | null>(null)
