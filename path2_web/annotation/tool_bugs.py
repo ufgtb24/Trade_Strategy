@@ -28,8 +28,9 @@
 - status 只取 STATUSES:recorded 记下 → fixed 修好等他点头 → declined 他说不要 / asked 改成问他 /
   unfixable 修不了 / unfounded 不是毛病;修不了、不是毛病必须带说明(为什么)。每次改状态在 history 末尾追加一条
   (时刻、机器、新状态、说明),修的模块据此认「连着两次修不了」。
-- 没修完的(open_entries):recorded 与 unfixable——修不了的下一次修的运行再试一次,连着两次修不了由修的模块
-  改成 asked,它就不再算没修完。
+- 没修完的(open_entries):recorded,以及只修不了过一次的 unfixable——修不了的下一次修的运行再试一次;history
+  末尾已连着 UNFIXABLE_TRIES 条 unfixable 的不再算没修完(修的模块改成 asked,或另开 effort 时就停在 unfixable),
+  免得补起修的运行时一次次去碰它。
 - 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
   ids_in_message 解析);一台机器认不认生效,看它自己的工作分支上有没有这样的提交、且没被 `git revert` 撤掉
   (effective_ids)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
@@ -68,7 +69,7 @@ RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED = (
     "recorded", "fixed", "declined", "asked", "unfixable", "unfounded")
 STATUSES = (RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED)
 NEEDS_NOTE = (UNFIXABLE, UNFOUNDED)
-OPEN = (RECORDED, UNFIXABLE)
+UNFIXABLE_TRIES = 2
 TIERS = ("direct", "notice", "question")
 
 _ID_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
@@ -226,9 +227,20 @@ def get(rounds_dir: Path, bug_id: str) -> dict:
 
 
 def open_entries(entries: Iterable[dict]) -> list[dict]:
-    """没修完的(状态是 OPEN 之一):他说的排在前面,其余按编号。"""
-    left = [e for e in entries if e["status"] in OPEN]
+    """没修完的(见模块说明):他说的排在前面,其余按编号。"""
+    left = [e for e in entries
+            if e["status"] == RECORDED or (e["status"] == UNFIXABLE and unfixable_streak(e) < UNFIXABLE_TRIES)]
     return sorted(left, key=lambda e: (e["source"] != SAID, e["id"]))
+
+
+def unfixable_streak(entry: dict) -> int:
+    """history 末尾连着几条 unfixable(连着几次修不了)。"""
+    n = 0
+    for h in reversed(entry["history"]):
+        if h["status"] != UNFIXABLE:
+            break
+        n += 1
+    return n
 
 
 # ---------------------------------------------------------------- 生效

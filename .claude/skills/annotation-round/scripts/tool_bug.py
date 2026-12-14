@@ -18,8 +18,8 @@
   输出里逐字找到,还要有 --cost;不过就一条也不写。
 - update:修的模块改状态(recorded / fixed / declined / asked / unfixable / unfounded;unfixable、unfounded
   要带 --note 写为什么)、写给他看的一句话(--summary)与档(--tier:direct / notice / question)。
-- list:默认列全部;--open 只列没修完的(recorded 与 unfixable,他说的排前面);--status 可给几次。读不出的文件
-  在末尾逐个报出。
+- list:默认列全部;--open 只列没修完的(recorded,与只修不了过一次的 unfixable;他说的排前面);--status 可给
+  几次。读不出的文件在末尾逐个报出。
 - show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。effective:只报生效没有。
 - find-quote:只查不写,报找到的位置。
 - --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):认生效看的仓库,

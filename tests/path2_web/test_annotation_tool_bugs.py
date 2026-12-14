@@ -206,6 +206,17 @@ def test_open_entries_put_his_words_first(tmp_path):
     assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], spotted["id"]]
 
 
+def test_twice_unfixable_is_no_longer_open(tmp_path):
+    """连着两次修不了(比如要另开 effort、状态停在 unfixable)的,不再算没修完,补起修的运行时不会一次次碰它。"""
+    bug = _said(tmp_path)["id"]
+    tb.update(tmp_path, bug, machine="pc", status="unfixable", note="第一次")
+    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [bug]
+    e = tb.update(tmp_path, bug, machine="pc", status="unfixable", note="第二次,大到要另开 effort")
+    assert tb.unfixable_streak(e) == 2 and tb.open_entries(tb.read(tmp_path).entries) == []
+    tb.update(tmp_path, bug, machine="pc", status="recorded", note="他又报了一次")
+    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [bug]
+
+
 # ---------------------------------------------------------------- 写坏的文件、两台同时写
 
 def test_broken_files_are_reported_without_hiding_the_rest(tmp_path):
