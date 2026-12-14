@@ -62,7 +62,7 @@
    - 新参数加长了买点当天的回看：`eval_meta` 里算首部缓冲的式子跟着加（第 8 节）；
    - `mapping.yaml` 的 `notes`：`node.where 名: 用户原话`（键指向不存在的 where 时整个 mapping 判为有问题，`compare` 变灰）；
    - `tests/path2_apps/<app>/`：钉住 where 名单、参数个数与默认值、合成 K 线上哪几天买、mapping 的 `features` 的测试会红，照新的声明改，并给新条件补一条「卡在它上面就不买、放开就买」的测试。
-8. **不随手改 node 名和 where 名。** `mapping.yaml` 的 `features`、`notes`，会话段 `conditions` 的 `where`，还有用户每条反馈里点出的 node，都按名字指过来；反馈存在用户的标注里，会话改不了。改了 node 名，旧反馈上点的那个 node 就成了「当前 app 已没有的」。非改不可时，同一步把 mapping 里的引用全部改掉，记账时用 `rename` 记下旧名到新名的对应（行首、切法记录存的是旧名，下一轮按它找到新名），并告诉用户。（M、B、G）
+8. **不随手改 node 名和 where 名。** `mapping.yaml` 的 `features`、`notes`，会话段 `conditions` 的 `where`，还有用户每条反馈里点出的 node，都按名字指过来；反馈存在用户的标注里，会话改不了。改了 node 名，旧反馈上点的那个 node 就成了「当前 app 已没有的」。非改不可时，同一步把 mapping 里的引用全部改掉，记账时照 [ledger.md](ledger.md)「node 改名」用 `rename` 把账本里引旧名的地方换成新名（行首、切法记录存的仍是旧名），并告诉用户。（M、B、G）
 
 ## 4. app 包的骨架（M）
 
@@ -151,7 +151,7 @@
 
 先分清是哪一种，再动手：
 
-1. **某个正样本没买到**：对样本日前后几天跑 `look.py`，看「没成买点的候选」那张表卡在哪条 where。表是空的（连候选都没有），或一行里 where 全过却没买，转 `diagnose-event`。不要凭猜放宽门槛；只差门槛的不拧（SKILL.md 红线 7），记账时记 `for_tuning`（[ledger.md](ledger.md)「开头词」）。
+1. **某个正样本没买到**：对样本日前后几天跑 `look.py`，看「没成买点的候选」那张表卡在哪条 where。表是空的（连候选都没有），或一行里 where 全过却没买，转 `diagnose-event`。不要凭猜放宽门槛；只差门槛的不拧（SKILL.md 红线 7），记账时在那条条件上写明只差门槛、留给调参（`ledger.py cond <where> --why …`，[ledger.md](ledger.md)「条件」）。
 2. **改完买点大面积消失**：几条收紧的条件叠在一起，效果是相乘的。逐条单独放开看各自挡掉多少，找出主要的那一条，再决定怎么改。
 3. **间隔类的边不满足**：先怀疑锚的位置（锚整段的终点，还是内部某个子事件），再怀疑数值。
 4. **窗口边上的买点对不上**：先看 `head_buffer_trading_days` 够不够。
