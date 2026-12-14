@@ -1,0 +1,32 @@
+# 08 开工前基线 2026-12-14T05:25:09-05:00
+## annotations/
+6bd61177af5d1903fcb79b8cd66b4b09  -
+347
+## outputs/annotation_rounds/new_step/
+outputs/annotation_rounds/new_step/2026-11-16-1.json 242623 1794808157.4160019730
+outputs/annotation_rounds/new_step/2026-11-16-1.mapping-before.yaml 1203 1794808162.1201802800
+outputs/annotation_rounds/new_step/2026-11-16-1.plan.md 6680 1794813960.2576550530
+outputs/annotation_rounds/new_step/2026-11-16-1.report.md 10171 1794815537.5240073480
+outputs/annotation_rounds/new_step/2026-11-16-2.json 245787 1794819647.1246552500
+outputs/annotation_rounds/new_step/2026-11-16-2.mapping-before.yaml 3967 1794819637.6454489160
+outputs/annotation_rounds/new_step/2026-11-16-2.plan.md 6034 1794827706.8050012550
+outputs/annotation_rounds/new_step/2026-11-16-2.report.md 12813 1794833068.5964596560
+outputs/annotation_rounds/new_step/2026-11-19-1.after.md 1858 1795330305.1295328540
+outputs/annotation_rounds/new_step/2026-11-19-1.json 426567 1795098527.2532414580
+outputs/annotation_rounds/new_step/2026-11-19-1.mapping-before.yaml 12086 1795098527.2682418060
+outputs/annotation_rounds/new_step/2026-11-19-1.plan.md 12820 1795099360.2755392810
+outputs/annotation_rounds/new_step/2026-11-19-1.report.md 33090 1795330305.1295328540
+outputs/annotation_rounds/new_step/2026-12-11-1.json 4523817 1797007322.1529660500
+outputs/annotation_rounds/new_step/2026-12-11-1.mapping-before.yaml 17352 1797007322.1830643000
+outputs/annotation_rounds/new_step/2026-12-11-1.plan.md 18195 1797056075.9382717770
+outputs/annotation_rounds/new_step/2026-12-11-1.report.md 86135 1797057867.3298760820
+outputs/annotation_rounds/new_step/next-round-step-definition.md 10578 1794827840.3783470480
+outputs/annotation_rounds/new_step/pool/2026-11-18-32dd64edf923d266.yaml 1773 1795010517.7529276220
+outputs/annotation_rounds/new_step/pool/2026-12-02-5b25f7264e95fc23.yaml 1775 1796214554.8076176590
+outputs/annotation_rounds/new_step/standardize/2026-12-01.json 13093 1796111378.1381463740
+outputs/annotation_rounds/new_step/standardize/2026-12-01.md 26054 1796111385.6011551400
+## git status
+ M .scratch/skill-led-annotation/issues/06-fixing-the-tool-between-rounds.md
+ M .scratch/skill-led-annotation/issues/08-trial-run-on-new-step.md
+?? .scratch/skill-led-annotation/scripts/08-baseline-before.txt
+## new_step app
