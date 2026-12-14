@@ -1,7 +1,8 @@
 # 毛病记录：记下工具的毛病，原话逐字找得到才记
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-03 @ worktree impl/03-tool-bug-record
 Blocked by: none
 
 ## Purpose
