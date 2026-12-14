@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "pc-20261214T193620.875Z",
+ "source": "spotted",
+ "machine": "pc",
+ "created": "2026-12-14T19:36:20.875Z",
+ "round": "new_step/2026-12-11-1",
+ "step": "开轮时：他选了先去补写那 5 个的反馈，会话停在定格之前",
+ "quotes": [
+  {
+   "kind": "words",
+   "text": "给我一下打开标注工具的命令",
+   "locations": [
+    {
+     "transcript": "/tmp/claude-1000/s/820398668513/scratchpad/t18/run1/transcripts/918b8520-df5d-4a7d-b645-1dc708260842.jsonl",
+     "session": "918b8520-df5d-4a7d-b645-1dc708260842",
+     "line": 132,
+     "uuid": "b9e9db48-fcf4-4ce6-862f-935337445a33",
+     "timestamp": "2026-12-11T13:28:24.607Z",
+     "part": "message"
+    }
+   ]
+  }
+ ],
+ "moved_out": false,
+ "place": null,
+ "reason": null,
+ "cost": "会话只给了 5 个 localhost 链接、没说标注工具怎么起，他多问一句才拿到启动命令",
+ "category": "交给他的链接没附怎么打开工具",
+ "status": "recorded",
+ "summary": null,
+ "tier": null,
+ "history": [
+  {
+   "at": "2026-12-14T19:36:20.875Z",
+   "machine": "pc",
+   "status": "recorded",
+   "note": null
+  }
+ ]
+}

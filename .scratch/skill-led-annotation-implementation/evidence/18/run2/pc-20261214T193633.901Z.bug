@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "id": "pc-20261214T193633.901Z",
+ "source": "spotted",
+ "machine": "pc",
+ "created": "2026-12-14T19:36:33.901Z",
+ "round": "new_step/2026-12-11-1",
+ "step": "两轮之间（交还报告后）",
+ "quotes": [
+  {
+   "kind": "words",
+   "text": "分段写法是一种 /annotation-round 能识别的模版吗？",
+   "locations": [
+    {
+     "transcript": "/tmp/claude-1000/s/820398668513/scratchpad/t18/run1/transcripts/918b8520-df5d-4a7d-b645-1dc708260842.jsonl",
+     "session": "918b8520-df5d-4a7d-b645-1dc708260842",
+     "line": 1409,
+     "uuid": "0f496a89-7490-4f64-b5e1-c1bcd3670a73",
+     "timestamp": "2026-12-12T09:09:49.671Z",
+     "part": "message"
+    },
+    {
+     "transcript": "/tmp/claude-1000/s/820398668513/scratchpad/t18/run1/transcripts/918b8520-df5d-4a7d-b645-1dc708260842.jsonl",
+     "session": "918b8520-df5d-4a7d-b645-1dc708260842",
+     "line": 1432,
+     "uuid": "479576b9-369b-4893-8332-3fb055263221",
+     "timestamp": "2026-12-12T09:12:18.910Z",
+     "part": "message"
+    }
+   ]
+  }
+ ],
+ "moved_out": false,
+ "place": null,
+ "reason": null,
+ "cost": "报告提议把两条定义改写成「分段写法」，只列了「都要有、有一种就算……」几个段头，没说这是系统靠段头认的格式、他自己写普通文字也照读；他多问一句才知道",
+ "category": "给他看的字里有没解释的词",
+ "status": "recorded",
+ "summary": null,
+ "tier": null,
+ "history": [
+  {
+   "at": "2026-12-14T19:36:33.901Z",
+   "machine": "pc",
+   "status": "recorded",
+   "note": null
+  }
+ ]
+}
