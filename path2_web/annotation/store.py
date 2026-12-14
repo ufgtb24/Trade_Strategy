@@ -157,8 +157,10 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 ----------------
 题的其余作答各存成一条回答记录,不挂在哪张图上:{id, pattern, question, value, note?, option?}。value 取 drop(不问了)、
 later(先放着)、choice(选择题点了一个选项,questions.py「选择题」)、approve / reject(起草题点了「好 / 不好」,
-questions.py「起草题」);option 是点的那个选项的键(OPTION_KEYS 之一,题里第几个选项),只跟 choice、choice 必带;
-note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加取值。
+questions.py「起草题」)、wrong(「读成 X」说明上点的「不对」,read_as.py);option 是点的那个选项的键(OPTION_KEYS
+之一,题里第几个选项),只跟 choice、choice 必带;note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加取值。
+value 为 wrong 的,question 是那条说明的编号(x-<机器名>-<n>,说明的「题号」),别的 value 的 question 不是这种编号:
+「不对」不是哪道题的作答,读题的作答时跳过它(questions.answers)。
 时刻、机器名同上取自操作。本模块只查形状,不对题文件(选项键是不是那道题有的、那道题是不是选择题由读的人对):题在
 轮次目录、不在标注里,两个目录同步的先后也不保证。
 一道题只留一个现在的作答(题带出的作答与回答记录合起来算):本批动到的作答所答的题改完以后有两条作答,整批拒收
@@ -166,7 +168,8 @@ note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加�
 没用到这两样时,一个新键、新元素都不出现(读结果的 revs 也只在有回答记录时才多出 reply 一项),旧标注读出的结果
 逐键不变;用到之后,旧版本的本模块读到 source 为 asked、kind 为 reply 的记录,整个目录报 AnnotationFileError
 (不认识的取值),不会悄悄少读。value 为 choice 的回答记录同样:只认 drop / later 的版本读到它整个目录报错;
-approve / reject 同样:只认 drop / later / choice 的版本读到它整个目录报错。
+approve / reject 同样:只认 drop / later / choice 的版本读到它整个目录报错;wrong 同样:只认到 approve / reject 的
+版本读到它整个目录报错。
 
 会话代写的批次(drafted)
 ------------------------
@@ -361,7 +364,9 @@ EDITABLE_SOURCES = ("picked", "asked")                 # 可改、可删、能�
 FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 answer 的反馈(模块说明「反馈」)
 ASKED_ANSWERS = ("pos", "neg")                         # source = asked:题问的那天该买(pos)/ 不该买(neg)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
-REPLY_VALUES = ("drop", "later", "choice", "approve", "reject")   # 回答记录(reply)的 value(模块说明「回答记录」)
+WRONG = "wrong"                                         # 「读成 X」说明上的「不对」(read_as.py)
+REPLY_VALUES = ("drop", "later", "choice", "approve", "reject", WRONG)   # 回答记录(reply)的 value(模块说明「回答记录」)
+_READ_AS_ID_RE = re.compile(rf"x-{MACHINE_PATTERN}-[1-9]\d*")          # 「读成 X」说明的编号(read_as.py)
 DRAFTED_KINDS = ("pattern", "feature")                 # 会话代写的批次只改这两种(模块说明「会话代写的批次」)
 OPTION_KEYS = ("a", "b", "c")                          # 选择题的选项键:题里第 1、2、3 个选项(questions.py「选择题」)
 SEEN_FROM = ("hit", "candidate", "old")                # 行首挂的 node 见到的段从哪来(模块说明「一行一行的原话」)
@@ -1305,6 +1310,8 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
                 bad(f"value 为 choice 的必带 option({' / '.join(OPTION_KEYS)} 之一),实为 {v.get('option')!r}")
         elif "option" in v:
             bad("只有 value 为 choice 的才带 option")
+        if _nonempty(v["question"]) and (v["value"] == WRONG) != bool(_READ_AS_ID_RE.fullmatch(v["question"])):
+            bad("value 为 wrong 的 question 是「读成 X」说明的编号 x-<机器名>-<序号>,别的 value 的不是")
         if "note" in v and not _nonempty(v["note"]):
             bad("note 应为非空字符串,没附话就不带这个键")
     else:  # sample
