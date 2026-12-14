@@ -152,7 +152,7 @@ from path2_web.annotation import day_cells, feature_checks, heads, match, plan_m
 from path2_web.annotation.changes import pattern_changes, renamed_old
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.feature_checks import BLIND, FAILED, NEG, PICKED, POS, by_feature
-from path2_web.annotation.ledger import IN_APP_HEADS, readings, standardizations_in
+from path2_web.annotation.ledger_legacy import IN_APP_HEADS, readings, standardizations_in
 from path2_web.annotation.mentions import AUTO_MATCHED, MARKED, renamed_back
 from path2_web.annotation.store import body_marks, cut_span, read_annotations
 from path2_web.app_run import AppBuys, BarsUnavailable, app_buys, run_app

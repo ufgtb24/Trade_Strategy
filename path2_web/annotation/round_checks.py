@@ -193,9 +193,10 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import before_asking, feature_checks, heads, match, plan_marks, revision, standardized
 from path2_web.annotation.changes import renamed_old
 from path2_web.annotation.feature_checks import unlinked_mentions, unmapped_features
-from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, before_path, current_node, decisions,
-                                         feature_lines, feature_sources, find_redefined_consent, head_of, reads,
-                                         renames, snapshot_problem)
+from path2_web.annotation.ledger import before_path, snapshot_problem
+from path2_web.annotation.ledger_legacy import (IN_APP_HEADS, INVALIDATION_MARK, current_node, decisions,
+                                                feature_lines, feature_sources, find_redefined_consent, head_of, reads,
+                                                renames)
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.mentions import AUTO_MATCHED, MARKED
 from path2_web.annotation.store import cut_span

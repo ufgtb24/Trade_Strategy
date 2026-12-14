@@ -214,7 +214,7 @@ export function referenceSpansWithCuts(fb: { reference?: FeedbackReference | nul
  * (verdict.cleared)一律不计;用户的正样本日(posDays,这只股票上当前 pattern 的正样本的样本日)按「不算」算,
  * 但只扣同一次形状上、范围外、用户没评过的那几天(范围里的、说过还算的照收,同后端 feedback_check)。
  * 逐个 hit 判、不按族合并起止。存下的基准 node 不是 refNode(mapping 现在声明的)、或没存时没有同一次形状,
- * 不退回按 family_start 对。verdict 是 mapping 会话段 verdicts 里这条反馈的那一项(没有记录给 null)。按结果里的先后。
+ * 不退回按 family_start 对。verdict 是 /mappings 的 verdicts 里这条反馈的那一项(没有记录给 null)。按结果里的先后。
  * 认同一次形状时并上用户对基准 node 的切法(referenceSpansWithCuts,同后端 match.reference_spans_with_cuts):
  * cuts 是这张图上当前 pattern 的切法记录。
  */

@@ -80,7 +80,7 @@ def _mappings(a, registry) -> list:
 
 def _part(text: str) -> tuple:
     """「有一种就算 1」→ (段, 编号);带口径的不收(口径改了用 --measure 给它所在的那一条)。"""
-    from path2_web.annotation.ledger import parse_part
+    from path2_web.annotation.ledger_legacy import parse_part
     role, number, measure = parse_part(text)
     if measure is not None:
         raise Refused(f"这里只给条目「<段> <编号>」，口径改了用 --measure 给它所在的那一条：{text!r}")
@@ -132,7 +132,7 @@ def run(a, cfg: dict | None = None, registry=None, runner=None) -> str:
     _runner(测试注入)。"""
     from path2_web.annotation import feature_checks as FC
     from path2_web.annotation.feature_definition import parse_definition
-    from path2_web.annotation.ledger import find_feature
+    from path2_web.annotation.ledger_legacy import find_feature
     from path2_web.annotation.store import read_annotations
     from path2_web.config import load_config
     cfg = cfg if cfg is not None else load_config()

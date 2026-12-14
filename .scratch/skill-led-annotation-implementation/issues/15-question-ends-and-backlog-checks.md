@@ -1,7 +1,8 @@
 # 题怎么结束、反馈不悄悄挂着、积压怎么盯
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-15 @ worktree impl/15-question-ends-and-backlog-checks
 Blocked by: 03, 06, 08
 
 ## Purpose
@@ -54,3 +55,6 @@ Blocked by: 03, 06, 08
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）。
 - 2026-12-14 05 合回时补（parallel-tickets，ticket-05）：会话侧 `revision.py`、`round_checks.py`、`standardized.py` 仍按 `source == "picked"` 认他的反馈，05 加的题带出的作答（`source: asked`，store 模块说明「题带出的作答」）在那边当盲看标记读：答「不是」的那条不进 issue 一节、不进「每条反馈」的去处与状态；附了话的作答（答「是」「不是」都算）在「每一句都有去处」里被列成要给去处的盲看标记（实测处理清单摘要、改版报告与 `_single_note_ids` 照常出、不报错）。前端 `annotate/hints.ts` 的来源标签反过来把作答全记成 picked（能不能共享另按 `isOwnFeedback`）；两边一起对齐。`feature_checks.py` 的按特征分组里它们暂归单列、不进「因它失败」。做「每条还在买的反馈交还时必有去处」时按 `store.own_feedback`（他的反馈：picked 与答「不是」的）、`store.blind_mark`（盲看标记）、其余（答「是」的作答）三分，哪些计数把答「不是」的并进来、哪些分开逐处定（D14 的防：skill 挑来问的日子和他自己挑的混在一起）。
+- 2026-12-14 08 合回后补（parallel-tickets，ticket-08）：
+  - 待办在新账本 `user.todos`，每条有 `id`、`what`、`quote`、`when`（`next` / `round <轮次>` / `after <一句话>`）、`at`；读用 `ledger.load(<mapping>).user["todos"]`。`after` 的没有机器可判的到期，本票定怎么算。
+  - 会话在对话里替他记下的页面题作答（`answer <题号>` 一处的值）不会让页面上那道题变成「答了」：`questions.answers` 只读页面。结束检查要把 `ledger.now` 里的 `answer` 值也算上。

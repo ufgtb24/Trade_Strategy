@@ -117,7 +117,7 @@ from typing import Callable, Mapping, Optional, Sequence
 
 from path2_web.annotation import store
 from path2_web.annotation.feature_definition import Definition, Example, parse_definition
-from path2_web.annotation.ledger import CITE_USES, IN_APP_HEADS, cites, decisions, head_of, parse_part
+from path2_web.annotation.ledger_legacy import CITE_USES, IN_APP_HEADS, cites, decisions, head_of, parse_part
 from path2_web.annotation.mentions import EXITED, mentions
 
 NONE_WHERE = "none"

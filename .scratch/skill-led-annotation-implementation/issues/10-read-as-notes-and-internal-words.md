@@ -49,3 +49,4 @@ skill 多推了一步的读法贴在那道题或那条反馈旁，他一眼认�
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行照 spec SL-V5 的安排）。
+- 2026-12-14 08 合回后补（parallel-tickets，ticket-08）：新账本把 skill 对他某一行话取的读法存在 `by_session.readings`（`<记录编号>/<行号>` → 读法与那一行字的指纹，命令 `ledger.py reading`，见 `references/ledger.md`「读法」）。本票的「读成 X」说明存在轮次目录，两处可能说的是同一件事：定一下读法只存一处，还是两处各管什么，别让同一个读法在两处各有一个值。

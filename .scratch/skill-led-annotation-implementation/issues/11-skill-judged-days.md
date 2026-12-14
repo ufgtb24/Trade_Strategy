@@ -56,3 +56,7 @@ Blocked by: 05, 08
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行照 spec SL-V9 的安排）；D18 名字的过目照 spec 放在 25。
+- 2026-12-14 08 合回后补（parallel-tickets，ticket-08）：
+  - skill 判的逐天的存法与写命令已做：`by_session.days`（反馈 → 日期 → upheld / cleared 与时刻），`ledger.judge` / `ledger.unjudge`，命令 `ledger.py judge` / `unjudge`（`references/ledger.md`「你判的逐天」）。他说过的那天 skill 不再判（拒写）；记他说的某天时，同一天 skill 判的那条一并拿掉；反馈状态只拿他说的（`ledger.user_verdicts`），skill 判的不进。
+  - 页面上点一下改判：`ledger.page_values` 现在只把题的作答对到 `answer <题号>`。改判要写成回答记录，并在 `page_values` 里对到 `days <反馈> <日期>` 这一处，才能和账本里的值取晚的。
+  - 规则一的核对接在 `ledger.say` 写 `days` 那一处时；现在那里只查形状、原话与时刻。

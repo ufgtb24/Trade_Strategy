@@ -56,3 +56,9 @@ Blocked by: 09, 10, 11, 12, 13, 14, 15
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）；§8 的「先告诉他」照 spec 放在 25。
+- 2026-12-14 08 合回后补（parallel-tickets，ticket-08）：
+  - 转换：`ledger.convert_legacy(session)` → `Conversion`：新形状，加逐句去处 `sentences`（去处 places / todos / conditions / readings / applied / to_migrate / skill_note / superseded / dropped，带一句说明），加待迁移组 `to_migrate`。命令 `ledger.py convert [--json]`。整段换成新格式用 `ledger.write_session(path, session, replace_legacy=True)`，只在副本上用。
+  - 待迁移组是超集：真账本 46 句，决策期分类为「定义」的 18 句全在，另 28 句是分不清的，要本票分拣（`evidence/08/conversion.md` 列了是哪几句）。
+  - 转换没搬的：门槛（旧账本写在自由文字里，一律去 skill_note；新形状有 `threshold` 字段可存）；一处的值里 KULR 切法题作答、f-pc-92 说的是哪段、step_short 先放着、与 no_dump 的两处冲突，落在待迁移组；§8.2 的待办只转出 GOVX 一条（t-1）。
+  - 从旧账本转来的升级题等值没有原话（`quote` 为空，`at` 只到天或为空），落盘前能补的补上。
+  - node 改名转换时按最后的名字换掉；标注里的旧名怎么对见 09 的 Comments。

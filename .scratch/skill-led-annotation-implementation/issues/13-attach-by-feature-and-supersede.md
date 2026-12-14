@@ -49,3 +49,4 @@ Blocked by: 06, 08
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行照 spec SL-V3、SL-V10 的安排）。
+- 2026-12-14 08 合回后补（parallel-tickets，ticket-08）：账本里「用户说的」在 `user.places`（一处一个现在的值，键是反馈、股票、题号这类位置）与 `user.todos`，都没有「挂哪个特征」的字段。按特征列当下有效的句子时，账本这一侧要么由本票给它们加挂特征的字段，要么经条件的 `sources`（出自特征）间接找。盖掉一处的值：同一处再 `ledger.say` 一次（返回盖掉的是哪个）；盖掉待办：`ledger.remove_todo`。

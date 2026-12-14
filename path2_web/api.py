@@ -45,6 +45,7 @@ from path2_web.annotation import match as annotation_match
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation import store as annotation_store
 from path2_web.annotation import questions as annotation_questions
+from path2_web.annotation import ledger as annotation_ledger
 from path2_web.annotation import standardized
 from path2_web.annotation.changes import pattern_changes
 from path2_web.config import view_dataset_dir
@@ -311,10 +312,21 @@ def build_router(*, registry, config_path, get_config, set_config,
     def get_mappings():
         """compare 用的 mapping 文件(path2_apps/<app>/mapping.yaml,格式见 path2_web/mapping.py):
         [{app, pattern, features: {特征编号: node_id}, notes, problem, problem_bi, session, session_problem,
-        session_problem_bi}],problem 为 null 才能用;session 是会话段(原样带出,写坏了为 null、原因在 session_problem,
-        不影响 problem)。_bi 是悬停说明的两版 {en, zh}(path2_web/tip_text.py),原字段为 null 时也为 null。
-        每次请求都重读文件。"""
-        return read_mappings(registry)
+        session_problem_bi, verdicts}],problem 为 null 才能用;session 是会话段(原样带出,两种格式都可能;写坏了为
+        null、原因在 session_problem,不影响 problem)。verdicts 是用户说的逐天判断 {反馈编号: {upheld, cleared}}
+        (path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答取晚的;会话段写坏了
+        为 {};标注读不出时只按账本)。_bi 是悬停说明的两版 {en, zh}(path2_web/tip_text.py),原字段为 null 时也为
+        null。每次请求都重读文件。"""
+        out = read_mappings(registry)
+        read = None
+        if any(m["session"] for m in out):
+            try:
+                read = annotation_store.read_annotations(get_config())
+            except (OSError, ValueError, KeyError):       # 标注读不出、配置里没有标注目录:只按账本
+                read = None
+        for m in out:
+            m["verdicts"] = annotation_ledger.status_inputs(m["session"], read, m["pattern"])[1]
+        return out
 
     @router.get("/config")
     def read_config():
@@ -906,8 +918,9 @@ def build_router(*, registry, config_path, get_config, set_config,
 
         当前 app = 写了这个 pattern、没有问题的那个 mapping 的 app;找不到(没有、几个 app 都写了、mapping 有问题,
         含没写基准 node reference、或它指向不存在的 node)→ {app: null, app_ver: null, items: [], reason: 原因}。
-        整族反馈按 mapping 声明的基准 node 判(交给 app_buys 取基准 event),用户的逐天判断取 mapping 会话段的
-        verdicts(会话段写坏了当没有),用户自己的正样本日取同一份现读的标注里这个 pattern 在这只股票上的正样本
+        整族反馈按 mapping 声明的基准 node 判(交给 app_buys 取基准 event),用户的逐天判断取 mapping 会话段里他说的
+        逐天(path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答取晚的;skill 判的
+        不算;会话段写坏了当没有),用户自己的正样本日取同一份现读的标注里这个 pattern 在这只股票上的正样本
         (judgment 为 pos)的样本日(只取当天;样本删掉或挪走,下次请求就不再算),认同一次形状时并上同一份标注里
         这只股票上这个 pattern 的切法记录(match.pattern_cuts),判法见 match.feedback_check。
         返回 {app, app_ver, items: [{id, status, tag, red, reason, reason_bi, days}], cuts: [{id, symbol, check, reason}],
@@ -916,7 +929,7 @@ def build_router(*, registry, config_path, get_config, set_config,
         - status:页面上显示的状态 'matched' / 'unjudged' / 'unmatched'(path2_web/annotation/match.py 的
           feedback_check 经 shown_status:基准 node 对不上的 lost 并进 unmatched);这只股票读不到行情(没有这只股票、
           代码名不合格)时为 null,原因写在这一条的 reason 里(两版在 reason_bi,别的时候为 null),其余条照常;
-        - tag:页面上要挂的原因标签(match.shown_tag):mapping 会话段 tags 里这条的标签,只在 app 还在买、或
+        - tag:页面上要挂的原因标签(match.shown_tag):mapping 会话段原因标签里这条的标签,只在 app 还在买、或
           基准 node 对不上而会话挂了标签(认法变了、毛病还在)时给,其余为 null(会话段写坏了也当没有);
         - red:画不画朱红(match.is_red,只在这里判一次,前端照着画、照着排);
         - days:feedback_check 按天拆开的买点日 {in_range, upheld, unjudged, cleared, pos_sample}(悬停照它写来由;
@@ -941,12 +954,12 @@ def build_router(*, registry, config_path, get_config, set_config,
             return {"app": None, "app_ver": None, "items": [], "cuts": [], "reason": reason, "reason_bi": top}
         m = ms[0]
         app, mod = m["app"], registry.get(m["app"])
-        tags = (m["session"] or {}).get("tags") or {}
-        verdicts = (m["session"] or {}).get("verdicts") or {}
         try:
-            state = annotation_store.read_annotations(cfg)["state"]
+            read = annotation_store.read_annotations(cfg)
         except (OSError, ValueError) as e:
             raise _annotation_failure(e) from None
+        state = read["state"]
+        tags, verdicts = annotation_ledger.status_inputs(m["session"], read, pattern)
         fbs = [(c["symbol"], fb) for c in state["charts"] for fb in c.get("feedback", [])
                if fb["pattern"] == pattern and annotation_store.own_feedback(fb)]
         pos_days = {c["symbol"]: {s["date"] for s in c["samples"]
