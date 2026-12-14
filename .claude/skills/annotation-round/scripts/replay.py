@@ -426,6 +426,7 @@ class StepResult:
     round_json: Optional[dict] = None
     skipped: Optional[str] = None                  # 跳过的原因
     hollow: bool = False
+    seconds: float = 0.0
 
 
 @dataclass
@@ -527,8 +528,9 @@ def _run_round(co: Checkout, rc: RoundCase, with_pool: bool) -> SideRound:
     app = rc.data.get("app_id")
 
     def step(key, args, files=()):
+        t = time.time()
         rc_, out = co.run(args)
-        r = StepResult(key, rc_, out)
+        r = StepResult(key, rc_, out, seconds=time.time() - t)
         for f in files:
             p = co.root / f
             r.files[f] = p.read_text(encoding="utf-8") if p.exists() else "<没有这个文件>"
@@ -618,6 +620,7 @@ def _install_to(src: Path, dst: Path, names: list[str]) -> None:
 
 def _features(co: Checkout, rc: RoundCase, res: SideRound) -> None:
     """例图考题:标注里有定义的每个特征各跑一次 exam,合成一步。"""
+    t = time.time()
     rc_, out = co.run(["-c", _FEATURES])
     parts, codes, hollow = [f"特征清单(退出码 {rc_}):\n{out}"], [rc_], [is_hollow(rc_, out)]
     ids = []
@@ -633,6 +636,7 @@ def _features(co: Checkout, rc: RoundCase, res: SideRound) -> None:
         hollow.append(is_hollow(c, o))
     r = StepResult("features", max((c for c in codes if c is not None), default=None), "\n".join(parts))
     r.hollow = all(hollow[1:]) if ids else True
+    r.seconds = time.time() - t
     res.steps["features"] = r
 
 
@@ -736,6 +740,7 @@ def run(argv=None) -> int:
     ap.add_argument("--keep", action="store_true", help="跑完不删临时目录")
     ap.add_argument("--max-lines", type=int, default=60, help="标准输出里每处差异最多列几行(缺省 60)")
     ap.add_argument("--out", help="另写一份不截断的报告到这个文件")
+    ap.add_argument("--save", help="把两边每轮每步的原始输出(替换之后)存到这个目录:<边>/<轮>/<序号>-<步>.txt")
     a = ap.parse_args(argv)
     try:
         return _run(a)
@@ -854,8 +859,8 @@ def _report(a, source, rounds, specs, results, guard0, guard1, today, work, seco
             put()
             continue
         put()
-        put("| 步 | 说明 | 结果 |")
-        put("|---|---|---|")
+        put("| 步 | 说明 | 结果 | 秒(A / B) |")
+        put("|---|---|---|---|")
         for key, title in STEPS:
             sa_, sb_ = ra.steps.get(key), rb.steps.get(key)
             if sa_ is None and sb_ is None:
@@ -865,7 +870,7 @@ def _report(a, source, rounds, specs, results, guard0, guard1, today, work, seco
             verdict, fs = compare_step(rc.stem, key, sa_, sb_, ra.subs, rb.subs, today)
             if verdict == "跳过":
                 verdict = f"跳过({sa_.skipped})"
-            put(f"| `{key}` | {title} | {verdict} |")
+            put(f"| `{key}` | {title} | {verdict} | {sa_.seconds:.0f} / {sb_.seconds:.0f} |")
             findings += fs
         put()
     if findings:
@@ -881,12 +886,37 @@ def _report(a, source, rounds, specs, results, guard0, guard1, today, work, seco
                 short.append(f"…(还有 {len(f.lines) - a.max_lines} 行,--out 里有全文)")
             put("```")
             put()
+    if a.save:
+        _save(Path(a.save), rounds, results, today)
+        put(f"各步原始输出存在 {a.save}")
     put("结论:" + {0: "处处一样", 1: f"有 {len(findings)} 处不一样", 2: "没跑全或护栏拦下(见上)"}[status]
         + (f";临时目录留在 {work}" if a.keep else ""))
     print("\n".join(short))
     if a.out:
         Path(a.out).write_text("\n".join(full) + "\n", encoding="utf-8")
     return status
+
+
+def _save(dst: Path, rounds, results, today) -> None:
+    """--save:每边每轮每步一个文件(输出、退出码、这一步产出的文件,都做过替换)。"""
+    order = {k: i for i, (k, _t) in enumerate(STEPS)}
+    for side in ("A", "B"):
+        for rc in rounds:
+            r = results.get((side, rc.stem))
+            if r is None:
+                continue
+            d = dst / side / rc.stem
+            d.mkdir(parents=True, exist_ok=True)
+            if r.error:
+                (d / "error.txt").write_text(r.error + "\n", encoding="utf-8")
+            for key, st in r.steps.items():
+                body = [f"退出码 {st.rc};{'跳过:' + st.skipped if st.skipped else ''}", normalize(st.out, r.subs, today)]
+                for name, text in sorted(st.files.items()):
+                    body += [f"===== 文件 {name} =====", normalize(text, r.subs, today)]
+                if st.round_json is not None:
+                    body += ["===== round 文件(去掉 code_version)=====",
+                             json.dumps(_norm_round_json(st.round_json, r.subs, today), ensure_ascii=False, indent=1)]
+                (d / f"{order.get(key, 99):02d}-{key}.txt").write_text("\n".join(body) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
