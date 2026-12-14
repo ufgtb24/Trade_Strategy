@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "pc-20261214T195813.125Z",
+ "source": "spotted",
+ "machine": "pc",
+ "created": "2026-12-14T19:58:13.125Z",
+ "round": "new_step/2026-12-11-1",
+ "step": "两轮之间（交还报告后）",
+ "quotes": [
+  {
+   "kind": "words",
+   "text": "我说的「新一轮」中的「轮」和你说的 「一轮只问得了 4 道」中的「轮」说的是同一件事吗？",
+   "locations": [
+    {
+     "transcript": "/tmp/claude-1000/s/820398668513/scratchpad/t18/run1/transcripts/918b8520-df5d-4a7d-b645-1dc708260842.jsonl",
+     "session": "918b8520-df5d-4a7d-b645-1dc708260842",
+     "line": 1681,
+     "uuid": "e79e9a00-537d-4452-8d04-bb2645c25de3",
+     "timestamp": "2026-12-12T10:13:12.246Z",
+     "part": "message"
+    }
+   ]
+  }
+ ],
+ "moved_out": false,
+ "place": null,
+ "reason": null,
+ "cost": "会话讲流程时说「一轮只问得了 4 道」，他分不清这个「轮」和自己说的「新一轮」是不是一回事，多问一句才确认是同一件事、4 道是 3～5 题里挑的数",
+ "category": "给他看的字里有歧义的词",
+ "status": "recorded",
+ "summary": null,
+ "tier": null,
+ "history": [
+  {
+   "at": "2026-12-14T19:58:13.125Z",
+   "machine": "pc",
+   "status": "recorded",
+   "note": null
+  }
+ ]
+}
