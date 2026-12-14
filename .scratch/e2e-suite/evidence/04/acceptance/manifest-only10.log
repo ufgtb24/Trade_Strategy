@@ -1,0 +1,50 @@
+plan   files=10  collected=0  whole=0  jobs=7  gpu_jobs=2  mem_budget=22.8G  logs=/home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/logs/20261211T112309-1764607
+start  par     cmd:e2e-dev-ui-replication  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=25.0  running=1
+start  par     cmd:e2e-flow  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=25.0  running=2
+start  par     cmd:e2e-kline-ctrl-wheel-right-anchor  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=25.0  running=3
+start  par     cmd:e2e-scan-dialog  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=25.0  running=4
+start  par     cmd:e2e-shift-pair-feedback  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=25.0  running=5
+end    par     cmd:e2e-kline-ctrl-wheel-right-anchor  status=ok  sec=11.7  mem_peak=996.0M  vram_peak=0
+start  par     cmd:e2e-subchart-band-zoom  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=26.5  running=5
+end    par     cmd:e2e-flow  status=ok  sec=12.4  mem_peak=1002.1M  vram_peak=0
+start  par     cmd:e2e-subchart-blankclick-yaxis  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=26.5  running=5
+end    par     cmd:e2e-scan-dialog  status=ok  sec=12.7  mem_peak=1.1G  vram_peak=0
+start  par     cmd:e2e-subchart-scroll-drag  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=26.5  running=5
+end    par     cmd:e2e-shift-pair-feedback  status=ok  sec=12.9  mem_peak=1.0G  vram_peak=0
+start  par     cmd:e2e-subchart-tooltip-crosshair  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=26.5  running=5
+end    par     cmd:e2e-dev-ui-replication  status=ok  sec=18.3  mem_peak=1.0G  vram_peak=0
+start  par     cmd:e2e-symbol-search  cap=4.0G  vram_pred=0  cpu_pred=2.0  cpu_free=26.8  running=5
+end    par     cmd:e2e-subchart-blankclick-yaxis  status=ok  sec=9.7  mem_peak=1013.8M  vram_peak=0
+end    par     cmd:e2e-symbol-search  status=ok  sec=7.2  mem_peak=1.0G  vram_peak=0
+end    par     cmd:e2e-subchart-tooltip-crosshair  status=ok  sec=13.9  mem_peak=1005.8M  vram_peak=0
+end    par     cmd:e2e-subchart-band-zoom  status=ok  sec=15.8  mem_peak=1.1G  vram_peak=0
+end    par     cmd:e2e-subchart-scroll-drag  status=ok  sec=20.7  mem_peak=1.1G  vram_peak=0
+
+file                                   final            sec  mem_peak vram_peak   ran fail
+cmd:e2e-subchart-scroll-drag           ok              20.7      1.1G         0     1    0
+cmd:e2e-dev-ui-replication             ok              18.3      1.0G         0     1    0
+cmd:e2e-subchart-band-zoom             ok              15.8      1.1G         0     1    0
+cmd:e2e-subchart-tooltip-crosshair     ok              13.9   1005.8M         0     1    0
+cmd:e2e-shift-pair-feedback            ok              12.9      1.0G         0     1    0
+cmd:e2e-scan-dialog                    ok              12.7      1.1G         0     1    0
+cmd:e2e-flow                           ok              12.4   1002.1M         0     1    0
+cmd:e2e-kline-ctrl-wheel-right-anchor  ok              11.7    996.0M         0     1    0
+cmd:e2e-subchart-blankclick-yaxis      ok               9.7   1013.8M         0     1    0
+cmd:e2e-symbol-search                  ok               7.2      1.0G         0     1    0
+
+wall_sec=33.9  file_sec_sum=135.3  collected=0  ran=0  complete=true
+final: ok=10
+
+hot_share: slowest_5pct=1/10  share_of_test_time=15%
+hot_test:    20.7s  cmd:e2e-subchart-scroll-drag
+hot_test:    18.3s  cmd:e2e-dev-ui-replication
+hot_test:    15.8s  cmd:e2e-subchart-band-zoom
+hot_test:    13.9s  cmd:e2e-subchart-tooltip-crosshair
+hot_test:    12.9s  cmd:e2e-shift-pair-feedback
+hot_test:    12.7s  cmd:e2e-scan-dialog
+hot_test:    12.4s  cmd:e2e-flow
+hot_test:    11.7s  cmd:e2e-kline-ctrl-wheel-right-anchor
+hot_test:     9.7s  cmd:e2e-subchart-blankclick-yaxis
+hot_test:     7.2s  cmd:e2e-symbol-search
+record: /home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261211T112309-1764607.json
+exit=0 wall_sec=34

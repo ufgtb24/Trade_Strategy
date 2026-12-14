@@ -4,7 +4,7 @@
  *
  * 形状与后端 path2_web/annotation/store.py 的读结果一致(GET /annotations):
  *   {state: {machine, data_fingerprint, features, patterns, charts}, conflicts, unsynced, violations,
- *    fingerprint, merges, revs, next_seq, ignored_files, membership}
+ *    fingerprint, merges, name_history, revs, next_seq, ignored_files, membership}
  * membership 是成员框推断的默认值 {gap, near},和会话用的参照实现读同一处设定。
  * 一条操作把一个对象改成新值 {kind, id, base, value};value 为 null 表示删除;框、样本、反馈、切法记录的 value
  * 带 symbol。读结果的 machines 是 {机器名: {through: n}}(这台机器从 1 起连续到齐的批次序号,会话定格用,界面不读)。
@@ -28,9 +28,28 @@ export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback' | 'a
 
 /**
  * 一行一行的原话(lines;反馈、正样本、盲看标记都可以带,字段与校验见后端 store.py 模块说明「一行一行的原话」)。
- * 原话是字串与原子交替的数组:字串非空、不含换行,原子 {atom} 只带原子的字,相邻两个字串并成一个;不存字符偏移。
+ * 原话是字串、原子与退出交替的数组:字串非空、不含换行,原子 {atom} 只带原子的字,退出 {exit} 只带退出的字(原来是
+ * 原子的另带 prior: 'atom',恢复时变回原子;不带的原来是自动匹配,恢复时照认),相邻两个字串并成一个;不存字符偏移。
+ * 盲看标记的行里没有退出(它的退出存在记录上的 note_exits,见 NoteExit)。退出的规矩见后端 store.py 模块说明
+ * 「退出、自动匹配开关、pattern 定义里的引用」。
  */
-export type AnnBodyPart = string | { atom: string }
+export type AnnAtomPart = { atom: string }
+export type AnnExitPart = { exit: string; prior?: 'atom' }
+export type AnnBodyPart = string | AnnAtomPart | AnnExitPart
+/** 原话的一个元素是不是原子。 */
+export const isAtomPart = (e: AnnBodyPart): e is AnnAtomPart => typeof e !== 'string' && 'atom' in e
+/** 原话的一个元素是不是退出。 */
+export const isExitPart = (e: AnnBodyPart): e is AnnExitPart => typeof e !== 'string' && 'exit' in e
+/** 一个退出元素:字为 t,prior 有才带(原来是原子的是 'atom')。 */
+export const exitPart = (t: string, prior?: 'atom'): AnnExitPart => (prior ? { exit: t, prior } : { exit: t })
+/** 原话的一个元素的字(字串照抄,原子、退出取它们的字)。 */
+export const partText = (e: AnnBodyPart): string => (typeof e === 'string' ? e : 'atom' in e ? e.atom : e.exit)
+/**
+ * 文字之外的一处退出(反馈、样本上的 note_exits:盲看标记、不带 lines 的旧写法 note 用;后端 store.py 同名一节):
+ * line 是那一行的全部字,line_nth 是它在一字不差的那几行里排第几(从 0 起),text 是退出的字,nth 是 text 在这一行里
+ * 第几次出现(从 0 起,重叠的也数)。按行认、不存字符偏移;对不上的读时跳过。
+ */
+export interface NoteExit { line: string; line_nth: number; text: string; nth: number }
 /** 见到的段从哪来:当前版的 hit、没成买点的候选、写反馈那一版存下的段;空白、自己设日期时不带。 */
 export type SeenFrom = 'hit' | 'candidate' | 'old'
 /**
@@ -75,9 +94,16 @@ export interface AnnCut {
   add?: true
   ref?: [string, string]
   note?: string
+  /** 补认记下的样本日(说它的那个正样本的样本日;只跟 add 一起出现) */
+  sample_date?: string
 }
 
-export interface AnnFeature { id: string; name: string; definition?: string }
+/**
+ * 一个特征(词):编号、名字、定义(没写不带)。auto_match 只存 false(这个特征的自动匹配关着,规格
+ * `.scratch/feature-unification/spec.md` 第 4 节 `all to text`),开着就不带;definition_exits 是定义里逐处退出的字
+ * (存在定义的字之外,见 NoteExit;只跟 definition 一起出现)。
+ */
+export interface AnnFeature { id: string; name: string; definition?: string; auto_match?: false; definition_exits?: NoteExit[] }
 export interface AnnBox {
   id: string
   feature: string | null
@@ -99,8 +125,17 @@ export interface AnnSample {
   note?: string
   /** 一行一行的原话;正样本的行不挂现象时段、不带 issue */
   lines?: AnnLine[]
+  /** 文字之外的退出(只给不带 lines 的旧写法 note;带 lines 的退出存在行里) */
+  note_exits?: NoteExit[]
 }
-export interface AnnPattern { name: string; definition?: string; flags?: { feature: string; mapping_row: number }[] }
+/** pattern:名字、定义的纯文字、flags;definition_lines 是带引用的定义(各行 {body},连起来等于 definition;一处原子、
+ *  退出都没有时不带;读写见 patternLines、withDefinitionLines、patternValue)。 */
+export interface AnnPattern {
+  name: string
+  definition?: string
+  flags?: { feature: string; mapping_row: number }[]
+  definition_lines?: { body: AnnBodyPart[] }[]
+}
 /** 反馈落成的那段日期从哪来:point 一个买点日、family 一族 hit、range 拖出来的一段。 */
 export type FeedbackTarget = 'point' | 'family' | 'range'
 /** picked 是用户自己挑的(反馈恒为它);其余是盲看标记的来源(和反馈共用这个 kind,创建后不可改)。 */
@@ -150,6 +185,8 @@ export interface AnnFeedback {
   reference?: FeedbackReference
   /** 一行一行的原话(新写法):带它时 note、nodes 由它派生(linesNote、linesNodes),不带顶层 issue(共享标识挂在行上) */
   lines?: AnnLine[]
+  /** 文字之外的退出(盲看标记,创建后只有它能增删;不带 lines 的旧写法 note);带 lines 的 picked 反馈的退出存在行里 */
+  note_exits?: NoteExit[]
 }
 /** 一张图:这只股票没有反馈时不出 feedback 键,没有切法记录时不出 annotated_cuts 键(同后端)。 */
 export interface AnnChart {
@@ -188,6 +225,8 @@ export interface AnnRead {
   violations: { code: string; message: string }[]
   fingerprint: AnnFingerprint
   merges: AnnMerge[]
+  /** 名字历史(后端 store.py「改名、合并与名字历史」);类型上可缺,手拼的读结果不用带 */
+  name_history?: NameHistory
   /** 后端每种 kind 都给一个桶;类型上可缺(读的人一律按「没有就是没改过」处理,见 baseOf) */
   revs: Partial<Record<AnnKind, Record<string, string>>>
   next_seq: number
@@ -205,7 +244,13 @@ export type StoredBox = AnnBox & { symbol: string }
 export type StoredFeedback = AnnFeedback & { symbol: string }
 /** 存进文件的切法记录:状态里的再带上它所在的股票。 */
 export type StoredCut = AnnCut & { symbol: string }
-/** 读结果里一条还能拆回的合并:被删的词(删之前的值)、并进的词、那些框在合并那一批改前改后的值。 */
+/** 合并那一批里原话改了的一条记录(改前改后的值;kind 定 before、after 是哪种记录)。 */
+export type AnnMergeText =
+  | { kind: 'feedback'; id: string; before: AnnFeedback; after: AnnFeedback }
+  | { kind: 'sample'; id: string; before: AnnSample; after: AnnSample }
+  | { kind: 'pattern'; id: string; before: AnnPattern; after: AnnPattern }
+/** 读结果里一条还能拆回的合并:被删的词(删之前的值)、并进的词、那些框在合并那一批改前改后的值,以及同一批里原话
+ *  换掉被并名字的反馈、样本、pattern 改前改后的值(没有就不带;后端 store.py「改名、合并与名字历史」)。 */
 export interface AnnMerge {
   ref: string
   machine: string
@@ -213,6 +258,18 @@ export interface AnnMerge {
   feature: AnnFeature
   into: string
   boxes: { id: string; before: StoredBox; after: StoredBox }[]
+  texts?: AnnMergeText[]
+}
+
+/**
+ * 名字历史,只从批次里读出来(后端 store.py「改名、合并与名字历史」)。
+ * features:改过名或已删的特征,former_names 是以前叫过的名字(还在的不含现名,已删的是全部);survivor 是被并掉的
+ * 特征最后留下的那个(连并几次跟到底;认不出去向的不带)。by_name:{旧名: [特征编号…]},收还在的特征改名前的名字,
+ * 已删的特征叫过的名字不进。
+ */
+export interface NameHistory {
+  features: { id: string; former_names: string[]; deleted?: true; survivor?: string }[]
+  by_name: Record<string, string[]>
 }
 
 /** 编号末尾的序号(`f-<机器名>-<n>` 的 n);认不出为 0。没有时间戳可用时,「最近」按它比。 */
@@ -228,9 +285,9 @@ export function newId(letter: 'w' | 'b' | 's' | 'f' | 'c', machine: string, seq:
 
 // ── 一行一行的原话与切法记录 ──────────────────────────────────────────
 
-/** 一行原话去掉标记后的字:字串照抄,原子取它的字,依次连起来。 */
-export function lineText(line: AnnLine): string {
-  return line.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')
+/** 一行原话去掉标记后的字:字串照抄,原子、退出取它们的字,依次连起来。 */
+export function lineText(line: Pick<AnnLine, 'body'>): string {
+  return line.body.map(partText).join('')
 }
 
 /** 由 lines 派生的 note:各行原话依次连起来,行与行之间一个换行;不 trim。同后端 store.lines_note(对不上整批拒收)。 */
@@ -247,12 +304,20 @@ export function linesNodes(lines: readonly AnnLine[]): string[] {
 
 const copyPairs = (ps: readonly (readonly [string, string])[]): [string, string][] => ps.map(([a, b]) => [a, b])
 
+/** 一行原话的一份拷贝(原子、退出另起对象,不和草稿、状态共用;退出的 prior 有才带)。 */
+export const copyBody = (body: readonly AnnBodyPart[]): AnnBodyPart[] =>
+  body.map(e => (typeof e === 'string' ? e : isAtomPart(e) ? { atom: e.atom } : exitPart(e.exit, e.prior)))
+
+/** 一张文字之外的退出清单的拷贝。 */
+export const copyNoteExits = (xs: readonly NoteExit[]): NoteExit[] =>
+  xs.map(x => ({ line: x.line, line_nth: x.line_nth, text: x.text, nth: x.nth }))
+
 /**
  * 一行的一份拷贝(存进记录时用,不和草稿、状态共用数组);键序同后端(body、nodes、stretch、issue、from)。
  * 空的 nodes、空的 issue / from 不写(后端要求不挂 node 就不带 nodes 键)。
  */
 export function copyAnnLine(line: AnnLine): AnnLine {
-  const out: AnnLine = { body: line.body.map(e => (typeof e === 'string' ? e : { atom: e.atom })) }
+  const out: AnnLine = { body: copyBody(line.body) }
   if (line.nodes?.length) {
     out.nodes = line.nodes.map((b) => {
       const nb: AnnLineNode = { node: b.node, seen: copyPairs(b.seen), ver: b.ver }
@@ -300,7 +365,8 @@ export function boxValue(symbol: string, b: AnnBox): Record<string, unknown> {
   return v
 }
 
-/** 样本存进操作的值:带 symbol;members_edited 只写 true,空的 note 不写;lines 有才写(拷一份)。键序同后端。 */
+/** 样本存进操作的值:带 symbol;members_edited 只写 true,空的 note 不写;lines、note_exits 有才写(拷一份;空清单不写)。
+ *  键序同后端。 */
 export function sampleValue(symbol: string, smp: AnnSample): Record<string, unknown> {
   const v: Record<string, unknown> = {
     id: smp.id, symbol, date: smp.date, pattern: smp.pattern, judgment: smp.judgment, members: [...smp.members],
@@ -308,25 +374,32 @@ export function sampleValue(symbol: string, smp: AnnSample): Record<string, unkn
   if (smp.members_edited) v.members_edited = true
   if (smp.note) v.note = smp.note
   if (smp.lines) v.lines = smp.lines.map(copyAnnLine)
+  if (smp.note_exits?.length) v.note_exits = copyNoteExits(smp.note_exits)
   return v
 }
 
-/** 一条 note 可以不写的记录(样本)要存的 note:新写法给 lines(note 由它派生),旧写法给一段 note;都不给 = 不带 note。 */
-export interface NoteContent { lines?: AnnLine[]; note?: string }
+/** 一条 note 可以不写的记录(样本)要存的 note:新写法给 lines(note 由它派生),旧写法给一段 note(连同它上面的退出
+ *  note_exits,有才给);都不给 = 不带 note。 */
+export interface NoteContent { lines?: AnnLine[]; note?: string; note_exits?: NoteExit[] }
 
 /**
  * 样本换上要存的 note,其余键不变:content.lines 给了是新写法,note 由它派生(linesNote;派生出空串时不带 note,
- * 同后端「正样本 note 可以为空串即不带」);没给是旧写法的一段 note(去首尾空白后为空就不带);都不给 = 不带 note。
+ * 同后端「正样本 note 可以为空串即不带」);没给是旧写法的一段 note(去首尾空白后为空就不带),连同 content 给的
+ * note_exits(只跟旧写法的 note 一起带);都不给 = 不带 note。原来的 note_exits 一律换成 content 的。
  */
 export function withSampleNote(smp: AnnSample, content: NoteContent): AnnSample {
   const next: AnnSample = { ...smp }
   delete next.note
   delete next.lines
+  delete next.note_exits
   if (content.lines) {
     next.lines = content.lines.map(copyAnnLine)
     const note = linesNote(next.lines)
     if (note) next.note = note
-  } else if (content.note?.trim()) next.note = content.note
+  } else if (content.note?.trim()) {
+    next.note = content.note
+    if (content.note_exits?.length) next.note_exits = copyNoteExits(content.note_exits)
+  }
   return next
 }
 
@@ -337,7 +410,7 @@ export function sameSampleNote(symbol: string, smp: AnnSample, content: NoteCont
 
 /**
  * 切法记录存进操作的值:带 symbol;可选键有才写(deny、add 只写 true),日期段拷一份。键序同后端
- * (id、symbol、pattern、app_id、app_ver、node、seen、start、end、deny、add、ref、note)。
+ * (id、symbol、pattern、app_id、app_ver、node、seen、start、end、deny、add、ref、note、sample_date)。
  */
 export function cutValue(symbol: string, c: AnnCut): Record<string, unknown> {
   const v: Record<string, unknown> = {
@@ -349,14 +422,16 @@ export function cutValue(symbol: string, c: AnnCut): Record<string, unknown> {
   if (c.add) v.add = true
   if (c.ref) v.ref = [c.ref[0], c.ref[1]]
   if (c.note) v.note = c.note
+  if (c.sample_date) v.sample_date = c.sample_date
   return v
 }
 
 /**
  * 反馈存进操作的值:带 symbol;answer、dag 记录上有才写(原样照抄:盲看标记与撤销删除写回旧形状的记录时用,
  * 面板保存的新形状本来就没有这两个键);空的 note、空的 nodes 不写;issue 有才写;family_start 只在 target 为
- * family 时写(后端只许 family 带它);reference 有才写;lines 有才写(拷一份)。其余字段照抄。
- * 键的先后同后端重放出来的(answer 在 source 之后,lines 在最后)。
+ * family 时写(后端只许 family 带它);reference 有才写;lines 有才写(拷一份);note_exits 有才写(拷一份,空清单不写:
+ * 后端拒收和「没用」等价的写法)。其余字段照抄。
+ * 键的先后同后端重放出来的(answer 在 source 之后,lines、note_exits 在最后)。
  */
 export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, unknown> {
   const v: Record<string, unknown> = {
@@ -371,12 +446,68 @@ export function feedbackValue(symbol: string, fb: AnnFeedback): Record<string, u
   if (fb.target === 'family' && fb.family_start) v.family_start = fb.family_start
   if (fb.reference) v.reference = copyReference(fb.reference)
   if (fb.lines) v.lines = fb.lines.map(copyAnnLine)
+  if (fb.note_exits?.length) v.note_exits = copyNoteExits(fb.note_exits)
   return v
 }
 
-/** 词存进操作的值:定义为空就不写。 */
+/**
+ * 词存进操作的值:定义为空就不写;auto_match 只在关着时写 false;definition_exits 只跟定义一起写(拷一份,空清单不写:
+ * 后端拒收和「没用」等价的写法)。键的先后同后端(id、name、definition、auto_match、definition_exits)。改名、改定义、
+ * 拆回合并都经它,所以开关和定义里的退出不会被悄悄丢掉。
+ */
 export function featureValue(f: AnnFeature): Record<string, unknown> {
-  return f.definition ? { id: f.id, name: f.name, definition: f.definition } : { id: f.id, name: f.name }
+  const v: Record<string, unknown> = { id: f.id, name: f.name }
+  if (f.definition) v.definition = f.definition
+  if (f.auto_match === false) v.auto_match = false
+  if (f.definition && f.definition_exits?.length) v.definition_exits = copyNoteExits(f.definition_exits)
+  return v
+}
+
+// ── pattern 定义(规格 `.scratch/feature-unification/spec.md` 第 3 节「pattern 定义里的主动引用」) ──
+// 纯文字 definition 照旧一字不变;带引用的各行另存在 definition_lines(每行只有 body,不挂行首),definition 等于各行的字
+// 用换行连起来;一处原子、退出都没有就不带 definition_lines(后端 store.py「退出、自动匹配开关、pattern 定义里的引用」,
+// 对不上整批拒收)。页面上写 pattern 的地方(定义的编辑器、改名、合并、all to text、换成现名与它们的撤销)都经下面三个函数。
+
+/** pattern 定义能不能带引用、被改写(all to text、改名、合并、换成现名都照它):后端行里的字串不收回车符,定义里有回车符
+ *  的照原样留下。 */
+export const definitionEditable = (p: AnnPattern): boolean => !p.definition?.includes('\r')
+
+/** pattern 定义的各行:存了带引用的(definition_lines)就是它(拷一份);没存的由纯文字按换行拆,每行一个字串(空行为
+ *  空的原话);没有定义为 []。同后端 store.definition_lines。 */
+export function patternLines(p: AnnPattern): AnnLine[] {
+  if (p.definition_lines) return p.definition_lines.map(l => ({ body: copyBody(l.body) }))
+  if (!p.definition) return []
+  return p.definition.split('\n').map(t => ({ body: t ? [t] : [] }))
+}
+
+/** pattern 定义的这几行里有没有原子或退出(有才带 definition_lines)。 */
+const hasMarks = (lines: readonly { body: readonly AnnBodyPart[] }[]) =>
+  lines.some(l => l.body.some(e => typeof e !== 'string'))
+
+/**
+ * pattern 换上这几行定义,其余键不变:definition 由各行连出(linesNote,不 trim);各行有原子或退出时 definition_lines
+ * 存各行(只留 body),没有时不带;连出空串时 definition、definition_lines 都不带(拿掉定义)。
+ */
+export function withDefinitionLines(p: AnnPattern, lines: readonly { body: readonly AnnBodyPart[] }[]): AnnPattern {
+  const next: AnnPattern = { ...p }
+  delete next.definition
+  delete next.definition_lines
+  const kept = lines.map(l => ({ body: copyBody(l.body) }))
+  const text = linesNote(kept)
+  if (!text) return next
+  next.definition = text
+  if (hasMarks(kept)) next.definition_lines = kept
+  return next
+}
+
+/** pattern 存进操作的值:定义为空不写;flags 有才写(拷一份);definition_lines 有才写(拷一份,每行只有 body)。键序同
+ *  后端(name、definition、flags、definition_lines)。 */
+export function patternValue(p: AnnPattern): Record<string, unknown> {
+  const v: Record<string, unknown> = { name: p.name }
+  if (p.definition) v.definition = p.definition
+  if (p.flags !== undefined) v.flags = p.flags.map(f => ({ feature: f.feature, mapping_row: f.mapping_row }))
+  if (p.definition && p.definition_lines) v.definition_lines = p.definition_lines.map(l => ({ body: copyBody(l.body) }))
+  return v
 }
 
 export function findBox(s: AnnState, id: string): { chart: AnnChart; box: AnnBox } | null {
@@ -558,26 +689,6 @@ export function featureUsage(s: AnnState): Map<string, Usage> {
 export function featureByName(s: AnnState, name: string): AnnFeature | null {
   const t = name.trim()
   return s.features.find(f => f.name === t) ?? null
-}
-
-export interface Suggestion { feature: AnnFeature; near: boolean; score: number }
-
-/**
- * 起名时列哪些已有的词、怎么排:和输入有共同字(在词名或定义里)的算「相近」,排最前、按共同字数从多到少;
- * 其余只列当过框的特征的词,按用量从多到少。只当过属性或还没用过的词,相近时才列出来。
- */
-export function rankSuggestions(query: string, features: readonly AnnFeature[], usage: Map<string, Usage>): Suggestion[] {
-  const chars = [...new Set([...query.trim()].filter(c => c.trim() !== ''))]
-  const out: Suggestion[] = []
-  for (const f of features) {
-    const hay = f.name + (f.definition ?? '')
-    const score = chars.filter(c => hay.includes(c)).length
-    const used = (usage.get(f.id)?.box ?? 0) > 0
-    if (score > 0 || used) out.push({ feature: f, near: score > 0, score })
-  }
-  const boxN = (f: AnnFeature) => usage.get(f.id)?.box ?? 0
-  return out.sort((a, b) => b.score - a.score || boxN(b.feature) - boxN(a.feature)
-    || (a.feature.name < b.feature.name ? -1 : a.feature.name > b.feature.name ? 1 : 0))
 }
 
 /** 同一特征的框(全部图)用过的属性,按第一次出现的先后。 */
@@ -793,20 +904,6 @@ export function mergePlan(s: AnnState, from: string, into: string): MergePlan {
     changes.push({ symbol: c.symbol, before: b, after })
   }
   return { from, into, changes, box, attr }
-}
-
-/** 界面上的一条合并记录(由读结果的 merges 来):被并的词、并进的词、改过的框,以及当特征、当属性各改了几个框。 */
-export interface MergeRecord { from: AnnFeature; into: string; changes: MergeChange[]; box: number; attr: number }
-
-export function mergeRecords(r: AnnRead): MergeRecord[] {
-  return (r.merges ?? []).map(m => {
-    const changes = m.boxes.map(b => ({ symbol: b.before.symbol, before: b.before, after: b.after }))
-    return {
-      from: m.feature, into: m.into, changes,
-      box: changes.filter(c => c.before.feature === m.feature.id).length,
-      attr: changes.filter(c => !!c.before.attrs && m.feature.id in c.before.attrs).length,
-    }
-  })
 }
 
 /**

@@ -1,0 +1,244 @@
+# commit: f3507bc
+## 3 会话侧 .claude/skills/annotation-round
+.claude/skills/annotation-round/scripts/ledger.py:38:    cite (--where W | --row N) --feature F --item I... --use block|require [--user] [--new [--from ID...] --head H]
+.claude/skills/annotation-round/scripts/ledger.py:39:                                                       写明这条条件对的是特征 F 的哪几条(I 写成「有一种就算 1」
+.claude/skills/annotation-round/scripts/ledger.py:51:    atom (--where W | --row N) --atom A... [--feature F --item I [--user]] [--round R] [--new [--from ID...] --head H]
+.claude/skills/annotation-round/scripts/ledger.py:52:                                                       写明这条条件出自哪几个原子(原子的字逐字照标注,要出现在这一行
+.claude/skills/annotation-round/scripts/ledger.py:53:                                                       from 的某条记录里);--feature/--item:这个原子对着特征 F 的哪
+.claude/skills/annotation-round/scripts/ledger.py:60:    rename <旧名> <新名> [--where W | --row N] [--new]  记 node 改名(缺省接在 where 为新名的那一行;没有就 --new 新起
+.claude/skills/annotation-round/scripts/ledger.py:65:    atom、cutref、reads、rename 读标注只经 read_annotations;不是 --mapping 试跑时,node 名要是这个 app 现在的 node
+.claude/skills/annotation-round/scripts/ledger.py:66:    (rename 的旧名不能还在)。
+.claude/skills/annotation-round/scripts/ledger.py:167:                                                  "反馈编号;一行一行写的是 atom:<原子的字>、共享标识或 <反馈编号>/<行号>)")
+.claude/skills/annotation-round/scripts/ledger.py:194:    p = sub.add_parser("cite", help="写明这条条件对的是哪个特征的哪几条")
+.claude/skills/annotation-round/scripts/ledger.py:196:    p.add_argument("--feature", required=True, help="特征的名字或编号(w-…)")
+.claude/skills/annotation-round/scripts/ledger.py:209:    p = sub.add_parser("atom", help="写明这条条件出自哪几个原子")
+.claude/skills/annotation-round/scripts/ledger.py:211:    p.add_argument("--atom", nargs="+", required=True, help="原子的字(逐字照标注)")
+.claude/skills/annotation-round/scripts/ledger.py:212:    p.add_argument("--feature", help="这个原子对着的特征(名字或编号;只配一个 --atom)")
+.claude/skills/annotation-round/scripts/ledger.py:213:    p.add_argument("--item", help="对着那个特征的哪一条:「有一种就算 2」这种写法")
+.claude/skills/annotation-round/scripts/ledger.py:214:    p.add_argument("--user", action="store_true", help="原子对着哪一条是用户在题里答的(缺省记成会话读出)")
+.claude/skills/annotation-round/scripts/ledger.py:215:    p.add_argument("--round", help="这一轮的 round 文件:按它定格时的标注核原子(两轮之间不给)")
+.claude/skills/annotation-round/scripts/ledger.py:228:    p = sub.add_parser("rename", help="记 node 改名:旧名 → 新名")
+.claude/skills/annotation-round/scripts/ledger.py:256:def _features(cfg) -> list:
+.claude/skills/annotation-round/scripts/ledger.py:257:    """标注里现在的特征(只经 read_annotations 读;cfg 缺省读网页那份配置)。"""
+.claude/skills/annotation-round/scripts/ledger.py:260:    return read_annotations(cfg if cfg is not None else load_config())["state"]["features"]
+.claude/skills/annotation-round/scripts/ledger.py:346:        return L.record_cite(path, a.feature, a.item, a.use, features=_features(cfg),
+.claude/skills/annotation-round/scripts/ledger.py:352:    if a.cmd == "atom":
+.claude/skills/annotation-round/scripts/ledger.py:353:        feats = _features(cfg) if a.feature else ()
+.claude/skills/annotation-round/scripts/ledger.py:354:        return L.record_atom(path, a.atom, records=_records(cfg, a.pattern, a.round), feature=a.feature, item=a.item,
+.claude/skills/annotation-round/scripts/ledger.py:355:                             features=feats, by="user" if a.user else "session", where=a.where, row=a.row, new=a.new,
+.claude/skills/annotation-round/scripts/ledger.py:364:    if a.cmd == "rename":
+.claude/skills/annotation-round/scripts/ledger.py:365:        return L.record_rename(path, a.old, a.new_name, where=a.where, row=a.row, new_row=a.new, **d, **kw)
+.claude/skills/annotation-round/scripts/cutoff_chart.py:164:    body_lo, body_hi = np.minimum(o, c), np.maximum(o, c)
+.claude/skills/annotation-round/scripts/cutoff_chart.py:165:    body_hi = np.maximum(body_hi, body_lo * 1.002)     # 开收几乎相等时也留一条看得见的实体
+.claude/skills/annotation-round/scripts/cutoff_chart.py:173:    ax.bar(x, body_hi - body_lo, bottom=body_lo, width=0.7, color=face, edgecolor=edge, lw=1, zorder=3, gid="body")
+.claude/skills/annotation-round/scripts/check.py:13:                      (每句、每个原子、每份切法记录、每段现象时段有去处)、K2(两头对不上同一条边界的进第二段,
+.claude/skills/annotation-round/scripts/check.py:18:                      look.py、特征都对到了 node 或清单里写明这一轮不对
+.claude/skills/annotation-round/scripts/write_feature_definition.py:1:"""两轮之间把用户同意的特征定义写进标注(references/between-rounds.md 第 5 步)。核对与白名单全在
+.claude/skills/annotation-round/scripts/write_feature_definition.py:2:path2_web/annotation/feature_write.py(模块说明写了核什么、出处怎么写),这里只是外壳。
+.claude/skills/annotation-round/scripts/write_feature_definition.py:5:    uv run python .claude/skills/annotation-round/scripts/write_feature_definition.py <特征> <文本文件> [--new]
+.claude/skills/annotation-round/scripts/write_feature_definition.py:8:- <特征>:已有特征的名字或编号(w-…);带 --new 时是要新建的特征名(只在用户说过这个名字、页面上又建不出来时用)。
+.claude/skills/annotation-round/scripts/write_feature_definition.py:11:- 带 --write 才写,还要带上那次预览打印的 base(给用户看的全文就是那次预览的):预览之后这个特征又被改过(页面上
+.claude/skills/annotation-round/scripts/write_feature_definition.py:12:  同时改了、改了名、删了)、或别处新建了同名特征,base 就对不上,不写。经 path2_web/annotation/store.py 的
+.claude/skills/annotation-round/scripts/write_feature_definition.py:13:  append_batch 新写一个批次文件(与网页保存同一个写入函数,先校验、不改已有文件)。核对没过、这个特征有冲突或
+.claude/skills/annotation-round/scripts/write_feature_definition.py:37:    ap = argparse.ArgumentParser(description="把用户同意的特征定义写进标注(默认只预览)")
+.claude/skills/annotation-round/scripts/write_feature_definition.py:38:    ap.add_argument("feature", help="已有特征的名字或编号;带 --new 时是新特征的名字")
+.claude/skills/annotation-round/scripts/write_feature_definition.py:40:    ap.add_argument("--new", action="store_true", help="新建一个用户说过名字的特征(只建名字和定义)")
+.claude/skills/annotation-round/scripts/write_feature_definition.py:49:    """按 pattern 名给账本条件行的函数(见 feature_write.LedgerRows)。"""
+.claude/skills/annotation-round/scripts/write_feature_definition.py:78:    """(要改的特征或 None, 名字)。"""
+.claude/skills/annotation-round/scripts/write_feature_definition.py:79:    features = state["features"]
+.claude/skills/annotation-round/scripts/write_feature_definition.py:81:        if any(f["name"] == key for f in features):
+.claude/skills/annotation-round/scripts/write_feature_definition.py:82:            raise Refused(f"已经有叫「{key}」的特征：去掉 --new，改它的定义")
+.claude/skills/annotation-round/scripts/write_feature_definition.py:84:    by_id = [f for f in features if f["id"] == key]
+.claude/skills/annotation-round/scripts/write_feature_definition.py:85:    found = by_id or [f for f in features if f["name"] == key]
+.claude/skills/annotation-round/scripts/write_feature_definition.py:87:        raise Refused(f"标注里没有叫「{key}」的特征（要新建一个用户说过名字的特征，加 --new）")
+.claude/skills/annotation-round/scripts/write_feature_definition.py:89:        raise Refused(f"有几个特征都叫「{key}」：{'、'.join(f['id'] for f in found)}，改用编号")
+.claude/skills/annotation-round/scripts/write_feature_definition.py:94:    from path2_web.annotation.feature_definition import diff_definitions, parse_definition
+.claude/skills/annotation-round/scripts/write_feature_definition.py:125:    """写完以后在账本那一行后面接着写的话;带上条目增删,这个特征每次增删记的一笔就是它(between-rounds.md 第 5 步)。"""
+.claude/skills/annotation-round/scripts/write_feature_definition.py:126:    from path2_web.annotation.feature_write import item_changes
+.claude/skills/annotation-round/scripts/write_feature_definition.py:129:    return f"已写进定义（特征 {name}{tail}）"
+.claude/skills/annotation-round/scripts/write_feature_definition.py:134:    from path2_web.annotation import feature_write as FW
+.claude/skills/annotation-round/scripts/write_feature_definition.py:140:    cur, name = _target(state, a.feature, a.new)
+.claude/skills/annotation-round/scripts/write_feature_definition.py:145:    print(f"== 特征{label}现在的定义 ==")
+.claude/skills/annotation-round/scripts/write_feature_definition.py:155:    base = FW.NEW_BASE if cur is None else r["revs"]["feature"][cur["id"]]
+.claude/skills/annotation-round/scripts/write_feature_definition.py:164:            "没带" if not a.base else f"预览之后这个特征又被改过（现在是 {base}，页面上同时改了？）：重新预览，"
+.claude/skills/annotation-round/scripts/write_feature_definition.py:167:        pending = [c for c in r["conflicts"] if c["kind"] == "feature" and c["id"] == cur["id"]]
+.claude/skills/annotation-round/scripts/write_feature_definition.py:168:        pending += [u for u in r["unsynced"] if u["kind"] == "feature" and u["id"] == cur["id"]]
+.claude/skills/annotation-round/scripts/write_feature_definition.py:170:            raise Refused(f"这个特征有冲突或还没同步到的修改：{pending}")
+.claude/skills/annotation-round/scripts/write_feature_definition.py:171:        op = {"kind": "feature", "id": cur["id"], "base": base,
+.claude/skills/annotation-round/scripts/write_feature_definition.py:175:        op = {"kind": "feature", "id": oid, "base": None, "value": {"id": oid, "name": name, "definition": new}}
+.claude/skills/annotation-round/scripts/write_feature_definition.py:183:    print(f"已写入批次文件 {batch}（特征 {op['id']}）；请用户刷新页面")
+.claude/skills/annotation-round/scripts/write_definition.py:8:写入函数，先校验、不改已有文件），base 取读出的最后一次修改。pattern 的其它键（flags）原样保留。
+.claude/skills/annotation-round/scripts/feature_check.py:1:"""特征定义的两样核对:增删条目时的四项核对、例图考题(annotation-round 的只读工具;判法全在
+.claude/skills/annotation-round/scripts/feature_check.py:2:path2_web/annotation/feature_checks.py,这里只是外壳)。
+.claude/skills/annotation-round/scripts/feature_check.py:4:    uv run python .claude/skills/annotation-round/scripts/feature_check.py four <特征> --draft <新定义全文的文本文件>
+.claude/skills/annotation-round/scripts/feature_check.py:5:    uv run python .claude/skills/annotation-round/scripts/feature_check.py four <特征> [--add <段>]... [--remove <条>]...
+.claude/skills/annotation-round/scripts/feature_check.py:7:    uv run python .claude/skills/annotation-round/scripts/feature_check.py exam <特征> [--pattern <P>] [--open-days N]
+.claude/skills/annotation-round/scripts/feature_check.py:9:- <特征>:名字或编号(w-…);<段> 是 都要有 / 有一种就算 / 辅证 / 反证;<条> 写成「有一种就算 1」这种。
+.claude/skills/annotation-round/scripts/feature_check.py:11:  的正样本与旧反馈;框与属性按作用的宽窄翻转)。--draft 给新定义全文,和现在存着的定义求差得出改动(写特征定义
+.claude/skills/annotation-round/scripts/feature_check.py:12:  之前用);要新建的特征(还不在标注里,写入脚本带 --new 的那种)也照 --draft 跑:草稿当它的定义、全部条目算新加;用户在页面上已经改了的,照「上一轮以来的变化」用 --add / --remove / --reword(原地改字,当删一条、加
+.claude/skills/annotation-round/scripts/feature_check.py:14:- exam:拿每个 app 现在的字段,判这个特征定义里的每张例图(算的该认出、不算的不该认出),列出对不上的和判不了的。
+.claude/skills/annotation-round/scripts/feature_check.py:15:  只看账本里引了这个特征条目的条件;--pattern 只跑那一个 pattern 的 app;--open-days 是只给了起点的例图查几个
+.claude/skills/annotation-round/scripts/feature_check.py:21:只读:不写标注、不写 mapping。读标注只经 read_annotations。找不到特征、参数写错时打印「读不出：…」并以 1 退出。
+.claude/skills/annotation-round/scripts/feature_check.py:32:NEW_ID = "新建"          # 还没建的特征在四项核对里的编号(输出写「「名字」（新建）」)
+.claude/skills/annotation-round/scripts/feature_check.py:40:    ap = argparse.ArgumentParser(description="特征定义的四项核对与例图考题(只读)")
+.claude/skills/annotation-round/scripts/feature_check.py:47:    p.add_argument("feature", help="特征的名字或编号")
+.claude/skills/annotation-round/scripts/feature_check.py:55:    p.add_argument("feature", help="特征的名字或编号")
+.claude/skills/annotation-round/scripts/feature_check.py:62:    """全部 app 的 mapping;--mapping 给了的 pattern 换成那份文件(试跑用:只读其中的 notes、features、session,不做
+.claude/skills/annotation-round/scripts/feature_check.py:76:                          "features": raw.get("features") or {}, "session": raw.get("session"), "session_problem": None}
+.claude/skills/annotation-round/scripts/feature_check.py:90:def _changes(a, feature: dict, draft: bool = True) -> list:
+.claude/skills/annotation-round/scripts/feature_check.py:93:    from path2_web.annotation.feature_checks import Change, changes_from_definitions
+.claude/skills/annotation-round/scripts/feature_check.py:94:    from path2_web.annotation.feature_definition import ROLES
+.claude/skills/annotation-round/scripts/feature_check.py:98:        out += changes_from_definitions(feature.get("definition"), new)
+.claude/skills/annotation-round/scripts/feature_check.py:133:    from path2_web.annotation import feature_checks as FC
+.claude/skills/annotation-round/scripts/feature_check.py:134:    from path2_web.annotation.feature_definition import parse_definition
+.claude/skills/annotation-round/scripts/feature_check.py:135:    from path2_web.annotation.ledger import find_feature
+.claude/skills/annotation-round/scripts/feature_check.py:144:    if a.cmd == "four" and a.draft and not any(a.feature in (f["id"], f["name"]) for f in state["features"]):
+.claude/skills/annotation-round/scripts/feature_check.py:145:        # 要新建的特征(写入脚本 --new 那种):还不在标注里,按草稿当它的定义,全部条目算新加;名字照样进找名字的索引
+.claude/skills/annotation-round/scripts/feature_check.py:147:        feature = {"id": NEW_ID, "name": a.feature, "definition": draft}
+.claude/skills/annotation-round/scripts/feature_check.py:148:        changes = FC.changes_from_definitions(None, draft) + _changes(a, feature, draft=False)
+.claude/skills/annotation-round/scripts/feature_check.py:150:            raise Refused("草稿里没有条目：新建的特征按草稿当定义，全部条目算新加")
+.claude/skills/annotation-round/scripts/feature_check.py:151:        with_new = {**state, "features": [*state["features"], feature]}
+.claude/skills/annotation-round/scripts/feature_check.py:152:        return "\n".join(FC.four_checks(with_new, feature, changes, mappings).lines())
+.claude/skills/annotation-round/scripts/feature_check.py:153:    feature = find_feature(a.feature, state["features"])
+.claude/skills/annotation-round/scripts/feature_check.py:155:        return "\n".join(FC.four_checks(state, feature, _changes(a, feature), mappings).lines())
+.claude/skills/annotation-round/scripts/feature_check.py:156:    d = parse_definition(feature.get("definition"))
+.claude/skills/annotation-round/scripts/feature_check.py:157:    name = f"「{feature['name']}」（{feature['id']}）"
+.claude/skills/annotation-round/scripts/feature_check.py:159:        raise Refused(f"特征{name}的定义不是四段写法，没有例图可考")
+.claude/skills/annotation-round/scripts/feature_check.py:170:        used, skipped = FC.deciders(feature["id"], m)
+.claude/skills/annotation-round/scripts/feature_check.py:177:        result = FC.exam(d, feature["id"], m, (runner or _runner)(mod, cfg), open_days=open_days)
+.claude/skills/annotation-round/scripts/feature_check.py:178:        out += FC.exam_lines(feature["name"], feature["id"], m["app"], result, open_days)
+.claude/skills/annotation-round/scripts/feature_check.py:181:        out.append("没有哪个 app 的账本引了这个特征的条目：考题没法跑（先在条件行上写明它对的是哪一条，见 ledger.md）。")
+.claude/skills/annotation-round/scripts/look.py:18:前一段的倍数,不认任何走势,供会话按用户给的那段(他拨的切法、现象时段、原话里的日期)读原子:
+.claude/skills/annotation-round/references/writing-app.md:9:输入只有标注和 mapping：pattern 定义、特征定义、样本（judgment、成员框、note）、框（名字、属性、框套框）、issue。
+.claude/skills/annotation-round/references/writing-app.md:26:- **带形状偏见的名字和门槛只能留在 app 包里**。只为这一个走势服务的 detector 写在 app 包内（如 `path2_apps/new_step/plateau.py`）；`path2/atoms/` 是公共的，改它之前先问用户，并照 `write-detector` 的回归规定做。
+.claude/skills/annotation-round/references/writing-app.md:33:- **框**：看 `mapping.yaml` 的 `features` 把这个特征对到哪个 node，再看**框终点那天**这个 node 有没有「跨度盖住那天、到那天已经确认」的事件；框的起点不看。那天一个都没有，页面上这个框就是 `missing`。
+.claude/skills/annotation-round/references/writing-app.md:34:  - 所以「特征对到哪个 node」决定它的框去和谁比：对到的 node 要在用户画完框的那种日子上有事件在场。一个每天产一个「截到当天」实例的复合事件（`path2/GLOSSARY.md:62`）天然满足；只在形态走完之后才产一次的事件，框画在途中时就对不上。
+.claude/skills/annotation-round/references/writing-app.md:36:- **属性**（框上的是 / 否）是特征，但没有自己的框：把它对到带那条 where 的 node，where 的名字在 `notes` 里写上用户的原话。
+.claude/skills/annotation-round/references/writing-app.md:37:- 一个特征只能对一个 node，几个特征可以对同一个 node；`features` 的键是特征编号（摘要里每个特征带着），不是特征名。没写进 `features` 的特征，它的框轨在页面上一直挂 `unmapped`。
+.claude/skills/annotation-round/references/writing-app.md:66:   - `tests/path2_apps/<app>/`：钉住 where 名单、参数个数与默认值、合成 K 线上哪几天买、mapping 的 `features` 的测试会红，照新的声明改，并给新条件补一条「卡在它上面就不买、放开就买」的测试。
+.claude/skills/annotation-round/references/writing-app.md:67:8. **不随手改 node 名和 where 名。** `mapping.yaml` 的 `features`、`notes`，会话段 `conditions` 的 `where`，还有用户每条反馈里点出的 node，都按名字指过来；反馈存在用户的标注里，会话改不了。改了 node 名，旧反馈上点的那个 node 就成了「当前 app 已没有的」。非改不可时，同一步把 mapping 里的引用全部改掉，第 8 步用 `rename` 记下旧名到新名的对应（行首、切法记录存的是旧名，下一轮按它找到新名），并在改版报告里告诉用户。
+.claude/skills/annotation-round/references/writing-app.md:80:- `mapping.yaml`：格式与每个键的含义在 `path2_web/mapping.py` 开头的说明里，照它写。一条特征都还没对上时 `features` 也要写成空映射 `features: {}`；只写键名、后面留空会被判为有问题。
+.claude/skills/annotation-round/references/writing-app.md:148:- 现成的先试：公共的在 `path2/atoms/`（每个文件开头的说明写了它认什么、产什么字段），只为某个走势写的在各 app 包里。
+.claude/skills/annotation-round/references/writing-app.md:150:- 选完在有正样本的股票上跑 `look.py`，看用户框的终点那天这个 node 有没有事件（第 2 节）。认不出时先排除判法的问题（特征对错了 node、框画在事件还没确认的日子），仍认不出再转 `write-detector` 新写。拿一个认得「差不多」的现成 detector 将就，标注和 app 会一直对不上。
+.claude/skills/annotation-round/references/line-heads.md:23:- 原子按这一版这个 node 的段读（`look.py` 列的 hit 各段起止）；同一次形状这个 node 有切法记录的，按记录里他的段读。
+.claude/skills/annotation-round/references/line-heads.md:35:5. **按他的段量**：原子按「拨过的那头 + 没拨那头的这一版」读。量的时候用他的两头跑一次通用读数，app 的两头另量，两边并排写，每个数写明按哪种切法量（reading-feedback.md 第 3 节）：
+.claude/skills/annotation-round/references/line-heads.md:57:- 原子默认按现象时段读。
+.claude/skills/annotation-round/references/line-heads.md:58:- 说这一块整段长短、整段的量的原子（「耗时较久」「拉了几根」「整段涨幅」「持续放量多久」），按挂的 node 读。
+.claude/skills/annotation-round/references/line-heads.md:59:- 每个原子按哪段读，写在改版报告「会话读出、没记成你的」那一节（只挂现象时段、只挂一个 node 的，报告已照规矩写好；其余留着「待填」，你填）。拿不准、两种读法会译成不同条件的，并进那一处的题问一句，不单占一题。
+.claude/skills/annotation-round/references/line-heads.md:70:- **否认只读作「这里根本不该有」**。挂着否认的那一行，原子按否认时见到的段读。
+.claude/skills/annotation-round/references/line-heads.md:82:## 9. 只拨不写的一行、同一原子的两种样子、逐天题
+.claude/skills/annotation-round/references/line-heads.md:85:- **同一原子下几处看图是两种样子**（例：「持续放量」一处挂在阶跃上，说阶跃拉得久；一处挂在新平台上，说新平台没缩量）：进第二段出反方向题「这几处用的是同一个说法，是同一件事吗」。不自己拆组或合并；答「不是」「看不准」的记一笔，各处按各自的行首读、不当同一件事去译，请他下次挑原子时分开（你不改标注）。
+.claude/skills/annotation-round/references/line-heads.md:86:- **逐天题不放宽**：仍只引这一处的话（这一处的原话与行首），不拿别处同一个原子的话来定这一天（QBTS 那句套到 CAPR 会推错方向）。
+.claude/skills/annotation-round/references/line-heads.md:90:- 新条件的初始门槛按他那句话的字面取。一行一行写的反馈上，字面 = 原子的字 + 这一处的原话 + 这一处行首给的那段（用第 3 节的通用读数在那段上量）；同一个原子在不同处不默认同一个门槛。
+.claude/skills/annotation-round/references/line-heads.md:91:- 这一处这一版已不买时，行首见到的段依次来自：这一处没成买点的候选、写反馈那一版存下的段（块上标 `old`）、空白（他自己设日期）。原子按见到的段读；改版报告「这一版已不买的几处，行首见到的段从哪来」那一节列出了每一处见到的段来自哪一样。
+.claude/skills/annotation-round/references/line-heads.md:108:每个原子、每份切法记录、每段现象时段、每个补认和否认，和每一句话一样要有去处（reading-feedback.md 第 1 节）。账本里能另记四样，写法见 [ledger.md](ledger.md)「行首上的几样」：
+.claude/skills/annotation-round/references/line-heads.md:110:- 条件出自哪个原子；你认的「原子对着哪个特征的哪一条」「这段是派发（`path2/GLOSSARY.md:33`）第 n 种」标「会话读出」，只用来找定义里那句话，不当归段的依据，不记成他的；
+.claude/skills/annotation-round/references/line-heads.md:117:切法题按 node 分行记（`<node>.cut`）。他的陈述（拨的日期、写的话）留在标注里，不抄进账本：账本只记编号、行号、node 名和原子的字。
+.claude/skills/annotation-round/references/checklist.md:7:两种输入——反馈的 issue、标注里的样本与特征——放进**同一份清单**，按「接下来会发生什么」分三段。一轮只改一版 app，所以清单一次给全，题答完再一起动手。
+.claude/skills/annotation-round/references/checklist.md:11:| 一、我这一版直接改 | issue：app 认得比用户的定义松（定义里已有这句话，或账本里有他定过的一行——题里的选择、两轮之间的决定——app 没查或查得松）；账本里的 `pending` 行（两轮之间他定的，待这一轮实施；为他说「还算」新起的那种除外——他只定了这几天还算这条的错，`where` 是你拟的改法，这条反馈照还在买的归段）；样本：和 app 相反、毛病是结构性的；还没对到 node 的新特征（打算对到哪一块，或新加哪一块） | 不用 |
+.claude/skills/annotation-round/references/checklist.md:15:归类的依据只有：note、点出的 node（一行一行写的记录是每行的原话、原子与行首，以及切法记录）、用户的定义与账本里他定过的、图上 app 实际认出的东西（`look.py` 的输出）。点出的 node 说问题落在哪一块，翻出的条件就判那一块；一个都没点时由 note 判断是不是整体或拓扑上的问题。
+.claude/skills/annotation-round/references/checklist.md:18:- **一行一行写的记录照 [line-heads.md](line-heads.md) 归段**：归段、拟条件、出题以「原子 + 所在行的原话」为单位，条件判的是这一行行首给的那段；每个原子、原子之外的字（推断、关系词、把握程度，如 GOVX 的「坐实派发」）、每份切法记录（含不挂反馈、不挂样本的）、每段现象时段、每个补认和否认也要有去处。进第二段的：拨过的头和定过的认法相反、两头的说法碰上（相接的两头你都拨了却重叠或空着、父子共用的一头两个日子）、同一个原子几处是两种样子、拿不准按哪段读的原子、打算让条件读的段不在这一行挂的 node 里的；被并进更大同名事件的否认，用到它时才问、问清之前单列，不进第一段。正样本日落进他给的段（摘要「正样本冲突候选」）的，同一条里交代这张样本和那份切法记录或那段现象时段，算不算冲突、进哪一段由你按拓扑判。
+.claude/skills/annotation-round/references/checklist.md:19:- **一组可以拆开**（组 = 侧栏的分组：旧反馈一个 issue 一组，一行一行写的按原子成组）：能翻成当天看得到的条件的部分归一或二；这条件挡不掉的那几天归三，理由照实写：这天本身看不出毛病的写「当天看不出」（挂 `hindsight`）；看得出、只是这一版的译法挡不掉的，写「这一版的译法挡不掉：<原因>」（挂 `unhandled`）。
+.claude/skills/annotation-round/references/checklist.md:24:- **「量过不值得加」只在确实量过时才能写**；量归 `feature-study`，这里不量。
+.claude/skills/annotation-round/references/checklist.md:29:  - 特征定义改了：摘要「上一轮以来的变化」对全部特征都报（这个 pattern 没用到的也报），先给改前改后全文，四段写法的再逐条写释义改了、哪一段第几条加了删了、同一编号的字变了（单条原地改字）、例图加了删了。改了释义的，问该另起一个特征、还是就这样改；同一编号的字变了，当成删掉旧的、加了一条新的，报告里写明是哪一条；只是条目增删、例图增减、出处改了的不在这里问。账本里已有一行写明这次改动是两轮之间经他同意写进的（「已写进定义（特征 <特征名>…）」），就不再问；不是经脚本写的条目增删（他在页面上改的），在这一项的处理里写明增删了哪几条，算这个特征的一笔增删（[between-rounds.md](between-rounds.md) 第 5 步「第三次增删时回看」）。他在页面上直接写的字算他的话：条目增删、同一编号的字变了（当删旧加新），都照 [market-behavior.md](market-behavior.md) 第 5 节跑四项核对（`feature_check.py four <特征> --add / --remove / --reword / --measure`，照这一项列出的改动写），核对列出的要问的进第二段；什么都没列出的（没找到引用、没有会翻的框），只在报告里提一句。他写的不是四段写法的，这一项的处理里提议照他的字改写成四段写法，原文留作出处，经他同意后照 between-rounds.md 第 5 步写；
+.claude/skills/annotation-round/references/checklist.md:113:摘要「升级」一节列出连续两份改版报告都没走到改好了的组，逐处写了原因；每一组都进第二段出升级题（问法见「出题」），`@covers` 写 `escalate:<组名>`，回答写 `@answer N: escalate:<组名> => <选项>`。组名照摘要：旧反馈是 issue 名，一行一行写的是 `atom:<原子的字>`（`escalate:atom:持续阴跌`；字里有空格、逗号、顿号的用「」括起来，`escalate:atom:「放量、滞涨」`）、共享标识或 `<反馈编号>/<行号>`。一处有几个原子就同时在几组里，同一处可能在几道升级题里出现，能并成一题的并成一题，`@covers` 各组都写。用户答过的照 [ledger.md](ledger.md) 记，以后升不升级由脚本照记下的句子算（原子组的豁免看这一组原子所在的那几行原话或行首改没改）。题里说两份报告各是什么状态时照摘要写；摘要标着「格式旧」的那份只数了范围里还在买的处，题里照实说。
+.claude/skills/annotation-round/references/checklist.md:128:这一轮：你标了 N 个 issue（M 处），和 app 相反的样本 K 张，新特征 J 个。
+.claude/skills/annotation-round/references/checklist.md:132:1. 「<理由原话>」——3 处（[CRNC 2025-01-07～01-30](链接) 等），落在 <node 对到的你的特征名>
+.claude/skills/annotation-round/references/checklist.md:137:3. 新特征「<特征名>」：<打算让 app 的哪一块去认，一句白话>
+.claude/skills/annotation-round/references/checklist.md:199:- **升级题（摘要「升级」里的组），选项固定四个**（正文写清：这一组的原话——原子组写原子和它所在那几行的原话——、两份报告里它各是什么状态、这两轮各怎么改的、为什么还没兑现；固定句里带组名）：
+.claude/skills/annotation-round/references/checklist.md:214:  | 我去这几张图上标出差在哪 (推荐) | 这一版不加这条。请他在那几处的反馈 note 里写清和正样本差在哪，或在正样本上补框、补特征定义，或在像那几处的图上放负样本；你不代标。报告「下一轮要问你的」记一条：他标了，下一轮照新标注处理；没标，再问 |
+.claude/skills/annotation-round/references/checklist.md:237:- **反方向题：同一个原子几处是两种样子**（[line-heads.md](line-heads.md) 第 9 节），正文写清这几处各在哪（股票 + 日期 + 链接）、各挂的 node、按各自行首读出来是什么样子。选项固定三个，按这个次序，都不加「(推荐)」：「是，同一件事」「不是」「看不准」。这是他对自己看图的判断，照抽看题的先例不给推荐；「看不准」照「不是」记：各处按各自的行首读、不把它们当同一件事去译（错当成一件事会造出假的同一件事）；侧栏的组你不拆不并，分不分由他下次挑原子时定。
+.claude/skills/annotation-round/references/checklist.md:281:- 每一条都有一个 `@covers`，写全它交代了的编号（摘要里的反馈、样本、特征编号，`pending:<where>`，`legacy:<号>`，`escalate:<组名>`，抽看答「不是」的 `pool:<股票>/<日期>`，出局清单里要问的 `out:<名字>`，摘要「提到特征名、没引它任何一条的条件」那一节的 `cite:<where>/<特征编号>`，旧写法多行 note 的每一行 `line:<记录编号>/<行号>`（行号照摘要里标的，只有一行的写记录编号就够；正样本、盲看标记也一样），以及下面一行一行写的记录与切法记录的编号）。
+.claude/skills/annotation-round/references/checklist.md:282:- 一行一行写的记录（行号、第几个原子照摘要「逐行的行首」）：第 K 行第 A 个原子 `atom:<记录编号>/<K>/<A>`，或一次覆盖这一轮里这个原子全部出现处的 `atom-group:<原子的字>`；这一行原子之外还有字的（标点、空白不算）另写 `text:<记录编号>/<K>`（共享的一行写其中任一处的就够）；这一行挂的现象时段 `stretch:<记录编号>/<K>`。只覆盖整行（`text:`）不算原子有去处，只覆盖原子也不算原子之外的字有去处。
+.claude/skills/annotation-round/references/checklist.md:284:- 原子的字、组名里有空格、逗号、顿号时用「」括起来（`atom-group:「放量、滞涨」`）。
+.claude/skills/annotation-round/references/checklist.md:297:| K1 | `plan`（出题前、完整）、`finish` | 每份切法记录、每段现象时段、每句原话（旧写法按行；一行一行写的按原子与原子之外的字）都被某一条覆盖；正样本 note、盲看理由同样；编号要对得上真的记录、行、原子 | 一句话或一个原子不见了，页面却显示改好了（GOVX「坐实派发」） |
+.claude/skills/annotation-round/references/ledger.md:53:### 引特征条目
+.claude/skills/annotation-round/references/ledger.md:55:一条条件是照某个特征定义里的某一条写的（`no_dump` 对的是派发第 1 种），在它那一行写明对的是哪一条：
+.claude/skills/annotation-round/references/ledger.md:58:uv run python .claude/skills/annotation-round/scripts/ledger.py <P> cite --where <W> --feature <特征名或编号> \
+.claude/skills/annotation-round/references/ledger.md:62:- `--item` 写成定义里那一条的位置：段（`都要有` / `有一种就算` / `辅证` / `反证`）加编号，引口径再加「/ 口径 n」。四种作用、口径都能引；一行可以引几条，也可以引几个特征（每个特征跑一次）。
+.claude/skills/annotation-round/references/ledger.md:64:- 它接在那一行后面，写成一句「引特征条目（会话读出）：<编号>「<特征名>」<段> <n>，拿来挡」，开头词不动；这一句只能由 `cite` 写，`append` 的文字里不能手写。还没有这一行时加 `--new --head <开头词>`。
+.claude/skills/annotation-round/references/ledger.md:65:- 特征、条目要在标注里现在的定义里找得到，找不到就「没写」，列出现有的几条：先照 between-rounds.md 第 5 步把那一条写进定义，再引。定义不是四段写法的特征没有条目可引。
+.claude/skills/annotation-round/references/ledger.md:85:一行一行写的反馈、样本（带行首、原子）和切法记录推出的条件，在它那一行另记下面四样（读法见 [line-heads.md](line-heads.md)）。四样都接在 `--where`（或 `--row`）那一行后面，开头词不动；还没有这一行时，前三样加 `--new --head <开头词>`（`--from` 写各处编号），`rename` 只加 `--new`（新起一行 `noted`，`from` 为空）。同一句已经记过的不重写。这四句都只能由各自的子命令写，`append` 的文字里不能手写。
+.claude/skills/annotation-round/references/ledger.md:88:uv run python .claude/skills/annotation-round/scripts/ledger.py <P> atom --where <W> --atom "<原子的字>"... \
+.claude/skills/annotation-round/references/ledger.md:89:    [--feature <特征> --item "有一种就算 2" [--user]] [--round <R>]
+.claude/skills/annotation-round/references/ledger.md:93:uv run python .claude/skills/annotation-round/scripts/ledger.py <P> rename <旧名> <新名> [--where <W> | --new]
+.claude/skills/annotation-round/references/ledger.md:96:- **出自原子**（`atom`）：这条条件出自哪几个原子，每个一句「出自原子「<原子的字>」」。原子的身份就是它的字，逐字照摘要「按原子分组」抄；它要出现在这一行 `from` 里某条记录上（`from` 记各处编号，原子记它们共有的那件事）。你认出这个原子对着某个特征的哪一条时加 `--feature`、`--item`（只配一个原子），句中写「会话读出」：只用来找定义里那句话，不当归段的依据；用户在题里答了的加 `--user`，写「用户定」。
+.claude/skills/annotation-round/references/ledger.md:99:- **node 改名**（`rename`）：第 5 步改了 node 名（writing-app.md 第 3 节第 8 条），记旧名到新名的对应：标注里的行首、切法记录和账本里的 `where` 存的是旧名，下一轮按它找到新名。缺省接在 `where` 为新名的那一行，没有就加 `--new`（新起一行 `noted`）。旧名还在 app 里的不是改名（是拆分或另起一个），不记，照 line-heads.md 第 13 节按日期判、判不出再问。
+.claude/skills/annotation-round/references/ledger.md:100:- 轮次里记账时给 `--round <R>`：按定格时的标注核原子、切法记录和行；两轮之间记的不给。
+.claude/skills/annotation-round/references/ledger.md:115:| 升级题 | `escalation --issue <组名，同摘要「升级」> --ids <这一组各处的编号> --answer accept\|hindsight\|retranslate\|mark`（接受 / 这一类当天看不出 / 换个译法 / 去图上标；去图上标再给 `--charts`）。组名：旧反馈是 issue 名，一行一行写的是 `atom:<原子的字>`（字照标注，有空格、顿号也照写）、共享标识或 `<反馈编号>/<行号>`。答「换个译法」的先 `add` 新译法那一行，再记这一句。这一组一行都没有时加 `--new --where <它点出的 node，没点写 none>`；那个 node 已经有一行的，不加 `--new`，用 `--where <node>` 接着写那一行；答「换个译法」又一行都没有的，再给 `--head`（新译法的去向） |
+.claude/skills/annotation-round/references/ledger.md:117:| 反方向题「这几处用的是同一个说法，是同一件事吗」 | 是：不记（照旧一组）。不是、看不准：`add --where none --from <各处编号> --head noted --text "<一句白话：用户答这几处不是同一件事（或看不准），各处按各自的行首读，请他下次挑原子时分开>"`，再 `atom --where none --row <刚加的行号> --atom "<原子的字>"` |
+.claude/skills/annotation-round/references/ledger.md:123:| 「这条条件说的是 <特征> 的哪一种」（摘要「提到特征名、没引它任何一条的条件」那一节出的题）：第 n 种 | `cite --where <W> --feature <特征> --item "有一种就算 n" --use block\|require --user`（见上「引特征条目」）；答「只是提到、不对哪一种」的不记 |
+.claude/skills/annotation-round/references/reading-feedback.md:31:正样本 note 同样每一句要有去处，读法同样用 `reading` 记；脚本眼下只逐行查旧反馈的 note。一行一行写的反馈、正样本 note，每个原子也要有去处，每一行读的是行首给的那段（[line-heads.md](line-heads.md)）；盲看作答接上同一个面板后，作答理由同样。
+.claude/skills/annotation-round/references/reading-feedback.md:35:用户定义过的词是 pattern 定义里的说法和特征名（含市场行为名，如派发）。话里出现它，按他定的意思和后果读；摘要「被点名的特征」给了定义原文，市场行为照 [market-behavior.md](market-behavior.md) 认。
+.claude/skills/annotation-round/references/reading-feedback.md:37:- 他定的意思只来自他自己的原话。特征定义里标「会话加」的成分、mapping 说明里你写的翻译、词表里你写的说法，都是你的话。
+.claude/skills/annotation-round/references/reading-feedback.md:45:**盯名字认得准不准**（2026-12-02 用户要求加，带到期）：原话里不另外标特征，只靠摘要「被点名的特征」逐字找名字（`.scratch/feedback-atom-concept/spec.md` D13）。下面两种情形碰到了，而且因此读错或差点读错，就把那几处写进报告「下一轮要问你的」，问用户要不要给原话加一种标出特征的写法：
+.claude/skills/annotation-round/references/reading-feedback.md:47:- 名字套在别的说法里，并不是在点这个特征（如原子「持续放量」里的「放量」），摘要却算成了点名；
+.claude/skills/annotation-round/references/reading-feedback.md:48:- 他说的是某个特征（尤其是市场行为），换了说法、字面对不上，摘要没列出来。
+.claude/skills/annotation-round/references/between-rounds.md:57:定义是用户的话，只用他自己说出内容的话来改。这一步管 pattern 定义；他的话碰到某个特征的定义（这个特征什么算、什么不算）时，照第 5 步。
+.claude/skills/annotation-round/references/between-rounds.md:84:## 5. 特征定义：照他的话起草，他同意后代写
+.claude/skills/annotation-round/references/between-rounds.md:86:他的话碰到某个特征的定义时做这一步：说的是这个特征什么算、什么不算（「底部平稳里一根大阳线不算」「改一下 XX 的定义」「把这条加进定义」「派发的定义……」）。只改被他的话碰到的那个特征；这一次没被碰到的特征不动，也不顺手改成四段写法。
+.claude/skills/annotation-round/references/between-rounds.md:90:| | pattern 定义（第 4 步） | 特征定义（这一步） |
+.claude/skills/annotation-round/references/between-rounds.md:96:**写法**是四段写法（格式见 `path2_web/annotation/feature_definition.py` 开头的说明）：第一行是释义，下面是段头 `都要有` / `有一种就算` / `辅证` / `反证` 带编号的条目，条目下可挂 `口径 n`，最后是 `例图（算）` / `例图（不算）`，一行一处「股票 起～止」。释义、每条条目、每条口径下面都要挂 `出处：`（例图可以不挂），会话加的成分各写一行 `会话加：<那几个字>`。出处写成三种之一，原话用「」括起、照抄不改字：
+.claude/skills/annotation-round/references/between-rounds.md:101:  出处：旧定义「股票跌倒长期相对低位」                           这个特征现在存着的定义里他写的话
+.claude/skills/annotation-round/references/between-rounds.md:108:3. **释义的意思不改。** 他的话改变了这个特征是什么，不改释义，问他该另起一个特征、还是就这样改。
+.claude/skills/annotation-round/references/between-rounds.md:110:5. **新建特征**：只在他说出了一个特征名、这个特征还没有时（页面上只有给框选特征才建得出，没画过框的建不出来），命令加 `--new`。名字用他说过的那几个字，不自己起（他说「派发」就叫派发，不叫「高位出货」）。
+.claude/skills/annotation-round/references/between-rounds.md:111:6. **增删条目时，四项核对在写之前跑，结果和全文一起给他看**：用到这个特征的 pattern 定义与账本条件行、他以前对同一种或相近样子定过的后果、正样本附近有没有这种样子、框与属性会不会因此翻转。命令和每一项怎么用，见 [market-behavior.md](market-behavior.md) 第 5 节：`feature_check.py four <特征> --draft <草稿文件>`，草稿就是第 1 步预览用的那个文本文件；新建的特征（下面带 `--new` 的）同样这样跑，草稿里的条目全算新加。
+.claude/skills/annotation-round/references/between-rounds.md:118:   uv run python .claude/skills/annotation-round/scripts/write_feature_definition.py <特征名> <新定义全文所在的文本文件>
+.claude/skills/annotation-round/references/between-rounds.md:122:2. 给他看预览里的改前改后全文，逐条标出出自他的哪句话、哪几处是「会话加」，改了什么、增删条目时连同四项核对的结果。请他写完之前别在页面上改这个特征的定义。
+.claude/skills/annotation-round/references/between-rounds.md:123:3. 他对这一次改动同意了，带上这次预览打印的 base 写：`… <特征名> <文本文件> --write --base <base>`（新建的再加 `--new`）。他的回答改了草稿，回第 1 步重新预览、再给他看。脚本说预览之后这个特征又被改过，就重新预览，把新的改前改后给他看、再问一次。写完请他刷新页面。
+.claude/skills/annotation-round/references/between-rounds.md:124:4. 在记下这个决定的那一行后面接着写脚本最后打印的那句（「已写进定义（特征 <特征名>；加 …；删 …）」）：`ledger.py <P> append --where <W> --text "<那句>"`，where 是 `none` 的那一行用 `--row`。下一轮摘要的「上一轮以来的变化」里会出现这次改动：账本里有这句话，就不再拿它出题。跑过四项核对的，再接着写一句它报出几处、他据此改了或确认几处（market-behavior.md 第 5 节末尾）。
+.claude/skills/annotation-round/references/between-rounds.md:125:   写完，这个特征有例图、账本里又有条件行引了它的条目时，跑一次例图考题（`feature_check.py exam <特征>`，market-behavior.md 第 4 节）；对不上的照那里并排告诉他，分歧留到下一轮问，不在这里改条件。
+.claude/skills/annotation-round/references/between-rounds.md:126:5. **第三次增删时回看**：每次增删条目都记一笔——经脚本写的就是上一条那句；他在页面上增删的，下一轮处理「上一轮以来的变化」时记（[checklist.md](checklist.md)「上一轮以来的变化里必须问的」）。写之前数一数这个特征以前记过几笔：这是第三次时，回头看这几次——同一条删了又换个说法加回来，或一轮里动了好几条，说明释义本身可能不对，告诉他，问是不是该另起一个特征。
+.claude/skills/annotation-round/references/resume.md:10:- **从第 5 步接着做之前**（结论是「app 没改过、题都答了，照 .plan.md 改」），先跑 `check.py plan <R>`，通过再改。app 的版本指纹只看 app 包里的 `.py` 和默认参数文件，不含 `mapping.yaml`：指纹没变不等于 mapping 没动，对照 `.plan.md` 看一眼 `mapping.yaml` 现在的 `features`、`notes`；`.plan.md` 里 `@days` 记下的逐天回答，账本里还没有的照它补记（`ledger.py <P> verdict`）。
+.claude/skills/annotation-round/references/market-behavior.md:3:读反馈、样本 note、两轮之间的话时，碰到某个特征的名字、而这个特征的定义是四段写法（释义、都要有、有一种就算、辅证、反证、例图，`path2/GLOSSARY.md:213`、`:218`）时读。摘要「被点名的特征」一节列出这一轮话里出现了名字的特征，连同没画过框、没对到 node 的那些的定义原文。下面的规矩对所有这样写的特征都一样；市场行为（`path2/GLOSSARY.md:208`，如派发）是这样写得最多的那种，所以举例用它。
+.claude/skills/annotation-round/references/market-behavior.md:9:3. **认完先对图**：照 SKILL.md「截到当天的图：对着图核对」画一张，标签写「<特征> 第 n 种（会话认的）」。图和数对不上，两样都报，不拿眼睛改数。
+.claude/skills/annotation-round/references/market-behavior.md:17:| 有下跌、没够线、辅证成立 | 报告写「辅证成立、没够线」，逐种列当天有没有反证；照旧出开放题，不自己认成这个特征（IXHL 2025-07-25 那种：吃掉 41%、涨幅很大、当天收阳） |
+.claude/skills/annotation-round/references/market-behavior.md:19:| 一种都找不到 | 出开放题，选项：在图上指出或说一句看到的样子 / 是清单第 n 种、会话没认出 / 这里不算。不给「加进清单」这个选项。答「这里不算」的，记成这个特征「不算」的例图（照 between-rounds.md 第 5 步写进定义） |
+.claude/skills/annotation-round/references/market-behavior.md:36:这一轮读到了这类特征的，第 7 步在报告里补一节 `## 会话认成了哪一种`，每一处一行：
+.claude/skills/annotation-round/references/market-behavior.md:48:**条件对的是哪一条，要写在账本里。** 一条条件是照某个特征的某一条写的（`no_dump` 对的是派发第 1 种），就在它那一行用 `ledger.py cite` 记上（[ledger.md](ledger.md)「引特征条目」）。不记，定义一改，四项核对就找不到这条条件。
+.claude/skills/annotation-round/references/market-behavior.md:50:**摘要「提到特征名、没引它任何一条的条件」**：mapping 说明或账本条件行提到了一个有条目可引的特征，却没引它任何一条。这一节每一处都放进处理清单：
+.claude/skills/annotation-round/references/market-behavior.md:52:- 照条件的写法认得出它对的是哪一条的：第一段，写明「会话读出：<条件> 对的是 <特征> 第 n 种」，第 8 步用 `ledger.py cite` 记上；
+.claude/skills/annotation-round/references/market-behavior.md:56:那一条的 `@covers` 写这一节给的编号 `cite:<where>/<特征编号>`；`check.py plan` 查每一处都有去处。
+.claude/skills/annotation-round/references/market-behavior.md:58:**例图考题**：拿每个 app 现在的字段判这个特征定义里的每张例图，算的该认出、不算的不该认出：
+.claude/skills/annotation-round/references/market-behavior.md:61:uv run python .claude/skills/annotation-round/scripts/feature_check.py exam <特征> [--pattern <P>]
+.claude/skills/annotation-round/references/market-behavior.md:64:- 只看账本里引了这个特征「都要有」「有一种就算」条目的条件；只引辅证、反证的不参与。条件拿来挡的（这一条成立就不买），where 没过算认出；拿来要求的，where 过了算认出。一天里引到的每一条「都要有」都认出了、并且至少一条「有一种就算」认出了（引到了的话），这天才算 app 认出了这个特征；app 没引的条目不管。只给了起点的例图，从起点起查 20 个交易日（待验证）。
+.claude/skills/annotation-round/references/market-behavior.md:66:- 什么时候跑：特征定义刚写进去、或条目增删之后；改了引着它的条件之后（第 6 步自查时）；pattern 要照这个特征的定义改条件之前。
+.claude/skills/annotation-round/references/market-behavior.md:74:uv run python .claude/skills/annotation-round/scripts/feature_check.py four <特征> --draft <新定义全文的文本文件>
+.claude/skills/annotation-round/references/market-behavior.md:75:uv run python .claude/skills/annotation-round/scripts/feature_check.py four <特征> --add <段> --remove "<段> <n>" --reword "<段> <n>" --measure "<段> <n>"
+.claude/skills/annotation-round/references/market-behavior.md:78:前一种和现在存着的定义求差（还没建的特征照它跑，草稿当它的定义、全部条目算新加）；后一种照「上一轮以来的变化」写出改动（原地改了字的用 `--reword`，当删一条、加一条；口径改了用 `--measure`）。一条换了段，当删一条、加一条。脚本列，判断归你：
+.claude/skills/annotation-round/references/market-behavior.md:83:4. **框与属性会不会翻**：加「有一种就算」、删「都要有」变宽，列标成「否」的框；加「都要有」、删「有一种就算」变窄，列标成「是」的和框这个特征的框；辅证、反证不变（前提是没有在 app 里的条件引它，脚本会列出引了的）；口径改了，跑一次例图考题。
+.claude/skills/annotation-round/references/market-behavior.md:91:- 同一句没定义过的推断，用户在 2 处重打：问他写不写得出几种样子；写得出，照 between-rounds.md 第 5 步建成一个特征。
+.claude/skills/annotation-round/SKILL.md:3:description: 照用户在标注工具里的标注和反馈，做出或改一版 path2 app 的一轮固定流程：先定格，读齐上次以来改了什么和全部 issue，给一份「我直接改 / 要你定 / 这一轮不改」的处理清单，改 mapping 和 app，出改版报告并记账；两轮之间用户在对话里对这一版做的决定也由它记下、用用户的原话提议改 pattern 定义，照他的话起草特征定义、他同意后代写。用户说「看看我的标注」「处理一下反馈」「看看我标的问题」「根据我标的改一版」「照我的标注做个 app」「我又标了几处」「新一轮」「接着上一轮」，或看完改版报告后说「下一轮改成……」「这一版的 XX 不对」「以后这种别买」「这几天不算这条的错」「这几天还算」，或说「改一下 XX 的定义」「派发的定义」「把这条加进定义」「XX 里这种不算」时使用。
+.claude/skills/annotation-round/SKILL.md:10:本 skill 管一轮的顺序、每步交什么、怎么对用户说、怎么记账。答案唯一的步骤（判断新开还是续跑、写账本、数遗留题和升级、核对清单与报告）由脚本做，你照它的输出走。一句 note 该翻成什么条件、几个 issue 是不是同一件事、一条该归清单的哪一段，是你的判断——依据只有四样：用户的 pattern 定义与特征定义、反馈与样本（note、点出的 node；一行一行写的是每行的原话、原子和行首，以及切法记录）和账本里他定过的、图上 app 实际认出的东西、K 线。mapping 里写给用户看的说明大半是你自己的翻译，只有标成他原话的部分算他的话。
+.claude/skills/annotation-round/SKILL.md:27:4. **标注只读，pattern 定义与特征定义例外。** 读标注只经现成函数和脚本（内部都走 `read_annotations`，看某一批写之前、之后的值走 store 的 `batch_changes`）；不打开、不写 `annotations/` 下的任何文件。只有两种写，都在两轮之间、用户对这一次改动同意后：经 `scripts/write_definition.py` 写 pattern 定义（between-rounds.md 第 4 步）；经 `scripts/write_feature_definition.py` 写特征定义，或新建一个他说过名字、页面上建不出来的特征（between-rounds.md 第 5 步）。样本、框、反馈、属性、特征名、合并一律请用户自己在页面上做。
+.claude/skills/annotation-round/SKILL.md:30:7. **不拧门槛让记号变常色。** 只差门槛的留给调参（见「转给别的 skill」）。由 issue 推出的新条件，初始门槛按用户那句话的字面意思取，不按被挑刺那几天的实测值取。一行一行写的反馈上，字面是原子的字、这一处的原话和这一处行首给的那段；同一个原子在不同处不默认同一个门槛（line-heads.md 第 10 节）。
+.claude/skills/annotation-round/SKILL.md:44:| 「没写：…」（`ledger.py`、`pool_sample.py --answer`、`write_feature_definition.py`） | 拒写，文件一个字没动 | ledger.md「只经 ledger.py 写」；`write_feature_definition.py` 的照 between-rounds.md 第 5 步「具体做法」 |
+.claude/skills/annotation-round/SKILL.md:45:| 「读不出：…」（`feature_check.py`） | 特征名写错、改动写法不对，或标注读不出 | 照原因改参数重跑。还没建的特征：四项核对照 `--draft` 跑（草稿当它的定义）；例图考题等它照 between-rounds.md 第 5 步建好、写进定义再跑 |
+.claude/skills/annotation-round/SKILL.md:86:「判断依据」里标着「另记」的不拦定格：mapping 问题（特征或说明指向不存在的 node / where，没写好基准 node `reference`）留到第 5 步和 app 一起修——没写好 `reference` 的，改版报告出不来；标注冲突、越界、数据指纹不一致，写进第 3 步清单的第一行。
+.claude/skills/annotation-round/SKILL.md:116:每轮定格之后，对照 `.scratch/feedback-atom-concept/spec.md`「验证契约」各条的「何时验」：这一轮触发了的，照它的「怎么判」核一遍，结果写进这一轮的改版报告。全部核完后，由最后核完的那一轮删掉这一段。
+.claude/skills/annotation-round/SKILL.md:134:它是给你读的，不原样贴给用户。它按定格时的标注，一次给出：定义（pattern 与特征的原文、各特征对到哪个 node、没对到的）、被点名的特征（名字出现在 pattern 定义、反馈 note、正样本 note 里的，没画框的市场行为也带定义原文；上一轮以来改过名的按两个名字都找）、mapping 的说明、账本、提到特征名却没引它任何一条的条件、上一轮以来的变化、遗留题（上一份报告「下一轮要问你的」，逐条编号）、升级（连续两份报告都没走到改好了的组，逐处写原因；组同侧栏：旧反馈按 issue，一行一行写的按原子）、全部 issue（各处在**改之前**的 app 下哪几天在买，按用户的逐天判断和正样本日拆开）、issue 一节末尾的「还没评的日子」（逐天材料，两格待填，写题目用）、全部样本（和 app 相反的排前）。固定在定格之后、改 app 之前调；改完 app 再调，状态不会变。摘要和报告里写的「第一轮」只表示没有上一轮的定格，和有没有 app 无关。
+.claude/skills/annotation-round/SKILL.md:146:标注里有一行一行写的反馈、样本（带行首、原子），或有切法记录时，摘要另有四节（只有旧写法的标注上没有这几节）：
+.claude/skills/annotation-round/SKILL.md:147:- 「按原子分组」：带行首的反馈按原子成组，一处的原话里有几个原子就同时在几组；没有原子的一行按这一行成组（共享的一行以共享标识为名）。每组写几处、还在买几处，各处写第几行、第几个原子、这一行的原话与行首；正样本里也写了这个原子的另列。旧写法的反馈仍在「issue」一节。
+.claude/skills/annotation-round/SKILL.md:148:- 「逐行的行首」：每条带行首的记录逐行列出原话、原子与原子之外的字、挂的 node（见到的段、从哪来）和它对着的切法记录说了什么（拨过、认可、否认、补认；一块能同时对着一份拨过、认可或否认的和一份补认，两份都列）、现象时段、共享标识；再列两样算好的事实：原话里写的日期和这一行行首的段逐头对照（差几根、盖住几根），反馈的现象时段在改之前那一版、逐个买点日的落点（截到当天剩哪几天、落在各 node 几根、各段之外的几根那几天 app 认出了别的什么；有切法记录的按他的段再算一遍）。
+.claude/skills/annotation-round/SKILL.md:152:「上一轮以来的变化」里另有逐行的改动：行首挂的 node 增删、换了一组、现象时段增删改、转成现象时段，原话改字、原子增删，共享的一行各处一起改了哪几处，切法记录的增删改（终点、起点改成认可的写明认可）。
+.claude/skills/annotation-round/SKILL.md:156:读这几节照 [references/line-heads.md](references/line-heads.md)：每一行的每个原子按哪一段读（没动的按这一版、拨过的按他的、既挂 node 又挂现象时段的默认按现象时段）；拨过的每一头是谁定的（切出来的、跟着相邻段、参数定死、跟着买点日），和账本里他定过的认法对不对得上；按他的段量的数用 `look.py - <股票> <起> <止> --generic` 出（根数、起点到最高的涨幅、平均量对前一段的倍数，不跑 app），和 app 的段量的并排记。
+.claude/skills/annotation-round/SKILL.md:160:话里碰到「被点名的特征」里定义是四段写法的那几个，照 [references/market-behavior.md](references/market-behavior.md) 第 1 节认是哪一种（范围、逐种都报、截到当天、先对图），两把尺子读数不一致时照它第 2 节。
+.claude/skills/annotation-round/SKILL.md:162:做完的标志：摘要里每条 note 的每一句（旧反馈的多行 note 逐行，连同推断、理由那半句）你都说得出打算让它去哪；每个 issue、每张相反的样本、每个没对到 node 的特征、每条变化、账本里每一行 `pending`、每道遗留题、每个升级的 issue，你都能说出「用户的话是什么、定义怎么说、app 现在怎么认的」；「还没评的日子」里每一天，待填的两格你都用 `look.py` 看过、填得出（填法见 checklist.md「还没评的日子」）。只读了 note 没看图的不算。并且照 [references/checklist.md](references/checklist.md)「先怀疑切法」，把和 app 相反的样本按形状归了堆、数过一遍。摘要里有上面那四节时还要：每份切法记录（含不挂反馈的）都用 `look.py` 看过 app 改之前怎么切，说得出「他要的、app 的、差在哪」；每段现象时段说得出落在哪、截到每个买点日后剩什么；每一行的每个原子说得出按哪一段读；每个否认、补认说得出这一版怎样（不再认出、还认出、被并进更大的同名事件）。
+.claude/skills/annotation-round/SKILL.md:168:摘要里的全部内容（issue、同一次形状上还没评的日子、和 app 相反的样本、还没对到 node 的特征、账本里的 `pending` 行、遗留题、升级、上一轮以来必须问的变化、提到特征名却没引它任何一条的条件——这一项放哪一段见 market-behavior.md 第 4 节），加上出局核对查出要改要问的、定格之前那一步答「不是」的买点，放进**同一份清单**，按去向分三段发给用户：「一、我这一版直接改」「二、要你定」「三、这一轮不改」。
+.claude/skills/annotation-round/SKILL.md:172:一行一行写的记录，每个原子、原子之外的字、每份切法记录、每段现象时段、每个补认和否认也都要有去处（`@covers` 写法见 checklist.md「存下清单」），归段照 [references/line-heads.md](references/line-heads.md)：拨过的头和他定过的认法相反的、两头的说法互相碰上的、同一个原子几处是两种样子的（反方向题）、拿不准按哪段读的原子，进第二段；被新一版并进更大同名事件的否认，用到它时才问，问清之前单列、不进第一段；只拨不写的一行放进这一次形状的考题，不替他编规则；有切法记录的那次形状不再出「这几根归哪段」那道题。打算让条件读的段不在推出它的那一行挂的 node 里的，那一条进第二段（检查到第 8 步账本写好后核得出，见 checklist.md「检查查什么」）。
+.claude/skills/annotation-round/SKILL.md:180:打印「处理清单漏项（出题前）：通过」才发；没通过的照红线 10 补进清单再跑。它查的是摘要、遗留题、升级、出局清单、抽看推出来的每一项，原话的每一句（旧写法多行 note 的每一行；一行一行写的每个原子、原子之外的字）、每份切法记录、每段现象时段，都有去处，该在第二段的在第二段（含两头对不上同一条边界的切法记录），正样本冲突候选有去处，出局清单里每一处回不来的写法都有用户的话撑着、或进了第二段；只是不查第二段有没有回答。查法逐项见 checklist.md「检查查什么」。
+.claude/skills/annotation-round/SKILL.md:188:只对第二段，用 AskUserQuestion，问法与固定选项见 [references/checklist.md](references/checklist.md)「出题」（行首引出的切法题、反方向题、提议的认法也在那里）；第二段为空就不出题。题问的都是「这里该怎样」（[references/reading-feedback.md](references/reading-feedback.md) 第 2、4 节）。逐天题只引这一处的话（原话与行首），不拿别处同一个原子的话来定这一天；否认不当「按字面读」那一格的依据（line-heads.md 第 7、9 节）。
+.claude/skills/annotation-round/SKILL.md:205:- 新特征对到 node：在 `mapping.yaml` 的 `features` 加一行（键是特征编号）。
+.claude/skills/annotation-round/SKILL.md:209:- 条件读的段要是推出它的那一行挂的 node；读别的 node、或读整个复合事件上的字段的，第 8 步用 `reads` 写明读哪一段（ledger.md「行首上的几样」）。改了 node 名的，第 8 步记 `rename`。
+.claude/skills/annotation-round/SKILL.md:219:它依次跑这个 app 的测试、确认 app 注册上了且 mapping 与会话段没问题、在一只有正样本的股票上跑一次 `look.py`、核对用到的特征都对到了 node（或清单第二、三段写明这一轮不对）。做完的标志：打印「自查：通过」。
+.claude/skills/annotation-round/SKILL.md:221:这一轮改了引着某个特征条目的条件（账本里那一行有「引特征条目」），再跑一次那个特征的例图考题（[references/market-behavior.md](references/market-behavior.md) 第 4 节），对不上的写进第 7 步那一节。
+.claude/skills/annotation-round/SKILL.md:239:   3. 新特征「<特征名>」：<对到了哪一块，一句白话>。
+.claude/skills/annotation-round/SKILL.md:252:6. 这一轮读到了定义是四段写法的特征的（第 2 步），补一节 `## 会话认成了哪一种`：每一处写「你这里的 <特征>，会话认成了第 n 种（会话读出）」，两把尺子的读数并排，写法见 [references/market-behavior.md](references/market-behavior.md) 第 3 节。这一轮跑过例图考题的，对不上的几张也写在这一节。
+.claude/skills/annotation-round/SKILL.md:260:- 「会话读出、没记成你的」：每个原子按哪段读（定不下来的留着待填，你填；标会话读出），和其余几类（跟着挪的另一头、现象时段落到的 node、市场行为认成了第几种、按你的切法属于同一次形状而页面上没算进这条反馈的买点），哪一类没有写「没有」。
+.claude/skills/annotation-round/SKILL.md:269:**先读 [references/ledger.md](references/ledger.md)**，照它用 `ledger.py` 把这一轮记进会话段：这一轮改 app 推出的每条条件一行（实施了的 `pending` 行接着写、换成现在的开头词）；照某个特征定义里某一条写的条件，用 `cite` 写明对的是哪一条（ledger.md「引特征条目」）；会话取的读法、只当理由不译成条件的半句，用 `reading --round <R>` 记在那一行旁边（ledger.md「读法」）；一行一行写的记录推出的条件，另用 `atom`、`cutref`、`reads` 记出自哪个原子、对着哪几份切法记录、读哪一段，改了 node 名的记 `rename`（ledger.md「行首上的几样」）；`.plan.md` 里出局核对、升级、切法等题的回答（切法题一个 node 一行，`<node>.cut`）；各处反馈的原因标签。
+.claude/skills/annotation-round/SKILL.md:290:| 2 | 摘要只有定义、样本；没有 issue、没有状态。逐张样本、逐个框看 K 线，认清每个特征在图上是什么：`look.py` 的 app 那一格写 `-`，不跑 app、只出 K 线——`uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --before 30` |
+.claude/skills/annotation-round/SKILL.md:300:- 照尺子认完一处（这里是不是某个特征、是第几种、峰值在哪天、吃掉多少），先看图核对，再写进清单或报告；
+.claude/skills/annotation-round/SKILL.md:319:| 现成的 detector 认不出，要新写或改 detector、给事件加字段；要照他的切法改认法、或他拨了参数定死的那一头（line-heads.md 第 4、11 节） | `write-detector` | 带过去：用户框过的例子（哪几只股票哪段日期、是哪个特征，它们是必须认出的考题）、特征定义原话、where 要读什么量；改切法的，再带他拨的那几份切法记录（股票、node、他的两头，也是必须认出的考题）和他认可的那句认法。回来后，读到被挪边界的条件全部重量门槛。该用哪个 detector、约束放哪一层、where 的门槛仍由本 skill 定（[references/writing-app.md](references/writing-app.md)）。拿回来：新 node 上能读的字段、什么时候不产（你写 where 时用，不讲给用户）；没认出的考题及原因、连带动了哪些别的 app（用白话写进改版报告里你补的那一节的对应条目）；它交回的「待用户定」的方向分叉（写进改版报告的「下一轮要问你的」，下一轮放进清单第二段出题） |
+.claude/skills/annotation-round/SKILL.md:322:| 一条条件按后续涨跌值不值、训练段成绩 | `feature-study` / `tune-gates-v3` | 条件的口径、来源的那几只股票（量的时候它们要单列） |
+.claude/skills/annotation-round/SKILL.md:328:特征定级与定级出题、⚑、盲看清单与盲看理由归类、页头的 `next` / `edited n`、按后续涨跌量一条条件的现成工具、最后检查。用户问到时如实说还没做；不为它们临时拼流程。全池扫描的改前基线与回归对拍也不在这一轮里。定格之前那一步看几个没标过的买点不是盲看：不藏后续走势，回答只当线索。
+.claude/skills/annotation-round/SKILL.md:348:| 切法记录编号、`<node>.cut`、「出自原子」「对着切法记录」「读哪一段」这几句 | 「你在 <股票> <日期> 那一处把 <他的词> 的终点拨到了 <日期>」「这条条件读的是 <他的词> 那一段」；原子直接用它的字 |

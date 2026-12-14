@@ -1,0 +1,54 @@
+# 票 08 试读的准备
+
+- 输入身份（批次文件名 + 内容 sha256 排好后的 sha256）：5cf7a7452e53f89cd401527d52bee45abac5fafbb08cb67517c08b95b65ad204
+- 批次文件 325 个
+- 补建只有名字的特征 9 条：阶跃阶段涨幅过大、稳定、大阴线、回吐比例太大、持续阴跌、阶跃上涨耗时较久、持续放量、进入平台以来已经经历大幅上涨、连续阴线
+- 主动引用按记录种类：{'feedback': 34, 'sample': 2}，共 36 处
+- 自动匹配按记录种类：{'feature_definition': 9, 'feedback': 8, 'pattern_definition': 2}
+  - feedback f-pc-108 第 1 行第 1 处 → 底部平稳（自动匹配）
+  - pattern_definition new_step 第 1 行第 1 处 → 站上新平台（自动匹配）
+  - pattern_definition new_step 第 1 行第 2 处 → 放量（自动匹配）
+  - feedback f-pc-104 第 1 行第 2 处 → 派发（自动匹配）
+  - feedback f-pc-107 第 3 行第 3 处 → 派发（自动匹配）
+  - feedback f-pc-94 第 1 行第 2 处 → 派发（自动匹配）
+  - feedback f-pc-101 第 1 行第 2 处 → 派发（自动匹配）
+  - feedback f-pc-95 第 1 行第 2 处 → 派发（自动匹配）
+  - feedback f-upc-116 第 1 行第 3 处 → 派发（自动匹配）
+  - feedback f-pc-93 第 1 行第 2 处 → 派发（自动匹配）
+  - feedback f-pc-104 第 1 行第 1 处 → 阶跃阶段涨幅过大（主动引用）
+  - feedback f-pc-107 第 2 行第 3 处 → 阶跃阶段涨幅过大（主动引用）
+  - feedback f-pc-94 第 1 行第 1 处 → 阶跃阶段涨幅过大（主动引用）
+  - feedback f-pc-101 第 1 行第 1 处 → 阶跃阶段涨幅过大（主动引用）
+  - feedback f-pc-108 第 2 行第 3 处 → 阶跃阶段涨幅过大（主动引用）
+  - feedback f-pc-95 第 1 行第 1 处 → 阶跃阶段涨幅过大（主动引用）
+  - feedback f-pc-93 第 1 行第 1 处 → 阶跃阶段涨幅过大（主动引用）
+  - sample s-pc-105 第 1 行第 1 处 → 稳定（主动引用）
+  - feedback f-pc-114 第 1 行第 1 处 → 稳定（主动引用）
+  - feedback f-pc-110 第 1 行第 1 处 → 稳定（主动引用）
+  - sample s-pc-47 第 1 行第 1 处 → 稳定（主动引用）
+  - feedback f-pc-109 第 1 行第 1 处 → 大阴线（主动引用）
+  - feedback f-pc-112 第 2 行第 1 处 → 大阴线（主动引用）
+  - feedback f-pc-109 第 2 行第 1 处 → 回吐比例太大（主动引用）
+  - feedback f-pc-111 第 2 行第 1 处 → 回吐比例太大（主动引用）
+  - feedback f-pc-107 第 3 行第 2 处 → 回吐比例太大（主动引用）
+  - feedback f-pc-113 第 1 行第 1 处 → 回吐比例太大（主动引用）
+  - feedback f-pc-109 第 3 行第 1 处 → 持续阴跌（主动引用）
+  - feedback f-pc-74 第 1 行第 1 处 → 持续阴跌（主动引用）
+  - feedback f-pc-74 第 1 行第 2 处 → 持续阴跌（主动引用）
+  - feedback f-pc-111 第 1 行第 1 处 → 持续阴跌（主动引用）
+  - feedback f-pc-107 第 3 行第 1 处 → 持续阴跌（主动引用）
+  - feedback f-pc-72 第 1 行第 1 处 → 持续阴跌（主动引用）
+  - feedback f-pc-72 第 1 行第 2 处 → 持续阴跌（主动引用）
+  - feedback f-pc-108 第 3 行第 1 处 → 持续阴跌（主动引用）
+  - feedback f-pc-89 第 1 行第 1 处 → 持续阴跌（主动引用）
+  - feedback f-pc-89 第 1 行第 2 处 → 持续阴跌（主动引用）
+  - feedback f-pc-113 第 2 行第 1 处 → 持续阴跌（主动引用）
+  - feedback f-pc-107 第 2 行第 1 处 → 阶跃上涨耗时较久（主动引用）
+  - feedback f-pc-108 第 2 行第 1 处 → 阶跃上涨耗时较久（主动引用）
+  - feedback f-pc-107 第 2 行第 2 处 → 持续放量（主动引用）
+  - feedback f-pc-94 第 1 行第 3 处 → 持续放量（主动引用）
+  - feedback f-pc-108 第 2 行第 2 处 → 持续放量（主动引用）
+  - feedback f-pc-95 第 1 行第 3 处 → 持续放量（主动引用）
+  - feedback f-upc-116 第 1 行第 1 处 → 进入平台以来已经经历大幅上涨（主动引用）
+  - feedback f-upc-116 第 1 行第 2 处 → 连续阴线（主动引用）
+- 摘要「按特征分组」一节：210 行，写到临时目录 digest.md（含原话，不入库）

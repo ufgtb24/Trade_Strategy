@@ -1,5 +1,5 @@
 // 原话编辑器(src/components/LinesEditor.vue)悬停说明的两版:行首上每种控件(日期各状态、×n、deny、add 三态、补认日期、
-// dates、to stretch 两态、old、现象时段一块与它的起止、to_day 两态)、行号、`dates from`、`to atom` 都画出来,
+// dates、old、现象时段一块与它的起止、to_day 两态)、行号、`dates from`、`to feature` 都画出来,
 // 分别在 en、zh 下看悬停:没有拼坏的([object Object]、空串),两版不同;抽几句核对译文。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, type VueWrapper } from '@vue/test-utils'
@@ -13,12 +13,12 @@ const noop = () => {}
 const OPS: LinesOps = { focus: noop, setText: () => 0, split: noop, mergeUp: () => null, restore: noop }
 const HEAD_OPS: HeadOps = {
   dial: noop, agree: noop, reset: noop, cycle: noop, deny: noop, add: noop, addDates: noop,
-  show: noop, toStretch: noop, stretchDates: noop, stretchToDay: noop,
+  show: noop, stretchDates: noop, stretchToDay: noop,
 }
 const end = (state: EndView['state'], day: string | null, app = '2025-01-06'): EndView => ({ day, state, app })
 const head = (over: Partial<HeadView>): HeadView => ({
   dialable: true, point: false, start: end('app', '2025-01-06'), end: end('app', '2025-01-08', '2025-01-08'),
-  groups: 0, group: 0, tag: null, buy: false, from: null, deny: false, add: null, editable: true, toStretch: null, ...over,
+  groups: 0, group: 0, tag: null, buy: false, from: null, deny: false, add: null, editable: true, ...over,
 })
 
 const LINES: DraftLine[] = [
@@ -42,8 +42,8 @@ const LINES: DraftLine[] = [
 const HEADS: HeadView[][] = [
   [
     head({ start: end('moved', '2025-01-07'), end: end('agree', '2025-01-08', '2025-01-08'), groups: 2, group: 1,
-           toStretch: true, add: { on: true, start: '2025-01-10', end: '2025-01-12', waiting: false } }),
-    head({ start: end('app', null), dialable: false, deny: true, groups: 3, group: -1, toStretch: false,
+           add: { on: true, start: '2025-01-10', end: '2025-01-12', waiting: false } }),
+    head({ start: end('app', null), dialable: false, deny: true, groups: 3, group: -1,
            add: { on: false, start: null, end: null, waiting: true } }),
     head({ point: true, buy: true, dialable: false, deny: null, add: null, editable: false }),
   ],
@@ -101,8 +101,13 @@ describe('LinesEditor 的悬停说明两版', () => {
       + "to move it one bar (Shift: 5); Space: the app cuts this end right (agree); Backspace: back to the app's day")
     expect(groups()).toEqual(['2 事件 groups of step here; bound to group 2. Click to bind the next one',
       '3 事件 groups of plat here; bound to none of them (taken from an earlier app). Click to bind the next one'])
+    expect(add()).toEqual(['add: one step should be here. Click again to take it back',
+      'waiting for a drag on the 主图 (a click is one day) for the dates of this add; Esc stops waiting and keeps the add '
+      + 'without dates. Click add again to take it back',
+      'add: one step should be here. Click, then drag a span on the 主图 for its dates (a click is one day), or press Esc '
+      + 'to leave it without dates'])
     expect(stretch()[1]).toBe('stretch: the thing this line describes happened on these days; it says nothing about '
-      + 'how any node is cut (2025-01-03 → each buy point)\n原子 are read against the 现象时段; whole-span 原子 against the node')
+      + 'how any node is cut (2025-01-03 → each buy point)\n引用 are read against the 现象时段; whole-span 引用 against the node')
     tipLang.value = 'zh'
     await nextTick()
     expect(deny()).toBe('deny：这个事件根本不该出现在这里（只说这一点；它的日期仍按 app 切出来的为准）。如果想说它不该单独算、'
@@ -110,10 +115,10 @@ describe('LinesEditor 的悬停说明两版', () => {
     expect(dates()[0]).toBe('start：你的 2025-01-07；app 在这里的那天 2025-01-06\n点一下日期，再滚轮或 ↑ / ↓ 拨一根'
       + '（Shift：一次 5 根）；Space：app 这一头切得对（agree）；Backspace：回到 app 的那天')
     expect(groups()[1]).toBe('这里有 3 组 plat 的事件；哪一组都没绑（取自更早的 app）。点一下换绑下一组')
-    expect(add()[0]).toBe('add：这里还该再有一个 step（或者 app 这里一个都没有，而该有一个）。再点一次撤回')
+    expect(add()[0]).toBe('add：这里该有一个 step。再点一次撤回')
     expect(stretch()[1]).toBe('stretch：这一行讲的事出在这几天；不表态任何 node 怎么切（2025-01-03 → 每个 buy point）'
-      + '\n原子按现象时段读；说整段的原子按 node 读')
+      + '\n引用按现象时段读；说整段的引用按 node 读')
     expect(stretch()[0]).toBe('stretch：这一行讲的事出在这几天；不表态任何 node 怎么切（2025-01-03 → 2025-01-07）'
-      + '\n原子按现象时段读；说整段的原子按 node 读')
+      + '\n引用按现象时段读；说整段的引用按 node 读')
   })
 })

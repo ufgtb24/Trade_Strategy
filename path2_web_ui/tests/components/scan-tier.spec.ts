@@ -76,10 +76,8 @@ describe('顶栏 mode 四档与 scan 档', () => {
       await flushPromises()
       for (const m of ['compare', 'app']) {
         expect(btn(top, m).attributes('disabled')).toBeDefined()
-        expect(btn(top, m).classes()).toContain('off')
       }
       expect(btn(top, 'scan').attributes('disabled')).toBeUndefined()
-      expect(btn(top, 'scan').classes()).not.toContain('off')
     })
 
     it('有 app:点 app 进的是现算(顶栏写着 app 名);点 scan 进的是扫描视图', async () => {

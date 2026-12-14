@@ -1,66 +1,27 @@
 import { test, expect } from '@playwright/test'
-import { baseURL } from './ports'
-import { enterScanTier } from './scanTier'
+import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 
 // 副图 band 竖直 zoom 交互 e2e (spec 2026-07-03-subchart-band-zoom):
-// 前置 = 后端在线 + 前端 dev server 在线 + BTMWW fixture 存在(playwright.config.ts
-// 的 webServer 自动启动前端;后端须外部启动 uv run python scripts/path2/run_path2_web.py)。
+// 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
+// 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 1 个 hit 的(副图上要有 band)。
 // 5 case:UI 按钮 zoom / Shift+wheel zoom / 主图区 Shift+wheel = noop /
 // 与 subHeightOffset 正交(隐含于 button/wheel 两 case 均在 override=null 下驱动) / 持久化。
 //
-// fixture 加载模式复用 subchart-tooltip-crosshair.spec.ts 的 setupChart(固定 fixture
-// 2026-06-30 17:52:56,pattern=bottom_burst,ticker=BTMWW,selectSymbol 绕开 sidebar 虚拟滚动)。
-// 额外:每 case 独立 —— goto 后先清 localStorage 的 band-zoom 键、reload 一次,保证每个 test
-// 从 1.0× 起跑(factor 会跨 test 持久化到 localStorage,不清会被前一 test 的残留值污染)。
-// 注意不用 page.addInitScript:那会对该 page 之后所有导航生效,C5 case 里 setup 结束后再
-// 显式 page.reload() 时会把刚设好的 1.4× 又清掉——所以改为「goto → 清 → reload 一次」,
-// 只影响 setup 阶段这一次导航,不污染 test body 自己触发的 reload。
+// 每 case 独立 —— 先打开首页、清 localStorage 的 band-zoom 键,再打开种子的图(openSeedChart 重新导航一次),
+// 保证每个 test 从 1.0× 起跑(factor 会跨 test 持久化到 localStorage,不清会被前一 test 的残留值污染)。
+// 不用 page.addInitScript:那会对该 page 之后所有导航生效,C5 case 里 setup 结束后再
+// 显式 page.reload() 时会把刚设好的 1.4× 又清掉;只在 setup 这一次导航前清,不污染 test body 自己触发的 reload。
 
-const SCAN_TS = '2026-06-30 17:52:56'
-const TICKER = 'BTMWW'
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('subchart_band_zoom'), 1)
+
 const LS_KEY_BAND_ZOOM = 'kline-band-zoom-v1'
 
 async function setupChart(page: import('@playwright/test').Page) {
-  await page.goto(baseURL + '/')
+  await page.goto('/')
   await page.evaluate((key) => {
     try { localStorage.removeItem(key) } catch { /* noop */ }
   }, LS_KEY_BAND_ZOOM)
-  await page.reload()
-  await enterScanTier(page)
-  await page.getByRole('button', { name: '打开历史' }).click()
-  await page.locator(`tr:has-text("${SCAN_TS}")`).click()
-  await page.getByRole('button', { name: 'Open' }).click()
-  await page.waitForTimeout(2500)
-
-  // 切 active pattern → bottom_burst(main select,DOM 元素固定不虚拟化,dispatch change)。
-  // 轮询等选项就绪、且切换后再轮询确认真正生效,消除并发跑多 spec 文件时的竞态。
-  await page.waitForFunction(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement | null
-    return !!sel && Array.from(sel.options).some((o) => o.value === 'bottom_burst')
-  })
-  await page.evaluate(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement
-    sel.value = 'bottom_burst'
-    sel.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await page.waitForFunction(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement | null
-    return sel?.value === 'bottom_burst'
-  })
-
-  // 选股:直接调 view.selectSymbol,绕开 sidebar 虚拟滚动导致 BTMWW 不在初始可见窗口的问题。
-  await page.evaluate((sym) => {
-    ;(window as any).__e2e?.view?.selectSymbol(sym)
-  }, TICKER)
-  await page.waitForTimeout(1500)
-
-  // 等 chart 完全就绪:window.__e2e.chartMain / chartSub 是 getter 函数(见 KlineChart.vue),
-  // 需调用取得实际 echarts 实例后再判空。
-  await page.waitForFunction(() => {
-    const e = (window as any).__e2e
-    return !!(e && typeof e.chartMain === 'function' && typeof e.chartSub === 'function' && e.chartMain() && e.chartSub())
-  })
-  await page.waitForTimeout(200) // 稳定 render 后再交互
+  await openSeedChart(page, seed)
 }
 
 test.beforeEach(async ({ page }) => {
@@ -104,7 +65,7 @@ test('C2: 点 ↺ 按钮 → factor 回 1.0×、sub-inner height 回初始、↺
 })
 
 test('C3: Shift+wheel over sub-outer → factor × 1.1(相对步进)', async ({ page }) => {
-  // 实测偏离(相对 plan 原稿真实 mouse.wheel):BTMWW/bottom_burst 副图 chartSub 的
+  // 实测偏离(相对 plan 原稿真实 mouse.wheel):bottom_burst 副图 chartSub 的
   // echarts option 含 dataZoom:[{type:'inside',xAxisIndex:0,...}](chart.ts:529),
   // 'inside' 默认开 zoomOnMouseWheel——经实测确认,真实(trusted)wheel 事件落在
   // chartSub 的 canvas 上时,echarts 自己的 x 轴 zoom 会先消费该事件并在其内部

@@ -1,0 +1,6 @@
+$ python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --files path2_apps/new_step/params.yaml
+changed=1  picked=46  unseen=0
+exit=0
+$ python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --files path2/GLOSSARY.md
+changed=1  picked=0  unseen=0
+exit=4

@@ -30,8 +30,8 @@
  *   · 块:有组时 {node, seen: 第一组的各段, ver, ref?, seen_from}(行首上用 `×n` 换到第 k 组时取第 k 组);
  *     没有组时 {node, seen: [], ver, ref?}:见到的段为空(块上写 none,自己在图上拖一段设日期),ref 取这一处存下的
  *     第一段基准 event 起止;一段都没存时退到这一处的基准 event 起止(这一处的 hit 的,没有 hit 时这一处的候选的),
- *     有几段取第一段,没有就不带——块虽没有事件组,仍属于这一处这次形状,补认靠它对回这一块(./headCuts.ts 的
- *     sameAdd)。
+ *     有几段取第一段,没有就不带——块虽没有事件组,仍属于这一处这次形状,补认靠它(或这一处是样本时靠样本日)对回
+ *     这一块(./headCuts.ts 的 sameAdd)。
  * - 见到的段的退路(spec 第 2 节「这一处当前版已不买时」;blockGroups):这一处当前版的 hit 一个都没有时,依次退到
  *   ① 没成买点的候选(candidateShapes 换出的四样:买点 node 的事件日期落在这一处范围 [start, end] 里的复合事件,
  *     连同它里面这个 node 的事件;带边的 app 里这个 node 不在那个复合事件里时取不到,跳过),组的连法、ref 同 hit,
@@ -379,6 +379,15 @@ export function headBlock(shapes: readonly HitShape[], place: HeadPlace, node: s
 }
 
 /**
+ * 现象时段的起止简写(MM-DD,年份不写):单日写一个日子;终点到当天(end 为 null)写成 `MM-DD→`;否则 `MM-DD→MM-DD`。
+ * 编辑器的行首(components/LinesEditor.vue)与对照窗的原话(components/AtomPeek.vue)共用。
+ */
+export function stretchDates(start: string, end: string | null): string {
+  if (end === null) return `${start.slice(5)}→`
+  return start === end ? start.slice(5) : `${start.slice(5)}→${end.slice(5)}`
+}
+
+/**
  * 块上日期的简写(MM-DD;装编辑器的一方没给各块的样子时显示它,给了时两头各自显示,见 components/LinesEditor.vue):
  * 各段起点都相同写这一天、不同写 `…`(开口),终点同理;起止是同一天只写一个日期;
  * 没有段为 null(块上写 none)。年份不写,悬停里写全(blockTitle)。
@@ -392,13 +401,16 @@ export function blockDates(seen: readonly (readonly [string, string])[]): string
 }
 
 /**
- * 块的悬停:node 名、见到的段从哪来,和见到的各段写全的起止(一行一段);没有段写这一处当前版没有它的事件、补认怎么补。
- * from 是块存下的 seen_from(缺省按当前版的 hit 写)。
+ * 块的悬停:node 名、见到的段从哪来,和见到的各段写全的起止(一行一段);没有段写这一处当前版没有它的事件,块上有 `add`
+ * (withAdd)时再写补认怎么补。from 是块存下的 seen_from(缺省按当前版的 hit 写)。
  */
-export function blockTitle(node: string, seen: readonly (readonly [string, string])[], from?: SeenFrom): Bi {
+export function blockTitle(node: string, seen: readonly (readonly [string, string])[], from?: SeenFrom,
+                           withAdd = false): Bi {
   if (!seen.length) {
-    return bi(`${node}: no 事件 of it here in the current app; to say one should be here, click add, then drag a span on the 主图`,
-              `${node}：当前 app 在这里没有它的事件；要说这里该有一个，点 add，再在主图上拖一段`)
+    return withAdd
+      ? bi(`${node}: no 事件 of it here in the current app; to say one should be here, click add, then drag a span on the 主图`,
+           `${node}：当前 app 在这里没有它的事件；要说这里该有一个，点 add，再在主图上拖一段`)
+      : bi(`${node}: no 事件 of it here in the current app`, `${node}：当前 app 在这里没有它的事件`)
   }
   const head = from === 'candidate'
     ? bi(`${node}: the current app does not buy here; segments of a candidate here that did not become a buy point`,

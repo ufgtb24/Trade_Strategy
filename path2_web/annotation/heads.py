@@ -1,5 +1,5 @@
 """一行一行的原话(lines)、行首与切法记录在会话这一侧的事实:哪些股票要多存各 node 的事件、行首挂的 node 对着
-哪份切法记录、原子怎么成组(`.scratch/feedback-atom-concept/spec.md` 第 3 节「有切法记录的股票算『标过』」、
+哪份切法记录、反馈怎么成组(`.scratch/feedback-atom-concept/spec.md` 第 3 节「有切法记录的股票算『标过』」、
 第 4 节、第 5 节「round 文件」、第 12 节「摘要（每轮读齐输入）多出的」)。
 
 纯函数:输入是 read_annotations(...)["state"] 的形状(和 round 文件里的 AppBuys),不读文件、不读行情。只比日期、
@@ -9,16 +9,20 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
 ------------
 - 范围:有切法记录的股票(cut_symbols)、有行首或切法记录的股票(head_symbols)——定格与改版报告重跑时,前者
   没有样本、反馈也要跑,后者另存各个 node 的全部事件与每个 hit 绑了哪些事件(app_buys(nodes=True));
-- 记录:这个 pattern 带 lines 的记录(反馈不论来源、正样本与负样本),各行的原话、原子、原子之外的字;
+- 记录:这个 pattern 带 lines 的记录(反馈不论来源、正样本与负样本),各行的原话(line_text;里面的引用由
+  feature_checks.record_places 认);
 - 行首挂的 node 对着哪份切法记录(block_cuts 给拨过 / 认可 / 否认的一份与补认一份;block_cut 只要一份时取前者,
   没有前者取补认):同一只股票上 node 相同,且记录的用户那段(store.cut_span)或它的见到的段的外包络,和行首挂的
   这个 node 见到的段的外包络共用至少一根 K 线(原子反馈 spec 第 3 节「行首里这个 node……和它相交时显示的就是它」)。只按日期认,不看 app 版本、不按 ref 认(同一次形状里几组点事件共用一段基准 event
-  起止,按 ref 认会把几组认成一份)。补认(seen 为空,说的是「这次形状上还该有一个」、不绑事件组)不按日期认、按
-  形状认:node 相同,且它的 ref 和块的 ref 共用 K 线(两边都没有 ref 也算;没有事件的块 ref 取这一处存下的第一段
-  基准 event 起止,这一处没存时退到这里基准 node 的事件起止),所以 none 块上补的、不带日期的补认也对得回挂它的
-  那一行;一块因此能同时对着一份拨过 / 认可 / 否认的和一份补认。界面行首认切法记录用的是同一条规矩
-  (path2_web_ui/src/annotate/headCuts.ts 的 blockHasCut),两边要一起改;
-- 原子组(atom_groups):分组键只用原子;共享的一行里没有原子时按这一行成组;旧反馈一个旧 issue 算一组。
+  起止,按 ref 认会把几组认成一份)。补认(seen 为空,说的是「这里该有一个」、不绑事件组)不按日期认,node 相同
+  且下面两条满足一条就算:按形状认——它的 ref 和块的 ref 都有、共用 K 线(同一次形状;没有事件的块 ref 取这一处
+  存下的第一段基准 event 起止,这一处没存时退到这里基准 node 的事件起止);按样本日认——块所在的这一处是样本、
+  样本日就是补认记下的 sample_date(说它的那一处;record_day)。只有一边有 ref、或两边都没有,又不是说它的那一处
+  时不算:同一只股票上几个 app 什么都没认出的正样本各说各的,app 后来认出了形状、块重取后带上 ref,说它的那个
+  样本照样认得回。不带日期的补认也对得回挂它的那一行;一块因此能同时对着一份拨过 / 认可 / 否认的和一份补认。
+  界面行首认切法记录用的是同一条规矩(path2_web_ui/src/annotate/headCuts.ts 的 blockHasCut),两边要一起改;
+- 反馈的组(group_places):一行一行写的按特征分组——一行里接上了特征的每处引用(主动引用、自动匹配)进那个特征的组;
+  一行里一处都没有时按这一行成组(共享的一行以共享标识为名);旧反馈一个旧 issue 算一组。
 """
 from __future__ import annotations
 
@@ -27,6 +31,8 @@ import datetime as dt
 import re
 from typing import Mapping, Optional
 
+from path2_web.annotation import store
+from path2_web.annotation.feature_checks import record_places
 from path2_web.annotation.store import cut_span
 
 
@@ -65,19 +71,9 @@ def head_symbols(state: Mapping, pattern: str) -> set:
 
 
 # ───────────────────────── 一行的原话 ─────────────────────────
-def line_atoms(line: Mapping) -> list[str]:
-    """一行原话里的原子(按出现的先后,同一个原子出现几次就几项)。"""
-    return [e["atom"] for e in line.get("body") or () if isinstance(e, dict)]
-
-
 def line_text(line: Mapping) -> str:
-    """一行原话去掉标记后的字(原子的字照原样连进去;同 store.lines_note 的一行)。"""
-    return "".join(e if isinstance(e, str) else e["atom"] for e in line.get("body") or ())
-
-
-def outside_text(line: Mapping) -> str:
-    """一行原话里原子之外的字(按原样连起来,不去标点)。"""
-    return "".join(e for e in line.get("body") or () if isinstance(e, str))
+    """一行原话去掉标记后的字(主动引用、行里的退出的字照原样连进去;同 store.lines_note 的一行)。"""
+    return store.body_marks(line.get("body") or [])["text"]
 
 
 def record_lines(record: Mapping) -> list[dict]:
@@ -99,15 +95,21 @@ def _dates_meet(block: Mapping, cut: Mapping) -> bool:
     return (user is not None and _overlaps(user, h)) or (was is not None and _overlaps(was, h))
 
 
-def block_hits_cut(block: Mapping, cut: Mapping) -> bool:
+def record_day(record: Mapping) -> Optional[str]:
+    """一条记录这一处是哪一天(补认按样本日认时比的那一天):样本是样本日;反馈(一段范围)没有,为 None。"""
+    return None if "start" in record else record["date"]
+
+
+def block_hits_cut(block: Mapping, cut: Mapping, day: Optional[str]) -> bool:
     """行首挂的一个 node(block:lines 里 nodes 的一项 {node, seen, ref?, …})和一份切法记录对不对得上(模块说明「行首
-    挂的 node 对着哪份」;调用方先按股票、pattern 筛好)。补认按形状(ref)认;其余按日期认,块没有见到的段(这一处
-    没有这个 node 的事件)时对不上。"""
+    挂的 node 对着哪份」;调用方先按股票、pattern 筛好)。day 是这一行所在记录的 record_day。补认按形状(两边的 ref
+    都有、相交)或样本日(day 就是它记下的 sample_date)认;其余按日期认,块没有见到的段(这一处没有这个 node 的事件)
+    时对不上。"""
     if cut.get("add"):
         if cut["node"] != block["node"]:
             return False
         mine, theirs = cut.get("ref"), block.get("ref")
-        return _overlaps(mine, theirs) if mine and theirs else not mine and not theirs
+        return bool(mine and theirs and _overlaps(mine, theirs)) or (day is not None and cut.get("sample_date") == day)
     return _dates_meet(block, cut)
 
 
@@ -121,19 +123,20 @@ def seen_ends(cut: Mapping, key: str) -> list:
     return sorted({sp[0 if key == "start" else 1] for sp in cut["seen"]})
 
 
-def block_cuts(block: Mapping, cuts) -> tuple[Optional[Mapping], Optional[Mapping]]:
+def block_cuts(block: Mapping, cuts, day: Optional[str]) -> tuple[Optional[Mapping], Optional[Mapping]]:
     """cuts(同一只股票、同一个 pattern 的切法记录)里和行首挂的这个 node 对得上的两份:(拨过 / 认可 / 否认的那份,
-    补认的那份),没有的为 None。同一种对得上两份时取先出现的:拨过的同一 node 上用户那段相交的存储只收一份,两份都
-    对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时才会这样;补认一次形状一个 node 只说一份,
-    不带日期的存储拦不住第二份,同样取先出现的。"""
-    hits = [c for c in cuts if block_hits_cut(block, c)]
+    补认的那份),没有的为 None;day 是这一行所在记录的 record_day。同一种对得上两份时取先出现的:拨过的同一 node
+    上用户那段相交的存储只收一份,两份都对得上(两台机器各建、同步后才相交,读的时候列在 violations 里)时才会这样;
+    补认在一处一个 node 只说一份,不带日期的存储拦不住第二份(同一次形状上两个样本各补一份不带日期的),同样取先
+    出现的。"""
+    hits = [c for c in cuts if block_hits_cut(block, c, day)]
     return (next((c for c in hits if not c.get("add")), None), next((c for c in hits if c.get("add")), None))
 
 
-def block_cut(block: Mapping, cuts) -> Optional[Mapping]:
+def block_cut(block: Mapping, cuts, day: Optional[str]) -> Optional[Mapping]:
     """只要一份时(行首里这个 node 用户给的段、否认):block_cuts 的两份里拨过 / 认可 / 否认的那份,没有时补认那份;
     都没有为 None。"""
-    cut, add = block_cuts(block, cuts)
+    cut, add = block_cuts(block, cuts, day)
     return cut if cut is not None else add
 
 
@@ -279,7 +282,7 @@ def _next(bars: Bars, day: str) -> str:
 def hit_user_spans(hit, cuts) -> dict:
     """这个 hit 上用户给过切法的 node 的段:{node: 用户那段}。一份拨过 / 认可的切法记录(不是否认、不是补认、有段)的
     node 在这个 hit 里、用户那段或它见到的段的外包络和这个 node 在这个 hit 里的事件的外包络共用 K 线,就算这一次的
-    (同 block_hits_cut 里拨过的那种认法)。补认说的是这次形状上还该有另一个,不是这个 hit 里这个 node 该怎么切,不算。"""
+    (同 block_hits_cut 里拨过的那种认法)。补认说的是这里该有一个(没买到的地方),不是这个 hit 里这个 node 该怎么切,不算。"""
     out = {}
     for c in cuts:
         span = cut_span(c)
@@ -369,24 +372,28 @@ def against(said: Mapping, span: tuple, bars: Bars) -> dict:
             "covers": bars.count(*both) if both else 0, "total": bars.count(*span)}
 
 
-# ───────────────────────── 原子组 ─────────────────────────
-def group_places(picked: Mapping) -> list[tuple[str, list]]:
-    """用户自己挑的反馈(picked:{编号: 反馈})按组列出:[(组名, [(反馈编号, 行号或 None, 第几个原子或 None)])]。
-    - 带 lines 的(新写法):一行里每个原子的每次出现各进 `atom:<原子的字>` 那一组(一处有几个原子就同时在几组);
-      没有原子的一行,带共享标识的进以共享标识为名的一组(共享的一行),不带的自成一组,名字是 `<反馈编号>/<行号>`;
-    - 旧写法:带同一个 issue 值的是一组(名字是 issue 值),不带的各自一组(名字是反馈编号);行号、原子都为 None。
-    组按第一次出现的先后(反馈按编号);组内按反馈编号、行号、原子的先后。"""
+# ───────────────────────── 反馈的组 ─────────────────────────
+def group_places(picked: Mapping, features, history: Optional[Mapping]) -> list[tuple[str, list]]:
+    """用户自己挑的反馈(picked:{编号: 反馈})按组列出:[(组名, [(反馈编号, 行号或 None, 第几处引用或 None)])]。认引用
+    照 feature_checks.record_places(features 是特征清单,history 是名字历史 by_name;写着旧名的主动引用照它认)。
+    - 带 lines 的(新写法):一行里每处接上了特征的引用(主动引用、自动匹配;退出的不算)各进以特征编号为名的那一组
+      (一行引用了几个特征就同时在几组;重名的几条特征并成一组,名字取第一条的编号,同摘要「按特征分组」);
+      一处接上了特征的引用都没有的一行(没有引用,或只有没接上的主动引用),带共享标识的进以共享标识为名的一组
+      (共享的一行),不带的自成一组,名字是 `<反馈编号>/<行号>`;
+    - 旧写法:带同一个 issue 值的是一组(名字是 issue 值),不带的各自一组(名字是反馈编号);行号、第几处都为 None。
+    组按第一次出现的先后(反馈按编号);组内按反馈编号、行号、第几处的先后。"""
     groups: dict = {}
     for fid in sorted(picked):
         fb = picked[fid]
         if not fb.get("lines"):
             groups.setdefault(fb.get("issue") or fid, []).append((fid, None, None))
             continue
+        places = [p for p in record_places("feedback", fid, fb, features, history) if p.fids]
         for k, line in enumerate(fb["lines"], 1):
-            atoms = line_atoms(line)
-            for a, atom in enumerate(atoms, 1):
-                groups.setdefault(f"atom:{atom}", []).append((fid, k, a))
-            if not atoms:
+            here = [p for p in places if p.line == k]
+            for p in here:
+                groups.setdefault(p.fids[0], []).append((fid, k, p.n))
+            if not here:
                 groups.setdefault(line.get("issue") or f"{fid}/{k}", []).append((fid, k, None))
     return list(groups.items())
 

@@ -23,7 +23,7 @@
     <span class="cell c-esc" data-testid="sel-esc" :title="tipText(escTip)"><kbd :class="{ off: !escActive }">Esc</kbd></span>
     <span v-if="feedback" class="cell c-fb">
       <button type="button" class="fb-open" data-testid="sel-feedback" data-feedback-opener
-              :class="{ off: feedback === 'off', on: feedback === 'open' }" :disabled="feedback === 'off'"
+              :class="{ on: feedback === 'open' }" :disabled="feedback === 'off'"
               :aria-pressed="feedback === 'open'" :title="tipText(fbTip)"
               @mousedown.prevent @click="emit('feedback')">feedback</button>
     </span>
@@ -213,8 +213,8 @@ const escTip = computed<Bi>(() => {
   color: #111111;
   cursor: pointer;
 }
-.fb-open.on { border: 1px solid #111111; box-shadow: inset 0 0 0 1px #111111; font-weight: 700; }
-.fb-open.off { color: #6b7078; border-color: #c3c8d0; background: #eef0f3; cursor: default; }
+.fb-open.on { border: 1px solid #111111; box-shadow: inset 0 0 0 1px currentColor; font-weight: 700; }
+/* 点不了(灰)的样子全界面一种,见 App.vue 的 button:disabled */
 .lb { margin-right: 1ch; }
 .na { color: #6b7078; }
 .kind {

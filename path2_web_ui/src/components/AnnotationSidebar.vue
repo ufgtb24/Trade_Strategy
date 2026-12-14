@@ -1,7 +1,8 @@
 <template>
   <aside class="annotation-sidebar" data-testid="annotation-sidebar">
+    <!-- data-feedback-keep:作答面板开着时翻页签不算「点面板外」,面板不关(写着反馈时去 features 页改名) -->
     <nav class="tabs" role="tablist">
-      <button v-for="t in TABS" :key="t" type="button" role="tab"
+      <button v-for="t in TABS" :key="t" type="button" role="tab" data-feedback-keep
               :class="['tab', { on: ann.tab === t }]"
               :aria-selected="ann.tab === t"
               :data-testid="`annotation-tab-${t}`"
@@ -27,6 +28,8 @@
  * 不看开着哪只,所以 annotate 下也有,点一行再落到 compare)。
  * 页签由标注 store 管:在图上选中框或样本时自动翻到 selection;刷新后停在上次那页(stores/lastView.ts)。
  * compare 下 selection 页什么都没选中时,显示进 compare 时默认聚焦的那个样本(FocusedSamplePanel,只读)。
+ * 页签带 data-feedback-keep:作答面板开着时翻页签面板不关、草稿留着(写着反馈时可以翻到 features 页改名,开着的草稿跟着换,
+ * 规格 `.scratch/feature-edit-complete/spec.md` 第一节)。
  */
 import { useAnnotationStore, type SidebarTab } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'

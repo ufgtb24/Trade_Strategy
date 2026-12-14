@@ -10,18 +10,23 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 - 出处挂了没有:释义、每条条目、每条口径下都挂了出处;「会话加」标出的字在那一条的措辞里找得到。只查得出
   有没有挂、有没有标,查不出措辞是不是越出了原话,那一层靠用户看全文时确认。例图不要求挂出处(用户在题里选
   「这里不算」也会记成例图,那不是他说出内容的话),挂了的照样核;
-- 出处引文:这一次新挂的出处,引的原话在它所指的地方逐字找得到(写法见下);
+- 出处引文:这一次新挂的出处,引的原话在它所指的地方逐字找得到(写法见下);指着反馈的,和 note 只差改过名的引用
+  (note 里那几处主动引用是特征现在的名字,引文里是它以前的名字)也算找得到(mentions.renamed_back),别的差异
+  照旧报;
 - 定义的锁(上一版是四段写法时):同一编号的条目、口径措辞不改字;新加的条目取这一段现有最大号之后的号,新加的
   口径取这一条现有最大号之后的号;留下来的释义、条目、口径、例图,原来挂的出处一条不少。删掉、改了的编号不复用,
   只查得出「不小于现有最大号」这一半:更早删掉的最大号,上一版里已经看不到;
-- 白名单(append_batch 之前的最后一道):一批只有一条操作,它要么只改一个已有特征的定义(编号、名字原样),要么
-  新建一个只带编号、名字、定义的特征,名字不和已有的重。样本、框、反馈、属性、特征名、合并一律拒。
+- 白名单(append_batch 之前的最后一道):一批只有一条操作,它要么只改一个已有特征的定义(编号、名字原样;
+  特征上用户在页面上定的自动匹配开关 auto_match、定义里的退出 definition_exits 原样带着——会话不改它们,也不能
+  因为重新拼对象把它们悄悄丢掉,见 store 模块说明「退出、自动匹配开关……」),要么新建一个只带编号、名字、定义
+  的特征,名字不和已有的重。样本、框、反馈、属性、特征名、合并一律拒。
 
 出处的写法
 ----------
 一行「出处：<所指处><原话>」。原话用「」括起,可以连着几段(「…」「…」),里面可以嵌套「」;最后一个」之后
 不再有字。所指处三种:
-    f-pc-107「跌回去了」             这条反馈的 note(新写法的反馈是各行原话连起来的那个 note)
+    f-pc-107「跌回去了」             这条反馈的 note(新写法的反馈是各行原话连起来的那个 note;只差改过名的
+                                     引用也算,见上)
     账本 new_step 2026-11-22「…」     这个 pattern 的会话账本里,这一天记下的固定句里的用户原话(ledger.decisions 认出的
                                      quote;理由、改法这些会话自己写的字不算)
     旧定义「…」                       这个特征现在存着的定义(写之前那一版)。旧写法在整段原文里找;四段写法
@@ -31,7 +36,7 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 只核这一次新挂的出处:上一版里已经有的出处字串(写下时核过,或是用户在页面上自己写的)不重核,所以它指的那条
 反馈 note 后来改了、删了,出处照样常挂、不删。
 
-纯计算:状态、旧定义、账本都由调用方读好传进来。
+纯计算:状态、名字历史、旧定义、账本都由调用方读好传进来。
 """
 from __future__ import annotations
 
@@ -42,6 +47,8 @@ from typing import Callable, Mapping, Optional
 from path2_web.annotation.feature_definition import (
     SESSION_ADDED, Definition, Example, _parts_by_key, diff_definitions, parse_definition)
 from path2_web.annotation.ledger import decisions
+from path2_web.annotation.mentions import renamed_back
+from path2_web.annotation.store import text_marks
 from path2_web.config import MACHINE_PATTERN
 
 FEEDBACK, LEDGER, OLD_DEFINITION = "feedback", "ledger", "old_definition"
@@ -52,6 +59,7 @@ NEW_BASE = "new"                     # 新建特征时预览给的 base
 _FID = re.compile(rf"f-{MACHINE_PATTERN}-[1-9]\d*")
 _LEDGER_LOC = re.compile(LEDGER_WORD + r"\s+(\S+?)\s+(\d{4}-\d{2}-\d{2})")
 _FEATURE_KEYS = {"id", "name", "definition"}
+_CARRIED_KEYS = ("auto_match", "definition_exits")      # 改定义时原样带着、会话不改的键(用户在页面上定的)
 
 # ledger(pattern) → 这个 pattern 的账本条件行 [{where, from, state}];没有哪个 app 的账本写这个 pattern → None
 LedgerRows = Callable[[str], Optional[list]]
@@ -152,8 +160,15 @@ def _old_texts(old_text: Optional[str]) -> list[str]:
 
 
 def _feedback_notes(state: Mapping) -> dict:
-    """状态里全部反馈:{编号: note}。"""
-    return {f["id"]: f.get("note") or "" for c in state.get("charts", []) for f in c.get("feedback", [])}
+    """状态里全部反馈:{编号: 反馈}。"""
+    return {f["id"]: f for c in state.get("charts", []) for f in c.get("feedback", [])}
+
+
+def _note_texts(fb: Mapping, features: list, history: Optional[Mapping]) -> list[str]:
+    """引文要在哪些字里找:反馈 fb 的 note,加上 note 里改过名的主动引用换回旧名的样子(mentions.renamed_back;
+    history 是名字历史 by_name)。引文和后几样之一逐字对得上,就是只差改过名的引用。"""
+    m = text_marks("feedback", fb)
+    return [fb.get("note") or "", *renamed_back(m["text"], m["atoms"], features, history)]
 
 
 def _ledger_quotes(rows: list, date: str) -> list[str]:
@@ -162,7 +177,7 @@ def _ledger_quotes(rows: list, date: str) -> list[str]:
 
 
 def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, old_text: Optional[str],
-                    ledger: LedgerRows) -> list[str]:
+                    ledger: LedgerRows, features: list, history: Optional[Mapping]) -> list[str]:
     """一条新挂的出处在所指处找不找得到;找得到为 []。"""
     head = f"{part} 的出处「{raw}」"
     if src is None:
@@ -173,7 +188,7 @@ def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, 
     if src.kind == FEEDBACK:
         if src.fid not in notes:
             return [f"{head}：标注里没有反馈 {src.fid}"]
-        where, texts = f"反馈 {src.fid} 的 note", [notes[src.fid]]
+        where, texts = f"反馈 {src.fid} 的 note", _note_texts(notes[src.fid], features, history)
     elif src.kind == LEDGER:
         try:
             rows = ledger(src.pattern)
@@ -273,9 +288,11 @@ def _notices(old: Definition, new: Definition) -> list[str]:
     return []
 
 
-def check_definition(new_text: str, old_text: Optional[str], state: Mapping, ledger: LedgerRows) -> Report:
+def check_definition(new_text: str, old_text: Optional[str], state: Mapping, ledger: LedgerRows,
+                     history: Optional[Mapping] = None) -> Report:
     """写之前的全部核对(见模块说明)。old_text 是这个特征现在存着的定义(新建的为 None);state 是 read_annotations
-    的 state;ledger 按 pattern 名给账本条件行。"""
+    的 state,history 是同一次读出的名字历史(name_history.by_name;不给就不认改过名的引用);ledger 按 pattern 名给
+    账本条件行。"""
     new, old = parse_definition(new_text), parse_definition(old_text)
     rep = Report(format=_format_problems(new), notices=_notices(old, new))
     if not new.structured:
@@ -289,7 +306,8 @@ def check_definition(new_text: str, old_text: Optional[str], state: Mapping, led
             if raw in known:
                 continue
             rep.checked += 1
-            rep.quotes += _quote_problems(part, raw, parse_source(raw), notes=notes, old_text=old_text, ledger=ledger)
+            rep.quotes += _quote_problems(part, raw, parse_source(raw), notes=notes, old_text=old_text, ledger=ledger,
+                                          features=state.get("features", []), history=history)
     return rep
 
 
@@ -305,7 +323,8 @@ def item_changes(old_text: Optional[str], new_text: str) -> tuple[list[str], lis
 
 def check_ops(state: Mapping, ops) -> list[str]:
     """要送进 append_batch 的操作是不是两种写入之一;是为 [],否则每条原因一句。
-    - 改定义:{kind: feature, id: 已有特征, value: {id、name 原样, definition: 非空字串}};
+    - 改定义:{kind: feature, id: 已有特征, value: {id、name 原样, definition: 非空字串, 现在带着的 _CARRIED_KEYS
+      原样}};
     - 新建:{kind: feature, base: null, value: {id, name, definition}},编号不是已有特征的,名字不和已有特征重。"""
     if not isinstance(ops, list) or len(ops) != 1:
         return ["一次只能写一条操作：改一个特征的定义，或新建一个特征"]
@@ -316,14 +335,19 @@ def check_ops(state: Mapping, ops) -> list[str]:
     if not isinstance(value, dict):
         return [f"不能删特征 {oid}（合并、删词请用户在页面上做）"]
     out = []
-    extra = sorted(set(value) - _FEATURE_KEYS)
+    features = {f["id"]: f for f in state.get("features", [])}
+    cur = features.get(oid) if op.get("base") is not None else None
+    extra = sorted(set(value) - _FEATURE_KEYS - (set(_CARRIED_KEYS) if cur is not None else set()))
     if extra:
         out.append(f"只能写编号、名字、定义，多了 {extra}")
+    if cur is not None:
+        changed = [k for k in _CARRIED_KEYS if value.get(k) != cur.get(k)]
+        if changed:
+            out.append(f"{changed} 要原样带着（用户在页面上定的，会话不改，也不能丢）")
     if value.get("id") != oid:
         out.append("值里的编号和 id 不一致")
     if not isinstance(value.get("definition"), str) or not value["definition"].strip():
         out.append("定义要是非空的字")
-    features = {f["id"]: f for f in state.get("features", [])}
     if op.get("base") is None:
         if oid in features:
             out.append(f"{oid} 已经是一个特征，新建要取新编号")
@@ -333,7 +357,6 @@ def check_ops(state: Mapping, ops) -> list[str]:
         elif any(f["name"] == name for f in features.values()):
             out.append(f"已经有叫「{name}」的特征：改它的定义，不另建")
     else:
-        cur = features.get(oid)
         if cur is None:
             out.append(f"标注里没有特征 {oid}")
         elif value.get("name") != cur["name"]:

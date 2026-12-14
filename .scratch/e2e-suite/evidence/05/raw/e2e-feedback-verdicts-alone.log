@@ -1,0 +1,13 @@
+plan   files=1  collected=0  whole=0  jobs=7  gpu_jobs=2  mem_budget=23.1G  logs=/home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/logs/20261211T104208-1623951
+start  par     cmd:e2e-feedback-verdicts  cap=1.7G  vram_pred=0  cpu_pred=4.04  cpu_free=22.8  running=1
+end    par     cmd:e2e-feedback-verdicts  status=ok  sec=10.6  mem_peak=1.1G  vram_peak=0
+
+file                       final            sec  mem_peak vram_peak   ran fail
+cmd:e2e-feedback-verdicts  ok              10.6      1.1G         0     1    0
+
+wall_sec=11.0  file_sec_sum=10.6  collected=0  ran=0  complete=true
+final: ok=1
+
+hot_share: slowest_5pct=1/1  share_of_test_time=100%
+hot_test:    10.6s  cmd:e2e-feedback-verdicts
+record: /home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261211T104208-1623951.json

@@ -105,7 +105,7 @@ export function othersOf(smp: AnnSample, chart: AnnChart, slots: readonly Slot[]
 
 /**
  * member_of 一行里的一个样本:
- * - member:收了这个框;当前 pattern 的可以点掉,别的 pattern 的只读(变淡);
+ * - member:收了这个框;当前 pattern 的可以点掉,别的 pattern 的只读(按钮灰、点不了);
  * - open:当前 pattern、样本日不早于框起点、还没收它,可以点上;
  * - crosses:当前 pattern、框跨过它的样本日,收不进(变灰)。
  */

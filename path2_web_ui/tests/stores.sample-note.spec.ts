@@ -2,7 +2,9 @@
 // 选中哪个样本就对着哪个样本开一份草稿;只有字的存成一段 note,挂了行首、标了原子、整行挑来的存成 lines(note 由它
 // 派生);什么都没写存成不带 note;挂了行首却一个字都没写存不了;挂 node、拨行首只在 compare 下、样本的 pattern 是
 // 当前 pattern 时,拨的范围不受样本日限;拨出的切法记录和样本同一批写、和反馈里拨的是同一份;整行挑来是复制(只记出处);
-// 换了选中丢掉没存的。
+// 换了选中丢掉没存的;补认只在正样本的 none 块上新补(有事件的块、负样本、买点 node 没有),新补的记下样本日,已存着的
+// 补认块上有事件也照样显示、点得掉;补认按形状或样本日认:同一只股票上两个 app 什么都没认出的正样本各补各的,拿掉重挂后
+// 说它的那个样本照样认得回,同一次形状的两个正样本照旧共用一份。
 // 后端换成内存里的假实现(同 stores.feedback-cuts.spec.ts)。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { nextTick } from 'vue'
@@ -197,9 +199,7 @@ describe('行首:挂 node、拨,和反馈里是同一份切法记录', () => {
     expect(sn.toggleNode('step')).toBe(0)
     expect(sn.draft!.lines[0].nodes).toEqual([STEP_BLOCK])
     sn.headOps.dial(0, 0, 'end', 1)
-    expect(sn.heads[0][0].toStretch).toBeNull()                            // 正样本不挂现象时段:拨过也没有 to stretch
-    sn.headOps.toStretch!(0, 0)
-    expect(sn.draft!.lines[0].stretch).toBeUndefined()
+    expect(sn.draft!.lines[0].stretch).toBeUndefined()                     // 正样本不挂现象时段
     expect(sn.problems).toEqual(['note'])                                  // 挂了行首却一个字都没写
     expect(sn.save()).toBe(false)
     write(sn, '阶跃该多一天')
@@ -304,14 +304,171 @@ describe('行首:挂 node、拨,和反馈里是同一份切法记录', () => {
   })
 })
 
-describe('Esc 逐层退', () => {
-  it('补认在等你拖一段时,Esc 先退出等待(补认留着);再按返回 false(由界面丢掉没存的改动)', async () => {
+describe('补认:只在正样本的 none 块上新补', () => {
+  /** 没买到的那一天(01-10):这一处没有 hit、也没有候选,挂上的块都是 none 块 */
+  const MISS = '2025-01-10'
+
+  it('正样本、没买到的那天:none 块有 add,点了等你拖一段,拖完日期写在后面;存成补认;重开认回,再点点掉存时删掉', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', MISS)])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    sn.toggleNode('today')
+    expect(sn.draft!.lines[0].nodes.map(b => [b.node, b.seen])).toEqual([['step', []], ['today', []]])
+    expect(sn.heads[0].map(h => h.add)).toEqual([{ on: false, start: null, end: null, waiting: false }, null])  // 买点 node 没有
+    sn.headOps.add(0, 1)
+    expect(sn.awaiting).toBeNull()
+    sn.headOps.add(0, 0)
+    expect(sn.heads[0][0].add).toEqual({ on: true, start: null, end: null, waiting: true })
+    expect(sn.takeSpan('2025-01-08', '2025-01-09')).toBe(true)
+    expect(sn.heads[0][0].add).toEqual({ on: true, start: '2025-01-08', end: '2025-01-09', waiting: false })
+    write(sn, '这里该有阶跃')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    // 这一天这里没有基准 node 的事件:块不带 ref,补认也不带;补认记下样本日,靠它认回
+    expect(stored(ann, 's-pc-1').lines![0].nodes).toEqual([{ node: 'step', seen: [], ver: 'v1' }, { node: 'today', seen: [], ver: 'v1' }])
+    expect(fake.batches[0].filter((o: AnnOp) => o.kind === 'annotated_cut').map((o: AnnOp) => o.value)).toEqual([{
+      id: 'c-pc-10', symbol: 'AAA', pattern: 'p', app_id: 'app1', app_ver: 'v1', node: 'step', seen: [],
+      start: '2025-01-08', end: '2025-01-09', add: true, sample_date: MISS }])
+    // 存了按存下的重开:块上显示这一份;再点点掉,存时删掉
+    expect(sn.heads[0][0].add).toEqual({ on: true, start: '2025-01-08', end: '2025-01-09', waiting: false })
+    sn.headOps.add(0, 0)
+    expect(sn.heads[0][0].add).toEqual({ on: false, start: null, end: null, waiting: false })
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches.at(-1)).toEqual([{ kind: 'annotated_cut', id: 'c-pc-10', base: 'pc-batch-1#1', value: null }])
+  })
+
+  it('正样本、有见到的段的块:没有 add,点了什么都不做', async () => {
     const { ann, sn } = await setup([sample('s-pc-1', '2025-01-08')])
     ann.selectSample('s-pc-1')
     await nextTick()
     sn.toggleNode('step')
+    expect(sn.draft!.lines[0].nodes).toEqual([STEP_BLOCK])
+    expect(sn.heads[0][0].add).toBeNull()
     sn.headOps.add(0, 0)
-    expect(sn.awaiting).toEqual({ kind: 'add', node: 'step', ref: STEP_BLOCK.ref })
+    expect(sn.awaiting).toBeNull()
+    expect(sn.draft!.cuts).toEqual([])
+  })
+
+  it('负样本的 none 块:没有 add', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', MISS, { judgment: 'neg' })])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    expect(sn.draft!.lines[0].nodes[0].seen).toEqual([])
+    expect(sn.heads[0][0].add).toBeNull()
+    sn.headOps.add(0, 0)
+    expect(sn.draft!.cuts).toEqual([])
+  })
+
+  it('正样本上已存着补认、块现在有事件(app 后来认出来了):add 亮着、日期在,点得掉,存时删掉', async () => {
+    const added = { id: 'c-pc-3', pattern: 'p', app_id: 'app1', app_ver: 'v0', node: 'step', seen: [] as [string, string][],
+                    add: true as const, start: '2025-01-06', end: '2025-01-06', ref: STEP_BLOCK.ref as [string, string] }
+    const smp = sample('s-pc-1', '2025-01-08')
+    const { ann, sn } = await setup([smp], true, { charts: [{ symbol: 'AAA', boxes: [], samples: [smp], annotated_cuts: [added] }] })
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    expect(sn.draft!.lines[0].nodes).toEqual([STEP_BLOCK])
+    expect(sn.heads[0][0].add).toEqual({ on: true, start: '2025-01-06', end: '2025-01-06', waiting: false })
+    sn.headOps.add(0, 0)
+    expect(sn.heads[0][0].add).toMatchObject({ on: false })
+    write(sn, '这次认出来了')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches.at(-1)!.filter((o: AnnOp) => o.kind === 'annotated_cut').map((o: AnnOp) => [o.id, o.value]))
+      .toEqual([['c-pc-3', null]])
+  })
+})
+
+describe('补认按形状或样本日认', () => {
+  const OFF = { on: false, start: null, end: null, waiting: false }
+  const addOp = (n: number) => fake.batches[n].filter((o: AnnOp) => o.kind === 'annotated_cut').map((o: AnnOp) => o.value)
+
+  it('同一只股票两个 app 什么都没认出的正样本:第二个上 add 不亮、不带第一个的日期;各补各的、存得下,各显示在自己的样本上', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-09'), sample('s-pc-2', '2025-01-10')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    sn.headOps.add(0, 0)
+    sn.takeSpan('2025-01-02', '2025-01-03')
+    write(sn, '这里该有阶跃')
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(addOp(0)).toMatchObject([{ add: true, start: '2025-01-02', end: '2025-01-03', sample_date: '2025-01-09' }])
+
+    ann.selectSample('s-pc-2')
+    await nextTick()
+    sn.toggleNode('step')
+    expect(sn.draft!.lines[0].nodes[0]).toEqual({ node: 'step', seen: [], ver: 'v1' })
+    expect(sn.heads[0][0].add).toEqual(OFF)
+    sn.headOps.add(0, 0)
+    sn.takeSpan('2025-01-06', '2025-01-07')
+    write(sn, '这里也该有')
+    expect(sn.problems).toEqual([])
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(addOp(1)).toMatchObject([{ add: true, start: '2025-01-06', end: '2025-01-07', sample_date: '2025-01-10' }])
+    expect(ann.state!.charts[0].annotated_cuts!.map(c => [c.id, c.sample_date])).toEqual(
+      [['c-pc-10', '2025-01-09'], ['c-pc-11', '2025-01-10']])
+
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.heads[0][0].add).toEqual({ on: true, start: '2025-01-02', end: '2025-01-03', waiting: false })
+    ann.selectSample('s-pc-2')
+    await nextTick()
+    expect(sn.heads[0][0].add).toEqual({ on: true, start: '2025-01-06', end: '2025-01-07', waiting: false })
+  })
+
+  it('拿掉重挂:块按当前版重取(这里认出了形状、带上基准 event 起止),说它的那个样本上补认照样显示、点得掉', async () => {
+    // 说的时候 app 在 01-08 什么都没认出:行首存的是 none 块,补认不带 ref、记下样本日
+    const smp = sample('s-pc-1', '2025-01-08', { note: '没买到',
+                                                lines: [{ body: ['没买到'], nodes: [{ node: 'step', seen: [], ver: 'v0' }] }] })
+    const added = { id: 'c-pc-3', pattern: 'p', app_id: 'app1', app_ver: 'v0', node: 'step', seen: [] as [string, string][],
+                    add: true as const, start: '2025-01-03', end: '2025-01-03', sample_date: '2025-01-08' }
+    const { ann, sn } = await setup([smp], true, { charts: [{ symbol: 'AAA', boxes: [], samples: [smp], annotated_cuts: [added] }] })
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    expect(sn.heads[0][0].add).toEqual({ on: true, start: '2025-01-03', end: '2025-01-03', waiting: false })
+    sn.toggleNode('step')                                              // 拿掉
+    sn.toggleNode('step')                                              // 重挂:按当前版重取
+    const at = sn.draft!.lines.findIndex(l => l.nodes.length)
+    expect(sn.draft!.lines[at].nodes).toEqual([STEP_BLOCK])
+    expect(sn.heads[at][0].add).toEqual({ on: true, start: '2025-01-03', end: '2025-01-03', waiting: false })
+    sn.headOps.add(at, 0)
+    expect(sn.heads[at][0].add).toMatchObject({ on: false })
+    expect(sn.save()).toBe(true)
+    await ann.flushed()
+    expect(fake.batches.at(-1)!.filter((o: AnnOp) => o.kind === 'annotated_cut').map((o: AnnOp) => [o.id, o.value]))
+      .toEqual([['c-pc-3', null]])
+  })
+
+  it('同一次形状(两边都有基准 event 起止且相交)的两个正样本照旧共用一份补认', async () => {
+    const block = { node: 'step', seen: [] as [string, string][], ver: 'v0', ref: ['2025-01-06', '2025-01-06'] as [string, string] }
+    const s1 = sample('s-pc-1', '2025-01-09', { note: '一', lines: [{ body: ['一'], nodes: [block] }] })
+    const s2 = sample('s-pc-2', '2025-01-10', { note: '二', lines: [{ body: ['二'], nodes: [block] }] })
+    const added = { id: 'c-pc-3', pattern: 'p', app_id: 'app1', app_ver: 'v0', node: 'step', seen: [] as [string, string][],
+                    add: true as const, start: '2025-01-03', end: '2025-01-03', ref: ['2025-01-06', '2025-01-06'] as [string, string],
+                    sample_date: '2025-01-09' }
+    const { ann, sn } = await setup([s1, s2], true,
+                                    { charts: [{ symbol: 'AAA', boxes: [], samples: [s1, s2], annotated_cuts: [added] }] })
+    for (const id of ['s-pc-1', 's-pc-2']) {
+      ann.selectSample(id)
+      await nextTick()
+      expect(sn.heads[0][0].add).toEqual({ on: true, start: '2025-01-03', end: '2025-01-03', waiting: false })
+    }
+  })
+})
+
+describe('Esc 逐层退', () => {
+  it('补认在等你拖一段时,Esc 先退出等待(补认留着);再按返回 false(由界面丢掉没存的改动)', async () => {
+    const { ann, sn } = await setup([sample('s-pc-1', '2025-01-10')])
+    ann.selectSample('s-pc-1')
+    await nextTick()
+    sn.toggleNode('step')
+    sn.headOps.add(0, 0)
+    expect(sn.awaiting).toMatchObject({ kind: 'add', node: 'step' })
     expect(sn.escape()).toBe(true)
     expect(sn.awaiting).toBeNull()
     expect(sn.heads[0][0].add).toMatchObject({ on: true, start: null })

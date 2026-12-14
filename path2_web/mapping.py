@@ -81,7 +81,8 @@ app 模式与 compare 的 band 表头都在 node 名后写对到它的特征名�
 - 两个 app 的 mapping 写了同一个 pattern(哪个都不能用,删掉一个)。
 特征编号在不在词表里由前端核对(后端不读标注)。
 
-app 要在注册表里(path2_web.discovery):后端启动之后新写的 app,重启后端才认得;mapping 文件每次请求都重读。
+app 要在注册表里(path2_web.discovery):后端启动之后新写的 app,重启后端才认得——用户平常开着的后端随 .py 改动
+自动重启,新 app 写完刷新页面就认得;在调试模式下开的后端不会自动重启,要手动重启一次。mapping 文件每次请求都重读。
 """
 from __future__ import annotations
 

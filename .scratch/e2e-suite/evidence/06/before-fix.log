@@ -1,0 +1,31 @@
+# 改动前：新加的族底线一例（-g 族底线摘要），提交 574de1810d0d6b4809a95d41a0f2ec0daf72041e 上的 chart.ts + 工作区里新加的测试
+# 测量：hoverY=682 top=622 bottom=770 height=148 viewportH=720
+
+Running 1 test using 1 worker
+
+[1/1] e2e/subchart-tooltip-crosshair.spec.ts:156:3 › 族底线摘要 › 图靠近屏幕底边时用真实鼠标停在族底线上 → 摘要框整个在屏幕里
+  1) e2e/subchart-tooltip-crosshair.spec.ts:156:3 › 族底线摘要 › 图靠近屏幕底边时用真实鼠标停在族底线上 → 摘要框整个在屏幕里 ────────
+
+    Error: 摘要框底边 770,窗口高 720
+
+    expect(received).toBeLessThanOrEqual(expected)
+
+    Expected: <= 720
+    Received:    770
+
+      177 |       .toBeGreaterThan(tip.viewportH - 8)
+      178 |     expect(tip.top, `摘要框顶边 ${tip.top}`).toBeGreaterThanOrEqual(0)
+    > 179 |     expect(tip.bottom, `摘要框底边 ${tip.bottom},窗口高 ${tip.viewportH}`).toBeLessThanOrEqual(tip.viewportH)
+          |                                                                    ^
+      180 |   })
+      181 | })
+      182 |
+        at /home/yu/PycharmProjects/Trade_Strategy-06-family-line-tip/path2_web_ui/e2e/subchart-tooltip-crosshair.spec.ts:179:68
+
+    Error Context: test-results/20261211T164626-1814052/subchart-tooltip-crosshair-cf83f-幕底边时用真实鼠标停在族底线上-→-摘要框整个在屏幕里/error-context.md
+
+    Error Context: test-results/20261211T164626-1814052/subchart-tooltip-crosshair-cf83f-幕底边时用真实鼠标停在族底线上-→-摘要框整个在屏幕里/error-context.md
+
+
+  1 failed
+    e2e/subchart-tooltip-crosshair.spec.ts:156:3 › 族底线摘要 › 图靠近屏幕底边时用真实鼠标停在族底线上 → 摘要框整个在屏幕里 ─────────

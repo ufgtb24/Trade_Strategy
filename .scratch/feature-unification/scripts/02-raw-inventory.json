@@ -1,0 +1,1793 @@
+{
+ "counts": {
+  "patterns": [
+   "new_step"
+  ],
+  "charts": 21,
+  "feedback_by_source": {
+   "picked": 20
+  },
+  "samples_by_judgment": {
+   "pos": 16
+  },
+  "records_with_note": 22,
+  "boxes": 17,
+  "lines": 31,
+  "lines_with_atom": 25,
+  "lines_with_atom_and_head": 20,
+  "lines_with_atom_and_stretch": 0,
+  "lines_with_atom_no_head": 5,
+  "lines_without_atom": 6
+ },
+ "atoms": {
+  "阶跃阶段涨幅过大": {
+   "text": "阶跃阶段涨幅过大",
+   "uses": [
+    {
+     "record": "f-pc-104",
+     "kind": "feedback",
+     "symbol": "CAPR",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{阶跃阶段涨幅过大}，机构已经派发获利",
+     "atoms": [
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step",
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-3",
+     "span": [
+      "2025-12-05",
+      "2025-12-05"
+     ],
+     "target": "point",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-107",
+     "kind": "feedback",
+     "symbol": "GOVX",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. 07-25 到 08-01 {阶跃上涨耗时较久}，且经历{持续放量}，疑似{阶跃阶段涨幅过大}本身，而不是上涨前的机构资金注入充值。",
+     "atoms": [
+      "阶跃上涨耗时较久",
+      "持续放量",
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2022-09-09",
+      "2022-09-12"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-94",
+     "kind": "feedback",
+     "symbol": "IXHL",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{阶跃阶段涨幅过大}，机构已经派发获利。前期已经{持续放量}太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+     "atoms": [
+      "阶跃阶段涨幅过大",
+      "持续放量"
+     ],
+     "head_nodes": [
+      "step",
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-2",
+     "span": [
+      "2025-07-25",
+      "2025-07-25"
+     ],
+     "target": "point",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-101",
+     "kind": "feedback",
+     "symbol": "IZM",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{阶跃阶段涨幅过大}，机构已经派发获利",
+     "atoms": [
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step",
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-3",
+     "span": [
+      "2024-04-16",
+      "2024-04-16"
+     ],
+     "target": "point",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-108",
+     "kind": "feedback",
+     "symbol": "JZ",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. 2023-01-05→2023-01-13  {阶跃上涨耗时较久}，且经历{持续放量}，{阶跃阶段涨幅过大}，疑似机构盈利过程本身，拉升完就会套现离场。 而不是上涨前的机构资金注入充值。",
+     "atoms": [
+      "阶跃上涨耗时较久",
+      "持续放量",
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2023-02-17",
+      "2023-03-08"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-95",
+     "kind": "feedback",
+     "symbol": "LUMN",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{阶跃阶段涨幅过大}，机构已经派发获利。前期已经{持续放量}太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+     "atoms": [
+      "阶跃阶段涨幅过大",
+      "持续放量"
+     ],
+     "head_nodes": [
+      "step",
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-2",
+     "span": [
+      "2024-08-09",
+      "2024-10-02"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-93",
+     "kind": "feedback",
+     "symbol": "TNXP",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{阶跃阶段涨幅过大}，机构已经派发获利",
+     "atoms": [
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step",
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-3",
+     "span": [
+      "2024-12-30",
+      "2024-12-30"
+     ],
+     "target": "point",
+     "times_in_line": 1
+    }
+   ],
+   "records": 7,
+   "lines": 7,
+   "occurrences": 7,
+   "symbols": [
+    "CAPR",
+    "GOVX",
+    "IXHL",
+    "IZM",
+    "JZ",
+    "LUMN",
+    "TNXP"
+   ],
+   "by_pattern_kind": {
+    "new_step|feedback": {
+     "records": 7,
+     "lines": 7,
+     "occurrences": 7
+    }
+   },
+   "head_nodes": {
+    "step": 7,
+    "new_plat": 5
+   },
+   "lines_no_head": 0,
+   "lines_with_stretch": 0,
+   "issues": [
+    "i-pc-2",
+    "i-pc-3"
+   ]
+  },
+  "稳定": {
+   "text": "稳定",
+   "uses": [
+    {
+     "record": "s-pc-105",
+     "kind": "pos",
+     "symbol": "CAPR",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{稳定}住了，应该是一个马尔柯夫过程",
+     "atoms": [
+      "稳定"
+     ],
+     "head_nodes": [],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2025-12-19",
+      "2025-12-19"
+     ],
+     "target": null,
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-114",
+     "kind": "feedback",
+     "symbol": "CBUS",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "波动率一直很大没有真的{稳定}",
+     "atoms": [
+      "稳定"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2023-01-20",
+      "2023-03-15"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-110",
+     "kind": "feedback",
+     "symbol": "CYPH",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "下跌还没{稳定}",
+     "atoms": [
+      "稳定"
+     ],
+     "head_nodes": [],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2025-10-14",
+      "2025-10-14"
+     ],
+     "target": "point",
+     "times_in_line": 1
+    },
+    {
+     "record": "s-pc-47",
+     "kind": "pos",
+     "symbol": "RGTI",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{稳定}了",
+     "atoms": [
+      "稳定"
+     ],
+     "head_nodes": [],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2024-12-04",
+      "2024-12-04"
+     ],
+     "target": null,
+     "times_in_line": 1
+    }
+   ],
+   "records": 4,
+   "lines": 4,
+   "occurrences": 4,
+   "symbols": [
+    "CAPR",
+    "CBUS",
+    "CYPH",
+    "RGTI"
+   ],
+   "by_pattern_kind": {
+    "new_step|pos": {
+     "records": 2,
+     "lines": 2,
+     "occurrences": 2
+    },
+    "new_step|feedback": {
+     "records": 2,
+     "lines": 2,
+     "occurrences": 2
+    }
+   },
+   "head_nodes": {
+    "new_plat": 1
+   },
+   "lines_no_head": 3,
+   "lines_with_stretch": 0,
+   "issues": []
+  },
+  "大阴线": {
+   "text": "大阴线",
+   "uses": [
+    {
+     "record": "f-pc-109",
+     "kind": "feedback",
+     "symbol": "CPOP",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "1. 阶跃回落后，出现{大阴线} CPOP new_step day 2024-02-23",
+     "atoms": [
+      "大阴线"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2024-02-28",
+      "2024-04-10"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-112",
+     "kind": "feedback",
+     "symbol": "YYAI",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. 才经历{大阴线}",
+     "atoms": [
+      "大阴线"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2025-08-28",
+      "2025-08-29"
+     ],
+     "target": "range",
+     "times_in_line": 1
+    }
+   ],
+   "records": 2,
+   "lines": 2,
+   "occurrences": 2,
+   "symbols": [
+    "CPOP",
+    "YYAI"
+   ],
+   "by_pattern_kind": {
+    "new_step|feedback": {
+     "records": 2,
+     "lines": 2,
+     "occurrences": 2
+    }
+   },
+   "head_nodes": {
+    "new_plat": 2
+   },
+   "lines_no_head": 0,
+   "lines_with_stretch": 0,
+   "issues": []
+  },
+  "回吐比例太大": {
+   "text": "回吐比例太大",
+   "uses": [
+    {
+     "record": "f-pc-109",
+     "kind": "feedback",
+     "symbol": "CPOP",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. {回吐比例太大}",
+     "atoms": [
+      "回吐比例太大"
+     ],
+     "head_nodes": [
+      "plateau"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2024-02-28",
+      "2024-04-10"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-111",
+     "kind": "feedback",
+     "symbol": "CYPH",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. 相对于高点{回吐比例太大}",
+     "atoms": [
+      "回吐比例太大"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2025-10-23",
+      "2025-10-28"
+     ],
+     "target": "range",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-107",
+     "kind": "feedback",
+     "symbol": "GOVX",
+     "pattern": "new_step",
+     "line": 2,
+     "text": "3. 08-01 后{持续阴跌}，且{回吐比例太大}，坐实派发。",
+     "atoms": [
+      "持续阴跌",
+      "回吐比例太大"
+     ],
+     "head_nodes": [
+      "plateau"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2022-09-09",
+      "2022-09-12"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-113",
+     "kind": "feedback",
+     "symbol": "YYAI",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "阶跃后{回吐比例太大}",
+     "atoms": [
+      "回吐比例太大"
+     ],
+     "head_nodes": [],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2025-09-10",
+      "2025-09-22"
+     ],
+     "target": "range",
+     "times_in_line": 1
+    }
+   ],
+   "records": 4,
+   "lines": 4,
+   "occurrences": 4,
+   "symbols": [
+    "CPOP",
+    "CYPH",
+    "GOVX",
+    "YYAI"
+   ],
+   "by_pattern_kind": {
+    "new_step|feedback": {
+     "records": 4,
+     "lines": 4,
+     "occurrences": 4
+    }
+   },
+   "head_nodes": {
+    "plateau": 2,
+    "new_plat": 1
+   },
+   "lines_no_head": 1,
+   "lines_with_stretch": 0,
+   "issues": []
+  },
+  "持续阴跌": {
+   "text": "持续阴跌",
+   "uses": [
+    {
+     "record": "f-pc-109",
+     "kind": "feedback",
+     "symbol": "CPOP",
+     "pattern": "new_step",
+     "line": 2,
+     "text": "3. {持续阴跌}",
+     "atoms": [
+      "持续阴跌"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2024-02-28",
+      "2024-04-10"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-74",
+     "kind": "feedback",
+     "symbol": "CRNC",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{持续阴跌}，没有一个强势支撑。我觉得应该添加正负性的判断，如果{持续阴跌}或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+     "atoms": [
+      "持续阴跌",
+      "持续阴跌"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-1",
+     "span": [
+      "2025-01-07",
+      "2025-01-30"
+     ],
+     "target": "family",
+     "times_in_line": 2
+    },
+    {
+     "record": "f-pc-111",
+     "kind": "feedback",
+     "symbol": "CYPH",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "1. {持续阴跌} ",
+     "atoms": [
+      "持续阴跌"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2025-10-23",
+      "2025-10-28"
+     ],
+     "target": "range",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-107",
+     "kind": "feedback",
+     "symbol": "GOVX",
+     "pattern": "new_step",
+     "line": 2,
+     "text": "3. 08-01 后{持续阴跌}，且{回吐比例太大}，坐实派发。",
+     "atoms": [
+      "持续阴跌",
+      "回吐比例太大"
+     ],
+     "head_nodes": [
+      "plateau"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2022-09-09",
+      "2022-09-12"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-72",
+     "kind": "feedback",
+     "symbol": "INDO",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{持续阴跌}，没有一个强势支撑。我觉得应该添加正负性的判断，如果{持续阴跌}或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+     "atoms": [
+      "持续阴跌",
+      "持续阴跌"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-1",
+     "span": [
+      "2022-03-08",
+      "2022-05-03"
+     ],
+     "target": "range",
+     "times_in_line": 2
+    },
+    {
+     "record": "f-pc-108",
+     "kind": "feedback",
+     "symbol": "JZ",
+     "pattern": "new_step",
+     "line": 2,
+     "text": "3. 2023-01-13 后{持续阴跌}",
+     "atoms": [
+      "持续阴跌"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2023-02-17",
+      "2023-03-08"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-89",
+     "kind": "feedback",
+     "symbol": "KULR",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{持续阴跌}，没有一个强势支撑。我觉得应该添加正负性的判断，如果{持续阴跌}或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+     "atoms": [
+      "持续阴跌",
+      "持续阴跌"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-1",
+     "span": [
+      "2024-04-12",
+      "2024-05-20"
+     ],
+     "target": "range",
+     "times_in_line": 2
+    },
+    {
+     "record": "f-pc-113",
+     "kind": "feedback",
+     "symbol": "YYAI",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "才经历{持续阴跌}",
+     "atoms": [
+      "持续阴跌"
+     ],
+     "head_nodes": [],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2025-09-10",
+      "2025-09-22"
+     ],
+     "target": "range",
+     "times_in_line": 1
+    }
+   ],
+   "records": 8,
+   "lines": 8,
+   "occurrences": 11,
+   "symbols": [
+    "CPOP",
+    "CRNC",
+    "CYPH",
+    "GOVX",
+    "INDO",
+    "JZ",
+    "KULR",
+    "YYAI"
+   ],
+   "by_pattern_kind": {
+    "new_step|feedback": {
+     "records": 8,
+     "lines": 8,
+     "occurrences": 11
+    }
+   },
+   "head_nodes": {
+    "new_plat": 6,
+    "plateau": 1
+   },
+   "lines_no_head": 1,
+   "lines_with_stretch": 0,
+   "issues": [
+    "i-pc-1"
+   ]
+  },
+  "阶跃上涨耗时较久": {
+   "text": "阶跃上涨耗时较久",
+   "uses": [
+    {
+     "record": "f-pc-107",
+     "kind": "feedback",
+     "symbol": "GOVX",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. 07-25 到 08-01 {阶跃上涨耗时较久}，且经历{持续放量}，疑似{阶跃阶段涨幅过大}本身，而不是上涨前的机构资金注入充值。",
+     "atoms": [
+      "阶跃上涨耗时较久",
+      "持续放量",
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2022-09-09",
+      "2022-09-12"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-108",
+     "kind": "feedback",
+     "symbol": "JZ",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. 2023-01-05→2023-01-13  {阶跃上涨耗时较久}，且经历{持续放量}，{阶跃阶段涨幅过大}，疑似机构盈利过程本身，拉升完就会套现离场。 而不是上涨前的机构资金注入充值。",
+     "atoms": [
+      "阶跃上涨耗时较久",
+      "持续放量",
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2023-02-17",
+      "2023-03-08"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    }
+   ],
+   "records": 2,
+   "lines": 2,
+   "occurrences": 2,
+   "symbols": [
+    "GOVX",
+    "JZ"
+   ],
+   "by_pattern_kind": {
+    "new_step|feedback": {
+     "records": 2,
+     "lines": 2,
+     "occurrences": 2
+    }
+   },
+   "head_nodes": {
+    "step": 2
+   },
+   "lines_no_head": 0,
+   "lines_with_stretch": 0,
+   "issues": []
+  },
+  "持续放量": {
+   "text": "持续放量",
+   "uses": [
+    {
+     "record": "f-pc-107",
+     "kind": "feedback",
+     "symbol": "GOVX",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. 07-25 到 08-01 {阶跃上涨耗时较久}，且经历{持续放量}，疑似{阶跃阶段涨幅过大}本身，而不是上涨前的机构资金注入充值。",
+     "atoms": [
+      "阶跃上涨耗时较久",
+      "持续放量",
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2022-09-09",
+      "2022-09-12"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-94",
+     "kind": "feedback",
+     "symbol": "IXHL",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{阶跃阶段涨幅过大}，机构已经派发获利。前期已经{持续放量}太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+     "atoms": [
+      "阶跃阶段涨幅过大",
+      "持续放量"
+     ],
+     "head_nodes": [
+      "step",
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-2",
+     "span": [
+      "2025-07-25",
+      "2025-07-25"
+     ],
+     "target": "point",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-108",
+     "kind": "feedback",
+     "symbol": "JZ",
+     "pattern": "new_step",
+     "line": 1,
+     "text": "2. 2023-01-05→2023-01-13  {阶跃上涨耗时较久}，且经历{持续放量}，{阶跃阶段涨幅过大}，疑似机构盈利过程本身，拉升完就会套现离场。 而不是上涨前的机构资金注入充值。",
+     "atoms": [
+      "阶跃上涨耗时较久",
+      "持续放量",
+      "阶跃阶段涨幅过大"
+     ],
+     "head_nodes": [
+      "step"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2023-02-17",
+      "2023-03-08"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    },
+    {
+     "record": "f-pc-95",
+     "kind": "feedback",
+     "symbol": "LUMN",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{阶跃阶段涨幅过大}，机构已经派发获利。前期已经{持续放量}太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+     "atoms": [
+      "阶跃阶段涨幅过大",
+      "持续放量"
+     ],
+     "head_nodes": [
+      "step",
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": "i-pc-2",
+     "span": [
+      "2024-08-09",
+      "2024-10-02"
+     ],
+     "target": "family",
+     "times_in_line": 1
+    }
+   ],
+   "records": 4,
+   "lines": 4,
+   "occurrences": 4,
+   "symbols": [
+    "GOVX",
+    "IXHL",
+    "JZ",
+    "LUMN"
+   ],
+   "by_pattern_kind": {
+    "new_step|feedback": {
+     "records": 4,
+     "lines": 4,
+     "occurrences": 4
+    }
+   },
+   "head_nodes": {
+    "step": 4,
+    "new_plat": 2
+   },
+   "lines_no_head": 0,
+   "lines_with_stretch": 0,
+   "issues": [
+    "i-pc-2"
+   ]
+  },
+  "进入平台以来已经经历大幅上涨": {
+   "text": "进入平台以来已经经历大幅上涨",
+   "uses": [
+    {
+     "record": "f-upc-116",
+     "kind": "feedback",
+     "symbol": "SMMT",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{进入平台以来已经经历大幅上涨}，并且随后出现{连续阴线}，可能是派发",
+     "atoms": [
+      "进入平台以来已经经历大幅上涨",
+      "连续阴线"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2023-01-12",
+      "2023-01-12"
+     ],
+     "target": "point",
+     "times_in_line": 1
+    }
+   ],
+   "records": 1,
+   "lines": 1,
+   "occurrences": 1,
+   "symbols": [
+    "SMMT"
+   ],
+   "by_pattern_kind": {
+    "new_step|feedback": {
+     "records": 1,
+     "lines": 1,
+     "occurrences": 1
+    }
+   },
+   "head_nodes": {
+    "new_plat": 1
+   },
+   "lines_no_head": 0,
+   "lines_with_stretch": 0,
+   "issues": []
+  },
+  "连续阴线": {
+   "text": "连续阴线",
+   "uses": [
+    {
+     "record": "f-upc-116",
+     "kind": "feedback",
+     "symbol": "SMMT",
+     "pattern": "new_step",
+     "line": 0,
+     "text": "{进入平台以来已经经历大幅上涨}，并且随后出现{连续阴线}，可能是派发",
+     "atoms": [
+      "进入平台以来已经经历大幅上涨",
+      "连续阴线"
+     ],
+     "head_nodes": [
+      "new_plat"
+     ],
+     "stretch": null,
+     "issue": null,
+     "span": [
+      "2023-01-12",
+      "2023-01-12"
+     ],
+     "target": "point",
+     "times_in_line": 1
+    }
+   ],
+   "records": 1,
+   "lines": 1,
+   "occurrences": 1,
+   "symbols": [
+    "SMMT"
+   ],
+   "by_pattern_kind": {
+    "new_step|feedback": {
+     "records": 1,
+     "lines": 1,
+     "occurrences": 1
+    }
+   },
+   "head_nodes": {
+    "new_plat": 1
+   },
+   "lines_no_head": 0,
+   "lines_with_stretch": 0,
+   "issues": []
+  }
+ },
+ "features": [
+  {
+   "id": "w-pc-8",
+   "name": "底部平稳",
+   "has_definition": true,
+   "definition_chars": 52,
+   "definition_structured": false,
+   "boxes": 4,
+   "box_symbols": [
+    "CRNC",
+    "DXYZ",
+    "KULR"
+   ],
+   "attr_total": 0,
+   "attr_true": 0,
+   "attr_false": 0,
+   "mapping": {}
+  },
+  {
+   "id": "w-pc-11",
+   "name": "站上新平台",
+   "has_definition": true,
+   "definition_chars": 31,
+   "definition_structured": false,
+   "boxes": 13,
+   "box_symbols": [
+    "CRNC",
+    "DXYZ",
+    "GEVO",
+    "INDO",
+    "KULR",
+    "QBTS",
+    "RGTI",
+    "SMX"
+   ],
+   "attr_total": 0,
+   "attr_true": 0,
+   "attr_false": 0,
+   "mapping": {
+    "new_step": "plateau"
+   }
+  },
+  {
+   "id": "w-pc-19",
+   "name": "放量",
+   "has_definition": false,
+   "definition_chars": 0,
+   "definition_structured": false,
+   "boxes": 0,
+   "box_symbols": [],
+   "attr_total": 0,
+   "attr_true": 0,
+   "attr_false": 0,
+   "mapping": {}
+  },
+  {
+   "id": "w-pc-26",
+   "name": "平台交界放量",
+   "has_definition": true,
+   "definition_chars": 10,
+   "definition_structured": false,
+   "boxes": 0,
+   "box_symbols": [],
+   "attr_total": 11,
+   "attr_true": 10,
+   "attr_false": 1,
+   "mapping": {
+    "new_step": "step"
+   }
+  },
+  {
+   "id": "w-pc-40",
+   "name": "触底放量",
+   "has_definition": true,
+   "definition_chars": 34,
+   "definition_structured": false,
+   "boxes": 0,
+   "box_symbols": [],
+   "attr_total": 3,
+   "attr_true": 0,
+   "attr_false": 3,
+   "mapping": {}
+  },
+  {
+   "id": "w-pc-88",
+   "name": "新平台有很长下影线",
+   "has_definition": false,
+   "definition_chars": 0,
+   "definition_structured": false,
+   "boxes": 0,
+   "box_symbols": [],
+   "attr_total": 2,
+   "attr_true": 1,
+   "attr_false": 1,
+   "mapping": {}
+  },
+  {
+   "id": "w-pc-115",
+   "name": "派发",
+   "has_definition": true,
+   "definition_chars": 845,
+   "definition_structured": true,
+   "boxes": 0,
+   "box_symbols": [],
+   "attr_total": 0,
+   "attr_true": 0,
+   "attr_false": 0,
+   "mapping": {}
+  }
+ ],
+ "lines": [
+  {
+   "record": "f-pc-104",
+   "kind": "feedback",
+   "symbol": "CAPR",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{阶跃阶段涨幅过大}，机构已经派发获利",
+   "atoms": [
+    "阶跃阶段涨幅过大"
+   ],
+   "head_nodes": [
+    "step",
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": "i-pc-3",
+   "span": [
+    "2025-12-05",
+    "2025-12-05"
+   ],
+   "target": "point"
+  },
+  {
+   "record": "s-pc-105",
+   "kind": "pos",
+   "symbol": "CAPR",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{稳定}住了，应该是一个马尔柯夫过程",
+   "atoms": [
+    "稳定"
+   ],
+   "head_nodes": [],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-12-19",
+    "2025-12-19"
+   ],
+   "target": null
+  },
+  {
+   "record": "f-pc-114",
+   "kind": "feedback",
+   "symbol": "CBUS",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "波动率一直很大没有真的{稳定}",
+   "atoms": [
+    "稳定"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2023-01-20",
+    "2023-03-15"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-109",
+   "kind": "feedback",
+   "symbol": "CPOP",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "1. 阶跃回落后，出现{大阴线} CPOP new_step day 2024-02-23",
+   "atoms": [
+    "大阴线"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2024-02-28",
+    "2024-04-10"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-109",
+   "kind": "feedback",
+   "symbol": "CPOP",
+   "pattern": "new_step",
+   "line": 1,
+   "text": "2. {回吐比例太大}",
+   "atoms": [
+    "回吐比例太大"
+   ],
+   "head_nodes": [
+    "plateau"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2024-02-28",
+    "2024-04-10"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-109",
+   "kind": "feedback",
+   "symbol": "CPOP",
+   "pattern": "new_step",
+   "line": 2,
+   "text": "3. {持续阴跌}",
+   "atoms": [
+    "持续阴跌"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2024-02-28",
+    "2024-04-10"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-74",
+   "kind": "feedback",
+   "symbol": "CRNC",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{持续阴跌}，没有一个强势支撑。我觉得应该添加正负性的判断，如果{持续阴跌}或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "atoms": [
+    "持续阴跌",
+    "持续阴跌"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": "i-pc-1",
+   "span": [
+    "2025-01-07",
+    "2025-01-30"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-110",
+   "kind": "feedback",
+   "symbol": "CYPH",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "下跌还没{稳定}",
+   "atoms": [
+    "稳定"
+   ],
+   "head_nodes": [],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-10-14",
+    "2025-10-14"
+   ],
+   "target": "point"
+  },
+  {
+   "record": "f-pc-111",
+   "kind": "feedback",
+   "symbol": "CYPH",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "1. {持续阴跌} ",
+   "atoms": [
+    "持续阴跌"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-10-23",
+    "2025-10-28"
+   ],
+   "target": "range"
+  },
+  {
+   "record": "f-pc-111",
+   "kind": "feedback",
+   "symbol": "CYPH",
+   "pattern": "new_step",
+   "line": 1,
+   "text": "2. 相对于高点{回吐比例太大}",
+   "atoms": [
+    "回吐比例太大"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-10-23",
+    "2025-10-28"
+   ],
+   "target": "range"
+  },
+  {
+   "record": "f-pc-107",
+   "kind": "feedback",
+   "symbol": "GOVX",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "1. 阶跃终点不对，应该在最高点结束",
+   "atoms": [],
+   "head_nodes": [
+    "step"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2022-09-09",
+    "2022-09-12"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-107",
+   "kind": "feedback",
+   "symbol": "GOVX",
+   "pattern": "new_step",
+   "line": 1,
+   "text": "2. 07-25 到 08-01 {阶跃上涨耗时较久}，且经历{持续放量}，疑似{阶跃阶段涨幅过大}本身，而不是上涨前的机构资金注入充值。",
+   "atoms": [
+    "阶跃上涨耗时较久",
+    "持续放量",
+    "阶跃阶段涨幅过大"
+   ],
+   "head_nodes": [
+    "step"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2022-09-09",
+    "2022-09-12"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-107",
+   "kind": "feedback",
+   "symbol": "GOVX",
+   "pattern": "new_step",
+   "line": 2,
+   "text": "3. 08-01 后{持续阴跌}，且{回吐比例太大}，坐实派发。",
+   "atoms": [
+    "持续阴跌",
+    "回吐比例太大"
+   ],
+   "head_nodes": [
+    "plateau"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2022-09-09",
+    "2022-09-12"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-72",
+   "kind": "feedback",
+   "symbol": "INDO",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{持续阴跌}，没有一个强势支撑。我觉得应该添加正负性的判断，如果{持续阴跌}或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "atoms": [
+    "持续阴跌",
+    "持续阴跌"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": "i-pc-1",
+   "span": [
+    "2022-03-08",
+    "2022-05-03"
+   ],
+   "target": "range"
+  },
+  {
+   "record": "f-pc-94",
+   "kind": "feedback",
+   "symbol": "IXHL",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{阶跃阶段涨幅过大}，机构已经派发获利。前期已经{持续放量}太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "atoms": [
+    "阶跃阶段涨幅过大",
+    "持续放量"
+   ],
+   "head_nodes": [
+    "step",
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": "i-pc-2",
+   "span": [
+    "2025-07-25",
+    "2025-07-25"
+   ],
+   "target": "point"
+  },
+  {
+   "record": "f-pc-90",
+   "kind": "feedback",
+   "symbol": "IXHL",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "之前近期有较大的波动，甚至已经有大幅冲高回落的机构盈利走势，那么短期内不会再有能量去二次爆发。",
+   "atoms": [],
+   "head_nodes": [
+    "plateau",
+    "old_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-08-29",
+    "2025-09-26"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-101",
+   "kind": "feedback",
+   "symbol": "IZM",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{阶跃阶段涨幅过大}，机构已经派发获利",
+   "atoms": [
+    "阶跃阶段涨幅过大"
+   ],
+   "head_nodes": [
+    "step",
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": "i-pc-3",
+   "span": [
+    "2024-04-16",
+    "2024-04-16"
+   ],
+   "target": "point"
+  },
+  {
+   "record": "f-pc-108",
+   "kind": "feedback",
+   "symbol": "JZ",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "1. old_plat 是一个持续下降的趋势，没有经历底部平稳，机构吸筹不足，且套牢盘形成的阻力较大。",
+   "atoms": [],
+   "head_nodes": [
+    "old_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2023-02-17",
+    "2023-03-08"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-108",
+   "kind": "feedback",
+   "symbol": "JZ",
+   "pattern": "new_step",
+   "line": 1,
+   "text": "2. 2023-01-05→2023-01-13  {阶跃上涨耗时较久}，且经历{持续放量}，{阶跃阶段涨幅过大}，疑似机构盈利过程本身，拉升完就会套现离场。 而不是上涨前的机构资金注入充值。",
+   "atoms": [
+    "阶跃上涨耗时较久",
+    "持续放量",
+    "阶跃阶段涨幅过大"
+   ],
+   "head_nodes": [
+    "step"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2023-02-17",
+    "2023-03-08"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-108",
+   "kind": "feedback",
+   "symbol": "JZ",
+   "pattern": "new_step",
+   "line": 2,
+   "text": "3. 2023-01-13 后{持续阴跌}",
+   "atoms": [
+    "持续阴跌"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2023-02-17",
+    "2023-03-08"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-89",
+   "kind": "feedback",
+   "symbol": "KULR",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{持续阴跌}，没有一个强势支撑。我觉得应该添加正负性的判断，如果{持续阴跌}或者下跌K线很强势等，偏负性，如果支撑很强势，那么则是正性。然后比较正负性。",
+   "atoms": [
+    "持续阴跌",
+    "持续阴跌"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": "i-pc-1",
+   "span": [
+    "2024-04-12",
+    "2024-05-20"
+   ],
+   "target": "range"
+  },
+  {
+   "record": "f-pc-95",
+   "kind": "feedback",
+   "symbol": "LUMN",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{阶跃阶段涨幅过大}，机构已经派发获利。前期已经{持续放量}太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃",
+   "atoms": [
+    "阶跃阶段涨幅过大",
+    "持续放量"
+   ],
+   "head_nodes": [
+    "step",
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": "i-pc-2",
+   "span": [
+    "2024-08-09",
+    "2024-10-02"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "f-pc-92",
+   "kind": "feedback",
+   "symbol": "QBTS",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "相对成交量不够大",
+   "atoms": [],
+   "head_nodes": [
+    "step"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-03-18",
+    "2025-03-25"
+   ],
+   "target": "family"
+  },
+  {
+   "record": "s-pc-47",
+   "kind": "pos",
+   "symbol": "RGTI",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{稳定}了",
+   "atoms": [
+    "稳定"
+   ],
+   "head_nodes": [],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2024-12-04",
+    "2024-12-04"
+   ],
+   "target": null
+  },
+  {
+   "record": "f-upc-116",
+   "kind": "feedback",
+   "symbol": "SMMT",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{进入平台以来已经经历大幅上涨}，并且随后出现{连续阴线}，可能是派发",
+   "atoms": [
+    "进入平台以来已经经历大幅上涨",
+    "连续阴线"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2023-01-12",
+    "2023-01-12"
+   ],
+   "target": "point"
+  },
+  {
+   "record": "f-pc-93",
+   "kind": "feedback",
+   "symbol": "TNXP",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "{阶跃阶段涨幅过大}，机构已经派发获利",
+   "atoms": [
+    "阶跃阶段涨幅过大"
+   ],
+   "head_nodes": [
+    "step",
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": "i-pc-3",
+   "span": [
+    "2024-12-30",
+    "2024-12-30"
+   ],
+   "target": "point"
+  },
+  {
+   "record": "f-upc-117",
+   "kind": "feedback",
+   "symbol": "XMAX",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "新平台是延续较长时间的凹函数形状，缺乏动力",
+   "atoms": [],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-11-03",
+    "2025-11-03"
+   ],
+   "target": "point"
+  },
+  {
+   "record": "f-pc-112",
+   "kind": "feedback",
+   "symbol": "YYAI",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "1. new_plat 走势是一个凹函数，先涨后跌，二阶导小于0，说明能量变弱。",
+   "atoms": [],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-08-28",
+    "2025-08-29"
+   ],
+   "target": "range"
+  },
+  {
+   "record": "f-pc-112",
+   "kind": "feedback",
+   "symbol": "YYAI",
+   "pattern": "new_step",
+   "line": 1,
+   "text": "2. 才经历{大阴线}",
+   "atoms": [
+    "大阴线"
+   ],
+   "head_nodes": [
+    "new_plat"
+   ],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-08-28",
+    "2025-08-29"
+   ],
+   "target": "range"
+  },
+  {
+   "record": "f-pc-113",
+   "kind": "feedback",
+   "symbol": "YYAI",
+   "pattern": "new_step",
+   "line": 0,
+   "text": "阶跃后{回吐比例太大}",
+   "atoms": [
+    "回吐比例太大"
+   ],
+   "head_nodes": [],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-09-10",
+    "2025-09-22"
+   ],
+   "target": "range"
+  },
+  {
+   "record": "f-pc-113",
+   "kind": "feedback",
+   "symbol": "YYAI",
+   "pattern": "new_step",
+   "line": 1,
+   "text": "才经历{持续阴跌}",
+   "atoms": [
+    "持续阴跌"
+   ],
+   "head_nodes": [],
+   "stretch": null,
+   "issue": null,
+   "span": [
+    "2025-09-10",
+    "2025-09-22"
+   ],
+   "target": "range"
+  }
+ ],
+ "mappings": {
+  "new_step": {
+   "pattern": "new_step",
+   "features": {
+    "w-pc-11": "plateau",
+    "w-pc-26": "step"
+   }
+  }
+ }
+}

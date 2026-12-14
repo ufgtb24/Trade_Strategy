@@ -1,0 +1,10 @@
+特征 16 个;名字历史 空
+段数 {'feedback': 20, 'sample': 2, 'pattern_definition': 1, 'feature_definition': 5, 'box_note': 0}
+自动匹配 feedback: 8 {'底部平稳': 1, '派发': 7}
+自动匹配 sample: 0 {}
+自动匹配 pattern_definition: 2 {'放量': 1, '站上新平台': 1}
+自动匹配 feature_definition: 9 {'回吐比例太大': 1, '持续阴跌': 2, '放量': 4, '稳定': 2}
+自动匹配 box_note: 0 {}
+自动匹配 合计 19
+主动引用接上特征 {'feedback': 34, 'sample': 2} 合计 36 ;没接上 {}
+特征定义写到自己(不算) {'派发': 8}

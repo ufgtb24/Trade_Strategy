@@ -1,0 +1,105 @@
+{"ev":"begin","t":1796990577018,"mainStart":1796990575983,"workers":2,"tests":7,"pid":1290008}
+{"ev":"testBegin","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","file":"scan-tier.spec.ts","line":95,"title":"顶栏 mode 四档与 scan 档 › 没加载扫描时 scan 落在 no_scan;进出 scan 时股票照规矩带","t":1796990577275,"start":1796990577274,"worker":1,"par":1,"retry":0}
+{"ev":"testBegin","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","file":"annotate-rally-random.spec.ts","line":126,"title":"找图 · 左栏 rally / random 与顶栏 random › rally:打开页面就在左栏 rally 页;点一行 → 留在 annotate,图停在那段涨之前、看得见那段涨,止于 2025-12-31;PageDown 换到下一行","t":1796990577281,"start":1796990577281,"worker":0,"par":0,"retry":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"hook","title":"beforeAll hook","start":1796990577291,"dur":918,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"fixture","title":"Fixture \"request\"","start":1796990578213,"dur":6,"depth":2,"worker":0}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"fixture","title":"Fixture \"viewport\"","start":1796990578574,"dur":0,"depth":2,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"hook","title":"beforeAll hook","start":1796990577284,"dur":1292,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"fixture","title":"Fixture \"browser\"","start":1796990578581,"dur":83,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"fixture","title":"Fixture \"context\"","start":1796990578665,"dur":6,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"fixture","title":"Fixture \"page\"","start":1796990578671,"dur":41,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"hook","title":"Before Hooks","start":1796990577283,"dur":1429,"depth":0,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"fixture","title":"Fixture \"page\"","start":1796990581572,"dur":0,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"fixture","title":"Fixture \"context\"","start":1796990581572,"dur":11,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"fixture","title":"Fixture \"viewport\"","start":1796990581584,"dur":0,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","cat":"hook","title":"After Hooks","start":1796990581572,"dur":14,"depth":0,"worker":1}
+{"ev":"testEnd","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","file":"scan-tier.spec.ts","status":"passed","expected":"passed","dur":2918,"start":1796990577274,"t":1796990581587,"worker":1,"retry":0}
+{"ev":"testBegin","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","file":"scan-tier.spec.ts","line":139,"title":"顶栏 mode 四档与 scan 档 › 扫描专用的按键与控件在前三档不起作用、scan 档照旧;休眠草稿横幅不出现在 compare","t":1796990581587,"start":1796990581586,"worker":1,"par":1,"retry":0}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"fixture","title":"Fixture \"context\"","start":1796990581591,"dur":6,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"fixture","title":"Fixture \"page\"","start":1796990581597,"dur":33,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"hook","title":"Before Hooks","start":1796990581588,"dur":42,"depth":0,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"fixture","title":"Fixture \"page\"","start":1796990583986,"dur":0,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"fixture","title":"Fixture \"context\"","start":1796990583986,"dur":69,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"fixture","title":"Fixture \"viewport\"","start":1796990584055,"dur":0,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"fixture","title":"Fixture \"viewport\"","start":1796990584061,"dur":0,"depth":2,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"hook","title":"afterAll hook","start":1796990584056,"dur":6,"depth":1,"worker":1}
+{"ev":"step","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","cat":"hook","title":"After Hooks","start":1796990583985,"dur":77,"depth":0,"worker":1}
+{"ev":"testEnd","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","file":"scan-tier.spec.ts","status":"passed","expected":"passed","dur":2463,"start":1796990581586,"t":1796990584062,"worker":1,"retry":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"fixture","title":"Fixture \"request\"","start":1796990591535,"dur":5,"depth":2,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"hook","title":"beforeAll hook","start":1796990578209,"dur":13339,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"fixture","title":"Fixture \"browser\"","start":1796990591552,"dur":94,"depth":2,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"fixture","title":"Fixture \"context\"","start":1796990591647,"dur":4,"depth":2,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"fixture","title":"Fixture \"page\"","start":1796990591651,"dur":39,"depth":2,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"hook","title":"beforeEach hook","start":1796990591548,"dur":147,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"hook","title":"Before Hooks","start":1796990577290,"dur":14406,"depth":0,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"fixture","title":"Fixture \"page\"","start":1796990592601,"dur":1,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"fixture","title":"Fixture \"context\"","start":1796990592602,"dur":8,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","cat":"hook","title":"After Hooks","start":1796990592601,"dur":12,"depth":0,"worker":0}
+{"ev":"testEnd","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","file":"annotate-rally-random.spec.ts","status":"passed","expected":"passed","dur":963,"start":1796990577281,"t":1796990592613,"worker":0,"retry":0}
+{"ev":"testBegin","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","file":"annotate-rally-random.spec.ts","line":163,"title":"找图 · 左栏 rally / random 与顶栏 random › random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档","t":1796990592613,"start":1796990592613,"worker":0,"par":0,"retry":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"fixture","title":"Fixture \"context\"","start":1796990592616,"dur":9,"depth":2,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"fixture","title":"Fixture \"page\"","start":1796990592625,"dur":33,"depth":2,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"hook","title":"beforeEach hook","start":1796990592614,"dur":50,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"fixture","title":"Fixture \"request\"","start":1796990592664,"dur":1,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"hook","title":"Before Hooks","start":1796990592614,"dur":51,"depth":0,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"fixture","title":"Fixture \"request\"","start":1796990593575,"dur":1,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"fixture","title":"Fixture \"page\"","start":1796990593577,"dur":0,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"fixture","title":"Fixture \"context\"","start":1796990593577,"dur":109,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"hook","title":"afterAll hook","start":1796990593690,"dur":10,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"hook","title":"After Hooks","start":1796990593575,"dur":125,"depth":0,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"fixture","title":"Fixture \"browser\"","start":1796990593701,"dur":1042,"depth":1,"worker":0}
+{"ev":"step","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","cat":"hook","title":"Worker Cleanup","start":1796990593700,"dur":1046,"depth":0,"worker":0}
+{"ev":"testEnd","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","file":"annotate-rally-random.spec.ts","status":"failed","expected":"passed","dur":1068,"start":1796990592613,"t":1796990594747,"worker":0,"retry":0,"err":"Error: expect(received).toBeLessThanOrEqual(expected)\n\nExpected: <= 250\nReceived:    322"}
+{"ev":"testBegin","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","file":"annotate-rally-random.spec.ts","line":202,"title":"找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空","t":1796990595045,"start":1796990595045,"worker":2,"par":0,"retry":0}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"hook","title":"beforeAll hook","start":1796990595054,"dur":914,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"request\"","start":1796990595972,"dur":5,"depth":2,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"request\"","start":1796990609228,"dur":2,"depth":2,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"hook","title":"beforeAll hook","start":1796990595968,"dur":13266,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"browser\"","start":1796990609240,"dur":114,"depth":2,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"context\"","start":1796990609355,"dur":5,"depth":2,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"page\"","start":1796990609361,"dur":39,"depth":2,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"hook","title":"beforeEach hook","start":1796990609234,"dur":174,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"request\"","start":1796990609408,"dur":1,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"hook","title":"Before Hooks","start":1796990595054,"dur":14355,"depth":0,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"request\"","start":1796990609841,"dur":1,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"page\"","start":1796990609842,"dur":0,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"context\"","start":1796990609842,"dur":90,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"hook","title":"afterAll hook","start":1796990609937,"dur":8,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"hook","title":"After Hooks","start":1796990609841,"dur":104,"depth":0,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"fixture","title":"Fixture \"browser\"","start":1796990609946,"dur":1845,"depth":1,"worker":2}
+{"ev":"step","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","cat":"hook","title":"Worker Cleanup","start":1796990609945,"dur":1847,"depth":0,"worker":2}
+{"ev":"testEnd","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","file":"annotate-rally-random.spec.ts","status":"failed","expected":"passed","dur":576,"start":1796990595045,"t":1796990611794,"worker":2,"retry":0,"err":"Error: spawnSync /bin/sh ENOBUFS"}
+{"ev":"testBegin","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","file":"annotate-rally-random.spec.ts","line":238,"title":"找图 · 左栏 rally / random 与顶栏 random › 切到 scan 档再切回来:找图清单的页签和滚动位置都还在","t":1796990612092,"start":1796990612092,"worker":3,"par":0,"retry":0}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"hook","title":"beforeAll hook","start":1796990612101,"dur":914,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"fixture","title":"Fixture \"request\"","start":1796990613018,"dur":5,"depth":2,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"fixture","title":"Fixture \"request\"","start":1796990626235,"dur":4,"depth":2,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"hook","title":"beforeAll hook","start":1796990613015,"dur":13232,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"fixture","title":"Fixture \"browser\"","start":1796990626252,"dur":94,"depth":2,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"fixture","title":"Fixture \"context\"","start":1796990626347,"dur":4,"depth":2,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"fixture","title":"Fixture \"page\"","start":1796990626351,"dur":47,"depth":2,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"hook","title":"beforeEach hook","start":1796990626248,"dur":156,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"hook","title":"Before Hooks","start":1796990612101,"dur":14303,"depth":0,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"fixture","title":"Fixture \"page\"","start":1796990627290,"dur":0,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"fixture","title":"Fixture \"context\"","start":1796990627290,"dur":7,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","cat":"hook","title":"After Hooks","start":1796990627289,"dur":11,"depth":0,"worker":3}
+{"ev":"testEnd","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","file":"annotate-rally-random.spec.ts","status":"passed","expected":"passed","dur":949,"start":1796990612092,"t":1796990627307,"worker":3,"retry":0}
+{"ev":"testBegin","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","file":"annotate-rally-random.spec.ts","line":265,"title":"找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在","t":1796990627308,"start":1796990627301,"worker":3,"par":0,"retry":0}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"fixture","title":"Fixture \"context\"","start":1796990627306,"dur":4,"depth":2,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"fixture","title":"Fixture \"page\"","start":1796990627310,"dur":30,"depth":2,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"hook","title":"beforeEach hook","start":1796990627302,"dur":43,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"hook","title":"Before Hooks","start":1796990627302,"dur":43,"depth":0,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"fixture","title":"Fixture \"page\"","start":1796990628488,"dur":0,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"fixture","title":"Fixture \"context\"","start":1796990628489,"dur":60,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"hook","title":"afterAll hook","start":1796990628554,"dur":7,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"hook","title":"After Hooks","start":1796990628488,"dur":73,"depth":0,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"fixture","title":"Fixture \"browser\"","start":1796990628561,"dur":907,"depth":1,"worker":3}
+{"ev":"step","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","cat":"hook","title":"Worker Cleanup","start":1796990628561,"dur":910,"depth":0,"worker":3}
+{"ev":"testEnd","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","file":"annotate-rally-random.spec.ts","status":"failed","expected":"passed","dur":1242,"start":1796990627301,"t":1796990629472,"worker":3,"retry":0,"err":"Error: expect(received).toBe(expected) // Object.is equality\n\nExpected: 217\nReceived: 213"}
+{"ev":"final","id":"63ef8c31b802cb815823-6be46bf7fe14bb014ff0","file":"annotate-rally-random.spec.ts","line":126,"title":"找图 · 左栏 rally / random 与顶栏 random › rally:打开页面就在左栏 rally 页;点一行 → 留在 annotate,图停在那段涨之前、看得见那段涨,止于 2025-12-31;PageDown 换到下一行","outcome":"expected","results":[{"status":"passed","dur":963,"start":1796990577281,"worker":0,"retry":0}]}
+{"ev":"final","id":"63ef8c31b802cb815823-78ed9a05b646921fdf0e","file":"annotate-rally-random.spec.ts","line":163,"title":"找图 · 左栏 rally / random 与顶栏 random › random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档","outcome":"unexpected","results":[{"status":"failed","dur":1068,"start":1796990592613,"worker":0,"retry":0}]}
+{"ev":"final","id":"63ef8c31b802cb815823-75a434ddbd505e4c040a","file":"annotate-rally-random.spec.ts","line":202,"title":"找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空","outcome":"unexpected","results":[{"status":"failed","dur":576,"start":1796990595045,"worker":2,"retry":0}]}
+{"ev":"final","id":"63ef8c31b802cb815823-4ed89023bdce8efa661d","file":"annotate-rally-random.spec.ts","line":238,"title":"找图 · 左栏 rally / random 与顶栏 random › 切到 scan 档再切回来:找图清单的页签和滚动位置都还在","outcome":"expected","results":[{"status":"passed","dur":949,"start":1796990612092,"worker":3,"retry":0}]}
+{"ev":"final","id":"63ef8c31b802cb815823-b8a7ce99b09592d7341c","file":"annotate-rally-random.spec.ts","line":265,"title":"找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在","outcome":"unexpected","results":[{"status":"failed","dur":1242,"start":1796990627301,"worker":3,"retry":0}]}
+{"ev":"final","id":"d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8","file":"scan-tier.spec.ts","line":95,"title":"顶栏 mode 四档与 scan 档 › 没加载扫描时 scan 落在 no_scan;进出 scan 时股票照规矩带","outcome":"expected","results":[{"status":"passed","dur":2918,"start":1796990577274,"worker":1,"retry":0}]}
+{"ev":"final","id":"d91c96491cdaa5a4e42a-6022ab36709e367b403b","file":"scan-tier.spec.ts","line":139,"title":"顶栏 mode 四档与 scan 档 › 扫描专用的按键与控件在前三档不起作用、scan 档照旧;休眠草稿横幅不出现在 compare","outcome":"expected","results":[{"status":"passed","dur":2463,"start":1796990581586,"worker":1,"retry":0}]}
+{"ev":"end","t":1796990629553,"status":"failed","dur":53209.173,"startTime":1796990576343}

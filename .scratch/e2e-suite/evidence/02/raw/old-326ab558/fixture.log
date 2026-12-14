@@ -1,0 +1,12 @@
+$ uv run python path2_web_ui/e2e_old/fixtures/build_miss_detection_fixture.py
+    handle = open(handle, ioargs.mode)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/yu/PycharmProjects/Trade_Strategy-02-inventory/datasets/pkls/DGNX.pkl'
+exit 1
+$ uv run python path2_web_ui/e2e/fixtures/build_miss_detection_fixture.py /tmp/pt02-old-FLBJ/fx-outputs
+    handle = open(handle, ioargs.mode)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/yu/PycharmProjects/Trade_Strategy-02-inventory/datasets/pkls/DGNX.pkl'
+exit 1
+$ ls datasets/
+pkls_until_20251231

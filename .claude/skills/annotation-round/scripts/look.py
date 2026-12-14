@@ -15,7 +15,7 @@
     uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --before 30
 
 只要一段日期的通用读数时加 `--generic`(app 那一格写什么都不跑 app):只出三样——根数、起点到最高的涨幅、平均量对
-前一段的倍数,不认任何走势,供会话按用户给的那段(他拨的切法、现象时段、原话里的日期)读原子:
+前一段的倍数,不认任何走势,供会话按用户给的那段(他拨的切法、现象时段、原话里的日期)读引用:
 
     uv run python .claude/skills/annotation-round/scripts/look.py - <股票> <起> <止> --generic
 
@@ -26,7 +26,7 @@
 - 区间与 compare 图上一致:全历史到训练段末日跑一次 app,再按日期筛出要看的那段。行情只经
   path2_web/app_run.py 的 run_app 读(它走 path2_web/data.py 的 read_bars,截到训练段末日)。
 - 走势无关:不认任何具体 app、node、字段名。where 的规则与实测值按谓词自带的规则描述(path2/dag/where.py 的
-  meta)逐层求值;裸 lambda 写的条件没有规则描述,只给得出过没过。
+  meta)逐层求值(读法在 path2_web/annotation/where_eval.py);裸 lambda 写的条件没有规则描述,只给得出过没过。
 - 不写任何文件。
 
 参数
@@ -48,21 +48,15 @@ from pathlib import Path
 
 import pandas as pd
 
+_ROOT = Path(__file__).resolve().parents[4]
+if str(_ROOT) not in sys.path:      # 从仓库根以外的目录调起、或被别处按文件路径载入时也找得到 path2_web
+    sys.path.insert(0, str(_ROOT))
+from path2_web.annotation import where_eval  # noqa: E402
+
 _BASE_FIELDS = {"start_idx", "end_idx", "confirm_idx", "node_id", "instance_idx", "instance_id", "ref_ids"}
 
 
 # ───────────────────────── 小工具 ─────────────────────────
-def _fmt(v) -> str:
-    """实测值、门槛的显示:浮点取 4 位有效数字,其余原样。"""
-    if v is None:
-        return "None"
-    if isinstance(v, bool):
-        return str(v).lower()
-    if isinstance(v, float):
-        return f"{v:.4g}"
-    return str(v)
-
-
 def _span(day: list, ev) -> str:
     """事件的起止日期(同一天只写一个)。"""
     a, b = day[ev.start_idx], day[ev.end_idx]
@@ -76,96 +70,9 @@ def _table(head: list, rows: list) -> list:
 
 
 # ───────────────────────── where:按规则描述逐层求值 ─────────────────────────
-def _truth(meta, ev):
-    """一片规则(谓词的 meta)在事件 ev 上成不成立;有给不出的片(裸 lambda、自定义聚合)又定不下来时 None。"""
-    from path2.dag import where as W
-
-    kind = (meta or {}).get("kind")
-    if kind == "attr":
-        return bool(W.attr(meta["field"], meta["op"], meta["threshold"])(ev))
-    if kind == "child":
-        return None if meta.get("inner") is None else _truth(meta["inner"], ev.child(meta["key"]))
-    if kind in ("and", "or", "not"):
-        ts = [_truth(sub, ev) for sub in meta.get("children", ())]
-        if kind == "not":
-            return None if ts[0] is None else not ts[0]
-        decisive = False if kind == "and" else True      # and 见假即假,or 见真即真
-        if decisive in ts:
-            return decisive
-        return None if None in ts else (not decisive)
-    return None
-
-
-def _group_word(kind: str, sub_kinds: list, k: int) -> str:
-    """组合子给第 k 个(从 1 起)子片加的标签前缀。
-
-    「任一」的几片里有组合子时按片编号(任一1: / 任一2:),同号的叶子是同一片、要一起成立,免得两档写法
-    看着像三选一;「取反」包着组合子时写明包的是「全部」还是「任一」,免得读成逐片取反。"""
-    if kind == "or":
-        return f"任一{k}:" if any(c in ("and", "or", "not") for c in sub_kinds) else "任一:"
-    if kind == "not":
-        return {"and": "取反(全部):", "or": "取反(任一):"}.get(sub_kinds[0], "取反:")
-    return ""
-
-
-def _leaves(meta, ev, prefix: str = "", want: bool = True, blame: bool = True) -> list:
-    """一条 where 的规则描述(谓词的 meta)在事件 ev 上逐层展开成叶子。
-
-    返回 [(标签, 规则文字, 实测值文字, 拖没拖后腿)]:拖后腿(False)= 整条因为这一片没过,格子打 ✗;
-    None = 这一片没有规则描述(裸 lambda、成员序列上的自定义聚合),给不出实测值。
-    want 是这一片要成立(True)还是要不成立(False)才不拖后腿:取反把它翻过来。组合子整体已经合了要求时,
-    下面各片都不算拖后腿(blame=False):「任一」里有一片成立就够,其余不成立的不打 ✗;取反里内层不成立
-    就是过了,内层那片不打 ✗。组合子没合要求时,拖后腿的是和要求相反的那几片。"""
-    kind = (meta or {}).get("kind")
-    if kind == "attr":
-        field, op, thr = meta["field"], meta["op"], meta["threshold"]
-        t = _truth(meta, ev)
-        return [(prefix + field, f"{op} {_fmt(thr)}", _fmt(getattr(ev, field, None)), (t == want) or not blame)]
-    if kind == "child":
-        key = meta["key"]
-        if meta.get("inner") is None:
-            return [(f"{prefix}{key}.(自定义)", "自定义判断", "—", None)]
-        return _leaves(meta["inner"], ev.child(key), f"{prefix}{key}.", want, blame)
-    if kind == "children":
-        return [(f"{prefix}{meta['key']}[](自定义聚合)", "自定义判断", "—", None)]
-    if kind in ("and", "or", "not"):
-        subs = meta.get("children", ())
-        sub_kinds = [(m or {}).get("kind") for m in subs]
-        t = _truth(meta, ev)
-        sub_blame = blame and t is not None and t != want
-        sub_want = (not want) if kind == "not" else want
-        out = []
-        for k, sub in enumerate(subs, 1):
-            word = _group_word(kind, sub_kinds, k)
-            out += [(word + lab, rule, val, ok)
-                    for lab, rule, val, ok in _leaves(sub, ev, prefix, sub_want, sub_blame)]
-        return out
-    return [(f"{prefix}(自定义)", "自定义判断", "—", None)]
-
-
-def _where_columns(spec, node_ids) -> list:
-    """这些 node 上全部 where 的叶子列:[(node_id, clause_id, 谓词)]。"""
-    by = {n.node_id: n for n in spec.nodes}
-    return [(nid, cid, fn) for nid in node_ids for cid, fn in by[nid].where]
-
-
-def _where_cells(cols: list, events: dict) -> tuple[list, list]:
-    """一行(一个 hit 或一个候选)在各 where 上的格子。events 是 {node_id: 事件}。
-
-    返回 (表头, 格子):表头每列「node.条件名: 字段 规则」;格子是实测值,整条没过时让它没过的那几片后面带 ✗
-    (取反的条件内层成立才带;「任一」的几片全不成立才带);整条没过而叶子里看不出是哪片时(自定义判断)写「✗」。"""
-    head, cells = [], []
-    for nid, cid, fn in cols:
-        ev = events.get(nid)
-        leaves = _leaves(getattr(fn, "meta", None), ev) if ev is not None else []
-        passed = bool(fn(ev)) if ev is not None else None
-        for lab, rule, val, ok in leaves or [("(没有这个 node 的事件)", "", "—", None)]:
-            head.append(f"{nid}.{cid}: {lab} {rule}".strip())
-            if ok is None:
-                cells.append("—" if passed is None else ("过" if passed else "✗"))
-            else:
-                cells.append(val if ok else f"{val} ✗")
-    return head, cells
+# 读法在 path2_web/annotation/where_eval.py(改版报告的逐天材料用同一套),这里只取用。
+_fmt, _truth, _group_word, _leaves = where_eval.fmt, where_eval.truth, where_eval.group_word, where_eval.leaves
+_where_columns, _where_cells = where_eval.where_columns, where_eval.where_cells
 
 
 # ───────────────────────── 段:node 绑定的事件及其子段 ─────────────────────────
@@ -443,9 +350,6 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if a.start > a.end:
         ap.error("起不能晚于止")
-    root = Path(__file__).resolve().parents[4]
-    if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
-        sys.path.insert(0, str(root))
     if a.generic:
         print(generic(a.symbol, a.start, a.end), end="")
         return 0

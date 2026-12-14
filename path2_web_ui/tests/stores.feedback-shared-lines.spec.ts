@@ -67,10 +67,11 @@ const rec = (id: string, lines: AnnLine[], extra: Record<string, unknown> = {}) 
   source: 'picked', reference: REF06, lines, note: linesNote(lines), ...extra }) as any
 
 // BBB:f-pc-1 一行没共享过的「量不够」(挂 step、带现象时段、里面写着 BBB 的日期);f-pc-2、f-pc-3 共享 i-pc-5
-// 「追高」(各自的行首不同);CCC 上别的 pattern 的 f-pc-4 的行带 i-pc-9
+// 「追高」(各自的行首不同);CCC 上别的 pattern 的 f-pc-4 的行带 i-pc-9。主动引用的「量不够」已有特征记录(补建过的
+// 状态,保存时不再补建,批次里只有这里要测的那几条)
 function read(): AnnRead {
   const r: AnnRead = {
-    state: { machine: 'pc', data_fingerprint: null, features: [], patterns: [{ name: 'p' }, { name: 'q' }], charts: [
+    state: { machine: 'pc', data_fingerprint: null, features: [{ id: 'w-pc-8', name: '量不够' }], patterns: [{ name: 'p' }, { name: 'q' }], charts: [
       { symbol: 'BBB', boxes: [], samples: [], feedback: [
         rec('f-pc-1', [{ body: ['03-01 起', { atom: '量不够' }], nodes: [OLD_BLOCK as any],
                          stretch: { start: '2024-03-01', end: '2024-03-04' } }]),

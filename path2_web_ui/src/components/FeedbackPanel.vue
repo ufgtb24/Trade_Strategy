@@ -39,13 +39,18 @@
       <div class="ann-row" data-testid="feedback-nodes">
         <button v-for="n in fb.panelNodes" :key="n" type="button"
                 :class="['ann-btn', 'fb-node', { on: fb.panelCurNodes.includes(n), gone: !known.has(n) }]"
-                data-testid="feedback-node" :data-node="n" :title="tipText(nodeTitle(n))"
+                data-testid="feedback-node" :data-node="n"
+                :title="tipText(!fb.canAttach && !fb.panelCurNodes.includes(n) ? NODE_OFF_TIP : nodeTitle(n))"
                 :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
                 @mousedown.prevent @click="toggleNode(n)"
                 @mouseenter="emit('hover-node', n)" @mouseleave="emit('hover-node', null)">
           <span>{{ n }}</span><span v-if="featureOf(n)" class="ann-biz fb-feat">{{ featureOf(n) }}</span>
         </button>
         <span v-if="!fb.panelNodes.length" class="ann-nil">none</span>
+      </div>
+
+      <span class="ann-k" :title="tipText(STRETCH_ROW_TITLE)">stretch</span>
+      <div class="ann-row" data-testid="feedback-stretch-row">
         <button type="button" :class="['ann-btn', { on: fb.panelCurStretch, waiting: fb.stretchWaiting }]"
                 data-testid="feedback-stretch" :data-on="String(fb.panelCurStretch)" :data-waiting="String(fb.stretchWaiting)"
                 :title="tipText(plusStretchTitle)" @mousedown.prevent @click="toggleStretch">+stretch</button>
@@ -56,8 +61,9 @@
         <div class="ann-row" data-testid="feedback-legacy">
           <button v-for="n in p.legacy" :key="n" type="button"
                   :class="['ann-btn', { on: fb.panelCurNodes.includes(n) }]" data-testid="feedback-legacy-node" :data-node="n"
-                  :title="tipText(LEGACY_HINT)" :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
-                  @mousedown.prevent @click="toggleNode(n, true)">{{ n }}</button>
+                  :title="tipText(!fb.canAttach && !fb.panelCurNodes.includes(n) ? NODE_OFF_TIP : LEGACY_HINT)"
+                  :disabled="!fb.canAttach && !fb.panelCurNodes.includes(n)"
+                  @mousedown.prevent @click="toggleNode(n)">{{ n }}</button>
         </div>
       </template>
 
@@ -65,7 +71,8 @@
       <LinesEditor ref="editor" :lines="p.lines" :cur="p.cur" :ops="fb.lineOps" tid="feedback" placeholder="required"
                    :max-line-h="NOTE_MAX_H" :heads="fb.panelHeads" :head-ops="fb.headOps" :history-key="fb.opens"
                    :hints="fb.panelHints" :hold-esc="fb.holdEsc" :foreign="fb.panelForeign"
-                   :stretch-redrag="fb.stretchRedrag" />
+                   :stretch-redrag="fb.stretchRedrag" :places="places" :locate="locate" :fresh="p.fresh"
+                   :define="ann.writeDefinition" />
     </div>
     <div v-if="fb.panelUnplaced.length" class="fb-line" data-testid="feedback-unplaced" :title="tipText(UNPLACED_HINT)">
       <span class="ann-k">dropped</span>
@@ -89,16 +96,16 @@
     <div v-if="fb.panelNeedsChoice" class="ann-hdr fb-foot" data-testid="feedback-share">
       <span class="ann-sym" data-testid="feedback-share-count" :title="tipText(shareTitle)">shared by {{ fb.panelPlaces }} places</span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="feedback-share-all"
-              :title="tipText(fb.panelNew ? SHARE_ALL_LINES : SHARE_ALL_ISSUE)"
+      <button type="button" class="ann-btn" data-testid="feedback-share-all" :disabled="!!saveOff"
+              :title="tipText(saveOff ?? (fb.panelNew ? SHARE_ALL_LINES : SHARE_ALL_ISSUE))"
               @mousedown.prevent @click="trySave('all')">all</button>
-      <button type="button" class="ann-btn" data-testid="feedback-share-only"
-              :title="tipText(fb.panelNew ? SHARE_ONLY_LINES : SHARE_ONLY_ISSUE)"
+      <button type="button" class="ann-btn" data-testid="feedback-share-only" :disabled="!!saveOff"
+              :title="tipText(saveOff ?? (fb.panelNew ? SHARE_ONLY_LINES : SHARE_ONLY_ISSUE))"
               @mousedown.prevent @click="trySave('only_this')">only this</button>
     </div>
     <div v-else class="ann-hdr fb-foot">
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="feedback-save" :title="tipText(SAVE_TIP)"
+      <button type="button" class="ann-btn" data-testid="feedback-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
               @mousedown.prevent @click="trySave(null)">save</button>
     </div>
   </div>
@@ -127,17 +134,18 @@
  *     在原话编辑器的提示列表里(见下 lines);
  *   · nodes:node 按钮,拓扑里的全部 node、按 band 的顺序(按钮文字同 band 表头:node 名等宽 + 对到它的用户特征名
  *     浅灰底;悬停写 mapping 里这个 node 的原话、并让父组件把对应 band 加亮;记录里有、当前 app 已没有的排最后、
- *     虚线框)。点一个 = 挂到当前行的行首(当前行已写了字就在下面另起一行),按钮加黑边表示当前行挂着它,
+ *     虚线框)。点一个 = 挂到当前行的行首(写没写字都是当前行,不另起一行),按钮加黑边表示当前行挂着它,
  *     再点一下拿掉;这只股票的 app 还没跑出结果时点不了(块里的日期从它取)。没有可点的写灰字 none;
- *     末尾的 `+stretch` 给当前行挂现象时段(这一行说的事出在哪几天,不表态任何 node 怎么切):点了等你在主图上拖一段
- *     (按钮虚线框;点一根 = 一天;拖完落到当前行——还没写字、也没有现象时段时——或在它下面另起一行,光标落到那一行;
+ *   · stretch:紧接 nodes 下面单独一行,只有 `+stretch` 一个按钮(不混在 node 按钮里,免得被当成又一个 node),给当前行
+ *     挂现象时段(这一行说的事出在哪几天,不表态任何 node 怎么切):点了等你在主图上拖一段
+ *     (按钮虚线框;点一根 = 一天;拖完落到当前行,写没写字都一样,光标落到那一行;
  *     Esc 只退出等待,再按才关面板;再点一下不再等);当前行已挂着时按钮亮着,再点拿掉。终点到当天、重拖在行首那一块上;
  *   · old nodes:改一条旧形状的反馈(一段 note + 点出的 node)时,原来点出的 node 单独摆在这里,界面不替用户挂:
- *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(写了字也挂在这一行,不另起),再点拿掉;
+ *     一个一个按钮,把光标放进哪一行、点哪个,就挂到那一行的行首(同上面的 node 按钮),再点拿掉;
  *     只改字时存回仍是旧形状、它们照旧;挂了行首或标了原子要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
  *     (悬停写明存了就不再记);原来连着还有别处的 issue 的,另有一行 issue leaving(存了就离开它,别处不动);
  *   · lines:一行一行写的原话(./LinesEditor.vue:每行上面是行首,一块一个挂的 node,写这一处 app 切的起止;下面是
- *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 另起一行;选中自己打的一段字点 `to atom`
+ *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 或工具行的 `+line` 另起一行;选中自己打的一段字点 `to feature`
  *     (Alt+M)标成原子,原子里的字改不了、只能整个删,Ctrl+Z 撤销走编辑器自己的快照栈(每打开一次清空)。
  *     提示列表(挂上 node、话还空着时,或敲字时弹出;候选是 stores/feedback.ts 的 panelHints):↑↓ 移、Enter 或点一下
  *     挑——原子插成原子、特征插入名字、整行把这一行换成写过的那一行(和那几处共享,行首照这一处现取);整行挑来、
@@ -175,23 +183,28 @@
  *   KlineChart.vue 登记;拖它是拨那一头),它们也照上面还焦点;
  *   主图上按住 Shift 的按下被复制手势在更早一站截下(./shiftCopyGesture.ts),到不了这里。监听在每次打开后
  *   setTimeout(0) 才挂上,打开它的那次点击、拖选松手都碰不到它;显示栏的 feedback 按钮
- *   (data-feedback-opener)除外,它自己管开关;
+ *   (data-feedback-opener)除外,它自己管开关;对照窗(data-feedback-aside,./AtomPeek.vue)里的按下也除外:
+ *   不关面板,焦点也不还回面板(窗取得焦点时 ← / → 翻);
  * - 保存不了时标出缺什么(试过保存之后才标);app 还在跑(这只股票的现算结果还没回来)、没跑成等存不进去的原因
  *   随时写在面板里,免得按了 Enter 看不出为什么没存。条件都满足却没存成时兜底写 not saved,草稿一改就撤掉
- *   (否则补齐缺的东西之后它会一直挂着)。
+ *   (否则补齐缺的东西之后它会一直挂着)。原话还没有一行有字、或面板里正写着存不进去的原因(not saved 除外)时,
+ *   save(与 all / only this)是灰的、点不了,悬停写原因;Enter 照旧试存、标出缺什么(规格
+ *   `.scratch/def-nearby-gray-disabled/spec.md` D14、D17)。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useFeedbackStore, type PanelProblem } from '../stores/feedback'
 import { useAnnotationStore } from '../stores/annotation'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
+import { useAtomPeekStore } from '../stores/atomPeek'
+import { useAtomLocateStore } from '../stores/atomLocate'
 import type { FeedbackTarget } from '../annotate/model'
 import { feedbackStatusTip, tagHint, type IssueChoice } from '../annotate/feedback'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { isDrag } from '../annotate/boxGeometry'
 import { UNMAPPED_EDGE } from '../render/annotateLanes'
 import {
-  clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
@@ -212,6 +225,14 @@ const fb = useFeedbackStore()
 const ann = useAnnotationStore()
 const view = useViewStore()
 const appLink = useAppLinkStore()
+const peek = useAtomPeekStore()
+/** 编辑器的 places n、提示列表里特征的处数:一处引用的字或特征名指的特征被引用几处、打开它的对照窗(先翻到别处:
+ *  正在改的这一条就在主图上) */
+const places = { count: (word: string) => peek.countOf(word),
+                 open: (word: string) => { peek.open(word, { from: fb.panelHints?.selfId ?? null }) } }
+/** 工具行的 locate:去侧栏 feedback 页里光标挨着的那处引用指的特征的那一组(面板不关、草稿不动) */
+const atomLocate = useAtomLocateStore()
+const locate = { can: (word: string) => atomLocate.canLocate(word), go: (word: string) => { atomLocate.locate(word) } }
 
 const DRAG_TIP = bi('drag to move the panel', '拖动挪开面板')
 const SYMBOL_TIP = bi('symbol', '股票代码')
@@ -226,23 +247,26 @@ const CHOICE_TIP = bi('this issue is shared and you changed it: pick all or only
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc closes without saving',
   '保存（Enter）；Shift+Enter 另起一行；Esc 不保存直接关')
 const NODES_TITLE = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
-  + '(on a new line below if the current one already has text), click again to take it off; '
+  + '(whether or not it already has text; for a new line use Shift+Enter or +line), click again to take it off; '
   + 'a line may carry several nodes, or none if it is not about any one node or you cannot tell',
-  'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（当前行已经写了字就在下面另起一行），再点一次拿掉；'
+  'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（写没写字都挂这一行；要另起一行用 Shift+Enter 或 +line），再点一次拿掉；'
   + '一行可以挂几个 node，也可以一个不挂（这一行不是说哪个 node，或者说不清）')
+const STRETCH_ROW_TITLE = bi("what goes on a line from here is a 现象时段, not a node: on which days the thing the line "
+    + 'describes happened, without saying how any node is cut',
+  '这里给一行挂的是现象时段，不是 node：说这一行讲的事出在哪几天，不表态任何 node 怎么切')
 const LINES_TITLE = bi('what is wrong with buying here, in your own words, one line per point; at least one line needs text. '
-  + 'Enter saves; Shift+Enter starts a new line',
-  '这里买有什么不对，用你自己的话写，一点一行；至少一行要有字。Enter 保存；Shift+Enter 另起一行')
+  + 'Enter saves; Shift+Enter or +line starts a new line',
+  '这里买有什么不对，用你自己的话写，一点一行；至少一行要有字。Enter 保存；Shift+Enter 或 +line 另起一行')
 const LEGACY_TITLE = bi('nodes this feedback pointed at before it had lines; they are not put on any line for you',
   '这条 feedback 还没分行时点出的 node；不会替你挂到任何一行上')
 const LEGACY_HINT = bi('put this node on the 行首 of the line the cursor is in (even if the line has text); '
   + 'click again to take it off',
   '把这个 node 挂到光标所在那一行的行首上（这一行写了字也挂）；再点一次拿掉')
-const UNPLACED_HINT = bi('these old nodes are on no line; saving with 行首 or 原子 drops them. Put them on a line to keep them',
-  '这些旧 node 不在任何一行上；带着行首或原子存，就会丢掉它们。要留着就把它们挂到某一行上')
-const LEAVES_HINT = bi('this place shares an issue with other places; saved with 行首 or 原子 it leaves that issue '
+const UNPLACED_HINT = bi('these old nodes are on no line; saving with 行首 or 主动引用 drops them. Put them on a line to keep them',
+  '这些旧 node 不在任何一行上；带着行首或主动引用存，就会丢掉它们。要留着就把它们挂到某一行上')
+const LEAVES_HINT = bi('this place shares an issue with other places; saved with 行首 or 主动引用 it leaves that issue '
   + '(like only this): the other places keep theirs',
-  '这一处和别的几处共享一条 issue；带着行首或原子存，它就离开那条 issue（同 only this）：别的几处保留各自的')
+  '这一处和别的几处共享一条 issue；带着行首或主动引用存，它就离开那条 issue（同 only this）：别的几处保留各自的')
 const ISSUES_TITLE = bi('issues already written under this pattern, across symbols, latest first; '
   + 'pick one to share it here: its nodes and note fill in',
   '这个 pattern 下已经写过的 issue，跨股票，最近的在前；挑一条在这里共享它：它的 node 和 note 会填进来')
@@ -316,6 +340,9 @@ const spanText = computed(() => (p.value ? (p.value.start === p.value.end ? p.va
 /** 当前拓扑里有的 node(记录里留着、当前 app 已没有的 node 按钮另标) */
 const known = computed(() => new Set((view.effectivePattern?.topology.nodes ?? []).map(n => n.node_id)))
 const NOT_IN_APP_TIP = bi('not in the current app', '当前 app 里没有')
+/** node 按钮挂不上(点不了)时的悬停:块里的日期要从这只股票的现算结果取 */
+const NODE_OFF_TIP = bi('cannot put it on a 行首 yet: the app is still running on this symbol, or could not run',
+  '还挂不上行首：app 还在这只股票上跑，或者跑不起来')
 /** node 按钮的悬停:当前 app 已没有的写明;否则是 mapping 里这个 node 的原话(数据,两版相同),没有为 null */
 function nodeTitle(n: string): Bi | null {
   if (!known.value.has(n)) return NOT_IN_APP_TIP
@@ -343,6 +370,17 @@ const reason = computed<Reason | null>(() => {
   if (ann.currentPattern === null) return 'no pattern'
   return failed.value && !fb.problems.length ? 'not saved' : null
 })
+/**
+ * save(与 all / only this)此刻点不了的原因,点得了为 null。只看面板上此刻就看得见、点了一定存不进去的两样
+ * (规格 `.scratch/def-nearby-gray-disabled/spec.md` D14):原话还没有一行有字(problems 的 note,和 save 用同一份判据),
+ * 存不进去的原因正写在面板里(app 还在跑等;not saved 不算,它只说上次没存成)。别的缺项照旧试过保存才标出来,按钮不灰。
+ * 灰着时 Enter 照旧试存、标出缺什么(D17)。
+ */
+const saveOff = computed<Bi | null>(() => {
+  const why = fb.problems.includes('note') ? PROBLEM_HINT.note
+    : reason.value && reason.value !== 'not saved' ? REASON_HINT[reason.value] : null
+  return why ? cannotSaveYet(why) : null
+})
 
 /** `+stretch` 的悬停:等着拖时写等什么;当前行挂着时写再点拿掉;否则写它是什么、怎么挂 */
 const STRETCH_WAIT_TIP = bi('waiting for a drag on the 主图 (a click is one day) for a 现象时段 on the current line; '
@@ -352,9 +390,9 @@ const STRETCH_ON_TIP = bi('+stretch: the current line has a 现象时段; click 
   '+stretch：当前这一行挂着现象时段；点一下拿掉')
 const STRETCH_OFF_TIP = bi('+stretch: say on which days the thing this line describes happened, without saying how any node is cut: '
     + 'click, then drag a span on the 主图 (a click is one day); it goes on the current line '
-    + '(on a new line below if the current one already has text)',
+    + '(whether or not it already has text)',
   '+stretch：说这一行讲的事出在哪几天，不表态任何 node 怎么切：点一下，再在主图上拖一段（点一下算一天）；'
-    + '挂到当前这一行（当前行已经写了字就在下面另起一行）')
+    + '挂到当前这一行（写没写字都挂这一行）')
 const plusStretchTitle = computed<Bi>(() => (fb.stretchWaiting ? STRETCH_WAIT_TIP
   : fb.panelCurStretch ? STRETCH_ON_TIP : STRETCH_OFF_TIP))
 /** 点 `+stretch`:拿掉当前行的现象时段时把光标放回那一行(按钮按下不夺焦点) */
@@ -362,13 +400,13 @@ function toggleStretch() {
   const i = fb.toggleStretch()
   if (i >= 0) void editor.value?.focusLine(i)
 }
-// 现象时段拖完、挂上了:光标落到挂上的那一行(另起的那一行,或原来那一行)
+// 现象时段拖完、挂上了:光标落到挂上的那一行(当前行)
 watch(() => fb.stretchLanded, () => { const p = fb.panel; if (p) void nextTick(() => editor.value?.focusLine(p.cur)) })
 
 /** 点一个 node 按钮(挂到行首或拿掉),随后把光标放进挂到的那一行的原话里:按钮按下不夺焦点,
  *  光标在原话里不妨碍接着点别的 node。 */
-function toggleNode(n: string, onLine = false) {
-  const i = fb.toggleNode(n, onLine)
+function toggleNode(n: string) {
+  const i = fb.toggleNode(n)
   if (i >= 0) void editor.value?.focusLine(i)
 }
 
@@ -428,7 +466,8 @@ function onDocDown(e: MouseEvent) {
   press = null
   const t = e.target as Node | null
   if (root.value && t && root.value.contains(t)) return
-  if (t instanceof Element && t.closest('[data-feedback-opener]')) return
+  // 显示栏的 feedback 按钮自己管开关;对照窗里的按下不关面板、焦点也不要回来(窗里要 ← / → 翻)
+  if (t instanceof Element && t.closest('[data-feedback-opener], [data-feedback-aside]')) return
   const keep = (t instanceof Element
     && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY)
         || (!!fb.awaiting && !!t.closest('[data-feedback-await]')))) || pressKept(e)
@@ -467,7 +506,10 @@ function editable(el: HTMLElement | null): boolean {
 }
 function onKey(e: KeyboardEvent) {
   const t = e.target instanceof HTMLElement ? e.target : null
-  const act = panelKeyAction(e, editable(t) && !(root.value?.contains(t) ?? false))
+  // 原话编辑器里 def 打开的定义面板(./DefinitionPanel.vue,DOM 上在面板里)写定义的那一格同面板外的框:Enter 换行、Esc 放弃
+  // 这次改动都归那一格
+  const inDefPanel = !!t?.closest('[data-def-panel]')
+  const act = panelKeyAction(e, editable(t) && (inDefPanel || !(root.value?.contains(t) ?? false)))
   if (!act) return
   e.preventDefault()
   e.stopPropagation()

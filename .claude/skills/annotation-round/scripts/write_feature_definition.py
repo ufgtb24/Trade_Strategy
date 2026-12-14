@@ -150,7 +150,7 @@ def run(a, cfg: dict | None = None) -> None:
         print("没有变化，不写")
         return
     _print_changes(old, new)
-    rep = FW.check_definition(new, old or None, state, _ledger(a.mapping))
+    rep = FW.check_definition(new, old or None, state, _ledger(a.mapping), history=r["name_history"]["by_name"])
     _print_report(rep)
     base = FW.NEW_BASE if cur is None else r["revs"]["feature"][cur["id"]]
     print(f"base：{base}")
@@ -169,7 +169,7 @@ def run(a, cfg: dict | None = None) -> None:
         if pending:
             raise Refused(f"这个特征有冲突或还没同步到的修改：{pending}")
         op = {"kind": "feature", "id": cur["id"], "base": base,
-              "value": {"id": cur["id"], "name": cur["name"], "definition": new}}
+              "value": {**cur, "definition": new}}       # 自动匹配开关、定义里的退出原样带着(feature_write 白名单)
     else:
         oid = f"w-{machine_name(cfg)}-{r['next_seq']}"
         op = {"kind": "feature", "id": oid, "base": None, "value": {"id": oid, "name": name, "definition": new}}

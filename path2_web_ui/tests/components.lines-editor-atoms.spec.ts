@@ -1,7 +1,9 @@
 // 原话编辑器里的原子(src/components/LinesEditor.vue;原子反馈 spec 第 1 节「原话编辑器的做法」「标原子」「按键」),
-// 在 jsdom 里接上一份最小的宿主(各行的状态照 annotate/draftLines.ts 改):选中字按 Alt+M 或点 to atom 标成原子,
+// 在 jsdom 里接上一份最小的宿主(各行的状态照 annotate/draftLines.ts 改):选中字按 Alt+M 或点 to feature 标成原子(主动引用),
 // 高亮层里画出它;光标紧贴原子按 Backspace / Delete 整个删,Ctrl+Z 整个回来、Ctrl+Y 再删掉;光标点进原子吸到边上;
-// 撤销不动行首(行首是宿主后来改的也留着);输入法组字中的按键编辑器一概不接。
+// 撤销不动行首(行首是宿主后来改的也留着);输入法组字中的按键编辑器一概不接;光标挨着原子时点 to text,这一处变成
+// 退出(字与光标不动,存成 {exit, prior: atom};Ctrl+Z 恢复成原子),没挨着时是灰的。自动匹配上的字的逐处退出见
+// tests/components.lines-editor-exits.spec.ts。
 // 真实浏览器里的拖选、组字落点见 e2e/feedback-atoms.spec.ts。
 import { describe, it, expect, afterEach } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
@@ -21,7 +23,7 @@ async function mountEditor(start: DraftLine[]) {
   const cur = ref(0)
   const ops: LinesOps = {
     focus: (i) => { cur.value = i },
-    setText: (i, text, atoms) => { lines.value = setText(lines.value, i, text, atoms); return cur.value },
+    setText: (i, text, atoms, exits) => { lines.value = setText(lines.value, i, text, atoms, exits); return cur.value },
     split: (i, at) => { lines.value = splitLine(lines.value, i, at); cur.value = i + 1 },
     mergeUp: (i) => { const r = mergeUp(lines.value, i); if (!r) return null; lines.value = r.lines; return r.caret },
     restore: (ls, c) => { lines.value = ls; cur.value = c },
@@ -55,20 +57,23 @@ async function type(el: HTMLTextAreaElement, value: string, caret: number) {
 }
 
 describe('标原子', () => {
-  it('选中自己打的两个字按 Alt+M:标成原子,高亮层画出它;to atom 按钮选中字时才点得了', async () => {
+  it('选中自己打的两个字按 Alt+M:标成原子,高亮层画出它;to feature 按钮选中字时才点得了', async () => {
     const { body } = await mountEditor([{ text: '', nodes: [] }])
     const el = area()
     await place(el, 0)
     await type(el, '突破后持续阴跌', 7)
     expect(w!.get('[data-testid="t-mark"]').attributes('disabled')).toBeDefined()
+    expect(w!.get('[data-testid="t-mark"]').attributes('title'))                // 灰着时悬停说原因
+      .toMatch(/^to feature \(Alt\+M\): select some words you typed in one line first/)
     await place(el, 5, 7)
     expect(w!.get('[data-testid="t-mark"]').attributes('disabled')).toBeUndefined()
+    expect(w!.get('[data-testid="t-mark"]').attributes('title')).toMatch(/^to feature \(Alt\+M\): mark the words you selected/)
     expect(key(el, 'm', { code: 'KeyM', altKey: true })).toBe(true)
     await flushPromises()
     expect(body()).toEqual([['突破后持续', { atom: '阴跌' }]])
     expect(atomsShown()).toEqual(['阴跌'])
   })
-  it('点 to atom 也一样;选区只有空白、碰到已有原子时点不了', async () => {
+  it('点 to feature 也一样;选区只有空白、碰到已有原子时点不了', async () => {
     const { body } = await mountEditor([{ text: '放量 突破', nodes: [] }])
     const el = area()
     await place(el, 0, 3)                                  // 「放量 」:首尾空白不算
@@ -159,5 +164,49 @@ describe('吸附与组字', () => {
     expect(key(el, 'Process', { keyCode: 229 })).toBe(false)
     await flushPromises()
     expect(body()).toEqual([['突破后', { atom: '持续阴跌' }, '了']])
+  })
+})
+
+describe('to text 对原子:这一处退出', () => {
+  it('光标挨着原子时点得了:这一处变成退出(prior atom),字与光标不动;按钮变成按下的样子;Ctrl+Z 恢复成原子', async () => {
+    const { body } = await mountEditor([{ text: '突破后持续阴跌了', nodes: [STEP], atoms: [{ s: 3, e: 7 }] }])
+    const el = area()
+    const btn = () => w!.get('[data-testid="t-unmark"]')
+    await place(el, 1)
+    expect(btn().attributes('disabled')).toBeDefined()                   // 没挨着原子:灰的
+    await place(el, 7)
+    expect(btn().attributes('disabled')).toBeUndefined()
+    expect(btn().attributes('data-target')).toBe('atom')
+    await btn().trigger('click')
+    await flushPromises()
+    expect(body()).toEqual([['突破后', { exit: '持续阴跌', prior: 'atom' }, '了']])
+    expect(atomsShown()).toEqual([])
+    expect(w!.findAll('[data-testid="t-exit"]').map(x => [x.attributes('data-exit'), x.attributes('data-prior')]))
+      .toEqual([['持续阴跌', 'atom']])
+    expect(el.value).toBe('突破后持续阴跌了')
+    expect([el.selectionStart, el.selectionEnd]).toEqual([7, 7])
+    expect(btn().attributes('data-on')).toBe('true')                     // 挨着退出:按下的样子,再点是恢复
+    key(el, 'z', { code: 'KeyZ', ctrlKey: true })
+    await flushPromises()
+    expect(body()).toEqual([['突破后', { atom: '持续阴跌' }, '了']])
+    expect(atomsShown()).toEqual(['持续阴跌'])
+  })
+  it('紧贴在原子前面、选区正好是它也点得了;两个原子挨着、光标在中间时取前面那个;别的原子不动;再点恢复', async () => {
+    const { body } = await mountEditor([{ text: '放量缩量横盘', nodes: [], atoms: [{ s: 0, e: 2 }, { s: 2, e: 4 }] }])
+    const el = area()
+    const btn = () => w!.get('[data-testid="t-unmark"]')
+    await place(el, 2)
+    await btn().trigger('click')
+    await flushPromises()
+    expect(body()).toEqual([[{ exit: '放量', prior: 'atom' }, { atom: '缩量' }, '横盘']])
+    await place(el, 2, 4)
+    expect(btn().attributes('disabled')).toBeUndefined()
+    await btn().trigger('click')
+    await flushPromises()
+    expect(body()).toEqual([[{ exit: '放量', prior: 'atom' }, { exit: '缩量', prior: 'atom' }, '横盘']])
+    await place(el, 1)
+    await btn().trigger('click')                                        // 落在退出里:恢复成原子
+    await flushPromises()
+    expect(body()).toEqual([[{ atom: '放量' }, { exit: '缩量', prior: 'atom' }, '横盘']])
   })
 })

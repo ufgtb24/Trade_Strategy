@@ -1,0 +1,10 @@
+
+Running 5 tests using 1 worker
+
+  ✓  1 e2e/annotate-rally-random.spec.ts:130:3 › 找图 · 左栏 rally / random 与顶栏 random › rally:打开页面就在左栏 rally 页;点一行 → 留在 annotate,图停在那段涨之前、看得见那段涨,止于 2025-12-31;PageDown 换到下一行 (1.2s)
+  ✓  2 e2e/annotate-rally-random.spec.ts:167:3 › 找图 · 左栏 rally / random 与顶栏 random › random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档 (2.3s)
+  ✓  3 e2e/annotate-rally-random.spec.ts:206:3 › 找图 · 左栏 rally / random 与顶栏 random › 看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空 (3.4s)
+  ✓  4 e2e/annotate-rally-random.spec.ts:242:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到 scan 档再切回来:找图清单的页签和滚动位置都还在 (1.1s)
+  ✓  5 e2e/annotate-rally-random.spec.ts:269:3 › 找图 · 左栏 rally / random 与顶栏 random › 切到前三档再回 scan 档:扫描列表的滚动位置还在 (1.9s)
+
+  5 passed (31.7s)

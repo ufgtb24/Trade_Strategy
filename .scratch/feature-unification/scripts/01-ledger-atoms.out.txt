@@ -1,0 +1,62 @@
+mapping.yaml 共 1 份: ['path2_apps/new_step/mapping.yaml']
+
+== path2_apps/new_step/mapping.yaml
+pattern='new_step' features={'w-pc-11': 'plateau', 'w-pc-26': 'step'}
+session 的键: ['conditions', 'snapshot', 'tags', 'verdicts']
+conditions 行数: 21
+  第 1 行 where='plateau.no_overhead' from=['f-pc-90'] decisions 种类: {'between': 1}
+  第 7 行 where='plateau.new_hold' from=[] decisions 种类: {'outbound': 1}
+  第 8 行 where='plateau.fall_back_end' from=[] decisions 种类: {'outbound': 1}
+  第 10 行 where='plateau.cut' from=['f-pc-90'] decisions 种类: {'between': 1, 'cut': 1}
+  第 11 行 where='plateau.no_dump' from=['f-pc-90', 'f-pc-94', 'f-pc-93'] decisions 种类: {'between': 1}
+  第 12 行 where='plateau.step_short' from=['f-pc-95'] decisions 种类: {'escalation': 1}
+  第 13 行 where='plateau.today' from=['f-pc-92'] decisions 种类: {'between': 1, 'said': 1}
+  第 18 行 where='plateau.small_pullback' from=['f-pc-72', 'f-pc-74', 'f-pc-89', 'f-pc-93', 'f-pc-107', 'f-pc-108', 'f-pc-109', 'f-pc-111', 'f-pc-113'] decisions 种类: {'escalation': 2}
+  第 20 行 where='none' from=['f-pc-90', 'f-pc-93', 'f-pc-94', 'f-pc-95', 'f-pc-101', 'f-pc-104', 'f-pc-107', 'f-pc-108'] decisions 种类: {'between': 5}
+用账本自己的识别函数数: 出自原子 0 句, 引特征条目 0 句
+原始字面计数(全文件): '出自原子「' 0 次, '引特征条目（' 0 次, 'atom:' 0 次, 'atom-group:' 0 次, '原子' 0 次, 'w-' 编号 ['w-pc-11', 'w-pc-26']
+会话段 conditions 之外的键里: 'atom' 0 次, '原子' 0 次, 'w-' 编号 []
+
+== 标注现在的状态(read_annotations)
+特征:
+  w-pc-8 '底部平稳' 定义 52 字; 当特征的框 4 个, 当属性的框 0 个
+  w-pc-11 '站上新平台' 定义 31 字; 当特征的框 13 个, 当属性的框 0 个
+  w-pc-19 '放量' 定义 0 字; 当特征的框 0 个, 当属性的框 0 个
+  w-pc-26 '平台交界放量' 定义 10 字; 当特征的框 0 个, 当属性的框 11 个
+  w-pc-40 '触底放量' 定义 34 字; 当特征的框 0 个, 当属性的框 3 个
+  w-pc-88 '新平台有很长下影线' 定义 0 字; 当特征的框 0 个, 当属性的框 2 个
+  w-pc-115 '派发' 定义 845 字; 当特征的框 0 个, 当属性的框 0 个
+pattern 的 flags: [('new_step', None)]
+带 lines 的行数: {'feedback:picked': 29, 'feedback:picked 含原子': 23, 'sample': 2, 'sample 含原子': 2}
+原子(按字去重) 9 个:
+  '持续阴跌': 出现 11 次; 分布 {('new_step', 'feedback:picked'): 11}; 与某个特征名一字不差: False
+  '阶跃阶段涨幅过大': 出现 7 次; 分布 {('new_step', 'feedback:picked'): 7}; 与某个特征名一字不差: False
+  '稳定': 出现 4 次; 分布 {('new_step', 'sample'): 2, ('new_step', 'feedback:picked'): 2}; 与某个特征名一字不差: False
+  '回吐比例太大': 出现 4 次; 分布 {('new_step', 'feedback:picked'): 4}; 与某个特征名一字不差: False
+  '持续放量': 出现 4 次; 分布 {('new_step', 'feedback:picked'): 4}; 与某个特征名一字不差: False
+  '大阴线': 出现 2 次; 分布 {('new_step', 'feedback:picked'): 2}; 与某个特征名一字不差: False
+  '阶跃上涨耗时较久': 出现 2 次; 分布 {('new_step', 'feedback:picked'): 2}; 与某个特征名一字不差: False
+  '进入平台以来已经经历大幅上涨': 出现 1 次; 分布 {('new_step', 'feedback:picked'): 1}; 与某个特征名一字不差: False
+  '连续阴线': 出现 1 次; 分布 {('new_step', 'feedback:picked'): 1}; 与某个特征名一字不差: False
+旧写法(不带 lines)的 picked 反馈: 0
+
+== path2_apps/new_step/mapping.yaml 字面出现次数(全文件 / 其中在会话段 conditions 的 state 里)
+  原子 '回吐比例太大': 1 / 1
+  原子 '大阴线': 3 / 3
+  原子 '持续放量': 2 / 2
+  原子 '持续阴跌': 1 / 1
+  原子 '稳定': 2 / 2
+  原子 '进入平台以来已经经历大幅上涨': 0 / 0
+  原子 '连续阴线': 0 / 0
+  原子 '阶跃上涨耗时较久': 0 / 0
+  原子 '阶跃阶段涨幅过大': 3 / 2
+  特征名 '底部平稳': 0 / 0
+  特征名 '站上新平台': 3 / 1
+  特征名 '放量': 20 / 17
+  特征名 '平台交界放量': 5 / 2
+  特征名 '触底放量': 0 / 0
+  特征名 '新平台有很长下影线': 0 / 0
+  特征名 '派发': 15 / 14
+  升级题里写的组名: ['i-pc-2', 'i-pc-1', 'i-pc-3']
+  会话段 tags: {'f-pc-74': 'unhandled', 'f-pc-72': 'unhandled', 'f-pc-95': 'unhandled', 'f-pc-93': 'unhandled', 'f-pc-114': 'unhandled', 'f-pc-110': 'unhandled', 'f-pc-112': 'unhandled'}
+  会话段 verdicts 的键: ['f-pc-92']

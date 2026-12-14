@@ -3,7 +3,7 @@
 > 本文由 **write-detector** 在创建/修改本 detector 时同步维护——诊断"为什么"的语义依据,与代码必须一致;不一致时以代码为准(代码是 SSoT)。
 > 首次沉淀:2026-08-25 tb_v1 重写(spec `docs/superpowers/specs/2026-08-25-tb-v1-first-segment-design.md`)。
 
-模块:`path2/atoms/throwback_v1.py` · 消费者:bb_v1 的 `tb` node(扁平事件,`eval_meta.end_node = 'tb'`)、try_conplex_where(沙盒)
+模块:`path2/atoms/throwback_v1.py` · 消费者:bb_v1 的 `tb` node(扁平事件,`eval_meta.end_node = 'tb'`)
 
 一句话定位:每 burst 一台 UP/DOWN/STABLE 机器,首段收口即停——DOWN 找底(K 根不刷新入段)、STABLE 为唯一买点窗;rise / weak / break / timeout 任一收口即终止。与 v4 的唯一差异 = 不产第二段(无 ratchet / re-entry / 容器)。
 

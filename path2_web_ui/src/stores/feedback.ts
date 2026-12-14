@@ -30,7 +30,7 @@
  *   (panelClash)、别的股票的日期(panelForeign)都是和正样本的 note 共用的那一份(stores/lineDraft.ts,规则写在它的
  *   模块说明里);现象时段只有反馈挂(stretchable):`+stretch`(toggleStretch,当前行挂着时 panelCurStretch、
  *   等你拖一段时 stretchWaiting,拖完 stretchLanded 加一)、重拖(stretchDates,stretchRedrag)、`to_day`
- *   (stretchToDay)、块上的 `to stretch`(toStretchHead)。这里给它反馈的几样:这一处是面板的范围;存下的基准 event
+ *   (stretchToDay)。这里给它反馈的几样:这一处是面板的范围;存下的基准 event
  *   起止是面板的 reference(基准 node 不是现在声明的那个时不用);
  *   见到的段的退路第 ② 档是改的这条反馈存下的段(它存下的块、基准 event 起止,版本照它存下的);新的一份切法记录写
  *   当前 pattern。提示列表(原话编辑器弹出,规则见 annotate/hints.ts):panelHints 是交给编辑器的候选与上下文;
@@ -54,6 +54,8 @@
  *   各行的字、原来点出的 node 填成它的(再点已连着的那条 = 不连了,内容留着);panelIssue 是 link 指的那一组。
  *   panelIssues 是面板里可挑的(当前 pattern 的全部旧形状 issue,一打开就有;草稿要存成新形状时没有);
  *   panelNeedsChoice 为真表示连着的 issue 还有别的处、内容又改了,得先问 all / only_this(新形状问的是共享的一行,见上);
+ * - 改名(stores/annotation.ts 的「开着的草稿跟着改名」):面板开着时照样能改名,草稿里主动引用它的字跟着换成新名字、
+ *   撤销改名时换回;
  * - save(choice):保存条件满足才存(存了就关面板),返回存没存;problems 是还缺什么(面板里标出来)。
  *   要问 all / only_this 而 choice 没给时不存。all 把那个 issue(旧形状)或那一行(新形状)的各处在同一批里一起改;
  * - resize(id, start, end):改一条已有反馈的起止(点亮 feedback 工具、拖选中那条竖带的左右边;手势在
@@ -64,7 +66,8 @@
  * - Esc 逐层退(annotate/escLayers.ts):面板上临时叠着的层(提示列表、等你在图上拖一段)
  *   由叠上它的那一处 holdEsc(layer, exit) 登记(提示列表由原话编辑器登记)、自己收起时调返回的函数撤下;escape() 是面板上按一下 Esc:
  *   退掉最上面那一层,一层都没有才 close()。escTop 是此刻 Esc 会退的那一层(显示栏的 Esc 悬停用)。
- *   面板关掉、关旧开新时叠着的层全部退掉;
+ *   面板关掉、关旧开新时叠着的层全部退掉;对照窗(stores/atomPeek.ts)开着时也算一层(排在提示列表之下),
+ *   它不归面板管,面板关了它照旧开着;
  * - opens:每打开一次(含关旧开新)加一。面板组件据此重挂「点面板外就关」的监听、清掉上一次的保存提示、回到默认位置。
  * selectedId:选中的那条反馈(图上记号描黑粗边、另有一条贯穿主副图的竖带;侧栏点行、点记号时设);删掉它时清掉。
  * editRequest:侧栏卡片的 edit 在落到那段日期之后提的「打开那条的面板」(requestEdit);图上有没有那条记号只有
@@ -77,7 +80,7 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getFeedbackStatus } from '../api'
-import { chartOf, findFeedback, type AnnState } from '../annotate/model'
+import { chartOf, findFeedback, type AnnState, type NoteExit } from '../annotate/model'
 import {
   findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
   posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, sharedPlaces, nodeChoices,
@@ -85,13 +88,15 @@ import {
   type IssueGroup,
 } from '../annotate/feedback'
 import {
-  blankLine, draftNodes, draftText, fromNote, fromStored, linesToStore, needsLines, toStoredLines, type DraftLine,
+  blankLine, draftNodes, draftText, fromNote, fromStored, linesToStore, needsLines, noteExitsOf, toStoredLines, type DraftLine,
 } from '../annotate/draftLines'
 import type { HintSource } from '../annotate/hints'
 import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
+import { withChange } from '../annotate/draftRename'
 import type { CutDraft } from '../annotate/headCuts'
 import { buyDaysOf } from '../render/fold'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
+import { useAtomPeekStore } from './atomPeek'
 import type { FeedbackReference } from '../annotate/model'
 import type { CutCheck, HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
@@ -102,7 +107,8 @@ import { biJoin, type Bi } from '../i18n/tipText'
 /** 作答面板的状态:范围;editingId 是正在改的那条(新建时没有);lines 是一行一行的草稿,cur 是当前行;
  *  legacy 是原来点出的 node(旧形状的记录、挑了旧 issue 时是它的;别的为空);stored 为真表示改的这条原来就是
  *  新形状(带 lines);link 是连着的旧 issue 的组键(没连着就没有这个键);cuts 是这一次在行首上拨过的切法草稿
- *  (面板一级,按 node 与绑的那组认,不放进块里:两行挂同一组时是同一份)。 */
+ *  (面板一级,按 node 与绑的那组认,不放进块里:两行挂同一组时是同一份);fresh 是亲手标时选了另起新特征的名字
+ *  (stores/lineDraft.ts 的 freshName,存时同一批建)。 */
 export interface FeedbackPanel extends FeedbackRange {
   editingId?: string
   lines: DraftLine[]
@@ -111,15 +117,20 @@ export interface FeedbackPanel extends FeedbackRange {
   storedNew?: true
   link?: string
   cuts: CutDraft[]
+  fresh?: string[]
 }
 
 /** 面板里标出来的缺项:保存条件(annotate/feedback.ts 的 saveProblems),外加 cut——拨出的切法记录和同一个 node 上
  *  另一份相交(存储只许一份,整批会被拒)。 */
 export type PanelProblem = FeedbackProblem | 'cut'
 
-/** 旧形状要比、要存的内容:各行连起来的字、原来点出的 node(issue 比的就是它们)。 */
-function oldContent(p: FeedbackPanel): { note: string; nodes: string[] } {
-  return { note: draftText(p.lines), nodes: p.legacy }
+/** 旧形状要比、要存的内容:各行连起来的字、原来点出的 node、字上的退出(issue 比的就是它们;退出写成文字之外的清单,
+ *  对的是去掉首尾空白后存下的那段 note,annotate/draftLines.ts 的 noteExitsOf)。 */
+function oldContent(p: FeedbackPanel): { note: string; nodes: string[]; note_exits?: NoteExit[] } {
+  const exits = noteExitsOf(p.lines, true)
+  const out: { note: string; nodes: string[]; note_exits?: NoteExit[] } = { note: draftText(p.lines), nodes: p.legacy }
+  if (exits.length) out.note_exits = exits
+  return out
 }
 
 /** 眼下用着的全部 issue 值:旧形状的顶层 issue 与各行上的共享标识(取新值时不能撞上任何一个)。 */
@@ -152,7 +163,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const opens = ref(0)
   // ── Esc 逐层退:叠在面板上的层;面板关掉、关旧开新时全部退掉(同步:新面板上同一轮叠上的层不被误清) ──
   const escSeq = ref(0)
-  const escLayers = createEscLayers(() => { escSeq.value++ })
+  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer])
   watch(() => panel.value === null, (closed) => { if (closed) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   /** 此刻 Esc 会退的那一层;没有叠着的层为 null(这时 Esc 关面板) */
@@ -186,6 +197,13 @@ export const useFeedbackStore = defineStore('feedback', () => {
     cutChecks: () => cutChecks.value,
     holdEsc,
     stretchable: true,
+  })
+  // 改名时面板里的草稿跟着换(stores/annotation.ts 的「开着的草稿跟着改名」):面板开着就算有没存的改动
+  ann.registerDraftHost({
+    draft: () => (panel.value ? { kind: 'feedback', lines: panel.value.lines, fresh: panel.value.fresh,
+                                  record: panel.value.editingId ? { kind: 'feedback', id: panel.value.editingId } : null } : null),
+    unsaved: () => !!panel.value,
+    apply: (c) => { if (panel.value) panel.value = withChange(panel.value, c) },
   })
   /** 面板是对选中的哪一节打开的:那时路径上的反馈编号与族键(openSelected 记下;别的打开法——拖选、侧栏 edit、
    *  改起止补 note——经 open / openRecord 清成 null) */
@@ -313,7 +331,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const hit = ann.state ? findFeedback(ann.state, id) : null
     if (!hit || hit.feedback.source !== 'picked' || hit.feedback.pattern !== ann.currentPattern) return false
     const fb = hit.feedback
-    const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '')
+    const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '', fb.note_exits)
     const p: FeedbackPanel = {
       symbol: hit.chart.symbol, start: fb.start, end: fb.end, target: fb.target,
       editingId: fb.id, lines, cur: lines.length - 1, legacy: fb.lines ? [] : [...(fb.nodes ?? [])], link: issueKey(fb),
@@ -338,7 +356,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if (!p || !g) return
     const { link, ...rest } = p
     if (link === key) { panel.value = rest; return }
-    const lines = fromNote(g.note)
+    const lines = fromNote(g.note, g.note_exits)
     panel.value = { ...rest, lines, cur: lines.length - 1, legacy: [...g.nodes], link: key }
   }
 
@@ -402,7 +420,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
       if (shared.ask) return false
       draft.lines = toStoredLines(p.lines, shared.lines)
     }
-    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, lineDraft.cutWrites(p), shared?.writes ?? [])
+    const id = ann.saveFeedback({ ...draft, id: p.editingId }, others, lineDraft.cutWrites(p), shared?.writes ?? [], p.fresh ?? [])
     if (!id) return false
     panel.value = null
     return true
@@ -440,6 +458,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     const draft: FeedbackDraft & { id: string } = { id, symbol: hit.chart.symbol, start, end, target: 'range', reference,
                                                      note: f.note, nodes: f.nodes, issue: f.issue }
     if (f.lines) draft.lines = f.lines
+    else if (f.note_exits) draft.note_exits = f.note_exits
     const problems = saveProblems(draft)          // 按新建查:改了起止的必须带重取的 reference
     if (problems.includes('reference')) return null
     if (problems.includes('note')) {
@@ -604,9 +623,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
   /** 用户自己挑的全部反馈(全部股票、全部 pattern,含还没存完的):共享的一行按它找别处(后端校验不分 pattern)。 */
   const allPicked = computed<FeedbackRow[]>(() => (ann.state?.charts ?? [])
     .flatMap(c => (c.feedback ?? []).filter(f => f.source === 'picked').map(feedback => ({ symbol: c.symbol, feedback }))))
-  /** 交给原话编辑器的提示来源:候选、当前 pattern、正在改的这条(它自己的行不当整行候选);没开面板为 null。 */
+  /** 交给原话编辑器的提示来源:候选、当前 pattern 与它的 mapping 写了的特征、正在改的这条(它自己的行不当整行候选);
+   *  不给记录种类即反馈(特征按反馈里用过的排前,见 annotate/hints.ts「写在哪一边」)。没开面板为 null。 */
   const panelHints = computed<HintSource | null>(() => (panel.value
-    ? { pool: lineDraft.hintPool.value, pattern: ann.currentPattern, selfId: panel.value.editingId ?? null } : null))
+    ? { pool: lineDraft.hintPool.value, pattern: ann.currentPattern, mapped: lineDraft.mappedOf(ann.currentPattern),
+        selfId: panel.value.editingId ?? null } : null))
   /** 共享的一行在保存时要不要先问(还没选 all / only this 时的安排);存成旧形状时为 null。 */
   const panelLinePlan = computed<LineSharePlan | null>(() => {
     const p = panel.value
@@ -667,7 +688,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
     denyHead: lineDraft.denyHead, addHead: lineDraft.addHead, addDatesHead: lineDraft.addDatesHead, awaiting: lineDraft.awaiting,
     stopAwait: lineDraft.stopAwait, takeSpan: lineDraft.takeSpan, buyNode: lineDraft.buyNode,
     panelCurStretch: lineDraft.curStretch, stretchWaiting: lineDraft.stretchWaiting, stretchRedrag: lineDraft.stretchRedrag,
-    stretchLanded: lineDraft.stretchLanded, toggleStretch: lineDraft.toggleStretch, toStretchHead: lineDraft.toStretchHead,
+    stretchLanded: lineDraft.stretchLanded, toggleStretch: lineDraft.toggleStretch,
     toggleShow: lineDraft.toggleShow, stretchToDay: lineDraft.stretchToDay, stretchDates: lineDraft.stretchDates,
     panelIssues, panelIssue, panelNeedsChoice, panelPlaces, panelShareLines, placesById, panelHints,
     panelForeign: lineDraft.foreign,

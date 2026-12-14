@@ -1,0 +1,75 @@
+{
+ "backend_count": 9,
+ "page_count": 9,
+ "backend_by_feature": {
+  "回吐比例太大": 1,
+  "持续阴跌": 2,
+  "放量": 4,
+  "稳定": 2
+ },
+ "page_by_feature": {
+  "回吐比例太大": 1,
+  "持续阴跌": 2,
+  "放量": 4,
+  "稳定": 2
+ },
+ "only_backend": [],
+ "only_page": [],
+ "same_place_by_place": true,
+ "places": [
+  {
+   "owner": "w-pc-11",
+   "line": 2,
+   "at": 0,
+   "feature": "稳定"
+  },
+  {
+   "owner": "w-pc-11",
+   "line": 2,
+   "at": 8,
+   "feature": "稳定"
+  },
+  {
+   "owner": "w-pc-115",
+   "line": 13,
+   "at": 6,
+   "feature": "持续阴跌"
+  },
+  {
+   "owner": "w-pc-115",
+   "line": 14,
+   "at": 21,
+   "feature": "持续阴跌"
+  },
+  {
+   "owner": "w-pc-115",
+   "line": 14,
+   "at": 27,
+   "feature": "回吐比例太大"
+  },
+  {
+   "owner": "w-pc-115",
+   "line": 15,
+   "at": 29,
+   "feature": "放量"
+  },
+  {
+   "owner": "w-pc-26",
+   "line": 1,
+   "at": 8,
+   "feature": "放量"
+  },
+  {
+   "owner": "w-pc-40",
+   "line": 1,
+   "at": 7,
+   "feature": "放量"
+  },
+  {
+   "owner": "w-pc-40",
+   "line": 1,
+   "at": 26,
+   "feature": "放量"
+  }
+ ]
+}

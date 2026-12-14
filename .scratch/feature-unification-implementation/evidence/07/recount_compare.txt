@@ -1,0 +1,8 @@
+改前代码 847074274add（本票改动之前）、改后代码 c7c1bc04f2e2（审查修完）
+new_step.2026-11-16-1.mapping-before.yaml: 0 行，逐项比了 None，读前读后 sha256 相同=True
+new_step.2026-11-16-2.mapping-before.yaml: 9 行，逐项比了 ['cites', 'cut_refs', 'decisions', 'head_of', 'readings', 'reads', 'renames_in', 'standardizations_in']，读前读后 sha256 相同=True
+new_step.2026-11-19-1.mapping-before.yaml: 17 行，逐项比了 ['cites', 'cut_refs', 'decisions', 'head_of', 'readings', 'reads', 'renames_in', 'standardizations_in']，读前读后 sha256 相同=True
+new_step.mapping.yaml: 21 行，逐项比了 ['cites', 'cut_refs', 'decisions', 'head_of', 'readings', 'reads', 'renames_in', 'standardizations_in']，读前读后 sha256 相同=True
+全部相同
+改后 feature_sources 在四份拷贝上认出 0 句（旧账本里没有「出自特征」，应为 0）
+mapping._read_one 读拷贝：会话段问题 None，条件 21 行

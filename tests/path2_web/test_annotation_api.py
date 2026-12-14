@@ -686,3 +686,61 @@ def test_feedback_status_missing_data_dir_is_503(adir, mapping_file, tmp_path):
                        [_fb("f-pc-1", "AAA", "2025-12-03", "2025-12-03", target="point", reference=_ref("2025-12-02"))])
     r = _client(tmp_path / "no_such_dir", adir).get("/feedback/status", params={"pattern": "p"})
     assert r.status_code == 503 and "no_such_dir" in r.json()["detail"]
+
+
+def test_new_keys_pass_through_the_save_and_read_routes(snapshot, adir):
+    """存储新接住的三样(退出、特征上的自动匹配开关、pattern 定义里的引用)经保存接口写进去、读接口原样带出;
+    形状不对的回 400,原因带 message_bi,一个文件都不写。"""
+    client = _client(snapshot, adir)
+    lines = [{"body": ["右侧", {"atom": "站上新平台"}]}, {"body": ["大涨幅，", {"exit": "放量"}]}]
+    ops = [{"kind": "feature", "id": "w-pc-1", "base": None,
+            "value": {"id": "w-pc-1", "name": "放量", "definition": "1. 持续放量", "auto_match": False,
+                      "definition_exits": [{"line": "1. 持续放量", "line_nth": 0, "text": "放量", "nth": 0}]}},
+           {"kind": "pattern", "id": "new_step", "base": None,
+            "value": {"name": "new_step", "definition": "右侧站上新平台\n大涨幅，放量", "definition_lines": lines}}]
+    r = client.post("/annotations/batch", json={"ops": ops})
+    assert r.status_code == 200, r.json()
+    st = client.get("/annotations").json()["state"]
+    assert st["features"] == [ops[0]["value"]]
+    assert st["patterns"] == [ops[1]["value"]]
+    files = sorted(p.name for p in adir.iterdir())
+    bad = {**ops[1], "base": client.get("/annotations").json()["revs"]["pattern"]["new_step"],
+           "value": {**ops[1]["value"], "definition": "别的字"}}
+    r = client.post("/annotations/batch", json={"ops": [bad]})
+    assert r.status_code == 400
+    [reason] = r.json()["detail"]["reasons"]
+    assert reason["code"] == "bad_op" and "definition 应等于" in reason["message_bi"]["zh"] and reason["message_bi"]["en"]
+    assert sorted(p.name for p in adir.iterdir()) == files
+
+
+def test_name_history_through_the_routes(snapshot, adir):
+    """名字历史经读路由带出(保存回来的读结果同样带):建「企稳」、在三处反馈的原话里标它、改名「稳住」(三处一起换)、
+    再照约定的那一批并进「平台」,读出它以前叫过「企稳」「稳住」、并进了「平台」(FU-V2 的例子)。"""
+    client = _client(snapshot, adir)
+
+    def feature(oid, name, base=None):
+        return {"kind": "feature", "id": oid, "base": base, "value": None if name is None else {"id": oid, "name": name}}
+
+    def mentions(name, revs=None):
+        out = []
+        for fid, day in (("f-pc-3", "2025-12-01"), ("f-pc-4", "2025-12-02"), ("f-pc-5", "2025-12-03")):
+            op = _feedback(fid, day, day, base=(revs or {}).get(fid), note=f"回踩之后{name}",
+                           lines=[{"body": ["回踩之后", {"atom": name}]}])
+            del op["value"]["answer"], op["value"]["nodes"]
+            out.append(op)
+        return out
+
+    assert client.post("/annotations/batch", json={"ops": [feature("w-pc-1", "企稳"), feature("w-pc-2", "平台"),
+                                                           *mentions("企稳")]}).status_code == 200
+    revs = client.get("/annotations").json()["revs"]
+    r = client.post("/annotations/batch", json={"ops": [feature("w-pc-1", "稳住", revs["feature"]["w-pc-1"]),
+                                                        *mentions("稳住", revs["feedback"])]})
+    assert r.json()["name_history"] == {"features": [{"id": "w-pc-1", "former_names": ["企稳"]}],
+                                        "by_name": {"企稳": ["w-pc-1"]}}
+    revs = r.json()["revs"]
+    r = client.post("/annotations/batch", json={"ops": [feature("w-pc-1", None, revs["feature"]["w-pc-1"]),
+                                                        *mentions("平台", revs["feedback"])]})
+    assert r.status_code == 200, r.text
+    want = {"features": [{"id": "w-pc-1", "former_names": ["企稳", "稳住"], "deleted": True, "survivor": "w-pc-2"}],
+            "by_name": {}}
+    assert r.json()["name_history"] == client.get("/annotations").json()["name_history"] == want

@@ -1,0 +1,13 @@
+plan   files=1  collected=0  whole=0  jobs=7  gpu_jobs=2  mem_budget=23.0G  logs=/home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/logs/20261211T110111-1733021
+start  par     cmd:e2e-annotate-rally-random  cap=1.5G  vram_pred=0  cpu_pred=2.08  cpu_free=23.0  running=1
+end    par     cmd:e2e-annotate-rally-random  status=ok  sec=24.2  mem_peak=1.0G  vram_peak=0
+
+file                           final            sec  mem_peak vram_peak   ran fail
+cmd:e2e-annotate-rally-random  ok              24.2      1.0G         0     1    0
+
+wall_sec=24.6  file_sec_sum=24.2  collected=0  ran=0  complete=true
+final: ok=1
+
+hot_share: slowest_5pct=1/1  share_of_test_time=100%
+hot_test:    24.2s  cmd:e2e-annotate-rally-random
+record: /home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261211T110111-1733021.json

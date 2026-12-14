@@ -7,8 +7,8 @@ path2_web/annotation/feature_checks.py,这里只是外壳)。
     uv run python .claude/skills/annotation-round/scripts/feature_check.py exam <特征> [--pattern <P>] [--open-days N]
 
 - <特征>:名字或编号(w-…);<段> 是 都要有 / 有一种就算 / 辅证 / 反证;<条> 写成「有一种就算 1」这种。
-- four:列出四项核对能列的东西(用到它的 pattern 定义、mapping 与账本条件行;提到它的用户原话;用到它的 pattern
-  的正样本与旧反馈;框与属性按作用的宽窄翻转)。--draft 给新定义全文,和现在存着的定义求差得出改动(写特征定义
+- four:列出四项核对能列的东西(用到它的 pattern 定义、别的特征的定义(不认它自己的)、mapping 与账本条件行;提到它
+  的用户原话;用到它的 pattern 的正样本与旧反馈;框与属性按作用的宽窄翻转)。写着旧名的主动引用照名字历史认。--draft 给新定义全文,和现在存着的定义求差得出改动(写特征定义
   之前用);要新建的特征(还不在标注里,写入脚本带 --new 的那种)也照 --draft 跑:草稿当它的定义、全部条目算新加;用户在页面上已经改了的,照「上一轮以来的变化」用 --add / --remove / --reword(原地改字,当删一条、加
   一条)/ --measure(这一条下的口径改了)写出改动。
 - exam:拿每个 app 现在的字段,判这个特征定义里的每张例图(算的该认出、不算的不该认出),列出对不上的和判不了的。
@@ -139,7 +139,8 @@ def run(a, cfg: dict | None = None, registry=None, runner=None) -> str:
     if registry is None:
         from path2_web.discovery import PatternRegistry
         registry = PatternRegistry(a.apps_pkg)
-    state = read_annotations(cfg)["state"]
+    read = read_annotations(cfg)
+    state, history = read["state"], read["name_history"]["by_name"]
     mappings = _mappings(a, registry)
     if a.cmd == "four" and a.draft and not any(a.feature in (f["id"], f["name"]) for f in state["features"]):
         # 要新建的特征(写入脚本 --new 那种):还不在标注里,按草稿当它的定义,全部条目算新加;名字照样进找名字的索引
@@ -149,10 +150,10 @@ def run(a, cfg: dict | None = None, registry=None, runner=None) -> str:
         if not changes:
             raise Refused("草稿里没有条目：新建的特征按草稿当定义，全部条目算新加")
         with_new = {**state, "features": [*state["features"], feature]}
-        return "\n".join(FC.four_checks(with_new, feature, changes, mappings).lines())
+        return "\n".join(FC.four_checks(with_new, feature, changes, mappings, history=history).lines())
     feature = find_feature(a.feature, state["features"])
     if a.cmd == "four":
-        return "\n".join(FC.four_checks(state, feature, _changes(a, feature), mappings).lines())
+        return "\n".join(FC.four_checks(state, feature, _changes(a, feature), mappings, history=history).lines())
     d = parse_definition(feature.get("definition"))
     name = f"「{feature['name']}」（{feature['id']}）"
     if not d.structured:

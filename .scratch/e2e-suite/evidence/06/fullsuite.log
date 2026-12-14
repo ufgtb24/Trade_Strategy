@@ -1,0 +1,640 @@
+# 全量（.test-suite），代码 = 92111a7b（本票分支合进 annotation-path2 15aad9ae 之后）
+plan   files=204  collected=2523  whole=2523  jobs=8  gpu_jobs=2  mem_budget=22.6G  logs=/home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/logs/20261211T115842-1835464
+start  par     tests/path2_web/test_annotation_ledger.py  cap=1.0G  vram_pred=0  cpu_pred=0.6  cpu_free=24.2  running=1
+start  par     tests/path2_web/test_annotation_round_checks.py  cap=1.0G  vram_pred=0  cpu_pred=0.92  cpu_free=24.2  running=2
+start  par     tests/path2_web/test_api.py  cap=1.0G  vram_pred=0  cpu_pred=1.47  cpu_free=24.2  running=3
+start  par     tests/path2_web/test_annotation_api.py  cap=1.0G  vram_pred=0  cpu_pred=1.78  cpu_free=24.2  running=4
+start  par     tests/path2_web/test_eval_runner.py  cap=1.0G  vram_pred=0  cpu_pred=1.71  cpu_free=24.2  running=5
+start  par     tests/path2_web/test_finder.py  cap=1.0G  vram_pred=0  cpu_pred=1.98  cpu_free=24.2  running=6
+start  par     tests/path2/test_first_passage.py  cap=1.0G  vram_pred=0  cpu_pred=4.16  cpu_free=24.2  running=7
+start  par     tests/scripts/test_data_download.py  cap=1.0G  vram_pred=0  cpu_pred=1.33  cpu_free=24.2  running=8
+end    par     tests/path2_web/test_eval_runner.py  status=ok  sec=1.9  mem_peak=89.3M  vram_peak=0
+start  par     tests/path2_web/test_annotation_cutoff_chart.py  cap=1.0G  vram_pred=0  cpu_pred=2.28  cpu_free=22.7  running=8
+end    par     tests/path2_web/test_finder.py  status=ok  sec=2.1  mem_peak=118.8M  vram_peak=0
+start  par     tests/path2_web/test_data_wall.py  cap=1.0G  vram_pred=0  cpu_pred=1.64  cpu_free=22.7  running=8
+end    par     tests/path2_web/test_annotation_api.py  status=ok  sec=2.4  mem_peak=117.9M  vram_peak=0
+end    par     tests/path2/test_first_passage.py  status=ok  sec=2.3  mem_peak=138.8M  vram_peak=0
+end    par     tests/scripts/test_data_download.py  status=ok  sec=2.3  mem_peak=137.6M  vram_peak=0
+start  par     tests/path2_web/test_preview.py  cap=1.0G  vram_pred=0  cpu_pred=1.42  cpu_free=22.7  running=6
+start  par     tests/path2_web/test_api_scan_multi.py  cap=1.0G  vram_pred=0  cpu_pred=1.52  cpu_free=22.7  running=7
+start  par     tests/path2_web/test_diagnose_derive.py  cap=1.0G  vram_pred=0  cpu_pred=1.83  cpu_free=22.7  running=8
+end    par     tests/path2_web/test_api.py  status=ok  sec=2.7  mem_peak=115.6M  vram_peak=0
+start  par     tests/mining/test_sentiment_filter.py  cap=1.0G  vram_pred=0  cpu_pred=3.06  cpu_free=22.7  running=8
+end    par     tests/path2_web/test_annotation_round_checks.py  status=ok  sec=4.0  mem_peak=102.2M  vram_peak=0
+end    par     tests/path2_web/test_annotation_cutoff_chart.py  status=ok  sec=2.0  mem_peak=120.2M  vram_peak=0
+end    par     tests/path2_web/test_diagnose_derive.py  status=ok  sec=1.5  mem_peak=88.5M  vram_peak=0
+start  par     tests/path2_web/test_diagnose_anchor_kind_integration.py  cap=1.0G  vram_pred=0  cpu_pred=2.4  cpu_free=21.2  running=6
+start  par     tests/path2_web/test_params_files.py  cap=1.0G  vram_pred=0  cpu_pred=2.39  cpu_free=21.8  running=7
+start  par     tests/path2_web/test_params_wc_mirror.py  cap=1.0G  vram_pred=0  cpu_pred=2.15  cpu_free=21.8  running=8
+end    par     tests/path2_web/test_data_wall.py  status=ok  sec=2.0  mem_peak=116.6M  vram_peak=0
+end    par     tests/path2_web/test_preview.py  status=ok  sec=1.8  mem_peak=113.2M  vram_peak=0
+end    par     tests/path2_web/test_api_scan_multi.py  status=ok  sec=1.8  mem_peak=112.1M  vram_peak=0
+start  par     tests/path2_web/test_scans_route_flat.py  cap=1.0G  vram_pred=0  cpu_pred=2.19  cpu_free=21.8  running=6
+start  par     tests/path2_web/test_symbols.py  cap=1.0G  vram_pred=0  cpu_pred=2.01  cpu_free=21.8  running=7
+start  par     tests/test_implementation_board.py  cap=1.0G  vram_pred=0  cpu_pred=0.3  cpu_free=21.8  running=8
+end    par     tests/mining/test_sentiment_filter.py  status=ok  sec=1.8  mem_peak=169.2M  vram_peak=0
+start  par     tests/path2/dag/test_child_selector_fuzz.py  cap=1.0G  vram_pred=0  cpu_pred=0.66  cpu_free=21.8  running=8
+end    par     tests/path2_web/test_params_wc_mirror.py  status=ok  sec=1.3  mem_peak=109.2M  vram_peak=0
+start  par     tests/path2_web/test_params_save.py  cap=1.0G  vram_pred=0  cpu_pred=2.21  cpu_free=20.9  running=8
+end    par     tests/path2_web/test_diagnose_anchor_kind_integration.py  status=ok  sec=1.6  mem_peak=110.4M  vram_peak=0
+end    par     tests/path2_web/test_params_files.py  status=ok  sec=1.6  mem_peak=109.6M  vram_peak=0
+start  par     tests/path2_web/test_scan_params_files.py  cap=1.0G  vram_pred=0  cpu_pred=1.71  cpu_free=20.9  running=7
+start  par     tests/path2_web/test_annotation_revision.py  cap=1.0G  vram_pred=0  cpu_pred=1.94  cpu_free=20.9  running=8
+end    par     tests/path2_web/test_scans_route_flat.py  status=ok  sec=1.6  mem_peak=105.8M  vram_peak=0
+end    par     tests/path2_web/test_symbols.py  status=ok  sec=1.5  mem_peak=104.9M  vram_peak=0
+start  par     tests/path2_web/test_debug_env_injection.py  cap=1.0G  vram_pred=0  cpu_pred=1.84  cpu_free=20.9  running=7
+start  par     tests/path2_web/test_diagnose_anchor_kind_env.py  cap=1.0G  vram_pred=0  cpu_pred=2.06  cpu_free=20.9  running=8
+end    par     tests/test_implementation_board.py  status=ok  sec=1.8  mem_peak=57.4M  vram_peak=0
+start  par     tests/path2_web/test_diagnose_finally_pop.py  cap=1.0G  vram_pred=0  cpu_pred=2.1  cpu_free=20.7  running=8
+end    par     tests/path2/dag/test_child_selector_fuzz.py  status=ok  sec=1.8  mem_peak=47.3M  vram_peak=0
+start  par     tests/path2_web/test_diagnose_pass_count.py  cap=1.0G  vram_pred=0  cpu_pred=2.31  cpu_free=20.7  running=8
+end    par     tests/path2_web/test_params_save.py  status=ok  sec=1.6  mem_peak=107.4M  vram_peak=0
+end    par     tests/path2_web/test_annotation_revision.py  status=ok  sec=1.4  mem_peak=84.2M  vram_peak=0
+start  par     tests/path2_web/test_peaks.py  cap=1.0G  vram_pred=0  cpu_pred=2.73  cpu_free=20.7  running=7
+start  par     tests/path2_web/test_preview_diagnose_override.py  cap=1.0G  vram_pred=0  cpu_pred=2.19  cpu_free=20.7  running=8
+end    par     tests/path2_web/test_scan_params_files.py  status=ok  sec=1.7  mem_peak=85.5M  vram_peak=0
+end    par     tests/path2_web/test_debug_env_injection.py  status=ok  sec=1.4  mem_peak=109.4M  vram_peak=0
+start  par     tests/path2_web/test_scan_load_debug_enabled_nodes_backfill.py  cap=1.0G  vram_pred=0  cpu_pred=2.64  cpu_free=20.5  running=7
+start  par     tests/mining/test_sentiment_report.py  cap=1.0G  vram_pred=0  cpu_pred=3.48  cpu_free=20.5  running=8
+end    par     tests/path2_web/test_diagnose_anchor_kind_env.py  status=ok  sec=1.6  mem_peak=109.7M  vram_peak=0
+end    par     tests/path2_web/test_diagnose_finally_pop.py  status=ok  sec=1.4  mem_peak=111.4M  vram_peak=0
+start  par     tests/path2_apps/bottom_burst/test_has_hit.py  cap=1.0G  vram_pred=0  cpu_pred=2.44  cpu_free=20.5  running=7
+start  par     tests/path2_web/test_params_diff.py  cap=1.0G  vram_pred=0  cpu_pred=2.62  cpu_free=20.5  running=8
+end    par     tests/path2_web/test_diagnose_pass_count.py  status=ok  sec=1.4  mem_peak=102.2M  vram_peak=0
+start  par     tests/path2/test_diagnose.py  cap=1.0G  vram_pred=0  cpu_pred=2.17  cpu_free=20.5  running=8
+end    par     tests/path2_web/test_peaks.py  status=ok  sec=1.4  mem_peak=106.6M  vram_peak=0
+end    par     tests/path2_web/test_preview_diagnose_override.py  status=ok  sec=1.3  mem_peak=107.1M  vram_peak=0
+start  par     tests/path2_apps/bottom_burst/test_dag_spec.py  cap=1.0G  vram_pred=0  cpu_pred=0.22  cpu_free=20.2  running=7
+start  par     tests/path2_web/test_annotation_store.py  cap=1.0G  vram_pred=0  cpu_pred=2.11  cpu_free=20.2  running=8
+end    par     tests/path2_web/test_scan_load_debug_enabled_nodes_backfill.py  status=ok  sec=1.4  mem_peak=104.1M  vram_peak=0
+start  par     tests/path2_web/test_feature_checks.py  cap=1.0G  vram_pred=0  cpu_pred=2.59  cpu_free=20.2  running=8
+end    par     tests/mining/test_sentiment_report.py  status=ok  sec=1.6  mem_peak=120.6M  vram_peak=0
+end    par     tests/path2_apps/bottom_burst/test_has_hit.py  status=ok  sec=1.4  mem_peak=81.8M  vram_peak=0
+end    par     tests/path2/test_diagnose.py  status=ok  sec=1.1  mem_peak=41.7M  vram_peak=0
+start  par     tests/path2_web/test_mapping.py  cap=1.0G  vram_pred=0  cpu_pred=2.31  cpu_free=20.2  running=6
+start  par     tests/path2_web/test_sample_clipping.py  cap=1.0G  vram_pred=0  cpu_pred=1.95  cpu_free=20.2  running=7
+start  par     tests/path2_web/test_tip_text.py  cap=1.0G  vram_pred=0  cpu_pred=2.94  cpu_free=20.2  running=8
+end    par     tests/path2_web/test_params_diff.py  status=ok  sec=1.6  mem_peak=85.2M  vram_peak=0
+start  par     tests/path2_web/test_feature_write.py  cap=1.0G  vram_pred=0  cpu_pred=2.9  cpu_free=19.4  running=8
+end    par     tests/path2_apps/bottom_burst/test_dag_spec.py  status=ok  sec=1.2  mem_peak=86.2M  vram_peak=0
+end    par     tests/path2_web/test_annotation_store.py  status=ok  sec=1.1  mem_peak=89.4M  vram_peak=0
+start  par     tests/path2_web/test_scan_params_override.py  cap=1.0G  vram_pred=0  cpu_pred=1.72  cpu_free=19.4  running=7
+start  par     tests/path2_web/test_serialize.py  cap=1.0G  vram_pred=0  cpu_pred=2.35  cpu_free=19.4  running=8
+end    par     tests/path2_web/test_feature_checks.py  status=ok  sec=1.2  mem_peak=71.8M  vram_peak=0
+start  par     tests/path2/test_eval.py  cap=1.0G  vram_pred=0  cpu_pred=0.27  cpu_free=19.4  running=8
+end    par     tests/path2_web/test_sample_clipping.py  status=ok  sec=1.1  mem_peak=34.5M  vram_peak=0
+start  par     tests/path2/test_eval_M_param.py  cap=1.0G  vram_pred=0  cpu_pred=3.12  cpu_free=19.4  running=8
+end    par     tests/path2_web/test_mapping.py  status=ok  sec=1.4  mem_peak=106.0M  vram_peak=0
+end    par     tests/path2_web/test_tip_text.py  status=ok  sec=1.4  mem_peak=107.6M  vram_peak=0
+end    par     tests/path2_web/test_feature_write.py  status=ok  sec=1.1  mem_peak=91.8M  vram_peak=0
+start  par     tests/path2_apps/bb_v1/test_bb_v1.py  cap=1.0G  vram_pred=0  cpu_pred=2.9  cpu_free=19.2  running=6
+start  par     tests/path2_apps/new_step/test_dag_spec.py  cap=1.0G  vram_pred=0  cpu_pred=2.7  cpu_free=19.2  running=7
+start  par     tests/path2_apps/new_step/test_has_hit.py  cap=1.0G  vram_pred=0  cpu_pred=0.18  cpu_free=19.2  running=8
+end    par     tests/path2_web/test_serialize.py  status=ok  sec=1.0  mem_peak=86.4M  vram_peak=0
+start  par     tests/path2_apps/new_step/test_params.py  cap=1.0G  vram_pred=0  cpu_pred=3.25  cpu_free=19.2  running=8
+end    par     tests/path2/test_eval.py  status=ok  sec=1.0  mem_peak=35.7M  vram_peak=0
+start  par     tests/path2_apps/new_step/test_plateau.py  cap=1.0G  vram_pred=0  cpu_pred=2.71  cpu_free=19.2  running=8
+end    par     tests/path2_web/test_scan_params_override.py  status=ok  sec=1.5  mem_peak=89.4M  vram_peak=0
+end    par     tests/path2/test_eval_M_param.py  status=ok  sec=1.0  mem_peak=11.1M  vram_peak=0
+start  par     tests/path2_apps/test_bo_only.py  cap=1.0G  vram_pred=0  cpu_pred=3.41  cpu_free=19.2  running=7
+start  par     tests/path2_apps/test_params_base.py  cap=1.0G  vram_pred=0  cpu_pred=2.82  cpu_free=19.2  running=8
+end    par     tests/path2_web/test_annotation_ledger.py  status=ok  sec=11.3  mem_peak=97.3M  vram_peak=0
+end    par     tests/path2_apps/bb_v1/test_bb_v1.py  status=known  sec=1.0  mem_peak=86.5M  vram_peak=0
+end    par     tests/path2_apps/new_step/test_dag_spec.py  status=ok  sec=1.0  mem_peak=86.4M  vram_peak=0
+end    par     tests/path2_apps/new_step/test_has_hit.py  status=ok  sec=0.9  mem_peak=86.4M  vram_peak=0
+start  par     tests/path2_web/test_annotation_changes.py  cap=1.0G  vram_pred=0  cpu_pred=2.58  cpu_free=18.0  running=5
+start  par     tests/path2_web/test_annotation_grouping_fixture.py  cap=1.0G  vram_pred=0  cpu_pred=1.97  cpu_free=18.0  running=6
+start  par     tests/path2_web/test_annotation_match.py  cap=1.0G  vram_pred=0  cpu_pred=0.92  cpu_free=18.0  running=7
+start  par     tests/path2_web/test_scan_filters.py  cap=1.0G  vram_pred=0  cpu_pred=0.27  cpu_free=18.0  running=8
+end    par     tests/path2_apps/new_step/test_params.py  status=ok  sec=1.0  mem_peak=80.7M  vram_peak=0
+start  par     tests/path2_web/test_annotation_look_generic.py  cap=1.0G  vram_pred=0  cpu_pred=2.04  cpu_free=18.0  running=8
+end    par     tests/path2_apps/new_step/test_plateau.py  status=ok  sec=1.2  mem_peak=53.4M  vram_peak=0
+end    par     tests/path2_apps/test_bo_only.py  status=ok  sec=1.0  mem_peak=16.5M  vram_peak=0
+end    par     tests/path2_apps/test_params_base.py  status=ok  sec=1.0  mem_peak=14.3M  vram_peak=0
+start  par     tests/path2_web/test_annotation_look_where.py  cap=1.0G  vram_pred=0  cpu_pred=1.8  cpu_free=18.0  running=6
+start  par     tests/path2_web/test_annotation_mentions.py  cap=1.0G  vram_pred=0  cpu_pred=2.31  cpu_free=18.0  running=7
+start  par     tests/path2_web/test_annotation_plan_marks.py  cap=1.0G  vram_pred=0  cpu_pred=3.19  cpu_free=18.0  running=8
+end    par     tests/path2_web/test_annotation_changes.py  status=ok  sec=1.0  mem_peak=89.1M  vram_peak=0
+end    par     tests/path2_web/test_annotation_grouping_fixture.py  status=ok  sec=1.0  mem_peak=-  vram_peak=0
+start  par     tests/path2_web/test_config.py  cap=1.0G  vram_pred=0  cpu_pred=0.33  cpu_free=16.7  running=7
+start  par     tests/path2_web/test_diagnose_instance_key.py  cap=1.0G  vram_pred=0  cpu_pred=1.78  cpu_free=16.7  running=8
+end    par     tests/path2_web/test_annotation_match.py  status=ok  sec=1.2  mem_peak=88.9M  vram_peak=0
+end    par     tests/path2_web/test_scan_filters.py  status=ok  sec=1.2  mem_peak=88.8M  vram_peak=0
+start  par     tests/path2_web/test_discovery.py  cap=1.0G  vram_pred=0  cpu_pred=1.71  cpu_free=16.7  running=7
+start  par     tests/path2_web/test_gate_collector_multistream.py  cap=1.0G  vram_pred=0  cpu_pred=0.32  cpu_free=16.7  running=8
+end    par     tests/path2_web/test_annotation_look_generic.py  status=ok  sec=1.2  mem_peak=75.6M  vram_peak=0
+start  par     tests/path2_web/test_params_dict.py  cap=1.0G  vram_pred=0  cpu_pred=2.37  cpu_free=16.7  running=8
+end    par     tests/path2_web/test_annotation_look_where.py  status=ok  sec=1.0  mem_peak=15.4M  vram_peak=0
+end    par     tests/path2_web/test_annotation_mentions.py  status=ok  sec=1.0  mem_peak=13.5M  vram_peak=0
+start  par     tests/path2_web/test_pattern_write.py  cap=1.0G  vram_pred=0  cpu_pred=0.3  cpu_free=16.7  running=7
+start  par     tests/path2_web/test_scan_flat_naming.py  cap=1.0G  vram_pred=0  cpu_pred=2.49  cpu_free=16.7  running=8
+end    par     tests/path2_web/test_annotation_plan_marks.py  status=ok  sec=1.2  mem_peak=8.4M  vram_peak=0
+end    par     tests/path2_web/test_config.py  status=ok  sec=1.0  mem_peak=87.1M  vram_peak=0
+start  par     tests/path2_web/test_scan_multi_pattern.py  cap=1.0G  vram_pred=0  cpu_pred=0.35  cpu_free=15.9  running=7
+start  par     tests/path2_web/test_serialize_materialize_keys.py  cap=1.0G  vram_pred=0  cpu_pred=0.09  cpu_free=15.9  running=8
+end    par     tests/path2_web/test_diagnose_instance_key.py  status=ok  sec=1.2  mem_peak=86.2M  vram_peak=0
+end    par     tests/path2_web/test_discovery.py  status=ok  sec=1.0  mem_peak=79.8M  vram_peak=0
+end    par     tests/path2_web/test_gate_collector_multistream.py  status=ok  sec=1.0  mem_peak=85.5M  vram_peak=0
+start  par     tests/path2_web/test_serialize_multi.py  cap=1.0G  vram_pred=0  cpu_pred=1.65  cpu_free=15.9  running=6
+start  par     tests/path2_web/test_serialize_multistream.py  cap=1.0G  vram_pred=0  cpu_pred=1.69  cpu_free=15.9  running=7
+start  par     tests/path2_web/test_serialize_pk.py  cap=1.0G  vram_pred=0  cpu_pred=0.01  cpu_free=15.9  running=8
+end    par     tests/path2_web/test_params_dict.py  status=ok  sec=1.0  mem_peak=53.4M  vram_peak=0
+start  par     tests/path2_web/test_serialize_price_filter.py  cap=1.0G  vram_pred=0  cpu_pred=1.0  cpu_free=15.9  running=8
+end    par     tests/path2_web/test_pattern_write.py  status=ok  sec=1.0  mem_peak=17.9M  vram_peak=0
+end    par     tests/path2_web/test_scan_flat_naming.py  status=ok  sec=1.0  mem_peak=10.4M  vram_peak=0
+start  par     tests/path2_web/test_serialize_tbseg.py  cap=1.0G  vram_pred=0  cpu_pred=2.07  cpu_free=15.9  running=7
+start  par     tests/path2_web/test_snapshot_fingerprint.py  cap=1.0G  vram_pred=0  cpu_pred=0.22  cpu_free=15.9  running=8
+end    par     tests/path2_web/test_scan_multi_pattern.py  status=ok  sec=1.2  mem_peak=91.1M  vram_peak=0
+end    par     tests/path2_web/test_serialize_materialize_keys.py  status=ok  sec=1.2  mem_peak=87.0M  vram_peak=0
+start  par     tests/path2_web/test_stock_pool.py  cap=1.0G  vram_pred=0  cpu_pred=0.35  cpu_free=14.6  running=7
+start  par     tests/path2_web/test_subcheck_helpers.py  cap=1.0G  vram_pred=0  cpu_pred=0.17  cpu_free=14.6  running=8
+end    par     tests/path2_web/test_serialize_multi.py  status=ok  sec=1.2  mem_peak=86.8M  vram_peak=0
+end    par     tests/path2_web/test_serialize_multistream.py  status=ok  sec=1.2  mem_peak=78.4M  vram_peak=0
+end    par     tests/path2_web/test_serialize_pk.py  status=ok  sec=1.1  mem_peak=79.8M  vram_peak=0
+end    par     tests/path2_web/test_serialize_price_filter.py  status=ok  sec=0.9  mem_peak=44.2M  vram_peak=0
+start  par     tests/path2/atoms/test_throwback_v2.py  cap=1.0G  vram_pred=0  cpu_pred=0.18  cpu_free=14.6  running=5
+start  par     tests/path2/atoms/test_trend.py  cap=1.0G  vram_pred=0  cpu_pred=3.42  cpu_free=14.6  running=6
+start  par     tests/path2/dag/test_nodespec_normalize.py  cap=1.0G  vram_pred=0  cpu_pred=2.85  cpu_free=14.6  running=7
+start  par     tests/path2/dag/test_spec_streams_bound.py  cap=1.0G  vram_pred=0  cpu_pred=0.17  cpu_free=14.6  running=8
+end    par     tests/path2_web/test_serialize_tbseg.py  status=known  sec=1.0  mem_peak=13.7M  vram_peak=0
+end    par     tests/path2_web/test_snapshot_fingerprint.py  status=ok  sec=1.0  mem_peak=12.1M  vram_peak=0
+start  par     tests/path2/test_reify_witness.py  cap=1.0G  vram_pred=0  cpu_pred=1.89  cpu_free=14.6  running=7
+start  par     tests/path2/test_run_streams.py  cap=1.0G  vram_pred=0  cpu_pred=3.25  cpu_free=14.6  running=8
+end    par     tests/path2_web/test_stock_pool.py  status=ok  sec=1.0  mem_peak=87.2M  vram_peak=0
+end    par     tests/path2_web/test_subcheck_helpers.py  status=ok  sec=1.0  mem_peak=86.4M  vram_peak=0
+start  par     tests/path2_apps/bottom_burst/test_eval_meta.py  cap=1.0G  vram_pred=0  cpu_pred=0.26  cpu_free=14.1  running=7
+start  par     tests/path2_web/test_diagnose.py  cap=1.0G  vram_pred=0  cpu_pred=2.03  cpu_free=14.1  running=8
+end    par     tests/path2/atoms/test_throwback_v2.py  status=known  sec=1.0  mem_peak=72.2M  vram_peak=0
+end    par     tests/path2/dag/test_nodespec_normalize.py  status=ok  sec=1.0  mem_peak=44.2M  vram_peak=0
+start  par     tests/path2_web/test_scan_params_snapshot.py  cap=1.0G  vram_pred=0  cpu_pred=2.71  cpu_free=14.1  running=7
+start  par     tests/path2/atoms/test_burst.py  cap=1.0G  vram_pred=0  cpu_pred=0.08  cpu_free=14.1  running=8
+end    par     tests/path2/atoms/test_trend.py  status=ok  sec=1.3  mem_peak=45.2M  vram_peak=0
+end    par     tests/path2/dag/test_spec_streams_bound.py  status=ok  sec=1.2  mem_peak=39.3M  vram_peak=0
+end    par     tests/path2/test_run_streams.py  status=ok  sec=1.0  mem_peak=6.2M  vram_peak=0
+start  par     tests/scripts/test_scan_top_miss.py  cap=1.0G  vram_pred=0  cpu_pred=5.87  cpu_free=14.1  running=6
+start  par     tests/test_e2e_suite_manifest.py  cap=1.0G  vram_pred=0  cpu_pred=0.92  cpu_free=14.1  running=7
+start  par     tests/path2/atoms/test_burst_on_gate.py  cap=1.0G  vram_pred=0  cpu_pred=0.08  cpu_free=14.1  running=8
+end    par     tests/path2/test_reify_witness.py  status=ok  sec=1.3  mem_peak=7.6M  vram_peak=0
+end    par     tests/path2_apps/bottom_burst/test_eval_meta.py  status=ok  sec=0.8  mem_peak=86.7M  vram_peak=0
+start  par     tests/test_wayfinder_board.py  cap=1.0G  vram_pred=0  cpu_pred=0.39  cpu_free=13.7  running=7
+start  par     tests/path2/atoms/test_breakout_multistream.py  cap=1.0G  vram_pred=0  cpu_pred=1.58  cpu_free=13.7  running=8
+end    par     tests/path2_web/test_diagnose.py  status=ok  sec=1.1  mem_peak=86.0M  vram_peak=0
+start  par     tests/path2/atoms/test_distribution.py  cap=1.0G  vram_pred=0  cpu_pred=0.06  cpu_free=13.7  running=8
+end    par     tests/path2_web/test_scan_params_snapshot.py  status=ok  sec=1.1  mem_peak=63.5M  vram_peak=0
+end    par     tests/path2/atoms/test_burst.py  status=ok  sec=1.0  mem_peak=45.8M  vram_peak=0
+end    par     tests/path2/atoms/test_burst_on_gate.py  status=ok  sec=0.8  mem_peak=13.7M  vram_peak=0
+start  par     tests/path2/atoms/test_bo_on_gate.py  cap=1.0G  vram_pred=0  cpu_pred=3.17  cpu_free=13.7  running=6
+start  par     tests/path2/atoms/test_drought_floor.py  cap=1.0G  vram_pred=0  cpu_pred=0.35  cpu_free=13.7  running=7
+start  par     tests/path2/atoms/test_peak_event.py  cap=1.0G  vram_pred=0  cpu_pred=0.04  cpu_free=13.7  running=8
+end    par     tests/scripts/test_scan_top_miss.py  status=ok  sec=1.3  mem_peak=136.3M  vram_peak=0
+end    par     tests/test_e2e_suite_manifest.py  status=ok  sec=1.3  mem_peak=63.7M  vram_peak=0
+end    par     tests/path2/atoms/test_breakout_multistream.py  status=ok  sec=1.0  mem_peak=85.2M  vram_peak=0
+start  par     tests/path2/atoms/test_breakout_detector.py  cap=1.0G  vram_pred=0  cpu_pred=2.34  cpu_free=14.4  running=6
+start  par     tests/path2/atoms/test_burst_filter_params.py  cap=1.0G  vram_pred=0  cpu_pred=2.15  cpu_free=14.4  running=7
+start  par     tests/path2/atoms/test_gate_failure_contract.py  cap=1.0G  vram_pred=0  cpu_pred=2.92  cpu_free=14.4  running=8
+end    par     tests/test_wayfinder_board.py  status=ok  sec=1.3  mem_peak=49.4M  vram_peak=0
+end    par     tests/path2/atoms/test_distribution.py  status=ok  sec=1.0  mem_peak=83.7M  vram_peak=0
+start  par     tests/path2/atoms/test_platform.py  cap=1.0G  vram_pred=0  cpu_pred=0.42  cpu_free=14.4  running=7
+start  par     tests/path2/atoms/test_throwback_v0_burst_anchor.py  cap=1.0G  vram_pred=0  cpu_pred=0.24  cpu_free=14.4  running=8
+end    par     tests/path2/atoms/test_bo_on_gate.py  status=ok  sec=1.1  mem_peak=46.1M  vram_peak=0
+end    par     tests/path2/atoms/test_drought_floor.py  status=ok  sec=1.0  mem_peak=44.7M  vram_peak=0
+end    par     tests/path2/atoms/test_peak_event.py  status=ok  sec=1.0  mem_peak=36.5M  vram_peak=0
+start  par     tests/path2/atoms/test_throwback_v1_dag_integration.py  cap=1.0G  vram_pred=0  cpu_pred=3.74  cpu_free=14.4  running=6
+start  par     tests/path2/atoms/test_throwback_v1_machine.py  cap=1.0G  vram_pred=0  cpu_pred=1.97  cpu_free=14.4  running=7
+start  par     tests/path2/calc/test_volume.py  cap=1.0G  vram_pred=0  cpu_pred=0.45  cpu_free=14.4  running=8
+end    par     tests/path2/atoms/test_breakout_detector.py  status=ok  sec=0.9  mem_peak=-  vram_peak=0
+start  par     tests/path2/dag/test_diagnose_anchor_ok.py  cap=1.0G  vram_pred=0  cpu_pred=0.08  cpu_free=13.8  running=8
+end    par     tests/path2/atoms/test_burst_filter_params.py  status=ok  sec=1.1  mem_peak=86.2M  vram_peak=0
+end    par     tests/path2/atoms/test_gate_failure_contract.py  status=ok  sec=1.0  mem_peak=86.9M  vram_peak=0
+start  par     tests/path2/calc/test_atr_equivalence.py  cap=1.0G  vram_pred=0  cpu_pred=2.16  cpu_free=13.8  running=7
+start  par     tests/path2/calc/test_ma.py  cap=1.0G  vram_pred=0  cpu_pred=3.34  cpu_free=13.8  running=8
+end    par     tests/path2/atoms/test_platform.py  status=ok  sec=1.1  mem_peak=76.7M  vram_peak=0
+end    par     tests/path2/atoms/test_throwback_v0_burst_anchor.py  status=ok  sec=1.0  mem_peak=84.9M  vram_peak=0
+start  par     tests/path2/dag/test_gate_failure_code_location.py  cap=1.0G  vram_pred=0  cpu_pred=0.04  cpu_free=13.8  running=7
+start  par     tests/path2/dag/test_solve_where_combinators.py  cap=1.0G  vram_pred=0  cpu_pred=0.21  cpu_free=13.8  running=8
+end    par     tests/path2/atoms/test_throwback_v1_dag_integration.py  status=ok  sec=1.0  mem_peak=43.3M  vram_peak=0
+end    par     tests/path2/calc/test_volume.py  status=ok  sec=1.0  mem_peak=27.9M  vram_peak=0
+start  par     tests/path2/calc/test_measure.py  cap=1.0G  vram_pred=0  cpu_pred=3.53  cpu_free=13.8  running=7
+start  par     tests/path2/dag/test_topology_produced_by.py  cap=1.0G  vram_pred=0  cpu_pred=0.14  cpu_free=13.8  running=8
+end    par     tests/path2/atoms/test_throwback_v1_machine.py  status=ok  sec=1.3  mem_peak=27.7M  vram_peak=0
+end    par     tests/path2/dag/test_diagnose_anchor_ok.py  status=ok  sec=1.0  mem_peak=-  vram_peak=0
+start  par     tests/path2/calc/test_rolling.py  cap=1.0G  vram_pred=0  cpu_pred=2.62  cpu_free=13.2  running=7
+start  par     tests/path2/stdlib/test_app.py  cap=1.0G  vram_pred=0  cpu_pred=0.61  cpu_free=13.2  running=8
+end    par     tests/path2/calc/test_atr_equivalence.py  status=ok  sec=1.0  mem_peak=84.4M  vram_peak=0
+end    par     tests/path2/calc/test_ma.py  status=ok  sec=1.0  mem_peak=84.2M  vram_peak=0
+start  par     tests/path2/dag/test_anchor_same_span_disambiguation.py  cap=1.0G  vram_pred=0  cpu_pred=2.82  cpu_free=13.2  running=7
+start  par     tests/path2/dag/test_ref_ids_field.py  cap=1.0G  vram_pred=0  cpu_pred=2.86  cpu_free=13.2  running=8
+end    par     tests/path2/dag/test_gate_failure_code_location.py  status=ok  sec=1.0  mem_peak=76.5M  vram_peak=0
+end    par     tests/path2/dag/test_solve_where_combinators.py  status=ok  sec=1.0  mem_peak=83.3M  vram_peak=0
+start  par     tests/path2/stdlib/test_templates.py  cap=1.0G  vram_pred=0  cpu_pred=0.43  cpu_free=13.2  running=7
+start  par     tests/path2_apps/new_step/test_eval_meta.py  cap=1.0G  vram_pred=0  cpu_pred=0.01  cpu_free=13.2  running=8
+end    par     tests/path2/calc/test_measure.py  status=ok  sec=1.0  mem_peak=38.1M  vram_peak=0
+end    par     tests/path2/dag/test_topology_produced_by.py  status=ok  sec=1.0  mem_peak=33.6M  vram_peak=0
+start  par     tests/path2/dag/test_spec_normalize.py  cap=1.0G  vram_pred=0  cpu_pred=2.81  cpu_free=13.2  running=7
+start  par     tests/path2/test_calc_atr.py  cap=1.0G  vram_pred=0  cpu_pred=0.33  cpu_free=13.2  running=8
+end    par     tests/path2/calc/test_rolling.py  status=ok  sec=1.0  mem_peak=-  vram_peak=-
+start  par     tests/path2/test_multistream_end_to_end.py  cap=1.0G  vram_pred=0  cpu_pred=2.92  cpu_free=12.4  running=8
+end    par     tests/path2/stdlib/test_app.py  status=ok  sec=1.2  mem_peak=85.1M  vram_peak=0
+end    par     tests/path2/dag/test_anchor_same_span_disambiguation.py  status=ok  sec=1.0  mem_peak=86.0M  vram_peak=0
+start  par     tests/path2_apps/bottom_burst/test_params.py  cap=1.0G  vram_pred=0  cpu_pred=0.38  cpu_free=12.4  running=7
+start  par     tests/path2_apps/test_params_base_from_yaml_msg.py  cap=1.0G  vram_pred=0  cpu_pred=2.17  cpu_free=12.4  running=8
+end    par     tests/path2/dag/test_ref_ids_field.py  status=ok  sec=1.2  mem_peak=85.3M  vram_peak=0
+end    par     tests/path2/stdlib/test_templates.py  status=ok  sec=1.0  mem_peak=82.7M  vram_peak=0
+end    par     tests/path2_apps/new_step/test_eval_meta.py  status=ok  sec=1.0  mem_peak=72.3M  vram_peak=0
+start  par     tests/path2_apps/bottom_burst/test_monkeypatch_compat.py  cap=1.0G  vram_pred=0  cpu_pred=3.41  cpu_free=12.4  running=6
+start  par     tests/path2_web/test_annotation_name_history.py  cap=1.0G  vram_pred=0  cpu_pred=0.38  cpu_free=12.4  running=7
+start  par     tests/path2/dag/test_engine_annotate.py  cap=1.0G  vram_pred=0  cpu_pred=0.01  cpu_free=12.4  running=8
+end    par     tests/path2/dag/test_spec_normalize.py  status=ok  sec=1.0  mem_peak=36.9M  vram_peak=0
+end    par     tests/path2/test_calc_atr.py  status=ok  sec=1.0  mem_peak=34.2M  vram_peak=0
+start  par     tests/path2_web/test_annotation_blind_editor.py  cap=1.0G  vram_pred=0  cpu_pred=2.0  cpu_free=12.4  running=7
+start  par     tests/path2_web/test_data.py  cap=1.0G  vram_pred=0  cpu_pred=0.11  cpu_free=12.4  running=8
+end    par     tests/path2/test_multistream_end_to_end.py  status=ok  sec=1.0  mem_peak=-  vram_peak=0
+start  par     tests/path2_web/test_annotation_cut_check.py  cap=1.0G  vram_pred=0  cpu_pred=3.31  cpu_free=12.4  running=8
+end    par     tests/path2_apps/bottom_burst/test_params.py  status=ok  sec=1.0  mem_peak=86.2M  vram_peak=0
+end    par     tests/path2_apps/test_params_base_from_yaml_msg.py  status=ok  sec=1.0  mem_peak=86.2M  vram_peak=0
+end    par     tests/path2/dag/test_engine_annotate.py  status=ok  sec=0.7  mem_peak=46.2M  vram_peak=0
+start  par     tests/path2_web/test_annotation_store_mentions.py  cap=1.0G  vram_pred=0  cpu_pred=1.72  cpu_free=12.4  running=6
+start  par     tests/path2_web/test_feature_definition.py  cap=1.0G  vram_pred=0  cpu_pred=0.36  cpu_free=12.4  running=7
+start  par     tests/path2_web/test_serialize_debug_enabled_nodes.py  cap=1.0G  vram_pred=0  cpu_pred=0.12  cpu_free=12.4  running=8
+end    par     tests/path2_apps/bottom_burst/test_monkeypatch_compat.py  status=ok  sec=1.0  mem_peak=83.6M  vram_peak=0
+end    par     tests/path2_web/test_annotation_name_history.py  status=ok  sec=1.0  mem_peak=83.1M  vram_peak=0
+start  par     tests/path2_web/test_annotation_heads.py  cap=1.0G  vram_pred=0  cpu_pred=3.54  cpu_free=12.4  running=7
+start  par     tests/path2/atoms/test_throwback_v1_detector.py  cap=1.0G  vram_pred=0  cpu_pred=0.26  cpu_free=12.4  running=8
+end    par     tests/path2_web/test_annotation_blind_editor.py  status=ok  sec=1.0  mem_peak=32.8M  vram_peak=0
+end    par     tests/path2_web/test_data.py  status=ok  sec=1.0  mem_peak=33.6M  vram_peak=0
+start  par     tests/path2_web/test_gate_collector_node_id.py  cap=1.0G  vram_pred=0  cpu_pred=2.27  cpu_free=12.4  running=7
+start  par     tests/path2/test_dogfood_detectors.py  cap=1.0G  vram_pred=0  cpu_pred=0.43  cpu_free=12.4  running=8
+end    par     tests/path2_web/test_annotation_cut_check.py  status=ok  sec=1.0  mem_peak=-  vram_peak=0
+start  par     tests/path2_web/test_causal_gate.py  cap=1.0G  vram_pred=0  cpu_pred=3.44  cpu_free=12.2  running=8
+end    par     tests/path2_web/test_annotation_store_mentions.py  status=ok  sec=1.1  mem_peak=88.3M  vram_peak=0
+end    par     tests/path2_web/test_feature_definition.py  status=ok  sec=1.0  mem_peak=86.1M  vram_peak=0
+end    par     tests/path2_web/test_serialize_debug_enabled_nodes.py  status=ok  sec=1.0  mem_peak=85.9M  vram_peak=0
+start  par     tests/path2_web/test_discovery_eval_meta_required.py  cap=1.0G  vram_pred=0  cpu_pred=0.24  cpu_free=12.2  running=6
+start  par     tests/path2/dag/test_engine_fuzz.py  cap=1.0G  vram_pred=0  cpu_pred=0.41  cpu_free=12.2  running=7
+start  par     tests/path2/dag/test_exit_filter.py  cap=1.0G  vram_pred=0  cpu_pred=0.09  cpu_free=12.2  running=8
+end    par     tests/path2/atoms/test_throwback_v1_detector.py  status=ok  sec=1.0  mem_peak=67.4M  vram_peak=0
+start  par     tests/path2/dag/test_rel_miss_reasons.py  cap=1.0G  vram_pred=0  cpu_pred=0.11  cpu_free=12.2  running=8
+end    par     tests/path2_web/test_annotation_heads.py  status=ok  sec=1.3  mem_peak=55.5M  vram_peak=0
+end    par     tests/path2_web/test_gate_collector_node_id.py  status=ok  sec=1.0  mem_peak=27.2M  vram_peak=0
+end    par     tests/path2/test_dogfood_detectors.py  status=ok  sec=1.0  mem_peak=24.4M  vram_peak=0
+start  par     tests/path2_web/test_data_rv.py  cap=1.0G  vram_pred=0  cpu_pred=3.1  cpu_free=12.2  running=6
+start  par     tests/path2_web/test_serialize_hit_fp.py  cap=1.0G  vram_pred=0  cpu_pred=2.9  cpu_free=12.2  running=7
+start  par     tests/path2/dag/test_shared_stream_fuzz.py  cap=1.0G  vram_pred=0  cpu_pred=0.09  cpu_free=12.2  running=8
+end    par     tests/path2_web/test_causal_gate.py  status=ok  sec=1.1  mem_peak=-  vram_peak=0
+start  par     tests/path2/atoms/test_throwback_v4.py  cap=1.0G  vram_pred=0  cpu_pred=3.39  cpu_free=12.2  running=8
+end    par     tests/path2_web/test_discovery_eval_meta_required.py  status=ok  sec=1.1  mem_peak=87.1M  vram_peak=0
+end    par     tests/path2/dag/test_engine_fuzz.py  status=ok  sec=1.0  mem_peak=47.1M  vram_peak=0
+end    par     tests/path2/dag/test_exit_filter.py  status=ok  sec=1.0  mem_peak=85.4M  vram_peak=0
+start  par     tests/path2/dag/test_solve_c1_off_dup_event_id.py  cap=1.0G  vram_pred=0  cpu_pred=0.48  cpu_free=12.2  running=6
+start  par     tests/path2/dag/test_engine_strict.py  cap=1.0G  vram_pred=0  cpu_pred=0.39  cpu_free=12.2  running=7
+start  par     tests/path2/dag/test_reify_kind_aware.py  cap=1.0G  vram_pred=0  cpu_pred=0.61  cpu_free=12.2  running=8
+end    par     tests/path2/dag/test_rel_miss_reasons.py  status=ok  sec=1.1  mem_peak=66.2M  vram_peak=0
+end    par     tests/path2_web/test_data_rv.py  status=ok  sec=0.9  mem_peak=33.9M  vram_peak=0
+end    par     tests/path2_web/test_serialize_hit_fp.py  status=ok  sec=0.8  mem_peak=25.1M  vram_peak=0
+start  par     tests/path2/dag/test_engine_multistream.py  cap=1.0G  vram_pred=0  cpu_pred=2.85  cpu_free=12.2  running=6
+start  par     tests/path2_web/test_annotation_membership.py  cap=1.0G  vram_pred=0  cpu_pred=3.41  cpu_free=12.2  running=7
+start  par     tests/path2/dag/test_translate_refs_nested.py  cap=1.0G  vram_pred=0  cpu_pred=0.51  cpu_free=12.2  running=8
+end    par     tests/path2/dag/test_shared_stream_fuzz.py  status=ok  sec=1.1  mem_peak=8.1M  vram_peak=0
+end    par     tests/path2/dag/test_solve_c1_off_dup_event_id.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+end    par     tests/path2/dag/test_engine_strict.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+start  par     tests/path2/dag/test_anchor_ok.py  cap=1.0G  vram_pred=0  cpu_pred=0.85  cpu_free=12.2  running=6
+start  par     tests/path2/dag/test_gate_failure_stream.py  cap=1.0G  vram_pred=0  cpu_pred=0.33  cpu_free=12.5  running=7
+start  par     tests/path2/dag/test_where.py  cap=1.0G  vram_pred=0  cpu_pred=0.3  cpu_free=12.5  running=8
+end    par     tests/path2/atoms/test_throwback_v4.py  status=known  sec=1.1  mem_peak=-  vram_peak=0
+end    par     tests/path2/dag/test_reify_kind_aware.py  status=ok  sec=0.8  mem_peak=88.8M  vram_peak=0
+end    par     tests/path2/dag/test_translate_refs_nested.py  status=ok  sec=0.5  mem_peak=43.7M  vram_peak=0
+start  par     tests/path2_web/test_head_block_examples.py  cap=1.0G  vram_pred=0  cpu_pred=2.69  cpu_free=12.5  running=6
+start  par     tests/path2/dag/test_c1_off_leaf_fuzz.py  cap=1.0G  vram_pred=0  cpu_pred=0.92  cpu_free=12.5  running=7
+start  par     tests/path2/dag/test_edges.py  cap=1.0G  vram_pred=0  cpu_pred=0.61  cpu_free=12.5  running=8
+end    par     tests/path2/dag/test_engine_multistream.py  status=ok  sec=0.9  mem_peak=61.8M  vram_peak=0
+end    par     tests/path2/dag/test_anchor_ok.py  status=ok  sec=0.6  mem_peak=4.5M  vram_peak=0
+end    par     tests/path2/dag/test_gate_failure_stream.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+end    par     tests/path2/dag/test_where.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+start  par     tests/path2/atoms/test_breakout_dataclasses.py  cap=1.0G  vram_pred=0  cpu_pred=3.54  cpu_free=12.5  running=5
+start  par     tests/path2/dag/test_gate_failure.py  cap=1.0G  vram_pred=0  cpu_pred=0.58  cpu_free=12.5  running=6
+start  par     tests/path2/dag/test_nodes_multistream.py  cap=1.0G  vram_pred=0  cpu_pred=0.6  cpu_free=12.5  running=7
+start  par     tests/path2/calc/test_geometry.py  cap=1.0G  vram_pred=0  cpu_pred=0.11  cpu_free=12.5  running=8
+end    par     tests/path2_web/test_annotation_membership.py  status=ok  sec=1.2  mem_peak=45.8M  vram_peak=0
+end    par     tests/path2/dag/test_c1_off_leaf_fuzz.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+end    par     tests/path2/dag/test_edges.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+start  par     tests/path2/calc/test_atr.py  cap=1.0G  vram_pred=0  cpu_pred=2.67  cpu_free=12.5  running=6
+start  par     tests/path2/dag/test_spec.py  cap=1.0G  vram_pred=0  cpu_pred=1.17  cpu_free=12.5  running=7
+start  par     tests/path2/dag/test_spec_multistream.py  cap=1.0G  vram_pred=0  cpu_pred=0.9  cpu_free=12.5  running=8
+end    par     tests/path2_web/test_head_block_examples.py  status=ok  sec=0.9  mem_peak=87.6M  vram_peak=0
+end    par     tests/path2/dag/test_gate_failure.py  status=ok  sec=0.6  mem_peak=46.7M  vram_peak=0
+end    par     tests/path2/dag/test_nodes_multistream.py  status=ok  sec=0.6  mem_peak=46.6M  vram_peak=0
+end    par     tests/path2/calc/test_geometry.py  status=ok  sec=0.5  mem_peak=45.3M  vram_peak=0
+start  par     tests/path2/calc/test_recovery.py  cap=1.0G  vram_pred=0  cpu_pred=3.68  cpu_free=13.2  running=5
+start  par     tests/path2/test_debug_ctx.py  cap=1.0G  vram_pred=0  cpu_pred=0.21  cpu_free=13.2  running=6
+start  par     tests/path2/dag/test_anchor_c1_off_fuzz.py  cap=1.0G  vram_pred=0  cpu_pred=1.01  cpu_free=13.2  running=7
+end    par     tests/path2/atoms/test_breakout_dataclasses.py  status=ok  sec=0.9  mem_peak=67.8M  vram_peak=0
+end    par     tests/path2/dag/test_spec.py  status=ok  sec=0.6  mem_peak=9.6M  vram_peak=0
+end    par     tests/path2/dag/test_spec_multistream.py  status=ok  sec=0.5  mem_peak=4.5M  vram_peak=0
+start  par     tests/path2/calc/test_stability.py  cap=1.0G  vram_pred=0  cpu_pred=4.41  cpu_free=13.2  running=5
+start  par     tests/path2/dag/test_a2_isolated_consumed.py  cap=1.0G  vram_pred=0  cpu_pred=1.02  cpu_free=13.2  running=6
+start  par     tests/path2/dag/test_engine_oracle.py  cap=1.0G  vram_pred=0  cpu_pred=0.12  cpu_free=13.2  running=7
+start  par     tests/path2/test_self_contained.py  cap=1.0G  vram_pred=0  cpu_pred=0.03  cpu_free=13.2  running=8
+end    par     tests/path2/calc/test_atr.py  status=ok  sec=0.9  mem_peak=12.6M  vram_peak=0
+end    par     tests/path2/test_debug_ctx.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+end    par     tests/path2/dag/test_anchor_c1_off_fuzz.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+start  par     tests/path2/dag/test_multilayer.py  cap=1.0G  vram_pred=0  cpu_pred=2.7  cpu_free=13.2  running=6
+start  par     tests/path2/dag/test_child_combinator.py  cap=1.0G  vram_pred=0  cpu_pred=1.14  cpu_free=13.2  running=7
+start  par     tests/path2/test_event.py  cap=1.0G  vram_pred=0  cpu_pred=0.08  cpu_free=13.2  running=8
+end    par     tests/path2/calc/test_recovery.py  status=ok  sec=0.9  mem_peak=-  vram_peak=0
+end    par     tests/path2/dag/test_a2_isolated_consumed.py  status=ok  sec=0.6  mem_peak=46.3M  vram_peak=0
+end    par     tests/path2/test_self_contained.py  status=known  sec=0.5  mem_peak=46.4M  vram_peak=0
+start  par     tests/path2/dag/test_engine_preset.py  cap=1.0G  vram_pred=0  cpu_pred=3.93  cpu_free=13.8  running=6
+start  par     tests/path2/dag/test_children_checks.py  cap=1.0G  vram_pred=0  cpu_pred=0.45  cpu_free=13.8  running=7
+start  par     tests/path2/dag/test_engine_analyze.py  cap=1.0G  vram_pred=0  cpu_pred=0.21  cpu_free=13.8  running=8
+end    par     tests/path2/calc/test_stability.py  status=ok  sec=0.9  mem_peak=82.8M  vram_peak=0
+end    par     tests/path2/dag/test_engine_oracle.py  status=ok  sec=0.8  mem_peak=46.4M  vram_peak=0
+end    par     tests/path2/dag/test_child_combinator.py  status=ok  sec=0.5  mem_peak=27.6M  vram_peak=0
+end    par     tests/path2/test_event.py  status=ok  sec=0.5  mem_peak=22.6M  vram_peak=0
+start  par     tests/path2/dag/test_result.py  cap=1.0G  vram_pred=0  cpu_pred=3.36  cpu_free=13.8  running=5
+start  par     tests/path2/dag/test_engine_edges.py  cap=1.0G  vram_pred=0  cpu_pred=0.29  cpu_free=13.8  running=6
+start  par     tests/path2/dag/test_engine_graph.py  cap=1.0G  vram_pred=0  cpu_pred=1.09  cpu_free=13.8  running=7
+start  par     tests/path2/dag/test_engine_hit_id_disambiguate.py  cap=1.0G  vram_pred=0  cpu_pred=0.26  cpu_free=13.8  running=8
+end    par     tests/path2/dag/test_multilayer.py  status=ok  sec=0.9  mem_peak=35.5M  vram_peak=0
+end    par     tests/path2/dag/test_children_checks.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+end    par     tests/path2/dag/test_engine_analyze.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+start  par     tests/path2/dag/test_shared_detector_dedup.py  cap=1.0G  vram_pred=0  cpu_pred=3.31  cpu_free=13.8  running=6
+start  par     tests/path2/dag/test_engine_negation.py  cap=1.0G  vram_pred=0  cpu_pred=0.54  cpu_free=13.8  running=7
+start  par     tests/path2/dag/test_engine_reify.py  cap=1.0G  vram_pred=0  cpu_pred=0.09  cpu_free=13.8  running=8
+end    par     tests/path2/dag/test_engine_preset.py  status=ok  sec=0.9  mem_peak=-  vram_peak=-
+end    par     tests/path2/dag/test_engine_edges.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+end    par     tests/path2/dag/test_engine_hit_id_disambiguate.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+start  par     tests/path2_web/test_diagnose_pair.py  cap=1.0G  vram_pred=0  cpu_pred=4.49  cpu_free=13.8  running=6
+start  par     tests/path2/dag/test_engine_solve.py  cap=1.0G  vram_pred=0  cpu_pred=0.9  cpu_free=13.8  running=7
+end    par     tests/path2/dag/test_result.py  status=ok  sec=0.8  mem_peak=86.2M  vram_peak=0
+end    par     tests/path2/dag/test_engine_graph.py  status=ok  sec=0.8  mem_peak=-  vram_peak=0
+start  par     tests/path2_web/test_diagnose_time.py  cap=1.0G  vram_pred=0  cpu_pred=4.57  cpu_free=14.2  running=6
+start  par     tests/path2/dag/test_validate_anchor.py  cap=1.0G  vram_pred=0  cpu_pred=0.11  cpu_free=14.2  running=7
+start  par     tests/path2/test_config.py  cap=1.0G  vram_pred=0  cpu_pred=0.09  cpu_free=14.2  running=8
+end    par     tests/path2/dag/test_shared_detector_dedup.py  status=ok  sec=0.8  mem_peak=54.5M  vram_peak=0
+end    par     tests/path2/dag/test_engine_negation.py  status=ok  sec=0.8  mem_peak=43.7M  vram_peak=0
+end    par     tests/path2/dag/test_engine_reify.py  status=ok  sec=0.8  mem_peak=43.4M  vram_peak=0
+end    par     tests/path2/dag/test_engine_solve.py  status=ok  sec=0.5  mem_peak=12.7M  vram_peak=0
+start  par     tests/scripts/test_make_train_snapshot.py  cap=1.0G  vram_pred=0  cpu_pred=4.08  cpu_free=14.2  running=5
+start  par     tests/path2/dag/test_reachable_leaves_fuzz.py  cap=1.0G  vram_pred=0  cpu_pred=0.57  cpu_free=14.2  running=6
+start  par     tests/path2/test_stream_schema.py  cap=1.0G  vram_pred=0  cpu_pred=0.22  cpu_free=14.2  running=7
+end    par     tests/path2_web/test_diagnose_pair.py  status=ok  sec=0.8  mem_peak=10.9M  vram_peak=0
+end    par     tests/path2/dag/test_validate_anchor.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+end    par     tests/path2/test_config.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+start  par     tests/path2/dag/test_engine_signature.py  cap=1.0G  vram_pred=0  cpu_pred=1.09  cpu_free=14.2  running=5
+start  par     tests/path2/dag/test_nodes.py  cap=1.0G  vram_pred=0  cpu_pred=1.01  cpu_free=14.2  running=6
+start  par     tests/path2/dag/test_where_combinators.py  cap=1.0G  vram_pred=0  cpu_pred=0.9  cpu_free=14.2  running=7
+start  par     tests/path2/test_confirm_idx.py  cap=1.0G  vram_pred=0  cpu_pred=0.75  cpu_free=14.2  running=8
+end    par     tests/path2_web/test_diagnose_time.py  status=ok  sec=0.9  mem_peak=-  vram_peak=0
+end    par     tests/path2/test_stream_schema.py  status=ok  sec=0.5  mem_peak=-  vram_peak=0
+start  par     tests/path2/test_debug.py  cap=1.0G  vram_pred=0  cpu_pred=0.63  cpu_free=14.3  running=7
+start  par     tests/path2/test_debug_break_class_contract.py  cap=1.0G  vram_pred=0  cpu_pred=1.01  cpu_free=14.3  running=8
+end    par     tests/scripts/test_make_train_snapshot.py  status=ok  sec=0.8  mem_peak=89.1M  vram_peak=0
+end    par     tests/path2/dag/test_reachable_leaves_fuzz.py  status=ok  sec=0.8  mem_peak=46.1M  vram_peak=0
+end    par     tests/path2/dag/test_engine_signature.py  status=ok  sec=0.6  mem_peak=38.8M  vram_peak=0
+end    par     tests/path2/dag/test_nodes.py  status=ok  sec=0.5  mem_peak=42.1M  vram_peak=0
+end    par     tests/path2/test_confirm_idx.py  status=ok  sec=0.5  mem_peak=36.0M  vram_peak=0
+start  par     tests/path2/test_detector_protocol.py  cap=1.0G  vram_pred=0  cpu_pred=0.77  cpu_free=14.3  running=4
+start  par     tests/path2/test_runner.py  cap=1.0G  vram_pred=0  cpu_pred=0.33  cpu_free=14.3  running=5
+start  par     tests/path2/test_runner_bundle.py  cap=1.0G  vram_pred=0  cpu_pred=0.8  cpu_free=14.3  running=6
+start  par     tests/path2/test_where_meta.py  cap=1.0G  vram_pred=0  cpu_pred=1.4  cpu_free=14.3  running=7
+start  par     tests/path2/dag/test_solve_flag.py  cap=1.0G  vram_pred=0  cpu_pred=0.81  cpu_free=14.3  running=8
+end    par     tests/path2/dag/test_where_combinators.py  status=ok  sec=0.9  mem_peak=35.3M  vram_peak=0
+end    par     tests/path2/test_debug.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+end    par     tests/path2/test_debug_break_class_contract.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+end    par     tests/path2/test_detector_protocol.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+end    par     tests/path2/test_runner.py  status=ok  sec=0.6  mem_peak=-  vram_peak=-
+end    par     tests/path2/test_runner_bundle.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+end    par     tests/path2/test_where_meta.py  status=ok  sec=0.5  mem_peak=-  vram_peak=-
+end    par     tests/path2/dag/test_solve_flag.py  status=ok  sec=0.4  mem_peak=-  vram_peak=-
+start  par     cmd:vitest  cap=4.4G  vram_pred=0  cpu_pred=29.76  cpu_free=14.3  running=1
+end    par     cmd:vitest  status=ok  sec=9.9  mem_peak=3.0G  vram_peak=0
+
+file                                                            final            sec  mem_peak vram_peak   ran fail
+tests/path2_web/test_annotation_ledger.py                       ok              11.3     97.3M         0   217    0
+cmd:vitest                                                      ok               9.9      3.0G         0     1    0
+tests/path2_web/test_annotation_round_checks.py                 ok               4.0    102.2M         0   166    0
+tests/path2_web/test_api.py                                     ok               2.7    115.6M         0    17    0
+tests/path2_web/test_annotation_api.py                          ok               2.4    117.9M         0    24    0
+tests/path2/test_first_passage.py                               ok               2.3    138.8M         0    28    0
+tests/scripts/test_data_download.py                             ok               2.3    137.6M         0    13    0
+tests/path2_web/test_finder.py                                  ok               2.1    118.8M         0    14    0
+tests/path2_web/test_annotation_cutoff_chart.py                 ok               2.0    120.2M         0     7    0
+tests/path2_web/test_data_wall.py                               ok               2.0    116.6M         0    29    0
+tests/path2_web/test_eval_runner.py                             ok               1.9     89.3M         0    22    0
+tests/path2_web/test_preview.py                                 ok               1.8    113.2M         0    13    0
+tests/path2_web/test_api_scan_multi.py                          ok               1.8    112.1M         0    13    0
+tests/mining/test_sentiment_filter.py                           ok               1.8    169.2M         0    14    0
+tests/test_implementation_board.py                              ok               1.8     57.4M         0    19    0
+tests/path2/dag/test_child_selector_fuzz.py                     ok               1.8     47.3M         0     5    0
+tests/path2_web/test_scan_params_files.py                       ok               1.7     85.5M         0    10    0
+tests/path2_web/test_diagnose_anchor_kind_integration.py        ok               1.6    110.4M         0     5    0
+tests/path2_web/test_params_files.py                            ok               1.6    109.6M         0    21    0
+tests/path2_web/test_scans_route_flat.py                        ok               1.6    105.8M         0     8    0
+tests/path2_web/test_params_save.py                             ok               1.6    107.4M         0    11    0
+tests/path2_web/test_diagnose_anchor_kind_env.py                ok               1.6    109.7M         0     5    0
+tests/mining/test_sentiment_report.py                           ok               1.6    120.6M         0     5    0
+tests/path2_web/test_params_diff.py                             ok               1.6     85.2M         0     6    0
+tests/path2_web/test_diagnose_derive.py                         ok               1.5     88.5M         0    11    0
+tests/path2_web/test_symbols.py                                 ok               1.5    104.9M         0     7    0
+tests/path2_web/test_scan_params_override.py                    ok               1.5     89.4M         0     2    0
+tests/path2_web/test_annotation_revision.py                     ok               1.4     84.2M         0    88    0
+tests/path2_web/test_debug_env_injection.py                     ok               1.4    109.4M         0     2    0
+tests/path2_web/test_diagnose_finally_pop.py                    ok               1.4    111.4M         0     2    0
+tests/path2_web/test_diagnose_pass_count.py                     ok               1.4    102.2M         0     3    0
+tests/path2_web/test_peaks.py                                   ok               1.4    106.6M         0     4    0
+tests/path2_web/test_scan_load_debug_enabled_nodes_backfill.py  ok               1.4    104.1M         0     2    0
+tests/path2_apps/bottom_burst/test_has_hit.py                   ok               1.4     81.8M         0     8    0
+tests/path2_web/test_mapping.py                                 ok               1.4    106.0M         0    58    0
+tests/path2_web/test_tip_text.py                                ok               1.4    107.6M         0    23    0
+tests/path2_web/test_params_wc_mirror.py                        ok               1.3    109.2M         0     5    0
+tests/path2_web/test_preview_diagnose_override.py               ok               1.3    107.1M         0     3    0
+tests/path2/atoms/test_trend.py                                 ok               1.3     45.2M         0    10    0
+tests/path2/test_reify_witness.py                               ok               1.3      7.6M         0     3    0
+tests/scripts/test_scan_top_miss.py                             ok               1.3    136.3M         0     1    0
+tests/test_e2e_suite_manifest.py                                ok               1.3     63.7M         0     5    0
+tests/test_wayfinder_board.py                                   ok               1.3     49.4M         0    15    0
+tests/path2/atoms/test_throwback_v1_machine.py                  ok               1.3     27.7M         0    22    0
+tests/path2_web/test_annotation_heads.py                        ok               1.3     55.5M         0    17    0
+tests/path2_apps/bottom_burst/test_dag_spec.py                  ok               1.2     86.2M         0    13    0
+tests/path2_web/test_feature_checks.py                          ok               1.2     71.8M         0    42    0
+tests/path2_apps/new_step/test_plateau.py                       ok               1.2     53.4M         0    53    0
+tests/path2_web/test_annotation_match.py                        ok               1.2     88.9M         0   113    0
+tests/path2_web/test_scan_filters.py                            ok               1.2     88.8M         0     6    0
+tests/path2_web/test_annotation_look_generic.py                 ok               1.2     75.6M         0     5    0
+tests/path2_web/test_annotation_plan_marks.py                   ok               1.2      8.4M         0    40    0
+tests/path2_web/test_diagnose_instance_key.py                   ok               1.2     86.2M         0     3    0
+tests/path2_web/test_scan_multi_pattern.py                      ok               1.2     91.1M         0    21    0
+tests/path2_web/test_serialize_materialize_keys.py              ok               1.2     87.0M         0     2    0
+tests/path2_web/test_serialize_multi.py                         ok               1.2     86.8M         0     8    0
+tests/path2_web/test_serialize_multistream.py                   ok               1.2     78.4M         0     1    0
+tests/path2/dag/test_spec_streams_bound.py                      ok               1.2     39.3M         0     9    0
+tests/path2/stdlib/test_app.py                                  ok               1.2     85.1M         0     6    0
+tests/path2/dag/test_ref_ids_field.py                           ok               1.2     85.3M         0     5    0
+tests/path2_web/test_annotation_membership.py                   ok               1.2     45.8M         0    28    0
+tests/path2/test_diagnose.py                                    ok               1.1     41.7M         0     8    0
+tests/path2_web/test_annotation_store.py                        ok               1.1     89.4M         0   183    0
+tests/path2_web/test_sample_clipping.py                         ok               1.1     34.5M         0     4    0
+tests/path2_web/test_feature_write.py                           ok               1.1     91.8M         0    23    0
+tests/path2_web/test_serialize_pk.py                            ok               1.1     79.8M         0     2    0
+tests/path2_web/test_diagnose.py                                ok               1.1     86.0M         0     1    0
+tests/path2_web/test_scan_params_snapshot.py                    ok               1.1     63.5M         0     3    0
+tests/path2/atoms/test_bo_on_gate.py                            ok               1.1     46.1M         0     9    0
+tests/path2/atoms/test_burst_filter_params.py                   ok               1.1     86.2M         0     6    0
+tests/path2/atoms/test_platform.py                              ok               1.1     76.7M         0     3    0
+tests/path2_web/test_annotation_store_mentions.py               ok               1.1     88.3M         0    40    0
+tests/path2_web/test_causal_gate.py                             ok               1.1         -         0     2    0
+tests/path2_web/test_discovery_eval_meta_required.py            ok               1.1     87.1M         0     5    0
+tests/path2/dag/test_rel_miss_reasons.py                        ok               1.1     66.2M         0     5    0
+tests/path2/dag/test_shared_stream_fuzz.py                      ok               1.1      8.1M         0     1    0
+tests/path2/atoms/test_throwback_v4.py                          known            1.1         -         0    33    4
+tests/path2_web/test_serialize.py                               ok               1.0     86.4M         0    31    0
+tests/path2/test_eval.py                                        ok               1.0     35.7M         0    26    0
+tests/path2/test_eval_M_param.py                                ok               1.0     11.1M         0     4    0
+tests/path2_apps/bb_v1/test_bb_v1.py                            known            1.0     86.5M         0     7    1
+tests/path2_apps/new_step/test_dag_spec.py                      ok               1.0     86.4M         0     8    0
+tests/path2_apps/new_step/test_params.py                        ok               1.0     80.7M         0     7    0
+tests/path2_apps/test_bo_only.py                                ok               1.0     16.5M         0     6    0
+tests/path2_apps/test_params_base.py                            ok               1.0     14.3M         0    12    0
+tests/path2_web/test_annotation_changes.py                      ok               1.0     89.1M         0    25    0
+tests/path2_web/test_annotation_grouping_fixture.py             ok               1.0         -         0     2    0
+tests/path2_web/test_annotation_look_where.py                   ok               1.0     15.4M         0     4    0
+tests/path2_web/test_annotation_mentions.py                     ok               1.0     13.5M         0    44    0
+tests/path2_web/test_config.py                                  ok               1.0     87.1M         0    14    0
+tests/path2_web/test_discovery.py                               ok               1.0     79.8M         0     4    0
+tests/path2_web/test_gate_collector_multistream.py              ok               1.0     85.5M         0     4    0
+tests/path2_web/test_params_dict.py                             ok               1.0     53.4M         0     8    0
+tests/path2_web/test_pattern_write.py                           ok               1.0     17.9M         0     6    0
+tests/path2_web/test_scan_flat_naming.py                        ok               1.0     10.4M         0     7    0
+tests/path2_web/test_serialize_tbseg.py                         known            1.0     13.7M         0     1    1
+tests/path2_web/test_snapshot_fingerprint.py                    ok               1.0     12.1M         0    15    0
+tests/path2_web/test_stock_pool.py                              ok               1.0     87.2M         0    35    0
+tests/path2_web/test_subcheck_helpers.py                        ok               1.0     86.4M         0     5    0
+tests/path2/atoms/test_throwback_v2.py                          known            1.0     72.2M         0     2    1
+tests/path2/dag/test_nodespec_normalize.py                      ok               1.0     44.2M         0     6    0
+tests/path2/test_run_streams.py                                 ok               1.0      6.2M         0     2    0
+tests/path2/atoms/test_burst.py                                 ok               1.0     45.8M         0     9    0
+tests/path2/atoms/test_breakout_multistream.py                  ok               1.0     85.2M         0     3    0
+tests/path2/atoms/test_distribution.py                          ok               1.0     83.7M         0     3    0
+tests/path2/atoms/test_drought_floor.py                         ok               1.0     44.7M         0     4    0
+tests/path2/atoms/test_peak_event.py                            ok               1.0     36.5M         0     4    0
+tests/path2/atoms/test_gate_failure_contract.py                 ok               1.0     86.9M         0     3    0
+tests/path2/atoms/test_throwback_v0_burst_anchor.py             ok               1.0     84.9M         0     3    0
+tests/path2/atoms/test_throwback_v1_dag_integration.py          ok               1.0     43.3M         0     2    0
+tests/path2/calc/test_volume.py                                 ok               1.0     27.9M         0     3    0
+tests/path2/dag/test_diagnose_anchor_ok.py                      ok               1.0         -         0     2    0
+tests/path2/calc/test_atr_equivalence.py                        ok               1.0     84.4M         0     5    0
+tests/path2/calc/test_ma.py                                     ok               1.0     84.2M         0     5    0
+tests/path2/dag/test_gate_failure_code_location.py              ok               1.0     76.5M         0     7    0
+tests/path2/dag/test_solve_where_combinators.py                 ok               1.0     83.3M         0     3    0
+tests/path2/calc/test_measure.py                                ok               1.0     38.1M         0     4    0
+tests/path2/dag/test_topology_produced_by.py                    ok               1.0     33.6M         0     3    0
+tests/path2/calc/test_rolling.py                                ok               1.0         -         -     4    0
+tests/path2/dag/test_anchor_same_span_disambiguation.py         ok               1.0     86.0M         0     3    0
+tests/path2/stdlib/test_templates.py                            ok               1.0     82.7M         0     4    0
+tests/path2_apps/new_step/test_eval_meta.py                     ok               1.0     72.3M         0     9    0
+tests/path2/dag/test_spec_normalize.py                          ok               1.0     36.9M         0    11    0
+tests/path2/test_calc_atr.py                                    ok               1.0     34.2M         0     7    0
+tests/path2/test_multistream_end_to_end.py                      ok               1.0         -         0     2    0
+tests/path2_apps/bottom_burst/test_params.py                    ok               1.0     86.2M         0    13    0
+tests/path2_apps/test_params_base_from_yaml_msg.py              ok               1.0     86.2M         0     4    0
+tests/path2_apps/bottom_burst/test_monkeypatch_compat.py        ok               1.0     83.6M         0     1    0
+tests/path2_web/test_annotation_name_history.py                 ok               1.0     83.1M         0    16    0
+tests/path2_web/test_annotation_blind_editor.py                 ok               1.0     32.8M         0     1    0
+tests/path2_web/test_data.py                                    ok               1.0     33.6M         0     4    0
+tests/path2_web/test_annotation_cut_check.py                    ok               1.0         -         0    13    0
+tests/path2_web/test_feature_definition.py                      ok               1.0     86.1M         0    24    0
+tests/path2_web/test_serialize_debug_enabled_nodes.py           ok               1.0     85.9M         0     2    0
+tests/path2/atoms/test_throwback_v1_detector.py                 ok               1.0     67.4M         0    16    0
+tests/path2_web/test_gate_collector_node_id.py                  ok               1.0     27.2M         0     3    0
+tests/path2/test_dogfood_detectors.py                           ok               1.0     24.4M         0     5    0
+tests/path2/dag/test_engine_fuzz.py                             ok               1.0     47.1M         0     2    0
+tests/path2/dag/test_exit_filter.py                             ok               1.0     85.4M         0     1    0
+tests/path2_apps/new_step/test_has_hit.py                       ok               0.9     86.4M         0    11    0
+tests/path2_web/test_serialize_price_filter.py                  ok               0.9     44.2M         0     4    0
+tests/path2/atoms/test_breakout_detector.py                     ok               0.9         -         0    13    0
+tests/path2_web/test_data_rv.py                                 ok               0.9     33.9M         0     5    0
+tests/path2/dag/test_engine_multistream.py                      ok               0.9     61.8M         0     6    0
+tests/path2_web/test_head_block_examples.py                     ok               0.9     87.6M         0     4    0
+tests/path2/atoms/test_breakout_dataclasses.py                  ok               0.9     67.8M         0     4    0
+tests/path2/calc/test_atr.py                                    ok               0.9     12.6M         0     6    0
+tests/path2/calc/test_recovery.py                               ok               0.9         -         0     4    0
+tests/path2/calc/test_stability.py                              ok               0.9     82.8M         0     3    0
+tests/path2/dag/test_multilayer.py                              ok               0.9     35.5M         0     1    0
+tests/path2/dag/test_engine_preset.py                           ok               0.9         -         -     6    0
+tests/path2_web/test_diagnose_time.py                           ok               0.9         -         0     9    0
+tests/path2/dag/test_where_combinators.py                       ok               0.9     35.3M         0    10    0
+tests/path2_apps/bottom_burst/test_eval_meta.py                 ok               0.8     86.7M         0     2    0
+tests/path2/atoms/test_burst_on_gate.py                         ok               0.8     13.7M         0     3    0
+tests/path2_web/test_serialize_hit_fp.py                        ok               0.8     25.1M         0     3    0
+tests/path2/dag/test_reify_kind_aware.py                        ok               0.8     88.8M         0     7    0
+tests/path2/dag/test_engine_oracle.py                           ok               0.8     46.4M         0     3    0
+tests/path2/dag/test_result.py                                  ok               0.8     86.2M         0     7    0
+tests/path2/dag/test_engine_graph.py                            ok               0.8         -         0     8    0
+tests/path2/dag/test_shared_detector_dedup.py                   ok               0.8     54.5M         0     2    0
+tests/path2/dag/test_engine_negation.py                         ok               0.8     43.7M         0     3    0
+tests/path2/dag/test_engine_reify.py                            ok               0.8     43.4M         0     5    0
+tests/path2_web/test_diagnose_pair.py                           ok               0.8     10.9M         0     8    0
+tests/scripts/test_make_train_snapshot.py                       ok               0.8     89.1M         0     1    0
+tests/path2/dag/test_reachable_leaves_fuzz.py                   ok               0.8     46.1M         0     1    0
+tests/path2/dag/test_engine_annotate.py                         ok               0.7     46.2M         0     7    0
+tests/path2/dag/test_solve_c1_off_dup_event_id.py               ok               0.6         -         -     1    0
+tests/path2/dag/test_engine_strict.py                           ok               0.6         -         -     3    0
+tests/path2/dag/test_anchor_ok.py                               ok               0.6      4.5M         0     4    0
+tests/path2/dag/test_gate_failure_stream.py                     ok               0.6         -         -     2    0
+tests/path2/dag/test_where.py                                   ok               0.6         -         -     4    0
+tests/path2/dag/test_c1_off_leaf_fuzz.py                        ok               0.6         -         -    11    0
+tests/path2/dag/test_edges.py                                   ok               0.6         -         -    12    0
+tests/path2/dag/test_gate_failure.py                            ok               0.6     46.7M         0     4    0
+tests/path2/dag/test_nodes_multistream.py                       ok               0.6     46.6M         0     4    0
+tests/path2/dag/test_spec.py                                    ok               0.6      9.6M         0    14    0
+tests/path2/test_debug_ctx.py                                   ok               0.6         -         -    21    0
+tests/path2/dag/test_a2_isolated_consumed.py                    ok               0.6     46.3M         0     4    0
+tests/path2/dag/test_engine_signature.py                        ok               0.6     38.8M         0     8    0
+tests/path2/test_debug.py                                       ok               0.6         -         -     3    0
+tests/path2/test_debug_break_class_contract.py                  ok               0.6         -         -     2    0
+tests/path2/test_detector_protocol.py                           ok               0.6         -         -     2    0
+tests/path2/test_runner.py                                      ok               0.6         -         -     7    0
+tests/path2/dag/test_translate_refs_nested.py                   ok               0.5     43.7M         0     2    0
+tests/path2/calc/test_geometry.py                               ok               0.5     45.3M         0     4    0
+tests/path2/dag/test_spec_multistream.py                        ok               0.5      4.5M         0     3    0
+tests/path2/dag/test_anchor_c1_off_fuzz.py                      ok               0.5         -         -    50    0
+tests/path2/test_self_contained.py                              known            0.5     46.4M         0     2    1
+tests/path2/dag/test_child_combinator.py                        ok               0.5     27.6M         0     2    0
+tests/path2/test_event.py                                       ok               0.5     22.6M         0    13    0
+tests/path2/dag/test_children_checks.py                         ok               0.5         -         -     5    0
+tests/path2/dag/test_engine_analyze.py                          ok               0.5         -         -     4    0
+tests/path2/dag/test_engine_edges.py                            ok               0.5         -         -    14    0
+tests/path2/dag/test_engine_hit_id_disambiguate.py              ok               0.5         -         -     2    0
+tests/path2/dag/test_engine_solve.py                            ok               0.5     12.7M         0     5    0
+tests/path2/dag/test_validate_anchor.py                         ok               0.5         -         -     2    0
+tests/path2/test_config.py                                      ok               0.5         -         -     5    0
+tests/path2/test_stream_schema.py                               ok               0.5         -         0     4    0
+tests/path2/dag/test_nodes.py                                   ok               0.5     42.1M         0     2    0
+tests/path2/test_confirm_idx.py                                 ok               0.5     36.0M         0     5    0
+tests/path2/test_runner_bundle.py                               ok               0.5         -         -     4    0
+tests/path2/test_where_meta.py                                  ok               0.5         -         -     3    0
+tests/path2/dag/test_solve_flag.py                              ok               0.4         -         -     1    0
+
+wall_sec=41.1  file_sec_sum=236.2  collected=2523  ran=2523  complete=true
+final: known=5  ok=199
+known: tests/path2/atoms/test_throwback_v2.py::test_detect_structure_real_data  fail  共用数据里没有 datasets/pkls/AA.pkl（2026-12-05 票 26 全量时主目录 datasets/ 下已没有 pkls/，与票 26 无关）
+known: tests/path2/atoms/test_throwback_v4.py::TestGates::test_no_gate_on_normal_exits  fail  算法输出与期望对不上（期望 rise，实际 timeout）
+known: tests/path2/atoms/test_throwback_v4.py::TestGlobalBreak::test_ratchet_chain_then_break  fail  算法输出与期望对不上（期望 break，实际 budget）
+known: tests/path2/atoms/test_throwback_v4.py::TestStable::test_new_high_arm_exit  fail  算法输出与期望对不上（期望 rise，实际 timeout）
+known: tests/path2/atoms/test_throwback_v4.py::TestStable::test_weak_exit_reentry  fail  算法输出与期望对不上（期望 rise，实际 timeout）
+known: tests/path2/test_self_contained.py::test_no_breakoutstrategy_imports_in_path2  fail  path2/GLOSSARY.md 的 _Avoid_ 里有一句提到 BreakoutStrategy（2026-09-06 c73c080 起）；这条测试 grep 整个 path2/，连 Markdown 也查
+known: tests/path2_apps/bb_v1/test_bb_v1.py::test_analyze_smoke_real_data  fail  共用数据里没有 datasets/pkls/AA.pkl（同上）
+known: tests/path2_web/test_serialize_tbseg.py::test_serialize_tbseg_walked_from_container  fail  共用数据里没有 datasets/pkls/ACUT.pkl
+
+hot_share: slowest_5pct=126/2524  share_of_test_time=71%
+hot_test:     9.9s  cmd:vitest
+hot_test:     1.2s  tests/path2/dag/test_child_selector_fuzz.py::test_child_selector_fuzz_triple_diff
+hot_test:     0.9s  tests/scripts/test_data_download.py::test_creates_save_root_when_missing
+hot_test:     0.7s  tests/test_e2e_suite_manifest.py::test_manifest_in_sync
+hot_test:     0.6s  tests/path2/test_first_passage.py::test_ticker_seed_cross_process_stable
+hot_test:     0.6s  tests/path2_web/test_annotation_ledger.py::test_escalation_four_answers
+hot_test:     0.5s  tests/test_implementation_board.py::ImplementationBoardTests::test_http_is_read_only_and_failed_refresh_is_not_an_empty_snapshot
+hot_test:     0.5s  tests/test_wayfinder_board.py::WayfinderBoardLiveRefreshTests::test_http_serves_live_page_api_and_failures_without_empty_board
+hot_test:     0.5s  tests/scripts/test_data_download.py::test_rotation_mode_switches_node_instead_of_cooling_down
+hot_test:     0.5s  tests/test_implementation_board.py::ImplementationBoardTests::test_http_board_includes_questions
+record: /home/yu/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261211T115842-1835464.json

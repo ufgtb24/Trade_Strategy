@@ -1,0 +1,1703 @@
+# commit: f3507bc
+# pattern: atom|原子|feature|特征|find_names|findNames|attrs|flags|places|locate|rename|to text|toText|body|sharedLine|共享
+## 1a 前端（非测试）
+path2_web_ui/src/stores/lineDraft.ts:2: * 一行一行写的草稿连同行首(原子反馈 spec 第 1 节「一个组件三处用」、第 2 节行首、第 3 节切法记录):装原话编辑器
+path2_web_ui/src/stores/lineDraft.ts:14: *   还没有结果、或宿主说这一处挂不了时点不了,canAttach);setLineText / splitLine / mergeUp 改字(连同原子)、另起一行、
+path2_web_ui/src/stores/lineDraft.ts:16: * - pickLine 是从提示里整行挑来一行:字与原子换成那一行的、记下挑来的那一条(草稿行的 pick),行首照这一处当前版
+path2_web_ui/src/stores/lineDraft.ts:17: *   现取那一行挂的 node(不拷那一处的段、现象时段);挑来是共享还是复制由宿主给提示列表的 copyOnly 定,这里不管。
+path2_web_ui/src/stores/lineDraft.ts:30: *   一块,再点就点掉;addHead(`add`)补认,只有「这里该有一个」一种意思(原子反馈 spec 第 2 节「认可、否认、补认」):
+path2_web_ui/src/stores/lineDraft.ts:38: * - 现象时段(只有 host.stretchable 的宿主,即反馈面板;正样本不挂,spec 第 8 节;原子反馈 spec 第 2 节「两种槽」
+path2_web_ui/src/stores/lineDraft.ts:41: *   placeStretch:总是当前行,不另起一行),点一根 = 一天;stretchDates 重拖一行已有的
+path2_web_ui/src/stores/lineDraft.ts:44: * - 副图 band 上的横杠(原子反馈 spec 第 2 节「图上」,annotate/cutBars.ts):bars 是这份草稿各行行首的块画成的横杠,
+path2_web_ui/src/stores/lineDraft.ts:56:  mergeUp as mergeLineUp, placeStretch, setStretch, setText, splitLine as splitDraftLine, toDayEnd,
+path2_web_ui/src/stores/lineDraft.ts:59:import { fromBody, type AtomSpan } from '../annotate/atomText'
+path2_web_ui/src/stores/lineDraft.ts:62:  blockGroups, buyNodeOf, candidateShapes, headBlock, hitShapes, overlaps, placeCandidates, placeShapes,
+path2_web_ui/src/stores/lineDraft.ts:108:  /** 这一处的 none 块(见到的段为空)能不能新补一份补认(只有正样本 note 能,原子反馈 spec 第 2 节「认可、否认、补认」)。
+path2_web_ui/src/stores/lineDraft.ts:187:  /** 第 i 行的字与原子改成 text、atoms(带换行的按换行拆成几行,当前行落到拆出的最后一行);返回当前行。 */
+path2_web_ui/src/stores/lineDraft.ts:188:  function setLineText(i: number, text: string, atoms: readonly AtomSpan[] = []): number {
+path2_web_ui/src/stores/lineDraft.ts:191:    const lines = setText(d.lines, i, text, atoms)
+path2_web_ui/src/stores/lineDraft.ts:195:  /** 各行整个换成 lines、当前行换成 cur(原话编辑器的撤销 / 重做:只换各行的字与原子,行首由编辑器照现在的带上)。 */
+path2_web_ui/src/stores/lineDraft.ts:243:   * 从提示里整行挑来一行(原子反馈 spec 第 4 节「挑来时」):第 i 行的字与原子换成挑来的那一行的,记下挑来的那一条
+path2_web_ui/src/stores/lineDraft.ts:244:   * (pick:共享标识、挑来的那一处;存的时候照宿主的规矩定带不带共享)。行首不拷挑来那一处的段:那一行挂的 node 里
+path2_web_ui/src/stores/lineDraft.ts:252:    const { text, atoms } = fromBody(pick.body)
+path2_web_ui/src/stores/lineDraft.ts:262:    const next: DraftLine = { ...withText(line, text, atoms), nodes, pick }
+path2_web_ui/src/stores/lineDraft.ts:307:    const places = [...(shapes.value ? placeShapes(shapes.value, place) : []), ...placeCandidates(cands.value, place)]
+path2_web_ui/src/stores/lineDraft.ts:308:    return { seen: b.seen, pivot: pivotSpan(places, place, b.node, b.seen), point: pointNodes.value.has(b.node) }
+path2_web_ui/src/stores/lineDraft.ts:419:                  body: Pick<CutDraft, 'start' | 'end' | 'deny'>): void {
+path2_web_ui/src/stores/lineDraft.ts:422:    if (body.start !== undefined) next.start = body.start
+path2_web_ui/src/stores/lineDraft.ts:423:    if (body.end !== undefined) next.end = body.end
+path2_web_ui/src/stores/lineDraft.ts:424:    if (body.deny) next.deny = true
+path2_web_ui/src/stores/lineDraft.ts:462:  /** 第 i 行第 j 块的补认草稿换成 body(add 为假 = 点掉);返回换上的那份。ref、样本日:已有的补认(草稿里的或存下
+path2_web_ui/src/stores/lineDraft.ts:465:  function putAdd(d: D, b: AnnLineNode, body: { add: boolean; start?: string; end?: string }): CutDraft {
+path2_web_ui/src/stores/lineDraft.ts:470:    if (body.start !== undefined && body.end !== undefined) { next.start = body.start; next.end = body.end }
+path2_web_ui/src/stores/lineDraft.ts:471:    if (body.add) next.add = true
+path2_web_ui/src/stores/lineDraft.ts:517:      const r = placeStretch(d.lines, d.cur, { start, end: e })
+path2_web_ui/src/stores/lineDraft.ts:632:  const hintPool = computed<HintPool>(() => (ann.state ? buildHintPool(ann.state) : { atoms: [], features: [], lines: [] }))
+path2_web_ui/src/stores/lineDraft.ts:641:        return src && src.symbol !== d.symbol ? { symbol: src.symbol, source: lineText({ body: l.pick.body }) } : null
+path2_web_ui/src/stores/view.ts:201: *  - compare:标注照旧(能接着标),再把当前 pattern 的 app 在这张图上的输出叠上去:event 画在用户框所在的特征轨上,
+path2_web_ui/src/stores/feedback.ts:37: *   整行挑来的在反馈之间是共享(见下「共享的一行」)。
+path2_web_ui/src/stores/feedback.ts:38: *   存成哪种形状:挂了行首、标了原子或整行挑来了(或改的这条原来就是新形状)存成新形状(lines);都没有的照旧存一段
+path2_web_ui/src/stores/feedback.ts:42: *   只改字时存回仍是旧形状(点出的 node 照旧)。一旦给某行挂了行首或标了原子就存成新形状:
+path2_web_ui/src/stores/feedback.ts:47: * - 共享的一行(新形状,规则见 annotate/sharedLines.ts):整行挑来的、打开时带着共享标识的行连着别处同一个 issue 的行
+path2_web_ui/src/stores/feedback.ts:48: *   (全部股票、全部 pattern;allPicked)。保存时排一次(planLineShares):还没共享过的取新值、同一批给挑来的那一行
+path2_web_ui/src/stores/feedback.ts:49: *   也带上;别处还共享着、原话改了要先问 all / only_this(panelNeedsChoice、panelShareLines、panelPlaces 一并管这
+path2_web_ui/src/stores/feedback.ts:52: * - issue(几处反馈共享同一份内容,规则见 annotate/feedback.ts;只管旧形状):草稿的 link 记着这一处连着哪个
+path2_web_ui/src/stores/feedback.ts:56: *   panelNeedsChoice 为真表示连着的 issue 还有别的处、内容又改了,得先问 all / only_this(新形状问的是共享的一行,见上);
+path2_web_ui/src/stores/feedback.ts:67: *   面板关掉、关旧开新时叠着的层全部退掉;同原子的对照窗(stores/atomPeek.ts)开着时也算一层(排在提示列表之下),
+path2_web_ui/src/stores/feedback.ts:76: * placesById:当前 pattern 里每条用户自己挑的反馈和几处共享(图上记号的悬停用;口径见 annotate/feedback.ts 的 sharedPlaces)。
+path2_web_ui/src/stores/feedback.ts:84:  posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, sharedPlaces, nodeChoices,
+path2_web_ui/src/stores/feedback.ts:92:import { planLineShares, type LineSharePlan } from '../annotate/sharedLines'
+path2_web_ui/src/stores/feedback.ts:96:import { useAtomPeekStore } from './atomPeek'
+path2_web_ui/src/stores/feedback.ts:127:/** 眼下用着的全部 issue 值:旧形状的顶层 issue 与各行上的共享标识(取新值时不能撞上任何一个)。 */
+path2_web_ui/src/stores/feedback.ts:157:  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer])
+path2_web_ui/src/stores/feedback.ts:347:  /** 草稿存成新形状:挂了行首或标了原子,或改的这条原来就是新形状。 */
+path2_web_ui/src/stores/feedback.ts:379:   * 各行的共享照 planLineShares 排:共享的一行别处还有、原话又改了要 choice,all 同一批改别处那几行;旧形状时连着的
+path2_web_ui/src/stores/feedback.ts:603:  /** 每条反馈和几处共享(sharedPlaces)。 */
+path2_web_ui/src/stores/feedback.ts:604:  const placesById = computed(() => sharedPlaces(pickedRows.value))
+path2_web_ui/src/stores/feedback.ts:606:  /** 用户自己挑的全部反馈(全部股票、全部 pattern,含还没存完的):共享的一行按它找别处(后端校验不分 pattern)。 */
+path2_web_ui/src/stores/feedback.ts:612:  /** 共享的一行在保存时要不要先问(还没选 all / only this 时的安排);存成旧形状时为 null。 */
+path2_web_ui/src/stores/feedback.ts:629:  /** 保存前得先问 all / only_this:存成旧形状、连着的 issue 还有别的处,内容又和它不一样;或存成新形状、有共享的一行
+path2_web_ui/src/stores/feedback.ts:630:   *  别处还共享着、原话又改了(panelShareLines)。 */
+path2_web_ui/src/stores/feedback.ts:636:  /** 原话改了、别处还共享着的行:行号(从 0 起)与连同这一处一共几处;存成旧形状时为空。 */
+path2_web_ui/src/stores/feedback.ts:638:  /** 要问 all / only this 时,连同这一处一共几处:旧形状是连着的 issue 的处数;共享的一行取改了的各行里最多的(没连着为 0)。 */
+path2_web_ui/src/stores/feedback.ts:639:  const panelPlaces = computed(() => {
+path2_web_ui/src/stores/feedback.ts:641:    if (p && panelNew.value) return Math.max(0, ...panelShareLines.value.map(c => c.places))
+path2_web_ui/src/stores/feedback.ts:674:    panelIssues, panelIssue, panelNeedsChoice, panelPlaces, panelShareLines, placesById, panelHints,
+path2_web_ui/src/stores/annotation.ts:44: *   也可带上共享的一行在别处要跟着改的(lineShares,annotate/sharedLines.ts 的 LineShareWrite),同一批里写;
+path2_web_ui/src/stores/annotation.ts:58: * 原子在所有地方一起退回普通文字(侧栏 feedback 页原子组的 `all to text`,原子反馈 spec 第 7 节;改哪几处、怎么撤见
+path2_web_ui/src/stores/annotation.ts:59: * annotate/atomToText.ts):
+path2_web_ui/src/stores/annotation.ts:60: * - atomToText:一批改完用户自己挑的反馈(不分 pattern)与样本里的这个原子,盲看标记照原样;记下「最近一次退回」
+path2_web_ui/src/stores/annotation.ts:61: *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
+path2_web_ui/src/stores/annotation.ts:62: * - atomRename:同样这几处把这个原子换成另外的字(改原子的字),盲看标记照原样留着旧字;记在同一份 lastToText 里
+path2_web_ui/src/stores/annotation.ts:63: *   (记录带 to),界面上一行 rename … undo;
+path2_web_ui/src/stores/annotation.ts:64: * - undoToText 另写一批换回(只换现在还是退回或改字后那样的行);
+path2_web_ui/src/stores/annotation.ts:65: * - 「最近一次」只有一份:退回之后再删东西,换成那次删除(lastToText 清掉),删了之后再退回同样换掉 lastDeletion;
+path2_web_ui/src/stores/annotation.ts:74:  applyOps, baseOf, boxValue, chartOf, copyAnnLine, cutValue, featureByName, featureValue, feedbackValue, findBox,
+path2_web_ui/src/stores/annotation.ts:78:  type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
+path2_web_ui/src/stores/annotation.ts:82:import type { LineShareWrite } from '../annotate/sharedLines'
+path2_web_ui/src/stores/annotation.ts:88:import { renameOps, renameRecord, toTextOps, toTextRecord, undoToTextOps, type ToTextRecord } from '../annotate/atomToText'
+path2_web_ui/src/stores/annotation.ts:96:export type SidebarTab = 'selection' | 'features' | 'pattern' | 'feedback'
+path2_web_ui/src/stores/annotation.ts:245: * 最近一次原子退回(界面上一行 to text … undo):哪个原子、改了哪几条记录的哪几行(record,撤销照它换回)、这次退回的
+path2_web_ui/src/stores/annotation.ts:248:export interface LastToText { record: ToTextRecord; intent: Intent }
+path2_web_ui/src/stores/annotation.ts:269: * 共享的一行在别处跟着改的那几条(在 r 上算,saveFeedback 用):join 给了的改那一处那一行(原话换成 body、带上 issue),
+path2_web_ui/src/stores/annotation.ts:286:    t.fb.lines![k] = copyAnnLine({ ...line, body: w.body, issue: w.issue })
+path2_web_ui/src/stores/annotation.ts:318: *   写回的反馈属于某个 issue 且这个 issue 眼下还有别的处时,内容照那些处现在的写;行上带着共享标识的一行同样:
+path2_web_ui/src/stores/annotation.ts:319: *   那个共享眼下还有别的处时,那一行的原话照它们现在的写(行首不动);
+path2_web_ui/src/stores/annotation.ts:333:  // 写回的反馈的行上带着共享标识:那个共享眼下还有别的处时,那一行的原话照它们现在的写(同上,删之后可能被
+path2_web_ui/src/stores/annotation.ts:342:      if (now && JSON.stringify(now.body) !== JSON.stringify(l.body)) {
+path2_web_ui/src/stores/annotation.ts:343:        lines[k] = copyAnnLine({ ...l, body: now.body })
+path2_web_ui/src/stores/annotation.ts:410:  const renaming = ref(false)                      // 选中框的 feature 一行处在「换特征」状态
+path2_web_ui/src/stores/annotation.ts:416:  const lastToText = shallowRef<LastToText | null>(null)           // 最近一次原子退回(可撤),见模块说明
+path2_web_ui/src/stores/annotation.ts:430:  const featureById = computed(() => new Map((state.value?.features ?? []).map(f => [f.id, f])))
+path2_web_ui/src/stores/annotation.ts:432:    return fid ? featureById.value.get(fid)?.name ?? fid : null
+path2_web_ui/src/stores/annotation.ts:434:  /** 词的定义(还没写为空串):特征名、属性名的悬停只放它。 */
+path2_web_ui/src/stores/annotation.ts:436:    return featureById.value.get(fid)?.definition ?? ''
+path2_web_ui/src/stores/annotation.ts:478:        if (!ops.length && lastToText.value?.intent === it) lastToText.value = null
+path2_web_ui/src/stores/annotation.ts:483:          if (lastToText.value?.intent === it) lastToText.value = null         // 退回没保存成:没什么可撤
+path2_web_ui/src/stores/annotation.ts:521:  function wordFor(name: string): { id: string; create: AnnFeature | null } {
+path2_web_ui/src/stores/annotation.ts:522:    const hit = state.value ? featureByName(state.value, name) : null
+path2_web_ui/src/stores/annotation.ts:529:  function createIfMissing(r: AnnRead, create: AnnFeature | null): AnnOp[] {
+path2_web_ui/src/stores/annotation.ts:530:    return create && !r.state.features.some(f => f.id === create.id)
+path2_web_ui/src/stores/annotation.ts:531:      ? [{ kind: 'feature', id: create.id, base: null, value: featureValue(create) }] : []
+path2_web_ui/src/stores/annotation.ts:556:  /** 画一个新框;feature 给了就直接带这个特征(在特征轨上拖出来的)。新框被选中;推断会收它的话并进当前样本。 */
+path2_web_ui/src/stores/annotation.ts:557:  function createBox(symbol: string, start: string, end: string, feature: string | null): string | null {
+path2_web_ui/src/stores/annotation.ts:561:    const box: AnnBox = { id, feature, start, end }
+path2_web_ui/src/stores/annotation.ts:565:    if (!feature) nameFocus.value++
+path2_web_ui/src/stores/annotation.ts:585:  /** 给框定特征:选已有的词(给编号),或输入一个名字(有同名的就用它,没有就新起)。 */
+path2_web_ui/src/stores/annotation.ts:586:  function setBoxFeature(boxId: string, pick: { id: string } | { name: string }): void {
+path2_web_ui/src/stores/annotation.ts:589:    commit((r) => [...createIfMissing(r, create), ...boxIntent(boxId, b => ({ ...b, feature: fid }))(r)])
+path2_web_ui/src/stores/annotation.ts:604:    commit(boxIntent(boxId, b => ({ ...b, attrs: toggleAttr(b.attrs, fid, clicked) })))
+path2_web_ui/src/stores/annotation.ts:612:      ...boxIntent(boxId, b => (b.attrs && w.id in b.attrs ? b : { ...b, attrs: { ...(b.attrs ?? {}), [w.id]: true } }))(r)])
+path2_web_ui/src/stores/annotation.ts:626:  function placeSample(symbol: string, date: string): string | null {
+path2_web_ui/src/stores/annotation.ts:670:   * 不要求 compare:只改字、标原子、整行挑来在 annotate 下照样存得了;切法记录只在有这只股票的现算结果时才会有。
+path2_web_ui/src/stores/annotation.ts:721:  /** pattern 的定义:写进这个 pattern;空着就拿掉定义。其余字段(flags)照旧。 */
+path2_web_ui/src/stores/annotation.ts:771:   * lineShares 是共享的一行在别处要跟着改的(行一级的共享,规则见 annotate/sharedLines.ts):只换那几行的原话与共享标识,
+path2_web_ui/src/stores/annotation.ts:850:    if (rec) { lastDeletion.value = rec; lastToText.value = null }
+path2_web_ui/src/stores/annotation.ts:862:  // ── 原子在所有地方一起退回普通文字 ──
+path2_web_ui/src/stores/annotation.ts:864:  /** 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起退回普通文字,一批存完;盲看标记照原样。可撤
+path2_web_ui/src/stores/annotation.ts:865:   *  (lastToText,换掉上一次删除的记录)。一处都没有时不做事。 */
+path2_web_ui/src/stores/annotation.ts:866:  function atomToText(atom: string): void {
+path2_web_ui/src/stores/annotation.ts:869:    const record = toTextRecord(r.state, atom)
+path2_web_ui/src/stores/annotation.ts:870:    if (!record.places.length) return
+path2_web_ui/src/stores/annotation.ts:871:    const it: Intent = rr => toTextOps(rr, atom)
+path2_web_ui/src/stores/annotation.ts:872:    lastToText.value = { record, intent: it }
+path2_web_ui/src/stores/annotation.ts:877:  /** 原子 atom 在用户自己挑的反馈(不分 pattern)与样本里一起换成字为 to 的原子(改原子的字),一批存完;盲看标记照原样
+path2_web_ui/src/stores/annotation.ts:878:   *  留着旧字。可撤,和退回共用同一份「最近一次」(lastToText,记录里带 to)。新字不能用、一处都没有时不做事,返回 false。 */
+path2_web_ui/src/stores/annotation.ts:879:  function atomRename(atom: string, to: string): boolean {
+path2_web_ui/src/stores/annotation.ts:882:    const record = renameRecord(r.state, atom, to)
+path2_web_ui/src/stores/annotation.ts:883:    if (!record.places.length) return false
+path2_web_ui/src/stores/annotation.ts:884:    const it: Intent = rr => renameOps(rr, atom, to)
+path2_web_ui/src/stores/annotation.ts:885:    lastToText.value = { record, intent: it }
+path2_web_ui/src/stores/annotation.ts:891:  /** 撤销最近一次退回或改字(规则见 annotate/atomToText.ts 的 undoToTextOps);撤过就不能再撤。 */
+path2_web_ui/src/stores/annotation.ts:892:  function undoToText(): void {
+path2_web_ui/src/stores/annotation.ts:893:    const rec = lastToText.value
+path2_web_ui/src/stores/annotation.ts:895:    lastToText.value = null
+path2_web_ui/src/stores/annotation.ts:896:    commit(r => undoToTextOps(r, rec.record))
+path2_web_ui/src/stores/annotation.ts:915:  function renameFeature(fid: string, name: string): 'ok' | 'empty' | 'name_taken' {
+path2_web_ui/src/stores/annotation.ts:918:    const other = state.value ? featureByName(state.value, t) : null
+path2_web_ui/src/stores/annotation.ts:922:      const f = r.state.features.find(x => x.id === fid)
+path2_web_ui/src/stores/annotation.ts:924:      return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: featureValue({ ...f, name: t }) }]
+path2_web_ui/src/stores/annotation.ts:935:    if (!state.value?.features.some(f => f.id === from) || from === into) return
+path2_web_ui/src/stores/annotation.ts:942:        { kind: 'feature', id: from, base: baseOf(r, 'feature', from), value: null },
+path2_web_ui/src/stores/annotation.ts:947:  /** 拆回一次合并:被并的词用原编号放回词表,当时改过的框改回去(之后又动过的框只改回特征和属性)。 */
+path2_web_ui/src/stores/annotation.ts:953:      if (!r.state.features.some(f => f.id === rec.from.id)) {
+path2_web_ui/src/stores/annotation.ts:954:        ops.push({ kind: 'feature', id: rec.from.id, base: baseOf(r, 'feature', rec.from.id), value: featureValue(rec.from) })
+path2_web_ui/src/stores/annotation.ts:1031:  /** 改特征定义(随时能改,页面不拦释义意思不改、单条不改字,由会话下一轮的变化求差报出):去掉首尾空白后
+path2_web_ui/src/stores/annotation.ts:1036:      const f = r.state.features.find(x => x.id === fid)
+path2_web_ui/src/stores/annotation.ts:1038:      return [{ kind: 'feature', id: fid, base: baseOf(r, 'feature', fid), value: featureValue({ ...f, definition: t || undefined }) }]
+path2_web_ui/src/stores/annotation.ts:1046:    newConflicts, fingerprint, featureById, nameOf, definitionOf,
+path2_web_ui/src/stores/annotation.ts:1047:    load, commit, flushed, createBox, resizeBox, deleteBox, setBoxFeature, setBoxNote, setAttr, addAttr,
+path2_web_ui/src/stores/annotation.ts:1048:    toggleBoxParent, renameFeature, previewMerge, applyMerge, unmerge, selectBox,
+path2_web_ui/src/stores/annotation.ts:1049:    placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, setPatternDefinition,
+path2_web_ui/src/stores/annotation.ts:1051:    lastDeletion, undoDeletion, lastToText, atomToText, atomRename, undoToText, selectSample, openSample, clearSelection, ackConflicts, setDays,
+path2_web_ui/src/stores/copyRef.ts:48:      featureName: ann.nameOf,
+path2_web_ui/src/stores/atomPeek.ts:2: * 同原子的对照窗的状态(原子反馈 spec 第 1 节「对照窗」;窗在 components/AtomPeek.vue,翻哪几处的规则在
+path2_web_ui/src/stores/atomPeek.ts:3: * annotate/atomPeek.ts):开着哪个原子、能翻的各处(打开时按次序记下编号)、翻到第几处,以及各股票的 K 线。
+path2_web_ui/src/stores/atomPeek.ts:5: * - 打开(open):原话编辑器工具行的 `places n`、提示列表里原子的处数(都经装编辑器的面板给的 openPlaces)、侧栏
+path2_web_ui/src/stores/atomPeek.ts:6: *   `feedback` 页原子组组头的 `places`。打开时按当时的标注与当前 pattern 排好各处、记下编号;之后在里面翻(step,
+path2_web_ui/src/stores/atomPeek.ts:13: *   这一下 Esc 时由窗自己接(components/AtomPeek.vue)。
+path2_web_ui/src/stores/atomPeek.ts:20:import { peekPlaces, placeOf, type PeekPlace } from '../annotate/atomPeek'
+path2_web_ui/src/stores/atomPeek.ts:27:export const useAtomPeekStore = defineStore('atomPeek', () => {
+path2_web_ui/src/stores/atomPeek.ts:29:  /** 开着的原子(它的字);没开为 null */
+path2_web_ui/src/stores/atomPeek.ts:30:  const atom = ref<string | null>(null)
+path2_web_ui/src/stores/atomPeek.ts:38:  const isOpen = computed(() => atom.value !== null)
+path2_web_ui/src/stores/atomPeek.ts:44:   * 打开原子 a 的对照窗(已开着别的就换成它)。
+path2_web_ui/src/stores/atomPeek.ts:45:   * @param a 原子的字
+path2_web_ui/src/stores/atomPeek.ts:50:    const list = ann.state ? peekPlaces(ann.state, a, ann.currentPattern) : []
+path2_web_ui/src/stores/atomPeek.ts:51:    atom.value = a
+path2_web_ui/src/stores/atomPeek.ts:63:    atom.value = null
+path2_web_ui/src/stores/atomPeek.ts:94:  return { atom, ids, at, opens, focusReq, isOpen, id, place, open, close, step, bars, load, escLayer }
+path2_web_ui/src/stores/atomLocate.ts:2: * 从反馈面板定位到侧栏 `feedback` 页里某个原子的那一组(原子反馈 spec 第 1 节「定位到侧栏」):原话编辑器工具行的
+path2_web_ui/src/stores/atomLocate.ts:3: * `locate`(components/LinesEditor.vue,由 components/FeedbackPanel.vue 接)调这里;components/FeedbackPage.vue 照请求
+path2_web_ui/src/stores/atomLocate.ts:6: * - canLocate(atom):这个原子在侧栏有没有组——侧栏只按当前 pattern 里用户自己挑的反馈成组,所以只在样本、盲看标记、
+path2_web_ui/src/stores/atomLocate.ts:7: *   别的 pattern 里用过的原子,和刚标还没存下的原子,没有组可去;
+path2_web_ui/src/stores/atomLocate.ts:8: * - locate(atom):有组时把标注侧栏展开(收起着的话)、切到 feedback 页,记下一份请求(pending:组的 key;n 每次加一,
+path2_web_ui/src/stores/atomLocate.ts:13:import { bodyHasAtom } from '../annotate/atomText'
+path2_web_ui/src/stores/atomLocate.ts:17:/** 原子组在侧栏的 key(同 annotate/feedback.ts 的 groupFeedbackRows) */
+path2_web_ui/src/stores/atomLocate.ts:18:export const atomGroupKey = (atom: string): string => `atom:${atom}`
+path2_web_ui/src/stores/atomLocate.ts:20:export const useAtomLocateStore = defineStore('atomLocate', () => {
+path2_web_ui/src/stores/atomLocate.ts:28:  function canLocate(atom: string): boolean {
+path2_web_ui/src/stores/atomLocate.ts:30:      && (r.feedback.lines ?? []).some(l => bodyHasAtom(l.body, atom)))
+path2_web_ui/src/stores/atomLocate.ts:32:  /** 定位到原子 atom 的那一组;没有组时不做事,返回 false。 */
+path2_web_ui/src/stores/atomLocate.ts:33:  function locate(atom: string): boolean {
+path2_web_ui/src/stores/atomLocate.ts:34:    if (!canLocate(atom)) return false
+path2_web_ui/src/stores/atomLocate.ts:37:    pending.value = atomGroupKey(atom)
+path2_web_ui/src/stores/atomLocate.ts:47:  return { pending, n, canLocate, locate, take }
+path2_web_ui/src/stores/sampleNote.ts:2: * 样本的 note(selection 页选中一个样本时,components/SamplePanel.vue;原子反馈 spec 第 8 节「正样本 note 接新编辑器」):
+path2_web_ui/src/stores/sampleNote.ts:15: *   annotate 下只能写字、标原子、整行挑来,存下的行首照样显示,拨不动;切法记录按样本的 pattern 的 app 认;
+path2_web_ui/src/stores/sampleNote.ts:18: *   该在这几天(原子反馈 spec 第 2 节「认可、否认、补认」);有事件的块、负样本上不给,已经对着一份补认的块照样显示。
+path2_web_ui/src/stores/sampleNote.ts:22: * - 整行挑来是复制、不共享(D14):提示列表带 copyOnly,存的时候只记出处(from),不问 all / only this;
+path2_web_ui/src/stores/sampleNote.ts:24: *   原子或整行挑来的存成新形状(lines,note 由它派生),只有字的照旧存一段 note。存成新形状时整条至少一行有字才存得了
+path2_web_ui/src/stores/sampleNote.ts:31: * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再关同原子的对照窗(开着时;stores/atomPeek.ts)、再退出「等你在图上
+path2_web_ui/src/stores/sampleNote.ts:40:import { useAtomPeekStore } from './atomPeek'
+path2_web_ui/src/stores/sampleNote.ts:68:  const escLayers = createEscLayers(() => {}, [useAtomPeekStore().escLayer])
+path2_web_ui/src/stores/directLinks.ts:105:    history.replaceState(null, '', location.pathname + location.search)
+path2_web_ui/src/stores/appLink.ts:4: * - 哪个 app、哪个 node 认哪个特征:读后端 /mappings(path2_apps/<app>/mapping.yaml,由会话为 V-S1 手工写,
+path2_web_ui/src/stores/bandCut.ts:2: * 从副图 band 上起切法记录(原子反馈 spec 第 3 节入口「副图 band 上选中一个 event 直接拨(从 band 上起的可以写一句)」;
+path2_web_ui/src/stores/bandCut.ts:15: * 补认(`add`)这里不能新补(原子反馈 spec 第 2 节「认可、否认、补认」:只在正样本行首的 none 块上补;这里的块都有
+path2_web_ui/src/stores/bandCut.ts:21: * 不给现象时段、`dates`、提示列表、原子;那句话是一行纯文字,写进这个面板存的每一份切法记录的 note
+path2_web_ui/src/stores/bandCut.ts:37:import { useAtomPeekStore } from './atomPeek'
+path2_web_ui/src/stores/bandCut.ts:65:  // Esc 逐层退(annotate/escLayers.ts):这里只会叠「等你在主图上拖一段」那一层,同原子的对照窗开着时排在它上面
+path2_web_ui/src/stores/bandCut.ts:66:  // (stores/atomPeek.ts);叠上、退掉时 escSeq 加一,escTop 跟着重算
+path2_web_ui/src/stores/bandCut.ts:68:  const escLayers = createEscLayers(() => { escSeq.value++ }, [useAtomPeekStore().escLayer])
+path2_web_ui/src/stores/bandCut.ts:194:  /** 交给原话编辑器的改动:只有一行、只写字(不另起行、不并行、不标原子;带换行的换成空格)。 */
+path2_web_ui/src/stores/scan.ts:4:import { startScan, streamScan, listScans, loadScan, deleteScan, cancelScan, renameScan, type ScanReq } from '../api'
+path2_web_ui/src/stores/scan.ts:83:  async function rename(oldName: string, newName: string) {
+path2_web_ui/src/stores/scan.ts:84:    await renameScan(oldName, newName)
+path2_web_ui/src/stores/scan.ts:124:           run, refreshHistory, open, remove, rename, cancel,
+path2_web_ui/src/stores/itemCollapse.ts:2: * 标注侧栏 features 页、feedback 页条目的收起与展开(只是界面布局,不算标注;记在 localStorage,刷新不丢,
+path2_web_ui/src/stores/itemCollapse.ts:9: * - scope:features 页只有一份('');feedback 页按 pattern 各一份(各 pattern 的例外互不影响,基线两边共用)。
+path2_web_ui/src/stores/itemCollapse.ts:10: *   id:features 页是特征编号(改名不丢),feedback 页是组的 key(原子改了字是新的一组,跟基线走)。
+path2_web_ui/src/stores/itemCollapse.ts:18:export type CollapsePage = 'features' | 'feedback'
+path2_web_ui/src/stores/itemCollapse.ts:43:  return { features: normalizePage(obj.features), feedback: normalizePage(obj.feedback) }
+path2_web_ui/src/stores/openDrafts.ts:2: * 开着没存的面板(侧栏 feedback 页的 `all to text` 和它的撤销点不了时用,原子反馈 spec 第 7 节「有面板开着没存时点不了」):
+path2_web_ui/src/stores/openDrafts.ts:3: * 面板里那份草稿是按打开时存下的原话取的,这时一批改掉各处原话,之后存面板会把原子写回去、和刚改的记录对不上。
+path2_web_ui/src/stores/lastView.ts:44:const TABS: readonly SidebarTab[] = ['selection', 'features', 'pattern', 'feedback']
+path2_web_ui/src/stores/compare.ts:7: *   plateau.today → plateau);框按 mapping 里它的特征对的 node。都不认具体事件类型;
+path2_web_ui/src/stores/compare.ts:8: * - 子框:样本的成员框、框里套的框里,特征对到「配对 node 的某个子 node」(拓扑 produced_by)的那个,
+path2_web_ui/src/stores/compare.ts:60:  const features = computed<Record<string, string>>(() => appLink.mapping?.features ?? {})
+path2_web_ui/src/stores/compare.ts:61:  /** 特征 → 它对的 node(特征在词表里、node 在拓扑里才算)。 */
+path2_web_ui/src/stores/compare.ts:62:  function nodeOfFeature(fid: string | null): string | null {
+path2_web_ui/src/stores/compare.ts:63:    if (!fid || !ann.featureById.has(fid)) return null
+path2_web_ui/src/stores/compare.ts:64:    const n = features.value[fid]
+path2_web_ui/src/stores/compare.ts:73:  /** 框里(样本的成员框、框里套的框)特征对到 node 的子 node 的那个,作子框。 */
+path2_web_ui/src/stores/compare.ts:78:      const child = nodeOfFeature(b.feature)
+path2_web_ui/src/stores/compare.ts:116:      const node = nodeOfFeature(b.feature)
+path2_web_ui/src/stores/compare.ts:234:      return b ? { feature: ann.nameOf(b.feature) ?? null, start: b.start, end: b.end, node: nodeOfFeature(b.feature) } : null
+path2_web_ui/src/stores/compare.ts:284:    focusSample, focusBox, pickCard, stackCards, clearSampleFocus, diagnose, notes, nodeOfFeature,
+path2_web_ui/src/types.ts:77:  // 按买点聚合锚:leaf 事件 instance_id(同 leaf 可被多 hit 共享,多对一确认)
+path2_web_ui/src/types.ts:153: *  特征编号 → 认它的 node_id。problem 非 null(文件读不懂、node 不在 app 里、两个 app 写了同一个 pattern)时不能用。 */
+path2_web_ui/src/types.ts:158:  app: string; pattern: string | null; features: Record<string, string>; notes?: Record<string, string>
+path2_web_ui/src/api.ts:81:    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ops }),
+path2_web_ui/src/api.ts:84:  let body: any = null
+path2_web_ui/src/api.ts:85:  try { body = await r.json() } catch { /* 不是 JSON */ }
+path2_web_ui/src/api.ts:86:  const detail = body?.detail
+path2_web_ui/src/api.ts:102:export function renameScan(oldName: string, newName: string): Promise<{name: string}> {
+path2_web_ui/src/api.ts:103:  return fetch(`${BASE}/scans/${encodeURIComponent(oldName)}/rename`, {
+path2_web_ui/src/api.ts:105:    body: JSON.stringify({ name: newName }),
+path2_web_ui/src/api.ts:172:    method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cfg),
+path2_web_ui/src/api.ts:195:    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req),
+path2_web_ui/src/api.ts:260:    body: JSON.stringify({ pattern_id: patternId, name, params }),
+path2_web_ui/src/api.ts:281:    body: JSON.stringify({ pid, scan_ts: scanTs, win_start: winStart, win_end: winEnd, start_date: startDate, end_date: endDate, wc, enabled }),
+path2_web_ui/src/api.ts:291:    body: JSON.stringify({ pid }),
+path2_web_ui/src/render/peekChart.ts:2: * 对照窗里那张只读小图的 ECharts option(原子反馈 spec 第 1 节「对照窗」;窗在 components/AtomPeek.vue,图的组件在
+path2_web_ui/src/render/peekChart.ts:3: * components/PeekChart.vue,标什么由 annotate/atomPeek.ts 的 peekMarks 定)。纯函数。
+path2_web_ui/src/render/peekChart.ts:7: * 里把拖动留给画框,这里没有框可画)。K 线区贴着容器顶,整张图除了成交量带和日期刻度都是 K 线。悬停提示不挂 body、
+path2_web_ui/src/render/peekChart.ts:8: * 留在窗里(窗在最上层,挂 body 的会被窗盖住)。
+path2_web_ui/src/render/peekChart.ts:10: * 在上面叠的只有这个原子指的范围(只用黑白,和 K 线红绿分得开,不撞中蓝):每个标记一个竖直占满 K 线区的框
+path2_web_ui/src/render/peekChart.ts:13: * - node 名:这一行行首那个 node 写下时存的范围,虚线框(比这个原子指的宽);
+path2_web_ui/src/render/peekChart.ts:19:import type { PeekMark, PeekPlace } from '../annotate/atomPeek'
+path2_web_ui/src/render/peekChart.ts:91: * @param marks 要标的范围(annotate/atomPeek.ts 的 peekMarks)
+path2_web_ui/src/render/peekChart.ts:102:  // 悬停提示留在窗里:主图的挂在 body 上(z-index 9999999),对照窗在它之上,挂 body 就被窗自己盖住了
+path2_web_ui/src/render/peekChart.ts:103:  opt.tooltip = { ...opt.tooltip, appendToBody: false, confine: true }
+path2_web_ui/src/render/stretchBars.ts:2: * 主图顶上的现象时段(原子反馈 spec 第 2 节「图上」:现象时段画在主图顶上)。compare 下画两种来源(取哪种由
+path2_web_ui/src/render/subGeometry.ts:125:  /** 用户区(特征轨 + 样本跨度那一行 user,标注层 annotateLanes 的几何,不随 band zoom 变)里最低那条样本跨度的下沿
+path2_web_ui/src/render/selSnapshot.ts:31:  boxOf: (id: string) => { feature: string | null; start: string; end: string; node: string | null } | null
+path2_web_ui/src/render/selSnapshot.ts:109:             name: b ? b.feature ?? SEL_NONE : null }
+path2_web_ui/src/render/compareLayout.ts:3: * - 上区(用户):特征轨照 annotate 的顺序在上,样本跨度那一行(user)在这一区最后一行;
+path2_web_ui/src/render/compareLayout.ts:6: * - laneNode:map 了的特征轨 → 它对的 node(轨标题写 `⇣ node`);
+path2_web_ui/src/render/compareLayout.ts:7: * - unmapped:没 map 的特征轨(标题挂 unmapped);unnamed 轨不算;
+path2_web_ui/src/render/compareLayout.ts:10: * - linkedBands:选中一条特征轨的框时,要跟着加粗表头的 band = 它对的 node 及其子孙 node 的 band。
+path2_web_ui/src/render/compareLayout.ts:12: * 只用标注的轨、mapping(特征编号 → node_id)、拓扑的 produced_by,不认任何具体事件类型。
+path2_web_ui/src/render/compareLayout.ts:20:  /** 没 map 的特征轨(lanes 下标) */
+path2_web_ui/src/render/compareLayout.ts:30:  features: Readonly<Record<string, string>>, known: (fid: string) => boolean,
+path2_web_ui/src/render/compareLayout.ts:59:    const node = known(l.key) ? features[l.key] : undefined
+path2_web_ui/src/render/annotateLanes.ts:2: * annotate 下的副图:第一条是 bracket 轨(每个样本的跨度画一条虚线,右端是样本的三角),下面一个特征一条轨,
+path2_web_ui/src/render/annotateLanes.ts:3: * 用户的框画在自己特征的轨上(虚线:全界面虚线只表示「用户画的」)。
+path2_web_ui/src/render/annotateLanes.ts:14: * 轨标题里的特征名是用户写的内容,用正常字体加浅灰底(--chip-bg 同值),「⊂」、unnamed、bracket 与字母是程序
+path2_web_ui/src/render/annotateLanes.ts:18: * 副图分两区(见 render/compareLayout.ts):上区是用户的,特征轨照 annotate 的顺序在上,样本跨度那一行(user)在
+path2_web_ui/src/render/annotateLanes.ts:20: * - 轨标题:map 了的轨在特征名后写 `⇣ <node>`,没 map 的挂会话蓝 `unmapped`;
+path2_web_ui/src/render/annotateLanes.ts:27: * - user 行垫和 hits 区同一种浅黄底(HITS_FILL),从特征轨下沿铺到分界线:两边各自的总账(你的样本、app 的买点)
+path2_web_ui/src/render/annotateLanes.ts:28: *   用同一种底强调,和上面白底的特征轨分开;浅黄在这里只表示「强调这一行」,不表示来源。user 行下沿不再画
+path2_web_ui/src/render/annotateLanes.ts:93:/** 每条轨的位置与高度,以及副图需要的总高(至少 SUB_CANVAS_MIN_H)。top:第一条特征轨的上沿(bracket 轨之下)。 */
+path2_web_ui/src/render/annotateLanes.ts:145: *  top:annotate 在最上面,compare 在用户区最后一行(特征轨下面)。 */
+path2_web_ui/src/render/annotateLanes.ts:230:  /** 没 map 的特征轨(下标):标题挂 unmapped */
+path2_web_ui/src/render/annotateLanes.ts:239: * 轨标题:特征名(浅灰底)、子框轨写成「缩量 ⊂ 横盘」,还没起名的轨写 unnamed。
+path2_web_ui/src/render/annotateLanes.ts:285:    tooltip: { trigger: 'item', show: true, appendToBody: true, confine: true },
+path2_web_ui/src/render/chart.ts:129:  // ── band 表头:node 名后跟用户的特征名(mapping 对到它的特征)、compare 下所在组没有 node 被 map 的挂 app_only;键是 band ──
+path2_web_ui/src/render/chart.ts:146:/** band 表头 node 名后面跟的东西:用户特征名(浅灰底)、程序标记(如 app_only,等宽)及它的悬停说明
+path2_web_ui/src/render/chart.ts:148:export interface BandLabelExtra { feature?: string | null; tag?: string | null; tagTip?: Bi | null }
+path2_web_ui/src/render/chart.ts:150:// ─── Task 5: 共享 event 数据抽取(供 buildMainOption/buildSubOption 消费) ──────
+path2_web_ui/src/render/chart.ts:345:          // 整条跨过扫描末日:拆窗内 / 窗后两段,共享成员与族
+path2_web_ui/src/render/chart.ts:627:    appendToBody: true,
+path2_web_ui/src/render/chart.ts:751:  extras: readonly (BandLabelExtra | null)[] = [],  // 表头 node 名后跟的用户特征名 / app_only(按 band 下标)
+path2_web_ui/src/render/chart.ts:817:    // 特征名是用户写的内容:正常字体、浅灰底;app_only、hidden 是程序固定文字:等宽
+path2_web_ui/src/render/chart.ts:819:    const rich = (ex && (ex.feature || ex.tag)) || hidden
+path2_web_ui/src/render/chart.ts:820:      ? `{n|${esc(text)}}${ex?.feature ? `  {biz|${esc(ex.feature)}}` : ''}${ex?.tag ? `  {tag|${esc(ex.tag)}}` : ''}`
+path2_web_ui/src/render/chart.ts:937:    // appendToBody+confine:tooltip DOM 挂 document.body(非 .sub-inner),避免撑高 sub-outer 滚动条(修 S1)
+path2_web_ui/src/render/chart.ts:938:    tooltip: { trigger: 'item' as const, show: false, appendToBody: true, confine: true },
+path2_web_ui/src/render/chart.ts:1783: * - appendToBody:true 时,ECharts 把返回值经 transformLocalCoord 转 body-local
+path2_web_ui/src/render/chart.ts:1798:  // chart-local point → 页坐标(用 dom 在 body,沿父链找 echarts 容器 rect)
+path2_web_ui/src/render/chart.ts:1820:  // 返回 chart-local(ECharts 会经 transformLocalCoord 转回 body-local 因 appendToBody:true)
+path2_web_ui/src/render/chart.ts:1878:    // 允许 candlestick 'kline' 与两条 spanner(K 线区、成交量带)共享同一 OHLC formatter
+path2_web_ui/src/render/chart.ts:1990:      const idBody: string[] = []
+path2_web_ui/src/render/chart.ts:1991:      if (identity.nodes.length > 0) idBody.push(`node: ${identity.nodes.join(' / ')}`)
+path2_web_ui/src/render/chart.ts:1995:      idBody.push(timeStr)
+path2_web_ui/src/render/chart.ts:1996:      idBody.push(`id:   ${identity.eventId}`)
+path2_web_ui/src/render/chart.ts:1998:      lines.push(...idBody)
+path2_web_ui/src/render/chart.ts:2025:          const body = (pad(name, wName) + pad(meas, wMeas) + pad(rule, wRule) + mark + inSuffix)
+path2_web_ui/src/render/chart.ts:2027:          const colored = c.satisfied ? body : `<span style="color:#d33">${body}</span>`
+path2_web_ui/src/render/visible.ts:15: *  反查会在共享 leaf 场景把别的 hit 的 bo 污染进高亮集。focusEvent 归属 / eventTier
+path2_web_ui/src/render/visible.ts:58:    // 弱引用:anchor_field 反查(仅 expandAnchor=true;高亮场景关掉避免共享 leaf 污染)
+path2_web_ui/src/render/feedbackStrip.ts:164: * 悬停文字(HTML,键值排),依次:target、日期范围、family 的起点(一族才有)、`shared: n places`(和别处共享时才有;
+path2_web_ui/src/render/feedbackStrip.ts:165: * places = 连同这一处一共几处,见 annotate/feedback.ts 的 sharedPlaces)、nodes(点了才有)、
+path2_web_ui/src/render/feedbackStrip.ts:173:                            places = 1): Bi {
+path2_web_ui/src/render/feedbackStrip.ts:177:  if (places >= 2) head.push(`shared: ${places} places`)
+path2_web_ui/src/render/selHighlight.ts:15: * - 画淡按边算:app 那边(hits 行、band、主图价格区 node)与用户那边(特征轨的框、▲ 与样本跨度、反馈记号)。
+path2_web_ui/src/render/cutBars.ts:2: * 副图 band 上的横杠(原子反馈 spec 第 2 节「图上」;要画哪几条、各条的样子见 annotate/cutBars.ts):compare 的副图里,
+path2_web_ui/src/render/fold.ts:19: * - 起点锚在几个对象共享的更早一点(如都从同一次突破算起):不同的对象被折进同一行;
+path2_web_ui/src/annotate/grouping.ts:3: * 分行、pattern 里各段的先后、features 区的块、计数与点开后的分排、打开样本时的图窗。
+path2_web_ui/src/annotate/grouping.ts:12: * - in:分母是这个 pattern 的全部样本,分子是成员框里有这个特征的框(哪一层都算)的样本;点开分 in / not_in。
+path2_web_ui/src/annotate/grouping.ts:13: * - 属性 true:分母是有这个特征的框的样本;一个样本收了几个这个特征的框时按「任一个」算:任一个 true 就算 true,
+path2_web_ui/src/annotate/grouping.ts:18:import { attrState, daysFor, sampleOrder, type AnnBox, type AnnChart, type AnnSample, type AnnState, type AttrState } from './model'
+path2_web_ui/src/annotate/grouping.ts:46:/** 样本的骨架:成员框树顶层框的特征编号按先后排(还没标特征的为 null);子框和属性不进骨架。 */
+path2_web_ui/src/annotate/grouping.ts:62: * unsorted 的样本按(judgment、骨架)分行。行序:骨架按特征名逐个比(名字按字符比,短的前缀排在前面,
+path2_web_ui/src/annotate/grouping.ts:63: * 于是只差尾巴的几行挨着),没有成员框的排最后;同一骨架 pos 在 neg 前。nameOf 给特征名(还没起名的为 null)。
+path2_web_ui/src/annotate/grouping.ts:89: * 一组样本(一个 pattern 的全部样本)里各特征的先后,特征编号 → 名次(0 起)。annotate 的轨序和 features 区共用。
+path2_web_ui/src/annotate/grouping.ts:90: * 两两比先后:两个特征同在一个样本的成员框里时,谁在前的次数多谁排前(成员框按框的先后排,子框也算)。
+path2_web_ui/src/annotate/grouping.ts:91: * 每次从剩下的特征里取「没有谁多数时候排在它前面」的,有几个就取在样本里平均位置(0 = 最前、1 = 最后)
+path2_web_ui/src/annotate/grouping.ts:93: * 还一样就按特征编号。不取平均位置直接排,是因为骨架长短不一时平均位置会被拉偏。
+path2_web_ui/src/annotate/grouping.ts:95:export function featureOrder(samples: readonly ChartSample[]): Map<string, number> {
+path2_web_ui/src/annotate/grouping.ts:99:    const fs = membersOf(x).map(b => b.feature).filter((f): f is string => f !== null)
+path2_web_ui/src/annotate/grouping.ts:124:// ── features 区 ──────────────────────────────────────────────────────
+path2_web_ui/src/annotate/grouping.ts:126:/** features 区的一块:一个特征,以及在它的框里当过子框的特征(挂在它下面,写 ⊃)。 */
+path2_web_ui/src/annotate/grouping.ts:127:export interface FeatureBlock { feature: string; kids: FeatureBlock[] }
+path2_web_ui/src/annotate/grouping.ts:130: * features 区:全部样本(正、负都算)成员框树里出现过的顶层特征,按 order 排;在某个特征的框里当过子框的特征
+path2_web_ui/src/annotate/grouping.ts:131: * 挂在那一块下面(一层层往下),也按 order 排。还没标特征的框不成块,它下面的子框也不收。
+path2_web_ui/src/annotate/grouping.ts:132: * 同一个特征可以既是顶层块、又挂在别的块下面;一块下面不再挂它的上层(防成环)。
+path2_web_ui/src/annotate/grouping.ts:134:export function featureBlocks(samples: readonly ChartSample[], daysOf: DaysOf, order: ReadonlyMap<string, number>): FeatureBlock[] {
+path2_web_ui/src/annotate/grouping.ts:137:  const featureById = (x: ChartSample) => new Map(x.chart.boxes.map(b => [b.id, b.feature]))
+path2_web_ui/src/annotate/grouping.ts:139:    const fid = featureById(x)
+path2_web_ui/src/annotate/grouping.ts:161:  const block = (f: string, path: readonly string[]): FeatureBlock => ({
+path2_web_ui/src/annotate/grouping.ts:162:    feature: f,
+path2_web_ui/src/annotate/grouping.ts:168:/** 这组样本的成员框里,这个特征的框判过(true 或 false)的属性,按第一次出现的先后。 */
+path2_web_ui/src/annotate/grouping.ts:169:export function attrsUsed(samples: readonly ChartSample[], fid: string): string[] {
+path2_web_ui/src/annotate/grouping.ts:171:  for (const x of samples) for (const b of membersOf(x)) if (b.feature === fid) {
+path2_web_ui/src/annotate/grouping.ts:172:    for (const k of Object.keys(b.attrs ?? {})) if (!out.includes(k)) out.push(k)
+path2_web_ui/src/annotate/grouping.ts:179:/** 样本的成员框里有没有这个特征的框(哪一层都算)。 */
+path2_web_ui/src/annotate/grouping.ts:180:export function hasFeature(x: ChartSample, fid: string): boolean {
+path2_web_ui/src/annotate/grouping.ts:181:  return membersOf(x).some(b => b.feature === fid)
+path2_web_ui/src/annotate/grouping.ts:184:/** 样本上「这个特征的框的这个属性」:任一个 true 就算 true,都没判算 null,其余算 false(待验证,V-15-1)。 */
+path2_web_ui/src/annotate/grouping.ts:185:export function attrOf(x: ChartSample, fid: string, wid: string): AttrState {
+path2_web_ui/src/annotate/grouping.ts:186:  const ss = membersOf(x).filter(b => b.feature === fid).map(b => attrState(b, wid))
+path2_web_ui/src/annotate/grouping.ts:190:/** 一个能点开的计数:samples(按 judgment)、in(有没有这个特征的框)、attr(这个特征的框的属性)。 */
+path2_web_ui/src/annotate/grouping.ts:193:  | { kind: 'in'; feature: string }
+path2_web_ui/src/annotate/grouping.ts:194:  | { kind: 'attr'; feature: string; attr: string }
+path2_web_ui/src/annotate/grouping.ts:198:  return k.kind === 'samples' ? `samples|${k.judgment}` : k.kind === 'in' ? `in|${k.feature}` : `attr|${k.feature}|${k.attr}`
+path2_web_ui/src/annotate/grouping.ts:202:export interface Part { label: 'pos' | 'neg' | 'in' | 'not_in' | AttrState; samples: ChartSample[] }
+path2_web_ui/src/annotate/grouping.ts:206:/** 这个计数的分母:samples 与 in 是全部样本;attr 是有这个特征的框的样本。 */
+path2_web_ui/src/annotate/grouping.ts:210:  return samples.filter(x => hasFeature(x, k.feature))
+path2_web_ui/src/annotate/grouping.ts:218:    return [{ label: 'in', samples: posFirst(ys.filter(x => hasFeature(x, k.feature))) },
+path2_web_ui/src/annotate/grouping.ts:219:            { label: 'not_in', samples: posFirst(ys.filter(x => !hasFeature(x, k.feature))) }]
+path2_web_ui/src/annotate/grouping.ts:222:    label: v, samples: posFirst(ys.filter(x => attrOf(x, k.feature, k.attr) === v)),
+path2_web_ui/src/annotate/headCuts.ts:2: * 行首里拨一个 node 的两头(原子反馈 spec 第 2 节「拨」「任何 node 的两头都能拨，不联动」「几种 node」、「认可」、
+path2_web_ui/src/annotate/headCuts.ts:148: * 开口那一头从哪一段起(agent 默认 D4):这一处(places 是 placeShapes 选出的 hit)里,这个 node 绑着见到的段之一的
+path2_web_ui/src/annotate/headCuts.ts:151:export function pivotSpan(places: readonly HitShape[], range: { start: string; end: string }, node: string,
+path2_web_ui/src/annotate/headCuts.ts:156:  for (const h of places) {
+path2_web_ui/src/annotate/sharedLines.ts:2: * 共享的一行(原子反馈 spec 第 4 节「整行挑选在反馈之间是共享」、第 5 节「共享的校验在行一级」,D10):保存一条
+path2_web_ui/src/annotate/sharedLines.ts:3: * 一行一行写的反馈时,各行带不带共享标识 issue、同一批里还要改别处的哪几行。纯函数,不碰网络和界面;
+path2_web_ui/src/annotate/sharedLines.ts:6: * 一行连着哪个共享(按先后认):
+path2_web_ui/src/annotate/sharedLines.ts:7: * - 这一次挑来的整行(草稿行的 pick):连着挑来时那一条——它有共享标识就是那个;还没有(那一处的行还没和谁共享过)
+path2_web_ui/src/annotate/sharedLines.ts:8: *   就是挑来的那一处那一行,存的时候取一个新值、同一批给那一行也带上;能不能共享看 pick.share(正样本、盲看记录里
+path2_web_ui/src/annotate/sharedLines.ts:11: * - 都没有:不共享。
+path2_web_ui/src/annotate/sharedLines.ts:13: * 漏了哪一处整批会被拒。挑来时只在同一个 pattern 里共享,见 annotate/hints.ts)。
+path2_web_ui/src/annotate/sharedLines.ts:14: * 一行原来连着一个共享、又从提示里挑来另一整行:连着挑来的那一条,原来那个不问就离开(同旧形状 issue 的「挑另一条
+path2_web_ui/src/annotate/sharedLines.ts:19: * - 别处还有、原话(字连同原子)和别处现在的一样:带上 issue(还没有值时取新值,同一批给挑来的那一行也带上);
+path2_web_ui/src/annotate/sharedLines.ts:22: * 一次保存只问一次,all / only_this 管这次全部改了的共享行。挑来的行一律记下 from(挑来的那一处的记录编号)。
+path2_web_ui/src/annotate/sharedLines.ts:24:import { bodyOf, sameBody } from './atomText'
+path2_web_ui/src/annotate/sharedLines.ts:27:import type { AnnBodyPart } from './model'
+path2_web_ui/src/annotate/sharedLines.ts:29:/** 同一批里对别处一行的改动:改成 body、带上 issue。join 给了是头一回共享时挑来的那一处那一行(记录编号、第几行),
+path2_web_ui/src/annotate/sharedLines.ts:31:export interface LineShareWrite { issue: string; body: AnnBodyPart[]; join?: { id: string; line: number } }
+path2_web_ui/src/annotate/sharedLines.ts:34: *  writes 是同一批里对别处的改动;changed 是原话变了、别处还共享着的行(行号从 0 起)与连同这一处一共几处。 */
+path2_web_ui/src/annotate/sharedLines.ts:39:  changed: { line: number; places: number }[]
+path2_web_ui/src/annotate/sharedLines.ts:43:interface Member { id: string; line: number; body: AnnBodyPart[] }
+path2_web_ui/src/annotate/sharedLines.ts:50:    ;(f.lines ?? []).forEach((l, k) => { if (l.issue === issue) out.push({ id: f.id, line: k, body: l.body }) })
+path2_web_ui/src/annotate/sharedLines.ts:56: * 保存时各行的共享怎么带(规则见模块说明)。
+path2_web_ui/src/annotate/sharedLines.ts:66:  /** 头一回共享的那一行取过的新值(同一行被挑进两行时用同一个) */
+path2_web_ui/src/annotate/sharedLines.ts:73:    const body = bodyOf(l.text, l.atoms)
+path2_web_ui/src/annotate/sharedLines.ts:84:        else if (line) join = { id: src!.id, line: l.pick.line, body: line.body }
+path2_web_ui/src/annotate/sharedLines.ts:93:    const same = sameBody(body, others[0].body)
+path2_web_ui/src/annotate/sharedLines.ts:94:    if (!same) plan.changed.push({ line: k, places: new Set(others.map(m => m.id)).size + 1 })
+path2_web_ui/src/annotate/sharedLines.ts:105:    if (join) plan.writes.push({ issue, body, join: { id: join.id, line: join.line } })
+path2_web_ui/src/annotate/sharedLines.ts:106:    else if (!same) plan.writes.push({ issue, body })
+path2_web_ui/src/annotate/feedback.ts:27: * - 旧形状的 issue(几处反馈共享同一份内容:pattern、note、nodes;各处只有股票和日期范围不同;一行一行写的共享挂在
+path2_web_ui/src/annotate/feedback.ts:28: *   行上,见 annotate/sharedLines.ts):
+path2_web_ui/src/annotate/feedback.ts:30: *     挑的参与共享,盲看标记各自一组;
+path2_web_ui/src/annotate/feedback.ts:37: *     issue 值的各处内容相同,所以改共享内容必须一批改完;
+path2_web_ui/src/annotate/feedback.ts:38: *   · 和几处共享(sharedPlaces,图上记号的悬停):旧形状数它的 issue,一行一行写的数它共享得最多的那一行。
+path2_web_ui/src/annotate/feedback.ts:39: * - 侧栏分组(groupsOf、feedbackGroups,原子反馈 spec 第 4 节「分组键只用原子」;分法与组名同会话侧
+path2_web_ui/src/annotate/feedback.ts:40: *   path2_web/annotation/heads.py 的 group_places):一个原子一组,一处有几个原子就同时在几组;一行一行写的反馈里
+path2_web_ui/src/annotate/feedback.ts:41: *   没有原子的一行按这一行成组(共享的按共享标识);旧形状照旧一个 issue 一组。面板里挑旧 issue、改共享内容仍按
+path2_web_ui/src/annotate/feedback.ts:45: *   · 组头的计数(groupCount):颜色按处算、不按原子分,一处还在买,它所在的每一组都算它。
+path2_web_ui/src/annotate/feedback.ts:281: *   不带顶层 issue(共享标识挂在行上);
+path2_web_ui/src/annotate/feedback.ts:368:// ── issue:几处反馈共享同一份内容 ──
+path2_web_ui/src/annotate/feedback.ts:373:/** 一个 issue:组键、记录上的 issue 值(各处都不带时为 null,即只有一处、还没和谁共享过)、内容、它的各处。 */
+path2_web_ui/src/annotate/feedback.ts:403: * 新形状不带顶层 issue,共享挂在行上,不在这里挑),去掉「只有 selfId 这一处自己」的那一组(没有别的处可共享)。
+path2_web_ui/src/annotate/feedback.ts:432:/** 改了共享的内容时用户的二选一:all 各处一起改;only_this 只这一处,另立成新 issue。 */
+path2_web_ui/src/annotate/feedback.ts:443: * - 没连着哪个 issue(新写的、点掉不再共享的):不带 issue 值,别的处不动;
+path2_web_ui/src/annotate/feedback.ts:445: * - 连着的 issue 还有别的处、内容没变:这一处带上它的 issue 值;那个 issue 还没有值(只有一处、头一回被共享)时
+path2_web_ui/src/annotate/feedback.ts:475: * 图上记号悬停的 `shared: n places`:每条反馈和几处共享(连同它自己;rows 是当前 pattern 里用户自己挑的反馈)。
+path2_web_ui/src/annotate/feedback.ts:476: * 旧形状是它的 issue 有几处;一行一行写的,共享挂在行上,取它带共享标识的各行里共享的处数最多的那一行
+path2_web_ui/src/annotate/feedback.ts:477: * (同面板 panelPlaces 取最多);不共享为 1。
+path2_web_ui/src/annotate/feedback.ts:479:export function sharedPlaces(rows: readonly FeedbackRow[]): Record<string, number> {
+path2_web_ui/src/annotate/feedback.ts:500:// ── 侧栏分组:按原子(原子反馈 spec 第 4 节「分组键只用原子」、第 7 节) ──
+path2_web_ui/src/annotate/feedback.ts:503: * 侧栏 feedback 页的一组,分法与组名同会话侧(path2_web/annotation/heads.py 的 group_places,摘要「按原子分组」、
+path2_web_ui/src/annotate/feedback.ts:505: * - atom:一个原子,组名 `atom:<原子的字>`;一处的原话里有几个原子,就同时在几组里;
+path2_web_ui/src/annotate/feedback.ts:506: * - line:一行一行写的反馈里没有原子的一行(只有行首、没写字的一行也算),组名是它的共享标识,不共享的是
+path2_web_ui/src/annotate/feedback.ts:509: * text 是原子的字、那一行的字或旧形状的 note;nodes 只有旧形状才有(点出的 node 是旧 issue 内容的一部分;
+path2_web_ui/src/annotate/feedback.ts:510: * 行首各处各管各的,不属于组)。rows 是各处,一处在一组里只出现一次(同一个原子用了两次也算一处)。
+path2_web_ui/src/annotate/feedback.ts:513:  kind: 'atom' | 'line' | 'issue'
+path2_web_ui/src/annotate/feedback.ts:520:/** 一条反馈落进的各组(不带 rows):按原话里出现的先后(逐行,一行里按原子的先后),同一组只列一次。 */
+path2_web_ui/src/annotate/feedback.ts:526:    const atoms = l.body.flatMap(e => (typeof e === 'string' ? [] : [e.atom]))
+path2_web_ui/src/annotate/feedback.ts:527:    for (const a of atoms) add({ kind: 'atom', key: `atom:${a}`, text: a, nodes: [] })
+path2_web_ui/src/annotate/feedback.ts:528:    if (!atoms.length) add({ kind: 'line', key: l.issue || `${f.id}/${k + 1}`, text: lineText(l), nodes: [] })
+path2_web_ui/src/annotate/feedback.ts:533:/** 按原子分组(groupsOf):组的先后照各组第一处在 rows 里的先后,组内各处照 rows 里的先后;字取组里第一处的。 */
+path2_web_ui/src/annotate/feedback.ts:547: * 侧栏的分组与次序:rows 先按 sortFeedbackRows 排(组内各处、同档的组都照它),再按原子分组(feedbackGroups);
+path2_web_ui/src/annotate/feedback.ts:560: * 读作「这些处里还在买几处」;颜色按处算、不按原子分,一处还在买,它所在的每一组都算它。
+path2_web_ui/src/annotate/hints.ts:2: * 原话编辑器的提示列表(原子反馈 spec 第 1 节「提示」、第 4 节「原子」「整行挑选在反馈之间是共享」「挑来时」):
+path2_web_ui/src/annotate/hints.ts:7: * - 原子(atom):全部记录(反馈、正样本、盲看记录,跨 pattern)的 lines 里出现过的原子,按字去重(原子的身份就是
+path2_web_ui/src/annotate/hints.ts:8: *   它的字,D12:原子库不另存);
+path2_web_ui/src/annotate/hints.ts:9: * - 特征(feature):词表里的全部特征;点它只插入它的名字(纯文字,D13),悬停写释义(定义的头一句);
+path2_web_ui/src/annotate/hints.ts:10: * - 整行(line):写过的一行原话(连同原子),按共享认:带同一个共享标识 issue 的各行是一条,没带的一行自成一条;
+path2_web_ui/src/annotate/hints.ts:11: *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列;只有一个原子的行不列(和那个原子重了)。
+path2_web_ui/src/annotate/hints.ts:12: *   挑来是共享还是复制:挑来的那一处是同一个 pattern 里用户自己挑的反馈才共享;正样本、盲看记录里的(D14)、别的
+path2_web_ui/src/annotate/hints.ts:18: * - 一行挂着 node、话还空着:列这些 node 下用过的原子(同 pattern 的在前,再是别的 pattern 上同名 node 的);
+path2_web_ui/src/annotate/hints.ts:19: * - 打了触发字 `[` 或 `【`(triggerQuery / triggerHints):不管这一行有没有字,列全部原子、再列全部特征(编辑器分两列画;
+path2_web_ui/src/annotate/hints.ts:20: *   不限条数,各自照下面的排法),触发字后面接着打的字拿来筛;挑了连触发字一起换成那个原子或那个特征的名字。两样都筛
+path2_web_ui/src/annotate/hints.ts:22: * - 在一行里敲字:先是整行,再是原子和特征。整行拿这一行的全部字去筛(挑了就把这一行整个换成那一行),最多 LINE_MAX
+path2_web_ui/src/annotate/hints.ts:23: *   条;原子和特征拿「正在打的那一段」去筛(hintQuery:从光标往回到最近的标点、空白、原子或行首)。筛 = 候选的字里
+path2_web_ui/src/annotate/hints.ts:24: *   一字不差地含着筛的字(英文不分大小写),只留筛中的,筛中的那一段加粗;名字就是这一段的特征不列(挑了字不变);
+path2_web_ui/src/annotate/hints.ts:28: * 原话里的特征名(featureMarks):一行的字里和某个特征的名字一字不差的各处(每处取能对上的最长名字,同后端
+path2_web_ui/src/annotate/hints.ts:29: * path2_web/annotation/feature_checks.py 的 find_names:会话读的时候照这条认「被点名的特征」;原子里的字也算),
+path2_web_ui/src/annotate/hints.ts:35:import { idSeq, lineText, type AnnBodyPart, type AnnLine, type AnnState } from './model'
+path2_web_ui/src/annotate/hints.ts:39:/** 其中整行最多几条(待验证):整行拿整行的字去筛,短的字时会把原子挤出列表。 */
+path2_web_ui/src/annotate/hints.ts:53:/** 整行挑来要用的:共享标识(那一行还没和谁共享过时为 null)、挑来的那一处(记录编号与第几行,从 0 起)、
+path2_web_ui/src/annotate/hints.ts:54: *  能不能共享(那一处是用户自己挑的反馈才能;正样本、盲看记录里的行只能复制)、那一行行首挂的 node、原话。 */
+path2_web_ui/src/annotate/hints.ts:61:  body: AnnBodyPart[]
+path2_web_ui/src/annotate/hints.ts:64:/** 一条候选(还没按这一行筛、排):种类、键、字、用过它的各处;特征另带定义,整行另带挑来要用的。 */
+path2_web_ui/src/annotate/hints.ts:66:  kind: 'atom' | 'feature' | 'line'
+path2_web_ui/src/annotate/hints.ts:69:  places: HintPlace[]
+path2_web_ui/src/annotate/hints.ts:75:export interface HintPool { atoms: Entry[]; features: Entry[]; lines: Entry[] }
+path2_web_ui/src/annotate/hints.ts:79:  kind: 'atom' | 'feature' | 'line'
+path2_web_ui/src/annotate/hints.ts:82:  places: number
+path2_web_ui/src/annotate/hints.ts:99:function addPlace(places: HintPlace[], p: HintPlace): void {
+path2_web_ui/src/annotate/hints.ts:100:  const had = places.find(x => x.id === p.id)
+path2_web_ui/src/annotate/hints.ts:101:  if (!had) { places.push({ ...p, nodes: [...p.nodes] }); return }
+path2_web_ui/src/annotate/hints.ts:105:/** 一条记录:编号、股票、pattern、日期范围、原话各行(新写法)或 note 与点出的 node(旧写法)、能不能共享行。 */
+path2_web_ui/src/annotate/hints.ts:134:const bodyKey = (body: readonly AnnBodyPart[]): string => JSON.stringify(body)
+path2_web_ui/src/annotate/hints.ts:140: * 从标注状态里取全部候选:原子(按字去重)、特征(词表全部,用过它 = 原话里写了它的名字)、整行(按共享认)。
+path2_web_ui/src/annotate/hints.ts:145:  const atoms = new Map<string, Entry>()
+path2_web_ui/src/annotate/hints.ts:146:  const groups = new Map<string, { body: AnnBodyPart[]; issue: string | null; places: HintPlace[];
+path2_web_ui/src/annotate/hints.ts:151:      for (const e of l.body) {
+path2_web_ui/src/annotate/hints.ts:153:        const a = atoms.get(e.atom) ?? { kind: 'atom' as const, key: `atom:${e.atom}`, text: e.atom, places: [] }
+path2_web_ui/src/annotate/hints.ts:154:        addPlace(a.places, placeOf(r, nodes))
+path2_web_ui/src/annotate/hints.ts:155:        atoms.set(e.atom, a)
+path2_web_ui/src/annotate/hints.ts:157:      // 没字的行不当整行;只有一个原子的行也不当(和那个原子重了,挑原子就是)
+path2_web_ui/src/annotate/hints.ts:158:      if (!lineText(l).trim() || (l.body.length === 1 && typeof l.body[0] !== 'string')) return
+path2_web_ui/src/annotate/hints.ts:161:      const g = groups.get(key) ?? { body: l.body.map(e => (typeof e === 'string' ? e : { atom: e.atom })), issue,
+path2_web_ui/src/annotate/hints.ts:162:                                     places: [], members: [] }
+path2_web_ui/src/annotate/hints.ts:163:      addPlace(g.places, placeOf(r, nodes))
+path2_web_ui/src/annotate/hints.ts:168:  const features: Entry[] = state.features.map((f) => {
+path2_web_ui/src/annotate/hints.ts:169:    const places: HintPlace[] = []
+path2_web_ui/src/annotate/hints.ts:172:        for (const l of r.lines) if (lineText(l).includes(f.name)) addPlace(places, placeOf(r, (l.nodes ?? []).map(b => b.node)))
+path2_web_ui/src/annotate/hints.ts:173:      } else if ((r.note ?? '').includes(f.name)) addPlace(places, placeOf(r, [...(r.nodes ?? [])]))
+path2_web_ui/src/annotate/hints.ts:175:    return { kind: 'feature' as const, key: `feature:${f.id}`, text: f.name, places, definition: f.definition ?? null }
+path2_web_ui/src/annotate/hints.ts:178:  const byBody = new Map<string, Entry>()
+path2_web_ui/src/annotate/hints.ts:183:      kind: 'line', key: `line:${key}`, text: g.body.map(x => (typeof x === 'string' ? x : x.atom)).join(''), places: g.places,
+path2_web_ui/src/annotate/hints.ts:185:              nodes: src.nodes, body: g.body },
+path2_web_ui/src/annotate/hints.ts:187:    const bk = bodyKey(g.body)
+path2_web_ui/src/annotate/hints.ts:188:    const had = byBody.get(bk)
+path2_web_ui/src/annotate/hints.ts:189:    if (!had || e.places.length > had.places.length
+path2_web_ui/src/annotate/hints.ts:190:        || (e.places.length === had.places.length && latestSeq(e) > latestSeq(had))) byBody.set(bk, e)
+path2_web_ui/src/annotate/hints.ts:192:  return { atoms: [...atoms.values()], features, lines: [...byBody.values()] }
+path2_web_ui/src/annotate/hints.ts:195:const latestSeq = (e: Entry): number => Math.max(0, ...e.places.map(p => p.seq))
+path2_web_ui/src/annotate/hints.ts:197:function latestOf(places: readonly HintPlace[]): HintPlace | null {
+path2_web_ui/src/annotate/hints.ts:199:  for (const p of places) if (!best || p.seq > best.seq || (p.seq === best.seq && p.id > best.id)) best = p
+path2_web_ui/src/annotate/hints.ts:205:  const same = e.places.filter(p => p.pattern === ctx.pattern)
+path2_web_ui/src/annotate/hints.ts:210:/** 正在打的那一段:从光标往回到最近的标点、空白、原子末尾或行首(D1 一带的默认,待验证)。 */
+path2_web_ui/src/annotate/hints.ts:216: * @param atoms 这一行的原子区间
+path2_web_ui/src/annotate/hints.ts:219:export function hintQuery(text: string, atoms: readonly { s: number; e: number }[], caret: number): { start: number; q: string } {
+path2_web_ui/src/annotate/hints.ts:221:  for (const a of atoms) if (a.e <= caret && a.e > start) start = a.e
+path2_web_ui/src/annotate/hints.ts:228:/** 触发字:打了它就列全部原子(半角 `[`、全角 `【`,中文输入法下也打得出)。 */
+path2_web_ui/src/annotate/hints.ts:233: * 刚打完触发字时为空串);不是为 null。触发字后面打了标点、空白,或隔着原子,就不算了。
+path2_web_ui/src/annotate/hints.ts:235: * @param atoms 这一行的原子区间
+path2_web_ui/src/annotate/hints.ts:238:export function triggerQuery(text: string, atoms: readonly { s: number; e: number }[], caret: number): { start: number; q: string } | null {
+path2_web_ui/src/annotate/hints.ts:239:  const { start, q } = hintQuery(text, atoms, caret)
+path2_web_ui/src/annotate/hints.ts:241:  if (at < 0 || !TRIGGERS.includes(text[at]) || atoms.some(a => a.s <= at && at < a.e)) return null
+path2_web_ui/src/annotate/hints.ts:255:  return list.sort((a, b) => a.tier - b.tier || b.e.places.length - a.e.places.length || latestSeq(b.e) - latestSeq(a.e)
+path2_web_ui/src/annotate/hints.ts:259:/** 列表里的一条;整行的共享只在挑来的那一处和当前 pattern 相同、又不是只复制的地方时成立(别的 pattern 的只复制)。 */
+path2_web_ui/src/annotate/hints.ts:261:  const it: HintItem = { kind: e.kind, key: e.key, text: e.text, places: e.places.length, latest: latestOf(e.places), match }
+path2_web_ui/src/annotate/hints.ts:262:  if (e.kind === 'feature') it.definition = e.definition ?? null
+path2_web_ui/src/annotate/hints.ts:264:    const src = e.places.find(p => p.id === e.line!.from)
+path2_web_ui/src/annotate/hints.ts:271: * 一行挂着 node、话还空着时列的:这些 node 下用过的原子(同 pattern 的在前,再是别的 pattern 上同名 node 的),
+path2_web_ui/src/annotate/hints.ts:277:  const list = pool.atoms.filter(e => e.places.some(on))
+path2_web_ui/src/annotate/hints.ts:278:    .map(e => ({ e, tier: e.places.some(p => on(p) && p.pattern === ctx.pattern) ? 0 : 1, match: null }))
+path2_web_ui/src/annotate/hints.ts:283: * 在一行里敲字时列的(规则见模块说明):整行拿这一行的全部字 whole 去筛(为 null 时不列整行),原子和特征拿 q 去筛;
+path2_web_ui/src/annotate/hints.ts:291:    ? rank(pool.lines.filter(e => !e.places.every(p => p.id === ctx.selfId))
+path2_web_ui/src/annotate/hints.ts:295:  // 名字和正在打的那一段一字不差的特征不列:挑了字不变,白白吃掉一下 Enter
+path2_web_ui/src/annotate/hints.ts:296:  const same = (e: Entry) => e.kind === 'feature' && e.text.toLowerCase() === q.toLowerCase()
+path2_web_ui/src/annotate/hints.ts:298:    ? rank([...pool.atoms, ...pool.features].filter(e => !same(e)).map(e => ({ e, tier: tierOf(e, ctx), match: find(e.text, q) }))
+path2_web_ui/src/annotate/hints.ts:305: * 打了触发字时列的:先全部原子、再全部特征(编辑器分两列画),q 不空时各自只留字里含着 q 的(筛中的那一段加粗);
+path2_web_ui/src/annotate/hints.ts:312:  return [...pickFrom(pool.atoms), ...pickFrom(pool.features)]
+path2_web_ui/src/annotate/hints.ts:315:/** 原话里的一处特征名:[s, e) 是它在这一行里的位置,name 是对上的名字,definition 是那个特征的定义(没写为 null)。 */
+path2_web_ui/src/annotate/hints.ts:316:export interface FeatureMark { s: number; e: number; name: string; definition: string | null }
+path2_web_ui/src/annotate/hints.ts:319: * 一行的字里出现的特征名(规则见模块说明「原话里的特征名」):从左到右,每处取能对上的最长名字,对上了就跳过它。
+path2_web_ui/src/annotate/hints.ts:320: * 几个特征同名时取有定义的那个的定义。
+path2_web_ui/src/annotate/hints.ts:321: * @param text 这一行的字(原子里的字也在里面)
+path2_web_ui/src/annotate/hints.ts:322: * @param features 全部特征(HintPool.features)
+path2_web_ui/src/annotate/hints.ts:324:export function featureMarks(text: string, features: readonly { text: string; definition?: string | null }[]): FeatureMark[] {
+path2_web_ui/src/annotate/hints.ts:326:  for (const f of features) {
+path2_web_ui/src/annotate/hints.ts:333:  const out: FeatureMark[] = []
+path2_web_ui/src/annotate/hints.ts:352:/** 特征的释义:定义的头一句(第一行);没有定义为 null。 */
+path2_web_ui/src/annotate/copyRef.ts:11: *   SYM pattern node NODE 特征名                                      一条 band(一个 node)
+path2_web_ui/src/annotate/copyRef.ts:14: *   SYM pattern box NODE START→END 特征名 hits ×m [box id]            用户的框
+path2_web_ui/src/annotate/copyRef.ts:59:  featureName: (fid: string | null) => string | null
+path2_web_ui/src/annotate/copyRef.ts:85:    return b ? join(head, 'box', span(b.start, b.end), c.featureName(b.feature) ?? 'unnamed', `[${b.id}]`) : dayLine()
+path2_web_ui/src/annotate/editHistory.ts:2: * 原话编辑器自己的撤销栈(原子反馈 spec 第 1 节「原话编辑器的做法」:程序改输入框的值会打乱浏览器原生的撤销记录,
+path2_web_ui/src/annotate/editHistory.ts:5: * 快照只装原话:每行的字、原子区间、原来的样子(base)和整行挑来的那一条(pick),外加光标;不装行首。撤销 / 重做
+path2_web_ui/src/annotate/editHistory.ts:6: * 把各行的字与原子换回去(挑来的那一条跟着换:撤掉一次整行挑选,这一行就不再连着挑来的那一条),行首照现在的带上——行首挂的 node、拨过的头、`×n` 绑的那一组都由装编辑器的一方另管(反馈面板的切法草稿按
+path2_web_ui/src/annotate/editHistory.ts:10: * - 快照里有、现在也有的行:换回快照里的字与原子,行首照现在的;
+path2_web_ui/src/annotate/editHistory.ts:17: * 清空重来。从提示里挑的(原子、特征名、整行)由编辑器自己改,算一步。面板关旧开新时也清空重来。
+path2_web_ui/src/annotate/editHistory.ts:22:import { copyAtoms, sameAtoms, type AtomSpan } from './atomText'
+path2_web_ui/src/annotate/editHistory.ts:26:/** 快照里的一行:编号、字、原子区间、原来的样子、整行挑来的那一条。 */
+path2_web_ui/src/annotate/editHistory.ts:27:export interface RowSnap { id: number; text: string; atoms: AtomSpan[]; base?: AnnLine; pick?: LinePick }
+path2_web_ui/src/annotate/editHistory.ts:30:/** 一份快照。kind 为 type(打字,连着的并成一步)或 edit(自成一步的改动:整删原子、标原子、另起一行、并行、
+path2_web_ui/src/annotate/editHistory.ts:44:    const r: RowSnap = { id: ids[k], text: l.text, atoms: copyAtoms(l.atoms ?? []) }
+path2_web_ui/src/annotate/editHistory.ts:56:/** 两份快照里的原话一样不一样(行的编号、字、原子、挑来的那一条)。 */
+path2_web_ui/src/annotate/editHistory.ts:59:    && sameAtoms(r.atoms, b[k].atoms) && r.pick === b[k].pick)
+path2_web_ui/src/annotate/editHistory.ts:139:    const line = withText(kept, r.text, r.atoms)
+path2_web_ui/src/annotate/editHistory.ts:149: * 编辑器之外改了各行之后,各行的编号还认不认得出:各行的字与原子都没变(只是行首变了)时照旧;多了一行空着、
+path2_web_ui/src/annotate/editHistory.ts:158:  const same = (a: DraftLine, b: DraftLine) => a.text === b.text && sameAtoms(a.atoms, b.atoms)
+path2_web_ui/src/annotate/editHistory.ts:162:    if (next[k].text !== '' || next[k].atoms?.length) continue
+path2_web_ui/src/annotate/draftLines.ts:2: * 面板里一行一行写的草稿(原子反馈 spec 第 1 节「面板的一行」、第 5 节 lines):纯函数,不碰网络和界面;
+path2_web_ui/src/annotate/draftLines.ts:6: * 加它里面的原子区间(atoms,见 annotate/atomText.ts;没有原子时不带这个键)。存的时候换成字串与原子交替的 body。
+path2_web_ui/src/annotate/draftLines.ts:7: * 打开一条已存的新形状反馈时,每行记着它原来的样子(base):挑来的 from 照带;共享标识 issue 带不带由
+path2_web_ui/src/annotate/draftLines.ts:8: * 保存时的安排给(annotate/sharedLines.ts:别处还共享着、原话又改了要先问 all / only this);不给安排时(只为
+path2_web_ui/src/annotate/draftLines.ts:10: * 行首的另一种槽是现象时段(stretch,DraftStretch,每行 0～1 段;原子反馈 spec 第 2 节「两种槽」):它是这一行
+path2_web_ui/src/annotate/draftLines.ts:12: * 这一次从提示里整行挑来的行记着挑来时的那一条(pick:共享标识、挑来的那一处、原话;annotate/hints.ts 的
+path2_web_ui/src/annotate/draftLines.ts:15: * 四条不变量照守:各行原话按顺序连起来(行与行之间一个换行)就是 note,一字不动;去掉行首和原子的标记后剩下的字
+path2_web_ui/src/annotate/draftLines.ts:16: * 仍是用户写的那段话(原子的字就在 text 里);整条至少一行有字才存得了(saveable)。只有末尾既没字、也没行首的
+path2_web_ui/src/annotate/draftLines.ts:17: * 空行不存(多按了一下 Shift+Enter)。存成哪种形状:有一行挂了行首、标了原子或是整行挑来的就存成新形状(needsLines)。
+path2_web_ui/src/annotate/draftLines.ts:21: * - 另起一行(splitLine):在光标处把一行拆成两行,行首留在前一行,后一行没有行首;原子按位置分到两行
+path2_web_ui/src/annotate/draftLines.ts:22: *   (光标吸在原子边上,拆不到原子中间;真拆到了,拆点挪到这个原子末尾,原子不被切开);
+path2_web_ui/src/annotate/draftLines.ts:24: *   原子跟着接过去;
+path2_web_ui/src/annotate/draftLines.ts:25: * - 改字(setText):给的是这一行改后的字与原子(编辑器按改动挪好的);粘贴进来带换行的字按换行拆成几行,
+path2_web_ui/src/annotate/draftLines.ts:26: *   拆出来的行没有行首,原子分到各自那一行;
+path2_web_ui/src/annotate/draftLines.ts:27: * - 挂现象时段(placeStretch):点 `+stretch`、在主图上拖出一段后,落到当前行(还没写字、也还没有现象时段时)或在它
+path2_web_ui/src/annotate/draftLines.ts:33:import { bodyOf, copyAtoms, fromBody, sameBody, shiftAtoms, splitByNewlines, type AtomSpan } from './atomText'
+path2_web_ui/src/annotate/draftLines.ts:43:/** 草稿里的一行:原话的字、行首挂的 node;atoms 是字里的原子区间(没有原子时不带);stretch 是这一行的现象时段
+path2_web_ui/src/annotate/draftLines.ts:49:  atoms?: AtomSpan[]
+path2_web_ui/src/annotate/draftLines.ts:69:/** 一行换上新的字与原子(没有原子就去掉 atoms 键),其余照旧。 */
+path2_web_ui/src/annotate/draftLines.ts:70:export function withText(line: DraftLine, text: string, atoms: readonly AtomSpan[] = []): DraftLine {
+path2_web_ui/src/annotate/draftLines.ts:71:  const { atoms: _old, ...rest } = line
+path2_web_ui/src/annotate/draftLines.ts:72:  return atoms.length ? { ...rest, text, atoms: copyAtoms(atoms) } : { ...rest, text }
+path2_web_ui/src/annotate/draftLines.ts:83:/** 已存的新形状 lines → 草稿行(原话换成字与原子区间,行首挂的 node 拷一份、现象时段取出来,原来的样子记在 base)。 */
+path2_web_ui/src/annotate/draftLines.ts:86:    const { text, atoms } = fromBody(l.body)
+path2_web_ui/src/annotate/draftLines.ts:87:    const line = withText({ text: '', nodes: copyAnnLine(l).nodes ?? [] }, text, atoms)
+path2_web_ui/src/annotate/draftLines.ts:108:/** 有没有哪一行标了原子。 */
+path2_web_ui/src/annotate/draftLines.ts:109:export function hasAtoms(lines: readonly DraftLine[]): boolean {
+path2_web_ui/src/annotate/draftLines.ts:110:  return lines.some(l => !!l.atoms?.length)
+path2_web_ui/src/annotate/draftLines.ts:113:/** 要不要存成新形状(lines):有一行挂了行首、标了原子或是整行挑来的(共享标识和 from 只存得在行上;D11:只改字、
+path2_web_ui/src/annotate/draftLines.ts:114: *  不挂行首、不标原子的旧反馈存回仍是旧形状)。 */
+path2_web_ui/src/annotate/draftLines.ts:116:  return hasHeads(lines) || hasAtoms(lines) || lines.some(l => !!l.pick)
+path2_web_ui/src/annotate/draftLines.ts:153:export function placeStretch(lines: readonly DraftLine[], cur: number, st: DraftStretch): { lines: DraftLine[]; cur: number } {
+path2_web_ui/src/annotate/draftLines.ts:171: * 在第 i 行第 at 个字处另起一行:行首和原来的样子留在前一行,后一行没有行首;原子按位置分到两行(at 落在原子
+path2_web_ui/src/annotate/draftLines.ts:172: * 中间时挪到这个原子末尾,原子不被切开)。返回新的各行。
+path2_web_ui/src/annotate/draftLines.ts:178:  const atoms = line.atoms ?? []
+path2_web_ui/src/annotate/draftLines.ts:179:  const cut = atoms.find(a => a.s < at && at < a.e)?.e ?? at
+path2_web_ui/src/annotate/draftLines.ts:180:  out.splice(i, 1, withText(line, line.text.slice(0, cut), atoms.filter(a => a.e <= cut)),
+path2_web_ui/src/annotate/draftLines.ts:181:             withText({ text: '', nodes: [] }, line.text.slice(cut), shiftAtoms(atoms.filter(a => a.s >= cut), -cut)))
+path2_web_ui/src/annotate/draftLines.ts:185:/** 第 i 行(没有行首)接到上一行末尾(原子跟着接过去);返回新的各行与接缝处的光标位置。第 0 行、有行首的行不并,
+path2_web_ui/src/annotate/draftLines.ts:191:  const atoms = [...(prev.atoms ?? []), ...shiftAtoms(lines[i].atoms ?? [], prev.text.length)]
+path2_web_ui/src/annotate/draftLines.ts:192:  out.splice(i - 1, 2, withText(prev, prev.text + lines[i].text, atoms))
+path2_web_ui/src/annotate/draftLines.ts:197: * 第 i 行的字与原子改成 text、atoms(atoms 是 text 里的原子区间,编辑器按改动挪好的;不给为没有原子);
+path2_web_ui/src/annotate/draftLines.ts:198: * text 带换行时按换行拆成几行(拆出来的行没有行首,原子分到各自那一行)。返回新的各行。
+path2_web_ui/src/annotate/draftLines.ts:201:                        atoms: readonly AtomSpan[] = []): DraftLine[] {
+path2_web_ui/src/annotate/draftLines.ts:205:  const [head, ...rest] = splitByNewlines(text, atoms)
+path2_web_ui/src/annotate/draftLines.ts:206:  out.splice(i, 1, withText(line, head.text, head.atoms), ...rest.map(r => withText({ text: '', nodes: [] }, r.text, r.atoms)))
+path2_web_ui/src/annotate/draftLines.ts:210:/** 一行要带的共享标识与挑来的那一处(保存时的安排,annotate/sharedLines.ts 的 planLineShares)。 */
+path2_web_ui/src/annotate/draftLines.ts:215:  const body = bodyOf(l.text, l.atoms)
+path2_web_ui/src/annotate/draftLines.ts:216:  const out: AnnLine = { body }
+path2_web_ui/src/annotate/draftLines.ts:219:  const issue = share ? share.issue : !l.pick && l.base && sameBody(l.base.body, body) ? l.base.issue : undefined
+path2_web_ui/src/annotate/draftLines.ts:241: * (note 由存储照它派生;挑来的整行只记出处、不带共享标识:正样本、盲看里挑整行是复制,D14);其余存一段 note,
+path2_web_ui/src/annotate/lineHeads.ts:2: * 行首挂的 node 的块字段怎么取(原子反馈 spec 第 2 节「起一行」、第 5 节反馈 lines 里行首挂的 node):
+path2_web_ui/src/annotate/lineHeads.ts:18: * - placeShapes / eventGroups / blockGroups / headBlock(取法本身,只读上面四样):
+path2_web_ui/src/annotate/lineHeads.ts:46: * - 副图 band 上选中一个事件起切法记录(原子反馈 spec 第 3 节入口「副图 band 上选中一个 event 直接拨」,
+path2_web_ui/src/annotate/lineHeads.ts:148:export function placeShapes(shapes: readonly HitShape[], place: HeadPlace): HitShape[] {
+path2_web_ui/src/annotate/lineHeads.ts:215:  return connect(placeShapes(shapes, place), place, node, stored).sort(byFirstBuy)
+path2_web_ui/src/annotate/lineHeads.ts:332:  const here = placeShapes(shapes, place)
+path2_web_ui/src/annotate/lineHeads.ts:355:  const here = placeShapes(shapes, place)
+path2_web_ui/src/annotate/lineHeads.ts:383: * 编辑器的行首(components/LinesEditor.vue)与对照窗的原话(components/AtomPeek.vue)共用。
+path2_web_ui/src/annotate/atomPeek.ts:2: * 同原子的对照窗(原子反馈 spec 第 1 节「对照窗」、第 4 节「原子」:同一个原子 = 同一件事):纯函数,不碰网络和界面。
+path2_web_ui/src/annotate/atomPeek.ts:3: * 窗在 components/AtomPeek.vue(图在 components/PeekChart.vue,option 在 render/peekChart.ts),开关、翻页与行情缓存在
+path2_web_ui/src/annotate/atomPeek.ts:4: * stores/atomPeek.ts。原子的身份就是它的字(D12:原子库不另存),「这个原子」就是原话里字为它的那些原子。
+path2_web_ui/src/annotate/atomPeek.ts:6: * 翻哪几处(peekPlaces):用到这个原子的每一条记录算一处(同一条里用了几次算一处),跨股票、跨 pattern——全部反馈
+path2_web_ui/src/annotate/atomPeek.ts:7: * (用户自己挑的 feedback、盲看标记)和全部样本(正、负)。和提示列表里这个原子的处数(annotate/hints.ts 的
+path2_web_ui/src/annotate/atomPeek.ts:8: * buildHintPool)数的是同一批,所以编辑器工具行 `places n` 的 n 就是窗里能翻的处数。次序:当前 pattern 的在前,
+path2_web_ui/src/annotate/atomPeek.ts:15: * 窗里只讲这个原子:原话只取含它的那几行(atomLineNos),图上只标它指的范围(peekMarks),这条记录别的行、别的
+path2_web_ui/src/annotate/atomPeek.ts:18: * 图上标什么(peekMarks):含这个原子的每一行各取一级,不为它跑 app——
+path2_web_ui/src/annotate/atomPeek.ts:30:import { bodyHasAtom } from './atomText'
+path2_web_ui/src/annotate/atomPeek.ts:58:/** 状态里的全部反馈与样本,摊成一处一处(不管用没用到哪个原子)。 */
+path2_web_ui/src/annotate/atomPeek.ts:59:function allPlaces(state: AnnState): PeekPlace[] {
+path2_web_ui/src/annotate/atomPeek.ts:74:/** 这一处的原话里用没用到原子 atom。 */
+path2_web_ui/src/annotate/atomPeek.ts:75:export const usesAtom = (p: Pick<PeekPlace, 'lines'>, atom: string): boolean => p.lines.some(l => bodyHasAtom(l.body, atom))
+path2_web_ui/src/annotate/atomPeek.ts:80: * 用到原子 atom 的各处,按次序排好(见模块说明)。
+path2_web_ui/src/annotate/atomPeek.ts:82: * @param atom 原子的字
+path2_web_ui/src/annotate/atomPeek.ts:85:export function peekPlaces(state: AnnState, atom: string, pattern: string | null): PeekPlace[] {
+path2_web_ui/src/annotate/atomPeek.ts:87:  return allPlaces(state).filter(p => usesAtom(p, atom))
+path2_web_ui/src/annotate/atomPeek.ts:94:  return allPlaces(state).find(p => p.id === id) ?? null
+path2_web_ui/src/annotate/atomPeek.ts:97:/** 这一处的原话里含原子 atom 的那几行的行号(从 0 起,升序)。 */
+path2_web_ui/src/annotate/atomPeek.ts:98:export function atomLineNos(p: Pick<PeekPlace, 'lines'>, atom: string): number[] {
+path2_web_ui/src/annotate/atomPeek.ts:99:  return p.lines.flatMap((l, k) => (bodyHasAtom(l.body, atom) ? [k] : []))
+path2_web_ui/src/annotate/atomPeek.ts:102:/** 这一处图上要标的范围(见模块说明):含原子 atom 的每一行,现象时段 → 行首各 node 的范围 → 这条记录的日期范围。 */
+path2_web_ui/src/annotate/atomPeek.ts:103:export function peekMarks(p: Pick<PeekPlace, 'lines' | 'start' | 'end'>, atom: string): PeekMark[] {
+path2_web_ui/src/annotate/atomPeek.ts:106:  for (const k of atomLineNos(p, atom)) {
+path2_web_ui/src/annotate/escLayers.ts:2: * 反馈作答面板的 Esc 逐层退(spec 第 1 节「按键」,`.scratch/feedback-atom-concept/spec.md`):面板上临时叠着的几层
+path2_web_ui/src/annotate/escLayers.ts:12: * 拖一段」、最后关面板):hints = 原话编辑器弹出的提示列表;peek = 同原子的对照窗(stores/atomPeek.ts;它不属于哪个
+path2_web_ui/src/annotate/escLayers.ts:28: * 不属于这个面板、开着时算叠在它上面的一层(同原子的对照窗):held 说它此刻开没开着,exit 是 Esc 退掉它时做的事。
+path2_web_ui/src/annotate/atomToText.ts:2: * 一个原子在所有地方一起改:退回普通文字(原子反馈 spec 第 7 节侧栏 `feedback` 页的 `all to text`、第 1 节「原子退回
+path2_web_ui/src/annotate/atomToText.ts:3: * 普通文字」),或换成另外的字(同一节的 `rename`,见下「改字」):纯函数,不碰网络和界面。按钮与确认行在 components/FeedbackPage.vue,保存与撤销在 stores/annotation.ts,
+path2_web_ui/src/annotate/atomToText.ts:4: * 撤销那一行在 components/AnnotationNotices.vue。原子的身份就是它的字(D12:原子库不另存),所以「这个原子」就是
+path2_web_ui/src/annotate/atomToText.ts:5: * 原话里字为它的那些原子。
+path2_web_ui/src/annotate/atomToText.ts:7: * 用到它的地方(atomPlaces;一处 = 用到它的一条记录,同一条里用了几次算一处,同 annotate/hints.ts):
+path2_web_ui/src/annotate/atomToText.ts:13: * 退回(toTextRecord、toTextOps):group、samples、other 各处原话里的这个原子都换成同样的字,和前后的字串并成一个
+path2_web_ui/src/annotate/atomToText.ts:14: * (atomText.ts 的 bodyWithoutAtom);字一个不动,所以 note 不变;行首、共享标识、其余键都不动。共享同一行的各处
+path2_web_ui/src/annotate/atomToText.ts:15: * 都是用户自己挑的反馈、都在这几类里,同一批一起改,改完仍一样(后端「共享的一行各处一样」照常过)。
+path2_web_ui/src/annotate/atomToText.ts:17: * 改字(renameRecord、renameOps;validRename 判新字能不能用):同样这三类各处,原话里的这个原子换成字为新字的原子
+path2_web_ui/src/annotate/atomToText.ts:18: * (atomText.ts 的 bodyRenamed)。和退回不同,字变了:各处的原话、反馈的 note 都跟着变,会话下一轮照新字面重读这一组。
+path2_web_ui/src/annotate/atomToText.ts:19: * 盲看标记照原样留着旧字(成了单独的旧原子)。新字已经是另一个原子的字时,两个原子并成一个(界面在确认行里写明)。
+path2_web_ui/src/annotate/atomToText.ts:22: * 撤销(undoToTextOps):另写一批,把退回(或改字)时改了的那几行换回原来的原话。只换现在还是退回后那样的行(之后又改过的行、
+path2_web_ui/src/annotate/atomToText.ts:23: * 删掉的记录不动,同撤销删除「之后做的修改都保留」);换回的一行带共享标识时,带同一个标识、原话也还是退回后那样的
+path2_web_ui/src/annotate/atomToText.ts:24: * 别的行一起换回(之后又挑来共享这一行的也算),否则那几处不一样、整批被拒。
+path2_web_ui/src/annotate/atomToText.ts:26:import { bodyHasAtom, bodyRenamed, bodyWithoutAtom, sameBody } from './atomText'
+path2_web_ui/src/annotate/atomToText.ts:28:  baseOf, copyAnnLine, copyBody, feedbackValue, linesNote, sampleValue, withSampleNote,
+path2_web_ui/src/annotate/atomToText.ts:29:  type AnnBodyPart, type AnnLine, type AnnOp, type AnnRead, type AnnState,
+path2_web_ui/src/annotate/atomToText.ts:32:/** 用到一个原子的各处,分四类(编号;见模块说明)。 */
+path2_web_ui/src/annotate/atomToText.ts:33:export interface AtomPlaces { group: string[]; samples: string[]; other: string[]; blind: string[] }
+path2_web_ui/src/annotate/atomToText.ts:36:export interface ToTextLine { k: number; before: AnnBodyPart[]; after: AnnBodyPart[] }
+path2_web_ui/src/annotate/atomToText.ts:38:export interface ToTextPlace { kind: 'feedback' | 'sample'; id: string; lines: ToTextLine[] }
+path2_web_ui/src/annotate/atomToText.ts:39:/** 一次退回或改字:哪个原子、改了哪几条记录(撤销照它换回);to 是改字时的新字,退回普通文字时没有。 */
+path2_web_ui/src/annotate/atomToText.ts:40:export interface ToTextRecord { atom: string; places: ToTextPlace[]; to?: string }
+path2_web_ui/src/annotate/atomToText.ts:42:const uses = (lines: readonly AnnLine[] | undefined, atom: string) => (lines ?? []).some(l => bodyHasAtom(l.body, atom))
+path2_web_ui/src/annotate/atomToText.ts:45: * 用到原子 atom 的各处,按四类分开(编号按标注里的先后)。
+path2_web_ui/src/annotate/atomToText.ts:47: * @param atom 原子的字
+path2_web_ui/src/annotate/atomToText.ts:50:export function atomPlaces(state: AnnState, atom: string, pattern: string | null): AtomPlaces {
+path2_web_ui/src/annotate/atomToText.ts:51:  const out: AtomPlaces = { group: [], samples: [], other: [], blind: [] }
+path2_web_ui/src/annotate/atomToText.ts:54:      if (!uses(f.lines, atom)) continue
+path2_web_ui/src/annotate/atomToText.ts:59:    for (const s of c.samples) if (uses(s.lines, atom)) out.samples.push(s.id)
+path2_web_ui/src/annotate/atomToText.ts:64:/** 一行原话里的原子 atom 怎么改:to 给了换成字为 to 的原子,没给退回普通文字。 */
+path2_web_ui/src/annotate/atomToText.ts:65:const changedBody = (body: readonly AnnBodyPart[], atom: string, to?: string): AnnBodyPart[] =>
+path2_web_ui/src/annotate/atomToText.ts:66:  (to === undefined ? bodyWithoutAtom(body, atom) : bodyRenamed(body, atom, to))
+path2_web_ui/src/annotate/atomToText.ts:68:/** 一条记录的各行里,用到 atom 的那几行改之前与之后的原话(to 见 changedBody)。 */
+path2_web_ui/src/annotate/atomToText.ts:69:function changedLines(lines: readonly AnnLine[], atom: string, to?: string): ToTextLine[] {
+path2_web_ui/src/annotate/atomToText.ts:70:  const out: ToTextLine[] = []
+path2_web_ui/src/annotate/atomToText.ts:72:    if (!bodyHasAtom(l.body, atom)) return
+path2_web_ui/src/annotate/atomToText.ts:73:    out.push({ k, before: copyBody(l.body), after: changedBody(l.body, atom, to) })
+path2_web_ui/src/annotate/atomToText.ts:79: * 原子 atom 在所有能改的地方(用户自己挑的反馈,不分 pattern;样本)退回普通文字,要改哪几条记录、哪几行;盲看标记
+path2_web_ui/src/annotate/atomToText.ts:80: * 不在里面。一处都没有时 places 为空。
+path2_web_ui/src/annotate/atomToText.ts:82:export function toTextRecord(state: AnnState, atom: string): ToTextRecord {
+path2_web_ui/src/annotate/atomToText.ts:83:  return { atom, places: changedPlaces(state, atom) }
+path2_web_ui/src/annotate/atomToText.ts:86:/** 原子 atom 在所有能改的地方要改哪几条记录、哪几行(to 见 changedBody)。 */
+path2_web_ui/src/annotate/atomToText.ts:87:function changedPlaces(state: AnnState, atom: string, to?: string): ToTextPlace[] {
+path2_web_ui/src/annotate/atomToText.ts:88:  const places: ToTextPlace[] = []
+path2_web_ui/src/annotate/atomToText.ts:90:    const lines = changedLines(t.lines, atom, to)
+path2_web_ui/src/annotate/atomToText.ts:91:    if (lines.length) places.push({ kind: t.kind, id: t.id, lines })
+path2_web_ui/src/annotate/atomToText.ts:93:  return places
+path2_web_ui/src/annotate/atomToText.ts:96:/** 改原子的字时用户打的新字整理成要存的样子:去掉首尾空白。 */
+path2_web_ui/src/annotate/atomToText.ts:97:export const renameText = (typed: string): string => typed.trim()
+path2_web_ui/src/annotate/atomToText.ts:100:export function validRename(atom: string, to: string): boolean {
+path2_web_ui/src/annotate/atomToText.ts:101:  return to !== '' && !/[\r\n]/.test(to) && to !== atom
+path2_web_ui/src/annotate/atomToText.ts:105: * 原子 atom 在所有能改的地方(用户自己挑的反馈,不分 pattern;样本)换成字为 to 的原子,要改哪几条记录、哪几行;盲看
+path2_web_ui/src/annotate/atomToText.ts:106: * 标记不在里面。新字不能用(validRename)或一处都没有时 places 为空。
+path2_web_ui/src/annotate/atomToText.ts:108:export function renameRecord(state: AnnState, atom: string, to: string): ToTextRecord {
+path2_web_ui/src/annotate/atomToText.ts:109:  return { atom, to, places: validRename(atom, to) ? changedPlaces(state, atom, to) : [] }
+path2_web_ui/src/annotate/atomToText.ts:153:/** 退回这一批的写操作(在 r 上算):原子 atom 在用户自己挑的反馈(不分 pattern)与样本里都退回普通文字。 */
+path2_web_ui/src/annotate/atomToText.ts:154:export function toTextOps(r: AnnRead, atom: string): AnnOp[] {
+path2_web_ui/src/annotate/atomToText.ts:155:  return changeOps(r, atom)
+path2_web_ui/src/annotate/atomToText.ts:158:/** 改字这一批的写操作(在 r 上算):原子 atom 在用户自己挑的反馈(不分 pattern)与样本里都换成字为 to 的原子。
+path2_web_ui/src/annotate/atomToText.ts:160:export function renameOps(r: AnnRead, atom: string, to: string): AnnOp[] {
+path2_web_ui/src/annotate/atomToText.ts:161:  return validRename(atom, to) ? changeOps(r, atom, to) : []
+path2_web_ui/src/annotate/atomToText.ts:164:function changeOps(r: AnnRead, atom: string, to?: string): AnnOp[] {
+path2_web_ui/src/annotate/atomToText.ts:168:      if (!bodyHasAtom(l.body, atom)) return
+path2_web_ui/src/annotate/atomToText.ts:169:      t.lines[k] = { ...l, body: changedBody(l.body, atom, to) }
+path2_web_ui/src/annotate/atomToText.ts:177:export function undoToTextOps(r: AnnRead, rec: ToTextRecord): AnnOp[] {
+path2_web_ui/src/annotate/atomToText.ts:179:  /** 换回的共享行:共享标识 → 退回后与退回前的原话 */
+path2_web_ui/src/annotate/atomToText.ts:180:  const shared = new Map<string, { after: AnnBodyPart[]; before: AnnBodyPart[] }>()
+path2_web_ui/src/annotate/atomToText.ts:181:  for (const p of rec.places) {
+path2_web_ui/src/annotate/atomToText.ts:186:      if (!l || !sameBody(l.body, x.after)) continue
+path2_web_ui/src/annotate/atomToText.ts:187:      t.lines[x.k] = { ...l, body: copyBody(x.before) }
+path2_web_ui/src/annotate/atomToText.ts:196:      if (!s || !sameBody(l.body, s.after)) return
+path2_web_ui/src/annotate/atomToText.ts:197:      t.lines[k] = { ...l, body: copyBody(s.before) }
+path2_web_ui/src/annotate/samples.ts:12:  CROSSES_SAMPLE_DATE, UNCLAIMED, currentMemberBoxes, dupFeatures, emptySlots, memberTree,
+path2_web_ui/src/annotate/samples.ts:64:/** 成员链上的一格:成员框树的一个顶层结点(dup 表示顶层同一特征出现两次以上),或一个空槽。 */
+path2_web_ui/src/annotate/samples.ts:71: * (空槽要看特征在这个 pattern 里出现过没有)。
+path2_web_ui/src/annotate/samples.ts:77:  const dup = new Set(dupFeatures(members, chart.boxes, days))
+path2_web_ui/src/annotate/samples.ts:81:    return { box, item: { kind: 'node', node, dup: !!box.feature && dup.has(box.feature) } }
+path2_web_ui/src/annotate/cutBars.ts:2: * 副图 band 上的横杠(原子反馈 spec 第 2 节「图上」「拨」):你给一个 node 的段画成那个 node 的 band 顶上一条黑色带端头
+path2_web_ui/src/annotate/model.ts:3: * 特征轨的排法、合并的波及面。不碰网络和界面,stores/annotation.ts 和侧栏、图都用它。
+path2_web_ui/src/annotate/model.ts:6: *   {state: {machine, data_fingerprint, features, patterns, charts}, conflicts, unsynced, violations,
+path2_web_ui/src/annotate/model.ts:21: * 属性三态:attrs 是特征编号 → true / false,键不在就是 null(没看过)。null 不算「没有」:
+path2_web_ui/src/annotate/model.ts:27:export type AnnKind = 'feature' | 'pattern' | 'box' | 'sample' | 'feedback' | 'annotated_cut'
+path2_web_ui/src/annotate/model.ts:31: * 原话是字串与原子交替的数组:字串非空、不含换行,原子 {atom} 只带原子的字,相邻两个字串并成一个;不存字符偏移。
+path2_web_ui/src/annotate/model.ts:33:export type AnnBodyPart = string | { atom: string }
+path2_web_ui/src/annotate/model.ts:51:/** 一行:原话 body,行首挂的 node(可以不带)、现象时段、共享标识 issue(只有 picked 的反馈)、挑来的那一处 from。 */
+path2_web_ui/src/annotate/model.ts:53:  body: AnnBodyPart[]
+path2_web_ui/src/annotate/model.ts:82:export interface AnnFeature { id: string; name: string; definition?: string }
+path2_web_ui/src/annotate/model.ts:85:  feature: string | null
+path2_web_ui/src/annotate/model.ts:88:  attrs?: Record<string, boolean>
+path2_web_ui/src/annotate/model.ts:105:export interface AnnPattern { name: string; definition?: string; flags?: { feature: string; mapping_row: number }[] }
+path2_web_ui/src/annotate/model.ts:120: * issue 把共享同一份内容(note、nodes)的几处连起来:内容仍写在每一处上,带同一个 issue 值的各处内容相同
+path2_web_ui/src/annotate/model.ts:153:  /** 一行一行的原话(新写法):带它时 note、nodes 由它派生(linesNote、linesNodes),不带顶层 issue(共享标识挂在行上) */
+path2_web_ui/src/annotate/model.ts:167:  features: AnnFeature[]
+path2_web_ui/src/annotate/model.ts:215:  feature: AnnFeature
+path2_web_ui/src/annotate/model.ts:233:/** 一行原话去掉标记后的字:字串照抄,原子取它的字,依次连起来。 */
+path2_web_ui/src/annotate/model.ts:235:  return line.body.map(e => (typeof e === 'string' ? e : e.atom)).join('')
+path2_web_ui/src/annotate/model.ts:252:/** 一行原话的一份拷贝(原子另起对象,不和草稿、状态共用)。 */
+path2_web_ui/src/annotate/model.ts:253:export const copyBody = (body: readonly AnnBodyPart[]): AnnBodyPart[] =>
+path2_web_ui/src/annotate/model.ts:254:  body.map(e => (typeof e === 'string' ? e : { atom: e.atom }))
+path2_web_ui/src/annotate/model.ts:257: * 一行的一份拷贝(存进记录时用,不和草稿、状态共用数组);键序同后端(body、nodes、stretch、issue、from)。
+path2_web_ui/src/annotate/model.ts:261:  const out: AnnLine = { body: copyBody(line.body) }
+path2_web_ui/src/annotate/model.ts:299:/** 框存进操作的值:带 symbol;空的 attrs、note 不写,detach 只写 true,attach 只写编号。 */
+path2_web_ui/src/annotate/model.ts:301:  const v: Record<string, unknown> = { id: b.id, symbol, feature: b.feature, start: b.start, end: b.end }
+path2_web_ui/src/annotate/model.ts:302:  if (b.attrs && Object.keys(b.attrs).length) v.attrs = { ...b.attrs }
+path2_web_ui/src/annotate/model.ts:385:export function featureValue(f: AnnFeature): Record<string, unknown> {
+path2_web_ui/src/annotate/model.ts:468:    features: [...r.state.features],
+path2_web_ui/src/annotate/model.ts:491:    if (op.kind === 'feature' || op.kind === 'pattern') {
+path2_web_ui/src/annotate/model.ts:492:      const list: any[] = op.kind === 'feature' ? s.features : s.patterns
+path2_web_ui/src/annotate/model.ts:493:      const key = op.kind === 'feature' ? 'id' : 'name'
+path2_web_ui/src/annotate/model.ts:523:export type AttrState = 'true' | 'false' | 'null'
+path2_web_ui/src/annotate/model.ts:526:export function attrState(b: Pick<AnnBox, 'attrs'>, fid: string): AttrState {
+path2_web_ui/src/annotate/model.ts:527:  const v = b.attrs?.[fid]
+path2_web_ui/src/annotate/model.ts:531:/** 点一下 true 或 false:已按下的再点一下回到 null(把键拿掉),否则设成点的那个值。返回新的 attrs。 */
+path2_web_ui/src/annotate/model.ts:532:export function toggleAttr(attrs: Record<string, boolean> | undefined, fid: string, clicked: boolean): Record<string, boolean> {
+path2_web_ui/src/annotate/model.ts:533:  const out = { ...(attrs ?? {}) }
+path2_web_ui/src/annotate/model.ts:540:export function attrCounts(boxes: readonly AnnBox[], fid: string): Record<AttrState, number> {
+path2_web_ui/src/annotate/model.ts:541:  const out: Record<AttrState, number> = { true: 0, false: 0, null: 0 }
+path2_web_ui/src/annotate/model.ts:542:  for (const b of boxes) out[attrState(b, fid)]++
+path2_web_ui/src/annotate/model.ts:550:/** 每个词跨全部图的用量:box = 当特征用的框数,attr = 当属性判过(true 或 false)的框数。 */
+path2_web_ui/src/annotate/model.ts:551:export function featureUsage(s: AnnState): Map<string, Usage> {
+path2_web_ui/src/annotate/model.ts:552:  const out = new Map<string, Usage>(s.features.map(f => [f.id, { box: 0, attr: 0 }]))
+path2_web_ui/src/annotate/model.ts:558:    if (b.feature) get(b.feature).box++
+path2_web_ui/src/annotate/model.ts:559:    for (const k of Object.keys(b.attrs ?? {})) get(k).attr++
+path2_web_ui/src/annotate/model.ts:565:export function featureByName(s: AnnState, name: string): AnnFeature | null {
+path2_web_ui/src/annotate/model.ts:567:  return s.features.find(f => f.name === t) ?? null
+path2_web_ui/src/annotate/model.ts:570:export interface Suggestion { feature: AnnFeature; near: boolean; score: number }
+path2_web_ui/src/annotate/model.ts:574: * 其余只列当过框的特征的词,按用量从多到少。只当过属性或还没用过的词,相近时才列出来。
+path2_web_ui/src/annotate/model.ts:576:export function rankSuggestions(query: string, features: readonly AnnFeature[], usage: Map<string, Usage>): Suggestion[] {
+path2_web_ui/src/annotate/model.ts:579:  for (const f of features) {
+path2_web_ui/src/annotate/model.ts:583:    if (score > 0 || used) out.push({ feature: f, near: score > 0, score })
+path2_web_ui/src/annotate/model.ts:585:  const boxN = (f: AnnFeature) => usage.get(f.id)?.box ?? 0
+path2_web_ui/src/annotate/model.ts:586:  return out.sort((a, b) => b.score - a.score || boxN(b.feature) - boxN(a.feature)
+path2_web_ui/src/annotate/model.ts:587:    || (a.feature.name < b.feature.name ? -1 : a.feature.name > b.feature.name ? 1 : 0))
+path2_web_ui/src/annotate/model.ts:590:/** 同一特征的框(全部图)用过的属性,按第一次出现的先后。 */
+path2_web_ui/src/annotate/model.ts:593:  for (const c of charts) for (const b of c.boxes) if (b.feature === fid) {
+path2_web_ui/src/annotate/model.ts:594:    for (const k of Object.keys(b.attrs ?? {})) if (!out.includes(k)) out.push(k)
+path2_web_ui/src/annotate/model.ts:617:  return { id: b.id, feature: b.feature, start: b.start, end: b.end, detach: !!b.detach, attach: b.attach ?? null }
+path2_web_ui/src/annotate/model.ts:635: * 在这个特征的框里画成过子框的特征(全部图),按第一次出现的先后:界面上这些词写「⊂ 词」,不给 true。
+path2_web_ui/src/annotate/model.ts:642:    if (!c.boxes.some(b => b.feature === fid)) continue
+path2_web_ui/src/annotate/model.ts:647:      if (p && byId.get(p)?.feature === fid && b.feature && b.feature !== fid && !out.includes(b.feature)) out.push(b.feature)
+path2_web_ui/src/annotate/model.ts:707:// ── 特征轨 ────────────────────────────────────────────────────────────
+path2_web_ui/src/annotate/model.ts:711:  key: string | null           // 特征编号;null = 还没起名的框
+path2_web_ui/src/annotate/model.ts:712:  parent: string | null        // 轨标题写成「key ⊂ parent」时的 parent 特征编号
+path2_web_ui/src/annotate/model.ts:718: * annotate 下一张图的特征轨:一个特征一条轨。
+path2_web_ui/src/annotate/model.ts:719: * - 轨序:rankOfFeature 给了就先按它(当前 pattern 里各段的先后,见 annotate/grouping.ts 的 featureOrder),
+path2_web_ui/src/annotate/model.ts:720: *   不在其中的特征排在后面;其余按特征在这张图上首次出现的先后(最早的起点;一样早按名字);
+path2_web_ui/src/annotate/model.ts:721: * - 子框轨:这个特征的框全都属于同一个别的特征的框时,它是那个特征的子框轨,紧跟在那条轨后面,标题写成
+path2_web_ui/src/annotate/model.ts:728:                             days: readonly string[], rankOfFeature?: ReadonlyMap<string, number> | null): Lane[] {
+path2_web_ui/src/annotate/model.ts:733:    if (!groups.has(b.feature)) groups.set(b.feature, [])
+path2_web_ui/src/annotate/model.ts:734:    groups.get(b.feature)!.push(b)
+path2_web_ui/src/annotate/model.ts:737:  const rank = (fid: string) => rankOfFeature?.get(fid) ?? Number.POSITIVE_INFINITY
+path2_web_ui/src/annotate/model.ts:743:    const ps = groups.get(fid)!.map(b => { const p = par[b.id]; return p ? byId.get(p)?.feature ?? null : null })
+path2_web_ui/src/annotate/model.ts:782: * 把词 from 并进 into 会改哪些框:当特征用 from 的框改成 into(box 计数);属性里有 from 的框,
+path2_web_ui/src/annotate/model.ts:789:    const asFeature = b.feature === from
+path2_web_ui/src/annotate/model.ts:790:    const asAttr = !!b.attrs && from in b.attrs
+path2_web_ui/src/annotate/model.ts:791:    if (!asFeature && !asAttr) continue
+path2_web_ui/src/annotate/model.ts:792:    const after: AnnBox = { ...b, attrs: { ...(b.attrs ?? {}) } }
+path2_web_ui/src/annotate/model.ts:793:    if (asFeature) { after.feature = into; box++ }
+path2_web_ui/src/annotate/model.ts:795:      if (!(into in after.attrs!)) after.attrs![into] = after.attrs![from]
+path2_web_ui/src/annotate/model.ts:796:      delete after.attrs![from]
+path2_web_ui/src/annotate/model.ts:799:    if (!Object.keys(after.attrs!).length) delete after.attrs
+path2_web_ui/src/annotate/model.ts:805:/** 界面上的一条合并记录(由读结果的 merges 来):被并的词、并进的词、改过的框,以及当特征、当属性各改了几个框。 */
+path2_web_ui/src/annotate/model.ts:806:export interface MergeRecord { from: AnnFeature; into: string; changes: MergeChange[]; box: number; attr: number }
+path2_web_ui/src/annotate/model.ts:812:      from: m.feature, into: m.into, changes,
+path2_web_ui/src/annotate/model.ts:813:      box: changes.filter(c => c.before.feature === m.feature.id).length,
+path2_web_ui/src/annotate/model.ts:814:      attr: changes.filter(c => !!c.before.attrs && m.feature.id in c.before.attrs).length,
+path2_web_ui/src/annotate/model.ts:820: * 拆回时一个框该改成什么:合并后没再动过的框整个改回合并前;动过的(比如改了起止)只把特征和属性里
+path2_web_ui/src/annotate/model.ts:825:  const next: AnnBox = { ...current, attrs: { ...(current.attrs ?? {}) } }
+path2_web_ui/src/annotate/model.ts:826:  if (change.before.feature === from && current.feature === into) next.feature = from
+path2_web_ui/src/annotate/model.ts:827:  const was = change.before.attrs ?? {}
+path2_web_ui/src/annotate/model.ts:829:    next.attrs![from] = was[from]
+path2_web_ui/src/annotate/model.ts:830:    if (!(into in was) && next.attrs![into] === change.after.attrs?.[into]) delete next.attrs![into]
+path2_web_ui/src/annotate/model.ts:832:  if (!Object.keys(next.attrs!).length) delete next.attrs
+path2_web_ui/src/annotate/model.ts:836:/** 两个框的存储值是否相同(attrs 不看键的先后)。 */
+path2_web_ui/src/annotate/model.ts:840:    if (v.attrs) v.attrs = Object.fromEntries(Object.entries(v.attrs as object).sort(([p], [q]) => (p < q ? -1 : 1)))
+path2_web_ui/src/annotate/membership.ts:18: *   样本收着的框在整张图的框里找;「被样本收着」同 currentMemberBoxes。两个样本各画一个同特征的框时,短的
+path2_web_ui/src/annotate/membership.ts:24: * - 骨架(skeleton):成员框树顶层框的特征编号按先后排;dup:顶层出现两次以上的特征(没标特征的不算)。
+path2_web_ui/src/annotate/membership.ts:25: * - 空槽(emptySlots):特征在同一 pattern(unsorted 自成一组)的样本成员框里出现过、既不是这个样本也不是
+path2_web_ui/src/annotate/membership.ts:35:  feature: string | null
+path2_web_ui/src/annotate/membership.ts:48:  feature: string | null
+path2_web_ui/src/annotate/membership.ts:79:      id: b.id, feature: b.feature, start: b.start, end: b.end,
+path2_web_ui/src/annotate/membership.ts:227:/** 骨架:成员框树顶层框的特征编号按先后排(还没标特征的为 null);子框和属性不进骨架。 */
+path2_web_ui/src/annotate/membership.ts:229:  const feature = new Map(boxes.map(b => [b.id, b.feature]))
+path2_web_ui/src/annotate/membership.ts:230:  return memberTree(members, boxes, days).map(n => feature.get(n.box) ?? null)
+path2_web_ui/src/annotate/membership.ts:233:/** 成员框树顶层出现两次以上的特征编号,按第一次出现的先后排;还没标特征的不算。 */
+path2_web_ui/src/annotate/membership.ts:234:export function dupFeatures(members: Iterable<string>, boxes: readonly NestBox[], days: readonly string[]): string[] {
+path2_web_ui/src/annotate/membership.ts:250:export interface Slot { box: string; feature: string | null; reason: SlotReason }
+path2_web_ui/src/annotate/membership.ts:253: * 一个样本成员链上的空槽,按框的先后排(规则见模块说明)。charts:状态里的全部图(要看全部图,才知道特征在
+path2_web_ui/src/annotate/membership.ts:266:    for (const b of currentMemberBoxes(s, c.boxes)) if (b.feature != null) used.add(b.feature)
+path2_web_ui/src/annotate/membership.ts:277:    if (mine.has(b.id) || others.has(b.id) || b.feature == null || !used.has(b.feature)) continue
+path2_web_ui/src/annotate/membership.ts:284:    out.push({ box: b.id, feature: b.feature, reason })
+path2_web_ui/src/annotate/atomText.ts:2: * 原话一行里的原子(原子反馈 spec 第 1 节「原话编辑器的做法」「标原子」、第 4 节「原子」、第 5 节原话的存法):
+path2_web_ui/src/annotate/atomText.ts:5: * 编辑时一行原话是一段纯文字 text 加它里面的原子区间 atoms(AtomSpan,按 UTF-16 下标,只在页面里用、不存);
+path2_web_ui/src/annotate/atomText.ts:6: * 存进记录时换成字串与原子交替的 body(bodyOf;打开时 fromBody 换回),不存字符偏移。原子的身份就是它的字:
+path2_web_ui/src/annotate/atomText.ts:7: * 原子里的字不能改,只能整个删,所以 text.slice(s, e) 一直是标它时的那几个字。
+path2_web_ui/src/annotate/atomText.ts:9: * 原子区间的规矩:按起点排好、互不重叠(相邻可以,两个原子挨着是两件事)、非空、不含换行(换行就是另起一行)。
+path2_web_ui/src/annotate/atomText.ts:11: * 改动与原子(textarea 做法:原生 textarea 收字,原子画在字底下的灰底高亮层上):
+path2_web_ui/src/annotate/atomText.ts:13: *   先挑不碰坏原子的,再挑和改动前的选区最对得上的(见 EditHint)。做法照 react-mentions 的 applyChangeToValue;
+path2_web_ui/src/annotate/atomText.ts:14: * - applyEdit:按这次改动挪原子。整个落在删掉那段里的原子随字一起没了;只被碰到一部分的(从中间删、在中间插字)
+path2_web_ui/src/annotate/atomText.ts:15: *   是「碰到原子的改动」,这个原子整个删掉——它剩下的字在新字里的位置作为 cuts 交回,由调用方再删
+path2_web_ui/src/annotate/atomText.ts:17: * - snapCaret / snapSelection:光标、选区落进原子就吸到边上;
+path2_web_ui/src/annotate/atomText.ts:18: * - markAtom:选中的一段字标成原子(去掉首尾空白;碰到已有原子的不标);
+path2_web_ui/src/annotate/atomText.ts:19: * - atomAt / unmarkAtom:光标挨着、落在的那个原子,去掉它的标记、字不动(`to text`,spec 第 1 节「原子退回普通文字」);
+path2_web_ui/src/annotate/atomText.ts:20: * - bodyWithoutAtom:存下的原话里某个原子都退回普通文字(侧栏的 `all to text`,见 annotate/atomToText.ts);
+path2_web_ui/src/annotate/atomText.ts:21: * - atomEndingAt / atomStartingAt:光标紧贴原子的哪一边(Backspace / Delete 整个删、←/→ 一下跨过原子)。
+path2_web_ui/src/annotate/atomText.ts:23:import type { AnnBodyPart } from './model'
+path2_web_ui/src/annotate/atomText.ts:25:/** 原子在这一行字里的起止(UTF-16 下标,[s, e))。 */
+path2_web_ui/src/annotate/atomText.ts:26:export interface AtomSpan { s: number; e: number }
+path2_web_ui/src/annotate/atomText.ts:45:/** 一份原子区间的拷贝(不和草稿共用对象)。 */
+path2_web_ui/src/annotate/atomText.ts:46:export const copyAtoms = (atoms: readonly AtomSpan[]): AtomSpan[] => atoms.map(a => ({ s: a.s, e: a.e }))
+path2_web_ui/src/annotate/atomText.ts:48:/** 两份原子区间一样不一样。 */
+path2_web_ui/src/annotate/atomText.ts:49:export function sameAtoms(a: readonly AtomSpan[] | undefined, b: readonly AtomSpan[] | undefined): boolean {
+path2_web_ui/src/annotate/atomText.ts:54:/** 一行字加原子区间 → 存进记录的 body:字串与原子交替,相邻字串并成一个,空串去掉。 */
+path2_web_ui/src/annotate/atomText.ts:55:export function bodyOf(text: string, atoms: readonly AtomSpan[] = []): AnnBodyPart[] {
+path2_web_ui/src/annotate/atomText.ts:56:  const out: AnnBodyPart[] = []
+path2_web_ui/src/annotate/atomText.ts:64:  for (const a of atoms) {
+path2_web_ui/src/annotate/atomText.ts:66:    out.push({ atom: text.slice(a.s, a.e) })
+path2_web_ui/src/annotate/atomText.ts:73:/** 存下的 body → 一行字加原子区间(bodyOf 的反过来)。 */
+path2_web_ui/src/annotate/atomText.ts:74:export function fromBody(body: readonly AnnBodyPart[]): { text: string; atoms: AtomSpan[] } {
+path2_web_ui/src/annotate/atomText.ts:76:  const atoms: AtomSpan[] = []
+path2_web_ui/src/annotate/atomText.ts:77:  for (const e of body) {
+path2_web_ui/src/annotate/atomText.ts:79:    atoms.push({ s: text.length, e: text.length + e.atom.length })
+path2_web_ui/src/annotate/atomText.ts:80:    text += e.atom
+path2_web_ui/src/annotate/atomText.ts:82:  return { text, atoms }
+path2_web_ui/src/annotate/atomText.ts:85:/** 两段 body 一样不一样(逐元素比字与种类)。 */
+path2_web_ui/src/annotate/atomText.ts:86:export function sameBody(a: readonly AnnBodyPart[], b: readonly AnnBodyPart[]): boolean {
+path2_web_ui/src/annotate/atomText.ts:89:    return typeof x === 'string' ? x === y : typeof y !== 'string' && x.atom === y.atom
+path2_web_ui/src/annotate/atomText.ts:93:/** 这次改动碰坏了哪个原子:删的那段只盖住它一部分,或者在它中间插字。 */
+path2_web_ui/src/annotate/atomText.ts:94:function breaks(a: AtomSpan, ed: Edit): boolean {
+path2_web_ui/src/annotate/atomText.ts:101: * (在「阴跌阴跌」后面再打「阴跌」插在哪都说得通;普通字「跌」紧跟原子「跌」时往回删一个字,删哪个都说得通),
+path2_web_ui/src/annotate/atomText.ts:102: * 依次往前试,先挑不碰坏原子的、再挑和改动前选区最对得上的(hintCost)。
+path2_web_ui/src/annotate/atomText.ts:106: * @param atoms 改之前的原子区间
+path2_web_ui/src/annotate/atomText.ts:108:export function findEdit(old: string, nv: string, hint: EditHint, atoms: readonly AtomSpan[]): Edit {
+path2_web_ui/src/annotate/atomText.ts:123:  const bad = (c: Edit) => (atoms.some(a => breaks(a, c)) ? 1 : 0)
+path2_web_ui/src/annotate/atomText.ts:129: * 按一次改动挪原子:改动之前的原子不动,之后的平移,整个落在删掉那段里的随字没了;被碰坏的原子整个删掉,
+path2_web_ui/src/annotate/atomText.ts:132:export function applyEdit(atoms: readonly AtomSpan[], ed: Edit): { atoms: AtomSpan[]; cuts: AtomSpan[] } {
+path2_web_ui/src/annotate/atomText.ts:134:  const keep: AtomSpan[] = []
+path2_web_ui/src/annotate/atomText.ts:135:  const cuts: AtomSpan[] = []
+path2_web_ui/src/annotate/atomText.ts:136:  for (const a of atoms) {
+path2_web_ui/src/annotate/atomText.ts:147:  return { atoms: keep, cuts }
+path2_web_ui/src/annotate/atomText.ts:151: * 从字里删掉几段(cuts 互不重叠、任意顺序),原子跟着平移,碰到被删段的原子一并去掉;caret 跟着挪。
+path2_web_ui/src/annotate/atomText.ts:152: * 返回新字、新原子、新光标。
+path2_web_ui/src/annotate/atomText.ts:154:export function removeRanges(text: string, atoms: readonly AtomSpan[], cuts: readonly AtomSpan[], caret: number,
+path2_web_ui/src/annotate/atomText.ts:155:): { text: string; atoms: AtomSpan[]; caret: number } {
+path2_web_ui/src/annotate/atomText.ts:157:  let kept = copyAtoms(atoms)
+path2_web_ui/src/annotate/atomText.ts:166:  return { text: t, atoms: kept, caret: c }
+path2_web_ui/src/annotate/atomText.ts:169:/** 光标在不在某个原子里面(不算两边);在的话是哪个。 */
+path2_web_ui/src/annotate/atomText.ts:170:export function atomInside(atoms: readonly AtomSpan[], pos: number): AtomSpan | null {
+path2_web_ui/src/annotate/atomText.ts:171:  return atoms.find(a => a.s < pos && pos < a.e) ?? null
+path2_web_ui/src/annotate/atomText.ts:173:/** 结束在 pos 的原子(光标紧贴它右边)。 */
+path2_web_ui/src/annotate/atomText.ts:174:export function atomEndingAt(atoms: readonly AtomSpan[], pos: number): AtomSpan | null {
+path2_web_ui/src/annotate/atomText.ts:175:  return atoms.find(a => a.e === pos) ?? null
+path2_web_ui/src/annotate/atomText.ts:177:/** 从 pos 开始的原子(光标紧贴它左边)。 */
+path2_web_ui/src/annotate/atomText.ts:178:export function atomStartingAt(atoms: readonly AtomSpan[], pos: number): AtomSpan | null {
+path2_web_ui/src/annotate/atomText.ts:179:  return atoms.find(a => a.s === pos) ?? null
+path2_web_ui/src/annotate/atomText.ts:183: * 光标落进原子就吸到边上:dir 是刚才按方向键的方向(1 往右、-1 往左),按方向吸到那一边;没有方向(点进去的)
+path2_web_ui/src/annotate/atomText.ts:184: * 吸到近的那一边,一样近吸到前面。不在原子里原样返回。
+path2_web_ui/src/annotate/atomText.ts:186:export function snapCaret(atoms: readonly AtomSpan[], pos: number, dir: -1 | 0 | 1 = 0): number {
+path2_web_ui/src/annotate/atomText.ts:187:  const a = atomInside(atoms, pos)
+path2_web_ui/src/annotate/atomText.ts:195: * 选区落进原子就吸到边上(s < e;光标见 snapCaret)。prev 是吸附之前上一次的选区:
+path2_web_ui/src/annotate/atomText.ts:196: * - 没有 prev(鼠标新拖出来的选区):两头都往外扩,包住整个原子;
+path2_web_ui/src/annotate/atomText.ts:197: * - 有 prev:动了的那一头按它挪的方向吸(Shift+← 往回缩时越过原子,不会被弹回去),没动的那头往外扩。
+path2_web_ui/src/annotate/atomText.ts:200:export function snapSelection(atoms: readonly AtomSpan[], s: number, e: number,
+path2_web_ui/src/annotate/atomText.ts:202:  const a1 = atomInside(atoms, s), a2 = atomInside(atoms, e)
+path2_web_ui/src/annotate/atomText.ts:213:/** markAtom 标不了的原因:选中的只有空白(或没选中)、碰到已有的原子。 */
+path2_web_ui/src/annotate/atomText.ts:217: * 选中的 [s, e) 标成原子:先去掉首尾空白;剩下为空、或和已有原子重叠的标不了(原子里不套原子)。
+path2_web_ui/src/annotate/atomText.ts:218: * 返回新的原子区间(按起点排好)与标成的那一段;标不了返回原因。
+path2_web_ui/src/annotate/atomText.ts:220:export function markAtom(text: string, atoms: readonly AtomSpan[], s: number, e: number,
+path2_web_ui/src/annotate/atomText.ts:221:): { atoms: AtomSpan[]; span: AtomSpan } | MarkRefusal {
+path2_web_ui/src/annotate/atomText.ts:226:  if (atoms.some(x => x.s < b && x.e > a)) return 'overlap'
+path2_web_ui/src/annotate/atomText.ts:228:  return { atoms: [...copyAtoms(atoms), span].sort((x, y) => x.s - y.s), span }
+path2_web_ui/src/annotate/atomText.ts:231:/** 选中的 [s, e) 能不能标成原子(markAtom 标得成)。 */
+path2_web_ui/src/annotate/atomText.ts:232:export function canMark(text: string, atoms: readonly AtomSpan[], s: number, e: number): boolean {
+path2_web_ui/src/annotate/atomText.ts:233:  return typeof markAtom(text, atoms, s, e) !== 'string'
+path2_web_ui/src/annotate/atomText.ts:237: * 光标、选区挨着或落在哪一个原子上(`to text` 把它退回普通文字):选中了字时,选区整个落在一个原子里(含正好是它);
+path2_web_ui/src/annotate/atomText.ts:238: * 光标在原子里面时是那一个;光标紧贴原子时先取结束在这里的(光标在它后面,同 Backspace 整个删的那个),再取从这里
+path2_web_ui/src/annotate/atomText.ts:239: * 开始的(两个原子挨着、光标在中间时退回前面那个)。都没有为 null。
+path2_web_ui/src/annotate/atomText.ts:241:export function atomAt(atoms: readonly AtomSpan[], s: number, e: number): AtomSpan | null {
+path2_web_ui/src/annotate/atomText.ts:243:  if (a < b) return atoms.find(x => x.s <= a && b <= x.e) ?? null
+path2_web_ui/src/annotate/atomText.ts:244:  return atomInside(atoms, a) ?? atomEndingAt(atoms, a) ?? atomStartingAt(atoms, a)
+path2_web_ui/src/annotate/atomText.ts:247:/** 去掉一个原子的标记(字不动):原子区间里拿掉起止和 span 一样的那个。 */
+path2_web_ui/src/annotate/atomText.ts:248:export function unmarkAtom(atoms: readonly AtomSpan[], span: AtomSpan): AtomSpan[] {
+path2_web_ui/src/annotate/atomText.ts:249:  return atoms.filter(x => x.s !== span.s || x.e !== span.e).map(x => ({ s: x.s, e: x.e }))
+path2_web_ui/src/annotate/atomText.ts:252:/** 存下的原话里有没有字为 atom 的原子。 */
+path2_web_ui/src/annotate/atomText.ts:253:export function bodyHasAtom(body: readonly AnnBodyPart[], atom: string): boolean {
+path2_web_ui/src/annotate/atomText.ts:254:  return body.some(x => typeof x !== 'string' && x.atom === atom)
+path2_web_ui/src/annotate/atomText.ts:258: * 存下的原话里字为 atom 的原子都退回普通文字:换成同样的字,和前后的字串并成一个;别的原子照旧。字一个不动,
+path2_web_ui/src/annotate/atomText.ts:261:export function bodyWithoutAtom(body: readonly AnnBodyPart[], atom: string): AnnBodyPart[] {
+path2_web_ui/src/annotate/atomText.ts:262:  const out: AnnBodyPart[] = []
+path2_web_ui/src/annotate/atomText.ts:263:  for (const x of body) {
+path2_web_ui/src/annotate/atomText.ts:264:    if (typeof x !== 'string' && x.atom !== atom) { out.push({ atom: x.atom }); continue }
+path2_web_ui/src/annotate/atomText.ts:265:    const t = typeof x === 'string' ? x : x.atom
+path2_web_ui/src/annotate/atomText.ts:275: * 存下的原话里字为 atom 的原子都换成字为 to 的原子(改原子的字):别的原子、普通的字照旧。返回新的一份,不改入参。
+path2_web_ui/src/annotate/atomText.ts:276: * to 已经是另一个原子的字时,两个原子从此是同一个。
+path2_web_ui/src/annotate/atomText.ts:278:export function bodyRenamed(body: readonly AnnBodyPart[], atom: string, to: string): AnnBodyPart[] {
+path2_web_ui/src/annotate/atomText.ts:279:  return body.map(x => (typeof x === 'string' ? x : { atom: x.atom === atom ? to : x.atom }))
+path2_web_ui/src/annotate/atomText.ts:282:/** 原子区间整体平移 d(并行、拆行时用)。 */
+path2_web_ui/src/annotate/atomText.ts:283:export const shiftAtoms = (atoms: readonly AtomSpan[], d: number): AtomSpan[] => atoms.map(a => ({ s: a.s + d, e: a.e + d }))
+path2_web_ui/src/annotate/atomText.ts:286: * 一段可能带换行的字(粘贴进来的)连同原子,按换行拆成几行;每行的原子换成这一行里的下标。原子不跨换行
+path2_web_ui/src/annotate/atomText.ts:287: * (原子里没有换行,粘进来的字不是原子),跨的(不该有)丢掉标记、字留着。
+path2_web_ui/src/annotate/atomText.ts:289:export function splitByNewlines(text: string, atoms: readonly AtomSpan[]): { text: string; atoms: AtomSpan[] }[] {
+path2_web_ui/src/annotate/atomText.ts:290:  const out: { text: string; atoms: AtomSpan[] }[] = []
+path2_web_ui/src/annotate/atomText.ts:295:    out.push({ text: text.slice(from, to), atoms: atoms.filter(a => a.s >= from && a.e <= to).map(a => ({ s: a.s - from, e: a.e - from })) })
+path2_web_ui/src/components/BoxPanel.vue:15:      <span class="ann-k" :title="tipText(FEATURE_TIP)">feature</span>
+path2_web_ui/src/components/BoxPanel.vue:17:        <div class="ann-row" data-testid="feature-suggestions">
+path2_web_ui/src/components/BoxPanel.vue:18:          <button v-for="s in suggestions" :key="s.feature.id" type="button"
+path2_web_ui/src/components/BoxPanel.vue:20:                  :data-testid="`suggest-${s.feature.name}`"
+path2_web_ui/src/components/BoxPanel.vue:21:                  :title="tipText(suggestTip(s.feature.definition))"
+path2_web_ui/src/components/BoxPanel.vue:22:                  @click="ann.setBoxFeature(sel.box.id, { id: s.feature.id })">{{ s.feature.name }}</button>
+path2_web_ui/src/components/BoxPanel.vue:25:          <input ref="nameInput" v-model="query" class="ann-input" data-testid="feature-input"
+path2_web_ui/src/components/BoxPanel.vue:28:          <button v-if="sel.box.feature" type="button" class="ann-btn" @click="ann.renaming = false">cancel</button>
+path2_web_ui/src/components/BoxPanel.vue:32:        <b class="ann-biz" data-testid="box-feature">{{ feature?.name }}</b>
+path2_web_ui/src/components/BoxPanel.vue:33:        <button type="button" class="ann-btn" data-testid="box-change-feature" :title="tipText(CHANGE_FEATURE_TIP)" @click="ann.renaming = true">⇄</button>
+path2_web_ui/src/components/BoxPanel.vue:36:      <DefinitionField v-if="feature && !picking" :feature="feature" />
+path2_web_ui/src/components/BoxPanel.vue:66:              <span v-if="r.other.feature" class="ann-biz">{{ ann.nameOf(r.other.feature) }}</span>
+path2_web_ui/src/components/BoxPanel.vue:74:      <template v-if="feature && !picking">
+path2_web_ui/src/components/BoxPanel.vue:75:        <span class="ann-k" :title="tipText(ATTRS_TIP)">attrs</span>
+path2_web_ui/src/components/BoxPanel.vue:76:        <div class="attrs" data-testid="box-attrs">
+path2_web_ui/src/components/BoxPanel.vue:100:              <option v-for="f in ann.state?.features ?? []" :key="f.id" :value="f.name" />
+path2_web_ui/src/components/BoxPanel.vue:115: * selection 页里选中一个框时的内容:起止、特征(起名或换特征)、定义、member_of、parent(框套框的 ⊂)、属性三态、note。
+path2_web_ui/src/components/BoxPanel.vue:125: * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);
+path2_web_ui/src/components/BoxPanel.vue:126: *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);
+path2_web_ui/src/components/BoxPanel.vue:127: * - compare 下特征 map 到 app 的某个 node 时多一行 node:app 用哪一部分认这个特征(⇣ node 名 + mapping 里的说明)。
+path2_web_ui/src/components/BoxPanel.vue:136:  attrState, attrWordsOf, chartParents, featureUsage, kidWordsOf, parentRows, rankSuggestions, type ParentRow,
+path2_web_ui/src/components/BoxPanel.vue:143:// 各格的悬停(两版;特征名、定义原文是用户的字,两版原样)
+path2_web_ui/src/components/BoxPanel.vue:148:const FEATURE_TIP = bi('the 特征 this box marks', '这个框标的特征')
+path2_web_ui/src/components/BoxPanel.vue:149:const USE_NAME_TIP = bi('use this name (an existing 特征 with the same name is reused)', '用这个名字（已有同名的特征就沿用它）')
+path2_web_ui/src/components/BoxPanel.vue:150:const CHANGE_FEATURE_TIP = bi('change the 特征 of this box', '给这个框换一个特征')
+path2_web_ui/src/components/BoxPanel.vue:151:const NODE_TIP = bi('compare: the part of the app that recognizes this 特征 (from the mapping)',
+path2_web_ui/src/components/BoxPanel.vue:152:                    'compare：app 里认这个特征的那一部分（取自 mapping）')
+path2_web_ui/src/components/BoxPanel.vue:156:const ATTRS_TIP = bi('true: has · false: lacks · null: not judged yet. Judge only by what is visible on or before the sample date',
+path2_web_ui/src/components/BoxPanel.vue:158:const HAS_CHILD_TIP = bi('a child box with this 特征 is drawn inside', '里面画了这个特征的子框')
+path2_web_ui/src/components/BoxPanel.vue:162:const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
+path2_web_ui/src/components/BoxPanel.vue:163:                        '加一个属性（已有的特征，或新起一个）；起始为 true')
+path2_web_ui/src/components/BoxPanel.vue:172:  return bi(`“${n}” is drawn as a child box under this 特征: if present, draw it inside`,
+path2_web_ui/src/components/BoxPanel.vue:173:            `「${n}」在这个特征下画成子框：有就画在这个框里面`)
+path2_web_ui/src/components/BoxPanel.vue:224:const feature = computed(() => (sel.value?.box.feature ? ann.featureById.get(sel.value.box.feature) ?? null : null))
+path2_web_ui/src/components/BoxPanel.vue:225:const picking = computed(() => !!sel.value && (!sel.value.box.feature || ann.renaming))
+path2_web_ui/src/components/BoxPanel.vue:233:  ? rankSuggestions(query.value, ann.state.features, featureUsage(ann.state)) : []))
+path2_web_ui/src/components/BoxPanel.vue:239:const kidWords = computed(() => (feature.value && ann.state
+path2_web_ui/src/components/BoxPanel.vue:240:  ? kidWordsOf(feature.value.id, ann.state.charts, s => ann.daysBySymbol[s] ?? null) : []))
+path2_web_ui/src/components/BoxPanel.vue:243:const seenAttrs = ref<{ key: string; words: string[] }>({ key: '', words: [] })
+path2_web_ui/src/components/BoxPanel.vue:244:const seenKey = computed(() => `${sel.value?.box.id}|${feature.value?.id}`)
+path2_web_ui/src/components/BoxPanel.vue:246:  if (!feature.value || !ann.state || !sel.value) return []
+path2_web_ui/src/components/BoxPanel.vue:247:  const ws = seenAttrs.value.key === seenKey.value ? [...seenAttrs.value.words] : []
+path2_web_ui/src/components/BoxPanel.vue:248:  for (const k of [...attrWordsOf(feature.value.id, ann.state.charts), ...Object.keys(sel.value.box.attrs ?? {})]) {
+path2_web_ui/src/components/BoxPanel.vue:251:  return ws.filter(w => !kidWords.value.includes(w) && ann.featureById.has(w))
+path2_web_ui/src/components/BoxPanel.vue:254:  const cur = seenAttrs.value
+path2_web_ui/src/components/BoxPanel.vue:255:  if (cur.key !== seenKey.value || ws.some(w => !cur.words.includes(w))) seenAttrs.value = { key: seenKey.value, words: ws }
+path2_web_ui/src/components/BoxPanel.vue:258:const state = (w: string) => attrState(sel.value!.box, w)
+path2_web_ui/src/components/BoxPanel.vue:260:  !!sel.value && sel.value.chart.boxes.some(c => c.feature === w && parentsHere.value[c.id] === sel.value!.box.id)
+path2_web_ui/src/components/BoxPanel.vue:264:  ann.setBoxFeature(sel.value.box.id, { name: query.value })
+path2_web_ui/src/components/BoxPanel.vue:285:.picker, .attrs, .parents { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+path2_web_ui/src/components/pressKeep.ts:2: * 面板外的哪些按下不算「点面板外」(原子反馈 spec 第 1 节「面板开着时不关面板」):浮着的面板(反馈作答面板
+path2_web_ui/src/components/LinesEditor.vue:6:      <div class="ln-body">
+path2_web_ui/src/components/LinesEditor.vue:70:        <!-- 原话:原生文本区叠在字底下的灰底高亮层上;两层的盒子与排版一模一样,原子的灰底才对得上字 -->
+path2_web_ui/src/components/LinesEditor.vue:72:          <div :ref="(el) => setHl(i, el)" class="ann-area ln-text ln-hl" aria-hidden="true" :data-testid="`${tid}-atoms`"
+path2_web_ui/src/components/LinesEditor.vue:73:          ><template v-for="(g, k) in segmentsOf(line, i)" :key="k"><span v-if="g.atom" class="ln-atom" :data-testid="`${tid}-atom`"
+path2_web_ui/src/components/LinesEditor.vue:74:                :data-atom="g.text"><template v-for="(d, m) in g.parts" :key="m"><span v-if="d.feat"
+path2_web_ui/src/components/LinesEditor.vue:75:                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.atom && m === 0 }]" :data-testid="`${tid}-feature`"
+path2_web_ui/src/components/LinesEditor.vue:76:                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)"><span v-if="d.date" class="ln-date-mark"
+path2_web_ui/src/components/LinesEditor.vue:81:                :class="['ln-feat', d.feat.definition ? 'is-def' : 'is-nodef', { 'is-head': g.atom && m === 0 }]" :data-testid="`${tid}-feature`"
+path2_web_ui/src/components/LinesEditor.vue:82:                :data-feature="d.feat.name" :data-defined="String(!!d.feat.definition)"><span v-if="d.date" class="ln-date-mark"
+path2_web_ui/src/components/LinesEditor.vue:97:                   :data-testid="`${tid}-hint`" :data-kind="it.kind" :data-text="it.text" :data-places="it.places"
+path2_web_ui/src/components/LinesEditor.vue:100:                <span :class="['ln-hint-text', it.kind === 'atom' ? 'is-atom' : 'ann-biz',
+path2_web_ui/src/components/LinesEditor.vue:101:                               col.head && it.kind === 'feature' ? (it.definition?.trim() ? 'ln-feat is-def' : 'ln-feat is-nodef') : '']"
+path2_web_ui/src/components/LinesEditor.vue:104:                <span v-if="col.head && it.kind === 'feature' && glossOf(it.definition)" class="ln-hint-gloss">{{ glossOf(it.definition) }}</span>
+path2_web_ui/src/components/LinesEditor.vue:105:                <span v-else-if="col.head && it.kind === 'feature'" class="ann-nil ln-hint-gloss">no def</span>
+path2_web_ui/src/components/LinesEditor.vue:107:                <button v-if="it.kind === 'atom' && openPlaces" type="button" class="ann-sym ln-hint-places ln-hint-peek"
+path2_web_ui/src/components/LinesEditor.vue:108:                        :data-testid="`${tid}-hint-places`" :title="tipText(HINT_PLACES_HINT)"
+path2_web_ui/src/components/LinesEditor.vue:109:                        @click.stop="openPlaces(it.text)">{{ it.places }}</button>
+path2_web_ui/src/components/LinesEditor.vue:110:                <span v-else class="ann-sym ln-hint-places">{{ it.places }}</span>
+path2_web_ui/src/components/LinesEditor.vue:129:              @mousedown.prevent @click="markCur">to atom</button>
+path2_web_ui/src/components/LinesEditor.vue:131:              :title="tipText(UNMARK_HINT)" @mousedown.prevent @click="unmarkCur">to text</button>
+path2_web_ui/src/components/LinesEditor.vue:132:      <button v-if="openPlaces && hints" type="button" class="ann-btn" :data-testid="`${tid}-places`" :disabled="!placesN"
+path2_web_ui/src/components/LinesEditor.vue:133:              :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? PLACES_OFF_HINT : placesN ? PLACES_HINT : PLACES_NONE_HINT)"
+path2_web_ui/src/components/LinesEditor.vue:134:              @mousedown.prevent @click="openPlacesCur">places{{ curAtom === null ? '' : ` ${placesN}` }}</button>
+path2_web_ui/src/components/LinesEditor.vue:135:      <button v-if="locate" type="button" class="ann-btn" :data-testid="`${tid}-locate`" :disabled="!locatable"
+path2_web_ui/src/components/LinesEditor.vue:136:              :data-atom="curAtom ?? ''" :title="tipText(curAtom === null ? LOCATE_OFF_HINT : locatable ? LOCATE_HINT : LOCATE_NONE_HINT)"
+path2_web_ui/src/components/LinesEditor.vue:137:              @mousedown.prevent @click="locateCur">locate</button>
+path2_web_ui/src/components/LinesEditor.vue:144: * 一行一行写的原话编辑器(原子反馈 spec 第 1 节「面板的一行」):每行上面是行首(挂的 node,一块一块的表单式
+path2_web_ui/src/components/LinesEditor.vue:158: * 粘贴带换行的字按换行拆成几行(光标落在粘贴的字之后;粘进来的都是普通字,原子不随剪贴板走)。
+path2_web_ui/src/components/LinesEditor.vue:162: * 没有 `to atom`、`to text`,Alt+M 不标原子。
+path2_web_ui/src/components/LinesEditor.vue:164: * 原子(spec 第 1 节「原话编辑器的做法」「标原子」;纯函数在 annotate/atomText.ts):每行的原话是原生文本区,
+path2_web_ui/src/components/LinesEditor.vue:165: * 原子画在字底下的灰底高亮层上(两层字体、字号、行高、内边距、边框宽、折行规则一样;原子不加粗、不换字体、
+path2_web_ui/src/components/LinesEditor.vue:166: * 不加边距,相邻两个原子靠左边一道深色竖条分开;文本区在框里滚动时高亮层跟着滚,出了滚动条时高亮层右边让出
+path2_web_ui/src/components/LinesEditor.vue:168: * - 标原子:在一行里选中自己打的一段字,点 `to atom`(或 Alt+M);首尾空白不算,碰到已有原子的不标。不问要不要
+path2_web_ui/src/components/LinesEditor.vue:169: *   入库,标了就是原子;
+path2_web_ui/src/components/LinesEditor.vue:170: * - 退回普通文字(spec 第 1 节「原子退回普通文字」):光标挨着或落在一个原子上(或选区整个在一个原子里)时点 `to text`,
+path2_web_ui/src/components/LinesEditor.vue:171: *   这个原子变回普通文字,字和光标都不动,记一步撤销(Ctrl+Z 恢复成原子);挨着两个原子时退回前面那个(atomText.ts 的
+path2_web_ui/src/components/LinesEditor.vue:172: *   atomAt)。这一行和别处共享时,存的时候照共享的规矩问 all / only this(原子没了算内容变了,装它的一方管);
+path2_web_ui/src/components/LinesEditor.vue:173: * - 对照窗(装它的一方给了 openPlaces 与 hints 时;spec 第 1 节「对照窗」):`to text` 右边 `places n`,光标挨着或落在
+path2_web_ui/src/components/LinesEditor.vue:174: *   一个原子上时可点,n 是这个原子用过几处(同提示列表里它的处数,取自 hints);点了经 openPlaces 打开这个原子的
+path2_web_ui/src/components/LinesEditor.vue:175: *   对照窗(stores/atomPeek.ts),焦点、光标、草稿都不动。没挨着原子时写 `places`、是灰的;这个原子还没在哪一处存下
+path2_web_ui/src/components/LinesEditor.vue:177: * - 原子里的字改不了,只能整个删:光标、选区落进原子就吸到边上(按方向键的那一头按方向吸,鼠标拖的时候不吸、
+path2_web_ui/src/components/LinesEditor.vue:178: *   松手再吸、往外包住整个原子);光标紧贴原子时 Backspace / Delete 整个删掉它,←/→ 一下跨过它;别的碰到原子的改动
+path2_web_ui/src/components/LinesEditor.vue:179: *   (拖放、Ctrl+Backspace……)也整个删掉这个原子。认改了哪一段时参照改动前的选区(beforeinput 时记下)和删的方向,
+path2_web_ui/src/components/LinesEditor.vue:182: *   Ctrl+Z 照用)。浏览器自己撤销了、又没发能截下的 beforeinput 时,input 里退回原值、换成自己的快照栈。输入法组字中不改文本区的值(会打断组字),碰坏的原子当场去掉标记,剩下的字等组字结束再删;
+path2_web_ui/src/components/LinesEditor.vue:184: *   撤销只换回原话(字与原子),行首照现在的;连着打字并成一步,输入法一次上屏自成一步(组字中的改动不记)。
+path2_web_ui/src/components/LinesEditor.vue:186: * - 悬停在原子上:写这是原子、怎么删,和该往原子里放什么(D6)。
+path2_web_ui/src/components/LinesEditor.vue:187: * 原子的身份就是它的字;存成字串与原子交替的 body 由装它的一方经 annotate/draftLines.ts 的 toStoredLines 做。
+path2_web_ui/src/components/LinesEditor.vue:190: * - 何时弹:光标在一行里、这一行挂着 node、话还空着(列这些 node 下用过的原子);或刚在这一行里敲了字(先整行、再原子
+path2_web_ui/src/components/LinesEditor.vue:191: *   和特征,拿正在打的那一段就地筛、筛中的加粗;整行拿这一行的全部字筛)。组字中不弹(上屏后再算),选中了字、光标挪走、
+path2_web_ui/src/components/LinesEditor.vue:193: * - 触发字:在一行里打 `[` 或 `【`(行里有没有字都行),分两列列出全部原子(左,列头 `atoms`)和全部特征(右,列头
+path2_web_ui/src/components/LinesEditor.vue:194: *   `features`;名字底下照原话里的画法画线,后面带定义的头一句,没写定义的写 `no def`);不限条数,各列比框高时各自滚,
+path2_web_ui/src/components/LinesEditor.vue:196: *   原子或那个特征的名字。两列都筛不中时收起;
+path2_web_ui/src/components/LinesEditor.vue:197: * - 原话里的特征名:字和某个特征的名字一字不差的各处(annotate/hints.ts 的 featureMarks,和会话认「被点名的特征」同一条
+path2_web_ui/src/components/LinesEditor.vue:198: *   规则;原子里的也算)在字底下画一道黑线,有定义的实线、没定义的虚线(原子里的那几个字另换成白底,免得线和原子的
+path2_web_ui/src/components/LinesEditor.vue:199: *   下边框叠在一起);悬停写这个特征的定义全文(没有就写还没有定义);
+path2_web_ui/src/components/LinesEditor.vue:200: * - 挑:↑↓ 移(第一条默认移到)、Enter 或点一下挑。原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段;
+path2_web_ui/src/components/LinesEditor.vue:202: * - 悬停只写信息(原子、整行:用过几处,附最近用过的那一处的股票与日期,整行另写挑来是共享还是复制;特征:释义),
+path2_web_ui/src/components/LinesEditor.vue:204: * - 原子那几条右边的处数(一列、两列两种画法里是同一个元素):装它的一方给了 openPlaces 时可点,点了打开这个原子的
+path2_web_ui/src/components/LinesEditor.vue:227: * 起止虚线框),点 `to_day` 切换终点到当天。一行既挂 node 又挂现象时段时,行首的悬停写原子按哪段读(D7)。
+path2_web_ui/src/components/LinesEditor.vue:237: * 原话的文本区 `<tid>-note`(写字的地方)、它底下的高亮层 `<tid>-atoms`,层里每个原子 `<tid>-atom`(data-atom 是
+path2_web_ui/src/components/LinesEditor.vue:238: * 原子的字)、标出的别的股票的日期 `<tid>-foreign-date`、标原子的按钮 `<tid>-mark`、退回普通文字的按钮 `<tid>-unmark`、
+path2_web_ui/src/components/LinesEditor.vue:239: * 打开对照窗的 `<tid>-places`(data-atom 是光标挨着的原子,没有为空)、定位到侧栏那一组的 `<tid>-locate`(同样带 data-atom);提示列表 `<tid>-hints`(data-mode 为
+path2_web_ui/src/components/LinesEditor.vue:240: * node / typed / trigger),每条 `<tid>-hint`(data-kind 为 atom / feature / line、data-text、data-places、data-on 是不是移到的那一条);
+path2_web_ui/src/components/LinesEditor.vue:241: * 原子那几条右边能点的处数 `<tid>-hint-places`;列 `<tid>-hint-col`(data-col 为 all / atom / feature);原话里的特征名 `<tid>-feature`(data-feature 是名字、data-defined
+path2_web_ui/src/components/LinesEditor.vue:248:  featureMarks, foreignDates, glossOf, hintQuery, matchParts, nodeHints, triggerHints, triggerQuery, typedHints,
+path2_web_ui/src/components/LinesEditor.vue:249:  type FeatureMark, type ForeignSource, type HintItem, type HintSource,
+path2_web_ui/src/components/LinesEditor.vue:254:  applyEdit, atomAt, atomEndingAt, atomStartingAt, bodyOf, canMark, findEdit, markAtom, removeRanges, snapCaret, snapSelection,
+path2_web_ui/src/components/LinesEditor.vue:255:  unmarkAtom,
+path2_web_ui/src/components/LinesEditor.vue:256:  type AtomSpan, type Edit, type EditHint,
+path2_web_ui/src/components/LinesEditor.vue:257:} from '../annotate/atomText'
+path2_web_ui/src/components/LinesEditor.vue:271:  /** 第 i 行的字与原子改成 text、atoms(text 可能带换行;atoms 是 text 里的原子区间);返回之后的当前行 */
+path2_web_ui/src/components/LinesEditor.vue:272:  setText: (i: number, text: string, atoms: readonly AtomSpan[]) => number
+path2_web_ui/src/components/LinesEditor.vue:279:  /** 第 i 行换成从提示里整行挑来的那一行(字、原子、挑来的那一条,行首由装它的一方照这一处现取);不给时提示里不列整行 */
+path2_web_ui/src/components/LinesEditor.vue:331:  /** 只有一行、只写字(副图上起的切法记录的那句话):Shift+Enter 不另起行,粘贴、拖进来的换行换成空格,没有 `to atom`
+path2_web_ui/src/components/LinesEditor.vue:334:  /** 打开一个原子的对照窗(同原子的各处翻着看,stores/atomPeek.ts;装它的一方给);不给时工具行没有 `places`、
+path2_web_ui/src/components/LinesEditor.vue:335:   *  提示列表里原子的处数不能点 */
+path2_web_ui/src/components/LinesEditor.vue:336:  openPlaces?: (atom: string) => void
+path2_web_ui/src/components/LinesEditor.vue:337:  /** 定位到侧栏 feedback 页里一个原子的那一组(stores/atomLocate.ts;装它的一方给):can 说这个原子有没有组,go 去那一组;
+path2_web_ui/src/components/LinesEditor.vue:338:   *  不给时工具行没有 `locate` */
+path2_web_ui/src/components/LinesEditor.vue:339:  locate?: { can: (atom: string) => boolean; go: (atom: string) => void }
+path2_web_ui/src/components/LinesEditor.vue:344:/** 原子的悬停(D6:该往原子里放什么) */
+path2_web_ui/src/components/LinesEditor.vue:345:const ATOM_WHAT = bi("Put in a 原子 what can be seen on the chart; write why it is bad in this place's own words",
+path2_web_ui/src/components/LinesEditor.vue:346:  '原子里放图上看得见的东西；为什么不好，用这一处自己的话写')
+path2_web_ui/src/components/LinesEditor.vue:347:const ATOM_HINT = biJoin([bi('atom: one thing, to pick again at other places. Its words cannot be edited, only deleted whole '
+path2_web_ui/src/components/LinesEditor.vue:349:  'atom：一件事，可以在别处再挑来用。里面的字改不了，只能整个删（在它旁边按 Backspace / Delete；Ctrl+Z 恢复）。\n'),
+path2_web_ui/src/components/LinesEditor.vue:350:  ATOM_WHAT])
+path2_web_ui/src/components/LinesEditor.vue:351:const MARK_HINT = biJoin([bi('to atom (Alt+M): mark the words you selected in a line as a 原子, one thing to pick again at '
+path2_web_ui/src/components/LinesEditor.vue:352:  + 'other places; its words cannot be edited afterwards, only deleted whole.\n',
+path2_web_ui/src/components/LinesEditor.vue:353:  'to atom（Alt+M）：把你在一行里选中的字标成原子，一件事，可以在别处再挑来用；标完里面的字就改不了，只能整个删。\n'),
+path2_web_ui/src/components/LinesEditor.vue:354:  ATOM_WHAT])
+path2_web_ui/src/components/LinesEditor.vue:355:const PLACES_HINT = bi('places n: open the 对照窗 of the 原子 the cursor is next to: the n places that use it (feedback, '
+path2_web_ui/src/components/LinesEditor.vue:357:  'places n：打开光标挨着的那个原子的对照窗：用到它的 n 处（所有 pattern 的 feedback、盲看标记和 sample），在图旁边一处一处'
+path2_web_ui/src/components/LinesEditor.vue:362:const LOCATE_HINT = bi("locate: show the group of the 原子 the cursor is next to on the sidebar's feedback page (expanded and "
+path2_web_ui/src/components/LinesEditor.vue:363:  + 'scrolled into view), where the whole group can be handled (rename, all to text); this panel stays as it is',
+path2_web_ui/src/components/LinesEditor.vue:364:  'locate：在侧栏 feedback 页找到光标挨着的这个原子的那一组（展开、滚到看得见），整组的处理（rename、all to text）在那里；'
+path2_web_ui/src/components/LinesEditor.vue:366:const LOCATE_OFF_HINT = bi("locate: with the cursor next to a 原子, find its group on the sidebar's feedback page",
+path2_web_ui/src/components/LinesEditor.vue:367:  'locate：光标挨着一个原子时，在侧栏 feedback 页找到它那一组')
+path2_web_ui/src/components/LinesEditor.vue:368:const LOCATE_NONE_HINT = bi('locate: this 原子 has no group on the sidebar: the sidebar groups the feedback of the current '
+path2_web_ui/src/components/LinesEditor.vue:370:  'locate：这个原子在侧栏没有组：侧栏只按当前 pattern 里你自己挑的 feedback 成组，存下的那些里还没有用到它的')
+path2_web_ui/src/components/LinesEditor.vue:371:const PLACES_OFF_HINT = bi('places: with the cursor next to a 原子, look through the places that use it',
+path2_web_ui/src/components/LinesEditor.vue:372:  'places：光标挨着一个原子时，翻看用到它的各处')
+path2_web_ui/src/components/LinesEditor.vue:373:const PLACES_NONE_HINT = bi('places 0: this 原子 is not saved at any place yet', 'places 0：这个原子还没在哪一处存下')
+path2_web_ui/src/components/LinesEditor.vue:374:const UNMARK_HINT = bi('to text: turn the 原子 the cursor is next to (or on) back into plain words; the words stay as they are '
+path2_web_ui/src/components/LinesEditor.vue:375:  + '(Ctrl+Z makes it a 原子 again). Shown grey when the cursor is not next to a 原子.',
+path2_web_ui/src/components/LinesEditor.vue:376:  'to text：把光标挨着（或落在上面）的那个原子退回普通文字，字不动（Ctrl+Z 恢复成原子）。光标没挨着原子时是灰的。')
+path2_web_ui/src/components/LinesEditor.vue:381:/** D7:一行既挂 node 又挂现象时段时,原子按哪段读 */
+path2_web_ui/src/components/LinesEditor.vue:382:const ATOMS_READ_HINT = bi('原子 are read against the 现象时段; whole-span 原子 against the node', '原子按现象时段读；说整段的原子按 node 读')
+path2_web_ui/src/components/LinesEditor.vue:383:/** 行首的悬停:一行既挂 node 又挂现象时段时另写原子按哪段读(D7) */
+path2_web_ui/src/components/LinesEditor.vue:385:  return line.nodes.length && line.stretch ? biJoin([HEAD_HINT, ATOMS_READ_HINT], '\n') : HEAD_HINT
+path2_web_ui/src/components/LinesEditor.vue:399:/** 现象时段一块的悬停:它是什么(连同起止),一行既挂 node 又挂现象时段时另写原子按哪段读(D7) */
+path2_web_ui/src/components/LinesEditor.vue:406:  return biJoin([STRETCH_WHAT, days, both ? '\n' : null, both ? ATOMS_READ_HINT : null])
+path2_web_ui/src/components/LinesEditor.vue:531:    + 'if the line is shared with other places, save with only this',
+path2_web_ui/src/components/LinesEditor.vue:532:    `这一行是从 ${sym} 挑来的：这些日期是那张图的，不是这一处的。在这里改掉它们；这一行如果和别处共享，用 only this 存`)
+path2_web_ui/src/components/LinesEditor.vue:534:/** 高亮层里一段字里的一小截:是不是别的股票的日期(标出)、是不是特征名的一部分(画线;不是为 null) */
+path2_web_ui/src/components/LinesEditor.vue:535:interface HlPart { text: string; date: boolean; feat: FeatureMark | null }
+path2_web_ui/src/components/LinesEditor.vue:536:/** 这一行的字里的特征名(annotate/hints.ts 的 featureMarks;装它的一方没给 hints 时不认) */
+path2_web_ui/src/components/LinesEditor.vue:537:const featsOf = (line: DraftLine): FeatureMark[] => (props.hints ? featureMarks(line.text, props.hints.pool.features) : [])
+path2_web_ui/src/components/LinesEditor.vue:538:/** 高亮层里的各段:原子或普通字,连起来就是这一行的字(同存储的 body);每段再按别的股票的日期(标出)和特征名(画线,
+path2_web_ui/src/components/LinesEditor.vue:539: *  原子里的也画)切开 */
+path2_web_ui/src/components/LinesEditor.vue:540:function segmentsOf(line: DraftLine, i: number): { text: string; atom: boolean; parts: HlPart[] }[] {
+path2_web_ui/src/components/LinesEditor.vue:544:  return bodyOf(line.text, line.atoms).map((e) => {
+path2_web_ui/src/components/LinesEditor.vue:545:    const text = typeof e === 'string' ? e : e.atom
+path2_web_ui/src/components/LinesEditor.vue:548:    // 这一段里日期、特征名的各个边界切出的小截
+path2_web_ui/src/components/LinesEditor.vue:558:    return { text, atom: typeof e !== 'string', parts }
+path2_web_ui/src/components/LinesEditor.vue:561:const atomsOf = (i: number): readonly AtomSpan[] => props.lines[i]?.atoms ?? []
+path2_web_ui/src/components/LinesEditor.vue:665:// ── 光标与选区:落进原子就吸到边上 ──
+path2_web_ui/src/components/LinesEditor.vue:675:/** 焦点所在那一行的选区(`to atom` 按钮灰不灰用);焦点不在任何一行时为 null */
+path2_web_ui/src/components/LinesEditor.vue:680:  return !!x && !!line && canMark(line.text, line.atoms ?? [], x.s, x.e)
+path2_web_ui/src/components/LinesEditor.vue:682:/** 焦点所在那一行里光标挨着、落在的那个原子的字(`to text`、`places` 用);没有为 null */
+path2_web_ui/src/components/LinesEditor.vue:683:const curAtom = computed<string | null>(() => {
+path2_web_ui/src/components/LinesEditor.vue:686:  const a = x && line ? atomAt(line.atoms ?? [], x.s, x.e) : null
+path2_web_ui/src/components/LinesEditor.vue:689:const unmarkable = computed(() => curAtom.value !== null)
+path2_web_ui/src/components/LinesEditor.vue:690:/** 光标挨着的那个原子用过几处(同提示列表里它的处数;还没在哪一处存下为 0) */
+path2_web_ui/src/components/LinesEditor.vue:691:const placesN = computed(() => (curAtom.value === null ? 0
+path2_web_ui/src/components/LinesEditor.vue:692:  : props.hints?.pool.atoms.find(a => a.text === curAtom.value)?.places.length ?? 0))
+path2_web_ui/src/components/LinesEditor.vue:693:/** locate 点不点得了:光标挨着一个原子,而且它在侧栏有组 */
+path2_web_ui/src/components/LinesEditor.vue:694:const locatable = computed(() => curAtom.value !== null && !!props.locate?.can(curAtom.value))
+path2_web_ui/src/components/LinesEditor.vue:695:/** locate:去侧栏 feedback 页里光标挨着的那个原子的那一组 */
+path2_web_ui/src/components/LinesEditor.vue:696:function locateCur() { if (curAtom.value !== null && locatable.value) props.locate?.go(curAtom.value) }
+path2_web_ui/src/components/LinesEditor.vue:697:/** places n:打开光标挨着的那个原子的对照窗(它还没在哪一处存下时不做事) */
+path2_web_ui/src/components/LinesEditor.vue:698:function openPlacesCur() { if (curAtom.value !== null && placesN.value) props.openPlaces?.(curAtom.value) }
+path2_web_ui/src/components/LinesEditor.vue:700:/** 选区变了(document 的 selectionchange、文本区上松开按键):焦点在哪一行,就把落进原子的光标、选区吸到边上,
+path2_web_ui/src/components/LinesEditor.vue:707:  const atoms = atomsOf(i)
+path2_web_ui/src/components/LinesEditor.vue:709:  if (atoms.length) {
+path2_web_ui/src/components/LinesEditor.vue:711:      const to = snapCaret(atoms, s, arrowDir)
+path2_web_ui/src/components/LinesEditor.vue:714:      const [ns, ne] = snapSelection(atoms, s, e, prevSel && prevSel.line === i ? prevSel : null)
+path2_web_ui/src/components/LinesEditor.vue:740:/** 悬停在原子、特征名上时文本区的悬停提示换成它们的(高亮层不接鼠标,按那几个字的位置认):特征名写它的定义全文
+path2_web_ui/src/components/LinesEditor.vue:741: *  (没写定义的写还没有定义);又在原子里的,两样都写。 */
+path2_web_ui/src/components/LinesEditor.vue:747:  const overAtom = [...hl.querySelectorAll('.ln-atom')].some(under)
+path2_web_ui/src/components/LinesEditor.vue:749:  const name = feat?.dataset.feature
+path2_web_ui/src/components/LinesEditor.vue:751:  const featTip = mark ? biJoin([HINT_FEATURE, mark.name, '\n', mark.definition ?? HINT_NO_DEF]) : null
+path2_web_ui/src/components/LinesEditor.vue:752:  const want = featTip && overAtom ? biJoin([featTip, '\n\n', ATOM_HINT]) : featTip ?? (overAtom ? ATOM_HINT : null)
+path2_web_ui/src/components/LinesEditor.vue:767:// ── 改字:认出改了哪一段,原子跟着挪;碰到原子的整个删 ──
+path2_web_ui/src/components/LinesEditor.vue:768:/** 组字的起点(认改动用)与组字中碰坏的原子剩下的字(组字结束再删) */
+path2_web_ui/src/components/LinesEditor.vue:770:let compCuts: AtomSpan[] = []
+path2_web_ui/src/components/LinesEditor.vue:772:function carryCompCuts(ed: Edit, fresh: AtomSpan[]) {
+path2_web_ui/src/components/LinesEditor.vue:774:  compCuts = [...r.atoms, ...r.cuts, ...fresh]
+path2_web_ui/src/components/LinesEditor.vue:778:function commitLine(i: number, el: HTMLTextAreaElement, r: { text: string; atoms: AtomSpan[]; caret: number }) {
+path2_web_ui/src/components/LinesEditor.vue:783:  props.ops.setText(i, r.text, r.atoms)
+path2_web_ui/src/components/LinesEditor.vue:813:  const atoms = line.atoms ?? []
+path2_web_ui/src/components/LinesEditor.vue:817:  const ed = findEdit(line.text, nv, hint, atoms)
+path2_web_ui/src/components/LinesEditor.vue:818:  const moved = applyEdit(atoms, ed)
+path2_web_ui/src/components/LinesEditor.vue:819:  let text = nv, next = moved.atoms, caret = el.selectionStart
+path2_web_ui/src/components/LinesEditor.vue:823:    text = r.text; next = r.atoms; caret = r.caret
+path2_web_ui/src/components/LinesEditor.vue:828:  // 删掉了原子(整个删、碰坏)、粘贴拆了行的,自成一步;别的是打字,连着的并成一步
+path2_web_ui/src/components/LinesEditor.vue:829:  const touched = moved.cuts.length > 0 || moved.atoms.length + moved.cuts.length < atoms.length
+path2_web_ui/src/components/LinesEditor.vue:851: * 组字结束:删掉组字中碰坏的原子剩下的字,记一步快照(组字中的改动不记)。推到这一轮渲染之后做:组字的最后一下
+path2_web_ui/src/components/LinesEditor.vue:862:      commitLine(i, el, removeRanges(line.text, line.atoms ?? [], cuts, el.selectionStart))
+path2_web_ui/src/components/LinesEditor.vue:873: * 整个删掉第 i 行的原子 a(Backspace / Delete 紧贴着它时):选中它、让浏览器删(走 beforeinput / input,和用户
+path2_web_ui/src/components/LinesEditor.vue:876:function dropAtom(i: number, a: AtomSpan) {
+path2_web_ui/src/components/LinesEditor.vue:883:  if (!done || el.value === line.text) commitLine(i, el, removeRanges(line.text, line.atoms ?? [], [a], a.s))
+path2_web_ui/src/components/LinesEditor.vue:887:/** 第 i 行选中的字标成原子(标不了时不做事)。 */
+path2_web_ui/src/components/LinesEditor.vue:892:  const r = markAtom(line.text, line.atoms ?? [], el.selectionStart, el.selectionEnd)
+path2_web_ui/src/components/LinesEditor.vue:894:  setAtoms(i, el, r.atoms, r.span.e, r.span.e)
+path2_web_ui/src/components/LinesEditor.vue:896:/** 第 i 行只换原子区间(字不动),记一步撤销,光标、选区放到 [s, e)(标原子、退回普通文字用)。 */
+path2_web_ui/src/components/LinesEditor.vue:897:function setAtoms(i: number, el: HTMLTextAreaElement, atoms: AtomSpan[], s: number, e: number) {
+path2_web_ui/src/components/LinesEditor.vue:899:  props.ops.setText(i, props.lines[i].text, atoms)
+path2_web_ui/src/components/LinesEditor.vue:906:/** 第 i 行光标挨着、落在的那个原子退回普通文字(字与光标不动,记一步撤销);没有就不做事。 */
+path2_web_ui/src/components/LinesEditor.vue:912:  const a = atomAt(line.atoms ?? [], s, e)
+path2_web_ui/src/components/LinesEditor.vue:913:  if (a) setAtoms(i, el, unmarkAtom(line.atoms ?? [], a), s, e)
+path2_web_ui/src/components/LinesEditor.vue:928: *  `[` / `【`,列全部原子) */
+path2_web_ui/src/components/LinesEditor.vue:931:/** 列表按列画:打了触发字时两列——左原子、右特征,各带列头(一列没有候选时写 none);别的时候一列、不带列头。
+path2_web_ui/src/components/LinesEditor.vue:936:  return [{ kind: 'atom', head: 'atoms', items: all.filter(x => x.it.kind === 'atom') },
+path2_web_ui/src/components/LinesEditor.vue:937:          { kind: 'feature', head: 'features', items: all.filter(x => x.it.kind === 'feature') }]
+path2_web_ui/src/components/LinesEditor.vue:974:    // 打了触发字 `[` / `【`:两列列出全部原子、全部特征(后面接着打的字拿来筛;都筛不中就收起)
+path2_web_ui/src/components/LinesEditor.vue:975:    const t = triggerQuery(line.text, line.atoms ?? [], caret)
+path2_web_ui/src/components/LinesEditor.vue:981:      const q = hintQuery(line.text, line.atoms ?? [], caret)
+path2_web_ui/src/components/LinesEditor.vue:1002:/** 悬停:原子、整行写用过几处,附最近用过的那一处的股票与日期;特征写释义。只显示信息,点它就是挑它。 */
+path2_web_ui/src/components/LinesEditor.vue:1003:const HINT_PLACES_HINT = bi('click to open the 对照窗 of this 原子 (it is not put in)',
+path2_web_ui/src/components/LinesEditor.vue:1004:  '点一下打开这个原子的对照窗（不把它放进来）')
+path2_web_ui/src/components/LinesEditor.vue:1005:const HINT_FEATURE = bi('feature: ', 'feature：')
+path2_web_ui/src/components/LinesEditor.vue:1008:const HINT_ATOM = bi('atom: one thing, put in as a whole', 'atom：一件事，整个放进来')
+path2_web_ui/src/components/LinesEditor.vue:1009:const HINT_LINE_SHARED = bi('line: the whole line, shared with the places using it (each place keeps its own 行首)',
+path2_web_ui/src/components/LinesEditor.vue:1010:  'line：整行，和用着它的几处共享（行首各处各管各的）')
+path2_web_ui/src/components/LinesEditor.vue:1013:  'line：整行，复制到这里（写在 positive sample、盲看作答或别的 pattern 里：不共享）')
+path2_web_ui/src/components/LinesEditor.vue:1015:  if (it.kind === 'feature') return biJoin([HINT_FEATURE, glossOf(it.definition) ?? HINT_NO_DEF, HINT_PICK_NAME])
+path2_web_ui/src/components/LinesEditor.vue:1019:  const what = it.kind === 'atom' ? HINT_ATOM : it.line?.share ? HINT_LINE_SHARED : HINT_LINE_COPIED
+path2_web_ui/src/components/LinesEditor.vue:1020:  return biJoin([what, bi(`\nused at ${it.places} place${it.places === 1 ? '' : 's'}`, `\n用过 ${it.places} 处`), where])
+path2_web_ui/src/components/LinesEditor.vue:1023: * 挑一条:原子插成原子、特征插入它的名字(纯文字),都替换正在打的那一段(话还空着时插在光标处);整行把这一行
+path2_web_ui/src/components/LinesEditor.vue:1045:  const atoms = (line.atoms ?? []).map(a => (a.s >= caret ? { s: a.s + d, e: a.e + d } : { ...a }))
+path2_web_ui/src/components/LinesEditor.vue:1046:  if (it.kind === 'atom') atoms.push({ s: from, e: from + ins.length })
+path2_web_ui/src/components/LinesEditor.vue:1047:  atoms.sort((a, b) => a.s - b.s)
+path2_web_ui/src/components/LinesEditor.vue:1048:  commitLine(i, el, { text: line.text.slice(0, from) + ins + line.text.slice(caret), atoms, caret: from + ins.length })
+path2_web_ui/src/components/LinesEditor.vue:1076:    // 列表比框高(触发字列出的全部原子、特征)时,移到的那一条滚进框里
+path2_web_ui/src/components/LinesEditor.vue:1100:  const atoms = atomsOf(i)
+path2_web_ui/src/components/LinesEditor.vue:1106:      // 先删掉选中的(选区已吸到原子边上,碰到的原子整个删)
+path2_web_ui/src/components/LinesEditor.vue:1109:      const moved = applyEdit(atoms, ed)
+path2_web_ui/src/components/LinesEditor.vue:1110:      const r = removeRanges(line.text.slice(0, s) + line.text.slice(t), moved.atoms, moved.cuts, s)
+path2_web_ui/src/components/LinesEditor.vue:1112:      props.ops.setText(i, r.text, r.atoms)
+path2_web_ui/src/components/LinesEditor.vue:1117:  } else if (e.key === 'Backspace' && s === t && atomEndingAt(atoms, s)) {
+path2_web_ui/src/components/LinesEditor.vue:1119:    dropAtom(i, atomEndingAt(atoms, s)!)
+path2_web_ui/src/components/LinesEditor.vue:1120:  } else if (e.key === 'Delete' && s === t && atomStartingAt(atoms, s)) {
+path2_web_ui/src/components/LinesEditor.vue:1122:    dropAtom(i, atomStartingAt(atoms, s)!)
+path2_web_ui/src/components/LinesEditor.vue:1138:  } else if (e.key === 'ArrowRight' && !e.shiftKey && s === t && atomStartingAt(atoms, s)) {
+path2_web_ui/src/components/LinesEditor.vue:1139:    e.preventDefault()                                     // 一下跨过原子
+path2_web_ui/src/components/LinesEditor.vue:1140:    const a = atomStartingAt(atoms, s)!
+path2_web_ui/src/components/LinesEditor.vue:1142:  } else if (e.key === 'ArrowLeft' && !e.shiftKey && s === t && atomEndingAt(atoms, s)) {
+path2_web_ui/src/components/LinesEditor.vue:1144:    const a = atomEndingAt(atoms, s)!
+path2_web_ui/src/components/LinesEditor.vue:1168:.ln-body { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+path2_web_ui/src/components/LinesEditor.vue:1203:/* 原话的两层:高亮层垫在下面(白底、透明的字、原子的灰底),文本区叠在上面(透明底、黑字);两层共用 .ann-area
+path2_web_ui/src/components/LinesEditor.vue:1212:/* 原子:中灰底加深色细框,左边一道深色竖条分开相邻的两个原子;不加粗、不换字体、不加边距(会和字错开) */
+path2_web_ui/src/components/LinesEditor.vue:1213:.ln-atom { background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
+path2_web_ui/src/components/LinesEditor.vue:1215:/* 特征名:字底下一道黑线——有定义的实线,还没写定义的虚线(靠线形认,不靠颜色;高亮层里的字是透明的,线色另给) */
+path2_web_ui/src/components/LinesEditor.vue:1219:/* 原子里的特征名:线会和原子的下边框叠在一起看不出,所以这几个字换成白底(灰底上开一个白窗)、线往上提;
+path2_web_ui/src/components/LinesEditor.vue:1220:   正好在原子开头时补回原子左边那道深色竖条(白底会盖住它) */
+path2_web_ui/src/components/LinesEditor.vue:1221:.ln-atom .ln-feat { background: #fff; text-underline-offset: 1px; }
+path2_web_ui/src/components/LinesEditor.vue:1222:.ln-atom .ln-feat.is-head { box-shadow: inset 2px 0 0 #555; }
+path2_web_ui/src/components/LinesEditor.vue:1251:/* 原子照原话里的样子:中灰底加深色细框与左边竖条 */
+path2_web_ui/src/components/LinesEditor.vue:1252:.ln-hint-text.is-atom { padding: 0 3px; background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
+path2_web_ui/src/components/LinesEditor.vue:1254:.ln-hint-places { white-space: nowrap; }
+path2_web_ui/src/components/WalkStatusBar.vue:76:const NAME_TIP = bi('its name: sample letter and judgment, or 特征名', '它的名字：sample 字母和 judgment，或特征名')
+path2_web_ui/src/components/WalkStatusBar.vue:97:/** name 那格是用户起的名字(框的特征名)时,按「用户内容」的样子写;样本的字母与判断、空值 none 是程序固定词 */
+path2_web_ui/src/components/FeaturesPanel.vue:2:  <div class="features-panel" data-testid="features-panel">
+path2_web_ui/src/components/FeaturesPanel.vue:3:    <span v-if="!features.length" class="ann-nil">empty</span>
+path2_web_ui/src/components/FeaturesPanel.vue:6:      <button type="button" class="ann-btn" data-testid="features-collapse-all" :data-all-collapsed="String(allCollapsed)"
+path2_web_ui/src/components/FeaturesPanel.vue:8:              @click="collapse.setAll('features', '', !allCollapsed)">{{ allCollapsed ? 'expand all' : 'collapse all' }}</button>
+path2_web_ui/src/components/FeaturesPanel.vue:10:    <div v-for="f in features" :key="f.id" class="ann-blk" :data-testid="`feature-${f.name}`"
+path2_web_ui/src/components/FeaturesPanel.vue:13:        <button type="button" class="ann-btn tri" data-testid="feature-collapse"
+path2_web_ui/src/components/FeaturesPanel.vue:15:                @click="collapse.toggle('features', '', f.id)">{{ isCollapsed(f.id) ? '▸' : '▾' }}</button>
+path2_web_ui/src/components/FeaturesPanel.vue:17:          <input ref="renameInput" v-model="renameDraft" class="ann-input" data-testid="rename-input"
+path2_web_ui/src/components/FeaturesPanel.vue:19:                 @keydown.enter.prevent="saveRename(f.id)" @keydown.esc.prevent="editing = null" />
+path2_web_ui/src/components/FeaturesPanel.vue:20:          <button type="button" class="ann-btn" @click="saveRename(f.id)">ok</button>
+path2_web_ui/src/components/FeaturesPanel.vue:21:          <span v-if="renameStatus" class="ann-sym status" data-testid="rename-status"
+path2_web_ui/src/components/FeaturesPanel.vue:22:                :title="tipText(NAME_TAKEN_TIP)">{{ renameStatus }}</span>
+path2_web_ui/src/components/FeaturesPanel.vue:26:          <button type="button" class="ann-btn" data-testid="rename" :title="tipText(RENAME_TIP)" @click="startRename(f)">✎</button>
+path2_web_ui/src/components/FeaturesPanel.vue:31:          <option v-for="o in features.filter(x => x.id !== f.id)" :key="o.id" :value="o.id">{{ o.name }}</option>
+path2_web_ui/src/components/FeaturesPanel.vue:39:      <div v-show="!isCollapsed(f.id)" class="ann-kv def"><DefinitionField :feature="f" /></div>
+path2_web_ui/src/components/FeaturesPanel.vue:61: * features 页:整张词表。每个词一块:
+path2_web_ui/src/components/FeaturesPanel.vue:69: *   页头 collapse all / expand all 一次全收、全展,之后新加的特征跟它走。
+path2_web_ui/src/components/FeaturesPanel.vue:74:import { featureUsage, type AnnFeature } from '../annotate/model'
+path2_web_ui/src/components/FeaturesPanel.vue:78:const NAME_TAKEN_TIP = bi('another 特征 already has this name; use merge to combine them', '已有别的特征叫这个名字；用 merge 把它们合并')
+path2_web_ui/src/components/FeaturesPanel.vue:79:const RENAME_TIP = bi('rename this 特征 in all charts', '在全部图里给这个特征改名')
+path2_web_ui/src/components/FeaturesPanel.vue:80:const MERGE_PICK_TIP = bi('merge this 特征 into another: preview first, then merge', '把这个特征并进另一个：先预览，再 merge')
+path2_web_ui/src/components/FeaturesPanel.vue:81:const USAGE_TIP = bi('boxes using it as feature / as attr (judged true or false); across all charts and patterns',
+path2_web_ui/src/components/FeaturesPanel.vue:82:                     '用到它的框，as feature / as attr（判了 true 或 false 的）；跨全部图和全部 pattern')
+path2_web_ui/src/components/FeaturesPanel.vue:83:const PREVIEW_TIP = bi('boxes that will change: as feature / as attr', '会改动的框：as feature / as attr')
+path2_web_ui/src/components/FeaturesPanel.vue:85:const MERGED_TIP = bi('boxes changed by the merge: as feature / as attr', '这次 merge 改动的框：as feature / as attr')
+path2_web_ui/src/components/FeaturesPanel.vue:86:const UNMERGE_TIP = bi('split back: the merged 特征 returns and the changed boxes revert', '拆回去：被并掉的那个特征回来，改过的框复原')
+path2_web_ui/src/components/FeaturesPanel.vue:88:const EXPAND_TIP = bi('expand: show the 定义 and the merges of this 特征', '展开：显示这个特征的定义和 merge 记录')
+path2_web_ui/src/components/FeaturesPanel.vue:89:const COLLAPSE_TIP = bi('collapse: keep only the name row of this 特征 (remembered in this browser)',
+path2_web_ui/src/components/FeaturesPanel.vue:90:                        '收起：只留这个特征名字的这一行（记在这个浏览器里）')
+path2_web_ui/src/components/FeaturesPanel.vue:91:const COLLAPSE_ALL_TIP = bi('collapse all: collapse every 特征 on this page; ones added later start collapsed too',
+path2_web_ui/src/components/FeaturesPanel.vue:92:                            'collapse all：把这一页的每个特征都收起；以后新加的也先收起')
+path2_web_ui/src/components/FeaturesPanel.vue:93:const EXPAND_ALL_TIP = bi('expand all: expand every 特征 on this page; ones added later start expanded too',
+path2_web_ui/src/components/FeaturesPanel.vue:94:                          'expand all：把这一页的每个特征都展开；以后新加的也先展开')
+path2_web_ui/src/components/FeaturesPanel.vue:95:const DEF_NULL_TIP = bi('def null: this 特征 has no 定义 yet', 'def null：这个特征还没写定义')
+path2_web_ui/src/components/FeaturesPanel.vue:99:const features = computed(() => ann.state?.features ?? [])
+path2_web_ui/src/components/FeaturesPanel.vue:100:const usage = computed(() => (ann.state ? featureUsage(ann.state) : new Map()))
+path2_web_ui/src/components/FeaturesPanel.vue:103:const isCollapsed = (fid: string) => collapse.isCollapsed('features', '', fid)
+path2_web_ui/src/components/FeaturesPanel.vue:104:/** 这一页的特征是不是都收起了(页头按钮写 expand all 还是 collapse all) */
+path2_web_ui/src/components/FeaturesPanel.vue:105:const allCollapsed = computed(() => features.value.every(f => isCollapsed(f.id)))
+path2_web_ui/src/components/FeaturesPanel.vue:108:const renameDraft = ref('')
+path2_web_ui/src/components/FeaturesPanel.vue:109:const renameStatus = ref<'name_taken' | null>(null)
+path2_web_ui/src/components/FeaturesPanel.vue:110:const renameInput = ref<HTMLInputElement[] | null>(null)
+path2_web_ui/src/components/FeaturesPanel.vue:112:async function startRename(f: AnnFeature) {
+path2_web_ui/src/components/FeaturesPanel.vue:114:  renameDraft.value = f.name
+path2_web_ui/src/components/FeaturesPanel.vue:115:  renameStatus.value = null
+path2_web_ui/src/components/FeaturesPanel.vue:117:  renameInput.value?.[0]?.focus()
+path2_web_ui/src/components/FeaturesPanel.vue:120:function saveRename(fid: string) {
+path2_web_ui/src/components/FeaturesPanel.vue:121:  const r = ann.renameFeature(fid, renameDraft.value)
+path2_web_ui/src/components/FeaturesPanel.vue:122:  if (r === 'name_taken') { renameStatus.value = 'name_taken'; return }
+path2_web_ui/src/components/FeaturesPanel.vue:134:.features-panel { display: flex; flex-direction: column; }
+path2_web_ui/src/components/DetailSidebar.vue:98:            <tbody>
+path2_web_ui/src/components/DetailSidebar.vue:126:            </tbody>
+path2_web_ui/src/components/DefinitionField.vue:3:  <textarea v-if="editing || !feature.definition" ref="area" v-model="draft" class="ann-area def-area"
+path2_web_ui/src/components/DefinitionField.vue:7:    <div class="ann-biz def-text" data-testid="definition-text">{{ feature.definition }}</div>
+path2_web_ui/src/components/DefinitionField.vue:14: * 一个特征的定义(放在 .ann-kv 两列网格里,占一行),selection 页和 features 页共用。
+path2_web_ui/src/components/DefinitionField.vue:17: * - 定义的锁(spec 6.14 G3,写之前、改之前就提示):头一句释义意思不改,意思变了另起一个特征;条目可以加减,
+path2_web_ui/src/components/DefinitionField.vue:22:import type { AnnFeature } from '../annotate/model'
+path2_web_ui/src/components/DefinitionField.vue:25:const props = defineProps<{ feature: AnnFeature }>()
+path2_web_ui/src/components/DefinitionField.vue:26:const TIP = bi('what it is; shared across charts. First line is the gloss: keep its meaning, or start a new 特征. '
+path2_web_ui/src/components/DefinitionField.vue:29:'它是什么；各张图共用。第一行是释义：意思不改，要改就另起一个特征。'
+path2_web_ui/src/components/DefinitionField.vue:37:const draft = ref(props.feature.definition ?? '')
+path2_web_ui/src/components/DefinitionField.vue:41:// 换了一个特征、或定义被别处改了(同步来的、会话代写的):没在改时跟着换。逐项比,同一个特征换成内容相同的新对象
+path2_web_ui/src/components/DefinitionField.vue:43:watch([() => props.feature.id, () => props.feature.definition], () => {
+path2_web_ui/src/components/DefinitionField.vue:44:  if (!editing.value) draft.value = props.feature.definition ?? ''
+path2_web_ui/src/components/DefinitionField.vue:56:  draft.value = props.feature.definition ?? ''
+path2_web_ui/src/components/DefinitionField.vue:66:  ann.editDefinition(props.feature.id, draft.value)
+path2_web_ui/src/components/DefinitionField.vue:71:  draft.value = props.feature.definition ?? ''
+path2_web_ui/src/components/AnnotationSidebar.vue:10:    <section class="body" :data-testid="`annotation-page-${ann.tab}`">
+path2_web_ui/src/components/AnnotationSidebar.vue:15:      <FeaturesPanel v-else-if="ann.tab === 'features' && ann.state" />
+path2_web_ui/src/components/AnnotationSidebar.vue:25: * annotate / compare 的右侧栏。四页:selection(选中的框或样本)、features(词表)、pattern(当前 pattern 总览;
+path2_web_ui/src/components/AnnotationSidebar.vue:35:import FeaturesPanel from './FeaturesPanel.vue'
+path2_web_ui/src/components/AnnotationSidebar.vue:45:const TABS: readonly SidebarTab[] = ['selection', 'features', 'pattern', 'feedback']
+path2_web_ui/src/components/AnnotationSidebar.vue:65:.body { padding: 8px; }
+path2_web_ui/src/components/PatternPanel.vue:68:    <!-- pattern 页:features 区平铺、samples 表按 judgment 折行 -->
+path2_web_ui/src/components/PatternPanel.vue:71:        <span class="ann-k" :title="tipText(FEATURES_TIP)">features</span>
+path2_web_ui/src/components/PatternPanel.vue:73:      <template v-for="(b, i) in blocks" :key="b.feature">
+path2_web_ui/src/components/PatternPanel.vue:74:        <div v-if="i" class="conn" data-testid="feature-arrow"><span class="ann-sym" :title="tipText(ORDER_TIP)">↓</span></div>
+path2_web_ui/src/components/PatternPanel.vue:75:        <FeatureBlockView :block="b" :samples="samples" />
+path2_web_ui/src/components/PatternPanel.vue:103: * - 否则是 pattern 页:definition(写进这个 pattern)、samples 计数一行、features 区平铺(块之间一律画 ↓)、
+path2_web_ui/src/components/PatternPanel.vue:110:  featureBlocks, featureOrder, patternSamples, unsortedRows, type ChartSample, type CountKey, type SkeletonRow,
+path2_web_ui/src/components/PatternPanel.vue:114:import FeatureBlockView from './FeatureBlockView.vue'
+path2_web_ui/src/components/PatternPanel.vue:139:const SKELETON_TIP = bi('top-level 特征 of the member boxes, in order; nested boxes and attrs left out',
+path2_web_ui/src/components/PatternPanel.vue:140:                       'member box 的顶层特征，按先后排；嵌套的框和 attrs 不算在内')
+path2_web_ui/src/components/PatternPanel.vue:144:const FEATURES_TIP = bi("top-level 特征 in member boxes of this pattern's samples (pos and neg), in order; 特征 nested in their boxes hang under them (⊃)",
+path2_web_ui/src/components/PatternPanel.vue:145:                       '这个 pattern 的 sample（pos 和 neg）的 member box 里的顶层特征，按先后排；嵌在它们框里的特征挂在下面（⊃）')
+path2_web_ui/src/components/PatternPanel.vue:155:const blocks = computed(() => (unsorted.value ? [] : featureBlocks(samples.value, daysOf, featureOrder(samples.value))))
+path2_web_ui/src/components/annotateGestures.ts:7: * - box:K 线区拖动 → 画一个新框(还没起名);副图特征轨上拖动 → 画一个带这个特征的新框(bracket 轨上拖出的还没起名);
+path2_web_ui/src/components/annotateGestures.ts:9: * - point:点 K 线区某一根 → 在那天放样本(或选中当前 pattern 那天已有的样本),之后工具熄灭(store 的 placeSample);
+path2_web_ui/src/components/annotateGestures.ts:21: * - 副图 band 上横杠的端头(cutEndAt 认得出的,原子反馈 spec 第 2 节「拨」:离得远的在副图这个 node 的 band 上拖它的
+path2_web_ui/src/components/annotateGestures.ts:26: *   原子反馈 spec 第 2 节「在图上拖一段设日期」):K 线区上拖一段
+path2_web_ui/src/components/annotateGestures.ts:84:  createBox: (start: string, end: string, feature: string | null) => void
+path2_web_ui/src/components/annotateGestures.ts:95:  placeSample: (date: string) => void
+path2_web_ui/src/components/annotateGestures.ts:110:      feature: string | null; hit: string | null; sample: string | null; take: string | null; moved: boolean }
+path2_web_ui/src/components/annotateGestures.ts:197:  /** 副图用户区(特征轨、bracket 的 user 行)上点一下的效果:点 ◂ 收进选中的样本,点样本跨度选中样本,
+path2_web_ui/src/components/annotateGestures.ts:223:    if (a && a !== document.body && a.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) a.blur()
+path2_web_ui/src/components/annotateGestures.ts:245:                    feature: null, hit: null, sample, take: null, moved: false }
+path2_web_ui/src/components/annotateGestures.ts:300:                  feature: li >= 0 ? deps.lanes()[li].key : null, hit: hit?.id ?? null,
+path2_web_ui/src/components/annotateGestures.ts:379:      if (!g.moved && el) deps.placeSample(dates[indexAt(chart, local(el, ev)[0])])
+path2_web_ui/src/components/annotateGestures.ts:419:      deps.createBox(dates[s], dates[e], g.feature)
+path2_web_ui/src/components/ChartArea.vue:65:    <!-- annotate、compare:同原子的对照窗(浮在图区上,开关在 stores/atomPeek.ts) -->
+path2_web_ui/src/components/ChartArea.vue:66:    <AtomPeek v-if="annotating" />
+path2_web_ui/src/components/ChartArea.vue:83:import AtomPeek from './AtomPeek.vue'
+path2_web_ui/src/components/ChartArea.vue:116:// 参数抽屉是扫描的(Working Copy):离开 scan 档就关掉(未存盘的编辑留在共享 model 里,重开不丢)
+path2_web_ui/src/components/ChartArea.vue:139:// 焦点在可编辑元素时放行,写特征名、属性、定义、反馈的 note 时按 Delete 只删字。
+path2_web_ui/src/components/PairListCard.vue:37:        <tbody>
+path2_web_ui/src/components/PairListCard.vue:48:        </tbody>
+path2_web_ui/src/components/FeedbackPage.vue:24:      <li v-for="g in groups" :key="g.key" :class="['fb-group', { on: holdsSelected(g), located: located === g.key }]" data-testid="feedback-group"
+path2_web_ui/src/components/FeedbackPage.vue:25:          :data-key="g.key" :data-places="g.rows.length" :data-collapsed="String(isCollapsed(g))"
+path2_web_ui/src/components/FeedbackPage.vue:26:          :data-located="String(located === g.key)"
+path2_web_ui/src/components/FeedbackPage.vue:39:            <span v-else class="ann-k" data-testid="feedback-group-kind" :title="tipText(KIND_TIP[g.kind as 'atom' | 'line'])">{{ g.kind }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:40:            <span v-if="g.kind === 'atom'" class="ann-biz" data-testid="feedback-group-text">{{ g.text }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:43:              <span class="ann-k" data-testid="feedback-group-places"
+path2_web_ui/src/components/FeedbackPage.vue:44:                    :title="tipText(PLACES_TIP[g.kind])">places {{ g.rows.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:51:            <button v-if="g.kind === 'atom'" type="button" class="ann-btn" data-testid="feedback-group-peek" data-feedback-keep
+path2_web_ui/src/components/FeedbackPage.vue:52:                    :title="tipText(PEEK_TIP)" @click="peek.open(g.text, { focus: true })">places</button>
+path2_web_ui/src/components/FeedbackPage.vue:53:            <button v-if="g.kind === 'atom'" type="button" :class="['ann-btn', { on: renaming === g.key }]"
+path2_web_ui/src/components/FeedbackPage.vue:54:                    data-testid="feedback-group-rename" :data-on="String(renaming === g.key)" :disabled="held"
+path2_web_ui/src/components/FeedbackPage.vue:55:                    :title="tipText(heldTip ?? RENAME_TIP)" @click="askRename(g)">rename</button>
+path2_web_ui/src/components/FeedbackPage.vue:56:            <button v-if="g.kind === 'atom'" type="button" :class="['ann-btn', { on: confirming === g.key }]"
+path2_web_ui/src/components/FeedbackPage.vue:58:                    :title="tipText(heldTip ?? TO_TEXT_TIP)" @click="askToText(g.key)">all to text</button>
+path2_web_ui/src/components/FeedbackPage.vue:60:          <!-- all to text 的确认:这个原子用在几处,分四类数;盲看标记改不了、照原样留下 -->
+path2_web_ui/src/components/FeedbackPage.vue:61:          <div v-if="g.kind === 'atom' && confirming === g.key" class="ann-row fb-confirm" data-testid="feedback-to-text-confirm">
+path2_web_ui/src/components/FeedbackPage.vue:62:            <span class="ann-k" data-testid="feedback-to-text-group" :title="tipText(GROUP_TIP)">group {{ placesOf(g).group.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:64:                  :title="tipText(SAMPLES_TIP)">samples {{ placesOf(g).samples.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:66:                  :title="tipText(OTHER_TIP)">other_patterns {{ placesOf(g).other.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:68:                  :title="tipText(BLIND_TIP)">blind_kept {{ placesOf(g).blind.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:71:                    :title="tipText(heldTip ?? CONFIRM_TIP)" @click="toText(g.text)">confirm</button>
+path2_web_ui/src/components/FeedbackPage.vue:75:          <!-- rename:打新字,下面同样列这个原子用在几处;新字已经是另一个原子时写 merge(两个并成一个) -->
+path2_web_ui/src/components/FeedbackPage.vue:76:          <div v-if="g.kind === 'atom' && renaming === g.key" class="fb-confirm fb-rename" data-testid="feedback-rename">
+path2_web_ui/src/components/FeedbackPage.vue:78:              <span class="ann-k" :title="tipText(RENAME_TO_TIP)">to</span>
+path2_web_ui/src/components/FeedbackPage.vue:79:              <input v-model="renameTyped" class="ann-input fb-rename-input" data-testid="feedback-rename-input"
+path2_web_ui/src/components/FeedbackPage.vue:80:                     spellcheck="false" autocomplete="off" @keydown.enter.prevent.stop="rename(g.text)" @keydown.esc.prevent.stop="renaming = null">
+path2_web_ui/src/components/FeedbackPage.vue:83:              <span class="ann-k" data-testid="feedback-rename-group" :title="tipText(GROUP_TIP)">group {{ placesOf(g).group.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:84:              <span class="ann-k" data-testid="feedback-rename-samples"
+path2_web_ui/src/components/FeedbackPage.vue:85:                    :title="tipText(SAMPLES_TIP)">samples {{ placesOf(g).samples.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:86:              <span class="ann-k" data-testid="feedback-rename-other"
+path2_web_ui/src/components/FeedbackPage.vue:87:                    :title="tipText(OTHER_TIP)">other_patterns {{ placesOf(g).other.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:88:              <span class="ann-k" data-testid="feedback-rename-blind"
+path2_web_ui/src/components/FeedbackPage.vue:89:                    :title="tipText(RENAME_BLIND_TIP)">blind_kept {{ placesOf(g).blind.length }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:90:              <span v-if="mergeN" class="ann-k" data-testid="feedback-rename-merge" :title="tipText(MERGE_TIP)">merge {{ mergeN }}</span>
+path2_web_ui/src/components/FeedbackPage.vue:92:              <button type="button" class="ann-btn" data-testid="feedback-rename-confirm" :disabled="held || !renameOk(g.text)"
+path2_web_ui/src/components/FeedbackPage.vue:93:                      :title="tipText(heldTip ?? (renameOk(g.text) ? RENAME_CONFIRM_TIP : RENAME_BAD_TIP))"
+path2_web_ui/src/components/FeedbackPage.vue:94:                      @click="rename(g.text)">confirm</button>
+path2_web_ui/src/components/FeedbackPage.vue:95:              <button type="button" class="ann-btn" data-testid="feedback-rename-cancel" :title="tipText(CANCEL_TIP)"
+path2_web_ui/src/components/FeedbackPage.vue:138: * - 按原子分组(原子反馈 spec 第 7 节;分法见 annotate/feedback.ts 的 groupsOf,同会话侧的分组):一个原子一组,一处的
+path2_web_ui/src/components/FeedbackPage.vue:139: *   原话里有几个原子就同时在几组;一行一行写的反馈里没有原子的一行按这一行成组(共享的一行各处一组);旧形状照旧
+path2_web_ui/src/components/FeedbackPage.vue:140: *   一个 issue 一组(只有一处的也是一组)。同义的原子仍分两组显示,不合并(D12)。
+path2_web_ui/src/components/FeedbackPage.vue:141: *   组头:原子组一行,写 atom 与原子的字(用户写的,浅灰底),后面是三个计数(原子长时计数折到下一行);按行成的组
+path2_web_ui/src/components/FeedbackPage.vue:143: *   都没点写灰字 none)、第二行写 note(没写的没有这一行)。三个计数:处数 places n、其中 app 还在买的处数 matched k
+path2_web_ui/src/components/FeedbackPage.vue:145: *   0 处还在买、像是清了),读作「这些处里还在买几处」:颜色按处算、不按原子分,一处还在买,它所在的每一组都算它。
+path2_web_ui/src/components/FeedbackPage.vue:161: *   由 KlineChart.vue 接下);行上 delete 只删这一处(它在几组里就从几组里消失),别的处不动。共享的一行在组内照样
+path2_web_ui/src/components/FeedbackPage.vue:163: * - 原子组的组头另有 `places`(原子反馈 spec 第 7 节、第 1 节「对照窗」):打开这个原子的对照窗(components/AtomPeek.vue,
+path2_web_ui/src/components/FeedbackPage.vue:165: * - 原子组的组头另有 `all to text`(原子反馈 spec 第 7 节;改哪几处、怎么撤见 annotate/atomToText.ts):点了先在组头下出一行
+path2_web_ui/src/components/FeedbackPage.vue:166: *   确认,写这个原子用在几处,分开数:这一组列着的(group)、样本里的(samples)、别的 pattern 里的(other_patterns)、
+path2_web_ui/src/components/FeedbackPage.vue:167: *   盲看标记里的(blind_kept,改不了,照原样留下);confirm 一批存完(stores/annotation.ts 的 atomToText),各处原话里的这个
+path2_web_ui/src/components/FeedbackPage.vue:168: *   原子都变回普通文字,这一组随之没了,图上方出一行 to text … undo(components/AnnotationNotices.vue);cancel 收起。
+path2_web_ui/src/components/FeedbackPage.vue:170: *   按钮和 confirm 都点不了,悬停写先存或关掉哪一样;选中的样本 note 没改动时,存完按存下的重开(它的草稿不再带这个原子)。
+path2_web_ui/src/components/FeedbackPage.vue:171: * - 原子组组头的 `rename`(`all to text` 左边,原子反馈 spec 第 7 节):改这个原子的字,所有用到它的地方一起换。点了在
+path2_web_ui/src/components/FeedbackPage.vue:173: *   改不了,照原样留着旧字),新字已经是另一个原子的字时多写 `merge n`(那个原子用在 n 处,存了两个并成一个);confirm
+path2_web_ui/src/components/FeedbackPage.vue:174: *   一批存完(stores/annotation.ts 的 atomRename),各处原话里的这个原子换成新字,note 跟着变,这一组换成新字的那一组
+path2_web_ui/src/components/FeedbackPage.vue:175: *   (随即定位过去),图上方出一行 rename … undo。新字为空、含换行或没变时 confirm 点不了。和 all to text 同时只开一行;
+path2_web_ui/src/components/FeedbackPage.vue:177: * - 定位(stores/atomLocate.ts;反馈面板原话编辑器工具行的 `locate` 发起):把那个原子的组展开(收起着的话)、滚到
+path2_web_ui/src/components/FeedbackPage.vue:178: *   看得见、描一圈虚线粗边闪一下(LOCATE_FLASH_MS 毫秒)。
+path2_web_ui/src/components/FeedbackPage.vue:180: *   (照原样全文,三个计数、places、all to text 与它的确认行照常),组里各处的行藏起来;页头 collapse all / expand all
+path2_web_ui/src/components/FeedbackPage.vue:190:import { useAtomPeekStore } from '../stores/atomPeek'
+path2_web_ui/src/components/FeedbackPage.vue:192:import { useAtomLocateStore } from '../stores/atomLocate'
+path2_web_ui/src/components/FeedbackPage.vue:194:import { atomPlaces, renameText, validRename, type AtomPlaces } from '../annotate/atomToText'
+path2_web_ui/src/components/FeedbackPage.vue:208:const peek = useAtomPeekStore()
+path2_web_ui/src/components/FeedbackPage.vue:210:const loc = useAtomLocateStore()
+path2_web_ui/src/components/FeedbackPage.vue:231:const EXPAND_TIP = bi('expand: show the places of this group', '展开：显示这一组的各处')
+path2_web_ui/src/components/FeedbackPage.vue:232:const EXPAND_SELECTED_TIP = bi('expand: show the places of this group; the selected feedback is in it (thick outline)',
+path2_web_ui/src/components/FeedbackPage.vue:244:/** 组头种类标记(原子组、按行成的组;旧形状的组不写标记,照旧写点出的 node)的悬停。 */
+path2_web_ui/src/components/FeedbackPage.vue:245:const KIND_TIP: Record<'atom' | 'line', Bi> = {
+path2_web_ui/src/components/FeedbackPage.vue:246:  atom: bi('atom: every place whose lines use it, whatever node or days each line is on',
+path2_web_ui/src/components/FeedbackPage.vue:247:           'atom：原话里用着它的每一处，不管每一行说的是哪个 node、哪几天'),
+path2_web_ui/src/components/FeedbackPage.vue:248:  line: bi('line: a line with no 原子, grouped as a whole (the places sharing it)',
+path2_web_ui/src/components/FeedbackPage.vue:249:           'line：没有原子的一行，整行成一组（共享它的几处）'),
+path2_web_ui/src/components/FeedbackPage.vue:251:/** places 的悬停,按组的种类。 */
+path2_web_ui/src/components/FeedbackPage.vue:252:const PLACES_TIP: Record<FeedbackGroup['kind'], Bi> = {
+path2_web_ui/src/components/FeedbackPage.vue:253:  atom: bi('places using this 原子', '用着这个原子的处数'),
+path2_web_ui/src/components/FeedbackPage.vue:254:  line: bi('places sharing this line', '共享这一行的处数'),
+path2_web_ui/src/components/FeedbackPage.vue:255:  issue: bi('places sharing this issue (same note and nodes)', '共享这条 issue 的处数（note 和 node 相同）'),
+path2_web_ui/src/components/FeedbackPage.vue:259:const MATCHED_TIP = bi('of these places, the ones the app still buys (status matched); a place counts in every group it is in',
+path2_web_ui/src/components/FeedbackPage.vue:261:const UNJUDGED_TIP = bi('of these places, the ones the app still buys on days of the same shape you have not judged yet (status unjudged)',
+path2_web_ui/src/components/FeedbackPage.vue:266:const DELETE_TIP = bi('delete this place (from every group it is in); the other places stay',
+path2_web_ui/src/components/FeedbackPage.vue:283:// ── all to text:原子组整个退回普通文字 ──
+path2_web_ui/src/components/FeedbackPage.vue:287:/** 有面板开着没存:all to text 与 confirm 都点不了 */
+path2_web_ui/src/components/FeedbackPage.vue:292:/** 一个原子组的原子用在哪几处(四类) */
+path2_web_ui/src/components/FeedbackPage.vue:293:const placesOf = (g: FeedbackGroup): AtomPlaces =>
+path2_web_ui/src/components/FeedbackPage.vue:294:  (ann.state ? atomPlaces(ann.state, g.text, ann.currentPattern) : { group: [], samples: [], other: [], blind: [] })
+path2_web_ui/src/components/FeedbackPage.vue:295:/** all to text:在这一组下开 / 收确认行(同时只开一行,rename 那一行也收起);有面板开着没存时不做事。 */
+path2_web_ui/src/components/FeedbackPage.vue:296:function askToText(key: string): void {
+path2_web_ui/src/components/FeedbackPage.vue:301:/** confirm:一批存完;选中的样本 note 没改动时按存下的重开(草稿里不再带这个原子)。 */
+path2_web_ui/src/components/FeedbackPage.vue:302:function toText(atom: string): void {
+path2_web_ui/src/components/FeedbackPage.vue:305:  ann.atomToText(atom)
+path2_web_ui/src/components/FeedbackPage.vue:308:// ── rename:改原子的字,所有用到它的地方一起换 ──
+path2_web_ui/src/components/FeedbackPage.vue:309:/** 开着改字那一行的那一组(组的 key);没开为 null。renameTyped 是输入框里的字 */
+path2_web_ui/src/components/FeedbackPage.vue:311:const renameTyped = ref('')
+path2_web_ui/src/components/FeedbackPage.vue:313:/** rename:在这一组下开 / 收改字那一行(同时只开一行,all to text 的确认行也收起);有面板开着没存时不做事。 */
+path2_web_ui/src/components/FeedbackPage.vue:314:function askRename(g: FeedbackGroup): void {
+path2_web_ui/src/components/FeedbackPage.vue:318:  renameTyped.value = g.text
+path2_web_ui/src/components/FeedbackPage.vue:321:    const el = root.value?.querySelector<HTMLInputElement>('[data-testid="feedback-rename-input"]')
+path2_web_ui/src/components/FeedbackPage.vue:327:const renameOk = (atom: string) => validRename(atom, renameText(renameTyped.value))
+path2_web_ui/src/components/FeedbackPage.vue:328:/** 新字已经是另一个原子的字时,那个原子用在几处(四类合计;存了两个并成一个);不是为 0 */
+path2_web_ui/src/components/FeedbackPage.vue:330:  const to = renameText(renameTyped.value)
+path2_web_ui/src/components/FeedbackPage.vue:331:  if (!ann.state || renaming.value === null || `atom:${to}` === renaming.value) return 0
+path2_web_ui/src/components/FeedbackPage.vue:332:  const p = atomPlaces(ann.state, to, ann.currentPattern)
+path2_web_ui/src/components/FeedbackPage.vue:336:function rename(atom: string): void {
+path2_web_ui/src/components/FeedbackPage.vue:337:  const to = renameText(renameTyped.value)
+path2_web_ui/src/components/FeedbackPage.vue:338:  if (held.value || !validRename(atom, to)) return
+path2_web_ui/src/components/FeedbackPage.vue:340:  if (!ann.atomRename(atom, to)) return
+path2_web_ui/src/components/FeedbackPage.vue:342:  loc.locate(to)
+path2_web_ui/src/components/FeedbackPage.vue:344:const RENAME_TIP = bi('rename: change the words of this 原子 in every place that uses it (feedback of every pattern, sample '
+path2_web_ui/src/components/FeedbackPage.vue:345:  + 'notes), for the same thing said better. Your words in those places change with it, and the next round reads the '
+path2_web_ui/src/components/FeedbackPage.vue:346:  + 'group by the new words; if the meaning changed, mark a new 原子 instead. Blind marks cannot be changed and keep the '
+path2_web_ui/src/components/FeedbackPage.vue:348:                      'rename：改这个原子的字，所有用到它的地方（所有 pattern 的 feedback、sample 的 note）一起换；用在'
+path2_web_ui/src/components/FeedbackPage.vue:349:  + '「同一件事，换个更准的说法」。那几处你的原话跟着变，下一轮会照新的字面重读这一组；意思变了就另标一个原子。'
+path2_web_ui/src/components/FeedbackPage.vue:351:const RENAME_TO_TIP = bi('to: the new words of this 原子 (Enter confirms, Esc cancels)', 'to：这个原子的新字（Enter 确认，Esc 不改）')
+path2_web_ui/src/components/FeedbackPage.vue:352:const RENAME_BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep the old words '
+path2_web_ui/src/components/FeedbackPage.vue:353:  + '(as a separate 原子)', '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着旧字（成了单独的一个原子）')
+path2_web_ui/src/components/FeedbackPage.vue:354:const MERGE_TIP = bi('merge: the new words are already a 原子, used at this many places; saved, the two become one 原子 '
+path2_web_ui/src/components/FeedbackPage.vue:356:                     'merge：新字已经是另一个原子的字，它用在这么多处；存了两个就并成一个原子，下一轮当同一件事读')
+path2_web_ui/src/components/FeedbackPage.vue:357:const RENAME_CONFIRM_TIP = bi('change the words in all these places, saved in one batch (undo is at the top of the chart); '
+path2_web_ui/src/components/FeedbackPage.vue:360:const RENAME_BAD_TIP = bi('the new words must not be empty or the same as before', '新字不能为空，也不能和原来一样')
+path2_web_ui/src/components/FeedbackPage.vue:362:// ── 定位:反馈面板的 locate 让这一页把某一组展开、滚到看得见、闪一下 ──
+path2_web_ui/src/components/FeedbackPage.vue:365:const located = ref<string | null>(null)
+path2_web_ui/src/components/FeedbackPage.vue:366:const LOCATE_FLASH_MS = 1600
+path2_web_ui/src/components/FeedbackPage.vue:368:function showLocated(): void {
+path2_web_ui/src/components/FeedbackPage.vue:372:  located.value = key
+path2_web_ui/src/components/FeedbackPage.vue:379:  flashTimer = setTimeout(() => { located.value = null; flashTimer = null }, LOCATE_FLASH_MS)
+path2_web_ui/src/components/FeedbackPage.vue:381:watch(() => loc.n, showLocated)
+path2_web_ui/src/components/FeedbackPage.vue:382:onMounted(showLocated)
+path2_web_ui/src/components/FeedbackPage.vue:385:const PEEK_TIP = bi('places: look through the places that use this 原子 (feedback, blind marks and samples of every pattern) '
+path2_web_ui/src/components/FeedbackPage.vue:387:                    'places：在图旁边的小窗里一处一处翻看用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample）；'
+path2_web_ui/src/components/FeedbackPage.vue:389:const TO_TEXT_TIP = bi('all to text: turn this 原子 back into plain words in every place that uses it '
+path2_web_ui/src/components/FeedbackPage.vue:392:                       'all to text：把这个原子在所有用到它的地方（所有 pattern 的 feedback、sample 的 note）一起退回普通文字，'
+path2_web_ui/src/components/FeedbackPage.vue:394:const GROUP_TIP = bi('places listed in this group (feedback of the current pattern)', '这一组列着的处数（当前 pattern 的 feedback）')
+path2_web_ui/src/components/FeedbackPage.vue:395:const SAMPLES_TIP = bi('samples whose note uses this 原子 (every pattern)', 'note 里用着这个原子的 sample 数（不分 pattern）')
+path2_web_ui/src/components/FeedbackPage.vue:396:const OTHER_TIP = bi('feedback of other patterns that uses this 原子', '别的 pattern 里用着这个原子的 feedback 数')
+path2_web_ui/src/components/FeedbackPage.vue:397:const BLIND_TIP = bi('blind marks that use this 原子: they cannot be changed once made, so they keep it',
+path2_web_ui/src/components/FeedbackPage.vue:398:                     '用着这个原子的盲看标记数：盲看标记创建后不能改，照原样留着这个原子')
+path2_web_ui/src/components/FeedbackPage.vue:399:const CONFIRM_TIP = bi('turn it back into plain words in all these places, saved in one batch (undo is at the top of the chart)',
+path2_web_ui/src/components/FeedbackPage.vue:422:/* 一组 = 一个原子、一行或一个旧 issue:深色细框圈住,组头在上(白底)、各处一行在下 */
+path2_web_ui/src/components/FeedbackPage.vue:428:.fb-group.located { outline: 3px dashed var(--ink); outline-offset: -1.5px; }
+path2_web_ui/src/components/FeedbackPage.vue:429:.fb-rename { display: flex; flex-direction: column; gap: 3px; }
+path2_web_ui/src/components/FeedbackPage.vue:430:.fb-rename .ann-row { column-gap: 8px; }
+path2_web_ui/src/components/FeedbackPage.vue:431:.fb-rename-input { flex: 1; min-width: 0; }
+path2_web_ui/src/components/FeedbackPage.vue:449:/* all to text 的确认行:组头下一行,上边一道细线和组头分开;四个计数之间拉开些(同组头的计数) */
+path2_web_ui/src/components/AtomPeek.vue:3:       :data-atom="peek.atom" :data-id="peek.id ?? ''" :data-at="peek.at"
+path2_web_ui/src/components/AtomPeek.vue:6:      <span class="peek-atom" data-testid="peek-atom" :title="tipText(PEEK_TIP)">{{ peek.atom }}</span>
+path2_web_ui/src/components/AtomPeek.vue:26:          <div class="peek-body" data-testid="peek-body"><template v-for="(e, m) in place.lines[k].body" :key="m"><span
+path2_web_ui/src/components/AtomPeek.vue:27:            v-if="typeof e !== 'string'" class="peek-atom" data-testid="peek-body-atom" :data-atom="e.atom">{{ e.atom }}</span><template
+path2_web_ui/src/components/AtomPeek.vue:48: * 同原子的对照窗(原子反馈 spec 第 1 节「对照窗」;状态在 stores/atomPeek.ts,翻哪几处在 annotate/atomPeek.ts,
+path2_web_ui/src/components/AtomPeek.vue:49: * 图在 ./PeekChart.vue):浮在图区上的一个只读小窗,一处一处翻这个原子用过的地方(所有 pattern 的反馈、盲看标记、
+path2_web_ui/src/components/AtomPeek.vue:53: * - 页头一行(按住拖动窗口,按钮除外):原子的字(照原话里原子的样子)、第几处 / 共几处、股票与日期范围(样本是样本日)、
+path2_web_ui/src/components/AtomPeek.vue:56: * - 原话:只列含这个原子的那几行,每行占一行(放不下截断,悬停出全文),原子照原话里的样子画;列了几行时左边写行号。
+path2_web_ui/src/components/AtomPeek.vue:58: * - 图:只读的 K 线带成交量(./PeekChart.vue),只标这个原子指的范围(annotate/atomPeek.ts 的 peekMarks:那一行的
+path2_web_ui/src/components/AtomPeek.vue:73: * data-testid:窗 `peek`(data-atom、data-id 是翻到的那条记录的编号、data-at 是第几处,从 0 起)、页头 `peek-drag`、
+path2_web_ui/src/components/AtomPeek.vue:74: * `peek-atom`、`peek-count`、`peek-prev`、`peek-next`、`peek-close`、`peek-meta`(data-kind、data-judgment、data-pattern
+path2_web_ui/src/components/AtomPeek.vue:76: * 从 0 起)、`peek-body`、`peek-body-atom`;图 `peek-chart`;写原因的 `peek-problem`(data-problem 为 loading /
+path2_web_ui/src/components/AtomPeek.vue:80:import { useAtomPeekStore } from '../stores/atomPeek'
+path2_web_ui/src/components/AtomPeek.vue:83:import { atomLineNos, peekMarks, type PeekKind } from '../annotate/atomPeek'
+path2_web_ui/src/components/AtomPeek.vue:91:const peek = useAtomPeekStore()
+path2_web_ui/src/components/AtomPeek.vue:119:/** 含这个原子的那几行的行号;列了几行时原话左边、图上标记的小字都带行号 */
+path2_web_ui/src/components/AtomPeek.vue:120:const lineNos = computed(() => (place.value && peek.atom !== null ? atomLineNos(place.value, peek.atom) : []))
+path2_web_ui/src/components/AtomPeek.vue:122:const marks = computed(() => (place.value && peek.atom !== null ? peekMarks(place.value, peek.atom) : []))
+path2_web_ui/src/components/AtomPeek.vue:141:const PEEK_TIP = bi('the places that use this 原子 (feedback, blind marks and samples of every pattern), one at a time, '
+path2_web_ui/src/components/AtomPeek.vue:143:  '用到这个原子的各处（所有 pattern 的 feedback、盲看标记和 sample），一处一处翻着看，只读。按住这一条拖动窗口，'
+path2_web_ui/src/components/AtomPeek.vue:159:const MARK_TIP = bi('the frame on the chart is the range this 原子 points at. stretch: the 现象时段 declared on its line (solid). '
+path2_web_ui/src/components/AtomPeek.vue:160:  + "A node name: that node of the line's 行首, as saved when this place was written; wider than the 原子 itself (dashed). "
+path2_web_ui/src/components/AtomPeek.vue:162:  '图上的框是这个原子指的范围。stretch：它那一行声明的现象时段（实线）。node 名：那一行行首的这个 node，'
+path2_web_ui/src/components/AtomPeek.vue:163:  + '写下这一处时存的范围，比原子本身指的宽（虚线）。range：这一处的日期范围，那一行两样都没有时才用（虚线）。'
+path2_web_ui/src/components/AtomPeek.vue:167:const NONE_TIP = bi('no place uses this 原子 any more', '已经没有地方用这个原子')
+path2_web_ui/src/components/AtomPeek.vue:206:/* 最上层:压过主图的悬停提示(ECharts 挂在 body 上,9999999)和作答面板、cut 面板(10000000)——它是拿来看图的,
+path2_web_ui/src/components/AtomPeek.vue:207:   不让面板挡住(挡了面板就拖开它)。小图自己的悬停提示因此不挂 body,留在窗里(render/peekChart.ts) */
+path2_web_ui/src/components/AtomPeek.vue:217:/* 股票与日期:窗窄时让它截断,原子、处数、按钮不挤掉 */
+path2_web_ui/src/components/AtomPeek.vue:219:.peek-hdr > .peek-atom, .peek-hdr > .ann-sym, .peek-hdr > button { flex: none; }
+path2_web_ui/src/components/AtomPeek.vue:220:/* 原子:照原话编辑器里原子的样子(中灰底、深色细框、左边一道竖条) */
+path2_web_ui/src/components/AtomPeek.vue:221:.peek-atom { padding: 0 2px; background: #d6d6d6; border-radius: 2px; box-shadow: 0 0 0 1px #555, inset 2px 0 0 #555; }
+path2_web_ui/src/components/AtomPeek.vue:222:.peek-hdr .peek-atom { font-size: 13px; padding: 0 4px; }
+path2_web_ui/src/components/AtomPeek.vue:223:/* 原话:只列含这个原子的那几行,一行占一行(放不下截断,悬停出全文);行多了在框里滚,不挤图 */
+path2_web_ui/src/components/AtomPeek.vue:227:/* 原话是用户写的、不在输入框里:正常字体加浅灰底(同侧栏的 ann-biz);原子是更深的灰底,仍分得开 */
+path2_web_ui/src/components/AtomPeek.vue:228:.peek-body {
+path2_web_ui/src/components/useFloatingPanel.ts:3:// (痛点=固定抽屉遮挡 K 线关注区);同原子的对照窗(AtomPeek)也用它,经 FloatingPanelOptions 换自己的存储键、
+path2_web_ui/src/components/useFloatingPanel.ts:129:    document.body.style.cursor = m === 'drag' ? 'move' : 'nwse-resize'
+path2_web_ui/src/components/useFloatingPanel.ts:130:    document.body.style.userSelect = 'none'   // 拖动时别在页面上划出一片选中文本
+path2_web_ui/src/components/useFloatingPanel.ts:169:    document.body.style.cursor = ''
+path2_web_ui/src/components/useFloatingPanel.ts:170:    document.body.style.userSelect = ''
+path2_web_ui/src/components/KlineChart.vue:69:    <FeedbackPanel v-if="comparing && fb.panel" :feature-of="featureOfNode" :anchor="panelAnchor" @hover-node="onHoverNode" />
+path2_web_ui/src/components/KlineChart.vue:135:import { featureOrder, patternSamples } from '../annotate/grouping'
+path2_web_ui/src/components/KlineChart.vue:177:// 顶上让出用户区:特征轨在上、样本跨度那一行 user 在用户区最后,一道分界线下面就是 app 区(标注层,render/annotateLanes.ts
+path2_web_ui/src/components/KlineChart.vue:198:// annotate 下副图是用户的特征轨,框画在自己特征的轨上;画框、改起止的手势见 ./annotateGestures.ts
+path2_web_ui/src/components/KlineChart.vue:207:// 轨序:当前 pattern 里各段的先后(annotate/grouping.ts 的 featureOrder),不在其中的特征按这张图上首次出现排
+path2_web_ui/src/components/KlineChart.vue:208:const annOrder = computed(() => featureOrder(ann.state ? patternSamples(ann.state, ann.currentPattern) : []))
+path2_web_ui/src/components/KlineChart.vue:218:// compare:map 了的特征这张图上还没有框时另起一条空轨(排在特征轨之后、unnamed 之前),标题照样写 ⇣ node,
+path2_web_ui/src/components/KlineChart.vue:222:  const features = compareReady.value ? appLink.mapping?.features : null
+path2_web_ui/src/components/KlineChart.vue:223:  if (!features) return base
+path2_web_ui/src/components/KlineChart.vue:225:  const extra: Lane[] = Object.keys(features).filter(fid => !have.has(fid) && cmp.nodeOfFeature(fid) !== null)
+path2_web_ui/src/components/KlineChart.vue:231:// compare 分两区:上区用户(特征轨照 annotate 顺序,样本跨度 user 行在最后),下区 app(和主视图一样);
+path2_web_ui/src/components/KlineChart.vue:237:  return { bands, ...compareLinks(annLanes.value, bands, pat.topology, appLink.mapping.features,
+path2_web_ui/src/components/KlineChart.vue:238:                                  (fid) => ann.featureById.has(fid)) }
+path2_web_ui/src/components/KlineChart.vue:265:  return tipText(feedbackTip(f, fb.statusById[id], inside, fb.placesById[id] ?? 1))
+path2_web_ui/src/components/KlineChart.vue:267:// 主图顶上的现象时段(render/stretchBars.ts;原子反馈 spec 第 2 节「图上」),只在 compare:面板开着、对着图上这只时
+path2_web_ui/src/components/KlineChart.vue:281:// ── 副图 band 上的横杠(annotate/cutBars.ts、render/cutBars.ts;原子反馈 spec 第 2 节「图上」「拨」)──
+path2_web_ui/src/components/KlineChart.vue:356:// 作答面板的 node 按钮:文字同 band 表头(node 名 + 对到它的用户特征名);悬停时那条 band 加亮
+path2_web_ui/src/components/KlineChart.vue:366:function featureOfNode(node: string): string | null {
+path2_web_ui/src/components/KlineChart.vue:368:  return b ? bandExtras.value[b]?.feature ?? null : null
+path2_web_ui/src/components/KlineChart.vue:457:// compare 的用户区:特征轨从顶上排起(不随 band zoom 变),user 行接在它们下面
+path2_web_ui/src/components/KlineChart.vue:520:// compare:选中的框所在特征轨对的 node(及子孙)的 band,表头加粗
+path2_web_ui/src/components/KlineChart.vue:528:const APP_ONLY_TIP = bi('app_only: none of your 特征 is mapped to this part of the app; the app checks something you did not annotate',
+path2_web_ui/src/components/KlineChart.vue:529:                        'app_only：你的特征没有一个 map 到 app 的这一部分；app 在查你没标过的东西')
+path2_web_ui/src/components/KlineChart.vue:530:// band 表头:node 名后跟用户的特征名(mapping 对到它的特征;app 模式与 compare 都写);compare 下所在组没有 node 被 map 的挂 app_only
+path2_web_ui/src/components/KlineChart.vue:543:      const names = Object.entries(m.features).filter(([fid, node]) => ann.featureById.has(fid) && nodes.includes(node))
+path2_web_ui/src/components/KlineChart.vue:545:      if (names.length) out[tag] = { feature: names.join(' / ') }
+path2_web_ui/src/components/KlineChart.vue:585:  // compare 下这是用户区的最后一行 user(行高放大,接在特征轨下面),隔着两区的分界线与下面 app 的 hits 对照
+path2_web_ui/src/components/KlineChart.vue:1062:// annotate:主图只有 K 线 + 成交量,副图是用户的特征轨。换图时(forceResetZoom)停在打开时给的图窗上,
+path2_web_ui/src/components/KlineChart.vue:1101:// annotate 的两层:副图的特征轨与框,主图 K 线区上选中的框、正在拖的框。框变了只重画这两层,不动 K 线与缩放
+path2_web_ui/src/components/KlineChart.vue:1126:// 再合进标注层(annotateLayer:用户区的特征轨与 user 行、⇣ / unmapped / ✓ ✗、两区分界的分界线)
+path2_web_ui/src/components/KlineChart.vue:1282:    if (t && t !== document.body) t.blur()
+path2_web_ui/src/components/KlineChart.vue:1301:    else if (wk.kind === 'stack' && (!t || t === document.body)) e.preventDefault()
+path2_web_ui/src/components/KlineChart.vue:1420:  createBox: (start, end, feature) => { if (symbol.value) ann.createBox(symbol.value, start, end, feature) },
+path2_web_ui/src/components/KlineChart.vue:1432:  placeSample: (date) => { if (symbol.value && date) ann.placeSample(symbol.value, date) },
+path2_web_ui/src/components/KlineChart.vue:1438:  // compare:用户区(特征轨与 user 行)归画框手势,下面 app 区的 hit 行、band 留给图表的点击
+path2_web_ui/src/components/KlineChart.vue:1528:  // 见 markerContextMenuHandled 注释。主副 chart 共享 flag。
+path2_web_ui/src/components/KlineChart.vue:1675:  // 平移、缩放、副图滚动都不关反馈面板(写到一半去看图,草稿留着;`.scratch/feedback-atom-concept/spec.md`
+path2_web_ui/src/components/KlineChart.vue:1788:// app 模式:band 表头的特征名(mapping、词表)变了
+path2_web_ui/src/components/WorkingCopyDrawer.vue:12:     三层状态:File(app 目录多 yaml,assocFile 关联)→ Editor(共享 textModel)→ Memory(WC.currentDict)。
+path2_web_ui/src/components/WorkingCopyDrawer.vue:13:     共享 model 让 diff 的 modified 侧=编辑缓冲本身:diff 可编辑/切视图零丢字/diff=编辑区实时 vs 当前基准。-->
+path2_web_ui/src/components/WorkingCopyDrawer.vue:309:// ── 视图挂载:按 diffOn 把共享 model 挂进单编辑器或 diff 的 modified 侧 ──
+path2_web_ui/src/components/WorkingCopyDrawer.vue:359:watch(anchorKind, k => {   // 换基准(含开/关对比):持久化 + 重挂视图(共享 model 不动,编辑不丢)
+path2_web_ui/src/components/AnnotationNotices.vue:39:      <span v-if="deleted.feature" class="biz">{{ deleted.feature }}</span>
+path2_web_ui/src/components/AnnotationNotices.vue:48:    <div v-if="ann.lastToText" class="notice" data-testid="notice-to-text" :title="tipText(renamedTo === null ? TO_TEXT_TIP : RENAME_TIP)">
+path2_web_ui/src/components/AnnotationNotices.vue:49:      <span class="key" data-testid="notice-to-text-kind">{{ renamedTo === null ? 'to text' : 'rename' }}</span><span
+path2_web_ui/src/components/AnnotationNotices.vue:50:        class="biz" data-testid="notice-to-text-atom">{{ ann.lastToText.record.atom }}</span>
+path2_web_ui/src/components/AnnotationNotices.vue:51:      <template v-if="renamedTo !== null">
+path2_web_ui/src/components/AnnotationNotices.vue:52:        <span class="key">→</span><span class="biz" data-testid="notice-to-text-to">{{ renamedTo }}</span>
+path2_web_ui/src/components/AnnotationNotices.vue:54:      <span class="key" :title="tipText(TO_TEXT_PLACES_TIP)">places {{ ann.lastToText.record.places.length }}</span>
+path2_web_ui/src/components/AnnotationNotices.vue:56:              :title="tipText(openDraftsTip(openDrafts) ?? (renamedTo === null ? TO_TEXT_UNDO_TIP : RENAME_UNDO_TIP))"
+path2_web_ui/src/components/AnnotationNotices.vue:57:              @click="undoToText">undo</button>
+path2_web_ui/src/components/AnnotationNotices.vue:58:      <button type="button" class="ok" data-testid="notice-to-text-ok" :title="tipText(renamedTo === null ? TO_TEXT_OK_TIP : RENAME_OK_TIP)"
+path2_web_ui/src/components/AnnotationNotices.vue:59:              @click="ann.lastToText = null">ok</button>
+path2_web_ui/src/components/AnnotationNotices.vue:71:          <span v-if="boxOf(r)!.feature" class="biz">{{ ann.nameOf(boxOf(r)!.feature) }}</span>
+path2_web_ui/src/components/AnnotationNotices.vue:96: * - to text … undo(改原子的字 `rename` 时写 rename <旧字> → <新字> … undo,同一行、同一份记录):最近一次在侧栏 feedback 页
+path2_web_ui/src/components/AnnotationNotices.vue:97: *   把一个原子在所有地方一起退回普通文字(`all to text`)或换了字,写原子的字与改了几处,
+path2_web_ui/src/components/AnnotationNotices.vue:98: *   点 undo 另写一批换回(规则见 annotate/atomToText.ts);和 deleted … undo 同一份「最近一次」:再删、再退回就换成新的,
+path2_web_ui/src/components/AnnotationNotices.vue:119:  || !!deleted.value || !!ann.lastToText || ann.status === 'unavailable' || ann.status === 'load_failed')
+path2_web_ui/src/components/AnnotationNotices.vue:130:const TO_TEXT_TIP = bi('the last all to text: this 原子 was turned back into plain words in every place that used it '
+path2_web_ui/src/components/AnnotationNotices.vue:132:                       '最近一次 all to text：这个原子在所有用到它的地方退回了普通文字（盲看标记照原样留着）')
+path2_web_ui/src/components/AnnotationNotices.vue:133:const TO_TEXT_PLACES_TIP = bi('places changed (feedback and samples)', '改了的处数（feedback 与 sample）')
+path2_web_ui/src/components/AnnotationNotices.vue:134:const TO_TEXT_UNDO_TIP = bi('make it a 原子 again in those places (lines changed since then are left as they are)',
+path2_web_ui/src/components/AnnotationNotices.vue:135:                            '在那几处恢复成原子（之后又改过的行不动）')
+path2_web_ui/src/components/AnnotationNotices.vue:136:const TO_TEXT_OK_TIP = bi('hide; this all to text can no longer be undone', '收起；这次 all to text 就不能再撤销了')
+path2_web_ui/src/components/AnnotationNotices.vue:137:/** 最近一次是改原子的字时的新字;是退回普通文字(或没有)时为 null */
+path2_web_ui/src/components/AnnotationNotices.vue:138:const renamedTo = computed<string | null>(() => ann.lastToText?.record.to ?? null)
+path2_web_ui/src/components/AnnotationNotices.vue:139:const RENAME_TIP = bi('the last rename: the words of this 原子 were changed in every place that used it '
+path2_web_ui/src/components/AnnotationNotices.vue:141:                      '最近一次 rename：这个原子的字在所有用到它的地方都换了（盲看标记照原样留着旧字）')
+path2_web_ui/src/components/AnnotationNotices.vue:142:const RENAME_UNDO_TIP = bi('put the old words back in those places (lines changed since then are left as they are)',
+path2_web_ui/src/components/AnnotationNotices.vue:144:const RENAME_OK_TIP = bi('hide; this rename can no longer be undone', '收起；这次 rename 就不能再撤销了')
+path2_web_ui/src/components/AnnotationNotices.vue:145:/** undo:另写一批换回;选中的样本 note 没改动时按存下的重开(草稿跟上换回的原子)。 */
+path2_web_ui/src/components/AnnotationNotices.vue:146:function undoToText(): void {
+path2_web_ui/src/components/AnnotationNotices.vue:148:  ann.undoToText()
+path2_web_ui/src/components/AnnotationNotices.vue:160:/** 最近一次删除写成一行:删的是什么(框带特征名)、股票与日期、一并删了几个框。 */
+path2_web_ui/src/components/AnnotationNotices.vue:167:  if (head.kind === 'sample') return { kind: 'sample', feature: null, text: `${v.symbol} ${triOf(v.judgment)} ${v.date}`, boxes }
+path2_web_ui/src/components/AnnotationNotices.vue:168:  const feature = head.kind === 'box' && v.feature ? ann.nameOf(v.feature) : null
+path2_web_ui/src/components/AnnotationNotices.vue:169:  return { kind: head.kind, feature, text: `${v.symbol} ${v.start} – ${v.end}`, boxes }
+path2_web_ui/src/components/AnnotationNotices.vue:224:  if (c.kind === 'feature') return ann.nameOf(c.id)
+path2_web_ui/src/components/AnnotationNotices.vue:238:/* 字体与色值见 App.vue 的 :root 变量;提示靠黑色粗边框醒目,不用颜色;特征名是用户的内容,加浅灰底 */
+path2_web_ui/src/components/SidebarResultList.vue:77:        <tbody ref="tbodyEl">
+path2_web_ui/src/components/SidebarResultList.vue:134:        </tbody>
+path2_web_ui/src/components/SidebarResultList.vue:279:  // 活动元素守卫:焦点在 body 或列表面板内才劫持;对话框 / 其他面板一律放行
+path2_web_ui/src/components/SidebarResultList.vue:280:  if (ae !== null && ae !== document.body && !(listEl.value?.contains(ae))) return
+path2_web_ui/src/components/SidebarResultList.vue:336:const tbodyEl = ref<HTMLElement | null>(null)
+path2_web_ui/src/components/SidebarResultList.vue:349:  const ct = tableWrapEl.value, tb = tbodyEl.value
+path2_web_ui/src/components/SidebarResultList.vue:451:table.multi tbody td { height: 26px; line-height: 18px;
+path2_web_ui/src/components/SidebarResultList.vue:453:table.multi tbody tr.vpad td { padding: 0; border: 0; height: inherit; }
+path2_web_ui/src/components/MemberChain.vue:49: * - 顶层同一特征两段:后面挂 dup。
+path2_web_ui/src/components/MemberChain.vue:71:const nameOf = (id: string) => ann.nameOf(box(id).feature) ?? 'unnamed'
+path2_web_ui/src/components/MemberChain.vue:73:// 各块的悬停:起止日期(数据)+ 一句(两版);特征名是用户的词,两版原样
+path2_web_ui/src/components/MemberChain.vue:81:  return bi(`two “${n}” segments at the top of this sample; if they are two things, rename one`,
+path2_web_ui/src/components/FinderList.vue:28:          <tbody>
+path2_web_ui/src/components/FinderList.vue:40:          </tbody>
+path2_web_ui/src/components/FinderList.vue:57:          <tbody>
+path2_web_ui/src/components/FinderList.vue:68:          </tbody>
+path2_web_ui/src/components/FinderList.vue:86:          <tbody>
+path2_web_ui/src/components/FinderList.vue:97:          </tbody>
+path2_web_ui/src/components/FinderList.vue:248:  const row = page?.querySelectorAll('tbody tr')[i] as HTMLElement | undefined
+path2_web_ui/src/components/FinderList.vue:306:tbody tr { cursor: pointer; }
+path2_web_ui/src/components/FinderList.vue:307:tbody tr:hover { background: var(--line-soft); }
+path2_web_ui/src/components/FinderList.vue:308:tbody tr.current { outline: 2px solid var(--ink); outline-offset: -2px; }
+path2_web_ui/src/components/ColumnEdge.vue:57:  document.body.style.cursor = 'col-resize'
+path2_web_ui/src/components/ColumnEdge.vue:58:  document.body.style.userSelect = 'none'
+path2_web_ui/src/components/ColumnEdge.vue:71:  document.body.style.cursor = ''
+path2_web_ui/src/components/ColumnEdge.vue:72:  document.body.style.userSelect = ''
+path2_web_ui/src/components/BoxName.vue:7:/** 一个框在侧栏里的名字:特征名是用户写的内容(正常字体、浅灰底);还没起名的写等宽的 unnamed。 */
+path2_web_ui/src/components/BoxName.vue:14:const name = computed(() => ann.nameOf(props.box.feature))
+path2_web_ui/src/components/FeatureBlockView.vue:2:  <div class="ann-blk feature-block" data-testid="feature-block" :data-feature="name">
+path2_web_ui/src/components/FeatureBlockView.vue:6:        <span class="ann-sym" data-testid="feature-kid-mark" :title="tipText(nestTip(parent))">⊃</span>
+path2_web_ui/src/components/FeatureBlockView.vue:8:      <span class="ann-biz" data-testid="feature-name" :title="rawTip(ann.definitionOf(block.feature))">{{ name }}</span>
+path2_web_ui/src/components/FeatureBlockView.vue:14:    <template v-for="w in attrs" :key="w">
+path2_web_ui/src/components/FeatureBlockView.vue:15:      <div class="ann-row attr" data-testid="feature-attr" :data-attr="ann.nameOf(w)">
+path2_web_ui/src/components/FeatureBlockView.vue:24:    <FeatureBlockView v-for="k in block.kids" :key="k.feature" :block="k" :samples="samples" :parent="block.feature" />
+path2_web_ui/src/components/FeatureBlockView.vue:30: * pattern 页 features 区的一块(决策票 15、spec 5.6):
+path2_web_ui/src/components/FeatureBlockView.vue:31: * - 特征名(用户的词:正常字体、浅灰底),悬停只放定义;右边是 in 计数;
+path2_web_ui/src/components/FeatureBlockView.vue:32: * - 这个特征的框判过的属性,一个一行:属性名(悬停只放定义)和 true 计数;
+path2_web_ui/src/components/FeatureBlockView.vue:33: * - 在这个特征的框里当过子框的特征,挂在这一块里面,写成「横盘 ⊃ 缩量」(开口朝着父块,和成员链、
+path2_web_ui/src/components/FeatureBlockView.vue:39:import { attrsUsed, type CountKey, type FeatureBlock, type ChartSample } from '../annotate/grouping'
+path2_web_ui/src/components/FeatureBlockView.vue:44:const props = defineProps<{ block: FeatureBlock; samples: readonly ChartSample[]; parent?: string | null }>()
+path2_web_ui/src/components/FeatureBlockView.vue:46:const name = computed(() => ann.nameOf(props.block.feature) ?? props.block.feature)
+path2_web_ui/src/components/FeatureBlockView.vue:47:const inKey = computed<CountKey>(() => ({ kind: 'in', feature: props.block.feature }))
+path2_web_ui/src/components/FeatureBlockView.vue:48:const attrs = computed(() => attrsUsed(props.samples, props.block.feature))
+path2_web_ui/src/components/FeatureBlockView.vue:49:const attrKey = (w: string): CountKey => ({ kind: 'attr', feature: props.block.feature, attr: w })
+path2_web_ui/src/components/FeatureBlockView.vue:50:// 计数与 ⊃ 的悬停(两版;特征名是用户的词,两版原样)
+path2_web_ui/src/components/FeatureBlockView.vue:71:.feature-block { display: flex; flex-direction: column; gap: 3px; margin: 0; }
+path2_web_ui/src/components/FeatureBlockView.vue:72:.feature-block .feature-block { margin-top: 2px; }
+path2_web_ui/src/components/CutPanel.vue:30: * 副图 band 上起的切法记录的小面板(原子反馈 spec 第 3 节入口「副图 band 上选中一个 event 直接拨(从 band 上起的
+path2_web_ui/src/components/SamplePanel.vue:46:                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" :open-places="openPlaces" />
+path2_web_ui/src/components/SamplePanel.vue:94: * - note:和反馈面板同一个原话编辑器与行首(./LinesEditor.vue;原子反馈 spec 第 8 节),状态在 stores/sampleNote.ts:
+path2_web_ui/src/components/SamplePanel.vue:99: *   · 原话一行一行写:Shift+Enter 或 `+line` 另起一行、选中自己打的字点 to atom 标成原子、提示列表里挑原子、特征或写过的整行
+path2_web_ui/src/components/SamplePanel.vue:100: *     (整行是复制、不共享:只记从哪一处挑来,不问 all / only this);行首的日期照反馈面板那样拨(先点日期再滚轮或
+path2_web_ui/src/components/SamplePanel.vue:106: *   · 有没存的改动时下面一行写 unsaved 和 save;存不了时(挂了行首或标了原子却一个字都没写、拨出的切法和另一份相交)
+path2_web_ui/src/components/SamplePanel.vue:118:import { useAtomPeekStore } from '../stores/atomPeek'
+path2_web_ui/src/components/SamplePanel.vue:204:const peek = useAtomPeekStore()
+path2_web_ui/src/components/SamplePanel.vue:205:/** 编辑器的 places n、提示列表里原子的处数:打开这个原子的对照窗(先翻到别处:这个样本就在主图上) */
+path2_web_ui/src/components/SamplePanel.vue:206:const openPlaces = (atom: string) => peek.open(atom, { from: sn.hints?.selfId ?? null })
+path2_web_ui/src/components/SamplePanel.vue:223:  note: bi('a line has a 行首 or a 原子: write something on at least one line, or clear the note',
+path2_web_ui/src/components/SamplePanel.vue:224:           '有一行挂了行首或标了原子：至少在一行里写点字，或者清空 note'),
+path2_web_ui/src/components/ResizableDivider.vue:34:  document.body.style.cursor = 'row-resize'
+path2_web_ui/src/components/ResizableDivider.vue:35:  document.body.style.userSelect = 'none'
+path2_web_ui/src/components/ResizableDivider.vue:50:  document.body.style.cursor = ''
+path2_web_ui/src/components/ResizableDivider.vue:51:  document.body.style.userSelect = ''
+path2_web_ui/src/components/ResizableDivider.vue:62:  document.body.style.cursor = ''
+path2_web_ui/src/components/ResizableDivider.vue:63:  document.body.style.userSelect = ''
+path2_web_ui/src/components/PeekChart.vue:8: * 对照窗里那张只读小图(原子反馈 spec 第 1 节「对照窗」;option 在 render/peekChart.ts,窗在 ./AtomPeek.vue)。
+path2_web_ui/src/components/PeekChart.vue:12: * 换到另一处(place 的编号变了)回到那一处的默认图窗(annotate/atomPeek.ts 的 peekWindow);同一处的内容变了、窗的
+path2_web_ui/src/components/PeekChart.vue:20:import { peekWindow, type PeekMark, type PeekPlace } from '../annotate/atomPeek'
+path2_web_ui/src/components/PeekChart.vue:25:/** marks 是图上要标的范围(annotate/atomPeek.ts 的 peekMarks);numbered 为真时标记的小字带行号(窗里列了几行原话) */
+path2_web_ui/src/components/App.vue:79:body { margin: 0; font-family: system-ui, sans-serif; color: #0f172a; }
+path2_web_ui/src/components/ScanResultDialog.vue:16:          <tbody>
+path2_web_ui/src/components/ScanResultDialog.vue:62:          </tbody>
+path2_web_ui/src/components/ScanResultDialog.vue:68:          <button data-testid="rename" :disabled="selected.size !== 1 || renaming" @click="startRename">Rename</button>
+path2_web_ui/src/components/ScanResultDialog.vue:76:            <input data-testid="rename-input" v-model="renameValue"
+path2_web_ui/src/components/ScanResultDialog.vue:77:                   @keydown.enter.stop="confirmRename"
+path2_web_ui/src/components/ScanResultDialog.vue:80:            <button data-testid="rename-confirm" class="primary" @click="confirmRename">OK</button>
+path2_web_ui/src/components/ScanResultDialog.vue:101: * position: fixed 能正确覆盖视口。若未来父级加入此类属性,需补回 <Teleport to="body">
+path2_web_ui/src/components/ScanResultDialog.vue:102: * 并改测试 helper 为 document.body.querySelector。
+path2_web_ui/src/components/ScanResultDialog.vue:233:const renameValue = ref('')
+path2_web_ui/src/components/ScanResultDialog.vue:235:function startRename() {
+path2_web_ui/src/components/ScanResultDialog.vue:237:  renameValue.value = Array.from(selected.value)[0]
+path2_web_ui/src/components/ScanResultDialog.vue:241:async function confirmRename() {
+path2_web_ui/src/components/ScanResultDialog.vue:243:  const newName = renameValue.value.trim()
+path2_web_ui/src/components/ScanResultDialog.vue:247:    await scan.rename(oldName, newName)
+path2_web_ui/src/components/ScanResultDialog.vue:307:.file-list thead, .file-list tbody, .file-list tr { display: table; width: 100%; table-layout: fixed; }
+path2_web_ui/src/components/FeedbackPanel.vue:28:                  data-testid="feedback-issue" :data-key="g.key" :data-places="g.rows.length" :title="tipText(ISSUE_HINT)"
+path2_web_ui/src/components/FeedbackPanel.vue:33:            <span class="ann-sym fb-places" :title="tipText(PLACES_TIP)">places {{ g.rows.length }}</span>
+path2_web_ui/src/components/FeedbackPanel.vue:46:          <span>{{ n }}</span><span v-if="featureOf(n)" class="ann-biz fb-feat">{{ featureOf(n) }}</span>
+path2_web_ui/src/components/FeedbackPanel.vue:72:                   :stretch-redrag="fb.stretchRedrag" :open-places="openPlaces" :locate="locate" />
+path2_web_ui/src/components/FeedbackPanel.vue:94:      <span class="ann-sym" data-testid="feedback-share-count" :title="tipText(shareTitle)">shared by {{ fb.panelPlaces }} places</span>
+path2_web_ui/src/components/FeedbackPanel.vue:127: *   · issues:当前 pattern 已有的旧形状 issue(几处反馈共享的同一份内容:note 与点出的 node;跨股票),最近用过的
+path2_web_ui/src/components/FeedbackPanel.vue:128: *     在前,多了在框里滚动(约五条,待验证);每条写点出的 node、note(用户写的,浅灰底,最多两行)与处数 places n。
+path2_web_ui/src/components/FeedbackPanel.vue:129: *     点一条 = 这一处和它共享:各行的字、原来点出的 node 填成它的,那条加黑边;再点一次不再共享(内容留着)。
+path2_web_ui/src/components/FeedbackPanel.vue:130: *     没有可挑的、草稿要存成新形状(挂了行首、标了原子或整行挑来了)时不出这一行。挑一行已有的话(新形状的整行)
+path2_web_ui/src/components/FeedbackPanel.vue:132: *   · nodes:node 按钮,拓扑里的全部 node、按 band 的顺序(按钮文字同 band 表头:node 名等宽 + 对到它的用户特征名
+path2_web_ui/src/components/FeedbackPanel.vue:142: *     只改字时存回仍是旧形状、它们照旧;挂了行首或标了原子要存成新形状时,还没挂到任何一行的在下面 dropped 一行列出
+path2_web_ui/src/components/FeedbackPanel.vue:145: *     这一行的话)。至少一行有字(第一行占位字 required);Shift+Enter 或工具行的 `+line` 另起一行;选中自己打的一段字点 `to atom`
+path2_web_ui/src/components/FeedbackPanel.vue:146: *     (Alt+M)标成原子,原子里的字改不了、只能整个删,Ctrl+Z 撤销走编辑器自己的快照栈(每打开一次清空)。
+path2_web_ui/src/components/FeedbackPanel.vue:148: *     挑——原子插成原子、特征插入名字、整行把这一行换成写过的那一行(和那几处共享,行首照这一处现取);整行挑来、
+path2_web_ui/src/components/FeedbackPanel.vue:157: * - 存成旧形状、连着的 issue 还有别的处、这里又改了字时,或存成新形状、有共享的一行别处还有、这里又改了它的原话时,
+path2_web_ui/src/components/FeedbackPanel.vue:158: *   页脚的 save 换成 `shared by n places`(n 含这一处;共享的一行取改了的各行里最多的,悬停写各是第几行)
+path2_web_ui/src/components/FeedbackPanel.vue:159: *   与 all / only this 两个按钮:all 各处一起改(共享的一行只换各处那一行的原话,行首各管各的),only this 只存
+path2_web_ui/src/components/FeedbackPanel.vue:183: *   (data-feedback-opener)除外,它自己管开关;同原子的对照窗(data-feedback-aside,./AtomPeek.vue)里的按下也除外:
+path2_web_ui/src/components/FeedbackPanel.vue:194:import { useAtomPeekStore } from '../stores/atomPeek'
+path2_web_ui/src/components/FeedbackPanel.vue:195:import { useAtomLocateStore } from '../stores/atomLocate'
+path2_web_ui/src/components/FeedbackPanel.vue:209:  /** node 对到的用户特征名(同 band 表头里写的);没有为 null */
+path2_web_ui/src/components/FeedbackPanel.vue:210:  featureOf: (node: string) => string | null
+path2_web_ui/src/components/FeedbackPanel.vue:223:const peek = useAtomPeekStore()
+path2_web_ui/src/components/FeedbackPanel.vue:224:/** 编辑器的 places n、提示列表里原子的处数:打开这个原子的对照窗(先翻到别处:正在改的这一条就在主图上) */
+path2_web_ui/src/components/FeedbackPanel.vue:225:const openPlaces = (atom: string) => peek.open(atom, { from: fb.panelHints?.selfId ?? null })
+path2_web_ui/src/components/FeedbackPanel.vue:226:/** 工具行的 locate:去侧栏 feedback 页里这个原子的那一组(面板不关、草稿不动) */
+path2_web_ui/src/components/FeedbackPanel.vue:227:const atomLocate = useAtomLocateStore()
+path2_web_ui/src/components/FeedbackPanel.vue:228:const locate = { can: (atom: string) => atomLocate.canLocate(atom), go: (atom: string) => { atomLocate.locate(atom) } }
+path2_web_ui/src/components/FeedbackPanel.vue:236:const PLACES_TIP = bi('places sharing this issue', '共享这条 issue 的处数')
+path2_web_ui/src/components/FeedbackPanel.vue:239:  '这条 issue 是共享的，你改了它：在 all 和 only this 里选一个')
+path2_web_ui/src/components/FeedbackPanel.vue:258:const UNPLACED_HINT = bi('these old nodes are on no line; saving with 行首 or 原子 drops them. Put them on a line to keep them',
+path2_web_ui/src/components/FeedbackPanel.vue:259:  '这些旧 node 不在任何一行上；带着行首或原子存，就会丢掉它们。要留着就把它们挂到某一行上')
+path2_web_ui/src/components/FeedbackPanel.vue:260:const LEAVES_HINT = bi('this place shares an issue with other places; saved with 行首 or 原子 it leaves that issue '
+path2_web_ui/src/components/FeedbackPanel.vue:261:  + '(like only this): the other places keep theirs',
+path2_web_ui/src/components/FeedbackPanel.vue:262:  '这一处和别的几处共享一条 issue；带着行首或原子存，它就离开那条 issue（同 only this）：别的几处保留各自的')
+path2_web_ui/src/components/FeedbackPanel.vue:265:  '这个 pattern 下已经写过的 issue，跨股票，最近的在前；挑一条在这里共享它：它的 node 和 note 会填进来')
+path2_web_ui/src/components/FeedbackPanel.vue:266:const ISSUE_HINT = bi('share this issue here; click again to stop sharing', '在这里共享这条 issue；再点一次不再共享')
+path2_web_ui/src/components/FeedbackPanel.vue:267:const SHARE_HINT = bi('places using this issue, this one included; the note or nodes here differ from the other places',
+path2_web_ui/src/components/FeedbackPanel.vue:272:const SHARE_ONLY_LINES = bi('save the changed line only here, as a line of its own; the other places keep theirs',
+path2_web_ui/src/components/FeedbackPanel.vue:276:const SHARE_ONLY_ISSUE = bi('save only this place, as a new issue of its own; the other places keep what they have',
+path2_web_ui/src/components/FeedbackPanel.vue:278:/** shared by n places 的悬停:旧形状是连着的 issue;共享的一行写是第几行、各有几处 */
+path2_web_ui/src/components/FeedbackPanel.vue:280:  ? bi(`${fb.panelShareLines.map(c => `line ${c.line + 1}: ${c.places} places`).join('; ')}, this one included; `
+path2_web_ui/src/components/FeedbackPanel.vue:281:       + 'you changed the words of a line other places share',
+path2_web_ui/src/components/FeedbackPanel.vue:282:       `${fb.panelShareLines.map(c => `第 ${c.line + 1} 行：${c.places} 处`).join('；')}，含这一处；`
+path2_web_ui/src/components/FeedbackPanel.vue:283:       + '你改了别处也共享的一行的字')
+path2_web_ui/src/components/FeedbackPanel.vue:548:/* z-index 压过图上的悬停提示(ECharts 的 tooltip 挂在 body 上,z-index 9999999):点记号打开面板时鼠标还停在
+path2_web_ui/src/components/FeedbackPanel.vue:577:.fb-places { white-space: nowrap; }

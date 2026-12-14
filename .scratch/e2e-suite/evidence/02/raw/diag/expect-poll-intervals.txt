@@ -1,0 +1,10 @@
+== 2026-12-11T08:31:00-05:00 Playwright Version 1.60.0 的 expect.poll 默认等待间隔（在 path2_web_ui/ 下）
+$ grep -n "100, 250, 500, 1e3" node_modules/playwright/lib/matchers/expect.js
+12544:  const intervals = options.intervals ?? expectConfig().toPass?.intervals ?? [100, 250, 500, 1e3];
+12957:  }, deadline, poll.intervals ?? [100, 250, 500, 1e3]);
+$ grep -n "expect.poll" e2e/annotateHelpers.ts
+75:  await expect.poll(async () => {
+139:  await expect.poll(() => page.evaluate(() =>
+141:  await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().status)).toBe('ready')
+182:  await expect.poll(async () => (await lanes(page)).map(l => l.text)).toContain(text)
+210:  await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().selectedBoxId)).not.toBe(before)

@@ -22,8 +22,18 @@ Wayfinder decision tickets and implementation tickets use separate directories.
 The decision effort's `.scratch/<effort>/spec.md` remains the sole authoritative
 specification; tickets link its clauses rather than copy them, so each rule has
 one live text. Never edit closed tickets, resolved questions or synthesis
-records; they show what held then. Rewrite current documents in place when false,
-without "read X as Y" layers, so they show what holds now.
+records; they show what held then. While an effort has open work, rewrite its
+documents in place when false, without "read X as Y" layers, so they show what
+holds now.
+
+Each effort or feature store under `.scratch/` serves one piece of work. Once all
+its implementation tickets are done, everything in it, spec included, records what
+was decided then; it is not a standing rule of the project. Later work does not
+edit it, follow it as a constraint, or treat departing from it as overturning a
+decision: the code is what holds now. Its stated reasons are still worth reading
+before changing the same behaviour. Whatever later work must keep (a behaviour,
+or the reason behind a constraint) goes into the code itself, as module
+documentation or tests, before the effort's last ticket is done.
 
 ## When a skill says "publish to the issue tracker"
 

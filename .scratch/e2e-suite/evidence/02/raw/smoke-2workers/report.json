@@ -1,0 +1,455 @@
+{
+  "config": {
+    "configFile": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/playwright.config.ts",
+    "rootDir": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e",
+    "forbidOnly": false,
+    "fullyParallel": false,
+    "globalSetup": null,
+    "globalTeardown": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/globalTeardown.ts",
+    "globalTimeout": 0,
+    "grep": {},
+    "grepInvert": {},
+    "maxFailures": 0,
+    "metadata": {
+      "actualWorkers": 2
+    },
+    "preserveOutput": "always",
+    "projects": [
+      {
+        "outputDir": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/test-results/20261211T120256-1290008",
+        "repeatEach": 1,
+        "retries": 0,
+        "metadata": {
+          "actualWorkers": 2
+        },
+        "id": "",
+        "name": "",
+        "testDir": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e",
+        "testIgnore": [],
+        "testMatch": [
+          "**/*.@(spec|test).?(c|m)[jt]s?(x)"
+        ],
+        "timeout": 600000
+      }
+    ],
+    "quiet": false,
+    "reporter": [
+      [
+        "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/.scratch/e2e-suite/evidence/02/scripts/timing-reporter.cjs"
+      ],
+      [
+        "json"
+      ],
+      [
+        "line"
+      ]
+    ],
+    "reportSlowTests": {
+      "max": 5,
+      "threshold": 300000
+    },
+    "shard": null,
+    "tags": [],
+    "updateSnapshots": "missing",
+    "updateSourceMethod": "patch",
+    "version": "1.60.0",
+    "workers": 2,
+    "webServer": {
+      "command": "npm run dev -- --port 37867 --strictPort",
+      "url": "http://localhost:37867",
+      "reuseExistingServer": false,
+      "timeout": 60000,
+      "env": {
+        "VITE_API_BASE": "http://127.0.0.1:9"
+      }
+    }
+  },
+  "suites": [
+    {
+      "title": "annotate-rally-random.spec.ts",
+      "file": "annotate-rally-random.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "找图 · 左栏 rally / random 与顶栏 random",
+          "file": "annotate-rally-random.spec.ts",
+          "line": 110,
+          "column": 6,
+          "specs": [
+            {
+              "title": "rally:打开页面就在左栏 rally 页;点一行 → 留在 annotate,图停在那段涨之前、看得见那段涨,止于 2025-12-31;PageDown 换到下一行",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 600000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 963,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-11T12:02:57.281Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "63ef8c31b802cb815823-6be46bf7fe14bb014ff0",
+              "file": "annotate-rally-random.spec.ts",
+              "line": 126,
+              "column": 3
+            },
+            {
+              "title": "random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 600000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 0,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1068,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m250\u001b[39m\nReceived:    \u001b[31m322\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m250\u001b[39m\nReceived:    \u001b[31m322\u001b[39m\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:173:17",
+                        "location": {
+                          "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                          "column": 17,
+                          "line": 173
+                        },
+                        "snippet": "  171 |     await expect.poll(async () => (await visibleRange(page)).n, { timeout: 30_000 }).toBeGreaterThan(0)\n  172 |     const v = await visibleRange(page)\n> 173 |     expect(v.n).toBeLessThanOrEqual(RANDOM_BARS)\n      |                 ^\n  174 |     expect(v.last <= TRAIN_END && v.lastBar <= TRAIN_END).toBe(true)\n  175 |     await page.screenshot({ path: testInfo.outputPath('random-opened.png'), fullPage: true })\n  176 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                            "column": 17,
+                            "line": 173
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBeLessThanOrEqual\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m)\u001b[22m\n\nExpected: <= \u001b[32m250\u001b[39m\nReceived:    \u001b[31m322\u001b[39m\n\n  171 |     await expect.poll(async () => (await visibleRange(page)).n, { timeout: 30_000 }).toBeGreaterThan(0)\n  172 |     const v = await visibleRange(page)\n> 173 |     expect(v.n).toBeLessThanOrEqual(RANDOM_BARS)\n      |                 ^\n  174 |     expect(v.last <= TRAIN_END && v.lastBar <= TRAIN_END).toBe(true)\n  175 |     await page.screenshot({ path: testInfo.outputPath('random-opened.png'), fullPage: true })\n  176 |\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:173:17"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-11T12:03:12.613Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/test-results/20261211T120256-1290008/annotate-rally-random-找图-·-c48e8-按先后进左栏-random-页-点回去、翻页留在当前档/error-context.md"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/test-results/20261211T120256-1290008/annotate-rally-random-找图-·-c48e8-按先后进左栏-random-页-点回去、翻页留在当前档/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                        "column": 17,
+                        "line": 173
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "63ef8c31b802cb815823-78ed9a05b646921fdf0e",
+              "file": "annotate-rally-random.spec.ts",
+              "line": 163,
+              "column": 3
+            },
+            {
+              "title": "看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 600000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 2,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 576,
+                      "error": {
+                        "message": "Error: spawnSync /bin/sh ENOBUFS",
+                        "stack": "Error: spawnSync /bin/sh ENOBUFS\n    at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:85:18)\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:207:25",
+                        "location": {
+                          "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                          "column": 18,
+                          "line": 85
+                        },
+                        "snippet": "  83 |                 /^.. \\.playwright-mcp\\//, /^.. path2_web_ui\\/node_modules\\//, /__pycache__\\//,\n  84 |                 /^.. \\.venv\\//, /^.. \\.pytest_cache\\//]\n> 85 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })\n     |                  ^\n  86 |     .split('\\n').filter(l => l && !skip.some(r => r.test(l)))\n  87 |   const tmp = execSync('find . -type f -printf \"%p %s %T@\\\\n\"', { cwd: backend().root, encoding: 'utf8' })\n  88 |     .split('\\n').filter(Boolean)"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                            "column": 18,
+                            "line": 85
+                          },
+                          "message": "Error: spawnSync /bin/sh ENOBUFS\n\n  83 |                 /^.. \\.playwright-mcp\\//, /^.. path2_web_ui\\/node_modules\\//, /__pycache__\\//,\n  84 |                 /^.. \\.venv\\//, /^.. \\.pytest_cache\\//]\n> 85 |   const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })\n     |                  ^\n  86 |     .split('\\n').filter(l => l && !skip.some(r => r.test(l)))\n  87 |   const tmp = execSync('find . -type f -printf \"%p %s %T@\\\\n\"', { cwd: backend().root, encoding: 'utf8' })\n  88 |     .split('\\n').filter(Boolean)\n    at recordsSnapshot (/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:85:18)\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:207:25"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-11T12:03:15.045Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/test-results/20261211T120256-1290008/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/test-results/20261211T120256-1290008/annotate-rally-random-找图-·-24e6c--文件与浏览器存储都不变-刷新后-random-页为空/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                        "column": 18,
+                        "line": 85
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "63ef8c31b802cb815823-75a434ddbd505e4c040a",
+              "file": "annotate-rally-random.spec.ts",
+              "line": 202,
+              "column": 3
+            },
+            {
+              "title": "切到 scan 档再切回来:找图清单的页签和滚动位置都还在",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 600000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "passed",
+                      "duration": 949,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-11T12:03:32.092Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "63ef8c31b802cb815823-4ed89023bdce8efa661d",
+              "file": "annotate-rally-random.spec.ts",
+              "line": 238,
+              "column": 3
+            },
+            {
+              "title": "切到前三档再回 scan 档:扫描列表的滚动位置还在",
+              "ok": false,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 600000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 3,
+                      "parallelIndex": 0,
+                      "status": "failed",
+                      "duration": 1242,
+                      "error": {
+                        "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m217\u001b[39m\nReceived: \u001b[31m213\u001b[39m",
+                        "stack": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m217\u001b[39m\nReceived: \u001b[31m213\u001b[39m\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:279:53",
+                        "location": {
+                          "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                          "column": 53,
+                          "line": 279
+                        },
+                        "snippet": "  277 |     await page.getByTestId('mode-scan').click()\n  278 |     await expect(wrap).toBeVisible()\n> 279 |     expect(await wrap.evaluate(el => el.scrollTop)).toBe(y)\n      |                                                     ^\n  280 |   })\n  281 | })\n  282 |"
+                      },
+                      "errors": [
+                        {
+                          "location": {
+                            "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                            "column": 53,
+                            "line": 279
+                          },
+                          "message": "Error: \u001b[2mexpect(\u001b[22m\u001b[31mreceived\u001b[39m\u001b[2m).\u001b[22mtoBe\u001b[2m(\u001b[22m\u001b[32mexpected\u001b[39m\u001b[2m) // Object.is equality\u001b[22m\n\nExpected: \u001b[32m217\u001b[39m\nReceived: \u001b[31m213\u001b[39m\n\n  277 |     await page.getByTestId('mode-scan').click()\n  278 |     await expect(wrap).toBeVisible()\n> 279 |     expect(await wrap.evaluate(el => el.scrollTop)).toBe(y)\n      |                                                     ^\n  280 |   })\n  281 | })\n  282 |\n    at /home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts:279:53"
+                        }
+                      ],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-11T12:03:47.301Z",
+                      "annotations": [],
+                      "attachments": [
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/test-results/20261211T120256-1290008/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md"
+                        },
+                        {
+                          "name": "error-context",
+                          "contentType": "text/markdown",
+                          "path": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/test-results/20261211T120256-1290008/annotate-rally-random-找图-·-e61c6--切到前三档再回-scan-档-扫描列表的滚动位置还在/error-context.md"
+                        }
+                      ],
+                      "errorLocation": {
+                        "file": "/home/yu/PycharmProjects/Trade_Strategy-02-inventory/path2_web_ui/e2e/annotate-rally-random.spec.ts",
+                        "column": 53,
+                        "line": 279
+                      }
+                    }
+                  ],
+                  "status": "unexpected"
+                }
+              ],
+              "id": "63ef8c31b802cb815823-b8a7ce99b09592d7341c",
+              "file": "annotate-rally-random.spec.ts",
+              "line": 265,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "scan-tier.spec.ts",
+      "file": "scan-tier.spec.ts",
+      "column": 0,
+      "line": 0,
+      "specs": [],
+      "suites": [
+        {
+          "title": "顶栏 mode 四档与 scan 档",
+          "file": "scan-tier.spec.ts",
+          "line": 84,
+          "column": 6,
+          "specs": [
+            {
+              "title": "没加载扫描时 scan 落在 no_scan;进出 scan 时股票照规矩带",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 300000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2918,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-11T12:02:57.274Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d91c96491cdaa5a4e42a-73adc9e9bd404ebdb8a8",
+              "file": "scan-tier.spec.ts",
+              "line": 95,
+              "column": 3
+            },
+            {
+              "title": "扫描专用的按键与控件在前三档不起作用、scan 档照旧;休眠草稿横幅不出现在 compare",
+              "ok": true,
+              "tags": [],
+              "tests": [
+                {
+                  "timeout": 300000,
+                  "annotations": [],
+                  "expectedStatus": "passed",
+                  "projectId": "",
+                  "projectName": "",
+                  "results": [
+                    {
+                      "workerIndex": 1,
+                      "parallelIndex": 1,
+                      "status": "passed",
+                      "duration": 2463,
+                      "errors": [],
+                      "stdout": [],
+                      "stderr": [],
+                      "retry": 0,
+                      "startTime": "2026-12-11T12:03:01.586Z",
+                      "annotations": [],
+                      "attachments": []
+                    }
+                  ],
+                  "status": "expected"
+                }
+              ],
+              "id": "d91c96491cdaa5a4e42a-6022ab36709e367b403b",
+              "file": "scan-tier.spec.ts",
+              "line": 139,
+              "column": 3
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "stats": {
+    "startTime": "2026-12-11T12:02:56.343Z",
+    "duration": 53209.173,
+    "expected": 4,
+    "skipped": 0,
+    "unexpected": 3,
+    "flaky": 0
+  }
+}

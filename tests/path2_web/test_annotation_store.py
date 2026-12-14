@@ -1286,8 +1286,9 @@ def test_shared_line_must_keep_one_body_while_heads_differ(tmp_path):
 
 
 def test_annotated_cut_round_trip_and_bucketing(tmp_path):
-    """切法记录三种写法(拨过或认可过的、否认、补认带不带日期)写进去、重放原样,挂在各自股票下;排序按 node、
-    用户那段、编号;只有切法记录的股票照样在 charts 里;没有的股票不出 annotated_cuts 键;编号和别的对象共用序列。"""
+    """切法记录三种写法(拨过或认可过的、否认、补认带不带日期、带不带样本日)写进去、重放原样,挂在各自股票下;排序按
+    node、用户那段、编号;只有切法记录的股票照样在 charts 里;没有的股票不出 annotated_cuts 键;编号和别的对象共用
+    序列;不带样本日的补认(旧形状)照收。"""
     cfg = _cfg(_adir(tmp_path), "pc")
     cuts = [
         _cut("c-pc-1", start="2024-02-23", ref=["2024-02-26", "2024-02-27"], note="起点早一天"),
@@ -1297,20 +1298,24 @@ def test_annotated_cut_round_trip_and_bucketing(tmp_path):
         _cut("c-pc-5", seen=[("2024-01-02", "2024-01-10"), ("2024-01-02", "2024-01-12")], end="2024-01-15",
              symbol="TSLA"),                                                          # 开口的一族
         _cut("c-pc-6", seen=[("2024-03-04", "2024-03-06")], start="2024-03-04", end="2024-03-07"),   # 认可起点
+        _cut("c-pc-8", node="plateau", seen=[], add=True, start="2024-04-01", end="2024-04-03",
+             sample_date="2024-04-05", note="这里该有"),                                # 补认记下样本日
     ]
     store.append_batch(cfg, [*cuts, _box("b-pc-7", "2024-01-02", "2024-01-05", symbol="NVDA")])
     result = store.read_annotations(cfg)
     charts = {c["symbol"]: c for c in result["state"]["charts"]}
     assert list(charts) == ["AAPL", "NVDA", "TSLA"]
     by_id = {op["id"]: _value(op) for op in cuts}
-    assert charts["AAPL"]["annotated_cuts"] == [by_id[i] for i in ("c-pc-2", "c-pc-3", "c-pc-1", "c-pc-6", "c-pc-4")]
+    assert charts["AAPL"]["annotated_cuts"] == [by_id[i] for i in ("c-pc-2", "c-pc-8", "c-pc-3", "c-pc-1", "c-pc-6", "c-pc-4")]
     assert list(charts["AAPL"]) == ["symbol", "boxes", "samples", "annotated_cuts"]
     assert charts["TSLA"] == {"symbol": "TSLA", "boxes": [], "samples": [], "annotated_cuts": [by_id["c-pc-5"]]}
     assert "annotated_cuts" not in charts["NVDA"]
     got = {c["id"]: c for c in charts["AAPL"]["annotated_cuts"]}
     assert list(got["c-pc-1"]) == ["id", "pattern", "app_id", "app_ver", "node", "seen", "start", "ref", "note"]
-    assert sorted(result["revs"]["annotated_cut"]) == [f"c-pc-{n}" for n in range(1, 7)]
-    assert result["next_seq"] == 8
+    assert list(got["c-pc-8"]) == ["id", "pattern", "app_id", "app_ver", "node", "seen", "start", "end", "add", "note",
+                                   "sample_date"]
+    assert sorted(result["revs"]["annotated_cut"]) == [f"c-pc-{n}" for n in (1, 2, 3, 4, 5, 6, 8)]
+    assert result["next_seq"] == 9
     assert store.cut_span(by_id["c-pc-5"]) == ("2024-01-02", "2024-01-15")
     assert store.cut_span(by_id["c-pc-2"]) == ("2024-02-28", "2024-03-05")
     assert store.cut_span(by_id["c-pc-3"]) is None
@@ -1322,6 +1327,11 @@ def test_annotated_cut_round_trip_and_bucketing(tmp_path):
     (_cut("c-pc-1", seen=[], deny=True), "否认(deny)要带见到的段"),
     (_cut("c-pc-1", add=True, start="2024-02-26", end="2024-02-27"), "补认(add)不绑事件组"),
     (_cut("c-pc-1", seen=[], add=True, start="2024-03-20"), "start、end 都要带"),
+    (_cut("c-pc-1", start="2024-02-20", sample_date="2024-03-01"), "sample_date 只跟补认"),     # 拨过的不带样本日
+    (_cut("c-pc-1", deny=True, sample_date="2024-03-01"), "sample_date 只跟补认"),
+    (_cut("c-pc-1", seen=[], add=True, sample_date="2024/03/01"), "sample_date 应为 YYYY-MM-DD"),
+    (_cut("c-pc-1", seen=[], add=True, sample_date="2024-02-30"), "不是真实日期"),
+    (_cut("c-pc-1", seen=[], add=True, sample_date="2026-01-02"), "2025-12-31"),
     (_cut("c-pc-1", deny=True, add=True), "互斥"),
     (_cut("c-pc-1", deny=False), "deny 只存 true"),
     (_cut("c-pc-1", seen=[], add="yes"), "add 只存 true"),

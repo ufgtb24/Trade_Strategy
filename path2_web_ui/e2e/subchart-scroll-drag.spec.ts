@@ -1,40 +1,14 @@
 import { test, expect } from '@playwright/test'
-import { baseURL } from './ports'
-import { gotoScanTier } from './scanTier'
+import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
 
-// 前提:后端 + 前端 dev server 在线(playwright.config.ts 的 webServer 自动启动前端;
-//        后端须外部启动 uv run python scripts/path2/run_path2_web.py)。
-// 固定 fixture:2026-06-30 17:52:56 扫描历史(outputs/path2_web/scans/20260630T175256.json)
-// 含 bottom_burst pattern 下 BTMWW(2 条 hit,event_id 前缀 bottom_burst@),用于驱动
-// candidate/disambig 相关断言。
+// 副图滚动容器与分界线拖动(压缩、上限、双击回 fit、zoom 后装饰仍在、显示栏不随滚动)。
+// 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
+// 没命中为什么要报清楚见那里的说明),整个文件共用一次;挑一只至少 2 个 hit 的(几例要选中一个 hit、看 hit 底色)。
 
-const SCAN_TS = '2026-06-30 17:52:56'
-const TICKER = 'BTMWW'
+const seed = useSeedScan(BOTTOM_BURST_SEED, smallScanName('subchart_scroll_drag'), 2)
 
 test.beforeEach(async ({ page }) => {
-  await gotoScanTier(page, baseURL + '/')
-  await page.getByRole('button', { name: '打开历史' }).click()
-  await page.locator(`tr:has-text("${SCAN_TS}")`).click()
-  await page.getByRole('button', { name: 'Open' }).click()
-  await page.waitForTimeout(2500)
-
-  // 切 active pattern → bottom_burst(main select,DOM 元素固定不虚拟化,按原计划 dispatch change)
-  await page.evaluate(() => {
-    const sel = document.querySelector('main select') as HTMLSelectElement | null
-    if (!sel) return
-    sel.value = 'bottom_burst'
-    sel.dispatchEvent(new Event('change', { bubbles: true }))
-  })
-  await page.waitForTimeout(300)
-
-  // 选股:直接调 view.selectSymbol(与 SidebarResultList.vue td.sym 的 click handler 同函数)
-  // 而非 DOM 查找 td 文本点击——sidebar 列表按 symbol 字母序虚拟滚动渲染(SidebarResultList.vue
-  // visibleRows = sortedRows.slice(startIdx,endIdx)),BTMWW 在本 fixture 4825 只股票中字母序
-  // 排第 715 位,不在初始可见窗口内,DOM 查找会找不到该行、click 静默 no-op。
-  await page.evaluate((sym) => {
-    ;(window as any).__e2e?.view?.selectSymbol(sym)
-  }, TICKER)
-  await page.waitForTimeout(1500)
+  await openSeedChart(page, seed)
 })
 
 test('main-chart + sub-chart canvases both mount', async ({ page }) => {

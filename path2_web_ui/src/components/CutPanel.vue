@@ -19,7 +19,7 @@
     <div class="ann-hdr cut-foot">
       <span v-if="bc.dirty" class="ann-sym" data-testid="cut-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
       <span class="ann-grow" />
-      <button type="button" class="ann-btn" data-testid="cut-save" :title="tipText(SAVE_TIP)"
+      <button type="button" class="ann-btn" data-testid="cut-save" :disabled="!!saveOff" :title="tipText(saveOff ?? SAVE_TIP)"
               @mousedown.prevent @click="trySave">save</button>
     </div>
   </div>
@@ -33,10 +33,12 @@
  *
  * - 页头:`cut`(悬停写这是什么)、股票;按住页头空白处拖走(只管这一次打开);
  * - 一行(./LinesEditor.vue 的 single):行首是这个事件的 node 块——日期先点再滚 / ↑↓ 拨、Shift 加速、空格认可、
- *   Backspace 回到没动、`deny`、`add`(补认,点了等你在主图上拖一段给它日期),和反馈行首里的块一样;副图这个 node
- *   的 band 上这一块的横杠端头照样拖。下面一句话可写可不写(占位字 optional),存进这个面板存的每一份切法记录的 note;
+ *   Backspace 回到没动、`deny`,和反馈行首里的块一样;这次形状上已经存着一份补认时块上还有 `add`(亮着,点掉、点日期
+ *   重新在主图上拖一段;没存着补认的块不给,新补认只在正样本上补);副图这个 node 的 band 上这一块的横杠端头照样拖。
+ *   下面一句话可写可不写(占位字 optional),存进这个面板存的每一份切法记录的 note;
  * - 页脚:有没存的改动时写 `unsaved`;save。试过保存之后存不了时 need 一行写缺什么:`end`(这一块什么都没说:先拨、
- *   认可一头,或 deny、add)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);
+ *   认可一头,或 deny)、`cut`(拨到、补认的日期和同一个 node 上另一份相交);这一块还什么都没说时 save 是灰的、
+ *   点不了,悬停写原因,Enter 照旧试存(规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17);
  * - 位置、点面板外就关(点一下才关,拖动不关;按在副图当前行横杠的端头上不算,./pressKeep.ts;等你在主图上拖一段时
  *   按在主图上不算,带 data-feedback-await)、Enter 存、Esc 逐层退(先退出等你拖一段,再关)、焦点在面板里时按键
  *   挡在面板里,都同反馈面板(./FeedbackPanel.vue,判法共用 ./feedbackPanel.ts)。
@@ -45,7 +47,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useBandCutStore, type BandCutProblem } from '../stores/bandCut'
 import { isDrag } from '../annotate/boxGeometry'
 import {
-  clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
+  cannotSaveYet, clampToViewport, isOnScrollbar, keepsKeyInPanel, NOTE_MAX_H, panelKeyAction, placePanel, typesText,
   type PanelAnchor, type Pt, type Size,
 } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
@@ -72,15 +74,18 @@ const CUT_HINT = bi('cut: how this node is cut on this shape here (a 切法记�
   + '这里同一个 node 的 feedback 或 positive sample 显示的也是这同一份')
 const PROBLEM_HINT: Record<BandCutProblem, Bi> = {
   end: bi('move or agree at least one end of the dates first (click a date, then wheel or ↑ / ↓; Space agrees), '
-    + 'deny the 事件, or add one more of it',
-    '先拨动或 agree 日期的至少一头（点一下日期，再滚轮或 ↑ / ↓；按 Space 就是 agree），或者 deny 这个事件，'
-    + '或者 add 再补一个'),
+    + 'or deny the 事件',
+    '先拨动或 agree 日期的至少一头（点一下日期，再滚轮或 ↑ / ↓；按 Space 就是 agree），或者 deny 这个事件'),
   cut: bi('the 切法 now overlaps another 切法记录 of the same node on this symbol; only one may cover a span of days: '
     + 'move it back, or press Backspace on its dates',
     '这个切法现在和这只股票上同一 node 的另一份切法记录重叠；同一段日子只能有一份：拨回去，或在它的日期上按 Backspace'),
 }
 /** need 一行里各项的悬停 */
 const problemHint = (q: BandCutProblem): Bi => PROBLEM_HINT[q]
+/** save 此刻点不了的原因(点得了为 null):这一块还什么都没说(problems 的 end,和 save 用同一份判据;规格
+ *  `.scratch/def-nearby-gray-disabled/spec.md` D14)。灰着时 Enter 照旧试存、标出缺什么(D17)。 */
+const saveOff = computed<Bi | null>(() => (bc.problems.includes('end')
+  ? cannotSaveYet(PROBLEM_HINT.end) : null))
 
 // 试过保存之后才标缺什么;每打开一次清掉
 const tried = ref(false)
@@ -142,7 +147,8 @@ function onDocDown(e: MouseEvent) {
   press = null
   const t = e.target as Node | null
   if (root.value && t && root.value.contains(t)) return
-  if (t instanceof Element && t.closest('[data-feedback-opener]')) return
+  // 对照窗里的按下(data-feedback-aside)不关面板、焦点也不要回来,同反馈面板
+  if (t instanceof Element && t.closest('[data-feedback-opener], [data-feedback-aside]')) return
   const keep = (t instanceof Element
     && (!!t.closest('[data-feedback-keep]') || isOnScrollbar(t.getBoundingClientRect(), t, e.clientX, e.clientY)
         || (!!bc.awaiting && !!t.closest('[data-feedback-await]')))) || pressKept(e)

@@ -281,7 +281,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     expect(gs[2]).toMatchObject({ note: '关系不对', nodes: ['step', 'plateau'] })
     expect(gs[0]).toMatchObject({ note: '追高', nodes: [] })
     // 组上不留 answer、dag(界面不显示它们)
-    for (const g of gs) expect(Object.keys(g).sort()).toEqual(['issue', 'key', 'nodes', 'note', 'rows'])
+    for (const g of gs) expect(Object.keys(g).sort()).toEqual(['issue', 'key', 'nodes', 'note', 'note_exits', 'rows'])
     // 盲看标记不参与共享:就算带了 issue 值也自成一组
     expect(issueKey({ id: 'f-pc-8', issue: 'i-pc-1', source: 'random' })).toBe('f-pc-8')
   })
@@ -349,7 +349,7 @@ describe('issue:几处反馈共享同一份内容', () => {
     }
     const picked = ROWS.slice(0, 4)
     const before = picked.map(r => r.feedback.id)
-    const gs = sortFeedbackGroups(picked, st)
+    const gs = sortFeedbackGroups(picked, st, { features: [] })
     expect(gs.map(g => [g.key, g.rows.map(r => r.feedback.id)])).toEqual([
       ['i-pc-1', ['f-pc-9', 'f-pc-2']],        // 组里有一处朱红:整组在前,朱红那处排组内第一
       ['f-pc-7', ['f-pc-7']],                  // 不买了、还挂着原因标签
@@ -357,6 +357,6 @@ describe('issue:几处反馈共享同一份内容', () => {
     expect(picked.map(r => r.feedback.id)).toEqual(before)
     expect(gs.every(g => g.kind === 'issue')).toBe(true)
     expect(gs.find(g => g.key === 'f-pc-7')).toMatchObject({ text: '关系不对', nodes: ['step', 'plateau'] })
-    expect(sortFeedbackGroups(picked, {}).map(g => g.key)).toEqual(['i-pc-1', 'f-pc-5', 'f-pc-7'])   // 都没状态:按股票、日期、编号
+    expect(sortFeedbackGroups(picked, {}, { features: [] }).map(g => g.key)).toEqual(['i-pc-1', 'f-pc-5', 'f-pc-7'])   // 都没状态:按股票、日期、编号
   })
 })

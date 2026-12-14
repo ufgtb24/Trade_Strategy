@@ -3,9 +3,10 @@
 import { describe, it, expect } from 'vitest'
 import {
   applyOps, attrCounts, attrState, attrWordsOf, boxValue, computeLanes, featureUsage, feedbackValue, findFeedback,
-  kidWordsOf, mergePlan, mergeRecords, newId, parentRows, rankSuggestions, toggleAttr, toggleParent, unmergedBox,
+  kidWordsOf, mergePlan, newId, parentRows, toggleAttr, toggleParent, unmergedBox,
   weekdaysCovering, type AnnBox, type AnnFeedback, type AnnRead, type AnnState,
 } from '../src/annotate/model'
+import { mergeRecords } from '../src/annotate/featureMerge'
 
 // 2025 年 1 月的交易日(1-01、1-20 休市)
 const DAYS = weekdaysCovering([{ start: '2025-01-02', end: '2025-01-31' }]).filter(d => d !== '2025-01-20')
@@ -182,15 +183,6 @@ describe('词表', () => {
     { id: 'w1', name: '横盘' }, { id: 'w2', name: '放量突破' }, { id: 'w3', name: '缩量', definition: '量比前段小' },
     { id: 'w4', name: '回踩' },
   ]
-  const usage = new Map([['w1', { box: 3, attr: 0 }], ['w2', { box: 1, attr: 0 }], ['w3', { box: 0, attr: 2 }],
-                         ['w4', { box: 0, attr: 0 }]])
-  it('没输入时只列当过框特征的词,按用量排', () => {
-    expect(rankSuggestions('', features, usage).map(s => s.feature.id)).toEqual(['w1', 'w2'])
-  })
-  it('和输入有共同字(词名或定义里)的排最前、标相近;只当过属性的词相近时才列出来', () => {
-    const got = rankSuggestions('放量', features, usage)
-    expect(got.map(s => [s.feature.id, s.near])).toEqual([['w2', true], ['w3', true], ['w1', false]])
-  })
   it('同一特征的框用过的属性按第一次出现的先后', () => {
     const charts = [{ symbol: 'A', samples: [], boxes: [box('b1', 'w1', '2025-01-02', '2025-01-03', { attrs: { w3: true } })] },
                     { symbol: 'B', samples: [], boxes: [box('b2', 'w1', '2025-01-02', '2025-01-03', { attrs: { w2: false, w3: true } }),
@@ -337,7 +329,7 @@ describe('读结果里的合并记录', () => {
                   after: { ...box('b2', 'w3', '2025-01-06', '2025-01-07', { attrs: { w1: true } }), symbol: 'B' } },
     ] }]
     const [m] = mergeRecords(r)
-    expect([m.from.id, m.into, m.box, m.attr]).toEqual(['w2', 'w1', 1, 1])
+    expect([m.from.id, m.into, m.box, m.attr, m.places]).toEqual(['w2', 'w1', 1, 1, []])
     expect(m.changes.map(c => c.symbol)).toEqual(['A', 'B'])
   })
 })

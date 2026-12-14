@@ -1,0 +1,99 @@
+{
+ "batches_in_copy": 325,
+ "features_before": 7,
+ "added": [
+  {
+   "id": "w-e2e-118",
+   "name": "阶跃阶段涨幅过大",
+   "keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "id": "w-e2e-119",
+   "name": "稳定",
+   "keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "id": "w-e2e-120",
+   "name": "大阴线",
+   "keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "id": "w-e2e-121",
+   "name": "回吐比例太大",
+   "keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "id": "w-e2e-122",
+   "name": "持续阴跌",
+   "keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "id": "w-e2e-123",
+   "name": "阶跃上涨耗时较久",
+   "keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "id": "w-e2e-124",
+   "name": "持续放量",
+   "keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "id": "w-e2e-125",
+   "name": "进入平台以来已经经历大幅上涨",
+   "keys": [
+    "id",
+    "name"
+   ]
+  },
+  {
+   "id": "w-e2e-126",
+   "name": "连续阴线",
+   "keys": [
+    "id",
+    "name"
+   ]
+  }
+ ],
+ "old_features_unchanged": true,
+ "records_unchanged": true,
+ "record_count": 53,
+ "pattern_definitions_unchanged": true,
+ "first_batch_ops": [
+  "pattern:fu-v3 一",
+  "feature:w-e2e-118",
+  "feature:w-e2e-119",
+  "feature:w-e2e-120",
+  "feature:w-e2e-121",
+  "feature:w-e2e-122",
+  "feature:w-e2e-123",
+  "feature:w-e2e-124",
+  "feature:w-e2e-125",
+  "feature:w-e2e-126"
+ ],
+ "second_batch_ops": [
+  "pattern:fu-v3 二"
+ ],
+ "features_after_second": 16,
+ "violations": []
+}

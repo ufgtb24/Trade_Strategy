@@ -1,0 +1,11 @@
+== 组件代码：bbfd93d6 的工作区（量第二条数据行；跑的时候还没提交，提交 bbfd93d6 时只多了证据文件）。DIAG05 行里的 rowH 是诊断脚本自己量的第一条数据行高度，不是组件用的值。
+Running 2 tests using 1 worker
+DIAG05 dump mid {"n":25,"thead":59.59375,"head":["vpad:5724px:5724","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","vpad:7155px:7155"]}
+DIAG05 dpr1 mid before={"st":6000,"sh":13559,"ch":167,"rowH":26.5} after={"st":6000,"sh":13559}
+DIAG05 dump bottom {"n":16,"thead":59.59375,"head":["vpad:13095px:13095","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","row:-:27"]}
+DIAG05 dpr1 bottom before={"st":13392,"sh":13560,"ch":167,"rowH":26.5} after={"st":13392,"sh":13560}
+DIAG05 dump mid {"n":25,"thead":59.59375,"head":["vpad:5724px:5724","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","vpad:7155px:7155"]}
+DIAG05 dpr1.25 mid before={"st":6000,"sh":13559,"ch":167,"rowH":26.5} after={"st":6000,"sh":13559}
+DIAG05 dump bottom {"n":16,"thead":59.59375,"head":["vpad:13095px:13095","row:-:26.5","row:-:27","row:-:27"],"tail":["row:-:27","row:-:27","row:-:27"]}
+DIAG05 dpr1.25 bottom before={"st":13392,"sh":13560,"ch":167,"rowH":26.5} after={"st":13392,"sh":13560}
+  2 passed (7.9s)

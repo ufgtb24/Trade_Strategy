@@ -34,7 +34,8 @@
         <div class="ann-row" data-testid="sample-nodes">
           <button v-for="n in nodes" :key="n" type="button"
                   :class="['ann-btn', 'smp-node', { on: sn.curNodes.includes(n), gone: !known.has(n) }]"
-                  data-testid="sample-node" :data-node="n" :title="known.has(n) ? rawTip(nodeNote(n)) : tipText(nodeTip)"
+                  data-testid="sample-node" :data-node="n"
+                  :title="!sn.canAttach && !sn.curNodes.includes(n) ? tipText(noNodesTip) : known.has(n) ? rawTip(nodeNote(n)) : tipText(nodeTip)"
                   :disabled="!sn.canAttach && !sn.curNodes.includes(n)"
                   @mousedown.prevent @click="toggleNode(n)">{{ n }}</button>
           <span v-if="!nodes.length" class="ann-nil" data-testid="sample-nodes-none" :title="tipText(noNodesTip)">none</span>
@@ -43,7 +44,8 @@
         <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
         <LinesEditor ref="editor" :lines="sn.draft.lines" :cur="sn.draft.cur" :ops="sn.lineOps" tid="sample"
                      :heads="sn.heads" :head-ops="sn.headOps" :history-key="sn.opens" :hints="sn.hints"
-                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" />
+                     :hold-esc="sn.holdEsc" :foreign="sn.foreign" :places="places" :fresh="sn.draft.fresh"
+                     :define="ann.writeDefinition" />
 
         <div v-if="sn.dirty || shownProblems.length" class="ann-hdr smp-foot" data-testid="sample-note-foot">
           <template v-if="shownProblems.length">
@@ -52,8 +54,8 @@
           </template>
           <span v-else class="ann-sym" data-testid="sample-note-unsaved" :title="tipText(UNSAVED_TIP)">unsaved</span>
           <span class="ann-grow" />
-          <button type="button" class="ann-btn" data-testid="sample-note-save" :title="tipText(SAVE_TIP)"
-                  @mousedown.prevent @click="trySave">save</button>
+          <button type="button" class="ann-btn" data-testid="sample-note-save" :disabled="!!saveOff"
+                  :title="tipText(saveOff ?? SAVE_TIP)" @mousedown.prevent @click="trySave">save</button>
         </div>
       </div>
     </div>
@@ -92,11 +94,11 @@
  * - judgment 与 delete 的悬停写分流口诀(spec 6.14 G4):当天看得出不该买 → neg,样子就不是 → 挪走,数据错了 → 删;
  * - pattern(负样本挂在 unsorted 时显示灰字 pattern?)、judgment(pos / neg);
  * - note:和反馈面板同一个原话编辑器与行首(./LinesEditor.vue;原子反馈 spec 第 8 节),状态在 stores/sampleNote.ts:
- *   · nodes:node 按钮,点一个挂到当前行的行首(当前行已写了字就在下面另起一行),再点拿掉。只在 compare 下、样本的
+ *   · nodes:node 按钮,点一个挂到当前行的行首(写没写字都是当前行,不另起一行),再点拿掉。只在 compare 下、样本的
  *     pattern 是当前 pattern、这只股票的 app 跑完时能挂(块里的日期取这只股票这一次的现算结果,这一处是样本日那一天);
  *     别的时候只列行首上挂着的(点了拿掉),一个都没有写灰字 none,悬停写为什么。没有现象时段按钮(依据在哪几天
  *     由成员框给);
- *   · 原话一行一行写:Shift+Enter 另起一行、选中自己打的字点 to atom 标成原子、提示列表里挑原子、特征或写过的整行
+ *   · 原话一行一行写:Shift+Enter 或 `+line` 另起一行、选中自己打的字点 to feature 标成原子(主动引用)、提示列表里挑原子、特征或写过的整行
  *     (整行是复制、不共享:只记从哪一处挑来,不问 all / only this);行首的日期照反馈面板那样拨(先点日期再滚轮或
  *     ↑↓,空格认可、Backspace 回到没动、deny、add),拨出的是同一份切法记录(和反馈里同一个 node、相交的那份);
  *   · 按键(焦点在这一块里):Enter 存(提示列表开着时是挑提示);Esc 逐层退——先收起提示列表、再退出「等你在图上
@@ -104,10 +106,11 @@
  *     PageUp / PageDown 不换股、Enter 不开反馈面板……),空格在按钮、行首日期上不做浏览器默认的「点一下」;
  *     焦点在这一块里时到别处拖了一下(平移、补认在主图上拖日期),焦点还回原处(同反馈面板),点一下不还;
  *   · 有没存的改动时下面一行写 unsaved 和 save;存不了时(挂了行首或标了原子却一个字都没写、拨出的切法和另一份相交)
- *     试过保存之后写 need 与缺的那一样。换了选中的样本,没存的改动丢掉(同反馈面板关掉不存);
+ *     试过保存之后写 need 与缺的那一样;一个字都没写的那种 save 当场就是灰的、点不了,悬停写原因,Enter 照旧试存
+ *     (规格 `.scratch/def-nearby-gray-disabled/spec.md` D14、D17)。换了选中的样本,没存的改动丢掉(同反馈面板关掉不存);
  * - members:成员链(MemberChain),点成员框拿掉、点画了没收的空槽收进;
  * - others:起点不晚于样本日、不是成员框的框,点一下收进;画了没收的排最前(短虚线、◂),
- *   跨过样本日的排最后(变淡、收不进,悬停写 crosses sample date);
+ *   跨过样本日的排最后(灰、收不进,悬停写 crosses sample date);
  * - compare 下成员链下面多一块 diagnose(SampleDiagnose:match 与样本日那天 app 在场的 event,只给类别)。
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
@@ -115,10 +118,11 @@ import { useAnnotationStore } from '../stores/annotation'
 import { useSampleNoteStore, type SampleNoteProblem } from '../stores/sampleNote'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
+import { useAtomPeekStore } from '../stores/atomPeek'
 import { nodeChoices } from '../annotate/feedback'
 import { draftNodes } from '../annotate/draftLines'
 import { isDrag } from '../annotate/boxGeometry'
-import { keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
+import { cannotSaveYet, keepsKeyInPanel, panelKeyAction, typesText } from './feedbackPanel'
 import LinesEditor from './LinesEditor.vue'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 /** pattern 那一格(PatternPicker)的悬停 */
@@ -200,28 +204,37 @@ function confirmDelete(withBoxes: boolean): void {
 const sn = useSampleNoteStore()
 const view = useViewStore()
 const appLink = useAppLinkStore()
+const peek = useAtomPeekStore()
+/** 编辑器的 places n、提示列表里特征的处数:一处引用的字或特征名指的特征被引用几处、打开它的对照窗(先翻到别处:
+ *  这个样本就在主图上) */
+const places = { count: (word: string) => peek.countOf(word),
+                 open: (word: string) => { peek.open(word, { from: sn.hints?.selfId ?? null }) } }
 const editor = ref<InstanceType<typeof LinesEditor> | null>(null)
 
 const NODES_TIP = bi("every node of the app, in band order: click one to put it on the current line's 行首 "
-  + '(on a new line below if the current one already has text), click again to take it off. '
+  + '(whether or not it already has text; for a new line use Shift+Enter or +line), click again to take it off. '
   + 'Nodes can be put on in compare, on a sample of the current pattern, once the app has run on this symbol',
-'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（当前行已经写了字就在下面另起一行），再点一次拿掉。'
+'app 的全部 node，按 band 的顺序：点一个挂到当前这一行的行首上（写没写字都挂这一行；要另起一行用 Shift+Enter 或 +line），再点一次拿掉。'
   + '只有在 compare 下、当前 pattern 的 sample 上、app 在这只股票上跑完之后才挂得上')
 const NOTE_TIP = bi('note on this sample, in your own words, one line per point; may stay empty. '
-  + 'Enter saves; Shift+Enter starts a new line; Esc drops the changes not saved',
-'这个 sample 的 note，用你自己的话写，一点一行；可以空着。Enter 保存；Shift+Enter 另起一行；Esc 丢掉没存的改动')
+  + 'Enter saves; Shift+Enter or +line starts a new line; Esc drops the changes not saved',
+'这个 sample 的 note，用你自己的话写，一点一行；可以空着。Enter 保存；Shift+Enter 或 +line 另起一行；Esc 丢掉没存的改动')
 const SAVE_TIP = bi('save (Enter); Shift+Enter starts a new line; Esc drops the changes not saved',
                     '保存（Enter）；Shift+Enter 另起一行；Esc 丢掉没存的改动')
 const UNSAVED_TIP = bi('the note or the 行首 here differ from what is saved', '这里的 note 或行首和存下的不一样')
 const NEED_TIP = bi('missing before it can be saved', '存之前还缺这一项')
 const PROBLEM_TEXT: Record<SampleNoteProblem, string> = { note: 'text', cut: 'cut' }
 const PROBLEM_TIP: Record<SampleNoteProblem, Bi> = {
-  note: bi('a line has a 行首 or a 原子: write something on at least one line, or clear the note',
-           '有一行挂了行首或标了原子：至少在一行里写点字，或者清空 note'),
+  note: bi('a line has a 行首 or a 主动引用: write something on at least one line, or clear the note',
+           '有一行挂了行首或有主动引用：至少在一行里写点字，或者清空 note'),
   cut: bi('a 切法 on a 行首 now overlaps another 切法记录 of the same node on this symbol; '
     + 'only one may cover a span of days: move it back, or press Backspace on its dates',
   '行首上的一个切法现在和这只股票上同一 node 的另一份切法记录重叠；同一段日子只能有一份：拨回去，或在它的日期上按 Backspace'),
 }
+/** save 此刻点不了的原因(点得了为 null):要存成一行一行的写法、却还没有一行有字(problems 的 note,和 save 用同一份
+ *  判据;规格 `.scratch/def-nearby-gray-disabled/spec.md` D14)。灰着时 Enter 照旧试存、标出缺什么(D17)。 */
+const saveOff = computed<Bi | null>(() => (sn.problems.includes('note')
+  ? cannotSaveYet(PROBLEM_TIP.note) : null))
 function problemTip(q: SampleNoteProblem): Bi {
   // 相交的 node 名是数据,两版原样
   return q === 'cut' ? biJoin([sn.clash.join(', '), bi(': ', '：'), PROBLEM_TIP.cut]) : PROBLEM_TIP[q]
@@ -239,7 +252,7 @@ function nodeNote(n: string): string {
 /** 拓扑里没有的 node(行首上挂着的)的悬停 */
 const nodeTip = computed<Bi>(() => (sn.canAttach ? bi('not in the current app', '当前 app 里没有')
   : bi('on a 行首 here; click to take it off', '挂在这里的一个行首上；点一下拿掉')))
-/** 一个 node 按钮都没有时 none 的悬停:为什么挂不上 */
+/** 为什么挂不上:一个 node 按钮都没有时 none 的悬停,也是挂不上时灰着的 node 按钮的悬停 */
 const noNodesTip = computed<Bi>(() => {
   const smp = sel.value?.sample
   if (!view.comparing) return bi('nodes can be put on 行首 in compare', '在 compare 下才能把 node 挂到行首上')
@@ -298,6 +311,7 @@ function onDocDown(e: MouseEvent) {
   press = null
   const area = noteArea.value, a = document.activeElement, t = e.target as Node | null
   if (!area || !(a instanceof HTMLElement) || !area.contains(a) || (t && area.contains(t))) return
+  if (t instanceof Element && t.closest('[data-feedback-aside]')) return     // 对照窗里拖:焦点留在窗里(← / → 翻)
   const awaitDrag = !!sn.awaiting && t instanceof Element && !!t.closest('[data-feedback-await]')
   press = { x: e.clientX, y: e.clientY, focus: a, awaitDrag }
 }

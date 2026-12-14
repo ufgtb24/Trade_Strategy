@@ -2,6 +2,9 @@
 // - 写下的定义照原样多行显示(出处、会话加那几行原样);点 ✎ 打开一格,里面是现在的全文;
 // - Enter 换行,离开就存成一批(整条特征记录,别的字段照旧);和原来一样不存;清空就拿掉定义;Esc 放弃;
 // - 空着的特征照旧留一格写,离开就存。
+// - 只读显示里定义写到别的特征的名字画线(自动匹配),它自己的名字不画;点画线的字这一处退出(只多存 definition_exits,
+//   定义的字不动),点退出的字恢复(清单空了就不带这个键);改定义的格里不画线、没有退出(规格
+//   .scratch/feature-unification/spec.md 第 4 节末、D35;第 13 节「站上新平台的定义」「派发的定义里出现的『派发』」两行)。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -128,6 +131,72 @@ describe('特征定义格', () => {
     await ann.flushed()
     expect(fake.batches).toEqual([[{ kind: 'feature', id: 'w-pc-2', base: null,
       value: { id: 'w-pc-2', name: '放量', definition: '量比前 20 根均量大一倍\n只看当天' } }]])
+    w.unmount()
+  })
+})
+
+describe('只读显示里的画线与逐处 to text', () => {
+  const PLAT_DEF = '稳定到一个比之前稳定价位更高的价位'
+  beforeEach(() => {
+    fake.read.state.features.push({ id: 'w-pc-3', name: '稳定' }, { id: 'w-pc-4', name: '站上新平台', definition: PLAT_DEF })
+    fake.read.revs.feature['w-pc-4'] = 'pc-2#0'
+  })
+  const feats = (w: ReturnType<typeof mount>) => w.findAll('[data-testid="definition-feature"]')
+    .map(e => `${e.text()}:${e.attributes('data-feature')}:${e.attributes('data-state')}`)
+  const exits = (w: ReturnType<typeof mount>) => w.findAll('[data-testid="definition-exit"]').map(e => e.text())
+
+  it('站上新平台的定义写到「稳定」两处:两处都画线,字照原样;派发的定义里写到它自己的不画', async () => {
+    const plat = await mountFeature('w-pc-4')
+    expect(feats(plat.w)).toEqual(['稳定:稳定:auto_matched', '稳定:稳定:auto_matched'])
+    expect(plat.w.get('[data-testid="definition-text"]').element.textContent).toBe(PLAT_DEF)
+    expect(plat.w.get('[data-testid="definition-feature"]').attributes('title')).toContain('to text')
+    plat.w.unmount()
+    const dump = await mountFeature('w-pc-1')
+    expect(DEF).toContain('派发')
+    expect(feats(dump.w)).toEqual([])
+    dump.w.unmount()
+  })
+
+  it('点第一处:这一处退出、另一处照认,只多存 definition_exits、定义的字不动;点退出的字恢复,清单空了不带这个键', async () => {
+    const { ann, w, sync } = await mountFeature('w-pc-4')
+    await w.findAll('[data-testid="definition-feature"]')[0].trigger('click')
+    await ann.flushed()
+    const exit = { line: PLAT_DEF, line_nth: 0, text: '稳定', nth: 0 }
+    expect(fake.batches).toEqual([[{ kind: 'feature', id: 'w-pc-4', base: 'pc-2#0',
+      value: { id: 'w-pc-4', name: '站上新平台', definition: PLAT_DEF, definition_exits: [exit] } }]])
+    await sync()
+    expect(exits(w)).toEqual(['稳定'])
+    expect(feats(w)).toEqual(['稳定:稳定:auto_matched'])
+    expect(w.get('[data-testid="definition-exit"]').attributes('data-state')).toBe('exit')
+    expect(w.get('[data-testid="definition-text"]').element.textContent).toBe(PLAT_DEF)
+    expect(w.get('[data-testid="definition-text"]').findAll('span').map(e => e.text())).toEqual(['稳定', '稳定'])
+
+    await w.get('[data-testid="definition-exit"]').trigger('click')
+    await ann.flushed()
+    expect(fake.batches[1]).toEqual([{ kind: 'feature', id: 'w-pc-4', base: 'pc-batch-1#0',
+      value: { id: 'w-pc-4', name: '站上新平台', definition: PLAT_DEF } }])
+    await sync()
+    expect(exits(w)).toEqual([])
+    expect(feats(w)).toEqual(['稳定:稳定:auto_matched', '稳定:稳定:auto_matched'])
+    w.unmount()
+  })
+
+  it('改定义的格里不画线、没有退出;改完离开,退出照旧带着', async () => {
+    const { ann, w, sync } = await mountFeature('w-pc-4')
+    await w.findAll('[data-testid="definition-feature"]')[1].trigger('click')
+    await ann.flushed()
+    await sync()
+    await w.get('[data-testid="definition-edit"]').trigger('click')
+    expect(w.find('[data-testid="definition-input"]').exists()).toBe(true)
+    expect(w.findAll('[data-testid="definition-feature"]')).toEqual([])
+    expect(w.findAll('[data-testid="definition-exit"]')).toEqual([])
+    await w.get('[data-testid="definition-input"]').setValue(`${PLAT_DEF}\n都要有：`)
+    await w.get('[data-testid="definition-input"]').trigger('blur')
+    await ann.flushed()
+    expect(fake.batches[1][0].value).toEqual({ id: 'w-pc-4', name: '站上新平台', definition: `${PLAT_DEF}\n都要有：`,
+      definition_exits: [{ line: PLAT_DEF, line_nth: 0, text: '稳定', nth: 1 }] })
+    await sync()
+    expect(exits(w)).toEqual(['稳定'])
     w.unmount()
   })
 })

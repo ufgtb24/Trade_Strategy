@@ -1,0 +1,150 @@
+# 每个文件的命中行数
+## .scratch/feature-unification/scripts/01-hits-backend.txt
+    133 path2_web/annotation/ledger.py
+    118 path2_web/annotation/revision.py
+    109 path2_web/annotation/round_checks.py
+     78 path2_web/annotation/store.py
+     75 path2_web/annotation/feature_checks.py
+     39 path2_web/annotation/changes.py
+     37 path2_web/annotation/plan_marks.py
+     29 path2_web/annotation/feature_write.py
+     23 path2_web/annotation/heads.py
+     22 path2_web/annotation/membership.py
+     19 path2_web/mapping.py
+     15 path2_web/annotation/feature_definition.py
+      9 path2_web/annotation/standardized.py
+      8 path2_web/scan.py
+      8 path2_web/api.py
+      4 path2_web/eval_runner.py
+      3 path2_web/annotation/__init__.py
+      2 path2_web/peaks.py
+      1 path2_web/gate_collector.py
+      1 path2_web/diagnose.py
+      1 path2_web/app_run.py
+      1 path2_web/annotation/cut_check.py
+## .scratch/feature-unification/scripts/01-hits-mapping.txt
+      1 58
+      1 4
+      1 1
+## .scratch/feature-unification/scripts/01-hits-per-file.txt
+      1     133 path2_web/annotation/ledger.py
+      1     118 path2_web/annotation/revision.py
+      1     109 path2_web/annotation/round_checks.py
+      1      78 path2_web/annotation/store.py
+      1      75 path2_web/annotation/feature_checks.py
+      1      39 path2_web/annotation/changes.py
+      1      37 path2_web/annotation/plan_marks.py
+      1      29 path2_web/annotation/feature_write.py
+      1      23 path2_web/annotation/heads.py
+      1      22 path2_web/annotation/membership.py
+      1      19 path2_web/mapping.py
+      1      15 path2_web/annotation/feature_definition.py
+      1       9 path2_web/annotation/standardized.py
+      1       8 path2_web/scan.py
+      1       8 path2_web/api.py
+      1       4 path2_web/eval_runner.py
+      1       3 path2_web/annotation/__init__.py
+      1       2 path2_web/peaks.py
+      1       1 path2_web/gate_collector.py
+      1       1 path2_web/diagnose.py
+      1       1 path2_web/app_run.py
+      1       1 path2_web/annotation/cut_check.py
+      1       1 58
+      1       1 4
+      1       1 1
+## .scratch/feature-unification/scripts/01-hits-skill.txt
+     40 .claude/skills/annotation-round/scripts/feature_check.py
+     34 .claude/skills/annotation-round/scripts/write_feature_definition.py
+     34 .claude/skills/annotation-round/SKILL.md
+     28 .claude/skills/annotation-round/scripts/ledger.py
+     18 .claude/skills/annotation-round/references/market-behavior.md
+     18 .claude/skills/annotation-round/references/checklist.md
+     16 .claude/skills/annotation-round/references/ledger.md
+     15 .claude/skills/annotation-round/references/between-rounds.md
+     14 .claude/skills/annotation-round/references/line-heads.md
+     11 .claude/skills/annotation-round/references/writing-app.md
+      6 .claude/skills/annotation-round/references/reading-feedback.md
+      3 .claude/skills/annotation-round/scripts/cutoff_chart.py
+      2 .claude/skills/annotation-round/scripts/check.py
+      1 .claude/skills/annotation-round/scripts/write_definition.py
+      1 .claude/skills/annotation-round/scripts/look.py
+      1 .claude/skills/annotation-round/references/resume.md
+## .scratch/feature-unification/scripts/01-hits-ui.txt
+    230 path2_web_ui/src/components/LinesEditor.vue
+    142 path2_web_ui/src/components/FeedbackPage.vue
+    112 path2_web_ui/src/annotate/atomText.ts
+     97 path2_web_ui/src/annotate/model.ts
+     95 path2_web_ui/src/annotate/hints.ts
+     87 path2_web_ui/src/stores/annotation.ts
+     73 path2_web_ui/src/annotate/atomToText.ts
+     51 path2_web_ui/src/annotate/draftLines.ts
+     50 path2_web_ui/src/components/FeaturesPanel.vue
+     50 path2_web_ui/src/components/BoxPanel.vue
+     47 path2_web_ui/src/components/FeedbackPanel.vue
+     44 path2_web_ui/src/annotate/grouping.ts
+     38 path2_web_ui/src/components/KlineChart.vue
+     37 path2_web_ui/src/components/AnnotationNotices.vue
+     35 path2_web_ui/src/components/AtomPeek.vue
+     34 path2_web_ui/src/annotate/feedback.ts
+     33 path2_web_ui/src/stores/lineDraft.ts
+     28 path2_web_ui/src/stores/feedback.ts
+     26 path2_web_ui/src/annotate/sharedLines.ts
+     24 path2_web_ui/src/annotate/atomPeek.ts
+     23 path2_web_ui/src/render/chart.ts
+     19 path2_web_ui/src/components/FeatureBlockView.vue
+     16 path2_web_ui/src/stores/atomPeek.ts
+     16 path2_web_ui/src/stores/atomLocate.ts
+     16 path2_web_ui/src/annotate/membership.ts
+     16 path2_web_ui/src/annotate/editHistory.ts
+     15 path2_web_ui/src/components/ScanResultDialog.vue
+     15 path2_web_ui/src/components/DefinitionField.vue
+     13 path2_web_ui/src/components/annotateGestures.ts
+     13 path2_web_ui/src/components/PatternPanel.vue
+     12 path2_web_ui/src/stores/compare.ts
+     12 path2_web_ui/src/render/annotateLanes.ts
+     12 path2_web_ui/src/api.ts
+     11 path2_web_ui/src/components/SamplePanel.vue
+     10 path2_web_ui/src/render/peekChart.ts
+     10 path2_web_ui/src/components/FinderList.vue
+      8 path2_web_ui/src/stores/sampleNote.ts
+      8 path2_web_ui/src/stores/bandCut.ts
+      8 path2_web_ui/src/render/compareLayout.ts
+      8 path2_web_ui/src/components/SidebarResultList.vue
+      8 path2_web_ui/src/annotate/lineHeads.ts
+      6 path2_web_ui/src/components/ResizableDivider.vue
+      6 path2_web_ui/src/components/AnnotationSidebar.vue
+      5 path2_web_ui/src/stores/itemCollapse.ts
+      5 path2_web_ui/src/components/useFloatingPanel.ts
+      5 path2_web_ui/src/components/ChartArea.vue
+      5 path2_web_ui/src/annotate/samples.ts
+      4 path2_web_ui/src/stores/scan.ts
+      4 path2_web_ui/src/render/feedbackStrip.ts
+      4 path2_web_ui/src/components/WorkingCopyDrawer.vue
+      4 path2_web_ui/src/components/PeekChart.vue
+      4 path2_web_ui/src/components/MemberChain.vue
+      4 path2_web_ui/src/components/ColumnEdge.vue
+      4 path2_web_ui/src/annotate/headCuts.ts
+      4 path2_web_ui/src/annotate/copyRef.ts
+      3 path2_web_ui/src/types.ts
+      3 path2_web_ui/src/annotate/escLayers.ts
+      2 path2_web_ui/src/stores/openDrafts.ts
+      2 path2_web_ui/src/render/visible.ts
+      2 path2_web_ui/src/render/selSnapshot.ts
+      2 path2_web_ui/src/components/WalkStatusBar.vue
+      2 path2_web_ui/src/components/PairListCard.vue
+      2 path2_web_ui/src/components/DetailSidebar.vue
+      2 path2_web_ui/src/components/BoxName.vue
+      1 path2_web_ui/src/stores/view.ts
+      1 path2_web_ui/src/stores/lastView.ts
+      1 path2_web_ui/src/stores/directLinks.ts
+      1 path2_web_ui/src/stores/copyRef.ts
+      1 path2_web_ui/src/stores/appLink.ts
+      1 path2_web_ui/src/render/subGeometry.ts
+      1 path2_web_ui/src/render/stretchBars.ts
+      1 path2_web_ui/src/render/selHighlight.ts
+      1 path2_web_ui/src/render/fold.ts
+      1 path2_web_ui/src/render/cutBars.ts
+      1 path2_web_ui/src/components/pressKeep.ts
+      1 path2_web_ui/src/components/CutPanel.vue
+      1 path2_web_ui/src/components/App.vue
+      1 path2_web_ui/src/annotate/cutBars.ts

@@ -1,34 +1,12 @@
 import { test, expect } from '@playwright/test'
-import { gotoScanTier } from './scanTier'
+import { NEW_STEP_SEED, openSmallScan, smallScanName, useSeedScan } from './smallScan'
 
-// 前提:后端在 localhost:8000 在线;已有一次命中扫描(或本测试触发扫描)。
-// 复用 flow.spec.ts 的 ensureScanLoaded 辅助模式(e2e 允许小重复)。
-
-async function openScanDialogAndSelectAll(page: any) {
-  await page.getByRole('button', { name: /扫描 ⚙/ }).click()
-  await expect(page.locator('.pattern-list li').first()).toBeVisible({ timeout: 10_000 })
-  await page.locator('.backdrop').getByRole('button', { name: '全选' }).click()
-}
+// 种子:在自己的临时后端上经接口现扫 new_step 的两只股票(./smallScan.ts 的 NEW_STEP_SEED,为什么只扫几只、没命中为什么
+// 要报清楚见那里的说明),整个文件共用一次;要至少一只有 hit(结果文件只收有 hit 的股票,左栏扫描列表才有股票可搜)。
+const seed = useSeedScan(NEW_STEP_SEED, smallScanName('symbol_search'), 1)
 
 async function ensureScanLoaded(page: any) {
-  await gotoScanTier(page)
-  await page.getByRole('button', { name: /打开历史/ }).click()
-  // 历史列表异步加载:先等 Loading 态清空,再读 rowCount,避免读到过渡态误判 0 行
-  await expect(page.locator('.state', { hasText: 'Loading' })).toHaveCount(0, { timeout: 15_000 })
-  await expect(page.locator('.file-list, .state')).toBeVisible({ timeout: 5_000 })
-  const rowCount = await page.locator('.file-list tbody tr').count()
-  if (rowCount === 0) {
-    await page.getByRole('button', { name: 'Cancel' }).click()
-    await expect(page.locator('.backdrop')).not.toBeVisible()
-    await openScanDialogAndSelectAll(page)
-    await page.getByRole('button', { name: /开始扫描/ }).click()
-    await expect(page.locator('.done')).toBeVisible({ timeout: 180_000 })
-    await page.getByRole('button', { name: /打开历史/ }).click()
-    await expect(page.locator('.state', { hasText: 'Loading' })).toHaveCount(0, { timeout: 15_000 })
-    await expect(page.locator('.file-list')).toBeVisible({ timeout: 5_000 })
-  }
-  await page.locator('.file-list tbody tr').first().click()
-  await page.getByRole('button', { name: /^Open$/ }).click()
+  await openSmallScan(page, seed.name)
   await expect(page.getByTestId('scan-side').locator('[data-symbol]').first()).toBeVisible({ timeout: 30_000 })
 }
 

@@ -22,10 +22,13 @@
  *   见到的段的外包络,和这一块见到的段的外包络共用至少一根 K 线(sameCut)。只按日期认,不看 pattern、不看 app
  *   版本(同存储的身份规矩);不用 ref 认:同一次形状里几组点事件(各个 bo)共用同一段基准 event 起止,按 ref 认会
  *   把几组认成一份;
- * - 补认(见到的段为空,isAdd):它说的是「这次形状上还该有一个」,不绑事件组,不按日期认,按形状认(sameAdd):
- *   node 相同,且它的 ref 和这一块的 ref 共用 K 线(两边都没有 ref 也算)。没有事件的块 ref 取这一处存下的第一段
- *   基准 event 起止,这一处没存时退到这里基准 node 的事件起止(./lineHeads.ts),所以 none 块上补的认得回来;
- *   不带日期的补认也认得回来。一块所以至少能同时对着两份:拨过 / 认可 / 否认的那一份,和一份补认。
+ * - 补认(见到的段为空,isAdd):它说的是「这里该有一个」,不绑事件组,不按日期认(sameAdd):node 相同,且下面
+ *   两条满足一条——按形状认:它的 ref 和这一块的 ref 都有、共用 K 线(同一次形状;没有事件的块 ref 取这一处存下的
+ *   第一段基准 event 起止,这一处没存时退到这里基准 node 的事件起止,./lineHeads.ts);按样本日认:块所在的这一处是
+ *   样本、样本日就是补认记下的 sample_date(说它的那一处;新补的补认都在正样本上,记下它的样本日)。只有一边有
+ *   ref、或两边都没有,又不是说它的那一处时不算:同一只股票上几个 app 什么都没认出的正样本各说各的;app 后来认出了
+ *   形状、块重取后带上 ref,说它的那个样本照样认得回、点得掉。不带日期的补认也认得回来。一块所以至少能同时对着
+ *   两份:拨过 / 认可 / 否认的那一份,和一份补认。
  * 存储只按用户那段相交拦第二份;拨到和另一份相交时由 clashingNodes 先在面板里拦下。
  *
  * 否认、补认(spec 第 2 节「认可、否认、补认」):否认只有「这里根本不该有」一种意思,存成带 deny、不带起止的那一份
@@ -50,9 +53,7 @@ export const SHIFT_STEP = 5
 
 /**
  * 面板里的一份切法草稿:对着一份已有的切法记录(id、base 是打开面板后第一次动它时的那份)或新的一份
- * (id、base 为 null)。node、seen、ver、ref 取自最后一次拨它的那一块;start、end 是动过的头(认可的那一头也在这里);
- * withdrawn 是 `to stretch` 撤回了它(两头回到没动):之后行首上拿掉这个 node,撤回照样算数(存时删掉已有的那份),
- * 再在同一块上拨就不再带它。
+ * (id、base 为 null)。node、seen、ver、ref 取自最后一次拨它的那一块;start、end 是动过的头(认可的那一头也在这里)。
  */
 export interface CutDraft {
   id: string | null
@@ -65,10 +66,10 @@ export interface CutDraft {
   end?: string
   /** 否认:这里根本不该有(不带起止) */
   deny?: true
-  /** 补认:还该有一个(seen 为空;起止都带或都不带) */
+  /** 补认:这里该有一个(seen 为空;起止都带或都不带) */
   add?: true
-  /** `to stretch` 撤回了它 */
-  withdrawn?: true
+  /** 补认记下的样本日:说它的那个正样本的样本日(新补时记下;不带的是旧形状) */
+  sample_date?: string
 }
 
 /** 一头动过的值(没动的不带)。 */
@@ -97,11 +98,9 @@ export interface AddView { on: boolean; start: string | null; end: string | null
  * - groups:这一处这个 node 有几组事件(取不到为 0),group:这一块绑的是第几组(从 0 起;对不上为 -1);
  * - tag:`≠app` 的悬停两版(tagTitle),不挂为 null;
  * - buy:买点 node(只能挂、不能拨,悬停指向正样本);from:见到的段从哪来(块存下的 seen_from,空白为 null);
- * - deny:对着的是不是否认(没有事件的块、买点 node 不能否认,为 null);add:补认的样子(买点 node 不给,为 null);
- * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node);
- * - toStretch:`to stretch`(把拨出的段搬成这一行的现象时段、撤回那份切法):对着一份拨过或认可过的切法时为 true;
- *   这一行已有现象时段(先拿掉才能搬)、或那段起止颠倒时为 false;不给这个控件(装编辑器的一方不挂现象时段,如正样本;
- *   没拨过、否认、补认、买点 node)时为 null。
+ * - deny:对着的是不是否认(没有事件的块、买点 node 不能否认,为 null);add:补认的样子(只给装编辑器的一方能补认的
+ *   none 块和已经对着一份补认的块,别的块、买点 node 为 null;stores/lineDraft.ts 的 showsAdd);
+ * - editable:否认、补认点不点得了(有这只股票这一次的现算结果、不是买点 node)。
  */
 export interface HeadView {
   dialable: boolean
@@ -116,7 +115,6 @@ export interface HeadView {
   deny: boolean | null
   add: AddView | null
   editable: boolean
-  toStretch: boolean | null
 }
 
 /** 几段日期的外包络;没有段为 null。 */
@@ -269,25 +267,31 @@ export function sameCut(c: Pick<AnnCut, 'node' | 'seen' | 'start' | 'end' | 'den
   return (!!user && overlaps(user, h)) || (!!was && overlaps(was, h))
 }
 
-/** 两份 ref(这次形状的基准 event 起止)算不算同一次形状:都有时共用 K 线,都没有也算。 */
+/** 两份 ref(这次形状的基准 event 起止)算不算同一次形状:两边都有、共用 K 线。 */
 export const sameRef = (a: readonly [string, string] | undefined, b: readonly [string, string] | undefined): boolean =>
-  (a && b ? overlaps(a, b) : !a && !b)
+  !!a && !!b && overlaps(a, b)
 
-/** 一份补认(或补认的草稿)和一块对不对得上:node 相同,ref 是同一次形状(sameRef)。 */
-export function sameAdd(c: Pick<AnnCut, 'node' | 'seen' | 'ref'>, node: string,
-                        ref: readonly [string, string] | undefined): boolean {
-  return isAdd(c) && c.node === node && sameRef(c.ref, ref)
+/**
+ * 一份补认(或补认的草稿)和一块对不对得上:node 相同,且 ref 是同一次形状(sameRef),或块所在的这一处就是补认记下的
+ * 样本日。day 是这一处是哪一天:样本是样本日;反馈、副图 band 上起的不是一天,为 null(后端 heads.record_day)。
+ */
+export function sameAdd(c: Pick<AnnCut, 'node' | 'seen' | 'ref' | 'sample_date'>, node: string,
+                        ref: readonly [string, string] | undefined, day: string | null): boolean {
+  return isAdd(c) && c.node === node && (sameRef(c.ref, ref) || (day !== null && c.sample_date === day))
 }
 
-/** 一块对着这份记录没有(哪一种都算:补认按 sameAdd,其余按 sameCut)。 */
-export function blockHasCut(c: Pick<AnnCut, 'node' | 'seen' | 'start' | 'end' | 'deny' | 'add' | 'ref'>,
-                            b: { node: string; seen: readonly (readonly [string, string])[]; ref?: readonly [string, string] }): boolean {
-  return isAdd(c) ? sameAdd(c, b.node, b.ref) : sameCut(c, b.node, b.seen)
+/** 一块对着这份记录没有(哪一种都算:补认按 sameAdd,其余按 sameCut);day 是块所在的这一处是哪一天(同 sameAdd)。 */
+export function blockHasCut(c: Pick<AnnCut, 'node' | 'seen' | 'start' | 'end' | 'deny' | 'add' | 'ref' | 'sample_date'>,
+                            b: { node: string; seen: readonly (readonly [string, string])[]; ref?: readonly [string, string] },
+                            day: string | null): boolean {
+  return isAdd(c) ? sameAdd(c, b.node, b.ref, day) : sameCut(c, b.node, b.seen)
 }
 
-/** 一条反馈的行首挂着的 node 对得上的切法记录(删反馈时提示「切法记录留着」用)。cuts 已按股票、app 筛好。 */
-export function cutsOfLines(cuts: readonly AnnCut[], lines: readonly { nodes?: readonly AnnLineNode[] }[]): AnnCut[] {
-  return cuts.filter(c => lines.some(l => (l.nodes ?? []).some(b => blockHasCut(c, b))))
+/** 一条记录的行首挂着的 node 对得上的切法记录(删反馈时提示「切法记录留着」用)。cuts 已按股票、app 筛好;day 是
+ *  这条记录这一处是哪一天(同 sameAdd;反馈为 null)。 */
+export function cutsOfLines(cuts: readonly AnnCut[], lines: readonly { nodes?: readonly AnnLineNode[] }[],
+                            day: string | null): AnnCut[] {
+  return cuts.filter(c => lines.some(l => (l.nodes ?? []).some(b => blockHasCut(c, b, day))))
 }
 
 /** 草稿两头都没动(拨过、认可过的那种;存的时候已有的那份就删掉)。 */

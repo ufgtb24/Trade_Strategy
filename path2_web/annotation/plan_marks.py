@@ -21,6 +21,10 @@
                                                    原话必须用「」括,同账本里那句)
     <!-- @defer N: <理由> -->                         第 N 条延到下一轮(超出一轮题数上限等)
     <!-- @withdraw legacy:K: <理由> -->               上一份报告「下一轮要问你的」第 K 条不再成立,撤掉
+    <!-- @only cut|tuning -->                         这一轮是只做一件事的一轮(只改切法 / 只调参);全文至多一个。
+                                                   升级计数跳过这一轮的报告
+    <!-- @unchecked N: <理由> -->                     第 N 条出题前没核对(核对或逐天判读缺了、app 已改过、核不了
+                                                   清单里那一版);只认第一段与第二段答了的条,app 改过时才认
     <!-- @outbound -->                                出局清单块开始(全文恰好一个;没有回不来的写法也要写,块里留空)
     <!-- @out <名字>: definition 「<定义原话>」 -->     一处回不来的写法,撑着它的是 pattern 定义里的这句原话
     <!-- @out <名字>: ledger <where> -->              撑着它的是账本里 where 为这个的那一行(那一行要有固定句)
@@ -28,30 +32,35 @@
     <!-- @end -->                                     出局清单块结束
 
 answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的序号(题只出第二段);days、redefined 点名的
-反馈必须在第 N 条的 @covers 里。代码块(``` 围起来的几行)里的标记不解析,段名也不认。
+反馈必须在第 N 条的 @covers 里(逐天题写 unjudged:<反馈编号> 也算);同一条不能既有 @defer 又有回答。代码块(``` 围起来的几行)里的标记不解析,段名也不认。
 
 编号的写法(@covers、@answer 里用)
 ---------------------------------
 - 反馈 f-<机器>-<n>、样本 s-<机器>-<n>、特征 w-<机器>-<n>(就是摘要里的编号);
 - 账本里的待办行(pending 行):`pending:<那一行的 where>`;
 - 上一份报告「下一轮要问你的」第 K 条(摘要里的遗留题号):`legacy:K`;
-- 该升级的 issue:`escalate:<issue 名>`(issue 名同摘要:带 issue 值的写 issue 值,如 i-pc-1;不带的写它那一处的
-  反馈编号);
+- 该升级的组:`escalate:<组名>`(组名同摘要「升级」:旧写法的反馈是 issue 名——带 issue 值的写 issue 值,如 i-pc-1,
+  不带的写它那一处的反馈编号;一行一行写的是特征组的特征编号 w-…、共享的一行的共享标识,或 `<反馈编号>/<行号>`);
 - 抽看(看你没标过的股票)答「不是」的买点:`pool:<股票>/<YYYY-MM-DD>`;
+- 同一次形状上有还没评日子的反馈,它的逐天题:`unjudged:<反馈编号>`(只写在那道逐天题的条上;这条反馈本身的编号照常
+  另要去处。出题前的检查据此认哪几条是这一轮要问的逐天题,要先判读);
 - 出局清单里要问的那一处:`out:<出局清单里的名字>`;
 - 提到特征名、却没引它任何一条的条件(摘要「提到特征名、没引它任何一条的条件」那一节):`cite:<where>/<特征编号>`;
 - 旧写法(不带 lines)记录 note 的第 K 行(note 有几行时,每一行另要一个去处;行号见下「note 的行」):
   `line:<记录编号>/<K>`,记录编号是反馈 f-… 或样本 s-…;
-- 一行一行写的记录(带 lines;行号就是 lines 的下标,从 1 起,同摘要「逐行的行首」):
-  - 第 K 行里第 A 个原子(按这一行里出现的先后,同一个原子出现几次就占几个号):`atom:<记录编号>/<K>/<A>`;
-  - 一个原子在这一轮里的全部出现处(反馈、盲看标记、样本都算),一次覆盖:`atom-group:<原子的字>`;
-  - 第 K 行里原子之外的字(去掉标点、空白后还剩字的才要):`text:<记录编号>/<K>`;
+- 原话里的引用(一行一行写的和旧写法都有;行号同上,一行一行写的就是 lines 的下标,从 1 起,同摘要「逐行的行首」):
+  - 第 K 行里第 N 处引用(主动引用、自动匹配一起按位置数,没接上的主动引用也占号,退出的不占号;号同摘要「逐行的
+    行首」「按特征分组」):`mention:<记录编号>/<K>/<N>`;
+  - 一个特征在这一轮里被引用的全部各处(反馈、盲看标记、正样本的原话都算),一次覆盖:`feature-group:<特征编号>`;
+    没接上的主动引用(没有特征编号)不进任何特征组,只能逐处写 mention:;
+- 一行一行写的记录:
+  - 第 K 行里引用之外的字(去掉标点、空白后还剩字的才要):`text:<记录编号>/<K>`;
   - 第 K 行行首挂的现象时段:`stretch:<记录编号>/<K>`;
 - 切法记录(按记录编号 c-…,不论挂没挂反馈、样本):拨过或认可的 `cut:<编号>`,否认 `deny:<编号>`,补认 `add:<编号>`
   (前缀要和那份记录的种类对上)。
-`atom:` 两用,看后面跟什么:跟 `<记录编号>/<K>/<A>` 是上面那一处原子;组名(升级、各组的名字)里的 `atom:<原子的字>`
-只出现在 `escalate:` 后面(`escalate:atom:<原子的字>`)。原子的字、组名里有空格、逗号、顿号时,把它用「」括起来
-(`atom-group:「放量、滞涨」`、`escalate:atom:「放量、滞涨」`):解析时「」里面不切开,随后去掉这对「」。
+按原子写的旧写法 `atom:<记录编号>/<K>/<A>`、`atom-group:<原子的字>`、`escalate:atom:<原子的字>` 不再收
+(.scratch/feature-unification/spec.md agent 默认 D27),写了就报认不出、说明换成哪种。组名里有空格、逗号、顿号时,
+把它用「」括起来(`escalate:「…」`):解析时「」里面不切开,随后去掉这对「」。
 出局清单里的名字是会话起的短名(通常就是 where 名,如 plateau.new_hold;detector 的截断写 node 名加短名)。
 
 note 的行(note_lines、old_note_lines、line_problem、line_mark、line_token;处理清单的 line: 编号、账本里记的读法、
@@ -59,8 +68,8 @@ note 的行(note_lines、old_note_lines、line_problem、line_mark、line_token;
 --------------------------------------------------------------------------------------------------------
 note 按换行拆开,第 K 行就是第 K 段(从 1 起;只有空白的行也占一个号,但不算一行话、不要求去处)。不认用户自己写
 的「1.」「2.」:有的 note 没写编号。行号与标准化后一行一行的写法(lines)的下标一致:旧 note 只在已有的换行处拆。
-要逐行给去处的只有旧写法(不带 lines)里有字的行不止一行的 note(old_note_lines);一行一行写的新写法按原子与原子之外
-的字核(has_words),单行 note 由记录编号本身覆盖。
+要逐行给去处的只有旧写法(不带 lines)里有字的行不止一行的 note(old_note_lines);一行一行写的新写法按引用与引用之外
+的字核(has_words),单行 note 由记录编号本身覆盖;两种写法里的引用都另要逐处的去处。
 line_mark 是一行字的短指纹(去掉首尾空白后的 sha1 前 6 位):账本里的读法连同它记下,那一行的字后来改了,摘要据此
 看得出这条读法指的已不是原来那句。
 
@@ -72,6 +81,8 @@ line_mark 是一行字的短指纹(去掉首尾空白后的 sha1 前 6 位):账�
 - days:[DaysAnswer(item, feedback, verdict 'upheld'/'cleared', days 日期元组, line)];
 - redefined:[Redefined(item, feedback 反馈编号元组, said 原话, line)];
 - deferred:{序号: Defer(item, reason, line)};withdrawn:{K: Withdraw(legacy, reason, line)};
+- only:只做一件事的一轮是哪一件('cut' / 'tuning'),不是这种轮次为 None;
+- unchecked:{序号: Defer(item, reason, line)}:写明出题前没核过的条(app 改过之后才发现缺核对);
 - outbound:[OutEntry(name, kind 'definition'/'ledger'/'none', quote, where, note, line)];
 - 方法 covering(编号) → 覆盖它的 Item 列表;answered(序号) → 第 N 题有没有回答(answer / days / redefined 任一)。
 行号从 1 起。
@@ -103,10 +114,15 @@ _RID = re.compile(r"^[fs]-[^\s,，、:：/]+-\d+$")
 _DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _CID = re.compile(r"^c-[^\s,，、:：/]+-\d+$")
 CUT_PREFIXES = ("cut", "deny", "add")     # 切法记录的编号前缀:就是它的种类名(heads.cut_form)
-_TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<组名>、pool:<股票>/<日期>、"
+FEATURE_GROUP = "feature-group"           # 一个特征被引用的全部各处一次覆盖的编号前缀
+ONLY_KINDS = ("cut", "tuning")             # @only 的两种:只改切法 / 只调参
+UNJUDGED = "unjudged"                     # 逐天题的编号前缀:unjudged:<反馈编号>,这一条是这条反馈的逐天题
+_TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<组名>、pool:<股票>/<日期>、unjudged:<反馈编号>、"
                 "out:<出局清单里的名字>、cite:<where>/<特征编号>、line:<记录编号>/<行号>、"
-                "atom:<记录编号>/<行号>/<第几个原子>、atom-group:<原子的字>、text:<记录编号>/<行号>、"
+                "mention:<记录编号>/<行号>/<第几处引用>、feature-group:<特征编号>、text:<记录编号>/<行号>、"
                 "stretch:<记录编号>/<行号>、cut: / deny: / add:<切法记录编号>")
+_OLD_ATOM = ("按原子写的旧写法不再收:一处引用写 mention:<记录编号>/<行号>/<第几处引用>(号照摘要「逐行的行首」),"
+             "一个特征的全部各处写 feature-group:<特征编号>,升级的组写 escalate:<组名>(特征组的组名是特征编号)")
 _TOKEN = re.compile(r"(?:「[^」]*」|[^\s,，、「])+")
 
 
@@ -185,6 +201,8 @@ class PlanMarks:
     deferred: dict = field(default_factory=dict)
     withdrawn: dict = field(default_factory=dict)
     outbound: list = field(default_factory=list)
+    only: Optional[str] = None
+    unchecked: dict = field(default_factory=dict)
 
     def covering(self, token: str) -> list:
         """覆盖这个编号的各条(按序号)。"""
@@ -213,8 +231,12 @@ def token_problem(token: str) -> Optional[str]:
     if _ID.match(token):
         return None
     kind, sep, rest = token.partition(":")
+    if kind in ("atom", "atom-group") or (kind == "escalate" and rest.startswith("atom:")):
+        return f"认不出的编号 {token!r}:{_OLD_ATOM}"
     if sep and rest:
         if kind in ("pending", "escalate", "out"):
+            return None
+        if kind == UNJUDGED and _FID.match(rest):
             return None
         if kind == "legacy" and rest.isdigit() and int(rest) > 0:
             return None
@@ -228,9 +250,9 @@ def token_problem(token: str) -> Optional[str]:
                 return None
         if kind == "line" and line_address(token) is not None:
             return None
-        if kind in ("atom", "text", "stretch") and line_address(token, kind) is not None:
+        if kind in ("mention", "text", "stretch") and line_address(token, kind) is not None:
             return None
-        if kind == "atom-group":
+        if kind == FEATURE_GROUP and _ID.match(rest) and rest.startswith("w-"):
             return None
         if kind in CUT_PREFIXES and _CID.match(rest):
             return None
@@ -244,24 +266,24 @@ def line_token(rid: str, k) -> str:
 
 def line_address(token: str, kind: str = "line"):
     """一行(或一行里的一处)的编号拆开:kind 是 line / text / stretch 时 `<kind>:<记录编号>/<K>` → (记录编号, K);
-    kind 是 atom 时 `atom:<记录编号>/<K>/<A>` → (记录编号, K, A)。前缀不是 kind、或写法不对(记录编号是 f-… 或 s-…,
-    K、A 要是正整数)返回 None。"""
+    kind 是 mention 时 `mention:<记录编号>/<K>/<N>` → (记录编号, K, N)。前缀不是 kind、或写法不对(记录编号是 f-… 或
+    s-…,K、N 要是正整数)返回 None。"""
     head, sep, rest = token.partition(":")
     parts = rest.split("/")
-    want = 3 if kind == "atom" else 2
+    want = 3 if kind == "mention" else 2
     if (head == kind and sep and len(parts) == want and _RID.match(parts[0])
             and all(x.isdigit() and int(x) > 0 for x in parts[1:])):
         return (parts[0], *map(int, parts[1:]))
     return None
 
 
-def atom_token(rid: str, k: int, a: int) -> str:
-    """记录 rid 第 k 行第 a 个原子在处理清单里的编号。"""
-    return f"atom:{rid}/{k}/{a}"
+def mention_token(rid: str, k: int, n: int) -> str:
+    """记录 rid 第 k 行第 n 处引用在处理清单里的编号(n 同 feature_checks.Place.n)。"""
+    return f"mention:{rid}/{k}/{n}"
 
 
 def text_token(rid: str, k: int) -> str:
-    """记录 rid 第 k 行原子之外的字在处理清单里的编号。"""
+    """记录 rid 第 k 行引用之外的字在处理清单里的编号。"""
     return f"text:{rid}/{k}"
 
 
@@ -270,15 +292,18 @@ def stretch_token(rid: str, k: int) -> str:
     return f"stretch:{rid}/{k}"
 
 
-def group_token(atom: str) -> str:
-    """一个原子在这一轮全部出现处的编号 `atom-group:<原子的字>`(字里有空格、逗号、顿号时用「」括起来,解析时去掉)。"""
-    return f"atom-group:{_quoted(atom)}"
+def feature_group_token(fid: str) -> str:
+    """一个特征在这一轮被引用的全部各处的编号 `feature-group:<特征编号>`。"""
+    return f"{FEATURE_GROUP}:{fid}"
+
+
+def unjudged_token(fid: str) -> str:
+    """反馈 fid 的逐天题在处理清单里的编号:`unjudged:<反馈编号>`。"""
+    return f"{UNJUDGED}:{fid}"
 
 
 def escalate_token(group: str) -> str:
     """升级的组在处理清单里的编号 `escalate:<组名>`(组名里有空格、逗号、顿号时用「」括起来)。"""
-    if group.startswith("atom:"):
-        return f"escalate:atom:{_quoted(group[5:])}"
     return f"escalate:{_quoted(group)}"
 
 
@@ -295,7 +320,7 @@ def _quoted(text: str) -> str:
 
 
 def has_words(text: Optional[str]) -> bool:
-    """一段字去掉标点、空白后还剩不剩字(一行原话里原子之外的字只剩标点、空白时,不另要去处)。"""
+    """一段字去掉标点、空白后还剩不剩字(一行原话里引用之外的字只剩标点、空白时,不另要去处)。"""
     return any(not ch.isspace() and not unicodedata.category(ch).startswith("P") for ch in text or "")
 
 
@@ -420,8 +445,17 @@ def parse_plan(text: str) -> PlanMarks:
             else:
                 out.withdrawn[int(w.group(1))] = Withdraw(int(w.group(1)), w.group(2).strip(), ln)
             continue
-        if kw not in ("covers", "answer", "days", "redefined", "defer"):
-            err(ln, f"认不出的标记 @{kw}(只有 covers、answer、days、redefined、defer、withdraw、outbound、out、end)")
+        if kw == "only":
+            if rest.strip() not in ONLY_KINDS:
+                err(ln, f"只做一件事的一轮写 <!-- @only {' 或 '.join(ONLY_KINDS)} -->")
+            elif out.only is not None:
+                err(ln, "@only 只能写一个")
+            else:
+                out.only = rest.strip()
+            continue
+        if kw not in ("covers", "answer", "days", "redefined", "defer", "unchecked"):
+            err(ln, f"认不出的标记 @{kw}(只有 covers、answer、days、redefined、defer、unchecked、withdraw、only、outbound、"
+                    "out、end)")
             continue
         num = _NUM.match(rest)
         if not num:
@@ -445,7 +479,8 @@ def parse_plan(text: str) -> PlanMarks:
             if not bad:
                 out.items[n] = Item(n, section, tuple(tokens), ln)
             continue
-        pending_refs.append((kw, n, ln))
+        if kw != "unchecked":          # @unchecked 也写在第一段的条上,另核(见下)
+            pending_refs.append((kw, n, ln))
         if kw == "answer":
             left, arrow, choice = body.partition("=>")
             tokens = _split(left)
@@ -489,6 +524,13 @@ def parse_plan(text: str) -> PlanMarks:
                 err(ln, f"第 {n} 条的 @defer 写了两次")
             else:
                 out.deferred[n] = Defer(n, body, ln)
+        elif kw == "unchecked":
+            if not body:
+                err(ln, f"第 {n} 条出题前没核过要写理由")
+            elif n in out.unchecked:
+                err(ln, f"第 {n} 条的 @unchecked 写了两次")
+            else:
+                out.unchecked[n] = Defer(n, body, ln)
 
     if in_block:
         errs.append("全文:出局清单块没有 @end")
@@ -509,9 +551,20 @@ def parse_plan(text: str) -> PlanMarks:
     for kw, n, fids, ln in [("days", d.item, (d.feedback,), d.line) for d in out.days] + \
             [("redefined", r.item, r.feedback, r.line) for r in out.redefined]:
         it = out.items.get(n)
-        missing = [f for f in fids if it is not None and f not in it.tokens]
+        missing = [f for f in fids if it is not None and f not in it.tokens and unjudged_token(f) not in it.tokens]
         if missing:
             err(ln, f"@{kw} 点名的 {', '.join(missing)} 不在第 {n} 条的 @covers 里")
+    for n, u in sorted(out.unchecked.items()):
+        it = out.items.get(n)
+        if it is None:
+            err(u.line, f"@unchecked 指的第 {n} 条没有 @covers 标记")
+        elif not (it.section == 1 or (it.section == 2 and out.answered(n))):
+            err(u.line, f"@unchecked 只写在第一段的条、第二段答了的条上(第 {n} 条在第{'一二三'[it.section - 1]}段"
+                        f"{'、还没有回答' if it.section == 2 else ''})")
+    for n in sorted(out.deferred):
+        if out.answered(n):
+            err(out.deferred[n].line, f"第 {n} 条既写了 @defer 又有回答(@answer / @days / @redefined):问了就记回答、去掉 @defer,"
+                                      "没问才写 @defer")
     clash = {}
     for d in out.days:
         for day in d.days:
@@ -547,6 +600,39 @@ def _out(rest: str, ln: int, err) -> Optional[OutEntry]:
         return OutEntry(name, "none", None, None, arg or None, ln)
     err(ln, f"{name}:撑着它的只能是 definition / ledger / none(这里是 {kind!r})")
     return None
+
+
+# ───────────────────────── 第 N 条的正文与摘要值(出题前的事实核对用) ─────────────────────────
+_XREF = re.compile(r"第\s*\d+\s*[条题]")       # 「第 M 条」「第 M 题」这类交叉引用:清单重排编号不该让核对作废
+_LEAD_NUM = re.compile(r"^\d+\s*[.、．)]\s*")    # 这一条行首的序号
+_ANY_MARK = re.compile(r"^<!--.*-->$")
+
+
+def item_text(text: str, marks: PlanMarks, number: int) -> Optional[str]:
+    """清单第 number 条的正文:从上一个界(上一条的 @covers、段名行、Markdown 标题行)之后,到这一条的 @covers 之前,
+    去掉注释行(标记行)。这一条不存在时为 None。题答完补的 @answer 之类写在 @covers 之后,不算正文。"""
+    it = marks.items.get(number)
+    if it is None:
+        return None
+    lines = text.split("\n")
+    bounds = {x.line for x in marks.items.values()} | set(marks.sections.values())
+    bounds |= {ln for ln, raw in enumerate(lines, 1) if _HEADING.match(raw.strip())}
+    start = max((b for b in bounds if b < it.line), default=0)
+    body = [lines[k - 1] for k in range(start + 1, it.line) if not _ANY_MARK.match(lines[k - 1].strip())]
+    return "\n".join(body).strip("\n")
+
+
+def item_stamp(body: str) -> str:
+    """一条正文的摘要值(出题前的事实核对拿它认「核的就是现在这段话」):去掉行首序号、「第 M 条」这类交叉引用和全部
+    空白后取 sha1 的前 8 位。所以只改编号、重新折行不改摘要值;改了一个字就改了。"""
+    t = _LEAD_NUM.sub("", body.strip(), count=1)
+    t = re.sub(r"\s+", "", _XREF.sub("", t))
+    return hashlib.sha1(t.encode("utf-8")).hexdigest()[:8]
+
+
+def stamp_mark(number: int, stamp: str) -> str:
+    """事实核对结果里每条一节的节首标记行。"""
+    return f"<!-- @factcheck {number} {stamp} -->"
 
 
 def read_plan(path) -> PlanMarks:

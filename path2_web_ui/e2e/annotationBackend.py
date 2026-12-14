@@ -1,7 +1,8 @@
-"""e2e 专用的后端:标注目录换成测试给的临时目录,机器名固定,其余配置照 configs/path2_web.yaml(读同一份训练段副本)。
+"""e2e 专用的后端:标注目录换成测试给的临时目录,机器名固定,扫描输出在标注目录旁的 outputs/,配置只在内存里覆盖、
+不落盘;其余配置照 configs/path2_web.yaml(读同一份训练段副本;那里的端口不用,端口由测试给)。
 
-标注 e2e 会写批次文件,绝不能写进用户的标注目录(annotations/,两台机器同步、只增不删):
-e2e/annotate-boxes.spec.ts 起一个这样的后端,把页面发往后端的请求都转到它这里。
+e2e 会写批次文件、建扫描、删扫描、改配置,绝不能碰用户的标注目录(annotations/,两台机器同步、只增不删)和用户开着的
+后端:要后端的 spec 各起一个这样的后端(e2e/annotateHelpers.ts 的 startBackend),把页面发往后端的请求都转到它这里。
 
     python path2_web_ui/e2e/annotationBackend.py <端口> <标注目录> <机器名> [<mapping 目录>]
 

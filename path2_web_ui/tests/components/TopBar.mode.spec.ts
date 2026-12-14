@@ -49,7 +49,6 @@ describe('TopBar · mode', () => {
     expect(btn(w, 'annotate').classes()).toContain('on')
     for (const m of ['compare', 'app']) {
       expect(btn(w, m).attributes('disabled')).toBeDefined()
-      expect(btn(w, m).classes()).toContain('off')
       expect(btn(w, m).attributes('title')).toContain('the current pattern has no app')
     }
     expect(w.find('[data-testid="tiers"]').exists()).toBe(false)   // tiers 勾选框已去掉(不控制任何东西)

@@ -14,24 +14,33 @@
  *   从这只股票这一次的现算结果取);拨的范围不受样本日限(D15,照常是考题),切法记录和反馈里拨的是同一份;
  *   annotate 下只能写字、标原子、整行挑来,存下的行首照样显示,拨不动;切法记录按样本的 pattern 的 app 认;
  * - 不挂现象时段(依据在哪几天由成员框给);
+ * - 补认(`add`)只在正样本上新补,而且只在 none 块(这一天这个 node 没有事件)上:说的是没买到的这个地方,这个 node
+ *   该在这几天(原子反馈 spec 第 2 节「认可、否认、补认」);有事件的块、负样本上不给,已经对着一份补认的块照样显示。
+ *   新补的记下这个样本的样本日;补认对回块时,除了同一次形状(两边的基准 event 起止相交),样本日就是它记下的那一天
+ *   也算(sampleDay,annotate/headCuts.ts 的 sameAdd):同一只股票上几个 app 什么都没认出的正样本各补各的,把 node
+ *   从行首拿掉重挂、块按当前版重取后,说它的那个样本照样认得回;
  * - 整行挑来是复制、不共享(D14):提示列表带 copyOnly,存的时候只记出处(from),不问 all / only this;
  * - note 可以不写:草稿里什么都没有时存成不带 note(annotate/draftLines.ts 的 optionalNoteContent);挂了行首、标了
  *   原子或整行挑来的存成新形状(lines,note 由它派生),只有字的照旧存一段 note。存成新形状时整条至少一行有字才存得了
  *   (problems 的 note);拨到和同一个 node 上另一份切法记录相交时存不了(problems 的 cut)。
  *
  * `≠app` 的悬停存后照状态接口给的核对事实,和反馈面板同一份(stores/feedback.ts 的 cutChecks)。
+ * 改名(stores/annotation.ts 的「开着的草稿跟着改名」):有没存的改动时草稿里主动引用它的字跟着换,没有的按存下的重开;
+ * 撤销改名同样。
  * 存(save):Enter 或点 save;条件满足才存,样本与行首拨出的切法记录同一批写(stores/annotation.ts 的 saveSampleNote),
  * 存了按存下的重开一份草稿(切法草稿换成存下的那几份)。dirty 为真表示有没存的改动(内容和存下的不一样,或有切法
  * 记录要写)。
- * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再退出「等你在图上拖一段」,都退完了 escape 返回 false,由界面
- * 丢掉没存的改动(discard)。
+ * Esc 逐层退(annotate/escLayers.ts):先收起提示列表、再关对照窗(开着时;stores/atomPeek.ts)、再退出「等你在图上
+ * 拖一段」,都退完了 escape 返回 false,由界面丢掉没存的改动(discard)。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import { findSample, sameSampleNote } from '../annotate/model'
 import { fromNote, fromStored, optionalNoteContent, saveable } from '../annotate/draftLines'
+import { withChange } from '../annotate/draftRename'
 import type { HintSource } from '../annotate/hints'
 import { createEscLayers, type EscLayer } from '../annotate/escLayers'
+import { useAtomPeekStore } from './atomPeek'
 import { useAnnotationStore } from './annotation'
 import { useAppLinkStore } from './appLink'
 import { useFeedbackStore } from './feedback'
@@ -59,7 +68,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   const sampleOf = (d: SampleDraft) => (ann.state ? findSample(ann.state, d.sampleId)?.sample ?? null : null)
 
   // ── Esc 逐层退:叠在编辑器上的层;换一份草稿、清掉时全部退掉 ──
-  const escLayers = createEscLayers()
+  const escLayers = createEscLayers(() => {}, [useAtomPeekStore().escLayer])
   watch(() => draft.value === null, (gone) => { if (gone) escLayers.clear() }, { flush: 'sync' })
   watch(opens, () => escLayers.clear(), { flush: 'sync' })
   function holdEsc(layer: EscLayer, exit: () => void): () => void {
@@ -71,6 +80,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
   const lineDraft = useLineDraft<SampleDraft>({
     draft,
     place: d => ({ target: 'point', start: d.date, end: d.date }),
+    sampleDay: d => d.date,
     storedRefs: () => null,
     old: () => null,
     // 还没有这只股票的现算结果时(annotate 下),切法记录按样本的 pattern 的 app 认
@@ -86,6 +96,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     },
     cutChecks: () => fb.cutChecks,
     holdEsc,
+    addOnNone: d => sampleOf(d)?.judgment === 'pos',
   })
 
   /** 按 sampleId 现在存下的 note 打开一份草稿(找不到为 null)。 */
@@ -93,7 +104,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     const hit = sampleId && ann.state ? findSample(ann.state, sampleId) : null
     if (!hit) { draft.value = null; return }
     const smp = hit.sample
-    const lines = smp.lines ? fromStored(smp.lines) : fromNote(smp.note ?? '')
+    const lines = smp.lines ? fromStored(smp.lines) : fromNote(smp.note ?? '', smp.note_exits)
     const d: SampleDraft = { sampleId: smp.id, symbol: hit.chart.symbol, date: smp.date, lines, cur: lines.length - 1, cuts: [] }
     if (smp.lines) d.storedNew = true
     draft.value = d
@@ -129,7 +140,7 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     const d = draft.value
     if (!d || problems.value.length) return false
     if (!dirty.value) return true
-    if (!ann.saveSampleNote(d.sampleId, content.value, lineDraft.cutWrites(d))) return false
+    if (!ann.saveSampleNote(d.sampleId, content.value, lineDraft.cutWrites(d), d.fresh ?? [])) return false
     open(d.sampleId)
     return true
   }
@@ -138,10 +149,22 @@ export const useSampleNoteStore = defineStore('sampleNote', () => {
     if (draft.value) open(draft.value.sampleId)
   }
 
-  /** 交给原话编辑器的提示来源:候选、样本的 pattern、这个样本(它自己的行不当整行候选);挑来的整行一律复制。 */
+  // 改名时草稿跟着换(stores/annotation.ts 的「开着的草稿跟着改名」):有没存的改动的照改名换,没有的按存下的重开
+  ann.registerDraftHost({
+    draft: () => (draft.value ? { kind: 'sample', record: { kind: 'sample', id: draft.value.sampleId }, lines: draft.value.lines,
+                                  fresh: draft.value.fresh } : null),
+    unsaved: () => dirty.value,
+    apply: (c) => { if (draft.value) draft.value = withChange(draft.value, c) },
+    reopen: discard,
+  })
+
+  /** 交给原话编辑器的提示来源:候选、样本的 pattern 与它的 mapping 写了的特征、这个样本(它自己的行不当整行候选);
+   *  挑来的整行一律复制;记录种类是 sample(认引用照它;特征按样本里用过的排前,见 annotate/hints.ts「写在哪一边」)。 */
   const hints = computed<HintSource | null>(() => {
     const d = draft.value
-    return d ? { pool: lineDraft.hintPool.value, pattern: sampleOf(d)?.pattern ?? null, selfId: d.sampleId, copyOnly: true }
+    const pattern = d ? sampleOf(d)?.pattern ?? null : null
+    return d ? { pool: lineDraft.hintPool.value, pattern, mapped: lineDraft.mappedOf(pattern), selfId: d.sampleId,
+                 copyOnly: true, kind: 'sample' as const }
       : null
   })
 

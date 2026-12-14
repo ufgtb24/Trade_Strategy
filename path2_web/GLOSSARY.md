@@ -86,8 +86,8 @@ _Avoid_: review —— 已是复核的名字；pos 反馈 —— 反馈没有 `p
 _Avoid_: 形状起止 —— 「形状」没有定义，会读成整个 hit 从头到买点的起止，实际只存基准 node 那一段（new_step 里是阶跃）。
 
 **issue / 问题**：
-= one line of feedback text, with the atoms in it, that one or more feedback share.
-用户对 app 挑出的一个毛病写成的一行原话（连同里面的原子），可以挑到好几处（不同股票、不同日期范围）；各处是各自的 feedback，共享这一行的字，行首各处各管各的。改字时，或各处一起改（把同一个 issue 说得更准），或只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按原子分组；一行里没有原子时，按这一行成组。一处的原话里有几个原子，就同时算进几组。组头写这一组标了几处、其中几处 app 还在买；颜色按处算、不按原子分，所以一处还红着，它所在的每一组都把它算进「还在买」。会话每轮按组给处理建议。旧反馈的 issue 是整段 note 加点出的 node，照旧算一组。
+= one line of feedback text, with the 引用 in it, that one or more feedback share.
+用户对 app 挑出的一个毛病写成的一行原话（连同里面的引用），可以挑到好几处（不同股票、不同日期范围）；各处是各自的 feedback，共享这一行的字，行首各处各管各的。改字时，或各处一起改（把同一个 issue 说得更准），或只改一处（这一处另立成新 issue）。侧栏 `feedback` 页按特征分组；一行里没有引用时，按这一行成组。一处的原话里引用了几个特征（主动引用和自动匹配都算），就同时算进几组。组头写这一组标了几处、其中几处 app 还在买；颜色按处算、不按特征分，所以一处还红着，它所在的每一组都把它算进「还在买」。会话每轮按组给处理建议。旧反馈的 issue 是整段 note 加点出的 node，照旧算一组。
 _Avoid_: 理由 —— 会被读成整条反馈的 note；原因 —— 已是会话原因标签的说法（那一处为什么还红着）。
 
 **upheld、cleared、unjudged / 还算、不算、还没评**：
@@ -106,9 +106,10 @@ _Avoid_: 理由 —— 会被读成整条反馈的 note；原因 —— 已是�
 = a key on a blind-review card, pressed when the user remembers how that chart went on.
 按下后这张不作答、不进比例，补抽一张随机的。盲看只藏得住后续走势，藏不住记忆，所以由用户自己说「这张我认得」；工具不记用户看过什么，这个键是唯一的出口。
 
-**原子 / atom**：
-= a phrase the user marks inside a line of feedback so that the same thing can be picked again at other places.
-标成原子的说法就是一件事，可以在别的股票、别的反馈里挑来用；同一个原子 = 同一件事，改过字就是另一个原子。原子不绑 node、不绑日子，用在哪一段由那一行的行首给。原子跨 pattern 共用。和特征是两样东西：特征是图上标下来、带定义的东西，原子是反馈里的说法，不带定义。英文 atom 只作别名：代码里的 `path2/atoms/` 是放 detector 的目录，不是一回事。
+**引用 / mention**：
+= a place in the user's own text where a feature is named; it is in one of three states: 主动引用 (marked by hand), 自动匹配 (not marked, its words equal the current name of a feature), 退出 (turned back to plain words, so it does not count).
+用户写的文字里写到一个特征的一处。主动引用：用户亲手把这几个字标成这个特征，标的字就是特征名；标一个还没有的说法，保存时就多一个只有名字的特征；没等保存就在 `def` 打开的面板里给它写了定义的，写下时就多一个带定义的特征，这条记录存不存都在。自动匹配：没标，但字和某个特征现在的名字一字不差，一处取能对上的最长名字（「持续放量」里的「放量」不另算）；全部特征都参与，不分 pattern。退出：`to text` 让这一处不算，别处同样的字照认；`all to text` 把一个特征的主动引用全部退回普通的字，并把它的自动匹配关掉（之后亲手标的照算，自动匹配能重新打开）。主动引用和自动匹配分量一样，页面上看得出区别，会话的报告里分开列；会话不自己加引用，觉得一段字面不同的话说的是某个特征，只在处理清单里说。引用只说这句话提到了它，读成什么看写在哪：feedback 原话里是这个 hit 因它失败，sample 原话里是这一处有它，pattern 定义里是这个 pattern 用到它，特征定义里是那个特征的定义写到它，框的 note 里只算提到；标的字外面的否定、程度、假设由会话读整句，并在报告里写明读成了什么。feedback 原话、sample 原话、pattern 定义里能主动引用，特征定义和框的 note 里只有自动匹配。引用不绑 node、不绑日子：feedback 原话、sample 原话里说的是哪一段由那一行的行首给，pattern 定义、特征定义、框的 note 没有行首。
+_Avoid_: delete —— 说的若是 `all to text`，字还留着、特征也还在，delete 只指删掉一个空着的特征；标记 —— 单说会和盲看标记混，说主动引用；被点名的特征 —— 已改称被引用的特征；例图词条里「为一个特征点名的一处」不在此列。
 
 **行首 / line head**：
 = the part in front of one line of feedback that says which segment the line is about: zero or more nodes, and at most one 现象时段.
@@ -117,7 +118,7 @@ _Avoid_: node 块 —— 研究里的临时说法，说「行首挂的 node」�
 
 **现象时段 / stretch / 自由时段**：
 = a date range in a line head saying that the thing the line describes happened on those days, without saying anything about how any node is cut.
-像派发这种横跨阶跃和新平台的事，只挂现象时段，不硬绑 node。行首里拨出的那一段可以转成现象时段：撤回切法，只留「现象在这几天」。一行至多一段。
+像派发这种横跨阶跃和新平台的事，只挂现象时段，不硬绑 node。一行至多一段。
 _Avoid_: 时段 —— 单说会和反馈拖的那段日期混。
 
 **切法 / cut**：
@@ -131,5 +132,9 @@ _Avoid_: 切法陈述 —— 研究里的临时说法，指拨过的那一头，
 
 **agree、deny、add / 认可、否认、补认**：
 = three things the user can say about a node in a line head besides dialing an end: the app cut this end right (agree), this event should not be here at all (deny), there should be one here that the app did not find (add).
-都存进切法记录。认可只说这一头，没动的那一头不等于认可。否认只有一种意思：这里根本不该有；想说「不该单独算一次、该并进前一次」，去拨前一次那块的头。补认可以带日期，也用来说「还该有另一次」。
+都存进切法记录。认可只说这一头，没动的那一头不等于认可。否认只有一种意思：这里根本不该有；想说「不该单独算一次、该并进前一次」，去拨前一次那块的头。补认也只有一种意思：这里该有一个；只在正样本行首的 `none` 块上说（没买到的这个地方，这个 node 该在这几天），可以带日期。
 _Avoid_: 确认 —— 会和确认根 / confirm_idx、确认型（`path2/GLOSSARY.md:56`、`:59`）混，new_step 里两者都落在阶跃的头上；补认陈述 —— 已简称补认。
+
+**对照窗 / places / peek window**：
+= a small read-only window over the chart that shows, one place at a time, the price charts of the other places where the same 特征 is mentioned.
+拿来看「别处引用这个特征说的走势，和眼前这段像不像」。从 `places` 打开：原话编辑器里光标挨着引用时的 `places n`、提示列表里特征那一条右边的处数、侧栏 `feedback` 页特征组组头的 `places`。翻的是引用这个特征的每一条记录（所有 pattern 的反馈、盲看标记和样本）。窗里几乎全是 K 线，只列引用它的那句原话；图上只标这一处引用指的范围：那一行声明了现象时段就标它，没声明就标行首 node 写下时存的范围（比引用本身指的宽），都没有就标那条记录的日期范围。只读（盲看标记例外：它别处不显示，窗里点它上面的一处引用就逐处退出，再点恢复，原话不动），不换主图的股票、不让 app 重跑、不动写到一半的草稿；在最上层，压过作答面板。代码里叫 peek。

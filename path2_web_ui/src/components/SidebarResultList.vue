@@ -292,8 +292,8 @@ function scrollRowIntoView(index: number) {
   const wrap = tableWrapEl.value
   if (!wrap) return
   const stickyH = wrap.querySelector('thead')?.getBoundingClientRect().height ?? 0
-  const rowTopInContent = stickyH + index * ROW_H
-  const rowBotInContent = rowTopInContent + ROW_H
+  const rowTopInContent = stickyH + index * rowH.value
+  const rowBotInContent = rowTopInContent + rowH.value
   if (wrap.scrollTop > rowTopInContent - stickyH) {
     wrap.scrollTop = rowTopInContent - stickyH
   } else if (wrap.scrollTop < rowBotInContent - wrap.clientHeight) {
@@ -328,8 +328,13 @@ function onArrowKey(e: KeyboardEvent) {
 }
 
 // ── 虚拟滚动 ───────────────────────────────────────────────────────
-const ROW_H = 26
+// 行高按实际渲染的数据行量出(rowH),上下补白、可视行区间、PageUp / PageDown 跟随都用它。
+// 行高随字体、缩放、边框合并方式变,写死的数一旦和实际差 1 px,补白加真实行的总高就随渲染区间变:
+// 列表被 v-show 藏起时只渲染开头几行,总高缩水,浏览器把滚动位置截短,切回来就往回缩了。
+// 藏起时量出 0,保留上次量到的值;第一次量到之前(还没有数据行)按 ROW_H_FALLBACK 估。
+const ROW_H_FALLBACK = 26
 const OVERSCAN = 8
+const rowH = ref(ROW_H_FALLBACK)
 const listEl  = ref<HTMLElement | null>(null)
 const tableWrapEl = ref<HTMLElement | null>(null)
 const tableEl = ref<HTMLElement | null>(null)
@@ -339,23 +344,33 @@ const startIdx = ref(0)
 const endIdx   = ref(50)
 
 const visibleRows = computed(() => filteredSortedRows.value.slice(startIdx.value, endIdx.value))
-const topPad = computed(() => startIdx.value * ROW_H)
-const botPad = computed(() => Math.max(0, (filteredSortedRows.value.length - endIdx.value) * ROW_H))
+const topPad = computed(() => startIdx.value * rowH.value)
+const botPad = computed(() => Math.max(0, (filteredSortedRows.value.length - endIdx.value) * rowH.value))
 
 // 每 pid 的 sub-cell 数(colspan 用):所有 pid 同 shape,忽略参数,返回全局 visibleFields 数
 const fieldCountFor = (_pid: string) => visibleFields.value.size
+
+/** 量一行数据行(不量补白行、探索对照行)的实际高度写进 rowH;量出 0(藏起、还没渲染)不动。
+ *  表格边框是合并的:紧跟在补白行(没有边框)后面的那一行少分到半条边框、矮半个像素,所以有第二行时量第二行。 */
+function measureRowH() {
+  const rows = tbodyEl.value?.querySelectorAll('tr:not(.vpad):not(.preview-row)')
+  const tr = rows?.[Math.min(1, rows.length - 1)]
+  const h = tr ? tr.getBoundingClientRect().height : 0
+  if (h > 0) rowH.value = h
+}
 
 function recalc() {
   const ct = tableWrapEl.value, tb = tbodyEl.value
   if (!ct || !tb) return
   const N = filteredSortedRows.value.length
   if (N === 0) { startIdx.value = 0; endIdx.value = 0; return }
+  measureRowH()
   const lr = ct.getBoundingClientRect()
   const tr = tb.getBoundingClientRect()
   const hiddenAbove = Math.max(0, lr.top - tr.top)
   const viewportH = ct.clientHeight
-  const first = Math.floor(hiddenAbove / ROW_H)
-  const last  = Math.ceil((hiddenAbove + viewportH) / ROW_H)
+  const first = Math.floor(hiddenAbove / rowH.value)
+  const last  = Math.ceil((hiddenAbove + viewportH) / rowH.value)
   startIdx.value = Math.max(0, first - OVERSCAN)
   endIdx.value   = Math.min(N, last + OVERSCAN)
 }

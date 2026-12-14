@@ -20,7 +20,7 @@
     </label>
     <div class="grp">
       <button type="button" class="entry" data-testid="random-button"
-              :title="tipText(RANDOM_TIP)" :disabled="randomStatus === 'loading'"
+              :title="tipText(randomStatus === 'loading' ? RANDOM_HINT.loading : RANDOM_TIP)" :disabled="randomStatus === 'loading'"
               @click="onRandom">random</button>
       <span v-if="randomStatus" class="status" data-testid="random-status"
             :title="tipText(RANDOM_HINT[randomStatus])">{{ randomStatus }}</span>
@@ -29,10 +29,10 @@
       <span class="key" :title="tipText(MODE_KEY_TIP)">mode</span>
       <button type="button" :class="['entry', { on: mode === 'annotate' }]" data-testid="mode-annotate"
               :title="tipText(ANNOTATE_TIP)" @click="appLink.setMode('annotate')">annotate</button>
-      <button type="button" :class="['entry', { on: mode === 'compare', off: !appLink.available }]"
+      <button type="button" :class="['entry', { on: mode === 'compare' }]"
               data-testid="mode-compare" :disabled="!appLink.available" :title="tipText(modeTitle('compare'))"
               @click="appLink.setMode('compare')">compare</button>
-      <button type="button" :class="['entry', { on: mode === 'app' && !scanView, off: !appLink.available }]"
+      <button type="button" :class="['entry', { on: mode === 'app' && !scanView }]"
               data-testid="mode-app" :disabled="!appLink.available" :title="tipText(modeTitle('app'))"
               @click="appLink.setMode('app')">app</button>
       <span v-if="linkedView && appLink.mapping" class="app-id" data-testid="linked-app"
@@ -93,7 +93,7 @@
  *   选股时也落在这里),随时能点,没加载扫描时是 no_scan;进出 scan 时股票怎么带见 stores/view.ts 的 enterScan / leaveScan。
  * - symbol:输入代码回车,不经扫描直接打开那只股票的图,落在 annotate(compare 下留在 compare,random 同)。代码先对股票列表
  *   (训练段副本里有的股票)核一遍,不在列表里就报 not_found、不动当前的图。输入框平时显示当前打开的股票。
- * - random:从股票池 × 训练段随机给一段图,落在 annotate,图停在那一段上;抽到的这张记进左栏 random 页
+ * - random:从股票池 × 训练段随机给一段图,落在 annotate,图停在那一段上(正在取时点不了,悬停写正在取);抽到的这张记进左栏 random 页
  *   (stores/finder.ts,只在页面内存里)。大涨段清单在左栏 rally 页(FinderList)。
  * - tool(annotate、compare 下):默认都不亮,图上拖动是平移;box = 点亮后在图上拖出一个框或改一次框的起止;
  *   point = 点亮后点一根 K 线放样本;feedback(只在 compare 出现)= 点亮后在图上拖一段,对这段里 app 的买点作答
@@ -240,12 +240,10 @@ async function onRandom() {
 .entry {
   padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
-.entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 var(--ink); }
-.entry:disabled { cursor: progress; }
-.entry.off { color: var(--ink-off); cursor: default; }   /* 变灰 = 现在用不了 */
+.entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了(变灰)的样子见 App.vue 的 button:disabled */
 .app-id { font-family: var(--mono); font-size: 12px; color: var(--ink); padding: 0 4px; }
 .mode-sep { align-self: stretch; width: 0; margin: 2px 2px; border-left: 1px solid var(--line-strong); }   /* 前三档 │ scan */
 .chk { display: flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 12px; color: var(--ink); cursor: pointer; }
 .chk input { margin: 0; accent-color: var(--ink); }   /* 勾上是黑的:浏览器默认的蓝会被读成会话蓝 */
-.chk.off { color: var(--ink-off); cursor: default; }
+.chk.off { color: var(--ink-off); cursor: default; }   /* 勾选框点不了:标签字同点不了的按钮一样灰 */
 </style>

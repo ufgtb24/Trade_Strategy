@@ -16,7 +16,8 @@
   会话段写坏时开头说明、原因标签当作没有,不误报「定格没写」;
 - 逐天判断(mapping 会话段 verdicts)新旧两版都按它判;「还没评的日子」:日子与 feedback_check 的 unjudged 是同一批
   (合成数据与判法例子文件逐例核),按有没有这种日子挑反馈、不按状态,离范围几根按交易日带正负号,译出的条件只算
-  在 app 里的行,点在基准 node 上的写明,两格留待填;「无变化」的报告与摘要末尾同样出;带逐天判断、上一轮之后
+  在 app 里的行,点在基准 node 上的写明,条件两格与事实由脚本算(合成数据里没有事件字段,写「没跑出」;算法见
+  test_annotation_day_cells.py),按字面读写「问到这几天的那一轮再判」,没有待填;只跑有还没评日子的那几只股票;「无变化」的报告与摘要末尾同样出;带逐天判断、上一轮之后
   note / node / issue 改过的反馈,报告列出请用户核对,摘要那一处注明判断照旧保留;
 - 用户自己的正样本日(这一轮定格时标注里的正样本,新旧两版都按它判):判法归进正样本日一组的日子不出逐天题、
   照列并写明按正样本算「不算」,只剩这种日子的反馈不算还没评;段首说明正样本日的半句只在列了正样本日时才有,
@@ -27,8 +28,8 @@
   混在一起时报告与摘要照常出;
 - 还没有 app 时 start_round 照常定格(不跑买点);对这种 round 文件 round_digest 照出,revision_report 在建好
   app 之后出「第一版」报告(各样本的结论),还没有 app 时报错;
-- round_digest:定义、mapping、账本、上一轮以来的变化、按 issue 分组的反馈(状态用改之前的买点)、全部样本及其
-  成员框,相反的样本排前;
+- round_digest:定义、mapping、账本、上一轮以来的变化、按 issue 分组的反馈(状态用改之前的买点;写反馈时存下的段
+  并排写改之前那一版同一次形状的段,挪了标「已挪动」、认不出写明)、全部样本及其成员框,相反的样本排前;
 - 范围外砍掉的、新长出来的按族折叠(整族新长、同一族多买几天两种写法),两节合起来细看 12 族,按变化天数从大到小,
   其余给个数;链接格式;
 - 样本结论的翻转只数两边都有结论的,按原因拆:app 改的(变坏、变好)、标注改的(改判);新放、挪进的另起一行计数;
@@ -147,6 +148,15 @@ def env(tmp_path, monkeypatch):
 
     monkeypatch.setattr(revision, "app_buys", fake_app_buys)
     monkeypatch.setattr(revision, "app_ver", lambda mod: app.ver)
+    # 逐天材料的条件格与事实要事件上的字段:合成数据里没有,缺省一只都不给(格子写「没跑出」);要测时往
+    # app.day_runs 里放 day_cells.DayRun,app.day_run_calls 记每次要了哪几只
+    app.day_runs, app.day_run_calls = {}, []
+
+    def fake_day_runs(mod, cfg, symbols, reference):
+        app.day_run_calls.append(sorted(symbols))
+        return {s: app.day_runs[s] for s in symbols if s in app.day_runs}
+
+    monkeypatch.setattr(revision, "_day_runs", fake_day_runs)
     # 这里的一天、一段反馈照补存之前的旧记录写(不带基准 event 起止,只按范围判):保存时不查「新建必带」等
     # reference 的保存规则(它们的测试在 test_annotation_store.py),带了的照常查形状
     monkeypatch.setattr(store, "_reference_save_rules", lambda r, ops: [])
@@ -482,15 +492,16 @@ def test_unjudged_material_same_days_as_the_judge(env):
     assert "（f-pc-1）：还没评 3 天" in block
     assert "（f-pc-3）：还没评 0 天，另有 1 天是你的正样本、按「不算」算" in block
     assert "  - 这条点在基准 node `bo` 上（这一次形状以它为准）" in block
-    assert block.count("说的是形状本身、没明说这样就算这次失败的，单凭原文读不出往后的日子") == 3     # 只在 f-pc-1 的三天
-    assert block.count("引得出你对这条反馈说过的原话、这天又对得上那一句的") == 4     # f-pc-1 三天 + f-pc-2 一天
+    assert block.count("按字面读：问到这几天的那一轮再判") == 4     # f-pc-1 三天 + f-pc-2 一天:报告不判,问到那一轮再判
     assert (f"  - [{D[50]}]({_link(D[50])})：离你标的范围 +9 根；这天是你的正样本（s-pc-9）："
             "按你的正样本算「不算」，不出题") in block                    # 正样本日不出题
-    assert block.count("待填") == block.split("（f-pc-3）")[0].count("待填")   # f-pc-3 那一块没有一格待填
-    assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（待填：挡没挡）" in block    # f-pc-2
-    assert block.count("译出的条件这天：（待填：过没过）") == 1
+    assert "待填" not in block                                           # 答案唯一的格由脚本算,没有一格留给会话
+    assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（这只股票没跑出逐天读数）" in block    # f-pc-2
+    assert block.count("译出的条件这天：（这只股票没跑出逐天读数）") == 1
     assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 1          # f-pc-1(pending);f-pc-3 不出题、不写
-    assert f"  - [{D[17]}]({_link(D[17])})：离你标的范围 -5 根；译出的条件这天：（待填：过没过）；按字面读：" in block
+    assert (f"  - [{D[17]}]({_link(D[17])})：离你标的范围 -5 根；译出的条件这天：（这只股票没跑出逐天读数）；"
+            "按字面读：问到这几天的那一轮再判") in block
+    assert env.app.day_run_calls[-1] == ["AAA"]                          # 只跑有还没评日子的反馈所在的股票
 
     _finish(env)
     _start(env, name="r2.json")
@@ -543,7 +554,7 @@ def test_pos_days_in_report_and_digest_status_and_conflicts(env):
 
 _UNJUDGED_HEAD = ("还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错"
                   "（每天三格：离你标的范围几根；这条译出的条件在你标的那几天挡没挡、这天过没过；按你原话的字面读，"
-                  "这天带不带着这个毛病）")
+                  "这天带不带着这个毛病——这一格问到这几天的那一轮再判；每天下面附几样事实）")
 
 
 def test_pos_half_sentence_and_conflicts_only_where_they_apply(env):
@@ -602,9 +613,9 @@ def test_target_text_writes_stored_reference_for_any_target():
     ref = {"node": "step", "spans": [[D[1], D[2]], [D[5], D[5]]]}
     f = revision._target_text
     assert f({"target": "family", "family_start": D[0], "reference": ref}) == \
-        f"`family`（起点 {D[0]}，基准 step：{D[1]}～{D[2]}、{D[5]}）"
+        f"`family`（起点 {D[0]}，写反馈时存下的基准 step：{D[1]}～{D[2]}、{D[5]}）"
     assert f({"target": "family", "family_start": D[0]}) == f"`family`（起点 {D[0]}，没存基准 event 起止）"
-    assert f({"target": "point", "reference": ref}) == f"`point`（基准 step：{D[1]}～{D[2]}、{D[5]}）"
+    assert f({"target": "point", "reference": ref}) == f"`point`（写反馈时存下的基准 step：{D[1]}～{D[2]}、{D[5]}）"
     assert f({"target": "range"}) == "`range`"
 
 
@@ -1019,8 +1030,9 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert "- 读不到行情、没比的股票：NOPE" in digest and "- 注意：bo_only 的 mapping.yaml 里的定格不是这一轮开头那份" in digest
     sec = _section(digest, "定义")
     assert "> 横盘后放量突破\n> 不追高" in sec
-    assert "对到 node 的特征：\n- `w-pc-1` 突破 → node `bo`\n  > 收盘站上平台上沿" in sec
-    assert "还没对到 node 的特征：\n- `w-pc-2` 放量\n  > （没写）" in sec and "w-pc-3" not in digest
+    assert "对到 node 的特征：\n- `w-pc-1` 突破 → node `bo`（用在：mapping、框 1 个、pattern 定义 1 处）\n  > 收盘站上平台上沿" in sec
+    assert ("还没对到 node 的特征：\n- `w-pc-2` 放量（用在：框 1 个、pattern 定义 1 处、feedback 原话 1 处）\n  > （没写）"
+            in sec and "w-pc-3" not in digest)
     assert "- notes：\n  - `bo`：放量突破那一根" in _section(digest, "mapping")
     sec = _section(digest, "账本")
     assert "- `bo.no_long_black` ← f-pc-8：unmeasured" in sec and "- f-pc-8 `for_tuning`" in sec
@@ -1030,7 +1042,8 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
     assert "共 2 个 issue、3 处；还在买 2 处、还没评 0 处、基准 node 对不上 0 处。" in sec
     assert sec.index("### `f-pc-8`") < sec.index("### `i-pc-1`")       # 同是还在买的,按名字
     assert "### `i-pc-1`（2 处，还在买 1 处）\n- 落在：bo\n- note：\n  > 追高了\n- 账本：还没有条件" in sec
-    assert (f"  - [AAA {D[9]}～{D[12]}]({_link(D[9])}) `family`（起点 {D[9]}，基准 bo：{D[9]}） `matched`；"
+    assert (f"  - [AAA {D[9]}～{D[12]}]({_link(D[9])}) `family`（起点 {D[9]}，写反馈时存下的基准 bo：{D[9]}，"
+            f"改之前那一版同一次形状的 bo：{D[9]}） `matched`；"
             f"范围里在买 2 天：{D[10]}、{D[11]}；"
             f"范围里你的正样本：{D[10]}（s-pc-5）（f-pc-9，上一轮之后新标的）") in sec
     assert (f"  - [BBB {D[20]}～{D[22]}]({_link(D[20], 'BBB')}) `range` `unmatched`；范围里在买 0 天"
@@ -1090,17 +1103,18 @@ def _new_shape_round(env):
     return _digest(env)
 
 
-def test_round_digest_lists_line_heads_cuts_atom_groups_and_candidates(env):
+def test_round_digest_lists_line_heads_cuts_feature_groups_and_candidates(env):
     """摘要多出的各节(spec 第 12 节「摘要（每轮读齐输入）多出的」;都用 round 文件里改之前那一版的事件,不重跑 app):
-    逐行的行首(原子与原子之外的字、挂的 node 对着的切法记录、现象时段、共享标识)、原话日期与行首的逐头对照、
+    逐行的行首(引用与引用之外的字,引用带处理清单 mention: 的号;挂的 node 对着的切法记录、现象时段、共享标识)、原话日期与行首的逐头对照、
     现象时段逐买点日的落点(截到当天、按你的切法再算一遍)、切法记录一节(含不挂反馈也不挂样本的,写下时的段、
-    挂着它的行、改之前那一版的状态、账本里这个 node 的切法行)、每次形状的切法汇总与两两之间的关系、按原子分组、
-    正样本冲突候选。"""
+    挂着它的行、改之前那一版的状态、账本里这个 node 的切法行)、每次形状的切法汇总与两两之间的关系、正样本冲突候选;
+    按特征分组里没有特征记录的主动引用按字成组(反馈与正样本两处),各处带 mention: 的号;按行成组的行:没有引用的共享行
+    按共享标识成组,只有没接上的主动引用的行也按行成组(同升级的组,票 06)。"""
     digest = _new_shape_round(env)
     lines_sec = _section(digest, "逐行的行首")
     assert "### f-pc-1（[GOV" in lines_sec and "### s-pc-7（[GOV" in lines_sec and "### f-pc-2（[BBB" in lines_sec
     assert "- 第 1 行：「持续阴跌，坐实派发」" in lines_sec
-    assert "  - 原子：1「持续阴跌」；原子之外的字：「，坐实派发」" in lines_sec
+    assert "  - 引用：1「持续阴跌」（主动引用，没接上特征）；引用之外的字：「，坐实派发」" in lines_sec
     assert (f"`step` 见到的段 {D[10]}～{D[14]}（来自这一处的 hit，属于基准 event 起止 {D[10]}，取于 app 版本 0123456789abcdef）"
             f" → 切法记录 c-pc-3：你的段 {D[10]}～{D[16]}：起点没动；终点拨到 {D[16]}（见到的段这一头：{D[14]}）") in lines_sec
     assert f"  - 现象时段：{D[16]}～{D[24]}" in lines_sec and "  - 共享标识 `i-pc-9`" in lines_sec
@@ -1128,10 +1142,16 @@ def test_round_digest_lists_line_heads_cuts_atom_groups_and_candidates(env):
             in cuts_sec)
     assert "  - `step` 与 `plat`：相接（后一段起点是前一段终点的下一根）；起点差 7 根、终点差 9 根" in cuts_sec
 
-    groups = _section(digest, "按原子分组")
-    assert "### `atom:持续阴跌`（1 处，还在买 1 处）" in groups and "- 样本里也写了它：s-pc-7 第 1 行" in groups
-    assert f"f-pc-1 第 1 行第 1 个原子：「持续阴跌，坐实派发」；行首：`step`（你的段 {D[10]}～{D[16]}）、现象时段 {D[16]}～{D[24]}" in groups
-    assert "### `i-pc-9`（2 处，还在买 2 处）" in groups and "f-pc-2 第 1 行：" in groups
+    groups = _section(digest, "按特征分组")
+    assert ("#### 「持续阴跌」：还没有特征记录，或叫过这个名字的特征已删；2 处（feedback 原话 1 处、positive sample 原话 1 处）；"
+            "feedback 1 条，还在买 1 条") in groups
+    assert (f"f-pc-1 第 1 行第 1 处（`mention:f-pc-1/1/1`）「持续阴跌」：「持续阴跌，坐实派发」；行首：`step`（你的段 {D[10]}～{D[16]}）、"
+            f"现象时段 {D[16]}～{D[24]}；`matched`") in groups
+    assert (f"- positive sample 原话 [GOV {D[5]}]({_link(D[5], 'GOV')}) s-pc-7 第 1 行第 1 处（`mention:s-pc-7/1/1`）"
+            "「持续阴跌」：「持续阴跌」") in groups
+    by_line = groups[groups.index("### 按行成组的行"):]
+    assert "#### `i-pc-9`（2 处，还在买 2 处）" in by_line and "f-pc-2 第 1 行：" in by_line
+    assert "#### `f-pc-1/1`（1 处，还在买 1 处）" in by_line          # 只有没接上的主动引用:按行成组
 
     pos = _section(digest, "正样本冲突候选")
     assert f"s-pc-6 落进 c-pc-4 `plat` 你的段 {D[17]}～{D[25]}" in pos
@@ -1152,6 +1172,42 @@ def test_round_digest_line_heads_list_both_the_dialed_cut_and_the_add(env):
             f"`plat` 4 根（{D[17]}～{D[20]}）；这一次各段之外 0 根") in lines_sec
 
 
+def test_round_digest_reads_which_sample_said_each_add(env):
+    """同一只股票上两个 app 什么都没认出的正样本(GOV D[30]、D[33],step 块不带基准 event 起止)各补了一份补认(记下
+    各自的样本日):「逐行的行首」每个样本的那一行只列自己那份;「切法记录」一节写出是哪个样本日的正样本补的、挂在
+    哪个样本的哪一行。"""
+    none_step = ("step", [], {})
+
+    def pos(oid, day):
+        return {"kind": "sample", "id": oid, "base": None,
+                "value": {"id": oid, "symbol": "GOV", "date": day, "pattern": "p", "judgment": "pos", "members": [],
+                          "note": "没买到", "lines": [_line("没买到", nodes=[none_step])]}}
+
+    _save(env, pos("s-pc-11", D[30]), pos("s-pc-12", D[33]),
+          _cut("c-pc-13", "GOV", [], add=True, start=D[27], end=D[28], sample_date=D[30]),
+          _cut("c-pc-14", "GOV", [], add=True, start=D[31], end=D[32], sample_date=D[33]))
+    digest = _new_shape_round(env)
+    lines_sec = _section(digest, "逐行的行首")
+    first = lines_sec[lines_sec.index("### s-pc-11"):lines_sec.index("### s-pc-12")]
+    second = lines_sec[lines_sec.index("### s-pc-12"):]
+    second = second[:second.index("\n### ")] if "\n### " in second else second
+    assert f"切法记录 c-pc-13：补认 {D[27]}～{D[28]}（样本日 {D[30]} 的正样本说的）" in first and "c-pc-14" not in first
+    assert f"切法记录 c-pc-14：补认 {D[31]}～{D[32]}（样本日 {D[33]} 的正样本说的）" in second and "c-pc-13" not in second
+    cuts_sec = _section(digest, "切法记录")
+    assert f"  - 来源与挂着它的行：样本日 {D[30]} 的正样本上补的（记录里存着）；挂着它的行：s-pc-11 第 1 行" in cuts_sec
+    assert f"  - 来源与挂着它的行：样本日 {D[33]} 的正样本上补的（记录里存着）；挂着它的行：s-pc-12 第 1 行" in cuts_sec
+
+
+def test_round_digest_old_shape_add_without_sample_date_or_ref(env):
+    """旧形状的补认(没记样本日、也不带基准 event 起止)哪一行都认不回:「切法记录」一节照列,来源写明认不回,不说成
+    从副图 band 上起的。"""
+    _save(env, _cut("c-pc-13", "GOV", [], add=True, start=D[27], end=D[28]))
+    cuts_sec = _section(_new_shape_round(env), "切法记录")
+    assert f"- `step` c-pc-13：补认 {D[27]}～{D[28]}" in cuts_sec
+    assert ("  - 来源与挂着它的行（这份补认没记样本日，只能按挂着它的行推）：没有：挂它的那一行已删或不再挂这个 node，"
+            "或它连基准 event 起止也没带，哪一行都认不回") in cuts_sec
+
+
 def test_round_digest_without_new_shapes_has_no_new_sections(env):
     """旧标注(没有 lines、没有切法记录):摘要里不出新的几节,其余各节照旧(新内容只在有新写法时出现)。账本里有
     node.cut 的切法行也不出切法记录一节。"""
@@ -1160,7 +1216,7 @@ def test_round_digest_without_new_shapes_has_no_new_sections(env):
     env.app.buys = {"AAA": _buys({D[9]: [D[12]]})}
     _start(env)
     heads_ = [l for l in _digest(env).splitlines() if l.startswith("## ")]
-    assert heads_ == ["## 定义", "## 被点名的特征", "## mapping", "## 账本", "## 提到特征名、没引它任何一条的条件",
+    assert heads_ == ["## 定义", "## 按特征分组", "## mapping", "## 账本", "## 提到特征名、没引它任何一条的条件",
                       "## 上一轮以来的变化", "## 遗留题", "## 升级", "## issue", "## 样本", "## 没比的"]
 
 
@@ -1203,6 +1259,45 @@ def test_round_digest_reports_feature_definition_changes(env, capsys):
     assert ("  - 改前：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回大半\n"
             "  - 改后：\n    > 在高位卖出离场\n    > 有一种就算：\n    > 1. 几天之内跌回一半以上\n") in sec
     assert "  - `item_reworded` 有一种就算 1：「几天之内跌回大半」 → 「几天之内跌回一半以上」" in sec
+
+
+def test_round_digest_reports_rename_new_features_exit_and_switch(env, capsys):
+    """上一轮以来的变化(feature-unification spec D29):一次改名(特征记录的名字 + feedback 原话、pattern 定义里的主动
+    引用一起换)写成一项:从什么改成什么、这个 pattern 里换了几处;那条 feedback 不逐行报原话改过、pattern 定义不报
+    改了,issue 一节也不标内容改过。补建的两条只有名字的特征并成一行;关掉自动匹配、一处退出各写得出。"""
+    op = lambda kind, oid, value, base=None: {"kind": kind, "id": oid, "base": base, "value": value}   # noqa: E731
+
+    def pat(atom):
+        lines = [{"body": ["横盘", {"atom": atom}, "后突破"]}]
+        return {"name": "p", "definition": store.lines_note(lines), "definition_lines": lines}
+
+    _save(env, op("feature", "w-pc-7", {"id": "w-pc-7", "name": "稳定"}), op("pattern", "p", pat("稳定")),
+          _lines_fb("f-pc-2", "AAA", D[20], lines=[_line("底部", {"atom": "稳定"}), _line("放量不够")]),
+          _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]], D[19]: [D[20]]})}
+    _start(env, name="r1.json")
+    env.write_mapping(session=_printed_session(capsys.readouterr().out))
+    _save(env, op("feature", "w-pc-7", {"id": "w-pc-7", "name": "企稳", "auto_match": False},
+                  base=_rev(env, "feature", "w-pc-7")),
+          op("pattern", "p", pat("企稳"), base=_rev(env, "pattern", "p")),
+          {**_lines_fb("f-pc-2", "AAA", D[20], lines=[_line("底部", {"atom": "企稳"}), _line({"exit": "放量"}, "不够")]),
+           "base": _rev(env, "feedback", "f-pc-2")},
+          op("feature", "w-pc-8", {"id": "w-pc-8", "name": "放量"}), op("feature", "w-pc-9", {"id": "w-pc-9", "name": "派发"}))
+    _finish(env, "r1.json")
+    _start(env, name="r2.json")
+    digest = _digest(env, name="r2.json")
+
+    sec = _section(digest, "上一轮以来的变化")
+    assert "- 新建了 2 个只有名字的特征（没写定义，别的也没改）：`w-pc-8` 放量、`w-pc-9` 派发" in sec
+    assert ("- feature `w-pc-7`（企稳）：`name`、`auto_match`\n"
+            "  - 改名：「稳定」→「企稳」；这个 pattern 里一起换了 2 处主动引用的字（feedback 原话 1、pattern 定义 1），"
+            "这几处不再逐条报原话改过\n"
+            "  - 自动匹配：开着 → 关着（没标的字不再算引用它，亲手标的照算）") in sec
+    assert (f"- feedback `f-pc-2`（AAA {D[20]}）：逐行的改动见下\n"
+            "  - 第 2 行 `exit_added`：退出一处「放量」（原来是自动匹配或普通的字，从此当普通的字）\n") in sec + "\n"
+    assert "`text`" not in sec and "pattern `p`" not in sec and "`atom_" not in sec
+    assert "内容改过" not in _section(digest, "issue")
 
 
 def test_round_digest_reports_line_head_and_cut_changes(env, capsys):
@@ -1284,9 +1379,12 @@ def test_family_judged_by_reference_and_shape_bought_outside_range(env):
     _finish(env)
     _start(env, name="r2.json")
     sec = _section(_digest(env, name="r2.json"), "issue")
-    assert (f"`family`（起点 {D[29]}，基准 bo：{D[30]}） `matched`；范围里在买 1 天：{D[32]}；"
+    # 写反馈时存下的段和改之前那一版的切法并排写:挪了几根的标「已挪动」,认不出的写明(H1:别拿存下的段当这一版的段)
+    assert (f"`family`（起点 {D[29]}，写反馈时存下的基准 bo：{D[30]}，改之前那一版同一次形状的 bo：{D[29]}～{D[31]}，"
+            f"已挪动） `matched`；范围里在买 1 天：{D[32]}；"
             f"同一次形状上还没评 1 天：{D[40]}（f-pc-1") in sec
-    assert f"`family`（起点 {D[59]}，基准 bo：{D[60]}） `lost`；范围里在买 0 天（f-pc-2" in sec
+    assert (f"`family`（起点 {D[59]}，写反馈时存下的基准 bo：{D[60]}，改之前那一版认不出同一次形状的 bo） `lost`；"
+            "范围里在买 0 天（f-pc-2") in sec
 
 
 def test_missing_reference_round_starts_but_report_refused(env, capsys):
@@ -1355,3 +1453,16 @@ def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
     assert "旧反馈换成新写法" not in sec and "- feedback `f-pc-1`（AAA " in sec and "`atom_added`" in sec
     rewritten = _fb_all_parts(_report(env))["rewritten"]
     assert "「放量太久」（f-pc-1）：issue改过" in rewritten[0]
+
+
+def test_report_session_section_reads_every_mention_by_its_line_head():
+    """改版报告「会话读出、没记成你的」:每处引用(主动引用、自动匹配,没接上的也列;退出的不列)按这一行的行首写按哪段
+    读,号同处理清单的 mention:(票 06)。"""
+    from types import SimpleNamespace
+    line = _line({"atom": "持续阴跌"}, "后", {"exit": "派发"}, "又派发", nodes=[("step", [(D[1], D[2])])])
+    fb = {**_lines_fb("f-pc-1", "AAA", D[3], D[3], [line], target="point")["value"], "symbol": "AAA"}
+    ctx = SimpleNamespace(s_new={}, f_new={"f-pc-1": fb}, history={},
+                          state_new={"features": [{"id": "w-pc-2", "name": "派发"}]})
+    sec = "\n".join(revision._section_session(ctx))
+    assert ("- f-pc-1 第 1 行（行首：`step`）：引用 1「持续阴跌」（主动引用，没接上特征）、2「派发」（自动匹配，`w-pc-2`）："
+            "按 `step` 读") in sec

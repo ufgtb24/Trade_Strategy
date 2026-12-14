@@ -21,6 +21,7 @@ import type { AppMapping } from '../types'
 import { TRAIN_END } from '../annotate/directLinks'
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { useAnnotationStore } from './annotation'
+import { useHintPoolStore } from './hintPool'
 import { useViewStore, type ViewMode } from './view'
 
 /** 跑 app 的区间起点:早于任何行情,后端按日期切片时等于从这只股票的第一根 K 线开始。 */
@@ -70,6 +71,8 @@ export const useAppLinkStore = defineStore('appLink', () => {
   // 新建整族反馈存的基准 event 起止(stores/feedback.ts)按基准 node 认;view、反馈 store 不反过来 import 本 store
   view.setSelSources({ referenceNode: () => mapping.value?.reference ?? null,
                        verdicts: () => mapping.value?.session?.verdicts ?? {} })
+  // 读到的 mapping 登记给提示列表:排「这个 pattern 用到没有」时 mapping 写了的特征也算用到
+  useHintPoolStore().setMappingSource(() => mappings.value)
 
   /** 顶栏 mode:annotate 随时可切;compare / app 要 available。 */
   function setMode(m: ViewMode): void {

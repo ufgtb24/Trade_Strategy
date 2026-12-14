@@ -130,6 +130,28 @@ describe('loadRect / saveRect', () => {
     expect(loadRect(VW, VH)).toEqual(r)
   })
 
+  it('另给存储键、下限与首次位置(对照窗那样用):和抽屉的那一份互不相干', () => {
+    const opts = { key: 'test:peek:rect', min: { w: 300, h: 200 }, initial: () => ({ x: 50, y: 60, w: 100, h: 100 }) }
+    expect(loadRect(VW, VH, opts)).toEqual({ x: 50, y: 60, w: 300, h: 200 })   // 首次位置也钳到下限
+    saveRect({ x: 70, y: 80, w: 320, h: 240 }, opts.key)
+    expect(loadRect(VW, VH, opts)).toEqual({ x: 70, y: 80, w: 320, h: 240 })
+    expect(loadRect(VW, VH)).toEqual(defaultRect(VW, VH))
+  })
+
+  it('存不进 localStorage 时只在本页记住:本页再读读得回来', () => {
+    const key = 'test:peek:nostore'
+    const set = Storage.prototype.setItem
+    Storage.prototype.setItem = () => { throw new Error('quota') }
+    try {
+      saveRect({ x: 90, y: 90, w: 500, h: 400 }, key)
+      expect(loadRect(VW, VH, { key })).toEqual({ x: 90, y: 90, w: 500, h: 400 })
+    } finally {
+      Storage.prototype.setItem = set
+    }
+    saveRect({ x: 10, y: 10, w: 500, h: 400 }, key)                    // 又存得进了:以存下的为准
+    expect(loadRect(VW, VH, { key })).toEqual({ x: 10, y: 10, w: 500, h: 400 })
+  })
+
   it('存的值若因视口变小而越界,读回时被钳进视口', () => {
     saveRect({ x: 900, y: 700, w: 480, h: 600 })
     const r = loadRect(600, 500)

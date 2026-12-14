@@ -139,4 +139,4 @@ def test_mapping_has_no_problem():
     [m] = mapping_mod.read_mappings(_Registry({"new_step": dag_spec}))
     assert m["problem"] is None
     assert m["pattern"] == "new_step"
-    assert m["features"] == {"w-pc-11": "plateau", "w-pc-26": "step"}
+    assert m["features"] == {"w-pc-11": "plateau", "w-pc-26": "step", "w-pc-19": "step", "w-upc-120": "new_plat"}

@@ -12,28 +12,37 @@
       <button type="button" class="ann-btn" data-testid="box-delete" :title="tipText(DELETE_TIP)" @click="ann.deleteBox(sel.box.id)">delete</button>
     </div>
     <div class="ann-kv">
+      <!-- 名字加定义的那一块(FeatureNameDef.vue,和 features 页、定义面板同一块):占满两列,名字那一行前面写 feature,
+           定义在它下面(同样两列) -->
+      <FeatureNameDef v-if="feature && !picking" class="span2" :name="feature.name" :feature="feature" rename-by="id"
+                      name-tid="box-feature">
+        <template #lead><span class="ann-k fnd-key" :title="tipText(FEATURE_TIP)">feature</span></template>
+        <button type="button" class="ann-btn" data-testid="box-change-feature" :title="tipText(CHANGE_FEATURE_TIP)"
+                @click="ann.renaming = true">⇄</button>
+      </FeatureNameDef>
+      <template v-else>
       <span class="ann-k" :title="tipText(FEATURE_TIP)">feature</span>
       <div v-if="picking" class="picker">
         <div class="ann-row" data-testid="feature-suggestions">
-          <button v-for="s in suggestions" :key="s.feature.id" type="button"
+          <button v-for="s in naming.list" :key="s.key" type="button"
                   :class="['ann-btn', 'word', { near: s.near }]"
-                  :data-testid="`suggest-${s.feature.name}`"
-                  :title="tipText(suggestTip(s.feature.definition))"
-                  @click="ann.setBoxFeature(sel.box.id, { id: s.feature.id })">{{ s.feature.name }}</button>
+                  :data-testid="`suggest-${s.text}`"
+                  :title="tipText(defTip(s.definition))"
+                  @click="useFeature(s)">{{ s.text }}</button>
         </div>
         <div class="ann-row">
           <input ref="nameInput" v-model="query" class="ann-input" data-testid="feature-input"
                  spellcheck="false" autocomplete="off" @keydown.enter.prevent="pickTyped" />
-          <button type="button" class="ann-btn" :title="tipText(USE_NAME_TIP)" @click="pickTyped">+</button>
+          <button type="button" class="ann-btn" data-testid="feature-use-typed" :disabled="!query.trim()"
+                  :title="tipText(query.trim() ? USE_NAME_TIP : USE_NAME_OFF_TIP)" @click="pickTyped">+</button>
           <button v-if="sel.box.feature" type="button" class="ann-btn" @click="ann.renaming = false">cancel</button>
         </div>
+        <FeatureSeen :items="naming.seen" :reuse="reuseOf(hintPools.pool, query)" tid="feature-seen" @pick="useFeature" />
       </div>
       <div v-else class="ann-row">
         <b class="ann-biz" data-testid="box-feature">{{ feature?.name }}</b>
-        <button type="button" class="ann-btn" data-testid="box-change-feature" :title="tipText(CHANGE_FEATURE_TIP)" @click="ann.renaming = true">⇄</button>
       </div>
-
-      <DefinitionField v-if="feature && !picking" :feature="feature" />
+      </template>
 
       <template v-if="read">
         <span class="ann-k" :title="tipText(NODE_TIP)">node</span>
@@ -46,7 +55,7 @@
       <span class="ann-k" :title="tipText(MEMBER_OF_KEY_TIP)">member_of</span>
       <div class="ann-row" data-testid="box-member-of">
         <button v-for="r in memberOf" :key="r.sample.id" type="button"
-                :class="['ann-btn', { on: r.state === 'member', 'ann-off': !r.editable }]"
+                :class="['ann-btn', { on: r.state === 'member' }]"
                 :disabled="!r.editable" :data-testid="`member-of-${r.sample.id}`" :data-state="r.state"
                 :title="tipText(MEMBER_OF_TIP[r.editable ? r.state : r.state === 'member' ? 'other' : r.state])"
                 @click="ann.toggleMember(r.sample.id, sel.box.id)">
@@ -94,18 +103,27 @@
           </div>
           <div class="ann-row">
             <input v-model="attrDraft" class="ann-input attr-input" list="ann-attr-words" data-testid="attr-input"
-                   spellcheck="false" autocomplete="off" @keydown.enter.prevent="addAttr" />
-            <button type="button" class="ann-btn" :title="tipText(ADD_ATTR_TIP)" @click="addAttr">+ attr</button>
+                   spellcheck="false" autocomplete="off" @keydown.enter.prevent="addAttr()" />
+            <button type="button" class="ann-btn" data-testid="attr-add" :disabled="!attrDraft.trim()"
+                    :title="tipText(attrDraft.trim() ? ADD_ATTR_TIP : ADD_ATTR_OFF_TIP)" @click="addAttr()">+ attr</button>
             <datalist id="ann-attr-words">
-              <option v-for="f in ann.state?.features ?? []" :key="f.id" :value="f.name" />
+              <option v-for="f in attrChoices" :key="f.key" :value="f.text" />
             </datalist>
           </div>
+          <FeatureSeen :items="attrSeen" :reuse="reuseOf(hintPools.pool, attrDraft)" tid="attr-seen" @pick="it => addAttr(it.text)" />
         </div>
       </template>
 
       <span class="ann-k" :title="tipText(NOTE_TIP)">note</span>
       <input :key="sel.box.id" class="ann-input" data-testid="box-note" :value="sel.box.note ?? ''"
              @change="ann.setBoxNote(sel.box.id, ($event.target as HTMLInputElement).value)" />
+      <template v-if="noteSegs.some(g => g.kind !== 'text')">
+        <span />
+        <div class="ann-biz note-marks" data-testid="box-note-marks" :title="tipText(NOTE_MARKS_TIP)"><template
+          v-for="(g, k) in noteSegs" :key="k"><span v-if="g.kind !== 'text'" :class="['ann-feat', g.defined ? 'is-def' : 'is-nodef']"
+          data-testid="box-note-feature" :data-feature="g.name ?? ''" :data-state="g.kind"
+          :title="tipText(noteFeatTip(g))">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></div>
+      </template>
     </div>
   </div>
 </template>
@@ -113,17 +131,31 @@
 <script setup lang="ts">
 /**
  * selection 页里选中一个框时的内容:起止、特征(起名或换特征)、定义、member_of、parent(框套框的 ⊂)、属性三态、note。
+ * - 特征与定义:起好名的框是名字加定义的那一块(components/FeatureNameDef.vue,规格 `.scratch/feature-edit-complete/spec.md`
+ *   第二节,和 features 页、原话里 `def` 打开的定义面板同一块):名字、`rename`、⇄、定义。`rename` 改的是这个特征在各处的
+ *   名字(所有图上它的框、属性、主动引用它的字一起换,在名字下面开改名的确认,同 features 页);⇄ 是起名或换特征,换的是
+ *   这个框属于哪个特征,不改任何特征的名字(D10;两个的悬停各写清自己改的是什么:防的是想给这个框换特征,却把特征在
+ *   各处的名字改了)。
  * - 顶上:这张图上有当前样本时,一条它的成员链(只显示),点样本回到它;
- * - member_of:收了它的全部样本(别的 pattern 的变淡、只读)和当前 pattern 里能收它的样本,点一下收进或拿掉;
+ * - member_of:收了它的全部样本(别的 pattern 的灰、点不了,只读)和当前 pattern 里能收它的样本,点一下收进或拿掉;
  *   框跨过样本日的那个样本变灰、点不了。删框前在这里看得见会波及哪些样本;
- * - 起名:词表里和输入有共同字的已有词排最前、加粗;回车用输入的名字(有同名的词就用它,没有就新起);
+ * - 起名(annotate/hints.ts 的 namingHints,规格 `.scratch/feature-unification/spec.md` 第 7 节、D4～D6、D32):列出全部
+ *   特征(下次保存会补建的主动引用也算),和输入有共同字(名字或定义里)的排最前、加粗,其余先按这个 pattern 用到没有、
+ *   用到的里只在反馈原话里用到的排后,再按框数、属性数加样本原话里的处数(反馈原话里的不算)、最近用过的排;
+ *   输入框下面是看得见已有的(和输入同名、名字被输入包含的特征,各带框里、原话里用过几处,FeatureSeen.vue),点它是
+ *   用这个特征;回车或 `+` 用输入的名字(有同名的特征就用它,没有就新起;输入框空着时 `+` 点不了);
  * - 定义:还空着时留一格写,写下后点 ✎ 随时能改(格与写之前的提示见 DefinitionField.vue);
  * - parent:它现在属于的框(⊂ 亮,点掉 = detach 或拿掉 attach),以及能手动挂上的交叠、更长的框(⊂ 灭,点上 = attach);
  *   每行 ⊂ 后面写一个词说明两个框在日期上的关系:contains(那个框把它整个包住,只有这种才默认属于)、
  *   overlaps(只重合一部分,要手动点上才属于);规则全文在 parent 这个键的悬停里。只列它范围里的框:
  *   它被样本收着时,只列和它同被一个样本收着的框(别的样本各自的框不列);没被收着时列整张图上的;
- * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);
+ * - 属性:列出同一特征的框用过的属性(全部图),默认 null;再点一下已按下的那个回到 null(这一行留着);加属性的输入框
+ *   下拉里的特征照起名的排法排,输入框下面同样是看得见已有的;输入框空着时 `+ attr` 点不了;
  *   在这个特征下画成过子框的词写成「⊂ 词」,不给 true 按钮(有就在框里画,画了这一行写 true);
+ * - note:输入框照旧(离开或回车存)。存下的 note 里有和特征名一样的字时,下面另显示一行存下的 note、那几个字底下画线
+ *   (自动匹配,有定义的实线、没定义的虚线;认法同原话编辑器与会话,annotate/textMentions.ts)。框的 note 里的引用只算
+ *   提到、不进任何次数,也不提供逐处退出,所以这一行只读、点不了(规格 `.scratch/feature-unification/spec.md` 第 2 节、
+ *   第 4 节末)。没有对上的字时不出这一行;
  * - compare 下特征 map 到 app 的某个 node 时多一行 node:app 用哪一部分认这个特征(⇣ node 名 + mapping 里的说明)。
  *   不写 app 把这个框认到哪一档:那是找 app 错在哪一步用的,归会话看
  *   (stores/compare.ts 的 boxReads;框的左端不比)。
@@ -132,11 +164,14 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import { useCompareStore } from '../stores/compare'
 import { useViewStore } from '../stores/view'
-import {
-  attrState, attrWordsOf, chartParents, featureUsage, kidWordsOf, parentRows, rankSuggestions, type ParentRow,
-} from '../annotate/model'
+import { attrState, attrWordsOf, chartParents, kidWordsOf, parentRows, type ParentRow } from '../annotate/model'
+import { namingHints, reuseOf, seenOf, type HintCtx, type HintItem } from '../annotate/hints'
+import { useHintPoolStore } from '../stores/hintPool'
 import { memberOfRows, sampleLetters, sampleTag } from '../annotate/samples'
-import DefinitionField from './DefinitionField.vue'
+import { boxNoteSegs, type TextSeg } from '../annotate/textMentions'
+import FeatureNameDef from './FeatureNameDef.vue'
+import FeatureSeen from './FeatureSeen.vue'
+import { defTip } from './seenTips'
 import MemberChain from './MemberChain.vue'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 
@@ -147,7 +182,11 @@ const SPAN_TIP = bi('start – end; drag the box edges on its lane to change', '
 const DELETE_TIP = bi('delete this box now (key: Delete)', '立刻删掉这个框（按键：Delete）')
 const FEATURE_TIP = bi('the 特征 this box marks', '这个框标的特征')
 const USE_NAME_TIP = bi('use this name (an existing 特征 with the same name is reused)', '用这个名字（已有同名的特征就沿用它）')
-const CHANGE_FEATURE_TIP = bi('change the 特征 of this box', '给这个框换一个特征')
+const USE_NAME_OFF_TIP = bi('type a name in the input first', '先在输入框里打一个名字')
+const CHANGE_FEATURE_TIP = bi('⇄: give this box another 特征 (pick one, or type a new name); this changes only which 特征 the box '
+  + 'marks, and no 特征名 changes (rename does that)',
+                               '⇄：给这个框换一个特征（挑一个，或打一个新名字）；只改这个框属于哪个特征，不改任何特征名'
+  + '（改特征名用 rename）')
 const NODE_TIP = bi('compare: the part of the app that recognizes this 特征 (from the mapping)',
                     'compare：app 里认这个特征的那一部分（取自 mapping）')
 const MEMBER_OF_KEY_TIP = bi('samples this box is a member box of; click to add / remove. Samples of other patterns are read-only',
@@ -161,10 +200,16 @@ const LACKS_TIP = bi('lacks; click again = back to null', '没有；再点一次
 const NOT_JUDGED_TIP = bi('not judged yet', '还没判')
 const ADD_ATTR_TIP = bi('add an attribute (an existing 特征, or a new one); starts as true',
                         '加一个属性（已有的特征，或新起一个）；起始为 true')
+const ADD_ATTR_OFF_TIP = bi('type the name of an attribute in the input first', '先在输入框里打属性的名字')
 const NOTE_TIP = bi('note on this box', '这个框的 note')
-/** 起名时候选词的悬停:有定义就显示定义原文(数据),没有写一句 */
-function suggestTip(def: string | null | undefined): Bi {
-  return def ? bi(`definition: ${def}`, `definition：${def}`) : bi('no 定义 yet', '还没有定义')
+const NOTE_MARKS_TIP = bi('the saved note again, with the words equal to a 特征名 underlined (自动匹配): a box note only '
+  + 'mentions them, they are not counted anywhere, and they cannot be taken out one place at a time here',
+'再显示一遍存下的 note，和特征名一样的字画了线（自动匹配）：框的 note 只算提到了它们，不进任何次数，这里也不能逐处退出')
+/** 框的 note 里画线的字的悬停 */
+function noteFeatTip(g: TextSeg): Bi {
+  return bi(`these words equal the name of the 特征 ${g.name} (自动匹配); in a box note they only count as mentioning it, not `
+    + 'in any count, and cannot be taken out here',
+  `这几个字和特征「${g.name}」的名字一样（自动匹配）；框的 note 里只算提到了它，不进任何次数，这里也不能退出`)
 }
 /** 「⊂ 词」一行的悬停 */
 function kidTip(w: string): Bi {
@@ -224,13 +269,21 @@ const memberOf = computed(() => (sel.value ? memberOfRows(sel.value.box, sel.val
 const feature = computed(() => (sel.value?.box.feature ? ann.featureById.get(sel.value.box.feature) ?? null : null))
 const picking = computed(() => !!sel.value && (!sel.value.box.feature || ann.renaming))
 const days = computed(() => (sel.value ? ann.daysBySymbol[sel.value.chart.symbol] ?? [] : []))
+/** 存下的 note 切成的各段:普通字、自动匹配上的特征名 */
+const noteSegs = computed(() => boxNoteSegs(sel.value?.box.note ?? '', ann.state?.features ?? []))
 
 const query = ref('')
 const nameInput = ref<HTMLInputElement | null>(null)
 const attrDraft = ref('')
 
-const suggestions = computed(() => (ann.state
-  ? rankSuggestions(query.value, ann.state.features, featureUsage(ann.state)) : []))
+const hintPools = useHintPoolStore()
+/** 起名、加属性的排法看当前 pattern 用到没有(mapping 写了的也算) */
+const namingCtx = computed<HintCtx>(() => ({ pattern: ann.currentPattern, nodes: [], selfId: null, naming: true,
+                                            mapped: hintPools.mappedOf(ann.currentPattern) }))
+const naming = computed(() => namingHints(hintPools.pool, namingCtx.value, query.value))
+/** 加属性:下拉里的特征按起名的排法;输入框下面是看得见已有的 */
+const attrChoices = computed(() => namingHints(hintPools.pool, namingCtx.value, '').list)
+const attrSeen = computed(() => seenOf(hintPools.pool, namingCtx.value, attrDraft.value))
 
 const pRows = computed(() => (sel.value
   ? parentRows(sel.value.box, sel.value.chart.boxes, sel.value.chart.samples, days.value) : []))
@@ -265,9 +318,17 @@ function pickTyped() {
   query.value = ''
 }
 
-function addAttr() {
-  if (!sel.value || !attrDraft.value.trim()) return
-  ann.addAttr(sel.value.box.id, attrDraft.value)
+/** 点一个候选或看得见已有的那一条:框用这个特征(还没有特征记录的按名字新起,同名就是它) */
+function useFeature(it: HintItem) {
+  if (!sel.value) return
+  const id = it.fids?.[0]
+  ann.setBoxFeature(sel.value.box.id, id ? { id } : { name: it.text })
+}
+
+/** 加属性:name 不给时用输入框里的字 */
+function addAttr(name: string = attrDraft.value) {
+  if (!sel.value || !name.trim()) return
+  ann.addAttr(sel.value.box.id, name)
   attrDraft.value = ''
 }
 
@@ -283,8 +344,13 @@ watch(() => [ann.nameFocus, picking.value], async () => {
 <style src="./annotationPanel.css"></style>
 <style scoped>
 .picker, .attrs, .parents { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+/* 名字加定义的那一块占满两列;feature 这个键和下面各键同宽,名字和下面各值对齐(两列网格的列距 8px,行里的间距 4px) */
+.span2 { grid-column: 1 / -1; min-width: 0; }
+.fnd-key { flex: 0 0 76px; margin-right: 4px; }
 .cur { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 .pad { margin-left: 4px; }
 .ann-pat { font-family: system-ui, sans-serif; font-size: 12px; margin-left: 4px; padding: 0 3px; background: var(--chip-bg); border-radius: 3px; }
 .attr-input { width: 140px; }
+/* 存下的 note 再显示一遍:照原样折行 */
+.note-marks { white-space: pre-wrap; min-width: 0; }
 </style>

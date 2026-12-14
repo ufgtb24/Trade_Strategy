@@ -1,0 +1,737 @@
+# commit: f3507bc
+## 1b 后端 path2_web（非测试）
+path2_web/app_run.py:14:  要用(原子反馈 spec 第 2 节「这一处当前版已不买时」;前端同一口径是 path2_web_ui/src/annotate/lineHeads.ts 的
+path2_web/gate_collector.py:3:承 spec §3.2.2 · Sprint 2 入口 A(scope=time)数据源:三 atom(BurstDetector/BODetector/
+path2_web/diagnose.py:176:    (Task 9-12 三 atom on_gate 吐出、worker 挂 collector 收进 result.gate_failures,Task 15)。
+path2_web/api.py:199:class RenameRequest(BaseModel):
+path2_web/api.py:311:        [{app, pattern, features: {特征编号: node_id}, notes, problem, problem_bi, session, session_problem,
+path2_web/api.py:366:    @router.post("/scans/{name}/rename")
+path2_web/api.py:367:    def scan_rename(name: str, req: RenameRequest):
+path2_web/api.py:374:            scan_mod.rename_scan_flat(name, new_name, outputs_root)
+path2_web/api.py:831:        """追加一批操作:body {ops: [{kind, id, base, value}]}。校验不过一条也不写;
+path2_web/api.py:836:                why = bi("body should be {ops: [{kind, id, base, value}]}", "body 应为 {ops: [{kind, id, base, value}]}")
+path2_web/api.py:983:        特征的定义改动(kind 为 feature 的几条另带 part、old、new);
+path2_web/peaks.py:3:峰取自 bo 检测(path2.atoms.breakout.BODetector,用它的构造默认参数)产出的 pk 流;峰不是 app
+path2_web/peaks.py:17:from path2.atoms.breakout import BODetector
+path2_web/eval_runner.py:1:"""通用 app 评估器:全宇宙扫描 + forward_return 统计 / 回归对拍 / 体检(三 mode 共享骨架)。
+path2_web/eval_runner.py:46:    (每 hit 一行,共享 leaf 的多个 hit 各占一行,不再按买点去重)。
+path2_web/eval_runner.py:174:    hit_windows(评估单元=hit)/shared_leaf_count(被 >=2 hit 共享的买点数,同股票内)/share_ratio。"""
+path2_web/eval_runner.py:367:    预期多确认(共享 leaf 新增上游)、「新 buy_date」= 新买点;removed = 真消失。
+path2_web/annotation/feature_definition.py:1:"""特征定义正文的解析与新旧两版求差(词条见 path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅证、反证」
+path2_web/annotation/feature_definition.py:2:「例图」;规矩见 .scratch/feedback-atom-concept/spec.md 第 9 节「定义的锁」)。
+path2_web/annotation/feature_definition.py:4:特征定义存在标注里就是一段文字(feature 记录的 definition,用户在页面上随时能改)。这里只认文字的格式、不认走势:
+path2_web/annotation/feature_definition.py:130:    """一段特征定义拆开的样子。text 是原文;structured 为 False 时是旧写法,只有 text。"""
+path2_web/annotation/feature_definition.py:159:    def attrs_open(self) -> bool:
+path2_web/annotation/feature_definition.py:188:    """拆一段特征定义(格式见模块说明)。None 当空文字。"""
+path2_web/annotation/feature_definition.py:230:            if target is not None and target.attrs_open() and (section is not None or target is gloss):
+path2_web/annotation/feature_definition.py:271:def _attrs_text(obj) -> str:
+path2_web/annotation/feature_definition.py:291:    """新旧两版特征定义的差别(取值与次序见模块说明);两版文字相同 → []。空字符串当没有定义。"""
+path2_web/annotation/feature_definition.py:303:    if ga and gb and _attrs_text(ga) != _attrs_text(gb):
+path2_web/annotation/feature_definition.py:304:        out.append(_entry("source", "释义", _attrs_text(ga), _attrs_text(gb)))
+path2_web/annotation/feature_definition.py:318:            if _attrs_text(x) != _attrs_text(y):
+path2_web/annotation/feature_definition.py:319:                out.append(_entry("source", part, _attrs_text(x), _attrs_text(y)))
+path2_web/annotation/feature_definition.py:330:        elif (x.note, _attrs_text(x)) != (y.note, _attrs_text(y)):
+path2_web/annotation/feature_definition.py:337:    return "\n".join(x for x in (e.raw, _attrs_text(e)) if x)
+path2_web/annotation/store.py:26:- kind:feature(词)/ pattern / box(框)/ sample(样本)/ feedback(反馈)/ annotated_cut(切法记录);
+path2_web/annotation/store.py:33:「改特征名」「合并」「拆回」都是新记的操作:改名 = 写一条 feature;合并 = 同一批里改写涉及的框、删掉被并的词;
+path2_web/annotation/store.py:35:读的时候从文件里认出还能拆回的合并(merges):同一批里删掉一个词、又把一些框从这个词改成别的词(当特征或当
+path2_web/annotation/store.py:50:     features: [{id, name, definition?}],
+path2_web/annotation/store.py:51:     patterns: [{name, definition?, flags?}],
+path2_web/annotation/store.py:53:                 boxes:   [{id, feature, start, end, attrs?, note?, detach?, attach?}],
+path2_web/annotation/store.py:63:- feature 是特征编号,框还没起名时为 null;attrs 是特征编号 → true / false,键不在就是 null(没看过);
+path2_web/annotation/store.py:65:- patterns[].flags 的形状是 [{feature, mapping_row}],本模块只校验形状、不解释它;
+path2_web/annotation/store.py:102:- issue(可选,非空字符串,只有 picked 能带):几处反馈共享同一份内容(pattern、note、nodes)时带同一个 issue 值;
+path2_web/annotation/store.py:110:整段共享的顶层 issue,以及带 answer 的形状)是另一种合格的形状,校验见上一节「反馈」,不因 lines 变严。lines 是非空数组,每行
+path2_web/annotation/store.py:111:{body, nodes?, stretch?, issue?, from?}:
+path2_web/annotation/store.py:112:- body:原话,字串与原子交替的数组。元素只有两种——非空字串(不含换行;换行就是另起一行)、原子 {atom: 非空
+path2_web/annotation/store.py:113:  字串}(只带原子的字);相邻两个字串并成一个。不存字符偏移(JS 按 UTF-16、Python 按字符数,生僻字、emoji
+path2_web/annotation/store.py:122:- issue:共享标识,几处共享同一行原话时带同一个值;只有用户自己挑的反馈(picked)的行能带(正样本、盲看里挑
+path2_web/annotation/store.py:123:  整行是复制、不共享);
+path2_web/annotation/store.py:131:- 共享的校验在行一级:本批动到的反馈的行上带的 issue,改完以后带同一个值的各行 body 必须相同(原因码沿用
+path2_web/annotation/store.py:132:  issue_diverged);所以「各处一起改」是在一批里把各处一起写。行首(nodes、stretch)、from 不属于共享内容。
+path2_web/annotation/store.py:170:  有不一样的;或本批动到的反馈的行上带 issue 时,带同一个值的各行原话(连同原子)有不一样的;
+path2_web/annotation/store.py:189:  两轮之间、用户逐次同意后经 append_batch 写：pattern 定义（该 skill 的 scripts/write_definition.py）；特征定义，
+path2_web/annotation/store.py:190:  或新建一个只带名字和定义的特征（scripts/write_feature_definition.py，核对与白名单见 feature_write.py）。
+path2_web/annotation/store.py:222:KINDS = ("feature", "pattern", "box", "sample", "feedback", "annotated_cut")
+path2_web/annotation/store.py:232:    "feature": (("id", "name"), ("definition",)),
+path2_web/annotation/store.py:233:    "pattern": (("name",), ("definition", "flags")),
+path2_web/annotation/store.py:234:    "box": (("id", "symbol", "feature", "start", "end"), ("attrs", "note", "detach", "attach")),
+path2_web/annotation/store.py:242:_LINE_KEYS = (("body",), ("nodes", "stretch", "issue", "from"))                    # 一行:(必填键, 可选键)
+path2_web/annotation/store.py:244:_ID_LETTER = {"feature": "w", "box": "b", "sample": "s", "feedback": "f", "annotated_cut": "c"}  # 带机器名编号的对象
+path2_web/annotation/store.py:318:    - merges:[{ref, machine, ts, feature, into, boxes: [{id, before, after}]}],还能拆回的合并(模块说明
+path2_web/annotation/store.py:319:      「改特征名」一段):feature 是被删的词删之前的值,into 是并进的词,before / after 是那些框在这一批改前、
+path2_web/annotation/store.py:356:        "merges": [m for m in r.merges if r.values.get(("feature", m["feature"]["id"])) is None
+path2_web/annotation/store.py:357:                   and m is r.last_merge[m["feature"]["id"]]],
+path2_web/annotation/store.py:481:    """认出这一批里的合并:删掉一个词,同一批又把一些框从它改走(当特征的改成别的词,当属性的键拿掉)。
+path2_web/annotation/store.py:482:    before 是这一批每个对象改前的值。并进的词取第一个当特征改走的框的新特征;都是属性时取新加的属性键。"""
+path2_web/annotation/store.py:484:        old = before[("feature", op["id"])] if op["kind"] == "feature" else None
+path2_web/annotation/store.py:492:            as_feature = was["feature"] == fid and now["feature"] != fid
+path2_web/annotation/store.py:493:            as_attr = fid in was.get("attrs", {}) and fid not in now.get("attrs", {})
+path2_web/annotation/store.py:494:            if not (as_feature or as_attr):
+path2_web/annotation/store.py:497:            if into is None and as_feature:
+path2_web/annotation/store.py:498:                into = now["feature"]
+path2_web/annotation/store.py:500:            into = next((k for x in boxes for k in x["after"].get("attrs", {}) if k not in x["before"].get("attrs", {})),
+path2_web/annotation/store.py:503:            m = {"ref": f"{b.stem}#{i}", "machine": b.machine, "ts": b.ts, "feature": old, "into": into, "boxes": boxes}
+path2_web/annotation/store.py:511:    features, patterns, charts = [], [], {}
+path2_web/annotation/store.py:515:        if kind == "feature":
+path2_web/annotation/store.py:516:            features.append(_ordered(kind, v))
+path2_web/annotation/store.py:530:            "features": features, "patterns": patterns,
+path2_web/annotation/store.py:708:    """共享的一行(lines 里带同一个 issue 值的各行)原话连同原子必须相同:只查本批动到的反馈的行上带的 issue,
+path2_web/annotation/store.py:709:    每个 issue 至多报一条。行首(nodes、stretch)和 from 不属于共享内容,各处各管各的。
+path2_web/annotation/store.py:716:        members = sorted(((oid, i, line["body"]) for (kind, oid), v in values.items()
+path2_web/annotation/store.py:720:        first_id, first_i, first_body = members[0]
+path2_web/annotation/store.py:721:        differ = [(oid, i) for oid, i, body in members[1:] if body != first_body]
+path2_web/annotation/store.py:724:                               f"the shared line {issue} should have the same words (原子 included) everywhere: "
+path2_web/annotation/store.py:727:                               f"共享的一行 {issue} 各处原话（连同原子）应相同："
+path2_web/annotation/store.py:893:    if kind == "feature":
+path2_web/annotation/store.py:897:        flags = v.get("flags", [])
+path2_web/annotation/store.py:898:        if not isinstance(flags, list) or not all(
+path2_web/annotation/store.py:899:                isinstance(f, dict) and set(f) == {"feature", "mapping_row"} and _nonempty(f["feature"])
+path2_web/annotation/store.py:900:                for f in flags):
+path2_web/annotation/store.py:901:            bad("flags 应为 [{feature, mapping_row}]")
+path2_web/annotation/store.py:904:        if v["feature"] is not None and not _nonempty(v["feature"]):
+path2_web/annotation/store.py:905:            bad("feature 应为特征编号或 null")
+path2_web/annotation/store.py:910:        attrs = v.get("attrs", {})
+path2_web/annotation/store.py:911:        if not isinstance(attrs, dict) or not all(_nonempty(k) and isinstance(x, bool) for k, x in attrs.items()):
+path2_web/annotation/store.py:912:            bad("attrs 应为 {特征编号: true / false}")
+path2_web/annotation/store.py:979:            bad("带 lines 的反馈不带顶层 issue(共享标识挂在行上;顶层 issue 只给旧形状)")
+path2_web/annotation/store.py:994:            bad("issue 应为非空字符串,不共享就不带这个键")
+path2_web/annotation/store.py:1058:    """一行原话去掉标记后的字:字串照抄,原子取它的字,依次连起来。"""
+path2_web/annotation/store.py:1059:    return "".join(e if isinstance(e, str) else e["atom"] for e in line["body"])
+path2_web/annotation/store.py:1095:    allow_stretch:这种记录的行能不能挂现象时段(只有正样本不能);allow_issue:行上能不能带共享标识 issue
+path2_web/annotation/store.py:1116:        _body_problems(line["body"], f"{where}的 body", b)
+path2_web/annotation/store.py:1131:                b(f"{where}: 只有用户自己挑的反馈的行能带 issue(正样本、盲看里挑整行是复制、不共享)")
+path2_web/annotation/store.py:1133:                b(f"{where}的 issue 应为非空字符串,不共享就不带这个键")
+path2_web/annotation/store.py:1139:def _body_problems(body, where: str, bad) -> None:
+path2_web/annotation/store.py:1140:    """一行原话:元素只有两种——非空字串(不含换行)、原子 {atom: 非空字串,不含换行};相邻两个字串应并成一个。
+path2_web/annotation/store.py:1142:    if not isinstance(body, list):
+path2_web/annotation/store.py:1143:        bad(f"{where} 应为数组(字串与原子交替)")
+path2_web/annotation/store.py:1146:    for e in body:
+path2_web/annotation/store.py:1155:        if not isinstance(e, dict) or set(e) != {"atom"} or not _nonempty(e["atom"]) \
+path2_web/annotation/store.py:1156:                or "\n" in e["atom"] or "\r" in e["atom"]:
+path2_web/annotation/store.py:1157:            bad(f"{where} 的元素只能是字串或原子 {{atom: 非空字串}},实为 {e!r}")
+path2_web/annotation/changes.py:10:- 全部特征的定义:特征跨 pattern 共用,没画过框的(如只在原话里点名的市场行为)也比,所以不按这个 pattern 收窄;
+path2_web/annotation/changes.py:11:  逐条怎么比见 feature_definition.py 的 diff_definitions(含单条原地改字;这是发现它的唯一办法)。特征的名字、
+path2_web/annotation/changes.py:12:  新增删除本身不比,一边没有这个特征就当它那一边没有定义;
+path2_web/annotation/changes.py:17:- 一行一行的原话(lines;原子反馈 spec 第 5 节「上一轮以来的变化」):这个 pattern 的反馈(不论来源)与样本,新旧
+path2_web/annotation/changes.py:19:- 共享的一行「各处一起改」:行上带同一个共享标识(行一级的 issue)的几处,原话一起改了,报一项、列出改了哪几处;
+path2_web/annotation/changes.py:28:- 原话:去掉标记后的字变了报 text(只把一段已有的字标成原子、字没变时不报);原子按字比,少了的 atom_removed、多了的
+path2_web/annotation/changes.py:29:  atom_added(原子改了字就是另一个原子:一删一加);
+path2_web/annotation/changes.py:37:- 共享标识 issue、挑来的出处 from 改了各报一项。
+path2_web/annotation/changes.py:41:- kind:pattern / feature / sample / box / feedback / issue / annotated_cut;id:pattern 名或特征、样本、框、反馈、
+path2_web/annotation/changes.py:42:  切法记录编号,issue 那一种是共享标识;
+path2_web/annotation/changes.py:44:  不再另报字段)/ 其余是改了的字段名,一个字段一条(样本如 judgment、members、note;框如 start、end、feature、
+path2_web/annotation/changes.py:45:  attrs;pattern 如 definition、flags;切法记录如 start、end、deny、add、seen、ref、note、sample_date,不比 app_ver)。样本的
+path2_web/annotation/changes.py:47:- 特征的几条另带 part、old、new,change 取 diff_definitions 的那几种(definition 一条总在最前,带改前改后全文)。
+path2_web/annotation/changes.py:49:  时另带 was(旧行号);change 取 line_added、line_removed、text、atom_added、atom_removed、node_added、node_removed、
+path2_web/annotation/changes.py:52:- 共享的一行:kind issue、change all,places 是原话改过的那几处反馈编号。
+path2_web/annotation/changes.py:56:按 pattern、特征、样本、框、反馈、共享的一行、切法记录的次序排;特征按编号、同一特征照 diff_definitions 的次序;
+path2_web/annotation/changes.py:66:from path2_web.annotation.feature_definition import diff_definitions
+path2_web/annotation/changes.py:103:    """对齐用的一行原话(字串与原子分开,原子标成 ('atom', 字))。"""
+path2_web/annotation/changes.py:104:    return tuple(e if isinstance(e, str) else ("atom", e["atom"]) for e in line.get("body") or ())
+path2_web/annotation/changes.py:182:    a_old, a_new = Counter(heads.line_atoms(old)), Counter(heads.line_atoms(new))
+path2_web/annotation/changes.py:183:    out += [{**at, "change": "atom_removed", "old": a} for a in (a_old - a_new).elements()]
+path2_web/annotation/changes.py:184:    out += [{**at, "change": "atom_added", "new": a} for a in (a_new - a_old).elements()]
+path2_web/annotation/changes.py:258:    """共享的一行「各处一起改」:新状态里带同一个行一级 issue 的有两处以上、其中原话比旧状态里同一个 issue 那一行
+path2_web/annotation/changes.py:259:    改过的,报一项,places 是改过的那几处(模块说明)。"""
+path2_web/annotation/changes.py:260:    places: dict = {}
+path2_web/annotation/changes.py:264:                places.setdefault(line["issue"], []).append((fid, line))
+path2_web/annotation/changes.py:266:    for iid in sorted(places):
+path2_web/annotation/changes.py:267:        if len({fid for fid, _ in places[iid]}) < 2:
+path2_web/annotation/changes.py:270:        for fid, line in places[iid]:
+path2_web/annotation/changes.py:275:            out.append({"kind": "issue", "id": iid, "change": "all", "places": sorted(set(changed))})
+path2_web/annotation/changes.py:280:    """这个 pattern 的反馈、样本逐行的变化,共享的一行「各处一起改」,切法记录的增删改(模块说明;次序在
+path2_web/annotation/changes.py:306:def feature_changes(old_state: Mapping, new_state: Mapping) -> list[dict]:
+path2_web/annotation/changes.py:307:    """全部特征的定义在两份重放状态之间的变化:[{kind: feature, id, change, part, old, new}](见模块说明)。"""
+path2_web/annotation/changes.py:308:    f_old = {f["id"]: f.get("definition") for f in old_state.get("features", [])}
+path2_web/annotation/changes.py:309:    f_new = {f["id"]: f.get("definition") for f in new_state.get("features", [])}
+path2_web/annotation/changes.py:310:    return [{"kind": "feature", "id": fid, **c}
+path2_web/annotation/changes.py:319:    pattern 名。只认这个 pattern 的样本、它们的成员框、pattern 本身和全部特征的定义,别的 pattern、别的框不管。
+path2_web/annotation/changes.py:344:    # 字段改动按 change 名排、逐行的几项保留行的先后,同一个对象里字段改动在前;特征的几条保留 diff_definitions 的
+path2_web/annotation/changes.py:350:    return head + feature_changes(old_state, new_state) + out[len(head):]
+path2_web/annotation/ledger.py:60:  用户定：」「两轮之间用户说」「升级题」「切法题：用户定为」「用户同意不再作数（」「引特征条目（」「读法（会话读出）」
+path2_web/annotation/ledger.py:61:  「出自原子「」「对着切法记录 」「读哪一段：」「node 改名：」「旧反馈换成新写法：」,以及固定标志「按 setback 理解」「用户明说这样就算这次
+path2_web/annotation/ledger.py:79:- 引特征条目时:特征按编号或名字找不到、名字不唯一,它的定义不是四段写法,引的条目或口径在现在的定义里没有,
+path2_web/annotation/ledger.py:80:  用法不是 block / require,特征名里有「」或「；」(写进去认不回来);
+path2_web/annotation/ledger.py:85:- 记原子时:原子的字在标注里这个 pattern 的哪一行里都没有(逐字比),这一行(新起的看 --from)的 from 里没有一条记录
+path2_web/annotation/ledger.py:86:  有这个原子;给了特征却不是一个原子,特征、条目的核对同引特征条目;
+path2_web/annotation/ledger.py:91:  不是改名)。改回去(A→B 之后又 B→A)照记,renames 按后记的算;
+path2_web/annotation/ledger.py:107:  一行一行写的反馈是原子组 atom:<原子的字>、共享标识或 <反馈编号>/<行号>;一行的 from 可能跨几组,答的是哪一组只认句子
+path2_web/annotation/ledger.py:113:- 出自原子(条件行出自哪个原子;由 atom_sources 认、不进 decisions):`出自原子「<原子的字>」[，会话读出|用户定是
+path2_web/annotation/ledger.py:114:  <特征编号>「<特征名>」<段> <n>[ / 口径 <m>]]`。原子的身份就是它的字(侧栏、清单的组名也是它),所以照抄字;后半句
+path2_web/annotation/ledger.py:115:  写这个原子对着哪个特征的哪一条,缺省「会话读出」:只用来找定义里那句话,不当归段依据,不记成用户的;
+path2_web/annotation/ledger.py:121:- node 改名(由 renames_in、renames 认):`node 改名：<旧名> → <新名>`。标注里的行首、切法记录和账本里的 where 存的是
+path2_web/annotation/ledger.py:128:- 引特征条目(条件行写明它对的是哪个特征的哪一条,由 cites 认、不进 decisions):
+path2_web/annotation/ledger.py:129:  `引特征条目（会话读出|用户定）：<特征编号>「<特征名>」<段> <n>[ / 口径 <m>]，拿来挡|拿来要求`。括号里写这条条件对
+path2_web/annotation/ledger.py:131:  都要有 / 有一种就算 / 辅证 / 反证,写法同特征定义(path2_web/annotation/feature_definition.py)里那一条的 part;
+path2_web/annotation/ledger.py:133:  「拿来挡」= 这一条成立就不买(如「没派发才买」的 no_dump),「拿来要求」= 这一条成立才买。只在写下时核特征、
+path2_web/annotation/ledger.py:134:  条目在现在的定义里找得到;后来那一条被删了,这句照样留着(四项核对据此找出用到它的条件,见 feature_checks.py)。
+path2_web/annotation/ledger.py:156:- 识别:decisions(一行 state 里的全部固定句)、cites(一行里的全部「引特征条目」)、readings(一行里的全部读法)、
+path2_web/annotation/ledger.py:158:- 引特征条目:cite_sentence、record_cite、parse_part、find_feature(要传标注里现在的特征 features,由命令行外壳读好;本模块不读标注);
+path2_web/annotation/ledger.py:160:- 行首新写法上的四样:atom_sentence、record_atom、atom_sources(出自原子);cut_ref_sentence、record_cut_ref、
+path2_web/annotation/ledger.py:162:  rename_sentence、record_rename、renames_in、renames、current_node(node 改名);
+path2_web/annotation/ledger.py:245:CITE_MARK = "引特征条目（"          # 条件行写明它对的是哪个特征的哪一条(cite_sentence)
+path2_web/annotation/ledger.py:247:ATOM_MARK = "出自原子「"             # 条件行出自哪个原子(atom_sentence)
+path2_web/annotation/ledger.py:250:RENAME_MARK = "node 改名："           # node 改名时旧名到新名的对应(rename_sentence)
+path2_web/annotation/ledger.py:256:               (CITE_MARK, "cite"), (READING_MARK, "reading"), (ATOM_MARK, "atom"), (CUT_REF_MARK, "cutref"),
+path2_web/annotation/ledger.py:257:               (READS_MARK, "reads"), (RENAME_MARK, "rename"), (STANDARDIZE_MARK, "standardize"),
+path2_web/annotation/ledger.py:430:        raise LedgerError("mapping.yaml 读出来不是键值(顶层应是 pattern、reference、features 这些键)")
+path2_web/annotation/ledger.py:695:def _write_atomic(path: Path, data: bytes, check=None) -> None:
+path2_web/annotation/ledger.py:727:    _write_atomic(path, text.encode("utf-8"), check)
+path2_web/annotation/ledger.py:746:def _put_block(txn: _Txn, key: str, body: list) -> None:
+path2_web/annotation/ledger.py:747:    """整块换成 `key:` + body(body 为空就整块删掉);缺这一块就插进去;连会话段都没有就加在文件末尾。"""
+path2_web/annotation/ledger.py:749:    new = [f"{' ' * ci}{key}:"] + body if body else []
+path2_web/annotation/ledger.py:1200:    一行一行写的反馈是原子组 `atom:<原子的字>`、共享的一行的共享标识,或 `<反馈编号>/<行号>`)。原子的字可以带空格、
+path2_web/annotation/ledger.py:1202:    if isinstance(issue, str) and issue.startswith("atom:") and re.match(r"^atom:[^（）()\"\n]+$", issue):
+path2_web/annotation/ledger.py:1205:        raise LedgerError(f"组名要是一个词(如 i-pc-1、不带 issue 值的那一处的反馈编号,或 atom:<原子的字>): {issue!r}")
+path2_web/annotation/ledger.py:1609:# ───────────────────────── 引特征条目 ─────────────────────────
+path2_web/annotation/ledger.py:1617:    """条件行里的一句「引特征条目」:这条条件对的是特征 fid 的哪一条。part 同特征定义的写法(「有一种就算 1」
+path2_web/annotation/ledger.py:1618:    「有一种就算 1 / 口径 1」,见 feature_definition.Item.part);role、number、measure 是拆开的段、编号、口径编号
+path2_web/annotation/ledger.py:1620:    name 是写下时的特征名,只给人看(改名不影响,认编号);by 是谁认的这条条件对这一条:session(会话读出,缺省)/
+path2_web/annotation/ledger.py:1637:    """一行 state 里的全部「引特征条目」(按出现次序)。识别同 decisions:原话里面先遮掉,原话里的同样字样不算。"""
+path2_web/annotation/ledger.py:1659:def find_feature(key, features: Sequence[Mapping]) -> Mapping:
+path2_web/annotation/ledger.py:1660:    """按编号或名字(名字要唯一)找特征;找不到、名字不唯一 → LedgerError。"""
+path2_web/annotation/ledger.py:1662:        raise LedgerError("要给特征的名字或编号(w-…)")
+path2_web/annotation/ledger.py:1664:    found = [f for f in features if f.get("id") == key] or [f for f in features if f.get("name") == key]
+path2_web/annotation/ledger.py:1666:        raise LedgerError(f"标注里没有叫「{key}」的特征(名字或编号都对不上):先在页面上建它,或经特征定义那一步新建")
+path2_web/annotation/ledger.py:1668:        raise LedgerError(f"有几个特征都叫「{key}」:{'、'.join(f['id'] for f in found)},改用编号")
+path2_web/annotation/ledger.py:1672:def cite_sentence(feature, item: str, use: str, features: Sequence[Mapping], by: str = "session") -> str:
+path2_web/annotation/ledger.py:1673:    """一句「引特征条目」:`引特征条目（会话读出|用户定）：<编号>「<名字>」<段> <n>[ / 口径 <m>]，拿来挡|拿来要求`。
+path2_web/annotation/ledger.py:1674:    features 是标注里现在的特征(read_annotations 的 state["features"])。特征、条目、口径要在这个特征现在的定义里
+path2_web/annotation/ledger.py:1675:    找得到(四段写法,见 feature_definition.py),否则拒写并列出有哪几条;use 只能是 block / require;by 是 session
+path2_web/annotation/ledger.py:1681:    fid, name, part = _feature_item(feature, item, features)
+path2_web/annotation/ledger.py:1685:def _feature_item(feature, item: str, features: Sequence[Mapping]) -> tuple[str, str, str]:
+path2_web/annotation/ledger.py:1686:    """特征(编号或名字,见 find_feature)现在的定义里的一条(item 写法见 parse_part):返回 (特征编号, 特征名, 规范写法
+path2_web/annotation/ledger.py:1687:    的条目「<段> <n>[ / 口径 <m>]」)。特征名里有「」或「；」(写进句子认不回来)、定义不是四段写法、没有这一条或这个
+path2_web/annotation/ledger.py:1689:    from path2_web.annotation.feature_definition import parse_definition
+path2_web/annotation/ledger.py:1690:    f = find_feature(feature, features)
+path2_web/annotation/ledger.py:1691:    name = check_text(f.get("name"), "特征名")
+path2_web/annotation/ledger.py:1693:        raise LedgerError(f"特征名「{name}」里有「」或「；」,写进引用会认不回来:请用户在页面上改个名字再引")
+path2_web/annotation/ledger.py:1697:        raise LedgerError(f"特征「{name}」({f['id']})的定义不是四段写法,没有条目可引")
+path2_web/annotation/ledger.py:1702:        raise LedgerError(f"特征「{name}」({f['id']})现在的定义里没有「{want}」;有的是: {'、'.join(have) or '(没有条目)'}")
+path2_web/annotation/ledger.py:1706:def record_cite(path, feature, items: Sequence[str], use: str, *, features: Sequence[Mapping], by: str = "session",
+path2_web/annotation/ledger.py:1709:    """在条件行上写明它对的是特征的哪几条(每条一句「引特征条目」,见 cite_sentence):接在 where(重名时加 row,或只给
+path2_web/annotation/ledger.py:1714:    sentences = list(dict.fromkeys(cite_sentence(feature, it, use, features, by) for it in items or ()))
+path2_web/annotation/ledger.py:1807:# ───────────────────────── 原子、切法记录、读哪一段、node 改名 ─────────────────────────
+path2_web/annotation/ledger.py:1808:# 一行一行写的反馈(行首 + 原话)上,条件行另能记四样(原子反馈 spec 第 12 节「账本」):出自哪个原子、对着哪几份切法
+path2_web/annotation/ledger.py:1809:# 记录、读的是哪个 node 的段、node 改名的对应。用户的陈述留在标注里,这里只记编号、地址、node 名和原子的字(原子的
+path2_web/annotation/ledger.py:1861:# ── 出自哪个原子 ──
+path2_web/annotation/ledger.py:1862:_RE_ATOM = re.compile(_D + re.escape(ATOM_MARK) + r"(＿*)」(?:，(会话读出|用户定)是 (w-[^\s「」,，、:：/]+-\d+)「(＿*)」"
+path2_web/annotation/ledger.py:1867:class AtomSource:
+path2_web/annotation/ledger.py:1868:    """条件行里的一句「出自原子」:这条条件出自原子 atom(原子的字,也是它的组名)。feature 等几项是这个原子对着哪个
+path2_web/annotation/ledger.py:1869:    特征的哪一条(没写为 None):by 是谁认的,session(会话读出,缺省)/ user(用户在题里定的);只用来找定义里那句话,
+path2_web/annotation/ledger.py:1872:    atom: str
+path2_web/annotation/ledger.py:1873:    feature: Optional[str] = None
+path2_web/annotation/ledger.py:1882:        """对着的那一条的规范写法「<段> <n>[ / 口径 <m>]」(同 cite_sentence 句中的写法);没写特征为 None。"""
+path2_web/annotation/ledger.py:1888:def atom_sources(state) -> list:
+path2_web/annotation/ledger.py:1889:    """一行 state 里的全部「出自原子」(按出现次序)。识别同 decisions:原话里面先遮掉,原话里的同样字样不算。"""
+path2_web/annotation/ledger.py:1895:    for m in _RE_ATOM.finditer(ms):
+path2_web/annotation/ledger.py:1897:        out.append(AtomSource(_g(state, m, 1), _g(state, m, 2), _g(state, m, 4), _g(state, m, 5), _g(state, m, 6),
+path2_web/annotation/ledger.py:1903:def _atom_places(atom: str, records: Mapping) -> list:
+path2_web/annotation/ledger.py:1904:    """原子 atom 出现在哪几条记录里(记录编号,按 records 的先后)。"""
+path2_web/annotation/ledger.py:1905:    from path2_web.annotation.heads import line_atoms
+path2_web/annotation/ledger.py:1906:    return [rid for rid, r in records.items() if any(atom in line_atoms(line) for line in r.get("lines") or ())]
+path2_web/annotation/ledger.py:1909:def atom_sentence(atom, records: Mapping, *, feature=None, item: Optional[str] = None,
+path2_web/annotation/ledger.py:1910:                  features: Sequence[Mapping] = (), by: str = "session") -> str:
+path2_web/annotation/ledger.py:1911:    """一句「出自原子」:`出自原子「<原子的字>」[，会话读出|用户定是 <特征编号>「<特征名>」<段> <n>[ / 口径 <m>]]`。
+path2_web/annotation/ledger.py:1912:    records 是标注里这个 pattern 的反馈与样本({编号: 记录},由命令行外壳经 read_annotations 读好),原子要在某一行
+path2_web/annotation/ledger.py:1913:    里出现过(原子的字逐字相同);给了 feature 与 item 就写明这个原子对着那个特征的哪一条(核对同 cite_sentence),
+path2_web/annotation/ledger.py:1915:    from path2_web.annotation.heads import line_atoms
+path2_web/annotation/ledger.py:1916:    if not isinstance(atom, str) or not atom or "\n" in atom or '"' in atom:
+path2_web/annotation/ledger.py:1917:        raise LedgerError(f"原子的字要非空、一行、不含半角双引号: {atom!r}")
+path2_web/annotation/ledger.py:1918:    _balanced(atom, "原子的字", "这个原子写不进账本,把情况告诉用户")
+path2_web/annotation/ledger.py:1919:    if not _atom_places(atom, records):
+path2_web/annotation/ledger.py:1920:        have = sorted({a for r in records.values() for line in r.get("lines") or () for a in line_atoms(line)})
+path2_web/annotation/ledger.py:1921:        raise LedgerError(f"这个 pattern 的标注里没有原子「{atom}」;有的是: {'、'.join(have[:20]) or '(还没有原子)'}")
+path2_web/annotation/ledger.py:1922:    s = f"{ATOM_MARK}{atom}」"
+path2_web/annotation/ledger.py:1923:    if feature is None and item is None:
+path2_web/annotation/ledger.py:1925:    if feature is None or item is None:
+path2_web/annotation/ledger.py:1926:        raise LedgerError("原子对着哪个特征的哪一条:--feature 和 --item 要一起给")
+path2_web/annotation/ledger.py:1929:    fid, name, part = _feature_item(feature, item, features)
+path2_web/annotation/ledger.py:1933:def record_atom(path, atoms: Sequence[str], *, records: Mapping, feature=None, item: Optional[str] = None,
+path2_web/annotation/ledger.py:1934:                features: Sequence[Mapping] = (), by: str = "session", where: Optional[str] = None,
+path2_web/annotation/ledger.py:1937:    """在条件行上写明它出自哪几个原子(每个一句「出自原子」,见 atom_sentence;records、features 同那里):接在 where
+path2_web/annotation/ledger.py:1938:    (重名时加 row,或只给 row)那一行后面,开头词不动;new=True 新起一行(要给 where、head)。每个原子要出现在这一行
+path2_web/annotation/ledger.py:1939:    from 里至少一条记录上:from 记各处编号,原子记它们共有的那件事。给了 feature 只能给一个原子。"""
+path2_web/annotation/ledger.py:1942:    atoms = list(dict.fromkeys(atoms or ()))
+path2_web/annotation/ledger.py:1943:    if feature is not None and len(atoms) != 1:
+path2_web/annotation/ledger.py:1944:        raise LedgerError("--feature 只能配一个 --atom(说的是这个原子对着哪个特征的哪一条)")
+path2_web/annotation/ledger.py:1945:    sentences = [atom_sentence(a, records, feature=feature, item=item, features=features, by=by) for a in atoms]
+path2_web/annotation/ledger.py:1948:    for a in atoms:
+path2_web/annotation/ledger.py:1949:        if not set(_atom_places(a, records)) & ids:
+path2_web/annotation/ledger.py:1950:            raise LedgerError(f"原子「{a}」出现在 {'、'.join(_atom_places(a, records))},"
+path2_web/annotation/ledger.py:1951:                              f"{'--from' if new else '这一行的 from'} 里一条都没有:from 记这个原子的各处编号")
+path2_web/annotation/ledger.py:1954:        got = atom_sources(f"{date} {s}")
+path2_web/annotation/ledger.py:1955:        return (got[0].atom, got[0].feature, got[0].part) if got else s
+path2_web/annotation/ledger.py:2072:    (node 名;给了 app_nodes 时要是这个 app 现在的 node);lines 是它从哪几行推出(要给 records,同 atom_sentence)。"""
+path2_web/annotation/ledger.py:2113:_RE_RENAME = re.compile(_D + re.escape(RENAME_MARK) + r"(" + _NODE_RE + r") → (" + _NODE_RE + r")")
+path2_web/annotation/ledger.py:2117:class Rename:
+path2_web/annotation/ledger.py:2124:def renames_in(state) -> list:
+path2_web/annotation/ledger.py:2129:    return [Rename(_g(state, m, 1), _g(state, m, 2), _g(state, m, 3)) for m in _RE_RENAME.finditer(ms)]
+path2_web/annotation/ledger.py:2132:def renames(session: Optional[Mapping]) -> dict:
+path2_web/annotation/ledger.py:2138:        for k, r in enumerate(renames_in(row.get("state"))):
+path2_web/annotation/ledger.py:2147:def current_node(name: str, renamed: Mapping) -> str:
+path2_web/annotation/ledger.py:2148:    """name 顺着改名对应(renames 的结果,或一步一步的 {旧: 新})走到现在的名字;没改过名的原样返回。"""
+path2_web/annotation/ledger.py:2150:    while name in renamed and renamed[name] not in seen:
+path2_web/annotation/ledger.py:2151:        name = renamed[name]
+path2_web/annotation/ledger.py:2156:def rename_sentence(old: str, new: str, *, app_nodes=None) -> str:
+path2_web/annotation/ledger.py:2165:    return f"{RENAME_MARK}{old} → {new}"
+path2_web/annotation/ledger.py:2168:def record_rename(path, old: str, new: str, *, where: Optional[str] = None, row: Optional[int] = None,
+path2_web/annotation/ledger.py:2170:    """记一次 node 改名(rename_sentence;给了 mod 时核新名在 app 里、旧名不在):接在 where(缺省是新名)那一行后面,
+path2_web/annotation/ledger.py:2175:    sentence = rename_sentence(old, new, app_nodes=_app_nodes(mod))
+path2_web/annotation/ledger.py:2176:    if renames(lay.sess()).get(old) == new:
+path2_web/annotation/ledger.py:2301:        _write_atomic(path, data)
+path2_web/annotation/ledger.py:2370:    _write_atomic(path, text.encode("utf-8"), check)
+path2_web/annotation/cut_check.py:1:"""切法记录的每版核对(`.scratch/feedback-atom-concept/spec.md` 第 6 节「切法记录的每版核对」;词条见
+path2_web/annotation/feature_checks.py:1:"""特征定义的几样核对:让 app 的量和用户的判定分家、定义一改用它的条件就找不到这两种错露出来(规矩见
+path2_web/annotation/feature_checks.py:2:.scratch/feedback-atom-concept/spec.md 第 12 节「读市场行为的规矩」「让尺子量偏露出来的三件」;词条见
+path2_web/annotation/feature_checks.py:3:path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅证、反证」「例图」)。
+path2_web/annotation/feature_checks.py:5:四样,对所有特征一样(不认哪个特征是市场行为、不认任何走势):
+path2_web/annotation/feature_checks.py:6:- 被点名的特征 named_features:名字出现在 pattern 定义、这个 pattern 的反馈 note、正样本 note 里的特征,连同它的
+path2_web/annotation/feature_checks.py:7:  定义原文。没画过框、没对到 node 的特征(如市场行为)只能靠它被会话看见。以前各轮定格时叫别的名字的(改过名),
+path2_web/annotation/feature_checks.py:9:- K6 unlinked_mentions:mapping 说明与账本条件行里提到了某个特征的名字,却没引它任何一条(账本「引特征条目」,
+path2_web/annotation/feature_checks.py:10:  见 ledger.cite_sentence)。只看定义是四段写法、有条目可引的特征;
+path2_web/annotation/feature_checks.py:18:在一段文字里从左往右找特征名,每处取能对上的最长的那个名字(「平台交界放量」里不再另算一个「放量」)。只认字面:
+path2_web/annotation/feature_checks.py:24:  not_worth 那几种行不是 app 的条件,不算。这一行提到了特征 F、而同一个 where 的各行(where 为 none 的只看这一行
+path2_web/annotation/feature_checks.py:27:  node、mapping 的 features 又把 F 对到了这个 node 的不列(四项核对 ① 照 features 找得到它)。
+path2_web/annotation/feature_checks.py:28:- 每一处在处理清单里的编号是 `cite:<where>/<特征编号>`(where 为 none 的几行合成一个 `cite:none/<特征编号>`)。
+path2_web/annotation/feature_checks.py:34:- ① pattern 定义里提到它的那几行、mapping 的 features 把它对到哪个 node、账本里引了它的行(写明引的是哪几条、
+path2_web/annotation/feature_checks.py:41:  的框和直接框这个特征的框;辅证、反证不变,前提是没有在 app 里的条件引它(引了的列出来,前提不成立);口径改了,
+path2_web/annotation/feature_checks.py:46:- 用哪些条件判:引了这个特征「都要有」「有一种就算」条目(含其下口径)的账本行。只引辅证、反证的行不参与(它们说的
+path2_web/annotation/feature_checks.py:47:  不是「是不是这个特征」),列出来写明。where 要写成 node.where 名、在 app 里找得到,否则这一行判不了;
+path2_web/annotation/feature_checks.py:50:- 这天认没认出这个特征,照定义的组合:引到的每一条「都要有」这天都有行认出,并且引到了「有一种就算」时至少一条有
+path2_web/annotation/feature_checks.py:65:from path2_web.annotation.feature_definition import Definition, parse_definition
+path2_web/annotation/feature_checks.py:75:def name_index(features: Sequence[Mapping], prev_features: Optional[Sequence[Mapping]] = None) -> dict:
+path2_web/annotation/feature_checks.py:76:    """名字 → 用这个名字的特征编号集合。prev_features 给了(上一轮定格时的特征),同一编号改名前的名字也收进来。"""
+path2_web/annotation/feature_checks.py:78:    for f in list(prev_features or ()) + list(features):
+path2_web/annotation/feature_checks.py:85:def find_names(text: Optional[str], index: Mapping) -> list:
+path2_web/annotation/feature_checks.py:86:    """text 里出现的特征名:[(名字, 编号集合)],按出现次序、可重复。每处取能对上的最长名字(见模块说明「找名字」)。"""
+path2_web/annotation/feature_checks.py:101:    """text 里提到的特征:{编号: [对上的名字…]}。"""
+path2_web/annotation/feature_checks.py:103:    for name, fids in find_names(text, index):
+path2_web/annotation/feature_checks.py:110:def _with_items(features: Sequence[Mapping]) -> dict:
+path2_web/annotation/feature_checks.py:111:    """定义是四段写法、有条目可引的特征:{编号: 拆开的定义}。"""
+path2_web/annotation/feature_checks.py:113:    for f in features:
+path2_web/annotation/feature_checks.py:120:# ───────────────────────── 被点名的特征 ─────────────────────────
+path2_web/annotation/feature_checks.py:123:    """一个被点名的特征:fid、现在的名字 name、以前各轮定格时用过的别的名字 old_names(没改过名为空)、definition
+path2_web/annotation/feature_checks.py:124:    原文,places 是 [(在哪, 对上的名字)]:在哪 = 「pattern 定义」或反馈、样本编号。"""
+path2_web/annotation/feature_checks.py:129:    places: tuple
+path2_web/annotation/feature_checks.py:148:def named_features(state: Mapping, pattern: str, prev_states: Sequence[Mapping] = ()) -> list:
+path2_web/annotation/feature_checks.py:149:    """名字(含改名前的名字)出现在这个 pattern 的 pattern 定义、反馈 note、正样本 note 里的特征,按标注里特征的
+path2_web/annotation/feature_checks.py:151:    features = state.get("features", [])
+path2_web/annotation/feature_checks.py:152:    earlier = [f for st in prev_states for f in st.get("features", [])]
+path2_web/annotation/feature_checks.py:153:    index = name_index(features, earlier)
+path2_web/annotation/feature_checks.py:154:    places: dict = {}
+path2_web/annotation/feature_checks.py:157:            places.setdefault(fid, []).extend((where, n) for n in names)
+path2_web/annotation/feature_checks.py:159:    for f in features:
+path2_web/annotation/feature_checks.py:160:        if f["id"] in places:
+path2_web/annotation/feature_checks.py:163:            out.append(Named(f["id"], f["name"], old, f.get("definition"), tuple(places[f["id"]])))
+path2_web/annotation/feature_checks.py:171:    特征 fid / name,sources 是 [(哪里, 原文)]:哪里 = 「mapping 说明」或「账本第 N 行」。"""
+path2_web/annotation/feature_checks.py:193:def unlinked_mentions(features: Sequence[Mapping], m: Optional[Mapping]) -> list:
+path2_web/annotation/feature_checks.py:194:    """一个 app 的 mapping 里 K6 列出的各处(口径见模块说明「K6 的口径」),按 where、特征编号排。m 是
+path2_web/annotation/feature_checks.py:195:    path2_web.mapping 读出的那个 app 的 mapping(用 notes、features、session.conditions);None → []。"""
+path2_web/annotation/feature_checks.py:198:    citable = _with_items(features)
+path2_web/annotation/feature_checks.py:199:    names = {f["id"]: f["name"] for f in features}
+path2_web/annotation/feature_checks.py:200:    index = name_index(features)
+path2_web/annotation/feature_checks.py:221:    mapped = dict(m.get("features") or {})
+path2_web/annotation/feature_checks.py:269:    from path2_web.annotation.feature_definition import diff_definitions
+path2_web/annotation/feature_checks.py:304:    feature: str
+path2_web/annotation/feature_checks.py:313:        out = [f"# 四项核对：{self.feature}", "", "改动：" + "；".join(c.text for c in self.changes), ""]
+path2_web/annotation/feature_checks.py:314:        for title, body in (("① 用到它的 pattern 定义、mapping 与账本条件行", self.uses),
+path2_web/annotation/feature_checks.py:318:            out += [f"## {title}", "", *(body or ["没有。"]), ""]
+path2_web/annotation/feature_checks.py:332:def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], mappings: Sequence[Mapping]) -> FourChecks:
+path2_web/annotation/feature_checks.py:333:    """一个特征的一组改动跑四项核对(口径见模块说明「四项核对的口径」)。state 是标注现在的状态;feature 是这个特征
+path2_web/annotation/feature_checks.py:335:    features、session)。"""
+path2_web/annotation/feature_checks.py:336:    fid, name = feature["id"], feature["name"]
+path2_web/annotation/feature_checks.py:337:    index = name_index(state.get("features", []))
+path2_web/annotation/feature_checks.py:350:        node = (m.get("features") or {}).get(fid)
+path2_web/annotation/feature_checks.py:363:        hits = [h for h in unlinked_mentions(state.get("features", []), m) if h.fid == fid]
+path2_web/annotation/feature_checks.py:399:    rep.flips = _flips(state, feature, changes, mappings)
+path2_web/annotation/feature_checks.py:419:def _flips(state: Mapping, feature: Mapping, changes: Sequence[Change], mappings: Sequence[Mapping]) -> list:
+path2_web/annotation/feature_checks.py:421:    fid = feature["id"]
+path2_web/annotation/feature_checks.py:426:            if b.get("feature") == fid:
+path2_web/annotation/feature_checks.py:427:                yes.append(f"  - {label}（框的就是这个特征）")
+path2_web/annotation/feature_checks.py:428:            attr = (b.get("attrs") or {}).get(fid)
+path2_web/annotation/feature_checks.py:439:            out += [f"- {ch.text}：变窄。要看标成「是」的框、框这个特征的框会不会翻成「否」：",
+path2_web/annotation/feature_checks.py:449:            out.append(f"- {ch.text}：在例图上跑一次考题（feature_check.py exam），看算 / 不算的例图翻没翻")
+path2_web/annotation/feature_checks.py:454:DECIDING_ROLES = ("都要有", "有一种就算")        # 引了这两种作用的条目的行,才判「是不是这个特征」
+path2_web/annotation/feature_checks.py:459:    """参与判「是不是这个特征」的一行账本条件:row 是行号(从 1 起)、where、node / clause(where 拆开;不是 node.where
+path2_web/annotation/feature_checks.py:499:            skipped.append(f"账本第 {i} 行 `{where}` 只引了 {'、'.join(c.part for c in mine)}，不参与判是不是这个特征")
+path2_web/annotation/feature_checks.py:516:    """这天认没认出这个特征:hits 是 {条目: [认出它的说明]}(这天各行认出的);照定义的组合判(模块说明「例图考题的
+path2_web/annotation/feature_checks.py:557:    """在一个 app 上跑这个特征的例图考题(口径见模块说明「例图考题的口径」)。"""
+path2_web/annotation/round_checks.py:20:  记录的 K1、K2、K3;K 编号同 `.scratch/feedback-atom-concept/spec.md` 第 12 节「处理清单与检查」,K6 是提到特征名却
+path2_web/annotation/round_checks.py:21:  没引它任何一条的条件,K7 在写特征定义的脚本里)。
+path2_web/annotation/round_checks.py:44:- 按组数:组 = 侧栏的分组(heads.group_places,和摘要「按原子分组」同一个分法)——旧写法的反馈一个 issue 一组(带
+path2_web/annotation/round_checks.py:45:  issue 值的组名是它,不带的是反馈编号);一行一行写的,每个原子一组 `atom:<原子的字>`,没有原子的一行按这一行成组
+path2_web/annotation/round_checks.py:46:  (共享的一行是共享标识,不共享的是 `<反馈编号>/<行号>`)。「没走到改好了」仍按处判;一处同时在几组里(一行几个
+path2_web/annotation/round_checks.py:47:  原子、几行各有原子),就在几组里都算。一组在两份里都有没走到改好了的处,就列进升级。两份报告里的处一律按这一轮
+path2_web/annotation/round_checks.py:52:    定格时的标注比):旧写法比理由、点出的 node、issue;一行一行写的比这一组原子所在那几行的原话与行首(挂的 node
+path2_web/annotation/round_checks.py:77:摘要里的每条反馈(来源 picked,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(按 mapping
+path2_web/annotation/round_checks.py:78:现在的 features)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<组名>`、
+path2_web/annotation/round_checks.py:80:提到特征名却没引它任何一条的 mapping 说明与账本条件行 `cite:<where>/<特征编号>`(K6,feature_checks.unlinked_mentions,
+path2_web/annotation/round_checks.py:83:K1:用户原话的每一句、每个原子、每份切法记录、每段现象时段都要有去处(只覆盖整条记录会让其中一句不见了也照样放行):
+path2_web/annotation/round_checks.py:89:  每一行里每个原子的每次出现一个 `atom:<记录编号>/<行号>/<第几个>`,或用 `atom-group:<原子的字>` 一次覆盖这一轮里它的
+path2_web/annotation/round_checks.py:90:  全部出现处(反馈、盲看标记、样本都算);这一行去掉原子后还剩字(标点、空白不算)的,另要一个 `text:<记录编号>/<行号>`
+path2_web/annotation/round_checks.py:91:  (共享的一行原话相同,写其中任一处的都算;原子各处各算,各处行首不同)。几句可以落在不同的条、不同的段;
+path2_web/annotation/round_checks.py:92:- 清单里写的这几种编号对不上这一轮的标注(记录、行、第几个原子不存在,旧写法写成 atom: / text:、新写法写成 line:,
+path2_web/annotation/round_checks.py:93:  那一行没有现象时段或原子之外没有字,切法记录不在、前缀和种类对不上,原子这一轮哪儿都没有),也记为问题。
+path2_web/annotation/round_checks.py:110:那几行:声明里「出自」的那几行(按它们挂的 node 的并核);没写的退到「出自原子」那几个原子所在的行,再没有就取 from 里
+path2_web/annotation/round_checks.py:112:那几行都没挂 node 的(声明「出自」的、或原子所在的行)谈不上读错 node,不核。行首里的 node 名经
+path2_web/annotation/round_checks.py:159:from path2_web.annotation.feature_checks import unlinked_mentions
+path2_web/annotation/round_checks.py:160:from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, atom_sources, before_path, current_node,
+path2_web/annotation/round_checks.py:161:                                         decisions, find_redefined_consent, head_of, reads, renames, snapshot_problem)
+path2_web/annotation/round_checks.py:317:    """定格时的 mapping(摘要「提到特征名、没引它任何一条的条件」那一节按它算):定格前存下的原样里的 notes、features,
+path2_web/annotation/round_checks.py:326:    return {"notes": raw.get("notes") or {}, "features": raw.get("features") or {}, "session": at_freeze}
+path2_web/annotation/round_checks.py:372:def _items(body: list) -> list[str]:
+path2_web/annotation/round_checks.py:376:    marks = [len(it.group(1)) for x in body if (it := _ITEM.match(x))]
+path2_web/annotation/round_checks.py:380:        for x in body:
+path2_web/annotation/round_checks.py:392:        for x in body + [""]:
+path2_web/annotation/round_checks.py:409:    body = None
+path2_web/annotation/round_checks.py:413:            body = []
+path2_web/annotation/round_checks.py:419:                    body.append(x)
+path2_web/annotation/round_checks.py:420:    if body is None:
+path2_web/annotation/round_checks.py:426:            body, started = ([rest], True) if rest else ([], False)
+path2_web/annotation/round_checks.py:435:                body.append(x)
+path2_web/annotation/round_checks.py:436:    return None if body is None else _items(body)
+path2_web/annotation/round_checks.py:461:    issue: str          # 组名(同摘要:旧反馈是 issue 名;一行一行写的是 atom:<原子的字>、共享标识或 <反馈编号>/<行号>)
+path2_web/annotation/round_checks.py:463:    places: tuple       # BadPlace
+path2_web/annotation/round_checks.py:554:    """反馈按组(heads.group_places,和侧栏、摘要「按原子分组」同一个分法):{组名: {反馈编号: [行号, ...]}}。旧写法的
+path2_web/annotation/round_checks.py:555:    反馈按 issue 成组,行号列表是 [None];一处的原话里有几个原子就同时在几组。"""
+path2_web/annotation/round_checks.py:557:    for name, places in heads.group_places(picked):
+path2_web/annotation/round_checks.py:558:        for fid, k, _ in places:
+path2_web/annotation/round_checks.py:567:    一行一行写的,比这一组原子所在的那几行的原话与行首(挂的 node 与它见到的段、ref、从哪来,现象时段)。"""
+path2_web/annotation/round_checks.py:574:        rows.append(json.dumps([line.get("body"), blocks, line.get("stretch")], ensure_ascii=False, sort_keys=True))
+path2_web/annotation/round_checks.py:639:    groups_of = {fid: [g for g, places in now_groups.items() if fid in places] for fid in now}
+path2_web/annotation/round_checks.py:665:                    mine = {fid for x in via for fid in old_issues[x].places}
+path2_web/annotation/round_checks.py:681:        places = {}
+path2_web/annotation/round_checks.py:684:                places.setdefault(fid, (fb, []))[1].append((name, why))
+path2_web/annotation/round_checks.py:685:        members = now_groups.get(group) or _groups({f: fb for f, (fb, _) in places.items()}).get(group, {})
+path2_web/annotation/round_checks.py:686:        shown = {f: now.get(f) or places[f][0] for f in members}
+path2_web/annotation/round_checks.py:688:            BadPlace(fid, _place(fb), tuple(rs)) for fid, (fb, rs) in sorted(places.items()))))
+path2_web/annotation/round_checks.py:706:                      for p in e.places]
+path2_web/annotation/round_checks.py:822:    """这一轮标注里样本收的框用到的特征(当特征或当属性)里,mapping 现在还没对到 node 的:{编号: 名字}。同摘要。"""
+path2_web/annotation/round_checks.py:829:                used |= {box["feature"], *box.get("attrs", {})} - {None}
+path2_web/annotation/round_checks.py:830:    names = {f["id"]: f["name"] for f in state["features"]}
+path2_web/annotation/round_checks.py:831:    mapped = set((m or {}).get("features") or {})
+path2_web/annotation/round_checks.py:872:    """原话每一句都要有去处的记录(原子反馈 spec 第 12 节要求 1、第 8 节末条):用户自己挑的反馈、盲看标记(反馈的
+path2_web/annotation/round_checks.py:886:    """原话每一句、每个原子要的去处(K1 的单位,模块说明「处理清单漏项」):
+path2_web/annotation/round_checks.py:889:    - 一行一行写的(带 lines):每一行里每个原子的每次出现一个 `atom:`,或这个原子的 `atom-group:`;原子之外的字
+path2_web/annotation/round_checks.py:890:      去掉标点、空白后还剩字的,另要一个 `text:`。共享的一行(行上带同一个共享标识)各处原话相同,`text:` 写其中
+path2_web/annotation/round_checks.py:891:      任一处的都算;原子各处各算(各处行首不同,读的段可能不同)。"""
+path2_web/annotation/round_checks.py:901:            for a, atom in enumerate(heads.line_atoms(line), 1):
+path2_web/annotation/round_checks.py:902:                tok = plan_marks.atom_token(rid, k, a)
+path2_web/annotation/round_checks.py:903:                needs.append(Need((tok, f"atom-group:{atom}"), f"{where}的第 {a} 个原子「{atom}」",
+path2_web/annotation/round_checks.py:904:                                  f"{tok}(或一次覆盖这个原子全部出现处的 {plan_marks.group_token(atom)})"))
+path2_web/annotation/round_checks.py:916:        why = f"{where}里原子之外的字「{rest}」"
+path2_web/annotation/round_checks.py:918:            why += f"(共享的一行,还有 {'、'.join(t.split(':', 1)[1] for t in toks[1:])},写其中任一处的编号也算)"
+path2_web/annotation/round_checks.py:1129:def _hung(lines, renamed: Mapping) -> set:
+path2_web/annotation/round_checks.py:1131:    return {current_node(b["node"], renamed) for line in lines for b in line.get("nodes") or ()}
+path2_web/annotation/round_checks.py:1135:    """一行在处理清单里能写的编号(原子、原子组、原子之外的字、现象时段):K3 看这一行有没有进第二段。"""
+path2_web/annotation/round_checks.py:1137:    for a, atom in enumerate(heads.line_atoms(line), 1):
+path2_web/annotation/round_checks.py:1138:        out |= {plan_marks.atom_token(rid, k, a), f"atom-group:{atom}"}
+path2_web/annotation/round_checks.py:1147:    「出自原子」那几个原子所在的行(同样只拿挂了 node 的),再没有就取 from 里这些记录挂了 node 的全部行——这两种退路
+path2_web/annotation/round_checks.py:1151:    只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。"""
+path2_web/annotation/round_checks.py:1156:    renamed = renames(now)
+path2_web/annotation/round_checks.py:1171:        atoms = {a.atom for a in atom_sources(state)}
+path2_web/annotation/round_checks.py:1178:        elif atoms and (at := [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
+path2_web/annotation/round_checks.py:1179:                                if atoms & set(heads.line_atoms(line))]):
+path2_web/annotation/round_checks.py:1181:            if not src:   # 原子所在的行都没挂 node,同样不核
+path2_web/annotation/round_checks.py:1185:        places = "、".join(f"{rid} 第 {k} 行" for rid, k, _ in src)
+path2_web/annotation/round_checks.py:1187:            probs.append(f"账本 `{where}` 这一行(这一轮写的,出自 {places})读哪一段看不出({why}):"
+path2_web/annotation/round_checks.py:1190:        hung = _hung((line for _, _, line in src), renamed)
+path2_web/annotation/round_checks.py:1192:        per_line = [bool(_outside(got, _hung([line], renamed), specs)) for _, _, line in src]
+path2_web/annotation/round_checks.py:1195:                         f"{places}挂的 node 不一样,有的行里有、有的行里没有,看不出是从哪一行推出的:用 ledger.py reads "
+path2_web/annotation/round_checks.py:1203:        probs.append(f"账本 `{where}` 这一行读的是 {'、'.join(f'`{n}`' for n in sorted(outside))},不在推出它的 {places}挂的 "
+path2_web/annotation/round_checks.py:1205:                     "这几行(写这几行的原子、atom-group:… 或 text:…)")
+path2_web/annotation/round_checks.py:1210:    """清单里写的 line: / atom: / text: / stretch: / atom-group: / cut: / deny: / add: 对不上这一轮标注的,每处一句:记录、
+path2_web/annotation/round_checks.py:1211:    行、第几个原子不存在;旧写法的行写成了 atom: / text:,或一行一行写的写成了 line:;那一行没有现象时段、原子之外
+path2_web/annotation/round_checks.py:1212:    没有字;切法记录不在这个 pattern 里,或前缀和它的种类对不上;这个原子这一轮哪儿都没有。records 是这个 pattern
+path2_web/annotation/round_checks.py:1215:    atoms = {a for rec in records.values() for line in rec.get("lines") or () for a in heads.line_atoms(line)}
+path2_web/annotation/round_checks.py:1226:                       f"{rid} 是一行一行写的,原子写 atom:{rid}/{k}/<第几个>,原子之外的字写 text:{rid}/{k}"
+path2_web/annotation/round_checks.py:1228:            elif kind in ("atom", "text", "stretch") and (addr := plan_marks.line_address(t, kind)) is not None:
+path2_web/annotation/round_checks.py:1235:                    why = f"{rid} 是旧写法(一段 note),它的第几行写 line:{rid}/<行号>,不分原子、行首"
+path2_web/annotation/round_checks.py:1238:                elif kind == "atom" and not 1 <= addr[2] <= len(heads.line_atoms(lines[k - 1])):
+path2_web/annotation/round_checks.py:1239:                    why = f"{rid} 第 {k} 行没有第 {addr[2]} 个原子(这一行有 {len(heads.line_atoms(lines[k - 1]))} 个)"
+path2_web/annotation/round_checks.py:1241:                    why = f"{rid} 第 {k} 行原子之外没有字(只剩标点、空白的不用另给去处)"
+path2_web/annotation/round_checks.py:1244:            elif kind == "atom-group" and rest not in atoms:
+path2_web/annotation/round_checks.py:1245:                why = f"这一轮标注里这个 pattern 没有原子「{rest}」(原子的字要逐字照标注)"
+path2_web/annotation/round_checks.py:1309:        expected[w] = f"还没对到 node 的特征 {w}({name})"
+path2_web/annotation/round_checks.py:1323:    for h in unlinked_mentions(state["features"], _mapping_at_freeze(before, m, at_freeze)):
+path2_web/annotation/round_checks.py:1324:        expected.setdefault(h.token, f"提到特征「{h.name}」（{h.fid}）、没引它任何一条的 {h.where}")
+path2_web/annotation/round_checks.py:1376:                    + (f";另有原话的 {len(line_needs)} 句(多行 note 的各行、各行的原子与原子之外的字),每句要有去处"
+path2_web/annotation/round_checks.py:1394:    特征都对到了 node,或清单第二、三段有一条覆盖它(写明这一轮不对)。"""
+path2_web/annotation/round_checks.py:1439:                out.problems.append(f"特征 {w}({name})还没对到 node,清单第二、三段也没有哪一条写明这一轮不对它"
+path2_web/annotation/round_checks.py:1452:        level, body = len(h.group(1)), []
+path2_web/annotation/round_checks.py:1457:            body.append(x)
+path2_web/annotation/round_checks.py:1458:        out[h.group(2).strip()] = body
+path2_web/annotation/round_checks.py:1509:    body = _section(sections, revision.CUTS_TITLE) or []
+path2_web/annotation/round_checks.py:1515:            block = _report_block(body, f" {c['id']}（")
+path2_web/annotation/round_checks.py:1526:    stretch_body = "\n".join(_section(sections, revision.STRETCH_TITLE) or [])
+path2_web/annotation/round_checks.py:1530:            if line.get("stretch") and revision.stretch_key(fid, k) not in stretch_body:
+path2_web/annotation/feature_write.py:1:"""会话代写特征定义:写之前的核对,以及只放行两种写入的白名单。annotation-round 的
+path2_web/annotation/feature_write.py:2:scripts/write_feature_definition.py 是它的命令行外壳。
+path2_web/annotation/feature_write.py:6:特征定义是用户的话:会话照他的话起草,他对这一次改动同意后才写(词条见 path2/GLOSSARY.md「定义 / 特征定义」)。
+path2_web/annotation/feature_write.py:9:- 格式:四段写法,每一行都认得出(feature_definition.parse_definition 拆得开、没有 problems),有释义;
+path2_web/annotation/feature_write.py:17:- 白名单(append_batch 之前的最后一道):一批只有一条操作,它要么只改一个已有特征的定义(编号、名字原样),要么
+path2_web/annotation/feature_write.py:18:  新建一个只带编号、名字、定义的特征,名字不和已有的重。样本、框、反馈、属性、特征名、合并一律拒。
+path2_web/annotation/feature_write.py:27:    旧定义「…」                       这个特征现在存着的定义(写之前那一版)。旧写法在整段原文里找;四段写法
+path2_web/annotation/feature_write.py:42:from path2_web.annotation.feature_definition import (
+path2_web/annotation/feature_write.py:50:NEW_BASE = "new"                     # 新建特征时预览给的 base
+path2_web/annotation/feature_write.py:54:_FEATURE_KEYS = {"id", "name", "definition"}
+path2_web/annotation/feature_write.py:190:            return [f"{head}：这个特征原来没有定义"]
+path2_web/annotation/feature_write.py:272:        return ["释义改了字：释义的意思不改，意思变了就该另起一个特征；请用户确认意思没变"]
+path2_web/annotation/feature_write.py:277:    """写之前的全部核对(见模块说明)。old_text 是这个特征现在存着的定义(新建的为 None);state 是 read_annotations
+path2_web/annotation/feature_write.py:308:    - 改定义:{kind: feature, id: 已有特征, value: {id、name 原样, definition: 非空字串}};
+path2_web/annotation/feature_write.py:309:    - 新建:{kind: feature, base: null, value: {id, name, definition}},编号不是已有特征的,名字不和已有特征重。"""
+path2_web/annotation/feature_write.py:311:        return ["一次只能写一条操作：改一个特征的定义，或新建一个特征"]
+path2_web/annotation/feature_write.py:313:    if not isinstance(op, dict) or op.get("kind") != "feature":
+path2_web/annotation/feature_write.py:314:        return [f"只能写特征（kind feature），这一条是 {op.get('kind') if isinstance(op, dict) else op!r}"]
+path2_web/annotation/feature_write.py:317:        return [f"不能删特征 {oid}（合并、删词请用户在页面上做）"]
+path2_web/annotation/feature_write.py:319:    extra = sorted(set(value) - _FEATURE_KEYS)
+path2_web/annotation/feature_write.py:326:    features = {f["id"]: f for f in state.get("features", [])}
+path2_web/annotation/feature_write.py:328:        if oid in features:
+path2_web/annotation/feature_write.py:329:            out.append(f"{oid} 已经是一个特征，新建要取新编号")
+path2_web/annotation/feature_write.py:332:            out.append("新特征要有名字")
+path2_web/annotation/feature_write.py:333:        elif any(f["name"] == name for f in features.values()):
+path2_web/annotation/feature_write.py:334:            out.append(f"已经有叫「{name}」的特征：改它的定义，不另建")
+path2_web/annotation/feature_write.py:336:        cur = features.get(oid)
+path2_web/annotation/feature_write.py:338:            out.append(f"标注里没有特征 {oid}")
+path2_web/annotation/feature_write.py:340:            out.append(f"不能改特征名（「{cur['name']}」→「{value.get('name')}」），改名请用户在页面上做")
+path2_web/annotation/membership.py:14:- 框:状态里 `charts[].boxes` 的元素 {id, feature, start, end, attrs?, note?, detach?, attach?},只用到
+path2_web/annotation/membership.py:15:  id、feature、start、end、detach、attach;
+path2_web/annotation/membership.py:47:理由:同一张图上常有两个样本各画一个同特征的框(晚的那个样本需要更长的一段,另画一个到它的样本日为止),
+path2_web/annotation/membership.py:73:成员框按上面的归属排成树,顶层是不属于任何其他成员框的框;骨架 = 顶层框的特征编号按先后排,子框和属性
+path2_web/annotation/membership.py:74:不进骨架;还没标特征的框(feature 为 null)记 None。顶层有两段以上是同一特征时,这个特征记进 dup
+path2_web/annotation/membership.py:75:(没标特征的不算)。
+path2_web/annotation/membership.py:79:满足这三条的框在样本的成员链上留一个空槽:在这只股票上;它的特征在同一 pattern 的样本(unsorted 的样本
+path2_web/annotation/membership.py:116:    feature: str | None
+path2_web/annotation/membership.py:202:    """骨架:成员框树顶层框的特征编号按先后排(还没标特征的为 None);子框和属性不进骨架。"""
+path2_web/annotation/membership.py:203:    feature = _features(boxes)
+path2_web/annotation/membership.py:204:    return [feature[n["box"]] for n in member_tree(members, boxes, days)]
+path2_web/annotation/membership.py:207:def dup_features(members: Iterable[str], boxes: Sequence[dict], days: Sequence[str]) -> list[str]:
+path2_web/annotation/membership.py:208:    """成员框树顶层出现两次以上的特征编号,按第一次出现的先后排;还没标特征的不算。"""
+path2_web/annotation/membership.py:215:    """一个样本成员链上的空槽:[{box, feature, reason}],reason 为 unclaimed 或 crosses_sample_date,按框的先后排。
+path2_web/annotation/membership.py:218:    charts:状态里的 charts(要看全部图,才知道特征在这个 pattern 里出现过没有);symbol、sample_id:哪张图的
+path2_web/annotation/membership.py:229:    used = {b["feature"] for c in charts for s in c["samples"] if s["pattern"] == pattern
+path2_web/annotation/membership.py:238:        if b.id in mine or b.id in others or b.feature not in used:
+path2_web/annotation/membership.py:248:        out.append({"box": b.id, "feature": b.feature, "reason": reason})
+path2_web/annotation/membership.py:259:def _features(boxes: Sequence[dict]) -> dict[str, str | None]:
+path2_web/annotation/membership.py:260:    """框编号 → 特征编号。"""
+path2_web/annotation/membership.py:261:    return {b["id"]: b["feature"] for b in boxes}
+path2_web/annotation/membership.py:276:        out[b["id"]] = _Box(b["id"], b["feature"], b["start"], b["end"], _rank(days, b["start"]),
+path2_web/annotation/revision.py:86:   node、没写理由的那一段就没有);随后「各组现在」(组 = 侧栏的分组,heads.group_places:旧写法的反馈一个 issue
+path2_web/annotation/revision.py:87:   一组,一行一行写的按原子 `atom:<原子的字>`、没有原子的一行按这一行;一处同时在几组就在几组里都算):有一处还在买、
+path2_web/annotation/revision.py:115:标注里有一行一行写的记录或切法记录时(has_new_shapes),六节之后(「无变化」的报告同样)另有几节(原子反馈 spec 第 12 节
+path2_web/annotation/revision.py:122:- 「会话读出、没记成你的」:每行原子按哪段读(只挂现象时段的按现象时段、只挂一个 node 的按它,其余留待填),和会话读出
+path2_web/annotation/revision.py:192:    mapping 的 problem(features、notes 对不上 dag 等)不拦:改版途中 app 改了 node 名、mapping 还没跟上是常事。"""
+path2_web/annotation/revision.py:443:    """一条反馈的显示:链接(股票 + 日期范围,落在 start)、点出的 node、理由、编号(与别处共享时带上 issue 值)。
+path2_web/annotation/revision.py:652:    """各写各的排前(按股票、日期);共享同一个 issue 的几处挨在一起。"""
+path2_web/annotation/revision.py:673:def _group_content(fbs: Mapping, places: list) -> str:
+path2_web/annotation/revision.py:675:    fid, k, _ = places[0]
+path2_web/annotation/revision.py:682:    """各组现在怎样(组 = 侧栏的分组,heads.group_places:旧写法的反馈按 issue,只有一处的用那条反馈的编号当名字;一行
+path2_web/annotation/revision.py:683:    一行写的按原子 `atom:<原子的字>`,没有原子的一行按这一行):有一处还在买(matched)、有一处还没评(unjudged)、
+path2_web/annotation/revision.py:689:    for name, places in heads.group_places(fbs):
+path2_web/annotation/revision.py:690:        ids = list(dict.fromkeys(fid for fid, _, _ in places))
+path2_web/annotation/revision.py:697:        text = f"- `{name}`{_group_content(fbs, places)}：{len(ids)} 处，还在买 {still} 处"
+path2_web/annotation/revision.py:934:# ─────── 改版报告:行首与切法记录的几节(原子反馈 spec 第 12 节「改版报告多出的」;只在有带 lines 的记录或切法记录时才出) ───────
+path2_web/annotation/revision.py:1055:def _atom_reading(line: Mapping) -> Optional[str]:
+path2_web/annotation/revision.py:1056:    """一行里的原子按哪段读的缺省(line-heads 的规矩):只挂现象时段的按现象时段、只挂一个 node 的按这个 node;既挂 node
+path2_web/annotation/revision.py:1067:    """「会话读出、没记成你的」:每个原子按哪段读(定得下来的照规矩写好,要判的留待填),和会话读出的其余几类(待填)。"""
+path2_web/annotation/revision.py:1068:    lines = [f"## {SESSION_TITLE}", "", "下面是会话按你的标注读出来的，不是你说的；不对就告诉我。", "", "每个原子按哪段读："]
+path2_web/annotation/revision.py:1072:            atoms = heads.line_atoms(line)
+path2_web/annotation/revision.py:1073:            read = _atom_reading(line)
+path2_web/annotation/revision.py:1074:            if not atoms or read == "":
+path2_web/annotation/revision.py:1081:                        + "、".join(f"原子 {a}「{x}」" for a, x in enumerate(atoms, 1)) + f"：{what}")
+path2_web/annotation/revision.py:1084:    return lines + (rows or ["- 没有挂了行首的原子。"]) + ["", "其余几类：", f"- （{rest}）", ""]
+path2_web/annotation/revision.py:1264:        body = ["**无变化**：反馈的状态、买点日、样本结论都和改版前一样。", "",
+path2_web/annotation/revision.py:1266:        return "\n".join(head + body + _lost_lines(ctx, now) + _verdict_lines(ctx) + extra)
+path2_web/annotation/revision.py:1287:def _feature_name(features: Mapping, fid: Optional[str]) -> str:
+path2_web/annotation/revision.py:1288:    """特征编号 → 给人看的名字;框还没起名、词表里已没有这个编号时各有说法。"""
+path2_web/annotation/revision.py:1291:    return features[fid]["name"] if fid in features else f"{fid}（词表里没有）"
+path2_web/annotation/revision.py:1294:def _definition_features(samples: Mapping, boxes: Mapping, m: Optional[Mapping]) -> set:
+path2_web/annotation/revision.py:1295:    """「定义」一节列的特征:这个 pattern 的样本收的框用到的(当特征或当属性)加上 mapping 里写了的。"""
+path2_web/annotation/revision.py:1296:    used = set(m["features"]) if m is not None else set()
+path2_web/annotation/revision.py:1301:                used |= {box["feature"], *box.get("attrs", {})} - {None}
+path2_web/annotation/revision.py:1307:    """「定义」一节:pattern 定义原文;这个 pattern 的样本收的框用到的特征(当特征或当属性)加上 mapping 里写了的
+path2_web/annotation/revision.py:1308:    特征,各带定义原文与对到的 node,没对到 node 的单列。"""
+path2_web/annotation/revision.py:1315:    features = {f["id"]: f for f in state["features"]}
+path2_web/annotation/revision.py:1316:    mapped = dict(m["features"]) if m is not None else {}
+path2_web/annotation/revision.py:1317:    used = _definition_features(samples, boxes, m)
+path2_web/annotation/revision.py:1318:    order = [fid for fid in features if fid in used] + sorted(used - set(features))
+path2_web/annotation/revision.py:1322:        if fid not in features:
+path2_web/annotation/revision.py:1324:        return [f"- `{fid}` {features[fid]['name']}{node}", *_quoted(features[fid].get("definition"), "  ")]
+path2_web/annotation/revision.py:1329:        lines += ["这个 pattern 的样本还没有收框，mapping 里也没有写特征。", ""]
+path2_web/annotation/revision.py:1331:        lines += ["对到 node 的特征：", *[x for fid in on_node for x in row(fid)], ""]
+path2_web/annotation/revision.py:1333:        lines += ["还没对到 node 的特征" + ("：" if m is not None else "（还没有 app）："),
+path2_web/annotation/revision.py:1340:    特征按那时的名字也找(改名前的名字)。各轮目录读不出时只用上一轮的。"""
+path2_web/annotation/revision.py:1360:    """「被点名的特征」一节:名字出现在 pattern 定义、这个 pattern 的反馈 note、正样本 note 里的特征
+path2_web/annotation/revision.py:1361:    (feature_checks.named_features;以前各轮定格时叫别的名字的,改名前后的名字都找),各写在哪几处被点名、定义原文
+path2_web/annotation/revision.py:1362:    (「定义」一节已经列过的只写见上)。没画过框、没对到 node 的特征(如市场行为)只在这里看得到定义。"""
+path2_web/annotation/revision.py:1363:    from path2_web.annotation.feature_checks import named_features
+path2_web/annotation/revision.py:1364:    lines = ["## 被点名的特征", ""]
+path2_web/annotation/revision.py:1365:    named = named_features(state, pattern, earlier)
+path2_web/annotation/revision.py:1367:        return lines + ["pattern 定义、反馈 note、正样本 note 里没有出现任何特征的名字。", ""]
+path2_web/annotation/revision.py:1368:    lines.append("名字出现在 pattern 定义、反馈 note 或正样本 note 里的特征（按名字字面找；同义说法、近似样子要你自己认）：")
+path2_web/annotation/revision.py:1370:        renamed = f"（以前叫{'、'.join(f'「{x}」' for x in n.old_names)}，改名前后的名字都找了）" if n.old_names else ""
+path2_web/annotation/revision.py:1371:        where = "、".join(dict.fromkeys(f"{w}「{name}」" for w, name in n.places))
+path2_web/annotation/revision.py:1372:        lines.append(f"- `{n.fid}` {n.name}{renamed}：{where}")
+path2_web/annotation/revision.py:1378:    """「提到特征名、没引它任何一条的条件」一节(K6,feature_checks.unlinked_mentions):只看定义是四段写法、有条目
+path2_web/annotation/revision.py:1379:    可引的特征。"""
+path2_web/annotation/revision.py:1380:    from path2_web.annotation.feature_checks import unlinked_lines, unlinked_mentions
+path2_web/annotation/revision.py:1381:    lines = ["## 提到特征名、没引它任何一条的条件", ""]
+path2_web/annotation/revision.py:1384:    hits = unlinked_mentions(state["features"], m)
+path2_web/annotation/revision.py:1387:    return lines + ["mapping 说明、账本条件行提到了下面这些特征，却没引它们任何一条（定义改了时，四项核对靠引用找得到"
+path2_web/annotation/revision.py:1421:def _feature_change_lines(changes: list[Mapping]) -> list[str]:
+path2_web/annotation/revision.py:1422:    """一个特征定义的几条变化(changes.feature_changes)写成的细节行:definition 一条写改前改后全文,其余各条写
+path2_web/annotation/revision.py:1437:    """「上一轮以来的变化」一节:pattern_changes 的结果,同一个对象的几条并成一行;特征定义另带细节行(改前改后
+path2_web/annotation/revision.py:1454:        where.update({("feature", f["id"]): f["name"] for f in st["features"]})
+path2_web/annotation/revision.py:1466:        if kind == "feature":
+path2_web/annotation/revision.py:1467:            lines += _feature_change_lines(changes)
+path2_web/annotation/revision.py:1471:            lines += [f"  - 共享的一行各处一起改了，改过的几处：{'、'.join(x['places'])}" for x in plain]
+path2_web/annotation/revision.py:1483:        if ch in ("text", "line_added", "line_removed", "atom_added", "atom_removed"):
+path2_web/annotation/revision.py:1484:            body = (f"「{c['old']}」→「{c['new']}」" if ch == "text" else f"「{c.get('new', c.get('old'))}」")
+path2_web/annotation/revision.py:1486:            body = f"`{c['node']}`"
+path2_web/annotation/revision.py:1488:            body = f"切法记录 {c['cut']} 的段转成了这一行的现象时段 {_stretch_text(c['new'])}"
+path2_web/annotation/revision.py:1490:            body = f"{_value_text(c.get('old'))} → {_value_text(c.get('new'))}"
+path2_web/annotation/revision.py:1491:        out.append(f"  - {at} `{ch}`{node}：{body}")
+path2_web/annotation/revision.py:1643:def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mapping, buys: Mapping,
+path2_web/annotation/revision.py:1672:            text = f"  - 框 `{bid}` {_feature_name(features, box['feature'])} {_span(box['start'], box['end'])}"
+path2_web/annotation/revision.py:1673:            if box.get("attrs"):
+path2_web/annotation/revision.py:1674:                text += "；属性：" + "、".join(f"{_feature_name(features, k)} {'是' if x else '否'}"
+path2_web/annotation/revision.py:1675:                                               for k, x in box["attrs"].items())
+path2_web/annotation/revision.py:1682:# ───────────────── 摘要:一行一行的原话、行首、切法记录(原子反馈 spec 第 12 节「摘要（每轮读齐输入）多出的」) ─────────────────
+path2_web/annotation/revision.py:1918:    """「逐行的行首」一节:这个 pattern 带 lines 的每条记录,逐行列出原话、原子与原子之外的字、行首(挂的 node 与
+path2_web/annotation/revision.py:1919:    对着的切法记录、现象时段)、共享标识与出处、原话日期与行首的逐头对照、现象时段逐买点日的落点。没有就不出这一节。"""
+path2_web/annotation/revision.py:1924:             "带 lines 的记录逐行列出（行号就是处理清单里那一行的行号；原子按这一行里的先后编号）。行首里没动的那一头跟着 app 走；"
+path2_web/annotation/revision.py:1933:            lines.append(f"- 第 {k} 行：" + (f"「{heads.line_text(line)}」" if line.get("body") else "（只拨不写，没有字）"))
+path2_web/annotation/revision.py:1934:            atoms = heads.line_atoms(line)
+path2_web/annotation/revision.py:1935:            if atoms:
+path2_web/annotation/revision.py:1937:                lines.append("  - 原子：" + "、".join(f"{a}「{x}」" for a, x in enumerate(atoms, 1)) + "；原子之外的字："
+path2_web/annotation/revision.py:1945:            more = ([f"共享标识 `{line['issue']}`"] if line.get("issue") else []) + \
+path2_web/annotation/revision.py:2033:def _digest_atom_groups(ctx_link, picked: Mapping, samples: Mapping, now: Mapping, has_app: bool,
+path2_web/annotation/revision.py:2035:    """「按原子分组」一节(heads.group_places):带 lines 的反馈按原子成组,每组列出各处(行号、第几个原子、这一行的
+path2_web/annotation/revision.py:2036:    原话与行首、状态),以及样本里也写了这个原子的那几行。旧写法的反馈照「issue」一节,这里只给个数。没有带 lines 的
+path2_web/annotation/revision.py:2040:    groups = heads.group_places(picked)
+path2_web/annotation/revision.py:2041:    new = [(name, places) for name, places in groups if any(k is not None for _, k, _ in places)]
+path2_web/annotation/revision.py:2044:    lines = ["## 按原子分组", "",
+path2_web/annotation/revision.py:2045:             "带 lines 的反馈按原子成组：一处的原话里有几个原子，就同时在几组；没有原子的一行按这一行成组（共享的一行以共享标识为名）。"
+path2_web/annotation/revision.py:2050:            for atom in dict.fromkeys(heads.line_atoms(line)):
+path2_web/annotation/revision.py:2051:                in_samples.setdefault(f"atom:{atom}", []).append(f"{s['id']} 第 {k} 行")
+path2_web/annotation/revision.py:2052:    for name, places in new:
+path2_web/annotation/revision.py:2053:        fids = list(dict.fromkeys(fid for fid, _, _ in places))
+path2_web/annotation/revision.py:2057:        for fid, k, a in places:
+path2_web/annotation/revision.py:2066:            where = f"第 {k} 行" + (f"第 {a} 个原子" if a is not None else "")
+path2_web/annotation/revision.py:2128:    """「升级」一节:最近两份改版报告都没走到改好了的组(旧反馈是 issue,一行一行写的是原子组等,同侧栏的分组),逐个
+path2_web/annotation/revision.py:2152:    - 定义:pattern 定义原文;这个 pattern 的样本收的框用到的特征(当特征或当属性)加上 mapping 里写了的特征,
+path2_web/annotation/revision.py:2154:    - 被点名的特征:名字出现在 pattern 定义、反馈 note、正样本 note 里的特征(以前各轮定格时叫别的名字的,改名前后的
+path2_web/annotation/revision.py:2155:      名字都找;各轮取上一轮定格和同一目录里更早的 round 文件),各带在哪几处、定义原文(feature_checks.named_features);
+path2_web/annotation/revision.py:2158:    - 提到特征名、没引它任何一条的条件(K6,feature_checks.unlinked_mentions);
+path2_web/annotation/revision.py:2159:    - 上一轮以来的变化:pattern_changes(上一轮定格的状态 → 这一轮定格的状态),含全部特征的定义改动(改前改后
+path2_web/annotation/revision.py:2160:      全文、改了哪一段第几条)、逐行的行首与原话(第几行、改前改后)、共享的一行各处一起改了哪几处、切法记录的增删改
+path2_web/annotation/revision.py:2175:      - 按原子分组(有带 lines 的反馈时):heads.group_places 的组(原子组、没有原子的共享行、不共享的一行),组头写几处、
+path2_web/annotation/revision.py:2176:        还在买几处、还没评几处;各处写行号、第几个原子、这一行的原话与行首、状态;样本里也写了这个原子的行另列。
+path2_web/annotation/revision.py:2178:      - 逐行的行首(有带 lines 的记录时):反馈、盲看标记、样本逐行写原话、原子与原子之外的字、行首挂的 node(见到的段、
+path2_web/annotation/revision.py:2180:        heads.block_cuts)、现象时段、共享标识与出处;原话里的日期和这一行行首的段逐头对照(heads.text_dates /
+path2_web/annotation/revision.py:2189:      没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note),账本里挂在它上面的
+path2_web/annotation/revision.py:2227:    features = {f["id"]: f for f in state["features"]}
+path2_web/annotation/revision.py:2266:                                     _definition_features(samples, boxes, m))
+path2_web/annotation/revision.py:2271:                     + _digest_atom_groups(link, picked, samples, now, has_app, cuts)
+path2_web/annotation/revision.py:2275:                     + _digest_samples(link, samples, boxes, features, buys, has_app, conds) + tail)
+path2_web/annotation/__init__.py:11:- heads:一行一行的原话、行首、原子与切法记录在会话这一侧的事实(要多存各 node 事件的股票、行首挂的 node 对着哪份
+path2_web/annotation/__init__.py:12:  切法记录、原子组、原话里的日期、现象时段的落点、正样本冲突候选),只做日期与 K 线根数的运算;摘要(round_digest)
+path2_web/annotation/__init__.py:18:- plan_marks:处理清单 .plan.md 里标记的格式与解析(每条覆盖哪些编号——含一行一行写的记录的原子、原子之外的字、
+path2_web/annotation/plan_marks.py:35:- 反馈 f-<机器>-<n>、样本 s-<机器>-<n>、特征 w-<机器>-<n>(就是摘要里的编号);
+path2_web/annotation/plan_marks.py:42:- 提到特征名、却没引它任何一条的条件(摘要「提到特征名、没引它任何一条的条件」那一节):`cite:<where>/<特征编号>`;
+path2_web/annotation/plan_marks.py:46:  - 第 K 行里第 A 个原子(按这一行里出现的先后,同一个原子出现几次就占几个号):`atom:<记录编号>/<K>/<A>`;
+path2_web/annotation/plan_marks.py:47:  - 一个原子在这一轮里的全部出现处(反馈、盲看标记、样本都算),一次覆盖:`atom-group:<原子的字>`;
+path2_web/annotation/plan_marks.py:48:  - 第 K 行里原子之外的字(去掉标点、空白后还剩字的才要):`text:<记录编号>/<K>`;
+path2_web/annotation/plan_marks.py:52:`atom:` 两用,看后面跟什么:跟 `<记录编号>/<K>/<A>` 是上面那一处原子;组名(升级、各组的名字)里的 `atom:<原子的字>`
+path2_web/annotation/plan_marks.py:53:只出现在 `escalate:` 后面(`escalate:atom:<原子的字>`)。原子的字、组名里有空格、逗号、顿号时,把它用「」括起来
+path2_web/annotation/plan_marks.py:54:(`atom-group:「放量、滞涨」`、`escalate:atom:「放量、滞涨」`):解析时「」里面不切开,随后去掉这对「」。
+path2_web/annotation/plan_marks.py:62:要逐行给去处的只有旧写法(不带 lines)里有字的行不止一行的 note(old_note_lines);一行一行写的新写法按原子与原子之外
+path2_web/annotation/plan_marks.py:107:                "out:<出局清单里的名字>、cite:<where>/<特征编号>、line:<记录编号>/<行号>、"
+path2_web/annotation/plan_marks.py:108:                "atom:<记录编号>/<行号>/<第几个原子>、atom-group:<原子的字>、text:<记录编号>/<行号>、"
+path2_web/annotation/plan_marks.py:231:        if kind in ("atom", "text", "stretch") and line_address(token, kind) is not None:
+path2_web/annotation/plan_marks.py:233:        if kind == "atom-group":
+path2_web/annotation/plan_marks.py:247:    kind 是 atom 时 `atom:<记录编号>/<K>/<A>` → (记录编号, K, A)。前缀不是 kind、或写法不对(记录编号是 f-… 或 s-…,
+path2_web/annotation/plan_marks.py:251:    want = 3 if kind == "atom" else 2
+path2_web/annotation/plan_marks.py:258:def atom_token(rid: str, k: int, a: int) -> str:
+path2_web/annotation/plan_marks.py:259:    """记录 rid 第 k 行第 a 个原子在处理清单里的编号。"""
+path2_web/annotation/plan_marks.py:260:    return f"atom:{rid}/{k}/{a}"
+path2_web/annotation/plan_marks.py:264:    """记录 rid 第 k 行原子之外的字在处理清单里的编号。"""
+path2_web/annotation/plan_marks.py:273:def group_token(atom: str) -> str:
+path2_web/annotation/plan_marks.py:274:    """一个原子在这一轮全部出现处的编号 `atom-group:<原子的字>`(字里有空格、逗号、顿号时用「」括起来,解析时去掉)。"""
+path2_web/annotation/plan_marks.py:275:    return f"atom-group:{_quoted(atom)}"
+path2_web/annotation/plan_marks.py:280:    if group.startswith("atom:"):
+path2_web/annotation/plan_marks.py:281:        return f"escalate:atom:{_quoted(group[5:])}"
+path2_web/annotation/plan_marks.py:298:    """一段字去掉标点、空白后还剩不剩字(一行原话里原子之外的字只剩标点、空白时,不另要去处)。"""
+path2_web/annotation/plan_marks.py:344:    body = re.sub(r"^[#*\s]+", "", line)
+path2_web/annotation/plan_marks.py:346:        if body.startswith(name):
+path2_web/annotation/plan_marks.py:430:        n, body = int(num.group(1)), num.group(2).strip()
+path2_web/annotation/plan_marks.py:438:            tokens = _split(body)
+path2_web/annotation/plan_marks.py:450:            left, arrow, choice = body.partition("=>")
+path2_web/annotation/plan_marks.py:461:            parts = _split(body)
+path2_web/annotation/plan_marks.py:471:            left, arrow, said = body.partition("=>")
+path2_web/annotation/plan_marks.py:486:            if not body:
+path2_web/annotation/plan_marks.py:491:                out.deferred[n] = Defer(n, body, ln)
+path2_web/annotation/plan_marks.py:529:    name, sep, body = rest.partition(":")
+path2_web/annotation/plan_marks.py:530:    name, body = name.strip(), body.strip()
+path2_web/annotation/plan_marks.py:534:    kind, _, arg = body.partition(" ")
+path2_web/annotation/standardized.py:1:"""旧反馈标准化那一批在会话侧怎么算(`.scratch/feedback-atom-concept/spec.md` 第 16 节「账本与会话侧」,agent 默认 D40)。
+path2_web/annotation/standardized.py:3:旧反馈一次换成新写法的那一批只加结构(拆行、挂行首、标原子、共享的旧 issue 转成共享的一行),原话逐字不变。账本里
+path2_web/annotation/standardized.py:19:  那几处所在的组(heads.group_places:原子组、共享的一行、不共享的一行)就是它对到的新组。不抄进账本:由这一批写之前、
+path2_web/annotation/standardized.py:128:    places 是这个旧 issue 的那几处反馈编号。"""
+path2_web/annotation/standardized.py:130:    places: tuple
+path2_web/annotation/standardized.py:135:    旧组名是旧 issue 值(不带的是反馈编号),新组按 heads.group_places 认这一处换之后的样子。"""
+path2_web/annotation/standardized.py:145:            new = [name for name, _ in heads.group_places({oid: after})]
+path2_web/annotation/standardized.py:146:            out[old] = OldIssue(tuple(dict.fromkeys((*was.groups, *new))), tuple(dict.fromkeys((*was.places, oid))))
+path2_web/annotation/standardized.py:152:    return {name for name, x in old_issues.items() if fid in x.places}
+path2_web/annotation/heads.py:2:哪份切法记录、原子怎么成组(`.scratch/feedback-atom-concept/spec.md` 第 3 节「有切法记录的股票算『标过』」、
+path2_web/annotation/heads.py:12:- 记录:这个 pattern 带 lines 的记录(反馈不论来源、正样本与负样本),各行的原话、原子、原子之外的字;
+path2_web/annotation/heads.py:15:  这个 node 见到的段的外包络共用至少一根 K 线(原子反馈 spec 第 3 节「行首里这个 node……和它相交时显示的就是它」)。只按日期认,不看 app 版本、不按 ref 认(同一次形状里几组点事件共用一段基准 event
+path2_web/annotation/heads.py:23:- 原子组(atom_groups):分组键只用原子;共享的一行里没有原子时按这一行成组;旧反馈一个旧 issue 算一组。
+path2_web/annotation/heads.py:70:def line_atoms(line: Mapping) -> list[str]:
+path2_web/annotation/heads.py:71:    """一行原话里的原子(按出现的先后,同一个原子出现几次就几项)。"""
+path2_web/annotation/heads.py:72:    return [e["atom"] for e in line.get("body") or () if isinstance(e, dict)]
+path2_web/annotation/heads.py:76:    """一行原话去掉标记后的字(原子的字照原样连进去;同 store.lines_note 的一行)。"""
+path2_web/annotation/heads.py:77:    return "".join(e if isinstance(e, str) else e["atom"] for e in line.get("body") or ())
+path2_web/annotation/heads.py:81:    """一行原话里原子之外的字(按原样连起来,不去标点)。"""
+path2_web/annotation/heads.py:82:    return "".join(e for e in line.get("body") or () if isinstance(e, str))
+path2_web/annotation/heads.py:91:    return [{"body": [t] if t else []} for t in note.split("\n")] if note else []
+path2_web/annotation/heads.py:381:# ───────────────────────── 原子组 ─────────────────────────
+path2_web/annotation/heads.py:382:def group_places(picked: Mapping) -> list[tuple[str, list]]:
+path2_web/annotation/heads.py:383:    """用户自己挑的反馈(picked:{编号: 反馈})按组列出:[(组名, [(反馈编号, 行号或 None, 第几个原子或 None)])]。
+path2_web/annotation/heads.py:384:    - 带 lines 的(新写法):一行里每个原子的每次出现各进 `atom:<原子的字>` 那一组(一处有几个原子就同时在几组);
+path2_web/annotation/heads.py:385:      没有原子的一行,带共享标识的进以共享标识为名的一组(共享的一行),不带的自成一组,名字是 `<反馈编号>/<行号>`;
+path2_web/annotation/heads.py:386:    - 旧写法:带同一个 issue 值的是一组(名字是 issue 值),不带的各自一组(名字是反馈编号);行号、原子都为 None。
+path2_web/annotation/heads.py:387:    组按第一次出现的先后(反馈按编号);组内按反馈编号、行号、原子的先后。"""
+path2_web/annotation/heads.py:395:            atoms = line_atoms(line)
+path2_web/annotation/heads.py:396:            for a, atom in enumerate(atoms, 1):
+path2_web/annotation/heads.py:397:                groups.setdefault(f"atom:{atom}", []).append((fid, k, a))
+path2_web/annotation/heads.py:398:            if not atoms:
+path2_web/mapping.py:2:app 的哪个 node 认用户的哪个特征,另可附几句给用户看的说明(notes)。不写特征的级。
+path2_web/mapping.py:16:    features:                 # 特征编号: 认它的 node(app 的 node_id)
+path2_web/mapping.py:28:- 特征编号是词表里的编号(`w-<机器名>-<n>`),不是特征名:用户改特征名不影响 mapping。会话从
+path2_web/mapping.py:29:  `path2_web.annotation.store.read_annotations(load_config())["state"]["features"]` 查编号;
+path2_web/mapping.py:30:- 一个特征只对一个 node;几个特征可以对同一个 node;
+path2_web/mapping.py:32:  照常各占一条 band;没写进 features 的 node 照样画,只是不挨着任何框轨(表头挂 app_only);
+path2_web/mapping.py:33:- notes 只是附注,不影响谁认哪个特征:界面上 where 名、node 名是 app 的英文标识符,用户对不上自己定义里的词,
+path2_web/mapping.py:71:compare 把 map 了的特征轨放在它对的 node 那组 band(这个 node 及其子 node)正上方,轨标题写 `⇣ node`;
+path2_web/mapping.py:73:app 模式与 compare 的 band 表头都在 node 名后写对到它的特征名。
+path2_web/mapping.py:77:- 文件读不懂、pattern 不是非空字符串、features 不是「字符串 → 字符串」;
+path2_web/mapping.py:79:- features 里的 node 不在这个 app 的 dag 里;
+path2_web/mapping.py:82:特征编号在不在词表里由前端核对(后端不读标注)。
+path2_web/mapping.py:253:    返回 {app, pattern, reference, features, notes, problem, problem_bi, session, session_problem,
+path2_web/mapping.py:255:    任何别的检查之前读:pattern、features 等写坏了(problem 非空)也照样带出会话段与合格的 reference(会话的
+path2_web/mapping.py:263:    out = {"app": app, "pattern": None, "reference": None, "features": {}, "notes": {}, "problem": None,
+path2_web/mapping.py:291:    feats = raw.get("features")
+path2_web/mapping.py:294:        _set_problem(out, "problem", bi("features must map 特征 ids to node ids", "features 要把特征编号对到 node_id"))
+path2_web/mapping.py:296:    out["features"] = dict(feats)
+path2_web/mapping.py:321:    """全部已注册 app 的 mapping 文件,按 app 名排:[{app, pattern, reference, features, notes, problem, problem_bi,
+path2_web/scan.py:63:      random_first_passage = ticker-scoped 随机日基线(全 pattern 共享),仅 any_hit
+path2_web/scan.py:146:        # 随机日基线:ticker-scoped,每票算一次、全 pattern 共享;仅 any_hit 后才算。
+path2_web/scan.py:163:    StockResult 落 random_first_passage 字段(ticker-scoped 随机日基线,全 pattern 共享)。
+path2_web/scan.py:188:    """共享(shared=True)/独占(shared=False)买点的 hit 的 forward_return>0 比例。
+path2_web/scan.py:189:    leaf_cnt 键 = _buy_point_key;共享 = 同股票内同一买点 span 出现在 >=2 个 hit 里。"""
+path2_web/scan.py:534:def rename_scan_flat(old_name: str, new_name: str,
+path2_web/scan.py:536:    """原子移动 {old}.json → {new}.json,同步更新 JSON 内 scan.note/scan.name。
+path2_web/scan.py:545:    old_path.rename(new_path)

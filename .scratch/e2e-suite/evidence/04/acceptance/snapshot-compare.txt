@@ -1,0 +1,6 @@
+# 跑前跑后核对（run.sh 存的原始清单太大或含用户文件名，只留哈希与比对结果；原始清单已删）
+worktree git status --porcelain（去掉本目录）: before=e3b0c44298fc1c14 after=e3b0c44298fc1c14 lines=0/0
+worktree git status --porcelain --ignored --untracked-files=all（去掉本目录、test-results/、playwright-report/）: before=b56bc0ef3283d230 after=b56bc0ef3283d230 lines=46617/46617
+主目录 annotations/、outputs/ 逐个文件的路径、大小、修改时间，加两个目录本身的修改时间: before=079b7c1035522b2d after=079b7c1035522b2d lines=718/718
+/tmp 顶层清单: before=0e70cf1da224f187 after=1a59c78e65aa6e39；多出一项：
+> com.google.Chrome.chrome_chrome_url_fetcher_.xOvS95

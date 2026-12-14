@@ -535,16 +535,43 @@ export const MAIN_DEFAULT_HEIGHT = 600 // 拿不到容器高度时(单元测试)
 export const MAIN_BOTTOM_WITH_SLIDER = 60   // 成交量带下沿到容器底:日期刻度 + 缩放滑块
 export const MAIN_BOTTOM_NO_SLIDER = 20     // 只剩日期刻度
 
-/** 主图两个 grid 的像素布局:成交量带高 = K 线区高 × VOLUME_HEIGHT_RATIO,滑块留在最下方。 */
-export function mainGridLayout(height: number, sliderShow: boolean) {
+/** 主图两个 grid 的像素布局:成交量带高 = K 线区高 × VOLUME_HEIGHT_RATIO,滑块留在最下方。top 是 K 线区上沿离
+ *  容器顶几像素(主图留给代码标题条;对照窗的小图 render/peekChart.ts 另给)。 */
+export function mainGridLayout(height: number, sliderShow: boolean, top: number = MAIN_GRID_TOP) {
   const bottom = sliderShow ? MAIN_BOTTOM_WITH_SLIDER : MAIN_BOTTOM_NO_SLIDER
-  const usable = Math.max(0, height - MAIN_GRID_TOP - MAIN_GRID_GAP - bottom)
+  const usable = Math.max(0, height - top - MAIN_GRID_GAP - bottom)
   const priceH = usable / (1 + VOLUME_HEIGHT_RATIO)
   const volH = usable - priceH
   return [
-    { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top: MAIN_GRID_TOP, height: priceH },
-    { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top: MAIN_GRID_TOP + priceH + MAIN_GRID_GAP, height: volH },
+    { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top, height: priceH },
+    { left: MAIN_GRID_LEFT, right: MAIN_GRID_RIGHT, top: top + priceH + MAIN_GRID_GAP, height: volH },
   ]
+}
+
+/**
+ * 图窗(dataZoom 起止百分比)里看得见的 K 线下标 [第一根, 最后一根](n 根 K 线);一根都看不见为 null。
+ */
+export function visibleBars(n: number, start: number, end: number): [number, number] | null {
+  const a = Math.max(0, Math.round((start / 100) * n))
+  const b = Math.min(n - 1, Math.round((end / 100) * n) - 1)
+  return b >= a ? [a, b] : null
+}
+
+/**
+ * 缩放、平移之后主图要跟着改的:成交量柱与两条 y 轴(价格、成交量)按看得见的那一段重算,返回给 setOption 的补丁
+ * (见 buildVolumeSeriesAndYAxis);看不见任何一根时为 null。主图(KlineChart.vue)与对照窗的小图(PeekChart.vue)
+ * 的 datazoom 共用。
+ * @param start dataZoom 起点百分比(0-100)
+ * @param end   dataZoom 终点百分比(0-100)
+ */
+export function zoomedAxesPatch(bars: Bar[], start: number, end: number): Record<string, unknown> | null {
+  const vis = visibleBars(bars.length, start, end)
+  if (!vis) return null
+  const { volSeries, yAxisOverride, volAxisMax } = buildVolumeSeriesAndYAxis(bars, vis[0], vis[1])
+  return {
+    series: [{ name: 'volume', data: volSeries.data }],
+    yAxis: [{ min: yAxisOverride.min, max: yAxisOverride.max }, { max: volAxisMax }],
+  }
 }
 
 /** 成交量轴刻度:1.2K / 3.4M / 5.6B。 */
@@ -867,10 +894,15 @@ export function buildSubOption(
   const zoomStart = zoomOverride?.start ?? (hasBuffer ? (sw!.startIdx / N) * 100 : 0)
   const zoomEnd   = zoomOverride?.end   ?? (hasBuffer ? ((sw!.endIdx + 1) / N) * 100 : 100)
 
+  // 按屏幕位置翻转的提示定位(靠下翻到上方、靠右翻到左边,整个留在屏幕里):记号与族底线共用。
+  // confine 必须关:开着时 ECharts 会把定位结果再钳回副图画布,副图画布伸到屏幕外时提示框照样出屏
+  const viewportPlacement = {
+    confine: false,
+    position: opts?.getChartEl ? makeViewportAwarePosition(opts.getChartEl) : viewportAwareTooltipPosition,
+    extraCssText: 'max-height: calc(100vh - 16px); overflow-y: auto;',
+  }
   const markerTooltip = (tooltipResolver || hitLabel)
-    ? { trigger: 'item' as const, show: true, confine: false,
-        position: opts?.getChartEl ? makeViewportAwarePosition(opts.getChartEl) : viewportAwareTooltipPosition,
-        extraCssText: 'max-height: calc(100vh - 16px); overflow-y: auto;',
+    ? { trigger: 'item' as const, show: true, ...viewportPlacement,
         formatter: buildMarkerTooltipFormatter(tooltipResolver, hitLabel,
           { hits: input.hits ?? [], events: input.events ?? [], selectedHitId: input.selectedHitId ?? null }) }
     : undefined
@@ -925,12 +957,13 @@ export function buildSubOption(
     yAxis: [{ scale: true, gridIndex: 0, show: false }],
     dataZoom: [{ type: 'inside', xAxisIndex: 0, start: zoomStart, end: zoomEnd }],
     series: [
-      // 族底线(z:8,在条与格下层);透明命中区给族摘要悬停
+      // 族底线(z:8,在条与格下层);透明命中区给族摘要悬停,摘要框与记号的提示同一套翻转定位
       { type: 'custom', name: 'family-lines', xAxisIndex: 0, yAxisIndex: 0, clip: true,
         data: bundle.familyLineData,
         renderItem: makeRenderFamilyLine(bundle.familyLineData, subGeom.bandGeom, z),
         encode: { x: [0, 1] }, z: 8,
-        tooltip: { show: true, formatter: (p: any) => bundle.familyLineData[p.dataIndex]?.summary ?? '' } },
+        tooltip: { show: true, ...viewportPlacement,
+                   formatter: (p: any) => bundle.familyLineData[p.dataIndex]?.summary ?? '' } },
       // intervals (z:9):整条与格
       { type: 'custom', name: 'intervals', xAxisIndex: 0, yAxisIndex: 0, clip: true,
         data: intervalData,
@@ -1747,7 +1780,7 @@ export function buildVolumeSeriesAndYAxis(bars: Bar[], visStart: number, visEnd:
 /**
  * Viewport-aware tooltip position(borrowed from dev UI BreakoutStrategy/UI/charts/tooltip_anchor.py 思路)。
  *
- * 用于 markerTooltip 的 ECharts position 字段:显式 confine tooltip 到 window viewport,
+ * 用于 markerTooltip(及副图族底线摘要)的 ECharts position 字段:显式 confine tooltip 到 window viewport,
  * 不只 chart 矩形——ECharts 内置 confine 用的是 chart canvas 维度,当 chart_bottom == viewport_bottom
  * 时,tooltip 起点 + 尺寸仍可能出 viewport 底(R5T2 实测 90px 溢出)。
  *
@@ -1797,7 +1830,7 @@ function viewportAwareTooltipPosition(
 /**
  * Viewport-aware tooltip position factory —— 双实例架构下必须用此 factory 传入
  * 正确的源 chart element getter,否则 querySelector('[_echarts_instance_]') 返回
- * DOM 第一个匹配(通常 chartMain),副图 markerTooltip 的 flip 判定会拿到错的
+ * DOM 第一个匹配(通常 chartMain),副图 markerTooltip 与族底线摘要的 flip 判定会拿到错的
  * chartRect(cursorPageY 少了副图 top offset)导致不翻转、tooltip 超屏。
  * 逻辑与 legacy `viewportAwareTooltipPosition` 一致,只是 chartRect 源改自参数。
  */

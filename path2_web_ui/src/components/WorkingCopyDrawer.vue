@@ -62,7 +62,7 @@
                   :title="tipText(btnStates.canSave ? fileTips.save : T.nothingToSave)"
                   @click="onSave">Save</button>
           <button :disabled="!btnStates.canSaveAs"
-                  :title="tipText(T.saveAs)"
+                  :title="tipText(btnStates.canSaveAs ? T.saveAs : T.parseFailed)"
                   @click="onSaveAs">Save As</button>
         </span>
         <label class="c-anchor" :title="tipText(assocDict ? T.anchorAssoc : T.assocMissing)">
@@ -135,6 +135,7 @@ const T = {
   assocSame: bi('the editor already matches the linked file', '编辑区已与关联文件一致'),
   nothingToSave: bi('same as the linked file; nothing to save', '与关联文件一致，无需保存'),
   saveAs: bi('save as a new file in the app folder and link to it', '另存为 app 目录下新文件，关联切过去'),
+  parseFailed: bi('the editor does not parse (the error is shown below the editor)', '编辑区解析不了（错误写在编辑区下面）'),
   anchorAssoc: bi('compare against the linked file', '以关联文件为对比基准'),
   assocMissing: bi('the linked file was not fetched', '关联文件未拉到'),
   clearWc: bi('delete the Working Copy (in-memory params + localStorage draft) and go back to browse mode; the editor is left alone',

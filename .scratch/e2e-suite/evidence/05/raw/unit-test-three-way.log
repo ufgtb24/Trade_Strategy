@@ -1,0 +1,17 @@
+== 2026-12-11T11:05:31-05:00 新单元测试 tests/components/SidebarResultList.virtual-scroll.spec.ts 在三种组件代码上各跑一遍（测试文件是 7a64b9aa 的版本）
+--- 现代码（9a27c180）
+ ✓ tests/components/SidebarResultList.virtual-scroll.spec.ts (2 tests) 91ms
+      Tests  2 passed (2)
+--- 改前代码（0ee44071，写死 ROW_H = 26）
+   × SidebarResultList — 藏起再显示后滚动位置不变 > 500 行的列表滚到底部:藏起时内容总高容得下原来的滚动位置,再显示后渲染的区间与藏起前相同 25ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected 12915.5 to be less than or equal to 12901
+      Tests  1 failed | 1 passed (2)
+--- 量第一条数据行的写法（现代码把 rows?.[Math.min(1, rows.length - 1)] 换成 rows?.[0]）
+1
+   × SidebarResultList — 藏起再显示后滚动位置不变 > 500 行的列表滚到中间:藏起时内容总高容得下原来的滚动位置,再显示后渲染的区间与藏起前相同 56ms
+   × SidebarResultList — 藏起再显示后滚动位置不变 > 500 行的列表滚到底部:藏起时内容总高容得下原来的滚动位置,再显示后渲染的区间与藏起前相同 23ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+AssertionError: expected [ 'S0212', 'S0213', 'S0214', …(20) ] to deeply equal [ 'S0216', 'S0217', 'S0218', …(20) ]
+AssertionError: expected 13154 to be less than or equal to 13147
+      Tests  2 failed (2)

@@ -2,7 +2,7 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { execSync } from 'node:child_process'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { apiBase } from './ports'
+import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
 /**
@@ -14,11 +14,12 @@ import { gotoScanTier } from './scanTier'
  * - random:从 scan 档点顶栏 random 落在 annotate,图窗不超过默认 250 根、最晚到 2025-12-31;抽到的按先后进左栏
  *   random 页,点回去、PageUp / PageDown 挨个翻;
  * - 看过什么一律不记、random 页不落盘:清单与缓存先备好,之后连点几行、翻页、几次 random,
- *   仓库的 git status --porcelain --ignored(含被忽略的文件,逐个列出)、标注目录、浏览器存储都不变;刷新后 random 页为空、
+ *   仓库的 git status --porcelain --ignored(含被忽略的文件,逐个列出)、临时后端的标注目录与输出目录、浏览器存储都不变;
+ *   刷新后 random 页为空、
  *   回到 rally 页;
  * - 切到 scan 档再切回来,找图清单的页签和滚动位置都还在;反过来从前三档回 scan 档,扫描列表的滚动位置也还在。
  *
- * 前提:后端已按 configs/path2_web.yaml 的 backend_port 启动,读真实的训练段副本(只读)。
+ * 后端是本文件自己起的临时后端(useBackend),读真实的训练段副本(只读),扫描历史与大涨段缓存一开始都是空的。
  * 大涨段清单第一次要整池算一遍(约半分钟)。还没有扫描结果时,先对少数几只股票跑一次小扫描。
  * 整页截图挂在测试结果里(rally-*.png、random-*.png)。
  */
@@ -26,14 +27,16 @@ import { gotoScanTier } from './scanTier'
 const TRAIN_END = '2025-12-31'
 const RANDOM_BARS = 250
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+const backend = useBackend()
 
 type RallyItem = { symbol: string; date: string; peak_date: string; rise: number; rel: number;
                    view_start: string; view_end: string }
 
 async function ensureScan(request: APIRequestContext) {
-  const list = async () => (await (await request.get(`${apiBase}/scans/`)).json()) as any[]
+  const api = backend().base
+  const list = async () => (await (await request.get(`${api}/scans/`)).json()) as any[]
   if ((await list()).length > 0) return
-  const r = await request.post(`${apiBase}/scan`, { data: {
+  const r = await request.post(`${api}/scan`, { data: {
     pattern_ids: ['bo_only'], start_date: '2025-01-01', end_date: TRAIN_END,
     workers: 2, ticker_regex: '^AA', label_horizon: 20,
   } })
@@ -72,18 +75,22 @@ async function expectAnnotate(page: Page, symbol?: string) {
   if (symbol) await expect(page.locator(`.symbol-title-bar [data-symbol="${symbol}"]`)).toBeVisible()
 }
 
-/** 看图记录的快照:仓库里的全部文件状态(含被忽略的,逐个列出)+ 标注目录里的文件。
- *  测试自己、开发服务器与运行环境的产物不算(测试结果、playwright 缓存、vite 预构建、Python 字节码、
- *  .venv 与 pytest 缓存:别的进程同时装依赖、跑测试时它们会变,和看图无关)。 */
+/** 看图记录的快照:仓库里的全部文件状态(含被忽略的,逐个列出)+ 临时后端目录(标注目录、扫描与缓存输出)里的文件。
+ *  测试自己、开发服务器与运行环境的产物不算(测试结果、HTML 报告、playwright 缓存、vite 预构建、Python 字节码、
+ *  .venv 与 pytest 缓存:别的进程同时装依赖、跑测试时它们会变,和看图无关)。
+ *  这几处在 git 那一侧就排除掉(EXCLUDE),不是读完再滤:.venv、node_modules 里各有成千上万个文件,整份输出有好几 MB,
+ *  而测试结果的文件名带中文,git 会给它加引号,按路径开头滤不掉。缓冲区仍放宽到 64 MiB:主目录里共用的数据目录也是
+ *  被忽略、逐个列出的,会越来越多。 */
+const EXCLUDE = ['.venv', '.pytest_cache', '.playwright-mcp', 'path2_web_ui/node_modules',
+                 'path2_web_ui/test-results', 'path2_web_ui/playwright-report']
 function recordsSnapshot(): string {
-  const skip = [/^.. path2_web_ui\/test-results\//, /^.. path2_web_ui\/playwright-report\//,
-                /^.. \.playwright-mcp\//, /^.. path2_web_ui\/node_modules\//, /__pycache__\//,
-                /^.. \.venv\//, /^.. \.pytest_cache\//]
-  const status = execSync('git status --porcelain --ignored --untracked-files=all', { cwd: REPO, encoding: 'utf8' })
-    .split('\n').filter(l => l && !skip.some(r => r.test(l)))
-  const ann = execSync('find -L annotations -type f -printf "%p %s %T@\\n" 2>/dev/null || true',
-                       { cwd: REPO, encoding: 'utf8' }).split('\n').filter(Boolean)
-  return [...status, '--- annotations', ...ann].sort().join('\n')
+  const pathspec = ['.', ...EXCLUDE.map(p => `':(exclude)${p}'`), "':(exclude,glob)**/__pycache__/**'"].join(' ')
+  const status = execSync(`git status --porcelain --ignored --untracked-files=all -- ${pathspec}`,
+                          { cwd: REPO, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\n').filter(Boolean)
+  const tmp = execSync('find . -type f -printf "%p %s %T@\\n"', { cwd: backend().root, encoding: 'utf8' })
+    .split('\n').filter(Boolean)
+  return [...status, '--- backend', ...tmp].sort().join('\n')
 }
 
 /** 浏览器存储的快照:localStorage、sessionStorage 的全部键值,以及 IndexedDB 的库名。 */
@@ -110,7 +117,7 @@ test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
 
   test.beforeAll(async ({ request }) => {
     // 清单与缓存先备好(首次整池算一遍),之后的点击不再写任何东西
-    const r = await request.get(`${apiBase}/rally`, { timeout: 300_000 })
+    const r = await request.get(`${backend().base}/rally`, { timeout: 300_000 })
     expect(r.ok()).toBe(true)
     rally = await r.json()
     expect(rally.length).toBeGreaterThan(10)
@@ -158,7 +165,7 @@ test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
   })
 
   test('random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档', async ({ page, request }, testInfo) => {
-    const pool: string[] = (await (await request.get(`${apiBase}/pool`)).json()).symbols
+    const pool: string[] = (await (await request.get(`${backend().base}/pool`)).json()).symbols
     await enterScanView(page)
     await page.getByTestId('random-button').click()
     await expectAnnotate(page)
@@ -197,7 +204,7 @@ test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
   })
 
   test('看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空', async ({ page, request }) => {
-    await request.get(`${apiBase}/random`)                     // 预热:random 的路径也先走一遍
+    await request.get(`${backend().base}/random`)              // 预热:random 的路径也先走一遍
     await page.goto('/')
     await expect(page.getByTestId('top-bar')).toBeVisible()
     await expect(page.getByTestId('rally-row').first()).toBeVisible({ timeout: 300_000 })

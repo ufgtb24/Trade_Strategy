@@ -5,8 +5,8 @@
 **业务内容**:section 子 dataclass 定义(有哪些参数)+ 非平凡的 `*_kwargs` 映射
 (参数→detector 签名)+ `load_params` / `DEFAULT_YAML_PATH`(依赖 app 自身路径)。
 
-单一来源的收益:形式协议只有一份,不再随 app 复制粘贴而漂移——例如 `try_conplex_where`
-曾因是主 app 旧拷贝、缺 `to_dict` 而在扫描时静默丢失 snapshot;继承本基类后天生具备,
+单一来源的收益:形式协议只有一份,不再随 app 复制粘贴而漂移——例如曾有一个沙盒 app
+是主 app 的旧拷贝、缺 `to_dict`,在扫描时静默丢失 snapshot;继承本基类后天生具备,
 该类 bug 从结构上不可能再发生。
 
 基类成立的前提(刻意保持浅,不为假想情况预留):
