@@ -30,7 +30,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import backlog as B
 from path2_web.annotation import ledger as L
 from path2_web.annotation import questions as Q
-from path2_web.annotation import store, tool_bugs
+from path2_web.annotation import plan_marks, store, tool_bugs
 from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
 
 P = "p"
@@ -53,10 +53,15 @@ def _rounds(env) -> Path:
     return env.round("x").parent
 
 
-def _freeze(env, name: str, only=None) -> tuple[Path, str]:
+def _freeze(env, name: str, only: bool = False) -> tuple[Path, str]:
+    """定格一轮;only 时给这一轮写一份带 @only cut 的处理清单(只做一件事的一轮)。"""
     R = env.round(f"p/{name}.json")
     R.parent.mkdir(parents=True, exist_ok=True)
-    _rnd, msg = L.freeze_round(P, R, cfg=env.cfg, registry=env.registry, only=only)
+    _rnd, msg = L.freeze_round(P, R, cfg=env.cfg, registry=env.registry)
+    if only:
+        plan_marks.plan_path(R).write_text(
+            "<!-- @only cut -->\n# 清单\n\n## 一、我这一版直接改\n没有\n## 二、要你定\n没有\n## 三、这一轮不改\n没有\n"
+            "## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n", encoding="utf-8")
     return R, msg
 
 
@@ -121,6 +126,28 @@ def test_end_record_hides_the_question(tmp_path, monkeypatch):
     assert _has(probs, "q-pc-7.end.json", "读不出或不在") and _has(probs, "q-pc-8.end.json", "读不出")
 
 
+
+def test_replaced_needs_a_newer_question_about_the_same_thing(tmp_path):
+    """换图的接替题要问同一件事:题型一样、比它晚摆;读法题「关于哪件事」一字不差,该不该买的题同一只股票、同一个
+    毛病。随手拿一道别的题接替(等于会话自己关题)不写。"""
+    def at(k):
+        return EARLY + dt.timedelta(minutes=k)
+    earlier = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=D[19]), machine="pc", now=at(0))
+    old = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc", now=at(1))
+    other = Q.place(tmp_path, P, _reading_q(topic="别的事"), machine="pc", now=at(2))
+    buy = Q.place(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc", now=at(3))
+    for by, words in ((earlier, "比它摆得早"), (other, "一字不差"), (buy, "题型要一样")):
+        with pytest.raises(Q.Refused, match=words):
+            Q.end_question(tmp_path, P, old["id"], Q.REPLACED, {"by": by["id"]}, machine="pc")
+    new = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=D[21]), machine="pc", now=at(4))
+    Q.end_question(tmp_path, P, old["id"], Q.REPLACED, {"by": new["id"]}, machine="pc")
+    elsewhere = Q.place(tmp_path, P, {"symbol": "BBB", "date": DAY, "unannotated": False}, machine="pc", now=at(5))
+    with pytest.raises(Q.Refused, match="同一只股票"):
+        Q.end_question(tmp_path, P, buy["id"], Q.REPLACED, {"by": elsewhere["id"]}, machine="pc")
+    moved = Q.place(tmp_path, P, {"symbol": "AAA", "date": D[21], "unannotated": False}, machine="pc", now=at(6))
+    Q.end_question(tmp_path, P, buy["id"], Q.REPLACED, {"by": moved["id"]}, machine="pc")
+    assert [q["id"] for q, _e in Q.read(tmp_path, P).ended] == [old["id"], buy["id"]]
+
 # ───────────────────────── 交还前的检查 ─────────────────────────
 def test_lost_questions_from_the_opening_are_stopped(env):
     """开轮时还摆着的题,交还时既不在页面上也没有结束方式 → 拦(第 2 轮报告末 4 道方向题那种丢法);读不出的题文件
@@ -141,11 +168,13 @@ def test_lost_questions_from_the_opening_are_stopped(env):
     assert not _has(out.problems, qs[0]["id"])
 
 
-def test_changing_the_place_of_an_unanswered_question_is_stopped(env):
-    """会话照自己的读法改了「支撑不稳」(账本里引它的条件这一轮变了),那道读法题还挂着没答 → 拦;他答了就过。"""
+@pytest.mark.parametrize("qtype", ["reading", "orphan"])
+def test_changing_the_place_of_an_unanswered_question_is_stopped(env, qtype):
+    """会话照自己的读法改了「支撑不稳」(账本里引它的条件这一轮变了),那道题还挂着没答 → 拦;他答了就过。读法题与
+    orphan 这类结果题一样拦(只有逐天题不拦)。"""
     _setup(env)
     _save(env, _fb("f-pc-1", "AAA", DAY, note="支撑不稳"))
-    q = _place(env, **_reading_q(symbol="AAA", date=DAY))
+    q = _place(env, **_reading_q(type=qtype, symbol="AAA", date=DAY))
     R, _msg = _freeze(env, "2026-12-14-1")
     _cond()
     out = _check(env, R)
@@ -215,7 +244,7 @@ def test_feedback_still_bought_needs_somewhere_to_go(env, where):
     一轮里不查(按设计不碰)。"""
     _setup(env)
     _save(env, _fb("f-pc-1", "AAA", DAY))
-    R, _msg = _freeze(env, "2026-12-14-1", only="改切法" if where == "only" else None)
+    R, _msg = _freeze(env, "2026-12-14-1", only=where == "only")
     if where == "changed":
         _cond()
     elif where == "question":
@@ -230,6 +259,19 @@ def test_feedback_still_bought_needs_somewhere_to_go(env, where):
     out = _check(env, R)
     assert _has(out.problems, "f-pc-1", "还在买", "orphan") == (where == "none")
 
+
+
+def test_moved_out_place_must_name_the_round_the_way_the_next_round_reads_it(env):
+    """挪出去的那一处记的轮次只写 round 名(或带 .json):下一轮开轮认不出、不会列回来 → 拦;照「<pattern>/<round 名>」
+    记的过;别的 pattern 同名的一轮不管。"""
+    _setup(env)
+    R, _msg = _freeze(env, "2026-12-14-1")
+    for rnd in (R.stem, f"{P}/{R.name}", f"other/{R.stem}"):
+        tool_bugs.record_moved_out(_rounds(env), rnd=rnd, step="第 4 步", place=f"切法 {rnd}", reason="检查判错了",
+                                   errors=["报错"], machine="pc")
+    out = _check(env, R)
+    assert _has(out.problems, f"切法 {R.stem}", "下一轮开轮认不出") and _has(out.problems, f"切法 {P}/{R.name}", "认不出")
+    assert not _has(out.problems, "切法 other/")
 
 def test_feedback_not_his_does_not_need_a_destination(env):
     """答「是」的作答、他说过不再作数的反馈不要求去处;答「不是」的作答是他的反馈,要。"""
@@ -255,7 +297,7 @@ def test_escalation_after_two_changed_rounds_and_only_rounds_are_skipped(env, on
     R1, _ = _freeze(env, "2026-12-14-1")
     _cond(why="第一次")
     _done(R1)
-    R2, _ = _freeze(env, "2026-12-14-2", only="改切法" if only else None)
+    R2, _ = _freeze(env, "2026-12-14-2", only=only)
     _done(R2)
     R3, _ = _freeze(env, "2026-12-14-3")
     _cond(where="bo.width")
@@ -311,7 +353,7 @@ def test_stuck_feedback_skips_untouched_feedback_in_an_only_round(env, only):
     _save(env, _fb("f-pc-1", "AAA", DAY))
     R1, _ = _freeze(env, "2026-12-14-1")
     _done(R1)
-    R2, _ = _freeze(env, "2026-12-14-2", only="改切法" if only else None)
+    R2, _ = _freeze(env, "2026-12-14-2", only=only)
     _done(R2)
     R3, msg = _freeze(env, "2026-12-14-3")
     counts = json.loads(R3.read_text(encoding="utf-8"))["backlog"]["counts"]

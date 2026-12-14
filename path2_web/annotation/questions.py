@@ -78,7 +78,8 @@ D14,接口):
                 round 是哪一轮改版后不再买;只由脚本照现在的 app 重跑的买点写,会话不手写。该不该买的题(buy)
                 不在其中:那天不再买时题照留、照换图办(spec §4.2「其余题」);
     replaced    换图:题举的图这一版变了,换成看得出差别的图(或照旧那张图、注明这一版这里已不买)另摆一道接替它,by
-                是接替它的题号(要先摆好);他那句话的两种读法照旧要他定,题没有因此消失。
+                是接替它的题号(要先摆好、晚于它摆、同一题型;该不该买的题是同一只股票、同一个 about,别的题 topic
+                一字不差);他那句话的两种读法照旧要他定,题没有因此消失。
   at 是写的时刻(UTC,到秒),machine 是写的机器,round 是哪一轮写的。
 - 格式与题文件同属页面、会话、重放共用的接口(D15),只做加法。
 
@@ -90,7 +91,7 @@ D14,接口):
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
 - place(rounds_dir, pattern, question, machine=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 → Refused。
 - end_question(rounds_dir, pattern, 题号, kind, fields, machine=...):给一道还摆着的题写结束记录(只给会话侧脚本用,
-  path2_web/annotation/round_end.py 先核依据);不合格 → Refused。
+  path2_web/annotation/backlog.py 先核依据);不合格 → Refused。
 """
 from __future__ import annotations
 
@@ -479,7 +480,7 @@ def end_problems(e: Mapping) -> list[str]:
 
 def _end_fits(e: Mapping, q: Mapping, live: Mapping) -> list[str]:
     """结束记录和它对的题(q,还摆着)对不对得上:unbought 只给问某一天的题(DAY_TYPES)、股票与日子就是题问的那天;
-    replaced 的接替题还摆着、同一个 pattern、不是它自己。"""
+    replaced 的接替题还摆着、同一个 pattern、不是它自己、问的同一件事(_same_matter)。"""
     if e["kind"] == UNBOUGHT:
         if q["type"] not in DAY_TYPES:
             return [f"题 {q['id']} 是 {q['type']},不是问某一天的题:这一版不再买那天时题照留,换图或照旧摆着"]
@@ -490,6 +491,22 @@ def _end_fits(e: Mapping, q: Mapping, live: Mapping) -> list[str]:
             return ["接替它的不能是它自己"]
         if e["by"] not in live:
             return [f"接替它的题 {e['by']} 不在这个 pattern 还摆着的题里(先摆新题,再写这一条)"]
+        return _same_matter(q, live[e["by"]])
+    return []
+
+
+def _same_matter(q: Mapping, by: Mapping) -> list[str]:
+    """换图的接替题问的是不是同一件事:题型一样、晚于它摆;该不该买的题是同一只股票、问的同一个毛病(about),别的题
+    「关于哪件事」(topic)一字不差。防:随手拿一道别的题接替,等于会话自己关题。"""
+    if by["type"] != q["type"]:
+        return [f"接替它的题 {by['id']} 是 {by['type']},它是 {q['type']}:换图另摆的题型要一样"]
+    if by["created"] < q["created"]:
+        return [f"接替它的题 {by['id']} 比它摆得早:换图要另摆一道新的"]
+    if q["type"] == "buy":
+        if (by["symbol"], by.get("about")) != (q["symbol"], q.get("about")):
+            return [f"该不该买的题换图只换日子:接替的题要是同一只股票({q['symbol']})、问同一个毛病"]
+    elif by.get("topic") != q.get("topic"):
+        return [f"接替它的题「关于哪件事」要一字不差(原来是「{q.get('topic')}」)"]
     return []
 
 

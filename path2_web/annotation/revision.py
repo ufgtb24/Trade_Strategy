@@ -2157,13 +2157,18 @@ def _check_text(cut: Mapping, buys: Optional[AppBuys], has_app: bool) -> str:
 
 
 def _lined_records(samples: Mapping, feedback: Mapping) -> list[tuple[str, Mapping]]:
-    """这个 pattern 带 lines 的记录:[(种类说法, 记录)],按(股票、反馈在前、起点、编号)排。种类说法:反馈 / 盲看标记 /
-    正样本 / 负样本。"""
-    out = [("盲看标记" if blind_mark(f) else "反馈" if own_feedback(f) else "答「是」的作答", f)
-           for f in feedback.values() if f.get("lines")]
+    """这个 pattern 带 lines 的记录:[(种类说法, 记录)],按(股票、反馈这种记录在前、起点、编号)排。种类说法:
+    feedback_kind 的三种(反馈 / 答「是」的作答 / 盲看标记)、正样本 / 负样本。"""
+    out = [(feedback_kind(f), f) for f in feedback.values() if f.get("lines")]
     out += [(_JUDGMENT[s["judgment"]], s) for s in samples.values() if s.get("lines")]
-    return sorted(out, key=lambda kr: (kr[1]["symbol"], kr[0] not in ("反馈", "盲看标记"),
+    return sorted(out, key=lambda kr: (kr[1]["symbol"], "start" not in kr[1],
                                        kr[1].get("start") or kr[1].get("date"), kr[1]["id"]))
+
+
+def feedback_kind(f: Mapping) -> str:
+    """一条反馈这种记录给会话看的种类说法:盲看标记(store.blind_mark)/ 反馈(他的反馈,store.own_feedback)/
+    答「是」的作答(其余:题带出的作答里答「是」的)。"""
+    return "盲看标记" if blind_mark(f) else "反馈" if own_feedback(f) else "答「是」的作答"
 
 
 def _record_near(rec: Mapping) -> tuple:

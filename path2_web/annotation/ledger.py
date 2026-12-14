@@ -45,7 +45,7 @@
   不是记账的时刻);从旧账本转来的值只到天(`YYYY-MM-DD`,比先后时当那天 0 点),找不到哪天的为空(比先后时当最早);
 - 他的原话必有;只有从旧账本转来、当时没存原话的值(时刻只到天或为空的)可以为空,迁移时补;
 - 待办可另带两项,说明它管的是哪里(交还时「每条还在买的反馈都有去处」「点了先放着的题进了待办」照它们认,
-  path2_web/annotation/round_end.py):question 是它从哪道题来(他在那道题上点了「先放着」),feedback 是它管哪几条
+  path2_web/annotation/backlog.py):question 是它从哪道题来(他在那道题上点了「先放着」),feedback 是它管哪几条
   反馈(编号的数组);
 - 键都按固定次序写(条件、读法、逐天、标签、一处的值按键排,待办按编号),同样的内容写出的字节一样。
 
@@ -1614,13 +1614,13 @@ def snapshot_problem(path) -> Optional[str]:
 
 
 def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, registry=None,
-                 code_version=None, only: Optional[str] = None) -> tuple[dict, str]:
+                 code_version=None) -> tuple[dict, str]:
     """定格一条命令做完:先看 mapping 写不写得进快照(写不进就不定格)→ revision.start_round(它的各种拦截照旧;
     有 app 时连同开轮的积压数 backlog 一起写进 round 文件,path2_web/annotation/backlog.py)→ 存 mapping 原样到
     <round 文件去掉 .json>.mapping-before.yaml → 写快照 → 核对除快照外没变,不过就用原样恢复、LedgerError →
     把连着涨的积压数、过期两轮的待办记成毛病。no_app=True(还没有 app)时只定格、不写 mapping。cfg 只决定读哪份
     标注与行情(改指标注副本时传 with_annotation_dir 换过的);mapping 照旧写这份代码里 app 的那份。code_version
-    原样交给 start_round 写进 round 文件;only 是只做一件事的一轮做什么(一句,记进 backlog)。返回 (round 文件内容,
+    原样交给 start_round 写进 round 文件。返回 (round 文件内容,
     一段说明:到期的待办、上一轮挪出去回来的、各积压数、记了哪些毛病)。start_round 打印的「把下面这段写进
     mapping」那几行吞掉不印。"""
     from path2_web.annotation import backlog as backlog_mod
@@ -1637,8 +1637,7 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
     with contextlib.redirect_stdout(buf):
         rnd = revision.start_round(pattern, round_path, no_app=no_app, cfg=cfg, registry=registry,
                                    code_version=code_version,
-                                   backlog=backlog_mod.opening_fn(pattern, round_path, cfg=cfg, registry=registry,
-                                                                  only=only))
+                                   backlog=backlog_mod.opening_fn(pattern, round_path, cfg=cfg, registry=registry))
     notes = [l for l in buf.getvalue().splitlines() if l.startswith(("# round 文件", "# 注意"))]
     if rnd["app_id"] is None:
         notes.append("这个 pattern 还没有 app:只定格、没写 mapping。建好 app 和 mapping.yaml 后,用 ledger.py 的 "

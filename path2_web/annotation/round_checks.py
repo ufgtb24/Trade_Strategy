@@ -670,7 +670,7 @@ def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping
     if rounds[files[i]].get("app_id") is None:
         out.note = "这一轮定格时还没有 app，不数"
         return out
-    reported = [k for k in range(i) if report_path(files[k]).is_file() and not _only_round(files[k])]
+    reported = [k for k in range(i) if report_path(files[k]).is_file() and not only_round(files[k])]
     if len(reported) < 2:
         out.note = f"这一轮之前只有 {len(reported)} 份改版报告，连续两份还数不了"
         return out
@@ -910,8 +910,7 @@ def _record_text(rec: Mapping) -> str:
     """一条要逐句给去处的记录的业务说法:反馈 / 盲看标记 / 正样本 + 编号 + 股票与日期。"""
     if "date" in rec:
         return f"{revision._JUDGMENT[rec['judgment']]} {rec['id']}({rec['symbol']} {rec['date']})"
-    kind = "盲看标记" if store.blind_mark(rec) else "反馈" if store.own_feedback(rec) else "答「是」的作答"
-    return f"{kind} {rec['id']}({_place(rec)})"
+    return f"{revision.feedback_kind(rec)} {rec['id']}({_place(rec)})"
 
 
 def _sentence_records(samples: Mapping, fbs: Mapping) -> dict:
@@ -1418,7 +1417,7 @@ def pending_cuts(session: Optional[Mapping]) -> list[str]:
             if str(row.get("where") or "").endswith(".cut") and head_of(row.get("state")) == "pending"]
 
 
-def _only_round(round_path) -> bool:
+def only_round(round_path) -> bool:
     """这一轮的清单写了 @only(只做一件事的一轮);没有清单或标记读不出当作不是。升级计数跳过这种轮次的报告。"""
     f = plan_marks.plan_path(round_path)
     try:
