@@ -1,0 +1,211 @@
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
+import { execFileSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backend } from './annotateHelpers'
+
+/**
+ * 答题那一块里的选择题(票 06):会话侧命令摆每种来源的选择题 → 页面上推荐的选项排第一、标 rec → 点选项 / drop / later
+ * 存下 → 会话侧命令读回(选项键与原文、附话、时刻到秒、机器名)。
+ *
+ * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/),用现成的 app
+ * new_step 加一份手写的 mapping(pattern W底 → new_step),标注用 tests/path2_web/fixtures/annotation_grouping_v1 的例子
+ * 批次(有特征 派发,附话里写它就算引用)。题经 .claude/skills/annotation-round/scripts/questions.py 摆进临时轮次目录、
+ * 回答经同一个脚本读回(--rounds-dir、--annotation-dir 指临时目录;不碰主目录的轮次目录与真标注)。
+ *
+ * 覆盖(票 06 的验收):
+ * 1. 每种来源各摆一道(rank 依次 1～11;第一道 reading 贴着 CRNC 一天、三个选项、推荐第二个,其余不带图、两个选项、
+ *    推荐的轮流是第一个和第二个)→ 页签上数 11、前 5 道摆开、more 展开其余;行上的题型依次是各来源;每道点开:推荐的
+ *    选项排第一、标 rec,另有 drop / later,没有 yes / no / other,没点选项存不了(need choice)。
+ * 2. 第一道(带图):落到 compare、当前日竖线停在那天;点不是推荐的那个选项、附一句带特征名「派发」的话(refs 列出 派发)
+ *    → save;截图(答题那一格)。第二道(不带图):图不动、没有落图的毛病,点推荐的选项 → save。第三道 drop 附一句,
+ *    第四道 later → save;页签上数 7;刚答那一行显示选项原文。
+ * 3. 会话侧命令读回四条:choice(选项键、选项原文、附话)、choice、drop(附话)、later;时刻到秒、机器名 e2e。
+ * 4. 第五道点一个选项存下,undo 撤回,它又摆回来;读回仍是四条。
+ *
+ * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目、做证据)。
+ */
+
+const SYMBOL = 'CRNC'
+const DAY = '2025-01-02'
+const PATTERN = 'W底'
+const APP = 'new_step'
+const GROUPING = join(REPO, 'tests/path2_web/fixtures/annotation_grouping_v1/batches')
+const SCRIPT = join(REPO, '.claude/skills/annotation-round/scripts/questions.py')
+const MAPPING = [
+  `pattern: ${PATTERN}`,
+  'reference: step',
+  'features:',
+  '  w-pc-3: plateau',
+  '',
+].join('\n')
+const TYPES = ['reading', 'supersession', 'granularity', 'placement', 'cap', 'collision', 'orphan', 'escalation',
+               'deferral', 'fix', 'chat']
+const FIRST = { topic: '你 11-17 说的「上方有前高」', text: '前高按哪段看？',
+                options: ['按阶跃冲高时看：这几天不再买', '按之前的下跌横盘里看：照旧买', '两段都看'], rec: 'b' }
+const NOTE = '横盘里那段在派发'
+
+let backend: Backend | null = null
+let ids: string[] = []
+
+const view = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.view[key], k)
+const rows = (page: Page) => page.getByTestId('question-row')
+const card = (page: Page) => page.getByTestId('question-card')
+/** 第 i 道题(按摆题时给的先后,rank i + 1)的选项与推荐。 */
+const optionsOf = (i: number) => (i === 0 ? FIRST.options : [`${TYPES[i]} 选项甲`, `${TYPES[i]} 选项乙`])
+const recOf = (i: number) => (i === 0 ? FIRST.rec : i % 2 ? 'a' : 'b')
+
+function cli(...args: string[]): string {
+  return execFileSync('uv', ['run', 'python', SCRIPT, ...args, '--rounds-dir', join(backend!.root, 'rounds')],
+                      { cwd: REPO, encoding: 'utf8' })
+}
+function readBack(): any[] {
+  return JSON.parse(cli('answers', PATTERN, '--json', '--annotation-dir', join(backend!.root, 'annotations')))
+}
+
+async function shot(testInfo: TestInfo, target: Locator, name: string) {
+  const path = testInfo.outputPath(name)
+  await target.screenshot({ path, scale: 'device' })
+  const dir = process.env.PATH2_E2E_SHOTS
+  if (dir) {
+    mkdirSync(dir, { recursive: true })
+    copyFileSync(path, join(dir, name))
+  }
+}
+
+async function putFixture(b: Backend) {
+  const local = (await (await fetch(`${b.base}/annotations`)).json()).fingerprint.local
+  for (const f of readdirSync(GROUPING)) {
+    const doc = JSON.parse(readFileSync(join(GROUPING, f), 'utf8'))
+    writeFileSync(join(b.root, 'annotations', f), JSON.stringify({ ...doc, data_fingerprint: local }))
+  }
+}
+
+/** 点开第 n 行(摆着的题里的第 n 道)。 */
+async function open(page: Page, n: number) {
+  await rows(page).nth(n).locator('.head').click()
+  await expect(card(page)).toBeVisible()
+}
+
+test.use({ viewport: { width: 2560, height: 1440 } })
+
+test.describe('选择题(new_step + 手写 mapping)', () => {
+  test.setTimeout(600_000)
+  test.beforeAll(async () => {
+    test.setTimeout(300_000)
+    backend = await startBackend(undefined, { [APP]: MAPPING })
+    await putFixture(backend)
+    const placed = (out: string) => /摆好了：(q-\S+)/.exec(out)![1]
+    ids = TYPES.map((type, i) => {
+      const opts = optionsOf(i).flatMap(o => ['--option', o])
+      const chart = i === 0 ? ['--symbol', SYMBOL, '--date', DAY] : []
+      const topic = i === 0 ? FIRST.topic : `关于 ${type} 的那件事`
+      const text = i === 0 ? FIRST.text : `${type} 该怎样？`
+      return placed(cli('place', PATTERN, '--type', type, '--topic', topic, '--text', text, ...opts,
+                        '--recommendation', recOf(i), '--rank', String(i + 1), ...chart))
+    })
+  })
+  test.afterAll(() => stopBackend(backend))
+
+  test('每种来源各一道:推荐在前 → 点选项(带图、不带图)、drop、later → 会话读回;undo', async ({ page }, testInfo) => {
+    await routeTo(page, backend!)
+    await page.goto('/')
+    await page.getByTestId('finder-tab-questions').click()
+    await expect(page.getByTestId('questions-count')).toHaveText('11')
+    await expect(rows(page)).toHaveCount(5)
+    await page.getByTestId('questions-more').click()
+    await expect(rows(page)).toHaveCount(11)
+    await expect.poll(async () => rows(page).evaluateAll(els => els.map(e => e.getAttribute('data-question'))))
+      .toEqual(ids)
+    await expect(page.getByTestId('question-type')).toHaveText(TYPES)
+    await expect(rows(page).nth(0).locator('.head')).toContainText(DAY)
+    await expect(rows(page).nth(0).getByTestId('question-head-topic')).toHaveText(FIRST.topic)
+
+    // ── 每道点开:推荐的排第一、标 rec;另有 drop / later,没有 yes / no / other;没点选项存不了 ──
+    for (let i = TYPES.length - 1; i >= 0; i--) {
+      await open(page, i)
+      const opts = optionsOf(i)
+      const rec = opts['abc'.indexOf(recOf(i))]
+      const want = [`${rec}rec`, ...opts.filter(o => o !== rec)]
+      await expect(card(page).locator('[data-testid^="question-option-"]')).toHaveText(want)
+      await expect(card(page).getByTestId('question-rec')).toHaveCount(1)
+      await expect(card(page).locator('[data-testid^="question-choice-"]')).toHaveText(['drop', 'later'])
+      await expect(card(page).getByTestId('question-save')).toBeDisabled()
+      await expect(card(page).getByTestId('question-need-choice')).toBeVisible()
+      if (i > 0) await rows(page).nth(i).locator('.head').click()          // 收起;第一道留着开
+    }
+
+    // ── 第一道(贴着图):落到 compare、当前日竖线停在那天;点不是推荐的 a、附一句带特征名的话 → save ──
+    await expect(card(page).getByTestId('question-topic')).toHaveText(FIRST.topic)
+    await expect(card(page).getByTestId('question-text')).toHaveText(FIRST.text)
+    await expect.poll(() => view(page, 'mode'), { timeout: 60_000 }).toBe('compare')
+    await expect.poll(() => view(page, 'symbol')).toBe(SYMBOL)
+    await expect.poll(() => page.evaluate(() => {
+      const v = (window as any).__e2e.view
+      return v.currentDay === null ? null : v.barDates[v.currentDay]
+    }), { timeout: 60_000 }).toBe(DAY)
+    await card(page).getByTestId('question-option-a').click()
+    await card(page).getByTestId('question-note').fill(NOTE)
+    await expect(card(page).getByTestId('question-refs')).toContainText('派发')
+    await expect(card(page).getByTestId('question-save')).toBeEnabled()
+    await shot(testInfo, page.getByTestId('finder-page-questions'), 'questions-choice-card.png')
+    await card(page).getByTestId('question-save').click()
+    await settled(page)
+    expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
+    await expect(page.getByTestId('questions-count')).toHaveText('10')
+    await expect(page.getByTestId('question-last')).toContainText(FIRST.options[0])
+
+    // ── 第二道(不带图):图不动、没有落图的毛病;点推荐的那个 → save ──
+    const where = () => page.evaluate(() => {
+      const v = (window as any).__e2e.view
+      return [v.mode, v.symbol, v.currentDay === null ? null : v.barDates[v.currentDay]]
+    })
+    await open(page, 0)
+    await expect(card(page).getByTestId('question-land-problem')).toHaveCount(0)
+    expect(await where()).toEqual(['compare', SYMBOL, DAY])
+    await card(page).getByTestId(`question-option-${recOf(1)}`).click()
+    await card(page).getByTestId('question-save').click()
+    await settled(page)
+    await expect(page.getByTestId('question-last')).toContainText(optionsOf(1)['abc'.indexOf(recOf(1))])
+    await expect(page.getByTestId('question-last')).toContainText(TYPES[1])
+
+    // ── 第三道 drop 附一句、第四道 later → save ──
+    await open(page, 0)
+    await card(page).getByTestId('question-choice-drop').click()
+    await card(page).getByTestId('question-note').fill('这件事不用再问')
+    await card(page).getByTestId('question-save').click()
+    await settled(page)
+    await open(page, 0)
+    await card(page).getByTestId('question-choice-later').click()
+    await card(page).getByTestId('question-save').click()
+    await settled(page)
+    await expect(page.getByTestId('questions-count')).toHaveText('7')
+
+    // ── 会话侧读回四条:选项键与原文、附话;时刻到秒、机器名 ──
+    const back = readBack()
+    expect(back.map(x => [x.question.id, x.answer.value, x.answer.option ?? null, x.answer.option_text ?? null,
+                          x.answer.note])).toEqual([
+      [ids[0], 'choice', 'a', FIRST.options[0], NOTE],
+      [ids[1], 'choice', recOf(1), optionsOf(1)['abc'.indexOf(recOf(1))], null],
+      [ids[2], 'drop', null, null, '这件事不用再问'],
+      [ids[3], 'later', null, null, null],
+    ])
+    for (const x of back) {
+      expect(x.answer.at).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/)
+      expect(x.answer.machine).toBe(MACHINE)
+      expect(x.answer.kind).toBe('reply')
+    }
+
+    // ── 第五道点一个选项存下,undo 撤回:它又摆回来,读回仍是四条 ──
+    await open(page, 0)
+    await card(page).getByTestId('question-option-a').click()
+    await card(page).getByTestId('question-save').click()
+    await settled(page)
+    await expect(page.getByTestId('questions-count')).toHaveText('6')
+    await page.getByTestId('question-undo').click()
+    await settled(page)
+    await expect(page.getByTestId('questions-count')).toHaveText('7')
+    await expect(rows(page).nth(0)).toHaveAttribute('data-question', ids[4])
+    expect(readBack().map(x => x.question.id)).toEqual(ids.slice(0, 4))
+  })
+})

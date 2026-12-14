@@ -178,6 +178,17 @@ def test_answer_values_follow_the_question_type(mp, tmp_path):
                                                              "scope": "family"}
 
 
+def test_choice_question_answers_are_option_keys(mp, tmp_path):
+    """选择题在页面上点了选项,页面上的值是选项键;对话里答同一道题记选项键,按时刻取晚的。"""
+    page = _page(tmp_path, [([_reply("r-pc-3", "q-pc-3", "choice", option="b", note="按阶跃本身读")], T2)])
+    assert (page["answer q-pc-3"].value, page["answer q-pc-3"].quote) == ("b", "按阶跃本身读")
+    with pytest.raises(L.LedgerError, match="选择题只能答 a / b / c / drop / later"):
+        L.say(mp, ["answer q-pc-3"], "yes", "x", question_types={"q-pc-3": "reading"})
+    L.say(mp, ["answer q-pc-3"], "a", "还是选第一个", at=T3, page=page, question_types={"q-pc-3": "reading"})
+    cur = L.now(_sess(mp), page)["answer q-pc-3"]
+    assert (cur.value, cur.source) == ("a", "ledger")
+
+
 # ───────────────────────── skill 判的与他说的 ─────────────────────────
 
 def test_user_day_replaces_the_skill_day_and_skill_does_not_judge_a_said_day(mp):

@@ -54,7 +54,8 @@
     counts <反馈编号>                       这条反馈还作不作数:no(不再作数)/ yes(还作数,撤回)
     escalation <组名>                       升级题怎么答过:accept / hindsight / retranslate / mark(去图上标,另带 charts)
     answer <题号>                           他在对话里答页面上的某道题:值是那道题的选项(该不该买的题是 yes / no /
-                                            drop / later;答 no 的另带 scope、other),页面上也答了的取时刻晚的
+                                            drop / later,答 no 的另带 scope、other;选择题是选项键 a / b / c 或
+                                            drop / later),页面上也答了的取时刻晚的
 每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项}。种类与各自的对象、值、另带的几项都在 PLACE_KINDS
 与 _check_value 里。
 
@@ -144,6 +145,7 @@ DAY_VALUES = (UPHELD, CLEARED)
 COUNTS_VALUES = ("no", "yes")                       # 不再作数 / 还作数(撤回)
 ESCALATION_VALUES = ("accept", "hindsight", "retranslate", "mark")
 SCOPES = ("point", "family", "range")               # 答「不是」的范围(questions.Answer.scope)
+ANSWER_REPLIES = ("drop", "later")                  # 每道题都能答的「不问了」「先放着」
 CITE_USES = tuple(legacy.CITE_USES)                 # block / require
 POOL_ANSWERS = ("yes", "no", "unsure")
 WHEN_NEXT = "next"                                  # 待办:下一轮开头做
@@ -319,11 +321,13 @@ def _check_value(kind: str, value, extra: Mapping, question_type: Optional[str] 
     elif kind == "answer":
         if not isinstance(value, str) or not _TOKEN.fullmatch(value):
             raise LedgerError(f"answer 的值是那道题的一个选项(小写标识符): {value!r}")
-        if question_type == "buy":
+        if question_type is not None:
             from path2_web.annotation.questions import BUY_ANSWERS
-            from path2_web.annotation.store import REPLY_VALUES
-            if value not in (*BUY_ANSWERS, *REPLY_VALUES):
-                raise LedgerError(f"该不该买的题只能答 {' / '.join((*BUY_ANSWERS, *REPLY_VALUES))}: {value!r}")
+            from path2_web.annotation.store import OPTION_KEYS
+            allowed = (*(BUY_ANSWERS if question_type == "buy" else OPTION_KEYS), *ANSWER_REPLIES)
+            if value not in allowed:
+                raise LedgerError(f"{'该不该买的题' if question_type == 'buy' else '选择题'}只能答 "
+                                  f"{' / '.join(allowed)}: {value!r}")
         if ("scope" in extra or "other" in extra) and value != "no":
             raise LedgerError("scope、other 只跟答「不是」(no)")
         if "scope" in extra and extra["scope"] not in SCOPES:
@@ -661,9 +665,9 @@ class Value:
 
 
 def page_values(read_result: Mapping, pattern: Optional[str] = None) -> dict:
-    """页面上各处的值 {一处的键: Value}:read_result 是 store.read_annotations 的结果。现在对得上一处的只有题的作答
-    (`answer <题号>`,questions.answers 读出:时刻、机器取写它的那条操作,两台机器各答一次的取晚的)。给了 pattern 只要
-    它的题。"""
+    """页面上各处的值 {一处的键: Value}:read_result 是 store.read_annotations 的结果。页面上的作答按题号对到
+    `answer <题号>`(questions.answers 读出:时刻、机器取写它的那条操作,两台机器各答一次的取晚的);值是作答的取值,
+    选择题点了选项的(choice)取选项键 a / b / c。给了 pattern 只要它的题。"""
     from path2_web.annotation.questions import answers
     out = {}
     for (pat, qid), a in answers(read_result).items():
@@ -671,7 +675,8 @@ def page_values(read_result: Mapping, pattern: Optional[str] = None) -> dict:
             continue
         extra = tuple(sorted({k: v for k, v in (("scope", a.scope), ("other", a.other or None)) if v}.items()))
         key = f"answer {qid}"
-        out[key] = Value(key, a.value, a.at, "page", a.note, a.record, extra)
+        value = a.option if a.value == "choice" and a.option else a.value
+        out[key] = Value(key, value, a.at, "page", a.note, a.record, extra)
     return out
 
 

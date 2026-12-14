@@ -1,7 +1,8 @@
 # 写进定义：起草题、他点「好」就写、会话代写的批次带标记、出处逐字核
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-12 @ worktree impl/12-definition-draft-and-write
 Blocked by: 01, 03, 05
 
 ## Purpose

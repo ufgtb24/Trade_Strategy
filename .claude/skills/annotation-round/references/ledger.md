@@ -46,7 +46,7 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> say <种类>
 | 某条反馈（的某一行）说的是哪段 | `segment <反馈编号>[/<行号>]` | node 名 |
 | 某条反馈还作不作数 | `counts <反馈编号>` | `no`（不再作数）/ `yes`（还作数，撤回） |
 | 某组的升级题怎么答 | `escalation <组名>` | `accept` / `hindsight` / `retranslate` / `mark`（去图上标，另给 `--charts`） |
-| 在会话里答页面上还摆着的某道题 | `answer <题号>` | 那道题的选项（该不该买的题：`yes` / `no` / `drop` / `later`；答 `no` 另给 `--scope point\|family`、`--other`） |
+| 在会话里答页面上还摆着的某道题 | `answer <题号>` | 那道题的选项（该不该买的题：`yes` / `no` / `drop` / `later`，答 `no` 另给 `--scope point\|family`、`--other`；选择题：他选的选项键 `a` / `b` / `c`，或 `drop` / `later`） |
 
 - **原话照抄**：`--quote` 是他这句话的原字，不改写、不概括；他附了截图的，先一句话说从截图读成哪只、哪几天。（C、E）
 - **时刻是他说的时刻**：`--at` 缺省是现在；开轮补记两轮之间说的话，给他说那句话的时刻（UTC，到秒，取对话记录里那条消息的时间）。同一处按他说的时刻取晚的：页面上的作答、账本里已记的那句比这句晚，就仍以它为准，这句不盖它。（C）

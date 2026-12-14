@@ -1,16 +1,18 @@
 /**
  * 答题那一块的纯函数(src/annotate/questions.ts):哪些题还摆着、怎么排、答法的先后与推荐、答「不是」时这一天 / 这一族的
- * 范围、存不了的原因、作答存成什么(和后端 path2_web/annotation/store.py「题带出的作答」「回答记录」同一形状)。
+ * 范围、存不了的原因、作答存成什么(和后端 path2_web/annotation/store.py「题带出的作答」「回答记录」同一形状);
+ * 选择题(票 06):选项的先后与推荐、不看图就存得了、点了选项存成 choice 回答记录、带不带图。
  */
 import { describe, it, expect } from 'vitest'
 import {
-  answerProblems, answeredKeys, askedFeedback, buyRanges, choiceOrder, openQuestions, replyOf, shownRecommendation,
-  type AnswerDraft, type Question,
+  CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, chartOf, choiceOrder, isChoice, openQuestions,
+  optionOrder, optionText, replyOf, shownRecommendation,
+  type AnswerDraft, type BuyQuestion, type ChoiceQuestion,
 } from '../src/annotate/questions'
 import type { AnnState } from '../src/annotate/model'
 import type { EventDict, HitDict } from '../src/types'
 
-const q = (id: string, extra: Partial<Question> = {}): Question => ({
+const q = (id: string, extra: Partial<BuyQuestion> = {}): BuyQuestion => ({
   schema: 1, id, pattern: 'new_step', type: 'buy', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 1,
   symbol: 'AAA', date: '2025-01-08', unannotated: false, ...extra,
 })
@@ -85,7 +87,7 @@ describe('这一天 / 这一族的范围', () => {
 })
 
 describe('存不了的原因与存成什么', () => {
-  const d = (extra: Partial<AnswerDraft>): AnswerDraft => ({ choice: null, scope: null, note: '', ...extra })
+  const d = (extra: Partial<AnswerDraft>): AnswerDraft => ({ choice: null, option: null, scope: null, note: '', ...extra })
   const r8 = ranges('2025-01-08')
 
   it('没点答法;no / other 没点这一天 / 这一族;other 没写话;那天不买时答不了 yes / no,drop / later 照样能存', () => {
@@ -118,5 +120,40 @@ describe('存不了的原因与存成什么', () => {
       .toEqual({ id: 'r-pc-4', pattern: 'new_step', question: 'q-pc-2', value: 'later', note: '等改切法' })
     expect(replyOf(q('q-pc-2'), d({ choice: 'drop' }), 'r-pc-4'))
       .toEqual({ id: 'r-pc-4', pattern: 'new_step', question: 'q-pc-2', value: 'drop' })
+  })
+})
+
+describe('选择题', () => {
+  const c = (id: string, extra: Partial<ChoiceQuestion> = {}): ChoiceQuestion => ({
+    schema: 1, id, pattern: 'new_step', type: 'reading', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 1,
+    topic: '你 11-17 说的「上方有前高」', text: '前高按哪段看？', options: ['按阶跃冲高时看', '按之前的下跌横盘里看', '都算'],
+    recommendation: 'b', ...extra,
+  })
+  const d = (extra: Partial<AnswerDraft>): AnswerDraft => ({ choice: null, option: null, scope: null, note: '', ...extra })
+
+  it('推荐的选项排第一、其余照题里的先后;选项原文按键取;带不带图', () => {
+    expect(optionOrder(c('q-pc-1')).map(o => o.key)).toEqual(['b', 'a', 'c'])
+    expect(optionOrder(c('q-pc-1', { recommendation: 'a', options: ['甲', '乙'] })))
+      .toEqual([{ key: 'a', text: '甲' }, { key: 'b', text: '乙' }])
+    expect([optionText(c('q-pc-1'), 'c'), optionText(c('q-pc-1', { options: ['甲', '乙'] }), 'c')]).toEqual(['都算', null])
+    expect([isChoice(c('q-pc-1')), isChoice(q('q-pc-2'))]).toEqual([true, false])
+    expect(chartOf(c('q-pc-1'))).toBeNull()
+    expect(chartOf(c('q-pc-1', { symbol: 'AAA', date: '2025-01-08' }))).toEqual({ symbol: 'AAA', date: '2025-01-08' })
+    expect(CHOICE_TYPES).toHaveLength(11)
+  })
+
+  it('点了选项就存得了(不看图);没点选项存不了;存成 choice 回答记录、带选项键,附话去首尾空白', () => {
+    expect(answerProblems(d({ choice: 'option' }), null)).toEqual(['choice'])
+    expect(answerProblems(d({ choice: 'option', option: 'b' }), null)).toEqual([])
+    expect(replyOf(c('q-pc-1'), d({ choice: 'option', option: 'b', note: ' 横盘里那个才算 ' }), 'r-pc-5')).toEqual({
+      id: 'r-pc-5', pattern: 'new_step', question: 'q-pc-1', value: 'choice', note: '横盘里那个才算', option: 'b' })
+    expect(replyOf(c('q-pc-1'), d({ choice: 'drop' }), 'r-pc-5'))
+      .toEqual({ id: 'r-pc-5', pattern: 'new_step', question: 'q-pc-1', value: 'drop' })
+  })
+
+  it('选择题与该不该买的题混着摆:按 rank 排;回答记录 choice 也算作答', () => {
+    const st = state({ replies: [{ id: 'r-pc-9', pattern: 'new_step', question: 'q-pc-3', value: 'choice', option: 'a' }] })
+    expect(openQuestions([c('q-pc-3'), q('q-pc-1', { rank: 2 }), c('q-pc-2', { type: 'chat' })], st).map(x => x.id))
+      .toEqual(['q-pc-2', 'q-pc-1'])
   })
 })
