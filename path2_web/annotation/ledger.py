@@ -15,7 +15,7 @@
       format: 2
       snapshot: {seen: {pc: 323, upc: 21}, samples: [s-pc-33, …], at: '2026-12-11'}   # 定格写,形状同旧格式
       by_session:                               # 会话定的:skill 自己的东西,不是他的话
-        conditions:                             # 每条条件一个现在的值,键是 where(node、node.where、node.cut)
+        conditions:                             # app 里现在有的每条条件一个现在的值,键是 where(node、node.where、node.cut)
           plateau.no_dump:
             from: [f-pc-90, f-pc-94]            # 由哪些反馈、样本推出(可空)
             reads:                              # 读定义的哪一句:pattern 定义的原句,或特征定义的一条
@@ -1014,8 +1014,8 @@ def _open(path, *, need_new: bool = True) -> _Doc:
     session = raw.get("session")
     fmt = format_of(session)
     if need_new and fmt == "legacy":
-        raise LedgerError("账本还是旧格式(会话段没有 format):旧格式上不记新的值,迁移在上线那一步做。"
-                          "这是工具的事,照 SKILL.md 红线 10 把这一处挪出去")
+        raise LedgerError("账本还是旧格式(会话段没有 format),还没迁移:旧格式上不记新的值,迁移在上线那一步、他点过头"
+                          "之后做。这不是工具的毛病:这一处先不记,告诉他账本还没迁移")
     if fmt not in (None, "legacy", FORMAT):
         raise LedgerError(f"会话段的 format 是 {fmt!r},这份代码只认 {FORMAT}:不写")
     lines = text.split("\n")
