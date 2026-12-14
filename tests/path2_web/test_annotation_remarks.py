@@ -428,3 +428,14 @@ def test_cli_check_write_list_revoke(tmp_path, capsys):
     assert json.loads(capsys.readouterr().out) == []
     assert cli.main(["revoke", *base, f"x-{me}-1", "--quote", "不对"]) == 1
     assert "没写：说明" in capsys.readouterr().out
+
+
+def test_question_naming_its_feedback_counts_that_feedback_as_the_place():
+    """题自己写着问的是哪条反馈(逐天题)时,判那条反馈的日子不算碰到别的反馈。"""
+    f = _facts()
+    f.questions["q-pc-3"] = {"id": "q-pc-3", "pattern": P, "type": "reading", "symbol": "MSFT", "date": "2023-06-01",
+                             "feedback": "f-pc-2", "options": ["带着", "不带"], "recommendation": "a"}
+    f.answers["q-pc-3"] = _answer(option="b", option_text="不带")
+    d = _draft(question="q-pc-3", read="不带", readings=None, conditions=None,
+               days=[{"symbol": "MSFT", "date": "2023-06-01", "value": "cleared", "feedback": "f-pc-2"}])
+    assert RA.decide(d, f).outcome == RA.SKIP

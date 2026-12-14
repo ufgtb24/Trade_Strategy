@@ -442,7 +442,8 @@ def chart_of(d: Mapping, f: Facts) -> Optional[tuple[str, str]]:
 
 def place_of(d: Mapping, f: Facts) -> tuple[set, set, set]:
     """那一处:(股票, 他的记录编号, {(股票, 日期)})。贴在反馈上:那条反馈的股票与它本身;其余:贴着的那张图那只股票、
-    那一天,图上他标的反馈(那天落在反馈的起止里)与样本(样本日就是那天),贴在题上的另加答「不是」时带出的那条反馈。"""
+    那一天,图上他标的反馈(那天落在反馈的起止里)与样本(样本日就是那天);贴在题上的另加题自己写着问的那条反馈(题带
+    feedback 字段时,如问某天还带不带某条反馈的毛病的逐天题)、答「不是」时带出的那条反馈。"""
     if "feedback" in d:
         return {f.feedback[d["feedback"]]["symbol"]}, {d["feedback"]}, set()
     chart = chart_of(d, f)
@@ -451,9 +452,13 @@ def place_of(d: Mapping, f: Facts) -> tuple[set, set, set]:
     sym, day = chart
     recs = {i for i, x in f.feedback.items() if x["symbol"] == sym and x["start"] <= day <= x["end"]}
     recs |= {i for i, s in f.samples.items() if s["symbol"] == sym and s["date"] == day}
-    a = f.answers.get(d["question"]) if "question" in d else None
-    if a is not None and a.kind == "feedback":
-        recs.add(a.record)
+    if "question" in d:
+        q = f.questions[d["question"]]
+        if isinstance(q.get("feedback"), str):          # 题自己写着问的是哪条反馈(逐天题):那条也是那一处
+            recs.add(q["feedback"])
+        a = f.answers.get(d["question"])
+        if a is not None and a.kind == "feedback":
+            recs.add(a.record)
     return {sym}, recs, {(sym, day)}
 
 
