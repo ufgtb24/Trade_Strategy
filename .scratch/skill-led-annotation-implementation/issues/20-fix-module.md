@@ -1,6 +1,6 @@
 # 修的模块：按类修、分三档、自己验、规则不净增
 
-Status: ready-for-agent
+Status: needs-info
 Progress: not-started
 Blocked by: 04, 17, 18, 19, 26
 
@@ -56,3 +56,4 @@ Blocked by: 04, 17, 18, 19, 26
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行由拆票时按推荐写）。
+- 待决 2026-12-14（parallel-tickets，ticket-04）：见 [Q01](../questions/Q01-replay-old-rounds-blind-spots.md)
