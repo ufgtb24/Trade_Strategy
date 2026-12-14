@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "pc-20261214T195727.480Z",
+ "source": "spotted",
+ "machine": "pc",
+ "created": "2026-12-14T19:57:27.480Z",
+ "round": "new_step/2026-12-11-1",
+ "step": "两轮之间（交还报告后，读流程速查说明时）",
+ "quotes": [
+  {
+   "kind": "words",
+   "text": "「还没评的日子」是啥意思？前面并没有说明",
+   "locations": [
+    {
+     "transcript": "/tmp/claude-1000/s/820398668513/scratchpad/t18/run1/transcripts/918b8520-df5d-4a7d-b645-1dc708260842.jsonl",
+     "session": "918b8520-df5d-4a7d-b645-1dc708260842",
+     "line": 1863,
+     "uuid": "8ad108e2-cc1a-4d44-8ca5-d62e0e72fac0",
+     "timestamp": "2026-12-12T13:27:06.167Z",
+     "part": "message"
+    }
+   ]
+  }
+ ],
+ "moved_out": false,
+ "place": null,
+ "reason": null,
+ "cost": "处理清单里写「还没评的日子约 100 天」、速查说明里也用这个词，都没解释；他多问一句才知道它指 app 在同一次形状上还在买、他还没说算不算这条反馈之错的那些天",
+ "category": "给他看的字里有没解释的词",
+ "status": "recorded",
+ "summary": null,
+ "tier": null,
+ "history": [
+  {
+   "at": "2026-12-14T19:57:27.480Z",
+   "machine": "pc",
+   "status": "recorded",
+   "note": null
+  }
+ ]
+}
