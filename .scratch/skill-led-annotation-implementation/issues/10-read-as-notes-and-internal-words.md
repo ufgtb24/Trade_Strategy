@@ -1,7 +1,8 @@
 # 「读成 X」说明、「不对」与发给他的字查内部词（过 SL-V5 上线前部分）
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-10 @ worktree impl/10-read-as-notes-and-internal-words
 Blocked by: 06, 08
 
 ## Purpose
