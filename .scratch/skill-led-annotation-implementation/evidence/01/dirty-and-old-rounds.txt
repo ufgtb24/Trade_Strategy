@@ -1,13 +1,14 @@
-== 工作区有没提交的文件时(skill 目录里临时放一个没跟踪的文件) round_code 记下的 ==
-skill {'repo': '<worktree>', 'dir': '.claude/skills/annotation-round', 'commit': '527120e08b9bb44783b9bbe3429f9ef5158ec4f4', 'dirty': ['.claude/skills/annotation-round/scripts/_t01_untracked_probe.py']}
-session {'repo': '<worktree>', 'dir': 'path2_web', 'commit': '527120e08b9bb44783b9bbe3429f9ef5158ec4f4', 'dirty': []}
+== 工作区有没提交的文件时(skill 目录、path2/ 里各临时放一个没跟踪的文件) round_code_version 记下的 ==
+skill {'repo': '<worktree>', 'dir': '.claude/skills/annotation-round', 'commit': 'df7872501bd0b85e80f5fba7e6e573fbacdfd917', 'dirty': ['.claude/skills/annotation-round/scripts/_t01_untracked_probe.py', '.scratch/skill-led-annotation-implementation/evidence/01/dirty-and-old-rounds.txt', '.scratch/skill-led-annotation-implementation/evidence/01/freeze.log', '.scratch/skill-led-annotation-implementation/evidence/01/round-code-key.json', 'path2/_t01_untracked_probe.py']}
+session {'repo': '<worktree>', 'dir': 'path2_web', 'commit': 'df7872501bd0b85e80f5fba7e6e573fbacdfd917', 'dirty': ['.claude/skills/annotation-round/scripts/_t01_untracked_probe.py', '.scratch/skill-led-annotation-implementation/evidence/01/dirty-and-old-rounds.txt', '.scratch/skill-led-annotation-implementation/evidence/01/freeze.log', '.scratch/skill-led-annotation-implementation/evidence/01/round-code-key.json', 'path2/_t01_untracked_probe.py']}
 
 == 旧 4 轮的 round 文件(主目录只读拷到临时目录)用新代码读 ==
 round_files: ['2026-11-16-1.json', '2026-11-16-2.json', '2026-11-19-1.json', '2026-12-11-1.json']
-2026-11-16-1.json path2_web.revision_round/1 False None new_step
-2026-11-16-2.json path2_web.revision_round/1 False None new_step
-2026-11-19-1.json path2_web.revision_round/2 False None new_step
-2026-12-11-1.json path2_web.revision_round/2 False None new_step
-改动之前的代码(42174f18)读同一目录(旧 4 轮 + 新定格、带 code 键的一轮):
+2026-11-16-1.json path2_web.revision_round/1 带 code_version 键 False new_step
+2026-11-16-2.json path2_web.revision_round/1 带 code_version 键 False new_step
+2026-11-19-1.json path2_web.revision_round/2 带 code_version 键 False new_step
+2026-12-11-1.json path2_web.revision_round/2 带 code_version 键 False new_step
+
+== 改动之前的代码(42174f18)读同一目录(旧 4 轮 + 新定格、带 code_version 键的一轮) ==
 ['2026-11-16-1.json', '2026-11-16-2.json', '2026-11-19-1.json', '2026-12-11-1.json', '2026-12-14-1.json']
-新 round 文件 path2_web.revision_round/2 带 code 键 True
+新 round 文件 path2_web.revision_round/2 带 code_version 键 True

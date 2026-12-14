@@ -5,17 +5,17 @@
   "pc": 323,
   "upc": 23
  },
- "code": {
+ "code_version": {
   "skill": {
    "repo": "/home/yu/PycharmProjects/Trade_Strategy-01-annotation-dir-param-and-round-commits",
    "dir": ".claude/skills/annotation-round",
-   "commit": "527120e08b9bb44783b9bbe3429f9ef5158ec4f4",
+   "commit": "df7872501bd0b85e80f5fba7e6e573fbacdfd917",
    "dirty": []
   },
   "session": {
    "repo": "/home/yu/PycharmProjects/Trade_Strategy-01-annotation-dir-param-and-round-commits",
    "dir": "path2_web",
-   "commit": "527120e08b9bb44783b9bbe3429f9ef5158ec4f4",
+   "commit": "df7872501bd0b85e80f5fba7e6e573fbacdfd917",
    "dirty": []
   }
  }
