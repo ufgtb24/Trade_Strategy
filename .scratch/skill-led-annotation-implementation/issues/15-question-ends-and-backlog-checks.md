@@ -53,3 +53,4 @@ Blocked by: 03, 06, 08
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）。
+- 2026-12-14 05 合回时补（parallel-tickets，ticket-05）：会话侧 `revision.py`、`round_checks.py`、`standardized.py` 仍按 `source == "picked"` 认他的反馈，05 加的题带出的作答（`source: asked`，store 模块说明「题带出的作答」）在那边当盲看标记读：答「不是」的那条不进 issue 一节、不进「每条反馈」的去处与状态；附了话的作答（答「是」「不是」都算）在「每一句都有去处」里被列成要给去处的盲看标记（实测处理清单摘要、改版报告与 `_single_note_ids` 照常出、不报错）。前端 `annotate/hints.ts` 的来源标签反过来把作答全记成 picked（能不能共享另按 `isOwnFeedback`）；两边一起对齐。`feature_checks.py` 的按特征分组里它们暂归单列、不进「因它失败」。做「每条还在买的反馈交还时必有去处」时按 `store.own_feedback`（他的反馈：picked 与答「不是」的）、`store.blind_mark`（盲看标记）、其余（答「是」的作答）三分，哪些计数把答「不是」的并进来、哪些分开逐处定（D14 的防：skill 挑来问的日子和他自己挑的混在一起）。

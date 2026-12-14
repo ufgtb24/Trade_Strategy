@@ -47,7 +47,7 @@
  *   annotate/feedback.ts 的 draftToFeedback)。pattern 取当前 pattern;app_id、app_ver 取这只股票在
  *   compare 下现算的结果(view.linkedRun,app_ver 是单股预览带回的指纹),改的时候也刷新成当前值;
  *   source 恒为 picked。不在 compare、保存条件不满足(annotate/feedback.ts 的 saveProblems)、这只股票还没有
- *   现算结果、要改的那条不是用户自己挑的(盲看标记不可改)或不属于当前 pattern(否则 pattern 与 app 出处会混)
+ *   现算结果、要改的那条不是用户的反馈(盲看标记不可改)或不属于当前 pattern(否则 pattern 与 app 出处会混)
  *   时不存,返回 null;
  * - saveFeedback 可带上行首拨出的切法记录(cuts),和反馈在同一批里写:新的一份此刻取编号,两头都回到没动的删掉;
  *   也可带上共享的一行在别处要跟着改的(lineShares,annotate/sharedLines.ts 的 LineShareWrite),同一批里写;
@@ -57,6 +57,10 @@
  * - deleteFeedback:删一条;盲看标记删不得,什么都不做;切法记录是另一种记录,不跟着删(删反馈不删切法记录),
  *   删的这条行首挂的 node 对得上切法记录时,提示条多一句 annotated cut kept(lastDeletion.cutsKept);
  * - feedbackOf / feedbackOfPattern:取当前显示的(含还没存完的)反馈,图上与侧栏用。
+ * - 答「不是」的题带出的作答(source asked)也是他的反馈(annotate/model.ts 的 isOwnFeedback):上面几样照常对它,
+ *   saveFeedback 改它时附的话可以不写,来源、题号、答法原样带着;盲看标记另用 isBlindMark 认。
+ *
+ * 题的作答(答题那一块,stores/questions.ts):saveAnswer 写一条题带出的作答或回答记录,deleteAnswer 撤回它。
  *
  * 删样本与撤销删除(spec 6.14 G4):
  * - deleteSample 可以带上几个框一起删(样本页先问「只服务它的框」要不要一并删,见 annotate/samples.ts 的
@@ -70,7 +74,7 @@
  * 一个特征的主动引用在所有地方一起退回普通文字(侧栏 feedback 页特征组的 `all to text`,原子反馈 spec 第 7 节、
  * `.scratch/feature-unification/spec.md` 第 4、8 节;改哪几处、怎么撤见 annotate/atomToText.ts),或特征改名一次改全
  * (同一 spec 第 6 节;改哪几处见 annotate/featureRename.ts):
- * - atomToText:一批改完用户自己挑的反馈(不分 pattern)、样本与 pattern 定义里这个特征的主动引用(写着现在的名字、照名字历史认到
+ * - atomToText:一批改完用户写的反馈(不分 pattern)、样本与 pattern 定义里这个特征的主动引用(写着现在的名字、照名字历史认到
  *   它的旧名;没接上特征的组只有组上的字),盲看标记照原样;记下「最近一次退回」
  *   (lastToText:改了哪几条记录的哪几行、改前改后的原话),界面上一行 to text … undo;
  * - renameFeature(名字加定义的那一块与侧栏特征组组头的 `rename`,确认在 components/FeatureRename.vue):同一批改特征记录的名字,
@@ -121,7 +125,7 @@ import {
   applyOps, baseOf, boxValue, chartOf, copyAnnLine, copyNoteExits, cutValue, featureByName, featureValue, feedbackValue, findBox,
   findCut, findFeedback, findSample, linesNodes, linesNote, newId, patternValue, sameSampleNote, sampleValue,
   toggleAttr, withDefinitionLines, withSampleNote,
-  toggleParent, isAtomPart, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
+  toggleParent, isAtomPart, isBlindMark, isOwnFeedback, type AnnBodyPart, type AnnBox, type AnnConflict, type AnnCut, type AnnLine,
   type AnnFeature, type AnnFeedback, type AnnKind, type AnnOp, type AnnRead, type AnnSample, type AnnState,
   type NoteContent, type NoteExit, type ParentRow,
 } from '../annotate/model'
@@ -376,17 +380,25 @@ function freshOps(r: AnnRead, made: readonly { name: string; id: string }[]): An
     .map(m => ({ kind: 'feature' as const, id: m.id, base: null, value: featureValue({ id: m.id, name: m.name }) }))
 }
 
+/** 题带出的作答改写时要原样带着的几样:来源、答法、题号、「别的毛病」(后端 store.py「题带出的作答」)。 */
+function askedKeys(f: AnnFeedback): Pick<AnnFeedback, 'source' | 'answer' | 'question' | 'other'> {
+  const out: Pick<AnnFeedback, 'source' | 'answer' | 'question' | 'other'> = { source: 'asked', answer: f.answer,
+                                                                             question: f.question }
+  if (f.other) out.other = true
+  return out
+}
+
 /**
  * 共享的一行在别处跟着改的那几条(在 r 上算,saveFeedback 用):join 给了的改那一处那一行(原话换成 body、带上 issue),
  * 没给的改带这个 issue 的各行(fid 那条除外);一条记录里改了几行合成一条操作,note、nodes 照 lines 重新派生。
- * 已不在、不是用户自己挑的、没有 lines 或没有那一行的跳过;改完和原来一样的不写。
+ * 已不在、不是用户的反馈(isOwnFeedback)、没有 lines 或没有那一行的跳过;改完和原来一样的不写。
  */
 function lineShareOps(r: AnnRead, fid: string, writes: readonly LineShareWrite[]): AnnOp[] {
   const touched = new Map<string, { symbol: string; fb: AnnFeedback }>()
   const take = (id: string) => {
     if (touched.has(id)) return touched.get(id)!
     const hit = id === fid ? null : findFeedback(r.state, id)
-    if (!hit || hit.feedback.source !== 'picked' || !hit.feedback.lines) return null
+    if (!hit || !isOwnFeedback(hit.feedback) || !hit.feedback.lines) return null
     const t = { symbol: hit.chart.symbol, fb: { ...hit.feedback, lines: hit.feedback.lines.map(copyAnnLine) } }
     touched.set(id, t)
     return t
@@ -450,7 +462,7 @@ function undoOps(r: AnnRead, rec: LastDeletion): AnnOp[] {
     let changed = false
     lines.forEach((l, k) => {
       if (!l.issue) return
-      const now = r.state.charts.flatMap(c => c.feedback ?? []).filter(f => f.id !== op.id && f.source === 'picked')
+      const now = r.state.charts.flatMap(c => c.feedback ?? []).filter(f => f.id !== op.id && isOwnFeedback(f))
         .flatMap(f => f.lines ?? []).find(x => x.issue === l.issue)
       if (now && JSON.stringify(now.body) !== JSON.stringify(l.body)) {
         lines[k] = copyAnnLine({ ...l, body: now.body })
@@ -925,7 +937,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /**
    * 存一条反馈:draft.id 给了是改那一条(整条重写,同编号),没给是新建(编号此刻取定)。返回编号;不存时返回 null
-   * (不在 compare、保存条件不满足、这只股票还没有现算结果、要改的那条找不到 / 不是用户自己挑的 / 不属于当前
+   * (不在 compare、保存条件不满足、这只股票还没有现算结果、要改的那条找不到 / 不是用户的反馈 / 不属于当前
    * pattern、还没有当前 pattern)。
    * 拖竖带的边改起止时(stores/feedback.ts 的 resize)draft 的 target 是 range、不带 family_start、带按当前版重取的
    * reference,整条重写后原来的 family_start 与 reference 随之换掉。改反馈的 note、nodes、issue 时 draft 带着它存下的
@@ -935,17 +947,20 @@ export const useAnnotationStore = defineStore('annotation', () => {
    * 可在别的股票上):它们的 note、nodes、issue、note_exits(旧形状 note 上的退出)换成这一处的,记录上以前存下的 answer、dag 一并拿掉(和这一处
    * 一样改写成不带这两个键的形状),其余字段(日期、app_ver 等)保持原值,各用各的
    * 修改记录作 base。后端要求带同一个 issue 值的各处内容相同,所以必须和这一处放在同一批里;保存时已不在、
-   * 不是用户自己挑的、不属于当前 pattern 的成员跳过。
+   * 不是用户的反馈、不属于当前 pattern 的成员跳过。
    * cuts 是同一批里一起写的切法记录(见 CutWrite):新的一份编号此刻取定;保存时已和存下的一样的不写,要删的
    * 已不在的跳过;base 各取各的修改记录。
    * lineShares 是共享的一行在别处要跟着改的(行一级的共享,规则见 annotate/sharedLines.ts):只换那几行的原话与共享标识,
    * note、nodes 照 lines 重新派生,行首与其余键不动;别处可在别的股票、别的 pattern 上(后端按 issue 值校验、不分
-   * pattern)。保存时已不在、不是用户自己挑的、没有那一行的跳过。
+   * pattern)。保存时已不在、不是用户的反馈、没有那一行的跳过。
    */
   function saveFeedback(draft: FeedbackDraft & { id?: string }, others: readonly string[] = [],
                         cuts: readonly CutWrite[] = [], lineShares: readonly LineShareWrite[] = [],
                         fresh: readonly string[] = []): string | null {
-    if (!machine.value || !state.value || saveProblems(draft, !!draft.id).length) return null
+    // 改的是题带出的作答(答「不是」的那条):附的话可以不写,来源、题号、答法原样带着(后端 store.py「题带出的作答」)
+    const asked = draft.id && state.value ? findFeedback(state.value, draft.id)?.feedback ?? null : null
+    const keepAsked = asked?.source === 'asked' ? asked : null
+    if (!machine.value || !state.value || saveProblems(draft, !!draft.id, !!keepAsked).length) return null
     const v = useViewStore()
     const run = v.comparing && v.symbol === draft.symbol && v.linkedRun?.symbol === draft.symbol ? v.linkedRun : null
     const appVer = run?.scan.app_ver
@@ -955,7 +970,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     if (pattern === null) return null
     if (id) {
       const old = findFeedback(state.value, id)
-      if (!old || old.chart.symbol !== draft.symbol || old.feedback.source !== 'picked'
+      if (!old || old.chart.symbol !== draft.symbol || !isOwnFeedback(old.feedback)
           || old.feedback.pattern !== pattern) return null
     }
     const names = freshIn(fresh, draft.lines)
@@ -966,11 +981,12 @@ export const useAnnotationStore = defineStore('annotation', () => {
     const fid = id
     const cutOps = cutOpsFor(draft.symbol, cuts, machine.value, seqs)
     const fb = draftToFeedback(draft, { id: fid, pattern, app_id: run.app, app_ver: appVer })
+    if (keepAsked) Object.assign(fb, askedKeys(keepAsked))
     const value = feedbackValue(draft.symbol, fb)
     const editing = !!draft.id
     commit((r) => {
       const hit = findFeedback(r.state, fid)
-      if (editing && (!hit || hit.feedback.source !== 'picked')) return []      // 保存前已被删(或换成了盲看标记)
+      if (editing && (!hit || !isOwnFeedback(hit.feedback))) return []      // 保存前已被删(或换成了盲看标记)
       const ops: AnnOp[] = []
       if (!hit || JSON.stringify(feedbackValue(hit.chart.symbol, hit.feedback)) !== JSON.stringify(value)) {
         ops.push({ kind: 'feedback', id: fid, base: baseOf(r, 'feedback', fid), value })
@@ -978,9 +994,9 @@ export const useAnnotationStore = defineStore('annotation', () => {
       for (const oid of others) {
         const o = oid === fid ? null : findFeedback(r.state, oid)
         // 一行一行写的(新形状)不带顶层 issue,不跟着旧 issue 一起改
-        if (!o || o.feedback.source !== 'picked' || o.feedback.pattern !== pattern || o.feedback.lines) continue
+        if (!o || !isOwnFeedback(o.feedback) || o.feedback.pattern !== pattern || o.feedback.lines) continue
         const { note: _n, nodes: _s, dag: _d, issue: _i, answer: _a, note_exits: _x, ...rest } = o.feedback
-        const next: AnnFeedback = { ...rest }
+        const next: AnnFeedback = { ...rest, ...(o.feedback.source === 'asked' ? askedKeys(o.feedback) : {}) }
         if (fb.note) next.note = fb.note
         if (fb.nodes?.length) next.nodes = [...fb.nodes]
         if (fb.issue) next.issue = fb.issue
@@ -1005,7 +1021,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function setBlindExits(id: string, exits: readonly NoteExit[]): void {
     commit((r) => {
       const hit = findFeedback(r.state, id)
-      if (!hit || hit.feedback.source === 'picked') return []
+      if (!hit || !isBlindMark(hit.feedback)) return []
       const { note_exits: _x, ...rest } = hit.feedback
       const next: AnnFeedback = exits.length ? { ...rest, note_exits: copyNoteExits(exits) } : rest
       const value = feedbackValue(hit.chart.symbol, next)
@@ -1014,7 +1030,29 @@ export const useAnnotationStore = defineStore('annotation', () => {
     })
   }
 
-  /** 删一条反馈;盲看标记(source 不是 picked)删不得,什么都不做。可撤。切法记录不跟着删:这条行首挂的 node
+  /**
+   * 写一道题的作答(答题那一块,stores/questions.ts;格式见后端 store.py「题带出的作答」「回答记录」):题带出的作答
+   * (kind feedback,source 为 asked)或回答记录(kind reply)。编号此刻取定,值由调用方照编号拼好(make 给出存进操作的
+   * 值,反馈带 symbol);返回编号,没读到标注、没有机器名时为 null。一道题只留一个作答由后端把关(question_answered):
+   * 另一台机器先答了的,这一批被拒,原因进 saveError、重读标注。
+   */
+  function saveAnswer(kind: 'feedback' | 'reply', make: (id: string) => Record<string, unknown>): string | null {
+    if (!machine.value || !state.value) return null
+    const id = newId(kind === 'feedback' ? 'f' : 'r', machine.value, takeSeqs(1)[0])
+    const value = make(id)
+    commit(() => [{ kind, id, base: null, value }])
+    return id
+  }
+
+  /** 撤回一道题的作答(答题那一块刚答完那一行的 undo):删掉那条记录;已经不在了就什么都不做。 */
+  function deleteAnswer(kind: 'feedback' | 'reply', id: string): void {
+    commit((r) => {
+      const there = kind === 'feedback' ? !!findFeedback(r.state, id) : (r.state.replies ?? []).some(x => x.id === id)
+      return there ? [{ kind, id, base: baseOf(r, kind, id), value: null }] : []
+    })
+  }
+
+  /** 删一条反馈;不是用户的反馈的(盲看标记、答「是」的作答)删不得,什么都不做。可撤。切法记录不跟着删:这条行首挂的 node
    *  对得上的(同一只股票、这条反馈的 app,annotate/headCuts.ts 的 cutsOfLines;反馈这一处不是一天)有几份记进
    *  lastDeletion.cutsKept。 */
   function deleteFeedback(id: string): void {
@@ -1024,7 +1062,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
                     null).length : 0
     commitDeletion((r) => {
       const h = findFeedback(r.state, id)
-      return h && h.feedback.source === 'picked'
+      return h && isOwnFeedback(h.feedback)
         ? [{ kind: 'feedback', id, base: baseOf(r, 'feedback', id), value: null }] : []
     })
     const rec = lastDeletion.value
@@ -1125,7 +1163,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
 
   /**
    * 特征改名一次改全(规格 `.scratch/feature-unification/spec.md` 第 6 节;改哪几处见 annotate/featureRename.ts):同一批改特征
-   * 记录的名字(框和属性按编号指着它,跟着显示新名),并把用户自己挑的反馈(不分 pattern)、样本与 pattern 定义里主动引用它的
+   * 记录的名字(框和属性按编号指着它,跟着显示新名),并把用户写的反馈(不分 pattern)、样本与 pattern 定义里主动引用它的
    * 字换成新名字(pattern 定义的纯文字跟着变);markFirst 为真时同一批先把那里没标、写着现在名字的几处标上,跟着换。盲看标记、
    * 特征定义、框的 note 不动。
    * 可撤,和退回、删除共用同一份「最近一次」(lastToText,记录里带 to、feature)。开着的草稿同一下跟着换(见模块说明
@@ -1420,6 +1458,7 @@ export const useAnnotationStore = defineStore('annotation', () => {
     applyMerge, unmerge, selectBox,
     placeSample, toggleMember, setJudgment, saveSampleNote, saveCuts, setSamplePattern, moveSamples, savePatternDefinition,
     deleteSample, setCurrentPattern, saveFeedback, deleteFeedback, setBlindExits, feedbackOf, feedbackOfPattern,
+    saveAnswer, deleteAnswer,
     lastDeletion, undoDeletion, deleteFeature, lastToText, atomToText, undoToText, lastMerge, undoMerge, toCurrentName, selectSample, openSample, clearSelection, ackConflicts, setDays,
     editDefinition, writeDefinition, toggleDefinitionExit, reopenAutoMatch, sameName, ackSameName,
   }

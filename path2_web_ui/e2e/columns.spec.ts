@@ -164,11 +164,17 @@ test.describe('左右栏的收起与拖宽', () => {
     expect((await th('symbol')).right).toBeLessThanOrEqual(min.right)
     expect(await horizontalScrollers(page)).toEqual([])
 
-    // 拖到 290(在 rally 内容全宽之内):换到内容窄的 random 页(空页,按 220 算)露出跟着缩;换回 rally 恢复 290
+    // 拖到 290(在 rally 内容全宽之内):换到内容窄的 random 页(空页:最少 220 与页签那一行自己的宽度取大的)露出
+    // 跟着缩;换回 rally 恢复 290
     await dragLeftTo(page, 290)
     expect((await rect(page, 'left-clip')).width).toBeCloseTo(290, 0)
     await page.getByTestId('finder-tab-random').click()
-    expect((await rect(page, 'left-clip')).width).toBeCloseTo(220, 0)
+    const emptyWidth = await page.getByTestId('finder-list').locator('[role="tablist"]').evaluate(nav => {
+      const last = nav.lastElementChild!.getBoundingClientRect()
+      return Math.max(220, last.right - nav.getBoundingClientRect().left + parseFloat(getComputedStyle(nav).paddingRight))
+    })
+    expect(emptyWidth).toBeLessThan(290)
+    expect((await rect(page, 'left-clip')).width).toBeCloseTo(emptyWidth, 0)
     await page.getByTestId('finder-tab-rally').click()
     expect((await rect(page, 'left-clip')).width).toBeCloseTo(290, 0)
     // 在 random 页上往外拖(栏边已在最外面、拖不动):拖出的 290 不变,换回 rally 照旧

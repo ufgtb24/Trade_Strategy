@@ -74,13 +74,14 @@
  *   图表组件知道,所以由 components/KlineChart.vue 接下、打开面板后 takeEditRequest() 消费掉。
  *   换股票、换模式时作废。
  * 面板派生量:panelPosInside(范围里有没有当前 pattern 的正样本)、panelNodes(node 按钮)、panelNew(存成新形状)、
+ * panelAsked(改的是题带出的作答,答「不是」的那条:附的话可以不写,来源、题号、答法原样带着,见 stores/annotation.ts)、
  * panelUnplaced、panelLeaves(见上)、canAttach(node 按钮点不点得了)。
- * placesById:当前 pattern 里每条用户自己挑的反馈和几处共享(图上记号的悬停用;口径见 annotate/feedback.ts 的 sharedPlaces)。
+ * placesById:当前 pattern 里每条用户的反馈和几处共享(图上记号的悬停用;口径见 annotate/feedback.ts 的 sharedPlaces)。
  */
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getFeedbackStatus } from '../api'
-import { chartOf, findFeedback, type AnnState, type NoteExit } from '../annotate/model'
+import { chartOf, findFeedback, isOwnFeedback, type AnnState, type NoteExit } from '../annotate/model'
 import {
   findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
   posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, sharedPlaces, nodeChoices,
@@ -329,7 +330,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   function openRecord(id: string): boolean {
     openedFrom = null
     const hit = ann.state ? findFeedback(ann.state, id) : null
-    if (!hit || hit.feedback.source !== 'picked' || hit.feedback.pattern !== ann.currentPattern) return false
+    if (!hit || !isOwnFeedback(hit.feedback) || hit.feedback.pattern !== ann.currentPattern) return false
     const fb = hit.feedback
     const lines = fb.lines ? fromStored(fb.lines) : fromNote(fb.note ?? '', fb.note_exits)
     const p: FeedbackPanel = {
@@ -385,9 +386,13 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return d
   }
 
+  /** 面板改的是题带出的作答(答「不是」的那条):附的话可以不写(面板上 note 的占位字随它)。 */
+  const panelAsked = computed(() => !!panel.value && editingRecord(panel.value)?.source === 'asked')
+
   /** 保存条件还缺什么(面板里标出来);没开面板为空。 */
   const problems = computed<PanelProblem[]>(() => (panel.value
-    ? [...saveProblems(draftOf(panel.value), !!panel.value.editingId), ...(lineDraft.clash.value.length ? ['cut' as const] : [])]
+    ? [...saveProblems(draftOf(panel.value), !!panel.value.editingId, panelAsked.value),
+       ...(lineDraft.clash.value.length ? ['cut' as const] : [])]
     : []))
 
   /**
@@ -442,14 +447,14 @@ export const useFeedbackStore = defineStore('feedback', () => {
    * - 'saved':存了;
    * - 'same':这只股票、当前 pattern 已有另一条范围完全相同的反馈,不存(防重复,同 open);
    * - 'panel':那条是以前存下的、没写 note 的,直接存不了:打开它的面板,范围已换成新的,补上 note 再存;
-   * - null:存不了(不在 compare、找不到那条、不是用户自己挑的、不属于当前 pattern、这只股票还没有现算结果、
+   * - null:存不了(不在 compare、找不到那条、不是用户的反馈、不属于当前 pattern、这只股票还没有现算结果、
    *   新范围里取不出基准 event 起止)。
    * 范围里有没有 app 的买点由调用方先查(要现算结果,在图表组件里)。面板正开着这一条时关掉,不存面板里的草稿。
    */
   function resize(id: string, start: string, end: string): ResizeResult | null {
     if (!view.comparing || !ann.state) return null
     const hit = findFeedback(ann.state, id)
-    if (!hit || hit.feedback.source !== 'picked' || hit.feedback.pattern !== ann.currentPattern) return null
+    if (!hit || !isOwnFeedback(hit.feedback) || hit.feedback.pattern !== ann.currentPattern) return null
     const same = findSameRange(hit.chart, ann.currentPattern, start, end)
     if (same && same.id !== id) return 'same'
     const f = hit.feedback
@@ -459,7 +464,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
                                                      note: f.note, nodes: f.nodes, issue: f.issue }
     if (f.lines) draft.lines = f.lines
     else if (f.note_exits) draft.note_exits = f.note_exits
-    const problems = saveProblems(draft)          // 按新建查:改了起止的必须带重取的 reference
+    const problems = saveProblems(draft, false, f.source === 'asked')   // 按新建查:改了起止的必须带重取的 reference
     if (problems.includes('reference')) return null
     if (problems.includes('note')) {
       if (!openRecord(id)) return null
@@ -481,11 +486,11 @@ export const useFeedbackStore = defineStore('feedback', () => {
     if (view.comparing && !view.selPath.some(x => x.kind === 'feedback' && x.id === id)) view.clickFeedback({ id })
   }
 
-  /** 这张图上当前 pattern 里用户自己挑的反馈,按起止排:选中模型里「同一层的反馈」就是它们。 */
+  /** 这张图上当前 pattern 里用户的反馈,按起止排:选中模型里「同一层的反馈」就是它们。 */
   const chartFeedback = computed(() => {
     const sym = view.symbol
     const c = sym && ann.state ? chartOf(ann.state, sym) : null
-    return (c?.feedback ?? []).filter(f => f.source === 'picked' && f.pattern === ann.currentPattern)
+    return (c?.feedback ?? []).filter(f => isOwnFeedback(f) && f.pattern === ann.currentPattern)
       .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.end < b.end ? -1 : a.end > b.end ? 1 : a.id < b.id ? -1 : 1))
   })
   /** 这张图上当前 pattern 的用户正样本日:一条反馈收进来的 hit 按「不算」扣掉(同后端判颜色)。 */
@@ -613,16 +618,16 @@ export const useFeedbackStore = defineStore('feedback', () => {
 
   // ── issue ──
 
-  /** 当前 pattern 里用户自己挑的全部反馈(跨股票,含还没存完的)。 */
-  const pickedRows = computed(() => ann.feedbackOfPattern().filter(r => r.feedback.source === 'picked'))
+  /** 当前 pattern 里用户的全部反馈(跨股票,含还没存完的)。 */
+  const pickedRows = computed(() => ann.feedbackOfPattern().filter(r => isOwnFeedback(r.feedback)))
   /** 它们按 issue 分的组,按组键查。 */
   const groupByKey = computed(() => new Map(issueGroups(pickedRows.value).map(g => [g.key, g] as const)))
   /** 每条反馈和几处共享(sharedPlaces)。 */
   const placesById = computed(() => sharedPlaces(pickedRows.value))
 
-  /** 用户自己挑的全部反馈(全部股票、全部 pattern,含还没存完的):共享的一行按它找别处(后端校验不分 pattern)。 */
+  /** 用户的全部反馈(全部股票、全部 pattern,含还没存完的):共享的一行按它找别处(后端校验不分 pattern)。 */
   const allPicked = computed<FeedbackRow[]>(() => (ann.state?.charts ?? [])
-    .flatMap(c => (c.feedback ?? []).filter(f => f.source === 'picked').map(feedback => ({ symbol: c.symbol, feedback }))))
+    .flatMap(c => (c.feedback ?? []).filter(isOwnFeedback).map(feedback => ({ symbol: c.symbol, feedback }))))
   /** 交给原话编辑器的提示来源:候选、当前 pattern 与它的 mapping 写了的特征、正在改的这条(它自己的行不当整行候选);
    *  不给记录种类即反馈(特征按反馈里用过的排前,见 annotate/hints.ts「写在哪一边」)。没开面板为 null。 */
   const panelHints = computed<HintSource | null>(() => (panel.value
@@ -681,7 +686,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   return {
     statusById, loading, error, app, appVer, reason, reasonBi, refresh,
     panel, opens, selectedId, editRequest, problems, panelPosInside, panelNodes, panelCurNodes: lineDraft.curNodes,
-    panelNew, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
+    panelNew, panelAsked, panelUnplaced, panelLeaves, canAttach: lineDraft.canAttach, panelHeads: lineDraft.heads, panelClash: lineDraft.clash,
     cutChecks,
     dialHead: lineDraft.dialHead, dialToHead: lineDraft.dialToHead, agreeHead: lineDraft.agreeHead,
     resetHead: lineDraft.resetHead, cycleGroup: lineDraft.cycleGroup, panelBars: lineDraft.bars, panelHeldCuts: lineDraft.heldCuts,

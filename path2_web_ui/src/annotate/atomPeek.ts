@@ -8,14 +8,14 @@
  * 特征的主动引用按它自己的字。哪一处引用了谁只用认引用的规则(annotate/mentions.ts,连同名字历史和退出:行里的
  * {exit} 与记录上的 note_exits,annotate/exits.ts 的 recordMentionLines)。
  *
- * 翻哪几处(peekPlaces):全部反馈(用户自己挑的 feedback、盲看标记)和全部样本(正、负)里,原话引用了这个特征的每一条
+ * 翻哪几处(peekPlaces):全部反馈(用户写的 feedback、盲看标记)和全部样本(正、负)里,原话引用了这个特征的每一条
  * 记录算一处(同一条里引用了几次算一处),跨股票、跨 pattern;主动引用和自动匹配都算,退出的不算。peekCounts 数的就是
  * 这些处,和提示列表里这个特征的处数(annotate/hints.ts 的 buildHintPool)是同一批。另外,盲看标记里这个特征的引用全退了
  * 的也列进来、不算处数:盲看标记的原话在页面上只在这里看得到,它上面的退出也只能在这里恢复(规格第 4 节「退掉的在页面
- * 上看得出,能恢复」)。用户自己挑的反馈、样本里退掉的不列,它们在原话编辑器里恢复。这个特征的框、pattern 定义、特征
+ * 上看得出,能恢复」)。用户写的反馈、样本里退掉的不列,它们在原话编辑器里恢复。这个特征的框、pattern 定义、特征
  * 定义、框的 note 都不翻(D3)。次序:当前 pattern 的在前,再按股票、日期(起点;样本是样本日),最后按编号。
  *
- * 一处(PeekPlace)是一条记录的只读视图:种类(feedback 用户自己挑的反馈、blind 盲看标记、sample 样本)、编号、股票、
+ * 一处(PeekPlace)是一条记录的只读视图:种类(feedback 用户写的反馈、blind 盲看标记、sample 样本)、编号、股票、
  * pattern、日期范围(样本是样本日那一天)、样本的正负、各行原话(直接引用状态里的,不复制;没带 lines 的旧写法按 note
  * 的换行拆成只有字的几行,同 recordMentionLines)、盲看标记与旧写法记录上的 note_exits。placeOf 按编号重新从状态里取
  * (窗里翻到的那条已删时为 null)。
@@ -43,9 +43,9 @@ import { toDayEnd } from './draftLines'
 import { mentions, utf16Offsets, type Mention, type MentionKind } from './mentions'
 import { exitsToggled, recordMentionLines } from './exits'
 import { mentionName, type GroupRefs } from './feedback'
-import { lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
+import { isBlindMark, lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 
-/** 一处的种类:feedback 用户自己挑的反馈、blind 盲看标记(反馈那种记录、来源不是 picked)、sample 样本。 */
+/** 一处的种类:feedback 用户写的反馈、blind 盲看标记(反馈那种记录、来源不是 picked、asked)、sample 样本。 */
 export type PeekKind = 'feedback' | 'blind' | 'sample'
 
 /** 一处:见模块说明。 */
@@ -84,7 +84,7 @@ function allPlaces(state: AnnState): PeekPlace[] {
   const out: PeekPlace[] = []
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      const p: PeekPlace = { kind: f.source === 'picked' ? 'feedback' : 'blind', id: f.id, symbol: c.symbol, pattern: f.pattern,
+      const p: PeekPlace = { kind: isBlindMark(f) ? 'blind' : 'feedback', id: f.id, symbol: c.symbol, pattern: f.pattern,
                              start: f.start, end: f.end, lines: f.lines ?? noteLines(f.note) }
       if (f.note_exits) p.note_exits = f.note_exits
       out.push(p)

@@ -46,3 +46,4 @@ Blocked by: 08, 13
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行由拆票时按推荐写）；D13 的告知照 spec 放在 25。
+- 2026-12-14 05 合回时补（parallel-tickets，ticket-05）：答题那一块里答「是」的作答（反馈、`source: asked`、`answer: pos`）现在不算他的反馈、不算盲看标记、也不算样本（特征分组里单列；`references/questions.md` 读回表写「不当成他放的正样本」）。它算不算对整天的判断按 D13 在本票定，定了连 `references/questions.md` 读回表「是」那一行一起改。

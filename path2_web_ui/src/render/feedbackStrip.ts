@@ -3,7 +3,7 @@
  * 几条范围交叠时错行(render/geometry.ts 的 packLanes),不叠压。本文件只管数据:日期 → K 线下标、错行、配色档、
  * 悬停文字、字放不放得下;画法在 render/chart.ts(makeRenderFeedbackMark),行高与带的顶在 render/subGeometry.ts。
  *
- * - 只画用户自己挑的(source = picked):盲看标记(6.5)不在这里画,也打不开面板(stores/feedback.ts 的 openRecord);
+ * - 只画用户的反馈(isOwnFeedback):盲看标记(6.5)不在这里画,也打不开面板(stores/feedback.ts 的 openRecord);
  * - 配色档只照后端状态接口给的 red 与 status(朱红与否只在后端判一次):red → 朱红底黑字;status 为 unjudged(同一次
  *   形状上还在买你没评过的日子)→ 黄底黑字;其余(含状态还没取到)→ 常色,白底深灰描边黑字。hits 区底色是浅黄,
  *   常色靠描边认,不靠白底。页面上的状态只有 matched / unjudged / unmatched(「基准 node 对不上」在后端已并进
@@ -15,7 +15,7 @@
  * - 悬停文字不写任何「旧版本 / 过期」提示(反馈不过期,1.11);nodes 里当前拓扑已没有的 node 原样显示;
  * - 以前存下的记录上的 answer、dag 不上记号、不进悬停。
  */
-import type { AnnFeedback } from '../annotate/model'
+import { isOwnFeedback, type AnnFeedback } from '../annotate/model'
 import type { FeedbackStatusOf } from '../annotate/feedback'
 import type { FeedbackDays } from '../types'
 import { endIndex, startIndex } from '../annotate/boxGeometry'
@@ -91,7 +91,7 @@ export function dateSpanToIdx(dates: readonly string[], start: string, end: stri
 }
 
 /**
- * 这只股票当前 pattern 的反馈 → 反馈带上的记号(已错行)。只取用户自己挑的;落不到 K 线上的丢掉。
+ * 这只股票当前 pattern 的反馈 → 反馈带上的记号(已错行)。只取用户的反馈;落不到 K 线上的丢掉。
  * 错行:按起点先后贪心放进第一条放得下的行(范围交叠的不同行)。
  * look:每条画淡与否、是不是外层(图上的选中给;不给时都不淡、都不是外层)。
  */
@@ -101,7 +101,7 @@ export function feedbackMarks(list: readonly AnnFeedback[], dates: readonly stri
                               look?: (id: string) => { dim: boolean; under: boolean }): FeedbackMark[] {
   const spans: { start_idx: number; end_idx: number; fb: AnnFeedback }[] = []
   for (const fb of list) {
-    if (fb.source !== 'picked') continue
+    if (!isOwnFeedback(fb)) continue
     const span = dateSpanToIdx(dates, fb.start, fb.end)
     if (span) spans.push({ start_idx: span[0], end_idx: span[1], fb })
   }

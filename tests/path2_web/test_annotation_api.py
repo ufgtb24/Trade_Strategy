@@ -6,7 +6,8 @@
 - 读接口返回状态、冲突、指纹比对;指纹对不上时标出不符,状态照常返回;
 - 追加先校验,违反因果时回 400 并附原因,一个文件都不写;通过就新写一个文件、返回新的读结果;
 - 数据墙:两个路由都不读行情(读行情的函数一调就让测试失败),返回里形如 YYYY-MM-DD 的日期都不晚于
-  2025-12-31;送来晚于训练段末日的日期被拒绝。批次文件名里的时间戳是保存时刻,不是行情日期,格式也不同。
+  2025-12-31;送来晚于训练段末日的日期被拒绝。批次文件名里的时间戳是保存时刻,不是行情日期,格式也不同;
+- 题:GET /questions 只读投影轮次目录里的题(文件末尾一节);题带出的作答里答「不是」的照常进反馈状态,答「是」的不进。
 """
 from __future__ import annotations
 
@@ -744,3 +745,43 @@ def test_name_history_through_the_routes(snapshot, adir):
     want = {"features": [{"id": "w-pc-1", "former_names": ["企稳", "稳住"], "deleted": True, "survivor": "w-pc-2"}],
             "by_name": {}}
     assert r.json()["name_history"] == client.get("/annotations").json()["name_history"] == want
+
+
+# ---------------------------------------------------------------- 题:GET /questions;题带出的作答进反馈状态
+
+def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
+    """GET /questions 只读投影轮次目录(配置的 rounds_dir)里的全部题,按 pattern、rank 排;读不出的文件进 problems;
+    目录不存在就是空的;接口不写任何文件。"""
+    from path2_web.annotation import questions as Q
+    rounds = tmp_path / "rounds"
+    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
+    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
+    assert client.get("/questions").json() == {"questions": [], "problems": [], "problems_bi": []}
+    b = Q.place(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": True, "rank": 2}, machine="pc")
+    a = Q.place(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "放量够不够"},
+                machine="pc")
+    (rounds / "p" / "questions" / "2026-12-14-q-pc-9.json").write_text("{", encoding="utf-8")
+    before = sorted(p.name for p in (rounds / "p" / "questions").iterdir())
+    body = client.get("/questions").json()
+    assert body["questions"] == [a, b] and len(body["problems"]) == 1
+    (zh,), (pair,) = body["problems"], body["problems_bi"]                  # 原字段 = 两版里的中文版
+    assert zh == pair["zh"] and zh.startswith("p/questions/2026-12-14-q-pc-9.json：读不出")
+    assert pair["en"].startswith("p/questions/2026-12-14-q-pc-9.json: 读不出")
+    assert sorted(p.name for p in (rounds / "p" / "questions").iterdir()) == before
+
+
+def test_feedback_status_includes_asked_no_but_not_asked_yes(snapshot, adir, mapping_file, fake_app):
+    """题带出的作答里答「不是」的是他的反馈,照常判状态;答「是」的不在内。"""
+    mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n")
+
+    def asked(oid, answer, question):
+        op = _fb(oid, "AAA", "2025-12-03", "2025-12-03", target="point", reference=_ref("2025-12-02"))
+        v = op["value"]
+        del v["nodes"]
+        v.update(source="asked", answer=answer, question=question)
+        return op
+
+    store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
+                       [asked("f-pc-1", "neg", "q-pc-1"), asked("f-pc-2", "pos", "q-pc-2")])
+    body = _client(snapshot, adir).get("/feedback/status", params={"pattern": "p"}).json()
+    assert [(i["id"], i["status"], i["red"]) for i in body["items"]] == [("f-pc-1", "matched", True)]

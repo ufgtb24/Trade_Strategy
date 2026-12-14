@@ -1,7 +1,8 @@
 # 其余选择题：读法、盖不盖、粒度、挂哪、上限、修工具转的题
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-06 @ worktree impl/06-choice-question-types
 Blocked by: 05
 
 ## Purpose
