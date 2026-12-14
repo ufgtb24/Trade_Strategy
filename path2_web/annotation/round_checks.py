@@ -199,6 +199,7 @@ from path2_web.annotation.ledger import (IN_APP_HEADS, INVALIDATION_MARK, before
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.mentions import AUTO_MATCHED, MARKED
 from path2_web.annotation.store import cut_span
+from path2_web.annotation.tool_bugs import DIR_NAME as BUGS_DIR
 from path2_web.app_run import AppBuys
 
 LEGACY_TITLE = "下一轮要问你的"
@@ -2240,10 +2241,11 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
 
 
 def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Path]:
-    """各轮目录里名字不在标注里的子目录(pattern 改名前的各轮)下,定格时的 app 正是 app、又没走完的 round 文件。
+    """各轮目录里名字不在标注里的子目录(pattern 改名前的各轮;毛病记录的目录不算)下,定格时的 app 正是 app、
+    又没走完的 round 文件。
     定格时的 app 相同,才说明那个旧名字就是这个 pattern 改名前的名字。"""
     out = []
-    for d in sorted(x for x in rounds_dir.iterdir() if x.is_dir() and x.name not in patterns) \
+    for d in sorted(x for x in rounds_dir.iterdir() if x.is_dir() and x.name not in (*patterns, BUGS_DIR)) \
             if rounds_dir.is_dir() else []:
         for f in sorted(d.glob("*.json"), key=round_key):
             try:

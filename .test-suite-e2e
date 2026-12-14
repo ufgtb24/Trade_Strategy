@@ -32,6 +32,9 @@ timeout 5
 # feedback.spec.ts 单独跑：它有几例读悬停提示、鼠标样式时不等页面跟上，和别的单元同时跑、CPU 忙时会时好时坏
 # （2026-12-11 实测：14 路时 :487 等不到悬停提示，6 路时 :641 读到的鼠标样式还没变；单进程从没失败过）
 serial cmd:e2e-feedback
+# annotate-rally-random.spec.ts 单独跑：2026-12-14 票 03 合回前挑出的那一遍里，7 路并行时「random 图窗不超过 250 根」
+# 读到 322，单独重跑通过（conflict?）；找不出和谁撞
+serial cmd:e2e-annotate-rally-random
 
 # 已知失败（test-suite「已知失败」）：一个单元整个算一例，登记了就盖住这个文件里所有用例的新失败
 known cmd:e2e-miss-detection-walkthrough fail 文件的准备步骤失败，5 例都没过：夹具脚本 e2e/fixtures/build_miss_detection_fixture.py 读 datasets/pkls/DGNX.pkl，共用数据里没有 datasets/pkls/（与 .test-suite 里三条「共用数据里没有 datasets/pkls/」同因）

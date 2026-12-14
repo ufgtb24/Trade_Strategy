@@ -19,7 +19,8 @@ opening(总览)、resume(某一轮)。
   是 app 导入失败、缺 eval_meta,或被悄悄跳过——后一种「没注册上的 app」那一行不给原因);**已注册、mapping.yaml 却读不出 pattern 的 app**(文件写坏了,同样不是「还没有 app」);
   mapping 写的 pattern 名在标注里找不到的(pattern 可能改过名),在那一行后面提示;
 - 每个 pattern 的各轮:round 文件名,有没有处理清单(.plan.md)、报告(.report.md);没有报告的都标「没走完」
-  (定格函数见到任何一轮没走完就拒绝再定格);各轮目录里名字不在标注里的子目录(pattern 改名前的各轮)单列。
+  (定格函数见到任何一轮没走完就拒绝再定格);各轮目录里名字不在标注里的子目录(pattern 改名前的各轮)单列,
+  毛病记录的目录(path2_web/annotation/tool_bugs.py)不算。
 
 某一轮打印
 ----------
@@ -143,7 +144,9 @@ def overview(cfg: dict, apps_pkg: str, rounds_dir: Path, reg=None) -> str:
                 if p in snapped else ""))
             continue
         out += [_round_line(p, f) for f in files]
-    gone = sorted(d for d in rounds_dir.iterdir() if d.is_dir() and d.name not in patterns) if rounds_dir.is_dir() else []
+    from path2_web.annotation.tool_bugs import DIR_NAME as BUGS_DIR   # 毛病记录的目录,不是哪个 pattern 的各轮
+    gone = sorted(d for d in rounds_dir.iterdir() if d.is_dir() and d.name not in (*patterns, BUGS_DIR)) \
+        if rounds_dir.is_dir() else []
     for d in gone:
         out.append(f"- 注意: 各轮目录里有 {d.name},标注里却没有叫这个名字的 pattern(pattern 改过名?):")
         out += ["  " + _round_line(d.name, f, "  ← 没走完(按这个旧名字记的,接不上)")
