@@ -1,7 +1,8 @@
 # 一道「该不该买」的题走通：skill 摆上页面，他点答，skill 读回
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-05 @ worktree impl/05-buy-question-tracer
 Blocked by: 02
 
 ## Purpose
