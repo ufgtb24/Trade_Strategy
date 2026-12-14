@@ -57,7 +57,7 @@ def batches_between(cfg: dict, session: Optional[Mapping], before_seen: Optional
     """账本(session,mapping 的会话段)里记下的标准化批次中,写在两次定格之间的(在 after_seen 里、不在 before_seen 里;
     before_seen 为 None 表示从头算,after_seen 为 None 表示到现在):[Batch],按账本记下的先后。批次文件不在本机
     (还没同步到,或记错了名字)的跳过,不当成没有改动——那一批的改动这时照常逐条报,只多报。"""
-    from path2_web.annotation.ledger import standardizations
+    from path2_web.annotation.ledger_legacy import standardizations
     from path2_web.annotation.store import batch_changes
     out = []
     for s in standardizations(session):

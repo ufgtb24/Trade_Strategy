@@ -46,7 +46,7 @@ from typing import Callable, Mapping, Optional
 
 from path2_web.annotation.feature_definition import (
     SESSION_ADDED, Definition, Example, _parts_by_key, diff_definitions, parse_definition)
-from path2_web.annotation.ledger import decisions
+from path2_web.annotation.ledger_legacy import decisions
 from path2_web.annotation.mentions import renamed_back
 from path2_web.annotation.store import text_marks
 from path2_web.config import MACHINE_PATTERN

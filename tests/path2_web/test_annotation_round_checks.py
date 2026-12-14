@@ -53,8 +53,8 @@ import path2_apps.new_step.dag_spec as new_step
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import before_asking, plan_marks, revision, store
 from path2_web.annotation import round_checks as rc
-from path2_web.annotation import ledger as L
-from path2_web.annotation.ledger import before_path
+from path2_web.annotation import ledger_legacy as L
+from path2_web.annotation.ledger import before_path, snapshot_problem
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
     D, _buys, _cut, _digest, _edit_sample, _fb, _line, _lines_fb, _ref, _rev, _sample, _save, _section, _start,
     _with_nodes, env)
@@ -2462,7 +2462,7 @@ def test_opening_stops_when_snapshot_cannot_be_written(env):
     op = _open(env)
     assert op.conclusion == (f"先修 {_mp()}：会话段不是 mapping.yaml 最后一个顶层键:先把整个 session 段原样挪到"
                              "文件末尾,再写；修完重跑本命令")
-    assert L.snapshot_problem(_mp()) is not None
+    assert snapshot_problem(_mp()) is not None
     env.write_mapping(session={"tags": {}})
     assert _open(env).conclusion.startswith("新开一轮")
 
@@ -2473,7 +2473,7 @@ def test_snapshot_block_comment_does_not_block(env):
     env.write_mapping()
     text = _mp().read_text(encoding="utf-8") + "session:\n  snapshot:   # 定格写的\n    seen: {pc: 1}\n    samples: []\n"
     _mp().write_text(text, encoding="utf-8")
-    assert L.snapshot_problem(_mp()) is None
+    assert snapshot_problem(_mp()) is None
     assert _open(env).conclusion.startswith("问用户：上一次我有没有把改版报告交给你")
 
 

@@ -67,10 +67,10 @@ export const useAppLinkStore = defineStore('appLink', () => {
     return biJoin(es.map(m => biJoin([bi(`${m.app}: `, `${m.app}：`), m.problem_bi ?? m.problem])), '\n')
   })
   const available = computed(() => mapping.value !== null && view.frontTierSymbol !== null)
-  // 当前 pattern 的基准 node 与会话段里用户的逐天判断登记进 view:一条反馈收进来的 hit(view 的选中模型)按这两样认,
+  // 当前 pattern 的基准 node 与用户说的逐天判断(后端按账本现在的值算好的 verdicts)登记进 view:一条反馈收进来的 hit(view 的选中模型)按这两样认,
   // 新建整族反馈存的基准 event 起止(stores/feedback.ts)按基准 node 认;view、反馈 store 不反过来 import 本 store
   view.setSelSources({ referenceNode: () => mapping.value?.reference ?? null,
-                       verdicts: () => mapping.value?.session?.verdicts ?? {} })
+                       verdicts: () => mapping.value?.verdicts ?? {} })
   // 读到的 mapping 登记给提示列表:排「这个 pattern 用到没有」时 mapping 写了的特征也算用到
   useHintPoolStore().setMappingSource(() => mappings.value)
 

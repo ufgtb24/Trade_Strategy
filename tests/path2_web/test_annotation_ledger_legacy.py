@@ -1,4 +1,6 @@
-"""会话账本的写入(path2_web/annotation/ledger.py)、一条命令的定格、抽看回答的写入。
+"""旧格式会话账本的写法与识别(path2_web/annotation/ledger_legacy.py),以及一条命令的定格、抽看回答的写入
+(path2_web/annotation/ledger.py)在旧格式账本上的样子。旧格式的写入函数只给测试造旧格式的账本;新格式的账本见
+test_annotation_ledger.py。
 
 只用合成数据:mapping 写在临时目录(样子照现有账本:长 state、流式映射、折行的快照、嵌套的「」),定格用
 test_annotation_revision 的假 app 与临时标注,不读真实标注、不读行情。
@@ -39,7 +41,8 @@ import yaml
 
 import path2_apps.bo_only.dag_spec as bo_only
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import ledger as L
+from path2_web.annotation import ledger_legacy as L
+from path2_web.annotation import ledger as N
 from path2_web.annotation import plan_marks
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
     D, _buys, _cut, _fb, _fb_all_parts, _line, _lines_fb, _ref, _report, _sample, _save, _start, env)
@@ -573,10 +576,10 @@ def test_freeze_saves_original_writes_snapshot_and_checks(env):
     _save(env, _sample("s-pc-1", "AAA", D[10]), _fb("f-pc-1", "AAA", D[20]))
     env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
     p = _mapping_file(env, BASE)
-    rnd, msg = L.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
+    rnd, msg = N.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
     assert env.round().is_file() and rnd["prev"] == {"seen": {"pc": 12}, "samples": [f"s-pc-{i}" for i in range(1, 13)],
                                                      "at": "2026-11-16"}
-    assert L.before_path(env.round()).read_text(encoding="utf-8") == BASE
+    assert N.before_path(env.round()).read_text(encoding="utf-8") == BASE
     snap = _session(p)["snapshot"]
     assert snap == rnd["snapshot"]
     lines = _lines()
@@ -589,9 +592,9 @@ def test_freeze_saves_original_writes_snapshot_and_checks(env):
 
 def test_freeze_without_app_only_freezes(env):
     _save(env, _sample("s-pc-1", "AAA", D[10]))
-    rnd, msg = L.freeze_round("p", env.round(), no_app=True, cfg=env.cfg, registry=env.registry)
+    rnd, msg = N.freeze_round("p", env.round(), no_app=True, cfg=env.cfg, registry=env.registry)
     assert rnd["app_id"] is None and env.round().is_file()
-    assert not L.before_path(env.round()).exists() and "snapshot" in msg
+    assert not N.before_path(env.round()).exists() and "snapshot" in msg
 
 
 def test_freeze_restores_original_when_check_fails(env, monkeypatch):
@@ -610,9 +613,9 @@ def test_freeze_restores_original_when_check_fails(env, monkeypatch):
         return msg
     monkeypatch.setattr(L, "write_snapshot", sloppy)
     with pytest.raises(L.LedgerError, match="除快照那一块以外有改动.*已用写之前的原样恢复"):
-        L.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
+        N.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
     assert p.read_bytes() == BASE.encode("utf-8") and env.round().is_file()
-    assert L.before_path(env.round()).read_bytes() == BASE.encode("utf-8")
+    assert N.before_path(env.round()).read_bytes() == BASE.encode("utf-8")
 
 
 def test_freeze_refuses_before_freezing_when_snapshot_cannot_be_written(env):
@@ -622,8 +625,8 @@ def test_freeze_refuses_before_freezing_when_snapshot_cannot_be_written(env):
     text = BASE.replace("notes:\n  bo: 放量突破\n", "") + "notes:\n  bo: 放量突破\n"
     p = _mapping_file(env, text)
     with pytest.raises(L.LedgerError, match="还没定格.*最后一个顶层键"):
-        L.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
-    assert not env.round().exists() and not L.before_path(env.round()).exists() and _read(p) == text
+        N.freeze_round("p", env.round(), cfg=env.cfg, registry=env.registry)
+    assert not env.round().exists() and not N.before_path(env.round()).exists() and _read(p) == text
 
 
 def test_write_round_snapshot_from_an_existing_round(env):
@@ -632,11 +635,11 @@ def test_write_round_snapshot_from_an_existing_round(env):
     env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
     p = _mapping_file(env, BASE)
     rnd = _start(env)
-    msg = L.write_round_snapshot(env.round(), p)
+    msg = N.write_round_snapshot(env.round(), p)
     assert _session(p)["snapshot"] == rnd["snapshot"] and "快照已写进" in msg
-    assert L.write_round_snapshot(env.round(), p) == "快照已经是这一份,没写"
-    assert L.write_round_snapshot(env.round(), p, save_before=True) == "快照已经是这一份,没写"   # 重跑不存原样
-    assert not L.before_path(env.round()).exists()
+    assert N.write_round_snapshot(env.round(), p) == "快照已经是这一份,没写"
+    assert N.write_round_snapshot(env.round(), p, save_before=True) == "快照已经是这一份,没写"   # 重跑不存原样
+    assert not N.before_path(env.round()).exists()
 
 
 def test_write_round_snapshot_refuses_an_older_round(env):
@@ -652,9 +655,9 @@ def test_write_round_snapshot_refuses_an_older_round(env):
     shutil.move(env.round(), old)
     before = _read(p)
     with pytest.raises(L.LedgerError, match="之后已经定格了新的一轮.*2099-01-01-1.json"):
-        L.write_round_snapshot(old, p)
+        N.write_round_snapshot(old, p)
     assert _read(p) == before
-    assert "快照已写进" in L.write_round_snapshot(newer, p)
+    assert "快照已写进" in N.write_round_snapshot(newer, p)
 
 
 # ───────────────────────── 改版报告认新开头词 ─────────────────────────
@@ -799,17 +802,6 @@ def test_outbound_recognized_only_with_a_fixed_word():
     assert L.decisions("from_choice 2026-11-18 出局核对：用户定为 setbackx") == []
 
 
-def test_ledger_cli_reports_missing_round_file(mp, tmp_path, capsys):
-    cli = _script("ledger")
-    assert cli.main(["p", "--mapping", str(mp), "snapshot", str(tmp_path / "nope.json")]) == 1
-    out = capsys.readouterr().out
-    assert out.startswith("没写：") and "nope.json" in out and out.rstrip().endswith(cli.REREAD)
-    bad = tmp_path / "bad.json"
-    bad.write_text("{", encoding="utf-8")
-    assert cli.main(["p", "--mapping", str(mp), "snapshot", str(bad)]) == 1
-    assert _read(mp) == BASE
-
-
 # ───────────────────────── 抽看的回答 ─────────────────────────
 
 def _pool(tmp_path) -> Path:
@@ -827,14 +819,14 @@ def _pool(tmp_path) -> Path:
 def test_pool_answer_changes_only_that_buy_point(tmp_path):
     p = _pool(tmp_path)
     before = yaml.safe_load(_read(p))
-    L.record_pool_answer(p, "BBB", "no", "阶跃太短，不像")
+    N.record_pool_answer(p, "BBB", "no", "阶跃太短，不像")
     after = yaml.safe_load(_read(p))
     before["samples"][1].update(answer="no", note="阶跃太短，不像")
     assert after == before
     for bad, pattern in ((("BBB", "nope", None), "yes / no / unsure"), (("BBB", "no", '他说 "不像"'), "半角双引号"),
                          (("ZZZ", "no", None), "没有 ZZZ")):
         with pytest.raises(L.LedgerError, match=pattern):
-            L.record_pool_answer(p, *bad)
+            N.record_pool_answer(p, *bad)
         assert yaml.safe_load(_read(p)) == before
 
 
@@ -848,30 +840,16 @@ def _script(name: str):
     return mod
 
 
-def test_ledger_cli_writes_and_refuses(mp, capsys):
-    cli = _script("ledger")
-    assert cli.main(["p", "--mapping", str(mp), "--date", "2026-11-18", "verdict", "f-pc-2", "不算", "2025-05-12"]) == 0
-    out = capsys.readouterr().out
-    assert "f-pc-2 记了「不算」: 2025-05-12" in out and out.rstrip().endswith(cli.REREAD)
-    text = _read(mp)
-    assert cli.main(["p", "--mapping", str(mp), "tag", "f-pc-1", "bogus"]) == 1
-    out = capsys.readouterr().out
-    assert out.startswith("没写：标签 'bogus' 不在六个之内") and _read(mp) == text
-    assert cli.main(["p", "--mapping", str(mp), "--date", "2026-11-18", "escalation", "--issue", "f-pc-1",
-                     "--ids", "f-pc-1", "--answer", "accept"]) == 0
-    assert _session(mp)["conditions"][0]["state"].endswith("；2026-11-18 升级题（f-pc-1）：用户定为接受")
-
-
 def test_freeze_cli_exit_codes(monkeypatch, capsys):
     cli = _script("freeze")
 
     def refuse(pattern, round_path, *, no_app=False, **_kw):
         raise L.LedgerError("还没定格(没写 round 文件):会话段不是最后一个顶层键")
-    monkeypatch.setattr(L, "freeze_round", refuse)
+    monkeypatch.setattr(N, "freeze_round", refuse)
     assert cli.main(["p", "r.json"]) == 1
     out = capsys.readouterr().out
     assert out.startswith("定格没做成：还没定格") and out.rstrip().endswith(cli.REREAD)
-    monkeypatch.setattr(L, "freeze_round", lambda pattern, round_path, *, no_app=False, **_kw: ({}, "快照已写进 x"))
+    monkeypatch.setattr(N, "freeze_round", lambda pattern, round_path, *, no_app=False, **_kw: ({}, "快照已写进 x"))
     assert cli.main(["p", "r.json", "--no-app"]) == 0
     assert capsys.readouterr().out.startswith("快照已写进 x")
 
@@ -909,7 +887,7 @@ def test_freeze_script_reads_only_the_redirected_annotation_dir(env, tmp_path, m
 def test_freeze_script_refuses_a_missing_annotation_dir(env, tmp_path, monkeypatch, capsys):
     """给的目录不存在:不定格、不回落到配置里那份。"""
     called = []
-    monkeypatch.setattr(L, "freeze_round", lambda *a, **k: called.append(k))
+    monkeypatch.setattr(N, "freeze_round", lambda *a, **k: called.append(k))
     code = _script("freeze").main(["p", str(env.round()), "--annotation-dir", str(tmp_path / "nope")])
     out = capsys.readouterr().out
     assert code == 1 and "定格没做成：改指的标注目录不存在" in out and not called and not env.round().exists()
@@ -918,7 +896,7 @@ def test_freeze_script_refuses_a_missing_annotation_dir(env, tmp_path, monkeypat
 def test_freeze_script_without_the_option_is_unchanged(tmp_path, monkeypatch, capsys):
     """不带 --annotation-dir:照旧不传 cfg(freeze_round 读配置里的标注目录),只多传代码版本。"""
     got = []
-    monkeypatch.setattr(L, "freeze_round", lambda *a, **k: (got.append((a, k)), ({}, "ok"))[1])
+    monkeypatch.setattr(N, "freeze_round", lambda *a, **k: (got.append((a, k)), ({}, "ok"))[1])
     assert _script("freeze").main(["p", str(tmp_path / "r.json")]) == 0
     ((args, kw),) = got
     assert args == ("p", str(tmp_path / "r.json")) and kw["cfg"] is None and kw["no_app"] is False
@@ -1082,33 +1060,6 @@ def test_row_picks_one_of_the_rows_with_the_same_where(dup):
         L.record_cut(dup, "keep", "AAA 2025-01-07", where="bo.calm", row=1)           # 第 1 行不是 bo.calm
 
 
-def _cli_mp(cli, dup, *args):
-    return cli.main(["p", "--mapping", str(dup), "--date", "2026-11-18", *args])
-
-
-@pytest.mark.parametrize("args", [
-    ["outbound", "--where", "bo.calm", "--choice", "setback"],
-    ["between", "--where", "bo.calm", "--quote", "x"],
-    ["cut", "--where", "bo.calm", "--choice", "keep", "--charts", "AAA 2025-01-07"],
-    ["said", "f-pc-9", "--symbol", "AAA", "--verdict", "不算", "--days", "2025-01-07", "--quote", "x",
-     "--where", "bo.calm"],
-    ["consent", "--ids", "f-pc-9", "--quote", "x", "--where", "bo.calm"],
-    ["escalation", "--issue", "f-pc-9", "--ids", "f-pc-9", "--answer", "accept", "--where", "bo.calm"],
-    ["append", "--where", "bo.calm", "--text", "t"],
-])
-def test_cli_row_disambiguates_every_subcommand(dup, capsys, args):
-    """每个能接着写已有行的子命令:where 重名时提示「用 --where 或 --row 指明」,照提示加 --row 就写得进。"""
-    cli = _script("ledger")
-    assert _cli_mp(cli, dup, *args) == 1
-    out = capsys.readouterr().out
-    assert out.startswith("没写：对得上的条件行不止一行,用 --where 或 --row 指明") and _read(dup) == DUP
-    assert _cli_mp(cli, dup, *args, "--row", "4") == 0
-    capsys.readouterr()
-    rows = _session(dup)["conditions"]
-    assert rows[3]["state"] != "by_session 2026-11-16 门槛先取 3 天" and rows[1]["state"] == \
-        "from_definition 2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘"
-
-
 def test_named_rows_prefer_the_one_holding_the_feedback(dup):
     """--where 指明的几行里,from 含这条反馈的那一行优先(老账本 where 重名时不必再给 --row)。"""
     msg = L.record_said(dup, "f-pc-5", "AAA", ["2025-01-07"], "不算", "这天不算", where="bo.calm", date="2026-11-18")
@@ -1124,71 +1075,6 @@ def _plan_for(tmp_path, fid):
     R = tmp_path / "2026-11-18-1.json"
     plan_marks.plan_path(R).write_text(PLAN_OK.replace("f-pc-3", fid), encoding="utf-8")
     return R
-
-
-@pytest.mark.parametrize("args, note", [
-    (["outbound", "--where", "bo.calm", "--choice", "setback"], False),
-    (["between", "--where", "bo.calm", "--quote", "x"], False),
-    (["cut", "--where", "bo.calm", "--choice", "keep", "--charts", "AAA 2025-01-07"], False),
-    (["said", "f-pc-9", "--symbol", "AAA", "--verdict", "不算", "--days", "2025-01-07", "--quote", "x",
-      "--where", "bo.calm"], True),
-    (["consent", "--ids", "f-pc-9", "--quote", "x", "--where", "bo.calm"], True),
-    (["escalation", "--issue", "f-pc-9", "--ids", "f-pc-9", "--answer", "accept", "--where", "bo.calm"], True),
-])
-def test_cli_follow_the_hint_when_the_where_exists(mp, capsys, args, note):
-    """--new 的 where 已有同名行:拒写并提示接着写那一行;照提示去掉 --new,就接在那一行后面(from 不含这条反馈的,
-    说明里点出)。"""
-    cli = _script("ledger")
-    assert _cli_mp(cli, mp, *args, "--new") == 1
-    out = capsys.readouterr().out
-    assert out.startswith("没写：已经有 where=bo.calm 的行") and "去掉 --new" in out and _read(mp) == BASE
-    assert _cli_mp(cli, mp, *args) == 0
-    out = capsys.readouterr().out
-    assert ("from 不含 f-pc-9" in out) == note
-    rows = _session(mp)["conditions"]
-    assert len(rows) == 3 and rows[1]["state"].split(" ", 1)[1].startswith(
-        "2026-11-16 出局核对：用户定为 setback；守住改成只读当天收盘；2026-11-18 ")
-
-
-def test_cli_tag_where_names_a_row_without_that_feedback(mp, tmp_path, capsys):
-    cli = _script("ledger")
-    R = _plan_for(tmp_path, "f-pc-9")
-    assert _cli_mp(cli, mp, "tag", "f-pc-9", "redefined", "--round", str(R), "--where", "bo.calm") == 0
-    assert "from 不含 f-pc-9" in capsys.readouterr().out
-    assert _session(mp)["conditions"][1]["state"].endswith("；2026-11-18 用户同意不再作数（f-pc-9）：「定义改了，这条不算了」")
-
-
-def test_cli_tag_row_for_the_consent_from_the_plan(dup, tmp_path, capsys):
-    """tag --round:清单里的同意记录接在哪一行,from 含它的行不止一行时用 --row 指明。"""
-    cli = _script("ledger")
-    two = DUP.replace("from: [s-pc-2]", "from: [s-pc-2, f-pc-5]")
-    dup.write_text(two, encoding="utf-8")
-    R = tmp_path / "2026-11-18-1.json"
-    plan_marks.plan_path(R).write_text(PLAN_OK.replace("f-pc-3", "f-pc-5"), encoding="utf-8")
-    assert _cli_mp(cli, dup, "tag", "f-pc-5", "redefined", "--round", str(R)) == 1
-    assert "用 --where 或 --row 指明" in capsys.readouterr().out and _read(dup) == two
-    assert _cli_mp(cli, dup, "tag", "f-pc-5", "redefined", "--round", str(R), "--row", "4") == 0
-    capsys.readouterr()
-    assert _session(dup)["conditions"][3]["state"].endswith("；2026-11-18 用户同意不再作数（f-pc-5）：「定义改了，这条不算了」")
-    assert _session(dup)["tags"]["f-pc-5"] == "redefined"
-
-
-def test_cli_setback_and_invalidation_switches_write_their_marks(mp, capsys):
-    """between --setback、said --setback、between --invalidation 经命令行确实写出各自的标志。"""
-    cli = _script("ledger")
-    assert _cli_mp(cli, mp, "between", "--where", "bo.a", "--new", "--quote", "以后别买", "--setback") == 0
-    assert _session(mp)["conditions"][-1]["state"] == \
-        "pending 2026-11-18 两轮之间用户定：「以后别买」；按 setback 理解；待下一轮实施"
-    assert _cli_mp(cli, mp, "said", "f-pc-2", "--symbol", "AAA", "--verdict", "不算", "--days", "2025-05-12",
-                   "--quote", "以后这种别买", "--setback") == 0
-    assert _session(mp)["conditions"][2]["state"].endswith(
-        "；2026-11-18 两轮之间用户说：「以后这种别买」；AAA 2025-05-12 记不算；按 setback 理解")
-    assert _cli_mp(cli, mp, "between", "--where", "bo.b", "--new", "--quote", "跌回去就算这次失败", "--invalidation") == 0
-    state = _session(mp)["conditions"][-1]["state"]
-    assert state == "pending 2026-11-18 两轮之间用户定：「跌回去就算这次失败」；用户明说这样就算这次失败；待下一轮实施"
-    assert L.decisions(state)[0].invalidation
-    assert _cli_mp(cli, mp, "between", "--where", "bo.c", "--new", "--quote", "x", "--setback", "--invalidation") == 1
-    assert "只能给一个" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("call", [
@@ -1400,24 +1286,6 @@ def test_cite_mark_only_from_its_own_command(mp):
     assert L.cites("noted 2026-11-22 两轮之间用户定：「2026-11-22 引特征条目（会话读出）：w-pc-40「派发」有一种就算 1，拿来挡」") == []
 
 
-def test_ledger_cli_cite_reads_features_from_annotations(mp, tmp_path, capsys):
-    """命令行的 cite 经 read_annotations 读标注里现在的特征;引不存在的条目以 1 退出、文件不动。"""
-    from path2_web.annotation import store
-    adir = tmp_path / "annotations"
-    adir.mkdir()
-    cfg = {"annotation_dir": str(adir), "machine": "pc"}
-    store.append_batch(cfg, [{"kind": "feature", "id": "w-pc-40", "base": None,
-                              "value": {"id": "w-pc-40", "name": "派发", "definition": DUMP_DEF}}])
-    cli = _script("ledger")
-    args = ["p", "--mapping", str(mp), "--date", "2026-11-22", "cite", "--where", "bo.calm", "--feature", "派发",
-            "--use", "block", "--item"]
-    assert cli.main(args + ["有一种就算 9"], cfg=cfg) == 1
-    assert capsys.readouterr().out.startswith("没写：特征「派发」(w-pc-40)现在的定义里没有「有一种就算 9」")
-    assert _read(mp) == BASE
-    assert cli.main(args + ["有一种就算 2"], cfg=cfg) == 0
-    assert L.cites(_session(mp)["conditions"][1]["state"])[0].part == "有一种就算 2"
-
-
 # ───────────────────────── 会话取的读法(票 05) ─────────────────────────
 
 JZ = ("1. old_plat 是一个持续下降的趋势，没有经历底部平稳，机构吸筹不足。\n"
@@ -1474,45 +1342,6 @@ def test_reading_refused(mp, call, pattern):
         call(mp)
     assert _read(mp) == BASE
     assert L.readings("noted 2026-11-22 两轮之间用户定：「2026-11-22 读法（会话读出）：f-pc-2/1 #abcdef 读作：x」") == []
-
-
-def test_ledger_cli_reading_reads_feedback_from_annotations(mp, tmp_path, capsys):
-    """命令行的 reading 经 read_annotations 读这个 pattern 现在的反馈;行号对不上以 1 退出、文件不动。"""
-    from path2_web.annotation import store
-    adir = tmp_path / "annotations"
-    adir.mkdir()
-    cfg = {"annotation_dir": str(adir), "machine": "pc"}
-    store.append_batch(cfg, [_fb("f-pc-2", "AAA", D[20], note=JZ, reference=_ref(D[20]))])
-    cli = _script("ledger")
-    args = ["p", "--mapping", str(mp), "--date", "2026-11-22", "reading", "--where", "bo.today", "--fid", "f-pc-2",
-            "--text", "按字面读", "--line"]
-    assert cli.main(args + ["5"], cfg=cfg) == 1
-    assert capsys.readouterr().out.startswith("没写：f-pc-2 的 note 没有第 5 行")
-    assert _read(mp) == BASE
-    assert cli.main(args + ["2"], cfg=cfg) == 0
-    assert L.readings(_session(mp)["conditions"][2]["state"])[0].line == 2
-
-
-def test_ledger_cli_reading_with_round_uses_the_frozen_note(mp, tmp_path, capsys):
-    """轮次里记账给 --round:按定格时的标注取那一行,指纹是会话读到的那一版字;定格之后用户改了那一行,指纹照旧是改之前的。"""
-    from path2_web.annotation import store
-    adir = tmp_path / "annotations"
-    adir.mkdir()
-    cfg = {"annotation_dir": str(adir), "machine": "pc"}
-    fb = _fb("f-pc-2", "AAA", D[20], note=JZ, reference=_ref(D[20]))
-    store.append_batch(cfg, [fb])
-    rnd = tmp_path / "2026-11-22-1.json"
-    rnd.write_text('{"pattern": "p", "snapshot": {"seen": {"pc": 1}}}', encoding="utf-8")
-    fb2 = _fb("f-pc-2", "AAA", D[20], note=JZ.replace("持续阴跌", "缓慢阴跌"), reference=_ref(D[20]))
-    fb2["base"] = store.read_annotations(cfg)["revs"]["feedback"]["f-pc-2"]      # 定格之后用户改了第 3 行
-    store.append_batch(cfg, [fb2])
-    cli = _script("ledger")
-    args = ["p", "--mapping", str(mp), "--date", "2026-11-22", "reading", "--where", "bo.today", "--fid", "f-pc-2",
-            "--line", "3", "--text", "按字面读"]
-    assert cli.main(args + ["--round", str(rnd)], cfg=cfg) == 0
-    got = L.readings(_session(mp)["conditions"][2]["state"])[0]
-    assert got.mark == plan_marks.line_mark("3. 2023-01-13 后持续阴跌")
-    assert got.mark != plan_marks.line_mark("3. 2023-01-13 后缓慢阴跌")
 
 
 # ───────────────────────── 行首新写法上的四样(票 20) ─────────────────────────
@@ -1839,55 +1668,6 @@ def _head_cfg(tmp_path):
     return cfg
 
 
-def test_ledger_cli_head_subcommands_read_annotations(mp, tmp_path, capsys):
-    """命令行的 source、cutref、reads、cut --cuts 经 read_annotations 读这个 pattern 现在的标注;对不上的以 1 退出、
-    文件不动;rename 不读标注。"""
-    cfg = _head_cfg(tmp_path)
-    cli = _script("ledger")
-    run = lambda *args: cli.main(["p", "--mapping", str(mp), "--date", "2026-11-30", *args], cfg=cfg)
-    assert run("source", "--where", "bo.today", "--feature", "高位出货") == 1
-    assert capsys.readouterr().out.startswith("没写：标注里没有叫「高位出货」的特征")
-    assert run("cutref", "--where", "bo.today", "--cuts", "c-pc-9") == 1
-    assert capsys.readouterr().out.startswith("没写：这个 pattern 的标注里没有切法记录 c-pc-9")
-    assert run("reads", "--where", "bo.today", "--node", "step", "--line", "f-pc-2/3") == 1
-    assert capsys.readouterr().out.startswith("没写：f-pc-2 没有第 3 行")
-    assert _read(mp) == BASE
-    assert run("source", "--where", "bo.today", "--feature", "持续阴跌") == 0
-    assert run("cutref", "--where", "bo.today", "--cuts", "c-pc-1") == 0
-    assert run("reads", "--where", "bo.today", "--node", "step", "--line", "f-pc-2/2") == 0
-    assert run("cut", "--where", "step.cut", "--new", "--from", "f-pc-2", "--choice", "to:plat", "--end", "end",
-               "--charts", f"AAA {D[20]}", "--cuts", "c-pc-1") == 0
-    assert run("rename", "old_plat", "plat", "--new") == 0
-    rows = _session(mp)["conditions"]
-    state = rows[2]["state"]
-    assert [(a.fid, a.name) for a in L.feature_sources(state)] == [("w-pc-41", "持续阴跌")]
-    assert [(r.ids, r.nodes) for r in L.cut_refs(state)] == [(("c-pc-1",), ("step",))]
-    assert L.reads(state)[0].lines == (("f-pc-2", 2),)
-    assert [(d.value, d.end) for d in L.decisions(rows[-2]["state"])] == [("to:plat", "end")]
-    assert L.cut_refs(rows[-2]["state"])[0].ids == ("c-pc-1",)
-    assert rows[-1] == {"where": "plat", "from": [], "state": "noted 2026-11-30 node 改名：old_plat → plat"}
-
-
-def test_ledger_cli_source_after_feature_rename(mp, tmp_path):
-    """命令行 source 经 read_annotations 读特征与名字历史:特征改名之后,写着旧名的主动引用照名字历史认成它,用现在的
-    名字或编号都记得进,句中记的是现在的名字;给 --round 按定格时的标注(那时还叫旧名)记旧名。"""
-    from path2_web.annotation import store
-    cfg = _head_cfg(tmp_path)
-    rnd = tmp_path / "2026-11-30-1.json"
-    rnd.write_text('{"pattern": "p", "snapshot": {"seen": {"pc": 1}}}', encoding="utf-8")
-    rev = store.read_annotations(cfg)["revs"]["feature"]["w-pc-41"]
-    store.append_batch(cfg, [{"kind": "feature", "id": "w-pc-41", "base": rev,
-                              "value": {"id": "w-pc-41", "name": "缓慢阴跌"}}])
-    cli = _script("ledger")
-    run = lambda *args: cli.main(["p", "--mapping", str(mp), "--date", "2026-11-30", *args], cfg=cfg)
-    assert run("source", "--where", "bo.today", "--feature", "缓慢阴跌") == 0
-    assert run("source", "--where", "step.long", "--new", "--from", "f-pc-2", "--head", "noted",
-               "--feature", "持续阴跌", "--round", str(rnd)) == 0
-    rows = _session(mp)["conditions"]
-    assert [(a.fid, a.name) for a in L.feature_sources(rows[2]["state"])] == [("w-pc-41", "缓慢阴跌")]
-    assert [(a.fid, a.name) for a in L.feature_sources(rows[-1]["state"])] == [("w-pc-41", "持续阴跌")]
-
-
 # ───────────────────────── 旧反馈标准化那一批 ─────────────────────────
 STD_BATCH = "pc-20261201T080000.000Z-12"
 
@@ -1932,19 +1712,3 @@ def test_standardize_refused(mp, call, pattern):
     assert _read(mp) == BASE
 
 
-def test_ledger_cli_standardize_reads_the_batch_through_store(mp, tmp_path, capsys):
-    """命令行 standardize 经 store 的 batch_changes 取这一批换了的这个 pattern 的记录当 from;批次不在以 1 退出、文件不动。"""
-    from path2_web.annotation import store
-    cfg = _head_cfg(tmp_path)
-    cur = store.read_annotations(cfg)
-    fb = next(f for c in cur["state"]["charts"] for f in c.get("feedback", ()) if f["id"] == "f-pc-2")
-    name = store.append_batch(cfg, [{"kind": "feedback", "id": "f-pc-2", "base": cur["revs"]["feedback"]["f-pc-2"],
-                                     "value": {**fb, "symbol": "AAA"}}])
-    cli = _script("ledger")
-    run = lambda *args: cli.main(["p", "--mapping", str(mp), "--date", "2026-12-01", *args], cfg=cfg)
-    assert run("standardize", "--batch", STD_BATCH, "--table", "x.json") == 1
-    assert capsys.readouterr().out.startswith(f"没写：标注目录里没有批次 {STD_BATCH}")
-    assert _read(mp) == BASE
-    assert run("standardize", "--batch", name[:-len(".json")], "--table", "x.json", "--answers", "没有题") == 0
-    row = _session(mp)["conditions"][-1]
-    assert row["from"] == ["f-pc-2"] and L.standardizations(_session(mp))[0].batch == name[:-len(".json")]
