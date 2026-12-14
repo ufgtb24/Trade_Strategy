@@ -51,7 +51,7 @@ def place(rounds: Path, parts: list, *, pattern: str = "new_step", topic: str = 
 def answer(cfg: dict, q: dict, value: str = "approve", note: str | None = None) -> str:
     """替他在页面上答这道题:写一条回答记录(页面写的那种批次,不带会话代写的标记),返回它的编号。"""
     r = store.read_annotations(cfg)
-    rid = f"r-pc-{r['next_seq']}"
+    rid = f"r-{cfg.get('machine', 'pc')}-{r['next_seq']}"
     v = {"id": rid, "pattern": q["pattern"], "question": q["id"], "value": value, **({"note": note} if note else {})}
     store.append_batch(cfg, [{"kind": "reply", "id": rid, "base": None, "value": v}])
     return rid
