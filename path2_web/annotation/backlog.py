@@ -83,7 +83,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 - notes:页面上贴的说明条数——说明还没有存法,先为 null;
 - moved_out:上一轮挪出去几处(毛病记录里上一轮的 moved_out;没有上一轮为 null);
 - stuck_feedback:还在买的反馈里,连着两轮以上(这一轮定格时、上一轮定格时都还在买)没改好的条数;只做一件事的
-  一轮里没改它的那一轮跳过(D31);没有上一轮为 null。
+  一轮里没改它的那一轮跳过(D31);只数他写下这条之后定格的轮(按各轮快照截标注看那时有没有它);没有上一轮为 null。
 数不了的记 null,不记 0:否则下一轮是一次假的「涨」。旧轮次没有 backlog 键,同样当数不了。
 - 连着涨(RISING):这一轮、上一轮、上上一轮的同一个数都数得了,且一轮比一轮多,记一条毛病(tool_bugs 的 counted,
   键「<pattern> 计数 <数名>」,还没修完时不重记)。
@@ -288,6 +288,7 @@ class Facts:
     reading: Q.Reading
     bugs: tool_bugs.Reading
     machine: str
+    cfg: dict                    # 读标注用的配置(各轮定格时有哪些反馈,按那一轮的快照截)
     _memo: dict = field(default_factory=dict, repr=False)
 
     @property
@@ -318,6 +319,16 @@ class Facts:
             before = self.before_at(k)
             after = self.ledger if k + 1 >= len(self.rounds) else self.before_at(k + 1)
             self._memo[key] = None if before is None or after is None else touched(before, after)
+        return self._memo[key]
+
+    def feedback_ids_at(self, k: int) -> set:
+        """第 k 轮定格时已有的反馈编号(按那一轮快照的 seen 截标注;round 文件没有快照为空),读一次记住。"""
+        key = ("feedback", k)
+        if key not in self._memo:
+            from path2_web.annotation import revision
+            seen = (self.rounds[k].rnd.get("snapshot") or {}).get("seen")
+            state = read_annotations(self.cfg, as_of=seen)["state"] if seen else None
+            self._memo[key] = set() if state is None else set(revision._pattern_objects(state, self.pattern)[1])
         return self._memo[key]
 
     @property
@@ -385,7 +396,7 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
                  before=before, values=values, feedback=feedback, samples=samples,
                  pos=revision._pos_samples(samples), cuts=match.pattern_cuts(state, pattern), old_buys=old_buys,
                  new_buys=new_buys, reading=reading, bugs=tool_bugs.read(R.parent.parent),
-                 machine=machine_name(cfg))
+                 machine=machine_name(cfg), cfg=cfg)
 
 
 def _red(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[bool]:
@@ -800,11 +811,13 @@ def _handback_chars(prev: Optional[Round]) -> Optional[int]:
 
 def _stuck(f: Facts) -> int:
     """还在买的反馈里,连着 STUCK_ROUNDS 轮以上没改好的条数(模块说明 stuck_feedback)。第 k 轮之后还在买 = 第 k+1 轮
-    定格时的买点下还在买。"""
+    定格时的买点下还在买;第 k 轮定格时他还没写这条的,那一轮谈不上没改好,数到那里为止。"""
     n = 0
     for fid, fb in f.feedback.items():
         streak = 0
         for k in range(len(f.rounds) - 2, -1, -1):
+            if fid not in f.feedback_ids_at(k):
+                break
             if f.rounds[k].only_round and fid not in (f.touched_in(k) or {}):
                 continue
             if not _red(f, fb, f.buys_at(k + 1)):

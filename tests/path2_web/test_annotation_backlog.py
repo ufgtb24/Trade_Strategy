@@ -102,7 +102,7 @@ def day_type(monkeypatch):
 # ───────────────────────── 题的结束记录 ─────────────────────────
 def test_end_record_hides_the_question(tmp_path, monkeypatch):
     """写了结束记录的题不再算还摆着(挪进 ended);同一题不能再结束;不是逐天题的(读法题、该不该买的题)不能写「这一版
-    不再买」;接替题要先摆好;结束记录写坏了、对的题不在,都报进读不出。"""
+    不再买」;接替题要先摆好;结束记录写坏了、对的题不在、文件名里的机器名与内容对不上,都报进读不出。"""
     a = Q.place(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc")
     b = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc")
     gone = {"symbol": "AAA", "date": DAY, "round": "2026-12-14-1"}
@@ -120,12 +120,16 @@ def test_end_record_hides_the_question(tmp_path, monkeypatch):
     with pytest.raises(Q.Refused, match="已经结束过"):
         Q.end_question(tmp_path, P, a["id"], Q.REPLACED, {"by": b["id"]}, machine="pc")
     folder = Q.question_dir(tmp_path, P)
-    (folder / "2026-12-14-q-pc-7.end.json").write_text(json.dumps(
+    (folder / "2026-12-14-q-pc-7.pc.end.json").write_text(json.dumps(
         {"schema": 1, "question": "q-pc-7", "pattern": P, "kind": "replaced", "at": "2026-12-14T10:00:00Z",
          "machine": "pc", "by": b["id"]}), encoding="utf-8")
-    (folder / "2026-12-14-q-pc-8.end.json").write_text("{", encoding="utf-8")
+    (folder / "2026-12-14-q-pc-8.pc.end.json").write_text("{", encoding="utf-8")
+    (folder / f"2026-12-14-{b['id']}.upc.end.json").write_text(json.dumps(
+        {"schema": 1, "question": b["id"], "pattern": P, "kind": "replaced", "at": "2026-12-14T10:00:00Z",
+         "machine": "pc", "by": a["id"]}), encoding="utf-8")
     probs = Q.read(tmp_path, P).problems
-    assert _has(probs, "q-pc-7.end.json", "读不出或不在") and _has(probs, "q-pc-8.end.json", "读不出")
+    assert _has(probs, f"{b['id']}.upc.end.json", "机器名")
+    assert _has(probs, "q-pc-7.pc.end.json", "读不出或不在") and _has(probs, "q-pc-8.pc.end.json", "读不出")
 
 
 
@@ -382,6 +386,20 @@ def test_stuck_feedback_skips_untouched_feedback_in_an_only_round(env, only):
     assert counts["stuck_feedback"] == (0 if only else 1)
     assert "积压:" in msg
 
+
+
+def test_stuck_feedback_counts_only_rounds_after_he_wrote_it(env):
+    """反馈在第 1 轮定格之后才写,但那天从第 1 轮起就在买:第 3 轮开轮时只算第 2 轮那一次(第 1 轮时他还没说),
+    不到连着两轮 → 0 条;写在第 1 轮之前的同样一条 → 1 条。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R1, _ = _freeze(env, "2026-12-14-1")
+    _done(R1)
+    _save(env, _fb("f-pc-2", "AAA", DAY, note="后来才说"))
+    R2, _ = _freeze(env, "2026-12-14-2")
+    _done(R2)
+    R3, _msg = _freeze(env, "2026-12-14-3")
+    assert json.loads(R3.read_text(encoding="utf-8"))["backlog"]["counts"]["stuck_feedback"] == 1
 
 def test_first_round_counts_what_it_cannot_count_as_null(env):
     """第一轮:没有上一轮的几样记成数不了(null),不记 0;页面上贴的说明还没有存法,同样数不了。"""

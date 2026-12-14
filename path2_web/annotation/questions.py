@@ -76,8 +76,9 @@ D14,接口):
 一道题只在这几种情况下结束(spec §4.2;skill 不凭自己的判断关题):他答了(上面的作答,或会话在对话里替他记下的
 回答,见 ledger.py「一处的值」answer);他点「不问了 / 先放着」;他后来的话盖掉了这道题问的那句;逐天题问的那天
 这一版不再买(脚本算)。后两种,以及换图,在题目录里写一条结束记录:
-- 文件 `<轮次目录>/<pattern>/questions/<YYYY-MM-DD>-<题号>.end.json`(日期是写的那天的本机日期,重放照日期拷):
-  题文件摆下后不改,结束只另写一条;同一道题有几条结束记录的取最早的。读题(read)时有结束记录的题不再算还摆着
+- 文件 `<轮次目录>/<pattern>/questions/<YYYY-MM-DD>-<题号>.<机器名>.end.json`(日期是写的那天的本机日期,重放照日期
+  拷;机器名是写的那台,两台同一天结束同一道题也不撞成同一个文件):题文件摆下后不改,结束只另写一条;同一道题有几条
+  结束记录的取最早的。读题(read)时有结束记录的题不再算还摆着
   (Reading.questions 里没有它,页面和会话命令都看不到),挪进 Reading.ended。还没更新代码的那台机器把这种文件报成
   读不出(文件名不是「日期-题号.json」),题照旧摆着:报错,不悄悄读错。
 - 字段 {schema, question, pattern, kind, at, machine, round?} 加各种自己的:
@@ -149,7 +150,7 @@ _END_COMMON = (("schema", "question", "pattern", "kind", "at", "machine"), ("rou
 _END_KEYS = {SUPERSEDED: (("quote", "said"), ("record", "locations")),
              UNBOUGHT: (("symbol", "date", "round"), ()),
              REPLACED: (("by",), ())}
-_END_FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.end\.json")
+_END_FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.({MACHINE_PATTERN})\.end\.json")
 _ROUND_RE = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
 
 
@@ -531,7 +532,7 @@ def end_question(rounds_dir: Path, pattern: str, qid: str, kind: str, fields: Ma
         raise Refused(reasons)
     folder = question_dir(rounds_dir, pattern)
     day = (now or dt.datetime.now(dt.timezone.utc)).astimezone().date().isoformat()     # 本机日期,同题文件
-    path = folder / f"{day}-{qid}{END_SUFFIX}"
+    path = folder / f"{day}-{qid}.{machine}{END_SUFFIX}"
     tmp = folder / f".{path.name}.{os.getpid()}.tmp"
     tmp.write_text(json.dumps(_end_ordered(entry), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     try:
@@ -627,8 +628,9 @@ def _read_end(f: Path, where: str, pattern: str, ends: dict, out: Reading) -> No
         out.unreadable.append((where, f"读不出（{err}）"))
         return
     reasons = end_problems(e) if isinstance(e, dict) else ["不是对象"]
-    if not reasons and (e["question"] != _END_FILE_RE.fullmatch(f.name).group(2) or e["pattern"] != pattern):
-        reasons = ["文件名里的题号或所在的 pattern 目录与内容不一致"]
+    m = _END_FILE_RE.fullmatch(f.name)
+    if not reasons and (e["question"] != m.group(2) or e["machine"] != m.group(3) or e["pattern"] != pattern):
+        reasons = ["文件名里的题号、机器名或所在的 pattern 目录与内容不一致"]
     if reasons:
         out.unreadable.append((where, '；'.join(reasons)))
     else:
