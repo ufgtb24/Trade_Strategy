@@ -4,11 +4,15 @@
             data-testid="definition-input" rows="2" :placeholder="DEF_PLACEHOLDER" :title="tipText(DEF_TIP)"
             @input="fit" @keydown.esc.prevent="cancel" @blur="save" />
   <div v-else class="def-view">
-    <div class="ann-biz def-text" data-testid="definition-text"><template v-for="(g, k) in segs" :key="k"><span
+    <div class="ann-biz def-text" data-testid="definition-text"><div v-for="(row, i) in shown.rows" :key="i"
+      :class="shown.authors ? ['def-line', { drafted: shown.authors[i] }] : 'def-flow'" data-testid="definition-line"
+      :data-drafted="String(!!shown.authors?.[i])" :title="tipText(draftedTip(shown.authors?.[i] ?? null))"><span
+      v-if="shown.authors?.[i]" class="ann-sym def-drafted" data-testid="definition-drafted">drafted</span><template
+      v-for="(g, k) in row" :key="k"><span
       v-if="g.kind !== 'text'" :class="g.kind === 'exit' ? 'ann-exit ann-click' : ['ann-feat', g.defined ? 'is-def' : 'is-nodef', 'ann-click']"
       :data-testid="g.kind === 'exit' ? 'definition-exit' : 'definition-feature'" :data-feature="g.name ?? ''"
       :data-state="g.kind" :title="tipText(segTip(g))" @click.stop="toggle(g)">{{ g.text }}</span><template
-      v-else>{{ g.text }}</template></template></div>
+      v-else>{{ g.text }}</template></template></div></div>
     <button type="button" class="ann-btn" data-testid="definition-edit" :title="tipText(DEF_EDIT_TIP)" @click="startEdit">✎</button>
   </div>
 </template>
@@ -24,10 +28,13 @@
  *   实线、没定义的虚线;它自己的名字不画。点画线的字就在这一处 `to text`(退出:字中间一道黑横线,定义的字一个不动、
  *   存在特征的 definition_exits 里,别处同样的字照认),点退出的字恢复(规格 `.scratch/feature-unification/spec.md`
  *   第 4 节末、D35)。只读显示没有光标,点字不和打字抢(同对照窗里盲看标记的逐处退出)。改定义的格里不画线、不能退。
+ * - 定义上看得出出处(annotate/lineAuthors.ts):会话照他的原话起草、他点了 agree 写进来的那几行,只读显示时一行一块、
+ *   行首带 `drafted`(悬停说是哪道起草题);他写的行不标。没有会话起草的行时照旧整段显示。
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
 import type { AnnFeature } from '../annotate/model'
+import { definitionRows, draftedTip, lineAuthors } from '../annotate/lineAuthors'
 import { definitionSegs, type TextSeg } from '../annotate/textMentions'
 import { bi, tipText, type Bi } from '../i18n/tipText'
 import { DEF_EDIT_TIP, DEF_PLACEHOLDER, DEF_TIP } from './definitionTips'
@@ -37,6 +44,9 @@ const ann = useAnnotationStore()
 
 /** 只读显示切成的各段:普通字、自动匹配上的别的特征名、退出 */
 const segs = computed(() => definitionSegs(props.feature, ann.state?.features ?? []))
+/** 只读显示分块:有会话起草的行时一行一块、带出处(annotate/lineAuthors.ts) */
+const shown = computed(() => definitionRows(segs.value,
+                                            lineAuthors(ann.server, 'feature', props.feature.id, props.feature.definition)))
 /** 画线的字的悬停:它是哪个特征、点了做什么;退出的字:点了恢复 */
 function segTip(g: TextSeg): Bi {
   if (g.kind === 'exit') return EXIT_TIP
@@ -101,4 +111,14 @@ function cancel(): void {
 .def-view { display: flex; align-items: flex-start; gap: 4px; min-width: 0; }
 /* 定义照原样显示:换行、行首缩进都留着 */
 .def-text { flex: 1; min-width: 0; white-space: pre-wrap; }
+/* 逐行显示(有会话起草的行时,annotate/lineAuthors.ts):一行一块;会话起草的那几行左边一道黑竖线、行首一个 drafted
+   (靠字体与竖线区分,字仍是黑的) */
+.def-line { display: block; min-height: 1.3em; }
+/* 没有会话起草的行时整段一块:这一层不生成框,字照旧连着排 */
+.def-flow { display: contents; }
+.def-line.drafted { border-left: 2px solid var(--ink); padding-left: 4px; }
+.def-drafted {
+  margin-right: 6px; padding: 0 2px; border: 1px solid currentColor; border-radius: 2px;
+  font-family: var(--mono); font-size: 10px; white-space: nowrap;
+}
 </style>

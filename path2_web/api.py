@@ -39,6 +39,7 @@ from path2_web.snapshot_fingerprint import ManifestMissing
 from path2_web.tip_text import bi
 from path2_web.gate_collector import attach_and_collect, detach
 from path2_web.serialize import serialize_pattern
+from path2_web.annotation import authorship as annotation_authorship
 from path2_web.annotation import membership as annotation_membership
 from path2_web.annotation import match as annotation_match
 from path2_web.annotation.cut_check import check_cut
@@ -812,16 +813,27 @@ def build_router(*, registry, config_path, get_config, set_config,
     def _annotation_read(cfg: dict) -> dict:
         """读结果再带上成员框推断的默认值 membership: {gap, near},以及 match 的容差 match: {pos, neg}。
         界面本地推断成员框、找「画了没收」、判 match 时读它们,和后端的设定(path2_web/annotation/membership.py、
-        path2_web/annotation/match.py)是同一处。"""
-        return {**annotation_store.read_annotations(cfg),
-                "membership": {"gap": annotation_membership.GAP, "near": annotation_membership.NEAR},
-                "match": {"pos": annotation_match.POS_TOL, "neg": annotation_match.NEG_TOL,
-                          "sub": annotation_match.SUB_TOL}}
+        path2_web/annotation/match.py)是同一处。有会话代写过的定义时另带 drafted_lines:
+        {pattern: {pattern 名: [每一行]}, feature: {特征编号: [每一行]}},每一行是 null(他写的)或
+        {question: 起草题题号或 null}(会话起草、他点了「好」的;path2_web/annotation/authorship.py),页面上的定义据此
+        标出每一行的出处;没有就不出这个键。"""
+        read = annotation_store.read_annotations(cfg)
+        out = {**read,
+               "membership": {"gap": annotation_membership.GAP, "near": annotation_membership.NEAR},
+               "match": {"pos": annotation_match.POS_TOL, "neg": annotation_match.NEG_TOL,
+                         "sub": annotation_match.SUB_TOL}}
+        authors = annotation_authorship.line_authors(read["state"])
+        if authors:
+            lines: dict = {"pattern": {}, "feature": {}}
+            for (kind, oid), tags in authors.items():
+                lines[kind][oid] = tags
+            out["drafted_lines"] = lines
+        return out
 
     @router.get("/annotations")
     def annotations_read():
         """当前标注:{state, conflicts, unsynced, violations, fingerprint, merges, name_history, revs, next_seq,
-        ignored_files, membership, match}。"""
+        ignored_files, membership, match, drafted_lines?}(drafted_lines 见 _annotation_read)。"""
         try:
             return _annotation_read(get_config())
         except (OSError, ValueError) as e:
