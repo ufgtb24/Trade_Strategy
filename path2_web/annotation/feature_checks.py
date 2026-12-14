@@ -30,7 +30,8 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   这个 pattern 的样本原话(正样本、负样本)。只认现在的名字;主动引用写着旧名的照名字历史(read_annotations 的
   name_history.by_name,原样当 history 传给规则)认成现在那个特征并标出。退出的各处、自动匹配关着的特征没标的字
   规则本身就不认,这里不出现。
-- 一处带:记录种类和来源(反馈分用户自己挑的 picked / 盲看标记 blind,样本分 pos / neg)、第几行(整段文字按换行
+- 一处带:记录种类和来源(反馈分用户写的 picked / 盲看标记 blind——题带出的作答 asked 是他的话,算 picked;样本分
+  pos / neg)、第几行(整段文字按换行
   数,从 1 起)、是这一行第几处引用(主动引用、自动匹配一起按位置数,没接上的主动引用也占号,退出的不占号;处理清单
   里这一处的编号 mention:<记录编号>/<行号>/<第几处> 就是它,见 plan_marks)、主动引用还是自动匹配、写的是现名还是旧名。
 - 重名的几条特征(存储不为重名收紧,万一出现)并成一组,组里列出各自的编号,另列在 duplicates 里。
@@ -286,7 +287,7 @@ def _records(state: Mapping, pattern: str) -> list:
                             store.text_marks("box", b), None))
         for fb in c.get("feedback", []) or []:
             if fb.get("pattern") == pattern and fb.get("note"):
-                src = PICKED if fb.get("source") == "picked" else BLIND
+                src = PICKED if fb.get("source") in store.OWN_SOURCES else BLIND
                 out.append((Record("feedback", fb["id"], src, sym, fb["start"], fb["end"]),
                             store.text_marks("feedback", fb), None))
         for s in samples:
@@ -328,7 +329,7 @@ def record_places(kind: str, rid: str, value: Mapping, features: Sequence[Mappin
     if not value.get("note") and not value.get("lines"):
         return []
     if kind == "feedback":
-        rec = Record("feedback", rid, PICKED if value.get("source") == "picked" else BLIND, value.get("symbol"),
+        rec = Record("feedback", rid, PICKED if value.get("source") in store.OWN_SOURCES else BLIND, value.get("symbol"),
                      value.get("start"), value.get("end"))
     else:
         rec = Record("sample", rid, POS if value.get("judgment") == "pos" else NEG, value.get("symbol"),
@@ -736,7 +737,7 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
 
     for c in state.get("charts", []):
         for fb in c.get("feedback", []) or []:
-            if fb.get("source") == "picked" and fid in _mentioned(_marks("feedback", fb), "feedback", features,
+            if fb.get("source") in store.OWN_SOURCES and fid in _mentioned(_marks("feedback", fb), "feedback", features,
                                                                   history=history):
                 rep.words.append(f"- 反馈 {fb['id']}（{fb.get('pattern')}，{c['symbol']} {_span(fb['start'], fb['end'])}）："
                                  f"{_one_line(fb.get('note'))}")
@@ -781,7 +782,7 @@ def _pattern_examples(state: Mapping, pattern: str, pos: bool, fb: bool) -> list
     if fb:
         out += [f"  - 反馈 {f['id']} {c['symbol']} {_span(f['start'], f['end'])}：{_one_line(f.get('note'))[:40]}"
                 for c in charts for f in c.get("feedback", []) or []
-                if f.get("pattern") == pattern and f.get("source") == "picked"]
+                if f.get("pattern") == pattern and store.own_feedback(f)]
     return out
 
 

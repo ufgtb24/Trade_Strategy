@@ -866,6 +866,12 @@ def _batch_reasons(r: _Replay, ops: list[dict], machine: str) -> list[dict]:
 _RANGE_KEYS = ("start", "end", "target")     # 这三样有一样变了,就是改了起止(拖竖带的边)
 
 
+def own_feedback(v: dict) -> bool:
+    """这条反馈这种记录算不算用户的反馈(侧栏列它、判它在当前 app 下的状态):他自己挑的(picked),和题带出的作答里
+    答「不是」的(asked、answer 为 neg)。盲看标记、答「是」的作答不算。"""
+    return v.get("source") == "picked" or (v.get("source") == "asked" and v.get("answer") == "neg")
+
+
 def answer_records(values: dict) -> dict:
     """每道题现有的作答:{(pattern, 题号): [(kind, 编号), …]}。作答是题带出的作答(反馈、source 为 asked)与回答记录
     (reply);values 是 (kind, 编号) → 值(None 为已删,不算)。"""
