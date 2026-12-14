@@ -1,6 +1,6 @@
 # 票 08 证据索引
 
-改前代码 = 认领提交 `4300c3ea`（与 annotation-path2 的分叉点）；改后代码 = 本票分支 `fe77fc10`（审查修完之后）。
+改前代码 = 认领提交 `4300c3ea`（与 annotation-path2 的分叉点）；改后代码 = 本票分支 `fe77fc10`（审查修完之后；之后合进调度分支、选择题作答按选项键对到 `answer <题号>`，不碰下面这几项核对走的代码路径）。
 
 输入（只读拷贝，放在会话临时目录，不进 git；内容就是下面这几份文件当时的样子）：
 
@@ -21,5 +21,6 @@
 | `feedback-status.txt` | 账本拷贝上的反馈状态：改前改后逐键一样（23 条）；/mappings 原有各键一样，多出的 `verdicts` 与旧会话段里的逐天判断一样 | 3 |
 | `replay.brief.md` | 重放旧 4 轮（A = `4300c3ea`，B = `fe77fc10`）：76 步里 2 处不一样，都在 2026-11-16-1 的定格（那一轮定格前 mapping 没有会话段，改后第一次写出的是新格式：多一行 `format: 2`、样本数组写成一行、说明句子换了） | 4 |
 | `review-standards.md`、`review-spec.md` | code-review 两个独立子代理的报告 | 收尾审查 |
+| `tests.md` | 合回前（调度分支合进来之后）的全量与页面测试挑选：只有清单里登记过的已知失败 | 合回 |
 
 单元测试：`tests/path2_web/test_annotation_ledger.py`（新格式：同一处写两次只剩后一次、取晚的两种先后、写到一半失败原文件不变等），`tests/path2_web/test_annotation_ledger_legacy.py`（旧格式的识别与写法）。
