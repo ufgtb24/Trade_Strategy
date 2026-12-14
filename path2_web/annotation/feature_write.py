@@ -3,15 +3,15 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 
 为什么要有它
 ------------
-特征定义是用户的话:会话照他的话起草,他对这一次改动同意后才写(词条见 path2/GLOSSARY.md「定义 / 特征定义」)。
-会话一侧的规矩写在 annotation-round 的 references/between-rounds.md;这里把查得了的几样做成机械的核对,任何一样
-不过就不写:
+特征定义是用户的话:会话照他的话起草,摆成起草题,他点了「好」才写(词条见 path2/GLOSSARY.md「定义 / 特征定义」;
+起草题见 draft.py)。会话一侧的规矩写在 annotation-round 的 references/between-rounds.md;这里把查得了的几样做成
+机械的核对,任何一样不过就不写:
 - 格式:四段写法,每一行都认得出(feature_definition.parse_definition 拆得开、没有 problems),有释义;
-- 出处挂了没有:释义、每条条目、每条口径下都挂了出处;「会话加」标出的字在那一条的措辞里找得到。只查得出
-  有没有挂、有没有标,查不出措辞是不是越出了原话,那一层靠用户看全文时确认。例图不要求挂出处(用户在题里选
-  「这里不算」也会记成例图,那不是他说出内容的话),挂了的照样核;
-- 出处引文:这一次新挂的出处,引的原话在它所指的地方逐字找得到(写法见下);指着反馈的,和 note 只差改过名的引用
-  (note 里那几处主动引用是特征现在的名字,引文里是它以前的名字)也算找得到(mentions.renamed_back),别的差异
+- 出处挂了没有:释义、每条条目、每条口径下都挂了出处;「会话加」标出的字在那一条的措辞里找得到。例图不要求挂出处
+  (用户在题里选「这里不算」也会记成例图,那不是他说出内容的话),挂了的照样核。措辞里有没有他没说过、又没标
+  「会话加」的字,由起草题那一步核(draft.py「规则二」);
+- 出处引文:这一次新挂的出处,引的原话在它所指的地方逐字找得到(写法见下);指着反馈、样本的,和原话只差改过名的
+  引用(原话里那几处主动引用是特征现在的名字,引文里是它以前的名字)也算找得到(mentions.renamed_back),别的差异
   照旧报;
 - 定义的锁(上一版是四段写法时):同一编号的条目、口径措辞不改字;新加的条目取这一段现有最大号之后的号,新加的
   口径取这一条现有最大号之后的号;留下来的释义、条目、口径、例图,原来挂的出处一条不少。删掉、改了的编号不复用,
@@ -24,14 +24,19 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 出处的写法
 ----------
 一行「出处：<所指处><原话>」。原话用「」括起,可以连着几段(「…」「…」),里面可以嵌套「」;最后一个」之后
-不再有字。所指处三种:
+不再有字。所指处五种(前三种是他在页面上写的,到标注里找;对话里说的到对话记录里找):
     f-pc-107「跌回去了」             这条反馈的 note(新写法的反馈是各行原话连起来的那个 note;只差改过名的
                                      引用也算,见上)
+    s-pc-12「…」                      这个样本的 note(同上)
+    r-pc-30「…」                      这条回答记录他附的那句(note;选择题的选项原文是会话写的,不算)
+    对话 2026-12-14「…」              对话记录里他打的字(verbatim.check_quote 的尺度),日期是他说这话的那天(本机
+                                     日期),不是记下它的那天:逐字找到了、却不是那天说的,也算找不到
     账本 new_step 2026-11-22「…」     这个 pattern 的会话账本里,这一天记下的固定句里的用户原话(ledger.decisions 认出的
                                      quote;理由、改法这些会话自己写的字不算)
     旧定义「…」                       这个特征现在存着的定义(写之前那一版)。旧写法在整段原文里找;四段写法
                                      在各条的措辞里找,出处、会话加两种行和「会话加」标出的字不算
-所指处认不出、原话是空的,都算找不到。
+所指处认不出、原话是空的,都算找不到。对话记录由调用方给(transcripts);只在写入当时核(cc 会定期清理旧的对话
+记录),写下之后不再重核。
 
 只核这一次新挂的出处:上一版里已经有的出处字串(写下时核过,或是用户在页面上自己写的)不重核,所以它指的那条
 反馈 note 后来改了、删了,出处照样常挂、不删。
@@ -40,10 +45,13 @@ scripts/write_feature_definition.py 是它的命令行外壳。
 """
 from __future__ import annotations
 
+import datetime as dt
 import re
 from dataclasses import dataclass, field
-from typing import Callable, Mapping, Optional
+from pathlib import Path
+from typing import Callable, Mapping, Optional, Sequence
 
+from path2_web.annotation import verbatim
 from path2_web.annotation.feature_definition import (
     SESSION_ADDED, Definition, Example, _parts_by_key, diff_definitions, parse_definition)
 from path2_web.annotation.ledger_legacy import decisions
@@ -51,13 +59,18 @@ from path2_web.annotation.mentions import renamed_back
 from path2_web.annotation.store import text_marks
 from path2_web.config import MACHINE_PATTERN
 
-FEEDBACK, LEDGER, OLD_DEFINITION = "feedback", "ledger", "old_definition"
+FEEDBACK, SAMPLE, REPLY = "feedback", "sample", "reply"          # 他在页面上写的三种记录
+CONVERSATION, LEDGER, OLD_DEFINITION = "conversation", "ledger", "old_definition"
+RECORD_KINDS = (FEEDBACK, SAMPLE, REPLY)
 OLD_DEFINITION_WORD = "旧定义"
 LEDGER_WORD = "账本"
+CONVERSATION_WORD = "对话"
 NEW_BASE = "new"                     # 新建特征时预览给的 base
 
-_FID = re.compile(rf"f-{MACHINE_PATTERN}-[1-9]\d*")
+_RECORD_KIND = {"f": FEEDBACK, "s": SAMPLE, "r": REPLY}
+_RID = re.compile(rf"([fsr])-{MACHINE_PATTERN}-[1-9]\d*")
 _LEDGER_LOC = re.compile(LEDGER_WORD + r"\s+(\S+?)\s+(\d{4}-\d{2}-\d{2})")
+_CONVERSATION_LOC = re.compile(CONVERSATION_WORD + r"\s+(\d{4}-\d{2}-\d{2})")
 _FEATURE_KEYS = {"id", "name", "definition"}
 _CARRIED_KEYS = ("auto_match", "definition_exits")      # 改定义时原样带着、会话不改的键(用户在页面上定的)
 
@@ -67,8 +80,8 @@ LedgerRows = Callable[[str], Optional[list]]
 
 @dataclass(frozen=True)
 class Source:
-    """一条出处拆开的样子:kind 是 FEEDBACK / LEDGER / OLD_DEFINITION;fid 是反馈编号;pattern、date 是账本那一天;
-    quotes 是几段原话。"""
+    """一条出处拆开的样子:kind 是 RECORD_KINDS 之一 / CONVERSATION / LEDGER / OLD_DEFINITION;fid 是那条记录(反馈、
+    样本、回答记录)的编号;date 是他说这话的那天(对话)或账本那一天,pattern 是账本的 pattern;quotes 是几段原话。"""
     kind: str
     quotes: tuple[str, ...]
     fid: Optional[str] = None
@@ -112,10 +125,14 @@ def _quotes(text: str) -> Optional[tuple[str, ...]]:
 def parse_source(text: str) -> Optional[Source]:
     """一条出处(「出处：」后面的字)→ Source;写法认不出 → None(写法见模块说明)。"""
     s = text.strip()
-    m = _FID.match(s)
+    m = _RID.match(s)
     if m:
         q = _quotes(s[m.end():].lstrip())
-        return None if q is None else Source(FEEDBACK, q, fid=m.group(0))
+        return None if q is None else Source(_RECORD_KIND[m.group(1)], q, fid=m.group(0))
+    m = _CONVERSATION_LOC.match(s)
+    if m:
+        q = _quotes(s[m.end():].lstrip())
+        return None if q is None else Source(CONVERSATION, q, date=m.group(1))
     m = _LEDGER_LOC.match(s)
     if m:
         q = _quotes(s[m.end():].lstrip())
@@ -159,16 +176,46 @@ def _old_texts(old_text: Optional[str]) -> list[str]:
     return out
 
 
-def _feedback_notes(state: Mapping) -> dict:
-    """状态里全部反馈:{编号: 反馈}。"""
-    return {f["id"]: f for c in state.get("charts", []) for f in c.get("feedback", [])}
+def _records(state: Mapping) -> dict:
+    """状态里他在页面上写的三种记录:{编号: (种类, 记录)}(反馈、样本、回答记录)。"""
+    out = {f["id"]: (FEEDBACK, f) for c in state.get("charts", []) for f in c.get("feedback", [])}
+    out.update({s["id"]: (SAMPLE, s) for c in state.get("charts", []) for s in c.get("samples", [])})
+    out.update({r["id"]: (REPLY, r) for r in state.get("replies", [])})
+    return out
 
 
-def _note_texts(fb: Mapping, features: list, history: Optional[Mapping]) -> list[str]:
-    """引文要在哪些字里找:反馈 fb 的 note,加上 note 里改过名的主动引用换回旧名的样子(mentions.renamed_back;
-    history 是名字历史 by_name)。引文和后几样之一逐字对得上,就是只差改过名的引用。"""
-    m = text_marks("feedback", fb)
-    return [fb.get("note") or "", *renamed_back(m["text"], m["atoms"], features, history)]
+def _note_texts(kind: str, rec: Mapping, features: list, history: Optional[Mapping]) -> list[str]:
+    """引文要在哪些字里找:记录 rec 的 note;反馈、样本再加上 note 里改过名的主动引用换回旧名的样子
+    (mentions.renamed_back;history 是名字历史 by_name)。引文和后几样之一逐字对得上,就是只差改过名的引用。"""
+    if kind == REPLY:
+        return [rec.get("note") or ""]
+    m = text_marks(kind, rec)
+    return [rec.get("note") or "", *renamed_back(m["text"], m["atoms"], features, history)]
+
+
+def _said_on(loc: verbatim.Location) -> Optional[str]:
+    """对话记录里一处的本机日期(YYYY-MM-DD);没有时刻为 None。"""
+    if not loc.timestamp:
+        return None
+    try:
+        return dt.datetime.fromisoformat(loc.timestamp.replace("Z", "+00:00")).astimezone().date().isoformat()
+    except ValueError:
+        return None
+
+
+def _conversation_problems(head: str, src: Source, transcripts: Sequence[Path]) -> list[str]:
+    """对话出处:每段原话在对话记录里他打的字中逐字找得到,且有一处是 src.date 那天说的。"""
+    out = []
+    for q in src.quotes:
+        got = verbatim.check_quote(transcripts, q)
+        if not got.found:
+            out.append(f"{head}：「{q}」{got.problem}")
+            continue
+        days = sorted({d for d in map(_said_on, got.locations) if d})
+        if src.date not in days:
+            out.append(f"{head}：「{q}」是 {'、'.join(days) or '哪天说的认不出'} 说的，出处日期写成了 {src.date}"
+                       "（写他说这话的那天，不写记下它的那天）")
+    return out
 
 
 def _ledger_quotes(rows: list, date: str) -> list[str]:
@@ -176,20 +223,30 @@ def _ledger_quotes(rows: list, date: str) -> list[str]:
     return [d.quote for r in rows for d in decisions(r.get("state")) if d.date == date and d.quote]
 
 
-def _quote_problems(part: str, raw: str, src: Optional[Source], *, notes: dict, old_text: Optional[str],
-                    ledger: LedgerRows, features: list, history: Optional[Mapping]) -> list[str]:
+_RECORD_WORD = {FEEDBACK: "反馈", SAMPLE: "样本", REPLY: "回答记录"}
+
+
+def _quote_problems(part: str, raw: str, src: Optional[Source], *, records: dict, old_text: Optional[str],
+                    ledger: Optional[LedgerRows], features: list, history: Optional[Mapping],
+                    transcripts: Sequence[Path]) -> list[str]:
     """一条新挂的出处在所指处找不找得到;找得到为 []。"""
     head = f"{part} 的出处「{raw}」"
     if src is None:
-        return [f"{head} 认不出所指处：写成 f-…「原话」、{LEDGER_WORD} <pattern 名> <日期>「原话」或 "
-                f"{OLD_DEFINITION_WORD}「原话」"]
+        return [f"{head} 认不出所指处：写成 f-… / s-… / r-…「原话」、{CONVERSATION_WORD} <他说这话的日期>「原话」、"
+                f"{LEDGER_WORD} <pattern 名> <日期>「原话」或 {OLD_DEFINITION_WORD}「原话」"]
     if any(not q.strip() for q in src.quotes):
         return [f"{head} 引的原话是空的"]
-    if src.kind == FEEDBACK:
-        if src.fid not in notes:
-            return [f"{head}：标注里没有反馈 {src.fid}"]
-        where, texts = f"反馈 {src.fid} 的 note", _note_texts(notes[src.fid], features, history)
+    if src.kind in RECORD_KINDS:
+        word = _RECORD_WORD[src.kind]
+        kind, rec = records.get(src.fid, (None, None))
+        if kind != src.kind:
+            return [f"{head}：标注里没有{word} {src.fid}"]
+        where, texts = f"{word} {src.fid} 的 note", _note_texts(kind, rec, features, history)
+    elif src.kind == CONVERSATION:
+        return _conversation_problems(head, src, transcripts)
     elif src.kind == LEDGER:
+        if ledger is None:
+            return [f"{head}：没给账本,核不了{LEDGER_WORD}出处"]
         try:
             rows = ledger(src.pattern)
         except (LookupError, ValueError, OSError) as e:
@@ -288,11 +345,11 @@ def _notices(old: Definition, new: Definition) -> list[str]:
     return []
 
 
-def check_definition(new_text: str, old_text: Optional[str], state: Mapping, ledger: LedgerRows,
-                     history: Optional[Mapping] = None) -> Report:
+def check_definition(new_text: str, old_text: Optional[str], state: Mapping, ledger: Optional[LedgerRows],
+                     history: Optional[Mapping] = None, transcripts: Sequence[Path] = ()) -> Report:
     """写之前的全部核对(见模块说明)。old_text 是这个特征现在存着的定义(新建的为 None);state 是 read_annotations
     的 state,history 是同一次读出的名字历史(name_history.by_name;不给就不认改过名的引用);ledger 按 pattern 名给
-    账本条件行。"""
+    账本条件行;transcripts 是核对话出处用的对话记录。"""
     new, old = parse_definition(new_text), parse_definition(old_text)
     rep = Report(format=_format_problems(new), notices=_notices(old, new))
     if not new.structured:
@@ -300,15 +357,22 @@ def check_definition(new_text: str, old_text: Optional[str], state: Mapping, led
     rep.attached = _attached_problems(new)
     rep.lock = _lock_problems(old, new)
     known = {s for _, obj in (_entries(old) if old.structured else []) for s in obj.sources}
-    notes = _feedback_notes(state)
     for part, obj in _entries(new):
         for raw in obj.sources:
             if raw in known:
                 continue
             rep.checked += 1
-            rep.quotes += _quote_problems(part, raw, parse_source(raw), notes=notes, old_text=old_text, ledger=ledger,
-                                          features=state.get("features", []), history=history)
+            rep.quotes += source_problems(part, raw, state, old_text=old_text, ledger=ledger, history=history,
+                                          transcripts=transcripts)
     return rep
+
+
+def source_problems(part: str, raw: str, state: Mapping, *, old_text: Optional[str], ledger: Optional[LedgerRows],
+                    history: Optional[Mapping], transcripts: Sequence[Path]) -> list[str]:
+    """一条出处(「出处：」后面的字 raw)在所指处逐字找不找得到:找得到为 [],否则每个问题一句(以 part 打头说是哪一条
+    的)。pattern 定义的起草题也用它核出处(draft.py)。"""
+    return _quote_problems(part, raw, parse_source(raw), records=_records(state), old_text=old_text, ledger=ledger,
+                           features=state.get("features", []), history=history, transcripts=transcripts)
 
 
 def item_changes(old_text: Optional[str], new_text: str) -> tuple[list[str], list[str]]:

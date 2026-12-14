@@ -85,7 +85,17 @@
   (["<反馈编号>/<行号>"]);字段改动带 old、new,start、end 两项另带 agree(新值等于见到的段这一头:True;不等:
   False;见到的段各段这一头不同、新值又是其中之一,分不开是认可还是拨过:None)。
 按 pattern、特征、样本、框、反馈、共享的一行、切法记录的次序排;特征按编号、同一特征照 diff_definitions 的次序;
-其余同类按编号,同一个对象里先是字段改动(按 change 排),再是逐行的几项(按行的先后)。
+其余同类按编号,同一个对象里先是字段改动(按 change 排),再是逐行的几项(按行的先后)。会话代写的几项排在最后(见下)。
+
+会话代写的批次
+--------------
+两次之间会话代写定义的那几批(他对起草题点了「好」之后写的,store 模块说明「会话代写的批次」;新状态的 drafted 里有、
+旧状态里没有的,authorship.drafted_since)不算他的改动:被它们改过的这个 pattern、特征,改动按批次切段
+(authorship.segments)——他的那几段照常报成上面那些项,会话代写的每一批单列一项 {kind: drafted, id: 起草题题号
+(标记出现之前认出的旧批次没有题号,用批次名), change: definition, batch: 批次名, target: pattern / feature,
+of: pattern 名或特征编号, items: [这一批的改动,形状同上面的项]}。所以同一个特征他先改了一处、会话又代写了一处,
+他改的那处照报、会话写的那处只在 drafted 里;别的 pattern 的定义不管。旧状态带 as_of 读出时,它的 drafted 只到
+那次定格为止,差出来的就是这两次之间的。
 """
 from __future__ import annotations
 
@@ -94,6 +104,7 @@ from collections import Counter
 from typing import Mapping, Optional
 
 from path2_web.annotation import heads
+from path2_web.annotation.authorship import DRAFTED, by_object, drafted_since, segments
 from path2_web.annotation.feature_definition import diff_definitions
 from path2_web.annotation.store import auto_match, cut_span, definition_lines, lines_note
 
@@ -386,7 +397,15 @@ def feature_changes(old_state: Mapping, new_state: Mapping, renamed: Optional[Ma
     f_new = {f["id"]: f for f in new_state.get("features", [])}
     out: list[dict] = []
     for fid in sorted(f_old.keys() | f_new.keys()):
-        old, new = f_old.get(fid), f_new.get(fid)
+        out += _feature_items(fid, f_old.get(fid), f_new.get(fid), renamed)
+    return out
+
+
+def _feature_items(fid: str, old: Optional[Mapping], new: Optional[Mapping],
+                   renamed: Optional[Mapping] = None) -> list[dict]:
+    """一个特征新旧两份值之间的变化(feature_changes 的一个特征;两边都没有为 [])。"""
+    out: list[dict] = []
+    if old is not None or new is not None:
         at = {"kind": "feature", "id": fid}
         if old is None:
             out.append({**at, "change": "added", "name": new.get("name")})
@@ -553,20 +572,49 @@ def _pattern_mark_items(pattern: str, old: Optional[Mapping], new: Optional[Mapp
                        _mark_counts(definition_lines(new)))
 
 
+def _pattern_items(pattern: str, old: Optional[Mapping], new: Optional[Mapping]) -> list[dict]:
+    """pattern 本身新旧两份值之间的变化:新增、删除或各字段,加定义里引用与退出的增删。"""
+    return _added_removed("pattern", pattern, old, new) + _pattern_mark_items(pattern, old, new)
+
+
+def _drafted_item(d: Mapping, items: list[dict]) -> dict:
+    """会话代写的一批单列的那一项(模块说明「会话代写的批次」)。"""
+    return {"kind": "drafted", "id": d["question"] or d["batch"], "change": "definition", "batch": d["batch"],
+            "target": d["kind"], "of": d["id"], "items": items}
+
+
+def _split(old: Optional[Mapping], new: Optional[Mapping], entries: list, items, drafted: list) -> list[dict]:
+    """一个被会话代写过的对象:按批次切段(authorship.segments),他的那几段的变化返回,会话代写的每一批单列一项加进
+    drafted。items(改前, 改后) 给出一段的变化。"""
+    out = []
+    for who, a, b, d in segments(old, entries, new):
+        if who == DRAFTED:
+            drafted.append(_drafted_item(d, items(a, b)))
+        else:
+            out += items(a, b)
+    return out
+
+
 def pattern_changes(old_state: Mapping, new_state: Mapping, pattern: str) -> list[dict]:
     """pattern 在两份重放状态之间的变化:[{kind, id, change}](取值见模块说明)。
 
     参数:old_state、new_state 是 read_annotations(...)["state"](旧的通常带 as_of 读出);pattern 是标注里的
     pattern 名。只认这个 pattern 的样本、它们的成员框、反馈与切法记录、pattern 本身(含定义里的引用与退出)和全部
     特征(新建、删除、改名、自动匹配开关、定义、定义上的退出),别的 pattern、别的框不管。改名一起换的字先换进旧状态
-    再比(renamed_old);传进来的旧状态已经换过时,name 一项的 places 为空。
+    再比(renamed_old);传进来的旧状态已经换过时,name 一项的 places 为空。两次之间会话代写的批次单列(模块说明
+    「会话代写的批次」)。
     """
     old_state, renamed = renamed_old(old_state, new_state, pattern)
+    split = by_object(d for d in drafted_since(old_state, new_state) if d["kind"] == "feature" or d["id"] == pattern)
+    drafted: list[dict] = []
     out: list[dict] = []
     pats_old = {p["name"]: p for p in old_state.get("patterns", [])}
     pats_new = {p["name"]: p for p in new_state.get("patterns", [])}
-    out += _added_removed("pattern", pattern, pats_old.get(pattern), pats_new.get(pattern))
-    out += _pattern_mark_items(pattern, pats_old.get(pattern), pats_new.get(pattern))
+    if ("pattern", pattern) in split:
+        out += _split(pats_old.get(pattern), pats_new.get(pattern), split[("pattern", pattern)],
+                      lambda a, b: _pattern_items(pattern, a, b), drafted)
+    else:
+        out += _pattern_items(pattern, pats_old.get(pattern), pats_new.get(pattern))
 
     s_old, s_new = _by_id(old_state, "samples"), _by_id(new_state, "samples")
     mine_old = {i: s for i, s in s_old.items() if s["pattern"] == pattern}
@@ -593,4 +641,13 @@ def pattern_changes(old_state: Mapping, new_state: Mapping, pattern: str) -> lis
     keyed += [((_KIND_ORDER[c["kind"]], c["id"], 1, "", k), c) for k, c in enumerate(lines_changes(old_state, new_state, pattern))]
     out = [c for _, c in sorted(keyed, key=lambda kc: kc[0])]
     head = [c for c in out if c["kind"] == "pattern"]
-    return head + feature_changes(old_state, new_state, renamed) + out[len(head):]
+    f_old = {f["id"]: f for f in old_state.get("features", [])}
+    f_new = {f["id"]: f for f in new_state.get("features", [])}
+    features: list[dict] = []
+    for fid in sorted(f_old.keys() | f_new.keys()):
+        if ("feature", fid) in split:
+            features += _split(f_old.get(fid), f_new.get(fid), split[("feature", fid)],
+                               lambda a, b, fid=fid: _feature_items(fid, a, b, renamed), drafted)
+        else:
+            features += _feature_items(fid, f_old.get(fid), f_new.get(fid), renamed)
+    return head + features + out[len(head):] + drafted

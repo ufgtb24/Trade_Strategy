@@ -19,15 +19,15 @@
           :title="tipText(EMPTY_TIP)">empty</span>
 
     <div v-for="q in qs.visible" :key="`${q.pattern}/${q.id}`" :class="['q', { current: isCurrent(q) }]"
-         data-testid="question-row" :data-question="q.id" :data-symbol="q.symbol" :data-date="q.date">
+         data-testid="question-row" :data-question="q.id" :data-symbol="chartOf(q)?.symbol" :data-date="chartOf(q)?.date">
       <div class="head" :title="tipText(chartOf(q) ? ROW_TIP : ROW_BARE_TIP)" @click="qs.select(q)">
         <template v-if="chartOf(q)">
-          <span class="chip">{{ q.symbol }}</span>
-          <span class="num">{{ q.date }}</span>
+          <span class="chip">{{ chartOf(q)!.symbol }}</span>
+          <span class="num">{{ chartOf(q)!.date }}</span>
         </template>
         <PatternNames :patterns="[q.pattern]" />
         <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
-        <span v-if="isChoice(q) && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
+        <span v-if="'topic' in q && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       </div>
 
       <div v-if="isCurrent(q)" class="card" data-testid="question-card">
@@ -45,6 +45,52 @@
                                                                      data-testid="question-rec" :title="tipText(REC_TIP)">rec</span></button>
           </div>
           <div class="row">
+            <button v-for="c in LATER_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
+                    :data-testid="`question-choice-${c}`" :title="tipText(CHOICE_TIP[c])"
+                    @click="qs.choose(c)">{{ c }}</button>
+          </div>
+        </template>
+
+        <template v-else-if="isDraft(q)">
+          <div class="kv">
+            <span class="key" :title="tipText(TOPIC_TIP)">topic</span>
+            <span class="ann-biz say" data-testid="question-topic">{{ q.topic }}</span>
+          </div>
+          <div v-if="q.text" class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
+          <div v-for="(part, i) in q.parts" :key="i" class="part" data-testid="draft-part" :data-target="part.target"
+               :data-name="part.name">
+            <div class="kv">
+              <span class="key" data-testid="draft-target" :title="tipText(targetTip(part))">{{ targetKey(part) }}</span>
+              <span class="chip">{{ part.name }}</span>
+            </div>
+            <div v-for="(pc, k) in part.pieces" :key="k" class="piece" data-testid="draft-piece">
+              <span v-if="pc.at" class="ann-biz chip at" data-testid="draft-at" :title="tipText(AT_TIP)">{{ pc.at }}</span>
+              <div v-if="pc.old !== undefined" class="kv">
+                <span class="key" :title="tipText(OLD_TIP)">old</span>
+                <span class="ann-biz say" data-testid="draft-old">{{ pc.old }}</span>
+              </div>
+              <div v-if="pc.new !== undefined" class="kv">
+                <span class="key" :title="tipText(NEW_TIP)">new</span>
+                <span class="ann-biz say" data-testid="draft-new-text"><template v-for="(g, j) in addedSegs(pc.new, pc.added ?? part.added)"
+                  :key="j"><span v-if="g.added" class="added" data-testid="draft-added"
+                                 :title="tipText(ADDED_TIP)">{{ g.text }}</span><template v-else>{{ g.text }}</template></template></span>
+              </div>
+              <div v-for="(src, m) in pc.sources ?? []" :key="`s${m}`" class="kv">
+                <span class="key" :title="tipText(SOURCE_TIP)">source</span>
+                <span class="ann-biz say" data-testid="draft-source">{{ src }}</span>
+              </div>
+            </div>
+            <div v-for="(src, m) in part.sources ?? []" :key="`p${m}`" class="kv">
+              <span class="key" :title="tipText(SOURCE_TIP)">source</span>
+              <span class="ann-biz say" data-testid="draft-source">{{ src }}</span>
+            </div>
+          </div>
+          <div class="row">
+            <button v-for="c in DRAFT_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
+                    :data-testid="`question-choice-${c}`" :title="tipText(CHOICE_TIP[c])"
+                    @click="qs.choose(c)">{{ c }}<span v-if="c === 'approve'" class="rec"
+                                                       data-testid="question-rec" :title="tipText(REC_TIP)">rec</span></button>
+            <span class="gap" />
             <button v-for="c in LATER_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
                     :data-testid="`question-choice-${c}`" :title="tipText(CHOICE_TIP[c])"
                     @click="qs.choose(c)">{{ c }}</button>
@@ -117,6 +163,8 @@
  *     不标)、drop / later;no、other 再点 point(这一天)/ family(这一族),缺省都不点;
  *   · 选择题:关于哪件事(topic)、题干、两三个选项(会话写的白话,推荐的排第一、标 rec)、drop / later;不看图,
  *     落不了图也答得了;
+ *   · 起草题:关于哪件事、每一处改哪个定义(pattern / feature 加名字,要新建的特征是 new_feature)、每条改动的旧句(old)与新句
+ *     (new,会话加的字加底线标出)、出处原话(source);approve(推荐、排第一,标 rec)/ reject、drop / later;不看图;
  *   两种都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
  * - 答完那道不再摆,顶上一行 answered … undo 可撤回。
  * 题面的字(text、about)是会话写的业务话:正常字体、浅灰底;按钮、字段名是程序固定文字:等宽(界面文字风格)。
@@ -124,8 +172,8 @@
 import { computed } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
-  chartOf, choiceOrder, isChoice, optionOrder, optionText, shownRecommendation, type AnswerProblem, type Question,
-  type QuestionChoice,
+  DRAFT_CHOICES, addedSegs, chartOf, choiceOrder, isChoice, isDraft, optionOrder, optionText, shownRecommendation,
+  type AnswerProblem, type DraftPart, type Question, type QuestionChoice,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore, type QuestionsStatus } from '../stores/questions'
@@ -174,7 +222,23 @@ const TYPE_TIP: Record<Question['type'], Bi> = {
   fix: bi('fix: a change to the tool that would change what it does for you, or whose mistakes would not show: make it or not?',
           'fix：一处工具修改会改变工具替你做的事，或改错了平时看不出：做不做？'),
   chat: bi('chat: asked in the conversation and not answered there', 'chat：会话里问过你、你没答的'),
+  draft: bi('draft: annotation-round drafted a change to a 定义 from your words; it is written only after you approve',
+            'draft：annotation-round 照你的原话起草了定义的改动；你点 approve 才写进定义'),
 }
+const DRAFT_PATTERN_TIP = bi('pattern: this change goes into the 定义 of this pattern', 'pattern：这一处改的是这个 pattern 的定义')
+const DRAFT_FEATURE_TIP = bi('feature: this change goes into the 定义 of this 特征', 'feature：这一处改的是这个特征的定义')
+const DRAFT_NEW_TIP = bi('new_feature: this 特征 does not exist yet; approving creates it under a name you said',
+                         'new_feature：还没有这个特征；点 approve 就用你说过的这个名字新建')
+/** 一处改的是哪种定义:pattern / feature,要新建的特征是 new_feature(和下面旧句、新句的 old / new 不是一回事)。 */
+const targetKey = (p: DraftPart) => (p.target === 'pattern' ? 'pattern' : p.feature ? 'feature' : 'new_feature')
+const targetTip = (p: DraftPart) => ({ pattern: DRAFT_PATTERN_TIP, feature: DRAFT_FEATURE_TIP, new_feature: DRAFT_NEW_TIP })[targetKey(p)]
+const AT_TIP = bi('which entry of the 定义 this change is at', '这条改动在定义里的哪一条')
+const OLD_TIP = bi('old: the words being replaced or removed', 'old：被换掉、删掉的旧句')
+const NEW_TIP = bi('new: the words that will be written; underlined words are ones annotation-round added (not in your words)',
+                   'new：要写进去的新句；加底线的是 annotation-round 加的字（你原话里没有）')
+const ADDED_TIP = bi('added by annotation-round: these words are not in your words', 'annotation-round 加的字：你原话里没有')
+const SOURCE_TIP = bi('source: where your words for this come from (a record on this page, or the conversation on that day)',
+                      'source：这句出自你的哪句原话（页面上的某条记录，或那天对话里说的）')
 const TOPIC_TIP = bi('topic: what this question is about', 'topic：这道题关于哪件事')
 const OPTION_TIP = bi('an option: click to pick it', '一个选项：点它就是选它')
 const ABOUT_TIP = bi('about: the problem this question asks about', 'about：这道题问的是哪个毛病')
@@ -184,6 +248,9 @@ const CHOICE_TIP: Record<Exclude<QuestionChoice, 'option'>, Bi> = {
   no: bi('no: this day should not be bought; then pick point or family', 'no：这天不该买；再点 point 或 family'),
   other: bi('other: should not be bought, but not for the problem asked about; write what it is in note',
             'other：不该买，但不是题里问的那个毛病；在 note 里写是什么'),
+  approve: bi('approve: write it into the 定义 as drafted', 'approve：照这稿写进定义'),
+  reject: bi('reject: do not write it; say what is off in note and annotation-round drafts again',
+               'reject：不写；在 note 里说哪里不对，annotation-round 照你的话重新起草'),
   drop: bi('drop: do not ask this any more', 'drop：不问了'),
   later: bi('later: put it aside for now (it goes to the to-dos with your note)', 'later：先放着（连同附的话进待办）'),
 }
@@ -268,6 +335,11 @@ const refs = computed<string[]>(() => {
 /* 选择题的选项:会话写的白话(.ann-btn.word:正常字体、浅灰底),一行一个,长的折行 */
 .opts { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; }
 .opt { max-width: 36em; text-align: left; white-space: normal; }
+/* 起草题:每一处一块,每条改动之间留一点空;会话加的字加底线(字仍是黑的,不靠颜色) */
+.part { display: flex; flex-direction: column; gap: 3px; padding: 3px 0; border-top: 1px solid var(--line-soft); }
+.piece { display: flex; flex-direction: column; gap: 2px; padding-left: 8px; }
+.at { align-self: flex-start; }
+.added { text-decoration: underline; text-decoration-style: double; text-underline-offset: 3px; }
 /* 行头、刚答那一行里的业务字只露一截,整句在答题那一格里 */
 .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note { min-width: 18em; }

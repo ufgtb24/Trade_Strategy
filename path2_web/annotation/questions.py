@@ -16,6 +16,7 @@
     各题型共有        {schema, id, pattern, type, created, machine, rank, round?, text?}
     buy(该不该买)另有 {symbol, date, unannotated, about?, recommendation?}
     选择题另有        {topic, options, recommendation, symbol?, date?},text 必有
+    draft(起草题)另有 {topic, parts, transcripts?}
 - schema:格式版本(SCHEMA);type:题型,buy 或一种选择题(见下面「选择题」),以后的题型往 TYPES 里加,并加它自己的
   字段;
 - created:摆题时刻(UTC,到秒);machine:摆题的机器;rank:要紧程度,1 最要紧,页面按 (rank, created, 题号) 排,
@@ -43,6 +44,12 @@
   白话,键按先后是 a、b、c(store.OPTION_KEYS);recommendation:推荐的那个选项的键(必有,spec §4.1「其余推荐项放
   第一」;页面上它排第一、标 rec);symbol、date:贴着的那张图(两个都带或都不带;带了页面上点开落到那张图的 compare、
   当前日竖线停在那天,不带就只答不落图)。选择题没有「不是这个毛病」(other):那是「该不该买」的题专有的。
+- 起草题(draft):会话照他的原话起草的定义改动,他点「好」才经写定义脚本写进定义(spec §2.5;path2_web/annotation/
+  draft.py)。topic:一句关于哪件事(如「你 12-14 说的『阶跃涨得特别猛的先站几天』写进定义」);parts:一处或几处
+  (同一次谈话里的几处合成一道题),每处改一个 pattern 定义或一个特征定义,形状见 draft.py「一处(part)存成什么」:
+  新句、被换掉的旧句、每处出处原话与标出的会话加的字都在里面;transcripts:摆题时核对话出处用的对话记录(本机路径),
+  写的时候再拿它们核一遍。没有图、没有选项:页面上答「好 / 不好」(approve / reject,推荐 approve,排第一),
+  可附一句话;不好的,会话照他附的话重新起草再摆一道。
 - 读的时候(read):格式版本比这份代码新、题型这份代码不认识、字段不对的文件逐个报进 problems,不妨碍读其余题:
   另一台机器的新代码摆了新题型,这台旧代码不会把它当成认识的题读错。
 
@@ -55,6 +62,8 @@ D14,接口):
   这条在侧栏里显示成反馈,他能照常改;
 - 选择题点了一个选项:一条回答记录(kind reply),value 为 choice、option 为那个选项的键(a / b / c),附的一句是
   note;读回(answers)时带上题里那个选项的原文(option_text),「他点的那个选项」以它为准;
+- 起草题点了「好 / 不好」:一条回答记录(kind reply),value 为 approve / reject,附的一句是 note;写定义脚本只认
+  approve;
 - 「不问了 / 先放着」(drop / later):一条回答记录(kind reply),value 为 drop / later,附的一句是 note;
 - 时刻与机器名不另存,取写它的那条操作(revs 里的引用 `<机器名>-<时刻>-<序号>#<第几条>`):时刻是那一批的时间戳
   (写入时取当前时刻与目录里已有最晚时刻 +1 毫秒中较晚的,正常就是墙钟),读回时截到秒。他后来在侧栏里改了那条
@@ -68,6 +77,8 @@ D14,接口):
 - answers(read_result, questions=None):每道题现在的作答 {(pattern, 题号): Answer};read_result 是
   store.read_annotations 的结果;给了 questions(read 读出的题)时,选择题的作答带上选项原文;
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
+- find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
+  要写的那一处(起草题里改这个定义的,且他点了「好」);
 - place(rounds_dir, pattern, question, machine=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 → Refused。
 """
 from __future__ import annotations
@@ -80,6 +91,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional
 
+from path2_web.annotation import draft
 from path2_web.annotation.store import OPTION_KEYS
 from path2_web.config import MACHINE_PATTERN
 from path2_web.data import TRAIN_END, check_symbol
@@ -89,13 +101,15 @@ DIR_NAME = "questions"
 SUFFIX = ".json"
 CHOICE_TYPES = ("reading", "supersession", "granularity", "placement", "cap", "collision", "orphan", "escalation",
                 "deferral", "fix", "chat")    # 选择题,字段相同、只是来源不同(模块说明「选择题」)
-TYPES = ("buy",) + CHOICE_TYPES
+DRAFT = "draft"                                # 起草题(模块说明「起草题」)
+TYPES = ("buy",) + CHOICE_TYPES + (DRAFT,)
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
 MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
 _CHOICE_KEYS = (("text", "topic", "options", "recommendation"), ("symbol", "date"))    # text 在选择题里必有
 _TYPE_KEYS = {"buy": (("symbol", "date", "unannotated"), ("about", "recommendation")),
-              **{t: _CHOICE_KEYS for t in CHOICE_TYPES}}
+              **{t: _CHOICE_KEYS for t in CHOICE_TYPES},
+              DRAFT: (("topic", "parts"), ("transcripts",))}
 _ID_RE = re.compile(rf"q-({MACHINE_PATTERN})-([1-9]\d*)")
 _FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.json")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -124,7 +138,8 @@ class Reading:
 
 @dataclass(frozen=True)
 class Answer:
-    """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice(回答记录);record 是那条记录的编号;
+    """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice / approve / reject(回答记录);record 是
+    那条记录的编号;
     kind:feedback / reply;scope:答 no 的范围 point / family(他后来拖成 range 的就是 range),其余为 None;
     other:答 no 时点了「不是这个毛病、是别的」;note:他附的一句(没附为 None);symbol、start、end:题带出的作答
     那条反馈的股票与起止;at:写它的时刻(UTC,到秒,如 2026-12-14T10:20:30Z);machine:写它的机器;also:同一道题
@@ -270,6 +285,9 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
     if q["type"] in CHOICE_TYPES:
         _choice_problems(q, out)
         return out
+    if q["type"] == DRAFT:
+        _draft_problems(q, out)
+        return out
     _chart_problems(q, out)                              # buy
     if not isinstance(q["unannotated"], bool):
         out.append("unannotated 应为 true / false")
@@ -312,6 +330,54 @@ def _choice_problems(q: Mapping, out: list) -> None:
         _chart_problems(q, out)
 
 
+def _strs(v, *, nonempty: bool = False) -> bool:
+    """v 是不是全是非空字符串的列表(nonempty:列表本身也不空)。"""
+    return isinstance(v, list) and (not nonempty or bool(v)) and all(isinstance(x, str) and x.strip() for x in v)
+
+
+def _draft_problems(q: Mapping, out: list) -> None:
+    """起草题自己的字段(模块说明「起草题」、draft.py「一处(part)存成什么」):只查形状。"""
+    if "transcripts" in q and not _strs(q["transcripts"], nonempty=True):
+        out.append("transcripts 应为非空的对话记录路径列表,没有就不带这个键")
+    parts = q["parts"]
+    if not isinstance(parts, list) or not parts or not all(isinstance(p, dict) for p in parts):
+        out.append("parts 应为非空数组,每处是一个对象")
+        return
+    required, optional = draft.PART_KEYS
+    for i, p in enumerate(parts, 1):
+        at = f"第 {i} 处"
+        missing, extra = [k for k in required if k not in p], sorted(set(p) - set(required) - set(optional))
+        if missing or extra:
+            out.append(f"{at}缺少 {missing},多出 {extra}")
+            continue
+        if p["target"] not in draft.TARGETS:
+            out.append(f"{at}的 target 应为 {' / '.join(draft.TARGETS)},实为 {p['target']!r}")
+            continue
+        if not (isinstance(p["name"], str) and p["name"].strip()):
+            out.append(f"{at}的 name 应为非空字符串")
+        if not isinstance(p["base"], str) or not (isinstance(p["definition"], str) and p["definition"].strip()):
+            out.append(f"{at}的 base 应为字符串、definition 应为非空字符串")
+        is_pattern = p["target"] == draft.PATTERN
+        if is_pattern and "feature" in p:
+            out.append(f"{at}改 pattern 定义,不带 feature")
+        if not is_pattern and ("feature" not in p or not (p["feature"] is None or isinstance(p["feature"], str))):
+            out.append(f"{at}改特征定义,feature 应为特征编号(新建为 null)")
+        for key in ("sources", "added"):
+            if key in p and (not is_pattern or not _strs(p[key])):
+                out.append(f"{at}的 {key} 只在 pattern 定义上,是字符串列表")
+        pieces = p["pieces"]
+        if not isinstance(pieces, list) or not pieces:
+            out.append(f"{at}的 pieces 应为非空数组")
+            continue
+        for k, piece in enumerate(pieces, 1):
+            bad = not isinstance(piece, dict) or set(piece) - set(draft.PIECE_KEYS) \
+                or not ({"old", "new"} & set(piece)) \
+                or any(not (isinstance(piece[x], str) and piece[x]) for x in ("at", "old", "new") if x in piece) \
+                or any(not _strs(piece[x]) for x in ("sources", "added") if x in piece)
+            if bad:
+                out.append(f"{at}第 {k} 条改动应为 {{at?, old?, new?, sources?, added?}},old、new 至少一个")
+
+
 def option_text(q: Mapping, key: Optional[str]) -> Optional[str]:
     """选择题 q 里键为 key 的那个选项的原文;q 不是选择题或没有这个选项为 None。"""
     if q.get("type") not in CHOICE_TYPES or key not in OPTION_KEYS:
@@ -348,6 +414,46 @@ def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
         last = xs[-1]
         out[key] = Answer(**{**last.__dict__, "also": tuple(a.record for a in xs[:-1])})
     return out
+
+
+def find(rounds_dir: Path, qid: str) -> dict:
+    """按题号找一道题(各 pattern 的都找);找不到、读不出 → Refused。"""
+    reading = read(rounds_dir)
+    found = [q for q in reading.questions if q["id"] == qid]
+    if found:
+        return found[0]
+    bad = [p for p in reading.problems if qid in p]
+    raise Refused(bad or [f"轮次目录 {rounds_dir} 里没有题 {qid}"])
+
+
+def unapproved(read_result: Mapping, q: Mapping) -> Optional[str]:
+    """起草题 q 还不能照着写的原因:他点了「好」(approve)为 None,否则一句(还没答、点了不好、不问了、先放着)。"""
+    if q.get("type") != DRAFT:
+        return f"{q.get('id')} 不是起草题"
+    a = answers(read_result, [dict(q)]).get((q["pattern"], q["id"]))
+    if a is None:
+        return f"起草题 {q['id']} 他还没答"
+    if a.value != "approve":
+        said = {"reject": "不好", "drop": "不问了", "later": "先放着"}.get(a.value, a.value)
+        return f"起草题 {q['id']} 他点的是「{said}」" + (f"，附话「{a.note}」" if a.note else "")
+    return None
+
+
+def draft_part(rounds_dir: Path, qid: str, read_result: Mapping, target: "draft.Target") -> tuple[dict, dict]:
+    """写定义脚本要写的那一处:题号 qid 的起草题里改 target 的那一处,且他点了「好」。返回 (题, 那一处);题不在、不是
+    起草题、没有这一处、他没点「好」 → Refused。"""
+    q = find(rounds_dir, qid)
+    if q["type"] != DRAFT:
+        raise Refused([f"{qid} 不是起草题（是 {q['type']}）"])
+    hits = [p for p in q["parts"] if draft.part_target(p).kind == target.kind and (
+        p["name"] == target.name if target.kind == draft.PATTERN or target.feature is None
+        else p.get("feature") == target.feature)]
+    if not hits:
+        raise Refused([f"起草题 {qid} 里没有改这个定义的一处（题里的：{'、'.join(p['name'] for p in q['parts'])}）"])
+    why = unapproved(read_result, q)
+    if why is not None:
+        raise Refused([why])
+    return q, hits[0]
 
 
 def unanswered(questions: list[dict], answered: Mapping) -> list[dict]:

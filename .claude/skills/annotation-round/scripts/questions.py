@@ -6,6 +6,8 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
                          [--about 题问的毛病] [--text 题干补一句] [--rank N] [--round R]
     uv run python $P place <pattern> --type <选择题的来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项
                          [--option 选项] --recommendation a|b|c [--symbol S --date YYYY-MM-DD] [--rank N] [--round R]
+    uv run python $P place <pattern> --type draft --draft 起草.yaml [--transcript 对话记录.jsonl …] [--text 补一句]
+                         [--rank N] [--round R]
     uv run python $P open    <pattern> [--json]
     uv run python $P answers <pattern> [--json]
 
@@ -17,10 +19,21 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     escalation / deferral / fix / chat,各是什么见模块说明「选择题」):--topic 一句关于哪件事,--text 题干,
     --option 照先后给两三个选项(键依次是 a、b、c),--recommendation 推荐的那个选项的键;--symbol 与 --date
     一起给就贴着那张图,不给就是不带图的题;
+  · --type draft:起草题(写进定义之前摆给他看,他点「好」才写;模块说明「起草题」)。--draft 是一份 YAML:
+        topic: 一句关于哪件事
+        parts:                      # 同一次谈话里的几处合成一道题,每处改一个定义
+          - pattern: <pattern 名>   # 改 pattern 定义;或 feature: <特征名或编号>;或 new_feature: <他说过的名字>
+            file: <新定义全文所在的文本文件>
+            sources: ['对话 2026-12-14「原话」', 'f-pc-107「原话」']   # 只给 pattern 定义:新句的出处
+            added: ['几天之内']     # 只给 pattern 定义:原话里没有、会话加的字
+    特征定义的出处、会话加写在定义里那一条下面(「出处：」「会话加：」两种行)。摆之前每一处先过规则二
+    (path2_web/annotation/draft.py:出处逐字找得到、他没说过的字都标了会话加,特征定义另过格式、挂出处与定义的锁),
+    不过就不摆。--transcript 是核「对话 <日期>「原话」」出处的对话记录(可给几次;这次对话的记录自动带上),
+    摆下的题记着它们,写的时候再核一遍。
   · --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json),两轮之间摆的不带。
 - open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。
 - answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
-  (连同选项原文)、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
+  (连同选项原文)、起草题的好 / 不好、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
   改过,这里读的是现在的样子。
 - --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答}])。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds,与页面后端同一份)、--annotation-dir
@@ -53,6 +66,10 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--topic", help="选择题:一句关于哪件事")
     p.add_argument("--option", action="append", help="选择题:一个选项(照先后给两三次,键依次是 a、b、c)")
     p.add_argument("--text", help="题干(该不该买是补一句,选择题必有)")
+    p.add_argument("--draft", help="起草题:写着各处改动的 YAML(见上)")
+    p.add_argument("--transcript", action="append", default=[], help="起草题:核对话出处的对话记录(可给几次)")
+    p.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
+                   help="起草题:核「账本 …」出处时直接给某个 pattern 的 mapping 文件(试跑用)")
     p.add_argument("--rank", type=int, default=1, help="要紧程度,1 最要紧")
     p.add_argument("--round", help="哪一轮摆的(round 文件名去掉 .json)")
     for name, help_ in (("open", "列还没答的题"), ("answers", "读回已答的题")):
@@ -64,7 +81,8 @@ def _parser() -> argparse.ArgumentParser:
 
 _TYPE_NAME = {"buy": "该不该买", "reading": "读法", "supersession": "盖掉还是两句都留", "granularity": "粒度",
               "placement": "挂哪个特征", "cap": "上限那层意思", "collision": "和正样本相撞", "orphan": "没去处的反馈",
-              "escalation": "连着两轮还在买", "deferral": "第二次挪出去", "fix": "修工具转的", "chat": "会话里问过没答的"}
+              "escalation": "连着两轮还在买", "deferral": "第二次挪出去", "fix": "修工具转的", "chat": "会话里问过没答的",
+              "draft": "起草"}
 
 
 def _head(q: dict) -> str:
@@ -84,6 +102,10 @@ def _show(q: dict) -> str:
             bits.append(f"问「{q['about']}」")
         if "text" in q:
             bits.append(f"「{q['text']}」")
+    elif q["type"] == "draft":
+        bits.append(f"关于「{q['topic']}」")
+        bits += [f"{'pattern' if p['target'] == 'pattern' else '特征'}「{p['name']}」{len(p['pieces'])} 处改动"
+                 for p in q["parts"]]
     else:
         from path2_web.annotation.store import OPTION_KEYS
         bits.append(f"关于「{q['topic']}」")
@@ -93,7 +115,8 @@ def _show(q: dict) -> str:
     return "  ".join(bits)
 
 
-_VALUE = {"yes": "是（该买）", "no": "不是（不该买）", "drop": "不问了", "later": "先放着", "choice": "选了"}
+_VALUE = {"yes": "是（该买）", "no": "不是（不该买）", "drop": "不问了", "later": "先放着", "choice": "选了",
+          "approve": "好（照这稿写）", "reject": "不好"}
 _SCOPE = {"point": "这一天", "family": "这一族", "range": "一段"}
 
 
@@ -111,6 +134,67 @@ def _show_answer(q: dict, a) -> str:
     return out
 
 
+def _draft_parts(spec: dict, state: dict) -> list[dict]:
+    """--draft 那份 YAML 里的各处,照现在的标注起草(draft.build_part);写法不对 → draft.Refused。"""
+    from path2_web.annotation import draft
+    parts = spec.get("parts")
+    if not isinstance(parts, list) or not parts:
+        raise draft.Refused(["parts 应为非空列表,每处一个定义"])
+    out = []
+    for i, p in enumerate(parts, 1):
+        keys = [k for k in ("pattern", "feature", "new_feature") if k in (p or {})]
+        extra = sorted(set(p or {}) - {"pattern", "feature", "new_feature", "file", "sources", "added"})
+        if len(keys) != 1 or "file" not in p or extra:
+            raise draft.Refused([f"第 {i} 处要写 pattern / feature / new_feature 之一和 file(多出 {extra})"])
+        kind = "pattern" if keys[0] == "pattern" else "feature"
+        target = draft.resolve(state, kind, str(p[keys[0]]), new=keys[0] == "new_feature")
+        text = Path(p["file"]).read_text(encoding="utf-8")
+        out.append(draft.build_part(state, target, text, sources=p.get("sources") or (), added=p.get("added") or ()))
+    return out
+
+
+def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
+    """摆一道起草题:各处先过规则二,过了才摆(模块说明 place 的 --type draft)。"""
+    import yaml
+    from path2_web.annotation import draft
+    from path2_web.annotation.store import read_annotations
+    from path2_web.config import machine_name, with_annotation_dir
+    if a.annotation_dir is not None:
+        cfg = with_annotation_dir(cfg, a.annotation_dir)
+    if not a.draft:
+        print("没摆：起草题要给 --draft（写着各处改动的 YAML）")
+        return 1
+    try:
+        spec = yaml.safe_load(Path(a.draft).read_text(encoding="utf-8")) or {}
+        r = read_annotations(cfg)
+        parts = _draft_parts(spec, r["state"])
+        transcripts = draft.transcripts_for(None, [Path(t).resolve() for t in a.transcript])
+        problems = [f"「{p['name']}」：{why}" for p in parts
+                    for why in draft.problems(p, r["state"], history=r["name_history"]["by_name"],
+                                              ledger=draft.ledger_rows(a.mapping), transcripts=transcripts)]
+        if problems:
+            raise draft.Refused(problems)
+    except (OSError, yaml.YAMLError) as e:
+        print(f"没摆：{e}")
+        return 1
+    except draft.Refused as e:
+        print("没摆：" + "；".join(e.reasons))
+        return 1
+    q = {"type": "draft", "rank": a.rank, "topic": spec.get("topic"), "parts": parts}
+    if transcripts:
+        q["transcripts"] = [str(t) for t in transcripts]
+    for key in ("text", "round"):
+        if getattr(a, key) is not None:
+            q[key] = getattr(a, key)
+    try:
+        made = Q.place(rounds, a.pattern, q, machine=machine_name(cfg))
+    except Q.Refused as e:
+        print("没摆：" + "；".join(e.reasons))
+        return 1
+    print(f"摆好了：{_show(made)}")
+    return 0
+
+
 def main(argv=None) -> int:
     """命令行入口。轮次目录缺省按本脚本所在的仓库取,不随当前目录变。"""
     a = _parser().parse_args(argv)
@@ -121,6 +205,8 @@ def main(argv=None) -> int:
     from path2_web.config import load_config, rounds_dir, with_annotation_dir
     cfg = load_config()
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
+    if a.cmd == "place" and a.type == "draft":
+        return _place_draft(a, cfg, rounds, Q)
     if a.cmd == "place":
         from path2_web.config import machine_name
         q = {"type": a.type, "rank": a.rank}
