@@ -901,7 +901,7 @@ def test_freeze_script_reads_only_the_redirected_annotation_dir(env, tmp_path, m
     rnd = json.loads(env.round().read_text(encoding="utf-8"))
     assert rnd["pattern"] == "q" and rnd["snapshot"]["samples"] == ["s-pc-1"] and rnd["snapshot"]["seen"] == {"pc": 1}
     assert _listing(env.adir) == real_before
-    skill, session = rnd["code"]["skill"], rnd["code"]["session"]
+    skill, session = rnd["code_version"]["skill"], rnd["code_version"]["session"]
     assert skill["dir"] == ".claude/skills/annotation-round" and session["dir"] == "path2_web"
     assert all(len(part["commit"]) == 40 and isinstance(part["dirty"], list) for part in (skill, session))
 
@@ -922,7 +922,8 @@ def test_freeze_script_without_the_option_is_unchanged(tmp_path, monkeypatch, ca
     assert _script("freeze").main(["p", str(tmp_path / "r.json")]) == 0
     ((args, kw),) = got
     assert args == ("p", str(tmp_path / "r.json")) and kw["cfg"] is None and kw["no_app"] is False
-    assert set(kw["code"]) == {"skill", "session"} and kw["code"]["skill"]["dir"] == ".claude/skills/annotation-round"
+    version = kw["code_version"]
+    assert set(version) == {"skill", "session"} and version["skill"]["dir"] == ".claude/skills/annotation-round"
 
 
 def test_pool_sample_cli_records_answer(tmp_path, capsys):

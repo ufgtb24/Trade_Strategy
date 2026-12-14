@@ -7,8 +7,8 @@
 做的事:用改之前的 app 把要看的股票全跑一遍、存进 round 文件 <R>(revision.start_round,它的各种拦截照旧);
 把 mapping.yaml 原样存成 <R 去掉 .json>.mapping-before.yaml;把新快照写进会话段(只换 snapshot 那一块);
 再核对除快照那一块外逐字没变,不过就用原样恢复。--no-app 时只定格、不写 mapping。
-round 文件里另记定格时 skill 目录与会话侧代码各自的提交号和没提交的文件(code 键,见
-path2_web/annotation/code_version.py),重放据此取当时的代码。
+round 文件里另记定格时 skill 目录与会话侧代码各自的提交号,和它们所在工作目录里没提交的文件(code_version 键,
+见 path2_web/annotation/code_version.py)。
 
 --annotation-dir 给重放与修的运行用,平时一轮不带:这一次读的标注改成那个目录(标注副本),配置里的标注目录
 碰都不碰;相对路径按当前目录解析,目录不存在就不定格,不回落到配置里那份。它只改指标注:mapping.yaml 照旧写
@@ -42,12 +42,13 @@ def main(argv=None) -> int:
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:
         sys.path.insert(0, str(root))
-    from path2_web.annotation.code_version import round_code
+    from path2_web.annotation.code_version import round_code_version
     from path2_web.annotation.ledger import freeze_round
     from path2_web.config import load_config, with_annotation_dir
     try:
         cfg = None if a.annotation_dir is None else with_annotation_dir(load_config(), a.annotation_dir)
-        _rnd, msg = freeze_round(a.pattern, a.round, no_app=a.no_app, cfg=cfg, code=round_code(SKILL_DIR))
+        _rnd, msg = freeze_round(a.pattern, a.round, no_app=a.no_app, cfg=cfg,
+                                 code_version=round_code_version(SKILL_DIR))
         print(msg)
         code = 0
     except (ValueError, OSError, yaml.YAMLError) as e:     # LedgerError 是 ValueError;FileExistsError 是 OSError
