@@ -1,0 +1,15416 @@
+{
+"RF00": {
+"phs": [
+"四条要求",
+"页面和报告却显示改好了",
+"没有任何地方提醒"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 39,
+"ph": [
+"四条要求"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 262,
+"ph": [
+"四条要求"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 264,
+"ph": [
+"没有任何地方提醒"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 373,
+"ph": [
+"四条要求"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 657,
+"ph": [
+"四条要求"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 635,
+"ph": [
+"四条要求"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+}
+]
+},
+"RF01": {
+"phs": [
+"每一句都有去处",
+"无声地丢了",
+"把握程度"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1168,
+"ph": [
+"每一句都有去处"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 264,
+"ph": [
+"把握程度"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 291,
+"ph": [
+"把握程度"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 567,
+"ph": [
+"把握程度"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 658,
+"ph": [
+"把握程度"
+],
+"lm": true,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 297,
+"ph": [
+"每一句都有去处"
+],
+"lm": false,
+"near": false,
+"hl": 294,
+"hm": false,
+"ht": "### 10. 范围：会话读哪些、哪张清单"
+},
+{
+"f": "FU",
+"ln": 303,
+"ph": [
+"每一句都有去处"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 312,
+"ph": [
+"每一句都有去处"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 322,
+"ph": [
+"每一句都有去处"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 451,
+"ph": [
+"每一句都有去处"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 563,
+"ph": [
+"每一句都有去处"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 567,
+"ph": [
+"每一句都有去处"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"RF02a": {
+"phs": [
+"逐行标了行号",
+"逐句想好去处"
+],
+"hits": []
+},
+"RF02b": {
+"phs": [
+"@covers",
+"一行里有两层",
+"各写一句去处",
+"逐行查有没有去处"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 647,
+"ph": [
+"@covers"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"RF02c": {
+"phs": [
+"这一版按清单做了什么",
+"照清单逐条写",
+"按清单做了什么"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1172,
+"ph": [
+"这一版按清单做了什么",
+"按清单做了什么"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+}
+]
+},
+"RF02d": {
+"phs": [
+"not_worth",
+"是理由，不译成条件",
+"不译成条件"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1118,
+"ph": [
+"not_worth"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1119,
+"ph": [
+"not_worth"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1462,
+"ph": [
+"not_worth"
+],
+"lm": true,
+"near": false,
+"hl": 1449,
+"hm": false,
+"ht": "## 11. 未决"
+},
+{
+"f": "FAC",
+"ln": 378,
+"ph": [
+"不译成条件"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+}
+]
+},
+"RF03": {
+"phs": [
+"正样本 note",
+"脚本眼下",
+"只逐行查旧反馈",
+"盲看作答"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 42,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 31,
+"hm": false,
+"ht": "### 1.2 数据"
+},
+{
+"f": "AP2",
+"ln": 204,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": true,
+"hl": 200,
+"hm": true,
+"ht": "### 1.12 反馈迭代的职责范围与页面引导（11-09 定）"
+},
+{
+"f": "AP2",
+"ln": 975,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 971,
+"hm": false,
+"ht": "### 6.9 版本"
+},
+{
+"f": "AP2",
+"ln": 1018,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 1009,
+"hm": false,
+"ht": "### 6.12 红线检查（cc 默认）"
+},
+{
+"f": "AP2",
+"ln": 1082,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"正样本 note"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1137,
+"ph": [
+"正样本 note",
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"正样本 note"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1159,
+"ph": [
+"盲看作答"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1162,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 30,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 98,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 164,
+"ph": [
+"正样本 note",
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 174,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 182,
+"ph": [
+"正样本 note",
+"盲看作答"
+],
+"lm": false,
+"near": true,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 229,
+"ph": [
+"正样本 note",
+"盲看作答"
+],
+"lm": false,
+"near": true,
+"hl": 229,
+"hm": false,
+"ht": "### 8. 正样本 note 与盲看作答"
+},
+{
+"f": "FAC",
+"ln": 231,
+"ph": [
+"正样本 note"
+],
+"lm": true,
+"near": false,
+"hl": 229,
+"hm": false,
+"ht": "### 8. 正样本 note 与盲看作答"
+},
+{
+"f": "FAC",
+"ln": 232,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": true,
+"hl": 229,
+"hm": false,
+"ht": "### 8. 正样本 note 与盲看作答"
+},
+{
+"f": "FAC",
+"ln": 233,
+"ph": [
+"正样本 note"
+],
+"lm": false,
+"near": true,
+"hl": 229,
+"hm": false,
+"ht": "### 8. 正样本 note 与盲看作答"
+},
+{
+"f": "FAC",
+"ln": 319,
+"ph": [
+"正样本 note"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 392,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": true,
+"hl": 386,
+"hm": false,
+"ht": "### 14. 动到用户已有的东西（`owned`，上线时在交付说明里告诉用户）"
+},
+{
+"f": "FAC",
+"ln": 408,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 427,
+"ph": [
+"正样本 note"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 466,
+"ph": [
+"正样本 note"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 637,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 638,
+"ph": [
+"正样本 note"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 690,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": true,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 699,
+"ph": [
+"正样本 note"
+],
+"lm": false,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 720,
+"ph": [
+"盲看作答"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"RF04a": {
+"phs": [
+"主动引用和自动匹配",
+"退出的字",
+"自动匹配关着"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 185,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 192,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 580,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 557,
+"hm": false,
+"ht": "### 5.4 画框与词表"
+},
+{
+"f": "AP2",
+"ln": 621,
+"ph": [
+"退出的字"
+],
+"lm": false,
+"near": false,
+"hl": 613,
+"hm": false,
+"ht": "### 5.6 归组与 pattern 页（还没有 app 时，含 M9）"
+},
+{
+"f": "AP2",
+"ln": 1048,
+"ph": [
+"退出的字"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1049,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1071,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1106,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1115,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 32,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": true,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 154,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 194,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": true,
+"hl": 189,
+"hm": false,
+"ht": "### 4. 主动引用与共享的行"
+},
+{
+"f": "FAC",
+"ln": 204,
+"ph": [
+"退出的字"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 317,
+"ph": [
+"退出的字"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 325,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FU",
+"ln": 11,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": true,
+"hl": 1,
+"hm": false,
+"ht": "# 原子并入特征：画框和写反馈说同一套特征——规格"
+},
+{
+"f": "FU",
+"ln": 32,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 27,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FU",
+"ln": 44,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 27,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FU",
+"ln": 84,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 111,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 179,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 157,
+"hm": false,
+"ht": "### 2. 引用：三种状态与认法"
+},
+{
+"f": "FU",
+"ln": 219,
+"ph": [
+"自动匹配关着"
+],
+"lm": true,
+"near": false,
+"hl": 213,
+"hm": false,
+"ht": "### 4. 退出"
+},
+{
+"f": "FU",
+"ln": 264,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 8. 页面各处改成按特征"
+},
+{
+"f": "FU",
+"ln": 267,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 8. 页面各处改成按特征"
+},
+{
+"f": "FU",
+"ln": 296,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 294,
+"hm": false,
+"ht": "### 10. 范围：会话读哪些、哪张清单"
+},
+{
+"f": "FU",
+"ln": 332,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 328,
+"hm": false,
+"ht": "### 12. 怎么落成自动检查"
+},
+{
+"f": "FU",
+"ln": 334,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 328,
+"hm": false,
+"ht": "### 12. 怎么落成自动检查"
+},
+{
+"f": "FU",
+"ln": 359,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 410,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": true,
+"hl": 407,
+"hm": false,
+"ht": "### 15. 用户要学的"
+},
+{
+"f": "FU",
+"ln": 546,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 567,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 604,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 610,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 631,
+"ph": [
+"主动引用和自动匹配"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 674,
+"ph": [
+"自动匹配关着"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+}
+]
+},
+"RF04b": {
+"phs": [
+"不自己加引用",
+"没算成引用它",
+"企稳"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"不自己加引用"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"不自己加引用",
+"没算成引用它"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1205,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 1198,
+"hm": false,
+"ht": "### V-S1 第一段验证：标注格式装不装得下、能不能照标注翻出 app"
+},
+{
+"f": "FAC",
+"ln": 265,
+"ph": [
+"不自己加引用"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 320,
+"ph": [
+"没算成引用它"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FU",
+"ln": 113,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 151,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": true,
+"hl": 147,
+"hm": false,
+"ht": "### 1. 特征收什么、身份靠什么"
+},
+{
+"f": "FU",
+"ln": 181,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": true,
+"hl": 157,
+"hm": false,
+"ht": "### 2. 引用：三种状态与认法"
+},
+{
+"f": "FU",
+"ln": 248,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 317,
+"ph": [
+"没算成引用它"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 333,
+"ph": [
+"没算成引用它"
+],
+"lm": false,
+"near": false,
+"hl": 328,
+"hm": false,
+"ht": "### 12. 怎么落成自动检查"
+},
+{
+"f": "FU",
+"ln": 351,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 357,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": true,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 358,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 371,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 373,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 374,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 376,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 451,
+"ph": [
+"没算成引用它"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 557,
+"ph": [
+"没算成引用它"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 604,
+"ph": [
+"不自己加引用"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 711,
+"ph": [
+"企稳"
+],
+"lm": false,
+"near": false,
+"hl": 698,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"RF04c": {
+"phs": [
+"最长名字",
+"不是在说它",
+"不自己把它从引用里拿掉"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 185,
+"ph": [
+"最长名字"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1071,
+"ph": [
+"最长名字"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 152,
+"ph": [
+"最长名字"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FU",
+"ln": 163,
+"ph": [
+"最长名字"
+],
+"lm": false,
+"near": false,
+"hl": 157,
+"hm": false,
+"ht": "### 2. 引用：三种状态与认法"
+},
+{
+"f": "FU",
+"ln": 309,
+"ph": [
+"最长名字"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 604,
+"ph": [
+"最长名字"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+}
+]
+},
+"RF05": {
+"phs": [
+"记录种类",
+"默认读法",
+"进哪种次数"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 194,
+"ph": [
+"默认读法"
+],
+"lm": true,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"记录种类"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 458,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 272,
+"ph": [
+"记录种类",
+"默认读法"
+],
+"lm": false,
+"near": false,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 274,
+"ph": [
+"进哪种次数"
+],
+"lm": false,
+"near": false,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 283,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": false,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 307,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 308,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 335,
+"ph": [
+"记录种类",
+"默认读法"
+],
+"lm": false,
+"near": false,
+"hl": 328,
+"hm": false,
+"ht": "### 12. 怎么落成自动检查"
+},
+{
+"f": "FU",
+"ln": 435,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 447,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 506,
+"ph": [
+"记录种类"
+],
+"lm": false,
+"near": false,
+"hl": 461,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 507,
+"ph": [
+"默认读法"
+],
+"lm": false,
+"near": false,
+"hl": 461,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"RF05b": {
+"phs": [
+"negative sample 原话",
+"盲看标记原话",
+"不设默认"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"盲看标记原话"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"negative sample 原话"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FU",
+"ln": 559,
+"ph": [
+"不设默认"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"RF06": {
+"phs": [
+"三种次数",
+"互不相加",
+"扣掉"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"三种次数"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"三种次数"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"三种次数"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 265,
+"ph": [
+"三种次数",
+"互不相加"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"三种次数"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FU",
+"ln": 43,
+"ph": [
+"三种次数",
+"互不相加"
+],
+"lm": false,
+"near": false,
+"hl": 27,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FU",
+"ln": 284,
+"ph": [
+"三种次数",
+"互不相加"
+],
+"lm": false,
+"near": false,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 412,
+"ph": [
+"三种次数"
+],
+"lm": false,
+"near": false,
+"hl": 407,
+"hm": false,
+"ht": "### 15. 用户要学的"
+},
+{
+"f": "FU",
+"ln": 448,
+"ph": [
+"三种次数",
+"互不相加"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 585,
+"ph": [
+"互不相加"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+}
+]
+},
+"RF07": {
+"phs": [
+"引用外面的字",
+"读成了什么",
+"读反了",
+"否定、程度、假设"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 577,
+"ph": [
+"引用外面的字"
+],
+"lm": false,
+"near": true,
+"hl": 557,
+"hm": false,
+"ht": "### 5.4 画框与词表"
+},
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"读成了什么",
+"否定、程度、假设"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 227,
+"ph": [
+"引用外面的字"
+],
+"lm": false,
+"near": false,
+"hl": 223,
+"hm": false,
+"ht": "### 7. 侧栏 `feedback` 页"
+},
+{
+"f": "FAC",
+"ln": 265,
+"ph": [
+"否定、程度、假设"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"读成了什么",
+"否定、程度、假设"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FU",
+"ln": 24,
+"ph": [
+"读反了"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 43,
+"ph": [
+"读成了什么",
+"否定、程度、假设"
+],
+"lm": false,
+"near": false,
+"hl": 27,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FU",
+"ln": 92,
+"ph": [
+"引用外面的字"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 112,
+"ph": [
+"读反了"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 242,
+"ph": [
+"引用外面的字"
+],
+"lm": false,
+"near": true,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 286,
+"ph": [
+"引用外面的字",
+"读反了"
+],
+"lm": false,
+"near": true,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 316,
+"ph": [
+"读成了什么",
+"否定、程度、假设"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 466,
+"ph": [
+"引用外面的字"
+],
+"lm": false,
+"near": false,
+"hl": 461,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 604,
+"ph": [
+"读成了什么",
+"否定、程度、假设"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+}
+]
+},
+"RF08": {
+"phs": [
+"标的字里面",
+"不稳定",
+"你不合"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 192,
+"ph": [
+"不稳定"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1137,
+"ph": [
+"不稳定"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 160,
+"ph": [
+"不稳定"
+],
+"lm": true,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FU",
+"ln": 31,
+"ph": [
+"不稳定"
+],
+"lm": false,
+"near": false,
+"hl": 27,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FU",
+"ln": 54,
+"ph": [
+"不稳定"
+],
+"lm": true,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 56,
+"ph": [
+"不稳定"
+],
+"lm": false,
+"near": true,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 86,
+"ph": [
+"不稳定"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 150,
+"ph": [
+"不稳定"
+],
+"lm": true,
+"near": false,
+"hl": 147,
+"hm": false,
+"ht": "### 1. 特征收什么、身份靠什么"
+},
+{
+"f": "FU",
+"ln": 183,
+"ph": [
+"不稳定"
+],
+"lm": true,
+"near": false,
+"hl": 157,
+"hm": false,
+"ht": "### 2. 引用：三种状态与认法"
+},
+{
+"f": "FU",
+"ln": 256,
+"ph": [
+"不稳定"
+],
+"lm": false,
+"near": false,
+"hl": 254,
+"hm": false,
+"ht": "### 7. 看得见已有的；提示列表"
+},
+{
+"f": "FU",
+"ln": 290,
+"ph": [
+"不稳定"
+],
+"lm": true,
+"near": true,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 291,
+"ph": [
+"不稳定"
+],
+"lm": true,
+"near": true,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 355,
+"ph": [
+"不稳定"
+],
+"lm": true,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 356,
+"ph": [
+"不稳定"
+],
+"lm": false,
+"near": true,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 585,
+"ph": [
+"不稳定"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+}
+]
+},
+"RF09": {
+"phs": [
+"照定义读",
+"会话加",
+"他定的意思只来自"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1175,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 19,
+"ph": [
+"会话加"
+],
+"lm": false,
+"near": false,
+"hl": 12,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FAC",
+"ln": 102,
+"ph": [
+"会话加"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 238,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": true,
+"hl": 235,
+"hm": false,
+"ht": "### 9. 特征定义：能改、会话能代写"
+},
+{
+"f": "FAC",
+"ln": 239,
+"ph": [
+"会话加"
+],
+"lm": false,
+"near": true,
+"hl": 235,
+"hm": false,
+"ht": "### 9. 特征定义：能改、会话能代写"
+},
+{
+"f": "FAC",
+"ln": 240,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": true,
+"hl": 235,
+"hm": false,
+"ht": "### 9. 特征定义：能改、会话能代写"
+},
+{
+"f": "FAC",
+"ln": 250,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 313,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 352,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 361,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 379,
+"ph": [
+"会话加"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 583,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 612,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 628,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 651,
+"ph": [
+"会话加"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 675,
+"ph": [
+"会话加"
+],
+"lm": true,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FU",
+"ln": 288,
+"ph": [
+"照定义读"
+],
+"lm": true,
+"near": true,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+}
+]
+},
+"RF10": {
+"phs": [
+"没写定义的特征",
+"补定义",
+"没接上的主动引用"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"没写定义的特征"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"没接上的主动引用"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 265,
+"ph": [
+"没写定义的特征"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"没接上的主动引用"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 317,
+"ph": [
+"没接上的主动引用"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FU",
+"ln": 118,
+"ph": [
+"没写定义的特征"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 288,
+"ph": [
+"补定义"
+],
+"lm": true,
+"near": true,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 321,
+"ph": [
+"没写定义的特征"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+}
+]
+},
+"RF11": {
+"phs": [
+"两种对不上",
+"补画",
+"例图（不算）",
+"不选边"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 359,
+"ph": [
+"补画"
+],
+"lm": false,
+"near": true,
+"hl": 341,
+"hm": false,
+"ht": "## 3. 用户故事"
+},
+{
+"f": "AP2",
+"ln": 600,
+"ph": [
+"补画"
+],
+"lm": false,
+"near": false,
+"hl": 586,
+"hm": false,
+"ht": "### 5.5 样本与成员框（含 M12）"
+},
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"两种对不上"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"两种对不上"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"两种对不上"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"两种对不上"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"两种对不上"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FU",
+"ln": 24,
+"ph": [
+"例图（不算）"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 117,
+"ph": [
+"补画"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 287,
+"ph": [
+"补画"
+],
+"lm": false,
+"near": true,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 318,
+"ph": [
+"两种对不上"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 557,
+"ph": [
+"两种对不上"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"RF12": {
+"phs": [
+"不进特征名",
+"must_not",
+"不该有 X"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 165,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": true,
+"hl": 152,
+"hm": true,
+"ht": "### 1.9 还开着的票怎么处理（批准本节，就是批准这张表）"
+},
+{
+"f": "AP2",
+"ln": 781,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": false,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+},
+{
+"f": "AP2",
+"ln": 790,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": true,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+},
+{
+"f": "AP2",
+"ln": 796,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": false,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+},
+{
+"f": "AP2",
+"ln": 799,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": false,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+},
+{
+"f": "AP2",
+"ln": 802,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": false,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+},
+{
+"f": "AP2",
+"ln": 824,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": true,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 837,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 850,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 892,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": false,
+"hl": 871,
+"hm": false,
+"ht": "### 6.4 量特征（票 05，M4）"
+},
+{
+"f": "FU",
+"ln": 708,
+"ph": [
+"must_not"
+],
+"lm": false,
+"near": false,
+"hl": 698,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"RF13": {
+"phs": [
+"没定过后果",
+"坐实派发",
+"慢慢阴跌"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"坐实派发"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 22,
+"ph": [
+"坐实派发"
+],
+"lm": false,
+"near": false,
+"hl": 12,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FAC",
+"ln": 39,
+"ph": [
+"没定过后果"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 264,
+"ph": [
+"坐实派发"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 265,
+"ph": [
+"没定过后果"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 321,
+"ph": [
+"坐实派发"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 341,
+"ph": [
+"坐实派发"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 379,
+"ph": [
+"坐实派发",
+"慢慢阴跌"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 461,
+"ph": [
+"坐实派发"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 658,
+"ph": [
+"坐实派发"
+],
+"lm": true,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"RF14": {
+"phs": [
+"照他的读",
+"链接的两头",
+"按哪种切法量",
+"不用容差"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1380,
+"ph": [
+"不用容差"
+],
+"lm": false,
+"near": false,
+"hl": 1360,
+"hm": false,
+"ht": "## 10. cc 默认（detail 与 owned 类，用起来再调）"
+},
+{
+"f": "FAC",
+"ln": 266,
+"ph": [
+"按哪种切法量",
+"不用容差"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 340,
+"ph": [
+"按哪种切法量",
+"不用容差"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+}
+]
+},
+"RF15": {
+"phs": [
+"照字面当真",
+"复述",
+"回忆"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1206,
+"ph": [
+"复述"
+],
+"lm": false,
+"near": false,
+"hl": 1198,
+"hm": false,
+"ht": "### V-S1 第一段验证：标注格式装不装得下、能不能照标注翻出 app"
+},
+{
+"f": "FAC",
+"ln": 39,
+"ph": [
+"照字面当真"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 109,
+"ph": [
+"复述",
+"回忆"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 122,
+"ph": [
+"回忆"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 267,
+"ph": [
+"照字面当真",
+"复述",
+"回忆"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 430,
+"ph": [
+"回忆"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+}
+]
+},
+"RF16": {
+"phs": [
+"最贴字面",
+"读法过时",
+"ledger.py reading"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"读法过时"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 267,
+"ph": [
+"最贴字面"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"RF17": {
+"phs": [
+"回忆题",
+"白占一道题",
+"读法的不同"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 267,
+"ph": [
+"回忆题",
+"白占一道题",
+"读法的不同"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 430,
+"ph": [
+"回忆题",
+"白占一道题"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+}
+]
+},
+"RF18": {
+"phs": [
+"分不开题",
+"标出差在哪",
+"先拿这个差别"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1169,
+"ph": [
+"分不开题",
+"标出差在哪"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1505,
+"ph": [
+"分不开题"
+],
+"lm": false,
+"near": false,
+"hl": 1494,
+"hm": false,
+"ht": "## 14. 参照资料（只给实施者查，实施产出不得引用）"
+},
+{
+"f": "FAC",
+"ln": 267,
+"ph": [
+"分不开题",
+"标出差在哪"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH00": {
+"phs": [
+"行首",
+"一行一行写的"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 179,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 181,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 182,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 186,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 190,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 192,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 592,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 586,
+"hm": false,
+"ht": "### 5.5 样本与成员框（含 M12）"
+},
+{
+"f": "AP2",
+"ln": 621,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 613,
+"hm": false,
+"ht": "### 5.6 归组与 pattern 页（还没有 app 时，含 M9）"
+},
+{
+"f": "AP2",
+"ln": 916,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 898,
+"hm": false,
+"ht": "### 6.5 盲看（M1，票 08）"
+},
+{
+"f": "AP2",
+"ln": 1039,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1044,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1045,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1048,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1050,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1063,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1067,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1068,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1069,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1070,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1071,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1073,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1074,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1075,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1076,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1081,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1082,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1083,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1085,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1086,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1089,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1106,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1107,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1127,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": true,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1128,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1132,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1137,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1139,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1143,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1166,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"行首",
+"一行一行写的"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 9,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1,
+"hm": false,
+"ht": "# 原子反馈与市场行为：让会话读准你的反馈——规格"
+},
+{
+"f": "FAC",
+"ln": 29,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 30,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 43,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 53,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 54,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 71,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 72,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 83,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 91,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 111,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 113,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 121,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 141,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 143,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 154,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 163,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 164,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 166,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 168,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 169,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 174,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 175,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 176,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 177,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 182,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 183,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 184,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 191,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 189,
+"hm": false,
+"ht": "### 4. 主动引用与共享的行"
+},
+{
+"f": "FAC",
+"ln": 192,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 189,
+"hm": false,
+"ht": "### 4. 主动引用与共享的行"
+},
+{
+"f": "FAC",
+"ln": 193,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 189,
+"hm": false,
+"ht": "### 4. 主动引用与共享的行"
+},
+{
+"f": "FAC",
+"ln": 202,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 207,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 210,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 212,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 213,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 232,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 229,
+"hm": false,
+"ht": "### 8. 正样本 note 与盲看作答"
+},
+{
+"f": "FAC",
+"ln": 269,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 271,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 281,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 285,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 303,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 325,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 327,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 340,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 391,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 386,
+"hm": false,
+"ht": "### 14. 动到用户已有的东西（`owned`，上线时在交付说明里告诉用户）"
+},
+{
+"f": "FAC",
+"ln": 397,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 395,
+"hm": false,
+"ht": "### 15. 用户要学的（名字已由票 06 定，词条已进词表）"
+},
+{
+"f": "FAC",
+"ln": 407,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 414,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 423,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 425,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 426,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 431,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 434,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 449,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 458,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 459,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 463,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 466,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 469,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 483,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 488,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 530,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 546,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 574,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 606,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 612,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 634,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 639,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 641,
+"ph": [
+"行首"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 657,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 663,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 682,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 685,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 687,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 690,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 694,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 697,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 703,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 720,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+},
+{
+"f": "FU",
+"ln": 7,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": true,
+"hl": 1,
+"hm": false,
+"ht": "# 原子并入特征：画框和写反馈说同一套特征——规格"
+},
+{
+"f": "FU",
+"ln": 75,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 168,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 157,
+"hm": false,
+"ht": "### 2. 引用：三种状态与认法"
+},
+{
+"f": "FU",
+"ln": 177,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 157,
+"hm": false,
+"ht": "### 2. 引用：三种状态与认法"
+},
+{
+"f": "FU",
+"ln": 303,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 314,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 604,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 608,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 616,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 620,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 622,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 635,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 656,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 664,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 687,
+"ph": [
+"行首"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+}
+]
+},
+"LH01": {
+"phs": [
+"切法记录是",
+"考题，不是规则",
+"不推广"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 194,
+"ph": [
+"切法记录是"
+],
+"lm": true,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"考题，不是规则"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 138,
+"ph": [
+"切法记录是",
+"考题，不是规则",
+"不推广"
+],
+"lm": false,
+"near": true,
+"hl": 131,
+"hm": false,
+"ht": "### 0. 贯穿全部模块的红线"
+}
+]
+},
+"LH02": {
+"phs": [
+"两头都没动",
+"没动不表态",
+"认了 app 的切法"
+],
+"hits": []
+},
+"LH03a": {
+"phs": [
+"谁定的",
+"参数定死",
+"跟着买点日"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 275,
+"ph": [
+"谁定的",
+"参数定死",
+"跟着买点日"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 455,
+"ph": [
+"跟着买点日"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 507,
+"ph": [
+"谁定的"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 508,
+"ph": [
+"参数定死",
+"跟着买点日"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 510,
+"ph": [
+"参数定死",
+"跟着买点日"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"LH03b": {
+"phs": [
+"遗留题",
+"pending",
+"当那道题的答案"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 771,
+"ph": [
+"pending"
+],
+"lm": false,
+"near": false,
+"hl": 768,
+"hm": false,
+"ht": "### 5.10 删掉的和不搬的"
+},
+{
+"f": "AP2",
+"ln": 1118,
+"ph": [
+"pending"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1164,
+"ph": [
+"遗留题"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1173,
+"ph": [
+"pending"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1175,
+"ph": [
+"pending"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1462,
+"ph": [
+"pending"
+],
+"lm": true,
+"near": false,
+"hl": 1449,
+"hm": false,
+"ht": "## 11. 未决"
+},
+{
+"f": "FAC",
+"ln": 248,
+"ph": [
+"pending"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 272,
+"ph": [
+"当那道题的答案"
+],
+"lm": true,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 331,
+"ph": [
+"pending"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH03c": {
+"phs": [
+"是不是有意",
+"最高价回落",
+"定过的认法相反"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 266,
+"ph": [
+"定过的认法相反"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 272,
+"ph": [
+"是不是有意",
+"最高价回落"
+],
+"lm": true,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH04": {
+"phs": [
+"这几根归哪段",
+"不再问"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1168,
+"ph": [
+"不再问"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 272,
+"ph": [
+"这几根归哪段",
+"不再问"
+],
+"lm": true,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH05": {
+"phs": [
+"下游补丁",
+"读数不参与"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 272,
+"ph": [
+"下游补丁",
+"读数不参与"
+],
+"lm": true,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH06": {
+"phs": [
+"--generic",
+"通用读数",
+"并排写"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 107,
+"ph": [
+"并排写"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 252,
+"ph": [
+"并排写"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 340,
+"ph": [
+"并排写"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 354,
+"ph": [
+"并排写"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 649,
+"ph": [
+"通用读数"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"LH07": {
+"phs": [
+"认可只说",
+"另一头没动"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 174,
+"ph": [
+"认可只说"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+}
+]
+},
+"LH08": {
+"phs": [
+"共用的边界",
+"参数定死",
+"跟着买点日走",
+"新本事"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1081,
+"ph": [
+"共用的边界"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 65,
+"ph": [
+"共用的边界"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 171,
+"ph": [
+"共用的边界"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 275,
+"ph": [
+"参数定死",
+"跟着买点日走",
+"新本事"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 455,
+"ph": [
+"跟着买点日走"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 508,
+"ph": [
+"参数定死",
+"跟着买点日走"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 510,
+"ph": [
+"参数定死",
+"跟着买点日走"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"LH09a": {
+"phs": [
+"按现象时段读",
+"整段长短"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1083,
+"ph": [
+"按现象时段读",
+"整段长短"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"按现象时段读",
+"整段长短"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 273,
+"ph": [
+"按现象时段读",
+"整段长短"
+],
+"lm": true,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 285,
+"ph": [
+"整段长短"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 494,
+"ph": [
+"按现象时段读",
+"整段长短"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 498,
+"ph": [
+"按现象时段读"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 630,
+"ph": [
+"按现象时段读"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"LH09b": {
+"phs": [
+"会话读出、没记成你的",
+"待填",
+"按哪段读"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1083,
+"ph": [
+"按哪段读"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 273,
+"ph": [
+"按哪段读"
+],
+"lm": true,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 310,
+"ph": [
+"会话读出、没记成你的"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"会话读出、没记成你的",
+"按哪段读"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 496,
+"ph": [
+"按哪段读"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 630,
+"ph": [
+"按哪段读"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 635,
+"ph": [
+"按哪段读"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 684,
+"ph": [
+"按哪段读"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+}
+]
+},
+"LH09c": {
+"phs": [
+"不单占一题",
+"并进那一处的题"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 273,
+"ph": [
+"并进那一处的题"
+],
+"lm": true,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH10a": {
+"phs": [
+"现象时段",
+"不当切法"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 192,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 592,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 586,
+"hm": false,
+"ht": "### 5.5 样本与成员框（含 M12）"
+},
+{
+"f": "AP2",
+"ln": 621,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 613,
+"hm": false,
+"ht": "### 5.6 归组与 pattern 页（还没有 app 时，含 M9）"
+},
+{
+"f": "AP2",
+"ln": 1039,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1044,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1070,
+"ph": [
+"现象时段"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1082,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1083,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1089,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"现象时段",
+"不当切法"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1132,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1137,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1139,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"现象时段",
+"不当切法"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1143,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"现象时段"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 9,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 1,
+"hm": false,
+"ht": "# 原子反馈与市场行为：让会话读准你的反馈——规格"
+},
+{
+"f": "FAC",
+"ln": 29,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 67,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 68,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 69,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 111,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 114,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 154,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 168,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 169,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 174,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 175,
+"ph": [
+"现象时段"
+],
+"lm": true,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 178,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 203,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 208,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 209,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 212,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 213,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 231,
+"ph": [
+"现象时段"
+],
+"lm": true,
+"near": false,
+"hl": 229,
+"hm": false,
+"ht": "### 8. 正样本 note 与盲看作答"
+},
+{
+"f": "FAC",
+"ln": 264,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 273,
+"ph": [
+"现象时段"
+],
+"lm": true,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 274,
+"ph": [
+"现象时段",
+"不当切法"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 285,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 307,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 310,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 342,
+"ph": [
+"现象时段",
+"不当切法"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 418,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 422,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 448,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 487,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 493,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 494,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 498,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 514,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 515,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 516,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 519,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 605,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 628,
+"ph": [
+"现象时段"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 630,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 664,
+"ph": [
+"现象时段"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 690,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": true,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 703,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 725,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+},
+{
+"f": "FU",
+"ln": 171,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 157,
+"hm": false,
+"ht": "### 2. 引用：三种状态与认法"
+},
+{
+"f": "FU",
+"ln": 303,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 608,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 616,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 620,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 700,
+"ph": [
+"现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 698,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"LH10b": {
+"phs": [
+"盖住 node 的大半",
+"可能的切法分歧"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 274,
+"ph": [
+"可能的切法分歧"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH10c": {
+"phs": [
+"我起的疑",
+"不记到他名下"
+],
+"hits": []
+},
+"LH10d": {
+"phs": [
+"落点",
+"落在几段"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 936,
+"ph": [
+"落在几段"
+],
+"lm": false,
+"near": false,
+"hl": 930,
+"hm": false,
+"ht": "### 6.7 最后检查与计数（票 04；报告第 7 节硬约束）"
+},
+{
+"f": "AP2",
+"ln": 1057,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1060,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1082,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1112,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1132,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1139,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"落点"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 111,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 213,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"落点"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH11a": {
+"phs": [
+"根本不该有",
+"否认"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 194,
+"ph": [
+"否认"
+],
+"lm": true,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1045,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1081,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1082,
+"ph": [
+"根本不该有",
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1085,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1086,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1089,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1097,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"根本不该有",
+"否认"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1139,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 30,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 60,
+"ph": [
+"根本不该有",
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 114,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 174,
+"ph": [
+"根本不该有",
+"否认"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 183,
+"ph": [
+"否认"
+],
+"lm": true,
+"near": false,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 184,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": true,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 212,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 219,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": true,
+"hl": 215,
+"hm": false,
+"ht": "### 6. 反馈颜色判法与每版核对"
+},
+{
+"f": "FAC",
+"ln": 264,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 276,
+"ph": [
+"根本不该有",
+"否认"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 285,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 307,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 397,
+"ph": [
+"根本不该有"
+],
+"lm": false,
+"near": true,
+"hl": 395,
+"hm": false,
+"ht": "### 15. 用户要学的（名字已由票 06 定，词条已进词表）"
+},
+{
+"f": "FAC",
+"ln": 450,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 455,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 487,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 554,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 555,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 556,
+"ph": [
+"根本不该有"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 558,
+"ph": [
+"根本不该有",
+"否认"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 641,
+"ph": [
+"否认"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 642,
+"ph": [
+"否认"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"LH11b": {
+"phs": [
+"同名事件",
+"用到它时才问",
+"单列"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 35,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 31,
+"hm": false,
+"ht": "### 1.2 数据"
+},
+{
+"f": "AP2",
+"ln": 405,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 401,
+"hm": false,
+"ht": "### 4.2 训练段设置"
+},
+{
+"f": "AP2",
+"ln": 894,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 871,
+"hm": false,
+"ht": "### 6.4 量特征（票 05，M4）"
+},
+{
+"f": "AP2",
+"ln": 918,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 898,
+"hm": false,
+"ht": "### 6.5 盲看（M1，票 08）"
+},
+{
+"f": "AP2",
+"ln": 928,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 922,
+"hm": false,
+"ht": "### 6.6 调参后的报告"
+},
+{
+"f": "AP2",
+"ln": 1004,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 992,
+"hm": false,
+"ht": "### 6.11 框架约定（票 06）与同日对照"
+},
+{
+"f": "AP2",
+"ln": 1076,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1123,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1126,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"单列"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 276,
+"ph": [
+"同名事件",
+"单列"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"同名事件",
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 431,
+"ph": [
+"单列"
+],
+"lm": true,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 455,
+"ph": [
+"同名事件"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 555,
+"ph": [
+"同名事件"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 612,
+"ph": [
+"单列"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 86,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 278,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 316,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 322,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 397,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 383,
+"hm": false,
+"ht": "### 14. 动到用户已有的东西（`owned`，上线时在交付说明里告诉用户）"
+},
+{
+"f": "FU",
+"ln": 557,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 563,
+"ph": [
+"单列"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"LH11c": {
+"phs": [
+"切法记录现在怎样",
+"这一版按清单做了什么",
+"被并进的否认"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"切法记录现在怎样"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1172,
+"ph": [
+"这一版按清单做了什么"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 276,
+"ph": [
+"被并进的否认"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 310,
+"ph": [
+"切法记录现在怎样"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"切法记录现在怎样"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 554,
+"ph": [
+"被并进的否认"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"LH11d": {
+"phs": [
+"否认不当",
+"按字面读"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 276,
+"ph": [
+"否认不当",
+"按字面读"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH12": {
+"phs": [
+"补认",
+"开放题"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 194,
+"ph": [
+"补认"
+],
+"lm": true,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1045,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1081,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1082,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1083,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1085,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1086,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1089,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1097,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1137,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1139,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1143,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 30,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 61,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 114,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 172,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 174,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 183,
+"ph": [
+"补认"
+],
+"lm": true,
+"near": false,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 184,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": true,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 264,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 285,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 287,
+"ph": [
+"开放题"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 289,
+"ph": [
+"开放题"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 307,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 351,
+"ph": [
+"开放题"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 487,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 641,
+"ph": [
+"补认"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 303,
+"ph": [
+"补认"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+}
+]
+},
+"LH13": {
+"phs": [
+"重叠",
+"空档",
+"单独的一段",
+"后写的不自动盖掉"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 8,
+"ph": [
+"重叠"
+],
+"lm": false,
+"near": true,
+"hl": 1,
+"hm": false,
+"ht": "# 用看图标注做出 path2 pattern：规格"
+},
+{
+"f": "AP2",
+"ln": 229,
+"ph": [
+"重叠"
+],
+"lm": false,
+"near": true,
+"hl": 227,
+"hm": true,
+"ht": "### 1.14 复制指代：把图上的东西一键指给会话（11-11 定，11-12 定为选中什么就复制什么，11-16 加"
+},
+{
+"f": "AP2",
+"ln": 1085,
+"ph": [
+"重叠",
+"空档"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"重叠",
+"空档"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 5,
+"ph": [
+"重叠"
+],
+"lm": true,
+"near": false,
+"hl": 1,
+"hm": false,
+"ht": "# 原子反馈与市场行为：让会话读准你的反馈——规格"
+},
+{
+"f": "FAC",
+"ln": 178,
+"ph": [
+"重叠",
+"空档"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 308,
+"ph": [
+"重叠",
+"空档"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FU",
+"ln": 5,
+"ph": [
+"重叠"
+],
+"lm": true,
+"near": false,
+"hl": 1,
+"hm": false,
+"ht": "# 原子并入特征：画框和写反馈说同一套特征——规格"
+}
+]
+},
+"LH14a": {
+"phs": [
+"只拨不写",
+"编规则"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 162,
+"ph": [
+"只拨不写"
+],
+"lm": false,
+"near": true,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 278,
+"ph": [
+"只拨不写",
+"编规则"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 343,
+"ph": [
+"编规则"
+],
+"lm": true,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 542,
+"ph": [
+"只拨不写",
+"编规则"
+],
+"lm": false,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 543,
+"ph": [
+"只拨不写"
+],
+"lm": false,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"LH14b": {
+"phs": [
+"反方向题",
+"同一件事吗",
+"另起一个名字"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"反方向题"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"反方向题"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 43,
+"ph": [
+"同一件事吗"
+],
+"lm": true,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 122,
+"ph": [
+"同一件事吗"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 279,
+"ph": [
+"反方向题",
+"同一件事吗"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 325,
+"ph": [
+"反方向题"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 344,
+"ph": [
+"反方向题"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 430,
+"ph": [
+"反方向题",
+"同一件事吗"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 524,
+"ph": [
+"反方向题"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 660,
+"ph": [
+"同一件事吗"
+],
+"lm": true,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 313,
+"ph": [
+"反方向题"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 523,
+"ph": [
+"反方向题"
+],
+"lm": true,
+"near": false,
+"hl": 461,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 638,
+"ph": [
+"反方向题"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+}
+]
+},
+"LH14c": {
+"phs": [
+"逐天题不放宽",
+"只引这一处"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"只引这一处"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 277,
+"ph": [
+"逐天题不放宽",
+"只引这一处"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH15": {
+"phs": [
+"字面",
+"不同引用",
+"同一个门槛"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1071,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1106,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1127,
+"ph": [
+"字面",
+"不同引用",
+"同一个门槛"
+],
+"lm": true,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1143,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1170,
+"ph": [
+"字面"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 39,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 156,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 225,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 223,
+"hm": false,
+"ht": "### 7. 侧栏 `feedback` 页"
+},
+{
+"f": "FAC",
+"ln": 267,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 276,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 327,
+"ph": [
+"字面",
+"不同引用",
+"同一个门槛"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 425,
+"ph": [
+"字面"
+],
+"lm": true,
+"near": false,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 427,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 430,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 664,
+"ph": [
+"字面"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 10,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 1,
+"hm": false,
+"ht": "# 原子并入特征：画框和写反馈说同一套特征——规格"
+},
+{
+"f": "FU",
+"ln": 22,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 24,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 42,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 27,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FU",
+"ln": 56,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 151,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 147,
+"hm": false,
+"ht": "### 1. 特征收什么、身份靠什么"
+},
+{
+"f": "FU",
+"ln": 181,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": true,
+"hl": 157,
+"hm": false,
+"ht": "### 2. 引用：三种状态与认法"
+},
+{
+"f": "FU",
+"ln": 283,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 290,
+"ph": [
+"字面"
+],
+"lm": true,
+"near": true,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+},
+{
+"f": "FU",
+"ln": 518,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 461,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 604,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 635,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 659,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 660,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 711,
+"ph": [
+"字面"
+],
+"lm": false,
+"near": false,
+"hl": 698,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"LH16a": {
+"phs": [
+"没成买点的候选",
+"old",
+"自己设日期"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 181,
+"ph": [
+"old"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1041,
+"ph": [
+"old"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1044,
+"ph": [
+"old",
+"自己设日期"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1063,
+"ph": [
+"old"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1076,
+"ph": [
+"old"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"没成买点的候选",
+"old"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1083,
+"ph": [
+"old"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"没成买点的候选"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 72,
+"ph": [
+"没成买点的候选",
+"old"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 177,
+"ph": [
+"没成买点的候选",
+"old",
+"自己设日期"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 202,
+"ph": [
+"old"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 211,
+"ph": [
+"old"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 452,
+"ph": [
+"old"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 628,
+"ph": [
+"old"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 438,
+"ph": [
+"old"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+}
+]
+},
+"LH16b": {
+"phs": [
+"行首见到的段从哪来",
+"已不买的几处",
+"见到的段来自",
+"当前版已不买"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"当前版已不买"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 72,
+"ph": [
+"当前版已不买"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 177,
+"ph": [
+"当前版已不买"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"见到的段来自",
+"当前版已不买"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 528,
+"ph": [
+"当前版已不买"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 530,
+"ph": [
+"当前版已不买"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 531,
+"ph": [
+"见到的段来自"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"LH17a": {
+"phs": [
+"攒到 2 处",
+"攒成一批",
+"来一处就提"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 280,
+"ph": [
+"攒到 2 处",
+"来一处就提"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 646,
+"ph": [
+"来一处就提"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"LH17b": {
+"phs": [
+"一句认法",
+"认可或改写",
+"仍只是考题"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 278,
+"ph": [
+"认可或改写"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 280,
+"ph": [
+"一句认法"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 544,
+"ph": [
+"认可或改写"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 646,
+"ph": [
+"一句认法"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"LH17c": {
+"phs": [
+"一次代价",
+"第一次给切法",
+"连带重定门槛"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 280,
+"ph": [
+"一次代价",
+"第一次给切法",
+"连带重定门槛"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"一次代价",
+"第一次给切法"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH17d": {
+"phs": [
+"改切法要单独一轮",
+"只做一件事"
+],
+"hits": []
+},
+"LH18": {
+"phs": [
+"轻问一句",
+"整行挑来",
+"以后在行首拨一下"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1070,
+"ph": [
+"整行挑来"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1083,
+"ph": [
+"整行挑来"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 83,
+"ph": [
+"整行挑来"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 274,
+"ph": [
+"整行挑来"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 281,
+"ph": [
+"轻问一句",
+"整行挑来"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH19a": {
+"phs": [
+"每份切法记录",
+"每段现象时段",
+"补认和否认"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1104,
+"ph": [
+"每份切法记录"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"每份切法记录",
+"每段现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 39,
+"ph": [
+"每份切法记录"
+],
+"lm": false,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 108,
+"ph": [
+"每份切法记录"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 114,
+"ph": [
+"每份切法记录",
+"每段现象时段",
+"补认和否认"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 116,
+"ph": [
+"每份切法记录"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 264,
+"ph": [
+"每份切法记录",
+"每段现象时段",
+"补认和否认"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 307,
+"ph": [
+"每份切法记录",
+"每段现象时段"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 487,
+"ph": [
+"每份切法记录"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 503,
+"ph": [
+"每份切法记录"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"LH19b": {
+"phs": [
+"特征编号",
+"当时的名字",
+"会话读出"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 584,
+"ph": [
+"特征编号"
+],
+"lm": false,
+"near": false,
+"hl": 557,
+"hm": false,
+"ht": "### 5.4 画框与词表"
+},
+{
+"f": "AP2",
+"ln": 740,
+"ph": [
+"特征编号"
+],
+"lm": false,
+"near": false,
+"hl": 706,
+"hm": false,
+"ht": "### 5.9 标注文件、存储与两台机器"
+},
+{
+"f": "AP2",
+"ln": 811,
+"ph": [
+"特征编号"
+],
+"lm": false,
+"near": false,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+},
+{
+"f": "AP2",
+"ln": 1106,
+"ph": [
+"特征编号"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"特征编号",
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 286,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 289,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 310,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 317,
+"ph": [
+"特征编号"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 325,
+"ph": [
+"特征编号"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 329,
+"ph": [
+"特征编号",
+"当时的名字"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 647,
+"ph": [
+"特征编号"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 20,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 124,
+"ph": [
+"当时的名字"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 310,
+"ph": [
+"特征编号",
+"当时的名字",
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 311,
+"ph": [
+"特征编号"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 561,
+"ph": [
+"特征编号",
+"当时的名字"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 566,
+"ph": [
+"特征编号",
+"当时的名字"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 704,
+"ph": [
+"特征编号"
+],
+"lm": true,
+"near": false,
+"hl": 698,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"LH20": {
+"phs": [
+"node 改名",
+"拆成了几个",
+"旧名"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 183,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 184,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 192,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 202,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 200,
+"hm": true,
+"ht": "### 1.12 反馈迭代的职责范围与页面引导（11-09 定）"
+},
+{
+"f": "AP2",
+"ln": 577,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 557,
+"hm": false,
+"ht": "### 5.4 画框与词表"
+},
+{
+"f": "AP2",
+"ln": 578,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 557,
+"hm": false,
+"ht": "### 5.4 画框与词表"
+},
+{
+"f": "AP2",
+"ln": 581,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 557,
+"hm": false,
+"ht": "### 5.4 画框与词表"
+},
+{
+"f": "AP2",
+"ln": 621,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 613,
+"hm": false,
+"ht": "### 5.6 归组与 pattern 页（还没有 app 时，含 M9）"
+},
+{
+"f": "AP2",
+"ln": 916,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 898,
+"hm": false,
+"ht": "### 6.5 盲看（M1，票 08）"
+},
+{
+"f": "AP2",
+"ln": 1071,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1106,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1115,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"node 改名"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 152,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 154,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 227,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 223,
+"hm": false,
+"ht": "### 7. 侧栏 `feedback` 页"
+},
+{
+"f": "FAC",
+"ln": 301,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 329,
+"ph": [
+"node 改名",
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 458,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 23,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 36,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 27,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FU",
+"ln": 91,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 93,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 95,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 96,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 46,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FU",
+"ln": 139,
+"ph": [
+"旧名"
+],
+"lm": true,
+"near": true,
+"hl": 133,
+"hm": false,
+"ht": "### 0. 贯穿全部模块的红线"
+},
+{
+"f": "FU",
+"ln": 230,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 226,
+"hm": false,
+"ht": "### 5. 特征记录：补建与删除"
+},
+{
+"f": "FU",
+"ln": 236,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 241,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 243,
+"ph": [
+"旧名"
+],
+"lm": true,
+"near": true,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 244,
+"ph": [
+"旧名"
+],
+"lm": true,
+"near": true,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 246,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 248,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 307,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 332,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 328,
+"hm": false,
+"ht": "### 12. 怎么落成自动检查"
+},
+{
+"f": "FU",
+"ln": 357,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 371,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FU",
+"ln": 393,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 383,
+"hm": false,
+"ht": "### 14. 动到用户已有的东西（`owned`，上线时在交付说明里告诉用户）"
+},
+{
+"f": "FU",
+"ln": 403,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 383,
+"hm": false,
+"ht": "### 14. 动到用户已有的东西（`owned`，上线时在交付说明里告诉用户）"
+},
+{
+"f": "FU",
+"ln": 447,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 457,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 473,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 461,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 503,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 461,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 551,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": true,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 553,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 571,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 593,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 628,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 673,
+"ph": [
+"旧名"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+}
+]
+},
+"LH21": {
+"phs": [
+".cut",
+"不抄进账本",
+"陈述"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1081,
+"ph": [
+"陈述"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 9,
+"ph": [
+"陈述"
+],
+"lm": false,
+"near": true,
+"hl": 1,
+"hm": false,
+"ht": "# 原子反馈与市场行为：让会话读准你的反馈——规格"
+},
+{
+"f": "FAC",
+"ln": 168,
+"ph": [
+"陈述"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 176,
+"ph": [
+"陈述"
+],
+"lm": false,
+"near": true,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+},
+{
+"f": "FAC",
+"ln": 308,
+"ph": [
+"陈述"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 329,
+"ph": [
+"不抄进账本",
+"陈述"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 477,
+"ph": [
+"陈述"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 647,
+"ph": [
+".cut"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"MB00": {
+"phs": [
+"四段写法",
+"市场行为"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1129,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1158,
+"ph": [
+"四段写法"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 1,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 1,
+"hm": false,
+"ht": "# 原子反馈与市场行为：让会话读准你的反馈——规格"
+},
+{
+"f": "FAC",
+"ln": 9,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 1,
+"hm": false,
+"ht": "# 原子反馈与市场行为：让会话读准你的反馈——规格"
+},
+{
+"f": "FAC",
+"ln": 35,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 85,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 135,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 131,
+"hm": false,
+"ht": "### 0. 贯穿全部模块的红线"
+},
+{
+"f": "FAC",
+"ln": 159,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 237,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 235,
+"hm": false,
+"ht": "### 9. 特征定义：能改、会话能代写"
+},
+{
+"f": "FAC",
+"ln": 244,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 246,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 265,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 283,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 285,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 290,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 293,
+"ph": [
+"四段写法"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 346,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 368,
+"ph": [
+"四段写法"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 397,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 395,
+"hm": false,
+"ht": "### 15. 用户要学的（名字已由票 06 定，词条已进词表）"
+},
+{
+"f": "FAC",
+"ln": 570,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 605,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 652,
+"ph": [
+"四段写法"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 656,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 658,
+"ph": [
+"市场行为"
+],
+"lm": true,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 675,
+"ph": [
+"市场行为"
+],
+"lm": true,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FAC",
+"ln": 718,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+},
+{
+"f": "FAC",
+"ln": 719,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+},
+{
+"f": "FAC",
+"ln": 721,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+},
+{
+"f": "FU",
+"ln": 21,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 144,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 133,
+"hm": false,
+"ht": "### 0. 贯穿全部模块的红线"
+},
+{
+"f": "FU",
+"ln": 323,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 564,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 585,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 616,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 579,
+"hm": false,
+"ht": "### 词表（字在票「词表改写：原子退掉，特征收什么」定稿，照抄）"
+},
+{
+"f": "FU",
+"ln": 630,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 646,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 647,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 703,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": true,
+"hl": 698,
+"hm": false,
+"ht": "## Out of Scope"
+},
+{
+"f": "FU",
+"ln": 709,
+"ph": [
+"市场行为"
+],
+"lm": false,
+"near": false,
+"hl": 698,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"MB01": {
+"phs": [
+"截到当天",
+"hindsight",
+"两种切法各判"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 222,
+"ph": [
+"hindsight"
+],
+"lm": false,
+"near": false,
+"hl": 213,
+"hm": true,
+"ht": "### 1.13 界面上的标签只回答你的问题（11-11 定）"
+},
+{
+"f": "AP2",
+"ln": 1119,
+"ph": [
+"hindsight"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1462,
+"ph": [
+"hindsight"
+],
+"lm": true,
+"near": false,
+"hl": 1449,
+"hm": false,
+"ht": "## 11. 未决"
+},
+{
+"f": "FAC",
+"ln": 35,
+"ph": [
+"截到当天"
+],
+"lm": false,
+"near": true,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 118,
+"ph": [
+"截到当天"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 257,
+"ph": [
+"截到当天"
+],
+"lm": true,
+"near": false,
+"hl": 255,
+"hm": false,
+"ht": "### 11. 截图核对工具（会话用，不进 app）"
+},
+{
+"f": "FAC",
+"ln": 285,
+"ph": [
+"截到当天",
+"hindsight"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"MB02": {
+"phs": [
+"会话默认",
+"giveback",
+"量法"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 219,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": false,
+"hl": 213,
+"hm": true,
+"ht": "### 1.13 界面上的标签只回答你的问题（11-11 定）"
+},
+{
+"f": "AP2",
+"ln": 256,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 227,
+"hm": true,
+"ht": "### 1.14 复制指代：把图上的东西一键指给会话（11-11 定，11-12 定为选中什么就复制什么，11-16 加"
+},
+{
+"f": "AP2",
+"ln": 274,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 259,
+"hm": true,
+"ht": "### 1.15 选中后图上怎么画（11-13 定）"
+},
+{
+"f": "AP2",
+"ln": 275,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": true,
+"hl": 259,
+"hm": true,
+"ht": "### 1.15 选中后图上怎么画（11-13 定）"
+},
+{
+"f": "AP2",
+"ln": 283,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": true,
+"hl": 277,
+"hm": true,
+"ht": "### 1.16 选中只到 event（node 不再能选中）、同一层不再点亮、牵出的 hit 也变高、有关的方块加细边"
+},
+{
+"f": "AP2",
+"ln": 285,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": true,
+"hl": 277,
+"hm": true,
+"ht": "### 1.16 选中只到 event（node 不再能选中）、同一层不再点亮、牵出的 hit 也变高、有关的方块加细边"
+},
+{
+"f": "AP2",
+"ln": 290,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 277,
+"hm": true,
+"ht": "### 1.16 选中只到 event（node 不再能选中）、同一层不再点亮、牵出的 hit 也变高、有关的方块加细边"
+},
+{
+"f": "AP2",
+"ln": 477,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 479,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 483,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 490,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 491,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 493,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 505,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": true,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 506,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 508,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 509,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 510,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 470,
+"hm": false,
+"ht": "### 5.2 界面"
+},
+{
+"f": "AP2",
+"ln": 534,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 527,
+"hm": false,
+"ht": "### 5.3 找图（M5、M14）"
+},
+{
+"f": "AP2",
+"ln": 575,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": false,
+"hl": 557,
+"hm": false,
+"ht": "### 5.4 画框与词表"
+},
+{
+"f": "AP2",
+"ln": 680,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 684,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 692,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": false,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 1058,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1060,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1061,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1064,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1065,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1069,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1071,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1075,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1077,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1089,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1094,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1165,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1168,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1240,
+"ph": [
+"量法"
+],
+"lm": false,
+"near": false,
+"hl": 1217,
+"hm": false,
+"ht": "### 从决策票带过来的验证项"
+},
+{
+"f": "AP2",
+"ln": 1459,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 1449,
+"hm": false,
+"ht": "## 11. 未决"
+},
+{
+"f": "FAC",
+"ln": 251,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 252,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 266,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 583,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 597,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 598,
+"ph": [
+"会话默认"
+],
+"lm": false,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 602,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 654,
+"ph": [
+"会话默认"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"MB03": {
+"phs": [
+"对图",
+"会话认的"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1264,
+"ph": [
+"对图"
+],
+"lm": false,
+"near": false,
+"hl": 1217,
+"hm": false,
+"ht": "### 从决策票带过来的验证项"
+},
+{
+"f": "FAC",
+"ln": 503,
+"ph": [
+"对图"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 579,
+"ph": [
+"会话认的"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 23,
+"ph": [
+"会话认的"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 244,
+"ph": [
+"会话认的"
+],
+"lm": true,
+"near": true,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+}
+]
+},
+"MB04": {
+"phs": [
+"后果不挂在市场行为上",
+"笼统说",
+"辅证、反证默认不改买点"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 290,
+"ph": [
+"后果不挂在市场行为上",
+"笼统说",
+"辅证、反证默认不改买点"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"MB05a": {
+"phs": [
+"几种同在",
+"逐种都报"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 286,
+"ph": [
+"几种同在",
+"逐种都报"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"MB05b": {
+"phs": [
+"辅证成立",
+"没够线"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 287,
+"ph": [
+"辅证成立",
+"没够线"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 351,
+"ph": [
+"辅证成立",
+"没够线"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+}
+]
+},
+"MB05c": {
+"phs": [
+"够线",
+"反证",
+"稳住"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 205,
+"ph": [
+"反证"
+],
+"lm": true,
+"near": false,
+"hl": 200,
+"hm": true,
+"ht": "### 1.12 反馈迭代的职责范围与页面引导（11-09 定）"
+},
+{
+"f": "FAC",
+"ln": 238,
+"ph": [
+"反证"
+],
+"lm": true,
+"near": true,
+"hl": 235,
+"hm": false,
+"ht": "### 9. 特征定义：能改、会话能代写"
+},
+{
+"f": "FAC",
+"ln": 250,
+"ph": [
+"反证",
+"稳住"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 287,
+"ph": [
+"够线",
+"反证"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 288,
+"ph": [
+"够线",
+"反证",
+"稳住"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 290,
+"ph": [
+"反证"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 292,
+"ph": [
+"反证"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 351,
+"ph": [
+"够线",
+"反证"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 355,
+"ph": [
+"够线",
+"稳住"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 397,
+"ph": [
+"反证"
+],
+"lm": false,
+"near": true,
+"hl": 395,
+"hm": false,
+"ht": "### 15. 用户要学的（名字已由票 06 定，词条已进词表）"
+},
+{
+"f": "FAC",
+"ln": 628,
+"ph": [
+"反证"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 655,
+"ph": [
+"够线",
+"反证",
+"稳住"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 675,
+"ph": [
+"反证"
+],
+"lm": true,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FU",
+"ln": 280,
+"ph": [
+"反证"
+],
+"lm": false,
+"near": false,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+}
+]
+},
+"MB05d": {
+"phs": [
+"一种都找不到",
+"开放题",
+"加进清单"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 287,
+"ph": [
+"开放题"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 289,
+"ph": [
+"一种都找不到",
+"开放题",
+"加进清单"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 351,
+"ph": [
+"开放题"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+}
+]
+},
+"MB06": {
+"phs": [
+"会话读出",
+"归段的依据"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 286,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 289,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 310,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FU",
+"ln": 20,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 16,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FU",
+"ln": 310,
+"ph": [
+"会话读出"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+}
+]
+},
+"MB07": {
+"phs": [
+"把握程度",
+"疑似",
+"grill-with-docs"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1488,
+"ph": [
+"grill-with-docs"
+],
+"lm": false,
+"near": true,
+"hl": 1477,
+"hm": true,
+"ht": "## 13. 批准后要同步改的东西（只列出，批准前不动）"
+},
+{
+"f": "FAC",
+"ln": 264,
+"ph": [
+"把握程度"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 291,
+"ph": [
+"把握程度",
+"疑似",
+"grill-with-docs"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 567,
+"ph": [
+"把握程度"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 656,
+"ph": [
+"疑似"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 658,
+"ph": [
+"把握程度"
+],
+"lm": true,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 723,
+"ph": [
+"疑似"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"MB08a": {
+"phs": [
+"两把尺子",
+"另一把",
+"手工尺子"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 252,
+"ph": [
+"两把尺子",
+"另一把",
+"手工尺子"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 253,
+"ph": [
+"两把尺子",
+"手工尺子"
+],
+"lm": false,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 299,
+"ph": [
+"两把尺子"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"两把尺子"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 354,
+"ph": [
+"手工尺子"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 600,
+"ph": [
+"手工尺子"
+],
+"lm": true,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 653,
+"ph": [
+"两把尺子"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"MB08b": {
+"phs": [
+"LUMN",
+"先问用户",
+"不违背用户的裁决",
+"会话手工认那一种时"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 3,
+"ph": [
+"先问用户"
+],
+"lm": true,
+"near": false,
+"hl": 1,
+"hm": false,
+"ht": "# 用看图标注做出 path2 pattern：规格"
+},
+{
+"f": "AP2",
+"ln": 6,
+"ph": [
+"先问用户"
+],
+"lm": true,
+"near": false,
+"hl": 1,
+"hm": false,
+"ht": "# 用看图标注做出 path2 pattern：规格"
+},
+{
+"f": "AP2",
+"ln": 1025,
+"ph": [
+"先问用户"
+],
+"lm": true,
+"near": false,
+"hl": 1009,
+"hm": false,
+"ht": "### 6.12 红线检查（cc 默认）"
+},
+{
+"f": "AP2",
+"ln": 1142,
+"ph": [
+"LUMN"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1248,
+"ph": [
+"先问用户"
+],
+"lm": false,
+"near": true,
+"hl": 1217,
+"hm": false,
+"ht": "### 从决策票带过来的验证项"
+},
+{
+"f": "FAC",
+"ln": 145,
+"ph": [
+"先问用户"
+],
+"lm": true,
+"near": true,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 252,
+"ph": [
+"会话手工认那一种时"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 299,
+"ph": [
+"会话手工认那一种时"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 354,
+"ph": [
+"LUMN"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 484,
+"ph": [
+"先问用户"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 577,
+"ph": [
+"先问用户"
+],
+"lm": false,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 600,
+"ph": [
+"LUMN"
+],
+"lm": true,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 602,
+"ph": [
+"先问用户"
+],
+"lm": true,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 362,
+"ph": [
+"LUMN"
+],
+"lm": false,
+"near": false,
+"hl": 337,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+}
+]
+},
+"MB09a": {
+"phs": [
+"会话认成了哪一种",
+"会话认成"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 106,
+"ph": [
+"会话认成"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 252,
+"ph": [
+"会话认成"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 257,
+"ph": [
+"会话认成"
+],
+"lm": true,
+"near": false,
+"hl": 255,
+"hm": false,
+"ht": "### 11. 截图核对工具（会话用，不进 app）"
+},
+{
+"f": "FAC",
+"ln": 286,
+"ph": [
+"会话认成"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 323,
+"ph": [
+"会话认成"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 580,
+"ph": [
+"会话认成"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"MB09d": {
+"phs": [
+"不写字段名",
+"截到哪天"
+],
+"hits": []
+},
+"MB09e": {
+"phs": [
+"五类",
+"定义措辞越出原话",
+"纠正了什么",
+"清单缺一种",
+"逐次记纠正",
+"五类之一"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1137,
+"ph": [
+"五类"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 581,
+"ph": [
+"五类",
+"定义措辞越出原话",
+"清单缺一种",
+"逐次记纠正",
+"五类之一"
+],
+"lm": false,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 583,
+"ph": [
+"定义措辞越出原话"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"MB10": {
+"phs": [
+"ledger.py cite",
+"引特征条目",
+"引那一条"
+],
+"hits": []
+},
+"MB11": {
+"phs": [
+"提到特征名",
+"没引它任何一条",
+"cite:"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"提到特征名",
+"没引它任何一条"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"提到特征名",
+"没引它任何一条"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FU",
+"ln": 303,
+"ph": [
+"提到特征名"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+}
+]
+},
+"MB12a": {
+"phs": [
+"例图考题",
+"feature_check.py exam",
+"该认出"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"例图考题"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 298,
+"ph": [
+"该认出"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 599,
+"ph": [
+"例图考题"
+],
+"lm": false,
+"near": true,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"MB12b": {
+"phs": [
+"20 个交易日",
+"有一种就算"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 205,
+"ph": [
+"有一种就算"
+],
+"lm": true,
+"near": false,
+"hl": 200,
+"hm": true,
+"ht": "### 1.12 反馈迭代的职责范围与页面引导（11-09 定）"
+},
+{
+"f": "FAC",
+"ln": 9,
+"ph": [
+"有一种就算"
+],
+"lm": false,
+"near": true,
+"hl": 1,
+"hm": false,
+"ht": "# 原子反馈与市场行为：让会话读准你的反馈——规格"
+},
+{
+"f": "FAC",
+"ln": 238,
+"ph": [
+"有一种就算"
+],
+"lm": true,
+"near": true,
+"hl": 235,
+"hm": false,
+"ht": "### 9. 特征定义：能改、会话能代写"
+},
+{
+"f": "FAC",
+"ln": 250,
+"ph": [
+"有一种就算"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 285,
+"ph": [
+"有一种就算"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 292,
+"ph": [
+"有一种就算"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 397,
+"ph": [
+"有一种就算"
+],
+"lm": false,
+"near": true,
+"hl": 395,
+"hm": false,
+"ht": "### 15. 用户要学的（名字已由票 06 定，词条已进词表）"
+},
+{
+"f": "FAC",
+"ln": 628,
+"ph": [
+"有一种就算"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 675,
+"ph": [
+"有一种就算"
+],
+"lm": true,
+"near": false,
+"hl": 666,
+"hm": false,
+"ht": "## 上线时同步改"
+},
+{
+"f": "FU",
+"ln": 280,
+"ph": [
+"有一种就算"
+],
+"lm": false,
+"near": false,
+"hl": 270,
+"hm": false,
+"ht": "### 9. 读：认上之后算什么"
+}
+]
+},
+"MB12c": {
+"phs": [
+"别的那一次",
+"任何一个认出"
+],
+"hits": []
+},
+"MB12d": {
+"phs": [
+"条目增删之后",
+"第 6 步自查"
+],
+"hits": []
+},
+"MB12e": {
+"phs": [
+"考题不是闸",
+"该认没认",
+"判不了",
+"例图当考题跑"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 298,
+"ph": [
+"例图当考题跑"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"MB13": {
+"phs": [
+"四项核对",
+"--draft",
+"--reword"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1141,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1175,
+"ph": [
+"四项核对"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 117,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 119,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 240,
+"ph": [
+"四项核对"
+],
+"lm": true,
+"near": true,
+"hl": 235,
+"hm": false,
+"ht": "### 9. 特征定义：能改、会话能代写"
+},
+{
+"f": "FAC",
+"ln": 292,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 293,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 297,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": true,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 369,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": true,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 583,
+"ph": [
+"四项核对"
+],
+"lm": true,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 591,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 652,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FU",
+"ln": 303,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 322,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 453,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 563,
+"ph": [
+"四项核对"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"MB14": {
+"phs": [
+"照样 <后果>",
+"单独就够",
+"只算辅证"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 292,
+"ph": [
+"单独就够",
+"只算辅证"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"MB15": {
+"phs": [
+"相近样子",
+"两句原话并排"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 292,
+"ph": [
+"相近样子",
+"两句原话并排"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"MB16": {
+"phs": [
+"正样本附近",
+"放出来"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1135,
+"ph": [
+"放出来"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 292,
+"ph": [
+"正样本附近"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"MB17": {
+"phs": [
+"会不会翻",
+"标成「否」",
+"标成「是」"
+],
+"hits": []
+},
+"MB18a": {
+"phs": [
+"改前改后全文",
+"只在报告里提一句"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1175,
+"ph": [
+"改前改后全文"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FAC",
+"ln": 34,
+"ph": [
+"改前改后全文"
+],
+"lm": true,
+"near": false,
+"hl": 25,
+"hm": false,
+"ht": "## Solution"
+},
+{
+"f": "FAC",
+"ln": 103,
+"ph": [
+"改前改后全文"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 240,
+"ph": [
+"改前改后全文"
+],
+"lm": true,
+"near": true,
+"hl": 235,
+"hm": false,
+"ht": "### 9. 特征定义：能改、会话能代写"
+},
+{
+"f": "FAC",
+"ln": 293,
+"ph": [
+"只在报告里提一句"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 331,
+"ph": [
+"改前改后全文"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 367,
+"ph": [
+"改前改后全文"
+],
+"lm": true,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 652,
+"ph": [
+"只在报告里提一句"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"MB18b": {
+"phs": [
+"四项核对：报出",
+"四项核对漏了",
+"据此改了",
+"核对没报的算漏",
+"算真"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 593,
+"ph": [
+"据此改了",
+"核对没报的算漏",
+"算真"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"MB19": {
+"phs": [
+"回头重看",
+"会话默认的次数",
+"下一轮要问你的",
+"重打 2 处"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"下一轮要问你的"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1169,
+"ph": [
+"下一轮要问你的"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1172,
+"ph": [
+"下一轮要问你的"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1505,
+"ph": [
+"下一轮要问你的"
+],
+"lm": false,
+"near": false,
+"hl": 1494,
+"hm": false,
+"ht": "## 14. 参照资料（只给实施者查，实施产出不得引用）"
+},
+{
+"f": "FAC",
+"ln": 253,
+"ph": [
+"下一轮要问你的"
+],
+"lm": false,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 656,
+"ph": [
+"重打 2 处"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"MB19a": {
+"phs": [
+"2 处重打",
+"写不写得出几种样子"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 570,
+"ph": [
+"写不写得出几种样子"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FU",
+"ln": 532,
+"ph": [
+"写不写得出几种样子"
+],
+"lm": false,
+"near": false,
+"hl": 461,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+}
+]
+},
+"MB19b": {
+"phs": [
+"套进另一个",
+"另开一次讨论"
+],
+"hits": []
+},
+"MB19c": {
+"phs": [
+"少见的话",
+"读得不一样"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 656,
+"ph": [
+"少见的话"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"MB19d": {
+"phs": [
+"疑似",
+"分把握的档"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 291,
+"ph": [
+"疑似"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 656,
+"ph": [
+"疑似"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+},
+{
+"f": "FAC",
+"ln": 723,
+"ph": [
+"疑似"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+}
+]
+},
+"MB19e": {
+"phs": [
+"公共的 detector",
+"同一把尺子",
+"2 个 app",
+"提到框架层",
+"纯几何部分"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 656,
+"ph": [
+"同一把尺子",
+"2 个 app",
+"提到框架层",
+"纯几何部分"
+],
+"lm": false,
+"near": true,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"WA00": {
+"phs": [
+"出局核对时就要读",
+"看代码也不容易看出来",
+"每轮做出局核对",
+"每轮另做一次出局核对"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 118,
+"ph": [
+"每轮做出局核对"
+],
+"lm": false,
+"near": false,
+"hl": 107,
+"hm": false,
+"ht": "### 1.6 已执行和新定的"
+},
+{
+"f": "AP2",
+"ln": 1168,
+"ph": [
+"每轮另做一次出局核对"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+}
+]
+},
+"WA01": {
+"phs": [
+"现场读代码",
+"不含任何快照",
+"样板 app"
+],
+"hits": []
+},
+"WA01b": {
+"phs": [
+"输入只有标注和 mapping",
+"输入只有",
+"只有标注",
+"声明层的契约"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 983,
+"ph": [
+"声明层的契约"
+],
+"lm": false,
+"near": true,
+"hl": 978,
+"hm": false,
+"ht": "### 6.10 循环技能（票 09）与现有技能（票 11）"
+}
+]
+},
+"WA02": {
+"phs": [
+"样本结论",
+"逻辑上应该认得出",
+"就是考题"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1132,
+"ph": [
+"样本结论"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+}
+]
+},
+"WA03": {
+"phs": [
+"用户的词怎么落",
+"宽事件",
+"否定边"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 781,
+"ph": [
+"否定边"
+],
+"lm": false,
+"near": false,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+},
+{
+"f": "AP2",
+"ln": 799,
+"ph": [
+"否定边"
+],
+"lm": false,
+"near": false,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"否定边"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "FAC",
+"ln": 169,
+"ph": [
+"否定边"
+],
+"lm": false,
+"near": false,
+"hl": 166,
+"hm": false,
+"ht": "### 2. 行首"
+}
+]
+},
+"WA04": {
+"phs": [
+"用户的词命名",
+"对照表"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 782,
+"ph": [
+"用户的词命名"
+],
+"lm": false,
+"near": true,
+"hl": 779,
+"hm": false,
+"ht": "### 6.1 mapping 与定级"
+}
+]
+},
+"WA05": {
+"phs": [
+"不区分 node 和 where",
+"不定门槛",
+"留余量"
+],
+"hits": []
+},
+"WA06": {
+"phs": [
+"零手搓",
+"手搓"
+],
+"hits": []
+},
+"WA07": {
+"phs": [
+"形状偏见",
+"path2/atoms"
+],
+"hits": []
+},
+"WA08": {
+"phs": [
+"框终点那天",
+"容差",
+"unmapped"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 648,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": true,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 818,
+"ph": [
+"框终点那天"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 820,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 824,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": true,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 825,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": true,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 834,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 838,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 851,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 949,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": false,
+"hl": 930,
+"hm": false,
+"ht": "### 6.7 最后检查与计数（票 04；报告第 7 节硬约束）"
+},
+{
+"f": "AP2",
+"ln": 964,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": false,
+"hl": 960,
+"hm": false,
+"ht": "### 6.8 `next`（M13）"
+},
+{
+"f": "AP2",
+"ln": 1104,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1110,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1154,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": false,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1176,
+"ph": [
+"unmapped"
+],
+"lm": false,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1220,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": true,
+"hl": 1217,
+"hm": false,
+"ht": "### 从决策票带过来的验证项"
+},
+{
+"f": "AP2",
+"ln": 1380,
+"ph": [
+"框终点那天",
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 1360,
+"hm": false,
+"ht": "## 10. cc 默认（detail 与 owned 类，用起来再调）"
+},
+{
+"f": "AP2",
+"ln": 1381,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 1360,
+"hm": false,
+"ht": "## 10. cc 默认（detail 与 owned 类，用起来再调）"
+},
+{
+"f": "FAC",
+"ln": 219,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": true,
+"hl": 215,
+"hm": false,
+"ht": "### 6. 反馈颜色判法与每版核对"
+},
+{
+"f": "FAC",
+"ln": 266,
+"ph": [
+"容差"
+],
+"lm": true,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+},
+{
+"f": "FAC",
+"ln": 340,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 455,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FAC",
+"ln": 501,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 505,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 475,
+"hm": false,
+"ht": "## 验证契约（全部未验证）"
+},
+{
+"f": "FAC",
+"ln": 644,
+"ph": [
+"容差"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"WA08b": {
+"phs": [
+"怎样才算改好",
+"还在不在买"
+],
+"hits": []
+},
+"WA09": {
+"phs": [
+"当天及以前",
+"当天看不出",
+"当天看得出",
+"后来跌了"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 188,
+"ph": [
+"当天看得出",
+"后来跌了"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 196,
+"ph": [
+"当天看不出"
+],
+"lm": true,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 198,
+"ph": [
+"当天看不出"
+],
+"lm": true,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 222,
+"ph": [
+"当天看不出"
+],
+"lm": false,
+"near": false,
+"hl": 213,
+"hm": true,
+"ht": "### 1.13 界面上的标签只回答你的问题（11-11 定）"
+},
+{
+"f": "AP2",
+"ln": 1118,
+"ph": [
+"当天看不出"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1119,
+"ph": [
+"当天看不出"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1127,
+"ph": [
+"当天看不出"
+],
+"lm": true,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1130,
+"ph": [
+"当天看不出"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1168,
+"ph": [
+"当天看不出"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1169,
+"ph": [
+"当天看不出"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1184,
+"ph": [
+"当天看得出"
+],
+"lm": false,
+"near": false,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1462,
+"ph": [
+"当天看不出"
+],
+"lm": true,
+"near": false,
+"hl": 1449,
+"hm": false,
+"ht": "## 11. 未决"
+},
+{
+"f": "FAC",
+"ln": 250,
+"ph": [
+"当天及以前"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+},
+{
+"f": "FAC",
+"ln": 251,
+"ph": [
+"当天及以前"
+],
+"lm": true,
+"near": true,
+"hl": 244,
+"hm": false,
+"ht": "### 10. 派发：第一个市场行为（内容由会话在两轮之间照第 9 节流程写，不写进代码）"
+}
+]
+},
+"WA10": {
+"phs": [
+"--fields",
+"现成字段"
+],
+"hits": []
+},
+"WA11": {
+"phs": [
+"每层理由",
+"碰巧找得到出处"
+],
+"hits": []
+},
+"WA12": {
+"phs": [
+"用户指的那一段",
+"f-pc-92",
+"越过前高"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 194,
+"ph": [
+"f-pc-92"
+],
+"lm": true,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"f-pc-92"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1142,
+"ph": [
+"f-pc-92"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1264,
+"ph": [
+"f-pc-92"
+],
+"lm": false,
+"near": false,
+"hl": 1217,
+"hm": false,
+"ht": "### 从决策票带过来的验证项"
+},
+{
+"f": "FAC",
+"ln": 16,
+"ph": [
+"f-pc-92"
+],
+"lm": false,
+"near": false,
+"hl": 12,
+"hm": false,
+"ht": "## Problem Statement"
+},
+{
+"f": "FAC",
+"ln": 115,
+"ph": [
+"f-pc-92"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 339,
+"ph": [
+"f-pc-92"
+],
+"lm": false,
+"near": false,
+"hl": 333,
+"hm": false,
+"ht": "### 13. 拦与放（验收用的具体情形）"
+},
+{
+"f": "FAC",
+"ln": 429,
+"ph": [
+"f-pc-92"
+],
+"lm": false,
+"near": true,
+"hl": 399,
+"hm": true,
+"ht": "### 16. 旧反馈的一次性标准化（票「旧反馈换成新写法：谁来写」，用户 2026-11-22 定）"
+},
+{
+"f": "FAC",
+"ln": 634,
+"ph": [
+"f-pc-92"
+],
+"lm": true,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"WA13": {
+"phs": [
+"词表的意思",
+"要不要改词表"
+],
+"hits": []
+},
+"WA14": {
+"phs": [
+"整族",
+"起点相同"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 190,
+"ph": [
+"起点相同"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 192,
+"ph": [
+"整族"
+],
+"lm": false,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 219,
+"ph": [
+"整族"
+],
+"lm": true,
+"near": false,
+"hl": 213,
+"hm": true,
+"ht": "### 1.13 界面上的标签只回答你的问题（11-11 定）"
+},
+{
+"f": "AP2",
+"ln": 647,
+"ph": [
+"起点相同"
+],
+"lm": true,
+"near": false,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 661,
+"ph": [
+"整族"
+],
+"lm": false,
+"near": false,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 703,
+"ph": [
+"整族"
+],
+"lm": false,
+"near": false,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 1054,
+"ph": [
+"起点相同"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1100,
+"ph": [
+"整族"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1136,
+"ph": [
+"整族",
+"起点相同"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1142,
+"ph": [
+"整族"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1258,
+"ph": [
+"整族"
+],
+"lm": false,
+"near": false,
+"hl": 1217,
+"hm": false,
+"ht": "### 从决策票带过来的验证项"
+},
+{
+"f": "AP2",
+"ln": 1405,
+"ph": [
+"整族"
+],
+"lm": true,
+"near": true,
+"hl": 1360,
+"hm": false,
+"ht": "## 10. cc 默认（detail 与 owned 类，用起来再调）"
+},
+{
+"f": "AP2",
+"ln": 1411,
+"ph": [
+"整族"
+],
+"lm": false,
+"near": false,
+"hl": 1360,
+"hm": false,
+"ht": "## 10. cc 默认（detail 与 owned 类，用起来再调）"
+}
+]
+},
+"WA15": {
+"phs": [
+"一起动的地方",
+"eval_meta",
+"notes"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 300,
+"ph": [
+"notes"
+],
+"lm": false,
+"near": false,
+"hl": 296,
+"hm": true,
+"ht": "### 1.17 标注和扫描同在一个页面：`mode` 加一档 `scan`，标注三档的左栏换成找图清单（11-11 定"
+},
+{
+"f": "AP2",
+"ln": 653,
+"ph": [
+"notes"
+],
+"lm": false,
+"near": true,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 703,
+"ph": [
+"notes"
+],
+"lm": false,
+"near": false,
+"hl": 640,
+"hm": false,
+"ht": "### 5.8 `app` 模式和第一段的 `compare`"
+},
+{
+"f": "AP2",
+"ln": 831,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 983,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": true,
+"hl": 978,
+"hm": false,
+"ht": "### 6.10 循环技能（票 09）与现有技能（票 11）"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"eval_meta",
+"notes"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1081,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1118,
+"ph": [
+"notes"
+],
+"lm": true,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1121,
+"ph": [
+"notes"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1167,
+"ph": [
+"notes"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1170,
+"ph": [
+"notes"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1207,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 1198,
+"hm": false,
+"ht": "### V-S1 第一段验证：标注格式装不装得下、能不能照标注翻出 app"
+},
+{
+"f": "AP2",
+"ln": 1421,
+"ph": [
+"notes"
+],
+"lm": false,
+"near": true,
+"hl": 1360,
+"hm": false,
+"ht": "## 10. cc 默认（detail 与 owned 类，用起来再调）"
+},
+{
+"f": "FAC",
+"ln": 134,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 131,
+"hm": false,
+"ht": "### 0. 贯穿全部模块的红线"
+}
+]
+},
+"WA16": {
+"phs": [
+"rename",
+"不随手改",
+"当前 app 已没有的"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 577,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": true,
+"hl": 557,
+"hm": false,
+"ht": "### 5.4 画框与词表"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"当前 app 已没有的"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1114,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1488,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": true,
+"hl": 1477,
+"hm": true,
+"ht": "## 13. 批准后要同步改的东西（只列出，批准前不动）"
+},
+{
+"f": "FAC",
+"ln": 81,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 147,
+"ph": [
+"rename"
+],
+"lm": true,
+"near": true,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 153,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+},
+{
+"f": "FAC",
+"ln": 227,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 223,
+"hm": false,
+"ht": "### 7. 侧栏 `feedback` 页"
+},
+{
+"f": "FAC",
+"ln": 721,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 715,
+"hm": false,
+"ht": "## Out of Scope"
+},
+{
+"f": "FU",
+"ln": 250,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 236,
+"hm": false,
+"ht": "### 6. 改名、合并、旧名"
+},
+{
+"f": "FU",
+"ln": 266,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 8. 页面各处改成按特征"
+},
+{
+"f": "FU",
+"ln": 633,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+},
+{
+"f": "FU",
+"ln": 673,
+"ph": [
+"rename"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "### 现行文档里不再成立的条款"
+}
+]
+},
+"WA17": {
+"phs": [
+"make_app",
+"再导出",
+"features: {}"
+],
+"hits": []
+},
+"WA18": {
+"phs": [
+"pattern_id",
+"撞名"
+],
+"hits": []
+},
+"WA19": {
+"phs": [
+"params.yaml",
+"两处的值要一致"
+],
+"hits": []
+},
+"WA20": {
+"phs": [
+"自动重启",
+"没注册上的 app"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 1143,
+"ph": [
+"自动重启"
+],
+"lm": false,
+"near": true,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1166,
+"ph": [
+"没注册上的 app"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+}
+]
+},
+"WA21": {
+"phs": [
+"NodeSpec",
+"solve=False",
+"按名字传"
+],
+"hits": []
+},
+"WA22": {
+"phs": [
+"min_gap",
+"TemporalEdge",
+"anchor_field",
+"顺带管着"
+],
+"hits": []
+},
+"WA23": {
+"phs": [
+"W.attr",
+"W.not_",
+"为 None"
+],
+"hits": []
+},
+"WA24": {
+"phs": [
+"eval_meta",
+"head_buffer",
+"ParamsBase"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 831,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 813,
+"hm": false,
+"ht": "### 6.2 对照（含 M2、M6、M11，以及票 13 的默认）"
+},
+{
+"f": "AP2",
+"ln": 983,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": true,
+"hl": 978,
+"hm": false,
+"ht": "### 6.10 循环技能（票 09）与现有技能（票 11）"
+},
+{
+"f": "AP2",
+"ln": 1080,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1081,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1207,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 1198,
+"hm": false,
+"ht": "### V-S1 第一段验证：标注格式装不装得下、能不能照标注翻出 app"
+},
+{
+"f": "FAC",
+"ln": 134,
+"ph": [
+"eval_meta"
+],
+"lm": false,
+"near": false,
+"hl": 131,
+"hm": false,
+"ht": "### 0. 贯穿全部模块的红线"
+}
+]
+},
+"WA25": {
+"phs": [
+"判据函数",
+"差不多",
+"选 detector"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 147,
+"ph": [
+"差不多"
+],
+"lm": true,
+"near": true,
+"hl": 141,
+"hm": false,
+"ht": "### 1. 面板的一行：行首 + 原话（反馈、正样本、盲看共用一个编辑器组件）"
+}
+]
+},
+"WA26": {
+"phs": [
+"大面积消失",
+"相乘",
+"diagnose-event"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 988,
+"ph": [
+"diagnose-event"
+],
+"lm": false,
+"near": false,
+"hl": 978,
+"hm": false,
+"ht": "### 6.10 循环技能（票 09）与现有技能（票 11）"
+},
+{
+"f": "AP2",
+"ln": 1170,
+"ph": [
+"diagnose-event"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+}
+]
+},
+"WA27": {
+"phs": [
+"invalidation",
+"这样就算这次失败",
+"出局核对",
+"默认都是 setback"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 118,
+"ph": [
+"invalidation",
+"出局核对"
+],
+"lm": false,
+"near": false,
+"hl": 107,
+"hm": false,
+"ht": "### 1.6 已执行和新定的"
+},
+{
+"f": "AP2",
+"ln": 194,
+"ph": [
+"这样就算这次失败"
+],
+"lm": true,
+"near": true,
+"hl": 176,
+"hm": true,
+"ht": "### 1.11 反馈（11-09 定，插队先造）"
+},
+{
+"f": "AP2",
+"ln": 1140,
+"ph": [
+"出局核对"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1168,
+"ph": [
+"invalidation",
+"出局核对"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1172,
+"ph": [
+"invalidation"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "FU",
+"ln": 324,
+"ph": [
+"出局核对"
+],
+"lm": false,
+"near": false,
+"hl": 301,
+"hm": false,
+"ht": "### 11. annotation-round：会话侧怎么改"
+},
+{
+"f": "FU",
+"ln": 455,
+"ph": [
+"出局核对"
+],
+"lm": false,
+"near": false,
+"hl": 427,
+"hm": false,
+"ht": "## Testing Decisions"
+},
+{
+"f": "FU",
+"ln": 562,
+"ph": [
+"出局核对"
+],
+"lm": false,
+"near": false,
+"hl": 534,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"WA28": {
+"phs": [
+"回不来",
+"定型段",
+"族尾",
+"累计"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 93,
+"ph": [
+"累计"
+],
+"lm": false,
+"near": false,
+"hl": 70,
+"hm": false,
+"ht": "### 1.4 对照之后（第二段才造，先记下）"
+},
+{
+"f": "AP2",
+"ln": 942,
+"ph": [
+"累计"
+],
+"lm": false,
+"near": false,
+"hl": 930,
+"hm": false,
+"ht": "### 6.7 最后检查与计数（票 04；报告第 7 节硬约束）"
+},
+{
+"f": "AP2",
+"ln": 1168,
+"ph": [
+"回不来"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1172,
+"ph": [
+"回不来"
+],
+"lm": true,
+"near": true,
+"hl": 1145,
+"hm": true,
+"ht": "### 6.14 反馈迭代里改标注、页面引导（2026-11-09 用户定方向，见 1.12）"
+},
+{
+"f": "AP2",
+"ln": 1400,
+"ph": [
+"累计"
+],
+"lm": false,
+"near": true,
+"hl": 1360,
+"hm": false,
+"ht": "## 10. cc 默认（detail 与 owned 类，用起来再调）"
+}
+]
+},
+"WA29": {
+"phs": [
+"能回来",
+"站得越久",
+"随时间解除"
+],
+"hits": []
+},
+"CC00": {
+"phs": [
+"事实核对员",
+"截到当天的图"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 257,
+"ph": [
+"截到当天的图"
+],
+"lm": true,
+"near": false,
+"hl": 255,
+"hm": false,
+"ht": "### 11. 截图核对工具（会话用，不进 app）"
+}
+]
+},
+"CC01": {
+"phs": [
+"数字照样看着正常",
+"抽查"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 257,
+"ph": [
+"抽查"
+],
+"lm": true,
+"near": false,
+"hl": 255,
+"hm": false,
+"ht": "### 11. 截图核对工具（会话用，不进 app）"
+}
+]
+},
+"CC02a": {
+"phs": [
+"对数刻度",
+"最晚一根",
+"窗口固定"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 118,
+"ph": [
+"窗口固定"
+],
+"lm": false,
+"near": false,
+"hl": 45,
+"hm": false,
+"ht": "## User Stories"
+},
+{
+"f": "FAC",
+"ln": 257,
+"ph": [
+"窗口固定"
+],
+"lm": true,
+"near": false,
+"hl": 255,
+"hm": false,
+"ht": "### 11. 截图核对工具（会话用，不进 app）"
+},
+{
+"f": "FAC",
+"ln": 650,
+"ph": [
+"窗口固定"
+],
+"lm": false,
+"near": false,
+"hl": 618,
+"hm": false,
+"ht": "## agent 默认"
+}
+]
+},
+"CC02b": {
+"phs": [
+"--span",
+"谁认的"
+],
+"hits": []
+},
+"CC02c": {
+"phs": [
+"不拿眼睛改数",
+"少数几处"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 258,
+"ph": [
+"不拿眼睛改数",
+"少数几处"
+],
+"lm": false,
+"near": true,
+"hl": 255,
+"hm": false,
+"ht": "### 11. 截图核对工具（会话用，不进 app）"
+}
+]
+},
+"CC02d": {
+"phs": [
+"不写别的文件",
+"--out",
+"工具不写",
+"只写图"
+],
+"hits": []
+},
+"CC02e": {
+"phs": [
+"训练段副本",
+"训练段末日"
+],
+"hits": [
+{
+"f": "AP2",
+"ln": 109,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 107,
+"hm": false,
+"ht": "### 1.6 已执行和新定的"
+},
+{
+"f": "AP2",
+"ln": 132,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 123,
+"hm": true,
+"ht": "### 1.7 两台机器怎么同步（cc 的做法，请你点头）"
+},
+{
+"f": "AP2",
+"ln": 146,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 136,
+"hm": false,
+"ht": "### 1.8 第一段的数据墙：这几种情形对不对"
+},
+{
+"f": "AP2",
+"ln": 393,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 391,
+"hm": false,
+"ht": "### 4.1 数据墙"
+},
+{
+"f": "AP2",
+"ln": 530,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 527,
+"hm": false,
+"ht": "### 5.3 找图（M5、M14）"
+},
+{
+"f": "AP2",
+"ln": 749,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 706,
+"hm": false,
+"ht": "### 5.9 标注文件、存储与两台机器"
+},
+{
+"f": "AP2",
+"ln": 753,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 706,
+"hm": false,
+"ht": "### 5.9 标注文件、存储与两台机器"
+},
+{
+"f": "AP2",
+"ln": 875,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 871,
+"hm": false,
+"ht": "### 6.4 量特征（票 05，M4）"
+},
+{
+"f": "AP2",
+"ln": 1037,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1044,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1045,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1082,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1083,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1088,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1104,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1135,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 1028,
+"hm": true,
+"ht": "### 6.13 反馈（2026-11-09 用户定：V-S1 未过，先于第二段其余部分实施）"
+},
+{
+"f": "AP2",
+"ln": 1319,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": false,
+"hl": 1297,
+"hm": false,
+"ht": "## 8. 实施决定"
+},
+{
+"f": "AP2",
+"ln": 1396,
+"ph": [
+"训练段副本"
+],
+"lm": true,
+"near": true,
+"hl": 1360,
+"hm": false,
+"ht": "## 10. cc 默认（detail 与 owned 类，用起来再调）"
+},
+{
+"f": "AP2",
+"ln": 1489,
+"ph": [
+"训练段副本"
+],
+"lm": true,
+"near": false,
+"hl": 1477,
+"hm": true,
+"ht": "## 13. 批准后要同步改的东西（只列出，批准前不动）"
+},
+{
+"f": "FAC",
+"ln": 184,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": true,
+"hl": 180,
+"hm": false,
+"ht": "### 3. 切法记录（`path2_web/GLOSSARY.md:128`）"
+},
+{
+"f": "FAC",
+"ln": 208,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 197,
+"hm": false,
+"ht": "### 5. 存储（标注文件里的记录）"
+},
+{
+"f": "FAC",
+"ln": 258,
+"ph": [
+"训练段副本"
+],
+"lm": false,
+"near": true,
+"hl": 255,
+"hm": false,
+"ht": "### 11. 截图核对工具（会话用，不进 app）"
+},
+{
+"f": "FAC",
+"ln": 448,
+"ph": [
+"训练段末日"
+],
+"lm": false,
+"near": false,
+"hl": 441,
+"hm": false,
+"ht": "## Testing Decisions"
+}
+]
+},
+"MB09c": {
+"phs": [
+"几种同在就逐种写",
+"逐种都报"
+],
+"hits": [
+{
+"f": "FAC",
+"ln": 286,
+"ph": [
+"逐种都报"
+],
+"lm": false,
+"near": false,
+"hl": 260,
+"hm": false,
+"ht": "### 12. annotation-round：会话怎么读、怎么核"
+}
+]
+},
+"LH00b": {
+"phs": [
+"按日期和 K 线根数算的事实",
+"怎么读由你"
+],
+"hits": []
+}
+}
