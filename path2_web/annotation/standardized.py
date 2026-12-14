@@ -31,7 +31,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence
 
-from path2_web.annotation import heads
+from path2_web.annotation import heads, store
 
 KINDS = ("feedback", "sample")          # 这一批只换这两种记录
 _CHART_KEY = {"feedback": "feedback", "sample": "samples"}
@@ -139,7 +139,7 @@ def issue_map(batches: Sequence[Batch], pattern: str, features, history: Optiona
         for (kind, oid), (before, after) in sorted(b.records.items()):
             if kind != "feedback" or before is None or after is None or before.get("lines") or not after.get("lines"):
                 continue
-            if before.get("pattern") != pattern or before.get("source") != "picked":
+            if before.get("pattern") != pattern or not store.own_feedback(before):
                 continue
             old = before.get("issue") or oid
             was = out.get(old, OldIssue((), ()))

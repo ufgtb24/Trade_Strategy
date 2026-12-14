@@ -71,15 +71,39 @@ D14,接口):
 - 一道题只留一个现在的作答(store 的 question_answered);两台机器同步前各答一次的,answers 取时刻晚的那条,
   另一条列在 also 里。
 
+题的结束(他答了之外的几种;只经会话侧脚本写,依据由写的人先核好)
+------------------------------------------------------------------
+一道题只在这几种情况下结束(spec §4.2;skill 不凭自己的判断关题):他答了(上面的作答,或会话在对话里替他记下的
+回答,见 ledger.py「一处的值」answer);他点「不问了 / 先放着」;他后来的话盖掉了这道题问的那句;逐天题问的那天
+这一版不再买(脚本算)。后两种,以及换图,在题目录里写一条结束记录:
+- 文件 `<轮次目录>/<pattern>/questions/<YYYY-MM-DD>-<题号>.<机器名>.end.json`(日期是写的那天的本机日期,重放照日期
+  拷;机器名是写的那台,两台同一天结束同一道题也不撞成同一个文件):题文件摆下后不改,结束只另写一条;同一道题有几条
+  结束记录的取最早的。读题(read)时有结束记录的题不再算还摆着
+  (Reading.questions 里没有它,页面和会话命令都看不到),挪进 Reading.ended。还没更新代码的那台机器把这种文件报成
+  读不出(文件名不是「日期-题号.json」),题照旧摆着:报错,不悄悄读错。
+- 字段 {schema, question, pattern, kind, at, machine, round?} 加各种自己的:
+    superseded  他后来的话盖掉了这道题问的那句:quote 他的原话、said 他说那句话的日子,原话在哪恰好带一个——record
+                (标注里那条记录的编号)或 locations(对话记录里逐字找到的位置,verbatim.check_quote 的结果);
+    unbought    逐天题(type 在 DAY_TYPES:问某一天还带不带他说的毛病)那天这一版不再买:symbol、date 是题问的那天,
+                round 是哪一轮改版后不再买;只由脚本照现在的 app 重跑的买点写,会话不手写。该不该买的题(buy)
+                不在其中:那天不再买时题照留、照换图办(spec §4.2「其余题」);
+    replaced    换图:题举的图这一版变了,换成看得出差别的图(或照旧那张图、注明这一版这里已不买)另摆一道接替它,by
+                是接替它的题号(要先摆好、晚于它摆、同一题型;该不该买的题是同一只股票、同一个 about,别的题 topic
+                一字不差);他那句话的两种读法照旧要他定,题没有因此消失。
+  at 是写的时刻(UTC,到秒),machine 是写的机器,round 是哪一轮写的。
+- 格式与题文件同属页面、会话、重放共用的接口(D15),只做加法。
+
 给读的人的取法
-- read(rounds_dir, pattern=None):读题(一个 pattern 或全部),返回 Reading(questions 按 pattern、rank、created、
-  题号排,problems 是读不出的文件);
+- read(rounds_dir, pattern=None):读题(一个 pattern 或全部),返回 Reading(questions 是还摆着的题,按 pattern、rank、
+  created、题号排;ended 是已结束的题与它的结束记录;problems 是读不出的文件);
 - answers(read_result, questions=None):每道题现在的作答 {(pattern, 题号): Answer};read_result 是
   store.read_annotations 的结果;给了 questions(read 读出的题)时,选择题的作答带上选项原文;
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
 - find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
   要写的那一处(起草题里改这个定义的,且他点了「好」);
 - place(rounds_dir, pattern, question, machine=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 → Refused。
+- end_question(rounds_dir, pattern, 题号, kind, fields, machine=...):给一道还摆着的题写结束记录(只给会话侧脚本用,
+  path2_web/annotation/backlog.py 先核依据);不合格 → Refused。
 """
 from __future__ import annotations
 
@@ -115,6 +139,20 @@ _FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _REF_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}})\.\d{{3}}Z-[1-9]\d*#\d+")
 
+# 题的结束(模块说明「题的结束」)
+END_SCHEMA = 1
+END_SUFFIX = ".end.json"
+SUPERSEDED, UNBOUGHT, REPLACED = "superseded", "unbought", "replaced"
+END_KINDS = (SUPERSEDED, UNBOUGHT, REPLACED)
+DAY_TYPES: tuple = ()       # 逐天题(问某一天还带不带他说的毛病)的题型:那天这一版不再买时由脚本结束(unbought);
+                            # 这种题型还没做出来,做出来时加进这里。该不该买的题(buy)不算:那天不再买时照换图办
+_END_COMMON = (("schema", "question", "pattern", "kind", "at", "machine"), ("round",))
+_END_KEYS = {SUPERSEDED: (("quote", "said"), ("record", "locations")),
+             UNBOUGHT: (("symbol", "date", "round"), ()),
+             REPLACED: (("by",), ())}
+_END_FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.({MACHINE_PATTERN})\.end\.json")
+_ROUND_RE = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
+
 
 class Refused(Exception):
     """不摆:reasons 是每一条原因。"""
@@ -126,9 +164,11 @@ class Refused(Exception):
 
 @dataclass
 class Reading:
-    """读一遍题:questions 已排好;unreadable 是读不出的文件 [(位置, 原因)],原因是逐字段的形状原话(只有中文)。"""
+    """读一遍题:questions 是还摆着的(没有结束记录的)题,已排好;ended 是已结束的 [(题, 结束记录)],按结束时刻排
+    (模块说明「题的结束」);unreadable 是读不出的文件 [(位置, 原因)],原因是逐字段的形状原话(只有中文)。"""
     questions: list[dict] = field(default_factory=list)
     unreadable: list[tuple[str, str]] = field(default_factory=list)
+    ended: list[tuple[dict, dict]] = field(default_factory=list)
 
     @property
     def problems(self) -> list[str]:
@@ -225,6 +265,7 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
     """读题:给了 pattern 只读它的,否则读轮次目录下每个 pattern 的(下划线、点打头的目录不是 pattern)。
     目录不存在就是一道也没有。"""
     out = Reading()
+    ends: dict = {}
     root = Path(rounds_dir)
     if pattern is not None:
         dirs = [question_dir(root, pattern)]
@@ -237,8 +278,11 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
         for f in sorted(folder.iterdir()):
             if f.name.startswith(".") or not f.is_file():
                 continue
-            m = _FILE_RE.fullmatch(f.name)
             where = f"{folder.parent.name}/{DIR_NAME}/{f.name}"
+            if _END_FILE_RE.fullmatch(f.name):
+                _read_end(f, where, folder.parent.name, ends, out)
+                continue
+            m = _FILE_RE.fullmatch(f.name)
             if m is None:
                 out.unreadable.append((where, "文件名不是「日期-题号.json」"))
                 continue
@@ -254,6 +298,7 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
                 out.unreadable.append((where, '；'.join(reasons)))
             else:
                 out.questions.append(_ordered(q))
+    _split_ended(out, ends)
     out.questions.sort(key=lambda q: (q["pattern"], q["rank"], q["created"], _seq(q["id"])))
     return out
 
@@ -459,6 +504,159 @@ def draft_part(rounds_dir: Path, qid: str, read_result: Mapping, target: "draft.
 def unanswered(questions: list[dict], answered: Mapping) -> list[dict]:
     """还没有作答的题(保持给的先后)。answered 是 answers() 的结果。"""
     return [q for q in questions if (q["pattern"], q["id"]) not in answered]
+
+
+# ---------------------------------------------------------------- 题的结束(他答了之外的几种)
+
+def end_question(rounds_dir: Path, pattern: str, qid: str, kind: str, fields: Mapping, *, machine: str,
+                 now: Optional[dt.datetime] = None) -> dict:
+    """给一道还摆着的题写结束记录(模块说明「题的结束」;只给会话侧脚本用,依据由调用方先核好):kind 是 END_KINDS
+    之一,fields 是这一种自己的字段(round 可选、unbought 必带)。返回写下的记录;题不在、已经结束、字段不合格 →
+    Refused(全部原因一起报,一个文件也不写)。"""
+    if not re.fullmatch(MACHINE_PATTERN, machine or ""):
+        raise ValueError(f"机器名不合格:{machine!r}")
+    for key in _END_COMMON[0]:
+        if key in fields:
+            raise Refused([f"{key} 由写结束记录的脚本填,不用给"])
+    reading = read(rounds_dir, pattern)
+    live = {q["id"]: q for q in reading.questions}
+    if qid not in live:
+        done = [e for q, e in reading.ended if q["id"] == qid]
+        raise Refused([f"题 {qid} 已经结束过({done[0]['kind']},{done[0]['at']})" if done
+                       else f"pattern {pattern} 里没有还摆着的题 {qid}"])
+    t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
+    entry = {"schema": END_SCHEMA, "question": qid, "pattern": pattern, "kind": kind,
+             "at": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "machine": machine, **fields}
+    reasons = end_problems(entry) or _end_fits(entry, live[qid], live)
+    if reasons:
+        raise Refused(reasons)
+    folder = question_dir(rounds_dir, pattern)
+    day = (now or dt.datetime.now(dt.timezone.utc)).astimezone().date().isoformat()     # 本机日期,同题文件
+    path = folder / f"{day}-{qid}.{machine}{END_SUFFIX}"
+    tmp = folder / f".{path.name}.{os.getpid()}.tmp"
+    tmp.write_text(json.dumps(_end_ordered(entry), ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    try:
+        os.link(tmp, path)
+    except FileExistsError:
+        raise Refused([f"{path.name} 已存在:这道题今天已经写过结束记录"]) from None
+    finally:
+        tmp.unlink()
+    return _end_ordered(entry)
+
+
+def end_problems(e: Mapping) -> list[str]:
+    """一条结束记录的字段合不合格(只看它自己;它对的题对不对得上由 _end_fits 在写的时候核)。"""
+    if e.get("schema") != END_SCHEMA:
+        return [f"格式版本是 {e.get('schema')!r},这份代码只认 {END_SCHEMA}(另一台机器的代码更新?先更新这台)"]
+    if e.get("kind") not in END_KINDS:
+        return [f"结束方式 {e.get('kind')!r} 这份代码不认识(只认 {' / '.join(END_KINDS)})"]
+    required = _END_COMMON[0] + _END_KEYS[e["kind"]][0]
+    optional = _END_COMMON[1] + _END_KEYS[e["kind"]][1]
+    missing = [k for k in required if k not in e]
+    extra = sorted(set(e) - set(required) - set(optional))
+    if missing or extra:
+        return [f"缺少 {missing},多出 {extra}"]
+    out = []
+    if not isinstance(e["question"], str) or not _ID_RE.fullmatch(e["question"]):
+        out.append(f"question 应为题号 q-<机器名>-<序号>,实为 {e['question']!r}")
+    if not isinstance(e["machine"], str) or not re.fullmatch(MACHINE_PATTERN, e["machine"]):
+        out.append(f"machine 不合格:{e['machine']!r}")
+    if not isinstance(e["at"], str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z", e["at"]):
+        out.append(f"at 应为 YYYY-MM-DDTHH:MM:SSZ,实为 {e['at']!r}")
+    if "round" in e and not (isinstance(e["round"], str) and _ROUND_RE.fullmatch(e["round"])):
+        out.append(f"round 应为 round 文件名去掉 .json(YYYY-MM-DD-n),实为 {e['round']!r}")
+    kind = e["kind"]
+    if kind == SUPERSEDED:
+        if not (isinstance(e["quote"], str) and e["quote"].strip()):
+            out.append("quote(盖掉它的那句他的原话)应为非空字符串")
+        if not isinstance(e["said"], str) or not _DATE_RE.fullmatch(e["said"]):
+            out.append(f"said(他说那句话的日子)应为 YYYY-MM-DD,实为 {e['said']!r}")
+        if ("record" in e) == ("locations" in e):
+            out.append("原话在哪:record(标注里那条记录的编号)与 locations(对话记录里找到的位置)恰好带一个")
+        elif "record" in e and not (isinstance(e["record"], str) and e["record"].strip()):
+            out.append("record 应为非空字符串")
+        elif "locations" in e and not (isinstance(e["locations"], list) and e["locations"]
+                                       and all(isinstance(x, dict) for x in e["locations"])):
+            out.append("locations 应为非空数组,每处一个对象")
+    elif kind == UNBOUGHT:
+        _chart_problems(e, out)
+    elif not isinstance(e["by"], str) or not _ID_RE.fullmatch(e["by"]):
+        out.append(f"by 应为接替它的那道题的题号,实为 {e['by']!r}")
+    return out
+
+
+def _end_fits(e: Mapping, q: Mapping, live: Mapping) -> list[str]:
+    """结束记录和它对的题(q,还摆着)对不对得上:unbought 只给问某一天的题(DAY_TYPES)、股票与日子就是题问的那天;
+    replaced 的接替题还摆着、同一个 pattern、不是它自己、问的同一件事(_same_matter)。"""
+    if e["kind"] == UNBOUGHT:
+        if q["type"] not in DAY_TYPES:
+            return [f"题 {q['id']} 是 {q['type']},不是问某一天的题:这一版不再买那天时题照留,换图或照旧摆着"]
+        if (e["symbol"], e["date"]) != (q["symbol"], q["date"]):
+            return [f"题 {q['id']} 问的是 {q['symbol']} {q['date']},不是 {e['symbol']} {e['date']}"]
+    if e["kind"] == REPLACED:
+        if e["by"] == q["id"]:
+            return ["接替它的不能是它自己"]
+        if e["by"] not in live:
+            return [f"接替它的题 {e['by']} 不在这个 pattern 还摆着的题里(先摆新题,再写这一条)"]
+        return _same_matter(q, live[e["by"]])
+    return []
+
+
+def _same_matter(q: Mapping, by: Mapping) -> list[str]:
+    """换图的接替题问的是不是同一件事:题型一样、晚于它摆;该不该买的题是同一只股票、问的同一个毛病(about),别的题
+    「关于哪件事」(topic)一字不差。没贴图的题(起草题、不带图的选择题)谈不上换图。防:随手拿一道别的题接替,等于会话
+    自己关题。"""
+    if "symbol" not in q or "symbol" not in by:
+        return [f"题 {q['id']} 或接替它的 {by['id']} 没贴图:换图只给贴着图的题"]
+    if by["type"] != q["type"]:
+        return [f"接替它的题 {by['id']} 是 {by['type']},它是 {q['type']}:换图另摆的题型要一样"]
+    if by["created"] < q["created"]:
+        return [f"接替它的题 {by['id']} 比它摆得早:换图要另摆一道新的"]
+    if q["type"] == "buy":
+        if (by["symbol"], by.get("about")) != (q["symbol"], q.get("about")):
+            return [f"该不该买的题换图只换日子:接替的题要是同一只股票({q['symbol']})、问同一个毛病"]
+    elif by.get("topic") != q.get("topic"):
+        return [f"接替它的题「关于哪件事」要一字不差(原来是「{q.get('topic')}」)"]
+    return []
+
+
+def _read_end(f: Path, where: str, pattern: str, ends: dict, out: Reading) -> None:
+    """读一条结束记录,合格的按 (pattern, 题号) 收进 ends,读不出的报进 out.unreadable。"""
+    try:
+        e = json.loads(f.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        out.unreadable.append((where, f"读不出（{err}）"))
+        return
+    reasons = end_problems(e) if isinstance(e, dict) else ["不是对象"]
+    m = _END_FILE_RE.fullmatch(f.name)
+    if not reasons and (e["question"] != m.group(2) or e["machine"] != m.group(3) or e["pattern"] != pattern):
+        reasons = ["文件名里的题号、机器名或所在的 pattern 目录与内容不一致"]
+    if reasons:
+        out.unreadable.append((where, '；'.join(reasons)))
+    else:
+        ends.setdefault((pattern, e["question"]), []).append((where, _end_ordered(e)))
+
+
+def _split_ended(out: Reading, ends: Mapping) -> None:
+    """有结束记录的题从 out.questions 挪进 out.ended(几条结束记录取最早的);对不上任何读得出的题的结束记录报进
+    unreadable(题文件读不出,或不在)。"""
+    have = {(q["pattern"], q["id"]): q for q in out.questions}
+    for key, es in sorted(ends.items()):
+        q = have.get(key)
+        if q is None:
+            out.unreadable += [(where, f"结束记录对的题 {key[1]} 读不出或不在") for where, _e in es]
+            continue
+        out.ended.append((q, min((e for _w, e in es), key=lambda e: (e["at"], e["machine"]))))
+    gone = {(q["pattern"], q["id"]) for q, _e in out.ended}
+    out.questions = [q for q in out.questions if (q["pattern"], q["id"]) not in gone]
+    out.ended.sort(key=lambda x: (x[1]["at"], x[0]["pattern"], _seq(x[0]["id"])))
+
+
+def _end_ordered(e: Mapping) -> dict:
+    """结束记录按固定键序拷一份。"""
+    tk = _END_KEYS.get(e.get("kind"), ((), ()))
+    keys = _END_COMMON[0] + _END_COMMON[1] + tk[0] + tk[1]
+    return {k: e[k] for k in keys if k in e}
 
 
 # ---------------------------------------------------------------- 内部

@@ -26,6 +26,12 @@
                       .report.md、删掉草稿
     amend <R>         报告封存之后、下一轮定格之前更正:核已存下的 .report.md 有「更正：」那一处、写了「更正：」的
                       行没有内部编号、mention: 编号对得上;不重跑清单检查和 app;下一轮已定格的拦下;不存档、不改文件
+    handback <R> [--text 交还那几句.md]
+                      交还前的检查(第 4 步末尾,判法与口径全在 path2_web/annotation/backlog.py 的模块说明):用现在的
+                      app 重跑一遍;先结束这一版不再买那天的逐天题;再核每道提过的题都有着落、点了「先放着」的进了
+                      待办、每条还在买的反馈有去处、连着两轮改了还在买的有升级题、挡掉他正样本的有相撞题、没答的题
+                      牵涉的那一处没改;打印要做的(题举的图变了、到期的待办)和交还那几句里归它的数。全过、给了
+                      --text 时把交还那几句存成 <R 去掉 .json>.handback.md(已存过的不覆盖)
     factcheck-stamp <R> N...
                       打印清单第 N 条的事实核对节首标记 <!-- @factcheck N <摘要值> -->(只读;核对员每核一条先跑它;
                       清单里没有的条号,先印有的,再报读不出、以 1 退出)
@@ -51,8 +57,10 @@ import yaml
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
 STOP = "照 SKILL 红线 10 办：这一轮漏做的就补上、重跑到通过再往下；认为是检查脚本本身错了，停下告诉用户，不自己放行"
+STOP_HANDBACK = ("照 SKILL 红线 10 办：这一轮漏做的补上、重跑到通过再交还；认为是检查本身错了，把受影响的那一处挪出这一轮、"
+                 "记一条毛病，其余照常走——不自己放行")
 NAMES = {"outbound": "出局清单核对", "plan": "处理清单漏项", "selfcheck": "自查", "finish": "走完",
-         "amend": "更正后的核对"}
+         "amend": "更正后的核对", "handback": "交还前的检查"}
 BEFORE = "处理清单漏项（出题前）"
 
 
@@ -102,6 +110,41 @@ def _print_outcome(name: str, out) -> int:
     return 1
 
 
+def _print_handback(out) -> int:
+    """交还前的检查的打印:拦下的、要做的、交还那几句里的数、存没存下。"""
+    n = out.numbers
+    if out.closed:
+        print(f"这一版不再买、题自然没了的逐天题 {len(out.closed)} 道：" + "、".join(f"{s} {d}（{q}）" for q, s, d in out.closed))
+    print(f"{NAMES['handback']}：" + ("通过" if out.ok else f"没通过，{len(out.problems)} 项"))
+    for x in out.problems:
+        print(f"- {x}")
+    if out.todo:
+        print("要做的（不拦）：")
+        for x in out.todo:
+            print(f"- {x}")
+    if n:
+        print("交还那几句里的数：")
+        wait = n["waiting_feedback"]
+        print(f"- 还剩 {n['unanswered']} 道题没答" + (f"，其中牵涉 {len(wait)} 条反馈、等答了再改：{'、'.join(wait)}"
+                                                    if wait else ""))
+        days = n["unbought_days"]
+        print(f"- 这一版不再买、题自然没了 {len(days)} 天" + (
+            "：" + "、".join(f"{d['symbol']} {d['date']}" for d in days) if days else ""))
+        done = n["todos_done"]
+        print("- 这一轮做了的待办：" + ("数不了（开轮时没记待办）" if done is None else
+                                     "、".join(f"{t['id']}（{t['what']}）" for t in done) or "没有"))
+        caps = n["caps"]
+        print("- 你定的数值上限新加或改了的：" + ("、".join(
+            f"{c['where']}（{'新加 ' + str(c['value']) if c['was'] is None else str(c['was']) + ' → ' + str(c['value'])}）"
+            for c in caps) or "没有"))
+        print(f"- 这一轮挪出去 {n['moved_out']} 处")
+    if out.saved is not None:
+        print(f"交还那几句存到了 {out.saved}")
+    if not out.ok:
+        print(STOP_HANDBACK)
+    return 0 if out.ok else 1
+
+
 def run(a) -> int:
     from path2_web.annotation import round_checks as rc
     from path2_web.config import load_config
@@ -137,6 +180,10 @@ def run(a) -> int:
         return 0
     reg = PatternRegistry(a.apps_pkg)
     kw = {"cfg": cfg, "registry": reg, "mapping_file": a.mapping}
+    if a.cmd == "handback":
+        from path2_web.annotation import backlog
+        text = Path(a.text).read_text(encoding="utf-8") if a.text else None
+        return _print_handback(backlog.check(pattern, a.round, handback=text, **kw))
     if a.cmd == "escalation":
         m, _ = rc._current(pattern, reg, a.mapping)
         session = (m or {}).get("session") or {}
@@ -166,11 +213,13 @@ def main(argv=None) -> int:
     if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
         sys.path.insert(0, str(root))
     from path2_web.annotation.plan_marks import PlanMarkError
+    from path2_web.annotation.backlog import BacklogError
     from path2_web.annotation.round_checks import AppCrashed, CheckError
     try:
         ap = argparse.ArgumentParser(description="annotation-round 的轮次检查")
         sub = ap.add_subparsers(dest="cmd", required=True)
-        for name in ("legacy", "escalation", "outbound", "plan", "selfcheck", "finish", "amend", "factcheck-stamp"):
+        for name in ("legacy", "escalation", "outbound", "plan", "selfcheck", "finish", "amend", "handback",
+                     "factcheck-stamp"):
             p = sub.add_parser(name)
             p.add_argument("round", help="这一轮的 round 文件")
             if name == "factcheck-stamp":
@@ -178,12 +227,14 @@ def main(argv=None) -> int:
             p.add_argument("--mapping", help="直接给 mapping 文件(试跑用)")
             p.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
             p.add_argument("--annotation-dir", help="标注目录(试跑用)")
+            if name == "handback":
+                p.add_argument("--text", help="交还那几句(一个文件);检查全过时存成 <R 去掉 .json>.handback.md")
             if name == "plan":
                 p.add_argument("--before-answers", action="store_true",
                                help="出题前用:不要求第二段每条都有回答或 @defer,其余照查")
         a = ap.parse_args(argv)
         return run(a)
-    except (CheckError, PlanMarkError, yaml.YAMLError, FileNotFoundError) as e:
+    except (CheckError, PlanMarkError, BacklogError, yaml.YAMLError, FileNotFoundError) as e:
         print(f"读不出：{e}")
         return 1
     except AppCrashed as e:

@@ -526,3 +526,21 @@ describe('特征的释义', () => {
     expect(glossOf('\n\n')).toBeNull()
   })
 })
+
+describe('反馈的来源三分(同后端 feature_checks.feedback_source)', () => {
+  // 他自己挑的 picked、题带出的作答 asked(答「是」「不是」都算)、盲看标记 blind:来源各记各的,都算反馈一边;
+  // 答「不是」的作答是他的反馈,整行能共享,答「是」的只能复制
+  const st = state([chart('AAA', [
+    fb('f-pc-1', [line([{ atom: '放量' }, '不够'])]),
+    fb('f-pc-2', [line([{ atom: '放量' }, '还是不够'])], { source: 'asked', answer: 'neg', question: 'q-pc-1' }),
+    fb('f-pc-3', [line([{ atom: '放量' }, '够了'])], { source: 'asked', answer: 'pos', question: 'q-pc-2' }),
+    fb('f-pc-4', [line([{ atom: '放量' }, '盲看'])], { source: 'random', answer: 'neg' }),
+  ])])
+  it('各处的来源与能不能共享', () => {
+    const pool = pool0(st)
+    expect(pool.features.find(e => e.text === '放量')!.places.map(p => [p.id, p.source])).toEqual([
+      ['f-pc-1', 'picked'], ['f-pc-2', 'asked'], ['f-pc-3', 'asked'], ['f-pc-4', 'blind']])
+    expect(pool.lines.find(e => e.text === '放量还是不够')!.line).toMatchObject({ share: true, from: 'f-pc-2' })
+    expect(pool.lines.find(e => e.text === '放量够了')!.line).toMatchObject({ share: false, from: 'f-pc-3' })
+  })
+})

@@ -185,8 +185,9 @@ def test_by_feature_reads_five_kinds_and_counts_three_ways_apart():
 
 
 def test_by_feature_puts_question_answers_aside():
-    """题带出的作答(source asked)答「是」「不是」都单列、不进「因它失败」:它们是 skill 挑来问的日子,不和用户自己挑的
-    混在一起(处理清单那边还没分,先不算);处理清单的「按特征分组」一节照常出,写成单列的那种,不报错。"""
+    """题带出的作答(source asked)答「是」「不是」都自成一格 asked、单列、不进「因它失败」:它们是 skill 挑来问的日子,
+    不和用户自己挑的混在一起(D14);页面上「找特征」的来源同一个分法(hints.ts);处理清单的「按特征分组」一节照常出,
+    写成单列的那种,不报错。"""
     from path2_web.annotation.revision import _digest_features
     no = dict(_fb("f-pc-4", "AAA", "2024-01-06", "放量不够", source="asked"), answer="neg", question="q-pc-1",
               reference={"node": "step", "spans": [["2024-01-02", "2024-01-03"]]})
@@ -197,9 +198,9 @@ def test_by_feature_puts_question_answers_aside():
     state = _state(definition="横盘后突破", charts=charts)
     g = _groups(FC.by_feature(state, "p"))["放量"]
     assert [(p.record.rid, p.record.source, p.counted_as, p.aside) for p in g.places if p.record.kind == "feedback"] == [
-        ("f-pc-3", "picked", "failed", False), ("f-pc-4", "blind", None, True), ("f-pc-5", "blind", None, True)]
+        ("f-pc-3", "picked", "failed", False), ("f-pc-4", "asked", None, True), ("f-pc-5", "asked", None, True)]
     assert g.failed == ("f-pc-3",)
-    assert [p.record.source for p in FC.record_places("feedback", "f-pc-4", {**no, "symbol": "AAA"}, FEATURES)] == ["blind"]
+    assert [p.record.source for p in FC.record_places("feedback", "f-pc-4", {**no, "symbol": "AAA"}, FEATURES)] == ["asked"]
     sec = "\n".join(_digest_features(state, "p", set()))
     assert "因它失败 1 条 feedback" in sec and "f-pc-4" in sec and "f-pc-5" in sec
 
@@ -721,7 +722,7 @@ def test_digest_feature_section_lists_kinds_asides_mismatches_and_duplicates():
     assert "  - pattern 定义 第 1 行「放量」：「横盘后放量突破」" in sec
     assert "  - 框的 note b-pc-9（AAA 2024-01-02～2024-01-05） 第 1 行「放量」：「放量不够」" in sec
     assert "  - positive sample 原话 AAA 2024-01-08 s-pc-5 第 1 行第 1 处（`mention:s-pc-5/1/1`）「放量」：「这里放量了」" in sec
-    aside = sec[sec.index("- 单列（negative sample 原话、盲看标记原话，不进次数；2 处）："):]
+    aside = sec[sec.index("- 单列（negative sample 原话、盲看标记原话、题带出的作答，不进次数；2 处）："):]
     assert "  - 盲看标记原话 AAA 2024-01-06 f-pc-4 第 1 行第 1 处（`mention:f-pc-4/1/1`）自动匹配「放量」：「放量」" in aside
     assert "  - negative sample 原话 AAA 2024-01-09 s-pc-6 第 1 行第 1 处（`mention:s-pc-6/1/1`）自动匹配「放量」：「放量」" in aside
     assert "- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行第 1 处（`mention:f-pc-3/1/1`）「派发」：「坐实派发」；没比" in sec
