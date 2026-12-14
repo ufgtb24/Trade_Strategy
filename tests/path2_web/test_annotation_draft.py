@@ -308,6 +308,23 @@ def test_a_draft_with_several_parts_is_written_whole_or_not_at_all(env):
         (q["id"], "pattern", "new_step"), (q["id"], "feature", "w-pc-1")]
 
 
+def test_ledger_shows_draft_answers_as_page_values_and_ignores_them_for_status(env):
+    """账本(票 08)读到起草题的 approve / reject:按题号当页面上的作答列出(show 看得到),不进反馈状态;旧格式、
+    新格式会话段都一样,不报错。"""
+    from path2_web.annotation import ledger
+    cfg, rounds = env["cfg"], env["rounds"]
+    part = H.part(cfg, "pattern", "new_step", DEF + "\n这种别买", sources=["对话 2026-12-14「这种别买」"])
+    q1, q2 = H.place(rounds, [part]), H.place(rounds, [part])
+    H.answer(cfg, q1, "approve")
+    H.answer(cfg, q2, "reject", note="别加")
+    r = store.read_annotations(cfg)
+    got = {k: (v.value, v.quote) for k, v in ledger.page_values(r, "new_step").items() if k != "answer q-pc-99"}
+    assert got == {f"answer {q1['id']}": ("approve", None), f"answer {q2['id']}": ("reject", "别加")}
+    snapshot = {"seen": {"pc": 1}, "samples": []}
+    for session in ({"snapshot": snapshot}, {"format": 2, "snapshot": snapshot}):
+        assert ledger.status_inputs(session, r, "new_step") == ({}, {})
+
+
 # ── 存储:会话代写的批次 ──
 
 def test_store_marker_shape(env):
