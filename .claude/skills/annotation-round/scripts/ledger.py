@@ -19,7 +19,8 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
                                              以前说的,给他说的时刻)。打印盖掉了什么:账本里原来的值,页面上同一处的作答
                                              (或页面上的更晚、仍以页面为准)
     unsay <种类> <对象…>                      拿掉一处的值(他说记错了、改回去)
-    todo add --what W --quote Q --when next|"round <R>"|"after <等哪件事>" [--at T]
+    todo add --what W --quote Q --when next|"round <R>"|"after <等哪件事>" [--at T] [--question 题号]
+             [--feedback 反馈编号…]          --question:它从哪道题来(他点了「先放着」);--feedback:它管哪几条反馈
     todo rm <编号>                           做完了,或他改了主意
 
   skill 自己的
@@ -92,6 +93,8 @@ def _parser() -> argparse.ArgumentParser:
     q.add_argument("--quote", required=True, help="他的原话")
     q.add_argument("--when", required=True, help='next / "round <YYYY-MM-DD-n>" / "after <等哪件事做完>"')
     q.add_argument("--at", help="他说这句话的时刻(缺省现在)")
+    q.add_argument("--question", help="它从哪道题来:他在那道题上点了「先放着」(题号 q-…)")
+    q.add_argument("--feedback", nargs="+", help="它管哪几条反馈(编号 f-…)")
     q = tsub.add_parser("rm", help="拿掉一条待办")
     q.add_argument("tid", help="待办编号 t-<n>")
 
@@ -222,7 +225,8 @@ def _show(L, led, page) -> str:
         out.append(f"他说的 {key} = {v.value}{extra}({'页面上' if v.source == 'page' else '对话里'} {v.at})"
                    + (f"「{v.quote}」" if v.quote else ""))
     for t in us.get("todos") or []:
-        out.append(f"待办 {t['id']}({t['when']}):{t['what']}" + (f"「{t['quote']}」" if t.get("quote") else ""))
+        links = "".join(f" {k}={t[k] if k == 'question' else '、'.join(t[k])}" for k in ("question", "feedback") if t.get(k))
+        out.append(f"待办 {t['id']}({t['when']}{links}):{t['what']}" + (f"「{t['quote']}」" if t.get("quote") else ""))
     return "\n".join(out) or "账本是空的"
 
 
@@ -273,7 +277,7 @@ def run(a, cfg: dict | None = None) -> str:
                      page=L.page_values(_read(c, a), a.pattern), question_types=qt, **kw)
     if a.cmd == "todo":
         if a.todo_cmd == "add":
-            return L.add_todo(path, a.what, a.quote, a.when, at=a.at, **kw)
+            return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback, **kw)
         return L.remove_todo(path, a.tid, **kw)
     if a.cmd == "cond":
         if a.remove:

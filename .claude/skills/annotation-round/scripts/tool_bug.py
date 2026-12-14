@@ -16,6 +16,7 @@
 - said:annotation-round 记他说的,照字面、不核原话。moved:annotation-round 记它挪出这一轮的那一处。
 - spotted:找毛病代理记的,过凭据关——每段 --quote 要在 --transcript 的他打的字里逐字找到,每段 --error 要在工具
   输出里逐字找到,还要有 --cost;不过就一条也不写。
+- 第四种来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
 - update:修的模块改状态(recorded / fixed / declined / asked / unfixable / unfounded;unfixable、unfounded
   要带 --note 写为什么)、写给他看的一句话(--summary)与档(--tier:direct / notice / question)。
 - list:默认列全部;--open 只列没修完的(recorded,与只修不了过一次的 unfixable;他说的排前面);--status 可给

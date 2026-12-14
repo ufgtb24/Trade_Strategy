@@ -8,13 +8,17 @@
 - 轮次目录下的子目录本来按 pattern 名分:DIR_NAME 以下划线打头,读各轮的代码按它跳过;扩展名不用 .json,
   还没更新代码的那台机器把它当成「改过名的 pattern 的各轮」扫时扫不到这些文件。
 
-三种来源(source)
+四种来源(source)
 - said:他说的——照字面记,不核原话(他就是原话的出处);修的时候排在前面(open_entries)。
 - moved_out:annotation-round 把一处挪出这一轮——带那一处的键(place,同一处第二次被挪出去时按它认)和
   为什么挪(reason)。
 - spotted:找毛病代理找出来的——过凭据关:每段引文都要在给定的对话记录里逐字找到(verbatim.check_quote;
   原话在他打的字里找,报错在工具输出里找),还要写明让他多花了什么(cost);找到的位置随条目存下,以后不重核
   (对话记录会被清理)。防:凭空反思出泛泛的建议、修一次加一条规则。
+- counted:开轮的脚本数出来的(spec §4.5、§4.6;path2_web/annotation/backlog.py)——每轮开头数的积压数连着两轮涨、
+  待办过期两轮还没做。带一个键(place,如「new_step 计数 open_questions」「new_step 待办 t-3」:同一件事还没修完时
+  不重记)和脚本写的说明(quotes 里 kind 为 error 的一段:几轮各是多少、哪条待办等了几轮),不核原话。还没更新代码
+  的那台机器读到它报「来源不在……」,这一条读不出、其余照读。
 
 每条的字段
     {schema, id, source, machine, created, round, step,
@@ -62,8 +66,8 @@ DIR_NAME = "_tool_bugs"
 SUFFIX = ".bug"
 TRAILER_KEY = "Tool-Bug"
 
-SAID, MOVED_OUT, SPOTTED = "said", "moved_out", "spotted"
-SOURCES = (SAID, MOVED_OUT, SPOTTED)
+SAID, MOVED_OUT, SPOTTED, COUNTED = "said", "moved_out", "spotted", "counted"
+SOURCES = (SAID, MOVED_OUT, SPOTTED, COUNTED)
 
 RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED = (
     "recorded", "fixed", "declined", "asked", "unfixable", "unfounded")
@@ -141,6 +145,18 @@ def record_moved_out(rounds_dir: Path, *, rnd: str, step: str, place: str, reaso
     _require(round=rnd, step=step, quotes=qs, place=place, reason=reason)
     return _write_new(rounds_dir, machine, now, source=MOVED_OUT, round=rnd, step=step, quotes=qs, moved_out=True,
                       place=place, reason=reason, cost=cost, category=category)
+
+
+def record_counted(rounds_dir: Path, *, rnd: str, step: str, place: str, text: str, machine: str,
+                   cost: str | None = None, category: str | None = None, now: dt.datetime | None = None) -> dict | None:
+    """记一条开轮脚本数出来的(模块说明「counted」):place 是这件事的键,text 是脚本写的说明。同一个键已有一条
+    counted 还没修完(open_entries)的,不重记,返回 None;否则返回写下的条目。缺哪一轮、哪一步、键、说明 → Refused。"""
+    qs = _quotes((), [text])
+    _require(round=rnd, step=step, quotes=qs, place=place)
+    if any(e["source"] == COUNTED and e["place"] == place for e in open_entries(read(rounds_dir).entries)):
+        return None
+    return _write_new(rounds_dir, machine, now, source=COUNTED, round=rnd, step=step, quotes=qs, moved_out=False,
+                      place=place, cost=cost, category=category)
 
 
 def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterable[Path], cost: str, machine: str,
