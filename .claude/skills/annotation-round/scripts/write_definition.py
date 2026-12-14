@@ -2,6 +2,7 @@
 
 用法：
     uv run python .claude/skills/annotation-round/scripts/write_definition.py <pattern> <文本文件> [--write]
+        [--annotation-dir <标注副本目录>]
 
 文本文件是新定义的全文（UTF-8，末尾空行会去掉；纯文字，不写引用的标记）。不带 --write 只打印现在的定义、
 要写成的定义，和定义里用户标过的引用、退出哪几处原样带过去、哪几处落在改了的字上不再带（不再带的照认引用的规则
@@ -10,6 +11,9 @@ path2_web/annotation/store.py 的 append_batch 新写一个批次文件（与网
 文件），base 取读出的最后一次修改。pattern 的其它键（flags）原样保留；带引用的各行（definition_lines）照
 path2_web/annotation/pattern_write.py 换到新文字上，没动到的引用、退出原样留着。只比纯文字：文字一样就是没有
 变化，不写。有冲突或未同步的修改时不写，先报出来。
+
+--annotation-dir 给重放与修的运行用,平时不带:这一次读和写的标注改成那个目录(标注副本),配置里的标注目录碰都
+不碰;相对路径按当前目录解析,目录不存在就不写,不回落到配置里那份。核对与写入的规矩和写真标注时一样。
 
 拒写时打印「没写：<原因>」（同 ledger.py 等写入脚本），文件一个字没动，以 1 退出。原因是「有冲突或还没同步到的修改」
 时不要重试：请用户先在页面上把这个 pattern 的冲突处理掉（或等另一台机器的修改同步过来），再预览。
@@ -22,7 +26,7 @@ from pathlib import Path
 
 from path2_web.annotation.pattern_write import mark_lines, rewrite
 from path2_web.annotation.store import append_batch, read_annotations
-from path2_web.config import load_config
+from path2_web.config import load_config, with_annotation_dir
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/between-rounds.md"
 
@@ -40,9 +44,17 @@ def _run(argv, cfg) -> int:
     ap.add_argument("pattern")
     ap.add_argument("text_file")
     ap.add_argument("--write", action="store_true", help="真的写入；不带只预览")
+    ap.add_argument("--annotation-dir", metavar="DIR",
+                    help="改读写这个标注目录（标注副本），不碰配置里的那份；给重放与修的运行用，平时不带")
     a = ap.parse_args(argv)
 
     cfg = cfg if cfg is not None else load_config()
+    if a.annotation_dir is not None:
+        try:
+            cfg = with_annotation_dir(cfg, a.annotation_dir)
+        except NotADirectoryError as e:
+            print(f"没写：{e}")
+            return 1
     r = read_annotations(cfg)
     found = [p for p in r["state"]["patterns"] if p["name"] == a.pattern]
     if not found:

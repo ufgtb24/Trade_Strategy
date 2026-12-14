@@ -133,6 +133,18 @@ def annotation_dir(cfg: dict) -> Path:
     return repo_path(cfg["annotation_dir"])
 
 
+def with_annotation_dir(cfg: dict, raw) -> dict:
+    """cfg 的副本,标注目录改指 raw(命令行给的,按当前目录解析成绝对路径;不按 repo root 解析)。
+
+    给 annotation-round 的定格与两个写定义脚本的 --annotation-dir 用:重放与修的运行把它们指向标注副本,碰不到
+    真标注。只换标注目录这一项,别的配置(行情目录、机器名)照旧。raw 不是已有的目录 → NotADirectoryError,
+    不回落到配置里的标注目录。"""
+    d = Path(raw).expanduser().resolve()
+    if not d.is_dir():
+        raise NotADirectoryError(f"改指的标注目录不存在: {d}")
+    return {**cfg, "annotation_dir": str(d)}
+
+
 def machine_name(cfg: dict) -> str:
     """机器名:配置的 machine,没配(null)取本机主机名。
     只许字母、数字和下划线:spec 的标注文件名与对象编号用 - 分隔各段,机器名里带 - 或 / 会拆错、写错位置。

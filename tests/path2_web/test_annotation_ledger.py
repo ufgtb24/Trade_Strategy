@@ -30,6 +30,7 @@ from __future__ import annotations
 import datetime as dt
 import difflib
 import importlib.util
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -864,15 +865,65 @@ def test_ledger_cli_writes_and_refuses(mp, capsys):
 def test_freeze_cli_exit_codes(monkeypatch, capsys):
     cli = _script("freeze")
 
-    def refuse(pattern, round_path, *, no_app=False):
+    def refuse(pattern, round_path, *, no_app=False, **_kw):
         raise L.LedgerError("还没定格(没写 round 文件):会话段不是最后一个顶层键")
     monkeypatch.setattr(L, "freeze_round", refuse)
     assert cli.main(["p", "r.json"]) == 1
     out = capsys.readouterr().out
     assert out.startswith("定格没做成：还没定格") and out.rstrip().endswith(cli.REREAD)
-    monkeypatch.setattr(L, "freeze_round", lambda pattern, round_path, *, no_app=False: ({}, "快照已写进 x"))
+    monkeypatch.setattr(L, "freeze_round", lambda pattern, round_path, *, no_app=False, **_kw: ({}, "快照已写进 x"))
     assert cli.main(["p", "r.json", "--no-app"]) == 0
     assert capsys.readouterr().out.startswith("快照已写进 x")
+
+
+# 定格脚本 freeze.py:--annotation-dir 改指标注副本(重放与修的运行用),round 文件记代码版本
+
+def _listing(d) -> dict:
+    return {f.name: f.stat().st_size for f in Path(d).iterdir()}
+
+
+def test_freeze_script_reads_only_the_redirected_annotation_dir(env, tmp_path, monkeypatch, capsys):
+    """--annotation-dir(相对路径按当前目录):读的是给的那份——pattern q 只在那份里,读了配置里那份就会报「名字
+    敲错了」;配置里那份一个文件不动。round 文件记下 skill 目录与会话侧代码各自的提交号。"""
+    from path2_web import config
+    from path2_web.annotation import revision, store
+    _save(env, _sample("s-pc-1", "AAA", D[10]))                 # 配置里那份(当它是真标注)
+    copy = tmp_path / "copy"
+    copy.mkdir()
+    store.append_batch({**env.cfg, "annotation_dir": str(copy)}, [_sample("s-pc-1", "BBB", D[10], pattern="q")])
+    real_before = _listing(env.adir)
+    monkeypatch.setattr(config, "load_config", lambda *a, **k: dict(env.cfg))
+    monkeypatch.setattr(revision, "_registry", lambda: env.registry)
+    monkeypatch.chdir(tmp_path)
+    code = _script("freeze").main(["q", str(env.round()), "--no-app", "--annotation-dir", "copy"])
+    out = capsys.readouterr().out
+    assert code == 0, out
+    rnd = json.loads(env.round().read_text(encoding="utf-8"))
+    assert rnd["pattern"] == "q" and rnd["snapshot"]["samples"] == ["s-pc-1"] and rnd["snapshot"]["seen"] == {"pc": 1}
+    assert _listing(env.adir) == real_before
+    skill, session = rnd["code_version"]["skill"], rnd["code_version"]["session"]
+    assert skill["dir"] == ".claude/skills/annotation-round" and session["dir"] == "path2_web"
+    assert all(len(part["commit"]) == 40 and isinstance(part["dirty"], list) for part in (skill, session))
+
+
+def test_freeze_script_refuses_a_missing_annotation_dir(env, tmp_path, monkeypatch, capsys):
+    """给的目录不存在:不定格、不回落到配置里那份。"""
+    called = []
+    monkeypatch.setattr(L, "freeze_round", lambda *a, **k: called.append(k))
+    code = _script("freeze").main(["p", str(env.round()), "--annotation-dir", str(tmp_path / "nope")])
+    out = capsys.readouterr().out
+    assert code == 1 and "定格没做成：改指的标注目录不存在" in out and not called and not env.round().exists()
+
+
+def test_freeze_script_without_the_option_is_unchanged(tmp_path, monkeypatch, capsys):
+    """不带 --annotation-dir:照旧不传 cfg(freeze_round 读配置里的标注目录),只多传代码版本。"""
+    got = []
+    monkeypatch.setattr(L, "freeze_round", lambda *a, **k: (got.append((a, k)), ({}, "ok"))[1])
+    assert _script("freeze").main(["p", str(tmp_path / "r.json")]) == 0
+    ((args, kw),) = got
+    assert args == ("p", str(tmp_path / "r.json")) and kw["cfg"] is None and kw["no_app"] is False
+    version = kw["code_version"]
+    assert set(version) == {"skill", "session"} and version["skill"]["dir"] == ".claude/skills/annotation-round"
 
 
 def test_pool_sample_cli_records_answer(tmp_path, capsys):

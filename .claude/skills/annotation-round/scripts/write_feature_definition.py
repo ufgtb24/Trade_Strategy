@@ -3,7 +3,7 @@ path2_web/annotation/feature_write.py(模块说明写了核什么、出处怎么
 
 用法:
     uv run python .claude/skills/annotation-round/scripts/write_feature_definition.py <特征> <文本文件> [--new]
-        [--write --base <预览给的 base>] [--mapping <pattern>=<mapping 文件> ...]
+        [--write --base <预览给的 base>] [--mapping <pattern>=<mapping 文件> ...] [--annotation-dir <标注副本目录>]
 
 - <特征>:已有特征的名字或编号(w-…);带 --new 时是要新建的特征名(只在用户说过这个名字、页面上又建不出来时用)。
 - <文本文件>:新定义的全文(UTF-8,末尾空行会去掉),四段写法,每条下面挂出处。
@@ -13,6 +13,8 @@ path2_web/annotation/feature_write.py(模块说明写了核什么、出处怎么
   append_batch 新写一个批次文件(与网页保存同一个写入函数,先校验、不改已有文件)。核对没过、这个特征有冲突或
   未同步的修改时也不写。
 - --mapping:直接给某个 pattern 的 mapping 文件(试跑用);缺省按注册表找写了这个 pattern 的 app 的 mapping。
+- --annotation-dir:给重放与修的运行用,平时不带。这一次读和写的标注改成那个目录(标注副本),配置里的标注目录
+  碰都不碰;相对路径按当前目录解析,目录不存在就不写,不回落到配置里那份。核对与写入的规矩和写真标注时一样。
 拒写时打印「没写：<原因>」,退出码 1。
 """
 from __future__ import annotations
@@ -42,6 +44,8 @@ def _parser() -> argparse.ArgumentParser:
     ap.add_argument("--base", help="--write 时带上预览打印的 base")
     ap.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
                     help="直接给某个 pattern 的 mapping 文件(试跑用,可给几次)")
+    ap.add_argument("--annotation-dir", metavar="DIR",
+                    help="改读写这个标注目录(标注副本),不碰配置里的那份;给重放与修的运行用,平时不带")
     return ap
 
 
@@ -133,8 +137,10 @@ def run(a, cfg: dict | None = None) -> None:
     """预览或写入;拒写抛 Refused。"""
     from path2_web.annotation import feature_write as FW
     from path2_web.annotation.store import BatchRejected, append_batch, read_annotations
-    from path2_web.config import load_config, machine_name
+    from path2_web.config import load_config, machine_name, with_annotation_dir
     cfg = cfg if cfg is not None else load_config()
+    if a.annotation_dir is not None:
+        cfg = with_annotation_dir(cfg, a.annotation_dir)     # 目录不存在 → NotADirectoryError,main 当 OSError 报
     r = read_annotations(cfg)
     state = r["state"]
     cur, name = _target(state, a.feature, a.new)
@@ -196,7 +202,7 @@ def main(argv=None, cfg: dict | None = None) -> int:
     except Refused as e:
         print(f"没写：{e}")
         code = 1
-    except OSError as e:               # 文本文件、mapping 文件读不出;标注目录不存在(AnnotationDirMissing)
+    except OSError as e:               # 文本文件、mapping 文件读不出;标注目录(或 --annotation-dir 给的)不存在
         print(f"没写：{e}")
         code = 1
     print(REREAD)
