@@ -1,0 +1,14 @@
+票 01 验收实跑（2026-12-14，代码 527120e0，worktree impl/01-annotation-dir-param-and-round-commits）
+标注副本 = 主目录 annotations/ 整份 cp -a 到 scratchpad（346 个批次文件），round 文件写在 scratchpad。
+
+1. 真标注批次清单（文件名 大小）：real-annotations-before.txt
+2. 定格：uv run python .claude/skills/annotation-round/scripts/freeze.py new_step <scratch>/rounds/new_step/2026-12-14-1.json --annotation-dir <scratch>/ann-copy
+   → freeze.log（股票 24 只，读不到行情 0 只）；round 文件的 code 键与快照摘要：round-code-key.json
+   定格写进的是 worktree 里 path2_apps/new_step/mapping.yaml，跑完立刻 git checkout 还原（md5 核对一致），未提交
+3. 写 pattern 定义：write_definition.py new_step <scratch>/def.txt --annotation-dir <scratch>/ann-copy --write
+   → write_definition.log（只留末两行，定义原文不进 git）
+4. 写特征定义（新建）：write_feature_definition.py 票01试写 <scratch>/feat.txt --new --annotation-dir <scratch>/ann-copy，
+   预览四项核对通过、base new；再带 --write --base new → write_feature_write.log
+5. 副本里多出的批次：pc-20261214T174752.374Z-324.json pc-20261214T174759.580Z-325.json 
+6. 真标注批次清单再记一次：real-annotations-after.txt，与 before 逐字相同（sha256 b775fddaf843…）
+7. 工作区有没提交的文件时记下什么、旧 4 轮照读、改动前的代码读新 round 文件：dirty-and-old-rounds.txt
