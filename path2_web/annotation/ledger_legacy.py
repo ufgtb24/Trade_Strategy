@@ -6,7 +6,7 @@
 - 读旧账本条件行的检查(round_checks、revision、feature_checks、feature_write、standardized 等)用这里的识别函数,
   它们只认旧格式的条件行;
 - 定格在旧格式的账本上换快照那一块(write_snapshot,ledger.write_snapshot 转过来),其余逐字不动、不转格式。
-下面的写入函数(add_condition、record_* 等)只写旧格式:skill 的命令行不再调它们,只有测试拿它们造旧格式的账本。
+下面的写入函数(add_condition、record_* 等)只写旧格式:skill 的命令行不调它们,只有测试拿它们造旧格式的账本。
 新格式的会话段(有 format 键)本模块一律不认(_layout 拒)。以下是旧格式本身的说明。
 
 旧格式为什么是这样

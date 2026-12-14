@@ -163,25 +163,30 @@ def _cfg(a, cfg):
     return with_annotation_dir(cfg, a.annotation_dir) if a.annotation_dir else cfg
 
 
+def _round(a, round_file: str) -> dict:
+    """读 round 文件,核对它是这个 pattern 的。"""
+    rnd = json.loads(Path(round_file).read_text(encoding="utf-8"))
+    if rnd.get("pattern") != a.pattern:
+        raise ValueError(f"round 文件 {round_file} 是 pattern {rnd.get('pattern')!r} 的,不是 {a.pattern!r}")
+    return rnd
+
+
 def _read(cfg, a, round_file=None) -> dict:
     """标注的读结果(只经 read_annotations;给了 round 文件按它定格时的标注)。"""
     from path2_web.annotation.store import read_annotations
-    seen = None
-    if round_file:
-        rnd = json.loads(Path(round_file).read_text(encoding="utf-8"))
-        if rnd.get("pattern") != a.pattern:
-            raise ValueError(f"round 文件 {round_file} 是 pattern {rnd.get('pattern')!r} 的,不是 {a.pattern!r}")
-        seen = rnd["snapshot"]["seen"]
+    seen = _round(a, round_file)["snapshot"]["seen"] if round_file else None
     return read_annotations(cfg, as_of=seen)
 
 
 def _records(state, pattern) -> dict:
+    """标注里这个 pattern 的样本与反馈 {编号: 记录}(核读法、条件的行用)。"""
     from path2_web.annotation.revision import _pattern_objects
     samples, feedback = _pattern_objects(state, pattern)
     return {**samples, **feedback}
 
 
 def _cut_records(state, pattern) -> dict:
+    """标注里这个 pattern 的切法记录 {编号: 记录}(核条件对着的切法记录用)。"""
     return {x["id"]: {**x, "symbol": c["symbol"]} for c in state["charts"]
             for x in c.get("annotated_cuts", ()) if x["pattern"] == pattern}
 
@@ -195,12 +200,14 @@ def _question_types(cfg, a) -> dict:
 
 
 def _show(L, led, page) -> str:
+    """show 的打印:账本现在的每一样,一行一样;他说的每一处和页面上的作答取晚的(L 是账本模块,led 是读出的账本,
+    page 是页面上各处的值)。"""
     out = []
     if led.legacy:
         conv = led.conversion
         out.append(f"账本是旧格式(只读;下面是转成新形状之后的样子)。待迁移那一组 {len(conv.to_migrate)} 句,"
                    "逐句去处见 convert")
-    sk, us = led.skill, led.user
+    sk, us = led.by_session, led.user
     for w, c in (sk.get("conditions") or {}).items():
         out.append(f"条件 {w}: " + json.dumps(c, ensure_ascii=False))
     for k, v in (sk.get("readings") or {}).items():
@@ -220,6 +227,7 @@ def _show(L, led, page) -> str:
 
 
 def _convert(led, as_json: bool) -> str:
+    """convert 的打印:旧格式账本逐句去了哪、待迁移那一组有几句(as_json 打印成 JSON,连同转出的新形状)。"""
     if not led.legacy:
         return "账本是新格式:没有要转的"
     conv = led.conversion
@@ -234,6 +242,7 @@ def _convert(led, as_json: bool) -> str:
 
 
 def run(a, cfg: dict | None = None) -> str:
+    """照子命令读或写账本,返回要打印的说明;拒写抛 ValueError(LedgerError)。cfg 给要读标注的子命令用。"""
     from path2_web.annotation import ledger as L
     path, mod = _mapping(a)
     kw = {"mod": mod}
@@ -248,15 +257,13 @@ def run(a, cfg: dict | None = None) -> str:
             print(f"(标注读不出,只按账本:{e})")
         return _show(L, led, page)
     if a.cmd == "snapshot":
-        rnd = json.loads(Path(a.round).read_text(encoding="utf-8"))
-        if rnd.get("pattern") != a.pattern:
-            raise ValueError(f"round 文件 {a.round} 是 pattern {rnd.get('pattern')!r} 的,不是 {a.pattern!r}")
+        _round(a, a.round)
         return L.write_round_snapshot(a.round, path, save_before=a.save_before, **kw)
     if a.cmd in ("say", "unsay"):
         if a.kind == "days" and len(a.target) > 2:
-            places = [f"days {a.target[0]} {d}" for d in a.target[1:]]
+            places = [L.place_key("days", a.target[0], d) for d in a.target[1:]]
         else:
-            places = [" ".join([a.kind, *a.target])]
+            places = [L.place_key(a.kind, *a.target)]
         if a.cmd == "unsay":
             return L.unsay(path, places, **kw)
         c = _cfg(a, cfg)

@@ -155,7 +155,7 @@ export interface PeakLine { date: string; price: number; end: string }
  *  session 是会话段(会话的账本,新旧两种格式,见 path2_web/annotation/ledger.py 文件说明),后端原样带出,页面不读它的内容;
  *  没写或写坏了为 null。session_problem 是会话段的形状问题(一句英文),没有为 null;它不进 problem,不影响 compare 用这个
  *  mapping。verdicts 是用户说的逐天判断(反馈编号 → FeedbackVerdict),后端从账本现在的值算好(两种格式都读,和页面上的
- *  作答取晚的);老接口没有这个键。 */
+ *  作答取晚的);缺这个键时退回读旧格式会话段里的 verdicts。 */
 export interface AppMapping {
   app: string; pattern: string | null; features: Record<string, string>; notes?: Record<string, string>
   /** 基准 node(path2/GLOSSARY.md 的 reference node):三种反馈都按它认「同一次形状」;没写或写错时为 null,

@@ -3,17 +3,18 @@
 
 为什么这样存
 ------------
-旧账本每条条件一行、往后一句句追加,他改了口,旧话还留在同一行里,会话读到的是全部历史,得自己分哪句还算数(spec
-§2.1)。新账本每处每件事只留一个现在的值:被换掉的旧值不留在现行记录里,要找回去 git(账本随 app 进 git)、标注的
-批次、每轮开头存下的 mapping 原样(§2.8)。账本里分两半存,谁说的一眼分得开(§2.6):skill 自己的东西在 skill 下,
-他在对话里说的、由 skill 记下的在 user 下。他说「这个 pattern 该怎样」的话不进账本,只住在定义里(§2.2 第 1 住处)。
+往后一句句追加的账本,他改了口,旧话还留在同一行里,会话读到的是全部历史,得自己分哪句还算数(spec §2.1)。这里
+每处每件事只留一个现在的值:被换掉的旧值不留在现行记录里,要找回去 git(账本随 app 进 git)、标注的批次、每轮开头
+存下的 mapping 原样(§2.8)。账本分两半存,谁说的一眼分得开(§2.6):会话定的(skill 自己的东西)在 by_session 下
+(标识符沿用他 11-18 认过的 by_session「会话定的」),他在对话里说的、由 skill 记下的在 user 下。他说「这个 pattern
+该怎样」的话不进账本,只住在定义里(§2.2 第 1 住处)。
 
 新格式的形状(format: 2)
 ------------------------
     session:
       format: 2
       snapshot: {seen: {pc: 323, upc: 21}, samples: [s-pc-33, …], at: '2026-12-11'}   # 定格写,形状同旧格式
-      skill:                                    # skill 自己的东西,不是他的话
+      by_session:                               # 会话定的:skill 自己的东西,不是他的话
         conditions:                             # 每条条件一个现在的值,键是 where(node、node.where、node.cut)
           plateau.no_dump:
             from: [f-pc-90, f-pc-94]            # 由哪些反馈、样本推出(可空)
@@ -40,7 +41,8 @@
 
 - 各块都可省,空块不写;format 必有,只认 2(更新的写法这份代码报问题、不误读);
 - 时刻一律 UTC、到秒(`YYYY-MM-DDTHH:MM:SSZ`):他在对话里说这句话的时刻(会话开轮时补记以前说的,给的是他说的时刻,
-  不是记账的时刻);只有从旧账本转来的值只到天(`YYYY-MM-DD`,比先后时当那天 0 点);
+  不是记账的时刻);从旧账本转来的值只到天(`YYYY-MM-DD`,比先后时当那天 0 点),找不到哪天的为空(比先后时当最早);
+- 他的原话必有;只有从旧账本转来、当时没存原话的值(时刻只到天或为空的)可以为空,迁移时补;
 - 键都按固定次序写(条件、读法、逐天、标签、一处的值按键排,待办按编号),同样的内容写出的字节一样。
 
 一处的值(user.places)
@@ -53,14 +55,15 @@
     escalation <组名>                       升级题怎么答过:accept / hindsight / retranslate / mark(去图上标,另带 charts)
     answer <题号>                           他在对话里答页面上的某道题:值是那道题的选项(该不该买的题是 yes / no /
                                             drop / later;答 no 的另带 scope、other),页面上也答了的取时刻晚的
-每个值:{value, quote(他的原话,必有), at(必有), 种类另带的几项}。新种类往 PLACE_KINDS 里加(整天判断等由各自的票加)。
+每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项}。种类与各自的对象、值、另带的几项都在 PLACE_KINDS
+与 _check_value 里。
 
 取晚的(spec §2.2、D17)
 ----------------------
 同一处页面上也有值时(页面写进标注的回答,questions.answers 读出),按两边各自记下的墙钟时刻取晚的,两台机器的钟差
-不另处理;时刻一样取页面的(他亲手点的)。现在页面的回答对得上的只有 `answer <题号>` 这一种(题号相同);别的种类以后
-有了页面上的写法,在 page_values 里把它对到这一处。会话记下对话里的值、这一处页面上已有值时,say 返回的说明里写明
-盖掉的是哪个,或者页面上的更晚、仍以页面为准,会话照这句告诉他。
+不另处理;时刻一样取页面的(他亲手点的)。页面上的回答按题号对到 `answer <题号>` 这一处(page_values);别的种类页面
+上没有写法。会话记下对话里的值、这一处页面上已有值时,say 返回的说明里写明盖掉的是哪个,或者页面上的更晚、仍以页面
+为准,会话照这句告诉他。账本里同一处也按他说的时刻取晚的:补记一句比账本里那句早说的话,不盖它(说明里写明)。
 skill 判的逐天和他说的分开存,读的时候他说的盖 skill 判的、skill 判的不盖他的:记他说的某天时,同一天 skill 判的
 那条一并拿掉;他说过的那天 skill 不再判。反馈状态只拿他说的(user_verdicts),skill 判的不进。
 
@@ -87,13 +90,14 @@ skill 判的逐天和他说的分开存,读的时候他说的盖 skill 判的、
 - 开头词表示条件在 app 里的行(from_definition / from_choice / by_session / unmeasured / for_tuning,where 不是 none)
   搬成一条条件:from 照搬,引特征条目、出自特征、对着切法记录、读哪一段搬进 reads / sources / cuts / segment / lines,
   node 改名照最后的名字换掉(不留改名链);同一个 where 几行的并成一条;
-- 读法搬成 skill 的读法(同一行取后写的);
+- 读法搬成会话定的读法(同一行取后写的);
 - 开头词是 pending 的行搬成一条待办(原话取这一行最后一句带原话的两轮之间的话,做什么取那句原话以外的字);
 - 旧反馈换新写法那一批不搬(已落进标注);
 - 其余各句:带他的话的(有「…」、或写着用户定 / 用户同意 / 用户说这类,或是来源于他的开头词那一行的第一句)一律进
   「待迁移」那一组——它们多半说的是这个 pattern 该怎样,属于定义,由迁移起草进定义;分不清的也放进去,宁多不少。
   逐天那句的原话里也可能有讲道理的半句,同样进一份。不当现行的值用;
-- 剩下的是 skill 自己的注记(作废、重标、已实施、更正等),不搬。
+- 剩下的是 skill 自己的话:注记(作废、重标、已实施、更正等)和自由文字写的译法、门槛。哪句是现在的值机械上分不出,
+  一律不当现行的值用、不搬进条件(去处 skill_note);迁移照逐句清单定每条条件现在的译法与门槛。
 转换另给逐句的去处清单(Conversion.sentences):每一句去了哪、为什么,迁移与核对照它出逐项清单。
 
 公开的东西
@@ -143,9 +147,9 @@ SCOPES = ("point", "family", "range")               # 答「不是」的范围(q
 CITE_USES = tuple(legacy.CITE_USES)                 # block / require
 POOL_ANSWERS = ("yes", "no", "unsure")
 WHEN_NEXT = "next"                                  # 待办:下一轮开头做
-SKILL_KEYS = ("conditions", "readings", "days", "tags")
+BY_SESSION_KEYS = ("conditions", "readings", "days", "tags")
 USER_KEYS = ("places", "todos")
-SESSION_KEYS = ("format", "snapshot", "skill", "user")
+SESSION_KEYS = ("format", "snapshot", "by_session", "user")
 COND_KEYS = ("from", "reads", "segment", "lines", "sources", "cuts", "threshold", "why", "at")
 
 _M = MACHINE_PATTERN
@@ -349,8 +353,16 @@ def _check_list(out, v, pat, where_en, where_zh) -> None:
         _p(out, f"{where_en} must be a list of distinct ids", f"{where_zh}要写成不重复的编号数组")
 
 
-def _check_at(out, v, en, zh, *, day_ok: bool = True) -> None:
-    if not (isinstance(v, str) and (_AT.fullmatch(v) or (day_ok and _real_date(v)))):
+def _check_said(quote, at) -> None:
+    """他说的值:原话必有;只有从旧账本转来、当时没存原话的(时刻只到天或为空)原话可以为空。"""
+    if quote is None and (at is None or _real_date(at)):
+        return
+    _text(quote, "原话")
+
+
+def _check_at(out, v, en, zh) -> None:
+    """时刻:UTC 到秒,或从旧账本转来的只到天。"""
+    if not (isinstance(v, str) and (_AT.fullmatch(v) or _real_date(v))):
         _p(out, f"{en}.at must be a UTC time YYYY-MM-DDTHH:MM:SSZ", f"{zh} 的 at 要写成 UTC 时刻 YYYY-MM-DDTHH:MM:SSZ")
 
 
@@ -372,13 +384,13 @@ def shape_problems(session) -> list:
         b = mapping_mod._session_problem_bi({"snapshot": session["snapshot"]})
         if b is not None:
             _p(out, b["en"], b["zh"])
-    skill = session.get("skill")
-    if skill is not None:
-        if not isinstance(skill, dict) or set(skill) - set(SKILL_KEYS):
-            _p(out, f"session.skill must be a mapping with keys {' / '.join(SKILL_KEYS)}",
-               f"session.skill 要写成键值表，键只能是 {' / '.join(SKILL_KEYS)}")
+    mine = session.get("by_session")
+    if mine is not None:
+        if not isinstance(mine, dict) or set(mine) - set(BY_SESSION_KEYS):
+            _p(out, f"session.by_session must be a mapping with keys {' / '.join(BY_SESSION_KEYS)}",
+               f"session.by_session 要写成键值表，键只能是 {' / '.join(BY_SESSION_KEYS)}")
         else:
-            _skill_problems(out, skill)
+            _by_session_problems(out, mine)
     user = session.get("user")
     if user is not None:
         if not isinstance(user, dict) or set(user) - set(USER_KEYS):
@@ -388,7 +400,7 @@ def shape_problems(session) -> list:
             _user_problems(out, user)
     if not out:                    # 同一天他说的和 skill 判的不并存:记他说的时拿掉 skill 那条
         said = {tuple(k.split(" ")[1:]) for k in ((user or {}).get("places") or {}) if k.startswith("days ")}
-        both = sorted(f"{f} {d}" for f, days in ((skill or {}).get("days") or {}).items() for d in days
+        both = sorted(f"{f} {d}" for f, days in ((mine or {}).get("days") or {}).items() for d in days
                       if (f, d) in said)
         if both:
             _p(out, f"days judged by the skill and said by the user at once: {', '.join(both)}",
@@ -396,14 +408,14 @@ def shape_problems(session) -> list:
     return out
 
 
-def _skill_problems(out: list, skill: Mapping) -> None:
-    conds = skill.get("conditions")
+def _by_session_problems(out: list, mine: Mapping) -> None:
+    conds = mine.get("conditions")
     if conds is not None:
         if not isinstance(conds, dict):
-            _p(out, "session.skill.conditions must map where to a mapping", "session.skill.conditions 要把 where 对到键值表")
+            _p(out, "session.by_session.conditions must map where to a mapping", "session.by_session.conditions 要把 where 对到键值表")
         else:
             for w, c in conds.items():
-                en, zh = f"session.skill.conditions.{w}", f"session.skill.conditions.{w}"
+                en, zh = f"session.by_session.conditions.{w}", f"session.by_session.conditions.{w}"
                 if not isinstance(w, str) or not _WHERE.fullmatch(w) or w == "none":
                     _p(out, f"{en}: where must be node, node.where or node.cut", f"{zh}：where 要写成 node、node.where 或 node.cut")
                     continue
@@ -412,13 +424,13 @@ def _skill_problems(out: list, skill: Mapping) -> None:
                        f"{zh} 要写成键值表，键只能是 {' / '.join(COND_KEYS)}")
                     continue
                 _cond_problems(out, c, en, zh)
-    reads = skill.get("readings")
+    reads = mine.get("readings")
     if reads is not None:
         if not isinstance(reads, dict):
-            _p(out, "session.skill.readings must be a mapping", "session.skill.readings 要写成键值表")
+            _p(out, "session.by_session.readings must be a mapping", "session.by_session.readings 要写成键值表")
         else:
             for k, v in reads.items():
-                en = f"session.skill.readings.{k}"
+                en = f"session.by_session.readings.{k}"
                 if not isinstance(k, str) or not _LINE.fullmatch(k):
                     _p(out, f"{en}: key must be <record>/<line>", f"{en}：键要写成 <记录编号>/<行号>")
                 elif (not isinstance(v, dict) or set(v) != {"mark", "text", "at"} or not isinstance(v.get("mark"), str)
@@ -426,13 +438,13 @@ def _skill_problems(out: list, skill: Mapping) -> None:
                     _p(out, f"{en} must be {{mark, text, at}}", f"{en} 要写成 {{mark, text, at}}")
                 else:
                     _check_at(out, v["at"], en, en)
-    days = skill.get("days")
+    days = mine.get("days")
     if days is not None:
         if not isinstance(days, dict):
-            _p(out, "session.skill.days must map feedback ids to days", "session.skill.days 要把反馈编号对到日期")
+            _p(out, "session.by_session.days must map feedback ids to days", "session.by_session.days 要把反馈编号对到日期")
         else:
             for f, ds in days.items():
-                en = f"session.skill.days.{f}"
+                en = f"session.by_session.days.{f}"
                 if not isinstance(f, str) or not _FID.fullmatch(f) or not isinstance(ds, dict) or not ds:
                     _p(out, f"{en} must map dates to {{value, at}}", f"{en} 要把日期对到 {{value, at}}")
                     continue
@@ -443,12 +455,12 @@ def _skill_problems(out: list, skill: Mapping) -> None:
                            f"{en}.{d} 要写成 {{value: upheld|cleared, at}}")
                     else:
                         _check_at(out, v.get("at"), f"{en}.{d}", f"{en}.{d}")
-    tags = skill.get("tags")
+    tags = mine.get("tags")
     if tags is not None:
         if (not isinstance(tags, dict) or not all(isinstance(k, str) and _FID.fullmatch(k) for k in tags)
                 or not all(v in mapping_mod.SESSION_TAGS for v in tags.values())):
-            _p(out, f"session.skill.tags must map feedback ids to one of {', '.join(mapping_mod.SESSION_TAGS)}",
-               f"session.skill.tags 要把反馈编号对到 {', '.join(mapping_mod.SESSION_TAGS)} 之一")
+            _p(out, f"session.by_session.tags must map feedback ids to one of {', '.join(mapping_mod.SESSION_TAGS)}",
+               f"session.by_session.tags 要把反馈编号对到 {', '.join(mapping_mod.SESSION_TAGS)} 之一")
 
 
 def _cond_problems(out: list, c: Mapping, en: str, zh: str) -> None:
@@ -500,11 +512,12 @@ def _user_problems(out: list, user: Mapping) -> None:
                     continue
                 try:
                     _check_value(kind, v["value"], {x: v[x] for x in v if x not in ("value", "quote", "at")})
-                    _text(v["quote"], "原话")
+                    _check_said(v["quote"], v["at"])
                 except LedgerError as e:
                     _p(out, f"{en}: bad value", f"{en}：{e}")
                     continue
-                _check_at(out, v["at"], en, en, day_ok=True)
+                if v["at"] is not None:
+                    _check_at(out, v["at"], en, en)
     todos = user.get("todos")
     if todos is not None:
         if not isinstance(todos, list):
@@ -520,12 +533,13 @@ def _user_problems(out: list, user: Mapping) -> None:
             seen.add(t["id"])
             try:
                 _text(t["what"], "做什么")
-                _text(t["quote"], "原话")
+                _check_said(t["quote"], t["at"])
                 check_when(t["when"])
             except LedgerError as e:
                 _p(out, f"session.user.todos[{t['id']}]: bad item", f"session.user.todos[{t['id']}]：{e}")
                 continue
-            _check_at(out, t["at"], f"session.user.todos[{t['id']}]", f"session.user.todos[{t['id']}]", day_ok=True)
+            if t["at"] is not None:
+                _check_at(out, t["at"], f"session.user.todos[{t['id']}]", f"session.user.todos[{t['id']}]")
 
 
 def shape_problem_bi(session) -> Optional[dict]:
@@ -582,11 +596,13 @@ class Ledger:
     conversion: Optional[Conversion] = None
 
     @property
-    def skill(self) -> dict:
-        return self.session.get("skill") or {}
+    def by_session(self) -> dict:
+        """会话定的那一半(条件、读法、skill 判的逐天、原因标签);没有为空。"""
+        return self.session.get("by_session") or {}
 
     @property
     def user(self) -> dict:
+        """他说的那一半(一处的值、待办);没有为空。"""
         return self.session.get("user") or {}
 
 
@@ -620,7 +636,7 @@ def load(path) -> Ledger:
 def tags(session) -> dict:
     """原因标签 {反馈编号: 标签}(会话段原样,两种格式都行;读不了为空)。"""
     try:
-        return dict(read_session(session).skill.get("tags") or {})
+        return dict(read_session(session).by_session.get("tags") or {})
     except LedgerError:
         return {}
 
@@ -639,6 +655,7 @@ class Value:
     extra: tuple = ()
 
     def brief(self) -> str:
+        """一句给他看的:哪边、什么时刻的什么值,带原话。"""
         where = "页面上" if self.source == "page" else "对话里"
         return f"{where} {self.at or '(时刻不明)'} 的 {self.value}" + (f"「{self.quote}」" if self.quote else "")
 
@@ -698,7 +715,7 @@ def status_inputs(session, read_result: Optional[Mapping] = None, pattern: Optio
     except LedgerError:
         return {}, {}
     page = page_values(read_result, pattern) if read_result is not None else {}
-    return dict(led.skill.get("tags") or {}), user_verdicts(now(led.session, page))
+    return dict(led.by_session.get("tags") or {}), user_verdicts(now(led.session, page))
 
 
 # ───────────────────────── 旧格式的转换 ─────────────────────────
@@ -857,7 +874,7 @@ def convert_legacy(session: Mapping) -> Conversion:
                     why.append("带他的话,多半属于定义")
                 else:
                     to.append("skill_note")
-                    why.append("skill 自己的注记")
+                    why.append("skill 自己的话(注记,或自由文字写的译法、门槛):不当现行值用,迁移照它定现在的值")
             sentences.append(Sentence(n, where, head, k, date, text, tuple(dict.fromkeys(to)), ";".join(why), place))
             if "to_migrate" in to:
                 to_migrate.append({"row": n, "where": where, "head": head, "from": ids, "date": date, "text": text})
@@ -879,14 +896,14 @@ def convert_legacy(session: Mapping) -> Conversion:
                     notes.append(f"{f} {day} 的逐天判断在账本里找不到原话(当时逐天题的回答在清单里)")
 
     snap = session.get("snapshot")
-    skill = {k: v for k, v in (("conditions", conds), ("readings", readings),
+    mine = {k: v for k, v in (("conditions", conds), ("readings", readings),
                                ("tags", dict(session.get("tags") or {}))) if v}
     user = {k: v for k, v in (("places", places), ("todos", todos)) if v}
     new = {"format": FORMAT}
     if snap is not None:
         new["snapshot"] = _plain(snap)
-    if skill:
-        new["skill"] = skill
+    if mine:
+        new["by_session"] = mine
     if user:
         new["user"] = user
     return Conversion(_canon(new), sentences, to_migrate, notes)
@@ -928,10 +945,10 @@ def _canon(session: Mapping) -> dict:
     if s.get("snapshot") is not None:
         snap = s["snapshot"]
         out["snapshot"] = {k: snap[k] for k in ("seen", "samples", "at") if k in snap}
-    skill = s.get("skill") or {}
+    mine = s.get("by_session") or {}
     sk = {}
-    for key in SKILL_KEYS:
-        v = skill.get(key)
+    for key in BY_SESSION_KEYS:
+        v = mine.get(key)
         if not v:
             continue
         if key == "conditions":
@@ -942,7 +959,7 @@ def _canon(session: Mapping) -> dict:
         else:
             sk[key] = {k: v[k] for k in sorted(v)}
     if sk:
-        out["skill"] = sk
+        out["by_session"] = sk
     user = s.get("user") or {}
     us = {}
     if user.get("places"):
@@ -1032,11 +1049,6 @@ def _current(doc: _Doc) -> dict:
     return _canon(doc.session)
 
 
-def _app_name(mod) -> str:
-    parts = getattr(mod, "__name__", "").split(".")
-    return parts[-2] if len(parts) >= 2 else parts[-1]
-
-
 def _commit(doc: _Doc, new: Mapping, what: str, mod=None) -> str:
     """把会话段整段换成 new(新格式),事务式(模块说明「写」)。返回 what。"""
     new = _canon(new)
@@ -1044,7 +1056,7 @@ def _commit(doc: _Doc, new: Mapping, what: str, mod=None) -> str:
     if ps:
         raise LedgerError(f"要写的会话段形状不对,没写: {ps[0][1]}")
     text = doc.prefix + _render(new)
-    before = mapping_mod._read_one(_app_name(mod), mod, path=doc.path) if mod is not None else None
+    before = mapping_mod._read_one(legacy._app_name(mod), mod, path=doc.path) if mod is not None else None
     rest = [(k, v) for k, v in doc.raw.items() if k != "session"]
 
     def check(tmp: Path, back: str) -> list:
@@ -1064,7 +1076,7 @@ def _commit(doc: _Doc, new: Mapping, what: str, mod=None) -> str:
         elif shape_problems(raw["session"]):
             out.append(f"会话段形状不对: {shape_problems(raw['session'])[0][1]}")
         if mod is not None and before is not None:
-            after = mapping_mod._read_one(_app_name(mod), mod, path=tmp)
+            after = mapping_mod._read_one(legacy._app_name(mod), mod, path=tmp)
             if after is None or after["problem"] != before["problem"]:
                 out.append(f"mapping 的问题变了: 写之前 {before['problem']!r},写之后 {after and after['problem']!r}")
             if after is not None and after["session_problem"] is not None:
@@ -1103,13 +1115,17 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
         raise LedgerError("要给至少一处")
     new = copy.deepcopy(cur)
     places_now = new.setdefault("user", {}).setdefault("places", {})
-    days = new.setdefault("skill", {}).setdefault("days", {})
+    days = new.setdefault("by_session", {}).setdefault("days", {})
     msgs = []
     for key, v in keys:
         old = places_now.get(key)
         if (old is not None and _same({k: x for k, x in old.items() if k != "at"}, {k: x for k, x in v.items() if k != "at"})
                 and _instant(at) <= _instant(old.get("at"))):
             msgs.append(f"{key} 已经是 {v['value']}(原话一样),没改")
+            continue
+        if old is not None and _instant(at) < _instant(old.get("at")):
+            msgs.append(f"{key}:账本里 {old.get('at')} 记的 {old.get('value')}「{old.get('quote')}」是他更晚说的,"
+                        "仍以它为准,这句没记")
             continue
         places_now[key] = v
         line = f"记下 {key} = {v['value']}(他 {at} 说的)"
@@ -1190,10 +1206,6 @@ def _part(item) -> str:
     return f"{role} {number}" + (f" / 口径 {measure}" if measure is not None else "")
 
 
-def _app_nodes(mod) -> Optional[set]:
-    return legacy._app_nodes(mod) if mod is not None else None
-
-
 def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None, reads: Optional[Sequence] = None,
                   segment: Optional[Sequence[str]] = None, lines: Optional[Sequence[str]] = None,
                   sources: Optional[Sequence[str]] = None, cuts: Optional[Sequence[str]] = None,
@@ -1208,7 +1220,7 @@ def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None,
         raise LedgerError(f"where 要写成 node、node.where 或 node.cut(标识符写法,不能是 none): {where!r}")
     doc = _open(path)
     cur = _current(doc)
-    conds = (cur.get("skill") or {}).get("conditions") or {}
+    conds = (cur.get("by_session") or {}).get("conditions") or {}
     old = conds.get(where)
     c = {} if replace or old is None else copy.deepcopy(old)
     if from_ids is not None:
@@ -1230,7 +1242,7 @@ def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None,
                 raise LedgerError(f"reads 每项写成 {{pattern}} 或 {{feature, item, use}}: {r!r}")
         c["reads"] = rs
     if segment is not None:
-        nodes = _app_nodes(mod)
+        nodes = legacy._app_nodes(mod)
         seg = _ids(segment, _NODE, "node 名")
         if nodes is not None and set(seg) - nodes:
             raise LedgerError(f"app 现在没有这几个 node: {', '.join(sorted(set(seg) - nodes))}")
@@ -1268,7 +1280,7 @@ def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None,
         return f"条件 {where} 已经是这样,没写"
     c["at"] = _now()
     new = copy.deepcopy(cur)
-    new.setdefault("skill", {}).setdefault("conditions", {})[where] = c
+    new.setdefault("by_session", {}).setdefault("conditions", {})[where] = c
     return _commit(doc, new, f"条件 {where} {'改了' if old is not None else '记下了'}", mod)
 
 
@@ -1276,10 +1288,10 @@ def remove_condition(path, where: str, *, mod=None) -> str:
     """拿掉一条条件(app 里不再有它)。"""
     doc = _open(path)
     cur = _current(doc)
-    if where not in ((cur.get("skill") or {}).get("conditions") or {}):
+    if where not in ((cur.get("by_session") or {}).get("conditions") or {}):
         raise LedgerError(f"账本里没有条件 {where}")
     new = copy.deepcopy(cur)
-    new["skill"]["conditions"].pop(where)
+    new["by_session"]["conditions"].pop(where)
     return _commit(doc, new, f"拿掉了条件 {where}", mod)
 
 
@@ -1291,7 +1303,7 @@ def rename_node(path, old: str, new_name: str, *, mod=None) -> str:
             raise LedgerError(f"node 名要是标识符写法: {x!r}")
     if old == new_name:
         raise LedgerError("旧名和新名一样")
-    nodes = _app_nodes(mod)
+    nodes = legacy._app_nodes(mod)
     if nodes is not None and (new_name not in nodes or old in nodes):
         raise LedgerError(f"app 里{'没有新名 ' + new_name if new_name not in nodes else '还有旧名 ' + old}:"
                           "这不是改名(是拆分或另起一个),不记")
@@ -1299,7 +1311,7 @@ def rename_node(path, old: str, new_name: str, *, mod=None) -> str:
     cur = _current(doc)
     new = copy.deepcopy(cur)
     changed = []
-    conds = (new.get("skill") or {}).get("conditions") or {}
+    conds = (new.get("by_session") or {}).get("conditions") or {}
     for w in list(conds):
         node, dot, rest = w.partition(".")
         c = conds[w]
@@ -1344,22 +1356,23 @@ def set_reading(path, rid: str, line: int, text: str, *, records: Mapping, mod=N
     doc = _open(path)
     cur = _current(doc)
     key = f"{rid}/{line}"
-    old = ((cur.get("skill") or {}).get("readings") or {}).get(key)
+    old = ((cur.get("by_session") or {}).get("readings") or {}).get(key)
     text = _text(text, "读法")
     if old is not None and (old["mark"], old["text"]) == (mark, text):
         return f"{key} 已经是这条读法,没写"
     new = copy.deepcopy(cur)
-    new.setdefault("skill", {}).setdefault("readings", {})[key] = {"mark": mark, "text": text, "at": _now()}
+    new.setdefault("by_session", {}).setdefault("readings", {})[key] = {"mark": mark, "text": text, "at": _now()}
     return _commit(doc, new, f"{key} 的读法{'换了' if old else '记下了'}", mod)
 
 
 def remove_reading(path, rid_line: str, *, mod=None) -> str:
+    """拿掉一行的读法(rid_line 写成 <记录编号>/<行号>);账本里没有就拒写。"""
     doc = _open(path)
     cur = _current(doc)
-    if rid_line not in ((cur.get("skill") or {}).get("readings") or {}):
+    if rid_line not in ((cur.get("by_session") or {}).get("readings") or {}):
         raise LedgerError(f"账本里没有 {rid_line} 的读法")
     new = copy.deepcopy(cur)
-    new["skill"]["readings"].pop(rid_line)
+    new["by_session"]["readings"].pop(rid_line)
     return _commit(doc, new, f"拿掉了 {rid_line} 的读法", mod)
 
 
@@ -1376,7 +1389,7 @@ def judge(path, fid: str, days: Sequence[str], value: str, *, why: Optional[str]
     if said:
         raise LedgerError(f"{fid} 的 {'、'.join(said)} 他亲口判过,以他为准,不记 skill 判的")
     new = copy.deepcopy(cur)
-    mine = new.setdefault("skill", {}).setdefault("days", {}).setdefault(fid, {})
+    mine = new.setdefault("by_session", {}).setdefault("days", {}).setdefault(fid, {})
     at = _now()
     changed = []
     for d in dict.fromkeys(days):
@@ -1390,15 +1403,16 @@ def judge(path, fid: str, days: Sequence[str], value: str, *, why: Optional[str]
 
 
 def unjudge(path, fid: str, days: Sequence[str], *, mod=None) -> str:
+    """拿掉 skill 判的这几天(判错了、或要改判前先拿掉);没判过的不算错,说明里写明。"""
     doc = _open(path)
     cur = _current(doc)
     new = copy.deepcopy(cur)
-    mine = ((new.get("skill") or {}).get("days") or {}).get(fid) or {}
+    mine = ((new.get("by_session") or {}).get("days") or {}).get(fid) or {}
     gone = [d for d in days if mine.pop(d, None) is not None]
     if not gone:
         return f"skill 没判过 {fid} 的这几天,没写"
     if not mine:
-        new["skill"]["days"].pop(fid, None)
+        new["by_session"]["days"].pop(fid, None)
     return _commit(doc, new, f"拿掉了 skill 判的 {fid} {'、'.join(gone)}", mod)
 
 
@@ -1415,21 +1429,22 @@ def set_tag(path, fid: str, tag: str, *, page: Optional[Mapping] = None, mod=Non
         if v is None or v.value != "no":
             raise LedgerError(f"{fid} 没有他说「不再作数」的记录(或他已撤回):先照 between-rounds.md 记下他的原话"
                               f"(say counts {fid} --value no),再挂 redefined")
-    old = ((cur.get("skill") or {}).get("tags") or {}).get(fid)
+    old = ((cur.get("by_session") or {}).get("tags") or {}).get(fid)
     if old == tag:
         return f"{fid} 已经挂着 {tag},没写"
     new = copy.deepcopy(cur)
-    new.setdefault("skill", {}).setdefault("tags", {})[fid] = tag
+    new.setdefault("by_session", {}).setdefault("tags", {})[fid] = tag
     return _commit(doc, new, f"{fid} 挂上 {tag}" + (f"(原来 {old})" if old else ""), mod)
 
 
 def remove_tag(path, fid: str, *, mod=None) -> str:
+    """去掉这条反馈的原因标签(不买了);本来没挂就不写文件。"""
     doc = _open(path)
     cur = _current(doc)
-    if fid not in ((cur.get("skill") or {}).get("tags") or {}):
+    if fid not in ((cur.get("by_session") or {}).get("tags") or {}):
         return f"{fid} 本来没挂标签,没写"
     new = copy.deepcopy(cur)
-    old = new["skill"]["tags"].pop(fid)
+    old = new["by_session"]["tags"].pop(fid)
     return _commit(doc, new, f"{fid} 的标签 {old} 去掉了", mod)
 
 

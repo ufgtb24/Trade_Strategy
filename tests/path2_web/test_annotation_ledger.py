@@ -118,6 +118,24 @@ def test_bad_places_and_values_refused_and_file_untouched(mp, place, value, extr
     assert mp.read_bytes() == text
 
 
+def test_a_statement_said_earlier_does_not_replace_a_later_one(mp):
+    """开轮补记:先记了他 10:10 说的,再补记他 10:00 说的,账本里留 10:10 那句(他最新的一句)。"""
+    L.say(mp, ["days f-pc-2 2025-05-08"], "upheld", "这天还算", at=T3)
+    msg = L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", at=T1)
+    assert f"账本里 {T3} 记的 upheld「这天还算」是他更晚说的,仍以它为准,这句没记" in msg
+    assert _sess(mp)["user"]["places"]["days f-pc-2 2025-05-08"]["value"] == "upheld"
+
+
+def test_new_values_need_his_words_and_time(mp):
+    """新记的值原话、时刻都必有;只有从旧账本转来的(时刻只到天或为空)原话可以为空。"""
+    with pytest.raises(L.LedgerError, match="原话"):
+        L.say(mp, ["counts f-pc-1"], "no", "  ")
+    ok = {"format": 2, "user": {"places": {"counts f-pc-1": {"value": "no", "quote": None, "at": "2026-11-17"}}}}
+    assert L.shape_problems(ok) == []
+    bad = {"format": 2, "user": {"places": {"counts f-pc-1": {"value": "no", "quote": None, "at": T1}}}}
+    assert "原话" in L.shape_problems(bad)[0][1]
+
+
 def test_at_must_be_to_the_second_with_a_time_zone(mp):
     for bad in ("2026-12-14", "2026-12-14T10:00:00", "昨天"):
         with pytest.raises(L.LedgerError, match="时刻"):
@@ -164,16 +182,16 @@ def test_answer_values_follow_the_question_type(mp, tmp_path):
 
 def test_user_day_replaces_the_skill_day_and_skill_does_not_judge_a_said_day(mp):
     L.judge(mp, "f-pc-2", ["2025-05-08", "2025-05-09"], "upheld")
-    assert set(_sess(mp)["skill"]["days"]["f-pc-2"]) == {"2025-05-08", "2025-05-09"}
+    assert set(_sess(mp)["by_session"]["days"]["f-pc-2"]) == {"2025-05-08", "2025-05-09"}
     assert L.user_verdicts(L.now(_sess(mp))) == {}                     # skill 判的不进反馈状态
     msg = L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", at=T1)
     assert "同一天 skill 判的 upheld 拿掉了" in msg
-    assert list(_sess(mp)["skill"]["days"]["f-pc-2"]) == ["2025-05-09"]
+    assert list(_sess(mp)["by_session"]["days"]["f-pc-2"]) == ["2025-05-09"]
     with pytest.raises(L.LedgerError, match="他亲口判过"):
         L.judge(mp, "f-pc-2", ["2025-05-08"], "upheld")
     assert "没写" in L.judge(mp, "f-pc-2", ["2025-05-09"], "upheld")
     L.unjudge(mp, "f-pc-2", ["2025-05-09"])
-    assert "skill" not in _sess(mp)
+    assert "by_session" not in _sess(mp)
 
 
 def test_redefined_tag_needs_his_current_counts_no(mp, tmp_path):
@@ -181,7 +199,7 @@ def test_redefined_tag_needs_his_current_counts_no(mp, tmp_path):
         L.set_tag(mp, "f-pc-1", "redefined")
     L.say(mp, ["counts f-pc-1"], "no", "这条不作数了", at=T1)
     L.set_tag(mp, "f-pc-1", "redefined")
-    assert _sess(mp)["skill"]["tags"] == {"f-pc-1": "redefined"}
+    assert _sess(mp)["by_session"]["tags"] == {"f-pc-1": "redefined"}
     L.say(mp, ["counts f-pc-1"], "yes", "还是作数吧", at=T2)              # 撤回之后再挂就拒
     with pytest.raises(L.LedgerError, match="已撤回"):
         L.set_tag(mp, "f-pc-1", "redefined")
@@ -207,7 +225,7 @@ def test_condition_is_one_current_value_merged_by_field(mp):
     L.set_condition(mp, "bo.no_dump", from_ids=["f-pc-9"], why="照派发第 1 种挡",
                     reads=[{"feature": "派发", "item": "有一种就算 1", "use": "block"}], features=FEATURES)
     L.set_condition(mp, "bo.no_dump", threshold={"value": "0.7", "by": ["s-pc-4"]})
-    c = _sess(mp)["skill"]["conditions"]["bo.no_dump"]
+    c = _sess(mp)["by_session"]["conditions"]["bo.no_dump"]
     assert {k: v for k, v in c.items() if k != "at"} == {
         "from": ["f-pc-9"], "reads": [{"feature": "w-pc-40", "item": "有一种就算 1", "use": "block"}],
         "threshold": {"value": "0.7", "by": ["s-pc-4"]}, "why": "照派发第 1 种挡"}
@@ -218,9 +236,9 @@ def test_condition_is_one_current_value_merged_by_field(mp):
     with pytest.raises(L.LedgerError, match="不能是 none"):
         L.set_condition(mp, "none", why="x")
     L.set_condition(mp, "bo.no_dump", why="只留理由", replace=True)
-    assert set(_sess(mp)["skill"]["conditions"]["bo.no_dump"]) == {"why", "at"}
+    assert set(_sess(mp)["by_session"]["conditions"]["bo.no_dump"]) == {"why", "at"}
     L.remove_condition(mp, "bo.no_dump")
-    assert "skill" not in _sess(mp)
+    assert "by_session" not in _sess(mp)
 
 
 def test_rename_replaces_old_names_in_place(mp):
@@ -229,7 +247,7 @@ def test_rename_replaces_old_names_in_place(mp):
     L.say(mp, ["cut AAA old 2025-05-08"], "2025-05-06~2025-05-09", "从 5 月 6 号到 9 号", at=T1)
     msg = L.rename_node(mp, "old", "new")
     s = _sess(mp)
-    assert list(s["skill"]["conditions"]) == ["new.calm"] and s["skill"]["conditions"]["new.calm"]["segment"] == ["new"]
+    assert list(s["by_session"]["conditions"]) == ["new.calm"] and s["by_session"]["conditions"]["new.calm"]["segment"] == ["new"]
     assert s["user"]["places"]["segment f-pc-2"]["value"] == "new"
     assert "cut AAA new 2025-05-08" in s["user"]["places"] and "old" not in str(s)
     assert "node 改名 old → new" in msg
@@ -244,11 +262,11 @@ def test_legacy_ledger_is_read_as_current_values_without_touching_the_file(old):
     assert _sha(old) == sha and led.legacy
     s = led.session
     assert s["format"] == 2 and s["snapshot"]["seen"] == {"pc": 12}
-    assert s["skill"]["tags"] == {"f-pc-1": "unhandled", "f-pc-3": "unhandled"}
+    assert s["by_session"]["tags"] == {"f-pc-1": "unhandled", "f-pc-3": "unhandled"}
     assert s["user"]["places"]["days f-pc-2 2025-05-08"] == {"value": "cleared", "quote": "这两天「不算」放量不够」「后面能盖过前面",
                                                             "at": "2026-11-17"}
     assert L.user_verdicts(L.now(s)) == {"f-pc-2": {"upheld": [], "cleared": ["2025-05-08", "2025-05-09"]}}
-    assert list(s["skill"]["conditions"]) == ["bo.calm"]                 # from_definition 那一行;declined、pending 不是
+    assert list(s["by_session"]["conditions"]) == ["bo.calm"]                 # from_definition 那一行;declined、pending 不是
     todo, = s["user"]["todos"]
     assert todo["quote"].startswith("「上方有前高」针对的是阶跃") and todo["when"] == "next"
     conv = led.conversion
@@ -276,12 +294,9 @@ def test_legacy_ledger_is_never_written_in_the_new_format(old):
     # 迁移在副本上整段换成新格式要明说
     with pytest.raises(L.LedgerError, match="旧格式"):
         L.write_session(old, L.load(old).session)
-    conv = L.load(old).session
-    conv["user"]["places"] = {k: {**v, "quote": v["quote"] or "(迁移补)", "at": v["at"] or "2026-11-17"}
-                              for k, v in conv["user"]["places"].items()}
-    conv["user"]["todos"] = [{**t, "quote": t["quote"] or "(迁移补)"} for t in conv["user"]["todos"]]
+    conv = L.load(old).session                      # 转出的新形状原样写得进(当时没存原话的值原话为空)
     L.write_session(old, conv, replace_legacy=True)
-    assert _sess(old)["format"] == 2 and not L.load(old).legacy
+    assert _sess(old)["format"] == 2 and not L.load(old).legacy and L.load(old).session == conv
 
 
 def test_legacy_writers_refuse_a_new_format_file(mp):
@@ -358,9 +373,9 @@ def test_mapping_reads_the_new_format_and_reports_bad_shapes(tmp_path):
     assert m["session_problem"] is None and m["session"]["format"] == 2
     assert L.status_inputs(m["session"]) == ({"f-pc-1": "unhandled"}, {"f-pc-1": {"upheld": ["2025-01-02"],
                                                                                     "cleared": []}})
-    for bad, word in (({"format": 3}, "只认 2"), ({"format": 2, "skill": {"tags": {"f-pc-1": "bogus"}}}, "tags"),
+    for bad, word in (({"format": 3}, "只认 2"), ({"format": 2, "by_session": {"tags": {"f-pc-1": "bogus"}}}, "tags"),
                       ({"format": 2, "user": {"places": {"days f-pc-1 2025-01-02": {"value": "upheld"}}}}, "quote"),
-                      ({"format": 2, "skill": {"days": {"f-pc-1": {"2025-01-02": {"value": "upheld", "at": T1}}}},
+                      ({"format": 2, "by_session": {"days": {"f-pc-1": {"2025-01-02": {"value": "upheld", "at": T1}}}},
                         "user": {"places": {"days f-pc-1 2025-01-02": {"value": "cleared", "quote": "x", "at": T1}}}},
                        "既有 skill 判的")):
         b = mapping_mod._session_problem_bi(bad)

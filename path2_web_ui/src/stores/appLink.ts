@@ -17,7 +17,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { getMappings, getPreview } from '../api'
-import type { AppMapping } from '../types'
+import type { AppMapping, FeedbackVerdict } from '../types'
 import { TRAIN_END } from '../annotate/directLinks'
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { useAnnotationStore } from './annotation'
@@ -30,6 +30,12 @@ export const WHOLE_HISTORY_START = '1900-01-01'
 export const LABEL_HORIZON = 20
 
 export type RunStatus = 'loading' | 'load_failed'
+
+/** 后端还没带 verdicts 键时(后端是改版前的代码、还没重启),从旧格式会话段里取用户说的逐天判断;新格式或没有为 {}。 */
+function legacyVerdicts(m: AppMapping | null): Readonly<Record<string, FeedbackVerdict>> {
+  const s = m?.session as { verdicts?: Record<string, FeedbackVerdict> } | null | undefined
+  return s?.verdicts ?? {}
+}
 
 export const useAppLinkStore = defineStore('appLink', () => {
   const view = useViewStore()
@@ -67,10 +73,11 @@ export const useAppLinkStore = defineStore('appLink', () => {
     return biJoin(es.map(m => biJoin([bi(`${m.app}: `, `${m.app}：`), m.problem_bi ?? m.problem])), '\n')
   })
   const available = computed(() => mapping.value !== null && view.frontTierSymbol !== null)
-  // 当前 pattern 的基准 node 与用户说的逐天判断(后端按账本现在的值算好的 verdicts)登记进 view:一条反馈收进来的 hit(view 的选中模型)按这两样认,
+  // 当前 pattern 的基准 node 与用户说的逐天判断(后端按账本现在的值算好的 verdicts;后端还没带这个键时退回读旧格式
+  // 会话段里的 verdicts,legacyVerdicts)登记进 view:一条反馈收进来的 hit(view 的选中模型)按这两样认,
   // 新建整族反馈存的基准 event 起止(stores/feedback.ts)按基准 node 认;view、反馈 store 不反过来 import 本 store
   view.setSelSources({ referenceNode: () => mapping.value?.reference ?? null,
-                       verdicts: () => mapping.value?.verdicts ?? {} })
+                       verdicts: () => mapping.value?.verdicts ?? legacyVerdicts(mapping.value) })
   // 读到的 mapping 登记给提示列表:排「这个 pattern 用到没有」时 mapping 写了的特征也算用到
   useHintPoolStore().setMappingSource(() => mappings.value)
 
