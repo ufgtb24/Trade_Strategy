@@ -53,3 +53,4 @@ Blocked by: 06, 07, 09, 10, 15
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）。
 - 2026-12-14 02 合回时补（parallel-tickets，ticket-02，调度同意）：「样本结论翻转按原因拆开」也留成命令。出处：`.scratch/annotation-path2/spec.md` 1.12「只报不拦」（2026-11-09 他定，拍板层）「下一版把结论翻转分开报『app 改动造成的』和『你改标注造成的』……让你看得见 compare 是怎么变绿的」；新 spec §4.3 与采用表都没列，02 把用意落进 SKILL.md「交还」，计算现在在改版报告生成里。另：`check.py selfcheck` 的「还没对到 node 的特征」一项读 `.plan.md` 的覆盖，删清单标记时要给它换判据（见 02 完成记录）。
 - 2026-12-14 05 合回时补（parallel-tickets，ticket-05）：处理清单与改版报告的代码（`revision.py`、`round_checks.py`）仍按 `source == "picked"` 认他的反馈，题带出的作答（`source: asked`）在那边当盲看标记读（详见票 15 的同日 Comment）；留成命令的数若要数他的反馈，用 `store.own_feedback`，不照搬 `== "picked"`。
+- 2026-12-14 12 合回时补（parallel-tickets，ticket-12）：`changes.pattern_changes` 多了 kind `drafted` 的项（会话代写的一批：id 题号、batch、target、of、items），不算他的改动。`revision.round_digest` 的「上一轮以来的变化」照通用写法把它写成一行「drafted `q-…`：`definition`」，看不出改了哪个定义；改 revision.py 时写成「会话代写（起草题 q-…）：pattern X / 特征 Y 的定义」，留成命令的「这一轮改了几处」也不把它算成他的改动。

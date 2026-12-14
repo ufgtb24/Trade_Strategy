@@ -65,3 +65,4 @@ Blocked by: 08
   - 缺口：标注里写着的旧 node 名（行首、切法记录）账本改不了，新格式又不留改名链；`line-heads.md` 第 13 节「读的时候：账本里记了 node 改名的……顺着它对到现在的名字再读」那段还是旧账本的做法；`writing-app.md` 第 3 节第 8 条也写着「行首、切法记录存的仍是旧名」。读标注时旧名怎么对到新名，本票定。
   - 条件（`by_session.conditions` 每条一个现在的值）里还没有「出处那句改了、要重译」的标记，本票加。
   - `references/ledger.md` 的「他说的：一处的值」「条件」「原因标签」「node 改名」几节是 08 写的现状，本票改判断时跟着改。
+- 2026-12-14 12 合回时补（parallel-tickets，ticket-12）：「哪句已写进定义」不用存进账本：会话代写的批次在标注里带标记（store「会话代写的批次」），状态 `drafted`、`authorship.line_authors`、改了什么的 kind `drafted` 项就能回答；「第三次增删条目」也改数带标记的批次（`write_feature_definition.py` 报）。核「账本 …」出处的两处仍只读旧格式会话段：`draft.ledger_rows`（原 `write_feature_definition._ledger`）与 `feature_write._ledger_quotes`；新格式账本上读成空，这种出处一律找不到、拦下。改读现在的值时一并改（23 迁移后起草要用，见 23 的同日 Comment）。
