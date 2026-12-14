@@ -1,0 +1,2 @@
+05:26:54 tool=Bash hit=True mode=bypassPermissions cmd='echo PROBE_ASK > probe_ran.txt'
+05:26:55 tool=Bash hit=False mode=bypassPermissions cmd='echo after > after.txt'
