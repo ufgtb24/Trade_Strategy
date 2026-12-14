@@ -318,3 +318,74 @@ def test_facts_reads_his_marks_ledger_and_answers(tmp_path):
     assert list(f.readings) == ["f-pc-1/1"] and f.node_names == ("new_plat",)
     d = {"round": R, "question": q["id"], "read": OPT_A, "change": "照改", "readings": ["f-pc-1/1"]}
     assert RA.decide(d, f, recorded=True).outcome == RA.SKIP
+
+
+# ---------------------------------------------------------------- 会话侧命令(skill 脚本 read_as.py)
+
+def _cli():
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[2] / ".claude" / "skills" / "annotation-round" / "scripts" / "read_as.py"
+    spec = importlib.util.spec_from_file_location("_ars_read_as", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_cli_check_write_list_revoke(tmp_path, capsys):
+    """check 判省 / 写 / 改成题(改成题以 1 退出、不写文件);write 写下;list 列贴着的;他点了不对 → revoke-list
+    列出要改回去的几处 → revoke 记下之后不再列、不再贴着。"""
+    from path2_web.config import load_config, machine_name
+    cli, me = _cli(), machine_name(load_config())
+    adir, rounds = tmp_path / "annotations", tmp_path / "rounds"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    mapping = tmp_path / "mapping.yaml"
+    mapping.write_text("pattern: new_step\nsession:\n  format: 2\n  by_session:\n    conditions:\n"
+                       "      plateau.high: {from: [f-pc-1], why: 照他的话, at: '2026-12-14T09:00:00Z'}\n",
+                       encoding="utf-8")
+    q = Q.place(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
+                            "recommendation": "a", "symbol": "AAPL", "date": "2024-03-08"}, machine="pc", now=_at(9))
+    ref = {"node": "step", "spans": [["2024-02-26", "2024-02-27"]]}
+    fb = {"id": "f-pc-1", "symbol": "AAPL", "pattern": P, "app_id": P, "app_ver": "v1", "start": "2024-03-04",
+          "end": "2024-03-12", "target": "range", "source": "picked", "note": "上方有前高", "reference": ref}
+    sample = {"id": "s-pc-2", "symbol": "AAPL", "date": "2024-02-01", "pattern": P, "judgment": "pos", "members": []}
+    store.append_batch(cfg, [{"kind": "feedback", "id": "f-pc-1", "base": None, "value": fb},
+                             {"kind": "sample", "id": "s-pc-2", "base": None, "value": sample},
+                             _reply("r-pc-3", q["id"], "choice", option="a")], now=_at(10))
+    base = [P, "--rounds-dir", str(rounds), "--annotation-dir", str(adir), "--mapping", str(mapping)]
+    on = ["--round", R, "--question", q["id"]]
+
+    assert cli.main(["check", *base, *on, "--read", OPT_A, "--change", "这几天不再买"]) == 0
+    assert "判定：省" in capsys.readouterr().out
+    assert cli.main(["check", *base, *on, "--read", "按冲高看", "--change", "这几天不再买", "--stock", "MSFT",
+                     "--condition", "plateau.high"]) == 0
+    out = capsys.readouterr().out
+    assert "判定：写" in out and "碰到别的股票：MSFT" in out
+    assert cli.main(["check", *base, *on, "--read", "按冲高看", "--change", "不买", "--day", "AAPL", "2024-02-01",
+                     "upheld"]) == 1
+    assert "判定：改成题" in capsys.readouterr().out and not (rounds / P / "read_as").exists()
+    assert cli.main(["write", *base, *on, "--read", OPT_A, "--change", "这几天不再买"]) == 0
+    assert "省掉，不写" in capsys.readouterr().out
+    assert cli.main(["write", *base, *on, "--read", "按冲高看", "--change", "改 plateau.high", "--stock", "MSFT"]) == 1
+    assert "没写：查到内部词" in capsys.readouterr().out
+    assert cli.main(["write", *base, *on, "--read", "按冲高看", "--change", "前高只看阶跃冲高那几天",
+                     "--condition", "plateau.high", "--stock", "MSFT"]) == 0
+    assert f"写好了：x-{me}-1" in capsys.readouterr().out
+    assert cli.main(["list", *base]) == 0
+    assert f"x-{me}-1（{R}，贴在题 {q['id']} 旁）读成「按冲高看」" in capsys.readouterr().out
+
+    assert cli.main(["revoke-list", *base]) == 0
+    assert "没有要撤回的" in capsys.readouterr().out
+    store.append_batch(cfg, [_reply("r-pc-4", f"x-{me}-1", "wrong")], now=_at(11))
+    assert cli.main(["revoke-list", *base]) == 0
+    out = capsys.readouterr().out
+    assert "他点了不对:2026-12-14T11:00:00Z（pc，记录 r-pc-4）" in out
+    assert "要改回去:账本条件 plateau.high" in out and "连带碰到的股票:MSFT" in out
+    assert cli.main(["revoke", *base, f"x-{me}-1", "--reply", "r-pc-4", "--round", "2026-12-15-1"]) == 0
+    assert cli.main(["revoke-list", *base]) == 0
+    assert "没有要撤回的" in capsys.readouterr().out
+    assert cli.main(["list", *base, "--json"]) == 0
+    assert json.loads(capsys.readouterr().out) == []
+    assert cli.main(["revoke", *base, f"x-{me}-1", "--quote", "不对"]) == 1
+    assert "没写：说明" in capsys.readouterr().out

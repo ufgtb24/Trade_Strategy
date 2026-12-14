@@ -123,6 +123,11 @@ def _spec(mod):
     return mod.build_pattern(load()) if callable(load) else mod.PATTERN_DAG
 
 
+def node_ids(mod) -> tuple:
+    """app 的全部 node 名(含子结构 node),按拓扑里的先后。"""
+    return tuple(_dag_index(_spec(mod)))
+
+
 def _dag_index(spec) -> dict[str, set[str]]:
     """app 的 dag:全部 node_id(含子结构 node)→ 这个 node 上 where 的名字。"""
     out: dict[str, set[str]] = {n.node_id: set() for n in spec.to_topology().nodes}

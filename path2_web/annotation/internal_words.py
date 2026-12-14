@@ -32,7 +32,8 @@
 - find(text, allowed=frozenset()) → [Hit(word, kind)]:text 里的内部词,按出现先后、同一个词只报一次;
   allowed 是额外放过的词(node 名等),词表里的词总是放过;
 - glossary_words(仓库根) → frozenset:两份词表的全部词头说法;
-- describe(hits) → 一句给会话看的「查到内部词：…」。
+- describe(hits) → 一句给会话看的「查到内部词：…」;
+- node_names(pattern) → 这个 pattern 的 app 的 node 名(给 find 的 allowed;还没有 app 为空)。
 """
 from __future__ import annotations
 
@@ -143,6 +144,18 @@ def glossary_words(root: Path) -> frozenset:
                 if word:
                     out.add(word)
     return frozenset(out)
+
+
+def node_names(pattern: str, apps_pkg: str = "path2_apps") -> tuple:
+    """这个 pattern 的 app 的 node 名;还没有 app、或分不清是哪个 app 时为空(只放过词表里的词)。"""
+    from path2_web.annotation.revision import _find_mapping
+    from path2_web.discovery import PatternRegistry
+    from path2_web.mapping import node_ids
+    try:
+        found = _find_mapping(pattern, PatternRegistry(apps_pkg))
+    except ValueError:
+        return ()
+    return node_ids(found[1]) if found is not None else ()
 
 
 def _decimal(word: str) -> bool:
