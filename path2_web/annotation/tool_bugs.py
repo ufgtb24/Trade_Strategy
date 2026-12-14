@@ -1,0 +1,425 @@
+"""毛病记录:标注工具本身(annotation-round skill、会话侧代码、标注页面)的毛病,所有 pattern 共用一份。
+
+放在哪
+- 主目录(git 的主工作区)的轮次目录 outputs/annotation_rounds/ 下的 DIR_NAME 子目录,一条一个 `<编号>.bug`
+  文件(内容是 JSON)。轮次目录随 Syncthing 在两台机器间同步、不进 git,两台都看得到;从哪个 worktree 调用都写
+  主目录这一份(main_checkout 问 git 找主目录):worktree 里没有轮次目录,写进 worktree 自己的 outputs/,另一台
+  机器和别的 worktree 都看不到。
+- 轮次目录下的子目录本来按 pattern 名分:DIR_NAME 以下划线打头,读各轮的代码按它跳过;扩展名不用 .json,
+  还没更新代码的那台机器把它当成「改过名的 pattern 的各轮」扫时扫不到这些文件。
+
+三种来源(source)
+- said:他说的——照字面记,不核原话(他就是原话的出处);修的时候排在前面(open_entries)。
+- moved_out:annotation-round 把一处挪出这一轮——带那一处的键(place,同一处第二次被挪出去时按它认)和
+  为什么挪(reason)。
+- found:找毛病代理找出来的——过凭据关:每段引文都要在给定的对话记录里逐字找到(verbatim.check_quote;
+  原话在他打的字里找,报错在工具输出里找),还要写明让他多花了什么(cost);找到的位置随条目存下,以后不重核
+  (对话记录会被清理)。防:凭空反思出泛泛的建议、修一次加一条规则。
+
+每条的字段
+    {schema, id, source, machine, created, round, step,
+     quotes: [{kind: words | error, text, found?: [位置]}],   # 原话或报错;found 只在 source=found 时有
+     moved_out, place, reason, cost, category, status, summary, tier,
+     history: [{at, machine, status, note}]}
+- round、step:哪一轮哪一步(写的人自己写,如「new_step/2026-12-11-1」「第 2 步」「两轮之间」);
+- cost:让他多花了什么(多问一题、多读一段、多懂一个机制);category:像哪一类;
+- summary、tier:修的模块写——给他看的一句话,与档(TIERS:direct 直接修、tell 下一轮开头先告诉他会变什么、
+  ask 攒成题问他);
+- status 只取 STATUSES:recorded 记下 → fixed 修好等他点头 → declined 他说不要 / asked 改成问他 /
+  unfixable 修不了 / not_bug 不是毛病;修不了、不是毛病必须带说明(为什么)。每次改状态在 history 末尾追加一条
+  (时刻、机器、新状态、说明),修的模块据此认「连着两次修不了」。
+- 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
+  ids_in_message 解析);一台机器认不认生效,看它自己的工作分支上有没有这样的提交、且没被 `git revert` 撤掉
+  (effective_ids)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
+
+写与读
+- 编号 = 机器名-UTC 时刻(到毫秒)。新条目先写隐藏的临时文件,再硬链接成正式名;正式名已存在就换下一毫秒,
+  绝不覆盖。两台机器同时各写一条,编号带机器名,不会撞。
+- 改一条:先写临时文件再原子改名替换,读的人看不到写了一半的文件。两台机器同时改同一条,Syncthing 会留一份
+  冲突副本,读的时候报出来。
+- 读:写坏的文件(写了一半、不是 JSON、字段不对、格式版本比这份代码新)和冲突副本逐个报进 problems,不妨碍读
+  其余条目;目录里别的文件(隐藏的临时文件、锁文件)不管。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Iterable
+
+from path2_web.annotation import verbatim
+from path2_web.config import MACHINE_PATTERN
+
+SCHEMA = 1
+DIR_NAME = "_tool_bugs"
+SUFFIX = ".bug"
+TRAILER_KEY = "Tool-Bug"
+
+SAID, MOVED_OUT, FOUND = "said", "moved_out", "found"
+SOURCES = (SAID, MOVED_OUT, FOUND)
+
+RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, NOT_BUG = (
+    "recorded", "fixed", "declined", "asked", "unfixable", "not_bug")
+STATUSES = (RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, NOT_BUG)
+NEEDS_NOTE = (UNFIXABLE, NOT_BUG)
+TIERS = ("direct", "tell", "ask")
+
+_ID_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
+_TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
+_REVERT_RE = re.compile(r"This reverts commit ([0-9a-f]{40})")
+_KEYS = ("schema", "id", "source", "machine", "created", "round", "step", "quotes", "moved_out", "place", "reason",
+         "cost", "category", "status", "summary", "tier", "history")
+
+
+class Refused(Exception):
+    """不记、不改:reasons 是每一条原因。"""
+
+    def __init__(self, reasons: list[str]):
+        super().__init__(";".join(reasons))
+        self.reasons = reasons
+
+
+class NotInRepo(Exception):
+    """起点不在 git 仓库里,或主目录不是普通的工作区:找不到主目录,就不知道写哪一份。"""
+
+
+@dataclass
+class Reading:
+    """读一遍毛病记录:entries 按编号排;problems 是读不出的文件,每条「文件名：原因」。"""
+    entries: list[dict] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+
+
+# ---------------------------------------------------------------- 位置
+
+def main_checkout(start: Path) -> Path:
+    """start 所在仓库的主目录(git 的主工作区;start 在链接 worktree 里也一样)。找不到 → NotInRepo。"""
+    r = subprocess.run(["git", "-C", str(start), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise NotInRepo(f"{start} 不在 git 仓库里:{r.stderr.strip()}")
+    common = Path(r.stdout.strip())
+    if common.name != ".git":
+        raise NotInRepo(f"{start} 所在仓库的 git 目录是 {common},不是某个工作区下的 .git,认不出主目录")
+    return common.parent
+
+
+def rounds_dir_of(main: Path) -> Path:
+    """主目录的轮次目录。"""
+    return Path(main) / "outputs" / "annotation_rounds"
+
+
+def bug_dir(rounds_dir: Path) -> Path:
+    """轮次目录下的毛病记录目录。"""
+    return Path(rounds_dir) / DIR_NAME
+
+
+# ---------------------------------------------------------------- 写
+
+def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str], machine: str,
+                cost: str | None = None, category: str | None = None, now: dt.datetime | None = None) -> dict:
+    """记一条他说的(照字面,不核原话)。返回写下的条目;缺哪一轮哪一步、没有原话 → Refused。"""
+    qs = [{"kind": verbatim.WORDS, "text": q} for q in quotes]
+    _require(round=rnd, step=step, quotes=qs)
+    return _write_new(rounds_dir, machine, now, source=SAID, round=rnd, step=step, quotes=qs, moved_out=False,
+                      cost=cost, category=category)
+
+
+def record_moved_out(rounds_dir: Path, *, rnd: str, step: str, place: str, reason: str, machine: str,
+                     quotes: Iterable[str] = (), errors: Iterable[str] = (), cost: str | None = None,
+                     category: str | None = None, now: dt.datetime | None = None) -> dict:
+    """记一条 annotation-round 挪出这一轮的:那一处(place)、为什么挪(reason),原话或报错至少一段(不核)。"""
+    qs = _quotes(quotes, errors)
+    _require(round=rnd, step=step, quotes=qs, place=place, reason=reason)
+    return _write_new(rounds_dir, machine, now, source=MOVED_OUT, round=rnd, step=step, quotes=qs, moved_out=True,
+                      place=place, reason=reason, cost=cost, category=category)
+
+
+def record_found(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterable[Path], cost: str, machine: str,
+                 quotes: Iterable[str] = (), errors: Iterable[str] = (), category: str | None = None,
+                 now: dt.datetime | None = None) -> dict:
+    """记一条找毛病代理找出来的,先过凭据关:每段引文都在 transcripts 里逐字找到、写明了让他多花了什么。
+    任一段找不到、缺 cost → Refused(全部原因一起报,一条也不写)。"""
+    qs = _quotes(quotes, errors)
+    reasons = _missing(round=rnd, step=step, quotes=qs, cost=cost)
+    files = [Path(t) for t in transcripts]
+    if not files:
+        reasons.append("没给对话记录:找毛病代理记的每段引文都要在对话记录里逐字找得到")
+    for q in qs if files else ():
+        if not q["text"].strip():
+            continue
+        c = verbatim.check_quote(files, q["text"], q["kind"])
+        if c.found:
+            q["found"] = [loc.to_dict() for loc in c.locations]
+        else:
+            reasons.append(f"「{_short(q['text'])}」{c.problem}")
+    if reasons:
+        raise Refused(reasons)
+    return _write_new(rounds_dir, machine, now, source=FOUND, round=rnd, step=step, quotes=qs, moved_out=False,
+                      cost=cost, category=category)
+
+
+def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
+           summary: str | None = None, tier: str | None = None, category: str | None = None,
+           now: dt.datetime | None = None) -> dict:
+    """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加,比如又一次修不了);summary、tier、
+    category 给了就换成新的。返回改后的条目。状态或档不在可取的值里、修不了 / 不是毛病没带说明、什么都没给、
+    这一条不存在或读不出 → Refused。"""
+    reasons = []
+    if status is None and summary is None and tier is None and category is None:
+        reasons.append("什么都没给:要改状态、一句话、档或类,至少给一样")
+    if status is not None and status not in STATUSES:
+        reasons.append(f"状态只能是 {'、'.join(STATUSES)} 之一:{status!r}")
+    if status in NEEDS_NOTE and not (note or "").strip():
+        reasons.append(f"改成 {status} 要带说明(为什么)")
+    if status is None and note is not None:
+        reasons.append("说明跟着状态写:只给说明、不改状态,说明没处放")
+    if tier is not None and tier not in TIERS:
+        reasons.append(f"档只能是 {'、'.join(TIERS)} 之一:{tier!r}")
+    if reasons:
+        raise Refused(reasons)
+    path = _path(rounds_dir, bug_id)
+    entry = _load(path)
+    if status is not None:
+        entry["status"] = status
+        entry["history"].append({"at": _iso(_now(now)), "machine": machine, "status": status, "note": note})
+    for key, value in (("summary", summary), ("tier", tier), ("category", category)):
+        if value is not None:
+            entry[key] = value
+    _replace(path, entry)
+    return entry
+
+
+# ---------------------------------------------------------------- 读
+
+def read(rounds_dir: Path) -> Reading:
+    """读全部条目;目录不存在就是一条也没有。"""
+    out = Reading()
+    folder = bug_dir(rounds_dir)
+    if not folder.is_dir():
+        return out
+    for f in sorted(folder.iterdir()):
+        if f.name.startswith(".") or not f.name.endswith(SUFFIX) or not f.is_file():
+            continue
+        stem = f.name[:-len(SUFFIX)]
+        if not _ID_RE.fullmatch(stem):
+            what = "Syncthing 冲突副本(两台机器同时改了同一条)" if ".sync-conflict-" in stem else "文件名不是编号"
+            out.problems.append(f"{f.name}：{what}")
+            continue
+        try:
+            out.entries.append(_load(f))
+        except Refused as e:
+            out.problems.append(f"{f.name}：{e}")
+    return out
+
+
+def get(rounds_dir: Path, bug_id: str) -> dict:
+    """某一条。不存在、读不出 → Refused。"""
+    return _load(_path(rounds_dir, bug_id))
+
+
+def open_entries(entries: Iterable[dict]) -> list[dict]:
+    """没修完的(状态还是 recorded):他说的排在前面,其余按编号。"""
+    left = [e for e in entries if e["status"] == RECORDED]
+    return sorted(left, key=lambda e: (e["source"] != SAID, e["id"]))
+
+
+# ---------------------------------------------------------------- 生效
+
+def trailer_line(bug_id: str) -> str:
+    """修这条毛病的提交说明里要带的那一整行。"""
+    if not _ID_RE.fullmatch(bug_id):
+        raise ValueError(f"不是毛病编号:{bug_id!r}")
+    return f"{TRAILER_KEY}: {bug_id}"
+
+
+def ids_in_message(message: str) -> list[str]:
+    """提交说明里整行写着的毛病编号(按出现先后)。"""
+    return [m for m in _TRAILER_RE.findall(message) if _ID_RE.fullmatch(m)]
+
+
+def effective_ids(repo: Path, branch: str = "HEAD") -> set[str]:
+    """branch 上生效的毛病编号:分支上能走到的提交里,说明带 trailer_line 那一行、本身不是反向提交、也没被
+    (没再被撤掉的)`git revert` 撤掉的那些提交所修的毛病。撤回要对修它的那个提交做 `git revert`(说明里留着
+    「This reverts commit <完整提交号>」);撤掉整个合并提交认不出来。git 出错 → RuntimeError。"""
+    r = subprocess.run(["git", "-C", str(repo), "log", branch, "--fixed-strings", f"--grep={TRAILER_KEY}:",
+                        "--grep=This reverts commit", "--format=%H%x1f%B%x1e"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"git log {branch} 出错:{r.stderr.strip()}")
+    fixes: dict[str, list[str]] = {}
+    reverted_by: dict[str, list[str]] = {}
+    for chunk in r.stdout.split("\x1e"):
+        sha, sep, body = chunk.strip("\n").partition("\x1f")
+        if not sep:
+            continue
+        targets = _REVERT_RE.findall(body)
+        for t in targets:
+            reverted_by.setdefault(t, []).append(sha)
+        ids = [] if targets else ids_in_message(body)
+        if ids:
+            fixes[sha] = ids
+    memo: dict[str, bool] = {}
+
+    def undone(sha: str) -> bool:
+        if sha not in memo:
+            memo[sha] = any(not undone(r) for r in reverted_by.get(sha, ()))
+        return memo[sha]
+    return {i for sha, ids in fixes.items() if not undone(sha) for i in ids}
+
+
+def checked_out_branch(repo: Path) -> str:
+    """repo 当前检出的分支名(分离头指针时是 HEAD)。"""
+    r = subprocess.run(["git", "-C", str(repo), "rev-parse", "--abbrev-ref", "HEAD"], capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError(f"读不出 {repo} 检出的分支:{r.stderr.strip()}")
+    return r.stdout.strip()
+
+
+# ---------------------------------------------------------------- 内部
+
+def _quotes(quotes: Iterable[str], errors: Iterable[str]) -> list[dict]:
+    return ([{"kind": verbatim.WORDS, "text": q} for q in quotes]
+            + [{"kind": verbatim.ERROR, "text": e} for e in errors])
+
+
+def _require(**fields) -> None:
+    """必填的几项缺了 → Refused(全部原因一起报)。"""
+    reasons = _missing(**fields)
+    if reasons:
+        raise Refused(reasons)
+
+
+def _missing(**fields) -> list[str]:
+    """必填的几项缺了哪些:字符串不能是空白,quotes 至少一段且每段不空。"""
+    names = {"round": "哪一轮(round)", "step": "哪一步(step)", "place": "那一处(place)",
+             "reason": "为什么挪(reason)", "cost": "让他多花了什么(cost)"}
+    reasons = [f"缺{names[k]}" for k, v in fields.items() if k != "quotes" and not (v or "").strip()]
+    qs = fields["quotes"]
+    if not qs:
+        reasons.append("缺原话或报错(至少一段)")
+    elif any(not q["text"].strip() for q in qs):
+        reasons.append("有一段原话或报错是空的")
+    return reasons
+
+
+def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields) -> dict:
+    """新写一条,返回它。编号撞上已有的就换下一毫秒。"""
+    if not re.fullmatch(MACHINE_PATTERN, machine or ""):
+        raise ValueError(f"机器名不合格:{machine!r}")
+    folder = bug_dir(rounds_dir)
+    folder.mkdir(parents=True, exist_ok=True)
+    t = _now(now).astimezone(dt.timezone.utc)
+    t = t.replace(microsecond=t.microsecond // 1000 * 1000)
+    for _ in range(1000):
+        bug_id = f"{machine}-{t.strftime('%Y%m%dT%H%M%S')}.{t.microsecond // 1000:03d}Z"
+        at = _iso(t)
+        entry = {"schema": SCHEMA, "id": bug_id, "source": fields["source"], "machine": machine, "created": at,
+                 "round": fields["round"], "step": fields["step"], "quotes": fields["quotes"],
+                 "moved_out": fields["moved_out"], "place": fields.get("place"), "reason": fields.get("reason"),
+                 "cost": fields.get("cost"), "category": fields.get("category"), "status": RECORDED,
+                 "summary": None, "tier": None,
+                 "history": [{"at": at, "machine": machine, "status": RECORDED, "note": None}]}
+        path = folder / f"{bug_id}{SUFFIX}"
+        tmp = folder / f".{path.name}.{os.getpid()}.tmp"
+        tmp.write_text(_dump(entry), encoding="utf-8")
+        try:
+            os.link(tmp, path)
+            return entry
+        except FileExistsError:
+            t += dt.timedelta(milliseconds=1)
+        finally:
+            tmp.unlink()
+    raise RuntimeError("连着 1000 个编号都被占了")
+
+
+def _replace(path: Path, entry: dict) -> None:
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_text(_dump(entry), encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _path(rounds_dir: Path, bug_id: str) -> Path:
+    if not _ID_RE.fullmatch(bug_id or ""):
+        raise Refused([f"不是毛病编号:{bug_id!r}"])
+    return bug_dir(rounds_dir) / f"{bug_id}{SUFFIX}"
+
+
+def _load(path: Path) -> dict:
+    """读一条并核形状。不存在、不是 JSON、形状不对、格式版本比这份代码新 → Refused。"""
+    try:
+        entry = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raise Refused([f"没有这一条:{path.name[:-len(SUFFIX)]}"]) from None
+    except (OSError, ValueError) as e:
+        raise Refused([f"读不出({type(e).__name__}),可能只写了一半"]) from None
+    problems = _shape_problems(entry, path.name[:-len(SUFFIX)])
+    if problems:
+        raise Refused(problems)
+    return entry
+
+
+def _shape_problems(e, stem: str) -> list[str]:
+    if not isinstance(e, dict):
+        return ["顶层不是对象"]
+    if isinstance(e.get("schema"), int) and e["schema"] > SCHEMA:
+        return [f"格式版本 {e['schema']} 比这份代码认得的 {SCHEMA} 新,先更新代码再读"]
+    out = []
+    if e.get("schema") != SCHEMA:
+        out.append(f"格式版本不是 {SCHEMA}:{e.get('schema')!r}")
+    missing = [k for k in _KEYS if k not in e]
+    if missing:
+        out.append(f"缺字段 {missing}")
+        return out
+    if e["id"] != stem:
+        out.append(f"id {e['id']!r} 和文件名对不上")
+    if e["source"] not in SOURCES:
+        out.append(f"来源不在 {SOURCES} 里:{e['source']!r}")
+    if e["status"] not in STATUSES:
+        out.append(f"状态不在 {STATUSES} 里:{e['status']!r}")
+    if e["tier"] is not None and e["tier"] not in TIERS:
+        out.append(f"档不在 {TIERS} 里:{e['tier']!r}")
+    for k in ("machine", "created", "round", "step"):
+        if not isinstance(e[k], str) or not e[k]:
+            out.append(f"{k} 不是非空字符串")
+    for k in ("place", "reason", "cost", "category", "summary"):
+        if e[k] is not None and not isinstance(e[k], str):
+            out.append(f"{k} 不是字符串")
+    if not isinstance(e["moved_out"], bool):
+        out.append("moved_out 不是 true / false")
+    elif e["moved_out"] and not (e["place"] and e["reason"]):
+        out.append("挪出去的条目缺那一处或为什么挪")
+    qs = e["quotes"]
+    if not isinstance(qs, list) or not qs or not all(
+            isinstance(q, dict) and q.get("kind") in verbatim.SCOPES and isinstance(q.get("text"), str) for q in qs):
+        out.append("quotes 要是非空列表,每段带 kind(words / error)与 text")
+    elif e["source"] == FOUND and not all(isinstance(q.get("found"), list) and q["found"] for q in qs):
+        out.append("找毛病代理记的条目,每段引文都要带找到的位置")
+    h = e["history"]
+    if not isinstance(h, list) or not h or not all(isinstance(x, dict) and x.get("status") in STATUSES for x in h):
+        out.append("history 要是非空列表,每条带可取的状态")
+    elif h[-1]["status"] != e["status"]:
+        out.append("status 和 history 最后一条对不上")
+    return out
+
+
+def _now(now: dt.datetime | None) -> dt.datetime:
+    return now or dt.datetime.now(dt.timezone.utc)
+
+
+def _iso(t: dt.datetime) -> str:
+    t = t.astimezone(dt.timezone.utc)
+    return t.strftime("%Y-%m-%dT%H:%M:%S") + f".{t.microsecond // 1000:03d}Z"
+
+
+def _dump(entry: dict) -> str:
+    return json.dumps(entry, ensure_ascii=False, indent=1) + "\n"
+
+
+def _short(text: str, n: int = 40) -> str:
+    t = " ".join(text.split())
+    return t if len(t) <= n else t[:n] + "…"
