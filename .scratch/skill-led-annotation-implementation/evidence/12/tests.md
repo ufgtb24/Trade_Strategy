@@ -41,6 +41,10 @@ conflict?: cmd:e2e-feature-hints
 
 已知失败都是清单里登记过的（共用数据里没有 datasets/pkls/ 等），与本票无关；没有新登记的已知失败，没有没跑的。
 
+## 之后的改动
+
+`a2f18069` 又改了 `references/between-rounds.md` 一处说法（起草题只认页面上点的 approve；几处一起写的说法写准）并加了一条测试（账本读到起草题作答），照规矩重跑全量：`final: known=5  ok=208`（已知失败同上）。页面测试不读 skill 文字、这一提交没动页面与后端，页面挑选没重跑。
+
 ## 开发中与审查修完的相关测试（select_tests.py --run）
 
 审查修完（`e4224e0b` 之前的工作区）：挑中 46 个单元全过（含 vitest）；`vue-tsc --noEmit` 干净。
