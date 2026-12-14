@@ -15,4 +15,5 @@
 | `round-spec.brief.md` | 「按当时的代码」那条路实跑：在主目录的一次性 clone 上做源仓库（标注拷一份），给 12-11-1 的 round 文件补上 code_version（记 `7e04164d`），`--a round --b HEAD --pool`，处处一样 | `replay.py new_step --source <一次性源仓库> --a round --b HEAD --round 2026-12-11-1 --pool --brief --out …` |
 | `pool.brief.md` | 抽看没标过的股票真抽一遍（这一版 app 在 11-19-1 的副本里还没抽过），两边一样，一边约 306 秒 | `replay.py new_step --a HEAD --b HEAD --round 2026-11-19-1 --pool --brief --out …` |
 | `listings/` | 主目录真标注目录、轮次目录的文件清单（文件名、大小、修改时刻）与 `git status --porcelain`，在上面全部重放之前、之后各记一次（脚本之外另记，验收 3），前后逐字相同；另查了主目录 `datasets/`（各 checkout 软链到它）：`find datasets/ -newermt "2026-12-14 13:00"` 为空，重放期间没往里写东西 | `find -type f -printf '%P %s %T@'` 排序；`git status --porcelain` |
+| `smoke-merged.brief.md`、`tests.md` | 调度分支合进来之后：单轮重放冒烟（处处一样）、全量与页面测试结果 | 见 `tests.md` |
 | `review-standards.md`、`review-spec.md` | code-review 两份报告（审的是 `785e945a`） | — |
