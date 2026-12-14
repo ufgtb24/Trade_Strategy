@@ -45,6 +45,7 @@ from path2_web.annotation import match as annotation_match
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation import store as annotation_store
 from path2_web.annotation import questions as annotation_questions
+from path2_web.annotation import remarks as annotation_remarks
 from path2_web.annotation import ledger as annotation_ledger
 from path2_web.annotation import standardized
 from path2_web.annotation.changes import pattern_changes
@@ -874,6 +875,16 @@ def build_router(*, registry, config_path, get_config, set_config,
         换成各自那种语言的;外面那层说明由页面加。轮次目录取配置的 rounds_dir,不存在就是一道也没有。"""
         r = annotation_questions.read(rounds_dir(get_config()))
         return {"questions": r.questions, "problems": r.problems,
+                "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
+
+    @router.get("/remarks")
+    def remarks_read():
+        """annotation-round 贴在页面上的说明(「读成 X」与其余说明,path2_web/annotation/remarks.py,只读投影;只经会话侧
+        脚本写):{remarks: [还贴着的说明…], problems: [读不出的文件「位置：原因」…], problems_bi: [同一条的悬停两版…]}。
+        已撤回的不在里面;他点没点「不对」由页面照标注里的回答记录判(value wrong、question 是说明编号)。problems_bi 的
+        写法同 /questions。轮次目录取配置的 rounds_dir,不存在就是一条也没有。"""
+        r = annotation_remarks.read(rounds_dir(get_config()))
+        return {"remarks": r.remarks, "problems": r.problems,
                 "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
