@@ -5,7 +5,8 @@
 
 - 旧代码：本票分叉点 `78dbe14c8d073e98929589decb3f615e3893e8b4`（调度分支 `ccf62970` 加认领提交，代码相同）的
   `path2_web`、`path2`、`path2_apps`、`configs`，`git archive` 解到 scratchpad，`PYTHONPATH` 指它、在它的目录里运行。
-- 新代码：本票 worktree（`impl/06-choice-question-types`，页面测试提交之后）。
+- 新代码：本票 worktree 的 `32c7cd4f`（页面测试提交之后；`compat.py` 当时还没提交，内容与提交的相同）。之后代码审查的
+  修改在 Python 一侧只改了 `questions.py` 模块说明里的一句话，合进来的票 22 只改了 skill 文字，读写格式没变，没有重跑。
 - 两边用同一个解释器（worktree 的 `.venv`）。
 
 ## 1. 现有标注副本重放逐键不变
