@@ -1,4 +1,4 @@
-"""一次性核对:用新代码往一个临时标注目录写一条题带出的作答或一条回答记录。"""
+"""一次性核对(compat.md 第 2 节):用新代码往一个临时标注目录写一条题带出的作答或一条回答记录。"""
 import sys
 from path2_web.annotation import store
 adir, which = sys.argv[1], sys.argv[2]

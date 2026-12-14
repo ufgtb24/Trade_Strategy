@@ -238,7 +238,7 @@ const cmpLayout = computed(() => {
   return { bands, ...compareLinks(annLanes.value, bands, pat.topology, appLink.mapping.features,
                                   (fid) => ann.featureById.has(fid)) }
 })
-// compare 的反馈(spec 6.13):hits 行底下的反馈带画这只股票、当前 pattern、用户自己挑的反馈;配色照后端给的状态,
+// compare 的反馈(spec 6.13):hits 行底下的反馈带画这只股票、当前 pattern、用户的反馈;配色照后端给的状态,
 // 选中的那条(侧栏点行、点记号时设)描边加粗。app 模式不画(只在 renderCompareSub 里用)
 const fb = useFeedbackStore()
 // 样本 note 的行首上点了 add、等你在主图上拖一段时,拖出的一段交给它(同反馈面板)
@@ -421,7 +421,7 @@ function onFeedbackResized(id: string, start: string, end: string, at: { x: numb
   if (!hasBuyIn(start, end)) { showFbHint(at, 'no_buy'); return }
   if (fb.resize(id, start, end) === 'same') showFbHint(at, 'same_range')
 }
-/** 选中的那条反馈(图上选中的就是它,见 focusedFeedbackId;用户自己挑的、这只股票、当前 pattern;竖带画的就是它):
+/** 选中的那条反馈(图上选中的就是它,见 focusedFeedbackId;用户的反馈、这只股票、当前 pattern;竖带画的就是它):
  *  拖它竖带的边改起止。作答面板开着、对着的不是它时,竖带画的是面板的范围,这时不认它的边;反馈退到外层时没有竖带,
  *  也不认(免得悬停在看不见的边上出改起止的光标) */
 function selectedFeedbackRange(): { id: string; start: string; end: string } | null {
@@ -431,7 +431,7 @@ function selectedFeedbackRange(): { id: string; start: string; end: string } | n
   return f ? { id: f.id, start: f.start, end: f.end } : null
 }
 // 作答面板管的那段日期(面板开着时),或选中的那条反馈的竖带(相对 kline-wrap 的像素):反馈是这只股票、当前 pattern、
-// 用户自己挑的那条才有(同反馈带上画的)。面板开着时画面板的范围,面板放哪都能在图上看出它对着什么。
+// 用户的反馈才有(同反馈带上画的)。面板开着时画面板的范围,面板放哪都能在图上看出它对着什么。
 // 落点同拖选的竖带(整根 K 线对齐主图的 x 轴)。主图每画完一帧(平移、缩放、重画、改尺寸)重算一次,值没变不动
 const selectedSpan = computed(() => {
   const p = fb.panel

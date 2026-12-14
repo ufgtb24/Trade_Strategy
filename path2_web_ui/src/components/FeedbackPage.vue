@@ -142,7 +142,7 @@
 
 <script setup lang="ts">
 /**
- * 侧栏 feedback 页(spec 6.13,annotate、compare 下都有,不看开着哪只股票):当前 pattern 里用户自己挑的反馈(source = picked),跨股票,
+ * 侧栏 feedback 页(spec 6.13,annotate、compare 下都有,不看开着哪只股票):当前 pattern 里用户的反馈(isOwnFeedback),跨股票,
  * 取自标注(含还没存完的)。盲看标记状态接口不算,不列(以后盲看进这一页时按来源分组另列)。
  *
  * - 按特征分组(规格 `.scratch/feature-unification/spec.md` 第 8 节;分法见 annotate/feedback.ts 的 groupsOf,和会话侧
@@ -313,7 +313,7 @@ const rowFormerTip = (now: string): Bi => bi(`former_name: here this 特征 is m
                        `former_name：这一处亲手标这个特征时写的是它以前的名字（写着旧名的主动引用），算作这个特征，它现在叫 ${now}。`
   + '组头下的 to current 能把这些字换成现在的名字')
 const ROW_ASKED_TIP = bi('asked: this one came from a question you answered no to in the questions page (it is your feedback like the others; edit it as usual)',
-                        'asked：来自答题——你在 questions 页答了 no 的那道题（和别的反馈一样是你的反馈，照常改）')
+                        'asked：来自答题——你在 questions 页答了 no 的那道题（和别的 feedback 一样是你的 feedback，照常改）')
 const ROW_AUTO_TIP = bi('auto: this place has this 特征 only by 自动匹配 (words equal to its name, not marked by hand)',
                         'auto：这一处只是自动匹配上了这个特征（字和它的名字一样，没亲手标）')
 /** 一处在一组里怎么引用的:特征组里 marked(有主动引用)或 auto_matched(只靠自动匹配);别的组为 undefined。 */

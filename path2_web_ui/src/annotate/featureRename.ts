@@ -5,7 +5,7 @@
  *
  * 一批里改(renameOps):
  * - 特征记录的名字;框和属性按编号指着它,不用改;
- * - 能改的记录(用户自己挑的、带 lines 的反馈,不分 pattern;带 lines 的样本;写了定义的 pattern;annotate/atomToText.ts 的
+ * - 能改的记录(用户写的、带 lines 的反馈,不分 pattern;带 lines 的样本;写了定义的 pattern;annotate/atomToText.ts 的
  *   editableRecords)原话里主动引用它的字换成新名字。「主动引用它的字」照认引用的规则(annotate/featureRecords.ts 的
  *   markedWordsOf):现在的名字,和照名字历史认到它的旧名;退出的不算(存下的是 {exit},不是主动引用)。反馈的 note、样本的
  *   note、pattern 定义的纯文字跟着重连;共享的一行各处同批改,改完仍一样。

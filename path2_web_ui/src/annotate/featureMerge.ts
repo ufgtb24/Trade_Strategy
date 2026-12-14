@@ -5,7 +5,7 @@
  *
  * 把 from 并进 into 的一批(mergeOps):
  * - 框:当特征用 from 的改成 into,属性里的 from 挪到 into 上(annotate/model.ts 的 mergePlan,原有的做法);
- * - 原话:能改的记录(用户自己挑的、带 lines 的反馈,不分 pattern;带 lines 的样本;写了定义的 pattern;annotate/atomToText.ts
+ * - 原话:能改的记录(用户写的、带 lines 的反馈,不分 pattern;带 lines 的样本;写了定义的 pattern;annotate/atomToText.ts
  *   的 editableRecords)里主动引用 from 的字换成 into 现在的名字(pattern 定义的纯文字跟着重连)。「主动引用 from 的字」同改名
  *   (annotate/featureRecords.ts 的 markedWordsOf):现在的名字,和照名字历史认到它的旧名,去掉别的特征现在还叫着的(同名的
  *   两条并掉时字不用换)。退出的、引用外面的字、没标的同样的字、特征定义、框的 note 不动;盲看标记改不了,照原样留着,那几处

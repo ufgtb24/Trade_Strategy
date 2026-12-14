@@ -14,17 +14,17 @@
  *   (annotate/atomPeek.ts)按这个特征翻的是同一批;
  * - 整行(line):写过的一行原话(连同主动引用),按共享认:带同一个共享标识 issue 的各行是一条,没带的一行自成一条;
  *   原话一字不差的几条只列处数多的那条。正在写的这条记录自己的行不列;只有一个主动引用的行不列(和那个特征重了)。
- *   挑来是共享还是复制:挑来的那一处是同一个 pattern 里用户自己挑的反馈才共享;正样本、盲看记录里的(D14)、别的
+ *   挑来是共享还是复制:挑来的那一处是同一个 pattern 里用户的反馈(isOwnFeedback)才共享;正样本、盲看记录里的(D14)、别的
  *   pattern 的(issue 是对一个 app 挑出的毛病)只复制;挑到正样本、盲看里的一律复制(装编辑器的一方给 copyOnly)。
  * 「一处」是用过它的一条记录(同一条里用了几次算一处)。每处记下股票、pattern、日期范围、编号的序号(最近用过
  * 按它比,没有时间戳可用,同 annotate/feedback.ts 的 issueChoices)和用到它的那几行挂的 node。
  *
  * 用到(规格第 10 节,同后端 path2_web/annotation/feature_checks.py 的 used_features):特征在 pattern P 里用到 =
  * P 的 mapping 写了它(由装它的一方给 mapped)、P 的样本(正负都算)收的框框它或记了它这个属性、P 的 pattern 定义
- * (带引用的各行,没有就是纯文字)里引用了它、P 的样本原话里引用了它、P 的反馈原话(用户自己挑的、盲看标记)里
+ * (带引用的各行,没有就是纯文字)里引用了它、P 的样本原话里引用了它、P 的反馈原话(用户写的、盲看标记)里
  * 引用了它。特征定义、框的 note 里的引用不算。
  *
- * 写在哪一边(sideOf):反馈一边是写反馈原话(用户自己挑的、盲看标记);样本一边是写样本原话(正负样本都算)和给框
+ * 写在哪一边(sideOf):反馈一边是写反馈原话(用户写的、盲看标记);样本一边是写样本原话(正负样本都算)和给框
  * 起名、加属性;pattern 定义两边都不是。特征本身不分正负:同一个特征在反馈里常带着否定写(「还没稳定」引用的是
  * 「稳定」),在样本里照正面写,所以不按特征分类、不藏任何一条,只按它以前在哪一边用过排先后,让写反馈时样本那边的、
  * 写样本时反馈那边的特征沉到后面。
@@ -78,7 +78,7 @@ export const LINE_MAX = 3
 /** 看得见已有的最多列几条(D6,待验证)。 */
 export const SEEN_MAX = 5
 
-/** 用过一条候选的一处:那条记录的编号、来源(用户自己挑的反馈、盲看标记、正 / 负样本)、股票、pattern、日期范围、
+/** 用过一条候选的一处:那条记录的编号、来源(用户写的反馈、盲看标记、正 / 负样本)、股票、pattern、日期范围、
  *  编号的序号,和用到它的那几行挂的 node。 */
 export interface HintPlace {
   id: string
@@ -92,7 +92,7 @@ export interface HintPlace {
 }
 
 /** 整行挑来要用的:共享标识(那一行还没和谁共享过时为 null)、挑来的那一处(记录编号与第几行,从 0 起)、
- *  能不能共享(那一处是用户自己挑的反馈才能;正样本、盲看记录里的行只能复制)、那一行行首挂的 node、原话。 */
+ *  能不能共享(那一处是用户的反馈才能;正样本、盲看记录里的行只能复制)、那一行行首挂的 node、原话。 */
 export interface LinePick {
   issue: string | null
   from: string
@@ -103,7 +103,7 @@ export interface LinePick {
 }
 
 /** 一个特征在一个 pattern 里用在哪(同后端 used_features 的来源;mapping 由装它的一方另给):框与属性、pattern 定义、
- *  正 / 负样本原话、用户自己挑的反馈、盲看标记。 */
+ *  正 / 负样本原话、用户写的反馈、盲看标记。 */
 export type UseSource = 'box' | 'pattern_definition' | 'pos' | 'neg' | 'picked' | 'blind'
 /** 原话写在哪种记录里(用到的来源里属于一条记录的那几种)。 */
 export type RecordSource = 'picked' | 'blind' | 'pos' | 'neg'
@@ -382,7 +382,7 @@ export function sideOf(ctx: HintCtx): HintSide | null {
   const k = ctx.kind ?? 'feedback'
   return k === 'feedback' ? 'feedback' : k === 'sample' ? 'sample' : null
 }
-/** 各边的来源:反馈一边是反馈原话(用户自己挑的、盲看标记),样本一边是框与属性、样本原话 */
+/** 各边的来源:反馈一边是反馈原话(用户写的、盲看标记),样本一边是框与属性、样本原话 */
 const SIDE_SOURCES: Record<HintSide, ReadonlySet<UseSource | 'mapping'>> = {
   feedback: new Set(['picked', 'blind']),
   sample: new Set(['box', 'pos', 'neg']),
@@ -400,7 +400,7 @@ export function featureTier(e: FeatureEntry, ctx: HintCtx): number {
   return side && [...u].every(s => SIDE_SOURCES[OTHER[side]].has(s)) ? 1 : 0
 }
 
-/** 这一边的原话里用过的各处:反馈一边取反馈原话(用户自己挑的、盲看标记)的,样本一边取样本原话的;两边都不是时全部。 */
+/** 这一边的原话里用过的各处:反馈一边取反馈原话(用户写的、盲看标记)的,样本一边取样本原话的;两边都不是时全部。 */
 function sidePlaces(e: FeatureEntry, side: HintSide | null): HintPlace[] {
   return side ? e.places.filter(p => SIDE_SOURCES[side].has(p.source)) : e.places
 }

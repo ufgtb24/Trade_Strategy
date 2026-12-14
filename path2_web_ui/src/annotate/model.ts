@@ -153,13 +153,13 @@ export type FeedbackAnswer = 'neg' | 'off_pattern' | 'pos'
  * 重取;以前存下的可能没有;
  * note 是用户写的理由;nodes 是点出的 node(node_id),意思是「问题落在这一块上」,可以一个都不点;
  * issue 把共享同一份内容(note、nodes)的几处连起来:内容仍写在每一处上,带同一个 issue 值的各处内容相同
- * (后端保存时校验);不带的自成一个只有一处的 issue。只有用户自己挑的(source = picked)能带。
+ * (后端保存时校验);不带的自成一个只有一处的 issue。只有用户写的反馈(picked、asked,不是盲看标记)能带。
  *
- * 用户自己挑的反馈有两种形状,靠有没有 answer 键分:
+ * 用户自己挑的反馈(picked)有两种形状,靠有没有 answer 键分:
  * - 新形状(界面写出的每一条):没有 answer、没有 dag,note 必有;
  * - 旧形状(以前存下的):带 answer(neg / off_pattern),可能带 dag(只存 true)、可能没写 note。照样读、照样
  *   显示 note 与 nodes(answer 与 dag 界面上不显示),经面板保存后改写成新形状。
- * 盲看标记(source 不是 picked)恒带 answer。
+ * 题带出的作答(asked)与盲看标记(source 不是 picked、asked)恒带 answer。
  */
 /** 反馈存下的基准 event 起止:node 是基准 node,spans 是 [start, end] 日期对(去重、按起止排序,不合并)。 */
 export interface FeedbackReference { node: string; spans: [string, string][] }
@@ -176,7 +176,7 @@ export interface AnnFeedback {
   end: string
   target: FeedbackTarget
   source: FeedbackSource
-  /** 盲看标记恒有;用户自己挑的只有旧形状的记录才有 */
+  /** 盲看标记、题带出的作答恒有;用户自己挑的只有旧形状的记录才有 */
   answer?: FeedbackAnswer
   note?: string
   nodes?: string[]
@@ -187,7 +187,7 @@ export interface AnnFeedback {
   reference?: FeedbackReference
   /** 一行一行的原话(新写法):带它时 note、nodes 由它派生(linesNote、linesNodes),不带顶层 issue(共享标识挂在行上) */
   lines?: AnnLine[]
-  /** 文字之外的退出(盲看标记,创建后只有它能增删;不带 lines 的旧写法 note);带 lines 的 picked 反馈的退出存在行里 */
+  /** 文字之外的退出(盲看标记,创建后只有它能增删;不带 lines 的旧写法 note);带 lines 的 picked、asked 反馈的退出存在行里 */
   note_exits?: NoteExit[]
   /** 题号:只有题带出的作答(source = asked)带 */
   question?: string
@@ -202,11 +202,11 @@ export type ReplyValue = 'drop' | 'later'
 export interface AnnReply { id: string; pattern: string; question: string; value: ReplyValue; note?: string }
 
 /** 用户的反馈(侧栏列它、图上画它、面板能改):他自己挑的(picked),和题带出的作答里答「不是」的(asked、neg)。
- *  同后端 store.own_feedback。 */
+ *  同后端 store.own_feedback。注释里「用户的反馈」指它;「用户写的反馈」指不是盲看标记的(picked 与全部 asked)。 */
 export function isOwnFeedback(f: Pick<AnnFeedback, 'source' | 'answer'>): boolean {
   return f.source === 'picked' || (f.source === 'asked' && f.answer === 'neg')
 }
-/** 盲看标记:来源不是 picked、asked 的反馈这种记录(创建后不可改)。 */
+/** 盲看标记:来源不是 picked、asked 的反馈这种记录(创建后不可改)。同后端 store.blind_mark。 */
 export function isBlindMark(f: Pick<AnnFeedback, 'source'>): boolean {
   return f.source !== 'picked' && f.source !== 'asked'
 }

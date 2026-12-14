@@ -3,7 +3,7 @@
  * 不碰网络和界面;记录形状见 annotate/model.ts 的 AnnFeedback,读写与面板状态见 stores/feedback.ts。
  *
  * - 同范围查重(findSameRange):这只股票、这个 pattern 已有 start、end 完全相同的反馈时,面板直接打开那条;
- *   只认用户自己挑的(source = picked),盲看标记创建后不可改,不拿来打开;
+ *   只认用户的反馈(isOwnFeedback),盲看标记创建后不可改,不拿来打开;
  * - 范围里的正样本(posSamplesInside):这只股票上当前 pattern 的 pos 样本,样本日落在 [start, end] 里。
  *   面板与记号悬停提示 `pos sample inside`,不拦;
  * - 买点日(buyDatesIn / hitsBuyingIn):hit 的买点日按 eval_meta 的买点 node 取(render/fold.ts 的 buyDaysOf,
@@ -108,7 +108,7 @@ export type FeedbackProblem =
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/
 
-/** 同范围查重:这只股票上这个 pattern 已有 start、end 完全相同、用户自己挑的反馈就给出它,没有为 null。 */
+/** 同范围查重:这只股票上这个 pattern 已有 start、end 完全相同、用户的反馈就给出它,没有为 null。 */
 export function findSameRange(chart: AnnChart | null | undefined, pattern: string | null,
                               start: string, end: string): AnnFeedback | null {
   if (!chart || pattern === null) return null
@@ -414,7 +414,7 @@ export function issueGroups(rows: readonly FeedbackRow[]): IssueGroup[] {
 }
 
 /**
- * 面板里可挑的 issue:rows 是当前 pattern 的全部反馈(跨股票);只取用户自己挑的、旧形状的各组(一行一行写的
+ * 面板里可挑的 issue:rows 是当前 pattern 的全部反馈(跨股票);只取用户的反馈里旧形状的各组(一行一行写的
  * 新形状不带顶层 issue,共享挂在行上,不在这里挑),去掉「只有 selfId 这一处自己」的那一组(没有别的处可共享)。
  * 最近用过的在前:按组内各处编号序号的最大值从大到小(待验证),同值按组键。
  */
@@ -491,7 +491,7 @@ export function needsIssueChoice(draft: IssueContent, group: IssueGroup | null, 
 }
 
 /**
- * 图上记号悬停的 `shared: n places`:每条反馈和几处共享(连同它自己;rows 是当前 pattern 里用户自己挑的反馈)。
+ * 图上记号悬停的 `shared: n places`:每条反馈和几处共享(连同它自己;rows 是当前 pattern 里用户的反馈)。
  * 旧形状是它的 issue 有几处;一行一行写的,共享挂在行上,取它带共享标识的各行里共享的处数最多的那一行
  * (同面板 panelPlaces 取最多);不共享为 1。
  */
