@@ -9,7 +9,7 @@
  * - 开着的题(current):点一行就开它——贴着图的题落到它那张图上(compare、当前 pattern 换成题的 pattern、当前日竖线
  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
- * - 答:先点答法——该不该买是 yes / no / other,选择题是它的一个选项(choice,点的哪个在 draft.option);两种都有
+ * - 答:先点答法——该不该买是 yes / no / other,选择题是它的一个选项(option,点的哪个在 draft.option);两种都有
  *   drop / later。no、other 再点这一天 / 这一族(缺省都不点,D4),可附一句;save 存。yes / no / other 要当前 app 在
  *   题问的那天买(ranges 由这张图眼下现算的结果取;那天不买、图还没落定时答不了,只能 drop、later);选择题的选项不看
  *   图,落不了图也答得了。存不了的原因见 problems。存了就关上这一格,作答记进 lastAnswer(那一页顶上一行 answered … undo,
@@ -107,12 +107,12 @@ export const useQuestionsStore = defineStore('questions', () => {
   /** 存不了的原因(那一格里标出来);没开着题为空。 */
   const problems = computed<AnswerProblem[]>(() => (current.value ? answerProblems(draft.value, ranges.value) : []))
 
-  function choose(c: Exclude<QuestionChoice, 'choice'>): void {
+  function choose(c: Exclude<QuestionChoice, 'option'>): void {
     const scope = c === 'no' || c === 'other' ? draft.value.scope : null
     draft.value = { ...draft.value, choice: c, option: null, scope }
   }
   /** 选择题点一个选项。 */
-  function chooseOption(k: OptionKey): void { draft.value = { ...draft.value, choice: 'choice', option: k, scope: null } }
+  function chooseOption(k: OptionKey): void { draft.value = { ...draft.value, choice: 'option', option: k, scope: null } }
   function setScope(s: QuestionScope): void { draft.value = { ...draft.value, scope: s } }
   function setNote(note: string): void { draft.value = { ...draft.value, note } }
 
@@ -122,7 +122,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     if (!q || problems.value.length) return false
     const d = draft.value
     let rec: LastAnswer | null = null
-    if (d.choice === 'choice' || d.choice === 'drop' || d.choice === 'later') {
+    if (d.choice === 'option' || d.choice === 'drop' || d.choice === 'later') {
       const id = ann.saveAnswer('reply', id => ({ ...replyOf(q, d, id) }))
       if (id) rec = { kind: 'reply', id, question: q, choice: d.choice, option: d.option }
     } else if (q.type === 'buy') {

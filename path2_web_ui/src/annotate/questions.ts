@@ -68,8 +68,9 @@ export const isChoice = (q: Question): q is ChoiceQuestion => q.type !== 'buy'
 export const chartOf = (q: Question): { symbol: string; date: string } | null =>
   q.symbol !== undefined && q.date !== undefined ? { symbol: q.symbol, date: q.date } : null
 
-/** 页面上的答法:yes / no / other(该不该买)、choice(选择题点了一个选项,点的哪个在草稿的 option)、drop / later。 */
-export type QuestionChoice = 'yes' | 'no' | 'other' | 'choice' | 'drop' | 'later'
+/** 页面上的答法:yes / no / other(该不该买)、option(选择题点了一个选项,点的哪个在草稿的 option;存成回答记录的
+ *  value choice)、drop / later。 */
+export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'drop' | 'later'
 /** 答 no / other 时的范围。 */
 export type QuestionScope = 'point' | 'family'
 
@@ -163,7 +164,7 @@ export type AnswerProblem = 'choice' | 'scope' | 'note' | 'not_bought' | 'no_fam
 
 export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): AnswerProblem[] {
   if (d.choice === null) return ['choice']
-  if (d.choice === 'choice') return d.option ? [] : ['choice']
+  if (d.choice === 'option') return d.option ? [] : ['choice']
   if (d.choice === 'drop' || d.choice === 'later') return []
   const out: AnswerProblem[] = []
   if (!ranges?.point) out.push('not_bought')
@@ -195,7 +196,7 @@ export function askedFeedback(q: BuyQuestion, d: AnswerDraft, ranges: BuyRanges,
 
 /** 回答记录(选择题的选项 / drop / later;条件已满足时调用)的值。 */
 export function replyOf(q: Question, d: AnswerDraft, id: string): AnnReply {
-  const value = d.choice === 'choice' ? 'choice' : d.choice === 'drop' ? 'drop' : 'later'
+  const value = d.choice === 'option' ? 'choice' : d.choice === 'drop' ? 'drop' : 'later'
   const r: AnnReply = { id, pattern: q.pattern, question: q.id, value }
   const note = d.note.trim()
   if (note) r.note = note

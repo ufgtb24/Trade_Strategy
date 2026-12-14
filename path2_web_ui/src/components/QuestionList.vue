@@ -27,7 +27,7 @@
         </template>
         <PatternNames :patterns="[q.pattern]" />
         <span class="key" data-testid="question-type" :title="tipText(TYPE_TIP[q.type])">{{ q.type }}</span>
-        <span v-if="isChoice(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
+        <span v-if="isChoice(q) && !isCurrent(q)" class="ann-biz clip" data-testid="question-head-topic">{{ q.topic }}</span>
       </div>
 
       <div v-if="isCurrent(q)" class="card" data-testid="question-card">
@@ -39,7 +39,7 @@
           <div class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
           <div class="opts">
             <button v-for="o in optionOrder(q)" :key="o.key" type="button"
-                    :class="['ann-btn', 'word', 'opt', { on: qs.draft.choice === 'choice' && qs.draft.option === o.key }]"
+                    :class="['ann-btn', 'word', 'opt', { on: qs.draft.choice === 'option' && qs.draft.option === o.key }]"
                     :data-testid="`question-option-${o.key}`" :title="tipText(OPTION_TIP)"
                     @click="qs.chooseOption(o.key)">{{ o.text }}<span v-if="o.key === q.recommendation" class="rec"
                                                                      data-testid="question-rec" :title="tipText(REC_TIP)">rec</span></button>
@@ -109,7 +109,8 @@
 <script setup lang="ts">
 /**
  * 左栏 questions 页:答题那一块(状态在 stores/questions.ts,纯函数在 annotate/questions.ts)。
- * - 一行一道还摆着的题:股票、题问的那天(不带图的选择题没有这两样)、pattern、题型,选择题再跟一句关于哪件事;
+ * - 一行一道还摆着的题:股票、题问的那天(不带图的选择题没有这两样)、pattern、题型,选择题再跟一句关于哪件事
+ *   (题开着时这句只在答题那一格里显示整句,行头不重复);
  *   按要紧排,前几道摆开、其余折在 more 后面(D3);
  * - 点一行:贴着图的落到那张图(compare、当前日竖线停在那天),行下面摆开答题的那一格。
  *   · 该不该买:题干、题问的毛病(about)、答法(yes / no,带了 about 再加 other;推荐的排第一、标 rec,没标过的买点
@@ -178,7 +179,7 @@ const TOPIC_TIP = bi('topic: what this question is about', 'topic：这道题关
 const OPTION_TIP = bi('an option: click to pick it', '一个选项：点它就是选它')
 const ABOUT_TIP = bi('about: the problem this question asks about', 'about：这道题问的是哪个毛病')
 const REC_TIP = bi('rec: the recommended answer', 'rec：推荐的答法')
-const CHOICE_TIP: Record<Exclude<QuestionChoice, 'choice'>, Bi> = {
+const CHOICE_TIP: Record<Exclude<QuestionChoice, 'option'>, Bi> = {
   yes: bi('yes: this day should be bought', 'yes：这天该买'),
   no: bi('no: this day should not be bought; then pick point or family', 'no：这天不该买；再点 point 或 family'),
   other: bi('other: should not be bought, but not for the problem asked about; write what it is in note',
@@ -213,7 +214,7 @@ const isCurrent = qs.isCurrent
 const lastChart = computed(() => (qs.lastAnswer ? chartOf(qs.lastAnswer.question) : null))
 const lastOption = computed(() => {
   const a = qs.lastAnswer
-  return a && a.choice === 'choice' && isChoice(a.question) ? optionText(a.question, a.option) : null
+  return a && a.choice === 'option' && isChoice(a.question) ? optionText(a.question, a.option) : null
 })
 /** yes / no / other 能不能点:当前 app 在题问的那天买(图已落定)。 */
 const bought = computed(() => !!qs.ranges?.point)

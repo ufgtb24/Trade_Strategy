@@ -143,9 +143,9 @@ describe('选择题', () => {
   })
 
   it('点了选项就存得了(不看图);没点选项存不了;存成 choice 回答记录、带选项键,附话去首尾空白', () => {
-    expect(answerProblems(d({ choice: 'choice' }), null)).toEqual(['choice'])
-    expect(answerProblems(d({ choice: 'choice', option: 'b' }), null)).toEqual([])
-    expect(replyOf(c('q-pc-1'), d({ choice: 'choice', option: 'b', note: ' 横盘里那个才算 ' }), 'r-pc-5')).toEqual({
+    expect(answerProblems(d({ choice: 'option' }), null)).toEqual(['choice'])
+    expect(answerProblems(d({ choice: 'option', option: 'b' }), null)).toEqual([])
+    expect(replyOf(c('q-pc-1'), d({ choice: 'option', option: 'b', note: ' 横盘里那个才算 ' }), 'r-pc-5')).toEqual({
       id: 'r-pc-5', pattern: 'new_step', question: 'q-pc-1', value: 'choice', note: '横盘里那个才算', option: 'b' })
     expect(replyOf(c('q-pc-1'), d({ choice: 'drop' }), 'r-pc-5'))
       .toEqual({ id: 'r-pc-5', pattern: 'new_step', question: 'q-pc-1', value: 'drop' })
