@@ -1,7 +1,8 @@
 # 账本只存现在的值（旧账本照读）
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-08 @ worktree impl/08-ledger-current-values
 Blocked by: 02, 04
 
 ## Purpose
