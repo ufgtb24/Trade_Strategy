@@ -1,7 +1,8 @@
 # 重放：在标注副本上拿两份代码各跑一遍、比结果（过 SL-V7）
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-04 @ worktree impl/04-replay-tool
 Blocked by: 01
 
 ## Purpose
