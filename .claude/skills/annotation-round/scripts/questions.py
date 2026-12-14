@@ -67,13 +67,14 @@ _TYPE_NAME = {"buy": "该不该买", "reading": "读法", "supersession": "盖�
               "escalation": "连着两轮还在买", "deferral": "第二次挪出去", "fix": "修工具转的", "chat": "会话里问过没答的"}
 
 
-def _where(q: dict) -> str:
-    """题贴着的图:「股票 日期」,不带图的题为「不带图」。"""
-    return f"{q['symbol']} {q['date']}" if "symbol" in q else "不带图"
+def _head(q: dict) -> str:
+    """题号与贴着的图(「股票 日期」);选择题另在题号后写题型,不带图的写「不带图」。"""
+    where = f"{q['symbol']} {q['date']}" if "symbol" in q else "不带图"
+    return f"{q['id']}  {where}" if q["type"] == "buy" else f"{q['id']}  {_TYPE_NAME[q['type']]}  {where}"
 
 
 def _show(q: dict) -> str:
-    bits = [q["id"], _TYPE_NAME.get(q["type"], q["type"]), _where(q), f"rank {q['rank']}"]
+    bits = [_head(q), f"rank {q['rank']}"]
     if q["type"] == "buy":
         if q["unannotated"]:
             bits.append("没标过的买点")
@@ -97,7 +98,7 @@ _SCOPE = {"point": "这一天", "family": "这一族", "range": "一段"}
 
 
 def _show_answer(q: dict, a) -> str:
-    out = f"{q['id']}  {_TYPE_NAME.get(q['type'], q['type'])}  {_where(q)}  → {_VALUE[a.value]}"
+    out = f"{_head(q)}  → {_VALUE[a.value]}"
     if a.value == "choice":
         out += f" {a.option}「{a.option_text}」" if a.option_text is not None else f" {a.option}（题里没有这个选项）"
     if a.scope is not None:
