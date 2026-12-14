@@ -1,8 +1,9 @@
 # 照留的几份说明删去说不出防什么的条款
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 02
+Claimed: 2026-12-14 parallel-tickets ticket-22 @ worktree impl/22-prune-kept-references
 
 ## Purpose
 

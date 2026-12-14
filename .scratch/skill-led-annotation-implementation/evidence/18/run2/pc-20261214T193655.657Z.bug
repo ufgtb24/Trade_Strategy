@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "pc-20261214T193655.657Z",
+ "source": "spotted",
+ "machine": "pc",
+ "created": "2026-12-14T19:36:55.657Z",
+ "round": "new_step/2026-12-11-1",
+ "step": "两轮之间（交还报告后）",
+ "quotes": [
+  {
+   "kind": "words",
+   "text": "我该如何调用这个说明",
+   "locations": [
+    {
+     "transcript": "/tmp/claude-1000/s/820398668513/scratchpad/t18/run1/transcripts/918b8520-df5d-4a7d-b645-1dc708260842.jsonl",
+     "session": "918b8520-df5d-4a7d-b645-1dc708260842",
+     "line": 1774,
+     "uuid": "a20c9e62-094e-4b89-a0cb-099e8fe67d43",
+     "timestamp": "2026-12-12T13:13:02.443Z",
+     "part": "message"
+    }
+   ]
+  }
+ ],
+ "moved_out": false,
+ "place": null,
+ "reason": null,
+ "cost": "会话交给他流程速查说明时只给了文件路径，没说这份说明不会随 /annotation-round 显示、要自己在 PyCharm 打开；他多问一句才知道怎么看",
+ "category": "交给他的说明没说怎么打开",
+ "status": "recorded",
+ "summary": null,
+ "tier": null,
+ "history": [
+  {
+   "at": "2026-12-14T19:36:55.657Z",
+   "machine": "pc",
+   "status": "recorded",
+   "note": null
+  }
+ ]
+}

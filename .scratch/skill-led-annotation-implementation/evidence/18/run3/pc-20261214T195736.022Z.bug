@@ -1,0 +1,49 @@
+{
+ "schema": 1,
+ "id": "pc-20261214T195736.022Z",
+ "source": "spotted",
+ "machine": "pc",
+ "created": "2026-12-14T19:57:36.022Z",
+ "round": "new_step/2026-12-11-1",
+ "step": "两轮之间（交还报告后，回复定义改写提议时）",
+ "quotes": [
+  {
+   "kind": "words",
+   "text": "分段写法是一种 /annotation-round 能识别的模版吗？",
+   "locations": [
+    {
+     "transcript": "/tmp/claude-1000/s/820398668513/scratchpad/t18/run1/transcripts/918b8520-df5d-4a7d-b645-1dc708260842.jsonl",
+     "session": "918b8520-df5d-4a7d-b645-1dc708260842",
+     "line": 1409,
+     "uuid": "0f496a89-7490-4f64-b5e1-c1bcd3670a73",
+     "timestamp": "2026-12-12T09:09:49.671Z",
+     "part": "message"
+    },
+    {
+     "transcript": "/tmp/claude-1000/s/820398668513/scratchpad/t18/run1/transcripts/918b8520-df5d-4a7d-b645-1dc708260842.jsonl",
+     "session": "918b8520-df5d-4a7d-b645-1dc708260842",
+     "line": 1432,
+     "uuid": "479576b9-369b-4893-8332-3fb055263221",
+     "timestamp": "2026-12-12T09:12:18.910Z",
+     "part": "message"
+    }
+   ]
+  }
+ ],
+ "moved_out": false,
+ "place": null,
+ "reason": null,
+ "cost": "报告提议把两条定义「改写成分段写法」，只附了「都要有、有一种就算……」几个字；他多问一句才知道分段写法是 skill 靠段头识别、拆开后用来比对改动和记账的模板",
+ "category": "给他看的字里有没解释的词",
+ "status": "recorded",
+ "summary": null,
+ "tier": null,
+ "history": [
+  {
+   "at": "2026-12-14T19:57:36.022Z",
+   "machine": "pc",
+   "status": "recorded",
+   "note": null
+  }
+ ]
+}
