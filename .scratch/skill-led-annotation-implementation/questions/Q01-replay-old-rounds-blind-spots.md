@@ -1,6 +1,6 @@
 # 旧 4 轮重放碰不到的情形：重放报「一样」算不算验过
 
-Status: open
+Status: drafting
 Blocks: 09, 20
 Raised: 2026-12-14 ticket-04
 Recommended: 重放标出没跑到的
