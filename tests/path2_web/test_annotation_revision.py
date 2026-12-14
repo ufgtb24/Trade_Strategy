@@ -351,6 +351,25 @@ def test_first_round_unchanged_app_reports_no_change(env, capsys):
     assert "## " not in report   # 无变化时不出六节
 
 
+def test_round_file_records_code_and_old_files_without_it_still_read(env):
+    """round 文件的 code 键原样记下定格脚本给的代码版本;之前定格的 round 文件没有这个键,读 round 文件、出改版
+    报告照旧(只加可选键、格式标记不变,两台机器上的旧代码也读得了新文件)。"""
+    from path2_web.annotation import round_checks as rc
+    _save(env, _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
+    code = {"skill": {"repo": "/r", "dir": ".claude/skills/annotation-round", "commit": "a" * 40, "dirty": []},
+            "session": {"repo": "/r", "dir": "path2_web", "commit": "a" * 40, "dirty": ["path2_web/x.py"]}}
+    rnd = _start(env, code=code)
+    assert rnd["code"] == code and rnd["format"] == revision.ROUND_FORMAT
+    assert json.loads(env.round().read_text(encoding="utf-8"))["code"] == code
+
+    old = {k: v for k, v in rnd.items() if k != "code"}
+    env.round().write_text(json.dumps(old, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    assert rc.load_round(env.round(), "p") == old
+    assert "**无变化**" in _report(env)
+
+
 # ───────────────────────── 反馈的状态 ─────────────────────────
 
 def test_feedback_status_changes_lost_and_in_range_count(env):

@@ -9,7 +9,7 @@
     {"skill": 部分, "session": 部分}
     部分 = {"repo": 所在 git 工作目录的绝对路径, "dir": 目录相对 repo 的路径,
            "commit": 那个工作目录 HEAD 的完整提交号,
-           "dirty": [这个目录里没提交的文件(改了的、删了的、新加还没跟踪的),相对 repo,排好序]}
+           "dirty": [这个目录里没提交的文件(改了的、删了的、改名的新旧两个路径、新加还没跟踪的),相对 repo,排好序]}
     dirty 为空 = 这个目录在工作区里是干净的。取不到(不在 git 仓库里、没装 git)时 repo、commit、dirty 为 None,
     error 写原因;定格照常做,不因为记不下版本而失败。
 commit 记 HEAD,不记「最后改动这个目录的提交」:目录外的依赖(path2_web 引的 path2、path2_apps 等)也要能按它
@@ -30,7 +30,7 @@ def _git(cwd: Path, *args: str) -> str:
 
 
 def _dirty(porcelain_z: str) -> list[str]:
-    """git status --porcelain=v1 -z 的输出 → 文件列表。改名、复制的那一项后面多跟一段原路径,跳过它。"""
+    """git status --porcelain=v1 -z 的输出 → 文件列表。改名、复制的那一项后面多跟一段原路径,两个都列。"""
     fields = porcelain_z.split("\0")
     out, i = set(), 0
     while i < len(fields):
@@ -39,7 +39,8 @@ def _dirty(porcelain_z: str) -> list[str]:
         if len(entry) < 4:
             continue
         out.add(entry[3:])
-        if entry[0] in "RC":
+        if entry[0] in "RC" and i < len(fields):
+            out.add(fields[i])
             i += 1
     return sorted(out)
 
