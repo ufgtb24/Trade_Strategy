@@ -7,35 +7,36 @@
     python3 .claude/skills/annotation-round/scripts/replay.py new_step --a HEAD --b HEAD
     # 修之前 / 修之后:分叉点的提交 对 修的 worktree 现在的样子(含没提交的改动)
     python3 .claude/skills/annotation-round/scripts/replay.py new_step --a <分叉点> --b /path/to/fix-worktree
-    # 01 之后的轮次:当时的代码(轮次文件里记的提交号)对 现在的代码
+    # round 文件里记了 code_version 的轮次:定格时的代码 对 现在的代码
     python3 .claude/skills/annotation-round/scripts/replay.py new_step --a round --b HEAD --round 2026-12-20-1
 
 给谁用
 ------
-- 修的模块自验:修之前的代码当 A、修之后的当 B,旧 4 轮和以后每一轮全跑;每处「不一样」都要能由这条毛病的改动
-  解释(解释不解释由修的模块判,本工具只摆事实)。
-- 改格式核对(账本只存现在的值、判断改读现在的值、去掉清单与报告这类改动):改之前的代码当 A、改之后的当 B,
-  不同之处逐项由格式变化解释。
-- 上线前兜底:旧代码当 A、新代码当 B 重放旧 4 轮,旧代码在哪一轮哪一步拦下过什么,从 A 一侧的输出逐条读出来。
+- 修的模块自验:修之前的代码当 A、修之后的当 B,全部轮次都跑;每处「不一样」都要能由这条毛病的改动解释
+  (解释不解释由修的模块判,本工具只摆事实)。
+- 改格式核对(改了账本、round 文件或标注记录的存法或读法):改之前的代码当 A、改之后的当 B,不同之处逐项由格式
+  变化解释。
+- 上线前兜底:旧代码当 A、新代码当 B 重放旧 4 轮,旧代码在哪一轮哪一步拦下过什么,从 A 一侧的输出逐条读出来
+  (--save 存下各步原始输出)。
 - 不管靠模型的部分(读用户的话、挑题、判逐天、找毛病):重放只跑脚本和检查。
 
 代码版本(--a / --b 各给一个)
 ----------------------------
 - 一个目录:那个 git 工作目录现在的样子——它的 HEAD,加上没提交的改动(含暂存的、删掉的)和没跟踪、没被忽略的
   新文件(没跟踪的软链不带过去,报告里列出)。
-- `round`:每一轮自己的轮次文件里记的提交号(定格时记的 skill 与会话侧代码所在的提交,两份不同就拒);旧 4 轮
-  没记,拒。当时工作目录里有没提交的工具代码(skill 目录、path2_web/、path2/、path2_apps/ 下除 mapping.yaml 外)
-  时照提交号取、报告里列出那几个文件:取回的代码和当时不完全一样。
-- 其余:源仓库里的 git 修订(提交号、分支、HEAD 等)。
-两份解析成同一个提交也各用各的临时 checkout。定格脚本没有 `--annotation-dir`(01 之前的代码)的,拒:重放
-一律让定格读副本。
+- `round`:每一轮自己的 round 文件里 code_version 记的提交(定格时 skill 与会话侧代码所在的提交,两份不同就拒);
+  round 文件没有 code_version 的轮次(旧 4 轮)拒。当时工作目录里有没提交的工具代码(skill 目录、path2_web/、
+  path2/、path2_apps/ 下除 mapping.yaml 外)时照提交号取、报告里列出那几个文件:取回的代码和当时不完全一样。
+- 其余:git 修订(提交号、分支、HEAD 等),在运行本命令的当前目录所在的仓库里解析——在修的 worktree 里写 HEAD
+  就是那个 worktree 的 HEAD;当前目录不在 git 仓库里时在源仓库里解析。报告开头写出每边实际用的提交号。
+两份解析成同一个提交也各用各的临时 checkout。定格脚本没有 `--annotation-dir` 的代码,拒:重放一律让定格读副本。
 
 每一轮怎么做副本(在临时 checkout 里,不碰源仓库)
 -----------------------------------------------
 - 临时 checkout:源仓库的 `git clone --shared` 放在临时目录(默认 ~/.cache/annotation-replay/,要和 uv 的缓存在
   同一块盘上,建运行环境才是硬链接、不占地方),各自 `uv sync` 出自己的 .venv;`datasets` 软链到源仓库那份
   (只读行情);不进 `git worktree list`。开跑前核对:path2_web、path2、path2_apps 都从这份 checkout 导入。
-- 标注副本:checkout 里的 `annotations/` 是一个真目录(不是软链),只放这一轮定格时读到的批次——轮次文件里新快照
+- 标注副本:checkout 里的 `annotations/` 是一个真目录(不是软链),只放这一轮定格时读到的批次——round 文件里新快照
   的 seen 给每台机器到第几个批次,序号不超过它的才拷;seen 里没有的机器整台不拷。拷完用这份代码的
   read_annotations 核对:副本读出的状态和真标注按 as_of=seen 读出的一模一样,不一样这一轮不跑。
 - 轮次目录:checkout 里的 `outputs/annotation_rounds/<P>/` 重建,只放这一轮之前各轮的全部文件,以及 pool/、
@@ -175,6 +176,11 @@ def _git(cwd, *args, check=True, input_bytes=None) -> str:
     return p.stdout.decode(errors="replace")
 
 
+def _clean_env() -> dict:
+    """跑另一份 checkout 的命令时用的环境:去掉 VIRTUAL_ENV、PYTHONPATH,免得借到调用方的运行环境或代码。"""
+    return {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH")}
+
+
 def round_key(name: str):
     """轮次名(去掉 .json 的文件名)按「日期、当天第几轮」排。"""
     date, _, n = name.rpartition("-")
@@ -285,12 +291,13 @@ class CodeSpec:
         return self.commit[:12] + ("+wt" if self.overlay_dir else "")
 
 
-def resolve_spec(spec: str, source: Path, rnd: Optional[dict]) -> CodeSpec:
-    """--a / --b 的写法 → CodeSpec(写法见模块说明「代码版本」);rnd 是这一轮的 round 文件内容(spec 为 round 时用)。"""
+def resolve_spec(spec: str, source: Path, rnd: Optional[dict], here: Optional[Path] = None) -> CodeSpec:
+    """--a / --b 的写法 → CodeSpec(写法见模块说明「代码版本」)。rnd 是这一轮的 round 文件内容(spec 为 round 时用);
+    here 是解析 git 修订的目录(运行本命令的当前目录;不在 git 仓库里或不给时用源仓库)。"""
     if spec == "round":
         cv = (rnd or {}).get("code_version")
         if not cv:
-            raise Refused("这一轮的轮次文件没记提交号(旧 4 轮都没记),不能按「当时的代码」重放")
+            raise Refused("这一轮的 round 文件没有 code_version,不能按「当时的代码」重放")
         commits = {(cv.get(k) or {}).get("commit") for k in ("skill", "session")}
         if None in commits or len(commits) != 1:
             raise Refused(f"这一轮记的提交号取不到或两份不一致:{commits}")
@@ -306,10 +313,12 @@ def resolve_spec(spec: str, source: Path, rnd: Optional[dict]) -> CodeSpec:
     if p.is_dir():
         top = Path(_git(p, "rev-parse", "--show-toplevel").strip())
         return CodeSpec(spec, _git(top, "rev-parse", "HEAD").strip(), top, repo=top)
-    out = _git(source, "rev-parse", "--verify", "--quiet", spec + "^{commit}", check=False).strip()
+    top = _git(here, "rev-parse", "--show-toplevel", check=False).strip() if here is not None else ""
+    repo = Path(top) if top else source
+    out = _git(repo, "rev-parse", "--verify", "--quiet", spec + "^{commit}", check=False).strip()
     if not out:
-        raise Refused(f"认不出代码版本 {spec!r}:既不是目录、不是 round,源仓库里也没有这个修订")
-    return CodeSpec(spec, out)
+        raise Refused(f"认不出代码版本 {spec!r}:既不是目录、不是 round,{repo} 里也没有这个修订")
+    return CodeSpec(spec, out, repo=repo)
 
 
 class Checkout:
@@ -321,6 +330,7 @@ class Checkout:
         self.notes = list(spec.notes)
 
     def build(self) -> None:
+        """clone、检出、(目录版本)带上没提交的改动、链 datasets、uv sync、开跑前核对;任何一步不成就拒。"""
         common = _git(self.spec.repo or self.source, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
         r = subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", common, str(self.root)],
                            capture_output=True, text=True)
@@ -330,13 +340,13 @@ class Checkout:
         if self.spec.overlay_dir is not None:
             self._overlay(self.spec.overlay_dir)
         (self.root / "datasets").symlink_to(self.source / "datasets")
-        env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH")}
-        r = subprocess.run(["uv", "sync", "--quiet"], cwd=self.root, env=env, capture_output=True, text=True)
+        r = subprocess.run(["uv", "sync", "--quiet"], cwd=self.root, env=_clean_env(), capture_output=True, text=True)
         if r.returncode != 0:
             raise Refused(f"{self.root} 里 uv sync 失败:{r.stderr.strip()[-2000:]}")
         self._preflight()
 
     def _overlay(self, wt: Path) -> None:
+        """把工作目录 wt 没提交的改动(git diff HEAD)打到这份 checkout 上,再拷它没跟踪、没被忽略的新文件(软链不拷)。"""
         diff = subprocess.run(["git", "-C", str(wt), "diff", "--binary", "HEAD"], capture_output=True).stdout
         if diff.strip():
             _git(self.root, "apply", "--binary", "--whitespace=nowarn", "-", input_bytes=diff)
@@ -357,10 +367,11 @@ class Checkout:
             self.notes.append(f"没带过去的软链:{', '.join(links)}")
 
     def _preflight(self) -> None:
+        """开跑前核对:path2_web、path2、path2_apps 都从这份 checkout 导入;定格脚本有 --annotation-dir。"""
         code = ("import json, path2_web, path2, path2_apps; "
                 "print(json.dumps([list(m.__path__)[0] for m in (path2_web, path2, path2_apps)]))")
-        rc, out = self.run(["-c", code])
-        if rc != 0:
+        exit_code, out = self.run(["-c", code])
+        if exit_code != 0:
             raise Refused(f"{self.root} 里导入不了 path2_web / path2 / path2_apps:{out.strip()[-1500:]}")
         try:
             paths = json.loads(out.strip().splitlines()[-1])
@@ -369,15 +380,14 @@ class Checkout:
         outside = [p for p in paths if not Path(p).resolve().is_relative_to(self.root.resolve())]
         if outside:
             raise Refused(f"{self.root} 里 {outside} 不是从这份 checkout 导入的,两份代码会悄悄变成一份")
-        rc, out = self.run([f"{SCRIPTS_REL}/freeze.py", "--help"])
+        _code, out = self.run([f"{SCRIPTS_REL}/freeze.py", "--help"])
         if "--annotation-dir" not in out:
             raise Refused(f"代码 {self.spec.label}({self.spec.commit[:12]})的定格脚本没有 --annotation-dir:"
                           "重放要让定格只读标注副本,这份代码不重放")
 
     def run(self, args: list[str], timeout: int = STEP_TIMEOUT) -> tuple[Optional[int], str]:
         """在这份 checkout 里用它自己的 .venv 跑;返回 (退出码, stdout 加 stderr);超时退出码为 None。"""
-        env = {k: v for k, v in os.environ.items() if k not in ("VIRTUAL_ENV", "PYTHONPATH")}
-        env["PYTHONHASHSEED"] = "0"
+        env = {**_clean_env(), "PYTHONHASHSEED": "0"}
         try:
             p = subprocess.run([str(self.python), *args], cwd=self.root, env=env, capture_output=True, text=True,
                                timeout=timeout)
@@ -387,6 +397,7 @@ class Checkout:
         return p.returncode, out
 
     def guard(self) -> None:
+        """这份 checkout 的标注目录必须是真目录、不在源仓库里;不是就拒(Refused)。"""
         ann = self.root / "annotations"
         if ann.is_symlink() or not ann.is_dir():
             raise Refused(f"{ann} 不是真目录(可能是指向真标注的软链),不跑")
@@ -394,6 +405,7 @@ class Checkout:
             raise Refused(f"{ann} 落在源仓库里,不跑")
 
     def remove(self) -> None:
+        """删掉这份 checkout:先解开 datasets 软链(不跟进源仓库的行情),再删目录。"""
         ds = self.root / "datasets"
         if ds.is_symlink():
             ds.unlink()
@@ -443,6 +455,7 @@ class SideRound:
 
 
 def discover_rounds(source: Path, pattern: str) -> list[RoundCase]:
+    """源仓库里这个 pattern 的各轮,按「日期、当天第几轮」排;每轮带上前面各轮的名字、下一轮的名字、有没有报告。"""
     folder = source / ROUNDS_REL / pattern
     if not folder.is_dir():
         raise Refused(f"源仓库里没有 {pattern} 的轮次目录 {folder}")
@@ -456,9 +469,9 @@ def discover_rounds(source: Path, pattern: str) -> list[RoundCase]:
     return out
 
 
-def _prepare_round(co: Checkout, rc: RoundCase) -> list[str]:
+def _prepare_round(co: Checkout, case: RoundCase) -> list[str]:
     """把 checkout 摆成这一轮定格之前的样子:标注副本、轮次目录、账本。返回要写进报告的说明。"""
-    src_rounds = co.source / ROUNDS_REL / rc.pattern
+    src_rounds = co.source / ROUNDS_REL / case.pattern
     notes = []
     ann = co.root / "annotations"
     if ann.is_symlink():
@@ -467,29 +480,28 @@ def _prepare_round(co: Checkout, rc: RoundCase) -> list[str]:
         shutil.rmtree(ann)
     ann.mkdir()
     src_ann = co.source / "annotations"
-    for n in asof_batches(os.listdir(src_ann), rc.seen):
+    for n in asof_batches(os.listdir(src_ann), case.seen):
         shutil.copy2(src_ann / n, ann / n)
     co.guard()
 
     rounds = co.root / ROUNDS_REL
     shutil.rmtree(rounds, ignore_errors=True)
     shutil.rmtree(co.root / ORIGINAL_REL, ignore_errors=True)
-    dst = rounds / rc.pattern
+    dst = rounds / case.pattern
     dst.mkdir(parents=True)
     top = [p.name for p in src_rounds.iterdir() if p.is_file()]
-    for s in rc.earlier:
-        for n in round_files(top, s):
-            shutil.copy2(src_rounds / n, dst / n)
+    for s in case.earlier:
+        _copy_names(src_rounds, dst, round_files(top, s))
     for sub in sorted(p for p in src_rounds.iterdir() if p.is_dir()):
         for f in sorted(sub.iterdir()):
-            if f.is_file() and dated_until(f.name, rc.day):
+            if f.is_file() and dated_until(f.name, case.day):
                 (dst / sub.name).mkdir(exist_ok=True)
                 shutil.copy2(f, dst / sub.name / f.name)
 
-    app = rc.data.get("app_id")
+    app = case.data.get("app_id")
     if app is not None:
         target = co.root / "path2_apps" / app / "mapping.yaml"
-        before = src_rounds / f"{rc.stem}.mapping-before.yaml"
+        before = src_rounds / f"{case.stem}.mapping-before.yaml"
         if not target.parent.is_dir():
             notes.append(f"这份代码里没有 app {app} 的目录")
         elif before.exists():
@@ -499,45 +511,45 @@ def _prepare_round(co: Checkout, rc: RoundCase) -> list[str]:
     return notes
 
 
-def _install(co: Checkout, rc: RoundCase, names: list[str], rename: Optional[dict] = None) -> None:
-    src = co.source / ROUNDS_REL / rc.pattern
-    dst = co.root / ROUNDS_REL / rc.pattern
+def _copy_names(src: Path, dst: Path, names: list[str], rename: Optional[dict] = None) -> None:
+    """把 src 下这几个文件拷到 dst(rename 给了的换名);src 里没有的跳过。"""
     for n in names:
         if (src / n).exists():
             shutil.copy2(src / n, dst / (rename or {}).get(n, n))
 
 
-def _post_ledger(co: Checkout, rc: RoundCase) -> tuple[Optional[Path], str]:
+def _post_ledger(co: Checkout, case: RoundCase) -> tuple[Optional[Path], str]:
     """走完那几步用的账本:下一轮的 mapping-before,最后一轮取源仓库里这个 app 现在的 mapping.yaml。"""
-    app = rc.data.get("app_id")
+    app = case.data.get("app_id")
     if app is None:
         return None, "这一轮定格时还没有 app,不换账本"
-    if rc.later is not None:
-        p = co.source / ROUNDS_REL / rc.pattern / f"{rc.later}.mapping-before.yaml"
+    if case.later is not None:
+        p = co.source / ROUNDS_REL / case.pattern / f"{case.later}.mapping-before.yaml"
         if p.exists():
             return p, f"走完那几步的账本取 {p.name}"
     p = co.source / "path2_apps" / app / "mapping.yaml"
     return p, f"走完那几步的账本取源仓库里 {app} 现在的 mapping.yaml(这一轮之后没有下一轮的 mapping-before)"
 
 
-def _run_round(co: Checkout, rc: RoundCase, with_pool: bool) -> SideRound:
-    """一边一轮:摆好副本,依次跑各步(步骤与次序见模块说明「跑哪几步」)。"""
+def _run_round(co: Checkout, case: RoundCase, with_pool: bool) -> SideRound:
+    """一边一轮:摆好副本,依次跑各步(步骤与次序见模块说明「跑哪几步」)。每步跑之前再核一次标注副本是真目录。"""
     res = SideRound()
     t0 = time.time()
-    P, stem = rc.pattern, rc.stem
+    P, stem = case.pattern, case.stem
     R = f"{ROUNDS_REL}/{P}/{stem}.json"
-    rdir = co.root / ROUNDS_REL / P
+    src_dir, rdir = co.source / ROUNDS_REL / P, co.root / ROUNDS_REL / P
     S = SCRIPTS_REL
-    app = rc.data.get("app_id")
+    app = case.data.get("app_id")
 
     def step(key, args, files=()):
+        co.guard()
         t = time.time()
-        rc_, out = co.run(args)
-        r = StepResult(key, rc_, out, seconds=time.time() - t)
+        code, out = co.run(args)
+        r = StepResult(key, code, out, seconds=time.time() - t)
         for f in files:
             p = co.root / f
             r.files[f] = p.read_text(encoding="utf-8") if p.exists() else "<没有这个文件>"
-        r.hollow = is_hollow(rc_, out)
+        r.hollow = is_hollow(code, out)
         res.steps[key] = r
         return r
 
@@ -545,8 +557,8 @@ def _run_round(co: Checkout, rc: RoundCase, with_pool: bool) -> SideRound:
         res.steps[key] = StepResult(key, skipped=why)
 
     try:
-        res.notes += _prepare_round(co, rc)
-        copy = step("copy", ["-c", _COPY_CHECK, str(co.source / "annotations"), json.dumps(rc.seen)])
+        res.notes += _prepare_round(co, case)
+        copy = step("copy", ["-c", _COPY_CHECK, str(co.source / "annotations"), json.dumps(case.seen)])
         if copy.rc != 0 or '"same_state": true' not in copy.out:
             res.error = f"副本核对没过:{copy.out.strip()[-1500:]}"
             return res
@@ -562,7 +574,7 @@ def _run_round(co: Checkout, rc: RoundCase, with_pool: bool) -> SideRound:
         rpath = rdir / f"{stem}.json"
         if rpath.exists():
             fz.round_json = json.loads(rpath.read_text(encoding="utf-8"))
-            snap, orig = fz.round_json.get("snapshot") or {}, rc.data["snapshot"]
+            snap, orig = fz.round_json.get("snapshot") or {}, case.data["snapshot"]
             same = (snap.get("seen"), snap.get("samples")) == (orig.get("seen"), orig.get("samples"))
             res.notes.append("重放定格读到的快照(seen、样本)和原来那一轮" + ("一样" if same else "不一样"))
         step("state.frozen", [f"{S}/round_state.py", R])
@@ -571,41 +583,41 @@ def _run_round(co: Checkout, rc: RoundCase, with_pool: bool) -> SideRound:
         step("legacy", [f"{S}/check.py", "legacy", R])
         step("escalation", [f"{S}/check.py", "escalation", R])
 
-        src_top = [p.name for p in (co.source / ROUNDS_REL / P).iterdir() if p.is_file()]
-        mine = round_files(src_top, stem)
+        mine = round_files([p.name for p in src_dir.iterdir() if p.is_file()], stem)
         later = {f"{stem}.json", f"{stem}.mapping-before.yaml", f"{stem}.report.md", f"{stem}.report.draft.md",
                  f"{stem}.after.md"}
-        _install(co, rc, [n for n in mine if n not in later])
+        _copy_names(src_dir, rdir, [n for n in mine if n not in later])
         step("outbound", [f"{S}/check.py", "outbound", R])
         step("plan.before", [f"{S}/check.py", "plan", R, "--before-answers"])
         step("plan", [f"{S}/check.py", "plan", R])
         step("state.planned", [f"{S}/round_state.py", R])
         step("selfcheck", [f"{S}/check.py", "selfcheck", R])
-        _features(co, rc, res)
+        _features(co, case, res)
         step("report", ["-c", _REPORT, P, R])
         orig_dir = co.root / ORIGINAL_REL / P
         orig_dir.mkdir(parents=True, exist_ok=True)
-        _install_to(co.source / ROUNDS_REL / P, orig_dir, [f"{stem}.json", f"{stem}.plan.md"])
+        _copy_names(src_dir, orig_dir, [f"{stem}.json", f"{stem}.plan.md"])
         step("report.original", ["-c", _REPORT, P, f"{ORIGINAL_REL}/{P}/{stem}.json"])
 
-        if not rc.has_report:
+        if not case.has_report:
             for k in ("finish", "amend", "state.closed"):
                 skip(k, "原来那一轮没走完(没有 .report.md)")
         else:
-            ledger, why = _post_ledger(co, rc)
+            ledger, why = _post_ledger(co, case)
             res.notes.append(why)
             if ledger is not None and mapping_rel and (co.root / mapping_rel).parent.is_dir():
                 if ledger.exists():
                     shutil.copy2(ledger, co.root / mapping_rel)
                 else:
                     res.notes.append(f"{ledger} 不存在,账本不换")
-            _install(co, rc, [f"{stem}.report.md"], rename={f"{stem}.report.md": f"{stem}.report.draft.md"})
-            fin = step("finish", [f"{S}/check.py", "finish", R], files=[f"{ROUNDS_REL}/{P}/{stem}.report.md"])
-            if not (rdir / f"{stem}.report.md").exists():
+            report = f"{stem}.report.md"
+            _copy_names(src_dir, rdir, [report], rename={report: f"{stem}.report.draft.md"})
+            fin = step("finish", [f"{S}/check.py", "finish", R], files=[f"{ROUNDS_REL}/{P}/{report}"])
+            if not (rdir / report).exists():
                 (rdir / f"{stem}.report.draft.md").unlink(missing_ok=True)
-                _install(co, rc, [f"{stem}.report.md"])
+                _copy_names(src_dir, rdir, [report])
                 fin.files["说明"] = "走完没把草稿存成报告;后面几步用原来封存的报告"
-            _install(co, rc, [f"{stem}.after.md"])
+            _copy_names(src_dir, rdir, [f"{stem}.after.md"])
             step("amend", [f"{S}/check.py", "amend", R])
             step("state.closed", [f"{S}/round_state.py", "--pattern", P])
     except Refused as e:
@@ -615,25 +627,20 @@ def _run_round(co: Checkout, rc: RoundCase, with_pool: bool) -> SideRound:
     return res
 
 
-def _install_to(src: Path, dst: Path, names: list[str]) -> None:
-    for n in names:
-        if (src / n).exists():
-            shutil.copy2(src / n, dst / n)
-
-
-def _features(co: Checkout, rc: RoundCase, res: SideRound) -> None:
+def _features(co: Checkout, case: RoundCase, res: SideRound) -> None:
     """例图考题:标注里有定义的每个特征各跑一次 exam,合成一步。"""
+    co.guard()
     t = time.time()
-    rc_, out = co.run(["-c", _FEATURES])
-    parts, codes, hollow = [f"特征清单(退出码 {rc_}):\n{out}"], [rc_], [is_hollow(rc_, out)]
+    code, out = co.run(["-c", _FEATURES])
+    parts, codes, hollow = [f"特征清单(退出码 {code}):\n{out}"], [code], [is_hollow(code, out)]
     ids = []
-    if rc_ == 0:
+    if code == 0:
         try:
             ids = json.loads(out.strip().splitlines()[-1])
         except (ValueError, IndexError):
             ids = []
     for fid in ids:
-        c, o = co.run([f"{SCRIPTS_REL}/feature_check.py", "exam", fid, "--pattern", rc.pattern])
+        c, o = co.run([f"{SCRIPTS_REL}/feature_check.py", "exam", fid, "--pattern", case.pattern])
         parts.append(f"### {fid}(退出码 {c})\n{o}")
         codes.append(c)
         hollow.append(is_hollow(c, o))
@@ -685,8 +692,9 @@ def _norm_round_json(d: Optional[dict], subs, today) -> Optional[dict]:
     return d
 
 
-def compare_step(stem: str, key: str, a: StepResult, b: StepResult, sa, sb, today) -> tuple[str, list[Finding]]:
-    """一步两边比:返回(结果, 差异)。结果是 一样 / 一样(没走到实质内容)/ 不一样 / 跳过。"""
+def compare_step(stem: str, key: str, a: StepResult, b: StepResult, subs_a, subs_b, today) -> tuple[str, list[Finding]]:
+    """一步两边比:返回(结果, 差异)。结果是 一样 / 一样(没走到实质内容)/ 不一样 / 跳过。subs_a、subs_b 是两边
+    各自的替换表(normalize 用)。"""
     if a.skipped and b.skipped:
         return "跳过", []
     found = []
@@ -694,15 +702,15 @@ def compare_step(stem: str, key: str, a: StepResult, b: StepResult, sa, sb, toda
         return "不一样", [Finding(stem, key, "跑没跑", [f"A:{a.skipped or '跑了'}", f"B:{b.skipped or '跑了'}"])]
     if a.rc != b.rc:
         found.append(Finding(stem, key, "退出码", [f"A:{a.rc}", f"B:{b.rc}"]))
-    oa, ob = normalize(a.out, sa, today), normalize(b.out, sb, today)
+    oa, ob = normalize(a.out, subs_a, today), normalize(b.out, subs_b, today)
     if oa != ob:
         found.append(Finding(stem, key, "输出", _udiff(oa, ob)))
     for name in sorted(set(a.files) | set(b.files)):
-        fa = normalize(a.files.get(name, "<没有>"), sa, today)
-        fb = normalize(b.files.get(name, "<没有>"), sb, today)
+        fa = normalize(a.files.get(name, "<没有>"), subs_a, today)
+        fb = normalize(b.files.get(name, "<没有>"), subs_b, today)
         if fa != fb:
             found.append(Finding(stem, key, name, _udiff(fa, fb)))
-    ja, jb = _norm_round_json(a.round_json, sa, today), _norm_round_json(b.round_json, sb, today)
+    ja, jb = _norm_round_json(a.round_json, subs_a, today), _norm_round_json(b.round_json, subs_b, today)
     if ja != jb:
         diffs = json_diff(ja, jb) if ja is not None and jb is not None else [("<整个>", ja is not None, jb is not None)]
         found.append(Finding(stem, key, "round 文件", [f"{p}: A {_short(x)} → B {_short(y)}" for p, x, y in diffs]))
@@ -718,6 +726,7 @@ def _udiff(a: str, b: str) -> list[str]:
 
 # ───────────────────────── 主流程 ─────────────────────────
 def main_worktree(start: Path) -> Path:
+    """start 所在仓库的主目录(git worktree list 的第一行)。"""
     out = _git(start, "worktree", "list", "--porcelain")
     first = next((ln.split(" ", 1)[1] for ln in out.splitlines() if ln.startswith("worktree ")), None)
     if first is None:
@@ -726,11 +735,12 @@ def main_worktree(start: Path) -> Path:
 
 
 def _guard_snapshot(source: Path, pattern: str) -> dict:
+    """护栏的一次记录:源仓库真标注目录、这个 pattern 的轮次目录的文件清单,和 git status。"""
     return {"annotations": listing(source / "annotations"), "rounds": listing(source / ROUNDS_REL / pattern),
             "status": _git(source, "status", "--porcelain")}
 
 
-def run(argv=None) -> int:
+def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="重放:在标注副本上拿两份代码各跑一遍定格、脚本和检查,逐项比结果")
     ap.add_argument("pattern", help="标注里的 pattern 名")
     ap.add_argument("--a", required=True, help="代码 A:目录(工作目录现在的样子)/ round(这一轮记的提交号)/ git 修订")
@@ -744,17 +754,32 @@ def run(argv=None) -> int:
     ap.add_argument("--max-lines", type=int, default=60, help="标准输出里每处差异最多列几行(缺省 60)")
     ap.add_argument("--out", help="另写一份不截断的报告到这个文件")
     ap.add_argument("--brief", action="store_true",
-                    help="差异只列哪一轮、哪一步、哪一项和行数,不列内容(内容里有用户原话;要进 git 的证据用它)")
+                    help="差异只列哪一轮、哪一步、哪一项和行数,不列内容,路径写成占位符(要进 git 的证据用它)")
     ap.add_argument("--save", help="把两边每轮每步的原始输出(替换之后)存到这个目录:<边>/<轮>/<序号>-<步>.txt")
     a = ap.parse_args(argv)
     try:
-        return _run(a)
+        return _replay(a)
     except Refused as e:
         print(f"重放没做成:{e}")
         return 2
 
 
-def _run(a) -> int:
+@dataclass
+class Outcome:
+    """一次重放跑完的全部材料,交给 _report 出报告。"""
+    source: Path
+    rounds: list
+    specs: dict                 # {(边, 轮): CodeSpec}
+    results: dict               # {(边, 轮): SideRound}
+    guard0: dict
+    guard1: dict
+    today: str
+    work: Path
+    seconds: float
+
+
+def _replay(a) -> int:
+    """解析两份代码、逐轮在两边的临时 checkout 里跑(两边并行)、跑完删临时目录,出报告;返回退出码。"""
     t_start = time.time()
     source = Path(a.source).resolve() if a.source else main_worktree(Path(__file__).resolve().parent)
     rounds = discover_rounds(source, a.pattern)
@@ -773,17 +798,17 @@ def _run(a) -> int:
     today = dt.date.today().isoformat()
     guard0 = _guard_snapshot(source, a.pattern)
     checkouts: dict = {}
-    results: dict = {}          # {(边, 轮): SideRound}
-    specs: dict = {}            # {(边, 轮): CodeSpec}
+    results: dict = {}
+    specs: dict = {}
     try:
         for side, spec in (("A", a.a), ("B", a.b)):
-            for rc in rounds:
+            for case in rounds:
                 try:
-                    specs[(side, rc.stem)] = resolve_spec(spec, source, rc.data)
+                    specs[(side, case.stem)] = resolve_spec(spec, source, case.data, here=Path.cwd())
                 except Refused as e:
                     if spec != "round":
                         raise
-                    results[(side, rc.stem)] = SideRound(error=str(e))
+                    results[(side, case.stem)] = SideRound(error=str(e))
 
         def checkout_for(side: str, cs: CodeSpec) -> Checkout:
             k = (side, cs.key)
@@ -794,19 +819,19 @@ def _run(a) -> int:
             return checkouts[k]
 
         def run_side(side: str):
-            for rc in rounds:
-                cs = specs.get((side, rc.stem))
+            for case in rounds:
+                cs = specs.get((side, case.stem))
                 if cs is None:
                     continue
                 try:
                     co = checkout_for(side, cs)
                 except Refused as e:
-                    results[(side, rc.stem)] = SideRound(error=str(e))
+                    results[(side, case.stem)] = SideRound(error=str(e))
                     continue
-                r = _run_round(co, rc, a.pool)
+                r = _run_round(co, case, a.pool)
                 r.subs = [(str(co.root), "<checkout>"), (str(work), "<tmp>"), (str(source), "<source>")]
                 r.notes = co.notes + r.notes
-                results[(side, rc.stem)] = r
+                results[(side, case.stem)] = r
 
         with cf.ThreadPoolExecutor(max_workers=2) as ex:
             for f in [ex.submit(run_side, s) for s in ("A", "B")]:
@@ -819,10 +844,12 @@ def _run(a) -> int:
         if not a.keep:
             shutil.rmtree(work, ignore_errors=True)
 
-    return _report(a, source, rounds, specs, results, guard0, guard1, today, work, time.time() - t_start)
+    return _report(a, Outcome(source, rounds, specs, results, guard0, guard1, today, work, time.time() - t_start))
 
 
-def _report(a, source, rounds, specs, results, guard0, guard1, today, work, seconds) -> int:
+def _report(a, o: Outcome) -> int:
+    """出报告(格式见模块说明「输出与退出码」),打到标准输出,--out 另写一份不截断的;返回退出码。
+    --brief 时差异只列位置与行数,源仓库、临时目录、目录版本的路径换成占位符。"""
     full, short = [], []
 
     def put(line="", cap_only=False):
@@ -832,34 +859,35 @@ def _report(a, source, rounds, specs, results, guard0, guard1, today, work, seco
 
     put(f"# 重放 {a.pattern}:A = {a.a},B = {a.b}")
     put()
-    put(f"源仓库 {source};轮次 {', '.join(r.stem for r in rounds)};共 {seconds:.0f} 秒")
+    put(f"源仓库 {o.source};轮次 {', '.join(r.stem for r in o.rounds)};共 {o.seconds:.0f} 秒")
     for side in ("A", "B"):
-        commits = sorted({specs[(side, r.stem)].key for r in rounds if (side, r.stem) in specs})
+        commits = sorted({o.specs[(side, r.stem)].key for r in o.rounds if (side, r.stem) in o.specs})
         put(f"- 代码 {side}:{getattr(a, side.lower())} → 提交 {', '.join(commits) or '无'}"
             "(+wt 表示另带了那个工作目录没提交的改动与新文件)")
     put("- 比之前的替换:两边 checkout 根目录 → <checkout>;临时目录 → <tmp>;源仓库 → <source>;"
-        f"今天 {today} → <today>;pytest 耗时 → <t>s;round 文件去掉 code_version")
+        f"今天 {o.today} → <today>;pytest 耗时 → <t>s;round 文件去掉 code_version")
 
     status = 0
-    changed_ann, added_ann = listing_change(guard0["annotations"], guard1["annotations"])
-    changed_rd, added_rd = listing_change(guard0["rounds"], guard1["rounds"])
+    changed_ann, added_ann = listing_change(o.guard0["annotations"], o.guard1["annotations"])
+    changed_rd, added_rd = listing_change(o.guard0["rounds"], o.guard1["rounds"])
+    same_status = o.guard0["status"] == o.guard1["status"]
     put("- 护栏:真标注目录 " + ("已有的文件没变" if not changed_ann else f"**变了或没了:{', '.join(changed_ann)}**")
         + (f";期间多出来的批次 {', '.join(added_ann)}(重放不写真标注,多半是页面上新标的)" if added_ann else ";没有多出来的")
         + ";轮次目录 " + ("没变" if not (changed_rd or added_rd) else f"**变了:{', '.join(changed_rd + added_rd)}**")
-        + ";源仓库 git status " + ("前后一样" if guard0["status"] == guard1["status"] else "**前后不一样**"))
-    if changed_ann or changed_rd or added_rd:
+        + ";源仓库 git status " + ("前后一样" if same_status else "**前后不一样**"))
+    if changed_ann or changed_rd or added_rd or not same_status:
         status = 2
     put()
 
     findings: list[Finding] = []
-    for rc in rounds:
-        ra, rb = results.get(("A", rc.stem)), results.get(("B", rc.stem))
-        put(f"## {rc.stem}")
+    for case in o.rounds:
+        res_a, res_b = o.results.get(("A", case.stem)), o.results.get(("B", case.stem))
+        put(f"## {case.stem}")
         put()
-        for side, r in (("A", ra), ("B", rb)):
+        for side, r in (("A", res_a), ("B", res_b)):
             notes = (r.notes if r else []) + ([f"**没跑成:{r.error}**"] if r and r.error else [])
             put(f"- {side}({r.seconds:.0f} 秒):" + (";".join(notes) if notes else "—") if r else f"- {side}:没跑")
-        if ra is None or rb is None or ra.error or rb.error:
+        if res_a is None or res_b is None or res_a.error or res_b.error:
             status = 2
             put()
             continue
@@ -867,15 +895,15 @@ def _report(a, source, rounds, specs, results, guard0, guard1, today, work, seco
         put("| 步 | 说明 | 结果 | 秒(A / B) |")
         put("|---|---|---|---|")
         for key, title in STEPS:
-            sa_, sb_ = ra.steps.get(key), rb.steps.get(key)
-            if sa_ is None and sb_ is None:
+            step_a, step_b = res_a.steps.get(key), res_b.steps.get(key)
+            if step_a is None and step_b is None:
                 continue
-            sa_ = sa_ or StepResult(key, skipped="没跑到")
-            sb_ = sb_ or StepResult(key, skipped="没跑到")
-            verdict, fs = compare_step(rc.stem, key, sa_, sb_, ra.subs, rb.subs, today)
+            step_a = step_a or StepResult(key, skipped="没跑到")
+            step_b = step_b or StepResult(key, skipped="没跑到")
+            verdict, fs = compare_step(case.stem, key, step_a, step_b, res_a.subs, res_b.subs, o.today)
             if verdict == "跳过":
-                verdict = f"跳过({sa_.skipped})"
-            put(f"| `{key}` | {title} | {verdict} | {sa_.seconds:.0f} / {sb_.seconds:.0f} |")
+                verdict = f"跳过({step_a.skipped})"
+            put(f"| `{key}` | {title} | {verdict} | {step_a.seconds:.0f} / {step_b.seconds:.0f} |")
             findings += fs
         put()
     if findings:
@@ -896,25 +924,38 @@ def _report(a, source, rounds, specs, results, guard0, guard1, today, work, seco
             put("```")
             put()
     if a.save:
-        _save(Path(a.save), rounds, results, today)
+        _save(Path(a.save), o.rounds, o.results, o.today)
         put(f"各步原始输出存在 {a.save}")
     put("结论:" + {0: "处处一样", 1: f"有 {len(findings)} 处不一样", 2: "没跑全或护栏拦下(见上)"}[status]
-        + (f";临时目录留在 {work}" if a.keep else ""))
+        + (f";临时目录留在 {o.work}" if a.keep else ""))
+    if a.brief:
+        subs = [(str(o.work), "<tmp>"), (str(o.source), "<source>")]
+        subs += [(str(Path(spec).expanduser().resolve()), f"<目录 {side}>") for side, spec in (("A", a.a), ("B", a.b))
+                 if Path(spec).expanduser().is_dir()]
+        subs += [(spec, f"<目录 {side}>") for side, spec in (("A", a.a), ("B", a.b)) if Path(spec).expanduser().is_dir()]
+        full, short = ([_mask(ln, subs) for ln in lines] for lines in (full, short))
     print("\n".join(short))
     if a.out:
         Path(a.out).write_text("\n".join(full) + "\n", encoding="utf-8")
     return status
 
 
+def _mask(line: str, subs: list) -> str:
+    """--brief:把路径换成占位符(长的先换)。"""
+    for old, new in sorted(subs, key=lambda x: -len(x[0])):
+        line = line.replace(old, new)
+    return line
+
+
 def _save(dst: Path, rounds, results, today) -> None:
     """--save:每边每轮每步一个文件(输出、退出码、这一步产出的文件,都做过替换)。"""
     order = {k: i for i, (k, _t) in enumerate(STEPS)}
     for side in ("A", "B"):
-        for rc in rounds:
-            r = results.get((side, rc.stem))
+        for case in rounds:
+            r = results.get((side, case.stem))
             if r is None:
                 continue
-            d = dst / side / rc.stem
+            d = dst / side / case.stem
             d.mkdir(parents=True, exist_ok=True)
             if r.error:
                 (d / "error.txt").write_text(r.error + "\n", encoding="utf-8")
@@ -929,4 +970,4 @@ def _save(dst: Path, rounds, results, today) -> None:
 
 
 if __name__ == "__main__":
-    raise SystemExit(run())
+    raise SystemExit(main())

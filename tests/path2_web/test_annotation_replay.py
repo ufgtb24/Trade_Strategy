@@ -149,11 +149,21 @@ def _head(r):
 
 def test_resolve_spec_revision_directory_and_round(repo, tmp_path):
     head = _head(repo)
-    cs = replay.resolve_spec("HEAD", repo, None)
-    assert cs.commit == head and cs.overlay_dir is None and cs.repo is None
+    cs = replay.resolve_spec("HEAD", repo, None)                  # 不给 here:在源仓库里解析
+    assert cs.commit == head and cs.overlay_dir is None and cs.repo == repo
+    other = tmp_path / "other"                                    # 当前目录在另一个仓库里:HEAD 是那个仓库的
+    other.mkdir()
+    _git(other, "init", "-q")
+    (other / "b.txt").write_text("2")
+    _git(other, "add", "b.txt")
+    _git(other, "commit", "-q", "-m", "c2")
+    cs = replay.resolve_spec("HEAD", repo, None, here=other)
+    assert cs.commit == _head(other) != head and cs.repo == other
+    cs = replay.resolve_spec("HEAD", repo, None, here=tmp_path)   # 当前目录不在 git 仓库里:退回源仓库
+    assert cs.commit == head and cs.repo == repo
     cs = replay.resolve_spec(str(repo), tmp_path, None)          # 目录:取它的 HEAD,另带没提交的改动,从它的仓库 clone
     assert cs.commit == head and cs.overlay_dir == repo and cs.repo == repo
-    with pytest.raises(replay.Refused, match="没记提交号"):
+    with pytest.raises(replay.Refused, match="没有 code_version"):
         replay.resolve_spec("round", repo, {"snapshot": {}})
     cv = {"skill": {"commit": head, "dirty": [".claude/skills/annotation-round/SKILL.md", "path2_apps/x/mapping.yaml"]},
           "session": {"commit": head, "dirty": ["path2_web/a.py", "notes.txt"]}}
@@ -211,3 +221,32 @@ def test_checkout_guard_refuses_link_into_source(tmp_path):
     co = replay.Checkout(root, replay.CodeSpec("HEAD", "0" * 40), src)
     with pytest.raises(replay.Refused, match="软链"):
         co.guard()
+
+
+def _args(**kw):
+    import argparse
+    base = dict(pattern="p", a="HEAD", b="HEAD", brief=False, max_lines=60, save=None, out=None, keep=False)
+    return argparse.Namespace(**{**base, **kw})
+
+
+def _outcome(tmp_path, guard1_status="", added=None):
+    g0 = {"annotations": {"pc-1.json": (1, 1)}, "rounds": {}, "status": ""}
+    g1 = {"annotations": {"pc-1.json": (1, 1), **(added or {})}, "rounds": {}, "status": guard1_status}
+    return replay.Outcome(tmp_path / "src", [], {}, {}, g0, g1, "2026-12-14", tmp_path / "work", 1.0)
+
+
+def test_report_guard_exit_codes(tmp_path, capsys):
+    assert replay._report(_args(), _outcome(tmp_path)) == 0
+    # 主目录工作区前后不一样:以 2 退出(验收「主目录工作区没有新文件」)
+    assert replay._report(_args(), _outcome(tmp_path, guard1_status="?? new.txt\n")) == 2
+    # 多出来的批次只列出来(多半是用户在页面上新标的),不算护栏拦下
+    assert replay._report(_args(), _outcome(tmp_path, added={"pc-2.json": (1, 2)})) == 0
+    assert "期间多出来的批次 pc-2.json" in capsys.readouterr().out
+
+
+def test_report_brief_masks_paths(tmp_path, capsys):
+    d = tmp_path / "wt"
+    d.mkdir()
+    replay._report(_args(a=str(d), brief=True), _outcome(tmp_path))
+    out = capsys.readouterr().out
+    assert str(d) not in out and str(tmp_path / "src") not in out and "<目录 A>" in out and "<source>" in out
