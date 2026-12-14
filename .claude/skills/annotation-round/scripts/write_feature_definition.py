@@ -1,18 +1,24 @@
-"""两轮之间把用户同意的特征定义写进标注(references/between-rounds.md 第 5 步)。核对与白名单全在
-path2_web/annotation/feature_write.py(模块说明写了核什么、出处怎么写),这里只是外壳。
+"""把他同意的特征定义写进标注:他在答题那一块对起草题点了「好」之后写(references/between-rounds.md「写进定义」)。
+核对与白名单全在 path2_web/annotation/feature_write.py 与 draft.py(模块说明写了核什么、出处怎么写),这里只是外壳。
 
 用法:
-    uv run python .claude/skills/annotation-round/scripts/write_feature_definition.py <特征> <文本文件> [--new]
-        [--write --base <预览给的 base>] [--mapping <pattern>=<mapping 文件> ...] [--annotation-dir <标注副本目录>]
+    uv run python .claude/skills/annotation-round/scripts/write_feature_definition.py <特征> [<文本文件>] [--new]
+        [--question <起草题题号> [--write]] [--transcript <对话记录> ...] [--mapping <pattern>=<mapping 文件> ...]
+        [--rounds-dir <轮次目录>] [--annotation-dir <标注副本目录>]
 
 - <特征>:已有特征的名字或编号(w-…);带 --new 时是要新建的特征名(只在用户说过这个名字、页面上又建不出来时用)。
-- <文本文件>:新定义的全文(UTF-8,末尾空行会去掉),四段写法,每条下面挂出处。
-- 不带 --write 只预览:打印现在的定义、要写成的定义、改了什么、核对结果和 base,一个字不写。
-- 带 --write 才写,还要带上那次预览打印的 base(给用户看的全文就是那次预览的):预览之后这个特征又被改过(页面上
-  同时改了、改了名、删了)、或别处新建了同名特征,base 就对不上,不写。经 path2_web/annotation/store.py 的
-  append_batch 新写一个批次文件(与网页保存同一个写入函数,先校验、不改已有文件)。核对没过、这个特征有冲突或
-  未同步的修改时也不写。
+- <文本文件>:新定义的全文(UTF-8,末尾空行会去掉),四段写法,每条下面挂出处、标出会话加的字。起草时用;带 --question
+  时可以不给(取起草题里这一处的全文),给了就得和它一字不差。
+- 不带 --question 只预览(起草时看):打印现在的定义、要写成的定义、改了什么、核对结果(含规则二:新挂的出处逐字找得到、
+  他没说过的字都标了会话加),一个字不写。核对过了,照 references/questions.md「起草题」摆成题。
+- --question:他点了「好」的那道起草题。核对:题里有改这个特征的一处、他点的是「好」;这个特征的定义还是起草时那一版
+  (之后页面上又改过、改了名对上编号照样认、删了、或别处新建了同名特征,就不写,重新起草);规则二在写入当时再核一遍。
+  不带 --write 只预览这些;带 --write 才写:经 path2_web/annotation/store.py 的 append_batch 新写一个批次文件,带会话
+  代写的标记和这道题的题号(store 模块说明「会话代写的批次」),不管开没开着一轮。这个特征有冲突或未同步的修改时也不写。
+  定义已经是题里那一版(写过了)就不重写。
+- --transcript:核「对话 <日期>「原话」」出处用的对话记录(可给几次);起草题摆题时用过的、这次对话的记录自动带上。
 - --mapping:直接给某个 pattern 的 mapping 文件(试跑用);缺省按注册表找写了这个 pattern 的 app 的 mapping。
+- --rounds-dir:轮次目录(试跑用;缺省是配置的 rounds_dir,与页面后端同一份)。
 - --annotation-dir:给重放与修的运行用,平时不带。这一次读和写的标注改成那个目录(标注副本),配置里的标注目录
   碰都不碰;相对路径按当前目录解析,目录不存在就不写,不回落到配置里那份。核对与写入的规矩和写真标注时一样。
 拒写时打印「没写：<原因>」,退出码 1。
@@ -22,8 +28,6 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
-
-import yaml
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/between-rounds.md"
 
@@ -38,44 +42,17 @@ class Refused(Exception):
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="把用户同意的特征定义写进标注(默认只预览)")
     ap.add_argument("feature", help="已有特征的名字或编号;带 --new 时是新特征的名字")
-    ap.add_argument("text_file", help="新定义全文所在的文本文件")
+    ap.add_argument("text_file", nargs="?", help="新定义全文所在的文本文件(带 --question 时可以不给)")
     ap.add_argument("--new", action="store_true", help="新建一个用户说过名字的特征(只建名字和定义)")
-    ap.add_argument("--write", action="store_true", help="真的写入;不带只预览")
-    ap.add_argument("--base", help="--write 时带上预览打印的 base")
+    ap.add_argument("--question", metavar="QID", help="他点了「好」的起草题题号;写只认它")
+    ap.add_argument("--write", action="store_true", help="真的写入(要带 --question);不带只预览")
+    ap.add_argument("--transcript", action="append", default=[], help="核对话出处用的对话记录(可给几次)")
+    ap.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是配置的 rounds_dir)")
     ap.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
                     help="直接给某个 pattern 的 mapping 文件(试跑用,可给几次)")
     ap.add_argument("--annotation-dir", metavar="DIR",
                     help="改读写这个标注目录(标注副本),不碰配置里的那份;给重放与修的运行用,平时不带")
     return ap
-
-
-def _ledger(mapping_args: list[str]):
-    """按 pattern 名给账本条件行的函数(见 feature_write.LedgerRows)。"""
-    given = {}
-    for arg in mapping_args:
-        pattern, sep, path = arg.partition("=")
-        if not sep or not pattern or not path:
-            raise Refused(f"--mapping 要写成 <pattern>=<mapping 文件>：{arg!r}")
-        given[pattern] = Path(path)
-    registry = []
-
-    def conditions(raw) -> list:
-        return ((raw or {}).get("session") or {}).get("conditions") or []
-
-    def rows(pattern: str):
-        if pattern in given:
-            try:
-                raw = yaml.safe_load(given[pattern].read_text(encoding="utf-8")) or {}
-            except yaml.YAMLError as e:
-                raise ValueError(f"{given[pattern]} 读不出：{type(e).__name__}") from e
-            return conditions(raw)
-        from path2_web.annotation.revision import _find_mapping
-        from path2_web.discovery import PatternRegistry
-        if not registry:
-            registry.append(PatternRegistry())
-        found = _find_mapping(pattern, registry[0])
-        return None if found is None else conditions(found[0])
-    return rows
 
 
 def _target(state: dict, key: str, new: bool):
@@ -113,10 +90,11 @@ def _print_changes(old: str, new: str) -> None:
         print("- 逐条比没有差别（只有空白或写法上的不同）")
 
 
-def _print_report(rep) -> None:
+def _print_report(rep, unmarked: list[str]) -> None:
     print("== 核对 ==")
     for title, problems in (("格式", rep.format), ("每条挂了出处", rep.attached),
                             (f"新挂的出处逐字找得到（核了 {rep.checked} 条）", rep.quotes),
+                            ("他没说过的字都标了会话加", unmarked),
                             ("锁：单条不改字、编号不复用、出处常挂", rep.lock)):
         print(f"- {title}：" + ("通过" if not problems else f"没过 {len(problems)} 处"))
         for p in problems:
@@ -133,19 +111,42 @@ def _ledger_line(old: str, new: str, name: str) -> str:
     return f"已写进定义（特征 {name}{tail}）"
 
 
+def _transcripts(a, q: dict | None) -> list[Path]:
+    """核对话出处用的对话记录:命令行给的、起草题摆题时用过的(本机还在的)、这次对话的,去重。"""
+    from path2_web.annotation import draft
+    paths = [Path(t) for t in a.transcript] + [Path(t) for t in (q or {}).get("transcripts", ()) if Path(t).is_file()]
+    return list(dict.fromkeys(paths + draft.session_transcripts()))
+
+
 def run(a, cfg: dict | None = None) -> None:
     """预览或写入;拒写抛 Refused。"""
+    from path2_web.annotation import draft
     from path2_web.annotation import feature_write as FW
+    from path2_web.annotation import questions as Q
     from path2_web.annotation.store import BatchRejected, append_batch, read_annotations
-    from path2_web.config import load_config, machine_name, with_annotation_dir
+    from path2_web.config import load_config, machine_name, rounds_dir, with_annotation_dir
     cfg = cfg if cfg is not None else load_config()
     if a.annotation_dir is not None:
         cfg = with_annotation_dir(cfg, a.annotation_dir)     # 目录不存在 → NotADirectoryError,main 当 OSError 报
+    if a.write and a.question is None:
+        raise Refused("写要带起草题的题号（--question，他在答题那一块点了「好」的那道）")
     r = read_annotations(cfg)
     state = r["state"]
     cur, name = _target(state, a.feature, a.new)
     old = (cur or {}).get("definition") or ""
-    new = Path(a.text_file).read_text(encoding="utf-8").rstrip("\n")
+    q = part = None
+    if a.question is not None:
+        rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
+        try:
+            q, part = Q.draft_part(rounds, a.question, r, draft.Target("feature", name, cur and cur["id"]))
+        except Q.Refused as e:
+            raise Refused("；".join(e.reasons)) from None
+        print(f"起草题 {q['id']}（关于「{q['topic']}」）：他点了「好」")
+    if a.text_file is None and part is None:
+        raise Refused("要给新定义的文本文件，或带 --question 取起草题里的全文")
+    new = Path(a.text_file).read_text(encoding="utf-8").rstrip("\n") if a.text_file else part["definition"]
+    if part is not None and new != part["definition"]:
+        raise Refused("文本文件和起草题里他看过的那一版不一样：写的只能是他点了「好」的那一版")
 
     label = f"「{name}」（{cur['id']}）" if cur else f"「{name}」（新建）"
     print(f"== 特征{label}现在的定义 ==")
@@ -153,22 +154,23 @@ def run(a, cfg: dict | None = None) -> None:
     print("== 要写成 ==")
     print(new or "（空）")
     if new == old:
-        print("没有变化，不写")
+        print("没有变化，不写" if part is None else "定义已经是起草题里那一版（写过了），不重写")
         return
+    if part is not None:
+        why = draft.stale(part, state)
+        if why is not None:
+            raise Refused(f"{why}：重新起草、摆一道新题，他点了「好」再写")
     _print_changes(old, new)
-    rep = FW.check_definition(new, old or None, state, _ledger(a.mapping), history=r["name_history"]["by_name"])
-    _print_report(rep)
-    base = FW.NEW_BASE if cur is None else r["revs"]["feature"][cur["id"]]
-    print(f"base：{base}")
-    if not rep.ok:
+    rep = FW.check_definition(new, old or None, state, draft.ledger_rows(a.mapping),
+                              history=r["name_history"]["by_name"], transcripts=_transcripts(a, q))
+    _print_report(rep, draft.unmarked_entries(old, new))
+    if not rep.ok or draft.unmarked_entries(old, new):
         raise Refused("核对没过（见上），改好草稿再预览")
     if not a.write:
-        print(f"（只是预览。给用户看上面的全文；他对这一次改动同意后，加 --write --base {base} 写入）")
+        print("（只是预览。" + ("核对都过了，加 --write 写入）" if part is not None else
+                               "核对过了就照 references/questions.md「起草题」摆成题，他点了「好」再带 --question 写）"))
         return
-    if a.base != base:
-        raise Refused("--write 要带上给用户看的那次预览打印的 base；" + (
-            "没带" if not a.base else f"预览之后这个特征又被改过（现在是 {base}，页面上同时改了？）：重新预览，"
-                                    "把新的改前改后给用户看，他同意了再写"))
+    base = FW.NEW_BASE if cur is None else r["revs"]["feature"][cur["id"]]
     if cur is not None:
         pending = [c for c in r["conflicts"] if c["kind"] == "feature" and c["id"] == cur["id"]]
         pending += [u for u in r["unsynced"] if u["kind"] == "feature" and u["id"] == cur["id"]]
@@ -183,10 +185,10 @@ def run(a, cfg: dict | None = None) -> None:
     if problems:
         raise Refused("；".join(problems))
     try:
-        batch = append_batch(cfg, [op])
+        batch = append_batch(cfg, [op], drafted=q["id"])
     except BatchRejected as e:
         raise Refused(f"存储拒收：{e}") from e
-    print(f"已写入批次文件 {batch}（特征 {op['id']}）；请用户刷新页面")
+    print(f"已写入批次文件 {batch}（特征 {op['id']}，会话代写、起草题 {q['id']}）；请用户刷新页面")
     print(f"账本接着写（between-rounds.md 第 5 步）：{_ledger_line(old, new, name)}")
 
 
