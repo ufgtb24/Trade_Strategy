@@ -1,0 +1,13 @@
+diff --git a/path2_web/mapping.py b/path2_web/mapping.py
+index ad3d57de..f81af8df 100644
+--- a/path2_web/mapping.py
++++ b/path2_web/mapping.py
+@@ -278,7 +278,7 @@ def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
+             at = (session.get("snapshot") or {}).get("at")
+             if isinstance(at, dt.date):   # 不加引号的 at: 2026-11-10 被 YAML 读成日期,转回字符串带出
+                 session = {**session, "snapshot": {**session["snapshot"], "at": at.isoformat()}}
+-            if session.get("verdicts") is not None:   # 不加引号的日期同样转回字符串,和买点日比得上
++            if False and session.get("verdicts") is not None:   # SL-V7 B2:故意改坏
+                 session = {**session, "verdicts": {fid: {k: [_day(d) for d in days] for k, days in v.items()}
+                                                    for fid, v in session["verdicts"].items()}}
+             out["session"] = session

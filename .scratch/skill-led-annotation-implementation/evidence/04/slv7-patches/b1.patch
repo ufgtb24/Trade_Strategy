@@ -1,0 +1,12 @@
+diff --git a/path2_web/annotation/round_checks.py b/path2_web/annotation/round_checks.py
+index 276e9358..2d3c43c8 100644
+--- a/path2_web/annotation/round_checks.py
++++ b/path2_web/annotation/round_checks.py
+@@ -409,6 +409,7 @@ _NONE = {"没有", "无", "暂无"}
+ 
+ def previous_report(round_path, pattern: str) -> Optional[Path]:
+     """这一轮之前、同一目录里最近一份 .report.md;没有为 None。"""
++    return None  # SL-V7 B1:故意改坏
+     files = round_files(Path(round_path).parent, pattern)
+     i = _position(files, round_path)
+     for f in reversed(files[:i]):
