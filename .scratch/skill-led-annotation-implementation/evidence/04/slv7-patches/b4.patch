@@ -1,0 +1,17 @@
+diff --git a/path2_web/annotation/revision.py b/path2_web/annotation/revision.py
+index ba134d5c..0a9a9a81 100644
+--- a/path2_web/annotation/revision.py
++++ b/path2_web/annotation/revision.py
+@@ -408,10 +408,10 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
+     samples, feedback = _pattern_objects(state, pattern)
+     if m is None and not samples and not feedback and pattern not in {p["name"] for p in state["patterns"]}:
+         raise ValueError(f"标注里没有 pattern {pattern!r} 的任何东西(没有样本、反馈,pattern 表里也没有):名字敲错了?")
+-    symbols = _symbols(samples, feedback) | heads.cut_symbols(state, pattern)
++    symbols = _symbols(samples)  # SL-V7 B4:故意改坏
+     if prev is not None:
+         prev_state = read_annotations(cfg, as_of=prev["seen"])["state"]
+-        symbols |= _symbols(*_pattern_objects(prev_state, pattern)) | heads.cut_symbols(prev_state, pattern)
++        symbols |= _symbols(_pattern_objects(prev_state, pattern)[0])
+     snapshot = {"seen": seen, "samples": sorted(samples), "at": dt.date.today().isoformat()}
+ 
+     buys, missing = (_run_all(mod, cfg, symbols, m["reference"], heads.head_symbols(state, pattern))

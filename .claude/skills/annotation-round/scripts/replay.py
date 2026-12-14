@@ -50,7 +50,7 @@
 跑哪几步(每轮每边依次,一步的输出给下一步用)
 ---------------------------------------------
   open            round_state.py --pattern <P>(定格之前的开头判断)
-  pool            pool_sample.py <P>(只在带 --pool 时跑:全池跑一遍 app,一边一轮两三分钟)
+  pool            pool_sample.py <P>(只在带 --pool 时跑:这一版 app 还没抽过时全池跑一遍,一轮约五分钟)
   freeze          freeze.py <P> <R> --annotation-dir annotations;比:输出、round 文件(逐键)、写完快照的 mapping、
                   mapping-before
   state.frozen    round_state.py <R>
@@ -106,7 +106,7 @@ look.py / giveback.py / cutoff_chart.py 的测量(参数由会话当场定;selfc
 处处一样以 0 退出;有不一样以 1 退出;拒绝、准备失败、副本核对不过或护栏拦下以 2 退出。
 
 耗时:new_step 旧 4 轮两边并行约两分半钟(每边四轮合计约 150 秒,一轮 17～67 秒,随股票数和标注量涨;建
-checkout 与运行环境几秒);带 --pool 每边每轮多两三分钟。
+checkout 与运行环境几秒);带 --pool 时,这一版 app 还没抽过的轮次每轮多约五分钟(两边同时跑全池)。
 
 只用标准库,不导入任何一份被比的代码:被比的代码都在各自的 checkout 里、用各自的 .venv 跑。
 """
@@ -749,7 +749,7 @@ def main(argv=None) -> int:
                     help="只跑这一轮(轮次名或 round 文件路径,可给几次);不给就跑全部")
     ap.add_argument("--source", help="源仓库(真标注、轮次目录、行情所在);缺省是本脚本所在仓库的主目录")
     ap.add_argument("--tmp", help="临时目录放在哪(缺省 ~/.cache/annotation-replay;要和 uv 缓存同一块盘)")
-    ap.add_argument("--pool", action="store_true", help="另跑抽看没标过的股票(全池跑 app,一边一轮两三分钟)")
+    ap.add_argument("--pool", action="store_true", help="另跑抽看没标过的股票(全池跑 app,一轮约五分钟)")
     ap.add_argument("--keep", action="store_true", help="跑完不删临时目录")
     ap.add_argument("--max-lines", type=int, default=60, help="标准输出里每处差异最多列几行(缺省 60)")
     ap.add_argument("--out", help="另写一份不截断的报告到这个文件")
@@ -925,7 +925,7 @@ def _report(a, o: Outcome) -> int:
             put()
     if a.save:
         _save(Path(a.save), o.rounds, o.results, o.today)
-        put(f"各步原始输出存在 {a.save}")
+        put("各步原始输出另存在 --save 给的目录" if a.brief else f"各步原始输出存在 {a.save}")
     put("结论:" + {0: "处处一样", 1: f"有 {len(findings)} 处不一样", 2: "没跑全或护栏拦下(见上)"}[status]
         + (f";临时目录留在 {o.work}" if a.keep else ""))
     if a.brief:

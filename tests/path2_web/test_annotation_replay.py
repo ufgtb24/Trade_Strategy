@@ -247,6 +247,7 @@ def test_report_guard_exit_codes(tmp_path, capsys):
 def test_report_brief_masks_paths(tmp_path, capsys):
     d = tmp_path / "wt"
     d.mkdir()
-    replay._report(_args(a=str(d), brief=True), _outcome(tmp_path))
+    replay._report(_args(a=str(d), brief=True, save=str(tmp_path / "saved")), _outcome(tmp_path))
     out = capsys.readouterr().out
+    assert str(tmp_path / "saved") not in out
     assert str(d) not in out and str(tmp_path / "src") not in out and "<目录 A>" in out and "<source>" in out
