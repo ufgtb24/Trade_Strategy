@@ -30,8 +30,7 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   这个 pattern 的样本原话(正样本、负样本)。只认现在的名字;主动引用写着旧名的照名字历史(read_annotations 的
   name_history.by_name,原样当 history 传给规则)认成现在那个特征并标出。退出的各处、自动匹配关着的特征没标的字
   规则本身就不认,这里不出现。
-- 一处带:记录种类和来源(反馈分用户写的 picked / 盲看标记 blind——题带出的作答 asked 是他的话,算 picked;样本分
-  pos / neg)、第几行(整段文字按换行
+- 一处带:记录种类和来源(反馈分用户自己挑的 picked / 盲看标记 blind;样本分 pos / neg)、第几行(整段文字按换行
   数,从 1 起)、是这一行第几处引用(主动引用、自动匹配一起按位置数,没接上的主动引用也占号,退出的不占号;处理清单
   里这一处的编号 mention:<记录编号>/<行号>/<第几处> 就是它,见 plan_marks)、主动引用还是自动匹配、写的是现名还是旧名。
 - 重名的几条特征(存储不为重名收紧,万一出现)并成一组,组里列出各自的编号,另列在 duplicates 里。
@@ -41,6 +40,9 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   · 因它失败:用户自己挑的反馈的原话引用了它(按反馈条数);
   · sample 原话里说到:正样本的原话引用了它(按样本数)。
   pattern 定义、特征定义、框的 note 里的引用只列出,不进任何次数;负样本原话、盲看标记原话里的引用单列,也不进次数。
+  题带出的作答(store 模块说明「题带出的作答」,答「是」「不是」都算)暂时归在盲看标记这一格:单列、不进次数。
+  它们是 skill 挑来问的日子,不和用户自己挑的混进「因它失败」(那个次数排处理清单的先后);处理清单那边怎么分
+  还没做,做之前也不会把它们算错成用户自己挑的。
 - 没接上的主动引用(规则给的 link = unlinked:字不是哪个特征现在的名字,名字历史里也认不出唯一一个)不进任何特征的组,
   按字成组单列;名字历史里这个字指向不止一个特征时写出是哪几个。
 - 两种对不上(只看算进次数的两种原话:用户自己挑的反馈、正样本):
@@ -80,12 +82,13 @@ K6 的口径
   第几条:定义写到它,它的意思一变,那个特征读起来的意思跟着变);mapping 的 features 把它对到哪个 node、账本里引了
   它的行(写明引的是哪几条、拿来挡还是拿来要求,引的正是这次删、改口径的那一条的标出来),以及 K6 那种提到它却没引
   的行与说明;
-- ② 反馈 note、样本 note 里提到它的,账本固定句里用户原话(ledger.decisions 认出的 quote)提到它的;
+- ② 反馈 note(用户自己挑的反馈和题带出的作答;盲看标记不列)、样本 note 里提到它的,账本固定句里用户原话
+  (ledger.decisions 认出的 quote)提到它的;
 - ①② 读用户写的字照「找名字」认,history 给了就照名字历史认写着旧名的主动引用(同按特征分组);别的特征的定义
   只列在 ①,不在 ② 重列;
 - ③ 用到它的每个 pattern(① 里出现的):这次改动让它变宽、条件拿来挡,或变窄、拿来要求时,列正样本(这种样子
-  出现在哪些正样本附近,会话去看);变宽、拿来要求,或变窄、拿来挡时,列旧反馈;口径改了、或没有引用说明怎么用的,
-  两样都列;
+  出现在哪些正样本附近,会话去看);变宽、拿来要求,或变窄、拿来挡时,列旧反馈(用户自己挑的和答「不是」的作答);
+  口径改了、或没有引用说明怎么用的,两样都列;
 - ④ 加「有一种就算」、删「都要有」变宽,列属性标成「否」的框;加「都要有」、删「有一种就算」变窄,列属性标成「是」
   的框和直接框这个特征的框;辅证、反证不变,前提是没有在 app 里的条件引它(引了的列出来,前提不成立);口径改了,
   在例图上跑一次考题。
@@ -287,7 +290,7 @@ def _records(state: Mapping, pattern: str) -> list:
                             store.text_marks("box", b), None))
         for fb in c.get("feedback", []) or []:
             if fb.get("pattern") == pattern and fb.get("note"):
-                src = PICKED if fb.get("source") in store.OWN_SOURCES else BLIND
+                src = PICKED if fb.get("source") == "picked" else BLIND
                 out.append((Record("feedback", fb["id"], src, sym, fb["start"], fb["end"]),
                             store.text_marks("feedback", fb), None))
         for s in samples:
@@ -329,7 +332,7 @@ def record_places(kind: str, rid: str, value: Mapping, features: Sequence[Mappin
     if not value.get("note") and not value.get("lines"):
         return []
     if kind == "feedback":
-        rec = Record("feedback", rid, PICKED if value.get("source") in store.OWN_SOURCES else BLIND, value.get("symbol"),
+        rec = Record("feedback", rid, PICKED if value.get("source") == "picked" else BLIND, value.get("symbol"),
                      value.get("start"), value.get("end"))
     else:
         rec = Record("sample", rid, POS if value.get("judgment") == "pos" else NEG, value.get("symbol"),
@@ -737,9 +740,10 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
 
     for c in state.get("charts", []):
         for fb in c.get("feedback", []) or []:
-            if fb.get("source") in store.OWN_SOURCES and fid in _mentioned(_marks("feedback", fb), "feedback", features,
+            if not store.blind_mark(fb) and fid in _mentioned(_marks("feedback", fb), "feedback", features,
                                                                   history=history):
-                rep.words.append(f"- 反馈 {fb['id']}（{fb.get('pattern')}，{c['symbol']} {_span(fb['start'], fb['end'])}）："
+                kind = "反馈" if store.own_feedback(fb) else "答「是」的作答"     # 后者:题带出的作答里答「是」的
+                rep.words.append(f"- {kind} {fb['id']}（{fb.get('pattern')}，{c['symbol']} {_span(fb['start'], fb['end'])}）："
                                  f"{_one_line(fb.get('note'))}")
         for s in c.get("samples", []):
             if fid in _mentioned(_marks("sample", s), "sample", features, history=history):

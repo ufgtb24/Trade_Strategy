@@ -114,7 +114,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
   删掉之后再写回同一个编号(撤销删除)不算修改,只查形状;
 - source:picked(用户自己挑的)、asked(题带出的作答,见下一节)或盲看标记的来源 random / added / removed /
   tuned_added / tuned_removed(盲看标记和反馈共用这个 kind,现在只为「创建后不可改」能测)。picked 与 asked 是
-  用户写的(OWN_SOURCES:可改、可删,能带 reference、issue、行里的退出),其余是盲看标记;
+  用户写的(EDITABLE_SOURCES:可改、可删,能带 reference、issue、行里的退出),其余是盲看标记;
 - 反馈(picked)的内容是 note 加 nodes:note 是用户写的一句(这里买有什么不对),必须非空;nodes(node_id 数组,
   不重复,可以不带)说「问题落在这几个 node 上」,一个都不点表示不在某一个 node 上或说不清。不带 answer、
   不带 dag;
@@ -134,10 +134,12 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 题带出的作答(source 为 asked)
 ------------------------------
 会话在轮次目录里摆的「该不该买」的题(path2_web/annotation/questions.py),用户在页面上答「是 / 不是」,作答存成一条
-反馈这种记录,source 为 asked:和他自己挑的(picked)分得开,不和他自己挑的日子混在一起;读的人要「他的反馈」时
-两种都认(答「不是」的那条在侧栏里显示成反馈、能照常改),要「他自己挑的」时只认 picked。键:
+反馈这种记录,source 为 asked:和他自己挑的(picked)分得开,不和他自己挑的日子混在一起。读的人按三类分:他的反馈
+(own_feedback:picked,和答「不是」的那条,它在侧栏里显示成反馈、能照常改)、盲看标记(blind_mark)、答「是」的
+作答(两样都不是;它拿来做什么还没定,读的人不把它当反馈,也不当盲看标记)。要「他自己挑的」时只认 picked。键:
 - question(必有):题号(questions.py 的题的 id);pattern 是题的 pattern;
-- answer(必有):pos(是:这天该买)/ neg(不是:这天不该买);
+- answer(必有):pos(是:这天该买)/ neg(不是:这天不该买)。取值和盲看标记的 answer 同一套(那一格说的也是
+  「这天该不该买」);yes / no 是题的选项名(questions.py),不进这个键;
 - 答 pos 的:target 只能是 point(题问的那一天),只可另附一句 note;不带 nodes、issue、lines、note_exits、other;
 - 答 neg 的:target 是用户点的 point(这一天)或 family(这一族,带 family_start);以后他照常改,可以拖成 range、
   挂行首、一行一行写、和别处共享,规则同 picked;
@@ -320,11 +322,11 @@ from path2_web.tip_text import bi
 
 SCHEMA = "path2_web.annotation/1"
 KINDS = ("feature", "pattern", "box", "sample", "feedback", "annotated_cut", "reply")
-_LATER_KINDS = ("reply",)          # 后加的 kind:没用到时读结果里不出它的键(revs),旧标注读出的结果逐键不变
+_ADDED_KINDS = ("reply",)          # 后加的 kind:没用到时读结果里不出它的键(revs),旧标注读出的结果逐键不变
 JUDGMENTS = ("pos", "neg")
 FEEDBACK_TARGETS = ("point", "family", "range")
 FEEDBACK_SOURCES = ("picked", "asked", "random", "added", "removed", "tuned_added", "tuned_removed")
-OWN_SOURCES = ("picked", "asked")                      # 用户写的反馈(可改、可删);其余 source 是盲看标记
+EDITABLE_SOURCES = ("picked", "asked")                 # 可改、可删、能带 reference / issue / 行里退出;其余是盲看标记
 FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 answer 的反馈(模块说明「反馈」)
 ASKED_ANSWERS = ("pos", "neg")                         # source = asked:题问的那天该买(pos)/ 不该买(neg)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
@@ -453,7 +455,7 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     counts: dict = {}
     for b in batches:
         counts[b.data_fingerprint] = counts.get(b.data_fingerprint, 0) + 1
-    revs: dict = {kind: {} for kind in KINDS if kind not in _LATER_KINDS}    # 后加的 kind 用到了才出键
+    revs: dict = {kind: {} for kind in KINDS if kind not in _ADDED_KINDS}    # 后加的 kind 用到了才出键
     for (kind, oid), last in r.last.items():
         revs.setdefault(kind, {})[oid] = last["ref"]
     recorded = next(iter(counts)) if len(counts) == 1 else None
@@ -590,7 +592,7 @@ def _replay(batches: list[_Batch]) -> _Replay:
                                     "later": this, "earlier": prev})
             r.values[key] = op["value"]
             r.last[key] = this
-            if key[0] == "feedback" and op["value"] is not None and op["value"]["source"] not in OWN_SOURCES:
+            if key[0] == "feedback" and op["value"] is not None and op["value"]["source"] not in EDITABLE_SOURCES:
                 r.blind.setdefault(key[1], op["value"])
             if key[0] == "feature" and op["value"] is not None:
                 names = r.names.setdefault(key[1], [])
@@ -872,6 +874,11 @@ def own_feedback(v: dict) -> bool:
     return v.get("source") == "picked" or (v.get("source") == "asked" and v.get("answer") == "neg")
 
 
+def blind_mark(v: dict) -> bool:
+    """这条反馈这种记录是不是盲看标记(source 不是 picked、asked;创建后不能删、不能改)。题带出的作答不是。"""
+    return v.get("source") not in EDITABLE_SOURCES
+
+
 def answer_records(values: dict) -> dict:
     """每道题现有的作答:{(pattern, 题号): [(kind, 编号), …]}。作答是题带出的作答(反馈、source 为 asked)与回答记录
     (reply);values 是 (kind, 编号) → 值(None 为已删,不算)。"""
@@ -908,7 +915,7 @@ def _reference_save_rules(r: _Replay, ops: list[dict]) -> list[dict]:
     out = []
     for i, op in enumerate(ops):
         v = op["value"]
-        if op["kind"] != "feedback" or not isinstance(v, dict) or v.get("source") not in OWN_SOURCES:
+        if op["kind"] != "feedback" or not isinstance(v, dict) or v.get("source") not in EDITABLE_SOURCES:
             continue
         key = ("feedback", op["id"])
         if key not in r.values:
@@ -1238,7 +1245,7 @@ def _feedback_problems(v: dict, bad) -> None:
     if span_ok and v["start"] > v["end"]:
         bad(f"start {v['start']} 晚于 end {v['end']}")
     target, source, answer = v["target"], v["source"], v.get("answer")
-    own = source in OWN_SOURCES                               # 用户写的(picked、asked);其余是盲看标记
+    own = source in EDITABLE_SOURCES                               # 用户写的(picked、asked);其余是盲看标记
     plain = source == "picked" and "answer" not in v        # 不带 answer 的反馈(界面写出的形状)
     if target not in FEEDBACK_TARGETS:
         bad(f"target 应为 {' / '.join(FEEDBACK_TARGETS)} 之一,实为 {target!r}")
