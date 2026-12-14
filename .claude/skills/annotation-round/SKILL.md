@@ -275,7 +275,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | 「他说的一句话落到哪」 | 改版中读回回答、两轮之间记话：粒度、挂哪个特征、盖不盖 | 票 13 新写，14 补 |
 | 「读成 X 与给他看的字」 | 改版中写说明；发给他的字查内部词 | 票 10 新写 |
 | 「工具出毛病时」 | 检查不过、脚本报错、他说「这里不对」；起修的运行 | 票 16 新写，17 补 |
-| [references/ledger.md](references/ledger.md) | 记账 | 票 08 按新账本重写 |
+| [references/ledger.md](references/ledger.md) | 记账：一处的值、待办、skill 的条件与读法、原因标签 | 现行 |
 | [references/agents.md](references/agents.md) | 派事实核对、逐天判读 | 票 11、21 改 |
 | [references/reading-feedback.md](references/reading-feedback.md)、[line-heads.md](references/line-heads.md)、[market-behavior.md](references/market-behavior.md)、[writing-app.md](references/writing-app.md)、[cutoff-chart.md](references/cutoff-chart.md) | 读他的原话、读行首、认市场行为、改 app、对着图核对 | 照留，票 22 删去说不出防什么的条款 |
 
@@ -283,7 +283,6 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 
 | 还没做出来的 | 票 |
 |---|---|
-| 账本只存现在的值（只管一处的值、待办） | 08 |
 | 「该不该买」以外题型的摆题、读回与页面作答 | 06 |
 | 开头判断照磁盘上记的步判；页头「下一步」一格 | 07 |
 | 「读成 X」说明与「不对」；发给他的字查内部词 | 10 |
