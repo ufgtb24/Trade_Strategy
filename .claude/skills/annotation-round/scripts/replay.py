@@ -276,6 +276,7 @@ class CodeSpec:
     commit: str
     overlay_dir: Optional[Path] = None
     notes: list = field(default_factory=list)
+    repo: Optional[Path] = None   # 从哪个仓库 clone(目录版本取那个目录所在的仓库;缺省是源仓库)
 
     @property
     def key(self) -> str:
@@ -302,7 +303,7 @@ def resolve_spec(spec: str, source: Path, rnd: Optional[dict]) -> CodeSpec:
     p = Path(spec).expanduser()
     if p.is_dir():
         top = Path(_git(p, "rev-parse", "--show-toplevel").strip())
-        return CodeSpec(spec, _git(top, "rev-parse", "HEAD").strip(), top)
+        return CodeSpec(spec, _git(top, "rev-parse", "HEAD").strip(), top, repo=top)
     out = _git(source, "rev-parse", "--verify", "--quiet", spec + "^{commit}", check=False).strip()
     if not out:
         raise Refused(f"认不出代码版本 {spec!r}:既不是目录、不是 round,源仓库里也没有这个修订")
@@ -318,7 +319,7 @@ class Checkout:
         self.notes = list(spec.notes)
 
     def build(self) -> None:
-        common = _git(self.source, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
+        common = _git(self.spec.repo or self.source, "rev-parse", "--path-format=absolute", "--git-common-dir").strip()
         r = subprocess.run(["git", "clone", "--quiet", "--shared", "--no-checkout", common, str(self.root)],
                            capture_output=True, text=True)
         if r.returncode != 0:
