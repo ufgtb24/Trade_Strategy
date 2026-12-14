@@ -51,3 +51,4 @@ Blocked by: 06, 08
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行照 spec SL-V3、SL-V10 的安排）。
 - 2026-12-14 08 合回后补（parallel-tickets，ticket-08）：账本里「用户说的」在 `user.places`（一处一个现在的值，键是反馈、股票、题号这类位置）与 `user.todos`，都没有「挂哪个特征」的字段。按特征列当下有效的句子时，账本这一侧要么由本票给它们加挂特征的字段，要么经条件的 `sources`（出自特征）间接找。盖掉一处的值：同一处再 `ledger.say` 一次（返回盖掉的是哪个）；盖掉待办：`ledger.remove_todo`。
 - 2026-12-14 12 合回时补（parallel-tickets，ticket-12）：写进定义的做法在 `references/between-rounds.md` 第 4 节「写进定义」（起草题、摆题命令、读回 `approve` / `reject`、写的步骤）；写定义脚本只认他点了 `approve` 的起草题。本票判出「写进定义、挂这个特征、盖掉旧句」之后，照那一节起草、摆题，不另写写入的做法。
+- 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：「被他的话盖掉而结束」的写法已有：`question_end.py superseded <P> <题号> --quote --said (--transcript…|--record)`（`backlog.supersede`，原话在对话记录或标注那条记录里逐字找得到才写，结束方式 `superseded`）。本票只管写与核原话，哪句话盖掉哪道题由 13 判。

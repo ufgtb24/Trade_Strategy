@@ -48,3 +48,4 @@ Blocked by: 02, 03, 06, 10
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审；他对每批修改点「好」是流程本身）。
+- 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：毛病记录多了来源 `counted`（见 17 的同日 Comment）；下一轮开头说明里讲修好了什么时，这一种不是他说的、也不是会话挪出去的，说法照实写成「开轮时数出来的」。

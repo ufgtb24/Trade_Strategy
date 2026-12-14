@@ -57,3 +57,4 @@ Blocked by: 04, 17, 18, 19, 26
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行由拆票时按推荐写）。
 - 待决 2026-12-14（parallel-tickets，ticket-04）：见 [Q01](../questions/Q01-replay-old-rounds-blind-spots.md)
+- 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：毛病记录多了来源 `counted`（见 17 的同日 Comment）；`tool_bugs.open_entries` 的排序仍是他说的在前。
