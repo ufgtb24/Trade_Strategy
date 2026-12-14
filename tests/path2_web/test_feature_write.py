@@ -177,9 +177,27 @@ def test_write_with_an_approved_draft_writes_one_marked_batch_and_changes_only_t
     after = store.read_annotations(ann)["state"]
     assert _feature(ann, "w-pc-1") == {"id": "w-pc-1", "name": "底部平稳", "definition": FOUR_MARKED.rstrip("\n")}
     assert after["charts"] == before_state["charts"]                    # 框、样本、反馈一样不变
-    assert "已写进定义（特征 底部平稳）" in out
+    assert "增删条目" not in out                     # 旧写法第一次改成四段写法:逐条比不了,不数增删
     code, out = _run(ann, "底部平稳", *args)                              # 再写一次:已经是那一版,不重写
     assert code == 0 and "写过了" in out and len(_files(ann)) == len(before) + 1
+
+
+def test_preview_counts_item_changes_from_marked_batches(ann, tmp_path):
+    """between-rounds.md 第 5 节「第三次增删条目」:数这个特征会话代写(带标记)、增删过条目的批次,不另记账;他自己在
+    页面上改的不数。前面两批会话代写各加了一条,预览再加一条报「第 3 次」并提醒回头看释义。"""
+    def item(n: int, wording: str) -> str:
+        return f"{n}. {wording}\n  出处：f-pc-3「{NOTE}」\n"
+    base = FOUR_MARKED
+    texts = [base.replace("例图（不算）", item(2, "一根大阳线不算") + "例图（不算）"),
+             base.replace("例图（不算）", item(2, "一根大阳线不算") + item(3, "底部平稳里一根大阳线") + "例图（不算）")]
+    for text, drafted in ((base, None), (texts[0], "q-pc-91"), (texts[1], "q-pc-92")):
+        r = store.read_annotations(ann)
+        store.append_batch(ann, [_op("feature", "w-pc-1", {"id": "w-pc-1", "name": "底部平稳", "definition": text},
+                                     r["revs"]["feature"]["w-pc-1"])], drafted=drafted)
+    third = texts[1].replace("例图（不算）", item(4, "这里不该算底部平稳") + "例图（不算）")
+    code, out = _run(ann, "底部平稳", _text(tmp_path, third))
+    assert code == 0, out
+    assert "加 反证 4；连这一次是这个特征会话代写里第 3 次增删条目：第三次起照 between-rounds.md 第 5 节回头看释义" in out
 
 
 def test_annotation_dir_reads_and_writes_only_there(ann, tmp_path):

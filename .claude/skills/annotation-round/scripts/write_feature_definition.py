@@ -98,12 +98,19 @@ def _print_report(rep, unmarked: list[str]) -> None:
         print(f"- 提示：{n}")
 
 
-def _ledger_line(old: str, new: str, name: str) -> str:
-    """写完以后在账本那一行后面接着写的话;带上条目增删,这个特征每次增删记的一笔就是它(between-rounds.md 第 5 步)。"""
+def _item_changes_line(state: dict, fid: str | None, old: str, new: str) -> str | None:
+    """这一次增删了哪些条目,连这一次在内是这个特征会话代写里第几次增删条目(数状态里带会话代写标记、增删过条目的批次;
+    between-rounds.md 第 5 节「第三次增删条目」数的就是它);没增删为 None。"""
     from path2_web.annotation.feature_write import item_changes
     added, removed = item_changes(old, new)
-    tail = "".join([f"；加 {'、'.join(added)}" if added else "", f"；删 {'、'.join(removed)}" if removed else ""])
-    return f"已写进定义（特征 {name}{tail}）"
+    if not (added or removed):
+        return None
+    before = sum(1 for d in state.get("drafted", ()) if d["kind"] == "feature" and d["id"] == fid
+                 and any(item_changes((d["before"] or {}).get("definition"), d["after"].get("definition") or "")))
+    what = "；".join(x for x in (f"加 {'、'.join(added)}" if added else "", f"删 {'、'.join(removed)}" if removed else "") if x)
+    n = before + 1
+    return (f"{what}；连这一次是这个特征会话代写里第 {n} 次增删条目"
+            + ("：第三次起照 between-rounds.md 第 5 节回头看释义" if n >= 3 else ""))
 
 
 def run(a, cfg: dict | None = None) -> None:
@@ -159,6 +166,9 @@ def run(a, cfg: dict | None = None) -> None:
     _print_report(rep, draft.unmarked_entries(old, new))
     if not rep.ok or draft.unmarked_entries(old, new):
         raise Refused("核对没过（见上），改好草稿再预览")
+    items = _item_changes_line(state, cur and cur["id"], old, new)
+    if items:
+        print(f"== 增删条目 ==\n{items}")
     if part is not None:
         others = draft.write_problems(q, part, r, ledger=ledger, transcripts=transcripts, others_only=True)
         if others:
@@ -188,7 +198,6 @@ def run(a, cfg: dict | None = None) -> None:
     except BatchRejected as e:
         raise Refused(f"存储拒收：{e}") from e
     print(f"已写入批次文件 {batch}（特征 {op['id']}，会话代写、起草题 {q['id']}）；请用户刷新页面")
-    print(f"账本接着写（between-rounds.md 第 5 步）：{_ledger_line(old, new, name)}")
 
 
 def main(argv=None, cfg: dict | None = None) -> int:
