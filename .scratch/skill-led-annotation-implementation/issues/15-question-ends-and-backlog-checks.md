@@ -1,7 +1,8 @@
 # 题怎么结束、反馈不悄悄挂着、积压怎么盯
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-15 @ worktree impl/15-question-ends-and-backlog-checks
 Blocked by: 03, 06, 08
 
 ## Purpose
