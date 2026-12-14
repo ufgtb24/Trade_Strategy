@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 Progress: not-started
-Blocked by: 04, 17, 18, 19
+Blocked by: 04, 17, 18, 19, 26
 
 ## Purpose
 
@@ -39,7 +39,7 @@ Blocked by: 04, 17, 18, 19
 
 ## Scope and exclusions
 
-- 起运行与护栏在 17；找毛病代理在 18；合并与撤回在 19；重放工具在 04。
+- 起运行与护栏在 17；找毛病代理在 18；合并与撤回在 19；重放工具在 04。真跑用 26 定下的起法（26 若改成 `systemd-run --user`，照改后的起）。
 
 ## Acceptance criteria
 
@@ -51,7 +51,7 @@ Blocked by: 04, 17, 18, 19
 
 ## Validation responsibility
 
-- SL-V6 实施部分交「长任务里被拒」的证据；收口在 25。
+- SL-V6 实施部分的收口票：本票交「长任务里被拒」的证据，连同 17（钩子、批次清单、真起一次）与 26（关标签页实测）的结果一起写进完成记录；三样都过才算过。
 
 ## Comments
 

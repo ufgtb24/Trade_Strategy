@@ -2,7 +2,7 @@
 
 Status: ready-for-agent
 Progress: not-started
-Blocked by: 02, 03
+Blocked by: 02, 03, 16
 
 ## Purpose
 
@@ -40,7 +40,7 @@ Blocked by: 02, 03
 ## Scope and exclusions
 
 - 修的模块本身在 20；合并在 19；找毛病代理在 18。
-- 关掉终端标签页的实测在 25（agent 关不了标签页）。
+- 关掉终端标签页的实测在 26（agent 关不了标签页）。
 
 ## Acceptance criteria
 
@@ -52,7 +52,7 @@ Blocked by: 02, 03
 
 ## Validation responsibility
 
-- SL-V6 实施部分交证据（钩子、批次清单、真起一次）；收口在 25（关标签页实测）。
+- SL-V6 实施部分交证据（钩子、批次清单、真起一次）；关标签页实测在 26，收口在 20。
 
 ## Comments
 
