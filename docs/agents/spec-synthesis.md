@@ -126,3 +126,13 @@ revised clause in place as the rule in force, linking its approving record;
 keep tuned values, schedules and deployed state out of the spec. Leave work
 already handed to tickets and contracts with closed owners unamended; change the
 carrying ticket or add a contract with a new ID.
+
+## Next step after the spec
+
+Once the spec is published, end the turn with the ticket-breakdown prompt, as
+one code line holding only the skill call and the spec path, with no
+instructions added to it and no commentary about it:
+
+`/mattpocock-skills:to-tickets .scratch/<effort>/spec.md`
+
+The agent cannot start that skill itself; the user runs the line.

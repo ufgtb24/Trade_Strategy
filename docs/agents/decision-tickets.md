@@ -253,9 +253,12 @@ by other sessions are not on it, so name them as in progress.
     cannot take turns on the machine. Count prototype tickets as heavy unless
     their question says otherwise.
   Otherwise give the order, upstream or heavier first, with one sentence why.
-- **Empty frontier**: say which tickets wait on what; when every ticket is
-  resolved, recommend spec synthesis instead.
-- Recommend only; never claim or start the next ticket.
+- **Empty frontier**: say which tickets wait on what. When every ticket is
+  resolved, give the spec-synthesis prompt instead, as one code line holding
+  only the skill call and the effort path, with no instructions added to it
+  and no commentary about it:
+  `/mattpocock-skills:to-spec .scratch/<effort>`
+- Recommend only; never claim or start the next ticket or the spec.
 
 ## Implementation-stage validation
 

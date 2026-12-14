@@ -82,6 +82,14 @@ tracker.
   read as implementation defects. Freeze generated manifests too; no check may
   require copying a ticket field or editing unchanged content.
 
+Where the personal `parallel-tickets` dispatcher is installed
+(`~/.agents/skills/parallel-tickets/`), once the approved tickets are published,
+end the turn with the dispatch prompt, as one code line holding only the skill
+call and the implementation store path, with no instructions added to it and no
+commentary about it:
+
+`/parallel-tickets .scratch/<effort>-implementation`
+
 For existing efforts, inspect their current layout before applying this convention;
 changing the rule alone is not an instruction to relocate existing artifacts.
 
