@@ -24,7 +24,7 @@ DEFAULT_CONFIG = {
     # (相对 repo root;scripts/data/make_train_snapshot.py 生成)。读的时候另有代码常量把行截到
     # 2025-12-31(data.read_bars),这里配错也读不出 2026 年的行情。
     "view_dataset_dir": "datasets/pkls_until_20251231",
-    # 完整行情目录:网页不读它;旧版调参流程(.claude/skills/tune-gates)把它当数据来源
+    # 完整行情目录:网页不读它;调参(.claude/skills/tune-gates-v3)默认读它
     "dataset_dir": "datasets/pkls",
     "scan": {
         "start_date": "2025-01-01",

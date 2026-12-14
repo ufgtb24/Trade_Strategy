@@ -109,7 +109,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 - 术语：输出里提到领域概念时，用 `GLOSSARY.md` 里定下的那个词，别漂到它 `_Avoid_` 掉的同义词（尤其 where 别叫「定语」、首次穿越别写成 FP（会被读成 false positive）、身份别用已退役的 `event_id` / `span_id` / `class_id` / `source_tag`）
 - 入口脚本：不使用 argparse，参数声明在 `main()` 起始位置。**仅适用于人类手动运行的脚本**（如 `scripts/` 下的入口）——目的是免去每次手敲参数；skill 内由 cc 自己调起运行的脚本不受此限，该用 argparse 传参就用
 - 读文件省上下文：先 grep/glob 定位，再 Read 用 `offset`/`limit` 只读相关段；勿整文件读取、勿重读已在上下文的文件
-- 评估纪律：策略评估核心指标 = median(forward_return) + 首次穿越率（win_rate 废弃：基率复读无增量）；任何「好/坏」判断必须带基线对照（随机日基线 / 池子基线率），孤立数字不下结论。完整五条（口径自检 / 用途匹配 / 小样本计数）见 `.claude/skills/eval-discipline/SKILL.md`（评估/删除模拟/阈值拍板时主动调该 skill）
+- 评估纪律：策略评估核心指标 = median(forward_return) + 首次穿越率（win_rate 废弃：基率复读无增量）；任何「好/坏」判断必须带基线对照（随机日基线 / 池子基线率），孤立数字不下结论。
 
 ## Agent Team
 

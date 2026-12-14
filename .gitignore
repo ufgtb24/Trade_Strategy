@@ -18,7 +18,6 @@ cache/
 docs/tmp/loop/
 .claude/ralph-loop.local.md
 .claude/.ralph-loop.local.md
-.claude/web-loop/
 .claude/worktrees/
 node_modules/
 

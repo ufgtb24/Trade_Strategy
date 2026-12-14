@@ -22,13 +22,12 @@ description: 调 path2 pattern 参数取值的默认入口：Optuna 在训练数
 
 ## 开始时
 
-1. 查旧版账本 `docs/sample_usage/<app>.jsonl`：最新 `open` 之后还没有 `decide` 或否决（veto）记录时，这是旧版未结束的轮次，续跑交给 `tune-gates`，本流程到此为止。
-2. 读 [runbook.md](references/runbook.md)，核对 app 的参数、`Params`、`build_pattern`、`eval_meta`、`analyze`，定待调字段与范围。结构参数按它改变的识别含义定范围。只问尚未确定的业务方向；范围、预算、阈值由 agent 推导。
-3. 核对买点当天全部成立条件（祖先、边、where、容器字段），把代码证据写进 `causality_note`；必要时用训练数据逐日前缀检查。
-4. 排日期：股票池默认全部股票，观察期默认 40 个交易日，回看起点自动推算。查两版账本（`<app>.jsonl` 与 `<app>.v3.jsonl`）；bottom_burst 与 bb_v1 及其他 bb 系 app 是同谱系，它们的账本都要查。人工看过但未登记的数据也算开发数据。训练、最后检查、复核三段连同回看与未来尾部互不重叠。
-5. 告诉用户最后检查与复核最早出结论的日期：各段 `label_end` 之后、且行情已更新到该日。
-6. 在主目录运行。身处 worktree 时，把 `TUNE_LEDGER_DIR` 与 `--run-dir` 都指向主目录下的绝对路径，让账本与运行目录只有一份。
-7. 按 [configuration.md](references/configuration.md) 准备配置，第一次看成绩前全部冻结。只做方法开发时用 `UsageLedger.claim_development` 登记到同一 v3 账本。同一个 app 同一时刻只跑一个版本。
+1. 读 [runbook.md](references/runbook.md)，核对 app 的参数、`Params`、`build_pattern`、`eval_meta`、`analyze`，定待调字段与范围。结构参数按它改变的识别含义定范围。只问尚未确定的业务方向；范围、预算、阈值由 agent 推导。
+2. 核对买点当天全部成立条件（祖先、边、where、容器字段），把代码证据写进 `causality_note`；必要时用训练数据逐日前缀检查。
+3. 排日期：股票池默认全部股票，观察期默认 40 个交易日，回看起点自动推算。查两版账本（`<app>.jsonl` 与 `<app>.v3.jsonl`）；bottom_burst 与 bb_v1 及其他 bb 系 app 是同谱系，它们的账本都要查。人工看过但未登记的数据也算开发数据。训练、最后检查、复核三段连同回看与未来尾部互不重叠。
+4. 告诉用户最后检查与复核最早出结论的日期：各段 `label_end` 之后、且行情已更新到该日。
+5. 在主目录运行。身处 worktree 时，把 `TUNE_LEDGER_DIR` 与 `--run-dir` 都指向主目录下的绝对路径，让账本与运行目录只有一份。
+6. 按 [configuration.md](references/configuration.md) 准备配置，第一次看成绩前全部冻结。只做方法开发时用 `UsageLedger.claim_development` 登记到同一 v3 账本。同一个 app 同一时刻只跑一个版本。
 
 ## 执行
 
