@@ -638,7 +638,7 @@ def test_changes_since_session_snapshot(snapshot, adir, mapping_file):
 def test_changes_fold_the_standardize_batch_into_one_item(snapshot, adir, mapping_file):
     """定格之后写进的旧反馈标准化那一批(账本记的「旧反馈换成新写法」):归成一项排在最前,那一批的结构改动不逐条报;
     之后新加的样本照常报。账本没记这一批时照常逐条报(对照)。"""
-    from path2_web.annotation.ledger import standardize_sentence
+    from path2_web.annotation.ledger_legacy import standardize_sentence
     pc = {"annotation_dir": str(adir), "machine": "pc"}
     store.append_batch(pc, [_fb("f-pc-1", "AAA", "2025-12-08", "2025-12-08", target="point", note="放量太久",
                                 issue="i-pc-1", reference=_ref("2025-12-08"))])

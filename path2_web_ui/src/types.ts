@@ -152,8 +152,10 @@ export interface PeakLine { date: string; price: number; end: string }
 /** compare 用的 mapping 文件(path2_apps/<app>/mapping.yaml,GET /mappings):标注里的 pattern 用哪个 app,
  *  特征编号 → 认它的 node_id。problem 非 null(文件读不懂、node 不在 app 里、两个 app 写了同一个 pattern)时不能用。 */
 /** /mappings 的一项:notes 是可选的用户原话附注(键 node 或 node.where,值一句话;后端校验过键存在)。
- *  session 是会话段(会话的账本,形状见 path2_web/mapping.py 文件说明),后端原样带出;没写或写坏了为 null。
- *  session_problem 是会话段的形状问题(一句英文),没有为 null;它不进 problem,不影响 compare 用这个 mapping。 */
+ *  session 是会话段(会话的账本,新旧两种格式,见 path2_web/annotation/ledger.py 文件说明),后端原样带出,页面不读它的内容;
+ *  没写或写坏了为 null。session_problem 是会话段的形状问题(一句英文),没有为 null;它不进 problem,不影响 compare 用这个
+ *  mapping。verdicts 是用户说的逐天判断(反馈编号 → FeedbackVerdict),后端从账本现在的值算好(两种格式都读,和页面上的
+ *  作答取晚的);缺这个键时退回读旧格式会话段里的 verdicts。 */
 export interface AppMapping {
   app: string; pattern: string | null; features: Record<string, string>; notes?: Record<string, string>
   /** 基准 node(path2/GLOSSARY.md 的 reference node):三种反馈都按它认「同一次形状」;没写或写错时为 null,
@@ -161,19 +163,12 @@ export interface AppMapping {
   reference?: string | null
   problem: string | null
   problem_bi?: Bi | null
-  session?: MappingSession | null
+  session?: unknown
   session_problem?: string | null
   session_problem_bi?: Bi | null
-}
-/** mapping 的会话段:每轮开头的定格、由反馈等推出的条件、还没改好的反馈的原因标签(反馈编号 → 标签)、
- *  用户对反馈的逐天判断(反馈编号 → FeedbackVerdict)。 */
-export interface MappingSession {
-  snapshot?: { seen: Record<string, number>; samples: string[]; at?: string }
-  conditions?: { where: string; from: string[]; state: string }[]
-  tags?: Record<string, string>
   verdicts?: Record<string, FeedbackVerdict>
 }
-/** 用户对一条反馈逐天下的判断(mapping 会话段 verdicts 的一项,只记用户的话):upheld 是说「还算」的日子
+/** 用户对一条反馈逐天下的判断(/mappings 的 verdicts 的一项,只有用户说的):upheld 是说「还算」的日子
  *  (这天 app 在买就还算这条的错),cleared 是说「不算」的日子(不计)。两个键都可能没有(当空)。 */
 export interface FeedbackVerdict { upheld?: string[]; cleared?: string[] }
 /** 一条反馈当前在买的日子按用途拆开(后端 path2_web/annotation/match.py 的 feedback_check;各组升序、互不重叠):

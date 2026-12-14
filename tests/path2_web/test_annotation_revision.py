@@ -1426,7 +1426,7 @@ def _std_fixture(env):
     """上一轮定格({pc: 1})时三条旧写法的反馈:f-pc-1、f-pc-2 共享旧 issue i-pc-1,f-pc-3 两行、不点 node;f-pc-1 带
     逐天判断。之后写一批旧反馈标准化(第 2 批:三条换成新写法,原话不变),标准化之后用户又在页面上把 f-pc-3 第 2 行
     改了字(第 3 批)。返回那一批的批次名与账本里记它的那一行。"""
-    from path2_web.annotation import ledger as L
+    from path2_web.annotation import ledger_legacy as L
     _save(env, _fb("f-pc-1", "AAA", D[20], note="放量太久", nodes=["bo"], issue="i-pc-1"),
           _fb("f-pc-2", "AAA", D[30], note="放量太久", nodes=["bo"], issue="i-pc-1"),
           _fb("f-pc-3", "AAA", D[40], note="阴跌\n回吐太多"))

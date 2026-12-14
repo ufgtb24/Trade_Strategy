@@ -37,7 +37,11 @@ mapping 随 app 进 git,不进标注文件:标注文件只由工具写,会话不
   的 clause_id,同名 where 挂在几个 node 上时各写各的)。不写数字(实测值、门槛),说明里只给类别。
 
 会话段(可选,顶层键 session):会话的账本,由会话经 path2_web/annotation/ledger.py 写(它要求会话段是文件里最后
-一个顶层键),后端原样带给前端(纯投影,同 notes)。
+一个顶层键),后端原样带给前端(纯投影,同 notes)。有两种格式:
+- 新格式(有 format 键):只存现在的值,形状、取值和形状检查都在 path2_web/annotation/ledger.py 的模块说明与
+  shape_problems,本模块只把检查转给它;
+- 旧格式(没有 format 键):下面这四块。读的人要「现在的值」(逐天判断、原因标签)时一律经 ledger.read_session,两种
+  格式都读成新形状。
 
     session:
       snapshot:                 # 每轮开头定格
@@ -195,7 +199,11 @@ def _verdicts_problem_bi(verdicts) -> dict | None:
 
 
 def _session_problem_bi(session) -> dict | None:
-    """会话段的形状问题(两版 bi,英文版即原来的一句英文);形状对时返回 None。规则见模块说明「会话段」。"""
+    """会话段的形状问题(两版 bi,英文版即原来的一句英文);形状对时返回 None。规则见模块说明「会话段」:新格式
+    (有 format 键)转给 path2_web/annotation/ledger.py 的 shape_problem_bi。"""
+    if isinstance(session, dict) and "format" in session:
+        from path2_web.annotation.ledger import shape_problem_bi
+        return shape_problem_bi(session)
     if not isinstance(session, dict) or not set(session) <= _SESSION_KEYS:
         return bi("session must be a mapping with keys snapshot / conditions / tags / verdicts",
                   "session 要写成键值表，键只能是 snapshot / conditions / tags / verdicts")
