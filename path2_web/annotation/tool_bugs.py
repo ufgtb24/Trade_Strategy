@@ -12,22 +12,24 @@
 - said:他说的——照字面记,不核原话(他就是原话的出处);修的时候排在前面(open_entries)。
 - moved_out:annotation-round 把一处挪出这一轮——带那一处的键(place,同一处第二次被挪出去时按它认)和
   为什么挪(reason)。
-- found:找毛病代理找出来的——过凭据关:每段引文都要在给定的对话记录里逐字找到(verbatim.check_quote;
+- spotted:找毛病代理找出来的——过凭据关:每段引文都要在给定的对话记录里逐字找到(verbatim.check_quote;
   原话在他打的字里找,报错在工具输出里找),还要写明让他多花了什么(cost);找到的位置随条目存下,以后不重核
   (对话记录会被清理)。防:凭空反思出泛泛的建议、修一次加一条规则。
 
 每条的字段
     {schema, id, source, machine, created, round, step,
-     quotes: [{kind: words | error, text, found?: [位置]}],   # 原话或报错;found 只在 source=found 时有
+     quotes: [{kind: words | error, text, locations?: [位置]}],   # 原话或报错;locations 只在 spotted 时有
      moved_out, place, reason, cost, category, status, summary, tier,
      history: [{at, machine, status, note}]}
 - round、step:哪一轮哪一步(写的人自己写,如「new_step/2026-12-11-1」「第 2 步」「两轮之间」);
 - cost:让他多花了什么(多问一题、多读一段、多懂一个机制);category:像哪一类;
-- summary、tier:修的模块写——给他看的一句话,与档(TIERS:direct 直接修、tell 下一轮开头先告诉他会变什么、
-  ask 攒成题问他);
+- summary、tier:修的模块写——给他看的一句话,与档(TIERS:direct 直接修、notice 下一轮开头先告诉他会变什么、
+  question 攒成题问他);
 - status 只取 STATUSES:recorded 记下 → fixed 修好等他点头 → declined 他说不要 / asked 改成问他 /
-  unfixable 修不了 / not_bug 不是毛病;修不了、不是毛病必须带说明(为什么)。每次改状态在 history 末尾追加一条
+  unfixable 修不了 / unfounded 不是毛病;修不了、不是毛病必须带说明(为什么)。每次改状态在 history 末尾追加一条
   (时刻、机器、新状态、说明),修的模块据此认「连着两次修不了」。
+- 没修完的(open_entries):recorded 与 unfixable——修不了的下一次修的运行再试一次,连着两次修不了由修的模块
+  改成 asked,它就不再算没修完。
 - 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
   ids_in_message 解析);一台机器认不认生效,看它自己的工作分支上有没有这样的提交、且没被 `git revert` 撤掉
   (effective_ids)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
@@ -59,14 +61,15 @@ DIR_NAME = "_tool_bugs"
 SUFFIX = ".bug"
 TRAILER_KEY = "Tool-Bug"
 
-SAID, MOVED_OUT, FOUND = "said", "moved_out", "found"
-SOURCES = (SAID, MOVED_OUT, FOUND)
+SAID, MOVED_OUT, SPOTTED = "said", "moved_out", "spotted"
+SOURCES = (SAID, MOVED_OUT, SPOTTED)
 
-RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, NOT_BUG = (
-    "recorded", "fixed", "declined", "asked", "unfixable", "not_bug")
-STATUSES = (RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, NOT_BUG)
-NEEDS_NOTE = (UNFIXABLE, NOT_BUG)
-TIERS = ("direct", "tell", "ask")
+RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED = (
+    "recorded", "fixed", "declined", "asked", "unfixable", "unfounded")
+STATUSES = (RECORDED, FIXED, DECLINED, ASKED, UNFIXABLE, UNFOUNDED)
+NEEDS_NOTE = (UNFIXABLE, UNFOUNDED)
+OPEN = (RECORDED, UNFIXABLE)
+TIERS = ("direct", "notice", "question")
 
 _ID_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
@@ -139,7 +142,7 @@ def record_moved_out(rounds_dir: Path, *, rnd: str, step: str, place: str, reaso
                       place=place, reason=reason, cost=cost, category=category)
 
 
-def record_found(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterable[Path], cost: str, machine: str,
+def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterable[Path], cost: str, machine: str,
                  quotes: Iterable[str] = (), errors: Iterable[str] = (), category: str | None = None,
                  now: dt.datetime | None = None) -> dict:
     """记一条找毛病代理找出来的,先过凭据关:每段引文都在 transcripts 里逐字找到、写明了让他多花了什么。
@@ -154,12 +157,12 @@ def record_found(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterable
             continue
         c = verbatim.check_quote(files, q["text"], q["kind"])
         if c.found:
-            q["found"] = [loc.to_dict() for loc in c.locations]
+            q["locations"] = [loc.to_dict() for loc in c.locations]
         else:
-            reasons.append(f"「{_short(q['text'])}」{c.problem}")
+            reasons.append(f"「{clip(q['text'])}」{c.problem}")
     if reasons:
         raise Refused(reasons)
-    return _write_new(rounds_dir, machine, now, source=FOUND, round=rnd, step=step, quotes=qs, moved_out=False,
+    return _write_new(rounds_dir, machine, now, source=SPOTTED, round=rnd, step=step, quotes=qs, moved_out=False,
                       cost=cost, category=category)
 
 
@@ -223,8 +226,8 @@ def get(rounds_dir: Path, bug_id: str) -> dict:
 
 
 def open_entries(entries: Iterable[dict]) -> list[dict]:
-    """没修完的(状态还是 recorded):他说的排在前面,其余按编号。"""
-    left = [e for e in entries if e["status"] == RECORDED]
+    """没修完的(状态是 OPEN 之一):他说的排在前面,其余按编号。"""
+    left = [e for e in entries if e["status"] in OPEN]
     return sorted(left, key=lambda e: (e["source"] != SAID, e["id"]))
 
 
@@ -338,6 +341,7 @@ def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields
 
 
 def _replace(path: Path, entry: dict) -> None:
+    """改写一条:先写隐藏的临时文件,再原子改名替换正式文件。"""
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     tmp.write_text(_dump(entry), encoding="utf-8")
     os.replace(tmp, path)
@@ -364,6 +368,7 @@ def _load(path: Path) -> dict:
 
 
 def _shape_problems(e, stem: str) -> list[str]:
+    """一条读出来的 JSON 哪里不合格式(stem 是文件名去掉扩展名);空列表即合格。格式版本比代码新时只报这一条。"""
     if not isinstance(e, dict):
         return ["顶层不是对象"]
     if isinstance(e.get("schema"), int) and e["schema"] > SCHEMA:
@@ -397,7 +402,7 @@ def _shape_problems(e, stem: str) -> list[str]:
     if not isinstance(qs, list) or not qs or not all(
             isinstance(q, dict) and q.get("kind") in verbatim.SCOPES and isinstance(q.get("text"), str) for q in qs):
         out.append("quotes 要是非空列表,每段带 kind(words / error)与 text")
-    elif e["source"] == FOUND and not all(isinstance(q.get("found"), list) and q["found"] for q in qs):
+    elif e["source"] == SPOTTED and not all(isinstance(q.get("locations"), list) and q["locations"] for q in qs):
         out.append("找毛病代理记的条目,每段引文都要带找到的位置")
     h = e["history"]
     if not isinstance(h, list) or not h or not all(isinstance(x, dict) and x.get("status") in STATUSES for x in h):
@@ -420,6 +425,7 @@ def _dump(entry: dict) -> str:
     return json.dumps(entry, ensure_ascii=False, indent=1) + "\n"
 
 
-def _short(text: str, n: int = 40) -> str:
+def clip(text: str, n: int = 40) -> str:
+    """引文压成一行、过长截断:拒绝原因、命令行的列表与回执里用。"""
     t = " ".join(text.split())
     return t if len(t) <= n else t[:n] + "…"

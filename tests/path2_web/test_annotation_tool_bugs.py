@@ -52,10 +52,10 @@ def _said(rounds, **kw):
     return tb.record_said(rounds, **{**args, **kw})
 
 
-def _found(rounds, **kw):
+def _spotted(rounds, **kw):
     args = dict(rnd="new_step/2026-12-11-1", step="答题", transcripts=[TRANSCRIPT], quotes=[UNJUDGED],
                 cost="多懂一个词", machine="pc", now=T0)
-    return tb.record_found(rounds, **{**args, **kw})
+    return tb.record_spotted(rounds, **{**args, **kw})
 
 
 def _moved(rounds, **kw):
@@ -73,9 +73,9 @@ def _files(rounds) -> list[str]:
 
 def test_three_sources_each_recorded_with_all_fields(tmp_path):
     said, moved = _said(tmp_path), _moved(tmp_path)
-    found = _found(tmp_path, machine="upc")
+    spotted = _spotted(tmp_path, machine="upc")
     r = tb.read(tmp_path)
-    assert r.problems == [] and [e["id"] for e in r.entries] == sorted([said["id"], moved["id"], found["id"]])
+    assert r.problems == [] and [e["id"] for e in r.entries] == sorted([said["id"], moved["id"], spotted["id"]])
     for e in r.entries:
         assert set(e) == set(tb._KEYS)
         assert e["status"] == tb.RECORDED and e["history"][0]["status"] == tb.RECORDED
@@ -85,10 +85,10 @@ def test_three_sources_each_recorded_with_all_fields(tmp_path):
     assert (by["moved_out"]["moved_out"], by["moved_out"]["place"], by["moved_out"]["reason"]) == (
         True, "feedback:f-pc-92", "检查把暂时利空判成毛病还在")
     assert by["moved_out"]["quotes"] == [{"kind": "error", "text": "判成 still_buying"}]
-    [q] = by["found"]["quotes"]
-    assert q["found"][0]["line"] == 5 and q["found"][0]["where"] == "message"
-    assert by["found"]["cost"] == "多懂一个词" and by["found"]["machine"] == "upc"
-    assert found["id"].startswith("upc-20261214T030405.678Z")
+    [q] = by["spotted"]["quotes"]
+    assert q["locations"][0]["line"] == 5 and q["locations"][0]["part"] == "message"
+    assert by["spotted"]["cost"] == "多懂一个词" and by["spotted"]["machine"] == "upc"
+    assert spotted["id"] == "upc-20261214T030405.678Z"
 
 
 def test_said_is_taken_literally_without_a_transcript(tmp_path):
@@ -117,14 +117,14 @@ def test_moved_out_needs_place_and_reason(tmp_path):
 
 def test_gate_passes_verbatim_quote(tmp_path):
     """放:「还没评的日子」是啥意思？前面并没有说明——原话找得到,代价是多懂一个词。"""
-    e = _found(tmp_path)
-    assert e["quotes"][0]["found"][0]["transcript"] == str(TRANSCRIPT.resolve())
+    e = _spotted(tmp_path)
+    assert e["quotes"][0]["locations"][0]["transcript"] == str(TRANSCRIPT.resolve())
 
 
 def test_gate_one_entry_carries_every_quote(tmp_path):
     """放:同一件事问了好几次,记成一条、带上每处原话,每处都核。"""
-    e = _found(tmp_path, quotes=[UNJUDGED, "现在需要我干啥"], cost="同一件事问了两次")
-    assert [q["found"][0]["line"] for q in e["quotes"]] == [5, 2]
+    e = _spotted(tmp_path, quotes=[UNJUDGED, "现在需要我干啥"], cost="同一件事问了两次")
+    assert [q["locations"][0]["line"] for q in e["quotes"]] == [5, 2]
     assert len(tb.read(tmp_path).entries) == 1
 
 
@@ -135,7 +135,7 @@ def test_gate_one_entry_carries_every_quote(tmp_path):
 ])
 def test_gate_rejects_quote_not_found_verbatim(tmp_path, quote):
     with pytest.raises(tb.Refused) as e:
-        _found(tmp_path, quotes=[quote])
+        _spotted(tmp_path, quotes=[quote])
     assert e.value.reasons == [f"「{quote}」在对话记录的他的原话里逐字找不到这段引文"]
     assert _files(tmp_path) == []
 
@@ -143,7 +143,7 @@ def test_gate_rejects_quote_not_found_verbatim(tmp_path, quote):
 def test_gate_rejects_vague_entry_without_cost(tmp_path):
     """拦:「报告可以写得更简洁」——指不出他在哪句话、多花了什么:原因一起报,一条也不写。"""
     with pytest.raises(tb.Refused) as e:
-        _found(tmp_path, quotes=["报告可以写得更简洁", UNJUDGED], cost="")
+        _spotted(tmp_path, quotes=["报告可以写得更简洁", UNJUDGED], cost="")
     assert e.value.reasons == ["缺让他多花了什么(cost)",
                                "「报告可以写得更简洁」在对话记录的他的原话里逐字找不到这段引文"]
     assert _files(tmp_path) == []
@@ -151,18 +151,18 @@ def test_gate_rejects_vague_entry_without_cost(tmp_path):
 
 def test_gate_needs_a_transcript_and_reads_errors_from_tool_output(tmp_path):
     with pytest.raises(tb.Refused) as e:
-        _found(tmp_path, transcripts=[])
+        _spotted(tmp_path, transcripts=[])
     assert e.value.reasons == ["没给对话记录:找毛病代理记的每段引文都要在对话记录里逐字找得到"]
-    e = _found(tmp_path, quotes=[], errors=["ls: cannot access '.claude/agents'"], cost="多等一轮")
-    assert e["quotes"][0]["kind"] == verbatim.ERROR and e["quotes"][0]["found"][0]["where"] == "tool_output"
+    e = _spotted(tmp_path, quotes=[], errors=["ls: cannot access '.claude/agents'"], cost="多等一轮")
+    assert e["quotes"][0]["kind"] == verbatim.ERROR and e["quotes"][0]["locations"][0]["part"] == "tool_output"
 
 
 # ---------------------------------------------------------------- 状态
 
 def test_status_only_takes_listed_values_and_keeps_history(tmp_path):
-    bug = _found(tmp_path)["id"]
+    bug = _spotted(tmp_path)["id"]
     for status, note, reason in [("done", None, "状态只能是"), ("unfixable", None, "改成 unfixable 要带说明"),
-                                 ("not_bug", "  ", "改成 not_bug 要带说明"), (None, "只有说明", "说明跟着状态写")]:
+                                 ("unfounded", "  ", "改成 unfounded 要带说明"), (None, "只有说明", "说明跟着状态写")]:
         with pytest.raises(tb.Refused) as e:
             tb.update(tmp_path, bug, machine="pc", status=status, note=note)
         assert any(r.startswith(reason) for r in e.value.reasons)
@@ -176,9 +176,9 @@ def test_status_only_takes_listed_values_and_keeps_history(tmp_path):
     tb.update(tmp_path, bug, machine="pc", status="unfixable", note="钩子拦下了", now=t1)
     tb.update(tmp_path, bug, machine="upc", status="unfixable", note="又一次", now=t1)
     e = tb.update(tmp_path, bug, machine="pc", status="fixed", summary="以后给你看的字里不会再有内部词",
-                  tier="tell", category="内部词")
+                  tier="notice", category="内部词")
     assert e["status"] == "fixed" and (e["summary"], e["tier"], e["category"]) == (
-        "以后给你看的字里不会再有内部词", "tell", "内部词")
+        "以后给你看的字里不会再有内部词", "notice", "内部词")
     assert [(h["status"], h["machine"], h["note"]) for h in e["history"]] == [
         ("recorded", "pc", None), ("unfixable", "pc", "钩子拦下了"), ("unfixable", "upc", "又一次"),
         ("fixed", "pc", None)]
@@ -194,12 +194,16 @@ def test_update_unknown_or_malformed_id(tmp_path):
 
 
 def test_open_entries_put_his_words_first(tmp_path):
+    """没修完的 = 记下还没修的 + 修不了一次、下次再试的;他说的排前面。"""
     moved = _moved(tmp_path, now=T0)
-    found = _found(tmp_path, now=T0 + dt.timedelta(seconds=1))
+    spotted = _spotted(tmp_path, now=T0 + dt.timedelta(seconds=1))
     said = _said(tmp_path, now=T0 + dt.timedelta(seconds=2))
     done = _said(tmp_path, now=T0 + dt.timedelta(seconds=3))
-    tb.update(tmp_path, done["id"], machine="pc", status="not_bug", note="会话判错了")
-    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], moved["id"], found["id"]]
+    tb.update(tmp_path, done["id"], machine="pc", status="unfounded", note="会话判错了")
+    tb.update(tmp_path, moved["id"], machine="pc", status="unfixable", note="钩子拦下了")
+    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], moved["id"], spotted["id"]]
+    tb.update(tmp_path, moved["id"], machine="pc", status="asked", note="连着两次修不了,改成问他")
+    assert [e["id"] for e in tb.open_entries(tb.read(tmp_path).entries)] == [said["id"], spotted["id"]]
 
 
 # ---------------------------------------------------------------- 写坏的文件、两台同时写
@@ -220,7 +224,7 @@ def test_broken_files_are_reported_without_hiding_the_rest(tmp_path):
     assert [e["id"] for e in r.entries] == [good["id"]]
     assert r.problems == [
         "pc-20261214T000000.001Z.bug：读不出(JSONDecodeError),可能只写了一半",
-        "pc-20261214T000000.002Z.bug：状态不在 ('recorded', 'fixed', 'declined', 'asked', 'unfixable', 'not_bug') "
+        "pc-20261214T000000.002Z.bug：状态不在 ('recorded', 'fixed', 'declined', 'asked', 'unfixable', 'unfounded') "
         "里:'merged';status 和 history 最后一条对不上",
         "pc-20261214T000000.003Z.bug：格式版本 2 比这份代码认得的 1 新,先更新代码再读",
         f"{good['id']}.sync-conflict-20261214-120000-ABCDEFG.bug：Syncthing 冲突副本(两台机器同时改了同一条)",
@@ -332,7 +336,7 @@ def test_cli_round_trip(tmp_path, repo, capsys):
     base = ["--rounds-dir", str(tmp_path / "rounds"), "--repo", str(repo)]
     assert cli.main(["said", *base, "--round", "r", "--step", "s", "--quote", "deny / add 是啥意思"]) == 0
     bug = capsys.readouterr().out.split("记下：")[1].split()[0]
-    assert cli.main(["found", *base, "--round", "r", "--step", "s", "--transcript", str(TRANSCRIPT),
+    assert cli.main(["spotted", *base, "--round", "r", "--step", "s", "--transcript", str(TRANSCRIPT),
                      "--quote", "报告可以写得更简洁"]) == 1
     out = capsys.readouterr().out
     assert out.startswith("没记：\n- 缺让他多花了什么(cost)\n- 「报告可以写得更简洁」")

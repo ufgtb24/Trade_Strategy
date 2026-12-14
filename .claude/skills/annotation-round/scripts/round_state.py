@@ -144,8 +144,8 @@ def overview(cfg: dict, apps_pkg: str, rounds_dir: Path, reg=None) -> str:
                 if p in snapped else ""))
             continue
         out += [_round_line(p, f) for f in files]
-    from path2_web.annotation.tool_bugs import DIR_NAME as bugs   # 毛病记录的目录,不是哪个 pattern 的各轮
-    gone = sorted(d for d in rounds_dir.iterdir() if d.is_dir() and d.name not in patterns and d.name != bugs) \
+    from path2_web.annotation.tool_bugs import DIR_NAME as BUGS_DIR   # 毛病记录的目录,不是哪个 pattern 的各轮
+    gone = sorted(d for d in rounds_dir.iterdir() if d.is_dir() and d.name not in (*patterns, BUGS_DIR)) \
         if rounds_dir.is_dir() else []
     for d in gone:
         out.append(f"- 注意: 各轮目录里有 {d.name},标注里却没有叫这个名字的 pattern(pattern 改过名?):")

@@ -1,11 +1,13 @@
 """逐字找原话:在 Claude Code 的对话记录(.jsonl)里找用户的一段原话,或工具输出里的一段报错,报出找到的位置。
 
-防什么:会话或代理把自己的转述、凭空想出的话当成用户说的记下来。毛病记录的凭据关(tool_bugs)与写定义时的出处
-核对共用这一个判断,两处的尺度因此一样。
+防什么:会话或代理把自己的转述、凭空想出的话当成用户说的记下来。毛病记录的凭据关(tool_bugs)用它;别处要按同一
+尺度核原话时也调 check_quote,或先把两边都过一遍 squeeze 再比。
 
 算哪些字(scope)
 - WORDS(原话):用户自己打的字——
   - type=user、origin.kind=human 的消息里的文字(含斜杠命令带的参数);
+  - 会话正忙时他打的字:排队消息(type=attachment、attachment.type=queued_command、origin.kind=human、不是 isMeta),
+    这种话之后不再另记一条消息;
   - 选择题(AskUserQuestion)作答里他自己打的字:答案不是任何一个选项标签(多选时也不是几个标签用「, 」连起来)
     的那种,以及作答附的 notes。
   不算:skill 展开、system-reminder 这类注入(isMeta)、队友消息、任务通知、上下文压缩后的摘要(它会复述他的话,
@@ -37,14 +39,15 @@ _SPACE = re.compile(r"\s+")
 
 @dataclass(frozen=True)
 class Location:
-    """找到的一处:对话记录文件、会话编号、第几行(从 1 数)、那一条的 uuid 与时刻,以及是哪种文字
-    (message = 他发的消息、answer = 选择题里他打的字、tool_output = 工具输出)。"""
+    """找到的一处:对话记录文件、会话编号、第几行(从 1 数)、那一条的 uuid 与时刻,以及是那一条里的哪部分字
+    (part:message = 他发的消息、queued = 会话正忙时他打的排队消息、answer = 选择题里他打的字、
+    tool_output = 工具输出)。"""
     transcript: str
     session: str | None
     line: int
     uuid: str | None
     timestamp: str | None
-    where: str
+    part: str
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -68,12 +71,6 @@ def squeeze(text: str) -> str:
     return _SPACE.sub("", text)
 
 
-def contains(haystack: str, quote: str) -> bool:
-    """quote 去掉空白后不空,且是 haystack 去掉空白后的连续子串。别处(如标注里的字)要用同一尺度比时调它。"""
-    q = squeeze(quote)
-    return bool(q) and q in squeeze(haystack)
-
-
 def texts(transcript: Path, scope: str = WORDS) -> Iterator[tuple[Location, str]]:
     """对话记录里属于 scope 的每一段文字,连同位置。文件读不到 → OSError。"""
     if scope not in SCOPES:
@@ -85,12 +82,12 @@ def texts(transcript: Path, scope: str = WORDS) -> Iterator[tuple[Location, str]
                 entry = json.loads(raw)
             except ValueError:
                 continue
-            if not isinstance(entry, dict) or entry.get("type") != "user":
+            if not isinstance(entry, dict):
                 continue
-            for where, text in _entry_texts(entry, scope):
+            for part, text in _entry_texts(entry, scope):
                 if text:
                     yield Location(str(path), entry.get("sessionId"), no, entry.get("uuid"),
-                                   entry.get("timestamp"), where), text
+                                   entry.get("timestamp"), part), text
 
 
 def check_quote(transcripts: Iterable[Path], quote: str, scope: str = WORDS) -> QuoteCheck:
@@ -124,7 +121,15 @@ def check_quote(transcripts: Iterable[Path], quote: str, scope: str = WORDS) -> 
 
 
 def _entry_texts(entry: dict, scope: str) -> Iterator[tuple[str, str]]:
-    """一条 type=user 记录里属于 scope 的文字:(哪种, 文字)。"""
+    """一条记录里属于 scope 的文字:(哪部分, 文字)。"""
+    if entry.get("type") == "attachment":
+        a = entry.get("attachment")
+        if (scope == WORDS and isinstance(a, dict) and a.get("type") == "queued_command" and not a.get("isMeta")
+                and (a.get("origin") or {}).get("kind") == "human" and isinstance(a.get("prompt"), str)):
+            yield "queued", a["prompt"]
+        return
+    if entry.get("type") != "user":
+        return
     content = (entry.get("message") or {}).get("content")
     blocks = [{"type": "text", "text": content}] if isinstance(content, str) else content or []
     if scope == ERROR:
