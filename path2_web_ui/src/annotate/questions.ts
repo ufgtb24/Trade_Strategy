@@ -3,42 +3,74 @@
  * 不碰网络和界面;状态在 stores/questions.ts,界面在 components/QuestionList.vue。
  *
  * 题只经会话侧脚本写进轮次目录,后端 GET /questions 原样投影(格式见后端 path2_web/annotation/questions.py,接口,
- * 改要先问用户)。回答由页面写进标注(格式见后端 store.py「题带出的作答」「回答记录」):
+ * 改要先问用户)。题型两类:buy(该不该买,贴着 app 的一个买点日)和选择题(CHOICE_TYPES,字段相同、type 只说来源:
+ * 一句关于哪件事 topic、题干 text、两三个白话选项 options、推荐的选项键 recommendation,可贴着一张图也可不带)。
+ * 回答由页面写进标注(格式见后端 store.py「题带出的作答」「回答记录」):
  * - yes / no(该不该买):一条反馈这种记录,source 为 asked、question 为题号、answer 为 pos / neg;yes 是题问的那一天
  *   (point);no 是他点的这一天(point)或这一族(family);other(题带了 about 时才有)也是 no,另带 other,必须附话;
  *   附的一句存在 note。和他自己挑的反馈一样带 reference(这天或这一族在买的 hit 的基准 event 起止),所以只有当前 app
  *   在题问的那天买时才答得了 yes / no / other;
+ * - 选择题点了一个选项:一条回答记录(kind reply),value 为 choice、option 为选项键(a / b / c,题里第几个),附的一句
+ *   存在 note;不看当前 app 买不买,任何时候都能答;
  * - drop(不问了)/ later(先放着):一条回答记录(kind reply),附的一句存在 note;任何时候都能答;
  * - 一道题只留一个作答:标注里有这道题的作答(题带出的作答或回答记录),它就不再摆着(answeredKeys,和会话读回同一个
  *   判法,后端 questions.answers)。
  * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
- * 他没标过的买点(unannotated)的题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个。
+ * 他没标过的买点(unannotated)的题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题都带)。
  */
 import { buyDaysOf } from '../render/fold'
 import { referenceSpans } from './feedback'
-import { idSeq, type AnnFeedback, type AnnReply, type AnnState, type FeedbackReference, type ReplyValue } from './model'
+import {
+  OPTION_KEYS, idSeq, type AnnFeedback, type AnnReply, type AnnState, type FeedbackReference, type OptionKey,
+} from './model'
 import type { EventDict, HitDict } from '../types'
 
-/** 一道题(后端 questions.py「一道题的字段」;现在只有 buy 一种题型)。 */
-export interface Question {
+/** 选择题的来源(后端 questions.CHOICE_TYPES,各是什么见那里的模块说明「选择题」)。 */
+export const CHOICE_TYPES = ['reading', 'supersession', 'granularity', 'placement', 'cap', 'collision', 'orphan',
+                             'escalation', 'deferral', 'fix', 'chat'] as const
+export type ChoiceType = typeof CHOICE_TYPES[number]
+
+/** 各题型共有的字段(后端 questions.py「一道题的字段」)。 */
+interface QuestionBase {
   schema: number
   id: string
   pattern: string
-  type: 'buy'
   created: string
   machine: string
   rank: number
   round?: string
   text?: string
+}
+/** 该不该买:问 symbol 这只股票 date 这天(app 的一个买点日)该不该买。 */
+export interface BuyQuestion extends QuestionBase {
+  type: 'buy'
   symbol: string
   date: string
   unannotated: boolean
   about?: string
   recommendation?: 'yes' | 'no'
 }
+/** 选择题:topic 关于哪件事、text 题干、options 两三个选项(键依次 a、b、c)、recommendation 推荐的选项键;
+ *  symbol、date 两个都带(贴着那张图)或都不带。 */
+export interface ChoiceQuestion extends QuestionBase {
+  type: ChoiceType
+  topic: string
+  text: string
+  options: string[]
+  recommendation: OptionKey
+  symbol?: string
+  date?: string
+}
+export type Question = BuyQuestion | ChoiceQuestion
 
-/** 页面上的五种答法。 */
-export type QuestionChoice = 'yes' | 'no' | 'other' | 'drop' | 'later'
+export const isChoice = (q: Question): q is ChoiceQuestion => q.type !== 'buy'
+/** 题贴着的那张图;不带图的选择题为 null。 */
+export const chartOf = (q: Question): { symbol: string; date: string } | null =>
+  q.symbol !== undefined && q.date !== undefined ? { symbol: q.symbol, date: q.date } : null
+
+/** 页面上的答法:yes / no / other(该不该买)、option(选择题点了一个选项,点的哪个在草稿的 option;存成回答记录的
+ *  value choice)、drop / later。 */
+export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'drop' | 'later'
 /** 答 no / other 时的范围。 */
 export type QuestionScope = 'point' | 'family'
 
@@ -67,16 +99,28 @@ export function openQuestions(questions: readonly Question[], state: AnnState | 
     || idSeq(a.id) - idSeq(b.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
 
-/** 答法按钮的先后:yes、no(带了 about 再加 other);带了推荐(且不是没标过的买点)时推荐的那个排第一。 */
-export function choiceOrder(q: Question): ('yes' | 'no' | 'other')[] {
+/** 该不该买的答法按钮的先后:yes、no(带了 about 再加 other);带了推荐(且不是没标过的买点)时推荐的那个排第一。 */
+export function choiceOrder(q: BuyQuestion): ('yes' | 'no' | 'other')[] {
   const base: ('yes' | 'no' | 'other')[] = q.about ? ['yes', 'no', 'other'] : ['yes', 'no']
   const rec = shownRecommendation(q)
   return rec ? [rec, ...base.filter(c => c !== rec)] : base
 }
 
-/** 页面上显示的推荐:没标过的买点的题一律不显示。 */
-export function shownRecommendation(q: Question): 'yes' | 'no' | null {
+/** 该不该买的题页面上显示的推荐:没标过的买点的题一律不显示。 */
+export function shownRecommendation(q: BuyQuestion): 'yes' | 'no' | null {
   return q.unannotated ? null : q.recommendation ?? null
+}
+
+/** 选择题的选项按钮的先后:推荐的排第一,其余照题里的先后。 */
+export function optionOrder(q: ChoiceQuestion): { key: OptionKey; text: string }[] {
+  const all = q.options.map((text, i) => ({ key: OPTION_KEYS[i], text }))
+  return [...all.filter(o => o.key === q.recommendation), ...all.filter(o => o.key !== q.recommendation)]
+}
+
+/** 选择题里键为 key 的那个选项的原文(题里没有为 null)。 */
+export function optionText(q: ChoiceQuestion, key: OptionKey | null | undefined): string | null {
+  const i = key ? OPTION_KEYS.indexOf(key) : -1
+  return i >= 0 && i < q.options.length ? q.options[i] : null
 }
 
 /** 题问的那天在当前 app 下:这一天(point)、这一族(family)的范围与基准 event 起止;那天不买时 point 为 null,
@@ -108,16 +152,19 @@ export function buyRanges(hits: readonly HitDict[], events: readonly EventDict[]
   return { point, family }
 }
 
-/** 一次作答的草稿:点了哪个答法、范围、附的一句。 */
-export interface AnswerDraft { choice: QuestionChoice | null; scope: QuestionScope | null; note: string }
+/** 一次作答的草稿:点了哪个答法、选择题点的哪个选项(其余为 null)、范围、附的一句。 */
+export interface AnswerDraft {
+  choice: QuestionChoice | null; option: OptionKey | null; scope: QuestionScope | null; note: string
+}
 
-/** 存不了的原因:choice 没点答法;scope 答 no / other 没点这一天 / 这一族;note 答 other 没写是什么毛病;
- *  not_bought 当前 app 不在题问的那天买(或这张图还没在 compare 里打开),答不了 yes / no / other;
- *  no_family 点了这一族、却取不出这一族。 */
+/** 存不了的原因:choice 没点答法(选择题没点选项);scope 答 no / other 没点这一天 / 这一族;note 答 other 没写是
+ *  什么毛病;not_bought 当前 app 不在题问的那天买(或这张图还没在 compare 里打开),答不了 yes / no / other;
+ *  no_family 点了这一族、却取不出这一族。选择题的选项、drop、later 不看图,点了就存得了。 */
 export type AnswerProblem = 'choice' | 'scope' | 'note' | 'not_bought' | 'no_family'
 
 export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): AnswerProblem[] {
   if (d.choice === null) return ['choice']
+  if (d.choice === 'option') return d.option ? [] : ['choice']
   if (d.choice === 'drop' || d.choice === 'later') return []
   const out: AnswerProblem[] = []
   if (!ranges?.point) out.push('not_bought')
@@ -131,7 +178,7 @@ export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): Answer
 
 /** 题带出的作答(yes / no / other;条件已满足时调用):状态里的反馈形状(不带 symbol,存时经 feedbackValue 带上)。
  *  附的一句去掉首尾空白,空的不带。 */
-export function askedFeedback(q: Question, d: AnswerDraft, ranges: BuyRanges,
+export function askedFeedback(q: BuyQuestion, d: AnswerDraft, ranges: BuyRanges,
                               origin: { id: string; app_id: string; app_ver: string }): AnnFeedback {
   const fam = d.choice !== 'yes' && d.scope === 'family' ? ranges.family! : null
   const range = fam ?? ranges.point!
@@ -147,10 +194,12 @@ export function askedFeedback(q: Question, d: AnswerDraft, ranges: BuyRanges,
   return fb
 }
 
-/** 回答记录(drop / later)的值。 */
+/** 回答记录(选择题的选项 / drop / later;条件已满足时调用)的值。 */
 export function replyOf(q: Question, d: AnswerDraft, id: string): AnnReply {
-  const r: AnnReply = { id, pattern: q.pattern, question: q.id, value: d.choice as ReplyValue }
+  const value = d.choice === 'option' ? 'choice' : d.choice === 'drop' ? 'drop' : 'later'
+  const r: AnnReply = { id, pattern: q.pattern, question: q.id, value }
   const note = d.note.trim()
   if (note) r.note = note
+  if (value === 'choice') r.option = d.option!
   return r
 }

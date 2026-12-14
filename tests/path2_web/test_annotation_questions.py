@@ -7,7 +7,10 @@
 - 读题:按 rank、摆题时刻、题号排;读不出、题型或格式版本这份代码不认识、文件名与内容对不上的逐个报进 problems,
   不妨碍读其余题;读全部 pattern 时不进下划线打头的目录(毛病记录);
 - 回答:页面写进标注的作答(asked 反馈、reply 回答记录)读成每道题一个现在的作答,带取值、范围、附的话、时刻(到秒)
-  与机器名;两台机器各答一次的取时刻晚的、另一条列在 also;没作答的题就是还摆着的。
+  与机器名;两台机器各答一次的取时刻晚的、另一条列在 also;没作答的题就是还摆着的;
+- 选择题(票 06):每种来源都摆得出、字段相同,可带图可不带;两三个不重复的选项、推荐必有且是其中一个、图要么带全
+  要么不带、没有「该不该买」专有的字段;点了一个选项读回成 choice、带选项键与题里那个选项的原文;
+- 会话侧命令:摆两种题、列没答的、读回作答;每种题型都有中文名。
 """
 from __future__ import annotations
 
@@ -62,6 +65,51 @@ def test_place_writes_one_file_per_question(tmp_path):
     (_buy(id="q-pc-9"), "由摆题的脚本填"),
 ])
 def test_place_refuses_bad_questions(tmp_path, question, fragment):
+    with pytest.raises(Q.Refused) as e:
+        Q.place(tmp_path, "new_step", question, machine="pc")
+    assert any(fragment in r for r in e.value.reasons), e.value.reasons
+    assert not (tmp_path / "new_step").exists()
+
+
+def _choice(type_="reading", **extra) -> dict:
+    return {"type": type_, "topic": "你 11-17 说的「上方有前高」", "text": "前高按哪段看？",
+            "options": ["按阶跃冲高时看", "按之前的下跌横盘里看"], "recommendation": "a", **extra}
+
+
+@pytest.mark.parametrize("type_", Q.CHOICE_TYPES)
+def test_place_each_choice_type(tmp_path, type_):
+    """每种来源的选择题都摆得出、读得回,字段相同;不带图的只有题面,带图的多 symbol、date。"""
+    bare = Q.place(tmp_path, "new_step", _choice(type_), machine="pc", now=_at(10))
+    assert bare == {"schema": 1, "id": "q-pc-1", "pattern": "new_step", "type": type_,
+                    "created": "2026-12-14T10:00:00Z", "machine": "pc", "rank": 1, "text": "前高按哪段看？",
+                    "topic": "你 11-17 说的「上方有前高」", "options": ["按阶跃冲高时看", "按之前的下跌横盘里看"],
+                    "recommendation": "a"}
+    charted = Q.place(tmp_path, "new_step", _choice(type_, symbol="AAPL", date="2024-03-08", recommendation="c",
+                                                     options=["甲", "乙", "丙"]), machine="pc", now=_at(10))
+    assert (charted["symbol"], charted["date"], charted["options"]) == ("AAPL", "2024-03-08", ["甲", "乙", "丙"])
+    r = Q.read(tmp_path, "new_step")
+    assert r.problems == [] and [q["id"] for q in r.questions] == ["q-pc-1", "q-pc-2"]
+
+
+@pytest.mark.parametrize("question, fragment", [
+    (_choice(recommendation=None), "缺少 ['recommendation']"),
+    ({k: v for k, v in _choice().items() if k != "text"}, "缺少 ['text']"),
+    ({k: v for k, v in _choice().items() if k != "topic"}, "缺少 ['topic']"),
+    (_choice(options=["只有一个"]), "options 应为 2～3 个非空字符串"),
+    (_choice(options=["一", "二", "三", "四"]), "options 应为 2～3 个非空字符串"),
+    (_choice(options=["一", " "]), "options 应为 2～3 个非空字符串"),
+    (_choice(options="一,二"), "options 应为 2～3 个非空字符串"),
+    (_choice(options=["一样", "一样 "]), "两个一样的选项"),
+    (_choice(recommendation="c"), "recommendation 应为选项键 a / b 之一"),
+    (_choice(recommendation="yes"), "recommendation 应为选项键 a / b 之一"),
+    (_choice(symbol="AAPL"), "要么都带"),
+    (_choice(symbol="AAPL", date="2026-01-05"), "晚于训练段末日"),
+    (_choice(topic=" "), "topic 应为非空字符串"),
+    (_choice(unannotated=False), "多出 ['unannotated']"),
+    (_choice(about="阶跃放量够不够"), "多出 ['about']"),
+])
+def test_place_refuses_bad_choice_questions(tmp_path, question, fragment):
+    question = {k: v for k, v in question.items() if v is not None}
     with pytest.raises(Q.Refused) as e:
         Q.place(tmp_path, "new_step", question, machine="pc")
     assert any(fragment in r for r in e.value.reasons), e.value.reasons
@@ -134,6 +182,26 @@ def test_answers_read_back_from_annotations(tmp_path):
     assert Q.unanswered(qs, got) == [{"pattern": "new_step", "id": "q-pc-5"}]
 
 
+def test_choice_answer_reads_back_with_option_text(tmp_path):
+    """选择题点了一个选项:读回成 choice、带选项键与附话;给了题就带上题里那个选项的原文,题里没有这个选项(或没给题)
+    为 None;只有选择题的作答在 to_dict 里多出 option、option_text 两个键。"""
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    rounds = tmp_path / "rounds"
+    q = Q.place(rounds, "new_step", _choice("supersession"), machine="pc", now=_at(9))
+    q2 = Q.place(rounds, "new_step", _choice("cap"), machine="pc", now=_at(9))
+    store.append_batch(cfg, [_reply("r-pc-1", q["id"], "choice", option="b", note="横盘里那个前高才算"),
+                             _reply("r-pc-2", q2["id"], "choice", option="c")], now=_at(10, 1, 2))
+    got = Q.answers(store.read_annotations(cfg), Q.read(rounds, "new_step").questions)
+    assert got[("new_step", q["id"])].to_dict() == {
+        "value": "choice", "record": "r-pc-1", "kind": "reply", "at": "2026-12-14T10:01:02Z", "machine": "pc",
+        "note": "横盘里那个前高才算", "scope": None, "other": False, "symbol": None, "start": None, "end": None,
+        "also": [], "option": "b", "option_text": "按之前的下跌横盘里看"}
+    assert got[("new_step", q2["id"])].option_text is None                 # 两个选项的题没有 c
+    assert Q.answers(store.read_annotations(cfg))[("new_step", q["id"])].option_text is None
+
+
 def test_two_machines_answering_once_each_keeps_the_later(tmp_path):
     """两台机器同步前各答一次:取时刻晚的,另一条编号在 also。"""
     adir = tmp_path / "annotations"
@@ -192,3 +260,34 @@ def test_cli_place_open_answers(tmp_path, capsys):
     assert f"q-{me}-2  MSFT 2024-05-02  → 先放着  2026-12-14T10:06:00Z pc" in out
     assert cli.main(["open", "new_step", *base]) == 0
     assert "还没答的题 0 道" in capsys.readouterr().out
+
+
+def test_cli_choice_questions(tmp_path, capsys):
+    """选择题:摆一道不带图的、一道带图的 → open 列出题型中文名、题面、选项与推荐;页面写进「选了 b」→ answers 读回
+    选项键与原文;少了推荐以 1 退出;--unannotated 只给该不该买的题。每种题型命令里都有中文名。"""
+    from path2_web.config import load_config, machine_name
+    cli, me = _cli(), machine_name(load_config())
+    assert set(cli._TYPE_NAME) == set(Q.TYPES)
+    rounds, adir = tmp_path / "rounds", tmp_path / "annotations"
+    adir.mkdir()
+    base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
+    choice = ["--topic", "你 11-17 说的「上方有前高」", "--text", "前高按哪段看？",
+              "--option", "按阶跃冲高时看", "--option", "按之前的下跌横盘里看"]
+    assert cli.main(["place", "new_step", "--type", "reading", *choice, "--recommendation", "a", *base[:2]]) == 0
+    assert cli.main(["place", "new_step", "--type", "chat", *choice, "--recommendation", "b", "--symbol", "AAPL",
+                     "--date", "2024-03-08", "--rank", "2", *base[:2]]) == 0
+    out = capsys.readouterr().out
+    assert f"摆好了：q-{me}-1  读法  不带图  rank 1  关于「你 11-17 说的「上方有前高」」  「前高按哪段看？」  " \
+           "a「按阶跃冲高时看」（推荐）  b「按之前的下跌横盘里看」" in out
+    assert f"摆好了：q-{me}-2  会话里问过没答的  AAPL 2024-03-08  rank 2" in out
+    assert cli.main(["place", "new_step", "--type", "cap", *choice, *base[:2]]) == 1
+    assert cli.main(["place", "new_step", "--type", "cap", *choice, "--recommendation", "a", "--unannotated",
+                     *base[:2]]) == 1
+    assert capsys.readouterr().out.count("没摆：") == 2
+    store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
+                       [_reply("r-pc-1", f"q-{me}-1", "choice", option="b", note="横盘里")], now=_at(10, 5, 9))
+    assert cli.main(["answers", "new_step", *base]) == 0
+    assert f"q-{me}-1  读法  不带图  → 选了 b「按之前的下跌横盘里看」  附话「横盘里」  2026-12-14T10:05:09Z pc" \
+        in capsys.readouterr().out
+    assert cli.main(["open", "new_step", "--json", *base]) == 0
+    assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-2"]

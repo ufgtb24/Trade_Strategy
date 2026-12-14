@@ -1487,6 +1487,17 @@ def test_asked_answers_and_replies_round_trip(tmp_path):
     assert result["violations"] == []
 
 
+def test_choice_reply_round_trip(tmp_path):
+    """选择题点了一个选项:回答记录 value 为 choice、option 是选项键,可附一句;重放原样,option 排在旧键之后。"""
+    cfg = _cfg(_adir(tmp_path), "pc")
+    pick = _reply("r-pc-1", value="choice", option="b", question="q-pc-7", note="按横盘里看，阶跃冲高不算")
+    store.append_batch(cfg, [pick])
+    result = store.read_annotations(cfg)
+    assert result["state"]["replies"] == [pick["value"]]
+    assert list(result["state"]["replies"][0]) == ["id", "pattern", "question", "value", "note", "option"]
+    assert result["violations"] == []
+
+
 def test_no_reply_key_when_unused(tmp_path):
     """没用到回答记录时,读结果的 revs 不出 reply、状态不出 replies(旧标注读出的结果逐键不变);删光之后 replies
     也不出。"""
@@ -1514,6 +1525,10 @@ def test_no_reply_key_when_unused(tmp_path):
     (_plain("f-pc-1", "2024-03-08", question="q-pc-1"), "只有题带出的作答"),
     (_feedback("f-pc-1", "2024-03-08", source="random", other=True), "只有题带出的作答"),
     (_reply("r-pc-1", value="yes"), "value 应为 drop / later"),
+    (_reply("r-pc-1", value="choice"), "value 为 choice 的必带 option"),
+    (_reply("r-pc-1", value="choice", option="d"), "value 为 choice 的必带 option"),
+    (_reply("r-pc-1", value="choice", option=1), "value 为 choice 的必带 option"),
+    (_reply("r-pc-1", value="later", option="a"), "只有 value 为 choice 的才带 option"),
     (_reply("r-pc-1", question=""), "question 应为非空字符串"),
     (_reply("r-pc-1", note=""), "没附话就不带这个键"),
     (_reply("r-xx-1"), ""),
