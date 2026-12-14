@@ -1,4 +1,5 @@
-"""「读成 X」说明(path2_web/annotation/read_as.py)与它的「不对」(store.py 回答记录 value wrong)。
+"""贴在页面上的说明(path2_web/annotation/remarks.py):「读成 X」说明、其余说明,与它们的「不对」(store.py 回答记录
+value wrong)。
 
 钉住的要求(spec §4.4,票 10 验收第 1 条):
 - 省:恰好复述他所选选项的原文、恰在那一处(题贴着的图上他标的那几条、那一天)的,不写;
@@ -21,7 +22,7 @@ import pytest
 
 from path2_web.annotation import ledger as L
 from path2_web.annotation import questions as Q
-from path2_web.annotation import read_as as RA
+from path2_web.annotation import remarks as RA
 from path2_web.annotation import store
 
 UTC = dt.timezone.utc
@@ -69,8 +70,8 @@ def _facts(**over) -> RA.Facts:
 
 
 def _draft(**over) -> dict:
-    d = {"round": R, "question": "q-pc-1", "read": OPT_A, "change": "这几天不再买", "readings": ["f-pc-1/1"],
-         "conditions": ["plateau.high"]}
+    d = {"round": R, "kind": "read_as", "question": "q-pc-1", "read": OPT_A, "change": "这几天不再买",
+         "readings": ["f-pc-1/1"], "conditions": ["plateau.high"]}
     d.update(over)
     return {k: v for k, v in d.items() if v is not None}
 
@@ -95,7 +96,8 @@ def test_exact_restatement_in_that_place_is_skipped():
     ({"conditions": ["plateau.dist"]}, {}, "碰到定义"),                     # 条件出自的特征
     ({"general": True}, {}, "通用的读法"),
     ({"days": [{"symbol": "AAPL", "date": "2024-03-13", "value": "upheld"}]}, {}, "题问的那天以外的日子"),
-    ({"question": None, "feedback": "f-pc-1"}, {}, "贴在反馈上"),
+    ({"question": None, "feedback": "f-pc-1"}, {}, "没贴在题上"),
+    ({"question": None, "sample": "s-pc-1"}, {}, "没贴在题上"),
     ({}, {"answers": {}}, "还没答"),
     ({}, {"answers": {"q-pc-1": _answer(value="later")}}, "没点选择题的选项"),
 ])
@@ -171,11 +173,11 @@ def _note(nid, **over):
      "AAPL 2024-03-20：这一轮另一句说明判成 upheld"),
 ])
 def test_two_handlings_on_one_feedback_in_a_round_become_a_question(other, mine, fragment):
-    f = _facts(notes=[_note("x-pc-1", **other)])
+    f = _facts(remarks=[_note("x-pc-1", **other)])
     dec = RA.decide(_draft(**mine), f)
     assert dec.outcome == RA.ASK, dec
     assert any(fragment in r for r in dec.reasons), dec.reasons
-    f.notes[0]["round"] = "2026-12-11-1"                        # 上一轮的那句不算这一轮打架
+    f.remarks[0]["round"] = "2026-12-11-1"                        # 上一轮的那句不算这一轮打架
     assert RA.decide(_draft(**mine), f).outcome == RA.WRITE
 
 
@@ -189,12 +191,12 @@ def test_write_files_each_note_and_refuses_skip_ask_and_internal_words(tmp_path)
     c = RA.write(tmp_path, P, _draft(read="乙读法", stocks=["MSFT"]), f, machine="upc", now=_at(10, 2))
     assert [a["id"], b["id"], c["id"]] == ["x-pc-1", "x-pc-2", "x-upc-1"]
     assert a == {"schema": 1, "id": "x-pc-1", "pattern": P, "created": "2026-12-14T10:00:00Z", "machine": "pc",
-                 "round": R, "question": "q-pc-1", "read": "按阶跃冲高时看，当天收盘回到前高下面不算被压",
+                 "round": R, "kind": "read_as", "question": "q-pc-1", "read": "按阶跃冲高时看，当天收盘回到前高下面不算被压",
                  "change": "这几天不再买", "readings": ["f-pc-1/1"], "conditions": ["plateau.high"]}
     day = _at(10).astimezone().date().isoformat()
-    folder = tmp_path / P / "read_as"
+    folder = tmp_path / P / "remarks"
     assert json.loads((folder / f"{day}-x-pc-1.json").read_text(encoding="utf-8")) == a
-    assert [n["id"] for n in RA.read(tmp_path, P).notes] == ["x-pc-1", "x-pc-2", "x-upc-1"]
+    assert [n["id"] for n in RA.read(tmp_path, P).remarks] == ["x-pc-1", "x-pc-2", "x-upc-1"]
     for draft, fragment in [
         (_draft(), "省掉，不写"),
         (_draft(read="另一种", days=[{"symbol": "AAPL", "date": "2024-02-01", "value": "upheld"}]), "改成题"),
@@ -202,7 +204,7 @@ def test_write_files_each_note_and_refuses_skip_ask_and_internal_words(tmp_path)
         (_draft(read="另一种", change="改了 plateau.high 的门槛"), "「plateau.high」（内部字段名）"),
         (_draft(read="另一种", readings=["f-pc-1/2"]), "账本里没有 f-pc-1/2 的读法"),
         (_draft(read="另一种", conditions=["plateau.none"]), "账本里没有条件 plateau.none"),
-        (_draft(read="另一种", feedback="f-pc-1"), "恰好带一个"),
+        (_draft(read="另一种", feedback="f-pc-1"), "恰好给一样"),
         (_draft(read="另一种", round="R1"), "round 应为"),
         (_draft(read="另一种", question="q-pc-9"), "没有题 q-pc-9"),
         (_draft(read="另一种", feedback="f-pc-9", question=None), "不是他在这个 pattern 上的反馈"),
@@ -212,6 +214,42 @@ def test_write_files_each_note_and_refuses_skip_ask_and_internal_words(tmp_path)
             RA.write(tmp_path, P, draft, f, machine="pc", now=_at(11))
         assert any(fragment in r for r in e.value.reasons), (fragment, e.value.reasons)
     assert len(list(folder.iterdir())) == 3
+
+
+def test_other_remarks_pin_anywhere_and_are_not_judged(tmp_path):
+    """其余说明(两种对不上、辅证没够线这类)不判写不写:贴在题、反馈、样本、一张图旁都写得下;查形状、贴的地方、内部词。"""
+    f = _facts()
+    pins = [{"question": "q-pc-1"}, {"feedback": "f-pc-1"}, {"sample": "s-pc-1"},
+            {"symbol": "MSFT", "date": "2023-05-02"}]
+    made = [RA.write(tmp_path, P, {"round": R, "kind": "remark", "text": "你这张正样本说到放量，框里没有放量", **pin}, f,
+                     machine="pc", now=_at(10)) for pin in pins]
+    assert [n["id"] for n in made] == ["x-pc-1", "x-pc-2", "x-pc-3", "x-pc-4"]
+    assert made[3] == {"schema": 1, "id": "x-pc-4", "pattern": P, "created": "2026-12-14T10:00:00Z", "machine": "pc",
+                       "round": R, "kind": "remark", "symbol": "MSFT", "date": "2023-05-02",
+                       "text": "你这张正样本说到放量，框里没有放量"}
+    for draft, fragment in [
+        ({"round": R, "kind": "remark", "text": "见 s-pc-1", "sample": "s-pc-1"}, "样本编号"),
+        ({"round": R, "kind": "remark", "text": "甲", "sample": "s-pc-9"}, "不是这个 pattern 的样本"),
+        ({"round": R, "kind": "remark", "text": "甲", "symbol": "MSFT"}, "恰好给一样"),
+        ({"round": R, "kind": "remark", "text": "甲", "feedback": "f-pc-1", "sample": "s-pc-1"}, "恰好给一样"),
+        ({"round": R, "kind": "remark", "text": "甲", "question": "q-pc-1", "read": "乙"}, "多出 ['read']"),
+        ({"round": R, "kind": "note", "text": "甲", "question": "q-pc-1"}, "kind 应为"),
+    ]:
+        with pytest.raises(RA.Refused) as e:
+            RA.write(tmp_path, P, draft, f, machine="pc")
+        assert any(fragment in r for r in e.value.reasons), (fragment, e.value.reasons)
+    with pytest.raises(RA.Refused, match="只有「读成 X」"):
+        RA.decide({"round": R, "kind": "remark", "text": "甲", "question": "q-pc-1"}, f)
+
+
+def test_chart_and_sample_pins_have_their_own_place():
+    """贴在样本、一张图旁的「读成 X」:那一处是那只股票那一天、图上他标的那几条;碰到别的照样算多推。"""
+    f = _facts()
+    d = _draft(question=None, sample="s-pc-1", read="这张正样本说的放量是阶跃那天的", readings=None, conditions=None)
+    assert RA.place_of(d, f) == ({"AAPL"}, {"s-pc-1"}, {("AAPL", "2024-02-01")})
+    d = _draft(question=None, symbol="AAPL", date="2024-03-06", read="甲", readings=None, conditions=None)
+    assert RA.place_of(d, f) == ({"AAPL"}, {"f-pc-1"}, {("AAPL", "2024-03-06")})
+    assert RA.decide({**d, "other_feedback": ["f-pc-2"]}, f).reasons[1].startswith("碰到别的股票：MSFT")
 
 
 def test_node_names_are_not_internal_words(tmp_path):
@@ -224,20 +262,20 @@ def test_read_reports_bad_files_and_drops_revoked(tmp_path):
     f = _facts()
     a = RA.write(tmp_path, P, _draft(read="甲"), f, machine="pc", now=_at(10))
     RA.write(tmp_path, P, _draft(read="乙", stocks=["MSFT"]), f, machine="pc", now=_at(10, 1))
-    folder = tmp_path / P / "read_as"
+    folder = tmp_path / P / "remarks"
     (folder / "2026-12-14-x-pc-7.json").write_text(json.dumps({**a, "id": "x-pc-7", "schema": 2}), encoding="utf-8")
     (folder / "2026-12-14-x-pc-8.json").write_text("{", encoding="utf-8")
     (folder / "notes.txt").write_text("", encoding="utf-8")
     RA.revoke(tmp_path, P, a["id"], machine="pc", reply="r-pc-3", round="2026-12-15-1", now=_at(12))
     r = RA.read(tmp_path, P)
-    assert [n["id"] for n in r.notes] == ["x-pc-2"]
+    assert [n["id"] for n in r.remarks] == ["x-pc-2"]
     assert [(n["id"], e["reply"]) for n, e in r.revoked] == [("x-pc-1", "r-pc-3")]
     assert len(r.problems) == 3 and any("格式版本" in p for p in r.problems)
     with pytest.raises(RA.Refused, match="已经撤回过"):
         RA.revoke(tmp_path, P, a["id"], machine="pc", quote="这句不对", now=_at(13))
     with pytest.raises(RA.Refused, match="恰好带一个"):
         RA.revoke(tmp_path, P, "x-pc-2", machine="pc", now=_at(13))
-    assert RA.read(tmp_path / "nowhere").notes == []
+    assert RA.read(tmp_path / "nowhere").remarks == []
 
 
 # ---------------------------------------------------------------- 「不对」
@@ -279,7 +317,7 @@ def test_wrong_marks_are_not_question_answers_and_feed_the_revoke_list(tmp_path)
 
 
 @pytest.mark.parametrize("question, value", [("q-pc-1", "wrong"), ("x-pc-1", "drop"), ("x-pc-1", "choice")])
-def test_wrong_goes_only_with_a_read_as_number(tmp_path, question, value):
+def test_wrong_goes_only_with_a_remark_number(tmp_path, question, value):
     adir = tmp_path / "annotations"
     adir.mkdir()
     extra = {"option": "a"} if value == "choice" else {}
@@ -316,17 +354,18 @@ def test_facts_reads_his_marks_ledger_and_answers(tmp_path):
     assert f.answers[q["id"]].option_text == OPT_A
     assert f.said_days == {("f-pc-1", "2024-04-01"): "upheld"}
     assert list(f.readings) == ["f-pc-1/1"] and f.node_names == ("new_plat",)
-    d = {"round": R, "question": q["id"], "read": OPT_A, "change": "照改", "readings": ["f-pc-1/1"]}
+    d = {"round": R, "kind": "read_as", "question": q["id"], "read": OPT_A, "change": "照改",
+         "readings": ["f-pc-1/1"]}
     assert RA.decide(d, f, recorded=True).outcome == RA.SKIP
 
 
-# ---------------------------------------------------------------- 会话侧命令(skill 脚本 read_as.py)
+# ---------------------------------------------------------------- 会话侧命令(skill 脚本 remarks.py)
 
 def _cli():
     import importlib.util
     from pathlib import Path
-    path = Path(__file__).resolve().parents[2] / ".claude" / "skills" / "annotation-round" / "scripts" / "read_as.py"
-    spec = importlib.util.spec_from_file_location("_ars_read_as", path)
+    path = Path(__file__).resolve().parents[2] / ".claude" / "skills" / "annotation-round" / "scripts" / "remarks.py"
+    spec = importlib.util.spec_from_file_location("_ars_remarks", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -364,7 +403,7 @@ def test_cli_check_write_list_revoke(tmp_path, capsys):
     assert "判定：写" in out and "碰到别的股票：MSFT" in out
     assert cli.main(["check", *base, *on, "--read", "按冲高看", "--change", "不买", "--day", "AAPL", "2024-02-01",
                      "upheld"]) == 1
-    assert "判定：改成题" in capsys.readouterr().out and not (rounds / P / "read_as").exists()
+    assert "判定：改成题" in capsys.readouterr().out and not (rounds / P / "remarks").exists()
     assert cli.main(["write", *base, *on, "--read", OPT_A, "--change", "这几天不再买"]) == 0
     assert "省掉，不写" in capsys.readouterr().out
     assert cli.main(["write", *base, *on, "--read", "按冲高看", "--change", "改 plateau.high", "--stock", "MSFT"]) == 1

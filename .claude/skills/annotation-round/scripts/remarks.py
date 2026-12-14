@@ -1,21 +1,24 @@
-"""「读成 X」说明的会话侧命令:写前判(省 / 写 / 改成题)、写、列贴着的、列他点了「不对」要撤回的、记撤回。存法、判法
-全在 path2_web/annotation/read_as.py 的模块说明里;这里只是外壳。
+"""贴在页面上的说明(「读成 X」说明与其余说明)的会话侧命令:「读成 X」写前判(省 / 写 / 改成题)、写;写其余说明;
+列贴着的;列他点了「不对」要撤回的;记撤回。存法、判法全在 path2_web/annotation/remarks.py 的模块说明里;这里只是外壳。
 
-    P=.claude/skills/annotation-round/scripts/read_as.py
-    uv run python $P check <pattern> --round R (--question 题号 | --feedback 反馈编号) --read X --change Y
+    P=.claude/skills/annotation-round/scripts/remarks.py
+    uv run python $P check <pattern> --round R <贴在哪> --read X --change Y
                          [--reading 记录编号/行号 …] [--condition where …] [--stock S …] [--other-feedback 反馈编号 …]
                          [--definition 名字 …] [--general] [--day 股票 日期 upheld|cleared [反馈编号] …]
     uv run python $P write <pattern> (参数同 check)
+    uv run python $P remark <pattern> --round R <贴在哪> --text 那一句
     uv run python $P list <pattern> [--json]
     uv run python $P revoke-list <pattern> [--json]
     uv run python $P revoke <pattern> <说明编号> (--reply 回答记录编号 | --quote 他的原话) [--round R]
 
-- check:改之前先跑。打印判定与理由:「写」照改、改完 write;「省」照改、不写说明;「改成题」不改这一处,照理由摆一道
-  题(读法照他的原话两种读、和他标的日子对不上的那几天贴图)。改成题以 1 退出。不写任何文件。
+<贴在哪> 恰好给一样:--question 题号 / --feedback 他的反馈编号 / --sample 样本编号 / --chart 股票 日期。
+- check:「读成 X」改之前先跑。打印判定与理由:「写」照改、改完 write;「省」照改、不写说明;「改成题」不改这一处,
+  照理由摆一道题。改成题以 1 退出。不写任何文件。
 - write:改完、账本记好之后跑(指着的读法、条件要已在账本里)。再判一遍,是「写」才写,打印编号;「省」打印省掉的
   理由、以 0 退出;「改成题」、形状不对、read / change 里查到内部词打印「没写：」加原因,以 1 退出,一个文件也不写。
 - --read / --change:写给他看的白话,「你这句我读成 X，所以改成 Y」的 X 与 Y;--reading / --condition 指账本里的键,
   其余几样是会话另报的这句还碰到什么(各是什么见模块说明「一条说明的字段」);--day 可以给几次,每次三四个值。
+- remark:写一条其余说明(不判写不写),--text 里查到内部词同样拒写。
 - list:这个 pattern 还贴着的说明(页面上贴着的就是它们)。
 - revoke-list:他点了「不对」、还没撤回的说明,带要改回去的几处(账本里的读法、条件、判下的日子)与他点的时刻、机器。
   下一轮开头照它把那几处改回去,每条改完跑 revoke。
@@ -30,7 +33,7 @@ import json
 import sys
 from pathlib import Path
 
-DRAFTING = ("check", "write")
+DRAFTING = ("check", "write", "remark")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -40,14 +43,20 @@ def _parser() -> argparse.ArgumentParser:
     common.add_argument("--annotation-dir", help="标注目录(试跑用;缺省是配置里的)")
     common.add_argument("--mapping", help="账本所在的 mapping 文件(试跑用;缺省按 pattern 查注册表)")
     common.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
-    ap = argparse.ArgumentParser(description="「读成 X」说明")
+    ap = argparse.ArgumentParser(description="贴在页面上的说明")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name, text in (("check", "改之前判:省 / 写 / 改成题"), ("write", "改完写说明")):
+    for name, text in (("check", "「读成 X」改之前判:省 / 写 / 改成题"), ("write", "改完写「读成 X」"),
+                       ("remark", "写一条其余说明")):
         p = sub.add_parser(name, parents=[common], help=text)
         p.add_argument("--round", required=True, help="哪一轮(round 文件名去掉 .json)")
         where = p.add_mutually_exclusive_group(required=True)
         where.add_argument("--question", help="贴在哪道题旁(题号)")
-        where.add_argument("--feedback", help="贴在哪条反馈旁(反馈编号)")
+        where.add_argument("--feedback", help="贴在哪条反馈旁(他的反馈编号)")
+        where.add_argument("--sample", help="贴在哪张样本旁(样本编号)")
+        where.add_argument("--chart", nargs=2, metavar=("SYMBOL", "DATE"), help="贴在哪张图旁(股票、日期)")
+        if name == "remark":
+            p.add_argument("--text", required=True, help="那一句(写给他看的白话)")
+            continue
         p.add_argument("--read", required=True, help="读成 X 的 X(写给他看的白话)")
         p.add_argument("--change", required=True, help="所以改成 Y 的 Y(写给他看的白话)")
         p.add_argument("--reading", action="append", default=[], help="账本里记的读法 <记录编号>/<行号>(可几次)")
@@ -63,7 +72,7 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("revoke-list", parents=[common], help="他点了不对、还没撤回的")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("revoke", parents=[common], help="记一条撤回")
-    p.add_argument("read_as", help="说明编号")
+    p.add_argument("remark", help="说明编号")
     how = p.add_mutually_exclusive_group(required=True)
     how.add_argument("--reply", help="他点的那个「不对」的记录编号")
     how.add_argument("--quote", help="他在对话里说这句不对的原话")
@@ -97,9 +106,19 @@ def _ledger_and_nodes(a):
 
 
 def _draft(a) -> dict:
-    """命令行参数 → 会话给的那部分(read_as 模块说明「一条说明的字段」)。"""
-    d = {"round": a.round, "read": a.read, "change": a.change}
-    d.update({"question": a.question} if a.question else {"feedback": a.feedback})
+    """命令行参数 → 会话给的那部分(remarks 模块说明「一条说明的字段」)。"""
+    d = {"round": a.round}
+    if a.question:
+        d["question"] = a.question
+    elif a.feedback:
+        d["feedback"] = a.feedback
+    elif a.sample:
+        d["sample"] = a.sample
+    else:
+        d["symbol"], d["date"] = a.chart
+    if a.cmd == "remark":
+        return {**d, "kind": "remark", "text": a.text}
+    d.update(kind="read_as", read=a.read, change=a.change)
     for key, attr in (("readings", "reading"), ("conditions", "condition"), ("stocks", "stock"),
                       ("other_feedback", "other_feedback"), ("definitions", "definition")):
         if getattr(a, attr):
@@ -121,7 +140,8 @@ NAMES = {"skip": "省", "write": "写", "ask": "改成题"}
 
 def run(a, cfg: dict | None = None) -> tuple[str, int]:
     """照子命令判、写或读,返回 (要打印的, 退出码)。"""
-    from path2_web.annotation import read_as as RA
+    from path2_web.annotation import internal_words as iw
+    from path2_web.annotation import remarks as RA
     from path2_web.annotation.store import read_annotations
     from path2_web.config import machine_name
     cfg = _cfg(a, cfg)
@@ -133,10 +153,9 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
         if a.cmd == "check":
             dec = RA.decide(draft, f)
             lines = [f"判定：{NAMES[dec.outcome]}"] + [f"- {r}" for r in dec.reasons]
-            words = RA.internal_words.find(f"{draft['read']}\n{draft['change']}", nodes) \
-                if dec.outcome == RA.WRITE else []
+            words = iw.find(f"{draft['read']}\n{draft['change']}", nodes) if dec.outcome == RA.WRITE else []
             if words:
-                lines.append("另：" + RA.internal_words.describe(words))
+                lines.append("另：" + iw.describe(words))
             return "\n".join(lines), 1 if dec.outcome == RA.ASK else 0
         try:
             n = RA.write(rounds, a.pattern, draft, f, machine=machine_name(cfg))
@@ -148,27 +167,29 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
     tail = [f"读不出的文件：{p}" for p in reading.problems]
     if a.cmd == "list":
         if a.json:
-            return json.dumps(reading.notes, ensure_ascii=False, indent=1), 0
-        return "\n".join(([_line(n) for n in reading.notes] or ["没有贴着的说明"]) + tail), 0
+            return json.dumps(reading.remarks, ensure_ascii=False, indent=1), 0
+        return "\n".join(([_line(n) for n in reading.remarks] or ["没有贴着的说明"]) + tail), 0
     if a.cmd == "revoke-list":
         todo = RA.to_revoke(reading, RA.wrong_marks(read_annotations(cfg)), a.pattern)
         if a.json:
-            return json.dumps([{"read_as": n, "wrong": m.__dict__} for n, m in todo], ensure_ascii=False, indent=1), 0
+            return json.dumps([{"remark": n, "wrong": m.__dict__} for n, m in todo], ensure_ascii=False, indent=1), 0
         out = []
         for n, m in todo:
             out.append(_line(n) + f"\n  他点了不对:{m.at}（{m.machine}，记录 {m.record}）")
             out += [f"  要改回去:{x}" for x in _undo(n)]
         return "\n".join((out or ["没有要撤回的"]) + tail), 0
     if a.cmd == "revoke":
-        e = RA.revoke(rounds, a.pattern, a.read_as, machine=machine_name(cfg), reply=a.reply, quote=a.quote,
+        e = RA.revoke(rounds, a.pattern, a.remark, machine=machine_name(cfg), reply=a.reply, quote=a.quote,
                       round=a.round)
-        return f"撤回记好了：{e['read_as']}", 0
+        return f"撤回记好了：{e['remark']}", 0
     raise ValueError(f"认不出的子命令 {a.cmd}")
 
 
 def _line(n: dict) -> str:
-    where = f"题 {n['question']}" if "question" in n else f"反馈 {n['feedback']}"
-    return f"{n['id']}（{n['round']}，贴在{where} 旁）读成「{n['read']}」，所以「{n['change']}」"
+    where = (f"题 {n['question']}" if "question" in n else f"反馈 {n['feedback']}" if "feedback" in n
+             else f"样本 {n['sample']}" if "sample" in n else f"图 {n['symbol']} {n['date']}")
+    said = f"读成「{n['read']}」，所以「{n['change']}」" if n["kind"] == "read_as" else f"说明「{n['text']}」"
+    return f"{n['id']}（{n['round']}，贴在{where} 旁）{said}"
 
 
 def _undo(n: dict) -> list[str]:
@@ -182,6 +203,8 @@ def _undo(n: dict) -> list[str]:
     for key, name in (("stocks", "股票"), ("other_feedback", "反馈"), ("definitions", "定义")):
         if n.get(key):
             out.append(f"连带碰到的{name}:{'、'.join(n[key])}")
+    if n["kind"] != "read_as":
+        return ["照这句说明改正(其余说明不指着账本,读他附的话或在会话里问他哪里不对)"]
     return out or ["这句说的改动(说明里没有指着账本的键,照「所以」那句改回)"]
 
 
@@ -190,7 +213,7 @@ def main(argv=None, cfg: dict | None = None) -> int:
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
         sys.path.insert(0, str(root))
-    from path2_web.annotation.read_as import Refused
+    from path2_web.annotation.remarks import Refused
     a = _parser().parse_args(argv)
     try:
         text, code = run(a, cfg)

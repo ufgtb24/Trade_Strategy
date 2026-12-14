@@ -65,7 +65,7 @@ D14,接口):
 - 起草题点了「好 / 不好」:一条回答记录(kind reply),value 为 approve / reject,附的一句是 note;写定义脚本只认
   approve;
 - 「不问了 / 先放着」(drop / later):一条回答记录(kind reply),value 为 drop / later,附的一句是 note;
-- 「读成 X」说明上点的「不对」也是回答记录(value 为 wrong,question 是说明编号 x-…,path2_web/annotation/read_as.py),
+- 贴在页面上的说明上点的「不对」也是回答记录(value 为 wrong,question 是说明编号 x-…,path2_web/annotation/remarks.py),
   不是哪道题的作答:answers 跳过它;
 - 时刻与机器名不另存,取写它的那条操作(revs 里的引用 `<机器名>-<时刻>-<序号>#<第几条>`):时刻是那一批的时间戳
   (写入时取当前时刻与目录里已有最晚时刻 +1 毫秒中较晚的,正常就是墙钟),读回时截到秒。他后来在侧栏里改了那条
@@ -405,7 +405,7 @@ def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
                 machine=machine, note=fb.get("note") or None, scope=fb["target"] if fb["answer"] == "neg" else None,
                 other=fb.get("other") is True, symbol=chart["symbol"], start=fb["start"], end=fb["end"]))
     for r in state.get("replies", []):
-        if r["value"] == WRONG:                         # 「读成 X」说明上的「不对」,不是哪道题的作答(read_as.py)
+        if r["value"] == WRONG:                         # 说明上的「不对」,不是哪道题的作答(remarks.py)
             continue
         at, machine = written(revs["reply"][r["id"]])
         key = (r["pattern"], r["question"])
@@ -468,7 +468,7 @@ def unanswered(questions: list[dict], answered: Mapping) -> list[dict]:
 # ---------------------------------------------------------------- 修改引用
 
 def written(ref: str) -> tuple[str, str]:
-    """revs 里的引用 → (写它的时刻 UTC 到秒, 机器名)(read_as.py 读「不对」也用)。"""
+    """revs 里的引用 → (写它的时刻 UTC 到秒, 机器名)(remarks.py 读「不对」也用)。"""
     m = _REF_RE.fullmatch(ref)
     if m is None:
         raise ValueError(f"认不出的修改引用:{ref!r}")

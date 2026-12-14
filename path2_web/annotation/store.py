@@ -157,7 +157,7 @@ base 指向的修改本机还没有(那个文件还没同步到)时,不算冲突
 ----------------
 题的其余作答各存成一条回答记录,不挂在哪张图上:{id, pattern, question, value, note?, option?}。value 取 drop(不问了)、
 later(先放着)、choice(选择题点了一个选项,questions.py「选择题」)、approve / reject(起草题点了「好 / 不好」,
-questions.py「起草题」)、wrong(「读成 X」说明上点的「不对」,read_as.py);option 是点的那个选项的键(OPTION_KEYS
+questions.py「起草题」)、wrong(贴在页面上的说明上点的「不对」,remarks.py);option 是点的那个选项的键(OPTION_KEYS
 之一,题里第几个选项),只跟 choice、choice 必带;note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加取值。
 value 为 wrong 的,question 是那条说明的编号(x-<机器名>-<n>,说明的「题号」),别的 value 的 question 不是这种编号:
 「不对」不是哪道题的作答,读题的作答时跳过它(questions.answers)。
@@ -364,9 +364,9 @@ EDITABLE_SOURCES = ("picked", "asked")                 # 可改、可删、能�
 FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 answer 的反馈(模块说明「反馈」)
 ASKED_ANSWERS = ("pos", "neg")                         # source = asked:题问的那天该买(pos)/ 不该买(neg)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
-WRONG = "wrong"                                         # 「读成 X」说明上的「不对」(read_as.py)
+WRONG = "wrong"                                         # 贴在页面上的说明上点的「不对」(remarks.py)
 REPLY_VALUES = ("drop", "later", "choice", "approve", "reject", WRONG)   # 回答记录(reply)的 value(模块说明「回答记录」)
-_READ_AS_ID_RE = re.compile(rf"x-{MACHINE_PATTERN}-[1-9]\d*")          # 「读成 X」说明的编号(read_as.py)
+_REMARK_ID_RE = re.compile(rf"x-{MACHINE_PATTERN}-[1-9]\d*")           # 贴在页面上的说明的编号(remarks.py)
 DRAFTED_KINDS = ("pattern", "feature")                 # 会话代写的批次只改这两种(模块说明「会话代写的批次」)
 OPTION_KEYS = ("a", "b", "c")                          # 选择题的选项键:题里第 1、2、3 个选项(questions.py「选择题」)
 SEEN_FROM = ("hit", "candidate", "old")                # 行首挂的 node 见到的段从哪来(模块说明「一行一行的原话」)
@@ -1310,8 +1310,8 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
                 bad(f"value 为 choice 的必带 option({' / '.join(OPTION_KEYS)} 之一),实为 {v.get('option')!r}")
         elif "option" in v:
             bad("只有 value 为 choice 的才带 option")
-        if _nonempty(v["question"]) and (v["value"] == WRONG) != bool(_READ_AS_ID_RE.fullmatch(v["question"])):
-            bad("value 为 wrong 的 question 是「读成 X」说明的编号 x-<机器名>-<序号>,别的 value 的不是")
+        if _nonempty(v["question"]) and (v["value"] == WRONG) != bool(_REMARK_ID_RE.fullmatch(v["question"])):
+            bad("value 为 wrong 的 question 是说明的编号 x-<机器名>-<序号>,别的 value 的不是")
         if "note" in v and not _nonempty(v["note"]):
             bad("note 应为非空字符串,没附话就不带这个键")
     else:  # sample
