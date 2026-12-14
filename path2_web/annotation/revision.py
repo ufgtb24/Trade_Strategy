@@ -25,6 +25,8 @@ round 文件
 `outputs/` 各 worktree 不共用,一轮要在同一个工作目录里走完。
 大小:有行首或切法记录的股票另存各 node 的全部事件(下面「对照的口径」),这样的股票在 round 文件里要大好几倍
 (没成买点的候选每天都有,大头在这里);outputs/ 不入库。
+code 键记定格时 skill 目录与会话侧代码各自的提交号和没提交的文件(格式见 path2_web/annotation/code_version.py),
+重放据此取当时的代码;它是后加的可选键,不改格式标记:之前定格的 round 文件没有它,读的地方一律 .get("code")。
 
 禁忌
 ----
@@ -342,12 +344,13 @@ def _unjudged_symbols(fbs: Mapping, buys: Mapping, verdicts: Mapping, pos: Mappi
 
 # ───────────────────────── ① 开头定格 ─────────────────────────
 def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[dict] = None,
-                registry=None) -> dict:
+                registry=None, code: Optional[dict] = None) -> dict:
     """一轮开头:定格 + 用改之前的 app 存下旧买点。
 
     参数:pattern 是标注里的 pattern 名;out_path 是 round 文件(JSON,位置见模块说明「round 文件」;已存在 →
     FileExistsError);no_app=True 表示调用方确认这个 pattern 真的还没有 app(见下);cfg、registry 缺省见
-    模块说明。
+    模块说明;code 是定格时的代码版本(code_version.round_code 的结果,定格脚本给),原样写进 round 文件,
+    不给为 None。
 
     下面几种情形一律 ValueError、不写 round 文件(都是定格错了补不回的):
     - out_path 所在目录里,这个 pattern 还有没走完的一轮(有 round 文件、没有同名 .report.md):接着那一轮做;
@@ -365,7 +368,7 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本、反馈或切法记录的股票,当前 app 逐只跑出买点;
        新快照时有行首或切法记录的股票另取各个 node 的事件(模块说明「对照的口径」);
     4. 写 round 文件 {format, pattern, app_id, app_ver, prev, snapshot, buys: {股票: AppBuys}, unavailable:
-       {读不到行情的股票: 原因}},打印要写进 mapping 的新快照 YAML。
+       {读不到行情的股票: 原因}, code},打印要写进 mapping 的新快照 YAML。
     返回写进 round 文件的那个字典。
 
     这个 pattern 还没有 app(没有哪个 mapping 写它)时照常定格:不跑买点,round 文件里 app_id、app_ver、prev 为
@@ -415,7 +418,7 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
                      if m is not None else ({}, {}))
     rnd = {"format": ROUND_FORMAT, "pattern": pattern, "app_id": m["app"] if m is not None else None,
            "app_ver": app_ver(mod) if m is not None else None, "prev": prev, "snapshot": snapshot,
-           "buys": {s: b.to_dict() for s, b in buys.items()}, "unavailable": missing}
+           "buys": {s: b.to_dict() for s, b in buys.items()}, "unavailable": missing, "code": code}
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "x", encoding="utf-8") as f:
         f.write(json.dumps(rnd, ensure_ascii=False, indent=1) + "\n")

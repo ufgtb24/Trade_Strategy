@@ -2391,11 +2391,14 @@ def snapshot_problem(path) -> Optional[str]:
     return None
 
 
-def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, registry=None) -> tuple[dict, str]:
+def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, registry=None,
+                 code=None) -> tuple[dict, str]:
     """定格一条命令做完:先看 mapping 写不写得进快照(会话段不在末尾、写法认不出等,这时不定格)→
     revision.start_round(它的各种拦截照旧)→ 存 mapping 原样到
     <round 文件去掉 .json>.mapping-before.yaml → 用本模块写快照 → 核对除快照那一块外逐字没变,不过就用原样恢复、
-    LedgerError。no_app=True(还没有 app)时只定格、不写 mapping。返回 (round 文件内容, 一段说明)。
+    LedgerError。no_app=True(还没有 app)时只定格、不写 mapping。cfg 只决定读哪份标注与行情(改指标注副本时传
+    with_annotation_dir 换过的);mapping 照旧写这份代码里 app 的那份。code 原样交给 start_round 写进 round
+    文件(定格脚本给 code_version.round_code 的结果)。返回 (round 文件内容, 一段说明)。
     start_round 打印的「把下面这段写进 mapping」那几行吞掉不印(写入已由这里做)。"""
     from path2_web.annotation import revision
     registry = revision._registry() if registry is None else registry
@@ -2406,7 +2409,7 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
             raise LedgerError(f"还没定格(没写 round 文件):mapping.yaml 现在写不进快照——{problem}")
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
-        rnd = revision.start_round(pattern, round_path, no_app=no_app, cfg=cfg, registry=registry)
+        rnd = revision.start_round(pattern, round_path, no_app=no_app, cfg=cfg, registry=registry, code=code)
     notes = [l for l in buf.getvalue().splitlines() if l.startswith(("# round 文件", "# 注意"))]
     if rnd["app_id"] is None:
         notes.append("这个 pattern 还没有 app:只定格、没写 mapping。建好 app 和 mapping.yaml 后,用 ledger.py 的 "
