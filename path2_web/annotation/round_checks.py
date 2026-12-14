@@ -2222,8 +2222,8 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         if cut_rows:
             basis.append(f"账本里有待实施的改切法：{'、'.join(cut_rows)}")
             R = _shown(_next_round(rounds_dir, pattern, today))
-            return Opening(f"新开一轮（只改切法）：不看没标过的股票,直接定格(freeze.py {pattern} {R}),照 SKILL.md"
-                           "「只做一件事的一轮」只改切法(清单开头写 <!-- @only cut -->)", basis)
+            return Opening(f"新开一轮（只改切法）：不看没标过的股票,直接定格(freeze.py {pattern} {R} --single-task cut),"
+                           "照 SKILL.md「只做一件事的一轮」只改切法(清单开头写 <!-- @only cut -->)", basis)
         return Opening(_fresh(rounds_dir, pattern, registry.get(m["app"]), today), basis)
     # 8~10. 没有 mapping 写这个 pattern
     if n_f > 0:

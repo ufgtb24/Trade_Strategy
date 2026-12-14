@@ -53,12 +53,14 @@ def _rounds(env) -> Path:
     return env.round("x").parent
 
 
-def _freeze(env, name: str, only: bool = False) -> tuple[Path, str]:
-    """定格一轮;only 时给这一轮写一份带 @only cut 的处理清单(只做一件事的一轮)。"""
+def _freeze(env, name: str, only=None) -> tuple[Path, str]:
+    """定格一轮。只做一件事的一轮两种记法:only="freeze" 定格时带 single_task(新流程),only="plan" 给这一轮写一份
+    带 @only cut 的处理清单(旧流程)。"""
     R = env.round(f"p/{name}.json")
     R.parent.mkdir(parents=True, exist_ok=True)
-    _rnd, msg = L.freeze_round(P, R, cfg=env.cfg, registry=env.registry)
-    if only:
+    _rnd, msg = L.freeze_round(P, R, cfg=env.cfg, registry=env.registry,
+                               single_task="cut" if only == "freeze" else None)
+    if only == "plan":
         plan_marks.plan_path(R).write_text(
             "<!-- @only cut -->\n# 清单\n\n## 一、我这一版直接改\n没有\n## 二、要你定\n没有\n## 三、这一轮不改\n没有\n"
             "## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n", encoding="utf-8")
@@ -244,7 +246,7 @@ def test_feedback_still_bought_needs_somewhere_to_go(env, where):
     一轮里不查(按设计不碰)。"""
     _setup(env)
     _save(env, _fb("f-pc-1", "AAA", DAY))
-    R, _msg = _freeze(env, "2026-12-14-1", only=where == "only")
+    R, _msg = _freeze(env, "2026-12-14-1", only="freeze" if where == "only" else None)
     if where == "changed":
         _cond()
     elif where == "question":
@@ -260,18 +262,18 @@ def test_feedback_still_bought_needs_somewhere_to_go(env, where):
     assert _has(out.problems, "f-pc-1", "还在买", "orphan") == (where == "none")
 
 
-
 def test_moved_out_place_must_name_the_round_the_way_the_next_round_reads_it(env):
     """挪出去的那一处记的轮次只写 round 名(或带 .json):下一轮开轮认不出、不会列回来 → 拦;照「<pattern>/<round 名>」
-    记的过;别的 pattern 同名的一轮不管。"""
+    记的过;别的 pattern 同名的一轮、名字只是开头一样的一轮(-10)不管。"""
     _setup(env)
     R, _msg = _freeze(env, "2026-12-14-1")
-    for rnd in (R.stem, f"{P}/{R.name}", f"other/{R.stem}"):
+    for rnd in (R.stem, f"{P}/{R.name}", f"other/{R.stem}", f"{P}/{R.stem}0"):
         tool_bugs.record_moved_out(_rounds(env), rnd=rnd, step="第 4 步", place=f"切法 {rnd}", reason="检查判错了",
                                    errors=["报错"], machine="pc")
     out = _check(env, R)
     assert _has(out.problems, f"切法 {R.stem}", "下一轮开轮认不出") and _has(out.problems, f"切法 {P}/{R.name}", "认不出")
-    assert not _has(out.problems, "切法 other/")
+    assert not _has(out.problems, "切法 other/") and not _has(out.problems, "切法 p/2026-12-14-10")
+
 
 def test_feedback_not_his_does_not_need_a_destination(env):
     """答「是」的作答、他说过不再作数的反馈不要求去处;答「不是」的作答是他的反馈,要。"""
@@ -288,7 +290,7 @@ def test_feedback_not_his_does_not_need_a_destination(env):
     assert _has(out.problems, "f-pc-3", "orphan")
 
 
-@pytest.mark.parametrize("only", [False, True])
+@pytest.mark.parametrize("only", [None, "freeze", "plan"])
 def test_escalation_after_two_changed_rounds_and_only_rounds_are_skipped(env, only):
     """第 1 轮改了还在买、第 2 轮没改、第 3 轮改了还在买:第 2 轮是只做一件事的一轮时跳过,连着 2 轮 → 要升级题;
     不是时第 2 轮断开,只连着 1 轮 → 不要。摆了升级题就过。"""
@@ -302,11 +304,11 @@ def test_escalation_after_two_changed_rounds_and_only_rounds_are_skipped(env, on
     R3, _ = _freeze(env, "2026-12-14-3")
     _cond(where="bo.width")
     out = _check(env, R3)
-    assert _has(out.problems, "f-pc-1", "连着 2 轮", "escalation") == only
+    assert _has(out.problems, "f-pc-1", "连着 2 轮", "escalation") == bool(only)
     if only:
         _place(env, now=dt.datetime.now(UTC) + dt.timedelta(seconds=1),
                **_reading_q(type="escalation", symbol="AAA", date=DAY))
-        assert not _has(_check(env, R3).problems, "escalation")
+        assert _check(env, R3).ok        # 摆了题就过:改动在摆题之前,不算「没答的那一处这一轮改了」
 
 
 def test_a_blocked_positive_sample_needs_a_collision_question(env):
@@ -345,7 +347,7 @@ def test_handback_numbers_and_saving(env):
 
 
 # ───────────────────────── 开轮的积压数 ─────────────────────────
-@pytest.mark.parametrize("only", [False, True])
+@pytest.mark.parametrize("only", [None, "freeze"])
 def test_stuck_feedback_skips_untouched_feedback_in_an_only_round(env, only):
     """反馈在第 1、2 轮定格时都还在买:第 2 轮开轮算第 3 轮的数时,连着两轮没改好 → 1 条;第 2 轮是只做一件事的一轮、
     没改它时不算(D31)→ 0 条。"""

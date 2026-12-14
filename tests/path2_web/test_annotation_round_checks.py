@@ -2446,7 +2446,7 @@ def test_opening_pending_cut_change_opens_a_cut_only_round(env):
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "pending 2026-11-18 切法题：用户定为改切法，下一轮只改切法"}]})
     op = _open(env)
     assert op.conclusion == ("新开一轮（只改切法）：不看没标过的股票,直接定格(freeze.py p "
-                             f"{env.round('p/2026-11-18-2.json')}),照 SKILL.md「只做一件事的一轮」只改切法"
+                             f"{env.round('p/2026-11-18-2.json')} --single-task cut),照 SKILL.md「只做一件事的一轮」只改切法"
                              "(清单开头写 <!-- @only cut -->)")
     assert "账本里有待实施的改切法：bo.cut" in op.basis
 

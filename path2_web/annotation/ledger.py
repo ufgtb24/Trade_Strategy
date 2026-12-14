@@ -1614,18 +1614,21 @@ def snapshot_problem(path) -> Optional[str]:
 
 
 def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, registry=None,
-                 code_version=None) -> tuple[dict, str]:
+                 code_version=None, single_task: Optional[str] = None) -> tuple[dict, str]:
     """定格一条命令做完:先看 mapping 写不写得进快照(写不进就不定格)→ revision.start_round(它的各种拦截照旧;
     有 app 时连同开轮的积压数 backlog 一起写进 round 文件,path2_web/annotation/backlog.py)→ 存 mapping 原样到
     <round 文件去掉 .json>.mapping-before.yaml → 写快照 → 核对除快照外没变,不过就用原样恢复、LedgerError →
     把连着涨的积压数、过期两轮的待办记成毛病。no_app=True(还没有 app)时只定格、不写 mapping。cfg 只决定读哪份
     标注与行情(改指标注副本时传 with_annotation_dir 换过的);mapping 照旧写这份代码里 app 的那份。code_version
-    原样交给 start_round 写进 round 文件。返回 (round 文件内容,
+    原样交给 start_round 写进 round 文件;single_task 是只做一件事的一轮做的那件事(plan_marks.ONLY_KINDS:cut 只改切法、
+    tuning 只调参),记进 backlog,交还前的检查据此认这一轮。返回 (round 文件内容,
     一段说明:到期的待办、上一轮挪出去回来的、各积压数、记了哪些毛病)。start_round 打印的「把下面这段写进
     mapping」那几行吞掉不印。"""
     from path2_web.annotation import backlog as backlog_mod
-    from path2_web.annotation import revision
+    from path2_web.annotation import plan_marks, revision
     from path2_web.config import load_config, machine_name
+    if single_task is not None and single_task not in plan_marks.ONLY_KINDS:
+        raise LedgerError(f"只做一件事的一轮只认 {' / '.join(plan_marks.ONLY_KINDS)},不认 {single_task!r}")
     cfg = load_config() if cfg is None else cfg
     registry = revision._registry() if registry is None else registry
     found = None if no_app else revision._find_mapping(pattern, registry)
@@ -1637,7 +1640,8 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
     with contextlib.redirect_stdout(buf):
         rnd = revision.start_round(pattern, round_path, no_app=no_app, cfg=cfg, registry=registry,
                                    code_version=code_version,
-                                   backlog=backlog_mod.opening_fn(pattern, round_path, cfg=cfg, registry=registry))
+                                   backlog=backlog_mod.opening_fn(pattern, round_path, cfg=cfg, registry=registry,
+                                                                  single_task=single_task))
     notes = [l for l in buf.getvalue().splitlines() if l.startswith(("# round 文件", "# 注意"))]
     if rnd["app_id"] is None:
         notes.append("这个 pattern 还没有 app:只定格、没写 mapping。建好 app 和 mapping.yaml 后,用 ledger.py 的 "

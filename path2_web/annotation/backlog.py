@@ -42,8 +42,8 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 3. 每条还在买的反馈都有去处:这一轮改了;牵涉它的题还没答(不论题型);有一条管它的待办(feedback 里有它);这一轮
    被挪出去了(毛病记录里这一轮 moved_out 的那一处的键里写着它的编号);或他对它的升级题现在的答法是接受 / 当天
    看不出(账本 escalation <反馈> 为 accept、hindsight)。都没有的拦:摆一道 orphan 题(贴着这条反馈那几天里的一天)。
-   只做一件事的一轮(处理清单写了 @only,round_checks.only_round)这一项不查:按设计不碰别的反馈,这一轮也不新加
-   题(spec §1.5、§4.2「只做一件事的一轮里按设计不碰的反馈不计数」、D31)。
+   只做一件事的一轮(Round.only_round)这一项不查:按设计不碰别的反馈,这一轮也不新加题(spec §1.5、§4.2「只做一件事
+   的一轮里按设计不碰的反馈不计数」、D31)。
 4. 连着两轮改了还在买(ESCALATE_AFTER,D8)的反馈,要有一道牵涉它的 escalation 题:还摆着没答,或是这一轮摆的。连着
    几轮从这一轮往前数,只数摆了上一道牵涉它的 escalation 题之后定格的轮;每一轮要「这一轮改了它、改完还在买」;
    只做一件事的一轮里没改它的跳过(不算、也不断开,D31);别的没改它的一轮断开。
@@ -71,7 +71,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 开轮的积压数(opening;spec §4.5、§4.6、D9、D10)
 -----------------------------------------------
 定格时算好、写进 round 文件的 backlog 键:
-    {at: 定格时刻(UTC 到秒),
+    {at: 定格时刻(UTC 到秒), single_task?: 只做一件事的一轮做的那件事(cut 只改切法 / tuning 只调参),
      open_questions: [[题号, 一句标签]…](这时还摆着没答的), todos: [待办编号…](这时在的),
      due: [待办编号…](到这一轮该做的,含过期的), overdue: [[待办编号, 过期几轮]…],
      carried: [这一处的键…](上一轮挪出去的,这一轮回来要做),
@@ -155,8 +155,9 @@ class Round:
 
     @property
     def only_round(self) -> bool:
-        """这一轮是只做一件事的一轮:处理清单写了 @only(round_checks.only_round;清单还没写、读不出都当不是)。"""
-        return only_round(self.path)
+        """这一轮是只做一件事的一轮:定格时记了 backlog.single_task,或处理清单写了 @only(round_checks.only_round,
+        旧流程的记法;清单没写、读不出都当不是)。"""
+        return bool(self.backlog.get("single_task")) or only_round(self.path)
 
 
 def rounds_until(round_path: Path, pattern: str, current: Optional[dict] = None) -> list[Round]:
@@ -574,8 +575,9 @@ def _moved_out_problems(f: Facts) -> list[str]:
     out = []
     for e in f.bugs.entries:
         r = str(e.get("round") or "")
+        names_this = r.rsplit("/", 1)[-1].removesuffix(".json") == f.stem
         other_pattern = re.fullmatch(r"[^/\s]+/" + re.escape(f.stem), r)
-        if e["source"] != tool_bugs.MOVED_OUT or r == rnd or f.stem not in r or other_pattern:
+        if e["source"] != tool_bugs.MOVED_OUT or r == rnd or not names_this or other_pattern:
             continue
         out.append(f"挪出去的那一处 {e['place']} 记的轮次写成了「{r}」:下一轮开轮认不出、不会把它列回来,照「{rnd}」"
                    "重记一条")
@@ -738,10 +740,10 @@ def session_caps(before: Optional[L.Ledger], after: L.Ledger) -> list[dict]:
 
 # ───────────────────────── 开轮的积压数 ─────────────────────────
 def opening(pattern: str, round_path, rnd: Mapping, *, cfg: Optional[dict] = None, registry=None,
-            mapping_file=None, now: Optional[dt.datetime] = None) -> dict:
+            mapping_file=None, single_task: Optional[str] = None, now: Optional[dt.datetime] = None) -> dict:
     """定格时算 round 文件的 backlog 键(模块说明「开轮的积压数」)。rnd 是要写下的 round 文件内容(买点、快照已算好)。"""
     t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
-    cur = {**rnd, "backlog": {"at": _stamp(t)}}
+    cur = {**rnd, "backlog": _head(t, single_task)}
     f = gather(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file, current=cur, run_app=False)
     rounds = f.rounds
     live = [q for q in f.reading.questions if f.answer(q["id"]) is None]
@@ -845,6 +847,8 @@ def opening_lines(backlog: Mapping, todos: Sequence[Mapping]) -> list[str]:
     """定格之后给会话看的几行:这一轮到期的待办、上一轮挪出去要回来做的、各数。"""
     by_id = {t["id"]: t for t in todos}
     out = []
+    if backlog.get("single_task"):
+        out.append(f"这一轮只做一件事({backlog['single_task']}):按设计不碰的反馈不要求去处、不算进「连着两轮」")
     for tid in backlog.get("due") or ():
         t = by_id.get(tid, {})
         out.append(f"到期的待办 {tid}（{t.get('when')}）:{t.get('what')}——这一轮开头做掉,或变成答题那一块里的题")
@@ -855,18 +859,19 @@ def opening_lines(backlog: Mapping, todos: Sequence[Mapping]) -> list[str]:
     return out
 
 
-def _stamp(t: dt.datetime) -> str:
-    """backlog.at 的写法:UTC 到秒。"""
-    return t.astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+def _head(t: dt.datetime, single_task: Optional[str]) -> dict:
+    """backlog 键开头两项:定格时刻(UTC 到秒,同账本的时刻写法)、只做一件事的一轮做的那件事。"""
+    return {"at": L.check_at(t.isoformat()), **({"single_task": single_task} if single_task else {})}
 
 
-def opening_fn(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None) -> Callable[[dict], dict]:
+def opening_fn(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None,
+               single_task: Optional[str] = None) -> Callable[[dict], dict]:
     """给 revision.start_round 的 backlog 参数:拿着算好买点、快照的 round 文件内容,返回 backlog 键。读不了要数的
-    东西(账本、mapping)时不挡定格:backlog 只记时刻与 problem(没数成的原因),各数当数不了。"""
+    东西(账本、mapping)时不挡定格:backlog 只记时刻、single_task 与 problem(没数成的原因),各数当数不了。"""
     def run(rnd: dict) -> dict:
         now = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
         try:
-            return opening(pattern, round_path, rnd, cfg=cfg, registry=registry, now=now)
+            return opening(pattern, round_path, rnd, cfg=cfg, registry=registry, single_task=single_task, now=now)
         except (BacklogError, L.LedgerError) as e:
-            return {"at": _stamp(now), "problem": str(e)}
+            return {**_head(now, single_task), "problem": str(e)}
     return run
