@@ -114,7 +114,17 @@ def test_route_rereads_files_each_request(tmp_path, files):
     files("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n")
     assert c.get("/mappings").json() == [
         {"app": "bo_only", "pattern": "p", "reference": "bo", "features": {"w-pc-1": "bo"}, "notes": {},
-         "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None}]
+         "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None,
+         "verdicts": {}}]
+    # 用户说的逐天判断按账本现在的值带出(旧格式、新格式一样);会话段原样带出
+    files("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\nsession:\n"
+                     "  verdicts:\n    f-pc-1: {cleared: [2025-05-08]}\n")
+    assert c.get("/mappings").json()[0]["verdicts"] == {"f-pc-1": {"upheld": [], "cleared": ["2025-05-08"]}}
+    files("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\nsession:\n  format: 2\n  user:\n    places:\n"
+                     "      days f-pc-1 2025-05-08: {value: upheld, quote: 还算, at: '2026-12-14T10:00:00Z'}\n")
+    m = c.get("/mappings").json()[0]
+    assert m["session_problem"] is None and m["session"]["format"] == 2
+    assert m["verdicts"] == {"f-pc-1": {"upheld": ["2025-05-08"], "cleared": []}}
 
 
 def test_notes_for_nodes_and_wheres(files):

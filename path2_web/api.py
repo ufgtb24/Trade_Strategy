@@ -316,11 +316,13 @@ def build_router(*, registry, config_path, get_config, set_config,
         (path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答取晚的;会话段写坏了
         为 {};标注读不出时只按账本)。_bi 是悬停说明的两版 {en, zh}(path2_web/tip_text.py),原字段为 null 时也为
         null。每次请求都重读文件。"""
-        try:
-            read = annotation_store.read_annotations(get_config())
-        except (OSError, ValueError):
-            read = None
         out = read_mappings(registry)
+        read = None
+        if any(m["session"] for m in out):
+            try:
+                read = annotation_store.read_annotations(get_config())
+            except (OSError, ValueError, KeyError):       # 标注读不出、配置里没有标注目录:只按账本
+                read = None
         for m in out:
             m["verdicts"] = annotation_ledger.status_inputs(m["session"], read, m["pattern"])[1]
         return out
