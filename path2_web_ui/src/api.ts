@@ -6,6 +6,7 @@ import type {
 } from './types'
 import type { AnnOp, AnnRead } from './annotate/model'
 import type { Question } from './annotate/questions'
+import type { Remark } from './annotate/remarks'
 import type { Bi } from './i18n/tipText'
 // Task 10 · ParamsChip(及 Task 11 抽屉)按 `from '../api'` 消费 diff 响应类型,故随 getParamsDiff 一并重导出。
 export type { ParamsDiffResp }
@@ -67,6 +68,10 @@ export function getFeedbackStatus(pattern: string): Promise<FeedbackStatusResp> 
  *  problems_bi 是同一条的悬停两版。 */
 export function getQuestions(): Promise<{ questions: Question[]; problems: string[]; problems_bi: Bi[] }> {
   return getJson('/questions')
+}
+/** annotation-round 贴在页面上的说明(还贴着的;后端 path2_web/annotation/remarks.py,只读投影)。 */
+export function getRemarks(): Promise<{ remarks: Remark[]; problems: string[]; problems_bi: Bi[] }> {
+  return getJson('/remarks')
 }
 /** 当前标注:全部批次文件重放出的状态,连同冲突、指纹比对、revs、next_seq(GET /annotations)。 */
 export function getAnnotations(): Promise<AnnRead> {

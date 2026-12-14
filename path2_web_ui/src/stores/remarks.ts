@@ -1,0 +1,71 @@
+/**
+ * 贴在页面上的说明(components/RemarkItem.vue 画一条;答题那一块列全部,侧栏 feedback 页在那条反馈下面列贴着它的)的
+ * 状态:说明从哪来、他点没点「不对」、点「不对」与撤回、点一条落到它那张图。形状与判法是 annotate/remarks.ts 的纯函数。
+ *
+ * - 说明:GET /remarks(会话侧脚本写进轮次目录的、还贴着的说明,后端只读投影)。页面打开时取一次,窗口重新拿到焦点时
+ *   再取(同 stores/questions.ts:会话写完说明,切回浏览器就看得到)。只在页面内存里。
+ * - 「不对」:照当前显示的标注里的回答记录判(value wrong、question 是说明编号);点 wrong 写一条,再点一次删掉它
+ *   (撤回「不对」)。写、删都走 stores/annotation.ts 的 saveAnswer / deleteAnswer。
+ * - 点一条:落到它贴着的那张图(compare、当前日竖线停在那天,走直达链接同一条路);没有图的(不带图的题)不动。
+ */
+import { defineStore } from 'pinia'
+import { computed, onScopeDispose, ref, shallowRef } from 'vue'
+import { getRemarks } from '../api'
+import { remarkChart, remarkKey, remarkOrder, wrongMarks, wrongReply, type Remark } from '../annotate/remarks'
+import type { Bi } from '../i18n/tipText'
+import { useAnnotationStore } from './annotation'
+import { useDirectLinkStore } from './directLinks'
+import { useQuestionsStore } from './questions'
+
+export type RemarksStatus = 'idle' | 'loading' | 'ready' | 'load_failed'
+
+export const useRemarksStore = defineStore('remarks', () => {
+  const ann = useAnnotationStore()
+  const qs = useQuestionsStore()
+
+  const all = shallowRef<Remark[]>([])
+  const fileProblems = shallowRef<Bi[]>([])
+  const status = ref<RemarksStatus>('idle')
+
+  let request = 0
+  /** 取全部说明;连着取时只认最后一次的结果。 */
+  async function refresh(): Promise<void> {
+    const mine = ++request
+    if (status.value === 'idle') status.value = 'loading'
+    try {
+      const r = await getRemarks()
+      if (mine !== request) return
+      all.value = r.remarks
+      fileProblems.value = r.problems_bi
+      status.value = 'ready'
+    } catch {
+      if (mine === request) status.value = 'load_failed'
+    }
+  }
+  function onFocus() { void refresh() }
+  window.addEventListener('focus', onFocus)
+  onScopeDispose(() => window.removeEventListener('focus', onFocus))
+
+  /** 说明一览:新写的在前。 */
+  const shown = computed(() => remarkOrder(all.value))
+  const marks = computed(() => wrongMarks(ann.state))
+  /** 他点了「不对」的那条回答记录的编号(没点为 null)。 */
+  const wrongOf = (r: Remark): string | null => marks.value.get(remarkKey(r.pattern, r.id)) ?? null
+  /** 说明贴着的那张图(没有为 null)。 */
+  const chartOf = (r: Remark) => remarkChart(r, qs.all, ann.state)
+
+  /** 点 wrong:没点过就记一个「不对」,点过就撤回它。 */
+  function toggleWrong(r: Remark): void {
+    const id = wrongOf(r)
+    if (id) ann.deleteAnswer('reply', id)
+    else ann.saveAnswer('reply', rid => ({ ...wrongReply(r, rid) }))
+  }
+
+  /** 落到这条说明贴着的那张图;没有图的不动。 */
+  async function open(r: Remark): Promise<void> {
+    const c = chartOf(r)
+    if (c) await useDirectLinkStore().openCompare({ kind: 'compare', symbol: c.symbol, date: c.date, pattern: r.pattern })
+  }
+
+  return { all, fileProblems, status, shown, wrongOf, chartOf, toggleWrong, open, refresh }
+})

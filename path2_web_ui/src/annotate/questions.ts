@@ -111,14 +111,14 @@ export const FIRST_SCREEN = 5
 /** 一道题的键:pattern 加题号(题号只在一个 pattern 里唯一)。 */
 export const questionKey = (pattern: string, id: string): string => `${pattern}\u0000${id}`
 
-/** 标注里已有作答的题(题带出的作答与回答记录),键见 questionKey。 */
+/** 标注里已有作答的题(题带出的作答与回答记录),键见 questionKey。说明上的「不对」(value wrong)不是题的作答。 */
 export function answeredKeys(state: AnnState | null): Set<string> {
   const out = new Set<string>()
   if (!state) return out
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) if (f.source === 'asked' && f.question) out.add(questionKey(f.pattern, f.question))
   }
-  for (const r of state.replies ?? []) out.add(questionKey(r.pattern, r.question))
+  for (const r of state.replies ?? []) if (r.value !== 'wrong') out.add(questionKey(r.pattern, r.question))
   return out
 }
 

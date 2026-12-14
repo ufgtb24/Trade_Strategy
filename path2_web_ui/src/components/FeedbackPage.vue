@@ -106,8 +106,8 @@
           </div>
         </div>
         <template v-if="!isCollapsed(g)">
-        <div v-for="r in g.rows" :key="r.feedback.id"
-             :class="['fb-row', 'ann-row', toneOf(r), { on: fb.selectedId === r.feedback.id }]"
+        <template v-for="r in g.rows" :key="r.feedback.id">
+        <div :class="['fb-row', 'ann-row', toneOf(r), { on: fb.selectedId === r.feedback.id }]"
              data-testid="feedback-row" :data-id="r.feedback.id" :data-tone="toneOf(r)" :data-mention="mentionOf(g, r)"
              :title="tipText(ROW_TIP)" @click="jump(r)">
           <span class="ann-sym" data-testid="feedback-row-symbol">{{ r.symbol }}</span>
@@ -130,6 +130,10 @@
                   data-testid="feedback-row-delete" :title="tipText(DELETE_TIP)"
                   @click.stop="fb.remove(r.feedback.id)">delete</button>
         </div>
+        <!-- 贴在这条反馈旁的说明(annotation-round 改版时写的,读错了点 wrong) -->
+        <RemarkItem v-for="x in remarksOnFeedback(rs.all, r.feedback.id)" :key="x.id" :remark="x"
+                    :data-feedback="r.feedback.id" />
+        </template>
         </template>
       </li>
     </ul>
@@ -210,6 +214,8 @@
  *   (照原样全文,三个计数、places、all to text 与它的确认行照常),组里各处的行藏起来;页头 collapse all / expand all
  *   一次全收、全展,之后新出现的组跟它走。选中的那一处(图上点记号选的也算)在一个收起的组里时,这一组不自动展开,
  *   整组描黑粗边(同选中的行);一处在几组里,几组都描。
+ * - 一处下面贴着 annotation-round 写在这条反馈旁的说明(components/RemarkItem.vue,stores/remarks.ts:「读成 X，所以改成
+ *   Y」或其余说明),读错了点 wrong。
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useAnnotationStore } from '../stores/annotation'
@@ -231,6 +237,9 @@ import {
 } from '../annotate/feedback'
 import { rangeLinkWindow } from '../annotate/directLinks'
 import FeatureRename from './FeatureRename.vue'
+import RemarkItem from './RemarkItem.vue'
+import { remarksOnFeedback } from '../annotate/remarks'
+import { useRemarksStore } from '../stores/remarks'
 import ToCurrentName from './ToCurrentName.vue'
 import DefinitionPanel from './DefinitionPanel.vue'
 import type { DefAnchor } from './definitionPanel'
@@ -248,6 +257,7 @@ const sampleNote = useSampleNoteStore()
 const peek = useAtomPeekStore()
 const collapse = useItemCollapseStore()
 const loc = useAtomLocateStore()
+const rs = useRemarksStore()
 
 // 样式里用的颜色(scoped style 的 v-bind)
 const RED_BG = VERMILION
