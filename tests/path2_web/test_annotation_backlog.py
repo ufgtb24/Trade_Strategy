@@ -8,8 +8,8 @@
 - 拦:上一轮还摆着的几道题,这一轮不在页面上也没有结束方式(题文件丢了);读不出的题文件也拦;
 - 拦:会话照自己的读法改了牵涉一道还没答的题的那条反馈(账本里引它的条件变了);
 - 放:他点「先放着」→ 进了待办(带原话、记着题号)就过,题从页面上撤下;对话里替他记的「先放着」同样要待办;
-- 放:问某一天的题那天这一版不再买 → 脚本写结束记录、题从页面上没了、计进「N 天不再买」;带图的读法题同样的情形
-  不结束,只列成「题举的图变了」;
+- 放:逐天题那天这一版不再买 → 脚本写结束记录、题从页面上没了、计进「N 天不再买」;带图的读法题、该不该买的题
+  同样的情形不结束,只列成「题举的图变了」。逐天题的题型还没做出来,测试里拿该不该买的题顶替(day_type);
 - 拦:一条还在买的反馈这一轮没改、没题、没待办、没挪出去;五种去处任一种在就过;只做一件事的一轮里不查;
 - 连着两轮改了还在买要一道升级题;只做一件事的一轮里没改它的那一轮跳过(不算、不断开);
 - 挡掉他正样本的要一道相撞题;
@@ -86,15 +86,23 @@ def _has(items, *words) -> bool:
     return any(all(w in x for w in words) for x in items)
 
 
+@pytest.fixture
+def day_type(monkeypatch):
+    """逐天题的题型还没做出来:拿该不该买的题(buy)顶替它,测脚本算的结束。"""
+    monkeypatch.setattr(Q, "DAY_TYPES", ("buy",))
+
+
 # ───────────────────────── 题的结束记录 ─────────────────────────
-def test_end_record_hides_the_question_and_old_readers_see_an_error(tmp_path):
-    """写了结束记录的题不再算还摆着(挪进 ended);同一题不能再结束;读法题不能写「这一版不再买」;接替题要先摆好;
-    结束记录写坏了、对的题不在,都报进读不出。"""
+def test_end_record_hides_the_question(tmp_path, monkeypatch):
+    """写了结束记录的题不再算还摆着(挪进 ended);同一题不能再结束;不是逐天题的(读法题、该不该买的题)不能写「这一版
+    不再买」;接替题要先摆好;结束记录写坏了、对的题不在,都报进读不出。"""
     a = Q.place(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc")
     b = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc")
-    with pytest.raises(Q.Refused, match="不是问某一天的题"):
-        Q.end_question(tmp_path, P, b["id"], Q.UNBOUGHT, {"symbol": "AAA", "date": DAY, "round": "2026-12-14-1"},
-                       machine="pc")
+    gone = {"symbol": "AAA", "date": DAY, "round": "2026-12-14-1"}
+    for q in (a, b):
+        with pytest.raises(Q.Refused, match="不是问某一天的题"):
+            Q.end_question(tmp_path, P, q["id"], Q.UNBOUGHT, gone, machine="pc")
+    monkeypatch.setattr(Q, "DAY_TYPES", ("buy",))
     with pytest.raises(Q.Refused, match="不在这个 pattern 还摆着的题里"):
         Q.end_question(tmp_path, P, b["id"], Q.REPLACED, {"by": "q-pc-9"}, machine="pc")
     Q.end_question(tmp_path, P, a["id"], Q.UNBOUGHT, {"symbol": "AAA", "date": DAY, "round": "2026-12-14-1"},
@@ -172,9 +180,9 @@ def test_later_goes_into_a_todo_and_leaves_the_page(env):
     assert q1["id"] not in [q["id"] for q in left]
 
 
-def test_a_day_no_longer_bought_ends_its_question_but_a_charted_reading_question_stays(env):
-    """问某一天的题(该不该买)那天这一版不再买 → 写 unbought 结束记录、页面上没了、计进「N 天不再买」;同一天贴着的
-    读法题不结束(派发口径那道),列成「题举的图变了」。"""
+def test_a_day_no_longer_bought_ends_its_question_but_a_charted_reading_question_stays(env, day_type):
+    """逐天题(CAPR 2025-12-15 那种)那天这一版不再买 → 写 unbought 结束记录、页面上没了、计进「N 天不再买」;同一天
+    贴着的读法题不结束(派发口径那道,LUMN),列成「题举的图变了」。"""
     _setup(env)
     day_q = _place(env, symbol="AAA", date=D[21], unannotated=False)
     read_q = _place(env, **_reading_q(symbol="AAA", date=D[21]))
@@ -188,6 +196,17 @@ def test_a_day_no_longer_bought_ends_its_question_but_a_charted_reading_question
     assert out.numbers["unbought_days"] == [{"question": day_q["id"], "symbol": "AAA", "date": D[21]}]
     assert _has(out.todo, read_q["id"], "举的图这一版变了", "改之前买、现在不买")
     assert not _has(out.problems, read_q["id"])
+
+
+def test_a_buy_question_whose_day_is_gone_stays_and_asks_for_a_new_chart(env):
+    """该不该买的题那天这一版不再买:题照留(不是逐天题),列成「题举的图变了」,不结束。"""
+    _setup(env)
+    q = _place(env, symbol="AAA", date=D[21], unannotated=True)
+    R, _msg = _freeze(env, "2026-12-14-1")
+    env.app.buys["AAA"] = _buys({D[18]: [D[20]]})
+    out = _check(env, R)
+    assert out.closed == [] and [x["id"] for x in Q.read(_rounds(env), P).questions] == [q["id"]]
+    assert _has(out.todo, q["id"], "举的图这一版变了")
 
 
 @pytest.mark.parametrize("where", ["none", "changed", "question", "todo", "moved", "accepted", "only"])

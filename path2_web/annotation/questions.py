@@ -65,7 +65,7 @@ D14,接口):
 题的结束(他答了之外的几种;只经会话侧脚本写,依据由写的人先核好)
 ------------------------------------------------------------------
 一道题只在这几种情况下结束(spec §4.2;skill 不凭自己的判断关题):他答了(上面的作答,或会话在对话里替他记下的
-回答,见 ledger.py「一处的值」answer);他点「不问了 / 先放着」;他后来的话盖掉了这道题问的那句;问某一天的题那天
+回答,见 ledger.py「一处的值」answer);他点「不问了 / 先放着」;他后来的话盖掉了这道题问的那句;逐天题问的那天
 这一版不再买(脚本算)。后两种,以及换图,在题目录里写一条结束记录:
 - 文件 `<轮次目录>/<pattern>/questions/<YYYY-MM-DD>-<题号>.end.json`(日期是写的那天的本机日期,重放照日期拷):
   题文件摆下后不改,结束只另写一条;同一道题有几条结束记录的取最早的。读题(read)时有结束记录的题不再算还摆着
@@ -74,8 +74,9 @@ D14,接口):
 - 字段 {schema, question, pattern, kind, at, machine, round?} 加各种自己的:
     superseded  他后来的话盖掉了这道题问的那句:quote 他的原话、said 他说那句话的日子,原话在哪恰好带一个——record
                 (标注里那条记录的编号)或 locations(对话记录里逐字找到的位置,verbatim.check_quote 的结果);
-    unbought    问某一天的题(type 在 DAY_TYPES)那天这一版不再买:symbol、date 是题问的那天,round 是哪一轮改版后
-                不再买;只由脚本照现在的 app 重跑的买点写,会话不手写;
+    unbought    逐天题(type 在 DAY_TYPES:问某一天还带不带他说的毛病)那天这一版不再买:symbol、date 是题问的那天,
+                round 是哪一轮改版后不再买;只由脚本照现在的 app 重跑的买点写,会话不手写。该不该买的题(buy)
+                不在其中:那天不再买时题照留、照换图办(spec §4.2「其余题」);
     replaced    换图:题举的图这一版变了,换成看得出差别的图(或照旧那张图、注明这一版这里已不买)另摆一道接替它,by
                 是接替它的题号(要先摆好);他那句话的两种读法照旧要他定,题没有因此消失。
   at 是写的时刻(UTC,到秒),machine 是写的机器,round 是哪一轮写的。
@@ -127,7 +128,8 @@ END_SCHEMA = 1
 END_SUFFIX = ".end.json"
 SUPERSEDED, UNBOUGHT, REPLACED = "superseded", "unbought", "replaced"
 END_KINDS = (SUPERSEDED, UNBOUGHT, REPLACED)
-DAY_TYPES = ("buy",)        # 问的是某一天的题:那天这一版不再买时由脚本结束(unbought)
+DAY_TYPES: tuple = ()       # 逐天题(问某一天还带不带他说的毛病)的题型:那天这一版不再买时由脚本结束(unbought);
+                            # 这种题型还没做出来,做出来时加进这里。该不该买的题(buy)不算:那天不再买时照换图办
 _END_COMMON = (("schema", "question", "pattern", "kind", "at", "machine"), ("round",))
 _END_KEYS = {SUPERSEDED: (("quote", "said"), ("record", "locations")),
              UNBOUGHT: (("symbol", "date", "round"), ()),

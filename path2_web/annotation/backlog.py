@@ -32,8 +32,9 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 
 交还前的检查(check;拦下的每项一句业务话,全过才交还)
 ------------------------------------------------------
-先由脚本结束一种题(close_unbought):问某一天的题(questions.DAY_TYPES)没答、那天现在的 app 不再买,写一条 unbought
-结束记录,交还时报「N 天这一版不再买」。其余题举的图变了的不结束(见「要做的」)。然后:
+先由脚本结束一种题(close_unbought):逐天题(questions.DAY_TYPES,问某一天还带不带他说的毛病)没答、那天现在的 app
+不再买,写一条 unbought 结束记录,交还时报「N 天这一版不再买」。其余题(该不该买的题也在内)举的图变了的不结束
+(见「要做的」)。然后:
 1. 每道提过的题都有着落:开轮时还摆着的题(round 文件 backlog.open_questions)和题目录里现有的每道题,要么还摆着
    (没答的照旧在页面上)、要么答了(页面上的作答,或会话在对话里替他记下的 answer <题号>)、要么有结束记录;
    开轮时记着、现在哪儿都找不到的拦;读不出的题文件、结束记录也拦(读不出就等于没摆出来);换图的接替题不在的拦。
@@ -48,14 +49,14 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 5. 这一轮的改动挡掉了他的正样本(定格时的正样本,改之前的买点里 matched、现在 unmatched)的,要有一道贴着那张样本
    那天的 collision 题(还摆着,或这一轮摆的)。挡掉它的是会话定的数值上限还是别的新条件,都成题(§4.7、SKILL.md
    「新条件挡掉他的正样本，成一道题」)。
-6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(问某一天的题与 orphan / escalation / collision 这三种结果题除外,
-   HOLD_EXEMPT)牵涉的反馈,账本里引它的条件或读法在这道题摆出之后改了的拦。只按账本认:没答的题牵涉的反馈的买点
+6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(逐天题与 orphan / escalation / collision 这三种结果题除外,
+   hold_exempt)牵涉的反馈,账本里引它的条件或读法在这道题摆出之后改了的拦。只按账本认:没答的题牵涉的反馈的买点
    因为别的改动跟着变了,不拦,列进「要做的」。
 
 要做的(不拦,会话照着做或在交还时说):
-- 题举的图这一版变了(还摆着没答、不是问某一天的题,贴着的那天改之前买、现在不买,或反过来):换成看得出差别的图
-  另摆一道、写 replaced;处处看不出差别的,照旧那张图另摆一道并在题干注明「这一版这里已不买，你这句以后碰到时按
-  哪种」,同样写 replaced。
+- 题举的图这一版变了(还摆着没答、不是逐天题,贴着的那天改之前买、现在不买,或反过来):换成看得出差别的图另摆一道、
+  写 replaced(该不该买的题:同一次形状挪到别的那天买的,换成那天);处处看不出差别的,照旧那张图另摆一道并在题干
+  注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced。
 - 没答的题牵涉的反馈,买点这一版跟着别的改动变了。
 - 这一轮到期的待办还在。
 
@@ -110,7 +111,6 @@ OVERDUE_ROUNDS = 2          # D10:待办过期几轮记成毛病(待验证 · �
 RISING_ROUNDS = 2           # D9:一个数连着几轮涨记成毛病(待验证 · 检查)
 STUCK_ROUNDS = 2            # 「连着几轮没改好」算进 stuck_feedback 的轮数(待验证 · 检查)
 RESULT_TYPES = ("orphan", "escalation", "collision")    # 交还前的检查要的三种结果题
-HOLD_EXEMPT = Q.DAY_TYPES + RESULT_TYPES     # 没答也不拦「那一处这一轮不改」的题型
 STANDING = ("accept", "hindsight")           # 他对升级题现在的答法里,算这条反馈有去处的
 COUNTS = (("open_questions", "没答的题"), ("oldest_question_rounds", "最老一道没答的题等的轮数"),
           ("todos", "待办"), ("oldest_todo_rounds", "最老一条待办等的轮数"),
@@ -118,6 +118,11 @@ COUNTS = (("open_questions", "没答的题"), ("oldest_question_rounds", "最老
           ("moved_out", "上一轮挪出去的处数"), ("stuck_feedback", "连着两轮以上没改好的反馈"))
 HANDBACK_SUFFIX = ".handback.md"
 _FID = re.compile(r"f-[A-Za-z0-9]+-\d+")
+
+
+def hold_exempt() -> tuple:
+    """没答也不拦「那一处这一轮不改」的题型:逐天题(questions.DAY_TYPES)与三种结果题。"""
+    return Q.DAY_TYPES + RESULT_TYPES
 
 
 class BacklogError(ValueError):
@@ -283,10 +288,37 @@ class Facts:
     reading: Q.Reading
     bugs: tool_bugs.Reading
     machine: str
+    _memo: dict = field(default_factory=dict, repr=False)
 
     @property
     def stem(self) -> str:
         return self.round_path.stem
+
+    def buys_at(self, k: int) -> dict:
+        """第 k 轮(rounds 的下标)定格时的买点(round 文件里的),读一次记住。"""
+        key = ("buys", k)
+        if key not in self._memo:
+            self._memo[key] = _buys_of(self.rounds[k].rnd)
+        return self._memo[key]
+
+    def before_at(self, k: int) -> Optional[L.Ledger]:
+        """第 k 轮定格前的账本(它的 mapping 原样;没存为 None;这一轮就是 before:定格时 mapping 还没存成原样),读一次
+        记住。"""
+        if k == len(self.rounds) - 1:
+            return self.before
+        key = ("before", k)
+        if key not in self._memo:
+            self._memo[key] = _ledger_at(L.before_path(self.rounds[k].path))
+        return self._memo[key]
+
+    def touched_in(self, k: int) -> Optional[dict]:
+        """第 k 轮改了哪些反馈(第 k 轮与第 k+1 轮定格前的账本之差;最后一轮比现在的账本);两头有一份没存为 None。"""
+        key = ("touched", k)
+        if key not in self._memo:
+            before = self.before_at(k)
+            after = self.ledger if k + 1 >= len(self.rounds) else self.before_at(k + 1)
+            self._memo[key] = None if before is None or after is None else touched(before, after)
+        return self._memo[key]
 
     @property
     def tags(self) -> dict:
@@ -392,7 +424,7 @@ def moved_out_places(bugs: tool_bugs.Reading, pattern: str, stem: str) -> list[s
 
 # ───────────────────────── 题的结束:脚本算的、他的话盖掉的、换图 ─────────────────────────
 def close_unbought(f: Facts) -> list[tuple[str, str, str]]:
-    """问某一天的题(DAY_TYPES)没答、那天现在的 app 不再买的,写 unbought 结束记录。返回 [(题号, 股票, 日期)]。
+    """逐天题(DAY_TYPES)没答、那天现在的 app 不再买的,写 unbought 结束记录。返回 [(题号, 股票, 日期)]。
     这只股票没跑出买点的不动。"""
     out = []
     for q in f.reading.questions:
@@ -482,7 +514,10 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     <R>.handback.md(已存过的不覆盖,写进 problems)。"""
     f = gather(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file)
     out = Outcome(closed=close_unbought(f))
-    touches = touched(f.before, f.ledger)
+    if f.before is None:
+        out.problems.append(f"这一轮定格前的 mapping 原样({L.before_path(f.round_path).name})不在:认不出这一轮改了哪条"
+                            "反馈,下面「改了」都当没改算")
+    touches = f.touched_in(len(f.rounds) - 1) or {}
     still = {i: fb for i, fb in f.feedback.items() if _red(f, fb, f.new_buys)}
     live = [q for q in f.reading.questions if f.answer(q["id"]) is None]
     out.problems += _question_problems(f)
@@ -576,10 +611,8 @@ def escalation_streak(f: Facts, fid: str, touches_now: Mapping, *, since: Option
         if k == len(f.rounds) - 1:
             changed, red = fid in touches_now, _red(f, fb, f.new_buys)
         else:
-            nxt = f.rounds[k + 1]
-            after = _ledger_at(L.before_path(nxt.path))
-            changed = after is not None and fid in touched(_ledger_at(L.before_path(r.path)), after)
-            red = _red(f, fb, _buys_of(nxt.rnd))
+            changed = fid in (f.touched_in(k) or {})
+            red = _red(f, fb, f.buys_at(k + 1))
         if r.only and not changed:
             continue
         if not (changed and red):
@@ -619,7 +652,7 @@ def _hold(f: Facts, live: Sequence[Mapping], touches: Mapping) -> tuple[list[str
     """第 6 项:没答的题牵涉的那一处这一轮不改。返回 (拦的, 只列出的:买点跟着别的改动变了的)。"""
     holds, side = [], []
     for q in live:
-        if q["type"] in HOLD_EXEMPT:
+        if q["type"] in hold_exempt():
             continue
         for fid, fb in sorted(f.feedback.items()):
             if not covers(fb, q):
@@ -663,7 +696,7 @@ def _due_left(f: Facts) -> list[str]:
 
 def _numbers(f: Facts, live: Sequence[Mapping], closed: Sequence) -> dict:
     """交还那几句里归这里的数(模块说明)。"""
-    waiting = sorted({fid for q in live if q["type"] not in HOLD_EXEMPT for fid, fb in f.feedback.items()
+    waiting = sorted({fid for q in live if q["type"] not in hold_exempt() for fid, fb in f.feedback.items()
                       if covers(fb, q)})
     start_todos = f.rounds[-1].backlog.get("todos")
     now_todos = {t["id"]: t for t in f.ledger.user.get("todos") or ()}
@@ -755,12 +788,9 @@ def _stuck(f: Facts) -> int:
     for fid, fb in f.feedback.items():
         streak = 0
         for k in range(len(f.rounds) - 2, -1, -1):
-            r, nxt = f.rounds[k], f.rounds[k + 1]
-            if r.only:
-                after = _ledger_at(L.before_path(nxt.path)) if k + 1 < len(f.rounds) - 1 else f.ledger
-                if after is None or fid not in touched(_ledger_at(L.before_path(r.path)), after):
-                    continue
-            if not _red(f, fb, _buys_of(nxt.rnd)):
+            if f.rounds[k].only and fid not in (f.touched_in(k) or {}):
+                continue
+            if not _red(f, fb, f.buys_at(k + 1)):
                 break
             streak += 1
         n += streak >= STUCK_ROUNDS
