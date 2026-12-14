@@ -91,9 +91,11 @@ look.py / giveback.py / cutoff_chart.py 的测量(参数由会话当场定;selfc
 
 护栏
 ----
-- 开跑前、跑完后各记一次源仓库的真标注目录与轮次目录(文件名、大小、修改时刻)和 `git status --porcelain`:
-  真标注里已有的文件变了或没了,以 2 退出并写明;多出来的批次(多半是用户在页面上新标的)和工作区状态的变化
-  在报告开头列出。
+- 开跑前、跑完后各记一次源仓库的真标注目录、这个 pattern 的轮次目录(文件名、大小、修改时刻)和
+  `git status --porcelain`。真标注里已有的文件变了或没了,以 2 退出并写明:标注只追加批次、从不改已有的,这种
+  变化不会是别人正常写出来的。多出来的批次、轮次目录的变化、工作区状态的变化在报告开头逐个列出、不改退出码:
+  重放不写这几处,用户同时在页面上标、或同时开着一轮(§5.6 允许修的运行没跑完他就开新一轮)都会写它们,
+  要不要因此作废这次结果由调用方看着列表判。datasets 是软链到源仓库的只读行情,不另记。
 - 每次跑步骤前确认 checkout 里的 annotations 是真目录、不在源仓库里。脚本按自己所在的 checkout 解析标注目录、
   轮次目录与 mapping,碰不到源仓库。
 - 临时目录跑完删掉(--keep 留下,报告末尾写位置)。
@@ -103,7 +105,7 @@ look.py / giveback.py / cutoff_chart.py 的测量(参数由会话当场定;selfc
 报告(Markdown)打到标准输出:开头是两份代码、替换规则、护栏结果、耗时,接着逐轮一张表(每步一样 / 不一样 /
 跳过),最后逐处列「不一样」。每处差异在标准输出最多列 --max-lines 行,--out 写一份不截断的。差异内容里有用户的
 原话(反馈、账本里记的话):要提交进 git 的证据用 --brief(只列哪一轮、哪一步、哪一项和行数),全文留在临时目录。
-处处一样以 0 退出;有不一样以 1 退出;拒绝、准备失败、副本核对不过或护栏拦下以 2 退出。
+处处一样以 0 退出;有不一样以 1 退出;拒绝、准备失败、副本核对不过或真标注已有的文件变了以 2 退出。
 
 耗时:new_step 旧 4 轮两边并行约两分半钟(每边四轮合计约 150 秒,一轮 17～67 秒,随股票数和标注量涨;建
 checkout 与运行环境几秒);带 --pool 时,这一版 app 还没抽过的轮次每轮多约五分钟(两边同时跑全池)。
@@ -874,8 +876,13 @@ def _report(a, o: Outcome) -> int:
     put("- 护栏:真标注目录 " + ("已有的文件没变" if not changed_ann else f"**变了或没了:{', '.join(changed_ann)}**")
         + (f";期间多出来的批次 {', '.join(added_ann)}(重放不写真标注,多半是页面上新标的)" if added_ann else ";没有多出来的")
         + ";轮次目录 " + ("没变" if not (changed_rd or added_rd) else f"**变了:{', '.join(changed_rd + added_rd)}**")
-        + ";源仓库 git status " + ("前后一样" if same_status else "**前后不一样**"))
-    if changed_ann or changed_rd or added_rd or not same_status:
+        + ";源仓库 git status " + ("前后一样" if same_status else "**前后不一样**")
+        + ("(重放不写轮次目录与工作区,多半是同时开着的一轮在写;要不要作废这次结果看列出的文件判)"
+           if changed_rd or added_rd or not same_status else ""))
+    if not same_status:
+        put("  - git status 跑前:" + (o.guard0["status"].strip().replace("\n", ";") or "空")
+            + ";跑后:" + (o.guard1["status"].strip().replace("\n", ";") or "空"))
+    if changed_ann:
         status = 2
     put()
 
@@ -926,7 +933,7 @@ def _report(a, o: Outcome) -> int:
     if a.save:
         _save(Path(a.save), o.rounds, o.results, o.today)
         put("各步原始输出另存在 --save 给的目录" if a.brief else f"各步原始输出存在 {a.save}")
-    put("结论:" + {0: "处处一样", 1: f"有 {len(findings)} 处不一样", 2: "没跑全或护栏拦下(见上)"}[status]
+    put("结论:" + {0: "处处一样", 1: f"有 {len(findings)} 处不一样", 2: "没跑全或真标注已有的文件变了(见上)"}[status]
         + (f";临时目录留在 {o.work}" if a.keep else ""))
     if a.brief:
         subs = [(str(o.work), "<tmp>"), (str(o.source), "<source>")]

@@ -229,17 +229,20 @@ def _args(**kw):
     return argparse.Namespace(**{**base, **kw})
 
 
-def _outcome(tmp_path, guard1_status="", added=None):
+def _outcome(tmp_path, guard1_status="", added=None, changed=False):
     g0 = {"annotations": {"pc-1.json": (1, 1)}, "rounds": {}, "status": ""}
-    g1 = {"annotations": {"pc-1.json": (1, 1), **(added or {})}, "rounds": {}, "status": guard1_status}
+    g1 = {"annotations": {"pc-1.json": (1, 2 if changed else 1), **(added or {})}, "rounds": {}, "status": guard1_status}
     return replay.Outcome(tmp_path / "src", [], {}, {}, g0, g1, "2026-12-14", tmp_path / "work", 1.0)
 
 
 def test_report_guard_exit_codes(tmp_path, capsys):
     assert replay._report(_args(), _outcome(tmp_path)) == 0
-    # 主目录工作区前后不一样:以 2 退出(验收「主目录工作区没有新文件」)
-    assert replay._report(_args(), _outcome(tmp_path, guard1_status="?? new.txt\n")) == 2
-    # 多出来的批次只列出来(多半是用户在页面上新标的),不算护栏拦下
+    # 真标注里已有的文件变了:以 2 退出(标注只追加,不会是别人正常写的)
+    assert replay._report(_args(), _outcome(tmp_path, changed=True)) == 2
+    capsys.readouterr()
+    # 主目录工作区前后不一样、多出来的批次:逐个列出,不改退出码(可能是同时开着的一轮、页面上新标的)
+    assert replay._report(_args(), _outcome(tmp_path, guard1_status="?? new.txt\n")) == 0
+    assert "?? new.txt" in capsys.readouterr().out
     assert replay._report(_args(), _outcome(tmp_path, added={"pc-2.json": (1, 2)})) == 0
     assert "期间多出来的批次 pc-2.json" in capsys.readouterr().out
 
