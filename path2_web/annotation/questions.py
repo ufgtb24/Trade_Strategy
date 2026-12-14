@@ -13,9 +13,11 @@
 - 页面、会话、重放共用这个格式(spec「agent 默认」D15,接口):改它要先问用户。
 
 一道题的字段
-    {schema, id, pattern, type, created, machine, rank, round?, text?,   # 各题型共有
-     symbol, date, unannotated, about?, recommendation?}                  # type 为 buy(该不该买)的
-- schema:格式版本(SCHEMA);type:题型,现在只有 buy,以后的题型往 TYPES 里加,并加它自己的字段;
+    各题型共有        {schema, id, pattern, type, created, machine, rank, round?, text?}
+    buy(该不该买)另有 {symbol, date, unannotated, about?, recommendation?}
+    选择题另有        {topic, options, recommendation, symbol?, date?},text 必有
+- schema:格式版本(SCHEMA);type:题型,buy 或一种选择题(见下面「选择题」),以后的题型往 TYPES 里加,并加它自己的
+  字段;
 - created:摆题时刻(UTC,到秒);machine:摆题的机器;rank:要紧程度,1 最要紧,页面按 (rank, created, 题号) 排,
   前几道摆开、其余折起(挡着别的事的、会动他东西的、碰到他正样本的给小的数,逐天题给大的);
 - round:哪一轮摆的(round 文件名去掉 .json,如 2026-12-14-1),两轮之间摆的不带;text:题干补一句(可选,比如
@@ -24,6 +26,24 @@
   unannotated 为真表示这是他没标过的买点(从没标过的股票里抽的):不带推荐(防推荐等于替他在自己的话里挑一句),
   题面只给哪只、哪天、那一根;about 是题问的那个毛病(可选,一句白话,如「阶跃放量够不够」),带了它页面上多一个
   「不是这个毛病、是别的毛病」(other);recommendation 是推荐的答法 yes / no(可选,没标过的买点不许带)。
+- 选择题:skill 遇到要他定的事(他原话两种读法、盖不盖、粒度、挂哪个特征、上限那层意思等,spec §4.1 列的那些),
+  出成一道一点就答的题。各种选择题字段相同、页面画法相同,type 只说这道题从哪来(15 的检查与按来源分类数没答的题
+  要用):
+    reading       读法:他原话有两种读法、结果不同,或原话没说到眼前这种情形,问「该怎样」
+    supersession  盖掉 X / 两句都留:分不清他的新话是改口、补充还是例外
+    granularity   粒度:分不清他这句是只说一个特征在这里算,还是对整天下判断
+    placement     挂哪个特征:话里没特征名、拿不准挂哪,或一个现有特征都对不上(挂 pattern 还是新起一个)
+    cap           上限那层意思:会话定的数值上限要不要「过了这个数,这一次就不再买」(问意思,不问数)
+    collision     和他的正样本相撞:新条件或会话定的上限挡掉了他的正样本
+    orphan        还在买、却什么都没做的反馈:这一轮没改、没题、没待办、没挪出去
+    escalation    连着两轮改了还在买的反馈,问他差在哪
+    deferral      同一处第二次被挪出这一轮(不挪第三次,改成问他)
+    fix           修工具转成的题:会改变工具替他做什么、或改错了平时看不出的修改,问他做不做
+    chat          会话里当场问过他、他没答的
+  topic:一句「关于哪件事」(如「你 11-17 说的『上方有前高』」);text:题干(必有);options:两三个选项,每个是一句
+  白话,键按先后是 a、b、c(store.OPTION_KEYS);recommendation:推荐的那个选项的键(必有,spec §4.1「其余推荐项放
+  第一」;页面上它排第一、标 rec);symbol、date:贴着的那张图(两个都带或都不带;带了页面上点开落到那张图的 compare、
+  当前日竖线停在那天,不带就只答不落图)。选择题没有「不是这个毛病」(other):那是「该不该买」的题专有的。
 - 读的时候(read):格式版本比这份代码新、题型这份代码不认识、字段不对的文件逐个报进 problems,不妨碍读其余题:
   另一台机器的新代码摆了新题型,这台旧代码不会把它当成认识的题读错。
 
@@ -34,6 +54,8 @@ D14,接口):
 - 答「是 / 不是」(yes / no):一条反馈这种记录,source 为 asked、question 为题号、answer 为 pos / neg;答「不是」的
   target 是他点的 point(这一天)或 family(这一族),附的一句是 note,点了「不是这个毛病、是别的」的带 other;
   这条在侧栏里显示成反馈,他能照常改;
+- 选择题点了一个选项:一条回答记录(kind reply),value 为 choice、option 为那个选项的键(a / b / c),附的一句是
+  note;读回(answers)时带上题里那个选项的原文(option_text),「他点的那个选项」以它为准;
 - 「不问了 / 先放着」(drop / later):一条回答记录(kind reply),value 为 drop / later,附的一句是 note;
 - 时刻与机器名不另存,取写它的那条操作(revs 里的引用 `<机器名>-<时刻>-<序号>#<第几条>`):时刻是那一批的时间戳
   (写入时取当前时刻与目录里已有最晚时刻 +1 毫秒中较晚的,正常就是墙钟),读回时截到秒。他后来在侧栏里改了那条
@@ -44,7 +66,8 @@ D14,接口):
 给读的人的取法
 - read(rounds_dir, pattern=None):读题(一个 pattern 或全部),返回 Reading(questions 按 pattern、rank、created、
   题号排,problems 是读不出的文件);
-- answers(read_result):每道题现在的作答 {(pattern, 题号): Answer};read_result 是 store.read_annotations 的结果;
+- answers(read_result, questions=None):每道题现在的作答 {(pattern, 题号): Answer};read_result 是
+  store.read_annotations 的结果;给了 questions(read 读出的题)时,选择题的作答带上选项原文;
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
 - place(rounds_dir, pattern, question, machine=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 → Refused。
 """
@@ -58,16 +81,22 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional
 
+from path2_web.annotation.store import OPTION_KEYS
 from path2_web.config import MACHINE_PATTERN
 from path2_web.data import TRAIN_END, check_symbol
 
 SCHEMA = 1
 DIR_NAME = "questions"
 SUFFIX = ".json"
-TYPES = ("buy",)
+CHOICE_TYPES = ("reading", "supersession", "granularity", "placement", "cap", "collision", "orphan", "escalation",
+                "deferral", "fix", "chat")    # 选择题,字段相同、只是来源不同(模块说明「选择题」)
+TYPES = ("buy",) + CHOICE_TYPES
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
+MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
-_TYPE_KEYS = {"buy": (("symbol", "date", "unannotated"), ("about", "recommendation"))}
+_CHOICE_KEYS = (("text", "topic", "options", "recommendation"), ("symbol", "date"))    # text 在选择题里必有
+_TYPE_KEYS = {"buy": (("symbol", "date", "unannotated"), ("about", "recommendation")),
+              **{t: _CHOICE_KEYS for t in CHOICE_TYPES}}
 _ID_RE = re.compile(rf"q-({MACHINE_PATTERN})-([1-9]\d*)")
 _FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.json")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -96,11 +125,12 @@ class Reading:
 
 @dataclass(frozen=True)
 class Answer:
-    """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later(回答记录);record 是那条记录的编号;
+    """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice(回答记录);record 是那条记录的编号;
     kind:feedback / reply;scope:答 no 的范围 point / family(他后来拖成 range 的就是 range),其余为 None;
     other:答 no 时点了「不是这个毛病、是别的」;note:他附的一句(没附为 None);symbol、start、end:题带出的作答
     那条反馈的股票与起止;at:写它的时刻(UTC,到秒,如 2026-12-14T10:20:30Z);machine:写它的机器;also:同一道题
-    另有的作答编号(两台机器同步前各答一次时才有)。"""
+    另有的作答编号(两台机器同步前各答一次时才有);option:value 为 choice 时点的选项键(a / b / c),其余为 None;
+    option_text:那个选项在题里的原文(answers 给了题、题里有这个选项时才有,否则为 None)。"""
     value: str
     record: str
     kind: str
@@ -113,11 +143,17 @@ class Answer:
     start: Optional[str] = None
     end: Optional[str] = None
     also: tuple = ()
+    option: Optional[str] = None
+    option_text: Optional[str] = None
 
     def to_dict(self) -> dict:
-        return {"value": self.value, "record": self.record, "kind": self.kind, "at": self.at, "machine": self.machine,
-                "note": self.note, "scope": self.scope, "other": self.other, "symbol": self.symbol,
-                "start": self.start, "end": self.end, "also": list(self.also)}
+        """option、option_text 只在选择题的作答(value 为 choice)上出现:其余作答的形状和没有选择题时一样。"""
+        out = {"value": self.value, "record": self.record, "kind": self.kind, "at": self.at, "machine": self.machine,
+               "note": self.note, "scope": self.scope, "other": self.other, "symbol": self.symbol,
+               "start": self.start, "end": self.end, "also": list(self.also)}
+        if self.option is not None:
+            out.update(option=self.option, option_text=self.option_text)
+        return out
 
 
 # ---------------------------------------------------------------- 位置
@@ -131,7 +167,8 @@ def question_dir(rounds_dir: Path, pattern: str) -> Path:
 
 def place(rounds_dir: Path, pattern: str, question: Mapping, *, machine: str,
           now: Optional[dt.datetime] = None) -> dict:
-    """摆一道题:question 是这道题自己的字段(type 缺省 buy;rank 缺省 1;round、text 与题型字段照模块说明),
+    """摆一道题:question 是这道题自己的字段(type 缺省 buy,选择题写它的来源;rank 缺省 1;round、text 与题型字段照
+    模块说明),
     编号、created、machine、schema 由这里填。返回写下的题;字段不合格 → Refused(全部原因一起报,一个文件也不写)。"""
     if not re.fullmatch(MACHINE_PATTERN, machine or ""):
         raise ValueError(f"机器名不合格:{machine!r}")
@@ -228,33 +265,68 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
         out.append(f"created 应为 YYYY-MM-DDTHH:MM:SSZ,实为 {q['created']!r}")
     if not isinstance(q["rank"], int) or isinstance(q["rank"], bool) or q["rank"] < 1:
         out.append(f"rank 应为不小于 1 的整数,实为 {q['rank']!r}")
-    for key in ("round", "text", "about"):
+    for key in ("round", "text", "about", "topic"):
         if key in q and not (isinstance(q[key], str) and q[key].strip()):
             out.append(f"{key} 应为非空字符串,没有就不带这个键")
-    if q["type"] == "buy":
-        try:
-            check_symbol(q["symbol"])
-        except (ValueError, TypeError) as e:
-            out.append(str(e))
-        d = q["date"]
-        if not isinstance(d, str) or not _DATE_RE.fullmatch(d):
-            out.append(f"date 应为 YYYY-MM-DD,实为 {d!r}")
-        elif d > TRAIN_END:
-            out.append(f"date {d} 晚于训练段末日 {TRAIN_END}")
-        if not isinstance(q["unannotated"], bool):
-            out.append("unannotated 应为 true / false")
-        if "recommendation" in q:
-            if q["recommendation"] not in BUY_ANSWERS:
-                out.append(f"recommendation 应为 {' / '.join(BUY_ANSWERS)},实为 {q['recommendation']!r}")
-            elif q["unannotated"] is True:
-                out.append("他没标过的买点的题不带推荐(推荐等于替他挑)")
+    if q["type"] in CHOICE_TYPES:
+        _choice_problems(q, out)
+        return out
+    _chart_problems(q, out)                              # buy
+    if not isinstance(q["unannotated"], bool):
+        out.append("unannotated 应为 true / false")
+    if "recommendation" in q:
+        if q["recommendation"] not in BUY_ANSWERS:
+            out.append(f"recommendation 应为 {' / '.join(BUY_ANSWERS)},实为 {q['recommendation']!r}")
+        elif q["unannotated"] is True:
+            out.append("他没标过的买点的题不带推荐(推荐等于替他挑)")
     return out
 
 
-def answers(read_result: Mapping) -> dict:
+def _chart_problems(q: Mapping, out: list) -> None:
+    """贴着的那张图:symbol 的格式、date 的格式与不晚于训练段末日。"""
+    try:
+        check_symbol(q["symbol"])
+    except (ValueError, TypeError) as e:
+        out.append(str(e))
+    d = q["date"]
+    if not isinstance(d, str) or not _DATE_RE.fullmatch(d):
+        out.append(f"date 应为 YYYY-MM-DD,实为 {d!r}")
+    elif d > TRAIN_END:
+        out.append(f"date {d} 晚于训练段末日 {TRAIN_END}")
+
+
+def _choice_problems(q: Mapping, out: list) -> None:
+    """选择题自己的字段(模块说明「选择题」):两三个不重复的白话选项、推荐其中一个、图要么带全要么不带。"""
+    opts = q["options"]
+    if not (isinstance(opts, list) and MIN_OPTIONS <= len(opts) <= len(OPTION_KEYS)
+            and all(isinstance(o, str) and o.strip() for o in opts)):
+        out.append(f"options 应为 {MIN_OPTIONS}～{len(OPTION_KEYS)} 个非空字符串")
+    elif len({o.strip() for o in opts}) < len(opts):
+        out.append("options 里有两个一样的选项")
+    else:
+        keys = OPTION_KEYS[:len(opts)]
+        if q["recommendation"] not in keys:
+            out.append(f"recommendation 应为选项键 {' / '.join(keys)} 之一,实为 {q['recommendation']!r}")
+    if ("symbol" in q) != ("date" in q):
+        out.append("symbol 与 date 要么都带(贴着那张图),要么都不带")
+    elif "symbol" in q:
+        _chart_problems(q, out)
+
+
+def option_text(q: Mapping, key: Optional[str]) -> Optional[str]:
+    """选择题 q 里键为 key 的那个选项的原文;q 不是选择题或没有这个选项为 None。"""
+    if q.get("type") not in CHOICE_TYPES or key not in OPTION_KEYS:
+        return None
+    i = OPTION_KEYS.index(key)
+    return q["options"][i] if i < len(q["options"]) else None
+
+
+def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
     """每道题现在的作答 {(pattern, 题号): Answer}(模块说明「回答存在哪」)。read_result 是 store.read_annotations
-    的结果(状态与 revs);一道题有几条作答时取时刻晚的,其余编号进 also。"""
+    的结果(状态与 revs);一道题有几条作答时取时刻晚的,其余编号进 also。questions 是 read 读出的题:给了,选择题的
+    作答带上题里那个选项的原文(option_text)。"""
     state, revs = read_result["state"], read_result["revs"]
+    by_key = {(q["pattern"], q["id"]): q for q in questions or ()}
     found: dict = {}
     for chart in state["charts"]:
         for fb in chart.get("feedback", []):
@@ -267,8 +339,10 @@ def answers(read_result: Mapping) -> dict:
                 other=fb.get("other") is True, symbol=chart["symbol"], start=fb["start"], end=fb["end"]))
     for r in state.get("replies", []):
         at, machine = _written(revs["reply"][r["id"]])
-        found.setdefault((r["pattern"], r["question"]), []).append(Answer(
-            value=r["value"], record=r["id"], kind="reply", at=at, machine=machine, note=r.get("note")))
+        key = (r["pattern"], r["question"])
+        found.setdefault(key, []).append(Answer(
+            value=r["value"], record=r["id"], kind="reply", at=at, machine=machine, note=r.get("note"),
+            option=r.get("option"), option_text=option_text(by_key.get(key, {}), r.get("option"))))
     out = {}
     for key, xs in found.items():
         xs.sort(key=lambda a: (a.at, a.record))
