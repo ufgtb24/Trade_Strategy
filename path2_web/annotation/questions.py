@@ -14,16 +14,16 @@
 
 一道题的字段
     {schema, id, pattern, type, created, machine, rank, round?, text?,   # 各题型共有
-     symbol, date, unlabeled, about?, recommend?}                         # type 为 buy(该不该买)的
+     symbol, date, unannotated, about?, recommendation?}                  # type 为 buy(该不该买)的
 - schema:格式版本(SCHEMA);type:题型,现在只有 buy,以后的题型往 TYPES 里加,并加它自己的字段;
 - created:摆题时刻(UTC,到秒);machine:摆题的机器;rank:要紧程度,1 最要紧,页面按 (rank, created, 题号) 排,
   前几道摆开、其余折起(挡着别的事的、会动他东西的、碰到他正样本的给小的数,逐天题给大的);
 - round:哪一轮摆的(round 文件名去掉 .json,如 2026-12-14-1),两轮之间摆的不带;text:题干补一句(可选,比如
   「新一版在这天新买了」),不写工具哪次改过;
 - buy:问 symbol 这只股票 date 这天该不该买,date 是 app 的一个买点日(页面打开 compare、当前日竖线停在这天)。
-  unlabeled 为真表示这是他没标过的买点(从没标过的股票里抽的):不带推荐(他 2026-11-17 定,防推荐等于替他挑),
+  unannotated 为真表示这是他没标过的买点(从没标过的股票里抽的):不带推荐(防推荐等于替他在自己的话里挑一句),
   题面只给哪只、哪天、那一根;about 是题问的那个毛病(可选,一句白话,如「阶跃放量够不够」),带了它页面上多一个
-  「不是这个毛病、是别的毛病」(other);recommend 是推荐的答法 yes / no(可选,没标过的买点不许带)。
+  「不是这个毛病、是别的毛病」(other);recommendation 是推荐的答法 yes / no(可选,没标过的买点不许带)。
 - 读的时候(read):格式版本比这份代码新、题型这份代码不认识、字段不对的文件逐个报进 problems,不妨碍读其余题:
   另一台机器的新代码摆了新题型,这台旧代码不会把它当成认识的题读错。
 
@@ -67,7 +67,7 @@ SUFFIX = ".json"
 TYPES = ("buy",)
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
-_TYPE_KEYS = {"buy": (("symbol", "date", "unlabeled"), ("about", "recommend"))}
+_TYPE_KEYS = {"buy": (("symbol", "date", "unannotated"), ("about", "recommendation"))}
 _ID_RE = re.compile(rf"q-({MACHINE_PATTERN})-([1-9]\d*)")
 _FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.json")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -84,9 +84,14 @@ class Refused(Exception):
 
 @dataclass
 class Reading:
-    """读一遍题:questions 已排好;problems 是读不出的文件,每条「文件名：原因」。"""
+    """读一遍题:questions 已排好;unreadable 是读不出的文件 [(位置, 原因)],原因是逐字段的形状原话(只有中文)。"""
     questions: list[dict] = field(default_factory=list)
-    problems: list[str] = field(default_factory=list)
+    unreadable: list[tuple[str, str]] = field(default_factory=list)
+
+    @property
+    def problems(self) -> list[str]:
+        """读不出的文件,每条「位置：原因」。"""
+        return [f"{where}：{why}" for where, why in self.unreadable]
 
 
 @dataclass(frozen=True)
@@ -184,18 +189,18 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
             m = _FILE_RE.fullmatch(f.name)
             where = f"{folder.parent.name}/{DIR_NAME}/{f.name}"
             if m is None:
-                out.problems.append(f"{where}：文件名不是「日期-题号.json」")
+                out.unreadable.append((where, "文件名不是「日期-题号.json」"))
                 continue
             try:
                 q = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError) as e:
-                out.problems.append(f"{where}：读不出（{e}）")
+                out.unreadable.append((where, f"读不出（{e}）"))
                 continue
             reasons = problems(q) if isinstance(q, dict) else ["不是对象"]
             if not reasons and (q["id"] != m.group(2) or q["pattern"] != folder.parent.name):
                 reasons = ["文件名里的题号或所在的 pattern 目录与内容不一致"]
             if reasons:
-                out.problems.append(f"{where}：{'；'.join(reasons)}")
+                out.unreadable.append((where, '；'.join(reasons)))
             else:
                 out.questions.append(_ordered(q))
     out.questions.sort(key=lambda q: (q["pattern"], q["rank"], q["created"], _seq(q["id"])))
@@ -236,12 +241,12 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
             out.append(f"date 应为 YYYY-MM-DD,实为 {d!r}")
         elif d > TRAIN_END:
             out.append(f"date {d} 晚于训练段末日 {TRAIN_END}")
-        if not isinstance(q["unlabeled"], bool):
-            out.append("unlabeled 应为 true / false")
-        if "recommend" in q:
-            if q["recommend"] not in BUY_ANSWERS:
-                out.append(f"recommend 应为 {' / '.join(BUY_ANSWERS)},实为 {q['recommend']!r}")
-            elif q["unlabeled"] is True:
+        if not isinstance(q["unannotated"], bool):
+            out.append("unannotated 应为 true / false")
+        if "recommendation" in q:
+            if q["recommendation"] not in BUY_ANSWERS:
+                out.append(f"recommendation 应为 {' / '.join(BUY_ANSWERS)},实为 {q['recommendation']!r}")
+            elif q["unannotated"] is True:
                 out.append("他没标过的买点的题不带推荐(推荐等于替他挑)")
     return out
 

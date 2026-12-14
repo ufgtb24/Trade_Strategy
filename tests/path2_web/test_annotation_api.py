@@ -756,14 +756,17 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     rounds = tmp_path / "rounds"
     cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
     client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
-    assert client.get("/questions").json() == {"questions": [], "problems": []}
-    b = Q.place(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unlabeled": True, "rank": 2}, machine="pc")
-    a = Q.place(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unlabeled": False, "about": "放量够不够"},
+    assert client.get("/questions").json() == {"questions": [], "problems": [], "problems_bi": []}
+    b = Q.place(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": True, "rank": 2}, machine="pc")
+    a = Q.place(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "放量够不够"},
                 machine="pc")
     (rounds / "p" / "questions" / "2026-12-14-q-pc-9.json").write_text("{", encoding="utf-8")
     before = sorted(p.name for p in (rounds / "p" / "questions").iterdir())
     body = client.get("/questions").json()
     assert body["questions"] == [a, b] and len(body["problems"]) == 1
+    (zh,), (pair,) = body["problems"], body["problems_bi"]                  # 原字段 = 两版里的中文版
+    assert zh == pair["zh"] and zh.startswith("p/questions/2026-12-14-q-pc-9.json：读不出")
+    assert pair["en"].startswith("p/questions/2026-12-14-q-pc-9.json: 读不出")
     assert sorted(p.name for p in (rounds / "p" / "questions").iterdir()) == before
 
 

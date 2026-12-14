@@ -29,19 +29,19 @@ def _at(hh: int, mm: int = 0, ss: int = 0) -> dt.datetime:
 
 
 def _buy(**extra) -> dict:
-    return {"symbol": "AAPL", "date": "2024-03-08", "unlabeled": False, **extra}
+    return {"symbol": "AAPL", "date": "2024-03-08", "unannotated": False, **extra}
 
 
 def test_place_writes_one_file_per_question(tmp_path):
     """两道题两个文件,题号接着排;另一台机器的号自己从 1 起;pattern 那一层不多出 *.json;写下的题字段齐全。"""
     a = Q.place(tmp_path, "new_step", _buy(rank=2, text="新一版在这天新买了", round="2026-12-14-1"),
                 machine="pc", now=_at(10, 20, 30))
-    b = Q.place(tmp_path, "new_step", _buy(symbol="MSFT", unlabeled=True), machine="pc", now=_at(10, 21))
-    c = Q.place(tmp_path, "new_step", _buy(about="阶跃放量够不够", recommend="no"), machine="upc", now=_at(10, 22))
+    b = Q.place(tmp_path, "new_step", _buy(symbol="MSFT", unannotated=True), machine="pc", now=_at(10, 21))
+    c = Q.place(tmp_path, "new_step", _buy(about="阶跃放量够不够", recommendation="no"), machine="upc", now=_at(10, 22))
     assert [a["id"], b["id"], c["id"]] == ["q-pc-1", "q-pc-2", "q-upc-1"]
     assert a == {"schema": 1, "id": "q-pc-1", "pattern": "new_step", "type": "buy", "created": "2026-12-14T10:20:30Z",
                  "machine": "pc", "rank": 2, "round": "2026-12-14-1", "text": "新一版在这天新买了",
-                 "symbol": "AAPL", "date": "2024-03-08", "unlabeled": False}
+                 "symbol": "AAPL", "date": "2024-03-08", "unannotated": False}
     folder = tmp_path / "new_step" / "questions"
     day = _at(10).astimezone().date().isoformat()
     assert sorted(f.name for f in folder.iterdir()) == [f"{day}-q-pc-1.json", f"{day}-q-pc-2.json", f"{day}-q-upc-1.json"]
@@ -50,15 +50,15 @@ def test_place_writes_one_file_per_question(tmp_path):
 
 
 @pytest.mark.parametrize("question, fragment", [
-    (_buy(unlabeled=True, recommend="yes"), "不带推荐"),
+    (_buy(unannotated=True, recommendation="yes"), "不带推荐"),
     (_buy(symbol="../x"), "非法代码"),
     (_buy(date="2026-01-05"), "晚于训练段末日"),
     (_buy(rank=0), "rank 应为不小于 1 的整数"),
-    (_buy(recommend="maybe"), "recommend 应为 yes / no"),
+    (_buy(recommendation="maybe"), "recommendation 应为 yes / no"),
     (_buy(text=" "), "text 应为非空字符串"),
     (_buy(type="choice"), "题型 'choice' 这份代码不认识"),
     (_buy(color="red"), "多出 ['color']"),
-    ({"symbol": "AAPL", "date": "2024-03-08"}, "缺少 ['unlabeled']"),
+    ({"symbol": "AAPL", "date": "2024-03-08"}, "缺少 ['unannotated']"),
     (_buy(id="q-pc-9"), "由摆题的脚本填"),
 ])
 def test_place_refuses_bad_questions(tmp_path, question, fragment):
@@ -172,12 +172,12 @@ def test_cli_place_open_answers(tmp_path, capsys):
     base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
     assert cli.main(["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--about", "阶跃放量够不够",
                      *base[:2]]) == 0
-    assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unlabeled", "--rank", "2",
+    assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated", "--rank", "2",
                      *base[:2]]) == 0
     out = capsys.readouterr().out
     assert f"摆好了：q-{me}-1  AAPL 2024-03-08" in out and f"摆好了：q-{me}-2  MSFT 2024-05-02  rank 2  没标过的买点" in out
-    assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unlabeled",
-                     "--recommend", "yes", *base[:2]]) == 1
+    assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated",
+                     "--recommendation", "yes", *base[:2]]) == 1
     assert "没摆：" in capsys.readouterr().out
     assert cli.main(["open", "new_step", "--json", *base]) == 0
     assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1", f"q-{me}-2"]

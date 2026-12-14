@@ -18,6 +18,7 @@ import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { getQuestions } from '../api'
 import { feedbackValue } from '../annotate/model'
+import type { Bi } from '../i18n/tipText'
 import {
   FIRST_SCREEN, answerProblems, askedFeedback, buyRanges, openQuestions, questionKey, replyOf,
   type AnswerDraft, type AnswerProblem, type BuyRanges, type Question, type QuestionChoice, type QuestionScope,
@@ -38,7 +39,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   const ann = useAnnotationStore()
 
   const all = shallowRef<Question[]>([])
-  const fileProblems = shallowRef<string[]>([])
+  const fileProblems = shallowRef<Bi[]>([])
   const status = ref<QuestionsStatus>('idle')
   const unfolded = ref(false)
   const currentKey = ref<string | null>(null)
@@ -55,7 +56,7 @@ export const useQuestionsStore = defineStore('questions', () => {
       const r = await getQuestions()
       if (mine !== request) return
       all.value = r.questions
-      fileProblems.value = r.problems
+      fileProblems.value = r.problems_bi
       status.value = 'ready'
     } catch {
       if (mine === request) status.value = 'load_failed'
@@ -72,6 +73,8 @@ export const useQuestionsStore = defineStore('questions', () => {
   const visible = computed(() => (folded.value ? shown.value.slice(0, FIRST_SCREEN) : shown.value))
   /** 开着的那道(答完、被别处答了就不在了)。 */
   const current = computed(() => shown.value.find(q => questionKey(q.pattern, q.id) === currentKey.value) ?? null)
+  /** q 是不是开着的那一道。 */
+  const isCurrent = (q: Question): boolean => current.value !== null && questionKey(q.pattern, q.id) === currentKey.value
 
   /** 开一道题:落到它那张图上,摆开答题的那一格;再点开着的那道就收起。 */
   async function select(q: Question): Promise<void> {
@@ -136,7 +139,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   function ackLast(): void { lastAnswer.value = null }
 
   return {
-    all, fileProblems, status, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
+    all, fileProblems, status, isCurrent, unfolded, shown, visible, folded, current, draft, landProblem, lastAnswer, ranges, problems,
     refresh, select, choose, setScope, setNote, save, undo, ackLast,
   }
 })

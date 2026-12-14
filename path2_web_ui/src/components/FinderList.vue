@@ -7,7 +7,7 @@
               v-if="t === 'questions' && qs.shown.length" class="count" data-testid="questions-count">{{ qs.shown.length }}</span></button>
     </nav>
 
-    <!-- 三页各是一个滚动区,只显示当前页:左栏的内容全宽按当前页定(左栏抽屉见 LeftPanel.vue,换到内容更窄的页
+    <!-- 四页各是一个滚动区,只显示当前页:左栏的内容全宽按当前页定(左栏抽屉见 LeftPanel.vue,换到内容更窄的页
          露出宽度跟着缩)。切页签、切到 scan 档、收起左栏都只藏不拆:滚动位置、rally 的排序都留着 -->
     <div class="pages">
       <div v-show="finder.tab === 'rally'" ref="rallyEl" class="page" data-testid="finder-page-rally">
@@ -120,7 +120,7 @@
 
 <script setup lang="ts">
 /**
- * 标注三档(annotate / compare / app)的左栏:找图清单,三页 rally / random / charts(状态在 stores/finder.ts,
+ * 标注三档(annotate / compare / app)的左栏:找图清单,四页 rally / random / charts / questions(状态在 stores/finder.ts,
  * 每行标过什么在 annotate/finderList.ts)。
  * - rally:训练段里的大涨段清单,按 symbol / date / rise 排(点表头切换,再点反向);每行写这张图窗里标过的
  *   pattern 名和框数,悬停 pattern 名一格列出算进来的样本;
@@ -141,7 +141,6 @@ import { RALLY_SORT_KEYS, formatRise, sortRally, type RallySortKey } from '../an
 import PatternNames from './PatternNames.vue'
 import QuestionList from './QuestionList.vue'
 import { useQuestionsStore } from '../stores/questions'
-import { questionKey } from '../annotate/questions'
 import { focusBlocksKeys } from './keyGuard'
 import type { RallyItem, RandomWindow, ViewWindow } from '../types'
 import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -254,7 +253,7 @@ function currentPage(): { n: number; cur: number; open: (i: number) => void; el:
   }
   if (finder.tab === 'questions') {
     const rows = qs.visible
-    const cur = qs.current ? rows.findIndex(q => questionKey(q.pattern, q.id) === questionKey(qs.current!.pattern, qs.current!.id)) : -1
+    const cur = rows.findIndex(qs.isCurrent)
     return { n: rows.length, cur, open: i => void qs.select(rows[i]), el: null }
   }
   return { n: chartRows.value.length, cur: chartsCur.value, open: i => view.openFromFinder(chartRows.value[i].symbol),

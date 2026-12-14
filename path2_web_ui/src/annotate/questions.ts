@@ -12,7 +12,7 @@
  * - 一道题只留一个作答:标注里有这道题的作答(题带出的作答或回答记录),它就不再摆着(answeredKeys,和会话读回同一个
  *   判法,后端 questions.answers)。
  * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
- * 他没标过的买点(unlabeled)的题不显示推荐;其余题带了 recommend 的,推荐的那个答法排在第一个。
+ * 他没标过的买点(unannotated)的题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个。
  */
 import { buyDaysOf } from '../render/fold'
 import { referenceSpans } from './feedback'
@@ -32,9 +32,9 @@ export interface Question {
   text?: string
   symbol: string
   date: string
-  unlabeled: boolean
+  unannotated: boolean
   about?: string
-  recommend?: 'yes' | 'no'
+  recommendation?: 'yes' | 'no'
 }
 
 /** 页面上的五种答法。 */
@@ -70,13 +70,13 @@ export function openQuestions(questions: readonly Question[], state: AnnState | 
 /** 答法按钮的先后:yes、no(带了 about 再加 other);带了推荐(且不是没标过的买点)时推荐的那个排第一。 */
 export function choiceOrder(q: Question): ('yes' | 'no' | 'other')[] {
   const base: ('yes' | 'no' | 'other')[] = q.about ? ['yes', 'no', 'other'] : ['yes', 'no']
-  const rec = shownRecommend(q)
+  const rec = shownRecommendation(q)
   return rec ? [rec, ...base.filter(c => c !== rec)] : base
 }
 
 /** 页面上显示的推荐:没标过的买点的题一律不显示。 */
-export function shownRecommend(q: Question): 'yes' | 'no' | null {
-  return q.unlabeled ? null : q.recommend ?? null
+export function shownRecommendation(q: Question): 'yes' | 'no' | null {
+  return q.unannotated ? null : q.recommendation ?? null
 }
 
 /** 题问的那天在当前 app 下:这一天(point)、这一族(family)的范围与基准 event 起止;那天不买时 point 为 null,

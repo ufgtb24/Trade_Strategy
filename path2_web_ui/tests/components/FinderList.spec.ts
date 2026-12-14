@@ -41,7 +41,7 @@ vi.mock('../../src/api', () => ({
   getMappings: vi.fn(() => Promise.resolve([])),
   getAnnotations: vi.fn(() => new Promise(() => {})),
   getFeedbackStatus: vi.fn(() => new Promise(() => {})),
-  getQuestions: vi.fn(() => Promise.resolve({ questions: [], problems: [] })),
+  getQuestions: vi.fn(() => Promise.resolve({ questions: [], problems: [], problems_bi: [] })),
   postAnnotationBatch: vi.fn(),
 }))
 

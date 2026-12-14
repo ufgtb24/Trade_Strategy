@@ -127,9 +127,9 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     plan = await makePlan(browser)
     const placed = (out: string) => /摆好了：(q-\S+)/.exec(out)![1]
     ids = [
-      placed(cli('place', PATTERN, '--symbol', SYMBOL, '--date', plan.a, '--about', '阶跃放量够不够', '--recommend', 'no',
+      placed(cli('place', PATTERN, '--symbol', SYMBOL, '--date', plan.a, '--about', '阶跃放量够不够', '--recommendation', 'no',
                  '--text', '新一版在这天新买了')),
-      placed(cli('place', PATTERN, '--symbol', SYMBOL, '--date', plan.b, '--unlabeled', '--rank', '2')),
+      placed(cli('place', PATTERN, '--symbol', SYMBOL, '--date', plan.b, '--unannotated', '--rank', '2')),
       placed(cli('place', PATTERN, '--symbol', SYMBOL, '--date', plan.c, '--rank', '3')),
     ]
   })
@@ -228,7 +228,7 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     const qdir = join(backend!.root, 'rounds', PATTERN, 'questions')
     const good = JSON.parse(readFileSync(join(qdir, readdirSync(qdir).find(f => f.endsWith(`${q3}.json`))!), 'utf8'))
     writeFileSync(join(qdir, `2026-12-14-q-zz-1.json`),
-                  JSON.stringify({ ...good, id: 'q-zz-1', machine: 'zz', unlabeled: true, recommend: 'yes' }))
+                  JSON.stringify({ ...good, id: 'q-zz-1', machine: 'zz', unannotated: true, recommendation: 'yes' }))
     writeFileSync(join(backend!.root, 'rounds', PATTERN, '2026-12-14-1.json'), '{}')
     await page.close()
     const again = await page.context().newPage()

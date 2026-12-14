@@ -9,7 +9,7 @@
       <button type="button" class="ann-btn" :title="tipText(OK_TIP)" @click="qs.ackLast()">ok</button>
     </div>
 
-    <span v-if="qs.status !== 'ready'" :class="['status', { empty: qs.status === 'load_failed' }]"
+    <span v-if="qs.status !== 'ready'" class="status"
           data-testid="questions-status" :title="tipText(STATUS_TIP[qs.status])">{{ qs.status === 'idle' ? 'loading' : qs.status }}</span>
     <span v-else-if="!qs.shown.length" class="status empty" data-testid="questions-status"
           :title="tipText(EMPTY_TIP)">empty</span>
@@ -33,7 +33,7 @@
         <div class="row">
           <button v-for="c in choiceOrder(q)" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
                   :data-testid="`question-choice-${c}`" :disabled="!bought" :title="tipText(choiceTip(c))"
-                  @click="qs.choose(c)">{{ c }}<span v-if="shownRecommend(q) === c" class="rec"
+                  @click="qs.choose(c)">{{ c }}<span v-if="shownRecommendation(q) === c" class="rec"
                                                       data-testid="question-rec" :title="tipText(REC_TIP)">rec</span></button>
           <span class="gap" />
           <button v-for="c in LATER_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
@@ -73,7 +73,7 @@
     <button v-if="qs.folded" type="button" class="more" data-testid="questions-more" :title="tipText(MORE_TIP)"
             @click="qs.unfolded = true">more {{ qs.folded }}</button>
     <span v-if="qs.fileProblems.length" class="status" data-testid="questions-unreadable"
-          :title="rawTip(qs.fileProblems.join('\n'))">unreadable {{ qs.fileProblems.length }}</span>
+          :title="tipText(biJoin([UNREADABLE_TIP, biJoin(qs.fileProblems, '\n')]))">unreadable {{ qs.fileProblems.length }}</span>
   </section>
 </template>
 
@@ -91,12 +91,12 @@
 import { computed } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
-  choiceOrder, questionKey, shownRecommend, type AnswerProblem, type Question, type QuestionChoice,
+  choiceOrder, shownRecommendation, type AnswerProblem, type Question, type QuestionChoice,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore, type QuestionsStatus } from '../stores/questions'
 import PatternNames from './PatternNames.vue'
-import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
+import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 
 const qs = useQuestionsStore()
 const ann = useAnnotationStore()
@@ -138,6 +138,8 @@ const NOTE_TIP = bi('note: one line you may add (optional); writing the name of 
                     'note：可附的一句（可不写）；写到特征的名字就算引用它')
 const REFS_TIP = bi('refs: the 特征 this line refers to (by name)', 'refs：这句引用到的特征（按名字认）')
 const SAVE_TIP = bi('save this answer (Enter in note does the same)', '存这个回答（在 note 里按 Enter 也一样）')
+const UNREADABLE_TIP = bi('unreadable: question files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
+                         'unreadable：这个页面读不出的题文件（另一台机器的新代码写的，或写坏了），没摆出来：\n')
 const MORE_TIP = bi('more: show the less urgent questions folded here', 'more：展开折起来的、没那么要紧的题')
 const PROBLEM_TIP: Record<AnswerProblem, Bi> = {
   choice: bi('pick an answer first', '先点一个答法'),
@@ -147,7 +149,7 @@ const PROBLEM_TIP: Record<AnswerProblem, Bi> = {
   no_family: NO_FAMILY_TIP,
 }
 
-const isCurrent = (q: Question) => qs.current !== null && questionKey(q.pattern, q.id) === questionKey(qs.current.pattern, qs.current.id)
+const isCurrent = qs.isCurrent
 /** yes / no / other 能不能点:当前 app 在题问的那天买(图已落定)。 */
 const bought = computed(() => !!qs.ranges?.point)
 function choiceTip(c: 'yes' | 'no' | 'other'): Bi {

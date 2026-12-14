@@ -2,13 +2,13 @@
 path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
 
     P=.claude/skills/annotation-round/scripts/questions.py
-    uv run python $P place <pattern> --symbol S --date YYYY-MM-DD [--unlabeled] [--recommend yes|no]
+    uv run python $P place <pattern> --symbol S --date YYYY-MM-DD [--unannotated] [--recommendation yes|no]
                          [--about 题问的毛病] [--text 题干补一句] [--rank N] [--round R]
     uv run python $P open    <pattern> [--json]
     uv run python $P answers <pattern> [--json]
 
-- place:摆一道「该不该买」的题(问 S 这只股票这天该不该买,这天是 app 的一个买点日),打印题号。--unlabeled:这是
-  他没标过的买点(不许带 --recommend);--about:题问的是哪个毛病,带了页面上多一个「不是这个毛病、是别的」;
+- place:摆一道「该不该买」的题(问 S 这只股票这天该不该买,这天是 app 的一个买点日),打印题号。--unannotated:这是
+  他没标过的买点(不许带 --recommendation);--about:题问的是哪个毛病,带了页面上多一个「不是这个毛病、是别的」;
   --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json),两轮之间摆的不带。
   字段不合格打印「没摆：」加每条原因,以 1 退出,一个文件也不写。
 - open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。
@@ -38,8 +38,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("pattern")
     p.add_argument("--symbol", required=True)
     p.add_argument("--date", required=True, help="买点日 YYYY-MM-DD")
-    p.add_argument("--unlabeled", action="store_true", help="他没标过的买点(不带推荐)")
-    p.add_argument("--recommend", choices=("yes", "no"), help="推荐的答法")
+    p.add_argument("--unannotated", action="store_true", help="他没标过的买点(不带推荐)")
+    p.add_argument("--recommendation", choices=("yes", "no"), help="推荐的答法")
     p.add_argument("--about", help="题问的是哪个毛病(一句白话)")
     p.add_argument("--text", help="题干补一句")
     p.add_argument("--rank", type=int, default=1, help="要紧程度,1 最要紧")
@@ -53,10 +53,10 @@ def _parser() -> argparse.ArgumentParser:
 
 def _show(q: dict) -> str:
     bits = [q["id"], f"{q['symbol']} {q['date']}", f"rank {q['rank']}"]
-    if q["unlabeled"]:
+    if q["unannotated"]:
         bits.append("没标过的买点")
-    if "recommend" in q:
-        bits.append(f"推荐 {q['recommend']}")
+    if "recommendation" in q:
+        bits.append(f"推荐 {q['recommendation']}")
     if "about" in q:
         bits.append(f"问「{q['about']}」")
     if "text" in q:
@@ -92,8 +92,8 @@ def main(argv=None) -> int:
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
     if a.cmd == "place":
         from path2_web.config import machine_name
-        q = {"symbol": a.symbol, "date": a.date, "unlabeled": a.unlabeled, "rank": a.rank}
-        for key in ("recommend", "about", "text", "round"):
+        q = {"symbol": a.symbol, "date": a.date, "unannotated": a.unannotated, "rank": a.rank}
+        for key in ("recommendation", "about", "text", "round"):
             if getattr(a, key) is not None:
                 q[key] = getattr(a, key)
         try:

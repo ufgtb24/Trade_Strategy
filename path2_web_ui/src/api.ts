@@ -63,8 +63,9 @@ export function getMappings(): Promise<AppMapping[]> {
 export function getFeedbackStatus(pattern: string): Promise<FeedbackStatusResp> {
   return getJson(`/feedback/status?pattern=${encodeURIComponent(pattern)}`)
 }
-/** annotation-round 摆在轮次目录里的全部题(GET /questions,只读;格式见 annotate/questions.ts):problems 是读不出的文件。 */
-export function getQuestions(): Promise<{ questions: Question[]; problems: string[] }> {
+/** annotation-round 摆在轮次目录里的全部题(GET /questions,只读;格式见 annotate/questions.ts):problems 是读不出的文件,
+ *  problems_bi 是同一条的悬停两版。 */
+export function getQuestions(): Promise<{ questions: Question[]; problems: string[]; problems_bi: Bi[] }> {
   return getJson('/questions')
 }
 /** 当前标注:全部批次文件重放出的状态,连同冲突、指纹比对、revs、next_seq(GET /annotations)。 */

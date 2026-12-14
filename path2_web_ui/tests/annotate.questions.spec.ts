@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  answerProblems, answeredKeys, askedFeedback, buyRanges, choiceOrder, openQuestions, replyOf, shownRecommend,
+  answerProblems, answeredKeys, askedFeedback, buyRanges, choiceOrder, openQuestions, replyOf, shownRecommendation,
   type AnswerDraft, type Question,
 } from '../src/annotate/questions'
 import type { AnnState } from '../src/annotate/model'
@@ -12,7 +12,7 @@ import type { EventDict, HitDict } from '../src/types'
 
 const q = (id: string, extra: Partial<Question> = {}): Question => ({
   schema: 1, id, pattern: 'new_step', type: 'buy', created: '2026-12-14T10:00:00Z', machine: 'pc', rank: 1,
-  symbol: 'AAA', date: '2025-01-08', unlabeled: false, ...extra,
+  symbol: 'AAA', date: '2025-01-08', unannotated: false, ...extra,
 })
 const state = (extra: Partial<AnnState> = {}): AnnState => ({
   machine: 'pc', data_fingerprint: null, features: [], patterns: [], charts: [], ...extra,
@@ -42,10 +42,10 @@ describe('答法的先后与推荐', () => {
   it('带了 about 才有 other;推荐的排第一;没标过的买点不显示推荐', () => {
     expect(choiceOrder(q('a'))).toEqual(['yes', 'no'])
     expect(choiceOrder(q('a', { about: '放量够不够' }))).toEqual(['yes', 'no', 'other'])
-    expect(choiceOrder(q('a', { about: '放量够不够', recommend: 'no' }))).toEqual(['no', 'yes', 'other'])
-    expect(shownRecommend(q('a', { recommend: 'no' }))).toBe('no')
-    expect(shownRecommend(q('a', { unlabeled: true, recommend: 'no' }))).toBeNull()
-    expect(choiceOrder(q('a', { unlabeled: true, recommend: 'no' }))).toEqual(['yes', 'no'])
+    expect(choiceOrder(q('a', { about: '放量够不够', recommendation: 'no' }))).toEqual(['no', 'yes', 'other'])
+    expect(shownRecommendation(q('a', { recommendation: 'no' }))).toBe('no')
+    expect(shownRecommendation(q('a', { unannotated: true, recommendation: 'no' }))).toBeNull()
+    expect(choiceOrder(q('a', { unannotated: true, recommendation: 'no' }))).toEqual(['yes', 'no'])
   })
 })
 

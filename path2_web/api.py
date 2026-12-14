@@ -844,11 +844,13 @@ def build_router(*, registry, config_path, get_config, set_config,
     @router.get("/questions")
     def questions_read():
         """annotation-round 摆在轮次目录里的全部题(path2_web/annotation/questions.py,只读投影;题只经会话侧脚本写):
-        {questions: [题…], problems: [读不出的文件「位置：原因」…]}。questions 按 pattern、rank、摆题时刻、题号排,
-        答没答由页面照标注里的作答判(同一份判法见 questions.answers),这里不筛。轮次目录取配置的 rounds_dir,
-        不存在就是一道也没有。"""
+        {questions: [题…], problems: [读不出的文件「位置：原因」…], problems_bi: [同一条的悬停两版…]}。questions 按
+        pattern、rank、摆题时刻、题号排,答没答由页面照标注里的作答判(同一份判法见 questions.answers),这里不筛。
+        problems_bi 里原因是逐字段的形状原话,两版原样(同保存被拒里的形状校验原话,path2_web/tip_text.py),只有分隔
+        换成各自那种语言的;外面那层说明由页面加。轮次目录取配置的 rounds_dir,不存在就是一道也没有。"""
         r = annotation_questions.read(rounds_dir(get_config()))
-        return {"questions": r.questions, "problems": r.problems}
+        return {"questions": r.questions, "problems": r.problems,
+                "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。
