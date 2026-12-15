@@ -1,7 +1,8 @@
 # 去掉处理清单与改版报告的代码；事实核对改核题与说明
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 parallel-tickets ticket-21 @ worktree impl/21-retire-checklist-and-report
 Blocked by: 06, 07, 09, 10, 15
 
 ## Purpose
