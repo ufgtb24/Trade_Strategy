@@ -175,9 +175,12 @@ export interface FeedbackVerdict { upheld?: string[]; cleared?: string[] }
  *  in_range 范围里在买、用户没说「不算」的;upheld 范围外在买、用户说「还算」的;unjudged 同一次形状上范围外在买、
  *  用户还没评过的;cleared 本该计进前几组、但用户说「不算」的(只给悬停写来由);pos_sample 同一次形状上范围外在买、
  *  用户还没评过、正好是他在这只股票上放了正样本的那天(当他已判「不算」,不计,只给悬停写来由;键名同后端
- *  match.POS_SAMPLE)。 */
+ *  match.POS_SAMPLE);skill_upheld / skill_cleared 是 skill 拿他标的那天比着判过还带 / 不带毛病、他还没亲口评过的
+ *  日子,从 unjudged 里拆出来单列,不改状态(状态照旧 unjudged,不朱红、不算改好了;键名同后端 match.SKILL_UPHELD,
+ *  老后端没有这两个键,当空)。 */
 export interface FeedbackDays {
   in_range: string[]; upheld: string[]; unjudged: string[]; cleared: string[]; pos_sample: string[]
+  skill_upheld?: string[]; skill_cleared?: string[]
 }
 /** 反馈在当前 app 下的状态(GET /feedback/status 的一条):status 是 matched(还在买用户说不该买的日子)/
  *  unjudged(同一次形状上还在买用户没评过的日子)/ unmatched(不买了),读不到行情时为 null,原因在 reason;

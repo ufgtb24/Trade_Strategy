@@ -81,7 +81,7 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { getFeedbackStatus } from '../api'
-import { chartOf, findFeedback, isOwnFeedback, type AnnState, type NoteExit } from '../annotate/model'
+import { chartOf, findFeedback, isDayReply, isOwnFeedback, type AnnState, type NoteExit } from '../annotate/model'
 import {
   findSameRange, issueChoices, issueGroups, issueKey, needsIssueChoice, nextIssueValue, planIssueSave,
   posSamplesInside, referenceSpans, referenceSpansIn, saveProblems, sharedPlaces, nodeChoices,
@@ -262,11 +262,15 @@ export const useFeedbackStore = defineStore('feedback', () => {
    *  切法记录存进或删出了(只拨了行首、原话没改时只写切法记录,状态里的核对事实要跟着重取)。
    *  不按当前 pattern 筛:换 pattern 由下面另一处触发,这里不跟着再取一次。 */
   const savedSig = computed(() => JSON.stringify([ann.server?.revs.feedback ?? {}, ann.server?.revs.annotated_cut ?? {}]))
+  /** 后端读结果里他对某一天说的还算 / 不算(回答记录 upheld / cleared:答逐天题的、在面板上改判的;同上只看已存进
+   *  文件的)。它们算进他说的逐天判断,存进或撤回之后状态与按天拆开的日子要重取;别的回答记录不动状态,不跟着取。 */
+  const daySig = computed(() => JSON.stringify((ann.server?.state.replies ?? []).filter(isDayReply)
+    .map(r => [r.id, r.value, r.feedback, r.date])))
 
   watch(wanted, (on) => { if (on) requestRefresh() }, { immediate: true })
   watch(() => ann.currentPattern, () => { if (wanted.value) requestRefresh() })
   watch(() => view.linkedRun, (run) => { if (run && view.comparing) requestRefresh() })
-  watch(savedSig, async () => {
+  watch([savedSig, daySig], async () => {
     if (!wanted.value) return
     await ann.flushed()
     requestRefresh()

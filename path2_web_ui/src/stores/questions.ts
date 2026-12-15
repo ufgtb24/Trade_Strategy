@@ -10,7 +10,7 @@
  *   停在题问的那天,走直达链接同一条路 stores/directLinks.ts 的 openCompare),行下面摆开答题的那一格;落不了 compare
  *   的原因放在 landProblem,那一格里显示。不带图的选择题只摆开那一格,图不动。再点一次同一行收起。
  * - 答:先点答法——该不该买是 yes / no / other,选择题是它的一个选项(option,点的哪个在 draft.option),起草题是
- *   approve / reject;三种都有 drop / later。no、other 再点这一天 / 这一族(缺省都不点,D4),可附一句;save 存。yes / no / other 要当前 app 在
+ *   approve / reject,逐天题是 upheld / cleared(存成带反馈编号与日期的回答记录,不看图);都有 drop / later。no、other 再点这一天 / 这一族(缺省都不点,D4),可附一句;save 存。yes / no / other 要当前 app 在
  *   题问的那天买(ranges 由这张图眼下现算的结果取;那天不买、图还没落定时答不了,只能 drop、later);选择题的选项、
  *   起草题的 approve / reject 不看图,落不了图也答得了。存不了的原因见 problems。存了就关上这一格,作答记进 lastAnswer(那一页顶上一行 answered … undo,
  *   撤回 = 删掉那条记录,题又摆回来);再答一道就换成新的,刷新就没了。
@@ -123,7 +123,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     const d = draft.value
     let rec: LastAnswer | null = null
     if (d.choice === 'option' || d.choice === 'approve' || d.choice === 'reject' || d.choice === 'drop'
-        || d.choice === 'later') {
+        || d.choice === 'later' || d.choice === 'upheld' || d.choice === 'cleared') {
       const id = ann.saveAnswer('reply', id => ({ ...replyOf(q, d, id) }))
       if (id) rec = { kind: 'reply', id, question: q, choice: d.choice, option: d.option }
     } else if (q.type === 'buy') {

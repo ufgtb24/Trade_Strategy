@@ -200,14 +200,23 @@ export interface AnnFeedback {
  * option 只跟 choice,是点的那个选项的键(题里第 1、2、3 个选项为 a、b、c);note 是他附的一句(可选)。
  * 贴在页面上的说明上点的「不对」也是回答记录:value wrong,question 是那条说明的编号(x-…,annotate/remarks.ts),
  * 不是哪道题的作答。
+ * 他对某一天说的「还算 / 不算」也是回答记录:value upheld / cleared,另带 feedback(反馈编号)与 date(那一天);
+ * 答逐天题的 question 是那道题的题号,在反馈面板上把 skill 判的那天改判的 question 为 null(不是哪道题的作答)。
+ * 同一条反馈的同一天只留一条(后端 store.py「回答记录」末段)。
  */
-export type ReplyValue = 'drop' | 'later' | 'choice' | 'approve' | 'reject' | 'wrong'
+export type ReplyValue = 'drop' | 'later' | 'choice' | 'approve' | 'reject' | 'wrong' | 'upheld' | 'cleared'
 /** 选择题的选项键(同后端 store.OPTION_KEYS)。 */
 export const OPTION_KEYS = ['a', 'b', 'c'] as const
 export type OptionKey = typeof OPTION_KEYS[number]
 export interface AnnReply {
-  id: string; pattern: string; question: string; value: ReplyValue; note?: string; option?: OptionKey
+  id: string; pattern: string; question: string | null; value: ReplyValue; note?: string; option?: OptionKey
+  feedback?: string; date?: string
 }
+/** 他对某一天说的还算 / 不算(回答记录的这两个取值)。 */
+export const DAY_REPLIES = ['upheld', 'cleared'] as const
+export type DayReply = typeof DAY_REPLIES[number]
+export const isDayReply = (r: Pick<AnnReply, 'value'>): r is AnnReply & { value: DayReply } =>
+  (DAY_REPLIES as readonly string[]).includes(r.value)
 
 /** 用户的反馈(侧栏列它、图上画它、面板能改):他自己挑的(picked),和题带出的作答里答「不是」的(asked、neg)。
  *  同后端 store.own_feedback。注释里「用户的反馈」指它;「用户写的反馈」指不是盲看标记的(picked 与全部 asked)。 */
@@ -611,8 +620,8 @@ const cutOrder = (a: AnnCut, b: AnnCut) => {
 
 /** 回答记录的先后:pattern、题号、编号的序号(同后端)。 */
 const replyOrder = (a: AnnReply, b: AnnReply) => {
-  const x: (string | number)[] = [a.pattern, a.question, idSeq(a.id), a.id]
-  const y: (string | number)[] = [b.pattern, b.question, idSeq(b.id), b.id]
+  const x: (string | number)[] = [a.pattern, a.question ?? '', idSeq(a.id), a.id]
+  const y: (string | number)[] = [b.pattern, b.question ?? '', idSeq(b.id), b.id]
   for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1
   return 0
 }

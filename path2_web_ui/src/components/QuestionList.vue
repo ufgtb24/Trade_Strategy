@@ -97,6 +97,33 @@
           </div>
         </template>
 
+        <template v-else-if="isDay(q)">
+          <div v-if="q.text" class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
+          <div class="kv">
+            <span class="key" :title="tipText(FEEDBACK_TIP)">feedback</span>
+            <span class="num" data-testid="day-marked" :title="tipText(MARKED_TIP)">{{ spanOf(q.marked[0], q.marked[1]) }}</span>
+          </div>
+          <div v-for="(ln, i) in q.lines" :key="`l${i}`" class="line" data-testid="day-line">
+            <span class="ann-biz say" data-testid="day-line-body">{{ ln.body }}</span>
+            <span v-if="ln.nodes?.length" class="key" data-testid="day-line-nodes" :title="tipText(NODES_TIP)">nodes {{ ln.nodes.join(', ') }}</span>
+            <span v-if="ln.stretch" class="key" data-testid="day-line-stretch" :title="tipText(STRETCH_TIP)">stretch
+              <span class="num">{{ ln.stretch.to_day ? `${ln.stretch.start} …` : spanOf(ln.stretch.start, ln.stretch.end ?? ln.stretch.start) }}</span></span>
+          </div>
+          <div v-for="w in q.features ?? []" :key="w.id" class="kv" data-testid="day-feature">
+            <span class="chip" :title="tipText(FEATURE_TIP)">{{ w.name }}</span>
+            <span class="ann-biz say" data-testid="day-feature-definition">{{ w.definition || '—' }}</span>
+          </div>
+          <div class="row">
+            <button v-for="c in DAY_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
+                    :data-testid="`question-choice-${c}`" :title="tipText(CHOICE_TIP[c])"
+                    @click="qs.choose(c)">{{ c }}</button>
+            <span class="gap" />
+            <button v-for="c in LATER_CHOICES" :key="c" type="button" :class="['ann-btn', { on: qs.draft.choice === c }]"
+                    :data-testid="`question-choice-${c}`" :title="tipText(CHOICE_TIP[c])"
+                    @click="qs.choose(c)">{{ c }}</button>
+          </div>
+        </template>
+
         <template v-else>
           <div v-if="q.text" class="ann-biz say" data-testid="question-text">{{ q.text }}</div>
           <div v-if="q.about" class="kv">
@@ -176,6 +203,9 @@
  *     落不了图也答得了;
  *   · 起草题:关于哪件事、每一处改哪个定义(pattern / feature 加名字,要新建的特征是 new_feature)、每条改动的旧句(old)与新句
  *     (new,会话加的字加底线标出)、出处原话(source);approve(推荐、排第一,标 rec)/ reject、drop / later;不看图;
+ *   · 逐天题:他标的那几天(feedback)、他的原话一行一个(行首挂的阶段 nodes、现象时段 stretch)、引到的特征与定义原文;
+ *     upheld(这天还带着这个毛病)/ cleared(不带),不标推荐(读不出的日子问的是他自己看图的判断)、drop / later;
+ *     不看当前 app 买不买;
  *   两种都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
  * - 答完那道不再摆,顶上一行 answered … undo 可撤回;
  * - annotation-round 改版时贴在页面上的说明(components/RemarkItem.vue):贴在还摆着的题旁的,画在那道题下面;其余的在题
@@ -185,8 +215,8 @@
 import { computed } from 'vue'
 import { counted, mentions } from '../annotate/mentions'
 import {
-  DRAFT_CHOICES, addedSegs, chartOf, choiceOrder, isChoice, isDraft, optionOrder, optionText, shownRecommendation,
-  type AnswerProblem, type DraftPart, type Question, type QuestionChoice,
+  DAY_CHOICES, DRAFT_CHOICES, addedSegs, chartOf, choiceOrder, isChoice, isDay, isDraft, optionOrder, optionText,
+  shownRecommendation, type AnswerProblem, type DraftPart, type Question, type QuestionChoice,
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore, type QuestionsStatus } from '../stores/questions'
@@ -240,7 +270,21 @@ const TYPE_TIP: Record<Question['type'], Bi> = {
   chat: bi('chat: asked in the conversation and not answered there', 'chat：会话里问过你、你没答的'),
   draft: bi('draft: annotation-round drafted a change to a 定义 from your words; it is written only after you approve',
             'draft：annotation-round 照你的原话起草了定义的改动；你点 approve 才写进定义'),
+  day: bi('day: the app buys this day on the same shape as one of your feedback, and annotation-round could not tell by '
+          + 'comparing it with the day you marked: does this day still have the problem you wrote? (no recommendation)',
+          'day：app 在你一条 feedback 的同一次形状上买了这天，annotation-round 拿你标的那天比着判不出：这天还带不带你说的'
+          + '毛病？（不给推荐）'),
 }
+const FEEDBACK_TIP = bi('feedback: the days you marked and your words, which this question asks about', 'feedback：这道题问的那条反馈：你标的那几天和你的原话')
+const MARKED_TIP = bi('the days you marked this feedback on', '这条反馈你标的那几天')
+const NODES_TIP = bi('nodes: the stage this line is about; the problem is looked for only within it',
+                     'nodes：这一行说的是哪一段；只在这一段里找这个毛病')
+const STRETCH_TIP = bi('stretch: the 现象时段 you marked on this line; only an example, it does not limit which days can have the problem',
+                       'stretch：这一行你标的现象时段；只是举的例子，不限定哪些日子可能带这个毛病')
+const FEATURE_TIP = bi('a 特征 your words refer to; its 定义 as it was when this question was put here',
+                       '你原话引用到的特征；后面是摆题时它的定义原文')
+/** 两头的日期写成一段(同一天只写一个)。 */
+const spanOf = (a: string, b: string) => (a === b ? a : `${a} … ${b}`)
 const DRAFT_PATTERN_TIP = bi('pattern: this change goes into the 定义 of this pattern', 'pattern：这一处改的是这个 pattern 的定义')
 const DRAFT_FEATURE_TIP = bi('feature: this change goes into the 定义 of this 特征', 'feature：这一处改的是这个特征的定义')
 const DRAFT_NEW_TIP = bi('new_feature: this 特征 does not exist yet; approving creates it under a name you said',
@@ -265,6 +309,10 @@ const CHOICE_TIP: Record<Exclude<QuestionChoice, 'option'>, Bi> = {
   other: bi('other: should not be bought, but not for the problem asked about; write what it is in note',
             'other：不该买，但不是题里问的那个毛病；在 note 里写是什么'),
   approve: bi('approve: write it into the 定义 as drafted', 'approve：照这稿写进定义'),
+  upheld: bi('upheld: this day still has the problem you wrote (it still counts against this feedback)',
+             'upheld：这天还带着你说的毛病（还算这条反馈的错）'),
+  cleared: bi('cleared: this day does not have the problem you wrote (it does not count against this feedback)',
+              'cleared：这天不带你说的毛病（不算这条反馈的错）'),
   reject: bi('reject: do not write it; say what is off in note and annotation-round drafts again',
                'reject：不写；在 note 里说哪里不对，annotation-round 照你的话重新起草'),
   drop: bi('drop: do not ask this any more', 'drop：不问了'),
@@ -368,6 +416,8 @@ const refs = computed<string[]>(() => {
 /* 行头、刚答那一行里的业务字只露一截,整句在答题那一格里 */
 .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note { min-width: 18em; }
+/* 逐天题的一行原话:他的字(浅灰底)后面跟行首挂的阶段与现象时段(等宽) */
+.line { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
 .remarks { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--line); }
 .rhead { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
 .more {
