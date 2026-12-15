@@ -11,7 +11,8 @@
 一处怎么数
 ----------
 同一轮里同一种拦法、同一个对象(反馈、特征、样本、清单的条、行、引用)算一处,不管它在几步里报了几次
-(出题前的清单检查、清单检查、走完常常报同一批)。不同轮各算各的。开头判断里改道的(先看没标过的股票、新开一轮
+(出题前的清单检查、清单检查、走完常常报同一批)。不同轮各算各的。升级按组算(旧代码升级的是组):组里列出的反馈只有
+两份报告都还没改好的那几条是它拦的,只出现在前一份报告里的是跟着组列出来的(那时已改好),不算。开头判断里改道的(先看没标过的股票、新开一轮
 只改切法)也算一处:旧代码用它防的错,和拦下是同一回事。
 
 去处分五种(只有「真跑接住」算接住)
@@ -66,7 +67,7 @@ KINDS = OrderedDict([
     ("legacy", ("B", "遗留题:上一份报告「下一轮要问你的」逐条进第二段",
                 "题在答题那一块跨轮常驻;交还前的检查第 1 项(开轮时还摆着的题不见了拦)",
                 TEST)),
-    ("escalation", ("B", "升级:最近两份报告都没改好的组进第二段(按组里每条反馈数)",
+    ("escalation", ("B", "升级:最近两份报告都没改好的组进第二段",
                     "交还前的检查第 3 项(还在买却没去处 → orphan 题)、第 4 项(连着两轮改了还在买 → escalation 题)",
                     "b_feedback")),
     ("report-no-next", ("B", "走完:报告没有「下一轮要问你的」",
@@ -90,6 +91,11 @@ KINDS = OrderedDict([
     ("amend-no-correction", ("N", "更正后的核对:报告里没有「更正：」",
                              "随报告删;交还那几句存过不覆盖", HOLLOW)),
 ])
+
+# 旧检查认的记号晚于旧 4 轮的会话文件(清单写的时候还没有这种记号):这几种「拦下」一半是旧材料缺记号,不是旧流程
+# 当时就拦过;实质内容(有没评的日子、有原话的行、有引用、有要核的条)是真材料里有的。
+TOKEN_LATER = {"unjudged", "factcheck", "line", "mention", "sample-note"}
+GROUPS: dict = {}     # {(轮, 组): [两份报告都还没改好的反馈]}
 
 TESTS = {
     "legacy": "tests/path2_web/test_annotation_backlog.py::test_lost_questions_from_the_opening_are_stopped",
@@ -157,8 +163,10 @@ def old_items(side: Path) -> "OrderedDict[tuple, set]":
                 add(rnd, "legacy", m.group(1), "legacy")
         t = step_text(side, rnd, "escalation")
         body = t.split("用户答过升级题的")[0]
-        for m in re.finditer(rf"^  - {FB} ", body, re.M):
-            add(rnd, "escalation", m.group(1), "escalation")
+        for gm in re.finditer(r"^- `([^`]+)`[^\n]*((?:\n  - [^\n]*)*)", body, re.M):
+            bad = [m.group(1) for m in re.finditer(rf"^  - {FB} [^\n]*；", gm.group(2), re.M)]
+            GROUPS[(rnd, gm.group(1))] = bad
+            add(rnd, "escalation", gm.group(1), "escalation")
         t = step_text(side, rnd, "outbound")
         for m in re.finditer(r"^- 「([^」]+)」:没有用户的话撑着.*进了第二段", t, re.M):
             add(rnd, "outbound-ask", m.group(1), "outbound")
@@ -305,19 +313,24 @@ def resolve(kind: str, rnd: str, key: str, nv: dict) -> tuple[str, str]:
             return SPEC, f"重放用现在的 app,这条现在 {st}、同一次形状上没有还没评的日子"
         return GAP, f"现在 {st or '认不出'}、同一次形状上还有没评的日子,交还前的检查没拦"
     if how == "b_feedback":
-        # 旧的升级在这一轮开头按前两份报告算;新的在每轮交还时算。上一轮或这一轮交还时拦下同一条反馈,算接住。
-        for r, lab in ((prev, "上一轮"), (rnd, "这一轮")):
-            if r is None:
-                continue
-            w = nv[r]
-            for k, name in (("orphan", "第 3 项 orphan"), ("escalation", "第 4 项 escalation"),
-                            ("unjudged", "第 12 项 没判的日子")):
-                if key in w[k]:
-                    return REAL, f"{lab}交还前的检查{name}"
-        st, open_days = status(nv, prev or rnd, key)
-        if st in ("unmatched", "lost") and not open_days:
-            return SPEC, f"重放用现在的 app,这条现在 {st}、不在买(旧报告按当时的 app 算没改好)"
-        return GAP, f"现在 {st or '认不出'}" + ("、同一次形状上还有没评的日子" if open_days else "") + ",交还前的检查没拦"
+        # 旧的升级在这一轮开头按前两份报告算;新的在每轮交还时算。组里两份报告都还没改好的每条反馈,上一轮或这一轮
+        # 交还时被拦下(要它成题),这个组算接住。
+        found, left = [], []
+        for fid in GROUPS.get((rnd, key), []):
+            hit = next((f"{fid} {lab}第 {name}" for r, lab in ((prev, "上一轮"), (rnd, "这一轮")) if r is not None
+                        for k, name in (("orphan", "3 项 orphan"), ("escalation", "4 项 escalation"),
+                                        ("unjudged", "12 项 没判的日子")) if fid in nv[r][k]), None)
+            (found if hit else left).append(hit or fid)
+        if not left:
+            return REAL, "交还前的检查:" + "、".join(found)
+        why = []
+        for fid in left:
+            st, open_days = status(nv, prev or rnd, fid)
+            if st in ("unmatched", "lost") and not open_days:
+                why.append(f"{fid} 重放用现在的 app 已不在买({st})")
+            else:
+                return GAP, f"{fid} 现在 {st or '认不出'},交还前的检查没拦"
+        return (REAL if found else SPEC), "；".join(found + why)
     raise ValueError(how)
 
 
@@ -351,20 +364,22 @@ def main(argv=None) -> int:
         for r in mine:
             kinds.setdefault(r[1], 0)
             kinds[r[1]] += 1
-        how = "；".join(f"{KINDS[k][1]}({cnt} 处)→ {KINDS[k][2]}" for k, cnt in kinds.items()) or "旧 4 轮里一处没拦过(没有真材料证明新流程接住了它)"
+        how = "；".join(f"{KINDS[k][1]}({cnt} 处{'，旧材料早于这种记号' if k in TOKEN_LATER else ''})→ {KINDS[k][2]}"
+                       for k, cnt in kinds.items()) or "旧 4 轮里一处没拦过(没有真材料证明新流程接住了它)"
         print(f"| {c} | {CAT_TEXT[c]} | {len(mine)} | " + " | ".join(str(n[o]) for o in OUTCOMES) + f" | {how} |")
     tot = {o: sum(1 for r in rows if r[4] == o) for o in OUTCOMES}
     print(f"| 合计 | | {len(rows)} | " + " | ".join(str(tot[o]) for o in OUTCOMES) + " | |")
 
     print("\n## 按轮、按种\n")
-    print("| 轮 | 种 | 类 | 处数 | " + " | ".join(OUTCOMES) + " |")
-    print("|" + "---|" * (4 + len(OUTCOMES)))
+    print("| 轮 | 种 | 类 | 旧材料早于记号 | 处数 | " + " | ".join(OUTCOMES) + " |")
+    print("|" + "---|" * (5 + len(OUTCOMES)))
     agg = OrderedDict()
     for r in rows:
         agg.setdefault((r[0], r[1]), []).append(r)
     for (rnd, kind), rs in agg.items():
         n = {o: sum(1 for r in rs if r[4] == o) for o in OUTCOMES}
-        print(f"| {rnd} | `{kind}` | {KINDS[kind][0]} | {len(rs)} | " + " | ".join(str(n[o]) for o in OUTCOMES) + " |")
+        later = "是" if kind in TOKEN_LATER else ""
+        print(f"| {rnd} | `{kind}` | {KINDS[kind][0]} | {later} | {len(rs)} | " + " | ".join(str(n[o]) for o in OUTCOMES) + " |")
 
     if a.detail:
         print("\n## 逐处\n")
@@ -376,7 +391,9 @@ def main(argv=None) -> int:
     print("\n## 新代码在旧材料上多拦的(旧代码那一轮没拦这条反馈)\n")
     old_fb = defaultdict(set)
     for (rnd, kind, key), _s in items.items():
-        if kind in ("escalation", "unjudged", "line", "mention", "ref-unexplained", "tag-stale"):
+        if kind == "escalation":
+            old_fb[rnd].update(GROUPS.get((rnd, key), []))
+        elif kind in ("unjudged", "line", "mention", "ref-unexplained", "tag-stale"):
             old_fb[rnd].add(key.split("/")[0])
     for rnd in ROUNDS:
         v = nv[rnd]
