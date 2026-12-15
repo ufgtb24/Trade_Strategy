@@ -1,6 +1,6 @@
 # 上线（人来做）：告诉他会变什么、过目新词、迁移落盘、同步改文档
 
-Status: ready-for-human
+Status: needs-info
 Progress: not-started
 Blocked by: 07, 20, 22, 23, 24
 
@@ -66,3 +66,4 @@ Blocked by: 07, 20, 22, 23, 24
 - 2026-12-14 07 合回时补（parallel-tickets，ticket-07，合回 bd9bdb40）：票 07 的新词待过目（完成记录「界面新词」：顶栏一组 `next` 的取值 `step k/4`、`look` / `asking` / `answer` / `revising`、`you` / `skill`、`questions n`、`load_failed`；`look` / `answer` 是动词、`asking` / `revising` 是进行时，词性不一，一并问他）。两条「未安排人审」上线时一并告诉他：页头那一格的说法看不看得懂；当前 pattern 没有轮在走、别的 pattern 有时，页头显示那个并写出它的名字。另告诉他：悬停「还能做」写了四种（比 spec §1.4 多「工具或 skill 不顺手 → 说『这里不对』」，同 SKILL.md「他还能做什么」）。
 - 2026-12-15 11 合回时补（parallel-tickets，ticket-11）：过目的新词里，11 留下的有：D18 的 `skill_upheld` / `skill_cleared`（反馈悬停与面板 `skill` 一行）、面板行名 `said`、逐天题的题型 `day` 与卡片字段 `feedback`、`nodes`、`stretch`；数据上是回答记录的 `feedback`、`date` 和账本 `by_session.overruled`。词表 `path2_web/GLOSSARY.md:93`（还算、不算、还没评）只写了两种他亲口说的来路，少了面板上的改判，要经 `/grill-with-docs` 补。告诉他的话里加两句：逐天题这一轮起由 skill 判、单列，点一下就能改判；逐天题还没按反馈归组（D3），首轮可能有几十道，按要紧排在后面。SL-V9 的数用 `days.py count`（交还前的检查打印同一组），页面上和对话里的改判都数在内。
 - 2026-12-15 14 合回时补（parallel-tickets，ticket-14，合回 f2965a6a）：要告诉他的：D13 的做法（他在对话里对整天说的「这天就该买 / 整个不该买」，会话记之前一句话告诉他，记成样本，和他放的同样算）；页面上的样子（对话样本画成样本、旁边写 `said`、悬停带原话和时刻；同一天取晚的，被盖掉的页面样本画淡、不算，对话样本悬停写明盖掉了哪张）；答题那一块里点「是」不算对整天的判断（14 完成记录的未安排人审行，他要算就另开票）。新词过目：界面 `said` 和 11 反馈面板的行名 `said`（他亲口改判的日子）撞名，请他定要不要换；正样本是实心三角，只靠 `said` 标签认。数据里的 `sample`（账本一处的种类）、`said_samples`（`/mappings`）、`sample_judged`（`GET /annotations`）不上界面。两台机器要一起更新代码：旧代码读到带 `sample` 的账本报「认不出的种类」、拒读，那台机器的反馈状态在更新前不按账本算。§9 改代码地图时：反馈状态那句的「用户自己的正样本日」现在含对话里记的正样本日。
+- 待决 2026-12-15（parallel-tickets，ticket-23）：见 [Q03](../questions/Q03-migrated-sources.md)
