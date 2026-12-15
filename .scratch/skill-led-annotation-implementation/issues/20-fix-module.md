@@ -80,3 +80,4 @@ Blocked by: 04, 17, 18, 19, 26
   - 起运行不从远端取修的分支、也不快进：另一台机器推过的修的分支，由修的模块处理。
   - 真起实测：钩子对子代理的工具调用同样生效；Bash 工具不让前台 `sleep`，要等用 `timeout <秒> tail -f /dev/null`；`--worktree` 认已有的 worktree、不换检出的分支；claude 会给 worktree 上锁（删之前先 `git worktree unlock`）；`--no-session-persistence` 下子代理仍在 `~/.claude/projects/` 下留 meta 文件；`--strict-mcp-config` 把 context7 也去掉了。
 - 2026-12-15 17 补（parallel-tickets，ticket-17，合回 a1b714a4）：只改测试——`tests/path2_web/test_annotation_tool_fixes.py` 加了 autouse 夹具 `_runtime_dir_in_tmp`，把 `XDG_RUNTIME_DIR` 换成临时目录（命令行 brief 先跑 `fix_run.settle`，它在本机运行时目录开锁文件，原来每跑一次全量在 `/run/user/<uid>` 下留两个空文件）；`fix_run.settle` 行为不变。以后别的测试经命令行跑开轮说明或起修的运行，同样要换运行时目录。
+- 2026-12-15 26 完成时补（合回 e88bfbe1）：关标签页实测原起法（`setsid`）过，`fix_run.start` 没改。看守进程与 claude 仍在发起会话那个 ghostty 标签页的系统分组里，关标签页时 ghostty 1.3.1 只结束标签页里的前台进程、不停分组，修的运行照样跑完（`evidence/26/summary.md`）。在 PyCharm 终端里起、整个退出终端程序时没测。从修的 worktree 里经 `tool_bug.py update` 写主目录毛病记录不被钩子拦（8 次判定全放行）。修的 worktree 第一次跑 `uv run` 会自己建 `.venv`（约几秒）。
