@@ -1,7 +1,7 @@
 # 工具出毛病不停：挪出去、当场记、页面上旁注一句
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-14 parallel-tickets ticket-16 @ worktree impl/16-tool-bug-move-out
 Blocked by: 03, 06
 
@@ -38,14 +38,89 @@ Blocked by: 03, 06
 
 ## Acceptance criteria
 
-- [ ] 临时轮次目录上：挪出去一处 → 毛病记录多一条（标挪出去了）、旁注写上、交还计数加一；下一轮开头这一处列成要做的；同一处再挪一次 → 不挪、出一道题。
-- [ ] e2e（临时后端）：旁注贴在那一处旁。
-- [ ] 检查不过时命令里没有「放行」的路（只有补做重跑或挪出去）。
-- [ ] 未安排人审：旁注与交还那句他读不读得懂；原因：上线后由 SL-V2 看。
+- [x] 临时轮次目录上：挪出去一处 → 毛病记录多一条（标挪出去了）、旁注写上、交还计数加一；下一轮开头这一处列成要做的；同一处再挪一次 → 不挪、出一道题。
+- [x] e2e（临时后端）：旁注贴在那一处旁。
+- [x] 检查不过时命令里没有「放行」的路（只有补做重跑或挪出去）。
+- [x] 未安排人审：旁注与交还那句他读不读得懂；原因：上线后由 SL-V2 看。
 
 ## Validation responsibility
 
 - 无。
+
+## 完成记录
+
+合回提交 `387ed575`（本票分支尖 `bffd1335`）。全量与页面测试挑选在 `b1cdf993` 上跑（调度分支到 `d2cba747` 已合进来，含票 19；`4772633a` 之后调度分支只多了 `.scratch/` 下的 Q02），到分支尖只多了 `evidence/16/`。证据在 `evidence/16/`：`tests.md`（验收与测试的对应、全量、页面测试挑选）、`compat.md` 与它用的 `compat_make.py` / `compat_read.py`（两台机器兼容）、`review-standards.md` / `review-spec.md`（两轴审查原文与处理）、截图 `moved-out-questions.png`、`moved-out-beside-feedback.png`。
+
+**做了什么**
+
+- 新模块 `path2_web/annotation/move_out.py`（模块说明写全了认法、拒法、去重）：
+  - `move`：把一处（一条反馈、一道题、一个样本、一张图）挪出开着的这一轮——记一条来源 `moved_out` 的毛病（带为什么挪），贴一条 `deferred` 旁注，返回这一轮挪出去几处。只在开着的轮里收（round 文件在、还没交还）；贴的地方照说明的核法核；同一轮同一处重做不重记、只补旁注。
+  - 第二次：这一处是上一轮挪出去、这一轮回来了的（在 round 文件 `backlog.carried` 里），或上一轮已经改成问他的（不挪第三次），不挪、不贴，记一条没挪的毛病（`moved_out: false`、`deferral: true`），命令打印一条摆 `deferral` 题的命令；交还前的检查要见到贴着它、还摆着或这一轮摆的那道题（上一轮那道还没答就算）。
+  - `not_moved`：绕过去照常做了的，只记一条没挪的毛病（不带 `deferral`），可以不给贴的地方（记成「整轮」）。
+  - `end_early`：挪出去的正是这一轮要做的，这一轮提前结束——记一条「整轮」的挪出去毛病，把告诉他的那一句（查过内部词）存成 `<R>.handback.md`。round 文件在时，定格时买的股票有一只还跑得起来就拒；定格失败（没有 round 文件）只记毛病。
+  - 查询：`places_moved`、`places_deferred`、`places_worked_around`、`ended_early`、`place_key` / `pin_of`、`bug_round`。
+- 命令 `.claude/skills/annotation-round/scripts/move_out.py <R> --step … (--feedback|--question|--sample|--chart S D|--whole-round) [--not-moved] [--say …] --reason … --quote/--error …`；去掉了 `tool_bug.py moved`（挪出去只经这一条命令，记毛病和贴旁注不会只做一半）。
+- 说明（`remarks.py`）：第三种 `deferred`（只写这一处，不带 wrong）；下一轮定格后挪进 `Reading.expired`、页面不再投影；不进撤回清单、不算说明条数。`same_pin`、`where_problems` 公开给挪出去用。
+- 交还前的检查（`backlog.check`）多三项：第 9 项回来的那一处这一轮有着落（题还在；样本被删了也算；样本、图要有贴着它的题、这一轮写的说明，图另认账本里那天的逐天判断）；第 10 项第二次的那几处要有一道贴着它的 `deferral` 题（还摆着或这一轮摆的）；第 11 项挪出去的反馈这一轮被改了就拦。挪出去的那一处免第 2 项（「先放着」要的待办）与第 5 项（挡掉正样本要的 `collision` 题）。只做一件事的一轮与提前结束的一轮之后，上一轮的 `carried` 接着列回来。
+- 毛病记录（`tool_bugs.record_moved_out`）：`moved`、`deferral` 两个参数；`deferral` 只能和 `moved=False` 一起；写出时只在为真时带 `deferral: true`，读时核它只在没挪的条目上为真（向后兼容的扩展，模块说明已写；点名告诉 19 / 20 见下）。
+- 票 19 的开头说明（`tool_fixes.py`，合进来后改）：带内部词、没进说明的那一句由 `brief` 自己记成一条 `counted` 毛病（round `<P>/开轮前`，place「开头说明里的一句 <毛病编号>」，再出一次不重记），会话不用再记；挪出去来源的几种按出处分开说（上一轮挪到下一轮的 / 又出了毛病、改成问你的 / 当时绕过去照常做了的）。这是 19 在锁通知里转来的两处，选的都是「由开头说明自己处理」那一种。
+- `check.py`：两句检查不过的提示改成「漏做的补上重跑；认为是检查本身错了，用 move_out.py 把那一处挪出这一轮，其余照常走——不自己放行，也不停下来等修」；参数里没有放行一类的开关。
+- 页面：`RemarkItem.vue` 把 `deferred` 画成 `deferred` / `next_round` 两格（等宽固定文字，悬停中英两版，没有 wrong）；题下、反馈下、说明一览里都画；`QuestionList.vue` 的 remarks 悬停补一句。后端 `/remarks` 只改说明文字。
+- skill 文字：新写 `references/tool-bugs.md`「工具出毛病时」（漏做的还是工具错了、挪出去与第二次、提前结束、他当面说「这里不对」、两轮之间报毛病、起修的运行留给 17、你不记的）；SKILL.md 说明索引一行；`digest.md`、`between-rounds.md`、`questions.md`、`remarks.md` 各补指向它的一两行（第 10、11 项的处理、内部词拦下的说明照第 7 节记一条没挪的毛病）。
+
+**验收**
+
+1. 临时轮次目录（`tests/path2_web/test_annotation_move_out.py`，对应见 `tests.md`）：挪出去一处 → 毛病记录多一条（`moved_out: true`）、旁注写上、交还计数加一；下一轮定格时这一处列进 `backlog.carried`；同一处再挪一次 → 不挪、记一条没挪的、给出摆 `deferral` 题的命令，没题时交还前的检查拦、摆了题就过。通过。
+2. e2e（临时后端，`path2_web_ui/e2e/moved-out.spec.ts`）：经命令挪出一条反馈、一道题、一张图，旁注贴在题下、反馈下、说明一览里，没有 wrong，点头部落到那张图；下一轮定格后不再贴着。通过；截图两张。
+3. 检查不过时命令里没有放行的路：`test_failing_checks_offer_no_way_to_let_it_through`（`check.py`、`move_out.py`、`question_end.py` 的参数里没有放行开关，两句提示只有补上重跑与挪出去）。通过。
+4. 未安排人审：旁注与交还那句他读不读得懂；原因：上线后由 SL-V2 看。
+
+**测试**
+
+- 全量（`b1cdf993`）：`collected=2920 ran=2920 complete=true`，`final: known=5 ok=213`；5 个 known 都是清单里早登记的旧失败。
+- 页面测试挑选（`b1cdf993`，改到 `path2_web/` 挑中全部 61 个单元）：`final: known=1 ok=60`，known 是清单里已登记的 `e2e-miss-detection-walkthrough`（缺共用数据）。
+- 没有未跑的测试。
+
+**两台机器（共用边界 10，`compat.md`）**：`deferred` 旁注在没更新代码的机器上报成读不出（页面 `unreadable`），不读错；毛病记录的 `deferral` 旧代码不报错、读成一条没挪的毛病（毛病记录页面不读，只少了开头说明里「改成问你」这层分法）。本票不写标注批次。计数（共用边界 5）：本票没有拿 spec 里的计数当判据。
+
+**cc 定的（待验证 · 检查）**
+
+- 回来的那一处的「有着落」认法：见上第 9 项。
+- `deferred` 旁注下一轮定格后不再贴（那一处已列进下一轮要做的，旁注的话已过时）。
+- 提前结束的门槛：round 文件在时，定格时买的股票有一只跑得起来就拒（「改过的 app 处处跑崩」照字面）；「剩下没有可问的」不走提前结束，照常 `check.py handback` 交还（交还时没有可问的就是一句说完）。
+- 绕过去照常做的（不挪）也记一条毛病，给修的模块看；它不进「几处挪到下一轮」。
+- spec §4.3 的「这一轮补做了什么」没有计数，由会话照红线 10 写一句。
+- 未安排人审：「同一处第二次」只看紧挨着的上一轮——上一轮挪出去了、或上一轮已改成问他的，这一轮不挪；更早挪过、中间一轮照常做完了的一处再出毛病，算新的第一次，照挪、不问他（理由：隔着照常做的一轮，不是一轮轮挪下去，这时问他占他的时间）。他会不会更想这时也被问，只有他判得了。
+- 未安排人审：挪出去的那一处免掉「先放着」要的待办与挡掉正样本要的 `collision` 题——理由是它下一轮回来、那时照常问；他会不会更想当轮就看到这道题，只有他判得了。
+
+**改了的共享机制（给后续票）**
+
+- 毛病记录：来源 `moved_out` 多了两种没挪的（`moved_out: false` 不带 / 带 `deferral: true`），place 写法见 `move_out.place_key`（反馈、题、样本给编号；图「股票 日期」；整轮「整轮」）；开头说明自己记的 `counted` 用 round `<P>/开轮前`。D20 只做了向后兼容的加字段（调度会话转告 19 时已说；19 已 done，本记录点名）。
+- 说明种类 `deferred`、`Reading.expired`、`remarks.same_pin` / `where_problems`。
+- 交还前的检查第 9～11 项、对第 2、5 项的豁免、`carried` 在只做一件事 / 提前结束的一轮之后接着列。
+- `<R>.handback.md` 也由提前结束写（D15 照用：旁注在轮次目录，只经会话脚本写，后端只读投影）。
+- `tool_bugs.py moved` 子命令没了；`check.py` 提示改了。
+- 核对了用到它们的未开始票 07、17、20、21、25，没有条文因此变假；在它们的 Comments 补了本票留下的接口与口径。
+
+**局限**
+
+- 提前结束的一轮（以及新流程照常交还的一轮）只有 `.handback.md`、没有 `.report.md`：定格的「没走完」（`revision._unfinished_rounds`）、开头判断、轮次总览仍只认 `.report.md`，在 07 / 21 改认交还记录之前，提前结束之后下一轮定格会被拦。19 已登记给 07、21，本票在两张票的 Comments 里补了提前结束这一种。
+- SKILL.md 说明索引里 between-rounds 那一行的「票 16、19 填」没动（19 合回时留下的写法，本票只在 between-rounds.md 里加了指针）。
+
+**审查（两份报告在 evidence/16/）**
+
+已修：`/remarks` 说明过时；模块说明写了开发历史；缺函数说明；只转一手的别名；用不上的字段；总一起传的一串参数收成 `Problem`；挪出去只对一项检查生效（补了第 2、5 项豁免，第 11 项拦改动）；提前结束没有门槛；第二次没记、不要求题；内部词拦下的说明没人记（加 `--not-moved`）。复核后另改：去掉「没改过 app 就能提前结束」、第 4 / 6 项不豁免改由第 11 项拦、第二次与绕过去用 `deferral` 分开、`--not-moved` 可以不给贴的地方。
+没修及理由：「第二次」只认回来了又要挪（见上 cc 定的）；`STOP` / `STOP_HANDBACK` 两句不收成一句（差在「往下」「交还」，拼接反倒难读）；place 的字符串键不收成类型（它是毛病记录 place 字段的写法，D20 接口，15 的检查按 `place.split()` 认反馈编号）；「旁注不能点不对」散在的四处不收（各问不同的事）；旧记录的补救不改（旧记录只可能是旧代码写的）。
+
+**审查之后才加、两份审查报告都没看过的**（未经独立审查，各自有测试，全量与页面测试挑选都在其后跑过）：交还前的检查第 11 项（挪出去的反馈这一轮改了就拦）；毛病记录的 `deferral` 字段与第 10 项的认法；提前结束的门槛改成「有一只跑得起来就拒」（去掉「没改过 app 就放」）；`--not-moved` 可以不给贴的地方；票 19 模块的两处（`brief` 自己记 `counted`、按出处分开说的 `_lead`）；不挪第三次（上一轮已改成问他的那一处）。
+
+**界面与数据的新词（25 上线前给用户过目，共用边界 7）**
+
+- 页面：说明的 `deferred`、`next_round` 两格。
+- 数据：说明种类 `deferred`；毛病记录字段 `deferral`；place「整轮」。
+- 命令：`move_out.py`（`--feedback` / `--question` / `--sample` / `--chart` / `--whole-round` / `--not-moved` / `--say`）；说明文件 `references/tool-bugs.md`。
+
+**写到共享位置的**：主目录本票票文件，07、17、20、21、25 的 Comments。真标注、真账本、主目录轮次目录与毛病记录没写（有测试核主目录毛病记录目录不多文件）；兼容核对写在 scratchpad。
 
 ## Comments
 
