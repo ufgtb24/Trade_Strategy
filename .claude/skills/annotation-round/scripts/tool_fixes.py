@@ -9,14 +9,14 @@ path2_web/annotation/tool_fixes.py 的模块说明里;这里只是外壳。合�
     uv run python $P apply <说明编号>                     # 他回话后:合、摆没答的题、记成说过了
     uv run python $P revert [<毛病编号> …]                # 撤他说不对的(不给编号就撤全部等撤的)
 
-- brief:先从远端取修的分支(取不到只看本机的,报一句);「——给他——」下面的整段原样发给他,「——给你——」下面的不发。
+- brief:先照他在答题那一块对已摆的工具题的作答记下,再从远端取修的分支(取不到只看本机的,报一句);「——给他——」下面的整段原样发给他,「——给你——」下面的不发。
   查到内部词的那条不进说明、以 1 退出:照报的改写它的一句话(tool_bug.py update <编号> --summary …)再重跑。
   没东西要他回话时不存说明记录,也就不用 apply。
 - apply、revert:有开着的轮、检出的分支变了、暂存区不空、要碰的文件有没提交的改动,一个也不动、以 1 退出,
   打印「没合：」「没撤：」加原因;某一条合不进来、撤不掉,只那一条退回,其余照做,结果里报出。打印的「给他：」几行
   照着告诉他。
 - --rounds-dir(试跑用):轮次目录,缺省是主目录的 outputs/annotation_rounds。--repo(试跑用):合、撤、认生效的
-  仓库,缺省是主目录。--annotation-dir(apply 试跑用):读他在页面上作答的标注目录,缺省读网页配置。
+  仓库,缺省是主目录。--annotation-dir(brief 试跑用):读他在页面上作答的标注目录,缺省读网页配置。
 """
 from __future__ import annotations
 
@@ -34,6 +34,7 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("brief", parents=[common], help="开轮时给他看的说明")
     p.add_argument("pattern")
     p.add_argument("--no-fetch", action="store_true", help="不从远端取修的分支(试跑用)")
+    p.add_argument("--annotation-dir", help="读他作答的标注目录(试跑用;缺省读网页配置)")
     p = sub.add_parser("decline", parents=[common], help="他说这条不要 / 不对")
     p.add_argument("id")
     p.add_argument("--said", required=True, help="他的原话")
@@ -43,7 +44,6 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--said", required=True, help="他的原话")
     p = sub.add_parser("apply", parents=[common], help="他回话后:合、摆题、记成说过了")
     p.add_argument("brief_id")
-    p.add_argument("--annotation-dir", help="读他作答的标注目录(试跑用;缺省读网页配置)")
     p = sub.add_parser("revert", parents=[common], help="撤他说不对的")
     p.add_argument("ids", nargs="*")
     return ap
@@ -52,8 +52,10 @@ def _parser() -> argparse.ArgumentParser:
 def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
     """执行一条子命令。拒绝 → tf.Refused 交给 main 打印。"""
     if a.cmd == "brief":
+        from path2_web.annotation.store import read_annotations
         problem = None if a.no_fetch else tf.fetch(repo)
-        b = tf.brief(repo, rounds, a.pattern, machine=machine)
+        ann = read_annotations({**cfg, "annotation_dir": a.annotation_dir} if a.annotation_dir else cfg)
+        b = tf.brief(repo, rounds, a.pattern, machine=machine, annotations=ann)
         print("——给他——")
         print(b.text.rstrip("\n") or "(两轮之间没有要说的工具修改)")
         print("——给你——")
@@ -69,16 +71,12 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
         print(tf.answer(rounds, a.id, a.choice == "do", a.said, machine=machine))
         return 0
     if a.cmd == "apply":
-        from path2_web.annotation.store import read_annotations
-        ann = read_annotations({**cfg, "annotation_dir": a.annotation_dir} if a.annotation_dir else cfg)
-        out = tf.apply(repo, rounds, a.brief_id, machine=machine, annotations=ann)
+        out = tf.apply(repo, rounds, a.brief_id, machine=machine)
         print(f"合进来 {len(out.done)} 条:{'、'.join(out.done) or '无'}")
         for bug, why in out.failed:
             print(f"没合进来:{bug}——{why}")
         for bug, qid in out.placed.items():
             print(f"摆成题:{bug} → {qid}")
-        for bug, status in out.settled:
-            print(f"照他在页面上的作答记下:{bug} → {status}")
     else:
         out = tf.revert(repo, rounds, a.ids or None, machine=machine)
         print(f"撤掉 {len(out.done)} 条:{'、'.join(out.done) or '无'}")

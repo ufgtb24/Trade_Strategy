@@ -20,7 +20,7 @@ annotation-round 的会话经命令 .claude/skills/annotation-round/scripts/tool
 - fixed、没生效:待合;fixed、生效:已生效;
 - declined、没生效:他说不要(没合,以后也不合);declined、生效:他说不对、等撤(revert 撤);
 - asked:改成问他的第三档;他在对话里答「做」记回 recorded(修的模块下一次照做,history 里有他的话),答「先不做」
-  记 declined;摆到答题那一块后他在页面上答的,下一次 apply 照样记(选 a 做 / b 先不做;点「不问了」算先不做;
+  记 declined;摆到答题那一块后他在页面上答的,下一次 brief 照样记(选 a 做 / b 先不做;点「不问了」算先不做;
   「先放着」不动);
 - recorded、只修不了过一次的 unfixable:还在修(开头说明里只说「上次记的 N 条还在修」);
 - unfixable(连着两次)、unfounded:开头说明里一句带过,说过一次不再说。
@@ -71,10 +71,11 @@ tool_bugs.read 只认 .bug,不读它。字段:
     {schema, id, machine, created, pattern, branch,
      items: [{bug, kind: merge | question | unfixable | unfounded, n, commits?, state}],
      tainted: [{batches, commits}], text,
-     replied: null | {at, machine, merged, not_merged: [{bug, why}], placed: {毛病编号: 题号}, settled}}
+     replied: null | {at, machine, merged, not_merged: [{bug, why}], placed: {毛病编号: 题号}}}
 - n 是说明里给他看的序号(内部问题、没修好、不是毛病的为 null);state 是列进说明时那条毛病 history 最后一条的时刻;
 - replied 由 apply 写:他回过话,这份说明就算说过了——之后的 brief 不再说同一状态的没修好 / 不是毛病、同几批的批次
-  清单变了,已摆成题的不再问(题号记在 placed,下次 apply 读他在页面上的作答)。没回话(没跑 apply)的说明不算说过。
+  清单变了,已摆成题的不再问(题号记在 placed,之后的 brief 读他在页面上的作答)。没回话(没跑 apply)的说明不算说过。
+- tainted 里的提交一直不合:之后的 brief 不管起修的运行还报不报,都把各说明记录里记下的这些提交排除在外。
 - 两台机器各写各的(编号带机器名),Syncthing 同步;「说过」是对他说的,两台共用;「生效」照旧各认各的分支。
 """
 from __future__ import annotations
@@ -140,11 +141,10 @@ class Brief:
 @dataclass
 class Outcome:
     """apply / revert 的结果:done 是合进来(撤掉)的毛病编号,failed 是 [(毛病编号, 原因)],placed 是摆成题的
-    {毛病编号: 题号},settled 是照他在页面上的作答记下的 [(毛病编号, 新状态)],said 是给他看的几句。"""
+    {毛病编号: 题号},said 是给他看的几句。"""
     done: list[str] = field(default_factory=list)
     failed: list[tuple[str, str]] = field(default_factory=list)
     placed: dict = field(default_factory=dict)
-    settled: list[tuple[str, str]] = field(default_factory=list)
     said: list[str] = field(default_factory=list)
 
 
@@ -244,11 +244,17 @@ def pending_fixes(repo: Path, refs: Iterable[str], head: str = "HEAD") -> list[t
 
 # ---------------------------------------------------------------- 开头说明
 
-def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: Iterable[Tainted] = (),
-          allowed: Optional[Iterable[str]] = None, now: Optional[dt.datetime] = None) -> Brief:
-    """开轮时给他看的那一小段(模块说明「开头说明」)。修的分支取 source_refs(要先取远端的,调用方先调 fetch);
-    tainted 是起修的运行报的批次清单变了的那几批;allowed 是内部词检查额外放过的词(缺省 pattern 名与 node 名)。
+def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, annotations: Optional[Mapping] = None,
+          tainted: Iterable[Tainted] = (), allowed: Optional[Iterable[str]] = None,
+          now: Optional[dt.datetime] = None) -> Brief:
+    """开轮时给他看的那一小段(模块说明「开头说明」)。先照他在页面上对已摆的第三档题的作答记下(annotations 是
+    store.read_annotations 的结果;不给就不读)。修的分支取 source_refs(要先取远端的,调用方先调 fetch);tainted 是
+    起修的运行报的批次清单变了的那几批;allowed 是内部词检查额外放过的词(缺省 pattern 名与 node 名)。
     有东西要他回话时存一份说明记录(Brief.record);查到内部词时不存(Brief.unclean 非空,改写后重跑)。"""
+    lines: list[str] = []
+    if annotations is not None:
+        lines += [f"照他在答题那一块的作答记下:{b} → {st}"
+                  for b, st in _settle(rounds_dir, annotations, machine, now)]
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
     effective = tool_bugs.effective_ids(repo, "HEAD")
     tainted = list(tainted)
@@ -256,7 +262,6 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
     bad = {sha for t in tainted for sha in t.commits} | {sha for r in recs for t in r["tainted"] for sha in t["commits"]}
     held = {i for sha in bad for i in _ids_of(repo, sha)}        # 批次清单变了的那几次运行修的毛病
     commits: dict[str, list[str]] = {}
-    lines: list[str] = []
     for sha, ids in pending_fixes(repo, source_refs(repo)):
         if sha in bad:
             continue
@@ -281,7 +286,7 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
                 lines.append(f"注意:{bug} 标着修好了,档却是要问他的那档,不合:修的模块该把它改成 asked")
                 continue
             words = _summary(e)
-            if tier == "notice" and not words:
+            if tier == "notice" and not (e["summary"] or "").strip():     # 他的原话兜不了「会变什么」
                 lines.append(f"注意:{bug} 会动他已有的东西,却没写给他看的一句话(会变什么),不合")
                 continue
             section = "notice" if tier == "notice" else (
@@ -423,11 +428,9 @@ def _ids_of(repo: Path, sha: str) -> list[str]:
 
 # ---------------------------------------------------------------- 他回话之后:合
 
-def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, annotations: Optional[Mapping] = None,
-          now: Optional[dt.datetime] = None) -> Outcome:
-    """他对说明 brief_id 回了话之后(不要的已 decline、对话里答了的题已 answer):照他在页面上对已摆的题的作答记下
-    (annotations 是 store.read_annotations 的结果;不给就不读),把说明里列过、现在仍 fixed、还没生效的逐条合进来,
-    没答的第三档摆成题,这份说明记成说过了。开着的轮、检出的分支变了、暂存区不空、要碰的文件不干净 → Refused,
+def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Optional[dt.datetime] = None) -> Outcome:
+    """他对说明 brief_id 回了话之后(不要的已 decline、对话里答了的题已 answer):把说明里列过、现在仍 fixed、还没生效
+    的逐条合进来,没答的第三档摆成题,这份说明记成说过了。开着的轮、检出的分支变了、暂存区不空、要碰的文件不干净 → Refused,
     什么也不动。"""
     path = _brief_path(rounds_dir, brief_id)
     rec = _load_brief(path)
@@ -444,7 +447,6 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, annotati
     if todo:
         _refuse_if_unsafe(repo, [sha for _, shas in todo for sha in shas])
     out = Outcome()
-    out.settled = _settle(rounds_dir, annotations, entries, machine, now) if annotations is not None else []
     for bug, shas in todo:
         why = _pick(repo, shas)
         (out.failed.append((bug, why)) if why else out.done.append(bug))
@@ -458,8 +460,7 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, annotati
                 "text": _summary(e), "options": list(OPTIONS), "recommendation": "a"}, machine=machine, now=now)
             out.placed[e["id"]] = q["id"]
     rec["replied"] = {"at": _iso(now), "machine": machine, "merged": out.done,
-                      "not_merged": [{"bug": b, "why": w} for b, w in out.failed], "placed": out.placed,
-                      "settled": [{"bug": b, "status": s} for b, s in out.settled]}
+                      "not_merged": [{"bug": b, "why": w} for b, w in out.failed], "placed": out.placed}
     _replace(path, rec)
     numbers = {it["bug"]: it["n"] for it in rec["items"]}
     out.said = [f"第 {numbers[b]} 条没合进来：{w}" if numbers.get(b) else f"有一处内部问题的修改没合进来：{w}"
@@ -563,12 +564,12 @@ def answer(rounds_dir: Path, bug_id: str, do: bool, said: str, *, machine: str) 
     return f"记下:{bug_id} 他答{'做,修的模块下一次照做' if do else '先不做'}"
 
 
-def _settle(rounds_dir: Path, annotations: Mapping, entries: Mapping, machine: str,
-            now: Optional[dt.datetime]) -> list[tuple[str, str]]:
-    """已摆成题的第三档,他在页面上答了的照答的记(模块说明「状态怎么读」asked 一条)。"""
+def _settle(rounds_dir: Path, annotations: Mapping, machine: str, now: Optional[dt.datetime]) -> list[tuple[str, str]]:
+    """已摆成题的第三档,他在页面上答了的照答的记(模块说明「状态怎么读」asked 一条);返回 [(毛病编号, 新状态)]。"""
     _, placed, _ = _told(rounds_dir)
     if not placed:
         return []
+    entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
     got = questions.answers(annotations)
     out = []
     for bug, (pattern, qid) in sorted(placed.items()):

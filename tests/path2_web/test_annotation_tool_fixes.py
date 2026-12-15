@@ -1,0 +1,549 @@
+"""修好的工具修改的合并与撤回(path2_web/annotation/tool_fixes.py)与它的命令行外壳(skill 脚本 tool_fixes.py)。
+
+全部在临时目录上跑:临时 git 仓库当主目录(工作分支 work、修的分支 annotation-tool-fixes),轮次目录、标注目录是
+tmp_path 下的临时目录;绝不在真主目录或调度分支上合、撤任何东西(autouse 守卫:进程内谁问到真主目录就当场失败)。
+找毛病代理记的条目用 test_annotation_verbatim.py 的同一份对话记录节选夹具。
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+from path2_web.annotation import internal_words
+from path2_web.annotation import questions as Q
+from path2_web.annotation import store
+from path2_web.annotation import tool_bugs as tb
+from path2_web.annotation import tool_fixes as tf
+
+REPO = Path(__file__).resolve().parents[2]
+SCRIPT = REPO / ".claude" / "skills" / "annotation-round" / "scripts" / "tool_fixes.py"
+TRANSCRIPT = Path(__file__).parent / "fixtures" / "transcript_excerpt.jsonl"
+UNJUDGED = "「还没评的日子」是啥意思？前面并没有说明"
+T0 = dt.datetime(2026, 12, 14, 3, 4, 5, 678000, tzinfo=dt.timezone.utc)
+P = "new_step"
+OK_WORDS = (P,)
+_ID_RE = re.compile(r"(?:pc|upc)-\d{8}T\d{6}\.\d{3}Z")
+
+
+@pytest.fixture(autouse=True)
+def _never_the_real_main(monkeypatch):
+    """进程内找主目录时,找到的若是本仓库的主目录就失败:合、撤只许落在临时仓库上。"""
+    real = tb.main_checkout
+
+    def guarded(start):
+        main = real(start)
+        assert main != real(REPO), f"测试找到了真主目录 {main}"
+        return main
+    monkeypatch.setattr(tb, "main_checkout", guarded)
+
+
+# ---------------------------------------------------------------- 夹具
+
+def _git(repo: Path, *args: str) -> str:
+    env = {**os.environ, "GIT_EDITOR": "true"}
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, capture_output=True, text=True,
+                          env=env).stdout.strip()
+
+
+def _commit(repo: Path, files: dict, subject: str, bug: str | None = None) -> str:
+    for name, text in files.items():
+        (repo / name).write_text(text, encoding="utf-8")
+        _git(repo, "add", name)
+    _git(repo, "commit", "-q", "-m", subject, *(["-m", tb.trailer_line(bug)] if bug else []))
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def _t(minutes: int) -> dt.datetime:
+    return T0 + dt.timedelta(minutes=minutes)
+
+
+class World:
+    """一个临时主目录:工作分支 work 上有 skill.md(skill 文字)与 app.py(一轮的产物);修的分支上每条毛病一个提交,
+    中间把工作分支合进来过一次(修的模块交出去之前合最新改动重验)。"""
+
+    def __init__(self, tmp_path: Path):
+        self.repo = tmp_path / "main"
+        self.repo.mkdir()
+        self.rounds = tmp_path / "rounds"
+        self.rounds.mkdir()
+        _git(self.repo, "init", "-q", "-b", "work")
+        for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+            _git(self.repo, "config", k, v)
+        _commit(self.repo, {"skill.md": "第一行\n第二行\n第三行\n", "app.py": "x = 1\n"}, "init")
+        self.bugs: dict[str, dict] = {}
+        self.n = 0
+
+    def bug(self, source: str = tb.SAID, **kw) -> str:
+        """记一条毛病(编号随次序递增,好排先后)。"""
+        self.n += 1
+        now = _t(self.n)
+        if source == tb.SAID:
+            e = tb.record_said(self.rounds, rnd="new_step/2026-12-11-1", step="两轮之间",
+                               quotes=[kw.get("quote", f"这里不对 {self.n}")], machine="pc", now=now)
+        elif source == tb.MOVED_OUT:
+            e = tb.record_moved_out(self.rounds, rnd="new_step/2026-12-11-1", step="出题中", place=f"q-pc-{self.n}",
+                                    reason="检查判错", errors=["判成毛病还在"], machine="pc", now=now)
+        elif source == tb.COUNTED:
+            e = tb.record_counted(self.rounds, rnd="new_step/2026-12-11-1", step="开轮", place=f"计数 {self.n}",
+                                  text="没答的题连着两轮涨", machine="pc", now=now)
+        else:
+            e = tb.record_spotted(self.rounds, rnd="new_step/2026-12-11-1", step="答题", transcripts=[TRANSCRIPT],
+                                  quotes=[UNJUDGED], cost="多懂一个词", machine="pc", now=now)
+        self.bugs[e["id"]] = e
+        return e["id"]
+
+    def mark(self, bug: str, status: str, summary: str | None = None, tier: str | None = None,
+             note: str | None = None) -> None:
+        tb.update(self.rounds, bug, machine="pc", status=status, summary=summary, tier=tier, note=note,
+                  now=_t(100 + self.n))
+
+    def fix(self, bug: str, files: dict, subject: str = "修一处") -> str:
+        """在修的分支上为 bug 提交一次(没有这个分支就从 work 切出)。"""
+        cur = _git(self.repo, "rev-parse", "--abbrev-ref", "HEAD")
+        if _git(self.repo, "branch", "--list", tf.FIX_BRANCH):
+            _git(self.repo, "checkout", "-q", tf.FIX_BRANCH)
+        else:
+            _git(self.repo, "checkout", "-q", "-b", tf.FIX_BRANCH)
+        sha = _commit(self.repo, files, subject, bug)
+        _git(self.repo, "checkout", "-q", cur)
+        return sha
+
+    def fixed(self, source: str = tb.SAID, files: dict | None = None, summary: str | None = "修好了一处",
+              tier: str = "direct") -> str:
+        b = self.bug(source)
+        self.fix(b, files or {f"f{self.n}.txt": f"{b}\n"})
+        self.mark(b, tb.FIXED, summary=summary and f"{summary}（{self.n}）", tier=tier)
+        return b
+
+    def merge_work_into_fixes(self) -> None:
+        _git(self.repo, "checkout", "-q", tf.FIX_BRANCH)
+        _git(self.repo, "merge", "-q", "--no-ff", "--no-edit", "work")
+        _git(self.repo, "checkout", "-q", "work")
+
+    def brief(self, **kw) -> tf.Brief:
+        return tf.brief(self.repo, self.rounds, P, machine="pc", allowed=OK_WORDS, now=_t(200 + self.n), **kw)
+
+    def apply(self, b: tf.Brief) -> tf.Outcome:
+        return tf.apply(self.repo, self.rounds, b.record["id"], machine="pc", now=_t(300 + self.n))
+
+    def effective(self) -> set:
+        return tb.effective_ids(self.repo, "HEAD")
+
+    def head(self) -> str:
+        return _git(self.repo, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def w(tmp_path) -> World:
+    return World(tmp_path)
+
+
+def _round(rounds: Path, pattern: str = P, stem: str = "2026-12-14-1", *closers: str) -> Path:
+    d = rounds / pattern
+    d.mkdir(parents=True, exist_ok=True)
+    (d / f"{stem}.json").write_text("{}\n", encoding="utf-8")
+    for suffix in closers:
+        (d / f"{stem}{suffix}").write_text("交还\n", encoding="utf-8")
+    return d / f"{stem}.json"
+
+
+# ---------------------------------------------------------------- 合:三条修、他说一条不要
+
+def test_three_fixes_one_declined_merges_the_other_two(w):
+    """三条修好(他说的、挪出去的、数出来的各一条,修的分支中途合过一次工作分支);他说第 2 条不要 → 合进两条,
+    各一个提交、说明带编号与出处;生效的恰是这两条;说明记录记成说过了、写明合了哪几条。"""
+    a = w.fixed(tb.SAID, {"a.txt": "a\n"})
+    b = w.fixed(tb.MOVED_OUT, {"b.txt": "b\n"})
+    _commit(w.repo, {"other.txt": "工作分支上别的改动\n"}, "work 上别的提交")
+    w.merge_work_into_fixes()
+    c = w.fixed(tb.COUNTED, {"c.txt": "c\n"})
+    br = w.brief()
+    assert re.search(r"^1\. 你上次指出的：修好了一处", br.text, re.M)
+    assert re.search(r"^2\. 上一轮挪到下一轮的那一处：", br.text, re.M)
+    assert re.search(r"^3\. 开轮时数出来的：", br.text, re.M)
+    assert [it["n"] for it in br.record["items"]] == [1, 2, 3]
+    print(tf.decline(w.repo, w.rounds, b, "第 2 条不要", machine="pc"))
+    before = w.head()
+    out = w.apply(br)
+    assert out.done == [a, c] and out.failed == []
+    assert w.effective() == {a, c}
+    assert (w.repo / "a.txt").exists() and (w.repo / "c.txt").exists() and not (w.repo / "b.txt").exists()
+    log = _git(w.repo, "log", "--format=%B%x1e", f"{before}..HEAD").split("\x1e")
+    assert len([m for m in log if m.strip()]) == 2
+    assert all("cherry picked from commit" in m for m in log if m.strip())
+    rec = json.loads((tb.bug_dir(w.rounds) / f"{br.record['id']}{tf.BRIEF_SUFFIX}").read_text(encoding="utf-8"))
+    assert rec["replied"]["merged"] == [a, c]
+    assert tb.get(w.rounds, b)["status"] == tb.DECLINED
+    assert "第 2 条不要" in tb.get(w.rounds, b)["history"][-1]["note"]
+    with pytest.raises(tf.Refused, match="已经处理过"):
+        w.apply(br)
+    assert w.brief().record is None                   # 合了的不再说,不要的不再说
+
+
+def test_only_what_he_was_shown_is_merged(w):
+    """说明发出后修的运行又交出一条:他回「好」只合给他看过的,新的那条留到下一次说明。"""
+    a = w.fixed()
+    br = w.brief()
+    late = w.fixed()
+    out = w.apply(br)
+    assert out.done == [a] and w.effective() == {a}
+    nxt = w.brief()
+    assert [it["bug"] for it in nxt.record["items"]] == [late]
+
+
+def test_commit_carrying_two_bug_ids_is_not_merged(w):
+    """一个提交带两个毛病编号:撤一条会连带别的,不合,报给会话。"""
+    a, b = w.bug(), w.bug()
+    _git(w.repo, "checkout", "-q", "-b", tf.FIX_BRANCH)
+    _git(w.repo, "commit", "-q", "--allow-empty", "-m", "一次修两条", "-m",
+         f"{tb.trailer_line(a)}\n{tb.trailer_line(b)}")
+    _git(w.repo, "checkout", "-q", "work")
+    for x in (a, b):
+        w.mark(x, tb.FIXED, summary="修好了", tier="direct")
+    br = w.brief()
+    assert any("几个毛病编号" in line for line in br.lines)
+    assert br.record is None and "修好了" not in br.text
+
+
+# ---------------------------------------------------------------- 合之前查:不干净就不合
+
+def test_dirty_files_block_the_merge_and_are_named(w):
+    """要碰的文件在工作区里有没提交的改动(改了已跟踪的、要新建的路径上有未跟踪的)→ 一条也不合、报出是哪些文件;
+    清干净后照合。"""
+    a = w.fixed(files={"skill.md": "第一行\n第二行改了\n第三行\n"})
+    b = w.fixed(files={"new_tool.py": "print(1)\n"})
+    br = w.brief()
+    (w.repo / "skill.md").write_text("他手改的\n", encoding="utf-8")
+    (w.repo / "new_tool.py").write_text("没跟踪的\n", encoding="utf-8")
+    head = w.head()
+    with pytest.raises(tf.Refused) as e:
+        w.apply(br)
+    assert "skill.md" in e.value.reasons[0] and "new_tool.py" in e.value.reasons[0]
+    assert w.head() == head and w.effective() == set()
+    assert (w.repo / "skill.md").read_text(encoding="utf-8") == "他手改的\n"
+    _git(w.repo, "checkout", "--", "skill.md")
+    (w.repo / "new_tool.py").unlink()
+    assert w.apply(br).done == [a, b]
+
+
+def test_unrelated_round_products_survive_merge_and_revert(w):
+    """一轮的产物(别的文件上没提交的改动、未跟踪的文件)不挡合与撤,合完、撤完逐字节原样还在。"""
+    a = w.fixed(files={"skill.md": "第一行\n第二行改了\n第三行\n"})
+    (w.repo / "app.py").write_text("x = 2  # 这一轮改的\n", encoding="utf-8")
+    (w.repo / "notes.txt").write_text("没跟踪的笔记\n", encoding="utf-8")
+    keep = {n: (w.repo / n).read_bytes() for n in ("app.py", "notes.txt")}
+    w.apply(w.brief())
+    assert {n: (w.repo / n).read_bytes() for n in keep} == keep
+    tf.decline(w.repo, w.rounds, a, "这条不对", machine="pc")
+    assert tf.revert(w.repo, w.rounds, machine="pc").done == [a]
+    assert {n: (w.repo / n).read_bytes() for n in keep} == keep
+    assert (w.repo / "skill.md").read_text(encoding="utf-8") == "第一行\n第二行\n第三行\n"
+
+
+def test_staged_change_blocks_the_merge(w):
+    """暂存区里有别的改动:不合(git 会拒,也不能把它卷进合进来的提交),报出文件。"""
+    w.fixed()
+    br = w.brief()
+    (w.repo / "app.py").write_text("x = 3\n", encoding="utf-8")
+    _git(w.repo, "add", "app.py")
+    with pytest.raises(tf.Refused, match="暂存区里有改动:app.py"):
+        w.apply(br)
+
+
+def test_detached_head_and_switched_branch_refuse(w):
+    w.fixed()
+    br = w.brief()
+    _git(w.repo, "checkout", "-q", "-b", "other")
+    with pytest.raises(tf.Refused, match="换成了 other"):
+        w.apply(br)
+    _git(w.repo, "checkout", "-q", "--detach")
+    with pytest.raises(tf.Refused, match="分离头指针"):
+        w.apply(br)
+
+
+def test_conflicting_fix_backs_out_alone_others_still_merge(w):
+    """一条和工作分支后来的改动碰在同一处:只退回这一条(不留冲突、不留半截),其余照合;给他的话说第几条没合进来。"""
+    a = w.fixed(files={"skill.md": "第一行\n修的模块改的\n第三行\n"})
+    b = w.fixed(files={"b.txt": "b\n"})
+    _commit(w.repo, {"skill.md": "第一行\n工作分支改的\n第三行\n"}, "work 上改了同一行")
+    (w.repo / "app.py").write_text("x = 9\n", encoding="utf-8")
+    out = w.apply(w.brief())
+    assert out.done == [b] and [x for x, _ in out.failed] == [a]
+    assert out.said == ["第 1 条没合进来：和后来别的改动碰在同一处，合不进来"]
+    assert w.effective() == {b}
+    assert (w.repo / "skill.md").read_text(encoding="utf-8") == "第一行\n工作分支改的\n第三行\n"
+    assert _git(w.repo, "status", "--porcelain") == "M app.py"
+
+
+# ---------------------------------------------------------------- 撤:只那一条的改动消失
+
+def test_revert_one_removes_only_that_change(w):
+    """生效后他说一条不对 → 记下、撤掉:只那一条的改动消失,别的照旧生效;撤的是合进来的那个提交。"""
+    a = w.fixed(files={"a.txt": "a\n"})
+    b = w.fixed(files={"b.txt": "b\n"})
+    w.apply(w.brief())
+    picked_b = [s for s in _git(w.repo, "rev-list", "HEAD").split()
+                if tb.ids_in_message(_git(w.repo, "log", "-1", "--format=%B", s)) == [b]]
+    msg = tf.decline(w.repo, w.rounds, b, "这条不对，改坏了", machine="pc")
+    assert "生效着" in msg
+    with pytest.raises(tf.Refused, match="没生效"):
+        tf.revert(w.repo, w.rounds, ["pc-20261214T000000.000Z"], machine="pc")
+    with pytest.raises(tf.Refused, match="还没记成他说不对"):
+        tf.revert(w.repo, w.rounds, [a], machine="pc")
+    out = tf.revert(w.repo, w.rounds, [b], machine="pc")
+    assert out.done == [b] and w.effective() == {a}
+    assert (w.repo / "a.txt").exists() and not (w.repo / "b.txt").exists()
+    assert f"This reverts commit {picked_b[0]}" in _git(w.repo, "log", "-1", "--format=%B")
+    assert out.said == [f"你说不对的那条已撤掉：修好了一处（{w.n}）"]
+    assert tf.revert(w.repo, w.rounds, machine="pc").done == []      # 没有等撤的了
+    assert b not in {it["bug"] for it in (w.brief().record or {"items": []})["items"]}
+
+
+def test_revert_takes_every_live_commit_of_that_bug(w):
+    """同一条毛病有两个提交(修了两次):都合进来、撤的时候一起撤掉。"""
+    a = w.bug()
+    w.fix(a, {"a.txt": "a1\n"})
+    w.fix(a, {"a2.txt": "a2\n"})
+    w.mark(a, tb.FIXED, summary="修好了", tier="direct")
+    w.apply(w.brief())
+    assert (w.repo / "a.txt").exists() and (w.repo / "a2.txt").exists()
+    tf.decline(w.repo, w.rounds, a, "不对", machine="pc")
+    tf.revert(w.repo, w.rounds, machine="pc")
+    assert not (w.repo / "a.txt").exists() and not (w.repo / "a2.txt").exists() and w.effective() == set()
+
+
+# ---------------------------------------------------------------- 开着的轮:不合、不撤
+
+def test_open_round_refuses_merge_and_revert(w):
+    """任一 pattern 有定格了、还没交还的一轮:不合、不撤;交还(.handback.md)或旧流程的报告(.report.md)之后照做。
+    毛病记录目录不算 pattern。"""
+    a = w.fixed()
+    br = w.brief()
+    _round(w.rounds, "new_step", "2026-12-11-1", ".report.md")
+    _round(w.rounds, "other_p", "2026-12-14-1")
+    assert tf.open_rounds(w.rounds) == ["other_p/2026-12-14-1.json"]
+    with pytest.raises(tf.Refused, match="开着的轮"):
+        w.apply(br)
+    assert w.effective() == set()
+    (w.rounds / "other_p" / "2026-12-14-1.handback.md").write_text("交还\n", encoding="utf-8")
+    assert tf.open_rounds(w.rounds) == []
+    w.apply(br)
+    tf.decline(w.repo, w.rounds, a, "不对", machine="pc")
+    _round(w.rounds, "new_step", "2026-12-15-1")
+    with pytest.raises(tf.Refused, match="开着的轮"):
+        tf.revert(w.repo, w.rounds, machine="pc")
+    assert w.effective() == {a}
+
+
+# ---------------------------------------------------------------- 开头说明
+
+def test_brief_gives_every_record_a_place_without_internal_words(w):
+    """给定各种记录,生成的白话里每条都有着落:修好的分他指出的 / 挪出去的 / 数出来的 / 会动他东西的 / 内部问题;
+    要他定的成题;修不了、不是毛病各一句;还在修的数一句;批次清单变了的那一批单列(说成哪台机器、几点存的)。
+    内部词查不到,毛病编号、批次名、说明编号都不在正文里。"""
+    said = w.fixed(tb.SAID, summary="以后给你看的东西里不会再出现内部词")
+    moved = w.fixed(tb.MOVED_OUT, summary="上次挪出去的那道题这次能摆了")
+    counted = w.fixed(tb.COUNTED, summary="没答的题不会再越攒越多")
+    spotted = w.fixed(tb.SPOTTED, summary="对话里的一处说法")
+    notice = w.fixed(tb.SAID, summary="页面上答题那一块挪到右边：以前在左栏底下，以后在右栏顶上", tier="notice")
+    asked = w.bug(tb.SAID)
+    w.mark(asked, tb.ASKED, summary="这类毛病要修，就得让工具每轮多问你一题", tier="question")
+    once = w.bug(tb.SAID)
+    w.mark(once, tb.UNFIXABLE, summary="按特征名挂话那处还没修好", note="重放对不上")
+    twice = w.bug(tb.MOVED_OUT)
+    w.mark(twice, tb.UNFIXABLE, note="第一次")
+    w.mark(twice, tb.UNFIXABLE, summary="切法那处修不了，要另开一件事", note="第二次")
+    unfounded = w.bug(tb.SAID)
+    w.mark(unfounded, tb.UNFOUNDED, summary="你说的那处查下来是我判错了，这一轮照常做", note="会话判错")
+    inner_bad = w.bug(tb.SPOTTED)
+    w.mark(inner_bad, tb.UNFIXABLE, note="没找到原因")
+    inner_unfounded = w.bug(tb.SPOTTED)
+    w.mark(inner_unfounded, tb.UNFOUNDED, note="不是毛病")
+    w.bug(tb.SAID)                                               # 还没修
+    no = w.fixed(tb.SAID, summary="不要的这条")
+    tf.decline(w.repo, w.rounds, no, "不要", machine="pc")
+    gone = w.bug()
+    w.mark(gone, tb.FIXED, summary="被挡的这条", tier="direct")
+    held = w.fix(gone, {"held.txt": "x\n"})
+    tainted = tf.Tainted(batches=("pc-20261214T070809.123Z-5", "pc-20261214T070830.000Z-6"), commits=(held,))
+    br = w.brief(tainted=[tainted])
+    text = br.text
+    print(text)
+    for s in ("以后给你看的东西里不会再出现内部词", "上次挪出去的那道题这次能摆了", "没答的题不会再越攒越多",
+              "以前在左栏底下，以后在右栏顶上", "这类毛病要修，就得让工具每轮多问你一题——做（推荐）还是先不做？",
+              "按特征名挂话那处还没修好（下次再试）", "切法那处修不了，要另开一件事（不再自动修）",
+              "查下来是我判错了", "另修了 1 处内部问题。", "另有 1 处内部问题这次没修好。",
+              "上次记的 3 条还在修", "删不删由你定"):
+        assert s in text, s
+    assert "对话里的一处说法" not in text and "不要的这条" not in text and "被挡的这条" not in text
+    assert re.search(r"pc 上 \d\d-\d\d \d\d:\d\d 存的 2 批", text)
+    assert internal_words.find(text, OK_WORDS) == []
+    assert not _ID_RE.search(text) and "T070809" not in text
+    kinds = {it["bug"]: (it["kind"], it["n"]) for it in br.record["items"]}
+    assert kinds == {said: ("merge", 1), moved: ("merge", 2), counted: ("merge", 3), spotted: ("merge", None),
+                     notice: ("merge", 4), asked: ("question", 5), once: ("unfixable", None),
+                     twice: ("unfixable", None), unfounded: ("unfounded", None), inner_bad: ("unfixable", None)}
+    assert inner_unfounded not in kinds and gone not in kinds and no not in kinds
+    assert br.record["tainted"] == [{"batches": list(tainted.batches), "commits": [held]}]
+    assert any(line.startswith(f"第 5 条 → {asked}") for line in br.lines)
+
+
+def test_told_once_items_are_not_repeated_after_he_replied(w):
+    """修不了、不是毛病、批次清单变了的那一批:他回过话(apply)之后不再说;没回话的下次照说。被挡的那次运行的提交
+    以后也不合,起修的运行不再报它也一样。"""
+    bad = w.bug()
+    w.mark(bad, tb.UNFIXABLE, summary="还没修好的一处", note="重放对不上")
+    gone = w.bug()
+    held = w.fix(gone, {"held.txt": "x\n"})
+    w.mark(gone, tb.FIXED, summary="被挡的", tier="direct")
+    tainted = tf.Tainted(batches=("pc-20261214T070809.123Z-5",), commits=(held,))
+    first = w.brief(tainted=[tainted])
+    assert "还没修好的一处" in first.text and "删不删由你定" in first.text
+    again = w.brief(tainted=[tainted])                # 没回话:照说
+    assert "还没修好的一处" in again.text
+    w.apply(again)
+    after = w.brief(tainted=[tainted])
+    assert after.record is None and "还没修好的一处" not in after.text and "删不删" not in after.text
+    assert w.effective() == set()
+    w.mark(bad, tb.UNFIXABLE, summary="还没修好的一处", note="又一次")   # 新的状态:再说一次
+    assert "不再自动修" in w.brief().text
+    assert w.brief().record["items"][0]["bug"] == bad and not (w.repo / "held.txt").exists()
+
+
+def test_brief_with_internal_words_in_a_summary_is_not_kept(w):
+    """修的模块写的那句里有内部词:那条不进说明、不存说明记录,报给会话改写;改写后照常。"""
+    a = w.fixed(summary="反馈 f-pc-92 那处修好了")
+    br = w.brief()
+    assert br.record is None and [b for b, _ in br.unclean] == [a]
+    assert "f-pc-92" not in br.text and any("改写" in line for line in br.lines)
+    tb.update(w.rounds, a, machine="pc", summary="QBTS 05-08 那条反馈的事修好了")
+    assert w.brief().record is not None
+
+
+def test_notice_without_summary_and_said_fallback(w):
+    """会动他东西的没写会变什么:不合、报给会话;他说的没写一句话:用他的原话兜底;挪出去的没写:算进内部问题。"""
+    n = w.fixed(summary=None, tier="notice")
+    s = w.bug(tb.SAID)
+    w.fix(s, {"s.txt": "s\n"})
+    w.mark(s, tb.FIXED, tier="direct")
+    m = w.fixed(tb.MOVED_OUT, summary=None)
+    br = w.brief()
+    assert f"注意:{n} 会动他已有的东西" in "\n".join(br.lines)
+    assert f"你说的「这里不对 {w.bugs[s]['quotes'][0]['text'][-1]}」" in br.text
+    assert "另修了 1 处内部问题" in br.text and {it["bug"] for it in br.record["items"]} == {s, m}
+
+
+def test_only_still_fixing_says_one_line_and_keeps_no_record(w):
+    w.bug()
+    br = w.brief()
+    assert br.text == "上次记的 1 条还在修，这一轮照旧版走。\n" and br.record is None
+
+
+# ---------------------------------------------------------------- 第三档:成题、他答了怎么记
+
+def test_unanswered_question_goes_to_the_answer_block_and_page_answer_settles(w, tmp_path):
+    """要他定的两条:一条他在对话里答了「做」→ 记回 recorded(修的模块下一次照做);另一条没答 → apply 摆成答题那一块
+    里的 fix 题(选项做 / 先不做、推荐做);他在页面上选了「先不做」→ 下一次 brief 记成 declined,不再问。"""
+    x, y = w.bug(), w.bug()
+    for b in (x, y):
+        w.mark(b, tb.ASKED, summary=f"这类毛病要修，就得让工具多做一件事（{b[-6:-1]}）", tier="question")
+    br = w.brief()
+    print(tf.answer(w.rounds, x, True, "第 1 条做吧", machine="pc"))
+    out = w.apply(br)
+    assert list(out.placed) == [y]
+    q = Q.find(w.rounds, out.placed[y])
+    assert (q["type"], q["options"], q["recommendation"], q["rank"]) == ("fix", list(tf.OPTIONS), "a",
+                                                                        tf.QUESTION_RANK)
+    assert q["text"].startswith("这类毛病要修") and internal_words.find(q["topic"] + q["text"], OK_WORDS) == []
+    assert tb.get(w.rounds, x)["status"] == tb.RECORDED and "第 1 条做吧" in tb.get(w.rounds, x)["history"][-1]["note"]
+    assert w.brief().record is None                   # 摆上去了,不再在说明里问
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    cfg = {"annotation_dir": str(adir), "machine": "pc"}
+    store.append_batch(cfg, [{"kind": "reply", "id": "r-pc-1", "base": None,
+                              "value": {"id": "r-pc-1", "pattern": P, "question": q["id"], "value": "choice",
+                                        "option": "b", "note": "这个不急"}}], now=_t(500))
+    nxt = w.brief(annotations=store.read_annotations(cfg))
+    assert f"照他在答题那一块的作答记下:{y} → declined" in nxt.lines
+    assert tb.get(w.rounds, y)["status"] == tb.DECLINED and "这个不急" in tb.get(w.rounds, y)["history"][-1]["note"]
+    with pytest.raises(tf.Refused, match="不是在问他的那种"):
+        tf.answer(w.rounds, y, True, "做", machine="pc")
+
+
+# ---------------------------------------------------------------- 修的分支只在远端(换台机器开轮)
+
+def test_fix_branch_only_on_the_remote_is_fetched_and_merged(w, tmp_path):
+    """这台机器上没有修的分支、只有远端有(修是在另一台上跑的):brief 前取一次远端,照样列出、合进来。"""
+    a = w.fixed(files={"a.txt": "a\n"})
+    origin = tmp_path / "origin.git"
+    _git(tmp_path, "clone", "-q", "--bare", str(w.repo), str(origin))
+    other = tmp_path / "other"
+    _git(tmp_path, "clone", "-q", "-b", "work", str(origin), str(other))
+    for k, v in (("user.email", "t@example.invalid"), ("user.name", "t"), ("commit.gpgsign", "false")):
+        _git(other, "config", k, v)
+    _git(other, "branch", "-q", "-D", tf.FIX_BRANCH) if _git(other, "branch", "--list", tf.FIX_BRANCH) else None
+    _git(other, "update-ref", "-d", f"refs/remotes/origin/{tf.FIX_BRANCH}")
+    assert tf.source_refs(other) == []
+    assert tf.fetch(other) is None
+    assert tf.source_refs(other) == [f"refs/remotes/origin/{tf.FIX_BRANCH}"]
+    br = tf.brief(other, w.rounds, P, machine="upc", allowed=OK_WORDS)
+    assert tf.apply(other, w.rounds, br.record["id"], machine="upc").done == [a]
+    assert a in tb.effective_ids(other) and a not in w.effective()       # 各台认各自的分支
+
+
+def test_fetch_without_a_remote_or_branch_does_nothing(w, tmp_path):
+    assert tf.fetch(w.repo) is None
+    origin = tmp_path / "empty.git"
+    _git(tmp_path, "init", "-q", "--bare", str(origin))
+    _git(w.repo, "remote", "add", "origin", str(origin))
+    assert tf.fetch(w.repo) is None and tf.source_refs(w.repo) == []
+
+
+# ---------------------------------------------------------------- 命令行
+
+def _cli(*args, cwd=REPO) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(SCRIPT), *args], capture_output=True, text=True, cwd=cwd)
+
+
+def test_cli_brief_decline_apply_revert(w, tmp_path):
+    """命令行走一遍:brief 打印给他的一段与给会话的对照;decline 记下;apply 合进来;他说不对 → revert 撤掉。
+    合、撤只落在 --repo 给的临时仓库上。"""
+    a = w.fixed(files={"a.txt": "a\n"})
+    b = w.fixed(files={"b.txt": "b\n"})
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    common = ["--repo", str(w.repo), "--rounds-dir", str(w.rounds)]
+    r = _cli("brief", P, "--no-fetch", "--annotation-dir", str(adir), *common)
+    assert r.returncode == 0, r.stdout + r.stderr
+    told, mine = r.stdout.split("——给你——")
+    assert "1. 你上次指出的" in told and not _ID_RE.search(told)
+    rid = re.search(r"apply ((?:pc|upc)-\S+Z)", mine).group(1)
+    assert _cli("decline", b, "--said", "第 2 条不要", *common).returncode == 0
+    r = _cli("apply", rid, *common)
+    assert r.returncode == 0 and f"合进来 1 条:{a}" in r.stdout, r.stdout
+    r = _cli("apply", rid, *common)
+    assert r.returncode == 1 and r.stdout.startswith("没合：") and "已经处理过" in r.stdout
+    assert _cli("decline", a, "--said", "这条不对", *common).returncode == 0
+    _round(w.rounds)
+    r = _cli("revert", *common)
+    assert r.returncode == 1 and "开着的轮" in r.stdout
+    (w.rounds / P / "2026-12-14-1.handback.md").write_text("交还\n", encoding="utf-8")
+    r = _cli("revert", *common)
+    assert r.returncode == 0 and f"撤掉 1 条:{a}" in r.stdout and "给他:你说不对的那条已撤掉" in r.stdout
+    assert w.effective() == set()
+
+
+def test_cli_brief_exits_1_on_internal_words(w, tmp_path):
+    w.fixed(summary="记录 f-pc-3 修好了")
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    r = _cli("brief", P, "--no-fetch", "--annotation-dir", str(adir), "--repo", str(w.repo),
+             "--rounds-dir", str(w.rounds))
+    assert r.returncode == 1 and "没进说明" in r.stdout and "f-pc-3" not in r.stdout.split("——给你——")[0]
