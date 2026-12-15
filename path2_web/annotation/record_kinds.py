@@ -30,7 +30,9 @@
 
 两种格式里同一件事并成一种(旧格式读时由 ledger.convert_legacy 在内存里转成新形状,它怎么转就怎么并,名字用新格式
 的):逐天判断(verdicts)的 upheld / cleared → `账本 places.days=…`;同意不再作数 → `账本 places.counts=no`;升级题的
-作答 → `账本 places.escalation=…`;原因标签 → `账本 by_session.tags=…`;读法 → `账本 by_session.readings`。其余旧格式
+作答 → `账本 places.escalation=…`;原因标签 → `账本 by_session.tags=…`;读法 → `账本 by_session.readings`;开头词表示
+条件在 app 里、where 不是 none 的行 → `账本 by_session.conditions`(同一个 where 几行转换时并成一条,这里各数各的);
+pending 行 → `账本 todos`(where 是 <node>.cut 的另数 `账本 todos.single_task=cut`)。其余旧格式
 的记录转换时进「待迁移」或只作注记,新格式里没有同一种,名字前缀「旧账本」。分格式的条数另给(by_source),看得出
 一种记录只在旧格式里有、还是新格式里也有。
 
@@ -232,9 +234,15 @@ def _count_legacy(t: _Tally, session: Mapping) -> None:
             t.add(f"{LEDGER} by_session.tags={v}", LEGACY)
     for row in session.get("conditions") or []:
         state = row.get("state") if isinstance(row, Mapping) else None
-        head = LL.head_of(state)
+        head, where = LL.head_of(state), str(row.get("where") or "") if isinstance(row, Mapping) else ""
         if head in LL.HEADS:
             t.add(f"{LEGACY} head={head}", LEGACY)
+        if head in LL.IN_APP_HEADS and where != LL.NONE_WHERE:        # convert_legacy 搬成一条条件
+            t.add(f"{LEDGER} by_session.conditions", LEGACY)
+        if head == "pending":                                           # 搬成一条待办,改切法的带 single_task
+            t.add(f"{LEDGER} todos", LEGACY)
+            if where.endswith(".cut"):
+                t.add(f"{LEDGER} todos.single_task=cut", LEGACY)
         for d in LL.decisions(state):
             _count_decision(t, d)
         for c in LL.cites(state):

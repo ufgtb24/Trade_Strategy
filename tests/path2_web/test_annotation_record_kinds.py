@@ -104,6 +104,7 @@ def test_legacy_ledger_counts_by_fixed_sentence_and_merges_with_new_names(tmp_pa
     assert got["账本 by_session.tags=redefined"] == 1
     assert got["旧账本 outbound=setback"] == 1 and got["旧账本 between.setback"] == 1
     assert got["旧账本 node 改名"] == 1 and got["旧账本 head=pending"] == 1
+    assert got["账本 by_session.conditions"] == 2 and got["账本 todos"] == 1     # 条件在 app 里的两行、pending 一行
     assert c.by_source["账本 places.days=upheld"] == {"旧账本": 1}
     assert "旧账本 outbound=invalidation" in c.counts and c.counts["旧账本 outbound=invalidation"] == 0
 
