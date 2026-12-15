@@ -64,8 +64,8 @@ status_line 是给续跑的一行事实。他不碰 git。
 - 要他定的(asked):每条一行题,选项固定「做 / 先不做」、推荐做(修的模块只把它想修、却不能自己定的改成问他)。
 - 没修好的(unfixable)、查下来不是毛病的(unfounded):他见过的各一行带过;他没见过的修不了合成一句,不是毛病不说
   (他没见过、什么也没改)。
-- 修的运行前后真标注批次清单变了的那一批(Tainted,起修的运行比出来交给 brief):单列是哪几批(哪台机器、几点存的),
-  这一批修改不合,删不删由他定。
+- 修的运行前后真标注批次清单变了的那一批(Tainted,起修的运行比出来交给 brief):运行前就有的批次改了或没了,单列是
+  哪几批(哪台机器、几点存的),这一批修改不合,要不要照运行前的样子恢复由他定(多出来的批次不算,起修的运行不报)。
 - 还没修完的(recorded、只修不了过一次的 unfixable 里这次没单说的、正在跑的运行里刚修好的):一句「上次记的 N 条
   还在修」,修好了下次开轮再说,这一轮照旧版走。
 - declined 的不在说明里(他自己说的);已生效的不再说。
@@ -132,8 +132,8 @@ class Refused(Exception):
 
 @dataclass(frozen=True)
 class Tainted:
-    """修的运行前后真标注批次清单变了的那一批(起修的运行比出来、交给 brief):batches 是多了或变了的批次(批次文件名
-    去掉 .json),commits 是那一次运行交出的提交——这些提交一个也不合。"""
+    """修的运行前后真标注批次清单变了的那一批(起修的运行比出来、交给 brief):batches 是运行前就有、改了或没了的批次
+    (批次文件名去掉 .json),commits 是那一次运行交出的提交——这些提交一个也不合。"""
     batches: tuple
     commits: tuple
 
@@ -362,8 +362,8 @@ def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple
         out.append("查下来不是工具的毛病：")
         out += [f"- {lead(x)}：{x.words}" for x in unfounded]
     for t in tainted:
-        out.append(f"修的时候你的标注里多了或变了这几批：{_batches_said(t.batches)}。"
-                   "那一次修的改动不合；这几批删不删由你定。")
+        out.append(f"修的时候你的标注里改了或没了这几批：{_batches_said(t.batches)}。"
+                   "那一次修的改动不合；要不要照运行前的样子恢复由你定。")
     if still:
         out.append(f"上次记的{'另外 ' if out else ' '}{still} 条还在修，修好了下次开轮再说。")
     return "\n".join(out) + ("\n" if out else ""), numbered

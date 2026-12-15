@@ -385,7 +385,7 @@ def test_brief_gives_every_record_a_place_without_internal_words(w):
               "以前在左栏底下，以后在右栏顶上", "这类毛病要修，就得让工具每轮多问你一题——做（推荐）还是先不做？",
               "按特征名挂话那处还没修好（下次再试）", "切法那处修不了，要另开一件事（不再自动修）",
               "查下来是我判错了", "另修了 1 处内部问题。", "另有 1 处内部问题这次没修好。",
-              "上次记的另外 1 条还在修，修好了下次开轮再说。", "那一次修的改动不合；这几批删不删由你定"):
+              "上次记的另外 1 条还在修，修好了下次开轮再说。", "修的时候你的标注里改了或没了这几批", "那一次修的改动不合；要不要照运行前的样子恢复由你定"):
         assert s in text, s
     assert "对话里的一处说法" not in text and "不要的这条" not in text and "被挡的这条" not in text
     assert re.search(r"pc 上 \d\d-\d\d \d\d:\d\d 存的 2 批", text)
@@ -410,12 +410,12 @@ def test_told_once_items_are_not_repeated_after_he_replied(w):
     w.mark(gone, tb.FIXED, summary="被挡的", tier="direct")
     tainted = tf.Tainted(batches=("pc-20261214T070809.123Z-5",), commits=(held,))
     first = w.brief(tainted=[tainted])
-    assert "还没修好的一处" in first.text and "删不删由你定" in first.text
+    assert "还没修好的一处" in first.text and "要不要照运行前的样子恢复由你定" in first.text
     again = w.brief(tainted=[tainted])                # 没回话:照说
     assert "还没修好的一处" in again.text
     w.apply(again)
     after = w.brief(tainted=[tainted])
-    assert after.record is None and "还没修好的一处" not in after.text and "删不删" not in after.text
+    assert after.record is None and "还没修好的一处" not in after.text and "恢复由你定" not in after.text
     assert w.effective() == set()
     w.mark(bad, tb.UNFIXABLE, summary="还没修好的一处", note="又一次")   # 新的状态:再说一次
     assert "不再自动修" in w.brief().text

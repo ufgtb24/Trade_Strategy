@@ -10,7 +10,8 @@ path2_web/annotation/tool_fixes.py 的模块说明里;这里只是外壳。合�
     uv run python $P revert [<毛病编号> …]                # 撤他说不对的(不给编号就撤全部等撤的)
     uv run python $P status                              # 记不清做到哪:等撤几条、哪份说明在等他回话、还在修几条
 
-- brief:先照他在答题那一块对已摆的工具题的作答记下,再从远端取修的分支(取不到只看本机的,报一句);「——给他——」
+- brief:先照他在答题那一块对已摆的工具题的作答记下,再从远端取修的分支(取不到只看本机的,报一句);批次清单变了的
+  那几次修的运行、正在跑的那次起的时刻,照 path2_web/annotation/fix_run.py 的运行记录与锁交给说明;「——给他——」
   下面的整段原样发给他,「——给你——」下面的不发,照它做(序号对应哪条、该跑哪个说明编号;「没进说明」的那条它已拿掉、
   记成毛病,你不用再记)。没东西要他回话时不存说明记录,也就不用 apply。
 - apply、revert:有开着的轮、检出的分支变了、暂存区不空、要碰的文件有没提交的改动,一个也不动、以 1 退出,
@@ -56,16 +57,26 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
     if a.cmd == "brief":
         from path2_web.annotation.store import read_annotations
         ann = read_annotations({**cfg, "annotation_dir": a.annotation_dir} if a.annotation_dir else cfg)
+        from path2_web.annotation import fix_run
         settled = tf.settle_answers(rounds, ann, machine=machine)
         problem = None if a.no_fetch else tf.fetch(repo)
-        b = tf.brief(repo, rounds, a.pattern, machine=machine)
+        notes = fix_run.settle(rounds, machine)              # 上一次没跑完的修的运行先补比批次清单
+        runs = fix_run.tainted_runs(rounds)
+        b = tf.brief(repo, rounds, a.pattern, machine=machine, tainted=[fix_run.as_tainted(r) for r in runs],
+                     running_since=fix_run.running_since(rounds, machine))
+        told = {tuple(t["batches"]) for t in (b.record or {}).get("tainted", [])}
         print("——给他——")
         print(b.text.rstrip("\n") or "(两轮之间没有要说的工具修改)")
         print("——给你——")
-        for line in ([problem] if problem else []) + [f"照他在答题那一块的作答记下:{x} → {st}" for x, st in settled]:
+        for line in ([problem] if problem else []) + notes + [f"照他在答题那一块的作答记下:{x} → {st}"
+                                                               for x, st in settled]:
             print(f"- {line}")
         for line in b.lines:
             print(f"- {line}")
+        for r in runs:
+            if tuple(r["tainted"]["batches"]) in told:
+                print(f"- 修的运行 {r['id']} 期间改了或没了的那几批,运行前的样子在 {r['tainted']['kept']}:"
+                      "他说恢复,告诉他这个位置、请他自己照着放回去,你不动标注")
         if b.record is None:
             print("- 没有要他回话的,不用 apply")
         return 0
