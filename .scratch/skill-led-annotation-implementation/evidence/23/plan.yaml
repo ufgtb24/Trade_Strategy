@@ -1,0 +1,485 @@
+# 票 23 迁移的决定表：每样旧东西去哪（会话照 spec §8 分拣的结果；migrate.py 照它在副本上搬、出对账表）。
+#
+# 去处（to 下每项一个键，一样东西可以去几处）：
+#   defn: 已在定义里，不重复起草（§8.1）            draft: 起草进定义的哪一行（第一道起草题，有他原话的几行）
+#   draft2: 第二道起草题（阶跃切法六条，第一道写进定义之后才摆，Q03）
+#   keep: 原样留着（Q03：派发 7 处「账本」出处不改写，§8.3 不做）
+#   place: 账本一处的值（§8.2）                     todo: 待办（§8.2、§8.5）
+#   question: 进答题那一块的题（§8.5；带 answered 的是试走时已答、摆上就记成他在对话里答的，Q04）
+#   tell: 「要先告诉他」的一组（25 告诉他）          first_round: 交给第一轮改版（skill 接着改，§8.5「其余由 skill 接着改」）
+#   days_agent: 还没评的日子交逐天判读代理（§8.5）
+#   condition / reading: skill 的译法、门槛只搬现在的值（§8.4）
+#   superseded: 被改口盖掉的不搬（§8.2）            note: skill 自己的注记不搬（§8.4：作废、重标、已实施、更正、核对、注记）
+#   dropped: 旧反馈换新写法那一批不搬（§8.4）
+#
+# 旧账本的句子按 where、日期、全文的 sha1 前 8 位认（key）；短文只为人读。迁移前账本又多记了话、或改了字，
+# migrate.py check 报「没有决定」，先分拣再搬。
+
+pattern: new_step
+trial:
+  at: '2026-12-14T15:40:23Z'          # 他把试走作答贴进对话的那条消息的时刻（对话记录 0e13b4a0…，本机 14 天一清）
+  transcript: 0e13b4a0-4dbe-4ea5-9837-7fef5248d00a
+
+# ───────────────────────────── 1. 旧账本逐句（§8.1、§8.2、§8.4） ─────────────────────────────
+ledger:
+  - {key: 9f4d4388, short: 用户同意新加价格版, to: [superseded: 他 11-17 改口（「上方有前高」判阶跃冲高本身，不再逐日比当天收盘），§8.2 点名不搬]}
+  - {key: 1ce36d10, short: 起不再请用户往定义里贴话, to: [note: 作废]}
+  - key: be42dca7
+    short: 「上方有前高」针对的是对阶跃冲高是否合格的判断」「我的本意是……
+    to:
+      - defn: pattern 定义「如果这次阶跃(机构大举买入)不是近期最强势的走势，本次阶跃的最高点依旧被前高压制……」（11-17 已写进；前一句「针对阶跃冲高」与定义里「本次阶跃的最高点依旧被前高压制」同义，不另记）
+      - condition: plateau.no_overhead
+      - keep: 定义里引它的「账本」出处原样留着（Q03：§8.3 不做）
+  - {key: 65ce8af3, short: 已写进定义, to: [note: 已写进定义]}
+  - {key: 39354dcd, short: 第 3 轮实施：前高之比 ≤ 1, to: [condition: plateau.no_overhead]}
+  - {key: a88fed10, short: 上面「多买 24 天」是加回撤那条之前的数, to: [note: 更正]}
+  - key: 2eff25af
+    short: 定义「新平台要相对于阶跃阶段出现明显的成交量缩小迹象」
+    to: [defn: pattern 定义「注意新平台要相对于阶跃阶段出现明显的成交量缩小迹象」, condition: plateau.new_shrink]
+  - {key: 1c91b1ad, short: 第 2 轮改口径：门槛 0.41, to: [condition: plateau.new_shrink]}
+  - {key: 9b7fa8a3, short: 用户指出 f-pc-92 点的是阶跃, to: [place: segment f-pc-92]}
+  - {key: 9761f3e5, short: 改：用户说 f-pc-92 的放量不够是 setback, to: [note: 注记（他那句话本身见 383a2fda，放量不够按暂时利空进起草题 L5）]}
+  - {key: 88db3084, short: 重标 new_shrink, to: [note: 重标]}
+  - {key: d865e17d, short: 出局核对：波动小只看最近一段, to: [condition: plateau.new_calm]}
+  - {key: d1aaed82, short: 第 2 轮保留：下一轮问去留, to: [note: 注记（会话当时打算问、一直没问；不是他的话）]}
+  - {key: 6e963c98, short: 重标 new_calm, to: [note: 重标]}
+  - {key: ae1b68cf, short: 旧平台波动中位数为 0 时改取平均数, to: [condition: plateau]}
+  - {key: bcd33ed6, short: 重标 plateau, to: [note: 重标]}
+  - {key: 0612dfff, short: 定义「企稳」, to: [condition: plateau.settled]}
+  - {key: ed4d0dfa, short: 重标 settled, to: [note: 重标]}
+  - {key: 039a5f12, short: 用户同意按 setback 新加：涨得特别猛的先站几天, to: [condition: plateau.big_wait]}   # 点的选项，不起草（Q03）
+  - {key: f2287261, short: 起不再请用户往定义里贴话, to: [note: 作废]}
+  - {key: 1345629f, short: 出局核对：守住新平台定为 setback, to: [condition: plateau.new_hold]}   # 点的选项，不起草（Q03）
+  - {key: 4b0b240d, short: 重标 new_hold, to: [note: 重标]}
+  - {key: dd13aa71, short: 出局核对：跌回旧平台价位定为 setback, to: [condition: plateau.fall_back_end]}   # 点的选项，不起草（Q03）
+  - {key: c7afda67, short: 重标 fall_back_end, to: [note: 重标]}
+  - {key: 1b194dab, short: 用户在题里定：当天大涨冲过最高价不算买点, to: [condition: plateau.no_chase]}   # 点的选项，不起草（Q03）
+  - {key: 20e5840c, short: 起不再请用户往定义里贴话, to: [note: 作废]}
+  - {key: 348c1d5b, short: 重标 no_chase, to: [note: 重标]}
+  - {key: 5d281418, short: 用户提了四点、会话补成六条, to: [condition: plateau.cut, draft2: L3]}   # 六条先记在切法的条件上，第二道起草题从它取字
+  - {key: 703b2a6a, short: 「同意，先把上述阶跃结论计入文件」, to: [condition: plateau.cut, draft2: L3, todo: t-6]}
+  - {key: 965f6767, short: 重标 cut, to: [note: 重标]}
+  - {key: cd127955, short: 11-19 切法题：KULR 2024-11 改切法, to: [condition: plateau.cut, note: 已实施（第 3 轮照改，往前找起点加了限定）, tell: T-Q5]}   # 他点的选项（改切法、小 K 线归旧平台）：记进切法条件的理由（§8.2 切法题作答；规则性的选项，同 Q03 五组）
+  - {key: 9e62594b, short: 第 3 轮实施：往前找起点, to: [note: 已实施]}
+  - {key: 62ac2ee6, short: 12-12 切法题：GOVX 等改切法（句子在括号中间被切开）, to: [todo: t-1, place: cut GOVX step 2022-07-25]}
+  - {key: c0f94848, short: 第 4 轮清单第 3 条，待单独一轮实施）（上一句被切开的后半）, to: [todo: t-1, place: cut GOVX step 2022-07-25]}
+  - {key: 93be721b, short: 12-12 更正：只有 GOVX 站得住, to: [note: 更正, todo: t-2]}
+  - {key: f1a20ead, short: 「记成下一轮直接做」范围只限 GOVX 这种, to: [todo: t-1, place: cut GOVX step 2022-07-25]}   # 12-12 在切法题里选的 GOVX 那种接法，不夹进六条（Q03）
+  - {key: 6b3f8dd1, short: （开头词 pending：这一行搬成待办）, to: [todo: t-1]}
+  - {key: d1999d9f, short: 用户定为 invalidation：门槛 0.7, to: [draft: L6, condition: plateau.no_dump]}
+  - {key: 863f55df, short: 起不再请用户往定义里贴话, to: [note: 作废]}
+  - {key: 4b5bca2f, short: 「与其判断波动小，不如加一个 invalidation 的「高位派发」退出机制」, to: [draft: L6, todo: t-5]}
+  - {key: 0ae98651, short: 重标 no_dump, to: [note: 重标]}
+  - {key: 1f0a4322, short: 引特征条目：派发 有一种就算 1, to: [condition: plateau.no_dump]}
+  - {key: 4711015c, short: 读哪一段：new_plat, to: [condition: plateau.no_dump]}
+  - {key: 6703840f, short: 量过不加；第 1 轮他点「先放着」, to: [todo: t-7, place: escalation i-pc-2, question: Q6]}   # §8.2 的待办「第 1 轮先放着」；之后 11-19 他选了去图上标（i-pc-2）
+  - {key: 703b19b1, short: 升级题 i-pc-2：去图上标, to: [place: escalation i-pc-2]}
+  - {key: ebe91dad, short: 「QBTS 05-08→05-09 是可以买的」, to: [place: days f-pc-92 2025-05-08, place: days f-pc-92 2025-05-09]}   # 原话并进那两天的逐天判断
+  - {key: d0c2ad30, short: 「我不从业务上面探讨这个买点好不好」, to: [place: days f-pc-92 2025-05-08, place: days f-pc-92 2025-05-09]}   # 同上；他明说不探讨这个买点好不好，不记成样本
+  - {key: 70315c75, short: 「按当初点的阶跃来读，保持原版」, to: [place: segment f-pc-92, note: 更正（会话据此推出两天「还算」，被他 11-17 纠正，见下一句）]}
+  - {key: 383a2fda, short: 「这两天「不算」放量不够……setback 毛病」, to: [place: days f-pc-92 2025-05-08, place: days f-pc-92 2025-05-09, draft: L5]}
+  - {key: 0bb4e2bd, short: 重标 today, to: [note: 重标]}
+  - {key: 097ac2f2, short: 门槛 0.4→0.8, to: [condition: plateau.step_big]}
+  - {key: 89edecba, short: 重标 step_big, to: [note: 重标]}
+  - {key: cc6e0898, short: 比左侧门槛 4→4.8, to: [condition: plateau.step_strong]}
+  - {key: 6813308c, short: 重标 step_strong, to: [note: 重标]}
+  - {key: c36dd4b5, short: 门槛 3→4.5, to: [condition: plateau.step_vol]}
+  - {key: 44d3d9c7, short: 重标 step_vol, to: [note: 重标]}
+  - {key: e5a1a9d9, short: 门槛 1.2→1.0, to: [condition: plateau.old_flat]}
+  - {key: 6105882d, short: 重标 old_flat, to: [note: 重标]}
+  - {key: 0cb3f417, short: 换个译法：回落超过三成不买, to: [condition: plateau.small_pullback]}
+  - {key: ba55ab03, short: 升级题 i-pc-1：换个译法, to: [place: escalation i-pc-1]}
+  - {key: 39b67590, short: 升级题 i-pc-3：换个译法, to: [place: escalation i-pc-3]}
+  - {key: a6f0d20f, short: 出局核对：慢慢吐回大半算暂时利空, to: [condition: plateau.small_pullback, draft: L6]}   # 点的选项进条件理由；派发作废「只管几天之内」以会话加进 L6（Q03）
+  - {key: 12ccc12f, short: 读法 f-pc-72/1, to: [reading: f-pc-72/1]}
+  - {key: 65081a33, short: 读法 f-pc-74/1, to: [reading: f-pc-74/1]}
+  - {key: 01a77467, short: 读哪一段：new_plat, to: [condition: plateau.small_pullback]}
+  - {key: b66f36e6, short: 遗留题 4 用户定「能买」：阶跃完成当天也算买点, to: [condition: new_plat]}   # 点的选项，不起草（Q03）
+  - {key: be533668, short: 升级题 w-upc-120（稳定）：去图上标, to: [place: escalation w-upc-120]}
+  - {key: e4206274, short: 升级题 w-upc-121（大阴线）：去图上标, to: [place: escalation w-upc-121]}
+  - {key: b3b0a4f4, short: 升级题 f-pc-112/1：去图上标, to: [place: escalation f-pc-112/1]}
+  - key: 691793c7
+    short: 派发的读法与清单；与 no_dump 的两处冲突下一轮出题问
+    to: [defn: 特征「派发」释义、都要有 1、辅证 1（12-02 已写进）, todo: t-3, keep: 「账本」出处原样留着（Q03：§8.3 不做）]
+  - {key: 4a17c7f7, short: 「就是阶跃的涨幅被后续的下跌快速而猛烈的吃掉」（原话 11-16）, to: [defn: 特征「派发」有一种就算 1, keep: 「账本」出处原样留着（Q03：§8.3 不做）]}
+  - {key: 15380fd8, short: 「放量上涨 + 长期阴跌没有支撑」（原话 11-19）, to: [defn: 特征「派发」有一种就算 2, keep: 「账本」出处原样留着（Q03：§8.3 不做）]}
+  - {key: 0f1ac806, short: 「IXHL 07-25 不算派发」（原话 11-22）, to: [defn: 特征「派发」反证 1、例图（不算）IXHL 2025-07-25, keep: 「账本」出处原样留着（Q03：§8.3 不做）]}
+  - {key: 8417f9d5, short: 「CAPR 12-05 也不算派发」（原话 11-22）, to: [defn: 特征「派发」反证 1、例图（不算）CAPR 2025-12-05, keep: 「账本」出处原样留着（Q03：§8.3 不做）]}
+  - {key: 112bed61, short: 已写进定义（派发）, to: [note: 已写进定义]}
+  - {key: 80679c00, short: 四项核对：报出 2 处, to: [note: 核对]}
+  - {key: 7771f485, short: 旧反馈换成新写法那一批, to: [dropped: 旧反馈换新写法那一批（已落进标注，配置 standardized_batches 点名）]}
+  - {key: 9705f73e, short: 读法 s-pc-105/1, to: [reading: s-pc-105/1]}
+  - {key: 284e4319, short: 读法 f-pc-108/1, to: [reading: f-pc-108/1]}
+  - {key: 33932a72, short: 「「大涨转下跌」同意」, to: [defn: 特征「大涨转下跌」（12-12 已写进）]}
+  - {key: 8abc906f, short: 已写进定义（大涨转下跌）；四项核对, to: [note: 已写进定义]}
+
+# 旧账本的逐天判断（verdicts，不在句子里）：f-pc-92 的 2025-05-08、05-09 不算 → 一处的值 days（原话取 383a2fda 那句）。
+
+# ───────────────────────────── 2. 第 4 轮留下的 14 条（§8.5） ─────────────────────────────
+# match 是 2026-12-11-1.report.md「下一轮要问你的」那一条里的一段字（去掉链接之后）。
+round4:
+  - {n: 1, match: 先做（你看完这份报告后开）：改切法, to: [todo: t-1]}
+  - {n: 2, match: JZ 阶跃收在哪天, to: [todo: t-2, place: cut JZ step 2023-01-11, tell: T-JZ]}
+  - {n: 3, match: 派发作废要不要照你的口径量, to: [todo: t-3]}
+  - {n: 4, match: 「回吐比例太大」连续两轮没改好, to: [days_agent: CYPH、YYAI 同一次形状上还在买、他没评的日子, place: escalation i-pc-1, place: escalation i-pc-3, question: Q4]}   # 还在买的日子已逐天判（YYAI 7 天不带、2 天成逐天题；CYPH 10-14 试走他答不带），他 11-19 选的换个译法照存
+  - {n: 5, match: KULR 2024-11 的起点与正样本, to: [tell: T-Q5]}   # 核对发现第 1 轮已定这天不算，改切法也买不到，不再问
+  - {n: 6, match: 去图上标阶跃「拉得久、持续放量」, to: [place: escalation i-pc-2, question: Q6]}
+  - {n: 7, match: 阶跃之后最多看 40 天, to: [question: Q7]}
+  - {n: 8, match: XMAX「新平台是延续较长时间的凹函数形状, to: [first_round: 这条反馈还在买，第一轮改版照他的原话改，挡掉他的正样本才成题（走完时「还在买的反馈必有去处」兜着）, days_agent: XMAX 同一次形状上他没评的日子]}
+  - {n: 9, match: 还没评的日子（清单第 14 条, to: [days_agent: 全部（试走他答过的 17 天先搬成他说的，不再判）]}
+  - {n: 10, match: 「支撑不稳」和 4 张正样本分不开, to: [question: Q10]}
+  - {n: 11, match: 「大涨转下跌」要不要加, to: [first_round: 试走 B3、B4、B5、B9 他答了（只在新平台里找），第一轮照它改；挡掉正样本才成题]}
+  - {n: 12, match: FNGR「近日没有对称强度的利好迹象」, to: [first_round: 试走 B12、B13 他答了，第一轮照它改, draft: L7]}
+  - {n: 13, match: '正样本 [SMX 2025-12-02] 被你同意的', to: [question: Q13]}
+  - {n: 14, match: 你选了去图上标的两件, to: [place: escalation w-upc-120, place: escalation w-upc-121, place: escalation f-pc-112/1, question: Q14a, question: Q14b]}
+
+# ───────────────────────────── 3. 试走作答（§8.5，08-user-answers.md） ─────────────────────────────
+# A 类：该不该买 / 切法 / 读法；B 类：逐天（反馈、日子照 08-sample-days.txt 的抽样次序）；C 类：新话碰到旧话。
+trial_answers:
+  - {id: A1, to: [question: QA1, defn: pattern 定义「本次阶跃的最高点依旧被前高压制」（他 11-17 的话；他点的读法和现在的定义、app 一致，app 照买）]}   # Q04：记成对话里答过的题
+  - {id: A2, to: [todo: t-4, question: QA2, question: Q4]}     # Q04：待办接住、挂回吐那道题；照该不该买的题摆不摆得上在副本上试
+  - {id: A3, to: [todo: t-2, place: cut JZ step 2023-01-11, tell: T-JZ]}
+  - {id: A4, to: [question: Q10]}
+  - {id: A5, to: [question: QA5, tell: T-Q04]}   # Q04：记成对话里答过的题，不记样本
+  - {id: A6, to: [question: QA6, tell: T-Q04]}   # 同上
+  - {id: B1, to: [place: days f-pc-112 2025-08-05]}
+  - {id: B2, to: [place: days f-pc-74 2025-02-10]}
+  - {id: B3, to: [place: days f-upc-116 2022-12-15]}
+  - {id: B4, to: [place: days f-upc-116 2022-12-16]}
+  - {id: B5, to: [place: days f-upc-116 2023-01-10]}
+  - {id: B6, to: [place: days f-upc-117 2025-09-17]}
+  - {id: B7, to: [place: days f-upc-117 2025-09-23]}
+  - {id: B8, to: [place: days f-upc-117 2025-09-26]}
+  - {id: B9, to: [place: days f-upc-118 2025-08-06]}
+  - {id: B10, to: [place: days f-upc-118 2025-08-14]}
+  - {id: B11, to: [place: days f-upc-129 2023-02-13]}
+  - {id: B12, to: [place: days f-upc-130 2022-11-01]}
+  - {id: B13, to: [place: days f-upc-130 2022-11-09, draft: L7]}
+  - {id: B14, to: [place: days f-pc-104 2025-12-10, question: QC4]}
+  - {id: B15, to: [place: days f-pc-111 2025-10-14]}
+  - {id: B16, to: [place: days f-pc-113 2025-08-05]}
+  - {id: B17, to: [place: days f-pc-113 2025-08-28, draft: L7]}
+  - {id: C1, to: [todo: t-1, condition: plateau.cut]}   # 两句都留：六条在切法的条件上（第二道起草题），GOVX 那种接法是 t-1（点的选项，不起草）
+  - {id: C3, to: [tell: T-C3]}
+  - {id: C4, to: [question: QC4, tell: T-C4]}
+  - {id: C6, to: [condition: plateau.small_pullback, draft: L6]}
+  - {id: C7, to: [defn: 特征「派发」都要有 1、有一种就算 1、例图（不算）IXHL 2025-07-25（他点「意思一样，不用另记」）]}
+
+# 试走那 16 句「读成 X」（08-oneliners.md）：他没审、已知有错，不照搬（§8.5）。照 10 的判法重判写 / 省 / 改成题
+# （输入是 10 照原样翻的 18 条：evidence/10/slv5-rewrite-drafts.json），去处见对账表；判成题的由下面这些题接住。
+# 其余（判「写」的）交给第一轮：照他的作答改时照 §4.4 重写、贴在旁边。
+oneliner_dest:
+  4: {question: Q10}        # A4 和他标的 OPEN 2025-08-21 对不上（§4.4 改成题）
+  13: {tell: T-C3}          # 把 11-17 那句从派发释义出处拿掉，动他的定义（§8.5 点名先告诉他）
+  14: {question: QC4}       # CAPR 那条反馈怎么处理（§8.5 点名先告诉他；和 16 一并问）
+  15: {draft: L6}           # 派发作废只管几天之内：照他 C6 点的以会话加进 L6；慢慢吐回大半算暂时利空进 small_pullback 的理由（Q03）
+  16: {question: QC4}       # IXHL 07-25 和他的反馈（机构已经派发获利）对不上
+
+# ───────────────────────────── 4. 搬进新账本的值 ─────────────────────────────
+places:
+  # 升级题答法：旧账本按组记（旧 issue 名、特征组、一行），照组名搬、只补原话（他点的选项）。不拆成每条反馈一处：
+  # 读的人照认组名（round_checks._answers）；拆开的话一条反馈的答法会盖到它所在的每一组——副本上实测，f-pc-109 在
+  # 「大阴线」组答的「去图上标」会盖到它的「回吐比例太大」「持续阴跌」两组，把第 4 轮该问的「回吐比例太大」算成答过
+  # （evidence/23/escalation.md）。
+  quote_fill:
+    escalation i-pc-1: 换个译法
+    escalation i-pc-2: 去图上标
+    escalation i-pc-3: 换个译法
+    escalation w-upc-120: 去图上标
+    escalation w-upc-121: 去图上标
+    escalation f-pc-112/1: 去图上标
+  set:
+    # 某条反馈说的是哪段（§8.2）：他 11-17 在读法题里点的选项
+    - {key: segment f-pc-92, value: step, quote: 按当初点的阶跃来读，保持原版, at: '2026-11-17'}
+    # QBTS 05-08、05-09 不算：他 11-17 说的三句都是这两天的话，并成一段原话（转出来的只带了最后一句）
+    - {key: days f-pc-92 2025-05-08, value: cleared, at: '2026-11-17', quote: '我觉得 QBTS new_step range 2025-05-08→2025-05-09 是可以买的，因为如果只考虑最新版代码，而不跨版本对比，那么既然 2025-05-08 之前的所有问题都是「暂时利空」，为什么这里不能买？」「我不从业务上面探讨这个买点好不好，但是从代码逻辑上看，「暂时利空」就不该宣判 05-08、05-09 不能买」「但事实上，我认为这两天「不算」放量不够，甚至不算 step 阶段的问题，你不该替我回答」「「阶跃放量不够」是一个 setback 毛病，不是 invalidate 毛病，05-08→05-09 位于后发生的 new_plat 阶段，应该能覆盖先发生的 step 阶段的「放量不够」问题'}
+    - {key: days f-pc-92 2025-05-09, value: cleared, at: '2026-11-17', quote: '我觉得 QBTS new_step range 2025-05-08→2025-05-09 是可以买的，因为如果只考虑最新版代码，而不跨版本对比，那么既然 2025-05-08 之前的所有问题都是「暂时利空」，为什么这里不能买？」「我不从业务上面探讨这个买点好不好，但是从代码逻辑上看，「暂时利空」就不该宣判 05-08、05-09 不能买」「但事实上，我认为这两天「不算」放量不够，甚至不算 step 阶段的问题，你不该替我回答」「「阶跃放量不够」是一个 setback 毛病，不是 invalidate 毛病，05-08→05-09 位于后发生的 new_plat 阶段，应该能覆盖先发生的 step 阶段的「放量不够」问题'}
+    # 切法题作答（§8.2、§2.7）：只记他答到的那一头
+    - {key: cut GOVX step 2022-07-25, value: 2022-07-25~2022-08-01, quote: 记成下一轮直接做, at: '2026-12-12'}
+    - {key: cut JZ step 2023-01-11, value: ~2023-01-13, at: '2026-12-14T15:40:23Z',
+       quote: 收在 01-13：最高价没再创新高、但收盘还在大涨的几根也算阶跃，「最高点」按收盘看}
+  # 试走逐天作答（B 类）：原话取他贴进对话那条消息里这一行竖线后的字；时刻取那条消息的时刻（trial.at）
+  trial_days:
+    B1: {fid: f-pc-112, date: '2025-08-05', value: cleared, quote: 不带}
+    B2: {fid: f-pc-74, date: '2025-02-10', value: cleared, quote: 不带 | 因为  2025-02-10  之前的几天出现了强势的上涨趋势，相当于对之前负性的否定}
+    B3: {fid: f-upc-116, date: '2022-12-15', value: cleared, quote: 不带 | 我的原话挂了 new_plat 阶段，也就是说「大涨转下跌」只考虑是否在进入新平台后出现大涨转下跌的走势，而 「阶跃 」不属于 new_plat ，因此不能作为「大涨」}
+    B4: {fid: f-upc-116, date: '2022-12-16', value: cleared, quote: 不带 | 我的原话挂了 new_plat 阶段，也就是说「大涨转下跌」只考虑是否在进入新平台后出现大涨转下跌的走势，而 「阶跃 」不属于 new_plat ，因此不能作为「大涨」}
+    B5: {fid: f-upc-116, date: '2023-01-10', value: upheld, quote: 带着这个毛病 | new_plat 内出现了 大涨转下跌}
+    B6: {fid: f-upc-117, date: '2025-09-17', value: cleared, quote: 不带}
+    B7: {fid: f-upc-117, date: '2025-09-23', value: cleared, quote: 不带}
+    B8: {fid: f-upc-117, date: '2025-09-26', value: cleared, quote: 不带}
+    B9: {fid: f-upc-118, date: '2025-08-06', value: upheld, quote: 带着这个毛病 | 只看 new_plat 之内 ，不算 「大涨转下跌」；但是确实 支撑不稳}
+    B10: {fid: f-upc-118, date: '2025-08-14', value: cleared, quote: 不带}
+    B11: {fid: f-upc-129, date: '2023-02-13', value: upheld, quote: 带着这个毛病}
+    B12: {fid: f-upc-130, date: '2022-11-01', value: cleared, quote: 不带}
+    B13: {fid: f-upc-130, date: '2022-11-09', value: cleared, quote: 不带 | 但是不该买，原因是「阶跃后时间较长并且近期没有明显上涨趋势」}
+    B14: {fid: f-pc-104, date: '2025-12-10', value: cleared, quote: 不带 | 还没有出现下跌，派发证据不足}
+    B15: {fid: f-pc-111, date: '2025-10-14', value: cleared, quote: 不带}
+    B16: {fid: f-pc-113, date: '2025-08-05', value: cleared, quote: 不带}
+    B17: {fid: f-pc-113, date: '2025-08-28', value: cleared, quote: 不带 | 但是不该买，原因是「阶跃后时间较长并且近期没有明显上涨趋势」}
+
+# 待办编号只是决定表里的标签：迁移时照账本现有的往后排（migrate.py _todo_ids），不写死
+todos:
+  - id: t-1
+    replaces: t-1            # 换掉旧账本转出来的那一条（流水文字扣掉原话的残句），改成一句话
+    what: 改切法：阶跃后停两天、最高价没过阶跃最高，接着猛涨创新高的几根接进阶跃，阶跃收在最高点（只限 GOVX 2022-07-25～08-01 这一种）
+    quote: 记成下一轮直接做
+    when: next
+    at: '2026-12-12'
+    single_task: cut
+    feedback: [f-pc-107]
+  - id: t-2
+    what: JZ 2023-01-04～01-13 的阶跃收在 01-13（「最高点」按收盘看），和 t-1 同一轮做；会改掉 11-16 定的「用最高价判断阶跃结束」，动手前先告诉他哪些股票的阶跃会变、哪几张正样本的新平台起点会挪
+    quote: 收在 01-13：最高价没再创新高、但收盘还在大涨的几根也算阶跃，「最高点」按收盘看
+    when: next
+    at: '2026-12-14T15:40:23Z'
+    single_task: cut
+    feedback: [f-pc-108]
+  - id: t-3
+    what: 派发作废照他的口径量（连同 11-22 记下的派发读法与 no_dump 的两处冲突）：阶跃收对了再出题问，LUMN、JZ 与正样本 INDO 2022-02-04 分不开的请他在图上指出差在哪
+    quote: 不改 app，与 no_dump 的两处冲突下一轮出题问、不当成已定
+    when: after 改切法做完
+    at: '2026-11-22'
+    feedback: [f-pc-93, f-pc-95, f-pc-108]
+  - id: t-4
+    what: KULR 2022-11-25 他在试走对这天点了该买（回落还在新平台里，不算回吐比例太大），app 现在被回吐那条挡着不买；「回吐比例太大差在哪」那道题结束后（答了或不问了）照它改这一天
+    quote: 该买：这点回落还在新平台里，不算回吐比例太大
+    when: after 回吐比例太大差在哪那道题结束
+    at: '2026-12-14T15:40:23Z'
+
+  - id: t-5
+    what: 迁移带着的原话：有他原话的那道迁移起草题（高位派发退出、阶跃放量不够、阶跃后时间较长）写进定义或他点了「不好」之后拿掉这条；题结束之前不拿（出处「账本 new_step 2026-11-16」写的时候要在新账本里核得到）
+    quote: 我觉得与其判断波动小，不如加一个 invalidation 的「高位派发」退出机制
+    when: after 有他原话的那道迁移起草题结束
+    at: '2026-11-16'
+  - id: t-6
+    what: 有他原话的那道起草题结束后，摆阶跃六条那道（字取 skill 一侧切法的条件）；六条那道写进定义或他点了「不好」之后拿掉这条（出处「账本 new_step 2026-11-16」写的时候要在新账本里核得到）
+    quote: 同意，先把上述阶跃结论计入文件
+    when: after 有他原话的那道迁移起草题结束
+    at: '2026-11-16'
+  - id: t-7
+    what: 阶跃「拉得久、前期持续放量太久」（LUMN 2024-08、IXHL 2025-07 等）：第 1 轮你对这件事点了「先放着」，11-19 又选了去图上标；「拉得久、持续放量差在哪」那道题答了、或你在图上标了，再照它改
+    quote: 先放着
+    when: after 拉得久、持续放量那道题结束或他在图上标了
+    at: '2026-11-16'
+# skill 的条件只搬现在的值（§8.4）：理由、门槛、读定义的哪一句、读哪一段（09：条件理由要写，摘要才有内容）
+conditions:
+  plateau.no_overhead:
+    reads: [{pattern: 本次阶跃的最高点依旧被前高压制}]
+    segment: [step]
+    threshold: {value: '1.0'}
+    why: 阶跃前约三个月内的最高价不高过阶跃最高价才买，读定型的阶跃；他 11-17 说「上方有前高」判的是阶跃冲高本身，不逐日比当天收盘
+  plateau.new_shrink:
+    reads: [{pattern: 注意新平台要相对于阶跃阶段出现明显的成交量缩小迹象}]
+    segment: [new_plat, step]
+    threshold: {value: '0.41', by: [s-pc-38]}
+    why: 新平台平均量不超过阶跃里量最大那天的 0.41 倍（比量最大那天：往前找起点会稀释阶跃平均量）
+  plateau.new_calm:
+    threshold: {value: '0.6'}
+    why: 只看新平台最近一段的振幅（原来从阶跃后第一天累计、回不来）；会话自己改的，他没在题里选过，定义里没有「波动小」原话
+  plateau:
+    why: 旧平台波动中位数为 0（价格卡档位）时改取平均数，阶跃照常开段；会话为对上正样本改的算法，他没就此表态
+  plateau.settled:
+    reads: [{pattern: 右侧在企稳后站上新平台}]
+    segment: [new_plat]
+    threshold: {value: '1', by: [s-pc-82]}
+    why: 企稳＝当天不创新平台以来的收盘新低；正样本 KULR 2024-04-01 前一天刚创新低，只能看当天
+  plateau.cut:
+    from: [f-pc-90]
+    why: 阶跃切法六条：阶跃是一串K线，不是一根，冲高的那根也算阶跃。用最高价判断阶跃有没有结束：最高价还在抬高，阶跃就在继续；最高价一回落，阶跃就算完成，新平台从那天开始。同一个起点只保留一个阶跃，后来更长的覆盖前面已完成的；只能往后覆盖，不能回头改。停顿后又猛涨创新高的，算同一次阶跃续上，但续上的那一根本身要够猛，停顿也不能太久，太久之后再创新高就是新的一次阶跃。最高价只决定阶跃在哪天结束；阶跃把价位抬到多高，用收盘价算。起点从猛涨那根往前找，沿最高价连续抬高的那几根。会话 11-16 复述，他回『同意，先把上述阶跃结论计入文件』；第二道起草题从这里取字，他点「好」之后这条改读定义里那一行。往前找起点时碰到涨得很少的 K 线就停、归旧平台，是他 11-19 在切法题里选的（账本记的选法：改切法，涉及 KULR 2024-11），不进定义
+  plateau.big_wait:
+    segment: [step, new_plat]
+    threshold: {value: 阶跃涨 3 倍以上算特别猛，之后至少站 5 天}
+    why: 阶跃涨得特别猛的先在新平台站几天再买；他 11-16 在题里选的（账本记的选法：用户同意按 setback 新加），选项的字是会话写的，不进定义；门槛没量过
+  plateau.new_hold:
+    threshold: {value: '0.3'}
+    why: 守住只读当天收盘，跌回去站回来照样买；他 11-16 在出局核对的题里选的（账本记的选法：守住新平台定为 setback），不进定义
+  plateau.fall_back_end:
+    why: 去掉了收盘跌回旧平台价位就收族的截断；他 11-16 在出局核对的题里选的（账本记的选法：跌回旧平台价位定为 setback），不进定义
+  plateau.no_chase:
+    threshold: {value: '1.0'}
+    why: 当天大涨冲过阶跃以来最高价的日子不算买点；他 11-16 在题里选的（账本记的选法：当天大涨冲过最高价不算买点），不进定义
+  plateau.no_dump:
+    reads: [{feature: 派发, item: 有一种就算 1, use: block}]
+    threshold: {value: '0.7', by: [s-pc-35]}
+    why: 最高收盘起 10 天之内把阶跃涨幅吃掉七成，这一次作废、之后不再买（正样本最高 INDO 2022-02-04 0.565）；他 11-16 说要「invalidation 的『高位派发』退出机制」，这层意思进定义要他点头（第一道起草题 L6）
+  plateau.step_big:
+    threshold: {value: '0.8', by: [s-pc-55, s-pc-57]}
+    why: 阶跃累计涨幅至少 0.8（第 2 轮按新切法重定，保持原余量比例）
+  plateau.step_strong:
+    threshold: {value: 比左侧 4.8、比右侧 2.5, by: [s-pc-59, s-pc-96]}
+    why: 阶跃最大单根涨幅比两侧的波动都强（左侧门槛由 GEVO 2024-09 定，右侧由 DXYZ 2024-11 定）
+  plateau.step_vol:
+    threshold: {value: '4.5', by: [s-pc-55, s-pc-57]}
+    why: 阶跃里最大成交量至少是旧平台平均量的 4.5 倍（软计数）
+  plateau.old_flat:
+    threshold: {value: '1.0', by: [s-pc-55, s-pc-57]}
+    why: 旧平台振幅不超过阶跃高度（软计数）
+  plateau.small_pullback:
+    reads: [{pattern: 右侧在企稳后站上新平台}]
+    threshold: {value: '0.3', by: [s-pc-35]}
+    why: 当天收盘从阶跃以来最高收盘回落超过阶跃高度的三成不买，涨回来同一次照样买；11-19 他对两组「回吐比例太大」的升级题选了换个译法（正样本最高 INDO 2022-02-04 0.25）；慢慢吐回大半只算暂时利空是他 12-12 在遗留题 10 里选的（账本记的选法：setback：好转了照样买），不进定义
+  new_plat:
+    why: 阶跃完成当天（最高价回落那天）也算买点，那天新平台段就是当天这一根；他 11-19 在遗留题 4 里选的（账本记的选法：能买），不进定义
+
+# ───────────────────────────── 5. 起草题（§8.1、§8.5；12 的题型，过规则二） ─────────────────────────────
+# 同一个 pattern 定义只能摆一道（几道分开摆，写了第一道其余就成了「起草之后定义又改过」）。
+# Q03（他 12-15 答）：有他原话的几行一道起草题；阶跃六条字是会话写的、单独一道；他点的五组选项不起草（留在条件理由里）。
+# 出处「账本 new_step <日期>」在新账本里核：11-16 两句由待办 t-5、t-6 带着（起草题写完再删），11-17 那句在逐天判断的原话里。
+# 同一个定义上两道起草题不能一起摆：先写的那道会让后一道写不进（副本 probe3 实测），所以第二道等第一道写完再照新定义起草。
+draft:
+  topic: 迁移：你说过的三句 new_step 规矩写进定义（11-16 高位派发退出、11-17 阶跃放量不够、12-14 试走时说的阶跃后时间较长）
+  lines:
+    L5: 「阶跃放量不够」是一个 setback 毛病，不是 invalidate 毛病。
+    L6: 加一个 invalidation 的「高位派发」退出机制：阶跃之后几天之内快速吐回阶跃涨幅的大半，就算这次失败，之后不再买。
+    L7: 阶跃后时间较长并且近期没有明显上涨趋势，不该买。
+  sources:
+    - 账本 new_step 2026-11-16「我觉得与其判断波动小，不如加一个 invalidation 的「高位派发」退出机制」
+    - 账本 new_step 2026-11-17「「阶跃放量不够」是一个 setback 毛病，不是 invalidate 毛病」
+    - 对话 2026-12-14「但是不该买，原因是「阶跃后时间较长并且近期没有明显上涨趋势」」
+draft2:
+  after: draft             # 有他原话的那道写进定义（或他点了不好）之后，照那时的定义起草、摆（place-draft2）
+  from_condition: plateau.cut   # 字取这条条件理由里「阶跃切法六条：」之后、「会话 11-16 复述」之前那段
+  topic: 迁移：你 11-16 同意的阶跃切法六条写进定义（字是会话当时复述的，你只说过「同意，先把上述阶跃结论计入文件」；点「好」就以会话起草、你同意写进，点「不好」只留作 app 的条件）
+  sources:
+    - 账本 new_step 2026-11-16「同意，先把上述阶跃结论计入文件」
+
+# ───────────────────────────── 6. 进答题那一块的题（§8.5） ─────────────────────────────
+# 上真页面之前（25）照 §3.3 派事实核对代理逐句核，核不过的修正后再摆。
+questions:
+  # 第一版九份稿 run3 上派核对员核过（结果 2026-12-15-migrate-fc-A/B/C.md），Q10 干净，其余照结果改成下面这版，
+  # 只为改过的稿重核一次（停止线）。Q5 拿掉：第 1 轮他已定这天不算（保留「没追涨」），改切法也买不到，转 tell T-Q5。
+  Q4:          # 二核（fc-A2 / fc-C2）后照它改过、未再核：run3 上照停止线不摆；25 摆之前写成稿、派核对员核
+    type: reading          # 第一版按「改了两轮还在买」出：只改过一轮，还在买的日子 skill 多已判不带，前提不成立；改成读法题
+    rank: 2
+    symbol: KULR
+    date: '2022-11-25'
+    topic: 「回吐比例太大」：试走里你对 KULR 2022-11-25 点了该买
+    text: 你在 CYPH 2025-10-23～10-28、YYAI 2025-09-10～09-22 写了「回吐比例太大」（CPOP、GOVX 也写过）。第 3 轮为它加了一条：收盘从阶跃以来的最高收盘回落、回落占阶跃涨幅的比例超过一条线就不买，加了以后这几段都不买了。试走时你对 KULR 2022-11-25 点了「该买：这点回落还在新平台里，不算回吐比例太大」；可这一天也被这条挡掉了：现在这条只看回落了多少，不看还在不在新平台里、回落得快不快。「回吐比例太大」差在哪？
+    options:
+      - 跌出新平台才算：收盘跌到新平台下沿以下的才算回吐比例太大，还在新平台里来回的不算
+      - 回落得快才算：几天之内就跌下来一大截的才算，慢慢回落的不算
+      - 差在别处（附一句）
+    recommendation: a
+  Q6:          # 二核（fc-A2 / fc-C2）后照它改过、未再核：run3 上照停止线不摆；25 摆之前写成稿、派核对员核
+    type: escalation
+    rank: 2
+    symbol: LUMN
+    date: '2024-08-09'
+    topic: 你说阶跃「拉得久、持续放量」的几处
+    text: 你在 GOVX（2022-09-09 那条）写过「07-25 到 08-01 阶跃上涨耗时较久，且经历持续放量」，在 JZ（2023-02-17 那条）写过「2023-01-05→2023-01-13 阶跃上涨耗时较久，且经历持续放量」；在 LUMN 2024-08-09～10-02、IXHL 2025-07-25 写过「前期已经持续放量太久了，剩余能量匮乏，而不是代表走势初期的短促脉冲型的阶跃」。量过：GOVX、JZ、LUMN 这几次阶跃按 app 现在的切法都不超过 8 根（GOVX、JZ 按你的切法记录量也一样），阶跃里放量的天数也和你的正样本 KULR 2024-12-16（阶跃 8 根）、DXYZ 2024-11-15（5 根）差不多，分不开；只有 IXHL 那次按 app 的切法是 9 根，比你买到的正样本都长。连阶跃之前那段一起看，LUMN 和 KULR 阶跃之前都放量了一阵，长短差不多。第 1 轮你对这件事点过「先放着」，第 3 轮选了去图上标，到第 4 轮定格（12-11）时这几张图上还没有新标注。这几处和正样本差在哪？
+    options:
+      - 差在阶跃之前：之前已经持续放量涨了很久，不是走势初期短促的一下
+      - 差在阶跃本身：这几处阶跃拉得比正样本久
+      - 差在别处（附一句）
+    recommendation: a
+  Q7:
+    type: cap
+    rank: 2
+    topic: 我定的两个上限：阶跃之后最多看 40 个交易日，一次阶跃最长算 30 根
+    text: 这两个数是我定的，数不用你定。现在 app 过了这两个数就不再看这一次阶跃：阶跃之后过了 40 个交易日不再买，一次阶跃（连同停顿后续上的）最长算 30 根。试走时你对 YYAI 2025-08-28（阶跃后第 23 个交易日）、FNGR 2022-11-09（第 25 个）说过「但是不该买，原因是「阶跃后时间较长并且近期没有明显上涨趋势」」，这两天都还在 40 以内；这句已写进这次起草的定义。过了 40 个交易日，这一次就算失败、往后不再买，这层意思要不要？
+    options:
+      - 不要：过了只是暂时不买，这一次后面好转了照样能买
+      - 要：过了就算这一次失败，往后不再买
+    recommendation: a
+  Q10:
+    type: reading
+    rank: 1
+    symbol: OPEN
+    date: '2025-08-21'
+    topic: 你的「支撑不稳」
+    text: 试走时你对正样本 GEVO 2024-09-23（阶跃后连跌 3 天，这天是第一天收涨，涨 9.7%）点的是：照买，第一天就涨得有力，已经看得出站住，「支撑不稳」只管涨得弱的第一天。TECX 2023-02-16 连跌后只涨 1.3%，和这个读法对得上；可你标了支撑不稳的 OPEN 2025-08-21 是连跌 2 天后涨 11.8%，比 GEVO 那天还有力，照这个读法就不算支撑不稳了。OPEN 那天该怎样？
+    options:
+      - OPEN 那天不算支撑不稳，那天只按「大涨转下跌」那一行读
+      - OPEN 那天也是支撑不稳，和 GEVO 差在涨之前那段下跌（附一句）
+      - 差在别处（附一句）
+    recommendation: a
+  Q13:
+    type: collision
+    rank: 1
+    symbol: SMX
+    date: '2025-12-02'
+    topic: 你的正样本 SMX 2025-12-02 被「涨得特别猛的先站几天」挡住
+    text: SMX 这一版认的阶跃 11-25～11-28 涨了约 11 倍；你第 1 轮同意加的「阶跃涨得特别猛的，先在新平台站几天再买」要等 5 天，12-02 才是第 2 天，所以没买到。它另外还卡在平台交界放量上，那一处落在登记过的坏数据上（11-17、11-18，疑似合股后没复权；第 1、2 轮告诉过你这张样本建在坏数据上），不在这道题里问。你的正样本说 12-02 就该买。「先站几天」这里该怎样？
+    options:
+      - 这种不用等：涨得特别猛不是要先站几天的理由
+      - 还是要先站几天：SMX 这张正样本我去页面上挪
+    recommendation: a
+  Q14a:          # 二核（fc-A2 / fc-C2）后照它改过、未再核：run3 上照停止线不摆；25 摆之前写成稿、派核对员核
+    type: escalation
+    rank: 2
+    symbol: CBUS
+    date: '2023-01-20'
+    topic: 你标的「稳定」改过 app 还在买
+    text: 你写下这两条以后，第 3 轮改过一次 app，第 4 轮没改，到现在还在买：CBUS 2023-01-20～03-15 你写「波动率一直很大没有真的稳定」，你写的时候范围里买 20 天，第 3 轮改过之后还买 17 天；CYPH 2025-10-14 你写「下跌还没稳定」，改过前后都还买这 1 天。「企稳」现在是「当天没创新平台以来的收盘新低」（只能看当天，因为你的正样本 KULR 2024-04-01 就是创新低后第二天反弹买的），挡不住这两处。你 12-12 选了去图上标，这两张图上还没有新标注。这两处和你的正样本差在哪？
+    options:
+      - 差在新平台来回摆的幅度：一直大幅来回的不算稳定
+      - 差在止跌之后站住的天数：刚止跌一两天的不算稳定
+      - 差在别处（附一句）
+    recommendation: a
+  Q14b:          # 二核（fc-A2 / fc-C2）后照它改过、未再核：run3 上照停止线不摆；25 摆之前写成稿、派核对员核
+    type: escalation
+    rank: 2
+    symbol: YYAI
+    date: '2025-08-28'
+    topic: 你标的「new_plat 走势是一个凹函数」「才经历大阴线」改过 app 还在买
+    text: YYAI 2025-08-28～29 你写「new_plat 走势是一个凹函数，先涨后跌，二阶导小于0，说明能量变弱」「才经历大阴线」（新平台收盘从 07-29 的 12.7 万涨到 08-22 的 19.6 万再回落，买点前一天 08-27 一根跌 19.5%）。你写下以后第 3 轮改过一次 app，第 4 轮没改，这两天到现在还在买。CPOP 2024-02-28～04-10 你写「阶跃回落后，出现大阴线」，现在不买了，但挡住它的是「回吐比例不大」那一条，不是大阴线。只看有没有大阴线分不开：你的正样本 DXYZ 2024-11-15、GEVO 2024-09-23 买点前几天也都有一根大阴线（DXYZ 前一天跌 13.1%，GEVO 前两天跌 10.0%）。「新平台先涨后跌」还没量过；GEVO 的新平台一直往下、没涨过，DXYZ 的新平台只有 3 根。你 12-12 选了去图上标，这几张图上还没有新标注。YYAI 这两天和正样本差在哪？
+    options:
+      - 差在新平台先涨后跌：新平台冲高几个星期、再一路回落的不该买
+      - 差在别处（附一句）
+    recommendation: a
+  QC4:
+    type: supersession
+    rank: 1
+    symbol: CAPR
+    date: '2025-12-05'
+    topic: 你写「阶跃阶段涨幅过大，机构已经派发获利」的三天，派发的定义列成了不算
+    text: 你在 CAPR 2025-12-05、IXHL 2025-07-25、IZM 2024-04-16 都写了「阶跃阶段涨幅过大，机构已经派发获利」（IXHL 那条后面还有一句「前期已经持续放量太久了……」，那句在问阶跃「拉得久、持续放量」的那道题里，这里不问）；派发的定义里这三天都是「不算」的例图（你 11-22 说过「IXHL 07-25 不算派发……」「CAPR 12-05 也不算派发……」）。试走时你对 CAPR 12-05 点了「新的盖掉旧的」，对 CAPR 12-10 说「还没有出现下跌，派发证据不足」。这三条反馈里「阶跃阶段涨幅过大，机构已经派发获利」这一句该怎样？
+    options:
+      - 只「机构已经派发获利」这半句不算，「阶跃阶段涨幅过大」照旧算毛病
+      - 这一句整句不再作数
+    recommendation: a
+  # Q04（他 12-15 答「照答过的题搬」）：试走开轮那四道「该买」摆成该不该买的题、马上记成他在对话里答的（ledger.py say answer），
+  # 不记样本。题面写明是试走时答的、原题面见试走材料；作答原话是他贴进对话的那一行原样。
+  QA1:
+    type: buy
+    rank: 3
+    symbol: INDO
+    date: '2024-10-21'
+    about: 阶跃冲过了 08-12 的前高 4.89、当天收盘又回到它下面
+    recommendation: 'yes'
+    text: 试走（12-14）时你已经答过这一题（开轮第 A1 题），原题面见试走材料；这里只记下你当时的作答。
+    answered: {value: 'yes', quote: 'A1 | 该买：阶跃冲过了前高就算数，收盘回到前高下面不要紧(推荐) | - | t=1221s', at: '2026-12-14T15:40:23Z'}
+  QA2:
+    type: buy
+    rank: 3
+    symbol: KULR
+    date: '2022-11-25'
+    about: 回吐比例太大
+    text: 试走（12-14）时你已经答过这一题（开轮第 A2 题），原题面见试走材料；这里只记下你当时的作答。
+    answered: {value: 'yes', quote: 'A2 | 该买：这点回落还在新平台里，不算回吐比例太大 | - | t=1353s', at: '2026-12-14T15:40:23Z'}
+  QA5:
+    type: buy
+    rank: 3
+    symbol: SMMT
+    date: '2024-06-14'
+    unannotated: true
+    text: 试走（12-14）时你已经答过这一题（开轮第 A5 题），原题面见试走材料；这里只记下你当时的作答。
+    answered: {value: 'yes', quote: 'A5 | 该买 | - | t=1625s', at: '2026-12-14T15:40:23Z'}
+  QA6:
+    type: buy
+    rank: 3
+    symbol: QBTS
+    date: '2023-06-01'
+    unannotated: true
+    text: 试走（12-14）时你已经答过这一题（开轮第 A6 题），原题面见试走材料；这里只记下你当时的作答。
+    answered: {value: 'yes', quote: 'A6 | 该买 | - | t=1761s', at: '2026-12-14T15:40:23Z'}
+
+# ───────────────────────────── 7. 要先告诉他的一组（25 告诉他，他点头才落盘） ─────────────────────────────
+tell:
+  T-JZ: JZ 阶跃收在 01-13、「最高点」按收盘看（试走 A3），会改掉他 11-16 定的「用最高价判断阶跃结束」（§8.5）
+  T-C3: 他在试走 C3 说 11-17 那句「并不是定义」，那句现在挂在派发释义下当出处之一；要不要拿掉由他在页面上定（出处锁不让会话删）
+  T-Q5: 正样本 KULR 2024-11-29：第 1 轮他定过这天不算、保留「没追涨」（他 11-16 在题里定的，条件「没追涨」的理由里记着）；第 4 轮清单想再出一道切法题，核对发现改切法也买不到（还卡在没追涨上），所以不再问；这张样本在页面上仍显示没买到
+  T-C4: 「阶跃阶段涨幅过大，机构已经派发获利」三条反馈还作不作数（QC4），其中 CAPR 12-05 那条是「涨得特别猛的先站几天」的出处
+  T-Q04: 试走里四天的「该买」（INDO 2024-10-21、KULR 2022-11-25、SMMT 2024-06-14、QBTS 2023-06-01）记成他在对话里答过的题，不记样本（Q04）：告诉他答题时点的「该买」不算正样本（14 的规矩），点名这四天
+  T-DRAFT: 迁移出两道起草题（Q03）：第一道是他说过的三句（高位派发退出带上会话加的「只管几天之内吐回大半」、阶跃放量不够、阶跃后时间较长）；第二道阶跃切法六条整段是会话复述的，他只说过「同意，先把上述阶跃结论计入文件」，第一道写完才摆。他在题里点的五组（先站几天、守住新平台与跌回旧平台、冲过最高价不算买点、阶跃完成当天能买、慢慢吐回大半）不进定义，留在条件的理由里，一句话告诉他为什么

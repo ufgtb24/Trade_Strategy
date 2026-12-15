@@ -1,6 +1,6 @@
 # 试走里他对四天点的「该买」，迁移后住哪：新流程里没有现成的地方
 
-Status: open
+Status: resolved
 Blocks: 23, 25
 Raised: 2026-12-15 ticket-23
 Recommended: 照答过的题搬
@@ -120,6 +120,10 @@ Q03 定的是迁进定义的旧话出处去哪核，和这四道住哪互不依�
 - 23 现在的演练（等本题）：`impl/23-migration-rehearsal:.scratch/skill-led-annotation-implementation/evidence/23/plan.yaml` 的 `trial_answers` 与 `places.set` 里两条 `sample`。
 - 四天在真标注上的现状（`read_annotations` 只读，2026-12-15）：SMMT 2024-06-14、QBTS 2023-06-01、INDO 2024-10-21、KULR 2022-11-25 这四天都没有他的样本；这几只股票上的反馈都在别的阶跃上（SMMT f-upc-116 在 2022-12～2023-01，QBTS f-pc-92 在 2025-03，INDO f-pc-72 在 2022-03～05，KULR f-pc-89 在 2024-04～05），所以选 B 也不会改动现有反馈的颜色。
 - 特征「回吐比例太大」现在有名字、没有定义（`read_annotations` 的 features 里 `w-upc-122`）。
+
+## 用户的回答
+
+- 2026-12-15：选「照答过的题搬」。用户原话：「都按你说得来吧」（应答调度会话的推荐：Q04 选 A，加一条——记下的作答要对着他 12-14 当时看到的那版题面，或在记录里写明「试走时答的，原题面见试走材料」，并留他贴进对话的原行）。补充来自用户委托的 fable 代理建议：KULR 2022-11-25（A2）真正的去处是带原话的待办与「回吐比例太大」那道题，能否照「该不该买」题摆上去由 23 在副本上试，摆不上不要紧。12-14 试走对话记录已于 2026-12-15 复制进 `outputs/annotation_rounds/new_step/transcripts/`（0e13b4a0-…）。
 
 ## Comments
 

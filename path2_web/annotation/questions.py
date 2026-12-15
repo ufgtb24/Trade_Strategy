@@ -111,8 +111,10 @@ D14,接口):
 给读的人的取法
 - read(rounds_dir, pattern=None):读题(一个 pattern 或全部),返回 Reading(questions 是还摆着的题,按 pattern、rank、
   created、题号排;ended 是已结束的题与它的结束记录;problems 是读不出的文件);
-- answers(read_result, questions=None):每道题现在的作答 {(pattern, 题号): Answer};read_result 是
+- answers(read_result, questions=None):每道题页面上的作答 {(pattern, 题号): Answer};read_result 是
   store.read_annotations 的结果;给了 questions(read 读出的题)时,选择题的作答带上选项原文;
+- current_answers(read_result, session, pattern, questions):每道题现在的作答,页面上的与会话在对话里替他记下的(账本)
+  取晚的(列没答的、读回已答的用它);answer_from_value(题, 一处的值):账本或页面上一处的值读成 Answer;
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
 - find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
   要写的那一处(起草题里改这个定义的,且他点了「好」);
@@ -205,7 +207,8 @@ class Reading:
 class Answer:
     """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice / approve / reject / upheld / cleared(回答记录);record 是
     那条记录的编号;
-    kind:feedback / reply;scope:答 no 的范围 point / family(他后来拖成 range 的就是 range),其余为 None;
+    kind:feedback / reply / chat(会话在对话里替他记下的,账本里一处的值:record、machine 为空串,note 是他的原话,
+    见 answer_from_value);scope:答 no 的范围 point / family(他后来拖成 range 的就是 range),其余为 None;
     other:答 no 时点了「不是这个毛病、是别的」;note:他附的一句(没附为 None);symbol、start、end:题带出的作答
     那条反馈的股票与起止;at:写它的时刻(UTC,到秒,如 2026-12-14T10:20:30Z);machine:写它的机器;also:同一道题
     另有的作答编号(两台机器同步前各答一次时才有);option:value 为 choice 时点的选项键(a / b / c),其余为 None;
@@ -561,6 +564,34 @@ def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
         last = xs[-1]
         out[key] = Answer(**{**last.__dict__, "also": tuple(a.record for a in xs[:-1])})
     return out
+
+
+def current_answers(read_result: Mapping, session, pattern: str, questions: list) -> dict:
+    """每道题现在的作答 {(pattern, 题号): Answer}:页面上的(answers)与会话在对话里替他记下的(账本 session,mapping
+    会话段原样,两种格式都行;None、读不了 → 只看页面)取晚的,对法照 ledger.answer_of(逐天题另认他对那一天说的)。
+    页面上那道题自己的作答照 answers() 原样给;其余照 answer_from_value 读成 Answer。questions 只给 pattern 的题。"""
+    from path2_web.annotation import ledger as L
+    page = answers(read_result, questions)
+    by_key = {(q["pattern"], q["id"]): q for q in questions}
+    out = {}
+    for key, v in L.question_answers(session, read_result, pattern, questions).items():
+        own = page.get(key)
+        out[key] = own if own is not None and v.source == "page" and v.record == own.record \
+            else answer_from_value(by_key[key], v)
+    return out
+
+
+def answer_from_value(q: Mapping, v) -> Answer:
+    """一处现在的值(ledger.Value,ledger.answer_of 对到这道题 q 上的)读成 Answer:会话在对话里替他记下的(kind chat)
+    或他在反馈面板上改判那一天的(kind reply,record 是那条回答记录)。选择题记的是选项键,读成 choice 带上选项原文
+    (逐天的值 upheld / cleared 不是选项键,照原样);答「不是」另带的 scope、other 照搬。"""
+    extra = dict(v.extra)
+    value, option = v.value, None
+    if q.get("type") in CHOICE_TYPES and value in OPTION_KEYS:
+        value, option = "choice", v.value
+    return Answer(value=value, record=v.record or "", kind="chat" if v.source == "ledger" else "reply",
+                  at=v.at or "", machine="", note=v.quote, scope=extra.get("scope"), other=extra.get("other") is True,
+                  option=option, option_text=option_text(q, option) if option else None)
 
 
 # check: verdict

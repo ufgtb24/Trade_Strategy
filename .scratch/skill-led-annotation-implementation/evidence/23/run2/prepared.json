@@ -1,0 +1,14 @@
+{
+ "real": "/home/yu/PycharmProjects/Trade_Strategy",
+ "mapping_sha256": "048f66517836344bc399702d82e5d610e86fee9627fb4afc3744aaa83965f41c",
+ "annotation_files": 346,
+ "annotations_sha256": "004fc527d794f05f7fc5a2f8a7cfdd83d12ce214f135a1e225d2cd0e985601f9",
+ "machines": {
+  "pc": {
+   "through": 323
+  },
+  "upc": {
+   "through": 23
+  }
+ }
+}

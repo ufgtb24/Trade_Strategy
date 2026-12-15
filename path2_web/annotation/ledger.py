@@ -164,6 +164,8 @@ merge_samples(把它们并进页面样本的 {编号: 样本} 字典、拿掉被
 - 取晚的:Value、page_values(标注的读结果 → 页面上各处的值)、now(账本 + 页面 → 每处现在的值)、user_verdicts
   (每处现在的值 → 反馈状态要的 {反馈编号: {upheld, cleared}})、tags、status_inputs(后端反馈状态与 /mappings 用:
   原因标签与取晚之后的逐天判断)、skill_days(skill 判的逐天 {反馈编号: {upheld, cleared}},照存的给);
+- 题答没答:answer_of(每处现在的值 → 一道题现在的作答:answer <题号>,逐天题另认那一天的 days)、question_answers
+  (账本 + 页面 → 每道题现在的作答;交还前的检查、会话侧列没答的与读回已答的、GET /questions 都照它);
 - 规则一:DayEvidence、names_day(一段字点没点到某一天);
 - 对话里的整天判断:said_samples、merge_samples、is_said、page_sample_values(见上一节);
 - 写(都返回一段给会话看的说明;已经是这个值就不写文件,说明里写明):say / unsay(一处的值;days、sample 要给依据,见「规则一」)、add_todo /
@@ -847,6 +849,38 @@ def now(session: Mapping, page: Optional[Mapping] = None) -> dict:
         lv = out.get(key)
         if lv is None or _instant(pv.at) >= _instant(lv.at):
             out[key] = pv
+    return out
+
+
+def answer_of(values: Mapping, q: Mapping) -> Optional[Value]:
+    """一道题现在的作答(spec §4.2「他答了」):values 是 now() 的结果(或只有账本一边的值),q 是 questions.read 读出的
+    一道题(至少有 id)。认 `answer <题号>`(页面上的作答,或会话在对话里替他记下的回答);逐天题另认 `days <反馈编号>
+    <日期>`——他对题问的那一天说过还算 / 不算(页面上答的、改判的,对话里记下的),这道题就答过了。没答为 None。
+    交还前的检查(backlog)、列没答的题与读回已答的题(会话侧 questions.py)、页面答题那一块(GET /questions 的
+    chat_answers,经 question_answers)都照这一个判法。"""
+    v = values.get(f"answer {q['id']}")
+    if v is not None:
+        return v
+    from path2_web.annotation.questions import DAY_TYPES
+    if q.get("type") in DAY_TYPES:
+        return values.get(f"days {q['feedback']} {q['date']}")
+    return None
+
+
+def question_answers(session, read_result: Optional[Mapping], pattern: str, questions: Sequence[Mapping]) -> dict:
+    """每道题现在的作答 {(pattern, 题号): Value}:页面上的(page_values)与账本里他在对话里说的取晚的(now),对法同
+    answer_of。session 是 mapping 会话段原样(两种格式都行;为 None、读不了 → 只看页面);read_result 为 None → 只看
+    账本(GET /questions 用:页面那一半由页面自己照标注判)。questions 只给 pattern 的题。"""
+    try:
+        led_session = read_session(session).session
+    except LedgerError:
+        led_session = {}
+    values = now(led_session, page_values(read_result, pattern) if read_result is not None else {})
+    out = {}
+    for q in questions:
+        v = answer_of(values, q)
+        if v is not None:
+            out[(q["pattern"], q["id"])] = v
     return out
 
 
