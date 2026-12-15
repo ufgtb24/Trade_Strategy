@@ -1,6 +1,6 @@
 ---
 name: annotation-fix
-description: 修标注工具（annotation-round skill、会话侧脚本、标注页面）记下的毛病：两轮之间由 annotation-round 起的无人值守修的运行调它，派找毛病代理读对话记录，再逐条按类修、分档、自己验，每条一个提交放在修的分支、推到远端，规则不净增。用户说「修一下标注工具的毛病」「把记下的工具毛病修了」「工具的毛病修得怎么样了」时也是它：不在修的运行里就不在当前会话里修，改成起一次修的运行或报它的状态。
+description: 修标注工具（annotation-round skill、会话侧脚本、标注页面）记下的毛病。用户说「修一下标注工具的毛病」「把记下的工具毛病修了」「工具的毛病修得怎么样了」时用：不在修的运行里就不在当前会话里修，改成起一次修的运行或报它的状态。
 ---
 
 # 修标注工具的毛病
@@ -28,7 +28,7 @@ description: 修标注工具（annotation-round skill、会话侧脚本、标注
 uv run python .claude/skills/annotation-fix/scripts/fix.py start --rounds-dir <D> --run <编号>
 ```
 
-它核对你在修的运行里、当前检出的是修的分支，取远端另一台机器推过的修改，打印修之前的提交、交给找毛病代理的 round 文件、没修完几条。它拒就停。
+它核对你在修的运行里、当前检出的是修的分支，取远端另一台机器推过的修改，把上次合不进他工作分支、记成修不了的旧提交在修的分支上撤掉（重修从干净的地方起），打印修之前的提交、交给找毛病代理的 round 文件、没修完几条。它拒就停。
 
 ## 3. 派找毛病代理
 
@@ -36,7 +36,7 @@ uv run python .claude/skills/annotation-fix/scripts/fix.py start --rounds-dir <D
 
 - Agent 工具，`subagent_type: "annotation-bug-finder"`，**显式写 `model: "opus"`**；前台跑，同一回合里等它交回。
 - 派工消息只写两样：start 打印的 round 文件路径（绝对路径）、给你的那几份对话记录路径。不写看法、预期、要它找什么。末尾原样附一句：「调工具纪律：中途消息正文至多一句状态行（无代码 token、不预告"我去调用 X"），随后直接发调用；长篇解释只放不再调工具的收尾消息。若发现自己把调用写成了正文文字，不要停笔，在同一条消息里立即发出真正的调用。」
-- 报 `Agent type not found`：改用 `subagent_type: "general-purpose"`、`model: "opus"`，prompt 是 `.claude/agents/annotation-bug-finder.md` 去掉开头 `---` 之间那几行后的正文，后面另起一段附那两样输入。
+- 报 `Agent type not found`：改用 `subagent_type: "general-purpose"`、`model: "opus"`，prompt 是 `.claude/agents/annotation-bug-finder.md` 去掉开头 `---` 之间那几行后的正文，后面另起一段附那两样输入，末尾同样附那句调工具纪律。
 - round 文件是「无」的，不派。
 
 它写进毛病记录的条目和别的来源一样修。
@@ -51,6 +51,7 @@ uv run python .claude/skills/annotation-fix/scripts/fix.py start --rounds-dir <D
 
 - 查下来工具没错、是会话判错了：`update <毛病编号> --status unfounded --note "<为什么>"`（那一处下一轮照常做）。类是「误盖」的除外：不标不是毛病、不改它的类，按 4.3 的「另开 effort」记（它的修法是把挂话改成一律出题，回到决定票重定）。
 - 这条要碰的东西不在你能改的范围里（第 1 节）：按「另开 effort」记。
+- history 末条说他答了做（「他答做：…」或「他在答题那一块答了做」：上次问过他「这类毛病要修，就得让工具多做 X」）：照他答的做 X，按 `notice` 档记。他答的那件事带来的净增、对 `verdict` 检查的改动不再改成问他；其余照常验。
 
 ### 4.2 找类
 
@@ -78,6 +79,7 @@ summary 是下一轮开头说给他听的话：业务话，按类说（「以后
 - **检查分两种**（`rules.py touched X` 报出这次碰到哪几道、各是哪种）：
   - `form`（给他看的东西长什么样）：可以加、改、放宽。放宽的要证明过去拦下的真问题照样拦下（4.5 第 2 项）。
   - `verdict`（记下什么、判成什么）：改它拦什么（放宽或收紧）一律不修，按 `question` 档记、撤掉改动。只能修它自己的崩溃、读错格式，且要 4.5 第 2 项的重放证明。
+  - 已有检查的标记不改（改标记就是改它受哪种待遇）；`touched` 报「标记改了」的，撤掉改动按 `question` 档记。
 - 改到写标注那段代码（`store.append_batch`，及它认修的运行标记的那一段）：写之前拒的那道拦和它的测试一行都不削弱。
 
 ### 4.5 自己验四项
@@ -92,12 +94,12 @@ summary 是下一轮开头说给他听的话：业务话，按类说（「以后
    ```
 
    - 每处「不一样」都要能由这条改动解释；解释不了的，没过。
-   - 末尾「空档」一节列的是旧轮次材料里一条都没有的记录。这条改动碰到其中某种记录的处理（名字提示只作参考，自己对着改动看），重放报「一样」不算验过：另写一条带这种记录的构造测试，测什么写进提交说明。
+   - 末尾「空档」一节列的是旧轮次材料里一条都没有的记录。这条改动碰到其中某种记录的处理（名字提示只作参考，自己对着改动看），重放报「一样」不算验过：另写一条带这种记录的构造测试，测什么写进 `<S>/verify-<毛病编号>.md`。
    - 修 `verdict` 检查的崩溃或读错：修之前的代码要在重放里确实重现了它（有一步「不一样」，由它解释），此外处处一样。重放各步都报「一样」（崩在重放不跑的代码上，或崩在还不在任何一轮副本里的记录上），或改动碰到空档：证明不成立，这一条修不了，构造测试补不了。
-   - 放宽 `form` 检查：在重放留下的两份代码里（命令加 `--keep`，报告末尾写着临时目录，用完删掉）各跑一遍这道检查的命令，对象是过去交给他的字（`<D>/<P>/` 下各轮的 `.report.md`、`.handback.md`，题与说明的目录）：修之前拦下的，修之后除了这次要放过的那几个都还拦下。比的结果写进提交说明。
-   - 交给他看的那一句（summary）查内部词：`printf '%s' "<summary>" | uv run python .claude/skills/annotation-round/scripts/internal_words.py <P>`，查到就改写。
+   - 放宽 `form` 检查：在重放留下的两份代码里（命令加 `--keep`，报告末尾写着临时目录，用完删掉）各跑一遍这道检查的命令，对象是过去交给他的字（`<D>/<P>/` 下各轮的 `.report.md`、`.handback.md`，题与说明的目录）：修之前拦下的，修之后除了这次要放过的那几个都还拦下。比的结果写进 `<S>/verify-<毛病编号>.md`。
+   - 交给他看的字查内部词：summary，和改动里新加、改了的会原样到他眼前的字（脚本打印给他的句子、页面上的字）逐段 `printf '%s' "<那段字>" | uv run python .claude/skills/annotation-round/scripts/internal_words.py <P>`，查到就改写。
 3. **数规则**：`uv run python .claude/skills/annotation-fix/scripts/rules.py compare X`。报「净增」的，先在同一类里删、并旧规矩抵掉；抵不掉的撤掉改动，按 `question` 档记（「这类毛病要修，就得让工具多做 X」）。报「没标分类的检查」的，补上标记。
-4. **独立审查**：派 `annotation-fix-review`（Agent 工具，**显式 `model: "opus"`**，前台等它交回）。派工只给：毛病编号、`<D>`、起点 `X`、修的 worktree 的路径、重放结果文件的路径；不给你的结论与理由。末尾原样附第 3 节那句调工具纪律。它报「结论：过」才算过。
+4. **独立审查**：派 `annotation-fix-review`（Agent 工具，**显式 `model: "opus"`**，前台等它交回）。派工只给：毛病编号、`<D>`、起点 `X`、修的 worktree 的路径、重放结果文件的路径，和写了的话 `<S>/verify-<毛病编号>.md` 的路径；不给你的结论与理由。末尾原样附第 3 节那句调工具纪律。它报「结论：过」才算过。
 
 ### 4.6 没过、修不了
 
@@ -114,10 +116,10 @@ uv run python .claude/skills/annotation-round/scripts/tool_bug.py update <毛病
 ### 4.7 提交、写回
 
 ```bash
-git add -A && git commit -q -m "<改了什么>" -m "<构造测试、form 放宽的比对等>" -m "Tool-Bug: <毛病编号>"
+git add -A && git commit -q -m "<改了什么>" -m "Tool-Bug: <毛病编号>"
 ```
 
-再照 4.3 的档 `tool_bug.py update` 写状态、summary、档与类（`--category`）。
+再照 4.3 的档 `tool_bug.py update` 写状态、summary、档与类（`--category`）；写了 `<S>/verify-<毛病编号>.md` 的，把它的内容压成几句放进 `--note`（测什么、放宽前后各拦下几处），毛病记录里留得下。
 
 ## 5. 收尾
 

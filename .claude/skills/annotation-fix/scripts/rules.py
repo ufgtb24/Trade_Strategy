@@ -1,9 +1,8 @@
 """数规则总量、认会拦人的检查(spec §5.7;D25 怎样数,D26 检查分两种)。修的模块每修一条,修前修后各数一次。
 
-    uv run python .claude/skills/annotation-fix/scripts/rules.py count [--rev <提交>] [--json]
-    uv run python .claude/skills/annotation-fix/scripts/rules.py compare <修之前的提交> [--rev <修之后>] [--json]
-    uv run python .claude/skills/annotation-fix/scripts/rules.py touched <修之前的提交> [--rev <修之后>] [--json]
-    uv run python .claude/skills/annotation-fix/scripts/rules.py list [--rev <提交>] [--kind form|verdict|none|unmarked]
+    uv run python .claude/skills/annotation-fix/scripts/rules.py count [--rev <提交>]
+    uv run python .claude/skills/annotation-fix/scripts/rules.py compare <修之前的提交> [--rev <修之后>]
+    uv run python .claude/skills/annotation-fix/scripts/rules.py touched <修之前的提交> [--rev <修之后>]
 
 --rev 不给就数当前工作目录(含没提交的改动);给了按那个提交里的文件内容数(git show,不导入、不检出),所以修之前
 的提交也数得了。只用标准库。
@@ -35,22 +34,23 @@
 就算一道。tests/path2_web/test_annotation_check_kinds.py 核找得出来的每个都带标记;新加的检查不标,那个测试不过。
 
 touched:修之前、修之后两份代码的差异碰到了哪几道检查(改动的行落在函数的行范围里;删掉的按修之前的范围认,新加的
-按修之后的),各是哪种。给修的模块与独立审查看「动没动到判成什么那种检查」。
+按修之后的),各是哪种。给修的模块与独立审查看「动没动到判成什么那种检查」。修之前就有的检查,种类按修之前的标记
+报;标记改了的(改标记就是改它受哪种待遇)另写「标记改了:旧→新」,种类取两者里待遇更严的;修之前没标、这次补上
+的不算改了。
 """
 from __future__ import annotations
 
 import argparse
 import ast
 import fnmatch
-import json
 import re
 import subprocess
 import sys
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
-TOOL_GLOBS = ("path2_web/annotation/*.py", ".claude/skills/annotation-round/scripts/*.py")
+TOOL_GLOBS = ("path2_web/annotation/*.py", "path2_web/*.py", ".claude/skills/annotation-round/scripts/*.py")
 EXCLUDE = {
     ".claude/skills/annotation-round/scripts/replay.py": "重放是修的模块自验用的工具,它的拒绝不拦会话、也不拦他",
 }
@@ -216,6 +216,7 @@ def all_checks(src: Source) -> list[Check]:
 
 
 def count(src: Source) -> Count:
+    """src 那份代码的规则总量(模块说明「规则总量」):skill 文字字数,各种标记的检查道数,没标的检查。"""
     checks = all_checks(src)
     files = skill_files(src)
     return Count(chars=sum(chars(src.read(p) or "") for p in files),
@@ -243,7 +244,8 @@ def _hunks(root: Path, base: str, rev: Optional[str], path: str) -> tuple[list, 
 
 
 def touched(root: Path, base: str, rev: Optional[str] = None) -> list[Check]:
-    """修之前(base)到修之后(rev,缺省工作目录)的改动碰到的检查;同一道只列一次,种类取修之后的标记。"""
+    """修之前(base)到修之后(rev,缺省工作目录)的改动碰到的检查;同一道只列一次。修之前就有的按修之前的标记报,标记
+    改了的另写一句、种类取待遇更严的(STRICT);修之后才有的按修之后的。"""
     before, after = Source(root, base), Source(root, rev)
     changed = subprocess.run(["git", "-C", str(root), "diff", "--name-only", before.rev] + ([after.rev] if rev else []),
                              capture_output=True, text=True).stdout.splitlines()
@@ -264,11 +266,26 @@ def touched(root: Path, base: str, rev: Optional[str] = None) -> list[Check]:
         if t_old is not None:
             kinds_now = {c.name: c for c in new_checks}
             for c in find_checks(t_old, path):
-                if (path, c.name) not in hit and any(c.start <= n <= c.end for n in old_lines):
-                    now = kinds_now.get(c.name)
-                    hit[(path, c.name)] = now if now is not None else Check(c.path, c.name, c.start, c.end, c.kind,
-                                                                             c.found, "修之后没有了")
+                now = kinds_now.get(c.name)
+                if (path, c.name) in hit:
+                    hit[(path, c.name)] = _as_before(c, now)
+                elif any(c.start <= n <= c.end for n in old_lines):
+                    hit[(path, c.name)] = _as_before(c, now) if now is not None else Check(
+                        c.path, c.name, c.start, c.end, c.kind, c.found, "修之后没有了")
     return list(hit.values())
+
+
+STRICT = {"none": 0, "form": 1, None: 2, "verdict": 3}     # 待遇从松到严:没标的当拿不准,仅次于 verdict
+
+
+def _as_before(old: Check, now: Check) -> Check:
+    """修之前就有的检查:行范围用修之后的,种类按修之前的标记;标记改了的写明、种类取待遇更严的。修之前没标的
+    (补标记)不算改了,照修之后的报。"""
+    if old.kind is None or old.kind == now.kind:
+        return now
+    kind = max(old.kind, now.kind, key=lambda k: STRICT[k])
+    return Check(now.path, now.name, now.start, now.end, kind, now.found or old.found,
+                 f"标记改了:{old.kind or '没标'}→{now.kind or '没标'}")
 
 
 # ───────────────────────── 命令行 ─────────────────────────
@@ -280,56 +297,34 @@ def _line(c: Count) -> str:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="数规则总量、认会拦人的检查")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("count", "compare", "touched", "list"):
+    for name in ("count", "compare", "touched"):
         p = sub.add_parser(name)
-        if name in ("compare", "touched"):
+        if name != "count":
             p.add_argument("base", help="修之前的提交")
         p.add_argument("--rev", help="数这个提交(缺省当前工作目录,含没提交的改动)")
-        p.add_argument("--json", action="store_true")
-        if name == "list":
-            p.add_argument("--kind", choices=[*KINDS, "unmarked"])
     a = ap.parse_args(argv)
     root = repo_root(Path.cwd())
     if a.cmd == "count":
         c = count(Source(root, a.rev))
-        if a.json:
-            print(json.dumps({**asdict(c), "checks": c.checks, "total": c.total}, ensure_ascii=False, indent=1))
-        else:
-            print(_line(c))
-            for u in c.unmarked:
-                print(f"没标分类的检查:{u}")
+        print(_line(c))
+        for u in c.unmarked:
+            print(f"没标分类的检查:{u}")
         return 1 if c.unmarked else 0
     if a.cmd == "compare":
         x, y = count(Source(root, a.base)), count(Source(root, a.rev))
         grew = y.total > x.total
-        if a.json:
-            print(json.dumps({"before": {"chars": x.chars, "checks": x.checks, "total": x.total},
-                              "after": {"chars": y.chars, "checks": y.checks, "total": y.total},
-                              "delta": y.total - x.total, "grew": grew, "unmarked": y.unmarked},
-                             ensure_ascii=False, indent=1))
-        else:
-            print(f"修之前:{_line(x)}")
-            print(f"修之后:{_line(y)}")
-            print(f"{'净增' if grew else '不增'}:总量 {y.total - x.total:+d}(字 {y.chars - x.chars:+d},"
-                  f"检查 {y.checks - x.checks:+d} 道)")
-            for u in y.unmarked:
-                print(f"没标分类的检查:{u}")
+        print(f"修之前:{_line(x)}")
+        print(f"修之后:{_line(y)}")
+        print(f"{'净增' if grew else '不增'}:总量 {y.total - x.total:+d}(字 {y.chars - x.chars:+d},"
+              f"检查 {y.checks - x.checks:+d} 道)")
+        for u in y.unmarked:
+            print(f"没标分类的检查:{u}")
         return 1 if grew or y.unmarked else 0
-    if a.cmd == "touched":
-        hits = touched(root, a.base, a.rev)
-        if a.json:
-            print(json.dumps([asdict(h) for h in hits], ensure_ascii=False, indent=1))
-        else:
-            if not hits:
-                print("改动没碰到会拦人的检查")
-            for h in hits:
-                print(f"{h.path}:{h.start} {h.name}:{h.kind or '没标'}" + (f"({h.note})" if h.note else ""))
-        return 0
-    checks = all_checks(Source(root, a.rev))
-    for c in checks:
-        kind = c.kind or "unmarked"
-        if a.kind in (None, kind):
-            print(f"{c.path}:{c.start} {c.name} {kind}" + ("" if c.found else "(只靠标记认)"))
+    hits = touched(root, a.base, a.rev)
+    if not hits:
+        print("改动没碰到会拦人的检查")
+    for h in hits:
+        print(f"{h.path}:{h.start} {h.name}:{h.kind or '没标'}" + (f"({h.note})" if h.note else ""))
     return 0
 
 

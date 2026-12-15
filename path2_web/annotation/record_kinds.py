@@ -113,6 +113,8 @@ def names() -> list[str]:
 
 
 class _Tally:
+    """数的过程中的账:各种记录的条数、哪种出自哪(标注 / 账本 / 旧账本)、读出的格式、读不出的问题。"""
+
     def __init__(self):
         self.counts = {n: 0 for n in names()}
         self.by_source: dict = {}
@@ -179,6 +181,7 @@ def _objects(state: Mapping) -> dict:
 
 
 def _count_state(t: _Tally, state: Mapping) -> None:
+    """标注:各种对象的条数(store.KINDS),取值固定的字段(VALUE_FIELDS)每种取值各数一条。"""
     objs = _objects(state)
     for k in store.KINDS:
         t.add(f"{ANNOTATION} {k}", ANNOTATION, len(objs.get(k) or []))
@@ -192,6 +195,7 @@ def _count_state(t: _Tally, state: Mapping) -> None:
 
 # ───────────────────────── 新格式账本 ─────────────────────────
 def _count_ledger(t: _Tally, session: Mapping) -> None:
+    """新格式账本:user.places 各处按种类与取值数(PLACE_VALUES),by_session 下各段按种类数。"""
     mine, user = session.get("by_session") or {}, session.get("user") or {}
     for key, v in (user.get("places") or {}).items():
         kind = str(key).split(" ", 1)[0]
@@ -223,6 +227,8 @@ def _count_ledger(t: _Tally, session: Mapping) -> None:
 
 # ───────────────────────── 旧格式账本 ─────────────────────────
 def _count_legacy(t: _Tally, session: Mapping) -> None:
+    """旧格式账本:和新格式是同一件事的并进新格式的名字(并法照 ledger.convert_legacy,见模块说明),
+    旧格式独有的(固定句、开头词、node 改名)用「旧账本」的名字数。"""
     for fid, days in (session.get("verdicts") or {}).items():
         for value in L.DAY_VALUES:
             n = len((days or {}).get(value) or [])
@@ -259,6 +265,7 @@ def _count_legacy(t: _Tally, session: Mapping) -> None:
 
 
 def _count_decision(t: _Tally, d) -> None:
+    """旧账本里一句固定句按它的种类与取值数;和新格式同一件事的(升级、同意不再作数)并进新格式的名字。"""
     if d.kind == "outbound":
         t.add(f"{LEGACY} outbound={d.value}", LEGACY)
     elif d.kind == "between":

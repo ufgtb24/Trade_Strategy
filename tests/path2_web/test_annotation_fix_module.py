@@ -117,3 +117,19 @@ def test_start_command_refuses_without_the_run_marker(env, monkeypatch, capsys):
     monkeypatch.chdir(env.wt)
     assert fix.main(["start", "--rounds-dir", str(env.rounds), "--run", RUN]) == 1
     assert "不在修的运行里" in capsys.readouterr().out
+
+
+def test_start_reverts_the_old_commit_of_an_entry_left_to_fix_again(env):
+    """合并脚本合不进他工作分支、记成修不了的那条,旧提交还挂在修的分支上:开工时撤掉(重修从干净的地方起);
+    修好了等着合的那条不动。"""
+    b1, b2 = _bug(env), _bug(env)
+    c1 = _fix_commit(env, b1, "一(修过)\n二\n三\n")
+    (env.wt / "c.txt").write_text("另一处\n", encoding="utf-8")
+    _git(env.wt, "add", "-A")
+    _git(env.wt, "commit", "-qm", f"修 {b2}\n\n{tool_bugs.trailer_line(b2)}")
+    tool_bugs.update(env.rounds, b1, machine="pc", status=tool_bugs.UNFIXABLE, note="合进 work 时合不进来")
+    tool_bugs.update(env.rounds, b2, machine="pc", status=tool_bugs.FIXED, summary="改好了", tier="direct")
+    lines = fix.start(env.wt, env.rounds, RUN)
+    assert any(ln.startswith(f"撤掉旧提交 {c1[:12]}") and b1 in ln for ln in lines)
+    assert (env.wt / "a.txt").read_text(encoding="utf-8") == "一\n二\n三\n" and (env.wt / "c.txt").exists()
+    assert list(tool_bugs.live_fix_commits(env.wt, ["fixes"]).values()) == [[b2]]

@@ -131,3 +131,28 @@ def test_unmarked_new_check_fails_the_count(tmp_path):
     m.write_text(m.read_text(encoding="utf-8") + "\n\ndef other_problems(t):\n    return []\n", encoding="utf-8")
     c = rules.count(rules.Source(repo))
     assert c.unmarked and "other_problems" in c.unmarked[0]
+
+
+def test_touched_reports_a_changed_mark_as_before(tmp_path):
+    """改已有检查的标记就是改它受哪种待遇:verdict 改标 form(或 none)照修之前的 verdict 报、写明标记改了;
+    修之前没标、这次补上的不算改了。"""
+    repo = _repo(tmp_path)
+    base = _git(repo, "rev-parse", "HEAD")
+    m = repo / "path2_web/annotation/m.py"
+    m.write_text(m.read_text(encoding="utf-8").replace("# check: verdict\ndef gate", "# check: form\ndef gate"),
+                 encoding="utf-8")
+    [h] = rules.touched(repo, base)
+    assert (h.name, h.kind, h.note) == ("gate", "verdict", "标记改了:verdict→form")
+    m.write_text(m.read_text(encoding="utf-8").replace("# check: form\ndef gate", "# check: none — 不是规矩\ndef gate"),
+                 encoding="utf-8")
+    [h] = rules.touched(repo, base)
+    assert (h.kind, h.note) == ("verdict", "标记改了:verdict→none")
+    # 修之前没标的,补上标记照修之后的报
+    m.write_text(m.read_text(encoding="utf-8").replace("# check: none — 不是规矩\ndef gate", "# check: verdict\ndef gate")
+                 + "\n\ndef other_problems(t):\n    return []\n", encoding="utf-8")
+    _git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "没标的检查")
+    base2 = _git(repo, "rev-parse", "HEAD")
+    m.write_text(m.read_text(encoding="utf-8").replace("\ndef other_problems", "\n# check: form\ndef other_problems"),
+                 encoding="utf-8")
+    [h] = rules.touched(repo, base2)
+    assert (h.name, h.kind, h.note) == ("other_problems", "form", "")

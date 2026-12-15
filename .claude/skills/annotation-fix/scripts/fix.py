@@ -8,8 +8,10 @@
 <轮次目录>/_tool_bugs/fix_runs/<编号>.json,修的分支与工作分支从它读。
 
 start:核对环境里有修的运行的标记、当前检出的是修的分支(不是就以 1 退出:不在修的运行里);从远端取修的分支(另一台机器推过的),远端比本机新就合进来(合不进照本机的走,
-  打印一句);打印修之前的提交(这一次的起点)、工作分支、交给找毛病代理的 round 文件(轮次目录里最近交还的那一轮,
-  主目录的绝对路径;一轮都没交还过的打印「无」)、没修完的条目数。
+  打印一句);没修完的条目在修的分支上还挂着没合进工作分支的旧提交的(上次合并脚本合不进他的工作分支、记成修不了的
+  那几条),在修的分支上 git revert 撤掉、打印出来(重修从干净的地方起,免得新旧两个提交下次一起被挑出来);打印修之前
+  的提交(这一次的起点)、工作分支、交给找毛病代理的 round 文件(轮次目录里最近交还的那一轮,主目录的绝对路径;一轮都
+  没交还过的打印「无」)、没修完的条目数。
 sync:把工作分支合进修的分支(交出去之前合进最新的改动再验,spec §5.5)。合进来了新提交的打印「要重验」;合不进的,
   逐个看修的分支上还没合进工作分支的修改提交,单独挑到工作分支上会冲突的,在修的分支上 git revert 撤掉、毛病记录
   记成修不了(说明写合进哪个分支时冲突)、打印出来,再合一次;还合不进就放弃这次合并、以 1 退出(这一批这次不交)。
@@ -31,6 +33,7 @@ PUSH_TIMEOUT = 120
 
 
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
+    """在 repo 里跑一条 git(不弹凭据输入);check 为真时出错就带 git 的原话退出。"""
     r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True,
                        env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
     if check and r.returncode != 0:
@@ -50,12 +53,13 @@ def record(rounds: Path, run_id: str) -> dict:
 
 def latest_handed_back(rounds: Path) -> Path | None:
     """轮次目录里最近交还的那一轮(各 pattern 一起比,按 round 文件名的日期与序号)。"""
-    done = [f for d in sorted(Path(rounds).iterdir()) if d.is_dir() and not d.name.startswith(("_", "."))
+    done = [f for d in round_step._pattern_dirs(Path(rounds), None)
             for f in round_step.round_paths(rounds, d.name) if round_step.closing(f) is not None]
-    return max(done, key=lambda f: (f.stem.rsplit("-", 1)[0], int(f.stem.rsplit("-", 1)[1])), default=None)
+    return max(done, key=round_step._round_key, default=None)
 
 
 def start(repo: Path, rounds: Path, run_id: str) -> list[str]:
+    """开工(模块说明 start):返回要打印的几行;不在修的分支上就以 SystemExit 退出。"""
     rec = record(rounds, run_id)
     branch, base = rec["branch"], rec["base"]
     here = tool_bugs.checked_out_branch(repo)
@@ -77,10 +81,21 @@ def start(repo: Path, rounds: Path, run_id: str) -> list[str]:
                 out.append("远端的修的分支比本机新,已合进来")
     R = latest_handed_back(rounds)
     entries = tool_bugs.open_entries(tool_bugs.read(rounds).entries)
+    out += stale(repo, branch, base, {e["id"] for e in entries})
     out += [f"修之前的提交:{_git(repo, 'rev-parse', 'HEAD').stdout.strip()}",
             f"修的分支:{branch};工作分支:{base}",
             f"交给找毛病代理的 round 文件:{R.resolve() if R else '无(一轮都没交还过)'}",
             f"没修完的条目:{len(entries)} 条(他说的在前,tool_bug.py list --open 看)"]
+    return out
+
+
+def stale(repo: Path, branch: str, base: str, open_ids: set) -> list[str]:
+    """没修完的条目(open_ids)在修的分支上还挂着、没合进 base 的修改提交,新的先撤(git revert);返回打印的几行。"""
+    out = []
+    for sha, ids in reversed(tool_fixes.pending_fixes(repo, [branch], head=base)):
+        if open_ids & set(ids):
+            _git(repo, "revert", "--no-edit", sha)
+            out.append(f"撤掉旧提交 {sha[:12]}({'、'.join(ids)} 没修完,重修从干净的地方起)")
     return out
 
 
@@ -95,6 +110,7 @@ def conflicting(repo: Path, branch: str, base: str) -> list[tuple[str, list[str]
 
 
 def sync(repo: Path, rounds: Path, run_id: str, machine: str) -> tuple[int, list[str]]:
+    """把工作分支合进修的分支(模块说明 sync):返回(退出码, 要打印的几行)。"""
     rec = record(rounds, run_id)
     branch, base = rec["branch"], rec["base"]
     before = _git(repo, "rev-parse", "HEAD").stdout.strip()
@@ -122,6 +138,7 @@ def sync(repo: Path, rounds: Path, run_id: str, machine: str) -> tuple[int, list
 
 
 def push(repo: Path, rounds: Path, run_id: str) -> tuple[int, str]:
+    """把修的分支推到远端(模块说明 push):返回(退出码, 一句结果)。"""
     branch = record(rounds, run_id)["branch"]
     try:
         r = subprocess.run(["git", "-C", str(repo), "push", "--quiet", tool_fixes.REMOTE, f"{branch}:{branch}"],
