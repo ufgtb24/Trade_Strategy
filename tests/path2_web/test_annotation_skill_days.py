@@ -333,6 +333,21 @@ def test_reading_rows_and_missing_days_are_listed(env):
     assert done.missing == [("f-pc-1", D[22]), ("f-pc-1", D[23])] and not done.judged and not done.asked
 
 
+
+def test_merge_several_results():
+    """分份派的几份结果并成一份;同一天交回两次、几份版本指纹不一致都记成认不出(apply 因此一处都不写)。"""
+    a = SD.parse_result(f"## f-pc-1\n- {D[21]}：带着 | x\n<!-- @done v -->\n")
+    b = SD.parse_result(f"## f-pc-2\n- {D[22]}：不带着 | y\n<!-- @done v -->\n")
+    m = SD.merge([a, b])
+    assert m.rows == {"f-pc-1": [(D[21], "带着", "x")], "f-pc-2": [(D[22], "不带着", "y")]}
+    assert m.done == "v" and not m.problems
+    dup = SD.merge([a, SD.parse_result(f"## f-pc-1\n- {D[21]}：不带着 | z\n<!-- @done v -->\n")])
+    assert dup.problems == [f"f-pc-1 {D[21]} 交回了两次"] and dup.rows["f-pc-1"] == [(D[21], "带着", "x")]
+    mixed = SD.merge([a, SD.parse_result(f"## f-pc-2\n- {D[22]}：带着 | y\n<!-- @done w -->\n")])
+    assert mixed.done is None and "版本指纹不一致" in mixed.problems[0]
+    assert SD.merge([SD.parse_result(f"## f-pc-1\n- {D[21]}：带着 | x\n- {D[21]}：带着 | x\n")]).problems == [
+        f"f-pc-1 {D[21]} 交回了两次"]
+
 def test_days_cli(env, tmp_path, capsys, monkeypatch):
     """days.py:material 写材料、apply 照结果办、ask 手摆一道、count 打印分方向的天数。"""
     R = _round(env)
@@ -342,10 +357,10 @@ def test_days_cli(env, tmp_path, capsys, monkeypatch):
     assert cli.main(["material", str(R), "--out", str(out_file)], cfg=env.cfg) == 0
     assert "1 条反馈、3 天" in capsys.readouterr().out and "## f-pc-1" in out_file.read_text(encoding="utf-8")
     ver = app_ver(bo_only)
-    result = tmp_path / "result.md"
-    result.write_text(f"## f-pc-1\n- {D[21]}：带着 | 一样小\n- {D[22]}：不带着 | 够了\n<!-- @done {ver} -->\n",
-                      encoding="utf-8")
-    assert cli.main(["apply", str(R), str(result)], cfg=env.cfg) == 0
+    result, part = tmp_path / "result.md", tmp_path / "result.2.md"             # 分两份派、一起给
+    result.write_text(f"## f-pc-1\n- {D[21]}：带着 | 一样小\n<!-- @done {ver} -->\n", encoding="utf-8")
+    part.write_text(f"## f-pc-1\n- {D[22]}：不带着 | 够了\n<!-- @done {ver} -->\n", encoding="utf-8")
+    assert cli.main(["apply", str(R), str(result), str(part)], cfg=env.cfg) == 0
     out = capsys.readouterr().out
     assert "判了 2 天：还带毛病 1 天、不带 1 天" in out and f"要判却没交回的：f-pc-1 {D[23]}" in out
     assert cli.main(["ask", str(R), "f-pc-1", D[21]], cfg=env.cfg) == 1           # 已判过的不摆

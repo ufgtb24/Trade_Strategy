@@ -4,7 +4,7 @@ path2_web/annotation/skill_days.py 的模块说明,这里只是外壳。
 
     P=.claude/skills/annotation-round/scripts/days.py
     uv run python $P material <R> --out <材料文件> [--feedback 反馈编号…]
-    uv run python $P apply    <R> <判读结果文件>
+    uv run python $P apply    <R> <判读结果文件>…
     uv run python $P ask      <R> <反馈编号> <日期> [--rank N] [--text 补一句]
     uv run python $P count    <R>
 
@@ -13,7 +13,7 @@ path2_web/annotation/skill_days.py 的模块说明,这里只是外壳。
 - material:要判的日子(同一次形状上、他标的范围外、这一版在买、他没逐天说过、不是他的正样本日、skill 也还没判过的),
   一条反馈一块材料写进 --out(他标的那几天、原话连同挂的阶段与现象时段、引到的特征定义、两边各附 K 线上量得出的事实、
   看图命令;不放 app 的条件与门槛),打印每条反馈几天。没有要判的打印一句、不写文件。--feedback 只备这几条的。
-- apply:照逐天判读代理交回的结果办——带着 / 不带着记成 skill 判的(账本 by_session.days,理由照写),读不出的摆成
+- apply:照逐天判读代理交回的结果办(按反馈分份派的几份一起给,先并成一份)——带着 / 不带着记成 skill 判的(账本 by_session.days,理由照写),读不出的摆成
   逐天题(不带推荐),同一天已经摆着逐天题的不记不摆,问读法的列出来由你出读法题;打印判了几天(分方向)、摆了几道、要出读法题的、
   要判却没交回的、交回了却不在要判的日子里的。末行的版本指纹对不上现在的 app、有认不出的行,一处都不写,以 1 退出。
 - ask:手摆一道逐天题(这一天要在要判的日子里;原话、阶段、现象时段、特征定义照标注备齐,不带推荐)。
@@ -45,7 +45,7 @@ def _parser() -> argparse.ArgumentParser:
             p.add_argument("--out", required=True, help="材料写到哪(给逐天判读代理读)")
             p.add_argument("--feedback", nargs="+", default=[], help="只备这几条反馈的")
         if name == "apply":
-            p.add_argument("result", help="逐天判读代理交回的结果文件")
+            p.add_argument("result", nargs="+", help="逐天判读代理交回的结果文件(分份派的几份一起给)")
         if name == "ask":
             p.add_argument("fid", help="反馈编号")
             p.add_argument("date", help="问的那一天 YYYY-MM-DD")
@@ -120,7 +120,7 @@ def run(a, cfg: dict | None = None) -> int:
         made = Q.place(f.rounds_dir, pattern, q, machine=machine_name(cfg))
         print(f"摆好了：{made['id']}  {made['symbol']} {made['date']}  问 {a.fid}（不带推荐）")
         return 0
-    result = SD.parse_result(Path(a.result).read_text(encoding="utf-8"))
+    result = SD.merge([SD.parse_result(Path(x).read_text(encoding="utf-8")) for x in a.result])
     done = SD.apply(f, result, app_ver=ver, mapping_file=mapping_file, state=read["state"], history=history,
                     page=page, machine=machine_name(cfg), rnd=Path(a.round).stem, mod=None if a.mapping else mod)
     up = sum(len(d[L.UPHELD]) for d in done.judged.values())

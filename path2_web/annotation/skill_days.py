@@ -31,6 +31,7 @@ skill 以前判过的照旧(那天的形状没变,判的就还是那一回事),�
     - <日期>：读不出 | <事实>
     - <日期>：问读法 | <这条反馈说了哪两样、哪样是阶跃本身就有的>
     <!-- @done <app 版本指纹> -->
+要判的日子多时按反馈分几份、各派一个代理,交回的几份先并成一份(merge:同一天交回两次、几份的版本指纹不一致都算认不出)。
 apply 照它办:带着 / 不带着记成 skill 判的(ledger.judge,理由照写);读不出的摆成逐天题(不带推荐);同一天已经摆着
 逐天题的(它不在要判的日子里)不记不摆,列出来;问读法的不记、不摆,列给会话出一道读法题(spec §3.4「一条反馈说了两样、其中一样是阶跃本身就有的,
 问他毛病指哪样」);版本指纹对不上现在的 app(判完又改了 app)、结果里有不认识的行,一处都不写。
@@ -267,6 +268,28 @@ def parse_result(text: str) -> Result:
         cur.append((m.group(1), m.group(2), (m.group(3) or "").strip()))
     return out
 
+
+
+def merge(results: Sequence[Result]) -> Result:
+    """几份判读结果并成一份(按反馈分份派的几个代理各交一份;只有一份也过一遍):同一条反馈的同一天只能交回一次,
+    多出来的那行记进 problems;各份末行的版本指纹要一致,不一致记进 problems。"""
+    out, seen = Result(), set()
+    for r in results:
+        out.problems += r.problems
+        for fid, rows in r.rows.items():
+            dst = out.rows.setdefault(fid, [])
+            for row in rows:
+                if (fid, row[0]) in seen:
+                    out.problems.append(f"{fid} {row[0]} 交回了两次")
+                    continue
+                seen.add((fid, row[0]))
+                dst.append(row)
+    dones = {r.done for r in results}
+    if len(dones) == 1:
+        out.done = dones.pop()
+    else:
+        out.problems.append("几份结果末行的版本指纹不一致:" + "、".join(sorted(str(d) for d in dones)))
+    return out
 
 @dataclass
 class Applied:
