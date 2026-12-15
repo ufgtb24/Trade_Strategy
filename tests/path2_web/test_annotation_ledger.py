@@ -28,6 +28,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import ledger as L
 from path2_web.annotation import store
 from tests.path2_web.test_annotation_ledger_legacy import BASE as LEGACY, FEATURES
+from tests.path2_web.draft_helpers import transcript
 from tests.path2_web.test_annotation_questions import _asked, _reply
 
 HEAD = """# compare 用的 mapping(合成)
@@ -39,6 +40,11 @@ notes:
   bo: 放量突破
 """
 T1, T2, T3 = "2026-12-14T10:00:00Z", "2026-12-14T10:05:09Z", "2026-12-14T10:10:00Z"
+
+
+def _ev(quote, *places):
+    """规则一的依据(测试造的):他打的一条消息,含原话、点名这几处的日子。"""
+    return L.DayEvidence(messages=(" ".join(p.split(" ")[2] for p in places) + " " + quote,))
 
 
 @pytest.fixture
@@ -82,18 +88,18 @@ def _no_tmp_left(p: Path):
 # ───────────────────────── 一处只留一个现在的值 ─────────────────────────
 
 def test_say_twice_keeps_only_the_later_and_names_what_it_replaced(mp):
-    msg = L.say(mp, ["days f-pc-2 2025-05-08"], "upheld", "这天还算", at=T1)
+    msg = L.say(mp, ["days f-pc-2 2025-05-08"], "upheld", "这天还算", evidence=_ev("这天还算", "days f-pc-2 2025-05-08"), at=T1)
     assert "记下 days f-pc-2 2025-05-08 = upheld" in msg
     assert _sess(mp) == {"format": 2, "user": {"places": {
         "days f-pc-2 2025-05-08": {"value": "upheld", "quote": "这天还算", "at": T1}}}}
-    msg = L.say(mp, ["days f-pc-2 2025-05-08", "days f-pc-2 2025-05-09"], "cleared", "这两天不算", at=T2)
+    msg = L.say(mp, ["days f-pc-2 2025-05-08", "days f-pc-2 2025-05-09"], "cleared", "这两天不算", evidence=_ev("这两天不算", "days f-pc-2 2025-05-08", "days f-pc-2 2025-05-09"), at=T2)
     assert f"换掉了账本里 {T1} 记的 upheld「这天还算」" in msg
     places = _sess(mp)["user"]["places"]
     assert places == {"days f-pc-2 2025-05-08": {"value": "cleared", "quote": "这两天不算", "at": T2},
                       "days f-pc-2 2025-05-09": {"value": "cleared", "quote": "这两天不算", "at": T2}}
     assert L.user_verdicts(L.now(_sess(mp))) == {"f-pc-2": {"upheld": [], "cleared": ["2025-05-08", "2025-05-09"]}}
     text = mp.read_text(encoding="utf-8")
-    assert "没改" in L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这两天不算", at=T2)   # 同一句再记:不写
+    assert "没改" in L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这两天不算", evidence=_ev("这两天不算", "days f-pc-2 2025-05-08"), at=T2)   # 同一句再记:不写
     assert mp.read_text(encoding="utf-8") == text
     assert "拿掉了 days f-pc-2 2025-05-09" in L.unsay(mp, ["days f-pc-2 2025-05-09"])
     assert list(_sess(mp)["user"]["places"]) == ["days f-pc-2 2025-05-08"]
@@ -120,8 +126,8 @@ def test_bad_places_and_values_refused_and_file_untouched(mp, place, value, extr
 
 def test_a_statement_said_earlier_does_not_replace_a_later_one(mp):
     """开轮补记:先记了他 10:10 说的,再补记他 10:00 说的,账本里留 10:10 那句(他最新的一句)。"""
-    L.say(mp, ["days f-pc-2 2025-05-08"], "upheld", "这天还算", at=T3)
-    msg = L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", at=T1)
+    L.say(mp, ["days f-pc-2 2025-05-08"], "upheld", "这天还算", evidence=_ev("这天还算", "days f-pc-2 2025-05-08"), at=T3)
+    msg = L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", evidence=_ev("这天不算", "days f-pc-2 2025-05-08"), at=T1)
     assert f"账本里 {T3} 记的 upheld「这天还算」是他更晚说的,仍以它为准,这句没记" in msg
     assert _sess(mp)["user"]["places"]["days f-pc-2 2025-05-08"]["value"] == "upheld"
 
@@ -195,7 +201,7 @@ def test_user_day_replaces_the_skill_day_and_skill_does_not_judge_a_said_day(mp)
     L.judge(mp, "f-pc-2", ["2025-05-08", "2025-05-09"], "upheld")
     assert set(_sess(mp)["by_session"]["days"]["f-pc-2"]) == {"2025-05-08", "2025-05-09"}
     assert L.user_verdicts(L.now(_sess(mp))) == {}                     # skill 判的不进反馈状态
-    msg = L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", at=T1)
+    msg = L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", evidence=_ev("这天不算", "days f-pc-2 2025-05-08"), at=T1)
     assert "同一天 skill 判的 upheld 拿掉了" in msg
     assert list(_sess(mp)["by_session"]["days"]["f-pc-2"]) == ["2025-05-09"]
     with pytest.raises(L.LedgerError, match="他亲口判过"):
@@ -378,7 +384,8 @@ def test_mapping_reads_the_new_format_and_reports_bad_shapes(tmp_path):
     p.write_text("pattern: p\nreference: bo\nfeatures: {}\n", encoding="utf-8")
     mod = type("M", (), {"__file__": str(d / "dag_spec.py"), "__name__": "x.app.dag_spec",
                          "PATTERN_DAG": bo_only.PATTERN_DAG})
-    L.say(p, ["days f-pc-1 2025-01-02"], "upheld", "还算", at=T1, mod=mod)
+    L.say(p, ["days f-pc-1 2025-01-02"], "upheld", "这天还算", evidence=_ev("这天还算", "days f-pc-1 2025-01-02"), at=T1,
+          mod=mod)
     L.set_tag(p, "f-pc-1", "unhandled", mod=mod)
     m = mapping_mod._read_one("app", mod)
     assert m["session_problem"] is None and m["session"]["format"] == 2
@@ -419,8 +426,12 @@ def test_cli_writes_refuses_and_shows(mp, old, tmp_path, capsys):
         '{"schema": 1, "id": "q-pc-1", "pattern": "p", "type": "buy", "created": "2026-12-14T10:00:00Z", '
         '"machine": "pc", "rank": 1, "symbol": "AAPL", "date": "2024-03-08", "unannotated": false}', encoding="utf-8")
     base = ["p", "--mapping", str(mp), "--rounds-dir", str(rounds)]
+    talk = transcript(tmp_path / "talk.jsonl", [("2026-12-14", "QBTS 05-08、05-09 这两天不算")])
     assert cli.main([*base, "say", "days", "f-pc-2", "2025-05-08", "2025-05-09", "--value", "cleared",
-                     "--quote", "这两天不算", "--at", T1], cfg=cfg) == 0
+                     "--quote", "这两天不算", "--at", T1], cfg=cfg) == 1      # 规则一:没给依据
+    assert "要给依据" in capsys.readouterr().out
+    assert cli.main([*base, "say", "days", "f-pc-2", "2025-05-08", "2025-05-09", "--value", "cleared",
+                     "--quote", "这两天不算", "--at", T1, "--transcript", str(talk)], cfg=cfg) == 0
     out = capsys.readouterr().out
     assert "记下 days f-pc-2 2025-05-08 = cleared" in out and out.rstrip().endswith(cli.REREAD)
     assert cli.main([*base, "say", "answer", "q-pc-1", "--value", "maybe", "--quote", "x"], cfg=cfg) == 1
@@ -442,8 +453,8 @@ def test_cli_writes_refuses_and_shows(mp, old, tmp_path, capsys):
 
 def test_unsay_the_last_place_keeps_the_session_writable(mp):
     """拿掉最后一处、会话段只剩 format 时仍写成块状,下一次照样写得进(票 13 改回时会走到这一步)。"""
-    L.say(mp, ["days f-pc-2 2025-05-09"], "cleared", "这天不算", at=T1)
+    L.say(mp, ["days f-pc-2 2025-05-09"], "cleared", "这天不算", evidence=_ev("这天不算", "days f-pc-2 2025-05-09"), at=T1)
     L.unsay(mp, ["days f-pc-2 2025-05-09"])
     assert "session:\n  format: 2\n" in mp.read_text(encoding="utf-8")
-    L.say(mp, ["days f-pc-2 2025-05-09"], "upheld", "还算", at=T1)
+    L.say(mp, ["days f-pc-2 2025-05-09"], "upheld", "这天还算", evidence=_ev("这天还算", "days f-pc-2 2025-05-09"), at=T1)
     assert _sess(mp)["user"]["places"]["days f-pc-2 2025-05-09"]["value"] == "upheld"

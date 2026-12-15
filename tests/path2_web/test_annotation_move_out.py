@@ -37,6 +37,11 @@ SCRIPTS = REPO / ".claude" / "skills" / "annotation-round" / "scripts"
 CHART = {"symbol": "AAA", "date": DAY}
 
 
+
+def _ev(quote, *places):
+    """规则一的依据(测试造的):他打的一条消息,含原话、点名这几处的日子。"""
+    return L.DayEvidence(messages=(" ".join(p.split(" ")[2] for p in places) + " " + quote,))
+
 def _script(name: str):
     spec = importlib.util.spec_from_file_location(f"_ar_{name}", SCRIPTS / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
@@ -315,7 +320,7 @@ def test_a_returned_chart_lands_by_doing_it(env, how):
         RA.write(_rounds(env), P, {"round": R2.stem, "kind": "remark", "text": "这一天这一版照你的话判过了", **CHART}, f,
                  machine="pc")
     elif how == "said_day":
-        L.say(_mfile(), [f"days f-pc-1 {DAY}"], "upheld", "这天还算")
+        L.say(_mfile(), [f"days f-pc-1 {DAY}"], "upheld", "这天还算", evidence=_ev("这天还算", f"days f-pc-1 {DAY}"))
     else:
         L.judge(_mfile(), "f-pc-1", [DAY], "cleared")
     assert not _has(_check(env, R2).problems, "还没有着落")

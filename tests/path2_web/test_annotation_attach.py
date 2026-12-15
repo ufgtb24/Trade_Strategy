@@ -28,6 +28,7 @@ from path2_web.annotation import attach as A
 from path2_web.annotation import ledger as L
 from path2_web.annotation import store
 from path2_web.annotation import tool_bugs as T
+from tests.path2_web.draft_helpers import transcript
 from tests.path2_web.test_annotation_store import _delete, _feature, _feedback, _op, _rev
 
 UTC = dt.timezone.utc
@@ -38,6 +39,11 @@ FEATURES = [{"id": "w-pc-1", "name": "放量"}, {"id": "w-pc-2", "name": "平台
 HISTORY = {"套利空间过大": ["w-pc-4"]}
 MAPPING = "pattern: new_step\nreference: step\nfeatures: {}\n"
 
+
+
+def _ev(quote, *places):
+    """规则一的依据(测试造的):他打的一条消息,含原话、点名这几处的日子。"""
+    return L.DayEvidence(messages=(" ".join(p.split(" ")[2] for p in places) + " " + quote,))
 
 def _ids(items) -> list:
     return [e.ref for e in items]
@@ -130,8 +136,8 @@ def test_scope_holds_only_current_sentences(tmp_path):
                              _delete("feedback", "f-pc-6", _rev(cfg, "feedback", "f-pc-6"))], now=_at(11))
     mp = tmp_path / "mapping.yaml"
     mp.write_text(MAPPING, encoding="utf-8")
-    L.say(mp, ["days f-pc-5 2024-03-08"], "upheld", "这天还算派发", at="2026-12-14T09:00:00Z")
-    L.say(mp, ["days f-pc-5 2024-03-08"], "cleared", "这天不算派发", at="2026-12-14T09:30:00Z")
+    L.say(mp, ["days f-pc-5 2024-03-08"], "upheld", "这天还算派发", evidence=_ev("这天还算派发", "days f-pc-5 2024-03-08"), at="2026-12-14T09:00:00Z")
+    L.say(mp, ["days f-pc-5 2024-03-08"], "cleared", "这天不算派发", evidence=_ev("这天不算派发", "days f-pc-5 2024-03-08"), at="2026-12-14T09:30:00Z")
     L.add_todo(mp, "下一轮看派发", "派发下一轮再说", "next", at="2026-12-14T09:00:00Z")
     L.add_todo(mp, "派发的例图补一张", "派发补一张图", "next", at="2026-12-14T09:01:00Z")
     L.remove_todo(mp, "t-1")
@@ -158,10 +164,10 @@ def test_said_places_attach_by_recorded_features_quote_and_object(tmp_path):
     """账本一处的值挂在哪:会话记下的 features;原话点名的;对象那条反馈原话点名的;都没有的进 pattern 的范围。"""
     mp = tmp_path / "mapping.yaml"
     mp.write_text(MAPPING, encoding="utf-8")
-    L.say(mp, ["days f-pc-7 2024-03-08"], "cleared", "这两天不算", features=["w-pc-4"], at="2026-12-14T09:00:00Z")
-    L.say(mp, ["days f-pc-8 2024-03-08"], "cleared", "放量其实够了", at="2026-12-14T09:00:00Z")
-    L.say(mp, ["days f-pc-5 2024-03-08"], "cleared", "这天不算", at="2026-12-14T09:00:00Z")
-    L.say(mp, ["days f-pc-6 2024-03-08"], "cleared", "这天不算", at="2026-12-14T09:00:00Z")
+    L.say(mp, ["days f-pc-7 2024-03-08"], "cleared", "这两天不算", evidence=_ev("这两天不算", "days f-pc-7 2024-03-08"), features=["w-pc-4"], at="2026-12-14T09:00:00Z")
+    L.say(mp, ["days f-pc-8 2024-03-08"], "cleared", "放量其实够了", evidence=_ev("放量其实够了", "days f-pc-8 2024-03-08"), at="2026-12-14T09:00:00Z")
+    L.say(mp, ["days f-pc-5 2024-03-08"], "cleared", "这天不算", evidence=_ev("这天不算", "days f-pc-5 2024-03-08"), at="2026-12-14T09:00:00Z")
+    L.say(mp, ["days f-pc-6 2024-03-08"], "cleared", "这天不算", evidence=_ev("这天不算", "days f-pc-6 2024-03-08"), at="2026-12-14T09:00:00Z")
     led = L.load(mp)
     state = _state(_fb("f-pc-5", "机构已经派发获利"), _fb("f-pc-6", "相对成交量不够大"),
                    _fb("f-pc-7", "相对成交量不够大"), _fb("f-pc-8", "量不够"))
@@ -209,14 +215,17 @@ def test_ledger_place_features_are_checked(tmp_path):
     """一处的值可带 features:写进去、读得出;写法不对拒写、文件不动;形状检查报。"""
     mp = tmp_path / "mapping.yaml"
     mp.write_text(MAPPING, encoding="utf-8")
-    L.say(mp, ["days f-pc-5 2024-03-08"], "cleared", "不算", features=["w-pc-3"], at="2026-12-14T09:00:00Z")
+    L.say(mp, ["days f-pc-5 2024-03-08"], "cleared", "这天不算", evidence=_ev("这天不算", "days f-pc-5 2024-03-08"),
+          features=["w-pc-3"], at="2026-12-14T09:00:00Z")
     raw = yaml.safe_load(mp.read_text(encoding="utf-8"))["session"]
     assert raw["user"]["places"]["days f-pc-5 2024-03-08"]["features"] == ["w-pc-3"]
     before = mp.read_bytes()
     with pytest.raises(L.LedgerError):
-        L.say(mp, ["days f-pc-5 2024-03-09"], "cleared", "不算", features=["派发"])
+        L.say(mp, ["days f-pc-5 2024-03-09"], "cleared", "这天不算", evidence=_ev("这天不算", "days f-pc-5 2024-03-09"),
+              features=["派发"])
     with pytest.raises(L.LedgerError):
-        L.say(mp, ["days f-pc-5 2024-03-09"], "cleared", "不算", features=["w-pc-3", "w-pc-3"])
+        L.say(mp, ["days f-pc-5 2024-03-09"], "cleared", "这天不算", evidence=_ev("这天不算", "days f-pc-5 2024-03-09"),
+              features=["w-pc-3", "w-pc-3"])
     assert mp.read_bytes() == before
     raw["user"]["places"]["days f-pc-5 2024-03-08"]["features"] = []
     assert L.shape_problems(raw)
@@ -228,17 +237,19 @@ def test_ledger_features_survive_resay_and_revert(tmp_path):
     mp = tmp_path / "mapping.yaml"
     mp.write_text(MAPPING, encoding="utf-8")
     key = "days f-pc-5 2024-03-08"
-    L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"])
-    L.say(mp, [key], "cleared", "误盖的新话", at="2026-12-14T10:00:00Z")
+    L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"], evidence=_ev("原来那句", key))
+    L.say(mp, [key], "cleared", "误盖的新话", at="2026-12-14T10:00:00Z", evidence=_ev("误盖的新话", key))
 
     def place():
         return yaml.safe_load(mp.read_text(encoding="utf-8"))["session"]["user"]["places"].get(key)
 
     assert place()["features"] == ["w-pc-3"] and place()["value"] == "cleared"
-    assert "没记" in L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"])
+    assert "没记" in L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"],
+          evidence=_ev("原来那句", key))
     msg = L.unsay(mp, [key])
     assert "原来 cleared「误盖的新话」,他 2026-12-14T10:00:00Z 说的,挂在 w-pc-3" in msg
-    L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"])
+    L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"],
+          evidence=_ev("原来那句", key))
     assert place() == {"value": "upheld", "quote": "原来那句", "at": "2026-12-14T09:00:00Z", "features": ["w-pc-3"]}
 
 
@@ -259,7 +270,8 @@ def setup(tmp_path):
                              _feedback("f-pc-5", "2024-03-08", note="机构已经派发获利")], now=_at(10))
     mp = tmp_path / "mapping.yaml"
     mp.write_text(MAPPING, encoding="utf-8")
-    L.say(mp, ["days f-pc-5 2024-03-08"], "cleared", "这天不算派发", at="2026-12-14T09:00:00Z")
+    L.say(mp, ["days f-pc-5 2024-03-08"], "cleared", "这天不算派发", evidence=_ev("这天不算派发", "days f-pc-5 2024-03-08"),
+          at="2026-12-14T09:00:00Z")
     rounds = tmp_path / "rounds"
     rounds.mkdir()
     base = ["new_step", "--mapping", str(mp), "--rounds-dir", str(rounds)]
@@ -321,8 +333,10 @@ def test_ledger_cli_say_records_judged_feature(setup, tmp_path, capsys):
     ledger_cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ledger_cli)
     mp = base[2]
+    talk = transcript(tmp_path / "talk.jsonl", [("2026-12-14", "2024-03-11 这天也不算")])
     assert ledger_cli.main(["new_step", "--mapping", mp, "say", "days", "f-pc-5", "2024-03-11", "--value", "cleared",
-                            "--quote", "这天也不算", "--feature", "放量", "--at", "2026-12-14T09:10:00Z"], cfg=cfg) == 0
+                            "--quote", "这天也不算", "--feature", "放量", "--at", "2026-12-14T09:10:00Z",
+                            "--transcript", str(talk)], cfg=cfg) == 0
     raw = yaml.safe_load(Path(mp).read_text(encoding="utf-8"))["session"]
     assert raw["user"]["places"]["days f-pc-5 2024-03-11"]["features"] == ["w-pc-1"]
     capsys.readouterr()

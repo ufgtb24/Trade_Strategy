@@ -944,8 +944,8 @@ def build_router(*, registry, config_path, get_config, set_config,
         当前 app = 写了这个 pattern、没有问题的那个 mapping 的 app;找不到(没有、几个 app 都写了、mapping 有问题,
         含没写基准 node reference、或它指向不存在的 node)→ {app: null, app_ver: null, items: [], reason: 原因}。
         整族反馈按 mapping 声明的基准 node 判(交给 app_buys 取基准 event),用户的逐天判断取 mapping 会话段里他说的
-        逐天(path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答取晚的;skill 判的
-        不算;会话段写坏了当没有),用户自己的正样本日取同一份现读的标注里这个 pattern 在这只股票上的正样本
+        逐天(path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答、他在页面上
+        对某一天点的取晚的;skill 判的不算进它,另由 ledger.skill_days 取、只在日子里单列;会话段写坏了当没有),用户自己的正样本日取同一份现读的标注里这个 pattern 在这只股票上的正样本
         (judgment 为 pos)的样本日(只取当天;样本删掉或挪走,下次请求就不再算),认同一次形状时并上同一份标注里
         这只股票上这个 pattern 的切法记录(match.pattern_cuts),判法见 match.feedback_check。
         返回 {app, app_ver, items: [{id, status, tag, red, reason, reason_bi, days}], cuts: [{id, symbol, check, reason}],
@@ -957,9 +957,11 @@ def build_router(*, registry, config_path, get_config, set_config,
         - tag:页面上要挂的原因标签(match.shown_tag):mapping 会话段原因标签里这条的标签,只在 app 还在买、或
           基准 node 对不上而会话挂了标签(认法变了、毛病还在)时给,其余为 null(会话段写坏了也当没有);
         - red:画不画朱红(match.is_red,只在这里判一次,前端照着画、照着排);
-        - days:feedback_check 按天拆开的买点日 {in_range, upheld, unjudged, cleared, pos_sample}(悬停照它写来由;
-          pos_sample 是同一次形状上范围外在买、用户还没评、又正好是他正样本日的日子,当他已判「不算」,键名见
-          match.POS_SAMPLE);读不到行情时为 null;
+        - days:feedback_check 按天拆开的买点日 {in_range, upheld, unjudged, cleared, pos_sample, skill_upheld,
+          skill_cleared}(悬停照它写来由;pos_sample 是同一次形状上范围外在买、用户还没评、又正好是他正样本日的日子,
+          当他已判「不算」,键名见 match.POS_SAMPLE;skill_upheld / skill_cleared 是 skill 判过还带 / 不带毛病、他还没
+          亲口评过的日子,从 unjudged 里拆出来单列,不改状态,取自账本 by_session.days(ledger.skill_days),键名见
+          match.SKILL_UPHELD);读不到行情时为 null;
         - items 已按侧栏的顺序排好:朱红在前,其次是 unjudged 的和不买了却还挂着原因标签的,其余在后;
           同档按股票、start、end、编号;
         - cuts:这个 pattern 的每份切法记录(不论挂没挂反馈)在当前 app 下的每版核对事实,按股票、再按重放结果里的
@@ -985,6 +987,7 @@ def build_router(*, registry, config_path, get_config, set_config,
             raise _annotation_failure(e) from None
         state = read["state"]
         tags, verdicts = annotation_ledger.status_inputs(m["session"], read, pattern)
+        skill = annotation_ledger.skill_days(m["session"])
         fbs = [(c["symbol"], fb) for c in state["charts"] for fb in c.get("feedback", [])
                if fb["pattern"] == pattern and annotation_store.own_feedback(fb)]
         pos_days = {c["symbol"]: {s["date"] for s in c["samples"]
@@ -1008,7 +1011,8 @@ def build_router(*, registry, config_path, get_config, set_config,
                 else:
                     status, days = annotation_match.feedback_check(fb, buys, verdicts.get(fb["id"]),
                                                                    pos_days=pos_days.get(symbol),
-                                                                   cuts=cuts.get(symbol))
+                                                                   cuts=cuts.get(symbol),
+                                                                   skill=skill.get(fb["id"], {}))
                     why = why_bi = None
                 red = annotation_match.is_red(status, tags.get(fb["id"]))
                 shown = annotation_match.shown_status(status)

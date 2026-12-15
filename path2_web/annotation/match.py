@@ -30,6 +30,12 @@ K 线。只比日期,不认是哪种走势。一天、一段的反馈没带 refe
 upheld 的日子是用户说「还算」(这天 app 在买就还算这条的错),cleared 是「不算」(这天不计)。判法只比日期、
 减掉记录里的日子,不认是哪种走势;逐天判断只从会话账本来,这里不替用户判。
 
+skill 判的逐天(skill,账本 by_session.days 里这条反馈的那一项,{upheld, cleared},path2_web/annotation/ledger.py 的
+skill_days;spec §3.4、§2.6):同一次形状上、范围外、用户还没评过、又不是他正样本日的日子,skill 拿他标的那天比着判过
+的,不归用户的三种,从「还没评」里拆出来单列成 skill_upheld(skill 判这天还带毛病)/ skill_cleared(skill 判不带)。
+状态、朱红与收进来的 hit 一概不变:skill 判的日子对状态来说照旧是用户还没评的(状态 unjudged、浅黄),不朱红,也不算
+改好了——skill 判「不带」不会把一条反馈悄悄关掉。用户说过的、正样本日盖过 skill 判的(那天照用户的、照正样本日算)。
+
 用户自己的正样本日(pos_days,这只股票上、这个 pattern 的正样本的样本日,只取当天):范围外、同一次形状上、
 用户还没评的日子正好是正样本日的,当他已判「不算」,归 POS_SAMPLE 一组(不计,只给悬停写来由)。它不写账本,
 由调用方每次从标注现取现传,样本删掉或挪走那天就自动回到还没评;范围里的日子、用户说过「还算」或「不算」的
@@ -63,6 +69,9 @@ FEEDBACK_TARGETS = ("point", "family", "range")
 # feedback_check 按天拆开的买点日里「用户自己的正样本日」那一组的键(状态接口原样带给前端,悬停照它写)。
 # 暂定名,待用户认;改名时前端 types.ts 的 FeedbackDays、render/feedbackStrip.ts 的 feedbackDaysLines 一起改。
 POS_SAMPLE = "pos_sample"
+# feedback_check 按天拆开的买点日里 skill 判的两组的键(spec D18 候选名,上线前给用户过目;状态接口原样带给前端,
+# 前端 types.ts 的 FeedbackDays、render/feedbackStrip.ts 的 feedbackDaysLines 照它写)。
+SKILL_UPHELD, SKILL_CLEARED = "skill_upheld", "skill_cleared"
 
 
 def _overlaps(a: Sequence, b: Sequence) -> bool:
@@ -145,7 +154,8 @@ def feedback_hits(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
 
 def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
                    pos_days: Optional[Iterable[str]] = None,
-                   cuts: Optional[Iterable[Mapping]] = None) -> tuple[str, dict]:
+                   cuts: Optional[Iterable[Mapping]] = None,
+                   skill: Optional[Mapping] = None) -> tuple[str, dict]:
     """一条反馈在当前 app 下的状态,连同按天拆开的买点日。
 
     参数:fb 是重放出的反馈记录(用到 target、start、end、reference);buys 是这只股票上
@@ -153,8 +163,9 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
     反馈的逐天判断(mapping 会话段 verdicts[反馈编号],{upheld: [日期], cleared: [日期]};没有记录传 None);
     pos_days 是这只股票上、这个 pattern 的用户正样本的样本日(只取当天;不传或 None 当没有,结果与不带它时
     逐字相同,只多一个空的 POS_SAMPLE 组);cuts 是这只股票上、这个 pattern 的切法记录(pattern_cuts 的一只股票
-    那份;不传或 None 当没有,结果与不带它时逐字相同)。下面说的「存下的起止」都已并上这一次形状上用户对基准
-    node 的切法(reference_spans_with_cuts,模块说明「认同一次形状时并上……」)。
+    那份;不传或 None 当没有,结果与不带它时逐字相同);skill 是 skill 判的这条反馈的逐天({upheld, cleared};不传或
+    None 时结果与不带它时逐字相同,给了(哪怕为空)日子里多 SKILL_UPHELD、SKILL_CLEARED 两组)。下面说的「存下的
+    起止」都已并上这一次形状上用户对基准 node 的切法(reference_spans_with_cuts,模块说明「认同一次形状时并上……」)。
 
     返回 (状态, 日子)。日子是当前 app 在买的日子,按用途拆成五组(各自升序、互不重叠):
     - in_range:[start, end] 里在买、用户没说「不算」的(范围里是正样本日的照旧在这里:那是用户自己的两句话
@@ -165,11 +176,13 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
     - cleared:本该计进上面几组、但用户说「不算」的(只给悬停写来由,不计;同一天两样都记了时「不算」优先,
       mapping 的形状检查本来就不让这样记);
     - POS_SAMPLE:同一次形状上范围外在买、用户还没评过、正好是正样本日的(当用户已判「不算」:不计,只给悬停
-      写来由「这天是你的正样本」)。
+      写来由「这天是你的正样本」);
+    - SKILL_UPHELD / SKILL_CLEARED(给了 skill 才有):本该在 unjudged 里、skill 判过还带 / 不带毛病的(模块说明
+      「skill 判的逐天」:从 unjudged 里拆出来单列,对状态来说仍算 unjudged)。
 
     状态('matched' 朱红 / 'unjudged' 还没评 / 'unmatched' 常色 / 'lost' 第三态),几档同时有时取最重的:
     1. in_range 或 upheld 有日子 → matched;
-    2. unjudged 有日子 → unjudged;
+    2. unjudged(连同 skill 判的两组)有日子 → unjudged;
     3. point / range 没存 reference(补存之前写下的)→ unmatched:只按范围判,不进第三态;
     4. 其余(整族反馈,和存了 reference 的一天、一段,一个规矩):认不了存下的起止(整族反馈没存 reference、或存的
        基准 node 不是 mapping 现在声明的)→ lost;存下的至少一段,当前 app 有与它共用 K 线的基准 event(不论档位、
@@ -189,14 +202,18 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
     upheld_out = {d for d in buys.buy_days if d in upheld} - in_range     # 范围外在买、用户说还算的
     shape_out = {d for i in same_shape_hits(fb, buys, cuts) for d in buys.hits[i].buy_days} - in_range   # 同一次形状在范围外买的
     open_days = shape_out - upheld - cleared                               # 同一次形状上用户还没评的
+    s_up, s_cl = (set((skill or {}).get(VERDICT_UPHELD) or ()), set((skill or {}).get(VERDICT_CLEARED) or ()))
     days = {"in_range": sorted(in_range - cleared),
             "upheld": sorted(upheld_out - cleared),
-            "unjudged": sorted(open_days - pos),
+            "unjudged": sorted(open_days - pos - s_up - s_cl),
             "cleared": sorted((in_range | upheld_out | shape_out) & cleared),
             POS_SAMPLE: sorted(open_days & pos)}
+    if skill is not None:
+        days[SKILL_UPHELD] = sorted((open_days - pos) & s_up)
+        days[SKILL_CLEARED] = sorted((open_days - pos) & s_cl - s_up)
     if days["in_range"] or days["upheld"]:
         return "matched", days
-    if days["unjudged"]:
+    if days["unjudged"] or days.get(SKILL_UPHELD) or days.get(SKILL_CLEARED):
         return "unjudged", days
     if target != "family" and not fb.get("reference"):
         return "unmatched", days
@@ -208,10 +225,11 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
 
 def feedback_status(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
                     pos_days: Optional[Iterable[str]] = None,
-                    cuts: Optional[Iterable[Mapping]] = None) -> str:
+                    cuts: Optional[Iterable[Mapping]] = None,
+                    skill: Optional[Mapping] = None) -> str:
     """一条反馈在当前 app 下的状态(feedback_check 的状态那一半):'matched' / 'unjudged' / 'unmatched' / 'lost'。
-    pos_days、cuts 同 feedback_check。"""
-    return feedback_check(fb, buys, verdict, pos_days=pos_days, cuts=cuts)[0]
+    pos_days、cuts、skill 同 feedback_check(skill 不改状态,只拆日子)。"""
+    return feedback_check(fb, buys, verdict, pos_days=pos_days, cuts=cuts, skill=skill)[0]
 
 
 def shown_status(status: Optional[str]) -> Optional[str]:
