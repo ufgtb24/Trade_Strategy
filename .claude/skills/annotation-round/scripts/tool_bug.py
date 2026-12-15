@@ -3,8 +3,6 @@
 
     P=.claude/skills/annotation-round/scripts/tool_bug.py
     uv run python $P said  --round R --step S --quote 他的原话 [--quote …] [--cost C] [--category K]
-    uv run python $P moved --round R --step S --place 那一处 --reason 为什么挪 (--quote 原话 | --error 报错)…
-                           [--cost C] [--category K]
     uv run python $P spotted --round R --step S --transcript 对话记录.jsonl [--transcript …]
                            (--quote 原话 | --error 报错)… --cost 让他多花了什么 [--category K]
     uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--tier 档] [--category K]
@@ -13,7 +11,8 @@
     uv run python $P effective <编号> [--branch B]
     uv run python $P find-quote --transcript 对话记录.jsonl … (--quote 原话 | --error 报错)
 
-- said:annotation-round 记他说的,照字面、不核原话。moved:annotation-round 记它挪出这一轮的那一处。
+- said:annotation-round 记他说的,照字面、不核原话。挪出这一轮的那一处不在这里记:用 move_out.py(同时贴页面上的
+  旁注、认第二次,path2_web/annotation/move_out.py)。
 - spotted:找毛病代理记的,过凭据关——每段 --quote 要在 --transcript 的他打的字里逐字找到,每段 --error 要在工具
   输出里逐字找到,还要有 --cost;不过就一条也不写。
 - 第四种来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
@@ -56,11 +55,6 @@ def _parser() -> argparse.ArgumentParser:
     p = sub.add_parser("said", parents=[common], help="记他说的(照字面)")
     add_where_args(p)
     p.add_argument("--quote", action="append", default=[], required=True, help="他的原话(可给几次)")
-    p = sub.add_parser("moved", parents=[common], help="记挪出这一轮的那一处")
-    add_where_args(p)
-    add_text_args(p)
-    p.add_argument("--place", required=True, help="那一处的键")
-    p.add_argument("--reason", required=True, help="为什么挪")
     p = sub.add_parser("spotted", parents=[common], help="记找毛病代理找出来的(过凭据关)")
     add_where_args(p)
     add_text_args(p)
@@ -105,9 +99,6 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     if a.cmd == "said":
         e = tb.record_said(rounds, rnd=a.round, step=a.step, quotes=a.quote, machine=machine, cost=a.cost,
                            category=a.category)
-    elif a.cmd == "moved":
-        e = tb.record_moved_out(rounds, rnd=a.round, step=a.step, place=a.place, reason=a.reason, machine=machine,
-                                quotes=a.quote, errors=a.error, cost=a.cost, category=a.category)
     elif a.cmd == "spotted":
         e = tb.record_spotted(rounds, rnd=a.round, step=a.step, transcripts=[Path(t) for t in a.transcript],
                             cost=a.cost, machine=machine, quotes=a.quote, errors=a.error, category=a.category)
@@ -182,7 +173,7 @@ def main(argv=None) -> int:
     from path2_web.annotation import tool_bugs as tb
     from path2_web.config import load_config, machine_name
     a = _parser().parse_args(argv)
-    verb = {"said": "没记", "moved": "没记", "spotted": "没记", "update": "没改"}.get(a.cmd, "读不出")
+    verb = {"said": "没记", "spotted": "没记", "update": "没改"}.get(a.cmd, "读不出")
     try:
         rounds = Path(a.rounds_dir) if a.rounds_dir else tb.rounds_dir_of(tb.main_checkout(here.parent))
 

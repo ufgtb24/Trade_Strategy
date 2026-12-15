@@ -57,7 +57,8 @@ status_line 是给续跑的一行事实。他不碰 git。
 开头说明(brief)
 ---------------
 读毛病记录里修的模块写的那一句话与档,拼成给他看的一小段白话(从短,spec D7):
-- 修好了、待合的:他上次指出的(said)、上一轮挪到下一轮的(moved_out)、开轮时数出来的(counted)各一行;档为 notice
+- 修好了、待合的:他上次指出的(said)、上一轮挪到下一轮的(moved_out 里挪出去了的;没挪的照带不带 deferral 说成
+  「又出了毛病、改成问你的那一处」「当时绕过去照常做了的那一处」,_lead)、开轮时数出来的(counted)各一行;档为 notice
   (会动他已有东西)的单列一段,summary 里写会变什么、带改前改后的例子;找毛病代理找的(spotted)、档为 direct 的合成
   一句「另修了 N 处内部问题」。带编号的行他可以说「第 N 条不要」。
 - 要他定的(asked):每条一行题,选项固定「做 / 先不做」、推荐做(修的模块只把它想修、却不能自己定的改成问他)。
@@ -69,8 +70,9 @@ status_line 是给续跑的一行事实。他不碰 git。
   还在修」,修好了下次开轮再说,这一轮照旧版走。
 - declined 的不在说明里(他自己说的);已生效的不再说。
 整段过内部词检查(path2_web/annotation/internal_words.py,pattern 名与 node 名放过);毛病编号、说明编号只出现在给
-会话看的对照里。查到内部词的那一条是修的模块写错了,不进这一次说明(Brief.unclean),会话照「工具出毛病时」把它挪出去、
-记一条毛病,其余照常发——会话不替修的模块改它写的话(spec §5.4:修什么、怎么修全在修的模块里)。缺一句话的:他说的
+会话看的对照里。查到内部词的那一条是修的模块写错了,不进这一次说明(Brief.unclean;这就是把它挪出这一次),由这里
+记一条毛病(来源 counted,键「开头说明里的一句 <毛病编号>」,还没修完时不重记),其余照常发——会话不替修的模块改它写
+的话(spec §5.4:修什么、怎么修全在修的模块里)。这时没有开着的轮,挪出去的命令(move_out.py)用不上。缺一句话的:他说的
 用他的原话兜底,其余的待合并进「内部问题」,notice / asked 缺一句话的不进(没法告诉他会变什么、问什么),报给会话。
 
 说明记录(.brief)
@@ -116,6 +118,8 @@ FETCH_TIMEOUT = 60
 _EACH, _NOTICE, _INNER = "each", "notice", "inner"      # 说明里分到哪一段:单列一行 / 会动他东西的 / 合成一句内部问题
 _SOURCE_LEAD = {tool_bugs.SAID: "你上次指出的", tool_bugs.MOVED_OUT: "上一轮挪到下一轮的那一处",
                 tool_bugs.COUNTED: "开轮时数出来的"}
+_DEFERRAL_LEAD = "又出了毛病、改成问你的那一处"          # moved_out 里没挪、带 deferral 的
+_WORKED_AROUND_LEAD = "当时绕过去照常做了的那一处"        # moved_out 里没挪、不带 deferral 的
 _ROUND_RE = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*\.json")
 _BRIEF_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _BATCH_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}}\.\d{{3}}Z)-[1-9]\d*")
@@ -305,8 +309,10 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
         out_ids = {b for b, _ in unclean}
         listed = [x for x in listed if x.entry["id"] not in out_ids]
         lines += [f"没进说明:{b} 给他看的那句{why}" for b, why in unclean]
-        lines.append("这是修的模块写错了:照「工具出毛病时」把它挪出这一次(那一处写「开头说明里的一句 <编号>」),"
-                     "其余照常发;它留到修好那句之后的说明再说")
+        for b, why in unclean:
+            tool_bugs.record_counted(rounds_dir, rnd=f"{pattern}/开轮前", step="开头说明", place=f"开头说明里的一句 {b}",
+                                     text=f"修的模块写给他看的那句{why}", machine=machine, now=now)
+        lines.append("这是修的模块写错了:已从这一次说明里拿掉、记成一条毛病,其余照常发;它留到修好那句之后的说明再说")
     new_tainted = [t for t in tainted if not set(t.batches) <= told_batches]
     mentioned = {x.entry["id"] for x in listed if x.kind == tool_bugs.UNFIXABLE}
     still = fixing + len([e for e in tool_bugs.open_entries(entries.values()) if e["id"] not in mentioned])
@@ -344,7 +350,7 @@ def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple
         return f"{numbered[x.entry['id']]}. {words}"
 
     def lead(x: _Listed) -> str:
-        return _SOURCE_LEAD[x.entry["source"]]
+        return _lead(x.entry)
 
     each, notice, inner = (group.get((tool_bugs.FIXED, k), []) for k in (_EACH, _NOTICE, _INNER))
     out: list[str] = []
@@ -407,12 +413,19 @@ def _summary(e: dict) -> str:
     return ""
 
 
+def _lead(e: dict) -> str:
+    """说明里一行的开头:按来源说出处;来源 moved_out 的再看这一处挪出去没有(tool_bugs 模块说明「moved_out」)。"""
+    if e["source"] == tool_bugs.MOVED_OUT and not e["moved_out"]:
+        return _DEFERRAL_LEAD if e.get("deferral") else _WORKED_AROUND_LEAD
+    return _SOURCE_LEAD[e["source"]]
+
+
 def _state(e: dict) -> str:
     return e["history"][-1]["at"]
 
 
 def _order(e: dict):
-    """说明里的先后:他说的、挪出去的、数出来的、代理找的,同一种按编号。"""
+    """说明里的先后:他说的、挪出去的(连同没挪的那两种)、数出来的、代理找的,同一种按编号。"""
     return (tool_bugs.SOURCES.index(e["source"]) if e["source"] in tool_bugs.SOURCES else 9, e["id"])
 
 

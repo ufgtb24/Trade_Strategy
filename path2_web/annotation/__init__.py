@@ -24,6 +24,8 @@
 - tool_bugs:毛病记录——标注工具本身的毛病,所有 pattern 共用一份,放在主目录轮次目录里随 Syncthing 同步;三种来源
   (他说的、挪出这一轮的、找毛病代理找出来的,后者过凭据关)、状态、「已生效」按分支上带编号的提交认。命令行外壳是
   annotation-round skill 的 tool_bug.py。
+- move_out:挪出去——工具出毛病时把受影响的那一处挪出这一轮(记一条毛病、页面上贴旁注、认第二次改成问他一题),或
+  这一轮提前结束;交还前的检查(backlog)核回来的那一处有没有着落。命令行外壳是 annotation-round skill 的 move_out.py。
 - tool_fixes:修好的工具修改怎样生效、怎样撤——开轮时给他看的一小段说明、他回「好」后按毛病编号 cherry-pick 进主目录
   当前检出的分支(他说不要的不合)、他说不对的单条反向提交;只在没有开着的轮时合、撤,要碰的文件不干净就不合。命令行
   外壳是 annotation-round skill 的 tool_fixes.py。

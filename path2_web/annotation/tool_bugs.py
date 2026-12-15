@@ -10,13 +10,17 @@
 
 四种来源(source)
 - said:他说的——照字面记,不核原话(他就是原话的出处);修的时候排在前面(open_entries)。
-- moved_out:annotation-round 把一处挪出这一轮——带那一处的键(place,同一处第二次被挪出去时按它认)和
-  为什么挪(reason)。
+- moved_out:annotation-round 把一处挪出这一轮——带那一处的键(place)和为什么挪(reason)。只经 move_out.py 写
+  (path2_web/annotation/move_out.py:键由贴旁注的地方生成——反馈、题、样本的编号或「股票 日期」,提前结束是「整轮」;
+  同一处第二次被挪出去照它认)。字段 moved_out 为假的是同一种来源里这一处没挪的:会话绕过去照常做了;另带
+  `deferral: true` 的是回来的那一处又出了毛病、改成问他一题(交还前的检查按它要那道题)。deferral 是可有可无的字段,
+  只在为真时写;还没更新代码的那台机器读得出(不认多出的字段),只把没挪的也当成挪出去的数(多数一处)。
 - spotted:找毛病代理找出来的——过凭据关:每段引文都要在给定的对话记录里逐字找到(verbatim.check_quote;
   原话在他打的字里找,报错在工具输出里找),还要写明让他多花了什么(cost);找到的位置随条目存下,以后不重核
   (对话记录会被清理)。防:凭空反思出泛泛的建议、修一次加一条规则。
 - counted:开轮的脚本数出来的(spec §4.5、§4.6;path2_web/annotation/backlog.py)——每轮开头数的积压数连着两轮涨、
-  待办过期两轮还没做。带一个键(place,如「new_step 计数 open_questions」「new_step 待办 t-3」:同一件事还没修完时
+  待办过期两轮还没做;以及开轮时的开头说明查出修的模块写给他的那句带内部词(tool_fixes.brief,键「开头说明里的一句
+  <毛病编号>」)。带一个键(place,如「new_step 计数 open_questions」「new_step 待办 t-3」:同一件事还没修完时
   不重记)和脚本写的说明(quotes 里 kind 为 error 的一段:几轮各是多少、哪条待办等了几轮),不核原话。还没更新代码
   的那台机器读到它报「来源不在……」,这一条读不出、其余照读。
 
@@ -139,12 +143,17 @@ def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str],
 
 def record_moved_out(rounds_dir: Path, *, rnd: str, step: str, place: str, reason: str, machine: str,
                      quotes: Iterable[str] = (), errors: Iterable[str] = (), cost: str | None = None,
-                     category: str | None = None, now: dt.datetime | None = None) -> dict:
-    """记一条 annotation-round 挪出这一轮的:那一处(place)、为什么挪(reason),原话或报错至少一段(不核)。"""
+                     category: str | None = None, now: dt.datetime | None = None, moved: bool = True,
+                     deferral: bool = False) -> dict:
+    """记一条 annotation-round 在一处碰到的工具毛病:那一处(place)、为什么(reason),原话或报错至少一段(不核)。
+    moved 为假时这一处没挪;deferral 为真(只和 moved 为假一起)时这一处改成问他一题(模块说明「moved_out」)。"""
     qs = _quotes(quotes, errors)
     _require(round=rnd, step=step, quotes=qs, place=place, reason=reason)
-    return _write_new(rounds_dir, machine, now, source=MOVED_OUT, round=rnd, step=step, quotes=qs, moved_out=True,
-                      place=place, reason=reason, cost=cost, category=category)
+    if deferral and moved:
+        raise Refused(["改成问他的那一处没挪:deferral 只和 moved=False 一起"])
+    return _write_new(rounds_dir, machine, now, source=MOVED_OUT, round=rnd, step=step, quotes=qs, moved_out=moved,
+                      place=place, reason=reason, cost=cost, category=category,
+                      **({"deferral": True} if deferral else {}))
 
 
 def record_counted(rounds_dir: Path, *, rnd: str, step: str, place: str, text: str, machine: str,
@@ -363,7 +372,8 @@ def _write_new(rounds_dir: Path, machine: str, now: dt.datetime | None, **fields
                  "moved_out": fields["moved_out"], "place": fields.get("place"), "reason": fields.get("reason"),
                  "cost": fields.get("cost"), "category": fields.get("category"), "status": RECORDED,
                  "summary": None, "tier": None,
-                 "history": [{"at": at, "machine": machine, "status": RECORDED, "note": None}]}
+                 "history": [{"at": at, "machine": machine, "status": RECORDED, "note": None}],
+                 **({"deferral": True} if fields.get("deferral") else {})}
         path = folder / f"{bug_id}{SUFFIX}"
         tmp = folder / f".{path.name}.{os.getpid()}.tmp"
         tmp.write_text(_dump(entry), encoding="utf-8")
@@ -435,6 +445,8 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("moved_out 不是 true / false")
     elif e["moved_out"] and not (e["place"] and e["reason"]):
         out.append("挪出去的条目缺那一处或为什么挪")
+    if "deferral" in e and (e["deferral"] is not True or e["moved_out"] is not False):
+        out.append("deferral 只在为真、且这一处没挪(moved_out 为 false)时写")
     qs = e["quotes"]
     if not isinstance(qs, list) or not qs or not all(
             isinstance(q, dict) and q.get("kind") in verbatim.SCOPES and isinstance(q.get("text"), str) for q in qs):

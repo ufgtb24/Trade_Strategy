@@ -52,10 +52,24 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
    「新条件挡掉他的正样本，成一道题」)。
 6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(逐天题除外,hold_exempt)牵涉的反馈,账本里引它的条件或读法在
    这道题摆出之后改了的拦。只按账本认:没答的题牵涉的反馈的买点因为别的改动跟着变了,不拦,列进「要做的」。
-7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(_bug_round)把这一轮
+7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(move_out.bug_round)把这一轮
    挪出去的列回来(carried)。记着这一轮的 round 名、写法却不是这个的(只写 round 名、带 .json、带路径)拦:下一轮
    认不出它。别的 pattern 同名的一轮(<另一个 pattern>/<同一个 round 名>)不算。
 8. 给了交还那几句的,里面查到内部词(internal_words.py;pattern 名与 app 的 node 名放过)拦:改成他的话再交还。
+9. 上一轮挪出去、这一轮回来的那一处(round 文件 backlog.carried)这一轮有着落(spec §5.1「挪出去变成悄悄丢掉」;那一处的
+   键怎么认见 move_out.py):反馈由第 3 项管(还在买就要有去处;这一处不能再挪,挪出去的命令拒第二次);题还在(摆着、
+   答了或有结束方式);样本、图:贴着那张图(样本取样本日)有一道还摆着或这一轮摆的题、有一条这一轮写的说明(挪出去的
+   旁注不算),图另认账本里那天的逐天判断(他说的或 skill 判的);样本已不在这个 pattern 里的不用再做。都没有的拦:
+   照常做,做不了就贴着它摆一道 deferral 题(同一处不挪第三次)。旧写法的自由文字认不出贴在哪,不核。只做一件事的一轮
+   不查:按设计不碰,下一轮开轮把它接着列回来。
+10. 回来的那一处这一轮又出了毛病(毛病记录里这一轮改成问他的那几条,带 deferral;挪出去的命令拒挪第二次时记下的):
+   要有一道贴着它(怎么算贴着见 _about)、还摆着或这一轮摆的 deferral 题。会话绕过去照常做的(没挪、不带 deferral)
+   不要题。
+11. 挪出去的那条反馈这一轮没改:账本里引它的条件或读法这一轮变了的拦(挪出去的那一处不交给他,也就不为它改 app)。
+
+挪出去的那一处(毛病记录里这一轮挪出去的那几处,键怎么认见 move_out.py),检查对它的判断照 spec §5.1 先放下:第 2 项
+那道题不要待办,第 5 项那张样本或那张图不要 collision 题,第 3 项把它算成去处。第 4、6 项只在那条反馈这一轮改过时才拦,
+挪出去的改不得(第 11 项),不必另放;第 1 项那道题不见了挪不出去(挪出去要那道题在)。其余照查。
 
 要做的(不拦,会话照着做或在交还时说):
 - 题举的图这一版变了(还摆着没答、不是逐天题,贴着的那天改之前买、现在不买,或反过来):换成看得出差别的图另摆一道、
@@ -63,6 +77,8 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
   注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced。
 - 没答的题牵涉的反馈,买点这一版跟着别的改动变了。
 - 这一轮到期的待办还在。
+
+挪出去本身(记毛病、贴旁注、认第二次、提前结束)在 move_out.py;这里只核交还时它的着落与数。
 
 交还那几句里归这里的数(numbers):还剩几道题没答、其中牵涉几条反馈(几处等答了再改);这一版不再买、题自然没了的
 几天;这一轮做了哪几条待办(开轮时在、现在没了的);会话定的数值上限新加或改了的(条件带门槛、门槛不是由样本定的、
@@ -75,15 +91,16 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
     {at: 定格时刻(UTC 到秒), single_task?: 只做一件事的一轮做的那件事(cut 只改切法 / tuning 只调参),
      open_questions: [[题号, 一句标签]…](这时还摆着没答的), todos: [待办编号…](这时在的),
      due: [待办编号…](到这一轮该做的,含过期的), overdue: [[待办编号, 过期几轮]…],
-     carried: [这一处的键…](上一轮挪出去的,这一轮回来要做),
+     carried: [这一处的键…](上一轮挪出去的,这一轮回来要做;上一轮是只做一件事的一轮或提前结束的一轮时,连同它
+               列回来的),
      counts: {open_questions, oldest_question_rounds, todos, oldest_todo_rounds, handback_chars, notes, moved_out,
               stuck_feedback}}
 - open_questions / oldest_question_rounds:还摆着没答的题几道、最老一道等了几轮(它摆出之后定格了几轮,含这一轮);
 - todos / oldest_todo_rounds:待办几条、最老一条记下之后定格了几轮;
 - handback_chars:上一轮交还那几句的字数(上一轮存下的 .handback.md;没有为 null);
-- notes:上一轮贴在页面上的说明条数(说明的 round 是上一轮的那几条,后来撤回的也算:交还时它贴着);说明文件有读不出
-  的、或没有上一轮为 null;
-- moved_out:上一轮挪出去几处(毛病记录里上一轮的 moved_out;没有上一轮为 null);
+- notes:上一轮贴在页面上的说明条数(说明的 round 是上一轮的那几条,后来撤回的也算:交还时它贴着;挪出去的旁注不算,
+  它另计在 moved_out 里);说明文件有读不出的、或没有上一轮为 null;
+- moved_out:上一轮挪出去几处(毛病记录里上一轮的 moved_out,提前结束记的整轮不算;没有上一轮为 null);
 - stuck_feedback:还在买的反馈里,连着两轮以上(这一轮定格时、上一轮定格时都还在买)没改好的条数;只做一件事的
   一轮里没改它的那一轮跳过(D31);只数他写下这条之后定格的轮(按各轮快照截标注看那时有没有它);没有上一轮为 null。
 数不了的记 null,不记 0:否则下一轮是一次假的「涨」。旧轮次没有 backlog 键,同样当数不了。
@@ -109,6 +126,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import internal_words
 from path2_web.annotation import ledger as L
 from path2_web.annotation import match, store, tool_bugs, verbatim
+from path2_web.annotation import move_out as MO
 from path2_web.annotation import questions as Q
 from path2_web.annotation import remarks as RA
 from path2_web.annotation.round_checks import only_round, round_key
@@ -123,7 +141,7 @@ COUNTS = (("open_questions", "没答的题"), ("oldest_question_rounds", "最老
           ("todos", "待办"), ("oldest_todo_rounds", "最老一条待办等的轮数"),
           ("handback_chars", "上一轮交还那几句的字数"), ("notes", "页面上贴的说明"),
           ("moved_out", "上一轮挪出去的处数"), ("stuck_feedback", "连着两轮以上没改好的反馈"))
-HANDBACK_SUFFIX = ".handback.md"
+HANDBACK_SUFFIX = MO.HANDBACK_SUFFIX
 _FID = re.compile(r"f-[A-Za-z0-9]+-\d+")
 
 
@@ -430,15 +448,6 @@ def _fb_label(fb: Mapping) -> str:
     return f"{fb['symbol']} {span}" + (f"「{note[:16]}{'…' if len(note) > 16 else ''}」" if note else "")
 
 
-def _bug_round(pattern: str, stem: str) -> str:
-    """毛病记录里写的「哪一轮」:<pattern>/<round 名>(同 tool_bugs 模块说明的写法)。"""
-    return f"{pattern}/{stem}"
-
-
-def moved_out_places(bugs: tool_bugs.Reading, pattern: str, stem: str) -> list[str]:
-    """这一轮挪出去的各处(毛病记录里这一轮的 moved_out)的键。"""
-    rnd = _bug_round(pattern, stem)
-    return [e["place"] for e in bugs.entries if e["source"] == tool_bugs.MOVED_OUT and e["round"] == rnd]
 
 
 # ───────────────────────── 题的结束:脚本算的、他的话盖掉的、换图 ─────────────────────────
@@ -539,13 +548,18 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     touches = f.touched_in(len(f.rounds) - 1) or {}
     still = {i: fb for i, fb in f.feedback.items() if _red(f, fb, f.new_buys)}
     live = [q for q in f.reading.questions if f.answer(q["id"]) is None]
+    moved = set(MO.places_moved(f.bugs, f.pattern, f.stem))
     out.problems += _question_problems(f)
-    out.problems += _later_problems(f)
+    out.problems += _later_problems(f, moved)
     if not f.rounds[-1].only_round:
         out.problems += _orphan_problems(f, still, touches, live)
     out.problems += _escalation_problems(f, still, touches)
-    out.problems += _collision_problems(f)
+    out.problems += _collision_problems(f, moved)
     out.problems += _moved_out_problems(f)
+    if not f.rounds[-1].only_round:
+        out.problems += _carried_problems(f)
+    out.problems += _second_time_problems(f)
+    out.problems += _moved_but_changed(f, moved, touches)
     holds, side = _hold(f, live, touches)
     out.problems += holds
     out.todo += _chart_changes(f, live) + side + _due_left(f)
@@ -580,9 +594,9 @@ def _question_problems(f: Facts) -> list[str]:
     return out
 
 
-def _later_problems(f: Facts) -> list[str]:
-    """第 2 项:点了「先放着」的题进了待办。"""
-    linked = {t.get("question") for t in f.todos}
+def _later_problems(f: Facts, moved: set) -> list[str]:
+    """第 2 项:点了「先放着」的题进了待办(挪出去的那道不拦)。"""
+    linked = {t.get("question") for t in f.todos} | moved
     return [f"题 {q['id']}（{_label(q)}）他点了「先放着」,还没进待办:记一条带 --question {q['id']} 的待办"
             f"（原话是他附的那句,没附写「先放着」）"
             for q in f.every_question if getattr(f.answer(q["id"]), "value", None) == "later"
@@ -591,7 +605,7 @@ def _later_problems(f: Facts) -> list[str]:
 
 def _moved_out_problems(f: Facts) -> list[str]:
     """第 7 项:这一轮挪出去的,记的轮次是下一轮认得出的写法。"""
-    rnd = _bug_round(f.pattern, f.stem)
+    rnd = MO.bug_round(f.pattern, f.stem)
     out = []
     for e in f.bugs.entries:
         r = str(e.get("round") or "")
@@ -604,6 +618,89 @@ def _moved_out_problems(f: Facts) -> list[str]:
     return out
 
 
+def _carried_problems(f: Facts) -> list[str]:
+    """第 9 项:上一轮挪出去、这一轮回来的那一处这一轮有着落(反馈由第 3 项管)。"""
+    out = []
+    every = f.every_question
+    for place in f.rounds[-1].backlog.get("carried") or ():
+        pin = MO.pin_of(place) or {}
+        if "question" in pin:
+            if not any(q["id"] == pin["question"] for q in every):
+                out.append(f"上一轮挪出去的题 {place} 这一轮回来了,却既不在页面上、也没有结束方式:照原样重摆,或照它真正"
+                           "的结束方式记下")
+            continue
+        if "sample" in pin:
+            s = f.samples.get(pin["sample"])
+            if s is None:
+                continue                      # 他删了这张样本、或挪到别的 pattern:这一处没有要做的了
+            chart, what = (s["symbol"], s["date"]), f"样本 {place}（{s['symbol']} {s['date']}）"
+        elif "symbol" in pin:
+            chart, what = (pin["symbol"], pin["date"]), f"图 {place}"
+        else:
+            continue                          # 反馈(第 3 项管)、旧写法的自由文字
+        if _landed(f, pin, chart):
+            continue
+        out.append(f"上一轮挪出去的{what}这一轮回来了,还没有着落:照常做(摆题、判那天、贴一条说明这一处做了什么);"
+                   "做不了的,这一处不能再挪,贴着这张图摆一道 deferral 题问他")
+    return out
+
+
+def _moved_but_changed(f: Facts, moved: set, touches: Mapping) -> list[str]:
+    """第 11 项:挪出去的那条反馈这一轮没改(账本里引它的条件、读法都没变)。"""
+    return [f"反馈 {fid}（{_fb_label(f.feedback[fid])}）挪出这一轮了,账本里引它的却改了（{'、'.join(t.what for t in ts)}）:"
+            "挪出去的那一处这一轮不改,撤回这处改动、照上一版"
+            for fid, ts in sorted(touches.items()) if fid in moved and fid in f.feedback]
+
+
+def _second_time_problems(f: Facts) -> list[str]:
+    """第 10 项:回来的那一处又出了毛病(这一轮改成问他的那几条,挪出去的命令拒挪第二次时记下的),要有一道贴着它、
+    还摆着或这一轮摆的 deferral 题。"""
+    out = []
+    for place in MO.places_deferred(f.bugs, f.pattern, f.stem):
+        if any(q["type"] == "deferral" and _open_or_new(f, q) and _about(f, place, q)
+                                       for q in f.every_question):
+            continue
+        out.append(f"上一轮挪出去的 {place} 这一轮又出了毛病、不再挪:还没有贴着它的 deferral 题,照挪出去的命令打印的那条"
+                   "摆上(用业务话问他这一处怎么办)")
+    return out
+
+
+def _about(f: Facts, place: str, q: Mapping) -> bool:
+    """题 q 贴着那一处:反馈——贴着它那几天里的一天;图——同一只股票同一天;样本——样本日;题——同那道题贴着的图,
+    那道题不带图时 q 也不带图。"""
+    pin = MO.pin_of(place) or {}
+    if "feedback" in pin:
+        fb = f.feedback.get(pin["feedback"])
+        return fb is not None and covers(fb, q)
+    if "sample" in pin:
+        s = f.samples.get(pin["sample"])
+        chart = (s["symbol"], s["date"]) if s else None
+    elif "question" in pin:
+        asked = next((x for x in f.every_question if x["id"] == pin["question"]), {})
+        chart = (asked["symbol"], asked["date"]) if "symbol" in asked else None
+    elif "symbol" in pin:
+        chart = (pin["symbol"], pin["date"])
+    else:
+        return False
+    return (q.get("symbol"), q.get("date")) == (chart or (None, None))
+
+
+def _landed(f: Facts, pin: Mapping, chart: tuple[str, str]) -> bool:
+    """第 9 项的着落:贴着那张图有一道还摆着或这一轮摆的题、有一条这一轮写的说明(挪出去的旁注不算);图另认账本里
+    那天的逐天判断(他说的或 skill 判的)。"""
+    if any((q.get("symbol"), q.get("date")) == chart and _open_or_new(f, q) for q in f.every_question):
+        return True
+    notes = RA.read(f.rounds_dir, f.pattern).remarks
+    if any(n["round"] == f.stem and n["kind"] != RA.DEFERRED and RA.same_pin(n, pin) for n in notes):
+        return True
+    if "symbol" not in pin:
+        return False
+    fids = {i for i, fb in f.feedback.items() if fb["symbol"] == chart[0]}
+    said = any(f"days {i} {chart[1]}" in f.values for i in fids)
+    judged = any(chart[1] in ((f.ledger.by_session.get("days") or {}).get(i) or {}) for i in fids)
+    return said or judged
+
+
 def _has_destination(f: Facts, fid: str, touches: Mapping, live: Sequence[Mapping]) -> bool:
     """第 3 项的去处:这一轮改了、牵涉它的题没答、有管它的待办、这一轮挪出去了、他对它的升级题答了接受或当天看不出。"""
     fb = f.feedback[fid]
@@ -611,7 +708,7 @@ def _has_destination(f: Facts, fid: str, touches: Mapping, live: Sequence[Mappin
         return True
     if any(fid in (t.get("feedback") or ()) for t in f.todos):
         return True
-    if any(fid in place.split() for place in moved_out_places(f.bugs, f.pattern, f.stem)):
+    if any(fid in place.split() for place in MO.places_moved(f.bugs, f.pattern, f.stem)):
         return True
     return getattr(f.values.get(f"escalation {fid}"), "value", None) in STANDING
 
@@ -666,11 +763,11 @@ def _open_or_new(f: Facts, q: Mapping) -> bool:
     return live or not frozen_after(f.rounds[-1], q["created"], same_day_after=False)
 
 
-def _collision_problems(f: Facts) -> list[str]:
-    """第 5 项:这一轮的改动挡掉了他的正样本,要有一道贴着那张样本那天的 collision 题。"""
+def _collision_problems(f: Facts, moved: set) -> list[str]:
+    """第 5 项:这一轮的改动挡掉了他的正样本,要有一道贴着那张样本那天的 collision 题(挪出去的那张样本、那张图不拦)。"""
     out = []
-    for _sid, s in sorted(f.samples.items()):
-        if s.get("judgment") != "pos":
+    for sid, s in sorted(f.samples.items()):
+        if s.get("judgment") != "pos" or sid in moved or f"{s['symbol']} {s['date']}" in moved:
             continue
         old, new = f.old_buys.get(s["symbol"]), (f.new_buys or {}).get(s["symbol"])
         if old is None or new is None or not _sample_matched(s, old) or _sample_matched(s, new):
@@ -744,7 +841,7 @@ def _numbers(f: Facts, live: Sequence[Mapping], closed: Sequence) -> dict:
     return {"unanswered": len(live), "waiting_feedback": waiting,
             "unbought_days": [{"question": qid, "symbol": s, "date": d} for qid, s, d in closed],
             "todos_done": done, "caps": session_caps(f.before, f.ledger),
-            "moved_out": len(moved_out_places(f.bugs, f.pattern, f.stem))}
+            "moved_out": len(MO.places_moved(f.bugs, f.pattern, f.stem))}
 
 
 def session_caps(before: Optional[L.Ledger], after: L.Ledger) -> list[dict]:
@@ -787,12 +884,23 @@ def opening(pattern: str, round_path, rnd: Mapping, *, cfg: Optional[dict] = Non
         "oldest_todo_rounds": max((rounds_since(rounds, t["at"] or "") for t in todos), default=0),
         "handback_chars": _handback_chars(prev),
         "notes": _notes(f.rounds_dir, pattern, prev),
-        "moved_out": None if prev is None else len(moved_out_places(f.bugs, pattern, prev.stem)),
+        "moved_out": None if prev is None else len(MO.places_moved(f.bugs, pattern, prev.stem)),
         "stuck_feedback": _stuck(f) if prev is not None else None,
     }
     return {**cur["backlog"], "open_questions": [[q["id"], _label(q)] for q in live],
             "todos": [x["id"] for x in todos], "due": due, "overdue": overdue,
-            "carried": [] if prev is None else moved_out_places(f.bugs, pattern, prev.stem), "counts": counts}
+            "carried": _carried(f, prev), "counts": counts}
+
+
+def _carried(f: Facts, prev: Optional[Round]) -> list[str]:
+    """这一轮回来要做的那几处:上一轮挪出去的;上一轮是只做一件事的一轮、或提前结束的一轮时,连同它开轮时列回来的
+    (那一轮按设计不碰、或没做完,不接着列就悄悄丢了)。"""
+    if prev is None:
+        return []
+    out = MO.places_moved(f.bugs, f.pattern, prev.stem)
+    if prev.only_round or MO.ended_early(f.bugs, f.pattern, prev.stem):
+        out += [p for p in prev.backlog.get("carried") or () if p not in out]
+    return out
 
 
 def due_index(rounds: Sequence[Round], todo: Mapping) -> Optional[int]:
@@ -825,7 +933,8 @@ def _notes(rounds_dir: Path, pattern: str, prev: Optional[Round]) -> Optional[in
     r = RA.read(rounds_dir, pattern)
     if r.unreadable:
         return None
-    return sum(n["round"] == prev.stem for n in [*r.remarks, *(n for n, _e in r.revoked)])
+    return sum(n["round"] == prev.stem and n["kind"] != RA.DEFERRED
+               for n in [*r.remarks, *r.expired, *(n for n, _e in r.revoked)])
 
 
 def _stuck(f: Facts) -> int:
@@ -853,7 +962,7 @@ def record_bugs(pattern: str, round_path, backlog: Mapping, *, machine: str,
     R = Path(round_path)
     rounds = list(rounds) if rounds is not None else rounds_until(R, pattern)
     out = []
-    rnd = _bug_round(pattern, R.stem)
+    rnd = MO.bug_round(pattern, R.stem)
     step = "开轮（定格）"
     last = [r.backlog.get("counts") or {} for r in rounds[-(RISING_ROUNDS + 1):]]
     if len(last) == RISING_ROUNDS + 1:
