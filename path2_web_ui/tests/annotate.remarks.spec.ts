@@ -1,11 +1,13 @@
 /**
  * 贴在页面上的说明的纯函数(src/annotate/remarks.ts):贴在哪、他点没点「不对」、点「不对」存成什么(和后端
  * path2_web/annotation/store.py「回答记录」同一形状:value wrong、question 是说明编号)、说明贴着的那张图、先后;
- * 以及「不对」不算题的作答(src/annotate/questions.ts 的 answeredKeys)。
+ * 贴在题旁的:他对那道题的作答、哪几条画在还摆着的题下面;以及「不对」不算题的作答(src/annotate/questions.ts 的
+ * answeredKeys)。
  */
 import { describe, it, expect } from 'vitest'
 import {
-  pinOf, remarkChart, remarkKey, remarkOrder, remarksOnFeedback, wrongMarks, wrongReply, type Remark,
+  pinOf, questionAnswer, remarkChart, remarkKey, remarkOrder, remarksOnFeedback, remarksOnQuestions, wrongMarks, wrongReply,
+  type Remark,
 } from '../src/annotate/remarks'
 import { answeredKeys, type BuyQuestion, type ChoiceQuestion } from '../src/annotate/questions'
 import type { AnnState } from '../src/annotate/model'
@@ -67,5 +69,34 @@ describe('先后与挑出', () => {
     const c = remark('x-pc-3', { created: '2026-12-14T11:00:00Z', kind: 'remark', text: '两种对不上' } as Partial<Remark>)
     expect(remarkOrder([a, b, c]).map(x => x.id)).toEqual(['x-pc-3', 'x-pc-2', 'x-pc-1'])
     expect(remarksOnFeedback([a, b, c], 'f-pc-3').map(x => x.id)).toEqual(['x-pc-2'])
+  })
+})
+
+describe('贴在题旁的', () => {
+  const choice: ChoiceQuestion = { schema: 1, id: 'q-pc-1', pattern: 'new_step', type: 'reading', created: '', machine: 'pc',
+                                   rank: 1, topic: '上方有前高', text: '前高按哪段看？', options: ['甲读法', '乙读法'], recommendation: 'a' }
+  const buy: BuyQuestion = { schema: 1, id: 'q-pc-2', pattern: 'new_step', type: 'buy', created: '', machine: 'pc',
+                             rank: 1, symbol: 'AAA', date: '2025-01-08', unannotated: false }
+
+  it('他的作答:选择题带他点的选项原文;该不该买的题是题带出的作答;「不对」不算;没答为 null', () => {
+    const st = state({
+      replies: [{ id: 'r-pc-9', pattern: 'new_step', question: 'x-pc-1', value: 'wrong' },
+                { id: 'r-pc-10', pattern: 'new_step', question: 'q-pc-1', value: 'choice', option: 'b' }],
+      charts: [{ symbol: 'AAA', boxes: [], samples: [],
+                 feedback: [{ id: 'f-pc-6', pattern: 'new_step', app_id: 'a', app_ver: 'v', start: '2025-01-08',
+                              end: '2025-01-08', target: 'point', source: 'asked', answer: 'neg', question: 'q-pc-2', note: '' }] }],
+    })
+    expect(questionAnswer(choice, st)).toEqual({ value: 'choice', option: '乙读法' })
+    expect(questionAnswer(buy, st)).toEqual({ value: 'neg', option: null })
+    expect(questionAnswer(choice, state())).toBeNull()
+    expect(questionAnswer({ ...choice, id: 'x-pc-1' } as ChoiceQuestion, st)).toBeNull()
+  })
+
+  it('画在题下面的:只挑贴在给的这几道题旁的,按原来的先后', () => {
+    const rs = [remark('x-pc-3'), remark('x-pc-2', { question: 'q-pc-2' }), remark('x-pc-1'),
+                remark('x-pc-4', { question: undefined, feedback: 'f-pc-6' }), remark('x-pc-5', { question: 'q-pc-1', pattern: 'W底' })]
+    const m = remarksOnQuestions(rs, [choice])
+    expect([...m.keys()]).toHaveLength(1)
+    expect([...m.values()][0].map(r => r.id)).toEqual(['x-pc-3', 'x-pc-1'])
   })
 })

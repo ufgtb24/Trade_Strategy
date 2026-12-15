@@ -13,10 +13,10 @@
   读法,判下的日子只有题问的那一天。缺一样都写。
 - **写**(write):其余的都写。碰到别的股票、别的反馈、别的条件的出处、定义,或推出一条通用的读法,都算多推了一步。
 - **问**(ask):两种情况不写成说明、改成题,这一处这一轮不改(防本该问他的写成一句说明、他没看到就生效了):
-  · 新读法和他自己标过的日子对不上(days 里的一天和他放的样本、他答的「该不该买」、盲看标记、他标的反馈那段、他说过
-    的这天还算 / 不算相反);
-  · 同一条反馈上两句处理互相打架(同一轮里碰到同一条反馈的另一句「读成 X」,指着同一行读法而读成别的,或把同一天判成
-    相反)。
+  · 新读法和他自己标过的日子对不上(days 里的一天和他放的样本、他答的「该不该买」、盲看标记、他标的反馈那段(他说过
+    这天不算的除外)、他说过的这天还算 / 不算相反);
+  · 同一条反馈上两句处理互相打架(同一轮里碰到同一条反馈的另一句「读成 X」,指着同一行读法而读成别的,读的不一样却
+    改了同一条条件,或把同一天判成相反;脚本分不出两句话的意思,只认得出这几种)。
   判成「问」的,写的命令拒写并列出对不上的地方,会话照它摆一道题;没有放行开关。
 其余说明(remark:两种对不上、辅证没够线、例图考题判不了、第一次给切法的代价等,写法见 skill 的各份说明)不判,
 写之前只查形状、贴的地方在不在、有没有内部词。
@@ -156,7 +156,7 @@ class Facts:
     - said_days:他说过的逐天 {(反馈编号, 日期): upheld / cleared}(账本里他说的与页面上的取晚的);
     - conditions、readings:账本 by_session 里的条件与读法;
     - remarks:同一个 pattern 还贴着的说明;
-    - node_names:这个 pattern 的 app 的 node 名(查内部词时放过)。"""
+    - node_names:这个 pattern 的 app 的 node 名(查内部词时放过,pattern 名也放过)。"""
     pattern: str
     feedback: dict = field(default_factory=dict)
     samples: dict = field(default_factory=dict)
@@ -304,6 +304,7 @@ def _pin_problems(d: Mapping) -> list[str]:
 
 
 def _chart_problems(symbol, date) -> list[str]:
+    """一张图的股票代码与日期合不合格(空 = 合格)。"""
     out = []
     try:
         check_symbol(symbol)
@@ -317,6 +318,7 @@ def _chart_problems(symbol, date) -> list[str]:
 
 
 def _day_problems(x: Mapping) -> list[str]:
+    """days 里一天的形状:{symbol, date, value, feedback?},value 是还算 / 不算(空 = 合格)。"""
     if set(x) - {"symbol", "date", "value", "feedback"} or not {"symbol", "date", "value"} <= set(x):
         return ["应为 {symbol, date, value, feedback?}"]
     out = _chart_problems(x["symbol"], x["date"])
@@ -544,6 +546,8 @@ def day_conflicts(d: Mapping, f: Facts) -> list[str]:
             out.append(f"{at}：读成不带 {fid} 的毛病，他说过这天还算")
         for i in ([fid] if fid else sorted(f.feedback)):
             fb = f.feedback[i]
+            if f.said_days.get((i, day)) == CLEARED:       # 他说过这天不算这条的错:读成不带它的毛病正对得上
+                continue
             if fb["symbol"] == sym and fb["start"] <= day <= fb["end"]:
                 out.append(f"{at}：读成不带毛病，这天落在他标的反馈 {i} 那段里")
         if not fid:
@@ -558,19 +562,27 @@ def day_conflicts(d: Mapping, f: Facts) -> list[str]:
 
 def same_feedback_conflicts(d: Mapping, f: Facts) -> list[str]:
     """同一条反馈上两句处理互相打架(模块说明「问」第二种):同一轮里贴着、碰到同一条反馈的另一句「读成 X」,指着同一行
-    读法却读成别的,或把同一天判成相反。"""
+    读法却读成别的,或读的不一样却改了同一条条件,或把同一天判成相反。脚本分不出两句话的意思,同一条反馈上读的不一样、
+    改的是同一条条件就当打架。"""
     out = []
     mine = _feedback_of(d, f)
     readings = set(d.get("readings") or ())
+    conditions = set(d.get("conditions") or ())
     days = {(x["symbol"], x["date"], x.get("feedback")): x["value"] for x in d.get("days") or ()}
     for n in f.remarks:
         if n["kind"] != READ_AS or n["round"] != d["round"] or n.get("id") == d.get("id"):
             continue
-        if not mine & _feedback_of(n, f):
+        both = mine & _feedback_of(n, f)
+        if not both:
             continue
+        differ = _norm(n["read"]) != _norm(d["read"])
         for k in sorted(readings & set(n.get("readings") or ())):
-            if _norm(n["read"]) != _norm(d["read"]):
+            if differ:
                 out.append(f"{k}：这一轮另一句说明读成「{n['read']}」，这句读成「{d['read']}」")
+        for k in sorted(conditions & set(n.get("conditions") or ())):
+            if differ:
+                out.append(f"条件 {k}：这一轮另一句说明（读成「{n['read']}」）也改了它，两句都碰到 "
+                           f"{'、'.join(sorted(both))}")
         for x in n.get("days") or ():
             v = days.get((x["symbol"], x["date"], x.get("feedback")))
             if v is not None and v != x["value"]:
@@ -607,7 +619,7 @@ def write(rounds_dir: Path, pattern: str, draft: Mapping, f: Facts, *, machine: 
         if why:
             raise Refused(why)
         said = draft["text"]
-    words = internal_words.find(said, f.node_names, root=root)
+    words = internal_words.find(said, (f.pattern, *f.node_names), root=root)
     if words:
         raise Refused([internal_words.describe(words)])
     t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
@@ -695,6 +707,7 @@ def _norm(s: str) -> str:
 
 
 def _seq(nid: str) -> tuple:
+    """说明编号排先后用的键:(序号, 机器名);认不出的排最前。"""
     m = _ID_RE.fullmatch(nid)
     return (int(m.group(2)), m.group(1)) if m else (0, nid)
 

@@ -1,6 +1,7 @@
 /**
- * 贴在页面上的说明(components/RemarkItem.vue 画一条;答题那一块列全部,侧栏 feedback 页在那条反馈下面列贴着它的)的
- * 状态:说明从哪来、他点没点「不对」、点「不对」与撤回、点一条落到它那张图。形状与判法是 annotate/remarks.ts 的纯函数。
+ * 贴在页面上的说明(components/RemarkItem.vue 画一条;答题那一块里贴在还摆着的题旁的画在那道题下面、其余列在说明
+ * 一览,侧栏 feedback 页在那条反馈下面列贴着它的)的状态:说明从哪来、他点没点「不对」、点「不对」与撤回、点一条
+ * 落到它那张图。形状与判法是 annotate/remarks.ts 的纯函数。
  *
  * - 说明:GET /remarks(会话侧脚本写进轮次目录的、还贴着的说明,后端只读投影)。页面打开时取一次,窗口重新拿到焦点时
  *   再取(同 stores/questions.ts:会话写完说明,切回浏览器就看得到)。只在页面内存里。
@@ -11,7 +12,10 @@
 import { defineStore } from 'pinia'
 import { computed, onScopeDispose, ref, shallowRef } from 'vue'
 import { getRemarks } from '../api'
-import { remarkChart, remarkKey, remarkOrder, wrongMarks, wrongReply, type Remark } from '../annotate/remarks'
+import { questionKey, type Question } from '../annotate/questions'
+import {
+  questionAnswer, remarkChart, remarkKey, remarkOrder, remarksOnQuestions, wrongMarks, wrongReply, type Remark,
+} from '../annotate/remarks'
 import type { Bi } from '../i18n/tipText'
 import { useAnnotationStore } from './annotation'
 import { useDirectLinkStore } from './directLinks'
@@ -46,8 +50,22 @@ export const useRemarksStore = defineStore('remarks', () => {
   window.addEventListener('focus', onFocus)
   onScopeDispose(() => window.removeEventListener('focus', onFocus))
 
-  /** 说明一览:新写的在前。 */
+  /** 全部还贴着的说明:新写的在前。 */
   const shown = computed(() => remarkOrder(all.value))
+  /** 贴在一览里看得到的那几道题旁的:画在那道题下面。 */
+  const byRow = computed(() => remarksOnQuestions(shown.value, qs.visible))
+  /** 说明一览:其余的(题答过了的、贴在反馈 / 样本 / 图旁的、题折起来了的)。 */
+  const listed = computed(() => {
+    const under = new Set([...byRow.value.values()].flat())
+    return shown.value.filter(r => !under.has(r))
+  })
+  /** 贴在这道题下面的。 */
+  const onQuestion = (q: Question): Remark[] => byRow.value.get(questionKey(q.pattern, q.id)) ?? []
+  /** 说明贴着的那道题与他的作答(不贴在题旁、或题不在 GET /questions 里为 null)。 */
+  function questionOf(r: Remark): { question: Question; answer: ReturnType<typeof questionAnswer> } | null {
+    const q = r.question ? qs.all.find(x => x.pattern === r.pattern && x.id === r.question) : undefined
+    return q ? { question: q, answer: questionAnswer(q, ann.state) } : null
+  }
   const marks = computed(() => wrongMarks(ann.state))
   /** 他点了「不对」的那条回答记录的编号(没点为 null)。 */
   const wrongOf = (r: Remark): string | null => marks.value.get(remarkKey(r.pattern, r.id)) ?? null
@@ -67,5 +85,5 @@ export const useRemarksStore = defineStore('remarks', () => {
     if (c) await useDirectLinkStore().openCompare({ kind: 'compare', symbol: c.symbol, date: c.date, pattern: r.pattern })
   }
 
-  return { all, fileProblems, status, shown, wrongOf, chartOf, toggleWrong, open, refresh }
+  return { all, fileProblems, status, shown, listed, onQuestion, questionOf, wrongOf, chartOf, toggleWrong, open, refresh }
 })

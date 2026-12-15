@@ -12,8 +12,9 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     uv run python $P answers <pattern> [--json]
 
 - place:摆一道题,打印题号。字段不合格打印「没摆：」加每条原因,以 1 退出,一个文件也不写。题面(--text、--about、
-  --topic、--option)里查到内部词(记录编号、脚本名、内部字段名、四步之外的步骤号;词表里的词与这个 pattern 的
-  node 名不算,path2_web/annotation/internal_words.py)同样拒摆,改写后再摆;起草题不查。
+  --topic、--option)里查到内部词(记录编号、脚本名、内部字段名、四步之外的步骤号;词表里的词、pattern 名与这个
+  pattern 的 node 名不算,path2_web/annotation/internal_words.py)同样拒摆,改写后再摆;起草题查关于哪件事、--text
+  与各处会话加的那几段(added),出处与他的原话不查。
   · 不带 --type(或 --type buy):「该不该买」的题(问 S 这只股票这天该不该买,这天是 app 的一个买点日)。
     --unannotated:这是他没标过的买点(不许带 --recommendation);--about:题问的是哪个毛病,带了页面上多一个
     「不是这个毛病、是别的」;
@@ -188,6 +189,10 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
     for key in ("text", "round"):
         if getattr(a, key) is not None:
             q[key] = getattr(a, key)
+    words = _internal_words(a.pattern, q)
+    if words:
+        print(f"没摆：题面里{words}")
+        return 1
     try:
         made = Q.place(rounds, a.pattern, q, machine=machine_name(cfg))
     except Q.Refused as e:
@@ -198,11 +203,13 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
 
 
 def _internal_words(pattern: str, q: dict) -> str:
-    """题面(题干、题问的毛病、关于哪件事、选项)里的内部词,给会话看的一句;没有为空串。起草题不查:出处里本来就带
-    记录编号,摆给他看的是新句、旧句与原话。"""
+    """题面里会话写的字(题干、题问的毛病、关于哪件事、选项;起草题另加各处会话加的那几段 added)里的内部词,给会话看
+    的一句;没有为空串。起草题的出处与他的原话不查:出处本来就指着记录,原话是他写的。"""
     from path2_web.annotation import internal_words as iw
-    text = "\n".join([q.get(k) or "" for k in ("text", "about", "topic")] + list(q.get("options") or ()))
-    hits = iw.find(text, iw.node_names(pattern))
+    added = [x for p in q.get("parts") or () for x in [*(p.get("added") or ()),
+                                                       *(y for c in p.get("pieces") or () for y in c.get("added") or ())]]
+    text = "\n".join([q.get(k) or "" for k in ("text", "about", "topic")] + list(q.get("options") or ()) + added)
+    hits = iw.find(text, iw.allowed(pattern))
     return iw.describe(hits) if hits else ""
 
 

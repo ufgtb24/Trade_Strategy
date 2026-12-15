@@ -25,6 +25,7 @@
 - 词表里的词:path2/GLOSSARY.md、path2_web/GLOSSARY.md 的词头(` / ` 与顿号分开的每个说法都算;_Avoid_ 行里的不算),
   如 off_pattern、pos_sample、bo_only、in_hit;
 - 这个 pattern 的 app 的 node 名(如 new_plat):他在页面上看得到,也在原话里用;
+- pattern 名(如 new_step):他自己起的名字;
 - 普通英文词、股票代码、日期、数字:不带下划线、点、驼峰的词一律不管(页面上的 matched、unjudged 等照说)。
 
 公开的东西
@@ -33,7 +34,8 @@
   allowed 是额外放过的词(node 名等),词表里的词总是放过;
 - glossary_words(仓库根) → frozenset:两份词表的全部词头说法;
 - describe(hits) → 一句给会话看的「查到内部词：…」;
-- node_names(pattern) → 这个 pattern 的 app 的 node 名(给 find 的 allowed;还没有 app 为空)。
+- node_names(pattern) → 这个 pattern 的 app 的 node 名(还没有 app 为空);
+- allowed(pattern) → pattern 名加 node 名(给 find 的 allowed)。
 """
 from __future__ import annotations
 
@@ -156,6 +158,11 @@ def node_names(pattern: str, apps_pkg: str = "path2_apps") -> tuple:
     except ValueError:
         return ()
     return node_ids(found[1]) if found is not None else ()
+
+
+def allowed(pattern: str, apps_pkg: str = "path2_apps") -> tuple:
+    """查这个 pattern 的字时额外放过的词:pattern 名(他起的)与它的 app 的 node 名。"""
+    return (pattern, *node_names(pattern, apps_pkg))
 
 
 def _decimal(word: str) -> bool:

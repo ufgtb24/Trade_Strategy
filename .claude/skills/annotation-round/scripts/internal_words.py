@@ -27,7 +27,7 @@ def main(argv=None) -> int:
     ap.add_argument("--apps-pkg", default="path2_apps", help="app 所在的包(试跑用)")
     a = ap.parse_args(argv)
     text = Path(a.file).read_text(encoding="utf-8") if a.file else sys.stdin.read()
-    hits = iw.find(text, iw.node_names(a.pattern, a.apps_pkg))
+    hits = iw.find(text, iw.allowed(a.pattern, a.apps_pkg))
     print(iw.describe(hits) if hits else "没有内部词")
     return 1 if hits else 0
 

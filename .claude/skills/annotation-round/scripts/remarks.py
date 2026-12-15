@@ -153,7 +153,7 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
         if a.cmd == "check":
             dec = RA.decide(draft, f)
             lines = [f"判定：{NAMES[dec.outcome]}"] + [f"- {r}" for r in dec.reasons]
-            words = iw.find(f"{draft['read']}\n{draft['change']}", nodes) if dec.outcome == RA.WRITE else []
+            words = iw.find(f"{draft['read']}\n{draft['change']}", (a.pattern, *nodes)) if dec.outcome == RA.WRITE else []
             if words:
                 lines.append("另：" + iw.describe(words))
             return "\n".join(lines), 1 if dec.outcome == RA.ASK else 0

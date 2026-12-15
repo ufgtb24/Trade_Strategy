@@ -8,11 +8,14 @@
  * - remark:其余说明(两种对不上、辅证没够线这类),text 是那一句。
  * 贴的地方恰好一样:question(题号)、feedback(他的反馈编号)、sample(样本编号)、symbol + date(一张图)。
  *
+ * 贴在题旁的:题还摆着(一览里看得到那一行)的画在那道题下面;题答过了(一览里没了)的列在说明一览里,带上题干与他的
+ * 作答,他不必记得那道题问的是什么。
+ *
  * 「不对」由页面写进标注:一条回答记录 {id, pattern, question: 说明编号, value: wrong}(后端 store.py「回答记录」)。
  * 一条说明只留一个「不对」;再点一次就是撤回它(删掉那条记录)。下一轮会话照它把那一处改回去、写撤回记录,说明就不再贴着。
  */
 import type { AnnReply, AnnState } from './model'
-import type { Question } from './questions'
+import { isChoice, optionText, questionKey, type Question } from './questions'
 
 interface RemarkBase {
   schema: number
@@ -94,4 +97,31 @@ export function remarksOnFeedback(remarks: readonly Remark[], fid: string): Rema
 /** 说明一览的先后:新写的在前(同一时刻按编号)。 */
 export function remarkOrder(remarks: readonly Remark[]): Remark[] {
   return [...remarks].sort((a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : a.id < b.id ? 1 : -1))
+}
+
+/** 他对一道题的作答:回答记录(选择题另带他点的那个选项的原文 option)或题带出的作答(该不该买的 pos / neg /
+ *  off_pattern);说明上的「不对」不算;还没答为 null。 */
+export function questionAnswer(q: Question, state: AnnState | null): { value: string; option: string | null } | null {
+  for (const r of state?.replies ?? []) {
+    if (r.value === 'wrong' || r.pattern !== q.pattern || r.question !== q.id) continue
+    return { value: r.value, option: r.value === 'choice' && isChoice(q) ? optionText(q, r.option) : null }
+  }
+  for (const c of state?.charts ?? []) {
+    for (const f of c.feedback ?? []) {
+      if (f.source === 'asked' && f.pattern === q.pattern && f.question === q.id) return { value: f.answer ?? 'asked', option: null }
+    }
+  }
+  return null
+}
+
+/** 贴在这几道题旁的说明 {题的键 → 说明(按 remarks 的先后)};其余的不在里面。 */
+export function remarksOnQuestions(remarks: readonly Remark[], questions: readonly Question[]): Map<string, Remark[]> {
+  const keys = new Set(questions.map(q => questionKey(q.pattern, q.id)))
+  const out = new Map<string, Remark[]>()
+  for (const r of remarks) {
+    const k = r.question ? questionKey(r.pattern, r.question) : null
+    if (k === null || !keys.has(k)) continue
+    out.set(k, [...(out.get(k) ?? []), r])
+  }
+  return out
 }

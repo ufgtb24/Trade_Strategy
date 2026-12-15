@@ -60,6 +60,13 @@ def test_node_name_only_passes_when_given():
     assert iw.find("只看 new_plat 这一段") == [iw.Hit("new_plat", "内部字段名")]
 
 
+def test_allowed_is_the_pattern_name_and_its_node_names():
+    """pattern 名是他起的、node 名他在页面上看得到:都放过;还没有 app 的 pattern 只放过它自己的名字。"""
+    assert iw.allowed("new_step") == ("new_step", "plateau", "old_plat", "step", "new_plat", "today")
+    assert iw.find("new_step 里只看 new_plat 这一段", iw.allowed("new_step")) == []
+    assert iw.allowed("没有_app") == ("没有_app",)
+
+
 def test_each_word_reported_once_in_order():
     hits = iw.find("f-pc-2 和 by_session，又是 f-pc-2，跑 freeze.py")
     assert [h.word for h in hits] == ["f-pc-2", "by_session", "freeze.py"]

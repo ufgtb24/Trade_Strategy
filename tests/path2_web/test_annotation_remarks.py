@@ -6,7 +6,8 @@ value wrong)。
 - 写:碰到别的股票、别的反馈或样本(条件的出处也算)、定义(条件读的定义句、出自的特征也算),或推出通用的读法,
   都写;读成的那句不是选项原文、账本里记的读法不是选项原文、贴在反馈上、他没点选项的,也写;
 - 问:新读法和他自己标过的日子对不上(正样本、答过的该不该买、盲看标记、他标的反馈那段、他说过的还算 / 不算),
-  同一轮里同一条反馈上两句处理互相打架(同一行读法读成两样、同一天判成相反),改成题、不写成说明;写的命令拒写,
+  同一轮里同一条反馈上两句处理互相打架(同一行读法读成两样、读的不一样却改同一条条件、同一天判成相反),改成题、
+  不写成说明;写的命令拒写,
   没有放行开关;
 - 写的时候:指着的账本读法与条件必须已在账本里;read、change 里有内部词拒写;编号按机器各编各的;
 - 「不对」:回答记录 value wrong、question 是说明编号;不是哪道题的作答(题读回仍是原来的作答);一条说明只留一个;
@@ -151,12 +152,18 @@ def test_reading_against_his_own_marked_days_becomes_a_question(day, fact_over, 
 
 
 def test_days_agreeing_with_his_marks_do_not_ask():
-    """判下的日子和他标的不冲突(判不带、落在他反馈那段外;判带着、那天他没放正样本):照常写。"""
+    """判下的日子和他标的不冲突(判不带、落在他反馈那段外,或落在那段里而他说过这天不算;判带着、那天他没放正样本):
+    照常写。"""
     dec = RA.decide(_draft(read="另一种读法", days=[{"symbol": "AAPL", "date": "2024-03-20", "value": "cleared",
                                                      "feedback": "f-pc-1"},
                                                     {"symbol": "AAPL", "date": "2024-03-08", "value": "upheld"}]),
                     _facts())
     assert dec.outcome == RA.WRITE
+    said = _facts(said_days={("f-pc-1", "2024-03-10"): "cleared"})   # 他那段里的一天,他自己说过不算
+    for fid in ("f-pc-1", None):
+        x = {"symbol": "AAPL", "date": "2024-03-10", "value": "cleared", **({"feedback": fid} if fid else {})}
+        assert RA.decide(_draft(read="另一种读法", days=[x]), said).outcome == RA.WRITE
+        assert RA.decide(_draft(read="另一种读法", days=[x]), _facts()).outcome == RA.ASK
 
 
 def _note(nid, **over):
@@ -171,6 +178,8 @@ def _note(nid, **over):
      {"question": None, "feedback": "f-pc-1", "read": "乙", "readings": None, "conditions": None,
       "days": [{"symbol": "AAPL", "date": "2024-03-20", "value": "cleared", "feedback": "f-pc-1"}]},
      "AAPL 2024-03-20：这一轮另一句说明判成 upheld"),
+    ({"read": "按阶跃最高价看", "readings": None}, {"read": "按阶跃收盘价看", "readings": None},
+     "条件 plateau.high：这一轮另一句说明（读成「按阶跃最高价看」）也改了它，两句都碰到 f-pc-1"),
 ])
 def test_two_handlings_on_one_feedback_in_a_round_become_a_question(other, mine, fragment):
     f = _facts(remarks=[_note("x-pc-1", **other)])

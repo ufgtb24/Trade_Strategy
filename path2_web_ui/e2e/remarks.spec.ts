@@ -16,8 +16,9 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  *
  * 覆盖(票 10 验收第 2 条):
  * 1. 一道贴着 CRNC 那天的选择题,他点了 a;会话写一条「读成 X」(读成的不是选项原文 → 判写)贴在题旁,一条其余说明贴在
- *    那条反馈旁。questions 页:题答过了不再摆,remarks 列两条,新写的在前;题旁那条带 CRNC、那天、question 与题的 topic、
- *    read_as 与 change 两格;点它的头落到 CRNC 的 compare、当前日竖线停在那天;截图(remarks 一块)。
+ *    那条反馈旁;另摆一道不带图的题、不答,一条其余说明贴在它旁。questions 页:答过的题不再摆,还摆着的那道下面画着贴在它
+ *    旁的那条(不带头);remarks 列其余两条,新写的在前;答过的题旁那条带 CRNC、那天、question 与题的 topic、题干、他点的
+ *    那个选项、read_as 与 change;点它的头落到 CRNC 的 compare、当前日竖线停在那天;截图(答题那一块)。
  * 2. 侧栏 feedback 页:那条反馈下面贴着那条其余说明;截图(那条反馈连同说明)。
  * 3. 题旁那条点 wrong → 按下;会话侧 revoke-list 列出它(他点的时刻到秒、机器名 e2e、要改回去的几处);题的作答读回仍是
  *    原来点的 a;截图(按下的那条)。再点 wrong 撤回 → 清单里没了。
@@ -46,9 +47,12 @@ const OPTIONS = ['按阶跃冲高时看：这几天不再买', '按之前的下�
 const READ = '前高只看阶跃冲高那几天有没有越过，当天收盘回到前高下面不算被压'
 const CHANGE = '别的股票上收盘回到前高下面的那几天也照买'
 const TEXT = '你这条反馈说放量不够，图上这几天的量比阶跃前二十天的平均高出一倍'
+const OPEN_TEXT = '这一版这里已不买，你这句以后碰到时按哪种'
 
 let backend: Backend | null = null
 let qid = ''
+let open = ''
+let onOpen = ''
 let fid = ''
 let onQuestion = ''
 let onFeedback = ''
@@ -114,6 +118,10 @@ test.describe('贴在页面上的说明(new_step + 手写 mapping)', () => {
     onQuestion = /写好了：(x-\S+)/.exec(remarksCli('write', '--round', ROUND, '--question', qid, '--read', READ,
                                                    '--change', CHANGE, '--general'))![1]
     onFeedback = /写好了：(x-\S+)/.exec(remarksCli('remark', '--round', ROUND, '--feedback', fid, '--text', TEXT))![1]
+    open = /摆好了：(q-\S+)/.exec(run('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天',
+                                        '--text', '过了 40 天还算不算？', '--option', '算', '--option', '不算',
+                                        '--recommendation', 'a', '--rounds-dir', rounds()))![1]
+    onOpen = /写好了：(x-\S+)/.exec(remarksCli('remark', '--round', ROUND, '--question', open, '--text', OPEN_TEXT))![1]
   })
   test.afterAll(() => stopBackend(backend))
 
@@ -122,8 +130,14 @@ test.describe('贴在页面上的说明(new_step + 手写 mapping)', () => {
     await page.goto('/')
     await page.getByTestId('finder-tab-questions').click()
 
-    // ── 1. 题答过了不再摆;remarks 两条,新写的在前;题旁那条带图、题的 topic、read_as 与 change ──
-    await expect(page.getByTestId('question-row')).toHaveCount(0)
+    // ── 1. 答过的题不再摆;还摆着的那道题下面画着贴在它旁的那条;remarks 列其余两条,新写的在前;答过的题旁那条带图、
+    //       题的 topic、题干、他点的选项、read_as 与 change ──
+    await expect(page.getByTestId('question-row')).toHaveCount(1)
+    const row = page.locator(`[data-testid="question-row"][data-question="${open}"]`)
+    await expect(row.getByTestId('remark-item')).toHaveCount(1)
+    await expect(row.getByTestId('remark-item')).toHaveAttribute('data-remark', onOpen)
+    await expect(row.getByTestId('remark-text')).toHaveText(OPEN_TEXT)
+    await expect(row.getByTestId('remark-head')).toHaveCount(0)
     await expect(page.getByTestId('remarks-count')).toHaveText('2')
     await expect(page.getByTestId('remarks').getByTestId('remark-item')).toHaveCount(2)
     expect(await page.getByTestId('remarks').getByTestId('remark-item')
@@ -133,11 +147,13 @@ test.describe('贴在页面上的说明(new_step + 手写 mapping)', () => {
     await expect(q.getByTestId('remark-head')).toContainText(DAY)
     await expect(q.getByTestId('remark-pin')).toHaveText('question')
     await expect(q.getByTestId('remark-topic')).toHaveText(TOPIC)
+    await expect(q.getByTestId('remark-question-text')).toHaveText('前高按哪段看？')
+    await expect(q.getByTestId('remark-answer')).toHaveText(OPTIONS[0])
     await expect(q.getByTestId('remark-read')).toHaveText(READ)
     await expect(q.getByTestId('remark-change')).toHaveText(CHANGE)
     await expect(item(page, onFeedback).getByTestId('remark-pin')).toHaveText('feedback')
     await expect(item(page, onFeedback).getByTestId('remark-text')).toHaveText(TEXT)
-    await shot(testInfo, page.getByTestId('remarks'), 'remarks.png')
+    await shot(testInfo, page.getByTestId('question-list'), 'remarks.png')
 
     await q.getByTestId('remark-head').click()
     await expect.poll(() => view(page, 'mode'), { timeout: 60_000 }).toBe('compare')

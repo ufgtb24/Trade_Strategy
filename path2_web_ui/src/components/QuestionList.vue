@@ -143,6 +143,7 @@
           <span class="key need" data-testid="question-land-problem" :title="tipText(landTip)">compare_unavailable</span>
         </div>
       </div>
+      <RemarkItem v-for="r in rs.onQuestion(q)" :key="`${r.pattern}/${r.id}`" :remark="r" />
     </div>
 
     <button v-if="qs.folded" type="button" class="more" data-testid="questions-more" :title="tipText(MORE_TIP)"
@@ -150,12 +151,12 @@
     <span v-if="qs.fileProblems.length" class="status" data-testid="questions-unreadable"
           :title="tipText(biJoin([UNREADABLE_TIP, biJoin(qs.fileProblems, '\n')]))">unreadable {{ qs.fileProblems.length }}</span>
 
-    <div v-if="rs.shown.length" class="remarks" data-testid="remarks">
+    <div v-if="rs.listed.length" class="remarks" data-testid="remarks">
       <div class="rhead">
         <span class="key" :title="tipText(REMARKS_TIP)">remarks</span>
-        <span class="num" data-testid="remarks-count">{{ rs.shown.length }}</span>
+        <span class="num" data-testid="remarks-count">{{ rs.listed.length }}</span>
       </div>
-      <RemarkItem v-for="r in rs.shown" :key="`${r.pattern}/${r.id}`" :remark="r" with-head />
+      <RemarkItem v-for="r in rs.listed" :key="`${r.pattern}/${r.id}`" :remark="r" with-head />
     </div>
     <span v-if="rs.fileProblems.length" class="status" data-testid="remarks-unreadable"
           :title="tipText(biJoin([REMARKS_UNREADABLE_TIP, biJoin(rs.fileProblems, '\n')]))">unreadable {{ rs.fileProblems.length }}</span>
@@ -177,8 +178,8 @@
  *     (new,会话加的字加底线标出)、出处原话(source);approve(推荐、排第一,标 rec)/ reject、drop / later;不看图;
  *   两种都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
  * - 答完那道不再摆,顶上一行 answered … undo 可撤回;
- * - 题下面是 remarks:annotation-round 改版时贴在页面上的全部说明(components/RemarkItem.vue,新写的在前),每条带它贴着的
- *   那张图与贴在哪,读错了点 wrong。
+ * - annotation-round 改版时贴在页面上的说明(components/RemarkItem.vue):贴在还摆着的题旁的,画在那道题下面;其余的在题
+ *   下面的 remarks 一览(新写的在前),每条带它贴着的那张图与贴在哪,贴在答过的题旁的另带题干与他的作答;读错了点 wrong。
  * 题面的字(text、about)是会话写的业务话:正常字体、浅灰底;按钮、字段名是程序固定文字:等宽(界面文字风格)。
  */
 import { computed } from 'vue'
@@ -283,11 +284,12 @@ const SAVE_TIP = bi('save this answer (Enter in note does the same)', '存这个
 const UNREADABLE_TIP = bi('unreadable: question files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
                          'unreadable：这个页面读不出的题文件（另一台机器的新代码写的，或写坏了），没摆出来：\n')
 const MORE_TIP = bi('more: show the less urgent questions folded here', 'more：展开折起来的、没那么要紧的题')
-const REMARKS_TIP = bi('remarks: notes annotation-round left while revising, newest first: how it read your words one step further '
-                       + '(read_as) and other notes (remark); click wrong on any that is off and it is taken back next round',
+const REMARKS_TIP = bi('remarks: what annotation-round left on the page while revising, newest first: how it read your words one step further '
+                       + '(read_as) and other remarks (remark); those beside a question still waiting sit under that question instead. '
+                       + 'Click wrong on any that is off and it is taken back next round',
                        'remarks：annotation-round 改版时贴的说明，新写的在前：它把你的话多推一步读成了什么（read_as），'
-                       + '以及其余说明（remark）；哪条不对就点 wrong，下一轮撤回')
-const REMARKS_UNREADABLE_TIP = bi('unreadable: note files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
+                       + '以及其余说明（remark）；贴在还摆着的题旁的画在那道题下面，不在这里。哪条不对就点 wrong，下一轮撤回')
+const REMARKS_UNREADABLE_TIP = bi('unreadable: remark files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
                                   'unreadable：这个页面读不出的说明文件（另一台机器的新代码写的，或写坏了），没贴出来：\n')
 const PROBLEM_TIP: Record<AnswerProblem, Bi> = {
   choice: bi('pick an answer first', '先点一个答法'),

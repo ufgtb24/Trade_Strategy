@@ -10,6 +10,18 @@
       <span class="key" data-testid="remark-pin" :title="tipText(PIN_TIP[pin])">{{ pin }}</span>
       <span v-if="topic" class="ann-biz clip" data-testid="remark-topic">{{ topic }}</span>
     </div>
+    <template v-if="withHead && asked">
+      <div v-if="askedText" class="kv">
+        <span class="key" :title="tipText(TEXT_TIP)">text</span>
+        <span class="ann-biz say" data-testid="remark-question-text">{{ askedText }}</span>
+      </div>
+      <div class="kv">
+        <span class="key" :title="tipText(ANSWER_TIP)">answer</span>
+        <span v-if="asked.answer?.option" class="ann-biz say" data-testid="remark-answer">{{ asked.answer.option }}</span>
+        <span v-else-if="asked.answer" class="key" data-testid="remark-answer">{{ asked.answer.value }}</span>
+        <span v-else class="ann-nil" data-testid="remark-answer">null</span>
+      </div>
+    </template>
     <template v-if="remark.kind === 'read_as'">
       <div class="kv">
         <span class="key" :title="tipText(READ_TIP)">read_as</span>
@@ -38,7 +50,8 @@
  * - read_as:「读成 X」(read_as 一格)与「所以改成 Y」(change 一格);remark:其余说明那一句;
  * - wrong:点了记一个「不对」(按下的样子),再点撤回;下一轮 annotation-round 照它把这一处改回去,说明就不再贴着;
  * - withHead:说明一览里(答题那一块)带一行头,写它贴着的那张图(股票、日子)、贴在哪(question / feedback / sample /
- *   chart)和那道题关于哪件事,点头落到那张图;侧栏 feedback 页里贴在那条反馈下面,不带头。
+ *   chart)和那道题关于哪件事,点头落到那张图;贴在题旁的另带题干(text)与他的作答(answer:他点的选项原文,或作答的值;
+ *   还没答为 null),他不必记得那道题问的是什么。画在还摆着的那道题下面、侧栏 feedback 页里贴在那条反馈下面的,不带头。
  * 说明的字是会话写的业务话:正常字体、浅灰底;字段名、按钮是程序固定文字:等宽(界面文字风格)。
  */
 import { computed } from 'vue'
@@ -54,14 +67,14 @@ const qs = useQuestionsStore()
 const READ_TIP = bi('read_as: how annotation-round read your words, one step beyond what you said; click wrong if this is not what you meant',
                     'read_as：annotation-round 把你的话读成了什么（比你说的多推了一步）；不是你的意思就点 wrong')
 const CHANGE_TIP = bi('change: what annotation-round changed because of this reading', 'change：因为这样读，annotation-round 改了什么')
-const REMARK_TIP = bi('remark: a note annotation-round left about this place; click wrong if it is off',
+const REMARK_TIP = bi('remark: what annotation-round left about this place; click wrong if it is off',
                       'remark：annotation-round 在这一处留的说明；不对就点 wrong')
 const WRONG_TIP = bi('wrong: this is not what you meant; next round annotation-round takes this change back',
                      'wrong：不是你的意思；下一轮 annotation-round 撤回这一处')
 const WRONG_ON_TIP = bi('wrong is marked: next round annotation-round takes this change back; click again to take the mark back',
                         '已点 wrong：下一轮 annotation-round 撤回这一处；再点一次撤回这个 wrong')
 const HEAD_TIP = bi('click to open this chart in compare (the current-day line on that day)', '点开：落到这张图的 compare（当前日竖线停在那天）')
-const HEAD_BARE_TIP = bi('this note is beside a question without a chart', '这条说明贴在一道不带图的题旁')
+const HEAD_BARE_TIP = bi('this remark is beside a question without a chart', '这条说明贴在一道不带图的题旁')
 const PIN_TIP: Record<RemarkPin, Bi> = {
   question: bi('question: beside a question you answered (or that still waits)', 'question：贴在一道题旁（答过的或还摆着的）'),
   feedback: bi('feedback: beside one of your feedback', 'feedback：贴在你的一条 feedback 旁'),
@@ -69,7 +82,18 @@ const PIN_TIP: Record<RemarkPin, Bi> = {
   chart: bi('chart: beside this chart on that day', 'chart：贴在这张图的那一天旁'),
 }
 
+const TEXT_TIP = bi('text: what that question asked', 'text：那道题问的是什么')
+const ANSWER_TIP = bi('answer: what you answered to that question (the option you picked, or the kind of answer); null: not answered yet',
+                      'answer：你对那道题的作答（点的那个选项，或作答的种类）；null：还没答')
+
 const pin = computed(() => pinOf(props.remark))
+/** 贴着的那道题与他的作答(不贴在题旁为 null)。 */
+const asked = computed(() => rs.questionOf(props.remark))
+/** 那道题的题干(选择题、起草题的 text;该不该买的题问的毛病 about);没有为 null。 */
+const askedText = computed(() => {
+  const q = asked.value?.question
+  return (q && 'text' in q && q.text) || (q && 'about' in q && q.about) || null
+})
 const chart = computed(() => rs.chartOf(props.remark))
 /** 贴在题旁的:那道题关于哪件事(选择题、起草题的 topic);其余没有。 */
 const topic = computed(() => {

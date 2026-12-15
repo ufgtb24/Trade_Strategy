@@ -294,7 +294,8 @@ def test_cli_choice_questions(tmp_path, capsys):
 
 
 def test_cli_place_refuses_internal_words(tmp_path, capsys):
-    """题面(题干、题问的毛病、关于哪件事、选项)里查到内部词拒摆、一个文件也不写(票 10);词表里的词与 node 名照摆。"""
+    """题面(题干、题问的毛病、关于哪件事、选项)里查到内部词拒摆、一个文件也不写(票 10);词表里的词、node 名与
+    pattern 名照摆。"""
     cli = _cli()
     rounds = tmp_path / "rounds"
     base = ["--rounds-dir", str(rounds)]
@@ -310,3 +311,5 @@ def test_cli_place_refuses_internal_words(tmp_path, capsys):
     assert not (rounds / "new_step").exists()
     assert cli.main(["place", "new_step", *choice, "--text", "只看 new_plat、off_pattern 的那几天算不算？",
                      "--option", "算", "--option", "不算", *base]) == 0
+    assert cli.main(["place", "new_step", *choice, "--text", "new_step 里这种还算不算？",
+                     "--option", "算", "--option", "不算", *base]) == 0, capsys.readouterr().out
