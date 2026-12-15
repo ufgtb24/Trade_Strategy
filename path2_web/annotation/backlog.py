@@ -375,13 +375,8 @@ class Facts:
     def answer(self, qid: str) -> Optional[L.Value]:
         """这道题现在的作答:页面上的,或会话在对话里替他记下的 answer <题号>。逐天题另认他对那一天说的(days <反馈>
         <日期>:页面上答的、改判的,对话里记下的):他亲口判过那一天,这道题就答过了。"""
-        v = self.values.get(f"answer {qid}")
-        if v is not None:
-            return v
         q = next((x for x in self.every_question if x["id"] == qid), None)
-        if q is not None and q["type"] in Q.DAY_TYPES:
-            return self.values.get(f"days {q['feedback']} {q['date']}")
-        return None
+        return L.answer_of(self.values, q if q is not None else {"id": qid})
 
     @property
     def every_question(self) -> list:

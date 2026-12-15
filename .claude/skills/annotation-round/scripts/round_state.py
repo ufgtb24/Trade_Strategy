@@ -15,8 +15,8 @@ opening(总览)、resume(某一轮);步照磁盘上记的认(round_step.py)。�
 --------
 - 标注里的 pattern,各有几张样本、几处反馈(反馈只能在 compare 里对着 app 的买点写:反馈不是 0 的 pattern
   一定有过 app);标注的冲突、越界条数,数据指纹是否一致;
-- 每个已注册 app 的 mapping:对哪个 pattern、mapping 的问题、会话段的问题、会话段里有没有快照、conditions
-  几行、tags 几条;
+- 每个已注册 app 的 mapping:对哪个 pattern、mapping 的问题、会话段的问题、会话段里有没有快照、各样记了几条
+  (同下面「某一轮打印」);
 - 没注册上的 app 及原因;**磁盘上写了 mapping、却没注册上的 app 目录**(它对的 pattern 不是「还没有 app」,
   是 app 导入失败、缺 eval_meta,或被悄悄跳过——后一种「没注册上的 app」那一行不给原因);**已注册、mapping.yaml 却读不出 pattern 的 app**(文件写坏了,同样不是「还没有 app」);
   mapping 写的 pattern 名在标注里找不到的(pattern 可能改过名),在那一行后面提示;
@@ -30,7 +30,8 @@ opening(总览)、resume(某一轮);步照磁盘上记的认(round_step.py)。�
 - 定格时的 app 与版本指纹;现在写了这个 pattern 的 app、版本指纹、指纹变没变;app 现在读不出时,指出磁盘上
   哪个目录的 mapping 写了这个 pattern;
 - 快照已写进会话段: True / False(会话段里的 snapshot 是否就是这个 round 文件里那份);
-- 会话段里 conditions 几行、tags 几条、verdicts 几条(定格前后对一下,防写快照时把它们弄丢);
+- 会话段里各样记了几条(旧格式 conditions、tags、verdicts;新格式 conditions、readings、days、tags、places、todos;
+  定格前后对一下,防写快照时把它们弄丢);
 - 这一轮走到哪一步(交还了没有、这一轮记过哪几个记号,round_step.py 记的);没注册上的 app 及原因。
 
 读标注只经 read_annotations,读 mapping 只经 read_mappings(磁盘上没注册上的那些只读出它写的 pattern 名)。
@@ -56,11 +57,19 @@ def _disk_mappings(apps_pkg: str) -> dict:
 
 
 def _session_line(m: dict) -> str:
-    """mapping 会话段的概况:有没有快照、conditions 几行、tags 几条、verdicts(逐天判断)几条。"""
+    """mapping 会话段的概况:有没有快照,再数各样记了几条。旧格式数 conditions 几行、tags 几条、verdicts(逐天判断)
+    几条;新格式(ledger.FORMAT)数会话定的 conditions、readings、days、tags 与他说的 places、todos 各几条。"""
+    from path2_web.annotation import ledger as L
     if m["session_problem"] is not None:
         return "会话段读不出"
     s = m["session"] or {}
-    return (f"快照 {'有' if s.get('snapshot') else '没有'}、conditions {len(s.get('conditions') or [])} 行、"
+    head = f"快照 {'有' if s.get('snapshot') else '没有'}"
+    if L.format_of(s) == L.FORMAT:
+        counts = [(k, (s.get(half) or {}).get(k)) for half, keys in
+                  (("by_session", ("conditions", "readings", "days", "tags")), ("user", ("places", "todos")))
+                  for k in keys]
+        return head + "".join(f"、{k} {len(v or {})} 条" for k, v in counts)
+    return (head + f"、conditions {len(s.get('conditions') or [])} 行、"
             f"tags {len(s.get('tags') or {})} 条、verdicts {len(s.get('verdicts') or {})} 条")
 
 

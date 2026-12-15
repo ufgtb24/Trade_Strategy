@@ -23,6 +23,8 @@ import { MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backen
  *    (source asked、带题号),附话是改过的。
  * 4. 关掉页面再开、轮次目录里多出一个新的 round 文件之后,没答的第三道照旧摆着;undo 撤回刚答的那一道,它又摆回来。
  * 5. 轮次目录里一个写坏的题文件(没标过的买点带了推荐)不当题摆,只在页尾记 unreadable 1。
+ * 6. 会话在对话里替他记下一道题的作答(写进 mapping 会话段 answer <题号>):切回页面它就不再摆、页签上不再有数;会话侧读回
+ *    带上这一道,标成对话里说的(kind chat)。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目、做证据)。
  */
@@ -256,5 +258,17 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     await settled(again)
     await expect(rows(again)).toHaveCount(1)
     expect(readBack().map(x => x.question.id)).toEqual([q1, q2])
+
+    // ── 会话在对话里替他记下第三道的作答(账本 answer <题号>):切回页面(focus 重取)它不再摆;会话读回标对话里说的 ──
+    const mfile = join(backend!.root, 'mappings', `${APP}.yaml`)
+    writeFileSync(mfile, MAPPING + ['session:', '  format: 2', '  user:', '    places:',
+      `      answer ${q3}: {value: drop, quote: 这道不问了, at: '2026-12-14T10:00:00Z'}`, ''].join('\n'))
+    await again.evaluate(() => window.dispatchEvent(new Event('focus')))
+    await expect(again.getByTestId('questions-status')).toHaveText('empty')
+    await expect(again.getByTestId('questions-count')).toHaveCount(0)
+    const withChat = JSON.parse(cli('answers', PATTERN, '--json', '--annotation-dir', join(backend!.root, 'annotations'),
+                                    '--mapping', `${PATTERN}=${mfile}`))
+    expect(withChat.map((x: any) => [x.question.id, x.answer.value, x.answer.kind, x.answer.note]))
+      .toEqual([[q1, 'no', 'feedback', `${NOTE}，量也不够`], [q2, 'later', 'reply', null], [q3, 'drop', 'chat', '这道不问了']])
   })
 })

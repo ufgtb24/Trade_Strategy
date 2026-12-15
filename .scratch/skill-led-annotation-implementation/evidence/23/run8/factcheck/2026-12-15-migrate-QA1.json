@@ -1,0 +1,15 @@
+{
+ "schema": 1,
+ "kind": "question",
+ "pattern": "new_step",
+ "content": {
+  "type": "buy",
+  "rank": 3,
+  "unannotated": false,
+  "symbol": "INDO",
+  "date": "2024-10-21",
+  "recommendation": "yes",
+  "about": "阶跃冲过了 08-12 的前高 4.89、当天收盘又回到它下面",
+  "text": "试走（12-14）时你已经答过这一题（开轮第 A1 题），原题面见试走材料；这里只记下你当时的作答。"
+ }
+}

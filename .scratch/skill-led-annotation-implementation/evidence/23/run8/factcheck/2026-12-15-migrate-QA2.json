@@ -1,0 +1,14 @@
+{
+ "schema": 1,
+ "kind": "question",
+ "pattern": "new_step",
+ "content": {
+  "type": "buy",
+  "rank": 3,
+  "unannotated": false,
+  "symbol": "KULR",
+  "date": "2022-11-25",
+  "about": "回吐比例太大",
+  "text": "试走（12-14）时你已经答过这一题（开轮第 A2 题），原题面见试走材料；这里只记下你当时的作答。"
+ }
+}

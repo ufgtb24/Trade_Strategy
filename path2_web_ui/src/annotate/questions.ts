@@ -159,11 +159,21 @@ export function saidDays(state: AnnState | null): Set<string> {
   return out
 }
 
-/** 还摆着的题:没有作答的(逐天题另要他没在页面上对那一天说过),按 rank、摆题时刻、题号排。 */
-export function openQuestions(questions: readonly Question[], state: AnnState | null): Question[] {
+/** 会话在对话里替他记下作答的一道题(GET /questions 的 chat_answers;作答写在账本里,不在标注里)。 */
+export interface ChatAnswer { pattern: string; question: string }
+
+/** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
+export function chatAnsweredKeys(chat: readonly ChatAnswer[] | undefined): Set<string> {
+  return new Set((chat ?? []).map(c => questionKey(c.pattern, c.question)))
+}
+
+/** 还摆着的题:没有作答的(逐天题另要他没在页面上对那一天说过;会话在对话里替他记下作答的也算答过,见 chat),
+ *  按 rank、摆题时刻、题号排。 */
+export function openQuestions(questions: readonly Question[], state: AnnState | null,
+                              chat: ReadonlySet<string> = new Set()): Question[] {
   const done = answeredKeys(state)
   const said = saidDays(state)
-  return questions.filter(q => !done.has(questionKey(q.pattern, q.id))
+  return questions.filter(q => !done.has(questionKey(q.pattern, q.id)) && !chat.has(questionKey(q.pattern, q.id))
                                && !(isDay(q) && said.has(dayKey(q.pattern, q.feedback, q.date)))).sort((a, b) =>
     a.rank - b.rank || (a.created < b.created ? -1 : a.created > b.created ? 1 : 0)
     || idSeq(a.id) - idSeq(b.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
