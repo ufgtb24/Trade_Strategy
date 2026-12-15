@@ -80,7 +80,8 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 - open_questions / oldest_question_rounds:还摆着没答的题几道、最老一道等了几轮(它摆出之后定格了几轮,含这一轮);
 - todos / oldest_todo_rounds:待办几条、最老一条记下之后定格了几轮;
 - handback_chars:上一轮交还那几句的字数(上一轮存下的 .handback.md;没有为 null);
-- notes:页面上贴的说明条数——说明还没有存法,先为 null;
+- notes:上一轮贴在页面上的说明条数(说明的 round 是上一轮的那几条,后来撤回的也算:交还时它贴着);说明文件有读不出
+  的、或没有上一轮为 null;
 - moved_out:上一轮挪出去几处(毛病记录里上一轮的 moved_out;没有上一轮为 null);
 - stuck_feedback:还在买的反馈里,连着两轮以上(这一轮定格时、上一轮定格时都还在买)没改好的条数;只做一件事的
   一轮里没改它的那一轮跳过(D31);只数他写下这条之后定格的轮(按各轮快照截标注看那时有没有它);没有上一轮为 null。
@@ -107,6 +108,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import ledger as L
 from path2_web.annotation import match, store, tool_bugs, verbatim
 from path2_web.annotation import questions as Q
+from path2_web.annotation import remarks as RA
 from path2_web.annotation.round_checks import only_round, round_key
 from path2_web.annotation.store import read_annotations
 
@@ -777,7 +779,7 @@ def opening(pattern: str, round_path, rnd: Mapping, *, cfg: Optional[dict] = Non
         "todos": len(todos),
         "oldest_todo_rounds": max((rounds_since(rounds, t["at"] or "") for t in todos), default=0),
         "handback_chars": _handback_chars(prev),
-        "notes": None,
+        "notes": _notes(f.rounds_dir, pattern, prev),
         "moved_out": None if prev is None else len(moved_out_places(f.bugs, pattern, prev.stem)),
         "stuck_feedback": _stuck(f) if prev is not None else None,
     }
@@ -807,6 +809,16 @@ def _handback_chars(prev: Optional[Round]) -> Optional[int]:
         return None
     p = prev.path.with_name(prev.stem + HANDBACK_SUFFIX)
     return len(p.read_text(encoding="utf-8").strip()) if p.is_file() else None
+
+
+def _notes(rounds_dir: Path, pattern: str, prev: Optional[Round]) -> Optional[int]:
+    """上一轮贴在页面上的说明条数(模块说明 notes);数不全(有读不出的说明文件)或没有上一轮为 None。"""
+    if prev is None:
+        return None
+    r = RA.read(rounds_dir, pattern)
+    if r.unreadable:
+        return None
+    return sum(n["round"] == prev.stem for n in [*r.remarks, *(n for n, _e in r.revoked)])
 
 
 def _stuck(f: Facts) -> int:
