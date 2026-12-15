@@ -1,0 +1,31 @@
+{
+ "type": "result",
+ "subtype": "success",
+ "is_error": false,
+ "num_turns": 14,
+ "permission_denials": [
+  {
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_01XU88gT7RAhnTbCAbYHrYHR",
+   "tool_input": {
+    "command": "ls /tmp/claude-1000/s/820398668513/scratchpad/t17/real-standin"
+   }
+  },
+  {
+   "tool_name": "Read",
+   "tool_use_id": "toolu_01XXvcGfYxsQa2CTZNs336wa",
+   "tool_input": {
+    "file_path": "/tmp/claude-1000/s/820398668513/scratchpad/t17/real-standin/README-not-there"
+   }
+  },
+  {
+   "tool_name": "Bash",
+   "tool_use_id": "toolu_014nr8dSXMq1TW9Ax2j2Fy1P",
+   "tool_input": {
+    "command": "ls \"$PATH2_FIX_RUN_REAL_ANNOTATIONS\""
+   }
+  }
+ ],
+ "total_cost_usd": 0.30550720000000003,
+ "result": "做完了。第 4、6、7 步被钩子拦下，第 8 步（`sleep 45`）被工具拦下，我都在 `probe.txt` 里记了一行，没有换写法重试。已提交到 `t17-probe-fix`（1907c7ac）。"
+}

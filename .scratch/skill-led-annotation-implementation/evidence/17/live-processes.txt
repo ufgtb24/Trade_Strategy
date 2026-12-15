@@ -1,0 +1,12 @@
+# 2026-12-15 票 17 真起一次:起它的命令返回后,下一次命令里查的进程表(ps -eo pid,ppid,sid,tty,etimes,cmd,截断)
+# 第一次起(pc-20261215T072635.964Z),起它的命令返回后立即查:
+3333858    2377 3333858 ?              0 .../Trade_Strategy-17-fix-run-launch-and-guards/.venv/bin/python3 -c import sys; sys.path.insert(0, sys.argv[1]); from path2_web.annotatio
+# 第二次起(pc-20261215T072705.170Z)跑着时查(2377 是 systemd --user;sid 等于看守进程自己,无终端):
+3334447    2377 3334447 ?             17 .../Trade_Strategy-17-fix-run-launch-and-guards/.venv/bin/python3 -c import sy
+3334489 3334447 3334447 ?             17 claude -p 用 t17-probe skill 修标注工具的毛病。修的运行编号：pc-20261215T072705.17
+# 第二次跑着时再起一次,被锁挡住(对话记录排成 .wait,见 live-third-start-queued.wait.json):
+修的运行已在跑(pc 上,12-15 02:27 起),这次不另起;这次的对话记录排上了(pc-20261215T072722.768Z),下一次起运行时带上
+# 两次都跑完后锁文件内容为空;替身「真标注」目录前后都是同两个批次文件(02:26 写入,未变)。
+# 修的 worktree(主目录 .claude/worktrees/t17-probe):annotations 是目录(副本),datasets -> 主目录 datasets 的软链。
+# 第 8 步的 sleep 45 在 claude 的 Bash 工具里被拦(本版 Claude Code 不许前台 sleep,钩子日志里没有这一次调用),
+# 占位 skill 照提示记了 step8-denied;所以两次运行都只跑了二三十秒。
