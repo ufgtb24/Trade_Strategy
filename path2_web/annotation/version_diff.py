@@ -23,9 +23,16 @@
 - 反馈只看他的反馈(store.own_feedback:他自己挑的,和题带出的作答里答「不是」的);盲看标记、答「是」的作答不算。
   状态按 match.feedback_status 判(逐天判断用他说的现在的值,和他在定格时的页面上的作答取晚的;正样本日取这一轮
   定格时的标注,并进账本里他在对话里对整天说的判断(ledger.merge_samples,同一天和页面样本取晚的);认同一次形状时
-  并上切法记录),新旧两版都按同一份判:它们不随版本变。样本结论的翻转(⑤⑥)只看页面上的样本。
-- 样本级的改动取 changes.pattern_changes(和 GET /annotations/changes 同一个函数);会话代写的定义批次(kind drafted)
-  不是样本级的改动,不进「他改标注造成的」。
+  并上切法记录),新旧两版都按同一份判:它们不随版本变。
+- 样本结论的翻转(⑤⑥)也并进他在对话里对整天说的判断(ledger.merge_samples),两边都取定格那一刻的账本,和页面样本
+  按定格截一样:新的一边是这一轮定格时的标注与这一轮的定格前原样(<R>.mapping-before.yaml),旧的一边是上一轮定格时
+  的标注与上一轮的定格前原样(账本只存现在的值,旧值只能从这里取)。一轮中途在对话里说的,和一轮中途在页面上放的
+  样本一样,下一轮才算进来,只报一次。对话样本的增改和页面样本一样算「你改标注造成的」(同一天两边取晚的,本来就是
+  他对同一天的判断)。同一天页面样本与对话样本互相盖掉的,当成同一张改判,不算一张删掉、一张新放。定格前原样
+  找不到(round 文件不在轮次目录里、那个文件没了)时,那一边按现在的账本算、开头提醒一句:对话样本的增改这时算不全。
+  两种账本格式都读(旧格式没有对话样本)。
+- 样本级的改动取 changes.pattern_changes(和 GET /annotations/changes 同一个函数),对话样本的(新说的、改判的)按两边
+  的账本比出;会话代写的定义批次(kind drafted)不是样本级的改动,不进「他改标注造成的」。
 - 基准 node:跑 app 时把 mapping 声明的基准 node 交给 app_buys;mapping 没写(或写错)时整族反馈判不了,拒算
   (ValueError),改 app 那一步一并补上。
 - 定格时还没有 app(round 文件 app_id 为 None)的那一轮没有上一版可比:改出「第一版」——用现在的 app 跑这一轮定格时
@@ -54,10 +61,14 @@
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Mapping, Optional
 
-from path2_web.annotation import heads, match, standardized
+import yaml
+
+from path2_web.annotation import heads, match, round_step, standardized
 from path2_web.annotation import ledger as L
 from path2_web.annotation.changes import pattern_changes, renamed_old
 from path2_web.annotation.cut_check import check_cut
@@ -155,6 +166,7 @@ def compare(pattern: str, round_path, link_base: Optional[str] = None, *, cfg: O
         if c["kind"] == "sample" and c["change"] in _MATCH_CHANGES:
             changes.setdefault(c["id"], set()).add(c["change"])
     _, tags, verdicts, _conds = _ledger(m["session"], read_new, pattern)
+    s_old, s_new, said_notes = _with_said(pattern, round_path, prev, s_old, s_new, changes, m["session"], read_new, cfg)
 
     head = []
     if m["app"] != rnd["app_id"]:
@@ -172,7 +184,7 @@ def compare(pattern: str, round_path, link_base: Optional[str] = None, *, cfg: O
         head.append(f"- 读不到行情、没比的股票：{'、'.join(missing)}")
     if not_run:
         head.append(f"- 开头没跑、没有旧买点的股票：{'、'.join(not_run)}")
-    head += _session_notes(m, snap)
+    head += _session_notes(m, snap) + said_notes
     return Diff(pattern=pattern, link_base=link_base, head=head, old_buys=old_buys, new_buys=new_buys,
                 s_old=s_old, s_new=s_new,
                 f_old={i: f for i, f in f_old.items() if own_feedback(f)},
@@ -182,6 +194,72 @@ def compare(pattern: str, round_path, link_base: Optional[str] = None, *, cfg: O
                 cuts=match.pattern_cuts(state_new, pattern),
                 blind={i: f for i, f in f_new.items() if blind_mark(f)},
                 history=read_new["name_history"]["by_name"])
+
+
+def _session_in(path: Optional[Path]):
+    """一份 mapping 原样里的会话段(两种格式都行);文件不在、读不出为 None。"""
+    if path is None or not path.is_file():
+        return None
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None
+    return (raw or {}).get("session") if isinstance(raw, dict) else None
+
+
+def _previous_before(round_path, prev: Mapping) -> Optional[Path]:
+    """上一轮的定格前原样:和这一轮同一个轮次目录里、排在这一轮前面最近的那一轮(round_step.round_paths 排好的次序),
+    它定格时的快照就是这一轮的 prev;找不到为 None。"""
+    R = Path(round_path)
+    rounds = round_step.round_paths(R.parent.parent, R.parent.name)
+    names = [f.name for f in rounds]
+    if R.name not in names or names.index(R.name) == 0:
+        return None
+    last = rounds[names.index(R.name) - 1]
+    try:
+        seen = (json.loads(last.read_text(encoding="utf-8")).get("snapshot") or {}).get("seen")
+    except (OSError, ValueError):
+        return None
+    before = L.before_path(last)
+    return before if seen == prev.get("seen") and before.is_file() else None
+
+
+def _with_said(pattern: str, round_path, prev: Optional[Mapping], s_old: dict, s_new: dict, changes: dict,
+               session_now, read_new: Mapping, cfg: dict) -> tuple[dict, dict, list]:
+    """⑤⑥ 的新旧样本并进对话样本(口径见模块说明),对话样本的样本级改动记进 changes(就地)。返回 (旧, 新, 开头提醒)。"""
+    notes = []
+    new_session = _session_in(L.before_path(round_path))
+    if new_session is None:
+        new_session = session_now
+        if L.said_samples(session_now, read_new, pattern):
+            notes.append("- 这一轮的定格前原样找不到：新的一边的对话样本按现在的账本算（一轮中途说的也算了进来）")
+    new = L.merge_samples(s_new, new_session, read_new, pattern)
+    if not prev:
+        return L.merge_samples(s_old, new_session, read_new, pattern), new, notes
+    old_session = _session_in(_previous_before(round_path, prev))
+    if old_session is None:
+        old_session = new_session
+        if L.said_samples(new_session, read_new, pattern):
+            notes.append("- 上一轮的定格前原样找不到：对话里对整天说的判断两边按同一份账本算，两轮之间的增改没算进样本翻转")
+    old = L.merge_samples(s_old, old_session, read_annotations(cfg, as_of=prev["seen"]), pattern)
+    # 同一天页面样本与对话样本互相盖掉的,当成同一张接着算(改判),不算一张删掉、一张新放
+    for sid in [i for i in new if i not in old]:
+        s = new[sid]
+        twin = next((i for i in old if i not in new and (old[i]["symbol"], old[i]["date"]) == (s["symbol"], s["date"])
+                     and (L.is_said(i) or L.is_said(sid))), None)
+        if twin is not None:
+            old[sid] = old.pop(twin)
+            changes.pop(sid, None)
+            if old[sid]["judgment"] != s["judgment"]:
+                changes[sid] = {"judgment"}
+    for sid, s in new.items():
+        if not L.is_said(sid):
+            continue
+        if sid not in old:
+            changes[sid] = {"added"}
+        elif old[sid]["judgment"] != s["judgment"]:
+            changes[sid] = {"judgment"}
+    return old, new, notes
 
 
 # ───────────────────────── ① 改了几处 ─────────────────────────
@@ -354,8 +432,9 @@ def _mark(v: tuple[str, bool]) -> str:
 
 
 def _sample_label(d: Diff, s: Mapping) -> str:
-    """一张样本的说法:落在 compare 的链接、正负样本、编号。"""
-    return f"[{s['symbol']} {s['date']}]({d.link(s['symbol'], s['date'])}) {_JUDGMENT[s['judgment']]}（{s['id']}）"
+    """一张样本的说法:落在 compare 的链接、正负样本、编号(对话里说的写「对话里说的」)。"""
+    who = "对话里说的" if L.is_said(s["id"]) else s["id"]
+    return f"[{s['symbol']} {s['date']}]({d.link(s['symbol'], s['date'])}) {_JUDGMENT[s['judgment']]}（{who}）"
 
 
 def _why(d: Diff, sid: str) -> str:
@@ -363,11 +442,12 @@ def _why(d: Diff, sid: str) -> str:
     ch, old, new = d.ann_changes[sid], d.s_old.get(sid), d.s_new[sid]
     parts = []
     if "added" in ch:
-        parts.append("新放")
+        parts.append("对话里新说的" if L.is_said(sid) else "新放")
     if "moved_in" in ch:
         parts.append("挪进这个 pattern")
     if "judgment" in ch and old is not None:
-        parts.append(f"改判：{_JUDGMENT[old['judgment']]} → {_JUDGMENT[new['judgment']]}")
+        how = "对话里改判" if L.is_said(sid) else "改判"
+        parts.append(f"{how}：{_JUDGMENT[old['judgment']]} → {_JUDGMENT[new['judgment']]}")
     if "date" in ch and old is not None:
         parts.append(f"换样本日：{old['date']} → {new['date']}")
     if "symbol" in ch and old is not None:
@@ -446,7 +526,9 @@ def _removed_lines(d: Diff) -> tuple[list[str], bool]:
     if not pos:
         lines.append("没有。")
     for s in pos:
-        if s["id"] not in where_now:
+        if L.is_said(s["id"]):
+            how = "对话里收回了"
+        elif s["id"] not in where_now:
             how = "删掉了"
         elif where_now[s["id"]] is None:
             how = "挪回 unsorted"

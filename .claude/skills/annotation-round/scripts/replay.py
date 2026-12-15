@@ -16,8 +16,8 @@
   (解释不解释由修的模块判,本工具只摆事实)。
 - 改格式核对(改了账本、round 文件或标注记录的存法或读法):改之前的代码当 A、改之后的当 B,不同之处逐项由格式
   变化解释。
-- 上线前兜底:旧代码当 A、新代码当 B 重放旧 4 轮,旧代码在哪一轮哪一步拦下过什么,从 A 一侧的输出逐条读出来
-  (--save 存下各步原始输出)。
+- 上线前兜底:旧代码当 A、新代码当 B 重放旧 4 轮,旧代码在哪一轮哪一步拦下过什么,从 A 一侧的输出逐条读出来,
+  新代码在同一份材料上接没接住从 B 一侧(含交还前的检查)读(--save 存下各步原始输出)。
 - 不管靠模型的部分(读用户的话、挑题、判逐天、找毛病):重放只跑脚本和检查。
 
 代码版本(--a / --b 各给一个)
@@ -45,7 +45,9 @@
   各按自己的读法读,重放不转换。
 - 走完那几步要一轮走完之后的账本:取下一轮的 mapping-before.yaml(下一轮开头时的账本 = 这一轮记完账、加上两轮
   之间记的);最后一轮没有下一轮,取源仓库里这个 app 现在的 mapping.yaml,报告里写明取的是哪份。
-- 会话写的东西(处理清单 .plan.md、事实核对等这一轮的其余文件、报告)取原来那一轮存下的:重放不替会话写。
+- 会话写的东西(处理清单 .plan.md、事实核对等这一轮的其余文件、报告)取原来那一轮存下的:重放不替会话写。这一轮的
+  交还记录 .handback.md 与记号 .steps.yaml 等到交还前的检查跑完才放进去(放早了,定格后的状态与检查都把这一轮当成
+  已交还)。
 
 跑哪几步(每轮每边依次,一步的输出给下一步用)
 ---------------------------------------------
@@ -70,10 +72,12 @@
   diff.original   version_diff.py 原来那一轮的 round 文件
   ── 换上一轮走完之后的账本,原来的报告当草稿 ──
   finish          check.py finish <R>;比:输出、存下的报告
+  handback        check.py handback <R>(交还前的检查;不给交还那几句,不存 .handback.md)
   ── 没封存的,放进原来封存的报告 ──
   amend           check.py amend <R>
   state.closed    round_state.py --pattern <P>
-原来那一轮没走完(没有 .report.md)时,finish 及以后跳过。后续 skill 改了这些命令(删掉某步、换子命令),在下面
+原来那一轮没走完(交还记录 .handback.md 与旧流程的 .report.md 都没有)时,finish 及以后跳过。旧 4 轮的交还前检查(handback)只有新代码那一边跑得了,
+旧代码那一边是用法错,算「不一样」;它在旧材料上报出的就是新代码在这几轮会拦下的,上线前兜底从 B 一侧逐条读。后续 skill 改了这些命令(删掉某步、换子命令),在下面
 STEPS 与 _run_round 里同步改;一边有、一边没有的步骤照常跑,没有的那边报错,算「不一样」。处理清单与改版报告
 那几步(legacy、escalation、outbound、plan.before、plan、report、report.original、finish、amend)的命令已删,
 留着是为了一边是旧代码时照跑、和新代码的 diff 那两步对着看。
@@ -86,7 +90,7 @@ look.py / giveback.py / cutoff_chart.py 的测量(参数由会话当场定;selfc
 - 每步比「退出码 + 输出(stdout 与 stderr)+ 这一步产出的文件」。比之前只做几样替换,报告开头逐条列出:两边
   checkout 的根目录写成 <checkout>,临时目录写成 <tmp>,源仓库写成 <source>,今天的日期写成 <today>,
   pytest 的耗时写成 <t>s;round 文件去掉 code_version(两边本来就不同,列在报告开头)、snapshot.at 同样换成
-  <today>。两边都带 PYTHONHASHSEED=0。
+  <today>、backlog.at(定格时的墙钟时刻,两边在不同的秒跑完就不同)换成 <at>。两边都带 PYTHONHASHSEED=0。
 - 三种结果:「一样」;「一样(两边都没走到实质内容)」——两边都报错、都拒(读不出、定格没做成、用法错、异常栈),
   这一步对这一轮没有检验力,列出来免得把它当成核过;「不一样」——列出哪一轮、哪一步、哪一项,round 文件按键
   路径列前后两个值,其余按行给差异。
@@ -166,6 +170,7 @@ STEPS = [
     ("diff", "这一版变了什么(对重新定格的)"),
     ("diff.original", "这一版变了什么(对原来的 round 文件)"),
     ("finish", "走完"),
+    ("handback", "交还前的检查"),
     ("amend", "更正后的核对"),
     ("state.closed", "开头判断(走完后)"),
 ]
@@ -429,7 +434,7 @@ class RoundCase:
     data: dict
     earlier: list
     later: Optional[str]
-    has_report: bool
+    closed: bool             # 原来那一轮走完了:有交还记录 .handback.md,或旧流程的 .report.md
 
     @property
     def day(self) -> str:
@@ -463,7 +468,8 @@ class SideRound:
 
 
 def discover_rounds(source: Path, pattern: str) -> list[RoundCase]:
-    """源仓库里这个 pattern 的各轮,按「日期、当天第几轮」排;每轮带上前面各轮的名字、下一轮的名字、有没有报告。"""
+    """源仓库里这个 pattern 的各轮,按「日期、当天第几轮」排;每轮带上前面各轮的名字、下一轮的名字、走完了没有
+    (交还记录或旧流程的报告在不在)。"""
     folder = source / ROUNDS_REL / pattern
     if not folder.is_dir():
         raise Refused(f"源仓库里没有 {pattern} 的轮次目录 {folder}")
@@ -473,7 +479,7 @@ def discover_rounds(source: Path, pattern: str) -> list[RoundCase]:
     for i, s in enumerate(stems):
         data = json.loads((folder / f"{s}.json").read_text(encoding="utf-8"))
         out.append(RoundCase(pattern, s, data, stems[:i], stems[i + 1] if i + 1 < len(stems) else None,
-                             (folder / f"{s}.report.md").exists()))
+                             (folder / f"{s}.handback.md").exists() or (folder / f"{s}.report.md").exists()))
     return out
 
 
@@ -593,7 +599,7 @@ def _run_round(co: Checkout, case: RoundCase, with_pool: bool) -> SideRound:
 
         mine = round_files([p.name for p in src_dir.iterdir() if p.is_file()], stem)
         later = {f"{stem}.json", f"{stem}.mapping-before.yaml", f"{stem}.report.md", f"{stem}.report.draft.md",
-                 f"{stem}.after.md"}
+                 f"{stem}.after.md", f"{stem}.handback.md", f"{stem}.steps.yaml"}
         _copy_names(src_dir, rdir, [n for n in mine if n not in later])
         step("outbound", [f"{S}/check.py", "outbound", R])
         step("plan.before", [f"{S}/check.py", "plan", R, "--before-answers"])
@@ -609,9 +615,9 @@ def _run_round(co: Checkout, case: RoundCase, with_pool: bool) -> SideRound:
         step("diff", [f"{S}/version_diff.py", R])
         step("diff.original", [f"{S}/version_diff.py", f"{ORIGINAL_REL}/{P}/{stem}.json"])
 
-        if not case.has_report:
-            for k in ("finish", "amend", "state.closed"):
-                skip(k, "原来那一轮没走完(没有 .report.md)")
+        if not case.closed:
+            for k in ("finish", "handback", "amend", "state.closed"):
+                skip(k, "原来那一轮没走完(没有交还记录,也没有旧流程的报告)")
         else:
             ledger, why = _post_ledger(co, case)
             res.notes.append(why)
@@ -627,7 +633,8 @@ def _run_round(co: Checkout, case: RoundCase, with_pool: bool) -> SideRound:
                 (rdir / f"{stem}.report.draft.md").unlink(missing_ok=True)
                 _copy_names(src_dir, rdir, [report])
                 fin.files["说明"] = "走完没把草稿存成报告;后面几步用原来封存的报告"
-            _copy_names(src_dir, rdir, [f"{stem}.after.md"])
+            step("handback", [f"{S}/check.py", "handback", R])
+            _copy_names(src_dir, rdir, [f"{stem}.after.md", f"{stem}.handback.md", f"{stem}.steps.yaml"])
             step("amend", [f"{S}/check.py", "amend", R])
             step("state.closed", [f"{S}/round_state.py", "--pattern", P])
     except Refused as e:
@@ -699,6 +706,8 @@ def _norm_round_json(d: Optional[dict], subs, today) -> Optional[dict]:
         return None
     d = json.loads(normalize(json.dumps(d, ensure_ascii=False), subs, today))
     d.pop("code_version", None)
+    if isinstance(d.get("backlog"), dict) and "at" in d["backlog"]:
+        d["backlog"]["at"] = "<at>"
     return d
 
 
@@ -875,7 +884,7 @@ def _report(a, o: Outcome) -> int:
         put(f"- 代码 {side}:{getattr(a, side.lower())} → 提交 {', '.join(commits) or '无'}"
             "(+wt 表示另带了那个工作目录没提交的改动与新文件)")
     put("- 比之前的替换:两边 checkout 根目录 → <checkout>;临时目录 → <tmp>;源仓库 → <source>;"
-        f"今天 {o.today} → <today>;pytest 耗时 → <t>s;round 文件去掉 code_version")
+        f"今天 {o.today} → <today>;pytest 耗时 → <t>s;round 文件去掉 code_version、backlog.at 换成 <at>")
 
     status = 0
     changed_ann, added_ann = listing_change(o.guard0["annotations"], o.guard1["annotations"])
