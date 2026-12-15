@@ -1,7 +1,8 @@
 # 合并脚本与撤回：他回「好」才生效，单条不要、单条撤回
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-19 @ worktree impl/19-merge-script-and-revert
 Blocked by: 02, 03, 06, 10
 
 ## Purpose
