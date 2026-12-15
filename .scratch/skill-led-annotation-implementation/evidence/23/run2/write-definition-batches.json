@@ -1,0 +1,28 @@
+[
+ {
+  "file": "pc-20261215T105927.609Z-324.json",
+  "drafted": null,
+  "kind": "reply",
+  "id": "r-pc-131",
+  "base": null,
+  "value": {
+   "id": "r-pc-131",
+   "pattern": "new_step",
+   "question": "q-pc-1",
+   "value": "approve"
+  }
+ },
+ {
+  "file": "pc-20261215T105928.023Z-325.json",
+  "drafted": {
+   "question": "q-pc-1"
+  },
+  "kind": "pattern",
+  "id": "new_step",
+  "base": "pc-20261117T092851.171Z-301#0",
+  "value": {
+   "name": "new_step",
+   "definition": "<495 字，见 draft-new_step.txt>"
+  }
+ }
+]
