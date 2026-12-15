@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -118,6 +119,27 @@ def test_compare_step_round_file_ignores_code_version_and_today():
     assert verdict == "不一样" and found[0].item == "round 文件" and found[0].lines[0].startswith("buys.AAA:")
 
 
+def test_compare_step_round_file_ignores_backlog_wall_clock():
+    """backlog.at 是定格时的墙钟时刻:两边在不同的秒跑完就不同,不算不一样;backlog 里别的键照比。"""
+    ja = {"snapshot": {"at": "2026-12-14"}, "backlog": {"at": "2026-12-14T10:00:01Z", "todos": []}}
+    jb = {"snapshot": {"at": "2026-12-14"}, "backlog": {"at": "2026-12-14T10:00:09Z", "todos": []}}
+    a, b = _step("freeze"), _step("freeze")
+    a.round_json, b.round_json = ja, jb
+    assert replay.compare_step("R", "freeze", a, b, [], [], "2026-12-14") == ("一样", [])
+    b.round_json = {**jb, "backlog": {**jb["backlog"], "todos": ["t-1"]}}
+    verdict, found = replay.compare_step("R", "freeze", a, b, [], [], "2026-12-14")
+    assert verdict == "不一样" and found[0].lines[0].startswith("backlog.todos")
+
+
+def test_handback_runs_with_the_post_round_ledger():
+    """交还前的检查在换上走完后的账本之后、更正后的核对之前跑(它比定格前的 mapping 原样与现在的账本认这一轮改了哪条)。"""
+    src = (ROOT / ".claude/skills/annotation-round/scripts/replay.py").read_text(encoding="utf-8")
+    body = src.split("def _run_round", 1)[1].split("\ndef ", 1)[0]
+    i_ledger, i_hb, i_amend = (body.index(x) for x in ("shutil.copy2(ledger", 'step("handback"', 'step("amend"'))
+    assert i_ledger < i_hb < i_amend
+    assert [k for k, _t in replay.STEPS].index("handback") == [k for k, _t in replay.STEPS].index("finish") + 1
+
+
 def test_steps_table_matches_run_round():
     """STEPS 里的每个键都是 _run_round 会写的步骤(防改了一边忘了另一边)。"""
     src = (ROOT / ".claude/skills/annotation-round/scripts/replay.py").read_text(encoding="utf-8")
@@ -212,6 +234,24 @@ def test_prepare_round_lays_out_asof_copy(tmp_path):
     (rd / "2026-12-11-1.mapping-before.yaml").write_text("after")
     ledger, why = replay._post_ledger(co, case)
     assert ledger == rd / "2026-12-11-1.mapping-before.yaml"
+
+
+def test_rounds_closed_by_a_handback_run_their_closing_steps(tmp_path):
+    """新流程的一轮走完只留交还记录 .handback.md:也算走完,走完那几步(含交还前的检查)照跑;这一轮的交还记录与记号
+    .steps.yaml 等交还前的检查跑完才放进副本(放早了,定格后的状态与检查都把这一轮当成已交还)。"""
+    rd = tmp_path / "outputs/annotation_rounds/p"
+    rd.mkdir(parents=True)
+    for stem in ("2026-12-20-1", "2026-12-21-1", "2026-12-22-1"):
+        (rd / f"{stem}.json").write_text(json.dumps({"pattern": "p", "snapshot": {"seen": {}}}))
+    (rd / "2026-12-20-1.report.md").write_text("旧流程")
+    (rd / "2026-12-21-1.handback.md").write_text("改了 1 处。")
+    assert [(c.stem, c.closed) for c in replay.discover_rounds(tmp_path, "p")] == [
+        ("2026-12-20-1", True), ("2026-12-21-1", True), ("2026-12-22-1", False)]
+    body = (ROOT / ".claude/skills/annotation-round/scripts/replay.py").read_text(encoding="utf-8")
+    body = body.split("def _run_round", 1)[1].split("\ndef ", 1)[0]
+    later = body[body.index("later = {"):body.index("}\n", body.index("later = {"))]
+    assert '{stem}.handback.md' in later and '{stem}.steps.yaml' in later
+    assert body.index('step("handback"') < body.index('f"{stem}.handback.md", f"{stem}.steps.yaml"])')
 
 
 def test_checkout_guard_refuses_link_into_source(tmp_path):

@@ -386,6 +386,27 @@ def test_tag_mismatch_is_listed_not_blocking(env):
     L.remove_tag(_mfile(), "f-pc-1")
     assert not _has(_check(env, R).todo, "原因标签") and not _has(_check(env, R).todo, "unhandled")
 
+@pytest.mark.parametrize("now", ["unjudged", "lost"])
+def test_tag_mismatch_for_unjudged_and_lost(env, now):
+    """原因标签对不上的另两种:同一次形状上只剩他没评过的日子、标签还挂着的列出(unjudged 等的是他的判断,不挂);
+    基准 node 对不上(lost)、没挂标签的列出,挂上就不列。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY, reference={"node": "bo", "spans": [[D[18], D[18]]]}))
+    R, _ = _freeze(env, "2026-12-14-1")
+    if now == "unjudged":
+        L.set_tag(_mfile(), "f-pc-1", "unhandled")
+        env.app.buys["AAA"] = _buys({D[18]: [D[21]]})
+        assert _has(_check(env, R).todo, "f-pc-1", "同一次形状上还有没评的日子", "`unhandled`")
+        L.remove_tag(_mfile(), "f-pc-1")
+        assert not _has(_check(env, R).todo, "原因标签") and not _has(_check(env, R).todo, "unhandled")
+    else:
+        env.app.buys["AAA"] = _buys({D[40]: [D[40]]})
+        out = _check(env, R)
+        assert _has(out.todo, "f-pc-1", "基准 node 对不上", "没挂原因标签") and not _has(out.problems, "原因标签")
+        L.set_tag(_mfile(), "f-pc-1", "unhandled")
+        assert not _has(_check(env, R).todo, "原因标签")
+
+
 # ───────────────────────── 开轮的积压数 ─────────────────────────
 @pytest.mark.parametrize("only", [None, "freeze"])
 def test_stuck_feedback_skips_untouched_feedback_in_an_only_round(env, only):
@@ -499,6 +520,16 @@ def test_question_end_command_checks_the_quote(env, tmp_path, capsys):
                      "--record", "f-pc-1"]) == 0
     assert [e["kind"] for _q, e in Q.read(_rounds(env), P).ended] == ["superseded"]
     assert cmd.main(["replaced", P, q2["id"], "--by", q["id"], "--rounds-dir", str(_rounds(env))]) == 1
+
+
+def test_handback_without_a_reference_node_is_a_readable_error(env):
+    """mapping 没写基准 node:交还前的检查判不了整族反馈,报成可预期的错(check.py 印「读不出」、以 1 退出),不抛到
+    调用方的追溯里。"""
+    _setup(env)
+    R, _ = _freeze(env, "2026-01-05-1")
+    env.write_mapping(session={"format": 2}, reference=None)
+    with pytest.raises(B.BacklogError, match="基准 node"):
+        _check(env, R)
 
 
 def test_handback_printout(capsys):
