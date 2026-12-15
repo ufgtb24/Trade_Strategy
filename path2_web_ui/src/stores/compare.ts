@@ -12,6 +12,8 @@
  * - 聚焦样本:点 ▲(选中样本)或进 compare 时的默认样本(没有选中的就取离图窗中心最近的,不动标注的选中、
  *   侧栏不翻页)。聚焦 = 选中的就是这个样本、当前日落在样本日(见 focusSample;配对的那次 hit 按 ↓ 进去才算选中);
  *   ← / → 在样本间走。
+ * - 他在对话里对整天下的判断(对话样本,annotate/saidSamples.ts):同样本一样算 ✓ / ✗(saidReads),只读、不进聚焦
+ *   与 ← / → 的样本间走;被它盖掉的页面样本(covered)不再算:不进 samples(没有 ✓ / ✗、不聚焦),KlineChart 照它画淡。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -26,8 +28,9 @@ import {
 import { hitOrderOf } from '../render/walk'
 import type { AnchorRow } from '../render/selWorld'
 import { memberIds, sampleLetters } from '../annotate/samples'
+import { coveredIds, saidOn } from '../annotate/saidSamples'
 import { buyDaysOf, formatMemberLabel, memberLabels } from '../render/fold'
-import type { EventDict, HitDict, Tier } from '../types'
+import type { EventDict, HitDict, SaidSample, Tier } from '../types'
 
 export interface SampleRead {
   id: string
@@ -37,6 +40,9 @@ export interface SampleRead {
   mark: '✓' | '✗'
   pairing: Pairing
 }
+
+/** 对话样本的对照:对话样本那天、正负、和 app 的买点比的结果与记号(同 SampleRead,没有配对)。 */
+export interface SaidRead { id: string; day: number; judgment: 'pos' | 'neg'; match: MatchResult; mark: '✓' | '✗' }
 
 export interface BoxRead {
   node: string
@@ -85,9 +91,13 @@ export const useCompareStore = defineStore('compare', () => {
     return null
   }
 
-  /** 这张图上当前 pattern 的样本(样本日在 K 线里的),按样本日。 */
+  /** 这张图上当前 pattern 的对话样本(样本日在 K 线里的),与被它们盖掉的页面样本编号。 */
+  const said = computed<SaidSample[]>(() => saidOn(appLink.mapping?.said_samples, view.symbol, ann.currentPattern)
+    .filter(s => dayIdx.value.has(s.date)))
+  const covered = computed(() => coveredIds(said.value))
+  /** 这张图上当前 pattern 的样本(样本日在 K 线里的、没被对话样本盖掉的),按样本日。 */
   const samples = computed<AnnSample[]>(() => (chart.value?.samples ?? [])
-    .filter(s => s.pattern === ann.currentPattern && dayIdx.value.has(s.date)))
+    .filter(s => s.pattern === ann.currentPattern && dayIdx.value.has(s.date) && !covered.value.has(s.id)))
   const sampleDays = computed(() => samples.value.map(s => ({ id: s.id, day: dayIdx.value.get(s.date)! })))
 
   const sampleReads = computed<Map<string, SampleRead>>(() => {
@@ -103,6 +113,19 @@ export const useCompareStore = defineStore('compare', () => {
       const pairing = pairOn(day, node, events.value, hits.value, tierOf, { subBox: subBoxOf(node, members) })
       const match = matchOf(day, s.judgment, hits.value, buys, ann.match!)
       out.set(s.id, { id: s.id, day, judgment: s.judgment, match, mark: matchMark(s.judgment, match), pairing })
+    }
+    return out
+  })
+
+  /** 对话样本的 ✓ / ✗:同页面样本的 match(matchOf),不配对。 */
+  const saidReads = computed<Map<string, SaidRead>>(() => {
+    const out = new Map<string, SaidRead>()
+    if (!ready.value) return out
+    const buys = (h: HitDict) => buyDaysOf(h, byId.value, view.endNode)
+    for (const s of said.value) {
+      const day = dayIdx.value.get(s.date)!
+      const match = matchOf(day, s.judgment, hits.value, buys, ann.match!)
+      out.set(s.id, { id: s.id, day, judgment: s.judgment, match, mark: matchMark(s.judgment, match) })
     }
     return out
   })
@@ -280,7 +303,7 @@ export const useCompareStore = defineStore('compare', () => {
   const notes = computed<Record<string, string>>(() => appLink.mapping?.notes ?? {})
 
   return {
-    ready, pairNode, samples, sampleDays, sampleReads, boxReads, focusedSampleId, focusedSample,
+    ready, pairNode, samples, sampleDays, sampleReads, said, covered, saidReads, boxReads, focusedSampleId, focusedSample,
     focusSample, focusBox, pickCard, stackCards, clearSampleFocus, diagnose, notes, nodeOfFeature,
   }
 })

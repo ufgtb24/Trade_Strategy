@@ -328,7 +328,7 @@ message_bi,以及涉及的 op 序号或样本、框编号):
 ------
 - 读(会话、GET /annotations 用的是同一个函数):`read_annotations(cfg)`,cfg 是 path2_web.config.load_config()
   的结果。返回 {state, conflicts, unsynced, violations, fingerprint, merges, name_history, revs, next_seq,
-  ignored_files, machines};会话只要状态时取 `read_annotations(load_config())["state"]`。会话不写标注文件，例外有两个，都是 annotation-round
+  ignored_files, machines, sample_judged};会话只要状态时取 `read_annotations(load_config())["state"]`。会话不写标注文件，例外有两个，都是 annotation-round
   在他对起草题点了「好」之后经 append_batch 写、带 drafted 标记（不论开没开着一轮）：pattern 定义（该 skill 的
   scripts/write_definition.py）；特征定义，或新建一个只带名字和定义的特征（scripts/write_feature_definition.py，
   核对与白名单见 feature_write.py）。
@@ -464,6 +464,7 @@ class _Replay:
     names: dict = field(default_factory=dict)           # 词编号 → 它叫过的名字,按第一次叫它的先后、不重复
     merged_into: dict = field(default_factory=dict)     # 词编号 → 删掉它的那一批认出它并进了谁(按框或按引用);写回就拿掉
     drafted: list = field(default_factory=list)         # 会话代写的批次,按重放先后(模块说明「会话代写的批次」)
+    sample_judged: dict = field(default_factory=dict)   # (pattern, 股票, 日期) → 页面上这一天的样本最后一次变的修改(_judge_place)
 
 
 # ---------------------------------------------------------------- 读
@@ -477,7 +478,7 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     ignored_files、machines 照全部文件算。
 
     返回 {state, conflicts, unsynced, violations, fingerprint, merges, name_history, revs, next_seq, ignored_files,
-    machines}:
+    machines, sample_judged}:
     - state:模块说明「状态的形状」;
     - conflicts:[{kind, id, base, later: {ref, machine, ts}, earlier: {ref, machine, ts}}],
       later 是没看到 earlier 就改了同一对象的那次修改(它生效);
@@ -497,6 +498,10 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     - next_seq:下一个可用的编号序号;
     - ignored_files:文件名不合格、没参与重放的非隐藏文件;
     - machines:{机器名: {through: n}},按机器名排,n 是这台机器从 1 起连续到齐的最大批次序号(_machines)。
+    - sample_judged:[{pattern, symbol, date, ref}],页面上某个 pattern、某只股票、某一天的样本最后一次变的那条修改
+      (放了、改了正负、挪进挪出这一天或这个 pattern、删了;只改成员框、note 不算),按 pattern、股票、日期排。
+      他在对话里对整天下的判断和页面上同一天的样本取晚的时,页面一侧的时刻取它(path2_web/annotation/ledger.py
+      「对话里的整天判断」;这一天页面上已经没有样本的,那边不看它)。
 
     标注目录不存在 → AnnotationDirMissing;批次文件读不懂 → AnnotationFileError;机器名不合格 → ValueError。
     """
@@ -533,6 +538,8 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
                    and m is r.last_merge.get(m["feature"]["id"])],
         "name_history": _name_history(r),
         "revs": revs,
+        "sample_judged": [{"pattern": k[0], "symbol": k[1], "date": k[2], "ref": v["ref"]}
+                          for k, v in sorted(r.sample_judged.items(), key=lambda kv: tuple(map(str, kv[0])))],
         "next_seq": _max_seq(r.values) + 1,
         "ignored_files": ignored,
         "machines": machines,
@@ -663,6 +670,8 @@ def _replay(batches: list[_Batch], legacy: frozenset = frozenset()) -> _Replay:
             elif op["base"] != (prev["ref"] if prev else None):
                 r.conflicts.append({"kind": key[0], "id": key[1], "base": op["base"],
                                     "later": this, "earlier": prev})
+            if key[0] == "sample":
+                _judge_place(r, r.values.get(key), op["value"], this)
             r.values[key] = op["value"]
             r.last[key] = this
             if key[0] == "feedback" and op["value"] is not None and op["value"]["source"] not in EDITABLE_SOURCES:
@@ -679,6 +688,19 @@ def _replay(batches: list[_Batch], legacy: frozenset = frozenset()) -> _Replay:
             r.drafted.append({"batch": b.stem, "question": b.drafted, "kind": op["kind"], "id": op["id"],
                               "before": before[(op["kind"], op["id"])], "after": op["value"]})
     return r
+
+
+def _judge_place(r: _Replay, old, new, this: dict) -> None:
+    """一条样本修改动了哪几天的整天判断:放下、删掉、挪了日子或 pattern,新旧两处都算变了;只改正负,那一处算变了;
+    只改成员框、note 等别的字段不算(read_annotations 的 sample_judged)。"""
+    place = lambda v: (v.get("pattern"), v.get("symbol"), v.get("date")) if v is not None else None   # noqa: E731
+    a, b = place(old), place(new)
+    if a != b:
+        for p in (a, b):
+            if p is not None:
+                r.sample_judged[p] = this
+    elif b is not None and old.get("judgment") != new.get("judgment"):
+        r.sample_judged[b] = this
 
 
 def _legacy_drafted(cfg: dict) -> frozenset:
