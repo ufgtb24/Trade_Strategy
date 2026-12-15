@@ -11,7 +11,7 @@ description: 修标注工具（annotation-round skill、会话侧脚本、标注
 
 给你的话有三段：「用 annotation-fix skill 修标注工具的毛病。修的运行编号：`<编号>`。」「轮次目录：`<D>`」「交给找毛病代理的对话记录：」下面每行一个路径（或一行「无」）。下文的 `<编号>`、`<D>` 照抄这里。
 
-少了这几段，或环境变量 `PATH2_FIX_RUN_REAL_ANNOTATIONS` 是空的，你就不在修的运行里：不修。他在会话里要修，照 annotation-round 的「工具出毛病时」第 6 节起一次修的运行（`fix_run.py start`）；问修得怎么样，跑 `fix_run.py status` 告诉他；然后停。
+少了这几段，或第 2 节的 `start` 说「不在修的运行里」、不在修的分支上，你就不在修的运行里：不修。他在会话里要修，照 annotation-round 的「工具出毛病时」第 6 节起一次修的运行（`fix_run.py start`）；问修得怎么样，跑 `fix_run.py status` 告诉他；然后停。
 
 ## 1. 必守
 
@@ -28,7 +28,7 @@ description: 修标注工具（annotation-round skill、会话侧脚本、标注
 uv run python .claude/skills/annotation-fix/scripts/fix.py start --rounds-dir <D> --run <编号>
 ```
 
-它核对当前检出的是修的分支、取远端另一台机器推过的修改，打印修之前的提交、交给找毛病代理的 round 文件、没修完几条。它拒（不在修的 worktree 里）就停。
+它核对你在修的运行里、当前检出的是修的分支，取远端另一台机器推过的修改，打印修之前的提交、交给找毛病代理的 round 文件、没修完几条。它拒就停。
 
 ## 3. 派找毛病代理
 
@@ -120,6 +120,8 @@ git add -A && git commit -q -m "<改了什么>" -m "<构造测试、form 放宽�
 再照 4.3 的档 `tool_bug.py update` 写状态、summary、档与类（`--category`）。
 
 ## 5. 收尾
+
+这一次有没有提交都照做。
 
 1. 合进最新的工作分支：`uv run python .claude/skills/annotation-fix/scripts/fix.py sync --rounds-dir <D> --run <编号>`。
    - 报「要重验」：重跑全量测试，和每个 pattern 的重放（`--a <开工时打印的修之前的提交> --b .`）。不过的、解释不了的：这一次修好的提交逐个 `git revert --no-edit`，各条记成修不了（「合进最新的工作分支后没验过」），下一次运行重修。

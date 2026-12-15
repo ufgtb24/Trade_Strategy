@@ -7,7 +7,7 @@
 都在修的 worktree 里跑(当前目录所在的仓库);<编号> 是修的运行编号,运行记录(path2_web/annotation/fix_run.py)在
 <轮次目录>/_tool_bugs/fix_runs/<编号>.json,修的分支与工作分支从它读。
 
-start:核对当前检出的是修的分支;从远端取修的分支(另一台机器推过的),远端比本机新就合进来(合不进照本机的走,
+start:核对环境里有修的运行的标记、当前检出的是修的分支(不是就以 1 退出:不在修的运行里);从远端取修的分支(另一台机器推过的),远端比本机新就合进来(合不进照本机的走,
   打印一句);打印修之前的提交(这一次的起点)、工作分支、交给找毛病代理的 round 文件(轮次目录里最近交还的那一轮,
   主目录的绝对路径;一轮都没交还过的打印「无」)、没修完的条目数。
 sync:把工作分支合进修的分支(交出去之前合进最新的改动再验,spec §5.5)。合进来了新提交的打印「要重验」;合不进的,
@@ -25,6 +25,7 @@ import sys
 from pathlib import Path
 
 from path2_web.annotation import fix_run, round_step, tool_bugs, tool_fixes
+from path2_web.annotation.store import FIX_RUN_ENV
 
 PUSH_TIMEOUT = 120
 
@@ -38,10 +39,13 @@ def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProc
 
 
 def record(rounds: Path, run_id: str) -> dict:
+    """这次修的运行的运行记录;base 只留工作分支名(记录里写的是「分支 提交号」)。"""
     p = tool_bugs.bug_dir(rounds) / fix_run.RUNS_DIR / f"{run_id}.json"
     if not p.is_file():
         raise SystemExit(f"找不到运行记录 {p}:--rounds-dir 与 --run 照给你的话里写的抄")
-    return json.loads(p.read_text(encoding="utf-8"))
+    rec = json.loads(p.read_text(encoding="utf-8"))
+    rec["base"] = str(rec.get("base") or "").split(" ", 1)[0]
+    return rec
 
 
 def latest_handed_back(rounds: Path) -> Path | None:
@@ -139,6 +143,9 @@ def main(argv=None) -> int:
     repo = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").stdout.strip())
     rounds = Path(a.rounds_dir)
     if a.cmd == "start":
+        if not os.environ.get(FIX_RUN_ENV):
+            print("不在修的运行里(环境里没有修的运行的标记):不修")
+            return 1
         print("\n".join(start(repo, rounds, a.run)))
         return 0
     if a.cmd == "sync":

@@ -44,7 +44,8 @@ def env(tmp_path):
             (rounds / "p" / f"{stem}.handback.md").write_text("交还\n", encoding="utf-8")
     runs = tool_bugs.bug_dir(rounds) / fix_run.RUNS_DIR
     runs.mkdir(parents=True)
-    (runs / f"{RUN}.json").write_text(json.dumps({"id": RUN, "branch": "fixes", "base": "work"}), encoding="utf-8")
+    (runs / f"{RUN}.json").write_text(json.dumps({"id": RUN, "branch": "fixes", "base": "work 0123456789"}),
+                                      encoding="utf-8")       # 运行记录的 base 写的是「分支 提交号」
 
     class E:
         pass
@@ -109,3 +110,10 @@ def test_sync_without_new_work_and_push(env):
     assert code == 0 and lines == ["工作分支 work 没有新的,不用重验"]
     code, line = fix.push(env.wt, env.rounds, RUN)
     assert code == 0 and _git(env.origin, "rev-parse", "fixes") == _git(env.wt, "rev-parse", "HEAD")
+
+
+def test_start_command_refuses_without_the_run_marker(env, monkeypatch, capsys):
+    monkeypatch.delenv(fix.FIX_RUN_ENV, raising=False)
+    monkeypatch.chdir(env.wt)
+    assert fix.main(["start", "--rounds-dir", str(env.rounds), "--run", RUN]) == 1
+    assert "不在修的运行里" in capsys.readouterr().out
