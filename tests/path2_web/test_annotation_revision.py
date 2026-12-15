@@ -1,4 +1,5 @@
-"""会话侧的定格、这一轮的输入摘要与改版报告(path2_web/annotation/revision.py)。
+"""会话侧的定格、这一轮的输入摘要(path2_web/annotation/revision.py)与这一版变了什么(path2_web/annotation/
+version_diff.py;由 _report 出全文)。
 
 不读行情:跑 app 的两步(run_app、app_buys)和版本指纹 app_ver 换成合成结果,标注写在临时目录,mapping 改从
 临时目录读(<tmp>/mappings/<app>.yaml),不往 path2_apps/ 里写。
@@ -7,27 +8,27 @@
 - start_round:上一轮定格抄成 prev;新快照记 {机器: 连续到齐的序号}、这个 pattern 的样本编号;股票 = 上一轮
   ∪ 这一轮里这个 pattern 有样本或反馈的股票;全历史区间、label_horizon 20 跑 app;打印的 YAML 写进 mapping 后
   会话段形状合格;round 文件已存在时拒绝覆盖;
-- 第一轮(没有上一轮定格)且 app 没改:报告写「无变化」;mapping 没写新快照时开头提醒;
-- 反馈状态的新旧对照(含上一轮之后新加、删掉的反馈),lost(基准 node 对不上)留一行待会话交代,反馈范围里砍掉的
+- 第一轮(没有上一轮定格)且 app 没改:这一版变了什么写「无变化」;mapping 没写新快照时开头提醒;
+- 反馈状态的新旧对照(含上一轮之后新加、删掉的反馈),lost(基准 node 对不上)逐条列出、不留格待填,反馈范围里砍掉的
   买点只给个数;跑 app 时把 mapping 声明的基准 node 交给取数、存进 round 文件;mapping 没声明基准 node 时
-  start_round 照常定格并提醒,改版报告拒绝出;摘要里存了基准 event 起止的反馈写出起止(三种反馈都写,整族另写
+  start_round 照常定格并提醒,这一版变了什么拒绝出;摘要里存了基准 event 起止的反馈写出起止(三种反馈都写,整族另写
   起点),各处的买点日照判法 feedback_check 拆成五组(范围里在买、说过还算、同一次形状上还没评、说过不算、
   同一次形状上是用户正样本日的);
   会话段写坏时开头说明、原因标签当作没有,不误报「定格没写」;
 - 逐天判断(mapping 会话段 verdicts)新旧两版都按它判;「还没评的日子」:日子与 feedback_check 的 unjudged 是同一批
   (合成数据与判法例子文件逐例核),按有没有这种日子挑反馈、不按状态,离范围几根按交易日带正负号,译出的条件只算
   在 app 里的行,点在基准 node 上的写明,条件两格与事实由脚本算(合成数据里没有事件字段,写「没跑出」;算法见
-  test_annotation_day_cells.py),按字面读写「问到这几天的那一轮再判」,没有待填;只跑有还没评日子的那几只股票;「无变化」的报告与摘要末尾同样出;带逐天判断、上一轮之后
-  note / node / issue 改过的反馈,报告列出请用户核对,摘要那一处注明判断照旧保留;
+  test_annotation_day_cells.py),按字面读写「问到这几天的那一轮再判」,没有待填;只跑有还没评日子的那几只股票;摘要出这一段;带逐天判断、上一轮之后
+  note / node / issue 改过的反馈,摘要那一处注明判断照旧保留;
 - 用户自己的正样本日(这一轮定格时标注里的正样本,新旧两版都按它判):判法归进正样本日一组的日子不出逐天题、
   照列并写明按正样本算「不算」,只剩这种日子的反馈不算还没评;段首说明正样本日的半句只在列了正样本日时才有,
-  没有时段首和原来逐字一样;说过「还算」、那天在范围外又是正样本日的,报告与摘要列出请用户过目,注明这一版
+  没有时段首和原来逐字一样;说过「还算」、那天在范围外又是正样本日的,摘要列出请用户过目,注明这一版
   买不买,范围里的不列(照旧算范围里的正样本);
 - 一条反馈写成「（落在 node）「理由」（编号，issue 值）」,不写 answer、dag;「各组现在」(旧反馈按 issue 成组)列出有一处还在买、
   有一处 lost、或这一版变了的 issue(只有一处的用反馈编号当名字),其余给个数;带 answer 和不带 answer 的反馈
-  混在一起时报告与摘要照常出;
-- 还没有 app 时 start_round 照常定格(不跑买点);对这种 round 文件 round_digest 照出,revision_report 在建好
-  app 之后出「第一版」报告(各样本的结论),还没有 app 时报错;
+  混在一起时这一版变了什么与摘要照常出;
+- 还没有 app 时 start_round 照常定格(不跑买点);对这种 round 文件 round_digest 照出,version_diff.first_version 在
+  建好 app 之后出「第一版」(各样本的结论),还没有 app 时报错;
 - round_digest:定义、mapping、账本、上一轮以来的变化、按 issue 分组的反馈(状态用改之前的买点;写反馈时存下的段
   并排写改之前那一版同一次形状的段,挪了标「已挪动」、认不出写明)、全部样本及其成员框,相反的样本排前;
 - 范围外砍掉的、新长出来的按族折叠(整族新长、同一族多买几天两种写法),两节合起来细看 12 族,按变化天数从大到小,
@@ -53,6 +54,7 @@ import yaml
 import path2_apps.bo_only.dag_spec as bo_only
 from path2_web import mapping
 from path2_web.annotation import match, revision, store
+from path2_web.annotation import version_diff as VD
 from path2_web.app_run import AppBuys, HitBuys, NoSymbol, app_buys
 from tests.path2_web.test_annotation_match import REF, _ref_run
 
@@ -182,12 +184,16 @@ def _start(env, pattern="p", name="round.json", **kw):
 
 
 def _finish(env, name="round.json"):
-    """会话记完账后存下同名报告:这一轮才算走完,才能再开下一轮。"""
-    env.round(name).with_name(env.round(name).stem + ".report.md").write_text("报告\n", encoding="utf-8")
+    """会话交还后存下同名的交还记录:这一轮才算走完,才能再开下一轮。"""
+    env.round(name).with_name(env.round(name).stem + ".handback.md").write_text("改了 1 处。\n", encoding="utf-8")
 
 
 def _report(env, pattern="p", name="round.json", **kw):
-    return revision.revision_report(pattern, env.round(name), cfg=env.cfg, registry=env.registry, **kw)
+    """这一版变了什么(version_diff 的全文);round 文件定格时还没有 app 的改出第一版。"""
+    R = env.round(name)
+    if json.loads(R.read_text(encoding="utf-8"))["app_id"] is None:
+        return VD.first_version(pattern, R, cfg=env.cfg, registry=env.registry, **kw)
+    return VD.render(VD.compare(pattern, R, cfg=env.cfg, registry=env.registry, **kw))
 
 
 def _printed_session(out: str) -> dict:
@@ -241,7 +247,7 @@ _FB_PART_HEADS = (("各组现在", "issues"), ("基准 node 对不上的反馈",
 
 
 def _fb_all_parts(sec: str) -> dict:
-    """① 一节(或「无变化」的报告)按段拆开:{rows, issues, lost, unjudged, conflict, rewritten}。unjudged 收这一段的
+    """① 一节(或摘要 issue 一节)按段拆开:{rows, issues, lost, unjudged, conflict, rewritten}。unjudged 收这一段的
     全部「- 」行(含缩进的逐天行),其余段只收顶格的「- 」行。"""
     parts, cur = {"rows": [], "issues": [], "lost": [], "unjudged": [], "conflict": [], "rewritten": []}, "rows"
     for line in sec.splitlines():
@@ -260,7 +266,7 @@ def _fb_parts(sec: str) -> tuple[list[str], list[str], list[str]]:
 
 
 def _section(report: str, title_start: str) -> str:
-    """报告里以「## <title_start>」开头的那一节(到下一个 ## 为止)。"""
+    """全文里以「## <title_start>」开头的那一节(到下一个 ## 为止)。"""
     parts = report.split("\n## ")
     hits = [p for p in parts if p.startswith(title_start)]
     assert len(hits) == 1, f"找不到节 {title_start}:\n{report}"
@@ -298,7 +304,7 @@ def test_start_round_snapshot_symbols_and_yaml(env, capsys):
 
 
 def test_start_round_runs_cut_only_stocks_and_stores_node_events_where_heads_are(env):
-    """有切法记录的股票算标过(spec 第 3 节):只有切法记录、没有样本也不买的股票,定格和改版报告重跑时也跑;有行首
+    """有切法记录的股票算标过(spec 第 3 节):只有切法记录、没有样本也不买的股票,定格和这一版变了什么重跑时也跑;有行首
     (一行挂了 node 或现象时段)或切法记录的股票另存各 node 的全部事件与每个 hit 绑的事件(第 5 节「round 文件」),
     范围按股票收窄;别的股票照旧逐键不变。别的 pattern 的切法记录不算。"""
     _save(env, _sample("s-pc-1", "AAA", D[10]),
@@ -348,12 +354,12 @@ def test_first_round_unchanged_app_reports_no_change(env, capsys):
     env.write_mapping(session=_printed_session(capsys.readouterr().out))
     report = _report(env)
     assert "**无变化**" in report and "注意" not in report
-    assert "## " not in report   # 无变化时不出六节
+    assert "状态都没变。" in _section(report, "① ")      # 无变化时各节照出,各写没变
 
 
 def test_round_file_records_code_version_and_files_without_it_still_read(env):
     """round 文件的 code_version 键原样记下定格脚本给的代码版本;没有这个键的 round 文件(旧 4 轮那样),读 round
-    文件、出改版报告照旧(格式标记不管这个键,两台机器上的旧代码也读得了带它的文件)。"""
+    文件、出这一版变了什么照旧(格式标记不管这个键,两台机器上的旧代码也读得了带它的文件)。"""
     from path2_web.annotation import round_checks as rc
     _save(env, _sample("s-pc-1", "AAA", D[10]))
     env.write_mapping()
@@ -394,10 +400,10 @@ def test_feedback_status_changes_lost_and_in_range_count(env):
 
     sec = _section(_report(env), "① ")
     rows, issues, lost = _fb_parts(sec)
-    assert len(rows) == 2 and len(lost) == 1   # 两条变了的 + 一条 lost 待填
+    assert len(rows) == 2 and len(lost) == 1   # 两条变了的 + 一条基准 node 对不上
     assert "「不该买」（f-pc-1）：`matched` → `unmatched`" in rows[0]
     assert "（f-pc-2）：`matched` → 基准 node 对不上" in rows[1]
-    assert "（f-pc-2）：（待填：改好了 / 认法变了）" in lost[0]
+    assert "（f-pc-2）" in lost[0] and "待填" not in lost[0]       # 不留格给会话填(交还时要说的照 SKILL 说)
     assert issues == ["- `f-pc-4`「不该买」：1 处，还在买 1 处",                      # 还在买的在前
                       "- `f-pc-5`「不该买」：1 处，还在买 1 处",
                       "- `f-pc-2`「不该买」：1 处，还在买 0 处，基准 node 对不上 1 处，这一版变了 1 处",   # lost 其次
@@ -411,7 +417,7 @@ def test_feedback_status_changes_lost_and_in_range_count(env):
 
 def test_verdicts_decide_status_in_report_and_digest(env):
     """逐天判断从 mapping 会话段 verdicts 读,新旧两版都按它判(它不随版本变):同一次形状上范围外在买的日子,没评过的
-    记还没评(unjudged),记了还算的朱红;报告 ① 的总数与「各组现在」、摘要的 issue 一节都数到还没评的。"""
+    记还没评(unjudged),记了还算的朱红;这一版变了什么 ① 的总数与「各组现在」、摘要的 issue 一节都数到还没评的。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
           _fb("f-pc-2", "AAA", D[22], D[23], target="family", family_start=D[10], reference=_ref(D[10])))
@@ -436,8 +442,8 @@ def test_verdicts_decide_status_in_report_and_digest(env):
 def test_report_and_digest_join_reference_cuts(env):
     """报告和摘要的状态与页面同一份判法:认同一次形状时并上用户对基准 node 的切法记录。f-pc-1 存下的基准 event 在
     D[10],改版前后那一族都在 D[12] 起、在 D[15] 买,和存下的不共用 K 线(不并上新旧两版都是基准 node 对不上);
-    用户对 bo 的切法记录把那段拨到 D[10]～D[12],并上后同一次形状认得出,D[15] 用户没评过 → 报告 ① 和摘要(按改之前
-    的买点)都数成还没评、「还没评的日子」里列出 D[15]。"""
+    用户对 bo 的切法记录把那段拨到 D[10]～D[12],并上后同一次形状认得出,D[15] 用户没评过 → 这一版变了什么的 ① 和
+    摘要(按改之前的买点)都数成还没评,摘要「还没评的日子」里列出 D[15]。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
           {"kind": "annotated_cut", "id": "c-pc-2", "base": None,
@@ -447,11 +453,11 @@ def test_report_and_digest_join_reference_cuts(env):
     env.write_mapping()
     env.app.buys = {"AAA": _buys({D[12]: [D[15]]})}
     _start(env)
-    report = _report(env)                                   # 改版前后买点一样:「无变化」的报告照样列还没评的日子
+    report = _report(env)                                   # 改版前后买点一样:「无变化」
     assert "**无变化**" in report
     assert "现在 1 条反馈：朱红 0 条、还没评 1 条、基准 node 对不上 0 条、`unmatched` 0 条。" in report
-    assert D[15] in "\n".join(_fb_all_parts(report)["unjudged"])
     digest = _section(_digest(env), "issue")
+    assert D[15] in "\n".join(_fb_all_parts(digest)["unjudged"])
     assert "还在买 0 处、还没评 1 处、基准 node 对不上 0 处。" in digest
 
 
@@ -471,11 +477,11 @@ def _unjudged_shown(block_lines: list[str], pos: bool = False) -> dict:
 
 
 def test_unjudged_material_same_days_as_the_judge(env):
-    """改版报告的「还没评的日子」:日子与判法 match.feedback_check 拆出的 unjudged 是同一批(按反馈挑的是有没评日子
+    """摘要 issue 一节的「还没评的日子」:日子与判法 match.feedback_check 拆出的 unjudged 是同一批(按反馈挑的是有没评日子
     的,不按状态:范围里还红着、又有没评日子的那条也列);离范围几根带正负号;有译出、在 app 里的条件就写出 where、
     留两格待填,没有就写没有(用户说不加的、两轮之间定下还没实施的行不算:它们不在 app 里);点在基准 node 上的
-    写明一句;用户的正样本日是判法的正样本日一组,照列、不出题,只剩这种日子的反馈不写条件那几行;「无变化」的
-    报告同样出这一段;摘要末尾同一种写法。"""
+    写明一句;用户的正样本日是判法的正样本日一组,照列、不出题,只剩这种日子的反馈不写条件那几行;下一轮的摘要
+    同一种写法。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10]),
               nodes=["bo"]),                                            # 点在基准 node 上,没有逐天判断
@@ -494,12 +500,10 @@ def test_unjudged_material_same_days_as_the_judge(env):
                                               {"where": "bo.late", "from": ["f-pc-1"],
                                                "state": "pending 2026-11-17 两轮之间用户定，待下一轮实施"}]})
     env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16], D[17]], D[38]: [D[41], D[45], D[50]], D[59]: [D[60]]})}
-    _start(env)                                                          # 不改 app:报告「无变化」
+    _start(env)                                                          # 不改 app:「无变化」
 
-    report = _report(env)
-    assert "**无变化**" in report
-    parts = _fb_all_parts(report)
-    assert parts["lost"] == [] and parts["rewritten"] == []
+    assert "**无变化**" in _report(env)
+    parts = _fb_all_parts(_section(_digest(env), "issue"))
     shown = _unjudged_shown(parts["unjudged"])
     shown_pos = _unjudged_shown(parts["unjudged"], pos=True)
     buys = replace(env.app.buys["AAA"], reference="bo")                  # 跑 app 时交的基准 node(同假 app_buys)
@@ -517,7 +521,7 @@ def test_unjudged_material_same_days_as_the_judge(env):
     assert "（f-pc-1）：还没评 3 天" in block
     assert "（f-pc-3）：还没评 0 天，另有 1 天是你的正样本、按「不算」算" in block
     assert "  - 这条点在基准 node `bo` 上（这一次形状以它为准）" in block
-    assert block.count("按字面读：问到这几天的那一轮再判") == 4     # f-pc-1 三天 + f-pc-2 一天:报告不判,问到那一轮再判
+    assert block.count("按字面读：问到这几天的那一轮再判") == 4     # f-pc-1 三天 + f-pc-2 一天:摘要不判,问到那一轮再判
     assert (f"  - [{D[50]}]({_link(D[50])})：离你标的范围 +9 根；这天是你的正样本（s-pc-9）："
             "按你的正样本算「不算」，不出题") in block                    # 正样本日不出题
     assert "待填" not in block                                           # 答案唯一的格由脚本算,没有一格留给会话
@@ -543,7 +547,7 @@ def test_unjudged_material_same_days_as_the_judge(env):
 def test_pos_days_in_report_and_digest_status_and_conflicts(env):
     """用户自己的正样本日:正样本取这一轮定格时的标注,新旧两版都按它判(同 verdicts 的口径),所以上一轮之后新放的
     正样本不在 ① 里显示成「状态变了」;只剩正样本日的(和说过不算的)反馈记 unmatched、不算还没评;说过「还算」、
-    那天又是正样本日的,照旧朱红,报告(「无变化」的也出)与摘要列出请用户过目,注明这一版买不买;负样本不算。"""
+    那天又是正样本日的,照旧朱红,摘要列出请用户过目,注明这一版买不买;负样本不算。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
           _fb("f-pc-2", "AAA", D[22], D[23], target="family", family_start=D[10], reference=_ref(D[10])),
@@ -560,7 +564,7 @@ def test_pos_days_in_report_and_digest_status_and_conflicts(env):
     report = _report(env, name="r2.json")
     assert "**无变化**" in report                    # 新放的正样本同时作用于新旧两版,不显示成状态变了
     assert "现在 3 条反馈：朱红 1 条、还没评 1 条、基准 node 对不上 0 条、`unmatched` 1 条。" in report
-    parts = _fb_all_parts(report)
+    parts = _fb_all_parts(_section(_digest(env, name="r2.json"), "issue"))
     assert _unjudged_shown(parts["unjudged"]) == {"f-pc-1": [(D[16], -4)], "f-pc-2": [(D[16], -6)], "f-pc-3": []}
     assert _unjudged_shown(parts["unjudged"], pos=True) == {"f-pc-1": [(D[15], -5)], "f-pc-2": [],
                                                             "f-pc-3": [(D[15], -9)]}
@@ -583,7 +587,7 @@ _UNJUDGED_HEAD = ("还没评的日子：同一次形状上、你没标的这些�
 
 
 def test_pos_half_sentence_and_conflicts_only_where_they_apply(env):
-    """「还没评的日子」段首:没列正样本日时和原来逐字一样,列了才多那半句。冲突段只列范围外的日子:说过还算、
+    """摘要「还没评的日子」段首:没列正样本日时和原来逐字一样,列了才多那半句。冲突段只列范围外的日子:说过还算、
     落在反馈范围里的正样本日照旧算「范围里你的正样本」(摘要那一处写出),不在冲突段再列一次。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
@@ -592,14 +596,14 @@ def test_pos_half_sentence_and_conflicts_only_where_they_apply(env):
     env.write_mapping(session={"verdicts": {"f-pc-2": {"upheld": [D[15]]}, "f-pc-3": {"upheld": [D[15]]}}})
     env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16]]})}
     _start(env)
-    lines = _report(env).splitlines()
+    lines = _section(_digest(env), "issue").splitlines()
     assert _UNJUDGED_HEAD + "：" in lines                                  # 没有正样本:逐字同原来
     assert not any("还算与正样本冲突的日子" in l for l in lines)
     _finish(env)
 
     _save(env, _sample("s-pc-5", "AAA", D[15]))
     _start(env, name="r2.json")
-    report = _report(env, name="r2.json")
+    report = _section(_digest(env, name="r2.json"), "issue")
     assert _UNJUDGED_HEAD + "；正好是你正样本的那几天照列，按你的正样本算「不算」，不出题：" in report.splitlines()
     parts = _fb_all_parts(report)
     assert _unjudged_shown(parts["unjudged"], pos=True)["f-pc-1"] == [(D[15], -5)]
@@ -645,8 +649,8 @@ def test_target_text_writes_stored_reference_for_any_target():
 
 
 def test_rewritten_feedback_keeps_verdicts_and_asks_to_check(env):
-    """带着逐天判断的反馈,上一轮之后 note / 点出的 node / issue 改过:报告列出记过的日子请核对,判断照旧保留
-    (状态照旧按它判);没带逐天判断的、没改的不列。摘要那一处写「内容改过，以前的逐天判断照旧保留」。"""
+    """带着逐天判断的反馈,上一轮之后 note / 点出的 node / issue 改过:判断照旧保留(状态照旧按它判),摘要那一处写
+    「内容改过，以前的逐天判断照旧保留」;没带逐天判断的只写「内容改过」。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])),
           _fb("f-pc-2", "AAA", D[30]),
@@ -666,10 +670,6 @@ def test_rewritten_feedback_keeps_verdicts_and_asks_to_check(env):
     env.app.buys = {"AAA": _buys({D[10]: [D[15], D[16]], D[40]: [D[41]]})}
     _start(env)
 
-    parts = _fb_all_parts(_report(env))
-    assert len(parts["rewritten"]) == 1
-    assert "「阶跃放量不够」（f-pc-1，issue i-pc-1）：理由、issue改过；你记过的逐天判断照旧保留" in parts["rewritten"][0]
-    assert f"（还算 {D[15]}；不算 {D[16]}），不对就告诉我" in parts["rewritten"][0]
     issue = _section(_digest(env), "issue")
     assert "（f-pc-1，内容改过，以前的逐天判断照旧保留）" in issue
     assert "（f-pc-2，内容改过）" in issue
@@ -722,7 +722,7 @@ def test_feedback_added_and_deleted_and_family_grows(env):
 
 
 def test_broken_session_reported_and_tags_ignored(env):
-    """改版途中会话段写坏了:报告开头说会话段读不到、原因标签当作没有(挂了「定义改过」的那条照样算朱红),
+    """改版途中会话段写坏了:这一版变了什么开头说会话段读不到、原因标签当作没有(挂了「定义改过」的那条照样算朱红),
     不再误报「定格没写」。"""
     _save(env, _fb("f-pc-1", "AAA", D[10]))
     env.write_mapping(session={"tags": {"f-pc-1": "redefined"}, "conditions": [_consent("f-pc-1")]})
@@ -874,7 +874,7 @@ def test_as_of_gap_late_batch_reported_next_round(env, capsys):
 
     env.write_mapping(session=_printed_session(capsys.readouterr().out))
     _write_raw(env.adir, 3, [_fb("f-pc-3", "AAA", D[40])])
-    with pytest.raises(ValueError, match="还有没走完的一轮.*r1.json"):      # 上一轮没存报告:换个文件名也不让定格
+    with pytest.raises(ValueError, match="还有没走完的一轮.*r1.json"):      # 上一轮没交还:换个文件名也不让定格
         _start(env, name="r2.json")
     assert not env.round("r2.json").exists()
     _finish(env, "r1.json")
@@ -889,7 +889,7 @@ def test_as_of_gap_late_batch_reported_next_round(env, capsys):
 
 def test_report_and_digest_take_feedback_with_and_without_answer(env):
     """标注里带 answer 的各种写法(neg + 理由、off_pattern 只点 node、off_pattern + dag)和不带 answer 的混在一起,
-    还共享同一个 issue:改版报告与摘要照常出,输出里没有 answer、dag 的任何痕迹。"""
+    还共享同一个 issue:这一版变了什么与摘要照常出,输出里没有 answer、dag 的任何痕迹。"""
     _save(env,
           _fb("f-pc-1", "AAA", D[10], answer="neg"),
           _fb("f-pc-2", "AAA", D[40], answer="off_pattern", note=None, nodes=["bo"]),          # 只点 node、没写理由
@@ -958,8 +958,8 @@ def test_start_round_refuses_when_it_cannot_tell_there_is_no_app(env, tmp_path, 
 
 def test_start_round_without_app_freezes_then_first_report(env, capsys):
     """这个 pattern 还没有 app(没有哪个 mapping 写它):照常定格、不跑买点,提示建好 app 后再写快照;
-    round_digest 照出定义与样本、结论写「没比」;revision_report 在还没有 app 时报错,建好 app 和 mapping 之后
-    出第一版报告:没有旧版可比,用现在的 app 逐张给样本的结论(相反的排前、带链接),定格之后新放的样本不算。"""
+    round_digest 照出定义与样本、结论写「没比」;version_diff.first_version 在还没有 app 时报错,建好 app 和 mapping
+    之后出第一版:没有旧版可比,用现在的 app 逐张给样本的结论(相反的排前、带链接),定格之后新放的样本不算。"""
     _save(env, _sample("s-pc-1", "AAA", D[10]), _sample("s-pc-2", "ZZZ", D[30], pattern="q"),
           _sample("s-pc-3", "AAA", D[100]), _sample("s-pc-4", "AAA", D[40], judgment="neg"),
           _sample("s-pc-5", "NOPE", D[30]),
@@ -992,7 +992,7 @@ def test_start_round_without_app_freezes_then_first_report(env, capsys):
     _save(env, _sample("s-pc-6", "AAA", D[200]))                     # 定格之后新放的:归下一轮
     env.app.buys = {"AAA": _buys({D[9]: [D[10]], D[38]: [D[40]]})}
     report = _report(env)
-    assert report.startswith("# p 改版报告（第一版）") and "没有旧版可比" in report and "注意" not in report
+    assert report.startswith("# p 这一版变了什么（第一版）") and "没有上一版可比" in report and "注意" not in report
     assert "- 读不到行情、没比的股票：NOPE" in report and "共 2 只股票" in report
     sec = _section(report, "样本结论")
     assert "样本 4 张：一致（✓）1、相反（✗）2、没比 1。" in sec
@@ -1005,7 +1005,7 @@ def test_start_round_without_app_freezes_then_first_report(env, capsys):
 
 
 def test_start_round_refuses_pattern_mapped_by_several_apps(env):
-    """两个 app 的 mapping 写了同一个 pattern:分不清是哪个 app,定格、摘要、报告都报错(不当成「还没有 app」)。"""
+    """两个 app 的 mapping 写了同一个 pattern:分不清是哪个 app,定格、摘要、这一版变了什么都报错(不当成「还没有 app」)。"""
     _save(env, _sample("s-pc-1", "AAA", D[10]))
     env.write_mapping()
     env.registry.ids = lambda: ["bo_only", "bo_only_copy"]
@@ -1130,11 +1130,11 @@ def _new_shape_round(env):
 
 def test_round_digest_lists_line_heads_cuts_feature_groups_and_candidates(env):
     """摘要多出的各节(spec 第 12 节「摘要（每轮读齐输入）多出的」;都用 round 文件里改之前那一版的事件,不重跑 app):
-    逐行的行首(引用与引用之外的字,引用带处理清单 mention: 的号;挂的 node 对着的切法记录、现象时段、共享标识)、原话日期与行首的逐头对照、
+    逐行的行首(引用与引用之外的字,引用标第几处;挂的 node 对着的切法记录、现象时段、共享标识)、原话日期与行首的逐头对照、
     现象时段逐买点日的落点(截到当天、按你的切法再算一遍)、切法记录一节(含不挂反馈也不挂样本的,写下时的段、
     挂着它的行、改之前那一版的状态、账本里这个 node 的切法行)、每次形状的切法汇总与两两之间的关系、正样本冲突候选;
-    按特征分组里没有特征记录的主动引用按字成组(反馈与正样本两处),各处带 mention: 的号;按行成组的行:没有引用的共享行
-    按共享标识成组,只有没接上的主动引用的行也按行成组(同升级的组,票 06)。"""
+    按特征分组里没有特征记录的主动引用按字成组(反馈与正样本两处),各处标第几行第几处;按行成组的行:没有引用的共享行
+    按共享标识成组,只有没接上的主动引用的行也按行成组。"""
     digest = _new_shape_round(env)
     lines_sec = _section(digest, "逐行的行首")
     assert "### f-pc-1（[GOV" in lines_sec and "### s-pc-7（[GOV" in lines_sec and "### f-pc-2（[BBB" in lines_sec
@@ -1170,9 +1170,9 @@ def test_round_digest_lists_line_heads_cuts_feature_groups_and_candidates(env):
     groups = _section(digest, "按特征分组")
     assert ("#### 「持续阴跌」：还没有特征记录，或叫过这个名字的特征已删；2 处（feedback 原话 1 处、positive sample 原话 1 处）；"
             "feedback 1 条，还在买 1 条") in groups
-    assert (f"f-pc-1 第 1 行第 1 处（`mention:f-pc-1/1/1`）「持续阴跌」：「持续阴跌，坐实派发」；行首：`step`（你的段 {D[10]}～{D[16]}）、"
+    assert (f"f-pc-1 第 1 行第 1 处「持续阴跌」：「持续阴跌，坐实派发」；行首：`step`（你的段 {D[10]}～{D[16]}）、"
             f"现象时段 {D[16]}～{D[24]}；`matched`") in groups
-    assert (f"- positive sample 原话 [GOV {D[5]}]({_link(D[5], 'GOV')}) s-pc-7 第 1 行第 1 处（`mention:s-pc-7/1/1`）"
+    assert (f"- positive sample 原话 [GOV {D[5]}]({_link(D[5], 'GOV')}) s-pc-7 第 1 行第 1 处"
             "「持续阴跌」：「持续阴跌」") in groups
     by_line = groups[groups.index("### 按行成组的行"):]
     assert "#### `i-pc-9`（2 处，还在买 2 处）" in by_line and "f-pc-2 第 1 行：" in by_line
@@ -1242,7 +1242,7 @@ def test_round_digest_without_new_shapes_has_no_new_sections(env):
     _start(env)
     heads_ = [l for l in _digest(env).splitlines() if l.startswith("## ")]
     assert heads_ == ["## 定义", "## 按特征分组", "## mapping", "## 账本", "## 提到特征名、没引它任何一条的条件",
-                      "## 上一轮以来的变化", "## 遗留题", "## 升级", "## issue", "## 样本", "## 没比的"]
+                      "## 上一轮以来的变化", "## issue", "## 样本", "## 没比的"]
 
 
 def test_round_digest_cut_check_degrades_without_node_events(env):
@@ -1398,7 +1398,7 @@ def test_family_judged_by_reference_and_shape_bought_outside_range(env):
     sec = _section(_report(env), "① ")
     rows, _, lost = _fb_parts(sec)
     assert rows == [f"- [AAA {D[61]}～{D[62]}]({_link(D[61])}) 「不该买」（f-pc-2）：`matched` → 基准 node 对不上"]
-    assert len(lost) == 1 and "（f-pc-2）：（待填" in lost[0]
+    assert len(lost) == 1 and "（f-pc-2）" in lost[0]
     assert "其余 1 条没变" in sec                                  # f-pc-1 仍是 matched
 
     _finish(env)
@@ -1413,7 +1413,7 @@ def test_family_judged_by_reference_and_shape_bought_outside_range(env):
 
 
 def test_missing_reference_round_starts_but_report_refused(env, capsys):
-    """mapping 没写基准 node:start_round 照常定格并提醒(这时整族反馈都判不了),改版报告拒绝出;补上之后照出。"""
+    """mapping 没写基准 node:start_round 照常定格并提醒(这时整族反馈都判不了),这一版变了什么拒绝出;补上之后照出。"""
     _save(env, _fb("f-pc-1", "AAA", D[10]))
     env.write_mapping(reference=None)
     env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
@@ -1456,8 +1456,8 @@ def _std_fixture(env):
 
 def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
     """两轮之间写进的旧反馈标准化那一批(配置 standardized_batches 点名):「上一轮以来的变化」归成一项(哪一批、哪天认的
-    表、换了哪几条),那一批的结构改动(原子、行首、共享标识)不逐条报;标准化之后用户又改的字照常报;改版报告的「改写过
-    的反馈」、摘要 issue 一节都不把它当改过。配置没点名这一批时照常逐条报(对照):账本里记的那句不再算数。"""
+    表、换了哪几条),那一批的结构改动(原子、行首、共享标识)不逐条报;标准化之后用户又改的字照常报;摘要 issue 一节
+    不把它当改过。配置没点名这一批时照常逐条报(对照):账本里记的那句不再算数。"""
     batch, row = _std_fixture(env)
     session = {"snapshot": {"seen": {"pc": 1}, "samples": []}, "verdicts": {"f-pc-1": {"upheld": [D[20]]}}}
     env.cfg["standardized_batches"] = [{"batch": batch, "table": "t.json", "date": "2026-12-01"}]
@@ -1469,7 +1469,6 @@ def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
             in sec)
     assert "`f-pc-1`" not in sec and "`f-pc-2`" not in sec and "atom_added" not in sec and "node_added" not in sec
     assert "- feedback `f-pc-3`（AAA " in sec and "  - 第 2 行 `text`：「回吐太多」→「回吐太多了」" in sec
-    assert _fb_all_parts(_report(env))["rewritten"] == []
     issue = _section(_digest(env), "issue")          # 摘要 issue 一节:标准化不算「内容改过」,记它的那一行不列成哪一处的条件
     assert "（f-pc-1）" in issue and "（f-pc-1，内容改过" not in issue and "（f-pc-3，内容改过）" in issue
     assert "旧反馈换成新写法" not in issue
@@ -1478,18 +1477,4 @@ def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
     env.write_mapping(session={**session, "conditions": [row]})
     sec = _section(_digest(env), "上一轮以来的变化")
     assert "旧反馈换成新写法" not in sec and "- feedback `f-pc-1`（AAA " in sec and "`atom_added`" in sec
-    rewritten = _fb_all_parts(_report(env))["rewritten"]
-    assert "「放量太久」（f-pc-1）：issue改过" in rewritten[0]
-
-
-def test_report_session_section_reads_every_mention_by_its_line_head():
-    """改版报告「会话读出、没记成你的」:每处引用(主动引用、自动匹配,没接上的也列;退出的不列)按这一行的行首写按哪段
-    读,号同处理清单的 mention:(票 06)。"""
-    from types import SimpleNamespace
-    line = _line({"atom": "持续阴跌"}, "后", {"exit": "派发"}, "又派发", nodes=[("step", [(D[1], D[2])])])
-    fb = {**_lines_fb("f-pc-1", "AAA", D[3], D[3], [line], target="point")["value"], "symbol": "AAA"}
-    ctx = SimpleNamespace(s_new={}, f_new={"f-pc-1": fb}, history={},
-                          state_new={"features": [{"id": "w-pc-2", "name": "派发"}]})
-    sec = "\n".join(revision._section_session(ctx))
-    assert ("- f-pc-1 第 1 行（行首：`step`）：引用 1「持续阴跌」（主动引用，没接上特征）、2「派发」（自动匹配，`w-pc-2`）："
-            "按 `step` 读") in sec
+    assert "（f-pc-1，内容改过" in _section(_digest(env), "issue")
