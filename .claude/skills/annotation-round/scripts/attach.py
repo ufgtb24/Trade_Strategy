@@ -177,11 +177,10 @@ def run(a, cfg: dict | None = None) -> str:
     features = state["features"]
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else None
     reading = Q.read(rounds if rounds is not None else rounds_dir(cfg), a.pattern)
-    open_qs = Q.unanswered(reading.questions, Q.answers(read, reading.questions))
     path = _mapping_file(a)
     led = L.load(path) if path is not None else L.read_session(None)
     values = L.now(led.session, L.page_values(read, a.pattern))
-    items = A.entries(state, a.pattern, session=led.session, values=values, questions=open_qs,
+    items = A.entries(state, a.pattern, session=led.session, values=values, questions=reading.questions,
                       history=hist["by_name"], gone=A.survivors(hist))
 
     body, kind, exits, shown = _sentence(a, state)
@@ -200,7 +199,8 @@ def run(a, cfg: dict | None = None) -> str:
         from path2_web.annotation.feature_definition import parse_definition
         for f in features:
             d = parse_definition(f.get("definition"))
-            gloss = d.gloss.text if d.gloss else (f.get("definition") or "").split("\n")[0]
+            gloss = d.gloss.text if d.gloss else "；".join(x.strip() for x in (f.get("definition") or "").split("\n")
+                                                          if x.strip())
             out.append(f"- {f.get('name')}：{' '.join(gloss.split()) or '（没有定义）'}")
     for n in found:
         _feature_block(out, f"「{n.name}」下当下有效的句子", n.fids, items, a.pattern)

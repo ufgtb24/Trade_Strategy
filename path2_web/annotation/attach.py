@@ -31,10 +31,11 @@
 - 账本里他说的一处的值(ledger.now:账本与页面上的作答取晚的,只有现在的值):挂在会话记下的挂哪(账本 user.places
   的 features,ledger.say 的 features)、原话点名的特征,以及这一处的对象说到的特征——对象是反馈的(days / segment /
   counts / escalation <反馈编号>)取那条反馈原话点名的,escalation <特征编号> 取那个特征,answer <题号> 取那道题点名
-  的。会话判的挂哪要另存:没带特征名的话,原话和对象里都认不出它说的是哪个特征;
+  的。会话判的挂哪要另存:没带特征名的话,原话和对象里都认不出它说的是哪个特征。答题的那一处附上题问的哪件事与
+  他选的选项原文;
 - 待办:挂在原话、做什么点名的特征,与它管的那几条反馈点名的。待办盖不盖不按特征判(spec §2.4「不挂特征的」),
   列出来只为会话看得见;
-- 还摆着的题(没答、没结束):挂在题面(topic、text、about、选项)点名的特征,与题贴着的图落在哪条反馈的起止里、
+- 还摆着、没答的题:挂在题面(topic、text、about、选项)点名的特征,与题贴着的图落在哪条反馈的起止里、
   那条反馈点名的(backlog.covers 同一个认法)。题被他后来的话盖掉,会话要先找到它问的是哪一句;
 - skill 自己的(账本 by_session,不是他的话):条件挂在出自哪些特征(sources)、读哪个特征的条目(reads)、理由与读的
   pattern 定义原句点名的,以及由哪几条反馈推出(from)、那几条原话点名的;
@@ -230,13 +231,22 @@ def _question_fids(ctx: _Ctx, q: Mapping) -> tuple:
 
 
 def _said_entries(ctx: _Ctx, values: Mapping, places: Mapping, questions: Mapping) -> list:
+    """账本里他说的一处的值(和页面上的作答取晚的)。答题的那几处,附注里带上题问的是哪件事、他选的选项原文:选项是
+    会话写的字,不当他的原话,但盖不盖要拿它比。"""
+    from path2_web.annotation.questions import option_text
     out = []
     for key, v in sorted(values.items()):
         stored = places.get(key) or {}
         mine = stored.get("features", ()) if v.source == "ledger" else ()
         fids = ctx.fix((*mine, *ctx.text_fids(v.quote), *_object_fids(ctx, key, questions)))
         where = "页面上" if v.source == "page" else "对话里"
-        out.append(Entry(SAID, key, v.quote or "", fids, f"= {v.value}（{where} {v.at or '时刻不明'}）"))
+        note = f"= {v.value}（{where} {v.at or '时刻不明'}）"
+        kind, *target = key.split(" ")
+        q = questions.get(target[0]) if kind == "answer" and target else None
+        if q is not None:
+            picked = option_text(q, v.value)
+            note += (f"；选了「{picked}」" if picked else "") + f"；题：{_one_line(q.get('topic') or q.get('about'))}"
+        out.append(Entry(SAID, key, v.quote or "", fids, note))
     return out
 
 
@@ -277,8 +287,8 @@ def entries(state: Mapping, pattern: str, *, session: Optional[Mapping] = None, 
 
     state 是 read_annotations 的 state;session 是账本的新形状(ledger.read_session(...).session;旧格式已在内存里
     转好),不给就没有账本那几样;values 是每处现在的值(ledger.now 的结果,账本与页面取晚的),不给就只用账本里的;
-    questions 是还摆着、没答的题(questions.read 读出、减掉已答的);history 是名字历史 by_name;gone 是已删特征的去向
-    (survivors 的结果)。"""
+    questions 是还摆着的题(questions.read 读出的,答了的也在内:答了的从这里取题面与选项原文,没答的另列成一条);
+    history 是名字历史 by_name;gone 是已删特征的去向(survivors 的结果)。"""
     features = state.get("features", [])
     ctx = _Ctx(features, history, gone or {})
     out = [e for f in features for e in _feature_entries(ctx, f)]
@@ -295,7 +305,7 @@ def entries(state: Mapping, pattern: str, *, session: Optional[Mapping] = None, 
     out += [Entry(QUESTION, q["id"], _one_line(" ".join(x for x in (q.get("topic"), q.get("text"), q.get("about"))
                                                         if x)),
                   _question_fids(ctx, q), "选项：" + " / ".join(q.get("options") or ()) if q.get("options") else "")
-            for q in questions]
+            for q in questions if f"answer {q['id']}" not in values]
     out += _skill_entries(ctx, mine)
     return sorted(out, key=lambda e: HOMES.index(e.home))
 

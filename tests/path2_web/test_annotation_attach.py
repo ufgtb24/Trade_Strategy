@@ -139,7 +139,8 @@ def test_scope_holds_only_current_sentences(tmp_path):
     read = store.read_annotations(cfg)
     led = L.load(mp)
     items = A.entries(read["state"], "new_step", session=led.session, values=L.now(led.session, page),
-                      questions=[{"id": "q-pc-1", "topic": "派发怎么读", "text": "按哪种", "options": ["一", "二"]}])
+                      questions=[{"id": "q-pc-1", "type": "reading", "topic": "派发怎么读", "text": "按哪种",
+                                 "options": ["一", "二"]}])
     scope = A.in_scope(items, ["w-pc-3"])
     texts = [e.text for e in scope]
     assert "持续阴跌回吐得多。" in texts and "几天之内跌回大半。" not in texts
@@ -147,7 +148,9 @@ def test_scope_holds_only_current_sentences(tmp_path):
     assert "这天不算派发" in texts and "这天还算派发" not in texts
     assert "派发补一张图" in texts and "派发下一轮再说" not in texts
     said = [e for e in scope if e.ref == "answer q-pc-1"]
-    assert [(e.text, e.note) for e in said] == [("派发按第二种读", "= b（页面上 2026-12-14T12:00:00Z）")]
+    assert [(e.text, e.note) for e in said] == [
+        ("派发按第二种读", "= b（页面上 2026-12-14T12:00:00Z）；选了「二」；题：派发怎么读")]
+    assert "q-pc-1" not in _ids(scope)          # 答了的题不再列成还摆着的
 
 
 def test_said_places_attach_by_recorded_features_quote_and_object(tmp_path):
