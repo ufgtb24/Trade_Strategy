@@ -1,0 +1,520 @@
+"""票 23 的迁移脚本：把旧账本、第 4 轮留下的 14 条、试走作答照决定表（同目录 plan.yaml）搬进新流程，出逐项对账表。
+
+只在副本上跑（演练）；25 在他点头之后照同一份决定表在真数据上跑之前，先 `check` 重数、和 23 的对账表比。
+
+    uv run python .scratch/skill-led-annotation-implementation/evidence/23/migrate.py <子命令> <工作目录> [...]
+
+子命令（工作目录 <OUT> 是一个空目录或 prepare 建好的目录，不能在主目录或任何 worktree 里）：
+  prepare <OUT> --real <主目录>   从主目录拷出副本：<OUT>/src 下 annotations/、outputs/annotation_rounds/new_step/（不拷
+                                  transcripts/）、path2_apps/new_step/mapping.yaml、datasets 软链（只读行情），src 另做成一个
+                                  git 仓库（重放要它当源仓库）；旧格式账本另存一份 <OUT>/legacy-mapping.yaml（迁移前留底）。
+  check <OUT>                     重数：旧账本逐句、逐天判断、第 4 轮「下一轮要问你的」各条、试走作答、16 句读成 X、特征
+                                  定义里「账本」出处，逐样对决定表；有没决定的、决定表里对不上东西的，打印出来、以 1 退出。
+  apply <OUT>                     先 check；再在副本上搬：账本整段换成新格式（升级题拆成每条反馈一处、补上一处的值与试走
+                                  逐天、改待办），条件补理由与门槛，摆起草题、第 4 轮的题、试走 A 类搬成答过的题，16 句读成 X
+                                  照 10 的输入重判。做了什么写进 <OUT>/applied.json。
+  material <OUT> --out <材料>     还没评的日子交逐天判读代理的材料（days.py material，副本上）。代理照
+                                  .claude/skills/annotation-round/references/agents.md「逐天判读」派；交回后
+                                  `days.py apply <轮次文件> <结果…> --mapping … --annotation-dir …` 照办。
+  report <OUT> --out <对账表.md>   逐项对账表与计数（读副本现在的样子与 applied.json）。
+
+护栏：<OUT> 解析软链后不能落在主目录或任何 worktree 里；写的只有 <OUT> 下的文件。真标注、真账本、主目录轮次目录只读。
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[3]
+SCRIPTS = REPO / ".claude/skills/annotation-round/scripts"
+MATERIAL = REPO / ".scratch/skill-led-annotation/scripts"          # 迁移材料（spec Further Notes：迁移可读）
+SLV5 = REPO / ".scratch/skill-led-annotation-implementation/evidence/10/slv5-rewrite-drafts.json"
+PLAN = HERE / "plan.yaml"
+P = "new_step"
+R4 = "2026-12-11-1"                 # 第 4 轮（最后一轮）
+DEST_KINDS = ("defn", "draft", "place", "todo", "question", "answered", "tell", "first_round", "days_agent",
+              "condition", "reading", "superseded", "note", "dropped")
+NOT_MOVED = {"superseded": "§8.2 被改口盖掉的不搬", "note": "§8.4 skill 自己的注记", "dropped": "§8.4 旧反馈换新写法那一批",
+             "condition": "§8.4 skill 的译法和门槛只搬现在的值", "reading": "§8.4 skill 的译法只搬现在的值"}
+
+
+# ───────────────────────────── 路径与护栏 ─────────────────────────────
+
+def _worktrees() -> list[Path]:
+    out = subprocess.run(["git", "-C", str(REPO), "worktree", "list", "--porcelain"], capture_output=True, text=True,
+                         check=True).stdout
+    return [Path(line.split(" ", 1)[1]).resolve() for line in out.splitlines() if line.startswith("worktree ")]
+
+
+def _guard(out: Path) -> Path:
+    """<OUT> 不能落在主目录或任何 worktree 里（worktree 里的 annotations 是指向真标注的软链）。"""
+    o = out.resolve()
+    for w in _worktrees():
+        if o == w or w in o.parents:
+            raise SystemExit(f"不做：{o} 在 git 工作目录 {w} 里；演练只在会话临时目录的副本上做")
+    return o
+
+
+def _src(out: Path) -> Path:
+    return out / "src"
+
+
+def _ann(out: Path) -> Path:
+    a = _src(out) / "annotations"
+    if a.is_symlink() or not a.is_dir():
+        raise SystemExit(f"不做：{a} 不是副本目录（是软链或不存在）")
+    return a
+
+
+def _rounds(out: Path) -> Path:
+    return _src(out) / "outputs/annotation_rounds"
+
+
+def _mapping(out: Path) -> Path:
+    return _src(out) / "path2_apps/new_step/mapping.yaml"
+
+
+def _legacy(out: Path) -> Path:
+    return out / "legacy-mapping.yaml"
+
+
+def _round_file(out: Path) -> Path:
+    return _rounds(out) / P / f"{R4}.json"
+
+
+def _common(out: Path) -> list[str]:
+    return ["--annotation-dir", str(_ann(out)), "--rounds-dir", str(_rounds(out))]
+
+
+def _run(script: str, *args, ok=(0,)) -> str:
+    r = subprocess.run([sys.executable, str(SCRIPTS / script), *map(str, args)], cwd=REPO, capture_output=True,
+                       text=True)
+    out = r.stdout + r.stderr
+    if r.returncode not in ok:
+        raise SystemExit(f"{script} {' '.join(map(str, args))[:300]}\n退出码 {r.returncode}\n{out}")
+    return out
+
+
+def _sha(p: Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _plan() -> dict:
+    return yaml.safe_load(PLAN.read_text(encoding="utf-8"))
+
+
+def _cfg(out: Path) -> dict:
+    from path2_web.config import load_config, with_annotation_dir
+    return with_annotation_dir(load_config(), str(_ann(out)))
+
+
+def _read(out: Path) -> dict:
+    from path2_web.annotation.store import read_annotations
+    return read_annotations(_cfg(out))
+
+
+def _transcript(plan: dict) -> Path:
+    main = _worktrees()[0]
+    return Path.home() / ".claude/projects" / re.sub(r"[^A-Za-z0-9]", "-", str(main)) / f"{plan['trial']['transcript']}.jsonl"
+
+
+# ───────────────────────────── 重数（输入逐样枚举） ─────────────────────────────
+
+def sentence_key(s: dict) -> str:
+    return hashlib.sha1(f"{s['where']}|{s.get('date')}|{s['text']}".encode()).hexdigest()[:8]
+
+
+def ledger_inputs(out: Path):
+    """(旧账本逐句, 逐天判断, 转换结果)。"""
+    from path2_web.annotation import ledger as L
+    raw = yaml.safe_load(_legacy(out).read_text(encoding="utf-8"))
+    conv = L.convert_legacy(raw["session"])
+    verdicts = []
+    for fid, v in (raw["session"].get("verdicts") or {}).items():
+        for val in ("upheld", "cleared"):
+            verdicts += [(fid, str(d), val) for d in v.get(val) or []]
+    import dataclasses
+    sentences = [dataclasses.asdict(x) if dataclasses.is_dataclass(x) else dict(x) for x in conv.sentences]
+    return sentences, verdicts, conv
+
+
+def round4_items(out: Path) -> list[str]:
+    text = (_rounds(out) / P / f"{R4}.report.md").read_text(encoding="utf-8")
+    sec = text.split("## 下一轮要问你的", 1)[1].split("\n## ", 1)[0]
+    return [re.sub(r"\]\([^)]*\)", "]", ln[2:]).strip() for ln in sec.splitlines() if ln.startswith("- ")]
+
+
+def trial_inputs() -> list[tuple[str, str, str]]:
+    rows = []
+    for ln in (MATERIAL / "08-user-answers.md").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^([ABC]\d+) \| (.*?) \| (.*?) \| t=\d+s$", ln)
+        if m:
+            rows.append(m.groups())
+    return rows
+
+
+def oneliner_inputs() -> list[tuple[int, str]]:
+    out = []
+    for ln in (MATERIAL / "08-oneliners.md").read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^(\d+)\. (.*)$", ln)
+        if m:
+            out.append((int(m.group(1)), m.group(2)))
+    return out
+
+
+def ledger_sources(out: Path) -> list[tuple[str, str]]:
+    """特征定义里写成「账本 <pattern> <日期>「原话」」的出处：[(特征名, 那一行)]。"""
+    found = []
+    for f in _read(out)["state"]["features"]:
+        for ln in (f.get("definition") or "").splitlines():
+            if ln.strip().startswith("出处：账本 "):
+                found.append((f["name"], ln.strip()))
+    return found
+
+
+def check(out: Path, quiet: bool = False) -> list[str]:
+    plan = _plan()
+    problems: list[str] = []
+    sentences, verdicts, _ = ledger_inputs(out)
+    keys = {sentence_key(s): s for s in sentences}
+    planned = {x["key"]: x for x in plan["ledger"]}
+    problems += [f"旧账本第 {s['row']} 行第 {s['k']} 句（{k}）没有决定：{s['text'][:40]}" for k, s in keys.items()
+                 if k not in planned]
+    problems += [f"决定表里的 {k}（{x['short']}）对不上旧账本的任何一句" for k, x in planned.items() if k not in keys]
+    for x in plan["ledger"]:
+        bad = [d for d in x["to"] if list(d)[0] not in DEST_KINDS]
+        problems += [f"{x['key']} 的去处认不出：{bad}"] if bad else []
+    items = round4_items(out)
+    for i, it in enumerate(items, 1):
+        hits = [r for r in plan["round4"] if r["match"] in it]
+        if len(hits) != 1:
+            problems.append(f"第 4 轮第 {i} 条对上 {len(hits)} 条决定：{it[:40]}")
+    for r in plan["round4"]:
+        if not any(r["match"] in it for it in items):
+            problems.append(f"第 4 轮的决定 {r['n']} 对不上报告里任何一条：{r['match']}")
+    trial = {t[0] for t in trial_inputs()}
+    tplan = {x["id"] for x in plan["trial_answers"]}
+    problems += [f"试走作答 {i} 没有决定" for i in sorted(trial - tplan)]
+    problems += [f"决定表里的试走作答 {i} 在作答里没有" for i in sorted(tplan - trial)]
+    srcs = ledger_sources(out)
+    if not quiet:
+        print(f"旧账本 {len(sentences)} 句（每句都有决定：{not any('没有决定' in p for p in problems)}）；"
+              f"逐天判断 {len(verdicts)} 天；第 4 轮 {len(items)} 条；试走作答 {len(trial)} 条；"
+              f"读成 X {len(oneliner_inputs())} 句；特征定义里「账本」出处 {len(srcs)} 处")
+        for p in problems:
+            print("  ·", p)
+        print("重数一致" if not problems else f"有 {len(problems)} 处对不上，先分拣再搬")
+    return problems
+
+
+# ───────────────────────────── prepare ─────────────────────────────
+
+def prepare(out: Path, real: Path) -> None:
+    out = _guard(out)
+    if out.exists() and any(out.iterdir()):
+        raise SystemExit(f"不做：{out} 不是空目录")
+    src = _src(out)
+    (src / "outputs/annotation_rounds").mkdir(parents=True)
+    (src / "path2_apps/new_step").mkdir(parents=True)
+    shutil.copytree(real / "annotations", src / "annotations", symlinks=False)
+    shutil.copytree(real / "outputs/annotation_rounds" / P, src / "outputs/annotation_rounds" / P,
+                    ignore=shutil.ignore_patterns("transcripts"))
+    shutil.copy2(real / "path2_apps/new_step/mapping.yaml", _mapping(out))
+    shutil.copy2(real / "path2_apps/new_step/mapping.yaml", _legacy(out))
+    (src / "datasets").symlink_to(real / "datasets")
+    subprocess.run(["git", "init", "-q", str(src)], check=True)
+    files = sorted(p.name for p in (src / "annotations").iterdir() if p.is_file())
+    rec = {"real": str(real), "mapping_sha256": _sha(_legacy(out)), "annotation_files": len(files),
+           "annotations_sha256": hashlib.sha256("".join(_sha(src / "annotations" / f) for f in files).encode()).hexdigest(),
+           "machines": _read(out)["machines"]}
+    (out / "prepared.json").write_text(json.dumps(rec, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps(rec, ensure_ascii=False))
+
+
+# ───────────────────────────── apply ─────────────────────────────
+
+def _new_session(plan: dict, conv) -> dict:
+    import copy
+    s = copy.deepcopy(conv.session)
+    user = s.setdefault("user", {})
+    places = user.setdefault("places", {})
+    for k in plan["places"]["remove"]:
+        if k not in places:
+            raise SystemExit(f"要拆的 {k} 不在转出的账本里")
+        del places[k]
+    for x in plan["places"]["set"]:
+        v = {k: str(x[k]) for k in ("value", "quote", "at", "charts") if x.get(k) is not None}
+        places[x["key"]] = v
+    at = plan["trial"]["at"]
+    for _bid, d in plan["places"]["trial_days"].items():
+        places[f"days {d['fid']} {d['date']}"] = {"value": d["value"], "quote": d["quote"], "at": at}
+    todos = []
+    for t in plan["todos"]:
+        todos.append({k: (list(t[k]) if k == "feedback" else str(t[k])) for k in
+                      ("id", "what", "quote", "when", "at", "single_task", "feedback") if t.get(k) is not None})
+    user["todos"] = todos
+    return s
+
+
+def _draft_yaml(out: Path, plan: dict) -> Path:
+    from path2_web.annotation import draft as D
+    state = _read(out)["state"]
+    base = next(p for p in state["patterns"] if p["name"] == P)["definition"]
+    lines = plan["draft"]["lines"]
+    text = base.rstrip("\n") + "\n" + "\n".join(lines[k] for k in sorted(lines))
+    (out / "draft-new_step.txt").write_text(text + "\n", encoding="utf-8")
+    sources = plan["draft"]["sources"]
+    added = D.unmarked(text, D._inserted_spans(base, text), D._quotes_of(sources), [])
+    doc = {"topic": plan["draft"]["topic"],
+           "parts": [{"pattern": P, "file": str(out / "draft-new_step.txt"), "sources": sources, "added": added}]}
+    path = out / "draft.yaml"
+    path.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def _qid(text: str) -> str:
+    m = re.search(r"摆好了：(q-[A-Za-z0-9_]+-\d+)", text)
+    if not m:
+        raise SystemExit(f"没摆上：\n{text}")
+    return m.group(1)
+
+
+def _remarks(out: Path, applied: dict) -> list[dict]:
+    """16 句读成 X 照 10 的输入（18 条）在副本上重判：写 / 省 / 改成题（只判，不写）。"""
+    pins = {"A1": ("--question", applied["answered"]["A1"]), "A2": ("--question", applied["answered"]["A2"]),
+            "A5": ("--question", applied["answered"]["A5"]), "A6": ("--question", applied["answered"]["A6"]),
+            "A3": ("--chart", "JZ", "2023-02-28"), "A4": ("--question", applied["questions"]["Q10"]),
+            "C1": ("--chart", "GOVX", "2022-07-25"), "C3": ("--feedback", "f-pc-108"),
+            "C4": ("--question", applied["questions"]["QC4"]), "C6": ("--feedback", "f-pc-107"),
+            "C7": ("--feedback", "f-pc-94")}
+    bfid = {b: d["fid"] for b, d in _plan()["places"]["trial_days"].items()}
+    res = []
+    for x in json.loads(SLV5.read_text(encoding="utf-8")):
+        q = x["pin"]["question"]
+        pin = pins.get(q) or ("--feedback", bfid[q])
+        args = ["check", P, "--round", R4, *pin, "--read", x["read"], "--change", x["change"],
+                "--mapping", str(_mapping(out)), *_common(out)]
+        for k, flag in (("readings", "--reading"), ("conditions", "--condition"), ("stocks", "--stock"),
+                        ("other_feedback", "--other-feedback"), ("definitions", "--definition")):
+            for v in x.get(k) or []:
+                args += [flag, v]
+        if x.get("general"):
+            args.append("--general")
+        for d in x.get("days") or []:
+            args += ["--day", d["symbol"], d["date"], d["value"], *([d["feedback"]] if d.get("feedback") else [])]
+        text = _run("remarks.py", *args, ok=(0, 1))
+        verdict = "ask" if "改成题" in text.splitlines()[0] else ("skip" if "省" in text.splitlines()[0] else "write")
+        res.append({"n": x["n"], "pin": q, "verdict": verdict, "out": text.strip().splitlines()[:3]})
+    return res
+
+
+def apply(out: Path) -> None:
+    out = _guard(out)
+    if check(out, quiet=False):
+        raise SystemExit("重数对不上，不搬")
+    plan = _plan()
+    applied: dict = {"questions": {}, "answered": {}}
+    from path2_web.annotation import ledger as L
+    # 1. 账本整段换成新格式
+    _s, _v, conv = ledger_inputs(out)
+    print(L.write_session(_mapping(out), _new_session(plan, conv), replace_legacy=True))
+    # 2. 条件补理由、门槛、读定义的哪一句（读特征条目的经 cond 记指纹）
+    for where, c in plan["conditions"].items():
+        args = ["--mapping", _mapping(out), *_common(out), "cond", where]
+        for r in c.get("reads") or []:
+            args += (["--reads-pattern", r["pattern"]] if "pattern" in r else
+                     ["--reads-feature", r["feature"], "--item", r["item"], "--use", r["use"]])
+        if c.get("segment"):
+            args += ["--segment", *c["segment"]]
+        if c.get("threshold"):
+            args += ["--threshold", c["threshold"]["value"], *(["--by", *c["threshold"]["by"]]
+                                                               if c["threshold"].get("by") else [])]
+        if c.get("why"):
+            args += ["--why", c["why"]]
+        _run("ledger.py", P, *args)
+    # 3. 起草题（过规则二；出处引旧账本的，带迁移前留底）
+    d = _draft_yaml(out, plan)
+    text = _run("questions.py", "place", P, "--type", "draft", "--draft", d, "--rank", 1,
+                "--mapping", f"{P}={_legacy(out)}", "--transcript", _transcript(plan), *_common(out))
+    applied["draft"] = _qid(text)
+    # 4. 进答题那一块的题
+    for name, q in plan["questions"].items():
+        args = ["place", P, "--type", q["type"], "--topic", q["topic"], "--text", q["text"], "--rank", q["rank"],
+                "--recommendation", q["recommendation"]]
+        for o in q["options"]:
+            args += ["--option", o]
+        if q.get("symbol"):
+            args += ["--symbol", q["symbol"], "--date", q["date"]]
+        applied["questions"][name] = _qid(_run("questions.py", *args, *_common(out)))
+    # 5. 试走 A 类搬成答过的题：摆「该不该买」的题，他的作答记成账本 answer 一处
+    for name, a in plan["answered"].items():
+        args = ["place", P, "--symbol", a["symbol"], "--date", a["date"], "--rank", 2]
+        if a.get("unannotated"):
+            args.append("--unannotated")
+        if a.get("about"):
+            args += ["--about", a["about"]]
+        if a.get("recommendation"):
+            args += ["--recommendation", a["recommendation"]]
+        qid = _qid(_run("questions.py", *args, *_common(out)))
+        applied["answered"][name] = qid
+        _run("ledger.py", P, "--mapping", _mapping(out), *_common(out), "say", "answer", qid, "--value", a["value"],
+             "--quote", a["quote"], "--at", plan["trial"]["at"])
+    # 6. 16 句读成 X 重判
+    applied["remarks"] = _remarks(out, applied)
+    (out / "applied.json").write_text(json.dumps(applied, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    (out / "ledger-show.txt").write_text(_run("ledger.py", P, "--mapping", _mapping(out), *_common(out), "show"),
+                                         encoding="utf-8")
+    print(json.dumps({k: v for k, v in applied.items() if k != "remarks"}, ensure_ascii=False))
+    print("读成 X 重判：", {r["n"]: r["verdict"] for r in applied["remarks"]})
+
+
+def material(out: Path, dest: Path) -> None:
+    out = _guard(out)
+    print(_run("days.py", "material", _round_file(out), "--out", dest, "--mapping", _mapping(out),
+               "--annotation-dir", _ann(out)))
+
+
+# ───────────────────────────── report ─────────────────────────────
+
+def _dest(d: dict, applied: dict) -> str:
+    k, v = next(iter(d.items()))
+    if k == "question":
+        qid = applied["questions"].get(v) or "（未摆）"
+        return f"题 {v}（{qid}）"
+    if k == "answered":
+        return f"答过的题 {v}（{applied['answered'].get(v, '（未摆）')}）"
+    if k == "draft":
+        return f"起草题 {v}（{applied.get('draft', '（未摆）')}）"
+    if k == "tell":
+        return f"先告诉他 {v}"
+    label = {"defn": "已在定义里", "place": "一处的值", "todo": "待办", "first_round": "交给第一轮",
+             "days_agent": "逐天判读", "condition": "条件（现在的值）", "reading": "读法（现在的值）",
+             "superseded": "不搬·被改口盖掉", "note": "不搬·skill 注记", "dropped": "不搬"}[k]
+    return f"{label}：{v}"
+
+
+def _check_landed(d: dict, session: dict, applied: dict) -> str:
+    """去处在副本上落没落下（一处的值、待办、条件、读法、题）。"""
+    k, v = next(iter(d.items()))
+    places = (session.get("user") or {}).get("places") or {}
+    if k == "place":
+        return "✓" if v in places else "✗ 没有这一处"
+    if k == "todo":
+        return "✓" if any(t["id"] == v for t in (session.get("user") or {}).get("todos") or []) else "✗"
+    if k == "condition":
+        return "✓" if v in (session.get("by_session") or {}).get("conditions", {}) else "✗"
+    if k == "reading":
+        return "✓" if v in (session.get("by_session") or {}).get("readings", {}) else "✗"
+    if k == "question":
+        return "✓" if v in applied["questions"] else "✗"
+    if k == "answered":
+        return "✓" if f"answer {applied['answered'].get(v)}" in places else "✗"
+    if k == "draft":
+        return "✓" if applied.get("draft") else "✗"
+    return ""
+
+
+def report(out: Path, dest: Path) -> None:
+    out = _guard(out)
+    plan = _plan()
+    applied = json.loads((out / "applied.json").read_text(encoding="utf-8"))
+    session = yaml.safe_load(_mapping(out).read_text(encoding="utf-8"))["session"]
+    sentences, verdicts, conv = ledger_inputs(out)
+    planned = {x["key"]: x for x in plan["ledger"]}
+    to_migrate = {sentence_key(s) for s in sentences if "to_migrate" in s["to"] or "places" in s["to"]}
+    rows, counts, bad = [], {}, []
+
+    def emit(group, ident, short, dests):
+        cells = []
+        for dd in dests:
+            k = list(dd)[0]
+            counts.setdefault(group, {}).setdefault(k, 0)
+            counts[group][k] += 1
+            mark = _check_landed(dd, session, applied)
+            if mark.startswith("✗"):
+                bad.append(f"{group} {ident}：{_dest(dd, applied)} {mark}")
+            cells.append(f"{_dest(dd, applied)} {mark}".strip())
+        rows.append((group, ident, short.replace("|", "｜"), "；".join(cells)))
+
+    for s in sentences:
+        k = sentence_key(s)
+        x = planned[k]
+        tag = "他的话" if k in to_migrate else "skill 的话"
+        emit("旧账本", f"{s['where']} {s['date'] or ''} [{k}]（{tag}）", x["short"], x["to"])
+    for fid, day, val in verdicts:
+        emit("旧账本逐天", f"{fid} {day}", f"{'不算' if val == 'cleared' else '还算'}", [{"place": f"days {fid} {day}"}])
+    items = round4_items(out)
+    for it in items:
+        r = next(r for r in plan["round4"] if r["match"] in it)
+        emit("第 4 轮", f"#{r['n']}", it[:60], r["to"])
+    trial = {t[0]: t for t in trial_inputs()}
+    for x in plan["trial_answers"]:
+        t = trial[x["id"]]
+        emit("试走作答", x["id"], f"{t[1]}{' ｜ ' + t[2] if t[2] != '-' else ''}"[:80], x["to"])
+    rem = {}
+    for r in applied["remarks"]:
+        rem.setdefault(r["n"], []).append(r)
+    oq = plan["oneliner_questions"]
+    for n, text in oneliner_inputs():
+        verdicts_n = "、".join(f"{r['pin']}：{ {'write': '写', 'skip': '省', 'ask': '改成题'}[r['verdict']]}"
+                               for r in rem.get(n, []))
+        dests = [{"note": "不照搬（他没审、已知有错，§8.5）"}]
+        if n in oq:
+            v = oq[n]
+            dests.append({"tell": v} if v.startswith("T-") else {"question": v})
+        else:
+            dests.append({"first_round": "第一轮改版照他的作答改时，照 §4.4 重写贴在旁边"})
+        emit("读成 X", f"第 {n} 句（重判：{verdicts_n}）", text[:50], dests)
+    for name, ln in ledger_sources(out):
+        emit("账本出处（§8.3）", name, ln[:60], [{"tell": "T-813"}])
+
+    lines = ["# 迁移演练对账表（副本）", "",
+             f"副本：{out}；代码：{subprocess.run(['git', '-C', str(REPO), 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()}",
+             "", "「✓」是在副本上核过落下了（一处的值、待办、条件、读法在新账本里，题摆上了）；没标的是不落地的去处"
+             "（已在定义里、先告诉他、交给第一轮、不搬的几类）。", "", "## 计数", ""]
+    for g, c in counts.items():
+        lines.append(f"- {g}：" + "、".join(f"{k} {n}" for k, n in sorted(c.items())))
+    lines += ["", f"落地核对没过：{len(bad)} 处" + ("" if not bad else "：" + "；".join(bad)), "",
+              "## 逐项", "", "| 类 | 哪一条 | 内容（短） | 去处 |", "|---|---|---|---|"]
+    lines += [f"| {g} | {i} | {s} | {d} |" for g, i, s, d in rows]
+    dest.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"写了 {dest}：{len(rows)} 行；落地核对没过 {len(bad)} 处")
+    for b in bad:
+        print("  ✗", b)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description="票 23 迁移：在副本上照决定表搬、出对账表")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name in ("prepare", "check", "apply", "material", "report"):
+        p = sub.add_parser(name)
+        p.add_argument("out", help="工作目录（会话临时目录里；不能在主目录或 worktree 里）")
+        if name == "prepare":
+            p.add_argument("--real", required=True, help="主目录（只读：从它拷出副本）")
+        if name in ("material", "report"):
+            p.add_argument("--out", dest="dest", required=True)
+    a = ap.parse_args()
+    out = Path(a.out)
+    if a.cmd == "prepare":
+        prepare(out, Path(a.real).resolve())
+    elif a.cmd == "check":
+        raise SystemExit(1 if check(_guard(out)) else 0)
+    elif a.cmd == "apply":
+        apply(out)
+    elif a.cmd == "material":
+        material(out, Path(a.dest))
+    else:
+        report(out, Path(a.dest))
+
+
+if __name__ == "__main__":
+    main()
