@@ -501,6 +501,16 @@ def test_question_end_command_checks_the_quote(env, tmp_path, capsys):
     assert cmd.main(["replaced", P, q2["id"], "--by", q["id"], "--rounds-dir", str(_rounds(env))]) == 1
 
 
+def test_handback_without_a_reference_node_is_a_readable_error(env):
+    """mapping 没写基准 node:交还前的检查判不了整族反馈,报成可预期的错(check.py 印「读不出」、以 1 退出),不抛到
+    调用方的追溯里。"""
+    _setup(env)
+    R, _ = _freeze(env, "2026-01-05-1")
+    env.write_mapping(session={"format": 2}, reference=None)
+    with pytest.raises(B.BacklogError, match="基准 node"):
+        _check(env, R)
+
+
 def test_handback_printout(capsys):
     """check.py handback 的打印:拦下的逐条、要做的、交还那几句里的数;拦下时以 1 退出并印红线 10 的办法(挪出去、
     不自己放行),全过以 0 退出。"""

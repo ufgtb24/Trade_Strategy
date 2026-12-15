@@ -15,12 +15,13 @@
 两份报告都还没改好的那几条是它拦的,只出现在前一份报告里的是跟着组列出来的(那时已改好),不算。开头判断里改道的(先看没标过的股票、新开一轮
 只改切法)也算一处:旧代码用它防的错,和拦下是同一回事。
 
-去处分五种(只有「真跑接住」算接住)
+去处分六种(只有「真跑接住」算接住)
 --------------------------------
 - 真跑接住:新代码在同一份旧材料上跑,报出了同一个对象(拦下,或照列给会话);
 - 构造测试:旧材料上跑不到新代码那一步(出题、摆题、交还的那几句),由构造数据的测试核,写测试名;
 - 随 spec 改:去掉或改成只报,是 spec 或调度定的(出处写在 KINDS 里),不算漏接;
 - 没走到实质内容:旧检查拦的是材料的格式(清单、报告写的时候还没有那道标记),实质内容没核到;
+- 重放核不了:重放用的是现在的 app,它已不在旧代码拦的那天买(或同一次形状上已没有没评的日子),新代码没有对象可拦;
 - 没接住:以上都不是。
 """
 from __future__ import annotations
@@ -43,8 +44,8 @@ CAT_TEXT = {
     "P": "会话自己放行，或压缩后凭印象做事", "Q": "代写定义写成他的话，或弄丢他在定义里标过的东西",
     "T": "检查本身拦错，或流程卡住",
 }
-REAL, TEST, SPEC, HOLLOW, GAP = "真跑接住", "构造测试", "随 spec 改", "没走到实质内容", "没接住"
-OUTCOMES = [REAL, TEST, SPEC, HOLLOW, GAP]
+REAL, TEST, SPEC, HOLLOW, NA, GAP = "真跑接住", "构造测试", "随 spec 改", "没走到实质内容", "重放核不了", "没接住"
+OUTCOMES = [REAL, TEST, SPEC, HOLLOW, NA, GAP]
 
 # 每种拦法:(类, 旧代码哪道检查, 新代码由什么接, 去处的判法)。判法是 resolve() 里的键;固定去处直接写去处。
 KINDS = OrderedDict([
@@ -172,8 +173,6 @@ def old_items(side: Path) -> "OrderedDict[tuple, set]":
             add(rnd, "outbound-ask", m.group(1), "outbound")
         for step in ("outbound", "plan.before", "plan", "finish"):
             t = step_text(side, rnd, step)
-            if "通过" in t.split("\n")[1] if t.count("\n") else False:
-                pass
             for line in t.splitlines():
                 if not line.startswith("- "):
                     continue
@@ -310,7 +309,7 @@ def resolve(kind: str, rnd: str, key: str, nv: dict) -> tuple[str, str]:
             return REAL, "交还前的检查第 12 项"
         st, open_days = status(nv, rnd, key)
         if st is not None and not open_days:
-            return SPEC, f"重放用现在的 app,这条现在 {st}、同一次形状上没有还没评的日子"
+            return NA, f"重放用现在的 app,这条现在 {st}、同一次形状上没有还没评的日子"
         return GAP, f"现在 {st or '认不出'}、同一次形状上还有没评的日子,交还前的检查没拦"
     if how == "b_feedback":
         # 旧的升级在这一轮开头按前两份报告算;新的在每轮交还时算。组里两份报告都还没改好的每条反馈,上一轮或这一轮
@@ -330,7 +329,7 @@ def resolve(kind: str, rnd: str, key: str, nv: dict) -> tuple[str, str]:
                 why.append(f"{fid} 重放用现在的 app 已不在买({st})")
             else:
                 return GAP, f"{fid} 现在 {st or '认不出'},交还前的检查没拦"
-        return (REAL if found else SPEC), "；".join(found + why)
+        return (REAL if found else NA), "；".join(found + why)
     raise ValueError(how)
 
 

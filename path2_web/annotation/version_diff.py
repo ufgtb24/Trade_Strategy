@@ -196,7 +196,7 @@ def compare(pattern: str, round_path, link_base: Optional[str] = None, *, cfg: O
                 history=read_new["name_history"]["by_name"])
 
 
-def _session_at(path: Optional[Path]):
+def _session_in(path: Optional[Path]):
     """一份 mapping 原样里的会话段(两种格式都行);文件不在、读不出为 None。"""
     if path is None or not path.is_file():
         return None
@@ -208,15 +208,14 @@ def _session_at(path: Optional[Path]):
 
 
 def _previous_before(round_path, prev: Mapping) -> Optional[Path]:
-    """上一轮的定格前原样:和这一轮同一个轮次目录里、排在这一轮之前最近的那一轮,它定格时的快照就是这一轮的 prev;
-    找不到为 None。"""
+    """上一轮的定格前原样:和这一轮同一个轮次目录里、排在这一轮前面最近的那一轮(round_step.round_paths 排好的次序),
+    它定格时的快照就是这一轮的 prev;找不到为 None。"""
     R = Path(round_path)
-    if not round_step.ROUND_NAME.fullmatch(R.stem):
+    rounds = round_step.round_paths(R.parent.parent, R.parent.name)
+    names = [f.name for f in rounds]
+    if R.name not in names or names.index(R.name) == 0:
         return None
-    earlier = [f for f in round_step.round_paths(R.parent.parent, R.parent.name) if _key(f) < _key(R)]
-    if not earlier:
-        return None
-    last = earlier[-1]
+    last = rounds[names.index(R.name) - 1]
     try:
         seen = (json.loads(last.read_text(encoding="utf-8")).get("snapshot") or {}).get("seen")
     except (OSError, ValueError):
@@ -225,16 +224,11 @@ def _previous_before(round_path, prev: Mapping) -> Optional[Path]:
     return before if seen == prev.get("seen") and before.is_file() else None
 
 
-def _key(f: Path) -> tuple:
-    date, _, n = f.stem.rpartition("-")
-    return date, int(n) if n.isdigit() else 0
-
-
 def _with_said(pattern: str, round_path, prev: Optional[Mapping], s_old: dict, s_new: dict, changes: dict,
                session_now, read_new: Mapping, cfg: dict) -> tuple[dict, dict, list]:
     """⑤⑥ 的新旧样本并进对话样本(口径见模块说明),对话样本的样本级改动记进 changes(就地)。返回 (旧, 新, 开头提醒)。"""
     notes = []
-    new_session = _session_at(L.before_path(round_path))
+    new_session = _session_in(L.before_path(round_path))
     if new_session is None:
         new_session = session_now
         if L.said_samples(session_now, read_new, pattern):
@@ -242,7 +236,7 @@ def _with_said(pattern: str, round_path, prev: Optional[Mapping], s_old: dict, s
     new = L.merge_samples(s_new, new_session, read_new, pattern)
     if not prev:
         return L.merge_samples(s_old, new_session, read_new, pattern), new, notes
-    old_session = _session_at(_previous_before(round_path, prev))
+    old_session = _session_in(_previous_before(round_path, prev))
     if old_session is None:
         old_session = new_session
         if L.said_samples(new_session, read_new, pattern):

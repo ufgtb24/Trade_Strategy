@@ -1894,8 +1894,8 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     cuts = match.pattern_cuts(state, pattern)
     ledger = _ledger(session, read, pattern)
     led_session, _, verdicts, conds = ledger
-    pos_samples = L.merge_samples(samples, session, read, pattern)     # 并进他在对话里对整天说的判断
-    pos_map = _pos_samples(pos_samples)
+    merged_samples = L.merge_samples(samples, session, read, pattern)     # 并进他在对话里对整天说的判断(正负都有)
+    pos_map = _pos_samples(merged_samples)
     now = {fid: (_fb_status(fb, buys, verdicts, pos_map, cuts) if has_app else "na") for fid, fb in picked.items()}
     history = read["name_history"]["by_name"]
     uses = feature_checks.used_features(state, pattern, m, history=history)
@@ -1914,10 +1914,10 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
                      + _digest_mapping(m, read, pattern) + _digest_retranslate(led_session, state, pattern, history)
                      + _digest_unlinked(state, m)
                      + _digest_changes(state_prev, state, pattern, standardized.change_items(std, pattern))
-                     + _digest_issues(link, picked, f_prev, pos_samples, buys, has_app, m, cuts, ledger=ledger,
+                     + _digest_issues(link, picked, f_prev, merged_samples, buys, has_app, m, cuts, ledger=ledger,
                                       runs=runs, no_run=no_run)
                      + _digest_lines(link, samples, feedback, buys, verdicts, pos_map, cuts, has_app,
                                      features=state["features"], history=history)
                      + _digest_cuts(cuts, samples, feedback, buys, has_app, conds)
-                     + _digest_pos_conflicts(link, pos_samples, picked, cuts)
-                     + _digest_samples(link, pos_samples, boxes, features, buys, has_app) + tail)
+                     + _digest_pos_conflicts(link, merged_samples, picked, cuts)
+                     + _digest_samples(link, merged_samples, boxes, features, buys, has_app) + tail)

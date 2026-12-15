@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -233,6 +234,24 @@ def test_prepare_round_lays_out_asof_copy(tmp_path):
     (rd / "2026-12-11-1.mapping-before.yaml").write_text("after")
     ledger, why = replay._post_ledger(co, case)
     assert ledger == rd / "2026-12-11-1.mapping-before.yaml"
+
+
+def test_rounds_closed_by_a_handback_run_their_closing_steps(tmp_path):
+    """新流程的一轮走完只留交还记录 .handback.md:也算走完,走完那几步(含交还前的检查)照跑;这一轮的交还记录与记号
+    .steps.yaml 等交还前的检查跑完才放进副本(放早了,定格后的状态与检查都把这一轮当成已交还)。"""
+    rd = tmp_path / "outputs/annotation_rounds/p"
+    rd.mkdir(parents=True)
+    for stem in ("2026-12-20-1", "2026-12-21-1", "2026-12-22-1"):
+        (rd / f"{stem}.json").write_text(json.dumps({"pattern": "p", "snapshot": {"seen": {}}}))
+    (rd / "2026-12-20-1.report.md").write_text("旧流程")
+    (rd / "2026-12-21-1.handback.md").write_text("改了 1 处。")
+    assert [(c.stem, c.closed) for c in replay.discover_rounds(tmp_path, "p")] == [
+        ("2026-12-20-1", True), ("2026-12-21-1", True), ("2026-12-22-1", False)]
+    body = (ROOT / ".claude/skills/annotation-round/scripts/replay.py").read_text(encoding="utf-8")
+    body = body.split("def _run_round", 1)[1].split("\ndef ", 1)[0]
+    later = body[body.index("later = {"):body.index("}\n", body.index("later = {"))]
+    assert '{stem}.handback.md' in later and '{stem}.steps.yaml' in later
+    assert body.index('step("handback"') < body.index('f"{stem}.handback.md", f"{stem}.steps.yaml"])')
 
 
 def test_checkout_guard_refuses_link_into_source(tmp_path):
