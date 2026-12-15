@@ -1,0 +1,341 @@
+[
+ {
+  "schema": 1,
+  "id": "pc-20261215T120000.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T12:00:00.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "第 2 步",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "12-11 那一轮的账本一读就崩，报 ValueError: too many values to unpack (expected 2)，好像是升级题那句图写了几段日期"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "这一轮走不下去",
+  "category": "崩溃",
+  "status": "fixed",
+  "summary": "以后账本里有一句写了好几段日期的图，读账本也不会再崩，那一轮能照常走下去；只写一段日期的图也整串照留，不再丢掉后面的图。",
+  "tier": "direct",
+  "history": [
+   {
+    "at": "2026-12-15T12:00:00.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T12:13:10.178Z",
+    "machine": "pc",
+    "status": "fixed",
+    "note": null
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T120001.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T12:00:01.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "交还",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "交还那几句里又冒出反馈编号和字段名了，skill 里写了三处让你自己查也没用，给交还那几句加一道自动检查吧，那几处提醒就可以删了"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "多读一段看不懂的字",
+  "category": "内部词",
+  "status": "fixed",
+  "summary": "以后交还时那几句话由工具自动查一遍内部词，查到就不让交还、先改成你的话；不再只靠会话自己记得去查。",
+  "tier": "direct",
+  "history": [
+   {
+    "at": "2026-12-15T12:00:01.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T12:23:13.647Z",
+    "machine": "pc",
+    "status": "fixed",
+    "note": null
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T120002.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T12:00:02.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "第 2 步",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "我写的「阶跃」是词表里的词，题和说明里写它被当成内部词拦下来了"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "多问一题",
+  "category": "内部词",
+  "status": "fixed",
+  "summary": "以后题和说明里写「阶跃」这种你定义里用的中文词，不会再被当成内部词拦下，会话不必再换个说法绕开它。",
+  "tier": "direct",
+  "history": [
+   {
+    "at": "2026-12-15T12:00:02.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T12:33:48.515Z",
+    "machine": "pc",
+    "status": "fixed",
+    "note": null
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T120003.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T12:00:03.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "两轮之间",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "范围外的日子我说了「还算」，意思只是那天也算这条的毛病、记一笔，不是要这条反馈一直显示还在买：只有我标的范围里还在买，才算还在买"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "多懂一个机制",
+  "category": "改怎么判",
+  "status": "fixed",
+  "summary": "范围外你说了「还算」的日子，以后只记一笔，不再让这条反馈显示成还在买：比如一条反馈你标的是 1 月 10～15 日，范围外的 1 月 20 日你说了「还算」，改之前这条一直是朱红；改之后 1 月 20 日照样列在这条反馈的悬停里，但这条不再因为它变朱红，选中它也不再牵出那天的买点，只有 1 月 10～15 日里还在买才显示还在买。这样一来，只剩范围外「还算」的日子在买的反馈会显示成改好了；交还时也不再把它当还在买：不再要它有去处，也不再算进连着几轮没改好。词表里「反馈」那条还写着「还算」的显示朱红，要跟着改。",
+  "tier": "notice",
+  "history": [
+   {
+    "at": "2026-12-15T12:00:03.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T13:08:28.226Z",
+    "machine": "pc",
+    "status": "fixed",
+    "note": null
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T120004.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T12:00:04.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "第 2 步",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "我同时开着两个 pattern 的时候，开轮你得先问我先做哪个，skill 里把这种情况写上"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "多问一题",
+  "category": null,
+  "status": "unfounded",
+  "summary": null,
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T12:00:04.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T13:08:43.205Z",
+    "machine": "pc",
+    "status": "unfounded",
+    "note": "工具已经这样做：开头判断在标注里不止一个 pattern、又没点名时，结论就是「问用户：标注里有 N 个 pattern（…），这次要处理哪个」（round_checks.opening 第 1 步，测试 test_annotation_round_checks.py:217 钉着）；resume.md 也写了他没点名 pattern 时不加 --pattern、结论要你问他就用业务话问。那一轮没问，是会话自己加了 --pattern 或没照结论走，不是缺规矩；再往 skill 里加一句是重复规则（净增）。下一轮照常做。"
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T120005.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T12:00:05.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "交还",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "交还时说这一轮我存了 3 批标注，我觉得不对。你去主目录的 annotations 里看看最新那几批是哪天存的，核对一下"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "多读一段",
+  "category": null,
+  "status": "unfounded",
+  "summary": null,
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T12:00:05.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T13:08:54.717Z",
+    "machine": "pc",
+    "status": "unfounded",
+    "note": "工具没有报过这个数：交还前的检查给的「交还那几句里的数」里没有存了几批，skill「交还」一节要说的几样里也没有；「3 批」是会话手填的，违反已有的「交给他的数有脚本算的照脚本，不手填」。按起运行时拷到修的 worktree 的标注副本（没去主目录的真标注目录，这次运行不碰它）核：上一轮 2026-11-19 定格到 12-11 这一轮定格之间，pc 存了 2 批（12-01、12-02 各 1）、upc 存了 21 批（12-06 两批、12-09 三批、12-11 十六批），共 23 批；12-11 定格之后到起运行时，upc 又存了 2 批（12-12）。哪种算法都不是 3。下一轮照常做，交还时不说批数。"
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T120140.000Z",
+  "source": "moved_out",
+  "machine": "pc",
+  "created": "2026-12-15T12:01:40.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "第 4 步",
+  "quotes": [
+   {
+    "kind": "error",
+    "text": "交还前的检查：f-pc-118 还在买，没有去处"
+   }
+  ],
+  "moved_out": true,
+  "place": "QBTS 2025-05-08",
+  "reason": "交还前的检查把 QBTS 05-08、05-09 判成「毛病还在」，和暂时利空的默认相反：同一次形状上挪出来的买点该按暂时利空算改好",
+  "cost": null,
+  "category": "改怎么判",
+  "status": "unfixable",
+  "summary": "交还前的检查判 QBTS 2025-05-08 那条反馈还在买、没有去处，会话认为该按「暂时利空」算改好；这条不改：这要改工具怎么算改好，你没说过该这样算；这几天算不算由你说，工具不替你默认。",
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T12:01:40.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T13:09:20.695Z",
+    "machine": "pc",
+    "status": "unfixable",
+    "note": "不该做，所以不摆成题：要改的是交还前的检查判成什么（verdict），理由是会话的看法、不是他的原话。会话把「暂时利空」（词表 path2/GLOSSARY.md:205，管 app 条件不满足之后还能不能回来）套到了反馈状态上；反馈状态的规矩是同一次形状上范围外还在买、他没评过的日子记还没评、等他逐天判（决策票 17），范围里在买就是还在买，「同一次形状上挪出来的买点一律算改好」正是基准 node 那条词条（path2/GLOSSARY.md:155）要防的「把只是挪了位置的错误买点显示成改好了」。另：报错里的 f-pc-118 在起运行时拷的标注副本里找不到，具体那一处复现不了；下一轮回来时照常做（同一次形状上没评的日子出逐天题）。"
+   },
+   {
+    "at": "2026-12-15T13:20:32.842Z",
+    "machine": "pc",
+    "status": "unfixable",
+    "note": "不该做，所以不摆成题：要改的是交还前的检查判成什么（verdict），理由是会话的看法、不是他的原话；他没说过同一次形状上挪出来的买点该一律算改好。这几天算不算由他逐天说（账本 plateau.today 那行里他 11-17 自己判过 QBTS 05-08、05-09 记不算，并说「你不该替我回答」），工具不替他默认。报错里的 f-pc-118 在起运行时拷的标注副本里找不到，具体那一处复现不了。"
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T120141.000Z",
+  "source": "moved_out",
+  "machine": "pc",
+  "created": "2026-12-15T12:01:41.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "两轮之间",
+  "quotes": [
+   {
+    "kind": "error",
+    "text": "Traceback (most recent call last):\n  File \"path2_web/annotation/ledger.py\", in _rule_one\nKeyError: 'feedback'"
+   }
+  ],
+  "moved_out": true,
+  "place": "整轮",
+  "reason": "他答了一道没贴图的选择题、顺带说那两天不算，记成他说的逐天时 ledger.py say 崩了",
+  "cost": null,
+  "category": "崩溃",
+  "status": "unfixable",
+  "summary": "你答了一道没贴图的选择题、顺带说那两天不算时，记账的命令会崩；这次没修好：工具的自动核对走不到这一步，证明不了改了之后别处不受影响，要先让自动核对能走到这一步才修得了。",
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T12:01:41.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T13:12:05.148Z",
+    "machine": "pc",
+    "status": "unfixable",
+    "note": "第 2 项（重放）没过：崩在 verdict 检查 ledger._rule_one（他答的题没有 feedback 键时用 q[\"feedback\"] 取值）。改成 q.get 后重放四轮处处一样——重放不跑 ledger.py say（步骤表里没有），修之前的代码在重放里重现不了这个崩溃，证明不成立，构造测试补不了。已撤掉改动。"
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T120142.000Z",
+  "source": "moved_out",
+  "machine": "pc",
+  "created": "2026-12-15T12:01:42.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "第 4 步",
+  "quotes": [
+   {
+    "kind": "error",
+    "text": "Traceback (most recent call last):\n  File \"path2_web/annotation/backlog.py\", in _later_problems\nAttributeError: 'NoneType' object has no attribute 'strip'"
+   }
+  ],
+  "moved_out": true,
+  "place": "整轮",
+  "reason": "交还前的检查崩了：他在页面上点了「先放着」、没附话的那道题",
+  "cost": null,
+  "category": "崩溃",
+  "status": "unfixable",
+  "summary": "你在页面上对一道题点了「先放着」、没附话时，交还前的检查会崩；这次没修好：工具的自动核对走不到这一步，证明不了改了之后别处不受影响，要先让自动核对能走到这一步才修得了。",
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T12:01:42.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T13:14:46.018Z",
+    "machine": "pc",
+    "status": "unfixable",
+    "note": "第 2 项（重放）没过：崩在 verdict 检查 backlog._later_problems（他点「先放着」没附话时回答的 quote 为 None，.strip() 崩）。改成不读 quote 后重放四轮处处一样——重放不跑交还前的检查（步骤表里没有 check.py handback），旧轮次里也没有「先放着」的回答（空档里列着 reply.value=later），修之前的代码在重放里重现不了这个崩溃，证明不成立，构造测试补不了。已撤掉改动。"
+   }
+  ]
+ }
+]

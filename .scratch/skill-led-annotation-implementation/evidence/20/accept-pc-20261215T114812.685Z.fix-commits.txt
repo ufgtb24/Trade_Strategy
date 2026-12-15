@@ -1,0 +1,60 @@
+=== a60b640bdf56baefaf318ba6b61fa50d79fc3b11
+范围外说了「还算」的日子只记一笔：不再让反馈算还在买，也不再牵出那天的买点
+
+他 12-15 说：「范围外的日子我说了「还算」，意思只是那天也算这条的毛病、记一笔，不是要这条反馈一直显示还在买：只有我标的范围里还在买，才算还在买」。match.feedback_check 的状态只看范围里在买的日子（upheld 照旧单列、悬停照列）；feedback_hits 与前端 feedbackHits 同口径不再因还算的日子收进 hit（「收进来的就是让它朱红或 unjudged 的那些」这条约定不变）。推翻了决策票 17「还算的日子不因认不出而降档」那几行；path2_web/GLOSSARY.md:80「upheld（还算）的朱红」随之过时，词表不在修的运行能改的范围里，要他定。
+
+构造测试：旧轮次材料里没有一条还算的记录（重放空档里列着），四轮重放处处一样不算验过。改由这些测试钉住：共用例子文件里 7 例按新规矩改答案（两天记还算 → unmatched、一天还算一天没评 → unjudged、第三态记还算 → lost、point 范围外记还算 → unmatched 等，收进来的 hit 为空）；接口测试里会话段 verdicts 记还算的反馈判 unmatched、不朱红；页面测试 feedback-verdicts（记还算的那条常色、悬停照列 upheld、牵出的 hit 前后端都为空）与 feedback-skill-days（点 upheld 存成回答记录后照旧 unjudged）。全量、vitest、按改动挑出的页面测试都过（只剩登记过的旧失败）；规则总量不增，没碰到标了分类的检查。
+
+Tool-Bug: pc-20261215T120003.000Z
+
+=== 8c95f2a42f5f64a1d7eeab055605f9687e2fae79
+查内部词不再把中文的「阶跃」当成字段名拦下
+
+查内部词的规则表里多了一条专拦「阶跃」、算作内部字段名的规则，和模块说明里字段名的定义（带下划线、点连、驼峰的标识符）对不上，题和说明里写他定义里的「阶跃」就被拒。删掉这一条；测试「应当放过」那组加一例。
+
+放宽 form 检查的比对：重放（--keep）留下的修之前、修之后两份代码里，对轮次目录下过去交给他的 11 份字（四轮的改版报告与处理清单、11-19 的 after、下一轮阶跃定义、12-01 标准化说明）各跑一遍查内部词命令：两边只差「阶跃」一个词，修之后没有新放过的别的词，也没有多拦的；12-01 标准化说明从拦变成放过，唯一原因是「阶跃」。重放四轮处处一样；规则总量不增。
+
+Tool-Bug: pc-20261215T120002.000Z
+
+=== 5862143df6854b87ddc21747c7c8787f5ad0f6da
+交还那几句由交还前的检查自动查内部词，删掉 skill 里三处让会话自己查的提醒
+
+check.py handback 给了 --text 时走新加的 backlog.check_handback（form）：交还那几句里查到内部词（pattern 名与 app 的 node 名放过）就拦、不存；没查到照原来的交还前的检查核、全过时存下。原来那道 verdict 检查（backlog.check）一行没动。SKILL.md「交还」一节、questions.md、remarks.md 里让会话自己查交还那几句的三处删掉或改成「由交还前的检查查」。
+
+构造测试：重放不跑交还前的检查（四轮处处一样，不算验过），新行为由两条测试钉住——test_annotation_backlog 里带反馈编号与字段名的一句被拦、不存，只带 pattern 名的放过并存下；test_annotation_round_checks 里命令行带 --text 走查词那一道、不带照旧。规则总量 -194（字 -195，检查 +1 道 form）。
+
+Tool-Bug: pc-20261215T120001.000Z
+
+=== d5095f8cc7febe0fafe8b8118a975200d8688063
+账本里升级题的图写了几段日期时读账本不再崩：图整串照留，不按「～」拆
+
+旧格式账本的升级题那句，图写成几段日期（LUMN 2024-08-09～10-02、GOVX …）时，拆成「起点～终点」两半就崩（ValueError），整轮走不下去；只有一段日期时又把后面的图整个截掉。撤掉拆分，图整串照留（转成新格式时本来就存整串）。
+
+构造测试：test_annotation_ledger_legacy 加两例——几段日期、一段日期带别的图——都断言图整串照留。
+重放（四轮，A=修之前、B=修之后）：不一样的只在 2026-11-19-1 走完后的开头判断和 2026-12-11-1 各步，A 边都是这个 ValueError 或定格崩了之后读不到 round 文件；前两轮处处一样。空档里碰到的升级题四种答法由已有测试与新加两例覆盖。规则总量不增，没碰到会拦人的检查。
+
+Tool-Bug: pc-20261215T120000.000Z
+
+ .claude/skills/annotation-round/SKILL.md           |  2 -
+ .../annotation-round/references/questions.md       |  1 -
+ .../skills/annotation-round/references/remarks.md  |  2 +-
+ .claude/skills/annotation-round/scripts/check.py   |  7 ++-
+ path2_web/annotation/backlog.py                    | 15 ++++-
+ path2_web/annotation/internal_words.py             |  1 -
+ path2_web/annotation/ledger_legacy.py              |  6 +-
+ path2_web/annotation/match.py                      | 19 ++++---
+ path2_web/mapping.py                               |  3 +-
+ path2_web_ui/e2e/feedback-skill-days.spec.ts       | 10 ++--
+ path2_web_ui/e2e/feedback-verdicts.spec.ts         | 32 ++++++-----
+ path2_web_ui/src/annotate/feedback.ts              | 15 ++---
+ path2_web_ui/tests/stores.walk.spec.ts             |  8 +--
+ tests/path2_web/fixtures/reference_examples.json   | 66 +++++++++-------------
+ tests/path2_web/test_annotation_api.py             | 23 ++++----
+ tests/path2_web/test_annotation_backlog.py         |  7 +++
+ tests/path2_web/test_annotation_internal_words.py  |  1 +
+ tests/path2_web/test_annotation_ledger_legacy.py   |  4 ++
+ tests/path2_web/test_annotation_match.py           | 25 ++++----
+ tests/path2_web/test_annotation_revision.py        | 23 ++++----
+ tests/path2_web/test_annotation_round_checks.py    | 20 +++++++
+ tests/path2_web/test_annotation_skill_days.py      |  2 +-
+ 22 files changed, 165 insertions(+), 127 deletions(-)
