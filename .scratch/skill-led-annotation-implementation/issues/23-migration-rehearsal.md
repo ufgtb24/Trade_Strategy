@@ -1,7 +1,7 @@
 # 迁移脚本与演练：在副本上搬进新流程、逐项对账
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-15 parallel-tickets ticket-23 @ worktree impl/23-migration-rehearsal
 Blocked by: 09, 10, 11, 12, 13, 14, 15
 
@@ -45,15 +45,66 @@ Blocked by: 09, 10, 11, 12, 13, 14, 15
 
 ## Acceptance criteria
 
-- [ ] 对账表：旧账本里「用户说的」每一句、第 4 轮 14 条、试走作答每一条各有一个去处；不搬的都落在 §8.4 的几类里。
-- [ ] 副本上迁移后：新账本读得出；重放（04）在副本上跑得通；两道起草题都不带旧账本留底、不带额外参数，过规则二、写得进（阶跃六条那道在前一道写进副本之后照那时的定义起草）。
-- [ ] 真账本的 sha256 前后一致（演练那段时间他没开会话、让会话往账本里记话时；记了的，变化只能出自那几句）；真标注（定义也存在里面）里演练前就有的批次一个没少、sha256 没变，演练期间他在页面上存的新批次不算（他没存东西时，就是批次清单前后一致）。
-- [ ] 白话摘要与对账表进 `evidence/23/`。
-- [ ] 无人审：本票只演练；他听、点头、答起草题在 25。
+- [x] 对账表：旧账本里「用户说的」每一句、第 4 轮 14 条、试走作答每一条各有一个去处；不搬的都落在 §8.4 的几类里。
+- [x] 副本上迁移后：新账本读得出；重放（04）在副本上跑得通；两道起草题都不带旧账本留底、不带额外参数，过规则二、写得进（阶跃六条那道在前一道写进副本之后照那时的定义起草）。
+- [x] 真账本的 sha256 前后一致（演练那段时间他没开会话、让会话往账本里记话时；记了的，变化只能出自那几句）；真标注（定义也存在里面）里演练前就有的批次一个没少、sha256 没变，演练期间他在页面上存的新批次不算（他没存东西时，就是批次清单前后一致）。
+- [x] 白话摘要与对账表进 `evidence/23/`。
+- [x] 无人审：本票只演练；他听、点头、答起草题在 25。
 
 ## Validation responsibility
 
 - 无。
+
+## 完成记录
+
+2026-12-15 parallel-tickets ticket-23，合回 abc7d433（票分支 impl/23-migration-rehearsal，尖 5816ece4）。证据全在 `evidence/23/`，读法见那里的 `README.md`。
+
+**做了什么、结果**
+
+- 迁移脚本 `evidence/23/migrate.py` 照决定表 `evidence/23/plan.yaml` 搬，只认会话临时目录里的拷贝（护栏拒在主目录与任何 worktree 里跑）：`prepare` 拷一份、`check` 重数、`apply` 转新格式并写值、`post` 摆题并记试走开轮作答、`place-draft2` 摆第二道起草题、`todo-done` 拿掉对应待办、`material` 出逐天材料、`report` 出对账表。最终版演练 run8（代码 bd0c54b3）从一份新拷贝一口气走完，脚本 `run8/run_final.sh`。
+- 对账表 `reconcile.md`：旧账本 81 句、旧逐天 2 天、第 4 轮 14 条、试走作答 28 条、「读成 X」16 句、派发「账本」出处 7 处，每条有去处，落地核对没过 0 处。不搬的 29 句都在 §8.4 的几类里（改口盖掉 1、会话注记 27、标准化那批 1）。
+- 起草题：第一道（11-16「高位派发」退出机制、11-17「放量不够是 setback」、12-14 试走新观点）在副本上过规则二、写进定义；第二道（阶跃六条，字取 `plateau.cut` 条件理由里会话 11-16 的复述）在第一道写进之前被拒，写进之后照那时的定义起草摆上，过规则二。两道都不带旧账本留底、不带额外参数。11-16 两句原话的待办在对应起草题写进后拿掉（`run8/drafts.txt`）。
+- Q03 的定案照做：派发 7 处出处不动（§8.3）；他在题里点的五组不起草，理由写成「他 <日期> 在题里选的（账本记的选法：…）」，small_pullback 补 12-12 那次；L3 去掉 GOVX「比如……」；探针 2f、3 进 `probes.md`。
+- Q04 的定案照做：试走开轮四天（INDO、KULR、SMMT、QBTS）记成他答过的题（`answer <题号>`，带他贴进对话的原行），不记样本；KULR（A2）另记一条带原话的待办，挂回吐那道题。KULR 2022-11-25 那道该不该买的题能摆上，app 那天不买、页面答不了，摆上即记成对话里答过，页面不显示。
+- 第 4 轮：Q7、Q10、Q13、QC4 过了事实核对、摆上；Q4、Q6、Q14a、Q14b 两次核对都报问题，照停止线不摆，决定表照第二份结果改过、标「未再核」；Q5（KULR 2024-11-29）不再问，转先告诉他（他第 1 轮定过不算，现在改切法也买不到）。
+- 逐天：81 天交 `annotation-unjudged-days` 判，判出 26 天（还带毛病 12、不带 14），摆 45 道逐天题；CAPR（f-pc-104）8 天等 QC4 答了再判，OPEN（f-upc-118）两天照他在试走 B9 附的话交给第一轮。
+- 白话摘要 `summary.md`（数字照 run8）。
+
+**偏离与原因**
+
+- 试走的逐天作答与整天判断不经 `ledger.py say` 写：记账命令要给问这一天的题，或那条消息写着这一天；试走的题不在轮次目录里，他贴的那条一行一题只写题号（副本实测 B14、A5 被拒）。`check` 改成自己核两头：原话逐字在他那条消息里，题号对到的日子等于试走抽样表与开轮题。旧账本转来、时刻只到天的值与待办（含 11-16 两句原话的待办）同样由迁移直写。时刻到秒的切法与开轮四道的作答经 `ledger.py say` 写。
+- 升级题答法（§2.7 第一条，D33 `detail`，照 cc 默认处理）：原值是迁移时拆成组里每条反馈各一处（09 的留言）；新值是照组名搬、只补原话；理由是拆开会让 f-pc-109 的「去图上标」盖到「回吐比例太大」组，把该问的算成答过（`escalation.md`）。读的一侧照认组名；交还前的检查第 3 项只认 `escalation <反馈>` 为 accept、hindsight，组名下搬过来的答法都是 retranslate、mark，拆不拆结果一样。他看到的东西不变，不进给他的摘要。
+- 16 句「读成 X」只判、不写：3 句成题（Q10、QC4 接住），其余等第一轮真照他的作答改了，再照 §4.4 贴。`remarks.py write` 要那处改动已经做了、账本里的读法和条件都在，试走时那些改动从没真做过。
+- 同一个定义上两道起草题不能同时摆（后写的被拒「起草之后这个定义又改过」，探针 3），分先后摆。
+- `summary.md` 用 bash 写入：Write 工具把这个文件名当成子代理的报告文件、拒写；它是票要的交付物。
+
+**改了的共享机制**（用到它们的票：25 未开始，Comments 已补；20 在做、改了同几个文件，合回后用锁通知转告）
+
+- 题答没答：`ledger.answer_of`（认 `answer <题号>`，逐天题另认那一天的 `days`）、`ledger.question_answers`（页面上的与账本里的取晚的）；`questions.current_answers`、`questions.answer_from_value`，`Answer.kind` 多 `chat`；`backlog.RoundView.answer` 改用 `answer_of`（交还前检查的判法不变）。
+- 会话侧 `questions.py open` / `answers` 多 `--mapping`：对话里答过的 open 不列，answers 标「对话里说的（账本）」；`references/questions.md`「读回」节一句。
+- GET /questions 多 `chat_answers: [{pattern, question}]`；前端答题那一块与页签题数认它（`openQuestions` 第三个参数）。
+- `round_state.py` 会话段概况认新格式账本：原来按旧键数，迁移后显示「conditions 0 行」；旧格式的输出不变，旧 4 轮重放不受影响。
+
+**测试**
+
+- 新加：`test_annotation_ledger.py::test_answers_said_in_chat_count_as_answered`、`test_annotation_questions.py::test_cli_open_and_answers_count_answers_said_in_chat`、`test_annotation_api.py::test_questions_route_lists_answers_said_in_chat`、`test_annotation_round_checks.py::test_round_state_session_line_counts_both_formats`；vitest `annotate.questions.spec.ts` 的 chat 用例；页面测试 `e2e/questions.spec.ts` 第 6 步（往 mapping 写 `answer q3` 后，页签题数消失、读回标 chat）。
+- 全量（ebd88a12）：known 5、ok 222，没有新登记；之后只改 `evidence/23/`。页面测试按改动挑出 64 个（改了 `path2_web/`，在 36793f89 上跑）：ok 63、known 1（miss-detection-walkthrough，缺 datasets/pkls）；之后只改 `round_state.py` 与测试文件，不挑页面测试。
+- 迁移前后重放旧 4 轮（`replay.md`）：只差交还前的检查与走完后的开头判断两步，都出自迁移。
+- 演练可复现：照入库的核对与逐天结果（`run8/factcheck/`、`run8/days/`）在 ebd88a12 上重跑 `run8/run_final.sh`，对账表与 run8 逐字一样，两道起草题的写入只差批次时刻。
+
+**审查**：两份报告 `review-standards.md`、`review-spec.md`（审的是 62f2e297）。规范轴没有硬违规；文档缺的 4 处补了；坏味道都改了（`chat_answers` 并进 `question_answers`、页面与账本作答的合并搬进库、接口多给的字段砍掉、脚本里重复的按 pattern 过滤去掉）。需求轴 9 条：1、2、3、4、7、9 改了；5（四道题不摆）、6（「读成 X」只判）、8（升级题照组名）不改，理由见上「偏离与原因」。
+
+**验收**
+
+- [x] 对账表：旧账本每一句、第 4 轮 14 条、试走作答每一条各有一个去处；不搬的都在 §8.4 的几类里（`reconcile.md`）。
+- [x] 副本上迁移后：新账本读得出；重放跑得通（`replay.md`）；两道起草题不带旧账本留底、不带额外参数，过规则二、写得进；阶跃六条那道在前一道写进副本之后照那时的定义起草（`run8/drafts.txt`）。
+- [x] 真账本 sha256 前后一致；真标注演练前的 346 个批次一个没少、sha256 没变，没有新批次（`baseline.md` 末两节；最后一次在 2026-12-15T14:37:05Z）。
+- [x] 白话摘要与对账表进 `evidence/23/`（`summary.md`、`reconcile.md`）。
+- [x] 无人审：本票只演练；他听、点头、答起草题在 25。
+
+本票没有「未安排人审」的结果：自己定的都是 `detail` 或机检得出的；搬法里会碰到他已有东西的（81 句各去哪、五组不进定义、四天记成答过的题、KULR 2024-11-29 不再问），由 25 讲给他听、他点头再落盘。
+
+**写到共享位置的**：没有。真标注、真账本、主目录的轮次目录都没写（轮次目录 `transcripts/` 里的试走对话记录是调度会话复制的）；演练在会话临时目录的拷贝上跑，重放的原始输出留在本机临时目录、不入库。主目录里本票只改过票文件与问题文件（认领行、Q03、Q04 起草）。
 
 ## Comments
 

@@ -78,3 +78,11 @@ Blocked by: 07, 20, 22, 23, 24
   - 第 1 步核上线门槛：SL-V7 的上线前兜底证据在 `evidence/24/`（`README.md` 是读法，`table.md` 是 19 类对账表）。
 - 放行 2026-12-15（parallel-tickets）：Q04 用户选照答过的题搬（仍等 Q03，状态暂留 needs-info）。
 - 放行 2026-12-15（parallel-tickets）：Q03 已落实（spec §2.5 规则二、§8.1、§8.2、§8.3、§8.5 第五项改定；本票第 1、4 步按修订措辞改写）。Q03、Q04 都已结，恢复 ready-for-human。
+- 2026-12-15 23 合回时补（parallel-tickets，ticket-23，合回 abc7d433）：
+  - 第 4 步的跑法、要知道的事都在 `evidence/23/README.md`「25 在真数据上跑时要知道的」：迁移脚本 `evidence/23/migrate.py` 只在会话临时目录的拷贝上跑；跑完在拷贝上核一遍对账表，再把拷贝里的 `path2_apps/new_step/mapping.yaml` 与轮次目录里新写的 `new_step/questions/`、`new_step/factcheck/` 拷回主目录（拷之前核主目录 mapping 的哈希还是 prepare 那一刻的）。讲给他听照 `evidence/23/summary.md`；重数和 `evidence/23/reconcile.md` 比。
+  - 真跑要真派核对员（21 那条）。Q4、Q6、Q14a、Q14b 两次核对没过，决定表照第二份结果改过、没再核，真跑先核再摆；其余 8 道的稿与核对结果在 `evidence/23/run8/factcheck/`，他之后又标过东西就重核。
+  - 两道起草题分先后摆（同一个定义上后写的会被拒）：第一道写进去（或他点了「不好」）后才 `place-draft2`；11-16 两句原话的待办等对应起草题结束才 `todo-done`。第一道摆的时候把 `outputs/annotation_rounds/new_step/transcripts/` 里的试走记录给进去。
+  - 逐天判读交回 10 天：CAPR（f-pc-104）8 天等 QC4 答了再判；OPEN（f-upc-118）两天交给第一轮。16 句「读成 X」里判成「写」的，等第一轮真照他的作答改了才贴。
+  - 迁移后第一次交还前的检查会把 big_wait、new_calm、new_hold、no_chase 四个门槛列成「新加」，出自迁移补的门槛字段，不是那一轮改的。
+  - 升级题答法照组名搬、没拆成每条反馈（和 09 的留言、§2.7 第一条相反；D33 是 `detail`，理由在 `evidence/23/escalation.md`：拆开会把 f-pc-109 跨组的答法盖到别的组）。真跑照组名搬，读的一侧照认。
+  - 页面现在认对话里答的题：会话记成 `answer <题号>`（逐天题记那一天的 `days`）的，答题那一块不摆、页签不计数，`questions.py open` 不列（第 2 步告诉他新流程时可一并说）。
