@@ -61,3 +61,4 @@ Blocked by: 05, 08
   - 页面上点一下改判：`ledger.page_values` 现在只把题的作答对到 `answer <题号>`。改判要写成回答记录，并在 `page_values` 里对到 `days <反馈> <日期>` 这一处，才能和账本里的值取晚的。
   - 规则一的核对接在 `ledger.say` 写 `days` 那一处时；现在那里只查形状、原话与时刻。
 - 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：逐天题做出来时，把它的题型加进 `path2_web/annotation/questions.py` 的 `DAY_TYPES`（现在为空）：交还前的检查（`backlog.check`）据此在那天这一版不再买时自动写 `unbought` 结束记录、计进交还的「N 天这一版不再买」，并且这种题没答也不拦「那一处这一轮不改」。`tests/path2_web/test_annotation_backlog.py` 现在用 fixture `day_type` 拿 buy 顶替逐天题，加了真题型后改用它。
+- 2026-12-14 10 合回时补（parallel-tickets，ticket-10）：说明的判法（`path2_web/annotation/remarks.py`）里「题那一处」认题上的 `feedback` 字段：逐天题写上问的是哪条反馈，贴在它旁的「读成 X」碰到那条反馈不算多推一步（`place_of`）。skill 判的逐天别并进 `remarks.Facts.said_days`——那是他说过的还算 / 不算，判「新读法和他标过的日子对不上」用。

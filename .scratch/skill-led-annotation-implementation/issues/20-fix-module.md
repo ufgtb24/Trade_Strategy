@@ -58,3 +58,4 @@ Blocked by: 04, 17, 18, 19, 26
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行由拆票时按推荐写）。
 - 待决 2026-12-14（parallel-tickets，ticket-04）：见 [Q01](../questions/Q01-replay-old-rounds-blind-spots.md)
 - 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：毛病记录多了来源 `counted`（见 17 的同日 Comment）；`tool_bugs.open_entries` 的排序仍是他说的在前。
+- 2026-12-14 10 合回时补（parallel-tickets，ticket-10）：§5.8「交给他看的文字查不到内部词」用 `path2_web/annotation/internal_words.py`（`find` / `allowed` / `describe`，命令 `scripts/internal_words.py`）；放宽这道检查后要证明过去拦下的照样拦下（它的模块说明），单测在 `tests/path2_web/test_annotation_internal_words.py`。

@@ -50,3 +50,4 @@ Blocked by: 05
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写；步名的过目照 spec D2「上线前他过目」放在 25。
 - 2026-12-14 发布后、开工前修订：开头判断与续跑原本没有票接（02 只写说明、21 只删），并进本票。
 - 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：开轮时还摆着的题与各积压数写在 round 文件的 `backlog` 键（`open_questions`、`counts.open_questions` 等，格式见 `path2_web/annotation/backlog.py` 模块说明「开轮的积压数」）；页头「下一步」一格要的没答题数是此刻的数，照旧用 `questions.unanswered`，已结束的题（`Reading.ended`）不算。第 4 步走完的命令现在是 `check.py handback <R>`，全过并带 `--text` 时存 `<R>.handback.md`，开头判断「这一轮走完了没有」可以认它。
+- 2026-12-14 10 合回时补（parallel-tickets，ticket-10）：回答记录多了 value `wrong`（说明上的「不对」，question 是说明编号 `x-…`），不是题的作答：数没答的题照前端 `annotate/questions.ts` 的 `openQuestions` / `answeredKeys`（已跳过 wrong），自己从回答记录数时要跳过它。答题那一块里还摆着的题下面会画贴在它旁的说明（`components/RemarkItem.vue`），不是题。

@@ -50,3 +50,4 @@ Blocked by: 03, 06
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（未安排人审行由拆票时按推荐写）。
 - 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：交还前的检查第 7 项核挪出去的那一处：毛病记录 `round` 要写成 `<P>/<round 名>`（不带 .json、不带路径），下一轮开轮按这个写法把它列回来（round 文件 `backlog.carried`，定格打印「上一轮挪出去的一处回来了」）。`carried` 只列上一轮挪出去的：回来的那一处这一轮既没做、也没再挪出去，再下一轮就不再列，要由 16 的「回来了的那一处这一轮有着落」兜住。挪出去也算反馈的去处，认法是 `place` 按空白切开后含这条反馈的编号，所以挪一条反馈时 `place` 里写上它的编号。第二次被挪出去要成题，本票没做。交还那几句里的「挪出去几处」由 `check.py handback` 报。
+- 2026-12-14 10 合回时补（parallel-tickets，ticket-10）：§7.1「挪出去的那一处旁注『这轮先不做』」可以用说明的 `remark` 种类写（`scripts/remarks.py remark <P> --round <R> --question / --feedback / --sample / --chart … --text …`，页面画在题下、反馈下或说明一览里）；要和其余说明分开的样子，就在 `remarks.KINDS` 加一种、前端 `RemarkItem.vue` 按 kind 画。写的时候同样查内部词。
