@@ -6,7 +6,7 @@
 --------------------
 一条他的反馈(backlog.Facts.feedback:定格时的,不含不再作数的),按现在的 app 重跑,判法 match.feedback_check
 (带上账本里 skill 判的,ledger.skill_days)拆出的 unjudged 那一组:同一次形状上、他标的范围外、app 这一版在买、
-他没逐天说过(对话里或页面上)、不是他的正样本日、skill 也还没判过的日子。每轮都判这一版新挪出的日子,不延到下一轮;
+他没逐天说过(对话里或页面上)、不是他的正样本日、skill 也还没判过的日子;已经摆着逐天题的那天除外(题等他答)。每轮都判这一版新挪出的日子,不延到下一轮;
 skill 以前判过的照旧(那天的形状没变,判的就还是那一回事),他不同意随时改。
 
 材料(material / render):给逐天判读代理看的
@@ -31,8 +31,8 @@ skill 以前判过的照旧(那天的形状没变,判的就还是那一回事),�
     - <日期>：读不出 | <事实>
     - <日期>：问读法 | <这条反馈说了哪两样、哪样是阶跃本身就有的>
     <!-- @done <app 版本指纹> -->
-apply 照它办:带着 / 不带着记成 skill 判的(ledger.judge,理由照写);读不出的摆成逐天题(不带推荐;同一天已经摆着
-一道的不重摆);问读法的不记、不摆,列给会话出一道读法题(spec §3.4「一条反馈说了两样、其中一样是阶跃本身就有的,
+apply 照它办:带着 / 不带着记成 skill 判的(ledger.judge,理由照写);读不出的摆成逐天题(不带推荐);同一天已经摆着
+逐天题的(它不在要判的日子里)不记不摆,列出来;问读法的不记、不摆,列给会话出一道读法题(spec §3.4「一条反馈说了两样、其中一样是阶跃本身就有的,
 问他毛病指哪样」);版本指纹对不上现在的 app(判完又改了 app)、结果里有不认识的行,一处都不写。
 
 分方向计数(count):交还那几句用
@@ -75,14 +75,16 @@ def groups(f, fb: Mapping) -> Optional[dict]:
 
 
 def to_judge(f, only: Sequence[str] = ()) -> dict:
-    """要判的日子 {反馈编号: [日期]}(模块说明「要判的日子」),按编号排;only 给了只看这几条反馈。"""
+    """要判的日子 {反馈编号: [日期]}(模块说明「要判的日子」),按编号排;已经摆着逐天题的那天不算(题等他答,不再
+    另判);only 给了只看这几条反馈。"""
     out = {}
     for fid, fb in sorted(f.feedback.items()):
         if only and fid not in only:
             continue
         g = groups(f, fb)
-        if g and g["unjudged"]:
-            out[fid] = list(g["unjudged"])
+        days = [d for d in (g or {}).get("unjudged", ()) if open_day_question(f.reading, fid, d) is None]
+        if days:
+            out[fid] = days
     return out
 
 
@@ -269,7 +271,7 @@ def parse_result(text: str) -> Result:
 @dataclass
 class Applied:
     """apply 做了什么:judged {反馈编号: {upheld: [日期], cleared: [日期]}};asked [(题号, 反馈编号, 日期)];already
-    [(反馈编号, 日期)] 同一天已经摆着逐天题、没重摆;reading [(反馈编号, 日期, 一句)] 要会话出读法题的;missing
+    [(反馈编号, 日期)] 同一天已经摆着逐天题、这一行没记没摆;reading [(反馈编号, 日期, 一句)] 要会话出读法题的;missing
     [(反馈编号, 日期)] 要判却没交回的;extra [(反馈编号, 日期)] 交回了、却不在要判的日子里的(没记)。"""
     judged: dict = field(default_factory=dict)
     asked: list = field(default_factory=list)
@@ -297,17 +299,13 @@ def apply(f, result: Result, *, app_ver: str, mapping_file, state: Mapping, hist
         days = set(want.get(fid, ()))
         for day, verdict, why in rows:
             if day not in days:
-                out.extra.append((fid, day))
+                (out.already if open_day_question(f.reading, fid, day) is not None else out.extra).append((fid, day))
                 continue
             days.discard(day)
             if verdict in VERDICT_WORDS:
                 L.judge(mapping_file, fid, [day], VERDICT_WORDS[verdict], why=why or None, page=page, mod=mod)
                 out.judged.setdefault(fid, {L.UPHELD: [], L.CLEARED: []})[VERDICT_WORDS[verdict]].append(day)
             elif verdict == UNREAD:
-                there = open_day_question(f.reading, fid, day)
-                if there is not None:
-                    out.already.append((fid, day))
-                    continue
                 q = Q.place(f.rounds_dir, f.pattern, day_question(f.feedback[fid], day, state, history=history, rnd=rnd),
                             machine=machine)
                 out.asked.append((q["id"], fid, day))

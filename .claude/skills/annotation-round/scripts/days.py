@@ -14,7 +14,7 @@ path2_web/annotation/skill_days.py 的模块说明,这里只是外壳。
   一条反馈一块材料写进 --out(他标的那几天、原话连同挂的阶段与现象时段、引到的特征定义、两边各附 K 线上量得出的事实、
   看图命令;不放 app 的条件与门槛),打印每条反馈几天。没有要判的打印一句、不写文件。--feedback 只备这几条的。
 - apply:照逐天判读代理交回的结果办——带着 / 不带着记成 skill 判的(账本 by_session.days,理由照写),读不出的摆成
-  逐天题(不带推荐,同一天已经摆着的不重摆),问读法的列出来由你出读法题;打印判了几天(分方向)、摆了几道、要出读法题的、
+  逐天题(不带推荐),同一天已经摆着逐天题的不记不摆,问读法的列出来由你出读法题;打印判了几天(分方向)、摆了几道、要出读法题的、
   要判却没交回的、交回了却不在要判的日子里的。末行的版本指纹对不上现在的 app、有认不出的行,一处都不写,以 1 退出。
 - ask:手摆一道逐天题(这一天要在要判的日子里;原话、阶段、现象时段、特征定义照标注备齐,不带推荐)。
 - count:交还那几句用——每条有 skill 判的日子的反馈,这一版还在买、他没亲口改过的,判还带毛病几天、不带几天、各是
@@ -131,7 +131,7 @@ def run(a, cfg: dict | None = None) -> int:
     print(f"读不出、摆成逐天题 {len(done.asked)} 道" + ("：" + "、".join(f"{q}（{fid} {d}）" for q, fid, d in done.asked)
                                                 if done.asked else ""))
     if done.already:
-        print("同一天已经摆着逐天题、没重摆：" + "、".join(f"{fid} {d}" for fid, d in done.already))
+        print("同一天已经摆着逐天题、这几行没记没摆：" + "、".join(f"{fid} {d}" for fid, d in done.already))
     if done.reading:
         print("要你出读法题的（一条反馈说了两样、其中一样是形状本身就有的，问他毛病指哪样）：")
         for fid, d, why in done.reading:
