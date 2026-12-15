@@ -269,6 +269,9 @@ def test_lock_lives_with_claude_and_a_killed_run_unlocks_and_is_settled(env):
     assert fix_run.holder(env.rounds, "pc") is not None and fix_run.resume_reason(env.rounds, "pc") is None
     os.kill(child, 9)
     _gone(child)
+    deadline = time.monotonic() + 20          # 内核放开 flock 可能比进程变成僵尸稍晚(并行跑全量时见过一次)
+    while fix_run.holder(env.rounds, "pc") is not None and time.monotonic() < deadline:
+        time.sleep(0.1)
     assert fix_run.holder(env.rounds, "pc") is None
     assert "没跑完" in fix_run.resume_reason(env.rounds, "pc")
     assert fix_run.settle(env.rounds, "pc") and _record(env, got.run)["status"] == fix_run.INTERRUPTED
