@@ -118,7 +118,7 @@ def run(a, cfg: dict | None = None) -> None:
     from path2_web.annotation import draft
     from path2_web.annotation import feature_write as FW
     from path2_web.annotation import questions as Q
-    from path2_web.annotation.store import BatchRejected, append_batch, read_annotations
+    from path2_web.annotation.store import BatchRejected, FixRunRefused, append_batch, read_annotations
     from path2_web.config import load_config, machine_name, rounds_dir, with_annotation_dir
     cfg = cfg if cfg is not None else load_config()
     if a.annotation_dir is not None:
@@ -197,6 +197,8 @@ def run(a, cfg: dict | None = None) -> None:
         batch = append_batch(cfg, [op], drafted=q["id"])
     except BatchRejected as e:
         raise Refused(f"存储拒收：{e}") from e
+    except FixRunRefused as e:
+        raise Refused(str(e)) from e
     print(f"已写入批次文件 {batch}（特征 {op['id']}，会话代写、起草题 {q['id']}）；请用户刷新页面")
 
 

@@ -38,7 +38,7 @@ from pathlib import Path
 from path2_web.annotation import draft
 from path2_web.annotation import questions as Q
 from path2_web.annotation.pattern_write import mark_lines, rewrite
-from path2_web.annotation.store import append_batch, read_annotations
+from path2_web.annotation.store import FixRunRefused, append_batch, read_annotations
 from path2_web.config import load_config, rounds_dir, with_annotation_dir
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/between-rounds.md"
@@ -150,8 +150,12 @@ def _run(argv, cfg) -> int:
     if pending:
         print(f"没写：这个 pattern 有冲突或还没同步到的修改，请用户先在页面上处理：{pending}")
         return 1
-    name = append_batch(cfg, [{"kind": "pattern", "id": a.pattern,
-                               "base": r["revs"]["pattern"].get(a.pattern), "value": done.value}], drafted=q["id"])
+    try:
+        name = append_batch(cfg, [{"kind": "pattern", "id": a.pattern,
+                                   "base": r["revs"]["pattern"].get(a.pattern), "value": done.value}], drafted=q["id"])
+    except FixRunRefused as e:
+        print(f"没写：{e}")
+        return 1
     print(f"已写入批次文件 {name}（会话代写、起草题 {q['id']}）；请刷新页面")
     return 0
 
