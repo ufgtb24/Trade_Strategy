@@ -1317,7 +1317,8 @@ def _note_block(fb: Mapping) -> list[str]:
 def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mapping, buys: Mapping,
                     has_app: bool) -> list[str]:
     """「样本」一节:这个 pattern 的全部样本,和 app 相反的排前;每张带 note、结论和它收的成员框(要重译的读法另在
-    「要重译」一节)。"""
+    「要重译」一节)。samples 并进了他在对话里对整天说的判断(ledger.merge_samples):那几张不带 note 与框,写他的原话
+    和它盖掉的页面样本;被它盖掉的页面样本不再单列。"""
     lines = ["## 样本", ""]
     if not samples:
         return lines + ["这个 pattern 还没有样本。", ""]
@@ -1333,6 +1334,10 @@ def _digest_samples(ctx_link, samples: Mapping, boxes: Mapping, features: Mappin
         match_text = f"，`{v[0]}`" if v is not None else ""
         lines.append(f"- {mark} [{s['symbol']} {s['date']}]({ctx_link(s['symbol'], s['date'])}) "
                      f"{_JUDGMENT[s['judgment']]}{match_text}（{sid}）")
+        if L.is_said(sid):
+            covers = "；盖掉页面上的 " + "、".join(f"`{c}`" for c in s["covers"]) if s.get("covers") else ""
+            lines.append(f"  - 对话里说的（{s.get('at') or '时刻没记'}）：「{_one_line(s.get('quote') or '')}」{covers}")
+            continue
         if (s.get("note") or "").strip():
             lines.append(f"  - note：{_one_line(s['note'])}")
         if not s["members"]:
@@ -1715,8 +1720,8 @@ def _digest_cuts(cuts: Mapping, samples: Mapping, feedback: Mapping, buys: Mappi
 
 
 def _digest_pos_conflicts(ctx_link, samples: Mapping, picked: Mapping, cuts: Mapping) -> list[str]:
-    """「正样本冲突候选」一节(heads.pos_conflicts):你的正样本日落进了你给的段(切法记录的段、现象时段)的。只在
-    有切法记录或现象时段时才出这一节。"""
+    """「正样本冲突候选」一节(heads.pos_conflicts):你的正样本日(并进了对话里对整天说的正判断,ledger.merge_samples)
+    落进了你给的段(切法记录的段、现象时段)的。只在有切法记录或现象时段时才出这一节。"""
     stretches: dict = {}
     for fid, fb in picked.items():
         for k, line in enumerate(fb.get("lines") or (), 1):
@@ -1810,9 +1815,12 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
         补认)、写下时见到的段与 app 版本、ref、note、挂着它的行、改之前那一版的事实(cut_check.check_cut)、账本里
         这个 node 的 `<node>.cut` 条件;末尾「每次形状的切法汇总」:同一次形状上有两份以上的,两两之间重叠 / 相接 /
         空档几根、起点终点各差几根(heads.shape_groups / shape_pairs);
-      - 正样本冲突候选(有切法记录或现象时段时):用户自己的正样本日落进切法记录的段或现象时段的(heads.pos_conflicts);
-    - 样本:这个 pattern 的全部样本,和 app 相反的(正样本没买到、负样本买了)排前;每张:结论(一致 / 相反 /
-      没比)、链接、judgment、match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note);
+      - 正样本冲突候选(有切法记录或现象时段时):用户自己的正样本日(含他在对话里对整天说的正判断)落进切法记录的段
+        或现象时段的(heads.pos_conflicts);
+    - 样本:这个 pattern 的全部样本(并进他在对话里对整天说的判断,ledger.merge_samples;被更晚的对话值盖掉的页面
+      样本不列),和 app 相反的(正样本没买到、负样本买了)排前;每张:结论(一致 / 相反 / 没比)、链接、judgment、
+      match、编号、note,以及它收的成员框(编号、特征名、起止、属性、note);对话里说的那几张写原话、时刻和它盖掉的
+      页面样本,没有 note 与框;
     - 没比的:读不到行情的股票。
     反馈记录里若带着 answer、dag(见 store 模块说明「反馈」),这里不输出:它们不表示任何意思,不拿来分类。
 
@@ -1911,5 +1919,5 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
                      + _digest_lines(link, samples, feedback, buys, verdicts, pos_map, cuts, has_app,
                                      features=state["features"], history=history)
                      + _digest_cuts(cuts, samples, feedback, buys, has_app, conds)
-                     + _digest_pos_conflicts(link, samples, picked, cuts)
-                     + _digest_samples(link, samples, boxes, features, buys, has_app) + tail)
+                     + _digest_pos_conflicts(link, pos_samples, picked, cuts)
+                     + _digest_samples(link, pos_samples, boxes, features, buys, has_app) + tail)

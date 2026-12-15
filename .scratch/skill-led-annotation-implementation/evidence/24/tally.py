@@ -1,7 +1,7 @@
 """票 24 的对账表:从一次重放(replay.py --save 存下的各步原始输出)数出旧代码在旧 4 轮里拦下的每一处,逐处找新代码
 在同一份材料上接没接住,按 spec §6.1 的 19 类汇总。
 
-    python3 tally.py <save 目录> [--detail]
+    python3 tally.py <save 目录> [--words <old_report_words.py 的输出>] [--detail]
 
 <save 目录> 是 `replay.py new_step --a <旧代码> --b <新代码> --save <目录>` 存下的那个目录(下面有 A/、B/ 两边,
 各轮各步一个 `<序号>-<步>.txt`)。重放要带交还前的检查那一步(handback),新代码那一边才有它的输出。
@@ -86,7 +86,7 @@ KINDS = OrderedDict([
     ("tag-stale", ("G", "走完:已经不买了却还挂着原因标签", "交还前的检查「要做的」照列(21 去留表原因标签，调度定 A)",
                    "b_todo_tag")),
     ("report-internal-ids", ("N", "走完:报告「引用读成了什么」正文里有内部编号",
-                             "随报告删(§4.3);发给他的字先查内部词(internal_words,交还那几句、说明、题面)", TEST)),
+                             "随报告删(§4.3);发给他的字先查内部词(internal_words,交还那几句、说明、题面)", "words")),
     ("amend-no-correction", ("N", "更正后的核对:报告里没有「更正：」",
                              "随报告删;交还那几句存过不覆盖", HOLLOW)),
 ])
@@ -94,7 +94,7 @@ KINDS = OrderedDict([
 TESTS = {
     "legacy": "tests/path2_web/test_annotation_backlog.py::test_lost_questions_from_the_opening_are_stopped",
     "factcheck": "tests/path2_web/test_annotation_factcheck.py::test_place_refuses_without_or_with_a_failing_check_and_places_after_fix",
-    "report-internal-ids": "tests/path2_web/test_annotation_internal_words.py(另在旧 4 轮的报告上真跑一遍,见 README)",
+    "report-internal-ids": "tests/path2_web/test_annotation_internal_words.py",
 }
 
 
@@ -256,6 +256,7 @@ def fb_places(side: Path) -> dict:
 
 
 PLACES: dict = {}
+WORDS: dict = {}      # old_report_words.py 的输出:{轮: 旧报告「引用读成了什么」正文里新查法查到的编号个数}
 
 
 def status(nv: dict, rnd: str, fid: str) -> tuple:
@@ -269,6 +270,11 @@ def resolve(kind: str, rnd: str, key: str, nv: dict) -> tuple[str, str]:
     if how in OUTCOMES:
         extra = TESTS.get(kind, "")
         return how, extra
+    if how == "words":
+        n = WORDS.get(rnd)
+        if n:
+            return REAL, f"新代码的查内部词在旧报告这一节上查到 {n} 个编号(old_report_words.py)"
+        return TEST, TESTS[kind]
     v = nv[rnd]
     prev = ROUNDS[ROUNDS.index(rnd) - 1] if ROUNDS.index(rnd) else None
     if how == "b_pool":
@@ -318,12 +324,18 @@ def resolve(kind: str, rnd: str, key: str, nv: dict) -> tuple[str, str]:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("save", help="replay.py --save 给的目录")
+    ap.add_argument("--words", help="old_report_words.py 的输出(新代码在旧报告上查内部词)")
     ap.add_argument("--detail", action="store_true", help="另列逐处")
     a = ap.parse_args(argv)
     save = Path(a.save)
     items = old_items(save / "A")
     nv = new_view(save / "B")
     PLACES.update(fb_places(save / "A"))
+    if a.words:
+        for line in read(Path(a.words)).splitlines():
+            rnd, n, *_ = line.split(" ")
+            if n.isdigit():
+                WORDS[rnd] = int(n)
     rows = []
     for (rnd, kind, key), steps in items.items():
         outcome, why = resolve(kind, rnd, key, nv)
