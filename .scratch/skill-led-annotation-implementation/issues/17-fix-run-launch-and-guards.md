@@ -1,6 +1,6 @@
 # 起修的运行与护栏：碰不到真标注和开着的页面
 
-Status: ready-for-agent
+Status: needs-info
 Progress: not-started
 Blocked by: 02, 03, 16
 
@@ -58,3 +58,4 @@ Blocked by: 02, 03, 16
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）。
 - 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：毛病记录多了第四种来源 `counted`（开轮脚本数出来的：积压数连着两轮涨、待办过期两轮），`quotes` 里是脚本写的一句说明、没有对话记录出处；同一个 `place` 没修完时不重记。起修的运行挑条目、读来源时把它算进去。
+- 待决 2026-12-14（parallel-tickets，ticket-19）：见 [Q02](../questions/Q02-fix-run-batch-guard-vs-page-answers.md)
