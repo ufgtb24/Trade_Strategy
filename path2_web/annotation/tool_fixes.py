@@ -31,9 +31,9 @@ status_line 是给续跑的一行事实。他不碰 git。
 
 只在没有开着的轮时合、时撤(spec §0「一轮进行中不换规矩」)
 --------------------------------------------------------
-开着的轮 = 定格到交还。认法(open_rounds):轮次目录里任一 pattern 下有 round 文件(`<YYYY-MM-DD>-<n>.json`),同名的
-交还记录(.handback.md,交还前的检查全过时存,path2_web/annotation/backlog.py)与旧流程的报告(.report.md)都没有,
-就算开着。skill 与会话侧代码各 pattern 共用,所以任一 pattern 开着都不合、不撤。
+开着的轮 = 定格到交还。认法(open_rounds)在 path2_web/annotation/round_step.py,开头判断、挪出去、定格与这里共用
+一处:轮次目录里任一 pattern 下有 round 文件(`<YYYY-MM-DD>-<n>.json`),同名的交还记录(.handback.md)与旧流程的报告
+(.report.md)都没有,就算开着。skill 与会话侧代码各 pattern 共用,所以任一 pattern 开着都不合、不撤。
 
 合、撤之前查(都不过就一个也不动,告诉他是什么挡着)
 ------------------------------------------------
@@ -102,15 +102,13 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping, NamedTuple, Optional
 
-from path2_web.annotation import internal_words, questions, tool_bugs
-from path2_web.annotation.backlog import HANDBACK_SUFFIX
+from path2_web.annotation import internal_words, questions, round_step, tool_bugs
 from path2_web.config import MACHINE_PATTERN
 
 SCHEMA = 1
 FIX_BRANCH = "annotation-tool-fixes"     # 修的分支(spec D22 候选名);修的模块在它上面提交、推到 REMOTE
 REMOTE = "origin"
 BRIEF_SUFFIX = ".brief"
-REPORT_SUFFIX = ".report.md"             # 旧流程走完的报告
 QUESTION_RANK = 5                        # 第三档摆成题时的要紧程度:不挡这一轮改 app,排在 app 的题后面(待验证)
 OPTIONS = ("做：照这样改工具", "先不做：这类毛病先留着，不改工具")   # 第三档的题,a 做(推荐)、b 先不做
 FETCH_TIMEOUT = 60
@@ -120,7 +118,6 @@ _SOURCE_LEAD = {tool_bugs.SAID: "你上次指出的", tool_bugs.MOVED_OUT: "上�
                 tool_bugs.COUNTED: "开轮时数出来的"}
 _DEFERRAL_LEAD = "又出了毛病、改成问你的那一处"          # moved_out 里没挪、带 deferral 的
 _WORKED_AROUND_LEAD = "当时绕过去照常做了的那一处"        # moved_out 里没挪、不带 deferral 的
-_ROUND_RE = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*\.json")
 _BRIEF_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _BATCH_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}}\.\d{{3}}Z)-[1-9]\d*")
 _IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
@@ -175,19 +172,8 @@ class _Listed(NamedTuple):
 
 def open_rounds(rounds_dir: Path) -> list[str]:
     """开着的轮(模块说明「只在没有开着的轮时合、时撤」):[「<pattern>/<round 文件名>」],按 pattern、文件名排。
-    以下划线、点打头的目录(毛病记录等)不是 pattern。"""
-    root = Path(rounds_dir)
-    out = []
-    for d in sorted(root.iterdir()) if root.is_dir() else []:
-        if not d.is_dir() or d.name.startswith(("_", ".")):
-            continue
-        for f in sorted(d.iterdir()):
-            if not _ROUND_RE.fullmatch(f.name):
-                continue
-            stem = f.name[:-len(".json")]
-            if not (d / f"{stem}{HANDBACK_SUFFIX}").exists() and not (d / f"{stem}{REPORT_SUFFIX}").exists():
-                out.append(f"{d.name}/{f.name}")
-    return out
+    认法在 path2_web/annotation/round_step.py(open_rounds),这里只换成给他看的写法。"""
+    return [f"{f.parent.name}/{f.name}" for f in round_step.open_rounds(rounds_dir)]
 
 
 def _refuse_if_open(rounds_dir: Path, what: str) -> None:

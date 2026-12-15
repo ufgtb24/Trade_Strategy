@@ -46,6 +46,7 @@ from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation import store as annotation_store
 from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation import remarks as annotation_remarks
+from path2_web.annotation import round_step as annotation_round_step
 from path2_web.annotation import ledger as annotation_ledger
 from path2_web.annotation import standardized
 from path2_web.annotation.changes import pattern_changes
@@ -887,6 +888,28 @@ def build_router(*, registry, config_path, get_config, set_config,
         r = annotation_remarks.read(rounds_dir(get_config()))
         return {"remarks": r.remarks, "problems": r.problems,
                 "problems_bi": [bi(f"{where}: {why}", f"{where}：{why}") for where, why in r.unreadable]}
+
+    @router.get("/progress")
+    def progress_read():
+        """每个 pattern 的一轮现在第几步(path2_web/annotation/round_step.py,只读投影;步只经会话侧命令记):
+        {patterns: {<pattern>: {step, round, last, problems, problems_bi}}}。step 1~4(1 看图、2 出题中、3 答题、
+        4 改版中;步名与该谁由页面照 step 显示);round 是开着的那一轮(round 文件名去掉 .json),没有为 null;last 是
+        那一轮步记录里最后记的一步(asked / answered / revised),没记过为 null;problems 是读不出的步记录、不止一轮
+        开着,problems_bi 是同一条的悬停两版。只列轮次目录里有目录的 pattern,不在里面的是第 1 步。轮次目录取配置的
+        rounds_dir,不存在就一个也没有。"""
+        out = {}
+        for name, st in annotation_round_step.statuses(rounds_dir(get_config())).items():
+            probs = []
+            if st.several:
+                probs.append(bi(f"more than one round is open ({', '.join(st.several)}); the last one is shown",
+                                f"不止一轮开着({'、'.join(st.several)}),按最后一轮算"))
+            if st.unreadable:
+                f, why = st.unreadable
+                probs.append(bi(f"the step record {f} cannot be read ({why}); counted as no step recorded yet",
+                                f"步记录 {f} 读不出({why}),按还没记过步算"))
+            out[name] = {"step": st.step, "round": st.round, "last": st.last, "problems": st.problems,
+                         "problems_bi": probs}
+        return {"patterns": out}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。

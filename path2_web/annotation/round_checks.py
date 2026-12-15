@@ -12,9 +12,10 @@
 
 各项
 ----
-- 开头判断 opening(pattern) / resume(round 文件):新开还是续跑、续跑从哪一步、先修什么、要问用户什么,由这里判断,
-  算成一行结论(新开一轮 / 续跑从第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么)和判断依据;SKILL 只写照
-  结论怎么办。只读,不写任何文件。
+- 开头判断 opening(pattern) / resume(round 文件):新开还是续跑、续跑从四步里的哪一步接、先修什么、要问用户什么,
+  由这里判断,算成一行结论(新开一轮 / 续跑第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么)和判断依据;SKILL
+  只写照结论怎么办。开着的轮与现在第几步照 path2_web/annotation/round_step.py 认(磁盘上记的步),不读处理清单与
+  改版报告的内容。只读,不写任何文件。
 - 遗留题 previous_report + legacy_questions:上一份改版报告「下一轮要问你的」逐条编号 1..K(清单里写 legacy:K)。
 - 升级计数 escalations:最近两份改版报告对应的两轮里,都有没走到改好了的处的组。
 - 出局清单 outbound_support / check_outbound,处理清单漏项 check_plan(含出局清单核对,以及一行一行写的记录与切法
@@ -30,7 +31,8 @@
 - `<R>.plan.md` 处理清单(会话写,标记格式见 plan_marks)。每轮都必须有:三段都为空也要写,至少有三个段名和出局
   清单块(这样出局清单每轮都核对得到);没有时清单漏项和走完都报「还没有处理清单」;
 - `<R>.report.draft.md` 报告草稿:会话把第 7 步那份报告(revision_report 的正文加上补写的几节)整份写进它;
-- `<R>.report.md` 走完的报告:只由 finish 在全部检查通过后从草稿存成,随后删掉草稿。有它 = 这一轮走完了。
+- `<R>.report.md` 走完的报告:只由 finish 在全部检查通过后从草稿存成,随后删掉草稿。旧流程里有它 = 这一轮走完了;
+  新流程交还存 `<R>.handback.md`(backlog.py),一轮走到哪一步记在 `<R>.steps.yaml`(round_step.py)。
 
 升级计数的口径
 --------------
@@ -191,7 +193,8 @@ from typing import Callable, Mapping, Optional
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import before_asking, feature_checks, heads, match, plan_marks, revision, standardized, store
+from path2_web.annotation import (before_asking, feature_checks, heads, match, plan_marks, revision, round_step,
+                                  standardized, store)
 from path2_web.annotation.changes import renamed_old
 from path2_web.annotation.feature_checks import unlinked_mentions, unmapped_features
 from path2_web.annotation.ledger import before_path, snapshot_problem
@@ -2014,52 +2017,67 @@ def _shown(p: Path) -> str:
         return str(p)
 
 
+def _question_counts(cfg, rounds_dir: Path, pattern: str, stem: str) -> tuple[int, int, str]:
+    """答题那一块:(这个 pattern 还摆着没答的道数, 这一轮摆过的道数, 给判断依据的一行)。数法同页面与 questions.py
+    命令(questions.read / answers / unanswered);标注或题读不出时道数记 -1、那一行写原因。"""
+    from path2_web.annotation import questions as Q            # 推迟导入:questions 经 draft 一路引到这里会成环
+    try:
+        reading = Q.read(rounds_dir, pattern)
+        waiting = Q.unanswered(reading.questions, Q.answers(revision.read_annotations(cfg), reading.questions))
+    except (OSError, ValueError) as e:
+        return -1, -1, f"答题那一块读不出({type(e).__name__}: {e})"
+    placed = sum(q.get("round") == stem for q in reading.questions) + sum(q.get("round") == stem for q, _ in reading.ended)
+    line = f"答题那一块:这个 pattern 还摆着 {len(waiting)} 道没答;这一轮摆过 {placed} 道"
+    if reading.unreadable:
+        line += f";读不出的题文件 {len(reading.unreadable)} 个"
+    return len(waiting), placed, line
+
+
+def _step_conclusion(R: Path, st: "round_step.Status", waiting: int, placed: int, app_note: str) -> str:
+    """开着的一轮照步记录给的续跑结论(四步见 SKILL.md「一轮四步」;app_note 是 app 现在的样子,接在后面)。"""
+    r = _shown(R)
+    if st.step == 2:
+        return (f"续跑第 2 步（出题中）：已定格,从读齐输入接着挑图、出题(这一轮已摆 {placed} 道,摆过的不重摆;还没摆的摆之前"
+                f"先过事实核对);题摆好、开轮那条消息发出后记 round_step.py asked {r}" + app_note)
+    if st.step == 3:
+        left = "答题那一块读不出,先弄清楚" if waiting < 0 else f"这个 pattern 还有 {waiting} 道没答"
+        return (f"停在第 3 步（答题）：题已摆好,{left};没有要你做的,等他说「答完了」「先改吧」,"
+                f"再记 round_step.py answered {r}" + app_note)
+    if st.last == round_step.REVISED:
+        return (f"续跑第 4 步末尾（改版中）：app 已改完、账已记,跑交还前的检查(check.py handback {r}),全过带 --text "
+                "存下交还那几句再交还" + app_note)
+    return (f"续跑第 4 步（改版中）：从读回回答接着改,对照这一轮答了的题和他自己标的改动逐条看 app 改完没有;改完、记完账"
+            f"记 round_step.py revised {r}" + app_note)
+
+
 def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
-    """一轮没走完时,从哪一步接着做,或先修哪一处 / 停下告诉用户什么(依次看:处理清单读不读得出、mapping 读不读得出、
-    app 注册上没有、pattern 名对不对得上、会话段、写不写得进快照、快照写没写、定格时有没有 app、版本指纹变没变、
-    有没有处理清单、第二段的题问完了没有)。
-    处理清单在出题前就写好了(第 3 步):第二段还有既没回答、也没写 @defer 的,这一轮停在第 4 步(app 还没动),
-    结论是「从第 4 步续跑」——重发之前先过出题前的检查(断在核对途中时,事实核对或逐天判读可能没做完、核后又改过),
-    用户可能没见过清单,通过后先重发;账本里已经记了的逐天判断补进 @days,不再问。app 已经
-    改过(指纹变了,或第一版已经建出来)而题还没问完的,同样从第 4 步续跑,另说先把题问完、再对照清单看 app 改得
-    对不对。题全答完才是「从第 5 步续跑」;但 app 还没动、出题前那次事实核对或逐天判读缺了(第二段全部延期、没题
-    可问的也照样要核第一段),结论是「从第 3 步末尾续跑」,补完再往下。这一轮没有题、第一或第三段有内容时,清单要他
-    回过「好」或异议才往下(2026-12-12 用户定),续跑看不到对话,第 3、5 步的结论后面另说先重发清单、等他回话。只读。"""
+    """开着的一轮从哪一步接着做,或先修哪一处 / 停下告诉用户什么。步照磁盘上记的认(path2_web/annotation/round_step.py:
+    定格了没记过步是第 2 步出题中,记了 asked 是第 3 步答题,记了 answered / revised 是第 4 步改版中),不读处理清单与
+    改版报告的内容。依次看:交还了没有、mapping 读不读得出、app 注册上没有、pattern 名对不对得上、会话段、写不写得进
+    快照、快照写没写;都没事就照步给结论,后面接 app 现在的样子(定格时有没有 app、版本指纹变没变)。app 只在改版中
+    改:还没到改版、app 却已改过或建出来,结论末尾点出来。答题那一块(questions.py)的道数进判断依据。只读。"""
     cfg, registry = _defaults(cfg, registry)
     R = Path(round_path)
     rnd = load_round(R)
     P = rnd["pattern"]
-    plan_file = plan_marks.plan_path(R)
-    plan = plan_file.is_file()
     basis = [f"round 文件 {R.name}(pattern {P},定格于 {rnd['snapshot'].get('at', '?')};定格时 app "
-             f"{rnd['app_id'] or '没有'});处理清单 {'有' if plan else '没有'};"
-             f"报告草稿 {'有' if draft_path(R).is_file() else '没有'}"]
-    if report_path(R).is_file():
-        return Opening("这一轮已经走完（有报告）：跑不带参数的 round_state.py 看下一步", basis)
-    open_items: list = []
-    gap: list = []                       # 题都答了时:出题前那次事实核对、逐天判读缺了的
-    ok_tail = ""                         # 没有题、第一或第三段有内容时:清单要他回过「好」
-    if plan:
+             f"{rnd['app_id'] or '没有'})"]
+    done = round_step.closing(R)
+    if done is not None:
+        return Opening(f"这一轮已经交还（{done.name} 已存下）：跑不带参数的 round_state.py 看下一步", basis)
+    st = round_step.status(R.parent.parent, P)
+    if st.round != R.stem:                      # 同一个 pattern 另有更晚的一轮开着:这一轮照没记过步算
         try:
-            marks = plan_marks.read_plan(plan_file)
-        except plan_marks.PlanMarkError as e:
-            return Opening(f"先修 {_shown(plan_file)}：标记有错({e}),只改标记、修到读得出;修完重跑本命令", basis)
-        open_items = unanswered(marks)
-        basis.append(f"处理清单第二段:{f'还有 {len(open_items)} 条没回答也没写 @defer' if open_items else '题都答了'}")
-        if not open_items:     # 只在 app 没改过的几支用(那里 @unchecked 本来就不认)
-            gap = before_asking.presence_problems(R, marks, plan_file.read_text(encoding="utf-8"))
-            asked = any(it.section == 2 and marks.answered(n) for n, it in marks.items.items())
-            if not asked and any(it.section in (1, 3) for it in marks.items.values()):
-                ok_tail = (";这一轮没有题,清单要他回过「好」或异议才往下:对话里看不到他对清单回话的(续跑多半看不到),"
-                           "先把清单作收尾消息重发、等他回话")
-    answered = plan and not open_items
-    step3 = (f"从第 3 步末尾续跑：题都答了(或第二段全部延到下一轮),但出题前那次事实核对、逐天判读没做完;"
-             f"照 references/agents.md 补派、处理,跑 check.py plan {_shown(R)} --before-answers 通过再往第 5 步走"
-             "(答过的题不重问;核出要改的条,改完告诉用户改了什么)" + ok_tail)
-    step4 = (f"从第 4 步续跑：处理清单写好了,第二段还有 {len(open_items)} 条既没回答也没写延到下一轮(第 "
-             f"{'、'.join(map(str, open_items))} 条);重发之前先跑 check.py plan {_shown(R)} --before-answers"
-             "(事实核对、逐天题的判读做完没有、核后改没改),没通过就补派、补处理;通过后用户可能没见过清单,"
-             "先把清单重发给他、等他回话再出题;账本里已经记了的逐天判断补进 @days,不再问")
+            steps = round_step.steps_of(R)
+            st = round_step.Status(step=round_step.STEP_OF[steps[-1]["step"] if steps else None], round=R.stem,
+                                   last=steps[-1]["step"] if steps else None)
+        except ValueError as e:
+            st = round_step.Status(step=2, round=R.stem, unreadable=(round_step.steps_path(R).name, str(e)))
+    basis.append(f"步记录:{st.last or '还没记过'}(第 {st.step} 步,共 {round_step.TOTAL} 步)")
+    basis += st.problems
+    waiting, placed, q_line = _question_counts(cfg, R.parent.parent, P, R.stem)
+    basis.append(q_line)
+    revising = st.step == 4
     mappings = mapping_mod.read_mappings(registry)
     disk = disk_mappings(getattr(registry, "apps_pkg", None)) if disk is None else disk
     mine = [m for m in mappings if m["pattern"] == P]
@@ -2073,10 +2091,10 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
         if hits:
             d, f, pat = hits[0]
             why = _why_unregistered(registry, d)
-            if answered:
-                return Opening(f"从第 5 步续跑：app 是这一轮改到一半、导入不了(目录 {d},{why}),按报错修到能导入,"
-                               "再照 .plan.md 把没做完的做完,修好后重跑本命令", basis)
-            return Opening(f"停下告诉用户：目录 {d} 的 app 没注册上({why})。这一轮还没动过 app(题还没问完),"
+            if revising:
+                return Opening(f"续跑第 4 步（改版中）：app 是这一轮改到一半、导入不了(目录 {d},{why}),按报错修到能导入,"
+                               "再接着改,修好后重跑本命令", basis)
+            return Opening(f"停下告诉用户：目录 {d} 的 app 没注册上({why})。这一轮还没到改版、没动过 app,"
                            "不是你改坏的", basis)
         if rnd["app_id"] is not None:
             same = [m for m in mappings if m["app"] == rnd["app_id"]]
@@ -2085,12 +2103,7 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
                                f"改回这一轮的 {P!r}(只改这一行),再重跑本命令", basis)
             return Opening(f"停下告诉用户：定格时的 app {rnd['app_id']} 现在找不到了(mapping.yaml 删了,或 app 目录"
                            "改了名、挪走了)", basis)
-        if not plan:
-            return Opening("从第 2 步续跑：定格时还没有 app、app 还没建", basis)
-        if answered and gap:
-            return Opening(step3, basis + [f"事实核对、逐天判读缺 {len(gap)} 处:{gap[0]}"])
-        return Opening("从第 5 步续跑：定格时还没有 app、app 还没建好,照 .plan.md 建" + ok_tail if answered else step4,
-                       basis)
+        return Opening(_step_conclusion(R, st, waiting, placed, ";定格时还没有 app,第一版 app 还没建"), basis)
     if len(mine) > 1:
         return Opening(f"停下告诉用户：pattern {P} 被几个 app 的 mapping 写了({'、'.join(m['app'] for m in mine)}),"
                        "由他定留哪个", basis)
@@ -2105,33 +2118,31 @@ def resume(round_path, *, cfg=None, registry=None, disk=None) -> Opening:
     written = (m["session"] or {}).get("snapshot") or {}
     snap = rnd["snapshot"]
     if (written.get("seen"), written.get("samples")) != (snap["seen"], snap["samples"]):
-        save = " --save-before" if not plan and not before_path(R).is_file() else ""
+        save = " --save-before" if not revising and not before_path(R).is_file() else ""   # 改版中 mapping 可能已动过
         return Opening(f"先补写快照：ledger.py {P} snapshot {_shown(R)}{save},再重跑本命令", basis)
     if rnd["app_id"] is None:
-        if open_items:
-            return Opening(step4 + ";第一版 app 已经建出来,先把题问完,再对照清单看 app 建得对不对", basis)
-        return Opening("从第 6 步续跑：第一版 app 已经建出来", basis)
+        note = (";第一版 app 已经建出来,对照答了的题、他放的样本和说的定义看建得对不对" if revising else
+                ";注意:还没到改版,第一版 app 却已经建出来了,先弄清是谁建的")
+        return Opening(_step_conclusion(R, st, waiting, placed, note), basis)
     same_fp = revision.app_ver(mod) == rnd["app_ver"]
     basis.append(f"现在 app {m['app']},指纹{'没变' if same_fp else '变了'}")
-    if same_fp:
-        if not plan:
-            return Opening("从第 2 步续跑：app 没改过、还没有处理清单,题要重新问", basis)
-        if answered and gap:
-            return Opening(step3, basis + [f"事实核对、逐天判读缺 {len(gap)} 处:{gap[0]}"])
-        return Opening("从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改" + ok_tail if answered else step4, basis)
-    if open_items:
-        return Opening(step4 + ";app 已经改过（指纹变了），先把题问完，再对照清单看 app 改得对不对", basis)
-    return Opening("从第 6 步续跑：app 已经改过(先对照 .plan.md 看要改的都改了没有)", basis)
+    if revising:
+        note = ";app 已经改过(指纹变了)" if not same_fp else ";app 还没改过(指纹没变)"
+    else:
+        note = "" if same_fp else ";注意:还没到改版,app 却已经改过(指纹变了),先弄清是谁改的"
+    return Opening(_step_conclusion(R, st, waiting, placed, note), basis)
 
 
 def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_dir, disk=None,
-            today: Optional[str] = None) -> Opening:
+            today: Optional[str] = None, repo: Optional[Path] = None) -> Opening:
     """开头判断:新开一轮、续跑(带上 resume 的结论)、先修哪一处,或问用户 / 告诉用户什么。依次看:哪个 pattern、
     各轮目录读不读得出、有没有没走完的一轮、mapping 读不读得出、app 注册上没有、几个 app 写同一个 pattern、会话段、
     写不写得进快照(同定格前那道拦:会话段不是最后一个顶层键之类,ledger.snapshot_problem)、
     会话段有快照却没有 round 文件、pattern 改没改名、有反馈却找不到 app、还没有 app;新开一轮时账本里有开头词
     pending 的 `<node>.cut` 行(用户选了改切法、还没实施),这一轮只改切法、不看没标过的股票。只读。
-    pattern 不给时,标注里只有一个 pattern 就是它。today 缺省今天(只用来起下一轮 round 文件的名字)。"""
+    pattern 不给时,标注里只有一个 pattern 就是它。today 缺省今天(只用来起下一轮 round 文件的名字)。
+    没走完的一轮 = 开着的轮(还没交还,round_step.closing;不读处理清单与改版报告的内容)。给了 repo(仓库根)时,判断依据
+    多一行两轮之间待合的工具修改(tool_fixes.status_line:等撤几条、还没回话的说明、还在修几条)。"""
     import datetime as dt
     cfg, registry = _defaults(cfg, registry)
     rounds_dir = Path(rounds_dir)
@@ -2144,7 +2155,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         for i, key in enumerate(("samples", "feedback")):
             for o in c.get(key) or []:
                 counts.setdefault(o.get("pattern"), [0, 0])[i] += 1
-    basis = []
+    basis = [_tool_fix_line(repo, rounds_dir)] if repo is not None else []
     # 1. 哪个 pattern
     if pattern is None:
         if len(patterns) != 1:
@@ -2166,9 +2177,9 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
         return Opening(f"停下告诉用户：这个 pattern 的各轮目录({_shown(folder)})里有读不出、或不是定格写的 round 文件"
                        f"({'、'.join(f.name for f in bad)}),分不清有没有没走完的一轮;不定格、不续跑,也不自己删改它", basis)
     rounds = round_files(folder, pattern)
-    basis.append(f"各轮:{'、'.join(f.stem + ('' if report_path(f).is_file() else '(没走完)') for f in rounds) or '还没有跑过'}")
+    basis.append(f"各轮:{'、'.join(f.stem + ('' if round_step.closing(f) else '(没走完)') for f in rounds) or '还没有跑过'}")
     # 2. 有没走完的一轮
-    unfinished = [f for f in rounds if not report_path(f).is_file()]
+    unfinished = [f for f in rounds if round_step.closing(f) is None]
     if len(unfinished) > 1:
         return Opening(f"停下告诉用户：pattern {pattern} 有 {len(unfinished)} 轮都没走完({'、'.join(f.name for f in unfinished)}),"
                        "定格命令不让开新的一轮", basis)
@@ -2242,6 +2253,15 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
     return Opening(tail, basis)
 
 
+def _tool_fix_line(repo: Path, rounds_dir: Path) -> str:
+    """两轮之间待合的工具修改那一行(tool_fixes.status_line);git 或毛病记录读不出时写原因,不拦开头判断。"""
+    from path2_web.annotation import tool_fixes      # 推迟导入:tool_fixes 经 backlog 引本模块
+    try:
+        return tool_fixes.status_line(Path(repo), Path(rounds_dir))
+    except (OSError, ValueError, RuntimeError) as e:     # git 出错是 RuntimeError(tool_bugs.live_fix_commits)
+        return f"工具修改:读不出({type(e).__name__}: {e})"
+
+
 def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Path]:
     """各轮目录里名字不在标注里的子目录(pattern 改名前的各轮;毛病记录的目录不算)下,定格时的 app 正是 app、
     又没走完的 round 文件。
@@ -2254,7 +2274,7 @@ def _old_name_unfinished(rounds_dir: Path, patterns: list, app: str) -> list[Pat
                 rnd = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            if isinstance(rnd, dict) and rnd.get("app_id") == app and not report_path(f).is_file():
+            if isinstance(rnd, dict) and rnd.get("app_id") == app and round_step.closing(f) is None:
                 out.append(f)
     return out
 

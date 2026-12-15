@@ -4,10 +4,11 @@
     uv run python .claude/skills/annotation-round/scripts/round_state.py --pattern <P>     # 总览,结论按 <P> 算
     uv run python .claude/skills/annotation-round/scripts/round_state.py <R>               # 某一轮:定格后核对、续跑时用
 
-输出末尾是「判断依据」几行和一行「结论：…」:新开还是续跑、续跑从哪一步、先修什么、要问用户什么,由脚本判断
-(新开一轮 / 续跑某一轮从第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么;标注里不止一个 pattern 又没给
+输出末尾是「判断依据」几行和一行「结论：…」:新开还是续跑、续跑从四步里的哪一步接、先修什么、要问用户什么,由脚本
+判断(新开一轮 / 续跑某一轮第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么;标注里不止一个 pattern 又没给
 --pattern 时结论是问用户哪个),SKILL 只写照结论怎么办。判法在 path2_web/annotation/round_checks.py 的
-opening(总览)、resume(某一轮)。
+opening(总览)、resume(某一轮);步照磁盘上记的认(round_step.py)。总览的判断依据另有一行两轮之间待合的工具修改
+(tool_fixes.status_line,读本仓库的 git)。
 
 总览打印
 --------
@@ -18,8 +19,9 @@ opening(总览)、resume(某一轮)。
 - 没注册上的 app 及原因;**磁盘上写了 mapping、却没注册上的 app 目录**(它对的 pattern 不是「还没有 app」,
   是 app 导入失败、缺 eval_meta,或被悄悄跳过——后一种「没注册上的 app」那一行不给原因);**已注册、mapping.yaml 却读不出 pattern 的 app**(文件写坏了,同样不是「还没有 app」);
   mapping 写的 pattern 名在标注里找不到的(pattern 可能改过名),在那一行后面提示;
-- 每个 pattern 的各轮:round 文件名,有没有处理清单(.plan.md)、报告(.report.md);没有报告的都标「没走完」
-  (定格函数见到任何一轮没走完就拒绝再定格);各轮目录里名字不在标注里的子目录(pattern 改名前的各轮)单列,
+- 每个 pattern 的各轮:round 文件名,有没有处理清单(.plan.md)、报告(.report.md);还没交还的(交还记录 .handback.md
+  与旧流程的报告都没有,认法在 path2_web/annotation/round_step.py)都标「没走完」(定格函数见到任何一轮没走完就拒绝
+  再定格);各轮目录里名字不在标注里的子目录(pattern 改名前的各轮)单列,
   毛病记录的目录(path2_web/annotation/tool_bugs.py)不算。
 
 某一轮打印
@@ -28,7 +30,7 @@ opening(总览)、resume(某一轮)。
   哪个目录的 mapping 写了这个 pattern;
 - 快照已写进会话段: True / False(会话段里的 snapshot 是否就是这个 round 文件里那份);
 - 会话段里 conditions 几行、tags 几条、verdicts 几条(定格前后对一下,防写快照时把它们弄丢);
-- 这一轮有没有处理清单、报告;没注册上的 app 及原因。
+- 这一轮走到哪一步(交还了没有、步记录里记过哪几步,round_step.py 记的);有没有处理清单、报告;没注册上的 app 及原因。
 
 读标注只经 read_annotations,读 mapping 只经 read_mappings(磁盘上没注册上的那些只读出它写的 pattern 名)。
 
@@ -155,11 +157,13 @@ def overview(cfg: dict, apps_pkg: str, rounds_dir: Path, reg=None) -> str:
 
 
 def _round_line(pattern: str, f: Path, unfinished: str = "  ← 没走完,续跑") -> str:
-    """总览里一轮一行:文件名、有没有处理清单与报告;没有报告的后面跟 unfinished 那句。"""
+    """总览里一轮一行:文件名、有没有处理清单与报告;还没交还的(path2_web/annotation/round_step.py 的 closing)后面跟
+    unfinished 那句。"""
+    from path2_web.annotation.round_step import closing
     stem = f.with_suffix("")
     plan, report = Path(f"{stem}.plan.md").is_file(), Path(f"{stem}.report.md").is_file()
     return (f"- {pattern}: {f.name} | 处理清单 {'有' if plan else '没有'} | 报告 {'有' if report else '没有'}"
-            + ("" if report else unfinished))
+            + ("" if closing(f) else unfinished))
 
 
 def _round_key(f: Path):
@@ -202,10 +206,28 @@ def one_round(round_path: Path, cfg: dict, apps_pkg: str, reg=None) -> str:
         ok = (written.get("seen"), written.get("samples")) == (snap["seen"], snap["samples"])
         out += [f"快照已写进会话段: {ok}", f"会话段: {_session_line(m)}"]
     stem = round_path.with_suffix("")
+    out.append(_step_line(round_path))
     out += [f"处理清单 .plan.md: {'有' if Path(f'{stem}.plan.md').is_file() else '没有'}",
             f"报告 .report.md: {'有' if Path(f'{stem}.report.md').is_file() else '没有'}",
             f"没注册上的 app: {reg.errors() or '没有'}"]
     return "\n".join(out) + "\n"
+
+
+def _step_line(round_path: Path) -> str:
+    """某一轮走到哪一步(path2_web/annotation/round_step.py):交还了没有、步记录里记过哪几步。"""
+    from path2_web.annotation import round_step
+    done = round_step.closing(round_path)
+    if done is not None:
+        return f"交还: 已交还({done.name})"
+    try:
+        steps = round_step.steps_of(round_path)
+    except ValueError as e:
+        return f"步记录 {round_step.steps_path(round_path).name}: 读不出({e})"
+    if not steps:
+        return "步记录: 还没记过(第 2 步 出题中)"
+    last = steps[-1]["step"]
+    return ("步记录: " + "、".join(f"{s['step']} {s['at']} {s['machine']}" for s in steps)
+            + f"(第 {round_step.STEP_OF[last]} 步)")
 
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
@@ -237,7 +259,7 @@ def main(argv=None) -> int:
         else:
             rounds = Path(a.rounds_dir) if a.rounds_dir else root / "outputs" / "annotation_rounds"
             print(overview(cfg, a.apps_pkg, rounds, reg), end="")
-            op = opening(a.pattern, cfg=cfg, registry=reg, rounds_dir=rounds)
+            op = opening(a.pattern, cfg=cfg, registry=reg, rounds_dir=rounds, repo=root)
         print("\n判断依据：")
         for b in op.basis:
             print(f"- {b}")

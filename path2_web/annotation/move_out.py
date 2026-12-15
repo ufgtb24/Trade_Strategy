@@ -24,7 +24,7 @@
 
 挪一处(move)
 --------------
-- 这一轮要开着:round 文件在、还没交还(没有 <R>.handback.md,旧流程没有 <R>.report.md)。
+- 这一轮要开着:round 文件在、还没交还(开着的轮的认法在 path2_web/annotation/round_step.py)。
 - 这一轮已挪过同一处:不重记,旁注不在就补上。续跑重做这一步不会变成「第二次」。
 - 第二次:这一处在这一轮 round 文件的 backlog.carried 里(上一轮挪出去、这一轮回来要做的),或上一轮它已经改成问他
   (上一轮有它带 deferral 的那条,不挪第三次)——不挪、不贴,记一条改成问他的毛病(这一次又出的毛病,修的人要知道
@@ -54,11 +54,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping, Optional
 
-from path2_web.annotation import internal_words, tool_bugs
+from path2_web.annotation import internal_words, round_step, tool_bugs
 from path2_web.annotation import remarks as RA
 
 WHOLE_ROUND = "整轮"
-HANDBACK_SUFFIX = ".handback.md"          # 交还那几句(backlog.HANDBACK_SUFFIX 引这里的)
+HANDBACK_SUFFIX = round_step.HANDBACK_SUFFIX   # 交还那几句(backlog.HANDBACK_SUFFIX 引这里的)
 _ID = re.compile(r"[fqs]-[A-Za-z0-9]+-[1-9]\d*")
 _CHART = re.compile(r"(\S+) (\d{4}-\d{2}-\d{2})")
 _PIN_OF_ID = {"f": "feedback", "q": "question", "s": "sample"}
@@ -285,9 +285,10 @@ def _open_round(round_path) -> tuple[Path, str, dict]:
         rnd = load_round(R, R.parent.name)
     except CheckError as e:
         raise Refused([f"{e}:挪出去要在开着的一轮里(定格之后、交还之前)"]) from None
-    for suffix, what in ((HANDBACK_SUFFIX, "交还那几句"), (".report.md", "改版报告")):
-        if R.with_name(R.stem + suffix).exists():
-            raise Refused([f"这一轮已经交还({what} {R.stem + suffix} 已存下):交还之后不再挪,下一轮照常做"])
+    done = round_step.closing(R)
+    if done is not None:
+        what = "交还那几句" if done.name.endswith(HANDBACK_SUFFIX) else "改版报告"
+        raise Refused([f"这一轮已经交还({what} {done.name} 已存下):交还之后不再挪,下一轮照常做"])
     return R, R.parent.name, rnd
 
 
