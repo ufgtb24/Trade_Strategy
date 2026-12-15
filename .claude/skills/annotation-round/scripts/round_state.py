@@ -8,7 +8,8 @@
 判断(新开一轮 / 续跑某一轮第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么;标注里不止一个 pattern 又没给
 --pattern 时结论是问用户哪个),SKILL 只写照结论怎么办。判法在 path2_web/annotation/round_checks.py 的
 opening(总览)、resume(某一轮);步照磁盘上记的认(round_step.py)。总览的判断依据另有一行两轮之间待合的工具修改
-(tool_fixes.status_line,读本仓库主目录的 git,同 tool_fixes.py)。
+(tool_fixes.status_line,读本仓库主目录的 git,同 tool_fixes.py),紧跟一行修的运行(fix_run.status_line:在不在跑、
+要不要补起)。
 
 总览打印
 --------
@@ -232,6 +233,16 @@ def _main_checkout(root: Path):
         return None
 
 
+def _fix_run_line(rounds: Path, cfg: dict) -> str:
+    """修的运行那一行(path2_web/annotation/fix_run.py 的 status_line):在不在跑、要不要补起;读不出时写原因。"""
+    from path2_web.annotation import fix_run
+    from path2_web.config import machine_name
+    try:
+        return fix_run.status_line(rounds, machine_name(cfg))
+    except (OSError, ValueError) as e:
+        return f"修的运行:读不出({type(e).__name__}: {e})"
+
+
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
 
 
@@ -261,6 +272,7 @@ def main(argv=None) -> int:
             rounds = Path(a.rounds_dir) if a.rounds_dir else root / "outputs" / "annotation_rounds"
             print(overview(cfg, a.apps_pkg, rounds, reg), end="")
             op = opening(a.pattern, cfg=cfg, registry=reg, rounds_dir=rounds, repo=_main_checkout(root))
+            op.basis.insert(1 if op.basis else 0, _fix_run_line(rounds, cfg))
         print("\n判断依据：")
         for b in op.basis:
             print(f"- {b}")

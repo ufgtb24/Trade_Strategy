@@ -70,3 +70,13 @@ Blocked by: 04, 17, 18, 19, 26
   - 修的运行、修的模块不自行把它标成 unfounded，也不改它的类。只有他说那次判得对、不算误盖，才标成不是毛病。
   - 修它的做法照 SL-V3「不过」那条：判法改成一律出题，回到决定票重定，不是把开关关掉。
 - 放行 2026-12-15（parallel-tickets）：Q01
+- 2026-12-15 17 合回时补（parallel-tickets，ticket-17，合回 3574a08b）：
+  - 起法：`uv run python .claude/skills/annotation-round/scripts/fix_run.py start [--transcript …]`（交还之后、两轮之间报了毛病之后；这次会话的对话记录自动带上）、`resume`（补起）、`status`；试跑参数 `--rounds-dir --annotation-dir --worktree-name --branch --base --skill --config --claude-arg`，细则在 `path2_web/annotation/fix_run.py` 模块说明。修的模块的 skill 名取 `fix_run.FIX_SKILL`（`annotation-fix`）：工作分支上没有 `.claude/skills/annotation-fix/SKILL.md` 时不起。有开着的轮时 start 不起、resume 不补起。
+  - 给修的运行的 prompt 固定两段，skill 自己解析：「用 annotation-fix skill 修标注工具的毛病。修的运行编号：<编号>。」与「交给找毛病代理的对话记录：」下每行「- <路径>」（没有时一行「- 无（…）」）。`--append-system-prompt` 带 `fix_run.RULES`：没人在场、被拒不绕、不碰代理节点和网络出口、不碰真标注与页面。
+  - 修的 worktree：主目录 `.claude/worktrees/annotation-fix`，检出 `annotation-tool-fixes`；起运行时工作分支已合进来（合不进时运行记录的 note 写着），上一次没提交的改动下次起时丢掉（diff 存进本机运行目录的 `leftover.diff`），所以每条修完就提交。`annotations` 是起运行时拷的副本，`datasets` 是软链；环境里去掉了主目录 `.venv`，用 `uv run`。
+  - 标记：环境变量 `PATH2_FIX_RUN_REAL_ANNOTATIONS`（`store.FIX_RUN_ENV`），值是真标注目录；钩子拦命令里展开它（只提到变量名不拦）。改到 `append_batch` 那段时，独立审查要核 `tests/path2_web/test_annotation_fix_run.py` 里写之前拒的两条与 `test_feature_write.py::test_fix_run_marker_refuses_writing_the_real_annotations` 还在、照样过。
+  - 运行记录在毛病记录目录下 `fix_runs/<编号>.json`；批次清单变了那次「交出的提交」只数带 `Tool-Bug:` 那一行的，不带的不算、也就挡不住。
+  - 数被拒要看本机运行目录的 `guard.log`：运行记录的 `result` 只取 claude 输出里最后一个 result 事件，运行中途用过定时唤醒时输出分成几段，最终那次钩子拦了 4 次、记录里却是 `denials: 0`。
+  - 起运行不从远端取修的分支、也不快进：另一台机器推过的修的分支，由修的模块处理。
+  - 真起实测：钩子对子代理的工具调用同样生效；Bash 工具不让前台 `sleep`，要等用 `timeout <秒> tail -f /dev/null`；`--worktree` 认已有的 worktree、不换检出的分支；claude 会给 worktree 上锁（删之前先 `git worktree unlock`）；`--no-session-persistence` 下子代理仍在 `~/.claude/projects/` 下留 meta 文件；`--strict-mcp-config` 把 context7 也去掉了。
+- 2026-12-15 17 补（parallel-tickets，ticket-17，合回 a1b714a4）：只改测试——`tests/path2_web/test_annotation_tool_fixes.py` 加了 autouse 夹具 `_runtime_dir_in_tmp`，把 `XDG_RUNTIME_DIR` 换成临时目录（命令行 brief 先跑 `fix_run.settle`，它在本机运行时目录开锁文件，原来每跑一次全量在 `/run/user/<uid>` 下留两个空文件）；`fix_run.settle` 行为不变。以后别的测试经命令行跑开轮说明或起修的运行，同样要换运行时目录。
