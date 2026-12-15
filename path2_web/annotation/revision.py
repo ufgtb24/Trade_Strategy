@@ -907,7 +907,7 @@ def _apart_nodes(places, records: Mapping) -> list[str]:
         return []
     return ["- 各处挂的 node 不同：" + "；".join(f"{'、'.join(f'`{n}`' for n in nodes)}（{'、'.join(dict.fromkeys(ps))}）"
                                        for nodes, ps in by_nodes.items())
-            + "。看图是不是同一件事；是两种样子就进第二段出反方向题，不自己拆开或合并"]
+            + "。看图是不是同一件事；是两种样子就出反方向题，不自己拆开或合并"]
 
 
 def _failed_ids(ps) -> tuple:
