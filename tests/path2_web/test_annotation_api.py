@@ -28,6 +28,9 @@ TRAIN_END = "2025-12-31"
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
+NO_SKILL = {"skill_upheld": [], "skill_cleared": []}   # 账本里没有 skill 判的逐天:两组空着
+
+
 @pytest.fixture
 def snapshot(tmp_path):
     """一个带指纹清单的副本目录,里面那只股票的行情跨过 2025-12-31(用来证明路由不读行情)。"""
@@ -414,10 +417,13 @@ def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_fil
     assert days["f-pc-6"] is None
     # 一天的反馈存了形状起止:同一次形状上范围外在买的 12-04 进 unjudged,状态取最重的 matched
     assert days["f-pc-1"] == {"in_range": ["2025-12-03"], "upheld": [], "unjudged": ["2025-12-04"], "cleared": [],
-                              "pos_sample": []}
-    assert days["f-pc-7"] == {"in_range": [], "upheld": two, "unjudged": [], "cleared": [], "pos_sample": []}
-    assert days["f-pc-9"] == {"in_range": [], "upheld": [], "unjudged": two, "cleared": [], "pos_sample": []}
-    assert days["f-pc-10"] == {"in_range": [], "upheld": [], "unjudged": [], "cleared": two, "pos_sample": []}
+                              "pos_sample": [], **NO_SKILL}
+    assert days["f-pc-7"] == {"in_range": [], "upheld": two, "unjudged": [], "cleared": [], "pos_sample": [],
+                              **NO_SKILL}
+    assert days["f-pc-9"] == {"in_range": [], "upheld": [], "unjudged": two, "cleared": [], "pos_sample": [],
+                              **NO_SKILL}
+    assert days["f-pc-10"] == {"in_range": [], "upheld": [], "unjudged": [], "cleared": two, "pos_sample": [],
+                               **NO_SKILL}
     assert sorted(set(_ran(fake_app))) == [("path2_apps.bo_only.dag_spec", s, "1900-01-01", TRAIN_END, 20)
                                            for s in ("AAA", "NOPE")]
     assert ("reference", "bo") in fake_app
@@ -502,13 +508,13 @@ def test_feedback_status_counts_the_users_pos_samples(snapshot, adir, mapping_fi
     assert got == [("f-pc-3", "matched", True), ("f-pc-4", "matched", True), ("f-pc-1", "unjudged", False),
                    ("f-pc-2", "unmatched", False)]
     assert days["f-pc-1"] == {"in_range": [], "upheld": [], "unjudged": ["2025-12-03"], "cleared": [],
-                              "pos_sample": ["2025-12-04"]}
+                              "pos_sample": ["2025-12-04"], **NO_SKILL}
     assert days["f-pc-2"] == {"in_range": [], "upheld": [], "unjudged": [], "cleared": ["2025-12-03"],
-                              "pos_sample": ["2025-12-04"]}
+                              "pos_sample": ["2025-12-04"], **NO_SKILL}
     assert days["f-pc-3"] == {"in_range": ["2025-12-04"], "upheld": [], "unjudged": ["2025-12-03"], "cleared": [],
-                              "pos_sample": []}
+                              "pos_sample": [], **NO_SKILL}
     assert days["f-pc-4"] == {"in_range": [], "upheld": ["2025-12-04"], "unjudged": ["2025-12-03"], "cleared": [],
-                              "pos_sample": []}
+                              "pos_sample": [], **NO_SKILL}
 
     rev = store.read_annotations(pc)["revs"]["sample"]["s-pc-5"]
     store.append_batch(pc, [{"kind": "sample", "id": "s-pc-5", "base": rev, "value": None}])   # 删掉正样本

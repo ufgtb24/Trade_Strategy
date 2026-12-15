@@ -36,6 +36,8 @@ const ISSUE = 'i-e2e-1'
 const HEAD = ['pattern: W底', 'reference: step', 'features:', '  w-pc-3: plateau', ''].join('\n')
 const VERMILION = '#E8875A'
 const UNJUDGED_FILL = '#F0E442'
+/** 账本里没有 skill 判的逐天:状态接口照样带这两组,空着 */
+const NO_SKILL = { skill_upheld: [], skill_cleared: [] }
 
 interface Plan {
   dates: string[]
@@ -219,9 +221,9 @@ test.describe('反馈状态按逐天判断定颜色(new_step + 手写 mapping,CR
     const items = await statusItems(backend!)
     expect([U, P, C].map(id => [items[id].status, items[id].red, items[id].tag]))
       .toEqual([['unjudged', false, null], ['matched', true, null], ['unmatched', false, null]])
-    expect(items[U].days).toEqual({ in_range: [], upheld: [], unjudged: open, cleared: [], pos_sample: [] })
-    expect(items[P].days).toEqual({ in_range: [], upheld: open, unjudged: [], cleared: [], pos_sample: [] })
-    expect(items[C].days).toEqual({ in_range: [], upheld: [], unjudged: [], cleared: open, pos_sample: [] })
+    expect(items[U].days).toEqual({ in_range: [], upheld: [], unjudged: open, cleared: [], pos_sample: [], ...NO_SKILL })
+    expect(items[P].days).toEqual({ in_range: [], upheld: open, unjudged: [], cleared: [], pos_sample: [], ...NO_SKILL })
+    expect(items[C].days).toEqual({ in_range: [], upheld: [], unjudged: [], cleared: open, pos_sample: [], ...NO_SKILL })
 
     await openCompare(page, plan.days.u)
     await expect.poll(async () => {

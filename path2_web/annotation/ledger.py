@@ -32,6 +32,8 @@
           f-pc-72/1: {mark: '738854', text: …, at: …}     # mark 是记下时那一行字的指纹(plan_marks.line_mark)
         days:                                   # skill 判的逐天:反馈编号 → 日期 → 还带 / 不带毛病
           f-pc-113: {'2025-06-02': {value: upheld, at: …}}
+        overruled:                              # skill 判过、被他在对话里亲口换掉的那几天(原样留着,by 是他那句的时刻)
+          f-pc-92: {'2025-05-08': {value: upheld, at: …, by: '2026-11-17T10:02:00Z'}}
         tags: {f-pc-74: hindsight}              # 原因标签(还在买的反馈为什么还红着;取值 mapping.SESSION_TAGS)
       user:                                     # 他在对话里说的,由 skill 记下
         places:                                 # 只管一处的值:每处每件事一个现在的值,带原话、记到秒
@@ -69,11 +71,31 @@ _check_value 里。
 取晚的(spec §2.2、D17)
 ----------------------
 同一处页面上也有值时(页面写进标注的回答,questions.answers 读出),按两边各自记下的墙钟时刻取晚的,两台机器的钟差
-不另处理;时刻一样取页面的(他亲手点的)。页面上的回答按题号对到 `answer <题号>` 这一处(page_values);别的种类页面
-上没有写法。会话记下对话里的值、这一处页面上已有值时,say 返回的说明里写明盖掉的是哪个,或者页面上的更晚、仍以页面
+不另处理;时刻一样取页面的(他亲手点的)。页面上的回答按题号对到 `answer <题号>` 这一处(page_values);他在页面上
+对某一天说的「还算 / 不算」(答逐天题,或在反馈面板上把 skill 判的那天改判:回答记录 upheld / cleared,自带反馈编号
+与日期,store.py「回答记录」末段)另对到 `days <反馈编号> <日期>` 这一处,同一天页面上有几条的取晚的;别的种类页面上
+没有写法。会话记下对话里的值、这一处页面上已有值时,say 返回的说明里写明盖掉的是哪个,或者页面上的更晚、仍以页面
 为准,会话照这句告诉他。账本里同一处也按他说的时刻取晚的:补记一句比账本里那句早说的话,不盖它(说明里写明)。
 skill 判的逐天和他说的分开存,读的时候他说的盖 skill 判的、skill 判的不盖他的:记他说的某天时,同一天 skill 判的
-那条一并拿掉;他说过的那天 skill 不再判。反馈状态只拿他说的(user_verdicts),skill 判的不进。
+那条从 by_session.days 拿掉,原样挪进 by_session.overruled(带上他那句的时刻 by);他说过的那天(对话里或页面上)
+skill 不再判。页面写不了账本,他在页面上改判之后 by_session.days 里那条还在,读的时候按他说的算(skill_days 照存的
+给出,反馈的判法 match.feedback_check 里他说的先于 skill 判的)。两种改判都留着 skill 原来判的,他改掉了 skill 判的
+哪几天数得出来(path2_web/annotation/skill_days.py 的 count)。反馈状态只拿他说的(user_verdicts),skill 判的不进。
+
+规则一:记成他说的逐天值要有依据(spec §2.6)
+--------------------------------------------
+记成「用户说的」某几天算不算(`days <反馈编号> <日期>`),必须是他对这几天说的:say 记 days 那几处时要给依据
+(DayEvidence)——
+- 他打的字(messages,总要给):他自己打的那几条消息全文(会话侧命令从对话记录里取,path2_web/annotation/verbatim.py
+  的 WORDS:他点选的选项标签、会话自己的话都不算),原话要逐字落在其中一条里;
+- 再看这几天由什么点到:给了他在会话里答的那道逐天题(question),题问的就是这条反馈的这一天(他答题的话不必再写
+  日子);没给题,含原话的那条消息要点到这几天(日期写成 2025-05-08、05-08、5/8、5月8日 都认,「05-08→05-09」
+  「05-08～05-12」这样连着写的认作那一段里的每一天;原话里的「这两天」靠同一条消息里点名的日子撑着)。
+给不出、对不上的拒写:他对读法或别的事的回答,带不带原话,都推不成对某几天的判断,只能记成 skill 判的(judge)。
+拦:他在一道读法题里点了「按当初点的阶跃来读」,会话据此推出两天「还算」——点的是选项、消息里也没点这两天,拒;
+放:他回一条点名这两天的消息说「这两天不算」,记成他说的,同一天 skill 判的那条换掉。
+页面上他对某一天点的不过这一关:他点的就是那一天,自带反馈编号与日期。从旧账本转来的逐天值也不过(没有依据可查;
+迁移时照逐项清单核)。
 
 写(只写新格式;事务式)
 ---------------------
@@ -114,8 +136,9 @@ skill 判的逐天和他说的分开存,读的时候他说的盖 skill 判的、
   shape_problem_bi(mapping 的会话段检查用);convert_legacy、Conversion、Sentence;
 - 取晚的:Value、page_values(标注的读结果 → 页面上各处的值)、now(账本 + 页面 → 每处现在的值)、user_verdicts
   (每处现在的值 → 反馈状态要的 {反馈编号: {upheld, cleared}})、tags、status_inputs(后端反馈状态与 /mappings 用:
-  原因标签与取晚之后的逐天判断);
-- 写(都返回一段给会话看的说明;已经是这个值就不写文件,说明里写明):say / unsay(一处的值)、add_todo /
+  原因标签与取晚之后的逐天判断)、skill_days(skill 判的逐天 {反馈编号: {upheld, cleared}},照存的给);
+- 规则一:DayEvidence、names_day(一段字点没点到某一天);
+- 写(都返回一段给会话看的说明;已经是这个值就不写文件,说明里写明):say / unsay(一处的值;days 要给依据,见「规则一」)、add_todo /
   remove_todo、set_condition / remove_condition、rename_node、set_reading / remove_reading、judge / unjudge(skill
   判的逐天)、set_tag / remove_tag、write_snapshot、write_session;
 - 定格:before_path、later_rounds、write_round_snapshot、snapshot_problem、freeze_round;
@@ -157,7 +180,7 @@ CITE_USES = tuple(legacy.CITE_USES)                 # block / require
 POOL_ANSWERS = ("yes", "no", "unsure")
 WHEN_NEXT = "next"                                  # 待办:下一轮开头做
 TODO_KEYS = (("id", "what", "quote", "when", "at"), ("question", "feedback"))   # 待办的键:必有的、可带的
-BY_SESSION_KEYS = ("conditions", "readings", "days", "tags")
+BY_SESSION_KEYS = ("conditions", "readings", "days", "overruled", "tags")
 USER_KEYS = ("places", "todos")
 SESSION_KEYS = ("format", "snapshot", "by_session", "user")
 COND_KEYS = ("from", "reads", "segment", "lines", "sources", "cuts", "threshold", "why", "at")
@@ -331,8 +354,13 @@ def _check_value(kind: str, value, extra: Mapping, question_type: Optional[str] 
         if not isinstance(value, str) or not _TOKEN.fullmatch(value):
             raise LedgerError(f"answer 的值是那道题的一个选项(小写标识符): {value!r}")
         if question_type is not None:
-            from path2_web.annotation.questions import BUY_ANSWERS
+            from path2_web.annotation.questions import BUY_ANSWERS, DAY
             from path2_web.annotation.store import OPTION_KEYS
+            if question_type == DAY:            # 逐天题答 upheld / cleared 记在那一天(days),这里只收不问了 / 先放着
+                if value not in ANSWER_REPLIES:
+                    raise LedgerError(f"逐天题在这里只记 {' / '.join(ANSWER_REPLIES)};他说这天还算 / 不算,记成 days "
+                                      f"<反馈编号> <日期>(--question 写这道题): {value!r}")
+                return value, extra
             allowed = (*(BUY_ANSWERS if question_type == "buy" else OPTION_KEYS), *ANSWER_REPLIES)
             if value not in allowed:
                 raise LedgerError(f"{'该不该买的题' if question_type == 'buy' else '选择题'}只能答 "
@@ -451,23 +479,28 @@ def _by_session_problems(out: list, mine: Mapping) -> None:
                     _p(out, f"{en} must be {{mark, text, at}}", f"{en} 要写成 {{mark, text, at}}")
                 else:
                     _check_at(out, v["at"], en, en)
-    days = mine.get("days")
-    if days is not None:
+    for key, extra in (("days", ()), ("overruled", ("by",))):     # overruled 同 days 的形状,多一个 by(他那句的时刻)
+        days = mine.get(key)
+        if days is None:
+            continue
         if not isinstance(days, dict):
-            _p(out, "session.by_session.days must map feedback ids to days", "session.by_session.days 要把反馈编号对到日期")
-        else:
-            for f, ds in days.items():
-                en = f"session.by_session.days.{f}"
-                if not isinstance(f, str) or not _FID.fullmatch(f) or not isinstance(ds, dict) or not ds:
-                    _p(out, f"{en} must map dates to {{value, at}}", f"{en} 要把日期对到 {{value, at}}")
-                    continue
-                for d, v in ds.items():
-                    if (not _real_date(d) or not isinstance(v, dict) or set(v) - {"value", "at", "why"}
-                            or v.get("value") not in DAY_VALUES):
-                        _p(out, f"{en}.{d} must be {{value: upheld|cleared, at}}",
-                           f"{en}.{d} 要写成 {{value: upheld|cleared, at}}")
-                    else:
-                        _check_at(out, v.get("at"), f"{en}.{d}", f"{en}.{d}")
+            _p(out, f"session.by_session.{key} must map feedback ids to days",
+               f"session.by_session.{key} 要把反馈编号对到日期")
+            continue
+        for f, ds in days.items():
+            en = f"session.by_session.{key}.{f}"
+            if not isinstance(f, str) or not _FID.fullmatch(f) or not isinstance(ds, dict) or not ds:
+                _p(out, f"{en} must map dates to {{value, at}}", f"{en} 要把日期对到 {{value, at}}")
+                continue
+            for d, v in ds.items():
+                if (not _real_date(d) or not isinstance(v, dict) or set(v) - {"value", "at", "why", *extra}
+                        or not set(extra) <= set(v) or v.get("value") not in DAY_VALUES):
+                    _p(out, f"{en}.{d} must be {{value: upheld|cleared, at{''.join(', ' + x for x in extra)}}}",
+                       f"{en}.{d} 要写成 {{value: upheld|cleared, at{''.join('、' + x for x in extra)}}}")
+                else:
+                    _check_at(out, v.get("at"), f"{en}.{d}", f"{en}.{d}")
+                    for x in extra:
+                        _check_at(out, v.get(x), f"{en}.{d}.{x}", f"{en}.{d}.{x}")
     tags = mine.get("tags")
     if tags is not None:
         if (not isinstance(tags, dict) or not all(isinstance(k, str) and _FID.fullmatch(k) for k in tags)
@@ -703,8 +736,10 @@ class Value:
 def page_values(read_result: Mapping, pattern: Optional[str] = None) -> dict:
     """页面上各处的值 {一处的键: Value}:read_result 是 store.read_annotations 的结果。页面上的作答按题号对到
     `answer <题号>`(questions.answers 读出:时刻、机器取写它的那条操作,两台机器各答一次的取晚的);值是作答的取值,
-    选择题点了选项的(choice)取选项键 a / b / c。给了 pattern 只要它的题。"""
-    from path2_web.annotation.questions import answers
+    选择题点了选项的(choice)取选项键 a / b / c。他对某一天说的「还算 / 不算」(回答记录 upheld / cleared,答逐天题的
+    和在反馈面板上改判的)另对到 `days <反馈编号> <日期>`,同一天几条的取时刻晚的。给了 pattern 只要它的。"""
+    from path2_web.annotation.questions import answers, written
+    from path2_web.annotation.store import DAY_REPLIES
     out = {}
     for (pat, qid), a in answers(read_result).items():
         if pattern is not None and pat != pattern:
@@ -713,6 +748,14 @@ def page_values(read_result: Mapping, pattern: Optional[str] = None) -> dict:
         key = f"answer {qid}"
         value = a.option if a.value == "choice" and a.option else a.value
         out[key] = Value(key, value, a.at, "page", a.note, a.record, extra)
+    for r in read_result["state"].get("replies", []):
+        if r["value"] not in DAY_REPLIES or (pattern is not None and r["pattern"] != pattern):
+            continue
+        at, _machine = written(read_result["revs"]["reply"][r["id"]])
+        key = f"days {r['feedback']} {r['date']}"
+        old = out.get(key)
+        if old is None or (_instant(at), r["id"]) >= (_instant(old.at), old.record):
+            out[key] = Value(key, r["value"], at, "page", r.get("note"), r["id"])
     return out
 
 
@@ -746,6 +789,23 @@ def user_verdicts(values: Mapping) -> dict:
         d = out.setdefault(t[0], {UPHELD: [], CLEARED: []})
         d[v.value].append(t[1])
     return {f: {k: sorted(ds) for k, ds in d.items()} for f, d in sorted(out.items())}
+
+
+def skill_days(session) -> dict:
+    """skill 判的逐天 {反馈编号: {upheld: [日期], cleared: [日期]}}(日期升序),照账本 by_session.days 存的给(session 是
+    会话段原样,两种格式都行;读不了、旧格式没有的为空)。他后来在页面上改判了的那天这里照旧在:读的人让他说的先于它
+    (match.feedback_check),数「他改掉了几天」时也要它。"""
+    try:
+        days = read_session(session).by_session.get("days") or {}
+    except LedgerError:
+        return {}
+    out = {}
+    for fid, ds in sorted(days.items()):
+        d = {UPHELD: [], CLEARED: []}
+        for day, v in sorted(ds.items()):
+            d[v["value"]].append(day)
+        out[fid] = d
+    return out
 
 
 def status_inputs(session, read_result: Optional[Mapping] = None, pattern: Optional[str] = None) -> tuple:
@@ -995,7 +1055,7 @@ def _canon(session: Mapping) -> dict:
         if key == "conditions":
             sk[key] = {w: {k: c[k] for k in COND_KEYS if k in c and c[k] not in (None, [], "")}
                        for w, c in sorted(v.items())}
-        elif key == "days":
+        elif key in ("days", "overruled"):
             sk[key] = {f: {d: v[f][d] for d in sorted(v[f])} for f in sorted(v) if v[f]}
         else:
             sk[key] = {k: v[k] for k in sorted(v)}
@@ -1139,15 +1199,85 @@ def _same(a, b) -> bool:
     return _plain(a) == _plain(b)
 
 
+# ───────────────────────── 规则一:逐天值的依据 ─────────────────────────
+@dataclass(frozen=True)
+class DayEvidence:
+    """记成他说的逐天值的依据(模块说明「规则一」):messages 是他自己打的那几条消息全文(会话侧命令从对话记录里取,
+    原话要逐字落在其中一条里,总要给);question 是他在会话里答的那道逐天题(questions.read 读出的一道题;给了就由
+    题点到日子,消息不必写日子)。"""
+    question: Optional[Mapping] = None
+    messages: tuple = ()
+
+
+_DAY_TOKEN = re.compile(r"(?<!\d)(?:(?P<y>\d{4})\s*(?P<ys>[-/.年])\s*)?(?P<m>\d{1,2})\s*(?P<s>[-/.月])\s*(?P<d>\d{1,2})"
+                        r"(?:\s*[日号])?(?!\d)")
+_RANGE_SEP = re.compile(r"\s*(?:→|->|～|~|至|到|—|–)\s*")
+
+
+def _day_tokens(text: str, year: int) -> list:
+    """一段字里写着的日子:[(起点, 终点, 日期)],没写年的取 year;认不成真实日子的(如 4.58 倍)不算。只写月日时
+    「.」不认作分隔(免得把小数读成日子)。"""
+    out = []
+    for m in _DAY_TOKEN.finditer(text or ""):
+        if m.group("y") is None and m.group("s") == ".":
+            continue
+        try:
+            day = dt.date(int(m.group("y") or year), int(m.group("m")), int(m.group("d")))
+        except ValueError:
+            continue
+        out.append((m.start(), m.end(), day))
+    return out
+
+
+def names_day(text: str, day: str) -> bool:
+    """一段字点没点到 day(YYYY-MM-DD)这一天:写着这一天(带不带年都认:2025-05-08、05-08、5/8、5月8日),或落在连着写的
+    一段里(两头之间是 →、～、~、至、到、—:「05-08→05-09」「05-08～05-12」)。没写年的照 day 的年读。"""
+    d = dt.date.fromisoformat(day)
+    toks = _day_tokens(text, d.year)
+    if any(t[2] == d for t in toks):
+        return True
+    for (_a, e1, x), (s2, _b, y) in zip(toks, toks[1:]):
+        if _RANGE_SEP.fullmatch(text[e1:s2]) and x <= d <= y:
+            return True
+    return False
+
+
+def _rule_one(days: Sequence[tuple], quote: str, evidence: Optional[DayEvidence]) -> None:
+    """规则一(模块说明):days 是要记成他说的 [(反馈编号, 日期)];依据对不上 → LedgerError。"""
+    from path2_web.annotation.questions import DAY
+    from path2_web.annotation.verbatim import MIN_CHARS, squeeze
+    tail = ";他对读法或别的事的回答推不成对某几天的判断,只能记成 skill 判的(judge)"
+    named = "、".join(f"{f} {d}" for f, d in days)
+    if evidence is None or not evidence.messages:
+        raise LedgerError(f"记成他说的逐天值({named})要给依据:他说这句原话的对话记录(里面得有他打的字);他是在会话里"
+                          f"答一道逐天题的,再给那道题" + tail)
+    want = squeeze(quote)
+    hits = [m for m in evidence.messages if want and want in squeeze(m)
+            and (len(want) >= MIN_CHARS or want == squeeze(m))]
+    if not hits:
+        raise LedgerError(f"原话「{quote}」在给的他打的字里逐字找不到(或太短)" + tail)
+    q = evidence.question
+    if q is not None:
+        bad = [f"{f} {d}" for f, d in days if (q.get("type"), q.get("feedback"), q.get("date")) != (DAY, f, d)]
+        if bad:
+            what = (f"问的是 {q.get('feedback')} {q.get('date')}" if q.get("type") == DAY
+                    else f"是 {q.get('type')} 题,不是逐天题")
+            raise LedgerError(f"题 {q.get('id')} {what},撑不起 {'、'.join(bad)}" + tail)
+        return
+    miss = [f"{f} {d}" for f, d in days if not any(names_day(m, d) for m in hits)]
+    if miss:
+        raise LedgerError(f"他说这句原话的那条消息没点到 {'、'.join(miss)}" + tail)
+
+
 # ───────────────────────── 写:一处的值 ─────────────────────────
 def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, extra: Optional[Mapping] = None,
         page: Optional[Mapping] = None, question_types: Optional[Mapping] = None,
-        features: Optional[Sequence[str]] = None, mod=None) -> str:
+        features: Optional[Sequence[str]] = None, evidence: Optional[DayEvidence] = None, mod=None) -> str:
     """记他在对话里说的、只管一处的值(places 几处同一个值、同一句原话,一次写入)。at:他说这句话的时刻(缺省现在;
     开轮补记以前说的,给他说的时刻)。page:页面上各处的值(page_values),给了就在说明里写明盖掉了页面上的哪个,或页面上
     的更晚、仍以页面为准。question_types:{题号: 题型},给了就按题型核 answer 的值。features:会话判的这句话挂在哪几个
-    特征下(特征编号;模块说明「一处的值」),不给就沿用这一处原来那个值的(没有就不写)。记他说的某天时,同一天 skill
-    判的那条一并拿掉。"""
+    特征下(特征编号;模块说明「一处的值」),不给就沿用这一处原来那个值的(没有就不写)。evidence:记 days 时的依据
+    (模块说明「规则一」),对不上就一处都不写。记他说的某天时,同一天 skill 判的那条一并拿掉。"""
     doc = _open(path)
     cur = _current(doc)
     quote = _text(quote, "原话")
@@ -1163,6 +1293,9 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
         keys.append((" ".join([kind, *target]), {"value": v, "quote": quote, "at": at, **ex, **attached}))
     if not keys:
         raise LedgerError("要给至少一处")
+    said_days = [tuple(k.split(" ")[1:]) for k, _v in keys if k.startswith("days ")]
+    if said_days:
+        _rule_one(said_days, quote, evidence)
     new = copy.deepcopy(cur)
     places_now = new.setdefault("user", {}).setdefault("places", {})
     days = new.setdefault("by_session", {}).setdefault("days", {})
@@ -1188,7 +1321,8 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
             sv = days[t[0]].pop(t[1])
             if not days[t[0]]:
                 days.pop(t[0])
-            line += f";同一天 skill 判的 {sv['value']} 拿掉了(他亲口判的为准)"
+            new["by_session"].setdefault("overruled", {}).setdefault(t[0], {})[t[1]] = {**sv, "by": at}
+            line += f";同一天 skill 判的 {sv['value']} 拿掉了(他亲口判的为准;留进 overruled,数得出他改了哪天)"
         pv = (page or {}).get(key)
         if pv is not None:
             if _instant(at) >= _instant(pv.at):
@@ -1435,8 +1569,10 @@ def remove_reading(path, rid_line: str, *, mod=None) -> str:
     return _commit(doc, new, f"拿掉了 {rid_line} 的读法", mod)
 
 
-def judge(path, fid: str, days: Sequence[str], value: str, *, why: Optional[str] = None, mod=None) -> str:
-    """记 skill 判的逐天:这几天还带(upheld)/ 不带(cleared)这条反馈说的毛病。他说过的那天不判(以他为准)。"""
+def judge(path, fid: str, days: Sequence[str], value: str, *, why: Optional[str] = None,
+          page: Optional[Mapping] = None, mod=None) -> str:
+    """记 skill 判的逐天:这几天还带(upheld)/ 不带(cleared)这条反馈说的毛病。他说过的那天不判(以他为准):对话里
+    记下的(账本)和页面上点的(page 是 page_values 的结果,给了才查)都算。"""
     _ids([fid], _FID, "反馈编号")
     if value not in DAY_VALUES:
         raise LedgerError(f"只能判 upheld(还带)/ cleared(不带): {value!r}")
@@ -1444,7 +1580,8 @@ def judge(path, fid: str, days: Sequence[str], value: str, *, why: Optional[str]
         raise LedgerError(f"日期要写成 YYYY-MM-DD: {list(days)!r}")
     doc = _open(path)
     cur = _current(doc)
-    said = [d for d in days if f"days {fid} {d}" in ((cur.get("user") or {}).get("places") or {})]
+    said = [d for d in days if f"days {fid} {d}" in ((cur.get("user") or {}).get("places") or {})
+            or f"days {fid} {d}" in (page or {})]
     if said:
         raise LedgerError(f"{fid} 的 {'、'.join(said)} 他亲口判过,以他为准,不记 skill 判的")
     new = copy.deepcopy(cur)

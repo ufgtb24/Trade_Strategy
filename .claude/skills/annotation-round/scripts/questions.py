@@ -33,10 +33,11 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
     (path2_web/annotation/draft.py:出处逐字找得到、他没说过的字都标了会话加,特征定义另过格式、挂出处与定义的锁),
     不过就不摆。--transcript 是核「对话 <日期>「原话」」出处的对话记录(可给几次;这次对话的记录自动带上),
     摆下的题记着它们,写的时候再核一遍。
+  · 逐天题(day)不在这里摆:用 days.py ask(材料照标注备齐,不带推荐)。
   · --rank:要紧程度,1 最要紧(缺省 1);--round:哪一轮摆的(round 文件名去掉 .json),两轮之间摆的不带。
 - open:列这个 pattern 还没答的题(页面上摆着的就是它们),按页面上的先后。
 - answers:列这个 pattern 已答的题与现在的作答:是 / 不是(这一天 / 这一族 / 拖成的一段、别的毛病)、选了哪个选项
-  (连同选项原文)、起草题的好 / 不好、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
+  (连同选项原文)、起草题的好 / 不好、逐天题的还带 / 不带、不问了、先放着,附的话,时刻(到秒)与机器名。答「不是」的那条在页面侧栏里是一条反馈,他可能
   改过,这里读的是现在的样子。
 - --json:打印成 JSON(open 是题的数组;answers 是 [{question: 题, answer: 作答}])。
 - 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds,与页面后端同一份)、--annotation-dir
@@ -85,7 +86,7 @@ def _parser() -> argparse.ArgumentParser:
 _TYPE_NAME = {"buy": "该不该买", "reading": "读法", "supersession": "盖掉还是两句都留", "granularity": "粒度",
               "placement": "挂哪个特征", "cap": "上限那层意思", "collision": "和正样本相撞", "orphan": "没去处的反馈",
               "escalation": "连着两轮还在买", "deferral": "第二次挪出去", "fix": "修工具转的", "chat": "会话里问过没答的",
-              "draft": "起草"}
+              "draft": "起草", "day": "逐天"}
 
 
 def _head(q: dict) -> str:
@@ -105,6 +106,10 @@ def _show(q: dict) -> str:
             bits.append(f"问「{q['about']}」")
         if "text" in q:
             bits.append(f"「{q['text']}」")
+    elif q["type"] == "day":
+        a, b = q["marked"]
+        bits.append(f"问 {q['feedback']}（他标的 {a if a == b else f'{a}～{b}'}）这天还带不带毛病，不带推荐")
+        bits += [f"「{ln['body']}」" for ln in q["lines"]]
     elif q["type"] == "draft":
         bits.append(f"关于「{q['topic']}」")
         bits += [f"{'pattern' if p['target'] == 'pattern' else '特征'}「{p['name']}」{len(p['pieces'])} 处改动"
@@ -119,7 +124,7 @@ def _show(q: dict) -> str:
 
 
 _VALUE = {"yes": "是（该买）", "no": "不是（不该买）", "drop": "不问了", "later": "先放着", "choice": "选了",
-          "approve": "好（照这稿写）", "reject": "不好"}
+          "approve": "好（照这稿写）", "reject": "不好", "upheld": "还带着这个毛病（还算）", "cleared": "不带（不算）"}
 _SCOPE = {"point": "这一天", "family": "这一族", "range": "一段"}
 
 
@@ -225,6 +230,9 @@ def main(argv=None) -> int:
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
     if a.cmd == "place" and a.type == "draft":
         return _place_draft(a, cfg, rounds, Q)
+    if a.cmd == "place" and a.type == Q.DAY:
+        print("没摆：逐天题用 days.py ask 摆（原话、阶段、现象时段、特征定义照标注备齐，不带推荐）")
+        return 1
     if a.cmd == "place":
         from path2_web.config import machine_name
         q = {"type": a.type, "rank": a.rank}

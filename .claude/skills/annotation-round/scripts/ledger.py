@@ -13,7 +13,12 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
 
   他说的(user:只管一处的值、待办;都要带他的原话)
     say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--scope S] [--other] [--feature 特征]…
-                                             记一处的值。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
+        [--transcript 对话记录…] [--question 题号]
+                                             记一处的值。days 要给依据(规则一,path2_web/annotation/ledger.py 模块说明):
+                                             --transcript 他说这句话的对话记录(.jsonl,可给几个:在他自己打的字里逐字找
+                                             含原话的那条消息,要点到这几天);他是在会话里答一道逐天题的,再加 --question
+                                             那道题(问的就是这一天,消息就不必写日子);对不上就拒写,只能记成 skill 判的
+                                             (judge)。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
                                              几次;只在他的话里没有特征名、你判了挂哪时给,references/
                                              sentence-landing.md「挂哪个特征」;不给就沿用这一处原来挂的)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
                                              <node> <日期> / segment <反馈编号>[/<行号>] / counts <反馈编号> / escalation
@@ -85,6 +90,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--scope", help="answer 答 no 时:point / family / range")
     p.add_argument("--other", action="store_true", help="answer 答 no 时:不是题里说的毛病、是别的")
     p.add_argument("--feature", action="append", default=[], help="你判的这句话挂在哪个特征下(名字或编号,可给几次)")
+    p.add_argument("--transcript", action="append", default=[],
+                   help="days 的依据:他说这句话的对话记录(.jsonl,可给几次;在他打的字里找含原话的消息,没给 --question 时要点到这几天)")
+    p.add_argument("--question", help="days 的依据:他在会话里答的那道逐天题(题号 q-…,问的就是这一天;另给 --transcript)")
     p = sub.add_parser("unsay", help="拿掉一处的值")
     p.add_argument("kind")
     p.add_argument("target", nargs="+")
@@ -205,6 +213,24 @@ def _question_types(cfg, a) -> dict:
     return {q["id"]: q["type"] for q in questions.read(rounds, a.pattern).questions}
 
 
+def _day_evidence(cfg, a):
+    """say days 的依据(规则一):--transcript 里他自己打的全部消息(原话要逐字落在其中一条里;库函数核),加上 --question
+    给的那道题(他在会话里答的逐天题,轮次目录里还摆着的);没给 --transcript 时消息为空(库函数拒写并说明)。"""
+    from path2_web.annotation import ledger as L
+    from path2_web.annotation import verbatim
+    msgs = tuple(text for t in (a.transcript or ()) for _loc, text in verbatim.texts(Path(t), verbatim.WORDS))
+    question = None
+    if a.question:
+        from path2_web.annotation import questions
+        from path2_web.config import rounds_dir
+        rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
+        try:
+            question = questions.find(rounds, a.question)
+        except questions.Refused as e:
+            raise ValueError(f"找不到题 {a.question}:{e}") from None
+    return L.DayEvidence(question=question, messages=msgs)
+
+
 def _show(L, led, page) -> str:
     """show 的打印:账本现在的每一样,一行一样;他说的每一处和页面上的作答取晚的(L 是账本模块,led 是读出的账本,
     page 是页面上各处的值)。"""
@@ -281,8 +307,9 @@ def run(a, cfg: dict | None = None) -> str:
         if a.feature:
             from path2_web.annotation.ledger_legacy import find_feature
             fids = list(dict.fromkeys(find_feature(x, read["state"]["features"])["id"] for x in a.feature))
+        evidence = _day_evidence(c, a) if a.kind == "days" else None
         return L.say(path, places, a.value, a.quote, at=a.at, extra={k: v for k, v in extra.items() if v is not None},
-                     page=L.page_values(read, a.pattern), question_types=qt, features=fids, **kw)
+                     page=L.page_values(read, a.pattern), question_types=qt, features=fids, evidence=evidence, **kw)
     if a.cmd == "todo":
         if a.todo_cmd == "add":
             return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback, **kw)
@@ -315,7 +342,8 @@ def run(a, cfg: dict | None = None) -> str:
         state = _read(_cfg(a, cfg), a, a.round)["state"]
         return L.set_reading(path, rid, int(k), a.text, records=_records(state, a.pattern), **kw)
     if a.cmd == "judge":
-        return L.judge(path, a.fid, a.days, a.value, why=a.why, **kw)
+        return L.judge(path, a.fid, a.days, a.value, why=a.why, page=L.page_values(_read(_cfg(a, cfg), a), a.pattern),
+                       **kw)
     if a.cmd == "unjudge":
         return L.unjudge(path, a.fid, a.days, **kw)
     if a.cmd == "tag":

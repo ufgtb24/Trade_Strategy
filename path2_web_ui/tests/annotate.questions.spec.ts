@@ -2,13 +2,16 @@
  * 答题那一块的纯函数(src/annotate/questions.ts):哪些题还摆着、怎么排、答法的先后与推荐、答「不是」时这一天 / 这一族的
  * 范围、存不了的原因、作答存成什么(和后端 path2_web/annotation/store.py「题带出的作答」「回答记录」同一形状);
  * 选择题(票 06):选项的先后与推荐、不看图就存得了、点了选项存成 choice 回答记录、带不带图。
+ * 逐天题与改判(票 11):upheld / cleared 存成自带反馈编号与日期的回答记录;改判不算题的作答;页面上对那一天说过的
+ * 逐天题不再摆;悬停里 skill 判的两组单列。
  */
 import { describe, it, expect } from 'vitest'
 import {
-  CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, chartOf, choiceOrder, isChoice, openQuestions,
-  optionOrder, optionText, replyOf, shownRecommendation,
-  type AnswerDraft, type BuyQuestion, type ChoiceQuestion,
+  CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, chartOf, choiceOrder, dayVerdictReply, isChoice,
+  isDay, openQuestions, optionOrder, optionText, replyOf, shownRecommendation,
+  type AnswerDraft, type BuyQuestion, type ChoiceQuestion, type DayQuestion,
 } from '../src/annotate/questions'
+import { feedbackDaysLines } from '../src/render/feedbackStrip'
 import type { AnnState } from '../src/annotate/model'
 import type { EventDict, HitDict } from '../src/types'
 
@@ -155,5 +158,39 @@ describe('选择题', () => {
     const st = state({ replies: [{ id: 'r-pc-9', pattern: 'new_step', question: 'q-pc-3', value: 'choice', option: 'a' }] })
     expect(openQuestions([c('q-pc-3'), q('q-pc-1', { rank: 2 }), c('q-pc-2', { type: 'chat' })], st).map(x => x.id))
       .toEqual(['q-pc-2', 'q-pc-1'])
+  })
+})
+
+describe('逐天题与他对某一天说的(票 11)', () => {
+  const day = (id: string, extra: Partial<DayQuestion> = {}): DayQuestion => ({
+    schema: 1, id, pattern: 'new_step', type: 'day', created: '2026-12-15T10:00:00Z', machine: 'pc', rank: 5,
+    symbol: 'AAA', date: '2025-05-08', feedback: 'f-pc-92', marked: ['2025-03-18', '2025-03-25'],
+    lines: [{ body: '相对成交量不够大', nodes: ['step'] }], ...extra,
+  })
+  it('逐天题不看图、点 upheld / cleared 就存得了,存成带反馈编号与日期的回答记录', () => {
+    const d: AnswerDraft = { choice: 'upheld', option: null, scope: null, note: ' 还是不够 ' }
+    expect(answerProblems(d, null)).toEqual([])
+    expect(replyOf(day('q-pc-1'), d, 'r-pc-1')).toEqual({
+      id: 'r-pc-1', pattern: 'new_step', question: 'q-pc-1', value: 'upheld', note: '还是不够',
+      feedback: 'f-pc-92', date: '2025-05-08' })
+    expect(isDay(day('q-pc-1')) && chartOf(day('q-pc-1'))).toEqual({ symbol: 'AAA', date: '2025-05-08' })
+  })
+  it('改判是 question 为 null 的回答记录,不算哪道题的作答;他在页面上对那一天说过,那道逐天题不再摆', () => {
+    const said = dayVerdictReply('new_step', 'f-pc-92', '2025-05-08', 'cleared', 'r-pc-2')
+    expect(said).toEqual({ id: 'r-pc-2', pattern: 'new_step', question: null, value: 'cleared', feedback: 'f-pc-92',
+                           date: '2025-05-08' })
+    const st = state({ replies: [said] })
+    expect([...answeredKeys(st)]).toEqual([])
+    expect(openQuestions([day('q-pc-1'), day('q-pc-2', { date: '2025-05-09' })], st).map(x => x.id)).toEqual(['q-pc-2'])
+  })
+})
+
+describe('反馈悬停里的按天来由(票 11)', () => {
+  it('skill 判的两组单列在他说的几组后面,没有就不写;老后端没这两个键照常', () => {
+    const base = { in_range: [], upheld: ['2025-05-01'], unjudged: [], cleared: ['2025-05-02'], pos_sample: [] }
+    expect(feedbackDaysLines({ ...base, skill_upheld: ['2025-05-08'], skill_cleared: ['2025-05-09', '2025-05-12'] }))
+      .toEqual(['in_range: none', 'upheld: 2025-05-01', 'cleared: 2025-05-02', 'skill_upheld: 2025-05-08',
+                'skill_cleared: 2025-05-09, 2025-05-12'])
+    expect(feedbackDaysLines(base)).toEqual(['in_range: none', 'upheld: 2025-05-01', 'cleared: 2025-05-02'])
   })
 })

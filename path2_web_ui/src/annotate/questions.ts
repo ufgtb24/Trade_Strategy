@@ -6,7 +6,9 @@
  * 改要先问用户)。题型三类:buy(该不该买,贴着 app 的一个买点日)、选择题(CHOICE_TYPES,字段相同、type 只说来源:
  * 一句关于哪件事 topic、题干 text、两三个白话选项 options、推荐的选项键 recommendation,可贴着一张图也可不带)和
  * 起草题(draft:会话照他的原话起草的定义改动,一处或几处,每处给新句、被换掉的旧句、出处原话与会话加的字;不带图;
- * 他点 approve 才写进定义,形状见后端 path2_web/annotation/draft.py「一处(part)存成什么」)。
+ * 他点 approve 才写进定义,形状见后端 path2_web/annotation/draft.py「一处(part)存成什么」)和逐天题(day:同一次形状上
+ * 新挪出来、skill 拿他标的那天比着判不出的买点日,问这天还带不带那条反馈说的毛病;题里照标注备齐他标的那几天 marked、
+ * 他的原话 lines(每行挂的阶段 nodes、现象时段 stretch)与引到的特征定义 features;不带推荐)。
  * 回答由页面写进标注(格式见后端 store.py「题带出的作答」「回答记录」):
  * - yes / no(该不该买):一条反馈这种记录,source 为 asked、question 为题号、answer 为 pos / neg;yes 是题问的那一天
  *   (point);no 是他点的这一天(point)或这一族(family);other(题带了 about 时才有)也是 no,另带 other,必须附话;
@@ -16,17 +18,21 @@
  *   存在 note;不看当前 app 买不买,任何时候都能答;
  * - 起草题点了 approve(好,照这稿写)/ reject(不好):一条回答记录(kind reply),value 就是它,附的一句存在 note;
  *   任何时候都能答;
+ * - 逐天题点了 upheld(还带着这个毛病)/ cleared(不带):一条回答记录(kind reply),value 就是它,另带 feedback 与
+ *   date(问的那条反馈、那一天),附的一句存在 note;任何时候都能答。他在反馈面板上改判了那一天(question 为 null 的
+ *   同种记录),这道题也不再摆(他对那一天说过了);
  * - drop(不问了)/ later(先放着):一条回答记录(kind reply),附的一句存在 note;任何时候都能答;
  * - 一道题只留一个作答:标注里有这道题的作答(题带出的作答或回答记录),它就不再摆着(answeredKeys,和会话读回同一个
  *   判法,后端 questions.answers)。
  * 排法(D3,待验证):按 rank(1 最要紧)、摆题时刻、题号;前 FIRST_SCREEN 道摆开,其余折起。
- * 他没标过的买点(unannotated)的题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题都带);
- * 起草题推荐 approve、排第一。
+ * 他没标过的买点(unannotated)的题、逐天题不显示推荐;其余题带了 recommendation 的,推荐的那个答法排在第一个(选择题
+ * 都带);起草题推荐 approve、排第一。
  */
 import { buyDaysOf } from '../render/fold'
 import { referenceSpans } from './feedback'
 import {
-  OPTION_KEYS, idSeq, type AnnFeedback, type AnnReply, type AnnState, type FeedbackReference, type OptionKey,
+  OPTION_KEYS, idSeq, isDayReply, type AnnFeedback, type AnnReply, type AnnState, type DayReply, type FeedbackReference,
+  type OptionKey,
 } from './model'
 import type { EventDict, HitDict } from '../types'
 
@@ -89,19 +95,39 @@ export interface DraftQuestion extends QuestionBase {
   parts: DraftPart[]
   transcripts?: string[]
 }
-export type Question = BuyQuestion | ChoiceQuestion | DraftQuestion
+/** 逐天题的一行原话:body 是他写的字;nodes 是这一行挂的阶段(node 名);stretch 是这一行标的现象时段({start, end},
+ *  或标到买点当天的 {start, to_day: true})。 */
+export interface DayLine { body: string; nodes?: string[]; stretch?: { start: string; end?: string; to_day?: true } }
+/** 逐天题:问 symbol 这只股票 date 这天还带不带反馈 feedback 说的毛病;marked 是他标的那几天 [起, 止];lines 是他的
+ *  原话;features 是原话引到的特征与定义原文(摆题时的)。不带推荐。 */
+export interface DayQuestion extends QuestionBase {
+  type: 'day'
+  symbol: string
+  date: string
+  feedback: string
+  marked: [string, string]
+  lines: DayLine[]
+  features?: { id: string; name: string; definition: string }[]
+}
+export type Question = BuyQuestion | ChoiceQuestion | DraftQuestion | DayQuestion
 
 export const isChoice = (q: Question): q is ChoiceQuestion => (CHOICE_TYPES as readonly string[]).includes(q.type)
 export const isDraft = (q: Question): q is DraftQuestion => q.type === 'draft'
+export const isDay = (q: Question): q is DayQuestion => q.type === 'day'
 /** 题贴着的那张图;不带图的选择题、起草题为 null。 */
 export const chartOf = (q: Question): { symbol: string; date: string } | null =>
   'symbol' in q && q.symbol !== undefined && q.date !== undefined ? { symbol: q.symbol, date: q.date } : null
 
 /** 页面上的答法:yes / no / other(该不该买)、option(选择题点了一个选项,点的哪个在草稿的 option;存成回答记录的
- *  value choice)、approve / reject(起草题)、drop / later。 */
-export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'approve' | 'reject' | 'drop' | 'later'
+ *  value choice)、approve / reject(起草题)、upheld / cleared(逐天题)、drop / later。 */
+export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'approve' | 'reject' | DayReply | 'drop' | 'later'
+/** 存成回答记录(kind reply)的答法:除了该不该买的 yes / no / other(那三种存成题带出的作答),其余都是。 */
+export const isReplyChoice = (c: QuestionChoice | null): c is Exclude<QuestionChoice, 'yes' | 'no' | 'other'> =>
+  c !== null && c !== 'yes' && c !== 'no' && c !== 'other'
 /** 起草题的答法,推荐的 approve 在前。 */
 export const DRAFT_CHOICES = ['approve', 'reject'] as const
+/** 逐天题的答法(不带推荐,照这个先后)。 */
+export const DAY_CHOICES = ['upheld', 'cleared'] as const
 /** 答 no / other 时的范围。 */
 export type QuestionScope = 'point' | 'family'
 
@@ -111,21 +137,34 @@ export const FIRST_SCREEN = 5
 /** 一道题的键:pattern 加题号(题号只在一个 pattern 里唯一)。 */
 export const questionKey = (pattern: string, id: string): string => `${pattern}\u0000${id}`
 
-/** 标注里已有作答的题(题带出的作答与回答记录),键见 questionKey。说明上的「不对」(value wrong)不是题的作答。 */
+/** 标注里已有作答的题(题带出的作答与回答记录),键见 questionKey。说明上的「不对」(value wrong)、反馈面板上的改判
+ *  (question 为 null)不是题的作答。 */
 export function answeredKeys(state: AnnState | null): Set<string> {
   const out = new Set<string>()
   if (!state) return out
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) if (f.source === 'asked' && f.question) out.add(questionKey(f.pattern, f.question))
   }
-  for (const r of state.replies ?? []) if (r.value !== 'wrong') out.add(questionKey(r.pattern, r.question))
+  for (const r of state.replies ?? []) if (r.value !== 'wrong' && r.question !== null) out.add(questionKey(r.pattern, r.question))
   return out
 }
 
-/** 还摆着的题:没有作答的,按 rank、摆题时刻、题号排。 */
+/** 一条反馈的一天的键(pattern、反馈编号、日期)。 */
+export const dayKey = (pattern: string, feedback: string, date: string): string => `${pattern}\u0000${feedback}\u0000${date}`
+
+/** 他在页面上对某一天说过的还算 / 不算(回答记录 upheld / cleared,答逐天题的与改判的都算),键见 dayKey。 */
+export function saidDays(state: AnnState | null): Set<string> {
+  const out = new Set<string>()
+  for (const r of state?.replies ?? []) if (isDayReply(r) && r.feedback && r.date) out.add(dayKey(r.pattern, r.feedback, r.date))
+  return out
+}
+
+/** 还摆着的题:没有作答的(逐天题另要他没在页面上对那一天说过),按 rank、摆题时刻、题号排。 */
 export function openQuestions(questions: readonly Question[], state: AnnState | null): Question[] {
   const done = answeredKeys(state)
-  return questions.filter(q => !done.has(questionKey(q.pattern, q.id))).sort((a, b) =>
+  const said = saidDays(state)
+  return questions.filter(q => !done.has(questionKey(q.pattern, q.id))
+                               && !(isDay(q) && said.has(dayKey(q.pattern, q.feedback, q.date)))).sort((a, b) =>
     a.rank - b.rank || (a.created < b.created ? -1 : a.created > b.created ? 1 : 0)
     || idSeq(a.id) - idSeq(b.id) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 }
@@ -213,7 +252,7 @@ export type AnswerProblem = 'choice' | 'scope' | 'note' | 'not_bought' | 'no_fam
 export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): AnswerProblem[] {
   if (d.choice === null) return ['choice']
   if (d.choice === 'option') return d.option ? [] : ['choice']
-  if (d.choice === 'drop' || d.choice === 'later' || d.choice === 'approve' || d.choice === 'reject') return []
+  if (isReplyChoice(d.choice)) return []
   const out: AnswerProblem[] = []
   if (!ranges?.point) out.push('not_bought')
   if (d.choice !== 'yes') {
@@ -242,13 +281,22 @@ export function askedFeedback(q: BuyQuestion, d: AnswerDraft, ranges: BuyRanges,
   return fb
 }
 
-/** 回答记录(选择题的选项 / 起草题的 approve、reject / drop / later;条件已满足时调用)的值。 */
+/** 回答记录(选择题的选项 / 起草题的 approve、reject / 逐天题的 upheld、cleared / drop / later;条件已满足时调用)
+ *  的值。逐天题的 upheld、cleared 另带问的那条反馈与那一天。 */
 export function replyOf(q: Question, d: AnswerDraft, id: string): AnnReply {
-  const value = d.choice === 'option' ? 'choice'
-    : d.choice === 'approve' || d.choice === 'reject' || d.choice === 'drop' ? d.choice : 'later'
+  const value = d.choice === 'option' ? 'choice' : isReplyChoice(d.choice) ? d.choice : 'later'
   const r: AnnReply = { id, pattern: q.pattern, question: q.id, value }
   const note = d.note.trim()
   if (note) r.note = note
   if (value === 'choice') r.option = d.option!
+  if ((value === 'upheld' || value === 'cleared') && isDay(q)) {
+    r.feedback = q.feedback
+    r.date = q.date
+  }
   return r
+}
+
+/** 反馈面板上把 skill 判的那天改判(他说这天还算 / 不算):一条 question 为 null 的回答记录。 */
+export function dayVerdictReply(pattern: string, feedback: string, date: string, value: DayReply, id: string): AnnReply {
+  return { id, pattern, question: null, value, feedback, date }
 }

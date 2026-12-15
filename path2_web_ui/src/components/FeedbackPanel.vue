@@ -15,6 +15,23 @@
             :title="tipText(statusTip)">{{ status?.status ?? 'null' }}</span>
       <span v-if="tag" class="ann-k fb-tag" data-testid="feedback-tag" :title="tipText(tagHint(tag))">{{ tag }}</span>
     </div>
+    <div v-if="skillDays.length" class="fb-line fb-skill" data-testid="feedback-skill-days">
+      <span class="ann-k" :title="tipText(SKILL_ROW_TIP)">skill</span>
+      <span v-for="d in skillDays" :key="d.date" class="fb-skill-day" data-testid="feedback-skill-day"
+            :data-date="d.date" :data-value="d.value">
+        <span class="ann-sym">{{ d.date }}</span>
+        <span class="ann-k" :title="tipText(SKILL_VALUE_TIP[d.value])">{{ d.value }}</span>
+        <button v-for="v in DAY_CHOICES" :key="v" type="button" class="ann-btn" :data-testid="`feedback-say-${v}`"
+                :title="tipText(SAY_TIP[v])" @mousedown.prevent @click="sayDay(d.date, v)">{{ v }}</button>
+      </span>
+    </div>
+    <div v-if="lastSaid" class="fb-line" data-testid="feedback-said">
+      <span class="ann-k" :title="tipText(SAID_TIP)">said</span>
+      <span class="ann-sym">{{ lastSaid.date }}</span>
+      <span class="ann-k">{{ lastSaid.value }}</span>
+      <button type="button" class="ann-btn" data-testid="feedback-said-undo" :title="tipText(SAID_UNDO_TIP)"
+              @mousedown.prevent @click="undoSaid">undo</button>
+    </div>
     <div v-if="fb.panelPosInside" class="fb-line">
       <span class="ann-sym" data-testid="feedback-pos-inside"
             :title="tipText(POS_INSIDE_TIP)">pos sample inside</span>
@@ -126,6 +143,10 @@
  * - 改一条已有的反馈时页头下多一行 status:当前 app 在这段里还买不买(matched / unjudged / unmatched,还没取到
  *   写灰字 null,悬停写取不到的原因,取到了写按天拆开的来由,同记号悬停),接口给了会话原因标签的后面照着挂(同侧栏 feedback 页,悬停写这个取值的意思)。悬停提示
  *   有的内容面板里都有了,所以面板开着时副图不弹悬停提示(KlineChart.vue);
+ * - 状态里有 skill 判的日子(按天拆开的 skill_upheld / skill_cleared:skill 拿你标的那天比着判过、你还没亲口评的)时
+ *   多一行 skill:每天写日期与 skill 判的值,后面 upheld / cleared 两个按钮,点一下就是你对这一天说的(一条 question 为
+ *   null 的回答记录,自带反馈编号与日期,annotate/questions.ts 的 dayVerdictReply),那天从这一行挪进你说的 upheld /
+ *   cleared;刚点的那一下下面一行 said … undo 可撤回(删掉那条记录,回到 skill 判的),换一条反馈就收起;
  * - 范围里有当前 pattern 的正样本时多一行 pos sample inside(不拦);
  * - 一打开就是完整的面板,没有「先选答案」这一步。键值几行从上到下:
  *   · issues:当前 pattern 已有的旧形状 issue(几处反馈共享的同一份内容:note 与点出的 node;跨股票),最近用过的
@@ -199,7 +220,8 @@ import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
 import { useAtomPeekStore } from '../stores/atomPeek'
 import { useAtomLocateStore } from '../stores/atomLocate'
-import type { FeedbackTarget } from '../annotate/model'
+import type { DayReply, FeedbackTarget } from '../annotate/model'
+import { DAY_CHOICES, dayVerdictReply } from '../annotate/questions'
 import { feedbackStatusTip, tagHint, type IssueChoice } from '../annotate/feedback'
 import { bi, biJoin, rawTip, tipText, type Bi } from '../i18n/tipText'
 import { isDrag } from '../annotate/boxGeometry'
@@ -336,6 +358,45 @@ const status = computed(() => (p.value?.editingId ? fb.statusById[p.value.editin
 const statusTip = computed(() => feedbackStatusTip(status.value))
 /** 会话原因标签:接口给了就挂(挂不挂后端已判过) */
 const tag = computed(() => status.value?.tag ?? null)
+/** skill 判的日子(状态按天拆开的 skill_upheld / skill_cleared),按日期排 */
+const skillDays = computed(() => {
+  const d = status.value?.days
+  if (!d) return []
+  return [...(d.skill_upheld ?? []).map(date => ({ date, value: 'skill_upheld' as const })),
+          ...(d.skill_cleared ?? []).map(date => ({ date, value: 'skill_cleared' as const }))]
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+})
+const SKILL_ROW_TIP = bi('skill: days annotation-round judged by comparing them with the day you marked, which you have not judged yourself; '
+                         + 'they do not count as fixed. Click upheld or cleared to say it yourself',
+                         'skill：annotation-round 拿你标的那天比着判过、你还没亲口评的日子；它们不算改好了。点 upheld 或 cleared 就是你自己说的')
+const SKILL_VALUE_TIP = {
+  skill_upheld: bi('skill_upheld: annotation-round judged this day still has the problem you wrote',
+                   'skill_upheld：annotation-round 判这天还带着你说的毛病'),
+  skill_cleared: bi('skill_cleared: annotation-round judged this day does not have the problem you wrote',
+                    'skill_cleared：annotation-round 判这天不带你说的毛病'),
+}
+const SAY_TIP: Record<DayReply, Bi> = {
+  upheld: bi('upheld: you say this day still has the problem (it still counts against this feedback)',
+             'upheld：你说这天还带着这个毛病（还算这条 feedback 的错）'),
+  cleared: bi('cleared: you say this day does not have the problem (it does not count against this feedback)',
+              'cleared：你说这天不带这个毛病（不算这条 feedback 的错）'),
+}
+const SAID_TIP = bi('said: what you just said about this day', 'said：你刚对这一天说的')
+const SAID_UNDO_TIP = bi('undo: take it back; the day goes back to what annotation-round judged', 'undo：撤回，这天回到 annotation-round 判的')
+/** 刚在这一行点的那一下(撤回要删的那条记录);换一条反馈就收起 */
+const lastSaid = ref<{ id: string; date: string; value: DayReply } | null>(null)
+watch(() => p.value?.editingId, () => { lastSaid.value = null })
+function sayDay(date: string, value: DayReply): void {
+  const fid = p.value?.editingId
+  const pattern = ann.currentPattern
+  if (!fid || pattern === null) return
+  const id = ann.saveAnswer('reply', rid => ({ ...dayVerdictReply(pattern, fid, date, value, rid) }))
+  if (id) lastSaid.value = { id, date, value }
+}
+function undoSaid(): void {
+  if (lastSaid.value) ann.deleteAnswer('reply', lastSaid.value.id)
+  lastSaid.value = null
+}
 const spanText = computed(() => (p.value ? (p.value.start === p.value.end ? p.value.start
                                                                           : `${p.value.start} – ${p.value.end}`) : ''))
 /** 当前拓扑里有的 node(记录里留着、当前 app 已没有的 node 按钮另标) */
@@ -581,6 +642,9 @@ onBeforeUnmount(() => {
 .fb-drag button { cursor: pointer; }
 .fb-kv { grid-template-columns: 72px 1fr; }
 .fb-line { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
+/* skill 判的日子:一天一组(日期、skill 判的值、两个改判按钮),多了折行,再多在这一行里滚动(高度待验证) */
+.fb-skill { flex-wrap: wrap; max-height: 14em; overflow-y: auto; }
+.fb-skill-day { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; }
 .fb-foot { margin: 6px 0 0; }
 .fb-tag { padding: 0 4px; border: 1.5px solid v-bind(UNMAPPED_EDGE); border-radius: 3px; background: #fff; cursor: help; }
 .fb-node { display: inline-flex; align-items: center; gap: 4px; }

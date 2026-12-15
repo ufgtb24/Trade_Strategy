@@ -276,13 +276,12 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | [references/remarks.md](references/remarks.md)（读成 X 与给他看的字） | 改版中写「读成 X」与其余说明；开轮读齐输入时撤回他点了不对的；发给他的字查内部词 | 现行 |
 | [references/tool-bugs.md](references/tool-bugs.md)（工具出毛病时） | 检查不过、脚本报错、他说「这里不对」；起修的运行 | 现行；起修的运行票 17 补 |
 | [references/ledger.md](references/ledger.md) | 记账：一处的值、待办、skill 的条件与读法、原因标签 | 现行 |
-| [references/agents.md](references/agents.md) | 派事实核对、逐天判读 | 票 11、21 改 |
+| [references/agents.md](references/agents.md) | 派事实核对、逐天判读 | 逐天判读现行；事实核对票 21 改 |
 | [references/reading-feedback.md](references/reading-feedback.md)、[line-heads.md](references/line-heads.md)、[market-behavior.md](references/market-behavior.md)、[writing-app.md](references/writing-app.md)、[cutoff-chart.md](references/cutoff-chart.md) | 读他的原话、读行首、认市场行为、改 app、对着图核对 | 照留，票 22 删去说不出防什么的条款 |
 
 正文里要调、还没做出来的命令与页面，做出来之前照正文的骨架走，做出来的那张票在这里删掉它那一行：
 
 | 还没做出来的 | 票 |
 |---|---|
-| 逐天由你拿他标的那天比着判，单列显示 | 11 |
 | 起修的运行 | 17 |
 | 变了的买点、改了几处、样本结论翻转按原因拆开（命令）；事实核对改核题与说明 | 21 |

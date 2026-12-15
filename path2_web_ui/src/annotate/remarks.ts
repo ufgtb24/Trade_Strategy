@@ -63,7 +63,7 @@ export const remarkKey = (pattern: string, id: string): string => `${pattern}\u0
 export function wrongMarks(state: AnnState | null): Map<string, string> {
   const out = new Map<string, string>()
   for (const r of state?.replies ?? []) {
-    if (r.value !== 'wrong') continue
+    if (r.value !== 'wrong' || r.question === null) continue
     const k = remarkKey(r.pattern, r.question)
     if (!out.has(k)) out.set(k, r.id)
   }
