@@ -347,12 +347,32 @@ def _new_session(plan: dict, conv) -> dict:
     at = plan["trial"]["at"]
     for _bid, d in plan["places"]["trial_days"].items():
         places[f"days {d['fid']} {d['date']}"] = {"value": d["value"], "quote": d["quote"], "at": at}
-    todos = []
+    ids = _todo_ids(plan, user.get("todos") or [])
+    todos = [t for t in user.get("todos") or [] if t["id"] not in {x.get("replaces") for x in plan["todos"]}]
     for t in plan["todos"]:
-        todos.append({k: (list(t[k]) if k == "feedback" else str(t[k])) for k in
-                      ("id", "what", "quote", "when", "at", "single_task", "feedback") if t.get(k) is not None})
+        todos.append({"id": ids[t["id"]], **{k: (list(t[k]) if k == "feedback" else str(t[k])) for k in
+                      ("what", "quote", "when", "at", "single_task", "feedback") if t.get(k) is not None}})
     user["todos"] = todos
     return s
+
+
+def _todo_ids(plan: dict, existing: list) -> dict:
+    """决定表里待办的编号只是标签：带 replaces 的换掉转出来的那一条、用它的编号；其余照迁移时账本里现有的往后排，
+    按决定表的先后。返回 {标签: 实际编号}（apply 存进 applied.json 的 todo_ids，对账表照它认）。"""
+    def num(i):
+        return int(i.split("-")[1])
+    taken = {t["id"] for t in existing}
+    out, top = {}, max([num(i) for i in taken] or [0])
+    for t in plan["todos"]:
+        if t.get("replaces"):
+            if t["replaces"] not in taken:
+                raise SystemExit(f"待办 {t['id']} 要换掉的 {t['replaces']} 不在转出的账本里")
+            out[t["id"]] = t["replaces"]
+    for t in plan["todos"]:
+        if t["id"] not in out:
+            top += 1
+            out[t["id"]] = f"t-{top}"
+    return out
 
 
 def _condition_text(out: Path, where: str) -> str:
@@ -429,6 +449,7 @@ def apply(out: Path) -> None:
     from path2_web.annotation import ledger as L
     # 1. 账本整段换成新格式
     _s, _v, conv = ledger_inputs(out)
+    applied["todo_ids"] = _todo_ids(plan, (conv.session.get("user") or {}).get("todos") or [])
     print(L.write_session(_mapping(out), _new_session(plan, conv), replace_legacy=True))
     for x in plan["places"]["set"]:
         if _said_by_command(x):
@@ -552,6 +573,7 @@ def todo_done(out: Path, ids: list[str]) -> None:
     applied = json.loads((out / "applied.json").read_text(encoding="utf-8"))
     led = yaml.safe_load(_mapping(out).read_text(encoding="utf-8"))["session"]
     have = {t["id"] for t in (led.get("user") or {}).get("todos") or ()}
+    ids = [applied.get("todo_ids", {}).get(t, t) for t in ids]          # 给标签照迁移时的编号换
     for t in ids:
         if t in have:
             print(_run("ledger.py", P, "--mapping", _mapping(out), *_common(out), "todo", "rm", t).splitlines()[0])
@@ -580,6 +602,9 @@ def _dest(d: dict, applied: dict) -> str:
         return f"第二道起草题 {v}（{applied.get('draft2', '第一道写完再摆')}）"
     if k == "tell":
         return f"先告诉他 {v}"
+    if k == "todo":
+        real = applied.get("todo_ids", {}).get(v, v)
+        return f"待办：{real}" + ("" if real == v else f"（决定表里的 {v}）")
     label = {"defn": "已在定义里", "place": "一处的值", "todo": "待办", "first_round": "交给第一轮",
              "days_agent": "逐天判读", "condition": "条件（现在的值）", "reading": "读法（现在的值）",
              "superseded": "不搬·被改口盖掉", "note": "不搬·skill 注记", "dropped": "不搬", "keep": "原样留着"}[k]
@@ -593,6 +618,7 @@ def _check_landed(d: dict, session: dict, applied: dict) -> str:
     if k == "place":
         return "✓" if v in places else "✗ 没有这一处"
     if k == "todo":
+        v = applied.get("todo_ids", {}).get(v, v)
         if any(t["id"] == v for t in (session.get("user") or {}).get("todos") or []):
             return "✓"
         return "✓ 起草题写完已照办删掉" if v in applied.get("todos_done", ()) else "✗"

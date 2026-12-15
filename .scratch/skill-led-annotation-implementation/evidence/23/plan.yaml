@@ -215,8 +215,10 @@ places:
     B16: {fid: f-pc-113, date: '2025-08-05', value: cleared, quote: 不带}
     B17: {fid: f-pc-113, date: '2025-08-28', value: cleared, quote: 不带 | 但是不该买，原因是「阶跃后时间较长并且近期没有明显上涨趋势」}
 
+# 待办编号只是决定表里的标签：迁移时照账本现有的往后排（migrate.py _todo_ids），不写死
 todos:
   - id: t-1
+    replaces: t-1            # 换掉旧账本转出来的那一条（流水文字扣掉原话的残句），改成一句话
     what: 改切法：阶跃后停两天、最高价没过阶跃最高，接着猛涨创新高的几根接进阶跃，阶跃收在最高点（只限 GOVX 2022-07-25～08-01 这一种）
     quote: 记成下一轮直接做
     when: next
