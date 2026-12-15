@@ -51,7 +51,7 @@ import yaml
 import path2_apps.bo_only.dag_spec as bo_only
 import path2_apps.new_step.dag_spec as new_step
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import before_asking, plan_marks, revision, store
+from path2_web.annotation import before_asking, plan_marks, revision, round_step, store
 from path2_web.annotation import round_checks as rc
 from path2_web.annotation import ledger_legacy as L
 from path2_web.annotation.ledger import before_path, snapshot_problem
@@ -1674,7 +1674,7 @@ def test_cut_only_round_plan_passes_plan_and_finish(env):
     L.append_condition(_mp(), "第 2 轮实施", where="bo.cut", head="from_choice", date="2026-12-12")
     out = rc.finish("p", R, **kw)
     assert out.ok, out.problems
-    assert _open(env).conclusion.startswith("新开一轮：先看你没标过的股票")       # 实施了:下一轮是普通的一轮
+    assert _open(env).conclusion.startswith("新开一轮：先记开轮")       # 实施了:下一轮是普通的一轮
 
 
 def test_finish_refuses_without_draft(fin):
@@ -2423,8 +2423,9 @@ def test_opening_rule11_new_round(env):
     env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
     R = _round(env, "2026-11-18-1.json", report=NEW)
     op = _open(env)
-    assert op.conclusion.startswith("新开一轮：先看你没标过的股票(pool_sample.py p;这一版还没抽)")
-    assert op.conclusion.endswith("2026-11-18-2.json)") and R.is_file()
+    assert op.conclusion == ("新开一轮：先记开轮(round_step.py opened p),办待合的工具修改、记下对话里还没记的话,再定格"
+                             f"(freeze.py p {env.round('p/2026-11-18-2.json')});定格后挑图时看你没标过的股票"
+                             "(pool_sample.py p;这一版还没抽)") and R.is_file()
 
 
 def test_opening_pending_cut_change_opens_a_cut_only_round(env):
@@ -2436,18 +2437,18 @@ def test_opening_pending_cut_change_opens_a_cut_only_round(env):
         {"where": "bo.todo", "from": ["s-pc-1"], "state": "pending 2026-11-18 待办"},
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "from_choice 2026-11-18 切法题：用户定为改切法；2026-11-19 第 4 轮实施"}]})
     _round(env, "2026-11-18-1.json", report=NEW)
-    assert _open(env).conclusion.startswith("新开一轮：先看你没标过的股票")
+    assert _open(env).conclusion.startswith("新开一轮：先记开轮")
     env.write_mapping(session={"conditions": [
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "pending 2026-11-18 切法题：用户定为改切法，下一轮只改切法"}]})
     noted = {"where": "bo.cut", "from": ["s-pc-1"], "state": "noted 2026-11-18 两轮之间用户定：「这一段算到 01-13」"}
     env.write_mapping(session={"conditions": [noted]})                    # 口头给某一处的切法记 noted:不锁
-    assert _open(env).conclusion.startswith("新开一轮：先看你没标过的股票")
+    assert _open(env).conclusion.startswith("新开一轮：先记开轮")
     env.write_mapping(session={"conditions": [
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "pending 2026-11-18 切法题：用户定为改切法，下一轮只改切法"}]})
     op = _open(env)
-    assert op.conclusion == ("新开一轮（只改切法）：不看没标过的股票,直接定格(freeze.py p "
-                             f"{env.round('p/2026-11-18-2.json')} --single-task cut),照 SKILL.md「只做一件事的一轮」只改切法"
-                             "(清单开头写 <!-- @only cut -->)")
+    assert op.conclusion == ("新开一轮（只改切法）：先记开轮(round_step.py opened p),办待合的工具修改、记下对话里还没记的话,"
+                             f"再定格(freeze.py p {env.round('p/2026-11-18-2.json')} --single-task cut),不挑图,"
+                             "照 SKILL.md「只做一件事的一轮」只改切法(清单开头写 <!-- @only cut -->)")
     assert "账本里有待实施的改切法：bo.cut" in op.basis
 
 
@@ -2511,8 +2512,12 @@ def frozen(env):
 
 
 def test_resume_done(frozen):
-    rc.report_path(frozen.R).write_text(NEW, encoding="utf-8")
-    assert _resume(frozen.env, frozen.R).conclusion.startswith("这一轮已经走完")
+    """交还了(新流程的交还记录,或旧流程的改版报告)就不续跑;只看在不在,不读内容。"""
+    rc.report_path(frozen.R).write_text("坏的报告", encoding="utf-8")
+    assert _resume(frozen.env, frozen.R).conclusion.startswith("这一轮已经交还（2026-11-18-1.report.md 已存下）")
+    rc.report_path(frozen.R).unlink()
+    frozen.R.with_name("2026-11-18-1.handback.md").write_text("改了 1 处。\n", encoding="utf-8")
+    assert _resume(frozen.env, frozen.R).conclusion.startswith("这一轮已经交还（2026-11-18-1.handback.md 已存下）")
 
 
 def test_resume_row1_unreadable_mapping(frozen):
@@ -2521,13 +2526,14 @@ def test_resume_row1_unreadable_mapping(frozen):
 
 
 def test_resume_row2_unregistered(frozen, tmp_path):
+    """app 没注册上:还没到改版(app 没动过)停下告诉用户、不是这一轮改坏的;改版中是这一轮改到一半,修到能导入。"""
     reg = _registry({}, errors={"bo_only": "SyntaxError: x"})
     disk = {"bo_only": (_mp(), "p")}
     assert _resume(frozen.env, frozen.R, reg, disk).conclusion.startswith("停下告诉用户：目录 bo_only 的 app 没注册上")
-    _write_plan(frozen.R, _plan(sec2=OPEN_Q))           # 清单写了、题还没问完:app 还没动过,不是这一轮改坏的
+    round_step.record(frozen.R, round_step.ASKED, machine="pc")
     assert _resume(frozen.env, frozen.R, reg, disk).conclusion.startswith("停下告诉用户：目录 bo_only 的 app 没注册上")
-    _write_plan(frozen.R, _plan())
-    assert _resume(frozen.env, frozen.R, reg, disk).conclusion.startswith("从第 5 步续跑：app 是这一轮改到一半")
+    round_step.record(frozen.R, round_step.ANSWERED, machine="pc")
+    assert _resume(frozen.env, frozen.R, reg, disk).conclusion.startswith("续跑第 4 步（改版中）：app 是这一轮改到一半")
 
 
 def test_resume_row3_pattern_line(frozen):
@@ -2536,26 +2542,41 @@ def test_resume_row3_pattern_line(frozen):
     assert _resume(frozen.env, frozen.R, _registry({})).conclusion.startswith("停下告诉用户：定格时的 app bo_only 现在找不到了")
 
 
+NO_APP = ";定格时还没有 app,第一版 app 还没建"
+
+
 def test_resume_row4_no_app_yet(env):
+    """定格时还没有 app 的一轮:照记的步续跑,末尾说 app 建了没有;改版之前就建出来了点出来。"""
     _save(env, _sample("s-pc-1", "AAA", D[10]))
     R = env.round("p/2026-11-18-1.json")
     revision.start_round("p", R, no_app=True, cfg=env.cfg, registry=_registry({}))
-    assert _resume(env, R, _registry({})).conclusion == "从第 2 步续跑：定格时还没有 app、app 还没建"
-    _write_plan(R, _plan(sec2=OPEN_Q))
-    assert _resume(env, R, _registry({})).conclusion.startswith("从第 4 步续跑：处理清单写好了,第二段还有 1 条")
-    for f in before_asking.factcheck_files(R):
-        f.unlink()
-    _write_plan(R, _plan(sec1="1. 建 app\n<!-- @covers 1: s-pc-1 -->"), sidecars=False)
-    assert _resume(env, R, _registry({})).conclusion.startswith("从第 3 步末尾续跑：")   # 核对没做:先补
-    _write_plan(R, _plan())
-    assert _resume(env, R, _registry({})).conclusion.startswith("从第 5 步续跑：定格时还没有 app")
+    c = _resume(env, R, _registry({})).conclusion
+    assert c.startswith("续跑第 2 步（出题中）：已定格") and c.endswith(NO_APP)
+    round_step.record(R, round_step.ASKED, machine="pc")
+    c = _resume(env, R, _registry({})).conclusion
+    assert c.startswith("停在第 3 步（答题）：") and c.endswith(NO_APP)
     env.write_mapping()                                   # 第一版 app 建好了,快照还没写
     assert _resume(env, R).conclusion.startswith("先补写快照：ledger.py p snapshot ")
     env.write_mapping(session={"snapshot": json.loads(R.read_text(encoding="utf-8"))["snapshot"]})
-    assert _resume(env, R).conclusion == "从第 6 步续跑：第一版 app 已经建出来"
-    _write_plan(R, _plan(sec2=OPEN_Q))                   # 第一版建出来了、题还没问完:回第 4 步
+    assert _resume(env, R).conclusion.endswith(";注意:还没到改版,第一版 app 却已经建出来了,先弄清是谁建的")
+    round_step.record(R, round_step.ANSWERED, machine="pc")
     c = _resume(env, R).conclusion
-    assert c.startswith("从第 4 步续跑：") and c.endswith(";第一版 app 已经建出来,先把题问完,再对照清单看 app 建得对不对")
+    assert c.startswith("续跑第 4 步（改版中）：从读回回答接着改") and \
+        c.endswith(";第一版 app 已经建出来,对照答了的题、他放的样本和说的定义看建得对不对")
+
+
+def test_freeze_clears_the_opening_mark(env):
+    """记了开轮、还没定格:开头判断照旧给新开的做法,依据多一行;定格写下 round 文件后开轮记号去掉、仍是第 2 步。"""
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    rounds = env.round("x").parent
+    round_step.mark_opened(rounds, "p", machine="pc")
+    op = _open(env)
+    assert op.conclusion.startswith("新开一轮：先记开轮(round_step.py opened p)")
+    assert any(b.startswith("开轮已记(") and b.endswith("合过的修改、记过的话不重做") for b in op.basis)
+    _round(env, "2026-11-18-1.json")
+    assert not (rounds / "p" / round_step.OPENED_FILE).exists()
+    assert round_step.status(rounds, "p") == round_step.Status(step=2, round="2026-11-18-1")
 
 
 def test_resume_session_and_snapshot(frozen):
@@ -2566,49 +2587,76 @@ def test_resume_session_and_snapshot(frozen):
     assert op.conclusion.startswith("先补写快照") and "--save-before" not in op.conclusion   # 原样已存
     before_path(frozen.R).unlink()
     assert _resume(frozen.env, frozen.R).conclusion.endswith("--save-before,再重跑本命令")
+    round_step.record(frozen.R, round_step.ANSWERED, machine="pc")       # 改版中:mapping 可能已动过,不存原样
+    assert _resume(frozen.env, frozen.R).conclusion.endswith(f"snapshot {frozen.R},再重跑本命令")
 
 
-OPEN_Q = "1. 一题\n<!-- @covers 1: f-pc-1 -->\n2. 二题\n<!-- @covers 2: f-pc-2 -->\n<!-- @defer 2: 题数满了 -->"
+def _junk_plan(R: Path) -> None:
+    """处理清单与报告草稿写成读不出的样子:开头判断与续跑不读它们,结论不该变。"""
+    plan_marks.plan_path(R).write_text("# 清单\n<!-- @covers 1: 坏 -->\n<!-- @defer x -->\n", encoding="utf-8")
+    rc.draft_path(R).write_text("{坏", encoding="utf-8")
 
 
-def test_resume_fingerprint_rows(frozen):
-    assert _resume(frozen.env, frozen.R).conclusion == "从第 2 步续跑：app 没改过、还没有处理清单,题要重新问"
-    _write_plan(frozen.R, _plan(sec2=OPEN_Q))           # 清单出题前就写好了:第 1 题没答也没 @defer
-    c = _resume(frozen.env, frozen.R).conclusion
-    assert c.startswith("从第 4 步续跑：处理清单写好了,第二段还有 1 条既没回答也没写延到下一轮(第 1 条)")
-    assert "先把清单重发给他" in c and "补进 @days,不再问" in c
-    assert f"重发之前先跑 check.py plan {frozen.R} --before-answers" in c    # 断在核对途中:先过出题前的检查再重发
-    _write_plan(frozen.R, _plan(sec2=OPEN_Q + "\n<!-- @defer 1: 用户说下次 -->"))
-    assert _resume(frozen.env, frozen.R).conclusion == "从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改"
-    _write_plan(frozen.R, _plan())                       # 第二段为空:没有要问的,同样算答完
-    assert _resume(frozen.env, frozen.R).conclusion == "从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改"
-    # 第二段全部延期、第一段的事实核对没做:不因「没题可问」跳过核对,回第 3 步末尾补
-    for f in before_asking.factcheck_files(frozen.R):
-        f.unlink()
-    _write_plan(frozen.R, _plan(sec1="1. 改一处\n<!-- @covers 1: f-pc-1 -->",
-                                sec2="2. 二题\n<!-- @covers 2: f-pc-2 -->\n<!-- @defer 2: 题数满了 -->"), sidecars=False)
-    op = _resume(frozen.env, frozen.R)
-    assert op.conclusion.startswith("从第 3 步末尾续跑：题都答了(或第二段全部延到下一轮),但出题前那次事实核对")
-    assert f"跑 check.py plan {frozen.R} --before-answers 通过再往第 5 步走" in op.conclusion
-    assert any("清单第 1 条没有事实核对结果" in b for b in op.basis)
-    _factcheck_ok(frozen.R)
-    c = _resume(frozen.env, frozen.R).conclusion                  # 没有题、第一段有内容:清单要他回过「好」
-    assert c.startswith("从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改;这一轮没有题,清单要他回过「好」或异议才往下")
-    assert c.endswith("先把清单作收尾消息重发、等他回话")
-    _write_plan(frozen.R, _plan(sec1="1. 改一处\n<!-- @covers 1: f-pc-1 -->",
-                                sec2="2. 二题\n<!-- @covers 2: f-pc-2 -->\n<!-- @answer 2: f-pc-2 => 选了 -->"))
-    assert _resume(frozen.env, frozen.R).conclusion == "从第 5 步续跑：app 没改过、题都答了,照 .plan.md 改"   # 问过题
-    _write_plan(frozen.R, _plan())
-    _write_plan(frozen.R, _plan(sec2="1. 一题 <!-- @covers 1: f-pc-1 -->"))     # 标记写错:先修清单,不崩
-    assert _resume(frozen.env, frozen.R).conclusion.startswith("先修 ") and "标记有错" in \
-        _resume(frozen.env, frozen.R).conclusion
-    _write_plan(frozen.R, _plan())
-    frozen.env.app.ver = "bbbbbbbbbbbbbbbb"
-    assert _resume(frozen.env, frozen.R).conclusion.startswith("从第 6 步续跑：app 已经改过")
-    _write_plan(frozen.R, _plan(sec2=OPEN_Q))           # 指纹变了、题还没问完:回第 4 步
-    c = _resume(frozen.env, frozen.R).conclusion
-    assert c.startswith("从第 4 步续跑：处理清单写好了,第二段还有 1 条") and \
-        c.endswith(";app 已经改过（指纹变了），先把题问完，再对照清单看 app 改得对不对")
+def test_resume_follows_recorded_step(frozen):
+    """照记的步续跑:定格了没记过 → 第 2 步出题中(带这一轮已摆几道);asked → 停在第 3 步答题(带还有几道没答);
+    answered → 第 4 步改版中(带 app 改没改过);revised → 第 4 步末尾,跑交还前的检查;还没到改版 app 却改过了点出来。
+    处理清单、报告草稿写坏了也不影响。"""
+    from path2_web.annotation import questions as Q
+    env, R = frozen.env, frozen.R
+    _junk_plan(R)
+    op = _resume(env, R)
+    assert op.conclusion == (f"续跑第 2 步（出题中）：已定格,从读齐输入接着挑图、出题(这一轮已摆 0 道,摆过的不重摆;还没摆的"
+                             f"摆之前先过事实核对);题摆好、开轮那条消息发出后记 round_step.py asked {R}")
+    assert "这一轮的记号:还没记过(第 2 步,共 4 步)" in op.basis
+    rounds = R.parent.parent
+    Q.place(rounds, "p", {"symbol": "AAA", "date": D[10], "unannotated": False, "round": R.stem}, machine="pc")
+    Q.place(rounds, "p", {"symbol": "AAA", "date": D[11], "unannotated": False}, machine="pc")     # 两轮之间摆的
+    assert "(这一轮已摆 1 道," in _resume(env, R).conclusion
+    env.app.ver = "bbbbbbbbbbbbbbbb"
+    assert _resume(env, R).conclusion.endswith(";注意:还没到改版,app 却已经改过(指纹变了),先弄清是谁改的")
+    env.app.ver = json.loads(R.read_text(encoding="utf-8"))["app_ver"]
+    round_step.record(R, round_step.ASKED, machine="pc")
+    op = _resume(env, R)
+    assert op.conclusion == ("停在第 3 步（答题）：题已摆好,这个 pattern 还有 2 道没答;没有要你做的,等他说「答完了」「先改吧」,"
+                             f"再记 round_step.py answered {R}")
+    assert "答题那一块:这个 pattern 还摆着 2 道没答;这一轮摆过 1 道" in op.basis
+    round_step.record(R, round_step.ANSWERED, machine="pc")
+    c = _resume(env, R).conclusion
+    assert c.startswith("续跑第 4 步（改版中）：从读回回答接着改") and c.endswith(";app 还没改过(指纹没变)")
+    env.app.ver = "bbbbbbbbbbbbbbbb"
+    assert _resume(env, R).conclusion.endswith(";app 已经改过(指纹变了)")
+    round_step.record(R, round_step.REVISED, machine="pc")
+    assert _resume(env, R).conclusion.startswith(f"续跑第 4 步末尾（改版中）：app 已改完、账已记,跑交还前的检查(check.py handback {R})")
+
+
+def test_opening_follows_recorded_step(frozen):
+    """开头判断(验收):没有开着的轮 → 新开;定格了、题没摆完 → 续跑出题;题摆好等他答 → 停在答题;改版做到一半 →
+    续跑改版;交还过 → 新开。处理清单、报告草稿写坏了也不影响(不读它们)。"""
+    env, R = frozen.env, frozen.R
+    _junk_plan(R)
+    assert _open(env).conclusion.startswith(f"续跑 {R}——续跑第 2 步（出题中）")
+    round_step.record(R, round_step.ASKED, machine="pc")
+    assert _open(env).conclusion.startswith(f"续跑 {R}——停在第 3 步（答题）")
+    round_step.record(R, round_step.ANSWERED, machine="pc")
+    assert _open(env).conclusion.startswith(f"续跑 {R}——续跑第 4 步（改版中）")
+    R.with_name(R.stem + round_step.HANDBACK_SUFFIX).write_text("改了 1 处。\n", encoding="utf-8")
+    op = _open(env)
+    assert op.conclusion.startswith("新开一轮：") and f"freeze.py p {env.round('p/2026-11-18-2.json')})" in op.conclusion
+    assert "各轮:2026-11-18-1" in op.basis
+
+
+def test_opening_without_rounds_opens_and_carries_tool_fix_line(env, tmp_path):
+    """没有开着的轮 → 新开;给了仓库根时判断依据第一行是两轮之间待合的工具修改(读不出也只写一行原因,不拦)。"""
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    assert _open(env).conclusion.startswith("新开一轮：")
+    op = rc.opening(None, cfg=env.cfg, registry=_registry({"bo_only": bo_only}), rounds_dir=env.round("x").parent,
+                    disk={}, today="2026-11-18", repo=tmp_path / "not-a-repo")
+    assert op.conclusion.startswith("新开一轮：") and op.basis[0].startswith("工具修改:读不出(RuntimeError")
+    repo = Path(__file__).resolve().parents[2]
+    op = rc.opening(None, cfg=env.cfg, registry=_registry({"bo_only": bo_only}), rounds_dir=env.round("x").parent,
+                    disk={}, today="2026-11-18", repo=repo)
+    assert op.basis[0] == "工具修改:没有等撤的;没有等他回话的说明;还在修 0 条"
 
 
 # ───────────────────────── 命令行外壳 ─────────────────────────
@@ -2689,7 +2737,7 @@ def test_round_state_cli_prints_conclusion(env, monkeypatch, capsys):
     monkeypatch.setattr(cli, "overview", lambda *a, **k: "总览\n")
     assert cli.main(["--rounds-dir", str(env.round("x").parent)]) == 0
     out = capsys.readouterr().out
-    assert "\n判断依据：\n- 标注里只有一个 pattern:p\n" in out and "\n结论：新开一轮：" in out
+    assert "\n判断依据：\n- 工具修改:" in out and "\n- 标注里只有一个 pattern:p\n" in out and "\n结论：新开一轮：" in out
     assert out.rstrip().endswith(cli.REREAD)
     assert cli.main([str(env.round("nope.json"))]) == 1
     assert capsys.readouterr().out.startswith("读不出：round 文件不存在")

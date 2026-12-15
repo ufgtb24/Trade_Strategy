@@ -21,6 +21,9 @@
   遗留题、按组的升级计数、出局清单与处理清单的核对(含一行一行写的记录与切法记录的 K1～K3)、自查、走完(含报告里
   切法记录与现象时段几节的 K4、K5;全部通过才把报告草稿存成 .report.md)。会话经
   annotation-round skill 的 round_state.py、check.py 调它;摘要(round_digest)的遗留题、升级两节也出自它。
+- round_step:一轮走到四步里的哪一步(定格进第 2 步,会话记出题完、答题完、改版完,交还回到第 1 步),也是「开着的轮」
+  唯一的认法(合工具修改、挪出去、定格、开头判断都照它)。会话经 annotation-round skill 的 round_step.py 记步,页头
+  「下一步」一格经 GET /progress 读。
 - tool_bugs:毛病记录——标注工具本身的毛病,所有 pattern 共用一份,放在主目录轮次目录里随 Syncthing 同步;三种来源
   (他说的、挪出这一轮的、找毛病代理找出来的,后者过凭据关)、状态、「已生效」按分支上带编号的提交认。命令行外壳是
   annotation-round skill 的 tool_bug.py。

@@ -1,4 +1,5 @@
-"""一条命令定格(annotation-round 第 1 步):做的事全在 path2_web/annotation/ledger.py 的 freeze_round,这里只是外壳。
+"""一条命令定格(annotation-round 第 2 步出题中里的开轮:round 文件在,这一轮就开着、进了第 2 步,见
+path2_web/annotation/round_step.py):做的事全在 path2_web/annotation/ledger.py 的 freeze_round,这里只是外壳。
 
     uv run python .claude/skills/annotation-round/scripts/freeze.py <P> <R>            # 有 app
     uv run python .claude/skills/annotation-round/scripts/freeze.py <P> <R> --no-app   # 开头判断说还没有 app 时

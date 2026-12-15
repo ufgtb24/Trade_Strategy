@@ -24,7 +24,7 @@
 
 挪一处(move)
 --------------
-- 这一轮要开着:round 文件在、还没交还(没有 <R>.handback.md,旧流程没有 <R>.report.md)。
+- 这一轮要开着:round 文件在、还没交还(开着的轮的认法在 path2_web/annotation/round_step.py)。
 - 这一轮已挪过同一处:不重记,旁注不在就补上。续跑重做这一步不会变成「第二次」。
 - 第二次:这一处在这一轮 round 文件的 backlog.carried 里(上一轮挪出去、这一轮回来要做的),或上一轮它已经改成问他
   (上一轮有它带 deferral 的那条,不挪第三次)——不挪、不贴,记一条改成问他的毛病(这一次又出的毛病,修的人要知道
@@ -40,7 +40,8 @@
 只在这一轮确实交不出东西时才行,否则就是放行(跳过交还前的检查,下一轮定格又把基准换掉,漏的就再也找不回):
 round 文件不在(定格失败);或现在的 app 在这一轮每只股票上都跑崩(改过的 app 处处跑崩)。app 在哪只股票上还跑得起来
 的拒——剩下没有可问的也一样:照常走完交还前的检查(挪出去的那几处不拦),交还那几句里说一句。
-- 记一条 place 为整轮的毛病;round 文件在时,把告诉他的那一句(查过内部词,pattern 名与 node 名放过)存成
+- 记一条 place 为整轮的毛病;round 文件不在(定格没做成)时去掉开轮记号(round_step.py),页头回到第 1 步;
+  round 文件在时,把告诉他的那一句(查过内部词,pattern 名与 node 名放过)存成
   <R>.handback.md:这一轮就此交还,「开着的轮」(定格到交还)照它认——一轮一直开着,修好的工具改动就合不进来
   (SKILL 红线 11)。
 - 整轮不算「第二次」、不贴旁注、不计进「几处挪到下一轮」;下一轮开轮把这一轮挪出去的、这一轮列回来却没做的都接着
@@ -54,11 +55,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Iterable, Mapping, Optional
 
-from path2_web.annotation import internal_words, tool_bugs
+from path2_web.annotation import internal_words, round_step, tool_bugs
 from path2_web.annotation import remarks as RA
 
 WHOLE_ROUND = "整轮"
-HANDBACK_SUFFIX = ".handback.md"          # 交还那几句(backlog.HANDBACK_SUFFIX 引这里的)
+HANDBACK_SUFFIX = round_step.HANDBACK_SUFFIX   # 交还那几句(backlog.HANDBACK_SUFFIX 引这里的)
 _ID = re.compile(r"[fqs]-[A-Za-z0-9]+-[1-9]\d*")
 _CHART = re.compile(r"(\S+) (\d{4}-\d{2}-\d{2})")
 _PIN_OF_ID = {"f": "feedback", "q": "question", "s": "sample"}
@@ -246,6 +247,8 @@ def end_early(round_path, problem: Problem, *, say: str, machine: str, allowed: 
     if R.exists():
         saved = R.with_name(R.stem + HANDBACK_SUFFIX)
         saved.write_text(say.rstrip("\n") + "\n", encoding="utf-8")
+    else:
+        round_step.clear_opened(R.parent)    # 定格没做成:记过的开轮就此作罢,页头回到第 1 步
     return Ended(bug=bug, saved=saved)
 
 
@@ -285,9 +288,10 @@ def _open_round(round_path) -> tuple[Path, str, dict]:
         rnd = load_round(R, R.parent.name)
     except CheckError as e:
         raise Refused([f"{e}:挪出去要在开着的一轮里(定格之后、交还之前)"]) from None
-    for suffix, what in ((HANDBACK_SUFFIX, "交还那几句"), (".report.md", "改版报告")):
-        if R.with_name(R.stem + suffix).exists():
-            raise Refused([f"这一轮已经交还({what} {R.stem + suffix} 已存下):交还之后不再挪,下一轮照常做"])
+    done = round_step.closing(R)
+    if done is not None:
+        what = "交还那几句" if done.name.endswith(HANDBACK_SUFFIX) else "改版报告"
+        raise Refused([f"这一轮已经交还({what} {done.name} 已存下):交还之后不再挪,下一轮照常做"])
     return R, R.parent.name, rnd
 
 

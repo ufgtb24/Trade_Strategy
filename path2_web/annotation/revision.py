@@ -21,7 +21,8 @@ round 文件
 ----------
 放 `outputs/annotation_rounds/<pattern 名>/<YYYY-MM-DD>-<n>.json`(`outputs/` 不入库;n 是当天第几轮,从 1 起)。
 不放会话的 scratchpad:那里按会话隔离,会话断了新会话找不到,「中途断掉接着做」就落空。改版报告在会话记完账之后
-由会话存成同名的 `.report.md`;**有 round 文件、没有同名报告 = 这一轮没走完**,新会话接着做、不再定格。
+由会话存成同名的 `.report.md`;**有 round 文件、还没交还(同名的交还记录 .handback.md 与报告都没有,认法在
+path2_web/annotation/round_step.py)= 这一轮没走完**,新会话接着做、不再定格。
 `outputs/` 各 worktree 不共用,一轮要在同一个工作目录里走完。
 大小:有行首或切法记录的股票另存各 node 的全部事件(下面「对照的口径」),这样的股票在 round 文件里要大好几倍
 (没成买点的候选每天都有,大头在这里);outputs/ 不入库。
@@ -35,7 +36,7 @@ path2_web/annotation/code_version.py)。这个键可能没有(定格的调用方
 - 一轮只调一次 start_round。新快照写进 mapping 之后再调,它会把这份新快照当成「上一轮」,这一轮用户改的标注
   就从报告里漏掉了(app 若已改过,存下的也不是旧版买点)。会话中途断掉时,mapping 里的新快照和 round 文件
   都还在,直接接着做后面几步;为此 round 文件已存在时 start_round 拒绝覆盖,同一个目录里这个 pattern 还有
-  没走完的一轮(有 round 文件、没有同名 .report.md)时换个文件名也拒绝。
+  没走完的一轮(有 round 文件、还没交还)时换个文件名也拒绝。
 - 把有 app 的 pattern 当成「还没有 app」去定格,旧版买点就没存下、补不回。所以没有 app 的定格必须显式传
   no_app=True,并且分不清有没有 app 时(见 _ensure_no_app)照样拒绝。
 - 本模块不写 mapping.yaml、不写标注、不存报告:只打印要写的 YAML、返回 Markdown,写入由会话做。读标注只经
@@ -148,7 +149,7 @@ from urllib.parse import quote, urlencode
 import yaml
 
 from path2_web import mapping as mapping_mod
-from path2_web.annotation import day_cells, feature_checks, heads, match, plan_marks, standardized
+from path2_web.annotation import day_cells, feature_checks, heads, match, plan_marks, round_step, standardized
 from path2_web.annotation import questions as annotation_questions
 from path2_web.annotation.changes import pattern_changes, renamed_old
 from path2_web.annotation.cut_check import check_cut
@@ -231,7 +232,8 @@ def _unregistered_mapping_files(registry) -> list[tuple[str, Path]]:
 
 
 def _unfinished_rounds(folder: Path, pattern: str) -> list[str]:
-    """folder 里这个 pattern 没走完的 round 文件名:是 start_round 写的、pattern 相同、没有同名的 .report.md。"""
+    """folder 里这个 pattern 没走完的 round 文件名:是 start_round 写的、pattern 相同、还没交还(交还记录与旧流程的
+    .report.md 都没有;认法同开着的轮,path2_web/annotation/round_step.py 的 closing)。"""
     out = []
     for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
         try:
@@ -239,7 +241,7 @@ def _unfinished_rounds(folder: Path, pattern: str) -> list[str]:
         except (OSError, ValueError):
             continue
         if isinstance(rnd, dict) and rnd.get("format") in ROUND_FORMATS and rnd.get("pattern") == pattern \
-                and not f.with_name(f.stem + ".report.md").exists():
+                and round_step.closing(f) is None:
             out.append(f.name)
     return out
 
@@ -356,7 +358,7 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     backlog 键(开轮的积压数,path2_web/annotation/backlog.py 的 opening;定格脚本给),不给就没有这个键。
 
     下面几种情形一律 ValueError、不写 round 文件(都是定格错了补不回的):
-    - out_path 所在目录里,这个 pattern 还有没走完的一轮(有 round 文件、没有同名 .report.md):接着那一轮做;
+    - out_path 所在目录里,这个 pattern 还有没走完的一轮(有 round 文件、还没交还,_unfinished_rounds):接着那一轮做;
     - 没有 app 的 pattern,标注里又没有它的任何东西(没有样本、反馈,也不在 pattern 表里):多半是名字敲错了
       (有 app 的不查:用户把样本全挪走也是正常的一轮);
     - 没有哪个已注册 app 的 mapping 写这个 pattern,而调用方没传 no_app=True:可能是 pattern 改过名、mapping
@@ -372,7 +374,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
        轮次目录里这个 pattern 还摆着的题贴着的股票(path2_web/annotation/questions.py),当前 app 逐只跑出买点;
        新快照时有行首或切法记录的股票另取各个 node 的事件(模块说明「对照的口径」);
     4. 写 round 文件 {format, pattern, app_id, app_ver, prev, snapshot, buys: {股票: AppBuys}, unavailable:
-       {读不到行情的股票: 原因}, code_version, backlog?},打印要写进 mapping 的新快照 YAML。
+       {读不到行情的股票: 原因}, code_version, backlog?},去掉同目录里的开轮记号(round_step.clear_opened),打印要写进
+       mapping 的新快照 YAML。
     返回写进 round 文件的那个字典。
 
     这个 pattern 还没有 app(没有哪个 mapping 写它)时照常定格:不跑买点,round 文件里 app_id、app_ver、prev 为
@@ -389,8 +392,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
             "(再定格一次,这一轮用户改的标注就从报告里漏掉了):直接用它接着改 app、出报告")
     unfinished = _unfinished_rounds(out.parent, pattern)
     if unfinished:
-        raise ValueError(f"pattern {pattern!r} 还有没走完的一轮({', '.join(unfinished)} 没有同名的 .report.md):"
-                         "不要再定格,接着那一轮做完(出报告、记账、存报告)再开新的一轮")
+        raise ValueError(f"pattern {pattern!r} 还有没走完的一轮({', '.join(unfinished)} 还没交还):"
+                         "不要再定格,接着那一轮做完、交还,再开新的一轮")
     found = _find_mapping(pattern, registry)
     if found is None:
         _ensure_no_app(pattern, registry)
@@ -431,6 +434,7 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     out.parent.mkdir(parents=True, exist_ok=True)
     with open(out, "x", encoding="utf-8") as f:
         f.write(json.dumps(rnd, ensure_ascii=False, indent=1) + "\n")
+    round_step.clear_opened(out.parent)      # 开轮记号到此为止:round 文件在,这一轮就开着(round_step 模块说明)
 
     if m is None:
         print(f"# round 文件: {out}(这个 pattern 还没有 app,没跑买点)")
