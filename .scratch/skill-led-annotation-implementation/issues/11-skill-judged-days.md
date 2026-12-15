@@ -1,7 +1,8 @@
 # skill 判逐天：拿他标的那天比着判、单列显示、他能改判
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 parallel-tickets ticket-11 @ worktree impl/11-skill-judged-days
 Blocked by: 05, 08
 
 ## Purpose
