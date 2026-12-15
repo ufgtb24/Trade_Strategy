@@ -56,6 +56,7 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
+# check: verdict
 def _target(state: dict, key: str, new: bool):
     """(要改的特征或 None, 名字);认法同 path2_web/annotation/draft.py 的 resolve。"""
     from path2_web.annotation import draft
@@ -113,6 +114,7 @@ def _item_changes_line(state: dict, fid: str | None, old: str, new: str) -> str 
             + ("：第三次起照 between-rounds.md 第 5 节回头看释义" if n >= 3 else ""))
 
 
+# check: verdict
 def run(a, cfg: dict | None = None) -> None:
     """预览或写入;拒写抛 Refused。"""
     from path2_web.annotation import draft

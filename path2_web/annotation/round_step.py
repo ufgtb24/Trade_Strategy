@@ -98,6 +98,7 @@ class Status:
     unreadable: Optional[tuple[str, str]] = None
     several: tuple = ()
 
+    # check: verdict
     @property
     def problems_bi(self) -> list[dict]:
         """要让人看见的问题,每条一个 {en, zh}(页面悬停用两版,会话用中文)。"""
@@ -111,6 +112,7 @@ class Status:
                           f"记录 {f} 读不出（{why}），按没记过算"))
         return out
 
+    # check: verdict
     @property
     def problems(self) -> list[str]:
         return [p["zh"] for p in self.problems_bi]
@@ -284,6 +286,7 @@ def _write(p: Path, doc: Mapping) -> None:
     os.replace(tmp, p)
 
 
+# check: verdict
 def mark_opened(rounds_dir: Path, pattern: str, *, machine: str, now: Optional[dt.datetime] = None) -> Optional[dict]:
     """记开轮(他在会话里说开轮、开头判断给出新开之后):返回写下的记号;已经记过为 None(什么也不做)。
     这个 pattern 有开着的轮、pattern 名不合格、已有的记号读不出 → Refused;机器名不合格 → ValueError。"""
@@ -313,6 +316,7 @@ def clear_opened(pattern_dir: Path) -> bool:
     return True
 
 
+# check: verdict
 def record(round_path, mark: str, *, machine: str, now: Optional[dt.datetime] = None) -> Optional[dict]:
     """记一轮的记号(只给会话侧命令用)。返回记下的那一项;已经记到这一个为 None(什么也不做)。
     round 文件不在、不是定格写的、不在 <轮次目录>/<pattern>/ 下、已交还,记号名不认识,往回记,记号文件读不出 → Refused;

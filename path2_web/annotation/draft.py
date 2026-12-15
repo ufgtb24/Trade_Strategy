@@ -86,6 +86,7 @@ class Target:
     feature: Optional[str] = None
 
 
+# check: verdict
 def resolve(state: Mapping, kind: str, key: str, *, new: bool = False) -> Target:
     """按名字(特征也可以给编号)认出要改的定义;new 为真时 key 是要新建的特征名。认不出 → Refused。"""
     if kind == PATTERN:
@@ -261,6 +262,7 @@ def _quotes_of(sources: Sequence[str]) -> list[str]:
     return [q for raw in sources for q in (FW.parse_source(raw).quotes if FW.parse_source(raw) else ())]
 
 
+# check: verdict
 def _pattern_problems(part: Mapping, state: Mapping, *, ledger, history, transcripts) -> list[str]:
     """pattern 定义那一处的规则二(模块说明)。"""
     text, base = part["definition"], part["base"]
@@ -297,6 +299,7 @@ def unmarked_entries(base: str, text: str) -> list[str]:
     return out
 
 
+# check: verdict
 def _feature_problems(part: Mapping, state: Mapping, *, ledger, history, transcripts) -> list[str]:
     """特征定义那一处的规则二:check_definition 的全部核对,加 unmarked_entries(模块说明)。"""
     text, base = part["definition"], part["base"]
@@ -304,6 +307,7 @@ def _feature_problems(part: Mapping, state: Mapping, *, ledger, history, transcr
     return [*rep.format, *rep.attached, *rep.quotes, *rep.lock, *unmarked_entries(base, text)]
 
 
+# check: verdict
 def problems(part: Mapping, state: Mapping, *, history: Optional[Mapping] = None, ledger=None,
              transcripts: Sequence[Path] = ()) -> list[str]:
     """一处的规则二核对(模块说明):通过为 [],否则每个问题一句。state 是 read_annotations 的 state,history 是同一次
@@ -313,6 +317,7 @@ def problems(part: Mapping, state: Mapping, *, history: Optional[Mapping] = None
     return _feature_problems(part, state, ledger=ledger, history=history, transcripts=transcripts)
 
 
+# check: verdict
 def build_part(state: Mapping, target: Target, text: str, *, sources: Sequence[str] = (),
                added: Sequence[str] = ()) -> dict:
     """照现在的标注起草一处:base 取这个定义现在的全文,pieces 由 base 和 text 算出。sources、added 只给 pattern 定义
@@ -336,6 +341,7 @@ def part_target(part: Mapping) -> Target:
     return Target(part["target"], part["name"], part.get("feature"))
 
 
+# check: verdict
 def ledger_of(mapping_args: Sequence[str] = ()):
     """按 pattern 名给账本(mapping 会话段原样)的函数(feature_write.LedgerOf,核「账本 …」出处用:读成现在的值由
     feature_write 做)。mapping_args 是几条「<pattern>=<mapping 文件>」(试跑用);没给的 pattern 按注册表找写了它的
@@ -410,6 +416,7 @@ def _written(q: Mapping, part: Mapping, state: Mapping) -> bool:
     return False
 
 
+# check: verdict
 def write_problems(q: Mapping, part: Mapping, read_result: Mapping, *, ledger=None,
                    transcripts: Sequence[Path] = (), others_only: bool = False) -> list[str]:
     """照起草题 q 写 part 之前的核对(模块说明「写的时候」):通过为 [],否则每个问题一句。read_result 是

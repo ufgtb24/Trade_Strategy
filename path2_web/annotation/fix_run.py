@@ -381,6 +381,7 @@ def worktree_path(main: Path, name: str) -> Path:
     return Path(main) / ".claude" / "worktrees" / name
 
 
+# check: verdict
 def _prepare(plan: Plan, rec: dict, local: Path) -> None:
     """准备修的 worktree(模块说明「一次运行」第 2 步),把 worktree、工作分支、修的分支起点记进 rec;不起 → Stop。"""
     main, real = Path(plan.main), Path(plan.annotation_dir)
@@ -418,6 +419,7 @@ def _skill_missing(plan: Plan) -> Optional[str]:
     return None
 
 
+# check: verdict
 def _checkout(main: Path, wt: Path, branch: str, base_sha: str, local: Path) -> None:
     """修的 worktree 检出修的分支:已有就接着用(上一次没提交的改动先存一份再丢掉),没有就建。"""
     listed = {p.resolve(): b for p, b in _worktrees(main).items()}
@@ -454,6 +456,7 @@ def _worktrees(main: Path) -> dict:
     return out
 
 
+# check: verdict
 def _provision(main: Path, wt: Path, annotation_rel: str, local: Path) -> None:
     """照修的 worktree 里的 .worktree-prep 补齐(link / require / run);标注目录那一项跳过(另拷副本)。"""
     prep_file = wt / ".worktree-prep"
@@ -515,6 +518,7 @@ def compare(before: dict, after: dict) -> tuple[list[str], list[str]]:
     return changed, missing
 
 
+# check: verdict
 def copy_annotations(real: Path, dsts: Iterable[Path]) -> dict[str, str]:
     """照真标注的批次清单拷进各个目标(目标原来的东西先拿掉:软链只删链接,目录整个删),拷完逐个核指纹。
     返回清单。目标就是真标注、拷的时候真标注里的批次变了 → Stop。"""
@@ -828,6 +832,7 @@ def _queue(rounds: Path, plan: Plan) -> Optional[str]:
 
 # ---------------------------------------------------------------- 小工具
 
+# check: none — git 命令失败时停,不是规矩
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
     r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
     if check and r.returncode:

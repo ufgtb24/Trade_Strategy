@@ -152,6 +152,7 @@ def _show_answer(q: dict, a) -> str:
     return out
 
 
+# check: verdict
 def _draft_parts(spec: dict, state: dict) -> list[dict]:
     """--draft 那份 YAML 里的各处,照现在的标注起草(draft.build_part);写法不对 → draft.Refused。"""
     from path2_web.annotation import draft
@@ -171,6 +172,7 @@ def _draft_parts(spec: dict, state: dict) -> list[dict]:
     return out
 
 
+# check: verdict
 def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
     """摆一道起草题:各处先过规则二,过了才摆(模块说明 place 的 --type draft)。"""
     import yaml

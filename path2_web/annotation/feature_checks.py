@@ -984,6 +984,7 @@ class ExamResult:
     problems: list = field(default_factory=list)
 
 
+# check: verdict
 def exam(definition: Definition, fid: str, m: Mapping, run: Runner, *, open_days: int = OPEN_DAYS) -> ExamResult:
     """在一个 app 上跑这个特征的例图考题(口径见模块说明「例图考题的口径」)。"""
     used, skipped = deciders(fid, m)

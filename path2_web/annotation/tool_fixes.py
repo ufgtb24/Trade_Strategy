@@ -175,6 +175,7 @@ def open_rounds(rounds_dir: Path) -> list[str]:
     return [f"{f.parent.name}/{f.name}" for f in round_step.open_rounds(rounds_dir)]
 
 
+# check: verdict
 def _refuse_if_open(rounds_dir: Path, what: str) -> None:
     rounds = open_rounds(rounds_dir)
     if rounds:
@@ -441,6 +442,7 @@ def status_line(repo: Path, rounds_dir: Path) -> str:
 
 # ---------------------------------------------------------------- 他回话之后:合
 
+# check: verdict
 def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Optional[dt.datetime] = None) -> Outcome:
     """他对说明 brief_id 回了话之后(不要的已 decline、对话里答了的题已 answer):把说明里列过、现在仍 fixed、还没生效
     的逐条合进来,没答的第三档摆成题,这份说明记成说过了。开着的轮、检出的分支变了、暂存区不空、要碰的文件不干净 → Refused,
@@ -507,6 +509,7 @@ def _pick(repo: Path, shas: list[str]) -> Optional[str]:
 
 # ---------------------------------------------------------------- 撤
 
+# check: verdict
 def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None, *, machine: str) -> Outcome:
     """撤他说不对的:bug_ids 给了就撤这几条(每条要生效着、已记成 declined),不给就撤全部「declined、生效」的。
     开着的轮、暂存区不空、要碰的文件不干净 → Refused,什么也不动;撤不掉的那条退回、报原因,其余照撤。"""
@@ -561,6 +564,7 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
 
 # ---------------------------------------------------------------- 记他的话
 
+# check: verdict
 def decline(repo: Path, rounds_dir: Path, bug_id: str, said: str, *, machine: str) -> str:
     """他说「这条不要」(还没合)或「这条不对」(已生效):记成 declined,说明里带他的原话。返回给会话的一句:还没合的
     以后不合;生效着的下一次没有开着的轮时撤(revert)。"""
@@ -576,6 +580,7 @@ def decline(repo: Path, rounds_dir: Path, bug_id: str, said: str, *, machine: st
             else f"记下:{bug_id} 他说不要,不合")
 
 
+# check: verdict
 def answer(rounds_dir: Path, bug_id: str, do: bool, said: str, *, machine: str) -> str:
     """他在对话里答了第三档的题:做 → 记回 recorded(修的模块下一次照做),先不做 → declined;都带他的原话。"""
     if not (said or "").strip():
@@ -683,6 +688,7 @@ def _write_brief(rounds_dir: Path, machine: str, now: Optional[dt.datetime], **f
     raise RuntimeError("连着 1000 个编号都被占了")
 
 
+# check: verdict
 def _brief_path(rounds_dir: Path, brief_id: str) -> Path:
     if not _BRIEF_RE.fullmatch(brief_id or ""):
         raise Refused([f"不是说明编号:{brief_id!r}"])
@@ -692,6 +698,7 @@ def _brief_path(rounds_dir: Path, brief_id: str) -> Path:
 _BRIEF_KEYS = ("schema", "id", "machine", "created", "pattern", "branch", "items", "tainted", "text", "replied")
 
 
+# check: verdict
 def _load_brief(path: Path) -> dict:
     try:
         rec = json.loads(path.read_text(encoding="utf-8"))
@@ -734,6 +741,7 @@ def _head(repo: Path) -> str:
     return _git(repo, "rev-parse", "HEAD").stdout.strip()
 
 
+# check: verdict
 def _branch(repo: Path) -> str:
     """主目录检出的分支;分离头指针 → Refused。"""
     b = tool_bugs.checked_out_branch(repo)
@@ -742,6 +750,7 @@ def _branch(repo: Path) -> str:
     return b
 
 
+# check: verdict
 def _refuse_if_unsafe(repo: Path, shas: list[str]) -> None:
     """合、撤之前查(模块说明):做到一半的操作、暂存区、要碰的文件。不过 → Refused。"""
     _branch(repo)

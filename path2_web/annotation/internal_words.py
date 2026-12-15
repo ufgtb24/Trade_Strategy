@@ -89,6 +89,7 @@ class Hit:
     kind: str
 
 
+# check: form
 def find(text: str, allowed: Iterable[str] = frozenset(), *, root: Optional[Path] = None) -> list[Hit]:
     """text 里的内部词(模块说明「算内部词的」),按出现先后、同一个词只报一次;词表里的词与 allowed 放过。"""
     ok = glossary_words(Path(root) if root is not None else repo_path(".")) | set(allowed)

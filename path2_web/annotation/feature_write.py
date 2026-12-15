@@ -202,6 +202,7 @@ def _said_on(loc: verbatim.Location) -> Optional[str]:
         return None
 
 
+# check: verdict
 def _conversation_problems(head: str, src: Source, transcripts: Sequence[Path]) -> list[str]:
     """对话出处:每段原话在对话记录里他打的字中逐字找得到,且有一处是 src.date 那天说的。"""
     out = []
@@ -226,6 +227,7 @@ def _ledger_quotes(session, date: str) -> list[str]:
 _RECORD_WORD = {FEEDBACK: "反馈", SAMPLE: "样本", REPLY: "回答记录"}
 
 
+# check: verdict
 def _quote_problems(part: str, raw: str, src: Optional[Source], *, records: dict, old_text: Optional[str],
                     ledger: Optional[LedgerOf], features: list, history: Optional[Mapping],
                     transcripts: Sequence[Path]) -> list[str]:
@@ -266,6 +268,7 @@ def _quote_problems(part: str, raw: str, src: Optional[Source], *, records: dict
 
 # ───────────────────────── 核对 ─────────────────────────
 
+# check: verdict
 def _format_problems(new: Definition) -> list[str]:
     """格式:非空、四段写法、每一行都认得出、有释义。"""
     if not new.text.strip():
@@ -282,6 +285,7 @@ _PROBLEM_TEXT = {"stray": "不是这一段该有的行", "orphan": "前面没有
                  "duplicate": "这一段里编号重复", "example": "例图要写成「股票 起～止」"}
 
 
+# check: verdict
 def _attached_problems(new: Definition) -> list[str]:
     """K7:释义、条目、口径都挂了出处;每条「会话加」的字在那一条的措辞里。"""
     out = []
@@ -301,6 +305,7 @@ def _examples_by_key(d: Definition) -> dict:
     return {(e.counts, e.symbol, e.start, e.end): (f"例图（{e.side}） {e.symbol} {e.start}", e) for e in d.examples}
 
 
+# check: verdict
 def _lock_problems(old: Definition, new: Definition) -> list[str]:
     """上一版是四段写法时:同一编号不改字、新编号取最大号之后、留下的那几条出处不少。条目与口径的键是
     (段次序、编号、口径编号),口径编号 0 表示条目本身(同 diff_definitions)。"""
@@ -367,6 +372,7 @@ def check_definition(new_text: str, old_text: Optional[str], state: Mapping, led
     return rep
 
 
+# check: verdict
 def source_problems(part: str, raw: str, state: Mapping, *, old_text: Optional[str], ledger: Optional[LedgerOf],
                     history: Optional[Mapping], transcripts: Sequence[Path]) -> list[str]:
     """一条出处(「出处：」后面的字 raw)在所指处逐字找不找得到:找得到为 [],否则每个问题一句(以 part 打头说是哪一条

@@ -125,6 +125,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
     return 0
 
 
+# check: verdict
 def _list(a, tb, rounds: Path) -> int:
     """list:按 --open / --status / --place 筛,读不出的文件在末尾逐个报出。"""
     r = tb.read(rounds)
@@ -144,6 +145,7 @@ def _list(a, tb, rounds: Path) -> int:
     return 0
 
 
+# check: verdict
 def _find_quote(a, tb) -> int:
     """find-quote:逐段核引文、报位置,不写任何东西;有一段找不到就以 1 退出。"""
     from path2_web.annotation import verbatim

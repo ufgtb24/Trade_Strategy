@@ -642,6 +642,7 @@ def _parse_batch(path: Path, machine: str, ts: str, seq: int) -> _Batch:
     return _Batch(path.name[:-len(".json")], machine, ts, seq, doc["data_fingerprint"], tuple(doc["ops"]), drafted)
 
 
+# check: verdict
 def _drafted_problems(mark, ops) -> list[str]:
     """批次顶层的会话代写标记 {question: 题号} 与这一批的形状(模块说明「会话代写的批次」)。"""
     if not isinstance(mark, dict) or set(mark) != {"question"} or not isinstance(mark["question"], str) \
@@ -711,6 +712,7 @@ def _legacy_drafted(cfg: dict) -> frozenset:
     return frozenset(names)
 
 
+# check: verdict
 def _drafted_shape_problems(ops) -> list[str]:
     """会话代写的批次的形状(模块说明「会话代写的批次」):恰好一条操作,改一个 pattern 或特征,value 不为 null。"""
     if len(ops) != 1:
@@ -918,6 +920,7 @@ class FixRunRefused(PermissionError):
     """修的运行要写真标注,写之前拒(什么也没写)。"""
 
 
+# check: verdict
 def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None, drafted: str | None = None) -> str:
     """校验一批操作 [{kind, id, base, value}],通过就在标注目录里新写一个批次文件,返回它的文件名。
 
@@ -953,6 +956,7 @@ def append_batch(cfg: dict, ops, *, now: dt.datetime | None = None, drafted: str
     return name
 
 
+# check: verdict
 def _refuse_real_annotations(adir: Path) -> None:
     """带着修的运行的标记时,要写的目录(解析相对路径与软链后)就是真标注或在它里面 → FixRunRefused。不带标记什么也不做。"""
     real = os.environ.get(FIX_RUN_ENV)
@@ -1311,6 +1315,7 @@ def _write_new(path: Path, text: str) -> None:
 
 # ---------------------------------------------------------------- 形状校验
 
+# check: verdict
 def _op_problems(op: dict) -> list[str]:
     """一条操作的 kind / id / base / value 是否合格,返回问题描述(合格为空)。不看现有标注。"""
     kind, oid, base, value = op["kind"], op["id"], op["base"], op["value"]
@@ -1330,6 +1335,7 @@ def _op_problems(op: dict) -> list[str]:
     return out
 
 
+# check: verdict
 def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
     """一个对象的值是否合格:键齐全、没有多余的键、各字段类型与取值。返回问题描述(合格为空)。"""
     required, optional = _VALUE_KEYS[kind]
@@ -1430,6 +1436,7 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
     return out
 
 
+# check: verdict
 def _feedback_problems(v: dict, bad) -> None:
     """反馈(和盲看标记)的字段取值(模块说明「反馈」),不合格经 bad 报问题。只看这一条记录本身。"""
     _check_symbol(v["symbol"], bad)
@@ -1516,6 +1523,7 @@ def _feedback_problems(v: dict, bad) -> None:
             bad(f"盲看标记 answer 为 {answer} 时 note 不能为空")
 
 
+# check: verdict
 def _asked_problems(v: dict, has_note: bool, bad) -> None:
     """题带出的作答(source 为 asked)自己的规则(模块说明「题带出的作答」):必有题号 question 与 answer(pos / neg);
     答 pos 的只是一天(point),只可附一句 note;答 neg 的照反馈一样能挂行首、一行一行写、共享;other 只存 true、
@@ -1544,6 +1552,7 @@ def _asked_problems(v: dict, has_note: bool, bad) -> None:
             bad("答「不是这个毛病、是别的」时必须附一句写是什么")
 
 
+# check: verdict
 def _reference_problems(ref, bad) -> None:
     """反馈的 reference 的形状:{node: 非空字符串, spans: 非空的 [[start, end], …],每段 start ≤ end ≤ 训练段末日}。"""
     if not isinstance(ref, dict) or set(ref) != {"node", "spans"}:
@@ -1612,12 +1621,14 @@ def lines_nodes(lines: list[dict]) -> list[str]:
     return out
 
 
+# check: verdict
 def _derived_note_problem(v: dict, bad) -> None:
     """带 lines 的记录:note(不带时当空串)必须等于由 lines 派生的(lines_note)。"""
     if v.get("note", "") != lines_note(v["lines"]):
         bad(f"note 应等于各行原话依次连起来(行与行之间换行),由 lines 算出是 {lines_note(v['lines'])!r}")
 
 
+# check: verdict
 def _key_problem(obj: dict, keys: tuple, where: str) -> str | None:
     """一个对象的键:keys 是(必填键, 可选键);缺了必填的或多出别的键时返回问题描述,否则 None。"""
     required, optional = keys
@@ -1626,6 +1637,7 @@ def _key_problem(obj: dict, keys: tuple, where: str) -> str | None:
     return f"{where}: 缺少 {missing},多出 {extra}" if missing or extra else None
 
 
+# check: verdict
 def _lines_problems(lines, bad, *, allow_exit: bool, allow_stretch: bool = False, allow_issue: bool = False,
                     key: str = "lines", line_keys: tuple = _LINE_KEYS) -> bool:
     """lines 的形状(模块说明「一行一行的原话」),不合格经 bad 报问题;合格返回 True(这时才能派生 note、nodes)。
@@ -1675,6 +1687,7 @@ def _lines_problems(lines, bad, *, allow_exit: bool, allow_stretch: bool = False
     return ok
 
 
+# check: verdict
 def _body_problems(body, where: str, bad, *, allow_exit: bool) -> None:
     """一行原话:元素只有三种——非空字串(不含换行)、原子 {atom: 非空字串}、行里的退出 {exit: 非空字串,
     prior?: "atom"}(字都不含换行;allow_exit 为假时没有退出);相邻两个字串应并成一个。可以是空数组(一行可以
@@ -1710,6 +1723,7 @@ def _one_line(s) -> bool:
     return _nonempty(s) and "\n" not in s and "\r" not in s
 
 
+# check: verdict
 def _block_problems(block, where: str, bad) -> None:
     """行首挂的一个 node:{node, seen, ver, ref?, show?, seen_from?}(模块说明「一行一行的原话」)。"""
     if not isinstance(block, dict):
@@ -1732,6 +1746,7 @@ def _block_problems(block, where: str, bad) -> None:
         bad(f"{where}的 seen_from 应为 {' / '.join(SEEN_FROM)} 之一,实为 {block['seen_from']!r}")
 
 
+# check: verdict
 def _stretch_problems(st, where: str, bad) -> None:
     """现象时段:{start, end}(start ≤ end),或 {start, to_day: true}(终点到当天);日期不晚于训练段末日。"""
     if not isinstance(st, dict) or set(st) not in ({"start", "end"}, {"start", "to_day"}):
@@ -1747,6 +1762,7 @@ def _stretch_problems(st, where: str, bad) -> None:
 
 # ---------------------------------------------------------------- 退出、自动匹配开关、pattern 定义里的引用
 
+# check: verdict
 def _definition_lines_problems(v: dict, bad) -> None:
     """pattern 的 definition_lines(模块说明「退出、自动匹配开关、pattern 定义里的引用」):非空的 [{body}],body 有
     原子与行里的退出;至少一处原子或退出;definition 必须在,且等于各行的字依次连起来(lines_note)。"""
@@ -1760,6 +1776,7 @@ def _definition_lines_problems(v: dict, bad) -> None:
         bad(f"definition 应等于 definition_lines 各行的字依次连起来(行与行之间换行),由它算出是 {derived!r}")
 
 
+# check: verdict
 def _note_exits_problems(v: dict, bad, *, blind: bool) -> None:
     """反馈、样本的 note_exits(文字之外的退出,对 note):只给盲看标记(blind)和不带 lines 的记录;必有 note;
     清单本身照 _exit_items_problems。"""
@@ -1770,6 +1787,7 @@ def _note_exits_problems(v: dict, bad, *, blind: bool) -> None:
     _exit_items_problems(v["note_exits"], "note_exits", bad)
 
 
+# check: verdict
 def _exit_items_problems(items, key: str, bad) -> None:
     """一张文字之外的退出清单:非空数组,每项 {line, line_nth, text, nth} 不重复;line 是一行的全部字(不含 \\n),
     line_nth 是不小于 0 的整数,text 是退出的字(非空、不含换行),nth 是不小于 0 的整数,且 text 在 line 里至少出现
@@ -1926,6 +1944,7 @@ def cut_span(v: dict) -> tuple[str, str] | None:
     return v.get("start", hull[0]), v.get("end", hull[1])
 
 
+# check: verdict
 def _cut_problems(v: dict, bad) -> None:
     """切法记录的字段取值(模块说明「切法记录」),不合格经 bad 报问题。只看这一条记录本身;身份(相交的第二份)
     在保存时对照现有标注查(_cut_duplicates)。"""

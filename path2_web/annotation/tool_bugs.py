@@ -141,6 +141,7 @@ def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str],
                       cost=cost, category=category)
 
 
+# check: verdict
 def record_moved_out(rounds_dir: Path, *, rnd: str, step: str, place: str, reason: str, machine: str,
                      quotes: Iterable[str] = (), errors: Iterable[str] = (), cost: str | None = None,
                      category: str | None = None, now: dt.datetime | None = None, moved: bool = True,
@@ -168,6 +169,7 @@ def record_counted(rounds_dir: Path, *, rnd: str, step: str, place: str, text: s
                       place=place, cost=cost, category=category)
 
 
+# check: verdict
 def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterable[Path], cost: str, machine: str,
                  quotes: Iterable[str] = (), errors: Iterable[str] = (), category: str | None = None,
                  now: dt.datetime | None = None) -> dict:
@@ -192,6 +194,7 @@ def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterab
                       cost=cost, category=category)
 
 
+# check: verdict
 def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
            summary: str | None = None, tier: str | None = None, category: str | None = None,
            now: dt.datetime | None = None) -> dict:
@@ -225,6 +228,7 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
 
 # ---------------------------------------------------------------- 读
 
+# check: none — 列出读不出的毛病记录文件,不是规矩
 def read(rounds_dir: Path) -> Reading:
     """读全部条目;目录不存在就是一条也没有。"""
     out = Reading()
@@ -336,6 +340,7 @@ def _quotes(quotes: Iterable[str], errors: Iterable[str]) -> list[dict]:
             + [{"kind": verbatim.ERROR, "text": e} for e in errors])
 
 
+# check: verdict
 def _require(**fields) -> None:
     """必填的几项缺了 → Refused(全部原因一起报)。"""
     reasons = _missing(**fields)
@@ -394,12 +399,14 @@ def _replace(path: Path, entry: dict) -> None:
     os.replace(tmp, path)
 
 
+# check: verdict
 def _path(rounds_dir: Path, bug_id: str) -> Path:
     if not _ID_RE.fullmatch(bug_id or ""):
         raise Refused([f"不是毛病编号:{bug_id!r}"])
     return bug_dir(rounds_dir) / f"{bug_id}{SUFFIX}"
 
 
+# check: verdict
 def _load(path: Path) -> dict:
     """读一条并核形状。不存在、不是 JSON、形状不对、格式版本比这份代码新 → Refused。"""
     try:
@@ -414,6 +421,7 @@ def _load(path: Path) -> dict:
     return entry
 
 
+# check: verdict
 def _shape_problems(e, stem: str) -> list[str]:
     """一条读出来的 JSON 哪里不合格式(stem 是文件名去掉扩展名);空列表即合格。格式版本比代码新时只报这一条。"""
     if not isinstance(e, dict):
