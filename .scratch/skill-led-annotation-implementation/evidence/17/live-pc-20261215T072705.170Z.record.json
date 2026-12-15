@@ -1,0 +1,38 @@
+{
+ "schema": 1,
+ "id": "pc-20261215T072705.170Z",
+ "machine": "pc",
+ "pid": 3334447,
+ "started": "2026-12-15T07:27:05.403+00:00",
+ "finished": "2026-12-15T07:27:55.437+00:00",
+ "status": "done",
+ "reason": "",
+ "transcripts": [],
+ "took": [],
+ "carried": [],
+ "carried_by": null,
+ "local": "/home/yu/PycharmProjects/Trade_Strategy/outputs/annotation_fix_runs/pc-20261215T072705.170Z",
+ "worktree": "/home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t17-probe",
+ "branch": "t17-probe-fix",
+ "base": "t17-probe-base 16aab67ee5",
+ "tip_before": "1907c7acf57952ac2088b4ed885dcc2f1c3ac74b",
+ "commits": [],
+ "note": null,
+ "tainted": null,
+ "exit_code": 0,
+ "init": {
+  "browser_tools": [],
+  "tools": 25,
+  "mcp_servers": [],
+  "permission_mode": "bypassPermissions",
+  "cwd": "/home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t17-probe"
+ },
+ "result": {
+  "subtype": "success",
+  "is_error": false,
+  "num_turns": 16,
+  "denials": 3,
+  "cost_usd": 0.6908278
+ },
+ "claude_pid": 3334489
+}
