@@ -24,3 +24,9 @@
 - 4、5：改了。
 - 缺的那条测试：补了（带 deferral 的修不了单列、开头对）。
 - 票 16 完成记录：调度会话定了不改已关的票文件，改在票 20 的 Comments 里写一句这次改了什么。
+
+## 测试（25dbffcb，调度分支 3b4d270a 已在其中）
+
+- `tests/path2_web/test_annotation_tool_fixes.py`：26 条通过（含新写的 `test_moved_out_records_are_said_by_what_he_saw`）。
+- 全量（`run_suite.py run`）：`collected=2920 ran=2920 complete=true`，`final: known=5 ok=213`；known 都是清单里早登记的旧失败。
+- 页面测试挑选（`select_tests.py --manifest .test-suite-e2e --run`，挑中全部 61 个单元）：`complete=true`，`final: known=1 ok=60`；known 是清单里已登记的 `e2e-miss-detection-walkthrough`（缺共用数据）。
