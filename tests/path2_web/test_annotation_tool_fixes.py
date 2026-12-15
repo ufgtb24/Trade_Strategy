@@ -89,7 +89,8 @@ class World:
                                quotes=[kw.get("quote", f"这里不对 {self.n}")], machine="pc", now=now)
         elif source == tb.MOVED_OUT:
             e = tb.record_moved_out(self.rounds, rnd="new_step/2026-12-11-1", step="出题中", place=f"q-pc-{self.n}",
-                                    reason="检查判错", errors=["判成毛病还在"], machine="pc", now=now)
+                                    reason="检查判错", errors=["判成毛病还在"], machine="pc", now=now,
+                                    moved=kw.get("moved", True), deferral=kw.get("deferral", False))
         elif source == tb.COUNTED:
             e = tb.record_counted(self.rounds, rnd="new_step/2026-12-11-1", step="开轮", place=f"计数 {self.n}",
                                   text="没答的题连着两轮涨", machine="pc", now=now)
@@ -619,3 +620,18 @@ def test_fixes_touching_neighbouring_lines_merge_and_revert_in_commit_order(w):
     assert sorted(out.done) == sorted([first, second]) and out.failed == []
     assert (w.repo / "skill.md").read_text(encoding="utf-8") == "第一行\n第二行\n第三行\n"
     assert w.effective() == set()
+
+
+def test_moved_out_records_that_did_not_move_are_said_as_what_they_were(w):
+    """来源 moved_out 的三种在说明里各说各的(票 16):挪出去了的是「上一轮挪到下一轮的那一处」;没挪、带 deferral 的是
+    「又出了毛病、改成问你的那一处」;没挪、不带的是「当时绕过去照常做了的那一处」。"""
+    moved = w.bug(tb.MOVED_OUT)
+    asked = w.bug(tb.MOVED_OUT, moved=False, deferral=True)
+    around = w.bug(tb.MOVED_OUT, moved=False)
+    for b in (moved, asked, around):
+        w.fix(b, {f"{b}.txt": "x\n"})
+        w.mark(b, tb.FIXED, summary=f"修好了 {b[-4:]}", tier="direct")
+    text = w.brief().text
+    assert re.search(r"^1\. 上一轮挪到下一轮的那一处：", text, re.M)
+    assert re.search(r"^2\. 又出了毛病、改成问你的那一处：", text, re.M)
+    assert re.search(r"^3\. 当时绕过去照常做了的那一处：", text, re.M)
