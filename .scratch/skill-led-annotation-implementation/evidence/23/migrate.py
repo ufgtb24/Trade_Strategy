@@ -355,12 +355,24 @@ def _new_session(plan: dict, conv) -> dict:
     return s
 
 
+def _condition_text(out: Path, where: str) -> str:
+    """第二道起草题的字：副本账本里 skill 一侧那条条件的理由里，「阶跃切法六条：」之后、「会话 11-16 复述」之前那段
+    （Q03：六条迁移时先记在切法的条件上，起草题从它取字）。取不到就拒。"""
+    from path2_web.annotation import ledger as L
+    led = L.read_session(yaml.safe_load(_mapping(out).read_text(encoding="utf-8"))["session"])
+    why = ((led.session.get("by_session") or {}).get("conditions") or {}).get(where, {}).get("why") or ""
+    m = re.search(r"阶跃切法六条：(.+?)会话 11-16 复述", why)
+    if not m:
+        raise SystemExit(f"账本里条件 {where} 的理由里取不到六条的字：{why[:80]!r}")
+    return m.group(1).strip()
+
+
 def _draft_yaml(out: Path, plan: dict, key: str = "draft") -> Path:
     """决定表里一道起草题（draft 第一道 / draft2 第二道）照副本现在的定义起草：新行接在定义末尾，他没说过的字标会话加。"""
     from path2_web.annotation import draft as D
     state = _read(out)["state"]
     base = next(p for p in state["patterns"] if p["name"] == P)["definition"]
-    lines = plan[key]["lines"]
+    lines = plan[key].get("lines") or {"L3": _condition_text(out, plan[key]["from_condition"])}
     text = base.rstrip("\n") + "\n" + "\n".join(lines[k] for k in sorted(lines))
     (out / f"{key}-new_step.txt").write_text(text + "\n", encoding="utf-8")
     sources = plan[key]["sources"]
@@ -425,6 +437,8 @@ def apply(out: Path) -> None:
     # 2. 条件补理由、门槛、读定义的哪一句（读特征条目的经 cond 记指纹）
     for where, c in plan["conditions"].items():
         args = ["--mapping", _mapping(out), *_common(out), "cond", where]
+        if c.get("from"):
+            args += ["--from", *c["from"]]
         for r in c.get("reads") or []:
             args += (["--reads-pattern", r["pattern"]] if "pattern" in r else
                      ["--reads-feature", r["feature"], "--item", r["item"], "--use", r["use"]])

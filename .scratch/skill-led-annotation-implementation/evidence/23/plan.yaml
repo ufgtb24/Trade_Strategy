@@ -56,15 +56,15 @@ ledger:
   - {key: 1b194dab, short: 用户在题里定：当天大涨冲过最高价不算买点, to: [condition: plateau.no_chase]}   # 点的选项，不起草（Q03）
   - {key: 20e5840c, short: 起不再请用户往定义里贴话, to: [note: 作废]}
   - {key: 348c1d5b, short: 重标 no_chase, to: [note: 重标]}
-  - {key: 5d281418, short: 用户提了四点、会话补成六条, to: [draft2: L3]}
-  - {key: 703b2a6a, short: 「同意，先把上述阶跃结论计入文件」, to: [draft2: L3, todo: t-6]}
+  - {key: 5d281418, short: 用户提了四点、会话补成六条, to: [condition: plateau.cut, draft2: L3]}   # 六条先记在切法的条件上，第二道起草题从它取字
+  - {key: 703b2a6a, short: 「同意，先把上述阶跃结论计入文件」, to: [condition: plateau.cut, draft2: L3, todo: t-6]}
   - {key: 965f6767, short: 重标 cut, to: [note: 重标]}
   - {key: cd127955, short: 11-19 切法题：KULR 2024-11 改切法, to: [note: 已实施（第 3 轮照改，往前找起点加了限定）, tell: T-Q5]}
   - {key: 9e62594b, short: 第 3 轮实施：往前找起点, to: [note: 已实施]}
   - {key: 62ac2ee6, short: 12-12 切法题：GOVX 等改切法（句子在括号中间被切开）, to: [todo: t-1, place: cut GOVX step 2022-07-25]}
   - {key: c0f94848, short: 第 4 轮清单第 3 条，待单独一轮实施）（上一句被切开的后半）, to: [todo: t-1, place: cut GOVX step 2022-07-25]}
   - {key: 93be721b, short: 12-12 更正：只有 GOVX 站得住, to: [note: 更正, todo: t-2]}
-  - {key: f1a20ead, short: 「记成下一轮直接做」范围只限 GOVX 这种, to: [todo: t-1, place: cut GOVX step 2022-07-25, draft2: L3]}
+  - {key: f1a20ead, short: 「记成下一轮直接做」范围只限 GOVX 这种, to: [todo: t-1, place: cut GOVX step 2022-07-25]}   # 12-12 在切法题里选的 GOVX 那种接法，不夹进六条（Q03）
   - {key: 6b3f8dd1, short: （开头词 pending：这一行搬成待办）, to: [todo: t-1]}
   - {key: d1999d9f, short: 用户定为 invalidation：门槛 0.7, to: [draft: L6, condition: plateau.no_dump]}
   - {key: 863f55df, short: 起不再请用户往定义里贴话, to: [note: 作废]}
@@ -159,7 +159,7 @@ trial_answers:
   - {id: B15, to: [place: days f-pc-111 2025-10-14]}
   - {id: B16, to: [place: days f-pc-113 2025-08-05]}
   - {id: B17, to: [place: days f-pc-113 2025-08-28, draft: L7]}
-  - {id: C1, to: [draft2: L3]}
+  - {id: C1, to: [todo: t-1, condition: plateau.cut]}   # 两句都留：六条在切法的条件上（第二道起草题），GOVX 那种接法是 t-1（点的选项，不起草）
   - {id: C3, to: [tell: T-C3]}
   - {id: C4, to: [question: QC4, tell: T-C4]}
   - {id: C6, to: [condition: plateau.small_pullback, draft: L6]}
@@ -243,14 +243,14 @@ todos:
     at: '2026-12-14T15:40:23Z'
 
   - id: t-5
-    what: 迁移带着的原话：第一道起草题（高位派发退出等三句）写进定义之后删掉这条（出处「账本 new_step 2026-11-16」要在新账本里核得到）
+    what: 迁移带着的原话：有他原话的那道迁移起草题（高位派发退出、阶跃放量不够、阶跃后时间较长）写进定义或他点了「不好」之后拿掉这条；题结束之前不拿（出处「账本 new_step 2026-11-16」写的时候要在新账本里核得到）
     quote: 我觉得与其判断波动小，不如加一个 invalidation 的「高位派发」退出机制
-    when: after 第一道迁移起草题写进定义
+    when: after 有他原话的那道迁移起草题结束
     at: '2026-11-16'
   - id: t-6
-    what: 迁移带着的原话：第二道起草题（阶跃切法六条）写进定义或他点了不好之后删掉这条（出处「账本 new_step 2026-11-16」要在新账本里核得到）
+    what: 有他原话的那道起草题结束后，摆阶跃六条那道（字取 skill 一侧切法的条件）；六条那道写进定义或他点了「不好」之后拿掉这条（出处「账本 new_step 2026-11-16」写的时候要在新账本里核得到）
     quote: 同意，先把上述阶跃结论计入文件
-    when: after 第二道迁移起草题结束
+    when: after 有他原话的那道迁移起草题结束
     at: '2026-11-16'
 # skill 的条件只搬现在的值（§8.4）：理由、门槛、读定义的哪一句、读哪一段（09：条件理由要写，摘要才有内容）
 conditions:
@@ -274,6 +274,9 @@ conditions:
     segment: [new_plat]
     threshold: {value: '1', by: [s-pc-82]}
     why: 企稳＝当天不创新平台以来的收盘新低；正样本 KULR 2024-04-01 前一天刚创新低，只能看当天
+  plateau.cut:
+    from: [f-pc-90]
+    why: 阶跃切法六条：阶跃是一串K线；最高价回落即阶跃完成；同一起点只留一个阶跃；停顿后够猛、创新高的算续上；抬高按收盘看；起点沿最高价抬高往前找。会话 11-16 复述，他回『同意，先把上述阶跃结论计入文件』；第二道起草题从这里取字，他点「好」之后这条改读定义里那一行
   plateau.big_wait:
     segment: [step, new_plat]
     threshold: {value: 阶跃涨 3 倍以上算特别猛，之后至少站 5 天}
@@ -325,10 +328,9 @@ draft:
     - 账本 new_step 2026-11-17「「阶跃放量不够」是一个 setback 毛病，不是 invalidate 毛病」
     - 对话 2026-12-14「但是不该买，原因是「阶跃后时间较长并且近期没有明显上涨趋势」」
 draft2:
-  after: draft             # 第一道写进定义之后，照那时的定义起草、摆（place-draft2）
+  after: draft             # 有他原话的那道写进定义（或他点了不好）之后，照那时的定义起草、摆（place-draft2）
+  from_condition: plateau.cut   # 字取这条条件理由里「阶跃切法六条：」之后、「会话 11-16 复述」之前那段
   topic: 迁移：你 11-16 同意的阶跃切法六条写进定义（字是会话当时复述的，你只说过「同意，先把上述阶跃结论计入文件」；点「好」就以会话起草、你同意写进，点「不好」只留作 app 的条件）
-  lines:
-    L3: 阶跃是一串K线，最高价回落即阶跃完成；同一起点只留一个阶跃；停顿后够猛、创新高的算续上，比如阶跃后停两天、最高价没过阶跃最高，接着猛涨创新高的几根接进阶跃，阶跃收在最高点；抬高按收盘看；起点沿最高价抬高往前找。
   sources:
     - 账本 new_step 2026-11-16「同意，先把上述阶跃结论计入文件」
 
