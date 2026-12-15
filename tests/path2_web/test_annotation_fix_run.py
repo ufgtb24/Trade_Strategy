@@ -145,6 +145,7 @@ def test_full_run_changed_or_missing_batches_hold_the_batch(env):
     argv = seen["argv"]
     assert argv[argv.index("--worktree") + 1] == "fixwt" and "--strict-mcp-config" in argv and "--no-chrome" in argv
     assert "/t/a.jsonl" in argv[argv.index("-p") + 1] and "fix-probe" in argv[argv.index("-p") + 1]
+    assert f"轮次目录：{env.rounds.resolve()}\n" in argv[argv.index("-p") + 1]      # 修的模块照它读写毛病记录
     assert "遇到要换出口只能停下报告" in argv[argv.index("--append-system-prompt") + 1]
     settings = json.loads(Path(argv[argv.index("--settings") + 1]).read_text())
     hook = settings["hooks"]["PreToolUse"][0]

@@ -22,9 +22,11 @@ annotation-round 经命令 .claude/skills/annotation-round/scripts/fix_run.py �
      的批次清单(只收批次文件,不收隐藏的临时文件;文件名与内容指纹),照清单拷一份进 worktree、一份进本机运行目录
      (运行前的样子),拷完核指纹。worktree 里的配置写的标注目录不在 worktree 里面的(绝对路径、带 .. 出去的)不起:
    worktree 里的代码会写到别处,也不能清掉它再拷。
-3. 起 claude -p --worktree <名字>,工作目录是主目录,等它结束。第 ② 道:--settings 注入 PreToolUse 钩子(fix_guard.py,
-   拷进本机运行目录再跑,规则由 guard_rules 从主目录配置读);第 ③ 道:环境里带 store.FIX_RUN_ENV(值是真标注目录);
-   不带浏览器工具:--strict-mcp-config --no-chrome(spec D35,claude 起来时报的工具与 MCP 记进运行记录)。环境里去掉
+3. 起 claude -p --worktree <名字>,工作目录是主目录,等它结束。给它的话固定三段(修的模块照它解析):「用 <skill> skill
+   修标注工具的毛病。修的运行编号：<编号>。」、「轮次目录：<绝对路径>」(毛病记录、运行记录在它下面;试跑时是
+   --rounds-dir 给的替身)、「交给找毛病代理的对话记录：」下每行「- <路径>」(没有时一行「- 无（…）」)。
+   第 ② 道:--settings 注入 PreToolUse 钩子(fix_guard.py,拷进本机运行目录再跑,规则由 guard_rules 从主目录配置读);
+   第 ③ 道:环境里带 store.FIX_RUN_ENV(值是真标注目录);不带浏览器工具:--strict-mcp-config --no-chrome(spec D35,claude 起来时报的工具与 MCP 记进运行记录)。环境里去掉
    发起会话专属的变量(_SESSION_ENV)和主目录 .venv(VIRTUAL_ENV 与它在 PATH 里那一项:worktree 里借用主目录的
    .venv 会悄悄导入主目录的代码)。给它的指令(RULES)写明:没人在场、被拒不绕、不碰代理节点和网络出口、不碰页面。
 4. 比批次清单(第 ④ 道):运行前就有的批次改了或没了 → 这一次交出的提交一个也不合(tainted),改了、没了的那几批运行前
@@ -597,6 +599,7 @@ def claude_command(plan: Plan, rec: dict, settings_file: Path) -> list[str]:
     """起 claude 的命令行(不带浏览器工具:不加载任何 MCP、不开 Chrome)。"""
     ts = "\n".join(f"- {t}" for t in rec["transcripts"]) or "- 无（两轮之间他报的毛病，或补起时没有要交的对话记录）"
     prompt = (f"用 {plan.skill} skill 修标注工具的毛病。修的运行编号：{rec['id']}。\n"
+              f"轮次目录：{Path(plan.rounds_dir).resolve()}\n"
               f"交给找毛病代理的对话记录：\n{ts}\n")
     return [plan.claude, "-p", prompt, "--worktree", plan.worktree_name, "--settings", str(settings_file),
             "--strict-mcp-config", "--no-chrome", "--output-format", "stream-json", "--verbose",
