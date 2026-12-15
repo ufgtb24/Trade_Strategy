@@ -412,6 +412,24 @@ def test_escalation_mark_recounts_unlike_accept(env):
     assert [e.issue for e in c.issues] == ["i-pc-1"] and c.exempt == []
 
 
+def test_escalation_follows_his_later_answer_in_the_new_ledger(env, tmp_path):
+    """spec §2.7:升级题怎么答过,每条反馈一个现在的答法(新账本 escalation <反馈编号>,经 ledger.say 记)。他先答「接受」:
+    第 1 轮之后没有新标的处,不升级;后改口「换个译法」:按后一句,从答题那一轮(第 1 轮)起重新数,两份都算,照常升级。"""
+    from path2_web.annotation import ledger as LN
+    r3 = _two_reports(env, BUYING, BUYING)
+    mp = tmp_path / "ledger.yaml"
+    mp.write_text("pattern: p\n", encoding="utf-8")
+
+    def session():
+        return yaml.safe_load(mp.read_text(encoding="utf-8"))["session"]
+    LN.say(mp, ["escalation f-pc-1"], "accept", "接受吧", at=f"{TODAY}T01:00:00Z")
+    c = rc.escalations("p", r3, cfg=env.cfg, session=session())
+    assert c.issues == [] and "用户定为接受" in c.exempt[0] and "不升级" in c.exempt[0]
+    LN.say(mp, ["escalation f-pc-1"], "retranslate", "还是换个译法", at=f"{TODAY}T02:00:00Z")
+    c = rc.escalations("p", r3, cfg=env.cfg, session=session())
+    assert [e.issue for e in c.issues] == ["i-pc-1"] and c.exempt == []
+
+
 def test_escalation_retranslate_recounts_from_the_answer_round(env):
     """「换个译法」在第 2 轮答的:从第 2 轮重新数,第 1、2 份报告里第 1 份不算,不升级;在第 1 轮答的:两份都算。"""
     r3 = _two_reports(env, BUYING, BUYING)

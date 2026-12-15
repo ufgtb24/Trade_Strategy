@@ -87,3 +87,159 @@ def test_counts_needs_his_words(mp):
     assert not mp.read_text(encoding="utf-8").count("session")
     with pytest.raises(L.LedgerError, match="不再作数"):
         L.set_tag(mp, "f-pc-1", "redefined")
+
+
+# ───────────────────────── 升级题怎么答过 ─────────────────────────
+
+def test_escalation_answer_is_one_current_value_per_feedback(mp):
+    """他先答「接受」、后改口「换个译法」:每条反馈一处,只留后一句;旧的升级计数按组读时也取后一句(_answers)。"""
+    from path2_web.annotation import round_checks as rc
+    L.say(mp, ["escalation f-pc-1", "escalation f-pc-2"], "accept", "接受吧", at=T1)
+    L.say(mp, ["escalation f-pc-1"], "retranslate", "还是换个译法", at=T2)
+    values = L.now(_session(mp))
+    assert {k: v.value for k, v in values.items()} == {"escalation f-pc-1": "retranslate", "escalation f-pc-2": "accept"}
+    got = rc._answers(values, {"f-pc-1": ["w-pc-9"], "f-pc-2": ["w-pc-9", "i-pc-3"]})
+    assert got["w-pc-9"][0].value == "retranslate" and got["i-pc-3"][0].value == "accept"   # 同一组取他最晚说的
+
+
+def test_escalation_answer_is_recorded_per_feedback_not_per_group(mp):
+    for group in ("i-pc-1", "w-pc-9", "f-pc-1/2"):
+        with pytest.raises(L.LedgerError, match="每条反馈一个"):
+            L.say(mp, [f"escalation {group}"], "accept", "接受", at=T1)
+    assert "session" not in mp.read_text(encoding="utf-8")
+
+
+def test_backlog_destination_follows_the_later_escalation_answer(mp):
+    """交还前的检查认「这条反馈有去处」时读升级题现在的答法:先答「接受」算有去处,改口「去图上标」就不算了。"""
+    from types import SimpleNamespace
+    from path2_web.annotation import backlog
+    L.say(mp, ["escalation f-pc-1"], "accept", "接受吧", at=T1)
+    f = SimpleNamespace(feedback={"f-pc-1": {"id": "f-pc-1"}}, todos=[], bugs={}, pattern="p", stem="r",
+                        values=L.now(_session(mp)))
+    seen = backlog.MO.places_moved
+    try:
+        backlog.MO.places_moved = lambda *a, **k: []
+        assert backlog._has_destination(f, "f-pc-1", {}, [])
+        L.say(mp, ["escalation f-pc-1"], "mark", "去图上标吧", at=T2, extra={"charts": "AAA 2025-05-08"})
+        f.values = L.now(_session(mp))
+        assert not backlog._has_destination(f, "f-pc-1", {}, [])
+    finally:
+        backlog.MO.places_moved = seen
+
+
+# ───────────────────────── 条件的译法:要重译 ─────────────────────────
+
+DUMP = """一段涨幅被吃掉
+出处：f-pc-9「吃掉」
+有一种就算：
+1. 几天之内跌回大半
+出处：f-pc-9「跌回大半」
+2. 持续阴跌
+出处：f-pc-9「持续阴跌」"""
+
+
+def _state(definition="横盘后放量突破\n冲高回落吃掉大半就不买", feature=DUMP, note="放量突破\n站稳三天"):
+    return {"patterns": [{"name": "p", "definition": definition}],
+            "features": [{"id": "w-pc-40", "name": "派发", "definition": feature}],
+            "charts": [{"symbol": "AAA", "samples": [{"id": "s-pc-3", "pattern": "p", "date": "2024-01-02",
+                                                       "judgment": "pos", "note": note, "members": []}],
+                        "feedback": []}]}
+
+
+def test_condition_reading_a_changed_pattern_sentence_needs_retranslation_once(mp):
+    """条件照 pattern 定义的一句译的:那句他改了 → 要重译;照新句重记一次 → 不再报(不每轮重报同一句旧译法)。"""
+    from path2_web.annotation import retranslate
+    L.set_condition(mp, "bo.no_dump", reads=[{"pattern": "冲高回落吃掉大半就不买"}], why="照定义挡")
+    assert retranslate.stale(_session(mp), _state(), "p") == []                       # A:定义里有这句
+    new_def = "横盘后放量突破\n冲高回落吃掉一半就不买"
+    (s,) = retranslate.stale(_session(mp), _state(definition=new_def), "p")          # B:他改了这句
+    assert (s.kind, s.key) == ("condition", "bo.no_dump") and "不在 pattern 定义里" in s.why
+    L.set_condition(mp, "bo.no_dump", reads=[{"pattern": "冲高回落吃掉一半就不买"}])
+    assert retranslate.stale(_session(mp), _state(definition=new_def), "p") == []
+
+
+def test_condition_reading_a_changed_feature_item_needs_retranslation(mp):
+    """条件照特征定义的一条译的:记下时存了那一条字的指纹;他改了那一条的字 → 要重译;删了那一条 → 要重译;重记 → 不报。"""
+    from path2_web.annotation import retranslate
+    feats = _state()["features"]
+    L.set_condition(mp, "bo.no_dump", reads=[{"feature": "派发", "item": "有一种就算 1", "use": "block"}], features=feats)
+    assert retranslate.stale(_session(mp), _state(), "p") == []
+    changed = DUMP.replace("几天之内跌回大半", "几天之内跌回一半")
+    (s,) = retranslate.stale(_session(mp), _state(feature=changed), "p")
+    assert s.key == "bo.no_dump" and "字改过了" in s.why
+    L.set_condition(mp, "bo.slow", reads=[{"feature": "派发", "item": "有一种就算 2", "use": "block"}], features=feats)
+    gone = DUMP.replace("\n2. 持续阴跌\n出处：f-pc-9「持续阴跌」", "")
+    assert [(x.key, x.why) for x in retranslate.stale(_session(mp), _state(feature=gone), "p")] == [
+        ("bo.slow", "这个特征现在的定义里没有这一条了")]
+    L.remove_condition(mp, "bo.slow")
+    L.set_condition(mp, "bo.no_dump", reads=[{"feature": "派发", "item": "有一种就算 1", "use": "block"}],
+                    features=_state(feature=changed)["features"])
+    assert retranslate.stale(_session(mp), _state(feature=changed), "p") == []
+
+
+def test_reading_of_a_changed_line_needs_retranslation_once(mp):
+    from path2_web.annotation import retranslate
+    rec = _state()["charts"][0]["samples"][0]
+    L.set_reading(mp, "s-pc-3", 2, "「站稳」按收盘读", records={"s-pc-3": rec})
+    assert retranslate.stale(_session(mp), _state(), "p") == []
+    (s,) = retranslate.stale(_session(mp), _state(note="放量突破\n站稳五天"), "p")
+    assert (s.kind, s.key) == ("reading", "s-pc-3/2") and "字改过了" in s.why
+    L.set_reading(mp, "s-pc-3", 2, "「站稳」按收盘读", records={"s-pc-3": {**rec, "note": "放量突破\n站稳五天"}})
+    assert retranslate.stale(_session(mp), _state(note="放量突破\n站稳五天"), "p") == []
+
+
+# ───────────────────────── node 改名 ─────────────────────────
+
+def test_rename_twice_leaves_only_the_current_name(mp):
+    """a → b → c:账本里引它的地方(条件的 where 与读的段、一处的值里的段与切法)都是 c,不留改名链,a、b 都不剩。"""
+    L.set_condition(mp, "a.calm", segment=["a"], why="x")
+    L.say(mp, ["segment f-pc-2"], "a", "我点的是这一段", at=T1)
+    L.say(mp, ["cut AAA a 2025-05-08"], "2025-05-06~2025-05-09", "从 5 月 6 号到 9 号", at=T1)
+    L.rename_node(mp, "a", "b")
+    L.rename_node(mp, "b", "c")
+    s = _session(mp)
+    assert list(s["by_session"]["conditions"]) == ["c.calm"] and s["by_session"]["conditions"]["c.calm"]["segment"] == ["c"]
+    assert s["user"]["places"]["segment f-pc-2"]["value"] == "c" and "cut AAA c 2025-05-08" in s["user"]["places"]
+    text = yaml.safe_dump(s, allow_unicode=True)
+    assert " a" not in text.replace("at:", "") and "b.calm" not in text and "cut AAA b" not in text
+
+
+# ───────────────────────── 切法题:下一轮只改切法 ─────────────────────────
+
+def test_cut_answer_is_a_structured_todo_and_the_opening_follows_it(mp, tmp_path):
+    """他在切法题里选了改切法、记成下一轮做:存成待办上的 single_task(不靠读句子),开头判断照它给「只改切法」;他后来
+    改主意、待办拿掉,就不再判成只改切法。旧账本开头词 pending 的 <node>.cut 行读出来就是这种待办。"""
+    from path2_web.annotation import round_checks as rc
+    assert rc.pending_cuts(_session(mp)) == []
+    L.add_todo(mp, "下一轮单独改切法", "记成下一轮直接做", "next", at=T1, single_task="cut")
+    assert rc.pending_cuts(_session(mp)) == ["t-1"]
+    with pytest.raises(L.LedgerError, match="single_task"):
+        L.add_todo(mp, "x", "y", "next", single_task="paint")
+    L.remove_todo(mp, "t-1")
+    assert rc.pending_cuts(_session(mp)) == []
+    old = tmp_path / "old.yaml"
+    old.write_text("pattern: p\nsession:\n  conditions:\n  - {where: bo.cut, from: [f-pc-1], state: \"pending 2026-12-11 "
+                   "两轮之间用户定：「记成下一轮直接做」；待下一轮实施\"}\n", encoding="utf-8")
+    assert rc.pending_cuts(L.load(old).session) == ["t-1"]
+
+
+# ───────────────────────── 增删特征定义条目前找他以前的话 ─────────────────────────
+
+def test_four_checks_list_only_his_current_words_in_the_ledger(mp):
+    """四项核对 ② 里账本那一半只列他现在的话:他先说了一句提到派发的(A),后来同一处改口成不提派发的(B):② 不再列 A;
+    待办里提到派发的照列,拿掉之后不列。"""
+    from path2_web.annotation import feature_checks as FC
+    state = {**_state(), "charts": []}
+    feature = state["features"][0]
+
+    def words():
+        m = {"app": "a", "pattern": "p", "notes": {}, "features": {}, "session": _session(mp), "session_problem": None}
+        return "\n".join(FC.four_checks(state, feature, [FC.Change("add", "辅证")], [m]).words)
+    L.say(mp, ["segment f-pc-9"], "bo", "这条说的是派发那一段", at=T1)
+    assert "这条说的是派发那一段" in words()
+    L.say(mp, ["segment f-pc-9"], "bo", "这条说的是阶跃那一段", at=T2)
+    assert "这条说的是派发那一段" not in words() and "阶跃那一段" not in words()
+    L.add_todo(mp, "派发口径下一轮再问", "派发先放着", "next", at=T3)
+    assert "派发先放着" in words()
+    L.remove_todo(mp, "t-1")
+    assert "派发先放着" not in words()
