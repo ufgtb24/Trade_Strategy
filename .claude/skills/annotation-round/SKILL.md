@@ -58,7 +58,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 
    它用改之前的 app 跑一遍这个 pattern 有标注的股票、存进 `<R>`，此后他再改的标注归下一轮。在标注副本上试跑时带改指标注目录的参数（见 `--help`）。打印「定格没做成：…」的，照它说的原因修好、再跑同一条命令；不换文件名，不自己加 `--no-app`（它是你对「真的还没有 app」的确认，只在开头判断说还没有 app 时加）。旧版 app 在某只股票上跑崩，照红线 1。做完的标志：round 文件存在，开头判断说这一轮已定格。
 4. **读齐输入。** 先读 [references/digest.md](references/digest.md)。做完的标志：这一轮的每样输入——他上一轮以来自己标的每处改动、两轮之间答了的每道题、对话里记下的每句话和到期的待办、上一轮挪出去的每一处、他点了「不对」的每句说明（照 [references/remarks.md](references/remarks.md) 撤回）——你都说得出这一轮拿它做什么（改哪一处、出哪道题，或为什么不动），并且对着图看过；只读了文字没看图的不算。（B、E）
-5. **挑图、出题。** 照下面「挑图」「题」两节。摆上页面之前派事实核对（[references/agents.md](references/agents.md)），核不过的那道题修正后再摆。本 skill 派的代理一律不低于 opus（他 2026-12-12 定）。（D）
+5. **挑图、出题。** 照下面「挑图」「题」两节。摆题、贴说明之前派事实核对（[references/agents.md](references/agents.md)），核不过的修正、重核后再摆。本 skill 派的代理一律不低于 opus（他 2026-12-12 定）。（D）
 6. **开轮那条消息。** 说一共几道题、大约多久（估法：每道约 6 分钟，参照试过的一次 28 题约 2 小时 50 分，待验证），请他去页面上答，答多少他定。（F）发出后记一笔出题完。（P、G）
 
 做完的标志：要问的每道题都核过事实、摆在了页面上；开轮那条消息已发出。
@@ -67,7 +67,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 
 三个来源（I、G、E）：
 
-- **新一版相对上一版变了的买点**：新多出来的、砍掉的，挑几个出成「该不该买」的题。
+- **新一版相对上一版变了的买点**：新多出来的、砍掉的，挑几个出成「该不该买」的题（`uv run python .claude/skills/annotation-round/scripts/version_diff.py <上一轮的 R> --only buys`）。
 - **他的话有两种读法、结果不同的地方**：挑一张两种读法买点不同的图，题里把两种读法摆出来。
 - **他没标过的买点**：每一版都看几个，防 app 只贴着他标过的那几只股票改（他 2026-11-17 定）。用现成的 `uv run python .claude/skills/annotation-round/scripts/pool_sample.py <P>`：它用现在的 app 跑一遍训练段全池（两三分钟），从他没标过、以前也没抽过的股票里随机抽买点，同一版重跑不重抽；条数与抽法照它，待验证。
 
@@ -127,7 +127,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 
 会话里几句（约 10 行，待验证），只为两件事：让他认出你可能读错的地方，让他知道现在到哪一步、该谁做什么。依次：
 
-- 改了几处；
+- 改了几处（这句和下面的样本翻转、切法对上几处，照 `uv run python .claude/skills/annotation-round/scripts/version_diff.py <R>` 打印的说）；
 - 还剩几道题没答，其中几处等答了再改；这一版不再买、题自动没了的有几天；
 - 几处挪到下一轮；
 - 你判了几天、分「带着 / 不带」，点得到是哪几天；
@@ -276,7 +276,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | [references/remarks.md](references/remarks.md)（读成 X 与给他看的字） | 改版中写「读成 X」与其余说明；开轮读齐输入时撤回他点了不对的；发给他的字查内部词 | 现行 |
 | [references/tool-bugs.md](references/tool-bugs.md)（工具出毛病时） | 检查不过、脚本报错、他说「这里不对」；起修的运行 | 现行；起修的运行票 17 补 |
 | [references/ledger.md](references/ledger.md) | 记账：一处的值、待办、skill 的条件与读法、原因标签 | 现行 |
-| [references/agents.md](references/agents.md) | 派事实核对、逐天判读 | 逐天判读现行；事实核对票 21 改 |
+| [references/agents.md](references/agents.md) | 派事实核对、逐天判读 | 现行 |
 | [references/reading-feedback.md](references/reading-feedback.md)、[line-heads.md](references/line-heads.md)、[market-behavior.md](references/market-behavior.md)、[writing-app.md](references/writing-app.md)、[cutoff-chart.md](references/cutoff-chart.md) | 读他的原话、读行首、认市场行为、改 app、对着图核对 | 照留，票 22 删去说不出防什么的条款 |
 
 正文里要调、还没做出来的命令与页面，做出来之前照正文的骨架走，做出来的那张票在这里删掉它那一行：
@@ -284,4 +284,3 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | 还没做出来的 | 票 |
 |---|---|
 | 起修的运行 | 17 |
-| 变了的买点、改了几处、样本结论翻转按原因拆开（命令）；事实核对改核题与说明 | 21 |

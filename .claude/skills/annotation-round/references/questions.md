@@ -4,8 +4,9 @@
 
 ```bash
 P=.claude/skills/annotation-round/scripts/questions.py
-uv run python $P place <P> --symbol S --date D [--about 题问的毛病] [--text 题干补一句] [--unannotated] [--recommendation yes|no] [--rank N] [--round <R 去掉 .json>]
-uv run python $P place <P> --type <来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项 [--option 选项] --recommendation a|b|c [--symbol S --date D] [--rank N] [--round R]
+uv run python $P place <P> --symbol S --date D [--about 题问的毛病] [--text 题干补一句] [--unannotated] [--recommendation yes|no] [--rank N] [--round <R 去掉 .json>] --hold <稿>
+uv run python $P place <P> --type <来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项 [--option 选项] --recommendation a|b|c [--symbol S --date D] [--rank N] [--round R] --hold <稿>
+uv run python $P place <P> --from <稿> --factcheck <核对结果> [--factcheck <核对结果> …]   # 核过再摆
 uv run python $P open <P>          # 还摆着的题
 uv run python $P answers <P>       # 已答的题与现在的作答
 ```
@@ -16,7 +17,7 @@ uv run python $P answers <P>       # 已答的题与现在的作答
 
 两类题：「该不该买」问某只股票某天该不该买，那天是 app 的一个买点日；选择题是其余要他定的事（见下面「选择题」）。写进定义前的起草题（`draft`）另有一套，摆法与读回见 [between-rounds.md](between-rounds.md)「写进定义」。逐天题（`day`，问某一天还带不带他说的毛病）只经 `days.py` 摆：判读 agent 读不出的，`apply` 自动摆；要手摆用 `days.py ask <R> <反馈编号> <日期>`（[agents.md](agents.md) 逐天判读那段）。逐天题不带推荐，`place` 不收这种题型。（C）
 
-- **先核事实再摆**：题干、about 里写给他看的事实，摆之前照 [agents.md](agents.md) 派事实核对，核不过的修正后再摆。（D）
+- **先核事实再摆**：带 `--hold` 写成稿，照 [agents.md](agents.md) 派事实核对，核过再 `--from` 摆；没有核过这一份的结果、核对报了问题，命令都不摆。（D）
 - **题干**：页面已经显示股票、日期、pattern，并在图上标出那一根，`--text` 只补他答题要的那一句（如「新一版在这天新买了」），不写工具哪次改过、不写内部词。（F、N）
 - **问的是哪个毛病**：题是冲着某个毛病问的，写进 `--about`（一句白话，用他的说法）；页面上就多一个 `other`——「不该买，但不是这个毛病、是别的」，他在附话里写是什么。没冲着哪个毛病问的不带 `--about`，他答 `no` 时附话就是理由。这样每道题都有「不是这个毛病、但有别的毛病」的去处，他不被逼着在不对的选项里挑。（C）
 - **没标过的买点**：带 `--unannotated`，不带推荐（命令拒收），题面只给哪只、哪天、那一根，不讲 app 为什么买它（他 2026-11-17 定）。其余题有推荐的带 `--recommendation`，页面上推荐的排第一、标 `rec`。（C）
