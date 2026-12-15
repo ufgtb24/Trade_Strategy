@@ -20,7 +20,8 @@ annotation-round 经命令 .claude/skills/annotation-round/scripts/fix_run.py �
    - 修的分支上的 store.py 里没有写之前拒的那道拦(store.FIX_RUN_ENV)不起。
    - 照修的分支上的 .worktree-prep 补齐(link / require / run,同 worktree-prep skill),但标注目录不链(第 ① 道):先记真标注
      的批次清单(只收批次文件,不收隐藏的临时文件;文件名与内容指纹),照清单拷一份进 worktree、一份进本机运行目录
-     (运行前的样子),拷完核指纹。worktree 里的配置写的标注目录是绝对路径的不起(worktree 里的代码会直接写到它)。
+     (运行前的样子),拷完核指纹。worktree 里的配置写的标注目录不在 worktree 里面的(绝对路径、带 .. 出去的)不起:
+   worktree 里的代码会写到别处,也不能清掉它再拷。
 3. 起 claude -p --worktree <名字>,工作目录是主目录,等它结束。第 ② 道:--settings 注入 PreToolUse 钩子(fix_guard.py,
    拷进本机运行目录再跑,规则由 guard_rules 从主目录配置读);第 ③ 道:环境里带 store.FIX_RUN_ENV(值是真标注目录);
    不带浏览器工具:--strict-mcp-config --no-chrome(spec D35,claude 起来时报的工具与 MCP 记进运行记录)。环境里去掉
@@ -55,11 +56,12 @@ claude 还在跑时照样算在跑)——进程不在了,系统自动放开;正�
 
 运行记录字段
     {schema, id, machine, pid, claude_pid, started, finished, status: running | done | failed | interrupted, reason,
-     transcripts, took, carried, carried_by, main, local, worktree, branch, base, tip_before, commits, note,
-     tainted: null | {batches, kept}, exit_code, init, result}
-- took:这一次带上的排着的对话记录(.wait 编号);carried / carried_by:这一次接了哪几次没交出去的 / 这一次的由哪一次接;
+     transcripts, taken_waits, carried_runs, carried_by, main_dir, local_dir, worktree, branch, base, tip_before,
+     commits, note, tainted: null | {batches, before_dir}, exit_code, init, result}
+- taken_waits:这一次带上的排着的对话记录(.wait 编号);carried_runs / carried_by:这一次接了哪几次没交出去的 / 这一次的
+  由哪一次接;main_dir、local_dir:主目录、本机运行目录;
 - commits:tip_before 之后修的分支上带 `Tool-Bug:` 那一行(tool_bugs.trailer_line)的提交,旧的在前;
-- tainted.batches:改了或没了的批次(批次文件名去掉 .json);kept:它们运行前的样子放在运行目录下哪个子目录(kept_dir);
+- tainted.batches:改了或没了的批次(批次文件名去掉 .json);before_dir:它们运行前的样子放在运行目录下哪个子目录(kept_dir);
 - init:claude 起来时报的像浏览器的工具(browser_tools)、MCP(mcp_servers)、权限模式;result:结束时报的 subtype、
   轮数、被拒几次。
 """
@@ -264,7 +266,7 @@ def as_tainted(rec: dict) -> tool_fixes.Tainted:
 
 def kept_dir(rounds_dir: Path, rec: dict) -> Path:
     """批次清单变了的那次,改了、没了的那几批运行前的样子在哪(同步的运行目录下,哪台机器读都拼得出)。"""
-    return _runs_dir(Path(rounds_dir)) / rec["tainted"]["kept"]
+    return _runs_dir(Path(rounds_dir)) / rec["tainted"]["before_dir"]
 
 
 def restore_notes(rounds_dir: Path, runs: Iterable[dict], brief_record: Optional[dict]) -> list[str]:
@@ -343,8 +345,9 @@ def _new_record(rounds: Path, plan: Plan, run_id: str, local: Path) -> dict:
         transcripts += x["transcripts"]
     rec = {"schema": SCHEMA, "id": run_id, "machine": plan.machine, "pid": os.getpid(), "started": _iso(_now()),
            "finished": None, "status": RUNNING, "reason": plan.reason,
-           "transcripts": list(dict.fromkeys(transcripts)), "took": [w["id"] for w in waits],
-           "carried": [r["id"] for r in carried], "carried_by": None, "main": plan.main, "local": str(local),
+           "transcripts": list(dict.fromkeys(transcripts)), "taken_waits": [w["id"] for w in waits],
+           "carried_runs": [r["id"] for r in carried], "carried_by": None, "main_dir": plan.main,
+           "local_dir": str(local),
            "worktree": None, "branch": plan.branch, "base": None, "tip_before": None, "commits": [], "note": None,
            "tainted": None, "exit_code": None, "init": None, "result": None}
     _write_record(rounds, rec)
@@ -363,7 +366,7 @@ def _settle_dead(rounds: Path, machine: str, exclude: Optional[str]) -> list[str
         if rec["machine"] != machine or rec["status"] != RUNNING or rec["id"] == exclude:
             continue
         rec["status"], rec["note"] = INTERRUPTED, "看守进程不在了(注销、关机或被杀),没跑完"
-        _finalize(rounds, rec, Path(rec["local"]), None)
+        _finalize(rounds, rec, Path(rec["local_dir"]), None)
         rec["finished"] = rec["finished"] or _iso(_now())
         _write_record(rounds, rec)
         out.append(f"补比了上一次没跑完的 {rec['id']}" + (f":批次清单变了 {rec['tainted']['batches']}"
@@ -399,8 +402,8 @@ def _prepare(plan: Plan, rec: dict, local: Path) -> None:
         raise Stop("修的分支上的 store.py 没有写之前拒的那道拦,不起")
     rec["tip_before"] = _git(main, "rev-parse", plan.branch).stdout.strip()
     raw = load_config(wt / "configs" / "path2_web.yaml")["annotation_dir"]
-    if Path(raw).is_absolute():
-        raise Stop(f"修的分支上配置的标注目录是绝对路径 {raw}:worktree 里的代码会直接写到它")
+    if Path(raw).is_absolute() or wt.resolve() not in (wt / raw).resolve().parents:
+        raise Stop(f"修的分支上配置的标注目录 {raw} 不在 worktree 里面:worktree 里的代码会写到别处,也不能清掉它再拷")
     _provision(main, wt, raw, local)
     before = copy_annotations(real, [wt / raw, local / "before"])
     (local / "before.json").write_text(json.dumps(before, indent=0), encoding="utf-8")
@@ -547,11 +550,11 @@ def _finalize(rounds: Path, rec: dict, local: Path, real: Optional[Path]) -> Non
             kept.mkdir(parents=True, exist_ok=True)
             for name in changed + missing:
                 shutil.copy2(local / "before" / name, kept / name)
-            rec["tainted"] = {"batches": [n[:-len(".json")] for n in sorted(changed + missing)], "kept": kept.name}
+            rec["tainted"] = {"batches": [n[:-len(".json")] for n in sorted(changed + missing)], "before_dir": kept.name}
         shutil.rmtree(local / "before", ignore_errors=True)
         before_file.unlink()
     if rec.get("tip_before"):
-        rec["commits"] = _fix_commits(Path(rec["main"]), rec["tip_before"], rec["branch"])
+        rec["commits"] = _fix_commits(Path(rec["main_dir"]), rec["tip_before"], rec["branch"])
 
 
 def _fix_commits(repo: Path, since: str, branch: str) -> list[str]:
@@ -731,9 +734,11 @@ def _write_notice(rounds: Path, data: bytes) -> None:
 
 def _flock_path(rounds: Path) -> Path:
     """本机真正上 flock 的文件(不放同步目录:同步来的新版本整个换掉文件,旧文件上的 flock 就对不上了)。
-    放在本机的运行时目录,按毛病记录目录的真实路径区分。"""
+    放在本机的运行时目录(XDG_RUNTIME_DIR;没设这个变量的会话取 /run/user/<uid>,同一个地方),按毛病记录目录的
+    真实路径区分。"""
     key = hashlib.sha256(str(tool_bugs.bug_dir(Path(rounds)).resolve()).encode()).hexdigest()[:16]
-    base = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+    run_dir = Path(f"/run/user/{os.getuid()}")
+    base = Path(os.environ.get("XDG_RUNTIME_DIR") or (run_dir if run_dir.is_dir() else tempfile.gettempdir()))
     return base / f"annotation-fix-run-{key}.lock"
 
 

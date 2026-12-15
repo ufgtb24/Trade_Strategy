@@ -149,7 +149,7 @@ def test_full_run_changed_or_missing_batches_hold_the_batch(env):
     settings = json.loads(Path(argv[argv.index("--settings") + 1]).read_text())
     hook = settings["hooks"]["PreToolUse"][0]
     assert hook["matcher"] == "*" and "fix_guard.py" in hook["hooks"][0]["command"]
-    local = Path(rec["local"])
+    local = Path(rec["local_dir"])
     assert json.loads((local / "guard.json").read_text())["annotation_dirs"][0] == str(env.real)
     assert rec["status"] == fix_run.DONE and rec["init"]["browser_tools"] == [] and rec["init"]["mcp_servers"] == []
     assert rec["tainted"]["batches"] == sorted(n[:-5] for n in (B1, B3))
@@ -182,7 +182,7 @@ def test_reused_worktree_drops_leftovers_and_recopies(env):
     rec = _supervise(env, env.plan(), "pc-20261215T020203.004Z")
     seen = json.loads(env.seen.read_text())
     assert seen["status"] == "" and seen["ann"] == sorted([B1, B2, B3, NEW])
-    assert "half.txt" in (Path(rec["local"]) / "leftover.status").read_text()
+    assert "half.txt" in (Path(rec["local_dir"]) / "leftover.status").read_text()
     assert rec["status"] == fix_run.DONE and rec["commits"] == []
 
 
@@ -196,6 +196,16 @@ def test_work_branch_is_merged_into_the_fix_branch(env):
     env.acts()
     rec = _supervise(env, env.plan(), "pc-20261215T020203.004Z")
     assert rec["note"] is None and (Path(rec["worktree"]) / "later.txt").exists()
+
+
+def test_annotation_dir_outside_the_worktree_is_refused(env):
+    """修的分支上配置的标注目录带 .. 出了 worktree:不起(不清那个目录、不拷),锁放掉。"""
+    cfg = env.main / "configs" / "path2_web.yaml"
+    cfg.write_text(cfg.read_text().replace("annotation_dir: annotations", "annotation_dir: ../../../elsewhere"))
+    subprocess.run(["git", "-C", str(env.main), "commit", "-qam", "out"], check=True)
+    rec = _supervise(env, env.plan())
+    assert rec["status"] == fix_run.FAILED and "不在 worktree 里面" in rec["note"]
+    assert fix_run.holder(env.rounds, "pc") is None
 
 
 def test_without_the_fix_module_nothing_starts(env):
@@ -321,6 +331,7 @@ def test_interrupted_run_is_settled_and_its_transcripts_carried(env):
     env.acts()
     new = _supervise(env, env.plan(transcripts=["/t/new.jsonl"]), "pc-20261215T020203.004Z")
     assert new["transcripts"] == ["/t/new.jsonl", "/t/queued.jsonl", "/t/old.jsonl"]
+    assert new["carried_runs"] == [rid] and len(new["taken_waits"]) == 1
     assert _record(env, rid)["carried_by"] == new["id"] and fix_run._waits(env.rounds) == []
     assert fix_run.resume_reason(env.rounds, "pc") is None
 
