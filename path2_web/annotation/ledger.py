@@ -67,6 +67,9 @@
     answer <题号>                           他在对话里答页面上的某道题:值是那道题的选项(该不该买的题是 yes / no /
                                             drop / later,答 no 的另带 scope、other;选择题是选项键 a / b / c 或
                                             drop / later),页面上也答了的取时刻晚的
+    sample <股票> <日期>                    他在对话里对这一整天下的判断(「这天就该买」「这天整个不该买」):pos(正样本)
+                                            / neg(负样本),和页面上放的样本同样算数(见下面「对话里的整天判断」);pattern
+                                            是这份 mapping 的 pattern
 每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项},另可带 features:这句话挂在哪几个特征下(特征
 编号的数组,可省)。只在会话判了挂哪时写(他的话里没有特征名、原话和这一处的对象里都认不出说的是哪个特征,spec
 §2.4):下次在那个特征下比新话时找得到它(path2_web/annotation/attach.py)。同一处再记、没给 features 时沿用原来
@@ -101,6 +104,20 @@ skill 不再判。页面写不了账本,他在页面上改判之后 by_session.d
 放:他回一条点名这两天的消息说「这两天不算」,记成他说的,同一天 skill 判的那条换掉。
 页面上他对某一天点的不过这一关:他点的就是那一天,自带反馈编号与日期。从旧账本转来的逐天值也不过(没有依据可查;
 迁移时照逐项清单核)。
+对整天的判断(`sample <股票> <日期>`)照同样的写法核:原话逐字落在他打的字里;给了题的,题贴着的就是这只股票这一天
+(symbol、date 对得上,题型不限),没给题的,含原话的那条消息要点到这一天。核的只是「这句是他对这一天说的」;这句是
+对整天下判断、还是只担保一个特征(粒度),由会话照 annotation-round 的说一句话落到哪判,这里不判。
+
+对话里的整天判断(sample;spec §2.3 最后一条、D13)
+------------------------------------------------
+他在对话里对一整天下的判断记成 `sample <股票> <日期>`,和页面上他放的样本(标注里这个 pattern 的样本)同样算数:对照
+(样本与买点比)、反馈状态的正样本日都算它。和页面上的样本是同一处(同一 pattern、同一只股票、同一天),照「取晚的」:
+页面一侧的时刻取这张样本最后一次写的那条操作(读结果的 revs);同一天页面上有几张的,任一张不比账本里那句早,就以
+页面上的为准、这句不另算(时刻一样也取页面的);账本里那句更晚,就以它为准,同一天页面上那几张(covers)不再算——
+它们照旧在标注里,是他的东西,会话不动,页面上画淡。页面上这天已有一张和他这句一样的、且正以页面为准,say 不记
+(说明里写明是哪张),免得一天两份。取数的入口:dialog_samples(现在作数的对话样本,连同它盖掉的页面样本)、
+merge_samples(把它们并进页面样本的 {编号: 样本} 字典、拿掉被盖掉的;对照、反馈状态都从这里取)、page_sample_values
+(页面上各天的样本,给 say 写明盖掉了哪张)。对话样本的编号就是一处的键(`sample <股票> <日期>`),不占标注的编号。
 
 写(只写新格式;事务式)
 ---------------------
@@ -144,7 +161,8 @@ skill 不再判。页面写不了账本,他在页面上改判之后 by_session.d
   (每处现在的值 → 反馈状态要的 {反馈编号: {upheld, cleared}})、tags、status_inputs(后端反馈状态与 /mappings 用:
   原因标签与取晚之后的逐天判断)、skill_days(skill 判的逐天 {反馈编号: {upheld, cleared}},照存的给);
 - 规则一:DayEvidence、names_day(一段字点没点到某一天);
-- 写(都返回一段给会话看的说明;已经是这个值就不写文件,说明里写明):say / unsay(一处的值;days 要给依据,见「规则一」)、add_todo /
+- 对话里的整天判断:dialog_samples、merge_samples、page_sample_values(见上一节);
+- 写(都返回一段给会话看的说明;已经是这个值就不写文件,说明里写明):say / unsay(一处的值;days、sample 要给依据,见「规则一」)、add_todo /
   remove_todo、set_condition / remove_condition、rename_node、set_reading / remove_reading、judge / unjudge(skill
   判的逐天)、set_tag / remove_tag、write_snapshot、write_session;
 - 定格:before_path、later_rounds、write_round_snapshot、snapshot_problem、freeze_round;
@@ -180,6 +198,8 @@ UPHELD, CLEARED = mapping_mod.VERDICT_UPHELD, mapping_mod.VERDICT_CLEARED
 DAY_VALUES = (UPHELD, CLEARED)
 COUNTS_VALUES = ("no", "yes")                       # 不再作数 / 还作数(撤回)
 ESCALATION_VALUES = ("accept", "hindsight", "retranslate", "mark")
+SAMPLE_VALUES = ("pos", "neg")                      # 整天判断:正 / 负(同标注里样本的 judgment)
+SAID_ORIGIN = "dialog"                              # 对话样本另带的 origin(dialog_samples):和页面样本分得开
 SCOPES = ("point", "family", "range")               # 答「不是」的范围(questions.Answer.scope)
 ANSWER_REPLIES = ("drop", "later")                  # 每道题都能答的「不问了」「先放着」
 CITE_USES = tuple(legacy.CITE_USES)                 # block / require
@@ -217,6 +237,7 @@ PLACE_KINDS = {
     "counts": (("反馈编号",), "no / yes", ()),
     "escalation": (("组名",), "accept / hindsight / retranslate / mark", ("charts",)),
     "answer": (("题号",), "那道题的选项", ("scope", "other")),
+    "sample": (("股票", "日期"), "pos / neg", ()),
 }
 PLACE_FEATURES = "features"                         # 一处的值都可带:会话判的这句话挂在哪几个特征下(模块说明)
 
@@ -296,16 +317,16 @@ def place_key(kind: str, *target) -> str:
         _ids([t[0]], _FID, "反馈编号")
         if not _real_date(t[1]):
             raise LedgerError(f"日期要写成 YYYY-MM-DD: {t[1]!r}")
-    elif kind == "cut":
+    elif kind in ("cut", "sample"):
         from path2_web.data import check_symbol
         try:
             check_symbol(t[0])
         except ValueError:
             raise LedgerError(f"股票代码的写法不对: {t[0]!r}") from None
-        if not _NODE.fullmatch(t[1]):
+        if kind == "cut" and not _NODE.fullmatch(t[1]):
             raise LedgerError(f"node 名要是标识符写法: {t[1]!r}")
-        if not _real_date(t[2]):
-            raise LedgerError(f"日期要写成 YYYY-MM-DD: {t[2]!r}")
+        if not _real_date(t[-1]):
+            raise LedgerError(f"日期要写成 YYYY-MM-DD: {t[-1]!r}")
     elif kind == "segment":
         if not (_FID.fullmatch(t[0]) or (_LINE.fullmatch(t[0]) and t[0].startswith("f-"))):
             raise LedgerError(f"要写反馈编号,或 <反馈编号>/<行号>: {t[0]!r}")
@@ -350,6 +371,9 @@ def _check_value(kind: str, value, extra: Mapping, question_type: Optional[str] 
     elif kind == "counts":
         if value not in COUNTS_VALUES:
             raise LedgerError(f"counts 的值只能是 no(不再作数)/ yes(还作数): {value!r}")
+    elif kind == "sample":
+        if value not in SAMPLE_VALUES:
+            raise LedgerError(f"sample 的值只能是 pos(这天就该买)/ neg(这天整个不该买): {value!r}")
     elif kind == "escalation":
         if value not in ESCALATION_VALUES:
             raise LedgerError(f"escalation 的值只能是 {' / '.join(ESCALATION_VALUES)}: {value!r}")
@@ -889,6 +913,73 @@ def status_inputs(session, read_result: Optional[Mapping] = None, pattern: Optio
     return tags_now(led.session, values), user_verdicts(values)
 
 
+# ───────────────────────── 对话里的整天判断 ─────────────────────────
+def _page_samples(read_result: Mapping, pattern: str) -> dict:
+    """页面上这个 pattern 的样本按一处的键分好 {`sample <股票> <日期>`: [(时刻, 样本编号, judgment)]}(时刻取这张
+    样本最后一次写的那条操作,读结果的 revs;认不出的为 None,比先后时当最早),每组按时刻、编号排。"""
+    from path2_web.annotation.questions import written
+    revs = (read_result.get("revs") or {}).get("sample") or {}
+    out: dict = {}
+    for c in read_result["state"]["charts"]:
+        for s in c["samples"]:
+            if s["pattern"] != pattern:
+                continue
+            try:
+                at = written(revs[s["id"]])[0] if s["id"] in revs else None
+            except ValueError:
+                at = None
+            out.setdefault(f"sample {c['symbol']} {s['date']}", []).append((at, s["id"], s["judgment"]))
+    return {k: sorted(v, key=lambda x: (_instant(x[0]), x[1])) for k, v in out.items()}
+
+
+def page_sample_values(read_result: Mapping, pattern: str) -> dict:
+    """页面上各天的样本 {`sample <股票> <日期>`: Value}(source page,value 是 judgment,at 是那张样本最后一次写的时刻,
+    record 是样本编号;同一天几张取时刻晚的)。say 记 sample 时拿它写明盖掉了页面上哪张、或页面上的更晚;不并进
+    page_values(那份是页面上的作答,喂 now(),页面样本不是「他说的一处」)。"""
+    out = {}
+    for key, group in _page_samples(read_result, pattern).items():
+        at, sid, judgment = group[-1]
+        out[key] = Value(key, judgment, at, "page", None, sid)
+    return out
+
+
+def dialog_samples(session, read_result: Optional[Mapping], pattern: str) -> list:
+    """账本里对话记下、现在作数的整天判断(模块说明「对话里的整天判断」),按股票、日期:
+    [{id, symbol, date, pattern, judgment, quote, at, origin, covers}]。id 是一处的键;origin 是 SAID_ORIGIN;covers 是
+    同一天被它盖掉的页面样本编号(它比它们都晚)。同一天页面上有不比它早的样本的,以页面为准、不在里面。session 是
+    mapping 会话段原样(两种格式都行;读不了的为 [],旧格式没有这种值);read_result 是 store.read_annotations 的结果
+    (要 state 与 revs),给 None 时不和页面比(标注读不出时),covers 为空。"""
+    try:
+        led = read_session(session)
+    except LedgerError:
+        return []
+    page = _page_samples(read_result, pattern) if read_result is not None else {}
+    out = []
+    for key, v in sorted(((led.user.get("places") or {}).items())):
+        kind, *t = key.split(" ")
+        if kind != "sample":
+            continue
+        group = page.get(key, [])
+        if any(_instant(p[0]) >= _instant(v.get("at")) for p in group):
+            continue
+        out.append({"id": key, "symbol": t[0], "date": t[1], "pattern": pattern, "judgment": v["value"],
+                    "quote": v.get("quote"), "at": v.get("at"), "origin": SAID_ORIGIN,
+                    "covers": [p[1] for p in group]})
+    return out
+
+
+def merge_samples(samples: Mapping, session, read_result: Optional[Mapping], pattern: str) -> dict:
+    """对照、反馈状态要的样本:samples 是页面上这个 pattern 的样本 {编号: 样本(带 symbol)}(revision._pattern_objects 那种),
+    返回并进了现在作数的对话样本(dialog_samples,编号是一处的键,没有 members、note 等页面样本才有的字段)、拿掉了被
+    更晚的对话值盖掉的页面样本的新字典。参数同 dialog_samples。"""
+    said = dialog_samples(session, read_result, pattern)
+    gone = {sid for s in said for sid in s["covers"]}
+    out = {k: v for k, v in samples.items() if k not in gone}
+    for s in said:
+        out[s["id"]] = s
+    return out
+
+
 # ───────────────────────── 旧格式的转换 ─────────────────────────
 _USER_WORDS = re.compile(r"用户(?!没|未)")
 _USER_HEADS = ("from_choice", "unmeasured", "declined", "pending")
@@ -1341,6 +1432,31 @@ def _rule_one(days: Sequence[tuple], quote: str, evidence: Optional[DayEvidence]
         raise LedgerError(f"他说这句原话的那条消息没点到 {'、'.join(miss)}" + tail)
 
 
+def _rule_one_sample(days: Sequence[tuple], quote: str, evidence: Optional[DayEvidence]) -> None:
+    """对整天的判断(sample)的依据,照规则一的写法(模块说明「规则一」末段):days 是 [(股票, 日期)];给了题的,题贴着的
+    就是这只股票这一天;没给的,含原话的那条消息要点到这一天。依据对不上 → LedgerError。"""
+    from path2_web.annotation.verbatim import MIN_CHARS, squeeze
+    tail = ";说不出是他对这一天说的,就不记成他的整天判断(请他在页面上放样本,或摆一道题问)"
+    named = "、".join(f"{s} {d}" for s, d in days)
+    if evidence is None or not evidence.messages:
+        raise LedgerError(f"记成他对整天的判断({named})要给依据:他说这句原话的对话记录(里面得有他打的字);他是在会话里"
+                          f"答一道贴着这天的题的,再给那道题" + tail)
+    want = squeeze(quote)
+    hits = [m for m in evidence.messages if want and want in squeeze(m)
+            and (len(want) >= MIN_CHARS or want == squeeze(m))]
+    if not hits:
+        raise LedgerError(f"原话「{quote}」在给的他打的字里逐字找不到(或太短)" + tail)
+    q = evidence.question
+    if q is not None:
+        bad = [f"{s} {d}" for s, d in days if (q.get("symbol"), q.get("date")) != (s, d)]
+        if bad:
+            raise LedgerError(f"题 {q.get('id')} 贴着的是 {q.get('symbol')} {q.get('date')},撑不起 {'、'.join(bad)}" + tail)
+        return
+    miss = [f"{s} {d}" for s, d in days if not any(names_day(m, d) for m in hits)]
+    if miss:
+        raise LedgerError(f"他说这句原话的那条消息没点到 {'、'.join(miss)}" + tail)
+
+
 # ───────────────────────── 写:一处的值 ─────────────────────────
 def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, extra: Optional[Mapping] = None,
         page: Optional[Mapping] = None, question_types: Optional[Mapping] = None,
@@ -1348,8 +1464,10 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
     """记他在对话里说的、只管一处的值(places 几处同一个值、同一句原话,一次写入)。at:他说这句话的时刻(缺省现在;
     开轮补记以前说的,给他说的时刻)。page:页面上各处的值(page_values),给了就在说明里写明盖掉了页面上的哪个,或页面上
     的更晚、仍以页面为准。question_types:{题号: 题型},给了就按题型核 answer 的值。features:会话判的这句话挂在哪几个
-    特征下(特征编号;模块说明「一处的值」),不给就沿用这一处原来那个值的(没有就不写)。evidence:记 days 时的依据
-    (模块说明「规则一」),对不上就一处都不写。记他说的某天时,同一天 skill 判的那条一并拿掉。"""
+    特征下(特征编号;模块说明「一处的值」),不给就沿用这一处原来那个值的(没有就不写)。evidence:记 days、sample 时的
+    依据(模块说明「规则一」),对不上就一处都不写。记他说的某天时,同一天 skill 判的那条一并拿掉。记 sample 时 page 里
+    另要页面上的样本(page_sample_values):这天正以页面上一张和这句一样的样本为准的,不记(一天不留两份);和页面上
+    的不一样、这句更晚的,照记,说明里写明盖掉了哪张(模块说明「对话里的整天判断」)。"""
     doc = _open(path)
     cur = _current(doc)
     quote = _text(quote, "原话")
@@ -1371,6 +1489,9 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
     said_days = [tuple(k.split(" ")[1:]) for k, _v in keys if k.startswith("days ")]
     if said_days:
         _rule_one(said_days, quote, evidence)
+    said_samples = [tuple(k.split(" ")[1:]) for k, _v in keys if k.startswith("sample ")]
+    if said_samples:
+        _rule_one_sample(said_samples, quote, evidence)
     new = copy.deepcopy(cur)
     places_now = new.setdefault("user", {}).setdefault("places", {})
     days = new.setdefault("by_session", {}).setdefault("days", {})
@@ -1379,6 +1500,12 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
         old = places_now.get(key)
         if not attached and old is not None and PLACE_FEATURES in old:
             v = {**v, PLACE_FEATURES: old[PLACE_FEATURES]}
+        pv = (page or {}).get(key)
+        if (key.startswith("sample ") and pv is not None and pv.value == v["value"]
+                and (old is None or _instant(pv.at) >= _instant(old.get("at")))):
+            msgs.append(f"{key}:页面上这天已有他 {pv.at or '(时刻不明)'} 放的 {pv.value} 样本 {pv.record},和这句一样,"
+                        "以页面上的为准,不另记")
+            continue
         if (old is not None and _same({k: x for k, x in old.items() if k != "at"}, {k: x for k, x in v.items() if k != "at"})
                 and _instant(at) <= _instant(old.get("at"))):
             msgs.append(f"{key} 已经是 {v['value']}(原话一样),没改")
@@ -1400,14 +1527,19 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
             line += f";同一天 skill 判的 {sv['value']} 拿掉了(他亲口判的为准;留进 overruled,数得出他改了哪天)"
         if kind == "counts" and v["value"] != "no":
             line += _drop_redefined(new, t[0])
-        pv = (page or {}).get(key)
-        if pv is not None:
+        if pv is not None and kind == "sample":
+            if _instant(at) > _instant(pv.at):
+                line += (f";也盖掉了页面上他 {pv.at or '(时刻不明)'} 放的 {pv.value} 样本 {pv.record}(同一天以这句为准;"
+                         "那张照旧在标注里,页面上画淡)")
+            else:
+                line += f";但页面上他 {pv.at} 放的 {pv.value} 样本 {pv.record} 不比这句早,现在仍以页面为准"
+        elif pv is not None:
             if _instant(at) >= _instant(pv.at):
                 line += f";也盖掉了{pv.brief()}"
             else:
                 line += f";但{pv.brief()}比这句晚,现在仍以页面为准"
         msgs.append(line)
-    if _same(new, cur):
+    if _same(_canon(new), cur):             # 一处都没记(空块不算改动):不写文件
         return ";".join(msgs)
     return _commit(doc, new, ";".join(msgs), mod)
 

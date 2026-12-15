@@ -317,8 +317,10 @@ def build_router(*, registry, config_path, get_config, set_config,
         session_problem_bi, verdicts}],problem 为 null 才能用;session 是会话段(原样带出,两种格式都可能;写坏了为
         null、原因在 session_problem,不影响 problem)。verdicts 是用户说的逐天判断 {反馈编号: {upheld, cleared}}
         (path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答取晚的;会话段写坏了
-        为 {};标注读不出时只按账本)。_bi 是悬停说明的两版 {en, zh}(path2_web/tip_text.py),原字段为 null 时也为
-        null。每次请求都重读文件。"""
+        为 {};标注读不出时只按账本)。said_samples 是他在对话里对整天下的、现在作数的判断(ledger.dialog_samples:
+        [{id, symbol, date, pattern, judgment, quote, at, origin, covers}],和页面上同一天的样本取晚的,covers 是被它
+        盖掉的页面样本编号;标注读不出时不和页面比),页面把它画成样本、标出来自对话。_bi 是悬停说明的两版 {en, zh}
+        (path2_web/tip_text.py),原字段为 null 时也为 null。每次请求都重读文件。"""
         out = read_mappings(registry)
         read = None
         if any(m["session"] for m in out):
@@ -328,6 +330,8 @@ def build_router(*, registry, config_path, get_config, set_config,
                 read = None
         for m in out:
             m["verdicts"] = annotation_ledger.status_inputs(m["session"], read, m["pattern"])[1]
+            m["said_samples"] = (annotation_ledger.dialog_samples(m["session"], read, m["pattern"])
+                                 if m["pattern"] is not None else [])
         return out
 
     @router.get("/config")
@@ -946,7 +950,8 @@ def build_router(*, registry, config_path, get_config, set_config,
         整族反馈按 mapping 声明的基准 node 判(交给 app_buys 取基准 event),用户的逐天判断取 mapping 会话段里他说的
         逐天(path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答、他在页面上
         对某一天点的取晚的;skill 判的不算进它,另由 ledger.skill_days 取、只在日子里单列;会话段写坏了当没有),用户自己的正样本日取同一份现读的标注里这个 pattern 在这只股票上的正样本
-        (judgment 为 pos)的样本日(只取当天;样本删掉或挪走,下次请求就不再算),认同一次形状时并上同一份标注里
+        (judgment 为 pos)的样本日(只取当天;样本删掉或挪走,下次请求就不再算),并上他在对话里对整天下的正判断、
+        拿掉被对话里更晚的判断盖掉的(ledger.merge_samples,同一天取晚的),认同一次形状时并上同一份标注里
         这只股票上这个 pattern 的切法记录(match.pattern_cuts),判法见 match.feedback_check。
         返回 {app, app_ver, items: [{id, status, tag, red, reason, reason_bi, days}], cuts: [{id, symbol, check, reason}],
         reason: null, reason_bi: null}(找不到 app 时顶层 reason_bi 是 reason 的悬停说明两版 {en, zh},
@@ -990,9 +995,12 @@ def build_router(*, registry, config_path, get_config, set_config,
         skill = annotation_ledger.skill_days(m["session"])
         fbs = [(c["symbol"], fb) for c in state["charts"] for fb in c.get("feedback", [])
                if fb["pattern"] == pattern and annotation_store.own_feedback(fb)]
-        pos_days = {c["symbol"]: {s["date"] for s in c["samples"]
-                                  if s["pattern"] == pattern and s["judgment"] == "pos"}
-                    for c in state["charts"]}   # 每只股票上这个 pattern 的正样本日
+        page_samples = {s["id"]: {**s, "symbol": c["symbol"]} for c in state["charts"] for s in c["samples"]
+                        if s["pattern"] == pattern}
+        pos_days: dict = {}                     # 每只股票上这个 pattern 的正样本日(页面上的并上对话里的)
+        for s in annotation_ledger.merge_samples(page_samples, m["session"], read, pattern).values():
+            if s["judgment"] == "pos":
+                pos_days.setdefault(s["symbol"], set()).add(s["date"])
         cuts = annotation_match.pattern_cuts(state, pattern)   # 每只股票上这个 pattern 的切法记录
         ver = app_ver(mod)
         _load = getattr(mod, "load_params", None)
