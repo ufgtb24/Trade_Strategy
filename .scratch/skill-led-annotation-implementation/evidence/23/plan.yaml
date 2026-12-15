@@ -71,7 +71,7 @@ ledger:
   - {key: 1f0a4322, short: 引特征条目：派发 有一种就算 1, to: [condition: plateau.no_dump]}
   - {key: 4711015c, short: 读哪一段：new_plat, to: [condition: plateau.no_dump]}
   - {key: 6703840f, short: 量过不加；第 1 轮他点「先放着」, to: [question: Q6]}
-  - {key: 703b19b1, short: 升级题 i-pc-2：去图上标, to: [place: escalation f-pc-94, place: escalation f-pc-95]}
+  - {key: 703b19b1, short: 升级题 i-pc-2：去图上标, to: [place: escalation i-pc-2]}
   - {key: ebe91dad, short: 「QBTS 05-08→05-09 是可以买的」, to: [defn: 词表「暂时利空」（他说的就是暂时利空本来的意思）, place: days f-pc-92 2025-05-08]}
   - {key: d0c2ad30, short: 「我不从业务上面探讨这个买点好不好」, to: [defn: 词表「暂时利空」（他明说不探讨这个买点好不好，不记成样本）]}
   - {key: 70315c75, short: 「按当初点的阶跃来读，保持原版」, to: [place: segment f-pc-92, note: 更正（会话据此推出两天「还算」，被他 11-17 纠正，见下一句）]}
@@ -86,16 +86,16 @@ ledger:
   - {key: e5a1a9d9, short: 门槛 1.2→1.0, to: [condition: plateau.old_flat]}
   - {key: 6105882d, short: 重标 old_flat, to: [note: 重标]}
   - {key: 0cb3f417, short: 换个译法：回落超过三成不买, to: [condition: plateau.small_pullback]}
-  - {key: ba55ab03, short: 升级题 i-pc-1：换个译法, to: [place: escalation f-pc-72, place: escalation f-pc-74, place: escalation f-pc-89]}
-  - {key: 39b67590, short: 升级题 i-pc-3：换个译法, to: [place: escalation f-pc-93, place: escalation f-pc-101, place: escalation f-pc-104]}
+  - {key: ba55ab03, short: 升级题 i-pc-1：换个译法, to: [place: escalation i-pc-1]}
+  - {key: 39b67590, short: 升级题 i-pc-3：换个译法, to: [place: escalation i-pc-3]}
   - {key: a6f0d20f, short: 出局核对：慢慢吐回大半算暂时利空, to: [draft: L5, draft: L6]}
   - {key: 12ccc12f, short: 读法 f-pc-72/1, to: [reading: f-pc-72/1]}
   - {key: 65081a33, short: 读法 f-pc-74/1, to: [reading: f-pc-74/1]}
   - {key: 01a77467, short: 读哪一段：new_plat, to: [condition: plateau.small_pullback]}
   - {key: b66f36e6, short: 遗留题 4 用户定「能买」：阶跃完成当天也算买点, to: [draft: L4, condition: new_plat]}
-  - {key: be533668, short: 升级题 w-upc-120（稳定）：去图上标, to: [place: escalation f-pc-110, place: escalation f-pc-114]}
-  - {key: e4206274, short: 升级题 w-upc-121（大阴线）：去图上标, to: [place: escalation f-pc-109, place: escalation f-pc-112]}
-  - {key: b3b0a4f4, short: 升级题 f-pc-112/1：去图上标, to: [place: escalation f-pc-112]}
+  - {key: be533668, short: 升级题 w-upc-120（稳定）：去图上标, to: [place: escalation w-upc-120]}
+  - {key: e4206274, short: 升级题 w-upc-121（大阴线）：去图上标, to: [place: escalation w-upc-121]}
+  - {key: b3b0a4f4, short: 升级题 f-pc-112/1：去图上标, to: [place: escalation f-pc-112/1]}
   - key: 691793c7
     short: 派发的读法与清单；与 no_dump 的两处冲突下一轮出题问
     to: [defn: 特征「派发」释义、都要有 1、辅证 1（12-02 已写进）, todo: t-3, tell: T-813]
@@ -165,32 +165,28 @@ trial_answers:
 
 # 试走那 16 句「读成 X」（08-oneliners.md）：他没审、已知有错，不照搬（§8.5）。照 10 的判法重判写 / 省 / 改成题
 # （输入是 10 照原样翻的 18 条：evidence/10/slv5-rewrite-drafts.json），去处见对账表；判成题的由下面这些题接住。
-oneliner_questions: {4: Q10, 6: Q10, 13: T-C3, 14: QC4, 15: Q4, 16: QC4}
+# 其余（判「写」的）交给第一轮：照他的作答改时照 §4.4 重写、贴在旁边。
+oneliner_dest:
+  4: {question: Q10}        # A4 和他标的 OPEN 2025-08-21 对不上（§4.4 改成题）
+  13: {tell: T-C3}          # 把 11-17 那句从派发释义出处拿掉，动他的定义（§8.5 点名先告诉他）
+  14: {question: QC4}       # CAPR 那条反馈怎么处理（§8.5 点名先告诉他；和 16 一并问）
+  15: {draft: L5、L6}       # 慢慢吐回大半算暂时利空、派发作废只管几天之内：照他 C6 的作答进起草题
+  16: {question: QC4}       # IXHL 07-25 和他的反馈（机构已经派发获利）对不上
 
 # ───────────────────────────── 4. 搬进新账本的值 ─────────────────────────────
 places:
-  remove: [escalation i-pc-1, escalation i-pc-2, escalation i-pc-3, escalation w-upc-120, escalation w-upc-121,
-           escalation f-pc-112/1]
+  # 升级题答法：旧账本按组记（旧 issue 名、特征组、一行），照组名搬、只补原话（他点的选项）。不拆成每条反馈一处：
+  # 读的人照认组名（round_checks._answers）；拆开的话一条反馈的答法会盖到它所在的每一组——副本上实测，f-pc-109 在
+  # 「大阴线」组答的「去图上标」会盖到它的「回吐比例太大」「持续阴跌」两组，把第 4 轮该问的「回吐比例太大」算成答过
+  # （evidence/23/escalation.md）。
+  quote_fill:
+    escalation i-pc-1: 换个译法
+    escalation i-pc-2: 去图上标
+    escalation i-pc-3: 换个译法
+    escalation w-upc-120: 去图上标
+    escalation w-upc-121: 去图上标
+    escalation f-pc-112/1: 去图上标
   set:
-    # 升级题答法：旧账本按组记，09 起每条反馈一处（组里每条各一处，答法、日期照旧；原话是他点的选项）
-    - {key: escalation f-pc-72, value: retranslate, quote: 换个译法, at: '2026-11-19'}
-    - {key: escalation f-pc-74, value: retranslate, quote: 换个译法, at: '2026-11-19'}
-    - {key: escalation f-pc-89, value: retranslate, quote: 换个译法, at: '2026-11-19'}
-    - {key: escalation f-pc-93, value: retranslate, quote: 换个译法, at: '2026-11-19'}
-    - {key: escalation f-pc-101, value: retranslate, quote: 换个译法, at: '2026-11-19'}
-    - {key: escalation f-pc-104, value: retranslate, quote: 换个译法, at: '2026-11-19'}
-    - {key: escalation f-pc-94, value: mark, quote: 去图上标, at: '2026-11-19',
-       charts: LUMN 2024-08-09～10-02、GOVX 2022-07-25～08-01、JZ 2023-01-04～01-13，对照正样本 KULR 2024-12-16、DXYZ 2024-11-15}
-    - {key: escalation f-pc-95, value: mark, quote: 去图上标, at: '2026-11-19',
-       charts: LUMN 2024-08-09～10-02、GOVX 2022-07-25～08-01、JZ 2023-01-04～01-13，对照正样本 KULR 2024-12-16、DXYZ 2024-11-15}
-    - {key: escalation f-pc-110, value: mark, quote: 去图上标, at: '2026-12-12',
-       charts: CBUS 2023-01-20～03-15、CYPH 2025-10-14，对照正样本 INDO 2022-02-04、RGTI 2024-11-29}
-    - {key: escalation f-pc-114, value: mark, quote: 去图上标, at: '2026-12-12',
-       charts: CBUS 2023-01-20～03-15、CYPH 2025-10-14，对照正样本 INDO 2022-02-04、RGTI 2024-11-29}
-    - {key: escalation f-pc-109, value: mark, quote: 去图上标, at: '2026-12-12',
-       charts: YYAI 2025-08-28～29、CPOP 2024-02-28～04-10，对照正样本 DXYZ 2024-11-15、GEVO 2024-09-23}
-    - {key: escalation f-pc-112, value: mark, quote: 去图上标, at: '2026-12-12',
-       charts: YYAI 2025-08-28～29、CPOP 2024-02-28～04-10，对照正样本 DXYZ 2024-11-15、GEVO 2024-09-23}
     # 某条反馈说的是哪段（§8.2）：他 11-17 在读法题里点的选项
     - {key: segment f-pc-92, value: step, quote: 按当初点的阶跃来读，保持原版, at: '2026-11-17'}
     # 切法题作答（§8.2、§2.7）：只记他答到的那一头
@@ -418,12 +414,12 @@ questions:
 
 # 试走的 A 类题搬成答过的题（他点的就是作答；照 14，答题那一块里点「是」不算整天判断，不记成样本）
 answered:
-  A1: {symbol: INDO, date: '2024-10-21', about: 阶跃最高点有没有被前高压着, recommendation: yes, value: yes,
+  A1: {symbol: INDO, date: '2024-10-21', about: 阶跃最高点有没有被前高压着, recommendation: 'yes', value: 'yes',
        quote: 该买：阶跃冲过了前高就算数，收盘回到前高下面不要紧(推荐)}
-  A2: {symbol: KULR, date: '2022-11-25', about: 回吐比例太大, value: yes,
+  A2: {symbol: KULR, date: '2022-11-25', about: 回吐比例太大, value: 'yes',
        quote: 该买：这点回落还在新平台里，不算回吐比例太大}
-  A5: {symbol: SMMT, date: '2024-06-14', unannotated: true, value: yes, quote: 该买}
-  A6: {symbol: QBTS, date: '2023-06-01', unannotated: true, value: yes, quote: 该买}
+  A5: {symbol: SMMT, date: '2024-06-14', unannotated: true, value: 'yes', quote: 该买}
+  A6: {symbol: QBTS, date: '2023-06-01', unannotated: true, value: 'yes', quote: 该买}
 
 # ───────────────────────────── 7. 要先告诉他的一组（25 告诉他，他点头才落盘） ─────────────────────────────
 tell:

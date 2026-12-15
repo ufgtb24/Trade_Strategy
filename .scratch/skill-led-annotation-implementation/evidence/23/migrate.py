@@ -247,10 +247,10 @@ def _new_session(plan: dict, conv) -> dict:
     s = copy.deepcopy(conv.session)
     user = s.setdefault("user", {})
     places = user.setdefault("places", {})
-    for k in plan["places"]["remove"]:
-        if k not in places:
-            raise SystemExit(f"要拆的 {k} 不在转出的账本里")
-        del places[k]
+    for k, quote in plan["places"]["quote_fill"].items():
+        if k not in places or places[k].get("quote"):
+            raise SystemExit(f"要补原话的 {k} 不在转出的账本里，或已经有原话")
+        places[k] = {**places[k], "quote": quote}
     for x in plan["places"]["set"]:
         v = {k: str(x[k]) for k in ("value", "quote", "at", "charts") if x.get(k) is not None}
         places[x["key"]] = v
@@ -463,16 +463,12 @@ def report(out: Path, dest: Path) -> None:
     rem = {}
     for r in applied["remarks"]:
         rem.setdefault(r["n"], []).append(r)
-    oq = plan["oneliner_questions"]
+    od = plan["oneliner_dest"]
     for n, text in oneliner_inputs():
         verdicts_n = "、".join(f"{r['pin']}：{ {'write': '写', 'skip': '省', 'ask': '改成题'}[r['verdict']]}"
                                for r in rem.get(n, []))
-        dests = [{"note": "不照搬（他没审、已知有错，§8.5）"}]
-        if n in oq:
-            v = oq[n]
-            dests.append({"tell": v} if v.startswith("T-") else {"question": v})
-        else:
-            dests.append({"first_round": "第一轮改版照他的作答改时，照 §4.4 重写贴在旁边"})
+        dests = [{"note": "不照搬（他没审、已知有错，§8.5）"},
+                 od.get(n) or {"first_round": "第一轮改版照他的作答改时，照 §4.4 重写贴在旁边"}]
         emit("读成 X", f"第 {n} 句（重判：{verdicts_n}）", text[:50], dests)
     for name, ln in ledger_sources(out):
         emit("账本出处（§8.3）", name, ln[:60], [{"tell": "T-813"}])
