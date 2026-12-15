@@ -71,6 +71,18 @@
       <span v-if="refs.status" class="status" data-testid="ref-status"
             :title="tipText(PEAKS_HINT[refs.status])">{{ refs.status }}</span>
     </div>
+    <div v-if="prog.cell" class="grp" data-testid="next-group" :data-step="prog.cell.step"
+         :title="tipText(prog.cell.tip)">
+      <span class="key">next</span>
+      <span class="val" data-testid="next-step">step {{ prog.cell.step }}/{{ TOTAL_STEPS }}</span>
+      <span class="val" data-testid="next-name">{{ prog.cell.name }}</span>
+      <span class="val" data-testid="next-who">{{ prog.cell.who }}</span>
+      <span class="val" data-testid="next-open" :title="tipText(prog.cell.countTip)">questions {{ prog.cell.open }}</span>
+    </div>
+    <div v-else-if="prog.status === 'load_failed'" class="grp" data-testid="next-group">
+      <span class="key">next</span>
+      <span class="status" data-testid="next-status" :title="tipText(NEXT_FAILED_TIP)">load_failed</span>
+    </div>
     <!-- data-feedback-keep:开着 feedback / cut 面板时切语言不算「点面板外」,面板不关(正是要看它的悬停的时候) -->
     <div class="grp" data-testid="tip-group" data-feedback-keep :title="tipText(TIP_GROUP_TIP)">
       <span class="key">tip</span>
@@ -100,6 +112,9 @@
  *   (spec 6.13)。点亮一个只用一次,用完自动熄灭;再点一下、Esc 也熄灭;Shift+B 点亮 / 熄灭 box,Shift+F 点亮 / 熄灭 feedback。
  * - pattern(annotate 下):当前 pattern,新放的样本归它;下拉里有 unsorted · n 和 + new。
  * - ref:参照层,目前只有 peaks(stores/refLayers.ts)。只在 annotate / compare 下可用,别的模式下变灰;默认关,换股票自动关。
+ * - next:页头「下一步」一格,当前 pattern 的一轮现在第几步(step k/4)、步名、该谁(you / skill)、questions 页还有几道
+ *   这个 pattern 的题没答;悬停写这一步做什么、做完怎么告诉会话、还能做什么(annotate/progress.ts,状态在
+ *   stores/progress.ts)。各档都显示;还没取到不显示,取失败写 load_failed。
  * - tip:悬停说明的语言 en / zh(i18n/tipText.ts);只切悬停说明,按钮、字段名、术语不变。
  * 看过什么一律不记。tip 是设置、不是浏览记录,记在 localStorage(刷新不丢)。
  */
@@ -113,6 +128,8 @@ import { useAppLinkStore, type RunStatus } from '../stores/appLink'
 import { useFinderStore } from '../stores/finder'
 import { resolveSymbolInput } from '../annotate/symbolInput'
 import PatternPicker from './PatternPicker.vue'
+import { useProgressStore } from '../stores/progress'
+import { TOTAL_STEPS } from '../annotate/progress'
 import { bi, biJoin, setTipLang, tipLang, tipText, type Bi } from '../i18n/tipText'
 /** 顶栏 pattern 一组的悬停 */
 const PATTERN_TIP = bi('the current pattern: new samples go to it', '当前 pattern：新的 sample 归到它下面')
@@ -140,6 +157,8 @@ const REF_KEY_TIP = bi('reference layers computed by the system; off by default,
 const PEAKS_TIP = bi('pk found by bo detection, as horizontal lines up to the bar that first breaks them',
                      'bo 检测找到的 pk，画成横线，一直画到第一次突破它的那根 K 线')
 const PEAKS_OFF_TIP = bi('only in annotate / compare, with a symbol open', '只在 annotate / compare 下、打开了股票时可用')
+const NEXT_FAILED_TIP = bi('could not fetch which step the round is at; it is fetched again when the window gets focus',
+                           '没取到这一轮走到哪一步；窗口重新拿到焦点时再取')
 
 const view = useViewStore()
 const { symbol, annotating, mode, linkedView, scanView } = storeToRefs(view)
@@ -147,6 +166,7 @@ const ann = useAnnotationStore()
 const refs = useRefLayerStore()
 const appLink = useAppLinkStore()
 const finder = useFinderStore()
+const prog = useProgressStore()
 const RUN_HINT: Record<RunStatus, Bi> = {
   loading: bi('running the app of the current pattern on this symbol', '正在这只股票上跑当前 pattern 的 app'),
   load_failed: bi('could not run the app of the current pattern on this symbol', '没能在这只股票上跑当前 pattern 的 app'),
@@ -199,6 +219,7 @@ const randomStatus = ref<RandomStatus | null>(null)
 watch(symbol, (s) => { draft.value = s ?? ''; status.value = null; randomStatus.value = null })
 
 onMounted(async () => {
+  void prog.refresh()
   try { symbols.value = await getSymbols() } catch { symbols.value = null }
 })
 
@@ -242,6 +263,7 @@ async function onRandom() {
 }
 .entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了(变灰)的样子见 App.vue 的 button:disabled */
 .app-id { font-family: var(--mono); font-size: 12px; color: var(--ink); padding: 0 4px; }
+.val { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .mode-sep { align-self: stretch; width: 0; margin: 2px 2px; border-left: 1px solid var(--line-strong); }   /* 前三档 │ scan */
 .chk { display: flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 12px; color: var(--ink); cursor: pointer; }
 .chk input { margin: 0; accent-color: var(--ink); }   /* 勾上是黑的:浏览器默认的蓝会被读成会话蓝 */
