@@ -29,6 +29,8 @@ annotation-round 经命令 .claude/skills/annotation-round/scripts/fix_run.py �
    第 ③ 道:环境里带 store.FIX_RUN_ENV(值是真标注目录);不带浏览器工具:--strict-mcp-config --no-chrome(spec D35,claude 起来时报的工具与 MCP 记进运行记录)。环境里去掉
    发起会话专属的变量(_SESSION_ENV)和主目录 .venv(VIRTUAL_ENV 与它在 PATH 里那一项:worktree 里借用主目录的
    .venv 会悄悄导入主目录的代码)。给它的指令(RULES)写明:没人在场、被拒不绕、不碰代理节点和网络出口、不碰页面。
+   环境里另带 BG_WAIT_ENV=0:claude -p 派的代理在后台跑,它这一轮说完、代理还没交回时,缺省只再等 10 分钟就停掉代理
+   收工(独立审查一条大改动常超过 10 分钟,那条就半途丢了);设 0 等到代理交回为止。
 4. 比批次清单(第 ④ 道):运行前就有的批次改了或没了 → 这一次交出的提交一个也不合(tainted),改了、没了的那几批运行前
    的样子拷进同步的地方,开轮说明里告诉他,要不要恢复由他定;多出来的批次不算(他照常在页面上存)。
 5. 放锁。
@@ -109,6 +111,7 @@ RULES = """你是 annotation-round 起的一次无人值守的修的运行，没
 
 _BATCH_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z-[1-9]\d*\.json")    # 同 store 的批次文件名
 _RUN_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
+BG_WAIT_ENV = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"     # claude -p 等后台代理的上限(毫秒);0 = 一直等
 _SESSION_ENV = ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_CODE_MESSAGING_SOCKET",
                 "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ATTENDED",
                 "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_PID", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS",
@@ -615,7 +618,7 @@ def _run_claude(plan: Plan, rec: dict, local: Path, lock: "_Lock") -> None:
     shutil.copy2(GUARD_SCRIPT, local / "fix_guard.py")
     settings = local / "settings.json"
     settings.write_text(json.dumps(hook_settings(local / "guard.json", local / "fix_guard.py")), encoding="utf-8")
-    env = {**_clean_env(os.environ), FIX_RUN_ENV: str(real.resolve())}
+    env = {**_clean_env(os.environ), FIX_RUN_ENV: str(real.resolve()), BG_WAIT_ENV: "0"}
     with open(local / "claude.jsonl", "w", encoding="utf-8") as out, \
             open(local / "claude.err", "w", encoding="utf-8") as err:
         proc = subprocess.Popen(claude_command(plan, rec, settings), cwd=main, env=env, stdin=subprocess.DEVNULL,

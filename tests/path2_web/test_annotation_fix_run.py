@@ -46,7 +46,8 @@ seen = {{"cwd": os.getcwd(), "argv": argv, "marker": os.environ.get(plan["marker
         "datasets_link": (wt / "datasets").is_symlink(),
         "status": subprocess.run(["git", "-C", str(wt), "status", "--porcelain"], capture_output=True, text=True).stdout,
         "branch": subprocess.run(["git", "-C", str(wt), "branch", "--show-current"], capture_output=True, text=True).stdout.strip(),
-        "env": {{k: os.environ.get(k) for k in ("VIRTUAL_ENV", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE")}}}}
+        "env": {{k: os.environ.get(k) for k in ("VIRTUAL_ENV", "CLAUDE_CODE_SESSION_ID", "CLAUDECODE")}},
+        "bg_wait": os.environ.get("CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS")}}
 Path(plan["seen"]).write_text(json.dumps(seen))
 time.sleep(plan.get("sleep", 0))
 for name in plan.get("change", []):
@@ -142,6 +143,7 @@ def test_full_run_changed_or_missing_batches_hold_the_batch(env):
     assert seen["ann_is_link"] is False and seen["ann"] == sorted([B1, B2, B3]) and seen["datasets_link"] is True
     assert seen["marker"] == str(env.real.resolve()) and seen["branch"] == "fixes"
     assert seen["env"] == {"VIRTUAL_ENV": None, "CLAUDE_CODE_SESSION_ID": None, "CLAUDECODE": None}
+    assert seen["bg_wait"] == "0"          # 派的代理(独立审查)交回之前不收工
     argv = seen["argv"]
     assert argv[argv.index("--worktree") + 1] == "fixwt" and "--strict-mcp-config" in argv and "--no-chrome" in argv
     assert "/t/a.jsonl" in argv[argv.index("-p") + 1] and "fix-probe" in argv[argv.index("-p") + 1]
