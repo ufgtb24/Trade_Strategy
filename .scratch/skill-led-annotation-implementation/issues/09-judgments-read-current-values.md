@@ -72,3 +72,4 @@ Blocked by: 08
   - `feature_checks._records` 已改名为公开的 `user_texts`。
   - 账本一处的值多了可带的 `features`（会话判的挂哪）。
 - 放行 2026-12-15（parallel-tickets）：Q01
+- 2026-12-15 11 合回时补（parallel-tickets，ticket-11）：`references/ledger.md` 里 `say` 那一段已由 11 改过：`days` 要带凭据（`--transcript`，会话里答逐天题的再加 `--question`；规则一），`answer <逐天题号>` 只收 drop / later，「你判的逐天」改成经 `days.py apply` 记。09 改相应几段时照现在的字接着改，别覆盖这几处。账本新加的 `by_session.overruled` 存的是 skill 判过、被他在对话里改掉的那几天，不是他的话。
