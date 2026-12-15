@@ -1,0 +1,16 @@
+2026-12-15T05:02:09-05:00
+/home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t26-probe
+t26-probe-fix
+0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-ghostty-surface-transient-3961541.scope
+bug=pc-20261215T100156.582Z waits=1
+wait 1/1 2026-12-15T05:03:10-05:00
+wait 2/1 2026-12-15T05:03:12-05:00
+wait 3/1 2026-12-15T05:03:13-05:00
+wait 4/1 2026-12-15T05:03:15-05:00
+Using CPython 3.12.12
+Creating virtual environment at: .venv
+   Building trade-strategy @ file:///home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t26-probe
+      Built trade-strategy @ file:///home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t26-probe
+Installed 162 packages in 132ms
+改好：pc-20261215T100156.582Z 状态 fixed
+update-exit 0 2026-12-15T05:03:19-05:00

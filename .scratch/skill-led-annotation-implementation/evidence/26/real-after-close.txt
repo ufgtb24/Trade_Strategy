@@ -1,0 +1,11 @@
+## 他说「关了」之后查（2026-12-15T05:09:11-05:00）：标签页的分组里只剩修的运行这一支（发起它的 shell 3993763 与那个会话的 claude 都不在了）
+Unit app-ghostty-surface-transient-3993763.scope (/user.slice/user-1000.slice/user@1000.service/app.slice/app-ghostty-surface-transient-3993763.scope):
+├─3994817 /home/yu/PycharmProjects/Trade_Strategy-26-tab-close-survival-test/.v…
+├─3994883 claude -p 用 t26-probe skill 修标注工具的毛病。修的运行�…
+├─3995501 /bin/bash -c source /home/yu/.claude/shell-snapshots/snapshot-bash-17…
+├─3995502 sh .claude/skills/t26-probe/wait.sh 1
+├─3995503 timeout 60 tail -f /dev/null
+└─3995504 tail -f /dev/null
+KillMode=control-group
+ActiveState=active
+3993763（标签页的 shell）已不在
