@@ -291,3 +291,20 @@ def test_cli_warns_after_a_misjudged_supersede(setup, capsys):
     T.update(rounds, e["id"], machine="pc", status=T.UNFOUNDED, note="他后来说这次判得对")
     assert _cli().main([*base, "--text", "不算派发"], cfg=cfg) == 0
     assert "误盖" not in capsys.readouterr().out
+
+
+def test_ledger_cli_say_records_judged_feature(setup, tmp_path, capsys):
+    """ledger.py say 带 --feature(名字或编号)写进那一处的 features;attach.py 照它把这一处列在那个特征下。"""
+    cfg, base, _ = setup
+    path = Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts/ledger.py"
+    spec = importlib.util.spec_from_file_location("_ars_ledger_13", path)
+    ledger_cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ledger_cli)
+    mp = base[2]
+    assert ledger_cli.main(["new_step", "--mapping", mp, "say", "days", "f-pc-5", "2024-03-11", "--value", "cleared",
+                            "--quote", "这天也不算", "--feature", "放量", "--at", "2026-12-14T09:10:00Z"], cfg=cfg) == 0
+    raw = yaml.safe_load(Path(mp).read_text(encoding="utf-8"))["session"]
+    assert raw["user"]["places"]["days f-pc-5 2024-03-11"]["features"] == ["w-pc-1"]
+    capsys.readouterr()
+    assert _cli().main([*base, "--text", "放量够了"], cfg=cfg) == 0
+    assert "- days f-pc-5 2024-03-11：这天也不算" in capsys.readouterr().out
