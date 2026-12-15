@@ -2,7 +2,7 @@ import { test, expect, type Browser, type Page, type TestInfo } from '@playwrigh
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { HERE, MACHINE, REPO, routeTo, settled, startBackend, stopBackend, type Backend } from './annotateHelpers'
 
 /**
  * skill 判的逐天(spec §3.4、§7.1;票 11):skill 拿他标的那天比着判过的日子单列、不和他亲口说的并成同一种样子、
@@ -20,6 +20,9 @@ import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './
  * 侧栏行底 S 是 unjudged、C 是 fixed(「改好了」不含 skill 判的);悬停里 skill 判的单列;面板里 skill 一行点 upheld →
  * 存成 question 为 null、带反馈编号与日期的回答记录,那天成了他说的 upheld、S 变朱红,skill 一行少了那天;undo 撤回。
  * 截图 skill-days-panel.png(面板里 skill 那一行)。
+ * 另一例:skill 判了 S 的其余几天、最后一天读不出,摆成一道逐天题(临时轮次目录,questions.place 照 days.py 摆的形状):
+ * 答题那一块里的卡片带他标的那天、原话连同 nodes 与 stretch、特征定义,不标 rec;点 upheld 存成带题号、反馈编号与
+ * 日期的回答记录,题不再摆着,那天成了他说的 upheld。截图 day-question-card.png。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
  */
@@ -33,7 +36,7 @@ const C = 'f-e2e-932'
 const HEAD = ['pattern: W底', 'reference: step', 'features:', '  w-pc-3: plateau', ''].join('\n')
 const AT = '2026-12-15T09:00:00Z'
 
-interface Plan { open: string[] }
+interface Plan { open: string[]; marked: string }
 
 let backend: Backend | null = null
 let plan: Plan
@@ -82,9 +85,10 @@ async function putFixture(b: Backend) {
   }
 }
 
-/** 会话记账:新格式的会话段,skill 判 S 的那几天(第一天还带、其余不带),他说 C 的那几天不算。 */
-function writeMapping(b: Backend, open: string[]) {
-  const skill = open.map((d, i) => `        '${d}': {value: ${i === 0 ? 'upheld' : 'cleared'}, at: '${AT}', why: 比着他标的那天判}`)
+/** 会话记账:新格式的会话段,skill 判 S 的 judged 那几天(第一天还带、其余不带;缺省是 open 全部),他说 C 的
+ *  open 那几天不算。 */
+function writeMapping(b: Backend, open: string[], judged: string[] = open) {
+  const skill = judged.map((d, i) => `        '${d}': {value: ${i === 0 ? 'upheld' : 'cleared'}, at: '${AT}', why: 比着他标的那天判}`)
   const said = open.map(d => `      days ${C} ${d}: {value: cleared, quote: 这几天不算回踩太深, at: '${AT}'}`)
   const text = [HEAD, 'session:', '  format: 2', '  by_session:', '    days:', `      ${S}:`, ...skill,
                 '  user:', '    places:', ...said, ''].join('\n')
@@ -130,12 +134,22 @@ async function prepare(browser: Browser, b: Backend): Promise<Plan> {
   const open = before[S].days.unjudged as string[]
   expect(open.length, '要两天以上:一天 skill_upheld、其余 skill_cleared').toBeGreaterThan(1)
   writeMapping(b, open)
-  return { open }
+  return { open, marked: dates[free[0]] }
 }
 
-async function shot(page: Page, testInfo: TestInfo, name: string) {
+/** 在临时轮次目录里摆一道题(questions.place;逐天题的命令行 days.py 要跑整轮,这里直接照它摆的形状摆),返回题号。 */
+function place(q: object): string {
+  const py = process.env.PATH2_E2E_PYTHON ? [process.env.PATH2_E2E_PYTHON] : ['uv', 'run', 'python']
+  const code = 'import json, sys; from pathlib import Path; from path2_web.annotation import questions as Q; '
+    + 'print(Q.place(Path(sys.argv[1]), sys.argv[2], json.loads(sys.argv[3]), machine=sys.argv[4])["id"])'
+  const out = execFileSync(py[0], [...py.slice(1), '-c', code, join(backend!.root, 'rounds'), PATTERN, JSON.stringify(q), MACHINE],
+                           { cwd: REPO, encoding: 'utf8' })
+  return out.trim().split('\n').at(-1)!
+}
+
+async function shot(page: Page, testInfo: TestInfo, name: string, target = panel(page)) {
   const path = testInfo.outputPath(name)
-  await panel(page).screenshot({ path, scale: 'device' })
+  await target.screenshot({ path, scale: 'device' })
   const dir = process.env.PATH2_E2E_SHOTS
   if (dir) {
     mkdirSync(dir, { recursive: true })
@@ -211,5 +225,45 @@ test.describe('skill 判的逐天(new_step + 手写 mapping,CRNC)', () => {
       .toEqual(rest)
     await expect(days).toHaveCount(open.length)
     await expect(row(page, S)).toHaveAttribute('data-tone', 'unjudged')
+  })
+
+  test('读不出的那天成了逐天题:卡片带原话、阶段、现象时段、特征定义,不标 rec;点 upheld 成了他说的', async ({ page }, testInfo) => {
+    const { open, marked } = plan
+    const last = open.at(-1)!
+    writeMapping(backend!, open, open.slice(0, -1))
+    const body = '阶跃相对旧平台放量不够'
+    const definition = '阶跃那几天的量比之前一段大得多'
+    const qid = place({ type: 'day', symbol: SYMBOL, date: last, feedback: S, marked: [marked, marked], rank: 5,
+                        lines: [{ body, nodes: ['step'], stretch: { start: marked, end: marked } }],
+                        features: [{ id: 'w-e2e-1', name: '放量', definition }] })
+    expect((await statusItems(backend!))[S].days.unjudged).toEqual([last])
+
+    await routeTo(page, backend!)
+    await page.goto('/')
+    await page.getByTestId('finder-tab-questions').click()
+    const rows = page.getByTestId('question-row')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first()).toHaveAttribute('data-question', qid)
+    await rows.first().locator('.head').click()
+    const card = page.getByTestId('question-card')
+    await expect(card).toBeVisible()
+    await expect(card.getByTestId('day-marked')).toHaveText(marked)
+    await expect(card.getByTestId('day-line-body')).toHaveText(body)
+    await expect(card.getByTestId('day-line-nodes')).toHaveText('nodes step')
+    await expect(card.getByTestId('day-line-stretch')).toContainText(marked)
+    await expect(card.getByTestId('day-feature-definition')).toHaveText(definition)
+    await expect(card.getByTestId('question-rec')).toHaveCount(0)
+    await expect(card.locator('[data-testid^="question-choice-"]')).toHaveText(['upheld', 'cleared', 'drop', 'later'])
+    await shot(page, testInfo, 'day-question-card.png', card)
+
+    await card.getByTestId('question-choice-upheld').click()
+    await card.getByTestId('question-save').click()
+    await settled(page)
+    expect(await page.evaluate(() => (window as any).__e2e.ann().saveError)).toBeNull()
+    await expect(rows).toHaveCount(0)
+    const replies = ((await (await fetch(`${backend!.base}/annotations`)).json()).state.replies ?? []) as any[]
+    expect(replies.filter(r => r.question === qid).map(r => [r.value, r.feedback, r.date])).toEqual([['upheld', S, last]])
+    await expect.poll(async () => (await statusItems(backend!))[S]?.days?.upheld ?? null, { timeout: 30_000 }).toEqual([last])
+    expect((await statusItems(backend!))[S].days.unjudged).toEqual([])
   })
 })
