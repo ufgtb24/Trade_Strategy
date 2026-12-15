@@ -1,7 +1,8 @@
 # 几样判断改读现在的值
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 parallel-tickets ticket-09 @ worktree impl/09-judgments-read-current-values
 Blocked by: 08
 
 ## Purpose
