@@ -1217,11 +1217,12 @@ def _hung(lines) -> set:
     return {b["node"] for line in lines for b in line.get("nodes") or ()}
 
 
-def _checkable(line: Mapping, specs: Mapping) -> bool:
-    """这一行 K3 核得了:行首挂了 node,且挂的都是现在 app 里有的 node。挂着现在已没有的名字的(改过名、拆分了的)
-    按日期判它落在哪个现在的 node 上是会话的事(references/line-heads.md 第 13 节),脚本不替它对名字,这一行不核。"""
+def _checkable(line: Mapping, known: set) -> bool:
+    """这一行 K3 核得了:行首挂了 node,且挂的都是现在 app 里有的 node(known:含子结构 node 的全部 node,同
+    ledger.rename_node 认「旧名还在不在」的那一份)。挂着现在已没有的名字的(改过名、拆分了的)按日期判它落在哪个现在的
+    node 上是会话的事(references/line-heads.md 第 13 节),脚本不替它对名字,这一行不核。"""
     nodes = [b["node"] for b in line.get("nodes") or ()]
-    return bool(nodes) and all(n in specs for n in nodes)
+    return bool(nodes) and all(n in known for n in nodes)
 
 
 def _line_tokens(rid: str, k: int, places) -> set:
@@ -1251,6 +1252,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
     if spec is None:
         return []
     specs = {n.node_id: n for n in spec.nodes}
+    known = set(mapping_mod._dag_index(spec))
     old_conds = (at_freeze.get("by_session") or {}).get("conditions") or {}
     second = [it for it in marks.items.values() if it.section == 2]
     probs = []
@@ -1259,7 +1261,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
             continue
         recs = {rid: records[rid] for rid in cond.get("from") or () if rid in records and records[rid].get("lines")}
         headed = [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
-                  if _checkable(line, specs)]
+                  if _checkable(line, known)]
         if not headed:
             continue
         got, declared, why = _cond_reads(where, cond, specs)
@@ -1267,12 +1269,12 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
         if declared:      # 声明的行里没挂 node 的谈不上读错 node,只拿挂了的核;都没挂就不核
             src = [(rid, k, records[rid]["lines"][k - 1]) for rid, k in declared
                    if rid in records and k <= len(records[rid].get("lines") or ())
-                   and _checkable(records[rid]["lines"][k - 1], specs)]
+                   and _checkable(records[rid]["lines"][k - 1], known)]
             if not src:
                 continue
         elif at := [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
                     if (rid, k) in cited]:
-            src = [x for x in at if _checkable(x[2], specs)]
+            src = [x for x in at if _checkable(x[2], known)]
             if not src:   # 引用那几个特征的行都没挂 node,同样不核
                 continue
         else:

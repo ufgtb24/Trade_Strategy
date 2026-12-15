@@ -645,7 +645,8 @@ def test_changes_since_session_snapshot(snapshot, adir, mapping_file):
 
 def test_changes_fold_the_standardize_batch_into_one_item(snapshot, adir, mapping_file):
     """定格之后写进的旧反馈标准化那一批(配置 standardized_batches 点名的标注批次):归成一项排在最前,那一批的结构改动
-    不逐条报;之后新加的样本照常报。配置没点名这一批时照常逐条报(对照);账本里记的那句不再算数。"""
+    不逐条报;之后新加的样本照常报。配置没点名这一批时照常逐条报(对照);账本里记的那句不再算数;配置点名的批次不在
+    标注目录里(换了一份标注)时照常逐条报、不出错。"""
     from path2_web.annotation.ledger_legacy import standardize_sentence
     pc = {"annotation_dir": str(adir), "machine": "pc"}
     store.append_batch(pc, [_fb("f-pc-1", "AAA", "2025-12-08", "2025-12-08", target="point", note="放量太久",
@@ -667,6 +668,9 @@ def test_changes_fold_the_standardize_batch_into_one_item(snapshot, adir, mappin
     mapping_file("bo_only", "pattern: p\nfeatures: {w-pc-1: bo}\n"     # 只有账本记了那一句、配置没点名:不认
                             f"session:\n  snapshot: {{seen: {{pc: 1}}, samples: []}}\n  conditions:\n    - {row}\n")
     body = _client(snapshot, adir).get("/annotations/changes", params={"pattern": "p"}).json()
+    assert ("feedback", "f-pc-1", "atom_added") in [(c["kind"], c["id"], c["change"]) for c in body["changes"]]
+    gone = [{"batch": "pc-20990101T000000.000Z-99", "table": "t.json", "date": "2099-01-01"}]   # 点名的批次不在标注目录里
+    body = _client(snapshot, adir, standardized_batches=gone).get("/annotations/changes", params={"pattern": "p"}).json()
     assert ("feedback", "f-pc-1", "atom_added") in [(c["kind"], c["id"], c["change"]) for c in body["changes"]]
 
 
