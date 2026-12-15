@@ -36,6 +36,8 @@ describe('对话样本', () => {
     expect(tipText(tip)).toMatch(/^said：你在对话里说的，annotation-round 记成了 sample/)
     expect(tipText(COVERED_TIP)).toContain('盖掉了这个 sample')
     expect(saidTip(said({ quote: null })).zh).not.toContain('<span')
+    expect(saidTip(said({ covers: ['s-pc-1'] })).en).toContain('<br>covers your sample on this day: s-pc-1')
+    expect(saidTip(said()).en).not.toContain('covers')
   })
   it('bracket 轨:对话样本写 said、三角描虚线,悬停另加那一句;页面样本照旧', () => {
     const items: BracketItem[] = [

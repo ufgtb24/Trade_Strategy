@@ -113,11 +113,12 @@ skill 不再判。页面写不了账本,他在页面上改判之后 by_session.d
 ------------------------------------------------
 他在对话里对一整天下的判断记成 `sample <股票> <日期>`,和页面上他放的样本(标注里这个 pattern 的样本)同样算数:对照
 (样本与买点比)、反馈状态的正样本日都算它。和页面上的样本是同一处(同一 pattern、同一只股票、同一天),照「取晚的」:
-页面一侧的时刻取页面上这一天的判断最后一次变的时刻(放了、改了正负、挪进挪出、删了;只改成员框、note 不算;读结果的
-sample_judged)。页面一侧不比账本里那句早(时刻一样也取页面的),就以页面为准、这句不另算——页面上这天已经没有样本
-(删了、挪走了)也一样,更早的对话判断不因此回来;账本里那句更晚,就以它为准,同一天页面上那几张(covers)不再算——
-它们照旧在标注里,是他的东西,会话不动,页面上画淡。页面上这天正以一张和他这句一样的样本为准,say 不记,并拿掉账本里
-同一天更早的那句(说明里写明),一天不留两份。取数的入口:said_samples(现在作数的对话样本,连同它盖掉的页面样本)、
+两边都有值时才比:页面一侧的时刻取页面上这一天的判断最后一次变的时刻(放了、改了正负、挪进这一天或这个 pattern;只改
+成员框、note 不算;读结果的 sample_judged)。页面一侧不比账本里那句早(时刻一样也取页面的),就以页面为准、这句不另算;
+账本里那句更晚,就以它为准,同一天页面上那几张(covers)不再算——它们照旧在标注里,是他的东西,会话不动,页面上画淡。
+页面上这天的样本删了、挪走了,页面这一侧就没有值,账本里那句照算(同 days:页面上的回答撤掉,账本那句照算)。页面上
+这天正以一张和他这句一样的样本为准,say 不记,并拿掉账本里同一天更早的那句(说明里写明),一天不留两份,页面那张以后
+删了也不会翻出那句旧话。取数的入口:said_samples(现在作数的对话样本,连同它盖掉的页面样本)、
 merge_samples(把它们并进页面样本的 {编号: 样本} 字典、拿掉被盖掉的;对照、反馈状态都从这里取)、page_sample_values
 (页面上各天的样本,给 say 写明盖掉了哪张)。对话样本的编号就是一处的键(`sample <股票> <日期>`),不占标注的编号。
 
@@ -916,9 +917,9 @@ def status_inputs(session, read_result: Optional[Mapping] = None, pattern: Optio
 
 # ───────────────────────── 对话里的整天判断 ─────────────────────────
 def _page_samples(read_result: Mapping, pattern: str) -> dict:
-    """页面上这个 pattern 各天的整天判断 {`sample <股票> <日期>`: (时刻, [(样本编号, judgment)])}:时刻是页面上这一天的判断
-    最后一次变的那条修改(读结果的 sample_judged;没有这一项的读结果退回取这几张样本最后一次写的时刻,认不出的为 None、
-    比先后时当最早);样本按编号排,页面上这天已经没有样本(删了、挪走了)的为空列表。"""
+    """页面上这个 pattern 各天的整天判断 {`sample <股票> <日期>`: (时刻, [(样本编号, judgment)])},只列这天页面上现在有
+    样本的:时刻是页面上这一天的判断最后一次变的那条修改(读结果的 sample_judged;没有这一项的读结果退回取这几张样本最后
+    一次写的时刻,认不出的为 None、比先后时当最早);样本按编号排。"""
     from path2_web.annotation.questions import written
 
     def when(ref):
@@ -934,24 +935,23 @@ def _page_samples(read_result: Mapping, pattern: str) -> dict:
     judged = {f"sample {j['symbol']} {j['date']}": when(j["ref"]) for j in read_result.get("sample_judged") or ()
               if j["pattern"] == pattern}
     revs = (read_result.get("revs") or {}).get("sample") or {}
-    keys = set(out) | set(judged)
     return {k: (judged[k] if k in judged else max((when(revs.get(sid)) for sid, _j in out[k]), key=_instant),
-                sorted(out.get(k, ())))
-            for k in sorted(keys)}
+                sorted(out[k]))
+            for k in sorted(out)}
 
 
 def page_sample_values(read_result: Mapping, pattern: str) -> dict:
     """页面上各天的样本 {`sample <股票> <日期>`: Value}(source page,value 是 judgment,at 是这一天的判断最后一次变的
-    时刻,record 是样本编号;同一天几张取编号最大的那张)。页面上这天已经没有样本的不在里面。say 记 sample 时拿它写明
+    时刻,record 是样本编号;同一天几张取编号最大的那张)。say 记 sample 时拿它写明
     盖掉了页面上哪张、或页面上的更晚;不并进 page_values(那份是页面上的作答,喂 now(),页面样本不是「他说的一处」)。"""
     return {key: Value(key, group[-1][1], at, "page", None, group[-1][0])
-            for key, (at, group) in _page_samples(read_result, pattern).items() if group}
+            for key, (at, group) in _page_samples(read_result, pattern).items()}
 
 
 def said_samples(session, read_result: Optional[Mapping], pattern: str) -> list:
     """账本里对话记下、现在作数的整天判断(模块说明「对话里的整天判断」),按股票、日期:
     [{id, symbol, date, pattern, judgment, quote, at, covers}]。id 是一处的键;covers 是同一天被它盖掉的页面样本编号。
-    页面上这一天的判断不比它早的(连同删了、挪走了)以页面为准、不在里面。session 是 mapping 会话段原样(两种格式都行;
+    页面上这一天现在有样本、判断不比它早的,以页面为准、不在里面。session 是 mapping 会话段原样(两种格式都行;
     读不了的为 [],旧格式没有这种值);read_result 是 store.read_annotations 的结果(要 state、sample_judged),给 None
     时不和页面比(标注读不出时),covers 为空。"""
     try:

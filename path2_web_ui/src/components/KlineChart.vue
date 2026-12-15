@@ -573,9 +573,10 @@ const markOf = (r: { mark: '✓' | '✗'; match: { state: string; offset: number
   const off = r?.match.offset
   return r ? { sign: r.mark, tip: `${r.match.state}${off != null ? ` · buy ${off >= 0 ? '+' : ''}${off}` : ''}` } : null
 }
-// 对话样本(他在对话里对整天下的判断,只读;annotate/saidSamples.ts):这张图上当前 pattern 的,和被它们盖掉的页面样本
-const annSaid = computed(() => (annChart.value ? cmp.said : []))
-const annCovered = computed(() => (annChart.value ? cmp.covered : new Set<string>()))
+// 对话样本(他在对话里对整天下的判断,只读;annotate/saidSamples.ts):这张图上当前 pattern 的,和被它们盖掉的页面样本。
+// 不看这只股票有没有标注:他可能只在对话里说过、页面上一样没标
+const annSaid = computed(() => cmp.said)
+const annCovered = computed(() => cmp.covered)
 const annBracket = computed(() => {
   const chart = annChart.value
   const reads = compareReady.value ? cmp.sampleReads : null

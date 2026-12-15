@@ -501,7 +501,7 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
     - sample_judged:[{pattern, symbol, date, ref}],页面上某个 pattern、某只股票、某一天的样本最后一次变的那条修改
       (放了、改了正负、挪进挪出这一天或这个 pattern、删了;只改成员框、note 不算),按 pattern、股票、日期排。
       他在对话里对整天下的判断和页面上同一天的样本取晚的时,页面一侧的时刻取它(path2_web/annotation/ledger.py
-      「对话里的整天判断」)。
+      「对话里的整天判断」;这一天页面上已经没有样本的,那边不看它)。
 
     标注目录不存在 → AnnotationDirMissing;批次文件读不懂 → AnnotationFileError;机器名不合格 → ValueError。
     """

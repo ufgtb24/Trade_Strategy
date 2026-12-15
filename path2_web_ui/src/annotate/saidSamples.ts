@@ -27,14 +27,19 @@ export function coveredIds(said: readonly SaidSample[]): Set<string> {
   return new Set(said.flatMap(s => s.covers))
 }
 
-/** 对话样本的悬停(进 ECharts 悬停框,已转义):来自对话、他说的时刻、原话(他的字用正常字体加浅灰底,同反馈悬停里的 note)。 */
+/** 对话样本的悬停(进 ECharts 悬停框,已转义):来自对话、他说的时刻、原话(他的字用正常字体加浅灰底,同反馈悬停里的 note),
+ *  盖掉了同一天页面上的样本时写明是哪几张(画淡的那张和它落在同一处,悬停够不着它)。 */
 export function saidTip(s: SaidSample): Bi {
   const quote = s.quote
     ? `<span style='font-family:sans-serif;background:#f4f4f5;padding:0 4px;border-radius:3px'>${esc(s.quote)}</span>`
     : ''
   const at = s.at ?? ''
+  const covers = s.covers.length
+    ? biJoin([bi('<br>covers your sample on this day: ', '<br>盖掉了你这一天在页面上放的 sample：'), s.covers.map(esc).join(', ')])
+    : null
   return biJoin([bi(`${SAID_LABEL}: you said this in the conversation; annotation-round recorded it as a sample `,
-                    `${SAID_LABEL}：你在对话里说的，annotation-round 记成了 sample `), at, quote ? '<br>' : null, quote || null])
+                    `${SAID_LABEL}：你在对话里说的，annotation-round 记成了 sample `), at, quote ? '<br>' : null, quote || null,
+                 covers])
 }
 
 /** 被对话样本盖掉的页面样本的悬停。 */

@@ -229,19 +229,29 @@ def test_his_latest_word_equal_to_the_page_drops_the_older_dialog_one(mp, cfg):
     assert "不另记" in out and "一并拿掉" in out and _places(mp) == {}
 
 
-def test_deleting_or_moving_the_page_sample_is_the_page_s_latest_word(mp, cfg):
-    """页面上比对话里那句晚的动作——放了又删掉、挪到别的日子——都算页面一侧这一天最后一次变:对话里更早的那句不因此
-    回来;删样本之前那句更晚的照旧算。"""
+def test_once_the_page_has_no_sample_that_day_the_dialog_one_counts(mp, cfg):
+    """两边都有值时才比(同 days):页面上这天的样本删了、挪走了,页面一侧没有值,对话里那句照算——他删掉被盖掉的那张,
+    对话样本不跟着没;say 打印的、said_samples 算的是同一件事。挪进来的那张更晚,以页面为准。"""
     key = f"sample AAA {DAY}"
-    L.say(mp, [key], "pos", SAID, evidence=_words(SAID), at=_iso(5))
-    store.append_batch(cfg, [_pos("s-pc-1", DAY, judgment="neg")], now=_at(0))      # 页面上更早:对话那句盖掉它
+    store.append_batch(cfg, [_pos("s-pc-1", DAY, judgment="neg"), _pos("s-pc-2", "2025-12-05")], now=_at(9))
     read = store.read_annotations(cfg)
-    assert [s["covers"] for s in L.said_samples(_session(mp), read, P)] == [["s-pc-1"]]
-    rev = read["revs"]["sample"]["s-pc-1"]
-    store.append_batch(cfg, [{"kind": "sample", "id": "s-pc-1", "base": rev, "value": None}], now=_at(9))   # 后来删了
-    assert L.said_samples(_session(mp), store.read_annotations(cfg), P) == []
-    judged = store.read_annotations(cfg)["sample_judged"]
-    assert judged == [{"pattern": P, "symbol": "AAA", "date": DAY, "ref": judged[0]["ref"]}]
+    out = L.say(mp, [key], "pos", SAID, evidence=_words(SAID), at=_iso(5), page=L.page_sample_values(read, P))
+    assert "不比这句早" in out and "仍以页面为准" in out                  # 页面上那张更晚
+    assert L.said_samples(_session(mp), read, P) == []
+    revs = read["revs"]["sample"]
+    s2 = next(s for s in read["state"]["charts"][0]["samples"] if s["id"] == "s-pc-2")
+    store.append_batch(cfg, [{"kind": "sample", "id": "s-pc-1", "base": revs["s-pc-1"], "value": None},
+                             {"kind": "sample", "id": "s-pc-2", "base": revs["s-pc-2"],
+                              "value": {**s2, "symbol": "AAA", "date": DAY}}], now=_at(12))   # 删一张、挪一张进来
+    read = store.read_annotations(cfg)
+    assert L.said_samples(_session(mp), read, P) == []                 # 挪进来的那张更晚:以页面为准
+    store.append_batch(cfg, [{"kind": "sample", "id": "s-pc-2", "base": read["revs"]["sample"]["s-pc-2"],
+                              "value": None}], now=_at(15))            # 这天页面上一张都没了
+    read = store.read_annotations(cfg)
+    assert [(s["id"], s["covers"]) for s in L.said_samples(_session(mp), read, P)] == [(key, [])]
+    assert L.page_sample_values(read, P) == {}
+    assert [(j["date"], j["ref"][:23]) for j in read["sample_judged"]] == [
+        ("2025-12-04", "pc-20261215T101500.000Z"), ("2025-12-05", "pc-20261215T101200.000Z")]
 
 
 def test_editing_members_or_note_of_a_covered_page_sample_does_not_bring_it_back(mp, cfg):

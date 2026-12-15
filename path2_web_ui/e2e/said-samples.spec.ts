@@ -14,6 +14,7 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *   A = 对话里说「这天就该买」,页面上没有样本 → 画成样本、写 said、悬停带原话,对照 matched(✓);
  *   B = 页面上先放了负样本,对话里后来说「这天就该买」(更晚)→ 对话那条算,页面那张画淡、不挂 ✓ / ✗、悬停写明被盖掉;
  *   C = 对话里先说过「这天就该买」,页面上后来又放了正样本(更晚)→ 以页面为准,不另画 said,一天只算一份。
+ * 另一例:AMD 上页面一样没标(标注里没有这只股票),只在对话里说过一天 → 照样画成样本、写 said。
  * 新格式的会话段(format 2)。截图 said-samples.png(图窗缩到这一族前后:主图的三角与副图 user 行)。
  *
  * 环境变量 PATH2_E2E_SHOTS 给了目录时,截图另复制一份到那里(给人过目)。
@@ -27,16 +28,18 @@ const HEAD = ['pattern: W底', 'reference: step', 'features:', '  w-pc-3: platea
 const EARLY = '2026-01-05T09:00:00Z'      // 比页面上现在放的样本早
 const LATE = '2099-01-05T09:00:00Z'       // 比页面上现在放的样本晚
 const QUOTE = '这天就该买'
+const BARE = 'AMD'                        // 标注里没有的股票
+const BARE_DAY = '2024-06-03'
 
 let backend: Backend | null = null
 let days: { A: string; B: string; C: string }
 
 const annOf = (page: Page, k: string) => page.evaluate(key => (window as any).__e2e.ann()[key], k)
 
-async function openCompare(page: Page, day: string) {
+async function openCompare(page: Page, day: string, symbol = SYMBOL) {
   await routeTo(page, backend!)
-  await page.goto(`/#symbol=${SYMBOL}&date=${day}`)
-  await expect(page.locator(`.symbol-title-bar [data-symbol="${SYMBOL}"]`)).toBeVisible()
+  await page.goto(`/#symbol=${symbol}&date=${day}`)
+  await expect(page.locator(`.symbol-title-bar [data-symbol="${symbol}"]`)).toBeVisible()
   await expect.poll(() => page.evaluate(() =>
     ((window as any).__e2e.chartMain().getOption()?.xAxis?.[0]?.data ?? []).length)).toBeGreaterThan(100)
   await expect.poll(() => annOf(page, 'status')).toBe('ready')
@@ -45,7 +48,7 @@ async function openCompare(page: Page, day: string) {
   await expect.poll(() => annOf(page, 'currentPattern')).toBe(PATTERN)
   await page.getByTestId('mode-compare').click()
   await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null), { timeout: 60_000 })
-    .toBe(SYMBOL)
+    .toBe(symbol)
 }
 
 async function postOps(b: Backend, ops: any[]) {
@@ -68,11 +71,11 @@ const sample = (id: string, date: string, judgment: 'pos' | 'neg') => ({
   value: { id, symbol: SYMBOL, date, pattern: PATTERN, judgment, members: [] },
 })
 
-/** 会话记账:A、B、C 三天他在对话里说的整天判断(B 比页面上那张晚,A、C 早)。 */
+/** 会话记账:A、B、C 三天他在对话里说的整天判断(B 比页面上那张晚,A、C 早),和 AMD 的一天。 */
 function writeMapping(b: Backend) {
-  const place = (d: string, at: string) => `      sample ${SYMBOL} ${d}: {value: pos, quote: ${QUOTE}, at: '${at}'}`
+  const place = (d: string, at: string, sym = SYMBOL) => `      sample ${sym} ${d}: {value: pos, quote: ${QUOTE}, at: '${at}'}`
   const text = [HEAD, 'session:', '  format: 2', '  user:', '    places:',
-                place(days.A, EARLY), place(days.B, LATE), place(days.C, EARLY), ''].join('\n')
+                place(BARE_DAY, EARLY, BARE), place(days.A, EARLY), place(days.B, LATE), place(days.C, EARLY), ''].join('\n')
   writeFileSync(join(b.root, 'mappings', `${APP}.yaml`), text)
 }
 
@@ -139,7 +142,8 @@ test.describe('对话里的整天判断(new_step + 手写 mapping,CRNC)', () => 
     const { A, B, C } = days
     // 后端:现在作数的只有 A、B;B 盖掉了页面上那张负样本;C 以页面为准
     const [m] = ((await (await fetch(`${backend!.base}/mappings`)).json()) as any[]).filter(x => x.app === APP)
-    expect(m.said_samples.map((s: any) => [s.date, s.judgment, s.covers])).toEqual([[A, 'pos', []], [B, 'pos', ['s-e2e-901']]])
+    expect(m.said_samples.map((s: any) => [s.symbol, s.date, s.judgment, s.covers])).toEqual(
+      [[BARE, BARE_DAY, 'pos', []], [SYMBOL, A, 'pos', []], [SYMBOL, B, 'pos', ['s-e2e-901']]])
 
     await openCompare(page, A)
     const SAID_TIP = 'said: you said this in the conversation'
@@ -155,6 +159,7 @@ test.describe('对话里的整天判断(new_step + 手写 mapping,CRNC)', () => 
       expect(t).toContain(d === B ? LATE : EARLY)               // 他说的时刻
       expect(t).toMatch(/matched · buy [+-]?\d+/)            // 对照里算:和买点比出 matched(买点日上说该买 → ✓)
       expect(t).not.toContain('unmatched')
+      expect(t.includes('covers your sample on this day: s-e2e-901')).toBe(d === B)   // 盖掉了哪张写在它的悬停里
     }
     // B:页面上那张负样本被盖掉 → 画淡、不挂 ✓ / ✗,悬停写明;C:页面上的正样本照常(✓),不另画 said
     const covered = tips.filter(t => t.includes('what you said later in the conversation'))
@@ -179,5 +184,21 @@ test.describe('对话里的整天判断(new_step + 手写 mapping,CRNC)', () => 
     await page.mouse.click(...await trianglePos(page, A))
     await page.waitForTimeout(300)
     expect(await annOf(page, 'selectedSampleId')).not.toBe(`sample ${SYMBOL} ${A}`)
+  })
+
+  test('页面上一样没标的股票:只在对话里说过,照样画成样本、写 said', async ({ page }) => {
+    await openCompare(page, BARE_DAY, BARE)
+    expect(await page.evaluate((sym) => !!(window as any).__e2e.ann().state.charts.find((c: any) => c.symbol === sym), BARE))
+      .toBe(false)
+    await expect.poll(async () => (await bracketTips(page)).filter(t => t.includes('said: you said this in the conversation')),
+                      { timeout: 60_000 }).toHaveLength(1)
+    const [t] = (await bracketTips(page)).filter(x => x.includes('said: you said'))
+    expect(t).toContain(` ${BARE_DAY}<br>`)
+    expect(t).toContain(`${QUOTE}</span>`)
+    const marks = await page.evaluate(() => {
+      const main = (window as any).__e2e.chartMain()
+      return (main.getOption().series.find((s: any) => s.name === 'annotation-samples')?.data ?? []).length
+    })
+    expect(marks).toBe(1)                                    // 主图上画了它的三角
   })
 })
