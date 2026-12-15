@@ -5,8 +5,9 @@
     uv run python $P check <pattern> --round R <贴在哪> --read X --change Y
                          [--reading 记录编号/行号 …] [--condition where …] [--stock S …] [--other-feedback 反馈编号 …]
                          [--definition 名字 …] [--general] [--day 股票 日期 upheld|cleared [反馈编号] …]
-    uv run python $P write <pattern> (参数同 check)
-    uv run python $P remark <pattern> --round R <贴在哪> --text 那一句
+    uv run python $P write <pattern> (参数同 check) --hold 稿.json
+    uv run python $P remark <pattern> --round R <贴在哪> --text 那一句 --hold 稿.json
+    uv run python $P post <pattern> --from 稿.json --factcheck 核对结果.md [--factcheck 核对结果.md …]
     uv run python $P list <pattern> [--json]
     uv run python $P revoke-list <pattern> [--json]
     uv run python $P revoke <pattern> <说明编号> (--reply 回答记录编号 | --quote 他的原话) [--round R]
@@ -14,11 +15,15 @@
 <贴在哪> 恰好给一样:--question 题号 / --feedback 他的反馈编号 / --sample 样本编号 / --chart 股票 日期。
 - check:「读成 X」改之前先跑。打印判定与理由:「写」照改、改完 write;「省」照改、不写说明;「改成题」不改这一处,
   照理由摆一道题。改成题以 1 退出。不写任何文件。
-- write:改完、账本记好之后跑(指着的读法、条件要已在账本里)。再判一遍,是「写」才写,打印编号;「省」打印省掉的
+- write:改完、账本记好之后跑(指着的读法、条件要已在账本里)。再判一遍,是「写」才写成稿;「省」打印省掉的
   理由、以 0 退出;「改成题」、形状不对、read / change 里查到内部词打印「没写：」加原因,以 1 退出,一个文件也不写。
+- 会话写的说明(write、remark)贴之前要过事实核对(path2_web/annotation/factcheck.py):--hold 把这条说明写成稿(上面
+  那几道照样核,不上页面,打印指纹);派核对员照稿核(factcheck.py show 给它看稿),结果写进轮次目录
+  <pattern>/factcheck/;再 post <pattern> --from 稿 --factcheck 结果 贴上页面,打印编号。没给结果、结果里没有这一份
+  (稿改过之后要重核)、核对报了问题,都拒贴(「没写：」加原因,以 1 退出);不带 --hold 的 write、remark 也拒。
 - --read / --change:写给他看的白话,「你这句我读成 X，所以改成 Y」的 X 与 Y;--reading / --condition 指账本里的键,
   其余几样是会话另报的这句还碰到什么(各是什么见模块说明「一条说明的字段」);--day 可以给几次,每次三四个值。
-- remark:写一条其余说明(不判写不写),--text 里查到内部词同样拒写。
+- remark:写一条其余说明的稿(不判写不写),--text 里查到内部词同样拒写。
 - list:这个 pattern 还贴着的说明(页面上贴着的就是它们;挪出去的旁注也在,由 move_out.py 写)。
 - revoke-list:他点了「不对」、还没撤回的说明,带要改回去的几处(账本里的读法、条件、判下的日子)与他点的时刻、机器。
   下一轮开头照它把那几处改回去,每条改完跑 revoke。
@@ -33,7 +38,7 @@ import json
 import sys
 from pathlib import Path
 
-DRAFTING = ("check", "write", "remark")
+DRAFTING = ("check", "write", "remark", "post")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -54,6 +59,8 @@ def _parser() -> argparse.ArgumentParser:
         where.add_argument("--feedback", help="贴在哪条反馈旁(他的反馈编号)")
         where.add_argument("--sample", help="贴在哪张样本旁(样本编号)")
         where.add_argument("--chart", nargs=2, metavar=("SYMBOL", "DATE"), help="贴在哪张图旁(股票、日期)")
+        if name != "check":
+            p.add_argument("--hold", metavar="稿", help="不贴,写成稿交给事实核对")
         if name == "remark":
             p.add_argument("--text", required=True, help="那一句(写给他看的白话)")
             continue
@@ -67,6 +74,10 @@ def _parser() -> argparse.ArgumentParser:
         p.add_argument("--general", action="store_true", help="推出了一条通用的读法")
         p.add_argument("--day", action="append", nargs="+", default=[], metavar="V",
                        help="判下的一天:股票 日期 upheld|cleared [反馈编号](可几次)")
+    p = sub.add_parser("post", parents=[common], help="照核过的稿贴一条说明")
+    p.add_argument("--from", dest="from_hold", required=True, metavar="稿", help="write / remark --hold 写的稿")
+    p.add_argument("--factcheck", action="append", default=[], metavar="结果",
+                   help="核过这条说明的事实核对结果(在轮次目录 <pattern>/factcheck/ 里;可给几次)")
     p = sub.add_parser("list", parents=[common], help="还贴着的说明")
     p.add_argument("--json", action="store_true")
     p = sub.add_parser("revoke-list", parents=[common], help="他点了不对、还没撤回的")
@@ -149,6 +160,8 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
     if a.cmd in DRAFTING:
         led, nodes = _ledger_and_nodes(a)
         f = RA.facts(read_annotations(cfg), led, rounds, a.pattern, nodes)
+        if a.cmd == "post":
+            return _post(a, f, rounds, cfg)
         draft = _draft(a)
         if a.cmd == "check":
             dec = RA.decide(draft, f)
@@ -157,12 +170,16 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
             if words:
                 lines.append("另：" + iw.describe(words))
             return "\n".join(lines), 1 if dec.outcome == RA.ASK else 0
-        try:
-            n = RA.write(rounds, a.pattern, draft, f, machine=machine_name(cfg))
-        except RA.Refused as e:
-            skipped = len(e.reasons) == 1 and e.reasons[0].startswith("省掉")
-            return (e.reasons[0] if skipped else "没写：" + "；".join(e.reasons)), 0 if skipped else 1
-        return f"写好了：{n['id']}", 0
+        if not a.hold:
+            return ("没写：会话写的说明贴之前要过事实核对：加 --hold <稿> 写成稿、派核对员核，"
+                    "核过再 post <pattern> --from <稿> --factcheck <结果>"), 1
+        why = RA.unwritable(draft, f)
+        if why:
+            skipped = len(why) == 1 and why[0].startswith("省掉")
+            return (why[0] if skipped else "没写：" + "；".join(why)), 0 if skipped else 1
+        from path2_web.annotation import factcheck as FC
+        h = FC.write_hold(Path(a.hold), "remark", a.pattern, draft)
+        return f"稿写好了：{a.hold}（指纹 {h.stamp}，还没贴：派核对员照稿核，核过再 post --from 贴）", 0
     reading = RA.read(rounds, a.pattern)
     tail = [f"读不出的文件：{p}" for p in reading.problems]
     if a.cmd == "list":
@@ -183,6 +200,26 @@ def run(a, cfg: dict | None = None) -> tuple[str, int]:
                       round=a.round)
         return f"撤回记好了：{e['remark']}", 0
     raise ValueError(f"认不出的子命令 {a.cmd}")
+
+
+def _post(a, f, rounds: Path, cfg: dict) -> tuple[str, int]:
+    """照核过的稿贴一条说明:稿要是这个 pattern 的说明;写之前那几道与事实核对的闸由 remarks.write 再过一遍。"""
+    from path2_web.annotation import factcheck as FC
+    from path2_web.annotation import remarks as RA
+    from path2_web.config import machine_name
+    try:
+        h = FC.read_hold(Path(a.from_hold))
+    except FC.Refused as e:
+        return "没写：" + "；".join(e.reasons), 1
+    if h.kind != "remark" or h.pattern != a.pattern:
+        what = "说明" if h.kind == "remark" else "题"
+        return f"没写：{a.from_hold} 是 {h.pattern} 的一份{what}，不是 {a.pattern} 的说明", 1
+    try:
+        n = RA.write(rounds, a.pattern, h.content, f, machine=machine_name(cfg), factcheck=a.factcheck)
+    except RA.Refused as e:
+        skipped = len(e.reasons) == 1 and e.reasons[0].startswith("省掉")
+        return (e.reasons[0] if skipped else "没写：" + "；".join(e.reasons)), 0 if skipped else 1
+    return f"写好了：{n['id']}", 0
 
 
 def _line(n: dict) -> str:
@@ -219,7 +256,7 @@ def main(argv=None, cfg: dict | None = None) -> int:
     try:
         text, code = run(a, cfg)
     except Refused as e:                    # 形状不对、指着的东西不在、已撤回过
-        text, code = ("没写：" if a.cmd in ("write", "revoke") else "没判：") + "；".join(e.reasons), 1
+        text, code = ("没写：" if a.cmd in ("write", "remark", "post", "revoke") else "没判：") + "；".join(e.reasons), 1
     except (ValueError, OSError) as e:      # LedgerError 是 ValueError
         text, code = f"读不了：{e}", 1
     print(text)

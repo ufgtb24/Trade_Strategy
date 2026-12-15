@@ -69,8 +69,9 @@
 - decide(draft, facts) → Decision(outcome skip / write / ask,reasons 每条一句给会话看的理由),只判 read_as;
 - write(rounds_dir, pattern, draft, facts, machine=..., factcheck=...) → 写下的说明;read_as 不是 write 的判定、形状不对、
   贴的地方不在、有内部词、会话写的说明(FACTCHECKED)没有核过这一条的事实核对结果(path2_web/annotation/factcheck.py)
-  → Refused(deferred 只由 move_out.py 经它写);where_problems(draft, facts) 是不判写不写的那两种写之前查的
-  形状与贴的地方;same_pin(说明, 贴的地方) 认一条说明是不是贴在那里;
+  → Refused(deferred 只由 move_out.py 经它写);unwritable(draft, facts) 是除事实核对外 write 会拒的原因(写稿之前
+  先过);where_problems(draft, facts) 是不判写不写的那两种写之前查的形状与贴的地方;same_pin(说明, 贴的地方) 认一条
+  说明是不是贴在那里;
 - wrong_marks(read_result) → {(pattern, 说明编号): Mark}:他点了「不对」的;
 - to_revoke(reading, marks, pattern=None) → [(说明, Mark)]:点了不对、还没撤回的(下一轮开头照它撤回;挪出去的旁注
   不在其中);
@@ -640,14 +641,18 @@ def _feedback_of(d: Mapping, f: Facts) -> set:
 
 # ---------------------------------------------------------------- 写
 
-def write(rounds_dir: Path, pattern: str, draft: Mapping, f: Facts, *, machine: str,
-          root: Optional[Path] = None, now: Optional[dt.datetime] = None, factcheck: Optional[list] = None) -> dict:
-    """写一条说明。read_as 先按写的时候的账本判(decide(recorded=True)),是 write 才写;remark 只查形状与贴的地方。
-    skip、ask、形状不对、贴的地方不在、给他看的字里查到内部词,或会话写的说明(FACTCHECKED)的 factcheck 里没有核过
-    这一条、没报问题的事实核对结果 → Refused(全部原因一起报,一个文件也不写)。返回写下的说明。root 是查内部词用的
-    仓库根(测试用)。"""
-    if not re.fullmatch(MACHINE_PATTERN, machine or ""):
-        raise ValueError(f"机器名不合格:{machine!r}")
+def unwritable(draft: Mapping, f: Facts, *, root: Optional[Path] = None) -> list[str]:
+    """一条说明写得下去不(不看事实核对):write 会拒的原因,写得下去为 []。写稿交给事实核对之前先过这一道,免得核了
+    一份写不下去的;read_as 判成省的,原因以「省掉」起头。"""
+    try:
+        _ready(draft, f, root)
+    except Refused as e:
+        return e.reasons
+    return []
+
+
+def _ready(draft: Mapping, f: Facts, root: Optional[Path]) -> None:
+    """write 写之前除事实核对以外的那几道:不合格 → Refused。"""
     for key in ("schema", "id", "pattern", "created", "machine"):
         if key in draft:
             raise Refused([f"{key} 由写说明的脚本填,不用给"])
@@ -666,6 +671,17 @@ def write(rounds_dir: Path, pattern: str, draft: Mapping, f: Facts, *, machine: 
     words = internal_words.find(said, (f.pattern, *f.node_names), root=root)
     if words:
         raise Refused([internal_words.describe(words)])
+
+
+def write(rounds_dir: Path, pattern: str, draft: Mapping, f: Facts, *, machine: str,
+          root: Optional[Path] = None, now: Optional[dt.datetime] = None, factcheck: Optional[list] = None) -> dict:
+    """写一条说明。read_as 先按写的时候的账本判(decide(recorded=True)),是 write 才写;remark 只查形状与贴的地方。
+    skip、ask、形状不对、贴的地方不在、给他看的字里查到内部词,或会话写的说明(FACTCHECKED)的 factcheck 里没有核过
+    这一条、没报问题的事实核对结果 → Refused(全部原因一起报,一个文件也不写)。返回写下的说明。root 是查内部词用的
+    仓库根(测试用)。"""
+    if not re.fullmatch(MACHINE_PATTERN, machine or ""):
+        raise ValueError(f"机器名不合格:{machine!r}")
+    _ready(draft, f, root)
     if draft.get("kind") in FACTCHECKED:
         why = FC.gate("remark", pattern, draft, factcheck, where=FC.folder(rounds_dir, pattern))
         if why:

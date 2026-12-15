@@ -14,7 +14,7 @@
 
 哪些要核、哪些不核
 ------------------
-- 要核(CHECKED):会话写的题——该不该买的题(buy)与各种选择题(questions.CHOICE_TYPES),修工具转成的题(fix)除外;
+- 要核(questions.FACTCHECKED、remarks.FACTCHECKED):会话写的题——该不该买的题(buy)与各种选择题(questions.CHOICE_TYPES),修工具转成的题(fix)除外;
   会话写的说明——「读成 X」说明(read_as)与其余说明(remark)。
 - 不核(写的人不是会话,或里面的事实由脚本算出、照脚本):逐天题(day,材料由 skill_days 照标注备齐)、起草题(draft,出处原话
   写之前由 draft.py 的规则二逐字核)、修工具转成的题(fix,修的模块写,说的是工具改了什么)、挪出去的旁注(deferred,固定的一格)。
