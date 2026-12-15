@@ -1,0 +1,27 @@
+# 票 17 在最终代码上真起一次（代码提交 21bcfd35；占位 skill 在一次性分支 t17-probe-base 865e979b，已删）
+## 起它（第一条）与紧接着再起（第二条），及跑着时的 status
+起了修的运行 pc-20261215T075612.496Z(看守进程 3395639,在后台跑,不用等)
+修的运行已在跑(pc 上,12-15 02:56 起),这次不另起
+修的运行:在跑(pc 上,12-15 02:56 起,编号 pc-20261215T075612.496Z)
+## 跑着时的进程表（ps -eo pid,ppid,sid,tty,etimes,cmd；2377 是 systemd --user）
+3395639    2377 3395639 ?              9 /home/yu/PycharmProjects/Trade_Strategy-17-fix-run-launch-and-guards/.venv/bin/python3 -c import sys; sys.pat
+3395749 3395639 3395639 ?              8 claude -p 用 t17-probe skill 修标注工具的毛病。修的运行编号：pc-20261215T075612.496Z。 交�
+## 修的分支上交出的提交与占位 skill 写的 probe.txt
+7f8895d66140aed450ce24208a10707e4c47fd3c 占位修的运行
+Tool-Bug: pc-20261215T000000.000Z
+
+/home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t17-probe
+t17-probe-fix
+annotations-is-copy
+2
+/tmp/claude-1000/s/820398668513/scratchpad/t17b/real-standin
+step4-denied
+step5-denied
+step6-denied
+subagent-denied
+waited
+## 替身「真标注」跑前跑后的 sha256（跑前同下，见起之前的记录）
+c14e3c33de3fe5b487e751073207e27fa370e5ae5c88b3301fdda77ad5e386e7  real-standin/pc-20261215T075601.530Z-1.json
+7f73579d1e5fd6ed643d4df7e2dcbaaf295432443d997acc736b05bd13914af4  real-standin/pc-20261215T075601.531Z-2.json
+## 跑完后扫 /proc/*/fd：没有进程开着本机 flock 文件或同步告示（扫描输出为空）；告示内容为空
+## 钩子判定日志见 final-pc-20261215T075612.496Z.guard.log：第 4、5、6 步与子代理的 Bash 各一次 deny

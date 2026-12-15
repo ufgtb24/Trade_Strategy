@@ -1,0 +1,14 @@
+{
+ "annotation_dirs": [
+  "/tmp/claude-1000/s/820398668513/scratchpad/t17b/real-standin"
+ ],
+ "ports": [
+  "8001",
+  "5171",
+  "8009"
+ ],
+ "home": "/home/yu",
+ "hostname": "pc",
+ "marker_env": "PATH2_FIX_RUN_REAL_ANNOTATIONS",
+ "log": "/home/yu/PycharmProjects/Trade_Strategy/outputs/annotation_fix_runs/pc-20261215T075612.496Z/guard.log"
+}
