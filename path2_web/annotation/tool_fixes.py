@@ -1,7 +1,8 @@
 """修好的工具修改怎样生效、怎样撤:两轮之间修好的,他回「好」才合进主目录当前检出的分支;单条不要,生效后单条撤回。
 
 annotation-round 的会话经命令 .claude/skills/annotation-round/scripts/tool_fixes.py 调这里(开轮第 1 件事,与两轮之间
-他说「这条不要」「这条不对」时);修的模块与起修的运行只用这里的常量(FIX_BRANCH)和 Tainted。他不碰 git。
+他说「这条不要」「这条不对」时);修的模块与起修的运行只用这里的常量(FIX_BRANCH)和 Tainted,开头判断与续跑用
+status_line。他不碰 git。
 
 一条修改从修好到生效
 --------------------
@@ -22,8 +23,9 @@ annotation-round 的会话经命令 .claude/skills/annotation-round/scripts/tool
 - asked:改成问他的第三档;他在对话里答「做」记回 recorded(修的模块下一次照做,history 里有他的话),答「先不做」
   记 declined;摆到答题那一块后他在页面上答的,下一次 brief 照样记(选 a 做 / b 先不做;点「不问了」算先不做;
   「先放着」不动);
-- recorded、只修不了过一次的 unfixable:还在修(开头说明里只说「上次记的 N 条还在修」);
-- unfixable(连着两次)、unfounded:开头说明里一句带过,说过一次不再说。
+- recorded、只修不了过一次的 unfixable:还在修(开头说明里数进「上次记的 N 条还在修」);
+- unfixable(每修不了一次)、unfounded:开头说明里一句带过(修的模块写的那句,没写就用它写的原因),同一状态说过一次
+  不再说。
 
 只在没有开着的轮时合、时撤(spec §0「一轮进行中不换规矩」)
 --------------------------------------------------------
@@ -303,7 +305,7 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, annotatio
             if status == tool_bugs.UNFOUNDED and e["source"] == tool_bugs.SPOTTED:
                 continue
             visible = e["source"] != tool_bugs.SPOTTED
-            words = _summary(e) or (e["history"][-1]["note"] or "") if visible else ""
+            words = ((e["summary"] or "").strip() or (e["history"][-1]["note"] or "")) if visible else ""
             picked.append((status, e, words, None if visible else "internal"))
         elif status == tool_bugs.DECLINED and bug in effective:
             lines.append(f"注意:{bug} 他说不对、还生效着:先跑 revert 撤掉,撤完告诉他")
