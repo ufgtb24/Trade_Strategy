@@ -795,8 +795,7 @@ def test_questions_route_lists_answers_said_in_chat(snapshot, adir, tmp_path, ma
                  f"      answer {b['id']}: {{value: 'no', quote: 这天不该买, at: '2026-12-14T10:00:00Z'}}\n")
     body = client.get("/questions").json()
     assert [q["id"] for q in body["questions"]] == [a["id"], b["id"]]
-    assert body["chat_answers"] == [{"pattern": "p", "question": b["id"], "value": "no",
-                                     "at": "2026-12-14T10:00:00Z", "quote": "这天不该买"}]
+    assert body["chat_answers"] == [{"pattern": "p", "question": b["id"]}]
     mapping_file("bo_only", head + "session: {format: 99}\n")
     body = client.get("/questions").json()
     assert body["chat_answers"] == [] and len(body["questions"]) == 2

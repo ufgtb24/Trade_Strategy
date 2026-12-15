@@ -1,7 +1,7 @@
 topic: 迁移：你以前在对话和题里定的几条 new_step 规矩写进定义
 parts:
 - pattern: new_step
-  file: /tmp/claude-1000/s/820398668513/scratchpad/r23/run2/draft-new_step.txt
+  file: run2/draft-new_step.txt（证据目录里那份；演练时在会话临时目录）
   sources:
   - 账本 new_step 2026-11-16「同意，先把上述阶跃结论计入文件」
   - 账本 new_step 2026-11-16「我觉得与其判断波动小，不如加一个 invalidation 的「高位派发」退出机制」

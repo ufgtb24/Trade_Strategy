@@ -43,8 +43,7 @@ describe('摆着的题', () => {
   })
   it('会话在对话里替他记下作答的(GET /questions 的 chat_answers)也不再摆,只按 pattern 与题号对;没给照旧', () => {
     const qs = [q('q-pc-1'), q('q-pc-2'), q('q-pc-2', { pattern: 'bb' })]
-    const chat = chatAnsweredKeys([{ pattern: 'new_step', question: 'q-pc-2', value: 'no', at: '2026-12-14T10:00:00Z',
-                                     quote: '这天不该买' }])
+    const chat = chatAnsweredKeys([{ pattern: 'new_step', question: 'q-pc-2' }])
     expect(openQuestions(qs, null, chat).map(x => `${x.pattern}/${x.id}`)).toEqual(['new_step/q-pc-1', 'bb/q-pc-2'])
     expect(chatAnsweredKeys(undefined).size).toBe(0)
     expect(openQuestions(qs, null)).toHaveLength(3)

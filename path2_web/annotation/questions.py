@@ -111,8 +111,10 @@ D14,接口):
 给读的人的取法
 - read(rounds_dir, pattern=None):读题(一个 pattern 或全部),返回 Reading(questions 是还摆着的题,按 pattern、rank、
   created、题号排;ended 是已结束的题与它的结束记录;problems 是读不出的文件);
-- answers(read_result, questions=None):每道题现在的作答 {(pattern, 题号): Answer};read_result 是
+- answers(read_result, questions=None):每道题页面上的作答 {(pattern, 题号): Answer};read_result 是
   store.read_annotations 的结果;给了 questions(read 读出的题)时,选择题的作答带上选项原文;
+- current_answers(read_result, session, pattern, questions):每道题现在的作答,页面上的与会话在对话里替他记下的(账本)
+  取晚的(列没答的、读回已答的用它);answer_from_value(题, 一处的值):账本或页面上一处的值读成 Answer;
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
 - find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
   要写的那一处(起草题里改这个定义的,且他点了「好」);
@@ -556,14 +558,28 @@ def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
     return out
 
 
+def current_answers(read_result: Mapping, session, pattern: str, questions: list) -> dict:
+    """每道题现在的作答 {(pattern, 题号): Answer}:页面上的(answers)与会话在对话里替他记下的(账本 session,mapping
+    会话段原样,两种格式都行;None、读不了 → 只看页面)取晚的,对法照 ledger.answer_of(逐天题另认他对那一天说的)。
+    页面上那道题自己的作答照 answers() 原样给;其余照 answer_from_value 读成 Answer。questions 只给 pattern 的题。"""
+    from path2_web.annotation import ledger as L
+    page = answers(read_result, questions)
+    by_key = {(q["pattern"], q["id"]): q for q in questions}
+    out = {}
+    for key, v in L.question_answers(session, read_result, pattern, questions).items():
+        own = page.get(key)
+        out[key] = own if own is not None and v.source == "page" and v.record == own.record \
+            else answer_from_value(by_key[key], v)
+    return out
+
+
 def answer_from_value(q: Mapping, v) -> Answer:
-    """账本 now() 里一处的值(ledger.Value,ledger.answer_of 对到这道题 q 上的)读成 Answer,给读回已答的题用:页面上
-    `answer <题号>` 的值照 answers() 读回时那条(调用方优先用 answers() 的原样);其余是会话在对话里替他记下的(kind
-    chat)或他在反馈面板上改判那一天的(kind reply,record 是那条回答记录)。选择题记的是选项键,读成 choice 带上选项
-    原文;答「不是」另带的 scope、other 照搬。"""
+    """一处现在的值(ledger.Value,ledger.answer_of 对到这道题 q 上的)读成 Answer:会话在对话里替他记下的(kind chat)
+    或他在反馈面板上改判那一天的(kind reply,record 是那条回答记录)。选择题记的是选项键,读成 choice 带上选项原文
+    (逐天的值 upheld / cleared 不是选项键,照原样);答「不是」另带的 scope、other 照搬。"""
     extra = dict(v.extra)
     value, option = v.value, None
-    if v.place.startswith("answer ") and q.get("type") in CHOICE_TYPES and value in OPTION_KEYS:
+    if q.get("type") in CHOICE_TYPES and value in OPTION_KEYS:
         value, option = "choice", v.value
     return Answer(value=value, record=v.record or "", kind="chat" if v.source == "ledger" else "reply",
                   at=v.at or "", machine="", note=v.quote, scope=extra.get("scope"), other=extra.get("other") is True,

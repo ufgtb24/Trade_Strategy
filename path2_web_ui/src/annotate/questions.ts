@@ -159,8 +159,8 @@ export function saidDays(state: AnnState | null): Set<string> {
   return out
 }
 
-/** 会话在对话里替他记下的一道题的作答(GET /questions 的 chat_answers;写在账本里,不在标注里)。 */
-export interface ChatAnswer { pattern: string; question: string; value: string; at: string | null; quote: string | null }
+/** 会话在对话里替他记下作答的一道题(GET /questions 的 chat_answers;作答写在账本里,不在标注里)。 */
+export interface ChatAnswer { pattern: string; question: string }
 
 /** 对话里答过的题的键(questionKey):后端照账本对好(逐天题对他在对话里说过的那一天),页面不再判。 */
 export function chatAnsweredKeys(chat: readonly ChatAnswer[] | undefined): Set<string> {
