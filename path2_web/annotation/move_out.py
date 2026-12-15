@@ -139,7 +139,7 @@ def move(round_path, pin: Mapping, *, step: str, reason: str, machine: str, read
     rounds = R.parent.parent
     place = place_key(pin)
     facts = RA.facts(read_result, _empty_ledger(), rounds, pattern)
-    if place in (rnd.get("backlog") or {}).get("carried") or ():
+    if place in ((rnd.get("backlog") or {}).get("carried") or ()):
         raise SecondTime([f"{_shown(place, facts)} 上一轮挪出去过、这一轮回来了,不挪第二次:改成问他一题——用业务话说"
                           "这一处是什么、工具在这里做不了什么、请他定怎么办,摆成 deferral 题"],
                          place, chart_of_place(place, facts))

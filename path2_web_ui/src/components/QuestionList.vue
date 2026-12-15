@@ -285,10 +285,12 @@ const UNREADABLE_TIP = bi('unreadable: question files this page cannot read (wri
                          'unreadable：这个页面读不出的题文件（另一台机器的新代码写的，或写坏了），没摆出来：\n')
 const MORE_TIP = bi('more: show the less urgent questions folded here', 'more：展开折起来的、没那么要紧的题')
 const REMARKS_TIP = bi('remarks: what annotation-round left on the page while revising, newest first: how it read your words one step further '
-                       + '(read_as) and other remarks (remark); those beside a question still waiting sit under that question instead. '
-                       + 'Click wrong on any that is off and it is taken back next round',
+                       + '(read_as), other remarks (remark), and places left for the next round because the tool broke there '
+                       + '(deferred); those beside a question still waiting sit under that question instead. '
+                       + 'Click wrong on any reading or remark that is off and it is taken back next round',
                        'remarks：annotation-round 改版时贴的说明，新写的在前：它把你的话多推一步读成了什么（read_as），'
-                       + '以及其余说明（remark）；贴在还摆着的题旁的画在那道题下面，不在这里。哪条不对就点 wrong，下一轮撤回')
+                       + '其余说明（remark），以及工具出了毛病、这一轮先不做的地方（deferred）；贴在还摆着的题旁的画在那道题下面，'
+                       + '不在这里。读法或说明哪条不对就点 wrong，下一轮撤回')
 const REMARKS_UNREADABLE_TIP = bi('unreadable: remark files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
                                   'unreadable：这个页面读不出的说明文件（另一台机器的新代码写的，或写坏了），没贴出来：\n')
 const PROBLEM_TIP: Record<AnswerProblem, Bi> = {

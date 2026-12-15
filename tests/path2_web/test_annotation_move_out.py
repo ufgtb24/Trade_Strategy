@@ -123,6 +123,16 @@ def test_nothing_is_written_when_the_move_is_refused(env, case):
     assert _moves(env) == [] and _notes(env).remarks == []
 
 
+def test_a_round_file_without_backlog_still_moves(env):
+    """round 文件里没有 backlog 键(旧流程定格的、手写的最小 round 文件):没有回来的那几处,照常挪。"""
+    _setup(env)
+    R, _ = _freeze(env, "2026-12-14-1")
+    rnd = json.loads(R.read_text(encoding="utf-8"))
+    rnd.pop("backlog")
+    R.write_text(json.dumps(rnd), encoding="utf-8")
+    assert _move(env, R, CHART).count == 1
+
+
 # ───────────────────────── 下一轮回来、第二次 ─────────────────────────
 def test_the_place_comes_back_next_round_and_a_second_move_becomes_a_question(env):
     """第 1 轮挪出去一张图 → 第 2 轮开轮列回来(round 文件 backlog.carried、定格打印);第 1 轮的旁注不再贴着(挪进

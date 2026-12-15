@@ -2,11 +2,11 @@
  * 贴在页面上的说明的纯函数(src/annotate/remarks.ts):贴在哪、他点没点「不对」、点「不对」存成什么(和后端
  * path2_web/annotation/store.py「回答记录」同一形状:value wrong、question 是说明编号)、说明贴着的那张图、先后;
  * 贴在题旁的:他对那道题的作答、哪几条画在还摆着的题下面;以及「不对」不算题的作答(src/annotate/questions.ts 的
- * answeredKeys)。
+ * answeredKeys);挪出去的旁注(deferred)贴在哪照样认、没有「不对」。
  */
 import { describe, it, expect } from 'vitest'
 import {
-  pinOf, questionAnswer, remarkChart, remarkKey, remarkOrder, remarksOnFeedback, remarksOnQuestions, wrongMarks, wrongReply,
+  canBeWrong, pinOf, questionAnswer, remarkChart, remarkKey, remarkOrder, remarksOnFeedback, remarksOnQuestions, wrongMarks, wrongReply,
   type Remark,
 } from '../src/annotate/remarks'
 import { answeredKeys, type BuyQuestion, type ChoiceQuestion } from '../src/annotate/questions'
@@ -45,6 +45,20 @@ describe('贴在哪', () => {
       .toEqual({ symbol: 'BBB', date: '2024-05-02' })
     expect(remarkChart(remark('x-pc-1', { question: undefined, symbol: 'CCC', date: '2023-01-03' }), [], null))
       .toEqual({ symbol: 'CCC', date: '2023-01-03' })
+  })
+})
+
+describe('挪出去的旁注', () => {
+  it('deferred 贴在哪照样认、落到那张图;不能点「不对」,读法与其余说明能', () => {
+    const d = remark('x-pc-8', { kind: 'deferred', question: undefined, feedback: 'f-pc-6' } as Partial<Remark>)
+    expect(pinOf(d)).toBe('feedback')
+    const st = state({ charts: [{ symbol: 'BBB', boxes: [], samples: [],
+      feedback: [{ id: 'f-pc-6', pattern: 'new_step', app_id: 'a', app_ver: 'v', start: '2024-05-02', end: '2024-05-09',
+                   target: 'range', source: 'picked', note: '放量不够' }] }] })
+    expect(remarkChart(d, [], st)).toEqual({ symbol: 'BBB', date: '2024-05-02' })
+    expect(canBeWrong(d)).toBe(false)
+    expect(canBeWrong(remark('x-pc-1'))).toBe(true)
+    expect(canBeWrong(remark('x-pc-2', { kind: 'remark', text: '一句' } as Partial<Remark>))).toBe(true)
   })
 })
 

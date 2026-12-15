@@ -32,11 +32,15 @@
         <span class="ann-biz say" data-testid="remark-change">{{ remark.change }}</span>
       </div>
     </template>
+    <div v-else-if="remark.kind === 'deferred'" class="kv" data-testid="remark-deferred">
+      <span class="key" :title="tipText(DEFERRED_TIP)">deferred</span>
+      <span class="key" :title="tipText(NEXT_ROUND_TIP)">next_round</span>
+    </div>
     <div v-else class="kv">
       <span class="key" :title="tipText(REMARK_TIP)">remark</span>
       <span class="ann-biz say" data-testid="remark-text">{{ remark.text }}</span>
     </div>
-    <div class="row">
+    <div v-if="canBeWrong(remark)" class="row">
       <button type="button" :class="['ann-btn', { on: !!rs.wrongOf(remark) }]" data-testid="remark-wrong"
               :data-on="String(!!rs.wrongOf(remark))" :title="tipText(rs.wrongOf(remark) ? WRONG_ON_TIP : WRONG_TIP)"
               @click.stop="rs.toggleWrong(remark)">wrong</button>
@@ -47,7 +51,8 @@
 <script setup lang="ts">
 /**
  * 一条贴在页面上的说明(状态在 stores/remarks.ts,形状在 annotate/remarks.ts):
- * - read_as:「读成 X」(read_as 一格)与「所以改成 Y」(change 一格);remark:其余说明那一句;
+ * - read_as:「读成 X」(read_as 一格)与「所以改成 Y」(change 一格);remark:其余说明那一句;deferred:挪出去的
+ *   旁注(固定的 deferred / next_round 两格,工具在这一处出了毛病,这一轮先不做、下一轮补),没有 wrong;
  * - wrong:点了记一个「不对」(按下的样子),再点撤回;下一轮 annotation-round 照它把这一处改回去,说明就不再贴着;
  * - withHead:说明一览里(答题那一块)带一行头,写它贴着的那张图(股票、日子)、贴在哪(question / feedback / sample /
  *   chart)和那道题关于哪件事,点头落到那张图;贴在题旁的另带题干(text)与他的作答(answer:他点的选项原文,或作答的值;
@@ -55,7 +60,7 @@
  * 说明的字是会话写的业务话:正常字体、浅灰底;字段名、按钮是程序固定文字:等宽(界面文字风格)。
  */
 import { computed } from 'vue'
-import { pinOf, type Remark, type RemarkPin } from '../annotate/remarks'
+import { canBeWrong, pinOf, type Remark, type RemarkPin } from '../annotate/remarks'
 import { useQuestionsStore } from '../stores/questions'
 import { useRemarksStore } from '../stores/remarks'
 import { bi, tipText, type Bi } from '../i18n/tipText'
@@ -69,6 +74,9 @@ const READ_TIP = bi('read_as: how annotation-round read your words, one step bey
 const CHANGE_TIP = bi('change: what annotation-round changed because of this reading', 'change：因为这样读，annotation-round 改了什么')
 const REMARK_TIP = bi('remark: what annotation-round left about this place; click wrong if it is off',
                       'remark：annotation-round 在这一处留的说明；不对就点 wrong')
+const DEFERRED_TIP = bi('deferred: the annotation tool broke at this place, so this round leaves it alone; the problem is recorded and being fixed',
+                        'deferred：标注工具在这一处出了毛病，这一轮先不做；毛病已记下、在修')
+const NEXT_ROUND_TIP = bi('next_round: this place comes back in the next round', 'next_round：下一轮补上这一处')
 const WRONG_TIP = bi('wrong: this is not what you meant; next round annotation-round takes this change back',
                      'wrong：不是你的意思；下一轮 annotation-round 撤回这一处')
 const WRONG_ON_TIP = bi('wrong is marked: next round annotation-round takes this change back; click again to take the mark back',

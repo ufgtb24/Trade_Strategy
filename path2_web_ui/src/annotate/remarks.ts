@@ -3,9 +3,11 @@
  * 点「不对」存成什么。不碰网络和界面;状态在 stores/remarks.ts,一条的样子在 components/RemarkItem.vue。
  *
  * 说明只经会话侧脚本写进轮次目录,后端 GET /remarks 原样投影还贴着的(已撤回的不在;格式见后端
- * path2_web/annotation/remarks.py,接口,改要先问用户)。两种(kind):
+ * path2_web/annotation/remarks.py,接口,改要先问用户)。三种(kind):
  * - read_as:会话多推了一步的读法,read 是「读成 X」的 X,change 是「所以改成 Y」的 Y;
- * - remark:其余说明(两种对不上、辅证没够线这类),text 是那一句。
+ * - remark:其余说明(两种对不上、辅证没够线这类),text 是那一句;
+ * - deferred:挪出去的旁注——工具在这一处出了毛病,这一轮先不做、下一轮补。没有会话写的字,页面上是一格固定标记;
+ *   不是读法,没有「不对」可点(canBeWrong)。下一轮定格后后端就不再投影它。
  * 贴的地方恰好一样:question(题号)、feedback(他的反馈编号)、sample(样本编号)、symbol + date(一张图)。
  *
  * 贴在题旁的:题还摆着(一览里看得到那一行)的画在那道题下面;题答过了(一览里没了)的列在说明一览里,带上题干与他的
@@ -39,7 +41,13 @@ export interface PlainRemark extends RemarkBase {
   kind: 'remark'
   text: string
 }
-export type Remark = ReadAsRemark | PlainRemark
+export interface DeferredRemark extends RemarkBase {
+  kind: 'deferred'
+}
+export type Remark = ReadAsRemark | PlainRemark | DeferredRemark
+
+/** 这条说明能不能点「不对」:挪出去的旁注不是读法,不能。 */
+export const canBeWrong = (r: Remark): boolean => r.kind !== 'deferred'
 
 /** 贴的地方的种类。 */
 export type RemarkPin = 'question' | 'feedback' | 'sample' | 'chart'
