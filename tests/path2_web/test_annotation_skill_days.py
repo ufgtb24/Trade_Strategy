@@ -273,6 +273,7 @@ def test_to_judge_material_and_question(env):
                  f"要判的日子（3 天）", f"look.py bo_only AAA {D[20]} {D[23]}", "<!-- @done v -->"):
         assert want in text, want
     assert "门槛" not in text and "要 <=" not in text
+    assert "他标的现象时段" in text and "你标的" not in text          # 材料给代理读:说「他」
     q = SD.day_question(f.feedback["f-pc-1"], D[22], state, rnd=R.stem)
     made = Q.place(R.parent.parent, P, q, machine="pc")
     assert "recommendation" not in made and made["features"][0]["definition"].startswith("阶跃那几天")

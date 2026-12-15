@@ -174,6 +174,11 @@ def _stretch_text(st: Mapping) -> str:
         st["start"] if st["start"] == st["end"] else f"{st['start']}～{st['end']}")
 
 
+def _fact(text: Optional[str]) -> str:
+    """一天的事实写进材料:day_cells 的说法是对用户说的(「你标的现象时段」),材料给代理读,换成「他标的」。"""
+    return (text or "（没有可附的事实）").replace("你标的", "他标的")
+
+
 def render(pieces: Sequence[Piece], *, app: str, app_ver: str, look: str) -> str:
     """材料写成给代理读的一份 markdown(模块说明「材料」);look 是 look.py 的路径(写进看图命令)。"""
     out = [f"# 逐天材料：{app}（版本指纹 {app_ver}）", "",
@@ -201,11 +206,11 @@ def render(pieces: Sequence[Piece], *, app: str, app_ver: str, look: str) -> str
             out.append("- 原话没引到特征")
         if p.bought_marked:
             out.append("- 他标的那几天里这一版还买的：")
-            out += [f"  - {d}：{p.facts.get(d) or '（没有可附的事实）'}" for d in p.bought_marked]
+            out += [f"  - {d}：{_fact(p.facts.get(d))}" for d in p.bought_marked]
         else:
             out.append("- 他标的那几天这一版都不买了：拿 K 线看他标的那几天，和要判的日子比")
         out.append(f"- 要判的日子（{len(p.days)} 天）：")
-        out += [f"  - {d}：{p.facts.get(d) or '（没有可附的事实）'}" for d in p.days]
+        out += [f"  - {d}：{_fact(p.facts.get(d))}" for d in p.days]
         lo, hi = min(a, *p.days), max(b, *p.days)
         out += [f"- 看图：`uv run python {look} {app} {p.symbol} {lo} {hi}`", ""]
     return "\n".join(out)
