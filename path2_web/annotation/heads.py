@@ -7,7 +7,7 @@ K 线根数和 node 名,不认事件类型、不认哪两头是同一条边界:�
 
 本模块管什么
 ------------
-- 范围:有切法记录的股票(cut_symbols)、有行首或切法记录的股票(head_symbols)——定格与改版报告重跑时,前者
+- 范围:有切法记录的股票(cut_symbols)、有行首或切法记录的股票(head_symbols)——定格与这一版变了什么(version_diff)重跑时,前者
   没有样本、反馈也要跑,后者另存各个 node 的全部事件与每个 hit 绑了哪些事件(app_buys(nodes=True));
 - 记录:这个 pattern 带 lines 的记录(反馈不论来源、正样本与负样本),各行的原话(line_text;里面的引用由
   feature_checks.record_places 认);

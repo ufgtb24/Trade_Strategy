@@ -13,17 +13,9 @@
 - as_standardized:把前一次定格的状态里这一批换过的记录,换成这一批写之后的值——只在前一次的值等于这一批写之前的
   值时才换。前一次定格以后、这一批之前用户在页面上又改过的那一条不换,整条照常报(只多报、不漏报);这一批之后
   用户又改的,和换过的值比,照常报出来。拿前一次定格的标注比反馈、样本的地方(「上一轮以来的变化」与 GET /annotations/changes、摘要 issue
-  一节的「改过」、改版报告的「改写过的反馈」、升级的豁免)都先过它;
+  一节的「改过」、version_diff 的旧标注)都先过它;
 - change_items:「上一轮以来的变化」里这一批另起一项(kind standardize,和 changes.pattern_changes 的每条变化同一个形状,
-  GET /annotations/changes 把它排在最前),写哪一批、哪天认的表、换了哪几条;
-- issue_map:旧 issue 到新组的对应(OldIssue)。旧写法的反馈一个旧 issue 一组(组名是 issue 值,不带的是反馈编号);这一批写之后
-  那几处所在的组(heads.group_places:特征组、共享的一行、不共享的一行)就是它对到的新组。不另存:由这一批写之前、
-  之后的值现算,和批次永远一致。用户在旧 issue 上答过的升级题照它接到新组(round_checks.escalations)。
-
-升级里的口径(round_checks.escalations 照这里用):答题时那一组的处,按「答题那一轮定格的标注过 as_standardized」认组;
-答的是旧 issue 名、经 issue_map 接到新组的,豁免只管原来那个旧 issue 的那几处——别的旧 issue 并进同一个新组的处
-照常算新标的处(那几处用户没答过这道题)。升级题按反馈记的答法(对这条反馈所在的每一组都算数)同样:
-这条反馈在这一批之前属于哪几个旧 issue,豁免只管那几个旧 issue 的处(old_issues_of)。
+  GET /annotations/changes 把它排在最前),写哪一批、哪天认的表、换了哪几条。
 
 配置的写法(configs/path2_web.yaml):
     standardized_batches:
@@ -38,8 +30,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence
-
-from path2_web.annotation import heads, store
 
 KINDS = ("feedback", "sample")          # 这一批只换这两种记录
 _CHART_KEY = {"feedback": "feedback", "sample": "samples"}
@@ -143,34 +133,3 @@ def change_items(batches: Sequence[Batch], pattern: str) -> list:
             out.append({"kind": "standardize", "id": b.batch, "change": "standardized", "date": b.date,
                         "table": b.table, "records": ids})
     return out
-
-
-@dataclass(frozen=True)
-class OldIssue:
-    """一个旧 issue(旧写法的反馈一个旧 issue 一组)在这一批之后:groups 是那几处现在所在的新组(按第一次出现的先后),
-    places 是这个旧 issue 的那几处反馈编号。"""
-    groups: tuple
-    places: tuple
-
-
-def issue_map(batches: Sequence[Batch], pattern: str, features, history: Optional[Mapping]) -> dict:
-    """旧 issue 到新组的对应:{旧组名: OldIssue}。只认这一批里由旧写法换成新写法的、这个 pattern 的用户自己挑的反馈;
-    旧组名是旧 issue 值(不带的是反馈编号),新组按 heads.group_places 认这一处换之后的样子(features、history 是认引用
-    用的特征清单与名字历史,升级里给这一轮定格时的)。"""
-    out: dict = {}
-    for b in batches:
-        for (kind, oid), (before, after) in sorted(b.records.items()):
-            if kind != "feedback" or before is None or after is None or before.get("lines") or not after.get("lines"):
-                continue
-            if before.get("pattern") != pattern or not store.own_feedback(before):
-                continue
-            old = before.get("issue") or oid
-            was = out.get(old, OldIssue((), ()))
-            new = [name for name, _ in heads.group_places({oid: after}, features, history)]
-            out[old] = OldIssue(tuple(dict.fromkeys((*was.groups, *new))), tuple(dict.fromkeys((*was.places, oid))))
-    return out
-
-
-def old_issues_of(old_issues: Mapping, fid: str) -> set:
-    """这条反馈在这一批之前属于哪几个旧 issue(issue_map 的键);不是这一批换过的为空。"""
-    return {name for name, x in old_issues.items() if fid in x.places}

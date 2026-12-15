@@ -1,6 +1,6 @@
 """回吐尺子:一段涨上去的行情,截到某一天被后来的下跌吃掉了这段涨幅的几成(只用 K 线,不认走势)。
 
-谁在用:annotation-round 的手工尺子脚本(skill 的 scripts/giveback.py:段从 app 当天的候选里取,不手填)和改版报告、
+谁在用:annotation-round 的手工尺子脚本(skill 的 scripts/giveback.py:段从 app 当天的候选里取,不手填)和
 摘要「还没评的日子」逐天附的事实(path2_web/annotation/day_cells.py:段取这天买它的 hit 的基准 event)。
 
 口径(会话默认,待验证;用户的定义写了别的量法时,照定义,这里的数只当参照):

@@ -45,6 +45,11 @@ const roundFile = (name: string) => join(rounds(), PATTERN, `${name}.json`)
 function run(script: string, ...args: string[]): string {
   return execFileSync('uv', ['run', 'python', join(SCRIPTS, script), ...args], { cwd: REPO, encoding: 'utf8' })
 }
+// 摆题、贴说明要先过事实核对:带 --hold 写稿、替核对员写一份核过的结果、再摆 / 贴(e2e/factchecked.py)
+function checked(script: string, ...args: string[]): string {
+  return execFileSync('uv', ['run', 'python', join(REPO, 'path2_web_ui/e2e/factchecked.py'), script, ...args],
+                      { cwd: REPO, encoding: 'utf8' })
+}
 function moveOut(...where: string[]): string {
   const out = run('move_out.py', roundFile(ROUND), '--step', '第 4 步', ...where, '--reason', '检查把这一处判错了',
                   '--error', '判成 still_buying', '--annotation-dir', join(backend!.root, 'annotations'))
@@ -92,7 +97,7 @@ test.describe('挪出去的旁注(new_step + 手写 mapping)', () => {
     await postOps(backend, [{ kind: 'feedback', id: fid, base: null, value: {
       id: fid, symbol: SYMBOL, pattern: PATTERN, app_id: APP, app_ver: 'v0', source: 'picked', start: DAY, end: DAY,
       target: 'point', reference: { node: 'step', spans: [[DAY, DAY]] }, note: '放量不够' } }])
-    open = /摆好了：(q-\S+)/.exec(run('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天',
+    open = /摆好了：(q-\S+)/.exec(checked('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天',
                                         '--text', '过了 40 天还算不算？', '--option', '算', '--option', '不算',
                                         '--recommendation', 'a', '--rounds-dir', rounds()))![1]
     mkdirSync(join(rounds(), PATTERN), { recursive: true })

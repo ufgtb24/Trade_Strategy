@@ -56,6 +56,7 @@ def test_normalize_paths_today_and_durations():
     (1, "走完：没通过，3 项\n- …\n", False),
     (1, "\n读不出：还没有存下的报告\n", True),
     (1, "定格没做成：round 文件已存在\n", True),
+    (1, "算不出：app new_step 的 mapping.yaml 没写基准 node\n", True),
     (2, "usage: check.py [-h]\n", True),
     (1, "Traceback (most recent call last):\n  ValueError: x\n", True),
     (None, "超时", True),

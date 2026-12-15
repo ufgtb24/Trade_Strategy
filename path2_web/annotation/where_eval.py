@@ -4,9 +4,9 @@
 meta 把一条 where 在一个事件上展开成叶子,每片给出字段、规则、实测值,以及整条没过时是不是这一片拖的后腿。
 不认任何具体 app、node、字段名;裸 lambda 写的条件没有 meta,只给得出过没过。
 
-用处:annotation-round 的看图工具 look.py 列表格(leaves:带组合子前缀,给会话读);改版报告与摘要的「还没评的日子」
+用处:annotation-round 的看图工具 look.py 列表格(leaves:带组合子前缀,给会话读);摘要的「还没评的日子」
 算条件两格(path2_web/annotation/day_cells.py,plain_leaves:不带前缀,写成用户读得懂的要求)。两处是同一套读法,
-所以放在这里、skill 脚本引用它(报告模块不反过来引 skill 脚本)。
+所以放在这里、skill 脚本引用它(摘要模块不反过来引 skill 脚本)。
 """
 from __future__ import annotations
 

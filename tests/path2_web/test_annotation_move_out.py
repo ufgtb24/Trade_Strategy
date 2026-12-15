@@ -28,6 +28,7 @@ from path2_web.annotation import ledger as L
 from path2_web.annotation import move_out as MO
 from path2_web.annotation import remarks as RA
 from path2_web.annotation import store, tool_bugs
+from tests.path2_web.factcheck_helpers import written
 from tests.path2_web.test_annotation_backlog import (DAY, P, UTC, _check, _done, _freeze, _has, _mfile, _place,
                                                      _reading_q, _rounds, _setup)
 from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
@@ -317,8 +318,8 @@ def test_a_returned_chart_lands_by_doing_it(env, how):
         _place(env, now=dt.datetime.now(UTC) + dt.timedelta(seconds=1), symbol="AAA", date=DAY, unannotated=False)
     elif how == "remark":
         f = RA.facts(store.read_annotations(env.cfg), L.read_session(None), _rounds(env), P)
-        RA.write(_rounds(env), P, {"round": R2.stem, "kind": "remark", "text": "这一天这一版照你的话判过了", **CHART}, f,
-                 machine="pc")
+        written(_rounds(env), P, {"round": R2.stem, "kind": "remark", "text": "这一天这一版照你的话判过了", **CHART}, f,
+                machine="pc")
     elif how == "said_day":
         L.say(_mfile(), [f"days f-pc-1 {DAY}"], "upheld", "这天还算", evidence=_ev("这天还算", f"days f-pc-1 {DAY}"))
     else:
@@ -417,7 +418,7 @@ def test_the_command_moves_reports_and_turns_a_second_time_into_a_question(env):
     R2, _ = _freeze(env, "2026-12-14-2")
     code, out = _cli(env, R2, "--step", "第 4 步", "--feedback", "f-pc-1", "--reason", "又判错了", "--error", "报错")
     assert code == 1 and out.startswith("没挪（第二次）：") and "--type deferral" in out and "记下这一次的毛病" in out
-    assert f"--symbol AAA --date {DAY}" in out and f"--round {R2.stem}" in out
+    assert f"--symbol AAA --date {DAY}" in out and f"--round {R2.stem}" in out and "--hold" in out   # 先写成稿、核过再摆
     code, out = _cli(env, R2, "--step", "第 4 步", "--whole-round", "--reason", "跑崩", "--error", "报错")
     assert code == 1 and "--say" in out
     code, out = _cli(env, R2, "--step", "第 4 步", "--chart", "AAA", DAY, "--say", "一句", "--reason", "x",

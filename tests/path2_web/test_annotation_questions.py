@@ -22,6 +22,7 @@ import pytest
 
 from path2_web.annotation import questions as Q
 from path2_web.annotation import store
+from tests.path2_web.factcheck_helpers import cli_place, placed
 
 UTC = dt.timezone.utc
 REF = {"node": "step", "spans": [["2024-02-26", "2024-02-27"]]}
@@ -37,10 +38,10 @@ def _buy(**extra) -> dict:
 
 def test_place_writes_one_file_per_question(tmp_path):
     """两道题两个文件,题号接着排;另一台机器的号自己从 1 起;pattern 那一层不多出 *.json;写下的题字段齐全。"""
-    a = Q.place(tmp_path, "new_step", _buy(rank=2, text="新一版在这天新买了", round="2026-12-14-1"),
+    a = placed(tmp_path, "new_step", _buy(rank=2, text="新一版在这天新买了", round="2026-12-14-1"),
                 machine="pc", now=_at(10, 20, 30))
-    b = Q.place(tmp_path, "new_step", _buy(symbol="MSFT", unannotated=True), machine="pc", now=_at(10, 21))
-    c = Q.place(tmp_path, "new_step", _buy(about="阶跃放量够不够", recommendation="no"), machine="upc", now=_at(10, 22))
+    b = placed(tmp_path, "new_step", _buy(symbol="MSFT", unannotated=True), machine="pc", now=_at(10, 21))
+    c = placed(tmp_path, "new_step", _buy(about="阶跃放量够不够", recommendation="no"), machine="upc", now=_at(10, 22))
     assert [a["id"], b["id"], c["id"]] == ["q-pc-1", "q-pc-2", "q-upc-1"]
     assert a == {"schema": 1, "id": "q-pc-1", "pattern": "new_step", "type": "buy", "created": "2026-12-14T10:20:30Z",
                  "machine": "pc", "rank": 2, "round": "2026-12-14-1", "text": "新一版在这天新买了",
@@ -66,7 +67,7 @@ def test_place_writes_one_file_per_question(tmp_path):
 ])
 def test_place_refuses_bad_questions(tmp_path, question, fragment):
     with pytest.raises(Q.Refused) as e:
-        Q.place(tmp_path, "new_step", question, machine="pc")
+        Q.place(tmp_path, "new_step", question, machine="pc")       # 字段不合格在事实核对之前就拒
     assert any(fragment in r for r in e.value.reasons), e.value.reasons
     assert not (tmp_path / "new_step").exists()
 
@@ -79,12 +80,12 @@ def _choice(type_="reading", **extra) -> dict:
 @pytest.mark.parametrize("type_", Q.CHOICE_TYPES)
 def test_place_each_choice_type(tmp_path, type_):
     """每种来源的选择题都摆得出、读得回,字段相同;不带图的只有题面,带图的多 symbol、date。"""
-    bare = Q.place(tmp_path, "new_step", _choice(type_), machine="pc", now=_at(10))
+    bare = placed(tmp_path, "new_step", _choice(type_), machine="pc", now=_at(10))
     assert bare == {"schema": 1, "id": "q-pc-1", "pattern": "new_step", "type": type_,
                     "created": "2026-12-14T10:00:00Z", "machine": "pc", "rank": 1, "text": "前高按哪段看？",
                     "topic": "你 11-17 说的「上方有前高」", "options": ["按阶跃冲高时看", "按之前的下跌横盘里看"],
                     "recommendation": "a"}
-    charted = Q.place(tmp_path, "new_step", _choice(type_, symbol="AAPL", date="2024-03-08", recommendation="c",
+    charted = placed(tmp_path, "new_step", _choice(type_, symbol="AAPL", date="2024-03-08", recommendation="c",
                                                      options=["甲", "乙", "丙"]), machine="pc", now=_at(10))
     assert (charted["symbol"], charted["date"], charted["options"]) == ("AAPL", "2024-03-08", ["甲", "乙", "丙"])
     r = Q.read(tmp_path, "new_step")
@@ -111,7 +112,7 @@ def test_place_each_choice_type(tmp_path, type_):
 def test_place_refuses_bad_choice_questions(tmp_path, question, fragment):
     question = {k: v for k, v in question.items() if v is not None}
     with pytest.raises(Q.Refused) as e:
-        Q.place(tmp_path, "new_step", question, machine="pc")
+        Q.place(tmp_path, "new_step", question, machine="pc")       # 字段不合格在事实核对之前就拒
     assert any(fragment in r for r in e.value.reasons), e.value.reasons
     assert not (tmp_path / "new_step").exists()
 
@@ -119,10 +120,10 @@ def test_place_refuses_bad_choice_questions(tmp_path, question, fragment):
 def test_read_sorts_and_reports_unreadable_files(tmp_path):
     """按 rank、摆题时刻、题号排;读不出、新题型、新格式版本、文件名与内容对不上的报进 problems,其余照读;
     读全部 pattern 时毛病记录目录不算 pattern。"""
-    late = Q.place(tmp_path, "new_step", _buy(rank=1), machine="pc", now=_at(11))
-    early = Q.place(tmp_path, "new_step", _buy(rank=1), machine="upc", now=_at(10))
-    first = Q.place(tmp_path, "new_step", _buy(rank=3), machine="pc", now=_at(9))
-    other = Q.place(tmp_path, "bb", _buy(), machine="pc", now=_at(9))
+    late = placed(tmp_path, "new_step", _buy(rank=1), machine="pc", now=_at(11))
+    early = placed(tmp_path, "new_step", _buy(rank=1), machine="upc", now=_at(10))
+    first = placed(tmp_path, "new_step", _buy(rank=3), machine="pc", now=_at(9))
+    other = placed(tmp_path, "bb", _buy(), machine="pc", now=_at(9))
     folder = tmp_path / "new_step" / "questions"
     (folder / "2026-12-14-q-pc-7.json").write_text("{", encoding="utf-8")
     newer = {**late, "id": "q-pc-8", "type": "choice"}
@@ -189,8 +190,8 @@ def test_choice_answer_reads_back_with_option_text(tmp_path):
     adir.mkdir()
     cfg = {"annotation_dir": str(adir), "machine": "pc"}
     rounds = tmp_path / "rounds"
-    q = Q.place(rounds, "new_step", _choice("supersession"), machine="pc", now=_at(9))
-    q2 = Q.place(rounds, "new_step", _choice("cap"), machine="pc", now=_at(9))
+    q = placed(rounds, "new_step", _choice("supersession"), machine="pc", now=_at(9))
+    q2 = placed(rounds, "new_step", _choice("cap"), machine="pc", now=_at(9))
     store.append_batch(cfg, [_reply("r-pc-1", q["id"], "choice", option="b", note="横盘里那个前高才算"),
                              _reply("r-pc-2", q2["id"], "choice", option="c")], now=_at(10, 1, 2))
     got = Q.answers(store.read_annotations(cfg), Q.read(rounds, "new_step").questions)
@@ -238,14 +239,14 @@ def test_cli_place_open_answers(tmp_path, capsys):
     rounds, adir = tmp_path / "rounds", tmp_path / "annotations"
     adir.mkdir()
     base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
-    assert cli.main(["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--about", "阶跃放量够不够",
-                     *base[:2]]) == 0
-    assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated", "--rank", "2",
-                     *base[:2]]) == 0
+    assert cli_place(cli.main, ["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--about", "阶跃放量够不够",
+                     *base[:2]], rounds, tmp_path) == 0
+    assert cli_place(cli.main, ["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated", "--rank", "2",
+                     *base[:2]], rounds, tmp_path) == 0
     out = capsys.readouterr().out
     assert f"摆好了：q-{me}-1  AAPL 2024-03-08" in out and f"摆好了：q-{me}-2  MSFT 2024-05-02  rank 2  没标过的买点" in out
-    assert cli.main(["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated",
-                     "--recommendation", "yes", *base[:2]]) == 1
+    assert cli_place(cli.main, ["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated",
+                     "--recommendation", "yes", *base[:2]], rounds, tmp_path) == 1
     assert "没摆：" in capsys.readouterr().out
     assert cli.main(["open", "new_step", "--json", *base]) == 0
     assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1", f"q-{me}-2"]
@@ -273,16 +274,16 @@ def test_cli_choice_questions(tmp_path, capsys):
     base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
     choice = ["--topic", "你 11-17 说的「上方有前高」", "--text", "前高按哪段看？",
               "--option", "按阶跃冲高时看", "--option", "按之前的下跌横盘里看"]
-    assert cli.main(["place", "new_step", "--type", "reading", *choice, "--recommendation", "a", *base[:2]]) == 0
-    assert cli.main(["place", "new_step", "--type", "chat", *choice, "--recommendation", "b", "--symbol", "AAPL",
-                     "--date", "2024-03-08", "--rank", "2", *base[:2]]) == 0
+    assert cli_place(cli.main, ["place", "new_step", "--type", "reading", *choice, "--recommendation", "a", *base[:2]], rounds, tmp_path) == 0
+    assert cli_place(cli.main, ["place", "new_step", "--type", "chat", *choice, "--recommendation", "b", "--symbol", "AAPL",
+                     "--date", "2024-03-08", "--rank", "2", *base[:2]], rounds, tmp_path) == 0
     out = capsys.readouterr().out
     assert f"摆好了：q-{me}-1  读法  不带图  rank 1  关于「你 11-17 说的「上方有前高」」  「前高按哪段看？」  " \
            "a「按阶跃冲高时看」（推荐）  b「按之前的下跌横盘里看」" in out
     assert f"摆好了：q-{me}-2  会话里问过没答的  AAPL 2024-03-08  rank 2" in out
-    assert cli.main(["place", "new_step", "--type", "cap", *choice, *base[:2]]) == 1
-    assert cli.main(["place", "new_step", "--type", "cap", *choice, "--recommendation", "a", "--unannotated",
-                     *base[:2]]) == 1
+    assert cli_place(cli.main, ["place", "new_step", "--type", "cap", *choice, *base[:2]], rounds, tmp_path) == 1
+    assert cli_place(cli.main, ["place", "new_step", "--type", "cap", *choice, "--recommendation", "a", "--unannotated",
+                     *base[:2]], rounds, tmp_path) == 1
     assert capsys.readouterr().out.count("没摆：") == 2
     store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
                        [_reply("r-pc-1", f"q-{me}-1", "choice", option="b", note="横盘里")], now=_at(10, 5, 9))
@@ -309,7 +310,7 @@ def test_cli_place_refuses_internal_words(tmp_path, capsys):
                      *base]) == 1
     assert "「第 5 步」（步骤号）" in capsys.readouterr().out
     assert not (rounds / "new_step").exists()
-    assert cli.main(["place", "new_step", *choice, "--text", "只看 new_plat、off_pattern 的那几天算不算？",
-                     "--option", "算", "--option", "不算", *base]) == 0
-    assert cli.main(["place", "new_step", *choice, "--text", "new_step 里这种还算不算？",
-                     "--option", "算", "--option", "不算", *base]) == 0, capsys.readouterr().out
+    assert cli_place(cli.main, ["place", "new_step", *choice, "--text", "只看 new_plat、off_pattern 的那几天算不算？",
+                     "--option", "算", "--option", "不算", *base], rounds, tmp_path) == 0
+    assert cli_place(cli.main, ["place", "new_step", *choice, "--text", "new_step 里这种还算不算？",
+                     "--option", "算", "--option", "不算", *base], rounds, tmp_path) == 0, capsys.readouterr().out

@@ -29,7 +29,7 @@
             why: 一句理由
             at: '2026-12-12T08:00:00Z'
         readings:                               # skill 对他某一行话取的读法:<记录编号>/<行号> → 读法
-          f-pc-72/1: {mark: '738854', text: …, at: …}     # mark 是记下时那一行字的指纹(plan_marks.line_mark)
+          f-pc-72/1: {mark: '738854', text: …, at: …}     # mark 是记下时那一行字的指纹(note_lines.line_mark)
         days:                                   # skill 判的逐天:反馈编号 → 日期 → 还带 / 不带毛病
           f-pc-113: {'2025-06-02': {value: upheld, at: …}}
         overruled:                              # skill 判过、被他在对话里亲口换掉的那几天(原样留着,by 是他那句的时刻)
@@ -1691,7 +1691,7 @@ def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None,
     if lines is not None:
         ls = _ids(lines, _LINE, "行(<记录编号>/<行号>)")
         if records is not None:
-            from path2_web.annotation.plan_marks import line_problem
+            from path2_web.annotation.note_lines import line_problem
             for addr in ls:
                 rid, k = addr.rsplit("/", 1)
                 if rid not in records:
@@ -1784,7 +1784,7 @@ def rename_node(path, old: str, new_name: str, *, mod=None) -> str:
 def set_reading(path, rid: str, line: int, text: str, *, records: Mapping, mod=None) -> str:
     """记 skill 对记录 rid(反馈或样本)的 note 第 line 行取的读法(每行一个现在的读法,换掉旧的)。records 是标注里
     这个 pattern 的反馈与样本 {编号: 记录}:那一行要有字;账本只记行号和那一行字的指纹,不抄原话。"""
-    from path2_web.annotation.plan_marks import line_mark, line_problem, note_lines
+    from path2_web.annotation.note_lines import line_mark, line_problem, note_lines
     _ids([rid], _OBJ, "记录编号")
     if isinstance(line, bool) or not isinstance(line, int) or line < 1:
         raise LedgerError(f"行号从 1 起: {line!r}")
@@ -2034,15 +2034,15 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
     <round 文件去掉 .json>.mapping-before.yaml → 写快照 → 核对除快照外没变,不过就用原样恢复、LedgerError →
     把连着涨的积压数、过期两轮的待办记成毛病。no_app=True(还没有 app)时只定格、不写 mapping。cfg 只决定读哪份
     标注与行情(改指标注副本时传 with_annotation_dir 换过的);mapping 照旧写这份代码里 app 的那份。code_version
-    原样交给 start_round 写进 round 文件;single_task 是只做一件事的一轮做的那件事(plan_marks.ONLY_KINDS:cut 只改切法、
+    原样交给 start_round 写进 round 文件;single_task 是只做一件事的一轮做的那件事(backlog.SINGLE_TASKS:cut 只改切法、
     tuning 只调参),记进 backlog,交还前的检查据此认这一轮。返回 (round 文件内容,
     一段说明:到期的待办、上一轮挪出去回来的、各积压数、记了哪些毛病)。start_round 打印的「把下面这段写进
     mapping」那几行吞掉不印。"""
     from path2_web.annotation import backlog as backlog_mod
-    from path2_web.annotation import plan_marks, revision
+    from path2_web.annotation import revision
     from path2_web.config import load_config, machine_name
-    if single_task is not None and single_task not in plan_marks.ONLY_KINDS:
-        raise LedgerError(f"只做一件事的一轮只认 {' / '.join(plan_marks.ONLY_KINDS)},不认 {single_task!r}")
+    if single_task is not None and single_task not in backlog_mod.SINGLE_TASKS:
+        raise LedgerError(f"只做一件事的一轮只认 {' / '.join(backlog_mod.SINGLE_TASKS)},不认 {single_task!r}")
     cfg = load_config() if cfg is None else cfg
     registry = revision._registry() if registry is None else registry
     found = None if no_app else revision._find_mapping(pattern, registry)

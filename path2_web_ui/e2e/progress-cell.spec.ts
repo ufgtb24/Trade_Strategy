@@ -30,6 +30,11 @@ const roundFile = () => join(rounds(), PATTERN, `${ROUND}.json`)
 function run(script: string, ...args: string[]): string {
   return execFileSync('uv', ['run', 'python', join(SCRIPTS, script), ...args], { cwd: REPO, encoding: 'utf8' })
 }
+// 摆题、贴说明要先过事实核对:带 --hold 写稿、替核对员写一份核过的结果、再摆 / 贴(e2e/factchecked.py)
+function checked(script: string, ...args: string[]): string {
+  return execFileSync('uv', ['run', 'python', join(REPO, 'path2_web_ui/e2e/factchecked.py'), script, ...args],
+                      { cwd: REPO, encoding: 'utf8' })
+}
 
 async function putFixture(b: Backend) {
   const local = (await (await fetch(`${b.base}/annotations`)).json()).fingerprint.local
@@ -71,7 +76,7 @@ test.describe('页头 next 一格', () => {
     await refocus(page)
     await expectCell(page, 'step 2/4', 'asking', 'skill', 'questions 0')
     writeFileSync(roundFile(), JSON.stringify({ format: 'path2_web.revision_round/2', pattern: PATTERN }))
-    run('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天', '--text', '过了 40 天还算不算？',
+    checked('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天', '--text', '过了 40 天还算不算？',
         '--option', '算', '--option', '不算', '--recommendation', 'a', '--round', ROUND, '--rounds-dir', rounds())
     await refocus(page)
     await expectCell(page, 'step 2/4', 'asking', 'skill', 'questions 1')

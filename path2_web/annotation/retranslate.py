@@ -24,7 +24,7 @@ import re
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence
 
-from path2_web.annotation import plan_marks
+from path2_web.annotation import note_lines as NL
 from path2_web.annotation.feature_definition import parse_definition
 
 
@@ -70,8 +70,8 @@ def item_text(features: Sequence[Mapping], fid: str, part: str) -> Optional[str]
 
 
 def item_mark(text: str) -> str:
-    """一条特征条目字的短指纹(同读法的指纹:plan_marks.line_mark,去掉首尾空白后 sha1 前 6 位)。"""
-    return plan_marks.line_mark(text)
+    """一条特征条目字的短指纹(同读法的指纹:note_lines.line_mark,去掉首尾空白后 sha1 前 6 位)。"""
+    return NL.line_mark(text)
 
 
 def _pattern_definition(state: Mapping, pattern: str) -> Optional[str]:
@@ -127,8 +127,8 @@ def stale(session: Mapping, state: Mapping, pattern: str, history: Optional[Mapp
     for addr, v in sorted((mine.get("readings") or {}).items()):
         rid, _, k = addr.rpartition("/")
         rec = records.get(rid) or {}
-        now = dict(plan_marks.note_lines(rec.get("note"))).get(int(k))
-        if now is not None and any(plan_marks.line_mark(t) == v["mark"]
+        now = dict(NL.note_lines(rec.get("note"))).get(int(k))
+        if now is not None and any(NL.line_mark(t) == v["mark"]
                                    for t in (now, *_renamed_lines(rec, int(k), features, history))):
             continue
         out.append(Stale("reading", addr, f"读法「{v['text']}」",

@@ -25,6 +25,7 @@ from path2_web.annotation import ledger as L
 from path2_web.annotation import questions as Q
 from path2_web.annotation import remarks as RA
 from path2_web.annotation import store
+from tests.path2_web.factcheck_helpers import cli_post, placed, written
 
 UTC = dt.timezone.utc
 P = "new_step"
@@ -195,10 +196,10 @@ def test_two_handlings_on_one_feedback_in_a_round_become_a_question(other, mine,
 
 def test_write_files_each_note_and_refuses_skip_ask_and_internal_words(tmp_path):
     f = _facts()
-    a = RA.write(tmp_path, P, _draft(read="按阶跃冲高时看，当天收盘回到前高下面不算被压"), f, machine="pc", now=_at(10))
-    b = RA.write(tmp_path, P, _draft(feedback="f-pc-1", question=None, read="说的是新平台那段",
-                                     readings=None, conditions=None), f, machine="pc", now=_at(10, 1))
-    c = RA.write(tmp_path, P, _draft(read="乙读法", stocks=["MSFT"]), f, machine="upc", now=_at(10, 2))
+    a = written(tmp_path, P, _draft(read="按阶跃冲高时看，当天收盘回到前高下面不算被压"), f, machine="pc", now=_at(10))
+    b = written(tmp_path, P, _draft(feedback="f-pc-1", question=None, read="说的是新平台那段",
+                                    readings=None, conditions=None), f, machine="pc", now=_at(10, 1))
+    c = written(tmp_path, P, _draft(read="乙读法", stocks=["MSFT"]), f, machine="upc", now=_at(10, 2))
     assert [a["id"], b["id"], c["id"]] == ["x-pc-1", "x-pc-2", "x-upc-1"]
     assert a == {"schema": 1, "id": "x-pc-1", "pattern": P, "created": "2026-12-14T10:00:00Z", "machine": "pc",
                  "round": R, "kind": "read_as", "question": "q-pc-1", "read": "按阶跃冲高时看，当天收盘回到前高下面不算被压",
@@ -231,7 +232,7 @@ def test_other_remarks_pin_anywhere_and_are_not_judged(tmp_path):
     f = _facts()
     pins = [{"question": "q-pc-1"}, {"feedback": "f-pc-1"}, {"sample": "s-pc-1"},
             {"symbol": "MSFT", "date": "2023-05-02"}]
-    made = [RA.write(tmp_path, P, {"round": R, "kind": "remark", "text": "你这张正样本说到放量，框里没有放量", **pin}, f,
+    made = [written(tmp_path, P, {"round": R, "kind": "remark", "text": "你这张正样本说到放量，框里没有放量", **pin}, f,
                      machine="pc", now=_at(10)) for pin in pins]
     assert [n["id"] for n in made] == ["x-pc-1", "x-pc-2", "x-pc-3", "x-pc-4"]
     assert made[3] == {"schema": 1, "id": "x-pc-4", "pattern": P, "created": "2026-12-14T10:00:00Z", "machine": "pc",
@@ -264,14 +265,14 @@ def test_chart_and_sample_pins_have_their_own_place():
 
 def test_node_names_are_not_internal_words(tmp_path):
     f = _facts(node_names=("new_plat",))
-    n = RA.write(tmp_path, P, _draft(read="只看 new_plat 这一段", change="off_pattern 的不算"), f, machine="pc")
+    n = written(tmp_path, P, _draft(read="只看 new_plat 这一段", change="off_pattern 的不算"), f, machine="pc")
     assert n["read"] == "只看 new_plat 这一段"
 
 
 def test_read_reports_bad_files_and_drops_revoked(tmp_path):
     f = _facts()
-    a = RA.write(tmp_path, P, _draft(read="甲"), f, machine="pc", now=_at(10))
-    RA.write(tmp_path, P, _draft(read="乙", stocks=["MSFT"]), f, machine="pc", now=_at(10, 1))
+    a = written(tmp_path, P, _draft(read="甲"), f, machine="pc", now=_at(10))
+    written(tmp_path, P, _draft(read="乙", stocks=["MSFT"]), f, machine="pc", now=_at(10, 1))
     folder = tmp_path / P / "remarks"
     (folder / "2026-12-14-x-pc-7.json").write_text(json.dumps({**a, "id": "x-pc-7", "schema": 2}), encoding="utf-8")
     (folder / "2026-12-14-x-pc-8.json").write_text("{", encoding="utf-8")
@@ -302,11 +303,11 @@ def test_wrong_marks_are_not_question_answers_and_feed_the_revoke_list(tmp_path)
     adir.mkdir()
     cfg = {"annotation_dir": str(adir), "machine": "pc"}
     rounds = tmp_path / "rounds"
-    q = Q.place(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
+    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
                             "recommendation": "a"}, machine="pc", now=_at(9))
     store.append_batch(cfg, [_reply("r-pc-1", q["id"], "choice", option="b")], now=_at(10))
     f = _facts(questions={q["id"]: q}, answers={q["id"]: _answer(option="b", option_text=OPT_B)})
-    n = RA.write(rounds, P, _draft(question=q["id"], read="甲读法", readings=None, conditions=None), f,
+    n = written(rounds, P, _draft(question=q["id"], read="甲读法", readings=None, conditions=None), f,
                  machine="pc", now=_at(10, 30))
     store.append_batch(cfg, [_reply("r-pc-2", n["id"], "wrong")], now=_at(11, 0, 5))
     rr = store.read_annotations(cfg)
@@ -345,7 +346,7 @@ def test_facts_reads_his_marks_ledger_and_answers(tmp_path):
     adir.mkdir()
     cfg = {"annotation_dir": str(adir), "machine": "pc"}
     rounds = tmp_path / "rounds"
-    q = Q.place(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
+    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
                             "recommendation": "a", "symbol": "AAPL", "date": "2024-03-08"}, machine="pc", now=_at(9))
     ref = {"node": "step", "spans": [["2024-02-26", "2024-02-27"]]}
     fb = {"id": "f-pc-1", "symbol": "AAPL", "pattern": P, "app_id": P, "app_ver": "v1", "start": "2024-03-04",
@@ -396,7 +397,7 @@ def test_cli_check_write_list_revoke(tmp_path, capsys):
     mapping.write_text("pattern: new_step\nsession:\n  format: 2\n  by_session:\n    conditions:\n"
                        "      plateau.high: {from: [f-pc-1], why: 照他的话, at: '2026-12-14T09:00:00Z'}\n",
                        encoding="utf-8")
-    q = Q.place(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
+    q = placed(rounds, P, {"type": "reading", "topic": "t", "text": "t", "options": [OPT_A, OPT_B],
                             "recommendation": "a", "symbol": "AAPL", "date": "2024-03-08"}, machine="pc", now=_at(9))
     ref = {"node": "step", "spans": [["2024-02-26", "2024-02-27"]]}
     fb = {"id": "f-pc-1", "symbol": "AAPL", "pattern": P, "app_id": P, "app_ver": "v1", "start": "2024-03-04",
@@ -417,12 +418,16 @@ def test_cli_check_write_list_revoke(tmp_path, capsys):
     assert cli.main(["check", *base, *on, "--read", "按冲高看", "--change", "不买", "--day", "AAPL", "2024-02-01",
                      "upheld"]) == 1
     assert "判定：改成题" in capsys.readouterr().out and not (rounds / P / "remarks").exists()
-    assert cli.main(["write", *base, *on, "--read", OPT_A, "--change", "这几天不再买"]) == 0
-    assert "省掉，不写" in capsys.readouterr().out
-    assert cli.main(["write", *base, *on, "--read", "按冲高看", "--change", "改 plateau.high", "--stock", "MSFT"]) == 1
+    hold = ["--hold", str(tmp_path / "稿.json")]
+    assert cli.main(["write", *base, *on, "--read", OPT_A, "--change", "这几天不再买", *hold]) == 0
+    assert "省掉，不写" in capsys.readouterr().out and not (tmp_path / "稿.json").exists()
+    assert cli.main(["write", *base, *on, "--read", "按冲高看", "--change", "改 plateau.high", "--stock", "MSFT", *hold]) == 1
     assert "没写：查到内部词" in capsys.readouterr().out
-    assert cli.main(["write", *base, *on, "--read", "按冲高看", "--change", "前高只看阶跃冲高那几天",
-                     "--condition", "plateau.high", "--stock", "MSFT"]) == 0
+    good = ["write", *base, *on, "--read", "按冲高看", "--change", "前高只看阶跃冲高那几天", "--condition", "plateau.high",
+            "--stock", "MSFT"]
+    assert cli.main(good) == 1                                       # 不带 --hold 不写:贴之前要过事实核对
+    assert "没写：会话写的说明贴之前要过事实核对" in capsys.readouterr().out
+    assert cli_post(cli.main, good, rounds, tmp_path, common=base[3:]) == 0
     assert f"写好了：x-{me}-1" in capsys.readouterr().out
     assert cli.main(["list", *base]) == 0
     assert f"x-{me}-1（{R}，贴在题 {q['id']} 旁）读成「按冲高看」" in capsys.readouterr().out

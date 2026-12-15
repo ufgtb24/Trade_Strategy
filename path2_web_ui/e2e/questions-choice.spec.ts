@@ -59,6 +59,11 @@ function cli(...args: string[]): string {
   return execFileSync('uv', ['run', 'python', SCRIPT, ...args, '--rounds-dir', join(backend!.root, 'rounds')],
                       { cwd: REPO, encoding: 'utf8' })
 }
+// 摆要过事实核对的题:带 --hold 写稿、替核对员写一份核过的结果、再 --from 摆(e2e/factchecked.py)
+function checked(...args: string[]): string {
+  return execFileSync('uv', ['run', 'python', join(REPO, 'path2_web_ui/e2e/factchecked.py'), 'questions.py', ...args,
+                             '--rounds-dir', join(backend!.root, 'rounds')], { cwd: REPO, encoding: 'utf8' })
+}
 function readBack(): any[] {
   return JSON.parse(cli('answers', PATTERN, '--json', '--annotation-dir', join(backend!.root, 'annotations')))
 }
@@ -101,7 +106,7 @@ test.describe('选择题(new_step + 手写 mapping)', () => {
       const chart = i === 0 ? ['--symbol', SYMBOL, '--date', DAY] : []
       const topic = i === 0 ? FIRST.topic : `关于 ${type} 的那件事`
       const text = i === 0 ? FIRST.text : `${type} 该怎样？`
-      return placed(cli('place', PATTERN, '--type', type, '--topic', topic, '--text', text, ...opts,
+      return placed(checked('place', PATTERN, '--type', type, '--topic', topic, '--text', text, ...opts,
                         '--recommendation', recOf(i), '--rank', String(i + 1), ...chart))
     })
   })

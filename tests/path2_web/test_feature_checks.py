@@ -28,8 +28,7 @@
 - 例图考题:app 字段对一张「算」的认不出、对一张「不算」的认出了,两处都列出;都对上时不列;没有事件的判不了、
   不当成对上;只引辅证、反证的行不参与;
 - 第 13 节「会话认市场行为」表里能由脚本判的一行(no_dump 不引派发任何一条)由 K6 列出(同上);
-- 命令行:four 的 --draft、exam 注入假 app 跑得通;找不到特征以 1 退出;
-- 处理清单漏项:K6 的每一处都要被某一条 @covers 覆盖(cite:<where>/<特征编号>),按定格时的 mapping 算。
+- 命令行:four 的 --draft、exam 注入假 app 跑得通;找不到特征以 1 退出。
 """
 from __future__ import annotations
 
@@ -42,12 +41,8 @@ from types import SimpleNamespace
 import pytest
 import yaml
 
-import path2_apps.bo_only.dag_spec as bo_only
-from path2_web import mapping as mapping_mod
 from path2_web.annotation import feature_checks as FC
-from path2_web.annotation import plan_marks, store
-from path2_web.annotation import round_checks as rc
-from path2_web.annotation.ledger import before_path
+from path2_web.annotation import store
 from path2_web.annotation.feature_definition import parse_definition
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
     D, _buys, _digest, _finish, _link, _printed_session, _rev, _sample, _save, _section, _start, env)
@@ -199,7 +194,7 @@ def test_by_feature_reads_five_kinds_and_counts_three_ways_apart():
 
 def test_by_feature_puts_question_answers_aside():
     """题带出的作答(source asked)答「是」「不是」都自成一格 asked、单列、不进「因它失败」:它们是 skill 挑来问的日子,
-    不和用户自己挑的混在一起(D14);页面上「找特征」的来源同一个分法(hints.ts);处理清单的「按特征分组」一节照常出,
+    不和用户自己挑的混在一起(D14);页面上「找特征」的来源同一个分法(hints.ts);摘要的「按特征分组」一节照常出,
     写成单列的那种,不报错。"""
     from path2_web.annotation.revision import _digest_features
     no = dict(_fb("f-pc-4", "AAA", "2024-01-06", "放量不够", source="asked"), answer="neg", question="q-pc-1",
@@ -220,7 +215,7 @@ def test_by_feature_puts_question_answers_aside():
 
 def test_by_feature_leaves_out_exits_and_unmarked_words_when_auto_match_is_off():
     """退出的一处不出现;自动匹配关着的特征没标的字不出现、亲手标的照算;第几处按位置数,主动引用、自动匹配、没接上的
-    主动引用都占号,退出的、关着的不占号(处理清单 mention: 的号,票 06);引用之外的字里退出的字算普通的字。"""
+    主动引用都占号,退出的、关着的不占号(摘要里「第几处」的号);引用之外的字里退出的字算普通的字。"""
     feats = [_feature("w-pc-1", "放量"), {**_feature("w-pc-2", "派发"), "auto_match": False}]
     line = {"body": [{"exit": "放量", "prior": "atom"}, "后", {"atom": "持续阴跌"}, "，又放量，", {"atom": "派发"}, "，派发"]}
     fb = dict(_fb("f-pc-3", "AAA", "2024-01-05", "放量后持续阴跌，又放量，派发，派发"), lines=[line])
@@ -378,8 +373,7 @@ def test_k6_lists_no_dump_note_and_row_without_a_cite():
     (hit,) = FC.unlinked_mentions(FEATURES, _mapping([NO_DUMP_ROW], NO_DUMP_NOTE))
     assert [w for w, _ in hit.sources] == ["mapping 说明"]
     lines = FC.unlinked_lines([hit])
-    assert lines[0] == (f"- `plateau.no_dump` 提到「派发」（{DUMP_ID}），没引它任何一条"
-                        f"（清单里写 `cite:plateau.no_dump/{DUMP_ID}`）：")
+    assert lines[0] == f"- `plateau.no_dump` 提到「派发」（{DUMP_ID}），没引它任何一条："
 
 
 def test_k6_passes_once_the_row_cites_an_item():
@@ -709,16 +703,16 @@ def test_digest_groups_by_feature_by_current_name_and_k6(env, capsys):
     assert f"- `{DUMP_ID}` 派发（用在：feedback 原话 2 处）\n  > 机构把股价拉上去赚了钱，在高位卖出离场" in elsewhere
     assert "还没对到 node 的特征：" not in defs and "还没对到 node 的特征（还没有 app）：" not in defs
     marked = sec[sec.index("- 主动引用（1 处）："):sec.index("- 自动匹配（1 处）：")]
-    assert (f"  - feedback 原话 [AAA {D[13]}]({_link(D[13])}) f-pc-4 第 1 行第 1 处（`mention:f-pc-4/1/1`）「出货」（写的是旧名，现名「派发」）："
+    assert (f"  - feedback 原话 [AAA {D[13]}]({_link(D[13])}) f-pc-4 第 1 行第 1 处「出货」（写的是旧名，现名「派发」）："
             "「坐实出货」；行首：没挂；`matched`") in marked
     auto = sec[sec.index("- 自动匹配（1 处）："):]
-    assert (f"  - feedback 原话 [AAA {D[12]}]({_link(D[12])}) f-pc-3 第 1 行第 1 处（`mention:f-pc-3/1/1`）「派发」："
+    assert (f"  - feedback 原话 [AAA {D[12]}]({_link(D[12])}) f-pc-3 第 1 行第 1 处「派发」："
             "「坐实派发」；`unmatched`") in auto
     changes = _section(digest, "上一轮以来的变化")       # 改名本身一项;旧名的那条原子是改名之后才写的,不算一起换的
     assert (f"- feature `{DUMP_ID}`（派发）：`name`\n  - 改名：「出货」→「派发」；这个 pattern 里没有一起换字的主动引用"
             in changes)
     k6 = _section(digest, "提到特征名、没引它任何一条的条件")
-    assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条（清单里写 `cite:bo/{DUMP_ID}`）：" in k6
+    assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条：" in k6
     assert "  - mapping 说明：放量突破，机构派发的不买" in k6
 
 
@@ -740,47 +734,17 @@ def test_digest_feature_section_lists_kinds_asides_mismatches_and_duplicates():
     assert "- positive sample 收的框里属性标「否」（没有它）：b-pc-9" in sec
     assert "  - pattern 定义 第 1 行「放量」：「横盘后放量突破」" in sec
     assert "  - 框的 note b-pc-9（AAA 2024-01-02～2024-01-05） 第 1 行「放量」：「放量不够」" in sec
-    assert "  - positive sample 原话 AAA 2024-01-08 s-pc-5 第 1 行第 1 处（`mention:s-pc-5/1/1`）「放量」：「这里放量了」" in sec
+    assert "  - positive sample 原话 AAA 2024-01-08 s-pc-5 第 1 行第 1 处「放量」：「这里放量了」" in sec
     aside = sec[sec.index("- 单列（negative sample 原话、盲看标记原话、题带出的作答，不进次数；2 处）："):]
-    assert "  - 盲看标记原话 AAA 2024-01-06 f-pc-4 第 1 行第 1 处（`mention:f-pc-4/1/1`）自动匹配「放量」：「放量」" in aside
-    assert "  - negative sample 原话 AAA 2024-01-09 s-pc-6 第 1 行第 1 处（`mention:s-pc-6/1/1`）自动匹配「放量」：「放量」" in aside
-    assert "- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行第 1 处（`mention:f-pc-3/1/1`）「派发」：「坐实派发」；没比" in sec
+    assert "  - 盲看标记原话 AAA 2024-01-06 f-pc-4 第 1 行第 1 处自动匹配「放量」：「放量」" in aside
+    assert "  - negative sample 原话 AAA 2024-01-09 s-pc-6 第 1 行第 1 处自动匹配「放量」：「放量」" in aside
+    assert "- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行第 1 处「派发」：「坐实派发」；没比" in sec
     assert "#### `f-pc-8/1`（1 处）" in sec and "- AAA 2024-01-07 f-pc-8 第 1 行：「量不够」；行首：没挂；没比" in sec
     assert ("- AAA 2024-01-08 s-pc-5 的原话引用了「放量」，它收的框里没有直接框它、属性也没标「是」"
             "（属性标「否」：b-pc-9）") in sec
-    assert ("- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行第 1 处（`mention:f-pc-3/1/1`）自动匹配「派发」；`w-pc-2` 派发 的定义「例图（不算）」有 "
+    assert ("- feedback 原话 CCC 2024-03-04 f-pc-3 第 1 行第 1 处自动匹配「派发」；`w-pc-2` 派发 的定义「例图（不算）」有 "
             "CCC 2024-03-04") in sec
     assert "- 「放量」：`w-pc-1`、`w-upc-9`" in sec[sec.index("### 重名的特征"):]
-
-
-def test_plan_check_needs_a_place_for_each_k6_item(env, capsys):
-    """处理清单漏项:摘要 K6 那一节的每一处都要有去处(cite:<where>/<特征编号>,哪一段由会话定);mapping 说明在
-    这一轮改掉了也照定格时的算(同摘要)。"""
-    op = lambda kind, oid, value: {"kind": kind, "id": oid, "base": None, "value": value}   # noqa: E731
-    _save(env, op("feature", DUMP_ID, {"id": DUMP_ID, "name": "派发", "definition": DUMP}),
-          _sample("s-pc-1", "AAA", D[10]))
-    env.write_mapping(notes={"bo": "放量突破，机构派发的不买"})
-    env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
-    R = env.round("p/r1.json")
-    R.parent.mkdir(parents=True, exist_ok=True)
-    before_path(R).write_bytes(mapping_mod.mapping_path(bo_only).read_bytes())
-    _start(env, name="p/r1.json")
-    env.write_mapping(session=_printed_session(capsys.readouterr().out), notes={"bo": "放量突破"})
-
-    def plan(sec3):
-        plan_marks.plan_path(R).write_text(
-            "# 清单\n\n## 一、我这一版直接改\n1. 正样本\n<!-- @covers 1: s-pc-1 -->\n## 二、要你定\n"
-            f"## 三、这一轮不改\n{sec3}\n## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n", encoding="utf-8")
-        return rc.check_plan("p", R, cfg=env.cfg, registry=env.registry, before_answers=True)
-
-    out = plan("")
-    assert any(f"没引它任何一条的 bo:没有去处" in p and f"cite:bo/{DUMP_ID}" in p for p in out.problems), out.problems
-    out = plan(f"2. bo 只是提到派发\n<!-- @covers 2: cite:bo/{DUMP_ID} -->")
-    assert not [p for p in out.problems if "cite:" in p], out.problems
-    assert plan_marks.token_problem(f"cite:bo/{DUMP_ID}") is None
-    assert plan_marks.token_problem("cite:bo/f-pc-1") is not None
-
-
 
 
 def test_digest_points_out_places_of_one_feature_on_different_nodes():
@@ -799,5 +763,5 @@ def test_digest_points_out_places_of_one_feature_on_different_nodes():
     sec = "\n".join(_digest_features(_state(features=feats, definition="横盘后突破", charts=charts), "p", set()))
     one = sec[sec.index("### `w-pc-1` 持续放量"):sec.index("### `w-pc-2` 阴跌")]
     assert ("- 各处挂的 node 不同：`step`（f-pc-3 第 1 行、f-pc-5 第 1 行）；`new_plat`（f-pc-4 第 1 行）。"
-            "看图是不是同一件事；是两种样子就进第二段出反方向题，不自己拆开或合并") in one
+            "看图是不是同一件事；是两种样子就出反方向题，不自己拆开或合并") in one
     assert "挂的 node 不同" not in sec[sec.index("### `w-pc-2` 阴跌"):]

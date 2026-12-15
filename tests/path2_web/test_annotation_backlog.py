@@ -31,7 +31,8 @@ from path2_web.annotation import backlog as B
 from path2_web.annotation import ledger as L
 from path2_web.annotation import questions as Q
 from path2_web.annotation import remarks as RA
-from path2_web.annotation import plan_marks, store, tool_bugs
+from path2_web.annotation import store, tool_bugs
+from tests.path2_web.factcheck_helpers import placed, written
 from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
 
 P = "p"
@@ -55,16 +56,11 @@ def _rounds(env) -> Path:
 
 
 def _freeze(env, name: str, only=None) -> tuple[Path, str]:
-    """定格一轮。只做一件事的一轮两种记法:only="freeze" 定格时带 single_task(新流程),only="plan" 给这一轮写一份
-    带 @only cut 的处理清单(旧流程)。"""
+    """定格一轮。only="freeze":只做一件事的一轮(定格时带 single_task)。"""
     R = env.round(f"p/{name}.json")
     R.parent.mkdir(parents=True, exist_ok=True)
     _rnd, msg = L.freeze_round(P, R, cfg=env.cfg, registry=env.registry,
                                single_task="cut" if only == "freeze" else None)
-    if only == "plan":
-        plan_marks.plan_path(R).write_text(
-            "<!-- @only cut -->\n# 清单\n\n## 一、我这一版直接改\n没有\n## 二、要你定\n没有\n## 三、这一轮不改\n没有\n"
-            "## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n", encoding="utf-8")
     return R, msg
 
 
@@ -74,7 +70,7 @@ def _done(R: Path) -> None:
 
 
 def _place(env, now=EARLY, **q) -> dict:
-    return Q.place(_rounds(env), P, q, machine="pc", now=now)
+    return placed(_rounds(env), P, q, machine="pc", now=now)
 
 
 def _reading_q(**extra) -> dict:
@@ -104,9 +100,9 @@ def _day_q(date: str, fid: str = "f-pc-1") -> dict:
 def test_end_record_hides_the_question(tmp_path):
     """写了结束记录的题不再算还摆着(挪进 ended);同一题不能再结束;不是逐天题的(读法题、该不该买的题)不能写「这一版
     不再买」;接替题要先摆好;结束记录写坏了、对的题不在、文件名里的机器名与内容对不上,都报进读不出。"""
-    buy = Q.place(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc")
-    b = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc")
-    a = Q.place(tmp_path, P, _day_q(DAY), machine="pc")
+    buy = placed(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc")
+    b = placed(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc")
+    a = placed(tmp_path, P, _day_q(DAY), machine="pc")
     gone = {"symbol": "AAA", "date": DAY, "round": "2026-12-14-1"}
     for q in (buy, b):
         with pytest.raises(Q.Refused, match="不是问某一天的题"):
@@ -139,19 +135,19 @@ def test_replaced_needs_a_newer_question_about_the_same_thing(tmp_path):
     毛病。随手拿一道别的题接替(等于会话自己关题)不写。"""
     def at(k):
         return EARLY + dt.timedelta(minutes=k)
-    earlier = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=D[19]), machine="pc", now=at(0))
-    old = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc", now=at(1))
-    other = Q.place(tmp_path, P, _reading_q(topic="别的事", symbol="AAA", date=DAY), machine="pc", now=at(2))
-    buy = Q.place(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc", now=at(3))
+    earlier = placed(tmp_path, P, _reading_q(symbol="AAA", date=D[19]), machine="pc", now=at(0))
+    old = placed(tmp_path, P, _reading_q(symbol="AAA", date=DAY), machine="pc", now=at(1))
+    other = placed(tmp_path, P, _reading_q(topic="别的事", symbol="AAA", date=DAY), machine="pc", now=at(2))
+    buy = placed(tmp_path, P, {"symbol": "AAA", "date": DAY, "unannotated": False}, machine="pc", now=at(3))
     for by, words in ((earlier, "比它摆得早"), (other, "一字不差"), (buy, "题型要一样")):
         with pytest.raises(Q.Refused, match=words):
             Q.end_question(tmp_path, P, old["id"], Q.REPLACED, {"by": by["id"]}, machine="pc")
-    new = Q.place(tmp_path, P, _reading_q(symbol="AAA", date=D[21]), machine="pc", now=at(4))
+    new = placed(tmp_path, P, _reading_q(symbol="AAA", date=D[21]), machine="pc", now=at(4))
     Q.end_question(tmp_path, P, old["id"], Q.REPLACED, {"by": new["id"]}, machine="pc")
-    elsewhere = Q.place(tmp_path, P, {"symbol": "BBB", "date": DAY, "unannotated": False}, machine="pc", now=at(5))
+    elsewhere = placed(tmp_path, P, {"symbol": "BBB", "date": DAY, "unannotated": False}, machine="pc", now=at(5))
     with pytest.raises(Q.Refused, match="同一只股票"):
         Q.end_question(tmp_path, P, buy["id"], Q.REPLACED, {"by": elsewhere["id"]}, machine="pc")
-    moved = Q.place(tmp_path, P, {"symbol": "AAA", "date": D[21], "unannotated": False}, machine="pc", now=at(6))
+    moved = placed(tmp_path, P, {"symbol": "AAA", "date": D[21], "unannotated": False}, machine="pc", now=at(6))
     Q.end_question(tmp_path, P, buy["id"], Q.REPLACED, {"by": moved["id"]}, machine="pc")
     assert [q["id"] for q, _e in Q.read(tmp_path, P).ended] == [old["id"], buy["id"]]
 
@@ -315,7 +311,7 @@ def test_feedback_not_his_does_not_need_a_destination(env):
     assert _has(out.problems, "f-pc-3", "orphan")
 
 
-@pytest.mark.parametrize("only", [None, "freeze", "plan"])
+@pytest.mark.parametrize("only", [None, "freeze"])
 def test_escalation_after_two_changed_rounds_and_only_rounds_are_skipped(env, only):
     """第 1 轮改了还在买、第 2 轮没改、第 3 轮改了还在买:第 2 轮是只做一件事的一轮时跳过,连着 2 轮 → 要升级题;
     不是时第 2 轮断开,只连着 1 轮 → 不要。摆了升级题就过。"""
@@ -374,6 +370,22 @@ def test_handback_numbers_and_saving(env):
     assert _has(_check(env, R, handback="又一遍").problems, "已经存过")
 
 
+
+def test_tag_mismatch_is_listed_not_blocking(env):
+    """原因标签和现在的状态对不上的照列进「要做的」、不拦:还在买却没挂的列出,挂上就不列;app 改到不买了、标签还挂着的
+    列出,拿掉就不列。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R, _ = _freeze(env, "2026-12-14-1")
+    out = _check(env, R)
+    assert _has(out.todo, "f-pc-1", "还在买", "没挂原因标签") and not _has(out.problems, "原因标签")
+    L.set_tag(_mfile(), "f-pc-1", "unhandled")
+    assert not _has(_check(env, R).todo, "原因标签")
+    env.app.buys["AAA"] = _buys({D[40]: [D[40]]})
+    assert _has(_check(env, R).todo, "f-pc-1", "已经不买了", "`unhandled`")
+    L.remove_tag(_mfile(), "f-pc-1")
+    assert not _has(_check(env, R).todo, "原因标签") and not _has(_check(env, R).todo, "unhandled")
+
 # ───────────────────────── 开轮的积压数 ─────────────────────────
 @pytest.mark.parametrize("only", [None, "freeze"])
 def test_stuck_feedback_skips_untouched_feedback_in_an_only_round(env, only):
@@ -423,7 +435,7 @@ def test_notes_counts_what_the_previous_round_pinned(env):
     rounds = _rounds(env)
 
     def note(rnd):
-        return RA.write(rounds, P, {"kind": "remark", "round": rnd, "symbol": "AAA", "date": DAY, "text": "这一句"},
+        return written(rounds, P, {"kind": "remark", "round": rnd, "symbol": "AAA", "date": DAY, "text": "这一句"},
                         RA.Facts(pattern=P), machine="pc")
     a = note("2026-12-14-1")
     note("2026-12-14-1")

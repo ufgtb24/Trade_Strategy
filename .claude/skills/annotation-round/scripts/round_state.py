@@ -20,8 +20,8 @@ opening(总览)、resume(某一轮);步照磁盘上记的认(round_step.py)。�
 - 没注册上的 app 及原因;**磁盘上写了 mapping、却没注册上的 app 目录**(它对的 pattern 不是「还没有 app」,
   是 app 导入失败、缺 eval_meta,或被悄悄跳过——后一种「没注册上的 app」那一行不给原因);**已注册、mapping.yaml 却读不出 pattern 的 app**(文件写坏了,同样不是「还没有 app」);
   mapping 写的 pattern 名在标注里找不到的(pattern 可能改过名),在那一行后面提示;
-- 每个 pattern 的各轮:round 文件名,有没有处理清单(.plan.md)、报告(.report.md);还没交还的(交还记录 .handback.md
-  与旧流程的报告都没有,认法在 path2_web/annotation/round_step.py)都标「没走完」(定格函数见到任何一轮没走完就拒绝
+- 每个 pattern 的各轮:round 文件名,交还了没有(交还记录 .handback.md,旧流程的一轮是报告 .report.md);还没交还的
+  (认法在 path2_web/annotation/round_step.py)都标「没走完」(定格函数见到任何一轮没走完就拒绝
   再定格);各轮目录里名字不在标注里的子目录(pattern 改名前的各轮)单列,
   毛病记录的目录(path2_web/annotation/tool_bugs.py)不算。
 
@@ -31,14 +31,14 @@ opening(总览)、resume(某一轮);步照磁盘上记的认(round_step.py)。�
   哪个目录的 mapping 写了这个 pattern;
 - 快照已写进会话段: True / False(会话段里的 snapshot 是否就是这个 round 文件里那份);
 - 会话段里 conditions 几行、tags 几条、verdicts 几条(定格前后对一下,防写快照时把它们弄丢);
-- 这一轮走到哪一步(交还了没有、这一轮记过哪几个记号,round_step.py 记的);有没有处理清单、报告;没注册上的 app 及原因。
+- 这一轮走到哪一步(交还了没有、这一轮记过哪几个记号,round_step.py 记的);没注册上的 app 及原因。
 
 读标注只经 read_annotations,读 mapping 只经 read_mappings(磁盘上没注册上的那些只读出它写的 pattern 名)。
 
 参数:--pattern(这次要处理的 pattern;不给时标注里只有一个就是它)、--apps-pkg(app 所在的包,默认 path2_apps)、
 --annotation-dir(标注目录,默认读网页配置)、--rounds-dir(各轮文件的目录,默认是仓库根下的
-outputs/annotation_rounds,不随当前目录变)——后三个只给试跑用。round 文件读不出这类可预期的错(CheckError、清单
-标记错、yaml 错、文件不存在)打印「读不出：…」,以 1 退出;别的异常照常抛出。末行的「规则:重读……」什么情况下都印。
+outputs/annotation_rounds,不随当前目录变)——后三个只给试跑用。round 文件读不出这类可预期的错(CheckError、
+yaml 错、文件不存在)打印「读不出：…」,以 1 退出;别的异常照常抛出。末行的「规则:重读……」什么情况下都印。
 """
 from __future__ import annotations
 
@@ -158,13 +158,11 @@ def overview(cfg: dict, apps_pkg: str, rounds_dir: Path, reg=None) -> str:
 
 
 def _round_line(pattern: str, f: Path, unfinished: str = "  ← 没走完,续跑") -> str:
-    """总览里一轮一行:文件名、有没有处理清单与报告;还没交还的(path2_web/annotation/round_step.py 的 closing)后面跟
-    unfinished 那句。"""
+    """总览里一轮一行:文件名、交还了没有(交还记录,旧流程的一轮是报告;path2_web/annotation/round_step.py 的 closing);
+    还没交还的后面跟 unfinished 那句。"""
     from path2_web.annotation.round_step import closing
-    stem = f.with_suffix("")
-    plan, report = Path(f"{stem}.plan.md").is_file(), Path(f"{stem}.report.md").is_file()
-    return (f"- {pattern}: {f.name} | 处理清单 {'有' if plan else '没有'} | 报告 {'有' if report else '没有'}"
-            + ("" if closing(f) else unfinished))
+    done = closing(f)
+    return f"- {pattern}: {f.name}" + (f" | 已交还({done.name})" if done else unfinished)
 
 
 def _round_key(f: Path):
@@ -206,11 +204,8 @@ def one_round(round_path: Path, cfg: dict, apps_pkg: str, reg=None) -> str:
         written = (m["session"] or {}).get("snapshot") or {}
         ok = (written.get("seen"), written.get("samples")) == (snap["seen"], snap["samples"])
         out += [f"快照已写进会话段: {ok}", f"会话段: {_session_line(m)}"]
-    stem = round_path.with_suffix("")
     out.append(_step_line(round_path))
-    out += [f"处理清单 .plan.md: {'有' if Path(f'{stem}.plan.md').is_file() else '没有'}",
-            f"报告 .report.md: {'有' if Path(f'{stem}.report.md').is_file() else '没有'}",
-            f"没注册上的 app: {reg.errors() or '没有'}"]
+    out.append(f"没注册上的 app: {reg.errors() or '没有'}")
     return "\n".join(out) + "\n"
 
 
@@ -255,7 +250,6 @@ def main(argv=None) -> int:
     root = Path(__file__).resolve().parents[4]
     if str(root) not in sys.path:      # 从仓库根以外的目录调起时也找得到 path2_web
         sys.path.insert(0, str(root))
-    from path2_web.annotation.plan_marks import PlanMarkError
     from path2_web.annotation.round_checks import CheckError, opening, resume
     from path2_web.config import load_config
     from path2_web.discovery import PatternRegistry
@@ -284,7 +278,7 @@ def main(argv=None) -> int:
             print(f"- {b}")
         print(f"结论：{op.conclusion}")
         return 0
-    except (CheckError, PlanMarkError, yaml.YAMLError, FileNotFoundError) as e:
+    except (CheckError, yaml.YAMLError, FileNotFoundError) as e:
         print(f"读不出：{e}")
         return 1
     finally:

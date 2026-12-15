@@ -116,7 +116,10 @@ D14,接口):
 - unanswered(questions, answers):还没答的题(页面上摆着的就是它们);
 - find(rounds_dir, 题号):按题号找一道题;unapproved(read_result, 题):起草题还不能照着写的原因(他点了「好」为 None);draft_part:写定义脚本
   要写的那一处(起草题里改这个定义的,且他点了「好」);
-- place(rounds_dir, pattern, question, machine=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 → Refused。
+- place(rounds_dir, pattern, question, machine=..., factcheck=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 →
+  Refused。会话写的题(FACTCHECKED:该不该买的题与选择题,修工具转成的题除外)摆之前要有核过这一道的事实核对结果
+  (path2_web/annotation/factcheck.py);check(pattern, question) 只核字段,写稿之前用;checked_content(question) 是稿里
+  存的那一份(补上缺省的 type);
 - end_question(rounds_dir, pattern, 题号, kind, fields, machine=...):给一道还摆着的题写结束记录(只给会话侧脚本用,
   path2_web/annotation/backlog.py 先核依据);不合格 → Refused。
 """
@@ -131,6 +134,7 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 from path2_web.annotation import draft
+from path2_web.annotation import factcheck as FC
 from path2_web.annotation.store import OPTION_KEYS, WRONG
 from path2_web.config import MACHINE_PATTERN
 from path2_web.data import TRAIN_END, check_symbol
@@ -143,6 +147,9 @@ CHOICE_TYPES = ("reading", "supersession", "granularity", "placement", "cap", "c
 DRAFT = "draft"                                # 起草题(模块说明「起草题」)
 DAY = "day"                                    # 逐天题(模块说明「逐天题」)
 TYPES = ("buy",) + CHOICE_TYPES + (DRAFT, DAY)
+# 摆之前要有事实核对结果的题型(path2_web/annotation/factcheck.py):会话写的该不该买的题与选择题。逐天题(材料由脚本照
+# 标注备齐)、起草题(出处由规则二逐字核)、修工具转成的题(修的模块写的)不核
+FACTCHECKED = ("buy",) + tuple(t for t in CHOICE_TYPES if t != "fix")
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
 MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
@@ -236,16 +243,25 @@ def question_dir(rounds_dir: Path, pattern: str) -> Path:
 
 # ---------------------------------------------------------------- 写
 
-def place(rounds_dir: Path, pattern: str, question: Mapping, *, machine: str,
-          now: Optional[dt.datetime] = None) -> dict:
-    """摆一道题:question 是这道题自己的字段(type 缺省 buy,选择题写它的来源;rank 缺省 1;round、text 与题型字段照
-    模块说明),
-    编号、created、machine、schema 由这里填。返回写下的题;字段不合格 → Refused(全部原因一起报,一个文件也不写)。"""
-    if not re.fullmatch(MACHINE_PATTERN, machine or ""):
-        raise ValueError(f"机器名不合格:{machine!r}")
+def check(pattern: str, question: Mapping, *, machine: str = "pc") -> list[str]:
+    """一道题摆得下去不(不看事实核对):字段不合格的每条原因,合格为 []。写稿之前先过这一道,免得核了一份摆不下去的。"""
+    try:
+        _entry(pattern, question, machine, dt.datetime.now(dt.timezone.utc).replace(microsecond=0))
+    except Refused as e:
+        return e.reasons
+    return []
+
+
+def checked_content(question: Mapping) -> dict:
+    """事实核对核的那一份(稿里存的、算指纹用的):题自己的字段,缺 type 时补上缺省的 buy(同 place)。写稿与摆题都经它,
+    两边指纹才对得上。"""
+    return {"type": "buy", **question}
+
+
+def _entry(pattern: str, question: Mapping, machine: str, t: dt.datetime) -> dict:
+    """要写下的那道题(编号留空);字段不合格 → Refused。"""
     if not isinstance(pattern, str) or not pattern or "/" in pattern or pattern.startswith((".", "_")):
         raise Refused([f"pattern 名不合格:{pattern!r}"])
-    t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
     body = {"type": "buy", "rank": 1, **question}
     for key in ("schema", "id", "pattern", "created", "machine"):
         if key in question:
@@ -255,6 +271,23 @@ def place(rounds_dir: Path, pattern: str, question: Mapping, *, machine: str,
     reasons = problems(entry, check_id=False)
     if reasons:
         raise Refused(reasons)
+    return entry
+
+
+def place(rounds_dir: Path, pattern: str, question: Mapping, *, machine: str,
+          now: Optional[dt.datetime] = None, factcheck: Optional[list] = None) -> dict:
+    """摆一道题:question 是这道题自己的字段(type 缺省 buy,选择题写它的来源;rank 缺省 1;round、text 与题型字段照
+    模块说明),编号、created、machine、schema 由这里填。题型在 FACTCHECKED 里的,factcheck 要给核对过这道题的结果文件
+    (path2_web/annotation/factcheck.py 的 gate:没有、对不上这一份、报了问题都拒)。返回写下的题;字段不合格、事实核对
+    没过 → Refused(全部原因一起报,一个文件也不写)。"""
+    if not re.fullmatch(MACHINE_PATTERN, machine or ""):
+        raise ValueError(f"机器名不合格:{machine!r}")
+    t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
+    entry = _entry(pattern, question, machine, t)
+    if entry["type"] in FACTCHECKED:
+        why = FC.gate("question", pattern, checked_content(question), factcheck, where=FC.folder(rounds_dir, pattern))
+        if why:
+            raise Refused(why)
     folder = question_dir(rounds_dir, pattern)
     folder.mkdir(parents=True, exist_ok=True)
     day = (now or dt.datetime.now(dt.timezone.utc)).astimezone().date().isoformat()     # 本机日期
