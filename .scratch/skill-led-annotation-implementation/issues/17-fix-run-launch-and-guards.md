@@ -59,3 +59,4 @@ Blocked by: 02, 03, 16
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）。
 - 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：毛病记录多了第四种来源 `counted`（开轮脚本数出来的：积压数连着两轮涨、待办过期两轮），`quotes` 里是脚本写的一句说明、没有对话记录出处；同一个 `place` 没修完时不重记。起修的运行挑条目、读来源时把它算进去。
 - 待决 2026-12-14（parallel-tickets，ticket-19）：见 [Q02](../questions/Q02-fix-run-batch-guard-vs-page-answers.md)
+- 2026-12-14 19 合回时补（parallel-tickets，ticket-19）：（1）修的分支名用 `tool_fixes.FIX_BRANCH`（`annotation-tool-fixes`，远端 `origin`）。（2）批次清单变了的那一批交给开头说明：`tool_fixes.brief(..., tainted=[Tainted(batches=<多了或变了的批次名>, commits=<那一次运行交出的提交>)])`；存在哪由本票定（等 Q02 定下护栏挡什么），并接进命令 `tool_fixes.py brief`——现在命令里没有入口，19 的「批次清单变了的那一批单列」只到函数层面。brief 把它记进说明记录，之后那些提交一直不合。（3）修的运行正在跑时，把它起的时刻传 `brief(..., running_since=...)`（从锁里读）：它跑起之后才改成 fixed 的还没比过批次清单，这次不合；没接上时，跑到一半已改成 fixed 的会被列进说明、可能被合进去。（4）毛病记录目录里多了 `.brief` 文件（说明记录）；读条目只认 `.bug`，锁文件别用 `.bug`、`.brief` 扩展名。
