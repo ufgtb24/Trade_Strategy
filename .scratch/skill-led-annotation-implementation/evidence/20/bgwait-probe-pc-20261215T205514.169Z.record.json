@@ -1,0 +1,41 @@
+{
+ "schema": 1,
+ "id": "pc-20261215T205514.169Z",
+ "machine": "pc",
+ "pid": 1936308,
+ "started": "2026-12-15T20:55:14.449+00:00",
+ "finished": "2026-12-15T21:06:43.240+00:00",
+ "status": "done",
+ "reason": "交还之后或报了毛病之后起",
+ "transcripts": [],
+ "taken_waits": [],
+ "carried_runs": [],
+ "carried_by": null,
+ "main_dir": "/home/yu/PycharmProjects/Trade_Strategy",
+ "local_dir": "/home/yu/PycharmProjects/Trade_Strategy/outputs/annotation_fix_runs/pc-20261215T205514.169Z",
+ "worktree": "/home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t20e-probe",
+ "branch": "t20e-fix",
+ "base": "t20e-base e25429121e",
+ "tip_before": "e25429121e991f5e9783a90f9313200b5f194846",
+ "commits": [
+  "1889701ed7fe63d4796889dc8bbc92c04b098cd1"
+ ],
+ "note": null,
+ "tainted": null,
+ "exit_code": 0,
+ "init": {
+  "browser_tools": [],
+  "tools": 25,
+  "mcp_servers": [],
+  "permission_mode": "bypassPermissions",
+  "cwd": "/home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t20e-probe"
+ },
+ "result": {
+  "subtype": "success",
+  "is_error": false,
+  "num_turns": 2,
+  "denials": 0,
+  "cost_usd": 0.6164622000000001
+ },
+ "claude_pid": 1936462
+}

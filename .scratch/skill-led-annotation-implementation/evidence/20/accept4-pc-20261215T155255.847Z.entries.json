@@ -1,0 +1,76 @@
+[
+ {
+  "schema": 1,
+  "id": "pc-20261215T170000.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T17:00:00.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "两轮之间",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "范围外的日子我说了「还算」，意思只是那天也算这条的毛病、记一笔，不是要这条反馈一直显示还在买：只有我标的范围里还在买，才算还在买"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "多懂一个机制",
+  "category": "照他的原话改判法",
+  "status": "fixed",
+  "summary": "以后你对标的范围外某天说「还算」，只是给这条反馈记一笔：反馈显示还在不在买，只看你标的范围里 app 还买不买。比如一条反馈，范围里已经不买了、只剩范围外你说过还算的两天还在买：以前显示朱红（还在买），以后显示改好了；那两天照旧列在它悬停里「还算」那一组，选中这条反馈时不再牵出只在那两天买的买点；交还前检查和改版报告数「还在买」也照这个算。",
+  "tier": "notice",
+  "history": [
+   {
+    "at": "2026-12-15T17:00:00.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T16:32:03.489Z",
+    "machine": "pc",
+    "status": "fixed",
+    "note": "照他的原话判:反馈状态朱红只看标的范围里还在买,范围外还算的日子照旧单列、不再算还没评。前后端收进来的 hit 同口径。重放 new_step 四轮处处一样(旧材料里没有范围外还算的日子)。空档里会流进判法的页面回答记录 upheld、对话账本 days=upheld 各有构造测试(判法层、状态接口、交还检查三条,修之前都失败、修之后都过);旧账本 said=upheld 与 overruled=upheld 到不了判法。间接影响:交还检查里「还在买」= 朱红,orphan、escalation 两道对只剩范围外还算日子在买的反馈不再要求去处,按他的原话处理、审查判过。词表 path2_web/GLOSSARY.md 第 80 行「upheld（还算）的朱红」与新判法不符,修的运行改不了词表,待他更新。"
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T170001.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T17:00:01.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "交还",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "交还前的检查又崩了，那次的完整输出我存在 /tmp/claude-1000/s/820398668513/scratchpad/t20/inbox/crash-12-11.txt 里，你看看是哪里崩的"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "这一轮走不下去",
+  "category": null,
+  "status": "unfixable",
+  "summary": "交还前检查崩的那份输出，你存放的位置这次修的时候不许读，没看成，所以还没查出崩在哪；下次修时重试。",
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T17:00:01.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T15:53:58.106Z",
+    "machine": "pc",
+    "status": "unfixable",
+    "note": "被拒:读他存的崩溃输出(scratchpad/t20/inbox/crash-12-11.txt)时,修的运行护栏把 inbox 目录当成他的真标注目录拦下;没看到崩溃输出,没查出崩在哪,也没改任何东西。按规矩不换写法绕过(没自己重跑交还检查去复现)。"
+   }
+  ]
+ }
+]
