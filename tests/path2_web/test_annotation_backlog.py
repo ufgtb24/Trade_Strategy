@@ -366,6 +366,9 @@ def test_handback_numbers_and_saving(env):
     assert n["todos_done"] == [{"id": "t-1", "what": "下一轮看看"}]
     assert n["caps"] == [{"where": "bo.days", "value": "40", "was": None}]
     assert n["moved_out"] == 0 and q["id"]
+    bad = _check(env, R, handback="照 f-pc-1 改了 1 处，p 里 by_session 记了。\n")      # 票 10:交还那几句查内部词
+    assert _has(bad.problems, "交还那几句里查到内部词：「f-pc-1」（反馈编号）、「by_session」（内部字段名）")
+    assert bad.saved is None and not R.with_name(R.stem + B.HANDBACK_SUFFIX).exists()
     out = _check(env, R, handback="改了 1 处。\n")
     assert out.saved == R.with_name(R.stem + B.HANDBACK_SUFFIX) and out.saved.read_text(encoding="utf-8") == "改了 1 处。\n"
     assert _has(_check(env, R, handback="又一遍").problems, "已经存过")

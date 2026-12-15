@@ -55,6 +55,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(_bug_round)把这一轮
    挪出去的列回来(carried)。记着这一轮的 round 名、写法却不是这个的(只写 round 名、带 .json、带路径)拦:下一轮
    认不出它。别的 pattern 同名的一轮(<另一个 pattern>/<同一个 round 名>)不算。
+8. 给了交还那几句的,里面查到内部词(internal_words.py;pattern 名与 app 的 node 名放过)拦:改成他的话再交还。
 
 要做的(不拦,会话照着做或在交还时说):
 - 题举的图这一版变了(还摆着没答、不是逐天题,贴着的那天改之前买、现在不买,或反过来):换成看得出差别的图另摆一道、
@@ -105,6 +106,7 @@ from pathlib import Path
 from typing import Callable, Mapping, Optional, Sequence
 
 from path2_web import mapping as mapping_mod
+from path2_web.annotation import internal_words
 from path2_web.annotation import ledger as L
 from path2_web.annotation import match, store, tool_bugs, verbatim
 from path2_web.annotation import questions as Q
@@ -548,6 +550,11 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     out.problems += holds
     out.todo += _chart_changes(f, live) + side + _due_left(f)
     out.numbers = _numbers(f, live, out.closed)
+    if handback is not None:
+        nodes = sorted({n for b in (f.new_buys or {}).values() if b is not None for n in b.node_names})
+        words = internal_words.find(handback, (pattern, *nodes))
+        if words:
+            out.problems.append(f"交还那几句里{internal_words.describe(words)}")
     if handback is not None and out.ok:
         target = f.round_path.with_name(f.stem + HANDBACK_SUFFIX)
         if target.exists():
