@@ -3,9 +3,11 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
 
     P=.claude/skills/annotation-round/scripts/questions.py
     uv run python $P place <pattern> --symbol S --date YYYY-MM-DD [--unannotated] [--recommendation yes|no]
-                         [--about 题问的毛病] [--text 题干补一句] [--rank N] [--round R]
+                         [--about 题问的毛病] [--text 题干补一句] [--rank N] [--round R] --hold 稿.json
     uv run python $P place <pattern> --type <选择题的来源> --topic 关于哪件事 --text 题干 --option 选项 --option 选项
                          [--option 选项] --recommendation a|b|c [--symbol S --date YYYY-MM-DD] [--rank N] [--round R]
+                         --hold 稿.json
+    uv run python $P place <pattern> --from 稿.json --factcheck 核对结果.md [--factcheck 核对结果.md …]
     uv run python $P place <pattern> --type draft --draft 起草.yaml [--transcript 对话记录.jsonl …] [--text 补一句]
                          [--rank N] [--round R]
     uv run python $P open    <pattern> [--json]
@@ -15,6 +17,10 @@ path2_web/annotation/questions.py 的模块说明里;这里只是外壳。
   --topic、--option)里查到内部词(记录编号、脚本名、内部字段名、四步之外的步骤号;词表里的词、pattern 名与这个
   pattern 的 node 名不算,path2_web/annotation/internal_words.py)同样拒摆,改写后再摆;起草题查关于哪件事、--text
   与各处会话加的那几段(added),出处与他的原话不查。
+  · 该不该买的题与选择题(修工具转成的题除外)摆之前要过事实核对(path2_web/annotation/factcheck.py):先带 --hold
+    把这道题写成稿(字段与内部词照样核,不上页面,打印指纹);派核对员照稿核(factcheck.py show 给它看稿),结果写进
+    轮次目录 <pattern>/factcheck/;再 place <pattern> --from 稿 --factcheck 结果 摆。没给结果、结果里没有这一份
+    (稿改过之后要重核)、核对报了问题,都拒摆(「没摆：」加原因)。不带 --hold、--from 直接摆这两种题也拒。
   · 不带 --type(或 --type buy):「该不该买」的题(问 S 这只股票这天该不该买,这天是 app 的一个买点日)。
     --unannotated:这是他没标过的买点(不许带 --recommendation);--about:题问的是哪个毛病,带了页面上多一个
     「不是这个毛病、是别的」;
@@ -76,6 +82,10 @@ def _parser() -> argparse.ArgumentParser:
                    help="起草题:核「账本 …」出处时直接给某个 pattern 的 mapping 文件(试跑用)")
     p.add_argument("--rank", type=int, default=1, help="要紧程度,1 最要紧")
     p.add_argument("--round", help="哪一轮摆的(round 文件名去掉 .json)")
+    p.add_argument("--hold", metavar="稿", help="该不该买的题与选择题:不摆,写成稿交给事实核对")
+    p.add_argument("--from", dest="from_hold", metavar="稿", help="照这份核过的稿摆(配 --factcheck)")
+    p.add_argument("--factcheck", action="append", default=[], metavar="结果",
+                   help="核过这道题的事实核对结果(在轮次目录 <pattern>/factcheck/ 里;可给几次)")
     for name, help_ in (("open", "列还没答的题"), ("answers", "读回已答的题")):
         p = sub.add_parser(name, parents=[common], help=help_)
         p.add_argument("pattern")
@@ -207,6 +217,43 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
     return 0
 
 
+def _hold(a, q: dict, Q) -> int:
+    """不摆,把这道题写成稿交给事实核对(字段先核过,摆不下去的不写稿)。"""
+    from path2_web.annotation import factcheck as FC
+    reasons = Q.check(a.pattern, q)
+    if reasons:
+        print("没写稿：" + "；".join(reasons))
+        return 1
+    h = FC.write_hold(Path(a.hold), "question", a.pattern, q)
+    print(f"稿写好了：{a.hold}（指纹 {h.stamp}，还没摆：派核对员照稿核，核过再 --from 摆）")
+    return 0
+
+
+def _place_held(a, cfg: dict, rounds: Path, Q) -> int:
+    """照核过的稿摆一道题:稿里的题、给的核对结果交给 questions.place(它核这一份有没有核过、核对报没报问题)。"""
+    from path2_web.annotation import factcheck as FC
+    from path2_web.config import machine_name
+    try:
+        h = FC.read_hold(Path(a.from_hold))
+    except FC.Refused as e:
+        print("没摆：" + "；".join(e.reasons))
+        return 1
+    if h.kind != "question" or h.pattern != a.pattern:
+        print(f"没摆：{a.from_hold} 是 {h.pattern} 的一份{'题' if h.kind == 'question' else '说明'}，不是 {a.pattern} 的题")
+        return 1
+    words = _internal_words(a.pattern, h.content)
+    if words:
+        print(f"没摆：题面里{words}")
+        return 1
+    try:
+        made = Q.place(rounds, a.pattern, h.content, machine=machine_name(cfg), factcheck=a.factcheck)
+    except Q.Refused as e:
+        print("没摆：" + "；".join(e.reasons))
+        return 1
+    print(f"摆好了：{_show(made)}")
+    return 0
+
+
 def _internal_words(pattern: str, q: dict) -> str:
     """题面里会话写的字(题干、题问的毛病、关于哪件事、选项;起草题另加各处会话加的那几段 added)里的内部词,给会话看
     的一句;没有为空串。起草题的出处与他的原话不查:出处本来就指着记录,原话是他写的。"""
@@ -228,6 +275,8 @@ def main(argv=None) -> int:
     from path2_web.config import load_config, rounds_dir, with_annotation_dir
     cfg = load_config()
     rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
+    if a.cmd == "place" and a.from_hold:
+        return _place_held(a, cfg, rounds, Q)
     if a.cmd == "place" and a.type == "draft":
         return _place_draft(a, cfg, rounds, Q)
     if a.cmd == "place" and a.type == Q.DAY:
@@ -250,6 +299,12 @@ def main(argv=None) -> int:
         if words:
             print(f"没摆：题面里{words}")
             return 1
+        if a.type in Q.FACTCHECKED and not a.hold:
+            print("没摆：该不该买的题与选择题摆之前要过事实核对：加 --hold <稿> 写成稿、派核对员核，"
+                  "核过再 place <pattern> --from <稿> --factcheck <结果>")
+            return 1
+        if a.hold:
+            return _hold(a, q, Q)
         try:
             made = Q.place(rounds, a.pattern, q, machine=machine_name(cfg))
         except Q.Refused as e:
