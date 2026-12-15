@@ -141,6 +141,7 @@ import { RALLY_SORT_KEYS, formatRise, sortRally, type RallySortKey } from '../an
 import PatternNames from './PatternNames.vue'
 import QuestionList from './QuestionList.vue'
 import { useQuestionsStore } from '../stores/questions'
+import { useRemarksStore } from '../stores/remarks'
 import { focusBlocksKeys } from './keyGuard'
 import type { RallyItem, RandomWindow, ViewWindow } from '../types'
 import { bi, rawTip, tipText, type Bi } from '../i18n/tipText'
@@ -149,6 +150,7 @@ const view = useViewStore()
 const ann = useAnnotationStore()
 const finder = useFinderStore()
 const qs = useQuestionsStore()
+const rs = useRemarksStore()
 
 const TAB_HINT: Record<FinderTab, Bi> = {
   rally: bi('list of big rallies in the 训练段; click a row to open the chart just before that rise',
@@ -157,8 +159,10 @@ const TAB_HINT: Record<FinderTab, Bi> = {
              '这次用顶栏 random 抽过的图，按抽的先后；刷新就清空'),
   charts: bi('every symbol you have annotated (drew a box or placed a sample)', '全部标过的股票（画了框或放了 sample）'),
   questions: bi('questions annotation-round put here for you, the most urgent first; the number is how many wait for an answer. '
-                + 'Click one to open its chart and answer it there; unanswered ones stay here across rounds',
-                'annotation-round 摆给你的题，最要紧的在前；数字是还没答的道数。点一道打开它的图、就地答；没答的跨轮一直在这里'),
+                + 'Click one to open its chart and answer it there; unanswered ones stay here across rounds. '
+                + 'Below them are the remarks annotation-round left while revising',
+                'annotation-round 摆给你的题，最要紧的在前；数字是还没答的道数。点一道打开它的图、就地答；没答的跨轮一直在这里。'
+                + '题下面是 annotation-round 改版时贴的说明（remarks）'),
 }
 const RALLY_HINT: Record<RallyStatus, Bi | null> = {
   idle: bi('the big-rally list is not fetched yet', '还没取大涨段清单'),
@@ -288,6 +292,7 @@ function onPageKey(e: KeyboardEvent) {
 onMounted(() => {
   void finder.loadRally()
   void qs.refresh()
+  void rs.refresh()
   document.addEventListener('keydown', onPageKey)
 })
 onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey))

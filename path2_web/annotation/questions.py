@@ -65,6 +65,8 @@ D14,接口):
 - 起草题点了「好 / 不好」:一条回答记录(kind reply),value 为 approve / reject,附的一句是 note;写定义脚本只认
   approve;
 - 「不问了 / 先放着」(drop / later):一条回答记录(kind reply),value 为 drop / later,附的一句是 note;
+- 贴在页面上的说明上点的「不对」也是回答记录(value 为 wrong,question 是说明编号 x-…,path2_web/annotation/remarks.py),
+  不是哪道题的作答:answers 跳过它;
 - 时刻与机器名不另存,取写它的那条操作(revs 里的引用 `<机器名>-<时刻>-<序号>#<第几条>`):时刻是那一批的时间戳
   (写入时取当前时刻与目录里已有最晚时刻 +1 毫秒中较晚的,正常就是墙钟),读回时截到秒。他后来在侧栏里改了那条
   反馈,时刻就是最后一次改的时刻:比先后(spec §2.2「取晚的」)要的正是他最后一次说的;
@@ -116,7 +118,7 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 from path2_web.annotation import draft
-from path2_web.annotation.store import OPTION_KEYS
+from path2_web.annotation.store import OPTION_KEYS, WRONG
 from path2_web.config import MACHINE_PATTERN
 from path2_web.data import TRAIN_END, check_symbol
 
@@ -442,13 +444,15 @@ def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
         for fb in chart.get("feedback", []):
             if fb["source"] != "asked":
                 continue
-            at, machine = _written(revs["feedback"][fb["id"]])
+            at, machine = written(revs["feedback"][fb["id"]])
             found.setdefault((fb["pattern"], fb["question"]), []).append(Answer(
                 value="yes" if fb["answer"] == "pos" else "no", record=fb["id"], kind="feedback", at=at,
                 machine=machine, note=fb.get("note") or None, scope=fb["target"] if fb["answer"] == "neg" else None,
                 other=fb.get("other") is True, symbol=chart["symbol"], start=fb["start"], end=fb["end"]))
     for r in state.get("replies", []):
-        at, machine = _written(revs["reply"][r["id"]])
+        if r["value"] == WRONG:                         # 说明上的「不对」,不是哪道题的作答(remarks.py)
+            continue
+        at, machine = written(revs["reply"][r["id"]])
         key = (r["pattern"], r["question"])
         found.setdefault(key, []).append(Answer(
             value=r["value"], record=r["id"], kind="reply", at=at, machine=machine, note=r.get("note"),
@@ -659,16 +663,18 @@ def _end_ordered(e: Mapping) -> dict:
     return {k: e[k] for k in keys if k in e}
 
 
-# ---------------------------------------------------------------- 内部
+# ---------------------------------------------------------------- 修改引用
 
-def _written(ref: str) -> tuple[str, str]:
-    """revs 里的引用 → (写它的时刻 UTC 到秒, 机器名)。"""
+def written(ref: str) -> tuple[str, str]:
+    """revs 里的引用 → (写它的时刻 UTC 到秒, 机器名)(remarks.py 读「不对」也用)。"""
     m = _REF_RE.fullmatch(ref)
     if m is None:
         raise ValueError(f"认不出的修改引用:{ref!r}")
     t = dt.datetime.strptime(m.group(2), "%Y%m%dT%H%M%S")
     return t.strftime("%Y-%m-%dT%H:%M:%SZ"), m.group(1)
 
+
+# ---------------------------------------------------------------- 内部
 
 def _seq(qid: str) -> tuple:
     m = _ID_RE.fullmatch(qid)

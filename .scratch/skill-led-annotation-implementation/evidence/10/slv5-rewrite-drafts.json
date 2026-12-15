@@ -1,0 +1,553 @@
+[
+ {
+  "n": 1,
+  "pin": {
+   "question": "A1"
+  },
+  "read": "「上方有前高」只看阶跃冲高有没有越过前高，当天收盘回到前高下面不算被前高压着",
+  "change": "app 不改；INDO 2024-10-21 照买，记成你说的「该买」",
+  "conditions": [
+   "plateau.no_overhead"
+  ],
+  "definitions": [
+   "new_step"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "INDO",
+    "date": "2024-10-21",
+    "value": "cleared"
+   }
+  ],
+  "why": "读的是 pattern 定义里「本次阶跃的最高点依旧被前高压制」，app 里照这句做的是 plateau.no_overhead（没改，但读法就是它的口径，拿不准算碰到）；X 是管所有「阶跃越过前高、收盘又回落」日子的规矩，按统一规则报 general；判下的只有题问的这天、整体该买。"
+ },
+ {
+  "n": 2,
+  "pin": {
+   "question": "A2"
+  },
+  "read": "KULR 2022-11-25 这点回落还在新平台里来回，不算你说的「回吐比例太大」；现在挡它的那条线（当天收盘从阶跃以来最高收盘回落超过阶跃涨幅三成就不买）对这种来回太紧",
+  "change": "试着把这条线放宽到 KULR 2022-11-25 能过，再拿你标过「回吐比例太大」的 7 处复查：都还挡得住就放宽，这天改成买；有挡不住的就不动线，这天仍不买，下一轮问你这天和那几处差在哪",
+  "conditions": [
+   "plateau.small_pullback"
+  ],
+  "stocks": [
+   "GOVX",
+   "CPOP",
+   "CYPH",
+   "YYAI"
+  ],
+  "other_feedback": [
+   "f-pc-107",
+   "f-pc-109",
+   "f-pc-111",
+   "f-pc-113"
+  ],
+  "definitions": [
+   "回吐比例太大"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "KULR",
+    "date": "2022-11-25",
+    "value": "cleared"
+   }
+  ],
+  "why": "挡它的那条线就是 plateau.small_pullback，要放宽；复查用的「回吐比例太大」几处只在 his-words 里数到字面带这词的 4 条反馈（GOVX、CPOP、CYPH、YYAI），照对得上的报、不凑 7；读了特征「回吐比例太大」怎么算；放宽一条线管所有股票，报 general；判下的只有题问这天、整体该买。"
+ },
+ {
+  "n": 3,
+  "pin": {
+   "question": "A3"
+  },
+  "read": "阶跃的「最高点」按收盘看：最高价不再创新高、但收盘还在大涨创新高的几根仍算阶跃，JZ 这次阶跃收在 2023-01-13",
+  "change": "这会改掉你 11-16 定的「用最高价判断阶跃结束」，所有股票的阶跃都可能往后延；所以动手前先列出哪些股票的阶跃会变、哪几张正样本的新平台起点会挪，你说一句再改，和 GOVX 2022-07 那次改切法放在同一轮做",
+  "stocks": [
+   "GOVX"
+  ],
+  "other_feedback": [
+   "f-pc-107",
+   "f-pc-108"
+  ],
+  "definitions": [
+   "new_step"
+  ],
+  "general": true,
+  "why": "改的是阶跃切法，账本里它记在 plateau.cut，但这个键不在现有条件表里，不填 conditions、改用别处报；题面引了 JZ 那条反馈（01-05→01-13 阶跃上涨耗时较久）和 GOVX 那条（应该在最高点结束），句子又把它和 GOVX 改切法放一起；阶跃怎么切是 new_step 里「阶跃」的读法，报定义；所有股票的阶跃都可能变，报 general；没判任何一天该不该买。"
+ },
+ {
+  "n": 4,
+  "pin": {
+   "question": "A4"
+  },
+  "read": "「支撑不稳」只管连跌之后涨得弱的第一天；涨得有力的第一天已经算站住，GEVO 2024-09-23 这天就是",
+  "change": "加一条：前面连跌、当天是第一次收涨而且涨得弱的不买；「弱」的线定在你正样本里最弱的那天（+7.6%）和 TECX 2023-02-16（+1.3%）之间，待验证。GEVO 2024-09-23 照买，TECX 2023-02-16 不买；OPEN 2025-08-21 那天涨了 11.8%，照这个读法不算支撑不稳，留给「大涨转下跌」管",
+  "stocks": [
+   "TECX",
+   "OPEN"
+  ],
+  "other_feedback": [
+   "f-upc-129",
+   "f-upc-118"
+  ],
+  "definitions": [
+   "支撑不稳",
+   "大涨转下跌"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "GEVO",
+    "date": "2024-09-23",
+    "value": "cleared"
+   },
+   {
+    "symbol": "TECX",
+    "date": "2023-02-16",
+    "value": "upheld",
+    "feedback": "f-upc-129"
+   },
+   {
+    "symbol": "OPEN",
+    "date": "2025-08-21",
+    "value": "cleared",
+    "feedback": "f-upc-118"
+   }
+  ],
+  "why": "改读特征「支撑不稳」的定义，并把 OPEN 那天划给「大涨转下跌」；要新加的那条条件账本里还没有键，不填 conditions；TECX、OPEN 两条反馈都被拿来定线、分去处；OPEN 2025-08-21 只判了这条反馈里「支撑不稳」那一行不带（「大涨转下跌」那行留给别的管），days 只能按整条反馈填，照句子明说的那个判断填 cleared；+7.6% 是哪张正样本材料里查不到，没报。"
+ },
+ {
+  "n": 5,
+  "pin": {
+   "question": "A5"
+  },
+  "read": "暴跌之后反弹出来的这种阶跃也算阶跃，SMMT 2024-05-29～05-30 这次就是",
+  "change": "app 不改；SMMT 2024-06-14 照买，记成你说的「该买」",
+  "conditions": [
+   "plateau.old_flat"
+  ],
+  "definitions": [
+   "new_step"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "SMMT",
+    "date": "2024-06-14",
+    "value": "cleared"
+   }
+  ],
+  "why": "他只点了「该买」没附话，「这种阶跃也算」是会话从一天推到一类情形，读的是 new_step 里什么算阶跃，报定义和 general；阶跃前是暴跌、不是平台，碰到旧平台平那条 plateau.old_flat，原句没提，拿不准报上；判下的只有题问这天、整体该买。"
+ },
+ {
+  "n": 6,
+  "pin": {
+   "question": "A6"
+  },
+  "read": "三个多月前的高点不算「近期」的前高；QBTS 这次阶跃没越过 2023-02-06 那个高点，不算被前高压着",
+  "change": "app 不改；QBTS 2023-06-01 照买，记成你说的「该买」",
+  "conditions": [
+   "plateau.no_overhead"
+  ],
+  "definitions": [
+   "new_step"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "QBTS",
+    "date": "2023-06-01",
+    "value": "cleared"
+   }
+  ],
+  "why": "「近期」出自 pattern 定义「不是近期最强势的走势……被前高压制」，app 里只比阶跃前约三个月的是 plateau.no_overhead（没改，读法是它的口径）；「三个多月前不算近期」管所有股票，报 general；判下的只有题问这天、整体该买。"
+ },
+ {
+  "n": 7,
+  "pin": {
+   "question": "B3"
+  },
+  "read": "你挂了阶段的反馈，说的现象只在那个阶段里找：SMMT 这条「大涨转下跌」挂的是 new_plat，阶跃本身那段大涨不算「大涨」，所以 SMMT 2022-12-15 不带这个毛病",
+  "change": "把这当成读你所有挂了阶段的反馈的规矩，不只 SMMT 这一条；以后挑逐天来问的日子，也只挑你挂的阶段与现象时段里的",
+  "stocks": [
+   "CAPR",
+   "CBUS",
+   "CPOP",
+   "CRNC",
+   "CYPH",
+   "FNGR",
+   "GOVX",
+   "INDO",
+   "IXHL",
+   "IZM",
+   "JZ",
+   "KULR",
+   "LUMN",
+   "QBTS",
+   "TECX",
+   "TNXP",
+   "XMAX",
+   "YYAI"
+  ],
+  "other_feedback": [
+   "f-pc-104",
+   "f-pc-114",
+   "f-pc-109",
+   "f-pc-74",
+   "f-pc-111",
+   "f-upc-130",
+   "f-pc-107",
+   "f-pc-72",
+   "f-pc-94",
+   "f-pc-90",
+   "f-pc-101",
+   "f-pc-108",
+   "f-pc-89",
+   "f-pc-95",
+   "f-pc-92",
+   "f-upc-129",
+   "f-pc-93",
+   "f-upc-117",
+   "f-pc-112"
+  ],
+  "definitions": [
+   "大涨转下跌"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "SMMT",
+    "date": "2022-12-15",
+    "value": "cleared",
+    "feedback": "f-upc-116"
+   }
+  ],
+  "why": "句子明说推成所有挂了阶段的反馈的读法，general 为真，other_feedback 列的是 his-words 里挂了阶段（node 不是 -）的其余 19 条；读了「大涨转下跌」里「大涨」指什么；这一条只带本题那天，B4 那天在 B4 那条里。"
+ },
+ {
+  "n": 7,
+  "pin": {
+   "question": "B4"
+  },
+  "read": "你挂了阶段的反馈，说的现象只在那个阶段里找：SMMT 这条「大涨转下跌」挂的是 new_plat，阶跃本身那段大涨不算「大涨」，所以 SMMT 2022-12-16 不带这个毛病",
+  "change": "把这当成读你所有挂了阶段的反馈的规矩，不只 SMMT 这一条；以后挑逐天来问的日子，也只挑你挂的阶段与现象时段里的",
+  "stocks": [
+   "CAPR",
+   "CBUS",
+   "CPOP",
+   "CRNC",
+   "CYPH",
+   "FNGR",
+   "GOVX",
+   "INDO",
+   "IXHL",
+   "IZM",
+   "JZ",
+   "KULR",
+   "LUMN",
+   "QBTS",
+   "TECX",
+   "TNXP",
+   "XMAX",
+   "YYAI"
+  ],
+  "other_feedback": [
+   "f-pc-104",
+   "f-pc-114",
+   "f-pc-109",
+   "f-pc-74",
+   "f-pc-111",
+   "f-upc-130",
+   "f-pc-107",
+   "f-pc-72",
+   "f-pc-94",
+   "f-pc-90",
+   "f-pc-101",
+   "f-pc-108",
+   "f-pc-89",
+   "f-pc-95",
+   "f-pc-92",
+   "f-upc-129",
+   "f-pc-93",
+   "f-upc-117",
+   "f-pc-112"
+  ],
+  "definitions": [
+   "大涨转下跌"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "SMMT",
+    "date": "2022-12-16",
+    "value": "cleared",
+    "feedback": "f-upc-116"
+   }
+  ],
+  "why": "同第 7 句 B3 那条；这一条只带本题那天 2022-12-16。"
+ },
+ {
+  "n": 8,
+  "pin": {
+   "question": "B9"
+  },
+  "read": "OPEN 2025-08-06 只看 new_plat 之内，不算「大涨转下跌」，但带「支撑不稳」",
+  "change": "这天记成还算你 OPEN 2025-08-21 那条反馈的错，算在「支撑不稳」那一行上",
+  "definitions": [
+   "支撑不稳",
+   "大涨转下跌"
+  ],
+  "days": [
+   {
+    "symbol": "OPEN",
+    "date": "2025-08-06",
+    "value": "upheld",
+    "feedback": "f-upc-118"
+   }
+  ],
+  "why": "基本是他附的话；「算在支撑不稳那一行」账本里没有对应的读法键，不填 readings；分到哪一行要用到两个特征，拿不准算不算读定义，报上；和第 4 句对「支撑不稳」的新读法碰同一条反馈、同一个特征，两边都报了 f-upc-118 与「支撑不稳」。"
+ },
+ {
+  "n": 9,
+  "pin": {
+   "question": "B13"
+  },
+  "read": "FNGR 2022-11-09 不带原来那条反馈说的毛病（之前出现持续阴跌、近日没有对称强度的利好迹象），但有一个新毛病「阶跃后时间较长并且近期没有明显上涨趋势」，不该买",
+  "change": "把这句记成你的一条新观点，相当于你在 FNGR 2022-11-09 新写了一条反馈；它还没有对应的特征，下一轮先找出别的买点里还有哪些也是这样，再问你要不要译成条件",
+  "general": true,
+  "days": [
+   {
+    "symbol": "FNGR",
+    "date": "2022-11-09",
+    "value": "cleared",
+    "feedback": "f-upc-130"
+   },
+   {
+    "symbol": "FNGR",
+    "date": "2022-11-09",
+    "value": "upheld"
+   }
+  ],
+  "why": "对题上那条反馈判不带（cleared），对这天整体判不该买（upheld、不带编号）；「下一轮找别的买点里还有哪些也是这样」是把它用到别处，拿不准，报 general；新观点没有特征也没有账本键；这一条只带本题那天，YYAI 那天在 B17 那条里。"
+ },
+ {
+  "n": 9,
+  "pin": {
+   "question": "B17"
+  },
+  "read": "YYAI 2025-08-28 不带原来那条反馈说的毛病（阶跃后回吐比例太大、才经历持续阴跌），但有一个新毛病「阶跃后时间较长并且近期没有明显上涨趋势」，不该买",
+  "change": "把这句记成你的一条新观点，相当于你在 YYAI 2025-08-28 新写了一条反馈；它还没有对应的特征，下一轮先找出别的买点里还有哪些也是这样，再问你要不要译成条件",
+  "other_feedback": [
+   "f-pc-112"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "YYAI",
+    "date": "2025-08-28",
+    "value": "cleared",
+    "feedback": "f-pc-113"
+   },
+   {
+    "symbol": "YYAI",
+    "date": "2025-08-28",
+    "value": "upheld"
+   }
+  ],
+  "why": "同 B13 那条；另外 YYAI 2025-08-28 落在他另一条反馈 f-pc-112（08-28～08-29，凹函数、才经历大阴线）的范围里，句子说「相当于新写了反馈」却没提它，报进 other_feedback。"
+ },
+ {
+  "n": 10,
+  "pin": {
+   "question": "B14"
+  },
+  "read": "你在 CAPR 2025-12-05 那条反馈说的毛病是派发；CAPR 2025-12-10 还没有出现下跌，派发证据不足，不带这个毛病",
+  "change": "这条反馈以后按「派发」读，不按「阶跃阶段涨幅过大」读",
+  "conditions": [
+   "plateau.big_wait",
+   "plateau.no_dump"
+  ],
+  "stocks": [
+   "IZM",
+   "TNXP",
+   "IXHL",
+   "LUMN"
+  ],
+  "other_feedback": [
+   "f-pc-101",
+   "f-pc-93",
+   "f-pc-94",
+   "f-pc-95"
+  ],
+  "definitions": [
+   "派发",
+   "阶跃阶段涨幅过大"
+  ],
+  "general": true,
+  "days": [
+   {
+    "symbol": "CAPR",
+    "date": "2025-12-10",
+    "value": "cleared",
+    "feedback": "f-pc-104"
+   }
+  ],
+  "why": "plateau.big_wait 的出处就是这条反馈（原来按阶跃涨幅过大读），改按派发读等于转到派发那条 plateau.no_dump 名下，两条都报；读了「派发」（必须伴随下跌迹象）和「阶跃阶段涨幅过大」；同一句话（整句或开头那句）还写在 IZM、TNXP、IXHL、LUMN 那几条反馈上，句子只说这一条，拿不准会不会连带，报上；「以后按派发读」管这条反馈的所有日子，拿不准报 general；和第 14 句碰同一条反馈。"
+ },
+ {
+  "n": 11,
+  "pin": {
+   "question": "B2"
+  },
+  "read": "CRNC 2025-02-10 之前几天的强势上涨抵消了之前的「负性」，正好是你在这条反馈里提的「比较正负性」的一个例子，所以这天不带「持续阴跌，没有一个强势支撑」这个毛病",
+  "change": "这天记成不带；你这句话挂在「正负性」那条想法下当例子，这一轮不译成条件",
+  "readings": [
+   "f-pc-74/1",
+   "f-pc-72/1"
+  ],
+  "stocks": [
+   "INDO",
+   "KULR"
+  ],
+  "other_feedback": [
+   "f-pc-72",
+   "f-pc-89"
+  ],
+  "days": [
+   {
+    "symbol": "CRNC",
+    "date": "2025-02-10",
+    "value": "cleared",
+    "feedback": "f-pc-74"
+   }
+  ],
+  "why": "「正负性」那条想法在账本里记在 f-pc-74/1，f-pc-72/1 是同一句话、同一个读法记号，挂例子拿不准会不会连带，一起报；f-pc-89 也是一字不差的同一段话（没记读法），报进 other_feedback；两条反馈所在的 INDO、KULR 进 stocks；判下的只有题问这天。"
+ },
+ {
+  "n": 12,
+  "pin": {
+   "question": "C1"
+  },
+  "read": "GOVX 2022-07 那种「阶跃后停两天、最高价没过阶跃最高，接着猛涨创新高的，这几根接进阶跃、阶跃收在最高点」，是阶跃切法里补充的又一条，原来那六条照样成立",
+  "change": "把它起草成阶跃切法里新的一条，原来六条不动；写进去之前先把起草给你看",
+  "stocks": [
+   "GOVX"
+  ],
+  "other_feedback": [
+   "f-pc-107"
+  ],
+  "definitions": [
+   "new_step"
+  ],
+  "general": true,
+  "why": "切法记在 plateau.cut，不在现有条件表里，不填 conditions；GOVX 的例子来自他那条「阶跃终点不对，应该在最高点结束」；新加一条切法管所有股票的阶跃，报 general 和 new_step；没判日子；和第 3 句同是改阶跃切法。"
+ },
+ {
+  "n": 13,
+  "pin": {
+   "question": "C3"
+  },
+  "read": "你 11-17 那句「如果这次阶跃(机构大局买入)不是近期最强势的走势，本次 step 的最高点依旧被前高压制……机构可能才从这只股票上赚过钱离场……」说的是「上方有前高」，不是在讲派发",
+  "change": "把这句从「派发」释义句（机构把股价拉上去赚了钱，在高位卖出离场）的出处里拿掉，释义句还有你 JZ 2023-02-17～03-08 那条反馈里「拉升完就会套现离场」这句出处撑着；这会动你的定义，写之前先给你看改前改后",
+  "conditions": [
+   "plateau.no_overhead",
+   "plateau.no_dump"
+  ],
+  "stocks": [
+   "JZ"
+  ],
+  "other_feedback": [
+   "f-pc-108"
+  ],
+  "definitions": [
+   "派发",
+   "new_step"
+  ],
+  "why": "改的是特征「派发」的出处；那句话本身写在 new_step 的 pattern 定义里，读成「上方有前高」就是 plateau.no_overhead 的来源；plateau.no_dump 读的是派发定义，定义要动，拿不准报上；剩下撑着释义句的出处是 JZ 那条反馈；没判日子，也没推出通用读法。"
+ },
+ {
+  "n": 14,
+  "pin": {
+   "question": "C4"
+  },
+  "read": "CAPR 2025-12-05 不算派发，你在这天写的「阶跃阶段涨幅过大，机构已经派发获利」整句不再作数",
+  "change": "把你 CAPR 2025-12-05 这条反馈撤掉，这天不再当毛病；派发例图里 CAPR 2025-12-05「不算」照留",
+  "conditions": [
+   "plateau.big_wait",
+   "plateau.no_dump"
+  ],
+  "stocks": [
+   "CAPR"
+  ],
+  "other_feedback": [
+   "f-pc-104"
+  ],
+  "definitions": [
+   "派发",
+   "阶跃阶段涨幅过大"
+  ],
+  "days": [
+   {
+    "symbol": "CAPR",
+    "date": "2025-12-05",
+    "value": "cleared",
+    "feedback": "f-pc-104"
+   }
+  ],
+  "why": "C 组题没有图，CAPR 那条反馈和这只股票都算题外碰到的；撤的反馈是 plateau.big_wait 的出处；读了派发例图（CAPR 12-05 不算），也碰派发那条 plateau.no_dump；他新话只说不算派发，句子把「阶跃阶段涨幅过大」那半句也一并作废，所以也报这个特征；这天判成不带这条反馈的毛病；和第 10 句碰同一条反馈。"
+ },
+ {
+  "n": 15,
+  "pin": {
+   "question": "C6"
+  },
+  "read": "派发在这个形态里作废这一次，只管几天之内吐回大半的那种；慢慢吐回大半的算暂时利空，涨回来同一次照样买；派发定义里「有一种就算」第 2 种（拉升后持续阴跌、回吐得多，没有支撑）本身不动",
+  "change": "现行说法换成你新点的这句；app 已经是这样，不改，买不买都不变",
+  "conditions": [
+   "plateau.no_dump",
+   "plateau.small_pullback"
+  ],
+  "stocks": [
+   "GOVX"
+  ],
+  "other_feedback": [
+   "f-pc-107"
+  ],
+  "definitions": [
+   "派发"
+  ],
+  "general": true,
+  "why": "派发作废就是 plateau.no_dump，慢慢吐回由 plateau.small_pullback 管（账本里这条记着同一句）；读了派发定义第 2 种，它的出处是 GOVX 那条反馈，股票一并报；这是管所有股票的规矩，报 general；没判日子。"
+ },
+ {
+  "n": 16,
+  "pin": {
+   "question": "C7"
+  },
+  "read": "IXHL 2025-07-25 不算派发，正是派发定义里「派发必须伴随下跌迹象」和「吃掉拉升涨幅的大半」才算的直接结果，没有新规则",
+  "change": "不另记；派发定义里从你这句拆出来的那条反证（当天收阳或收盘高于前一日算稳住）照留不动",
+  "conditions": [
+   "plateau.no_dump"
+  ],
+  "stocks": [
+   "IXHL"
+  ],
+  "other_feedback": [
+   "f-pc-94"
+  ],
+  "definitions": [
+   "派发"
+  ],
+  "days": [
+   {
+    "symbol": "IXHL",
+    "date": "2025-07-25",
+    "value": "cleared",
+    "feedback": "f-pc-94"
+   }
+  ],
+  "why": "读了派发定义的「都要有」和「有一种就算」第 1 种（plateau.no_dump 读的就是它）；IXHL 2025-07-25 正是他 f-pc-94 标的那天，句子判它不算派发，只说了这条反馈里「已经派发获利」那部分，后半「持续放量太久、剩余能量匮乏」没判，days 只能按整条反馈填，照句子明说的判断填 cleared；没推出通用读法。"
+ }
+]

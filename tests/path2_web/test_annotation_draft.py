@@ -210,6 +210,23 @@ def test_cli_places_a_draft_only_after_rule_two(env):
     assert q["parts"][0]["sources"] == src and q["parts"][0]["added"] == ["几天之内", "的"]
 
 
+def test_cli_draft_refuses_internal_words_in_what_the_session_wrote(env):
+    """起草题题面里会话写的字(关于哪件事、会话加的那几段)查到内部词拒摆、一个文件也不写(票 10);pattern 名不拦。"""
+    text = "类似于跃迁函数走势\n注意新平台要缩量，阶跃以后几天之内就跌回去了的别买"
+    src = ["对话 2026-12-14「阶跃以后几天就跌回去了，吃掉了涨幅，这种别买」"]
+    path = _spec(env, text, sources=src, added=["几天之内", "的"])
+    spec = json.loads(Path(path).read_text(encoding="utf-8"))
+    Path(path).write_text(json.dumps({**spec, "topic": "照 by_session 记的「这种别买」写进 new_step 的定义"},
+                                     ensure_ascii=False), encoding="utf-8")
+    code, out = _place(env, "--draft", path, "--transcript", str(env["talk"]))
+    assert code == 1 and "没摆：题面里查到内部词：" in out and "by_session" in out and "new_step" not in out, out
+    assert not env["rounds"].exists()
+    Path(path).write_text(json.dumps({**spec, "topic": "你 12-14 说的「这种别买」写进 new_step 的定义"},
+                                     ensure_ascii=False), encoding="utf-8")
+    code, out = _place(env, "--draft", path, "--transcript", str(env["talk"]))
+    assert code == 0 and "摆好了" in out, out
+
+
 def test_draft_question_shape_and_answers(env):
     """起草题的形状:pattern 那一处不带 feature、特征那一处不带出处与会话加;作答 approve / reject 是回答记录。"""
     state, _ = _state(env["cfg"])

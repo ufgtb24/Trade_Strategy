@@ -785,3 +785,29 @@ def test_feedback_status_includes_asked_no_but_not_asked_yes(snapshot, adir, map
                        [asked("f-pc-1", "neg", "q-pc-1"), asked("f-pc-2", "pos", "q-pc-2")])
     body = _client(snapshot, adir).get("/feedback/status", params={"pattern": "p"}).json()
     assert [(i["id"], i["status"], i["red"]) for i in body["items"]] == [("f-pc-1", "matched", True)]
+
+
+# ---------------------------------------------------------------- 说明:GET /remarks
+
+def test_remarks_route_projects_remark_files(snapshot, adir, tmp_path):
+    """GET /remarks 只读投影轮次目录里还贴着的说明(已撤回的不在);读不出的文件进 problems 与两版 problems_bi;
+    目录不存在就是空的;接口不写任何文件。"""
+    from path2_web.annotation import remarks as RA
+    rounds = tmp_path / "rounds"
+    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
+    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
+    assert client.get("/remarks").json() == {"remarks": [], "problems": [], "problems_bi": []}
+    f = RA.Facts(pattern="p", samples={"s-pc-1": {"id": "s-pc-1", "symbol": "AAA", "date": "2025-12-03",
+                                                  "judgment": "pos"}})
+    a = RA.write(rounds, "p", {"round": "2026-12-14-1", "kind": "remark", "sample": "s-pc-1", "text": "两种对不上"}, f,
+                 machine="pc")
+    b = RA.write(rounds, "p", {"round": "2026-12-14-1", "kind": "remark", "symbol": "AAA", "date": "2025-12-04",
+                               "text": "辅证没够线"}, f, machine="pc")
+    RA.revoke(rounds, "p", a["id"], machine="pc", quote="这句不对")
+    (rounds / "p" / "remarks" / "2026-12-14-x-pc-9.json").write_text("{", encoding="utf-8")
+    before = sorted(p.name for p in (rounds / "p" / "remarks").iterdir())
+    body = client.get("/remarks").json()
+    assert body["remarks"] == [b] and len(body["problems"]) == 1
+    (zh,), (pair,) = body["problems"], body["problems_bi"]
+    assert zh == pair["zh"] and zh.startswith("p/remarks/2026-12-14-x-pc-9.json：读不出")
+    assert sorted(p.name for p in (rounds / "p" / "remarks").iterdir()) == before

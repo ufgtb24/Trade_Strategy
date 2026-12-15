@@ -7,7 +7,8 @@
 
 例外(有意不翻,两版原样带着):保存被拒里逐字段的形状校验原话(annotation/store.py 的 _op_problems 一族返回的
 中文句子)。它们只在前端发错形状时出现,是开发期报错,按原样报错处理;外面那层「op i: / 第 i 条：」照常两版。
-读不出的题文件(`/questions` 的 problems_bi)同理:原因是 annotation/questions.py 逐字段的形状原话,原样带着;
+读不出的题文件(`/questions` 的 problems_bi)、说明文件(`/remarks` 的 problems_bi)同理:原因是 annotation/questions.py、
+annotation/remarks.py 逐字段的形状原话,原样带着;
 「位置: / 位置：」照常两版,外面那层说明由页面加。
 """
 from __future__ import annotations

@@ -30,6 +30,7 @@ from path2_web import mapping as mapping_mod
 from path2_web.annotation import backlog as B
 from path2_web.annotation import ledger as L
 from path2_web.annotation import questions as Q
+from path2_web.annotation import remarks as RA
 from path2_web.annotation import plan_marks, store, tool_bugs
 from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
 
@@ -365,6 +366,9 @@ def test_handback_numbers_and_saving(env):
     assert n["todos_done"] == [{"id": "t-1", "what": "下一轮看看"}]
     assert n["caps"] == [{"where": "bo.days", "value": "40", "was": None}]
     assert n["moved_out"] == 0 and q["id"]
+    bad = _check(env, R, handback="照 f-pc-1 改了 1 处，p 里 by_session 记了。\n")      # 票 10:交还那几句查内部词
+    assert _has(bad.problems, "交还那几句里查到内部词：「f-pc-1」（反馈编号）、「by_session」（内部字段名）")
+    assert bad.saved is None and not R.with_name(R.stem + B.HANDBACK_SUFFIX).exists()
     out = _check(env, R, handback="改了 1 处。\n")
     assert out.saved == R.with_name(R.stem + B.HANDBACK_SUFFIX) and out.saved.read_text(encoding="utf-8") == "改了 1 处。\n"
     assert _has(_check(env, R, handback="又一遍").problems, "已经存过")
@@ -402,13 +406,31 @@ def test_stuck_feedback_counts_only_rounds_after_he_wrote_it(env):
     assert json.loads(R3.read_text(encoding="utf-8"))["backlog"]["counts"]["stuck_feedback"] == 1
 
 def test_first_round_counts_what_it_cannot_count_as_null(env):
-    """第一轮:没有上一轮的几样记成数不了(null),不记 0;页面上贴的说明还没有存法,同样数不了。"""
+    """第一轮:没有上一轮的几样(含上一轮贴的说明条数)记成数不了(null),不记 0。"""
     _setup(env)
     R, _ = _freeze(env, "2026-12-14-1")
     bl = json.loads(R.read_text(encoding="utf-8"))["backlog"]
     assert {k for k, v in bl["counts"].items() if v is None} == {"handback_chars", "notes", "moved_out",
                                                                   "stuck_feedback"}
     assert bl["at"].endswith("Z") and bl["open_questions"] == [] and bl["due"] == []
+
+
+def test_notes_counts_what_the_previous_round_pinned(env):
+    """说明条数(票 10):上一轮贴在页面上的那几条,后来撤回的也算;别的轮写的不算。"""
+    _setup(env)
+    R1, _ = _freeze(env, "2026-12-14-1")
+    _done(R1)
+    rounds = _rounds(env)
+
+    def note(rnd):
+        return RA.write(rounds, P, {"kind": "remark", "round": rnd, "symbol": "AAA", "date": DAY, "text": "这一句"},
+                        RA.Facts(pattern=P), machine="pc")
+    a = note("2026-12-14-1")
+    note("2026-12-14-1")
+    note("2026-12-13-1")
+    RA.revoke(rounds, P, a["id"], machine="pc", quote="这句不对")
+    R2, _ = _freeze(env, "2026-12-14-2")
+    assert json.loads(R2.read_text(encoding="utf-8"))["backlog"]["counts"]["notes"] == 2
 
 
 def test_rising_counts_and_overdue_todos_become_one_bug_each(env):

@@ -198,8 +198,10 @@ export interface AnnFeedback {
  * 回答记录(kind reply,后端 store.py「回答记录」):题的「不问了 / 先放着」、选择题点了一个选项、起草题点了「好 / 不好」,
  * 不挂在哪张图上,在状态顶层 replies(一条都没有时不出这个键)。value:drop / later / choice / approve / reject;
  * option 只跟 choice,是点的那个选项的键(题里第 1、2、3 个选项为 a、b、c);note 是他附的一句(可选)。
+ * 贴在页面上的说明上点的「不对」也是回答记录:value wrong,question 是那条说明的编号(x-…,annotate/remarks.ts),
+ * 不是哪道题的作答。
  */
-export type ReplyValue = 'drop' | 'later' | 'choice' | 'approve' | 'reject'
+export type ReplyValue = 'drop' | 'later' | 'choice' | 'approve' | 'reject' | 'wrong'
 /** 选择题的选项键(同后端 store.OPTION_KEYS)。 */
 export const OPTION_KEYS = ['a', 'b', 'c'] as const
 export type OptionKey = typeof OPTION_KEYS[number]

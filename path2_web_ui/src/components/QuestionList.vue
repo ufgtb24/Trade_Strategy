@@ -143,12 +143,23 @@
           <span class="key need" data-testid="question-land-problem" :title="tipText(landTip)">compare_unavailable</span>
         </div>
       </div>
+      <RemarkItem v-for="r in rs.onQuestion(q)" :key="`${r.pattern}/${r.id}`" :remark="r" />
     </div>
 
     <button v-if="qs.folded" type="button" class="more" data-testid="questions-more" :title="tipText(MORE_TIP)"
             @click="qs.unfolded = true">more {{ qs.folded }}</button>
     <span v-if="qs.fileProblems.length" class="status" data-testid="questions-unreadable"
           :title="tipText(biJoin([UNREADABLE_TIP, biJoin(qs.fileProblems, '\n')]))">unreadable {{ qs.fileProblems.length }}</span>
+
+    <div v-if="rs.listed.length" class="remarks" data-testid="remarks">
+      <div class="rhead">
+        <span class="key" :title="tipText(REMARKS_TIP)">remarks</span>
+        <span class="num" data-testid="remarks-count">{{ rs.listed.length }}</span>
+      </div>
+      <RemarkItem v-for="r in rs.listed" :key="`${r.pattern}/${r.id}`" :remark="r" with-head />
+    </div>
+    <span v-if="rs.fileProblems.length" class="status" data-testid="remarks-unreadable"
+          :title="tipText(biJoin([REMARKS_UNREADABLE_TIP, biJoin(rs.fileProblems, '\n')]))">unreadable {{ rs.fileProblems.length }}</span>
   </section>
 </template>
 
@@ -166,7 +177,9 @@
  *   · 起草题:关于哪件事、每一处改哪个定义(pattern / feature 加名字,要新建的特征是 new_feature)、每条改动的旧句(old)与新句
  *     (new,会话加的字加底线标出)、出处原话(source);approve(推荐、排第一,标 rec)/ reject、drop / later;不看图;
  *   两种都有一句可附的话(写到特征的名字就算引用它,refs 列出认到的特征);save 存,缺什么在旁边标出;
- * - 答完那道不再摆,顶上一行 answered … undo 可撤回。
+ * - 答完那道不再摆,顶上一行 answered … undo 可撤回;
+ * - annotation-round 改版时贴在页面上的说明(components/RemarkItem.vue):贴在还摆着的题旁的,画在那道题下面;其余的在题
+ *   下面的 remarks 一览(新写的在前),每条带它贴着的那张图与贴在哪,贴在答过的题旁的另带题干与他的作答;读错了点 wrong。
  * 题面的字(text、about)是会话写的业务话:正常字体、浅灰底;按钮、字段名是程序固定文字:等宽(界面文字风格)。
  */
 import { computed } from 'vue'
@@ -177,11 +190,14 @@ import {
 } from '../annotate/questions'
 import { useAnnotationStore } from '../stores/annotation'
 import { useQuestionsStore, type QuestionsStatus } from '../stores/questions'
+import { useRemarksStore } from '../stores/remarks'
 import PatternNames from './PatternNames.vue'
+import RemarkItem from './RemarkItem.vue'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 
 const qs = useQuestionsStore()
 const ann = useAnnotationStore()
+const rs = useRemarksStore()
 
 const LATER_CHOICES = ['drop', 'later'] as const
 
@@ -268,6 +284,13 @@ const SAVE_TIP = bi('save this answer (Enter in note does the same)', '存这个
 const UNREADABLE_TIP = bi('unreadable: question files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
                          'unreadable：这个页面读不出的题文件（另一台机器的新代码写的，或写坏了），没摆出来：\n')
 const MORE_TIP = bi('more: show the less urgent questions folded here', 'more：展开折起来的、没那么要紧的题')
+const REMARKS_TIP = bi('remarks: what annotation-round left on the page while revising, newest first: how it read your words one step further '
+                       + '(read_as) and other remarks (remark); those beside a question still waiting sit under that question instead. '
+                       + 'Click wrong on any that is off and it is taken back next round',
+                       'remarks：annotation-round 改版时贴的说明，新写的在前：它把你的话多推一步读成了什么（read_as），'
+                       + '以及其余说明（remark）；贴在还摆着的题旁的画在那道题下面，不在这里。哪条不对就点 wrong，下一轮撤回')
+const REMARKS_UNREADABLE_TIP = bi('unreadable: remark files this page cannot read (written by newer code on another machine, or broken); they are left out:\n',
+                                  'unreadable：这个页面读不出的说明文件（另一台机器的新代码写的，或写坏了），没贴出来：\n')
 const PROBLEM_TIP: Record<AnswerProblem, Bi> = {
   choice: bi('pick an answer first', '先点一个答法'),
   scope: bi('pick point or family', '点 point 或 family'),
@@ -343,6 +366,8 @@ const refs = computed<string[]>(() => {
 /* 行头、刚答那一行里的业务字只露一截,整句在答题那一格里 */
 .clip { max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .note { min-width: 18em; }
+.remarks { display: flex; flex-direction: column; margin-top: 8px; border-top: 1px solid var(--line); }
+.rhead { display: flex; align-items: center; gap: 6px; padding: 4px 8px; }
 .more {
   align-self: flex-start; margin: 4px 8px; padding: 1px 6px; border: 1px solid var(--line); border-radius: 2px;
   background: #fff; font-family: var(--mono); font-size: 12px; cursor: pointer; color: var(--ink);

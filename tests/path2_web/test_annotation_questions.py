@@ -291,3 +291,25 @@ def test_cli_choice_questions(tmp_path, capsys):
         in capsys.readouterr().out
     assert cli.main(["open", "new_step", "--json", *base]) == 0
     assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-2"]
+
+
+def test_cli_place_refuses_internal_words(tmp_path, capsys):
+    """题面(题干、题问的毛病、关于哪件事、选项)里查到内部词拒摆、一个文件也不写(票 10);词表里的词、node 名与
+    pattern 名照摆。"""
+    cli = _cli()
+    rounds = tmp_path / "rounds"
+    base = ["--rounds-dir", str(rounds)]
+    choice = ["--type", "reading", "--topic", "你 11-17 说的「上方有前高」", "--recommendation", "a"]
+    for bad in (["--text", "照 f-pc-92 那句看？", "--option", "甲", "--option", "乙"],
+                ["--text", "前高按哪段看？", "--option", "改 plateau.no_dump", "--option", "乙"],
+                ["--text", "照 ledger.py 记的看？", "--option", "甲", "--option", "乙"]):
+        assert cli.main(["place", "new_step", *choice, *bad, *base]) == 1
+        assert "没摆：题面里查到内部词：" in capsys.readouterr().out
+    assert cli.main(["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--about", "第 5 步说的",
+                     *base]) == 1
+    assert "「第 5 步」（步骤号）" in capsys.readouterr().out
+    assert not (rounds / "new_step").exists()
+    assert cli.main(["place", "new_step", *choice, "--text", "只看 new_plat、off_pattern 的那几天算不算？",
+                     "--option", "算", "--option", "不算", *base]) == 0
+    assert cli.main(["place", "new_step", *choice, "--text", "new_step 里这种还算不算？",
+                     "--option", "算", "--option", "不算", *base]) == 0, capsys.readouterr().out
