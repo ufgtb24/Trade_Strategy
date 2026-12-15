@@ -197,9 +197,14 @@ def test_work_branch_is_merged_into_the_fix_branch(env):
 
 
 def test_without_the_fix_module_nothing_starts(env):
-    """工作分支上还没有修的模块:不起、记下原因、锁放掉,也不建 worktree。"""
+    """工作分支上还没有修的模块:起它的命令当场说没起来、对话记录排上;看守进程那一道同样不起、记下原因、锁放掉,
+    也不建 worktree。"""
+    got = fix_run.start(env.plan(skill="nope", transcripts=["/t/q.jsonl"]))
+    assert got.state == "failed" and "还没有修的模块" in got.line and "排上了" in got.line
+    assert "排着的对话记录 1 份" in fix_run.resume_reason(env.rounds, "pc")
     rec = _supervise(env, env.plan(skill="nope", transcripts=["/t/a.jsonl"]))
     assert rec["status"] == fix_run.FAILED and "还没有修的模块" in rec["note"]
+    assert rec["transcripts"] == ["/t/a.jsonl", "/t/q.jsonl"]
     assert not fix_run.worktree_path(env.main, "fixwt").exists() and fix_run.holder(env.rounds, "pc") is None
     assert "对话记录没交出去" in fix_run.resume_reason(env.rounds, "pc")
 

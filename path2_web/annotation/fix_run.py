@@ -13,7 +13,8 @@ annotation-round 经命令 .claude/skills/annotation-round/scripts/fix_run.py �
 1. 拿锁(下面「锁」),把本机上一次没跑完的补比掉(settle 同一件事);
 2. 准备修的 worktree:主目录的 .claude/worktrees/<worktree 名>,检出修的分支(tool_fixes.FIX_BRANCH;本地没有就从远端
    跟踪分支、再没有就从工作分支建)。工作分支 = 主目录当前检出的分支。
-   - 工作分支上没有修的模块(.claude/skills/<skill>/SKILL.md)不起:没东西可跑。
+   - 工作分支上没有修的模块(.claude/skills/<skill>/SKILL.md)不起:没东西可跑(起它的命令先查一遍,当场说没起来;
+     这次的对话记录排上)。
    - 上一次留下没提交的改动:先把 diff 与状态存进本机运行目录,再丢掉(没提交的就是没修完、没验过的)。
    - 工作分支合进修的分支;合不进就照修的分支现有的跑,记一句(合不进的由修的模块按条处理,spec §5.5)。
    - 修的分支上的 store.py 里没有写之前拒的那道拦(store.FIX_RUN_ENV)不起。
@@ -155,6 +156,10 @@ def start(plan: Plan, *, wait: float = START_WAIT) -> Started:
     h = holder(rounds, plan.machine)
     if h is not None:
         return Started("busy", None, _busy_line(h, _queue(rounds, plan)))
+    missing = _skill_missing(plan)
+    if missing:
+        queued = _queue(rounds, plan)
+        return Started("failed", None, missing + (f";这次的对话记录排上了({queued}),装上后补起时带上" if queued else ""))
     run_id = _new_id(plan.machine)
     local = Path(plan.main) / LOCAL_DIR / run_id
     local.mkdir(parents=True)
@@ -350,8 +355,9 @@ def _prepare(plan: Plan, rec: dict, local: Path) -> None:
     base = plan.base or tool_bugs.checked_out_branch(main)
     base_sha = _git(main, "rev-parse", "--verify", f"{base}^{{commit}}").stdout.strip()
     rec["base"] = f"{base} {base_sha[:10]}"
-    if _git(main, "cat-file", "-e", f"{base_sha}:.claude/skills/{plan.skill}/SKILL.md", check=False).returncode:
-        raise Stop(f"工作分支 {base} 上还没有修的模块(.claude/skills/{plan.skill}),没东西可跑")
+    missing = _skill_missing(plan)
+    if missing:
+        raise Stop(missing)
     _checkout(main, wt, plan.branch, base_sha, local)
     if _git(main, "merge-base", "--is-ancestor", base_sha, plan.branch, check=False).returncode:
         r = _git(wt, "merge", "--no-edit", base_sha, check=False)
@@ -367,6 +373,15 @@ def _prepare(plan: Plan, rec: dict, local: Path) -> None:
     _provision(main, wt, raw, local)
     before = copy_annotations(real, [wt / raw, local / "before"])
     (local / "before.json").write_text(json.dumps(before, indent=0), encoding="utf-8")
+
+
+def _skill_missing(plan: Plan) -> Optional[str]:
+    """工作分支上没有修的模块时返回一句原因(没东西可跑);有就 None。"""
+    base = plan.base or tool_bugs.checked_out_branch(Path(plan.main))
+    path = f".claude/skills/{plan.skill}/SKILL.md"
+    if _git(Path(plan.main), "cat-file", "-e", f"{base}:{path}", check=False).returncode:
+        return f"没起:工作分支 {base} 上还没有修的模块({path})"
+    return None
 
 
 def _checkout(main: Path, wt: Path, branch: str, base_sha: str, local: Path) -> None:
