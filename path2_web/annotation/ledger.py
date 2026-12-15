@@ -20,7 +20,7 @@
             from: [f-pc-90, f-pc-94]            # 由哪些反馈、样本推出(可空)
             reads:                              # 读定义的哪一句:pattern 定义的原句,或特征定义的一条
             - {pattern: 冲高后几天之内把阶跃涨幅吃掉大半}
-            - {feature: w-pc-115, item: 有一种就算 1, use: block, mark: 3f2a1c}   # mark:记下时那一条字的指纹(可省)
+            - {feature: w-pc-115, item: 有一种就算 1, use: block, mark: 3f2a1c}   # mark:记下时那一条字的指纹(可省;retranslate.py 拿它比现在的字)
             segment: [new_plat]                 # 读哪一段(node)
             lines: [f-pc-94/1]                  # 从哪几行推出(<记录编号>/<行号>)
             sources: [w-pc-115]                 # 出自哪几个特征
@@ -48,7 +48,9 @@
 - 他的原话必有;只有从旧账本转来、当时没存原话的值(时刻只到天或为空的)可以为空,迁移时补;
 - 待办可另带两项,说明它管的是哪里(交还时「每条还在买的反馈都有去处」「点了先放着的题进了待办」照它们认,
   path2_web/annotation/backlog.py):question 是它从哪道题来(他在那道题上点了「先放着」),feedback 是它管哪几条
-  反馈(编号的数组);
+  反馈(编号的数组);另可带 single_task(cut / tuning):它是要单独一轮做的改切法 / 调参(他在切法题里选了改切法),
+  开头判断照它定「下一轮只做这件事」(round_checks.pending_cuts);旧账本的待实施改切法行(where 是 <node>.cut)转来
+  时带 cut;
 - 键都按固定次序写(条件、读法、逐天、标签、一处的值按键排,待办按编号),同样的内容写出的字节一样。
 
 一处的值(user.places)
@@ -57,8 +59,11 @@
     days <反馈编号> <日期>                  某天算不算这条反馈的错:upheld(还算)/ cleared(不算)
     cut <股票> <node> <日期>                某处切到哪:值写 <起>~<止>(日期,可只写一头);日期是那一段里的某一天
     segment <反馈编号>[/<行号>]             某条反馈(的某一行)说的是哪段:值是 node 名
-    counts <反馈编号>                       这条反馈还作不作数:no(不再作数)/ yes(还作数,撤回)
-    escalation <组名>                       升级题怎么答过:accept / hindsight / retranslate / mark(去图上标,另带 charts)
+    counts <反馈编号>                       这条反馈还作不作数:no(不再作数)/ yes(还作数,撤回);原因标签 redefined
+                                            只在它现在是 no 时作数(tags_now),撤回时连标签一并拿掉
+    escalation <反馈编号>                   这条反馈的升级题怎么答过:accept / hindsight / retranslate / mark(去图上标,
+                                            另带 charts);每条反馈一个现在的答法(spec §2.7),记的时候拒组名;旧账本
+                                            转来的按组名记的照读(round_checks._answers 把它算给组里每条)
     answer <题号>                           他在对话里答页面上的某道题:值是那道题的选项(该不该买的题是 yes / no /
                                             drop / later,答 no 的另带 scope、other;选择题是选项键 a / b / c 或
                                             drop / later),页面上也答了的取时刻晚的
@@ -122,6 +127,7 @@ skill 不再判。页面写不了账本,他在页面上改判之后 by_session.d
   node 改名照最后的名字换掉(不留改名链);同一个 where 几行的并成一条;
 - 读法搬成会话定的读法(同一行取后写的);
 - 开头词是 pending 的行搬成一条待办(原话取这一行最后一句带原话的两轮之间的话,做什么取那句原话以外的字);
+  where 是 <node>.cut 的另带 single_task: cut;
 - 旧反馈换新写法那一批不搬(已落进标注);
 - 其余各句:带他的话的(有「…」、或写着用户定 / 用户同意 / 用户说这类,或是来源于他的开头词那一行的第一句)一律进
   「待迁移」那一组——它们多半说的是这个 pattern 该怎样,属于定义,由迁移起草进定义;分不清的也放进去,宁多不少。
@@ -1566,7 +1572,8 @@ def remove_condition(path, where: str, *, mod=None) -> str:
 
 def rename_node(path, old: str, new_name: str, *, mod=None) -> str:
     """node 改名:账本里引旧名的地方一并换成新名(条件的 where 与 segment、一处的值里的 segment 与 cut),不留改名链。
-    给了 mod 时新名要在 app 里、旧名不能还在(那是拆分或另起,不是改名)。"""
+    标注里的行首、切法记录是他的、不改,存的仍是写下时的名字:读的人按日期判它落在哪个现在的 node 上(line-heads.md
+    第 13 节),代码不替它对名字。给了 mod 时新名要在 app 里、旧名不能还在(那是拆分或另起,不是改名)。"""
     for x in (old, new_name):
         if not isinstance(x, str) or not _NODE.fullmatch(x):
             raise LedgerError(f"node 名要是标识符写法: {x!r}")

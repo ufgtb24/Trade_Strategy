@@ -46,14 +46,14 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> say <种类>
 | 某处切到哪（他不愿去页面上拨的） | `cut <股票> <node> <日期>`（日期是那一段里的某一天） | `<起>~<止>`，可只写一头 |
 | 某条反馈（的某一行）说的是哪段 | `segment <反馈编号>[/<行号>]` | node 名 |
 | 某条反馈还作不作数 | `counts <反馈编号>` | `no`（不再作数）/ `yes`（还作数，撤回） |
-| 某组的升级题怎么答 | `escalation <组名>` | `accept` / `hindsight` / `retranslate` / `mark`（去图上标，另给 `--charts`） |
+| 某条反馈的升级题怎么答 | `escalation <反馈编号>…`（每条反馈一个现在的答法；题问的是一组的，他答一次就把组里每条反馈都写上，一次记） | `accept` / `hindsight` / `retranslate` / `mark`（去图上标，另给 `--charts`） |
 | 在会话里答页面上还摆着的某道题 | `answer <题号>` | 那道题的选项（该不该买的题：`yes` / `no` / `drop` / `later`，答 `no` 另给 `--scope point\|family`、`--other`；选择题：他选的选项键 `a` / `b` / `c`，或 `drop` / `later`；逐天题只收 `drop` / `later`，他说这天还算 / 不算记成 `days`、`--question` 给这道题） |
 
 - **原话照抄**：`--quote` 是他这句话的原字，不改写、不概括；他附了截图的，先一句话说从截图读成哪只、哪几天。（C、E）
 - **时刻是他说的时刻**：`--at` 缺省是现在；开轮补记两轮之间说的话，给他说那句话的时刻（UTC，到秒，取对话记录里那条消息的时间）。同一处按他说的时刻取晚的：页面上的作答、账本里已记的那句比这句晚，就仍以它为准，这句不盖它。（C）
 - **当场告诉他盖掉了什么**：打印里写着换掉了账本里哪个、盖掉了页面上哪个，或「页面上的更晚，现在仍以页面为准」。照它一句话告诉他（「这句我记成盖掉了你 11-17 说的 X」「你在页面上 12-14 点的『不是』比这句晚，以页面为准」），他说不对就改回。（C、E）
 - **某几天算不算只记他对这几天说的**：他答的那道题问的就是这几天，或他的原话点到这几天（原话里的「这两天」指他那条消息里点名的日子，也算点到）。他对读法或别的事的回答推不出对某几天的判断，那是你判的（下面「你判的逐天」）。（C）`say days` 照这条核凭据：`--transcript` 里他打的字要逐字找得到 `--quote`；给了 `--question` 的，那道题要问的就是这一天，没给的，含原话的那条消息要写出每一天（`05-08`、`5/8`、`5月8日` 都认，`05-08→05-12` 这样的范围认里面每一天）；他在选择框里点的选项不算他的消息。拒写时打印的就是缺哪样：别换凭据硬记，那是你判的，照「你判的逐天」记。记他说的某天时，同一天你判的那条一并拿掉：他亲口判的为准（命令把它挪到一边留着，交还时数得出他改了你判的哪几天）。
-- **还作不作数只记他的原话**：先问他、他说了才记（他 2026-11-18 定）；他改主意撤回就记 `yes`。原因标签挂 `redefined` 要他现在说着 `no`。（C）
+- **还作不作数只记他的原话**：先问他、他说了才记（他 2026-11-18 定），`--quote` 必给。他改主意撤回就记 `yes`（或 `unsay` 拿掉），挂着的 `redefined` 一并拿掉，这条反馈照旧算红。原因标签挂 `redefined` 要他现在说着 `no`；读的时候也只认现在的：他没说着 `no`，标签单挂着不作数。（C）
 - **他的正样本日不记**：同一次形状上、正好是他正样本日的那天直接按「不算」算，不写账本（他 2026-11-18 定）。（F）
 - **记错了要改回**：`unsay <种类> <对象…>` 拿掉那一处。（C）
 
@@ -62,12 +62,13 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> say <种类>
 他定的做法里，放不进定义、也不是某一处的值的（下一轮直接做什么、先放着、某处先别改等下一轮问）记成待办：
 
 ```bash
-uv run python .claude/skills/annotation-round/scripts/ledger.py <P> todo add --what "<做什么，你的话>" --quote "<他的原话>" --when <什么时候做> [--at <他说的时刻>] [--question <题号>] [--feedback <反馈编号>…]
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> todo add --what "<做什么，你的话>" --quote "<他的原话>" --when <什么时候做> [--at <他说的时刻>] [--question <题号>] [--feedback <反馈编号>…] [--single-task cut|tuning]
 uv run python .claude/skills/annotation-round/scripts/ledger.py <P> todo rm <编号>
 ```
 
 - `--when`：`next`（下一轮开头做）/ `"round <YYYY-MM-DD-n>"`（那一轮做）/ `"after <等哪件事做完>"`（如派发口径那题等改切法做完）。没有「以后再说」：说不出什么时候做的，问他。（B）
 - 他在页面上（或对话里）答「先放着」：记一条待办，`--quote` 是他附的那句（没附就写「先放着」），`--when` 照那道题等的事写，`--question` 写那道题；管的是某几条反馈的，`--feedback` 写上——交还前的检查按这两项认「先放着的进了待办」「这条反馈有待办」。（B）
+- 他在切法题里选了改切法（或定了调参）：记一条待办、带 `--single-task cut`（调参 `tuning`），`--question` 写那道切法题。下一轮的开头判断照它定「新开一轮只做这件事」，这件事做完前那一轮交不了（SKILL.md「只做一件事的一轮」）。他的切法本身存在页面上的切法记录里，不抄进待办。（K、C）
 - 做完了，或他改了主意，`todo rm` 拿掉；交还时说这一轮做了哪几条。（B）
 
 ## 你自己的
@@ -84,7 +85,8 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> cond <where>
 
 - `where`：改动落在 app 的哪里（`node.where 名`、`node`、`<node>.cut`）。条件只记 app 里现在有的；还没进 app 的候选不记成条件，要下一轮做的进待办。（B）
 - `--from`：这条条件由哪几条反馈、样本推出（各处的编号 `f-…` / `s-…`，不是 issue 名：写成 issue 名，下一轮读不出哪几处反馈已经有条件管着，等于没记）。（B）
-- 读定义的哪一句（E2）：照 pattern 定义的哪句写的，`--reads-pattern` 抄那句原文；照特征定义里的哪一条写的，`--reads-feature` 加 `--item`（段加编号，引口径再加「/ 口径 n」）、`--use`（`block` 这一条成立就不买，`require` 这一条成立才买）。几条就给几次，`--reads-feature`、`--item`、`--use` 按次序配对。特征、条目要在现在的定义里找得到；找不到的，先照 between-rounds.md 把那一条写进定义再记。
+- 读定义的哪一句（E2）：照 pattern 定义的哪句写的，`--reads-pattern` 抄那句原文；照特征定义里的哪一条写的，`--reads-feature` 加 `--item`（段加编号，引口径再加「/ 口径 n」）、`--use`（`block` 这一条成立就不买，`require` 这一条成立才买）。几条就给几次，`--reads-feature`、`--item`、`--use` 按次序配对。特征、条目要在现在的定义里找得到；找不到的，先照 between-rounds.md 把那一条写进定义再记。账本连同那一条现在的字记一个指纹。
+- **要重译**：条件出自的那句话后来变了——pattern 定义里那句改了或删了、特征定义里那一条的字改了或删了、读法那一行的字改了——摘要「要重译」一节逐条列出。照现在的字重译：app 跟着改的照常改，再用 `cond <where>`（或 `reading`）照现在的字重记一遍，这一条就不再列；那句删了、条件不该再有的，从 app 里去掉、`cond <where> --remove`。（E2、E）
 - `--segment`、`--lines`：条件读哪个 node 的段、从他哪几行推出（行号从 1 起）。条件读整个复合事件（`path2/GLOSSARY.md:62`）上的字段时一定要记：读的是哪一段只有这一项说得出。（E）
 - `--sources`：这条条件出自哪几个特征；`--cuts`：对着哪几份切法记录。
 - `--threshold`、`--by`：门槛和由哪几个样本定。新条件的初始门槛按他那句话的字面取，不按被挑刺那几天的实测值取；只差门槛的留给调参（红线 7）。（L）
@@ -126,7 +128,7 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> untag <反�
 | `not_worth` | 量过不值得加 |
 | `hindsight` | 当天看不出（事后才看得出） |
 | `accepted` | 他说过这种可以买 |
-| `redefined` | 他说这条不再作数（挂了它的不再算红；要他现在说着 `counts` 为 `no`） |
+| `redefined` | 他说这条不再作数（挂了它的不再算红；要他现在说着 `counts` 为 `no`，他撤回了就不作数） |
 | `unhandled` | 还没处理，含他选了「先放着」的、这一版改了但还在买的 |
 
 还在买的每一条都挂；不买了的去掉（`redefined` 除外：它说的是这条反馈本身，不随 app 变）。（G）
@@ -140,6 +142,8 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> rename <旧�
 ```
 
 旧名还在 app 里的不是改名（是拆分或另起一个），命令拒写，照 line-heads.md 第 13 节按日期判、判不出再问。（E）
+
+标注里的行首和切法记录是他的，存的仍是旧名，不改；读它们时照 line-heads.md 第 13 节按日期判落在哪个现在的 node 上。（C、E）
 
 ## 定格
 

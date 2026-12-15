@@ -223,6 +223,20 @@ def test_cut_answer_is_a_structured_todo_and_the_opening_follows_it(mp, tmp_path
     assert rc.pending_cuts(L.load(old).session) == ["t-1"]
 
 
+def test_digest_of_a_legacy_ledger_says_its_old_text_is_not_current(tmp_path):
+    """旧格式账本在摘要里只列转出的现在的值(条件没有新写的理由就写「没写」),旧流水文字不当现在的值,另起一句说明
+    待迁移那一组有几句、去哪看逐句去处;新格式账本没有这一句。"""
+    from path2_web.annotation import revision
+    old = {"conditions": [{"where": "bo.calm", "from": ["f-pc-1"],
+                           "state": "by_session 2026-12-11 门槛 0.7 待验证；两轮之间用户定：「放量要明显」"}]}
+    m = {"app": "a", "notes": {}, "problem": None, "session_problem": None, "session": old}
+    text = "\n".join(revision._digest_mapping(m))
+    assert "账本是旧格式" in text and "待迁移那一组（他的话）1 句" in text
+    assert "- `bo.calm` ← f-pc-1：（没写）" in text and "门槛 0.7" not in text
+    new = dict(m, session={"format": L.FORMAT})
+    assert "账本是旧格式" not in "\n".join(revision._digest_mapping(new))
+
+
 # ───────────────────────── 增删特征定义条目前找他以前的话 ─────────────────────────
 
 def test_four_checks_list_only_his_current_words_in_the_ledger(mp):

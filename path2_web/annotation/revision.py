@@ -1706,6 +1706,13 @@ def _digest_mapping(m: Optional[Mapping], read: Optional[Mapping] = None, patter
     if m["session_problem"] is not None:
         return lines + ["会话段读不到，账本当作空的；先修好再记账。", ""]
     session, tags, _, conds = _ledger(m["session"], read, pattern)
+    try:
+        conv = L.read_session(m["session"]).conversion
+    except L.LedgerError:
+        conv = None
+    if conv is not None:
+        lines.append(f"账本是旧格式：下面是转成新形状后现在的值，旧账本的流水文字不当现在的值；待迁移那一组（他的话）"
+                     f"{len(conv.to_migrate)} 句，逐句去处看 `ledger.py <pattern> convert`。")
     if conds:
         lines += [f"conditions（{len(conds)} 条）：",
                   *[f"- `{c['where']}` ← {'、'.join(c.get('from') or ()) or '（没写来源）'}：{_cond_text(c) or '（没写）'}"
