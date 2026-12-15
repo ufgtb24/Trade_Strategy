@@ -65,3 +65,10 @@ Blocked by: 09, 10, 11, 12, 13, 14, 15
 - 2026-12-14 12 合回时补（parallel-tickets，ticket-12）：起草题摆法 `questions.py place <P> --type draft --draft <yaml>`（YAML 与读回见 `references/between-rounds.md` 第 4 节），摆之前过规则二；写定义脚本只认他点了 `approve` 的题，演练在副本上替他点只为演练写入，不当他答过。注意：核「账本 …」出处的读法仍只认旧格式会话段（09 的同日 Comment），副本迁移成新格式后，引账本的出处会一律找不到被拦。§8.1 要起草的句子多半只住在账本里（11 月的对话记录按 D11 已清或将清），所以起草引账本时，摆题与写入都带 `--mapping <pattern>=<迁移前旧格式 mapping 的留底>`（题里不记 mapping，写入时要再给一次）；12 在真标注副本上核过：派发定义里 7 处「账本 …」出处，带旧格式 mapping 全部找得到。或等 09 改读现在的值。D16 旧批次：12 认出三批（`evidence/12/compat.md` 第 4 节），演练时在副本的配置里配 `drafted_legacy` 核读出与改了什么单列。
 - 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：演练时旧轮次文件没有 `backlog` 键：第一轮新定格的积压数里「上一轮」那几样照常数，比不了的记 null、不算连着涨；旧轮次只有日期没有时刻，比先后按天、同一天往多报（`backlog.py` 模块说明「比先后」）。
 - 2026-12-14 10 合回时补（parallel-tickets，ticket-10）：第 6 步（16 句重新出成说明或题）用 `scripts/remarks.py check` / `write`。`evidence/10/slv5-rewrite-drafts.json` 是 SL-V5 重写代理照试走的处理原样翻的 18 条输入（处理没改、他没确认，不能照搬）；现判法下 12 条写、6 条成题（`evidence/10/slv5-decisions.md`），演练时可对照。
+- 2026-12-14 13 合回时补（parallel-tickets，ticket-13）：
+  - 账本一处的值多了可带的 `features`（会话判的挂在哪几个特征下）。迁移搬一处的值时，原话和对象都认不出说的是哪个特征、而迁移时判了挂哪的，带上它（`ledger.say(features=)`）。
+  - 旧账本的「待迁移」那一组，在迁移落盘之前不在 `attach.py` 的比较范围里（它只读现在的值）。
+  - SL-V10 取证时假设了几句旧话的住处（`evidence/13/sl-v10.md`）：
+    - 阶跃六条与「高位派发」退出机制进 pattern 定义；
+    - 11-16 同意的价格版，是一道题的作答（选项原文），加上条件 `plateau.no_overhead` 的理由。
+    - 迁移若放到别处，「上方有前高」「GOVX 切法」两组的比较范围要按实际住处重核一遍。

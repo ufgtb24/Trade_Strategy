@@ -66,3 +66,8 @@ Blocked by: 08
   - 条件（`by_session.conditions` 每条一个现在的值）里还没有「出处那句改了、要重译」的标记，本票加。
   - `references/ledger.md` 的「他说的：一处的值」「条件」「原因标签」「node 改名」几节是 08 写的现状，本票改判断时跟着改。
 - 2026-12-14 12 合回时补（parallel-tickets，ticket-12）：「哪句已写进定义」不用存进账本：会话代写的批次在标注里带标记（store「会话代写的批次」），状态 `drafted`、`authorship.line_authors`、改了什么的 kind `drafted` 项就能回答；「第三次增删条目」也改数带标记的批次（`write_feature_definition.py` 报）。核「账本 …」出处的两处仍只读旧格式会话段：`draft.ledger_rows`（原 `write_feature_definition._ledger`）与 `feature_write._ledger_quotes`；新格式账本上读成空，这种出处一律找不到、拦下。改读现在的值时一并改（23 迁移后起草要用，见 23 的同日 Comment）。
+- 2026-12-14 13 合回时补（parallel-tickets，ticket-13）：§2.7 末条「增删特征定义条目前找他以前提到这个特征的话：在三个住处现在的话里找」可直接用 `path2_web/annotation/attach.py`。
+  - `entries(state, pattern, session=…, values=ledger.now(…), questions=…)` 列出当下有效的全部句子：定义、他在页面上写的、账本里他说的与待办，各带挂在哪个特征下。
+  - `in_scope(…, [特征编号])` 取点名那个特征的；四项核对 ② 改读它即可。
+  - `feature_checks._records` 已改名为公开的 `user_texts`。
+  - 账本一处的值多了可带的 `features`（会话判的挂哪）。
