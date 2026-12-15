@@ -44,7 +44,8 @@
 
 公开的东西
 ----------
-- named(body, features, ...):一句话点名的特征(Named,同名的并成一个);
+- named(body, features, ...):一句话点名的特征(Named,同名的并成一个);same_name(features, fid):会话判了挂在某个
+  特征下时,和它同名的几条;
 - entries(state, pattern, ...):这个 pattern 当下有效的全部句子(Entry);
 - in_scope(entries, fids):挂在这几个特征下的句子(两处都在内);pattern_scope(entries):pattern 定义全部各行加没挂
   特征的那些;
@@ -58,9 +59,10 @@ import bisect
 from dataclasses import dataclass
 from typing import Mapping, Optional, Sequence
 
-from path2_web.annotation import store
+from path2_web.annotation.backlog import covers
 from path2_web.annotation.feature_checks import user_texts
 from path2_web.annotation.feature_definition import parse_definition
+from path2_web.annotation.ledger import PLACE_FEATURES, parse_place
 from path2_web.annotation.mentions import Body, mentions
 
 # 句子的住处(Entry.home)
@@ -98,7 +100,7 @@ class Entry:
 
 
 # ───────────────────────── 一句话点名了谁 ─────────────────────────
-def _names(body: Body, features: Sequence[Mapping], *, kind: Optional[str] = None, owner: Optional[str] = None,
+def _counted(body: Body, features: Sequence[Mapping], *, kind: Optional[str] = None, owner: Optional[str] = None,
            history: Optional[Mapping] = None, exits: Sequence = ()) -> list:
     """body 里算数的各处引用(mentions;退出的、没接上的不算),按位置。"""
     return [m for m in mentions(body, kind, features, owner=owner, history=history, exits=exits) if m.counted]
@@ -111,11 +113,17 @@ def named(body: Body, features: Sequence[Mapping], *, kind: Optional[str] = None
     同 mentions.mentions。"""
     by_name = {f["id"]: (f.get("name") or "").strip() for f in features}
     out: dict = {}
-    for m in _names(body, features, kind=kind, history=history, exits=exits):
+    for m in _counted(body, features, kind=kind, history=history, exits=exits):
         got = out.setdefault(m.fids, [])
         if m.text not in got:
             got.append(m.text)
     return [Named(fids, by_name.get(fids[0], ""), tuple(words)) for fids, words in out.items()]
+
+
+def same_name(features: Sequence[Mapping], fid: str) -> tuple:
+    """和 fid 同名的几条特征(含它自己,按特征清单的次序):会话判了挂在它下,比的时候同名的几条并在一处。"""
+    name = next(((f.get("name") or "").strip() for f in features if f["id"] == fid), None)
+    return tuple(f["id"] for f in features if (f.get("name") or "").strip() == name) or (fid,)
 
 
 def survivors(name_history: Optional[Mapping]) -> dict:
@@ -125,16 +133,17 @@ def survivors(name_history: Optional[Mapping]) -> dict:
 
 # ───────────────────────── 存着的句子 ─────────────────────────
 class _Ctx:
-    """entries 一次计算里共用的:特征清单、名字历史、已删特征的去向,和每条反馈原话点名的特征。"""
+    """entries 一次计算里共用的:特征清单、名字历史、已删特征的去向(gone:编号 → 并进了谁,survivors 的结果),和
+    每条用户记录原话点名的特征。"""
 
     def __init__(self, features: Sequence[Mapping], history: Optional[Mapping], gone: Mapping):
         self.features, self.history, self.gone = features, history, gone
         self.known = {f["id"] for f in features}
         self.record_fids: dict = {}          # 记录编号 → 它原话点名的特征(各行并起来)
         self.line_fids: dict = {}            # <记录编号>/<行号> → 那一行点名的特征
-        self.ranges: dict = {}               # 反馈编号 → (股票, 起, 止)
+        self.ranges: dict = {}               # 反馈编号 → {symbol, start, end}(backlog.covers 要的样子)
 
-    def fix(self, fids) -> tuple:
+    def resolve(self, fids) -> tuple:
         """换掉已删的(并进了谁就换成谁;认不出去向的丢掉),去重、保持先后。"""
         out = []
         for fid in fids:
@@ -145,7 +154,7 @@ class _Ctx:
 
     def text_fids(self, *texts: Optional[str]) -> tuple:
         """几段会话写的字或抄下的他的原话(纯文字)点名的特征。"""
-        return tuple(fid for t in texts if t for m in _names(t, self.features) for fid in m.fids)
+        return tuple(fid for t in texts if t for m in _counted(t, self.features) for fid in m.fids)
 
 
 def _one_line(text: Optional[str]) -> str:
@@ -165,9 +174,9 @@ def _feature_entries(ctx: _Ctx, f: Mapping) -> list:
     d = parse_definition(text)
 
     def entry(part: str, words: str, sources=(), added=()) -> Entry:
-        others = tuple(x for m in _names(words, ctx.features, kind="feature_definition", owner=fid)
+        others = tuple(x for m in _counted(words, ctx.features, kind="feature_definition", owner=fid)
                        for x in m.fids)
-        return Entry(FEATURE_DEF, f"「{name}」{part}", words, ctx.fix((fid, *others)), _attrs(sources, added), fid)
+        return Entry(FEATURE_DEF, f"「{name}」{part}", words, ctx.resolve((fid, *others)), _attrs(sources, added), fid)
 
     if not d.structured:
         return [entry(f"第 {k} 行", s) for k, s in enumerate(text.split("\n"), 1) if s.strip()]
@@ -186,14 +195,14 @@ def _line_entries(ctx: _Ctx, rec, m: Mapping, owner: Optional[str]) -> list:
     text = m["text"]
     starts = [0] + [i + 1 for i, ch in enumerate(text) if ch == "\n"]
     per_line: dict = {}
-    for x in _names(m["body"], ctx.features, kind=rec.kind, owner=owner, history=ctx.history, exits=m["exits"]):
+    for x in _counted(m["body"], ctx.features, kind=rec.kind, owner=owner, history=ctx.history, exits=m["exits"]):
         per_line.setdefault(bisect.bisect_right(starts, x.s), []).extend(x.fids)
     out = []
     rows = text.split("\n")
     for k, row in enumerate(rows, 1):
         if not row.strip():
             continue
-        fids = ctx.fix(per_line.get(k, ()))
+        fids = ctx.resolve(per_line.get(k, ()))
         if rec.kind == "pattern_definition":
             out.append(Entry(PATTERN_DEF, f"pattern 定义第 {k} 行", row, fids))
             continue
@@ -201,21 +210,21 @@ def _line_entries(ctx: _Ctx, rec, m: Mapping, owner: Optional[str]) -> list:
         where = f"{rec.symbol} {rec.start}" + (f"～{rec.end}" if rec.end and rec.end != rec.start else "")
         out.append(Entry(PAGE, f"{what} {rec.rid}（{where}）第 {k} 行", row, fids))
         ctx.line_fids[f"{rec.rid}/{k}"] = fids
-        ctx.record_fids[rec.rid] = ctx.fix((*ctx.record_fids.get(rec.rid, ()), *fids))
+        ctx.record_fids[rec.rid] = ctx.resolve((*ctx.record_fids.get(rec.rid, ()), *fids))
     if rec.kind == "feedback":
-        ctx.ranges[rec.rid] = (rec.symbol, rec.start, rec.end)
+        ctx.ranges[rec.rid] = {"symbol": rec.symbol, "start": rec.start, "end": rec.end}
     return out
 
 
 def _object_fids(ctx: _Ctx, key: str, questions: Mapping) -> tuple:
     """一处的值的对象说到的特征:反馈 → 那条反馈原话点名的;escalation <特征编号> → 那个特征;answer <题号> → 那道题
     点名的。"""
-    kind, *target = key.split(" ")
-    obj = target[0].split("/")[0] if target else ""
-    if obj.startswith("f-"):
+    kind, target = parse_place(key)
+    obj = target[0].split("/")[0]
+    if kind in ("days", "segment", "counts") or (kind == "escalation" and obj in ctx.record_fids):
         return ctx.record_fids.get(obj, ())
-    if kind == "escalation" and obj.startswith("w-"):
-        return (obj,)
+    if kind == "escalation":
+        return (obj,)                     # 组名是特征编号的(对一个特征的升级题);别的组名 resolve 时丢掉
     if kind == "answer" and obj in questions:
         return _question_fids(ctx, questions[obj])
     return ()
@@ -224,10 +233,8 @@ def _object_fids(ctx: _Ctx, key: str, questions: Mapping) -> tuple:
 def _question_fids(ctx: _Ctx, q: Mapping) -> tuple:
     """一道题挂在哪:题面点名的,与题贴着的图落在哪条反馈的起止里、那条反馈点名的。"""
     fids = ctx.text_fids(q.get("topic"), q.get("text"), q.get("about"), *(q.get("options") or ()))
-    covered = tuple(fid for rid, (sym, start, end) in ctx.ranges.items()
-                    if q.get("symbol") == sym and start <= (q.get("date") or "") <= end
-                    for fid in ctx.record_fids.get(rid, ()))
-    return ctx.fix((*fids, *covered))
+    covered = tuple(fid for rid, fb in ctx.ranges.items() if covers(fb, q) for fid in ctx.record_fids.get(rid, ()))
+    return ctx.resolve((*fids, *covered))
 
 
 def _said_entries(ctx: _Ctx, values: Mapping, places: Mapping, questions: Mapping) -> list:
@@ -236,13 +243,12 @@ def _said_entries(ctx: _Ctx, values: Mapping, places: Mapping, questions: Mappin
     from path2_web.annotation.questions import option_text
     out = []
     for key, v in sorted(values.items()):
-        stored = places.get(key) or {}
-        mine = stored.get("features", ()) if v.source == "ledger" else ()
-        fids = ctx.fix((*mine, *ctx.text_fids(v.quote), *_object_fids(ctx, key, questions)))
+        recorded = (places.get(key) or {}).get(PLACE_FEATURES, ()) if v.source == "ledger" else ()
+        fids = ctx.resolve((*recorded, *ctx.text_fids(v.quote), *_object_fids(ctx, key, questions)))
         where = "页面上" if v.source == "page" else "对话里"
         note = f"= {v.value}（{where} {v.at or '时刻不明'}）"
-        kind, *target = key.split(" ")
-        q = questions.get(target[0]) if kind == "answer" and target else None
+        kind, target = parse_place(key)
+        q = questions.get(target[0]) if kind == "answer" else None
         if q is not None:
             picked = option_text(q, v.value)
             note += (f"；选了「{picked}」" if picked else "") + f"；题：{_one_line(q.get('topic') or q.get('about'))}"
@@ -251,19 +257,22 @@ def _said_entries(ctx: _Ctx, values: Mapping, places: Mapping, questions: Mappin
 
 
 def _todo_entries(ctx: _Ctx, todos: Sequence[Mapping]) -> list:
+    """待办各一条:原话是它的字,做什么、什么时候做进附注;挂在原话、做什么点名的与它管的那几条反馈点名的特征下。"""
     out = []
     for t in todos:
         linked = tuple(x for rid in t.get("feedback") or () for x in ctx.record_fids.get(rid, ()))
-        fids = ctx.fix((*ctx.text_fids(t.get("quote"), t.get("what")), *linked))
+        fids = ctx.resolve((*ctx.text_fids(t.get("quote"), t.get("what")), *linked))
         out.append(Entry(TODO, t["id"], t.get("quote") or "", fids, f"做：{t['what']}；什么时候：{t['when']}"))
     return out
 
 
 def _skill_entries(ctx: _Ctx, by_session: Mapping) -> list:
+    """skill 自己的(账本 by_session):条件、读法、判的逐天各一条,挂法见模块说明「存着的句子各挂在哪」最后一项。
+    条件的字是理由,读哪一句、由哪几条推出进附注。"""
     out = []
     for where, c in sorted((by_session.get("conditions") or {}).items()):
         reads = [r for r in c.get("reads") or () if "feature" in r]
-        fids = ctx.fix((*(c.get("sources") or ()), *(r["feature"] for r in reads),
+        fids = ctx.resolve((*(c.get("sources") or ()), *(r["feature"] for r in reads),
                         *ctx.text_fids(c.get("why"), *(r.get("pattern") for r in c.get("reads") or ())),
                         *(x for rid in c.get("from") or () for x in ctx.record_fids.get(rid, ()))))
         said = "；".join([*(f"读 pattern 定义「{r['pattern']}」" for r in c.get("reads") or () if "pattern" in r),
@@ -271,7 +280,7 @@ def _skill_entries(ctx: _Ctx, by_session: Mapping) -> list:
                           *([f"由 {'、'.join(c['from'])} 推出"] if c.get("from") else [])])
         out.append(Entry(SKILL, f"条件 {where}", c.get("why") or "", fids, said))
     for addr, r in sorted((by_session.get("readings") or {}).items()):
-        fids = ctx.fix((*ctx.line_fids.get(addr, ()), *ctx.text_fids(r.get("text"))))
+        fids = ctx.resolve((*ctx.line_fids.get(addr, ()), *ctx.text_fids(r.get("text"))))
         out.append(Entry(SKILL, f"读法 {addr}", r.get("text") or "", fids))
     for rid, days in sorted((by_session.get("days") or {}).items()):
         for day, v in sorted(days.items()):
@@ -295,7 +304,7 @@ def entries(state: Mapping, pattern: str, *, session: Optional[Mapping] = None, 
     out += [e for rec, m, owner in user_texts(state, pattern) if rec.kind != "feature_definition"
             for e in _line_entries(ctx, rec, m, owner)]
     session = session or {}
-    user, mine = session.get("user") or {}, session.get("by_session") or {}
+    user, skill_side = session.get("user") or {}, session.get("by_session") or {}
     if values is None:
         from path2_web.annotation.ledger import now
         values = now(session)
@@ -306,7 +315,7 @@ def entries(state: Mapping, pattern: str, *, session: Optional[Mapping] = None, 
                                                         if x)),
                   _question_fids(ctx, q), "选项：" + " / ".join(q.get("options") or ()) if q.get("options") else "")
             for q in questions if f"answer {q['id']}" not in values]
-    out += _skill_entries(ctx, mine)
+    out += _skill_entries(ctx, skill_side)
     return sorted(out, key=lambda e: HOMES.index(e.home))
 
 

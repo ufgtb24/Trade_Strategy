@@ -29,25 +29,29 @@ from pathlib import Path
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与 references/sentence-landing.md"
 
-# 每个特征下的句子按住处分几小节:(住处, 只要它自己的定义 True / 只要别的特征的 False / 不分 None, 小节名)
-_SECTIONS = (
-    ("feature_definition", True, "它的定义"),
-    ("pattern_definition", None, "pattern 定义里点名它的"),
-    ("feature_definition", False, "别的特征的定义里写到它的"),
-    ("page", None, "他在页面上写的"),
-    ("said", None, "账本里他说的（一处现在的值，和页面上的作答取晚的）"),
-    ("todo", None, "待办（盖不盖不按特征判，列出来只为你看得见）"),
-    ("question", None, "还摆着、没答的题"),
-    ("skill", None, "skill 自己的（不是他的话：他纠正的是这些，就换掉它，不记成他改口）"),
-)
-_PATTERN_SECTIONS = (
-    ("pattern_definition", "pattern 定义（全部各行）"),
-    ("page", "他在页面上写的、没点名任何特征的"),
-    ("said", "账本里他说的、没挂任何特征的"),
-    ("todo", "待办、没点名任何特征的（盖不盖不按特征判）"),
-    ("question", "还摆着、没答、没点名任何特征的题"),
-    ("skill", "skill 自己的、没挂任何特征的（不是他的话）"),
-)
+
+def _sections(A) -> tuple:
+    """每个特征下的句子按住处分几小节 (住处, 只要它自己的定义 True / 只要别的特征的 False / 不分 None, 小节名),
+    和挂 pattern 时的几小节 (住处, 小节名)。A 是 path2_web.annotation.attach。"""
+    per_feature = (
+        (A.FEATURE_DEF, True, "它的定义"),
+        (A.PATTERN_DEF, None, "pattern 定义里点名它的"),
+        (A.FEATURE_DEF, False, "别的特征的定义里写到它的"),
+        (A.PAGE, None, "他在页面上写的"),
+        (A.SAID, None, "账本里他说的（一处现在的值，和页面上的作答取晚的）"),
+        (A.TODO, None, "待办（盖不盖不按特征判，列出来只为你看得见）"),
+        (A.QUESTION, None, "还摆着、没答的题"),
+        (A.SKILL, None, "skill 自己的（不是他的话：他纠正的是这些，就换掉它，不记成他改口）"),
+    )
+    per_pattern = (
+        (A.PATTERN_DEF, "pattern 定义（全部各行）"),
+        (A.PAGE, "他在页面上写的、没点名任何特征的"),
+        (A.SAID, "账本里他说的、没挂任何特征的"),
+        (A.TODO, "待办、没点名任何特征的（盖不盖不按特征判）"),
+        (A.QUESTION, "还摆着、没答、没点名任何特征的题"),
+        (A.SKILL, "skill 自己的、没挂任何特征的（不是他的话）"),
+    )
+    return per_feature, per_pattern
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -119,7 +123,7 @@ def _feature_block(out: list, title: str, fids: tuple, items: list, pattern: str
     if not scope:
         out += ["", "这个特征下还没有句子。"]
         return
-    for home, own, name in _SECTIONS:
+    for home, own, name in _sections(A)[0]:
         rows = [e for e in scope if e.home == home and (own is None or (e.owner in fids) == own)]
         if rows:
             out += ["", f"### {name}", "", *(_brief(e) for e in rows)]
@@ -129,7 +133,7 @@ def _pattern_block(out: list, pattern: str, items: list) -> None:
     from path2_web.annotation import attach as A
     scope = A.pattern_scope(items)
     out += ["", f"## 挂 pattern「{pattern}」", "", "比的时候下面全部都比。"]
-    for home, name in _PATTERN_SECTIONS:
+    for home, name in _sections(A)[1]:
         rows = [e for e in scope if e.home == home]
         if rows:
             out += ["", f"### {name}", "", *(_brief(e) for e in rows)]
@@ -150,7 +154,7 @@ def _place_block(out: list, keys: list, values: dict, by_session: dict) -> None:
                 out.append(f"  - skill 判的：{mine.get('value')}" + (f"（{mine['why']}）" if mine.get("why") else ""))
 
 
-def _misjudged(a, rounds) -> list:
+def _misjudged(rounds) -> list:
     """毛病记录里「误盖」那一类的编号(不是毛病的不算)。"""
     from path2_web.annotation import attach as A
     from path2_web.annotation import tool_bugs as T
@@ -186,7 +190,7 @@ def run(a, cfg: dict | None = None) -> str:
     body, kind, exits, shown = _sentence(a, state)
     found = A.named(body, features, kind=kind, history=hist["by_name"], exits=exits)
     out = [f"# 这句话挂在哪、和哪些句子比（pattern {a.pattern}）", "", f"原话：{' '.join(shown.split())}"]
-    bugs = _misjudged(a, rounds)
+    bugs = _misjudged(rounds)
     if bugs:
         out += ["", f"**你误盖过一次**（毛病记录 {'、'.join(bugs)}）：凡这句话碰到下面列出的已有的话，一律出 "
                     "`supersession` 题问他，不自己判改口还是补充。"]
@@ -209,8 +213,7 @@ def run(a, cfg: dict | None = None) -> str:
             f = find_feature(key, features)
         except LedgerError as e:
             raise ValueError(str(e)) from None
-        same = tuple(x["id"] for x in features if (x.get("name") or "").strip() == (f.get("name") or "").strip())
-        _feature_block(out, f"你判的：挂在「{f.get('name')}」下", same, items, a.pattern)
+        _feature_block(out, f"你判的：挂在「{f.get('name')}」下", A.same_name(features, f["id"]), items, a.pattern)
     if a.as_pattern:
         _pattern_block(out, a.pattern, items)
     if a.place:

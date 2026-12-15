@@ -104,6 +104,7 @@ def test_same_name_features_join_one_group():
     assert [n.fids for n in named] == [("w-pc-3", "w-upc-9")]
     scope = A.in_scope(A.entries(_state(features=feats), "new_step"), named[0].fids)
     assert "「派发」第 1 行" in _ids(scope) and "「派发」释义" in _ids(scope)
+    assert A.same_name(feats, "w-upc-9") == ("w-pc-3", "w-upc-9")      # 会话判挂在其中一条下,同样并在一处
 
 
 def _adir(tmp_path) -> dict:

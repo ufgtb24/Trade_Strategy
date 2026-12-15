@@ -179,7 +179,6 @@ _MARK = re.compile(r"[0-9a-f]{6}")
 _ROUND = re.compile(r"\d{4}-\d{2}-\d{2}-\d+")
 
 # 一处的值:种类 → (对象的几段各是什么, 值的说明, 另带的几项)
-PLACE_FEATURES = "features"                         # 一处的值都可带:会话判的这句话挂在哪几个特征下(模块说明)
 PLACE_KINDS = {
     "days": (("反馈编号", "日期"), "upheld / cleared", ()),
     "cut": (("股票", "node", "日期"), "<起>~<止>(日期,可只写一头)", ()),
@@ -188,6 +187,7 @@ PLACE_KINDS = {
     "escalation": (("组名",), "accept / hindsight / retranslate / mark", ("charts",)),
     "answer": (("题号",), "那道题的选项", ("scope", "other")),
 }
+PLACE_FEATURES = "features"                         # 一处的值都可带:会话判的这句话挂在哪几个特征下(模块说明)
 
 
 # ───────────────────────── 小工具 ─────────────────────────
