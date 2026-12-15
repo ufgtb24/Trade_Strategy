@@ -130,9 +130,10 @@ from path2_web.annotation import match, skill_days, store, tool_bugs, verbatim
 from path2_web.annotation import move_out as MO
 from path2_web.annotation import questions as Q
 from path2_web.annotation import remarks as RA
-from path2_web.annotation.round_checks import only_round, round_key
+from path2_web.annotation.round_checks import round_key
 from path2_web.annotation.store import read_annotations
 
+SINGLE_TASKS = ("cut", "tuning")             # 只做一件事的一轮做的那件事:只改切法 / 只调参(定格时记进 backlog.single_task)
 ESCALATE_AFTER = 2          # D8:连着几轮改了还在买就问他差在哪(待验证 · 检查)
 OVERDUE_ROUNDS = 2          # D10:待办过期几轮记成毛病(待验证 · 检查)
 RISING_ROUNDS = 2           # D9:一个数连着几轮涨记成毛病(待验证 · 检查)
@@ -178,9 +179,8 @@ class Round:
 
     @property
     def only_round(self) -> bool:
-        """这一轮是只做一件事的一轮:定格时记了 backlog.single_task,或处理清单写了 @only(round_checks.only_round,
-        旧流程的记法;清单没写、读不出都当不是)。"""
-        return bool(self.backlog.get("single_task")) or only_round(self.path)
+        """这一轮是只做一件事的一轮:定格时记了 backlog.single_task。"""
+        return bool(self.backlog.get("single_task"))
 
 
 def rounds_until(round_path: Path, pattern: str, current: Optional[dict] = None) -> list[Round]:
