@@ -19,7 +19,8 @@
   原话在他打的字里找,报错在工具输出里找),还要写明让他多花了什么(cost);找到的位置随条目存下,以后不重核
   (对话记录会被清理)。防:凭空反思出泛泛的建议、修一次加一条规则。
 - counted:开轮的脚本数出来的(spec §4.5、§4.6;path2_web/annotation/backlog.py)——每轮开头数的积压数连着两轮涨、
-  待办过期两轮还没做。带一个键(place,如「new_step 计数 open_questions」「new_step 待办 t-3」:同一件事还没修完时
+  待办过期两轮还没做;以及开轮时的开头说明查出修的模块写给他的那句带内部词(tool_fixes.brief,键「开头说明里的一句
+  <毛病编号>」)。带一个键(place,如「new_step 计数 open_questions」「new_step 待办 t-3」:同一件事还没修完时
   不重记)和脚本写的说明(quotes 里 kind 为 error 的一段:几轮各是多少、哪条待办等了几轮),不核原话。还没更新代码
   的那台机器读到它报「来源不在……」,这一条读不出、其余照读。
 
@@ -40,7 +41,7 @@
   免得补起修的运行时一次次去碰它。
 - 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
   ids_in_message 解析);一台机器认不认生效,看它自己的工作分支上有没有这样的提交、且没被 `git revert` 撤掉
-  (effective_ids)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
+  (effective_ids;按提交给出的是 live_fix_commits)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
 
 写与读
 - 编号 = 机器名-UTC 时刻(到毫秒)。新条目先写隐藏的临时文件,再硬链接成正式名;正式名已存在就换下一毫秒,
@@ -285,11 +286,20 @@ def effective_ids(repo: Path, branch: str = "HEAD") -> set[str]:
     """branch 上生效的毛病编号:分支上能走到的提交里,说明带 trailer_line 那一行、本身不是反向提交、也没被
     (没再被撤掉的)`git revert` 撤掉的那些提交所修的毛病。撤回要对修它的那个提交做 `git revert`(说明里留着
     「This reverts commit <完整提交号>」);撤掉整个合并提交认不出来。git 出错 → RuntimeError。"""
-    r = subprocess.run(["git", "-C", str(repo), "log", branch, "--fixed-strings", f"--grep={TRAILER_KEY}:",
+    return {i for ids in live_fix_commits(repo, [branch]).values() for i in ids}
+
+
+def live_fix_commits(repo: Path, refs: Iterable[str]) -> dict[str, list[str]]:
+    """refs 上能走到的、还算数的修改提交 {完整提交号: 它修的毛病编号}(认法见 effective_ids)。合、撤要按提交做时用它
+    (path2_web/annotation/tool_fixes.py)。refs 为空 → {};git 出错 → RuntimeError。"""
+    refs = list(refs)
+    if not refs:
+        return {}
+    r = subprocess.run(["git", "-C", str(repo), "log", *refs, "--fixed-strings", f"--grep={TRAILER_KEY}:",
                         "--grep=This reverts commit", "--format=%H%x1f%B%x1e"],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError(f"git log {branch} 出错:{r.stderr.strip()}")
+        raise RuntimeError(f"git log {' '.join(refs)} 出错:{r.stderr.strip()}")
     fixes: dict[str, list[str]] = {}
     reverted_by: dict[str, list[str]] = {}
     for chunk in r.stdout.split("\x1e"):
@@ -308,7 +318,7 @@ def effective_ids(repo: Path, branch: str = "HEAD") -> set[str]:
         if sha not in memo:
             memo[sha] = any(not undone(r) for r in reverted_by.get(sha, ()))
         return memo[sha]
-    return {i for sha, ids in fixes.items() if not undone(sha) for i in ids}
+    return {sha: ids for sha, ids in fixes.items() if not undone(sha)}
 
 
 def checked_out_branch(repo: Path) -> str:

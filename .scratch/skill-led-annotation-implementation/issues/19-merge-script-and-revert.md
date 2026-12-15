@@ -1,7 +1,7 @@
 # 合并脚本与撤回：他回「好」才生效，单条不要、单条撤回
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-14 parallel-tickets ticket-19 @ worktree impl/19-merge-script-and-revert
 Blocked by: 02, 03, 06, 10
 
@@ -38,16 +38,89 @@ Blocked by: 02, 03, 06, 10
 
 ## Acceptance criteria
 
-- [ ] 临时 git 仓库：三条修、他说一条不要 → 合进两条；要碰的文件在工作区里有没提交的改动 → 不合并、报出是哪些文件；撤一条 → 只那一条的改动消失；开着的轮时拒合、拒撤。
-- [ ] 开头说明：给定几条记录，生成的白话里每条都有着落，内部词查不到，第三档的变成题，批次清单变了的那一批单列。
-- [ ] 无人审：全部可机检。
+- [x] 临时 git 仓库：三条修、他说一条不要 → 合进两条；要碰的文件在工作区里有没提交的改动 → 不合并、报出是哪些文件；撤一条 → 只那一条的改动消失；开着的轮时拒合、拒撤。
+- [x] 开头说明：给定几条记录，生成的白话里每条都有着落，内部词查不到，第三档的变成题，批次清单变了的那一批单列。
+- [x] 无人审：全部可机检。
 
 ## Validation responsibility
 
 - 无。
+
+## 完成记录
+
+合回提交 `bdb46a69`（本票分支尖 `9364b03f`）。全量与页面测试挑选在 `1e6e1251` 上跑（调度分支 `af1f0c4b` 已合进来）；之后到分支尖只多了 `evidence/19/` 下的证据。证据在 `evidence/19/`：`tests.md`（验收与测试的对应、全量、页面测试挑选）、`compat.md` 与它用的 `compat.py`（两台机器兼容）、`review-standards.md` / `review-spec.md`（两轴审查原文）。
+
+**做了什么**
+
+- `path2_web/annotation/tool_fixes.py`（模块说明写全了认法、拒法、说明的写法、说明记录的格式）：
+  - 开头说明 `brief`：读毛病记录里修的模块写的那句话与档，拼成给他看的一小段——他上次指出的、上一轮挪到下一轮的、开轮时数出来的各一行；会动他已有东西的单列；代理找的直接修合成「另修了 N 处内部问题」；第三档成题（做 / 先不做，推荐做）；没修好、查下来不是毛病的一句带过；批次清单变了的那一批单列（说成「哪台机器、几点存的」，删不删由他）；还没修完的一句「上次记的 N 条还在修」。整段过内部词检查，毛病编号与说明编号只出现在给会话看的对照里。存一份说明记录（`_tool_bugs/<机器名>-<时刻>.brief`），记下给他看过什么。
+  - 他回话后 `apply`：只合说明里列过、仍是 fixed、还没生效、他没说不要的；按毛病编号 `git cherry-pick -x` 进主目录当前检出的分支，照修的先后合；合之前查开着的轮、检出的分支没变、没有做到一半的 git 操作、暂存区空、要碰的文件干净，不过就一个也不动；一条合不进来只退回这一条（`--abort` 加 `reset --keep`，不 stash、不 `reset --hard`），记成 unfixable 交回修的模块；合完用 `effective_ids` 核生效集合恰好多了这几条；没答的第三档摆成答题那一块里的 `fix` 题。
+  - `revert`：撤「declined 而生效着」的（他说不对的），对合进来的那个提交 `git revert --no-edit`，后合的先撤；同样的拒法与退回；撤完核生效集合。
+  - `decline`（这条不要 / 这条不对，都记 declined、带原话）、`answer`（他在对话里答第三档：做 → recorded，先不做 → declined）、`settle_answers`（他在页面上答的第三档题照答的记）、`status_line`（续跑用的一行事实）、`open_rounds`（开着的轮）、`fetch` / `source_refs`（修的分支在远端时先取）。
+- `tool_bugs.live_fix_commits`：按提交给出还算数的修改提交，`effective_ids` 改由它求出（认法不变，03 的 27 条测试照旧通过）。
+- `internal_words`：多认一种编号「毛病或说明编号」（`<机器名>-<UTC 时刻到毫秒>`，不带批次序号）。
+- 命令 `.claude/skills/annotation-round/scripts/tool_fixes.py`：`brief`、`decline`、`answer`、`apply`、`revert`、`status`。
+- skill 文字：SKILL.md 第 2 步第 1 条（先撤、出说明、他回「好」后 apply）、说明索引里 between-rounds 那一行、删「还没做出来的」里 19 那一行；`references/between-rounds.md` 第 8 节写全细则。
+
+**验收**
+
+1. 临时 git 仓库（`tests/path2_web/test_annotation_tool_fixes.py`，对应见 `tests.md`）：三条修、他说一条不要 → 合进两条；要碰的文件有没提交的改动 → 不合、报出文件；撤一条 → 只那一条的改动消失；开着的轮时拒合、拒撤。另测了暂存区、换分支、分离头指针、冲突只退回那一条、一轮的产物合撤之后逐字节还在、几条改同一份文字相邻行时合与撤的先后、同一条两个提交、一个提交两个编号、修的分支只在远端。通过。
+2. 开头说明：给定各种记录，生成的白话里每条都有着落、内部词查不到、毛病编号与批次名不在正文、第三档成题、批次清单变了的那一批单列。通过。**批次清单变了的那一批只到函数层面**：`brief` 收一个显式的 `tainted` 参数，命令行还没有入口，要等 17 定下它记在哪、接进命令（见 17 的 Comment；17 现在被 Q02 挡着）。
+3. 无人审：全部可机检。
+
+**测试**
+
+- 全量（`1e6e1251`）：`collected=2888 ran=2888 complete=true`，`final: known=5 ok=212`；5 个 known 单元都是清单里早登记的旧失败。
+- 页面测试挑选（`1e6e1251`，改到 `path2_web/` 挑中全部）：挑中全部 60 个单元，`final: known=1 ok=59`，known 是清单里已登记的 `e2e-miss-detection-walkthrough`（缺共用数据）。
+- 没有未跑的测试。
+
+**cc 定的（detail，待验证 · 检查）**
+
+- D22 分支名照候选 `annotation-tool-fixes`，远端 `origin`；取远端超时 60 秒，取不到只看本机的。
+- D23：合 = 按毛病编号 `cherry-pick -x`（保留原说明里的 `Tool-Bug:` 行，effective_ids 认得出）；撤 = 对合进来的那个提交 `git revert --no-edit`。
+- 「这条不要」「这条不对」都记 declined（D20 是接口，不加状态）：declined 没生效 = 他说不要，declined 生效着 = 等撤。
+- 开着的轮：任一 pattern 有 round 文件、同名 `.handback.md` 与 `.report.md` 都没有。16 确认提前结束的一轮也存 `.handback.md`。
+- 第三档的题：选项固定「做 / 先不做」、推荐做、rank 5（排在 app 的题后面）。D20 没有字段让修的模块推荐「先不做」，登记给 20。
+- 说过一次不再说：他回过话（跑过 apply）的说明里列过的没修好 / 不是毛病（同一状态）、批次清单变了的那几批，之后不再说；被挡的那次运行的提交之后一直不合。
+- 「还在修」N = 没修完的条目里这次没单说的，加正在跑的修的运行里刚修好的；措辞「上次记的（另外）N 条还在修，修好了下次开轮再说」。
+- 批次说成「<机器名> 上 MM-DD HH:MM 存的」，用本机时区。
+- D7 从短：没设硬上限，说明按段落列，每条一行。
+
+**改了的共享机制（给后续票）**
+
+- `tool_bugs.py` 多了 `live_fix_commits`（03 交付的模块）；`effective_ids` 行为不变。
+- `internal_words` 多一种编号：摆题、写说明、交还前的检查、查字命令都会拦带毛病编号或说明编号的字。
+- 毛病记录目录 `_tool_bugs/` 里多了 `.brief` 文件（只经 tool_fixes 写；`tool_bugs.read` 只认 `.bug`，基线代码读这个目录不受影响，见 `compat.md`）。
+- SKILL.md 第 2 步第 1 条与 between-rounds 第 8 节；`resume.md` 里「由票 19 接一行」的占位留给 07（本票按共用边界 13 不改 resume.md），命令 `tool_fixes.py status` 已有。
+- 核对了用到它们的未开始票 07、17、20、21、25，没有条文因此变假；在它们的 Comments 补了本票留下的接口与口径。
+
+**审查（两份报告在 evidence/19/）**
+
+已修：模块说明不写未实现的用法；说明记录的种类改用毛病记录的状态名；技能文字不念文件名；说明记录的冲突副本、写坏的、编号与文件名对不上的逐个报出；按提交认生效的写法并进 `tool_bugs.live_fix_commits`（去掉重复）；交还记录的后缀从 backlog 导入；说明里的条目换成小类型、按段分组（去掉 7 次过滤）；`Outcome.said` 改名 `to_him`（和「他说的」反向）；内部词种类改名「毛病或说明编号」；页面作答的记下拆成 `settle_answers`（`brief` 不再暗中改状态）；修的运行在跑时它刚修好的不合（`running_since`）；「还在修」不重复数、不和「回好就合」矛盾；批次那段的措辞与会话怎么办；内部词那条改成挪出去、不由会话改写修的模块的话（spec §5.4），其余照发。
+没修及理由：
+- `_BRIEF_RE` 与 `tool_bugs._ID_RE` 同形、`_write_brief` 与 `tool_bugs._write_new` 同形：后两者是 tool_bugs 的私有件，后者写的是毛病条目的字段；借用会绑死它的内部，16 正在改这个模块附近。
+- `open_rounds` 与 `revision._unfinished_rounds` 认法不同：后者只认 `.report.md`，新流程第一轮交还后定格会被拦；`revision.py` 归 16、定格的判法归 07 / 21，已在 07、21 的 Comments 登记。
+- `status_line` 没有开头判断来调：07 改开头判断时接（07 票面写着由 19 接一行）；现在会话经 `tool_fixes.py status` 调得到。
+- 推荐答案写死「做」：D20 没有字段，登记给 20。
+- 批次清单变了的那一批、修的运行在跑：函数有入口（`tainted`、`running_since`），命令行要等 17 接，见上「验收」第 2 条。
+
+**审查之后才加、两份审查报告都没看过的**（未经独立审查）：`tool_bugs.live_fix_commits`、`running_since`、`settle_answers` 拆出、`status` 命令、说明记录读时的校验、合照修的先后 / 撤照合进来的倒序、合不进来的那条记成 unfixable 交回修的模块。各自有测试，全量与页面测试挑选都在其后跑过。
+
+**局限**
+
+- 两台机器：pc 上他点过「好」合进来的，upc 开轮时会再列一次、再请他点一次（生效各认各的分支；「说过」只管没修好 / 不是毛病 / 批次那几类）。
+- 「开头说明里的一句 <编号>」这种挪出去的那一处写法，已告诉 16，16 还没回；它的挪出去命令收不收这种写法未核实。
+- 合进来的提交以本机 git 的 user 配置为提交者。
+
+未安排人审：开头说明的写法读起来顺不顺、第三档固定「做 / 先不做、推荐做」合不合他的意；原因：每批修改都要他在开轮时看了点「好」才合，上线后第一轮他就看到（SL-V2）。
+
+**新起的名字（25 上线前给用户过目；都只在命令、文件与会话对照里，不上界面）**：命令 `tool_fixes.py` 与子命令 `brief` / `decline` / `answer` / `apply` / `revert` / `status`；修的分支 `annotation-tool-fixes`（D22 候选照用）；说明记录扩展名 `.brief`；第三档题的选项原文「做：照这样改工具」「先不做：这类毛病先留着，不改工具」（他在答题那一块看得到，属会话写的白话）。
+
+**写到共享位置的**：主目录本票票文件、17 的票文件（needs-info 与 Comment）、Q02；07、20、21、25 的 Comments。真标注、主目录轮次目录、`datasets/` 没写。
 
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审；他对每批修改点「好」是流程本身）。
 - 2026-12-14 15 合回时补（parallel-tickets，ticket-15）：毛病记录多了来源 `counted`（见 17 的同日 Comment）；下一轮开头说明里讲修好了什么时，这一种不是他说的、也不是会话挪出去的，说法照实写成「开轮时数出来的」。
 - 2026-12-14 10 合回时补（parallel-tickets，ticket-10）：内部词检查：`path2_web/annotation/internal_words.py`（`find(text, allowed)`、`allowed(pattern)` = pattern 名加 node 名、`describe`），命令 `scripts/internal_words.py <P> [文件]`（也读 stdin，查到以 1 退出）。他点「不对」撤回说明走 `scripts/remarks.py revoke-list` / `revoke`，和撤回一条修改是两件事。
+- 2026-12-14 完成（parallel-tickets，ticket-19）：合回 bdb46a69，完成记录见上。

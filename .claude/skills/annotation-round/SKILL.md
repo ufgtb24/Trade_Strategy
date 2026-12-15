@@ -48,7 +48,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 
 他在会话里说开轮（「新一轮」「看看我的标注」「处理一下反馈」），或调起时说不清要做什么，先跑开头判断（命令与结论的认法见 [references/resume.md](references/resume.md)）：新开一轮照下面依次做；续跑照 resume.md 从断处接；他说的是对这一版、这个 pattern 的话而没要开轮，照 [references/between-rounds.md](references/between-rounds.md) 记，不定格。
 
-1. **待合的工具修改。** 两轮之间修好、等他点头的，先用一小段白话说改了什么、对他有什么变化，他回「好」再合，「这条不要」的不合。修的运行还没跑完的不等，一句「上次记的 N 条还在修」，这一轮照旧版走。（O、P）
+1. **待合的工具修改。** 先撤他说过不对的，再跑 `uv run python .claude/skills/annotation-round/scripts/tool_fixes.py brief <P>`，把「给他」那段原样发给他（改了什么、对他有什么变化、要他定的、还在修的几条）；他回「好」后照 between-rounds.md 第 8 节记下不要的与答了的、跑 `apply`，再往下走。修的运行还没跑完的不等，这一轮照旧版走。（O、P、G）
 2. **记下对话里还没记的话。** 交还之后他在对话里说的、还没记的，照 between-rounds.md 先记：先记再定格，这一轮才读得到它。（B）
 3. **定格。**（A）
 
@@ -270,7 +270,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 |---|---|---|
 | [references/resume.md](references/resume.md) | 开头判断、续跑、压缩之后 | 现行；开头判断的命令与结论票 07 补 |
 | [references/digest.md](references/digest.md) | 第 2 步读齐输入 | 现行 |
-| [references/between-rounds.md](references/between-rounds.md) | 两轮之间他在会话里说话；开轮先记没记的话；写进定义 | 骨架现行（只管一处的值、写进定义现行）；各节细则票 16、19 填 |
+| [references/between-rounds.md](references/between-rounds.md) | 两轮之间他在会话里说话；开轮先记没记的话；写进定义 | 骨架现行（只管一处的值、写进定义、「这条不要 / 不对」现行）；各节细则票 16 填 |
 | [references/questions.md](references/questions.md) | 摆题、读回、没答的接着摆、题怎么结束、交还前的检查 | 现行（「该不该买」与选择题） |
 | 「他说的一句话落到哪」 | 改版中读回回答、两轮之间记话：粒度、挂哪个特征、盖不盖 | 票 13 新写，14 补 |
 | [references/remarks.md](references/remarks.md)（读成 X 与给他看的字） | 改版中写「读成 X」与其余说明；开轮读齐输入时撤回他点了不对的；发给他的字查内部词 | 现行 |
@@ -287,5 +287,4 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | 逐天由你拿他标的那天比着判，单列显示 | 11 |
 | 按特征名挂话、五种关系 | 13 |
 | 起修的运行 | 17 |
-| 两轮之间改动的开头说明、合并与撤回 | 19 |
 | 变了的买点、改了几处、样本结论翻转按原因拆开（命令）；事实核对改核题与说明 | 21 |

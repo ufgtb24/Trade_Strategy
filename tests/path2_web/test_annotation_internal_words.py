@@ -24,6 +24,7 @@ from path2_web.annotation import internal_words as iw
     ("题 q-pc-12 还没答", "q-pc-12", "题号"),
     ("待办 t-4 到期", "t-4", "待办编号"),
     ("批次 pc-20261117T092851.171Z-301 写的", "pc-20261117T092851.171Z-301", "标注批次编号"),
+    ("毛病 upc-20261214T030405.678Z 修好了", "upc-20261214T030405.678Z", "毛病或说明编号"),
     ("用 ledger.py 记了", "ledger.py", "脚本名或文件名"),
     ("见 mapping.yaml", "mapping.yaml", "脚本名或文件名"),
     ("加了 --round", "--round", "命令"),

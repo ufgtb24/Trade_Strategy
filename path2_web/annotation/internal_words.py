@@ -12,7 +12,8 @@
 算内部词的(spec D29;按种类报)
 ------------------------------
 - 记录编号:反馈 `f-<机器名>-<n>`、样本 `s-…`、特征 `w-…`、切法记录 `c-…`、框 `b-…`、回答记录 `r-…`、题 `q-…`、
-  「读成 X」说明 `x-…`,带不带「/<行号>」都算;待办 `t-<n>`;标注批次 `<机器名>-<时刻>-<序号>`;
+  「读成 X」说明 `x-…`,带不带「/<行号>」都算;待办 `t-<n>`;标注批次 `<机器名>-<时刻>-<序号>`;工具的毛病与开头说明
+  `<机器名>-<时刻>`(path2_web/annotation/tool_bugs.py、tool_fixes.py);
 - 脚本名、文件名:以 .py / .yaml / .yml / .json / .jsonl / .md / .ts / .vue / .txt / .csv / .pkl / .sh 结尾的词;
   命令:`uv run`、`python`、`--参数`;
 - 内部字段名:带下划线的标识符(by_session、option_text)、点连起来的标识符(plateau.no_dump,node 上的 where)、
@@ -63,6 +64,7 @@ _A = re.ASCII
 _PATTERNS: tuple = (
     # (正则, 种类;种类为 None 时由 _kind 按记录前缀定)
     (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}(?:\.\d{{3}})?Z-\d+(?:#\d+)?", _A), "标注批次编号"),
+    (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}\.\d{{3}}Z(?![\w-])", _A), "毛病或说明编号"),
     (re.compile(rf"(?<![\w-])[fswcbrqx]-{_M}-\d+(?:/\d+)?(?![\w-])", _A), None),
     (re.compile(r"(?<![\w-])t-\d+(?![\w-])", _A), "待办编号"),
     (re.compile(r"(?<![\w.-])[\w.\-/]*\w\.(?:py|ya?ml|jsonl?|md|ts|vue|txt|csv|pkl|sh)(?![\w])", _A), FILE),
