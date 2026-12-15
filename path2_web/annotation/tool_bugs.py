@@ -10,8 +10,9 @@
 
 四种来源(source)
 - said:他说的——照字面记,不核原话(他就是原话的出处);修的时候排在前面(open_entries)。
-- moved_out:annotation-round 把一处挪出这一轮——带那一处的键(place,同一处第二次被挪出去时按它认)和
-  为什么挪(reason)。
+- moved_out:annotation-round 把一处挪出这一轮——带那一处的键(place)和为什么挪(reason)。只经 move_out.py 写
+  (path2_web/annotation/move_out.py:键由贴旁注的地方生成——反馈、题、样本的编号或「股票 日期」,提前结束是「整轮」;
+  同一处第二次被挪出去照它认)。
 - spotted:找毛病代理找出来的——过凭据关:每段引文都要在给定的对话记录里逐字找到(verbatim.check_quote;
   原话在他打的字里找,报错在工具输出里找),还要写明让他多花了什么(cost);找到的位置随条目存下,以后不重核
   (对话记录会被清理)。防:凭空反思出泛泛的建议、修一次加一条规则。

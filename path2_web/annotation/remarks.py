@@ -20,6 +20,9 @@
   判成「问」的,写的命令拒写并列出对不上的地方,会话照它摆一道题;没有放行开关。
 其余说明(remark:两种对不上、辅证没够线、例图考题判不了、第一次给切法的代价等,写法见 skill 的各份说明)不判,
 写之前只查形状、贴的地方在不在、有没有内部词。
+挪出去的旁注(deferred:工具在这一处出了毛病,这一处这一轮先不做、下一轮补;spec §5.1、§7.1)只由挪出去的命令写
+(path2_web/annotation/move_out.py),没有会话写的字,页面上是一格固定的标记;它不是读法,没有「不对」可点。它只说
+写它的那一轮:这个 pattern 有比它晚的一轮定格了(那一处回来了),读的时候挪进 expired、不再贴着。
 
 说明放在哪(只经会话侧脚本写,后端只读投影给页面;spec「agent 默认」D15,接口)
 ------------------------------------------------------------------------------
@@ -28,14 +31,17 @@
   两台机器间同步,两台都看得到;不放进 questions/ 子目录:那里的文件题的代码按题读,认不出的报成读不出。
 - 撤回记录:下一轮会话照他的「不对」把那一处改回去之后,写 `<YYYY-MM-DD>-<编号>.revoked.json`。说明文件写下后不改;
   有撤回记录的说明不再贴在页面上、不再列进要撤回的。
-- 读的时候(read):格式版本比这份代码新、种类或字段不对的文件逐个报进 problems,不妨碍读其余的。
+- 读的时候(read):格式版本比这份代码新、种类或字段不对的文件逐个报进 problems,不妨碍读其余的。挪出去的旁注的 round
+  早于这个 pattern 最晚的一轮(`<轮次目录>/<pattern>/` 下 round 文件按「日期、当天第几轮」排)时挪进 expired。
 
 一条说明的字段
     共有          {schema, id, pattern, created, machine, round, kind} 加贴的地方(恰好一样):
                   question | feedback | sample | symbol + date
     read_as 另有  {read, change, readings?, conditions?, stocks?, other_feedback?, definitions?, general?, days?}
     remark 另有   {text}
-- created(UTC,到秒)、machine:写的时刻与机器;round:哪一轮写的(round 文件名去掉 .json);kind:read_as / remark;
+    deferred      没有别的字段
+- created(UTC,到秒)、machine:写的时刻与机器;round:哪一轮写的(round 文件名去掉 .json);kind:read_as / remark /
+  deferred;
 - 贴的地方:question 是题号(贴在那道题旁),feedback 是他的反馈编号,sample 是这个 pattern 的样本编号,symbol + date 是
   一张图(那只股票、那一天,例图、正样本以外他没标过的地方);
 - read:「你这句我读成 X」的 X;change:「所以改成 Y」的 Y;text:其余说明那一句。都是写给他看的白话,写之前查过
@@ -57,14 +63,15 @@
 
 给读的人的取法
 - read(rounds_dir, pattern=None) → Reading(remarks 还贴着的说明,按 pattern、写的时刻、编号排;revoked 已撤回的
-  [(说明, 撤回记录)];problems 读不出的文件);
+  [(说明, 撤回记录)];expired 已过了那一轮的挪出去的旁注;problems 读不出的文件);
 - facts(read_result, ledger, rounds_dir, pattern, node_names) → Facts:判法要的他标过的东西、账本、题与作答、同 pattern
   还贴着的说明;
 - decide(draft, facts) → Decision(outcome skip / write / ask,reasons 每条一句给会话看的理由),只判 read_as;
 - write(rounds_dir, pattern, draft, facts, machine=...) → 写下的说明;read_as 不是 write 的判定、形状不对、贴的地方不在、
-  有内部词 → Refused;
+  有内部词 → Refused(deferred 只由 move_out.py 经它写);
 - wrong_marks(read_result) → {(pattern, 说明编号): Mark}:他点了「不对」的;
-- to_revoke(reading, marks, pattern=None) → [(说明, Mark)]:点了不对、还没撤回的(下一轮开头照它撤回);
+- to_revoke(reading, marks, pattern=None) → [(说明, Mark)]:点了不对、还没撤回的(下一轮开头照它撤回;挪出去的旁注
+  不在其中);
 - revoke(rounds_dir, pattern, 说明编号, machine=..., reply=… 或 quote=…, round=None) → 写下的撤回记录。
 """
 from __future__ import annotations
@@ -85,8 +92,8 @@ SCHEMA = 1
 DIR_NAME = "remarks"
 SUFFIX = ".json"
 REVOKED_SUFFIX = ".revoked.json"
-READ_AS, REMARK = "read_as", "remark"            # 说明的种类
-KINDS = (READ_AS, REMARK)
+READ_AS, REMARK, DEFERRED = "read_as", "remark", "deferred"     # 说明的种类
+KINDS = (READ_AS, REMARK, DEFERRED)
 WRONG = "wrong"                                   # 回答记录的 value:他点了「不对」
 SKIP, WRITE, ASK = "skip", "write", "ask"         # 「读成 X」的判定
 UPHELD, CLEARED = "upheld", "cleared"
@@ -95,7 +102,8 @@ PINS = ("question", "feedback", "sample", "symbol")   # 贴的地方(symbol 带 
 _LISTS = ("readings", "conditions", "stocks", "other_feedback", "definitions")
 _COMMON = ("schema", "id", "pattern", "created", "machine", "round", "kind")
 _PIN_KEYS = ("question", "feedback", "sample", "symbol", "date")
-_KIND_KEYS = {READ_AS: (("read", "change"), _LISTS + ("general", "days")), REMARK: (("text",), ())}
+_KIND_KEYS = {READ_AS: (("read", "change"), _LISTS + ("general", "days")), REMARK: (("text",), ()),
+              DEFERRED: ((), ())}
 _ID_RE = re.compile(rf"x-({MACHINE_PATTERN})-([1-9]\d*)")
 _FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(x-{MACHINE_PATTERN}-[1-9]\d*)\.json")
 _REVOKED_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(x-{MACHINE_PATTERN}-[1-9]\d*)\.revoked\.json")
@@ -120,10 +128,11 @@ class Refused(Exception):
 
 @dataclass
 class Reading:
-    """读一遍说明:remarks 还贴着的(没有撤回记录的);revoked 已撤回的 [(说明, 撤回记录)];unreadable 读不出的文件
-    [(位置, 原因)]。"""
+    """读一遍说明:remarks 还贴着的(没有撤回记录的);revoked 已撤回的 [(说明, 撤回记录)];expired 挪出去的旁注里
+    那个 pattern 已有更晚一轮定格的(那一处回来了,不再贴着);unreadable 读不出的文件 [(位置, 原因)]。"""
     remarks: list[dict] = field(default_factory=list)
     revoked: list[tuple[dict, dict]] = field(default_factory=list)
+    expired: list[dict] = field(default_factory=list)
     unreadable: list[tuple[str, str]] = field(default_factory=list)
 
     @property
@@ -217,13 +226,28 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
             else:
                 found.append(doc)
     found.sort(key=lambda n: (n["pattern"], n["created"], _seq(n["id"])))
+    latest = {pat: _latest_round(root / pat) for pat in {n["pattern"] for n in found if n["kind"] == DEFERRED}}
     for n in found:
         rec = ends.get((n["pattern"], n["id"]))
         if rec:
             out.revoked.append((n, min(rec, key=lambda r: r["at"])))
+        elif n["kind"] == DEFERRED and latest[n["pattern"]] is not None and latest[n["pattern"]] > _round_order(n["round"]):
+            out.expired.append(n)
         else:
             out.remarks.append(n)
     return out
+
+
+def _round_order(name: str) -> tuple:
+    """round 名(YYYY-MM-DD-n)排先后的键:(日期, 当天第几轮)。"""
+    day, n = name.rsplit("-", 1)
+    return day, int(n)
+
+
+def _latest_round(folder: Path) -> Optional[tuple]:
+    """一个 pattern 的各轮目录里最晚一轮的排序键;没有 round 文件为 None。只认名字,不读内容(定格写下的才叫这个名字)。"""
+    keys = [_round_order(f.stem) for f in folder.glob("*.json") if _ROUND_RE.fullmatch(f.stem)] if folder.is_dir() else []
+    return max(keys, default=None)
 
 
 def problems(n: Mapping) -> list[str]:
@@ -432,6 +456,11 @@ def _pointer_problems(d: Mapping, f: Facts, recorded: bool) -> list[str]:
     return out
 
 
+def where_problems(d: Mapping, f: Facts) -> list[str]:
+    """不判写不写的说明(其余说明、挪出去的旁注)写之前查的:形状对不对、贴的地方在不在;空 = 写得下。"""
+    return draft_problems(d) or _pointer_problems(d, f, True)
+
+
 def chart_of(d: Mapping, f: Facts) -> Optional[tuple[str, str]]:
     """说明贴着的那张图 (股票, 日期):题贴着的图、样本那天、给的那张图;贴在反馈上、不带图的题为 None。"""
     if "question" in d:
@@ -618,10 +647,10 @@ def write(rounds_dir: Path, pattern: str, draft: Mapping, f: Facts, *, machine: 
             raise Refused(["省掉，不写：" + "；".join(dec.reasons)])
         said = f"{draft['read']}\n{draft['change']}"
     else:
-        why = draft_problems(draft) or _pointer_problems(draft, f, True)
+        why = where_problems(draft, f)
         if why:
             raise Refused(why)
-        said = draft["text"]
+        said = draft.get("text", "")           # 挪出去的旁注没有会话写的字
     words = internal_words.find(said, (f.pattern, *f.node_names), root=root)
     if words:
         raise Refused([internal_words.describe(words)])
@@ -659,7 +688,7 @@ def wrong_marks(read_result: Mapping) -> dict:
 def to_revoke(reading: Reading, marks: Mapping, pattern: Optional[str] = None) -> list[tuple[dict, Mark]]:
     """他点了「不对」、还没撤回的说明 [(说明, Mark)],按说明的先后。"""
     return [(n, marks[(n["pattern"], n["id"])]) for n in reading.remarks
-            if (pattern is None or n["pattern"] == pattern) and (n["pattern"], n["id"]) in marks]
+            if (pattern is None or n["pattern"] == pattern) and (n["pattern"], n["id"]) in marks and n["kind"] != DEFERRED]
 
 
 def revoke(rounds_dir: Path, pattern: str, nid: str, *, machine: str, reply: Optional[str] = None,
