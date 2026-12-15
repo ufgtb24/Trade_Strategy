@@ -151,7 +151,7 @@ def test_full_run_changed_or_missing_batches_hold_the_batch(env):
     assert json.loads((local / "guard.json").read_text())["annotation_dirs"][0] == str(env.real)
     assert rec["status"] == fix_run.DONE and rec["init"]["browser_tools"] == [] and rec["init"]["mcp_servers"] == []
     assert rec["tainted"]["batches"] == sorted(n[:-5] for n in (B1, B3))
-    kept = Path(rec["tainted"]["kept"])
+    kept = fix_run.kept_dir(env.rounds, rec)
     assert {n: (kept / n).read_text() for n in (B1, B3)} == before
     log = subprocess.run(["git", "-C", str(env.main), "log", "-1", "--format=%H", "fixes"], capture_output=True,
                          text=True).stdout.strip()
@@ -311,12 +311,27 @@ def test_interrupted_run_is_settled_and_its_transcripts_carried(env):
     rec = _record(env, rid)
     assert rec["status"] == fix_run.INTERRUPTED and rec["tainted"]["batches"] == [B2[:-5]] and notes
     assert (tool_bugs.bug_dir(env.rounds) / fix_run.LOCK_NAME).read_text() == ""
+    assert fix_run.holder(env.rounds, "pc") is None
     fix_run._queue(env.rounds, env.plan(transcripts=["/t/queued.jsonl"]))
     env.acts()
     new = _supervise(env, env.plan(transcripts=["/t/new.jsonl"]), "pc-20261215T020203.004Z")
     assert new["transcripts"] == ["/t/new.jsonl", "/t/queued.jsonl", "/t/old.jsonl"]
     assert _record(env, rid)["carried_by"] == new["id"] and fix_run._waits(env.rounds) == []
     assert fix_run.resume_reason(env.rounds, "pc") is None
+
+
+def test_open_round_defers_start_and_resume(env):
+    """开着的轮(定格到交还)里不起、不补起:交还时连同这一轮的对话记录一起起;交还之后照常。"""
+    tool_bugs.record_said(env.rounds, rnd="new_step/2026-12-15-1", step="第 3 步", quotes=["这里不对"], machine="pc")
+    d = env.rounds / "new_step"
+    d.mkdir(parents=True)
+    (d / "2026-12-15-1.json").write_text("{}\n")
+    got = fix_run.start(env.plan(transcripts=["/t/r.jsonl"]))
+    assert got.state == "deferred" and "new_step/2026-12-15-1.json" in got.line and fix_run._waits(env.rounds) == []
+    assert fix_run.resume_reason(env.rounds, "pc") is None
+    assert "有开着的轮(new_step/2026-12-15-1.json),交还时起" in fix_run.status_line(env.rounds, "pc")
+    (d / "2026-12-15-1.handback.md").write_text("交还\n")
+    assert fix_run.resume_reason(env.rounds, "pc") == "没修完的毛病 1 条"
 
 
 def test_resume_reason_counts_open_bugs(env):
@@ -340,8 +355,8 @@ def test_opening_brief_and_opening_judgment_get_the_run(env, tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     told, mine = r.stdout.split("——给你——")
     assert "修的时候你的标注里改了或没了这几批" in told and "要不要照运行前的样子恢复由你定" in told
-    assert rec["tainted"]["kept"] in mine
-    assert fix_run.restore_notes([rec], None) == []
+    assert str(fix_run.kept_dir(env.rounds, rec)) in mine
+    assert fix_run.restore_notes(env.rounds, [rec], None) == []
     round_state = _load("round_state")
     assert round_state._fix_run_line(env.rounds, {"machine": "pc"}).startswith("修的运行:没在跑,没有要补起的")
 

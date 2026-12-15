@@ -34,12 +34,16 @@ annotation-round 经命令 .claude/skills/annotation-round/scripts/fix_run.py �
 
 锁(spec D22)
 -------------
-毛病记录目录下的 LOCK_NAME。看守进程用 flock 独占它,文件里写 {run, machine, pid, started};起 claude 时把这把锁的
-文件描述符交给它,所以看守进程与 claude 都不在了才放开(看守进程单独被杀、claude 还在跑时照样算在跑)——进程不在了,
-系统自动放开;正常结束时看守进程清空内容、放锁(claude 留下没关的子进程也拿着这个描述符,放锁照样放开;
-看守进程死了的时候,它们不在了才放开)。读的人:本机写的,试一下 flock 认真假;另一台机器写的(毛病记录目录随 Syncthing 同步)那台的进程
-这边查不了,写下后 FOREIGN_LOCK_HOURS 小时内算在跑,过了算不在跑(待验证)。运行在跑时再起:有对话记录就排成一份
-`.wait`,下一次起运行时带上。
+两样:毛病记录目录下的 LOCK_NAME 是同步的告示,写 {run, machine, pid, started},两台机器都看得到;本机运行时目录下
+的 flock 文件(_flock_path,不同步:同步来的新版本会整个换掉文件,旧文件上的 flock 就对不上)才是真锁。看守进程
+独占 flock、写告示;起 claude 时把 flock 的文件描述符交给它,所以看守进程与 claude 都不在了才放开(看守进程单独被杀、
+claude 还在跑时照样算在跑)——进程不在了,系统自动放开;正常结束时看守进程清掉自己的告示、放锁(claude 留下没关的
+子进程也拿着这个描述符,放锁照样放开;看守进程死了的时候,它们不在了才放开)。读的人:告示是本机写的,试一下 flock
+认真假;另一台机器写的那台的进程这边查不了,写下后 FOREIGN_LOCK_HOURS 小时内算在跑,过了算不在跑(待验证)。
+运行在跑时再起:有对话记录就排成一份 `.wait`,下一次起运行时带上。
+
+开着的轮(round_step.open_rounds:定格到交还)里不起,也不补起:skill 文字说起修的运行按开着的轮认,交还时连同这一轮
+的对话记录一起起。
 
 放在哪
 ------
@@ -55,7 +59,7 @@ annotation-round 经命令 .claude/skills/annotation-round/scripts/fix_run.py �
      tainted: null | {batches, kept}, exit_code, init, result}
 - took:这一次带上的排着的对话记录(.wait 编号);carried / carried_by:这一次接了哪几次没交出去的 / 这一次的由哪一次接;
 - commits:tip_before 之后修的分支上带 `Tool-Bug:` 那一行(tool_bugs.trailer_line)的提交,旧的在前;
-- tainted.batches:改了或没了的批次(批次文件名去掉 .json);kept:它们运行前的样子在哪;
+- tainted.batches:改了或没了的批次(批次文件名去掉 .json);kept:它们运行前的样子放在运行目录下哪个子目录(kept_dir);
 - init:claude 起来时报的像浏览器的工具(browser_tools)、MCP(mcp_servers)、权限模式;result:结束时报的 subtype、
   轮数、被拒几次。
 """
@@ -71,12 +75,13 @@ import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
 
-from path2_web.annotation import tool_bugs, tool_fixes
+from path2_web.annotation import round_step, tool_bugs, tool_fixes
 from path2_web.annotation.store import FIX_RUN_ENV
 from path2_web.config import MACHINE_PATTERN, load_config
 
@@ -159,6 +164,9 @@ def start(plan: Plan, *, wait: float = START_WAIT) -> Started:
     h = holder(rounds, plan.machine)
     if h is not None:
         return Started("busy", None, _busy_line(h, _queue(rounds, plan)))
+    rounds_open = _open_rounds(rounds)
+    if rounds_open:
+        return Started("deferred", None, f"有开着的轮({'、'.join(rounds_open)}):一轮进行中不起,交还时和这一轮一起起")
     missing = _skill_missing(plan)
     if missing:
         queued = _queue(rounds, plan)
@@ -192,10 +200,10 @@ def start(plan: Plan, *, wait: float = START_WAIT) -> Started:
 
 
 def resume_reason(rounds_dir: Path, machine: str) -> Optional[str]:
-    """要不要补起:没有运行在跑,又有没修完的毛病、本机排着的对话记录、本机上一次没跑完或没交出去的对话记录时,
-    返回一句为什么;否则 None。"""
+    """要不要补起:没有运行在跑、没有开着的轮,又有没修完的毛病、本机排着的对话记录、本机上一次没跑完或没交出去的
+    对话记录时,返回一句为什么;否则 None。"""
     rounds_dir = Path(rounds_dir)
-    if holder(rounds_dir, machine) is not None:
+    if holder(rounds_dir, machine) is not None or _open_rounds(rounds_dir):
         return None
     parts = []
     n = len(tool_bugs.open_entries(tool_bugs.read(rounds_dir).entries))
@@ -225,9 +233,17 @@ def status_line(rounds_dir: Path, machine: str) -> str:
     if mine:
         r = mine[-1]
         last = f";上一次 {r['id']} {r['status']}" + (f"({r['note']})" if r.get("note") else "")
+    rounds_open = _open_rounds(rounds_dir)
+    if rounds_open:
+        return f"修的运行:没在跑;有开着的轮({'、'.join(rounds_open)}),交还时起{last}"
     if why:
         return f"修的运行:没在跑;{why} → 先补起:fix_run.py resume{last}"
     return f"修的运行:没在跑,没有要补起的{last}"
+
+
+def _open_rounds(rounds_dir: Path) -> list[str]:
+    """开着的轮(认法在 round_step.open_rounds:定格到交还;开轮记号不算),写成「<pattern>/<round 文件名>」。"""
+    return [f"{f.parent.name}/{f.name}" for f in round_step.open_rounds(Path(rounds_dir))]
 
 
 def running_since(rounds_dir: Path, machine: str) -> Optional[dt.datetime]:
@@ -246,28 +262,31 @@ def as_tainted(rec: dict) -> tool_fixes.Tainted:
     return tool_fixes.Tainted(batches=tuple(rec["tainted"]["batches"]), commits=tuple(rec.get("commits") or ()))
 
 
-def restore_notes(runs: Iterable[dict], brief_record: Optional[dict]) -> list[str]:
+def kept_dir(rounds_dir: Path, rec: dict) -> Path:
+    """批次清单变了的那次,改了、没了的那几批运行前的样子在哪(同步的运行目录下,哪台机器读都拼得出)。"""
+    return _runs_dir(Path(rounds_dir)) / rec["tainted"]["kept"]
+
+
+def restore_notes(rounds_dir: Path, runs: Iterable[dict], brief_record: Optional[dict]) -> list[str]:
     """开轮说明这一次新说到的批次清单变了的那几次:各一句给会话看的「运行前的样子在哪」(他说恢复时转告他)。"""
     told = {tuple(t["batches"]) for t in (brief_record or {}).get("tainted", [])}
-    return [f"修的运行 {r['id']} 期间改了或没了的那几批,运行前的样子在 {r['tainted']['kept']}:他说恢复,告诉他这个"
-            "位置、请他自己照着放回去,你不动标注" for r in runs if tuple(r["tainted"]["batches"]) in told]
+    return [f"修的运行 {r['id']} 期间改了或没了的那几批,运行前的样子在 {kept_dir(rounds_dir, r)}:他说恢复,告诉他"
+            "这个位置、请他自己照着放回去,你不动标注" for r in runs if tuple(r["tainted"]["batches"]) in told]
 
 
 def settle(rounds_dir: Path, machine: str) -> list[str]:
     """没有运行在跑时,把本机上一次没跑完的运行补比掉(记成 interrupted);返回补比了的几句。有运行在跑时什么也不做。"""
-    path = _lock_path(Path(rounds_dir))
-    if not path.exists():
-        return []
-    fd = os.open(path, os.O_RDWR)
+    rounds_dir = Path(rounds_dir)
+    fd = os.open(_flock_path(rounds_dir), os.O_RDWR | os.O_CREAT, 0o600)
     try:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             return []
-        out = _settle_dead(Path(rounds_dir), machine, exclude=None)
-        info = _parse_lock(os.pread(fd, 1 << 16, 0))
-        if info and info.get("machine") == machine:     # 本机死掉的那次留下的
-            os.ftruncate(fd, 0)
+        out = _settle_dead(rounds_dir, machine, exclude=None)
+        info = _lock_info(rounds_dir)
+        if info and info.get("machine") == machine:     # 本机死掉的那次留下的告示
+            _write_notice(rounds_dir, b"")
         return out
     finally:
         os.close(fd)
@@ -528,7 +547,7 @@ def _finalize(rounds: Path, rec: dict, local: Path, real: Optional[Path]) -> Non
             kept.mkdir(parents=True, exist_ok=True)
             for name in changed + missing:
                 shutil.copy2(local / "before" / name, kept / name)
-            rec["tainted"] = {"batches": [n[:-len(".json")] for n in sorted(changed + missing)], "kept": str(kept)}
+            rec["tainted"] = {"batches": [n[:-len(".json")] for n in sorted(changed + missing)], "kept": kept.name}
         shutil.rmtree(local / "before", ignore_errors=True)
         before_file.unlink()
     if rec.get("tip_before"):
@@ -636,17 +655,17 @@ def _clean_env(env) -> dict:
 # ---------------------------------------------------------------- 锁
 
 class _Lock:
-    """看守进程持有的锁(模块说明「锁」)。"""
+    """看守进程持有的锁(模块说明「锁」):fd 是本机 flock 文件的描述符(起 claude 时交给它)。"""
 
-    def __init__(self, fd: int):
-        self.fd = fd
+    def __init__(self, fd: int, rounds: Path, run_id: str):
+        self.fd, self.rounds, self.run_id = fd, rounds, run_id
 
     @classmethod
     def acquire(cls, rounds: Path, run_id: str, machine: str) -> Optional["_Lock"]:
         """拿到返回锁;本机有活着的持有者,或另一台机器的锁还算在跑 → None。"""
-        path = _lock_path(rounds)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
+        flock = _flock_path(rounds)
+        flock.parent.mkdir(parents=True, exist_ok=True)
+        fd = os.open(flock, os.O_RDWR | os.O_CREAT, 0o600)
         for _ in range(20):         # 读的人只短暂拿共享锁
             try:
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -656,39 +675,39 @@ class _Lock:
         else:
             os.close(fd)
             return None
-        info = _parse_lock(os.pread(fd, 1 << 16, 0))
+        info = _lock_info(rounds)
         if info and info.get("machine") != machine and _fresh(info):
             fcntl.flock(fd, fcntl.LOCK_UN)
             os.close(fd)
             return None
-        data = json.dumps({"run": run_id, "machine": machine, "pid": os.getpid(), "started": _iso(_now())}).encode()
-        os.ftruncate(fd, 0)
-        os.pwrite(fd, data, 0)
-        os.fsync(fd)
-        return cls(fd)
+        _write_notice(rounds, json.dumps({"run": run_id, "machine": machine, "pid": os.getpid(),
+                                          "started": _iso(_now())}).encode())
+        return cls(fd, rounds, run_id)
 
     def release(self) -> None:
-        os.ftruncate(self.fd, 0)
-        os.fsync(self.fd)
+        """清掉自己的告示(另一台机器同步来的不动)、放开 flock。"""
+        if (_lock_info(self.rounds) or {}).get("run") == self.run_id:
+            _write_notice(self.rounds, b"")
         fcntl.flock(self.fd, fcntl.LOCK_UN)
         os.close(self.fd)
 
 
 def holder(rounds_dir: Path, machine: str) -> Optional[dict]:
     """正在跑的那次的锁信息 {run, machine, pid, started};没有在跑的为 None。"""
-    path = _lock_path(Path(rounds_dir))
-    if not path.exists():
-        return None
-    info = _parse_lock(path.read_bytes())
+    rounds_dir = Path(rounds_dir)
+    info = _lock_info(rounds_dir)
     if not info:
         return None
     if info.get("machine") != machine:
         return info if _fresh(info) else None
-    fd = os.open(path, os.O_RDONLY)
+    flock = _flock_path(rounds_dir)
+    if not flock.exists():
+        return None
+    fd = os.open(flock, os.O_RDONLY)
     try:
         fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
         fcntl.flock(fd, fcntl.LOCK_UN)
-        return None                 # 拿得到:写它的看守进程不在了
+        return None                 # 拿得到:写告示的看守进程与 claude 都不在了
     except BlockingIOError:
         return info
     finally:
@@ -696,8 +715,26 @@ def holder(rounds_dir: Path, machine: str) -> Optional[dict]:
 
 
 def _lock_info(rounds: Path) -> Optional[dict]:
+    """同步的告示里写的锁信息;空、读不出为 None。"""
     path = _lock_path(rounds)
     return _parse_lock(path.read_bytes()) if path.exists() else None
+
+
+def _write_notice(rounds: Path, data: bytes) -> None:
+    """改写同步的告示:先写隐藏的临时文件再原子改名(另一台机器读不到写了一半的)。"""
+    path = _lock_path(rounds)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
+def _flock_path(rounds: Path) -> Path:
+    """本机真正上 flock 的文件(不放同步目录:同步来的新版本整个换掉文件,旧文件上的 flock 就对不上了)。
+    放在本机的运行时目录,按毛病记录目录的真实路径区分。"""
+    key = hashlib.sha256(str(tool_bugs.bug_dir(Path(rounds)).resolve()).encode()).hexdigest()[:16]
+    base = Path(os.environ.get("XDG_RUNTIME_DIR") or tempfile.gettempdir())
+    return base / f"annotation-fix-run-{key}.lock"
 
 
 def _parse_lock(data: bytes) -> Optional[dict]:

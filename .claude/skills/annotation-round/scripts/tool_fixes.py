@@ -70,7 +70,7 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
         for line in ([problem] if problem else []) + notes + [f"照他在答题那一块的作答记下:{x} → {st}"
                                                                for x, st in settled]:
             print(f"- {line}")
-        for line in b.lines + fix_run.restore_notes(runs, b.record):
+        for line in b.lines + fix_run.restore_notes(rounds, runs, b.record):
             print(f"- {line}")
         if b.record is None:
             print("- 没有要他回话的,不用 apply")

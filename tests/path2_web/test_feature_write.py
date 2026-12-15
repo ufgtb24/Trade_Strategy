@@ -220,6 +220,17 @@ def test_annotation_dir_reads_and_writes_only_there(ann, tmp_path):
     assert code == 1 and "没写：改指的标注目录不存在" in out and _files(decoy) == before
 
 
+def test_fix_run_marker_refuses_writing_the_real_annotations(ann, tmp_path, monkeypatch):
+    """带着修的运行的标记(store.FIX_RUN_ENV)、要写的又是真标注(这里把 ann 那份当真标注):拒,打印「没写：」、以 1 退出,
+    一个文件都不写(path2_web/annotation/fix_run.py 第 ③ 道)。"""
+    path = _text(tmp_path, FOUR_MARKED)
+    args = _approved(ann, tmp_path, "底部平稳", FOUR_MARKED)
+    before = _files(ann)
+    monkeypatch.setenv(store.FIX_RUN_ENV, ann["annotation_dir"])
+    code, out = _run(ann, "底部平稳", path, *args)
+    assert code == 1 and "没写：修的运行不写他的真标注" in out and _files(ann) == before
+
+
 def test_write_needs_a_draft_he_approved(ann, tmp_path):
     """写只认他点了「好」的起草题:不带题号、他还没答、点了不好 / 先放着、题里没有改这个特征的一处、文本和题里那一版
     不一样,都不写。"""
