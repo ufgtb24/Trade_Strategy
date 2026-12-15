@@ -14,9 +14,12 @@
 （`cmd:e2e-miss-detection-walkthrough`，夹具读不到 `datasets/pkls/`）。
 记录：`~/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261214T194004-2461462.json`。
 
-前一遍（`de54ab7b`，合进调度分支之后、审查后最后几处改动之前）里 `cmd:e2e-feedback-verdicts` 在 7 路并行时跑满
-5 分钟超时，跑器单独重跑通过（`conflict?`），本票手动单独再跑一次 5 秒通过；找不出和谁撞，清单里给它加了 `serial`
-（`4716217c`）。
+前一遍（`de54ab7b` 起跑，合进调度分支之后、审查后最后几处改动之前）里 `cmd:e2e-feedback-verdicts` 在 7 路并行时
+跑满单元的 5 分钟上限被杀，跑器单独重跑 12 秒通过（`conflict?`）。没有留下失败原因：结果目录里只有它正常流程中途的
+截图，没有断言失败的记录（是单元超时被杀，不是用例失败）。那一遍跑的时候本票同时在这个 worktree 里改
+`remarks.py`、`backlog.py`，跑单测和 SL-V5 的判定脚本，负载与工作区都不干净，原因没查清。之后在 `ac83ed4a`
+上把它和另 6 个页面测试文件（feedback、sample-note、feedback-lines、feedback-groups、definition-panel、remarks）
+7 路并行同跑一次，31 例全过，没复现。照 test-suite 的规矩，清单里给它加了 `serial`（`4716217c`）。
 
 ## 开发中跑过的单个文件
 

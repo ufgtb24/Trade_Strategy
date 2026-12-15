@@ -6,7 +6,7 @@
 - 副本：主目录 `annotations/` 当时的 346 个批次文件，整目录拷到 scratchpad（只读拷贝，真标注没动）。
 - 旧代码：本票分叉点 `8956e902c0be063aaec9fddbe60576a9d825e0ba` 的 `path2_web`（`git archive` 解到 scratchpad，
   用 `PYTHONPATH` 指过去；`compat.py` 在 stderr 打出实际导入的是哪份 `path2_web`，每次都核对过）。
-- 新代码：本票分支 `c17eae9f`。
+- 新代码：本票分支 `c17eae9f`；合进调度分支（含票 15）与审查修完之后，在 `ac83ed4a` 上第 1 节、第 2 节新代码一行、第 3 节新代码一行重跑，sha256 与读出的题、说明与下表一致。
 - 脚本：`compat.py`，只读副本或写副本的拷贝、临时轮次目录。
 
 ## 1. 现有标注副本逐键不变
