@@ -23,6 +23,7 @@ from path2_web.annotation import store
 from path2_web.app import create_app
 from path2_web.snapshot_fingerprint import write_manifest
 from tests.path2_web.conftest import data_cfg
+from tests.path2_web.factcheck_helpers import placed, written
 
 TRAIN_END = "2025-12-31"
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -764,13 +765,12 @@ def test_name_history_through_the_routes(snapshot, adir):
 def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     """GET /questions 只读投影轮次目录(配置的 rounds_dir)里的全部题,按 pattern、rank 排;读不出的文件进 problems;
     目录不存在就是空的;接口不写任何文件。"""
-    from path2_web.annotation import questions as Q
     rounds = tmp_path / "rounds"
     cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
     client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
     assert client.get("/questions").json() == {"questions": [], "problems": [], "problems_bi": []}
-    b = Q.place(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": True, "rank": 2}, machine="pc")
-    a = Q.place(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "放量够不够"},
+    b = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": True, "rank": 2}, machine="pc")
+    a = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "放量够不够"},
                 machine="pc")
     (rounds / "p" / "questions" / "2026-12-14-q-pc-9.json").write_text("{", encoding="utf-8")
     before = sorted(p.name for p in (rounds / "p" / "questions").iterdir())
@@ -811,9 +811,9 @@ def test_remarks_route_projects_remark_files(snapshot, adir, tmp_path):
     assert client.get("/remarks").json() == {"remarks": [], "problems": [], "problems_bi": []}
     f = RA.Facts(pattern="p", samples={"s-pc-1": {"id": "s-pc-1", "symbol": "AAA", "date": "2025-12-03",
                                                   "judgment": "pos"}})
-    a = RA.write(rounds, "p", {"round": "2026-12-14-1", "kind": "remark", "sample": "s-pc-1", "text": "两种对不上"}, f,
+    a = written(rounds, "p", {"round": "2026-12-14-1", "kind": "remark", "sample": "s-pc-1", "text": "两种对不上"}, f,
                  machine="pc")
-    b = RA.write(rounds, "p", {"round": "2026-12-14-1", "kind": "remark", "symbol": "AAA", "date": "2025-12-04",
+    b = written(rounds, "p", {"round": "2026-12-14-1", "kind": "remark", "symbol": "AAA", "date": "2025-12-04",
                                "text": "辅证没够线"}, f, machine="pc")
     RA.revoke(rounds, "p", a["id"], machine="pc", quote="这句不对")
     (rounds / "p" / "remarks" / "2026-12-14-x-pc-9.json").write_text("{", encoding="utf-8")
