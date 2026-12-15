@@ -74,6 +74,8 @@
     <div v-if="prog.cell" class="grp" data-testid="next-group" :data-step="prog.cell.step"
          :title="tipText(prog.cell.tip)">
       <span class="key">next</span>
+      <span v-if="prog.cell.other" class="name" data-testid="next-pattern"
+            :title="tipText(prog.cell.otherTip)">{{ prog.cell.other }}</span>
       <span class="val" data-testid="next-step">step {{ prog.cell.step }}/{{ TOTAL_STEPS }}</span>
       <span class="val" data-testid="next-name">{{ prog.cell.name }}</span>
       <span class="val" data-testid="next-who">{{ prog.cell.who }}</span>
@@ -113,8 +115,9 @@
  * - pattern(annotate 下):当前 pattern,新放的样本归它;下拉里有 unsorted · n 和 + new。
  * - ref:参照层,目前只有 peaks(stores/refLayers.ts)。只在 annotate / compare 下可用,别的模式下变灰;默认关,换股票自动关。
  * - next:页头「下一步」一格,当前 pattern 的一轮现在第几步(step k/4)、步名、该谁(you / skill)、questions 页还有几道
- *   这个 pattern 的题没答;悬停写这一步做什么、做完怎么告诉会话、还能做什么(annotate/progress.ts,状态在
- *   stores/progress.ts)。各档都显示;还没取到不显示,取失败写 load_failed。
+ *   这个 pattern 的题没答;当前 pattern 没有轮在走、别的 pattern 有时,显示那个并写出它的名字(浅灰底,是他起的名字);
+ *   悬停写这一步做什么、做完怎么告诉会话、还能做什么(annotate/progress.ts,状态在 stores/progress.ts)。各档都显示;
+ *   还没取到不显示,取失败写 load_failed。
  * - tip:悬停说明的语言 en / zh(i18n/tipText.ts);只切悬停说明,按钮、字段名、术语不变。
  * 看过什么一律不记。tip 是设置、不是浏览记录,记在 localStorage(刷新不丢)。
  */
@@ -264,6 +267,7 @@ async function onRandom() {
 .entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了(变灰)的样子见 App.vue 的 button:disabled */
 .app-id { font-family: var(--mono); font-size: 12px; color: var(--ink); padding: 0 4px; }
 .val { font-family: var(--mono); font-size: 12px; color: var(--ink); }
+.name { font-family: system-ui, sans-serif; font-size: 12px; color: var(--ink); padding: 0 4px; background: var(--chip-bg); border-radius: 3px; }   /* 他起的 pattern 名:自然字体、浅灰底 */
 .mode-sep { align-self: stretch; width: 0; margin: 2px 2px; border-left: 1px solid var(--line-strong); }   /* 前三档 │ scan */
 .chk { display: flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 12px; color: var(--ink); cursor: pointer; }
 .chk input { margin: 0; accent-color: var(--ink); }   /* 勾上是黑的:浏览器默认的蓝会被读成会话蓝 */

@@ -90,6 +90,17 @@ def test_opening_mark_is_not_an_open_round_and_has_three_exits(rounds, tmp_path)
     assert not (rounds / P / S.OPENED_FILE).exists() and R.exists()
 
 
+def test_stale_opening_mark_does_not_count(rounds):
+    """出口漏了一处、记号早于最后一轮的交还:不作数(交还之后不跳回第 2 步);再记开轮就换成新的;交还之后才记的照算。"""
+    S.mark_opened(rounds, P, machine="pc", now=T0)
+    R = _round(rounds, "2026-12-14-1")                 # 手写的 round 文件:没经定格,记号没去掉
+    _hand_back(R)
+    assert S.status(rounds, P) == S.Status(step=1)
+    later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1)
+    assert S.mark_opened(rounds, P, machine="pc", now=later)["at"] == later.strftime("%Y-%m-%dT%H:%M:%SZ")
+    assert S.status(rounds, P).step == 2
+
+
 def test_old_report_closes_a_round_and_other_patterns_are_apart(rounds):
     """旧流程只有改版报告的一轮也算走完;各 pattern 各算各的;毛病记录这类下划线目录不是 pattern。"""
     old = _round(rounds, "2026-11-16-1")

@@ -2,11 +2,13 @@
  * 页头「下一步」一格(next)的纯函数:当前 pattern 的一轮现在第几步、该谁、还有几道题没答,以及悬停说明。
  * 不碰网络和界面;状态在 stores/progress.ts,界面在 components/TopBar.vue。
  *
- * 用户眼里一轮是四步(spec §1.2,步名照 spec「agent 默认」D2 的候选,上线前他过目):
+ * 用户眼里一轮是四步(spec §1.2,步名照 spec「agent 默认」D2 的候选):
  *   1 look 看图(you)→ 2 asking 出题中(skill)→ 3 answer 答题(you)→ 4 revising 改版中(skill)→ 回到 1。
- * 第几步由后端 GET /progress 只读投影(后端 path2_web/annotation/round_step.py:定格就进第 2 步,会话记了「出题完」
+ * 第几步由后端 GET /progress 只读投影(后端 path2_web/annotation/round_step.py:会话记了开轮就进第 2 步,记了「出题完」
  * 进第 3 步、记了「答题完」进第 4 步,交还回到第 1 步);没有轮次目录、这个 pattern 没跑过、没选 pattern,都是第 1 步。
- * 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数当前 pattern 的。
+ * 显示哪个 pattern 的(stores/progress.ts 的 shownPattern):当前 pattern 有轮在走就是它;它在第 1 步(或没选 pattern)
+ * 而别的 pattern 有轮在走,显示那个,并在格里写出它的名字,免得他停在别的 pattern 上时以为没事可做。
+ * 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数显示的那个 pattern 的。
  * 悬停写这一步做什么、做完怎么告诉会话、还能做什么及各适合什么情况(spec §1.4,四种别的做法每一步都写)。
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
@@ -40,8 +42,8 @@ const STEP_TIP: Record<StepNo, Bi> = {
         + 'the session (e.g. "new round")',
         '第 1 步，共 4 步，该你：在图上看 app 的新一版；还摆着的题随时能在 questions 页答；在图上标是可选的。'
         + '做完：想开下一轮，在会话里说一句（如「新一轮」）'),
-  2: bi('step 2 of 4, the skill’s: annotation-round is asking — it merges the tool fixes, writes down what you said in the '
-        + 'session, freezes the round, reads everything in, picks charts and puts the questions on the questions page. '
+  2: bi("step 2 of 4, the skill's: annotation-round is asking — it merges the tool fixes, writes down what you said in "
+        + 'the session, freezes the round, reads everything in, picks charts and puts the questions on the questions page. '
         + 'When done: it says in the session how many questions there are and about how long they take. Meanwhile you '
         + 'can look at the charts as usual',
         '第 2 步，共 4 步，该 skill：annotation-round 在出题——合工具修改、记下你在会话里说的话、定格、读齐、挑图、'
@@ -49,8 +51,8 @@ const STEP_TIP: Record<StepNo, Bi> = {
   3: bi('step 3 of 4, yours: answer the questions on the questions page; how many you answer is up to you. When done: '
         + 'say "done" in the session, or "revise now" if you answered only part of them',
         '第 3 步，共 4 步，该你：在 questions 页答题，答多少你定。做完：在会话里说一句「答完了」；只答了一部分也可以说「先改吧」'),
-  4: bi('step 4 of 4, the skill’s: annotation-round is revising — it changes the app by the questions you answered and '
-        + 'the changes you marked yourself, then hands back in a few lines in the session. When done: back to step 1; '
+  4: bi("step 4 of 4, the skill's: annotation-round is revising — it changes the app by the questions you answered "
+        + 'and the changes you marked yourself, then hands back in a few lines in the session. When done: back to step 1; '
         + 'refresh the page to see the new version. Meanwhile you can look at the charts as usual; questions not '
         + 'answered yet can still be answered and are used in the next round',
         '第 4 步，共 4 步，该 skill：annotation-round 在改版——照你答了的题和你自己标的改动改 app，然后在会话里用几句话交还。'
@@ -67,23 +69,39 @@ const OTHER_WAYS = bi(
   + 'skill 判的某天你不同意 → 在会话里说一句改掉；工具或 skill 不顺手 → 在会话里说「这里不对」，会被记下开修')
 
 const NOTE = bi('Note: ', '注意：')
-const COUNT_TIP = bi('questions of the current pattern waiting for your answer on the questions page',
-                     '当前 pattern 在 questions 页还没答的题')
+const COUNT_TIP = bi('questions of this pattern waiting for your answer on the questions page',
+                     '这个 pattern 在 questions 页还没答的题')
+const OTHER_TIP = (p: string) => bi(`this is pattern ${p}: the current pattern has no round going, ${p} has`,
+                                    `这是 pattern ${p} 的：当前 pattern 没有轮在走，${p} 有`)
+const OTHER_NAME_TIP = bi('the pattern whose round is going (the current pattern has none)',
+                          '有轮在走的 pattern（当前 pattern 没有）')
 
-/** 页头那一格要显示的东西。 */
+/** 页头那一格要显示的东西。other:显示的不是当前 pattern 时,显示的那个 pattern 的名字(否则为 null)。 */
 export interface NextCell {
   step: StepNo
   name: StepName
   who: StepWho
   open: number
+  other: string | null
   tip: Bi
   countTip: Bi
+  otherTip: Bi
 }
 
-/** 当前 pattern 的那一格:progress 是后端给的那一项(没有就是第 1 步),open 是这个 pattern 还没答的题数。
- *  后端报了读不出的步记录、不止一轮开着时,原因接在悬停末尾。 */
-export function nextCell(progress: PatternProgress | null | undefined, open: number): NextCell {
+/** 显示哪个 pattern 的:当前 pattern 有轮在走(第 2～4 步)就是它;它在第 1 步或没选 pattern,而别的 pattern 有轮在走,
+ *  取名字排在最前的那个;都没有就是当前 pattern(可能为 null)。 */
+export function shownPattern(current: string | null, all: Record<string, PatternProgress>): string | null {
+  if (current !== null && (all[current]?.step ?? 1) > 1) return current
+  return Object.keys(all).sort().find(p => p !== current && all[p].step > 1) ?? current
+}
+
+/** 那一格:progress 是后端给显示的那个 pattern 的一项(没有就是第 1 步),open 是它还没答的题数,other 是它不是当前
+ *  pattern 时它的名字。后端报了读不出的记录、不止一轮开着时,原因接在悬停末尾。 */
+export function nextCell(progress: PatternProgress | null | undefined, open: number,
+                         other: string | null = null): NextCell {
   const step: StepNo = progress?.step ?? 1
   const notes = (progress?.problems_bi ?? []).map(p => biJoin([NOTE, p]))
-  return { step, ...STEPS[step], open, tip: biJoin([STEP_TIP[step], OTHER_WAYS, ...notes], '\n'), countTip: COUNT_TIP }
+  const head = other === null ? [] : [OTHER_TIP(other)]
+  return { step, ...STEPS[step], open, other, tip: biJoin([...head, STEP_TIP[step], OTHER_WAYS, ...notes], '\n'),
+           countTip: COUNT_TIP, otherTip: OTHER_NAME_TIP }
 }

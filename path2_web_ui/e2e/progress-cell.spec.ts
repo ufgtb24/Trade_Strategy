@@ -1,6 +1,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 
@@ -9,11 +9,12 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *
  * 临时后端 + 临时标注目录 + 临时轮次目录(e2e/annotationBackend.py:轮次目录是标注目录旁的 rounds/)。标注用
  * tests/path2_web/fixtures/annotation_grouping_v1 的例子批次(里面有 pattern W底),页面打开前把当前 pattern 记成 W底。
- * round 文件手写一份最小的(步只认它在、是定格写的格式);题经 scripts/questions.py、步经 scripts/round_step.py 写进临时
- * 轮次目录,交还手写一份交还记录(.handback.md)。每写一次,窗口重新拿到焦点后页头重取。不碰主目录的轮次目录与真标注。
+ * round 文件手写一份最小的(步只认它在、是定格写的格式);题经 scripts/questions.py、开轮与一轮的记号经
+ * scripts/round_step.py 写进临时轮次目录,交还手写一份交还记录(.handback.md)。每写一次,窗口重新拿到焦点后页头重取。
+ * 不碰主目录的轮次目录与真标注。
  *
- * 覆盖(票 07 验收第 3 条):没开轮 → step 1/4 look you;定格 → 2/4 asking skill;摆一道题 → questions 1;记 asked →
- * 3/4 answer you;记 answered → 4/4 revising skill;交还 → 回到 1/4;悬停 en / zh 两版。
+ * 覆盖(票 07 验收第 3 条):没开轮 → step 1/4 look you;记开轮 → 2/4 asking skill;定格、摆一道题 → 仍 2/4、questions 1;
+ * 记 asked → 3/4 answer you;记 answered → 4/4 revising skill;交还 → 回到 1/4;悬停 en / zh 两版。
  */
 
 const PATTERN = 'W底'
@@ -65,14 +66,16 @@ test.describe('页头 next 一格', () => {
     await expect(cell.locator('.key')).toHaveText('next')
     await expectCell(page, 'step 1/4', 'look', 'you', 'questions 0')
 
-    // 定格(round 文件在)→ 第 2 步;摆一道题 → 这个 pattern 还有 1 道没答
-    mkdirSync(join(rounds(), PATTERN), { recursive: true })
+    // 开轮(定格之前)→ 第 2 步;定格(round 文件在)→ 仍是第 2 步;摆一道题 → 这个 pattern 还有 1 道没答
+    expect(run('round_step.py', 'opened', PATTERN, '--rounds-dir', rounds())).toContain('记下：')
+    await refocus(page)
+    await expectCell(page, 'step 2/4', 'asking', 'skill', 'questions 0')
     writeFileSync(roundFile(), JSON.stringify({ format: 'path2_web.revision_round/2', pattern: PATTERN }))
     run('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天', '--text', '过了 40 天还算不算？',
         '--option', '算', '--option', '不算', '--recommendation', 'a', '--round', ROUND, '--rounds-dir', rounds())
     await refocus(page)
     await expectCell(page, 'step 2/4', 'asking', 'skill', 'questions 1')
-    await expect(cell).toHaveAttribute('title', /^step 2 of 4, the skill’s: annotation-round is asking/)
+    await expect(cell).toHaveAttribute('title', /^step 2 of 4, the skill's: annotation-round is asking/)
 
     // 出题完 → 第 3 步;悬停两版
     expect(run('round_step.py', 'asked', roundFile())).toContain('记下：')
@@ -83,7 +86,7 @@ test.describe('页头 next 一格', () => {
     await page.getByTestId('tip-zh').click()
     await expect(cell).toHaveAttribute('title', /^第 3 步，共 4 步，该你：在 questions 页答题/)
     await expect(cell).toHaveAttribute('title', /\n还能做：skill 没问到的毛病你看见了/)
-    await expect(page.getByTestId('next-open')).toHaveAttribute('title', '当前 pattern 在 questions 页还没答的题')
+    await expect(page.getByTestId('next-open')).toHaveAttribute('title', '这个 pattern 在 questions 页还没答的题')
     await page.getByTestId('tip-en').click()
 
     // 答题完 → 第 4 步;交还 → 回到第 1 步

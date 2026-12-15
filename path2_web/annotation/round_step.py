@@ -32,7 +32,8 @@ GET /progress(页头那一格)都读这里。
 - 开轮记号:`<轮次目录>/<pattern>/opened.yaml`,{schema, pattern, at, machine}。他在会话里说开轮、开头判断给出新开之后
   记(定格之前还没有 round 文件,名字也没定死,所以按 pattern 存)。三个出口:定格写下 round 文件时去掉
   (revision.start_round 调 clear_opened);定格没做成、这一轮提前结束时去掉(move_out.end_early);他改主意不开了,会话
-  照他的话去掉(命令 cancel)。
+  照他的话去掉(命令 cancel)。兜底:记号早于这个 pattern 最后一轮的交还时不作数(pending_opened),出口漏了一处也不会
+  在交还之后又显示第 2 步。
 - 一轮的记号:放在 round 文件旁 `<轮次目录>/<pattern>/<R 去掉 .json>.steps.yaml`,
   {schema, pattern, round, marks: [{mark, at, machine}, …]};marks 按记的先后,只往后加,mark 是 asked / answered /
   revised。重放只随前几轮的文件一起拷它。
@@ -45,7 +46,8 @@ at 是记的时刻(UTC,到秒),machine 是记的机器。
 - closing(round_path):这一轮交还了没有(交还记录或旧流程的报告的路径,没有为 None);
 - status(rounds_dir, pattern):这个 pattern 现在第几步(Status);status_of(round_path):开着的某一轮第几步;
   statuses(rounds_dir):轮次目录里每个 pattern 的;
-- marks_of(round_path):一轮记过的记号;opened(rounds_dir, pattern):开轮记号(没有为 None);
+- marks_of(round_path):一轮记过的记号;opened(rounds_dir, pattern):开轮记号(没有为 None);pending_opened:还作数的开轮
+  记号;
 - mark_opened / clear_opened / record:记开轮、去掉开轮记号、记一轮的记号(只给会话侧命令与定格、提前结束用)。
 """
 from __future__ import annotations
@@ -216,6 +218,22 @@ def opened(rounds_dir: Path, pattern: str) -> Optional[dict]:
     return _load(Path(rounds_dir) / pattern / OPENED_FILE, {"schema", "pattern", "at", "machine"}, shape)
 
 
+def pending_opened(rounds_dir: Path, pattern: str) -> Optional[dict]:
+    """还作数的开轮记号:有记号、而且不早于这个 pattern 最后一轮的交还(交还记录存下的时刻);早于它的是那一轮留下、
+    没去掉的旧记号,不作数(去掉记号的出口漏了一处时,页头不会在交还之后又跳回第 2 步)。没有为 None。
+    读不出 → ValueError(同 opened)。"""
+    mark = opened(rounds_dir, pattern)
+    if mark is None:
+        return None
+    files = round_paths(rounds_dir, pattern)
+    done = closing(files[-1]) if files else None
+    if done is not None:
+        handed = dt.datetime.fromtimestamp(done.stat().st_mtime, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        if handed >= mark["at"]:
+            return None
+    return mark
+
+
 def status_of(round_path, several: tuple = ()) -> Status:
     """开着的某一轮现在第几步(没记过是第 2 步,记号读不出也按没记过算、带上原因)。不看它交还了没有。"""
     R = Path(round_path)
@@ -236,7 +254,7 @@ def status(rounds_dir: Path, pattern: Optional[str]) -> Status:
     if rounds:
         return status_of(rounds[-1], tuple(f.stem for f in rounds) if len(rounds) > 1 else ())
     try:
-        mark = opened(rounds_dir, pattern)
+        mark = pending_opened(rounds_dir, pattern)
     except ValueError as e:
         return Status(step=1, unreadable=(OPENED_FILE, str(e)))
     return Status(step=2, opened_at=mark["at"]) if mark else Status(step=1)
@@ -276,7 +294,7 @@ def mark_opened(rounds_dir: Path, pattern: str, *, machine: str, now: Optional[d
     if rounds:
         raise Refused([f"{pattern} 有开着的轮({'、'.join(f.name for f in rounds)}):续跑那一轮,不另开"])
     try:
-        if opened(rounds_dir, pattern) is not None:
+        if pending_opened(rounds_dir, pattern) is not None:
             return None
     except ValueError as e:
         raise Refused([f"开轮记号 {OPENED_FILE} 读不出({e}):先弄清是谁写坏的,不要手修"]) from None

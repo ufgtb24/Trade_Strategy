@@ -2255,7 +2255,7 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
 def _opened_lines(rounds_dir: Path, pattern: str) -> list[str]:
     """记了开轮、还没定格时给判断依据的一行(结论照旧是新开的做法,记过的不重做)。"""
     try:
-        mark = round_step.opened(rounds_dir, pattern)
+        mark = round_step.pending_opened(rounds_dir, pattern)
     except ValueError as e:
         return [f"开轮记号 {round_step.OPENED_FILE} 读不出({e}):先弄清是谁写坏的,不要手修"]
     if mark is None:
