@@ -64,7 +64,7 @@ _A = re.ASCII
 _PATTERNS: tuple = (
     # (正则, 种类;种类为 None 时由 _kind 按记录前缀定)
     (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}(?:\.\d{{3}})?Z-\d+(?:#\d+)?", _A), "标注批次编号"),
-    (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}\.\d{{3}}Z(?![\w-])", _A), "毛病编号"),
+    (re.compile(rf"(?<![\w-]){_M}-\d{{8}}T\d{{6}}\.\d{{3}}Z(?![\w-])", _A), "毛病或说明编号"),
     (re.compile(rf"(?<![\w-])[fswcbrqx]-{_M}-\d+(?:/\d+)?(?![\w-])", _A), None),
     (re.compile(r"(?<![\w-])t-\d+(?![\w-])", _A), "待办编号"),
     (re.compile(r"(?<![\w.-])[\w.\-/]*\w\.(?:py|ya?ml|jsonl?|md|ts|vue|txt|csv|pkl|sh)(?![\w])", _A), FILE),

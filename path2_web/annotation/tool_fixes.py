@@ -1,15 +1,17 @@
 """修好的工具修改怎样生效、怎样撤:两轮之间修好的,他回「好」才合进主目录当前检出的分支;单条不要,生效后单条撤回。
 
 annotation-round 的会话经命令 .claude/skills/annotation-round/scripts/tool_fixes.py 调这里(开轮第 1 件事,与两轮之间
-他说「这条不要」「这条不对」时);修的模块与起修的运行只用这里的常量(FIX_BRANCH)和 Tainted,开头判断与续跑用
-status_line。他不碰 git。
+他说「这条不要」「这条不对」时)。FIX_BRANCH 是修的分支的名字;Tainted 是批次清单变了的那一批交给 brief 的形状;
+status_line 是给续跑的一行事实。他不碰 git。
 
 一条修改从修好到生效
 --------------------
 - 修的模块把每条毛病修成一个提交,提交说明里一整行 `Tool-Bug: <编号>`(tool_bugs.trailer_line),放在修的分支
   FIX_BRANCH 上(推到远端 REMOTE,换台机器开轮也拿得到),再把那条毛病改成 fixed、写给他看的一句话(summary)与档
   (tier)。第三档(会改变工具替他做什么、或改错了平时看不出的)不修,改成 asked、summary 写成题干。
-- 开轮时会话跑 brief:列出这一批、拼成给他看的一小段白话,存一份说明记录(下面「说明记录」)。
+- 开轮时会话先跑 settle_answers(他在答题那一块对已摆的工具题的作答记下),再跑 brief:列出这一批、拼成给他看的
+  一小段白话,存一份说明记录(下面「说明记录」)。修的运行正在跑时,它跑起之后才改成 fixed 的还没比过批次清单,
+  算还在修、这次不合(brief 的 running_since)。
 - 他回话:「第 N 条不要」记成 declined(decline);第三档的题他在对话里答了的照答的记(answer)。然后跑 apply:
   把说明里列过、现在仍是 fixed、还没生效的,逐条 cherry-pick 进主目录当前检出的分支;没答的第三档摆成答题那一块里
   的题(questions.py 的 fix 题型)。只合给他看过的:说明发出后修的运行又交出的,等下一次说明。
@@ -21,7 +23,7 @@ status_line。他不碰 git。
 - fixed、没生效:待合;fixed、生效:已生效;
 - declined、没生效:他说不要(没合,以后也不合);declined、生效:他说不对、等撤(revert 撤);
 - asked:改成问他的第三档;他在对话里答「做」记回 recorded(修的模块下一次照做,history 里有他的话),答「先不做」
-  记 declined;摆到答题那一块后他在页面上答的,下一次 brief 照样记(选 a 做 / b 先不做;点「不问了」算先不做;
+  记 declined;摆到答题那一块后他在页面上答的,下一次开轮 settle_answers 照样记(选 a 做 / b 先不做;点「不问了」算先不做;
   「先放着」不动);
 - recorded、只修不了过一次的 unfixable:还在修(开头说明里数进「上次记的 N 条还在修」);
 - unfixable(每修不了一次)、unfounded:开头说明里一句带过(修的模块写的那句,没写就用它写的原因),同一状态说过一次
@@ -60,23 +62,27 @@ status_line。他不碰 git。
   spotted 的不是毛病不说(他没见过、什么也没改)。
 - 修的运行前后真标注批次清单变了的那一批(Tainted,起修的运行比出来交给 brief):单列是哪几批(哪台机器、几点存的),
   这一批修改不合,删不删由他定。
-- 还没修完的(recorded、只修不了过一次的 unfixable):一句「上次记的 N 条还在修」,这一轮照旧版走。
+- 还没修完的(recorded、只修不了过一次的 unfixable 里这次没单说的、正在跑的运行里刚修好的):一句「上次记的 N 条
+  还在修」,修好了下次开轮再说,这一轮照旧版走。
 - declined 的不在说明里(他自己说的);已生效的不再说。
 整段过内部词检查(path2_web/annotation/internal_words.py,pattern 名与 node 名放过);毛病编号、说明编号只出现在给
-会话看的对照里。查到内部词的那一条不进说明:改写它的一句话再重跑(Brief.unclean)。缺一句话的:他说的用他的原话
-兜底,其余的待合并进「内部问题」,notice / asked 缺一句话的不进(没法告诉他会变什么、问什么),报给会话。
+会话看的对照里。查到内部词的那一条是修的模块写错了,不进这一次说明(Brief.unclean),会话照「工具出毛病时」把它挪出去、
+记一条毛病,其余照常发——会话不替修的模块改它写的话(spec §5.4:修什么、怎么修全在修的模块里)。缺一句话的:他说的
+用他的原话兜底,其余的待合并进「内部问题」,notice / asked 缺一句话的不进(没法告诉他会变什么、问什么),报给会话。
 
 说明记录(.brief)
 -----------------
 毛病记录目录(tool_bugs.bug_dir)下 `<机器名>-<UTC 时刻到毫秒>.brief`(JSON),一次 brief 一份,只经本模块写;
 tool_bugs.read 只认 .bug,不读它。字段:
     {schema, id, machine, created, pattern, branch,
-     items: [{bug, kind: merge | question | unfixable | unfounded, n, commits?, state}],
+     items: [{bug, kind: fixed | asked | unfixable | unfounded, n, commits?, state}],
      tainted: [{batches, commits}], text,
      replied: null | {at, machine, merged, not_merged: [{bug, why}], placed: {毛病编号: 题号}}}
-- n 是说明里给他看的序号(内部问题、没修好、不是毛病的为 null);state 是列进说明时那条毛病 history 最后一条的时刻;
+- kind 是列进说明时那条毛病的状态(fixed 的带要合的提交 commits);n 是说明里给他看的序号(内部问题、没修好、不是毛病的为 null);state 是列进说明时那条毛病 history 最后一条的时刻;
 - replied 由 apply 写:他回过话,这份说明就算说过了——之后的 brief 不再说同一状态的没修好 / 不是毛病、同几批的批次
-  清单变了,已摆成题的不再问(题号记在 placed,之后的 brief 读他在页面上的作答)。没回话(没跑 apply)的说明不算说过。
+  清单变了,已摆成题的不再问(题号记在 placed,之后的 settle_answers 读他在页面上的作答)。没回话(没跑 apply)的说明
+  不算说过。
+- 读时文件名不是说明编号的(含 Syncthing 冲突副本)、写坏的、编号与文件名对不上的、格式版本更新的逐个报出,其余照读。
 - tainted 里的提交一直不合:之后的 brief 不管起修的运行还报不报,都把各说明记录里记下的这些提交排除在外。
 - 两台机器各写各的(编号带机器名),Syncthing 同步;「说过」是对他说的,两台共用;「生效」照旧各认各的分支。
 """
@@ -89,28 +95,27 @@ import re
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable, Mapping, Optional
+from typing import Iterable, Mapping, NamedTuple, Optional
 
 from path2_web.annotation import internal_words, questions, tool_bugs
+from path2_web.annotation.backlog import HANDBACK_SUFFIX
 from path2_web.config import MACHINE_PATTERN
 
 SCHEMA = 1
 FIX_BRANCH = "annotation-tool-fixes"     # 修的分支(spec D22 候选名);修的模块在它上面提交、推到 REMOTE
 REMOTE = "origin"
 BRIEF_SUFFIX = ".brief"
-HANDBACK_SUFFIX = ".handback.md"         # 交还记录(path2_web/annotation/backlog.py 的 HANDBACK_SUFFIX)
 REPORT_SUFFIX = ".report.md"             # 旧流程走完的报告
 QUESTION_RANK = 5                        # 第三档摆成题时的要紧程度:不挡这一轮改 app,排在 app 的题后面(待验证)
 OPTIONS = ("做：照这样改工具", "先不做：这类毛病先留着，不改工具")   # 第三档的题,a 做(推荐)、b 先不做
 FETCH_TIMEOUT = 60
 
-MERGE, QUESTION, UNFIXABLE, UNFOUNDED = "merge", "question", "unfixable", "unfounded"
+_EACH, _NOTICE, _INNER = "each", "notice", "inner"      # 说明里分到哪一段:单列一行 / 会动他东西的 / 合成一句内部问题
 _SOURCE_LEAD = {tool_bugs.SAID: "你上次指出的", tool_bugs.MOVED_OUT: "上一轮挪到下一轮的那一处",
                 tool_bugs.COUNTED: "开轮时数出来的"}
 _ROUND_RE = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*\.json")
 _BRIEF_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _BATCH_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}}\.\d{{3}}Z)-[1-9]\d*")
-_REVERT_RE = re.compile(r"This reverts commit ([0-9a-f]{40})")
 _IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
 
 
@@ -143,11 +148,20 @@ class Brief:
 @dataclass
 class Outcome:
     """apply / revert 的结果:done 是合进来(撤掉)的毛病编号,failed 是 [(毛病编号, 原因)],placed 是摆成题的
-    {毛病编号: 题号},said 是给他看的几句。"""
+    {毛病编号: 题号},to_him 是要转告他的几句。"""
     done: list[str] = field(default_factory=list)
     failed: list[tuple[str, str]] = field(default_factory=list)
     placed: dict = field(default_factory=dict)
-    said: list[str] = field(default_factory=list)
+    to_him: list[str] = field(default_factory=list)
+
+
+class _Listed(NamedTuple):
+    """说明里列的一条:kind 是当时的状态(fixed / asked / unfixable / unfounded),words 是给他看的那句,section 是分到哪一段(_EACH / _NOTICE /
+    _INNER;要他定的、没修好与不是毛病里他看得见的为 _EACH)。"""
+    kind: str
+    entry: dict
+    words: str
+    section: str
 
 
 # ---------------------------------------------------------------- 开着的轮
@@ -205,62 +219,30 @@ def fetch(repo: Path) -> Optional[str]:
     return None
 
 
-def live_fixes(repo: Path, refs: Iterable[str]) -> dict[str, list[str]]:
-    """refs 上能走到的修改提交 {提交号: 它修的毛病编号}:说明里带 `Tool-Bug:` 行、本身不是反向提交、也没被(没再被撤掉
-    的)`git revert` 撤掉。认法与 tool_bugs.effective_ids 相同,只是按提交给出。"""
-    refs = list(refs)
-    if not refs:
-        return {}
-    r = _git(repo, "log", *refs, "--fixed-strings", f"--grep={tool_bugs.TRAILER_KEY}:",
-             "--grep=This reverts commit", "--format=%H%x1f%B%x1e")
-    fixes: dict[str, list[str]] = {}
-    reverted_by: dict[str, list[str]] = {}
-    for chunk in r.stdout.split("\x1e"):
-        sha, sep, body = chunk.strip("\n").partition("\x1f")
-        if not sep:
-            continue
-        targets = _REVERT_RE.findall(body)
-        for t in targets:
-            reverted_by.setdefault(t, []).append(sha)
-        ids = [] if targets else tool_bugs.ids_in_message(body)
-        if ids:
-            fixes[sha] = ids
-    memo: dict[str, bool] = {}
-
-    def undone(sha: str) -> bool:
-        if sha not in memo:
-            memo[sha] = any(not undone(x) for x in reverted_by.get(sha, ()))
-        return memo[sha]
-    return {sha: ids for sha, ids in fixes.items() if not undone(sha)}
-
-
 def pending_fixes(repo: Path, refs: Iterable[str], head: str = "HEAD") -> list[tuple[str, list[str]]]:
     """修的分支上、head 还走不到的修改提交 [(提交号, 毛病编号)],旧的在前;合并提交不算。"""
     refs = list(refs)
     if not refs:
         return []
-    live = live_fixes(repo, refs)
+    live = tool_bugs.live_fix_commits(repo, refs)
     order = _git(repo, "rev-list", "--reverse", "--topo-order", "--no-merges", *refs, "--not", head).stdout.split()
     return [(sha, live[sha]) for sha in order if sha in live]
 
 
 # ---------------------------------------------------------------- 开头说明
 
-def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, annotations: Optional[Mapping] = None,
-          tainted: Iterable[Tainted] = (), allowed: Optional[Iterable[str]] = None,
+def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: Iterable[Tainted] = (),
+          running_since: Optional[dt.datetime] = None, allowed: Optional[Iterable[str]] = None,
           now: Optional[dt.datetime] = None) -> Brief:
-    """开轮时给他看的那一小段(模块说明「开头说明」)。先照他在页面上对已摆的第三档题的作答记下(annotations 是
-    store.read_annotations 的结果;不给就不读)。修的分支取 source_refs(要先取远端的,调用方先调 fetch);tainted 是
-    起修的运行报的批次清单变了的那几批;allowed 是内部词检查额外放过的词(缺省 pattern 名与 node 名)。
-    有东西要他回话时存一份说明记录(Brief.record);查到内部词时不存(Brief.unclean 非空,改写后重跑)。"""
-    lines: list[str] = []
-    if annotations is not None:
-        lines += [f"照他在答题那一块的作答记下:{b} → {st}"
-                  for b, st in _settle(rounds_dir, annotations, machine, now)]
+    """开轮时给他看的那一小段(模块说明「开头说明」)。修的分支取 source_refs(要先取远端的,调用方先调 fetch);
+    tainted 是起修的运行报的批次清单变了的那几批;running_since 是正在跑的修的运行起的时刻(没有在跑的为 None):
+    这之后才改成 fixed 的还没比过批次清单,算还在修、这次不合;allowed 是内部词检查额外放过的词(缺省 pattern 名与
+    node 名)。有东西要他回话时存一份说明记录(Brief.record)。他在页面上的作答先经 settle_answers 记下再调它。"""
+    recs, problems = read_briefs(rounds_dir)
+    lines = [f"注意:说明记录读不出,当它不在:{p}" for p in problems]
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
     effective = tool_bugs.effective_ids(repo, "HEAD")
     tainted = list(tainted)
-    recs = read_briefs(rounds_dir)[0]
     bad = {sha for t in tainted for sha in t.commits} | {sha for r in recs for t in r["tainted"] for sha in t["commits"]}
     held = {i for sha in bad for i in _ids_of(repo, sha)}        # 批次清单变了的那几次运行修的毛病
     commits: dict[str, list[str]] = {}
@@ -271,14 +253,16 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, annotatio
             lines.append(f"注意:提交 {sha[:10]} 带了几个毛病编号({'、'.join(ids)}),不合也不撤:撤一条会连带别的")
             continue
         commits.setdefault(ids[0], []).append(sha)
-    told, placed, told_batches = _told(rounds_dir)
-    ok_words = tuple(internal_words.allowed(pattern) if allowed is None else allowed)
-
-    picked: list[tuple[str, dict, str, Optional[str]]] = []      # (kind, 条目, 给他看的那句, 分到哪一段)
-    unclean: list[tuple[str, str]] = []
+    told, placed, told_batches = _told(recs)
+    running = _iso(running_since) if running_since is not None else None
+    listed: list[_Listed] = []
+    fixing = 0                                                   # 正在跑的运行里刚修好、还没比过批次清单的
     for e in sorted(entries.values(), key=_order):
         bug, status = e["id"], e["status"]
         if status == tool_bugs.FIXED and bug not in effective:
+            if running is not None and _state(e) >= running:
+                fixing += 1
+                continue
             if bug not in commits:
                 if bug not in held:
                     lines.append(f"注意:{bug} 标着修好了,这台机器上找不到它在修的分支上的提交(远端没取到?),这次不合")
@@ -291,99 +275,104 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, annotatio
             if tier == "notice" and not (e["summary"] or "").strip():     # 他的原话兜不了「会变什么」
                 lines.append(f"注意:{bug} 会动他已有的东西,却没写给他看的一句话(会变什么),不合")
                 continue
-            section = "notice" if tier == "notice" else (
-                "internal" if e["source"] == tool_bugs.SPOTTED or not words else "fixed")
-            if section == "internal" and e["source"] != tool_bugs.SPOTTED:
+            section = _NOTICE if tier == "notice" else (
+                _INNER if e["source"] == tool_bugs.SPOTTED or not words else _EACH)
+            if section == _INNER and e["source"] != tool_bugs.SPOTTED:
                 lines.append(f"注意:{bug} 没写给他看的一句话,算进「内部问题」")
-            picked.append((MERGE, e, words, section))
+            listed.append(_Listed(status, e, words, section))
         elif status == tool_bugs.ASKED and bug not in placed:
             if not _summary(e):
                 lines.append(f"注意:{bug} 要问他,却没写题干(给他看的一句话),这次不问")
                 continue
-            picked.append((QUESTION, e, _summary(e), None))
+            listed.append(_Listed(status, e, _summary(e), _EACH))
         elif status in (tool_bugs.UNFIXABLE, tool_bugs.UNFOUNDED) and (bug, status, _state(e)) not in told:
             if status == tool_bugs.UNFOUNDED and e["source"] == tool_bugs.SPOTTED:
                 continue
-            visible = e["source"] != tool_bugs.SPOTTED
-            words = ((e["summary"] or "").strip() or (e["history"][-1]["note"] or "")) if visible else ""
-            picked.append((status, e, words, None if visible else "internal"))
+            if e["source"] == tool_bugs.SPOTTED:
+                listed.append(_Listed(status, e, "", _INNER))
+            else:
+                words = (e["summary"] or "").strip() or (e["history"][-1]["note"] or "")
+                listed.append(_Listed(status, e, words, _EACH))
         elif status == tool_bugs.DECLINED and bug in effective:
             lines.append(f"注意:{bug} 他说不对、还生效着:先跑 revert 撤掉,撤完告诉他")
-    for kind, e, words, section in picked:
-        if words:
-            hits = internal_words.find(words, ok_words)
-            if hits:
-                unclean.append((e["id"], internal_words.describe(hits)))
+    ok_words = tuple(internal_words.allowed(pattern) if allowed is None else allowed)
+    unclean = [(x.entry["id"], internal_words.describe(hits)) for x in listed
+               if x.words and (hits := internal_words.find(x.words, ok_words))]
     if unclean:
-        picked = [p for p in picked if p[1]["id"] not in {b for b, _ in unclean}]
+        out_ids = {b for b, _ in unclean}
+        listed = [x for x in listed if x.entry["id"] not in out_ids]
+        lines += [f"没进说明:{b} 给他看的那句{why}" for b, why in unclean]
+        lines.append("这是修的模块写错了:照「工具出毛病时」把它挪出这一次(那一处写「开头说明里的一句 <编号>」),"
+                     "其余照常发;它留到修好那句之后的说明再说")
     new_tainted = [t for t in tainted if not set(t.batches) <= told_batches]
-    still = len(tool_bugs.open_entries(entries.values()))
-    text, numbered = _compose(picked, new_tainted, still)
-    if unclean:
-        lines += [f"没进说明:{bug} 给他看的那句{why}" for bug, why in unclean]
-        lines.append("改写它的一句话(tool_bug.py update <编号> --summary …)再重跑 brief")
+    mentioned = {x.entry["id"] for x in listed if x.kind == tool_bugs.UNFIXABLE}
+    still = fixing + len([e for e in tool_bugs.open_entries(entries.values()) if e["id"] not in mentioned])
+    text, numbered = _compose(listed, new_tainted, still)
     hits = internal_words.find(text, ok_words)
     if hits:          # 拼出来的固定说法本身不该有内部词;有就是本模块的毛病
         raise RuntimeError(f"开头说明里{internal_words.describe(hits)}")
     record = None
-    items = [{"bug": e["id"], "kind": kind, "n": numbered.get(e["id"]), "state": _state(e),
-              **({"commits": commits[e["id"]]} if kind == MERGE else {})} for kind, e, _, _ in picked]
-    if (items or new_tainted) and not unclean:
+    items = [{"bug": x.entry["id"], "kind": x.kind, "n": numbered.get(x.entry["id"]), "state": _state(x.entry),
+              **({"commits": commits[x.entry["id"]]} if x.kind == tool_bugs.FIXED else {})} for x in listed]
+    if items or new_tainted:
         record = _write_brief(rounds_dir, machine, now, pattern=pattern,
                               branch=tool_bugs.checked_out_branch(repo), items=items,
                               tainted=[{"batches": list(t.batches), "commits": list(t.commits)} for t in new_tainted],
                               text=text)
         lines.insert(0, f"说明记录 {record['id']}:他回话后(不要的先 decline,对话里答了的题先 answer)跑 "
                         f"apply {record['id']}")
-    for kind, e, _, section in picked:
-        n = numbered.get(e["id"])
-        where = f"第 {n} 条" if n else {"internal": "内部问题", None: "带过"}.get(section, "带过")
-        extra = f",提交 {'、'.join(s[:10] for s in commits[e['id']])}" if kind == MERGE else ""
-        lines.append(f"{where} → {e['id']}({kind}{extra})")
+    for x in listed:
+        n = numbered.get(x.entry["id"])
+        where = f"第 {n} 条" if n else ("内部问题" if x.section == _INNER else "带过")
+        extra = f",提交 {'、'.join(c[:10] for c in commits[x.entry['id']])}" if x.kind == tool_bugs.FIXED else ""
+        lines.append(f"{where} → {x.entry['id']}({x.kind}{extra})")
     return Brief(text=text, lines=lines, unclean=unclean, record=record)
 
 
-def _compose(picked, tainted, still: int) -> tuple[str, dict]:
+def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple[str, dict]:
     """拼给他看的那一段;返回 (正文, {毛病编号: 序号})。"""
     numbered: dict[str, int] = {}
+    group: dict[tuple, list[_Listed]] = {}
+    for x in listed:
+        group.setdefault((x.kind, x.section), []).append(x)
+
+    def numbered_line(x: _Listed, words: str) -> str:
+        numbered[x.entry["id"]] = len(numbered) + 1
+        return f"{numbered[x.entry['id']]}. {words}"
+
+    def lead(x: _Listed) -> str:
+        return _SOURCE_LEAD[x.entry["source"]]
+
+    each, notice, inner = (group.get((tool_bugs.FIXED, k), []) for k in (_EACH, _NOTICE, _INNER))
     out: list[str] = []
-
-    def numbered_line(e, words: str) -> str:
-        numbered[e["id"]] = len(numbered) + 1
-        return f"{numbered[e['id']]}. {words}"
-
-    fixed = [(e, w) for k, e, w, s in picked if k == MERGE and s == "fixed"]
-    notice = [(e, w) for k, e, w, s in picked if k == MERGE and s == "notice"]
-    internal = [e for k, e, w, s in picked if k == MERGE and s == "internal"]
-    asked = [(e, w) for k, e, w, s in picked if k == QUESTION]
-    unfixable = [(e, w) for k, e, w, s in picked if k == UNFIXABLE and s is None]
-    unfixable_inner = [e for k, e, w, s in picked if k == UNFIXABLE and s == "internal"]
-    unfounded = [(e, w) for k, e, w, s in picked if k == UNFOUNDED]
-    if fixed or notice or internal:
+    if each or notice or inner:
         out.append("两轮之间工具修好了这些，你回「好」我就合进来再开轮"
-                   + ("；哪条不要，说「第几条不要」：" if fixed or notice else "："))
-        out += [numbered_line(e, f"{_SOURCE_LEAD[e['source']]}：{w}") for e, w in fixed]
+                   + ("；哪条不要，说「第几条不要」：" if each or notice else "："))
+        out += [numbered_line(x, f"{lead(x)}：{x.words}") for x in each]
         if notice:
             out.append("会动你已有东西的：")
-            out += [numbered_line(e, w) for e, w in notice]
-        if internal:
-            out.append(f"另修了 {len(internal)} 处内部问题。")
+            out += [numbered_line(x, x.words) for x in notice]
+        if inner:
+            out.append(f"另修了 {len(inner)} 处内部问题。")
+    asked = group.get((tool_bugs.ASKED, _EACH), [])
     if asked:
         out.append("要你定的（这里不答也行，会摆到答题那一块）：")
-        out += [numbered_line(e, f"{w}——做（推荐）还是先不做？") for e, w in asked]
-    if unfixable or unfixable_inner:
+        out += [numbered_line(x, f"{x.words}——做（推荐）还是先不做？") for x in asked]
+    bad, bad_inner = (group.get((tool_bugs.UNFIXABLE, k), []) for k in (_EACH, _INNER))
+    if bad or bad_inner:
         out.append("没修好：")
-        out += [f"- {_SOURCE_LEAD[e['source']]}：{w}（{_again(e)}）" for e, w in unfixable]
-        if unfixable_inner:
-            out.append(f"- 另有 {len(unfixable_inner)} 处内部问题这次没修好。")
+        out += [f"- {lead(x)}：{x.words}（{_again(x.entry)}）" for x in bad]
+        if bad_inner:
+            out.append(f"- 另有 {len(bad_inner)} 处内部问题这次没修好。")
+    unfounded = group.get((tool_bugs.UNFOUNDED, _EACH), [])
     if unfounded:
         out.append("查下来不是工具的毛病：")
-        out += [f"- {_SOURCE_LEAD[e['source']]}：{w}" for e, w in unfounded]
+        out += [f"- {lead(x)}：{x.words}" for x in unfounded]
     for t in tainted:
         out.append(f"修的时候你的标注里多了或变了这几批：{_batches_said(t.batches)}。"
-                   "那一次修的改动先不合；这几批删不删由你定。")
+                   "那一次修的改动不合；这几批删不删由你定。")
     if still:
-        out.append(f"上次记的 {still} 条还在修，这一轮照旧版走。")
+        out.append(f"上次记的{'另外 ' if out else ' '}{still} 条还在修，修好了下次开轮再说。")
     return "\n".join(out) + ("\n" if out else ""), numbered
 
 
@@ -456,7 +445,7 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
         raise Refused([f"主目录检出的分支从 {rec['branch']} 换成了 {branch}:重跑 brief,让他看这个分支要合什么"])
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
     effective = tool_bugs.effective_ids(repo, "HEAD")
-    todo = [(it["bug"], it["commits"]) for it in rec["items"] if it["kind"] == MERGE
+    todo = [(it["bug"], it["commits"]) for it in rec["items"] if it["kind"] == tool_bugs.FIXED
             and entries.get(it["bug"], {}).get("status") == tool_bugs.FIXED and it["bug"] not in effective]
     if todo:
         _refuse_if_unsafe(repo, [sha for _, shas in todo for sha in shas])
@@ -468,7 +457,7 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
     for it in rec["items"]:
         e = entries.get(it["bug"])
-        if it["kind"] == QUESTION and e is not None and e["status"] == tool_bugs.ASKED:
+        if it["kind"] == tool_bugs.ASKED and e is not None and e["status"] == tool_bugs.ASKED:
             q = questions.place(rounds_dir, rec["pattern"], {
                 "type": "fix", "rank": QUESTION_RANK, "topic": f"{_local_day(now)} 开轮时问你的工具修改",
                 "text": _summary(e), "options": list(OPTIONS), "recommendation": "a"}, machine=machine, now=now)
@@ -477,7 +466,7 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
                       "not_merged": [{"bug": b, "why": w} for b, w in out.failed], "placed": out.placed}
     _replace(path, rec)
     numbers = {it["bug"]: it["n"] for it in rec["items"]}
-    out.said = [f"第 {numbers[b]} 条没合进来：{w}" if numbers.get(b) else f"有一处内部问题的修改没合进来：{w}"
+    out.to_him = [f"第 {numbers[b]} 条没合进来：{w}" if numbers.get(b) else f"有一处内部问题的修改没合进来：{w}"
                 for b, w in out.failed]
     return out
 
@@ -516,7 +505,7 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
                 reasons.append(f"{b} 还没记成他说不对:先 decline 记下他的话,再撤")
         if reasons:
             raise Refused(reasons)
-    live = live_fixes(repo, ["HEAD"])
+    live = tool_bugs.live_fix_commits(repo, ["HEAD"])
     order = _git(repo, "rev-list", "--topo-order", "HEAD").stdout.split()
     plan, reasons = [], []
     for b in targets:
@@ -543,8 +532,8 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
     _check_effective(repo, effective, set(out.done), added=False)
     for b in out.done:
         words = _summary(entries[b])
-        out.said.append(f"你说不对的那条已撤掉：{words}" if words else "你说不对的那条修改已撤掉")
-    out.said += [f"你说不对的那条（{_summary(entries[b]) or '一处修改'}）没撤成：{w}" for b, w in out.failed]
+        out.to_him.append(f"你说不对的那条已撤掉：{words}" if words else "你说不对的那条修改已撤掉")
+    out.to_him += [f"你说不对的那条（{_summary(entries[b]) or '一处修改'}）没撤成：{w}" for b, w in out.failed]
     return out
 
 
@@ -578,9 +567,11 @@ def answer(rounds_dir: Path, bug_id: str, do: bool, said: str, *, machine: str) 
     return f"记下:{bug_id} 他答{'做,修的模块下一次照做' if do else '先不做'}"
 
 
-def _settle(rounds_dir: Path, annotations: Mapping, machine: str, now: Optional[dt.datetime]) -> list[tuple[str, str]]:
-    """已摆成题的第三档,他在页面上答了的照答的记(模块说明「状态怎么读」asked 一条);返回 [(毛病编号, 新状态)]。"""
-    _, placed, _ = _told(rounds_dir)
+def settle_answers(rounds_dir: Path, annotations: Mapping, *, machine: str,
+                   now: Optional[dt.datetime] = None) -> list[tuple[str, str]]:
+    """已摆成题的第三档,他在页面上答了的照答的记(模块说明「状态怎么读」asked 一条);annotations 是
+    store.read_annotations 的结果。开轮时在 brief 之前调。返回 [(毛病编号, 新状态)]。"""
+    _, placed, _ = _told(read_briefs(rounds_dir)[0])
     if not placed:
         return []
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
@@ -606,27 +597,38 @@ def _settle(rounds_dir: Path, annotations: Mapping, machine: str, now: Optional[
 # ---------------------------------------------------------------- 说明记录
 
 def read_briefs(rounds_dir: Path) -> tuple[list[dict], list[str]]:
-    """全部说明记录(按编号排)与读不出的文件(「文件名：原因」)。"""
+    """全部说明记录(按编号排)与读不出的文件(「文件名：原因」):写坏的、文件名不是说明编号的(含 Syncthing 两台同时改
+    同一份留下的冲突副本)、编号和文件名对不上的、格式版本比这份代码新的,逐个报出,不妨碍读其余的。"""
     folder = tool_bugs.bug_dir(rounds_dir)
     recs, problems = [], []
     for f in sorted(folder.iterdir()) if folder.is_dir() else []:
         if f.name.startswith(".") or not f.name.endswith(BRIEF_SUFFIX) or not f.is_file():
             continue
+        stem = f.name[:-len(BRIEF_SUFFIX)]
+        if not _BRIEF_RE.fullmatch(stem):
+            what = "Syncthing 冲突副本(两台机器同时改了同一份)" if ".sync-conflict-" in stem else "文件名不是说明编号"
+            problems.append(f"{f.name}：{what}")
+            continue
         try:
-            recs.append(_load_brief(f))
+            rec = _load_brief(f)
         except Refused as e:
             problems.append(f"{f.name}：{e}")
+            continue
+        if rec["id"] != stem:
+            problems.append(f"{f.name}：编号 {rec['id']!r} 和文件名对不上")
+            continue
+        recs.append(rec)
     return recs, problems
 
 
-def _told(rounds_dir: Path) -> tuple[set, dict, set]:
+def _told(recs: Iterable[dict]) -> tuple[set, dict, set]:
     """他回过话的说明里说过的:({(毛病编号, 状态, 那时的 state)}, {毛病编号: (pattern, 题号)}, {批次})。"""
     told, placed, batches = set(), {}, set()
-    for rec in read_briefs(rounds_dir)[0]:
+    for rec in recs:
         if rec["replied"] is None:
             continue
         for it in rec["items"]:
-            if it["kind"] in (UNFIXABLE, UNFOUNDED):
+            if it["kind"] in (tool_bugs.UNFIXABLE, tool_bugs.UNFOUNDED):
                 told.add((it["bug"], it["kind"], it["state"]))
         for bug, qid in rec["replied"]["placed"].items():
             placed[bug] = (rec["pattern"], qid)

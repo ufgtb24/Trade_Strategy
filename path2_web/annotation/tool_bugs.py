@@ -37,7 +37,7 @@
   免得补起修的运行时一次次去碰它。
 - 「已生效」不存进记录:修好的改动每条毛病一个提交,提交说明里有一整行 `Tool-Bug: <编号>`(trailer_line 生成、
   ids_in_message 解析);一台机器认不认生效,看它自己的工作分支上有没有这样的提交、且没被 `git revert` 撤掉
-  (effective_ids)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
+  (effective_ids;按提交给出的是 live_fix_commits)。防:一台机器合了,另一台读到同步过来的「已生效」却还在跑旧版。
 
 写与读
 - 编号 = 机器名-UTC 时刻(到毫秒)。新条目先写隐藏的临时文件,再硬链接成正式名;正式名已存在就换下一毫秒,
@@ -277,11 +277,20 @@ def effective_ids(repo: Path, branch: str = "HEAD") -> set[str]:
     """branch 上生效的毛病编号:分支上能走到的提交里,说明带 trailer_line 那一行、本身不是反向提交、也没被
     (没再被撤掉的)`git revert` 撤掉的那些提交所修的毛病。撤回要对修它的那个提交做 `git revert`(说明里留着
     「This reverts commit <完整提交号>」);撤掉整个合并提交认不出来。git 出错 → RuntimeError。"""
-    r = subprocess.run(["git", "-C", str(repo), "log", branch, "--fixed-strings", f"--grep={TRAILER_KEY}:",
+    return {i for ids in live_fix_commits(repo, [branch]).values() for i in ids}
+
+
+def live_fix_commits(repo: Path, refs: Iterable[str]) -> dict[str, list[str]]:
+    """refs 上能走到的、还算数的修改提交 {完整提交号: 它修的毛病编号}(认法见 effective_ids)。合、撤要按提交做时用它
+    (path2_web/annotation/tool_fixes.py)。refs 为空 → {};git 出错 → RuntimeError。"""
+    refs = list(refs)
+    if not refs:
+        return {}
+    r = subprocess.run(["git", "-C", str(repo), "log", *refs, "--fixed-strings", f"--grep={TRAILER_KEY}:",
                         "--grep=This reverts commit", "--format=%H%x1f%B%x1e"],
                        capture_output=True, text=True)
     if r.returncode != 0:
-        raise RuntimeError(f"git log {branch} 出错:{r.stderr.strip()}")
+        raise RuntimeError(f"git log {' '.join(refs)} 出错:{r.stderr.strip()}")
     fixes: dict[str, list[str]] = {}
     reverted_by: dict[str, list[str]] = {}
     for chunk in r.stdout.split("\x1e"):
@@ -300,7 +309,7 @@ def effective_ids(repo: Path, branch: str = "HEAD") -> set[str]:
         if sha not in memo:
             memo[sha] = any(not undone(r) for r in reverted_by.get(sha, ()))
         return memo[sha]
-    return {i for sha, ids in fixes.items() if not undone(sha) for i in ids}
+    return {sha: ids for sha, ids in fixes.items() if not undone(sha)}
 
 
 def checked_out_branch(repo: Path) -> str:

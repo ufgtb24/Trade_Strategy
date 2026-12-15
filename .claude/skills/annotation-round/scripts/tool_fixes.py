@@ -8,10 +8,11 @@ path2_web/annotation/tool_fixes.py 的模块说明里;这里只是外壳。合�
     uv run python $P answer <毛病编号> do|skip --said 他的原话   # 他在对话里答了要他定的那条:做 / 先不做
     uv run python $P apply <说明编号>                     # 他回话后:合、摆没答的题、记成说过了
     uv run python $P revert [<毛病编号> …]                # 撤他说不对的(不给编号就撤全部等撤的)
+    uv run python $P status                              # 记不清做到哪:等撤几条、哪份说明在等他回话、还在修几条
 
-- brief:先照他在答题那一块对已摆的工具题的作答记下,再从远端取修的分支(取不到只看本机的,报一句);「——给他——」下面的整段原样发给他,「——给你——」下面的不发。
-  查到内部词的那条不进说明、以 1 退出:照报的改写它的一句话(tool_bug.py update <编号> --summary …)再重跑。
-  没东西要他回话时不存说明记录,也就不用 apply。
+- brief:先照他在答题那一块对已摆的工具题的作答记下,再从远端取修的分支(取不到只看本机的,报一句);「——给他——」
+  下面的整段原样发给他,「——给你——」下面的不发,照它做(序号对应哪条、该跑哪个说明编号;「没进说明」的那条照
+  「工具出毛病时」挪出去)。没东西要他回话时不存说明记录,也就不用 apply。
 - apply、revert:有开着的轮、检出的分支变了、暂存区不空、要碰的文件有没提交的改动,一个也不动、以 1 退出,
   打印「没合：」「没撤：」加原因;某一条合不进来、撤不掉,只那一条退回,其余照做,结果里报出。打印的「给他：」几行
   照着告诉他。
@@ -46,6 +47,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("brief_id")
     p = sub.add_parser("revert", parents=[common], help="撤他说不对的")
     p.add_argument("ids", nargs="*")
+    sub.add_parser("status", parents=[common], help="续跑用的一行事实")
     return ap
 
 
@@ -53,17 +55,23 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
     """执行一条子命令。拒绝 → tf.Refused 交给 main 打印。"""
     if a.cmd == "brief":
         from path2_web.annotation.store import read_annotations
-        problem = None if a.no_fetch else tf.fetch(repo)
         ann = read_annotations({**cfg, "annotation_dir": a.annotation_dir} if a.annotation_dir else cfg)
-        b = tf.brief(repo, rounds, a.pattern, machine=machine, annotations=ann)
+        settled = tf.settle_answers(rounds, ann, machine=machine)
+        problem = None if a.no_fetch else tf.fetch(repo)
+        b = tf.brief(repo, rounds, a.pattern, machine=machine)
         print("——给他——")
         print(b.text.rstrip("\n") or "(两轮之间没有要说的工具修改)")
         print("——给你——")
-        for line in ([problem] if problem else []) + b.lines:
+        for line in ([problem] if problem else []) + [f"照他在答题那一块的作答记下:{x} → {st}" for x, st in settled]:
             print(f"- {line}")
-        if b.record is None and not b.unclean:
+        for line in b.lines:
+            print(f"- {line}")
+        if b.record is None:
             print("- 没有要他回话的,不用 apply")
-        return 1 if b.unclean else 0
+        return 0
+    if a.cmd == "status":
+        print(tf.status_line(repo, rounds))
+        return 0
     if a.cmd == "decline":
         print(tf.decline(repo, rounds, a.id, a.said, machine=machine))
         return 0
@@ -82,7 +90,7 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
         print(f"撤掉 {len(out.done)} 条:{'、'.join(out.done) or '无'}")
         for bug, why in out.failed:
             print(f"没撤掉:{bug}——{why}")
-    for line in out.said:
+    for line in out.to_him:
         print(f"给他:{line}")
     return 0
 
