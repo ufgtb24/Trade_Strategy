@@ -249,7 +249,8 @@ def test_condition_is_one_current_value_merged_by_field(mp):
     L.set_condition(mp, "bo.no_dump", threshold={"value": "0.7", "by": ["s-pc-4"]})
     c = _sess(mp)["by_session"]["conditions"]["bo.no_dump"]
     assert {k: v for k, v in c.items() if k != "at"} == {
-        "from": ["f-pc-9"], "reads": [{"feature": "w-pc-40", "item": "有一种就算 1", "use": "block"}],
+        "from": ["f-pc-9"], "reads": [{"feature": "w-pc-40", "item": "有一种就算 1", "use": "block",
+                                       "mark": c["reads"][0]["mark"]}],
         "threshold": {"value": "0.7", "by": ["s-pc-4"]}, "why": "照派发第 1 种挡"}
     assert "已经是这样" in L.set_condition(mp, "bo.no_dump", why="照派发第 1 种挡")
     with pytest.raises(L.LedgerError, match="没有「有一种就算 9」"):

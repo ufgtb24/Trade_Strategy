@@ -29,3 +29,7 @@ finder:
     per_week_max: 5
     top: 300
     before_bars: 120
+standardized_batches:
+- batch: pc-20261201T080615.692Z-322
+  table: outputs/annotation_rounds/new_step/standardize/2026-12-01.json
+  date: '2026-12-01'

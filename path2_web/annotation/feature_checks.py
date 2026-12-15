@@ -70,12 +70,11 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
 
 K6 的口径
 --------
-- 账本条件行:开头词表示条件在 app 里或待下一轮实施的行(ledger.IN_APP_HEADS 与 pending);noted、declined、
-  not_worth 那几种行不是 app 的条件,不算。这一行提到了特征 F、而同一个 where 的各行(where 为 none 的只看这一行
-  自己)都没引 F 的任何一条,就列出;
-- mapping 说明(notes,键是 node 或 node.where):提到 F、同一个 where 的账本行都没引 F 的任何一条,就列出;键是
+- 账本里的条件(现在的值,ledger.read_session:两种格式都行;账本只记 app 里现在有的条件):会话写的字(理由 why、
+  读的 pattern 定义原句)提到了特征 F、而这条条件没引 F 的任何一条(reads 里没有 F),就列出;
+- mapping 说明(notes,键是 node 或 node.where):提到 F、同一个 where 的账本条件没引 F 的任何一条,就列出;键是
   node、mapping 的 features 又把 F 对到了这个 node 的不列(四项核对 ① 照 features 找得到它)。
-- 每一处在处理清单里的编号是 `cite:<where>/<特征编号>`(where 为 none 的几行合成一个 `cite:none/<特征编号>`)。
+- 每一处在处理清单里的编号是 `cite:<where>/<特征编号>`。
 
 四项核对的口径
 --------------
@@ -83,10 +82,11 @@ K6 的口径
   原地改字(定义的锁不许,用户在页面上改的会出现)当删一条、加一条;一条换了段同样是删一条、加一条;
 - ① pattern 定义里提到它的那几行;别的特征的定义里写到它的那几行(它自己的定义不认,四段写法的写明那一行在哪一段
   第几条:定义写到它,它的意思一变,那个特征读起来的意思跟着变);mapping 的 features 把它对到哪个 node、账本里引了
-  它的行(写明引的是哪几条、拿来挡还是拿来要求,引的正是这次删、改口径的那一条的标出来),以及 K6 那种提到它却没引
-  的行与说明;
-- ② 反馈 note(用户自己挑的反馈和题带出的作答;盲看标记不列)、样本 note 里提到它的,账本固定句里用户原话
-  (ledger.decisions 认出的 quote)提到它的;
+  它的条件(写明引的是哪几条、拿来挡还是拿来要求,引的正是这次删、改口径的那一条的标出来),以及 K6 那种提到它却没引
+  的条件与说明;
+- ② 反馈 note(用户自己挑的反馈和题带出的作答;盲看标记不列)、样本 note 里提到它的,账本里他说的话现在的值里挂在
+  它下面的(只管一处的值、待办;attach.entries 列出、attach.in_scope 取这个特征的:只看三个住处现在的话,被换掉的
+  旧话不列,spec §2.7);
 - ①② 读用户写的字照「找名字」认,history 给了就照名字历史认写着旧名的主动引用(同按特征分组);别的特征的定义
   只列在 ①,不在 ② 重列;
 - ③ 用到它的每个 pattern(① 里出现的):这次改动让它变宽、条件拿来挡,或变窄、拿来要求时,列正样本(这种样子
@@ -98,8 +98,8 @@ K6 的口径
 
 例图考题的口径
 --------------
-- 用哪些条件判:引了这个特征「都要有」「有一种就算」条目(含其下口径)的账本行。只引辅证、反证的行不参与(它们说的
-  不是「是不是这个特征」),列出来写明。where 要写成 node.where 名、在 app 里找得到,否则这一行判不了;
+- 用哪些条件判:引了这个特征「都要有」「有一种就算」条目(含其下口径)的账本条件。只引辅证、反证的不参与(它们说的
+  不是「是不是这个特征」),列出来写明。where 要写成 node.where 名、在 app 里找得到,否则这一条判不了;
 - 一行认没认出:拿来挡的,where 不过 = 认出;拿来要求的,where 过 = 认出。一天里这个 node 只要有一个终点落在这天
   的事件被它认出,这一行这天就算认出了它引的那几条(写明是哪个事件);
 - 这天认没认出这个特征,照定义的组合:引到的每一条「都要有」这天都有行认出,并且引到了「有一种就算」时至少一条有
@@ -120,11 +120,9 @@ from typing import Callable, Mapping, Optional, Sequence
 
 from path2_web.annotation import store
 from path2_web.annotation.feature_definition import Definition, Example, parse_definition
-from path2_web.annotation.ledger_legacy import CITE_USES, IN_APP_HEADS, cites, decisions, head_of, parse_part
+from path2_web.annotation.ledger_legacy import CITE_USES, parse_part
 from path2_web.annotation.mentions import EXITED, mentions
 
-NONE_WHERE = "none"
-CONDITION_HEADS = (*IN_APP_HEADS, "pending")     # K6 看的条件行:在 app 里的,和待下一轮实施的
 OPEN_DAYS = 20                                    # 只给了起点的例图查几个交易日(待验证)
 WIDER, NARROWER, SAME, MEASURE = "wider", "narrower", "same", "measure"
 
@@ -531,38 +529,73 @@ class Unlinked:
         return f"cite:{self.where}/{self.fid}"
 
 
-def _rows(m: Optional[Mapping]) -> list:
-    """mapping 会话段里的条件行(没有为空)。"""
-    return list(((m or {}).get("session") or {}).get("conditions") or [])
+@dataclass(frozen=True)
+class _Cite:
+    """账本里一条条件引的特征定义的一条(条件 reads 里的 {feature, item, use}):part 是「<段> <n>[ / 口径 <m>]」。"""
+    fid: str
+    role: str
+    number: int
+    measure: Optional[int]
+    use: str
+
+    @property
+    def part(self) -> str:
+        return f"{self.role} {self.number}" + (f" / 口径 {self.measure}" if self.measure is not None else "")
+
+
+def _ledger(m: Optional[Mapping]):
+    """mapping 的账本读成现在的值(ledger.read_session:两种格式都行,旧格式在内存里转好);读不出为 None。"""
+    from path2_web.annotation import ledger as L
+    try:
+        return L.read_session((m or {}).get("session"))
+    except L.LedgerError:
+        return None
+
+
+def _conditions(m: Optional[Mapping]) -> list:
+    """mapping 的账本里现在的条件 [(where, 条件现在的值)],按 where 排(读不出为空)。"""
+    led = _ledger(m)
+    return sorted(((led.by_session.get("conditions") or {}) if led is not None else {}).items())
+
+
+def _cites(cond: Mapping) -> list:
+    """一条条件引的特征条目 [_Cite](reads 里的 {feature, item, use},按次序;条目写法读不出的跳过)。"""
+    out = []
+    for r in cond.get("reads") or ():
+        if "feature" not in r:
+            continue
+        try:
+            role, number, measure = parse_part(r["item"])
+        except ValueError:
+            continue
+        out.append(_Cite(r["feature"], role, number, measure, r["use"]))
+    return out
+
+
+def _cond_words(cond: Mapping) -> str:
+    """一条条件里会话写的字:理由与读的 pattern 定义原句(K6 在它里面找特征名)。"""
+    return "\n".join([cond.get("why") or "", *(r["pattern"] for r in cond.get("reads") or () if "pattern" in r)])
 
 
 def unlinked_mentions(features: Sequence[Mapping], m: Optional[Mapping]) -> list:
     """一个 app 的 mapping 里 K6 列出的各处(口径见模块说明「K6 的口径」),按 where、特征编号排。m 是
-    path2_web.mapping 读出的那个 app 的 mapping(用 notes、features、session.conditions);None → []。"""
+    path2_web.mapping 读出的那个 app 的 mapping(用 notes、features、session:账本读成现在的值);None → []。"""
     if m is None:
         return []
     citable = _with_items(features)
     names = {f["id"]: f["name"] for f in features}
-    rows = _rows(m)
-    cited_at: dict = {}
-    for r in rows:
-        if r.get("where") != NONE_WHERE:
-            cited_at.setdefault(r.get("where"), set()).update(c.fid for c in cites(r.get("state")))
+    conds = _conditions(m)
+    cited_at = {where: {c.fid for c in _cites(cond)} for where, cond in conds}
     found: dict = {}
 
     def add(key, fid, source):
         found.setdefault((key, fid), []).append(source)
 
-    for i, r in enumerate(rows, 1):
-        state = r.get("state")
-        if head_of(state) not in CONDITION_HEADS:
-            continue
-        mine = {c.fid for c in cites(state)}
-        where = r.get("where")
-        key = (where, i if where == NONE_WHERE else None)
-        for fid in _mentioned(_plain(state), None, features):
-            if fid in citable and fid not in mine and (where == NONE_WHERE or fid not in cited_at.get(where, set())):
-                add(key, fid, (f"账本第 {i} 行", state))
+    for where, cond in conds:
+        words = _cond_words(cond)
+        for fid in _mentioned(_plain(words), None, features):
+            if fid in citable and fid not in cited_at[where]:
+                add((where, None), fid, (f"账本条件 `{where}`", words))
     mapped = dict(m.get("features") or {})
     for key, text in (m.get("notes") or {}).items():
         for fid in _mentioned(_plain(text), None, features):
@@ -735,15 +768,15 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
         if node:
             using.setdefault(pattern, set()).add(None)
             rep.uses.append(f"- app `{app}`（pattern `{pattern}`）的 mapping 把它对到 node `{node}`")
-        for i, r in enumerate(_rows(m), 1):
-            mine = [c for c in cites(r.get("state")) if c.fid == fid]
+        for where, cond in _conditions(m):
+            mine = [c for c in _cites(cond) if c.fid == fid]
             if not mine:
                 continue
             using.setdefault(pattern, set()).update(c.use for c in mine)
             parts = "、".join(f"{c.part}（拿来{CITE_USES[c.use]}"
                              + ("，正是这次删、改口径的那一条" if f"{c.role} {c.number}" in touched else "") + "）"
                              for c in mine)
-            rep.uses.append(f"- app `{app}` 账本第 {i} 行 `{r.get('where')}`（{head_of(r.get('state'))}）引了：{parts}")
+            rep.uses.append(f"- app `{app}` 账本里的条件 `{where}` 引了：{parts}")
         hits = [h for h in unlinked_mentions(state.get("features", []), m) if h.fid == fid]
         if hits:
             using.setdefault(pattern, set()).add(None)
@@ -760,11 +793,7 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
         for s in c.get("samples", []):
             if fid in _mentioned(_marks("sample", s), "sample", features, history=history):
                 rep.words.append(f"- 样本 {s['id']}（{s.get('pattern')}，{c['symbol']} {s['date']}）：{_one_line(s.get('note'))}")
-    for m in mappings:
-        for i, r in enumerate(_rows(m), 1):
-            for d in decisions(r.get("state")):
-                if d.quote and fid in _mentioned(_plain(d.quote), None, features):
-                    rep.words.append(f"- app `{m.get('app')}` 账本第 {i} 行 `{r.get('where')}` {d.date} 用户原话：「{d.quote}」")
+    rep.words += _ledger_words(state, fid, mappings, history)
 
     widths = {width(c) for c in changes}
     for pattern in sorted(p for p in using if p):
@@ -784,6 +813,26 @@ def four_checks(state: Mapping, feature: Mapping, changes: Sequence[Change], map
 
     rep.flips = _flips(state, feature, changes, mappings)
     return rep
+
+
+def _ledger_words(state: Mapping, fid: str, mappings: Sequence[Mapping], history: Optional[Mapping]) -> list:
+    """② 里账本那一半:各 app 账本里他说的话现在的值(只管一处的值、待办)挂在这个特征下的,一处一行。挂法照
+    attach.entries(话里带特征名的照名字配,会话判过挂哪的照它记的 features),取这个特征的照 attach.in_scope;
+    被换掉的旧话不在账本里,不列(spec §2.7「在三个住处现在的话里找」)。定义、页面上写的另在 ①、② 的前半列。"""
+    from path2_web.annotation import attach
+    from path2_web.annotation import ledger as L
+    out = []
+    for m in mappings:
+        led = _ledger(m)
+        if led is None or not m.get("pattern"):
+            continue
+        items = attach.entries(state, m["pattern"], session=led.session, values=L.now(led.session), history=history)
+        for e in attach.in_scope(items, [fid]):
+            if e.home in (attach.SAID, attach.TODO):
+                what = "他说的" if e.home == attach.SAID else "待办"
+                out.append(f"- app `{m.get('app')}` 账本里{what} {e.ref}" + (f"（{e.note}）" if e.note else "")
+                           + f"：「{e.text}」")
+    return out
 
 
 def _pattern_examples(state: Mapping, pattern: str, pos: bool, fb: bool) -> list:
@@ -825,9 +874,9 @@ def _flips(state: Mapping, feature: Mapping, changes: Sequence[Change], mappings
             out += [f"- {ch.text}：变窄。要看标成「是」的框、框这个特征的框会不会翻成「否」：",
                     *(yes or ["  - 没有这样的框"])]
         elif w == SAME:
-            using = [f"  - app `{m.get('app')}` 账本第 {i} 行 `{r.get('where')}` 引了 {c.part}"
-                     for m in mappings for i, r in enumerate(_rows(m), 1) if head_of(r.get("state")) in IN_APP_HEADS
-                     for c in cites(r.get("state")) if c.fid == fid and c.role == ch.role]
+            using = [f"  - app `{m.get('app')}` 账本里的条件 `{where}` 引了 {c.part}"
+                     for m in mappings for where, cond in _conditions(m)
+                     for c in _cites(cond) if c.fid == fid and c.role == ch.role]
             out.append(f"- {ch.text}：不变（前提：没有 pattern 把{ch.role}写进 where）"
                        + ("。前提不成立，这几行在 app 里引了它：" if using else "；没有在 app 里的条件引它的" + ch.role))
             out += using
@@ -842,9 +891,8 @@ DECIDING_ROLES = ("都要有", "有一种就算")        # 引了这两种作用
 
 @dataclass(frozen=True)
 class Decider:
-    """参与判「是不是这个特征」的一行账本条件:row 是行号(从 1 起)、where、node / clause(where 拆开;不是 node.where
-    写法时为 None)、use、parts 是这一行引的、参与判定的那几条(口径并到它所在的那一条,如「有一种就算 1」)。"""
-    row: int
+    """参与判「是不是这个特征」的一条账本条件:where、node / clause(where 拆开;不是 node.where 写法时为 None)、use、
+    parts 是这一条引的、参与判定的那几条(口径并到它所在的那一条,如「有一种就算 1」)。"""
     where: str
     node: Optional[str]
     clause: Optional[str]
@@ -853,8 +901,8 @@ class Decider:
 
     @property
     def text(self) -> str:
-        """「账本第 N 行 `where` 引 …，拿来挡」。"""
-        return f"账本第 {self.row} 行 `{self.where}` 引 {'、'.join(self.parts)}，拿来{CITE_USES[self.use]}"
+        """「账本里的条件 `where` 引 …，拿来挡」。"""
+        return f"账本里的条件 `{self.where}` 引 {'、'.join(self.parts)}，拿来{CITE_USES[self.use]}"
 
 
 @dataclass(frozen=True)
@@ -872,21 +920,20 @@ VERDICT_TEXT = {"ok": "对上", "missed": "该认没认", "wrong": "不该认却
 
 
 def deciders(fid: str, m: Optional[Mapping]) -> tuple[list, list]:
-    """一个 app 的账本里参与例图考题的行、不参与的行(只引辅证、反证的):(参与的 [Decider], 不参与的 [说明])。
+    """一个 app 的账本里参与例图考题的条件、不参与的条件(只引辅证、反证的):(参与的 [Decider], 不参与的 [说明])。
     口径见模块说明「例图考题的口径」。"""
     used, skipped = [], []
-    for i, r in enumerate(_rows(m), 1):
-        mine = [c for c in cites(r.get("state")) if c.fid == fid]
+    for where, cond in _conditions(m):
+        mine = [c for c in _cites(cond) if c.fid == fid]
         if not mine:
             continue
         good = [c for c in mine if c.role in DECIDING_ROLES]
-        where = r.get("where") or ""
         if not good:
-            skipped.append(f"账本第 {i} 行 `{where}` 只引了 {'、'.join(c.part for c in mine)}，不参与判是不是这个特征")
+            skipped.append(f"账本里的条件 `{where}` 只引了 {'、'.join(c.part for c in mine)}，不参与判是不是这个特征")
             continue
         node, dot, clause = where.partition(".")
         for use in sorted({c.use for c in good}):
-            used.append(Decider(i, where, node if dot else None, clause if dot else None, use,
+            used.append(Decider(where, node if dot else None, clause if dot else None, use,
                                 tuple(dict.fromkeys(f"{c.role} {c.number}" for c in good if c.use == use))))
     return used, skipped
 
@@ -966,7 +1013,7 @@ def exam(definition: Definition, fid: str, m: Mapping, run: Runner, *, open_days
         for dec in used:
             fn = by_node.get(dec.node, {}).get(dec.clause) if dec.node else None
             if fn is None:
-                msg = f"账本第 {dec.row} 行 `{dec.where}` 在 app 里找不到这条 where（要写成 node.where 名）"
+                msg = f"账本里的条件 `{dec.where}` 在 app 里找不到这条 where（要写成 node.where 名）"
                 if msg not in out.problems:
                     out.problems.append(msg)
                 continue

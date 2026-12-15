@@ -117,7 +117,7 @@ def _run(argv, cfg) -> int:
             return 1
         transcripts = draft.transcripts_for(q, a.transcript)
         try:
-            ledger = draft.ledger_rows(a.mapping)
+            ledger = draft.ledger_of(a.mapping)
         except draft.Refused as e:
             print("没写：" + "；".join(e.reasons))
             return 1

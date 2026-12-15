@@ -40,9 +40,10 @@
 - 取这一轮(round 文件 R)之前、同一目录里最近两份 `.report.md` 对应的两轮;清单写了 `@only` 的轮次(只做一件事的
   一轮,按设计不碰别的反馈)不算,往前再取一份。第 j 轮改完的样子,取下一轮(j+1,
   最新那份的下一轮就是 R 自己)定格时存下的东西:买点取那份 round 文件;标注重放到它快照里的批次;账本(原因
-  标签、逐天判断)取它定格前存下的 `.mapping-before.yaml`。不解析报告里会话写的中文句子。缺 round 文件、缺
+  标签、逐天判断,读成现在的值:ledger.read_session,旧格式在内存里转好)取它定格前存下的 `.mapping-before.yaml`。
+  不解析报告里会话写的中文句子。缺 round 文件、缺
   mapping 原样、会话段读不出 → 数不了(problems),不当成没有。
-- 一处反馈「没走到改好了」(挂着 redefined 的不算):状态是在买(matched);状态是还没评(unjudged);状态是常色
+- 一处反馈「没走到改好了」(挂着 redefined、他那时还说着「不再作数」的不算,ledger.tags_now):状态是在买(matched);状态是还没评(unjudged);状态是常色
   或基准 node 对不上,却还挂着原因标签。状态用 match.feedback_check 算(连同用户的正样本日、并上切法记录,口径同页面)。
 - 格式旧的报告只数范围里还在买的处。认法看确定的标记,不看报告里的字样:第 j 份报告是新格式,当且仅当第 j 轮
   的 round 文件是新版本(revision.ROUND_FORMAT,第 2 版);第 1 版定格的各轮(第 1、2 轮)的报告都按旧格式数。
@@ -52,38 +53,38 @@
   `<反馈编号>/<行号>`)。「没走到改好了」仍按处判;一处同时在几组里(一行引用了几个特征、几行各引用了特征),就在几组里
   都算。一组在两份里都有没走到改好了的处,就列进升级。两份报告里的处一律按这一轮(R)定格时的标注认组;反馈已经删了、
   这时的标注里没有,才按当时的样子分组(认引用仍照这一轮定格时的特征清单)。
-- 豁免读当前账本(mapping 现在的会话段)里的升级题固定句(ledger.escalation_sentence),同一组取最晚的那句。句子里
-  写了组名的只管那一组;旧写法没写的,对那一行 from 里每条反馈所在的每一组都算数(按这一轮定格时的标注认组)。
+- 豁免读当前账本(mapping 现在的会话段)里升级题现在的答法:一处 `escalation <对象>` 现在的值(spec §2.7「每条反馈
+  一个现在的答法」),同一组取他最晚说的那个。对象是反馈编号的,对这条反馈所在的每一组都算数(按这一轮定格时的标注
+  认组);旧账本按组名记的(转成新形状时对象是组名)只管那一组。不翻账本里的句子历史。
   - 「接受」「这一类当天看不出」:不再升级,除非答题那一轮定格之后,这一组有了新标的处,或某处改过(和答题那一轮
     定格时的标注比):旧写法比理由、点出的 node、issue;一行一行写的比这一组所在那几行(引用了这个特征的行,或那一行
     本身)的原话与行首(挂的 node 及它见到的段、ref、从哪来,现象时段)。改名一起换的主动引用不算改过:答题那一轮的
     标注先照 changes.renamed_old 把改了名的特征旧名换成新名再比。
   - 「换个译法」「去图上标」:从答题那一轮起重新数,两份报告都是那一轮及以后的才再升级。
-  - 旧反馈标准化那一批(账本记的「旧反馈换成新写法」,口径见 standardized.py):判「改过」时,答题那一轮定格的标注
-    先换成两轮之间那一批写之后的样子,只加结构的改动不算改过;句子里写的组名是那一批之前的旧 issue 名(旧反馈的
+  - 旧反馈标准化那一批(配置 standardized_batches 点名的标注批次,口径见 standardized.py):判「改过」时,答题那一轮
+    定格的标注先换成两轮之间那一批写之后的样子,只加结构的改动不算改过;答法的对象是那一批之前的旧 issue 名(旧反馈的
     issue 值或反馈编号)时,照 standardized.issue_map 接到它对到的各个新组,豁免只管原来那个旧 issue 的那几处,别的
-    旧 issue 并进同一个新组的处算新标的;不写组名的旧式句子同样,from 里的反馈在那一批之前属于哪几个旧 issue,豁免只管
-    那几个旧 issue 的处;找答题那一轮时按句子里写的旧组名找清单标记。
-  - 答题那一轮:那句的日期当天或以前定格的各轮里,最晚一轮 `.plan.md` 有 `@answer … escalate:<组名> …` 的那一轮;
-    都找不到(清单没标记的旧轮)时,取这一轮之前、定格日期不晚于那句日期的轮里日期最晚的那天的第一轮——同一天
+    旧 issue 并进同一个新组的处算新标的;对象是反馈编号的同样,这条反馈在那一批之前属于哪几个旧 issue,豁免只管
+    那几个旧 issue 的处;找答题那一轮时按答法对象里的旧组名找清单标记。
+  - 答题那一轮:他答的那天当天或以前定格的各轮里,最晚一轮 `.plan.md` 有 `@answer … escalate:<组名> …` 的那一轮;
+    都找不到(清单没标记的旧轮)时,取这一轮之前、定格日期不晚于那天的轮里日期最晚的那天的第一轮——同一天
     有几轮时取最早的,宁可多升级。
 
 出局清单的核对(.plan.md 的 @outbound 块)
 ---------------------------------------
-- definition 「原话」:原话要逐字出现在现在的 pattern 定义里(两边去掉全部空白再比:定义可能折行)。
-- ledger <where>(none 一律撑不住:none 是占位,对不上 app 里的哪一处):账本(mapping 现在的会话段)里 where 为它
-  的行,要有出局核对或两轮之间的固定句(ledger.decisions 认,不认开头词);几句里最晚的那句算数:「出局核对:用户定为 invalidation」,或两轮之间用户定的话带着固定标志
-  「用户明说这样就算这次失败」(between --invalidation),才算撑着;最晚那句是「出局核对:用户定为 setback」、
-  带着「按 setback 理解」的两轮之间的话(between、said)、或两轮之间用户定的话没带任何标志的,都不算撑着——用户
-  选的、说的是好转了照样买,或没明说这样就算这次失败,撑不住回不来的写法。
-- none,以及上面两种核对不过的:必须被第二段某一条以 out:<名字> 覆盖(那一条再出题,或写 @defer 延到下一轮)。
+回不来的写法只看 pattern 定义里有没有他明说「这样就算这次失败」(spec §2.7,path2/GLOSSARY.md:198;definition_supports):
+- definition 「原话」:原话要逐字出现在现在的 pattern 定义里(两边去掉全部空白再比:定义可能折行)。他把那句从定义里
+  删了、改了,就不再撑着;
+- ledger <where>:一律撑不住——账本里的话(旧账本的出局核对、两轮之间用户定的句子)不再算数;
+- none,以及上面核对不过的:必须被第二段某一条以 out:<名字> 覆盖(那一条再出题,或写 @defer 延到下一轮)。
 
 处理清单漏项(check_plan)
 -------------------------
 该有去处的编号(全按这一轮定格时的标注、round 文件里改之前的买点、定格前的账本算,和摘要同一个口径):
 摘要里的每条反馈(他的反馈 store.own_feedback,不论现在还买不买)、每张和 app 相反的样本、每个还没对到 node 的特征(样本收的框与
 属性、正样本原话、pattern 定义里用到的,按 mapping 现在的 features 还没对到 node 的;只在反馈原话、负样本原话里
-用到的不算,口径见 feature_checks 模块说明「用到」)、定格前账本里每一行 pending(`pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<组名>`、
+用到的不算,口径见 feature_checks 模块说明「用到」)、定格前账本里每一条待办(`pending:<待办编号>`;旧账本 pending
+行转成的待办照旧写 `pending:<where>`)、遗留题 `legacy:K`、升级 `escalate:<组名>`、
 出局清单里要问的 `out:<名字>`、这一版抽看答「不是」的 `pool:<股票>/<日期>`(抽样文件按 round 文件的 app_ver 认)、
 提到特征名却没引它任何一条的 mapping 说明与账本条件行 `cite:<where>/<特征编号>`(K6,feature_checks.unlinked_mentions,
 按定格时的 mapping 与账本算,同摘要;放哪一段由会话定)。每个都要被某一条的 @covers 覆盖。
@@ -122,13 +123,14 @@ K2(只做日期运算,不认事件类型):
 
 K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里的,切法题那种 `<node>.cut` 行除外),from 里有一行一行写、
 行首挂了 node 的记录的,读的段要在推出它的那几行挂的 node 里(node 自己或它的子孙);不在的,覆盖那几行的条里要有一条在
-第二段。读的段:账本「读哪一段」的声明;没有的照 where 的规则描述(app 的 PATTERN_DAG:W.child 委托给子槽读子段,
-挂在叶子 node 上的读它自己),读整个复合事件上的字段、或对不上 app 里哪条 where 的,要用 ledger.py reads 声明。推出它的
-那几行:声明里「出自」的那几行(按它们挂的 node 的并核);没写的退到 from 里这些记录原话引用了「出自特征」那几个特征的
+第二段。读的段:账本这条条件记的 segment;没有的照 where 的规则描述(app 的 PATTERN_DAG:W.child 委托给子槽读子段,
+挂在叶子 node 上的读它自己),读整个复合事件上的字段、或对不上 app 里哪条 where 的,要用 ledger.py cond --segment 记明。
+推出它的那几行:条件记的 lines(按它们挂的 node 的并核);没记的退到 from 里这些记录原话引用了 sources 那几个特征的
 行(按特征编号认,改过名的照样认得出;认引用照定格时的标注与名字历史,ledger.feature_lines),再没有就取 from 里
 这些记录挂了 node 的全部行,逐行核:有的行挂着读的那个 node、有的行没有时看不出是从哪一行推出的,要写「出自」。推出它的
-那几行都没挂 node 的(声明「出自」的、或引用那几个特征的行)谈不上读错 node,不核。行首里的 node 名经
-账本记下的改名换成现在的。只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦;这一轮的条件在第 8 步才
+那几行都没挂 node 的(记了「出自」的、或引用那几个特征的行)谈不上读错 node,不核。行首里的 node 名照标注里存的读
+(node 改名时账本就地换名、不留改名链,标注里的旧名不对)。只核新写、改过的条件(现在的值和定格时那条不一样):
+上一轮问过、用户同意的那一条不每轮重拦;这一轮的条件在第 8 步才
 写进账本,所以这一项主要在走完时拦下(出题前的检查读到的是定格时的账本)。
 
 出题前的模式另查两份产物(before_asking 模块说明):第一段每条、第二段没写 @defer 的每条都有事实核对结果,核的是
@@ -137,12 +139,12 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
 处理过没有,不核摘要值和指纹:答题后补的标记、交还后追加的更正说明不该让核对作废,跳过了核对的照样拦下;app 改过
 之后才发现缺的,写了 `@unchecked` 的条不再要(app 没改过时这个标记不认),走完时要求报告那一条写明出题前没核过。
 
-定格时账本里有待实施的改切法(开头词 pending 的 `<node>.cut` 行)时,清单要写 `@only cut`,写了 `@only cut` 时定格
-时的账本里要有这种行;走完时 `@only cut` 那一轮的改切法行不能还是 pending(实施了要换开头词,不然下一轮开头又判成
-只改切法)。
+定格时账本里有待实施的改切法(single_task 为 cut 的待办,pending_cuts;旧账本开头词 pending 的 `<node>.cut` 行转成
+的就是它)时,清单要写 `@only cut`,写了 `@only cut` 时定格时的账本里要有这种待办;走完时 `@only cut` 那一轮的这条
+待办要拿掉(做完了,不然下一轮开头又判成只改切法)。
 
-其中遗留题、升级、要问的出局项、逐天题(同一次形状上有还没评日子的反馈,编号 `unjudged:<反馈编号>`;挂着 redefined
-的除外:用户已经说过它不再作数),要有一条在第二段;反馈编号本身照常要有去处,可以和逐天题同一条;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的每一条都要有回答标记(@answer /
+其中遗留题、升级、要问的出局项、逐天题(同一次形状上有还没评日子的反馈,编号 `unjudged:<反馈编号>`;挂着 redefined、他还说着
+「不再作数」的除外),要有一条在第二段;反馈编号本身照常要有去处,可以和逐天题同一条;遗留题也可以 @withdraw 撤掉(撤掉的仍要落在某一段里)。第二段的每一条都要有回答标记(@answer /
 @days / @redefined),或 @defer 写明延到下一轮——出题前的模式(before_answers=True,命令行 --before-answers)不查这一项,
 其余照查,好在发清单、出题之前先查出漏项。定格前那份 mapping 原样的会话段读不出时记为问题(不当成空的)。
 
@@ -156,8 +158,8 @@ K3:这一轮(定格之后)新写或接着写过的条件行(开头词在 app 里
 「这一版的 invalidation」「下一轮要问你的」三节都在(Markdown 标题);清单每条的序号都在「这一版按清单做了什么」
 里以不缩进的「N.」起头出现;@defer 的每一条,在草稿按 legacy_questions(下一轮读遗留题的同一套读法)读出的
 「下一轮要问你的」各条里,有一条写着「第 N 条」;逐天题的回答都已记进逐天判断;报告草稿里写的每个 mention: /
-feature-group: 编号都对得上定格时认出的引用(和处理清单同一个核法,R9 报告一侧;`mention:<…>` 这种说明写法不算);每个 redefined 在账本里都找得到
-用户同意的记录(只认账本:清单里的 @redefined 回答由 ledger.set_tag 挂标签时随同写进账本);会话补写的各节
+feature-group: 编号都对得上定格时认出的引用(和处理清单同一个核法,R9 报告一侧;`mention:<…>` 这种说明写法不算);每个 redefined 在账本里都有他
+现在说着「不再作数」(一处 `counts <反馈编号>` 现在的值是 no,ledger.tags_now;撤回了就不算);会话补写的各节
 (SESSION_TITLES)去掉 HTML 注释后,正文里没有内部编号(f- / s- / w- / c- / i- 开头的那种)、规格编号、app 的 where 名
 (session_text_problems:给用户的是白话,要核的 mention: 编号写进注释)。标注里有一行一行写的记录
 或切法记录时另核(重跑时连同有切法记录的股票一起跑,有行首或切法记录的股票带各 node 的事件):
@@ -198,10 +200,9 @@ from path2_web.annotation import (before_asking, feature_checks, heads, match, p
                                   standardized, store)
 from path2_web.annotation.changes import renamed_old
 from path2_web.annotation.feature_checks import unlinked_mentions, unmapped_features
+from path2_web.annotation import ledger as L
 from path2_web.annotation.ledger import before_path, snapshot_problem
-from path2_web.annotation.ledger_legacy import (IN_APP_HEADS, INVALIDATION_MARK, current_node, decisions,
-                                                feature_lines, feature_sources, find_redefined_consent, head_of, reads,
-                                                renames)
+from path2_web.annotation.ledger_legacy import feature_lines
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.mentions import AUTO_MATCHED, MARKED
 from path2_web.annotation.store import cut_span
@@ -317,22 +318,37 @@ def _position(files: list, round_path) -> int:
     raise CheckError(f"{Path(round_path).name} 不在它所在目录这个 pattern 的各轮里(文件名或 pattern 对不上?)")
 
 
+_EMPTY = {"format": L.FORMAT}
+_FEEDBACK = re.compile(r"f-[^\s/]+-\d+")
+
+
 def _read_session(path) -> tuple[dict, Optional[str]]:
-    """一份 mapping 文件里的会话段(逐天判断的日期转成字符串,同 mapping._read_one):(会话段, 问题)。
-    读不出、会话段形状不对 → ({}, 一句说明);没有会话段 → ({}, None)。"""
+    """一份 mapping 文件里的账本,读成现在的值的新形状(ledger.read_session:旧格式在内存里转好,文件不动):(新形状的
+    会话段, 问题)。读不出、会话段形状不对 → (空账本, 一句说明);没有会话段 → (空账本, None)。"""
     try:
         raw = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as e:
-        return {}, f"读不出({type(e).__name__})"
-    session = raw.get("session") if isinstance(raw, dict) else None
-    if session is None:
-        return {}, None
-    problem = mapping_mod._session_problem(session)
-    if problem is not None:
-        return {}, problem
-    verdicts = {fid: {k: [mapping_mod._day(d) for d in days or []] for k, days in v.items()}
-                for fid, v in (session.get("verdicts") or {}).items()}
-    return {**session, "verdicts": verdicts}, None
+        return dict(_EMPTY), f"读不出({type(e).__name__})"
+    return _session_of(raw.get("session") if isinstance(raw, dict) else None)
+
+
+def _session_of(session) -> tuple[dict, Optional[str]]:
+    """会话段原样(两种格式都行)→ (新形状, 问题);读不出 → (空账本, 一句说明)。"""
+    if session is not None and L.format_of(session) == "legacy":
+        problem = mapping_mod._session_problem(session)
+        if problem is not None:
+            return dict(_EMPTY), problem
+    try:
+        return L.read_session(session).session, None
+    except L.LedgerError as e:
+        return dict(_EMPTY), str(e)
+
+
+def _now_values(session: Mapping) -> tuple[dict, dict, dict]:
+    """新形状账本里他说的每处现在的值、现在作数的原因标签、他说的逐天判断 (values, tags, verdicts)。只按账本,不并页面
+    上的作答:这里的检查(升级计数、处理清单、走完)是旧流程的,那时页面上还没有作答。"""
+    values = L.now(session)
+    return values, L.tags_now(session, values), L.user_verdicts(values)
 
 
 def _current(pattern: str, registry, mapping_file=None) -> tuple[Optional[dict], object]:
@@ -562,11 +578,11 @@ def _after_state(pattern: str, report_file: Path, nxt: Path, cfg, rounds: dict, 
     session, problem = _read_session(before)
     if problem is not None:
         raise CheckError(f"{before.name} 的会话段读不出:{problem}")
+    _values, tags, verdicts = _now_values(session)
     state = _state_at(cfg, rnd["snapshot"]["seen"])
     samples, picked = _picked(state, pattern)
     pos, cuts = revision._pos_samples(samples), match.pattern_cuts(state, pattern)
     buys = {s: AppBuys.from_dict(d) for s, d in rnd["buys"].items()}
-    tags, verdicts = session.get("tags") or {}, session.get("verdicts") or {}
     out = {}
     for fid, fb in picked.items():
         b = buys.get(fb["symbol"])
@@ -580,32 +596,42 @@ def _after_state(pattern: str, report_file: Path, nxt: Path, cfg, rounds: dict, 
     return out
 
 
-def _answers(session: Mapping, groups_of: Mapping, old_issues: Optional[Mapping] = None) -> dict:
-    """当前账本里的升级题固定句:{组名: (Decision, 排序键, 旧组名的元组)},同一组取最晚的那句。句子里写了组名的只管
-    那一组;旧写法没写的,对那一行 from 里每条反馈所在的每一组都算数(groups_of:{反馈编号: [组名]})。
-    old_issues 是旧反馈标准化那一批的旧 issue 到新组的对应(standardized.issue_map):句子里写的是那样一个旧组名的,接到
-    它对到的各个新组上;不写组名的,from 里的反馈在那一批之前属于哪几个旧 issue。第三项记下这些旧组名(豁免只管
+@dataclass(frozen=True)
+class _Answer:
+    """一组的升级题现在的答法:value 是答法(ledger.ESCALATION_VALUES),date 是他答的那天,named 是答的那个旧 issue 名
+    (旧反馈标准化那一批之前的组名;找答题那一轮按它找清单标记),没有为 None。"""
+    value: str
+    date: str
+    named: Optional[str] = None
+
+
+def _answers(values: Mapping, groups_of: Mapping, old_issues: Optional[Mapping] = None) -> dict:
+    """账本里升级题现在的答法(一处 `escalation <对象>` 现在的值,values 是 ledger.now 的结果):{组名: (_Answer,
+    排序键, 旧组名的元组)},同一组取他最晚说的那个。对象是反馈编号的,对这条反馈所在的每一组都算数(groups_of:
+    {反馈编号: [组名]};每条反馈一个现在的答法,spec §2.7);是别的组名(旧账本按组记的)的只管那一组。
+    old_issues 是旧反馈标准化那一批的旧 issue 到新组的对应(standardized.issue_map):对象是那样一个旧组名的,接到
+    它对到的各个新组上;对象是反馈编号的,这条反馈在那一批之前属于哪几个旧 issue。第三项记下这些旧组名(豁免只管
     原来那几个旧 issue 的处,见 escalations);和那一批无关的为空。"""
     out = {}
     old_issues = old_issues or {}
-    for ri, row in enumerate(session.get("conditions") or []):
-        for pi, d in enumerate(decisions(row.get("state"))):
-            if d.kind != "escalation":
-                continue
-            names: dict = {}
-            if d.ids:
-                for x in d.ids:
-                    for g in (old_issues[x].groups if x in old_issues else (x,)):
-                        names.setdefault(g, set()).update({x} if x in old_issues else ())
-            else:
-                for f in row.get("from") or []:
-                    if f.startswith("f-"):
-                        for g in groups_of.get(f, [f]):
-                            names.setdefault(g, set()).update(standardized.old_issues_of(old_issues, f))
-            key = (d.date, ri, pi)
-            for name, via in names.items():
-                if name not in out or out[name][1] < key:
-                    out[name] = (d, key, tuple(sorted(via)))
+    for key, v in values.items():
+        kind, _, x = key.partition(" ")
+        if kind != "escalation":
+            continue
+        names: dict = {}
+        if x in old_issues:
+            for g in old_issues[x].groups:
+                names.setdefault(g, set()).add(x)
+        elif _FEEDBACK.fullmatch(x):
+            for g in groups_of.get(x, [x]):
+                names.setdefault(g, set()).update(standardized.old_issues_of(old_issues, x))
+        else:
+            names[x] = set()
+        order = (L._instant(v.at), key)
+        ans = _Answer(v.value, (v.at or "")[:10], x if x in old_issues else None)
+        for name, via in names.items():
+            if name not in out or out[name][1] < order:
+                out[name] = (ans, order, tuple(sorted(via)))
     return out
 
 
@@ -663,7 +689,7 @@ def _answer_round(files: list, upto: int, issue: str, date: str, rounds: dict) -
 def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping] = None,
                 mapping_file=None) -> EscalationCount:
     """这一轮(round_path)该升级的 issue(口径见模块说明「升级计数的口径」)。session 是当前账本(mapping 现在的会话
-    段,读豁免句);不给就读 mapping_file;两个都没有当作空。round 文件读不出 → CheckError。"""
+    段原样,两种格式都行;读升级题现在的答法);不给就读 mapping_file;两个都没有当作空。round 文件读不出 → CheckError。"""
     cfg = _cfg(cfg)
     folder = Path(round_path).parent
     files = round_files(folder, pattern)
@@ -671,7 +697,9 @@ def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping
     rounds = {f: load_round(f) for f in files}
     out = EscalationCount()
     if session is None:
-        session = _read_session(mapping_file)[0] if mapping_file is not None else {}
+        session = _read_session(mapping_file)[0] if mapping_file is not None else dict(_EMPTY)
+    else:
+        session = _session_of(session)[0]
     if rounds[files[i]].get("app_id") is None:
         out.note = "这一轮定格时还没有 app，不数"
         return out
@@ -708,21 +736,21 @@ def escalations(pattern: str, round_path, *, cfg=None, session: Optional[Mapping
     both = sorted(set(by_group[0]) & set(by_group[1]))
     if not both:
         return out
-    old_issues = standardized.issue_map(standardized.batches_between(cfg, session, None, now_seen), pattern,
+    old_issues = standardized.issue_map(standardized.batches_between(cfg, None, now_seen), pattern,
                                         features, history)
-    answers = _answers(session, groups_of, old_issues)
+    answers = _answers(_now_values(session)[0], groups_of, old_issues)
     for group in both:
         ans = answers.get(group)
         if ans is not None:
             d, _, via = ans
-            k = _answer_round(files, i, via[0] if d.ids and via else group, d.date, rounds)
+            k = _answer_round(files, i, d.named if d.named and via else group, d.date, rounds)
             said = {"accept": "接受", "hindsight": "这一类当天看不出", "retranslate": "换个译法",
                     "mark": "去图上标"}[d.value]
             if d.value in ("accept", "hindsight"):
                 # 答题那一轮的标注先换成两轮之间旧反馈标准化那一批写之后的样子:只加结构的改动不算「改过」
                 # 改名一起换的主动引用也先换进去(changes.renamed_old):改名不算这一组改过
                 k_seen = rounds[files[k]]["snapshot"]["seen"]
-                prior = renamed_old(standardized.prior_state(cfg, session, k_seen, now_seen)[0], now_state, pattern)[0]
+                prior = renamed_old(standardized.prior_state(cfg, k_seen, now_seen)[0], now_state, pattern)[0]
                 _, base = _picked(prior, pattern)
                 was, cur = _groups(base, features, history).get(group, {}), now_groups.get(group, {})
                 if via:      # 答的是那一批之前的旧 issue:只管那几个旧 issue 的处,别处并进来的算新标的
@@ -788,41 +816,23 @@ def _squash(text: Optional[str]) -> str:
     return re.sub(r"\s+", "", text or "")
 
 
-def outbound_support(marks: plan_marks.PlanMarks, definition: Optional[str], conditions) -> list[OutSupport]:
-    """出局清单每一条有没有用户的话撑着(口径见模块说明「出局清单的核对」)。definition 是现在的 pattern 定义原文,
-    conditions 是账本现在的 conditions。"""
+def definition_supports(quote: Optional[str], definition: Optional[str]) -> bool:
+    """回不来的写法有没有他的话撑着(spec §2.7,path2/GLOSSARY.md:198):只看引的这句原话现在在不在 pattern 定义里
+    (两边去掉全部空白再比:定义可能折行)。他把那句从定义里删了、改了,就不再撑着;账本里的话一律不算。"""
+    return bool(_squash(quote)) and _squash(quote) in _squash(definition)
+
+
+def outbound_support(marks: plan_marks.PlanMarks, definition: Optional[str]) -> list[OutSupport]:
+    """出局清单每一条有没有用户的话撑着(口径见模块说明「出局清单的核对」)。definition 是现在的 pattern 定义原文。"""
     out = []
     for e in marks.outbound:
         if e.kind == "definition":
-            ok = bool(_squash(e.quote)) and _squash(e.quote) in _squash(definition)
+            ok = definition_supports(e.quote, definition)
             out.append(OutSupport(e, ok, f"定义原话「{e.quote}」" if ok
                                   else f"引的定义原话「{e.quote}」在现在的 pattern 定义里找不到"))
-        elif e.kind == "ledger" and e.where == "none":
-            out.append(OutSupport(e, False, "ledger none 撑不住回不来的写法:none 是占位,对不上 app 里的哪一处"))
         elif e.kind == "ledger":
-            rows = [r for r in conditions or [] if r.get("where") == e.where]
-            found = [(d.date, ri, pi, d) for ri, r in enumerate(rows)
-                     for pi, d in enumerate(decisions(r.get("state")))
-                     if d.kind in ("outbound", "between") or (d.kind == "said" and d.setback)]
-            if not rows:
-                out.append(OutSupport(e, False, f"账本里没有 where 为 {e.where} 的行"))
-            elif not found:
-                out.append(OutSupport(e, False, f"账本 {e.where} 那一行没有出局核对或两轮之间的固定句"))
-            else:
-                last = max(found, key=lambda x: x[:3])[3]
-                if last.kind == "outbound" and last.value == "setback":
-                    out.append(OutSupport(e, False, f"账本 {e.where} 那一行最晚定的是 setback({last.date}:好转了照样买),"
-                                                    "撑不住回不来的写法"))
-                elif last.setback:
-                    out.append(OutSupport(e, False, f"账本 {e.where} 那一行最晚那句两轮之间的话是按 setback 理解的"
-                                                    f"({last.date}:用户没明说这一次从此不买),撑不住回不来的写法"))
-                elif last.kind == "between" and not last.invalidation:
-                    out.append(OutSupport(e, False, f"账本 {e.where} 那一行最晚那句两轮之间的话({last.date})没带"
-                                                    f"「{INVALIDATION_MARK}」:用户没明说这样就算这次失败,撑不住回不来的写法"))
-                else:
-                    what = (f"出局核对:用户定为 {last.value}" if last.kind == "outbound"
-                            else "两轮之间用户明说这样就算这次失败的话")
-                    out.append(OutSupport(e, True, f"账本 {e.where} 那一行 {last.date} 的{what}"))
+            out.append(OutSupport(e, False, f"ledger {e.where} 撑不住回不来的写法:只认 pattern 定义里他明说「这样就算"
+                                            "这次失败」的那句(写成 definition 「原话」),账本里的话不算"))
         else:
             out.append(OutSupport(e, False, "没有用户的话撑着" + (f"({e.note})" if e.note else "")))
     return out
@@ -847,15 +857,14 @@ def _definition(cfg, pattern: str) -> Optional[str]:
 
 
 def outbound(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=None) -> Outcome:
-    """出局清单核对(命令 check.py outbound):读这一轮的 .plan.md 与现在的定义、账本。"""
+    """出局清单核对(命令 check.py outbound):读这一轮的 .plan.md 与现在的 pattern 定义。"""
     cfg, registry = _defaults(cfg, registry)
     load_round(round_path, pattern)
     out = Outcome()
     marks = _plan(round_path, out)
     if marks is None:
         return out
-    m, _ = _current(pattern, registry, mapping_file)
-    supports = outbound_support(marks, _definition(cfg, pattern), ((m or {}).get("session") or {}).get("conditions"))
+    supports = outbound_support(marks, _definition(cfg, pattern))
     out.problems += check_outbound(marks, supports)
     for s in supports:
         if s.supported:
@@ -1173,25 +1182,24 @@ def _meta_reads(meta: Optional[Mapping], node: str, specs: Mapping) -> Optional[
     return None if spec.children else {node}
 
 
-def _row_reads(row: Mapping, specs: Mapping) -> tuple[Optional[set], tuple, str]:
-    """账本一行条件读的是哪几个 node 的段:(nodes 或 None, 声明的出自哪几行, 看不出时的原因)。有「读哪一段」的声明就照它
-    (ledger.reads,几句取并);没有的照 where 看——`<node>.<where 名>` 在 app 里找到那条 where 就照它的规则描述
-    (_meta_reads),只写了 node 的读这个 node(复合事件同样看不出)。"""
-    decl = reads(row.get("state"))
-    if decl:
-        return {n for d in decl for n in d.nodes}, tuple(dict.fromkeys(x for d in decl for x in d.lines)), ""
-    where = row.get("where") or "none"
+def _cond_reads(where: str, cond: Mapping, specs: Mapping) -> tuple[Optional[set], tuple, str]:
+    """账本一条条件(where 与它现在的值)读的是哪几个 node 的段:(nodes 或 None, 声明的出自哪几行 [(记录编号, 行号)],
+    看不出时的原因)。条件记了读哪一段(segment)就照它;没有的照 where 看——`<node>.<where 名>` 在 app 里找到那条 where
+    就照它的规则描述(_meta_reads),只写了 node 的读这个 node(复合事件同样看不出)。出自哪几行照条件记的 lines。"""
+    declared = tuple(dict.fromkeys((rid, int(k)) for rid, _, k in (x.partition("/") for x in cond.get("lines") or ())))
+    if cond.get("segment"):
+        return set(cond["segment"]), declared, ""
     node, _, name = where.partition(".")
-    if where == "none" or node not in specs:
-        return None, (), "没对到 app 里的 node" if where == "none" else f"app 里没有 node `{node}`"
+    if node not in specs:
+        return None, declared, f"app 里没有 node `{node}`"
     if not name:
         got = _meta_reads({"kind": "attr"}, node, specs)
-        return got, (), f"`{node}` 是复合事件,只写 node 看不出读的是哪一段"
+        return got, declared, f"`{node}` 是复合事件,只写 node 看不出读的是哪一段"
     clause = dict(specs[node].where or ()).get(name)
     if clause is None:
-        return None, (), f"app 里 `{node}` 没有叫 `{name}` 的 where"
+        return None, declared, f"app 里 `{node}` 没有叫 `{name}` 的 where"
     got = _meta_reads(getattr(clause, "meta", None), node, specs)
-    return got, (), f"这条 where 读的是复合事件 `{node}` 上的字段" if got is None else ""
+    return got, declared, f"这条 where 读的是复合事件 `{node}` 上的字段" if got is None else ""
 
 
 def _outside(read: set, hung: set, specs: Mapping) -> set:
@@ -1207,9 +1215,9 @@ def _outside(read: set, hung: set, specs: Mapping) -> set:
     return read - inside
 
 
-def _hung(lines, renamed: Mapping) -> set:
-    """这几行行首挂的 node(经账本记下的改名换成现在的名字)。"""
-    return {current_node(b["node"], renamed) for line in lines for b in line.get("nodes") or ()}
+def _hung(lines) -> set:
+    """这几行行首挂的 node(标注里存的名字;改过名的旧名账本不对,见 references/line-heads.md 第 13 节)。"""
+    return {b["node"] for line in lines for b in line.get("nodes") or ()}
 
 
 def _line_tokens(rid: str, k: int, places) -> set:
@@ -1229,30 +1237,28 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
     「出自特征」那几个特征在 from 的记录里被引用的行(feature_refs 是 ledger.feature_lines 的结果,按特征编号认;同样只拿
     挂了 node 的),再没有就取 from 里这些记录挂了 node 的全部行——这两种退路
     逐行核,每一行都对得上才放、每一行都对不上才要进第二段,
-    有的行对得上、有的对不上就看不出是从哪一行推出的,要用 reads 写明「出自」。读的段:
-    有声明照声明;没有的照 where 的规则描述(_row_reads),读整个复合事件上的字段、或对不上 app 的,要用 reads 声明。
-    只核新写、接着写过的行:上一轮问过、用户同意的那一行不每轮重拦。行首里的 node 名经账本记下的改名(renames)换成现在的。
+    有的行对得上、有的对不上就看不出是从哪一行推出的,要用 cond --lines 写明「出自」。读的段:
+    条件记了 segment 照它;没有的照 where 的规则描述(_cond_reads),读整个复合事件上的字段、或对不上 app 的,要用 cond
+    --segment 记明。now、at_freeze 是现在的账本与定格时的账本(新形状,_read_session)。只核新写、接着写过的条件(和定格
+    时那条的值不一样):上一轮问过、用户同意的那一条不每轮重拦。行首里的 node 名照标注里存的读(改过名的旧名账本不对)。
     by_record 是 places_by_record 的结果(覆盖那几行的编号按它算)。"""
     spec = _app_spec(mod)
     if spec is None:
         return []
     specs = {n.node_id: n for n in spec.nodes}
-    renamed = renames(now)
-    old_rows = {(r.get("where"), tuple(r.get("from") or ()), r.get("state")) for r in at_freeze.get("conditions") or []}
+    old_conds = (at_freeze.get("by_session") or {}).get("conditions") or {}
     second = [it for it in marks.items.values() if it.section == 2]
     probs = []
-    for row in now.get("conditions") or []:
-        where, state = row.get("where") or "none", row.get("state")
-        if ((where, tuple(row.get("from") or ()), state) in old_rows or head_of(state) not in IN_APP_HEADS
-                or where.endswith(".cut")):
+    for where, cond in sorted(((now.get("by_session") or {}).get("conditions") or {}).items()):
+        if old_conds.get(where) == cond or where.endswith(".cut"):
             continue
-        recs = {rid: records[rid] for rid in row.get("from") or () if rid in records and records[rid].get("lines")}
+        recs = {rid: records[rid] for rid in cond.get("from") or () if rid in records and records[rid].get("lines")}
         headed = [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
                   if line.get("nodes")]
         if not headed:
             continue
-        got, declared, why = _row_reads(row, specs)
-        cited = {x for f in feature_sources(state) for x in feature_refs.get(f.fid, ())}
+        got, declared, why = _cond_reads(where, cond, specs)
+        cited = {x for f in cond.get("sources") or () for x in feature_refs.get(f, ())}
         if declared:      # 声明的行里没挂 node 的谈不上读错 node,只拿挂了的核;都没挂就不核
             src = [(rid, k, records[rid]["lines"][k - 1]) for rid, k in declared
                    if rid in records and k <= len(records[rid].get("lines") or ())
@@ -1268,16 +1274,16 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
             src = headed
         places = "、".join(f"{rid} 第 {k} 行" for rid, k, _ in src)
         if got is None:
-            probs.append(f"账本 `{where}` 这一行(这一轮写的,出自 {places})读哪一段看不出({why}):"
-                         "用 ledger.py reads 写明读哪一段")
+            probs.append(f"账本 `{where}` 这一条(这一轮写的,出自 {places})读哪一段看不出({why}):"
+                         f"用 ledger.py cond {where} --segment … 写明读哪一段")
             continue
-        hung = _hung((line for _, _, line in src), renamed)
+        hung = _hung(line for _, _, line in src)
         outside = _outside(got, hung, specs)
-        per_line = [bool(_outside(got, _hung([line], renamed), specs)) for _, _, line in src]
+        per_line = [bool(_outside(got, _hung([line]), specs)) for _, _, line in src]
         if not declared and any(per_line) and not all(per_line):
-            probs.append(f"账本 `{where}` 这一行(这一轮写的)读 {'、'.join(f'`{n}`' for n in sorted(got))},可能推出它的 "
-                         f"{places}挂的 node 不一样,有的行里有、有的行里没有,看不出是从哪一行推出的:用 ledger.py reads "
-                         "写明「出自」哪一行")
+            probs.append(f"账本 `{where}` 这一条(这一轮写的)读 {'、'.join(f'`{n}`' for n in sorted(got))},可能推出它的 "
+                         f"{places}挂的 node 不一样,有的行里有、有的行里没有,看不出是从哪一行推出的:用 ledger.py cond "
+                         f"{where} --lines … 写明「出自」哪一行")
             continue
         if not (outside if declared else all(per_line)):
             continue
@@ -1285,7 +1291,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
                              for rid, k, _ in src))
         if any(toks & set(it.tokens) for it in second):
             continue
-        probs.append(f"账本 `{where}` 这一行读的是 {'、'.join(f'`{n}`' for n in sorted(outside))},不在推出它的 {places}挂的 "
+        probs.append(f"账本 `{where}` 这一条读的是 {'、'.join(f'`{n}`' for n in sorted(outside))},不在推出它的 {places}挂的 "
                      f"node({'、'.join(f'`{n}`' for n in sorted(hung))})里:要放进第二段问用户——第二段要有一条覆盖"
                      "这几行(写这几行的 mention:…、feature-group:… 或 text:…)")
     return probs
@@ -1416,10 +1422,27 @@ def _done_entry(lines: list, n: int) -> str:
 
 
 def pending_cuts(session: Optional[Mapping]) -> list[str]:
-    """账本(会话段)里待实施的改切法:where 是 `<node>.cut`、开头词 pending 的行的 where。开头判断据此判「只改切法」
-    的一轮,清单检查据此要 `@only cut`,走完据此核这一行实施了没有。"""
-    return [row["where"] for row in (session or {}).get("conditions") or []
-            if str(row.get("where") or "").endswith(".cut") and head_of(row.get("state")) == "pending"]
+    """账本里待实施的改切法:要单独一轮改切法的待办(single_task 为 cut,ledger.single_tasks)的编号。session 是新形状
+    (_read_session / _session_of 读出的)。开头判断据此判「只改切法」的一轮,清单检查据此要 `@only cut`,走完据此核
+    这一条做完拿掉了没有。旧账本里开头词 pending 的 `<node>.cut` 行,读的时候转成的就是这种待办。"""
+    return [tid for tid, task in L.single_tasks(session or {}) if task == "cut"]
+
+
+def _todo_tokens(session: Mapping, legacy_where: Mapping) -> dict:
+    """账本里的每条待办在处理清单里写的编号 {待办编号: pending:<…>}:旧账本 pending 行转成的待办照旧写那一行的 where
+    (legacy_where:待办编号 → where,_legacy_todo_where),别的写待办编号。"""
+    return {t["id"]: f"pending:{legacy_where.get(t['id'], t['id'])}"
+            for t in ((session.get("user") or {}).get("todos") or ())}
+
+
+def _legacy_todo_where(path) -> dict:
+    """旧格式账本(mapping 文件 path)里 pending 行转成的待办 → 那一行的 where;新格式、读不出为空。"""
+    try:
+        led = L.load(path)
+    except L.LedgerError:
+        return {}
+    conv = led.conversion
+    return {x.place: x.where for x in (conv.sentences if conv else ()) if x.to == ("todos",) and x.place}
 
 
 def only_round(round_path) -> bool:
@@ -1453,15 +1476,17 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     rnd = load_round(round_path, pattern)
     out = Outcome()
     m, mod = _current(pattern, registry, mapping_file)
-    now = (m or {}).get("session") or {}
+    now = _session_of((m or {}).get("session"))[0]
     before = before_path(round_path)
-    at_freeze = now
+    at_freeze, freeze_where = now, {}
     if before.is_file():
         at_freeze, problem = _read_session(before)
+        freeze_where = _legacy_todo_where(before)
         if problem is not None:
-            out.problems.append(f"定格前存下的 mapping 原样({before.name})的会话段读不出:{problem};待办行、还没评的"
+            out.problems.append(f"定格前存下的 mapping 原样({before.name})的会话段读不出:{problem};待办、还没评的"
                                 "日子按它算,数不了")
-    red = {fid for sess in (at_freeze, now) for fid, t in (sess.get("tags") or {}).items()
+    _, _, freeze_verdicts = _now_values(at_freeze)
+    red = {fid for sess in (at_freeze, now) for fid, t in _now_values(sess)[1].items()
            if t == mapping_mod.TAG_REDEFINED}
     read = revision.read_annotations(cfg, as_of=rnd["snapshot"]["seen"])
     state, history = read["state"], read["name_history"]["by_name"]
@@ -1476,7 +1501,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         expected[fid] = _fb_text(fb)
         b = buys.get(fb["symbol"])
         if b is not None:
-            days = match.feedback_check(fb, b, (at_freeze.get("verdicts") or {}).get(fid),
+            days = match.feedback_check(fb, b, freeze_verdicts.get(fid),
                                         pos_days=pos.get(fb["symbol"]), cuts=cuts.get(fb["symbol"]))[1]
             if days["unjudged"] and fid not in red:      # 用户说过不再作数的,不再要求出逐天题
                 t = plan_marks.unjudged_token(fid)
@@ -1489,9 +1514,8 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
             expected[sid] = f"和 app 相反的样本 {sid}({s['symbol']} {s['date']},{revision._JUDGMENT[s['judgment']]})"
     for w, name in unmapped_features(state, pattern, m, history=history).items():
         expected[w] = f"还没对到 node 的特征 {w}({name})"
-    for row in at_freeze.get("conditions") or []:
-        if head_of(row.get("state")) == "pending":
-            expected[f"pending:{row['where']}"] = f"账本里的待办行 {row['where']}"
+    for t in (at_freeze.get("user") or {}).get("todos") or ():
+        expected[_todo_tokens(at_freeze, freeze_where)[t["id"]]] = f"账本里的待办 {t['id']}({revision._short(t['what'])})"
     qs = _legacy(round_path, pattern)
     for k, q in enumerate(qs, 1):
         expected[f"legacy:{k}"] = second[f"legacy:{k}"] = f"上一份报告「下一轮要问你的」第 {k} 条「{revision._short(q)}」"
@@ -1519,7 +1543,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     marks = _plan(round_path, out)
     if marks is None:
         return out, None
-    supports = outbound_support(marks, _definition(cfg, pattern), now.get("conditions"))
+    supports = outbound_support(marks, _definition(cfg, pattern))
     for s in supports:
         if not s.supported:
             expected[f"out:{s.entry.name}"] = second[f"out:{s.entry.name}"] = \
@@ -1541,10 +1565,10 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
     out.problems += _bad_tokens(marks, {**samples, **fbs}, cuts, places, sentences, open_days)
     frozen_cuts = pending_cuts(at_freeze)
     if frozen_cuts and marks.only != "cut":
-        out.problems.append(f"定格时账本里有待实施的改切法({'、'.join(frozen_cuts)}):这一轮只改切法(SKILL.md「只做一件事的"
-                            "一轮」),清单开头写 <!-- @only cut -->(升级计数据此跳过这一轮的报告)")
+        out.problems.append(f"定格时账本里有待实施的改切法(待办 {'、'.join(frozen_cuts)}):这一轮只改切法(SKILL.md「只做一件事"
+                            "的一轮」),清单开头写 <!-- @only cut -->(升级计数据此跳过这一轮的报告)")
     elif marks.only == "cut" and not frozen_cuts:
-        out.problems.append("清单写了 <!-- @only cut -->,定格时账本里却没有待实施的改切法(开头词 pending 的 <node>.cut 行)")
+        out.problems.append("清单写了 <!-- @only cut -->,定格时账本里却没有待实施的改切法(single_task 为 cut 的待办)")
     out.problems += _read_node_problems(marks, now, at_freeze, {**samples, **fbs}, mod,
                                         feature_lines(state, pattern, history), places)
     for t, why in second.items():
@@ -1574,7 +1598,7 @@ def _check_plan(pattern: str, round_path, *, cfg=None, registry=None, mapping_fi
         else:
             out.problems += before_asking.factcheck_problems(round_path, text, marks)
         said = {fid: [d for days in (v or {}).values() for d in (days or ())]
-                for fid, v in (now.get("verdicts") or {}).items()}
+                for fid, v in _now_values(now)[2].items()}
         out.problems += before_asking.unjudged_problems(round_path, marks, open_days,
                                                         revision.app_ver(mod) if mod is not None else None, said)
         out.info.append("出题前的检查:没查第二段每条有没有回答;题答完后不带 --before-answers 再跑一次完整检查")
@@ -1801,7 +1825,7 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
         raise CheckError(f"还没有报告草稿 {draft.name}:先把第 7 步那份报告(连同补写的几节)整份写进它") from None
     out = Outcome()
     m, mod = _current(pattern, registry, mapping_file)
-    session = {}
+    session = dict(_EMPTY)
     if m is None:
         out.problems.append(f"没有已注册的 app 写 pattern {pattern}(app 没注册上,或 mapping.yaml 读不出)")
     else:
@@ -1809,12 +1833,12 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
             out.problems.append(f"mapping.yaml 有问题(compare 用不了):{m['problem']}")
         if m["session_problem"] is not None:
             out.problems.append(f"mapping.yaml 的会话段读不出:{m['session_problem']}")
-        session = m["session"] or {}
+        session = _session_of(m["session"])[0]
         written = session.get("snapshot") or {}
         snap = rnd["snapshot"]
         if (written.get("seen"), written.get("samples")) != (snap["seen"], snap["samples"]):
             out.problems.append("会话段里的快照不是这一轮定格那份:用 ledger.py 的 snapshot 从 round 文件补写")
-    tags, verdicts = session.get("tags") or {}, session.get("verdicts") or {}
+    _values, tags, verdicts = _now_values(session)
 
     # 处理清单:漏项检查(含出局清单)的全部问题并进来
     plan_out, marks = _check_plan(pattern, round_path, cfg=cfg, registry=registry, mapping_file=mapping_file)
@@ -1876,8 +1900,8 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
             out.problems.append(f"报告草稿里没有「{title}」这一节(要写成 Markdown 标题,如「## {title}」)")
     if marks is not None and marks.only == "cut":
         for w in pending_cuts(session):
-            out.problems.append(f"只改切法的这一轮,账本里改切法那一行({w})开头词还是 pending:实施了照 ledger.md 接着写"
-                                "「第 N 轮实施」并把开头词换成 from_choice(不换,下一轮开头还会判成只改切法)")
+            out.problems.append(f"只改切法的这一轮,账本里改切法那条待办({w})还在:做完了用 ledger.py todo rm {w} 拿掉"
+                                "(不拿掉,下一轮开头还会判成只改切法)")
     if marks is not None:
         done = _section(sections, DONE_TITLE)
         if done is not None:
@@ -1901,11 +1925,11 @@ def finish(pattern: str, round_path, *, cfg=None, registry=None, mapping_file=No
                 word = "还算" if d.verdict == mapping_mod.VERDICT_UPHELD else "不算"
                 out.problems.append(f"清单第 {d.item} 题 {d.feedback} 的 {'、'.join(lack)} 用户答了「{word}」,"
                                     "逐天判断里还没记")
-    for fid, tag in sorted(tags.items()):
-        if tag == mapping_mod.TAG_REDEFINED:
-            if find_redefined_consent(session, fid) is None:       # 只认账本:清单里的回答挂标签时已随同记进账本
-                out.problems.append(f"{fid} 挂了 `redefined`(定义改过、不再作数),账本里找不到用户同意的记录"
-                                    "(挂标签时带 --round,清单里的 @redefined 回答会随同记进账本)")
+    stored = (session.get("by_session") or {}).get("tags") or {}
+    for fid, tag in sorted(stored.items()):
+        if tag == mapping_mod.TAG_REDEFINED and tags.get(fid) != tag:     # 只认他现在说着「不再作数」(counts 为 no)
+            out.problems.append(f"{fid} 挂了 `redefined`(定义改过、不再作数),账本里他现在没说着「不再作数」(没记,或他"
+                                f"撤回了):他说了才记(ledger.py say counts {fid} --value no),撤回的照改完的状态换标签")
     if out.ok and save:
         if _save_report(draft, target):
             out.saved = target
@@ -2229,9 +2253,9 @@ def opening(pattern: Optional[str] = None, *, cfg=None, registry=None, rounds_di
             basis.append(f"另记(写进清单第一行):标注冲突 {len(r['conflicts'])}、越界 {len(r['violations'])}、"
                          f"数据指纹一致 {r['fingerprint']['consistent']}")
         # 11. 新开一轮;账本里有待实施的改切法时,这一轮只改切法
-        cut_rows = pending_cuts(m["session"])
+        cut_rows = pending_cuts(_session_of(m["session"])[0])
         if cut_rows:
-            basis.append(f"账本里有待实施的改切法：{'、'.join(cut_rows)}")
+            basis.append(f"账本里有待实施的改切法：待办 {'、'.join(cut_rows)}")
             R = _shown(_next_round(rounds_dir, pattern, today))
             return Opening(f"新开一轮（只改切法）：{_open_first(pattern)},再定格(freeze.py {pattern} {R} --single-task cut),"
                            "不挑图,照 SKILL.md「只做一件事的一轮」只改切法(清单开头写 <!-- @only cut -->)", basis)

@@ -373,6 +373,8 @@ def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_fil
     跑 app 的区间是全历史到训练段末日、label_horizon 20(与 compare 的图一致);基准 node 照 mapping 声明的交给取数。"""
     mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n"
                             "session:\n"
+                            "  conditions:\n"      # f-pc-5 的 redefined 要他现在还说着不再作数(账本 counts 为 no)
+                            "  - {where: none, from: [f-pc-5], state: \"noted 2026-12-01 用户同意不再作数（f-pc-5）：「这条不算了」\"}\n"
                             "  tags: {f-pc-5: redefined, f-pc-3: for_tuning, f-pc-2: unhandled, f-pc-9: unhandled}\n"
                             "  verdicts:\n"
                             "    f-pc-7: {upheld: [2025-12-03, 2025-12-04], cleared: []}\n"

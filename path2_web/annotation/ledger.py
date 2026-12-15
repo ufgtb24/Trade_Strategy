@@ -20,7 +20,7 @@
             from: [f-pc-90, f-pc-94]            # 由哪些反馈、样本推出(可空)
             reads:                              # 读定义的哪一句:pattern 定义的原句,或特征定义的一条
             - {pattern: 冲高后几天之内把阶跃涨幅吃掉大半}
-            - {feature: w-pc-115, item: 有一种就算 1, use: block}
+            - {feature: w-pc-115, item: 有一种就算 1, use: block, mark: 3f2a1c}   # mark:记下时那一条字的指纹(可省)
             segment: [new_plat]                 # 读哪一段(node)
             lines: [f-pc-94/1]                  # 从哪几行推出(<记录编号>/<行号>)
             sources: [w-pc-115]                 # 出自哪几个特征
@@ -521,13 +521,14 @@ def _cond_problems(out: list, c: Mapping, en: str, zh: str) -> None:
         ok = isinstance(r, list) and all(
             isinstance(x, dict) and (
                 (set(x) == {"pattern"} and isinstance(x["pattern"], str) and x["pattern"].strip())
-                or (set(x) == {"feature", "item", "use"} and isinstance(x["feature"], str)
+                or (set(x) - {"mark"} == {"feature", "item", "use"} and isinstance(x["feature"], str)
                     and _WID.fullmatch(x["feature"]) and isinstance(x["item"], str) and x["item"].strip()
-                    and x["use"] in CITE_USES))
+                    and x["use"] in CITE_USES and (isinstance(x.get("mark"), str) and _MARK.fullmatch(x["mark"])
+                                                   if "mark" in x else True)))
             for x in r)
         if not ok:
-            _p(out, f"{en}.reads must be a list of {{pattern}} or {{feature, item, use}}",
-               f"{zh} 的 reads 要写成 {{pattern}} 或 {{feature, item, use}} 的数组")
+            _p(out, f"{en}.reads must be a list of {{pattern}} or {{feature, item, use[, mark]}}",
+               f"{zh} 的 reads 要写成 {{pattern}} 或 {{feature, item, use[, mark]}} 的数组")
     if "threshold" in c:
         t = c["threshold"]
         if (not isinstance(t, dict) or set(t) - {"value", "by"} or not isinstance(t.get("value"), str)
@@ -809,6 +810,21 @@ def user_verdicts(values: Mapping) -> dict:
         d = out.setdefault(t[0], {UPHELD: [], CLEARED: []})
         d[v.value].append(t[1])
     return {f: {k: sorted(ds) for k, ds in d.items()} for f, d in sorted(out.items())}
+
+
+def user_quotes(led: "Ledger", date: str) -> list:
+    """账本里他这一天说的原话(出处「账本 <pattern> <日期>「原话」」核对用,path2_web/annotation/feature_write.py):
+    一处的值、待办里他说的时刻在这一天的原话;旧格式的账本另加待迁移那一组里这一天的句子里他的原话(「」括着的,
+    会话自己的字不算:他说这个 pattern 该怎样的话迁移之前还住在账本里)。只看现在的值:被换掉的旧话不在里面。"""
+    s = led.session
+    out = [v["quote"] for v in ((s.get("user") or {}).get("places") or {}).values()
+           if v.get("quote") and str(v.get("at") or "")[:10] == date]
+    out += [t["quote"] for t in ((s.get("user") or {}).get("todos") or ()) if t.get("quote")
+            and str(t.get("at") or "")[:10] == date]
+    for x in (led.conversion.to_migrate if led.conversion is not None else ()):
+        if x.get("date") == date:
+            out += [d.quote for d in legacy.decisions(f"{date} {x['text']}") if d.quote]
+    return list(dict.fromkeys(out))
 
 
 def single_tasks(session: Mapping) -> list:
@@ -1454,7 +1470,8 @@ def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None,
                   features: Optional[Sequence[Mapping]] = None, cut_records: Optional[Mapping] = None,
                   records: Optional[Mapping] = None, mod=None) -> str:
     """记或改一条条件现在的值(skill 的译法)。给了的项换掉那一项,没给的照旧(replace=True 从空的起)。
-    reads 每项是 {pattern: 原句} 或 {feature, item, use}(features 给了就核特征、条目在现在的定义里找得到);cuts 给了
+    reads 每项是 {pattern: 原句} 或 {feature, item, use}(features 给了就核特征、条目在现在的定义里找得到,并记下那一条
+    字的指纹 mark:他后来改了那一条的字,retranslate.stale 据此报要重译);cuts 给了
     cut_records 就核是这个 pattern 的切法记录;lines 给了 records 就核那条记录有那一行;segment 给了 mod 就核是 app 现在
     的 node;sources 给了 features 就核特征在。"""
     if not isinstance(where, str) or not _WHERE.fullmatch(where) or where == "none":
@@ -1475,10 +1492,13 @@ def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None,
                 if r["use"] not in CITE_USES:
                     raise LedgerError(f"use 只能是 block(这一条成立就挡)/ require(这一条成立才过): {r['use']!r}")
                 if features is not None:
+                    from path2_web.annotation.retranslate import item_mark, item_text
                     fid, _name, part = legacy._feature_item(r["feature"], r["item"], features)
+                    rs.append({"feature": fid, "item": part, "use": r["use"],
+                               "mark": item_mark(item_text(features, fid, part) or "")})
                 else:
                     fid, part = _ids([r["feature"]], _WID, "特征编号")[0], _part(r["item"])
-                rs.append({"feature": fid, "item": part, "use": r["use"]})
+                    rs.append({"feature": fid, "item": part, "use": r["use"]})
             else:
                 raise LedgerError(f"reads 每项写成 {{pattern}} 或 {{feature, item, use}}: {r!r}")
         c["reads"] = rs
