@@ -49,7 +49,7 @@ uv run python .claude/skills/annotation-fix/scripts/fix.py start --rounds-dir <D
 
 `tool_bug.py show <毛病编号>`：原话或报错、哪一轮哪一步、让他多花了什么、挪出去没有。修的是那份代价，不顺手改相关的地方。
 
-- 查下来工具没错、是会话判错了：`update <毛病编号> --status unfounded --note "<为什么>"`（那一处下一轮照常做）。类是「误盖」的除外：不标不是毛病、不改它的类，按 4.3 的「另开 effort」记（它的修法是把挂话改成一律出题，回到决定票重定）。
+- 查下来工具没错、是会话判错了：`update <毛病编号> --status unfounded --note "<为什么>"`（那一处下一轮照常做）。条目要的是改工具怎么判（算不算改好、哪句是他说的、哪句盖掉哪句）的不在此列：你认为现在的判法对也不记成不是毛病，照 4.3 问他。类是「误盖」的除外：不标不是毛病、不改它的类，按 4.3 的「另开 effort」记（它的修法是把挂话改成一律出题，回到决定票重定）。
 - 这条要碰的东西不在你能改的范围里（第 1 节）：按「另开 effort」记。
 - history 末条说他答了做（「他答做：…」或「他在答题那一块答了做」：上次问过他「这类毛病要修，就得让工具多做 X」）：照他答的做 X，按 `notice` 档记。他答的那件事带来的净增、对 `verdict` 检查的改动不再改成问他；其余照常验。
 
@@ -70,7 +70,9 @@ uv run python .claude/skills/annotation-fix/scripts/fix.py start --rounds-dir <D
 | `question` | 会改变工具替他做什么，或改错了平时看不出；改的是工具怎么判（算不算改好、哪句是他说的、哪句盖掉哪句）而他的原话没说该这样判 | 不修；`--status asked --tier question --summary "这类毛病要修，就得让工具多做 X"`（他看到「做 / 先不做」两个选项、推荐做） |
 | 另开 effort | 大到一道题装不下 | 不修；`--status unfixable --note "要另开 effort：<为什么>" --summary "<给他看的一句>"` |
 
-summary 是下一轮开头说给他听的话：业务话，按类说（「以后给你看的东西里不会再出现内部词」），不提文件、命令、编号、字段。觉得这类毛病不该修、该推荐「先不做」的，不摆成题（开头说明只会推荐做）：记成修不了，note 写为什么不该做。
+summary 是下一轮开头说给他听的话：业务话，按类说（「以后给你看的东西里不会再出现内部词」），不提文件、命令、编号、字段。
+
+要改工具怎么判而他的原话没说该这样判的，或修好要净增的（4.5 第 3 项），一律按 `question` 档问他：你觉得不该改也问，做不做由他定，不自己记成修不了或不是毛病；你的看法写进 `--note`。
 
 ### 4.4 改
 
@@ -112,6 +114,8 @@ uv run python .claude/skills/annotation-round/scripts/tool_bug.py update <毛病
 ```
 
 这条之前已经修不了过一次（`show` 的 history 末条是 unfixable）：这次按大小改成 `question` 档（`--status asked`），或按「另开 effort」记。
+
+同一条在这一次运行里只记一次 `unfixable`：history 里每多一条就算多一次修不了，连着两条就不再自动修。说明、summary 想好了再记。
 
 ### 4.7 提交、写回
 
