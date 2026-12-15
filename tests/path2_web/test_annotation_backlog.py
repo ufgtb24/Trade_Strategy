@@ -370,6 +370,22 @@ def test_handback_numbers_and_saving(env):
     assert _has(_check(env, R, handback="又一遍").problems, "已经存过")
 
 
+
+def test_tag_mismatch_is_listed_not_blocking(env):
+    """原因标签和现在的状态对不上的照列进「要做的」、不拦:还在买却没挂的列出,挂上就不列;app 改到不买了、标签还挂着的
+    列出,拿掉就不列。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R, _ = _freeze(env, "2026-12-14-1")
+    out = _check(env, R)
+    assert _has(out.todo, "f-pc-1", "还在买", "没挂原因标签") and not _has(out.problems, "原因标签")
+    L.set_tag(_mfile(), "f-pc-1", "unhandled")
+    assert not _has(_check(env, R).todo, "原因标签")
+    env.app.buys["AAA"] = _buys({D[40]: [D[40]]})
+    assert _has(_check(env, R).todo, "f-pc-1", "已经不买了", "`unhandled`")
+    L.remove_tag(_mfile(), "f-pc-1")
+    assert not _has(_check(env, R).todo, "原因标签") and not _has(_check(env, R).todo, "unhandled")
+
 # ───────────────────────── 开轮的积压数 ─────────────────────────
 @pytest.mark.parametrize("only", [None, "freeze"])
 def test_stuck_feedback_skips_untouched_feedback_in_an_only_round(env, only):
