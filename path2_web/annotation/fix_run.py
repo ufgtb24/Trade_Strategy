@@ -524,13 +524,13 @@ def _fix_commits(repo: Path, since: str, branch: str) -> list[str]:
 def guard_rules(main: Path, annotation_dir: Path, *, config: Optional[Path] = None,
                 log: Optional[Path] = None) -> dict:
     """钩子的规则:真标注目录(给的路径与解析软链后的路径)、页面端口(主目录配置的后端、前端、调试后端三个)、
-    home 与本机名(认 ~ 写法与本机地址)。"""
+    home 与本机名(认 ~ 写法与本机地址)、标记的变量名(命令里展开它也拦)。"""
     cfg = load_config(Path(config) if config else Path(main) / "configs" / "path2_web.yaml")
     adir = Path(annotation_dir).absolute()
     dirs = list(dict.fromkeys([os.path.normpath(adir), os.path.realpath(adir)]))
     ports = [str(cfg[k]) for k in ("backend_port", "frontend_port", "backend_port_dbg")]
     return {"annotation_dirs": dirs, "ports": list(dict.fromkeys(ports)), "home": str(Path.home()),
-            "hostname": os.uname().nodename, **({"log": str(log)} if log else {})}
+            "hostname": os.uname().nodename, "marker_env": FIX_RUN_ENV, **({"log": str(log)} if log else {})}
 
 
 def hook_settings(rules_file: Path, guard_file: Path) -> dict:

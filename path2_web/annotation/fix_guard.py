@@ -8,7 +8,8 @@
 
 拦什么(都按文字认,不解析 shell 的全部语法:防的是修的运行无意中碰到,特意绕的拦不住,spec §5.5 已认)
 - **真标注**:命令里写到真标注目录(配置给的路径、解析软链后的路径;~ 与 $HOME 写法也算;后面紧跟名字字符的不算,
-  如 annotations-x、annotations.bak);读、写、改、搜文件的工具,路径落在真标注目录里。
+  如 annotations-x、annotations.bak),或展开修的运行的标记变量(它的值就是真标注目录;只提到变量名不拦);读、写、改、
+  搜文件的工具,路径落在真标注目录里。
 - **起页面**:跑 run_path2_web.py(它起之前会先杀掉占着页面端口的进程)——直接执行、交给 python / uv run / sh 执行、
   python -m;只是搜、看、改这个文件不拦。
 - **停页面**:kill、fuser -k、kill-port 这类命令和页面端口一起出现;pkill / killall 按名字关页面一类的进程(uvicorn、vite、
@@ -85,6 +86,9 @@ def check(tool: str, tool_input: dict, rules: dict, cwd: str | None = None) -> s
 def check_command(command: str, rules: dict) -> str | None:
     """一条 shell 命令该不该拦(模块说明「拦什么」):拦返回原因,放返回 None。"""
     expanded = _expand_home(command, rules.get("home") or os.path.expanduser("~"))
+    marker = rules.get("marker_env")
+    if marker and re.search(rf"\$\{{?{re.escape(marker)}(?!\w)", command):
+        return f"命令里展开了修的运行的标记 ${marker}(它的值就是他的真标注目录)"
     for d in rules["annotation_dirs"]:
         if re.search(re.escape(d.rstrip("/")) + r"(?![\w.\-])", expanded):
             return f"命令里写到了他的真标注目录 {d}"

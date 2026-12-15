@@ -18,13 +18,15 @@ from path2_web.annotation import fix_guard, fix_run
 
 MAIN = "/home/u/proj/Trade_Strategy"
 RULES = {"annotation_dirs": [f"{MAIN}/annotations"], "ports": ["8001", "5171", "8009"], "home": "/home/u",
-         "hostname": "pc"}
+         "hostname": "pc", "marker_env": "PATH2_FIX_RUN_REAL_ANNOTATIONS"}
 
 DENY = [
     # 命令里写到主目录的标注目录(~、$HOME 写法也算)
     f"ls {MAIN}/annotations",
     "cat ~/proj/Trade_Strategy/annotations/pc-20261214T070809.123Z-5.json",
     "cp x.json $HOME/proj/Trade_Strategy/annotations/",
+    'ls "$PATH2_FIX_RUN_REAL_ANNOTATIONS"',
+    "cp x.json ${PATH2_FIX_RUN_REAL_ANNOTATIONS}/",
     f"uv run python .claude/skills/annotation-round/scripts/write_definition.py p d.txt --annotation-dir {MAIN}/annotations",
     # 跑 run_path2_web.py
     "uv run python scripts/path2/run_path2_web.py",
@@ -84,6 +86,8 @@ ALLOW = [
     "pkill -f my_tmp_thing",
     f"ls {MAIN}/annotations-x {MAIN}/annotations.bak",
     "ls annotations",
+    "grep -rn PATH2_FIX_RUN_REAL_ANNOTATIONS path2_web tests",
+    "printenv PATH2_FIX_RUN_REAL_ANNOTATIONS",
 ]
 
 
