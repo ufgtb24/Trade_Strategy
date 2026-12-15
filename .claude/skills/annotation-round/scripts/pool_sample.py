@@ -109,7 +109,7 @@ def _annotated_symbols(cfg: dict, pattern: str) -> set:
 
 
 def _is_buy_day(mod, cfg: dict, symbol: str, day: str, reference) -> bool:
-    """compare 的跑法(与改版报告同一个):这只股票这一天是不是 app 的买点日。"""
+    """compare 的跑法(与 version_diff 同一个):这只股票这一天是不是 app 的买点日。"""
     from path2_web.annotation.revision import FIRST_DAY, LABEL_HORIZON
     from path2_web.app_run import BarsUnavailable, app_buys, run_app
     from path2_web.data import TRAIN_END

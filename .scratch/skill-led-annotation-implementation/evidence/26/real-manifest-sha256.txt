@@ -1,0 +1,2 @@
+8d72b85e93b9364b7a15f0490dcc8b82aa057a26a3a685d4f99f92b9501d7391  before-manifest.json
+2fff995a5b4fb3831ee2265e152ead45249df121ba12eabdb9aa8ded5b43e1ee  after-manifest.json

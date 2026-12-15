@@ -54,6 +54,11 @@ function cli(...args: string[]): string {
   return execFileSync('uv', ['run', 'python', SCRIPT, ...args, '--rounds-dir', join(backend!.root, 'rounds')],
                       { cwd: REPO, encoding: 'utf8' })
 }
+// 摆要过事实核对的题:带 --hold 写稿、替核对员写一份核过的结果、再 --from 摆(e2e/factchecked.py)
+function checked(...args: string[]): string {
+  return execFileSync('uv', ['run', 'python', join(REPO, 'path2_web_ui/e2e/factchecked.py'), 'questions.py', ...args,
+                             '--rounds-dir', join(backend!.root, 'rounds')], { cwd: REPO, encoding: 'utf8' })
+}
 function readBack(): any[] {
   return JSON.parse(cli('answers', PATTERN, '--json', '--annotation-dir', join(backend!.root, 'annotations')))
 }
@@ -127,10 +132,10 @@ test.describe('答题那一块(new_step + 手写 mapping,CRNC)', () => {
     plan = await makePlan(browser)
     const placed = (out: string) => /摆好了：(q-\S+)/.exec(out)![1]
     ids = [
-      placed(cli('place', PATTERN, '--symbol', SYMBOL, '--date', plan.a, '--about', '阶跃放量够不够', '--recommendation', 'no',
+      placed(checked('place', PATTERN, '--symbol', SYMBOL, '--date', plan.a, '--about', '阶跃放量够不够', '--recommendation', 'no',
                  '--text', '新一版在这天新买了')),
-      placed(cli('place', PATTERN, '--symbol', SYMBOL, '--date', plan.b, '--unannotated', '--rank', '2')),
-      placed(cli('place', PATTERN, '--symbol', SYMBOL, '--date', plan.c, '--rank', '3')),
+      placed(checked('place', PATTERN, '--symbol', SYMBOL, '--date', plan.b, '--unannotated', '--rank', '2')),
+      placed(checked('place', PATTERN, '--symbol', SYMBOL, '--date', plan.c, '--rank', '3')),
     ]
   })
   test.afterAll(() => stopBackend(backend))

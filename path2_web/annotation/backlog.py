@@ -78,6 +78,9 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
   注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced。
 - 没答的题牵涉的反馈,买点这一版跟着别的改动变了。
 - 这一轮到期的待办还在。
+- 原因标签和现在的状态对不上(references/ledger.md「原因标签」:还在买的每一条都挂,不买了的拿掉,redefined 除外;
+  基准 node 对不上的,认法变了就挂上):还在买却没挂、不买了或还有没评的日子却还挂着、基准 node 对不上却没挂。
+  只照列、不拦。
 
 挪出去本身(记毛病、贴旁注、认第二次、提前结束)在 move_out.py;这里只核交还时它的着落与数。
 
@@ -131,9 +134,10 @@ from path2_web.annotation import match, skill_days, store, tool_bugs, verbatim
 from path2_web.annotation import move_out as MO
 from path2_web.annotation import questions as Q
 from path2_web.annotation import remarks as RA
-from path2_web.annotation.round_checks import only_round, round_key
+from path2_web.annotation.round_checks import round_key
 from path2_web.annotation.store import read_annotations
 
+SINGLE_TASKS = ("cut", "tuning")             # 只做一件事的一轮做的那件事:只改切法 / 只调参(定格时记进 backlog.single_task)
 ESCALATE_AFTER = 2          # D8:连着几轮改了还在买就问他差在哪(待验证 · 检查)
 OVERDUE_ROUNDS = 2          # D10:待办过期几轮记成毛病(待验证 · 检查)
 RISING_ROUNDS = 2           # D9:一个数连着几轮涨记成毛病(待验证 · 检查)
@@ -179,9 +183,8 @@ class Round:
 
     @property
     def only_round(self) -> bool:
-        """这一轮是只做一件事的一轮:定格时记了 backlog.single_task,或处理清单写了 @only(round_checks.only_round,
-        旧流程的记法;清单没写、读不出都当不是)。"""
-        return bool(self.backlog.get("single_task")) or only_round(self.path)
+        """这一轮是只做一件事的一轮:定格时记了 backlog.single_task。"""
+        return bool(self.backlog.get("single_task"))
 
 
 def rounds_until(round_path: Path, pattern: str, current: Optional[dict] = None) -> list[Round]:
@@ -434,14 +437,19 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
                  machine=machine_name(cfg), cfg=cfg)
 
 
-def _red(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[bool]:
-    """这条反馈在这组买点下还在买(朱红)没有;这只股票没跑出买点为 None。"""
+def _status(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[str]:
+    """这条反馈在这组买点下的状态(match.feedback_status 的值);这只股票没跑出买点为 None。"""
     b = (buys or {}).get(fb["symbol"])
     if b is None:
         return None
-    st = match.feedback_status(fb, b, f.verdicts.get(fb["id"]), pos_days=f.pos.get(fb["symbol"]),
-                               cuts=f.cuts.get(fb["symbol"]))
-    return match.is_red(st, f.tags.get(fb["id"]))
+    return match.feedback_status(fb, b, f.verdicts.get(fb["id"]), pos_days=f.pos.get(fb["symbol"]),
+                                 cuts=f.cuts.get(fb["symbol"]))
+
+
+def _red(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[bool]:
+    """这条反馈在这组买点下还在买(朱红)没有;这只股票没跑出买点为 None。"""
+    st = _status(f, fb, buys)
+    return None if st is None else match.is_red(st, f.tags.get(fb["id"]))
 
 
 def covers(fb: Mapping, q: Mapping) -> bool:
@@ -575,7 +583,7 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     out.problems += _moved_but_changed(f, moved, touches)
     holds, side = _hold(f, live, touches)
     out.problems += holds
-    out.todo += _chart_changes(f, live) + side + _due_left(f)
+    out.todo += _chart_changes(f, live) + side + _due_left(f) + _tag_mismatch(f)
     out.numbers = _numbers(f, live, out.closed)
     if handback is not None:
         nodes = sorted({n for b in (f.new_buys or {}).values() if b is not None for n in b.node_names})
@@ -832,6 +840,24 @@ def _chart_changes(f: Facts, live: Sequence[Mapping]) -> list[str]:
         was = "改之前买、现在不买" if q["date"] in old.buy_days else "改之前不买、现在买"
         out.append(f"题 {q['id']}（{_label(q)}）举的图这一版变了（{was}）:换成看得出差别的图另摆一道并写 replaced;处处看"
                    "不出差别的,照旧那张图另摆一道、题干注明「这一版这里已不买，你这句以后碰到时按哪种」,同样写 replaced")
+    return out
+
+
+def _tag_mismatch(f: Facts) -> list[str]:
+    """要做的:原因标签和现在的状态对不上的反馈(模块说明「要做的」最后一条)。"""
+    out = []
+    for fid, fb in sorted(f.feedback.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[0])):
+        st = _status(f, fb, f.new_buys)
+        if st is None:
+            continue
+        tag, label = f.tags.get(fid), f"反馈 {fid}（{fb['symbol']} {fb['start']}）"
+        if st == "matched" and tag is None:
+            out.append(f"{label}还在买,没挂原因标签:照 ledger.md「原因标签」挂上")
+        elif st in ("unjudged", "unmatched") and tag not in (None, mapping_mod.TAG_REDEFINED):
+            now = "同一次形状上还有没评的日子" if st == "unjudged" else "已经不买了"
+            out.append(f"{label}{now},却还挂着 `{tag}`:拿掉(ledger.py untag)")
+        elif st == "lost" and tag is None:
+            out.append(f"{label}基准 node 对不上、没挂原因标签:认法变了、原来的毛病还在的挂上;改好了的交还时说一句")
     return out
 
 

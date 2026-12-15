@@ -267,7 +267,7 @@ def _read_one(app: str, mod, path: Path | None = None) -> dict | None:
     返回 {app, pattern, reference, features, notes, problem, problem_bi, session, session_problem,
     session_problem_bi}(_bi 是悬停说明的两版,见 path2_web/tip_text.py;原字段为 None 时也为 None)。会话段和 reference 在
     任何别的检查之前读:pattern、features 等写坏了(problem 非空)也照样带出会话段与合格的 reference(会话的
-    改版报告不拦 problem,要靠它判整族反馈);会话段的问题只进 session_problem,reference 的问题进 problem
+    version_diff 不拦 problem,要靠它判整族反馈);会话段的问题只进 session_problem,reference 的问题进 problem
     (别的检查没先报问题时)。reference 不合格时为 None。
     path 缺省是这个 app 的 mapping 文件;会话账本的写入(path2_web/annotation/ledger.py)传它写好、还没换上去的
     临时文件,按同一套检查校验。"""

@@ -60,8 +60,7 @@
 输入校验(以下情况拒写,原文件不变)
 ----------------------------------
 - 开头词不在 HEADS 之内;被接着写的那一行原来的开头词不在九个之内、又没给新开头词的,也拒写;
-- 标签不在 mapping.SESSION_TAGS 六个之内;挂 redefined 而账本和本轮 .plan.md 里都找不到用户同意「不再作数」的记录
-  (清单里的回答在挂标签时随同写进账本,见 set_tag;此后只认账本里那一句);
+- 标签不在 mapping.SESSION_TAGS 六个之内;挂 redefined 而账本里找不到用户同意「不再作数」的记录;
 - 理由、原话、改法、补充、拟改、图等文字里有半角双引号(原话里的引号用「」)、换行,或「」不成对(识别固定句时
   成对的「…」里面会遮掉,不成对的会把后面真的固定句一起遮掉);
 - 原话以外的自由文字(理由、改法、补充、拟改等)里出现固定句的开头(FIXED_MARKS:「出局核对：用户定为」「两轮之间
@@ -73,7 +72,7 @@
 - 出局核对、上限题的选择不是 setback / invalidation;去图上标的图里有全角括号;
 - 同一天既记还算又记不算:某天已记在另一边,不给 move=True 就拒写(挪是用户改了主意,要明说);
 - 条件的 from 不是反馈 / 样本编号(f-机器-n、s-机器-n);标签、逐天判断的键不是反馈编号;
-- 写完是 pending 的行 where 是 none(新起的,或接着写时开头词换成 pending 的):清单里按 pending:<where> 认待办行,
+- 写完是 pending 的行 where 是 none(新起的,或接着写时开头词换成 pending 的):待办行按 where 认,
   none 分不清是哪一行;
 - 新起的条件行(add,以及各子命令的 --new)where 和已有某行重名:以后接着写要靠 where 认行,重名就认不出是哪一行。
   没点 node 的 none 是占位、不是名字,几行都写它不算重名(只拒 where、from 都一样的);
@@ -86,7 +85,7 @@
   那一行是 none):出局清单按 where 找撑着的话,none 是占位、对不上 app 里的哪一处;
 - 引特征条目时:特征按编号或名字找不到、名字不唯一,它的定义不是四段写法,引的条目或口径在现在的定义里没有,
   用法不是 block / require,特征名里有「」或「；」(写进去认不回来);
-- 记读法时:这条记录(反馈或样本)不在标注里这个 pattern 的记录之中,它的 note 没有这一行(行号照 plan_marks「note
+- 记读法时:这条记录(反馈或样本)不在标注里这个 pattern 的记录之中,它的 note 没有这一行(行号照 note_lines「note
   的行」,只有空白的行不算),接着写的那一行 from 不含这条记录(新起的行 --from 给了却不含它);
 - 切法题时:作答不在 CUT_ANSWERS 与 to:<node>、prevail:<编号> 之内,说的那一头不是 start / end;新起的行 where 不是
   `<node>.cut`(一个 node 一行;接着写老账本里别的行照旧放行);
@@ -144,7 +143,7 @@
   条目在现在的定义里找得到;后来那一条被删了,这句照样留着(四项核对据此找出用到它的条件,见 feature_checks.py)。
 - 会话取的读法(四条要求的第 4 条:用户原话有几种读法时取最贴字面的那种,写在那句话旁边,后面的轮次照着读;由
   readings 认、不进 decisions):`读法（会话读出）：<记录编号>/<行号> #<那一行的指纹> 读作：<读法>`(记录是反馈或样本)。行号照
-  plan_marks「note 的行」(只有一行的写 1);指纹是记下时那一行字的 plan_marks.line_mark,用户的原话留在标注里、不抄
+  note_lines「note 的行」(只有一行的写 1);指纹是记下时那一行字的 note_lines.line_mark,用户的原话留在标注里、不抄
   进账本,那一行后来改了字,摘要比对指纹就看得出这条读法已经不指原来那句。读法是会话自己的话,取到下一句之前;
   只在写下时核这条反馈、这一行在标注里。一句里不译成条件的半句(「机构吸筹不足」是理由)也这样记,落在 noted 行上。
 每句前面紧贴「日期 」(新起一行时在开头词后面,接着写时在「；」后面),识别时连日期一起取出。原话可以连着几段
@@ -194,7 +193,7 @@ from path2_web import mapping as mapping_mod
 # ───────────────────────── 词表 ─────────────────────────
 HEADS = ("from_definition", "from_choice", "by_session", "unmeasured", "for_tuning",
          "declined", "not_worth", "noted", "pending")
-# 条件在 app 里的开头词(改版报告「还没评的日子」只把这几种行算作这条反馈译出的条件)
+# 条件在 app 里的开头词(摘要「还没评的日子」只把这几种行算作这条反馈译出的条件)
 IN_APP_HEADS = ("from_definition", "from_choice", "by_session", "unmeasured", "for_tuning")
 SESSION_ORDER = ("snapshot", "conditions", "tags", "verdicts")
 VERDICT_WORDS = {"还算": mapping_mod.VERDICT_UPHELD, "不算": mapping_mod.VERDICT_CLEARED,
@@ -819,12 +818,12 @@ def _row_text(lay: _Layout, idx: int, row: Mapping) -> tuple[int, int, list]:
 
 def _put_rows(txn: _Txn, changed: Mapping, added: Sequence) -> list:
     """条件:changed {序号: 新的一行} 换掉这几行,added 加在末尾;返回写后的全部条件。这次写的行写完是 pending、
-    where 却是 none 的拒写(清单里按 pending:<where> 认行,none 分不清是哪一行)。"""
+    where 却是 none 的拒写(待办行按 where 认,none 分不清是哪一行)。"""
     lay = txn.lay
     rows = _rows(lay)
     for r in [*changed.values(), *added]:
         if r.get("where") == NONE_WHERE and head_of(r.get("state")) == "pending":
-            raise LedgerError("pending 行的 where 不能是 none:清单里按 pending:<where> 认待办行,none 分不清是哪一行;"
+            raise LedgerError("pending 行的 where 不能是 none:待办行按 where 认,none 分不清是哪一行;"
                               "给它起个拟用的名字(node.where 这类)再写")
     new_rows = [dict(changed.get(i, r)) for i, r in enumerate(rows)] + [dict(r) for r in added]
     b = lay.blocks.get("conditions")
@@ -1037,15 +1036,9 @@ def _append_rows(path, lay, idxs, text, date, head, mod, extra_txn=None, extra_e
                    "接着写了条件 " + ";".join(f"第 {i + 1} 行: {_row_brief(changed[i])}" for i in idxs))
 
 
-def set_tag(path, fid: str, tag: str, *, plan=None, where: Optional[str] = None, row: Optional[int] = None,
-            date: Optional[str] = None, mod=None) -> str:
-    """挂或换某条反馈的原因标签。tag 是 redefined 时要有用户同意「不再作数」的记录,从此只认账本里那一句:
-    - 账本里已经有(某一行的「用户同意不再作数(…fid…):「原话」」)→ 直接挂;
-    - 账本里没有、本轮 .plan.md 里有这条的 `@redefined` 回答(plan 是 .plan.md 路径或已解析的结果;标记写错时
-      plan_marks.PlanMarkError 原样抛出)→ 在同一个事务里把那道题的回答写成固定句(consent 那一句,点名那道题里的
-      全部反馈、带原话),接在 from 含那几条反馈的那一行后面(好几行时用 where 或 row 指明;给了 where 或 row 就接
-      它指明的那一行;一行都没有就新起一行 noted,where 缺省 none,from 是那几条反馈),再挂标签;
-    - 两处都没有 → 拒写。"""
+def set_tag(path, fid: str, tag: str, *, mod=None) -> str:
+    """挂或换某条反馈的原因标签。tag 是 redefined 时要有用户同意「不再作数」的记录(某一行的「用户同意不再作数
+    (…fid…):「原话」」),没有就拒写。"""
     path, lay = _open(path)
     fid, tag = _check_fid(fid), _check_tag(tag)
     tags = dict(lay.sess().get("tags") or {})
@@ -1056,39 +1049,8 @@ def set_tag(path, fid: str, tag: str, *, plan=None, where: Optional[str] = None,
     ii = _item_indent(lay, "tags")
     _put_item(txn, "tags", fid, _tag_line(ii, fid, tag), [_tag_line(ii, k, v) for k, v in tags.items()])
     if tag == mapping_mod.TAG_REDEFINED and find_redefined_consent(lay.sess(), fid) is None:
-        rec = _plan_consent(plan, fid)
-        if rec is None:
-            raise LedgerError(f"找不到用户同意 {fid}「不再作数」的记录,不挂 redefined:先问用户,他点头后把回答记进本轮"
-                              ".plan.md(<!-- @redefined 题号: 编号 => 「原话」 -->,挂标签时带 --round <R>,回答会随标签"
-                              "一起写进账本),或两轮之间用 consent 记进账本")
-        fids = [_check_fid(f) for f in rec.feedback]
-        sentence = f"用户同意不再作数（{'、'.join(fids)}）：{_check_quote(rec.said)}"
-        if row is not None:
-            idxs = _named_or_by_fids(lay, where=where, row=row, fids=fids,
-                                     hint="去掉 --where / --row(按反馈编号找,找不到就新起 noted 行),或者给对")
-        elif where is not None:     # 给了 where 而没有这一行时,新起的行就用这个 where
-            idxs = _named_rows(lay, where=where, fids=fids)
-        else:
-            idxs = _pick_rows(lay, fids=fids)
-        msg = _row_or_new(path, lay, sentence, idxs=idxs or None, where=where or NONE_WHERE, new=not idxs,
-                          from_ids=fids, new_head="noted", date=date, mod=mod,
-                          extra_txn=txn, extra_expected={"tags": tags}) + _from_note(lay, idxs, fids)
-        return f"{fid} 挂上了 {tag};用户同意的记录(本轮清单第 {rec.item} 题)写进了账本: {msg}"
+        raise LedgerError(f"找不到用户同意 {fid}「不再作数」的记录,不挂 redefined:先问用户,他点头后用 consent 记进账本")
     return _commit(path, lay, txn, {**lay.sess(), "tags": tags}, mod, f"{fid} 挂上了 {tag}")
-
-
-def _plan_consent(plan, fid: str):
-    """本轮清单里同意 fid「不再作数」的那条 @redefined 回答(plan_marks.Redefined);plan 为 None、文件不存在、没有
-    这一条 → None。"""
-    if plan is None:
-        return None
-    from path2_web.annotation import plan_marks
-    if not isinstance(plan, plan_marks.PlanMarks):
-        p = Path(plan)
-        if not p.is_file():
-            return None
-        plan = plan_marks.read_plan(p)
-    return next((r for r in plan.redefined if fid in r.feedback), None)
 
 
 def remove_tag(path, fid: str, *, mod=None) -> str:
@@ -1416,27 +1378,13 @@ def decisions(state) -> list:
     return [d for _, d in sorted(found, key=lambda x: x[0])]
 
 
-def find_redefined_consent(session: Optional[Mapping], fid: str, plan=None) -> Optional[str]:
-    """用户同意 fid「不再作数」的记录,找到返回一句说明(在哪),找不到 None。走完的检查只查账本(不给 plan);挂标签时
-    清单里的回答由 set_tag 随同写进账本。认两种:
-    - 本轮处理清单里那道题的回答标记 `<!-- @redefined 题号: 编号 => 「原话」 -->`(plan 是 .plan.md 路径、文本以外
-      的已解析结果 PlanMarks,或 None;路径不存在当作没有;标记写错时 plan_marks.PlanMarkError 原样抛出);
-    - 会话段 conditions 里某一行的「用户同意不再作数(…fid…):「原话」」(带原话、点名这条反馈)。"""
+def find_redefined_consent(session: Optional[Mapping], fid: str) -> Optional[str]:
+    """用户同意 fid「不再作数」的记录,找到返回一句说明(在哪),找不到 None:会话段 conditions 里某一行的「用户同意
+    不再作数(…fid…):「原话」」(带原话、点名这条反馈)。"""
     for row in (session or {}).get("conditions") or []:
         for d in decisions(row.get("state")):
             if d.kind == "consent" and fid in d.ids and d.quote:
                 return f"账本 {row.get('where')} 那一行 {d.date} 记的「用户同意不再作数」"
-    if plan is None:
-        return None
-    from path2_web.annotation import plan_marks
-    if not isinstance(plan, plan_marks.PlanMarks):
-        p = Path(plan)
-        if not p.is_file():
-            return None
-        plan = plan_marks.read_plan(p)
-    for r in plan.redefined:
-        if fid in r.feedback:
-            return f"本轮清单第 {r.item} 题的回答(.plan.md 第 {r.line} 行)"
     return None
 
 
@@ -1772,7 +1720,7 @@ _RE_READING = re.compile(_D + READING_MARK + r"：([fs]-[^\s,，、:：/]+-\d+)/
 @dataclass(frozen=True)
 class Reading:
     """条件行里的一句「读法（会话读出）」:会话对记录 fid(反馈 f-… 或样本 s-…)的 note 第 line 行取的读法 text。
-    mark 是记下时那一行字的短指纹(plan_marks.line_mark):那一行后来改了字,指纹对不上,这条读法就不再指原来那句
+    mark 是记下时那一行字的短指纹(note_lines.line_mark):那一行后来改了字,指纹对不上,这条读法就不再指原来那句
     (摘要会点出)。"""
     date: str
     fid: str
@@ -1798,10 +1746,10 @@ def readings(state) -> list:
 def reading_sentence(rid: str, line: int, text: str, records: Mapping) -> str:
     """一句「读法（会话读出）」:`读法（会话读出）：<记录编号>/<行号> #<那一行的指纹> 读作：<读法>`。records 是标注里
     这个 pattern 的反馈与样本({编号: 记录},由命令行外壳经 read_annotations 读好:这一轮里按定格时的标注,两轮之间
-    按现在的)。这条记录要在里面,第 line 行要是它 note 里有字的一行(行号照 plan_marks「note 的行」;只有一行的写 1):
+    按现在的)。这条记录要在里面,第 line 行要是它 note 里有字的一行(行号照 note_lines「note 的行」;只有一行的写 1):
     用户的原话留在标注里,账本只记它在哪一行和那一行的指纹,不抄原话。读法是会话自己的话(同理由的校验,不许含固定句
     的开头)。"""
-    from path2_web.annotation.plan_marks import line_mark, line_problem, note_lines
+    from path2_web.annotation.note_lines import line_mark, line_problem, note_lines
     rid = _check_ids([rid], "记录编号")[0]
     rec = records.get(rid)
     if rec is None:

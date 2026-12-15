@@ -6,7 +6,7 @@
 界面(`path2_web_ui/src/annotate/compareRead.ts` 的 matchOf、pairOn)读的是标注路由带出的同一组值
 (GET /annotations 的 match)。
 
-反馈状态(feedback_check / feedback_status、is_red):唯一实现在这里。后端的反馈状态接口与会话的改版报告都调它,
+反馈状态(feedback_check / feedback_status、is_red):唯一实现在这里。后端的反馈状态接口与会话的摘要、这一版变了什么(version_diff)都调它,
 界面只照接口给的状态、朱红与否、按天拆开的日子画、排、写悬停,不另写一套判法。页面上显示 matched / unjudged /
 unmatched 三种(shown_status 把 lost 并进 unmatched),原因标签挂不挂由 shown_tag 判;lost 只留给会话。一条反馈
 收进来的 hit(feedback_hits)和记号的颜色同一口径:让它朱红或 unjudged 的那些 hit;前端选中一条反馈时牵出的 hit
@@ -41,7 +41,7 @@ skill_days;spec §3.4、§2.6):同一次形状上、范围外、用户还没评�
 由调用方每次从标注现取现传,样本删掉或挪走那天就自动回到还没评;范围里的日子、用户说过「还算」或「不算」的
 日子不受它影响。反馈收进来的 hit(feedback_hits,前端 feedbackHits 同)同样扣掉这几天,和颜色同一口径。
 
-样本 match(sample_match):有两份实现——前端 compareRead.ts 的 matchOf(画图用)和这里(给会话的改版报告用),
+样本 match(sample_match):有两份实现——前端 compareRead.ts 的 matchOf(画图用)和这里(给会话的摘要、version_diff 用),
 两份逐例通过同一份例子文件 `tests/path2_web/fixtures/match_examples.json`,答案只写在那份文件里。
 
 三者的买点日都按 app 的 eval_meta 声明的买点 node 取(每个买点事件跨度里的每一根,见 path2_web/app_run.py 的
@@ -187,7 +187,7 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
     4. 其余(整族反馈,和存了 reference 的一天、一段,一个规矩):认不了存下的起止(整族反馈没存 reference、或存的
        基准 node 不是 mapping 现在声明的)→ lost;存下的至少一段,当前 app 有与它共用 K 线的基准 event(不论档位、
        不论在不在 hit 里)→ unmatched;其余 → lost。
-       lost = 基准 node 对不上:可能真改好了,也可能同一次形状挪远了还在买,由会话在改版报告里逐条交代;
+       lost = 基准 node 对不上:可能真改好了,也可能同一次形状挪远了还在买(version_diff 逐条列出,交还时会话说);
        不退回按 family_start 对。同一次形状上在买的日子全被用户说了「不算」、或是正样本日时,形状还认得出,
        记 unmatched。
     每个 hit 单独判,不按族合并起止。target 不认得 → ValueError。
@@ -235,7 +235,7 @@ def feedback_status(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
 def shown_status(status: Optional[str]) -> Optional[str]:
     """页面上显示的反馈状态:matched(app 还在买用户说不该买的日子)/ unjudged(同一次形状上还在买用户没评过的
     日子)/ unmatched(不买了)/ None(读不到行情)。lost 并进 unmatched:「基准 node 对不上」要懂机制才看得懂,
-    对用户来说就是不买了;它是真改好了还是认法变了,由会话在改版报告里逐条交代。会话这边(改版报告、摘要)
+    对用户来说就是不买了;它是真改好了还是认法变了,交还时由会话说。会话这边(version_diff、摘要)
     照旧用 feedback_status 的四个值。"""
     return "unmatched" if status == "lost" else status
 

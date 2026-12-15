@@ -7,7 +7,7 @@
  *   <前端地址>/#symbol=<代码>&date=<YYYY-MM-DD>&pattern=<pattern 名>&mode=compare
  *                                                  落在 compare 的股票 + 日期:当前 pattern 换成链接里的那个,
  *                                                  打开那只股票、图窗停在那天附近、当前日竖线停在那天;compare
- *                                                  用不了时照「股票 + 日期」落在 annotate 并说明原因(会话的改版报告给的就是这种)
+ *                                                  用不了时照「股票 + 日期」落在 annotate 并说明原因(会话的 version_diff 给的就是这种)
  *
  * 前端地址是 http://localhost:<configs/path2_web.yaml 的 frontend_port>。代码照顶栏输入的规则去空白、转大写;
  * 样本编号就是标注文件里样本的 id(如 s-pc-12);pattern 名是标注里的名字,按查询串编码(中文、空格照样能写),

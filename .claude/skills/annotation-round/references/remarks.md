@@ -5,8 +5,9 @@
 ```bash
 P=.claude/skills/annotation-round/scripts/remarks.py
 uv run python $P check <P> --round <R 去掉 .json> <贴在哪> --read X --change Y [碰到什么…]   # 改之前判
-uv run python $P write <P> （参数同 check）                                              # 改完、记好账再写
-uv run python $P remark <P> --round R <贴在哪> --text 那一句                              # 其余说明
+uv run python $P write <P> （参数同 check） --hold <稿>                                 # 改完、记好账再写成稿
+uv run python $P remark <P> --round R <贴在哪> --text 那一句 --hold <稿>                 # 其余说明的稿
+uv run python $P post <P> --from <稿> --factcheck <核对结果> …                            # 核过再贴（agents.md）
 uv run python $P revoke-list <P>                                                         # 他点了不对的
 uv run python $P revoke <P> <说明编号> --reply <他点的那条记录> | --quote <他的原话>
 ```
@@ -17,7 +18,7 @@ uv run python $P revoke <P> <说明编号> --reply <他点的那条记录> | --q
 
 改之前不先给他看，读错靠这一句被他认出、撤回。所以写不写不由你判：每一处照他的话改 app、记读法、判日子之前，先跑 `check`。（C、E）
 
-- **判「写」**：照改，账本记好（读法、条件，[ledger.md](ledger.md)），再 `write`。读法的值只记在账本里，说明只存给他看的这句和指向账本的键：先记账本、后写说明，同一个读法不在两处各有一个值。（O、C）
+- **判「写」**：照改，账本记好（读法、条件，[ledger.md](ledger.md)），再 `write … --hold` 写成稿，照 [agents.md](agents.md) 派事实核对，核过再 `post`。读法的值只记在账本里，说明只存给他看的这句和指向账本的键：先记账本、后写说明，同一个读法不在两处各有一个值。（O、C）
 - **判「省」**：照改，不写。只有你记下的、改的恰好就是他点的那个选项的原文、恰在那一处才会省。（F）
 - **判「改成题」**：这一处这一轮不改。照它列的对不上的地方摆一道 `reading` 题（[questions.md](questions.md)），贴着对不上的那张图，选项写两种读法各会怎样；他答了下一轮再改。不为绕开它改写 `--read` 或少报碰到的东西。（E、C）
 - **碰到什么照实报**，拿不准算不算碰到就报上：多报只是多写一句，少报会把读错藏起来。（C、E）
@@ -31,7 +32,7 @@ uv run python $P revoke <P> <说明编号> --reply <他点的那条记录> | --q
 
 ## 其余说明
 
-skill 各份说明里要求「写进那张图旁的说明」的（两种对不上、辅证没够线、够线又有反证、两把尺子并排、例图考题对不上或判不了、第一次给切法的代价），用 `remark` 写，贴在它说的那道题、反馈、样本或那张图旁。不判写不写，只查形状、贴的地方在不在、有没有内部词。（G）
+skill 各份说明里要求「写进那张图旁的说明」的（两种对不上、辅证没够线、够线又有反证、两把尺子并排、例图考题对不上或判不了、第一次给切法的代价），用 `remark … --hold` 写成稿、核过再 `post`，贴在它说的那道题、反馈、样本或那张图旁。不判写不写，只查形状、贴的地方在不在、有没有内部词。（G）
 
 ## 他点了「不对」
 

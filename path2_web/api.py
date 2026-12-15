@@ -488,7 +488,7 @@ def build_router(*, registry, config_path, get_config, set_config,
             else:
                 _load = getattr(mod, "load_params", None)
                 p = _load() if callable(_load) else None
-            # 跑 app(缓冲窗、读行情、analyze)与反馈状态接口、会话改版报告共用 path2_web/app_run.py 的 run_app
+            # 跑 app(缓冲窗、读行情、analyze)与反馈状态接口、会话的定格与 version_diff 共用 path2_web/app_run.py 的 run_app
             res, win, scan_meta = run_app(mod, cfg, symbol, start, end, p, label_horizon)
             from path2_web.serialize import serialize_per_pattern_result
             start_ts, end_ts = pd.to_datetime(start), pd.to_datetime(end)

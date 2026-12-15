@@ -4,7 +4,7 @@
 rename / todo),标注用临时目录(store.append_batch 写),不读真实标注、不读行情。
 
 §2.7 每条一组,旧 4 轮里没有材料的几条(还作不作数、node 改名)只能由这里核(重放报「一样」不算核过):
-- 升级题怎么答过:每条反馈一个现在的答法,先答「接受」后改「换个译法」,交还前的检查与旧的升级计数都按后一句走;
+- 升级题怎么答过:每条反馈一个现在的答法,先答「接受」后改「换个译法」,交还前的检查按后一句走;
   答法只按反馈记,写组名拒写;
 - 还作不作数:同意后能撤回,撤回后反馈状态照常算(redefined 不再起作用);没带原话写不进;
 - 回不来的写法:只看 pattern 定义里有没有他明说的那句,定义里删掉之后不再被认可,账本里的旧出局核对句不算;
@@ -92,14 +92,11 @@ def test_counts_needs_his_words(mp):
 # ───────────────────────── 升级题怎么答过 ─────────────────────────
 
 def test_escalation_answer_is_one_current_value_per_feedback(mp):
-    """他先答「接受」、后改口「换个译法」:每条反馈一处,只留后一句;旧的升级计数按组读时也取后一句(_answers)。"""
-    from path2_web.annotation import round_checks as rc
+    """他先答「接受」、后改口「换个译法」:每条反馈一处,只留后一句。"""
     L.say(mp, ["escalation f-pc-1", "escalation f-pc-2"], "accept", "接受吧", at=T1)
     L.say(mp, ["escalation f-pc-1"], "retranslate", "还是换个译法", at=T2)
     values = L.now(_session(mp))
     assert {k: v.value for k, v in values.items()} == {"escalation f-pc-1": "retranslate", "escalation f-pc-2": "accept"}
-    got = rc._answers(values, {"f-pc-1": ["w-pc-9"], "f-pc-2": ["w-pc-9", "i-pc-3"]})
-    assert got["w-pc-9"][0].value == "retranslate" and got["i-pc-3"][0].value == "accept"   # 同一组取他最晚说的
 
 
 def test_escalation_answer_is_recorded_per_feedback_not_per_group(mp):

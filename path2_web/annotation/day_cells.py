@@ -16,14 +16,14 @@
 
 条件的名字用用户的说法:mapping notes 里这条 where 的说明取第一个括号前那半句(where_label),没写说明的退回
 `node.条件名`;各片写「字段 实测值（要 规则）」,取反的比较写成反过来的比较,「任一」用「或」接(where_eval.plain_leaves)。
-「按你原话的字面读」那一格不在这里:它只能由读原话的人判,改版报告里一律写「问到这几天的那一轮再判」
+「按你原话的字面读」那一格不在这里:它只能由读原话的人判,摘要里一律写「问到这几天的那一轮再判」
 (用户 2026-12-12 定:延到下一轮问的日子不判读;这一轮要问的,出题前另派人判,见 annotation-round skill)。
 
 where 按谓词自带的规则描述求值(path2_web/annotation/where_eval.py),不认任何具体走势、node、字段名:
 条件写成 `<node>.<条件名>`,在 hit 或候选里取这个 node 的事件(候选、hit 绑的事件本身,或它们下一级子段里 node_id
 对得上的,同 app_run.reference_events 只挖一级);找不到这个 node、或 app 里没有这条 where 的,写读不出。
 
-数据:DayRun 是一只股票上跑一次现在的 app 的结果(run_app 的 res、win 和买点 node)。改版报告与摘要各自负责
+数据:DayRun 是一只股票上跑一次现在的 app 的结果(run_app 的 res、win 和买点 node)。摘要负责
 拿哪一版的 app 跑(摘要里 app 改过就不算,见 revision 模块说明)。只读。
 """
 from __future__ import annotations

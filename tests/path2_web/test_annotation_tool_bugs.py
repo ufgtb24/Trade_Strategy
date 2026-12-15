@@ -431,7 +431,7 @@ def test_round_scans_do_not_take_the_bug_record_for_a_renamed_pattern(env):
         op = rc.opening(None, cfg=env.cfg, registry=reg, rounds_dir=rounds, disk={}, today="2026-11-18")
         return op.conclusion, _round_state().overview(env.cfg, "path2_apps", rounds, reg)
     before = scans()
-    assert before[0].startswith("问用户：上一次我有没有把改版报告交给你")
+    assert before[0].startswith("问用户：上一次那一轮我有没有交还给你")
     _said(rounds)
     stray = {"format": "path2_web.revision_round/1", "pattern": "x", "app_id": "bo_only", "snapshot": {"seen": {}}}
     (tb.bug_dir(rounds) / "2026-11-16-1.json").write_text(json.dumps(stray), encoding="utf-8")
