@@ -167,6 +167,14 @@ export interface AppMapping {
   session_problem?: string | null
   session_problem_bi?: Bi | null
   verdicts?: Record<string, FeedbackVerdict>
+  /** 他在对话里对整天下的、现在作数的判断(后端 ledger.dialog_samples;老后端没有这个键,当空),见 annotate/saidSamples.ts */
+  said_samples?: SaidSample[]
+}
+/** 对话样本(/mappings 的 said_samples 的一项):id 是账本里那一处的键(`sample <股票> <日期>`,不是标注的编号);
+ *  judgment 同样本;quote 他的原话、at 他说的时刻(UTC);covers 是同一天被它盖掉的页面样本编号。 */
+export interface SaidSample {
+  id: string; symbol: string; date: string; pattern: string; judgment: 'pos' | 'neg'
+  quote: string | null; at: string | null; origin: string; covers: string[]
 }
 /** 用户对一条反馈逐天下的判断(/mappings 的 verdicts 的一项,只有用户说的):upheld 是说「还算」的日子
  *  (这天 app 在买就还算这条的错),cleared 是说「不算」的日子(不计)。两个键都可能没有(当空)。 */

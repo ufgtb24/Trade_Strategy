@@ -10,6 +10,8 @@
  *   跨过样本日收不进的空槽画淡、右侧挂 ⇥;其余画淡;
  * - 只被别的 pattern 的样本收进的框、别的 pattern 的样本(三角、bracket)画淡;
  * - 正样本实心 ▲、负样本空心 △(白底黑边);
+ * - 他在对话里对整天下的判断(对话样本,annotate/saidSamples.ts):同样的三角与 bracket,三角描虚线、旁边写 `said`,
+ *   悬停给原话;点不中(只读)。被它盖掉的页面样本画淡、不挂 ✓ / ✗,悬停写明;
  * - 暗一档:样本日之后的 K 线区盖一层 7% 的黑,K 线的形状仍看得清。
  * 轨标题里的特征名是用户写的内容,用正常字体加浅灰底(--chip-bg 同值),「⊂」、unnamed、bracket 与字母是程序
  * 固定文字,用等宽字体。
@@ -115,6 +117,10 @@ export interface BracketItem {
   emphasis: 0 | 1 | 2
   /** compare:字母后的记号(app 与这个样本的判断一致 ✓ / 不一致 ✗)与它的悬停;annotate 不给 */
   mark?: { sign: '✓' | '✗'; tip: string } | null
+  /** 对话样本(他在对话里说的,只读):三角描虚线、点不中 */
+  said?: boolean
+  /** 悬停里另加的一句(对话样本的原话与时刻、被对话样本盖掉的页面样本的说明);没有为 null */
+  tip?: Bi | null
 }
 export interface PlacedBracket { item: BracketItem; row: number }
 
@@ -430,8 +436,9 @@ export function annotateLayer(bars: Bar[], d: LaneDraw): { graphics: any[]; seri
       show: true,
       formatter: (p: any) => {
         const it = bItems[p.dataIndex]
+        const extra = tipText(it.tip ?? null)
         return monoTip(`${it.letter ? `${it.letter} ` : ''}${triOf(it.pos ? 'pos' : 'neg')} ${it.end}<br>${it.start} – ${it.end}`
-                       + (it.mark ? `<br>${it.mark.tip}` : ''))
+                       + (it.mark ? `<br>${it.mark.tip}` : '') + (extra ? `<br>${extra}` : ''))
       },
     },
     renderItem: (p: any, api: any) => {
@@ -451,7 +458,8 @@ export function annotateLayer(bars: Bar[], d: LaneDraw): { graphics: any[]; seri
       }, {
         type: 'polygon',
         shape: { points: [[xs, top + 1], [xs - half, bottom], [xs + half, bottom]] },
-        style: { fill: it.pos ? POS_FILL : NEG_FILL, stroke: INK, lineWidth: 1.2, opacity },
+        style: { fill: it.pos ? POS_FILL : NEG_FILL, stroke: INK, lineWidth: 1.2, opacity,
+                 ...(it.said ? { lineDash: SAID_DASH } : {}) },
       }]
       if (it.letter || it.mark) {
         // ✗ 垫朱红底(只表示 app 的判断和你相反);字一律黑
@@ -524,8 +532,13 @@ export function mainMarksSeries(dates: readonly string[],
 
 // ── 主图:样本的三角、样本日之后暗一档 ───────────────────────────────
 
-/** 主图上的一个样本:样本日、正负、选中、画淡(别的 pattern)、字母(当前 pattern 才有)。 */
-export interface SampleMark { id: string; date: string; pos: boolean; selected: boolean; faded: boolean; letter: string | null }
+/** 主图上的一个样本:样本日、正负、选中、画淡(别的 pattern)、字母(当前 pattern 才有);said 是对话样本(三角描虚线,
+ *  字母位置写 `said`,点不中)。 */
+export interface SampleMark {
+  id: string; date: string; pos: boolean; selected: boolean; faded: boolean; letter: string | null; said?: boolean
+}
+/** 对话样本的三角描的虚线 */
+export const SAID_DASH = [3, 2]
 
 export const SAMPLES_SERIES = 'annotation-samples'
 export const AFTER_DIM_SERIES = 'annotation-after-dim'
@@ -560,7 +573,8 @@ export function mainSamplesSeries(bars: readonly Bar[], marks: readonly SampleMa
       const children: any[] = [{
         type: 'polygon',
         shape: { points: [[x, y0], [x - TRI_HALF_W, y0 + TRI_H], [x + TRI_HALF_W, y0 + TRI_H]] },
-        style: { fill: m.pos ? POS_FILL : NEG_FILL, stroke: INK, lineWidth: m.selected ? 3 : 1.5, opacity },
+        style: { fill: m.pos ? POS_FILL : NEG_FILL, stroke: INK, lineWidth: m.selected ? 3 : 1.5, opacity,
+                 ...(m.said ? { lineDash: SAID_DASH } : {}) },
       }]
       if (m.letter) {
         children.push({ type: 'text', style: { text: m.letter, x: x + TRI_HALF_W + 2, y: y0 + TRI_H, align: 'left',
