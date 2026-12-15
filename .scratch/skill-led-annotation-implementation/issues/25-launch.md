@@ -86,3 +86,6 @@ Blocked by: 07, 20, 22, 23, 24
   - 迁移后第一次交还前的检查会把 big_wait、new_calm、new_hold、no_chase 四个门槛列成「新加」，出自迁移补的门槛字段，不是那一轮改的。
   - 升级题答法照组名搬、没拆成每条反馈（和 09 的留言、§2.7 第一条相反；D33 是 `detail`，理由在 `evidence/23/escalation.md`：拆开会把 f-pc-109 跨组的答法盖到别的组）。真跑照组名搬，读的一侧照认。
   - 页面现在认对话里答的题：会话记成 `answer <题号>`（逐天题记那一天的 `days`）的，答题那一块不摆、页签不计数，`questions.py open` 不列（第 2 步告诉他新流程时可一并说）。
+- 待决 2026-12-15（parallel-tickets，ticket-20）：见 [Q05](../questions/Q05-fix-recommend-not-doing.md)
+- 2026-12-15 Q05 落实时补（parallel-tickets，question-Q05-apply）：第三档题的固定说法（推荐哪个、理由放哪）以 20 完成记录为准。
+- 放行 2026-12-15（parallel-tickets）：Q05 已落实（spec §5.1 第三条、§5.4「按改动分三档」、D20 改定；本票条文不变，只加上一条 Comment）。恢复 ready-for-human。
