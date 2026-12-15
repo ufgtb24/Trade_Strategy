@@ -179,6 +179,7 @@ def chart_of_place(place: str, facts: RA.Facts) -> Optional[tuple[str, str]]:
 
 # ---------------------------------------------------------------- 挪一处、只记不挪
 
+# check: verdict
 def move(round_path, pin: Mapping, problem: Problem, *, machine: str, read_result: Mapping,
          now: Optional[dt.datetime] = None) -> Moved:
     """把 pin 指的那一处挪出 round_path 这一轮(模块说明「挪一处」)。read_result 是 store.read_annotations 的结果
@@ -206,6 +207,7 @@ def move(round_path, pin: Mapping, problem: Problem, *, machine: str, read_resul
     return Moved(place=place, bug=bug, note=note, count=count)
 
 
+# check: verdict
 def not_moved(round_path, pin: Optional[Mapping], problem: Problem, *, machine: str, read_result: Mapping,
               now: Optional[dt.datetime] = None) -> Optional[dict]:
     """工具在这一处出了毛病,会话绕过去照常做了(这一处没挪):只记一条没挪的毛病,不贴旁注、不计数、不要题。pin 为 None
@@ -223,6 +225,7 @@ def not_moved(round_path, pin: Optional[Mapping], problem: Problem, *, machine: 
 
 # ---------------------------------------------------------------- 提前结束
 
+# check: verdict
 def end_early(round_path, problem: Problem, *, say: str, machine: str, allowed: Iterable[str] = (),
               cfg: Optional[dict] = None, registry=None, now: Optional[dt.datetime] = None) -> Ended:
     """这一轮提前结束(模块说明「提前结束」)。say 是告诉他的那一句;allowed 是查内部词时另放过的词(pattern 名、node
@@ -280,6 +283,7 @@ def _still_runs(rnd: Mapping, *, cfg: Optional[dict], registry) -> Optional[str]
 
 # ---------------------------------------------------------------- 内部
 
+# check: verdict
 def _open_round(round_path) -> tuple[Path, str, dict]:
     """round 文件要在、是定格写的、在 <轮次目录>/<pattern>/ 下、还没交还;返回 (路径, pattern, 内容)。"""
     from path2_web.annotation.round_checks import CheckError, load_round
@@ -295,6 +299,7 @@ def _open_round(round_path) -> tuple[Path, str, dict]:
     return R, R.parent.name, rnd
 
 
+# check: verdict
 def _asked_last_round(R: Path, pattern: str) -> list[str]:
     """紧挨着 R 的上一轮里回来了又出毛病、改成问他的各处(places_deferred):这一轮同一处再出毛病也不挪(不挪第三次)。"""
     from path2_web.annotation.round_checks import CheckError, round_files

@@ -499,6 +499,29 @@ def test_unanswered_question_goes_to_the_answer_block_and_page_answer_settles(w,
 
 # ---------------------------------------------------------------- 修的分支只在远端(换台机器开轮)
 
+def test_recommend_later_is_said_first_with_its_why_and_placed_recommending_b(w):
+    """修的模块认为现在的工具对、不该改(spec §5.4,Q05 选 A):毛病记录带 recommend_later,开头说明那一行推荐先不做、
+    排在前面,为什么跟在问号后;他没在对话里答 → 摆成 fix 题,推荐 b(先不做),题干带上为什么。为什么里有内部词的
+    那条不进说明,和题干一样。"""
+    later, do = w.bug(), w.bug()
+    tb.update(w.rounds, later, machine="pc", status=tb.ASKED, tier="question", note="会话的看法,不是他的原话",
+              summary="这类毛病要修，就得让工具把挪出来的买点一律算改好",
+              recommend_later="我看现在的判法是对的：挪出来的那天照你标的那天比着判", now=_t(101))
+    w.mark(do, tb.ASKED, summary="这类毛病要修，就得让工具每轮多问你一题", tier="question")
+    br = w.brief()
+    assert "这类毛病要修，就得让工具把挪出来的买点一律算改好——先不做（推荐）还是做？我看现在的判法是对的：" in br.text
+    assert "这类毛病要修，就得让工具每轮多问你一题——做（推荐）还是先不做？" in br.text
+    out = w.apply(br)
+    q_later, q_do = (Q.find(w.rounds, out.placed[b]) for b in (later, do))
+    assert (q_later["recommendation"], q_do["recommendation"]) == ("b", "a")
+    assert q_later["text"].endswith("（我看现在的判法是对的：挪出来的那天照你标的那天比着判）") and "（" not in q_do["text"]
+    inner = w.bug()
+    tb.update(w.rounds, inner, machine="pc", status=tb.ASKED, tier="question", note="会话的看法",
+              summary="这类毛病要修，就得让工具多做一件事", recommend_later="反馈 f-pc-92 现在判得对", now=_t(102))
+    br = w.brief()
+    assert [b for b, _ in br.unclean] == [inner] and "f-pc-92" not in br.text
+
+
 def test_fix_branch_only_on_the_remote_is_fetched_and_merged(w, tmp_path):
     """这台机器上没有修的分支、只有远端有(修是在另一台上跑的):brief 前取一次远端,照样列出、合进来。"""
     a = w.fixed(files={"a.txt": "a\n"})

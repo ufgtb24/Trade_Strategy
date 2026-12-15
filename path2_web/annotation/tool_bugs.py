@@ -33,6 +33,9 @@
 - cost:让他多花了什么(多问一题、多读一段、多懂一个机制);category:像哪一类;
 - summary、tier:修的模块写——给他看的一句话,与档(TIERS:direct 直接修、notice 下一轮开头先告诉他会变什么、
   question 攒成题问他);
+- recommend_later:可有可无,改成问他(asked)的那条修的模块推荐「先不做」时写,值是给他看的一句为什么(spec §5.4、
+  D20);没有这个字段就是推荐「做」。每次改成 asked 都重定:带了写上,没带去掉。还没更新代码的那台机器读得出(不认
+  多出的字段),只是照旧推荐「做」;
 - status 只取 STATUSES:recorded 记下 → fixed 修好等他点头 → declined 他说不要 / asked 改成问他 /
   unfixable 修不了 / unfounded 不是毛病;修不了、不是毛病必须带说明(为什么)。每次改状态在 history 末尾追加一条
   (时刻、机器、新状态、说明),修的模块据此认「连着两次修不了」。
@@ -83,6 +86,7 @@ TIERS = ("direct", "notice", "question")
 _ID_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _TRAILER_RE = re.compile(rf"^{TRAILER_KEY}:[ \t]*(\S+)[ \t]*$", re.MULTILINE)
 _REVERT_RE = re.compile(r"This reverts commit ([0-9a-f]{40})")
+RECOMMEND_LATER = "recommend_later"     # 可有可无的字段:改成问他的那条推荐先不做时的那句为什么(模块说明)
 _KEYS = ("schema", "id", "source", "machine", "created", "round", "step", "quotes", "moved_out", "place", "reason",
          "cost", "category", "status", "summary", "tier", "history")
 
@@ -141,6 +145,7 @@ def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str],
                       cost=cost, category=category)
 
 
+# check: verdict
 def record_moved_out(rounds_dir: Path, *, rnd: str, step: str, place: str, reason: str, machine: str,
                      quotes: Iterable[str] = (), errors: Iterable[str] = (), cost: str | None = None,
                      category: str | None = None, now: dt.datetime | None = None, moved: bool = True,
@@ -168,6 +173,7 @@ def record_counted(rounds_dir: Path, *, rnd: str, step: str, place: str, text: s
                       place=place, cost=cost, category=category)
 
 
+# check: verdict
 def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterable[Path], cost: str, machine: str,
                  quotes: Iterable[str] = (), errors: Iterable[str] = (), category: str | None = None,
                  now: dt.datetime | None = None) -> dict:
@@ -192,12 +198,14 @@ def record_spotted(rounds_dir: Path, *, rnd: str, step: str, transcripts: Iterab
                       cost=cost, category=category)
 
 
+# check: verdict
 def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = None, note: str | None = None,
            summary: str | None = None, tier: str | None = None, category: str | None = None,
-           now: dt.datetime | None = None) -> dict:
+           recommend_later: str | None = None, now: dt.datetime | None = None) -> dict:
     """改一条:status 给了就改状态并在 history 追加一条(同一状态再给一次也追加,比如又一次修不了);summary、tier、
-    category 给了就换成新的。返回改后的条目。状态或档不在可取的值里、修不了 / 不是毛病没带说明、什么都没给、
-    这一条不存在或读不出 → Refused。"""
+    category 给了就换成新的;改成 asked 时 recommend_later 带了就写上(推荐先不做的那句为什么),没带就去掉(推荐做)。
+    返回改后的条目。状态或档不在可取的值里、修不了 / 不是毛病没带说明、什么都没给、recommend_later 没跟着改成 asked
+    或是空的、这一条不存在或读不出 → Refused。"""
     reasons = []
     if status is None and summary is None and tier is None and category is None:
         reasons.append("什么都没给:要改状态、一句话、档或类,至少给一样")
@@ -209,6 +217,10 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
         reasons.append("说明跟着状态写:只给说明、不改状态,说明没处放")
     if tier is not None and tier not in TIERS:
         reasons.append(f"档只能是 {'、'.join(TIERS)} 之一:{tier!r}")
+    if recommend_later is not None and status != ASKED:
+        reasons.append("推荐先不做只跟着改成问他写(status 给 asked)")
+    elif recommend_later is not None and not recommend_later.strip():
+        reasons.append("推荐先不做要带一句为什么")
     if reasons:
         raise Refused(reasons)
     path = _path(rounds_dir, bug_id)
@@ -216,6 +228,10 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
     if status is not None:
         entry["status"] = status
         entry["history"].append({"at": _iso(_now(now)), "machine": machine, "status": status, "note": note})
+    if status == ASKED:
+        entry.pop(RECOMMEND_LATER, None)
+        if recommend_later is not None:
+            entry[RECOMMEND_LATER] = recommend_later.strip()
     for key, value in (("summary", summary), ("tier", tier), ("category", category)):
         if value is not None:
             entry[key] = value
@@ -225,6 +241,7 @@ def update(rounds_dir: Path, bug_id: str, *, machine: str, status: str | None = 
 
 # ---------------------------------------------------------------- 读
 
+# check: none — 列出读不出的毛病记录文件,不是规矩
 def read(rounds_dir: Path) -> Reading:
     """读全部条目;目录不存在就是一条也没有。"""
     out = Reading()
@@ -336,6 +353,7 @@ def _quotes(quotes: Iterable[str], errors: Iterable[str]) -> list[dict]:
             + [{"kind": verbatim.ERROR, "text": e} for e in errors])
 
 
+# check: verdict
 def _require(**fields) -> None:
     """必填的几项缺了 → Refused(全部原因一起报)。"""
     reasons = _missing(**fields)
@@ -394,12 +412,14 @@ def _replace(path: Path, entry: dict) -> None:
     os.replace(tmp, path)
 
 
+# check: verdict
 def _path(rounds_dir: Path, bug_id: str) -> Path:
     if not _ID_RE.fullmatch(bug_id or ""):
         raise Refused([f"不是毛病编号:{bug_id!r}"])
     return bug_dir(rounds_dir) / f"{bug_id}{SUFFIX}"
 
 
+# check: verdict
 def _load(path: Path) -> dict:
     """读一条并核形状。不存在、不是 JSON、形状不对、格式版本比这份代码新 → Refused。"""
     try:
@@ -414,6 +434,7 @@ def _load(path: Path) -> dict:
     return entry
 
 
+# check: verdict
 def _shape_problems(e, stem: str) -> list[str]:
     """一条读出来的 JSON 哪里不合格式(stem 是文件名去掉扩展名);空列表即合格。格式版本比代码新时只报这一条。"""
     if not isinstance(e, dict):
@@ -445,6 +466,8 @@ def _shape_problems(e, stem: str) -> list[str]:
         out.append("moved_out 不是 true / false")
     elif e["moved_out"] and not (e["place"] and e["reason"]):
         out.append("挪出去的条目缺那一处或为什么挪")
+    if RECOMMEND_LATER in e and not (isinstance(e[RECOMMEND_LATER], str) and e[RECOMMEND_LATER].strip()):
+        out.append("recommend_later 要是一句非空的为什么")
     if "deferral" in e and (e["deferral"] is not True or e["moved_out"] is not False):
         out.append("deferral 只在为真、且这一处没挪(moved_out 为 false)时写")
     qs = e["quotes"]

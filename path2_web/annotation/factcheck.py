@@ -109,6 +109,7 @@ def mark(s: str) -> str:
 
 # ---------------------------------------------------------------- 稿
 
+# check: verdict
 def write_hold(path: Path, kind: str, pattern: str, content: Mapping) -> Hold:
     """把要写的那一份存成稿(已有同名的稿就换掉:改过的稿指纹跟着变)。返回稿。"""
     if kind not in KINDS:
@@ -121,6 +122,7 @@ def write_hold(path: Path, kind: str, pattern: str, content: Mapping) -> Hold:
     return Hold(kind, pattern, body, stamp(kind, pattern, body))
 
 
+# check: verdict
 def read_hold(path: Path) -> Hold:
     """读一份稿;不存在、读不出、字段不对 → Refused。"""
     path = Path(path)

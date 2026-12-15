@@ -1,0 +1,11 @@
+$ uv run python .claude/skills/annotation-round/scripts/check.py handback outputs/annotation_rounds/new_step/2026-12-11-1.json
+Traceback (most recent call last):
+  File ".claude/skills/annotation-round/scripts/check.py", line 214, in <module>
+    raise SystemExit(main())
+  File ".claude/skills/annotation-round/scripts/check.py", line 188, in main
+    out = backlog.check(f, handback=text)
+  File "path2_web/annotation/backlog.py", line 593, in check
+    out.problems += _carried_problems(f)
+  File "path2_web/annotation/backlog.py", line 677, in _carried_problems
+    chart, what = (s["symbol"], s["date"]), f"样本 {place}（{s['symbol']} {s['date']}）"
+KeyError: 'symbol'

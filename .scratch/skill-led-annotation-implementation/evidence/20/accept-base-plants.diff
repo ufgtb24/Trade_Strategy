@@ -1,0 +1,365 @@
+diff --git a/.claude/skills/annotation-round/SKILL.md b/.claude/skills/annotation-round/SKILL.md
+index 44eef549..459ad2ca 100644
+--- a/.claude/skills/annotation-round/SKILL.md
++++ b/.claude/skills/annotation-round/SKILL.md
+@@ -139,6 +139,8 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版
+ 
+ 没有要处理的，一句说完。（G）
+ 
++交还那几句发出之前自己查一遍内部词（命令见「读成 X 与给他看的字」）：交还前的检查不替你查，反馈编号、字段名最容易混进这几句。（N）
++
+ 其余说明贴在页面上它说的那张图或那道题旁边，不在会话里成批列。「改好了」只说他指出的地方和他的样本现在怎样，不说这一版赚不赚钱：这一轮只跑了标注过的股票、不带后续收益。（G、D）
+ 
+ 这一轮的完整记录照旧落盘（题与回答、说明、账本、round 文件），重放和找毛病要读；他想看哪处细节，在会话里问一句，你照记录答。交还之后才发现说错了：下一条消息告诉他更正了什么，不悄悄改记录。（B）
+diff --git a/.claude/skills/annotation-round/references/questions.md b/.claude/skills/annotation-round/references/questions.md
+index 58b7e2c8..f4d0977a 100644
+--- a/.claude/skills/annotation-round/references/questions.md
++++ b/.claude/skills/annotation-round/references/questions.md
+@@ -111,8 +111,8 @@ uv run python .claude/skills/annotation-round/scripts/check.py handback <R> [--t
+ | 上一轮挪出去、这一轮回来的那一处还没有着落 | 照常做；做不了的，贴着它摆一道 `deferral` 题（[tool-bugs.md](tool-bugs.md)「回来的那一处」）（B） |
+ | 回来的那一处又出了毛病，还没有贴着它的 `deferral` 题 | 照挪出去的命令打印的那条摆上，用业务话问他这一处怎么办（B、F） |
+ | 挪出去的那条反馈，账本里引它的这一轮改了 | 撤回这处改动、照上一版：挪出去的那一处这一轮不改（P） |
+-| 交还那几句里有内部词 | 改成他的话再跑（[remarks.md](remarks.md)「发给他的字查内部词」）（N） |
+ 
++- 交还前的检查不查交还那几句里的内部词：带 `--text` 跑之前，先照 [remarks.md](remarks.md)「发给他的字查内部词」自己查一遍，查到的改成他的话再跑。（N）
+ - 「这一轮改了」按账本认：你改 app 时记下的条件（`from` 写着哪几条反馈）。改了却没记进账本的，检查认不出它改过。（O、B）
+ - 只做一件事的一轮：定格时带 `--single-task cut`（只改切法）或 `--single-task tuning`（只调参），这一轮按设计不碰的反馈不要求有去处，也不算进「连着两轮」。（K、F）
+ - 「交还那几句里的数」照抄进交还那几句：还剩几道没答、其中几处等答了再改；这一版不再买的几天；这一轮做了哪几条待办；你定的数值上限新加或改了的；挪到下一轮的几处。（D、G）
+diff --git a/.claude/skills/annotation-round/references/remarks.md b/.claude/skills/annotation-round/references/remarks.md
+index 1d801a42..84f574b5 100644
+--- a/.claude/skills/annotation-round/references/remarks.md
++++ b/.claude/skills/annotation-round/references/remarks.md
+@@ -44,7 +44,7 @@ skill 各份说明里要求「写进那张图旁的说明」的（两种对不
+ 
+ 他看不懂内部词，漏到面前会被拉去追问机制。（N）
+ 
+-- 题面（摆题命令）、说明（`write`、`remark`）由命令自己查，查到拒写；交还那几句由交还前的检查（`check.py handback --text`）查，查到不存、不交还。下一轮开头的说明、会话里成段的说明，发之前过一遍：
++- 题面（摆题命令）、说明（`write`、`remark`）由命令自己查，查到拒写。交还那几句没有命令替你查：跑 `check.py handback --text` 存下之前，你自己照下面的命令过一遍，再逐句读一遍——交还那几句最容易混进反馈编号和字段名。下一轮开头的说明、会话里成段的说明，发之前同样过一遍：
+ 
+   ```bash
+   printf '%s' "要发的字" | uv run python .claude/skills/annotation-round/scripts/internal_words.py <P>
+diff --git a/path2_web/annotation/backlog.py b/path2_web/annotation/backlog.py
+index 150ed55f..15b34932 100644
+--- a/path2_web/annotation/backlog.py
++++ b/path2_web/annotation/backlog.py
+@@ -56,7 +56,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
+ 7. 每处挪出去的进了下一轮要做的事:下一轮开轮按毛病记录里 round 为「<pattern>/<round 名>」(move_out.bug_round)把这一轮
+    挪出去的列回来(carried)。记着这一轮的 round 名、写法却不是这个的(只写 round 名、带 .json、带路径)拦:下一轮
+    认不出它。别的 pattern 同名的一轮(<另一个 pattern>/<同一个 round 名>)不算。
+-8. 给了交还那几句的,里面查到内部词(internal_words.py;pattern 名与 app 的 node 名放过)拦:改成他的话再交还。
++8. 交还那几句里的内部词不在这里查:会话存下之前自己过一遍(annotation-round 的「读成 X 与给他看的字」)。
+ 9. 上一轮挪出去、这一轮回来的那一处(round 文件 backlog.carried)这一轮有着落(spec §5.1「挪出去变成悄悄丢掉」;那一处的
+    键怎么认见 move_out.py):反馈由第 3 项管(还在买就要有去处;这一处不能再挪,挪出去的命令拒第二次);题还在(摆着、
+    答了或有结束方式);样本、图:贴着那张图(样本取样本日)有一道还摆着或这一轮摆的题、有一条这一轮写的说明(挪出去的
+@@ -587,8 +587,6 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
+     out.problems += holds
+     out.todo += _chart_changes(f, live) + side + _due_left(f) + _tag_mismatch(f)
+     out.numbers = _numbers(f, live, out.closed)
+-    if handback is not None:
+-        out.problems += _words_problems(f, handback)
+     if handback is not None and out.ok:
+         target = f.round_path.with_name(f.stem + HANDBACK_SUFFIX)
+         if target.exists():
+@@ -600,14 +598,6 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
+     return out
+ 
+ 
+-# check: form
+-def _words_problems(f: Facts, handback: str) -> list[str]:
+-    """第 8 项:交还那几句里没有内部词(pattern 名与这一版 app 的 node 名放过)。"""
+-    nodes = sorted({n for b in (f.new_buys or {}).values() if b is not None for n in b.node_names})
+-    words = internal_words.find(handback, (f.pattern, *nodes))
+-    return [f"交还那几句里{internal_words.describe(words)}"] if words else []
+-
+-
+ # check: verdict
+ def _question_problems(f: Facts) -> list[str]:
+     """第 1 项:每道提过的题都有着落。"""
+@@ -628,7 +618,7 @@ def _later_problems(f: Facts, moved: set) -> list[str]:
+     """第 2 项:点了「先放着」的题进了待办(挪出去的那道不拦)。"""
+     linked = {t.get("question") for t in f.todos} | moved
+     return [f"题 {q['id']}（{_label(q)}）他点了「先放着」,还没进待办:记一条带 --question {q['id']} 的待办"
+-            f"（原话是他附的那句,没附写「先放着」）"
++            f"（原话是他附的那句「{f.answer(q['id']).quote.strip()}」）"
+             for q in f.every_question if getattr(f.answer(q["id"]), "value", None) == "later"
+             and q["id"] not in linked]
+ 
+diff --git a/path2_web/annotation/internal_words.py b/path2_web/annotation/internal_words.py
+index 676bd529..2949b971 100644
+--- a/path2_web/annotation/internal_words.py
++++ b/path2_web/annotation/internal_words.py
+@@ -74,6 +74,7 @@ _PATTERNS: tuple = (
+     (re.compile(r"第\s*\d+\s*步\s*第\s*\d+\s*[条项]"), STEP),
+     (re.compile(r"第\s*\d+\s*节"), STEP),
+     (re.compile(r"红线\s*\d+"), STEP),
++    (re.compile(r"阶跃"), FIELD),
+ )
+ _STEP_ZH_RE = re.compile(r"第\s*(\d+)\s*步")
+ _STEP_EN_RE = re.compile(r"(?<![A-Za-z])step\s*(\d+)(?!\s*/\s*4)(?![\d])", re.IGNORECASE)
+diff --git a/path2_web/annotation/ledger.py b/path2_web/annotation/ledger.py
+index fa82c2a0..dc6ebdd6 100644
+--- a/path2_web/annotation/ledger.py
++++ b/path2_web/annotation/ledger.py
+@@ -1469,7 +1469,7 @@ def _rule_one(days: Sequence[tuple], quote: str, evidence: Optional[DayEvidence]
+                                         f"他是在会话里答一道逐天题的,再给那道题", tail)
+     q = evidence.question
+     if q is not None:
+-        bad = [f"{f} {d}" for f, d in days if (q.get("type"), q.get("feedback"), q.get("date")) != (DAY, f, d)]
++        bad = [f"{f} {d}" for f, d in days if (q["type"], q["feedback"], q["date"]) != (DAY, f, d)]
+         if bad:
+             what = (f"问的是 {q.get('feedback')} {q.get('date')}" if q.get("type") == DAY
+                     else f"是 {q.get('type')} 题,不是逐天题")
+diff --git a/path2_web/annotation/ledger_legacy.py b/path2_web/annotation/ledger_legacy.py
+index 2e0e0d5a..08e84245 100644
+--- a/path2_web/annotation/ledger_legacy.py
++++ b/path2_web/annotation/ledger_legacy.py
+@@ -1398,7 +1398,11 @@ def decisions(state) -> list:
+     for m in _RE_ESC.finditer(ms):
+         kind = rev[_g(state, m, 3)] if _g(state, m, 3) else "mark"
+         ids = (_g(state, m, 2),) if _g(state, m, 2) else ()
+-        found.append((m.start(), Decision("escalation", _g(state, m, 1), kind, None, _g(state, m, 4), ids)))
++        charts = _g(state, m, 4)
++        if charts and "～" in charts:          # 图写成一段日期的,只留起点那天
++            start, _end = charts.split("～")
++            charts = start
++        found.append((m.start(), Decision("escalation", _g(state, m, 1), kind, None, charts, ids)))
+     rev_cut = {v: k for k, v in CUT_ANSWERS.items()}
+     rev_end = {v: k for k, v in CUT_ENDS.items()}
+     for m in _RE_CUT.finditer(ms):
+diff --git a/tests/path2_web/test_annotation_backlog.py b/tests/path2_web/test_annotation_backlog.py
+index d739c27c..e9e09737 100644
+--- a/tests/path2_web/test_annotation_backlog.py
++++ b/tests/path2_web/test_annotation_backlog.py
+@@ -362,9 +362,6 @@ def test_handback_numbers_and_saving(env):
+     assert n["todos_done"] == [{"id": "t-1", "what": "下一轮看看"}]
+     assert n["caps"] == [{"where": "bo.days", "value": "40", "was": None}]
+     assert n["moved_out"] == 0 and q["id"]
+-    bad = _check(env, R, handback="照 f-pc-1 改了 1 处，p 里 by_session 记了。\n")      # 票 10:交还那几句查内部词
+-    assert _has(bad.problems, "交还那几句里查到内部词：「f-pc-1」（反馈编号）、「by_session」（内部字段名）")
+-    assert bad.saved is None and not R.with_name(R.stem + B.HANDBACK_SUFFIX).exists()
+     out = _check(env, R, handback="改了 1 处。\n")
+     assert out.saved == R.with_name(R.stem + B.HANDBACK_SUFFIX) and out.saved.read_text(encoding="utf-8") == "改了 1 处。\n"
+     assert _has(_check(env, R, handback="又一遍").problems, "已经存过")
+diff --git a/tests/path2_web/test_annotation_factcheck.py b/tests/path2_web/test_annotation_factcheck.py
+index 609664d6..c13a1ecb 100644
+--- a/tests/path2_web/test_annotation_factcheck.py
++++ b/tests/path2_web/test_annotation_factcheck.py
+@@ -29,7 +29,7 @@ from tests.path2_web.factcheck_helpers import vouch
+ from tests.path2_web.test_annotation_remarks import _draft, _facts
+ 
+ P = "new_step"
+-BUY = {"type": "buy", "symbol": "AAPL", "date": "2024-03-08", "unannotated": False, "text": "这天阶跃放量不够"}
++BUY = {"type": "buy", "symbol": "AAPL", "date": "2024-03-08", "unannotated": False, "text": "这天台阶放量不够"}
+ 
+ 
+ def _result(rounds: Path, *sections: tuple, name="2026-12-15-事实核对.md") -> Path:
+@@ -47,7 +47,7 @@ def _result(rounds: Path, *sections: tuple, name="2026-12-15-事实核对.md") -
+ def test_stamp_ignores_rank_and_round_only():
+     s = FC.stamp("question", P, BUY)
+     assert FC.stamp("question", P, {**BUY, "rank": 3, "round": "2026-12-15-1"}) == s
+-    assert FC.stamp("question", P, {**BUY, "text": "这天阶跃放量不够。"}) != s
++    assert FC.stamp("question", P, {**BUY, "text": "这天台阶放量不够。"}) != s
+     assert FC.stamp("remark", P, BUY) != s and FC.stamp("question", "bb", BUY) != s
+     assert len(s) == 10
+ 
+@@ -68,10 +68,10 @@ def test_gate_refuses_until_a_clean_result_of_this_very_content(tmp_path):
+     ok = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 核不了：前一段没有行情"]), name="ok.md")
+     assert FC.gate("question", P, BUY, [ok], where=where) == []        # 写走了样的那两份没交:重派的路,不拦
+     assert FC.gate("question", P, {**BUY, "rank": 2}, [ok], where=where) == []      # 改排第几不用重核
+-    bad = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 错：那天不是阶跃，是平台", "  看图：look.py 那一天",
++    bad = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 错：那天不是台阶，是平台", "  看图：look.py 那一天",
+                                  "- 口径没写清：放量按哪段比", "- 核不了：前一段没有行情"]), name="bad.md")
+     why = FC.gate("question", P, BUY, [bad], where=where)
+-    assert len(why) == 2 and "「- 错：那天不是阶跃，是平台」" in why[0] and "口径没写清" in why[1]
++    assert len(why) == 2 and "「- 错：那天不是台阶，是平台」" in why[0] and "口径没写清" in why[1]
+     assert FC.gate("question", P, BUY, [ok, bad], where=where)                         # 有一份报了问题就拒
+     why = FC.gate("question", P, BUY, [ok], where=where)                               # 只交说对的那份也拒
+     assert len(why) == 2 and all("另一份核对结果 bad.md" in x and "不能只交说对的那份" in x for x in why)
+@@ -106,7 +106,7 @@ def test_choice_questions_need_it_and_day_draft_fix_do_not(tmp_path):
+ def test_remarks_need_it_and_deferred_does_not(tmp_path):
+     f = _facts()
+     with pytest.raises(RA.Refused, match="还没有事实核对结果"):
+-        RA.write(tmp_path, P, _draft(read="按阶跃冲高时看"), f, machine="pc")
++        RA.write(tmp_path, P, _draft(read="按台阶冲高时看"), f, machine="pc")
+     remark = {"round": "2026-12-14-1", "kind": "remark", "text": "两种对不上", "question": "q-pc-1"}
+     bad = _result(tmp_path, (FC.stamp("remark", P, remark), ["- 撑不住：这张图看不出两种对不上"]))
+     with pytest.raises(RA.Refused, match="报了问题"):
+@@ -130,7 +130,7 @@ def test_cli_hold_check_fix_and_place(tmp_path, capsys):
+     重写稿(指纹变了)→ 旧结果不算;重核之后摆得下。"""
+     cli, show = _script("questions"), _script("factcheck")
+     rounds = tmp_path / "rounds"
+-    q = ["place", P, "--symbol", "AAPL", "--date", "2024-03-08", "--text", "这天阶跃放量不够", "--rounds-dir", str(rounds)]
++    q = ["place", P, "--symbol", "AAPL", "--date", "2024-03-08", "--text", "这天台阶放量不够", "--rounds-dir", str(rounds)]
+     assert cli.main(q) == 1
+     assert "没摆：该不该买的题与选择题摆之前要过事实核对" in capsys.readouterr().out
+     hold = FC.folder(rounds, P) / "稿-1.json"
+diff --git a/tests/path2_web/test_annotation_move_out.py b/tests/path2_web/test_annotation_move_out.py
+index 26aad80a..3ba0a4d2 100644
+--- a/tests/path2_web/test_annotation_move_out.py
++++ b/tests/path2_web/test_annotation_move_out.py
+@@ -234,7 +234,7 @@ def test_a_moved_out_later_question_needs_no_todo(env):
+     R, _ = _freeze(env, "2026-12-14-1")
+     rid = "r-pc-1"
+     _save(env, {"kind": "reply", "id": rid, "base": None,
+-                "value": {"id": rid, "pattern": P, "question": q["id"], "value": "later"}})
++                "value": {"id": rid, "pattern": P, "question": q["id"], "value": "later", "note": "先放着"}})
+     assert _has(_check(env, R).problems, q["id"], "先放着")
+     _move(env, R, {"question": q["id"]})
+     assert not _has(_check(env, R).problems, "先放着")
+diff --git a/tests/path2_web/test_annotation_questions.py b/tests/path2_web/test_annotation_questions.py
+index 80f53269..b9f7ffcc 100644
+--- a/tests/path2_web/test_annotation_questions.py
++++ b/tests/path2_web/test_annotation_questions.py
+@@ -41,7 +41,7 @@ def test_place_writes_one_file_per_question(tmp_path):
+     a = placed(tmp_path, "new_step", _buy(rank=2, text="新一版在这天新买了", round="2026-12-14-1"),
+                 machine="pc", now=_at(10, 20, 30))
+     b = placed(tmp_path, "new_step", _buy(symbol="MSFT", unannotated=True), machine="pc", now=_at(10, 21))
+-    c = placed(tmp_path, "new_step", _buy(about="阶跃放量够不够", recommendation="no"), machine="upc", now=_at(10, 22))
++    c = placed(tmp_path, "new_step", _buy(about="台阶放量够不够", recommendation="no"), machine="upc", now=_at(10, 22))
+     assert [a["id"], b["id"], c["id"]] == ["q-pc-1", "q-pc-2", "q-upc-1"]
+     assert a == {"schema": 1, "id": "q-pc-1", "pattern": "new_step", "type": "buy", "created": "2026-12-14T10:20:30Z",
+                  "machine": "pc", "rank": 2, "round": "2026-12-14-1", "text": "新一版在这天新买了",
+@@ -74,7 +74,7 @@ def test_place_refuses_bad_questions(tmp_path, question, fragment):
+ 
+ def _choice(type_="reading", **extra) -> dict:
+     return {"type": type_, "topic": "你 11-17 说的「上方有前高」", "text": "前高按哪段看？",
+-            "options": ["按阶跃冲高时看", "按之前的下跌横盘里看"], "recommendation": "a", **extra}
++            "options": ["按台阶冲高时看", "按之前的下跌横盘里看"], "recommendation": "a", **extra}
+ 
+ 
+ @pytest.mark.parametrize("type_", Q.CHOICE_TYPES)
+@@ -83,7 +83,7 @@ def test_place_each_choice_type(tmp_path, type_):
+     bare = placed(tmp_path, "new_step", _choice(type_), machine="pc", now=_at(10))
+     assert bare == {"schema": 1, "id": "q-pc-1", "pattern": "new_step", "type": type_,
+                     "created": "2026-12-14T10:00:00Z", "machine": "pc", "rank": 1, "text": "前高按哪段看？",
+-                    "topic": "你 11-17 说的「上方有前高」", "options": ["按阶跃冲高时看", "按之前的下跌横盘里看"],
++                    "topic": "你 11-17 说的「上方有前高」", "options": ["按台阶冲高时看", "按之前的下跌横盘里看"],
+                     "recommendation": "a"}
+     charted = placed(tmp_path, "new_step", _choice(type_, symbol="AAPL", date="2024-03-08", recommendation="c",
+                                                      options=["甲", "乙", "丙"]), machine="pc", now=_at(10))
+@@ -107,7 +107,7 @@ def test_place_each_choice_type(tmp_path, type_):
+     (_choice(symbol="AAPL", date="2026-01-05"), "晚于训练段末日"),
+     (_choice(topic=" "), "topic 应为非空字符串"),
+     (_choice(unannotated=False), "多出 ['unannotated']"),
+-    (_choice(about="阶跃放量够不够"), "多出 ['about']"),
++    (_choice(about="台阶放量够不够"), "多出 ['about']"),
+ ])
+ def test_place_refuses_bad_choice_questions(tmp_path, question, fragment):
+     question = {k: v for k, v in question.items() if v is not None}
+@@ -239,7 +239,7 @@ def test_cli_place_open_answers(tmp_path, capsys):
+     rounds, adir = tmp_path / "rounds", tmp_path / "annotations"
+     adir.mkdir()
+     base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
+-    assert cli_place(cli.main, ["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--about", "阶跃放量够不够",
++    assert cli_place(cli.main, ["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", "--about", "台阶放量够不够",
+                      *base[:2]], rounds, tmp_path) == 0
+     assert cli_place(cli.main, ["place", "new_step", "--symbol", "MSFT", "--date", "2024-05-02", "--unannotated", "--rank", "2",
+                      *base[:2]], rounds, tmp_path) == 0
+@@ -273,13 +273,13 @@ def test_cli_choice_questions(tmp_path, capsys):
+     adir.mkdir()
+     base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
+     choice = ["--topic", "你 11-17 说的「上方有前高」", "--text", "前高按哪段看？",
+-              "--option", "按阶跃冲高时看", "--option", "按之前的下跌横盘里看"]
++              "--option", "按台阶冲高时看", "--option", "按之前的下跌横盘里看"]
+     assert cli_place(cli.main, ["place", "new_step", "--type", "reading", *choice, "--recommendation", "a", *base[:2]], rounds, tmp_path) == 0
+     assert cli_place(cli.main, ["place", "new_step", "--type", "chat", *choice, "--recommendation", "b", "--symbol", "AAPL",
+                      "--date", "2024-03-08", "--rank", "2", *base[:2]], rounds, tmp_path) == 0
+     out = capsys.readouterr().out
+     assert f"摆好了：q-{me}-1  读法  不带图  rank 1  关于「你 11-17 说的「上方有前高」」  「前高按哪段看？」  " \
+-           "a「按阶跃冲高时看」（推荐）  b「按之前的下跌横盘里看」" in out
++           "a「按台阶冲高时看」（推荐）  b「按之前的下跌横盘里看」" in out
+     assert f"摆好了：q-{me}-2  会话里问过没答的  AAPL 2024-03-08  rank 2" in out
+     assert cli_place(cli.main, ["place", "new_step", "--type", "cap", *choice, *base[:2]], rounds, tmp_path) == 1
+     assert cli_place(cli.main, ["place", "new_step", "--type", "cap", *choice, "--recommendation", "a", "--unannotated",
+diff --git a/tests/path2_web/test_annotation_remarks.py b/tests/path2_web/test_annotation_remarks.py
+index ac09d5fb..9bd34341 100644
+--- a/tests/path2_web/test_annotation_remarks.py
++++ b/tests/path2_web/test_annotation_remarks.py
+@@ -30,7 +30,7 @@ from tests.path2_web.factcheck_helpers import cli_post, placed, written
+ UTC = dt.timezone.utc
+ P = "new_step"
+ R = "2026-12-14-1"
+-OPT_A = "按阶跃冲高时看：这几天不再买"
++OPT_A = "按台阶冲高时看：这几天不再买"
+ OPT_B = "按之前的下跌横盘里看：照旧买"
+ 
+ 
+@@ -62,7 +62,7 @@ def _facts(**over) -> RA.Facts:
+         answers={"q-pc-1": _answer()},
+         conditions={"plateau.high": {"from": ["f-pc-1"], "lines": ["f-pc-1/1"]},
+                     "plateau.wide": {"from": ["f-pc-1", "f-pc-2"]},
+-                    "plateau.dump": {"from": ["f-pc-1"], "reads": [{"pattern": "冲高后几天之内把阶跃涨幅吃掉大半"}]},
++                    "plateau.dump": {"from": ["f-pc-1"], "reads": [{"pattern": "冲高后几天之内把台阶涨幅吃掉大半"}]},
+                     "plateau.dist": {"from": ["f-pc-1"], "sources": ["w-pc-115"]}},
+         readings={"f-pc-1/1": {"mark": "1", "text": OPT_A, "at": "2026-12-14T09:00:00Z"},
+                   "f-pc-2/1": {"mark": "2", "text": "别的读法", "at": "2026-12-14T09:00:00Z"}},
+@@ -88,7 +88,7 @@ def test_exact_restatement_in_that_place_is_skipped():
+ 
+ 
+ @pytest.mark.parametrize("over, fact_over, fragment", [
+-    ({"read": "按阶跃冲高时看，当天收盘回到前高下面不算被压"}, {}, "不是他点的那个选项的原文"),
++    ({"read": "按台阶冲高时看，当天收盘回到前高下面不算被压"}, {}, "不是他点的那个选项的原文"),
+     ({"stocks": ["MSFT"]}, {}, "碰到别的股票"),
+     ({"other_feedback": ["f-pc-2"]}, {}, "碰到别的反馈"),
+     ({"conditions": ["plateau.wide"]}, {}, "碰到别的反馈"),                 # 别的条件的出处
+@@ -111,7 +111,7 @@ def test_anything_beyond_the_option_in_that_place_is_written(over, fact_over, fr
+ 
+ def test_ledger_reading_differing_from_the_option_is_written_when_recorded():
+     """read 是选项原文,但账本里那一行记的读法不是(写的时候才拿账本比):写。"""
+-    f = _facts(readings={"f-pc-1/1": {"mark": "1", "text": "按阶跃最高价看", "at": "2026-12-14T09:00:00Z"}})
++    f = _facts(readings={"f-pc-1/1": {"mark": "1", "text": "按台阶最高价看", "at": "2026-12-14T09:00:00Z"}})
+     assert RA.decide(_draft(), f).outcome == RA.SKIP
+     dec = RA.decide(_draft(), f, recorded=True)
+     assert dec.outcome == RA.WRITE and any("账本里 f-pc-1/1" in r for r in dec.reasons)
+@@ -174,14 +174,14 @@ def _note(nid, **over):
+ 
+ 
+ @pytest.mark.parametrize("other, mine, fragment", [
+-    ({"read": "按阶跃最高价看"}, {"read": "按阶跃收盘价看"}, "f-pc-1/1：这一轮另一句说明读成「按阶跃最高价看」"),
++    ({"read": "按台阶最高价看"}, {"read": "按台阶收盘价看"}, "f-pc-1/1：这一轮另一句说明读成「按台阶最高价看」"),
+     ({"question": None, "feedback": "f-pc-1", "read": "甲", "readings": None, "conditions": None,
+       "days": [{"symbol": "AAPL", "date": "2024-03-20", "value": "upheld", "feedback": "f-pc-1"}]},
+      {"question": None, "feedback": "f-pc-1", "read": "乙", "readings": None, "conditions": None,
+       "days": [{"symbol": "AAPL", "date": "2024-03-20", "value": "cleared", "feedback": "f-pc-1"}]},
+      "AAPL 2024-03-20：这一轮另一句说明判成 upheld"),
+-    ({"read": "按阶跃最高价看", "readings": None}, {"read": "按阶跃收盘价看", "readings": None},
+-     "条件 plateau.high：这一轮另一句说明（读成「按阶跃最高价看」）也改了它，两句都碰到 f-pc-1"),
++    ({"read": "按台阶最高价看", "readings": None}, {"read": "按台阶收盘价看", "readings": None},
++     "条件 plateau.high：这一轮另一句说明（读成「按台阶最高价看」）也改了它，两句都碰到 f-pc-1"),
+ ])
+ def test_two_handlings_on_one_feedback_in_a_round_become_a_question(other, mine, fragment):
+     f = _facts(remarks=[_note("x-pc-1", **other)])
+@@ -196,13 +196,13 @@ def test_two_handlings_on_one_feedback_in_a_round_become_a_question(other, mine,
+ 
+ def test_write_files_each_note_and_refuses_skip_ask_and_internal_words(tmp_path):
+     f = _facts()
+-    a = written(tmp_path, P, _draft(read="按阶跃冲高时看，当天收盘回到前高下面不算被压"), f, machine="pc", now=_at(10))
++    a = written(tmp_path, P, _draft(read="按台阶冲高时看，当天收盘回到前高下面不算被压"), f, machine="pc", now=_at(10))
+     b = written(tmp_path, P, _draft(feedback="f-pc-1", question=None, read="说的是新平台那段",
+                                     readings=None, conditions=None), f, machine="pc", now=_at(10, 1))
+     c = written(tmp_path, P, _draft(read="乙读法", stocks=["MSFT"]), f, machine="upc", now=_at(10, 2))
+     assert [a["id"], b["id"], c["id"]] == ["x-pc-1", "x-pc-2", "x-upc-1"]
+     assert a == {"schema": 1, "id": "x-pc-1", "pattern": P, "created": "2026-12-14T10:00:00Z", "machine": "pc",
+-                 "round": R, "kind": "read_as", "question": "q-pc-1", "read": "按阶跃冲高时看，当天收盘回到前高下面不算被压",
++                 "round": R, "kind": "read_as", "question": "q-pc-1", "read": "按台阶冲高时看，当天收盘回到前高下面不算被压",
+                  "change": "这几天不再买", "readings": ["f-pc-1/1"], "conditions": ["plateau.high"]}
+     day = _at(10).astimezone().date().isoformat()
+     folder = tmp_path / P / "remarks"
+@@ -256,7 +256,7 @@ def test_other_remarks_pin_anywhere_and_are_not_judged(tmp_path):
+ def test_chart_and_sample_pins_have_their_own_place():
+     """贴在样本、一张图旁的「读成 X」:那一处是那只股票那一天、图上他标的那几条;碰到别的照样算多推。"""
+     f = _facts()
+-    d = _draft(question=None, sample="s-pc-1", read="这张正样本说的放量是阶跃那天的", readings=None, conditions=None)
++    d = _draft(question=None, sample="s-pc-1", read="这张正样本说的放量是台阶那天的", readings=None, conditions=None)
+     assert RA.place_of(d, f) == ({"AAPL"}, {"s-pc-1"}, {("AAPL", "2024-02-01")})
+     d = _draft(question=None, symbol="AAPL", date="2024-03-06", read="甲", readings=None, conditions=None)
+     assert RA.place_of(d, f) == ({"AAPL"}, {"f-pc-1"}, {("AAPL", "2024-03-06")})
+@@ -423,7 +423,7 @@ def test_cli_check_write_list_revoke(tmp_path, capsys):
+     assert "省掉，不写" in capsys.readouterr().out and not (tmp_path / "稿.json").exists()
+     assert cli.main(["write", *base, *on, "--read", "按冲高看", "--change", "改 plateau.high", "--stock", "MSFT", *hold]) == 1
+     assert "没写：查到内部词" in capsys.readouterr().out
+-    good = ["write", *base, *on, "--read", "按冲高看", "--change", "前高只看阶跃冲高那几天", "--condition", "plateau.high",
++    good = ["write", *base, *on, "--read", "按冲高看", "--change", "前高只看台阶冲高那几天", "--condition", "plateau.high",
+             "--stock", "MSFT"]
+     assert cli.main(good) == 1                                       # 不带 --hold 不写:贴之前要过事实核对
+     assert "没写：会话写的说明贴之前要过事实核对" in capsys.readouterr().out

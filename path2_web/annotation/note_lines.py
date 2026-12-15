@@ -28,6 +28,7 @@ def old_note_lines(record: Mapping) -> list[tuple[int, str]]:
     return rows if "lines" not in record and len(rows) > 1 else []
 
 
+# check: verdict
 def line_problem(rid: str, note: Optional[str], k: int) -> Optional[str]:
     """记录 rid 的 note 有没有有字的第 k 行:有返回 None,没有返回一句说明(列出有字的是哪几行)。"""
     have = [x for x, _ in note_lines(note)]

@@ -493,6 +493,7 @@ def close_unbought(f: Facts) -> list[tuple[str, str, str]]:
     return out
 
 
+# check: verdict
 def supersede(rounds_dir: Path, pattern: str, qid: str, quote: str, said: str, *, machine: str,
               transcripts: Sequence[Path] = (), record: Optional[str] = None, cfg: Optional[dict] = None,
               rnd: Optional[str] = None) -> dict:
@@ -560,6 +561,7 @@ class Outcome:
         return not self.problems
 
 
+# check: verdict
 def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None, mapping_file=None,
           handback: Optional[str] = None) -> Outcome:
     """交还前的检查(模块说明各项):先结束这一版不再买那天的逐天题,再核。handback 是交还那几句:全过时存成
@@ -591,10 +593,7 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     out.todo += _chart_changes(f, live) + side + _due_left(f) + _tag_mismatch(f)
     out.numbers = _numbers(f, live, out.closed)
     if handback is not None:
-        nodes = sorted({n for b in (f.new_buys or {}).values() if b is not None for n in b.node_names})
-        words = internal_words.find(handback, (pattern, *nodes))
-        if words:
-            out.problems.append(f"交还那几句里{internal_words.describe(words)}")
+        out.problems += _words_problems(f, handback)
     if handback is not None and out.ok:
         target = f.round_path.with_name(f.stem + HANDBACK_SUFFIX)
         if target.exists():
@@ -606,6 +605,15 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     return out
 
 
+# check: form
+def _words_problems(f: Facts, handback: str) -> list[str]:
+    """第 8 项:交还那几句里没有内部词(pattern 名与这一版 app 的 node 名放过)。"""
+    nodes = sorted({n for b in (f.new_buys or {}).values() if b is not None for n in b.node_names})
+    words = internal_words.find(handback, (f.pattern, *nodes))
+    return [f"交还那几句里{internal_words.describe(words)}"] if words else []
+
+
+# check: verdict
 def _question_problems(f: Facts) -> list[str]:
     """第 1 项:每道提过的题都有着落。"""
     out = [f"题目录里有读不出的文件 {where}（{why}）:读不出就等于没摆出来,修好它" for where, why in f.reading.unreadable]
@@ -620,6 +628,7 @@ def _question_problems(f: Facts) -> list[str]:
     return out
 
 
+# check: verdict
 def _later_problems(f: Facts, moved: set) -> list[str]:
     """第 2 项:点了「先放着」的题进了待办(挪出去的那道不拦)。"""
     linked = {t.get("question") for t in f.todos} | moved
@@ -629,6 +638,7 @@ def _later_problems(f: Facts, moved: set) -> list[str]:
             and q["id"] not in linked]
 
 
+# check: verdict
 def _moved_out_problems(f: Facts) -> list[str]:
     """第 7 项:这一轮挪出去的,记的轮次是下一轮认得出的写法。"""
     rnd = MO.bug_round(f.pattern, f.stem)
@@ -644,6 +654,7 @@ def _moved_out_problems(f: Facts) -> list[str]:
     return out
 
 
+# check: verdict
 def _carried_problems(f: Facts) -> list[str]:
     """第 9 项:上一轮挪出去、这一轮回来的那一处这一轮有着落(反馈由第 3 项管)。"""
     out = []
@@ -693,6 +704,7 @@ def _unjudged_problems(f: Facts, live: Sequence[Mapping], moved: set) -> list[st
     return out
 
 
+# check: verdict
 def _second_time_problems(f: Facts) -> list[str]:
     """第 10 项:回来的那一处又出了毛病(这一轮改成问他的那几条,挪出去的命令拒挪第二次时记下的),要有一道贴着它、
     还摆着或这一轮摆的 deferral 题。"""
@@ -754,6 +766,7 @@ def _has_destination(f: Facts, fid: str, touches: Mapping, live: Sequence[Mappin
     return getattr(f.values.get(f"escalation {fid}"), "value", None) in STANDING
 
 
+# check: verdict
 def _orphan_problems(f: Facts, still: Mapping, touches: Mapping, live: Sequence[Mapping]) -> list[str]:
     """第 3 项:每条还在买的反馈都有去处。"""
     return [f"反馈 {fid}（{_fb_label(fb)}）还在买,这一轮没改、没有牵涉它的没答的题、没有管它的待办、也没挪出去:"
@@ -761,6 +774,7 @@ def _orphan_problems(f: Facts, still: Mapping, touches: Mapping, live: Sequence[
             for fid, fb in sorted(still.items()) if not _has_destination(f, fid, touches, live)]
 
 
+# check: verdict
 def _escalation_problems(f: Facts, still: Mapping, touches: Mapping) -> list[str]:
     """第 4 项:连着两轮改了还在买的,要有一道牵涉它的 escalation 题。"""
     out = []
@@ -804,6 +818,7 @@ def _open_or_new(f: Facts, q: Mapping) -> bool:
     return live or not frozen_after(f.rounds[-1], q["created"], same_day_after=False)
 
 
+# check: verdict
 def _collision_problems(f: Facts, moved: set) -> list[str]:
     """第 5 项:这一轮的改动挡掉了他的正样本,要有一道贴着那张样本那天的 collision 题(挪出去的那张样本、那张图不拦)。"""
     out = []

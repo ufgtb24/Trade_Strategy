@@ -64,6 +64,7 @@ def _answer(v):
     return {True: "yes", False: "no"}.get(v, v) if isinstance(v, bool) else v
 
 
+# check: verdict
 def answer(pattern: str, symbol: str, ans: str, note, rounds_dir: Path) -> str:
     """记用户对抽到的某个买点的回答,返回记完后整份的样子(同 _show)。"""
     from path2_web.annotation.ledger import LedgerError, record_pool_answer

@@ -61,7 +61,9 @@ status_line 是给续跑的一行事实。他不碰 git。
   毛病、改成问你的那一处」,_lead)、开轮时数出来的(counted)各一行;档为 notice(会动他已有东西)的单列一段,summary
   里写会变什么、带改前改后的例子;他没见过的(_unseen:找毛病代理找的 spotted,会话绕过去照常做了的——moved_out 里
   没挪、不带 deferral)、档为 direct 的合成一句「另修了 N 处内部问题」。带编号的行他可以说「第 N 条不要」。
-- 要他定的(asked):每条一行题,选项固定「做 / 先不做」、推荐做(修的模块只把它想修、却不能自己定的改成问他)。
+- 要他定的(asked):每条一行题,选项固定「做 / 先不做」;推荐照修的模块的看法(spec §5.4):缺省推荐做,毛病记录带
+  recommend_later 的推荐先不做、那句为什么跟在题后(_asked_line)。他没在对话里答的摆进答题那一块,推荐项照样标推荐
+  (题的 recommendation 取 a 或 b,页面把推荐项排第一)。那句为什么和题干一样过内部词检查。
 - 没修好的(unfixable)、查下来不是毛病的(unfounded):他见过的各一行带过;他没见过的修不了合成一句,不是毛病不说
   (他没见过、什么也没改)。
 - 修的运行前后真标注批次清单变了的那一批(Tainted,起修的运行比出来交给 brief):运行前就有的批次改了或没了,单列是
@@ -110,7 +112,7 @@ FIX_BRANCH = "annotation-tool-fixes"     # 修的分支(spec D22 候选名);修�
 REMOTE = "origin"
 BRIEF_SUFFIX = ".brief"
 QUESTION_RANK = 5                        # 第三档摆成题时的要紧程度:不挡这一轮改 app,排在 app 的题后面(待验证)
-OPTIONS = ("做：照这样改工具", "先不做：这类毛病先留着，不改工具")   # 第三档的题,a 做(推荐)、b 先不做
+OPTIONS = ("做：照这样改工具", "先不做：这类毛病先留着，不改工具")   # 第三档的题,a 做、b 先不做;推荐哪个见 _recommend
 FETCH_TIMEOUT = 60
 
 _EACH, _NOTICE, _INNER = "each", "notice", "inner"      # 说明里分到哪一段:单列一行 / 会动他东西的 / 合成一句内部问题
@@ -175,6 +177,7 @@ def open_rounds(rounds_dir: Path) -> list[str]:
     return [f"{f.parent.name}/{f.name}" for f in round_step.open_rounds(rounds_dir)]
 
 
+# check: verdict
 def _refuse_if_open(rounds_dir: Path, what: str) -> None:
     rounds = open_rounds(rounds_dir)
     if rounds:
@@ -288,7 +291,7 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
             lines.append(f"注意:{bug} 他说不对、还生效着:先跑 revert 撤掉,撤完告诉他")
     ok_words = tuple(internal_words.allowed(pattern) if allowed is None else allowed)
     unclean = [(x.entry["id"], internal_words.describe(hits)) for x in listed
-               if x.words and (hits := internal_words.find(x.words, ok_words))]
+               if x.words and (hits := internal_words.find(f"{x.words} {_later(x.entry)}", ok_words))]
     if unclean:
         out_ids = {b for b, _ in unclean}
         listed = [x for x in listed if x.entry["id"] not in out_ids]
@@ -350,7 +353,7 @@ def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple
     asked = group.get((tool_bugs.ASKED, _EACH), [])
     if asked:
         out.append("要你定的（这里不答也行，会摆到答题那一块）：")
-        out += [numbered_line(x, f"{x.words}——做（推荐）还是先不做？") for x in asked]
+        out += [numbered_line(x, _asked_line(x.words, x.entry)) for x in asked]
     bad, bad_inner = (group.get((tool_bugs.UNFIXABLE, k), []) for k in (_EACH, _INNER))
     if bad or bad_inner:
         out.append("没修好：")
@@ -386,6 +389,28 @@ def _batches_said(batches: Iterable[str]) -> str:
             key = "认不出时刻的"
         counts[key] = counts.get(key, 0) + 1
     return "、".join(f"{k} 存的{f' {n} 批' if n > 1 else '一批'}" for k, n in counts.items())
+
+
+def _later(e: dict) -> str:
+    """修的模块推荐先不做时那句为什么(毛病记录的 recommend_later);推荐做的为空。"""
+    return (e.get(tool_bugs.RECOMMEND_LATER) or "").strip() if e["status"] == tool_bugs.ASKED else ""
+
+
+def _recommend(e: dict) -> str:
+    """第三档的题推荐哪个选项:a 做(缺省)、b 先不做(修的模块认为现在的工具对、不该改)。"""
+    return "b" if _later(e) else "a"
+
+
+def _asked_line(words: str, e: dict) -> str:
+    """开头说明里第三档那一行:推荐的排前面,推荐先不做的把为什么跟在问号后。"""
+    why = _later(e)
+    return f"{words}——先不做（推荐）还是做？{why}" if why else f"{words}——做（推荐）还是先不做？"
+
+
+def _asked_text(e: dict) -> str:
+    """摆进答题那一块的第三档题干:推荐先不做的带上那句为什么。"""
+    why = _later(e)
+    return f"{_summary(e)}（{why}）" if why else _summary(e)
 
 
 def _summary(e: dict) -> str:
@@ -441,6 +466,7 @@ def status_line(repo: Path, rounds_dir: Path) -> str:
 
 # ---------------------------------------------------------------- 他回话之后:合
 
+# check: verdict
 def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Optional[dt.datetime] = None) -> Outcome:
     """他对说明 brief_id 回了话之后(不要的已 decline、对话里答了的题已 answer):把说明里列过、现在仍 fixed、还没生效
     的逐条合进来,没答的第三档摆成题,这份说明记成说过了。开着的轮、检出的分支变了、暂存区不空、要碰的文件不干净 → Refused,
@@ -480,7 +506,8 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
         if it["kind"] == tool_bugs.ASKED and e is not None and e["status"] == tool_bugs.ASKED:
             q = questions.place(rounds_dir, rec["pattern"], {
                 "type": "fix", "rank": QUESTION_RANK, "topic": f"{_local_day(now)} 开轮时问你的工具修改",
-                "text": _summary(e), "options": list(OPTIONS), "recommendation": "a"}, machine=machine, now=now)
+                "text": _asked_text(e), "options": list(OPTIONS), "recommendation": _recommend(e)},
+                machine=machine, now=now)
             out.placed[e["id"]] = q["id"]
     rec["replied"] = {"at": _iso(now), "machine": machine, "merged": out.done,
                       "not_merged": [{"bug": b, "why": w} for b, w in out.failed], "placed": out.placed}
@@ -507,6 +534,7 @@ def _pick(repo: Path, shas: list[str]) -> Optional[str]:
 
 # ---------------------------------------------------------------- 撤
 
+# check: verdict
 def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None, *, machine: str) -> Outcome:
     """撤他说不对的:bug_ids 给了就撤这几条(每条要生效着、已记成 declined),不给就撤全部「declined、生效」的。
     开着的轮、暂存区不空、要碰的文件不干净 → Refused,什么也不动;撤不掉的那条退回、报原因,其余照撤。"""
@@ -561,6 +589,7 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
 
 # ---------------------------------------------------------------- 记他的话
 
+# check: verdict
 def decline(repo: Path, rounds_dir: Path, bug_id: str, said: str, *, machine: str) -> str:
     """他说「这条不要」(还没合)或「这条不对」(已生效):记成 declined,说明里带他的原话。返回给会话的一句:还没合的
     以后不合;生效着的下一次没有开着的轮时撤(revert)。"""
@@ -576,6 +605,7 @@ def decline(repo: Path, rounds_dir: Path, bug_id: str, said: str, *, machine: st
             else f"记下:{bug_id} 他说不要,不合")
 
 
+# check: verdict
 def answer(rounds_dir: Path, bug_id: str, do: bool, said: str, *, machine: str) -> str:
     """他在对话里答了第三档的题:做 → 记回 recorded(修的模块下一次照做),先不做 → declined;都带他的原话。"""
     if not (said or "").strip():
@@ -683,6 +713,7 @@ def _write_brief(rounds_dir: Path, machine: str, now: Optional[dt.datetime], **f
     raise RuntimeError("连着 1000 个编号都被占了")
 
 
+# check: verdict
 def _brief_path(rounds_dir: Path, brief_id: str) -> Path:
     if not _BRIEF_RE.fullmatch(brief_id or ""):
         raise Refused([f"不是说明编号:{brief_id!r}"])
@@ -692,6 +723,7 @@ def _brief_path(rounds_dir: Path, brief_id: str) -> Path:
 _BRIEF_KEYS = ("schema", "id", "machine", "created", "pattern", "branch", "items", "tainted", "text", "replied")
 
 
+# check: verdict
 def _load_brief(path: Path) -> dict:
     try:
         rec = json.loads(path.read_text(encoding="utf-8"))
@@ -734,6 +766,7 @@ def _head(repo: Path) -> str:
     return _git(repo, "rev-parse", "HEAD").stdout.strip()
 
 
+# check: verdict
 def _branch(repo: Path) -> str:
     """主目录检出的分支;分离头指针 → Refused。"""
     b = tool_bugs.checked_out_branch(repo)
@@ -742,6 +775,7 @@ def _branch(repo: Path) -> str:
     return b
 
 
+# check: verdict
 def _refuse_if_unsafe(repo: Path, shas: list[str]) -> None:
     """合、撤之前查(模块说明):做到一半的操作、暂存区、要碰的文件。不过 → Refused。"""
     _branch(repo)

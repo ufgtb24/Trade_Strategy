@@ -183,6 +183,7 @@ def _tail(text: str, n: int = 8) -> str:
     return "\n".join("    " + l for l in lines[-n:])
 
 
+# check: verdict
 def self_check(pattern: str, round_path, *, run_tests: Callable, run_look: Callable, cfg=None, registry=None,
                mapping_file=None) -> Outcome:
     """改完 app 的自查,依次:这个 app 的测试(run_tests(app 目录名) → (过没过, 输出));app 注册上了、mapping 与会话段

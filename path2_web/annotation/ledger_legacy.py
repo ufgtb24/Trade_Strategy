@@ -217,6 +217,7 @@ def _today() -> str:
     return dt.date.today().isoformat()
 
 
+# check: verdict
 def _date(d: Optional[str], what: str = "日期") -> str:
     """YYYY-MM-DD 的真实日期(缺省今天)。"""
     if d is None:
@@ -229,6 +230,7 @@ def _date(d: Optional[str], what: str = "日期") -> str:
         raise LedgerError(f"{what}不是真实日期: {d!r}") from None
 
 
+# check: verdict
 def check_text(text, what: str = "文字") -> str:
     """一段要写进账本(或抽样文件)的文字:非空、一行、不含半角双引号。返回去掉首尾空白的文字。"""
     if not isinstance(text, str) or not text.strip():
@@ -261,6 +263,7 @@ FIXED_MARKS = (("出局核对：用户定为", "outbound"), ("两轮之间用户
                (SETBACK_MARK, "between / said 的 --setback"), (INVALIDATION_MARK, "between 的 --invalidation"))
 
 
+# check: verdict
 def _balanced(text: str, what: str, tip: str) -> str:
     """里面的「」要成对(固定句识别时成对的「…」里面会遮掉;不成对就会把后面真的固定句一起遮掉)。"""
     depth = 0
@@ -273,6 +276,7 @@ def _balanced(text: str, what: str, tip: str) -> str:
     return text
 
 
+# check: verdict
 def _text(text, what: str = "文字") -> str:
     """写进账本的自由文字:同 check_text,另要求「」成对,不许含固定句的开头(FIXED_MARKS)。"""
     text = _balanced(check_text(text, what), what, "引用的话用「」成对括起来,或去掉多出来的那个")
@@ -289,24 +293,28 @@ def _check_quote(text, what: str = "原话") -> str:
     return _balanced(check_text(text, what), what, "别自己补,把情况告诉用户")
 
 
+# check: verdict
 def _check_head(head) -> str:
     if head not in HEADS:
         raise LedgerError(f"开头词 {head!r} 不在九个之内,只能是: {', '.join(HEADS)}")
     return head
 
 
+# check: verdict
 def _check_tag(tag) -> str:
     if tag not in mapping_mod.SESSION_TAGS:
         raise LedgerError(f"标签 {tag!r} 不在六个之内,只能是: {', '.join(mapping_mod.SESSION_TAGS)}")
     return tag
 
 
+# check: verdict
 def _check_fid(fid) -> str:
     if not isinstance(fid, str) or not _FID.match(fid):
         raise LedgerError(f"{fid!r} 不是反馈编号(f-<机器名>-<n>)")
     return fid
 
 
+# check: verdict
 def _check_ids(ids, what: str = "from") -> list:
     ids = list(ids or [])
     bad = [i for i in ids if not isinstance(i, str) or not _OBJ_ID.match(i)]
@@ -321,6 +329,7 @@ def _check_ids(ids, what: str = "from") -> list:
 _WHERE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 
 
+# check: verdict
 def _check_where(where) -> str:
     """where 写成标识符:node、node.where 名、node.cut 这类(没点 node 的写 none)。"""
     if not isinstance(where, str) or not _WHERE.match(where):
@@ -378,6 +387,7 @@ class _Layout:
         return dict(self.session or {})
 
 
+# check: verdict
 def _load(text: str, what: str):
     try:
         return yaml.safe_load(text)
@@ -414,6 +424,7 @@ def _first_comment(lines: list, start: int, end: int) -> Optional[int]:
     return None
 
 
+# check: verdict
 def _no_comment(lay: "_Layout", start: int, end: int) -> None:
     """要换掉或删掉 [start, end) 这几行:里面有注释就拒写(换掉会把注释一起丢掉)。"""
     at = _first_comment(lay.lines, start, end)
@@ -422,6 +433,7 @@ def _no_comment(lay: "_Layout", start: int, end: int) -> None:
                           "先把注释挪到这一块外面(或删掉),再写")
 
 
+# check: verdict
 def _layout(data: bytes) -> _Layout:
     """认出会话段的版式;认不出、或不满足前提(模块说明「前提」)时 LedgerError。"""
     try:
@@ -493,6 +505,7 @@ def _layout(data: bytes) -> _Layout:
     return _Layout(data, lines, final_nl, raw, session, s, ci, blocks, region_end)
 
 
+# check: verdict
 def _items(lines: list, blk: _Block, value) -> None:
     """块状的 conditions / tags / verdicts:认出每一行(每一条)在第几行,并逐条核对单独读出来和整份读出来一样。"""
     content = [i for i in range(blk.start + 1, blk.end) if not _skip(lines[i])]
@@ -544,6 +557,7 @@ def _flow(v) -> str:
     return out[1:-1]
 
 
+# check: verdict
 def _dq(text: str) -> str:
     """半角双引号括起来的一行(反斜杠等由 yaml 转义)。"""
     out = yaml.safe_dump(text, default_style='"', allow_unicode=True, width=math.inf)
@@ -619,6 +633,7 @@ class _Txn:
         if end == len(self.lay.lines) and new:
             self.final_nl = True    # 在文件末尾加东西:补上末尾换行
 
+    # check: verdict
     def text(self) -> str:
         out, pos, header = [], 0, self.need_session
         for e in sorted(self.edits, key=lambda e: (e.start, e.end, e.order)):
@@ -697,6 +712,7 @@ def _verify(lay: _Layout, text: str, txn: _Txn, expected: dict, mod, tmp: Path, 
     return out
 
 
+# check: verdict
 def _write_atomic(path: Path, data: bytes, check=None) -> None:
     """data 写进同目录的临时文件;check(临时文件路径, 读回的文本) 返回不过的各项,有就删临时文件、LedgerError;
     都过才换上去(保留原文件的权限)。"""
@@ -733,6 +749,7 @@ def _commit(path: Path, lay: _Layout, txn: _Txn, expected: dict, mod, what: str)
     return what
 
 
+# check: verdict
 def _open(path) -> tuple[Path, _Layout]:
     path = Path(path)
     if not path.is_file():
@@ -816,6 +833,7 @@ def _row_text(lay: _Layout, idx: int, row: Mapping) -> tuple[int, int, list]:
     return sp.start, sp.end, [_row_line(_indent(old), row)]
 
 
+# check: verdict
 def _put_rows(txn: _Txn, changed: Mapping, added: Sequence) -> list:
     """条件:changed {序号: 新的一行} 换掉这几行,added 加在末尾;返回写后的全部条件。这次写的行写完是 pending、
     where 却是 none 的拒写(待办行按 where 认,none 分不清是哪一行)。"""
@@ -866,12 +884,14 @@ PICK_ROW = "用 --where 或 --row 指明是哪一行(--row 是条件的行号,�
 NONE_WHERE = "none"     # 没点 node 的行的 where:是占位、不是名字,几行都写它不算重名(各管各的反馈,靠 --row 区分)
 
 
+# check: verdict
 def _check_row(row) -> Optional[int]:
     if row is not None and (isinstance(row, bool) or not isinstance(row, int) or row < 1):
         raise LedgerError(f"--row 是条件的行号,从 1 起: {row!r}")
     return row
 
 
+# check: verdict
 def _pick_rows(lay: _Layout, *, where=None, row=None, fids=()) -> list:
     """按 where、行号(从 1 起)、反馈编号挑要接着写的行:好几行时 LedgerError(列出候选,提示用 --where 或 --row
     指明);返回序号(从 0 起),一行都没有时为空。"""
@@ -892,6 +912,7 @@ def _one_row(lay: _Layout, *, where=None, row=None, fids=()) -> Optional[int]:
 NEW_HINT = "要新起一行就加 --new"
 
 
+# check: verdict
 def _need_rows(lay: _Layout, *, where=None, row=None, fids=(), hint: str = NEW_HINT) -> list:
     """接着写的那一行(恰好一行),找不到 LedgerError(hint 说怎么办,缺省是加 --new 新起)。where、row 都没给时也
     LedgerError。"""
@@ -906,6 +927,7 @@ def _need_rows(lay: _Layout, *, where=None, row=None, fids=(), hint: str = NEW_H
     return idxs
 
 
+# check: verdict
 def _named_rows(lay: _Layout, *, where=None, row=None, fids=(), any_id: bool = False) -> list:
     """where / row 指明的行里挑一行:from 含这几条反馈(any_id:含任一条)的优先;一行都不含时取指明的全部(新起的行
     where 不能重名,同一个 where 的话只能接着写那一行,from 不含也接,说明里会点出)——只给 --where none 时例外,不
@@ -921,6 +943,7 @@ def _named_rows(lay: _Layout, *, where=None, row=None, fids=(), any_id: bool = F
     return pick
 
 
+# check: verdict
 def _named_or_by_fids(lay: _Layout, *, where=None, row=None, fids=(), any_id: bool = False,
                       hint: str = NEW_HINT) -> list:
     """接在哪一行:给了 where / row 就在它指明的行里挑(见 _named_rows);都没给就按反馈编号找恰好一行。找不到
@@ -951,6 +974,7 @@ def _undated(text: str, date: str) -> str:
     return rest.lstrip() if text.startswith(date) and rest[:1].isspace() and rest.strip() else text
 
 
+# check: verdict
 def _appended(state: str, text: str, date: str, head: Optional[str]) -> str:
     """在 state 后面接着写「；日期 text」;head 给了就先把原来的开头词换成它。没给 head 时原来的开头词必须在九个
     之内。text 开头重复写了同一个日期的去掉一个(_undated)。"""
@@ -967,6 +991,7 @@ def _appended(state: str, text: str, date: str, head: Optional[str]) -> str:
 
 
 # ───────────────────────── 写入 ─────────────────────────
+# check: verdict
 def write_snapshot(path, snapshot: Mapping, *, mod=None) -> str:
     """写快照:整块换掉 snapshot(没有就插进会话段开头;连会话段都没有就加在文件末尾)。conditions、tags、verdicts
     与文件别处逐字不动。snapshot = {seen: {机器: 序号}, samples: [样本编号], at?: 'YYYY-MM-DD'}。"""
@@ -995,6 +1020,7 @@ def add_condition(path, where: str, from_ids: Sequence[str], head: str, text: st
                    f"新加了条件第 {len(rows)} 行: {_row_brief(row)}")
 
 
+# check: verdict
 def _new_row(lay: _Layout, where, from_ids, head, text, date) -> dict:
     """新起的一行。where 不能和已有的行重名(以后接着写要靠 where 认行);占位的 none 例外,但 where、from 都一样的
     也拒(同一条条件只占一行)。"""
@@ -1036,6 +1062,7 @@ def _append_rows(path, lay, idxs, text, date, head, mod, extra_txn=None, extra_e
                    "接着写了条件 " + ";".join(f"第 {i + 1} 行: {_row_brief(changed[i])}" for i in idxs))
 
 
+# check: verdict
 def set_tag(path, fid: str, tag: str, *, mod=None) -> str:
     """挂或换某条反馈的原因标签。tag 是 redefined 时要有用户同意「不再作数」的记录(某一行的「用户同意不再作数
     (…fid…):「原话」」),没有就拒写。"""
@@ -1068,6 +1095,7 @@ def remove_tag(path, fid: str, *, mod=None) -> str:
     return _commit(path, lay, txn, expected, mod, f"{fid} 去掉了 {old}")
 
 
+# check: verdict
 def _verdict_change(lay: _Layout, fid: str, verdict: str, days: Sequence[str], move: bool) -> tuple[dict, list]:
     """记逐天判断后这条反馈的 {upheld, cleared},以及从另一边挪过来的日子。"""
     fid = _check_fid(fid)
@@ -1122,6 +1150,7 @@ def record_verdict(path, fid: str, verdict: str, days: Sequence[str], *, move: b
 OUTBOUND_CHOICES = ("setback", "invalidation")
 
 
+# check: verdict
 def outbound_sentence(choice: str, quote: Optional[str] = None, how: Optional[str] = None) -> str:
     """出局核对、上限题的作答。choice 是 OUTBOUND_CHOICES 之一。"""
     if choice not in OUTBOUND_CHOICES:
@@ -1135,6 +1164,7 @@ def outbound_sentence(choice: str, quote: Optional[str] = None, how: Optional[st
     return s
 
 
+# check: verdict
 def between_sentence(quote: str, charts: Optional[str] = None, *, todo: bool = False,
                      extra: Optional[str] = None, setback: bool = False, invalidation: bool = False) -> str:
     """两轮之间的决定。todo:这一行写完后是 pending,加「待下一轮实施」。setback:用户只说了「以后别买」、没明说
@@ -1172,6 +1202,7 @@ def said_sentence(quote: str, days_text: str, verdict: str, proposal: Optional[s
 ESCALATION_ANSWERS = {"accept": "接受", "hindsight": "这一类当天看不出", "retranslate": "换个译法"}
 
 
+# check: verdict
 def _check_issue(issue) -> str:
     """升级的组名(同摘要「升级」:旧反馈是 issue 名——带 issue 值的写 issue 值,如 i-pc-1,不带的写它那一处的反馈编号;
     一行一行写的反馈是特征组(特征编号,如 w-pc-3)、共享的一行的共享标识,或 `<反馈编号>/<行号>`)。一个词,不能有空白、
@@ -1185,6 +1216,7 @@ def _check_issue(issue) -> str:
     return issue
 
 
+# check: verdict
 def escalation_sentence(answer: str, issue: str, charts: Optional[str] = None) -> str:
     """升级题的四种作答:accept / hindsight / retranslate / mark(去图上标,charts 写哪几张图)。issue 写进句子:
     一行条件的 from 可能跨好几个 issue,答的是哪一个要从句子里认,不从 from 猜。"""
@@ -1216,6 +1248,7 @@ _PLACE_RE = rf"[cfs]-{_MACHINE_RE}-\d+(?:/\d+)?"
 CUT_CHOICE_FORMS = ", ".join([*CUT_ANSWERS, f"{CUT_TO}<node>", f"{CUT_PREVAIL}<编号>"])
 
 
+# check: verdict
 def _check_node(node, what: str = "node", app_nodes=None) -> str:
     """node 名:标识符写法(不带点);给了 app_nodes(这个 app 现在的全部 node)时还要在里面。"""
     if not isinstance(node, str) or not _NODE.match(node):
@@ -1225,6 +1258,7 @@ def _check_node(node, what: str = "node", app_nodes=None) -> str:
     return node
 
 
+# check: verdict
 def _cut_answer(choice, app_nodes=None) -> str:
     """切法题作答在句中的字(见 CUT_ANSWERS 上面的说明);写法不对 → LedgerError。"""
     if choice in CUT_ANSWERS:
@@ -1239,6 +1273,7 @@ def _cut_answer(choice, app_nodes=None) -> str:
     raise LedgerError(f"切法题的作答只能是 {CUT_CHOICE_FORMS}: {choice!r}")
 
 
+# check: verdict
 def cut_sentence(choice: str, charts: str, end: Optional[str] = None, app_nodes=None) -> str:
     """切法题的作答(choice 见 CUT_ANSWERS 上面的说明),charts 写涉及的那几次形状;end 是作答说的那一头(start /
     end,不说哪一头的不给)。app_nodes 给了就核 to:<node> 的 node 是这个 app 现在的 node。"""
@@ -1250,6 +1285,7 @@ def cut_sentence(choice: str, charts: str, end: Optional[str] = None, app_nodes=
     return s + f"；涉及 {_text(charts, '图')}"
 
 
+# check: verdict
 def consent_sentence(fids: Sequence[str], quote: str) -> str:
     """用户同意这几条反馈「不再作数」(redefined)。"""
     fids = [_check_fid(f) for f in fids]
@@ -1389,6 +1425,7 @@ def find_redefined_consent(session: Optional[Mapping], fid: str) -> Optional[str
 
 
 # ───────────────────────── 组合了固定句的写入 ─────────────────────────
+# check: verdict
 def _row_or_new(path, lay, sentence: str, *, idxs: Optional[list] = None, where: Optional[str] = None,
                 row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
                 new_head: Optional[str] = None, head: Optional[str] = None, date: Optional[str] = None, mod=None,
@@ -1423,6 +1460,7 @@ def _choice_head(lay: _Layout, idx: int, head: Optional[str]) -> Optional[str]:
     return "from_choice" if head_of(_rows(lay)[idx]["state"]) in SOURCE_HEADS else None
 
 
+# check: verdict
 def _not_on_none(lay: _Layout, where, idxs, what: str) -> None:
     """撑回不来的写法的话(出局核对、两轮之间明说算失败)不能落在 where 为 none 的行上。"""
     if (idxs is None and where == NONE_WHERE) or any(_rows(lay)[i].get("where") == NONE_WHERE for i in idxs or ()):
@@ -1478,6 +1516,7 @@ def record_between(path, quote: str, *, where: Optional[str] = None, row: Option
                        head=head, date=date, mod=mod)
 
 
+# check: verdict
 def record_said(path, fid: str, symbol: str, days: Sequence[str], verdict: str, quote: str, *,
                 where: Optional[str] = None, row: Optional[int] = None, new: bool = False,
                 proposal: Optional[str] = None, move: bool = False, setback: bool = False,
@@ -1503,6 +1542,7 @@ def record_said(path, fid: str, symbol: str, days: Sequence[str], verdict: str, 
                        extra_txn=txn, extra_expected={"verdicts": verdicts}) + _from_note(lay, idxs or [], [fid])
 
 
+# check: verdict
 def record_escalation(path, issue: str, fids: Sequence[str], answer: str, *, charts: Optional[str] = None,
                       where: Optional[str] = None, row: Optional[int] = None, new: bool = False,
                       head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
@@ -1535,6 +1575,7 @@ def record_escalation(path, issue: str, fids: Sequence[str], answer: str, *, cha
 _CUT_WHERE = re.compile(r"^" + _NODE_RE + r"\.cut$")
 
 
+# check: verdict
 def record_cut(path, choice: str, charts: str, *, end: Optional[str] = None, cuts: Sequence[str] = (),
                cut_records: Optional[Mapping] = None, where: Optional[str] = None, row: Optional[int] = None,
                new: bool = False, from_ids: Sequence[str] = (), head: Optional[str] = None,
@@ -1582,6 +1623,7 @@ def record_consent(path, fids: Sequence[str], quote: str, *, where: Optional[str
 
 
 # ───────────────────────── 引特征条目 ─────────────────────────
+# check: verdict
 def _feature_named(feature, features: Sequence[Mapping]) -> tuple[str, str]:
     """特征(编号或名字,见 find_feature) → (编号, 现在的特征名);特征名里有「」或「；」(写进句子认不回来)
     → LedgerError。"""
@@ -1632,6 +1674,7 @@ def cites(state) -> list:
     return out
 
 
+# check: verdict
 def parse_part(item) -> tuple:
     """「有一种就算 1」「有一种就算 1 / 口径 1」(空白可多可少)→ (段, 编号, 口径编号或 None);写法不对 → LedgerError。"""
     m = _PART.match(item if isinstance(item, str) else "")
@@ -1641,6 +1684,7 @@ def parse_part(item) -> tuple:
     return m.group(1), int(m.group(2)), (int(m.group(3)) if m.group(3) else None)
 
 
+# check: verdict
 def find_feature(key, features: Sequence[Mapping]) -> Mapping:
     """按编号或名字(名字要唯一)找特征;找不到、名字不唯一 → LedgerError。"""
     if not isinstance(key, str) or not key.strip():
@@ -1654,6 +1698,7 @@ def find_feature(key, features: Sequence[Mapping]) -> Mapping:
     return found[0]
 
 
+# check: verdict
 def cite_sentence(feature, item: str, use: str, features: Sequence[Mapping], by: str = "session") -> str:
     """一句「引特征条目」:`引特征条目（会话读出|用户定）：<编号>「<名字>」<段> <n>[ / 口径 <m>]，拿来挡|拿来要求`。
     features 是标注里现在的特征(read_annotations 的 state["features"])。特征、条目、口径要在这个特征现在的定义里
@@ -1667,6 +1712,7 @@ def cite_sentence(feature, item: str, use: str, features: Sequence[Mapping], by:
     return f"{CITE_MARK}{CITE_BY[by]}）：{fid}「{name}」{part}，拿来{CITE_USES[use]}"
 
 
+# check: verdict
 def _feature_item(feature, item: str, features: Sequence[Mapping]) -> tuple[str, str, str]:
     """特征(编号或名字,见 find_feature)现在的定义里的一条(item 写法见 parse_part):返回 (特征编号, 特征名, 规范写法
     的条目「<段> <n>[ / 口径 <m>]」)。特征名里有「」或「；」(写进句子认不回来)、定义不是四段写法、没有这一条或这个
@@ -1686,6 +1732,7 @@ def _feature_item(feature, item: str, features: Sequence[Mapping]) -> tuple[str,
     return f["id"], name, f"{role} {number}" + (f" / 口径 {measure}" if measure is not None else "")
 
 
+# check: verdict
 def record_cite(path, feature, items: Sequence[str], use: str, *, features: Sequence[Mapping], by: str = "session",
                 where: Optional[str] = None, row: Optional[int] = None, new: bool = False,
                 from_ids: Sequence[str] = (), head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
@@ -1743,6 +1790,7 @@ def readings(state) -> list:
     return out
 
 
+# check: verdict
 def reading_sentence(rid: str, line: int, text: str, records: Mapping) -> str:
     """一句「读法（会话读出）」:`读法（会话读出）：<记录编号>/<行号> #<那一行的指纹> 读作：<读法>`。records 是标注里
     这个 pattern 的反馈与样本({编号: 记录},由命令行外壳经 read_annotations 读好:这一轮里按定格时的标注,两轮之间
@@ -1762,6 +1810,7 @@ def reading_sentence(rid: str, line: int, text: str, records: Mapping) -> str:
     return f"{READING_MARK}：{rid}/{line} #{line_mark(dict(note_lines(rec['note']))[line])} 读作：{_text(text, '读法')}"
 
 
+# check: verdict
 def record_reading(path, fid: str, line: int, text: str, *, records: Mapping, where: Optional[str] = None,
                    row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
                    head: Optional[str] = None, date: Optional[str] = None, mod=None) -> str:
@@ -1805,6 +1854,7 @@ def _row_ids(lay: _Layout, idxs) -> set:
     return {x for i in idxs for x in (_rows(lay)[i].get("from") or ())}
 
 
+# check: verdict
 def _record_sentences(path, lay, sentences: list, *, where, row, new, from_ids, head, date, mod,
                       same=None, ids_needed: Sequence[str] = (), what: str = "") -> str:
     """把几句同一种的句子接在 where / row 那一行后面(开头词不动,给 head 才换),或 new=True 新起一行(要给 where 和
@@ -1900,6 +1950,7 @@ def feature_lines(state: Mapping, pattern: str, history: Optional[Mapping]) -> d
 
 
 
+# check: verdict
 def feature_source_sentence(feature, *, refs: Mapping, features: Sequence[Mapping], item: Optional[str] = None,
                             by: str = "session") -> str:
     """一句「出自特征」:`出自特征 <特征编号>「<特征名>」[，<段> <n>[ / 口径 <m>]（会话读出|用户定）]`。特征名是写下
@@ -1920,6 +1971,7 @@ def feature_source_sentence(feature, *, refs: Mapping, features: Sequence[Mappin
     return s + f"，{part}（{CITE_BY[by]}）"
 
 
+# check: verdict
 def record_feature_source(path, feature_keys: Sequence[str], *, refs: Mapping, features: Sequence[Mapping],
                           item: Optional[str] = None, by: str = "session", where: Optional[str] = None,
                           row: Optional[int] = None, new: bool = False, from_ids: Sequence[str] = (),
@@ -1979,6 +2031,7 @@ def cut_refs(state) -> list:
     return out
 
 
+# check: verdict
 def cut_ref_sentence(ids: Sequence[str], cut_records: Mapping) -> str:
     """一句「对着切法记录」:`对着切法记录 <编号>（<node>）[、<编号>（<node>）…]`。cut_records 是标注里这个 pattern
     的切法记录({编号: 记录},由命令行外壳经 read_annotations 读好),每份都要在里面。"""
@@ -2044,6 +2097,7 @@ def reads(state) -> list:
     return out
 
 
+# check: verdict
 def _check_line(addr, records: Mapping) -> tuple:
     """`<记录编号>/<行号>` → (记录编号, 行号);记录要在 records 里,行号是它的第几行(带 lines 的按 lines 数,旧写法的
     按 note 的换行数,都从 1 起;只挂行首、没写字的行也算一行)。"""
@@ -2060,6 +2114,7 @@ def _check_line(addr, records: Mapping) -> tuple:
     return rid, int(k)
 
 
+# check: verdict
 def reads_sentence(nodes: Sequence[str], lines: Sequence[str] = (), *, records: Optional[Mapping] = None,
                    app_nodes=None) -> str:
     """一句「读哪一段」:`读哪一段：<node>[、<node>…][（出自 <记录编号>/<行号>[、…]）]`。nodes 是这条条件读的段
@@ -2148,6 +2203,7 @@ def current_node(name: str, renamed: Mapping) -> str:
     return name
 
 
+# check: verdict
 def rename_sentence(old: str, new: str, *, app_nodes=None) -> str:
     """一句「node 改名」:`node 改名：<旧名> → <新名>`。给了 app_nodes(这个 app 现在的 node)时,新名要在里面、旧名
     不能还在(旧名还在就不是改名,是拆分或另起,由会话判、出题)。"""
@@ -2192,6 +2248,7 @@ class Standardization:
     answers: Optional[str] = None
 
 
+# check: verdict
 def standardize_sentence(batch: str, table: str, answers: Optional[str] = None) -> str:
     """一句「旧反馈换成新写法」:`旧反馈换成新写法：批次 <批次>；表 <表文件>[；用户答题：「<回答>」]`。批次要是批次
     文件名(去掉 .json);表文件路径不能有空白、「」、「；」;回答是用户的话(同原话,「」要成对)。旧 issue 到新组的对应
@@ -2229,6 +2286,7 @@ def standardizations(session: Optional[Mapping]) -> list:
     return out
 
 
+# check: verdict
 def record_standardize(path, batch: str, table: str, ids: Sequence[str], *, answers: Optional[str] = None,
                        date: Optional[str] = None, mod=None) -> str:
     """账本记一条旧反馈标准化:新起一行 noted、where none,from 是这一批换了的记录(ids,反馈与样本编号),state 是

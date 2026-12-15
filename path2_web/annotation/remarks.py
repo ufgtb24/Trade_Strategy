@@ -140,6 +140,7 @@ class Reading:
     expired: list[dict] = field(default_factory=list)
     unreadable: list[tuple[str, str]] = field(default_factory=list)
 
+    # check: none — 列出读不出的说明文件,不是规矩
     @property
     def problems(self) -> list[str]:
         return [f"{where}：{why}" for where, why in self.unreadable]
@@ -257,6 +258,7 @@ def _latest_round(folder: Path) -> Optional[tuple]:
     return max((_round_order(f.stem) for f in folder.glob("*.json") if _ROUND_RE.fullmatch(f.stem)), default=None)
 
 
+# check: form
 def problems(n: Mapping) -> list[str]:
     """一条说明的字段合不合格(模块说明「一条说明的字段」),返回问题描述(合格为空)。只查形状,不查它说得对不对。"""
     if n.get("schema") != SCHEMA:
@@ -277,6 +279,7 @@ def problems(n: Mapping) -> list[str]:
     return out + draft_problems(rest)
 
 
+# check: form
 def draft_problems(d: Mapping) -> list[str]:
     """会话给的那部分(哪一轮、种类、贴在哪、要说的话、碰到什么、判下的日子)的形状。"""
     kind = d.get("kind")
@@ -324,6 +327,7 @@ def draft_problems(d: Mapping) -> list[str]:
     return out
 
 
+# check: form
 def _pin_problems(d: Mapping) -> list[str]:
     """贴的地方:question、feedback、sample、symbol + date 恰好一样。"""
     pins = [k for k in PINS if k in d]
@@ -336,6 +340,7 @@ def _pin_problems(d: Mapping) -> list[str]:
     return _chart_problems(d["symbol"], d["date"])
 
 
+# check: form
 def _chart_problems(symbol, date) -> list[str]:
     """一张图的股票代码与日期合不合格(空 = 合格)。"""
     out = []
@@ -350,6 +355,7 @@ def _chart_problems(symbol, date) -> list[str]:
     return out
 
 
+# check: form
 def _day_problems(x: Mapping) -> list[str]:
     """days 里一天的形状:{symbol, date, value, feedback?},value 是还算 / 不算(空 = 合格)。"""
     if set(x) - {"symbol", "date", "value", "feedback"} or not {"symbol", "date", "value"} <= set(x):
@@ -362,6 +368,7 @@ def _day_problems(x: Mapping) -> list[str]:
     return out
 
 
+# check: verdict
 def revoked_problems(r: Mapping) -> list[str]:
     """一条撤回记录的字段:{schema, remark, pattern, at, machine, round?, reply | quote}。"""
     if r.get("schema") != SCHEMA:
@@ -423,6 +430,7 @@ def facts(read_result: Mapping, ledger, rounds_dir: Path, pattern: str, node_nam
 
 # ---------------------------------------------------------------- 判法(只判「读成 X」)
 
+# check: verdict
 def decide(d: Mapping, f: Facts, *, recorded: bool = False) -> Decision:
     """判一句「读成 X」写不写(模块说明「为什么有它」)。d 是会话给的那部分;recorded 为真时(写的时候)指着的读法与
     条件必须已在账本里、读法的值也拿来比。不是 read_as、形状不对、贴的地方或指着的东西不在 → Refused。"""
@@ -441,6 +449,7 @@ def decide(d: Mapping, f: Facts, *, recorded: bool = False) -> Decision:
     return Decision(SKIP, ("恰好复述他点的那个选项的原文，只在这道题那一处，没有多推",))
 
 
+# check: verdict
 def _pointer_problems(d: Mapping, f: Facts, recorded: bool) -> list[str]:
     """贴的地方在不在;写的时候,指着的账本读法与条件在不在。"""
     out = []
@@ -469,6 +478,7 @@ def same_pin(n: Mapping, pin: Mapping) -> bool:
     return all(n.get(k) == pin.get(k) for k in _PIN_KEYS)
 
 
+# check: verdict
 def where_problems(d: Mapping, f: Facts) -> list[str]:
     """不判写不写的说明(其余说明、挪出去的旁注)写之前查的:形状对不对、贴的地方在不在;空 = 写得下。"""
     return draft_problems(d) or _pointer_problems(d, f, True)
@@ -655,6 +665,7 @@ def unwritable(draft: Mapping, f: Facts, *, root: Optional[Path] = None) -> list
     return []
 
 
+# check: verdict
 def _ready(draft: Mapping, f: Facts, root: Optional[Path]) -> None:
     """write 写之前除事实核对以外的那几道:不合格 → Refused。"""
     for key in ("schema", "id", "pattern", "created", "machine"):
@@ -677,6 +688,7 @@ def _ready(draft: Mapping, f: Facts, root: Optional[Path]) -> None:
         raise Refused([internal_words.describe(words)])
 
 
+# check: verdict
 def write(rounds_dir: Path, pattern: str, draft: Mapping, f: Facts, *, machine: str,
           root: Optional[Path] = None, now: Optional[dt.datetime] = None, factcheck: Optional[list] = None) -> dict:
     """写一条说明。read_as 先按写的时候的账本判(decide(recorded=True)),是 write 才写;remark 只查形状与贴的地方。
@@ -728,6 +740,7 @@ def to_revoke(reading: Reading, marks: Mapping, pattern: Optional[str] = None) -
             and n["kind"] != DEFERRED]
 
 
+# check: verdict
 def revoke(rounds_dir: Path, pattern: str, nid: str, *, machine: str, reply: Optional[str] = None,
            quote: Optional[str] = None, round: Optional[str] = None,
            now: Optional[dt.datetime] = None) -> dict:

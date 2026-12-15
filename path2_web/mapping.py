@@ -183,6 +183,7 @@ def _day(v) -> str | None:
     return None
 
 
+# check: verdict
 def _verdicts_problem_bi(verdicts) -> dict | None:
     """会话段 verdicts 的形状问题(两版 bi,英文版即原来的一句英文);形状对时返回 None。规则见模块说明「会话段」。"""
     if not isinstance(verdicts, dict) or not all(isinstance(k, str) and k for k in verdicts):
@@ -203,6 +204,7 @@ def _verdicts_problem_bi(verdicts) -> dict | None:
     return None
 
 
+# check: verdict
 def _session_problem_bi(session) -> dict | None:
     """会话段的形状问题(两版 bi,英文版即原来的一句英文);形状对时返回 None。规则见模块说明「会话段」:新格式
     (有 format 键)转给 path2_web/annotation/ledger.py 的 shape_problem_bi。"""
@@ -248,6 +250,7 @@ def _session_problem_bi(session) -> dict | None:
     return None
 
 
+# check: verdict
 def _session_problem(session) -> str | None:
     """会话段的形状问题(一句英文,即 _session_problem_bi 的英文版);形状对时返回 None。
     会话账本的写入(path2_web/annotation/ledger.py)与开轮检查(path2_web/annotation/round_checks.py)读它。"""
@@ -255,6 +258,7 @@ def _session_problem(session) -> str | None:
     return None if b is None else b["en"]
 
 
+# check: none — 只是把一条问题记成原字段与两版,不判什么
 def _set_problem(out: dict, key: str, b: dict) -> None:
     """记下一条问题:out[key] 是原字段(英文来源,取 b 的英文版),out[key + '_bi'] 是两版。"""
     out[key] = b["en"]

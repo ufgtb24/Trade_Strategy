@@ -261,6 +261,7 @@ class Result:
     problems: list = field(default_factory=list)
 
 
+# check: verdict
 def parse_result(text: str) -> Result:
     """读代理交回的判读结果(格式见模块说明「判读结果」)。空行、块头之外的说明行(不以「- 」开头)不算;以「- 」开头
     却认不出的行、块头之前的行记进 problems。"""
@@ -288,6 +289,7 @@ def parse_result(text: str) -> Result:
 
 
 
+# check: verdict
 def merge(results: Sequence[Result]) -> Result:
     """几份判读结果并成一份(按反馈分份派的几个代理各交一份;只有一份也过一遍):同一条反馈的同一天只能交回一次,
     多出来的那行记进 problems;各份末行的版本指纹要一致,不一致记进 problems。"""
@@ -326,6 +328,7 @@ class Refused(ValueError):
     """判读结果用不了(版本指纹对不上、有认不出的行),一处都没写。"""
 
 
+# check: verdict
 def apply(f, result: Result, *, app_ver: str, mapping_file, state: Mapping, history: Optional[Mapping] = None,
           page: Optional[Mapping] = None, machine: str, rnd: Optional[str] = None, mod=None) -> Applied:
     """照判读结果办(模块说明「判读结果」):f 是 backlog.Facts(要判的日子照它算);page 是页面上各处的值(judge 拒他

@@ -58,6 +58,7 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
+# check: verdict
 def _mappings(a, registry) -> list:
     """全部 app 的 mapping;--mapping 给了的 pattern 换成那份文件(试跑用:只读其中的 notes、features、session,不做
     mapping 的形状检查,四项核对和考题也只用这几样)。"""
@@ -78,6 +79,7 @@ def _mappings(a, registry) -> list:
     return out + list(given.values())
 
 
+# check: verdict
 def _part(text: str) -> tuple:
     """「有一种就算 1」→ (段, 编号);带口径的不收(口径改了用 --measure 给它所在的那一条)。"""
     from path2_web.annotation.ledger_legacy import parse_part
@@ -87,6 +89,7 @@ def _part(text: str) -> tuple:
     return role, number
 
 
+# check: verdict
 def _changes(a, feature: dict, draft: bool = True) -> list:
     """命令行给的改动:--draft 和现在存着的定义求差(draft=False 时不看它),再加上 --add / --remove / --reword /
     --measure;一样都没有 → Refused(只在 draft=True 时查)。"""
@@ -127,6 +130,7 @@ def _runner(mod, cfg):
     return run
 
 
+# check: verdict
 def run(a, cfg: dict | None = None, registry=None, runner=None) -> str:
     """跑一个子命令,返回要打印的 Markdown;读不出抛 Refused。registry 缺省现建注册表;runner(mod, cfg) 缺省见
     _runner(测试注入)。"""

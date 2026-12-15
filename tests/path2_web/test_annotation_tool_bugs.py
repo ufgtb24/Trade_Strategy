@@ -186,6 +186,25 @@ def test_status_only_takes_listed_values_and_keeps_history(tmp_path):
     assert tb.get(tmp_path, bug) == e
 
 
+def test_recommend_later_goes_with_asked_and_is_reset_each_time(tmp_path):
+    """推荐先不做(recommend_later)只跟着改成 asked 写、要带一句为什么;每次改成 asked 都重定:没带就去掉(推荐做)。
+    写坏的(空的、不是字符串)读不出。"""
+    bug = _said(tmp_path)["id"]
+    for kw, reason in [({"status": "fixed", "summary": "x", "tier": "direct"}, "推荐先不做只跟着改成问他写"),
+                       ({"status": "asked"}, "推荐先不做要带一句为什么")]:
+        with pytest.raises(tb.Refused) as e:
+            tb.update(tmp_path, bug, machine="pc", recommend_later="  " if kw["status"] == "asked" else "现在判得对", **kw)
+        assert any(r.startswith(reason) for r in e.value.reasons)
+    e = tb.update(tmp_path, bug, machine="pc", status="asked", tier="question", summary="要不要改",
+                  recommend_later=" 现在判得对 ")
+    assert e[tb.RECOMMEND_LATER] == "现在判得对" and tb.get(tmp_path, bug) == e
+    assert tb.RECOMMEND_LATER not in tb.update(tmp_path, bug, machine="pc", status="asked")
+    path = tb.bug_dir(tmp_path) / f"{bug}{tb.SUFFIX}"
+    path.write_text(json.dumps({**json.loads(path.read_text()), tb.RECOMMEND_LATER: ""}), encoding="utf-8")
+    with pytest.raises(tb.Refused, match="recommend_later"):
+        tb.get(tmp_path, bug)
+
+
 def test_update_unknown_or_malformed_id(tmp_path):
     with pytest.raises(tb.Refused, match="没有这一条"):
         tb.update(tmp_path, "pc-20261214T000000.000Z", machine="pc", status="fixed")

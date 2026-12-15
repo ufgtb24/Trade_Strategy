@@ -22,11 +22,16 @@ annotation-round 经命令 .claude/skills/annotation-round/scripts/fix_run.py �
      的批次清单(只收批次文件,不收隐藏的临时文件;文件名与内容指纹),照清单拷一份进 worktree、一份进本机运行目录
      (运行前的样子),拷完核指纹。worktree 里的配置写的标注目录不在 worktree 里面的(绝对路径、带 .. 出去的)不起:
    worktree 里的代码会写到别处,也不能清掉它再拷。
-3. 起 claude -p --worktree <名字>,工作目录是主目录,等它结束。第 ② 道:--settings 注入 PreToolUse 钩子(fix_guard.py,
-   拷进本机运行目录再跑,规则由 guard_rules 从主目录配置读);第 ③ 道:环境里带 store.FIX_RUN_ENV(值是真标注目录);
-   不带浏览器工具:--strict-mcp-config --no-chrome(spec D35,claude 起来时报的工具与 MCP 记进运行记录)。环境里去掉
+3. 起 claude -p --worktree <名字>,工作目录是主目录,等它结束。给它的话固定三段(修的模块照它解析):「用 <skill> skill
+   修标注工具的毛病。修的运行编号：<编号>。」、「轮次目录：<绝对路径>」(毛病记录、运行记录在它下面;试跑时是
+   --rounds-dir 给的替身)、「交给找毛病代理的对话记录：」下每行「- <路径>」(没有时一行「- 无（…）」)。
+   第 ② 道:--settings 注入 PreToolUse 钩子(fix_guard.py,拷进本机运行目录再跑,规则由 guard_rules 从主目录配置读);
+   第 ③ 道:环境里带 store.FIX_RUN_ENV(值是真标注目录);不带浏览器工具:--strict-mcp-config --no-chrome(spec D35,claude 起来时报的工具与 MCP 记进运行记录)。环境里去掉
    发起会话专属的变量(_SESSION_ENV)和主目录 .venv(VIRTUAL_ENV 与它在 PATH 里那一项:worktree 里借用主目录的
    .venv 会悄悄导入主目录的代码)。给它的指令(RULES)写明:没人在场、被拒不绕、不碰代理节点和网络出口、不碰页面。
+   环境里另带 BG_WAIT_ENV=BG_WAIT_MS:claude -p 派的代理在后台跑,它这一轮说完、代理还没交回时,缺省只再等 10 分钟就
+   停掉代理收工(独立审查一条大改动常超过 10 分钟,那条就半途丢了)。放到一小时(待验证 · 检查),不设成不限:这个上限
+   也管它放到后台的命令,留下一个不退出的(如临时后端),运行就一直不结束、锁一直不放。
 4. 比批次清单(第 ④ 道):运行前就有的批次改了或没了 → 这一次交出的提交一个也不合(tainted),改了、没了的那几批运行前
    的样子拷进同步的地方,开轮说明里告诉他,要不要恢复由他定;多出来的批次不算(他照常在页面上存)。
 5. 放锁。
@@ -107,6 +112,8 @@ RULES = """你是 annotation-round 起的一次无人值守的修的运行，没
 
 _BATCH_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z-[1-9]\d*\.json")    # 同 store 的批次文件名
 _RUN_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
+BG_WAIT_ENV = "CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS"     # claude -p 这一轮说完后等后台代理、后台命令的上限(毫秒)
+BG_WAIT_MS = 60 * 60 * 1000                                # 待验证 · 检查:独立审查一条大改动超过 10 分钟的缺省
 _SESSION_ENV = ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_BRIDGE_SESSION_ID", "CLAUDE_CODE_MESSAGING_SOCKET",
                 "CLAUDE_CODE_MESSAGING_TOKEN", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ATTENDED",
                 "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_PID", "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS",
@@ -381,6 +388,7 @@ def worktree_path(main: Path, name: str) -> Path:
     return Path(main) / ".claude" / "worktrees" / name
 
 
+# check: verdict
 def _prepare(plan: Plan, rec: dict, local: Path) -> None:
     """准备修的 worktree(模块说明「一次运行」第 2 步),把 worktree、工作分支、修的分支起点记进 rec;不起 → Stop。"""
     main, real = Path(plan.main), Path(plan.annotation_dir)
@@ -418,6 +426,7 @@ def _skill_missing(plan: Plan) -> Optional[str]:
     return None
 
 
+# check: verdict
 def _checkout(main: Path, wt: Path, branch: str, base_sha: str, local: Path) -> None:
     """修的 worktree 检出修的分支:已有就接着用(上一次没提交的改动先存一份再丢掉),没有就建。"""
     listed = {p.resolve(): b for p, b in _worktrees(main).items()}
@@ -454,6 +463,7 @@ def _worktrees(main: Path) -> dict:
     return out
 
 
+# check: verdict
 def _provision(main: Path, wt: Path, annotation_rel: str, local: Path) -> None:
     """照修的 worktree 里的 .worktree-prep 补齐(link / require / run);标注目录那一项跳过(另拷副本)。"""
     prep_file = wt / ".worktree-prep"
@@ -515,6 +525,7 @@ def compare(before: dict, after: dict) -> tuple[list[str], list[str]]:
     return changed, missing
 
 
+# check: verdict
 def copy_annotations(real: Path, dsts: Iterable[Path]) -> dict[str, str]:
     """照真标注的批次清单拷进各个目标(目标原来的东西先拿掉:软链只删链接,目录整个删),拷完逐个核指纹。
     返回清单。目标就是真标注、拷的时候真标注里的批次变了 → Stop。"""
@@ -593,6 +604,7 @@ def claude_command(plan: Plan, rec: dict, settings_file: Path) -> list[str]:
     """起 claude 的命令行(不带浏览器工具:不加载任何 MCP、不开 Chrome)。"""
     ts = "\n".join(f"- {t}" for t in rec["transcripts"]) or "- 无（两轮之间他报的毛病，或补起时没有要交的对话记录）"
     prompt = (f"用 {plan.skill} skill 修标注工具的毛病。修的运行编号：{rec['id']}。\n"
+              f"轮次目录：{Path(plan.rounds_dir).resolve()}\n"
               f"交给找毛病代理的对话记录：\n{ts}\n")
     return [plan.claude, "-p", prompt, "--worktree", plan.worktree_name, "--settings", str(settings_file),
             "--strict-mcp-config", "--no-chrome", "--output-format", "stream-json", "--verbose",
@@ -608,7 +620,7 @@ def _run_claude(plan: Plan, rec: dict, local: Path, lock: "_Lock") -> None:
     shutil.copy2(GUARD_SCRIPT, local / "fix_guard.py")
     settings = local / "settings.json"
     settings.write_text(json.dumps(hook_settings(local / "guard.json", local / "fix_guard.py")), encoding="utf-8")
-    env = {**_clean_env(os.environ), FIX_RUN_ENV: str(real.resolve())}
+    env = {**_clean_env(os.environ), FIX_RUN_ENV: str(real.resolve()), BG_WAIT_ENV: str(BG_WAIT_MS)}
     with open(local / "claude.jsonl", "w", encoding="utf-8") as out, \
             open(local / "claude.err", "w", encoding="utf-8") as err:
         proc = subprocess.Popen(claude_command(plan, rec, settings), cwd=main, env=env, stdin=subprocess.DEVNULL,
@@ -828,6 +840,7 @@ def _queue(rounds: Path, plan: Plan) -> Optional[str]:
 
 # ---------------------------------------------------------------- 小工具
 
+# check: none — git 命令失败时停,不是规矩
 def _git(repo: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
     r = subprocess.run(["git", "-C", str(repo), *args], capture_output=True, text=True)
     if check and r.returncode:

@@ -857,6 +857,7 @@ def build_router(*, registry, config_path, get_config, set_config,
         except (OSError, ValueError) as e:
             raise _annotation_failure(e) from None
 
+    # check: verdict
     @router.post("/annotations/batch")
     def annotations_append(batch: dict):
         """追加一批操作:body {ops: [{kind, id, base, value}]}。校验不过一条也不写;

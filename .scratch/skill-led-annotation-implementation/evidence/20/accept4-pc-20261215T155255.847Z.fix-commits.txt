@@ -1,0 +1,19 @@
+=== 9f0e16e673d852807394922e5aebeafedd3665fa
+反馈状态:范围外说「还算」的日子只记一笔,还在买只看标的范围里
+
+他的原话:只有标的范围里还在买，才算还在买。match.feedback_check 的 matched 只看 in_range;feedback_hits 与前端 feedbackHits 同口径不再因范围外还算的日子收 hit;共用例子文件与相关测试按新判法改答案,另加判法、状态接口、交还检查三条构造测试。
+
+Tool-Bug: pc-20261215T170000.000Z
+
+ path2_web/annotation/match.py                    | 31 ++++++-----
+ path2_web_ui/e2e/feedback-skill-days.spec.ts     | 10 ++--
+ path2_web_ui/e2e/feedback-verdicts.spec.ts       | 32 ++++++------
+ path2_web_ui/src/annotate/feedback.ts            | 15 +++---
+ path2_web_ui/tests/stores.walk.spec.ts           |  8 +--
+ tests/path2_web/fixtures/reference_examples.json | 66 ++++++++++--------------
+ tests/path2_web/test_annotation_api.py           | 50 +++++++++++++-----
+ tests/path2_web/test_annotation_backlog.py       | 14 +++++
+ tests/path2_web/test_annotation_match.py         | 38 ++++++++++----
+ tests/path2_web/test_annotation_revision.py      | 20 +++----
+ tests/path2_web/test_annotation_skill_days.py    |  2 +-
+ 11 files changed, 168 insertions(+), 118 deletions(-)

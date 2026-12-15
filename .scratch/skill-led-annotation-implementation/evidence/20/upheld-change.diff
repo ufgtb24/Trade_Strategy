@@ -1,0 +1,13 @@
+diff --git a/path2_web/annotation/match.py b/path2_web/annotation/match.py
+index b34c01f6..d58a93f0 100644
+--- a/path2_web/annotation/match.py
++++ b/path2_web/annotation/match.py
+@@ -211,7 +211,7 @@ def feedback_check(fb: Mapping, buys: "AppBuys", verdict: Optional[Mapping], *,
+     if skill is not None:
+         days[SKILL_UPHELD] = sorted((open_days - pos) & s_up)
+         days[SKILL_CLEARED] = sorted((open_days - pos) & s_cl - s_up)
+-    if days["in_range"] or days["upheld"]:
++    if days["in_range"]:
+         return "matched", days
+     if days["unjudged"] or days.get(SKILL_UPHELD) or days.get(SKILL_CLEARED):
+         return "unjudged", days

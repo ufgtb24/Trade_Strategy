@@ -73,8 +73,8 @@
 每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项},另可带 features:这句话挂在哪几个特征下(特征
 编号的数组,可省)。只在会话判了挂哪时写(他的话里没有特征名、原话和这一处的对象里都认不出说的是哪个特征,spec
 §2.4):下次在那个特征下比新话时找得到它(path2_web/annotation/attach.py)。同一处再记、没给 features 时沿用原来
-那个值的 features(挂哪是这一处的事,不随换一句话丢掉)。种类与各自的对象、值、另带的几项都在 PLACE_KINDS 与
-_check_value 里。
+那个值的 features(挂哪是这一处的事,不随换一句话丢掉)。种类与各自的对象、值、另带的几项都在 PLACE_KINDS、
+PLACE_VALUES(取值固定的那几种)与 _check_value 里。
 
 取晚的(spec §2.2、D17)
 ----------------------
@@ -244,6 +244,8 @@ PLACE_KINDS = {
     "answer": (("题号",), "那道题的选项", ("scope", "other")),
     "sample": (("股票", "日期"), "pos / neg", ()),
 }
+# 取值是固定几种的种类 → 那几种取值(_check_value 照它核;重放数空档时每种取值各算一种,path2_web/annotation/record_kinds.py)
+PLACE_VALUES = {"days": DAY_VALUES, "counts": COUNTS_VALUES, "escalation": ESCALATION_VALUES, "sample": SAMPLE_VALUES}
 PLACE_FEATURES = "features"                         # 一处的值都可带:会话判的这句话挂在哪几个特征下(模块说明)
 
 
@@ -257,6 +259,7 @@ def _plain(v):
     return json.loads(json.dumps(v, default=str, ensure_ascii=False))
 
 
+# check: verdict
 def check_at(at) -> str:
     """时刻:UTC 到秒 `YYYY-MM-DDTHH:MM:SSZ`;也收带时区的 ISO 写法(换算成 UTC)。不带时区、只到天 → LedgerError。"""
     if not isinstance(at, str) or not at.strip():
@@ -292,6 +295,7 @@ def _real_date(s) -> bool:
     return True
 
 
+# check: verdict
 def _text(text, what: str) -> str:
     """一段自由文字(原话、理由、读法、做什么):非空字符串。原样存,不改字。"""
     if not isinstance(text, str) or not text.strip():
@@ -299,6 +303,7 @@ def _text(text, what: str) -> str:
     return text
 
 
+# check: verdict
 def _ids(ids, pat: re.Pattern, what: str) -> list:
     out = []
     for x in ids or ():
@@ -310,6 +315,7 @@ def _ids(ids, pat: re.Pattern, what: str) -> list:
 
 
 # ───────────────────────── 一处的值:键 ─────────────────────────
+# check: verdict
 def place_key(kind: str, *target) -> str:
     """一处的键 `<种类> <对象…>`,对象的写法照 PLACE_KINDS 校验;不对 → LedgerError。"""
     if kind not in PLACE_KINDS:
@@ -345,6 +351,7 @@ def place_key(kind: str, *target) -> str:
     return " ".join([kind, *t])
 
 
+# check: verdict
 def parse_place(key) -> tuple:
     """一处的键 → (种类, 对象的几段);写法不对 → LedgerError。"""
     if not isinstance(key, str) or not key.strip():
@@ -354,6 +361,7 @@ def parse_place(key) -> tuple:
     return kind, tuple(target)
 
 
+# check: verdict
 def _check_value(kind: str, value, extra: Mapping, question_type: Optional[str] = None) -> tuple:
     """一处的值和另带的几项合不合这个种类;返回 (值, 另带的几项 dict)。不合 → LedgerError。"""
     allowed = PLACE_KINDS[kind][2]
@@ -362,7 +370,7 @@ def _check_value(kind: str, value, extra: Mapping, question_type: Optional[str] 
         raise LedgerError(f"{kind} 不带这几项: {', '.join(bad)}")
     extra = {k: v for k, v in extra.items() if v is not None and v is not False}
     if kind == "days":
-        if value not in DAY_VALUES:
+        if value not in PLACE_VALUES["days"]:
             raise LedgerError(f"days 的值只能是 upheld(还算)/ cleared(不算): {value!r}")
     elif kind == "cut":
         m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})?~(\d{4}-\d{2}-\d{2})?", value or "")
@@ -374,13 +382,13 @@ def _check_value(kind: str, value, extra: Mapping, question_type: Optional[str] 
         if not isinstance(value, str) or not _NODE.fullmatch(value):
             raise LedgerError(f"segment 的值是 node 名(标识符写法): {value!r}")
     elif kind == "counts":
-        if value not in COUNTS_VALUES:
+        if value not in PLACE_VALUES["counts"]:
             raise LedgerError(f"counts 的值只能是 no(不再作数)/ yes(还作数): {value!r}")
     elif kind == "sample":
-        if value not in SAMPLE_VALUES:
+        if value not in PLACE_VALUES["sample"]:
             raise LedgerError(f"sample 的值只能是 pos(这天就该买)/ neg(这天整个不该买): {value!r}")
     elif kind == "escalation":
-        if value not in ESCALATION_VALUES:
+        if value not in PLACE_VALUES["escalation"]:
             raise LedgerError(f"escalation 的值只能是 {' / '.join(ESCALATION_VALUES)}: {value!r}")
         if "charts" in extra:
             _text(extra["charts"], "图")
@@ -443,6 +451,7 @@ def _check_at(out, v, en, zh) -> None:
         _p(out, f"{en}.at must be a UTC time YYYY-MM-DDTHH:MM:SSZ", f"{zh} 的 at 要写成 UTC 时刻 YYYY-MM-DDTHH:MM:SSZ")
 
 
+# check: verdict
 def shape_problems(session) -> list:
     """新格式会话段的形状问题,[(英文, 中文)](空 = 没问题)。只看形状与取值,不对着 app、标注查。"""
     out: list = []
@@ -485,6 +494,7 @@ def shape_problems(session) -> list:
     return out
 
 
+# check: verdict
 def _by_session_problems(out: list, mine: Mapping) -> None:
     conds = mine.get("conditions")
     if conds is not None:
@@ -545,6 +555,7 @@ def _by_session_problems(out: list, mine: Mapping) -> None:
                f"session.by_session.tags 要把反馈编号对到 {', '.join(mapping_mod.SESSION_TAGS)} 之一")
 
 
+# check: verdict
 def _cond_problems(out: list, c: Mapping, en: str, zh: str) -> None:
     if "from" in c:
         _check_list(out, c["from"], _OBJ, f"{en}.from", f"{zh} 的 from ")
@@ -577,6 +588,7 @@ def _cond_problems(out: list, c: Mapping, en: str, zh: str) -> None:
         _check_at(out, c["at"], en, zh)
 
 
+# check: verdict
 def _user_problems(out: list, user: Mapping) -> None:
     places = user.get("places")
     if places is not None:
@@ -631,6 +643,7 @@ def _user_problems(out: list, user: Mapping) -> None:
                 _check_at(out, t["at"], f"session.user.todos[{t['id']}]", f"session.user.todos[{t['id']}]")
 
 
+# check: verdict
 def _place_features(fids) -> list:
     """一处的值另带的 features:特征编号的数组,不空、不重复;写法不对 → LedgerError。"""
     if not isinstance(fids, list) or not fids or not all(isinstance(f, str) for f in fids) or len(set(fids)) != len(fids):
@@ -638,12 +651,14 @@ def _place_features(fids) -> list:
     return _ids(fids, _WID, "features(特征 w-… 的编号)")
 
 
+# check: verdict
 def shape_problem_bi(session) -> Optional[dict]:
     """新格式会话段的形状问题(第一条,悬停两版 bi);没问题为 None。mapping 的会话段检查调它。"""
     ps = shape_problems(session)
     return bi(*ps[0]) if ps else None
 
 
+# check: verdict
 def _todo_links(question, feedback, single_task=None) -> dict:
     """待办可带的几项(模块说明「新格式的形状」):question 题号、feedback 反馈编号的数组(不空、不重复)、single_task
     这条待办要单独一轮做的那件事(SINGLE_TASKS)。返回要写进待办的那几项(没给的不出);写法不对 → LedgerError。"""
@@ -663,6 +678,7 @@ def _todo_links(question, feedback, single_task=None) -> dict:
     return out
 
 
+# check: verdict
 def check_when(when) -> str:
     """待办什么时候做:next(下一轮开头)/ round <round 名>(那一轮)/ after <一句白话>(等哪件事做完)。"""
     if not isinstance(when, str):
@@ -721,6 +737,7 @@ class Ledger:
         return self.session.get("user") or {}
 
 
+# check: verdict
 def read_session(session) -> Ledger:
     """会话段原样(yaml 读出的,可以是 None)→ Ledger。旧格式在内存里转成新形状(convert_legacy);新格式照读;
     format 是别的值、新格式形状不对 → LedgerError(不误读)。"""
@@ -738,6 +755,7 @@ def read_session(session) -> Ledger:
     return Ledger(_plain(session))
 
 
+# check: verdict
 def load(path) -> Ledger:
     """读一个 mapping 文件的账本(只读,文件不动);读不出 → LedgerError。"""
     p = Path(path)
@@ -1304,6 +1322,7 @@ class _Doc:
 _SESSION_LINE = re.compile(r"^session\s*:\s*(#.*)?$")
 
 
+# check: verdict
 def _open(path, *, need_new: bool = True) -> _Doc:
     """读 mapping 文件、找到会话段;不满足前提(模块说明「写」第 1 步)→ LedgerError。need_new:旧格式就拒写。"""
     path = Path(path)
@@ -1351,6 +1370,7 @@ def _open(path, *, need_new: bool = True) -> _Doc:
     return _Doc(path, data, raw, session, fmt, prefix)
 
 
+# check: verdict
 def _current(doc: _Doc) -> dict:
     """写之前的会话段(新形状,按固定次序);还没有会话段时是只有 format 的空账本。"""
     if doc.fmt is None:
@@ -1363,6 +1383,7 @@ def _current(doc: _Doc) -> dict:
     return _canon(doc.session)
 
 
+# check: verdict
 def _commit(doc: _Doc, new: Mapping, what: str, mod=None) -> str:
     """把会话段整段换成 new(新格式),事务式(模块说明「写」)。返回 what。"""
     new = _canon(new)
@@ -1449,6 +1470,7 @@ def names_day(text: str, day: str) -> bool:
     return False
 
 
+# check: verdict
 def _quote_hits(quote: str, evidence: Optional[DayEvidence], missing: str, tail: str) -> list:
     """规则一的前半(days、sample 共用):给了他打的字、原话逐字落在其中的那几条消息;没给 → LedgerError(missing + tail),
     找不到(或太短)→ LedgerError。"""
@@ -1463,6 +1485,7 @@ def _quote_hits(quote: str, evidence: Optional[DayEvidence], missing: str, tail:
     return hits
 
 
+# check: verdict
 def _days_named(hits: Sequence[str], days: Sequence[tuple], tail: str) -> None:
     """规则一的末段:含原话的那几条消息里要点到每一天(days 是 [(标签, 日期)],标签进报错)。"""
     miss = [f"{label} {d}" for label, d in days if not any(names_day(m, d) for m in hits)]
@@ -1470,6 +1493,7 @@ def _days_named(hits: Sequence[str], days: Sequence[tuple], tail: str) -> None:
         raise LedgerError(f"他说这句原话的那条消息没点到 {'、'.join(miss)}" + tail)
 
 
+# check: verdict
 def _rule_one(days: Sequence[tuple], quote: str, evidence: Optional[DayEvidence]) -> None:
     """规则一(模块说明):days 是要记成他说的 [(反馈编号, 日期)];依据对不上 → LedgerError。"""
     from path2_web.annotation.questions import DAY
@@ -1491,6 +1515,7 @@ def _rule_one(days: Sequence[tuple], quote: str, evidence: Optional[DayEvidence]
 SAMPLE_QUESTION_TYPES = ("buy", "granularity")      # 撑得起对整天判断的题:该不该买、粒度(整天还是一个特征)
 
 
+# check: verdict
 def _rule_one_sample(days: Sequence[tuple], quote: str, evidence: Optional[DayEvidence]) -> None:
     """对整天的判断(sample)的依据,照规则一的写法(模块说明「规则一」末段):days 是 [(股票, 日期)];给了题的,题要是
     贴着这只股票这一天的该不该买题或粒度题;没给的,含原话的那条消息要点到这一天。依据对不上 → LedgerError。"""
@@ -1510,6 +1535,7 @@ def _rule_one_sample(days: Sequence[tuple], quote: str, evidence: Optional[DayEv
 
 
 # ───────────────────────── 写:一处的值 ─────────────────────────
+# check: verdict
 def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, extra: Optional[Mapping] = None,
         page: Optional[Mapping] = None, question_types: Optional[Mapping] = None,
         features: Optional[Sequence[str]] = None, evidence: Optional[DayEvidence] = None, mod=None) -> str:
@@ -1657,6 +1683,7 @@ def add_todo(path, what: str, quote: str, when: str, *, at: Optional[str] = None
     return _commit(doc, new, f"加了待办 t-{n}({item['when']}):{item['what']}", mod)
 
 
+# check: verdict
 def remove_todo(path, tid: str, *, mod=None) -> str:
     """拿掉一条待办(做完了,或他改了主意)。"""
     doc = _open(path)
@@ -1677,6 +1704,7 @@ def _part(item) -> str:
     return f"{role} {number}" + (f" / 口径 {measure}" if measure is not None else "")
 
 
+# check: verdict
 def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None, reads: Optional[Sequence] = None,
                   segment: Optional[Sequence[str]] = None, lines: Optional[Sequence[str]] = None,
                   sources: Optional[Sequence[str]] = None, cuts: Optional[Sequence[str]] = None,
@@ -1759,6 +1787,7 @@ def set_condition(path, where: str, *, from_ids: Optional[Sequence[str]] = None,
     return _commit(doc, new, f"条件 {where} {'改了' if old is not None else '记下了'}", mod)
 
 
+# check: verdict
 def remove_condition(path, where: str, *, mod=None) -> str:
     """拿掉一条条件(app 里不再有它)。"""
     doc = _open(path)
@@ -1770,6 +1799,7 @@ def remove_condition(path, where: str, *, mod=None) -> str:
     return _commit(doc, new, f"拿掉了条件 {where}", mod)
 
 
+# check: verdict
 def rename_node(path, old: str, new_name: str, *, mod=None) -> str:
     """node 改名:账本里引旧名的地方一并换成新名(条件的 where 与 segment、一处的值里的 segment 与 cut),不留改名链。
     标注里的行首、切法记录是他的、不改,存的仍是写下时的名字:读的人按日期判它落在哪个现在的 node 上(line-heads.md
@@ -1815,6 +1845,7 @@ def rename_node(path, old: str, new_name: str, *, mod=None) -> str:
     return _commit(doc, new, f"node 改名 {old} → {new_name}:换了 {'、'.join(changed)}", mod)
 
 
+# check: verdict
 def set_reading(path, rid: str, line: int, text: str, *, records: Mapping, mod=None) -> str:
     """记 skill 对记录 rid(反馈或样本)的 note 第 line 行取的读法(每行一个现在的读法,换掉旧的)。records 是标注里
     这个 pattern 的反馈与样本 {编号: 记录}:那一行要有字;账本只记行号和那一行字的指纹,不抄原话。"""
@@ -1841,6 +1872,7 @@ def set_reading(path, rid: str, line: int, text: str, *, records: Mapping, mod=N
     return _commit(doc, new, f"{key} 的读法{'换了' if old else '记下了'}", mod)
 
 
+# check: verdict
 def remove_reading(path, rid_line: str, *, mod=None) -> str:
     """拿掉一行的读法(rid_line 写成 <记录编号>/<行号>);账本里没有就拒写。"""
     doc = _open(path)
@@ -1852,6 +1884,7 @@ def remove_reading(path, rid_line: str, *, mod=None) -> str:
     return _commit(doc, new, f"拿掉了 {rid_line} 的读法", mod)
 
 
+# check: verdict
 def judge(path, fid: str, days: Sequence[str], value: str, *, why: Optional[str] = None,
           page: Optional[Mapping] = None, mod=None) -> str:
     """记 skill 判的逐天:这几天还带(upheld)/ 不带(cleared)这条反馈说的毛病。他说过的那天不判(以他为准):对话里
@@ -1895,6 +1928,7 @@ def unjudge(path, fid: str, days: Sequence[str], *, mod=None) -> str:
     return _commit(doc, new, f"拿掉了 skill 判的 {fid} {'、'.join(gone)}", mod)
 
 
+# check: verdict
 def set_tag(path, fid: str, tag: str, *, page: Optional[Mapping] = None, mod=None) -> str:
     """挂或换原因标签。redefined 要他现在说着这条「不再作数」(一处 `counts <反馈编号>` 现在的值是 no,page 给了就和
     页面上的取晚的)。"""
@@ -1938,6 +1972,7 @@ def write_session(path, session: Mapping, *, replace_legacy: bool = False, mod=N
 
 
 # ───────────────────────── 快照与定格 ─────────────────────────
+# check: verdict
 def write_snapshot(path, snapshot: Mapping, *, mod=None) -> str:
     """写快照(定格用)。快照那一块两种格式形状一样:旧格式的账本只换 snapshot 那一块(ledger_legacy.write_snapshot,
     其余逐字不动,不转格式);新格式、还没有会话段的照新格式整段写。snapshot = {seen, samples, at?}。"""
@@ -2002,6 +2037,7 @@ def later_rounds(round_path) -> list[Path]:
     return sorted(out, key=_round_order)
 
 
+# check: verdict
 def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = False) -> str:
     """把 round 文件里的快照写进 mapping(path),再核对除快照外没变;不过就用写之前的原样恢复,LedgerError。
     save_before=True 时先把写之前的原样存成 before_path(round_path)(已存在且内容不同就拒写;快照和上一轮的恰好一样、
@@ -2047,6 +2083,7 @@ def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = Fals
     return msg + (f";写之前的原样存在 {before}" if save_before else "")
 
 
+# check: verdict
 def snapshot_problem(path) -> Optional[str]:
     """mapping 现在写不写得进快照(会话段是不是最后一个顶层键、写法认不认得出):写不进返回原因,写得进为 None。
     定格前(freeze_round)与开头判断、续跑(round_checks.opening / resume)都用它,两处口径一样。只读。"""
@@ -2061,6 +2098,7 @@ def snapshot_problem(path) -> Optional[str]:
     return None
 
 
+# check: verdict
 def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, registry=None,
                  code_version=None, single_task: Optional[str] = None) -> tuple[dict, str]:
     """定格一条命令做完:先看 mapping 写不写得进快照(写不进就不定格)→ revision.start_round(它的各种拦截照旧;
@@ -2117,6 +2155,7 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
 
 
 # ───────────────────────── 抽看的回答 ─────────────────────────
+# check: verdict
 def record_pool_answer(pool_path, symbol: str, answer: str, note: Optional[str] = None) -> str:
     """抽看(pool_sample.py)的回答记进抽样文件:只改这只股票那个买点的 answer、note(note 不给就清空),
     其余逐项不变;先写临时文件、读回来核对再换上去。answer 只能是 yes / no / unsure;note 同旧账本的文字校验。"""

@@ -196,6 +196,7 @@ class Reading:
     unreadable: list[tuple[str, str]] = field(default_factory=list)
     ended: list[tuple[dict, dict]] = field(default_factory=list)
 
+    # check: none — 列出读不出的题文件,不是规矩
     @property
     def problems(self) -> list[str]:
         """读不出的文件,每条「位置：原因」。"""
@@ -261,6 +262,7 @@ def checked_content(question: Mapping) -> dict:
     return {"type": "buy", **question}
 
 
+# check: verdict
 def _entry(pattern: str, question: Mapping, machine: str, t: dt.datetime) -> dict:
     """要写下的那道题(编号留空);字段不合格 → Refused。"""
     if not isinstance(pattern, str) or not pattern or "/" in pattern or pattern.startswith((".", "_")):
@@ -277,6 +279,7 @@ def _entry(pattern: str, question: Mapping, machine: str, t: dt.datetime) -> dic
     return entry
 
 
+# check: verdict
 def place(rounds_dir: Path, pattern: str, question: Mapping, *, machine: str,
           now: Optional[dt.datetime] = None, factcheck: Optional[list] = None) -> dict:
     """摆一道题:question 是这道题自己的字段(type 缺省 buy,选择题写它的来源;rank 缺省 1;round、text 与题型字段照
@@ -356,6 +359,7 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
     return out
 
 
+# check: verdict
 def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
     """一道题的字段合不合格(模块说明「一道题的字段」),返回问题描述(合格为空)。"""
     if q.get("schema") != SCHEMA:
@@ -403,6 +407,7 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
     return out
 
 
+# check: verdict
 def _chart_problems(q: Mapping, out: list) -> None:
     """贴着的那张图:symbol 的格式、date 的格式与不晚于训练段末日。"""
     try:
@@ -416,6 +421,7 @@ def _chart_problems(q: Mapping, out: list) -> None:
         out.append(f"date {d} 晚于训练段末日 {TRAIN_END}")
 
 
+# check: form
 def _choice_problems(q: Mapping, out: list) -> None:
     """选择题自己的字段(模块说明「选择题」):两三个不重复的白话选项、推荐其中一个、图要么带全要么不带。"""
     opts = q["options"]
@@ -439,6 +445,7 @@ def _is_date(d) -> bool:
     return isinstance(d, str) and bool(_DATE_RE.fullmatch(d))
 
 
+# check: form
 def _day_problems(q: Mapping, out: list) -> None:
     """逐天题自己的字段(模块说明「逐天题」):只查形状。"""
     if not (isinstance(q["feedback"], str) and re.fullmatch(rf"f-{MACHINE_PATTERN}-[1-9]\d*", q["feedback"])):
@@ -475,6 +482,7 @@ def _strs(v, *, nonempty: bool = False) -> bool:
     return isinstance(v, list) and (not nonempty or bool(v)) and all(isinstance(x, str) and x.strip() for x in v)
 
 
+# check: form
 def _draft_problems(q: Mapping, out: list) -> None:
     """起草题自己的字段(模块说明「起草题」、draft.py「一处(part)存成什么」):只查形状。"""
     if "transcripts" in q and not _strs(q["transcripts"], nonempty=True):
@@ -586,6 +594,7 @@ def answer_from_value(q: Mapping, v) -> Answer:
                   option=option, option_text=option_text(q, option) if option else None)
 
 
+# check: verdict
 def find(rounds_dir: Path, qid: str) -> dict:
     """按题号找一道题(各 pattern 的都找);找不到、读不出 → Refused。"""
     reading = read(rounds_dir)
@@ -609,6 +618,7 @@ def unapproved(read_result: Mapping, q: Mapping) -> Optional[str]:
     return None
 
 
+# check: verdict
 def draft_part(rounds_dir: Path, qid: str, read_result: Mapping, target: "draft.Target") -> tuple[dict, dict]:
     """写定义脚本要写的那一处:题号 qid 的起草题里改 target 的那一处,且他点了「好」。返回 (题, 那一处);题不在、不是
     起草题、没有这一处、他没点「好」 → Refused。"""
@@ -633,6 +643,7 @@ def unanswered(questions: list[dict], answered: Mapping) -> list[dict]:
 
 # ---------------------------------------------------------------- 题的结束(他答了之外的几种)
 
+# check: verdict
 def end_question(rounds_dir: Path, pattern: str, qid: str, kind: str, fields: Mapping, *, machine: str,
                  now: Optional[dt.datetime] = None) -> dict:
     """给一道还摆着的题写结束记录(模块说明「题的结束」;只给会话侧脚本用,依据由调用方先核好):kind 是 END_KINDS
@@ -669,6 +680,7 @@ def end_question(rounds_dir: Path, pattern: str, qid: str, kind: str, fields: Ma
     return _end_ordered(entry)
 
 
+# check: verdict
 def end_problems(e: Mapping) -> list[str]:
     """一条结束记录的字段合不合格(只看它自己;它对的题对不对得上由 _end_fits 在写的时候核)。"""
     if e.get("schema") != END_SCHEMA:

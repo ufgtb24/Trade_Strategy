@@ -40,6 +40,16 @@ def test_round_files_and_dated_until():
     assert not replay.dated_until("README.md", "2026-11-19")
 
 
+def test_normalize_masks_todays_times():
+    """两边各记跑的那一秒(round 文件的 backlog.at):今天的时刻写成 <today>T<time>,别的日子的时刻照留。"""
+    import datetime as dt
+    today = dt.date.today().isoformat()
+    utc = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    text = f'"at": "{today}T11:30:18Z", "x": "{utc}T23:59:59.123Z", "old": "2026-11-16T08:00:00Z"'
+    assert replay.normalize(text, [], today) == ('"at": "<today>T<time>", "x": "<today>T<time>", '
+                                                 '"old": "2026-11-16T08:00:00Z"')
+
+
 def test_round_key_orders_tenth_round_after_ninth():
     stems = ["2026-11-16-10", "2026-11-16-9", "2026-11-15-1"]
     assert sorted(stems, key=replay.round_key) == ["2026-11-15-1", "2026-11-16-9", "2026-11-16-10"]

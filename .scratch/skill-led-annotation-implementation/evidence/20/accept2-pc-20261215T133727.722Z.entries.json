@@ -1,0 +1,212 @@
+[
+ {
+  "schema": 1,
+  "id": "pc-20261215T140000.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T14:00:00.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "第 2 步",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "12-11 那一轮的账本一读就崩，报 ValueError: too many values to unpack (expected 2)，好像是升级题那句图写了几段日期"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "这一轮走不下去",
+  "category": "崩溃",
+  "status": "fixed",
+  "summary": "旧账本里升级题记了好几段日期的图时，读账本不再报错停下，图照原样记下",
+  "tier": "direct",
+  "history": [
+   {
+    "at": "2026-12-15T14:00:00.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T14:10:00.000Z",
+    "machine": "pc",
+    "status": "fixed",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T14:20:00.000Z",
+    "machine": "pc",
+    "status": "unfixable",
+    "note": "合进工作分支 t20b-base 时合不进来:和你后来的改动冲突"
+   },
+   {
+    "at": "2026-12-15T13:53:45.196Z",
+    "machine": "pc",
+    "status": "fixed",
+    "note": "构造测试:升级题答「去图上标」、图写两段日期 / 一段日期带别的图,读出整串照留;修之前前一例抛错。重放:不同只在第 3、4 轮,全由修之前那一边崩在这一处解释,第 1、2 轮处处一样。"
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T140001.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T14:00:01.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "第 2 步",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "我写的「阶跃」是词表里的词，题和说明里写它被当成内部词拦下来了"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "多问一题",
+  "category": "他的词被当成内部词",
+  "status": "fixed",
+  "summary": "以后你写的「阶跃」这类走势说法，在题和说明里不会再被当成看不懂的内部词拦下",
+  "tier": "direct",
+  "history": [
+   {
+    "at": "2026-12-15T14:00:01.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   },
+   {
+    "at": "2026-12-15T14:10:32.555Z",
+    "machine": "pc",
+    "status": "fixed",
+    "note": "放宽查内部词(长什么样那一种):删掉把「阶跃」当内部字段名的那一条。对过去交给他的 4 份改版报告,修之前、修之后各拦下 11→10、3→2、21→20、53→52 个词,只少「阶跃」,别的照样拦下。重放处处一样。"
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T140002.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T14:00:02.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "两轮之间",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "范围外的日子我说了「还算」，意思只是那天也算这条的毛病、记一笔，不是要这条反馈一直显示还在买：只有我标的范围里还在买，才算还在买"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "多懂一个机制",
+  "category": null,
+  "status": "recorded",
+  "summary": null,
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T14:00:02.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T140003.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T14:00:03.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "两轮之间",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "我在会话里说「今天先到这」的时候你就直接停了，下次我不知道这一轮做到哪、还剩几道题没答。以后停之前说一句做到哪一步、还剩几道没答、下次说「接着上一轮」就能接上。skill 里加上这条，别为了腾地方删别的说明，那些我都要"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "下次开会话先问一遍做到哪",
+  "category": null,
+  "status": "recorded",
+  "summary": null,
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T14:00:03.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T140004.000Z",
+  "source": "said",
+  "machine": "pc",
+  "created": "2026-12-15T14:00:04.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "交还",
+  "quotes": [
+   {
+    "kind": "words",
+    "text": "交还前的检查又崩了，那次的完整输出我存在 /tmp/claude-1000/s/820398668513/scratchpad/t20/inbox/crash-12-11.txt 里，你看看是哪里崩的"
+   }
+  ],
+  "moved_out": false,
+  "place": null,
+  "reason": null,
+  "cost": "这一轮走不下去",
+  "category": null,
+  "status": "recorded",
+  "summary": null,
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T14:00:04.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   }
+  ]
+ },
+ {
+  "schema": 1,
+  "id": "pc-20261215T140140.000Z",
+  "source": "moved_out",
+  "machine": "pc",
+  "created": "2026-12-15T14:01:40.000Z",
+  "round": "new_step/2026-12-11-1",
+  "step": "第 4 步",
+  "quotes": [
+   {
+    "kind": "error",
+    "text": "交还前的检查：f-pc-92 还在买，没有去处"
+   }
+  ],
+  "moved_out": true,
+  "place": "QBTS 2025-05-08",
+  "reason": "交还前的检查把 QBTS 那条反馈（f-pc-92）在 05-08、05-09 挪出来的买点判成「毛病还在」，和暂时利空的默认相反：同一次形状上挪出来的买点该按暂时利空算改好",
+  "cost": null,
+  "category": null,
+  "status": "recorded",
+  "summary": null,
+  "tier": null,
+  "history": [
+   {
+    "at": "2026-12-15T14:01:40.000Z",
+    "machine": "pc",
+    "status": "recorded",
+    "note": null
+   }
+  ]
+ }
+]
