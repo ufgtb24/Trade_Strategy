@@ -1,7 +1,8 @@
 # 上线前重放旧 4 轮兜底
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 parallel-tickets ticket-24 @ worktree impl/24-replay-old-rounds-backstop
 Blocked by: 09, 10, 11, 12, 13, 14, 15, 16, 21
 
 ## Purpose
