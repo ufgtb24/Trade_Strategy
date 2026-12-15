@@ -1,7 +1,8 @@
 # 一句话落到哪：按粒度落地、按特征挂好、只和同特征的比（过 SL-V10）
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-13 @ worktree impl/13-attach-by-feature-and-supersede
 Blocked by: 06, 08
 
 ## Purpose
