@@ -3,7 +3,7 @@
 # 去处（to 下每项一个键，一样东西可以去几处）：
 #   defn: 已在定义里，不重复起草（§8.1）            draft: 起草进定义的哪一行（§8.1、§8.5，D1 那道起草题）
 #   place: 账本一处的值（§8.2）                     todo: 待办（§8.2、§8.5）
-#   question: 进答题那一块的题（§8.5）              answered: 试走的题搬成答过的题（他的作答记成账本 answer 一处）
+#   question: 进答题那一块的题（§8.5）
 #   tell: 「要先告诉他」的一组（25 告诉他）          first_round: 交给第一轮改版（skill 接着改，§8.5「其余由 skill 接着改」）
 #   days_agent: 还没评的日子交逐天判读代理（§8.5）
 #   condition / reading: skill 的译法、门槛只搬现在的值（§8.4）
@@ -134,12 +134,12 @@ round4:
 # ───────────────────────────── 3. 试走作答（§8.5，08-user-answers.md） ─────────────────────────────
 # A 类：该不该买 / 切法 / 读法；B 类：逐天（反馈、日子照 08-sample-days.txt 的抽样次序）；C 类：新话碰到旧话。
 trial_answers:
-  - {id: A1, to: [answered: A1]}
-  - {id: A2, to: [answered: A2]}
+  - {id: A1, to: [defn: pattern 定义「本次阶跃的最高点依旧被前高压制」（他 11-17 的话；他点的读法和现在的定义、app 一致，app 照买）]}   # 等 Q04
+  - {id: A2, to: [question: Q4]}     # 写进「回吐比例太大」那道题当他说过的例子；等 Q04
   - {id: A3, to: [todo: t-2, place: cut JZ step 2023-01-11, tell: T-JZ]}
   - {id: A4, to: [question: Q10]}
-  - {id: A5, to: [answered: A5]}
-  - {id: A6, to: [answered: A6]}
+  - {id: A5, to: [place: sample SMMT 2024-06-14, tell: T-Q04]}   # 他对整天的判断记成样本；等 Q04
+  - {id: A6, to: [place: sample QBTS 2023-06-01, tell: T-Q04]}   # 同上
   - {id: B1, to: [place: days f-pc-112 2025-08-05]}
   - {id: B2, to: [place: days f-pc-74 2025-02-10]}
   - {id: B3, to: [place: days f-upc-116 2022-12-15]}
@@ -193,6 +193,9 @@ places:
     - {key: cut GOVX step 2022-07-25, value: 2022-07-25~2022-08-01, quote: 记成下一轮直接做, at: '2026-12-12'}
     - {key: cut JZ step 2023-01-11, value: ~2023-01-13, at: '2026-12-14T15:40:23Z',
        quote: 收在 01-13：最高价没再创新高、但收盘还在大涨的几根也算阶跃，「最高点」按收盘看}
+    # 试走 A5、A6：他对没标过的买点点了「该买」（题问的就是这一天），记成整天判断（样本 pos）；Q04 定了再落盘（25）
+    - {key: sample SMMT 2024-06-14, value: pos, quote: 该买, at: '2026-12-14T15:40:23Z'}
+    - {key: sample QBTS 2023-06-01, value: pos, quote: 该买, at: '2026-12-14T15:40:23Z'}
   # 试走逐天作答（B 类）：原话取他贴进对话那条消息里这一行竖线后的字；时刻取那条消息的时刻（trial.at）
   trial_days:
     B1: {fid: f-pc-112, date: '2025-08-05', value: cleared, quote: 不带}
@@ -244,6 +247,7 @@ conditions:
     why: 阶跃前约三个月内的最高价不高过阶跃最高价才买，读定型的阶跃；他 11-17 说「上方有前高」判的是阶跃冲高本身，不逐日比当天收盘
   plateau.new_shrink:
     reads: [{pattern: 注意新平台要相对于阶跃阶段出现明显的成交量缩小迹象}]
+    segment: [new_plat, step]
     threshold: {value: '0.41', by: [s-pc-38]}
     why: 新平台平均量不超过阶跃里量最大那天的 0.41 倍（比量最大那天：往前找起点会稀释阶跃平均量）
   plateau.new_calm:
@@ -253,9 +257,11 @@ conditions:
     why: 旧平台波动中位数为 0（价格卡档位）时改取平均数，阶跃照常开段；会话为对上正样本改的算法，他没就此表态
   plateau.settled:
     reads: [{pattern: 右侧在企稳后站上新平台}]
+    segment: [new_plat]
     threshold: {value: '1', by: [s-pc-82]}
     why: 企稳＝当天不创新平台以来的收盘新低；正样本 KULR 2024-04-01 前一天刚创新低，只能看当天
   plateau.big_wait:
+    segment: [step, new_plat]
     threshold: {value: 阶跃涨 3 倍以上算特别猛，之后至少站 5 天}
     why: 阶跃涨得特别猛的先在新平台站几天再买（他 11-16 在题里同意，按暂时利空）；门槛没量过
   plateau.new_hold:
@@ -412,19 +418,11 @@ questions:
       - 整条不再作数
     recommendation: a
 
-# 试走的 A 类题搬成答过的题（他点的就是作答；照 14，答题那一块里点「是」不算整天判断，不记成样本）
-answered:
-  A1: {symbol: INDO, date: '2024-10-21', about: 阶跃最高点有没有被前高压着, recommendation: 'yes', value: 'yes',
-       quote: 该买：阶跃冲过了前高就算数，收盘回到前高下面不要紧(推荐)}
-  A2: {symbol: KULR, date: '2022-11-25', about: 回吐比例太大, value: 'yes',
-       quote: 该买：这点回落还在新平台里，不算回吐比例太大}
-  A5: {symbol: SMMT, date: '2024-06-14', unannotated: true, value: 'yes', quote: 该买}
-  A6: {symbol: QBTS, date: '2023-06-01', unannotated: true, value: 'yes', quote: 该买}
-
 # ───────────────────────────── 7. 要先告诉他的一组（25 告诉他，他点头才落盘） ─────────────────────────────
 tell:
   T-813: 特征「派发」里 7 处写成「账本 new_step <日期>」的出处改成「对话 <他说的那天>」（§8.3）；现有写定义脚本写不进，见 Q03
   T-JZ: JZ 阶跃收在 01-13、「最高点」按收盘看（试走 A3），会改掉他 11-16 定的「用最高价判断阶跃结束」（§8.5）
   T-C3: 他在试走 C3 说 11-17 那句「并不是定义」，那句现在挂在派发释义下当出处之一；要不要拿掉由他在页面上定（出处锁不让会话删）
   T-C4: 「阶跃阶段涨幅过大，机构已经派发获利」三条反馈还作不作数（QC4），其中 CAPR 12-05 那条是「涨得特别猛的先站几天」的出处
+  T-Q04: 试走里他对 SMMT 2024-06-14、QBTS 2023-06-01 点的「该买」记成样本（动他的样本集合，见 Q04）
   T-DRAFT: 起草题里 L3、L4、L5 的内容是他在题里点的选项（会话写的字），按他 11-16 定的「点的同意不算」，写不写进定义由他在起草题里定

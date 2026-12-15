@@ -10,8 +10,8 @@
                                   git 仓库（重放要它当源仓库）；旧格式账本另存一份 <OUT>/legacy-mapping.yaml（迁移前留底）。
   check <OUT>                     重数：旧账本逐句、逐天判断、第 4 轮「下一轮要问你的」各条、试走作答、16 句读成 X、特征
                                   定义里「账本」出处，逐样对决定表；有没决定的、决定表里对不上东西的，打印出来、以 1 退出。
-  apply <OUT>                     先 check；再在副本上搬：账本整段换成新格式（升级题拆成每条反馈一处、补上一处的值与试走
-                                  逐天、改待办），条件补理由与门槛，摆起草题、第 4 轮的题、试走 A 类搬成答过的题，16 句读成 X
+  apply <OUT>                     先 check；再在副本上搬：账本整段换成新格式（升级题照组名搬、补原话，补上一处的值与试走
+                                  逐天、改待办），条件补理由与门槛，摆起草题、第 4 轮的题，16 句读成 X
                                   照 10 的输入重判。做了什么写进 <OUT>/applied.json。
   material <OUT> --out <材料>     还没评的日子交逐天判读代理的材料（days.py material，副本上）。代理照
                                   .claude/skills/annotation-round/references/agents.md「逐天判读」派；交回后
@@ -41,7 +41,7 @@ SLV5 = REPO / ".scratch/skill-led-annotation-implementation/evidence/10/slv5-rew
 PLAN = HERE / "plan.yaml"
 P = "new_step"
 R4 = "2026-12-11-1"                 # 第 4 轮（最后一轮）
-DEST_KINDS = ("defn", "draft", "place", "todo", "question", "answered", "tell", "first_round", "days_agent",
+DEST_KINDS = ("defn", "draft", "place", "todo", "question", "tell", "first_round", "days_agent",
               "condition", "reading", "superseded", "note", "dropped")
 NOT_MOVED = {"superseded": "§8.2 被改口盖掉的不搬", "note": "§8.4 skill 自己的注记", "dropped": "§8.4 旧反馈换新写法那一批",
              "condition": "§8.4 skill 的译法和门槛只搬现在的值", "reading": "§8.4 skill 的译法只搬现在的值"}
@@ -290,8 +290,8 @@ def _qid(text: str) -> str:
 
 def _remarks(out: Path, applied: dict) -> list[dict]:
     """16 句读成 X 照 10 的输入（18 条）在副本上重判：写 / 省 / 改成题（只判，不写）。"""
-    pins = {"A1": ("--question", applied["answered"]["A1"]), "A2": ("--question", applied["answered"]["A2"]),
-            "A5": ("--question", applied["answered"]["A5"]), "A6": ("--question", applied["answered"]["A6"]),
+    pins = {"A1": ("--chart", "INDO", "2024-10-21"), "A2": ("--question", applied["questions"]["Q4"]),
+            "A5": ("--chart", "SMMT", "2024-06-14"), "A6": ("--chart", "QBTS", "2023-06-01"),
             "A3": ("--chart", "JZ", "2023-02-28"), "A4": ("--question", applied["questions"]["Q10"]),
             "C1": ("--chart", "GOVX", "2022-07-25"), "C3": ("--feedback", "f-pc-108"),
             "C4": ("--question", applied["questions"]["QC4"]), "C6": ("--feedback", "f-pc-107"),
@@ -322,7 +322,7 @@ def apply(out: Path) -> None:
     if check(out, quiet=False):
         raise SystemExit("重数对不上，不搬")
     plan = _plan()
-    applied: dict = {"questions": {}, "answered": {}}
+    applied: dict = {"questions": {}}
     from path2_web.annotation import ledger as L
     # 1. 账本整段换成新格式
     _s, _v, conv = ledger_inputs(out)
@@ -355,19 +355,6 @@ def apply(out: Path) -> None:
         if q.get("symbol"):
             args += ["--symbol", q["symbol"], "--date", q["date"]]
         applied["questions"][name] = _qid(_run("questions.py", *args, *_common(out)))
-    # 5. 试走 A 类搬成答过的题：摆「该不该买」的题，他的作答记成账本 answer 一处
-    for name, a in plan["answered"].items():
-        args = ["place", P, "--symbol", a["symbol"], "--date", a["date"], "--rank", 2]
-        if a.get("unannotated"):
-            args.append("--unannotated")
-        if a.get("about"):
-            args += ["--about", a["about"]]
-        if a.get("recommendation"):
-            args += ["--recommendation", a["recommendation"]]
-        qid = _qid(_run("questions.py", *args, *_common(out)))
-        applied["answered"][name] = qid
-        _run("ledger.py", P, "--mapping", _mapping(out), *_common(out), "say", "answer", qid, "--value", a["value"],
-             "--quote", a["quote"], "--at", plan["trial"]["at"])
     # 6. 16 句读成 X 重判
     applied["remarks"] = _remarks(out, applied)
     (out / "applied.json").write_text(json.dumps(applied, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
@@ -390,8 +377,6 @@ def _dest(d: dict, applied: dict) -> str:
     if k == "question":
         qid = applied["questions"].get(v) or "（未摆）"
         return f"题 {v}（{qid}）"
-    if k == "answered":
-        return f"答过的题 {v}（{applied['answered'].get(v, '（未摆）')}）"
     if k == "draft":
         return f"起草题 {v}（{applied.get('draft', '（未摆）')}）"
     if k == "tell":
@@ -416,8 +401,6 @@ def _check_landed(d: dict, session: dict, applied: dict) -> str:
         return "✓" if v in (session.get("by_session") or {}).get("readings", {}) else "✗"
     if k == "question":
         return "✓" if v in applied["questions"] else "✗"
-    if k == "answered":
-        return "✓" if f"answer {applied['answered'].get(v)}" in places else "✗"
     if k == "draft":
         return "✓" if applied.get("draft") else "✗"
     return ""
@@ -443,7 +426,7 @@ def report(out: Path, dest: Path) -> None:
             if mark.startswith("✗"):
                 bad.append(f"{group} {ident}：{_dest(dd, applied)} {mark}")
             cells.append(f"{_dest(dd, applied)} {mark}".strip())
-        rows.append((group, ident, short.replace("|", "｜"), "；".join(cells)))
+        rows.append((group, ident, short.replace("|", "｜"), "；".join(cells), list(dests[0])[0]))
 
     for s in sentences:
         k = sentence_key(s)
@@ -473,15 +456,37 @@ def report(out: Path, dest: Path) -> None:
     for name, ln in ledger_sources(out):
         emit("账本出处（§8.3）", name, ln[:60], [{"tell": "T-813"}])
 
+    # 每样东西（不是每个去处）各算一次：按它的第一个去处归类
+    items: dict = {}
+    for g, _i, _s, _d, first in rows:
+        items.setdefault(g, {}).setdefault(first, 0)
+        items[g][first] += 1
+    # 副本上现在的题与 skill 判的逐天
+    from path2_web.annotation import questions as Q
+    rd = Q.read(_rounds(out), P)
+    by_type: dict = {}
+    for q in rd.questions:
+        by_type[q["type"]] = by_type.get(q["type"], 0) + 1
+    sdays = (session.get("by_session") or {}).get("days") or {}
+    up = sum(1 for ds in sdays.values() for v in ds.values() if v["value"] == "upheld")
+    cl = sum(1 for ds in sdays.values() for v in ds.values() if v["value"] == "cleared")
     lines = ["# 迁移演练对账表（副本）", "",
              f"副本：{out}；代码：{subprocess.run(['git', '-C', str(REPO), 'rev-parse', '--short', 'HEAD'], capture_output=True, text=True).stdout.strip()}",
              "", "「✓」是在副本上核过落下了（一处的值、待办、条件、读法在新账本里，题摆上了）；没标的是不落地的去处"
              "（已在定义里、先告诉他、交给第一轮、不搬的几类）。", "", "## 计数", ""]
+    lines += ["每样东西按它的第一个去处归一次类（条数）：", ""]
+    for g, c in items.items():
+        lines.append(f"- {g}（{sum(c.values())} 样）：" + "、".join(f"{k} {n}" for k, n in sorted(c.items())))
+    lines += ["", "全部去处（一样东西可以去几处，去处次数）：", ""]
     for g, c in counts.items():
         lines.append(f"- {g}：" + "、".join(f"{k} {n}" for k, n in sorted(c.items())))
+    lines += ["", f"副本上摆着的题（没结束的）：{len(rd.questions)} 道，按题型 "
+              + "、".join(f"{k} {n}" for k, n in sorted(by_type.items()))
+              + "（起草题替他点了「好」、已写进定义的那道仍在列里，演练用）。"
+              f"skill 判的逐天：还带毛病 {up} 天、不带 {cl} 天。"]
     lines += ["", f"落地核对没过：{len(bad)} 处" + ("" if not bad else "：" + "；".join(bad)), "",
               "## 逐项", "", "| 类 | 哪一条 | 内容（短） | 去处 |", "|---|---|---|---|"]
-    lines += [f"| {g} | {i} | {s} | {d} |" for g, i, s, d in rows]
+    lines += [f"| {g} | {i} | {s} | {d} |" for g, i, s, d, _f in rows]
     dest.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"写了 {dest}：{len(rows)} 行；落地核对没过 {len(bad)} 处")
     for b in bad:
