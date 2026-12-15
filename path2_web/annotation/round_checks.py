@@ -201,6 +201,7 @@ from path2_web.annotation import (before_asking, feature_checks, heads, match, p
 from path2_web.annotation.changes import renamed_old
 from path2_web.annotation.feature_checks import unlinked_mentions, unmapped_features
 from path2_web.annotation import ledger as L
+from path2_web.annotation import retranslate
 from path2_web.annotation.ledger import before_path, snapshot_problem
 from path2_web.annotation.ledger_legacy import feature_lines
 from path2_web.annotation.cut_check import check_cut
@@ -812,14 +813,10 @@ class OutSupport:
     why: str            # 撑着它的是什么 / 为什么撑不住
 
 
-def _squash(text: Optional[str]) -> str:
-    return re.sub(r"\s+", "", text or "")
-
-
 def definition_supports(quote: Optional[str], definition: Optional[str]) -> bool:
     """回不来的写法有没有他的话撑着(spec §2.7,path2/GLOSSARY.md:198):只看引的这句原话现在在不在 pattern 定义里
     (两边去掉全部空白再比:定义可能折行)。他把那句从定义里删了、改了,就不再撑着;账本里的话一律不算。"""
-    return bool(_squash(quote)) and _squash(quote) in _squash(definition)
+    return retranslate.in_definition(quote, definition)
 
 
 def outbound_support(marks: plan_marks.PlanMarks, definition: Optional[str]) -> list[OutSupport]:
@@ -1220,6 +1217,13 @@ def _hung(lines) -> set:
     return {b["node"] for line in lines for b in line.get("nodes") or ()}
 
 
+def _checkable(line: Mapping, specs: Mapping) -> bool:
+    """这一行 K3 核得了:行首挂了 node,且挂的都是现在 app 里有的 node。挂着现在已没有的名字的(改过名、拆分了的)
+    按日期判它落在哪个现在的 node 上是会话的事(references/line-heads.md 第 13 节),脚本不替它对名字,这一行不核。"""
+    nodes = [b["node"] for b in line.get("nodes") or ()]
+    return bool(nodes) and all(n in specs for n in nodes)
+
+
 def _line_tokens(rid: str, k: int, places) -> set:
     """一行在处理清单里能写的编号(这一行的各处引用与它们的特征组、引用之外的字、现象时段;places 是这一行的各处
     引用):K3 看这一行有没有进第二段。"""
@@ -1240,7 +1244,8 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
     有的行对得上、有的对不上就看不出是从哪一行推出的,要用 cond --lines 写明「出自」。读的段:
     条件记了 segment 照它;没有的照 where 的规则描述(_cond_reads),读整个复合事件上的字段、或对不上 app 的,要用 cond
     --segment 记明。now、at_freeze 是现在的账本与定格时的账本(新形状,_read_session)。只核新写、接着写过的条件(和定格
-    时那条的值不一样):上一轮问过、用户同意的那一条不每轮重拦。行首里的 node 名照标注里存的读(改过名的旧名账本不对)。
+    时那条的值不一样):上一轮问过、用户同意的那一条不每轮重拦。行首里的 node 名照标注里存的读(改过名的旧名账本不对);
+    挂着现在 app 里已没有的 node 名的行不核,和没挂 node 的一样(_checkable)。
     by_record 是 places_by_record 的结果(覆盖那几行的编号按它算)。"""
     spec = _app_spec(mod)
     if spec is None:
@@ -1254,7 +1259,7 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
             continue
         recs = {rid: records[rid] for rid in cond.get("from") or () if rid in records and records[rid].get("lines")}
         headed = [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
-                  if line.get("nodes")]
+                  if _checkable(line, specs)]
         if not headed:
             continue
         got, declared, why = _cond_reads(where, cond, specs)
@@ -1262,12 +1267,12 @@ def _read_node_problems(marks: plan_marks.PlanMarks, now: Mapping, at_freeze: Ma
         if declared:      # 声明的行里没挂 node 的谈不上读错 node,只拿挂了的核;都没挂就不核
             src = [(rid, k, records[rid]["lines"][k - 1]) for rid, k in declared
                    if rid in records and k <= len(records[rid].get("lines") or ())
-                   and records[rid]["lines"][k - 1].get("nodes")]
+                   and _checkable(records[rid]["lines"][k - 1], specs)]
             if not src:
                 continue
         elif at := [(rid, k, line) for rid, rec in recs.items() for k, line in enumerate(rec["lines"], 1)
                     if (rid, k) in cited]:
-            src = [x for x in at if x[2].get("nodes")]
+            src = [x for x in at if _checkable(x[2], specs)]
             if not src:   # 引用那几个特征的行都没挂 node,同样不核
                 continue
         else:

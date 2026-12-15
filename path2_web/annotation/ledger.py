@@ -48,7 +48,7 @@
 - 他的原话必有;只有从旧账本转来、当时没存原话的值(时刻只到天或为空的)可以为空,迁移时补;
 - 待办可另带两项,说明它管的是哪里(交还时「每条还在买的反馈都有去处」「点了先放着的题进了待办」照它们认,
   path2_web/annotation/backlog.py):question 是它从哪道题来(他在那道题上点了「先放着」),feedback 是它管哪几条
-  反馈(编号的数组);另可带 single_task(cut / tuning):它是要单独一轮做的改切法 / 调参(他在切法题里选了改切法),
+  反馈(编号的数组);另可带 single_task(cut):它是要单独一轮做的改切法(他在切法题里选了改切法),
   开头判断照它定「下一轮只做这件事」(round_checks.pending_cuts);旧账本的待实施改切法行(where 是 <node>.cut)转来
   时带 cut;
 - 键都按固定次序写(条件、读法、逐天、标签、一处的值按键排,待办按编号),同样的内容写出的字节一样。
@@ -186,7 +186,7 @@ CITE_USES = tuple(legacy.CITE_USES)                 # block / require
 POOL_ANSWERS = ("yes", "no", "unsure")
 WHEN_NEXT = "next"                                  # 待办:下一轮开头做
 TODO_KEYS = (("id", "what", "quote", "when", "at"), ("question", "feedback", "single_task"))   # 待办的键:必有的、可带的
-SINGLE_TASKS = ("cut", "tuning")                    # 只做一件事的一轮做的那件事(freeze.py --single-task 的取值)
+SINGLE_TASKS = ("cut",)     # 待办可带的 single_task:只有改切法(切法题他选了改切法;开头判断据此给只改切法的一轮)
 BY_SESSION_KEYS = ("conditions", "readings", "days", "overruled", "tags")
 USER_KEYS = ("places", "todos")
 SESSION_KEYS = ("format", "snapshot", "by_session", "user")
@@ -828,15 +828,27 @@ def to_migrate_words(led: "Ledger") -> list:
     return out
 
 
+def _local_day(at) -> str:
+    """他说话的时刻落在本机的哪一天(YYYY-MM-DD):到秒的 UTC 时刻换成本机日期(同对话出处的日期口径,feature_write);
+    只到天的(旧账本转来的)照写的那天;没有为空串。"""
+    at = str(at or "")
+    if "T" not in at:
+        return at[:10]
+    try:
+        return dt.datetime.fromisoformat(at.replace("Z", "+00:00")).astimezone().date().isoformat()
+    except ValueError:
+        return at[:10]
+
+
 def user_quotes(led: "Ledger", date: str) -> list:
     """账本里他这一天说的原话(出处「账本 <pattern> <日期>「原话」」核对用,path2_web/annotation/feature_write.py):
-    一处的值、待办里他说的时刻在这一天的原话;旧格式的账本另加待迁移那一组里这一天的他的原话(to_migrate_words)。
-    只看现在的值:被换掉的旧话不在里面。"""
+    一处的值、待办里他说的时刻在这一天(本机日期,_local_day)的原话;旧格式的账本另加待迁移那一组里这一天的他的原话
+    (to_migrate_words)。只看现在的值:被换掉的旧话不在里面。"""
     s = led.session
     out = [v["quote"] for v in ((s.get("user") or {}).get("places") or {}).values()
-           if v.get("quote") and str(v.get("at") or "")[:10] == date]
+           if v.get("quote") and _local_day(v.get("at")) == date]
     out += [t["quote"] for t in ((s.get("user") or {}).get("todos") or ()) if t.get("quote")
-            and str(t.get("at") or "")[:10] == date]
+            and _local_day(t.get("at")) == date]
     out += [q for d, _w, q in to_migrate_words(led) if d == date]
     return list(dict.fromkeys(out))
 
@@ -1437,8 +1449,8 @@ def unsay(path, places: Sequence[str], *, mod=None) -> str:
 def add_todo(path, what: str, quote: str, when: str, *, at: Optional[str] = None, question: Optional[str] = None,
              feedback: Optional[Sequence[str]] = None, single_task: Optional[str] = None, mod=None) -> str:
     """加一条待办:做什么(skill 的话)、他的原话、什么时候做(check_when)、他说这话的时刻(缺省现在);question 是它
-    从哪道题来(他点了「先放着」的那道),feedback 是它管哪几条反馈,single_task 是它要单独一轮做的那件事(cut 改切法 /
-    tuning 调参:他在切法题里选了改切法、记成下一轮做的,开头判断照它给「新开一轮(只改切法)」;_todo_links)。同样
+    从哪道题来(他点了「先放着」的那道),feedback 是它管哪几条反馈,single_task 是它要单独一轮做的那件事(只有 cut 改切法:
+    他在切法题里选了改切法、记成下一轮做的,开头判断照它给「新开一轮(只改切法)」;_todo_links)。同样
     的一条已经有了不重加。返回的说明里写编号。"""
     doc = _open(path)
     cur = _current(doc)

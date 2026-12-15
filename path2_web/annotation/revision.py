@@ -156,6 +156,7 @@ from path2_web.annotation.changes import pattern_changes, renamed_old
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.feature_checks import ASKED, BLIND, FAILED, NEG, PICKED, POS, by_feature
 from path2_web.annotation import ledger as L
+from path2_web.annotation.ledger_legacy import CITE_USES
 from path2_web.annotation import retranslate
 from path2_web.annotation.mentions import AUTO_MATCHED, MARKED
 from path2_web.annotation.store import blind_mark, cut_span, own_feedback, read_annotations
@@ -580,7 +581,7 @@ def _ledger(session, read: Optional[Mapping] = None, pattern: Optional[str] = No
 def _cond_text(c: Mapping) -> str:
     """一条条件现在的值写成一句(摘要、改版报告里看):读定义的哪一句、读哪一段、门槛、理由;一样都没记为空串。"""
     parts = [*(f"读 pattern 定义「{_short(r['pattern'])}」" for r in c.get("reads") or () if "pattern" in r),
-             *(f"读 {r['feature']} 的「{r['item']}」(拿来{'挡' if r['use'] == 'block' else '要求'})"
+             *(f"读 {r['feature']} 的「{r['item']}」(拿来{CITE_USES.get(r['use'], r['use'])})"
                for r in c.get("reads") or () if "feature" in r)]
     if c.get("segment"):
         parts.append(f"读 {'、'.join(c['segment'])} 那一段")

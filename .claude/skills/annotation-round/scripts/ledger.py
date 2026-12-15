@@ -27,7 +27,7 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
                                              (或页面上的更晚、仍以页面为准)
     unsay <种类> <对象…>                      拿掉一处的值(他说记错了、改回去)
     todo add --what W --quote Q --when next|"round <R>"|"after <等哪件事>" [--at T] [--question 题号]
-             [--feedback 反馈编号…] [--single-task cut|tuning]
+             [--feedback 反馈编号…] [--single-task cut]
                                              --question:它从哪道题来(他点了「先放着」);--feedback:它管哪几条反馈;
                                              --single-task:这件事要单独一轮做(切法题他选了改切法 → cut),开头判断照它
     todo rm <编号>                           做完了,或他改了主意
@@ -108,8 +108,8 @@ def _parser() -> argparse.ArgumentParser:
     q.add_argument("--at", help="他说这句话的时刻(缺省现在)")
     q.add_argument("--question", help="它从哪道题来:他在那道题上点了「先放着」(题号 q-…)")
     q.add_argument("--feedback", nargs="+", help="它管哪几条反馈(编号 f-…)")
-    q.add_argument("--single-task", choices=("cut", "tuning"),
-                   help="这件事要单独一轮做(只做一件事的一轮):cut 改切法、tuning 调参")
+    q.add_argument("--single-task", choices=("cut",),
+                   help="这件事要单独一轮做(只做一件事的一轮):cut 改切法(切法题他选了改切法)")
     q = tsub.add_parser("rm", help="拿掉一条待办")
     q.add_argument("tid", help="待办编号 t-<n>")
 

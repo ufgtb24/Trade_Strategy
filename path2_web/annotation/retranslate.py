@@ -39,7 +39,13 @@ class Stale:
 
 
 def _squash(text: Optional[str]) -> str:
+    """去掉全部空白(定义可能折行,比原句在不在定义里时两边都这样比)。"""
     return re.sub(r"\s+", "", text or "")
+
+
+def in_definition(sentence: Optional[str], definition: Optional[str]) -> bool:
+    """引的这句原话现在还在定义里(两边去掉全部空白再比);句子是空的算不在。"""
+    return bool(_squash(sentence)) and _squash(sentence) in _squash(definition)
 
 
 def item_text(features: Sequence[Mapping], fid: str, part: str) -> Optional[str]:
@@ -69,6 +75,7 @@ def item_mark(text: str) -> str:
 
 
 def _pattern_definition(state: Mapping, pattern: str) -> Optional[str]:
+    """标注里这个 pattern 现在的定义原文;没有这个 pattern 为 None。"""
     pat = next((p for p in state.get("patterns") or () if p.get("name") == pattern), None)
     return None if pat is None else pat.get("definition")
 
@@ -106,7 +113,7 @@ def stale(session: Mapping, state: Mapping, pattern: str, history: Optional[Mapp
     for where, c in sorted((mine.get("conditions") or {}).items()):
         for r in c.get("reads") or ():
             if "pattern" in r:
-                if not _squash(r["pattern"]) or _squash(r["pattern"]) not in _squash(definition):
+                if not in_definition(r["pattern"], definition):
                     out.append(Stale("condition", where, f"pattern 定义「{r['pattern']}」",
                                      "这句现在不在 pattern 定义里(他改了或删了)"))
                 continue

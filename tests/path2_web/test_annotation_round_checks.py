@@ -2072,11 +2072,11 @@ def test_k3_only_rows_written_this_round(env, k3):
 
 def test_k3_reads_line_heads_as_stored_after_a_rename(env, k3):
     """行首里存的是改名前的 node 名(stepX),账本记了 node 改名 stepX → step:账本就地换名、不留改名链,也不替标注对名字
-    (spec §2.7),照标注里存的名字核——读的 step 不在 stepX 里,拦下,要进第二段问(行首里的旧名照 line-heads.md 第 13 节
-    按日期判)。"""
+    (spec §2.7)。stepX 现在 app 里已没有,这一行按日期判落在哪个 node 上是会话的事(line-heads.md 第 13 节),K3 不核、
+    不拦——纯改名不逼着出题。"""
     R = k3("stepX", _cond("plateau.step_big", "；2026-11-30 node 改名：stepX → step"))
     out = _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->"))
-    assert len(out.problems) == 1 and "挂的 node(`stepX`)里" in out.problems[0], out.problems
+    assert out.ok, out.problems
 
 
 QN = _op("feature", "w-pc-7", {"id": "w-pc-7", "name": "量能"})    # K3 退路用的特征:只在反馈原话里引用

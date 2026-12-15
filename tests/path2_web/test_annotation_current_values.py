@@ -257,3 +257,20 @@ def test_four_checks_list_only_his_current_words_in_the_ledger(mp):
     assert "派发先放着" in words()
     L.remove_todo(mp, "t-1")
     assert "派发先放着" not in words()
+
+
+def test_ledger_source_date_is_the_local_day_he_said_it(mp, monkeypatch):
+    """特征定义里「账本 <pattern> <日期>「原话」」的出处按他说这话那天的本机日期核(同对话出处的口径):UTC 晚上 8 点
+    说的,在东八区是第二天;只看现在的值,他后来改口换掉的那句不再找得到。"""
+    import time
+    monkeypatch.setenv("TZ", "Asia/Shanghai")
+    time.tzset()
+    try:
+        L.say(mp, ["counts f-pc-1"], "no", "这条不算了", at="2026-12-14T20:00:00Z")
+        led = L.load(mp)
+        assert L.user_quotes(led, "2026-12-15") == ["这条不算了"] and L.user_quotes(led, "2026-12-14") == []
+        L.say(mp, ["counts f-pc-1"], "yes", "还是算吧", at="2026-12-15T02:00:00Z")
+        assert L.user_quotes(L.load(mp), "2026-12-15") == ["还是算吧"]
+    finally:
+        monkeypatch.undo()
+        time.tzset()

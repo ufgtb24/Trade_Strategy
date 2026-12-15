@@ -74,7 +74,6 @@ _CONVERSATION_LOC = re.compile(CONVERSATION_WORD + r"\s+(\d{4}-\d{2}-\d{2})")
 _FEATURE_KEYS = {"id", "name", "definition"}
 _CARRIED_KEYS = ("auto_match", "definition_exits")      # 改定义时原样带着、会话不改的键(用户在页面上定的)
 
-# ledger(pattern) → 这个 pattern 的账本条件行 [{where, from, state}];没有哪个 app 的账本写这个 pattern → None
 LedgerOf = Callable[[str], Optional[Mapping]]   # pattern 名 → 写了它的 app 的 mapping 会话段原样(没有 app 为 None)
 
 
@@ -350,7 +349,7 @@ def check_definition(new_text: str, old_text: Optional[str], state: Mapping, led
                      history: Optional[Mapping] = None, transcripts: Sequence[Path] = ()) -> Report:
     """写之前的全部核对(见模块说明)。old_text 是这个特征现在存着的定义(新建的为 None);state 是 read_annotations
     的 state,history 是同一次读出的名字历史(name_history.by_name;不给就不认改过名的引用);ledger 按 pattern 名给
-    账本条件行;transcripts 是核对话出处用的对话记录。"""
+    写了它的 app 的会话段原样(LedgerOf);transcripts 是核对话出处用的对话记录。"""
     new, old = parse_definition(new_text), parse_definition(old_text)
     rep = Report(format=_format_problems(new), notices=_notices(old, new))
     if not new.structured:
