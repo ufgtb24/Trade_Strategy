@@ -1,7 +1,8 @@
 # 修的模块：按类修、分三档、自己验、规则不净增
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 parallel-tickets ticket-20 @ worktree impl/20-fix-module
 Blocked by: 04, 17, 18, 19, 26
 
 ## Purpose
