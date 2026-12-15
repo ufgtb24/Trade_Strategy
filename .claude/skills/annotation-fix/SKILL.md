@@ -65,8 +65,8 @@ uv run python .claude/skills/annotation-fix/scripts/fix.py start --rounds-dir <D
 | 档 | 什么样的 | 怎么记（`tool_bug.py update <毛病编号> …`） |
 |---|---|---|
 | `direct` | 只花会话力气、改错了他一眼看得出 | 修；`--status fixed --tier direct --summary "<他看得懂的一句>"` |
-| `notice` | 会动到他已有的东西：标注、定义、定过的观点、学会的词、页面上熟悉的位置 | 修；`--status fixed --tier notice --summary "<会变什么，带改前、改后的例子>"` |
-| `question` | 会改变工具替他做什么，或改错了平时看不出 | 不修；`--status asked --tier question --summary "这类毛病要修，就得让工具多做 X"`（他看到「做 / 先不做」两个选项、推荐做） |
+| `notice` | 会动到他已有的东西：标注、定义、定过的观点、学会的词、页面上熟悉的位置（照他的原话改了怎么判的，也在这一档） | 修；`--status fixed --tier notice --summary "<会变什么，带改前、改后的例子>"` |
+| `question` | 会改变工具替他做什么，或改错了平时看不出；改的是工具怎么判（算不算改好、哪句是他说的、哪句盖掉哪句）而他的原话没说该这样判 | 不修；`--status asked --tier question --summary "这类毛病要修，就得让工具多做 X"`（他看到「做 / 先不做」两个选项、推荐做） |
 | 另开 effort | 大到一道题装不下 | 不修；`--status unfixable --note "要另开 effort：<为什么>" --summary "<给他看的一句>"` |
 
 summary 是下一轮开头说给他听的话：业务话，按类说（「以后给你看的东西里不会再出现内部词」），不提文件、命令、编号、字段。觉得这类毛病不该修、该推荐「先不做」的，不摆成题（开头说明只会推荐做）：记成修不了，note 写为什么不该做。
