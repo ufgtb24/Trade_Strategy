@@ -190,6 +190,50 @@ def test_a_second_time_on_a_feedback_needs_a_deferral_question_on_its_days(env):
     assert not _has(_check(env, R2).problems, "又出了毛病")
 
 
+def test_a_worked_around_problem_on_a_returned_place_needs_no_question(env):
+    """回来的那一处上会话绕过去照常做了(--not-moved):不要 deferral 题;之后同一处真又要挪,照样记成改成问他的那条、
+    要题(两种没挪的分得开、各记各的)。没有贴的地方的绕过去记整轮,不当成提前结束。"""
+    _setup(env)
+    R1, _ = _freeze(env, "2026-12-14-1")
+    _move(env, R1, CHART)
+    _done(R1)
+    R2, _ = _freeze(env, "2026-12-14-2")
+    read = store.read_annotations(env.cfg)
+    assert MO.not_moved(R2, CHART, PROBLEM, machine="pc", read_result=read)["moved_out"] is False
+    _place(env, now=dt.datetime.now(UTC) + dt.timedelta(seconds=1), symbol="AAA", date=DAY, unannotated=False)
+    assert not _has(_check(env, R2).problems, "又出了毛病")
+    with pytest.raises(MO.SecondTime) as e:
+        _move(env, R2, CHART)
+    assert e.value.bug is not None and e.value.bug.get("deferral") is True
+    assert _has(_check(env, R2).problems, "又出了毛病")
+    whole = MO.not_moved(R2, None, PROBLEM, machine="pc", read_result=read)
+    assert whole["place"] == MO.WHOLE_ROUND and not MO.ended_early(tool_bugs.read(_rounds(env)), P, R2.stem)
+
+
+def test_a_moved_out_feedback_must_stay_unchanged(env):
+    """挪出去的那条反馈这一轮改了(账本里引它的条件变了)→ 拦:挪出去的那一处不交给他,也就不为它改 app。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R, _ = _freeze(env, "2026-12-14-1")
+    _move(env, R, {"feedback": "f-pc-1"})
+    assert not _has(_check(env, R).problems, "挪出这一轮了")
+    L.set_condition(_mfile(), "bo.vol", from_ids=["f-pc-1"], why="照他的读法")
+    assert _has(_check(env, R).problems, "f-pc-1", "挪出这一轮了", "撤回")
+
+
+def test_a_moved_out_later_question_needs_no_todo(env):
+    """他点了「先放着」的那道题,记待办的工具出了毛病、挪出去了 → 不要待办;没挪的照查。"""
+    _setup(env)
+    q = _place(env, **_reading_q(symbol="AAA", date=DAY))
+    R, _ = _freeze(env, "2026-12-14-1")
+    rid = "r-pc-1"
+    _save(env, {"kind": "reply", "id": rid, "base": None,
+                "value": {"id": rid, "pattern": P, "question": q["id"], "value": "later"}})
+    assert _has(_check(env, R).problems, q["id"], "先放着")
+    _move(env, R, {"question": q["id"]})
+    assert not _has(_check(env, R).problems, "先放着")
+
+
 def test_a_worked_around_problem_is_recorded_without_moving(env):
     """会话绕过去照常做了(这一处没挪):记一条没挪的毛病(重做不重记),不贴旁注、不计数、不要 deferral 题,下一轮不列
     回来。"""
@@ -315,20 +359,20 @@ def test_ending_early_records_the_whole_round_and_closes_it(env):
 
 
 @pytest.mark.parametrize("how", ["runs", "crashes"])
-def test_ending_early_after_changing_the_app_needs_the_app_to_crash(env, monkeypatch, how):
-    """这一轮改过 app:照样跑得起来 → 拒(有改动要交给他,照常走完检查),什么都不写;每只股票都跑崩 → 照常提前结束。"""
+def test_ending_early_needs_the_app_to_crash_everywhere(env, monkeypatch, how):
+    """round 文件在时:app 在这一轮哪只股票上跑得起来 → 拒(照常走完交还前的检查;没改过 app、剩下没有可问的也一样),
+    什么都不写;每只股票都跑崩 → 照常提前结束。"""
     from path2_web.annotation import revision
     _setup(env)
     _save(env, _fb("f-pc-1", "AAA", DAY))
     R, _ = _freeze(env, "2026-12-14-1")
-    env.app.ver = "bbbbbbbbbbbbbbbb"
     if how == "crashes":
         def boom(*_a, **_k):
             raise ZeroDivisionError("app 自己崩了")
         monkeypatch.setattr(revision, "run_app", boom)
         assert _end(env, R).saved is not None
     else:
-        with pytest.raises(MO.Refused, match="照样跑得起来"):
+        with pytest.raises(MO.Refused, match="跑得起来"):
             _end(env, R)
         assert _moves(env) == [] and not R.with_name(R.stem + B.HANDBACK_SUFFIX).exists()
 

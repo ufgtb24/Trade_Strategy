@@ -18,15 +18,16 @@
 
 毛病记录里的两种(都是来源 moved_out,按 moved_out 字段分;字段见 tool_bugs 模块说明)
 - moved_out 为真:这一处挪出去了。places_moved 只数它。
-- moved_out 为假(not_moved):工具在这一处出了毛病,这一处没挪——第二次又出毛病改成问他(见下),或会话绕过去照常
-  做了(如查内部词把正当的词拦了、换个说法发了出去)。修的人照样读到它。
+- moved_out 为假、带 deferral:回来的那一处又出了毛病,改成问他一题(见下「第二次」;places_deferred)。
+- moved_out 为假、不带 deferral(not_moved):工具在这一处出了毛病,会话绕过去照常做了(如查内部词把正当的词拦了、
+  换个说法发了出去);没有贴的地方的(交还那几句被拦错)place 记整轮。修的人照样读到这两种。
 
 挪一处(move)
 --------------
 - 这一轮要开着:round 文件在、还没交还(没有 <R>.handback.md,旧流程没有 <R>.report.md)。
 - 这一轮已挪过同一处:不重记,旁注不在就补上。续跑重做这一步不会变成「第二次」。
 - 第二次:这一处在这一轮 round 文件的 backlog.carried 里(上一轮挪出去、这一轮回来要做的)——不挪、不贴,记一条
-  没挪的毛病(这一次又出的毛病,修的人要知道上次的没修好),拒绝(SecondTime)并给出摆一道 deferral 题要贴的那张图;
+  改成问他的毛病(这一次又出的毛病,修的人要知道上次的没修好),拒绝(SecondTime)并给出摆一道 deferral 题要贴的那张图;
   交还前的检查要这一轮有那道题(spec §5.1「同一处第二次又被挪出去,不再挪第三次,当轮改成用业务话问他一题」;
   防同一处一轮轮挪下去)。只认「回来了又要挪」:更早挪过、中间照常做过的一处再出毛病,隔着照常做的一轮,不是一轮
   轮挪下去,算新的一次(待验证 · 检查)。
@@ -35,9 +36,9 @@
 
 提前结束(end_early)
 --------------------
-只在这一轮确实没有东西可交给他时才行,否则就是放行:round 文件不在(定格失败);或这一轮没改过 app(app 的版本
-指纹和定格时一样:剩下没有可问的);或改过的 app 在这一轮每只股票上都跑崩。改过 app、还跑得起来的拒:照常走完
-交还前的检查(挪出去的那几处不拦)。
+只在这一轮确实交不出东西时才行,否则就是放行(跳过交还前的检查,下一轮定格又把基准换掉,漏的就再也找不回):
+round 文件不在(定格失败);或现在的 app 在这一轮每只股票上都跑崩(改过的 app 处处跑崩)。app 在哪只股票上还跑得起来
+的拒——剩下没有可问的也一样:照常走完交还前的检查(挪出去的那几处不拦),交还那几句里说一句。
 - 记一条 place 为整轮的毛病;round 文件在时,把告诉他的那一句(查过内部词,pattern 名与 node 名放过)存成
   <R>.handback.md:这一轮就此交还,「开着的轮」(定格到交还)照它认——一轮一直开着,修好的工具改动就合不进来
   (SKILL 红线 11)。
@@ -148,16 +149,21 @@ def places_moved(bugs: tool_bugs.Reading, pattern: str, stem: str) -> list[str]:
     return [e["place"] for e in _entries(bugs, pattern, stem, True)]
 
 
-def places_not_moved(bugs: tool_bugs.Reading, pattern: str, stem: str) -> list[str]:
-    """这一轮工具出了毛病、却没挪的各处的键(第二次改成问他的,和会话绕过去照常做的)。"""
-    return [e["place"] for e in _entries(bugs, pattern, stem, False)]
+def places_deferred(bugs: tool_bugs.Reading, pattern: str, stem: str) -> list[str]:
+    """这一轮回来了又出毛病、改成问他的各处的键(没挪、带 deferral 的)。"""
+    return [e["place"] for e in _entries(bugs, pattern, stem, False) if e.get("deferral")]
+
+
+def places_worked_around(bugs: tool_bugs.Reading, pattern: str, stem: str) -> list[str]:
+    """这一轮工具出了毛病、会话绕过去照常做了的各处的键(没挪、不带 deferral 的;整轮那条不在其中)。"""
+    return [e["place"] for e in _entries(bugs, pattern, stem, False) if not e.get("deferral")]
 
 
 def ended_early(bugs: tool_bugs.Reading, pattern: str, stem: str) -> bool:
     """这一轮提前结束过(毛病记录里这一轮有整轮那一条)。"""
     rnd = bug_round(pattern, stem)
     return any(e["source"] == tool_bugs.MOVED_OUT and e["round"] == rnd and e["place"] == WHOLE_ROUND
-               for e in bugs.entries)
+               and e["moved_out"] for e in bugs.entries)
 
 
 def chart_of_place(place: str, facts: RA.Facts) -> Optional[tuple[str, str]]:
@@ -184,7 +190,7 @@ def move(round_path, pin: Mapping, problem: Problem, *, machine: str, read_resul
     if why:
         raise Refused(why)
     if place in ((rnd.get("backlog") or {}).get("carried") or ()):
-        bug = _record(rounds, pattern, R.stem, place, problem, machine=machine, moved=False, now=now)
+        bug = _record(rounds, pattern, R.stem, place, problem, machine=machine, moved=False, deferral=True, now=now)
         raise SecondTime([f"{_shown(place, facts)} 上一轮挪出去过、这一轮回来了,不挪第二次:改成问他一题——用业务话说"
                           "这一处是什么、工具在这里做不了什么、请他定怎么办,摆成贴着它的 deferral 题;交还前的检查要这道题"],
                          bug, chart_of_place(place, facts))
@@ -196,16 +202,19 @@ def move(round_path, pin: Mapping, problem: Problem, *, machine: str, read_resul
     return Moved(place=place, bug=bug, note=note, count=count)
 
 
-def not_moved(round_path, pin: Mapping, problem: Problem, *, machine: str, read_result: Mapping,
+def not_moved(round_path, pin: Optional[Mapping], problem: Problem, *, machine: str, read_result: Mapping,
               now: Optional[dt.datetime] = None) -> Optional[dict]:
-    """工具在这一处出了毛病,会话绕过去照常做了(这一处没挪):只记一条没挪的毛病,不贴旁注、不计数。返回记下的(这一轮
-    已记过为 None)。这一轮没开着、贴的地方不在 → Refused。"""
+    """工具在这一处出了毛病,会话绕过去照常做了(这一处没挪):只记一条没挪的毛病,不贴旁注、不计数、不要题。pin 为 None
+    时没有贴的地方(交还那几句被拦错),place 记整轮。返回记下的(这一轮同一处已记过为 None)。这一轮没开着、贴的地方
+    不在 → Refused。"""
     R, pattern, _rnd = _open_round(round_path)
-    facts = RA.facts(read_result, _empty_ledger(), R.parent.parent, pattern)
-    why = RA.where_problems({"round": R.stem, "kind": RA.DEFERRED, **pin}, facts)
-    if why:
-        raise Refused(why)
-    return _record(R.parent.parent, pattern, R.stem, place_key(pin), problem, machine=machine, moved=False, now=now)
+    if pin is not None:
+        facts = RA.facts(read_result, _empty_ledger(), R.parent.parent, pattern)
+        why = RA.where_problems({"round": R.stem, "kind": RA.DEFERRED, **pin}, facts)
+        if why:
+            raise Refused(why)
+    place = WHOLE_ROUND if pin is None else place_key(pin)
+    return _record(R.parent.parent, pattern, R.stem, place, problem, machine=machine, moved=False, now=now)
 
 
 # ---------------------------------------------------------------- 提前结束
@@ -238,16 +247,14 @@ def end_early(round_path, problem: Problem, *, say: str, machine: str, allowed: 
 
 
 def _still_runs(rnd: Mapping, *, cfg: Optional[dict], registry) -> Optional[str]:
-    """这一轮有没有东西可交给他:app 和定格时一样(没改过)、没有 app,或改过的 app 在这一轮每只股票上都跑崩,为 None;
-    改过、还在哪只股票上跑得起来,返回拒的原因。"""
+    """这一轮交不交得出东西:没有 app,或现在的 app 在这一轮每只股票上都跑崩(读不到行情的不算跑得起来),为 None;
+    在哪只股票上跑得起来,返回拒的原因。"""
     from path2_web.annotation import revision
     from path2_web.config import load_config
     found = revision._find_mapping(rnd["pattern"], revision._registry() if registry is None else registry)
-    if found is None or rnd.get("app_id") is None:
+    if found is None:
         return None
-    m, mod = found
-    if revision.app_ver(mod) == rnd.get("app_ver"):
-        return None
+    _m, mod = found
     cfg = load_config() if cfg is None else cfg
     symbols = sorted(rnd.get("buys") or {})
     load = getattr(mod, "load_params", None)
@@ -261,8 +268,8 @@ def _still_runs(rnd: Mapping, *, cfg: Optional[dict], registry) -> Optional[str]
         ran.append(sym)
     if not ran:
         return None
-    return (f"这一轮改过 app,在 {'、'.join(ran) or '这一轮的股票'} 上照样跑得起来:不是提前结束的情形(有改动要交给他),"
-            "照常走完交还前的检查;检查判错的那一处挪出去")
+    return (f"app 在 {'、'.join(ran)} 上跑得起来:不是提前结束的情形,照常走完交还前的检查(检查判错的那一处挪出去,"
+            "剩下没有可问的也照常交还、在交还那几句里说)")
 
 
 # ---------------------------------------------------------------- 内部
@@ -282,16 +289,17 @@ def _open_round(round_path) -> tuple[Path, str, dict]:
 
 
 def _record(rounds: Path, pattern: str, stem: str, place: str, problem: Problem, *, machine: str, moved: bool,
-            now: Optional[dt.datetime]) -> Optional[dict]:
-    """记一条来源 moved_out 的毛病(moved 说这一处挪出去没有);这一轮同一处同一种已记过的不重记,返回 None。"""
-    bugs = tool_bugs.read(rounds)
-    if place in (places_moved if moved else places_not_moved)(bugs, pattern, stem):
+            now: Optional[dt.datetime], deferral: bool = False) -> Optional[dict]:
+    """记一条来源 moved_out 的毛病(moved 说这一处挪出去没有,deferral 说没挪的那一处改成问他);这一轮同一处同一种
+    已记过的不重记,返回 None。"""
+    rnd = bug_round(pattern, stem)
+    if any(e["source"] == tool_bugs.MOVED_OUT and e["round"] == rnd and e["place"] == place
+           and e["moved_out"] is moved and bool(e.get("deferral")) == deferral for e in tool_bugs.read(rounds).entries):
         return None
-    e = tool_bugs.record_moved_out(rounds, rnd=bug_round(pattern, stem), step=problem.step, place=place,
-                                   reason=problem.reason, machine=machine, quotes=problem.quotes,
-                                   errors=problem.errors, cost=problem.cost, category=problem.category, now=now,
-                                   moved=moved)
-    return e
+    return tool_bugs.record_moved_out(rounds, rnd=bug_round(pattern, stem), step=problem.step, place=place,
+                                      reason=problem.reason, machine=machine, quotes=problem.quotes,
+                                      errors=problem.errors, cost=problem.cost, category=problem.category, now=now,
+                                      moved=moved, deferral=deferral)
 
 
 def _empty_ledger():

@@ -437,3 +437,16 @@ def test_round_scans_do_not_take_the_bug_record_for_a_renamed_pattern(env):
     (tb.bug_dir(rounds) / "2026-11-16-1.json").write_text(json.dumps(stray), encoding="utf-8")
     assert scans() == before
     assert tb.DIR_NAME not in before[1]
+
+
+def test_a_not_moved_record_may_carry_deferral(tmp_path):
+    """挪出去的来源里没挪的那条可以带 deferral(改成问他一题,票 16);挪出去的那条不能带;读回时字段形状照核。"""
+    e = _moved(tmp_path, moved=False, deferral=True)
+    assert (e["moved_out"], e["deferral"]) == (False, True)
+    assert "deferral" not in _moved(tmp_path, moved=False, place="f-pc-2")
+    with pytest.raises(tb.Refused, match="deferral"):
+        _moved(tmp_path, deferral=True, place="f-pc-3")
+    assert tb.read(tmp_path).problems == []
+    bad = tb.bug_dir(tmp_path) / f"{e['id']}{tb.SUFFIX}"
+    bad.write_text(bad.read_text(encoding="utf-8").replace('"deferral": true', '"deferral": false'), encoding="utf-8")
+    assert any("deferral" in x for x in tb.read(tmp_path).problems)
