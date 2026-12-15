@@ -38,11 +38,15 @@
           days f-pc-92 2025-05-08: {value: cleared, quote: …, at: '2026-11-17T09:30:00Z'}
         todos:                                  # 他定的做法和待办
         - {id: t-1, what: …, quote: …, when: next, at: …}
+        - {id: t-2, what: …, quote: 先放着, when: next, at: …, question: q-pc-3, feedback: [f-pc-92]}
 
 - 各块都可省,空块不写;format 必有,只认 2(更新的写法这份代码报问题、不误读);
 - 时刻一律 UTC、到秒(`YYYY-MM-DDTHH:MM:SSZ`):他在对话里说这句话的时刻(会话开轮时补记以前说的,给的是他说的时刻,
   不是记账的时刻);从旧账本转来的值只到天(`YYYY-MM-DD`,比先后时当那天 0 点),找不到哪天的为空(比先后时当最早);
 - 他的原话必有;只有从旧账本转来、当时没存原话的值(时刻只到天或为空的)可以为空,迁移时补;
+- 待办可另带两项,说明它管的是哪里(交还时「每条还在买的反馈都有去处」「点了先放着的题进了待办」照它们认,
+  path2_web/annotation/backlog.py):question 是它从哪道题来(他在那道题上点了「先放着」),feedback 是它管哪几条
+  反馈(编号的数组);
 - 键都按固定次序写(条件、读法、逐天、标签、一处的值按键排,待办按编号),同样的内容写出的字节一样。
 
 一处的值(user.places)
@@ -149,6 +153,7 @@ ANSWER_REPLIES = ("drop", "later")                  # 每道题都能答的「�
 CITE_USES = tuple(legacy.CITE_USES)                 # block / require
 POOL_ANSWERS = ("yes", "no", "unsure")
 WHEN_NEXT = "next"                                  # 待办:下一轮开头做
+TODO_KEYS = (("id", "what", "quote", "when", "at"), ("question", "feedback"))   # 待办的键:必有的、可带的
 BY_SESSION_KEYS = ("conditions", "readings", "days", "tags")
 USER_KEYS = ("places", "todos")
 SESSION_KEYS = ("format", "snapshot", "by_session", "user")
@@ -529,16 +534,18 @@ def _user_problems(out: list, user: Mapping) -> None:
             return
         seen = set()
         for t in todos:
-            if (not isinstance(t, dict) or set(t) != {"id", "what", "quote", "when", "at"}
+            if (not isinstance(t, dict) or not set(TODO_KEYS[0]) <= set(t) <= set(TODO_KEYS[0] + TODO_KEYS[1])
                     or not isinstance(t.get("id"), str) or not _TID.fullmatch(t["id"]) or t["id"] in seen):
-                _p(out, "session.user.todos: each item must be {id, what, quote, when, at} with a distinct id t-<n>",
-                   "session.user.todos 每一条要写成 {id, what, quote, when, at}，编号 t-<n> 不重复")
+                _p(out, "session.user.todos: each item must be {id, what, quote, when, at[, question, feedback]} "
+                        "with a distinct id t-<n>",
+                   "session.user.todos 每一条要写成 {id, what, quote, when, at[, question, feedback]}，编号 t-<n> 不重复")
                 continue
             seen.add(t["id"])
             try:
                 _text(t["what"], "做什么")
                 _check_said(t["quote"], t["at"])
                 check_when(t["when"])
+                _todo_links(t.get("question"), t.get("feedback"))
             except LedgerError as e:
                 _p(out, f"session.user.todos[{t['id']}]: bad item", f"session.user.todos[{t['id']}]：{e}")
                 continue
@@ -550,6 +557,21 @@ def shape_problem_bi(session) -> Optional[dict]:
     """新格式会话段的形状问题(第一条,悬停两版 bi);没问题为 None。mapping 的会话段检查调它。"""
     ps = shape_problems(session)
     return bi(*ps[0]) if ps else None
+
+
+def _todo_links(question, feedback) -> dict:
+    """待办可带的两项(模块说明「新格式的形状」):question 题号、feedback 反馈编号的数组(不空、不重复)。返回要写进
+    待办的那几项(没给的不出);写法不对 → LedgerError。"""
+    out = {}
+    if question is not None:
+        if not isinstance(question, str) or not _QID.fullmatch(question):
+            raise LedgerError(f"question 要写成题号 q-<机器名>-<序号>: {question!r}")
+        out["question"] = question
+    if feedback is not None:
+        if not isinstance(feedback, list) or not feedback or not all(isinstance(f, str) for f in feedback):
+            raise LedgerError(f"feedback 要写成反馈编号的数组: {feedback!r}")
+        out["feedback"] = _ids(feedback, _FID, "feedback(反馈 f-… 的编号)")
+    return out
 
 
 def check_when(when) -> str:
@@ -1174,16 +1196,20 @@ def unsay(path, places: Sequence[str], *, mod=None) -> str:
 
 
 # ───────────────────────── 写:待办 ─────────────────────────
-def add_todo(path, what: str, quote: str, when: str, *, at: Optional[str] = None, mod=None) -> str:
-    """加一条待办:做什么(skill 的话)、他的原话、什么时候做(check_when)、他说这话的时刻(缺省现在)。同样的一条已经
-    有了不重加。返回的说明里写编号。"""
+def add_todo(path, what: str, quote: str, when: str, *, at: Optional[str] = None, question: Optional[str] = None,
+             feedback: Optional[Sequence[str]] = None, mod=None) -> str:
+    """加一条待办:做什么(skill 的话)、他的原话、什么时候做(check_when)、他说这话的时刻(缺省现在);question 是它
+    从哪道题来(他点了「先放着」的那道),feedback 是它管哪几条反馈(_todo_links)。同样的一条已经有了不重加。返回的
+    说明里写编号。"""
     doc = _open(path)
     cur = _current(doc)
     item = {"what": _text(what, "做什么"), "quote": _text(quote, "原话"), "when": check_when(when),
-            "at": _now() if at is None else check_at(at)}
+            "at": _now() if at is None else check_at(at),
+            **_todo_links(question, list(feedback) if feedback is not None else None)}
     todos = list((cur.get("user") or {}).get("todos") or [])
     for t in todos:
-        if (t["what"], t["quote"], t["when"]) == (item["what"], item["quote"], item["when"]):
+        if (t["what"], t["quote"], t["when"], t.get("question"), t.get("feedback")) == (
+                item["what"], item["quote"], item["when"], item.get("question"), item.get("feedback")):
             return f"已经有这一条待办({t['id']}),没写"
     n = max((int(_TID.fullmatch(t["id"]).group(1)) for t in todos), default=0) + 1
     new = copy.deepcopy(cur)
@@ -1530,7 +1556,8 @@ def later_rounds(round_path) -> list[Path]:
 
 def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = False) -> str:
     """把 round 文件里的快照写进 mapping(path),再核对除快照外没变;不过就用写之前的原样恢复,LedgerError。
-    save_before=True 时先把写之前的原样存成 before_path(round_path)(已存在且内容不同就拒写)。round_path 之后这个
+    save_before=True 时先把写之前的原样存成 before_path(round_path)(已存在且内容不同就拒写;快照和上一轮的恰好一样、
+    不用写时也存,重跑时不存)。round_path 之后这个
     pattern 已经定格了新的一轮时拒写:账本里的快照是最新那一轮的,补写旧轮次的会把它换回去。"""
     later = later_rounds(round_path)
     if later:
@@ -1540,10 +1567,11 @@ def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = Fals
     path = Path(path)
     data = path.read_bytes()
     raw = yaml.safe_load(data.decode("utf-8")) or {}
-    if _same(((raw.get("session") if isinstance(raw, dict) else None) or {}).get("snapshot"), rnd["snapshot"]):
-        return "快照已经是这一份,没写"
     before = before_path(round_path)
-    if save_before:
+    same = _same(((raw.get("session") if isinstance(raw, dict) else None) or {}).get("snapshot"), rnd["snapshot"])
+    # 快照已经是这一份时:是这一轮新定格、快照恰好和上一轮一样(同一天、标注没动;round 文件里 prev 就是这一份),照样
+    # 存原样——每一轮都要有定格前的原样,比这一轮改了什么靠它;是重跑(快照已由这一轮写进去,prev 是上一轮的)则不存
+    if save_before and (not same or _same(rnd.get("prev"), rnd["snapshot"])):
         try:
             with open(before, "xb") as f:
                 f.write(data)
@@ -1551,6 +1579,8 @@ def write_round_snapshot(round_path, path, *, mod=None, save_before: bool = Fals
             if before.read_bytes() != data:
                 raise LedgerError(f"{before} 已经存在、内容和现在的 mapping 不一样:不覆盖它(那是这一轮定格前的原样)。"
                                   "快照没写;把情况告诉用户") from None
+    if same:
+        return "快照已经是这一份,没写" + (f";写之前的原样存在 {before}" if save_before and before.exists() else "")
     msg = write_snapshot(path, rnd["snapshot"], mod=mod)
     after = path.read_bytes()
     problems = []
@@ -1584,13 +1614,22 @@ def snapshot_problem(path) -> Optional[str]:
 
 
 def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, registry=None,
-                 code_version=None) -> tuple[dict, str]:
-    """定格一条命令做完:先看 mapping 写不写得进快照(写不进就不定格)→ revision.start_round(它的各种拦截照旧)→
-    存 mapping 原样到 <round 文件去掉 .json>.mapping-before.yaml → 写快照 → 核对除快照外没变,不过就用原样恢复、
-    LedgerError。no_app=True(还没有 app)时只定格、不写 mapping。cfg 只决定读哪份标注与行情(改指标注副本时传
-    with_annotation_dir 换过的);mapping 照旧写这份代码里 app 的那份。code_version 原样交给 start_round 写进
-    round 文件。返回 (round 文件内容, 一段说明)。start_round 打印的「把下面这段写进 mapping」那几行吞掉不印。"""
-    from path2_web.annotation import revision
+                 code_version=None, single_task: Optional[str] = None) -> tuple[dict, str]:
+    """定格一条命令做完:先看 mapping 写不写得进快照(写不进就不定格)→ revision.start_round(它的各种拦截照旧;
+    有 app 时连同开轮的积压数 backlog 一起写进 round 文件,path2_web/annotation/backlog.py)→ 存 mapping 原样到
+    <round 文件去掉 .json>.mapping-before.yaml → 写快照 → 核对除快照外没变,不过就用原样恢复、LedgerError →
+    把连着涨的积压数、过期两轮的待办记成毛病。no_app=True(还没有 app)时只定格、不写 mapping。cfg 只决定读哪份
+    标注与行情(改指标注副本时传 with_annotation_dir 换过的);mapping 照旧写这份代码里 app 的那份。code_version
+    原样交给 start_round 写进 round 文件;single_task 是只做一件事的一轮做的那件事(plan_marks.ONLY_KINDS:cut 只改切法、
+    tuning 只调参),记进 backlog,交还前的检查据此认这一轮。返回 (round 文件内容,
+    一段说明:到期的待办、上一轮挪出去回来的、各积压数、记了哪些毛病)。start_round 打印的「把下面这段写进
+    mapping」那几行吞掉不印。"""
+    from path2_web.annotation import backlog as backlog_mod
+    from path2_web.annotation import plan_marks, revision
+    from path2_web.config import load_config, machine_name
+    if single_task is not None and single_task not in plan_marks.ONLY_KINDS:
+        raise LedgerError(f"只做一件事的一轮只认 {' / '.join(plan_marks.ONLY_KINDS)},不认 {single_task!r}")
+    cfg = load_config() if cfg is None else cfg
     registry = revision._registry() if registry is None else registry
     found = None if no_app else revision._find_mapping(pattern, registry)
     if found is not None:      # 写快照的前提不满足就先别定格:否则 round 文件写了、快照写不进去
@@ -1600,7 +1639,9 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rnd = revision.start_round(pattern, round_path, no_app=no_app, cfg=cfg, registry=registry,
-                                   code_version=code_version)
+                                   code_version=code_version,
+                                   backlog=backlog_mod.opening_fn(pattern, round_path, cfg=cfg, registry=registry,
+                                                                  single_task=single_task))
     notes = [l for l in buf.getvalue().splitlines() if l.startswith(("# round 文件", "# 注意"))]
     if rnd["app_id"] is None:
         notes.append("这个 pattern 还没有 app:只定格、没写 mapping。建好 app 和 mapping.yaml 后,用 ledger.py 的 "
@@ -1613,7 +1654,18 @@ def freeze_round(pattern: str, round_path, *, no_app: bool = False, cfg=None, re
         raise LedgerError(f"round 文件 {round_path} 已经存下(这一轮已定格,不要再定格),但快照没写进 mapping: {e}。"
                           "修好原因后用 ledger.py 的 snapshot(不带 --save-before,原样已经存过)从这个 round 文件"
                           "补写快照") from None
-    return rnd, "\n".join(notes + [msg])
+    notes.append(msg)
+    bl = rnd.get("backlog") or {}
+    if bl.get("problem"):
+        notes.append(f"开轮的积压数没数成:{bl['problem']}")
+    else:
+        todos = (load(mapping_mod.mapping_path(mod)).user.get("todos") or [])
+        notes += backlog_mod.opening_lines(bl, todos)
+        try:
+            notes += backlog_mod.record_bugs(pattern, round_path, bl, machine=machine_name(cfg))
+        except (backlog_mod.tool_bugs.Refused, OSError, ValueError) as e:
+            notes.append(f"连着涨的积压数、过期的待办没记成毛病:{e}")
+    return rnd, "\n".join(notes)
 
 
 # ───────────────────────── 抽看的回答 ─────────────────────────

@@ -26,11 +26,13 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
 按特征分组的口径
 ----------------
 - 读哪些文字(五种,记录种类同 mentions.KINDS):这个 pattern 的 pattern 定义;全部特征的定义(特征是跨 pattern 共用
-  的,定义里写到它自己的不认);这个 pattern 的样本收的框的 note;这个 pattern 的反馈原话(用户自己挑的、盲看标记);
+  的,定义里写到它自己的不认);这个 pattern 的样本收的框的 note;这个 pattern 的反馈原话(用户自己挑的、题带出的作答、
+  盲看标记);
   这个 pattern 的样本原话(正样本、负样本)。只认现在的名字;主动引用写着旧名的照名字历史(read_annotations 的
   name_history.by_name,原样当 history 传给规则)认成现在那个特征并标出。退出的各处、自动匹配关着的特征没标的字
   规则本身就不认,这里不出现。
-- 一处带:记录种类和来源(反馈分用户自己挑的 picked / 盲看标记 blind;样本分 pos / neg)、第几行(整段文字按换行
+- 一处带:记录种类和来源(反馈分用户自己挑的 picked / 题带出的作答 asked / 盲看标记 blind,feedback_source;样本分
+  pos / neg)、第几行(整段文字按换行
   数,从 1 起)、是这一行第几处引用(主动引用、自动匹配一起按位置数,没接上的主动引用也占号,退出的不占号;处理清单
   里这一处的编号 mention:<记录编号>/<行号>/<第几处> 就是它,见 plan_marks)、主动引用还是自动匹配、写的是现名还是旧名。
 - 重名的几条特征(存储不为重名收紧,万一出现)并成一组,组里列出各自的编号,另列在 duplicates 里。
@@ -40,9 +42,9 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   · 因它失败:用户自己挑的反馈的原话引用了它(按反馈条数);
   · sample 原话里说到:正样本的原话引用了它(按样本数)。
   pattern 定义、特征定义、框的 note 里的引用只列出,不进任何次数;负样本原话、盲看标记原话里的引用单列,也不进次数。
-  题带出的作答(store 模块说明「题带出的作答」,答「是」「不是」都算)暂时归在盲看标记这一格:单列、不进次数。
-  它们是 skill 挑来问的日子,不和用户自己挑的混进「因它失败」(那个次数排处理清单的先后);处理清单那边怎么分
-  还没做,做之前也不会把它们算错成用户自己挑的。
+  题带出的作答(store 模块说明「题带出的作答」,答「是」「不是」都算)自成一格 asked:单列、不进次数。答「不是」的
+  虽是他的反馈(store.own_feedback,反馈状态、交还时「每条还在买的反馈都有去处」都算它),但那天是 skill 挑来问的,
+  不和他自己挑的混进「因它失败」(spec D14 的防:skill 问得多的那个毛病,次数会跟着涨)。
 - 没接上的主动引用(规则给的 link = unlinked:字不是哪个特征现在的名字,名字历史里也认不出唯一一个)不进任何特征的组,
   按字成组单列;名字历史里这个字指向不止一个特征时写出是哪几个。
 - 两种对不上(只看算进次数的两种原话:用户自己挑的反馈、正样本):
@@ -56,7 +58,8 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
 - 特征 F 在 pattern P 里用到 = 此刻在下面五个来源之一出现过,按出现的地方现算,不存在特征上(特征跨 pattern 共用,
   存下的作用域会过期):P 的 mapping 的 features 写了它(mapping);P 的样本(正负都算)收的框直接框它、或框上记了
   它这个属性,标是、否都算(box,按框数);P 的 pattern 定义里引用了它(pattern_definition);P 的样本原话里引用了它
-  (pos / neg,按处数);P 的反馈原话里引用了它(用户自己挑的 picked、盲看标记 blind,按处数)。原话里的引用照
+  (pos / neg,按处数);P 的反馈原话里引用了它(用户自己挑的 picked、题带出的作答 asked、盲看标记 blind,按处数)。
+  原话里的引用照
   mention_places 认(主动引用和自动匹配都算,退出的不算;写着旧名的主动引用照名字历史认)。特征定义、框的 note
   里的引用不算用到。
 - 「还没对到 node 的特征」那张清单(node_list、unmapped_of、unmapped_features):用到、并且来源里有 mapping、框与属性、pattern
@@ -165,14 +168,23 @@ def _with_items(features: Sequence[Mapping]) -> dict:
 
 
 # ───────────────────────── 按特征分组 ─────────────────────────
-PICKED, BLIND, POS, NEG = "picked", "blind", "pos", "neg"
+PICKED, ASKED, BLIND, POS, NEG = "picked", "asked", "blind", "pos", "neg"
 FAILED, SAID = "failed", "said"            # 进哪种次数:因它失败、sample 原话里说到
+
+
+def feedback_source(v: Mapping) -> str:
+    """一条反馈这种记录按谁挑的那天分来源:用户自己挑的 picked、题带出的作答 asked(答「是」「不是」都算)、盲看标记
+    blind(store.blind_mark)。页面上「找特征」的来源(path2_web_ui/src/annotate/hints.ts 的 recordsOf)同一个分法。"""
+    if store.blind_mark(v):
+        return BLIND
+    return PICKED if v.get("source") == "picked" else ASKED
 
 
 @dataclass(frozen=True)
 class Record:
     """一段用户写的文字所在的那条记录:kind 是记录种类(mentions.KINDS 之一);rid 是记录编号(pattern 定义是 pattern
-    名,特征定义是特征编号,框的 note 是框编号);source 是来源(反馈 picked / blind,样本 pos / neg,别的为 None);
+    名,特征定义是特征编号,框的 note 是框编号);source 是来源(反馈 picked / asked / blind,见 feedback_source;样本
+    pos / neg;别的为 None);
     symbol、start、end 是所在股票和日子(样本的 start = end = 样本日;框是框的起止;pattern 定义、特征定义都为
     None);name 是特征定义的主人现在的名字(别的为 None)。"""
     kind: str
@@ -211,8 +223,8 @@ class Place:
 
     @property
     def aside(self) -> bool:
-        """单列的一处:负样本原话、盲看标记原话里的(不进任何次数)。"""
-        return self.record.source in (BLIND, NEG)
+        """单列的一处:负样本原话、盲看标记原话、题带出的作答里的(不进任何次数)。"""
+        return self.record.source in (BLIND, NEG, ASKED)
 
 
 @dataclass(frozen=True)
@@ -290,7 +302,7 @@ def _records(state: Mapping, pattern: str) -> list:
                             store.text_marks("box", b), None))
         for fb in c.get("feedback", []) or []:
             if fb.get("pattern") == pattern and fb.get("note"):
-                src = PICKED if fb.get("source") == "picked" else BLIND
+                src = feedback_source(fb)
                 out.append((Record("feedback", fb["id"], src, sym, fb["start"], fb["end"]),
                             store.text_marks("feedback", fb), None))
         for s in samples:
@@ -332,7 +344,7 @@ def record_places(kind: str, rid: str, value: Mapping, features: Sequence[Mappin
     if not value.get("note") and not value.get("lines"):
         return []
     if kind == "feedback":
-        rec = Record("feedback", rid, PICKED if value.get("source") == "picked" else BLIND, value.get("symbol"),
+        rec = Record("feedback", rid, feedback_source(value), value.get("symbol"),
                      value.get("start"), value.get("end"))
     else:
         rec = Record("sample", rid, POS if value.get("judgment") == "pos" else NEG, value.get("symbol"),
@@ -443,7 +455,7 @@ def by_feature(state: Mapping, pattern: str, *, history: Optional[Mapping] = Non
 
 # ───────────────────────── 这个 pattern 用到的特征 ─────────────────────────
 MAPPING, BOX, PATTERN_DEFINITION = "mapping", "box", "pattern_definition"
-USE_SOURCES = (MAPPING, BOX, PATTERN_DEFINITION, POS, NEG, PICKED, BLIND)   # 「用到」的来源,也是输出里的次序
+USE_SOURCES = (MAPPING, BOX, PATTERN_DEFINITION, POS, NEG, PICKED, ASKED, BLIND)   # 「用到」的来源,也是输出里的次序
 NODE_LIST_SOURCES = (MAPPING, BOX, PATTERN_DEFINITION, POS)    # 让特征进「还没对到 node 的特征」那张清单的来源
 
 

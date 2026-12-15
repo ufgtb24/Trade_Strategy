@@ -61,12 +61,12 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> say <种类>
 他定的做法里，放不进定义、也不是某一处的值的（下一轮直接做什么、先放着、某处先别改等下一轮问）记成待办：
 
 ```bash
-uv run python .claude/skills/annotation-round/scripts/ledger.py <P> todo add --what "<做什么，你的话>" --quote "<他的原话>" --when <什么时候做> [--at <他说的时刻>]
+uv run python .claude/skills/annotation-round/scripts/ledger.py <P> todo add --what "<做什么，你的话>" --quote "<他的原话>" --when <什么时候做> [--at <他说的时刻>] [--question <题号>] [--feedback <反馈编号>…]
 uv run python .claude/skills/annotation-round/scripts/ledger.py <P> todo rm <编号>
 ```
 
 - `--when`：`next`（下一轮开头做）/ `"round <YYYY-MM-DD-n>"`（那一轮做）/ `"after <等哪件事做完>"`（如派发口径那题等改切法做完）。没有「以后再说」：说不出什么时候做的，问他。（B）
-- 他在页面上答「先放着」：记一条待办，`--quote` 是他附的那句（没附就写「先放着」），`--when` 照那道题等的事写。（B）
+- 他在页面上（或对话里）答「先放着」：记一条待办，`--quote` 是他附的那句（没附就写「先放着」），`--when` 照那道题等的事写，`--question` 写那道题；管的是某几条反馈的，`--feedback` 写上——交还前的检查按这两项认「先放着的进了待办」「这条反馈有待办」。（B）
 - 做完了，或他改了主意，`todo rm` 拿掉；交还时说这一轮做了哪几条。（B）
 
 ## 你自己的

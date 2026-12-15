@@ -1,0 +1,80 @@
+"""题的另两种结束(他答了、点「不问了 / 先放着」之外)的会话侧命令:他后来的话盖掉了这道题问的那句;换图。结束记录
+存在哪、长什么样见 path2_web/annotation/questions.py 的模块说明「题的结束」,依据怎么核见 path2_web/annotation/
+backlog.py 的 supersede、replace;这里只是外壳。第四种(问某一天的题那天这一版不再买)由交还前的检查(check.py
+handback)自己写,不经这条命令。
+
+    P=.claude/skills/annotation-round/scripts/question_end.py
+    uv run python $P superseded <pattern> <题号> --quote 他的原话 --said YYYY-MM-DD
+                         (--transcript 对话记录.jsonl [--transcript …] | --record 标注里的记录编号) [--round R]
+    uv run python $P replaced   <pattern> <题号> --by 接替它的题号 [--round R]
+
+- superseded:他后来的话盖掉了这道题问的那句(盖不盖由你照 references/questions.md 判)。--quote 是盖掉它的那句他的
+  原话,--said 是他说这话的日子;原话在这次对话里说的给 --transcript(在他打的字里逐字找),在页面上写的给 --record
+  (那条反馈、样本、框、特征或 pattern 现在的文字里逐字找)。找不到就不写。
+- replaced:题举的图这一版变了,另摆好接替它的题(questions.py place)之后,写这道题由它接替;接替的题要还摆着。
+- --round:哪一轮写的(round 文件名去掉 .json);两轮之间写的不带。
+- 试跑用:--rounds-dir(轮次目录,缺省是本仓库的 outputs/annotation_rounds)、--annotation-dir(标注目录,--record
+  在它里面找)。
+
+写成打印「写了：…」,以 0 退出;不写打印「没写：」加每条原因,以 1 退出,一个文件也不写。末行固定一句「规则:重读……」。
+"""
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
+
+
+def _parser() -> argparse.ArgumentParser:
+    common = argparse.ArgumentParser(add_help=False)
+    common.add_argument("pattern", help="标注里的 pattern 名")
+    common.add_argument("question", help="题号 q-<机器名>-<序号>")
+    common.add_argument("--round", help="哪一轮写的(round 文件名去掉 .json);两轮之间写的不带")
+    common.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是本仓库的 outputs/annotation_rounds)")
+    common.add_argument("--annotation-dir", help="标注目录(试跑用;--record 在它里面找)")
+    ap = argparse.ArgumentParser(description="题的另两种结束:他的话盖掉了、换图")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("superseded", parents=[common], help="他后来的话盖掉了这道题问的那句")
+    p.add_argument("--quote", required=True, help="盖掉它的那句他的原话")
+    p.add_argument("--said", required=True, help="他说这话的日子 YYYY-MM-DD")
+    p.add_argument("--transcript", action="append", default=[], help="对话记录(原话在这次对话里说的)")
+    p.add_argument("--record", help="标注里那条记录的编号(原话在页面上写的)")
+    p = sub.add_parser("replaced", parents=[common], help="换图:另摆好的题接替它")
+    p.add_argument("--by", required=True, help="接替它的题号")
+    return ap
+
+
+def main(argv=None) -> int:
+    root = Path(__file__).resolve().parents[4]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    a = _parser().parse_args(argv)
+    from path2_web.annotation import backlog
+    from path2_web.annotation import questions as Q
+    from path2_web.config import load_config, machine_name, rounds_dir, with_annotation_dir
+    try:
+        cfg = load_config()
+        if a.annotation_dir is not None:
+            cfg = with_annotation_dir(cfg, a.annotation_dir)
+        rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
+        if a.cmd == "superseded":
+            e = backlog.supersede(rounds, a.pattern, a.question, a.quote, a.said, machine=machine_name(cfg),
+                                  transcripts=[Path(t) for t in a.transcript], record=a.record, cfg=cfg, rnd=a.round)
+            print(f"写了：{a.question} 由他 {e['said']} 的话盖掉「{e['quote']}」")
+        else:
+            e = backlog.replace(rounds, a.pattern, a.question, a.by, machine=machine_name(cfg), rnd=a.round)
+            print(f"写了：{a.question} 由 {e['by']} 接替")
+        return 0
+    except Q.Refused as e:
+        print("没写：")
+        for r in e.reasons:
+            print(f"- {r}")
+        return 1
+    finally:
+        print(REREAD)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

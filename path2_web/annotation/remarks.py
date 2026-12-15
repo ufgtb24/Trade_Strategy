@@ -375,7 +375,7 @@ def facts(read_result: Mapping, ledger, rounds_dir: Path, pattern: str, node_nam
             elif blind_mark(f):
                 blind.append(rec)
     qr = Q.read(rounds_dir, pattern)
-    every = list(qr.questions) + [q for q, _e in getattr(qr, "ended", ())]
+    every = list(qr.questions) + [q for q, _e in qr.ended]
     ans = {qid: a for (pat, qid), a in Q.answers(read_result, every).items() if pat == pattern}
     values = L.now(ledger.session, L.page_values(read_result, pattern))
     said = {(fid, d): v for fid, vs in L.user_verdicts(values).items() for v in DAY_VALUES for d in vs[v]}
