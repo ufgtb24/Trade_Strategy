@@ -1,7 +1,8 @@
 # 起修的运行与护栏：碰不到真标注和开着的页面
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 parallel-tickets ticket-17 @ worktree impl/17-fix-run-launch-and-guards
 Blocked by: 02, 03, 16
 
 ## Purpose
