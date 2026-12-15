@@ -79,3 +79,4 @@ Blocked by: 04, 17, 18, 19, 26
   - 数被拒要看本机运行目录的 `guard.log`：运行记录的 `result` 只取 claude 输出里最后一个 result 事件，运行中途用过定时唤醒时输出分成几段，最终那次钩子拦了 4 次、记录里却是 `denials: 0`。
   - 起运行不从远端取修的分支、也不快进：另一台机器推过的修的分支，由修的模块处理。
   - 真起实测：钩子对子代理的工具调用同样生效；Bash 工具不让前台 `sleep`，要等用 `timeout <秒> tail -f /dev/null`；`--worktree` 认已有的 worktree、不换检出的分支；claude 会给 worktree 上锁（删之前先 `git worktree unlock`）；`--no-session-persistence` 下子代理仍在 `~/.claude/projects/` 下留 meta 文件；`--strict-mcp-config` 把 context7 也去掉了。
+- 2026-12-15 17 补（parallel-tickets，ticket-17，合回 a1b714a4）：只改测试——`tests/path2_web/test_annotation_tool_fixes.py` 加了 autouse 夹具 `_runtime_dir_in_tmp`，把 `XDG_RUNTIME_DIR` 换成临时目录（命令行 brief 先跑 `fix_run.settle`，它在本机运行时目录开锁文件，原来每跑一次全量在 `/run/user/<uid>` 下留两个空文件）；`fix_run.settle` 行为不变。以后别的测试经命令行跑开轮说明或起修的运行，同样要换运行时目录。
