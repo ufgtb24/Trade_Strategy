@@ -11,8 +11,10 @@
   check <OUT>                     重数：旧账本逐句、逐天判断、第 4 轮「下一轮要问你的」各条、试走作答、16 句读成 X、特征
                                   定义里「账本」出处，逐样对决定表；有没决定的、决定表里对不上东西的，打印出来、以 1 退出。
   apply <OUT>                     先 check；再在副本上搬：账本整段换成新格式（升级题照组名搬、补原话，补上一处的值与试走
-                                  逐天、改待办），条件补理由与门槛，摆起草题、第 4 轮的题，16 句读成 X
-                                  照 10 的输入重判。做了什么写进 <OUT>/applied.json。
+                                  逐天、改待办），条件补理由与门槛，摆起草题；第 4 轮的题先写成稿（<轮次>/new_step/
+                                  factcheck/，等核对员核），16 句读成 X 照 10 的输入重判。做了什么写进 <OUT>/applied.json。
+  post <OUT> --factcheck <结果…>   核对员交回之后照结果摆题（questions.py place --from 稿 --factcheck 结果）；拒摆的记原因。
+                                  核对员照 .claude/skills/annotation-round/references/agents.md「事实核对」派（每组至多 3 份稿）。
   material <OUT> --out <材料>     还没评的日子交逐天判读代理的材料（days.py material，副本上）。代理照
                                   .claude/skills/annotation-round/references/agents.md「逐天判读」派；交回后
                                   `days.py apply <轮次文件> <结果…> --mapping … --annotation-dir …` 照办。
@@ -23,6 +25,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import hashlib
 import json
 import re
@@ -288,13 +291,13 @@ def _qid(text: str) -> str:
     return m.group(1)
 
 
-def _remarks(out: Path, applied: dict) -> list[dict]:
+def _remarks(out: Path) -> list[dict]:
     """16 句读成 X 照 10 的输入（18 条）在副本上重判：写 / 省 / 改成题（只判，不写）。"""
-    pins = {"A1": ("--chart", "INDO", "2024-10-21"), "A2": ("--question", applied["questions"]["Q4"]),
+    pins = {"A1": ("--chart", "INDO", "2024-10-21"), "A2": ("--chart", "KULR", "2022-11-25"),
             "A5": ("--chart", "SMMT", "2024-06-14"), "A6": ("--chart", "QBTS", "2023-06-01"),
-            "A3": ("--chart", "JZ", "2023-02-28"), "A4": ("--question", applied["questions"]["Q10"]),
+            "A3": ("--chart", "JZ", "2023-02-28"), "A4": ("--chart", "GEVO", "2024-09-23"),
             "C1": ("--chart", "GOVX", "2022-07-25"), "C3": ("--feedback", "f-pc-108"),
-            "C4": ("--question", applied["questions"]["QC4"]), "C6": ("--feedback", "f-pc-107"),
+            "C4": ("--feedback", "f-pc-104"), "C6": ("--feedback", "f-pc-107"),
             "C7": ("--feedback", "f-pc-94")}
     bfid = {b: d["fid"] for b, d in _plan()["places"]["trial_days"].items()}
     res = []
@@ -346,22 +349,49 @@ def apply(out: Path) -> None:
     text = _run("questions.py", "place", P, "--type", "draft", "--draft", d, "--rank", 1,
                 "--mapping", f"{P}={_legacy(out)}", "--transcript", _transcript(plan), *_common(out))
     applied["draft"] = _qid(text)
-    # 4. 进答题那一块的题
+    # 4. 进答题那一块的题：先写成稿（字段与内部词照样核，不上页面），派核对员核过再 post 摆（21 起的闸）
+    fc = _rounds(out) / P / "factcheck"
+    day = dt.date.today().isoformat()
+    applied["holds"] = {}
     for name, q in plan["questions"].items():
+        hold = fc / f"{day}-migrate-{name}.json"
         args = ["place", P, "--type", q["type"], "--topic", q["topic"], "--text", q["text"], "--rank", q["rank"],
-                "--recommendation", q["recommendation"]]
+                "--recommendation", q["recommendation"], "--hold", hold]
         for o in q["options"]:
             args += ["--option", o]
         if q.get("symbol"):
             args += ["--symbol", q["symbol"], "--date", q["date"]]
-        applied["questions"][name] = _qid(_run("questions.py", *args, *_common(out)))
+        _run("questions.py", *args, *_common(out))
+        applied["holds"][name] = str(hold)
     # 6. 16 句读成 X 重判
-    applied["remarks"] = _remarks(out, applied)
+    applied["remarks"] = _remarks(out)
     (out / "applied.json").write_text(json.dumps(applied, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     (out / "ledger-show.txt").write_text(_run("ledger.py", P, "--mapping", _mapping(out), *_common(out), "show"),
                                          encoding="utf-8")
     print(json.dumps({k: v for k, v in applied.items() if k != "remarks"}, ensure_ascii=False))
     print("读成 X 重判：", {r["n"]: r["verdict"] for r in applied["remarks"]})
+
+
+def post(out: Path, results: list[Path]) -> None:
+    """照核对结果摆题：每份稿 questions.py place --from 稿 --factcheck 结果…；拒摆的记下原因（不上页面）。"""
+    out = _guard(out)
+    applied = json.loads((out / "applied.json").read_text(encoding="utf-8"))
+    applied.setdefault("refused", {})
+    for name, hold in applied["holds"].items():
+        if name in applied["questions"]:
+            continue
+        args = ["place", P, "--from", hold]
+        for r in results:
+            args += ["--factcheck", r]
+        text = _run("questions.py", *args, *_common(out), ok=(0, 1))
+        m = re.search(r"摆好了：(q-[A-Za-z0-9_]+-\d+)", text)
+        if m:
+            applied["questions"][name] = m.group(1)
+            applied["refused"].pop(name, None)
+        else:
+            applied["refused"][name] = text.strip().splitlines()[0]
+    (out / "applied.json").write_text(json.dumps(applied, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    print(json.dumps({"questions": applied["questions"], "refused": applied["refused"]}, ensure_ascii=False, indent=1))
 
 
 def material(out: Path, dest: Path) -> None:
@@ -400,7 +430,9 @@ def _check_landed(d: dict, session: dict, applied: dict) -> str:
     if k == "reading":
         return "✓" if v in (session.get("by_session") or {}).get("readings", {}) else "✗"
     if k == "question":
-        return "✓" if v in applied["questions"] else "✗"
+        if v in applied["questions"]:
+            return "✓"
+        return f"✗ 没摆（{applied.get('refused', {}).get(v, '还没核')}）"
     if k == "draft":
         return "✓" if applied.get("draft") else "✗"
     return ""
@@ -496,13 +528,15 @@ def report(out: Path, dest: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description="票 23 迁移：在副本上照决定表搬、出对账表")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("prepare", "check", "apply", "material", "report"):
+    for name in ("prepare", "check", "apply", "post", "material", "report"):
         p = sub.add_parser(name)
         p.add_argument("out", help="工作目录（会话临时目录里；不能在主目录或 worktree 里）")
         if name == "prepare":
             p.add_argument("--real", required=True, help="主目录（只读：从它拷出副本）")
         if name in ("material", "report"):
             p.add_argument("--out", dest="dest", required=True)
+        if name == "post":
+            p.add_argument("--factcheck", nargs="+", required=True, help="核对员交回的结果（轮次副本 <P>/factcheck/ 里）")
     a = ap.parse_args()
     out = Path(a.out)
     if a.cmd == "prepare":
@@ -511,6 +545,8 @@ def main() -> None:
         raise SystemExit(1 if check(_guard(out)) else 0)
     elif a.cmd == "apply":
         apply(out)
+    elif a.cmd == "post":
+        post(out, [Path(x) for x in a.factcheck])
     elif a.cmd == "material":
         material(out, Path(a.dest))
     else:
