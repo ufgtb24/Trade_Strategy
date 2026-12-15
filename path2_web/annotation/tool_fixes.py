@@ -413,7 +413,8 @@ def _summary(e: dict) -> str:
 
 def _unseen(e: dict) -> bool:
     """他没见过这条:找毛病代理找的,或会话绕过去照常做了的(来源 moved_out、没挪、不带 deferral:他既没看到旁注,
-    也没被问)。说明里不单列,合进「内部问题」那一句;不是毛病的不说。"""
+    也没被问)。修好了、档为 direct 的不单列,合进「另修了 N 处内部问题」;修不了的合进「另有 N 处内部问题这次没修好」;
+    不是毛病的不说。档为 notice 的照样单列在会动他东西的那一段(会变什么要告诉他)。"""
     return e["source"] == tool_bugs.SPOTTED or (
         e["source"] == tool_bugs.MOVED_OUT and not e["moved_out"] and not e.get("deferral"))
 
@@ -431,7 +432,8 @@ def _state(e: dict) -> str:
 
 
 def _order(e: dict):
-    """说明里的先后:他说的、挪出去的(连同改成问他的那种)、数出来的、代理找的,同一种按编号。"""
+    """说明里的先后照 tool_bugs.SOURCES:他说的、来源 moved_out 的(挪出去了的与没挪的两种)、代理找的、数出来的,
+    同一种按编号。"""
     return (tool_bugs.SOURCES.index(e["source"]) if e["source"] in tool_bugs.SOURCES else 9, e["id"])
 
 
