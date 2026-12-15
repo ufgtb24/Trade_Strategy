@@ -222,7 +222,7 @@ def _hold(a, q: dict, Q) -> int:
     from path2_web.annotation import factcheck as FC
     reasons = Q.check(a.pattern, q)
     if reasons:
-        print("没写稿：" + "；".join(reasons))
+        print("没摆：" + "；".join(reasons))       # 摆不下去的不写稿
         return 1
     h = FC.write_hold(Path(a.hold), "question", a.pattern, q)
     print(f"稿写好了：{a.hold}（指纹 {h.stamp}，还没摆：派核对员照稿核，核过再 --from 摆）")

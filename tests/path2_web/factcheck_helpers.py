@@ -2,8 +2,9 @@
 factcheck.py 的格式),只给不测事实核对本身的测试用。测闸本身的在 test_annotation_factcheck.py。"""
 from __future__ import annotations
 
+import itertools
 from pathlib import Path
-from typing import Mapping
+from typing import Callable, Mapping, Sequence
 
 from path2_web.annotation import factcheck as FC
 from path2_web.annotation import questions as Q
@@ -32,3 +33,35 @@ def placed(rounds_dir: Path, pattern: str, question: Mapping, **kw) -> dict:
 def written(rounds_dir: Path, pattern: str, draft: Mapping, f, **kw) -> dict:
     """先替它核过再写说明(remarks.write)。"""
     return RA.write(rounds_dir, pattern, draft, f, factcheck=vouch(rounds_dir, pattern, draft, kind="remark"), **kw)
+
+
+_HOLDS = itertools.count(1)
+
+
+def _hold_and_vouch(main: Callable, argv: Sequence[str], rounds_dir: Path, tmp: Path):
+    """带 --hold 写稿;写成了就替核对员核过。返回 (退出码, 稿, 核对结果)。"""
+    hold = Path(tmp) / f"hold-{next(_HOLDS)}.json"
+    code = main([*argv, "--hold", str(hold)])
+    if code != 0:
+        return code, None, None
+    h = FC.read_hold(hold)
+    return 0, hold, vouch(rounds_dir, h.pattern, h.content, kind=h.kind)
+
+
+def cli_place(main: Callable, argv: Sequence[str], rounds_dir: Path, tmp: Path) -> int:
+    """命令行摆一道要核的题(questions.py place):带 --hold 写稿、替核对员核过、再 --from 摆。返回退出码(稿没写成就是
+    写稿那一步的)。argv 是不带 --hold 时摆这道题的参数。"""
+    code, hold, res = _hold_and_vouch(main, argv, rounds_dir, tmp)
+    if code != 0:
+        return code
+    return main(["place", argv[1], "--from", str(hold), "--factcheck", str(res[0]), "--rounds-dir", str(rounds_dir)])
+
+
+def cli_post(main: Callable, argv: Sequence[str], rounds_dir: Path, tmp: Path, common: Sequence[str] = ()) -> int:
+    """命令行贴一条说明(remarks.py write / remark):带 --hold 写稿、替核对员核过、再 post 贴。common 是 post 也要带的
+    试跑参数(--annotation-dir、--mapping 等;--rounds-dir 由这里带)。返回退出码。"""
+    code, hold, res = _hold_and_vouch(main, argv, rounds_dir, tmp)
+    if code != 0:
+        return code
+    return main(["post", argv[1], "--from", str(hold), "--factcheck", str(res[0]), "--rounds-dir", str(rounds_dir),
+                 *common])

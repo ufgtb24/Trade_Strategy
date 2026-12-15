@@ -43,9 +43,9 @@ import path2_apps.bo_only.dag_spec as bo_only
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import ledger_legacy as L
 from path2_web.annotation import ledger as N
-from path2_web.annotation import plan_marks
+from path2_web.annotation import note_lines
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
-    D, _buys, _cut, _fb, _fb_all_parts, _line, _lines_fb, _ref, _report, _sample, _save, _start, env)
+    D, _buys, _cut, _digest, _fb, _fb_all_parts, _line, _lines_fb, _ref, _sample, _save, _section, _start, env)
 
 ROW1 = ('    - {where: bo.no_chase, from: [f-pc-1], state: "pending 2026-11-16 两轮之间用户定：「「上方有前高」针对的是阶跃」'
         '「我的本意是：不是近期最强势的走势」；图：AAA 2025-03-11；待下一轮实施"}')
@@ -485,64 +485,20 @@ def test_many_writes_keep_old_rows_byte_for_byte(mp):
 
 # ───────────────────────── redefined 的把关 ─────────────────────────
 
-PLAN_OK = """# 处理清单
-## 一、我这一版直接改
-1. 「理由」
-<!-- @covers 1: f-pc-1 -->
-## 二、要你定
-2. 「定义放宽后这条还作数吗」
-<!-- @covers 2: f-pc-3 -->
-<!-- @redefined 2: f-pc-3 => 「定义改了，这条不算了」 -->
-## 三、这一轮不改
-没有
-<!-- @outbound -->
-<!-- @end -->
-"""
 
 
-def test_redefined_needs_a_consent_record(mp, tmp_path):
-    with pytest.raises(L.LedgerError, match="找不到用户同意 f-pc-3"):
+def test_redefined_needs_a_consent_record(mp):
+    """挂 redefined 要账本里有他同意「不再作数」的记录;没有就拒写(先问他,点头后用 consent 记进账本)。"""
+    with pytest.raises(L.LedgerError, match="找不到用户同意 f-pc-3.*用 consent 记进账本"):
         L.set_tag(mp, "f-pc-3", "redefined")
-    plan = tmp_path / "r.plan.md"
-    plan.write_text(PLAN_OK, encoding="utf-8")
-    assert "本轮清单第 2 题" in L.find_redefined_consent(_session(mp), "f-pc-3", plan)
-    assert L.find_redefined_consent(_session(mp), "f-pc-1", plan) is None
-    before = _read(mp)
-    msg = L.set_tag(mp, "f-pc-3", "redefined", plan=plan, date="2026-11-18")
-    assert _session(mp)["tags"]["f-pc-3"] == "redefined" and "本轮清单第 2 题" in msg and "from 不含" not in msg
-    # 清单里的回答在同一次写入里记进账本(f-pc-3 没有条件行:新起 noted 行),从此只认账本
-    assert _session(mp)["conditions"][-1] == {"where": "none", "from": ["f-pc-3"],
-                                              "state": "noted 2026-11-18 用户同意不再作数（f-pc-3）：「定义改了，这条不算了」"}
-    assert "账本 none 那一行" in L.find_redefined_consent(_session(mp), "f-pc-3")
-    assert len(_changed(before, _read(mp))) == 2          # 只加了条件末尾一行、标签末尾一行
-
-    plan.write_text(PLAN_OK.replace("<!-- @end -->\n", ""), encoding="utf-8")     # 标记写错:原样报出
-    with pytest.raises(plan_marks.PlanMarkError, match="没有 @end"):
-        L.set_tag(mp, "f-pc-1", "redefined", plan=plan)
-
+    assert L.find_redefined_consent(_session(mp), "f-pc-1") is None
     L.record_consent(mp, ["f-pc-1"], "这条按新定义不算了", date="2026-11-18")      # 接在 from 含它的那一行后面
     assert _session(mp)["conditions"][0]["state"].endswith("；2026-11-18 用户同意不再作数（f-pc-1）：「这条按新定义不算了」")
+    assert "账本" in L.find_redefined_consent(_session(mp), "f-pc-1")
     L.set_tag(mp, "f-pc-1", "redefined")
     assert _session(mp)["tags"]["f-pc-1"] == "redefined"
     (d,) = [d for d in L.decisions(_session(mp)["conditions"][0]["state"]) if d.kind == "consent"]
     assert (d.ids, d.quote) == (("f-pc-1",), "这条按新定义不算了")
-
-
-def test_redefined_from_plan_goes_onto_the_row_of_that_feedback(mp, tmp_path):
-    """清单里同意的那几条反馈已有条件行:接在那一行后面;对得上的行不止一行时要 where 或 row 指明,不写。"""
-    plan = tmp_path / "r.plan.md"
-    plan.write_text(PLAN_OK.replace("f-pc-3", "f-pc-2"), encoding="utf-8")
-    L.set_tag(mp, "f-pc-2", "redefined", plan=plan, date="2026-11-18")
-    assert _session(mp)["conditions"][2]["state"].endswith("；2026-11-18 用户同意不再作数（f-pc-2）：「定义改了，这条不算了」")
-    two = _read(mp).replace("from: [s-pc-2]", "from: [s-pc-2, f-pc-1]")
-    mp.write_text(two, encoding="utf-8")
-    plan.write_text(PLAN_OK.replace("f-pc-3", "f-pc-1"), encoding="utf-8")
-    with pytest.raises(L.LedgerError, match="不止一行,用 --where 或 --row 指明"):
-        L.set_tag(mp, "f-pc-1", "redefined", plan=plan)
-    assert _read(mp) == two
-    L.set_tag(mp, "f-pc-1", "redefined", plan=plan, where="bo.calm", date="2026-11-18")
-    assert "用户同意不再作数（f-pc-1）" in _session(mp)["conditions"][1]["state"]
-
 
 # ───────────────────────── 带 app 模块的校验 ─────────────────────────
 
@@ -670,7 +626,7 @@ def test_report_counts_from_choice_and_by_session_as_in_app(env):
         {"where": "bo.c", "from": ["f-pc-1"], "state": "noted 2026-11-18 只记了用户的话"}]})
     env.app.buys = {"AAA": _buys({D[10]: [D[15]]})}
     _start(env)
-    block = "\n".join(_fb_all_parts(_report(env))["unjudged"])
+    block = "\n".join(_fb_all_parts(_section(_digest(env), "issue"))["unjudged"])
     assert "  - 译出的条件：`bo.a`、`bo.b`；在你标的那几天：（这只股票没跑出逐天读数）" in block
 
 
@@ -678,18 +634,12 @@ def test_report_counts_from_choice_and_by_session_as_in_app(env):
 
 def test_escalation_group_names_round_trip(mp):
     """按组升级(票 21):特征组(特征编号)、没有引用的一行 <反馈编号>/<行号>、共享标识、旧反馈的 issue 名,写进升级题
-    的句子后由 decisions 认回同一个组名,和清单里的 escalate:<组名> 对得上;组名里有括号的拒写;按原子成组的旧写法
+    的句子后由 decisions 认回同一个组名;组名里有括号的拒写;按原子成组的旧写法
     atom:<原子的字> 不再收(D27:账本里没有这种存量),原文件不变。"""
-    from path2_web.annotation import plan_marks
     for i, group in enumerate(("w-pc-3", "f-pc-2/3", "i-pc-9")):
         L.record_escalation(mp, group, ["f-pc-2"], "accept", date=f"2026-11-1{i}")
     found = [d.ids for r in _session(mp)["conditions"] for d in L.decisions(r["state"]) if d.kind == "escalation"]
     assert found == [("w-pc-3",), ("f-pc-2/3",), ("i-pc-9",)]
-    toks = plan_marks.parse_plan(
-        "## 一、我这一版直接改\n## 二、要你定\n1. 升级\n<!-- @covers 1: escalate:w-pc-3 escalate:f-pc-2/3 -->\n"
-        "<!-- @defer 1: 下一轮 -->\n## 三、这一轮不改\n## 出局清单\n<!-- @outbound -->\n<!-- @end -->\n"
-    ).items[1].tokens
-    assert toks == tuple(f"escalate:{g[0]}" for g in found[:2])
     text = _read(mp)
     with pytest.raises(L.LedgerError, match="组名"):
         L.record_escalation(mp, "w-pc-3（大）", ["f-pc-2"], "accept")
@@ -1071,12 +1021,6 @@ def test_named_rows_prefer_the_one_holding_the_feedback(dup):
     assert state.endswith("；2026-11-18 用户同意不再作数（f-pc-5）：「不算了」；2026-11-18 升级题（f-pc-5）：用户定为接受")
 
 
-def _plan_for(tmp_path, fid):
-    R = tmp_path / "2026-11-18-1.json"
-    plan_marks.plan_path(R).write_text(PLAN_OK.replace("f-pc-3", fid), encoding="utf-8")
-    return R
-
-
 @pytest.mark.parametrize("call", [
     lambda p: L.add_condition(p, "none", ["f-pc-9"], "pending", "t"),
     lambda p: L.record_between(p, "x", where="none", new=True),
@@ -1149,27 +1093,16 @@ def test_where_none_does_not_fall_back_to_another_feedbacks_row(one_none, call):
     assert _read(one_none) == text
 
 
-def test_where_none_with_row_or_own_feedback_is_fine(one_none, tmp_path):
+def test_where_none_with_row_or_own_feedback_is_fine(one_none):
     L.record_said(one_none, "f-pc-8", "CCC", ["2025-02-03"], "不算", "这天不算", where="none", date="2026-11-18")
     assert _session(one_none)["conditions"][3]["state"].endswith("；2026-11-18 两轮之间用户说：「这天不算」；CCC 2025-02-03 记不算")
     msg = L.record_consent(one_none, ["f-pc-9"], "不算了", where="none", row=4, date="2026-11-18")
     assert "from 不含 f-pc-9" in msg
-    plan = tmp_path / "r.plan.md"                          # tag:--where none 对不上就新起一行 none
-    plan.write_text(PLAN_OK.replace("f-pc-3", "f-pc-7"), encoding="utf-8")
-    L.set_tag(one_none, "f-pc-7", "redefined", plan=plan, where="none", date="2026-11-18")
-    rows = _session(one_none)["conditions"]
-    assert rows[-1] == {"where": "none", "from": ["f-pc-7"],
-                        "state": "noted 2026-11-18 用户同意不再作数（f-pc-7）：「定义改了，这条不算了」"}
-    assert len(rows) == 5
 
 
-def test_not_found_hints_per_subcommand(mp, tmp_path):
+def test_not_found_hints_per_subcommand(mp):
     with pytest.raises(L.LedgerError, match="没有对得上的行.*要新加一行用 add"):
         L.append_condition(mp, "t", where="bo.nope")
-    plan = tmp_path / "r.plan.md"
-    plan.write_text(PLAN_OK, encoding="utf-8")
-    with pytest.raises(L.LedgerError, match="没有对得上的行.*去掉 --where / --row"):
-        L.set_tag(mp, "f-pc-3", "redefined", plan=plan, row=9)
     assert _read(mp) == BASE
 
 
@@ -1303,7 +1236,7 @@ def test_reading_written_and_read_back(mp):
                            date="2026-11-22")
     assert "接着写了条件 第 3 行" in out
     state = _session(mp)["conditions"][2]["state"]
-    mark = plan_marks.line_mark("3. 2023-01-13 后持续阴跌")
+    mark = note_lines.line_mark("3. 2023-01-13 后持续阴跌")
     assert state.endswith(f"；2026-11-22 读法（会话读出）：f-pc-2/3 #{mark} 读作：「持续阴跌」照派发第 2 种读，截到当天")
     assert "后持续阴跌」" not in state.split("读法")[1]      # 那一行的原话没抄进来,只记行号和指纹
     assert [(r.date, r.fid, r.line, r.mark, r.text) for r in L.readings(state)] == [
