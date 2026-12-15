@@ -110,7 +110,8 @@ def test_say_twice_keeps_only_the_later_and_names_what_it_replaced(mp):
     ("days s-pc-2 2025-05-08", "upheld", {}, "反馈编号"),
     ("days f-pc-2 2025-05-08", "还算", {}, "upheld"),
     ("counts f-pc-2", "maybe", {}, "no"),
-    ("escalation i-pc-2", "mark", {}, "charts"),
+    ("escalation f-pc-2", "mark", {}, "charts"),
+    ("escalation i-pc-2", "accept", {}, "每条反馈一个"),       # 升级题的答法按反馈记,不按组名
     ("cut AAA bo 2025-05-08", "2025-05-09~2025-05-01", {}, "起比止晚"),
     ("segment f-pc-2/0", "bo", {}, "行号"),
     ("answer q-pc-1", "yes", {"scope": "family"}, "只跟答"),
@@ -219,11 +220,13 @@ def test_redefined_tag_needs_his_current_counts_no(mp, tmp_path):
     L.say(mp, ["counts f-pc-1"], "no", "这条不作数了", at=T1)
     L.set_tag(mp, "f-pc-1", "redefined")
     assert _sess(mp)["by_session"]["tags"] == {"f-pc-1": "redefined"}
-    L.say(mp, ["counts f-pc-1"], "yes", "还是作数吧", at=T2)              # 撤回之后再挂就拒
+    msg = L.say(mp, ["counts f-pc-1"], "yes", "还是作数吧", at=T2)        # 撤回:redefined 一并拿掉,再挂就拒
+    assert "redefined 一并拿掉了" in msg and "by_session" not in _sess(mp)
     with pytest.raises(L.LedgerError, match="已撤回"):
         L.set_tag(mp, "f-pc-1", "redefined")
     with pytest.raises(L.LedgerError, match="六个之内"):
         L.set_tag(mp, "f-pc-1", "bogus")
+    L.set_tag(mp, "f-pc-1", "unhandled")
     assert "去掉了" in L.remove_tag(mp, "f-pc-1")
 
 

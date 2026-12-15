@@ -356,7 +356,8 @@ class Facts:
 
     @property
     def tags(self) -> dict:
-        return dict(self.ledger.by_session.get("tags") or {})
+        """现在作数的原因标签(redefined 跟着 counts 现在的值,ledger.tags_now)。"""
+        return L.tags_now(self.ledger.session, self.values)
 
     @property
     def verdicts(self) -> dict:

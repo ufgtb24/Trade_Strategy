@@ -22,12 +22,14 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
                                              几次;只在他的话里没有特征名、你判了挂哪时给,references/
                                              sentence-landing.md「挂哪个特征」;不给就沿用这一处原来挂的)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
                                              <node> <日期> / segment <反馈编号>[/<行号>] / counts <反馈编号> / escalation
-                                             <组名> / answer <题号>。--at 是他说这句话的时刻(UTC 到秒,缺省现在;开轮补记
+                                             <反馈编号>…(每条反馈一个答法,几条一起答一次记) / answer <题号>。--at 是他说这句话的时刻(UTC 到秒,缺省现在;开轮补记
                                              以前说的,给他说的时刻)。打印盖掉了什么:账本里原来的值,页面上同一处的作答
                                              (或页面上的更晚、仍以页面为准)
     unsay <种类> <对象…>                      拿掉一处的值(他说记错了、改回去)
     todo add --what W --quote Q --when next|"round <R>"|"after <等哪件事>" [--at T] [--question 题号]
-             [--feedback 反馈编号…]          --question:它从哪道题来(他点了「先放着」);--feedback:它管哪几条反馈
+             [--feedback 反馈编号…] [--single-task cut|tuning]
+                                             --question:它从哪道题来(他点了「先放着」);--feedback:它管哪几条反馈;
+                                             --single-task:这件事要单独一轮做(切法题他选了改切法 → cut),开头判断照它
     todo rm <编号>                           做完了,或他改了主意
 
   skill 自己的
@@ -82,7 +84,7 @@ def _parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("say", help="记他说的一处的值")
     p.add_argument("kind", help="days / cut / segment / counts / escalation / answer")
-    p.add_argument("target", nargs="+", help="对象;days 写 <反馈编号> <日期>…")
+    p.add_argument("target", nargs="+", help="对象;days 写 <反馈编号> <日期>…;escalation 写 <反馈编号>…")
     p.add_argument("--value", required=True)
     p.add_argument("--quote", required=True, help="他的原话")
     p.add_argument("--at", help="他说这句话的时刻,UTC 到秒 YYYY-MM-DDTHH:MM:SSZ(缺省现在)")
@@ -106,6 +108,8 @@ def _parser() -> argparse.ArgumentParser:
     q.add_argument("--at", help="他说这句话的时刻(缺省现在)")
     q.add_argument("--question", help="它从哪道题来:他在那道题上点了「先放着」(题号 q-…)")
     q.add_argument("--feedback", nargs="+", help="它管哪几条反馈(编号 f-…)")
+    q.add_argument("--single-task", choices=("cut", "tuning"),
+                   help="这件事要单独一轮做(只做一件事的一轮):cut 改切法、tuning 调参")
     q = tsub.add_parser("rm", help="拿掉一条待办")
     q.add_argument("tid", help="待办编号 t-<n>")
 
@@ -247,14 +251,17 @@ def _show(L, led, page) -> str:
     for f, ds in (sk.get("days") or {}).items():
         for d, v in ds.items():
             out.append(f"skill 判的 {f} {d}: {v['value']}")
+    values = L.now(led.session, page)
+    shown = L.tags_now(led.session, values)
     for f, t in (sk.get("tags") or {}).items():
-        out.append(f"原因标签 {f}: {t}")
-    for key, v in L.now(led.session, page).items():
+        out.append(f"原因标签 {f}: {t}" + ("" if f in shown else "(他现在没说着不再作数,读的时候不作数)"))
+    for key, v in values.items():
         extra = "".join(f" {k}={x}" for k, x in v.extra)
         out.append(f"他说的 {key} = {v.value}{extra}({'页面上' if v.source == 'page' else '对话里'} {v.at})"
                    + (f"「{v.quote}」" if v.quote else ""))
     for t in us.get("todos") or []:
-        links = "".join(f" {k}={t[k] if k == 'question' else '、'.join(t[k])}" for k in ("question", "feedback") if t.get(k))
+        links = "".join(f" {k}={'、'.join(t[k]) if k == 'feedback' else t[k]}"
+                        for k in ("question", "feedback", "single_task") if t.get(k))
         out.append(f"待办 {t['id']}({t['when']}{links}):{t['what']}" + (f"「{t['quote']}」" if t.get("quote") else ""))
     return "\n".join(out) or "账本是空的"
 
@@ -295,6 +302,8 @@ def run(a, cfg: dict | None = None) -> str:
     if a.cmd in ("say", "unsay"):
         if a.kind == "days" and len(a.target) > 2:
             places = [L.place_key("days", a.target[0], d) for d in a.target[1:]]
+        elif a.kind == "escalation" and len(a.target) > 1:
+            places = [L.place_key("escalation", f) for f in a.target]
         else:
             places = [L.place_key(a.kind, *a.target)]
         if a.cmd == "unsay":
@@ -312,7 +321,8 @@ def run(a, cfg: dict | None = None) -> str:
                      page=L.page_values(read, a.pattern), question_types=qt, features=fids, evidence=evidence, **kw)
     if a.cmd == "todo":
         if a.todo_cmd == "add":
-            return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback, **kw)
+            return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback,
+                              single_task=a.single_task, **kw)
         return L.remove_todo(path, a.tid, **kw)
     if a.cmd == "cond":
         if a.remove:

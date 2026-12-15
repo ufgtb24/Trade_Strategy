@@ -179,7 +179,8 @@ ANSWER_REPLIES = ("drop", "later")                  # 每道题都能答的「�
 CITE_USES = tuple(legacy.CITE_USES)                 # block / require
 POOL_ANSWERS = ("yes", "no", "unsure")
 WHEN_NEXT = "next"                                  # 待办:下一轮开头做
-TODO_KEYS = (("id", "what", "quote", "when", "at"), ("question", "feedback"))   # 待办的键:必有的、可带的
+TODO_KEYS = (("id", "what", "quote", "when", "at"), ("question", "feedback", "single_task"))   # 待办的键:必有的、可带的
+SINGLE_TASKS = ("cut", "tuning")                    # 只做一件事的一轮做的那件事(freeze.py --single-task 的取值)
 BY_SESSION_KEYS = ("conditions", "readings", "days", "overruled", "tags")
 USER_KEYS = ("places", "todos")
 SESSION_KEYS = ("format", "snapshot", "by_session", "user")
@@ -576,16 +577,17 @@ def _user_problems(out: list, user: Mapping) -> None:
         for t in todos:
             if (not isinstance(t, dict) or not set(TODO_KEYS[0]) <= set(t) <= set(TODO_KEYS[0] + TODO_KEYS[1])
                     or not isinstance(t.get("id"), str) or not _TID.fullmatch(t["id"]) or t["id"] in seen):
-                _p(out, "session.user.todos: each item must be {id, what, quote, when, at[, question, feedback]} "
-                        "with a distinct id t-<n>",
-                   "session.user.todos 每一条要写成 {id, what, quote, when, at[, question, feedback]}，编号 t-<n> 不重复")
+                _p(out, "session.user.todos: each item must be {id, what, quote, when, at[, question, feedback, "
+                        "single_task]} with a distinct id t-<n>",
+                   "session.user.todos 每一条要写成 {id, what, quote, when, at[, question, feedback, single_task]}，"
+                   "编号 t-<n> 不重复")
                 continue
             seen.add(t["id"])
             try:
                 _text(t["what"], "做什么")
                 _check_said(t["quote"], t["at"])
                 check_when(t["when"])
-                _todo_links(t.get("question"), t.get("feedback"))
+                _todo_links(t.get("question"), t.get("feedback"), t.get("single_task"))
             except LedgerError as e:
                 _p(out, f"session.user.todos[{t['id']}]: bad item", f"session.user.todos[{t['id']}]：{e}")
                 continue
@@ -606,10 +608,14 @@ def shape_problem_bi(session) -> Optional[dict]:
     return bi(*ps[0]) if ps else None
 
 
-def _todo_links(question, feedback) -> dict:
-    """待办可带的两项(模块说明「新格式的形状」):question 题号、feedback 反馈编号的数组(不空、不重复)。返回要写进
-    待办的那几项(没给的不出);写法不对 → LedgerError。"""
+def _todo_links(question, feedback, single_task=None) -> dict:
+    """待办可带的几项(模块说明「新格式的形状」):question 题号、feedback 反馈编号的数组(不空、不重复)、single_task
+    这条待办要单独一轮做的那件事(SINGLE_TASKS)。返回要写进待办的那几项(没给的不出);写法不对 → LedgerError。"""
     out = {}
+    if single_task is not None:
+        if single_task not in SINGLE_TASKS:
+            raise LedgerError(f"single_task 只能是 {' / '.join(SINGLE_TASKS)}: {single_task!r}")
+        out["single_task"] = single_task
     if question is not None:
         if not isinstance(question, str) or not _QID.fullmatch(question):
             raise LedgerError(f"question 要写成题号 q-<机器名>-<序号>: {question!r}")
@@ -707,11 +713,25 @@ def load(path) -> Ledger:
 
 
 def tags(session) -> dict:
-    """原因标签 {反馈编号: 标签}(会话段原样,两种格式都行;读不了为空)。"""
+    """原因标签 {反馈编号: 标签}(会话段原样,两种格式都行;读不了为空),redefined 只在他现在还说着「不再作数」时留着
+    (tags_now;只看账本里的值,要和页面上的取晚的用 status_inputs)。"""
     try:
-        return dict(read_session(session).by_session.get("tags") or {})
+        led = read_session(session)
     except LedgerError:
         return {}
+    return tags_now(led.session, now(led.session))
+
+
+def tags_now(session: Mapping, values: Mapping) -> dict:
+    """现在作数的原因标签 {反馈编号: 标签}:session 是新形状,values 是 now() 的结果。redefined 说的是「这条反馈不再
+    作数」,它跟着一处 `counts <反馈编号>` 现在的值走(spec §2.7「还作不作数是一个现在的值,能撤回」):现在的值不是 no
+    (他撤回了,或那一处被拿掉了)时这条反馈照常算,redefined 不留;别的标签照存的给。"""
+    out = {}
+    for fid, tag in ((session.get("by_session") or {}).get("tags") or {}).items():
+        if tag == mapping_mod.TAG_REDEFINED and getattr(values.get(f"counts {fid}"), "value", None) != "no":
+            continue
+        out[fid] = tag
+    return out
 
 
 # ───────────────────────── 取晚的 ─────────────────────────
@@ -791,6 +811,13 @@ def user_verdicts(values: Mapping) -> dict:
     return {f: {k: sorted(ds) for k, ds in d.items()} for f, d in sorted(out.items())}
 
 
+def single_tasks(session: Mapping) -> list:
+    """要单独一轮做的待办 [(待办编号, 那件事)](session 是新形状):他定了下一轮只做这件事(如切法题选了改切法)的那几条
+    待办。开头判断照它给「新开一轮(只改切法)」,做完 todo rm 拿掉。"""
+    return [(t["id"], t["single_task"]) for t in ((session.get("user") or {}).get("todos") or [])
+            if t.get("single_task")]
+
+
 def skill_days(session) -> dict:
     """skill 判的逐天 {反馈编号: {upheld: [日期], cleared: [日期]}}(日期升序),照账本 by_session.days 存的给(session 是
     会话段原样,两种格式都行;读不了、旧格式没有的为空)。他后来在页面上改判了的那天这里照旧在:读的人让他说的先于它
@@ -810,13 +837,14 @@ def skill_days(session) -> dict:
 
 def status_inputs(session, read_result: Optional[Mapping] = None, pattern: Optional[str] = None) -> tuple:
     """反馈状态要的两样 (原因标签, 他说的逐天判断):session 是 mapping 会话段原样(两种格式都行),read_result 给了
-    就和页面上的值取晚的(page_values)。会话段读不了(写坏了、format 不认识)→ ({}, {})。"""
+    就和页面上的值取晚的(page_values)。原因标签照 tags_now:redefined 跟着他现在还说不说「不再作数」。会话段读不了(写坏了、format 不认识)→ ({}, {})。"""
     try:
         led = read_session(session)
     except LedgerError:
         return {}, {}
     page = page_values(read_result, pattern) if read_result is not None else {}
-    return dict(led.by_session.get("tags") or {}), user_verdicts(now(led.session, page))
+    values = now(led.session, page)
+    return tags_now(led.session, values), user_verdicts(values)
 
 
 # ───────────────────────── 旧格式的转换 ─────────────────────────
@@ -983,6 +1011,8 @@ def convert_legacy(session: Mapping) -> Conversion:
             cond["from"] = list(dict.fromkeys([*cond["from"], *ids]))
         if head == "pending":
             todos.append(_legacy_todo(len(todos) + 1, where, pieces))
+            if cw.endswith(".cut"):      # 待实施的改切法:下一轮只改切法(旧开头判断认的就是这种行)
+                todos[-1]["single_task"] = "cut"
             sentences.append(Sentence(n, where, head, -1, None, "(开头词 pending)", ("todos",),
                                       "待下一轮实施的行搬成一条待办", todos[-1]["id"]))
 
@@ -1286,6 +1316,9 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
     keys = []
     for p in places:
         kind, target = parse_place(p)
+        if kind == "escalation" and not _FID.fullmatch(target[0]):
+            raise LedgerError(f"升级题的答法每条反馈一个(spec §2.7):对象写反馈编号,几条一起答就写几处,不写组名: "
+                              f"{target[0]!r}")
         qt = (question_types or {}).get(target[0]) if kind == "answer" else None
         if kind == "answer" and question_types is not None and target[0] not in question_types:
             raise LedgerError(f"这个 pattern 的题里没有 {target[0]}")
@@ -1323,6 +1356,8 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
                 days.pop(t[0])
             new["by_session"].setdefault("overruled", {}).setdefault(t[0], {})[t[1]] = {**sv, "by": at}
             line += f";同一天 skill 判的 {sv['value']} 拿掉了(他亲口判的为准;留进 overruled,数得出他改了哪天)"
+        if kind == "counts" and v["value"] != "no":
+            line += _drop_redefined(new, t[0])
         pv = (page or {}).get(key)
         if pv is not None:
             if _instant(at) >= _instant(pv.at):
@@ -1333,6 +1368,16 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
     if _same(new, cur):
         return ";".join(msgs)
     return _commit(doc, new, ";".join(msgs), mod)
+
+
+def _drop_redefined(session: dict, fid: str) -> str:
+    """他不再说这条反馈「不再作数」(撤回成 yes,或那一处被拿掉)时,一并拿掉它挂着的 redefined(就地改 session);返回
+    接在说明后面的半句,没挂为空。读的时候 tags_now 也不认这样的 redefined,这里拿掉是让账本里存的和读出的一致。"""
+    tags = (session.get("by_session") or {}).get("tags") or {}
+    if tags.get(fid) != mapping_mod.TAG_REDEFINED:
+        return ""
+    tags.pop(fid)
+    return f";{fid} 挂着的 redefined 一并拿掉了(它照常算了:照改完之后的状态重挂原因标签)"
 
 
 def unsay(path, places: Sequence[str], *, mod=None) -> str:
@@ -1349,7 +1394,8 @@ def unsay(path, places: Sequence[str], *, mod=None) -> str:
         if key in have:
             v = have.pop(key)
             gone.append(f"{key}(原来 {v['value']}「{v.get('quote')}」,他 {v.get('at')} 说的"
-                        + (f",挂在 {'、'.join(v[PLACE_FEATURES])}" if v.get(PLACE_FEATURES) else "") + ")")
+                        + (f",挂在 {'、'.join(v[PLACE_FEATURES])}" if v.get(PLACE_FEATURES) else "") + ")"
+                        + (_drop_redefined(new, target[0]) if kind == "counts" else ""))
         else:
             miss.append(key)
     msg = (f"拿掉了 {'、'.join(gone)}" if gone else "") + (f"{';' if gone else ''}账本里本来没有 {'、'.join(miss)}"
@@ -1359,19 +1405,21 @@ def unsay(path, places: Sequence[str], *, mod=None) -> str:
 
 # ───────────────────────── 写:待办 ─────────────────────────
 def add_todo(path, what: str, quote: str, when: str, *, at: Optional[str] = None, question: Optional[str] = None,
-             feedback: Optional[Sequence[str]] = None, mod=None) -> str:
+             feedback: Optional[Sequence[str]] = None, single_task: Optional[str] = None, mod=None) -> str:
     """加一条待办:做什么(skill 的话)、他的原话、什么时候做(check_when)、他说这话的时刻(缺省现在);question 是它
-    从哪道题来(他点了「先放着」的那道),feedback 是它管哪几条反馈(_todo_links)。同样的一条已经有了不重加。返回的
-    说明里写编号。"""
+    从哪道题来(他点了「先放着」的那道),feedback 是它管哪几条反馈,single_task 是它要单独一轮做的那件事(cut 改切法 /
+    tuning 调参:他在切法题里选了改切法、记成下一轮做的,开头判断照它给「新开一轮(只改切法)」;_todo_links)。同样
+    的一条已经有了不重加。返回的说明里写编号。"""
     doc = _open(path)
     cur = _current(doc)
     item = {"what": _text(what, "做什么"), "quote": _text(quote, "原话"), "when": check_when(when),
             "at": _now() if at is None else check_at(at),
-            **_todo_links(question, list(feedback) if feedback is not None else None)}
+            **_todo_links(question, list(feedback) if feedback is not None else None, single_task)}
     todos = list((cur.get("user") or {}).get("todos") or [])
+    links = ("question", "feedback", "single_task")
     for t in todos:
-        if (t["what"], t["quote"], t["when"], t.get("question"), t.get("feedback")) == (
-                item["what"], item["quote"], item["when"], item.get("question"), item.get("feedback")):
+        if (t["what"], t["quote"], t["when"], *(t.get(k) for k in links)) == (
+                item["what"], item["quote"], item["when"], *(item.get(k) for k in links)):
             return f"已经有这一条待办({t['id']}),没写"
     n = max((int(_TID.fullmatch(t["id"]).group(1)) for t in todos), default=0) + 1
     new = copy.deepcopy(cur)
