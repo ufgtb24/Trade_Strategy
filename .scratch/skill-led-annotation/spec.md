@@ -465,7 +465,7 @@ Status: ready-for-agent
 - 改切法（GOVX）、JZ 阶跃收在哪天（试走 A3「收在 01-13」）进待办；JZ 会改他 11-16 定的阶跃切法，动手前先告诉他会变什么。
 - 其余由 skill 接着改，挡掉正样本时才成题。
 - 还没评的约 100 天照 §3.4 由 skill 判，读不出的进答题那一块（不标推荐）。
-- 他在试走时的作答（`.scratch/skill-led-annotation/scripts/08-user-answers.md`：开轮 6 题、17 天逐天与附话、新旧句 5 题、一条新观点 FNGR 2022-11-09、YYAI 2025-08-28「阶跃后时间较长并且近期没有明显上涨趋势」不该买）是他说的话，照三个住处搬、带原话；新观点按 §2.3 的粒度落地（讲道理的半句起草进定义，和 §8.1 有他原话的那两处合成一道起草题）。这些出处写「对话 2026-12-14「…」」，到轮次目录 `outputs/annotation_rounds/new_step/transcripts/` 里留存的试走记录（`0e13b4a0-4dbe-4ea5-9837-7fef5248d00a.jsonl`，2026-12-15 复制进去）核：摆题时把它给进去，写的时候照题里记下的找。题目内容见同目录 `08-opening.json`、`08-classify-input.md`。（[Q03](../skill-led-annotation-implementation/questions/Q03-migrated-sources.md) 改定）
+- 他在试走时的作答（`.scratch/skill-led-annotation/scripts/08-user-answers.md`：开轮 6 题、17 天逐天与附话、新旧句 5 题、一条新观点 FNGR 2022-11-09、YYAI 2025-08-28「阶跃后时间较长并且近期没有明显上涨趋势」不该买）是他说的话，照三个住处搬、带原话；新观点按 §2.3 的粒度落地（讲道理的半句起草进定义，和 §8.1 有他原话的那两处合成一道起草题）。这些出处写「对话 2026-12-14「…」」，到轮次目录 `outputs/annotation_rounds/new_step/transcripts/` 里留存的试走记录（`0e13b4a0-4dbe-4ea5-9837-7fef5248d00a.jsonl`，2026-12-15 复制进去）核：摆题时把它给进去，写的时候照题里记下的找。题目内容见 `.scratch/skill-led-annotation/scripts/` `08-opening.json`、`08-classify-input.md`。（[Q03](../skill-led-annotation-implementation/questions/Q03-migrated-sources.md) 改定）
 - 试走时的 16 句「读成 X」（`08-oneliners.md`）他没审、已知有错，不算他确认、不照搬；按 §4.4 的摆法重新贴给他看；其中动他定义、样本或条件出处的（如把 11-17 那句从派发释义出处拿掉、CAPR 那条反馈怎么处理），先告诉他。
 - 用户以前定的、形式变了的规矩（抽看改成贴着图的题、只做一件事的一轮的新形式、清单与报告取消、题数上限取消、逐天每轮由 skill 判），上线时一并用几句白话告诉他。
 
