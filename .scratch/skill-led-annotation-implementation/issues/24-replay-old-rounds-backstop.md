@@ -44,3 +44,4 @@ Blocked by: 09, 10, 11, 12, 13, 14, 15, 16, 21
 ## Comments
 
 - 2026-12-14 拆票：人审规划按 `docs/agents/review-planning.md` 写（无人审）。
+- 2026-12-14 07 合回时补（parallel-tickets，ticket-07，合回 bd9bdb40）：开头判断与续跑的输出变了（结论按四步说、新开的次序改了、判断依据第一行多「工具修改:」读 checkout 所在仓库主目录的 git），重放的 `open`、`state.frozen`、`state.planned` 预计比出不同，原因在此（07 没跑重放）。轮次目录新加两种文件：`<P>/opened.yaml`（开轮记号，定格时去掉）、`<P>/<R>.steps.yaml`（一轮的记号）。重放按 `<stem>.` 在 `outbound` 之前拷这一轮的会话文件，`later` 里没有 `.handback.md` 与 `.steps.yaml`：重放新流程的一轮时 `state.planned` 会读到这一轮最后的记号与交还记录（旧 4 轮没有这两种文件，不受影响），重放新流程的轮次前要把它们加进 `later`。
