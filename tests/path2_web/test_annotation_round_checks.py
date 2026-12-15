@@ -243,9 +243,18 @@ def test_escalation_old_format_ignores_unjudged(env):
 
 
 def test_escalation_skips_redefined(env):
-    red = {"tags": {"f-pc-1": "redefined"}}
+    """挂着 redefined、他那时还说着「不再作数」的不算没改好;只挂了标签、账本里没有他这句话的照常算(redefined 跟着
+    counts 现在的值,ledger.tags_now)。"""
+    consent = {"where": "none", "from": ["f-pc-1"], "state": f"noted {TODAY} 用户同意不再作数（f-pc-1）：「这条不算了」"}
+    red = {"tags": {"f-pc-1": "redefined"}, "conditions": [consent]}
     r3 = _two_reports(env, BUYING, BUYING, session2=red, session3=red)
     assert rc.escalations("p", r3, cfg=env.cfg, session={}).issues == []
+
+
+def test_escalation_redefined_without_his_words_still_counts(env):
+    bare = {"tags": {"f-pc-1": "redefined"}}
+    r3 = _two_reports(env, BUYING, BUYING, session2=bare, session3=bare)
+    assert [e.issue for e in rc.escalations("p", r3, cfg=env.cfg, session={}).issues] == ["i-pc-1"]
 
 
 def _row(state, fids=("f-pc-1",)):
@@ -403,6 +412,24 @@ def test_escalation_mark_recounts_unlike_accept(env):
     assert [e.issue for e in c.issues] == ["i-pc-1"] and c.exempt == []
 
 
+def test_escalation_follows_his_later_answer_in_the_new_ledger(env, tmp_path):
+    """spec §2.7:升级题怎么答过,每条反馈一个现在的答法(新账本 escalation <反馈编号>,经 ledger.say 记)。他先答「接受」:
+    第 1 轮之后没有新标的处,不升级;后改口「换个译法」:按后一句,从答题那一轮(第 1 轮)起重新数,两份都算,照常升级。"""
+    from path2_web.annotation import ledger as LN
+    r3 = _two_reports(env, BUYING, BUYING)
+    mp = tmp_path / "ledger.yaml"
+    mp.write_text("pattern: p\n", encoding="utf-8")
+
+    def session():
+        return yaml.safe_load(mp.read_text(encoding="utf-8"))["session"]
+    LN.say(mp, ["escalation f-pc-1"], "accept", "接受吧", at=f"{TODAY}T01:00:00Z")
+    c = rc.escalations("p", r3, cfg=env.cfg, session=session())
+    assert c.issues == [] and "用户定为接受" in c.exempt[0] and "不升级" in c.exempt[0]
+    LN.say(mp, ["escalation f-pc-1"], "retranslate", "还是换个译法", at=f"{TODAY}T02:00:00Z")
+    c = rc.escalations("p", r3, cfg=env.cfg, session=session())
+    assert [e.issue for e in c.issues] == ["i-pc-1"] and c.exempt == []
+
+
 def test_escalation_retranslate_recounts_from_the_answer_round(env):
     """「换个译法」在第 2 轮答的:从第 2 轮重新数,第 1、2 份报告里第 1 份不算,不升级;在第 1 轮答的:两份都算。"""
     r3 = _two_reports(env, BUYING, BUYING)
@@ -495,7 +522,7 @@ def test_digest_reads_an_explicit_mapping_file(env, tmp_path):
     plain = _digest(env, name="p/2026-11-17-1.json")
     assert "- `i-pc-1`「不该买」：" in _section(plain, "升级")
     digest = _digest(env, name="p/2026-11-17-1.json", mapping_file=copy)
-    assert "conditions（1 行）" in _section(digest, "账本") and "用户定为接受" in _section(digest, "升级")
+    assert "escalation i-pc-1 = accept" in _section(digest, "账本") and "用户定为接受" in _section(digest, "升级")
     assert "- `i-pc-1`「不该买」：" not in _section(digest, "升级")
 
 
@@ -505,15 +532,15 @@ OUT_PLAN = _plan(sec2="{sec2}", out="<!-- @out a.def: definition 「冲高回落
                                     "<!-- @out a.led: ledger bo.led -->\n<!-- @out a.cap: none 会话定的 40 天 -->")
 
 
-def _supports(plan_text, definition, conds):
+def _supports(plan_text, definition):
     marks = plan_marks.parse_plan(plan_text)
-    return marks, {s.entry.name: s for s in rc.outbound_support(marks, definition, conds)}
+    return marks, {s.entry.name: s for s in rc.outbound_support(marks, definition)}
 
 
 def test_outbound_definition_quote():
-    marks, s = _supports(OUT_PLAN.format(sec2=""), "横盘后放量突破\n冲高回落吃掉\n大半就算失败", [])
+    marks, s = _supports(OUT_PLAN.format(sec2=""), "横盘后放量突破\n冲高回落吃掉\n大半就算失败")
     assert s["a.def"].supported                      # 去掉空白再比:定义折行也认
-    marks, s = _supports(OUT_PLAN.format(sec2=""), "横盘后放量突破", [])
+    marks, s = _supports(OUT_PLAN.format(sec2=""), "横盘后放量突破")
     assert not s["a.def"].supported
     assert any("a.def" in p and "定义里找不到" in p for p in rc.check_outbound(marks, list(s.values())))
 
@@ -538,71 +565,41 @@ def test_outbound_definition_with_mentions_compares_plain_text(env, marked):
     assert len(out.problems) == 1 and "「冲高回落吃掉一半就算失败」在现在的 pattern 定义里找不到" in out.problems[0]
 
 
-def test_outbound_ledger_row_needs_a_fixed_sentence():
-    ok = [{"where": "bo.led", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation，原话「跌回去就算」"}]
-    _, s = _supports(OUT_PLAN.format(sec2=""), "", ok)
-    assert s["a.led"].supported
-    between = [{"where": "bo.led", "from": [], "state": "pending 2026-11-17 两轮之间用户定：「这次就算失败」；"
-                                                       "用户明说这样就算这次失败；待下一轮实施"}]
-    assert _supports(OUT_PLAN.format(sec2=""), "", between)[1]["a.led"].supported
-    plain = [{"where": "bo.led", "from": [], "state": "from_definition 2026-11-16 用户定为 invalidation"}]
-    assert "没有出局核对或两轮之间的固定句" in _supports(OUT_PLAN.format(sec2=""), "", plain)[1]["a.led"].why
-    later_setback = [{"where": "bo.led", "from": [], "state": "from_choice 2026-11-16 出局核对：用户定为 invalidation；"
-                                                             "2026-11-18 出局核对：用户定为 setback"}]
-    s = _supports(OUT_PLAN.format(sec2=""), "", later_setback)[1]["a.led"]
-    assert s.supported is False and "最晚定的是 setback" in s.why
-    assert "没有 where 为 bo.led" in _supports(OUT_PLAN.format(sec2=""), "", [])[1]["a.led"].why
+def test_outbound_definition_sentence_removed_no_longer_supports(env):
+    """spec §2.7:回不来的写法只看 pattern 定义里有没有他明说「这样就算这次失败」。他先在定义里写了那句(撑着),后来
+    从定义里删掉(改口):同一份清单、同一条出局项,核对改判成撑不住,要进第二段问他。"""
+    said = "横盘后放量突破\n冲高回落吃掉大半就算失败"
+    _save(env, {"kind": "pattern", "id": "p", "base": None, "value": {"name": "p", "definition": said}})
+    env.write_mapping()
+    env.app.buys = {"AAA": _buys({D[19]: [D[20]]})}
+    R = _round(env, "2026-11-30-1.json")
+    _write_plan(R, _plan(out="<!-- @out a.def: definition 「冲高回落吃掉大半就算失败」 -->"))
+    assert rc.outbound("p", R, cfg=env.cfg, registry=env.registry).ok              # A:定义里有这句
+    _save(env, {"kind": "pattern", "id": "p", "base": revision.read_annotations(env.cfg)["revs"]["pattern"]["p"],
+                "value": {"name": "p", "definition": "横盘后放量突破"}})              # B:他把那句删了
+    out = rc.outbound("p", R, cfg=env.cfg, registry=env.registry)
+    assert len(out.problems) == 1 and "在现在的 pattern 定义里找不到" in out.problems[0], out.problems
 
 
-def test_outbound_setback_flag_does_not_support():
-    """账本那一行最晚那句两轮之间的话带着「按 setback 理解」(用户只说了以后别买):撑不住,同最晚一句是 setback。"""
-    flagged = "pending 2026-11-17 两轮之间用户定：「这种以后别买」；按 setback 理解；待下一轮实施"
-    s = _supports(OUT_PLAN.format(sec2=""), "", [{"where": "bo.led", "from": [], "state": flagged}])[1]["a.led"]
-    assert s.supported is False and "按 setback 理解" in s.why
-    said = ("from_choice 2026-11-16 出局核对：用户定为 invalidation；2026-11-17 两轮之间用户说：「以后别买」；"
-            "AAA 2025-05-08 记不算；按 setback 理解")                      # 最晚那句是带标志的逐天的话
-    assert _supports(OUT_PLAN.format(sec2=""), "", [{"where": "bo.led", "from": [], "state": said}])[1]["a.led"].supported is False
-    later = flagged + "；2026-11-18 出局核对：用户定为 invalidation"         # 之后他在题里定了 invalidation
-    assert _supports(OUT_PLAN.format(sec2=""), "", [{"where": "bo.led", "from": [], "state": later}])[1]["a.led"].supported
-
-
-def _led(state):
-    return _supports(OUT_PLAN.format(sec2=""), "", [{"where": "bo.led", "from": [], "state": state}])[1]["a.led"]
-
-
-def test_outbound_ledger_none_never_supports():
-    marks, s = _supports(_plan(out="<!-- @out a.n: ledger none -->"), "", [
-        {"where": "none", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation"}])
+def test_outbound_ledger_never_supports():
+    """账本里的话(旧账本的出局核对、两轮之间用户定的句子带不带「用户明说这样就算这次失败」)一律不再撑着回不来的写法:
+    写成 ledger <where> 的出局项都撑不住,要进第二段;ledger none 同样。"""
+    marks, s = _supports(OUT_PLAN.format(sec2=""), "冲高回落吃掉大半就算失败")
+    assert s["a.def"].supported and not s["a.led"].supported and not s["a.cap"].supported
+    assert "只认 pattern 定义里他明说" in s["a.led"].why and "账本里的话不算" in s["a.led"].why
+    marks, s = _supports(_plan(out="<!-- @out a.n: ledger none -->"), "")
     assert s["a.n"].supported is False and "ledger none" in s["a.n"].why
-
-
-def test_outbound_between_needs_invalidation_flag():
-    """两轮之间的话只有带「用户明说这样就算这次失败」(between --invalidation)才撑得住回不来的写法;没带标志的
-    (哪怕原话听着像)不算,且作为最晚一句时盖过更早的 invalidation;原话里写着标志、固定句的不算。"""
-    flagged = "pending 2026-11-17 两轮之间用户定：「跌回去就算这次失败」；用户明说这样就算这次失败；待下一轮实施"
-    assert _led(flagged).supported
-    plain = "pending 2026-11-17 两轮之间用户定：「这次就算失败」；待下一轮实施"
-    s = _led(plain)
-    assert s.supported is False and "没带「用户明说这样就算这次失败」" in s.why
-    later_plain = ("from_choice 2026-11-16 出局核对：用户定为 invalidation；2026-11-17 两轮之间用户定：「门槛松一点」"
-                   "；待下一轮实施")
-    assert _led(later_plain).supported is False
-    in_quote = "pending 2026-11-17 两轮之间用户定：「用户明说这样就算这次失败」；待下一轮实施"
-    assert _led(in_quote).supported is False                 # 标志写在原话里不算
-    quoted_sentence = ("pending 2026-11-17 两轮之间用户定：「上次 2026-11-16 出局核对：用户定为 invalidation 不对」"
-                       "；待下一轮实施")
-    s = _led(quoted_sentence)                                # 原话里的固定句不算:最晚(也是唯一)一句是没带标志的话
-    assert s.supported is False and "2026-11-17" in s.why
+    marks, s = _supports(OUT_PLAN.format(sec2=""), "冲高回落吃掉大半就算失败")
+    probs = rc.check_outbound(marks, list(s.values()))
+    assert sorted(p.split("」")[0] for p in probs) == ["出局清单「a.cap", "出局清单「a.led"]
 
 
 def test_outbound_none_must_be_in_second_section():
-    marks, s = _supports(OUT_PLAN.format(sec2=""), "冲高回落吃掉大半就算失败", [
-        {"where": "bo.led", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation"}])
-    probs = rc.check_outbound(marks, list(s.values()))
+    marks, s = _supports(OUT_PLAN.format(sec2=""), "冲高回落吃掉大半就算失败")
+    probs = rc.check_outbound(marks, [x for x in s.values() if x.entry.name != "a.led"])
     assert len(probs) == 1 and "a.cap" in probs[0] and "第二段里没有哪一条写了 out:a.cap" in probs[0]
-    sec2 = "1. 上限题\n<!-- @covers 1: out:a.cap -->\n<!-- @defer 1: 题数满了 -->"
-    marks, s = _supports(OUT_PLAN.format(sec2=sec2), "冲高回落吃掉大半就算失败", [
-        {"where": "bo.led", "from": [], "state": "from_choice 2026-11-18 出局核对：用户定为 invalidation"}])
+    sec2 = "1. 上限题\n<!-- @covers 1: out:a.cap out:a.led -->\n<!-- @defer 1: 题数满了 -->"
+    marks, s = _supports(OUT_PLAN.format(sec2=sec2), "冲高回落吃掉大半就算失败")
     assert rc.check_outbound(marks, list(s.values())) == []
 
 
@@ -647,7 +644,7 @@ def test_plan_everything_covered_passes(one):
 
 @pytest.mark.parametrize("token, words", [
     ("f-pc-1", "反馈 f-pc-1"), ("s-pc-2", "和 app 相反的样本 s-pc-2"), ("w-pc-5", "还没对到 node 的特征 w-pc-5(底部平稳)"),
-    ("pending:bo.todo", "账本里的待办行 bo.todo"), ("pool:BBB/2025-02-03", "抽看时用户答「不是」的 BBB 2025-02-03")])
+    ("pending:bo.todo", "账本里的待办 t-1(bo.todo"), ("pool:BBB/2025-02-03", "抽看时用户答「不是」的 BBB 2025-02-03")])
 def test_plan_each_kind_of_token_must_be_covered(one, token, words):
     rest = " ".join(t for t in ALL.split() if t != token)
     out = _check_plan(one, _plan(sec1=f"1. 其余\n<!-- @covers 1: {rest} -->"))
@@ -1234,8 +1231,8 @@ def test_plan_shared_note_lines_need_one_place(env):
 
 
 def test_digest_numbers_old_note_lines_and_flags_stale_readings(env):
-    """摘要:旧反馈的多行 note 逐行标出行号(单行照旧引原文);账本里记的读法,所指的那一行记下之后改了字的点出「读法过时」,
-    字没改的不点。"""
+    """摘要:旧反馈的多行 note 逐行标出行号(单行照旧引原文);账本里记的读法,所指的那一行记下之后改了字的进「要重译」
+    一节,字没改的不进。"""
     good = plan_marks.line_mark("3. 2023-01-13 后持续阴跌")
     _save(env, _pat(), _fb("f-pc-1", "AAA", D[20], note=JZ_NOTE), _fb("f-pc-2", "AAA", D[30], note="阶跃后回撤太多"))
     env.write_mapping(session={"conditions": [
@@ -1248,12 +1245,12 @@ def test_digest_numbers_old_note_lines_and_flags_stale_readings(env):
     assert "- note（3 行，每一行在处理清单里都要有去处，写 `line:f-pc-1/<行号>`）：" in sec
     assert "  - 第 2 行 > 2. 2023-01-05→2023-01-13 阶跃上涨耗时较久" in sec
     assert "- note：\n  > 阶跃后回撤太多" in sec
-    stale = sec.split("读法过时")[1]
-    assert "2026-11-20 记的 f-pc-1 第 1 行读法：这一行现在是「1. old_plat" in stale and "第 3 行读法" not in stale
+    stale = _section(_digest(env, name="p/2026-11-22-1.json"), "要重译")
+    assert "- 读法 `f-pc-1/1`:" in stale and "那一行的字改过了" in stale and "f-pc-1/3" not in stale
 
 
 def test_digest_flags_stale_readings_on_samples(env):
-    """样本 note 上记的读法同样比对指纹:那一行改过字的,摘要「样本」一节在那张样本下点出「读法过时」;没改的不点。"""
+    """样本 note 上记的读法同样比对指纹:那一行改过字的进摘要「要重译」一节;没改的不进。"""
     smp = _sample("s-pc-3", "AAA", D[30])
     smp["value"]["note"] = "放量突破\n站稳三天"
     good = plan_marks.line_mark("放量突破")
@@ -1264,8 +1261,8 @@ def test_digest_flags_stale_readings_on_samples(env):
                   "；2026-11-20 读法（会话读出）：s-pc-3/2 #abcdef 读作：「站稳」按收盘读"}]})
     env.app.buys = {"AAA": _buys({D[29]: [D[30]]})}
     _round(env, "2026-11-22-1.json")
-    sec = _section(_digest(env, name="p/2026-11-22-1.json"), "样本")
-    assert "  - 读法过时" in sec and "s-pc-3 第 2 行读法：这一行现在是「站稳三天」" in sec and "第 1 行读法" not in sec
+    stale = _section(_digest(env, name="p/2026-11-22-1.json"), "要重译")
+    assert "- 读法 `s-pc-3/2`:" in stale and "s-pc-3/1" not in stale
 
 
 
@@ -1296,9 +1293,8 @@ def test_digest_reading_survives_renamed_mentions(env):
     env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]]})}
     _round(env, "2026-11-22-1.json")
     digest = _digest(env, name="p/2026-11-22-1.json")
-    stale = _section(digest, "issue").split("读法过时")[1]
-    assert "f-pc-1 第 2 行读法：这一行现在是「回撤太多」" in stale and "第 1 行读法" not in stale
-    assert "读法过时" not in _section(digest, "样本")
+    stale = _section(digest, "要重译")
+    assert "- 读法 `f-pc-1/2`:" in stale and "f-pc-1/1" not in stale and "s-pc-3/1" not in stale
 
 
 # ───────────────────────── K1:一行一行写的记录与切法记录(票 21) ─────────────────────────
@@ -1670,7 +1666,7 @@ def test_cut_only_round_plan_passes_plan_and_finish(env):
     rc.draft_path(R).write_text(NEW + "\n## 这一版按清单做了什么\n\n1. 改了切法。\n2. 延到下一轮。\n3. 延到下一轮。\n"
                                 "4. 这一轮不改。\n\n## 这一版的 invalidation\n\n- 没有。\n\n## 下一轮要问你的\n\n"
                                 "- 清单第 2 条：甲。\n- 清单第 3 条：逐天。\n", encoding="utf-8")
-    assert any("开头词还是 pending" in x for x in rc.finish("p", R, save=False, **kw).problems)   # 还没记实施
+    assert any("改切法那条待办(t-1)还在" in x for x in rc.finish("p", R, save=False, **kw).problems)   # 还没记实施
     L.append_condition(_mp(), "第 2 轮实施", where="bo.cut", head="from_choice", date="2026-12-12")
     out = rc.finish("p", R, **kw)
     assert out.ok, out.problems
@@ -1885,7 +1881,7 @@ def test_finish_redefined_needs_consent_in_the_ledger(fin):
     rc.draft_path(fin.R).write_text(NEW + GOOD_TAIL.replace("2. 你选了先放着。", "2. 你选了先放着。\n3. 你同意不再作数。"),
                                     encoding="utf-8")
     fin.env.write_mapping(session={**fin.session, "tags": {"f-pc-1": "redefined"}})
-    _fails(fin, "f-pc-1 挂了 `redefined`", "账本里找不到用户同意的记录")
+    _fails(fin, "f-pc-1 挂了 `redefined`", "账本里他现在没说着「不再作数」")
     fin.env.write_mapping(session=fin.session)
     L.set_tag(_mp(), "f-pc-1", "redefined", plan=plan_marks.plan_path(fin.R), date="2026-11-18")
     (row,) = yaml.safe_load(_mp().read_text(encoding="utf-8"))["session"]["conditions"]
@@ -2032,7 +2028,7 @@ def test_k3_wrong_node_blocked_until_asked(env, k3):
     第二段(问过用户)才放。"""
     R = k3("step", _cond("plateau.new_hold", READS_NEW))
     out = _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->"))
-    assert out.problems == ["账本 `plateau.new_hold` 这一行读的是 `new_plat`,不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里:"
+    assert out.problems == ["账本 `plateau.new_hold` 这一条读的是 `new_plat`,不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里:"
                             "要放进第二段问用户——第二段要有一条覆盖这几行(写这几行的 mention:…、feature-group:… 或 text:…)"]
     out = _plan_ok(env, R, _plan(sec2=f"1. 判新平台行不行\n<!-- @covers 1: {K3_BASE} -->\n<!-- @answer 1: f-pc-1 => 判新平台 -->"))
     assert out.ok, out.problems
@@ -2061,8 +2057,8 @@ def test_k3_composite_field_needs_a_declaration(env, k3, where, why):
     """读整个复合事件上字段的(或对不上 app 里哪条 where 的),读哪一段只有账本声明说得出:没写「读哪一段」拦,写了照声明核。"""
     R = k3("step", _cond(where))
     out = _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->"))
-    assert out.problems == [f"账本 `{where}` 这一行(这一轮写的,出自 f-pc-1 第 1 行)读哪一段看不出({why}):"
-                            "用 ledger.py reads 写明读哪一段"]
+    assert out.problems == [f"账本 `{where}` 这一条(这一轮写的,出自 f-pc-1 第 1 行)读哪一段看不出({why}):"
+                            f"用 ledger.py cond {where} --segment … 写明读哪一段"]
 
 
 def test_k3_only_rows_written_this_round(env, k3):
@@ -2074,10 +2070,13 @@ def test_k3_only_rows_written_this_round(env, k3):
     assert _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->")).ok
 
 
-def test_k3_follows_renames(env, k3):
-    """行首里存的是改名前的 node 名(stepX),账本记了 node 改名 stepX → step:照现在的名字核,放。"""
+def test_k3_reads_line_heads_as_stored_after_a_rename(env, k3):
+    """行首里存的是改名前的 node 名(stepX),账本记了 node 改名 stepX → step:账本就地换名、不留改名链,也不替标注对名字
+    (spec §2.7)。stepX 现在 app 里已没有,这一行按日期判落在哪个 node 上是会话的事(line-heads.md 第 13 节),K3 不核、
+    不拦——纯改名不逼着出题。"""
     R = k3("stepX", _cond("plateau.step_big", "；2026-11-30 node 改名：stepX → step"))
-    assert _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->")).ok
+    out = _plan_ok(env, R, _plan(sec1=f"1. 放量不够\n<!-- @covers 1: {K3_BASE} -->"))
+    assert out.ok, out.problems
 
 
 QN = _op("feature", "w-pc-7", {"id": "w-pc-7", "name": "量能"})    # K3 退路用的特征:只在反馈原话里引用
@@ -2086,7 +2085,7 @@ QN = _op("feature", "w-pc-7", {"id": "w-pc-7", "name": "量能"})    # K3 退路
 @pytest.mark.parametrize("extra, words", [
     ("；2026-11-30 出自特征 w-pc-7「量能」；2026-11-30 读哪一段：new_plat",
      "不在推出它的 f-pc-1 第 1 行挂的 node(`step`)里"),
-    ("；2026-11-30 读哪一段：new_plat", "看不出是从哪一行推出的:用 ledger.py reads 写明「出自」哪一行"),
+    ("；2026-11-30 读哪一段：new_plat", "看不出是从哪一行推出的:用 ledger.py cond plateau.new_hold --lines … 写明「出自」哪一行"),
     ("；2026-11-30 读哪一段：new_plat（出自 f-pc-1/2）", None),
 ])
 def test_k3_without_declared_lines(env, k3, extra, words):
@@ -2449,7 +2448,7 @@ def test_opening_pending_cut_change_opens_a_cut_only_round(env):
     assert op.conclusion == ("新开一轮（只改切法）：先记开轮(round_step.py opened p),办待合的工具修改、记下对话里还没记的话,"
                              f"再定格(freeze.py p {env.round('p/2026-11-18-2.json')} --single-task cut),不挑图,"
                              "照 SKILL.md「只做一件事的一轮」只改切法(清单开头写 <!-- @only cut -->)")
-    assert "账本里有待实施的改切法：bo.cut" in op.basis
+    assert "账本里有待实施的改切法：待办 t-1" in op.basis
 
 
 BAD_LAYOUT = "session:\n  tags: {}\npattern: p\nreference: bo\nfeatures:\n  w-pc-1: bo\n"   # 会话段不在末尾
@@ -2775,7 +2774,8 @@ def test_check_cli_app_crash_and_reread_always(fin, monkeypatch, capsys):
 def _std_rounds(env, fbs, atoms: dict):
     """第 1、2 轮出过报告(旧写法的反馈,都在买);第 2 轮之后写一批旧反馈标准化(atoms:{反馈编号: 换成的那一行的主动
     引用};原话不变、旧 issue 转成行上的共享标识),再定格第 3 轮。特征 w-pc-9「放量太久」一开始就有:换成新写法后
-    那几处进它的特征组。返回 (第 3 轮, 账本里记这一批的那一行)。"""
+    那几处进它的特征组。这一批由配置 standardized_batches 点名(账本不再记它);返回 (第 3 轮, 旧账本里记这一批的那一行:
+    只为核它不再算数)。"""
     _save(env, _pat(), _op("feature", "w-pc-9", {"id": "w-pc-9", "name": "放量太久"}), *fbs)
     env.write_mapping()
     env.app.buys = BUYING
@@ -2790,19 +2790,22 @@ def _std_rounds(env, fbs, atoms: dict):
         ops.append({"kind": "feedback", "id": fid, "base": st["revs"]["feedback"][fid], "value": v})
     batch = store.append_batch(env.cfg, ops)[:-len(".json")]
     row = {"where": "none", "from": sorted(atoms), "state": f"noted {TODAY} " + L.standardize_sentence(batch, "t.json")}
+    env.cfg["standardized_batches"] = [{"batch": batch, "table": "t.json", "date": TODAY}]
     return _round(env, "2026-11-17-1.json"), row
 
 
 def test_escalation_answer_on_old_issue_carries_over_to_the_new_group(env):
     """旧 issue i-pc-1 上答过「接受」,之后两处换成了新写法(特征组 w-pc-9 放量太久):两份报告里没改好的处按这一轮的新分组
-    认组;那句豁免照账本记的这一批接到新组,标准化不算「改过」,不升级。账本里没记这一批时接不上,照常升级(对照)。"""
+    认组;那句豁免照配置点名的这一批接到新组,标准化不算「改过」,不升级。配置没点名这一批时接不上,照常升级(对照),
+    旧账本里记着那句也不算。"""
     fbs = [_fb("f-pc-1", "AAA", D[20], note="放量太久", issue="i-pc-1"),
            _fb("f-pc-2", "AAA", D[20], note="放量太久", issue="i-pc-1")]
     r3, std = _std_rounds(env, fbs, {"f-pc-1": "放量太久", "f-pc-2": "放量太久"})
     answer = {"where": "bo", "from": ["f-pc-1"], "state": f"declined {TODAY} 升级题（i-pc-1）：用户定为接受"}
     c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
     assert c.issues == [] and "`w-pc-9`" in c.exempt[0] and "不升级" in c.exempt[0], c.exempt
-    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer]})
+    env.cfg.pop("standardized_batches")
+    c = rc.escalations("p", r3, cfg=env.cfg, session={"conditions": [answer, std]})
     assert [e.issue for e in c.issues] == ["w-pc-9"] and c.exempt == []
     assert sorted(p.fid for p in c.issues[0].places) == ["f-pc-1", "f-pc-2"]
 

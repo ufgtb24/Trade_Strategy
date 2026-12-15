@@ -372,6 +372,12 @@ def test_round_file_records_code_version_and_files_without_it_still_read(env):
 
 # ───────────────────────── 反馈的状态 ─────────────────────────
 
+def _consent(*fids) -> dict:
+    """旧账本里他同意这几条反馈「不再作数」的那一行(redefined 只在他现在还说着不再作数时作数,ledger.tags_now)。"""
+    from path2_web.annotation import ledger_legacy as LL
+    return {"where": "none", "from": list(fids), "state": "noted 2026-11-17 " + LL.consent_sentence(fids, "这条不算了")}
+
+
 def test_feedback_status_changes_lost_and_in_range_count(env):
     """反馈状态新旧对照只列变了的;lost 留一行待会话交代;朱红按原因标签判;反馈范围里砍掉的买点只给个数。"""
     _save(env,
@@ -381,7 +387,7 @@ def test_feedback_status_changes_lost_and_in_range_count(env):
           _fb("f-pc-3", "AAA", D[60], D[62], target="range"),                              # unmatched,没变
           _fb("f-pc-4", "AAA", D[70]),                                                    # matched,定义改过
           _fb("f-pc-5", "AAA", D[72]))                                                    # matched,朱红
-    env.write_mapping(session={"tags": {"f-pc-4": "redefined", "f-pc-2": "unhandled"}})
+    env.write_mapping(session={"tags": {"f-pc-4": "redefined", "f-pc-2": "unhandled"}, "conditions": [_consent("f-pc-4")]})
     env.app.buys = {"AAA": _buys({D[9]: [D[10]], D[30]: [D[35], D[36]], D[68]: [D[70], D[72]]})}
     _start(env)
     env.app.buys = {"AAA": _buys({D[68]: [D[70], D[72]]})}   # 改 app:前两族没了,基准 event 也对不上
@@ -515,7 +521,7 @@ def test_unjudged_material_same_days_as_the_judge(env):
     assert (f"  - [{D[50]}]({_link(D[50])})：离你标的范围 +9 根；这天是你的正样本（s-pc-9）："
             "按你的正样本算「不算」，不出题") in block                    # 正样本日不出题
     assert "待填" not in block                                           # 答案唯一的格由脚本算,没有一格留给会话
-    assert "  - 译出的条件：`bo.quiet`、`bo.calm`；在你标的那几天：（这只股票没跑出逐天读数）" in block    # f-pc-2
+    assert "  - 译出的条件：`bo.calm`、`bo.quiet`；在你标的那几天：（这只股票没跑出逐天读数）" in block    # f-pc-2(按 where 排)
     assert block.count("译出的条件这天：（这只股票没跑出逐天读数）") == 1
     assert block.count("  - 译出的条件：app 里还没有从这条译出的条件") == 1          # f-pc-1(pending);f-pc-3 不出题、不写
     assert (f"  - [{D[17]}]({_link(D[17])})：离你标的范围 -5 根；译出的条件这天：（这只股票没跑出逐天读数）；"
@@ -719,11 +725,11 @@ def test_broken_session_reported_and_tags_ignored(env):
     """改版途中会话段写坏了:报告开头说会话段读不到、原因标签当作没有(挂了「定义改过」的那条照样算朱红),
     不再误报「定格没写」。"""
     _save(env, _fb("f-pc-1", "AAA", D[10]))
-    env.write_mapping(session={"tags": {"f-pc-1": "redefined"}})
+    env.write_mapping(session={"tags": {"f-pc-1": "redefined"}, "conditions": [_consent("f-pc-1")]})
     env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
     _start(env)
     assert "朱红 0 条" in _report(env)
-    env.write_mapping(session={"tags": {"f-pc-1": "redefined", "f-pc-2": "bogus"}})
+    env.write_mapping(session={"tags": {"f-pc-1": "redefined", "f-pc-2": "bogus"}, "conditions": [_consent("f-pc-1")]})
 
     report = _report(env)
     assert "- 会话段读不到（原因：session.tags has unknown tags: bogus），原因标签没读到，朱红按没有标签算" in report
@@ -1054,7 +1060,7 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
             in sec and "w-pc-3" not in digest)
     assert "- notes：\n  - `bo`：放量突破那一根" in _section(digest, "mapping")
     sec = _section(digest, "账本")
-    assert "- `bo.no_long_black` ← f-pc-8：unmeasured" in sec and "- f-pc-8 `for_tuning`" in sec
+    assert "- `bo.no_long_black` ← f-pc-8：（没写）" in sec and "- f-pc-8 `for_tuning`" in sec   # 只出现在的值:旧账本的自由文字不算
     assert "- sample `s-pc-6`（AAA " + D[100] + "）：`judgment`" in _section(digest, "上一轮以来的变化")
 
     sec = _section(digest, "issue")
@@ -1067,7 +1073,7 @@ def test_round_digest_reads_everything_for_the_round(env, capsys):
             f"范围里你的正样本：{D[10]}（s-pc-5）（f-pc-9，上一轮之后新标的）") in sec
     assert (f"  - [BBB {D[20]}～{D[22]}]({_link(D[20], 'BBB')}) `range` `unmatched`；范围里在买 0 天"
             "（f-pc-10，上一轮之后新标的）") in sec
-    assert "- note：\n  > 前一天放量长阴\n- 账本：`bo.no_long_black`（unmeasured）" in sec
+    assert "- note：\n  > 前一天放量长阴\n- 账本：`bo.no_long_black`（没写）" in sec
     assert (f"  - [AAA {D[40]}]({_link(D[40])}) `point` `matched`，标签 `for_tuning`；范围里在买 1 天：{D[40]}"
             "（f-pc-8，内容改过）") in sec
 
@@ -1155,8 +1161,8 @@ def test_round_digest_lists_line_heads_cuts_feature_groups_and_candidates(env):
             "（差 -2 根，1 个 hit）；和你那段共用 K 线的事件组 1 组") in cuts_sec
     assert (f"  - 改之前那一版：`merged`；认不出同一次形状（0 个 hit）；这一版和否认那段共用 K 线的事件：{D[50]}～{D[55]}，"
             "有越出那段的") in cuts_sec
-    assert "  - 账本里 `step.cut` 的切法行：「from_choice 2026-11-19 切法题：用户定…」（全文见「账本」一节）" in cuts_sec
-    assert "  - 账本里 `plat.cut` 的切法行：没有" in cuts_sec
+    assert "  - 账本里 `step.cut` 的切法条件：「没写」（全文见「账本」一节）" in cuts_sec   # 切法题的作答是他的话,不进条件
+    assert "  - 账本里 `plat.cut` 的切法条件：没有" in cuts_sec
     assert (f"- GOV 基准 event 起止 {D[10]} 那次形状：c-pc-4 `plat` 切法 {D[17]}～{D[25]}、c-pc-3 `step` 切法 {D[10]}～{D[16]}"
             in cuts_sec)
     assert "  - `step` 与 `plat`：相接（后一段起点是前一段终点的下一根）；起点差 7 根、终点差 9 根" in cuts_sec
@@ -1449,12 +1455,13 @@ def _std_fixture(env):
 
 
 def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
-    """两轮之间写进的旧反馈标准化那一批:「上一轮以来的变化」归成一项(哪一批、哪天认的表、换了哪几条),那一批的结构改动
-    (原子、行首、共享标识)不逐条报;标准化之后用户又改的字照常报;改版报告的「改写过的反馈」、摘要 issue 一节都不把
-    它当改过。账本里没记这一批时照常逐条报(对照)。"""
+    """两轮之间写进的旧反馈标准化那一批(配置 standardized_batches 点名):「上一轮以来的变化」归成一项(哪一批、哪天认的
+    表、换了哪几条),那一批的结构改动(原子、行首、共享标识)不逐条报;标准化之后用户又改的字照常报;改版报告的「改写过
+    的反馈」、摘要 issue 一节都不把它当改过。配置没点名这一批时照常逐条报(对照):账本里记的那句不再算数。"""
     batch, row = _std_fixture(env)
     session = {"snapshot": {"seen": {"pc": 1}, "samples": []}, "verdicts": {"f-pc-1": {"upheld": [D[20]]}}}
-    env.write_mapping(session={**session, "conditions": [row]})
+    env.cfg["standardized_batches"] = [{"batch": batch, "table": "t.json", "date": "2026-12-01"}]
+    env.write_mapping(session=session)
     env.app.buys = {"AAA": _buys({D[19]: [D[20]], D[29]: [D[30]], D[39]: [D[40]]})}
     _start(env)
     sec = _section(_digest(env), "上一轮以来的变化")
@@ -1467,7 +1474,8 @@ def test_standardize_batch_is_one_change_and_not_a_rewrite(env):
     assert "（f-pc-1）" in issue and "（f-pc-1，内容改过" not in issue and "（f-pc-3，内容改过）" in issue
     assert "旧反馈换成新写法" not in issue
 
-    env.write_mapping(session=session)            # 对照:账本没记这一批
+    env.cfg.pop("standardized_batches")           # 对照:配置没点名这一批,账本里记着那句也不认
+    env.write_mapping(session={**session, "conditions": [row]})
     sec = _section(_digest(env), "上一轮以来的变化")
     assert "旧反馈换成新写法" not in sec and "- feedback `f-pc-1`（AAA " in sec and "`atom_added`" in sec
     rewritten = _fb_all_parts(_report(env))["rewritten"]

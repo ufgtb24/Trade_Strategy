@@ -27,7 +27,7 @@
                                                    清单里那一版);只认第一段与第二段答了的条,app 改过时才认
     <!-- @outbound -->                                出局清单块开始(全文恰好一个;没有回不来的写法也要写,块里留空)
     <!-- @out <名字>: definition 「<定义原话>」 -->     一处回不来的写法,撑着它的是 pattern 定义里的这句原话
-    <!-- @out <名字>: ledger <where> -->              撑着它的是账本里 where 为这个的那一行(那一行要有固定句)
+    <!-- @out <名字>: ledger <where> -->              旧写法,照读;一律撑不住(回不来的写法只认定义里他明说的那句)
     <!-- @out <名字>: none [<说明>] -->               没有用户的话撑着(会话自己定的上限都属于这一类)
     <!-- @end -->                                     出局清单块结束
 
@@ -37,7 +37,7 @@ answer / days / redefined / defer 的 N 必须是第二段里某条 @covers 的�
 编号的写法(@covers、@answer 里用)
 ---------------------------------
 - 反馈 f-<机器>-<n>、样本 s-<机器>-<n>、特征 w-<机器>-<n>(就是摘要里的编号);
-- 账本里的待办行(pending 行):`pending:<那一行的 where>`;
+- 账本里的待办:`pending:<待办编号>`(如 pending:t-1);旧格式账本的待实施行仍写 `pending:<那一行的 where>`;
 - 上一份报告「下一轮要问你的」第 K 条(摘要里的遗留题号):`legacy:K`;
 - 该升级的组:`escalate:<组名>`(组名同摘要「升级」:旧写法的反馈是 issue 名——带 issue 值的写 issue 值,如 i-pc-1,
   不带的写它那一处的反馈编号;一行一行写的是特征组的特征编号 w-…、共享的一行的共享标识,或 `<反馈编号>/<行号>`);
@@ -117,7 +117,7 @@ CUT_PREFIXES = ("cut", "deny", "add")     # 切法记录的编号前缀:就是�
 FEATURE_GROUP = "feature-group"           # 一个特征被引用的全部各处一次覆盖的编号前缀
 ONLY_KINDS = ("cut", "tuning")             # @only 的两种:只改切法 / 只调参
 UNJUDGED = "unjudged"                     # 逐天题的编号前缀:unjudged:<反馈编号>,这一条是这条反馈的逐天题
-_TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<where>、legacy:<号>、escalate:<组名>、pool:<股票>/<日期>、unjudged:<反馈编号>、"
+_TOKEN_FORMS = ("f-…/s-…/w-… 编号、pending:<待办编号>、legacy:<号>、escalate:<组名>、pool:<股票>/<日期>、unjudged:<反馈编号>、"
                 "out:<出局清单里的名字>、cite:<where>/<特征编号>、line:<记录编号>/<行号>、"
                 "mention:<记录编号>/<行号>/<第几处引用>、feature-group:<特征编号>、text:<记录编号>/<行号>、"
                 "stretch:<记录编号>/<行号>、cut: / deny: / add:<切法记录编号>")

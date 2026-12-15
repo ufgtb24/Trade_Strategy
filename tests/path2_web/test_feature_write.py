@@ -348,8 +348,8 @@ def test_quotes_must_be_found_verbatim_where_they_point():
     rows = [{"where": "none", "from": [], "state": "noted 2026-11-22 两轮之间用户定：「派发必须伴随下跌迹象」"},
             {"where": "x", "from": [], "state": "by_session 2026-11-16 会话觉得拉升后几天之内跌回"}]
 
-    def ledger(p):
-        return rows if p == "new_step" else None
+    def ledger(p):          # pattern → 写了它的 app 的会话段原样(这里是旧格式:读成现在的值,他的话在待迁移那一组)
+        return {"conditions": rows} if p == "new_step" else None
 
     def one(src, old=OLD_FREE):
         text = f"一句话\n  出处：{src}\n"

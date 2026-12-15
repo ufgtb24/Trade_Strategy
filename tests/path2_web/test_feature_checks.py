@@ -111,9 +111,22 @@ def _state(features=FEATURES, definition="横盘后放量突破，机构派发�
             "charts": charts or []}
 
 
-def _mapping(rows=(), notes=None, features=None, pattern="p", app="new_step"):
+def _mapping(rows=(), notes=None, features=None, pattern="p", app="new_step", session=None):
+    """一个 app 的 mapping:rows 是旧格式账本的条件行(读的时候转成现在的值);session 给了就用它(新格式)。"""
     return {"app": app, "pattern": pattern, "notes": notes or {}, "features": features or {},
-            "session": {"conditions": [dict(r) for r in rows]}, "session_problem": None}
+            "session": session if session is not None else {"conditions": [dict(r) for r in rows]},
+            "session_problem": None}
+
+
+def _new(conds=None, places=None, todos=None) -> dict:
+    """新格式的会话段:条件 {where: 现在的值}、他说的一处的值、待办。"""
+    s = {"format": 2}
+    if conds:
+        s["by_session"] = {"conditions": conds}
+    user = {k: v for k, v in (("places", places), ("todos", todos)) if v}
+    if user:
+        s["user"] = user
+    return s
 
 
 NO_DUMP_NOTE = {"plateau.no_dump": "机构已经派发获利(冲高后几天之内把阶跃涨幅吃掉大半)"}
@@ -356,10 +369,14 @@ def test_used_features_reads_former_names_of_marked_words():
 # ───────────────────────── K6 ─────────────────────────
 
 def test_k6_lists_no_dump_note_and_row_without_a_cite():
-    """no_dump 的说明写着「机构已经派发获利」、条件行不引派发的任何一条:说明和那一行都列出。"""
-    (hit,) = FC.unlinked_mentions(FEATURES, _mapping([NO_DUMP_ROW], NO_DUMP_NOTE))
+    """no_dump 的说明写着「机构已经派发获利」、账本里这条条件的理由提到派发、却不引派发的任何一条:说明和那条条件都列出。
+    旧账本那一行的自由文字(他的话、会话的注记)不是条件现在的值,不在里面找。"""
+    cond = {"plateau.no_dump": {"from": ["f-pc-90"], "why": "高位派发就不买"}}
+    (hit,) = FC.unlinked_mentions(FEATURES, _mapping(notes=NO_DUMP_NOTE, session=_new(cond)))
     assert (hit.where, hit.fid, hit.name) == ("plateau.no_dump", DUMP_ID, "派发")
-    assert [w for w, _ in hit.sources] == ["账本第 1 行", "mapping 说明"]
+    assert [w for w, _ in hit.sources] == ["账本条件 `plateau.no_dump`", "mapping 说明"]
+    (hit,) = FC.unlinked_mentions(FEATURES, _mapping([NO_DUMP_ROW], NO_DUMP_NOTE))
+    assert [w for w, _ in hit.sources] == ["mapping 说明"]
     lines = FC.unlinked_lines([hit])
     assert lines[0] == (f"- `plateau.no_dump` 提到「派发」（{DUMP_ID}），没引它任何一条"
                         f"（清单里写 `cite:plateau.no_dump/{DUMP_ID}`）：")
@@ -381,10 +398,9 @@ def test_k6_ignores_uncitable_features_noted_rows_and_mapped_node_notes():
     # node 说明:mapping 没把派发对到这个 node 时照样列
     (hit,) = FC.unlinked_mentions(FEATURES, _mapping([], {"step": "阶跃里派发"}))
     assert hit.where == "step"
-    # where 为 none 的条件行只看自己
+    # 旧账本 where 为 none 的行不是 app 里的条件(读成现在的值时没有它):不列
     none_row = {"where": "none", "from": ["f-pc-1"], "state": "pending 2026-11-22 派发的不买"}
-    (hit,) = FC.unlinked_mentions(FEATURES, _mapping([none_row]))
-    assert (hit.label, hit.token) == ("none（账本第 1 行）", f"cite:none/{DUMP_ID}")
+    assert FC.unlinked_mentions(FEATURES, _mapping([none_row])) == []
 
 
 # ───────────────────────── 四项核对 ─────────────────────────
@@ -431,7 +447,7 @@ def test_four_checks_same_needs_no_in_app_row_citing_that_role():
     row = {"where": "plateau.calm", "from": [], "state": "by_session 2026-11-22 稳住才买"
            + f"；2026-11-22 引特征条目（会话读出）：{DUMP_ID}「派发」反证 1，拿来要求"}
     flips = "\n".join(_four([FC.Change("add", "反证")], rows=[row]).flips)
-    assert "前提不成立" in flips and "账本第 1 行 `plateau.calm` 引了 反证 1" in flips
+    assert "前提不成立" in flips and "账本里的条件 `plateau.calm` 引了 反证 1" in flips
 
 
 def test_four_checks_lists_uses_words_and_samples():
@@ -440,13 +456,16 @@ def test_four_checks_lists_uses_words_and_samples():
     rep = _four([FC.Change("remove", "有一种就算", 1)], rows=[NO_DUMP_ROW, cited, quote], notes=NO_DUMP_NOTE)
     uses = "\n".join(rep.uses)
     assert "pattern `p` 的定义：\n  - 横盘后放量突破，机构派发的不买" in uses
-    assert "账本第 2 行 `plateau.dump2`（by_session）引了：有一种就算 1（拿来挡，正是这次删、改口径的那一条）" in uses
+    assert "账本里的条件 `plateau.dump2` 引了：有一种就算 1（拿来挡，正是这次删、改口径的那一条）" in uses
     assert "提到它、没引它任何一条的" in uses and "`plateau.no_dump` 提到「派发」" in uses
     words = "\n".join(rep.words)
     assert "反馈 f-pc-3（p，AAA 2024-01-05）：坐实派发" in words and "f-pc-4" not in words
     assert "样本 s-pc-1（p，AAA 2024-01-08）：放量以后派发" in words
-    assert "账本第 1 行 `plateau.no_dump` 2026-11-16 用户原话：「加一个 invalidation 的「高位派发」退出机制」" in words
-    assert "账本第 3 行 `none` 2026-11-22 用户原话：「派发必须伴随下跌迹象」" in words
+    # 旧账本:他的话在待迁移那一组(还没进定义,算他现在的话),照列;会话自己写的字不列
+    assert ("账本里待迁移的他的话(旧账本 `plateau.no_dump` 那一行,2026-11-16)：「加一个 invalidation 的「高位派发」退出机制」"
+            in words)
+    assert "账本里待迁移的他的话(旧账本 `none` 那一行,2026-11-22)：「派发必须伴随下跌迹象」" in words
+    assert "急跌就不买" not in words
     # 删「有一种就算」变窄,拿来挡的条件 → 旧反馈;pattern 定义、K6 那几处没写怎么用 → 正样本与旧反馈都列
     samples = "\n".join(rep.samples)
     assert "pattern `p`：正样本、旧反馈" in samples and "正样本 s-pc-1 AAA 2024-01-08" in samples
@@ -542,11 +561,11 @@ def test_exam_without_events_is_unknown_not_ok():
 def test_exam_uses_require_rows_and_skips_rows_citing_only_side_items():
     req = {"where": "plateau.calm", "from": [], "state": "by_session 2026-11-22 x"
            + f"；2026-11-22 引特征条目（会话读出）：{DUMP_ID}「派发」有一种就算 2，拿来要求"}
-    side = {"where": "plateau.calm", "from": [], "state": "by_session 2026-11-22 y"
+    side = {"where": "plateau.quiet", "from": [], "state": "by_session 2026-11-22 y"
             + f"；2026-11-22 引特征条目（会话读出）：{DUMP_ID}「派发」反证 1，拿来挡"}
     got = _exam([_ev("2024-01-04", 0.1), _ev("2024-02-02", 0.1), _ev("2024-03-04", 0.1)], rows=(req, side))
     assert _verdicts(got) == [("AAA", "ok"), ("BBB", "ok"), ("CCC", "wrong")]      # calm 恒过、拿来要求 = 恒认出
-    assert got.skipped == ["账本第 2 行 `plateau.calm` 只引了 反证 1，不参与判是不是这个特征"]
+    assert got.skipped == ["账本里的条件 `plateau.quiet` 只引了 反证 1，不参与判是不是这个特征"]
     none = _exam([], rows=(side,))
     assert none.deciders == [] and none.lines == []
 
@@ -568,7 +587,7 @@ def test_exam_combines_must_and_one_kind_like_the_definition():
 def test_exam_reports_a_where_not_in_the_app():
     bad = {**DUMP_ROW, "where": "plateau.gone"}
     got = _exam([_ev("2024-01-04", 0.8)], rows=(bad,))
-    assert got.problems == ["账本第 1 行 `plateau.gone` 在 app 里找不到这条 where（要写成 node.where 名）"]
+    assert got.problems == ["账本里的条件 `plateau.gone` 在 app 里找不到这条 where（要写成 node.where 名）"]
     assert {v for _, v in _verdicts(got)} == {"unknown"}
 
 
@@ -614,7 +633,7 @@ def test_cli_four_with_a_draft(ann):
     code, out = _run(ann, "four", "派发", "--draft", str(draft))
     assert code == 0, out
     assert "改动：加一条「有一种就算」（有一种就算 3）" in out
-    assert "账本第 1 行 `plateau.no_dump`（from_choice）引了：有一种就算 1（拿来挡）" in out
+    assert "账本里的条件 `plateau.no_dump` 引了：有一种就算 1（拿来挡）" in out
     assert "变宽" in out and out.rstrip().endswith(_script().REREAD)
 
 
