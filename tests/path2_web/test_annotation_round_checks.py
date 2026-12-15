@@ -1674,7 +1674,7 @@ def test_cut_only_round_plan_passes_plan_and_finish(env):
     L.append_condition(_mp(), "第 2 轮实施", where="bo.cut", head="from_choice", date="2026-12-12")
     out = rc.finish("p", R, **kw)
     assert out.ok, out.problems
-    assert _open(env).conclusion.startswith("新开一轮：先看你没标过的股票")       # 实施了:下一轮是普通的一轮
+    assert _open(env).conclusion.startswith("新开一轮：先记开轮")       # 实施了:下一轮是普通的一轮
 
 
 def test_finish_refuses_without_draft(fin):
@@ -2423,8 +2423,9 @@ def test_opening_rule11_new_round(env):
     env.app.buys = {"AAA": _buys({D[9]: [D[10]]})}
     R = _round(env, "2026-11-18-1.json", report=NEW)
     op = _open(env)
-    assert op.conclusion.startswith("新开一轮：先看你没标过的股票(pool_sample.py p;这一版还没抽)")
-    assert op.conclusion.endswith("2026-11-18-2.json)") and R.is_file()
+    assert op.conclusion == ("新开一轮：先记开轮(round_step.py opened p),办待合的工具修改、记下对话里还没记的话,再定格"
+                             f"(freeze.py p {env.round('p/2026-11-18-2.json')});定格后挑图时看你没标过的股票"
+                             "(pool_sample.py p;这一版还没抽)") and R.is_file()
 
 
 def test_opening_pending_cut_change_opens_a_cut_only_round(env):
@@ -2436,18 +2437,18 @@ def test_opening_pending_cut_change_opens_a_cut_only_round(env):
         {"where": "bo.todo", "from": ["s-pc-1"], "state": "pending 2026-11-18 待办"},
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "from_choice 2026-11-18 切法题：用户定为改切法；2026-11-19 第 4 轮实施"}]})
     _round(env, "2026-11-18-1.json", report=NEW)
-    assert _open(env).conclusion.startswith("新开一轮：先看你没标过的股票")
+    assert _open(env).conclusion.startswith("新开一轮：先记开轮")
     env.write_mapping(session={"conditions": [
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "pending 2026-11-18 切法题：用户定为改切法，下一轮只改切法"}]})
     noted = {"where": "bo.cut", "from": ["s-pc-1"], "state": "noted 2026-11-18 两轮之间用户定：「这一段算到 01-13」"}
     env.write_mapping(session={"conditions": [noted]})                    # 口头给某一处的切法记 noted:不锁
-    assert _open(env).conclusion.startswith("新开一轮：先看你没标过的股票")
+    assert _open(env).conclusion.startswith("新开一轮：先记开轮")
     env.write_mapping(session={"conditions": [
         {"where": "bo.cut", "from": ["s-pc-1"], "state": "pending 2026-11-18 切法题：用户定为改切法，下一轮只改切法"}]})
     op = _open(env)
-    assert op.conclusion == ("新开一轮（只改切法）：不看没标过的股票,直接定格(freeze.py p "
-                             f"{env.round('p/2026-11-18-2.json')} --single-task cut),照 SKILL.md「只做一件事的一轮」只改切法"
-                             "(清单开头写 <!-- @only cut -->)")
+    assert op.conclusion == ("新开一轮（只改切法）：先记开轮(round_step.py opened p),办待合的工具修改、记下对话里还没记的话,"
+                             f"再定格(freeze.py p {env.round('p/2026-11-18-2.json')} --single-task cut),不挑图,"
+                             "照 SKILL.md「只做一件事的一轮」只改切法(清单开头写 <!-- @only cut -->)")
     assert "账本里有待实施的改切法：bo.cut" in op.basis
 
 
@@ -2564,6 +2565,20 @@ def test_resume_row4_no_app_yet(env):
         c.endswith(";第一版 app 已经建出来,对照答了的题、他放的样本和说的定义看建得对不对")
 
 
+def test_freeze_clears_the_opening_mark(env):
+    """记了开轮、还没定格:开头判断照旧给新开的做法,依据多一行;定格写下 round 文件后开轮记号去掉、仍是第 2 步。"""
+    _save(env, _pat(), _sample("s-pc-1", "AAA", D[10]))
+    env.write_mapping()
+    rounds = env.round("x").parent
+    round_step.mark_opened(rounds, "p", machine="pc")
+    op = _open(env)
+    assert op.conclusion.startswith("新开一轮：先记开轮(round_step.py opened p)")
+    assert any(b.startswith("开轮已记(") and b.endswith("合过的修改、记过的话不重做") for b in op.basis)
+    _round(env, "2026-11-18-1.json")
+    assert not (rounds / "p" / round_step.OPENED_FILE).exists()
+    assert round_step.status(rounds, "p") == round_step.Status(step=2, round="2026-11-18-1")
+
+
 def test_resume_session_and_snapshot(frozen):
     frozen.env.write_mapping(session={"tags": {"f-pc-1": "nope"}})
     assert "的会话段(只动 session 段)" in _resume(frozen.env, frozen.R).conclusion
@@ -2592,7 +2607,7 @@ def test_resume_follows_recorded_step(frozen):
     op = _resume(env, R)
     assert op.conclusion == (f"续跑第 2 步（出题中）：已定格,从读齐输入接着挑图、出题(这一轮已摆 0 道,摆过的不重摆;还没摆的"
                              f"摆之前先过事实核对);题摆好、开轮那条消息发出后记 round_step.py asked {R}")
-    assert "步记录:还没记过(第 2 步,共 4 步)" in op.basis
+    assert "这一轮的记号:还没记过(第 2 步,共 4 步)" in op.basis
     rounds = R.parent.parent
     Q.place(rounds, "p", {"symbol": "AAA", "date": D[10], "unannotated": False, "round": R.stem}, machine="pc")
     Q.place(rounds, "p", {"symbol": "AAA", "date": D[11], "unannotated": False}, machine="pc")     # 两轮之间摆的
@@ -2626,7 +2641,7 @@ def test_opening_follows_recorded_step(frozen):
     assert _open(env).conclusion.startswith(f"续跑 {R}——续跑第 4 步（改版中）")
     R.with_name(R.stem + round_step.HANDBACK_SUFFIX).write_text("改了 1 处。\n", encoding="utf-8")
     op = _open(env)
-    assert op.conclusion.startswith("新开一轮：") and op.conclusion.endswith("2026-11-18-2.json)")
+    assert op.conclusion.startswith("新开一轮：") and f"freeze.py p {env.round('p/2026-11-18-2.json')})" in op.conclusion
     assert "各轮:2026-11-18-1" in op.basis
 
 

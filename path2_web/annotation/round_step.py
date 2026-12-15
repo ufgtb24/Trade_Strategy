@@ -1,45 +1,52 @@
 """一轮走到哪一步:用户眼里一轮是四步(spec §1.2;页头「下一步」一格的步名照 spec「agent 默认」D2),这里存、读「现在
 第几步」,也是「开着的轮」唯一的认法。annotation-round 的会话侧命令 `.claude/skills/annotation-round/scripts/round_step.py`
-(记一步)、round_state.py(开头判断与续跑,path2_web/annotation/round_checks.py 的 opening / resume)和页面后端的
+(记一笔)、round_state.py(开头判断与续跑,path2_web/annotation/round_checks.py 的 opening / resume)和页面后端的
 GET /progress(页头那一格)都读这里。
 
 为什么要有它
 ------------
-- 他两轮之间只开着页面,也要知道现在到哪一步、该谁做什么(§7.1 进度显示)。
+- 他两轮之间只开着页面,也要知道现在到哪一步、该谁做什么(§7.1 进度显示);页头与会话每条消息开头那句说的是同一件事。
 - 会话断了或被压缩之后,照磁盘上记的这一步接着走,不凭印象(spec §6.1 P 类)。
 - 「开着的轮」(定格到交还)管着一轮进行中不换规矩(合、撤工具修改)、挪出去只在开着的轮里收、定格拦「还有没走完的
   一轮」:几处各认各的,一处改了认法另一处没跟上,新流程交还之后下一轮就定格不了。认法只在这里写一处。
 
 四步与磁盘上的记录
 ------------------
-    1 看图    他     没有开着的轮
-    2 出题中  skill  开着的轮里还没记过步(定格就是开轮:round 文件在,就进了第 2 步)
-    3 答题    他     最后记的是 asked(出题完:题摆好、开轮那条消息发出)
+    1 看图    他     没有开着的轮,也没记开轮
+    2 出题中  skill  记了开轮、还没定格(开轮记号);或开着的轮里还没记过别的
+    3 答题    他     开着的轮里最后记的是 asked(出题完:题摆好、开轮那条消息发出)
     4 改版中  skill  最后记的是 answered(答题完:他说「答完了」或「先改吧」)或 revised(改版完:差交还前的检查与交还)
 交还就是存下交还那几句(<R>.handback.md,交还前的检查全过时存,提前结束的一轮也存):之后回到第 1 步。
 四步的先后、谁做什么、每一步做完怎么告诉对方,写在 SKILL.md「一轮四步」。
 
 开着的轮:这个 pattern 的轮次目录里有 round 文件(名字 `<YYYY-MM-DD>-<n>.json`,定格写的),同名的交还记录
 (.handback.md)与旧流程的改版报告(.report.md,只看在不在、不读内容:旧流程走完的一轮只有它)都没有。
+开轮记号不算开着的轮:记了开轮之后、定格之前还要合工具修改(只在没有开着的轮时合)、定格(拦还有没走完的一轮)。
 
-步记录存在哪(只经会话侧命令写,后端只读投影给页面)
---------------------------------------------------
-- 一轮一份,放在 round 文件旁:`<轮次目录>/<pattern>/<R 去掉 .json>.steps.yaml`。轮次目录随 Syncthing 在两台机器间
-  同步、不进 git,两台都看得到;一轮只由跑它的那个会话写,不会两台同时写同一份。
-- 不用 .json 结尾:那一层的 `*.json` 是 round 文件,读各轮的代码按它扫,还没更新代码的那台机器会把它当成读不出的
-  round 文件停下。不放进日期打头的子目录:重放(scripts/replay.py)把子目录里日期不晚于那一轮的文件拷进那一轮
-  自己的副本,定格之前就会看到它;放在 round 文件旁,重放只随前几轮的文件一起拷。
-- 内容 {schema, pattern, round, steps: [{step, at, machine}, …]},steps 按记的先后,只往后加;step 是 asked /
-  answered / revised,at 是记的时刻(UTC,到秒),machine 是记的机器。整份先写临时文件再改名,不会读到写了一半的。
-- 只往前记:已经记到的那一步再记一次什么也不做(续跑重做这一步不出错);往回记拒(asked 之后不再记 asked 之前的)。
-  可以跳过一步(他没等摆完就说「先改吧」时直接记 answered)。
+磁盘上的两种记录(只经会话侧命令写,后端只读投影给页面)
+------------------------------------------------------
+轮次目录随 Syncthing 在两台机器间同步、不进 git,两台都看得到;一轮只由跑它的那个会话写,不会两台同时写同一份。
+两种都不用 .json 结尾(那一层的 `*.json` 是 round 文件,读各轮的代码按它扫,还没更新代码的那台机器会把别的 .json 当成
+读不出的 round 文件停下),也不放进日期打头的子目录(重放 scripts/replay.py 把子目录里日期不晚于那一轮的文件拷进那一轮
+自己的副本,定格之前就会看到它)。整份先写临时文件再改名,不会读到写了一半的。
+- 开轮记号:`<轮次目录>/<pattern>/opened.yaml`,{schema, pattern, at, machine}。他在会话里说开轮、开头判断给出新开之后
+  记(定格之前还没有 round 文件,名字也没定死,所以按 pattern 存)。三个出口:定格写下 round 文件时去掉
+  (revision.start_round 调 clear_opened);定格没做成、这一轮提前结束时去掉(move_out.end_early);他改主意不开了,会话
+  照他的话去掉(命令 cancel)。
+- 一轮的记号:放在 round 文件旁 `<轮次目录>/<pattern>/<R 去掉 .json>.steps.yaml`,
+  {schema, pattern, round, marks: [{mark, at, machine}, …]};marks 按记的先后,只往后加,mark 是 asked / answered /
+  revised。重放只随前几轮的文件一起拷它。
+  只往前记:已经记到的那一个再记一次什么也不做(续跑重做这一步不出错);往回记拒;可以跳过(他没等摆完就说「先改吧」
+  时直接记 answered)。
+at 是记的时刻(UTC,到秒),machine 是记的机器。
 
 给读的人的取法
 - open_rounds(rounds_dir, pattern=None):开着的轮的 round 文件,按 pattern、先后排;
 - closing(round_path):这一轮交还了没有(交还记录或旧流程的报告的路径,没有为 None);
-- status(rounds_dir, pattern):这个 pattern 现在第几步(Status);statuses(rounds_dir):轮次目录里每个 pattern 的;
-- steps_of(round_path):一轮记过的步;
-- record(round_path, step, machine=...):记一步(只给会话侧命令用);不合格 → Refused。
+- status(rounds_dir, pattern):这个 pattern 现在第几步(Status);status_of(round_path):开着的某一轮第几步;
+  statuses(rounds_dir):轮次目录里每个 pattern 的;
+- marks_of(round_path):一轮记过的记号;opened(rounds_dir, pattern):开轮记号(没有为 None);
+- mark_opened / clear_opened / record:记开轮、去掉开轮记号、记一轮的记号(只给会话侧命令与定格、提前结束用)。
 """
 from __future__ import annotations
 
@@ -48,20 +55,25 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
+from typing import Mapping, Optional
 
 import yaml
 
+from path2_web.config import MACHINE_PATTERN
+from path2_web.tip_text import bi
+
 SCHEMA = 1
 SUFFIX = ".steps.yaml"
+OPENED_FILE = "opened.yaml"
 HANDBACK_SUFFIX = ".handback.md"    # 交还那几句(交还前的检查全过时存,path2_web/annotation/backlog.py;提前结束也存)
 REPORT_SUFFIX = ".report.md"        # 旧流程走完的改版报告(只看在不在)
 ASKED, ANSWERED, REVISED = "asked", "answered", "revised"
-STEPS = (ASKED, ANSWERED, REVISED)  # 记的先后
-STEP_OF = {None: 2, ASKED: 3, ANSWERED: 4, REVISED: 4}   # 最后记的那一步 → 四步里的第几步
+MARKS = (ASKED, ANSWERED, REVISED)  # 一轮里记的先后
+STEP_OF = {None: 2, ASKED: 3, ANSWERED: 4, REVISED: 4}   # 开着的轮里最后记的那一个 → 四步里的第几步
 TOTAL = 4
+STEP_WORDS = {1: ("看图", "他"), 2: ("出题中", "你"), 3: ("答题", "他"), 4: ("改版中", "你")}   # 给会话看的步名与该谁
 ROUND_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
-_MACHINE = re.compile(r"[A-Za-z0-9_]+")
+_HEAD = "# 只经 annotation-round 的 round_step.py 写(path2_web/annotation/round_step.py)\n"
 
 
 class Refused(Exception):
@@ -74,27 +86,32 @@ class Refused(Exception):
 
 @dataclass(frozen=True)
 class Status:
-    """一个 pattern 现在第几步。step:1~4;round:开着的那一轮(round 文件名去掉 .json),第 1 步为 None;last:那一轮
-    步记录里最后一步(asked / answered / revised),没记过为 None;problems:读不出的步记录、不止一轮开着,每条一句
-    (unreadable:读不出的那份 (文件名, 原因);several:开着的几轮的名字)。几轮都开着时按最后一轮算。"""
+    """一个 pattern 现在第几步。step:1~4;round:开着的那一轮(round 文件名去掉 .json),记了开轮还没定格、第 1 步为
+    None;last:那一轮最后记的记号(asked / answered / revised),没记过为 None;opened_at:开轮记号的时刻(只在记了开轮、
+    还没定格时有);unreadable:读不出的那份记录 (文件名, 原因);several:不止一轮开着时各轮的名字(按最后一轮算)。"""
     step: int
     round: Optional[str] = None
     last: Optional[str] = None
+    opened_at: Optional[str] = None
     unreadable: Optional[tuple[str, str]] = None
     several: tuple = ()
 
     @property
-    def problems(self) -> list[str]:
+    def problems_bi(self) -> list[dict]:
+        """要让人看见的问题,每条一个 {en, zh}(页面悬停用两版,会话用中文)。"""
         out = []
         if self.several:
-            out.append(f"不止一轮开着({'、'.join(self.several)}),按最后一轮算")
+            out.append(bi(f"more than one round is open ({', '.join(self.several)}); the last one is shown",
+                          f"不止一轮开着（{'、'.join(self.several)}），按最后一轮算"))
         if self.unreadable:
-            out.append(f"步记录 {self.unreadable[0]} 读不出({self.unreadable[1]}),按还没记过步算")
+            f, why = self.unreadable
+            out.append(bi(f"the record {f} cannot be read ({why}); counted as nothing recorded",
+                          f"记录 {f} 读不出（{why}），按没记过算"))
         return out
 
-    def to_dict(self) -> dict:
-        return {"step": self.step, "round": self.round, "last": self.last,
-                "unreadable": list(self.unreadable) if self.unreadable else None, "several": list(self.several)}
+    @property
+    def problems(self) -> list[str]:
+        return [p["zh"] for p in self.problems_bi]
 
 
 # ---------------------------------------------------------------- 开着的轮
@@ -132,69 +149,97 @@ def round_paths(rounds_dir: Path, pattern: str) -> list[Path]:
 
 
 def open_rounds(rounds_dir: Path, pattern: Optional[str] = None) -> list[Path]:
-    """开着的轮(模块说明):round 文件在、还没交还;按 pattern、先后排。不给 pattern 时看轮次目录下每个 pattern。"""
+    """开着的轮(模块说明):round 文件在、还没交还;按 pattern、先后排。不给 pattern 时看轮次目录下每个 pattern。
+    开轮记号不算。"""
     return [f for d in _pattern_dirs(rounds_dir, pattern) for f in round_paths(d.parent, d.name) if closing(f) is None]
 
 
 # ---------------------------------------------------------------- 读
 
 def steps_path(round_path) -> Path:
+    """一轮的记号文件(round 文件旁的 <R 去掉 .json>.steps.yaml)。"""
     R = Path(round_path)
     return R.with_name(R.stem + SUFFIX)
 
 
-def steps_of(round_path) -> list[dict]:
-    """一轮记过的步(按记的先后);没有步记录为 []。读不出、形状不对 → ValueError(一句原因)。"""
-    p = steps_path(round_path)
+def _load(p: Path, keys: set, shape) -> Optional[dict]:
+    """读一份记录:不在为 None;读不出、形状不对 → ValueError(一句原因,不带「读不出」三个字)。"""
     if not p.exists():
-        return []
+        return None
     try:
         doc = yaml.safe_load(p.read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as e:
-        raise ValueError(f"读不出({type(e).__name__})") from None
-    why = _shape(doc, Path(round_path))
+        raise ValueError(f"YAML 解析失败：{type(e).__name__}") from None
+    if not isinstance(doc, dict) or set(doc) != keys:
+        why = f"不是 {{{', '.join(sorted(keys))}}}"
+    elif doc["schema"] != SCHEMA:
+        why = f"格式版本 {doc['schema']!r} 这份代码不认识（认识的是 {SCHEMA}）"
+    else:
+        why = shape(doc)
     if why:
         raise ValueError(why)
-    return list(doc["steps"])
+    return doc
 
 
-def _shape(doc, R: Path) -> Optional[str]:
-    if not isinstance(doc, dict) or set(doc) != {"schema", "pattern", "round", "steps"}:
-        return "不是 {schema, pattern, round, steps}"
-    if doc["schema"] != SCHEMA:
-        return f"格式版本 {doc['schema']!r} 这份代码不认识(认识的是 {SCHEMA})"
-    if doc["pattern"] != R.parent.name or doc["round"] != R.stem:
-        return "里面写的 pattern 或 round 与所在位置对不上"
-    steps = doc["steps"]
-    if not isinstance(steps, list):
-        return "steps 不是列表"
-    seen = -1
-    for s in steps:
-        if not isinstance(s, dict) or set(s) != {"step", "at", "machine"} or s["step"] not in STEPS \
-                or not isinstance(s["at"], str) or not isinstance(s["machine"], str):
-            return f"steps 里有一项形状不对:{s!r}"
-        k = STEPS.index(s["step"])
-        if k <= seen:
-            return "steps 不是只往前记的"
-        seen = k
-    return None
+def marks_of(round_path) -> list[dict]:
+    """一轮记过的记号(按记的先后);没有记号文件为 []。读不出、形状不对 → ValueError(一句原因)。"""
+    R = Path(round_path)
+
+    def shape(doc) -> Optional[str]:
+        if doc["pattern"] != R.parent.name or doc["round"] != R.stem:
+            return "里面写的 pattern 或 round 与所在位置对不上"
+        if not isinstance(doc["marks"], list):
+            return "marks 不是列表"
+        seen = -1
+        for m in doc["marks"]:
+            if not isinstance(m, dict) or set(m) != {"mark", "at", "machine"} or m["mark"] not in MARKS \
+                    or not isinstance(m["at"], str) or not isinstance(m["machine"], str):
+                return f"marks 里有一项形状不对：{m!r}"
+            if MARKS.index(m["mark"]) <= seen:
+                return "marks 不是只往前记的"
+            seen = MARKS.index(m["mark"])
+        return None
+
+    doc = _load(steps_path(R), {"schema", "pattern", "round", "marks"}, shape)
+    return [] if doc is None else list(doc["marks"])
+
+
+def opened(rounds_dir: Path, pattern: str) -> Optional[dict]:
+    """开轮记号 {schema, pattern, at, machine};没有为 None。读不出、形状不对 → ValueError(一句原因)。"""
+    def shape(doc) -> Optional[str]:
+        if doc["pattern"] != pattern:
+            return "里面写的 pattern 与所在位置对不上"
+        if not isinstance(doc["at"], str) or not isinstance(doc["machine"], str):
+            return "at、machine 不是字符串"
+        return None
+
+    return _load(Path(rounds_dir) / pattern / OPENED_FILE, {"schema", "pattern", "at", "machine"}, shape)
+
+
+def status_of(round_path, several: tuple = ()) -> Status:
+    """开着的某一轮现在第几步(没记过是第 2 步,记号读不出也按没记过算、带上原因)。不看它交还了没有。"""
+    R = Path(round_path)
+    try:
+        marks = marks_of(R)
+    except ValueError as e:
+        return Status(step=STEP_OF[None], round=R.stem, unreadable=(steps_path(R).name, str(e)), several=several)
+    last = marks[-1]["mark"] if marks else None
+    return Status(step=STEP_OF[last], round=R.stem, last=last, several=several)
 
 
 def status(rounds_dir: Path, pattern: Optional[str]) -> Status:
-    """这个 pattern 现在第几步(模块说明「四步与磁盘上的记录」)。pattern 为 None(没选 pattern)、轮次目录不在:第 1 步。"""
+    """这个 pattern 现在第几步(模块说明「四步与磁盘上的记录」)。pattern 为 None(没选 pattern)、轮次目录不在:第 1 步。
+    开着的轮优先于开轮记号(定格之后那份记号已经没用,去掉之前也照开着的轮算)。"""
     if pattern is None:
         return Status(step=1)
     rounds = open_rounds(rounds_dir, pattern)
-    if not rounds:
-        return Status(step=1)
-    R = rounds[-1]
-    several = tuple(f.stem for f in rounds) if len(rounds) > 1 else ()
+    if rounds:
+        return status_of(rounds[-1], tuple(f.stem for f in rounds) if len(rounds) > 1 else ())
     try:
-        steps = steps_of(R)
+        mark = opened(rounds_dir, pattern)
     except ValueError as e:
-        return Status(step=STEP_OF[None], round=R.stem, unreadable=(steps_path(R).name, str(e)), several=several)
-    last = steps[-1]["step"] if steps else None
-    return Status(step=STEP_OF[last], round=R.stem, last=last, several=several)
+        return Status(step=1, unreadable=(OPENED_FILE, str(e)))
+    return Status(step=2, opened_at=mark["at"]) if mark else Status(step=1)
 
 
 def statuses(rounds_dir: Path) -> dict[str, Status]:
@@ -204,40 +249,80 @@ def statuses(rounds_dir: Path) -> dict[str, Status]:
 
 # ---------------------------------------------------------------- 写
 
-def record(round_path, step: str, *, machine: str, now: Optional[dt.datetime] = None) -> Optional[dict]:
-    """记一步(只给会话侧命令用)。返回记下的那一项;已经记到这一步为 None(什么也不做)。
-    round 文件不在、不是定格写的、不在 <轮次目录>/<pattern>/ 下、已交还,步名不认识,往回记,步记录读不出 → Refused。"""
-    from path2_web.annotation.round_checks import CheckError, load_round      # 推迟导入:round_checks 也引本模块
-    if not _MACHINE.fullmatch(machine or ""):
+def _now(now: Optional[dt.datetime]) -> str:
+    t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
+    return t.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _check_machine(machine: str) -> None:
+    if not re.fullmatch(MACHINE_PATTERN, machine or ""):
         raise ValueError(f"机器名不合格:{machine!r}")
-    if step not in STEPS:
-        raise Refused([f"步名 {step!r} 不认识(认识的:{'、'.join(STEPS)})"])
+
+
+def _write(p: Path, doc: Mapping) -> None:
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
+    tmp.write_text(_HEAD + yaml.safe_dump(dict(doc), allow_unicode=True, sort_keys=False), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def mark_opened(rounds_dir: Path, pattern: str, *, machine: str, now: Optional[dt.datetime] = None) -> Optional[dict]:
+    """记开轮(他在会话里说开轮、开头判断给出新开之后):返回写下的记号;已经记过为 None(什么也不做)。
+    这个 pattern 有开着的轮、pattern 名不合格、已有的记号读不出 → Refused;机器名不合格 → ValueError。"""
+    _check_machine(machine)
+    if not isinstance(pattern, str) or not pattern or "/" in pattern or pattern.startswith((".", "_")):
+        raise Refused([f"pattern 名不合格:{pattern!r}"])
+    rounds = open_rounds(rounds_dir, pattern)
+    if rounds:
+        raise Refused([f"{pattern} 有开着的轮({'、'.join(f.name for f in rounds)}):续跑那一轮,不另开"])
+    try:
+        if opened(rounds_dir, pattern) is not None:
+            return None
+    except ValueError as e:
+        raise Refused([f"开轮记号 {OPENED_FILE} 读不出({e}):先弄清是谁写坏的,不要手修"]) from None
+    doc = {"schema": SCHEMA, "pattern": pattern, "at": _now(now), "machine": machine}
+    _write(Path(rounds_dir) / pattern / OPENED_FILE, doc)
+    return doc
+
+
+def clear_opened(pattern_dir: Path) -> bool:
+    """去掉 pattern_dir(<轮次目录>/<pattern>)里的开轮记号:定格写下 round 文件时、这一轮提前结束时、他改主意不开时调。
+    返回去掉了没有(本来就没有为 False)。"""
+    p = Path(pattern_dir) / OPENED_FILE
+    if not p.exists():
+        return False
+    p.unlink()
+    return True
+
+
+def record(round_path, mark: str, *, machine: str, now: Optional[dt.datetime] = None) -> Optional[dict]:
+    """记一轮的记号(只给会话侧命令用)。返回记下的那一项;已经记到这一个为 None(什么也不做)。
+    round 文件不在、不是定格写的、不在 <轮次目录>/<pattern>/ 下、已交还,记号名不认识,往回记,记号文件读不出 → Refused;
+    机器名不合格 → ValueError(会话侧命令取的是配置的机器名,配置错了照常报错)。"""
+    from path2_web.annotation.round_checks import CheckError, load_round      # 推迟导入:round_checks 也引本模块
+    _check_machine(machine)
+    if mark not in MARKS:
+        raise Refused([f"记号 {mark!r} 不认识(认识的:{'、'.join(MARKS)})"])
     R = Path(round_path)
     if not ROUND_NAME.fullmatch(R.stem) or R.suffix != ".json":
         raise Refused([f"{R.name} 不是 round 文件的名字(<YYYY-MM-DD>-<n>.json)"])
     try:
         load_round(R, R.parent.name)
     except CheckError as e:
-        raise Refused([f"{e}:步只记在定格之后、交还之前的一轮里"]) from None
+        raise Refused([f"{e}:只在定格之后、交还之前的一轮里记"]) from None
     done = closing(R)
     if done is not None:
-        raise Refused([f"这一轮已经交还({done.name} 已存下):交还之后回到第 1 步,不再记步"])
+        raise Refused([f"这一轮已经交还({done.name} 已存下):交还之后回到第 1 步,不再记"])
     try:
-        steps = steps_of(R)
+        marks = marks_of(R)
     except ValueError as e:
-        raise Refused([f"步记录 {steps_path(R).name} {e}:先弄清是谁写坏的,不要手修"]) from None
-    if steps:
-        last = steps[-1]["step"]
-        if last == step:
+        raise Refused([f"记号文件 {steps_path(R).name} 读不出({e}):先弄清是谁写坏的,不要手修"]) from None
+    if marks:
+        last = marks[-1]["mark"]
+        if last == mark:
             return None
-        if STEPS.index(step) < STEPS.index(last):
-            raise Refused([f"这一轮已经记到 {last}(第 {STEP_OF[last]} 步),不往回记 {step}"])
-    t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
-    entry = {"step": step, "at": t.strftime("%Y-%m-%dT%H:%M:%SZ"), "machine": machine}
-    doc = {"schema": SCHEMA, "pattern": R.parent.name, "round": R.stem, "steps": [*steps, entry]}
-    p = steps_path(R)
-    tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
-    tmp.write_text("# 这一轮走到哪一步:只经 annotation-round 的 round_step.py 写(path2_web/annotation/round_step.py)\n"
-                   + yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    os.replace(tmp, p)
+        if MARKS.index(mark) < MARKS.index(last):
+            raise Refused([f"这一轮已经记到 {last}(第 {STEP_OF[last]} 步),不往回记 {mark}"])
+    entry = {"mark": mark, "at": _now(now), "machine": machine}
+    _write(steps_path(R), {"schema": SCHEMA, "pattern": R.parent.name, "round": R.stem, "marks": [*marks, entry]})
     return entry

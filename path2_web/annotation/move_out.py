@@ -40,7 +40,8 @@
 只在这一轮确实交不出东西时才行,否则就是放行(跳过交还前的检查,下一轮定格又把基准换掉,漏的就再也找不回):
 round 文件不在(定格失败);或现在的 app 在这一轮每只股票上都跑崩(改过的 app 处处跑崩)。app 在哪只股票上还跑得起来
 的拒——剩下没有可问的也一样:照常走完交还前的检查(挪出去的那几处不拦),交还那几句里说一句。
-- 记一条 place 为整轮的毛病;round 文件在时,把告诉他的那一句(查过内部词,pattern 名与 node 名放过)存成
+- 记一条 place 为整轮的毛病;round 文件不在(定格没做成)时去掉开轮记号(round_step.py),页头回到第 1 步;
+  round 文件在时,把告诉他的那一句(查过内部词,pattern 名与 node 名放过)存成
   <R>.handback.md:这一轮就此交还,「开着的轮」(定格到交还)照它认——一轮一直开着,修好的工具改动就合不进来
   (SKILL 红线 11)。
 - 整轮不算「第二次」、不贴旁注、不计进「几处挪到下一轮」;下一轮开轮把这一轮挪出去的、这一轮列回来却没做的都接着
@@ -246,6 +247,8 @@ def end_early(round_path, problem: Problem, *, say: str, machine: str, allowed: 
     if R.exists():
         saved = R.with_name(R.stem + HANDBACK_SUFFIX)
         saved.write_text(say.rstrip("\n") + "\n", encoding="utf-8")
+    else:
+        round_step.clear_opened(R.parent)    # 定格没做成:记过的开轮就此作罢,页头回到第 1 步
     return Ended(bug=bug, saved=saved)
 
 

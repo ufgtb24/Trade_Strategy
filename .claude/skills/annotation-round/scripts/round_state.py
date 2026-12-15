@@ -8,7 +8,7 @@
 判断(新开一轮 / 续跑某一轮第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么;标注里不止一个 pattern 又没给
 --pattern 时结论是问用户哪个),SKILL 只写照结论怎么办。判法在 path2_web/annotation/round_checks.py 的
 opening(总览)、resume(某一轮);步照磁盘上记的认(round_step.py)。总览的判断依据另有一行两轮之间待合的工具修改
-(tool_fixes.status_line,读本仓库的 git)。
+(tool_fixes.status_line,读本仓库主目录的 git,同 tool_fixes.py)。
 
 总览打印
 --------
@@ -30,7 +30,7 @@ opening(总览)、resume(某一轮);步照磁盘上记的认(round_step.py)。�
   哪个目录的 mapping 写了这个 pattern;
 - 快照已写进会话段: True / False(会话段里的 snapshot 是否就是这个 round 文件里那份);
 - 会话段里 conditions 几行、tags 几条、verdicts 几条(定格前后对一下,防写快照时把它们弄丢);
-- 这一轮走到哪一步(交还了没有、步记录里记过哪几步,round_step.py 记的);有没有处理清单、报告;没注册上的 app 及原因。
+- 这一轮走到哪一步(交还了没有、这一轮记过哪几个记号,round_step.py 记的);有没有处理清单、报告;没注册上的 app 及原因。
 
 读标注只经 read_annotations,读 mapping 只经 read_mappings(磁盘上没注册上的那些只读出它写的 pattern 名)。
 
@@ -214,20 +214,27 @@ def one_round(round_path: Path, cfg: dict, apps_pkg: str, reg=None) -> str:
 
 
 def _step_line(round_path: Path) -> str:
-    """某一轮走到哪一步(path2_web/annotation/round_step.py):交还了没有、步记录里记过哪几步。"""
+    """某一轮走到哪一步(path2_web/annotation/round_step.py):交还了没有、这一轮记过哪几个记号。"""
     from path2_web.annotation import round_step
     done = round_step.closing(round_path)
     if done is not None:
         return f"交还: 已交还({done.name})"
+    st = round_step.status_of(round_path)
+    if st.unreadable:
+        return f"这一轮的记号: {st.problems[0]}"
+    marks = round_step.marks_of(round_path)
+    name, who = round_step.STEP_WORDS[st.step]
+    return ("这一轮的记号: " + ("、".join(f"{m['mark']} {m['at']} {m['machine']}" for m in marks) or "还没记过")
+            + f"(第 {st.step} 步 {name},该{who})")
+
+
+def _main_checkout(root: Path):
+    """待合的工具修改那一行读哪个仓库:同 tool_fixes.py,取本仓库的主目录;认不出为 None(那一行不出)。"""
+    from path2_web.annotation import tool_bugs
     try:
-        steps = round_step.steps_of(round_path)
-    except ValueError as e:
-        return f"步记录 {round_step.steps_path(round_path).name}: 读不出({e})"
-    if not steps:
-        return "步记录: 还没记过(第 2 步 出题中)"
-    last = steps[-1]["step"]
-    return ("步记录: " + "、".join(f"{s['step']} {s['at']} {s['machine']}" for s in steps)
-            + f"(第 {round_step.STEP_OF[last]} 步)")
+        return tool_bugs.main_checkout(root)
+    except tool_bugs.NotInRepo:
+        return None
 
 
 REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/annotation-round/SKILL.md 与当前这一步标着「先读」的 reference"
@@ -259,7 +266,7 @@ def main(argv=None) -> int:
         else:
             rounds = Path(a.rounds_dir) if a.rounds_dir else root / "outputs" / "annotation_rounds"
             print(overview(cfg, a.apps_pkg, rounds, reg), end="")
-            op = opening(a.pattern, cfg=cfg, registry=reg, rounds_dir=rounds, repo=root)
+            op = opening(a.pattern, cfg=cfg, registry=reg, rounds_dir=rounds, repo=_main_checkout(root))
         print("\n判断依据：")
         for b in op.basis:
             print(f"- {b}")
