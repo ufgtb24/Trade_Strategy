@@ -61,9 +61,16 @@ const rounds = () => join(backend!.root, 'rounds')
 function run(script: string, ...args: string[]): string {
   return execFileSync('uv', ['run', 'python', join(SCRIPTS, script), ...args], { cwd: REPO, encoding: 'utf8' })
 }
+// 摆题、贴说明要先过事实核对:带 --hold 写稿、替核对员写一份核过的结果、再摆 / 贴(e2e/factchecked.py)
+function checked(script: string, ...args: string[]): string {
+  return execFileSync('uv', ['run', 'python', join(REPO, 'path2_web_ui/e2e/factchecked.py'), script, ...args],
+                      { cwd: REPO, encoding: 'utf8' })
+}
 const tmpDirs = () => ['--rounds-dir', rounds(), '--annotation-dir', join(backend!.root, 'annotations')]
 const remarksCli = (cmd: string, ...args: string[]) =>
   run('remarks.py', cmd, PATTERN, ...args, ...tmpDirs(), '--mapping', join(backend!.root, 'mappings', `${APP}.yaml`))
+const remarkChecked = (cmd: string, ...args: string[]) =>
+  checked('remarks.py', cmd, PATTERN, ...args, ...tmpDirs(), '--mapping', join(backend!.root, 'mappings', `${APP}.yaml`))
 const revokeList = () => JSON.parse(remarksCli('revoke-list', '--json'))
 
 async function postOps(b: Backend, ops: any[]) {
@@ -108,20 +115,20 @@ test.describe('贴在页面上的说明(new_step + 手写 mapping)', () => {
     await postOps(backend, [{ kind: 'feedback', id: fid, base: null, value: {
       id: fid, symbol: SYMBOL, pattern: PATTERN, app_id: APP, app_ver: 'v0', source: 'picked', start: DAY, end: DAY,
       target: 'point', reference: { node: 'step', spans: [[DAY, DAY]] }, note: '放量不够' } }])
-    qid = /摆好了：(q-\S+)/.exec(run('questions.py', 'place', PATTERN, '--type', 'reading', '--topic', TOPIC,
+    qid = /摆好了：(q-\S+)/.exec(checked('questions.py', 'place', PATTERN, '--type', 'reading', '--topic', TOPIC,
                                        '--text', '前高按哪段看？', '--option', OPTIONS[0], '--option', OPTIONS[1],
                                        '--recommendation', 'a', '--symbol', SYMBOL, '--date', DAY,
                                        '--rounds-dir', rounds()))![1]
     const rid = `r-${MACHINE}-${await nextSeq(backend)}`
     await postOps(backend, [{ kind: 'reply', id: rid, base: null,
                               value: { id: rid, pattern: PATTERN, question: qid, value: 'choice', option: 'a' } }])
-    onQuestion = /写好了：(x-\S+)/.exec(remarksCli('write', '--round', ROUND, '--question', qid, '--read', READ,
+    onQuestion = /写好了：(x-\S+)/.exec(remarkChecked('write', '--round', ROUND, '--question', qid, '--read', READ,
                                                    '--change', CHANGE, '--general'))![1]
-    onFeedback = /写好了：(x-\S+)/.exec(remarksCli('remark', '--round', ROUND, '--feedback', fid, '--text', TEXT))![1]
-    open = /摆好了：(q-\S+)/.exec(run('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天',
+    onFeedback = /写好了：(x-\S+)/.exec(remarkChecked('remark', '--round', ROUND, '--feedback', fid, '--text', TEXT))![1]
+    open = /摆好了：(q-\S+)/.exec(checked('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天',
                                         '--text', '过了 40 天还算不算？', '--option', '算', '--option', '不算',
                                         '--recommendation', 'a', '--rounds-dir', rounds()))![1]
-    onOpen = /写好了：(x-\S+)/.exec(remarksCli('remark', '--round', ROUND, '--question', open, '--text', OPEN_TEXT))![1]
+    onOpen = /写好了：(x-\S+)/.exec(remarkChecked('remark', '--round', ROUND, '--question', open, '--text', OPEN_TEXT))![1]
   })
   test.afterAll(() => stopBackend(backend))
 
