@@ -67,6 +67,11 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
    要有一道贴着它(怎么算贴着见 _about)、还摆着或这一轮摆的 deferral 题。会话绕过去照常做的(没挪、不带 deferral)
    不要题。
 11. 挪出去的那条反馈这一轮没改:账本里引它的条件或读法这一轮变了的拦(挪出去的那一处不交给他,也就不为它改 app)。
+12. 同一次形状上这一版新挪出来、他没评过的买点日,这一轮都判过或摆了题(spec §3.4「每轮都判这一版新挪出的日子，不延到
+   下一轮」):还有 skill 没判、也没摆逐天题的日子(skill_days.to_judge)的反馈拦,照 references/agents.md「逐天判读」
+   用 days.py 判。防:这些日子一天都没判时,反馈的状态是还没评、不算还在买,第 3、4 项管不到它,交还那几句的分方向
+   计数也只列 skill 判过的反馈——他标的毛病在挪出来的日子上还在不在,就悄悄没人看了。有一道牵涉它的没答的题
+   (如判读交回「问读法」后出的读法题)、这一轮挪出去了的不拦;只做一件事的一轮不查(按设计不碰别的反馈)。
 
 挪出去的那一处(毛病记录里这一轮挪出去的那几处,键怎么认见 move_out.py),检查对它的判断照 spec §5.1 先放下:第 2 项
 那道题不要待办,第 5 项那张样本或那张图不要 collision 题,第 3 项把它算成去处。第 4、6 项只在那条反馈这一轮改过时才拦,
@@ -428,7 +433,10 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
     if run_app:
         symbols = set(old_buys) | {fb["symbol"] for fb in feedback.values()} | {s["symbol"] for s in samples.values()} \
             | {q["symbol"] for q in reading.questions if "symbol" in q}
-        revision._require_reference(m)
+        try:
+            revision._require_reference(m)
+        except ValueError as e:                  # mapping 没写基准 node:判不了,照可预期的错报(check.py 印「读不出」)
+            raise BacklogError(str(e)) from None
         new_buys, _missing = revision._run_all(mod, cfg, symbols, m["reference"])
     return Facts(pattern=pattern, round_path=R, rounds_dir=R.parent.parent, rounds=rounds, ledger=ledger,
                  before=before, values=values, feedback=feedback, samples=samples,
@@ -577,6 +585,8 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
     if not f.rounds[-1].only_round:
         out.problems += _orphan_problems(f, still, touches, live)
     out.problems += _escalation_problems(f, still, touches)
+    if not f.rounds[-1].only_round:
+        out.problems += _unjudged_problems(f, live, moved)
     out.problems += _collision_problems(f, moved)
     out.problems += _moved_out_problems(f)
     if not f.rounds[-1].only_round:
@@ -682,6 +692,21 @@ def _moved_but_changed(f: Facts, moved: set, touches: Mapping) -> list[str]:
     return [f"反馈 {fid}（{_fb_label(f.feedback[fid])}）挪出这一轮了,账本里引它的却改了（{'、'.join(t.what for t in ts)}）:"
             "挪出去的那一处这一轮不改,撤回这处改动、照上一版"
             for fid, ts in sorted(touches.items()) if fid in moved and fid in f.feedback]
+
+
+# check: verdict
+def _unjudged_problems(f: Facts, live: Sequence[Mapping], moved: set) -> list[str]:
+    """第 12 项:同一次形状上这一版新挪出来、他没评过、skill 也没判、也没摆逐天题的日子(skill_days.to_judge),这一轮
+    要判掉;有一道牵涉这条反馈的没答的题、这一轮挪出去了(moved:毛病记录里这一轮挪出去的那几处的键)的不拦。"""
+    out = []
+    for fid, days in skill_days.to_judge(f).items():
+        fb = f.feedback[fid]
+        if any(covers(fb, q) for q in live) or any(fid in place.split() for place in moved):
+            continue
+        shown = "、".join(days[:5]) + (f" 等 {len(days)} 天" if len(days) > 5 else "")
+        out.append(f"反馈 {fid}（{_fb_label(fb)}）同一次形状上还有 {len(days)} 天这一版在买、他没评过、skill 也没判（{shown}）:"
+                   "照 references/agents.md「逐天判读」用 days.py 判,读不出的摆成逐天题")
+    return out
 
 
 # check: verdict

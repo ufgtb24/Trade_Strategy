@@ -29,10 +29,11 @@ from path2_web.annotation import ledger as L
 from path2_web.annotation import match
 from path2_web.annotation import questions as Q
 from path2_web.annotation import skill_days as SD
-from path2_web.annotation import store
+from path2_web.annotation import store, tool_bugs
 from path2_web.app_run import AppBuys, HitBuys
 from path2_web.app_version import app_ver
 from tests.path2_web.draft_helpers import said_at, transcript
+from tests.path2_web.factcheck_helpers import placed
 from tests.path2_web.test_annotation_revision import D, _buys, _fb, _line, _save, env  # noqa: F401  env 是 fixture
 from tests.path2_web.test_annotation_store import _feature
 
@@ -350,6 +351,47 @@ def test_a_day_question_he_dropped_is_not_judged_or_asked_again(env, value):
     again = SD.apply(f, unread, app_ver="v", mapping_file=_mfile(), state=state, machine="pc", rnd=R.stem)
     assert again.already == [("f-pc-1", D[23])] and not again.asked
     assert len([q for q in Q.read(R.parent.parent, P).questions if q["type"] == Q.DAY]) == 1
+
+UNJUDGED_STOP = "skill 也没判"
+
+
+@pytest.mark.parametrize("where", ["none", "judged", "question", "moved", "only"])
+def test_handback_stops_days_nobody_judged(env, where):
+    """交还前的检查第 12 项:同一次形状上这一版新挪出来、他没评过、skill 没判也没摆逐天题的日子 → 拦(这种反馈的状态是
+    还没评、不算还在买,第 3、4 项管不到);判完(带着 / 不带着记账,读不出摆成逐天题)就过;有一道牵涉这条反馈的
+    没答的题(如问读法后出的读法题)、这一轮挪出去了、只做一件事的一轮不拦。"""
+    if where == "only":
+        env.write_mapping(session={"format": 2})
+        env.app.buys["AAA"] = _buys(OLD)
+        _save(env, _fb("f-pc-1", "AAA", D[20], target="point", reference={"node": "bo", "spans": [[D[18], D[18]]]}))
+        R = env.round(f"{P}/2026-12-15-1.json")
+        R.parent.mkdir(parents=True, exist_ok=True)
+        L.freeze_round(P, R, cfg=env.cfg, registry=env.registry, single_task="cut")
+        env.app.buys["AAA"] = _buys(NEW)
+    else:
+        R = _round(env)
+    f = _facts(env, R)
+    assert SD.to_judge(f) == {"f-pc-1": [D[21], D[22], D[23]]}
+    if where == "judged":
+        text = (f"## f-pc-1\n- {D[21]}：带着 | 量一样小\n- {D[22]}：不带着 | 量够了\n- {D[23]}：读不出 | 两者之间\n"
+                "<!-- @done v -->\n")
+        SD.apply(f, SD.parse_result(text), app_ver="v", mapping_file=_mfile(),
+                 state=store.read_annotations(env.cfg)["state"], machine="pc", rnd=R.stem)
+    elif where == "question":
+        placed(R.parent.parent, P, {"type": "reading", "topic": "你说的「阶跃放量不够」", "text": "说的是哪样?",
+                                    "options": ["放量", "冲高"], "recommendation": "a", "symbol": "AAA", "date": D[20]},
+               machine="pc")
+    elif where == "moved":
+        tool_bugs.record_moved_out(R.parent.parent, rnd=f"{P}/{R.stem}", step="第 3 步", place="f-pc-1",
+                                   reason="判读交回的格式认不出", errors=["报错"], machine="pc")
+    out = B.check(P, R, cfg=env.cfg, registry=env.registry)
+    stop = [x for x in out.problems if UNJUDGED_STOP in x]
+    if where == "none":
+        assert stop == [f"反馈 f-pc-1（AAA {D[20]}「阶跃放量不够」）同一次形状上还有 3 天这一版在买、他没评过、skill 也没判"
+                        f"（{D[21]}、{D[22]}、{D[23]}）:照 references/agents.md「逐天判读」用 days.py 判,读不出的摆成逐天题"]
+    else:
+        assert stop == []
+
 
 def test_reading_rows_and_missing_days_are_listed(env):
     """问读法的不记不摆,列给会话;要判却没交回的、不在要判日子里的列出来。"""

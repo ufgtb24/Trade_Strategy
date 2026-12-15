@@ -598,6 +598,25 @@ def test_dialog_whole_day_samples_count_like_page_samples(env):
     env.write_mapping(session={"format": 2})                         # 对照:没有对话样本时这天还没评
     assert "还在买 0 处、还没评 1 处、基准 node 对不上 0 处。" in _section(_digest(env), "issue")
 
+def test_digest_samples_and_conflicts_take_dialog_samples(env):
+    """摘要「样本」「正样本冲突候选」两节也并进他在对话里对整天说的判断(ledger.merge_samples):对话里说的那张写原话、
+    时刻和它盖掉的页面样本,被更晚的对话值盖掉的页面样本不再单列;对话里的正判断落进现象时段的照样列成候选。"""
+    later = {"value": "pos", "quote": "这天就该买", "at": "2030-01-05T09:00:00Z"}
+    _save(env, _sample("s-pc-5", "AAA", D[15], judgment="neg"),
+          _lines_fb("f-pc-1", "AAA", D[20], D[21], lines=[_line("阴跌", stretch={"start": D[28], "end": D[31]})]))
+    env.write_mapping(session={"format": 2, "user": {"places": {f"sample AAA {D[15]}": later,
+                                                                f"sample AAA {D[30]}": later}}})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]], D[29]: [D[30]]})}
+    _start(env)
+    digest = _digest(env)
+    samples = _section(digest, "样本")
+    assert "（s-pc-5）" not in samples                                       # 被更晚的对话值盖掉,不再单列
+    assert f"（sample AAA {D[15]}）" in samples and f"（sample AAA {D[30]}）" in samples
+    assert "  - 对话里说的（2030-01-05T09:00:00Z）：「这天就该买」；盖掉页面上的 `s-pc-5`" in samples
+    pos = _section(digest, "正样本冲突候选")
+    assert f"sample AAA {D[30]} 落进 f-pc-1 第 1 行的现象时段" in pos and f"sample AAA {D[15]}" not in pos
+
+
 _UNJUDGED_HEAD = ("还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错"
                   "（每天三格：离你标的范围几根；这条译出的条件在你标的那几天挡没挡、这天过没过；按你原话的字面读，"
                   "这天带不带着这个毛病——这一格问到这几天的那一轮再判；每天下面附几样事实）")
