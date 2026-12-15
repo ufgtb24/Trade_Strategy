@@ -9,15 +9,17 @@
  * 对照(compare 的 ✓ / ✗)、反馈收进来的 hit 扣掉的正样本日,都把它和页面样本同样算(stores/compare.ts、stores/feedback.ts)。
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
-import type { AppMapping, SaidSample } from '../types'
+import { esc } from '../render/feedbackStrip'
+import type { SaidSample } from '../types'
 
 /** 对话样本旁边写的标签(程序固定文字,等宽;界面上看得出它来自对话)。 */
 export const SAID_LABEL = 'said'
 
-/** 这张图上当前 pattern 的对话样本(mapping 是当前 pattern 的 app 的那份;没有为空)。 */
-export function saidOn(mapping: AppMapping | null | undefined, symbol: string | null, pattern: string | null): SaidSample[] {
-  if (!mapping || !symbol || !pattern) return []
-  return (mapping.said_samples ?? []).filter(s => s.symbol === symbol && s.pattern === pattern)
+/** 这张图上当前 pattern 的对话样本(said 是当前 pattern 的 app 的 mapping 带出的那几条;没有为空)。 */
+export function saidOn(said: readonly SaidSample[] | null | undefined, symbol: string | null,
+                       pattern: string | null): SaidSample[] {
+  if (!said || !symbol || !pattern) return []
+  return said.filter(s => s.symbol === symbol && s.pattern === pattern)
 }
 
 /** 被对话样本盖掉的页面样本编号。 */
@@ -25,11 +27,11 @@ export function coveredIds(said: readonly SaidSample[]): Set<string> {
   return new Set(said.flatMap(s => s.covers))
 }
 
-const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
-
-/** 对话样本的悬停(进 ECharts 悬停框,已转义):来自对话、原话、他说的时刻。 */
+/** 对话样本的悬停(进 ECharts 悬停框,已转义):来自对话、他说的时刻、原话(他的字用正常字体加浅灰底,同反馈悬停里的 note)。 */
 export function saidTip(s: SaidSample): Bi {
-  const quote = s.quote ? `「${esc(s.quote)}」` : ''
+  const quote = s.quote
+    ? `<span style='font-family:sans-serif;background:#f4f4f5;padding:0 4px;border-radius:3px'>${esc(s.quote)}</span>`
+    : ''
   const at = s.at ?? ''
   return biJoin([bi(`${SAID_LABEL}: you said this in the conversation; annotation-round recorded it as a sample `,
                     `${SAID_LABEL}：你在对话里说的，annotation-round 记成了 sample `), at, quote ? '<br>' : null, quote || null])

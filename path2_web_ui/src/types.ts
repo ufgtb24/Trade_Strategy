@@ -174,7 +174,7 @@ export interface AppMapping {
  *  judgment 同样本;quote 他的原话、at 他说的时刻(UTC);covers 是同一天被它盖掉的页面样本编号。 */
 export interface SaidSample {
   id: string; symbol: string; date: string; pattern: string; judgment: 'pos' | 'neg'
-  quote: string | null; at: string | null; origin: string; covers: string[]
+  quote: string | null; at: string | null; covers: string[]
 }
 /** 用户对一条反馈逐天下的判断(/mappings 的 verdicts 的一项,只有用户说的):upheld 是说「还算」的日子
  *  (这天 app 在买就还算这条的错),cleared 是说「不算」的日子(不计)。两个键都可能没有(当空)。 */

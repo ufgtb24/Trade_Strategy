@@ -140,32 +140,32 @@ def test_page_and_dialog_whole_day_take_the_later_and_never_count_twice(mp, cfg)
     out = L.say(mp, [key], "neg", "AAA 12-04 这天整个不该买", evidence=_words("AAA 12-04 这天整个不该买"),
                 at=_iso(5), page=page)
     assert "也盖掉了页面上" in out and "s-pc-1" in out
-    said = L.dialog_samples(_session(mp), read, P)
-    assert [(s["id"], s["judgment"], s["covers"], s["origin"]) for s in said] == [(key, "neg", ["s-pc-1"], "dialog")]
+    said = L.said_samples(_session(mp), read, P)
+    assert [(s["id"], s["judgment"], s["covers"]) for s in said] == [(key, "neg", ["s-pc-1"])]
     page_samples = {"s-pc-1": {**read["state"]["charts"][0]["samples"][0], "symbol": "AAA"}}
     merged = L.merge_samples(page_samples, _session(mp), read, P)
     assert list(merged) == [key] and merged[key]["judgment"] == "neg"          # 一天只算一份
 
     store.append_batch(cfg, [_pos("s-pc-2", DAY)], now=_at(9))                 # 页面上同一天又放了一张,更晚
     read = store.read_annotations(cfg)
-    assert L.dialog_samples(_session(mp), read, P) == []
+    assert L.said_samples(_session(mp), read, P) == []
     page_samples = {s["id"]: {**s, "symbol": "AAA"} for s in read["state"]["charts"][0]["samples"]}
     assert set(L.merge_samples(page_samples, _session(mp), read, P)) == {"s-pc-1", "s-pc-2"}
 
     L.say(mp, ["sample AAA 2025-12-05"], "pos", "AAA 12-05 这天就该买", evidence=_words("AAA 12-05 这天就该买"),
           at=_iso(9))
     store.append_batch(cfg, [_pos("s-pc-3", "2025-12-05", judgment="neg")], now=_at(9))   # 同一秒:取页面的
-    assert L.dialog_samples(_session(mp), store.read_annotations(cfg), P) == []
-    assert [s["id"] for s in L.dialog_samples(_session(mp), None, P)] == [key, "sample AAA 2025-12-05"]  # 标注读不出
+    assert L.said_samples(_session(mp), store.read_annotations(cfg), P) == []
+    assert [s["id"] for s in L.said_samples(_session(mp), None, P)] == [key, "sample AAA 2025-12-05"]  # 标注读不出
 
 
 def test_other_patterns_and_old_ledgers(mp, cfg):
     """别的 pattern 的页面样本不挡它;旧格式的账本没有这种值;会话段读不了为空。"""
     store.append_batch(cfg, [_pos("s-pc-1", DAY, pattern="q")], now=_at(9))
     L.say(mp, [f"sample AAA {DAY}"], "pos", SAID, evidence=_words(SAID), at=_iso(0))
-    assert [s["covers"] for s in L.dialog_samples(_session(mp), store.read_annotations(cfg), P)] == [[]]
-    assert L.dialog_samples({"verdicts": {}}, None, P) == []
-    assert L.dialog_samples({"format": 9}, None, P) == []
+    assert [s["covers"] for s in L.said_samples(_session(mp), store.read_annotations(cfg), P)] == [[]]
+    assert L.said_samples({"verdicts": {}}, None, P) == []
+    assert L.said_samples({"format": 9}, None, P) == []
 
 
 # ───────────────────────── 反馈状态、/mappings ─────────────────────────
@@ -215,3 +215,70 @@ def test_a_blocked_dialog_pos_needs_a_collision_question_like_a_page_sample(env)
     out = _check(env, R)
     assert _has(out.problems, "正样本 AAA " + D[21], "collision")
     assert not _has(out.problems, "正样本 AAA " + D[22])
+
+
+# ───────────────────────── 审查补的:旧话不复活、页面时刻、凭据的题型、读法冲突 ─────────────────────────
+def test_his_latest_word_equal_to_the_page_drops_the_older_dialog_one(mp, cfg):
+    """对话里先说 neg(T1)、页面上后放了 pos(T2)、他又在对话里说 pos(T3):不另记,账本里 T1 的 neg 一并拿掉——页面上
+    那张以后删了,T1 那句也不会回来。"""
+    key = f"sample AAA {DAY}"
+    L.say(mp, [key], "neg", "AAA 12-04 这天整个不该买", evidence=_words("AAA 12-04 这天整个不该买"), at=_iso(0))
+    store.append_batch(cfg, [_pos("s-pc-1", DAY)], now=_at(5))
+    page = L.page_sample_values(store.read_annotations(cfg), P)
+    out = L.say(mp, [key], "pos", SAID, evidence=_words(SAID), at=_iso(9), page=page)
+    assert "不另记" in out and "一并拿掉" in out and _places(mp) == {}
+
+
+def test_deleting_or_moving_the_page_sample_is_the_page_s_latest_word(mp, cfg):
+    """页面上比对话里那句晚的动作——放了又删掉、挪到别的日子——都算页面一侧这一天最后一次变:对话里更早的那句不因此
+    回来;删样本之前那句更晚的照旧算。"""
+    key = f"sample AAA {DAY}"
+    L.say(mp, [key], "pos", SAID, evidence=_words(SAID), at=_iso(5))
+    store.append_batch(cfg, [_pos("s-pc-1", DAY, judgment="neg")], now=_at(0))      # 页面上更早:对话那句盖掉它
+    read = store.read_annotations(cfg)
+    assert [s["covers"] for s in L.said_samples(_session(mp), read, P)] == [["s-pc-1"]]
+    rev = read["revs"]["sample"]["s-pc-1"]
+    store.append_batch(cfg, [{"kind": "sample", "id": "s-pc-1", "base": rev, "value": None}], now=_at(9))   # 后来删了
+    assert L.said_samples(_session(mp), store.read_annotations(cfg), P) == []
+    judged = store.read_annotations(cfg)["sample_judged"]
+    assert judged == [{"pattern": P, "symbol": "AAA", "date": DAY, "ref": judged[0]["ref"]}]
+
+
+def test_editing_members_or_note_of_a_covered_page_sample_does_not_bring_it_back(mp, cfg):
+    """被对话里更晚的话盖掉的那张页面样本,只改成员框或 note 不算改口:对话那条照旧算;改了正负才算页面上的新判断。"""
+    key = f"sample AAA {DAY}"
+    store.append_batch(cfg, [_pos("s-pc-1", DAY, judgment="neg")], now=_at(0))
+    L.say(mp, [key], "pos", SAID, evidence=_words(SAID), at=_iso(5))
+    read = store.read_annotations(cfg)
+    s1 = read["state"]["charts"][0]["samples"][0]
+    edit = {"kind": "sample", "id": "s-pc-1", "base": read["revs"]["sample"]["s-pc-1"],
+            "value": {**s1, "symbol": "AAA", "note": "补一句"}}
+    store.append_batch(cfg, [edit], now=_at(9))
+    read = store.read_annotations(cfg)
+    assert [s["covers"] for s in L.said_samples(_session(mp), read, P)] == [["s-pc-1"]]
+    flip = {**edit, "base": read["revs"]["sample"]["s-pc-1"], "value": {**edit["value"], "judgment": "pos"}}
+    store.append_batch(cfg, [flip], now=_at(12))
+    assert L.said_samples(_session(mp), store.read_annotations(cfg), P) == []
+
+
+def test_only_a_buy_or_granularity_question_backs_a_whole_day(mp):
+    """他在会话里答读法这类别的题说的话,推不成对整天的判断:给的题不是该不该买题、粒度题,拒。"""
+    for qtype in ("reading", "day", "cap"):
+        q = {"id": "q-pc-4", "type": qtype, "symbol": "AAA", "date": DAY}
+        with pytest.raises(L.LedgerError, match="撑不起"):
+            L.say(mp, [f"sample AAA {DAY}"], "pos", "这天就该买",
+                  evidence=L.DayEvidence(question=q, messages=("这天就该买，不用再问",)), at=_iso(0))
+    q = {"id": "q-pc-4", "type": "buy", "symbol": "AAA", "date": DAY}
+    L.say(mp, [f"sample AAA {DAY}"], "pos", "这天就该买", evidence=L.DayEvidence(question=q, messages=("这天就该买",)),
+          at=_iso(0))
+    assert list(_places(mp)) == [f"sample AAA {DAY}"]
+
+
+def test_a_reading_against_his_dialog_whole_day_becomes_a_question(mp, cfg, tmp_path):
+    """「读成 X」判这天不该买,而他在对话里说过这天就该买:同页面上的正样本一样改成题(remarks.facts 并进对话样本)。"""
+    from path2_web.annotation import remarks as RA
+    L.say(mp, [f"sample AAA {DAY}"], "pos", SAID, evidence=_words(SAID), at=_iso(0))
+    f = RA.facts(store.read_annotations(cfg), L.load(mp), tmp_path / "rounds", P)
+    assert [(s["symbol"], s["date"], s["judgment"]) for s in f.samples.values()] == [("AAA", DAY, "pos")]
+    reasons = RA.day_conflicts({"days": [{"symbol": "AAA", "date": DAY, "value": "upheld"}]}, f)
+    assert reasons == [f"AAA {DAY}：读成不该买，他在对话里说过这天就该买"]

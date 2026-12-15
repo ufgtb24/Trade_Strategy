@@ -151,7 +151,7 @@ test.describe('对话里的整天判断(new_step + 手写 mapping,CRNC)', () => 
     for (const d of [A, B]) {
       const t = said.find(x => x.includes(` ${d}<br>`))
       expect(t, `${d} 的对话样本`).toBeDefined()
-      expect(t).toContain(`「${QUOTE}」`)
+      expect(t).toContain(`${QUOTE}</span>`)
       expect(t).toContain(d === B ? LATE : EARLY)               // 他说的时刻
       expect(t).toMatch(/matched · buy [+-]?\d+/)            // 对照里算:和买点比出 matched(买点日上说该买 → ✓)
       expect(t).not.toContain('unmatched')

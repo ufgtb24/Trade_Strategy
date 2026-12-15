@@ -6,36 +6,36 @@ import {
   SAID_DASH, annotateLayer, bracketGeometry, laneGeometry, mainSamplesSeries, packBrackets, type BracketItem,
 } from '../src/render/annotateLanes'
 import { tipLang, tipText } from '../src/i18n/tipText'
-import type { AppMapping, SaidSample } from '../src/types'
+import type { SaidSample } from '../src/types'
 
 const DATES = Array.from({ length: 8 }, (_, i) => `2025-01-${String(i + 2).padStart(2, '0')}`)
 const BARS = DATES.map(date => ({ date, l: 10 } as any))
 const said = (over: Partial<SaidSample> = {}): SaidSample => ({
   id: `sample AAA ${DATES[3]}`, symbol: 'AAA', date: DATES[3], pattern: 'p', judgment: 'pos',
-  quote: '这天就该买 <b>', at: '2026-12-15T10:00:00Z', origin: 'dialog', covers: [], ...over,
+  quote: '这天就该买 <b>', at: '2026-12-15T10:00:00Z', covers: [], ...over,
 })
-const mapping = (xs: SaidSample[]): AppMapping => ({ app: 'x', pattern: 'p', features: {}, problem: null, said_samples: xs })
 
 afterEach(() => { tipLang.value = 'en' })
 
 describe('对话样本', () => {
-  it('只取这张图、当前 pattern 的;没有 mapping、老后端没带这个键时为空;盖掉的页面样本编号', () => {
+  it('只取这张图、当前 pattern 的;老后端没带这个键时为空;盖掉的页面样本编号', () => {
     const xs = [said(), said({ id: 'sample BBB x', symbol: 'BBB' }), said({ pattern: 'q', covers: ['s-pc-9'] }),
                 said({ id: `sample AAA ${DATES[5]}`, date: DATES[5], judgment: 'neg', covers: ['s-pc-1', 's-pc-2'] })]
-    expect(saidOn(mapping(xs), 'AAA', 'p').map(s => s.date)).toEqual([DATES[3], DATES[5]])
-    expect(saidOn(null, 'AAA', 'p')).toEqual([])
-    expect(saidOn({ ...mapping([]), said_samples: undefined }, 'AAA', 'p')).toEqual([])
-    expect([...coveredIds(saidOn(mapping(xs), 'AAA', 'p'))]).toEqual(['s-pc-1', 's-pc-2'])
+    expect(saidOn(xs, 'AAA', 'p').map(s => s.date)).toEqual([DATES[3], DATES[5]])
+    expect(saidOn(undefined, 'AAA', 'p')).toEqual([])
+    expect(saidOn(xs, null, 'p')).toEqual([])
+    expect([...coveredIds(saidOn(xs, 'AAA', 'p'))]).toEqual(['s-pc-1', 's-pc-2'])
   })
-  it('悬停两版:写明来自对话、带他说的时刻与原话(原话转义);被盖掉的页面样本另有一句', () => {
+  it('悬停两版:写明来自对话、带他说的时刻与原话(原话转义,正常字体加浅灰底);被盖掉的页面样本另有一句', () => {
     const tip = saidTip(said())
     expect(tip.en).toMatch(/^said: you said this in the conversation/)
     expect(tip.en).toContain('2026-12-15T10:00:00Z')
-    expect(tip.en).toContain('「这天就该买 &lt;b&gt;」')
+    expect(tip.en).toContain("<span style='font-family:sans-serif;background:#f4f4f5;padding:0 4px;border-radius:3px'>"
+                             + '这天就该买 &lt;b&gt;</span>')
     tipLang.value = 'zh'
     expect(tipText(tip)).toMatch(/^said：你在对话里说的，annotation-round 记成了 sample/)
     expect(tipText(COVERED_TIP)).toContain('盖掉了这个 sample')
-    expect(saidTip(said({ quote: null })).zh).not.toContain('「')
+    expect(saidTip(said({ quote: null })).zh).not.toContain('<span')
   })
   it('bracket 轨:对话样本写 said、三角描虚线,悬停另加那一句;页面样本照旧', () => {
     const items: BracketItem[] = [

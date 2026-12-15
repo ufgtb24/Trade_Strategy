@@ -314,11 +314,11 @@ def build_router(*, registry, config_path, get_config, set_config,
     def get_mappings():
         """compare 用的 mapping 文件(path2_apps/<app>/mapping.yaml,格式见 path2_web/mapping.py):
         [{app, pattern, features: {特征编号: node_id}, notes, problem, problem_bi, session, session_problem,
-        session_problem_bi, verdicts}],problem 为 null 才能用;session 是会话段(原样带出,两种格式都可能;写坏了为
+        session_problem_bi, verdicts, said_samples}],problem 为 null 才能用;session 是会话段(原样带出,两种格式都可能;写坏了为
         null、原因在 session_problem,不影响 problem)。verdicts 是用户说的逐天判断 {反馈编号: {upheld, cleared}}
         (path2_web/annotation/ledger.py 的 status_inputs:两种格式都读成现在的值,和页面上的作答取晚的;会话段写坏了
-        为 {};标注读不出时只按账本)。said_samples 是他在对话里对整天下的、现在作数的判断(ledger.dialog_samples:
-        [{id, symbol, date, pattern, judgment, quote, at, origin, covers}],和页面上同一天的样本取晚的,covers 是被它
+        为 {};标注读不出时只按账本)。said_samples 是他在对话里对整天下的、现在作数的判断(ledger.said_samples:
+        [{id, symbol, date, pattern, judgment, quote, at, covers}],和页面上同一天的样本取晚的,covers 是被它
         盖掉的页面样本编号;标注读不出时不和页面比),页面把它画成样本、标出来自对话。_bi 是悬停说明的两版 {en, zh}
         (path2_web/tip_text.py),原字段为 null 时也为 null。每次请求都重读文件。"""
         out = read_mappings(registry)
@@ -330,7 +330,7 @@ def build_router(*, registry, config_path, get_config, set_config,
                 read = None
         for m in out:
             m["verdicts"] = annotation_ledger.status_inputs(m["session"], read, m["pattern"])[1]
-            m["said_samples"] = (annotation_ledger.dialog_samples(m["session"], read, m["pattern"])
+            m["said_samples"] = (annotation_ledger.said_samples(m["session"], read, m["pattern"])
                                  if m["pattern"] is not None else [])
         return out
 

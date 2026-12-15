@@ -37,7 +37,7 @@ uv run python .claude/skills/annotation-round/scripts/ledger.py <P> <子命令> 
 
 ```bash
 uv run python .claude/skills/annotation-round/scripts/ledger.py <P> say <种类> <对象…> --value <值> --quote "<他的原话>" [--at <他说的时刻>]
-    # 种类是 days、sample 时另给凭据：--transcript <对话记录>（他说这句原话的那条消息在里面，点名了这几天）；他是在会话里答页面上那道题的，再加 --question <题号>（days 是问这一天的逐天题、sample 是贴着这一天的题；消息就不必写日子）
+    # 种类是 days、sample 时另给凭据：--transcript <对话记录>（他说这句原话的那条消息在里面，点名了这几天）；他是在会话里答页面上那道题的，再加 --question <题号>（days 是问这一天的逐天题、sample 是贴着这一天的该不该买题或 granularity 题；消息就不必写日子）
 ```
 
 | 他说的 | 种类与对象 | 值 |

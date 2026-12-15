@@ -101,7 +101,7 @@ import { useAtomPeekStore } from './atomPeek'
 import type { FeedbackReference } from '../annotate/model'
 import type { CutCheck, HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
-import { coveredIds } from '../annotate/saidSamples'
+import { coveredIds, saidOn } from '../annotate/saidSamples'
 import { useLineDraft } from './lineDraft'
 import { useViewStore } from './view'
 import { biJoin, type Bi } from '../i18n/tipText'
@@ -504,7 +504,7 @@ export const useFeedbackStore = defineStore('feedback', () => {
   const chartPosDays = computed(() => {
     const sym = view.symbol
     const c = sym && ann.state ? chartOf(ann.state, sym) : null
-    const said = view.saidSamples.filter(s => s.symbol === sym && s.pattern === ann.currentPattern)
+    const said = saidOn(view.saidSamples, sym, ann.currentPattern)
     const covered = coveredIds(said)
     const page = (c?.samples ?? []).filter(s => s.pattern === ann.currentPattern && s.judgment === 'pos' && !covered.has(s.id))
     return [...new Set([...page.map(s => s.date), ...said.filter(s => s.judgment === 'pos').map(s => s.date)])]

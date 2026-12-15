@@ -17,8 +17,8 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
                                              记一处的值。days、sample 要给依据(规则一,path2_web/annotation/ledger.py 模块
                                              说明):--transcript 他说这句话的对话记录(.jsonl,可给几个:在他自己打的字里
                                              逐字找含原话的那条消息,要点到这几天);他是在会话里答一道题的,再加 --question
-                                             那道题(days:问的就是这一天的逐天题;sample:贴着这只股票这一天的题;消息就
-                                             不必写日子);对不上就拒写(days 只能记成 skill 判的 judge)。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
+                                             那道题(days:问的就是这一天的逐天题;sample:贴着这只股票这一天的该不该买题
+                                             或粒度题;消息就不必写日子);对不上就拒写(days 只能记成 skill 判的 judge)。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
                                              几次;只在他的话里没有特征名、你判了挂哪时给,references/
                                              sentence-landing.md「挂哪个特征」;不给就沿用这一处原来挂的)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
                                              <node> <日期> / segment <反馈编号>[/<行号>] / counts <反馈编号> / escalation
@@ -98,7 +98,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--transcript", action="append", default=[],
                    help="days、sample 的依据:他说这句话的对话记录(.jsonl,可给几次;在他打的字里找含原话的消息,没给 --question 时要点到这几天)")
     p.add_argument("--question", help="days、sample 的依据:他在会话里答的那道题(题号 q-…;days 是问这一天的逐天题,sample 是"
-                                      "贴着这只股票这一天的题;另给 --transcript)")
+                                      "贴着这只股票这一天的该不该买题或粒度题;另给 --transcript)")
     p = sub.add_parser("unsay", help="拿掉一处的值")
     p.add_argument("kind")
     p.add_argument("target", nargs="+")
@@ -241,7 +241,7 @@ def _day_evidence(cfg, a):
 
 def _show(L, led, page, said=None) -> str:
     """show 的打印:账本现在的每一样,一行一样;他说的每一处和页面上的作答取晚的(L 是账本模块,led 是读出的账本,
-    page 是页面上各处的值;said 是现在作数的对话样本 {一处的键: 那一条}(L.dialog_samples),对整天的判断照它注明
+    page 是页面上各处的值;said 是现在作数的对话样本 {一处的键: 那一条}(L.said_samples),对整天的判断照它注明
     盖掉了页面上哪几张、或页面上的不比它早、现在以页面为准)。"""
     out = []
     if led.legacy:
@@ -306,7 +306,7 @@ def run(a, cfg: dict | None = None) -> str:
         except (OSError, ValueError) as e:
             read, page = None, {}
             print(f"(标注读不出,只按账本:{e})")
-        said = {s["id"]: s for s in L.dialog_samples(led.session, read, a.pattern)}
+        said = {s["id"]: s for s in L.said_samples(led.session, read, a.pattern)}
         return _show(L, led, page, said)
     if a.cmd == "snapshot":
         _round(a, a.round)

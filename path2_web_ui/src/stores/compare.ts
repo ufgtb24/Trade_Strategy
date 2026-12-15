@@ -92,7 +92,7 @@ export const useCompareStore = defineStore('compare', () => {
   }
 
   /** 这张图上当前 pattern 的对话样本(样本日在 K 线里的),与被它们盖掉的页面样本编号。 */
-  const said = computed<SaidSample[]>(() => saidOn(appLink.mapping, view.symbol, ann.currentPattern)
+  const said = computed<SaidSample[]>(() => saidOn(appLink.mapping?.said_samples, view.symbol, ann.currentPattern)
     .filter(s => dayIdx.value.has(s.date)))
   const covered = computed(() => coveredIds(said.value))
   /** 这张图上当前 pattern 的样本(样本日在 K 线里的、没被对话样本盖掉的),按样本日。 */
