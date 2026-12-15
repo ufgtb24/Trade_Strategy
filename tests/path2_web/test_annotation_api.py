@@ -51,8 +51,8 @@ def adir(tmp_path):
     return d
 
 
-def _client(snapshot, adir, machine="pc") -> TestClient:
-    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": machine}
+def _client(snapshot, adir, machine="pc", **extra) -> TestClient:
+    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": machine, **extra}
     return TestClient(create_app(config_override=cfg, outputs_root=str(adir.parent / "outputs"),
                                  use_thread_pool=True))
 
@@ -373,6 +373,8 @@ def test_feedback_status_three_states_tags_and_order(snapshot, adir, mapping_fil
     跑 app 的区间是全历史到训练段末日、label_horizon 20(与 compare 的图一致);基准 node 照 mapping 声明的交给取数。"""
     mapping_file("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n"
                             "session:\n"
+                            "  conditions:\n"      # f-pc-5 的 redefined 要他现在还说着不再作数(账本 counts 为 no)
+                            "  - {where: none, from: [f-pc-5], state: \"noted 2026-12-01 用户同意不再作数（f-pc-5）：「这条不算了」\"}\n"
                             "  tags: {f-pc-5: redefined, f-pc-3: for_tuning, f-pc-2: unhandled, f-pc-9: unhandled}\n"
                             "  verdicts:\n"
                             "    f-pc-7: {upheld: [2025-12-03, 2025-12-04], cleared: []}\n"
@@ -642,8 +644,9 @@ def test_changes_since_session_snapshot(snapshot, adir, mapping_file):
 
 
 def test_changes_fold_the_standardize_batch_into_one_item(snapshot, adir, mapping_file):
-    """定格之后写进的旧反馈标准化那一批(账本记的「旧反馈换成新写法」):归成一项排在最前,那一批的结构改动不逐条报;
-    之后新加的样本照常报。账本没记这一批时照常逐条报(对照)。"""
+    """定格之后写进的旧反馈标准化那一批(配置 standardized_batches 点名的标注批次):归成一项排在最前,那一批的结构改动
+    不逐条报;之后新加的样本照常报。配置没点名这一批时照常逐条报(对照);账本里记的那句不再算数;配置点名的批次不在
+    标注目录里(换了一份标注)时照常逐条报、不出错。"""
     from path2_web.annotation.ledger_legacy import standardize_sentence
     pc = {"annotation_dir": str(adir), "machine": "pc"}
     store.append_batch(pc, [_fb("f-pc-1", "AAA", "2025-12-08", "2025-12-08", target="point", note="放量太久",
@@ -656,15 +659,18 @@ def test_changes_fold_the_standardize_batch_into_one_item(snapshot, adir, mappin
                                      "base": store.read_annotations(pc)["revs"]["feedback"]["f-pc-1"], "value": v}])
     store.append_batch(pc, [_pos("s-pc-2", "2025-12-10")])
     row = '{where: none, from: [f-pc-1], state: "noted 2026-12-01 ' + standardize_sentence(batch[:-5], "t.json") + '"}'
-    client = _client(snapshot, adir)
-    mapping_file("bo_only", "pattern: p\nfeatures: {w-pc-1: bo}\n"
-                            f"session:\n  snapshot: {{seen: {{pc: 1}}, samples: []}}\n  conditions:\n    - {row}\n")
+    client = _client(snapshot, adir, standardized_batches=[{"batch": batch[:-5], "table": "t.json", "date": "2026-12-01"}])
+    mapping_file("bo_only", "pattern: p\nfeatures: {w-pc-1: bo}\nsession: {snapshot: {seen: {pc: 1}, samples: []}}\n")
     body = client.get("/annotations/changes", params={"pattern": "p"}).json()
     assert body["changes"][0] == {"kind": "standardize", "id": batch[:-5], "change": "standardized", "date": "2026-12-01",
                                   "table": "t.json", "records": ["f-pc-1"]}
     assert [(c["kind"], c["id"], c["change"]) for c in body["changes"][1:]] == [("sample", "s-pc-2", "added")]
-    mapping_file("bo_only", "pattern: p\nfeatures: {w-pc-1: bo}\nsession: {snapshot: {seen: {pc: 1}, samples: []}}\n")
-    body = client.get("/annotations/changes", params={"pattern": "p"}).json()
+    mapping_file("bo_only", "pattern: p\nfeatures: {w-pc-1: bo}\n"     # 只有账本记了那一句、配置没点名:不认
+                            f"session:\n  snapshot: {{seen: {{pc: 1}}, samples: []}}\n  conditions:\n    - {row}\n")
+    body = _client(snapshot, adir).get("/annotations/changes", params={"pattern": "p"}).json()
+    assert ("feedback", "f-pc-1", "atom_added") in [(c["kind"], c["id"], c["change"]) for c in body["changes"]]
+    gone = [{"batch": "pc-20990101T000000.000Z-99", "table": "t.json", "date": "2099-01-01"}]   # 点名的批次不在标注目录里
+    body = _client(snapshot, adir, standardized_batches=gone).get("/annotations/changes", params={"pattern": "p"}).json()
     assert ("feedback", "f-pc-1", "atom_added") in [(c["kind"], c["id"], c["change"]) for c in body["changes"]]
 
 

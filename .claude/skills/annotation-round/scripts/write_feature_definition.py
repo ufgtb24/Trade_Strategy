@@ -157,7 +157,7 @@ def run(a, cfg: dict | None = None) -> None:
             raise Refused(f"{why}：重新起草、摆一道新题，他点了「好」再写")
     _print_changes(old, new)
     try:
-        ledger = draft.ledger_rows(a.mapping)
+        ledger = draft.ledger_of(a.mapping)
     except draft.Refused as e:
         raise Refused("；".join(e.reasons)) from None
     transcripts = draft.transcripts_for(q, a.transcript)

@@ -1064,7 +1064,7 @@ def build_router(*, registry, config_path, get_config, set_config,
         seen = ms[0]["session"]["snapshot"]["seen"]
         try:
             # 定格之后写进的旧反馈标准化那一批:先换进定格时的标注,归成一项排在最前(annotation/standardized.py)
-            old, std = standardized.prior_state(cfg, ms[0]["session"], seen, None)
+            old, std = standardized.prior_state(cfg, seen, None)
             new = annotation_store.read_annotations(cfg)["state"]
         except (OSError, ValueError) as e:
             raise _annotation_failure(e) from None

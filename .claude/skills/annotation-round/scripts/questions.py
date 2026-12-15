@@ -179,7 +179,7 @@ def _place_draft(a, cfg: dict, rounds: Path, Q) -> int:
         transcripts = draft.transcripts_for(None, [Path(t).resolve() for t in a.transcript])
         problems = [f"「{p['name']}」：{why}" for p in parts
                     for why in draft.problems(p, r["state"], history=r["name_history"]["by_name"],
-                                              ledger=draft.ledger_rows(a.mapping), transcripts=transcripts)]
+                                              ledger=draft.ledger_of(a.mapping), transcripts=transcripts)]
         if problems:
             raise draft.Refused(problems)
     except (OSError, yaml.YAMLError) as e:

@@ -45,7 +45,7 @@ pattern 定义按行比:一段连着改的几行合成一处(old、new 各是那
 写一处之前:他点了「好」之后这个定义没再改过(stale)、这一处过规则二;同一道题里别的几处(已经带这道题的标记写进去的
 除外)也都还写得了——几处是他一起点的「好」,有一处写不了就一处都不写,免得定义里只进了他同意的一半。
 
-状态、对话记录、账本都由调用方给(questions.py 的命令和两个写定义脚本);只有 ledger_rows、session_transcripts、
+状态、对话记录、账本都由调用方给(questions.py 的命令和两个写定义脚本);只有 ledger_of、session_transcripts、
 transcripts_for 三个给命令行用的取法读文件。
 """
 from __future__ import annotations
@@ -336,9 +336,10 @@ def part_target(part: Mapping) -> Target:
     return Target(part["target"], part["name"], part.get("feature"))
 
 
-def ledger_rows(mapping_args: Sequence[str] = ()):
-    """按 pattern 名给账本条件行的函数(feature_write.LedgerRows,核「账本 …」出处用)。mapping_args 是几条
-    「<pattern>=<mapping 文件>」(试跑用);没给的 pattern 按注册表找写了它的 app 的 mapping。写法不对 → Refused。"""
+def ledger_of(mapping_args: Sequence[str] = ()):
+    """按 pattern 名给账本(mapping 会话段原样)的函数(feature_write.LedgerOf,核「账本 …」出处用:读成现在的值由
+    feature_write 做)。mapping_args 是几条「<pattern>=<mapping 文件>」(试跑用);没给的 pattern 按注册表找写了它的
+    app 的 mapping;没有 app 写它为 None。写法不对 → Refused。"""
     given = {}
     for arg in mapping_args:
         pattern, sep, path = arg.partition("=")
@@ -347,23 +348,23 @@ def ledger_rows(mapping_args: Sequence[str] = ()):
         given[pattern] = Path(path)
     registry = []
 
-    def conditions(raw) -> list:
-        return ((raw or {}).get("session") or {}).get("conditions") or []
+    def session(raw):
+        return (raw or {}).get("session") or {}
 
-    def rows(pattern: str):
+    def of(pattern: str):
         if pattern in given:
             try:
                 raw = yaml.safe_load(given[pattern].read_text(encoding="utf-8")) or {}
             except yaml.YAMLError as e:
                 raise ValueError(f"{given[pattern]} 读不出：{type(e).__name__}") from e
-            return conditions(raw)
+            return session(raw)
         from path2_web.annotation.revision import _find_mapping
         from path2_web.discovery import PatternRegistry
         if not registry:
             registry.append(PatternRegistry())
         found = _find_mapping(pattern, registry[0])
-        return None if found is None else conditions(found[0])
-    return rows
+        return None if found is None else session(found[0])
+    return of
 
 
 def session_transcripts() -> list[Path]:

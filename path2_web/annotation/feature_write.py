@@ -31,8 +31,9 @@ scripts/write_feature_definition.py 是它的命令行外壳。
     r-pc-30「…」                      这条回答记录他附的那句(note;选择题的选项原文是会话写的,不算)
     对话 2026-12-14「…」              对话记录里他打的字(verbatim.check_quote 的尺度),日期是他说这话的那天(本机
                                      日期),不是记下它的那天:逐字找到了、却不是那天说的,也算找不到
-    账本 new_step 2026-11-22「…」     这个 pattern 的会话账本里,这一天记下的固定句里的用户原话(ledger.decisions 认出的
-                                     quote;理由、改法这些会话自己写的字不算)
+    账本 new_step 2026-11-22「…」     这个 pattern 的会话账本里他这一天说的原话(现在的值:一处的值、待办的原话,
+                                     旧账本另加待迁移那一组里他的原话;ledger.user_quotes。理由、改法这些会话自己写的
+                                     字、被换掉的旧话都不算)
     旧定义「…」                       这个特征现在存着的定义(写之前那一版)。旧写法在整段原文里找;四段写法
                                      在各条的措辞里找,出处、会话加两种行和「会话加」标出的字不算
 所指处认不出、原话是空的,都算找不到。对话记录由调用方给(transcripts);只在写入当时核(cc 会定期清理旧的对话
@@ -54,7 +55,6 @@ from typing import Callable, Mapping, Optional, Sequence
 from path2_web.annotation import verbatim
 from path2_web.annotation.feature_definition import (
     SESSION_ADDED, Definition, Example, _parts_by_key, diff_definitions, parse_definition)
-from path2_web.annotation.ledger_legacy import decisions
 from path2_web.annotation.mentions import renamed_back
 from path2_web.annotation.store import text_marks
 from path2_web.config import MACHINE_PATTERN
@@ -74,8 +74,7 @@ _CONVERSATION_LOC = re.compile(CONVERSATION_WORD + r"\s+(\d{4}-\d{2}-\d{2})")
 _FEATURE_KEYS = {"id", "name", "definition"}
 _CARRIED_KEYS = ("auto_match", "definition_exits")      # 改定义时原样带着、会话不改的键(用户在页面上定的)
 
-# ledger(pattern) → 这个 pattern 的账本条件行 [{where, from, state}];没有哪个 app 的账本写这个 pattern → None
-LedgerRows = Callable[[str], Optional[list]]
+LedgerOf = Callable[[str], Optional[Mapping]]   # pattern 名 → 写了它的 app 的 mapping 会话段原样(没有 app 为 None)
 
 
 @dataclass(frozen=True)
@@ -218,16 +217,17 @@ def _conversation_problems(head: str, src: Source, transcripts: Sequence[Path]) 
     return out
 
 
-def _ledger_quotes(rows: list, date: str) -> list[str]:
-    """账本条件行里,这一天记下的固定句里的用户原话。"""
-    return [d.quote for r in rows for d in decisions(r.get("state")) if d.date == date and d.quote]
+def _ledger_quotes(session, date: str) -> list[str]:
+    """账本(会话段原样,两种格式都行)里他这一天说的原话(ledger.user_quotes);读不出 → ValueError。"""
+    from path2_web.annotation import ledger as L
+    return L.user_quotes(L.read_session(session), date)
 
 
 _RECORD_WORD = {FEEDBACK: "反馈", SAMPLE: "样本", REPLY: "回答记录"}
 
 
 def _quote_problems(part: str, raw: str, src: Optional[Source], *, records: dict, old_text: Optional[str],
-                    ledger: Optional[LedgerRows], features: list, history: Optional[Mapping],
+                    ledger: Optional[LedgerOf], features: list, history: Optional[Mapping],
                     transcripts: Sequence[Path]) -> list[str]:
     """一条新挂的出处在所指处找不找得到;找得到为 []。"""
     head = f"{part} 的出处「{raw}」"
@@ -248,12 +248,12 @@ def _quote_problems(part: str, raw: str, src: Optional[Source], *, records: dict
         if ledger is None:
             return [f"{head}：没给账本,核不了{LEDGER_WORD}出处"]
         try:
-            rows = ledger(src.pattern)
+            session = ledger(src.pattern)
+            texts = None if session is None else _ledger_quotes(session, src.date)
         except (LookupError, ValueError, OSError) as e:
             return [f"{head}：读不出 pattern {src.pattern} 的账本（{e}）"]
-        if rows is None:
+        if texts is None:
             return [f"{head}：没有哪个 app 的账本写了 pattern {src.pattern}"]
-        texts = _ledger_quotes(rows, src.date)
         if not texts:
             return [f"{head}：{src.pattern} 的账本里没有 {src.date} 这一天记下的用户原话"]
         where = f"账本 {src.pattern} {src.date} 记下的用户原话"
@@ -345,11 +345,11 @@ def _notices(old: Definition, new: Definition) -> list[str]:
     return []
 
 
-def check_definition(new_text: str, old_text: Optional[str], state: Mapping, ledger: Optional[LedgerRows],
+def check_definition(new_text: str, old_text: Optional[str], state: Mapping, ledger: Optional[LedgerOf],
                      history: Optional[Mapping] = None, transcripts: Sequence[Path] = ()) -> Report:
     """写之前的全部核对(见模块说明)。old_text 是这个特征现在存着的定义(新建的为 None);state 是 read_annotations
     的 state,history 是同一次读出的名字历史(name_history.by_name;不给就不认改过名的引用);ledger 按 pattern 名给
-    账本条件行;transcripts 是核对话出处用的对话记录。"""
+    写了它的 app 的会话段原样(LedgerOf);transcripts 是核对话出处用的对话记录。"""
     new, old = parse_definition(new_text), parse_definition(old_text)
     rep = Report(format=_format_problems(new), notices=_notices(old, new))
     if not new.structured:
@@ -367,7 +367,7 @@ def check_definition(new_text: str, old_text: Optional[str], state: Mapping, led
     return rep
 
 
-def source_problems(part: str, raw: str, state: Mapping, *, old_text: Optional[str], ledger: Optional[LedgerRows],
+def source_problems(part: str, raw: str, state: Mapping, *, old_text: Optional[str], ledger: Optional[LedgerOf],
                     history: Optional[Mapping], transcripts: Sequence[Path]) -> list[str]:
     """一条出处(「出处：」后面的字 raw)在所指处逐字找不找得到:找得到为 [],否则每个问题一句(以 part 打头说是哪一条
     的)。pattern 定义的起草题也用它核出处(draft.py)。"""
