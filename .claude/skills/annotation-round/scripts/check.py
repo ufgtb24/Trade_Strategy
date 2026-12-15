@@ -30,7 +30,8 @@
                       交还前的检查(第 4 步末尾,判法与口径全在 path2_web/annotation/backlog.py 的模块说明):用现在的
                       app 重跑一遍;先结束这一版不再买那天的逐天题;再核每道提过的题都有着落、点了「先放着」的进了
                       待办、每条还在买的反馈有去处、连着两轮改了还在买的有升级题、挡掉他正样本的有相撞题、没答的题
-                      牵涉的那一处没改、上一轮挪出去回来的那一处有着落;打印要做的(题举的图变了、到期的待办)和交还那几句里归它的数。全过、给了
+                      牵涉的那一处没改、上一轮挪出去回来的那一处有着落;打印要做的(题举的图变了、到期的待办)和交还那几句里归它的数
+                      (连同 skill 判的逐天分方向的天数,同 days.py count)。全过、给了
                       --text 时把交还那几句存成 <R 去掉 .json>.handback.md(已存过的不覆盖)
     factcheck-stamp <R> N...
                       打印清单第 N 条的事实核对节首标记 <!-- @factcheck N <摘要值> -->(只读;核对员每核一条先跑它;
@@ -139,6 +140,11 @@ def _print_handback(out) -> int:
             f"{c['where']}（{'新加 ' + str(c['value']) if c['was'] is None else str(c['was']) + ' → ' + str(c['value'])}）"
             for c in caps) or "没有"))
         print(f"- 这一轮挪出去 {n['moved_out']} 处")
+        from path2_web.annotation import skill_days
+        rows = n.get("skill_days") or []
+        print("- skill 判的逐天（这一版还在买、他没亲口改过的）：" + ("没有" if not rows else ""))
+        for line in skill_days.count_lines(rows, lambda fid: fid):
+            print(f"  {line}")
     if out.saved is not None:
         print(f"交还那几句存到了 {out.saved}")
     if not out.ok:

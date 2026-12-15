@@ -82,7 +82,8 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 
 交还那几句里归这里的数(numbers):还剩几道题没答、其中牵涉几条反馈(几处等答了再改);这一版不再买、题自然没了的
 几天;这一轮做了哪几条待办(开轮时在、现在没了的);会话定的数值上限新加或改了的(条件带门槛、门槛不是由样本定的、
-不读定义里的句子:skill 自己定的数,spec §4.7);这一轮挪出去几处。检查全过、给了交还那几句时,存成
+不读定义里的句子:skill 自己定的数,spec §4.7);这一轮挪出去几处;skill 判的逐天分方向的天数与哪几天(path2_web/
+annotation/skill_days.py 的 count:这一版还在买、他没亲口改过的,分还带 / 不带,这一轮判的、他改过判的另标)。检查全过、给了交还那几句时,存成
 <R 去掉 .json>.handback.md(已存过的不覆盖:交还之后发现说错了,在下一条消息里更正)。
 
 开轮的积压数(opening;spec §4.5、§4.6、D9、D10)
@@ -125,7 +126,7 @@ from typing import Callable, Mapping, Optional, Sequence
 from path2_web import mapping as mapping_mod
 from path2_web.annotation import internal_words
 from path2_web.annotation import ledger as L
-from path2_web.annotation import match, store, tool_bugs, verbatim
+from path2_web.annotation import match, skill_days, store, tool_bugs, verbatim
 from path2_web.annotation import move_out as MO
 from path2_web.annotation import questions as Q
 from path2_web.annotation import remarks as RA
@@ -362,7 +363,15 @@ class Facts:
         return L.user_verdicts(self.values)
 
     def answer(self, qid: str) -> Optional[L.Value]:
-        return self.values.get(f"answer {qid}")
+        """这道题现在的作答:页面上的,或会话在对话里替他记下的 answer <题号>。逐天题另认他对那一天说的(days <反馈>
+        <日期>:页面上答的、改判的,对话里记下的):他亲口判过那一天,这道题就答过了。"""
+        v = self.values.get(f"answer {qid}")
+        if v is not None:
+            return v
+        q = next((x for x in self.every_question if x["id"] == qid), None)
+        if q is not None and q["type"] in Q.DAY_TYPES:
+            return self.values.get(f"days {q['feedback']} {q['date']}")
+        return None
 
     @property
     def every_question(self) -> list:
@@ -841,7 +850,8 @@ def _numbers(f: Facts, live: Sequence[Mapping], closed: Sequence) -> dict:
     return {"unanswered": len(live), "waiting_feedback": waiting,
             "unbought_days": [{"question": qid, "symbol": s, "date": d} for qid, s, d in closed],
             "todos_done": done, "caps": session_caps(f.before, f.ledger),
-            "moved_out": len(MO.places_moved(f.bugs, f.pattern, f.stem))}
+            "moved_out": len(MO.places_moved(f.bugs, f.pattern, f.stem)),
+            "skill_days": skill_days.count(f, since=f.rounds[-1].backlog.get("at"))}
 
 
 def session_caps(before: Optional[L.Ledger], after: L.Ledger) -> list[dict]:
