@@ -152,8 +152,8 @@ def test_reading_against_his_own_marked_days_becomes_a_question(day, fact_over, 
 
 
 def test_days_agreeing_with_his_marks_do_not_ask():
-    """判下的日子和他标的不冲突(判不带、落在他反馈那段外,或落在那段里而他说过这天不算;判带着、那天他没放正样本):
-    照常写。"""
+    """判下的日子和他标的不冲突(判不带、落在他反馈那段外,或落在那段里而他说过这天不算、这条不再作数;判带着、那天他
+    没放正样本):照常写。"""
     dec = RA.decide(_draft(read="另一种读法", days=[{"symbol": "AAPL", "date": "2024-03-20", "value": "cleared",
                                                      "feedback": "f-pc-1"},
                                                     {"symbol": "AAPL", "date": "2024-03-08", "value": "upheld"}]),
@@ -164,6 +164,7 @@ def test_days_agreeing_with_his_marks_do_not_ask():
         x = {"symbol": "AAPL", "date": "2024-03-10", "value": "cleared", **({"feedback": fid} if fid else {})}
         assert RA.decide(_draft(read="另一种读法", days=[x]), said).outcome == RA.WRITE
         assert RA.decide(_draft(read="另一种读法", days=[x]), _facts()).outcome == RA.ASK
+        assert RA.decide(_draft(read="另一种读法", days=[x]), _facts(retired=frozenset({"f-pc-1"}))).outcome == RA.WRITE
 
 
 def _note(nid, **over):
@@ -338,7 +339,8 @@ def test_wrong_goes_only_with_a_remark_number(tmp_path, question, value):
 # ---------------------------------------------------------------- 从标注、账本、轮次目录读出
 
 def test_facts_reads_his_marks_ledger_and_answers(tmp_path):
-    """facts():他的反馈(picked、答「不是」的)、样本、盲看标记、题与作答、他说过的逐天、账本里的条件与读法、贴着的说明。"""
+    """facts():他的反馈(picked、答「不是」的)、样本、盲看标记、题与作答、他说过的逐天、账本里的条件与读法、贴着的说明、
+    他说过不再作数的反馈。"""
     adir = tmp_path / "annotations"
     adir.mkdir()
     cfg = {"annotation_dir": str(adir), "machine": "pc"}
@@ -356,13 +358,15 @@ def test_facts_reads_his_marks_ledger_and_answers(tmp_path):
                           "by_session": {"readings": {"f-pc-1/1": {"mark": "123456", "text": OPT_A,
                                                                    "at": "2026-12-14T09:00:00Z"}}},
                           "user": {"places": {"days f-pc-1 2024-04-01": {"value": "upheld", "quote": "还算",
-                                                                         "at": "2026-12-14T09:00:00Z"}}}})
+                                                                         "at": "2026-12-14T09:00:00Z"},
+                                              "counts f-pc-1": {"value": "no", "quote": "这条不算了",
+                                                                "at": "2026-12-14T09:30:00Z"}}}})
     f = RA.facts(store.read_annotations(cfg), led, rounds, P, ("new_plat",))
     assert list(f.feedback) == ["f-pc-1"] and f.feedback["f-pc-1"]["symbol"] == "AAPL"
     assert list(f.samples) == ["s-pc-2"] and f.blind == []
     assert f.answers[q["id"]].option_text == OPT_A
     assert f.said_days == {("f-pc-1", "2024-04-01"): "upheld"}
-    assert list(f.readings) == ["f-pc-1/1"] and f.node_names == ("new_plat",)
+    assert list(f.readings) == ["f-pc-1/1"] and f.node_names == ("new_plat",) and f.retired == {"f-pc-1"}
     d = {"round": R, "kind": "read_as", "question": q["id"], "read": OPT_A, "change": "照改",
          "readings": ["f-pc-1/1"]}
     assert RA.decide(d, f, recorded=True).outcome == RA.SKIP

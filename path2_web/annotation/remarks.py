@@ -14,7 +14,7 @@
 - **写**(write):其余的都写。碰到别的股票、别的反馈、别的条件的出处、定义,或推出一条通用的读法,都算多推了一步。
 - **问**(ask):两种情况不写成说明、改成题,这一处这一轮不改(防本该问他的写成一句说明、他没看到就生效了):
   · 新读法和他自己标过的日子对不上(days 里的一天和他放的样本、他答的「该不该买」、盲看标记、他标的反馈那段(他说过
-    这天不算的除外)、他说过的这天还算 / 不算相反);
+    这天不算、或这条反馈不再作数的除外)、他说过的这天还算 / 不算相反);
   · 同一条反馈上两句处理互相打架(同一轮里碰到同一条反馈的另一句「读成 X」,指着同一行读法而读成别的,读的不一样却
     改了同一条条件,或把同一天判成相反;脚本分不出两句话的意思,只认得出这几种)。
   判成「问」的,写的命令拒写并列出对不上的地方,会话照它摆一道题;没有放行开关。
@@ -156,7 +156,8 @@ class Facts:
     - said_days:他说过的逐天 {(反馈编号, 日期): upheld / cleared}(账本里他说的与页面上的取晚的);
     - conditions、readings:账本 by_session 里的条件与读法;
     - remarks:同一个 pattern 还贴着的说明;
-    - node_names:这个 pattern 的 app 的 node 名(查内部词时放过,pattern 名也放过)。"""
+    - node_names:这个 pattern 的 app 的 node 名(查内部词时放过,pattern 名也放过);
+    - retired:他说过不再作数的反馈(账本 counts <反馈编号> 现在是 no):那段里的日子不再算他标过的。"""
     pattern: str
     feedback: dict = field(default_factory=dict)
     samples: dict = field(default_factory=dict)
@@ -168,6 +169,7 @@ class Facts:
     readings: dict = field(default_factory=dict)
     remarks: list = field(default_factory=list)
     node_names: tuple = ()
+    retired: frozenset = frozenset()
 
 
 # ---------------------------------------------------------------- 位置与读
@@ -383,7 +385,8 @@ def facts(read_result: Mapping, ledger, rounds_dir: Path, pattern: str, node_nam
     return Facts(pattern=pattern, feedback=fb, samples=samples, blind=blind, questions={q["id"]: q for q in every},
                  answers=ans, said_days=said, conditions=dict(bs.get("conditions") or {}),
                  readings=dict(bs.get("readings") or {}), remarks=read(rounds_dir, pattern).remarks,
-                 node_names=tuple(node_names))
+                 node_names=tuple(node_names),
+                 retired=frozenset(i for i in fb if getattr(values.get(f"counts {i}"), "value", None) == "no"))
 
 
 # ---------------------------------------------------------------- 判法(只判「读成 X」)
@@ -546,7 +549,7 @@ def day_conflicts(d: Mapping, f: Facts) -> list[str]:
             out.append(f"{at}：读成不带 {fid} 的毛病，他说过这天还算")
         for i in ([fid] if fid else sorted(f.feedback)):
             fb = f.feedback[i]
-            if f.said_days.get((i, day)) == CLEARED:       # 他说过这天不算这条的错:读成不带它的毛病正对得上
+            if f.said_days.get((i, day)) == CLEARED or i in f.retired:   # 他说过这天不算、这条不再作数:对得上
                 continue
             if fb["symbol"] == sym and fb["start"] <= day <= fb["end"]:
                 out.append(f"{at}：读成不带毛病，这天落在他标的反馈 {i} 那段里")
