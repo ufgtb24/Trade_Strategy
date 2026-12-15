@@ -196,6 +196,34 @@ def test_choice_question_answers_are_option_keys(mp, tmp_path):
     assert (cur.value, cur.source) == ("a", "ledger")
 
 
+def test_answers_said_in_chat_count_as_answered(mp, tmp_path, old):
+    """对话里答过的题算答过(answer_of 一个判法):answer <题号>;逐天题另认他在对话里对那一天说的 days。chat_answers
+    只看账本;question_answers 和页面上的取晚的。会话段读不了 → chat_answers 为空、question_answers 只看页面;旧格式
+    账本照读。"""
+    qs = [{"pattern": "new_step", "id": "q-pc-1", "type": "buy"},
+          {"pattern": "new_step", "id": "q-pc-2", "type": "reading"},
+          {"pattern": "new_step", "id": "q-pc-3", "type": "day", "feedback": "f-pc-2", "date": "2025-05-08"},
+          {"pattern": "new_step", "id": "q-pc-4", "type": "day", "feedback": "f-pc-2", "date": "2025-05-09"}]
+    L.say(mp, ["answer q-pc-2"], "b", "按横盘读", at=T1, question_types={"q-pc-2": "reading"})
+    L.say(mp, ["days f-pc-2 2025-05-08"], "cleared", "这天不算", at=T1, evidence=_ev("这天不算", "days f-pc-2 2025-05-08"))
+    chat = L.chat_answers(_sess(mp), qs)
+    assert {k[1]: (v.value, v.source, v.quote) for k, v in chat.items()} == {
+        "q-pc-2": ("b", "ledger", "按横盘读"), "q-pc-3": ("cleared", "ledger", "这天不算")}
+    assert L.answer_of(L.now(_sess(mp)), {"id": "q-pc-2"}).value == "b"          # 不知题型:只认 answer
+    page = _page(tmp_path, [([_reply("r-pc-9", "q-pc-2", "choice", option="a", note="改主意")], T2)])
+    read = store.read_annotations({"annotation_dir": str(tmp_path / "annotations"), "machine": "pc"})
+    both = L.question_answers(_sess(mp), read, "new_step", qs)
+    assert set(k[1] for k in both) == {"q-pc-2", "q-pc-3"}
+    assert (both[("new_step", "q-pc-2")].value, both[("new_step", "q-pc-2")].source) == ("a", "page")   # 页面的更晚
+    assert page["answer q-pc-2"].value == "a"
+    bad = {"format": 99}
+    assert L.chat_answers(bad, qs) == {}
+    assert set(k[1] for k in L.question_answers(bad, read, "new_step", qs)) == {"q-pc-2"}
+    assert set(k[1] for k in L.question_answers(None, read, "new_step", qs)) == {"q-pc-2"}
+    legacy = L.chat_answers(_sess(old), qs)          # 旧格式:逐天判断转成 days,问那两天的逐天题算答过
+    assert {k[1]: v.value for k, v in legacy.items()} == {"q-pc-3": "cleared", "q-pc-4": "cleared"}
+
+
 # ───────────────────────── skill 判的与他说的 ─────────────────────────
 
 def test_user_day_replaces_the_skill_day_and_skill_does_not_judge_a_said_day(mp):

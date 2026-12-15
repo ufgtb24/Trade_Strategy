@@ -832,6 +832,55 @@ def now(session: Mapping, page: Optional[Mapping] = None) -> dict:
     return out
 
 
+def answer_of(values: Mapping, q: Mapping) -> Optional[Value]:
+    """一道题现在的作答(spec §4.2「他答了」):values 是 now() 的结果(或只有账本一边的值),q 是 questions.read 读出的
+    一道题(至少有 id)。认 `answer <题号>`(页面上的作答,或会话在对话里替他记下的回答);逐天题另认 `days <反馈编号>
+    <日期>`——他对题问的那一天说过还算 / 不算(页面上答的、改判的,对话里记下的),这道题就答过了。没答为 None。
+    交还前的检查(backlog)、列没答的题与读回已答的题(会话侧 questions.py)、页面答题那一块(GET /questions 的
+    chat_answers)都照这一个判法。"""
+    v = values.get(f"answer {q['id']}")
+    if v is not None:
+        return v
+    from path2_web.annotation.questions import DAY_TYPES
+    if q.get("type") in DAY_TYPES:
+        return values.get(f"days {q['feedback']} {q['date']}")
+    return None
+
+
+def chat_answers(session, questions: Sequence[Mapping]) -> dict:
+    """会话在对话里替他记下的、对到题上的作答 {(pattern, 题号): Value}(只看账本这一边,对法同 answer_of):页面答题
+    那一块用它把对话里答过的题收起。session 是 mapping 会话段原样(两种格式都行);读不了(写坏了、format 不认识)
+    → {}。questions 只给这个账本所属 pattern 的题。"""
+    try:
+        led = read_session(session)
+    except LedgerError:
+        return {}
+    values = _ledger_values(led.session)
+    out = {}
+    for q in questions:
+        v = answer_of(values, q)
+        if v is not None:
+            out[(q["pattern"], q["id"])] = v
+    return out
+
+
+def question_answers(session, read_result: Optional[Mapping], pattern: str, questions: Sequence[Mapping]) -> dict:
+    """每道题现在的作答 {(pattern, 题号): Value}:页面上的(page_values)与账本里他在对话里说的取晚的(now),对法同
+    answer_of。session 是 mapping 会话段原样(两种格式都行;为 None、读不了 → 只看页面);read_result 为 None → 只看
+    账本。questions 只给 pattern 的题。"""
+    try:
+        led_session = read_session(session).session
+    except LedgerError:
+        led_session = {}
+    values = now(led_session, page_values(read_result, pattern) if read_result is not None else {})
+    out = {}
+    for q in questions:
+        v = answer_of(values, q)
+        if v is not None:
+            out[(q["pattern"], q["id"])] = v
+    return out
+
+
 def user_verdicts(values: Mapping) -> dict:
     """反馈状态要的逐天判断 {反馈编号: {upheld: [日期], cleared: [日期]}}(只有他说的;skill 判的不进):values 是
     now() 的结果。日期升序。"""

@@ -90,6 +90,9 @@ def _parser() -> argparse.ArgumentParser:
         p = sub.add_parser(name, parents=[common], help=help_)
         p.add_argument("pattern")
         p.add_argument("--json", action="store_true", help="打印成 JSON")
+        p.add_argument("--mapping", action="append", default=[], metavar="PATTERN=FILE",
+                       help="直接给这个 pattern 的 mapping 文件(试跑用;缺省按注册表找写了它的 app 的 mapping):"
+                            "账本里会话在对话里替他记下的作答算答过")
     return ap
 
 
@@ -146,7 +149,7 @@ def _show_answer(q: dict, a) -> str:
         out += f"（{_SCOPE[a.scope]} {a.start}～{a.end}" + ("，不是题里说的毛病、是别的" if a.other else "") + "）"
     if a.note:
         out += f"  附话「{a.note}」"
-    out += f"  {a.at} {a.machine}  记录 {a.record}"
+    out += (f"  {a.at}  对话里说的（账本）" if a.kind == "chat" else f"  {a.at} {a.machine}  记录 {a.record}")
     if a.also:
         out += f"  另有 {', '.join(a.also)}（两台机器各答了一次，取晚的）"
     return out
@@ -315,10 +318,25 @@ def main(argv=None) -> int:
     reading = Q.read(rounds, a.pattern)
     if a.annotation_dir is not None:
         cfg = with_annotation_dir(cfg, a.annotation_dir)
+    from path2_web.annotation import draft
+    from path2_web.annotation import ledger as L
     from path2_web.annotation.store import read_annotations
-    answered = Q.answers(read_annotations(cfg), reading.questions)
+    read = read_annotations(cfg)
+    try:
+        session = draft.ledger_of(a.mapping)(a.pattern)
+    except (draft.Refused, LookupError, ValueError, OSError) as e:
+        print(f"读不出 {a.pattern} 的账本（{e}）：只按页面上的作答算", file=sys.stderr)
+        session = None
+    page = Q.answers(read, reading.questions)
+    mine = [q for q in reading.questions if q["pattern"] == a.pattern]
+    # 页面上的作答与会话在对话里替他记下的(账本)取晚的,逐天题另认他对那一天说的(ledger.answer_of)
+    answered = {}
+    for key, v in L.question_answers(session, read, a.pattern, mine).items():
+        q = next(x for x in mine if (x["pattern"], x["id"]) == key)
+        answered[key] = (page[key] if v.source == "page" and v.place == f"answer {q['id']}" and key in page
+                         else Q.answer_from_value(q, v))
     if a.cmd == "open":
-        rows = Q.unanswered(reading.questions, answered)
+        rows = Q.unanswered(mine, answered)
         if a.json:
             print(json.dumps(rows, ensure_ascii=False, indent=1))
         else:
@@ -326,8 +344,7 @@ def main(argv=None) -> int:
             for q in rows:
                 print("  " + _show(q))
     else:
-        rows = [(q, answered[(q["pattern"], q["id"])]) for q in reading.questions
-                if (q["pattern"], q["id"]) in answered]
+        rows = [(q, answered[(q["pattern"], q["id"])]) for q in mine if (q["pattern"], q["id"]) in answered]
         if a.json:
             print(json.dumps([{"question": q, "answer": x.to_dict()} for q, x in rows], ensure_ascii=False, indent=1))
         else:

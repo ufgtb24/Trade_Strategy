@@ -7,7 +7,7 @@
 - 追加先校验,违反因果时回 400 并附原因,一个文件都不写;通过就新写一个文件、返回新的读结果;
 - 数据墙:两个路由都不读行情(读行情的函数一调就让测试失败),返回里形如 YYYY-MM-DD 的日期都不晚于
   2025-12-31;送来晚于训练段末日的日期被拒绝。批次文件名里的时间戳是保存时刻,不是行情日期,格式也不同;
-- 题:GET /questions 只读投影轮次目录里的题(文件末尾一节);题带出的作答里答「不是」的照常进反馈状态,答「是」的不进。
+- 题:GET /questions 只读投影轮次目录里的题,另带账本里对话中答过的题(文件末尾一节);题带出的作答里答「不是」的照常进反馈状态,答「是」的不进。
 """
 from __future__ import annotations
 
@@ -768,7 +768,7 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     rounds = tmp_path / "rounds"
     cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
     client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
-    assert client.get("/questions").json() == {"questions": [], "problems": [], "problems_bi": []}
+    assert client.get("/questions").json() == {"questions": [], "chat_answers": [], "problems": [], "problems_bi": []}
     b = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": True, "rank": 2}, machine="pc")
     a = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False, "about": "放量够不够"},
                 machine="pc")
@@ -780,6 +780,26 @@ def test_questions_route_projects_question_files(snapshot, adir, tmp_path):
     assert zh == pair["zh"] and zh.startswith("p/questions/2026-12-14-q-pc-9.json：读不出")
     assert pair["en"].startswith("p/questions/2026-12-14-q-pc-9.json: 读不出")
     assert sorted(p.name for p in (rounds / "p" / "questions").iterdir()) == before
+
+
+def test_questions_route_lists_answers_said_in_chat(snapshot, adir, tmp_path, mapping_file):
+    """GET /questions 另带 chat_answers:写了这个 pattern 的 app 的账本里,会话在对话里替他记下的作答(answer <题号>),
+    页面拿它把这几道当答过;账本写坏了为空,题照常列。"""
+    rounds = tmp_path / "rounds"
+    cfg = {**data_cfg(snapshot), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
+    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
+    a = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-03", "unannotated": False}, machine="pc")
+    b = placed(rounds, "p", {"symbol": "AAA", "date": "2025-12-04", "unannotated": False}, machine="pc")
+    head = "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\n"
+    mapping_file("bo_only", head + "session:\n  format: 2\n  user:\n    places:\n"
+                 f"      answer {b['id']}: {{value: 'no', quote: 这天不该买, at: '2026-12-14T10:00:00Z'}}\n")
+    body = client.get("/questions").json()
+    assert [q["id"] for q in body["questions"]] == [a["id"], b["id"]]
+    assert body["chat_answers"] == [{"pattern": "p", "question": b["id"], "value": "no",
+                                     "at": "2026-12-14T10:00:00Z", "quote": "这天不该买"}]
+    mapping_file("bo_only", head + "session: {format: 99}\n")
+    body = client.get("/questions").json()
+    assert body["chat_answers"] == [] and len(body["questions"]) == 2
 
 
 def test_feedback_status_includes_asked_no_but_not_asked_yes(snapshot, adir, mapping_file, fake_app):

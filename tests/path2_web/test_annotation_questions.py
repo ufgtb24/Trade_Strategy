@@ -10,7 +10,8 @@
   与机器名;两台机器各答一次的取时刻晚的、另一条列在 also;没作答的题就是还摆着的;
 - 选择题(票 06):每种来源都摆得出、字段相同,可带图可不带;两三个不重复的选项、推荐必有且是其中一个、图要么带全
   要么不带、没有「该不该买」专有的字段;点了一个选项读回成 choice、带选项键与题里那个选项的原文;
-- 会话侧命令:摆两种题、列没答的、读回作答;每种题型都有中文名。
+- 会话侧命令:摆两种题、列没答的、读回作答(会话在对话里替他记下的作答也算答过,和页面上的取晚的);每种题型都有
+  中文名。
 """
 from __future__ import annotations
 
@@ -292,6 +293,44 @@ def test_cli_choice_questions(tmp_path, capsys):
         in capsys.readouterr().out
     assert cli.main(["open", "new_step", "--json", *base]) == 0
     assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-2"]
+
+
+def test_cli_open_and_answers_count_answers_said_in_chat(tmp_path, capsys):
+    """会话在对话里替他记下的作答(账本 answer <题号>)算答过:open 不再列,answers 读回(选择题带选项原文、他的原话、
+    标「对话里说的」);页面上后来又答了同一道,读回取页面的(取晚的);账本写坏了只按页面上的作答算。"""
+    from path2_web.annotation import ledger as L
+    from path2_web.config import load_config, machine_name
+    cli, me = _cli(), machine_name(load_config())
+    rounds, adir = tmp_path / "rounds", tmp_path / "annotations"
+    adir.mkdir()
+    mp = tmp_path / "mapping.yaml"
+    mp.write_text("pattern: new_step\nreference: step\n", encoding="utf-8")
+    base = ["--rounds-dir", str(rounds), "--annotation-dir", str(adir)]
+    led = ["--mapping", f"new_step={mp}"]
+    choice = ["--topic", "前高按哪段看", "--text", "前高按哪段看？", "--option", "按阶跃冲高时看", "--option", "按横盘里看"]
+    assert cli_place(cli.main, ["place", "new_step", "--symbol", "AAPL", "--date", "2024-03-08", *base[:2]],
+                     rounds, tmp_path) == 0
+    assert cli_place(cli.main, ["place", "new_step", "--type", "reading", *choice, "--recommendation", "a", *base[:2]],
+                     rounds, tmp_path) == 0
+    capsys.readouterr()
+    L.say(mp, [f"answer q-{me}-2"], "b", "按横盘读吧", at="2026-12-14T10:00:00Z",
+          question_types={f"q-{me}-2": "reading"})
+    assert cli.main(["open", "new_step", "--json", *base, *led]) == 0
+    assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1"]
+    assert cli.main(["answers", "new_step", *base, *led]) == 0
+    assert f"q-{me}-2  读法  不带图  → 选了 b「按横盘里看」  附话「按横盘读吧」  2026-12-14T10:00:00Z  对话里说的（账本）" \
+        in capsys.readouterr().out
+    assert cli.main(["answers", "new_step", "--json", *base, *led]) == 0
+    (row,) = json.loads(capsys.readouterr().out)
+    assert row["answer"]["kind"] == "chat" and row["answer"]["option_text"] == "按横盘里看"
+    store.append_batch({"annotation_dir": str(adir), "machine": "pc"},
+                       [_reply("r-pc-1", f"q-{me}-2", "choice", option="a", note="还是冲高")], now=_at(10, 5, 9))
+    assert cli.main(["answers", "new_step", *base, *led]) == 0
+    assert f"q-{me}-2  读法  不带图  → 选了 a「按阶跃冲高时看」  附话「还是冲高」  2026-12-14T10:05:09Z pc  记录 r-pc-1" \
+        in capsys.readouterr().out
+    mp.write_text("pattern: new_step\nreference: step\nsession: {format: 99}\n", encoding="utf-8")
+    assert cli.main(["open", "new_step", "--json", *base, *led]) == 0
+    assert [q["id"] for q in json.loads(capsys.readouterr().out)] == [f"q-{me}-1"]   # 页面上的作答照算
 
 
 def test_cli_place_refuses_internal_words(tmp_path, capsys):

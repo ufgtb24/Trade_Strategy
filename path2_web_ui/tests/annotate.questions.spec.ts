@@ -3,12 +3,12 @@
  * 范围、存不了的原因、作答存成什么(和后端 path2_web/annotation/store.py「题带出的作答」「回答记录」同一形状);
  * 选择题(票 06):选项的先后与推荐、不看图就存得了、点了选项存成 choice 回答记录、带不带图。
  * 逐天题与改判(票 11):upheld / cleared 存成自带反馈编号与日期的回答记录;改判不算题的作答;页面上对那一天说过的
- * 逐天题不再摆;悬停里 skill 判的两组单列。
+ * 逐天题不再摆;悬停里 skill 判的两组单列。会话在对话里替他记下作答的题(账本,后端对好)也不再摆。
  */
 import { describe, it, expect } from 'vitest'
 import {
-  CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, chartOf, choiceOrder, dayVerdictReply, isChoice,
-  isDay, openQuestions, optionOrder, optionText, replyOf, shownRecommendation,
+  CHOICE_TYPES, answerProblems, answeredKeys, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, choiceOrder,
+  dayVerdictReply, isChoice, isDay, openQuestions, optionOrder, optionText, replyOf, shownRecommendation,
   type AnswerDraft, type BuyQuestion, type ChoiceQuestion, type DayQuestion,
 } from '../src/annotate/questions'
 import { feedbackDaysLines } from '../src/render/feedbackStrip'
@@ -40,6 +40,14 @@ describe('摆着的题', () => {
     expect(openQuestions(qs, st).map(x => `${x.pattern}/${x.id}`))
       .toEqual(['new_step/q-pc-3', 'bb/q-pc-1', 'new_step/q-pc-2', 'new_step/q-pc-10', 'new_step/q-pc-1'])
     expect(openQuestions(qs, null)).toHaveLength(7)
+  })
+  it('会话在对话里替他记下作答的(GET /questions 的 chat_answers)也不再摆,只按 pattern 与题号对;没给照旧', () => {
+    const qs = [q('q-pc-1'), q('q-pc-2'), q('q-pc-2', { pattern: 'bb' })]
+    const chat = chatAnsweredKeys([{ pattern: 'new_step', question: 'q-pc-2', value: 'no', at: '2026-12-14T10:00:00Z',
+                                     quote: '这天不该买' }])
+    expect(openQuestions(qs, null, chat).map(x => `${x.pattern}/${x.id}`)).toEqual(['new_step/q-pc-1', 'bb/q-pc-2'])
+    expect(chatAnsweredKeys(undefined).size).toBe(0)
+    expect(openQuestions(qs, null)).toHaveLength(3)
   })
 })
 

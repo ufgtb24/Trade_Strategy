@@ -22,7 +22,8 @@ import { feedbackValue } from '../annotate/model'
 import type { Bi } from '../i18n/tipText'
 import type { OptionKey } from '../annotate/model'
 import {
-  FIRST_SCREEN, answerProblems, askedFeedback, buyRanges, chartOf, isReplyChoice, openQuestions, questionKey, replyOf,
+  FIRST_SCREEN, answerProblems, askedFeedback, buyRanges, chartOf, chatAnsweredKeys, isReplyChoice, openQuestions,
+  questionKey, replyOf,
   type AnswerDraft, type AnswerProblem, type BuyRanges, type Question, type QuestionChoice, type QuestionScope,
 } from '../annotate/questions'
 import { useAnnotationStore } from './annotation'
@@ -43,6 +44,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   const ann = useAnnotationStore()
 
   const all = shallowRef<Question[]>([])
+  const chatAnswered = shallowRef<Set<string>>(new Set())
   const fileProblems = shallowRef<Bi[]>([])
   const status = ref<QuestionsStatus>('idle')
   const unfolded = ref(false)
@@ -60,6 +62,7 @@ export const useQuestionsStore = defineStore('questions', () => {
       const r = await getQuestions()
       if (mine !== request) return
       all.value = r.questions
+      chatAnswered.value = chatAnsweredKeys(r.chat_answers)
       fileProblems.value = r.problems_bi
       status.value = 'ready'
     } catch {
@@ -71,7 +74,7 @@ export const useQuestionsStore = defineStore('questions', () => {
   onScopeDispose(() => window.removeEventListener('focus', onFocus))
 
   /** 还摆着的题(没作答的),排好。 */
-  const shown = computed(() => openQuestions(all.value, ann.state))
+  const shown = computed(() => openQuestions(all.value, ann.state, chatAnswered.value))
   /** 首屏摆开的几道与折起的几道(D3)。 */
   const folded = computed(() => (unfolded.value ? 0 : Math.max(0, shown.value.length - FIRST_SCREEN)))
   const visible = computed(() => (folded.value ? shown.value.slice(0, FIRST_SCREEN) : shown.value))

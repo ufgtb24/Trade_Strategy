@@ -204,7 +204,8 @@ class Reading:
 class Answer:
     """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice / approve / reject / upheld / cleared(回答记录);record 是
     那条记录的编号;
-    kind:feedback / reply;scope:答 no 的范围 point / family(他后来拖成 range 的就是 range),其余为 None;
+    kind:feedback / reply / chat(会话在对话里替他记下的,账本里一处的值:record、machine 为空串,note 是他的原话,
+    见 answer_from_value);scope:答 no 的范围 point / family(他后来拖成 range 的就是 range),其余为 None;
     other:答 no 时点了「不是这个毛病、是别的」;note:他附的一句(没附为 None);symbol、start、end:题带出的作答
     那条反馈的股票与起止;at:写它的时刻(UTC,到秒,如 2026-12-14T10:20:30Z);machine:写它的机器;also:同一道题
     另有的作答编号(两台机器同步前各答一次时才有);option:value 为 choice 时点的选项键(a / b / c),其余为 None;
@@ -553,6 +554,20 @@ def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
         last = xs[-1]
         out[key] = Answer(**{**last.__dict__, "also": tuple(a.record for a in xs[:-1])})
     return out
+
+
+def answer_from_value(q: Mapping, v) -> Answer:
+    """账本 now() 里一处的值(ledger.Value,ledger.answer_of 对到这道题 q 上的)读成 Answer,给读回已答的题用:页面上
+    `answer <题号>` 的值照 answers() 读回时那条(调用方优先用 answers() 的原样);其余是会话在对话里替他记下的(kind
+    chat)或他在反馈面板上改判那一天的(kind reply,record 是那条回答记录)。选择题记的是选项键,读成 choice 带上选项
+    原文;答「不是」另带的 scope、other 照搬。"""
+    extra = dict(v.extra)
+    value, option = v.value, None
+    if v.place.startswith("answer ") and q.get("type") in CHOICE_TYPES and value in OPTION_KEYS:
+        value, option = "choice", v.value
+    return Answer(value=value, record=v.record or "", kind="chat" if v.source == "ledger" else "reply",
+                  at=v.at or "", machine="", note=v.quote, scope=extra.get("scope"), other=extra.get("other") is True,
+                  option=option, option_text=option_text(q, option) if option else None)
 
 
 def find(rounds_dir: Path, qid: str) -> dict:
