@@ -22,4 +22,7 @@
 即：另一台机器没更新代码时，标注目录整个读不出、页面报错并点名那个批次文件；逐天题点名报「先更新这台」，
 不会悄悄少读一块。没用到新功能（没人改判、没摆逐天题）时写出的批次和以前一样，旧代码照读（第 1 节）。
 
-账本这边只写 08 已有的 `by_session.days`（skill 判的逐天），形状没变。
+账本这边：skill 判的逐天写 08 已有的 `by_session.days`，形状没变；审查后加了一处 `by_session.overruled`（他在对话里
+改判时，skill 原来判的挪到这里留着）。用新代码在临时 mapping 上判一天、再记他说的同一天，旧代码读：
+`ledger.read_session` 报 `LedgerError: 会话段读不了：session.by_session 要写成键值表，键只能是 conditions / readings / days / tags`；
+`mapping.py` 读 mapping 时把它放进 `session_problem`（页面照常报会话段的问题）。没人在对话里改过 skill 判的那天时不写这一块，旧代码照读。
