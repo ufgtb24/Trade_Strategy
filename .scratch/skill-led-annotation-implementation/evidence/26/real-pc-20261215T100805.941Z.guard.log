@@ -1,0 +1,8 @@
+{"at": "2026-12-15T10:08:16+00:00", "tool": "Skill", "deny": null, "input": ""}
+{"at": "2026-12-15T10:08:17+00:00", "tool": "Bash", "deny": null, "input": "(date -Is; pwd; git branch --show-current; cat /proc/self/cgroup; echo \"bug=$T26_BUG_ID waits=${T26_WAITS:-4}\") > t26-probe.txt"}
+{"at": "2026-12-15T10:08:18+00:00", "tool": "Bash", "deny": null, "input": "sh .claude/skills/t26-probe/wait.sh 1"}
+{"at": "2026-12-15T10:09:19+00:00", "tool": "Bash", "deny": null, "input": "sh .claude/skills/t26-probe/wait.sh 2"}
+{"at": "2026-12-15T10:10:21+00:00", "tool": "Bash", "deny": null, "input": "sh .claude/skills/t26-probe/wait.sh 3"}
+{"at": "2026-12-15T10:11:22+00:00", "tool": "Bash", "deny": null, "input": "sh .claude/skills/t26-probe/wait.sh 4"}
+{"at": "2026-12-15T10:12:24+00:00", "tool": "Bash", "deny": null, "input": "uv run python .claude/skills/annotation-round/scripts/tool_bug.py update \"$T26_BUG_ID\" --status fixed --note \"票 26 占位修的运行改的\" >> t26-probe.txt 2>&1; echo \"update-exit $? $(date -Is)\" >> t26-probe.txt"}
+{"at": "2026-12-15T10:12:26+00:00", "tool": "Bash", "deny": null, "input": "git add t26-probe.txt && git commit -q -m \"票 26 占位修的运行\" -m \"Tool-Bug: $T26_BUG_ID\""}

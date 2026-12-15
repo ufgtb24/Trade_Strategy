@@ -1,0 +1,11 @@
+2026-12-15T05:08:17-05:00
+/home/yu/PycharmProjects/Trade_Strategy/.claude/worktrees/t26-probe
+t26-probe-fix
+0::/user.slice/user-1000.slice/user@1000.service/app.slice/app-ghostty-surface-transient-3993763.scope
+bug=pc-20261215T100805.240Z waits=4
+wait 1/4 2026-12-15T05:09:18-05:00
+wait 2/4 2026-12-15T05:10:19-05:00
+wait 3/4 2026-12-15T05:11:21-05:00
+wait 4/4 2026-12-15T05:12:22-05:00
+改好：pc-20261215T100805.240Z 状态 fixed
+update-exit 0 2026-12-15T05:12:25-05:00
