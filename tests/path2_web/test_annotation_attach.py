@@ -222,6 +222,26 @@ def test_ledger_place_features_are_checked(tmp_path):
     assert L.shape_problems(raw)
 
 
+def test_ledger_features_survive_resay_and_revert(tmp_path):
+    """同一处再记、没给 features 的沿用原来挂的特征;误盖之后改回:直接照原来的时刻再记会被更晚那句挡住,先拿掉
+    (说明里带着原话、时刻、挂的特征)再照原样记,就回到原来那个值,挂哪也带回来。"""
+    mp = tmp_path / "mapping.yaml"
+    mp.write_text(MAPPING, encoding="utf-8")
+    key = "days f-pc-5 2024-03-08"
+    L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"])
+    L.say(mp, [key], "cleared", "误盖的新话", at="2026-12-14T10:00:00Z")
+
+    def place():
+        return yaml.safe_load(mp.read_text(encoding="utf-8"))["session"]["user"]["places"].get(key)
+
+    assert place()["features"] == ["w-pc-3"] and place()["value"] == "cleared"
+    assert "没记" in L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"])
+    msg = L.unsay(mp, [key])
+    assert "原来 cleared「误盖的新话」,他 2026-12-14T10:00:00Z 说的,挂在 w-pc-3" in msg
+    L.say(mp, [key], "upheld", "原来那句", at="2026-12-14T09:00:00Z", features=["w-pc-3"])
+    assert place() == {"value": "upheld", "quote": "原来那句", "at": "2026-12-14T09:00:00Z", "features": ["w-pc-3"]}
+
+
 # ───────────────────────── 命令行 ─────────────────────────
 def _cli():
     path = Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts/attach.py"

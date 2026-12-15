@@ -438,3 +438,12 @@ def test_cli_writes_refuses_and_shows(mp, old, tmp_path, capsys):
     assert cli.main(["p", "--mapping", str(old), "convert"], cfg=cfg) == 0
     out = capsys.readouterr().out
     assert "→" in out and "待迁移" in out and old.read_bytes() == data
+
+
+def test_unsay_the_last_place_keeps_the_session_writable(mp):
+    """拿掉最后一处、会话段只剩 format 时仍写成块状,下一次照样写得进(票 13 改回时会走到这一步)。"""
+    L.say(mp, ["days f-pc-2 2025-05-09"], "cleared", "这天不算", at=T1)
+    L.unsay(mp, ["days f-pc-2 2025-05-09"])
+    assert "session:\n  format: 2\n" in mp.read_text(encoding="utf-8")
+    L.say(mp, ["days f-pc-2 2025-05-09"], "upheld", "还算", at=T1)
+    assert _sess(mp)["user"]["places"]["days f-pc-2 2025-05-09"]["value"] == "upheld"

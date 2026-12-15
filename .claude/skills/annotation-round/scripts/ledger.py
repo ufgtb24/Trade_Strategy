@@ -15,7 +15,7 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
     say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--scope S] [--other] [--feature 特征]…
                                              记一处的值。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
                                              几次;只在他的话里没有特征名、你判了挂哪时给,references/
-                                             sentence-landing.md「挂哪个特征」)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
+                                             sentence-landing.md「挂哪个特征」;不给就沿用这一处原来挂的)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
                                              <node> <日期> / segment <反馈编号>[/<行号>] / counts <反馈编号> / escalation
                                              <组名> / answer <题号>。--at 是他说这句话的时刻(UTC 到秒,缺省现在;开轮补记
                                              以前说的,给他说的时刻)。打印盖掉了什么:账本里原来的值,页面上同一处的作答
