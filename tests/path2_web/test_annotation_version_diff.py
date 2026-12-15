@@ -10,7 +10,9 @@ import json
 from pathlib import Path
 
 import pytest
+import yaml
 
+from path2_web.annotation import ledger as L
 from path2_web.annotation import version_diff as VD
 from tests.path2_web.test_annotation_revision import (  # noqa: F401  env 是 fixture
     D, _buys, _cut, _fb, _line, _lines_fb, _ref, _sample, _save, _section, _start, _with_nodes, env)
@@ -47,6 +49,47 @@ def test_render_only_given_parts_in_given_order(env):
     assert heads == ["## ⑤ 样本结论的翻转", "## ⑥ 删掉、挪走的正样本", "## ① 反馈的状态（改了几处）"]
     with pytest.raises(ValueError, match="不认这几节"):
         VD.render(d, ("report",))
+
+
+def _said(at: str, value: str = "pos") -> dict:
+    return {"value": value, "quote": "这天就该买", "at": at}
+
+
+def test_flips_take_dialog_samples_with_the_previous_rounds_ledger(env):
+    """⑤ ⑥ 并进他在对话里对整天说的判断:旧的一边取上一轮的定格前原样(那一刻的账本),新的一边取现在的账本。
+    - 他在对话里把页面上的负样本那天改说成正样本(对话值更晚):同一张改判,算「你改标注造成的」,不进 ⑥;
+    - 两轮之前就说过、一直没改的对话样本,app 砍了那天的买点:算 app 改的;
+    - 两轮之间新说的:新放(对话里新说的),没有旧结论。"""
+    mfile = Path(env.round("x").parent.parent / "mappings" / "bo_only.yaml")
+    _save(env, _sample("s-pc-5", "AAA", D[15], judgment="neg"))
+    env.write_mapping(session={"format": 2, "user": {"places": {f"sample AAA {D[60]}": _said("2026-01-02T09:00:00Z")}}})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]], D[59]: [D[60]]})}
+    R1 = env.round("p/2026-12-14-1.json")
+    R1.parent.mkdir(parents=True, exist_ok=True)
+    L.freeze_round("p", R1, cfg=env.cfg, registry=env.registry)
+    R1.with_name(R1.stem + ".handback.md").write_text("改了 0 处。\n", encoding="utf-8")
+    doc = yaml.safe_load(mfile.read_text(encoding="utf-8"))               # 两轮之间他在对话里说的(快照照留)
+    doc["session"]["user"]["places"].update({f"sample AAA {D[15]}": _said("2030-01-01T00:00:00Z"),
+                                             f"sample AAA {D[40]}": _said("2030-01-01T00:00:00Z")})
+    mfile.write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+    R2 = env.round("p/2026-12-14-2.json")
+    L.freeze_round("p", R2, cfg=env.cfg, registry=env.registry)
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]], D[39]: [D[40]]})}       # 改 app:砍掉 D60,新长 D40
+
+    d = VD.compare("p", R2, cfg=env.cfg, registry=env.registry)
+    sec = _section(VD.render(d, ("samples",)), "⑤ ")
+    assert "翻了 2 张：app 改的 1、你改标注的 1。" in sec
+    app_part, rest = sec.split("你改标注造成的：")
+    assert f"[AAA {D[60]}]" in app_part and "正样本（对话里说的）：✓ → ✗" in app_part
+    assert f"正样本（对话里说的）（对话里改判：负样本 → 正样本）：✗ → ✓" in rest
+    assert f"正样本（对话里说的）（对话里新说的）：✓（`matched`）" in rest
+    gone = _section(VD.render(d, ("samples",)), "⑥ ")
+    assert "s-pc-5" not in gone and "另有删掉" not in gone                   # 被盖掉的页面样本不算删掉
+    assert not any("定格前原样找不到" in h for h in d.head)
+
+    R2.with_name("2026-12-14-1.mapping-before.yaml").unlink()                # 上一轮的原样没了:两边按现在的账本、提醒一句
+    d = VD.compare("p", R2, cfg=env.cfg, registry=env.registry)
+    assert any("定格前原样找不到" in h for h in d.head)
 
 
 def _heads_buys(step):
