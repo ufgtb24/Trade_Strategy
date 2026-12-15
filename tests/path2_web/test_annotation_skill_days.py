@@ -323,6 +323,23 @@ def test_apply_judges_asks_and_counts_match_the_ledger(env):
     assert f.answer(asked[0]["id"]).value == "cleared"
 
 
+
+@pytest.mark.parametrize("value", ["drop", "later"])
+def test_a_day_question_he_dropped_is_not_judged_or_asked_again(env, value):
+    """他对逐天题点了「不问了」或「先放着」:那天不再进要判的日子,下一次判读交回同一天也不再摆题(列成已经摆着)。"""
+    R = _round(env)
+    f = _facts(env, R)
+    state = store.read_annotations(env.cfg)["state"]
+    unread = SD.parse_result(f"## f-pc-1\n- {D[23]}：读不出 | 量在两者之间\n<!-- @done v -->\n")
+    asked = SD.apply(f, unread, app_ver="v", mapping_file=_mfile(), state=state, machine="pc", rnd=R.stem).asked
+    _save(env, {"kind": "reply", "id": "r-pc-1", "base": None,
+                "value": {"id": "r-pc-1", "pattern": P, "question": asked[0][0], "value": value}})
+    f = _facts(env, R)
+    assert SD.to_judge(f) == {"f-pc-1": [D[21], D[22]]}
+    again = SD.apply(f, unread, app_ver="v", mapping_file=_mfile(), state=state, machine="pc", rnd=R.stem)
+    assert again.already == [("f-pc-1", D[23])] and not again.asked
+    assert len([q for q in Q.read(R.parent.parent, P).questions if q["type"] == Q.DAY]) == 1
+
 def test_reading_rows_and_missing_days_are_listed(env):
     """问读法的不记不摆,列给会话;要判却没交回的、不在要判日子里的列出来。"""
     R = _round(env)

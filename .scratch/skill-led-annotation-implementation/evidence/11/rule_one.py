@@ -19,9 +19,9 @@ from path2_web.annotation import ledger as L
 SRC = Path("/home/yu/PycharmProjects/Trade_Strategy/outputs/annotation_rounds/new_step/2026-11-16-2.mapping-before.yaml")
 OUT = Path(sys.argv[1])
 CLI = ".claude/skills/annotation-round/scripts/ledger.py"
-# 他 11-17 发的两条消息(输入历史里 05:15、10:02 那两条,本机时间;UTC 早 8 小时)
-READING_MSG = ("2026-11-16T21:15:00Z", "按当初点的阶跃来读，保持原版\n开始写决策票和实施票")
-DAYS_MSG = ("2026-11-17T02:02:00Z",
+# 他 11-17 发的两条消息(输入历史里 05:15、10:02 那两条;钟点原样当 UTC 写,时区没核,这里只用来排先后)
+READING_MSG = ("2026-11-17T05:15:00Z", "按当初点的阶跃来读，保持原版\n开始写决策票和实施票")
+DAYS_MSG = ("2026-11-17T10:02:00Z",
             "但事实上，我认为这两天「不算」放量不够，甚至不算 step 阶段的问题，你不该替我回答。\n"
             "而且「阶跃放量不够」是一个 setback 毛病，不是 invalidate 毛病，05-08→05-09 位于后发生的 new_plat 阶段，"
             "应该能覆盖先发生的 step 阶段的「放量不够」问题，对么？\n"
