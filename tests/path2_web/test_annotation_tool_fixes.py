@@ -44,6 +44,15 @@ def _never_the_real_main(monkeypatch):
     monkeypatch.setattr(tb, "main_checkout", guarded)
 
 
+@pytest.fixture(autouse=True)
+def _runtime_dir_in_tmp(tmp_path, monkeypatch):
+    """运行时目录换成临时目录:命令行 brief 先跑修的运行的补比(fix_run.settle),它在本机运行时目录里开锁文件,
+    不换就每跑一次在真的 /run/user/<uid> 下留几个空文件。子进程照环境变量继承。"""
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(run_dir))
+
+
 # ---------------------------------------------------------------- 夹具
 
 def _git(repo: Path, *args: str) -> str:
