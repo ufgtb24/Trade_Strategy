@@ -60,8 +60,10 @@
     answer <题号>                           他在对话里答页面上的某道题:值是那道题的选项(该不该买的题是 yes / no /
                                             drop / later,答 no 的另带 scope、other;选择题是选项键 a / b / c 或
                                             drop / later),页面上也答了的取时刻晚的
-每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项}。种类与各自的对象、值、另带的几项都在 PLACE_KINDS
-与 _check_value 里。
+每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项},另可带 features:这句话挂在哪几个特征下(特征
+编号的数组,可省)。只在会话判了挂哪时写(他的话里没有特征名、原话和这一处的对象里都认不出说的是哪个特征,spec
+§2.4):下次在那个特征下比新话时找得到它(path2_web/annotation/attach.py)。种类与各自的对象、值、另带的几项都在
+PLACE_KINDS 与 _check_value 里。
 
 取晚的(spec §2.2、D17)
 ----------------------
@@ -177,6 +179,7 @@ _MARK = re.compile(r"[0-9a-f]{6}")
 _ROUND = re.compile(r"\d{4}-\d{2}-\d{2}-\d+")
 
 # 一处的值:种类 → (对象的几段各是什么, 值的说明, 另带的几项)
+PLACE_FEATURES = "features"                         # 一处的值都可带:会话判的这句话挂在哪几个特征下(模块说明)
 PLACE_KINDS = {
     "days": (("反馈编号", "日期"), "upheld / cleared", ()),
     "cut": (("股票", "node", "日期"), "<起>~<止>(日期,可只写一头)", ()),
@@ -520,8 +523,11 @@ def _user_problems(out: list, user: Mapping) -> None:
                     _p(out, f"{en} must have value, quote and at", f"{en} 要有 value、quote、at")
                     continue
                 try:
-                    _check_value(kind, v["value"], {x: v[x] for x in v if x not in ("value", "quote", "at")})
+                    _check_value(kind, v["value"],
+                                 {x: v[x] for x in v if x not in ("value", "quote", "at", PLACE_FEATURES)})
                     _check_said(v["quote"], v["at"])
+                    if PLACE_FEATURES in v:
+                        _place_features(v[PLACE_FEATURES])
                 except LedgerError as e:
                     _p(out, f"{en}: bad value", f"{en}：{e}")
                     continue
@@ -551,6 +557,13 @@ def _user_problems(out: list, user: Mapping) -> None:
                 continue
             if t["at"] is not None:
                 _check_at(out, t["at"], f"session.user.todos[{t['id']}]", f"session.user.todos[{t['id']}]")
+
+
+def _place_features(fids) -> list:
+    """一处的值另带的 features:特征编号的数组,不空、不重复;写法不对 → LedgerError。"""
+    if not isinstance(fids, list) or not fids or not all(isinstance(f, str) for f in fids) or len(set(fids)) != len(fids):
+        raise LedgerError(f"features 要写成不重复的特征编号数组: {fids!r}")
+    return _ids(fids, _WID, "features(特征 w-… 的编号)")
 
 
 def shape_problem_bi(session) -> Optional[dict]:
@@ -1121,15 +1134,17 @@ def _same(a, b) -> bool:
 
 # ───────────────────────── 写:一处的值 ─────────────────────────
 def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, extra: Optional[Mapping] = None,
-        page: Optional[Mapping] = None, question_types: Optional[Mapping] = None, mod=None) -> str:
+        page: Optional[Mapping] = None, question_types: Optional[Mapping] = None,
+        features: Optional[Sequence[str]] = None, mod=None) -> str:
     """记他在对话里说的、只管一处的值(places 几处同一个值、同一句原话,一次写入)。at:他说这句话的时刻(缺省现在;
     开轮补记以前说的,给他说的时刻)。page:页面上各处的值(page_values),给了就在说明里写明盖掉了页面上的哪个,或页面上
-    的更晚、仍以页面为准。question_types:{题号: 题型},给了就按题型核 answer 的值。记他说的某天时,同一天 skill 判的
-    那条一并拿掉。"""
+    的更晚、仍以页面为准。question_types:{题号: 题型},给了就按题型核 answer 的值。features:会话判的这句话挂在哪几个
+    特征下(特征编号;模块说明「一处的值」),不给就不写。记他说的某天时,同一天 skill 判的那条一并拿掉。"""
     doc = _open(path)
     cur = _current(doc)
     quote = _text(quote, "原话")
     at = _now() if at is None else check_at(at)
+    attached = {PLACE_FEATURES: _place_features(list(features))} if features else {}
     keys = []
     for p in places:
         kind, target = parse_place(p)
@@ -1137,7 +1152,7 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
         if kind == "answer" and question_types is not None and target[0] not in question_types:
             raise LedgerError(f"这个 pattern 的题里没有 {target[0]}")
         v, ex = _check_value(kind, value, dict(extra or {}), qt)
-        keys.append((" ".join([kind, *target]), {"value": v, "quote": quote, "at": at, **ex}))
+        keys.append((" ".join([kind, *target]), {"value": v, "quote": quote, "at": at, **ex, **attached}))
     if not keys:
         raise LedgerError("要给至少一处")
     new = copy.deepcopy(cur)
