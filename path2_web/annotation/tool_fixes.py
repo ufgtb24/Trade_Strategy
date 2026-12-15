@@ -426,6 +426,18 @@ def _ids_of(repo: Path, sha: str) -> list[str]:
     return tool_bugs.ids_in_message(_git(repo, "log", "-1", "--format=%B", sha).stdout)
 
 
+def status_line(repo: Path, rounds_dir: Path) -> str:
+    """给开头判断与续跑的一行事实(不发给他):等撤几条、最近一份还没回话的说明、还在修几条。"""
+    entries = tool_bugs.read(rounds_dir).entries
+    effective = tool_bugs.effective_ids(repo, "HEAD")
+    undo = sum(1 for e in entries if e["status"] == tool_bugs.DECLINED and e["id"] in effective)
+    waiting = [r["id"] for r in read_briefs(rounds_dir)[0] if r["replied"] is None]
+    parts = [f"等撤 {undo} 条(先 revert)" if undo else "没有等撤的",
+             f"最近一份没回话的说明 {waiting[-1]}(他回话后 apply)" if waiting else "没有等他回话的说明",
+             f"还在修 {len(tool_bugs.open_entries(entries))} 条"]
+    return "工具修改:" + ";".join(parts)
+
+
 # ---------------------------------------------------------------- 他回话之后:合
 
 def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Optional[dt.datetime] = None) -> Outcome:

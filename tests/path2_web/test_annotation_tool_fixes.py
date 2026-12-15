@@ -547,3 +547,15 @@ def test_cli_brief_exits_1_on_internal_words(w, tmp_path):
     r = _cli("brief", P, "--no-fetch", "--annotation-dir", str(adir), "--repo", str(w.repo),
              "--rounds-dir", str(w.rounds))
     assert r.returncode == 1 and "没进说明" in r.stdout and "f-pc-3" not in r.stdout.split("——给你——")[0]
+
+
+def test_status_line_for_resume(w):
+    """续跑时的一行事实:等撤几条、还没回话的那份说明、还在修几条。"""
+    assert tf.status_line(w.repo, w.rounds) == "工具修改:没有等撤的;没有等他回话的说明;还在修 0 条"
+    a = w.fixed()
+    w.bug()
+    br = w.brief()
+    assert br.record["id"] in tf.status_line(w.repo, w.rounds) and "还在修 1 条" in tf.status_line(w.repo, w.rounds)
+    w.apply(br)
+    tf.decline(w.repo, w.rounds, a, "不对", machine="pc")
+    assert tf.status_line(w.repo, w.rounds).startswith("工具修改:等撤 1 条(先 revert);没有等他回话的说明")
