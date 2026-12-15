@@ -51,6 +51,8 @@
 
 ## 走完后的开头判断（state.closed）
 
+（第 7 行是代码 bd0c54b3 的样子：会话段概况按旧格式的键数，新格式数成 0。合回前已改成照新键数，那行会是「conditions 17 条、readings 4 条、days 7 条、tags 12 条、places 32 条、todos 5 条」。）
+
 ```diff
 7c7
 < - app new_step -> pattern new_step | mapping 问题: None | 会话段问题: None | 会话段: 快照 有、conditions 24 行、tags 12 条、verdicts 1 条

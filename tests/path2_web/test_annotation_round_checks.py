@@ -10,6 +10,7 @@ mapping 原样在测试里现造。不读真实标注,不读行情。
 - 摘要给旧反馈的多行 note 标行号,反馈和样本上记的读法所指的那一行改了字时点出「读法过时」(改名换的字不算);
 - 自查:测试、注册与 mapping、看图各一个通过、一个不通过;还没对到 node 的特征照列、不拦;
 - 命令行:不通过以 1 退出、逐条打印;读不出打印一句话;末行固定「规则:重读……」。
+- round_state 的会话段概况两种格式都数得对(新格式不能按旧键数成 0)。
 """
 from __future__ import annotations
 
@@ -577,6 +578,20 @@ def test_check_cli_exit_codes(frozen, monkeypatch, capsys):
     assert cli.main(["selfcheck", str(frozen.R.with_name("nope.json"))]) == 1
     out = capsys.readouterr().out
     assert out.startswith("读不出：round 文件不存在") and out.rstrip().endswith(cli.REREAD)
+
+
+def test_round_state_session_line_counts_both_formats():
+    cli = _script("round_state")
+    new = {"format": 2, "snapshot": {"seen": [], "samples": [], "at": "2026-12-15T00:00:00Z"},
+           "by_session": {"conditions": {"a.x": {}, "a.y": {}}, "readings": {}, "days": {"f-pc-1": {}},
+                          "tags": {"f-pc-1": "x", "f-pc-2": "y"}},
+           "user": {"places": {"cut a": {}}, "todos": []}}
+    line = cli._session_line({"session_problem": None, "session": new})
+    assert line == "快照 有、conditions 2 条、readings 0 条、days 1 条、tags 2 条、places 1 条、todos 0 条"
+    old = {"conditions": [{}, {}, {}], "tags": {"f-pc-1": "x"}}
+    assert cli._session_line({"session_problem": None, "session": old}) == \
+        "快照 没有、conditions 3 行、tags 1 条、verdicts 0 条"
+    assert cli._session_line({"session_problem": "坏了", "session": None}) == "会话段读不出"
 
 
 def test_round_state_cli_prints_conclusion(env, monkeypatch, capsys):
