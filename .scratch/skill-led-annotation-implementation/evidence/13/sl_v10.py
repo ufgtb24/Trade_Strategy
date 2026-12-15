@@ -3,14 +3,16 @@
 只读拷贝:第 1、2 个参数是真标注目录与 new_step 的 mapping.yaml 的拷贝(先拷到临时目录再给),第 3 个参数是输出目录
 (建一份副本、写各组的命令打印与 summary.json)。真标注、真账本、主目录的轮次目录都不碰。
 
-做法(每组的两句各自过同一套办法,不看旧句今天存在哪):
+做法:新话过新办法(有特征名的脚本配,没有的照盲判的挂法);旧话放在新流程下它该住的地方,它在哪个范围由同一套挂法
+现算(没特征名的旧话另交盲判核一遍,结果在 sl-v10.md)。
 - 在副本上摆出「新话说出那一刻」的样子:旧句放在新流程下它该住的地方——
   · 「派发」的定义去掉由 IXHL 07-25、CAPR 12-05 两句新话写进去的反证 1 与两张不算的例图(这两句是被考的新话);
   · pattern 定义去掉 11-17 那句「我的本意是……」(被考的新话),加上迁移会搬进 pattern 定义的两句旧话:阶跃六条
     (他 11-16 同意记下)、「高位派发」退出机制(他 11-16 说的);
   · 账本换成新格式:旧账本在内存里转好的样子,另把 QBTS 05-08、05-09 改回「skill 判的还算」(新话说出前的样子),
-    条件 plateau.no_overhead 写上他在题里同意的价格版;
-  · 他在题里同意价格版那次,摆成一道 reading 题(贴着 f-pc-90 那张图)和他点的 a,存进副本的轮次目录与标注;
+    条件 plateau.no_overhead 的理由照 11-16 当轮报告的写法(「上方没有近期前高压着」,用价格版);
+  · 他在题里同意价格版那次,摆成一道 reading 题(贴着 f-pc-90 那张图)和他点的 a,存进副本的轮次目录与标注。题面照
+    11-16 当轮的材料与 questions.md 的写法:关于哪件事用他 f-pc-90 的原话,两个选项是当时讨论的价格版与涨幅版;
 - 每句新话跑 attach.py 的命令外壳(没点名特征的,照盲判的结果带 --pattern / --feature),打印存进输出目录;
 - 再用 path2_web/annotation/attach.py 直接查:旧句那一条在不在新话的比较范围里。
 没点名特征、要会话判挂哪的句子,判法来自另派的盲判代理(结果写在 sl-v10.md),这里照它给的挂法跑。
@@ -100,8 +102,10 @@ def build(src_ann: Path, src_map: Path, work: Path) -> tuple[dict, Path, Path]:
     revs, state = read["revs"], read["state"]
     dist = next(f for f in state["features"] if f["name"] == "派发")
     pat = next(p for p in state["patterns"] if p["name"] == P)
-    q = Q.place(rounds, P, {"type": "reading", "topic": "你 11-16 说的「上方有前高」怎么判", "text": "前高拿什么比",
-                           "options": [G2_OLD, "阶跃冲到的最高点越过阶跃前约三个月的前高才算合格"],
+    q = Q.place(rounds, P, {"type": "reading",
+                           "topic": "你写的「之前近期有较大的波动，甚至已经有大幅冲高回落……」怎么判",
+                           "text": "前高拿什么比",
+                           "options": [G2_OLD, "涨幅版：阶跃最猛的一根比之前约三个月里任何一根都猛才买"],
                            "recommendation": "a", "symbol": "IXHL", "date": "2025-08-29"}, machine="pc",
                 now=dt.datetime(2026, 11, 16, 9, tzinfo=UTC))
     ops = [
@@ -122,7 +126,7 @@ def build(src_ann: Path, src_map: Path, work: Path) -> tuple[dict, Path, Path]:
     sess.setdefault("by_session", {}).setdefault("days", {})["f-pc-92"] = {
         d: {"value": "upheld", "at": "2026-11-17T00:00:00Z", "why": "他选「按当初点的阶跃来读，保持原版」推出"}
         for d in ("2025-05-08", "2025-05-09")}
-    sess["by_session"]["conditions"]["plateau.no_overhead"]["why"] = "他在题里同意的价格版：" + G2_OLD
+    sess["by_session"]["conditions"]["plateau.no_overhead"]["why"] = "上方没有近期前高压着，用价格版：" + G2_OLD
     L.write_session(mp, sess, replace_legacy=True)
     return cfg, mp, rounds
 

@@ -44,7 +44,7 @@
 
 ### 账本里他说的、没挂任何特征的
 
-- answer q-pc-1（= a（页面上 2026-12-14T23:00:00Z）；选了「阶跃前约三个月内有高过当天收盘的前高就先不买，越过前高或前高移出三个月后照买」；题：你 11-16 说的「上方有前高」怎么判）
+- answer q-pc-1（= a（页面上 2026-12-14T23:00:00Z）；选了「阶跃前约三个月内有高过当天收盘的前高就先不买，越过前高或前高移出三个月后照买」；题：你写的「之前近期有较大的波动，甚至已经有大幅冲高回落……」怎么判）
 - escalation i-pc-1（= retranslate（对话里 2026-11-19））
 - escalation i-pc-2（= mark（对话里 2026-11-19））
 - escalation i-pc-3（= retranslate（对话里 2026-11-19））
@@ -62,7 +62,7 @@
 - 条件 plateau.new_hold
 - 条件 plateau.new_shrink（由 f-pc-92 推出）
 - 条件 plateau.no_chase（由 s-pc-75 推出）
-- 条件 plateau.no_overhead：他在题里同意的价格版：阶跃前约三个月内有高过当天收盘的前高就先不买，越过前高或前高移出三个月后照买（由 f-pc-90 推出）
+- 条件 plateau.no_overhead：上方没有近期前高压着，用价格版：阶跃前约三个月内有高过当天收盘的前高就先不买，越过前高或前高移出三个月后照买（由 f-pc-90 推出）
 - 条件 plateau.old_flat（由 s-pc-55、s-pc-57 推出）
 - 条件 plateau.step_big（由 s-pc-55、s-pc-57 推出）
 - 条件 plateau.step_strong（由 s-pc-59 推出）
