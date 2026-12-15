@@ -11,16 +11,15 @@
 - heads:一行一行的原话、行首、原子与切法记录在会话这一侧的事实(要多存各 node 事件的股票、行首挂的 node 对着哪份
   切法记录、原子组、原话里的日期、现象时段的落点、正样本冲突候选),只做日期与 K 线根数的运算;摘要(round_digest)
   的新几节由它算。
-- revision:会话侧每轮的定格(start_round)与改版报告(revision_report),会话用 uv run python -c 调;
-  一轮的顺序与禁忌写在它的模块说明里。
+- revision:会话侧每轮的定格(start_round)与读齐输入的摘要(round_digest);一轮的顺序与禁忌写在它的模块说明里。
+- version_diff:这一版相对上一版变了什么(改了几处、变了的买点、样本结论翻转按原因拆开、切法这一版对上几处),
+  会话经 annotation-round skill 的 version_diff.py 调它。
 - ledger:会话账本(mapping.yaml 的会话段)的写入,只换被碰的那一小块、写后校验;九个开头词、固定句及其识别、
   一条命令的定格(freeze_round)也在这里。会话经 annotation-round skill 的 ledger.py、freeze.py 调它。
-- plan_marks:处理清单 .plan.md 里标记的格式与解析(每条覆盖哪些编号——含一行一行写的记录的原子、原子之外的字、
-  现象时段与切法记录的编号——、每题的回答、出局清单)。
+- note_lines:记录 note 的行号与一行字的指纹(账本里的读法、摘要里的行号、特征条目的指纹共用)。
 - round_checks:一轮里答案只取决于磁盘状态的那几样——开头判断(新开 / 续跑从哪一步 / 先修什么 / 问用户什么)、
-  遗留题、按组的升级计数、出局清单与处理清单的核对(含一行一行写的记录与切法记录的 K1～K3)、自查、走完(含报告里
-  切法记录与现象时段几节的 K4、K5;全部通过才把报告草稿存成 .report.md)。会话经
-  annotation-round skill 的 round_state.py、check.py 调它;摘要(round_digest)的遗留题、升级两节也出自它。
+  改完 app 的自查。会话经 annotation-round skill 的 round_state.py、check.py selfcheck 调它。
+- factcheck:摆题、贴说明之前的事实核对闸——题和说明先写成稿,核对员照稿核,核过、没报问题的才上页面。
 - round_step:一轮走到四步里的哪一步(定格进第 2 步,会话记出题完、答题完、改版完,交还回到第 1 步),也是「开着的轮」
   唯一的认法(合工具修改、挪出去、定格、开头判断都照它)。会话经 annotation-round skill 的 round_step.py 记步,页头
   「下一步」一格经 GET /progress 读。

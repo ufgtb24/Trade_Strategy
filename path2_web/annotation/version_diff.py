@@ -62,7 +62,7 @@ from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.revision import (_JUDGMENT, _check_text, _cut_said, _fb_content, _fb_label, _fb_status,
                                            _find_mapping, _hanging_lines, _issue_rank, _ledger, _lined_records, _link,
                                            _link_base, _pattern_objects, _pos_samples, _read_round, _registry,
-                                           _run_all, _short, _status_text, _symbols, _verdict, read_annotations)
+                                           _require_reference, _run_all, _short, _status_text, _symbols, _verdict, read_annotations)
 from path2_web.annotation.store import blind_mark, own_feedback
 from path2_web.app_run import AppBuys
 from path2_web.app_version import app_ver
@@ -109,13 +109,6 @@ def _mapping_of(pattern: str, registry) -> tuple[dict, object]:
     if found is None:
         raise ValueError(f"没有哪个 app 的 mapping.yaml 写了 pattern {pattern!r}")
     return found
-
-
-def _require_reference(m: Mapping) -> None:
-    """比之前 mapping 必须声明了合格的基准 node(reference):没有就判不了整族反馈,不算。"""
-    if m["reference"] is None:
-        raise ValueError(f"app {m['app']} 的 mapping.yaml 没写基准 node(reference),或它指向不存在的 node"
-                         f"({m['problem']}):整族反馈判不了,先在 mapping.yaml 写上 reference 再比")
 
 
 def _session_notes(m: Mapping, snap: Mapping) -> list[str]:
