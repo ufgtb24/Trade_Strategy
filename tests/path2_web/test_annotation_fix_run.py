@@ -99,6 +99,8 @@ def env(tmp_path, monkeypatch):
     seen = tmp_path / "seen.json"
     act = tmp_path / "fake-plan.json"
     monkeypatch.setenv("FAKE_CLAUDE_PLAN", str(act))
+    (tmp_path / "run").mkdir()
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path / "run"))      # 本机的 flock 文件也落在临时目录
 
     class Env:
         pass
