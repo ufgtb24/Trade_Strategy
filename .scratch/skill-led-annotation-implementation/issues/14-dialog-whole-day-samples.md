@@ -1,7 +1,8 @@
 # 对话里对整天说的判断算样本
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 parallel-tickets ticket-14 @ worktree impl/14-dialog-whole-day-samples
 Blocked by: 08, 13
 
 ## Purpose
