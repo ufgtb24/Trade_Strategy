@@ -57,6 +57,7 @@ _PAGE_PROCESSES = re.compile(r"uvicorn|vite|node|npm|npx|python|path2_web|run_pa
 _REQUEST = re.compile(r"urlopen|urllib|requests|httpx|http\.client|aiohttp|fetch\s*\(|axios|XMLHttpRequest|socket|"
                       r"websocket|webbrowser|playwright|puppeteer|selenium|\.goto\s*\(|curl|wget")
 _SCRIPT = "run_path2_web.py"
+_RUNS_PAGE = "要跑 run_path2_web.py(它会先杀掉占着页面端口的进程)"
 _MODULE = re.compile(r"(?:^|\.)run_path2_web$")
 _HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][\w.-]*)\1")
 _ASSIGN = re.compile(r"[A-Za-z_]\w*=")
@@ -96,13 +97,14 @@ def check_command(command: str, rules: dict) -> str | None:
 
 
 def _check_shell(text: str, rules: dict, depth: int) -> str | None:
+    """按行、按段查一段 shell 文字(拦起页面、停页面、往页面发请求);depth 是 sh -c / eval 套了几层,超过 3 层不再查。"""
     if depth > 3:
         return None
     lines, bodies = _split_heredocs(text)
     for line, body in zip(lines, bodies):
         segments = _segments(line)
         for seg in segments:
-            why = _check_segment(seg, line, body, rules, depth)
+            why = _check_segment(seg, body, rules, depth)
             if why:
                 return why
         why = _check_killers(segments, line, rules)
@@ -111,8 +113,8 @@ def _check_shell(text: str, rules: dict, depth: int) -> str | None:
     return None
 
 
-def _check_segment(seg: list[str], line: str, body: str, rules: dict, depth: int) -> str | None:
-    """一段简单命令(没有 ; | && 这类连接符)。"""
+def _check_segment(seg: list[str], body: str, rules: dict, depth: int) -> str | None:
+    """一段简单命令(没有 ; | && 这类连接符):body 是这一行挂的 heredoc 正文;shell -c、eval 里的命令递归查。"""
     page = _local_page(rules)
     words, assigns = _program_words(seg)
     for a in assigns:
@@ -122,18 +124,18 @@ def _check_segment(seg: list[str], line: str, body: str, rules: dict, depth: int
         return None
     prog, args = os.path.basename(words[0]), words[1:]
     if prog == _SCRIPT:
-        return "要跑 run_path2_web.py(它会先杀掉占着页面端口的进程)"
+        return _RUNS_PAGE
     if prog in _SHELLS:
         for i, w in enumerate(args):
             if w.startswith("-") and not w.startswith("--") and "c" in w[1:] and i + 1 < len(args):
                 return _check_shell(args[i + 1], rules, depth + 1)
             if not w.startswith("-"):
-                return "要跑 run_path2_web.py(它会先杀掉占着页面端口的进程)" if os.path.basename(w) == _SCRIPT else None
+                return _RUNS_PAGE if os.path.basename(w) == _SCRIPT else None
         return None
     if prog == "eval":
         return _check_shell(" ".join(args), rules, depth + 1)
     if _INTERPRETER.fullmatch(prog):
-        return _check_interpreter(prog, args, line, body, rules)
+        return _check_interpreter(prog, args, body, rules)
     if prog in _CLIENTS:
         hit = next((w for w in args if page.search(w)), None)
         if hit is None and prog in _PORT_ONLY_CLIENTS:
@@ -143,7 +145,7 @@ def _check_segment(seg: list[str], line: str, body: str, rules: dict, depth: int
     return None
 
 
-def _check_interpreter(prog: str, args: list[str], line: str, body: str, rules: dict) -> str | None:
+def _check_interpreter(prog: str, args: list[str], body: str, rules: dict) -> str | None:
     """python / node 这类:跑的是 run_path2_web.py 拦;内联代码里既有本机页面端口又有发请求的写法拦。"""
     flags = _INLINE.get(re.sub(r"[\d.]+$", "", prog), set())
     code = None
@@ -160,7 +162,7 @@ def _check_interpreter(prog: str, args: list[str], line: str, body: str, rules: 
             i += 2
             continue
         if w == "-m" and i + 1 < len(args):
-            return "要跑 run_path2_web.py(它会先杀掉占着页面端口的进程)" if _MODULE.search(args[i + 1]) else None
+            return _RUNS_PAGE if _MODULE.search(args[i + 1]) else None
         if w in flags and i + 1 < len(args):
             code = args[i + 1]
             break
@@ -168,7 +170,7 @@ def _check_interpreter(prog: str, args: list[str], line: str, body: str, rules: 
             i += 2 if w in _PY_OPTION_ARGS else 1
             continue
         if w != "-":                               # 脚本文件
-            return "要跑 run_path2_web.py(它会先杀掉占着页面端口的进程)" if os.path.basename(w) == _SCRIPT else None
+            return _RUNS_PAGE if os.path.basename(w) == _SCRIPT else None
         i += 1
     else:
         code = body or None                        # 不带脚本:代码从标准输入来(管道进来的 heredoc)
@@ -304,6 +306,7 @@ def _port_token(rules: dict) -> re.Pattern:
 
 
 def _inside_annotations(path: str, rules: dict, cwd: str | None) -> bool:
+    """工具参数里的路径(相对的按工具的工作目录解析、解析软链)是不是真标注目录或在它里面。"""
     p = os.path.expanduser(path)
     if not os.path.isabs(p):
         p = os.path.join(cwd or os.getcwd(), p)
@@ -318,6 +321,7 @@ def _inside_annotations(path: str, rules: dict, cwd: str | None) -> bool:
 # ---------------------------------------------------------------- 钩子入口
 
 def main(argv=None) -> int:
+    """钩子入口:argv[0] 是规则文件,钩子输入从标准输入读。拦就打印 deny;读不懂就以 2 退出(Claude Code 拦下)。"""
     argv = sys.argv[1:] if argv is None else argv
     try:
         with open(argv[0], encoding="utf-8") as f:

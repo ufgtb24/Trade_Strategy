@@ -64,19 +64,14 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
         runs = fix_run.tainted_runs(rounds)
         b = tf.brief(repo, rounds, a.pattern, machine=machine, tainted=[fix_run.as_tainted(r) for r in runs],
                      running_since=fix_run.running_since(rounds, machine))
-        told = {tuple(t["batches"]) for t in (b.record or {}).get("tainted", [])}
         print("——给他——")
         print(b.text.rstrip("\n") or "(两轮之间没有要说的工具修改)")
         print("——给你——")
         for line in ([problem] if problem else []) + notes + [f"照他在答题那一块的作答记下:{x} → {st}"
                                                                for x, st in settled]:
             print(f"- {line}")
-        for line in b.lines:
+        for line in b.lines + fix_run.restore_notes(runs, b.record):
             print(f"- {line}")
-        for r in runs:
-            if tuple(r["tainted"]["batches"]) in told:
-                print(f"- 修的运行 {r['id']} 期间改了或没了的那几批,运行前的样子在 {r['tainted']['kept']}:"
-                      "他说恢复,告诉他这个位置、请他自己照着放回去,你不动标注")
         if b.record is None:
             print("- 没有要他回话的,不用 apply")
         return 0

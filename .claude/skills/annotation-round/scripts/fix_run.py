@@ -37,7 +37,6 @@ def _parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("start", parents=[common], help="起一次(交还之后、两轮之间记下毛病之后)")
     p.add_argument("--transcript", action="append", default=[], help="另给的对话记录(这次会话的自动带上)")
-    p.add_argument("--reason", default="", help="为什么起(交还 / 报毛病),记进运行记录")
     sub.add_parser("resume", parents=[common], help="要补起就补起")
     sub.add_parser("status", parents=[common], help="一行事实")
     return ap
@@ -67,7 +66,7 @@ def main(argv=None) -> int:
             transcripts, reason = [], f"补起:{why}"
         else:
             transcripts = [str(Path(t).resolve()) for t in a.transcript] + [str(t) for t in draft.session_transcripts()]
-            reason = a.reason
+            reason = "交还之后或报了毛病之后起"
         extra = {k: v for k, v in (("worktree_name", a.worktree_name), ("branch", a.branch), ("base", a.base),
                                    ("skill", a.skill), ("config", a.config and str(Path(a.config).resolve())))
                  if v}

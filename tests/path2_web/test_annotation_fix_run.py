@@ -252,6 +252,46 @@ def test_start_detaches_and_a_second_start_is_blocked(env):
     assert rec["status"] == fix_run.DONE and len(rec["commits"]) == 1
 
 
+def test_lock_lives_with_claude_and_a_killed_run_unlocks_and_is_settled(env):
+    """看守进程单独被杀、claude 还在跑:锁照样算在跑(claude 拿着它);claude 也不在了才算解锁,下一次补比、记成
+    interrupted。关进程只按记下的进程号。"""
+    env.acts(sleep=60)
+    got = fix_run.start(env.plan(transcripts=["/t/k.jsonl"]), wait=20)
+    assert got.state == "started", got.line
+    deadline = time.monotonic() + 30
+    while not _record(env, got.run).get("claude_pid") and time.monotonic() < deadline:
+        time.sleep(0.2)
+    sup, child = fix_run.holder(env.rounds, "pc")["pid"], _record(env, got.run)["claude_pid"]
+    os.kill(sup, 9)
+    _gone(sup)
+    assert fix_run.holder(env.rounds, "pc") is not None and fix_run.resume_reason(env.rounds, "pc") is None
+    os.kill(child, 9)
+    _gone(child)
+    assert fix_run.holder(env.rounds, "pc") is None
+    assert "没跑完" in fix_run.resume_reason(env.rounds, "pc")
+    assert fix_run.settle(env.rounds, "pc") and _record(env, got.run)["status"] == fix_run.INTERRUPTED
+    assert "对话记录没交出去" in fix_run.resume_reason(env.rounds, "pc")
+
+
+def _gone(pid: int) -> None:
+    """等进程号 pid 的进程没了(它是本测试起的子孙进程,收掉僵尸)。"""
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        try:
+            if os.waitpid(pid, os.WNOHANG)[0] == pid:
+                return
+        except ChildProcessError:
+            pass
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return
+        if Path(f"/proc/{pid}/stat").exists() and Path(f"/proc/{pid}/stat").read_text().split()[2] == "Z":
+            return
+        time.sleep(0.1)
+    raise AssertionError(f"进程 {pid} 还在")
+
+
 def test_interrupted_run_is_settled_and_its_transcripts_carried(env):
     """看守进程中途死了:下一次(这里是开轮说明前的 settle)照本机留的运行前那份补比,记成 interrupted;
     它的对话记录由下一次运行接着交,排着的也带上。"""
@@ -285,6 +325,35 @@ def test_resume_reason_counts_open_bugs(env):
     tool_bugs.record_said(env.rounds, rnd="new_step/2026-12-11-1", step="两轮之间", quotes=["这里不对"], machine="pc")
     assert fix_run.resume_reason(env.rounds, "pc") == "没修完的毛病 1 条"
     assert fix_run.status_line(env.rounds, "pc").startswith("修的运行:没在跑;没修完的毛病 1 条 → 先补起")
+
+
+def test_opening_brief_and_opening_judgment_get_the_run(env, tmp_path):
+    """开轮说明(tool_fixes.py brief)照运行记录单列改了或没了的那几批,并告诉会话运行前那份在哪;开头判断
+    (round_state.py)的依据里有修的运行那一行。"""
+    env.acts(change=[B1])
+    rec = _supervise(env, env.plan())
+    adir = tmp_path / "empty-annotations"
+    adir.mkdir()
+    r = subprocess.run([sys.executable, str(_SKILL / "tool_fixes.py"), "brief", "new_step", "--no-fetch",
+                        "--annotation-dir", str(adir), "--repo", str(env.main), "--rounds-dir", str(env.rounds)],
+                       capture_output=True, text=True, cwd=_SKILL.parents[3])
+    assert r.returncode == 0, r.stdout + r.stderr
+    told, mine = r.stdout.split("——给你——")
+    assert "修的时候你的标注里改了或没了这几批" in told and "要不要照运行前的样子恢复由你定" in told
+    assert rec["tainted"]["kept"] in mine
+    assert fix_run.restore_notes([rec], None) == []
+    round_state = _load("round_state")
+    assert round_state._fix_run_line(env.rounds, {"machine": "pc"}).startswith("修的运行:没在跑,没有要补起的")
+
+
+_SKILL = Path(__file__).resolve().parents[2] / ".claude/skills/annotation-round/scripts"
+
+
+def _load(name: str):
+    spec = importlib.util.spec_from_file_location(f"annotation_round_{name}_fix_run", _SKILL / f"{name}.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
 
 
 # ---------------------------------------------------------------- 写之前拒(第 ③ 道)

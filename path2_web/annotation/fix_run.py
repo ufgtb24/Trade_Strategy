@@ -34,8 +34,10 @@ annotation-round 经命令 .claude/skills/annotation-round/scripts/fix_run.py �
 
 锁(spec D22)
 -------------
-毛病记录目录下的 LOCK_NAME。看守进程用 flock 独占它到自己结束(进程不在了,系统自动放开),文件里写 {run, machine, pid,
-started};放锁时清空。读的人:本机写的,试一下 flock 认真假;另一台机器写的(毛病记录目录随 Syncthing 同步)那台的进程
+毛病记录目录下的 LOCK_NAME。看守进程用 flock 独占它,文件里写 {run, machine, pid, started};起 claude 时把这把锁的
+文件描述符交给它,所以看守进程与 claude 都不在了才放开(看守进程单独被杀、claude 还在跑时照样算在跑)——进程不在了,
+系统自动放开;正常结束时看守进程清空内容、放锁(claude 留下没关的子进程也拿着这个描述符,放锁照样放开;
+看守进程死了的时候,它们不在了才放开)。读的人:本机写的,试一下 flock 认真假;另一台机器写的(毛病记录目录随 Syncthing 同步)那台的进程
 这边查不了,写下后 FOREIGN_LOCK_HOURS 小时内算在跑,过了算不在跑(待验证)。运行在跑时再起:有对话记录就排成一份
 `.wait`,下一次起运行时带上。
 
@@ -48,9 +50,10 @@ started};放锁时清空。读的人:本机写的,试一下 flock 认真假;另�
   运行前那份标注与批次清单(比完删掉)、上一次没提交的改动。
 
 运行记录字段
-    {schema, id, machine, pid, started, finished, status: running | done | failed | interrupted, reason,
-     transcripts, took, carried_by, local, worktree, branch, base, tip_before, commits, note,
+    {schema, id, machine, pid, claude_pid, started, finished, status: running | done | failed | interrupted, reason,
+     transcripts, took, carried, carried_by, main, local, worktree, branch, base, tip_before, commits, note,
      tainted: null | {batches, kept}, exit_code, init, result}
+- took:这一次带上的排着的对话记录(.wait 编号);carried / carried_by:这一次接了哪几次没交出去的 / 这一次的由哪一次接;
 - commits:tip_before 之后修的分支上带 `Tool-Bug:` 那一行(tool_bugs.trailer_line)的提交,旧的在前;
 - tainted.batches:改了或没了的批次(批次文件名去掉 .json);kept:它们运行前的样子在哪;
 - init:claude 起来时报的像浏览器的工具(browser_tools)、MCP(mcp_servers)、权限模式;result:结束时报的 subtype、
@@ -78,7 +81,7 @@ from path2_web.annotation.store import FIX_RUN_ENV
 from path2_web.config import MACHINE_PATTERN, load_config
 
 SCHEMA = 1
-FIX_SKILL = "annotation-fix"            # 修的模块(spec D22 候选名,票 20 建)
+FIX_SKILL = "annotation-fix"            # 修的模块的 skill 名(spec D22 候选名)
 WORKTREE_NAME = "annotation-fix"        # 主目录 .claude/worktrees/ 下修的 worktree 的名字
 RUNS_DIR = "fix_runs"                   # 毛病记录目录下放运行记录的子目录
 LOCK_NAME = "fix_run.lock"
@@ -159,7 +162,8 @@ def start(plan: Plan, *, wait: float = START_WAIT) -> Started:
     missing = _skill_missing(plan)
     if missing:
         queued = _queue(rounds, plan)
-        return Started("failed", None, missing + (f";这次的对话记录排上了({queued}),装上后补起时带上" if queued else ""))
+        return Started("failed", None, f"没起:{missing}" + (f";这次的对话记录排上了({queued}),装上后补起时带上"
+                                                             if queued else ""))
     run_id = _new_id(plan.machine)
     local = Path(plan.main) / LOCAL_DIR / run_id
     local.mkdir(parents=True)
@@ -242,6 +246,13 @@ def as_tainted(rec: dict) -> tool_fixes.Tainted:
     return tool_fixes.Tainted(batches=tuple(rec["tainted"]["batches"]), commits=tuple(rec.get("commits") or ()))
 
 
+def restore_notes(runs: Iterable[dict], brief_record: Optional[dict]) -> list[str]:
+    """开轮说明这一次新说到的批次清单变了的那几次:各一句给会话看的「运行前的样子在哪」(他说恢复时转告他)。"""
+    told = {tuple(t["batches"]) for t in (brief_record or {}).get("tainted", [])}
+    return [f"修的运行 {r['id']} 期间改了或没了的那几批,运行前的样子在 {r['tainted']['kept']}:他说恢复,告诉他这个"
+            "位置、请他自己照着放回去,你不动标注" for r in runs if tuple(r["tainted"]["batches"]) in told]
+
+
 def settle(rounds_dir: Path, machine: str) -> list[str]:
     """没有运行在跑时,把本机上一次没跑完的运行补比掉(记成 interrupted);返回补比了的几句。有运行在跑时什么也不做。"""
     path = _lock_path(Path(rounds_dir))
@@ -285,7 +296,7 @@ def supervise(plan: Plan, run_id: str) -> int:
         try:
             _prepare(plan, rec, local)
             _write_record(rounds, rec)
-            _run_claude(plan, rec, local)
+            _run_claude(plan, rec, local, lock)
         except Stop as e:
             rec["status"], rec["note"] = FAILED, str(e)
             print(f"没起:{e}", flush=True)
@@ -314,7 +325,7 @@ def _new_record(rounds: Path, plan: Plan, run_id: str, local: Path) -> dict:
     rec = {"schema": SCHEMA, "id": run_id, "machine": plan.machine, "pid": os.getpid(), "started": _iso(_now()),
            "finished": None, "status": RUNNING, "reason": plan.reason,
            "transcripts": list(dict.fromkeys(transcripts)), "took": [w["id"] for w in waits],
-           "carried": [r["id"] for r in carried], "carried_by": None, "local": str(local),
+           "carried": [r["id"] for r in carried], "carried_by": None, "main": plan.main, "local": str(local),
            "worktree": None, "branch": plan.branch, "base": None, "tip_before": None, "commits": [], "note": None,
            "tainted": None, "exit_code": None, "init": None, "result": None}
     _write_record(rounds, rec)
@@ -349,6 +360,7 @@ def worktree_path(main: Path, name: str) -> Path:
 
 
 def _prepare(plan: Plan, rec: dict, local: Path) -> None:
+    """准备修的 worktree(模块说明「一次运行」第 2 步),把 worktree、工作分支、修的分支起点记进 rec;不起 → Stop。"""
     main, real = Path(plan.main), Path(plan.annotation_dir)
     wt = worktree_path(main, plan.worktree_name)
     rec["worktree"] = str(wt)
@@ -380,7 +392,7 @@ def _skill_missing(plan: Plan) -> Optional[str]:
     base = plan.base or tool_bugs.checked_out_branch(Path(plan.main))
     path = f".claude/skills/{plan.skill}/SKILL.md"
     if _git(Path(plan.main), "cat-file", "-e", f"{base}:{path}", check=False).returncode:
-        return f"没起:工作分支 {base} 上还没有修的模块({path})"
+        return f"工作分支 {base} 上还没有修的模块({path})"
     return None
 
 
@@ -422,12 +434,12 @@ def _worktrees(main: Path) -> dict:
 
 def _provision(main: Path, wt: Path, annotation_rel: str, local: Path) -> None:
     """照修的 worktree 里的 .worktree-prep 补齐(link / require / run);标注目录那一项跳过(另拷副本)。"""
-    manifest = wt / ".worktree-prep"
-    if not manifest.exists():
+    prep_file = wt / ".worktree-prep"
+    if not prep_file.exists():
         return
     skip = Path(annotation_rel).as_posix().strip("/")
     log = []
-    for n, line in enumerate(manifest.read_text(encoding="utf-8").splitlines(), 1):
+    for n, line in enumerate(prep_file.read_text(encoding="utf-8").splitlines(), 1):
         line = line.strip()
         if not line or line.startswith("#"):
             continue
@@ -519,12 +531,13 @@ def _finalize(rounds: Path, rec: dict, local: Path, real: Optional[Path]) -> Non
             rec["tainted"] = {"batches": [n[:-len(".json")] for n in sorted(changed + missing)], "kept": str(kept)}
         shutil.rmtree(local / "before", ignore_errors=True)
         before_file.unlink()
-    if rec.get("tip_before") and rec.get("worktree"):
-        rec["commits"] = _fix_commits(Path(rec["worktree"]), rec["tip_before"], rec["branch"])
+    if rec.get("tip_before"):
+        rec["commits"] = _fix_commits(Path(rec["main"]), rec["tip_before"], rec["branch"])
 
 
 def _fix_commits(repo: Path, since: str, branch: str) -> list[str]:
-    """since 之后 branch 上带 Tool-Bug 那一行的提交,旧的在前。读不出(worktree 已删)为 []。"""
+    """since 之后 branch 上带 Tool-Bug 那一行的提交,旧的在前(在主目录查:修的 worktree 删了也查得到)。
+    分支没了为 []。"""
     r = _git(repo, "log", "--reverse", "--format=%H%x1f%B%x1e", f"{since}..refs/heads/{branch}", check=False)
     out = []
     for chunk in r.stdout.split("\x1e"):
@@ -564,7 +577,9 @@ def claude_command(plan: Plan, rec: dict, settings_file: Path) -> list[str]:
             "--no-session-persistence", "--append-system-prompt", RULES, *plan.claude_args]
 
 
-def _run_claude(plan: Plan, rec: dict, local: Path) -> None:
+def _run_claude(plan: Plan, rec: dict, local: Path, lock: "_Lock") -> None:
+    """起 claude 并等它结束(模块说明「一次运行」第 3 步):写好钩子的规则与设置,带标记、交给它锁的文件描述符;
+    结束后把退出码、起来时与结束时报的摘要、done / failed 记进 rec。"""
     main, real = Path(plan.main), Path(plan.annotation_dir)
     rules = guard_rules(main, real, config=Path(plan.config) if plan.config else None, log=local / "guard.log")
     (local / "guard.json").write_text(json.dumps(rules, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -575,7 +590,7 @@ def _run_claude(plan: Plan, rec: dict, local: Path) -> None:
     with open(local / "claude.jsonl", "w", encoding="utf-8") as out, \
             open(local / "claude.err", "w", encoding="utf-8") as err:
         proc = subprocess.Popen(claude_command(plan, rec, settings), cwd=main, env=env, stdin=subprocess.DEVNULL,
-                                stdout=out, stderr=err)
+                                stdout=out, stderr=err, pass_fds=(lock.fd,))
         rec["claude_pid"] = proc.pid
         _write_record(Path(plan.rounds_dir), rec)
         rc = proc.wait()
@@ -716,27 +731,37 @@ def _runs_dir(rounds: Path) -> Path:
 
 def _records(rounds: Path) -> list[dict]:
     """全部运行记录,按编号排;读不出的跳过。"""
-    folder = _runs_dir(rounds)
-    out = []
-    for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
-        if not _RUN_RE.fullmatch(f.stem):
-            continue
-        try:
-            rec = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(rec, dict) and rec.get("schema") == SCHEMA and rec.get("id") == f.stem:
-            out.append(rec)
-    return out
+    return _read_all(rounds, ".json")
 
 
 def _write_record(rounds: Path, rec: dict) -> None:
+    _write_json(rounds, f"{rec['id']}.json", rec)
+
+
+def _read_all(rounds: Path, suffix: str) -> list[dict]:
+    """运行目录里某种扩展名的 JSON(编号与文件名对得上、格式版本是这一版的),按编号排;读不出的跳过。"""
+    folder = _runs_dir(rounds)
+    out = []
+    for f in sorted(folder.glob(f"*{suffix}")) if folder.is_dir() else []:
+        stem = f.name[:-len(suffix)]
+        if not _RUN_RE.fullmatch(stem):
+            continue
+        try:
+            obj = json.loads(f.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(obj, dict) and obj.get("schema") == SCHEMA and obj.get("id") == stem:
+            out.append(obj)
+    return out
+
+
+def _write_json(rounds: Path, name: str, obj: dict) -> None:
+    """写进运行目录:先写隐藏的临时文件,再原子改名(同步的那台机器读不到写了一半的)。"""
     folder = _runs_dir(rounds)
     folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{rec['id']}.json"
-    tmp = folder / f".{path.name}.{os.getpid()}.tmp"
-    tmp.write_text(json.dumps(rec, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, path)
+    tmp = folder / f".{name}.{os.getpid()}.tmp"
+    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+    os.replace(tmp, folder / name)
 
 
 def _carry(rec: dict) -> bool:
@@ -745,16 +770,8 @@ def _carry(rec: dict) -> bool:
 
 
 def _waits(rounds: Path) -> list[dict]:
-    folder = _runs_dir(rounds)
-    out = []
-    for f in sorted(folder.glob("*.wait")) if folder.is_dir() else []:
-        try:
-            w = json.loads(f.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(w, dict) and w.get("id") == f.stem:
-            out.append(w)
-    return out
+    """排着的对话记录(两台机器的都在,调用方按机器挑)。"""
+    return _read_all(rounds, ".wait")
 
 
 def _queue(rounds: Path, plan: Plan) -> Optional[str]:
@@ -762,13 +779,8 @@ def _queue(rounds: Path, plan: Plan) -> Optional[str]:
     if not plan.transcripts:
         return None
     wid = _new_id(plan.machine)
-    folder = _runs_dir(rounds)
-    folder.mkdir(parents=True, exist_ok=True)
-    w = {"schema": SCHEMA, "id": wid, "machine": plan.machine, "created": _iso(_now()), "reason": plan.reason,
-         "transcripts": plan.transcripts}
-    tmp = folder / f".{wid}.wait.{os.getpid()}.tmp"
-    tmp.write_text(json.dumps(w, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    os.replace(tmp, folder / f"{wid}.wait")
+    _write_json(rounds, f"{wid}.wait", {"schema": SCHEMA, "id": wid, "machine": plan.machine, "created": _iso(_now()),
+                                        "reason": plan.reason, "transcripts": plan.transcripts})
     return wid
 
 
