@@ -104,10 +104,24 @@ look.py / giveback.py / cutoff_chart.py 的测量(参数由会话当场定;selfc
   轮次目录与 mapping,碰不到源仓库。
 - 临时目录跑完删掉(--keep 留下,报告末尾写位置)。
 
+数空档(spec §5.8)
+-----------------
+旧轮次里从没出现过的那种记录,代码怎么改重放都报「一样」:处理它的代码每轮照跑,只是读到的是空的。所以每轮每边
+摆好副本之后、跑定格之前,在 checkout 里用那份代码的 path2_web/annotation/record_kinds.py 数一遍这一轮重放实际
+读到的材料:标注副本,和这一轮用到的账本(这一轮的 mapping-before;原来那一轮走完了的,再加走完那几步用的那份)。
+种类与取值照那份代码的格式定义取、各轮照它自己存的格式数(record_kinds 的模块说明)。各轮相加,一条都没有的
+列为空档,报告末尾「空档」一节列出;node 改名在新格式里数不出来,那一节固定列一条「重放核不了」。
+- 两边各数各的:两边都数得了,空档取并集(一边是 0 的就列),两边条数对不上的种类另列一行——格式定义或读法改了,
+  这本身就是要解释的不同;一边的代码没有 record_kinds(本节之前的旧代码)就只用另一边,写明;两边都没有写明数不了。
+- 名字提示(只作提示,不当判据):空档里每种记录配上代码处理它时多半会用到的字(取值本身,如 upheld;没有取值的用
+  种类名),B 相对 A 改了的工具代码行里出现这些字的,在那一条后面标「改动的行里出现了 …」。碰没碰到由审查的人拿着
+  空档清单自己核。
+- 不改各步的结果、不改退出码;--brief 照样列(空档只有种类与条数,没有他的原话)。
+
 输出与退出码
 ------------
 报告(Markdown)打到标准输出:开头是两份代码、替换规则、护栏结果、耗时,接着逐轮一张表(每步一样 / 不一样 /
-跳过),最后逐处列「不一样」。每处差异在标准输出最多列 --max-lines 行,--out 写一份不截断的。差异内容里有用户的
+跳过),再逐处列「不一样」,最后是「空档」一节(各种记录的条数只写进 --out 的全文)。每处差异在标准输出最多列 --max-lines 行,--out 写一份不截断的。差异内容里有用户的
 原话(反馈、账本里记的话):要提交进 git 的证据用 --brief(只列哪一轮、哪一步、哪一项和行数),全文留在临时目录。
 处处一样以 0 退出;有不一样以 1 退出;拒绝、准备失败、副本核对不过或真标注已有的文件变了以 2 退出。
 
@@ -460,6 +474,7 @@ class SideRound:
     error: Optional[str] = None
     seconds: float = 0.0
     subs: list = field(default_factory=list)
+    kinds: Optional[dict] = None                   # 这一轮材料里各种记录的条数(_COUNT 的输出;数空档)
 
 
 def discover_rounds(source: Path, pattern: str) -> list[RoundCase]:
@@ -570,6 +585,7 @@ def _run_round(co: Checkout, case: RoundCase, with_pool: bool) -> SideRound:
         if copy.rc != 0 or '"same_state": true' not in copy.out:
             res.error = f"副本核对没过:{copy.out.strip()[-1500:]}"
             return res
+        res.kinds = _count_kinds(co, case)
         step("open", [f"{S}/round_state.py", "--pattern", P])
         if with_pool:
             step("pool", [f"{S}/pool_sample.py", P])
@@ -672,6 +688,42 @@ b = read_annotations(real, as_of=seen)
 print(json.dumps({"same_state": a["state"] == b["state"],
                   "copy": {k: v["through"] for k, v in a["machines"].items()}}))
 """
+
+_COUNT = """
+import json, sys
+try:
+    from path2_web.annotation import record_kinds
+except ImportError as e:
+    print(json.dumps({"missing": str(e)}, ensure_ascii=False))
+    raise SystemExit(0)
+from path2_web.config import load_config
+c = record_kinds.count_dir(load_config(), sys.argv[1:])
+print(json.dumps({**c.to_json(), "names": record_kinds.names(), "uncheckable": list(record_kinds.UNCHECKABLE)},
+                 ensure_ascii=False))
+"""
+
+
+def _count_kinds(co: "Checkout", case: RoundCase) -> dict:
+    """这一轮重放读到的材料里各种记录的条数(模块说明「数空档」):标注副本,这一轮的账本(已摆成 checkout 里的
+    mapping),原来那一轮走完了的再加走完那几步用的那份。返回 _COUNT 打印的那份;数不了的返回 {"missing": 原因}。"""
+    app = case.data.get("app_id")
+    ledgers = []
+    if app is not None:
+        mapping = co.root / "path2_apps" / app / "mapping.yaml"
+        if mapping.exists():
+            ledgers.append(str(mapping))
+        if case.has_report:
+            post, _why = _post_ledger(co, case)
+            if post is not None and post.exists():
+                ledgers.append(str(post))
+    co.guard()
+    code, out = co.run(["-c", _COUNT, *ledgers])
+    try:
+        got = json.loads(out.strip().splitlines()[-1]) if code == 0 else None
+    except (ValueError, IndexError):
+        got = None
+    return got if isinstance(got, dict) else {"missing": f"数的那一步没跑成(退出码 {code}):{out.strip()[-300:]}"}
+
 
 _FEATURES = """
 import json
@@ -786,6 +838,7 @@ class Outcome:
     today: str
     work: Path
     seconds: float
+    changed: list = field(default_factory=list)    # B 相对 A 改了的工具代码行(名字提示用,changed_tool_lines)
 
 
 def _replay(a) -> int:
@@ -848,13 +901,16 @@ def _replay(a) -> int:
                 f.result()
     finally:
         guard1 = _guard_snapshot(source, a.pattern)
+        first = {side: co for (side, _k), co in reversed(list(checkouts.items()))}
+        changed = changed_tool_lines(first["A"].root, first["B"].root) if {"A", "B"} <= set(first) else []
         for co in checkouts.values():
             if not a.keep:
                 co.remove()
         if not a.keep:
             shutil.rmtree(work, ignore_errors=True)
 
-    return _report(a, Outcome(source, rounds, specs, results, guard0, guard1, today, work, time.time() - t_start))
+    return _report(a, Outcome(source, rounds, specs, results, guard0, guard1, today, work, time.time() - t_start,
+                              changed))
 
 
 def _report(a, o: Outcome) -> int:
@@ -938,6 +994,9 @@ def _report(a, o: Outcome) -> int:
                 short.append(f"…(还有 {len(f.lines) - a.max_lines} 行,--out 里有全文)")
             put("```")
             put()
+    for line, cap_only in gap_section([o.results.get(("A", r.stem)) for r in o.rounds],
+                                      [o.results.get(("B", r.stem)) for r in o.rounds], o.changed):
+        put(line, cap_only=cap_only)
     if a.save:
         _save(Path(a.save), o.rounds, o.results, o.today)
         put("各步原始输出另存在 --save 给的目录" if a.brief else f"各步原始输出存在 {a.save}")
@@ -953,6 +1012,165 @@ def _report(a, o: Outcome) -> int:
     if a.out:
         Path(a.out).write_text("\n".join(full) + "\n", encoding="utf-8")
     return status
+
+
+# ───────────────────────── 空档 ─────────────────────────
+@dataclass
+class SideKinds:
+    """一边各轮的条数相加(tally_side):totals {名字: 条数};order 是这边代码认得的名字的次序;sources {名字: {来源: 条数}};
+    formats 读到的账本格式;uncheckable [(名字, 为什么)];missing 是没数到的轮次与原因;problems 是读不了的账本。"""
+    totals: dict = field(default_factory=dict)
+    order: list = field(default_factory=list)
+    sources: dict = field(default_factory=dict)
+    formats: set = field(default_factory=set)
+    uncheckable: list = field(default_factory=list)
+    missing: list = field(default_factory=list)
+    problems: list = field(default_factory=list)
+    counted: int = 0
+
+
+def tally_side(per_round: list) -> SideKinds:
+    """一边各轮(SideRound 或 _COUNT 的输出 dict,没跑到的为 None)的条数相加。"""
+    out = SideKinds()
+    for i, r in enumerate(per_round):
+        k = r.kinds if isinstance(r, SideRound) else r
+        if not isinstance(k, dict) or "missing" in k:
+            out.missing.append(f"第 {i + 1} 轮:" + ((k or {}).get("missing") if isinstance(k, dict) else "没数到"))
+            continue
+        out.counted += 1
+        for n in k.get("names") or []:
+            if n not in out.totals:
+                out.order.append(n)
+                out.totals[n] = 0
+        for n, c in (k.get("counts") or {}).items():
+            if n not in out.totals:
+                out.order.append(n)
+            out.totals[n] = out.totals.get(n, 0) + c
+        for n, src in (k.get("by_source") or {}).items():
+            mine = out.sources.setdefault(n, {})
+            for where, c in src.items():
+                mine[where] = mine.get(where, 0) + c
+        out.formats |= {str(f) for f in k.get("formats") or []}
+        unc = k.get("uncheckable")
+        if unc and tuple(unc) not in [tuple(u) for u in out.uncheckable]:
+            out.uncheckable.append(list(unc))
+        out.problems += k.get("problems") or []
+    return out
+
+
+LEGACY_PREFIX = "旧账本 "
+
+
+def gap_names(a: SideKinds, b: SideKinds) -> tuple[list, list, list]:
+    """(空档的名字, 两边条数对不上的 [(名字, A, B)], 只有一边认得的名字)。数得了的边才算;空档取两边的并集,
+    次序先 B 后 A。"""
+    sides = [x for x in (b, a) if x.counted]
+    gaps = []
+    for side in sides:
+        for n in side.order:
+            if side.totals.get(n, 0) == 0 and n not in gaps:
+                gaps.append(n)
+    differ, only = [], []
+    if a.counted and b.counted:
+        for n in dict.fromkeys(b.order + a.order):
+            if n in a.totals and n in b.totals:
+                if a.totals[n] != b.totals[n]:
+                    differ.append((n, a.totals[n], b.totals[n]))
+            else:
+                only.append(n)
+    return gaps, differ, only
+
+
+def _hint_token(name: str) -> Optional[str]:
+    """名字提示用的字:有取值的取值本身,没有的取种类名最后一段;不到 3 个字的不提示(到处都有)。"""
+    tail = name.split("=", 1)[1] if "=" in name else re.split(r"[ .]", name)[-1]
+    return tail if len(tail) >= 3 else None
+
+
+def _hinted(token: Optional[str], changed: list) -> bool:
+    if not token:
+        return False
+    if token.isascii():
+        pat = re.compile(rf"(?<![A-Za-z0-9]){re.escape(token)}(?![A-Za-z0-9])", re.IGNORECASE)
+        return any(pat.search(ln) for ln in changed)
+    return any(token in ln for ln in changed)
+
+
+def gap_section(per_round_a: list, per_round_b: list, changed: list) -> list:
+    """报告末尾「空档」一节:[(行, 只进 --out 全文)]。各轮相加、两边并起来(模块说明「数空档」)。"""
+    a, b = tally_side(per_round_a), tally_side(per_round_b)
+    lines = [("## 空档", False), ("", False)]
+    if not a.counted and not b.counted:
+        why = "; ".join(a.missing[:1] + b.missing[:1]) or "没有一轮跑到数的那一步"
+        return lines + [(f"两边都数不了空档({why}):没有空档清单,重放报「一样」的不能当成材料里有过这些情形", False),
+                        ("", False)]
+    lines.append(("被重放各轮读到的材料里一条都没有的记录(两边各用自己代码的格式定义数,各轮相加):改动碰到这些"
+                  "记录的处理时,重放报「一样」不算验过。", False))
+    lines.append(("", False))
+    gaps, differ, only = gap_names(a, b)
+    legacy_seen = "legacy" in (a.formats | b.formats)
+    shown = [n for n in gaps if legacy_seen or not n.startswith(LEGACY_PREFIX)]
+    for n in shown:
+        tok = _hint_token(n)
+        lines.append((f"- {n}" + (f"(改动的行里出现了「{tok}」,只作提示)" if _hinted(tok, changed) else ""), False))
+    if not legacy_seen and len(shown) < len(gaps):
+        lines.append((f"- {LEGACY_PREFIX.strip()}:被重放的各轮里没有旧格式的账本,旧格式的各种记录({len(gaps) - len(shown)} 种)"
+                      "全是空档", False))
+    for name, why in (b.uncheckable or a.uncheckable):
+        lines.append((f"- {name}:{why}", False))
+    if differ:
+        lines.append(("- 两边条数对不上(格式定义或读法改了,要由这条改动解释):"
+                      + ";".join(f"{n} A {x} / B {y}" for n, x, y in differ), False))
+    if only:
+        lines.append(("- 只有一边的代码认得的种类:" + "、".join(only), False))
+    for side, k in (("A", a), ("B", b)):
+        if not k.counted:
+            lines.append((f"- {side} 边数不了({k.missing[0] if k.missing else '没数到'}),只用另一边", False))
+        elif k.missing:
+            lines.append((f"- {side} 边有几轮没数到:" + ";".join(k.missing), False))
+        if k.problems:
+            lines.append((f"- {side} 边读不了的账本:" + ";".join(dict.fromkeys(k.problems)), False))
+    lines.append(("", False))
+    lines.append(("### 各种记录的条数(不是 0 的;B 边分来源)", True))
+    for n in dict.fromkeys(b.order + a.order):
+        x, y = a.totals.get(n), b.totals.get(n)
+        if not x and not y:
+            continue
+        src = "、".join(f"{w} {c}" for w, c in (b.sources.get(n) or {}).items())
+        lines.append((f"- {n}:A {'—' if x is None else x} / B {'—' if y is None else y}" + (f"({src})" if src else ""),
+                      True))
+    lines.append(("", False))
+    return lines
+
+
+_SKIP_PARTS = {"__pycache__", ".venv", "node_modules", ".pytest_cache"}
+
+
+def changed_tool_lines(root_a: Path, root_b: Path) -> list[str]:
+    """B 相对 A 改了的工具代码行(TOOL_DIRS 下的文字文件;去掉 __pycache__ 等运行产物与 app 的 mapping.yaml):
+    删掉与加上的行原样,不带文件名。只给名字提示用。"""
+    out = []
+    for d in TOOL_DIRS:
+        files = set()
+        for root in (root_a, root_b):
+            base = root / d
+            if base.is_dir():
+                files |= {p.relative_to(root) for p in base.rglob("*")
+                          if p.is_file() and not (_SKIP_PARTS & set(p.parts)) and p.suffix != ".pyc"
+                          and p.name != "mapping.yaml"}
+        for rel in sorted(files):
+            fa, fb = root_a / rel, root_b / rel
+            try:
+                ta = fa.read_text(encoding="utf-8") if fa.exists() else ""
+                tb = fb.read_text(encoding="utf-8") if fb.exists() else ""
+            except UnicodeDecodeError:
+                continue
+            if ta == tb:
+                continue
+            for ln in difflib.unified_diff(ta.splitlines(), tb.splitlines(), lineterm="", n=0):
+                if ln[:1] in "+-" and not ln.startswith(("+++", "---")):
+                    out.append(ln[1:])
+    return out
 
 
 def _mask(line: str, subs: list) -> str:

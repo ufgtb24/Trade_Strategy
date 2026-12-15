@@ -73,8 +73,8 @@
 每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项},另可带 features:这句话挂在哪几个特征下(特征
 编号的数组,可省)。只在会话判了挂哪时写(他的话里没有特征名、原话和这一处的对象里都认不出说的是哪个特征,spec
 §2.4):下次在那个特征下比新话时找得到它(path2_web/annotation/attach.py)。同一处再记、没给 features 时沿用原来
-那个值的 features(挂哪是这一处的事,不随换一句话丢掉)。种类与各自的对象、值、另带的几项都在 PLACE_KINDS 与
-_check_value 里。
+那个值的 features(挂哪是这一处的事,不随换一句话丢掉)。种类与各自的对象、值、另带的几项都在 PLACE_KINDS、
+PLACE_VALUES(取值固定的那几种)与 _check_value 里。
 
 取晚的(spec §2.2、D17)
 ----------------------
@@ -242,6 +242,8 @@ PLACE_KINDS = {
     "answer": (("题号",), "那道题的选项", ("scope", "other")),
     "sample": (("股票", "日期"), "pos / neg", ()),
 }
+# 取值是固定几种的种类 → 那几种取值(_check_value 照它核;重放数空档时每种取值各算一种,path2_web/annotation/record_kinds.py)
+PLACE_VALUES = {"days": DAY_VALUES, "counts": COUNTS_VALUES, "escalation": ESCALATION_VALUES, "sample": SAMPLE_VALUES}
 PLACE_FEATURES = "features"                         # 一处的值都可带:会话判的这句话挂在哪几个特征下(模块说明)
 
 
@@ -360,7 +362,7 @@ def _check_value(kind: str, value, extra: Mapping, question_type: Optional[str] 
         raise LedgerError(f"{kind} 不带这几项: {', '.join(bad)}")
     extra = {k: v for k, v in extra.items() if v is not None and v is not False}
     if kind == "days":
-        if value not in DAY_VALUES:
+        if value not in PLACE_VALUES["days"]:
             raise LedgerError(f"days 的值只能是 upheld(还算)/ cleared(不算): {value!r}")
     elif kind == "cut":
         m = re.fullmatch(r"(\d{4}-\d{2}-\d{2})?~(\d{4}-\d{2}-\d{2})?", value or "")
@@ -372,13 +374,13 @@ def _check_value(kind: str, value, extra: Mapping, question_type: Optional[str] 
         if not isinstance(value, str) or not _NODE.fullmatch(value):
             raise LedgerError(f"segment 的值是 node 名(标识符写法): {value!r}")
     elif kind == "counts":
-        if value not in COUNTS_VALUES:
+        if value not in PLACE_VALUES["counts"]:
             raise LedgerError(f"counts 的值只能是 no(不再作数)/ yes(还作数): {value!r}")
     elif kind == "sample":
-        if value not in SAMPLE_VALUES:
+        if value not in PLACE_VALUES["sample"]:
             raise LedgerError(f"sample 的值只能是 pos(这天就该买)/ neg(这天整个不该买): {value!r}")
     elif kind == "escalation":
-        if value not in ESCALATION_VALUES:
+        if value not in PLACE_VALUES["escalation"]:
             raise LedgerError(f"escalation 的值只能是 {' / '.join(ESCALATION_VALUES)}: {value!r}")
         if "charts" in extra:
             _text(extra["charts"], "图")
