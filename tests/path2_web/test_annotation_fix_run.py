@@ -143,7 +143,7 @@ def test_full_run_changed_or_missing_batches_hold_the_batch(env):
     assert seen["ann_is_link"] is False and seen["ann"] == sorted([B1, B2, B3]) and seen["datasets_link"] is True
     assert seen["marker"] == str(env.real.resolve()) and seen["branch"] == "fixes"
     assert seen["env"] == {"VIRTUAL_ENV": None, "CLAUDE_CODE_SESSION_ID": None, "CLAUDECODE": None}
-    assert seen["bg_wait"] == "0"          # 派的代理(独立审查)交回之前不收工
+    assert seen["bg_wait"] == str(fix_run.BG_WAIT_MS) and fix_run.BG_WAIT_MS >= 30 * 60 * 1000   # 审查交回之前不收工
     argv = seen["argv"]
     assert argv[argv.index("--worktree") + 1] == "fixwt" and "--strict-mcp-config" in argv and "--no-chrome" in argv
     assert "/t/a.jsonl" in argv[argv.index("-p") + 1] and "fix-probe" in argv[argv.index("-p") + 1]

@@ -34,7 +34,7 @@ uv run python .claude/skills/annotation-fix/scripts/fix.py start --rounds-dir <D
 
 对话记录不是「无」时，先派它，等它交回再修：
 
-- Agent 工具，`subagent_type: "annotation-bug-finder"`，**显式写 `model: "opus"`**；前台跑，同一回合里等它交回。
+- Agent 工具，`subagent_type: "annotation-bug-finder"`，**显式写 `model: "opus"`**。它在后台跑：派出后这一轮可以先结束，等它交回再修。
 - 派工消息只写两样：start 打印的 round 文件路径（绝对路径）、给你的那几份对话记录路径。不写看法、预期、要它找什么。末尾原样附一句：「调工具纪律：中途消息正文至多一句状态行（无代码 token、不预告"我去调用 X"），随后直接发调用；长篇解释只放不再调工具的收尾消息。若发现自己把调用写成了正文文字，不要停笔，在同一条消息里立即发出真正的调用。」
 - 报 `Agent type not found`：改用 `subagent_type: "general-purpose"`、`model: "opus"`，prompt 是 `.claude/agents/annotation-bug-finder.md` 去掉开头 `---` 之间那几行后的正文，后面另起一段附那两样输入，末尾同样附那句调工具纪律。
 - round 文件是「无」的，不派。
@@ -101,7 +101,7 @@ summary 是下一轮开头说给他听的话：业务话，按类说（「以后
    - 放宽 `form` 检查：在重放留下的两份代码里（命令加 `--keep`，报告末尾写着临时目录，用完删掉）各跑一遍这道检查的命令，对象是过去交给他的字（`<D>/<P>/` 下各轮的 `.report.md`、`.handback.md`，题与说明的目录）：修之前拦下的，修之后除了这次要放过的那几个都还拦下。比的结果写进 `<S>/verify-<毛病编号>.md`。
    - 交给他看的字查内部词：summary，和改动里新加、改了的会原样到他眼前的字（脚本打印给他的句子、页面上的字）逐段 `printf '%s' "<那段字>" | uv run python .claude/skills/annotation-round/scripts/internal_words.py <P>`，查到就改写。
 3. **数规则**：`uv run python .claude/skills/annotation-fix/scripts/rules.py compare X`。报「净增」的，先在同一类里删、并旧规矩抵掉；抵不掉的撤掉改动，按 `question` 档记（「这类毛病要修，就得让工具多做 X」）。报「没标分类的检查」的，补上标记。
-4. **独立审查**：派 `annotation-fix-review`（Agent 工具，**显式 `model: "opus"`**，前台等它交回）。派工只给：毛病编号、`<D>`、起点 `X`、修的 worktree 的路径、重放结果文件的路径，和写了的话 `<S>/verify-<毛病编号>.md` 的路径；不给你的结论与理由。末尾原样附第 3 节那句调工具纪律。它报「结论：过」才算过。
+4. **独立审查**：派 `annotation-fix-review`（Agent 工具，**显式 `model: "opus"`**；它在后台跑，这一轮可以先结束等它交回，交回之前不动 worktree：它看的是 worktree 现在的样子）。派工只给：毛病编号、`<D>`、起点 `X`、修的 worktree 的路径、重放结果文件的路径，和写了的话 `<S>/verify-<毛病编号>.md` 的路径；不给你的结论与理由。末尾原样附第 3 节那句调工具纪律。它报「结论：过」才算过。
 
 ### 4.6 没过、修不了
 
