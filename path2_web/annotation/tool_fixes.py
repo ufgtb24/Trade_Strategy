@@ -57,13 +57,13 @@ status_line 是给续跑的一行事实。他不碰 git。
 开头说明(brief)
 ---------------
 读毛病记录里修的模块写的那一句话与档,拼成给他看的一小段白话(从短,spec D7):
-- 修好了、待合的:他上次指出的(said)、上一轮挪到下一轮的(moved_out 里挪出去了的;没挪的照带不带 deferral 说成
-  「又出了毛病、改成问你的那一处」「当时绕过去照常做了的那一处」,_lead)、开轮时数出来的(counted)各一行;档为 notice
-  (会动他已有东西)的单列一段,summary 里写会变什么、带改前改后的例子;找毛病代理找的(spotted)、档为 direct 的合成
-  一句「另修了 N 处内部问题」。带编号的行他可以说「第 N 条不要」。
+- 修好了、待合的:他上次指出的(said)、上一轮挪到下一轮的(moved_out 里挪出去了的;没挪、带 deferral 的说成「又出了
+  毛病、改成问你的那一处」,_lead)、开轮时数出来的(counted)各一行;档为 notice(会动他已有东西)的单列一段,summary
+  里写会变什么、带改前改后的例子;他没见过的(_unseen:找毛病代理找的 spotted,会话绕过去照常做了的——moved_out 里
+  没挪、不带 deferral)、档为 direct 的合成一句「另修了 N 处内部问题」。带编号的行他可以说「第 N 条不要」。
 - 要他定的(asked):每条一行题,选项固定「做 / 先不做」、推荐做(修的模块只把它想修、却不能自己定的改成问他)。
-- 没修好的(unfixable)、查下来不是毛病的(unfounded):他看得见的来源各一行带过;spotted 的修不了合成一句,
-  spotted 的不是毛病不说(他没见过、什么也没改)。
+- 没修好的(unfixable)、查下来不是毛病的(unfounded):他见过的各一行带过;他没见过的修不了合成一句,不是毛病不说
+  (他没见过、什么也没改)。
 - 修的运行前后真标注批次清单变了的那一批(Tainted,起修的运行比出来交给 brief):单列是哪几批(哪台机器、几点存的),
   这一批修改不合,删不删由他定。
 - 还没修完的(recorded、只修不了过一次的 unfixable 里这次没单说的、正在跑的运行里刚修好的):一句「上次记的 N 条
@@ -117,7 +117,6 @@ _EACH, _NOTICE, _INNER = "each", "notice", "inner"      # 说明里分到哪一�
 _SOURCE_LEAD = {tool_bugs.SAID: "你上次指出的", tool_bugs.MOVED_OUT: "上一轮挪到下一轮的那一处",
                 tool_bugs.COUNTED: "开轮时数出来的"}
 _DEFERRAL_LEAD = "又出了毛病、改成问你的那一处"          # moved_out 里没挪、带 deferral 的
-_WORKED_AROUND_LEAD = "当时绕过去照常做了的那一处"        # moved_out 里没挪、不带 deferral 的
 _BRIEF_RE = re.compile(rf"(?:{MACHINE_PATTERN})-\d{{8}}T\d{{6}}\.\d{{3}}Z")
 _BATCH_RE = re.compile(rf"({MACHINE_PATTERN})-(\d{{8}}T\d{{6}}\.\d{{3}}Z)-[1-9]\d*")
 _IN_PROGRESS = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")
@@ -268,9 +267,8 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
             if tier == "notice" and not (e["summary"] or "").strip():     # 他的原话兜不了「会变什么」
                 lines.append(f"注意:{bug} 会动他已有的东西,却没写给他看的一句话(会变什么),不合")
                 continue
-            section = _NOTICE if tier == "notice" else (
-                _INNER if e["source"] == tool_bugs.SPOTTED or not words else _EACH)
-            if section == _INNER and e["source"] != tool_bugs.SPOTTED:
+            section = _NOTICE if tier == "notice" else (_INNER if _unseen(e) or not words else _EACH)
+            if section == _INNER and not _unseen(e):
                 lines.append(f"注意:{bug} 没写给他看的一句话,算进「内部问题」")
             listed.append(_Listed(status, e, words, section))
         elif status == tool_bugs.ASKED and bug not in placed:
@@ -279,9 +277,9 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
                 continue
             listed.append(_Listed(status, e, _summary(e), _EACH))
         elif status in (tool_bugs.UNFIXABLE, tool_bugs.UNFOUNDED) and (bug, status, _state(e)) not in told:
-            if status == tool_bugs.UNFOUNDED and e["source"] == tool_bugs.SPOTTED:
+            if status == tool_bugs.UNFOUNDED and _unseen(e):
                 continue
-            if e["source"] == tool_bugs.SPOTTED:
+            if _unseen(e):
                 listed.append(_Listed(status, e, "", _INNER))
             else:
                 words = (e["summary"] or "").strip() or (e["history"][-1]["note"] or "")
@@ -399,10 +397,19 @@ def _summary(e: dict) -> str:
     return ""
 
 
+def _unseen(e: dict) -> bool:
+    """他没见过这条:找毛病代理找的,或会话绕过去照常做了的(来源 moved_out、没挪、不带 deferral:他既没看到旁注,
+    也没被问)。修好了、档为 direct 的不单列,合进「另修了 N 处内部问题」;修不了的合进「另有 N 处内部问题这次没修好」;
+    不是毛病的不说。档为 notice 的照样单列在会动他东西的那一段(会变什么要告诉他)。"""
+    return e["source"] == tool_bugs.SPOTTED or (
+        e["source"] == tool_bugs.MOVED_OUT and not e["moved_out"] and not e.get("deferral"))
+
+
 def _lead(e: dict) -> str:
-    """说明里一行的开头:按来源说出处;来源 moved_out 的再看这一处挪出去没有(tool_bugs 模块说明「moved_out」)。"""
-    if e["source"] == tool_bugs.MOVED_OUT and not e["moved_out"]:
-        return _DEFERRAL_LEAD if e.get("deferral") else _WORKED_AROUND_LEAD
+    """说明里单列那一行的开头:按来源说出处;来源 moved_out、没挪、带 deferral 的说成改成问他的那一处(tool_bugs 模块
+    说明「moved_out」)。他没见过的(_unseen)不单列,到不了这里。"""
+    if e["source"] == tool_bugs.MOVED_OUT and e.get("deferral"):
+        return _DEFERRAL_LEAD
     return _SOURCE_LEAD[e["source"]]
 
 
@@ -411,7 +418,8 @@ def _state(e: dict) -> str:
 
 
 def _order(e: dict):
-    """说明里的先后:他说的、挪出去的(连同没挪的那两种)、数出来的、代理找的,同一种按编号。"""
+    """说明里的先后照 tool_bugs.SOURCES:他说的、来源 moved_out 的(挪出去了的与没挪的两种)、代理找的、数出来的,
+    同一种按编号。"""
     return (tool_bugs.SOURCES.index(e["source"]) if e["source"] in tool_bugs.SOURCES else 9, e["id"])
 
 
