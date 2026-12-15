@@ -642,8 +642,8 @@ onBeforeUnmount(() => {
 .fb-drag button { cursor: pointer; }
 .fb-kv { grid-template-columns: 72px 1fr; }
 .fb-line { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; }
-/* skill 判的日子:一天一组(日期、skill 判的值、两个改判按钮),多了折行 */
-.fb-skill { flex-wrap: wrap; }
+/* skill 判的日子:一天一组(日期、skill 判的值、两个改判按钮),多了折行,再多在这一行里滚动(高度待验证) */
+.fb-skill { flex-wrap: wrap; max-height: 14em; overflow-y: auto; }
 .fb-skill-day { display: inline-flex; align-items: center; gap: 4px; padding-right: 6px; }
 .fb-foot { margin: 6px 0 0; }
 .fb-tag { padding: 0 4px; border: 1.5px solid v-bind(UNMAPPED_EDGE); border-radius: 3px; background: #fff; cursor: help; }
