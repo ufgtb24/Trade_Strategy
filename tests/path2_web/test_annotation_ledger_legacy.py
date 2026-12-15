@@ -10,13 +10,13 @@ test_annotation_revision 的假 app 与临时标注,不读真实标注、不读�
 - 第一次在现有样子的账本上写,旧行逐字不动;
 - 会话段不在末尾、写法认不出时拒写;非法开头词、非法标签、半角双引号、同一天两边都记、from 写成 issue 名,都拒写,
   原文件逐字不变;
-- redefined 找不到用户同意的记录就拒写,账本里或本轮 .plan.md 里有就放行;
+- redefined 找不到用户同意的记录就拒写,账本里有就放行;
 - 写后校验不过(写坏、写错值、碰了别处)不落盘、不留临时文件;
 - mapping 原有的问题(如 features 指向不存在的 node)不拦写入,写入不能让它变;
 - 固定句写进去后认得出(decisions),旧行里写法对得上的也认得出;
 - 定格命令:存原样、写快照、核对;还没有 app 只定格;核对不过用原样恢复;从 round 文件补写快照;
 - 抽看回答只改那一个买点;命令行外壳拒写时以 1 退出、打印原因;
-- 改版报告把 from_choice、by_session 的行算作在 app 里的条件,noted 不算;
+- 摘要「还没评的日子」把 from_choice、by_session 的行算作在 app 里的条件,noted 不算;
 - 会话取的读法(票 05):记在 from 含那条反馈(或样本)的行上、只记行号和那一行的指纹(不抄原话),认得回来,和引特征
   条目同在一行时两样都认得出;那一行不存在、记录不在这个 pattern 里、接的行 from 不含它、自由文字里手拼,都拒写;
   命令行给 --round 时按定格时的标注取那一行。
@@ -616,7 +616,7 @@ def test_write_round_snapshot_refuses_an_older_round(env):
     assert "快照已写进" in N.write_round_snapshot(newer, p)
 
 
-# ───────────────────────── 改版报告认新开头词 ─────────────────────────
+# ───────────────────────── 摘要认新开头词 ─────────────────────────
 
 def test_report_counts_from_choice_and_by_session_as_in_app(env):
     _save(env, _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])))

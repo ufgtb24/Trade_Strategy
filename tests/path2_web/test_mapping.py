@@ -286,7 +286,7 @@ def test_reference_may_be_a_direct_sub_structure_node_but_not_deeper(files):
 
 
 def test_reference_read_before_other_checks(files):
-    """features 写坏了(提前结束检查)也照样带出合格的 reference:会话的改版报告不拦 problem,要靠它判整族反馈。"""
+    """features 写坏了(提前结束检查)也照样带出合格的 reference:会话的 version_diff 不拦 problem,要靠它判整族反馈。"""
     files("x", "pattern: p\nreference: a\nfeatures: [a]\n")
     [m] = mapping_mod.read_mappings(_Registry({"x": _fake("x")}))
     assert m["problem"] == "features must map 特征 ids to node ids" and m["reference"] == "a"

@@ -194,7 +194,7 @@ def test_by_feature_reads_five_kinds_and_counts_three_ways_apart():
 
 def test_by_feature_puts_question_answers_aside():
     """题带出的作答(source asked)答「是」「不是」都自成一格 asked、单列、不进「因它失败」:它们是 skill 挑来问的日子,
-    不和用户自己挑的混在一起(D14);页面上「找特征」的来源同一个分法(hints.ts);处理清单的「按特征分组」一节照常出,
+    不和用户自己挑的混在一起(D14);页面上「找特征」的来源同一个分法(hints.ts);摘要的「按特征分组」一节照常出,
     写成单列的那种,不报错。"""
     from path2_web.annotation.revision import _digest_features
     no = dict(_fb("f-pc-4", "AAA", "2024-01-06", "放量不够", source="asked"), answer="neg", question="q-pc-1",
@@ -215,7 +215,7 @@ def test_by_feature_puts_question_answers_aside():
 
 def test_by_feature_leaves_out_exits_and_unmarked_words_when_auto_match_is_off():
     """退出的一处不出现;自动匹配关着的特征没标的字不出现、亲手标的照算;第几处按位置数,主动引用、自动匹配、没接上的
-    主动引用都占号,退出的、关着的不占号(处理清单 mention: 的号,票 06);引用之外的字里退出的字算普通的字。"""
+    主动引用都占号,退出的、关着的不占号(摘要里「第几处」的号);引用之外的字里退出的字算普通的字。"""
     feats = [_feature("w-pc-1", "放量"), {**_feature("w-pc-2", "派发"), "auto_match": False}]
     line = {"body": [{"exit": "放量", "prior": "atom"}, "后", {"atom": "持续阴跌"}, "，又放量，", {"atom": "派发"}, "，派发"]}
     fb = dict(_fb("f-pc-3", "AAA", "2024-01-05", "放量后持续阴跌，又放量，派发，派发"), lines=[line])

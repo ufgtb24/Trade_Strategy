@@ -1,6 +1,6 @@
 {
  "about": [
-  "样本 match 的带答案例子。后端 path2_web/annotation/match.py 的 sample_match(给会话改版报告用)和前端 path2_web_ui/src/annotate/compareRead.ts 的 matchOf(画图用)都要逐例通过;这份文件是唯一的事实来源,测试从这里读,不另抄答案。",
+  "样本 match 的带答案例子。后端 path2_web/annotation/match.py 的 sample_match(给会话的摘要、version_diff 用)和前端 path2_web_ui/src/annotate/compareRead.ts 的 matchOf(画图用)都要逐例通过;这份文件是唯一的事实来源,测试从这里读,不另抄答案。",
   "params:算这些答案用的容差(买点离样本日几根以内算 matched,pos 用于正样本、neg 用于负样本)。它们不是默认值;默认值改了,这里不用改。",
   "days:例子共用的交易日(含美股休市日的空缺,如 2025-01-09、2025-01-20、2025-02-17)。距离数的是 K 线根数,不是自然日。",
   "cases:每例有 name、why(为什么是这个答案)、judgment(pos / neg)、样本日,以及 hits 和 expect。样本日写成 day(days 的下标);个别例子写成 date(一个不在 days 里的日期字符串,即样本日不是交易日)。",
