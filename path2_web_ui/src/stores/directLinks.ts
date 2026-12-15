@@ -6,7 +6,7 @@
  * 带 mode=compare 的链接能落在 compare 就落在 compare,其余一律落在 annotate(没跟成的也落在 annotate)。
  * - 股票 + 日期:代码先对股票列表(训练段副本里有的股票)核一遍,在就打开那只股票,图窗停在那天附近;
  *   不在就记下 not_found、不动当前的图。股票列表没拿到时不拦,交给后端判(同顶栏 symbol 输入)。
- * - 落在 compare 的股票 + 日期(会话改版报告里的链接):代码照上一条核;再等标注读完,链接里的 pattern 不在
+ * - 落在 compare 的股票 + 日期(会话的 version_diff 里的链接):代码照上一条核;再等标注读完,链接里的 pattern 不在
  *   标注里 → 记下 not_found(不新建这个 pattern);在就把当前 pattern 换成它,再等 mapping 读到(页面刚打开时
  *   还没读到),这个 pattern 有能用的 app 就打开那只股票、图窗停在那天附近、落在 compare,当前日竖线停在那天
  *   (stores/landing.ts);没有能用的 app(没写 mapping、mapping 有问题、mapping 读不到)就照「股票 + 日期」

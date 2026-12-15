@@ -373,8 +373,7 @@ def test_k6_lists_no_dump_note_and_row_without_a_cite():
     (hit,) = FC.unlinked_mentions(FEATURES, _mapping([NO_DUMP_ROW], NO_DUMP_NOTE))
     assert [w for w, _ in hit.sources] == ["mapping 说明"]
     lines = FC.unlinked_lines([hit])
-    assert lines[0] == (f"- `plateau.no_dump` 提到「派发」（{DUMP_ID}），没引它任何一条"
-                        f"（清单里写 `cite:plateau.no_dump/{DUMP_ID}`）：")
+    assert lines[0] == f"- `plateau.no_dump` 提到「派发」（{DUMP_ID}），没引它任何一条："
 
 
 def test_k6_passes_once_the_row_cites_an_item():
@@ -713,7 +712,7 @@ def test_digest_groups_by_feature_by_current_name_and_k6(env, capsys):
     assert (f"- feature `{DUMP_ID}`（派发）：`name`\n  - 改名：「出货」→「派发」；这个 pattern 里没有一起换字的主动引用"
             in changes)
     k6 = _section(digest, "提到特征名、没引它任何一条的条件")
-    assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条（清单里写 `cite:bo/{DUMP_ID}`）：" in k6
+    assert f"- `bo` 提到「派发」（{DUMP_ID}），没引它任何一条：" in k6
     assert "  - mapping 说明：放量突破，机构派发的不买" in k6
 
 

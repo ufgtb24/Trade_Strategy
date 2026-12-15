@@ -1,12 +1,12 @@
 """跑一次 app、取它的买点日(纯 Python,不依赖 FastAPI)。
 
-单股预览(GET /preview)、反馈状态接口与会话的改版报告共用这一份「跑 app」:同一套缓冲窗、同一条读行情的路
+单股预览(GET /preview)、反馈状态接口与会话的定格、version_diff 共用这一份「跑 app」:同一套缓冲窗、同一条读行情的路
 (path2_web/data.py 的 read_bars,截到训练段末日),所以三处看到的买点一致。
 
 - require_eval_meta:读 app 的 eval_meta()(买点 node、首部缓冲交易日数);
 - run_app:按 eval_meta 拉宽缓冲窗、切 K 线、跑 app.analyze,返回 (结果, 切好的 K 线, 元信息);
 - app_buys:从跑出的结果里取买点日、按起点分的族、每个 hit 的基准 event 起止与买点日、全部基准 event 的起止、
-  窗口内全部交易日,打包成 AppBuys(全是日期字符串,能 JSON 往返,会话的改版报告要存盘);要的话(nodes=True)
+  窗口内全部交易日,打包成 AppBuys(全是日期字符串,能 JSON 往返,定格要存进 round 文件);要的话(nodes=True)
   再带上各个 node 的事件起止(每个 hit 绑了哪些、全部有哪些)和 app 的全部 node 名,切法记录的每版核对
   (path2_web/annotation/cut_check.py)读它们;
 - candidate_events / candidate_buys:没成买点的候选(买点 node 所属的复合事件、没被任何 hit 绑着的)与它们各自的
@@ -157,7 +157,7 @@ class AppBuys:
     - node_names:app 的全部 node 名(拓扑里声明的,含子结构 node),按声明先后。
     reference、hits、ref_spans 判整族反馈、算一条反馈收进来的 hit 用(path2_web/annotation/match.py)。
     node_spans、node_names 与各 hit 的 nodes 只在 app_buys(nodes=True) 时才有(切法记录的每版核对用,
-    path2_web/annotation/cut_check.py),没要时为空,to_dict 也不写这几个键。改版报告的 round 文件就存这个
+    path2_web/annotation/cut_check.py),没要时为空,to_dict 也不写这几个键。定格的 round 文件就存这个
     对象;旧 round 文件里没有 reference 以后的几样,读出来按没声明基准 node、没有 hits、没有各 node 的事件算(不补)。
     """
     families: Mapping[str, tuple]
@@ -284,7 +284,7 @@ def app_buys(res, win: pd.DataFrame, end_node: str, reference: Optional[str] = N
 
     它不按区间筛 hit:缓冲窗里跑出的 hit 全都算。与 compare 图上的买点一致的前提是用全历史区间跑 app
     (run_app 的 start 给 "1900-01-01"、end 给 TRAIN_END、label_horizon 20,同前端 stores/appLink.ts 调单股
-    预览的参数)——反馈状态接口(path2_web/api.py 的 /feedback/status)、会话的改版报告都必须这么调。
+    预览的参数)——反馈状态接口(path2_web/api.py 的 /feedback/status)、会话的定格与 version_diff 都必须这么调。
     """
     day = pd.to_datetime(win["date"]).dt.strftime("%Y-%m-%d").tolist() if len(win) else []
 

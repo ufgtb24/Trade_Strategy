@@ -193,7 +193,7 @@ from path2_web import mapping as mapping_mod
 # ───────────────────────── 词表 ─────────────────────────
 HEADS = ("from_definition", "from_choice", "by_session", "unmeasured", "for_tuning",
          "declined", "not_worth", "noted", "pending")
-# 条件在 app 里的开头词(改版报告「还没评的日子」只把这几种行算作这条反馈译出的条件)
+# 条件在 app 里的开头词(摘要「还没评的日子」只把这几种行算作这条反馈译出的条件)
 IN_APP_HEADS = ("from_definition", "from_choice", "by_session", "unmeasured", "for_tuning")
 SESSION_ORDER = ("snapshot", "conditions", "tags", "verdicts")
 VERDICT_WORDS = {"还算": mapping_mod.VERDICT_UPHELD, "不算": mapping_mod.VERDICT_CLEARED,

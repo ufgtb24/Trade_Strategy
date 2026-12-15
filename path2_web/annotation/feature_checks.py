@@ -33,8 +33,8 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   规则本身就不认,这里不出现。
 - 一处带:记录种类和来源(反馈分用户自己挑的 picked / 题带出的作答 asked / 盲看标记 blind,feedback_source;样本分
   pos / neg)、第几行(整段文字按换行
-  数,从 1 起)、是这一行第几处引用(主动引用、自动匹配一起按位置数,没接上的主动引用也占号,退出的不占号;处理清单
-  里这一处的编号 mention:<记录编号>/<行号>/<第几处> 就是它,见 plan_marks)、主动引用还是自动匹配、写的是现名还是旧名。
+  数,从 1 起)、是这一行第几处引用(主动引用、自动匹配一起按位置数,没接上的主动引用也占号,退出的不占号;摘要里
+  「第几行第几处」就是它)、主动引用还是自动匹配、写的是现名还是旧名。
 - 重名的几条特征(存储不为重名收紧,万一出现)并成一组,组里列出各自的编号,另列在 duplicates 里。
 - 三种次数各算各的、互不相加,单位不同:
   · 样本上有它:这个 pattern 的正样本收的框里,直接框它或属性标「是」的框(按框数)。属性标「否」的另列成没有,
@@ -64,7 +64,7 @@ path2/GLOSSARY.md「定义 / 特征定义」「都要有、有一种就算、辅
   里的引用不算用到。
 - 「还没对到 node 的特征」那张清单(node_list、unmapped_of、unmapped_features):用到、并且来源里有 mapping、框与属性、pattern
   定义、正样本原话之一的,再去掉 mapping 已对到 node 的。只在反馈原话(含盲看标记)、负样本原话里用到的不进:
-  反馈原话里的由处理清单「每一句都有去处」逐句管,抱怨里提到的东西不当成 app 必须认出来的一段。哪天它被画成框、
+  反馈原话里的是抱怨里提到的东西,不当成 app 必须认出来的一段(他的反馈由交还前的检查管去处)。哪天它被画成框、
   加成属性、写进正样本原话或 pattern 定义,它当场就进。
 - 依据只有此刻用在哪,不看特征是什么样的说法(没有「偏差」「市场行为」这类身份)。
 
@@ -74,7 +74,6 @@ K6 的口径
   读的 pattern 定义原句)提到了特征 F、而这条条件没引 F 的任何一条(reads 里没有 F),就列出;
 - mapping 说明(notes,键是 node 或 node.where):提到 F、同一个 where 的账本条件没引 F 的任何一条,就列出;键是
   node、mapping 的 features 又把 F 对到了这个 node 的不列(四项核对 ① 照 features 找得到它)。
-- 每一处在处理清单里的编号是 `cite:<where>/<特征编号>`。
 
 四项核对的口径
 --------------
@@ -197,7 +196,7 @@ class Record:
 @dataclass(frozen=True)
 class Place:
     """一处引用:record 是它写在哪条记录;line 是第几行(从 1 起),line_text 是那一行的字;n 是这一行第几处引用(从 1
-    起,主动引用、自动匹配一起按位置数,退出的不占号;处理清单里这一处写 mention:<记录编号>/<line>/<n>);at 是它在
+    起,主动引用、自动匹配一起按位置数,退出的不占号;摘要里写「第 line 行第 n 处」);at 是它在
     这一行里的起点(按字数);text 是那几个字;fids、state、link 同 mentions.Mention(state 只有 marked /
     auto_matched,退出的不出现)。"""
     record: Record
@@ -352,7 +351,7 @@ def record_places(kind: str, rid: str, value: Mapping, features: Sequence[Mappin
 
 def outside_text(line_text: str, places: Sequence) -> str:
     """一行字里引用之外的字:去掉这一行各处引用(places 是这一行的 Place:主动引用含没接上的、自动匹配)的那几个字,
-    其余照原样连起来(退出的字退回普通的字,算在内;不去标点)。处理清单的 text: 要不要另给去处按它判。"""
+    其余照原样连起来(退出的字退回普通的字,算在内;不去标点)。"""
     out, at = [], 0
     for p in sorted(places, key=lambda p: p.at):
         out.append(line_text[at:p.at])
@@ -502,7 +501,7 @@ def unmapped_of(uses: Mapping, m: Optional[Mapping]) -> list:
 def unmapped_features(state: Mapping, pattern: str, m: Optional[Mapping] = None, *,
                       history: Optional[Mapping] = None) -> dict:
     """「还没对到 node 的特征」:{特征编号: 名字}(词表里没有的编号写「词表里没有」),按 used_features 的次序。
-    摘要「定义」一节(同经 unmapped_of)与轮次检查(处理清单漏项、自查)都照它,两边同一个口径。"""
+    摘要「定义」一节(同经 unmapped_of)与自查都照它,两边同一个口径。"""
     names = {f["id"]: f.get("name") for f in state.get("features", [])}
     return {fid: names.get(fid, "词表里没有")
             for fid in unmapped_of(used_features(state, pattern, m, history=history), m)}
@@ -522,11 +521,6 @@ class Unlinked:
     @property
     def label(self) -> str:
         return self.where if self.row is None else f"{self.where}（账本第 {self.row} 行）"
-
-    @property
-    def token(self) -> str:
-        """处理清单里覆盖这一处的编号。"""
-        return f"cite:{self.where}/{self.fid}"
 
 
 @dataclass(frozen=True)
@@ -612,7 +606,7 @@ def unlinked_lines(hits: Sequence[Unlinked]) -> list:
     """K6 的各处写成给会话读的 Markdown 行(摘要的那一节、四项核对 ① 都用它)。"""
     out = []
     for h in hits:
-        out.append(f"- `{h.label}` 提到「{h.name}」（{h.fid}），没引它任何一条（清单里写 `{h.token}`）：")
+        out.append(f"- `{h.label}` 提到「{h.name}」（{h.fid}），没引它任何一条：")
         out += [f"  - {where}：{' '.join((text or '').split())}" for where, text in h.sources]
     return out
 

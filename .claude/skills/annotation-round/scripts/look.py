@@ -70,7 +70,7 @@ def _table(head: list, rows: list) -> list:
 
 
 # ───────────────────────── where:按规则描述逐层求值 ─────────────────────────
-# 读法在 path2_web/annotation/where_eval.py(改版报告的逐天材料用同一套),这里只取用。
+# 读法在 path2_web/annotation/where_eval.py(摘要的逐天材料用同一套),这里只取用。
 _fmt, _truth, _group_word, _leaves = where_eval.fmt, where_eval.truth, where_eval.group_word, where_eval.leaves
 _where_columns, _where_cells = where_eval.where_columns, where_eval.where_cells
 
