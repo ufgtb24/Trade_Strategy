@@ -118,6 +118,27 @@ def test_compare_step_round_file_ignores_code_version_and_today():
     assert verdict == "不一样" and found[0].item == "round 文件" and found[0].lines[0].startswith("buys.AAA:")
 
 
+def test_compare_step_round_file_ignores_backlog_wall_clock():
+    """backlog.at 是定格时的墙钟时刻:两边在不同的秒跑完就不同,不算不一样;backlog 里别的键照比。"""
+    ja = {"snapshot": {"at": "2026-12-14"}, "backlog": {"at": "2026-12-14T10:00:01Z", "todos": []}}
+    jb = {"snapshot": {"at": "2026-12-14"}, "backlog": {"at": "2026-12-14T10:00:09Z", "todos": []}}
+    a, b = _step("freeze"), _step("freeze")
+    a.round_json, b.round_json = ja, jb
+    assert replay.compare_step("R", "freeze", a, b, [], [], "2026-12-14") == ("一样", [])
+    b.round_json = {**jb, "backlog": {**jb["backlog"], "todos": ["t-1"]}}
+    verdict, found = replay.compare_step("R", "freeze", a, b, [], [], "2026-12-14")
+    assert verdict == "不一样" and found[0].lines[0].startswith("backlog.todos")
+
+
+def test_handback_runs_with_the_post_round_ledger():
+    """交还前的检查在换上走完后的账本之后、更正后的核对之前跑(它比定格前的 mapping 原样与现在的账本认这一轮改了哪条)。"""
+    src = (ROOT / ".claude/skills/annotation-round/scripts/replay.py").read_text(encoding="utf-8")
+    body = src.split("def _run_round", 1)[1].split("\ndef ", 1)[0]
+    i_ledger, i_hb, i_amend = (body.index(x) for x in ("shutil.copy2(ledger", 'step("handback"', 'step("amend"'))
+    assert i_ledger < i_hb < i_amend
+    assert [k for k, _t in replay.STEPS].index("handback") == [k for k, _t in replay.STEPS].index("finish") + 1
+
+
 def test_steps_table_matches_run_round():
     """STEPS 里的每个键都是 _run_round 会写的步骤(防改了一边忘了另一边)。"""
     src = (ROOT / ".claude/skills/annotation-round/scripts/replay.py").read_text(encoding="utf-8")
