@@ -578,7 +578,7 @@ def _ledger(session, read: Optional[Mapping] = None, pattern: Optional[str] = No
 
 
 def _cond_text(c: Mapping) -> str:
-    """一条条件现在的值写成一句(摘要、改版报告里看):读定义的哪一句、读哪一段、门槛、理由。"""
+    """一条条件现在的值写成一句(摘要、改版报告里看):读定义的哪一句、读哪一段、门槛、理由;一样都没记为空串。"""
     parts = [*(f"读 pattern 定义「{_short(r['pattern'])}」" for r in c.get("reads") or () if "pattern" in r),
              *(f"读 {r['feature']} 的「{r['item']}」(拿来{'挡' if r['use'] == 'block' else '要求'})"
                for r in c.get("reads") or () if "feature" in r)]
@@ -595,7 +595,7 @@ def _cond_text(c: Mapping) -> str:
         parts.append(f"门槛 {t['value']}" + (f"(由 {'、'.join(t['by'])} 定)" if t.get("by") else ""))
     if c.get("why"):
         parts.append(f"理由:{_short(c['why'])}")
-    return "；".join(parts) or "（没写）"
+    return "；".join(parts)
 
 
 def _conds_from(conds: list, ids) -> list:
@@ -1708,7 +1708,7 @@ def _digest_mapping(m: Optional[Mapping], read: Optional[Mapping] = None, patter
     session, tags, _, conds = _ledger(m["session"], read, pattern)
     if conds:
         lines += [f"conditions（{len(conds)} 条）：",
-                  *[f"- `{c['where']}` ← {'、'.join(c.get('from') or ()) or '（没写来源）'}：{_cond_text(c)}"
+                  *[f"- `{c['where']}` ← {'、'.join(c.get('from') or ()) or '（没写来源）'}：{_cond_text(c) or '（没写）'}"
                     for c in conds]]
     else:
         lines.append("conditions：没有。")
@@ -1980,7 +1980,7 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
         lines.append("- 落在：" + ("、".join(nodes) if nodes else "没点 node"))
         lines += _note_block(first)
         mine = _conds_from(conds, ids)
-        lines.append("- 账本：" + ("；".join(f"`{c['where']}`（{_cond_text(c)}）" for c in mine)
+        lines.append("- 账本：" + ("；".join(f"`{c['where']}`（{_cond_text(c) or '没写'}）" for c in mine)
                                    if mine else "还没有条件"))
         lines.append("- 各处：")
         for fid in ids:
@@ -2388,7 +2388,7 @@ def _digest_cuts(cuts: Mapping, samples: Mapping, feedback: Mapping, buys: Mappi
                 checks[c["id"]] = check_cut(c, b)
             rows = [r for r in conds if r.get("where") == f"{c['node']}.cut"]
             lines.append(f"  - 账本里 `{c['node']}.cut` 的切法条件：" +
-                         ("；".join(f"「{_cond_text(r)}」" for r in rows) + "（全文见「账本」一节）" if rows else "没有"))
+                         ("；".join(f"「{_cond_text(r) or '没写'}」" for r in rows) + "（全文见「账本」一节）" if rows else "没有"))
         lines.append("")
     lines += ["### 每次形状的切法汇总", ""]
     shown = 0

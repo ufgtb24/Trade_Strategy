@@ -86,7 +86,7 @@ K6 的口径
   的条件与说明;
 - ② 反馈 note(用户自己挑的反馈和题带出的作答;盲看标记不列)、样本 note 里提到它的,账本里他说的话现在的值里挂在
   它下面的(只管一处的值、待办;attach.entries 列出、attach.in_scope 取这个特征的:只看三个住处现在的话,被换掉的
-  旧话不列,spec §2.7);
+  旧话不列,spec §2.7;旧格式账本另列待迁移那一组里他提到它的原话,ledger.to_migrate_words);
 - ①② 读用户写的字照「找名字」认,history 给了就照名字历史认写着旧名的主动引用(同按特征分组);别的特征的定义
   只列在 ①,不在 ② 重列;
 - ③ 用到它的每个 pattern(① 里出现的):这次改动让它变宽、条件拿来挡,或变窄、拿来要求时,列正样本(这种样子
@@ -832,6 +832,10 @@ def _ledger_words(state: Mapping, fid: str, mappings: Sequence[Mapping], history
                 what = "他说的" if e.home == attach.SAID else "待办"
                 out.append(f"- app `{m.get('app')}` 账本里{what} {e.ref}" + (f"（{e.note}）" if e.note else "")
                            + f"：「{e.text}」")
+        for date, where, quote in L.to_migrate_words(led):
+            if fid in _mentioned(_plain(quote), None, state.get("features", [])):
+                out.append(f"- app `{m.get('app')}` 账本里待迁移的他的话(旧账本 `{where}` 那一行,{date or '日期不明'})："
+                           f"「{quote}」")
     return out
 
 

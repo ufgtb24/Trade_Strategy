@@ -66,9 +66,11 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 def configured(cfg: Mapping) -> list:
     """配置 standardized_batches 点名的批次 [(date, batch, table)],按写的先后;写法不对 → ValueError。"""
-    items = cfg.get("standardized_batches") or ()
+    items = cfg.get("standardized_batches") or []
+    if not isinstance(items, list):
+        raise ValueError(f"配置 standardized_batches 要写成数组,实为 {items!r}")
     out = []
-    for x in items if isinstance(items, list) else [items]:
+    for x in items:
         if (not isinstance(x, dict) or set(x) != {"batch", "table", "date"}
                 or not all(isinstance(x[k], str) and x[k].strip() for k in x) or not _DATE.fullmatch(x["date"])):
             raise ValueError(f"配置 standardized_batches 每一项要写成 {{batch, table, date: YYYY-MM-DD}},实为 {x!r}")

@@ -812,18 +812,26 @@ def user_verdicts(values: Mapping) -> dict:
     return {f: {k: sorted(ds) for k, ds in d.items()} for f, d in sorted(out.items())}
 
 
+def to_migrate_words(led: "Ledger") -> list:
+    """旧格式账本待迁移那一组里他的原话 [(日期或 None, 那一行的 where, 原话)](「」括着的,会话自己的字不算):他说这个
+    pattern 该怎样的话,迁移进定义之前还住在账本里,算他现在的话。新格式的账本为 []。"""
+    out = []
+    for x in (led.conversion.to_migrate if led.conversion is not None else ()):
+        text = f"{x['date']} {x['text']}" if x.get("date") else x["text"]
+        out += [(x.get("date"), x["where"], d.quote) for d in legacy.decisions(text) if d.quote]
+    return out
+
+
 def user_quotes(led: "Ledger", date: str) -> list:
     """账本里他这一天说的原话(出处「账本 <pattern> <日期>「原话」」核对用,path2_web/annotation/feature_write.py):
-    一处的值、待办里他说的时刻在这一天的原话;旧格式的账本另加待迁移那一组里这一天的句子里他的原话(「」括着的,
-    会话自己的字不算:他说这个 pattern 该怎样的话迁移之前还住在账本里)。只看现在的值:被换掉的旧话不在里面。"""
+    一处的值、待办里他说的时刻在这一天的原话;旧格式的账本另加待迁移那一组里这一天的他的原话(to_migrate_words)。
+    只看现在的值:被换掉的旧话不在里面。"""
     s = led.session
     out = [v["quote"] for v in ((s.get("user") or {}).get("places") or {}).values()
            if v.get("quote") and str(v.get("at") or "")[:10] == date]
     out += [t["quote"] for t in ((s.get("user") or {}).get("todos") or ()) if t.get("quote")
             and str(t.get("at") or "")[:10] == date]
-    for x in (led.conversion.to_migrate if led.conversion is not None else ()):
-        if x.get("date") == date:
-            out += [d.quote for d in legacy.decisions(f"{date} {x['text']}") if d.quote]
+    out += [q for d, _w, q in to_migrate_words(led) if d == date]
     return list(dict.fromkeys(out))
 
 
