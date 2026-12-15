@@ -1,0 +1,13 @@
+{
+ "schema": 1,
+ "kind": "question",
+ "pattern": "new_step",
+ "content": {
+  "type": "buy",
+  "rank": 3,
+  "unannotated": true,
+  "symbol": "SMMT",
+  "date": "2024-06-14",
+  "text": "试走（12-14）时你已经答过这一题（开轮第 A5 题），原题面见试走材料；这里只记下你当时的作答。"
+ }
+}

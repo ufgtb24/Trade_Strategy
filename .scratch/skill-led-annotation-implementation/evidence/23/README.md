@@ -1,6 +1,6 @@
 # 票 23 的证据：迁移脚本与演练
 
-本目录里的路径 `<S>` 指演练时的会话临时目录（不进 git）。最终版演练是 run8（代码 `bd0c54b3`），从一份新拷贝开始，一口气走完全程，用的脚本见 `run8/run_final.sh`。真标注、真账本、主目录的轮次目录全程只读。
+本目录里的路径 `<S>` 指演练时的会话临时目录（不进 git）。最终版演练是 run8（代码 `bd0c54b3`），从一份新拷贝开始，一口气走完全程，用的脚本见 `run8/run_final.sh`（`S=<临时目录> REAL=<主目录> RUN=<名字> bash run8/run_final.sh`；核对员与逐天判读代理的结果取 `run8/factcheck/`、`run8/days/` 里入库的那几份，合回前在 ebd88a12 上重跑一遍，对账表与 run8 逐字一样）。真标注、真账本、主目录的轮次目录全程只读。
 
 ## 文件
 
@@ -14,16 +14,16 @@
 | `probes.md` | 探针：§8.3 改写撞规则二与出处锁；带旧格式留底才写得进；fable 那条路（11-16 原话以待办带进新账本）；11-17 只靠逐天判断的原话；同一定义上两道起草题后写的被拒 |
 | `escalation.md` | 升级题答法照组名搬、不拆成每条反馈的实测理由 |
 | `replay.md` | 迁移前后重放旧 4 轮的差别（只差交还前的检查与走完后的开头判断两步，都出自迁移） |
-| `run8/` | 最终版的记录：做了什么（`applied.json`）、两道起草题先后写进定义（`drafts.txt`）、逐天判读（`days/`）、迁移后的账本（`ledger-show.txt`）、读回已答的题（`answers.txt`） |
+| `run8/` | 最终版的记录：做了什么（`applied.json`）、两道起草题先后写进定义（`drafts.txt`）、逐天判读的材料与代理结果（`days/`）、事实核对的稿与结果（`factcheck/`）、迁移后的账本（`ledger-show.txt`）、读回已答的题（`answers.txt`） |
 | `run2/` | 早期一版（照组名搬升级题、带旧格式留底写起草题）的记录，已被 Q03、Q04 的定案取代，只作来历 |
 | `review-standards.md`、`review-spec.md` | 合回前的独立审查 |
 
 ## 25 在真数据上跑时要知道的
 
 - **跑法**：迁移脚本只认会话临时目录里的拷贝（护栏拒在主目录或 worktree 里跑）。他点头后：`prepare <新目录> --real <主目录>` → `check`（重数，和 `reconcile.md` 比，不一致先跟他说）→ `apply` → 事实核对 → `post` → 逐天判读（`material`、派 `annotation-unjudged-days`、`days.py apply`）→ 在拷贝上核一遍对账表，再把拷贝里的 `path2_apps/new_step/mapping.yaml` 与轮次目录里新写的 `new_step/questions/`、`new_step/factcheck/` 拷回主目录（拷之前核一遍主目录 mapping 的哈希还是 prepare 时那个）。标注不用拷：真跑时不替他点任何题。
-- **事实核对**：Q7、Q10、Q13、QC4、QA1、QA2、QA5、QA6 的稿在演练里核过（结果在 run3、run5 的轮次副本里）。真跑前他若又标过东西，照 `references/agents.md` 重核。Q4、Q6、Q14a、Q14b 两次核对都报了问题，决定表里已照第二份结果改过、还没再核，真跑时要先核再摆。
+- **事实核对**：Q7、Q10、Q13、QC4、QA1、QA2、QA5、QA6 的稿在演练里核过（核对结果与稿在 `run8/factcheck/`）。真跑前他若又标过东西，照 `references/agents.md` 重核。Q4、Q6、Q14a、Q14b 两次核对都报了问题，决定表里已照第二份结果改过、还没再核，真跑时要先核再摆。
 - **两道起草题分先后摆**：第一道是有他原话的三句；第二道是阶跃六条，字取账本里切法那条条件（`plateau.cut`）的理由。第一道写进定义（或他点了「不好」）之后，才跑 `place-draft2`。带着 11-16 原话的两条待办，等对应起草题结束才拿掉（`todo-done`）。
-- **试走那份对话记录**已留存在主目录 `outputs/annotation_rounds/new_step/transcripts/0e13b4a0-….jsonl`。迁移脚本先用它核试走作答的原话；第一道起草题摆的时候也给它。
+- **试走那份对话记录**已由调度会话复制留存在主目录 `outputs/annotation_rounds/new_step/transcripts/0e13b4a0-….jsonl`。迁移脚本先用它核试走作答的原话；第一道起草题摆的时候也给它。
 - **10 天要先出读法题**：逐天判读交回的 CAPR（f-pc-104）8 天，等 QC4 答了再判；OPEN（f-upc-118）08-04、08-05 两天，照他在试走 B9 附的话交给第一轮。
 - **16 句「读成 X」**：都重判过，3 句改成题（Q10、QC4 接住）。判成「写」的，等第一轮真照他的作答改了，才照 §4.4 贴：`remarks.py write` 要这处改动已经做了、账本里的读法和条件都在，试走时那些改动从没真做过。
 - **迁移后第一次交还前的检查**会把 big_wait、new_calm、new_hold、no_chase 四个门槛列成「新加」。这是迁移给条件补了门槛字段引起的，不是这一轮改的。走完后的开头判断里，会话段的总览原来按旧格式数，迁移后显示「conditions 0 行、tags 0 条、verdicts 0 条」（`replay.md` 里那行就是改之前的样子）；合回前已改成新格式照新键数（`round_state.py` 的会话段概况），真数据迁移后应显示各样的条数。

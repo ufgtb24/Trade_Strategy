@@ -13,3 +13,5 @@
 - 真账本 `path2_apps/new_step/mapping.yaml`：`sha256sum -c baseline-mapping.sha256` → OK（仍是 `048f6651…f41c`）。
 - 真标注 `annotations/`：基线里 346 个批次文件全部还在，`sha256sum -c baseline-annotations.sha256` 全过；没有多出来的批次（演练期间他没在页面上存东西）。
 - 演练写的只有会话临时目录里的拷贝（run1～run8、探针 probe2、probe2f、probe3）；主目录的轮次目录、真账本、真标注没写过。主目录里本票只改过票文件与问题文件（认领行、Q03、Q04 起草）。
+
+合回前（2026-12-15T14:37:05Z，照入库的结果重跑一遍演练之后）又核一次：真账本 OK；346 个批次全过、没有新批次。

@@ -1,21 +1,23 @@
 #!/bin/bash
 # 票 23 最终版演练：一份新副本上从头走一遍（只写会话临时目录；真标注、真账本只读）
 set -e
-W=/home/yu/PycharmProjects/Trade_Strategy-23-migration-rehearsal
+# 用法：S=<会话临时目录> REAL=<主目录> RUN=run8 bash run_final.sh（在本仓库任一 checkout 里跑；写的只有 $S 下）
+W=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 E=$W/.scratch/skill-led-annotation-implementation/evidence/23
-S=/tmp/claude-1000/s/820398668513/scratchpad/r23
+S=${S:?给会话临时目录}
+REAL=${REAL:?给主目录（只读）}
 O=$S/${RUN:-run7}
 cd $W
 M="uv run python $E/migrate.py"
 rm -rf "${O:?}"
-$M prepare $O --real /home/yu/PycharmProjects/Trade_Strategy
+$M prepare $O --real $REAL
 $M apply $O
 F=$O/src/outputs/annotation_rounds/new_step/factcheck
-cp $S/run5/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-fc-*.md $F/
+cp $E/run8/factcheck/2026-12-15-migrate-fc-*.md $F/     # 演练里派核对员核出的结果（稿的指纹对得上才认）
 $M post $O --factcheck $F/2026-12-15-migrate-fc-*.md
 mkdir -p $O/days
 $M material $O --out $O/days/material-all.md
-cp $S/run3/days/result-{1,2,3,4}.md $O/days/
+cp $E/run8/days/result-{1,2,3,4}.md $O/days/            # 演练里派逐天判读代理判出的结果
 R=$O/src/outputs/annotation_rounds/new_step/2026-12-11-1.json
 C="--mapping $O/src/path2_apps/new_step/mapping.yaml --annotation-dir $O/src/annotations"
 uv run python .claude/skills/annotation-round/scripts/days.py apply $R $O/days/result-{1,2,3,4}.md $C > $O/days/apply.txt
