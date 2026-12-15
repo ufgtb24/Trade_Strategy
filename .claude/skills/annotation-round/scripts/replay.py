@@ -66,13 +66,17 @@
   features        标注里有定义的每个特征各跑一次 feature_check.py exam <特征> --pattern <P>
   report          revision_report(<P>, <R>)(对照这一边重新定格的 round 文件)
   report.original revision_report(<P>, 原来那一轮的 round 文件)(对照当时那一版 app 的买点)
+  diff            version_diff.py <R>(这一版变了什么,改版报告里留下来的几样;对照这一边重新定格的 round 文件)
+  diff.original   version_diff.py 原来那一轮的 round 文件
   ── 换上一轮走完之后的账本,原来的报告当草稿 ──
   finish          check.py finish <R>;比:输出、存下的报告
   ── 没封存的,放进原来封存的报告 ──
   amend           check.py amend <R>
   state.closed    round_state.py --pattern <P>
 原来那一轮没走完(没有 .report.md)时,finish 及以后跳过。后续 skill 改了这些命令(删掉某步、换子命令),在下面
-STEPS 与 _run_round 里同步改;一边有、一边没有的步骤照常跑,没有的那边报错,算「不一样」。
+STEPS 与 _run_round 里同步改;一边有、一边没有的步骤照常跑,没有的那边报错,算「不一样」。处理清单与改版报告
+那几步(legacy、escalation、outbound、plan.before、plan、report、report.original、finish、amend)的命令已删,
+留着是为了一边是旧代码时照跑、和新代码的 diff 那两步对着看。
 
 不跑的:ledger.py 的各个写命令与两个写定义脚本(要会话当场给的内容,重放给不出;它们的读法由上面各步覆盖)、
 look.py / giveback.py / cutoff_chart.py 的测量(参数由会话当场定;selfcheck 里跑一次 look.py)。
@@ -159,6 +163,8 @@ STEPS = [
     ("features", "例图考题"),
     ("report", "改版报告(对重新定格的)"),
     ("report.original", "改版报告(对原来的 round 文件)"),
+    ("diff", "这一版变了什么(对重新定格的)"),
+    ("diff.original", "这一版变了什么(对原来的 round 文件)"),
     ("finish", "走完"),
     ("amend", "更正后的核对"),
     ("state.closed", "开头判断(走完后)"),
@@ -600,6 +606,8 @@ def _run_round(co: Checkout, case: RoundCase, with_pool: bool) -> SideRound:
         orig_dir.mkdir(parents=True, exist_ok=True)
         _copy_names(src_dir, orig_dir, [f"{stem}.json", f"{stem}.plan.md"])
         step("report.original", ["-c", _REPORT, P, f"{ORIGINAL_REL}/{P}/{stem}.json"])
+        step("diff", [f"{S}/version_diff.py", R])
+        step("diff.original", [f"{S}/version_diff.py", f"{ORIGINAL_REL}/{P}/{stem}.json"])
 
         if not case.has_report:
             for k in ("finish", "amend", "state.closed"):
