@@ -17,8 +17,9 @@
     buy(该不该买)另有 {symbol, date, unannotated, about?, recommendation?}
     选择题另有        {topic, options, recommendation, symbol?, date?},text 必有
     draft(起草题)另有 {topic, parts, transcripts?}
-- schema:格式版本(SCHEMA);type:题型,buy 或一种选择题(见下面「选择题」),以后的题型往 TYPES 里加,并加它自己的
-  字段;
+    day(逐天题)另有   {symbol, date, feedback, marked, lines, features?}
+- schema:格式版本(SCHEMA);type:题型,buy、一种选择题(见下面「选择题」)、draft 或 day,以后的题型往 TYPES 里加,
+  并加它自己的字段;
 - created:摆题时刻(UTC,到秒);machine:摆题的机器;rank:要紧程度,1 最要紧,页面按 (rank, created, 题号) 排,
   前几道摆开、其余折起(挡着别的事的、会动他东西的、碰到他正样本的给小的数,逐天题给大的);
 - round:哪一轮摆的(round 文件名去掉 .json,如 2026-12-14-1),两轮之间摆的不带;text:题干补一句(可选,比如
@@ -50,6 +51,15 @@
   新句、被换掉的旧句、每处出处原话与标出的会话加的字都在里面;transcripts:摆题时核对话出处用的对话记录(本机路径),
   写的时候再拿它们核一遍。没有图、没有选项:页面上答「好 / 不好」(approve / reject,推荐 approve,排第一),
   可附一句话;不好的,会话照他附的话重新起草再摆一道。
+- 逐天题(day):同一次形状上新挪出来的买点日(app 这一版在买、他没标、也没逐天说过),skill 拿他标的那天比着判不出
+  这天还带不带他说的毛病时,问他(spec §3.4)。字段由 skill 的逐天材料脚本照标注备齐(path2_web/annotation/skill_days.py),
+  会话只挑问哪天:symbol、date 是问的那一天(页面打开 compare、当前日竖线停在这天);feedback 是问的哪条反馈(编号);
+  marked 是他标的那几天 [start, end](这条反馈摆题时的起止);lines 是这条反馈他的原话,一行一个 {body, nodes?,
+  stretch?}——nodes 是这一行挂的阶段(node 名的数组),stretch 是这一行标的现象时段({start, end},或标到买点当天的
+  {start, to_day: true});旧写法的反馈是一行 note、nodes 是点出的 node;features 是原话引到的特征 [{id, name,
+  definition}](定义是摆题时的原文,没引到就不带)。不带推荐(spec §4.1:读不出的日子问的是他自己看图的判断,推荐等于
+  替他挑),带了的不摆。答法:upheld(这天还带着这个毛病,还算这条的错)/ cleared(不带,不算)/ drop / later;
+  upheld / cleared 由页面写成一条回答记录,自带反馈编号与日期(store.py「回答记录」末段)。
 - 读的时候(read):格式版本比这份代码新、题型这份代码不认识、字段不对的文件逐个报进 problems,不妨碍读其余题:
   另一台机器的新代码摆了新题型,这台旧代码不会把它当成认识的题读错。
 
@@ -64,6 +74,9 @@ D14,接口):
   note;读回(answers)时带上题里那个选项的原文(option_text),「他点的那个选项」以它为准;
 - 起草题点了「好 / 不好」:一条回答记录(kind reply),value 为 approve / reject,附的一句是 note;写定义脚本只认
   approve;
+- 逐天题点了 upheld / cleared:一条回答记录(kind reply),value 就是它,另带 feedback、date(问的那条反馈、那一天),
+  附的一句是 note;他在反馈面板上把 skill 判的那天改判,也是这种回答记录,但 question 为 null——不是哪道题的作答,
+  answers 跳过它(怎么读成他说的逐天判断见 path2_web/annotation/ledger.py 的 page_values);
 - 「不问了 / 先放着」(drop / later):一条回答记录(kind reply),value 为 drop / later,附的一句是 note;
 - 贴在页面上的说明上点的「不对」也是回答记录(value 为 wrong,question 是说明编号 x-…,path2_web/annotation/remarks.py),
   不是哪道题的作答:answers 跳过它;
@@ -128,14 +141,17 @@ SUFFIX = ".json"
 CHOICE_TYPES = ("reading", "supersession", "granularity", "placement", "cap", "collision", "orphan", "escalation",
                 "deferral", "fix", "chat")    # 选择题,字段相同、只是来源不同(模块说明「选择题」)
 DRAFT = "draft"                                # 起草题(模块说明「起草题」)
-TYPES = ("buy",) + CHOICE_TYPES + (DRAFT,)
+DAY = "day"                                    # 逐天题(模块说明「逐天题」)
+TYPES = ("buy",) + CHOICE_TYPES + (DRAFT, DAY)
+DAY_ANSWERS = ("upheld", "cleared")            # 逐天题的答法(还带着 / 不带),同 store.DAY_REPLIES
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
 MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
 _CHOICE_KEYS = (("text", "topic", "options", "recommendation"), ("symbol", "date"))    # text 在选择题里必有
 _TYPE_KEYS = {"buy": (("symbol", "date", "unannotated"), ("about", "recommendation")),
               **{t: _CHOICE_KEYS for t in CHOICE_TYPES},
-              DRAFT: (("topic", "parts"), ("transcripts",))}
+              DRAFT: (("topic", "parts"), ("transcripts",)),
+              DAY: (("symbol", "date", "feedback", "marked", "lines"), ("features",))}
 _ID_RE = re.compile(rf"q-({MACHINE_PATTERN})-([1-9]\d*)")
 _FILE_RE = re.compile(rf"(\d{{4}}-\d{{2}}-\d{{2}})-(q-{MACHINE_PATTERN}-[1-9]\d*)\.json")
 _DATE_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
@@ -146,8 +162,8 @@ END_SCHEMA = 1
 END_SUFFIX = ".end.json"
 SUPERSEDED, UNBOUGHT, REPLACED = "superseded", "unbought", "replaced"
 END_KINDS = (SUPERSEDED, UNBOUGHT, REPLACED)
-DAY_TYPES: tuple = ()       # 逐天题(问某一天还带不带他说的毛病)的题型:那天这一版不再买时由脚本结束(unbought);
-                            # 这种题型还没做出来,做出来时加进这里。该不该买的题(buy)不算:那天不再买时照换图办
+DAY_TYPES: tuple = (DAY,)   # 逐天题(问某一天还带不带他说的毛病)的题型:那天这一版不再买时由脚本结束(unbought);
+                            # 该不该买的题(buy)不算:那天不再买时照换图办
 _END_COMMON = (("schema", "question", "pattern", "kind", "at", "machine"), ("round",))
 _END_KEYS = {SUPERSEDED: (("quote", "said"), ("record", "locations")),
              UNBOUGHT: (("symbol", "date", "round"), ()),
@@ -180,7 +196,7 @@ class Reading:
 
 @dataclass(frozen=True)
 class Answer:
-    """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice / approve / reject(回答记录);record 是
+    """一道题现在的作答。value:yes / no(题带出的作答)或 drop / later / choice / approve / reject / upheld / cleared(回答记录);record 是
     那条记录的编号;
     kind:feedback / reply;scope:答 no 的范围 point / family(他后来拖成 range 的就是 range),其余为 None;
     other:答 no 时点了「不是这个毛病、是别的」;note:他附的一句(没附为 None);symbol、start、end:题带出的作答
@@ -311,6 +327,8 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
         return [f"格式版本是 {q.get('schema')!r},这份代码只认 {SCHEMA}(另一台机器的代码更新?先更新这台)"]
     if q.get("type") not in TYPES:
         return [f"题型 {q.get('type')!r} 这份代码不认识(只认 {' / '.join(TYPES)};另一台机器的代码更新?先更新这台)"]
+    if q["type"] == DAY and "recommendation" in q:
+        return ["逐天题不带推荐:读不出的日子问的是他自己看图的判断,推荐等于替他挑"]
     required = _COMMON_KEYS[0] + _TYPE_KEYS[q["type"]][0]
     optional = _COMMON_KEYS[1] + _TYPE_KEYS[q["type"]][1]
     missing = [k for k in required if k not in q]
@@ -335,7 +353,11 @@ def problems(q: Mapping, *, check_id: bool = True) -> list[str]:
     if q["type"] == DRAFT:
         _draft_problems(q, out)
         return out
-    _chart_problems(q, out)                              # buy
+    _chart_problems(q, out)
+    if q["type"] == DAY:
+        _day_problems(q, out)
+        return out
+    # buy
     if not isinstance(q["unannotated"], bool):
         out.append("unannotated 应为 true / false")
     if "recommendation" in q:
@@ -375,6 +397,41 @@ def _choice_problems(q: Mapping, out: list) -> None:
         out.append("symbol 与 date 要么都带(贴着那张图),要么都不带")
     elif "symbol" in q:
         _chart_problems(q, out)
+
+
+def _is_date(d) -> bool:
+    return isinstance(d, str) and bool(_DATE_RE.fullmatch(d))
+
+
+def _day_problems(q: Mapping, out: list) -> None:
+    """逐天题自己的字段(模块说明「逐天题」):只查形状。"""
+    if not (isinstance(q["feedback"], str) and re.fullmatch(rf"f-{MACHINE_PATTERN}-[1-9]\d*", q["feedback"])):
+        out.append(f"feedback 应为反馈编号 f-<机器名>-<序号>,实为 {q['feedback']!r}")
+    m = q["marked"]
+    if not (isinstance(m, list) and len(m) == 2 and all(_is_date(x) for x in m) and m[0] <= m[1]):
+        out.append(f"marked 应为他标的那几天 [起, 止](YYYY-MM-DD,起不晚于止),实为 {m!r}")
+    lines = q["lines"]
+    if not isinstance(lines, list) or not lines:
+        out.append("lines 应为非空数组(这条反馈他的原话,一行一个)")
+    else:
+        for i, ln in enumerate(lines, 1):
+            ok = isinstance(ln, dict) and "body" in ln and not set(ln) - {"body", "nodes", "stretch"} \
+                and isinstance(ln["body"], str) and ("nodes" not in ln or _strs(ln["nodes"], nonempty=True))
+            st = ln.get("stretch") if isinstance(ln, dict) else None
+            if ok and st is not None:
+                ok = isinstance(st, dict) and _is_date(st.get("start")) and (
+                    (set(st) == {"start", "end"} and _is_date(st["end"]) and st["start"] <= st["end"])
+                    or (set(st) == {"start", "to_day"} and st["to_day"] is True))
+            if not ok:
+                out.append(f"lines 第 {i} 行应为 {{body, nodes?, stretch?}}(nodes 是 node 名的数组,stretch 是 "
+                           "{start, end} 或 {start, to_day: true})")
+    if "features" in q:
+        fs = q["features"]
+        if not (isinstance(fs, list) and fs and all(
+                isinstance(f, dict) and set(f) == {"id", "name", "definition"}
+                and all(isinstance(f[k], str) for k in ("id", "name", "definition")) and f["id"] and f["name"]
+                for f in fs)):
+            out.append("features 应为非空数组,每项 {id, name, definition};没引到特征就不带这个键")
 
 
 def _strs(v, *, nonempty: bool = False) -> bool:
@@ -450,7 +507,7 @@ def answers(read_result: Mapping, questions: Optional[list] = None) -> dict:
                 machine=machine, note=fb.get("note") or None, scope=fb["target"] if fb["answer"] == "neg" else None,
                 other=fb.get("other") is True, symbol=chart["symbol"], start=fb["start"], end=fb["end"]))
     for r in state.get("replies", []):
-        if r["value"] == WRONG:                         # 说明上的「不对」,不是哪道题的作答(remarks.py)
+        if r["value"] == WRONG or r["question"] is None:   # 说明上的「不对」、反馈面板上的改判,不是哪道题的作答
             continue
         at, machine = written(revs["reply"][r["id"]])
         key = (r["pattern"], r["question"])

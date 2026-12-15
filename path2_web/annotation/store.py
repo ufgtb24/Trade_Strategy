@@ -161,6 +161,13 @@ questions.py「起草题」)、wrong(贴在页面上的说明上点的「不对�
 之一,题里第几个选项),只跟 choice、choice 必带;note 是他附的一句(可选,非空)。以后的题型往 REPLY_VALUES 里加取值。
 value 为 wrong 的,question 是那条说明的编号(x-<机器名>-<n>,说明的「题号」),别的 value 的 question 不是这种编号:
 「不对」不是哪道题的作答,读题的作答时跳过它(questions.answers)。
+他对某一天说的「还算 / 不算」(spec §3.4、§7.1)也是回答记录:value 取 upheld(这天还带这条反馈说的毛病、还算它的错)
+/ cleared(不带、不算),另带 feedback(反馈编号)与 date(那一天,YYYY-MM-DD),两样只跟这两个取值、这两个取值必带——
+记录自带说的是哪条反馈哪一天,读的人不用回查题文件(题在轮次目录,同步先后不保证)。两个来路:答逐天题(questions.py
+「逐天题」),question 是那道题的题号;在反馈面板上点 skill 判的那天改判,不是哪道题的作答,question 为 null(只有这
+两个取值能为 null)。同一个 pattern 里同一条反馈的同一天只留一条(题带出的与改判的合起来算):本批动到的这种记录改完
+以后有两条,整批拒收(day_said_twice);要换说法,同一批里删掉原来那条。两台机器同步前各说一次的,读的时候列在
+violations 里,读的人取时刻晚的。
 时刻、机器名同上取自操作。本模块只查形状,不对题文件(选项键是不是那道题有的、那道题是不是选择题由读的人对):题在
 轮次目录、不在标注里,两个目录同步的先后也不保证。
 一道题只留一个现在的作答(题带出的作答与回答记录合起来算):本批动到的作答所答的题改完以后有两条作答,整批拒收
@@ -169,7 +176,8 @@ value 为 wrong 的,question 是那条说明的编号(x-<机器名>-<n>,说明�
 逐键不变;用到之后,旧版本的本模块读到 source 为 asked、kind 为 reply 的记录,整个目录报 AnnotationFileError
 (不认识的取值),不会悄悄少读。value 为 choice 的回答记录同样:只认 drop / later 的版本读到它整个目录报错;
 approve / reject 同样:只认 drop / later / choice 的版本读到它整个目录报错;wrong 同样:只认到 approve / reject 的
-版本读到它整个目录报错。
+版本读到它整个目录报错;upheld / cleared 同样:只认到 wrong 的版本读到它整个目录报错(取值、多出的 feedback、date
+都不认识)。
 
 会话代写的批次(drafted)
 ------------------------
@@ -303,10 +311,12 @@ message_bi,以及涉及的 op 序号或样本、框编号):
 - annotated_cut_duplicate:本批动到的切法记录和同一只股票、同一个 app、同一个 node 上的另一份,用户那段共用
   K 线(模块说明「切法记录」的身份);
 - question_answered:本批动到的作答所答的题,改完以后有不止一条作答(模块说明「回答记录」);
+- day_said_twice:本批动到的「还算 / 不算」(回答记录 upheld / cleared)说的那一天,改完以后同一条反馈的那一天有不止一条
+  (模块说明「回答记录」末段);
 - bad_drafted:带会话代写标记(append_batch 的 drafted)的一批不是那一种形状,或题号写法不对(模块说明「会话代写的
   批次」)。
-两台机器各自合规的修改,合起来也可能让某个成员框越过样本日、让两份切法记录相交、让一道题有两条作答;同步来的
-修改也不经保存校验,可能删改了盲看标记。读的时候把这四种情况列在 violations 里,不改数据。
+两台机器各自合规的修改,合起来也可能让某个成员框越过样本日、让两份切法记录相交、让一道题有两条作答、让同一天有两条
+「还算 / 不算」;同步来的修改也不经保存校验,可能删改了盲看标记。读的时候把这五种情况列在 violations 里,不改数据。
 
 数据指纹
 --------
@@ -365,7 +375,8 @@ FEEDBACK_ANSWERS = ("neg", "off_pattern")              # source = picked 且带 
 ASKED_ANSWERS = ("pos", "neg")                         # source = asked:题问的那天该买(pos)/ 不该买(neg)
 BLIND_ANSWERS = ("pos", "neg", "off_pattern")          # 其余 source(盲看标记)
 WRONG = "wrong"                                         # 贴在页面上的说明上点的「不对」(remarks.py)
-REPLY_VALUES = ("drop", "later", "choice", "approve", "reject", WRONG)   # 回答记录(reply)的 value(模块说明「回答记录」)
+DAY_REPLIES = ("upheld", "cleared")                     # 他对某一天说的还算 / 不算(模块说明「回答记录」末段)
+REPLY_VALUES = ("drop", "later", "choice", "approve", "reject", WRONG, *DAY_REPLIES)   # 回答记录(reply)的 value
 _REMARK_ID_RE = re.compile(rf"x-{MACHINE_PATTERN}-[1-9]\d*")           # 贴在页面上的说明的编号(remarks.py)
 DRAFTED_KINDS = ("pattern", "feature")                 # 会话代写的批次只改这两种(模块说明「会话代写的批次」)
 OPTION_KEYS = ("a", "b", "c")                          # 选择题的选项键:题里第 1、2、3 个选项(questions.py「选择题」)
@@ -386,7 +397,7 @@ _VALUE_KEYS = {
                   "question", "other")),
     "annotated_cut": (("id", "symbol", "pattern", "app_id", "app_ver", "node", "seen"),
                       ("start", "end", "deny", "add", "ref", "note", "sample_date")),
-    "reply": (("id", "pattern", "question", "value"), ("note", "option")),        # option 后加,排最后
+    "reply": (("id", "pattern", "question", "value"), ("note", "option", "feedback", "date")),   # 后加的排最后
 }
 _LINE_KEYS = (("body",), ("nodes", "stretch", "issue", "from"))                    # 一行:(必填键, 可选键)
 _DEFINITION_LINE_KEYS = (("body",), ())                                            # pattern 定义的一行:不挂行首
@@ -508,7 +519,8 @@ def read_annotations(cfg: dict, *, as_of: dict[str, int] | None = None) -> dict:
         "conflicts": r.conflicts,
         "unsynced": r.unsynced,
         "violations": _causality(r.values, touched=None) + _blind_changes(r.blind, r.values, touched=None)
-                      + _cut_duplicates(r.values, touched=None) + _answered_twice(r.values, touched=None),
+                      + _cut_duplicates(r.values, touched=None) + _answered_twice(r.values, touched=None)
+                      + _day_said_twice(r.values, touched=None),
         "fingerprint": {
             "local": local,
             "local_error": local_error and local_error["zh"],
@@ -832,7 +844,7 @@ def _state(values: dict, machine: str, data_fingerprint: str | None, drafted: li
            "features": features, "patterns": patterns,
            "charts": [{k: charts[s][k] for k in _CHART_ORDER if k in charts[s]} for s in sorted(charts)]}
     if replies:
-        out["replies"] = sorted(replies, key=lambda x: (x["pattern"], x["question"], _seq_key(x["id"])))
+        out["replies"] = sorted(replies, key=lambda x: (x["pattern"], x["question"] or "", _seq_key(x["id"])))
     if drafted:
         out["drafted"] = list(drafted)
     return out
@@ -956,7 +968,7 @@ def _batch_reasons(r: _Replay, ops: list[dict], machine: str) -> list[dict]:
     return out + _reference_save_rules(r, ops) + _causality(after, touched={(op["kind"], op["id"]) for op in ops}) \
         + _issue_diverged(after, fb_touched) + _line_issue_diverged(after, fb_touched) \
         + _blind_changes(r.blind, after, touched=fb_touched) + _cut_duplicates(after, touched=cut_touched) \
-        + _answered_twice(after, answer_touched)
+        + _answered_twice(after, answer_touched) + _day_said_twice(after, answer_touched)
 
 
 _RANGE_KEYS = ("start", "end", "target")     # 这三样有一样变了,就是改了起止(拖竖带的边)
@@ -999,6 +1011,32 @@ def _answered_twice(values: dict, touched: set) -> list[dict]:
                            "to change it, delete the old one in the same batch",
                            f"{pattern} 的题 {qid} 有不止一条作答（{ids}）：一道题只留一个作答，要换答法就在同一批里删掉原来那条",
                            question=qid, pattern=pattern))
+    return out
+
+
+def day_replies(values: dict) -> dict:
+    """他对某一天说的「还算 / 不算」(回答记录 upheld / cleared,模块说明「回答记录」末段):{(pattern, 反馈编号, 日期):
+    [编号, …]};values 是 (kind, 编号) → 值(None 为已删,不算)。"""
+    out: dict = {}
+    for (kind, oid), v in values.items():
+        if kind == "reply" and isinstance(v, dict) and v.get("value") in DAY_REPLIES:
+            out.setdefault((v.get("pattern"), v.get("feedback"), v.get("date")), []).append(oid)
+    return out
+
+
+def _day_said_twice(values: dict, touched: set | None) -> list[dict]:
+    """同一条反馈的同一天只留一条「还算 / 不算」(模块说明「回答记录」末段):本批动到的这种记录改完以后同一天不能有
+    两条;要换说法,同一批里删掉原来那条。touched 为 None 时查全部(读的时候报 violations)。"""
+    out = []
+    for (pattern, fid, day), ids in sorted(day_replies(values).items(), key=lambda kv: tuple(map(str, kv[0]))):
+        if len(ids) < 2 or (touched is not None and not any(("reply", i) in touched for i in ids)):
+            continue
+        listed = ", ".join(sorted(ids))
+        out.append(_reason("day_said_twice",
+                           f"{fid} {day} of {pattern} is said more than once ({listed}): a day keeps one upheld / cleared; "
+                           "to change it, delete the old one in the same batch",
+                           f"{pattern} 的 {fid} {day} 有不止一条「还算 / 不算」（{listed}）：同一天只留一条，要换说法就在同一批里"
+                           "删掉原来那条", pattern=pattern, feedback=fid, date=day))
     return out
 
 
@@ -1300,9 +1338,19 @@ def _value_problems(kind: str, oid: str, v: dict) -> list[str]:
     elif kind == "annotated_cut":
         _cut_problems(v, bad)
     elif kind == "reply":
-        for key in ("pattern", "question"):
-            if not _nonempty(v[key]):
-                bad(f"{key} 应为非空字符串")
+        if not _nonempty(v["pattern"]):
+            bad("pattern 应为非空字符串")
+        if not _nonempty(v["question"]) and not (v["question"] is None and v["value"] in DAY_REPLIES):
+            bad("question 应为非空字符串(只有 upheld / cleared 的可以为 null:反馈面板上改判的,不是哪道题的作答)")
+        if v["value"] in DAY_REPLIES:
+            if not _nonempty(v.get("feedback")) or not _ID_RE.fullmatch(v["feedback"]) or v["feedback"][0] != "f":
+                bad(f"value 为 {v['value']} 的必带 feedback(反馈编号 f-<机器名>-<序号>),实为 {v.get('feedback')!r}")
+            if "date" not in v:
+                bad(f"value 为 {v['value']} 的必带 date(那一天)")
+            else:
+                _check_date("date", v["date"], bad)
+        elif "feedback" in v or "date" in v:
+            bad(f"只有 value 为 {' / '.join(DAY_REPLIES)} 的才带 feedback、date")
         if v["value"] not in REPLY_VALUES:
             bad(f"value 应为 {' / '.join(REPLY_VALUES)} 之一,实为 {v['value']!r}")
         elif v["value"] == "choice":
