@@ -95,6 +95,8 @@ A 对 B 的重放报 125 处不一样，逐步归到登记过的原因：
 - 摘要的「样本」「正样本冲突候选」两节并进对话样本：`test_annotation_revision.py::test_digest_samples_and_conflicts_take_dialog_samples`。
 - version_diff ⑤ ⑥ 的样本翻转并进对话样本，口径由调度会话定（2026-12-15）：对话样本的增改和页面样本一样算「你改标注造成的」；两边都取定格那一刻的账本，和页面样本按定格截一样——新的一边是这一轮的定格前原样，旧的一边是上一轮的定格前原样，一轮中途在对话里说的下一轮才算进来、只报一次；同一天页面样本与对话样本互相盖掉的，当成同一张改判，不算删掉加新放；定格前原样找不到时那一边按现在的账本算（旧的一边就跟新的一边用同一份）、开头提醒一句。测试 `test_annotation_version_diff.py` 的 `test_flips_take_dialog_samples_with_freeze_time_ledgers`（去掉这处改动时它不过，核过）、`test_flips_read_a_legacy_previous_ledger`（上一轮是旧账本格式）、`test_cut_lines_with_dialog_samples`（两轮之间存了切法记录）。
 - 自查的 look.py 冒烟照票 21 的理由不接（冒烟，不是对照）。
+- 票 14 列的另几处只认页面样本的读者（特征核对列的正样本、抽看跳过有样本的股票、找图清单的样本数）不是检查、不在 21 没接的那几处里，本票不接；切法记录与正样本的冲突候选在摘要里那一处已随上面并进对话样本。
+- 票 21 说原因标签对不上的「还没评」「基准 node 对不上」两支没有构造测试：补了 `test_annotation_backlog.py::test_tag_mismatch_for_unjudged_and_lost`（两支各改坏时它不过，核过）。重放里 G 类 3 处：11-16-2 的 f-pc-90 走的是「基准 node 对不上」那一支，f-pc-89、f-pc-93 是「已经不买了」那一支；「还没评」那一支旧 4 轮没碰到，只有这条构造测试。
 
 ## 空档（§5.8）
 
