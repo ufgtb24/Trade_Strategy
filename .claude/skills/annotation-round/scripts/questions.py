@@ -224,7 +224,7 @@ def _hold(a, q: dict, Q) -> int:
     if reasons:
         print("没摆：" + "；".join(reasons))       # 摆不下去的不写稿
         return 1
-    h = FC.write_hold(Path(a.hold), "question", a.pattern, q)
+    h = FC.write_hold(Path(a.hold), "question", a.pattern, Q.checked_content(q))
     print(f"稿写好了：{a.hold}（指纹 {h.stamp}，还没摆：派核对员照稿核，核过再 --from 摆）")
     return 0
 

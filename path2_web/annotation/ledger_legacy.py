@@ -72,7 +72,7 @@
 - 出局核对、上限题的选择不是 setback / invalidation;去图上标的图里有全角括号;
 - 同一天既记还算又记不算:某天已记在另一边,不给 move=True 就拒写(挪是用户改了主意,要明说);
 - 条件的 from 不是反馈 / 样本编号(f-机器-n、s-机器-n);标签、逐天判断的键不是反馈编号;
-- 写完是 pending 的行 where 是 none(新起的,或接着写时开头词换成 pending 的):清单里按 pending:<where> 认待办行,
+- 写完是 pending 的行 where 是 none(新起的,或接着写时开头词换成 pending 的):待办行按 where 认,
   none 分不清是哪一行;
 - 新起的条件行(add,以及各子命令的 --new)where 和已有某行重名:以后接着写要靠 where 认行,重名就认不出是哪一行。
   没点 node 的 none 是占位、不是名字,几行都写它不算重名(只拒 where、from 都一样的);
@@ -818,12 +818,12 @@ def _row_text(lay: _Layout, idx: int, row: Mapping) -> tuple[int, int, list]:
 
 def _put_rows(txn: _Txn, changed: Mapping, added: Sequence) -> list:
     """条件:changed {序号: 新的一行} 换掉这几行,added 加在末尾;返回写后的全部条件。这次写的行写完是 pending、
-    where 却是 none 的拒写(清单里按 pending:<where> 认行,none 分不清是哪一行)。"""
+    where 却是 none 的拒写(待办行按 where 认,none 分不清是哪一行)。"""
     lay = txn.lay
     rows = _rows(lay)
     for r in [*changed.values(), *added]:
         if r.get("where") == NONE_WHERE and head_of(r.get("state")) == "pending":
-            raise LedgerError("pending 行的 where 不能是 none:清单里按 pending:<where> 认待办行,none 分不清是哪一行;"
+            raise LedgerError("pending 行的 where 不能是 none:待办行按 where 认,none 分不清是哪一行;"
                               "给它起个拟用的名字(node.where 这类)再写")
     new_rows = [dict(changed.get(i, r)) for i, r in enumerate(rows)] + [dict(r) for r in added]
     b = lay.blocks.get("conditions")

@@ -3,7 +3,7 @@
 
 为什么要有它
 ------------
-不再写改版报告(spec §4.3),报告里新流程还要用的几样数留成命令,由脚本算、会话照着说,不手数:
+交还那几句(spec §4.3)与挑图要用的几样数,由脚本算、会话照着说,不手数:
 - 变了的买点(buys):挑图的来源之一(新多出来的、砍掉的,挑几个出成「该不该买」的题);
 - 改了几处(feedback):他的反馈这一版状态变了的几条,交还那几句里的「改了几处」;
 - 样本结论翻转(samples):翻了的分「app 改的」「他改标注造成的」,让他看得见 compare 是怎么变绿的(交还那几句;
@@ -346,10 +346,12 @@ def buy_lines(d: Diff) -> tuple[list[str], bool]:
 
 # ───────────────────────── ⑤⑥ 样本结论 ─────────────────────────
 def _mark(v: tuple[str, bool]) -> str:
+    """样本结论(match, 一致没有)写成 ✓ / ✗。"""
     return "✓" if v[1] else "✗"
 
 
 def _sample_label(d: Diff, s: Mapping) -> str:
+    """一张样本的说法:落在 compare 的链接、正负样本、编号。"""
     return f"[{s['symbol']} {s['date']}]({d.link(s['symbol'], s['date'])}) {_JUDGMENT[s['judgment']]}（{s['id']}）"
 
 

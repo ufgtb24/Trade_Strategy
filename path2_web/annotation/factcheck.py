@@ -36,6 +36,7 @@ questions.place 收的那个字典(不含编号、摆题时刻、机器名),说�
 - 没给核对结果 → 拒(还没核);
 - 给的结果里没有一节的指纹对得上 → 拒(核的不是现在这一份:改过之后要重核);
 - 对得上的节里有前三种 → 拒,逐处列出(核对报了问题,改了再核;几份结果里同一份稿有一节报了问题就拒,不挑说对的那一节);
+  这个目录里没交上来的结果,对得上这一份的节里有前三种的同样拒(不能只交说对的那份);它们写走了样的不管(重派的路);
 - 对得上的节一行认得出的结论都没有、或有顶格的列表行认不出 → 拒(核对员写走了样,重派);
 - 其余放行(「核不了」「核过、对的」不拦)。
 """
@@ -188,6 +189,18 @@ def gate(kind: str, pattern: str, content: Mapping, results: Optional[Sequence],
         return out
     if not mine:
         return [f"核对结果里没有这一份(指纹 {s}):核的不是现在这一份,改过之后要重核"]
+    given = {Path(r).resolve() for r in results}
+    for other in sorted(where.glob("*.md")):          # 没交的那几份里对这一份报了问题的同样拦:不能只交说对的那份
+        if other.resolve() in given:
+            continue
+        try:
+            text = other.read_text(encoding="utf-8")
+        except OSError:
+            continue
+        for x in parse(text, other.name):
+            if x.stamp == s:
+                out += [f"另一份核对结果 {x.file} 第 {ln} 行对这一份报了问题「{line}」:照它改了再核,不能只交说对的那份"
+                        for kind_, ln, line in x.findings if kind_ in BLOCKING]
     for x in mine:
         at = f"{x.file} 第 {x.line} 行那一节"
         if not x.findings:

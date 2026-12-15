@@ -14,7 +14,7 @@
   算成一行结论(新开一轮 / 续跑第几步 / 先修哪一处 / 问用户什么 / 停下告诉用户什么)和判断依据;SKILL 只写照结论
   怎么办。开着的轮与现在第几步照 path2_web/annotation/round_step.py 认(磁盘上记的步)。只读,不写任何文件。
 - 自查 self_check(改完 app 之后):app 的测试、app 注册上了且 mapping 与会话段没问题、在一只有正样本的股票上跑看图脚本;
-  另照列「还没对到 node 的特征」(feature_checks.unmapped_features,同摘要「定义」一节),不拦:新流程里没有记「这一轮
+  另照列「还没对到 node 的特征」(feature_checks.unmapped_features,同摘要「定义」一节),不拦:没有记「这一轮
   不对它」的地方,拦下只会逼会话随手对一个 node;会话每轮读摘要时照它说得出这一轮拿它做什么(SKILL 第 2 步「读齐输入」)。
 - 各轮的文件:round_key(按「日期、当天第几轮」排)、load_round、round_files、unreadable_rounds;pending_cuts(账本里待
   实施的改切法,开头判断据此给「新开一轮（只改切法）」)。
@@ -25,7 +25,7 @@
   读各轮的函数报 CheckError,开头判断给「停下告诉用户」;
 - `<R>.mapping-before.yaml` 定格前存下的 mapping 原样(ledger.freeze_round 写);
 - `<R>.handback.md` 交还那几句(backlog.py 存,有它 = 这一轮交还了);一轮走到哪一步记在 `<R>.steps.yaml`(round_step.py);
-  旧流程走完的一轮只有 `<R>.report.md`(round_step.closing 只看它在不在);
+  早先几轮走完时存的是 `<R>.report.md`(round_step.closing 只看它在不在);
 - `opened.yaml` 开轮记号(round_step.py):记了开轮、还没定格;定格时去掉。
 
 各函数都接受显式的路径(round 文件、mapping 文件),cfg、registry 缺省同 revision。

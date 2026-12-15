@@ -13,9 +13,9 @@ from path2_web.annotation import remarks as RA
 
 def vouch(rounds_dir: Path, pattern: str, content: Mapping, *, kind: str = "question", findings=("核过、对的：都对",),
           name: str = "vouch") -> list[Path]:
-    """在轮次目录 <pattern>/factcheck/ 里写一份核对结果(一节,节首是这一份的指纹),返回 [结果路径]。题照摆题时的口径
-    补上缺省的 type。findings 是各行结论(不带「- 」)。同名文件已有就往后接一节。"""
-    body = {"type": "buy", **content} if kind == "question" else dict(content)
+    """在轮次目录 <pattern>/factcheck/ 里写一份核对结果(一节,节首是这一份的指纹),返回 [结果路径]。题经
+    questions.checked_content 补上缺省的 type。findings 是各行结论(不带「- 」)。同名文件已有就往后接一节。"""
+    body = Q.checked_content(content) if kind == "question" else dict(content)
     folder = FC.folder(rounds_dir, pattern)
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{name}.md"

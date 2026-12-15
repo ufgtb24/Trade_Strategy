@@ -118,7 +118,8 @@ D14,接口):
   要写的那一处(起草题里改这个定义的,且他点了「好」);
 - place(rounds_dir, pattern, question, machine=..., factcheck=...):摆一道题(只给会话侧脚本用),返回写下的题;不合格 →
   Refused。会话写的题(FACTCHECKED:该不该买的题与选择题,修工具转成的题除外)摆之前要有核过这一道的事实核对结果
-  (path2_web/annotation/factcheck.py);check(pattern, question) 只核字段,写稿之前用;
+  (path2_web/annotation/factcheck.py);check(pattern, question) 只核字段,写稿之前用;checked_content(question) 是稿里
+  存的那一份(补上缺省的 type);
 - end_question(rounds_dir, pattern, 题号, kind, fields, machine=...):给一道还摆着的题写结束记录(只给会话侧脚本用,
   path2_web/annotation/backlog.py 先核依据);不合格 → Refused。
 """
@@ -251,6 +252,12 @@ def check(pattern: str, question: Mapping, *, machine: str = "pc") -> list[str]:
     return []
 
 
+def checked_content(question: Mapping) -> dict:
+    """事实核对核的那一份(稿里存的、算指纹用的):题自己的字段,缺 type 时补上缺省的 buy(同 place)。写稿与摆题都经它,
+    两边指纹才对得上。"""
+    return {"type": "buy", **question}
+
+
 def _entry(pattern: str, question: Mapping, machine: str, t: dt.datetime) -> dict:
     """要写下的那道题(编号留空);字段不合格 → Refused。"""
     if not isinstance(pattern, str) or not pattern or "/" in pattern or pattern.startswith((".", "_")):
@@ -278,8 +285,7 @@ def place(rounds_dir: Path, pattern: str, question: Mapping, *, machine: str,
     t = (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).replace(microsecond=0)
     entry = _entry(pattern, question, machine, t)
     if entry["type"] in FACTCHECKED:
-        why = FC.gate("question", pattern, {"type": "buy", **question}, factcheck,
-                      where=FC.folder(rounds_dir, pattern))
+        why = FC.gate("question", pattern, checked_content(question), factcheck, where=FC.folder(rounds_dir, pattern))
         if why:
             raise Refused(why)
     folder = question_dir(rounds_dir, pattern)

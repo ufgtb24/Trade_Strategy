@@ -1076,7 +1076,8 @@ def _bare_new_features(by_obj: Mapping) -> list[str]:
 def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str, std_items=()) -> list[str]:
     """「上一轮以来的变化」一节:pattern_changes 的结果,同一个对象的几条并成一行;特征另带细节行(改名与一起换了几处
     主动引用、自动匹配开关、定义改前改后全文与改了哪一段第几条、定义上的退出),新建的只有名字的特征并成一行;
-    pattern 定义里引用与退出的增删、反馈与样本文字之外的退出另带细节行;没有上一轮时注明。std_items 是两次定格之间旧反馈标准化那一批的项
+    pattern 定义里引用与退出的增删、反馈与样本文字之外的退出另带细节行;会话代写的那几批(kind drafted)按起草题各一行,
+    写明代写了哪个定义;没有上一轮时注明。std_items 是两次定格之间旧反馈标准化那一批的项
     (standardized.change_items),各写成一行排在最前;state_prev 已经过 standardized.as_standardized,那一批的结构
     改动不再逐条报。"""
     lines = ["## 上一轮以来的变化", ""]
@@ -1105,6 +1106,13 @@ def _digest_changes(state_prev: Optional[Mapping], state: Mapping, pattern: str,
                      + "、".join(f"`{oid}` {where.get(('feature', oid), '')}".rstrip() for oid in bare))
     for (kind, oid), changes in by_obj.items():
         if kind == "feature" and oid in bare:
+            continue
+        if kind == "drafted":          # 会话代写的那一批:不是他的改动,写明代写了哪个定义
+            what = "、".join(dict.fromkeys(
+                (f"pattern `{x['of']}`" if x["target"] == "pattern"
+                 else f"特征 `{x['of']}`" + (f" {where[('feature', x['of'])]}" if ("feature", x["of"]) in where else ""))
+                for x in changes))
+            lines.append(f"- 会话代写（起草题 `{oid}`）：{what} 的定义")
             continue
         at = f"（{where[(kind, oid)]}）" if (kind, oid) in where else ""
         plain = [x for x in changes if "line" not in x]

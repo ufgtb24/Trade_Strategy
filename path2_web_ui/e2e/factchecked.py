@@ -23,10 +23,12 @@ _COMMON = ("--annotation-dir", "--mapping", "--apps-pkg")     # post 也要带�
 
 
 def _value(argv: list, flag: str):
+    """argv 里 flag 后面那个值;没给为 None。"""
     return argv[argv.index(flag) + 1] if flag in argv else None
 
 
 def _load(name: str, path: Path):
+    """按文件路径载入一个 skill 脚本(它们不在包里)。"""
     spec = importlib.util.spec_from_file_location(name, path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -34,19 +36,26 @@ def _load(name: str, path: Path):
 
 
 def main() -> int:
-    helpers = _load("_e2e_factcheck_helpers", REPO / "tests" / "path2_web" / "factcheck_helpers.py")
+    from path2_web.annotation import factcheck as FC
     script, argv = sys.argv[1], sys.argv[2:]
     rounds = _value(argv, "--rounds-dir")
     if rounds is None:
         print("要给 --rounds-dir(临时轮次目录)")
         return 2
-    mod = _load(f"_e2e_{Path(script).stem}", SCRIPTS / script)
-    tmp = Path(rounds) / argv[1] / "factcheck"          # 稿和核对结果放一处(同 skill 的约定)
-    tmp.mkdir(parents=True, exist_ok=True)
-    if script == "questions.py":
-        return helpers.cli_place(mod.main, argv, Path(rounds), tmp)
-    common = [x for flag in _COMMON if (v := _value(argv, flag)) is not None for x in (flag, v)]
-    return helpers.cli_post(mod.main, argv, Path(rounds), tmp, common=common)
+    pattern, mod = argv[1], _load(f"_e2e_{Path(script).stem}", SCRIPTS / script)
+    folder = FC.folder(Path(rounds), pattern)          # 稿和核对结果放一处(同 skill 的约定)
+    folder.mkdir(parents=True, exist_ok=True)
+    hold, result = folder / "e2e-hold.json", folder / "e2e-factcheck.md"
+    code = mod.main([*argv, "--hold", str(hold)])
+    if code != 0:
+        return code
+    with result.open("a", encoding="utf-8") as fh:      # 替核对员写一节「核过、对的」
+        fh.write(f"{FC.mark(FC.read_hold(hold).stamp)}\n- 核过、对的：页面测试替核对员写的\n\n")
+    second = ["place" if script == "questions.py" else "post", pattern, "--from", str(hold), "--factcheck", str(result),
+              "--rounds-dir", rounds]
+    if script != "questions.py":
+        second += [x for flag in _COMMON if (v := _value(argv, flag)) is not None for x in (flag, v)]
+    return mod.main(second)
 
 
 if __name__ == "__main__":

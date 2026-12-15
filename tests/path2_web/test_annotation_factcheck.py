@@ -6,7 +6,8 @@ remarks.write)和命令行(questions.py、remarks.py 的 --hold / --from / post,
 钉住的要求(spec §3.3:事实核对核要摆的题与说明,核不过的那道不摆):
 - 指纹:改题排第几、哪一轮摆的不变;改别的任何一个字就变;
 - 闸:没有核对结果拒;结果不在这个 pattern 的核对目录里拒;结果里没有这一份(改过之后)拒;核对报了错、撑不住、
-  口径没写清的拒并逐处列出;核对员写走了样(节里一句结论都没有、顶格行认不出)拒;只有核过、对的与核不了的放行;
+  口径没写清的拒并逐处列出,目录里没交上来的那几份报了问题的同样拒(不能只交说对的那份);核对员写走了样(节里一句
+  结论都没有、顶格行认不出)拒,没交上来的写走了样的不管;只有核过、对的与核不了的放行;
 - 摆题:该不该买的题与选择题没结果不摆;报了问题的不摆、一个文件也不写;照核对改了、重核之后摆得下;逐天题、
   起草题、修工具转成的题不核;
 - 贴说明:「读成 X」与其余说明没结果不写;挪出去的旁注不核;
@@ -60,18 +61,20 @@ def test_gate_refuses_until_a_clean_result_of_this_very_content(tmp_path):
     assert "不在" in FC.gate("question", P, BUY, [outside], where=where)[0]
     other = _result(tmp_path, (FC.stamp("question", P, {**BUY, "date": "2024-03-07"}), ["- 核过、对的：都对"]))
     assert "核对结果里没有这一份" in FC.gate("question", P, BUY, [other], where=where)[0]
-    bad = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 错：那天不是阶跃，是平台", "  看图：look.py 那一天",
-                                 "- 口径没写清：放量按哪段比", "- 核不了：前一段没有行情"]), name="bad.md")
-    why = FC.gate("question", P, BUY, [bad], where=where)
-    assert len(why) == 2 and "「- 错：那天不是阶跃，是平台」" in why[0] and "口径没写清" in why[1]
     garbled = _result(tmp_path, (s, ["这道题我看了，没问题"]), name="garbled.md")
     assert "一行认得出的结论都没有" in FC.gate("question", P, BUY, [garbled], where=where)[0]
     odd = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 大致对：放量"]), name="odd.md")
     assert "认不出的行" in FC.gate("question", P, BUY, [odd], where=where)[0]
     ok = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 核不了：前一段没有行情"]), name="ok.md")
-    assert FC.gate("question", P, BUY, [ok], where=where) == []
+    assert FC.gate("question", P, BUY, [ok], where=where) == []        # 写走了样的那两份没交:重派的路,不拦
     assert FC.gate("question", P, {**BUY, "rank": 2}, [ok], where=where) == []      # 改排第几不用重核
+    bad = _result(tmp_path, (s, ["- 核过、对的：日期对", "- 错：那天不是阶跃，是平台", "  看图：look.py 那一天",
+                                 "- 口径没写清：放量按哪段比", "- 核不了：前一段没有行情"]), name="bad.md")
+    why = FC.gate("question", P, BUY, [bad], where=where)
+    assert len(why) == 2 and "「- 错：那天不是阶跃，是平台」" in why[0] and "口径没写清" in why[1]
     assert FC.gate("question", P, BUY, [ok, bad], where=where)                         # 有一份报了问题就拒
+    why = FC.gate("question", P, BUY, [ok], where=where)                               # 只交说对的那份也拒
+    assert len(why) == 2 and all("另一份核对结果 bad.md" in x and "不能只交说对的那份" in x for x in why)
 
 
 def test_place_refuses_without_or_with_a_failing_check_and_places_after_fix(tmp_path):

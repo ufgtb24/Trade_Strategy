@@ -410,6 +410,9 @@ def test_changes_list_drafted_batches_apart_from_his_edits(env):
                                                                     ("q-pc-7", "feature", "w-pc-9")]
     assert [x["change"] for x in drafted[1]["items"]] == ["added", "definition"]
     assert changes.pattern_changes(new, new, "new_step") == []             # 下一次定格之后不再报
+    from path2_web.annotation.revision import _digest_changes
+    sec = _digest_changes(old, new, "new_step")                           # 摘要那一节:代写的那批写明是哪个定义
+    assert "- 会话代写（起草题 `q-pc-7`）：pattern `new_step`、特征 `w-pc-9` 回吐 的定义" in sec
 
 
 def test_line_authors_follow_later_edits(env):

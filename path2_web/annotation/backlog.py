@@ -79,7 +79,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 - 这一轮到期的待办还在。
 - 原因标签和现在的状态对不上(references/ledger.md「原因标签」:还在买的每一条都挂,不买了的拿掉,redefined 除外;
   基准 node 对不上的,认法变了就挂上):还在买却没挂、不买了或还有没评的日子却还挂着、基准 node 对不上却没挂。
-  只照列、不拦(旧流程走完时拦,随报告去掉;调度 2026-12-15 定照列)。
+  只照列、不拦。
 
 挪出去本身(记毛病、贴旁注、认第二次、提前结束)在 move_out.py;这里只核交还时它的着落与数。
 
@@ -434,14 +434,19 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
                  machine=machine_name(cfg), cfg=cfg)
 
 
-def _red(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[bool]:
-    """这条反馈在这组买点下还在买(朱红)没有;这只股票没跑出买点为 None。"""
+def _status(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[str]:
+    """这条反馈在这组买点下的状态(match.feedback_status 的值);这只股票没跑出买点为 None。"""
     b = (buys or {}).get(fb["symbol"])
     if b is None:
         return None
-    st = match.feedback_status(fb, b, f.verdicts.get(fb["id"]), pos_days=f.pos.get(fb["symbol"]),
-                               cuts=f.cuts.get(fb["symbol"]))
-    return match.is_red(st, f.tags.get(fb["id"]))
+    return match.feedback_status(fb, b, f.verdicts.get(fb["id"]), pos_days=f.pos.get(fb["symbol"]),
+                                 cuts=f.cuts.get(fb["symbol"]))
+
+
+def _red(f: Facts, fb: Mapping, buys: Optional[Mapping]) -> Optional[bool]:
+    """这条反馈在这组买点下还在买(朱红)没有;这只股票没跑出买点为 None。"""
+    st = _status(f, fb, buys)
+    return None if st is None else match.is_red(st, f.tags.get(fb["id"]))
 
 
 def covers(fb: Mapping, q: Mapping) -> bool:
@@ -839,11 +844,9 @@ def _tag_mismatch(f: Facts) -> list[str]:
     """要做的:原因标签和现在的状态对不上的反馈(模块说明「要做的」最后一条)。"""
     out = []
     for fid, fb in sorted(f.feedback.items(), key=lambda x: (x[1]["symbol"], x[1]["start"], x[0])):
-        b = (f.new_buys or {}).get(fb["symbol"])
-        if b is None:
+        st = _status(f, fb, f.new_buys)
+        if st is None:
             continue
-        st = match.feedback_status(fb, b, f.verdicts.get(fid), pos_days=f.pos.get(fb["symbol"]),
-                                   cuts=f.cuts.get(fb["symbol"]))
         tag, label = f.tags.get(fid), f"反馈 {fid}（{fb['symbol']} {fb['start']}）"
         if st == "matched" and tag is None:
             out.append(f"{label}还在买,没挂原因标签:照 ledger.md「原因标签」挂上")

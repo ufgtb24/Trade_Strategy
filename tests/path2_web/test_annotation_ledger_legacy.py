@@ -1029,7 +1029,7 @@ def test_named_rows_prefer_the_one_holding_the_feedback(dup):
     lambda p: L.record_between(p, "x", where="none", head="pending"),
 ])
 def test_pending_row_where_must_not_be_none(tmp_path, call):
-    """清单里按 pending:<where> 认待办行:写完是 pending 的行 where 不能是 none(新起的、接着写换成 pending 的都拒)。"""
+    """待办行按 where 认:写完是 pending 的行 where 不能是 none(新起的、接着写换成 pending 的都拒)。"""
     p = tmp_path / "m.yaml"
     text = BASE.replace(f"{ROW3}\n", f'{ROW3}\n    - {{where: none, from: [f-pc-8], state: "noted 2026-11-16 只记下"}}\n')
     p.write_text(text, encoding="utf-8")
