@@ -13,7 +13,7 @@
  *   侧栏不翻页)。聚焦 = 选中的就是这个样本、当前日落在样本日(见 focusSample;配对的那次 hit 按 ↓ 进去才算选中);
  *   ← / → 在样本间走。
  * - 他在对话里对整天下的判断(对话样本,annotate/saidSamples.ts):同样本一样算 ✓ / ✗(saidReads),只读、不进聚焦
- *   与 ← / → 的样本间走;被它盖掉的页面样本(covered)照旧聚焦得到,但不挂 ✓ / ✗(KlineChart 照它画淡)。
+ *   与 ← / → 的样本间走;被它盖掉的页面样本(covered)不再算:不进 samples(没有 ✓ / ✗、不聚焦),KlineChart 照它画淡。
  */
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
@@ -91,14 +91,14 @@ export const useCompareStore = defineStore('compare', () => {
     return null
   }
 
-  /** 这张图上当前 pattern 的样本(样本日在 K 线里的),按样本日。 */
-  const samples = computed<AnnSample[]>(() => (chart.value?.samples ?? [])
-    .filter(s => s.pattern === ann.currentPattern && dayIdx.value.has(s.date)))
-  const sampleDays = computed(() => samples.value.map(s => ({ id: s.id, day: dayIdx.value.get(s.date)! })))
   /** 这张图上当前 pattern 的对话样本(样本日在 K 线里的),与被它们盖掉的页面样本编号。 */
   const said = computed<SaidSample[]>(() => saidOn(appLink.mapping, view.symbol, ann.currentPattern)
     .filter(s => dayIdx.value.has(s.date)))
   const covered = computed(() => coveredIds(said.value))
+  /** 这张图上当前 pattern 的样本(样本日在 K 线里的、没被对话样本盖掉的),按样本日。 */
+  const samples = computed<AnnSample[]>(() => (chart.value?.samples ?? [])
+    .filter(s => s.pattern === ann.currentPattern && dayIdx.value.has(s.date) && !covered.value.has(s.id)))
+  const sampleDays = computed(() => samples.value.map(s => ({ id: s.id, day: dayIdx.value.get(s.date)! })))
 
   const sampleReads = computed<Map<string, SampleRead>>(() => {
     const out = new Map<string, SampleRead>()
