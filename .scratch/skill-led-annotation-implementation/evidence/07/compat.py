@@ -1,6 +1,6 @@
 """票 07 兼容核对(一次性):旧代码(基 3b4d270a)与新代码读同一份轮次目录副本。
-用法: python compat.py <代码根> <轮次目录副本> <阶段:old|new>"""
-import json, sys
+用法: python compat.py <代码根> <轮次目录副本> <old|new>"""
+import dataclasses, json, sys
 from pathlib import Path
 root, rounds, which = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 sys.path.insert(0, str(root))
@@ -20,5 +20,5 @@ if R.exists():
         out["move_out._open_round"] = f"Refused: {e}"
 if which == "new":
     from path2_web.annotation import round_step as S
-    out["round_step.status"] = S.status(rounds, "new_step").to_dict()
+    out["round_step.status"] = dataclasses.asdict(S.status(rounds, "new_step"))
 print(json.dumps(out, ensure_ascii=False, indent=1))
