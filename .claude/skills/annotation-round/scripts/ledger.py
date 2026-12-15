@@ -15,9 +15,10 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
     say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--scope S] [--other] [--feature 特征]…
         [--transcript 对话记录…] [--question 题号]
                                              记一处的值。days 要给依据(规则一,path2_web/annotation/ledger.py 模块说明):
-                                             --question 他答的那道逐天题(问的就是这一天),或 --transcript 他说这句话的
-                                             对话记录(.jsonl,可给几个:在他自己打的字里逐字找含原话的那条消息,要点到
-                                             这几天);对不上就拒写,只能记成 skill 判的(judge)。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
+                                             --transcript 他说这句话的对话记录(.jsonl,可给几个:在他自己打的字里逐字找
+                                             含原话的那条消息,要点到这几天);他是在会话里答一道逐天题的,再加 --question
+                                             那道题(问的就是这一天,消息就不必写日子);对不上就拒写,只能记成 skill 判的
+                                             (judge)。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
                                              几次;只在他的话里没有特征名、你判了挂哪时给,references/
                                              sentence-landing.md「挂哪个特征」;不给就沿用这一处原来挂的)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
                                              <node> <日期> / segment <反馈编号>[/<行号>] / counts <反馈编号> / escalation
@@ -90,8 +91,8 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--other", action="store_true", help="answer 答 no 时:不是题里说的毛病、是别的")
     p.add_argument("--feature", action="append", default=[], help="你判的这句话挂在哪个特征下(名字或编号,可给几次)")
     p.add_argument("--transcript", action="append", default=[],
-                   help="days 的依据:他说这句话的对话记录(.jsonl,可给几次;在他打的字里找含原话、点到这几天的消息)")
-    p.add_argument("--question", help="days 的依据:他答的那道逐天题(题号 q-…,问的就是这一天)")
+                   help="days 的依据:他说这句话的对话记录(.jsonl,可给几次;在他打的字里找含原话的消息,没给 --question 时要点到这几天)")
+    p.add_argument("--question", help="days 的依据:他在会话里答的那道逐天题(题号 q-…,问的就是这一天;另给 --transcript)")
     p = sub.add_parser("unsay", help="拿掉一处的值")
     p.add_argument("kind")
     p.add_argument("target", nargs="+")
@@ -213,26 +214,21 @@ def _question_types(cfg, a) -> dict:
 
 
 def _day_evidence(cfg, a):
-    """say days 的依据(规则一):--question 给的那道题(轮次目录里还摆着的),或 --transcript 里他自己打的、逐字含
-    --quote 的那几条消息;两样都没给为 None(库函数拒写并说明)。"""
+    """say days 的依据(规则一):--transcript 里他自己打的全部消息(原话要逐字落在其中一条里;库函数核),加上 --question
+    给的那道题(他在会话里答的逐天题,轮次目录里还摆着的);没给 --transcript 时消息为空(库函数拒写并说明)。"""
     from path2_web.annotation import ledger as L
-    if a.question and a.transcript:
-        raise ValueError("--question 与 --transcript 给一样:他答的那道逐天题,或他说这句话的对话记录")
+    from path2_web.annotation import verbatim
+    msgs = tuple(text for t in (a.transcript or ()) for _loc, text in verbatim.texts(Path(t), verbatim.WORDS))
+    question = None
     if a.question:
         from path2_web.annotation import questions
         from path2_web.config import rounds_dir
         rounds = Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)
         try:
-            return L.DayEvidence(question=questions.find(rounds, a.question))
+            question = questions.find(rounds, a.question)
         except questions.Refused as e:
             raise ValueError(f"找不到题 {a.question}:{e}") from None
-    if a.transcript:
-        from path2_web.annotation import verbatim
-        want = verbatim.squeeze(a.quote)
-        msgs = tuple(text for t in a.transcript for _loc, text in verbatim.texts(Path(t), verbatim.WORDS)
-                     if want and want in verbatim.squeeze(text))
-        return L.DayEvidence(messages=msgs or ("",))
-    return None
+    return L.DayEvidence(question=question, messages=msgs)
 
 
 def _show(L, led, page) -> str:

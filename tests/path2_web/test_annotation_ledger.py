@@ -208,7 +208,9 @@ def test_user_day_replaces_the_skill_day_and_skill_does_not_judge_a_said_day(mp)
         L.judge(mp, "f-pc-2", ["2025-05-08"], "upheld")
     assert "没写" in L.judge(mp, "f-pc-2", ["2025-05-09"], "upheld")
     L.unjudge(mp, "f-pc-2", ["2025-05-09"])
-    assert "by_session" not in _sess(mp)
+    mine = _sess(mp)["by_session"]                                       # 换掉的那条留进 overruled
+    assert set(mine) == {"overruled"} and mine["overruled"]["f-pc-2"]["2025-05-08"]["value"] == "upheld"
+    assert mine["overruled"]["f-pc-2"]["2025-05-08"]["by"] == T1
 
 
 def test_redefined_tag_needs_his_current_counts_no(mp, tmp_path):

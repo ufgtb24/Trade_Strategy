@@ -58,12 +58,15 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def _label(f, fid: str) -> str:
+    """一条反馈的一句标签:编号(股票 他标的那几天)。"""
     fb = f.feedback[fid]
     span = fb["start"] if fb["start"] == fb["end"] else f"{fb['start']}～{fb['end']}"
     return f"{fid}（{fb['symbol']} {span}）"
 
 
 def run(a, cfg: dict | None = None) -> int:
+    """照解析好的参数跑一个子命令(material / apply / ask / count,说法见模块说明);返回退出码。cfg 给测试传临时标注
+    目录的配置。"""
     from path2_web.annotation import backlog, revision
     from path2_web.annotation import ledger as L
     from path2_web.annotation import questions as Q

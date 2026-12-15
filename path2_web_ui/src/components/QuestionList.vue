@@ -275,10 +275,10 @@ const TYPE_TIP: Record<Question['type'], Bi> = {
           'day：app 在你一条 feedback 的同一次形状上买了这天，annotation-round 拿你标的那天比着判不出：这天还带不带你说的'
           + '毛病？（不给推荐）'),
 }
-const FEEDBACK_TIP = bi('feedback: the days you marked and your words, which this question asks about', 'feedback：这道题问的那条反馈：你标的那几天和你的原话')
-const MARKED_TIP = bi('the days you marked this feedback on', '这条反馈你标的那几天')
-const NODES_TIP = bi('nodes: the stage this line is about; the problem is looked for only within it',
-                     'nodes：这一行说的是哪一段；只在这一段里找这个毛病')
+const FEEDBACK_TIP = bi('feedback: the days you marked and your words, which this question asks about', 'feedback：这道题问的那条 feedback：你标的那几天和你的原话')
+const MARKED_TIP = bi('the days you marked this feedback on', '这条 feedback 你标的那几天')
+const NODES_TIP = bi('nodes: the node this line hangs on; the problem is looked for only within it',
+                     'nodes：这一行挂的 node；只在这一段里找这个毛病')
 const STRETCH_TIP = bi('stretch: the 现象时段 you marked on this line; only an example, it does not limit which days can have the problem',
                        'stretch：这一行你标的现象时段；只是举的例子，不限定哪些日子可能带这个毛病')
 const FEATURE_TIP = bi('a 特征 your words refer to; its 定义 as it was when this question was put here',
@@ -310,9 +310,9 @@ const CHOICE_TIP: Record<Exclude<QuestionChoice, 'option'>, Bi> = {
             'other：不该买，但不是题里问的那个毛病；在 note 里写是什么'),
   approve: bi('approve: write it into the 定义 as drafted', 'approve：照这稿写进定义'),
   upheld: bi('upheld: this day still has the problem you wrote (it still counts against this feedback)',
-             'upheld：这天还带着你说的毛病（还算这条反馈的错）'),
+             'upheld：这天还带着你说的毛病（还算这条 feedback 的错）'),
   cleared: bi('cleared: this day does not have the problem you wrote (it does not count against this feedback)',
-              'cleared：这天不带你说的毛病（不算这条反馈的错）'),
+              'cleared：这天不带你说的毛病（不算这条 feedback 的错）'),
   reject: bi('reject: do not write it; say what is off in note and annotation-round drafts again',
                'reject：不写；在 note 里说哪里不对，annotation-round 照你的话重新起草'),
   drop: bi('drop: do not ask this any more', 'drop：不问了'),

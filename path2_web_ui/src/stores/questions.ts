@@ -22,7 +22,7 @@ import { feedbackValue } from '../annotate/model'
 import type { Bi } from '../i18n/tipText'
 import type { OptionKey } from '../annotate/model'
 import {
-  FIRST_SCREEN, answerProblems, askedFeedback, buyRanges, chartOf, openQuestions, questionKey, replyOf,
+  FIRST_SCREEN, answerProblems, askedFeedback, buyRanges, chartOf, isReplyChoice, openQuestions, questionKey, replyOf,
   type AnswerDraft, type AnswerProblem, type BuyRanges, type Question, type QuestionChoice, type QuestionScope,
 } from '../annotate/questions'
 import { useAnnotationStore } from './annotation'
@@ -122,8 +122,7 @@ export const useQuestionsStore = defineStore('questions', () => {
     if (!q || problems.value.length) return false
     const d = draft.value
     let rec: LastAnswer | null = null
-    if (d.choice === 'option' || d.choice === 'approve' || d.choice === 'reject' || d.choice === 'drop'
-        || d.choice === 'later' || d.choice === 'upheld' || d.choice === 'cleared') {
+    if (isReplyChoice(d.choice)) {
       const id = ann.saveAnswer('reply', id => ({ ...replyOf(q, d, id) }))
       if (id) rec = { kind: 'reply', id, question: q, choice: d.choice, option: d.option }
     } else if (q.type === 'buy') {

@@ -143,7 +143,6 @@ CHOICE_TYPES = ("reading", "supersession", "granularity", "placement", "cap", "c
 DRAFT = "draft"                                # 起草题(模块说明「起草题」)
 DAY = "day"                                    # 逐天题(模块说明「逐天题」)
 TYPES = ("buy",) + CHOICE_TYPES + (DRAFT, DAY)
-DAY_ANSWERS = ("upheld", "cleared")            # 逐天题的答法(还带着 / 不带),同 store.DAY_REPLIES
 BUY_ANSWERS = ("yes", "no")                    # 推荐的答法、回答的取值(该不该买)
 MIN_OPTIONS = 2                                # 选择题两三个选项(最多 len(OPTION_KEYS) 个)
 _COMMON_KEYS = (("schema", "id", "pattern", "type", "created", "machine", "rank"), ("round", "text"))
@@ -400,6 +399,7 @@ def _choice_problems(q: Mapping, out: list) -> None:
 
 
 def _is_date(d) -> bool:
+    """d 是不是 YYYY-MM-DD 写法的字符串(只看写法,不核是不是真日子)。"""
     return isinstance(d, str) and bool(_DATE_RE.fullmatch(d))
 
 

@@ -377,9 +377,9 @@ const SKILL_VALUE_TIP = {
 }
 const SAY_TIP: Record<DayReply, Bi> = {
   upheld: bi('upheld: you say this day still has the problem (it still counts against this feedback)',
-             'upheld：你说这天还带着这个毛病（还算这条的错）'),
+             'upheld：你说这天还带着这个毛病（还算这条 feedback 的错）'),
   cleared: bi('cleared: you say this day does not have the problem (it does not count against this feedback)',
-              'cleared：你说这天不带这个毛病（不算这条的错）'),
+              'cleared：你说这天不带这个毛病（不算这条 feedback 的错）'),
 }
 const SAID_TIP = bi('said: what you just said about this day', 'said：你刚对这一天说的')
 const SAID_UNDO_TIP = bi('undo: take it back; the day goes back to what annotation-round judged', 'undo：撤回，这天回到 annotation-round 判的')

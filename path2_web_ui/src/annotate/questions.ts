@@ -121,6 +121,9 @@ export const chartOf = (q: Question): { symbol: string; date: string } | null =>
 /** 页面上的答法:yes / no / other(该不该买)、option(选择题点了一个选项,点的哪个在草稿的 option;存成回答记录的
  *  value choice)、approve / reject(起草题)、upheld / cleared(逐天题)、drop / later。 */
 export type QuestionChoice = 'yes' | 'no' | 'other' | 'option' | 'approve' | 'reject' | DayReply | 'drop' | 'later'
+/** 存成回答记录(kind reply)的答法:除了该不该买的 yes / no / other(那三种存成题带出的作答),其余都是。 */
+export const isReplyChoice = (c: QuestionChoice | null): c is Exclude<QuestionChoice, 'yes' | 'no' | 'other'> =>
+  c !== null && c !== 'yes' && c !== 'no' && c !== 'other'
 /** 起草题的答法,推荐的 approve 在前。 */
 export const DRAFT_CHOICES = ['approve', 'reject'] as const
 /** 逐天题的答法(不带推荐,照这个先后)。 */
@@ -249,8 +252,7 @@ export type AnswerProblem = 'choice' | 'scope' | 'note' | 'not_bought' | 'no_fam
 export function answerProblems(d: AnswerDraft, ranges: BuyRanges | null): AnswerProblem[] {
   if (d.choice === null) return ['choice']
   if (d.choice === 'option') return d.option ? [] : ['choice']
-  if (d.choice === 'drop' || d.choice === 'later' || d.choice === 'approve' || d.choice === 'reject'
-      || d.choice === 'upheld' || d.choice === 'cleared') return []
+  if (isReplyChoice(d.choice)) return []
   const out: AnswerProblem[] = []
   if (!ranges?.point) out.push('not_bought')
   if (d.choice !== 'yes') {
@@ -282,9 +284,7 @@ export function askedFeedback(q: BuyQuestion, d: AnswerDraft, ranges: BuyRanges,
 /** 回答记录(选择题的选项 / 起草题的 approve、reject / 逐天题的 upheld、cleared / drop / later;条件已满足时调用)
  *  的值。逐天题的 upheld、cleared 另带问的那条反馈与那一天。 */
 export function replyOf(q: Question, d: AnswerDraft, id: string): AnnReply {
-  const value = d.choice === 'option' ? 'choice'
-    : d.choice === 'approve' || d.choice === 'reject' || d.choice === 'drop' || d.choice === 'upheld'
-      || d.choice === 'cleared' ? d.choice : 'later'
+  const value = d.choice === 'option' ? 'choice' : isReplyChoice(d.choice) ? d.choice : 'later'
   const r: AnnReply = { id, pattern: q.pattern, question: q.id, value }
   const note = d.note.trim()
   if (note) r.note = note

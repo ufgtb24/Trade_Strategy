@@ -88,7 +88,8 @@ def test_rule_one_refuses_a_reading_choice_and_takes_a_message_naming_the_days(t
     before = mp.read_bytes()
     assert cli.main([*base, "say", *days, "--value", "upheld", "--quote", READING, "--at", T1,
                      "--transcript", str(chose)], cfg=cfg) == 1
-    assert "逐字找不到" in capsys.readouterr().out and mp.read_bytes() == before
+    out = capsys.readouterr().out                                                  # 选项标签不是他打的字
+    assert "要给依据" in out and "只能记成 skill 判的" in out and mp.read_bytes() == before
     typed = transcript(tmp_path / "typed.jsonl", [("2026-11-17", READING)])     # 就算是他打的字,也没点这两天
     assert cli.main([*base, "say", *days, "--value", "upheld", "--quote", READING, "--at", T1,
                      "--transcript", str(typed)], cfg=cfg) == 1
@@ -109,21 +110,22 @@ def test_rule_one_refuses_a_reading_choice_and_takes_a_message_naming_the_days(t
 
 
 def test_rule_one_by_question_and_message_forms(tmp_path):
-    """依据两样给一样:逐天题问的就是这一天才认;消息要逐字含原话、点到每一天;没给依据拒。"""
+    """他打的字总要给、原话要逐字落在里面;给了他在会话里答的逐天题,题问的就是这一天才认(消息不必写日子);没给题,
+    含原话的那条消息要点到每一天。只给题、不给他打的字,拒(配什么原话都能过就等于没核)。"""
     mp = tmp_path / "mapping.yaml"
     mp.write_text(HEAD, encoding="utf-8")
     q = {"id": "q-pc-1", "type": Q.DAY, "feedback": "f-pc-1", "date": "2025-05-08"}
     key = "days f-pc-1 2025-05-08"
-    L.say(mp, [key], "cleared", "这天不算", evidence=L.DayEvidence(question=q), at=T1)
-    for ev, why in ((None, "要给依据"), (L.DayEvidence(question=q), "撑不起"),
-                    (L.DayEvidence(question={**q, "date": "2025-05-09", "type": "buy"}), "不是逐天题"),
+    L.say(mp, [key], "cleared", "这天不算", evidence=L.DayEvidence(question=q, messages=("这天不算，量够了",)), at=T1)
+    said = ("这天也不算，量够了",)
+    for ev, why in ((None, "要给依据"), (L.DayEvidence(question=q), "要给依据"),
+                    (L.DayEvidence(question=q, messages=("别的话说了很多",)), "逐字找不到"),
+                    (L.DayEvidence(question=q, messages=said), "撑不起"),
+                    (L.DayEvidence(question={**q, "date": "2025-05-09", "type": "buy"}, messages=said), "不是逐天题"),
                     (L.DayEvidence(messages=("05-10 这天也不算",)), "没点到"),
                     (L.DayEvidence(messages=("2025-05-09 别的话",)), "逐字找不到")):
         with pytest.raises(L.LedgerError, match=why):
             L.say(mp, ["days f-pc-1 2025-05-09"], "cleared", "这天也不算", evidence=ev, at=T2)
-    with pytest.raises(L.LedgerError, match="要给依据"):        # 两样都给也不认
-        L.say(mp, ["days f-pc-1 2025-05-09"], "cleared", "这天也不算",
-              evidence=L.DayEvidence(question=q, messages=("2025-05-09 这天也不算",)), at=T2)
     L.say(mp, ["days f-pc-1 2025-05-09"], "cleared", "这天也不算",
           evidence=L.DayEvidence(messages=("5月9日这天也不算",)), at=T2)
     assert set(_places(mp)) == {key, "days f-pc-1 2025-05-09"}
@@ -307,17 +309,26 @@ def test_apply_judges_asks_and_counts_match_the_ledger(env):
     f = _facts(env, R)
     assert SD.to_judge(f) == {}                          # 判过的、摆着题的都不再要判:题等他答
     rows = SD.count(f, since=f.rounds[-1].backlog.get("at"))
-    assert rows == [{"feedback": "f-pc-1", "symbol": "AAA", "upheld": [D[21]], "cleared": [D[22]],
-                     "new": [D[21], D[22]], "changed": []}]
+    assert rows == [{"feedback": "f-pc-1", "symbol": "AAA", "upheld": [D[21]], "cleared": [D[22]], "asked": [D[23]],
+                     "pending": [], "new": [D[21], D[22]], "changed": []}]
     assert sorted(rows[0]["upheld"] + rows[0]["cleared"]) == sorted(mine)          # 与账本对得上
     assert B.check(P, R, cfg=env.cfg, registry=env.registry).numbers["skill_days"] == rows
     _save(env, _day_reply("r-pc-1", "f-pc-1", D[22], "upheld"))                    # 他在页面上把 skill 判的不带改成还算
     f = _facts(env, R)
-    assert SD.count(f) == [{"feedback": "f-pc-1", "symbol": "AAA", "upheld": [D[21]], "cleared": [], "new": [],
+    assert SD.count(f) == [{"feedback": "f-pc-1", "symbol": "AAA", "upheld": [D[21]], "cleared": [], "asked": [D[23]],
+                            "pending": [], "new": [],
                             "changed": [{"date": D[22], "skill": "cleared", "user": "upheld", "source": "page"}]}]
     lines = SD.count_lines(SD.count(f), lambda fid: fid)
-    assert lines == [f"- f-pc-1：同一次形状上又买了 1 天，skill 照他标的那天比，判 1 天还带毛病（{D[21]}）、0 天不带；"
-                     f"他改过判的 {D[22]}（skill cleared → 他 upheld，页面上）"]
+    assert lines == [f"- f-pc-1：同一次形状上又买了 2 天，skill 照他标的那天比，判 1 天还带毛病（{D[21]}）、0 天不带、"
+                     f"1 天读不出摆成了题；他改过判的 {D[22]}（skill cleared → 他 upheld，页面上）"]
+    L.say(_mfile(), [f"days f-pc-1 {D[21]}"], "cleared", "这天其实不算", at="2026-12-15T07:00:00Z",  # 他在对话里改判
+          evidence=L.DayEvidence(messages=(f"{D[21]} 这天其实不算",)))
+    f = _facts(env, R)
+    row = SD.count(f)[0]
+    assert (row["upheld"], row["cleared"], row["changed"]) == ([], [], [
+        {"date": D[21], "skill": "upheld", "user": "cleared", "source": "ledger"},
+        {"date": D[22], "skill": "cleared", "user": "upheld", "source": "page"}])
+    assert "他改过判的 " + f"{D[21]}（skill upheld → 他 cleared，对话里）" in SD.count_lines([row], str)[0]
     _save(env, _day_reply("r-pc-2", "f-pc-1", D[23], "cleared", question=asked[0]["id"]))   # 答了那道逐天题
     f = _facts(env, R)
     assert f.answer(asked[0]["id"]).value == "cleared"
@@ -386,4 +397,5 @@ def test_days_cli(env, tmp_path, capsys, monkeypatch):
     assert cli.main(["ask", str(R), "f-pc-1", D[23]], cfg=env.cfg) == 0
     assert "不带推荐" in capsys.readouterr().out
     assert cli.main(["count", str(R)], cfg=env.cfg) == 0
-    assert (f"判 1 天还带毛病（{D[21]}）、1 天不带（{D[22]}）；其中这一轮判的 2 天" in capsys.readouterr().out)
+    assert (f"又买了 3 天，skill 照他标的那天比，判 1 天还带毛病（{D[21]}）、1 天不带（{D[22]}）、1 天读不出摆成了题；"
+            f"其中这一轮判的 2 天" in capsys.readouterr().out)

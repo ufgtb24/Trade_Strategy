@@ -18,7 +18,7 @@ skill 以前判过的照旧(那天的形状没变,判的就还是那一回事),�
 - 原话引到的特征与定义原文(主动引用与自动匹配都算;退出的不算);
 - 他标的那几天里这一版还买的、和每个要判的日子,各附一包事实(path2_web/annotation/day_cells.py 的 facts:落在这个
   hit 的哪几段、离基准 node 那一段的终点几根、截到当天这段涨幅被吃掉几成、和他标的现象时段的先后)——同一把尺子量
-  两边;他标的那几天这一版不买了的,写明,看图比;
+  两边;他标的那几天这一版都不买了的,写明,他标的头尾两天照同一次形状上要判的日子那一次的切法量,看图比;
 - 看图的命令(look.py,盖住他标的那几天与要判的日子)。
 不放 app 的条件与门槛:这些日子都过了 app 的条件,拿它量永远是「已改好」。
 
@@ -38,10 +38,11 @@ apply 照它办:带着 / 不带着记成 skill 判的(ledger.judge,理由照写)
 
 分方向计数(count):交还那几句用
 -------------------------------
-每条反馈:skill 判的、这一版还在买、他没亲口改过的日子,分 upheld(还带毛病)/ cleared(不带)两组列出日期;这一轮判的
-(判的时刻在这一轮定格之后)标出来;他改过判的(skill 判了、他后来在页面上或对话里说了的)另列一组,带 skill 判的与他
-说的(他在对话里说的那条 skill 判的已从账本拿掉,数不到,只在当时的回话里)。交还时照它说「这条反馈同一次阶跃上又买了
-N 天,我照你标的那天比,判 a 天还带毛病、b 天不带」,点得到是哪几天。
+每条反馈:skill 判的、这一版还在买、他没亲口改过的日子,分 upheld(还带毛病)/ cleared(不带)两组列出日期,连同同一次
+形状上读不出摆成题的、还没判的天数;这一轮判的(判的时刻在这一轮定格之后)标出来;他改过判的(skill 判了、他后来在
+页面上或对话里说了的:页面上改的 skill 那条还在 by_session.days,对话里改的挪进了 by_session.overruled)另列一组,带
+skill 判的与他说的。交还时照它说「这条反馈同一次阶跃上又买了 N 天,我照你标的那天比,判 a 天还带毛病、b 天不带」
+(N 是同一次形状上他没评过的全部),点得到是哪几天。
 """
 from __future__ import annotations
 
@@ -94,7 +95,8 @@ def to_judge(f, only: Sequence[str] = ()) -> dict:
 class Piece:
     """一条反馈的材料:marked 是他标的那几天 (起, 止);lines 是他的原话 [{body, nodes?, stretch?}](逐天题的 lines 同形);
     features 是原话引到的特征 [{id, name, definition}];days 是要判的日子;facts 是 {日期: 一包事实}(要判的日子与他
-    标的那几天里这一版还买的);bought_marked 是他标的那几天里这一版还买的日子。"""
+    标的那几天);bought_marked 是他标的那几天里这一版还买的日子;他标的那几天这一版都不买时,unbought_marked 是他标的
+    头尾两天,读数照同一次形状上要判的日子那一次的切法量。"""
     fid: str
     symbol: str
     target: str
@@ -104,6 +106,7 @@ class Piece:
     days: list
     facts: dict = field(default_factory=dict)
     bought_marked: list = field(default_factory=list)
+    unbought_marked: list = field(default_factory=list)
 
 
 def lines_of(fb: Mapping) -> list:
@@ -160,16 +163,23 @@ def material(f, state: Mapping, runs: Mapping, *, history: Optional[Mapping] = N
                   days)
         b = (f.new_buys or {})[fb["symbol"]]
         p.bought_marked = [d for d in b.buy_days if fb["start"] <= d <= fb["end"]]
+        cuts = f.cuts.get(fb["symbol"])
         for d in [*p.bought_marked, *days]:
-            hit = day_cells.shape_hit(run, fb, d, f.cuts.get(fb["symbol"])) if run is not None else None
+            hit = day_cells.shape_hit(run, fb, d, cuts) if run is not None else None
             if hit is None and run is not None and d in p.bought_marked:
                 hit = next((i for i, h in enumerate(run.buys.hits) if d in h.buy_days), None)
             p.facts[d] = day_cells.facts(run, hit, d, stretches, dates)
+        if not p.bought_marked and run is not None:      # 他标的那几天不买了:拿要判的那一次的切法量他标的头尾两天
+            hit = next((h for h in (day_cells.shape_hit(run, fb, d, cuts) for d in days) if h is not None), None)
+            p.unbought_marked = [d for d in dict.fromkeys((fb["start"], fb["end"])) if d in run.day]
+            for d in p.unbought_marked:
+                p.facts[d] = day_cells.facts(run, hit, d, stretches, dates)
         out.append(p)
     return out
 
 
 def _stretch_text(st: Mapping) -> str:
+    """一段现象时段写成材料里的说法:标到买点当天的写「<起> 起标到买点当天」,其余写起止(同一天只写一个)。"""
     return f"{st['start']} 起标到买点当天" if st.get("to_day") else (
         st["start"] if st["start"] == st["end"] else f"{st['start']}～{st['end']}")
 
@@ -207,6 +217,9 @@ def render(pieces: Sequence[Piece], *, app: str, app_ver: str, look: str) -> str
         if p.bought_marked:
             out.append("- 他标的那几天里这一版还买的：")
             out += [f"  - {d}：{_fact(p.facts.get(d))}" for d in p.bought_marked]
+        elif p.unbought_marked:
+            out.append("- 他标的那几天这一版都不买了（读数照同一次形状上要判的日子那一次的切法量；看图比）：")
+            out += [f"  - {d}：{_fact(p.facts.get(d))}" for d in p.unbought_marked]
         else:
             out.append("- 他标的那几天这一版都不买了：拿 K 线看他标的那几天，和要判的日子比")
         out.append(f"- 要判的日子（{len(p.days)} 天）：")
@@ -347,39 +360,52 @@ def apply(f, result: Result, *, app_ver: str, mapping_file, state: Mapping, hist
 # ───────────────────────── 分方向计数 ─────────────────────────
 def count(f, *, since: Optional[str] = None) -> list[dict]:
     """交还那几句用的分方向计数(模块说明「分方向计数」):[{feedback, symbol, upheld: [日期], cleared: [日期],
-    new: [日期], changed: [{date, skill, user, source}]}],只列有 skill 判的日子的反馈,按编号排。since 是这一轮定格的
-    时刻(UTC 到秒),判的时刻不早于它的进 new;不给时 new 为空。"""
+    asked: [日期], pending: [日期], new: [日期], changed: [{date, skill, user, source}]}],只列 skill 判过日子的反馈
+    (现在判着的,或判过、被他改掉的),按编号排。upheld / cleared 是这一版还在买、他没亲口改过的 skill 判的;asked 是
+    同一次形状上 skill 没判、摆着逐天题问他的,pending 是连题也还没有的(两样合起来就是还没评的)。since 是这一轮定格的
+    时刻(UTC 到秒),判的时刻不早于它的进 new;不给时 new 为空。changed 是他改过判的:页面上改的(skill 那条还在
+    by_session.days)与对话里改的(skill 那条挪进了 by_session.overruled)。"""
     skill = L.skill_days(f.ledger.session)
     mine = (f.ledger.by_session.get("days") or {})
+    overruled = (f.ledger.by_session.get("overruled") or {})
     out = []
     for fid, fb in sorted(f.feedback.items()):
-        if fid not in skill:
+        if fid not in skill and fid not in overruled:
             continue
-        g = groups(f, fb)
-        up = list(g.get(match.SKILL_UPHELD) or ()) if g else []
-        cl = list(g.get(match.SKILL_CLEARED) or ()) if g else []
+        g = groups(f, fb) or {}
+        up = list(g.get(match.SKILL_UPHELD) or ())
+        cl = list(g.get(match.SKILL_CLEARED) or ())
+        rest = list(g.get("unjudged") or ())
+        asked = [d for d in rest if open_day_question(f.reading, fid, d) is not None]
         new = sorted(d for d in [*up, *cl]
                      if since is not None and L._instant(mine[fid][d].get("at")) >= L._instant(since))
+        was = {**{d: v["value"] for d, v in (overruled.get(fid) or {}).items()},
+               **{d: value for value, ds in (skill.get(fid) or {}).items() for d in ds}}
         changed = []
-        for value, ds in skill[fid].items():
-            for d in ds:
-                v = f.values.get(f"days {fid} {d}")
-                if v is not None:
-                    changed.append({"date": d, "skill": value, "user": v.value, "source": v.source})
+        for d, value in was.items():
+            v = f.values.get(f"days {fid} {d}")
+            if v is not None:
+                changed.append({"date": d, "skill": value, "user": v.value, "source": v.source})
         if up or cl or changed:
-            out.append({"feedback": fid, "symbol": fb["symbol"], "upheld": up, "cleared": cl, "new": new,
+            out.append({"feedback": fid, "symbol": fb["symbol"], "upheld": up, "cleared": cl, "asked": asked,
+                        "pending": [d for d in rest if d not in asked], "new": new,
                         "changed": sorted(changed, key=lambda c: c["date"])})
     return out
 
 
 def count_lines(rows: Sequence[Mapping], label) -> list[str]:
-    """count 的结果写成给会话看的几行(label(反馈编号) 是这条反馈的一句标签);没有为空。"""
+    """count 的结果写成给会话看的几行(label(反馈编号) 是这条反馈的一句标签);没有为空。「又买了 N 天」数的是同一次
+    形状上他没评过的全部(skill 判的两组,连同摆着题的、还没判的)。"""
     out = []
     for r in rows:
-        n = len(r["upheld"]) + len(r["cleared"])
+        n = len(r["upheld"]) + len(r["cleared"]) + len(r["asked"]) + len(r["pending"])
         line = (f"- {label(r['feedback'])}：同一次形状上又买了 {n} 天，skill 照他标的那天比，判 {len(r['upheld'])} 天还带"
                 f"毛病" + (f"（{'、'.join(r['upheld'])}）" if r["upheld"] else "")
                 + f"、{len(r['cleared'])} 天不带" + (f"（{'、'.join(r['cleared'])}）" if r["cleared"] else ""))
+        if r["asked"]:
+            line += f"、{len(r['asked'])} 天读不出摆成了题"
+        if r["pending"]:
+            line += f"、{len(r['pending'])} 天还没判（{'、'.join(r['pending'])}）"
         if r["new"]:
             line += f"；其中这一轮判的 {len(r['new'])} 天"
         if r["changed"]:
