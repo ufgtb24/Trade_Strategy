@@ -41,7 +41,10 @@ status_line 是给续跑的一行事实。他不碰 git。
 - 暂存区是空的(git 在暂存区有改动时拒绝 cherry-pick;主目录里别的会话暂存的东西不能被卷进来);
 - 这批提交要碰的文件在工作区里干净:没提交的改动、要新建的路径上已有的未跟踪文件,都算不干净,报出文件名
   (spec §5.6:防把他还没看的一轮改动卷进去或冲掉)。别的文件上没提交的改动(一轮的产物)不碍事,合完、撤完原样还在。
-- 一条合不进来(冲突、合进来是空的),只退回这一条、报出原因,其余照合(spec §5.5「合不进来的不进这一批」);
+- 合照修的分支上提交的先后(先修的先合),撤照合进来的先后倒着来(后合的先撤):几条改同一份文字时,顺序反了会碰不上。
+- 一条合不进来(冲突、合进来是空的),只退回这一条、报出原因,其余照合(spec §5.5「合不进来的不进这一批」);那条记成
+  unfixable(说明写合不进来),交回修的模块照最新的工作分支重修——重修前要在修的分支上撤掉旧提交,否则新旧两个
+  提交会一起被挑出来再碰一次;
   退回用 `git cherry-pick --abort` / `git revert --abort` 与 `git reset --keep`,不 stash、不 reset --hard。
 - 合完、撤完再用 effective_ids 核一遍:生效的编号恰好多了(少了)这几条。
 
@@ -448,11 +451,21 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
     todo = [(it["bug"], it["commits"]) for it in rec["items"] if it["kind"] == tool_bugs.FIXED
             and entries.get(it["bug"], {}).get("status") == tool_bugs.FIXED and it["bug"] not in effective]
     if todo:
-        _refuse_if_unsafe(repo, [sha for _, shas in todo for sha in shas])
+        shas = [sha for _, xs in todo for sha in xs]
+        _refuse_if_unsafe(repo, shas)
+        # 照修的先后合:说明里按来源排,后修的那条可能改在先修的那条之上,先合它会碰不上
+        pos = {sha: i for i, sha in enumerate(_git(repo, "rev-list", "--reverse", "--topo-order", "--no-merges",
+                                                   *shas, "--not", "HEAD").stdout.split())}
+        todo.sort(key=lambda t: min(pos.get(sha, len(pos)) for sha in t[1]))
     out = Outcome()
     for bug, shas in todo:
         why = _pick(repo, shas)
-        (out.failed.append((bug, why)) if why else out.done.append(bug))
+        if why:          # 合不进来的不进这一批,交回修的模块照最新的工作分支重修(否则每轮都请他批准一条合不进的)
+            out.failed.append((bug, why))
+            tool_bugs.update(rounds_dir, bug, machine=machine, status=tool_bugs.UNFIXABLE, now=now,
+                             note=f"合进 {branch} 时{why}:照最新的工作分支重修,重修前先在修的分支上撤掉旧提交")
+        else:
+            out.done.append(bug)
     _check_effective(repo, effective, set(out.done), added=True)
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
     for it in rec["items"]:
@@ -506,7 +519,8 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
         if reasons:
             raise Refused(reasons)
     live = tool_bugs.live_fix_commits(repo, ["HEAD"])
-    order = _git(repo, "rev-list", "--topo-order", "HEAD").stdout.split()
+    order = _git(repo, "rev-list", "--topo-order", "HEAD").stdout.split()       # 新的在前
+    pos = {sha: i for i, sha in enumerate(order)}
     plan, reasons = [], []
     for b in targets:
         shas = [s for s in order if b in live.get(s, ())]
@@ -515,6 +529,7 @@ def revert(repo: Path, rounds_dir: Path, bug_ids: Optional[Iterable[str]] = None
         plan.append((b, shas))
     if reasons:
         raise Refused(reasons)
+    plan.sort(key=lambda t: min((pos[s] for s in t[1]), default=len(pos)))     # 后合进来的先撤
     _refuse_if_unsafe(repo, [s for _, shas in plan for s in shas])
     out = Outcome()
     for b, shas in plan:

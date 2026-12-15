@@ -280,6 +280,10 @@ def test_conflicting_fix_backs_out_alone_others_still_merge(w):
     assert w.effective() == {b}
     assert (w.repo / "skill.md").read_text(encoding="utf-8") == "第一行\n工作分支改的\n第三行\n"
     assert _git(w.repo, "status", "--porcelain") == "M app.py"
+    e = tb.get(w.rounds, a)                         # 交回修的模块重修,下一次说明不再请他批准它
+    assert e["status"] == tb.UNFIXABLE and "合进 work 时和后来别的改动碰在同一处" in e["history"][-1]["note"]
+    nxt = w.brief()
+    assert [(it["bug"], it["kind"]) for it in nxt.record["items"]] == [(a, tb.UNFIXABLE)] and "（下次再试）" in nxt.text
 
 
 # ---------------------------------------------------------------- 撤:只那一条的改动消失
@@ -590,3 +594,25 @@ def test_conflict_copies_and_broken_brief_records_are_reported(w):
     assert [r["id"] for r in recs] == [br.record["id"]]
     assert len(problems) == 2 and any("冲突副本" in p for p in problems)
     assert sum("说明记录读不出" in line for line in w.brief().lines) == 2
+
+
+def test_fixes_touching_neighbouring_lines_merge_and_revert_in_commit_order(w):
+    """两条修改改同一份 skill 文字相邻的两行,后修的那条在说明里排在前(他说的排在代理找的前面):合照修的先后合,
+    两条都进来;两条都说不对,撤照合进来的先后倒着撤,两条都撤干净。"""
+    first = w.bug(tb.SPOTTED)
+    second = w.bug(tb.SAID)
+    w.fix(first, {"skill.md": "第一行\n第二行改了\n第三行\n"})
+    w.fix(second, {"skill.md": "第一行\n第二行改了\n第三行也改了\n"})
+    for b in (first, second):
+        w.mark(b, tb.FIXED, summary="修好了一处", tier="direct")
+    br = w.brief()
+    assert [it["bug"] for it in br.record["items"]] == [second, first]       # 说明里他说的在前
+    out = w.apply(br)
+    assert sorted(out.done) == sorted([first, second]) and out.failed == []
+    assert (w.repo / "skill.md").read_text(encoding="utf-8") == "第一行\n第二行改了\n第三行也改了\n"
+    for b in (first, second):
+        tf.decline(w.repo, w.rounds, b, "不对", machine="pc")
+    out = tf.revert(w.repo, w.rounds, machine="pc")
+    assert sorted(out.done) == sorted([first, second]) and out.failed == []
+    assert (w.repo / "skill.md").read_text(encoding="utf-8") == "第一行\n第二行\n第三行\n"
+    assert w.effective() == set()
