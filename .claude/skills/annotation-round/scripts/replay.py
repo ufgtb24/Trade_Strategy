@@ -84,7 +84,8 @@ look.py / giveback.py / cutoff_chart.py 的测量(参数由会话当场定;selfc
 怎么比
 ------
 - 每步比「退出码 + 输出(stdout 与 stderr)+ 这一步产出的文件」。比之前只做几样替换,报告开头逐条列出:两边
-  checkout 的根目录写成 <checkout>,临时目录写成 <tmp>,源仓库写成 <source>,今天的日期写成 <today>,
+  checkout 的根目录写成 <checkout>,临时目录写成 <tmp>,源仓库写成 <source>,今天的日期写成 <today>(今天的时刻,
+  本地或 UTC 的,写成 <today>T<time>:round 文件的 backlog.at 这类两边各记跑的那一秒),
   pytest 的耗时写成 <t>s;round 文件去掉 code_version(两边本来就不同,列在报告开头)、snapshot.at 同样换成
   <today>。两边都带 PYTHONHASHSEED=0。
 - 三种结果:「一样」;「一样(两边都没走到实质内容)」——两边都报错、都拒(读不出、定格没做成、用法错、异常栈),
@@ -156,6 +157,7 @@ TOOL_DIRS = (SKILL_REL + "/", "path2_web/", "path2/", "path2_apps/")
 BATCH_RE = re.compile(r"^(?P<machine>[A-Za-z0-9_]+)-(?P<ts>\d{8}T\d{6}\.\d{3}Z)-(?P<seq>\d+)\.json$")
 DATED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 DURATION_RE = re.compile(r"\bin \d+(?:\.\d+)?s\b")
+TODAY_TIME_RE = re.compile(r"<today>T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?")   # 今天的时刻(两边跑的那一秒不同,如 backlog.at)
 HOLLOW_HEADS = ("读不出", "定格没做成", "usage:", "app 跑崩了", "算不出")
 STEP_TIMEOUT = 1800
 
@@ -231,11 +233,13 @@ def dated_until(name: str, day: str) -> bool:
 
 
 def normalize(text: str, subs: list[tuple[str, str]], today: str) -> str:
-    """比之前的替换:路径(长的先换)、今天的日期、pytest 耗时。"""
+    """比之前的替换:路径(长的先换)、今天的日期与今天的时刻、pytest 耗时。"""
     for old, new in sorted(subs, key=lambda x: -len(x[0])):
         if old:
             text = text.replace(old, new)
     text = text.replace(today, "<today>")
+    utc_today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    text = TODAY_TIME_RE.sub("<today>T<time>", text.replace(f"{utc_today}T", "<today>T"))
     return DURATION_RE.sub("in <t>s", text)
 
 
@@ -931,7 +935,7 @@ def _report(a, o: Outcome) -> int:
         put(f"- 代码 {side}:{getattr(a, side.lower())} → 提交 {', '.join(commits) or '无'}"
             "(+wt 表示另带了那个工作目录没提交的改动与新文件)")
     put("- 比之前的替换:两边 checkout 根目录 → <checkout>;临时目录 → <tmp>;源仓库 → <source>;"
-        f"今天 {o.today} → <today>;pytest 耗时 → <t>s;round 文件去掉 code_version")
+        f"今天 {o.today} → <today>,今天的时刻 → <today>T<time>;pytest 耗时 → <t>s;round 文件去掉 code_version")
 
     status = 0
     changed_ann, added_ann = listing_change(o.guard0["annotations"], o.guard1["annotations"])
