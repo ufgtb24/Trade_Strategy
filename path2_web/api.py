@@ -879,9 +879,10 @@ def build_router(*, registry, config_path, get_config, set_config,
 
     @router.get("/remarks")
     def remarks_read():
-        """annotation-round 贴在页面上的说明(「读成 X」与其余说明,path2_web/annotation/remarks.py,只读投影;只经会话侧
-        脚本写):{remarks: [还贴着的说明…], problems: [读不出的文件「位置：原因」…], problems_bi: [同一条的悬停两版…]}。
-        已撤回的不在里面;他点没点「不对」由页面照标注里的回答记录判(value wrong、question 是说明编号)。problems_bi 的
+        """annotation-round 贴在页面上的说明(「读成 X」、其余说明与挪出去的旁注,path2_web/annotation/remarks.py,只读
+        投影;只经会话侧脚本写):{remarks: [还贴着的说明…], problems: [读不出的文件「位置：原因」…], problems_bi:
+        [同一条的悬停两版…]}。已撤回的、已过了那一轮的挪出去的旁注不在里面;他点没点「不对」由页面照标注里的回答记录判
+        (value wrong、question 是说明编号;挪出去的旁注没有「不对」)。problems_bi 的
         写法同 /questions。轮次目录取配置的 rounds_dir,不存在就是一条也没有。"""
         r = annotation_remarks.read(rounds_dir(get_config()))
         return {"remarks": r.remarks, "problems": r.problems,

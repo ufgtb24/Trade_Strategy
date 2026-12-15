@@ -12,7 +12,8 @@
 - said:他说的——照字面记,不核原话(他就是原话的出处);修的时候排在前面(open_entries)。
 - moved_out:annotation-round 把一处挪出这一轮——带那一处的键(place)和为什么挪(reason)。只经 move_out.py 写
   (path2_web/annotation/move_out.py:键由贴旁注的地方生成——反馈、题、样本的编号或「股票 日期」,提前结束是「整轮」;
-  同一处第二次被挪出去照它认)。
+  同一处第二次被挪出去照它认)。字段 moved_out 为假的是同一种来源里这一处没挪的:工具在这一处又出了毛病、改成问他
+  一题,或会话绕过去照常做了;还没更新代码的那台机器把它当成挪出去的数(多数一处),不读错别的。
 - spotted:找毛病代理找出来的——过凭据关:每段引文都要在给定的对话记录里逐字找到(verbatim.check_quote;
   原话在他打的字里找,报错在工具输出里找),还要写明让他多花了什么(cost);找到的位置随条目存下,以后不重核
   (对话记录会被清理)。防:凭空反思出泛泛的建议、修一次加一条规则。
@@ -140,11 +141,12 @@ def record_said(rounds_dir: Path, *, rnd: str, step: str, quotes: Iterable[str],
 
 def record_moved_out(rounds_dir: Path, *, rnd: str, step: str, place: str, reason: str, machine: str,
                      quotes: Iterable[str] = (), errors: Iterable[str] = (), cost: str | None = None,
-                     category: str | None = None, now: dt.datetime | None = None) -> dict:
-    """记一条 annotation-round 挪出这一轮的:那一处(place)、为什么挪(reason),原话或报错至少一段(不核)。"""
+                     category: str | None = None, now: dt.datetime | None = None, moved: bool = True) -> dict:
+    """记一条 annotation-round 在一处碰到的工具毛病:那一处(place)、为什么(reason),原话或报错至少一段(不核)。
+    moved 为假时这一处没挪(模块说明「moved_out」)。"""
     qs = _quotes(quotes, errors)
     _require(round=rnd, step=step, quotes=qs, place=place, reason=reason)
-    return _write_new(rounds_dir, machine, now, source=MOVED_OUT, round=rnd, step=step, quotes=qs, moved_out=True,
+    return _write_new(rounds_dir, machine, now, source=MOVED_OUT, round=rnd, step=step, quotes=qs, moved_out=moved,
                       place=place, reason=reason, cost=cost, category=category)
 
 

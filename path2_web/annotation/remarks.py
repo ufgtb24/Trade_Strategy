@@ -69,7 +69,7 @@
 - decide(draft, facts) → Decision(outcome skip / write / ask,reasons 每条一句给会话看的理由),只判 read_as;
 - write(rounds_dir, pattern, draft, facts, machine=...) → 写下的说明;read_as 不是 write 的判定、形状不对、贴的地方不在、
   有内部词 → Refused(deferred 只由 move_out.py 经它写);where_problems(draft, facts) 是不判写不写的那两种写之前查的
-  形状与贴的地方;
+  形状与贴的地方;same_pin(说明, 贴的地方) 认一条说明是不是贴在那里;
 - wrong_marks(read_result) → {(pattern, 说明编号): Mark}:他点了「不对」的;
 - to_revoke(reading, marks, pattern=None) → [(说明, Mark)]:点了不对、还没撤回的(下一轮开头照它撤回;挪出去的旁注
   不在其中);
@@ -240,7 +240,8 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
 
 
 def _round_order(name: str) -> tuple:
-    """round 名(YYYY-MM-DD-n)排先后的键:(日期, 当天第几轮)。"""
+    """round 名(YYYY-MM-DD-n)排先后的键:(日期, 当天第几轮)(同 round_checks.round_key;本模块不引 round_checks:
+    它连带载入的模块多,后端读说明用不着)。"""
     day, n = name.rsplit("-", 1)
     return day, int(n)
 
@@ -456,6 +457,11 @@ def _pointer_problems(d: Mapping, f: Facts, recorded: bool) -> list[str]:
         out += [f"账本里没有条件 {k}:先记条件(ledger.py cond),再写说明" for k in d.get("conditions") or ()
                 if k not in f.conditions]
     return out
+
+
+def same_pin(n: Mapping, pin: Mapping) -> bool:
+    """说明 n 贴的地方是不是 pin(question / feedback / sample 之一,或 symbol + date):贴的地方的各键都相同。"""
+    return all(n.get(k) == pin.get(k) for k in _PIN_KEYS)
 
 
 def where_problems(d: Mapping, f: Facts) -> list[str]:

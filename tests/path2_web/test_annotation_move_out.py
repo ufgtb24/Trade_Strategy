@@ -30,7 +30,7 @@ from path2_web.annotation import remarks as RA
 from path2_web.annotation import store, tool_bugs
 from tests.path2_web.test_annotation_backlog import (DAY, P, UTC, _check, _done, _freeze, _has, _mfile, _place,
                                                      _reading_q, _rounds, _setup)
-from tests.path2_web.test_annotation_revision import D, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
+from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / ".claude" / "skills" / "annotation-round" / "scripts"
@@ -44,14 +44,22 @@ def _script(name: str):
     return mod
 
 
-def _move(env, R, pin, **kw):
-    args = dict(step="第 4 步", reason="检查把这一处判错了", machine="pc", errors=["判成 still_buying"],
-                read_result=store.read_annotations(env.cfg))
-    return MO.move(R, pin, **{**args, **kw})
+PROBLEM = MO.Problem(step="第 4 步", reason="检查把这一处判错了", errors=("判成 still_buying",))
 
 
-def _moves(env) -> list[dict]:
-    return [e for e in tool_bugs.read(_rounds(env)).entries if e["source"] == tool_bugs.MOVED_OUT]
+def _move(env, R, pin):
+    return MO.move(R, pin, PROBLEM, machine="pc", read_result=store.read_annotations(env.cfg))
+
+
+def _moves(env, moved: bool = True) -> list[dict]:
+    """毛病记录里来源 moved_out 的条目:挪出去的(moved 为真)或没挪的。"""
+    return [e for e in tool_bugs.read(_rounds(env)).entries
+            if e["source"] == tool_bugs.MOVED_OUT and e["moved_out"] is moved]
+
+
+def _end(env, R, say="这一轮工具出了毛病，先停在这里，已经开修。"):
+    return MO.end_early(R, MO.Problem(step="第 4 步", reason="改过的 app 处处跑崩", errors=("Traceback",)), say=say,
+                        machine="pc", cfg=env.cfg, registry=env.registry)
 
 
 def _notes(env) -> RA.Reading:
@@ -136,8 +144,8 @@ def test_a_round_file_without_backlog_still_moves(env):
 # ───────────────────────── 下一轮回来、第二次 ─────────────────────────
 def test_the_place_comes_back_next_round_and_a_second_move_becomes_a_question(env):
     """第 1 轮挪出去一张图 → 第 2 轮开轮列回来(round 文件 backlog.carried、定格打印);第 1 轮的旁注不再贴着(挪进
-    expired);第 2 轮再挪同一处 → 不挪、不记、不贴,给出贴着那张图的 deferral 题;没着落时交还前的检查拦,摆了那道题
-    就过。"""
+    expired);第 2 轮再挪同一处 → 不挪、不贴,记一条没挪的毛病(重做不重记),给出贴着那张图的 deferral 题;交还前的
+    检查拦(没着落、又出了毛病却没有 deferral 题),摆了那道题就过。"""
     _setup(env)
     R1, _ = _freeze(env, "2026-12-14-1")
     assert _move(env, R1, CHART).count == 1
@@ -150,12 +158,65 @@ def test_the_place_comes_back_next_round_and_a_second_move_becomes_a_question(en
     with pytest.raises(MO.SecondTime) as e:
         _move(env, R2, CHART)
     assert e.value.chart == ("AAA", DAY) and "不挪第二次" in e.value.reasons[0]
-    assert len(_moves(env)) == 1 and not _notes(env).remarks
+    assert e.value.bug["round"] == f"{P}/{R2.stem}" and e.value.bug["moved_out"] is False
+    with pytest.raises(MO.SecondTime) as again:
+        _move(env, R2, CHART)
+    assert again.value.bug is None
+    assert len(_moves(env)) == 1 and len(_moves(env, moved=False)) == 1 and not _notes(env).remarks
     out = _check(env, R2)
     assert _has(out.problems, f"图 AAA {DAY}", "还没有着落", "deferral") and out.numbers["moved_out"] == 0
+    assert _has(out.problems, f"AAA {DAY}", "又出了毛病", "deferral")
     _place(env, now=dt.datetime.now(UTC) + dt.timedelta(seconds=1),
            **_reading_q(type="deferral", symbol="AAA", date=DAY, round=R2.stem))
-    assert not _has(_check(env, R2).problems, "还没有着落")
+    after = _check(env, R2).problems
+    assert not _has(after, "还没有着落") and not _has(after, "又出了毛病")
+
+
+def test_a_second_time_on_a_feedback_needs_a_deferral_question_on_its_days(env):
+    """回来的那条反馈又出毛病:一道贴着别处的 deferral 题不算,贴着这条反馈那几天里的一天才算;待办不能代替这道题。"""
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R1, _ = _freeze(env, "2026-12-14-1")
+    _move(env, R1, {"feedback": "f-pc-1"})
+    _done(R1)
+    R2, _ = _freeze(env, "2026-12-14-2")
+    with pytest.raises(MO.SecondTime):
+        _move(env, R2, {"feedback": "f-pc-1"})
+    L.add_todo(_mfile(), "下一轮再看", "先放着", "next", feedback=["f-pc-1"])
+    later = dt.datetime.now(UTC) + dt.timedelta(seconds=1)
+    _place(env, now=later, **_reading_q(type="deferral", symbol="AAA", date=D[40]))
+    assert _has(_check(env, R2).problems, "f-pc-1", "又出了毛病")
+    _place(env, now=later + dt.timedelta(seconds=1), **_reading_q(type="deferral", symbol="AAA", date=DAY))
+    assert not _has(_check(env, R2).problems, "又出了毛病")
+
+
+def test_a_worked_around_problem_is_recorded_without_moving(env):
+    """会话绕过去照常做了(这一处没挪):记一条没挪的毛病(重做不重记),不贴旁注、不计数、不要 deferral 题,下一轮不列
+    回来。"""
+    _setup(env)
+    R, _ = _freeze(env, "2026-12-14-1")
+    read = store.read_annotations(env.cfg)
+    bug = MO.not_moved(R, CHART, PROBLEM, machine="pc", read_result=read)
+    assert bug["moved_out"] is False and bug["place"] == f"AAA {DAY}"
+    assert MO.not_moved(R, CHART, PROBLEM, machine="pc", read_result=read) is None
+    out = _check(env, R)
+    assert out.numbers["moved_out"] == 0 and not _has(out.problems, "又出了毛病") and not _notes(env).remarks
+    _done(R)
+    R2, _ = _freeze(env, "2026-12-14-2")
+    assert json.loads(R2.read_text(encoding="utf-8"))["backlog"]["carried"] == []
+
+
+def test_a_moved_out_place_is_not_held_against_the_handback(env):
+    """挪出去的那一处,交还前的检查对它的判断先放下:挡掉他正样本的那张样本挪出去了,不要 collision 题;同样被挡掉、
+    没挪的那张照查。"""
+    _setup(env)
+    _save(env, _sample("s-pc-1", "AAA", D[21]), _sample("s-pc-2", "AAA", D[20]))
+    R, _ = _freeze(env, "2026-12-14-1")
+    env.app.buys["AAA"] = _buys({D[40]: [D[40]]})
+    assert _has(_check(env, R).problems, "正样本 AAA " + D[21], "collision")
+    _move(env, R, {"sample": "s-pc-1"})
+    out = _check(env, R)
+    assert not _has(out.problems, "正样本 AAA " + D[21]) and _has(out.problems, "正样本 AAA " + D[20], "collision")
 
 
 def test_an_earlier_move_of_the_same_place_is_not_a_second_time_once_it_was_done(env):
@@ -227,27 +288,49 @@ def test_an_only_round_carries_the_place_on(env):
 
 # ───────────────────────── 提前结束 ─────────────────────────
 def test_ending_early_records_the_whole_round_and_closes_it(env):
-    """提前结束:记一条整轮的毛病,告诉他的那一句存成交还那几句(这一轮就此交还,不能再挪);整轮不计进「几处挪到下一
-    轮」,下一轮不列回来。定格失败(round 文件不在)只记毛病。那一句里有内部词 → 不记、不存。"""
+    """提前结束(这一轮没改过 app):记一条整轮的毛病,告诉他的那一句存成交还那几句(这一轮就此交还,不能再挪);整轮不计
+    进「几处挪到下一轮」;下一轮把这一轮挪出去的、这一轮列回来却没做的都接着列回来。定格失败(round 文件不在)只记毛病。
+    那一句里有内部词 → 不记、不存。"""
     _setup(env)
-    R, _ = _freeze(env, "2026-12-14-1")
+    R0, _ = _freeze(env, "2026-12-14-1")
+    _move(env, R0, {"symbol": "AAA", "date": D[30]})
+    _done(R0)
+    R, _ = _freeze(env, "2026-12-14-2")
+    _move(env, R, CHART)
     with pytest.raises(MO.Refused, match="内部词"):
-        MO.end_early(R, step="第 4 步", reason="改过的 app 处处跑崩", say="f-pc-1 跑崩了", machine="pc",
-                     errors=["Traceback"])
-    assert _moves(env) == []
-    e = MO.end_early(R, step="第 4 步", reason="改过的 app 处处跑崩", say="这一轮工具出了毛病，先停在这里，已经开修。",
-                     machine="pc", errors=["Traceback"])
+        _end(env, R, say="f-pc-1 跑崩了")
+    assert not any(e["place"] == MO.WHOLE_ROUND for e in _moves(env))
+    e = _end(env, R)
     assert e.bug["place"] == MO.WHOLE_ROUND and e.saved.read_text(encoding="utf-8").startswith("这一轮工具出了毛病")
-    assert MO.places_moved(tool_bugs.read(_rounds(env)), P, R.stem) == []
+    assert MO.places_moved(tool_bugs.read(_rounds(env)), P, R.stem) == [f"AAA {DAY}"]
     with pytest.raises(MO.Refused, match="已经交还"):
-        _move(env, R, CHART)
+        _move(env, R, {"symbol": "AAA", "date": D[31]})
     _done(R)
-    R2, _ = _freeze(env, "2026-12-14-2")
-    assert json.loads(R2.read_text(encoding="utf-8"))["backlog"]["carried"] == []
-    gone = R2.with_name("2026-12-14-3.json")
-    e2 = MO.end_early(gone, step="第 2 步", reason="定格失败", say="定格没做成，已经开修。", machine="pc",
-                      errors=["定格没做成"])
-    assert e2.saved is None and e2.bug["round"] == f"{P}/2026-12-14-3"
+    R2, _ = _freeze(env, "2026-12-14-3")
+    assert sorted(json.loads(R2.read_text(encoding="utf-8"))["backlog"]["carried"]) == sorted([f"AAA {DAY}",
+                                                                                                 f"AAA {D[30]}"])
+    gone = R2.with_name("2026-12-14-4.json")
+    e2 = _end(env, gone, say="定格没做成，已经开修。")
+    assert e2.saved is None and e2.bug["round"] == f"{P}/2026-12-14-4"
+
+
+@pytest.mark.parametrize("how", ["runs", "crashes"])
+def test_ending_early_after_changing_the_app_needs_the_app_to_crash(env, monkeypatch, how):
+    """这一轮改过 app:照样跑得起来 → 拒(有改动要交给他,照常走完检查),什么都不写;每只股票都跑崩 → 照常提前结束。"""
+    from path2_web.annotation import revision
+    _setup(env)
+    _save(env, _fb("f-pc-1", "AAA", DAY))
+    R, _ = _freeze(env, "2026-12-14-1")
+    env.app.ver = "bbbbbbbbbbbbbbbb"
+    if how == "crashes":
+        def boom(*_a, **_k):
+            raise ZeroDivisionError("app 自己崩了")
+        monkeypatch.setattr(revision, "run_app", boom)
+        assert _end(env, R).saved is not None
+    else:
+        with pytest.raises(MO.Refused, match="照样跑得起来"):
+            _end(env, R)
+        assert _moves(env) == [] and not R.with_name(R.stem + B.HANDBACK_SUFFIX).exists()
 
 
 # ───────────────────────── 命令 ─────────────────────────
@@ -262,7 +345,7 @@ def test_the_command_moves_reports_and_turns_a_second_time_into_a_question(env):
     _done(R1)
     R2, _ = _freeze(env, "2026-12-14-2")
     code, out = _cli(env, R2, "--step", "第 4 步", "--feedback", "f-pc-1", "--reason", "又判错了", "--error", "报错")
-    assert code == 1 and out.startswith("没挪：") and "--type deferral" in out
+    assert code == 1 and out.startswith("没挪（第二次）：") and "--type deferral" in out and "记下这一次的毛病" in out
     assert f"--symbol AAA --date {DAY}" in out and f"--round {R2.stem}" in out
     code, out = _cli(env, R2, "--step", "第 4 步", "--whole-round", "--reason", "跑崩", "--error", "报错")
     assert code == 1 and "--say" in out
