@@ -35,6 +35,9 @@ serial cmd:e2e-feedback
 # annotate-rally-random.spec.ts 单独跑：2026-12-14 票 03 合回前挑出的那一遍里，7 路并行时「random 图窗不超过 250 根」
 # 读到 322，单独重跑通过（conflict?）；找不出和谁撞
 serial cmd:e2e-annotate-rally-random
+# feedback-verdicts.spec.ts 单独跑：2026-12-14 票 10 合回前挑出的那一遍里，7 路并行时跑满 5 分钟超时，单独重跑 5 秒
+# 通过（conflict?）；找不出和谁撞
+serial cmd:e2e-feedback-verdicts
 
 # 已知失败（test-suite「已知失败」）：一个单元整个算一例，登记了就盖住这个文件里所有用例的新失败
 known cmd:e2e-miss-detection-walkthrough fail 文件的准备步骤失败，5 例都没过：夹具脚本 e2e/fixtures/build_miss_detection_fixture.py 读 datasets/pkls/DGNX.pkl，共用数据里没有 datasets/pkls/（与 .test-suite 里三条「共用数据里没有 datasets/pkls/」同因）
