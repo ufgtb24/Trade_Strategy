@@ -6,7 +6,8 @@
  */
 import { describe, it, expect } from 'vitest'
 import {
-  canBeWrong, pinOf, questionAnswer, remarkChart, remarkKey, remarkOrder, remarksOnFeedback, remarksOnQuestions, wrongMarks, wrongReply,
+  canBeWrong,
+  pinOf, questionAnswer, remarkChart, remarkKey, remarkOrder, remarksOnFeedback, remarksOnQuestions, wrongMarks, wrongReply,
   type Remark,
 } from '../src/annotate/remarks'
 import { answeredKeys, type BuyQuestion, type ChoiceQuestion } from '../src/annotate/questions'

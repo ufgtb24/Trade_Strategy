@@ -74,7 +74,8 @@ const READ_TIP = bi('read_as: how annotation-round read your words, one step bey
 const CHANGE_TIP = bi('change: what annotation-round changed because of this reading', 'change：因为这样读，annotation-round 改了什么')
 const REMARK_TIP = bi('remark: what annotation-round left about this place; click wrong if it is off',
                       'remark：annotation-round 在这一处留的说明；不对就点 wrong')
-const DEFERRED_TIP = bi('deferred: the annotation tool broke at this place, so this round leaves it alone; the problem is recorded and being fixed',
+const DEFERRED_TIP = bi('deferred: the annotation tool broke at this place, so this round leaves it alone; '
+                        + 'the problem is recorded and being fixed',
                         'deferred：标注工具在这一处出了毛病，这一轮先不做；毛病已记下、在修')
 const NEXT_ROUND_TIP = bi('next_round: this place comes back in the next round', 'next_round：下一轮补上这一处')
 const WRONG_TIP = bi('wrong: this is not what you meant; next round annotation-round takes this change back',

@@ -68,7 +68,8 @@
   还贴着的说明;
 - decide(draft, facts) → Decision(outcome skip / write / ask,reasons 每条一句给会话看的理由),只判 read_as;
 - write(rounds_dir, pattern, draft, facts, machine=...) → 写下的说明;read_as 不是 write 的判定、形状不对、贴的地方不在、
-  有内部词 → Refused(deferred 只由 move_out.py 经它写);
+  有内部词 → Refused(deferred 只由 move_out.py 经它写);where_problems(draft, facts) 是不判写不写的那两种写之前查的
+  形状与贴的地方;
 - wrong_marks(read_result) → {(pattern, 说明编号): Mark}:他点了「不对」的;
 - to_revoke(reading, marks, pattern=None) → [(说明, Mark)]:点了不对、还没撤回的(下一轮开头照它撤回;挪出去的旁注
   不在其中);
@@ -231,7 +232,7 @@ def read(rounds_dir: Path, pattern: Optional[str] = None) -> Reading:
         rec = ends.get((n["pattern"], n["id"]))
         if rec:
             out.revoked.append((n, min(rec, key=lambda r: r["at"])))
-        elif n["kind"] == DEFERRED and latest[n["pattern"]] is not None and latest[n["pattern"]] > _round_order(n["round"]):
+        elif n["kind"] == DEFERRED and (latest[n["pattern"]] or ("", 0)) > _round_order(n["round"]):
             out.expired.append(n)
         else:
             out.remarks.append(n)
@@ -246,8 +247,9 @@ def _round_order(name: str) -> tuple:
 
 def _latest_round(folder: Path) -> Optional[tuple]:
     """一个 pattern 的各轮目录里最晚一轮的排序键;没有 round 文件为 None。只认名字,不读内容(定格写下的才叫这个名字)。"""
-    keys = [_round_order(f.stem) for f in folder.glob("*.json") if _ROUND_RE.fullmatch(f.stem)] if folder.is_dir() else []
-    return max(keys, default=None)
+    if not folder.is_dir():
+        return None
+    return max((_round_order(f.stem) for f in folder.glob("*.json") if _ROUND_RE.fullmatch(f.stem)), default=None)
 
 
 def problems(n: Mapping) -> list[str]:
@@ -688,7 +690,8 @@ def wrong_marks(read_result: Mapping) -> dict:
 def to_revoke(reading: Reading, marks: Mapping, pattern: Optional[str] = None) -> list[tuple[dict, Mark]]:
     """他点了「不对」、还没撤回的说明 [(说明, Mark)],按说明的先后。"""
     return [(n, marks[(n["pattern"], n["id"])]) for n in reading.remarks
-            if (pattern is None or n["pattern"] == pattern) and (n["pattern"], n["id"]) in marks and n["kind"] != DEFERRED]
+            if (pattern is None or n["pattern"] == pattern) and (n["pattern"], n["id"]) in marks
+            and n["kind"] != DEFERRED]
 
 
 def revoke(rounds_dir: Path, pattern: str, nid: str, *, machine: str, reply: Optional[str] = None,
