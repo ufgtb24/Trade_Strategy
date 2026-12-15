@@ -1,6 +1,6 @@
 # 迁移演练对账表（副本）
 
-副本：<S>/run5；代码：25d9672b
+副本：<S>/run8；代码：bd0c54b3
 
 「✓」是在副本上核过落下了（一处的值、待办、条件、读法在新账本里，题摆上了）；「·」是题写成了稿、核对没过不摆；没标的是不落地的去处（已在定义里、先告诉他、交给第一轮、不搬的几类）。
 
@@ -8,19 +8,19 @@
 
 每样东西按它的第一个去处归一次类（条数）：
 
-- 旧账本（81 样）：condition 19、defn 10、draft 2、draft2 2、dropped 1、note 28、place 10、reading 4、superseded 1、todo 4
+- 旧账本（81 样）：condition 22、defn 8、draft 2、dropped 1、note 27、place 11、reading 4、superseded 1、todo 5
 - 旧账本逐天（2 样）：place 2
 - 第 4 轮（14 样）：days_agent 2、first_round 3、place 2、question 3、tell 1、todo 3
-- 试走作答（28 样）：condition 1、defn 1、draft2 1、place 17、question 5、tell 1、todo 2
+- 试走作答（28 样）：condition 1、defn 1、place 17、question 5、tell 1、todo 3
 - 读成 X（16 样）：note 16
 - 账本出处（§8.3）（7 样）：keep 7
 
 全部去处（一样东西可以去几处，去处次数）：
 
-- 旧账本：condition 22、defn 10、draft 4、draft2 3、dropped 1、keep 6、note 29、place 15、question 1、reading 4、superseded 1、tell 1、todo 8
+- 旧账本：condition 25、defn 8、draft 4、draft2 2、dropped 1、keep 6、note 29、place 18、question 1、reading 4、superseded 1、tell 1、todo 9
 - 旧账本逐天：place 2
 - 第 4 轮：days_agent 3、draft 1、first_round 3、place 7、question 7、tell 2、todo 3
-- 试走作答：condition 1、defn 2、draft 3、draft2 1、place 18、question 8、tell 5、todo 2
+- 试走作答：condition 2、defn 2、draft 3、place 18、question 8、tell 5、todo 3
 - 读成 X：draft 1、first_round 11、note 16、question 3、tell 1
 - 账本出处（§8.3）：keep 7
 
@@ -61,15 +61,15 @@
 | 旧账本 | plateau.no_chase 2026-11-16 [1b194dab]（他的话） | 用户在题里定：当天大涨冲过最高价不算买点 | 条件（现在的值）：plateau.no_chase ✓ |
 | 旧账本 | plateau.no_chase 2026-11-16 [20e5840c]（他的话） | 起不再请用户往定义里贴话 | 不搬·skill 注记：作废 |
 | 旧账本 | plateau.no_chase 2026-11-18 [348c1d5b]（他的话） | 重标 no_chase | 不搬·skill 注记：重标 |
-| 旧账本 | plateau.cut 2026-11-16 [5d281418]（他的话） | 用户提了四点、会话补成六条 | 第二道起草题 L3（q-pc-55） ✓ |
-| 旧账本 | plateau.cut 2026-11-16 [703b2a6a]（他的话） | 「同意，先把上述阶跃结论计入文件」 | 第二道起草题 L3（q-pc-55） ✓；待办：t-6 ✓ 起草题写完已照办删掉 |
+| 旧账本 | plateau.cut 2026-11-16 [5d281418]（他的话） | 用户提了四点、会话补成六条 | 条件（现在的值）：plateau.cut ✓；第二道起草题 L3（q-pc-55） ✓ |
+| 旧账本 | plateau.cut 2026-11-16 [703b2a6a]（他的话） | 「同意，先把上述阶跃结论计入文件」 | 条件（现在的值）：plateau.cut ✓；第二道起草题 L3（q-pc-55） ✓；待办：t-6 ✓ 起草题写完已照办删掉 |
 | 旧账本 | plateau.cut 2026-11-18 [965f6767]（他的话） | 重标 cut | 不搬·skill 注记：重标 |
-| 旧账本 | plateau.cut 2026-11-19 [cd127955]（他的话） | 11-19 切法题：KULR 2024-11 改切法 | 不搬·skill 注记：已实施（第 3 轮照改，往前找起点加了限定）；先告诉他 T-Q5 |
+| 旧账本 | plateau.cut 2026-11-19 [cd127955]（他的话） | 11-19 切法题：KULR 2024-11 改切法 | 条件（现在的值）：plateau.cut ✓；不搬·skill 注记：已实施（第 3 轮照改，往前找起点加了限定）；先告诉他 T-Q5 |
 | 旧账本 | plateau.cut 2026-11-19 [9e62594b]（skill 的话） | 第 3 轮实施：往前找起点 | 不搬·skill 注记：已实施 |
 | 旧账本 | plateau.cut 2026-12-12 [62ac2ee6]（他的话） | 12-12 切法题：GOVX 等改切法（句子在括号中间被切开） | 待办：t-1 ✓；一处的值：cut GOVX step 2022-07-25 ✓ |
 | 旧账本 | plateau.cut 2026-12-12 [c0f94848]（skill 的话） | 第 4 轮清单第 3 条，待单独一轮实施）（上一句被切开的后半） | 待办：t-1 ✓；一处的值：cut GOVX step 2022-07-25 ✓ |
 | 旧账本 | plateau.cut 2026-12-12 [93be721b]（他的话） | 12-12 更正：只有 GOVX 站得住 | 不搬·skill 注记：更正；待办：t-2 ✓ |
-| 旧账本 | plateau.cut 2026-12-12 [f1a20ead]（他的话） | 「记成下一轮直接做」范围只限 GOVX 这种 | 待办：t-1 ✓；一处的值：cut GOVX step 2022-07-25 ✓；第二道起草题 L3（q-pc-55） ✓ |
+| 旧账本 | plateau.cut 2026-12-12 [f1a20ead]（他的话） | 「记成下一轮直接做」范围只限 GOVX 这种 | 待办：t-1 ✓；一处的值：cut GOVX step 2022-07-25 ✓ |
 | 旧账本 | plateau.cut  [6b3f8dd1]（skill 的话） | （开头词 pending：这一行搬成待办） | 待办：t-1 ✓ |
 | 旧账本 | plateau.no_dump 2026-11-16 [d1999d9f]（他的话） | 用户定为 invalidation：门槛 0.7 | 起草题 L6（q-pc-1） ✓；条件（现在的值）：plateau.no_dump ✓ |
 | 旧账本 | plateau.no_dump 2026-11-16 [863f55df]（他的话） | 起不再请用户往定义里贴话 | 不搬·skill 注记：作废 |
@@ -77,10 +77,10 @@
 | 旧账本 | plateau.no_dump 2026-11-18 [0ae98651]（他的话） | 重标 no_dump | 不搬·skill 注记：重标 |
 | 旧账本 | plateau.no_dump 2026-12-12 [1f0a4322]（skill 的话） | 引特征条目：派发 有一种就算 1 | 条件（现在的值）：plateau.no_dump ✓ |
 | 旧账本 | plateau.no_dump 2026-12-12 [4711015c]（skill 的话） | 读哪一段：new_plat | 条件（现在的值）：plateau.no_dump ✓ |
-| 旧账本 | plateau.step_short 2026-11-16 [6703840f]（他的话） | 量过不加；第 1 轮他点「先放着」 | 一处的值：escalation i-pc-2 ✓；题 Q6（（未摆）） · 没摆（核对没过） |
+| 旧账本 | plateau.step_short 2026-11-16 [6703840f]（他的话） | 量过不加；第 1 轮他点「先放着」 | 待办：t-7 ✓；一处的值：escalation i-pc-2 ✓；题 Q6（（未摆）） · 没摆（核对没过） |
 | 旧账本 | plateau.step_short 2026-11-19 [703b19b1]（他的话） | 升级题 i-pc-2：去图上标 | 一处的值：escalation i-pc-2 ✓ |
-| 旧账本 | plateau.today 2026-11-17 [ebe91dad]（他的话） | 「QBTS 05-08→05-09 是可以买的」 | 已在定义里：词表「暂时利空」（他说的就是暂时利空本来的意思）；一处的值：days f-pc-92 2025-05-08 ✓ |
-| 旧账本 | plateau.today 2026-11-17 [d0c2ad30]（他的话） | 「我不从业务上面探讨这个买点好不好」 | 已在定义里：词表「暂时利空」（他明说不探讨这个买点好不好，不记成样本） |
+| 旧账本 | plateau.today 2026-11-17 [ebe91dad]（他的话） | 「QBTS 05-08→05-09 是可以买的」 | 一处的值：days f-pc-92 2025-05-08 ✓；一处的值：days f-pc-92 2025-05-09 ✓ |
+| 旧账本 | plateau.today 2026-11-17 [d0c2ad30]（他的话） | 「我不从业务上面探讨这个买点好不好」 | 一处的值：days f-pc-92 2025-05-08 ✓；一处的值：days f-pc-92 2025-05-09 ✓ |
 | 旧账本 | plateau.today 2026-11-17 [70315c75]（他的话） | 「按当初点的阶跃来读，保持原版」 | 一处的值：segment f-pc-92 ✓；不搬·skill 注记：更正（会话据此推出两天「还算」，被他 11-17 纠正，见下一句） |
 | 旧账本 | plateau.today 2026-11-17 [383a2fda]（他的话） | 「这两天「不算」放量不够……setback 毛病」 | 一处的值：days f-pc-92 2025-05-08 ✓；一处的值：days f-pc-92 2025-05-09 ✓；起草题 L5（q-pc-1） ✓ |
 | 旧账本 | plateau.today 2026-11-18 [0bb4e2bd]（他的话） | 重标 today | 不搬·skill 注记：重标 |
@@ -154,7 +154,7 @@
 | 试走作答 | B15 | 不带 | 一处的值：days f-pc-111 2025-10-14 ✓ |
 | 试走作答 | B16 | 不带 | 一处的值：days f-pc-113 2025-08-05 ✓ |
 | 试走作答 | B17 | 不带 ｜ 但是不该买，原因是「阶跃后时间较长并且近期没有明显上涨趋势」 | 一处的值：days f-pc-113 2025-08-28 ✓；起草题 L7（q-pc-1） ✓ |
-| 试走作答 | C1 | 两句都留：新的是补充 | 第二道起草题 L3（q-pc-55） ✓ |
+| 试走作答 | C1 | 两句都留：新的是补充 | 待办：t-1 ✓；条件（现在的值）：plateau.cut ✓ |
 | 试走作答 | C3 | 说不清 ｜ 新的一句并不是定义 | 先告诉他 T-C3 |
 | 试走作答 | C4 | 新的盖掉旧的 | 题 QC4（q-pc-5） ✓；先告诉他 T-C4 |
 | 试走作答 | C6 | 新的盖掉旧的 | 条件（现在的值）：plateau.small_pullback ✓；起草题 L6（q-pc-1） ✓ |

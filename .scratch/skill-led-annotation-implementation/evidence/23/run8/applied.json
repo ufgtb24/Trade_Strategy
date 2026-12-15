@@ -1,0 +1,232 @@
+{
+ "questions": {
+  "Q7": "q-pc-2",
+  "Q10": "q-pc-3",
+  "Q13": "q-pc-4",
+  "QC4": "q-pc-5",
+  "QA1": "q-pc-6",
+  "QA2": "q-pc-7",
+  "QA5": "q-pc-8",
+  "QA6": "q-pc-9"
+ },
+ "todo_ids": {
+  "t-1": "t-1",
+  "t-2": "t-2",
+  "t-3": "t-3",
+  "t-4": "t-4",
+  "t-5": "t-5",
+  "t-6": "t-6",
+  "t-7": "t-7"
+ },
+ "draft": "q-pc-1",
+ "holds": {
+  "Q4": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-Q4.json",
+  "Q6": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-Q6.json",
+  "Q7": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-Q7.json",
+  "Q10": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-Q10.json",
+  "Q13": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-Q13.json",
+  "Q14a": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-Q14a.json",
+  "Q14b": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-Q14b.json",
+  "QC4": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-QC4.json",
+  "QA1": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-QA1.json",
+  "QA2": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-QA2.json",
+  "QA5": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-QA5.json",
+  "QA6": "<S>/run8/src/outputs/annotation_rounds/new_step/factcheck/2026-12-15-migrate-QA6.json"
+ },
+ "remarks": [
+  {
+   "n": 1,
+   "pin": "A1",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：IXHL"
+   ]
+  },
+  {
+   "n": 2,
+   "pin": "A2",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：CPOP、CRNC、CYPH、GOVX、INDO、JZ、TNXP、YYAI"
+   ]
+  },
+  {
+   "n": 3,
+   "pin": "A3",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：GOVX"
+   ]
+  },
+  {
+   "n": 4,
+   "pin": "A4",
+   "verdict": "ask",
+   "out": [
+    "判定：改成题",
+    "- OPEN 2025-08-21：读成不带毛病，这天落在他标的反馈 f-upc-118 那段里"
+   ]
+  },
+  {
+   "n": 5,
+   "pin": "A5",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：QBTS"
+   ]
+  },
+  {
+   "n": 6,
+   "pin": "A6",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：IXHL"
+   ]
+  },
+  {
+   "n": 7,
+   "pin": "B3",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：CAPR、CBUS、CPOP、CRNC、CYPH、FNGR、GOVX、INDO、IXHL、IZM、JZ、KULR、LUMN、QBTS、TECX、TNXP、XMAX、YYAI"
+   ]
+  },
+  {
+   "n": 7,
+   "pin": "B4",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：CAPR、CBUS、CPOP、CRNC、CYPH、FNGR、GOVX、INDO、IXHL、IZM、JZ、KULR、LUMN、QBTS、TECX、TNXP、XMAX、YYAI"
+   ]
+  },
+  {
+   "n": 8,
+   "pin": "B9",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到定义：大涨转下跌、支撑不稳"
+   ]
+  },
+  {
+   "n": 9,
+   "pin": "B13",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 推出了一条通用的读法"
+   ]
+  },
+  {
+   "n": 9,
+   "pin": "B17",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的反馈或样本（条件的出处也算）：f-pc-112"
+   ]
+  },
+  {
+   "n": 10,
+   "pin": "B14",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：IXHL、IZM、LUMN、TNXP"
+   ]
+  },
+  {
+   "n": 11,
+   "pin": "B2",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：INDO、KULR"
+   ]
+  },
+  {
+   "n": 12,
+   "pin": "C1",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的反馈或样本（条件的出处也算）：f-pc-107"
+   ]
+  },
+  {
+   "n": 13,
+   "pin": "C3",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：IXHL、TNXP"
+   ]
+  },
+  {
+   "n": 14,
+   "pin": "C4",
+   "verdict": "ask",
+   "out": [
+    "判定：改成题",
+    "- CAPR 2025-12-05：读成不带毛病，这天落在他标的反馈 f-pc-104 那段里"
+   ]
+  },
+  {
+   "n": 15,
+   "pin": "C6",
+   "verdict": "write",
+   "out": [
+    "判定：写",
+    "- 没贴在题上：没有他点的选项可复述，这句是读他写的话或看图",
+    "- 碰到别的股票：CPOP、CRNC、CYPH、INDO、IXHL、JZ、KULR、TNXP、YYAI"
+   ]
+  },
+  {
+   "n": 16,
+   "pin": "C7",
+   "verdict": "ask",
+   "out": [
+    "判定：改成题",
+    "- IXHL 2025-07-25：读成不带毛病，这天落在他标的反馈 f-pc-94 那段里"
+   ]
+  }
+ ],
+ "refused": {
+  "Q4": "没摆：核对结果里没有这一份(指纹 b489c01467):核的不是现在这一份,改过之后要重核",
+  "Q6": "没摆：核对结果里没有这一份(指纹 08ba2ab0d2):核的不是现在这一份,改过之后要重核",
+  "Q14a": "没摆：核对结果里没有这一份(指纹 5c25cb8df6):核的不是现在这一份,改过之后要重核",
+  "Q14b": "没摆：核对结果里没有这一份(指纹 99461df6c4):核的不是现在这一份,改过之后要重核"
+ },
+ "answered": {
+  "QA1": "记下 answer q-pc-6 = yes(他 2026-12-14T15:40:23Z 说的)",
+  "QA2": "记下 answer q-pc-7 = yes(他 2026-12-14T15:40:23Z 说的)",
+  "QA5": "记下 answer q-pc-8 = yes(他 2026-12-14T15:40:23Z 说的)",
+  "QA6": "记下 answer q-pc-9 = yes(他 2026-12-14T15:40:23Z 说的)"
+ },
+ "draft2": "q-pc-55",
+ "todos_done": [
+  "t-5",
+  "t-6"
+ ]
+}
