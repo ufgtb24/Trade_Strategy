@@ -94,7 +94,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 
 ## 第 4 步 改版中
 
-1. **读回回答**（「题与回答」），连同两轮之间答了的题和他自己标的改动。答「不是」附的那句话、对话里的新话，照「他说的一句话落到哪」定落进定义、跟着那一处、还是进待办，盖不盖旧话；看不出就出题，不替他定。（C）
+1. **读回回答**（「题与回答」），连同两轮之间答了的题和他自己标的改动。答「不是」附的那句话、对话里的新话，照「他说的一句话落到哪」（[references/sentence-landing.md](references/sentence-landing.md)）定落进定义、跟着那一处、还是进待办，盖不盖旧话；看不出就出题，不替他定。（C）
 2. **写进定义。** 起草题点了「好」的照写（红线 4；细则 between-rounds.md「写进定义」）。
 3. **改 app。** 照下面「改 app」一节，先读 [references/writing-app.md](references/writing-app.md)。改完跑自查：
 
@@ -272,7 +272,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | [references/digest.md](references/digest.md) | 第 2 步读齐输入 | 现行 |
 | [references/between-rounds.md](references/between-rounds.md) | 两轮之间他在会话里说话；开轮先记没记的话；写进定义 | 骨架现行（只管一处的值、写进定义、「这条不要 / 不对」现行）；各节细则票 16 填 |
 | [references/questions.md](references/questions.md) | 摆题、读回、没答的接着摆、题怎么结束、交还前的检查 | 现行（「该不该买」与选择题） |
-| 「他说的一句话落到哪」 | 改版中读回回答、两轮之间记话：粒度、挂哪个特征、盖不盖 | 票 13 新写，14 补 |
+| [references/sentence-landing.md](references/sentence-landing.md)（他说的一句话落到哪） | 改版中读回回答、两轮之间记话：粒度、挂哪个特征、盖不盖、题被盖掉 | 现行；对话里对整天的判断票 14 补 |
 | [references/remarks.md](references/remarks.md)（读成 X 与给他看的字） | 改版中写「读成 X」与其余说明；开轮读齐输入时撤回他点了不对的；发给他的字查内部词 | 现行 |
 | [references/tool-bugs.md](references/tool-bugs.md)（工具出毛病时） | 检查不过、脚本报错、他说「这里不对」；起修的运行 | 现行；起修的运行票 17 补 |
 | [references/ledger.md](references/ledger.md) | 记账：一处的值、待办、skill 的条件与读法、原因标签 | 现行 |
@@ -284,6 +284,5 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | 还没做出来的 | 票 |
 |---|---|
 | 逐天由你拿他标的那天比着判，单列显示 | 11 |
-| 按特征名挂话、五种关系 | 13 |
 | 起修的运行 | 17 |
 | 变了的买点、改了几处、样本结论翻转按原因拆开（命令）；事实核对改核题与说明 | 21 |

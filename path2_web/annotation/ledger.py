@@ -60,8 +60,11 @@
     answer <题号>                           他在对话里答页面上的某道题:值是那道题的选项(该不该买的题是 yes / no /
                                             drop / later,答 no 的另带 scope、other;选择题是选项键 a / b / c 或
                                             drop / later),页面上也答了的取时刻晚的
-每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项}。种类与各自的对象、值、另带的几项都在 PLACE_KINDS
-与 _check_value 里。
+每个值:{value, quote(他的原话), at(他说的时刻), 种类另带的几项},另可带 features:这句话挂在哪几个特征下(特征
+编号的数组,可省)。只在会话判了挂哪时写(他的话里没有特征名、原话和这一处的对象里都认不出说的是哪个特征,spec
+§2.4):下次在那个特征下比新话时找得到它(path2_web/annotation/attach.py)。同一处再记、没给 features 时沿用原来
+那个值的 features(挂哪是这一处的事,不随换一句话丢掉)。种类与各自的对象、值、另带的几项都在 PLACE_KINDS 与
+_check_value 里。
 
 取晚的(spec §2.2、D17)
 ----------------------
@@ -185,6 +188,7 @@ PLACE_KINDS = {
     "escalation": (("组名",), "accept / hindsight / retranslate / mark", ("charts",)),
     "answer": (("题号",), "那道题的选项", ("scope", "other")),
 }
+PLACE_FEATURES = "features"                         # 一处的值都可带:会话判的这句话挂在哪几个特征下(模块说明)
 
 
 # ───────────────────────── 小工具 ─────────────────────────
@@ -520,8 +524,11 @@ def _user_problems(out: list, user: Mapping) -> None:
                     _p(out, f"{en} must have value, quote and at", f"{en} 要有 value、quote、at")
                     continue
                 try:
-                    _check_value(kind, v["value"], {x: v[x] for x in v if x not in ("value", "quote", "at")})
+                    _check_value(kind, v["value"],
+                                 {x: v[x] for x in v if x not in ("value", "quote", "at", PLACE_FEATURES)})
                     _check_said(v["quote"], v["at"])
+                    if PLACE_FEATURES in v:
+                        _place_features(v[PLACE_FEATURES])
                 except LedgerError as e:
                     _p(out, f"{en}: bad value", f"{en}：{e}")
                     continue
@@ -551,6 +558,13 @@ def _user_problems(out: list, user: Mapping) -> None:
                 continue
             if t["at"] is not None:
                 _check_at(out, t["at"], f"session.user.todos[{t['id']}]", f"session.user.todos[{t['id']}]")
+
+
+def _place_features(fids) -> list:
+    """一处的值另带的 features:特征编号的数组,不空、不重复;写法不对 → LedgerError。"""
+    if not isinstance(fids, list) or not fids or not all(isinstance(f, str) for f in fids) or len(set(fids)) != len(fids):
+        raise LedgerError(f"features 要写成不重复的特征编号数组: {fids!r}")
+    return _ids(fids, _WID, "features(特征 w-… 的编号)")
 
 
 def shape_problem_bi(session) -> Optional[dict]:
@@ -1000,8 +1014,14 @@ def _canon(session: Mapping) -> dict:
 
 
 def _render(session: Mapping) -> str:
-    return yaml.safe_dump({"session": session}, allow_unicode=True, sort_keys=False, default_flow_style=None,
+    """会话段写成的字。只剩标量(拿掉最后一处的值,只剩 format)时 yaml 会把整段写成一行的 {…},下次就读不进来
+    (_open 要 `session:` 单独一行),所以那时整段按块状写。"""
+    text = yaml.safe_dump({"session": session}, allow_unicode=True, sort_keys=False, default_flow_style=None,
                           width=10 ** 9)
+    if not text.startswith("session:\n"):
+        text = yaml.safe_dump({"session": session}, allow_unicode=True, sort_keys=False, default_flow_style=False,
+                              width=10 ** 9)
+    return text
 
 
 @dataclass
@@ -1121,15 +1141,18 @@ def _same(a, b) -> bool:
 
 # ───────────────────────── 写:一处的值 ─────────────────────────
 def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, extra: Optional[Mapping] = None,
-        page: Optional[Mapping] = None, question_types: Optional[Mapping] = None, mod=None) -> str:
+        page: Optional[Mapping] = None, question_types: Optional[Mapping] = None,
+        features: Optional[Sequence[str]] = None, mod=None) -> str:
     """记他在对话里说的、只管一处的值(places 几处同一个值、同一句原话,一次写入)。at:他说这句话的时刻(缺省现在;
     开轮补记以前说的,给他说的时刻)。page:页面上各处的值(page_values),给了就在说明里写明盖掉了页面上的哪个,或页面上
-    的更晚、仍以页面为准。question_types:{题号: 题型},给了就按题型核 answer 的值。记他说的某天时,同一天 skill 判的
-    那条一并拿掉。"""
+    的更晚、仍以页面为准。question_types:{题号: 题型},给了就按题型核 answer 的值。features:会话判的这句话挂在哪几个
+    特征下(特征编号;模块说明「一处的值」),不给就沿用这一处原来那个值的(没有就不写)。记他说的某天时,同一天 skill
+    判的那条一并拿掉。"""
     doc = _open(path)
     cur = _current(doc)
     quote = _text(quote, "原话")
     at = _now() if at is None else check_at(at)
+    attached = {PLACE_FEATURES: _place_features(list(features))} if features else {}
     keys = []
     for p in places:
         kind, target = parse_place(p)
@@ -1137,7 +1160,7 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
         if kind == "answer" and question_types is not None and target[0] not in question_types:
             raise LedgerError(f"这个 pattern 的题里没有 {target[0]}")
         v, ex = _check_value(kind, value, dict(extra or {}), qt)
-        keys.append((" ".join([kind, *target]), {"value": v, "quote": quote, "at": at, **ex}))
+        keys.append((" ".join([kind, *target]), {"value": v, "quote": quote, "at": at, **ex, **attached}))
     if not keys:
         raise LedgerError("要给至少一处")
     new = copy.deepcopy(cur)
@@ -1146,6 +1169,8 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
     msgs = []
     for key, v in keys:
         old = places_now.get(key)
+        if not attached and old is not None and PLACE_FEATURES in old:
+            v = {**v, PLACE_FEATURES: old[PLACE_FEATURES]}
         if (old is not None and _same({k: x for k, x in old.items() if k != "at"}, {k: x for k, x in v.items() if k != "at"})
                 and _instant(at) <= _instant(old.get("at"))):
             msgs.append(f"{key} 已经是 {v['value']}(原话一样),没改")
@@ -1177,7 +1202,8 @@ def say(path, places: Sequence[str], value, quote, *, at: Optional[str] = None, 
 
 
 def unsay(path, places: Sequence[str], *, mod=None) -> str:
-    """拿掉账本里这几处他说的值(他改主意、或记错了要改回);没有的不算错,说明里写明。"""
+    """拿掉账本里这几处他说的值(他改主意、或记错了要改回);没有的不算错,说明里写明。说明里带上拿掉的值、原话、
+    时刻和挂的特征:要改回更早的那句,先拿掉,再照它重记。"""
     doc = _open(path)
     cur = _current(doc)
     new = copy.deepcopy(cur)
@@ -1187,7 +1213,9 @@ def unsay(path, places: Sequence[str], *, mod=None) -> str:
         kind, target = parse_place(p)
         key = " ".join([kind, *target])
         if key in have:
-            gone.append(f"{key}(原来 {have.pop(key)['value']})")
+            v = have.pop(key)
+            gone.append(f"{key}(原来 {v['value']}「{v.get('quote')}」,他 {v.get('at')} 说的"
+                        + (f",挂在 {'、'.join(v[PLACE_FEATURES])}" if v.get(PLACE_FEATURES) else "") + ")")
         else:
             miss.append(key)
     msg = (f"拿掉了 {'、'.join(gone)}" if gone else "") + (f"{';' if gone else ''}账本里本来没有 {'、'.join(miss)}"

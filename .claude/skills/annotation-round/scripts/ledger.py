@@ -12,8 +12,10 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
     convert [--json]                         旧格式账本逐句的去处(去了哪、为什么不搬)与待迁移那一组;新格式的账本没有
 
   他说的(user:只管一处的值、待办;都要带他的原话)
-    say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--scope S] [--other]
-                                             记一处的值。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
+    say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--scope S] [--other] [--feature 特征]…
+                                             记一处的值。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
+                                             几次;只在他的话里没有特征名、你判了挂哪时给,references/
+                                             sentence-landing.md「挂哪个特征」;不给就沿用这一处原来挂的)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
                                              <node> <日期> / segment <反馈编号>[/<行号>] / counts <反馈编号> / escalation
                                              <组名> / answer <题号>。--at 是他说这句话的时刻(UTC 到秒,缺省现在;开轮补记
                                              以前说的,给他说的时刻)。打印盖掉了什么:账本里原来的值,页面上同一处的作答
@@ -82,6 +84,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--charts", help="escalation 答 mark(去图上标)时:他说的是哪几张图")
     p.add_argument("--scope", help="answer 答 no 时:point / family / range")
     p.add_argument("--other", action="store_true", help="answer 答 no 时:不是题里说的毛病、是别的")
+    p.add_argument("--feature", action="append", default=[], help="你判的这句话挂在哪个特征下(名字或编号,可给几次)")
     p = sub.add_parser("unsay", help="拿掉一处的值")
     p.add_argument("kind")
     p.add_argument("target", nargs="+")
@@ -273,8 +276,13 @@ def run(a, cfg: dict | None = None) -> str:
         c = _cfg(a, cfg)
         qt = _question_types(c, a) if a.kind == "answer" else None
         extra = {"charts": a.charts, "scope": a.scope, "other": a.other or None}
+        read = _read(c, a)
+        fids = None
+        if a.feature:
+            from path2_web.annotation.ledger_legacy import find_feature
+            fids = list(dict.fromkeys(find_feature(x, read["state"]["features"])["id"] for x in a.feature))
         return L.say(path, places, a.value, a.quote, at=a.at, extra={k: v for k, v in extra.items() if v is not None},
-                     page=L.page_values(_read(c, a), a.pattern), question_types=qt, **kw)
+                     page=L.page_values(read, a.pattern), question_types=qt, features=fids, **kw)
     if a.cmd == "todo":
         if a.todo_cmd == "add":
             return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback, **kw)

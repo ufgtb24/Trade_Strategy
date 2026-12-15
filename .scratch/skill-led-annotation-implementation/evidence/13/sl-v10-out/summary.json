@@ -1,0 +1,144 @@
+[
+ {
+  "group": "G1 QBTS 05-08、05-09",
+  "exit": 0,
+  "how": "named",
+  "named": [
+   "放量"
+  ],
+  "olds": [
+   {
+    "old": "days f-pc-92 2025-05-08",
+    "in_scope": true,
+    "via": "同一处的键"
+   }
+  ]
+ },
+ {
+  "group": "G2 上方有前高",
+  "exit": 0,
+  "how": "pattern",
+  "named": [],
+  "olds": [
+   {
+    "old": "said:answer ",
+    "in_scope": true,
+    "via": [
+     "answer q-pc-1"
+    ]
+   },
+   {
+    "old": "skill:条件 plateau.no_overhead",
+    "in_scope": true,
+    "via": [
+     "条件 plateau.no_overhead"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "G3 GOVX 等切法后来加的",
+  "exit": 0,
+  "how": "pattern",
+  "named": [],
+  "olds": [
+   {
+    "old": "pattern_definition:阶跃是一串 K 线；最高",
+    "in_scope": true,
+    "via": [
+     "pattern 定义第 3 行"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "G4 IXHL 07-25 不算派发",
+  "exit": 0,
+  "how": "named",
+  "named": [
+   "派发"
+  ],
+  "olds": [
+   {
+    "old": "feature_definition:「派发」都要有 1",
+    "in_scope": true,
+    "via": [
+     "「派发」都要有 1"
+    ]
+   },
+   {
+    "old": "feature_definition:「派发」有一种就算 1",
+    "in_scope": true,
+    "via": [
+     "「派发」有一种就算 1"
+    ]
+   },
+   {
+    "old": "page:f-pc-94",
+    "in_scope": true,
+    "via": [
+     "反馈 f-pc-94（IXHL 2025-07-25）第 1 行"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "G5 CAPR 12-05 不算派发",
+  "exit": 0,
+  "how": "named",
+  "named": [
+   "派发"
+  ],
+  "olds": [
+   {
+    "old": "page:f-pc-104",
+    "in_scope": true,
+    "via": [
+     "反馈 f-pc-104（CAPR 2025-12-05）第 1 行"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "G6 慢慢吐回大半算暂时利空",
+  "exit": 0,
+  "how": "named",
+  "named": [
+   "派发"
+  ],
+  "olds": [
+   {
+    "old": "feature_definition:「派发」有一种就算 2",
+    "in_scope": true,
+    "via": [
+     "「派发」有一种就算 2"
+    ]
+   },
+   {
+    "old": "pattern_definition:我觉得与其判断波动小，不",
+    "in_scope": true,
+    "via": [
+     "pattern 定义第 4 行"
+    ]
+   }
+  ]
+ },
+ {
+  "group": "G7 派发释义下意思相同的两处出处",
+  "exit": 0,
+  "how": "pattern",
+  "named": [],
+  "olds": [
+   {
+    "old": "feature_definition:「派发」释义",
+    "in_scope": false,
+    "via": []
+   },
+   {
+    "old": "page:f-pc-108（JZ 2023-02-17～2023-03-08）第 2 行",
+    "in_scope": false,
+    "via": []
+   }
+  ]
+ }
+]

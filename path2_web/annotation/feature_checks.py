@@ -281,7 +281,7 @@ class ByFeature:
     duplicates: tuple
 
 
-def _records(state: Mapping, pattern: str) -> list:
+def user_texts(state: Mapping, pattern: str) -> list:
     """这个 pattern 会话要读的五种用户文字:[(Record, store.text_marks 的结果, owner)]。次序:pattern 定义、全部特征的
     定义,再按股票逐只:样本收的框的 note、反馈、样本。"""
     out = []
@@ -334,7 +334,7 @@ def mention_places(state: Mapping, pattern: str, history: Optional[Mapping] = No
     """这个 pattern 的五种用户文字里认出的各处引用(Place;退出的不在内),按记录先后、记录里按位置。认法照
     mentions.mentions;history 是名字历史(read_annotations 的 name_history.by_name),不给就只认现在的名字。"""
     features = state.get("features", [])
-    return [p for rec, m, owner in _records(state, pattern) for p in _places(rec, m, features, owner, history)]
+    return [p for rec, m, owner in user_texts(state, pattern) for p in _places(rec, m, features, owner, history)]
 
 
 def record_places(kind: str, rid: str, value: Mapping, features: Sequence[Mapping],
