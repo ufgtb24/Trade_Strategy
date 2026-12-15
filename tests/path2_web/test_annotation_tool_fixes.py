@@ -622,16 +622,29 @@ def test_fixes_touching_neighbouring_lines_merge_and_revert_in_commit_order(w):
     assert w.effective() == set()
 
 
-def test_moved_out_records_that_did_not_move_are_said_as_what_they_were(w):
-    """来源 moved_out 的三种在说明里各说各的(票 16):挪出去了的是「上一轮挪到下一轮的那一处」;没挪、带 deferral 的是
-    「又出了毛病、改成问你的那一处」;没挪、不带的是「当时绕过去照常做了的那一处」。"""
+def test_moved_out_records_are_said_by_what_he_saw(w):
+    """来源 moved_out 的三种:挪出去了的单列「上一轮挪到下一轮的那一处」;没挪、带 deferral 的单列「又出了毛病、
+    改成问你的那一处」(修不了时也单列);没挪、不带的(会话绕过去照常做了,他没见过)和代理找的一样不单列——修好了算进
+    「另修了 N 处内部问题」,修不了算进「另有 N 处内部问题这次没修好」,不是毛病不说。"""
     moved = w.bug(tb.MOVED_OUT)
     asked = w.bug(tb.MOVED_OUT, moved=False, deferral=True)
     around = w.bug(tb.MOVED_OUT, moved=False)
-    for b in (moved, asked, around):
+    for i, b in enumerate((moved, asked, around), 1):
         w.fix(b, {f"{b}.txt": "x\n"})
-        w.mark(b, tb.FIXED, summary=f"修好了 {b[-4:]}", tier="direct")
+        w.mark(b, tb.FIXED, summary=f"修好了第 {i} 处", tier="direct")
+    br = w.brief()
+    assert re.search(r"^1\. 上一轮挪到下一轮的那一处：修好了第 1 处$", br.text, re.M)
+    assert re.search(r"^2\. 又出了毛病、改成问你的那一处：修好了第 2 处$", br.text, re.M)
+    assert "修好了第 3 处" not in br.text and "绕过去" not in br.text and "另修了 1 处内部问题。" in br.text
+    assert {it["bug"]: it["n"] for it in br.record["items"]} == {moved: 1, asked: 2, around: None}
+    assert not any(around in line and "内部问题" in line and line.startswith("注意") for line in br.lines)
+
+    stuck, wrong = w.bug(tb.MOVED_OUT, moved=False), w.bug(tb.MOVED_OUT, moved=False)
+    asked_stuck = w.bug(tb.MOVED_OUT, moved=False, deferral=True)
+    w.mark(stuck, tb.UNFIXABLE, note="这处修不了")
+    w.mark(wrong, tb.UNFOUNDED, note="查下来不是毛病")
+    w.mark(asked_stuck, tb.UNFIXABLE, summary="问过你的那处还没修好", note="修不了")
     text = w.brief().text
-    assert re.search(r"^1\. 上一轮挪到下一轮的那一处：", text, re.M)
-    assert re.search(r"^2\. 又出了毛病、改成问你的那一处：", text, re.M)
-    assert re.search(r"^3\. 当时绕过去照常做了的那一处：", text, re.M)
+    assert "另有 1 处内部问题这次没修好。" in text
+    assert "这处修不了" not in text and "查下来不是毛病" not in text
+    assert re.search(r"^- 又出了毛病、改成问你的那一处：问过你的那处还没修好（", text, re.M)
