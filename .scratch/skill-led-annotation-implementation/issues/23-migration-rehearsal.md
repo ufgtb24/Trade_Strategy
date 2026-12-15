@@ -1,7 +1,8 @@
 # 迁移脚本与演练：在副本上搬进新流程、逐项对账
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 parallel-tickets ticket-23 @ worktree impl/23-migration-rehearsal
 Blocked by: 09, 10, 11, 12, 13, 14, 15
 
 ## Purpose
