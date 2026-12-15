@@ -1,7 +1,8 @@
 # 进度一格与续跑：现在第几步、该谁做什么，断了从哪接
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-07 @ worktree impl/07-progress-cell
 Blocked by: 05
 
 ## Purpose
