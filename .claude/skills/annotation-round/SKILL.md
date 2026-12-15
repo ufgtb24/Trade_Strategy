@@ -272,7 +272,7 @@ description: 照用户在标注工具里的标注和反馈，做出或改一版 
 | [references/digest.md](references/digest.md) | 第 2 步读齐输入 | 现行 |
 | [references/between-rounds.md](references/between-rounds.md) | 两轮之间他在会话里说话；开轮先记没记的话；写进定义 | 骨架现行（只管一处的值、写进定义、「这条不要 / 不对」现行）；各节细则票 16 填 |
 | [references/questions.md](references/questions.md) | 摆题、读回、没答的接着摆、题怎么结束、交还前的检查 | 现行（「该不该买」与选择题） |
-| [references/sentence-landing.md](references/sentence-landing.md)（他说的一句话落到哪） | 改版中读回回答、两轮之间记话：粒度、挂哪个特征、盖不盖、题被盖掉 | 现行；对话里对整天的判断票 14 补 |
+| [references/sentence-landing.md](references/sentence-landing.md)（他说的一句话落到哪） | 改版中读回回答、两轮之间记话：粒度、挂哪个特征、盖不盖、题被盖掉、对话里对整天的判断记成样本 | 现行 |
 | [references/remarks.md](references/remarks.md)（读成 X 与给他看的字） | 改版中写「读成 X」与其余说明；开轮读齐输入时撤回他点了不对的；发给他的字查内部词 | 现行 |
 | [references/tool-bugs.md](references/tool-bugs.md)（工具出毛病时） | 检查不过、脚本报错、他说「这里不对」；起修的运行 | 现行；起修的运行票 17 补 |
 | [references/ledger.md](references/ledger.md) | 记账：一处的值、待办、skill 的条件与读法、原因标签 | 现行 |
