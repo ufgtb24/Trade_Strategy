@@ -276,6 +276,28 @@ def test_an_earlier_move_of_the_same_place_is_not_a_second_time_once_it_was_done
     assert _move(env, R3, CHART).bug is not None
 
 
+def test_a_place_asked_about_last_round_is_not_moved_a_third_time(env):
+    """第 1 轮挪出去、第 2 轮回来又出毛病改成问他(deferral 题还没答)、第 3 轮同一处又出毛病:不挪第三次,记一条改成问他
+    的;第 2 轮那道题还摆着就算这一轮的题,交还前的检查不拦。"""
+    _setup(env)
+    R1, _ = _freeze(env, "2026-12-14-1")
+    _move(env, R1, CHART)
+    _done(R1)
+    R2, _ = _freeze(env, "2026-12-14-2")
+    with pytest.raises(MO.SecondTime):
+        _move(env, R2, CHART)
+    _place(env, now=dt.datetime.now(UTC) + dt.timedelta(seconds=1),
+           **_reading_q(type="deferral", symbol="AAA", date=DAY, round=R2.stem))
+    _done(R2)
+    R3, _ = _freeze(env, "2026-12-14-3")
+    assert json.loads(R3.read_text(encoding="utf-8"))["backlog"]["carried"] == []
+    with pytest.raises(MO.SecondTime) as e:
+        _move(env, R3, CHART)
+    assert "不再挪" in e.value.reasons[0] and e.value.bug["round"] == f"{P}/{R3.stem}"
+    assert len(_moves(env)) == 1 and not _notes(env).remarks
+    assert not _has(_check(env, R3).problems, "又出了毛病")
+
+
 @pytest.mark.parametrize("how", ["question", "remark", "said_day", "skill_day"])
 def test_a_returned_chart_lands_by_doing_it(env, how):
     """回来了的那张图照常做了就算有着落:贴着它摆了题;贴着它写了一条这一轮的说明;账本里那天有逐天判断(他说的或

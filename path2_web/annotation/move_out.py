@@ -26,11 +26,12 @@
 --------------
 - 这一轮要开着:round 文件在、还没交还(没有 <R>.handback.md,旧流程没有 <R>.report.md)。
 - 这一轮已挪过同一处:不重记,旁注不在就补上。续跑重做这一步不会变成「第二次」。
-- 第二次:这一处在这一轮 round 文件的 backlog.carried 里(上一轮挪出去、这一轮回来要做的)——不挪、不贴,记一条
-  改成问他的毛病(这一次又出的毛病,修的人要知道上次的没修好),拒绝(SecondTime)并给出摆一道 deferral 题要贴的那张图;
-  交还前的检查要这一轮有那道题(spec §5.1「同一处第二次又被挪出去,不再挪第三次,当轮改成用业务话问他一题」;
-  防同一处一轮轮挪下去)。只认「回来了又要挪」:更早挪过、中间照常做过的一处再出毛病,隔着照常做的一轮,不是一轮
-  轮挪下去,算新的一次(待验证 · 检查)。
+- 第二次:这一处在这一轮 round 文件的 backlog.carried 里(上一轮挪出去、这一轮回来要做的),或上一轮它已经改成问他
+  (上一轮有它带 deferral 的那条,不挪第三次)——不挪、不贴,记一条改成问他的毛病(这一次又出的毛病,修的人要知道
+  上次的没修好),拒绝(SecondTime)并给出摆一道 deferral 题要贴的那张图;交还前的检查要有贴着它、还摆着或这一轮摆的
+  那道题(上一轮那道还没答就算)(spec §5.1「同一处第二次又被挪出去,不再挪第三次,当轮改成用业务话问他一题」;
+  防同一处一轮轮挪下去)。只看紧挨着的上一轮:更早挪过、中间一轮照常做完了的一处再出毛病,隔着照常做的一轮,不是
+  一轮轮挪下去,算新的一次(未安排人审:他会不会更想这时也被问)。
 - 先核旁注写得下(贴的地方在不在、形状),再记毛病、再写旁注:旁注被拒不留下一条没有旁注的毛病。
 - 返回这一轮挪出去的处数(places_moved:交还那几句里的「几处挪到下一轮」,与交还前的检查报的同一个数)。
 
@@ -189,10 +190,12 @@ def move(round_path, pin: Mapping, problem: Problem, *, machine: str, read_resul
     why = RA.where_problems(draft, facts)
     if why:
         raise Refused(why)
-    if place in ((rnd.get("backlog") or {}).get("carried") or ()):
+    came_back = place in ((rnd.get("backlog") or {}).get("carried") or ())
+    if came_back or place in _asked_last_round(R, pattern):
         bug = _record(rounds, pattern, R.stem, place, problem, machine=machine, moved=False, deferral=True, now=now)
-        raise SecondTime([f"{_shown(place, facts)} 上一轮挪出去过、这一轮回来了,不挪第二次:改成问他一题——用业务话说"
-                          "这一处是什么、工具在这里做不了什么、请他定怎么办,摆成贴着它的 deferral 题;交还前的检查要这道题"],
+        why = "上一轮挪出去过、这一轮回来了,不挪第二次" if came_back else "上一轮已经因为工具的毛病改成问他、这一轮又出了毛病,不再挪"
+        raise SecondTime([f"{_shown(place, facts)} {why}:改成问他一题——用业务话说这一处是什么、工具在这里做不了什么、"
+                          "请他定怎么办,摆成贴着它的 deferral 题(上一轮那道还摆着没答就不用再摆);交还前的检查要这道题"],
                          bug, chart_of_place(place, facts))
     bug = _record(rounds, pattern, R.stem, place, problem, machine=machine, moved=True, now=now)
     note = None
@@ -286,6 +289,19 @@ def _open_round(round_path) -> tuple[Path, str, dict]:
         if R.with_name(R.stem + suffix).exists():
             raise Refused([f"这一轮已经交还({what} {R.stem + suffix} 已存下):交还之后不再挪,下一轮照常做"])
     return R, R.parent.name, rnd
+
+
+def _asked_last_round(R: Path, pattern: str) -> list[str]:
+    """紧挨着 R 的上一轮里回来了又出毛病、改成问他的各处(places_deferred):这一轮同一处再出毛病也不挪(不挪第三次)。"""
+    from path2_web.annotation.round_checks import CheckError, round_files
+    try:
+        names = [f.name for f in round_files(R.parent, pattern)]
+    except CheckError as e:
+        raise Refused([f"{e}:认不出上一轮是哪个,先把它修好再挪"]) from None
+    k = names.index(R.name) if R.name in names else 0
+    if k == 0:
+        return []
+    return places_deferred(tool_bugs.read(R.parent.parent), pattern, Path(names[k - 1]).stem)
 
 
 def _record(rounds: Path, pattern: str, stem: str, place: str, problem: Problem, *, machine: str, moved: bool,
