@@ -290,7 +290,8 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     2. 读当前标注,新快照 = {seen: {机器: 从 1 起连续到齐的序号}, samples: 这个 pattern 的样本编号(按 seen
        截出的状态), at: 今天};
     3. 股票 = prev 时的状态 ∪ 新快照时的状态里这个 pattern 有样本、反馈或切法记录的股票,加上 round 文件所在的
-       轮次目录里这个 pattern 还摆着的题贴着的股票(path2_web/annotation/questions.py),当前 app 逐只跑出买点;
+       轮次目录里这个 pattern 还摆着的题贴着的股票(path2_web/annotation/questions.py),再加上账本里他在对话里对
+       整天说的判断所在的股票(ledger.said_samples),当前 app 逐只跑出买点;
        新快照时有行首或切法记录的股票另取各个 node 的事件(模块说明「对照的口径」);
     4. 写 round 文件 {format, pattern, app_id, app_ver, prev, snapshot, buys: {股票: AppBuys}, unavailable:
        {读不到行情的股票: 原因}, code_version, backlog?},去掉同目录里的开轮记号(round_step.clear_opened),打印要写进
@@ -330,11 +331,15 @@ def start_round(pattern: str, out_path, *, no_app: bool = False, cfg: Optional[d
     prev = json.loads(json.dumps(prev)) if prev else None
 
     seen = {k: v["through"] for k, v in read_annotations(cfg)["machines"].items()}
-    state = read_annotations(cfg, as_of=seen)["state"]
+    read = read_annotations(cfg, as_of=seen)
+    state = read["state"]
     samples, feedback = _pattern_objects(state, pattern)
     if m is None and not samples and not feedback and pattern not in {p["name"] for p in state["patterns"]}:
         raise ValueError(f"标注里没有 pattern {pattern!r} 的任何东西(没有样本、反馈,pattern 表里也没有):名字敲错了?")
     symbols = _symbols(samples, feedback) | heads.cut_symbols(state, pattern)
+    # 他在对话里对整天说的判断(账本里的对话样本)所在的股票也跑:交还前「挡掉他的正样本」要比改之前的买点
+    if m is not None:
+        symbols |= {x["symbol"] for x in L.said_samples(m["session"], read, pattern)}
     # 还摆着的题贴着的股票也跑:交还时要比题举的图改之前、改之后买不买(path2_web/annotation/backlog.py)
     symbols |= {q["symbol"] for q in annotation_questions.read(out.parent.parent, pattern).questions if "symbol" in q}
     if prev is not None:
@@ -1240,7 +1245,7 @@ def _digest_issues(ctx_link, picked: Mapping, f_prev: Optional[Mapping], samples
     (ledger 是 _ledger 的结果:账本现在的值;要重译的译法另在「要重译」一节)、
     各处的状态与按天拆开的买点日。有处还在买的组在前,有还没评或 lost 的其次。answer、dag 不输出。末尾是
     「还没评的日子」与「还算与正样本冲突的日子」(按改之前的买点):出题问用户逐天判断时
-    照它写题目正文;正样本日不出题。正样本日取这一轮定格时的标注里的正样本;cuts 是同一份标注里这个 pattern 的
+    照它写题目正文;正样本日不出题。正样本日取这一轮定格时的标注里的正样本,并进账本里他在对话里对整天说的判断(samples 由调用方经 ledger.merge_samples 并好);cuts 是同一份标注里这个 pattern 的
     切法记录(match.pattern_cuts 的结果),判法认同一次形状时并上。runs、no_run 同 _unjudged_section(逐天材料的条件格与
     事实)。"""
     lines = ["## issue", ""]
@@ -1881,7 +1886,8 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
     cuts = match.pattern_cuts(state, pattern)
     ledger = _ledger(session, read, pattern)
     led_session, _, verdicts, conds = ledger
-    pos_map = _pos_samples(samples)
+    pos_samples = L.merge_samples(samples, session, read, pattern)     # 并进他在对话里对整天说的判断
+    pos_map = _pos_samples(pos_samples)
     now = {fid: (_fb_status(fb, buys, verdicts, pos_map, cuts) if has_app else "na") for fid, fb in picked.items()}
     history = read["name_history"]["by_name"]
     uses = feature_checks.used_features(state, pattern, m, history=history)
@@ -1900,7 +1906,7 @@ def round_digest(pattern: str, round_path, link_base: Optional[str] = None, *,
                      + _digest_mapping(m, read, pattern) + _digest_retranslate(led_session, state, pattern, history)
                      + _digest_unlinked(state, m)
                      + _digest_changes(state_prev, state, pattern, standardized.change_items(std, pattern))
-                     + _digest_issues(link, picked, f_prev, samples, buys, has_app, m, cuts, ledger=ledger,
+                     + _digest_issues(link, picked, f_prev, pos_samples, buys, has_app, m, cuts, ledger=ledger,
                                       runs=runs, no_run=no_run)
                      + _digest_lines(link, samples, feedback, buys, verdicts, pos_map, cuts, has_app,
                                      features=state["features"], history=history)

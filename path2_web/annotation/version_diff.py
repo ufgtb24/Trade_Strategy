@@ -22,7 +22,8 @@
   20 跑 app(同 compare 图上看到的买点,revision._run_all);有行首或切法记录的股票另取各个 node 的事件。
 - 反馈只看他的反馈(store.own_feedback:他自己挑的,和题带出的作答里答「不是」的);盲看标记、答「是」的作答不算。
   状态按 match.feedback_status 判(逐天判断用他说的现在的值,和他在定格时的页面上的作答取晚的;正样本日取这一轮
-  定格时的标注;认同一次形状时并上切法记录),新旧两版都按同一份判:它们不随版本变。
+  定格时的标注,并进账本里他在对话里对整天说的判断(ledger.merge_samples,同一天和页面样本取晚的);认同一次形状时
+  并上切法记录),新旧两版都按同一份判:它们不随版本变。样本结论的翻转(⑤⑥)只看页面上的样本。
 - 样本级的改动取 changes.pattern_changes(和 GET /annotations/changes 同一个函数);会话代写的定义批次(kind drafted)
   不是样本级的改动,不进「他改标注造成的」。
 - 基准 node:跑 app 时把 mapping 声明的基准 node 交给 app_buys;mapping 没写(或写错)时整族反馈判不了,拒算
@@ -57,6 +58,7 @@ from dataclasses import dataclass, field
 from typing import Mapping, Optional
 
 from path2_web.annotation import heads, match, standardized
+from path2_web.annotation import ledger as L
 from path2_web.annotation.changes import pattern_changes, renamed_old
 from path2_web.annotation.cut_check import check_cut
 from path2_web.annotation.revision import (_JUDGMENT, _check_text, _cut_said, _fb_content, _fb_label, _fb_status,
@@ -175,7 +177,8 @@ def compare(pattern: str, round_path, link_base: Optional[str] = None, *, cfg: O
                 s_old=s_old, s_new=s_new,
                 f_old={i: f for i, f in f_old.items() if own_feedback(f)},
                 f_new={i: f for i, f in f_new.items() if own_feedback(f)},
-                state_new=state_new, tags=tags, verdicts=verdicts, ann_changes=changes, pos=_pos_samples(s_new),
+                state_new=state_new, tags=tags, verdicts=verdicts, ann_changes=changes,
+                pos=_pos_samples(L.merge_samples(s_new, m["session"], read_new, pattern)),   # 并进对话里对整天说的判断
                 cuts=match.pattern_cuts(state_new, pattern),
                 blind={i: f for i, f in f_new.items() if blind_mark(f)},
                 history=read_new["name_history"]["by_name"])

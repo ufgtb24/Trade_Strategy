@@ -581,6 +581,23 @@ def test_pos_days_in_report_and_digest_status_and_conflicts(env):
     assert "还算与正样本冲突的日子" in issue and issue.count("是你的正样本（s-pc-") == 4   # f-pc-1、f-pc-3 各一天 + 冲突两天
 
 
+
+def test_dialog_whole_day_samples_count_like_page_samples(env):
+    """他在对话里对整天说的判断(账本里的对话样本,ledger.merge_samples)和页面样本一样算:定格时跑它所在的股票(页面上
+    没标过的 BBB 也跑);摘要与这一版变了什么里,反馈状态把它当正样本日(同一次形状上只剩这天的,记 unmatched、不算
+    还没评)。"""
+    said = {"value": "pos", "quote": "这天就该买", "at": "2026-01-05T09:00:00Z"}
+    _save(env, _fb("f-pc-1", "AAA", D[20], D[21], target="family", family_start=D[10], reference=_ref(D[10])))
+    env.write_mapping(session={"format": 2, "user": {"places": {f"sample AAA {D[15]}": said,
+                                                                f"sample BBB {D[30]}": said}}})
+    env.app.buys = {"AAA": _buys({D[10]: [D[15]]}), "BBB": _buys({D[29]: [D[30]]})}
+    rnd = _start(env)
+    assert set(rnd["buys"]) == {"AAA", "BBB"}
+    assert "还在买 0 处、还没评 0 处、基准 node 对不上 0 处。" in _section(_digest(env), "issue")
+    assert "现在 1 条反馈：朱红 0 条、还没评 0 条、基准 node 对不上 0 条、`unmatched` 1 条。" in _report(env)
+    env.write_mapping(session={"format": 2})                         # 对照:没有对话样本时这天还没评
+    assert "还在买 0 处、还没评 1 处、基准 node 对不上 0 处。" in _section(_digest(env), "issue")
+
 _UNJUDGED_HEAD = ("还没评的日子：同一次形状上、你没标的这些日子还在买，等你逐天说「还算」还是「不算」这条的错"
                   "（每天三格：离你标的范围几根；这条译出的条件在你标的那几天挡没挡、这天过没过；按你原话的字面读，"
                   "这天带不带着这个毛病——这一格问到这几天的那一轮再判；每天下面附几样事实）")
