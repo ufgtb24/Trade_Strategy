@@ -19,3 +19,7 @@ collected=2934、ran=2934、complete=true；final: ok=214 个单元、known=5 �
 ## 主目录轮次目录的只读核对
 
 `uv run python .claude/skills/annotation-round/scripts/round_state.py --pattern new_step --rounds-dir <主目录>/outputs/annotation_rounds`（只读）：旧 4 轮都只有 `.report.md`，认作走完；结论是新开一轮（账本里有待实施的改切法，只改切法）；`round_step.py show new_step` 给第 1 步。没有写主目录的轮次目录。
+
+## 审查后给 SKILL.md 标类之后重跑的全量
+
+`297faee9`（只比上面多改了 SKILL.md 四处半句的类别字母）：collected=2934、ran=2934、complete=true；final: ok=214、known=5（同上）。运行记录 `~/.cache/test-suite/Trade_Strategy-00866f96f8a6/runs/20261214T225526-3059633.json`。页面测试清单 `.test-suite-e2e` 不盯 `.claude/skills/`，没重跑。
