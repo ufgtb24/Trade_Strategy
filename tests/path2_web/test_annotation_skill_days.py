@@ -357,8 +357,8 @@ UNJUDGED_STOP = "skill 也没判"
 
 @pytest.mark.parametrize("where", ["none", "judged", "question", "moved", "only"])
 def test_handback_stops_days_nobody_judged(env, where):
-    """交还前的检查第 12 项:同一次形状上这一版新挪出来、他没评过、skill 没判也没摆逐天题的日子 → 拦(旧 4 轮重放里
-    旧代码拦下 15 处、新代码一处不拦的那一类);判完(带着 / 不带着记账,读不出摆成逐天题)就过;有一道牵涉这条反馈的
+    """交还前的检查第 12 项:同一次形状上这一版新挪出来、他没评过、skill 没判也没摆逐天题的日子 → 拦(这种反馈的状态是
+    还没评、不算还在买,第 3、4 项管不到);判完(带着 / 不带着记账,读不出摆成逐天题)就过;有一道牵涉这条反馈的
     没答的题(如问读法后出的读法题)、这一轮挪出去了、只做一件事的一轮不拦。"""
     if where == "only":
         env.write_mapping(session={"format": 2})

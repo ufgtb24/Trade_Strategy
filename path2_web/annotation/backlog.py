@@ -681,6 +681,7 @@ def _moved_but_changed(f: Facts, moved: set, touches: Mapping) -> list[str]:
             for fid, ts in sorted(touches.items()) if fid in moved and fid in f.feedback]
 
 
+# check: verdict
 def _unjudged_problems(f: Facts, live: Sequence[Mapping]) -> list[str]:
     """第 12 项:同一次形状上这一版新挪出来、他没评过、skill 也没判、也没摆逐天题的日子(skill_days.to_judge),这一轮
     要判掉;有一道牵涉这条反馈的没答的题、这一轮挪出去了的不拦。"""

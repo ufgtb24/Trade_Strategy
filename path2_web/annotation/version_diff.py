@@ -24,12 +24,13 @@
   状态按 match.feedback_status 判(逐天判断用他说的现在的值,和他在定格时的页面上的作答取晚的;正样本日取这一轮
   定格时的标注,并进账本里他在对话里对整天说的判断(ledger.merge_samples,同一天和页面样本取晚的);认同一次形状时
   并上切法记录),新旧两版都按同一份判:它们不随版本变。
-- 样本结论的翻转(⑤⑥)也并进他在对话里对整天说的判断(ledger.merge_samples):新的一边是这一轮定格时的标注与现在
-  的账本,旧的一边是上一轮定格时的标注与上一轮的定格前原样(上一轮的 <R>.mapping-before.yaml,那一刻的账本;账本只存
-  现在的值,旧值只能从这里取)。对话样本的增改和页面样本一样算「你改标注造成的」(同一天两边取晚的,本来就是他对
-  同一天的判断)。同一天页面样本与对话样本互相盖掉的,当成同一张改判,不算一张删掉、一张新放。上一轮的定格前原样
-  找不到(round 文件不在轮次目录里、上一轮的文件没了)时,旧的一边按现在的账本算、开头提醒一句:对话样本的增改
-  这时算不进翻转。
+- 样本结论的翻转(⑤⑥)也并进他在对话里对整天说的判断(ledger.merge_samples),两边都取定格那一刻的账本,和页面样本
+  按定格截一样:新的一边是这一轮定格时的标注与这一轮的定格前原样(<R>.mapping-before.yaml),旧的一边是上一轮定格时
+  的标注与上一轮的定格前原样(账本只存现在的值,旧值只能从这里取)。一轮中途在对话里说的,和一轮中途在页面上放的
+  样本一样,下一轮才算进来,只报一次。对话样本的增改和页面样本一样算「你改标注造成的」(同一天两边取晚的,本来就是
+  他对同一天的判断)。同一天页面样本与对话样本互相盖掉的,当成同一张改判,不算一张删掉、一张新放。定格前原样
+  找不到(round 文件不在轮次目录里、那个文件没了)时,那一边按现在的账本算、开头提醒一句:对话样本的增改这时算不全。
+  两种账本格式都读(旧格式没有对话样本)。
 - 样本级的改动取 changes.pattern_changes(和 GET /annotations/changes 同一个函数),对话样本的(新说的、改判的)按两边
   的账本比出;会话代写的定义批次(kind drafted)不是样本级的改动,不进「他改标注造成的」。
 - 基准 node:跑 app 时把 mapping 声明的基准 node 交给 app_buys;mapping 没写(或写错)时整族反馈判不了,拒算
@@ -64,6 +65,8 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Mapping, Optional
+
+import yaml
 
 from path2_web.annotation import heads, match, round_step, standardized
 from path2_web.annotation import ledger as L
@@ -193,6 +196,17 @@ def compare(pattern: str, round_path, link_base: Optional[str] = None, *, cfg: O
                 history=read_new["name_history"]["by_name"])
 
 
+def _session_at(path: Optional[Path]):
+    """一份 mapping 原样里的会话段(两种格式都行);文件不在、读不出为 None。"""
+    if path is None or not path.is_file():
+        return None
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return None
+    return (raw or {}).get("session") if isinstance(raw, dict) else None
+
+
 def _previous_before(round_path, prev: Mapping) -> Optional[Path]:
     """上一轮的定格前原样:和这一轮同一个轮次目录里、排在这一轮之前最近的那一轮,它定格时的快照就是这一轮的 prev;
     找不到为 None。"""
@@ -217,22 +231,22 @@ def _key(f: Path) -> tuple:
 
 
 def _with_said(pattern: str, round_path, prev: Optional[Mapping], s_old: dict, s_new: dict, changes: dict,
-               session, read_new: Mapping, cfg: dict) -> tuple[dict, dict, list]:
+               session_now, read_new: Mapping, cfg: dict) -> tuple[dict, dict, list]:
     """⑤⑥ 的新旧样本并进对话样本(口径见模块说明),对话样本的样本级改动记进 changes(就地)。返回 (旧, 新, 开头提醒)。"""
-    new = L.merge_samples(s_new, session, read_new, pattern)
-    if not prev:
-        return L.merge_samples(s_old, session, read_new, pattern), new, []
     notes = []
-    before = _previous_before(round_path, prev)
-    if before is not None:
-        try:
-            old_session = L.load(before).session
-        except L.LedgerError:
-            old_session, before = session, None
-    else:
-        old_session = session
-    if before is None and L.said_samples(session, read_new, pattern):
-        notes.append("- 上一轮的定格前原样找不到：对话里对整天说的判断两边都按现在的账本算，它们的增改没算进样本翻转")
+    new_session = _session_at(L.before_path(round_path))
+    if new_session is None:
+        new_session = session_now
+        if L.said_samples(session_now, read_new, pattern):
+            notes.append("- 这一轮的定格前原样找不到：新的一边的对话样本按现在的账本算（一轮中途说的也算了进来）")
+    new = L.merge_samples(s_new, new_session, read_new, pattern)
+    if not prev:
+        return L.merge_samples(s_old, new_session, read_new, pattern), new, notes
+    old_session = _session_at(_previous_before(round_path, prev))
+    if old_session is None:
+        old_session = new_session
+        if L.said_samples(new_session, read_new, pattern):
+            notes.append("- 上一轮的定格前原样找不到：对话里对整天说的判断两边按同一份账本算，两轮之间的增改没算进样本翻转")
     old = L.merge_samples(s_old, old_session, read_annotations(cfg, as_of=prev["seen"]), pattern)
     # 同一天页面样本与对话样本互相盖掉的,当成同一张接着算(改判),不算一张删掉、一张新放
     for sid in [i for i in new if i not in old]:
