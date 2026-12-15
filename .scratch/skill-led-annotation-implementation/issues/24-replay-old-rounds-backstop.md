@@ -1,7 +1,7 @@
 # 上线前重放旧 4 轮兜底
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-15 parallel-tickets ticket-24 @ worktree impl/24-replay-old-rounds-backstop
 Blocked by: 09, 10, 11, 12, 13, 14, 15, 16, 21
 
@@ -33,14 +33,60 @@ Blocked by: 09, 10, 11, 12, 13, 14, 15, 16, 21
 
 ## Acceptance criteria
 
-- [ ] 旧代码拦下过的每一处都有去处：新代码接住、本票已补，或已开问题文件。
-- [ ] 19 类每类在表里有一行。
-- [ ] 本票补的每处有测试；重放（04）结果与表一致。
-- [ ] 无人审：全部可机检；没接住又补不了的走问题文件。
+- [x] 旧代码拦下过的每一处都有去处：新代码接住、本票已补，或已开问题文件。
+- [x] 19 类每类在表里有一行。
+- [x] 本票补的每处有测试；重放（04）结果与表一致。
+- [x] 无人审：全部可机检；没接住又补不了的走问题文件。
 
 ## Validation responsibility
 
 - 无（SL-V7 的收口在 04；本票是用它做的上线前兜底）。
+
+## 完成记录
+
+2026-12-15 parallel-tickets ticket-24，合回 d189a40a（票分支 impl/24-replay-old-rounds-backstop，尖 872a72fb）。证据全在 `evidence/24/`，读法见那里的 `README.md`。
+
+**做了什么、结果**
+
+- 两份代码：A = `b08b480f`（票 01 的合回；effort 开工前的 `d9b07f85` 的定格脚本没有 `--annotation-dir`，重放拒，`git diff --stat d9b07f85 b08b480f -- . ':!.scratch'` 只多 01 的改动，检查与判法一行没动），B = `df0dfc67`（调度分支合进本票分支之后）。命令：`replay.py new_step --a b08b480f --b HEAD --brief --out … --save …`，再 `old_report_words.py`、`tally.py --words … --detail`（README「重跑」一节）。重放护栏报真标注、轮次目录、源仓库 git status 前后都没变。
+- 重放报 125 处不一样，逐步归到登记过的票（README「125 处不一样各归哪张票」：清单、报告、version_diff 那几步 84 处归 21，交还前的检查 8 处归本票新加的一步，其余 33 处归 07、08、09、15、16、17、21），没有说不清来路的。
+- 旧代码在旧 4 轮里拦下 127 处（同一轮同一种拦法同一个对象算一处；升级按组算，只算两份报告都没改好的反馈）。去处：新代码在同一份旧材料上真跑接住 50、构造测试核 26、随 spec 或调度改成只报或去掉 28（出处是 21 完成记录的去留表）、旧检查本身没走到实质内容 23、重放核不了 0、没接住 0。19 类各一行在 `table.md` 开头；旧 4 轮一处没拦过的 10 类写 0，只说明没有真材料证明新流程接住了它们。
+- 补之前没接住 16 处（B 类）：同一次形状上这一版新挪出来、他没评过、skill 没判也没摆逐天题的日子（11-19-1 五条、12-11-1 十条反馈），加 12-11-1 升级的一组（组里两条都还没评）。这些反馈状态是还没评、不算还在买，第 3、4 项管不到。按 §6.1 B 行（走完时的检查）、§3.4「每轮都判」补成交还前的检查第 12 项（调度定「拦」）：还有 skill 没判、也没摆逐天题的日子拦；有牵涉它的没答的题、这一轮挪出去了、只做一件事的一轮不拦。补完重放，16 处都由第 12 项拦下（升级那一组是在上一轮交还时）。
+- 重放工具：加「交还前的检查」一步（新流程最主要的检查原来重放一次不跑）；抹平定格时刻 `backlog.at`（09 留言）；认「这一轮走完」改成交还记录 `.handback.md` 或旧报告都算，这一轮的 `.handback.md`、`.steps.yaml` 放进 `later`、交还前的检查之后才放回（07 留言）。
+- 14、21 留下的对话样本尾巴：摘要「样本」「正样本冲突候选」两节、version_diff ⑤⑥ 的样本翻转并进对话样本（口径调度定）；look.py 冒烟照 21 的理由不接；14 列的另几处只认页面样本的读者（特征核对列、抽看、找图清单样本数）不是检查、本票不接。21 说原因标签对不上的 unjudged、lost 两支没有构造测试，补了。
+- 交还前的检查在 mapping 没写基准 node 时原来抛异常栈（重放 11-16-1 抓到的，T 类），改成可预期的错：check.py 印「读不出：…」、以 1 退出。
+
+**测试**
+
+- 本票补的各有测试：`test_annotation_skill_days.py::test_handback_stops_days_nobody_judged`（第 12 项：拦、判完放、三种不拦）、`test_annotation_backlog.py::test_handback_without_a_reference_node_is_a_readable_error`、`::test_tag_mismatch_for_unjudged_and_lost`、`test_annotation_replay.py` 的 `test_handback_runs_with_the_post_round_ledger`、`test_compare_step_round_file_ignores_backlog_wall_clock`、`test_rounds_closed_by_a_handback_run_their_closing_steps`、`test_annotation_revision.py::test_digest_samples_and_conflicts_take_dialog_samples`、`test_annotation_version_diff.py` 的 `test_flips_take_dialog_samples_with_freeze_time_ledgers`、`test_flips_read_a_legacy_previous_ledger`、`test_cut_lines_with_dialog_samples`。⑤⑥ 与原因标签两支的测试各在改动拿掉时不过，核过。
+- 全量（`run_suite.py run`，提交 df0dfc67，工作区干净）：ok 222、known 5（都是共用数据里缺行情的旧登记），没有新登记。页面测试按改动挑出 64 个（改了 `path2_web/`）：61 ok、1 known；另 2 个被我设的总时限截断，单独补跑都 ok。df0dfc67 之后的提交只改 `.scratch/` 与 `test_annotation_backlog.py`，后者连同导入它的两个测试文件重跑通过。
+- 重放结果与表一致：`table.md` 就是从终版重放（B = df0dfc67）的 `--save` 输出数出来的，`replay-brief.md` 是同一次的简报。
+
+**改了的共享机制**（用到它们的票：23 在做，合回前已经告诉它；20 在做，合回后告诉它；25 未开始，Comments 已补）
+
+- 交还前的检查（`backlog.check`）多第 12 项，标 `# check: verdict`；`references/questions.md` 交还前检查表多一行。`backlog.gather` 在 mapping 没写基准 node 时抛 `BacklogError`。
+- `replay.py`：多 `handback` 一步、`backlog.at` 换成 `<at>`、走完认交还记录、`later` 多两种文件。20 在 replay.py 也抹平了 `backlog.at`（它的 126c5edb，未合回），两处重复由后合回的 20 留一种。
+- `revision.round_digest` 的「样本」「正样本冲突候选」两节读并进对话样本的样本。
+- `version_diff` ⑤⑥ 读对话样本，两边都取定格那一刻的账本（`<R>.mapping-before.yaml` 与上一轮的），找不到时那一边按现在的账本算并在开头提醒一句。
+
+**审查**：code-review 两份报告与处理在 `evidence/24/review-standards.md`、`review-spec.md`。硬违规 2 处、证据 2 处、spec 5 条，改了，只有 spec 第 4 条不改代码（下面的未安排人审行）。不改的坏味道各有一句理由：`_with_said` 参数多、两处「换账本加提醒」说法不同、第 12 项与 `_has_destination` 的例外不并。
+
+**验收**
+
+- [x] 旧代码拦下的每一处都有去处：`table.md` 逐处一节，没接住 0；没有要开问题文件的。
+- [x] 19 类每类一行（`table.md` 开头）。
+- [x] 本票补的每处有测试（上面列的）；重放结果与表一致（表从同一次重放的输出数出）。
+- [x] 无人审：都是机检。下面三条未安排人审行是调度会话定的或本票定的口径，不挡本票。
+
+**空档（§5.8）**：本票改动碰到、旧 4 轮一条都没有的记录（skill 判的逐天、牵涉反馈的没答的题、挪出去的记录、只做一件事的一轮、对话样本、旧格式账本、切法记录）由上面的构造测试核，重放报「一样」不算核过。靠模型的部分（读他的话、挑题、判逐天）重放管不到，不在本票判。
+
+**限制**：旧 4 轮的会话文件比 effort 开工前的检查早，好几道旧检查在上面只核到格式（「没走到实质内容」那 23 处），那几轮旧代码本来会拦什么数不出来。重放用现在的 app，不是当年那一版。重放之外的三回（11-17 会话替他把读法答成逐天、11-18 方向题丢了、12-12 例子举错）列在 README，新代码由规则一、题跨轮常驻、事实核对闸接住，前一个只收窄、没关死（11 的结论）。
+
+未安排人审：交还前的检查第 12 项「拦」（调度定）：同一次形状上还有 skill 没判、也没摆逐天题的日子，交还前拦下，三种例外不拦。上线第一轮在真数据上要判 10 条反馈、98 天（重放 12-11-1 那一轮交还前的检查报的数，与 11 留言一致），11 试的 22 天里读不出、要摆成题的约六成；会比他预想的题多。
+未安排人审：version_diff ⑤⑥ 里对话样本的增改，和页面样本一样算「你改标注造成的」（调度定）；同一天页面样本与对话样本互相盖掉的，算同一张改判，不算一张删掉、一张新放。
+未安排人审：version_diff ⑤⑥ 两边都取定格那一刻的账本（新的一边是这一轮的定格前原样，旧的一边是上一轮的），调度只定了旧的一边。这样和页面样本按定格截一致，一轮中途说的下一轮才报、只报一次；① 照 21 用现在的账本，因为它判的是反馈现在的状态，不是两版之间的差。
+
+**写到共享位置的**：没有（真标注、真账本、主目录的轮次目录都没写；重放在临时副本上跑，原始输出含他的原话，留在本机临时目录、不入库，收尾时删）。
 
 ## Comments
 
