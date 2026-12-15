@@ -6,6 +6,7 @@
     uv run python $P spotted --round R --step S --transcript 对话记录.jsonl [--transcript …]
                            (--quote 原话 | --error 报错)… --cost 让他多花了什么 [--category K]
     uv run python $P update <编号> [--status S [--note 说明]] [--summary 一句话] [--tier 档] [--category K]
+                                  [--recommend-later 为什么]
     uv run python $P list  [--open | --status S …] [--place 那一处]
     uv run python $P show  <编号> [--branch B]
     uv run python $P effective <编号> [--branch B]
@@ -17,7 +18,8 @@
   输出里逐字找到,还要有 --cost;不过就一条也不写。
 - 第四种来源 counted(积压数连着涨、待办过期)由定格时的脚本自己记,不经这条命令;list、show 照常列出它。
 - update:修的模块改状态(recorded / fixed / declined / asked / unfixable / unfounded;unfixable、unfounded
-  要带 --note 写为什么)、写给他看的一句话(--summary)与档(--tier:direct / notice / question)。
+  要带 --note 写为什么)、写给他看的一句话(--summary)与档(--tier:direct / notice / question);改成 asked 时
+  推荐先不做的带 --recommend-later 写给他看的一句为什么(不带就是推荐做)。
 - list:默认列全部;--open 只列没修完的(recorded,与只修不了过一次的 unfixable;他说的排前面);--status 可给
   几次。读不出的文件在末尾逐个报出。
 - show:一条的全部字段,外加它在主目录检出的分支(或 --branch)上生效没有。effective:只报生效没有。
@@ -66,6 +68,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--summary", help="给他看的一句话")
     p.add_argument("--tier", help="档")
     p.add_argument("--category", help="像哪一类")
+    p.add_argument("--recommend-later", help="改成问他(--status asked)时推荐先不做:给他看的一句为什么")
     p = sub.add_parser("list", parents=[common], help="列条目")
     p.add_argument("--open", action="store_true", help="只列没修完的")
     p.add_argument("--status", action="append", default=[], help="只列这些状态(可给几次)")
@@ -104,7 +107,7 @@ def run(a, tb, rounds: Path, repo, machine: str) -> int:
                             cost=a.cost, machine=machine, quotes=a.quote, errors=a.error, category=a.category)
     elif a.cmd == "update":
         e = tb.update(rounds, a.id, machine=machine, status=a.status, note=a.note, summary=a.summary, tier=a.tier,
-                      category=a.category)
+                      category=a.category, recommend_later=a.recommend_later)
         print(f"改好：{e['id']} 状态 {e['status']}")
         return 0
     elif a.cmd == "list":
