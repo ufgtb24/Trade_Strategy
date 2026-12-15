@@ -1,7 +1,8 @@
 # 工具出毛病不停：挪出去、当场记、页面上旁注一句
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-14 parallel-tickets ticket-16 @ worktree impl/16-tool-bug-move-out
 Blocked by: 03, 06
 
 ## Purpose
