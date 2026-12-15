@@ -133,6 +133,7 @@ import { useAnnotationStore } from '../stores/annotation'
 import { chartOf, computeLanes, isOwnFeedback, type AnnBox } from '../annotate/model'
 import { emptySlots } from '../annotate/membership'
 import { boxMarks, resizeLimit, sampleLetters, sampleRange, sampleTag } from '../annotate/samples'
+import { COVERED_TIP, SAID_LABEL, saidTip } from '../annotate/saidSamples'
 import { featureOrder, patternSamples } from '../annotate/grouping'
 import {
   afterDimSeries, annotateDataZoom, annotateLayer, bracketContentBottom, bracketGeometry, buildAnnotateSubOption, laneGeometry,
@@ -568,20 +569,34 @@ function sampleEmphasis(id: string): 0 | 1 | 2 {
   if (hl.under.samples.has(id)) return 0
   return id === ann.currentSampleId ? 1 : 0
 }
+const markOf = (r: { mark: '✓' | '✗'; match: { state: string; offset: number | null } } | undefined) => {
+  const off = r?.match.offset
+  return r ? { sign: r.mark, tip: `${r.match.state}${off != null ? ` · buy ${off >= 0 ? '+' : ''}${off}` : ''}` } : null
+}
+// 对话样本(他在对话里对整天下的判断,只读;annotate/saidSamples.ts):这张图上当前 pattern 的,和被它们盖掉的页面样本。
+// 不看这只股票有没有标注:他可能只在对话里说过、页面上一样没标
+const annSaid = computed(() => cmp.said)
+const annCovered = computed(() => cmp.covered)
 const annBracket = computed(() => {
   const chart = annChart.value
   const reads = compareReady.value ? cmp.sampleReads : null
   const items: BracketItem[] = (chart?.samples ?? []).map(smp => {
-    const r = reads?.get(smp.id)
-    const off = r?.match.offset
+    const covered = annCovered.value.has(smp.id)
     return {
       id: smp.id, ...sampleRange(smp, chart!), pos: smp.judgment === 'pos', letter: annLetters.value.get(smp.id) ?? null,
-      faded: smp.pattern !== ann.currentPattern,
+      faded: smp.pattern !== ann.currentPattern || covered,
       emphasis: sampleEmphasis(smp.id),
-      // compare:▲ 字母后的 ✓ / ✗(app 与这个样本的判断一致与否),matched / unmatched 与买点差几根在悬停
-      mark: r ? { sign: r.mark, tip: `${r.match.state}${off != null ? ` · buy ${off >= 0 ? '+' : ''}${off}` : ''}` } : null,
+      // compare:▲ 字母后的 ✓ / ✗(app 与这个样本的判断一致与否),matched / unmatched 与买点差几根在悬停;
+      // 被对话样本盖掉的不挂(不再算它)
+      mark: covered ? null : markOf(reads?.get(smp.id)),
+      tip: covered ? COVERED_TIP : null,
     }
   })
+  for (const s of annSaid.value) {
+    items.push({ id: s.id, start: s.date, end: s.date, pos: s.judgment === 'pos', letter: SAID_LABEL, faded: false,
+                 emphasis: 0, mark: compareReady.value ? markOf(cmp.saidReads.get(s.id)) : null, said: true,
+                 tip: saidTip(s) })
+  }
   const { rows, placed } = packBrackets(items, annDates.value)
   // compare 下这是用户区的最后一行 user(行高放大,接在特征轨下面),隔着两区的分界线与下面 app 的 hits 对照
   if (compareReady.value) {
@@ -591,11 +606,15 @@ const annBracket = computed(() => {
   }
   return { geom: bracketGeometry(rows, BRACKET_ROW_H), placed }
 })
-const annSampleMarks = computed<SampleMark[]>(() => (annChart.value?.samples ?? []).map(smp => ({
-  id: smp.id, date: smp.date, pos: smp.judgment === 'pos',
-  selected: cmpHighlight.value ? isFocus(cmpHighlight.value, 'sample', smp.id) : smp.id === ann.selectedSampleId,
-  faded: smp.pattern !== ann.currentPattern, letter: annLetters.value.get(smp.id) ?? null,
-})))
+const annSampleMarks = computed<SampleMark[]>(() => [
+  ...(annChart.value?.samples ?? []).map(smp => ({
+    id: smp.id, date: smp.date, pos: smp.judgment === 'pos',
+    selected: cmpHighlight.value ? isFocus(cmpHighlight.value, 'sample', smp.id) : smp.id === ann.selectedSampleId,
+    faded: smp.pattern !== ann.currentPattern || annCovered.value.has(smp.id), letter: annLetters.value.get(smp.id) ?? null,
+  })),
+  ...annSaid.value.map(s => ({ id: s.id, date: s.date, pos: s.judgment === 'pos', selected: false, faded: false,
+                               letter: SAID_LABEL, said: true })),
+])
 const annGeom = computed(() => (compareReady.value
   ? { geom: cmpUserLanes.value.geom, height: cmpGeom.value?.height ?? cmpUserLanes.value.height }
   : laneGeometry(annLanes.value, annBracket.value.geom.top + annBracket.value.geom.h)))
@@ -1194,6 +1213,7 @@ function sampleAtMain(x: number, y: number): string | null {
   const dates = annDates.value
   const marks = annSampleMarks.value
   for (let k = marks.length - 1; k >= 0; k--) {
+    if (marks[k].said) continue           // 对话样本只读:点不中
     const i = dates.indexOf(marks[k].date)
     if (i < 0) continue
     const [px, py] = chartMain.convertToPixel({ xAxisIndex: 0, yAxisIndex: 0 }, [i, bars.value[i].l]) as number[]
@@ -1403,7 +1423,9 @@ const annGestures = createAnnotateGestures({
   tool: () => ann.tool,
   toolDone: () => { ann.tool = null },
   dates: () => annDates.value, lanes: () => annLanes.value, geom: () => annGeom.value.geom,
-  bracket: () => annBracket.value, marks: () => annMarks.value,
+  // 对话样本只读:bracket 轨上点不中、不变手形
+  bracket: () => ({ ...annBracket.value, placed: annBracket.value.placed.filter(p => !p.item.said) }),
+  marks: () => annMarks.value,
   zoom: () => readZoomOverride(),
   sampleAt: sampleAtMain,
   limitOf: (boxId) => {
@@ -1785,7 +1807,8 @@ watch([() => view.selPath, currentDay, symbol] as const, ([path, day, sym], [pre
 
 // annotate:框、词表、选中、拖动中的样子变了 → 只重画标注的两层;compare 下轨序、✓ / ✗ 变了也一样
 watch(() => [ann.view, ann.selectedBoxId, ann.selectedSampleId, ann.currentSampleId, ann.currentPattern,
-             draft.value, preview.value, cmpLayout.value, cmp.sampleReads, cmp.boxReads], () => renderAnnotateLayers())
+             draft.value, preview.value, cmpLayout.value, cmp.sampleReads, cmp.boxReads, cmp.said, cmp.saidReads],
+      () => renderAnnotateLayers())
 // compare:反馈带(反馈的增删改、后端给的状态、选中的那条)变了 → 只重画标注层(含主视图那张副图)
 // (按画出来的样子比:别的标注改动已由上面那条 watch 重画;悬停文字悬停时现算,不必为理由、node 改动重画)
 watch(() => cmpFeedbackMarks.value.map(m => [m.id, m.start, m.end, m.lane, m.nodes.join(','), m.tone, m.selected].join(':')).join('|'),

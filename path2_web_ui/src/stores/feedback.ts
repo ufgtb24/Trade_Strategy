@@ -101,6 +101,7 @@ import { useAtomPeekStore } from './atomPeek'
 import type { FeedbackReference } from '../annotate/model'
 import type { CutCheck, HitDict } from '../types'
 import { useAnnotationStore } from './annotation'
+import { coveredIds, saidOn } from '../annotate/saidSamples'
 import { useLineDraft } from './lineDraft'
 import { useViewStore } from './view'
 import { biJoin, type Bi } from '../i18n/tipText'
@@ -497,11 +498,16 @@ export const useFeedbackStore = defineStore('feedback', () => {
     return (c?.feedback ?? []).filter(f => isOwnFeedback(f) && f.pattern === ann.currentPattern)
       .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : a.end < b.end ? -1 : a.end > b.end ? 1 : a.id < b.id ? -1 : 1))
   })
-  /** 这张图上当前 pattern 的用户正样本日:一条反馈收进来的 hit 按「不算」扣掉(同后端判颜色)。 */
+  /** 这张图上当前 pattern 的用户正样本日:一条反馈收进来的 hit 按「不算」扣掉(同后端判颜色)。他在对话里对整天
+   *  下的正判断同样算,被对话里更晚的判断盖掉的页面样本不算(annotate/saidSamples.ts,同后端 ledger.merge_samples;
+   *  对话样本由 stores/appLink.ts 登记进 view)。 */
   const chartPosDays = computed(() => {
     const sym = view.symbol
     const c = sym && ann.state ? chartOf(ann.state, sym) : null
-    return (c?.samples ?? []).filter(s => s.pattern === ann.currentPattern && s.judgment === 'pos').map(s => s.date)
+    const said = saidOn(view.saidSamples, sym, ann.currentPattern)
+    const covered = coveredIds(said)
+    const page = (c?.samples ?? []).filter(s => s.pattern === ann.currentPattern && s.judgment === 'pos' && !covered.has(s.id))
+    return [...new Set([...page.map(s => s.date), ...said.filter(s => s.judgment === 'pos').map(s => s.date)])]
   })
   /** 这张图上当前 pattern 的切法记录:一条反馈收进来的 hit 认同一次形状时并上基准 node 上的切法(同后端判颜色)。 */
   const chartCuts = computed(() => {

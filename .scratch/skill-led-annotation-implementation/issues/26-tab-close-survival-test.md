@@ -1,7 +1,8 @@
 # 关掉终端标签页，修的运行还活着吗（SL-V6 实测，人来做）
 
 Status: ready-for-human
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 ufgtb24 @ worktree impl/26-tab-close-survival-test
 Blocked by: 17
 
 ## Purpose

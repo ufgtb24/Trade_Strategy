@@ -14,15 +14,17 @@ path2_web/annotation/ledger.py(模块说明写了每一块存什么),这里只�
   他说的(user:只管一处的值、待办;都要带他的原话)
     say <种类> <对象…> --value V --quote Q [--at T] [--charts C] [--scope S] [--other] [--feature 特征]…
         [--transcript 对话记录…] [--question 题号]
-                                             记一处的值。days 要给依据(规则一,path2_web/annotation/ledger.py 模块说明):
-                                             --transcript 他说这句话的对话记录(.jsonl,可给几个:在他自己打的字里逐字找
-                                             含原话的那条消息,要点到这几天);他是在会话里答一道逐天题的,再加 --question
-                                             那道题(问的就是这一天,消息就不必写日子);对不上就拒写,只能记成 skill 判的
-                                             (judge)。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
+                                             记一处的值。days、sample 要给依据(规则一,path2_web/annotation/ledger.py 模块
+                                             说明):--transcript 他说这句话的对话记录(.jsonl,可给几个:在他自己打的字里
+                                             逐字找含原话的那条消息,要点到这几天);他是在会话里答一道题的,再加 --question
+                                             那道题(days:问的就是这一天的逐天题;sample:贴着这只股票这一天的该不该买题
+                                             或粒度题;消息就不必写日子);对不上就拒写(days 只能记成 skill 判的 judge)。--feature:你判的这句话挂在哪个特征下(名字或编号,可给
                                              几次;只在他的话里没有特征名、你判了挂哪时给,references/
                                              sentence-landing.md「挂哪个特征」;不给就沿用这一处原来挂的)。种类:days <反馈编号> <日期>…(几天同一个值,一次记)/ cut <股票>
                                              <node> <日期> / segment <反馈编号>[/<行号>] / counts <反馈编号> / escalation
-                                             <反馈编号>…(每条反馈一个答法,几条一起答一次记) / answer <题号>。--at 是他说这句话的时刻(UTC 到秒,缺省现在;开轮补记
+                                             <反馈编号>…(每条反馈一个答法,几条一起答一次记) / answer <题号> / sample <股票> <日期>…(他对
+                                             整天下的判断:--value pos 这天就该买 / neg 这天整个不该买,几天同一个值一次
+                                             记;页面上这天已有一样的样本的不另记,不一样的这句更晚就盖掉它)。--at 是他说这句话的时刻(UTC 到秒,缺省现在;开轮补记
                                              以前说的,给他说的时刻)。打印盖掉了什么:账本里原来的值,页面上同一处的作答
                                              (或页面上的更晚、仍以页面为准)
     unsay <种类> <对象…>                      拿掉一处的值(他说记错了、改回去)
@@ -83,8 +85,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="打印成 JSON")
 
     p = sub.add_parser("say", help="记他说的一处的值")
-    p.add_argument("kind", help="days / cut / segment / counts / escalation / answer")
-    p.add_argument("target", nargs="+", help="对象;days 写 <反馈编号> <日期>…;escalation 写 <反馈编号>…")
+    p.add_argument("kind", help="days / cut / segment / counts / escalation / answer / sample")
+    p.add_argument("target", nargs="+", help="对象;days 写 <反馈编号> <日期>…;escalation 写 <反馈编号>…;"
+                                             "sample 写 <股票> <日期>…")
     p.add_argument("--value", required=True)
     p.add_argument("--quote", required=True, help="他的原话")
     p.add_argument("--at", help="他说这句话的时刻,UTC 到秒 YYYY-MM-DDTHH:MM:SSZ(缺省现在)")
@@ -93,8 +96,9 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--other", action="store_true", help="answer 答 no 时:不是题里说的毛病、是别的")
     p.add_argument("--feature", action="append", default=[], help="你判的这句话挂在哪个特征下(名字或编号,可给几次)")
     p.add_argument("--transcript", action="append", default=[],
-                   help="days 的依据:他说这句话的对话记录(.jsonl,可给几次;在他打的字里找含原话的消息,没给 --question 时要点到这几天)")
-    p.add_argument("--question", help="days 的依据:他在会话里答的那道逐天题(题号 q-…,问的就是这一天;另给 --transcript)")
+                   help="days、sample 的依据:他说这句话的对话记录(.jsonl,可给几次;在他打的字里找含原话的消息,没给 --question 时要点到这几天)")
+    p.add_argument("--question", help="days、sample 的依据:他在会话里答的那道题(题号 q-…;days 是问这一天的逐天题,sample 是"
+                                      "贴着这只股票这一天的该不该买题或粒度题;另给 --transcript)")
     p = sub.add_parser("unsay", help="拿掉一处的值")
     p.add_argument("kind")
     p.add_argument("target", nargs="+")
@@ -218,8 +222,8 @@ def _question_types(cfg, a) -> dict:
 
 
 def _day_evidence(cfg, a):
-    """say days 的依据(规则一):--transcript 里他自己打的全部消息(原话要逐字落在其中一条里;库函数核),加上 --question
-    给的那道题(他在会话里答的逐天题,轮次目录里还摆着的);没给 --transcript 时消息为空(库函数拒写并说明)。"""
+    """say days、sample 的依据(规则一):--transcript 里他自己打的全部消息(原话要逐字落在其中一条里;库函数核),加上
+    --question 给的那道题(他在会话里答的题,轮次目录里还摆着的);没给 --transcript 时消息为空(库函数拒写并说明)。"""
     from path2_web.annotation import ledger as L
     from path2_web.annotation import verbatim
     msgs = tuple(text for t in (a.transcript or ()) for _loc, text in verbatim.texts(Path(t), verbatim.WORDS))
@@ -235,9 +239,10 @@ def _day_evidence(cfg, a):
     return L.DayEvidence(question=question, messages=msgs)
 
 
-def _show(L, led, page) -> str:
+def _show(L, led, page, said=None) -> str:
     """show 的打印:账本现在的每一样,一行一样;他说的每一处和页面上的作答取晚的(L 是账本模块,led 是读出的账本,
-    page 是页面上各处的值)。"""
+    page 是页面上各处的值;said 是现在作数的对话样本 {一处的键: 那一条}(L.said_samples),对整天的判断照它注明
+    盖掉了页面上哪几张、或页面上的不比它早、现在以页面为准)。"""
     out = []
     if led.legacy:
         conv = led.conversion
@@ -257,8 +262,13 @@ def _show(L, led, page) -> str:
         out.append(f"原因标签 {f}: {t}" + ("" if f in shown else "(他现在没说着不再作数,读的时候不作数)"))
     for key, v in values.items():
         extra = "".join(f" {k}={x}" for k, x in v.extra)
+        note = ""
+        if key.startswith("sample ") and said is not None:
+            s = said.get(key)
+            note = ("(页面上同一天有不比它早的样本,现在以页面为准)" if s is None else
+                    f"(盖掉了页面上同一天的样本 {'、'.join(s['covers'])})" if s["covers"] else "")
         out.append(f"他说的 {key} = {v.value}{extra}({'页面上' if v.source == 'page' else '对话里'} {v.at})"
-                   + (f"「{v.quote}」" if v.quote else ""))
+                   + (f"「{v.quote}」" if v.quote else "") + note)
     for t in us.get("todos") or []:
         links = "".join(f" {k}={'、'.join(t[k]) if k == 'feedback' else t[k]}"
                         for k in ("question", "feedback", "single_task") if t.get(k))
@@ -291,17 +301,19 @@ def run(a, cfg: dict | None = None) -> str:
         if a.cmd == "convert":
             return _convert(led, a.json)
         try:
-            page = L.page_values(_read(_cfg(a, cfg), a), a.pattern)
+            read = _read(_cfg(a, cfg), a)
+            page = L.page_values(read, a.pattern)
         except (OSError, ValueError) as e:
-            page = {}
+            read, page = None, {}
             print(f"(标注读不出,只按账本:{e})")
-        return _show(L, led, page)
+        said = {s["id"]: s for s in L.said_samples(led.session, read, a.pattern)}
+        return _show(L, led, page, said)
     if a.cmd == "snapshot":
         _round(a, a.round)
         return L.write_round_snapshot(a.round, path, save_before=a.save_before, **kw)
     if a.cmd in ("say", "unsay"):
-        if a.kind == "days" and len(a.target) > 2:
-            places = [L.place_key("days", a.target[0], d) for d in a.target[1:]]
+        if a.kind in ("days", "sample") and len(a.target) > 2:
+            places = [L.place_key(a.kind, a.target[0], d) for d in a.target[1:]]
         elif a.kind == "escalation" and len(a.target) > 1:
             places = [L.place_key("escalation", f) for f in a.target]
         else:
@@ -316,9 +328,10 @@ def run(a, cfg: dict | None = None) -> str:
         if a.feature:
             from path2_web.annotation.ledger_legacy import find_feature
             fids = list(dict.fromkeys(find_feature(x, read["state"]["features"])["id"] for x in a.feature))
-        evidence = _day_evidence(c, a) if a.kind == "days" else None
+        evidence = _day_evidence(c, a) if a.kind in ("days", "sample") else None
+        page = {**L.page_values(read, a.pattern), **(L.page_sample_values(read, a.pattern) if a.kind == "sample" else {})}
         return L.say(path, places, a.value, a.quote, at=a.at, extra={k: v for k, v in extra.items() if v is not None},
-                     page=L.page_values(read, a.pattern), question_types=qt, features=fids, evidence=evidence, **kw)
+                     page=page, question_types=qt, features=fids, evidence=evidence, **kw)
     if a.cmd == "todo":
         if a.todo_cmd == "add":
             return L.add_todo(path, a.what, a.quote, a.when, at=a.at, question=a.question, feedback=a.feedback,

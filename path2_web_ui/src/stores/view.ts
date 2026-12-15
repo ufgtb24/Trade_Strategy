@@ -172,7 +172,7 @@ import { computed, ref, shallowRef, watch, type ComputedRef } from 'vue'
 import type {
   MultiScanResultFile, StockResult, PerPatternResult,
   HitDict, EventDict, Tier, Diagnostics, Level, SerializedPattern, Analysis, ScanMeta,
-  TimeScopeResponse, PairScopeResponse, WorkingCopySlot, ViewWindow, FeedbackVerdict,
+  TimeScopeResponse, PairScopeResponse, WorkingCopySlot, ViewWindow, FeedbackVerdict, SaidSample,
 } from '../types'
 import { deriveNodeColors } from '../render/colors'
 import {
@@ -915,6 +915,8 @@ export const useViewStore = defineStore('view', () => {
     posDays?: () => readonly string[]
     /** 这张图上当前 pattern 的切法记录(一条反馈收进来的 hit 认同一次形状时并上基准 node 上的切法,同后端判颜色) */
     cuts?: () => readonly AnnCut[]
+    /** 当前 pattern 的对话样本(他在对话里对整天下的判断,/mappings 的 said_samples;annotate/saidSamples.ts) */
+    saidSamples?: () => readonly SaidSample[]
     onAnchor?: (s: Sel) => void
     /** 样本的成员框(图上「选中样本时成员框照常、其余框画淡」用) */
     memberBoxes?: (sampleId: string) => readonly string[]
@@ -927,6 +929,8 @@ export const useViewStore = defineStore('view', () => {
   function setSelSources(part: SelSources): void { selSources.value = { ...selSources.value, ...part } }
   /** 当前 pattern 的 app 在 mapping 里声明的基准 node(stores/appLink.ts 登记;没登记或没有能用的 mapping 为 null) */
   const referenceNode = computed<string | null>(() => selSources.value.referenceNode?.() ?? null)
+  /** 当前 pattern 的对话样本(stores/appLink.ts 登记;没有能用的 mapping 为空) */
+  const saidSamples = computed<readonly SaidSample[]>(() => selSources.value.saidSamples?.() ?? [])
 
   const selPath = shallowRef<SelPath>([])
   /** 每走一步(← / →、↑ / ↓)加一:反馈面板据此判断要不要关(stores/feedback.ts) */
@@ -1473,7 +1477,7 @@ export const useViewStore = defineStore('view', () => {
     focusMark, clickBuyDay, clickHitCell, clickFamilyLine, clickFeedback, setPath, setSelSources,
     stepPos, stepStack, stepUp, setCurrentDay, setBarDates,
     currentDay, barDates, selPath, selLast, selInfo, selHits, selDayHitIds, world, moveSeq,
-    isEventDrawn, buyDaysOfHit, feedbackHitIdsOf, referenceNode,
+    isEventDrawn, buyDaysOfHit, feedbackHitIdsOf, referenceNode, saidSamples,
     setLevel, hoverEvent,
     setShiftSelectedEvents, clearShiftSelection, clearDetailCard, triggerTimeQuery, triggerPairQuery,
     // v2 event-debug(2026-07-15)

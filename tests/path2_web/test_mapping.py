@@ -115,7 +115,7 @@ def test_route_rereads_files_each_request(tmp_path, files):
     assert c.get("/mappings").json() == [
         {"app": "bo_only", "pattern": "p", "reference": "bo", "features": {"w-pc-1": "bo"}, "notes": {},
          "problem": None, "problem_bi": None, "session": None, "session_problem": None, "session_problem_bi": None,
-         "verdicts": {}}]
+         "verdicts": {}, "said_samples": []}]
     # 用户说的逐天判断按账本现在的值带出(旧格式、新格式一样);会话段原样带出
     files("bo_only", "pattern: p\nreference: bo\nfeatures: {w-pc-1: bo}\nsession:\n"
                      "  verdicts:\n    f-pc-1: {cleared: [2025-05-08]}\n")

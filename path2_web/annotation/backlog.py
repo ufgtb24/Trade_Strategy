@@ -16,7 +16,8 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 (账本 counts <反馈> 现在的值是 no)的不算。取这一轮定格时的标注(此后他改的归下一轮)。
 
 「还在买」= 用现在的 app 重跑,这条反馈的状态是朱红(match.feedback_status 为 matched、没挂「定义改过」,match.is_red);
-逐天判断只用他说的(ledger.user_verdicts,页面与对话取晚的),正样本日与切法记录同页面。
+逐天判断只用他说的(ledger.user_verdicts,页面与对话取晚的),正样本日与切法记录同页面;正样本日也算他在对话里对整天
+下的正判断(ledger.merge_samples:定格时的账本与定格时的标注,同一天和页面样本取晚的)。
 
 题对到哪一处
 ------------
@@ -47,7 +48,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 4. 连着两轮改了还在买(ESCALATE_AFTER,D8)的反馈,要有一道牵涉它的 escalation 题:还摆着没答,或是这一轮摆的。连着
    几轮从这一轮往前数,只数摆了上一道牵涉它的 escalation 题之后定格的轮;每一轮要「这一轮改了它、改完还在买」;
    只做一件事的一轮里没改它的跳过(不算、也不断开,D31);别的没改它的一轮断开。
-5. 这一轮的改动挡掉了他的正样本(定格时的正样本,改之前的买点里 matched、现在 unmatched)的,要有一道贴着那张样本
+5. 这一轮的改动挡掉了他的正样本(定格时的正样本,含他在对话里对整天下的正判断;改之前的买点里 matched、现在 unmatched)的,要有一道贴着那张样本
    那天的 collision 题(还摆着,或这一轮摆的)。挡掉它的是会话定的数值上限还是别的新条件,都成题(§4.7、SKILL.md
    「新条件挡掉他的正样本，成一道题」)。
 6. 没答的题牵涉的那一处这一轮不改:还摆着没答的题(逐天题除外,hold_exempt)牵涉的反馈,账本里引它的条件或读法在
@@ -415,8 +416,10 @@ def gather(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=Non
     before = _ledger_at(L.before_path(R)) if current is None else ledger
     now_read = read_annotations(cfg)
     values = L.now(ledger.session, L.page_values(now_read, pattern))
-    state = read_annotations(cfg, as_of=rnd["snapshot"]["seen"])["state"]
+    frozen = read_annotations(cfg, as_of=rnd["snapshot"]["seen"])
+    state = frozen["state"]
     samples, fbs = revision._pattern_objects(state, pattern)
+    samples = L.merge_samples(samples, (before or ledger).session, frozen, pattern)   # 对话里的整天判断同样算
     feedback = {i: fb for i, fb in fbs.items() if store.own_feedback(fb)
                 and getattr(values.get(f"counts {i}"), "value", None) != "no"}
     old_buys = _buys_of(rnd)

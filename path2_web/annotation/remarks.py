@@ -165,7 +165,7 @@ class Mark:
 class Facts:
     """判法要的东西(facts() 从标注、账本、轮次目录读出;测试可直接造)。
     - feedback:这个 pattern 他的反馈 {编号: 反馈(带 symbol)}(store.own_feedback:picked 与答「不是」的作答);
-    - samples:这个 pattern 的样本 {编号: 样本(带 symbol)};blind:盲看标记 [反馈(带 symbol)];
+    - samples:这个 pattern 的样本 {编号: 样本(带 symbol)},并上他在对话里对整天下的判断(ledger.merge_samples);blind:盲看标记 [反馈(带 symbol)];
     - questions:这个 pattern 的题 {题号: 题}(还摆着的、答了的、已结束的都在);answers:{题号: questions.Answer};
     - said_days:他说过的逐天 {(反馈编号, 日期): upheld / cleared}(账本里他说的与页面上的取晚的);
     - conditions、readings:账本 by_session 里的条件与读法;
@@ -410,6 +410,7 @@ def facts(read_result: Mapping, ledger, rounds_dir: Path, pattern: str, node_nam
     qr = Q.read(rounds_dir, pattern)
     every = list(qr.questions) + [q for q, _e in qr.ended]
     ans = {qid: a for (pat, qid), a in Q.answers(read_result, every).items() if pat == pattern}
+    samples = L.merge_samples(samples, ledger.session, read_result, pattern)   # 他在对话里对整天下的判断同样算
     values = L.now(ledger.session, L.page_values(read_result, pattern))
     said = {(fid, d): v for fid, vs in L.user_verdicts(values).items() for v in DAY_VALUES for d in vs[v]}
     bs = ledger.by_session
@@ -565,20 +566,23 @@ def extra_steps(d: Mapping, f: Facts, *, recorded: bool = False) -> list[str]:
 
 
 def day_conflicts(d: Mapping, f: Facts) -> list[str]:
-    """新读法和他自己标过的日子对不上(模块说明「问」第一种):days 里每一天对他放的样本、他答的「该不该买」、盲看
-    标记、他标的反馈那段、他说过的这天还算 / 不算。"""
+    """新读法和他自己标过的日子对不上(模块说明「问」第一种):days 里每一天对他的样本(页面上放的,和对话里对整天下的
+    判断)、他答的「该不该买」、盲看标记、他标的反馈那段、他说过的这天还算 / 不算。"""
+    from path2_web.annotation import ledger as L
     out = []
     buys = {(q["symbol"], q["date"]): f.answers[qid].value for qid, q in f.questions.items()
             if q.get("type") == "buy" and qid in f.answers and f.answers[qid].value in ("yes", "no")}
     for x in d.get("days") or ():
         sym, day, value, fid = x["symbol"], x["date"], x["value"], x.get("feedback")
         at = f"{sym} {day}"
-        judged = {s["judgment"] for s in f.samples.values() if s["symbol"] == sym and s["date"] == day}
+        judged = {s["judgment"]: "在对话里说过这天" + ("就该买" if s["judgment"] == "pos" else "整个不该买")
+                  if L.is_said(s["id"]) else f"在这天放了{'正' if s['judgment'] == 'pos' else '负'}样本"
+                  for s in f.samples.values() if s["symbol"] == sym and s["date"] == day}
         marks = {b.get("answer") for b in f.blind if b["symbol"] == sym and b["start"] <= day <= b["end"]}
         said = f.said_days.get((fid, day)) if fid else None
         if value == UPHELD:
             if "pos" in judged:
-                out.append(f"{at}：读成不该买，他在这天放了正样本")
+                out.append(f"{at}：读成不该买，他{judged['pos']}")
             if buys.get((sym, day)) == "yes":
                 out.append(f"{at}：读成不该买，他答过这天该买")
             if "pos" in marks:
@@ -596,7 +600,7 @@ def day_conflicts(d: Mapping, f: Facts) -> list[str]:
                 out.append(f"{at}：读成不带毛病，这天落在他标的反馈 {i} 那段里")
         if not fid:
             if "neg" in judged:
-                out.append(f"{at}：读成可以买，他在这天放了负样本")
+                out.append(f"{at}：读成可以买，他{judged['neg']}")
             if buys.get((sym, day)) == "no":
                 out.append(f"{at}：读成可以买，他答过这天不该买")
             if "neg" in marks:

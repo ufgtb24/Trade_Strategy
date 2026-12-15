@@ -77,7 +77,9 @@ export const useAppLinkStore = defineStore('appLink', () => {
   // 会话段里的 verdicts,legacyVerdicts)登记进 view:一条反馈收进来的 hit(view 的选中模型)按这两样认,
   // 新建整族反馈存的基准 event 起止(stores/feedback.ts)按基准 node 认;view、反馈 store 不反过来 import 本 store
   view.setSelSources({ referenceNode: () => mapping.value?.reference ?? null,
-                       verdicts: () => mapping.value?.verdicts ?? legacyVerdicts(mapping.value) })
+                       verdicts: () => mapping.value?.verdicts ?? legacyVerdicts(mapping.value),
+                       // 他在对话里对整天下的判断(反馈收进来的 hit 扣正样本日时同页面样本算,stores/feedback.ts)
+                       saidSamples: () => mapping.value?.said_samples ?? [] })
   // 读到的 mapping 登记给提示列表:排「这个 pattern 用到没有」时 mapping 写了的特征也算用到
   useHintPoolStore().setMappingSource(() => mappings.value)
 

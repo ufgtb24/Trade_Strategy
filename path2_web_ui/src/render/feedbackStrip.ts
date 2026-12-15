@@ -135,7 +135,8 @@ export function feedbackLabelText(nodes: readonly string[], widthPx: number): st
   return feedbackLabelFits(short, widthPx) ? short : ''
 }
 
-const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+/** 悬停框里的字转义(悬停框按 HTML 画;对话样本的悬停 annotate/saidSamples.ts 也用它)。 */
+export const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
 
 /** 悬停里一组日子写多少:最多写 DAYS_SHOWN 个,再多的写成「+n」。 */
 export const DAYS_SHOWN = 4
