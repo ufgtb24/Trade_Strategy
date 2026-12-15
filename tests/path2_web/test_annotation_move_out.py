@@ -418,7 +418,7 @@ def test_the_command_moves_reports_and_turns_a_second_time_into_a_question(env):
     R2, _ = _freeze(env, "2026-12-14-2")
     code, out = _cli(env, R2, "--step", "第 4 步", "--feedback", "f-pc-1", "--reason", "又判错了", "--error", "报错")
     assert code == 1 and out.startswith("没挪（第二次）：") and "--type deferral" in out and "记下这一次的毛病" in out
-    assert f"--symbol AAA --date {DAY}" in out and f"--round {R2.stem}" in out
+    assert f"--symbol AAA --date {DAY}" in out and f"--round {R2.stem}" in out and "--hold" in out   # 先写成稿、核过再摆
     code, out = _cli(env, R2, "--step", "第 4 步", "--whole-round", "--reason", "跑崩", "--error", "报错")
     assert code == 1 and "--say" in out
     code, out = _cli(env, R2, "--step", "第 4 步", "--chart", "AAA", DAY, "--say", "一句", "--reason", "x",

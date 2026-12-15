@@ -68,13 +68,14 @@ def _pin(a) -> dict:
 
 
 def _deferral_command(R: Path, chart) -> str:
-    """第二次时给会话的摆题命令:贴着那一处的图;题面由会话用业务话写。"""
+    """第二次时给会话的摆题命令:贴着那一处的图;题面由会话用业务话写。先写成稿(--hold),照 references/agents.md 核过
+    事实再 --from 摆(会话写的选择题都要过事实核对)。"""
     words = ["uv", "run", "python", QUESTIONS, "place", R.parent.name, "--type", "deferral", "--topic", "<关于哪件事>",
              "--text", "<这一处是什么、工具在这里做不了什么、请你定怎么办>", "--option", "<推荐的做法>",
              "--option", "<另一种做法>", "--recommendation", "a"]
     if chart is not None:
         words += ["--symbol", chart[0], "--date", chart[1]]
-    words += ["--round", R.stem]
+    words += ["--round", R.stem, "--hold", "<稿>"]
     return shlex.join(words)
 
 

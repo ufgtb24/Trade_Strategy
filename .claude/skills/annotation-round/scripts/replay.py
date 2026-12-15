@@ -142,7 +142,7 @@ TOOL_DIRS = (SKILL_REL + "/", "path2_web/", "path2/", "path2_apps/")
 BATCH_RE = re.compile(r"^(?P<machine>[A-Za-z0-9_]+)-(?P<ts>\d{8}T\d{6}\.\d{3}Z)-(?P<seq>\d+)\.json$")
 DATED_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})")
 DURATION_RE = re.compile(r"\bin \d+(?:\.\d+)?s\b")
-HOLLOW_HEADS = ("读不出", "定格没做成", "usage:", "app 跑崩了")
+HOLLOW_HEADS = ("读不出", "定格没做成", "usage:", "app 跑崩了", "算不出")
 STEP_TIMEOUT = 1800
 
 # (键, 说明):报告里的步骤顺序;各步怎么跑在 _run_round
@@ -226,7 +226,7 @@ def normalize(text: str, subs: list[tuple[str, str]], today: str) -> str:
 
 
 def is_hollow(rc: Optional[int], text: str) -> bool:
-    """这一步没走到实质内容:异常栈、用法错、拒绝(读不出 / 定格没做成 / app 跑崩了),或退出码不是 0、1。"""
+    """这一步没走到实质内容:异常栈、用法错、拒绝(读不出 / 定格没做成 / app 跑崩了 / 算不出),或退出码不是 0、1。"""
     if rc is None:
         return True
     if rc not in (0, 1) or "Traceback (most recent call last)" in text:
