@@ -1,8 +1,9 @@
 # 显示设置弹层取代深色副图控件条
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: 03
+Claimed: 2026-12-16 parallel-tickets ticket-05 @ worktree impl/05-display-popover-replaces-dark-bar
 
 本文件中所有项目内路径均相对 repo root。
 
