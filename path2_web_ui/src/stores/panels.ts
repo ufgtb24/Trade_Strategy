@@ -5,6 +5,8 @@
 // - 左右栏的收起与拖宽(几何见 components/columnLayout.ts):左栏、标注侧栏的收起;左栏、标注侧栏、诊断侧栏
 //   各一份拖出的宽度(null = 没拖过:左栏按内容全开,右栏用各自的默认宽度)。换股、切档都保持,刷新后记得。
 //   诊断侧栏的显隐仍是上面的 sidebar(图上方的 Sidebar 按钮),不另加收起。
+// - 扫描的参数抽屉(Working Copy)开没开(paramsDrawer):开关在页头扫描块的 ParamsChip 与 Shift+P,抽屉画在图区
+//   (ChartArea.vue);不记,刷新后关着。
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 
@@ -76,6 +78,7 @@ export const usePanelsStore = defineStore('panels', () => {
   const leftWidth = ref<number | null>(init.leftWidth)
   const annWidth = ref<number | null>(init.annWidth)
   const detailWidth = ref<number | null>(init.detailWidth)
+  const paramsDrawer = ref(false)
 
   function persist() {
     try {
@@ -107,6 +110,6 @@ export const usePanelsStore = defineStore('panels', () => {
 
   return {
     showTopology, showSidebar, showSlider, subHeightOffset, toggle, setSubHeightOffset,
-    leftCollapsed, annCollapsed, leftWidth, annWidth, detailWidth,
+    leftCollapsed, annCollapsed, leftWidth, annWidth, detailWidth, paramsDrawer,
   }
 })

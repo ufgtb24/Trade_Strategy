@@ -1,6 +1,5 @@
 <!-- 参数模式 chip(两态):灰=浏览(snapshot)/绿=探索(Working Copy 现算)+ 白点(WC≠snapshot)
      + 内嵌圆形抽屉 toggle 按钮(任何态可点,P3;开/关随抽屉状态填充蓝/白,与模式解耦)+ yaml 漂移 ⚠。
-     spec: docs/research/params-editor-followup-decisions.md D1/D2/D3/P3
      chip 文本点击=A/B 开关(视图轴唯一入口):有 WC 双向 toggle,无 WC 无反应(先在抽屉 Write Copy 立副本,再点 chip 切换)。
      无 snapshot 的 scan(legacy)已淘汰(D3):chip 整体不渲染。-->
 <template>
@@ -110,7 +109,6 @@ watch([scanFile, activePatternId], async () => {
 .drawer-btn.open:hover { background: #1d4ed8; }
 .dirty { margin-left: 4px; color: #dc2626; }
 .mode-explore .dirty { color: #ffffff; }  /* 红点在饱和绿上=红绿配,色弱不可见,改白点靠亮度差 */
-.warn { color: #fcd34d; font-size: 16px; font-weight: 700; cursor: help; line-height: 1;
-        text-shadow: 0 0 2px rgba(0,0,0,0.6); }  /* yaml 漂移:亮琥珀 ⚠,与 dirty 白点语义/视觉分离 */
-.anchor-missing { color: #94a3b8; font-size: 13px; font-weight: 700; cursor: help; line-height: 1; }  /* 锚文件已删除:灰"?",与 mismatch 琥珀⚠分离 */
+.warn { color: var(--ink); font-size: 16px; font-weight: 700; cursor: help; line-height: 1; }  /* yaml 漂移:⚠(在白底页头上,黑字) */
+.anchor-missing { color: var(--ink); font-size: 13px; font-weight: 700; cursor: help; line-height: 1; }  /* 锚文件已删除:「?」,和 ⚠ 靠字形分开 */
 </style>

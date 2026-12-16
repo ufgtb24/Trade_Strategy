@@ -4,7 +4,7 @@
          内容不重排、不出横向滚动条。收起时 clip 藏起来(只藏不拆:页签、滚动位置、列表位置都留着) -->
     <div v-show="!panels.leftCollapsed" ref="clipEl" class="clip" data-testid="left-clip" :style="clipStyle">
       <div ref="contentEl" class="content" data-testid="left-content" :style="{ minWidth: `${LEFT_FLOOR}px` }">
-        <!-- 前三档:找图清单;scan 档:扫描面板与扫描结果列表。两份切档时只藏不拆,滚动位置与列表位置都留着 -->
+        <!-- 标注块:找图清单;扫描块:扫描面板与扫描结果列表。两份切块时只藏不拆,滚动位置与列表位置都留着 -->
         <FinderList v-show="!scanView" />
         <div v-show="scanView" class="scan-side" data-testid="scan-side">
           <SidebarPatternPanel />
@@ -22,10 +22,10 @@
 
 <script setup lang="ts">
 /**
- * 主视图的左栏,随顶栏 mode 换内容:
- * - annotate / compare / app:找图清单(FinderList),只列用户自己存下的东西和这次 random 抽到的图,
+ * 主视图的左栏,随页头的块页签换内容:
+ * - 标注块(annotate / compare / app 三种看法):找图清单(FinderList),只列用户自己存下的东西和这次 random 抽到的图,
  *   不出现 app 的任何结果(扫描的命中、收益都不在这里);
- * - scan:扫描的 Patterns 面板、扫描面板(扫描 ⚙、打开历史)和扫描结果列表,按法不变。
+ * - 扫描块:扫描的 Patterns 面板、扫描面板(扫描 ⚙、打开历史)和扫描结果列表,按法不变。
  *
  * 收起与拖宽(几何见 columnLayout.ts,状态在 stores/panels.ts,四档、三页共用一份):
  * - 靠图一侧的栏边(ColumnEdge)上有小箭头,点它或按 Shift+L(columnKeys.ts)收起;收起后左栏只剩那条栏边。

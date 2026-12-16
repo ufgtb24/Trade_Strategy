@@ -196,12 +196,13 @@ import { useConfigStore } from './config'
 // shift+click 累积器条目(入口 D · KlineChart.ts::handleShiftClick 消费/写入)。
 // 实例化契约:instance_id/node_id(取代旧的复合身份字段)。
 export type ShiftSelectedEvent = { instance_id: string; node_id: string; source: 'main' | 'sub' }
-/** 图表状态里的模式。顶栏 mode 有四档 annotate / compare / app │ scan,后两档在这里是同一个 app 加两种来源:
+/** 图表状态里的模式。页面分两块(页头的块页签 annotation / scan):标注块里图头 mode 有三种看法 annotate / compare / app;
+ *  扫描块没有看法,在这里是 app 加扫描来源。即:
  *  - annotate:按代码打开的图,只画 K 线、成交量和用户的框与样本,不画任何 app 产物(effectiveAnalysis 恒为 null);
  *  - compare:标注照旧(能接着标),再把当前 pattern 的 app 在这张图上的输出叠上去:event 画在用户框所在的特征轨上,
  *    hit 画在 bracket 轨上(stores/appLink.ts 跑 app、给 mapping);
  *  - app:按 node 分轨画 app 的产物。两种来源(appSource):linked = 当前 pattern 的 app 在这只股票上现算的输出
- *    (顶栏 app 档);scan = 扫描文件里的结果(顶栏 scan 档,即 scanView:加载扫描、从扫描列表选股、点顶栏 scan 时进入)。 */
+ *    (标注块的 app 看法);scan = 扫描文件里的结果(扫描块,即 scanView:加载扫描、从扫描列表选股、点页头 scan 时进入)。 */
 export type ViewMode = 'annotate' | 'compare' | 'app'
 
 /** app 产物从哪来:scan = 扫描结果文件;linked = 当前 pattern 的 app 在这只股票上现算(compare 恒为 linked)。 */
@@ -272,11 +273,11 @@ export const useViewStore = defineStore('view', () => {
   const mode = ref<ViewMode>('annotate')
   const appSource = ref<AppSource>('scan')
   // annotating:用户的框与样本画在图上、可以标注(annotate 与 compare);comparing:compare;
-  // linkedView:app 产物来自当前 pattern 的 app 现算(compare,或从顶栏切到的 app)
+  // linkedView:app 产物来自当前 pattern 的 app 现算(compare,或标注块的 app 看法)
   const annotating = computed(() => mode.value === 'annotate' || mode.value === 'compare')
   const comparing = computed(() => mode.value === 'compare')
   const linkedView = computed(() => mode.value === 'compare' || (mode.value === 'app' && appSource.value === 'linked'))
-  // scanView:顶栏的 scan 档(扫描文件里的结果);noScan:scan 档但没加载扫描,图区空着、写 no_scan
+  // scanView:扫描块(扫描文件里的结果);noScan:扫描块但没加载扫描,图区空着、写 no_scan
   const scanView = computed(() => mode.value === 'app' && appSource.value === 'scan')
   const noScan = computed(() => scanView.value && !scanFile.value)
   const linkedRun = shallowRef<LinkedRun | null>(null)
@@ -285,12 +286,15 @@ export const useViewStore = defineStore('view', () => {
   //   scanListSymbol 扫描列表上次停的那只(scan 档里最后看的那只;加载扫描时是落下的那只,删掉扫描时清空)
   //   preScanSymbol  从前三档进 scan 前开着的那只(没开着为 null;只在 scan 档里有意义)
   //   scanPicked     这次进 scan 以来从扫描列表选过股(点行、PageUp / PageDown;在前三档点行进来的也算)
+  //   preScanMode    进 scan 前是哪种看法(annotate / compare / app):从扫描块点回 annotation 时回到它
+  //                  (stores/appLink.ts 的 enterAnnotationBlock;那种看法这时用不了就落在 annotate)
   // frontTierSymbol:回前三档(annotate / compare / app)时落在哪只
   const scanListSymbol = ref<string | null>(null)
   const preScanSymbol = ref<string | null>(null)
   const scanPicked = ref(false)
+  const preScanMode = ref<ViewMode>('annotate')
   /** 从 scan 档回到前三档时落在哪只:选过扫描列表的行就是现在这只,否则是进 scan 前那只(进 scan 前没开着
-   *  股票时留着现在这只);不在 scan 档就是现在这只。顶栏 compare / app 能不能点也按它判(stores/appLink.ts)。 */
+   *  股票时留着现在这只);不在 scan 档就是现在这只。图头 compare / app 能不能点也按它判(stores/appLink.ts)。 */
   const frontTierSymbol = computed<string | null>(() =>
     !scanView.value || scanPicked.value || preScanSymbol.value === null ? symbol.value : preScanSymbol.value)
   // 前三档打开时图停在哪段(左栏 rally / random 的行、顶栏 random 进来时给);null = 按默认缩放(整只股票)。
@@ -652,10 +656,11 @@ export const useViewStore = defineStore('view', () => {
     effectivePattern.value ? deriveNodeColors(effectivePattern.value.topology, effectivePattern.value.event_styles) : {})
 
   // ── actions ──────────────────────────────────────────────────────
-  /** 从前三档进 scan 档时记下回去落在哪只、这次还没选过行;已在 scan 档就什么都不做。 */
+  /** 从前三档进 scan 档时记下回去落在哪只、回到哪种看法、这次还没选过行;已在 scan 档就什么都不做。 */
   function noteScanEntry() {
     if (scanView.value) return
     preScanSymbol.value = symbol.value
+    preScanMode.value = mode.value
     scanPicked.value = false
   }
   const inScanFile = (f: MultiScanResultFile | null, s: string | null) =>
@@ -745,7 +750,7 @@ export const useViewStore = defineStore('view', () => {
     resetChartState()
     if (previewEnabled.value) void runPreview()
   }
-  /** 顶栏切到 scan 档:当前股票在扫描文件里就留着,不在就回到扫描列表上次停的那只;没加载扫描时是 no_scan,
+  /** 页头切到扫描块(scan 页签):当前股票在扫描文件里就留着,不在就回到扫描列表上次停的那只;没加载扫描时是 no_scan,
    *  股票不带过去(图清空)。已在 scan 档就什么都不做。 */
   function enterScan() {
     if (scanView.value) return
@@ -796,7 +801,7 @@ export const useViewStore = defineStore('view', () => {
     mode.value = 'annotate'
     resetChartState()
   }
-  /** 顶栏切到 compare 或 app:app 产物取当前 pattern 的 app 现算的输出(linkedRun,stores/appLink.ts 负责跑)。
+  /** 图头切到 compare 或 app:app 产物取当前 pattern 的 app 现算的输出(linkedRun,stores/appLink.ts 负责跑)。
    *  前三档之间切图不换;从 scan 档过来时股票照 leaveScan 换回。
    *  能不能切由调用方先核过(当前 pattern 有能用的 mapping、回去落的那只股票不为空)。 */
   function enterLinked(m: 'compare' | 'app') {
@@ -1469,7 +1474,7 @@ export const useViewStore = defineStore('view', () => {
     unionRows, sortedRows, filteredSortedRows, previewListRow, patternHitStocks,
     nodeColors, selectedHitId, selectedHit, tagMap, isolated, inHitIds, inHitEventIds, qualifiedIds,
     mode, annotating, comparing, appSource, linkedView, linkedRun, appId, endNode, appWindowOf,
-    scanView, noScan, frontTierSymbol,
+    scanView, noScan, frontTierSymbol, preScanMode,
     openSymbol, openFromFinder, enterAnnotate, enterLinked, enterScan, setLinkedRun, viewWindow,
     loadScanFile, clearScanFile, setCurrentScanName, currentScanName, selectSymbol, setActivePattern, setSort,
     toggleNode, toggleExpandedNode,
