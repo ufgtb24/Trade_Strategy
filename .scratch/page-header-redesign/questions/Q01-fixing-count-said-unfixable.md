@@ -1,6 +1,6 @@
 # 页头的 fixing：开轮说明里单说「没修好，下次再试」的那条，算不算还在修
 
-Status: applying
+Status: resolved
 Blocks: 02
 Raised: 2026-12-16 ticket-02
 Recommended: 跟说明里那句同数
@@ -63,3 +63,5 @@ Recommended: 跟说明里那句同数
 - 2026-12-16 选 A. 跟说明里那句同数。原话：「Q01 Q02 都按推荐」
 
 ## Comments
+
+- 2026-12-16 question-Q01：已落实

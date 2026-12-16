@@ -1,6 +1,6 @@
 # 后端：`/progress` 给出修工具的两个数，和开轮说明共用一套认法
 
-Status: needs-info
+Status: ready-for-agent
 Progress: in-progress
 Blocked by: none
 Claimed: 2026-12-16 parallel-tickets ticket-02 @ worktree impl/02-progress-tool-fix-counts
@@ -51,3 +51,4 @@ Claimed: 2026-12-16 parallel-tickets ticket-02 @ worktree impl/02-progress-tool-
 
 - 2026-12-16 写票：人审来源——本票没有只有用户能判断的部分（一致性由同一份记录上两边比对判明），不设人审闸。
 - 暂停 2026-12-16（parallel-tickets，等用户）：Q01——spec 对 fixing 的「即 brief 里的 N」与「包括」清单，在「修过一次没修好、这次开轮说明单说的那条」上给出不同的数，要用户定；其余已做完：standing 抽出、/progress 顶层 fixes、测试、两路审查与修改都在 impl/02-progress-tool-fix-counts（4a6aa0dc），代码暂取 Q01 推荐的 A；见 [Q01](../questions/Q01-fixing-count-said-unfixable.md)。恢复：用户答 Q01 后，选 A 不改代码，选 B 改 tool_fixes.Standing 的 fixing 与两条相关测试；再跑 round_state.py 确认没有开着的轮（2026-12-16 查时没有），把调度分支合进来、跑全量后合回。
+- 放行 2026-12-16（parallel-tickets）：Q01 用户选跟说明里那句同数（spec「包括」条已按修订措辞改，代码不用改）

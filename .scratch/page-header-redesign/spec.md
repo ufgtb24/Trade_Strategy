@@ -321,7 +321,7 @@ Status: ready-for-agent（2026-12-16 用户在对话里逐条定下，研究方�
 - `fixes`：`{fixing: int, to_merge: int}`，数法和开轮时给用户看的那段说明（`path2_web/annotation/tool_fixes.py` 的 `brief`）用同一套认法。
   - `to_merge`：下一次开轮时会列进说明、等用户回「好」才合的修好的条数，即 `brief` 里当作 fixed 列出来的那些。
   - `fixing`：还在修的条数，即 `brief` 里「上次记的 N 条还在修」的 N。包括：
-    - `tool_bugs.open_entries`：recorded，以及只修不了过一次的 unfixable；
+    - `tool_bugs.open_entries` 里这一次开轮说明没单说的：recorded，以及只修不了过一次的 unfixable（这一次说明里单说「没修好（下次再试）」的不算，他回过话之后才算）； [Q01](questions/Q01-fixing-count-said-unfixable.md)
     - 本机正在跑的修的运行起跑之后才改成 fixed、还没比过批次清单的那几条（`path2_web/annotation/fix_run.py` 的 `running_since`）。
   - asked、declined、unfounded、连着两次修不了的 unfixable，都不计入。
   - **认法只写一处**：把 `brief` 里决定「这一条这次列不列成待合、算不算还在修」的判断，抽成一个不写任何东西、不取远端的函数，`brief` 和 `/progress` 共用。
