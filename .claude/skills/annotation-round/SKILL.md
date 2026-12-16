@@ -106,7 +106,7 @@ description: 照用户在标注工具里的标注、反馈和他在页面上答�
 4. **判同一次形状上新挪出来的买点日。** 由你拿他标的那天比着判这天还带不带他说的毛病，记成「skill 判的」（细则见 agents.md 逐天判读那段）。（C）他的正样本日直接按「不算」算，不出题、不写账本（他 2026-11-18 定）。（F）
 5. **「读成 X，所以改成 Y」的说明。** 你多推了一步的读法，贴在那道题或那条反馈旁，他点「不对」下一轮撤回；新读法和他标过的日子对不上、同一条反馈上两句处理互相打架的，改成题（细则见 [references/remarks.md](references/remarks.md)：改之前先判写不写）。（E、C）
 6. **记账**（[references/ledger.md](references/ledger.md)）。（O）这一轮改完还在买的反馈，照旧各挂一个原因标签（还没处理、留给调参、量过不值得加、当天看不出、他说过接受），页面上他看得见为什么还红着（他 2026-11-09 定）。（G）记完账记一笔改版完。（P、G）
-7. **走完时的检查**：`uv run python .claude/skills/annotation-round/scripts/check.py handback <R>`（细则见「题与回答」「交还前的检查」）：每道提过的题要么还摆着没答、要么有一种结束方式带依据；每处挪出去的都进了下一轮要做的事；每条还在买的反馈都有去处（这一轮改了、挂着没答的题、有待办、被挪出去，四样都没有的自动成题）。（B）
+7. **走完时的检查**：`uv run python .claude/skills/annotation-round/scripts/check.py handback <R>`（细则见「题与回答」「交还前的检查」）：每道提过的题要么还摆着没答、要么有一种结束方式带依据；每处挪出去的都进了下一轮要做的事；每条还在买的反馈都有去处（这一轮改了、挂着没答的题、有待办、被挪出去、升级题他现在答的是接受或当天看不出，五样都没有的自动成题；只做一件事的一轮这项不查）。（B、K）
 8. **交还**（见「交还」）。
 9. **起修的运行**：交还之后起一次，把这一轮对话记录的位置交给它（命令与时机见「工具出毛病时」）：工具的毛病不让下一轮停下来等。（T）
 
@@ -270,12 +270,12 @@ description: 照用户在标注工具里的标注、反馈和他在页面上答�
 |---|---|---|
 | [references/resume.md](references/resume.md) | 开头判断、续跑、压缩之后；记下走到哪 | 现行 |
 | [references/digest.md](references/digest.md) | 第 2 步读齐输入 | 现行 |
-| [references/between-rounds.md](references/between-rounds.md) | 两轮之间他在会话里说话；开轮先记没记的话；写进定义 | 骨架现行（只管一处的值、写进定义、「这条不要 / 不对」现行）；各节细则票 16 填 |
+| [references/between-rounds.md](references/between-rounds.md) | 两轮之间他在会话里说话；开轮先记没记的话；写进定义 | 现行 |
 | [references/questions.md](references/questions.md) | 摆题、读回、没答的接着摆、题怎么结束、交还前的检查 | 现行（「该不该买」与选择题） |
 | [references/sentence-landing.md](references/sentence-landing.md)（他说的一句话落到哪） | 改版中读回回答、两轮之间记话：粒度、挂哪个特征、盖不盖、题被盖掉、对话里对整天的判断记成样本 | 现行 |
 | [references/remarks.md](references/remarks.md)（读成 X 与给他看的字） | 改版中写「读成 X」与其余说明；开轮读齐输入时撤回他点了不对的；发给他的字查内部词 | 现行 |
 | [references/tool-bugs.md](references/tool-bugs.md)（工具出毛病时） | 检查不过、脚本报错、他说「这里不对」；起修的运行 | 现行 |
 | [references/ledger.md](references/ledger.md) | 记账：一处的值、待办、skill 的条件与读法、原因标签 | 现行 |
 | [references/agents.md](references/agents.md) | 派事实核对、逐天判读 | 现行 |
-| [references/reading-feedback.md](references/reading-feedback.md)、[line-heads.md](references/line-heads.md)、[market-behavior.md](references/market-behavior.md)、[writing-app.md](references/writing-app.md)、[cutoff-chart.md](references/cutoff-chart.md) | 读他的原话、读行首、认市场行为、改 app、对着图核对 | 照留，票 22 删去说不出防什么的条款 |
+| [references/reading-feedback.md](references/reading-feedback.md)、[line-heads.md](references/line-heads.md)、[market-behavior.md](references/market-behavior.md)、[writing-app.md](references/writing-app.md)、[cutoff-chart.md](references/cutoff-chart.md) | 读他的原话、读行首、认市场行为、改 app、对着图核对 | 现行 |
 
