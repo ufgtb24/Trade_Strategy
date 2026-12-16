@@ -908,13 +908,15 @@ def build_router(*, registry, config_path, get_config, set_config,
     @router.get("/progress")
     def progress_read():
         """每个 pattern 的一轮现在第几步(path2_web/annotation/round_step.py,只读投影;只经会话侧命令记):
-        {patterns: {<pattern>: {step, round, last, problems, problems_bi}}}。step 1~4(1 看图、2 出题中、3 答题、
-        4 改版中;步名与该谁由页面照 step 显示);round 是开着的那一轮(round 文件名去掉 .json),记了开轮还没定格、
-        第 1 步为 null;last 是那一轮最后记的记号(asked / answered / revised),没记过为 null;problems 是读不出的
+        {patterns: {<pattern>: {step, round, last, waiting, problems, problems_bi}}}。step 1~4(1 看图、2 出题中、
+        3 答题、4 改版中;步名与该谁由页面照 step 与 waiting 显示);round 是开着的那一轮(round 文件名去掉 .json),
+        记了开轮还没定格、第 1 步为 null;last 是那一轮最后记的记号(asked / answered / revised),没记过为 null;
+        waiting 是会话记下的、在等他回话的那份工具修改说明的编号(记了开轮、还没定格时才有,页面这时第 2 步写该他),
+        不在等为 null;problems 是读不出的
         记录、不止一轮开着,problems_bi 是同一条的悬停两版(文字在 round_step 一处)。只列轮次目录里有目录的 pattern,
         不在里面的是第 1 步。轮次目录取配置的 rounds_dir,不存在就一个也没有。"""
-        return {"patterns": {name: {"step": st.step, "round": st.round, "last": st.last, "problems": st.problems,
-                                    "problems_bi": st.problems_bi}
+        return {"patterns": {name: {"step": st.step, "round": st.round, "last": st.last, "waiting": st.waiting,
+                                    "problems": st.problems, "problems_bi": st.problems_bi}
                              for name, st in annotation_round_step.statuses(rounds_dir(get_config())).items()}}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----

@@ -48,7 +48,7 @@ description: 照用户在标注工具里的标注、反馈和他在页面上答�
 
 他在会话里说开轮（「新一轮」「看看我的标注」「处理一下反馈」），或调起时说不清要做什么，先跑开头判断（命令与结论的认法见 [references/resume.md](references/resume.md)）：新开一轮先记一笔开轮（P、G；命令见 resume.md「记下走到哪」，下同，页头那一格和开头判断都照记的认），再照下面依次做；续跑照 resume.md 从断处接；他说的是对这一版、这个 pattern 的话而没要开轮，照 [references/between-rounds.md](references/between-rounds.md) 记，不定格。
 
-1. **待合的工具修改。** 先撤他说过不对的，再跑 `uv run python .claude/skills/annotation-round/scripts/tool_fixes.py brief <P>`，把「给他」那段原样发给他（改了什么、对他有什么变化、要他定的、还在修的几条）；他回「好」后照 between-rounds.md 第 8 节记下不要的与答了的、跑 `apply`，再往下走。修的运行还没跑完的不等，这一轮照旧版走。（O、P、G）
+1. **待合的工具修改。** 先撤他说过不对的，再跑 `uv run python .claude/skills/annotation-round/scripts/tool_fixes.py brief <P>`，把「给他」那段原样发给他（改了什么、对他有什么变化、要他定的、还在修的几条）。它存下说明记录（有东西要他回话）时自己记下在等他；这条消息和等他回话时每条消息的开头都写该他，如「（第 2 步，共 4 步：该你回话——工具修改的情况在下面，回『好』或说哪条不要）」。他回「好」后照 between-rounds.md 第 8 节记下不要的与答了的、跑 `apply`（它去掉在等他的记号），再往下走，开头回到「我在出题」；不跑 `apply` 就往下走的，先跑 `round_step.py replied <P>`（第 8 节）。没东西要他回话的不等。修的运行还没跑完的不等，这一轮照旧版走。（O、P、G）
 2. **记下对话里还没记的话。** 交还之后他在对话里说的、还没记的，照 between-rounds.md 先记：先记再定格，这一轮才读得到它。（B）
 3. **定格。**（A）
 

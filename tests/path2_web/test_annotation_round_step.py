@@ -5,6 +5,9 @@
 - 开轮记号不算开着的轮(之后还要合工具修改、定格);三个出口:定格写下 round 文件、定格没做成提前结束、他改主意。
 - 一轮的记号只往前记:重记同一个什么也不做,往回记拒,可以跳过;round 文件不在、不是定格写的、已交还拒;写坏了不覆盖。
 - 开着的轮只认一处:挪出去、定格拦「没走完的一轮」、合工具修改都照它,只有交还记录的一轮(照常交还、提前结束)算走完。
+- 开轮之后等他对工具修改回话:记了等回话记号仍是第 2 步、带上在等哪份说明(该他);他回了话(去掉记号)、定格、
+  他改主意不开、提前结束都回到该 skill;没记开轮、上一次开轮留下的记号不作数;读不出按没在等算、带上原因;
+  旧代码不读这个文件。记、去掉由 tool_fixes 的 brief / apply 做,见 test_annotation_tool_fixes.py。
 - GET /progress 只读投影每个 pattern 的步。
 """
 from __future__ import annotations
@@ -242,6 +245,97 @@ def test_cli_records_and_shows(rounds, monkeypatch, capsys):
     assert capsys.readouterr().out.startswith(f"{P}:没有开着的轮;第 1 步,共 4 步(看图,该他)")
 
 
+# ───────────────────────── 等他对工具修改回话 ─────────────────────────
+
+BRIEF = "pc-20261214T102100.000Z"
+
+
+def test_waiting_for_his_reply_is_step_two_his_turn(rounds):
+    """开轮后记了等回话记号:仍是第 2 步、带上说明编号,会话看的该谁换成他;去掉记号(他回了话)回到该 skill。
+    没记开轮、有开着的轮时不记;重跑 brief 换成新的那份。"""
+    assert S.mark_waiting(rounds, P, BRIEF, machine="pc", now=T0) is None          # 没记开轮:不记
+    assert not (rounds / P).exists()                                                # 也不顺手建出 pattern 目录
+    S.mark_opened(rounds, P, machine="pc", now=T0)
+    assert S.words_of(S.status(rounds, P)) == ("出题中", "你")
+    doc = S.mark_waiting(rounds, P, BRIEF, machine="pc", now=T0 + dt.timedelta(seconds=30))
+    assert doc == {"schema": 1, "pattern": P, "brief": BRIEF, "at": "2026-12-14T10:21:00Z", "machine": "pc"}
+    st = S.status(rounds, P)
+    assert st == S.Status(step=2, opened_at="2026-12-14T10:20:30Z", waiting=BRIEF)
+    assert S.words_of(st) == ("出题中", S.WAITING_WHO) and S.WAITING_WHO.startswith("他回话")
+    S.mark_waiting(rounds, P, "pc-20261214T102200.000Z", machine="pc", now=T0 + dt.timedelta(seconds=90))
+    assert S.status(rounds, P).waiting == "pc-20261214T102200.000Z"                 # 重跑 brief:换成新的
+    assert S.clear_waiting(rounds / P) and not S.clear_waiting(rounds / P)
+    assert S.status(rounds, P) == S.Status(step=2, opened_at="2026-12-14T10:20:30Z")
+    S.mark_waiting(rounds, P, BRIEF, machine="pc", now=T0 + dt.timedelta(seconds=30))
+    _round(rounds, "2026-12-14-1")                                                  # 定格了:照开着的轮算
+    assert S.status(rounds, P) == S.Status(step=2, round="2026-12-14-1")
+    assert S.mark_waiting(rounds, P, BRIEF, machine="pc") is None                   # 有开着的轮:不记
+    with pytest.raises(ValueError, match="机器名"):
+        S.mark_waiting(rounds, P, BRIEF, machine="a b")
+
+
+def test_waiting_mark_follows_the_opening_mark(rounds):
+    """等回话记号跟着开轮记号走:他改主意不开(去掉开轮记号)一起去掉;旧代码那台机器的出口漏去掉的、早于这次开轮的
+    不作数;交还后又开轮也不作数。"""
+    S.mark_opened(rounds, P, machine="pc", now=T0)
+    S.mark_waiting(rounds, P, BRIEF, machine="pc", now=T0 + dt.timedelta(seconds=30))
+    S.clear_opened(rounds / P)
+    assert not (rounds / P / S.WAITING_FILE).exists() and S.status(rounds, P) == S.Status(step=1)
+    # 上一次开轮留下的记号(出口没认得它)不作数
+    S.mark_opened(rounds, P, machine="pc", now=T0)
+    S.mark_waiting(rounds, P, BRIEF, machine="pc", now=T0 + dt.timedelta(seconds=30))
+    (rounds / P / S.OPENED_FILE).unlink()                                           # 旧代码的出口只去掉开轮记号
+    S.mark_opened(rounds, P, machine="pc", now=T0 + dt.timedelta(hours=1))
+    assert S.status(rounds, P) == S.Status(step=2, opened_at="2026-12-14T11:20:30Z")
+    assert S.pending_waiting(rounds, P, S.pending_opened(rounds, P)) is None
+    assert S.pending_waiting(rounds, P, None) is None
+
+
+def test_unreadable_waiting_mark_counts_as_not_waiting(rounds):
+    """等回话记号读不出:按没在等算(第 2 步该 skill),带上原因;页面悬停两版。"""
+    S.mark_opened(rounds, P, machine="pc", now=T0)
+    (rounds / P / S.WAITING_FILE).write_text("brief: [", encoding="utf-8")
+    st = S.status(rounds, P)
+    assert st.step == 2 and st.waiting is None and st.opened_at == "2026-12-14T10:20:30Z"
+    assert st.problems == ["记录 waiting.yaml 读不出（YAML 解析失败：ParserError），按没记过算"]
+    assert st.problems_bi[0]["en"].startswith("the record waiting.yaml cannot be read")
+    assert S.words_of(st) == ("出题中", "你")
+    (rounds / P / S.WAITING_FILE).write_text(yaml.safe_dump({"schema": 1, "pattern": "q", "brief": BRIEF,
+                                                             "at": "2026-12-14T10:21:00Z", "machine": "pc"}),
+                                             encoding="utf-8")
+    assert "对不上" in S.status(rounds, P).problems[0]
+
+
+def test_old_code_ignores_the_waiting_mark(rounds):
+    """旧代码(没有等回话记号的版本)只认 opened.yaml、round 文件与 .steps.yaml:等回话记号不是 .json、不在日期子目录、
+    不进开轮记号的键,所以旧代码照旧读成第 2 步该 skill。这里核新文件的位置与名字守住这几条。"""
+    S.mark_opened(rounds, P, machine="pc", now=T0)
+    S.mark_waiting(rounds, P, BRIEF, machine="pc", now=T0 + dt.timedelta(seconds=30))
+    names = sorted(p.name for p in (rounds / P).iterdir())
+    assert names == [S.OPENED_FILE, S.WAITING_FILE] and not S.WAITING_FILE.endswith(".json")
+    assert set(yaml.safe_load((rounds / P / S.OPENED_FILE).read_text(encoding="utf-8"))) == {
+        "schema", "pattern", "at", "machine"}
+    assert S.round_paths(rounds, P) == []
+
+
+def test_cli_replied_clears_the_waiting_mark(rounds, monkeypatch, capsys):
+    """不跑 apply 就往下走(他没表态等):replied 去掉记号,回到该你;show 写在等哪份说明、该他回话。"""
+    import path2_web.config as config
+    cli = _script()
+    monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc",
+                                                       "rounds_dir": str(rounds)})
+    assert cli.main(["opened", P]) == 0
+    capsys.readouterr()
+    S.mark_waiting(rounds, P, BRIEF, machine="pc")
+    assert cli.main(["show", P]) == 0
+    assert capsys.readouterr().out.startswith(
+        f"{P}:记了开轮、还没定格;在等他对说明 {BRIEF} 回话;第 2 步,共 4 步(出题中,该{S.WAITING_WHO})")
+    assert cli.main(["replied", P]) == 0
+    assert capsys.readouterr().out.startswith(f"不再等他回话：{P},第 2 步,共 4 步(出题中,该你)")
+    assert cli.main(["replied", P]) == 0
+    assert capsys.readouterr().out.startswith(f"本来就没在等他回话：{P},第 2 步")
+
+
 # ───────────────────────── 页面后端 ─────────────────────────
 
 def test_progress_route_projects_steps(tmp_path, rounds):
@@ -258,8 +352,10 @@ def test_progress_route_projects_steps(tmp_path, rounds):
     before = sorted(p.name for p in (rounds / P).iterdir())
     body = client.get("/progress").json()
     assert body == {"patterns": {
-        P: {"step": 3, "round": "2026-12-14-1", "last": "asked", "problems": [], "problems_bi": []},
-        "q": {"step": 2, "round": None, "last": None, "problems": [], "problems_bi": []}}}
+        P: {"step": 3, "round": "2026-12-14-1", "last": "asked", "waiting": None, "problems": [], "problems_bi": []},
+        "q": {"step": 2, "round": None, "last": None, "waiting": None, "problems": [], "problems_bi": []}}}
+    S.mark_waiting(rounds, "q", "pc-20261214T102031.000Z", machine="pc")
+    assert client.get("/progress").json()["patterns"]["q"]["waiting"] == "pc-20261214T102031.000Z"
     S.steps_path(R).write_text("marks: [", encoding="utf-8")
     got = client.get("/progress").json()["patterns"][P]
     assert got["step"] == 2 and got["problems"] == [p["zh"] for p in got["problems_bi"]]

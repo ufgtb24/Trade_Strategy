@@ -10,7 +10,8 @@ status_line 是给续跑的一行事实。他不碰 git。
   FIX_BRANCH 上(推到远端 REMOTE,换台机器开轮也拿得到),再把那条毛病改成 fixed、写给他看的一句话(summary)与档
   (tier)。第三档(会改变工具替他做什么、或改错了平时看不出的)不修,改成 asked、summary 写成题干。
 - 开轮时会话先跑 settle_answers(他在答题那一块对已摆的工具题的作答记下),再跑 brief:列出这一批、拼成给他看的
-  一小段白话,存一份说明记录(下面「说明记录」)。修的运行正在跑时,它跑起之后才改成 fixed 的还没比过批次清单,
+  一小段白话,存一份说明记录(下面「说明记录」),同时记下在等他回话(round_step.mark_waiting:页头第 2 步改成该他,
+  apply 时去掉)。修的运行正在跑时,它跑起之后才改成 fixed 的还没比过批次清单,
   算还在修、这次不合(brief 的 running_since)。
 - 他回话:「第 N 条不要」记成 declined(decline);第三档的题他在对话里答了的照答的记(answer)。然后跑 apply:
   把说明里列过、现在仍是 fixed、还没生效的,逐条 cherry-pick 进主目录当前检出的分支;没答的第三档摆成答题那一块里
@@ -232,7 +233,8 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
     """开轮时给他看的那一小段(模块说明「开头说明」)。修的分支取 source_refs(要先取远端的,调用方先调 fetch);
     tainted 是起修的运行报的批次清单变了的那几批;running_since 是正在跑的修的运行起的时刻(没有在跑的为 None):
     这之后才改成 fixed 的还没比过批次清单,算还在修、这次不合;allowed 是内部词检查额外放过的词(缺省 pattern 名与
-    node 名)。有东西要他回话时存一份说明记录(Brief.record)。他在页面上的作答先经 settle_answers 记下再调它。"""
+    node 名)。有东西要他回话时存一份说明记录(Brief.record),并记下在等他回话(round_step.mark_waiting:开轮之后、
+    定格之前页头第 2 步该他;没记开轮时不记)。他在页面上的作答先经 settle_answers 记下再调它。"""
     recs, problems = read_briefs(rounds_dir)
     lines = [f"注意:说明记录读不出,当它不在:{p}" for p in problems]
     entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
@@ -317,6 +319,7 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
                               text=text)
         lines.insert(0, f"说明记录 {record['id']}:他回话后(不要的先 decline,对话里答了的题先 answer)跑 "
                         f"apply {record['id']}")
+        round_step.mark_waiting(rounds_dir, pattern, record["id"], machine=machine, now=now)   # 页头:第 2 步该他
     for x in listed:
         n = numbered.get(x.entry["id"])
         where = f"第 {n} 条" if n else ("内部问题" if x.section == _INNER else "带过")
@@ -469,8 +472,8 @@ def status_line(repo: Path, rounds_dir: Path) -> str:
 # check: verdict
 def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Optional[dt.datetime] = None) -> Outcome:
     """他对说明 brief_id 回了话之后(不要的已 decline、对话里答了的题已 answer):把说明里列过、现在仍 fixed、还没生效
-    的逐条合进来,没答的第三档摆成题,这份说明记成说过了。开着的轮、检出的分支变了、暂存区不空、要碰的文件不干净 → Refused,
-    什么也不动。"""
+    的逐条合进来,没答的第三档摆成题,这份说明记成说过了,去掉这个 pattern 的等回话记号(round_step.clear_waiting:页头
+    回到第 2 步该 skill)。开着的轮、检出的分支变了、暂存区不空、要碰的文件不干净 → Refused,什么也不动(仍在等他)。"""
     path = _brief_path(rounds_dir, brief_id)
     rec = _load_brief(path)
     if rec["replied"] is not None:
@@ -512,6 +515,7 @@ def apply(repo: Path, rounds_dir: Path, brief_id: str, *, machine: str, now: Opt
     rec["replied"] = {"at": _iso(now), "machine": machine, "merged": out.done,
                       "not_merged": [{"bug": b, "why": w} for b, w in out.failed], "placed": out.placed}
     _replace(path, rec)
+    round_step.clear_waiting(Path(rounds_dir) / rec["pattern"])      # 他回过话了:页头回到第 2 步该 skill
     numbers = {it["bug"]: it["n"] for it in rec["items"]}
     out.to_him = [f"第 {numbers[b]} 条没合进来：{w}" if numbers.get(b) else f"有一处内部问题的修改没合进来：{w}"
                 for b, w in out.failed]

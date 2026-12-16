@@ -1,6 +1,7 @@
 // 顶栏 next(页头「下一步」一格,票 07):当前 pattern 的一轮现在第几步(step k/4)、步名、该谁、questions 页还有几道
 // 这个 pattern 的题没答;悬停写这一步做什么、做完怎么告诉会话、还能做什么,中英两版。各步由后端 GET /progress 给,
 // 没有轮次目录、这个 pattern 没跑过、没选 pattern 都是第 1 步;窗口重新拿到焦点时重取;取失败写 load_failed。
+// 第 2 步里会话在等他对待合的工具修改回话(后端带 waiting)时该 you,悬停写在会话里回「好」或说哪条不要。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
@@ -62,6 +63,25 @@ describe('TopBar · next', () => {
     }
   })
 
+  it('第 2 步在等他对工具修改回话:仍是 step 2/4 ask,该 you;悬停两版写在会话里回「好」或说哪条不要;回了话回到 skill', async () => {
+    const w = await mountIt({ p: progress(2, { round: null, waiting: 'pc-20261214T102100.000Z' }) })
+    expect(shown(w)).toEqual(['step 2/4', 'ask', 'you', 'questions 2'])
+    const g = w.get('[data-testid="next-group"]')
+    expect(g.attributes('data-step')).toBe('2')
+    expect(g.attributes('title')).toMatch(/^step 2 of 4, yours: annotation-round has told you in the session where the tool fixes stand/)
+    expect(g.attributes('title')).toContain('When done: reply "ok" in the session, or say which ones you do not want')
+    expect(g.attributes('title')).toContain('You can also: you see a problem the skill did not ask about')
+    setTipLang('zh')
+    await flushPromises()
+    expect(g.attributes('title')).toMatch(/^第 2 步，共 4 步，该你：annotation-round 在会话里说了工具修改的情况/)
+    expect(g.attributes('title')).toContain('做完：在会话里回「好」，或说哪条不要')
+    vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(2, { round: null, waiting: null }) } } as any)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(shown(w)).toEqual(['step 2/4', 'ask', 'skill', 'questions 2'])
+    expect(g.attributes('title')).toMatch(/^第 2 步，共 4 步，该 skill：annotation-round 在出题/)
+  })
+
   it('没选 pattern:有轮在走的那个 pattern 照显示;都没有就是第 1 步、0 道', async () => {
     const w = await mountIt({ p: progress(3) }, null)
     expect(w.get('[data-testid="next-pattern"]').text()).toBe('p')
@@ -114,6 +134,19 @@ describe('nextCell', () => {
       expect(c.tip.en).toMatch(new RegExp(`^step ${step} of 4, ${step % 2 ? 'yours' : "the skill's"}: `))
     }
     expect(nextCell(undefined, 0).step).toBe(1)
+  })
+
+  it('waiting 只在第 2 步改该谁;旧后端没有这个字段按不在等算', () => {
+    const wait = { waiting: 'pc-20261214T102100.000Z' }
+    expect(nextCell(progress(2, wait) as any, 0)).toMatchObject({ step: 2, name: 'ask', who: 'you' })
+    for (const step of [1, 3, 4] as const) {
+      expect(nextCell(progress(step, wait) as any, 0).who).toBe(STEPS[step].who)
+      expect(nextCell(progress(step, wait) as any, 0).tip).toEqual(nextCell(progress(step) as any, 0).tip)
+    }
+    const old = { step: 2, round: null, last: null, problems: [], problems_bi: [] }
+    expect(nextCell(old as any, 0).who).toBe('skill')
+    const c = nextCell(progress(2, wait) as any, 0)
+    for (const way of ['写 feedback', '放 positive sample', '说一句改掉', '「这里不对」']) expect(c.tip.zh).toContain(way)
   })
 
   it('shownPattern:当前 pattern 有轮在走就是它;否则取名字排在最前、有轮在走的别的 pattern;都没有就是当前的', () => {

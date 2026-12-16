@@ -7,13 +7,16 @@ path2_web/annotation/round_step.py 的模块说明;这里只是外壳。
     uv run python $P answered <R>       # 答题完:他说「答完了」或「先改吧」 → 第 4 步 改版中
     uv run python $P revised <R>        # 改版完:app 改完、账记完,接下来是交还前的检查与交还(仍是第 4 步)
     uv run python $P cancel <pattern>   # 记了开轮、他改主意不开了(定格之前):去掉开轮记号 → 回到第 1 步
+    uv run python $P replied <pattern>  # 工具修改的说明发出后不跑 apply 就往下走:不再等他 → 第 2 步该你
     uv run python $P show <pattern>     # 这个 pattern 现在第几步(只读)
 
 <R> 是本轮的 round 文件。定格时开轮记号自动去掉(round 文件在,这一轮就开着、仍是第 2 步);交还前的检查带 --text 存下
 交还那几句就是交还(回到第 1 步),不用这条命令记;定格没做成、这一轮提前结束时,挪出去的命令自己去掉开轮记号。
+开轮后在等他对工具修改回话(第 2 步该他)也不用这条命令记:tool_fixes.py brief 存下说明记录时自己记,他回话后 apply
+自己去掉;不跑 apply 就往下走时(他没表态,或没合之后他说照旧开)用 replied 去掉。
 
 记下打印「记下：…」,已经记过打印「已经记过：…」,都以 0 退出;不记(round 文件不在、已交还、往回记、有开着的轮等)
-打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
+打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、replied、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
 outputs/annotation_rounds)。末行固定一句「规则:重读……」。
 """
 from __future__ import annotations
@@ -28,7 +31,8 @@ REREAD = "规则：上下文压缩过或记不清时，重读 .claude/skills/ann
 def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="记下一轮走到哪一步")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for cmd, what in (("opened", "开轮:定格之前"), ("cancel", "记了开轮、他改主意不开了"), ("show", "现在第几步(只读)")):
+    for cmd, what in (("opened", "开轮:定格之前"), ("cancel", "记了开轮、他改主意不开了"),
+                      ("replied", "工具修改的说明发出后不跑 apply 就往下走"), ("show", "现在第几步(只读)")):
         p = sub.add_parser(cmd, help=what)
         p.add_argument("pattern", help="标注里的 pattern 名")
         p.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是本仓库的 outputs/annotation_rounds)")
@@ -48,32 +52,38 @@ def main(argv=None) -> int:
     from path2_web.annotation import round_step as S
     from path2_web.config import load_config, machine_name, rounds_dir
 
-    def words(step: int) -> str:
-        name, who = S.STEP_WORDS[step]
-        return f"第 {step} 步,共 {S.TOTAL} 步({name},该{who})"
+    def words(st: "S.Status") -> str:
+        name, who = S.words_of(st)
+        return f"第 {st.step} 步,共 {S.TOTAL} 步({name},该{who})"
 
     try:
         cfg = load_config()
         rounds = (Path(a.rounds_dir).resolve() if a.rounds_dir else rounds_dir(cfg)) \
-            if a.cmd in ("opened", "cancel", "show") else None
+            if a.cmd in ("opened", "cancel", "replied", "show") else None
         if a.cmd == "show":
             st = S.status(rounds, a.pattern)
             where = st.round or ("记了开轮、还没定格" if st.opened_at else "没有开着的轮")
-            print(f"{a.pattern}:{where};{words(st.step)};这一轮的记号 {st.last or '没有'}")
+            wait = f";在等他对说明 {st.waiting} 回话" if st.waiting else ""
+            print(f"{a.pattern}:{where}{wait};{words(st)};这一轮的记号 {st.last or '没有'}")
             for p in st.problems:
                 print(f"- 注意:{p}")
             return 0
         if a.cmd == "opened":
             doc = S.mark_opened(rounds, a.pattern, machine=machine_name(cfg))
-            print(f"{'记下' if doc else '已经记过'}：{a.pattern} 开轮,{words(2)}")
+            print(f"{'记下' if doc else '已经记过'}：{a.pattern} 开轮,{words(S.status(rounds, a.pattern))}")
             return 0
         if a.cmd == "cancel":
             gone = S.clear_opened(rounds / a.pattern)
-            print(f"去掉了开轮记号：{a.pattern},{words(1)}" if gone else f"没有开轮记号：{a.pattern} 本来就没记开轮")
+            print(f"去掉了开轮记号：{a.pattern},{words(S.Status(step=1))}" if gone
+                  else f"没有开轮记号：{a.pattern} 本来就没记开轮")
+            return 0
+        if a.cmd == "replied":
+            gone = S.clear_waiting(rounds / a.pattern)
+            print(f"{'不再等他回话' if gone else '本来就没在等他回话'}：{a.pattern},{words(S.status(rounds, a.pattern))}")
             return 0
         R = Path(a.round)
         entry = S.record(R, a.cmd, machine=machine_name(cfg))
-        print(f"{'记下' if entry else '已经记过'}：{R.stem} {a.cmd},{words(S.STEP_OF[a.cmd])}")
+        print(f"{'记下' if entry else '已经记过'}：{R.stem} {a.cmd},{words(S.Status(step=S.STEP_OF[a.cmd]))}")
         return 0
     except S.Refused as e:
         print("没记：")

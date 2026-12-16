@@ -18,6 +18,7 @@ import pytest
 
 from path2_web.annotation import internal_words
 from path2_web.annotation import questions as Q
+from path2_web.annotation import round_step as rs
 from path2_web.annotation import store
 from path2_web.annotation import tool_bugs as tb
 from path2_web.annotation import tool_fixes as tf
@@ -605,6 +606,75 @@ def test_status_line_for_resume(w):
     w.apply(br)
     tf.decline(w.repo, w.rounds, a, "不对", machine="pc")
     assert tf.status_line(w.repo, w.rounds).startswith("工具修改:等撤 1 条(先 revert);没有等他回话的说明")
+
+
+# ---------------------------------------------------------------- 开轮后等他回话:页头第 2 步该他
+
+def _opened(w) -> None:
+    """记开轮(会话在 brief 之前记;时刻早于各次 brief)。"""
+    rs.mark_opened(w.rounds, P, machine="pc", now=T0)
+
+
+def test_brief_marks_waiting_and_apply_clears_it(w):
+    """开轮后 brief 存下说明记录:记下在等他回话,页头第 2 步该他(status.waiting 是那份说明);他回「好」、apply 合进来
+    之后回到该 skill。"""
+    _opened(w)
+    a = w.fixed()
+    assert rs.status(w.rounds, P).waiting is None
+    br = w.brief()
+    assert rs.status(w.rounds, P) == rs.Status(step=2, opened_at="2026-12-14T03:04:05Z", waiting=br.record["id"])
+    assert rs.words_of(rs.status(w.rounds, P))[1] == rs.WAITING_WHO
+    out = w.apply(br)
+    assert out.done == [a]
+    assert rs.status(w.rounds, P) == rs.Status(step=2, opened_at="2026-12-14T03:04:05Z")
+
+
+def test_declining_everything_then_apply_clears_waiting(w):
+    """他说都不要:不要的逐条 decline,再 apply(一条也不合)——同样不再等他。"""
+    _opened(w)
+    a, b = w.fixed(), w.fixed()
+    br = w.brief()
+    assert rs.status(w.rounds, P).waiting == br.record["id"]
+    for bug in (a, b):
+        tf.decline(w.repo, w.rounds, bug, "这两条都不要", machine="pc")
+    out = w.apply(br)
+    assert out.done == [] and w.effective() == set()
+    assert rs.status(w.rounds, P).waiting is None
+
+
+def test_no_merge_but_something_to_reply_still_waits(w):
+    """说明里没有要合的、却有要他回话的(没修好的一处):照样存说明记录、等他回话;回了话(apply)不再等。"""
+    _opened(w)
+    bad = w.bug()
+    w.mark(bad, tb.UNFIXABLE, summary="还没修好的一处", note="重放对不上")
+    br = w.brief()
+    assert "还没修好的一处" in br.text and "你回「好」" not in br.text
+    assert rs.status(w.rounds, P).waiting == br.record["id"]
+    w.apply(br)
+    assert rs.status(w.rounds, P).waiting is None
+
+
+def test_nothing_to_reply_records_no_waiting(w):
+    """没有待合的修改(只有还在修的):brief 不存说明记录,也不记在等他;没记开轮时 brief 存了记录也不记。"""
+    _opened(w)
+    w.bug()
+    assert w.brief().record is None
+    assert not (w.rounds / P / rs.WAITING_FILE).exists() and rs.status(w.rounds, P).waiting is None
+    rs.clear_opened(w.rounds / P)
+    w.fixed()
+    assert w.brief().record is not None
+    assert not (w.rounds / P / rs.WAITING_FILE).exists() and rs.status(w.rounds, P) == rs.Status(step=1)
+
+
+def test_refused_apply_keeps_waiting(w):
+    """apply 被拒(要碰的文件里有没提交的改动):什么也没合、说明没记成说过,仍在等他定怎么处理。"""
+    _opened(w)
+    w.fixed(files={"skill.md": "第一行\n改过\n第三行\n"})
+    br = w.brief()
+    (w.repo / "skill.md").write_text("他没提交的改动\n", encoding="utf-8")
+    with pytest.raises(tf.Refused):
+        w.apply(br)
+    assert rs.status(w.rounds, P).waiting == br.record["id"]
 
 
 def test_fixes_from_a_running_fix_run_wait(w):
