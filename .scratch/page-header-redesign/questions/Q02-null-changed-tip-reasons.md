@@ -1,6 +1,6 @@
 # 流程面板里「改了几处」写 null 时，悬停说的原因要不要写全
 
-Status: open
+Status: resolved
 Blocks: 09
 Raised: 2026-12-16 ticket-01
 Recommended: 悬停原因写全
@@ -70,7 +70,10 @@ Recommended: 悬停原因写全
 
 ## 用户的回答
 
+- 2026-12-16 选 A. 悬停原因写全。原话：「Q01 Q02 都按推荐」
+
 ## Comments
 
 - 2026-12-16 ticket-01 提出：票 01 按现行规格照常合回，不受影响；只挡票 09 里 `null` 悬停的那句条文。
 - 2026-12-16 question-Q02：简报完成（核实后改正：定格时还没有 app 的轮能正常交还，不归提前结束，单列为「新 pattern 的第一轮」；证据改指已合回的路径）
+- 2026-12-16 question-Q02：已落实

@@ -1,6 +1,6 @@
 # 页头的 fixing：开轮说明里单说「没修好，下次再试」的那条，算不算还在修
 
-Status: open
+Status: applying
 Blocks: 02
 Raised: 2026-12-16 ticket-02
 Recommended: 跟说明里那句同数
@@ -59,5 +59,7 @@ Recommended: 跟说明里那句同数
 - 票 02 分支 `impl/02-progress-tool-fix-counts:tests/path2_web/test_annotation_tool_fixes.py`：`test_progress_fixes_follow_each_state`（单说时不算、回过话后算）与 `test_progress_fixes_equal_what_the_brief_says`（回话前后各比一次）按 A 写、已过；把 `fixing` 临时换成 B 的数法，一致性那条测试失败（实测）。
 
 ## 用户的回答
+
+- 2026-12-16 选 A. 跟说明里那句同数。原话：「Q01 Q02 都按推荐」
 
 ## Comments
