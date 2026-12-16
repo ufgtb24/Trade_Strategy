@@ -1,0 +1,31 @@
+import { test, expect } from '@playwright/test'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { openSymbol, useBackend } from './annotateHelpers'
+
+// 临时量高度:annotate 下页头、图头、主图 K 线区的上沿与高度(票 03 前后对比),不入库
+const OUT = process.env.M03_OUT ?? '/tmp/claude-1000/s/065680100707/scratchpad/m03/out.json'
+useBackend()
+for (const vp of [{ width: 1640, height: 850 }, { width: 2560, height: 1440 }]) {
+  test(`measure ${vp.width}x${vp.height}`, async ({ page }, testInfo) => {
+    await page.setViewportSize(vp)
+    await page.goto('/')
+    await openSymbol(page, 'AAPL')
+    await page.waitForTimeout(800)
+    const m = await page.evaluate(() => {
+      const r = (sel: string) => { const e = document.querySelector(sel); if (!e) return null
+        const b = e.getBoundingClientRect(); return { top: b.top, height: b.height, bottom: b.bottom } }
+      const main = (window as any).__e2e.chartMain()
+      const g = main.getOption().grid[0]
+      const mr = document.querySelector('.main-chart')!.getBoundingClientRect()
+      return { topBar: r('[data-testid="top-bar"]'), chartHeader: r('[data-testid="chart-header"]'),
+               mainChart: { top: mr.top, height: mr.height }, gridTop: g.top, gridHeight: g.height,
+               klineAreaPageTop: mr.top + g.top, mode: (window as any).__e2e.view.mode }
+    })
+    await page.screenshot({ path: OUT.replace('.json', `-${vp.width}.png`) })
+    let prev: any = {}
+    try { prev = JSON.parse(readFileSync(OUT, 'utf8')) } catch { /* 第一次 */ }
+    prev[`${vp.width}x${vp.height}`] = m
+    writeFileSync(OUT, JSON.stringify(prev, null, 2))
+    expect(m.mode).toBe('annotate')
+  })
+}

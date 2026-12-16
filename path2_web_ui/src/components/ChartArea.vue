@@ -1,10 +1,9 @@
 <template>
   <div class="chart-area" :class="{ 'no-sidebar': !annotating && !showSidebar, annotating }">
-    <!-- row0: 全局 level 控件 + 三 panel toggle chip + 休眠草稿 banner。
-         .header-row 包一层让 banner 挂在 chip 行下方,同时对 grid 只占单一自动行——
-         不新增显式行号,不改动 topology-row/kline/sidebar 既有的 auto-placement,避免二者同时出现时抢行。 -->
-    <!-- annotate 不显示 app 相关的控件;compare 的副图就是 app / scan 档那张,档位按钮、拓扑面板共用同一份状态
-         (诊断侧栏只在 app、scan 档:compare 右栏是标注侧栏) -->
+    <!-- 第 1 行:深色副图控件条(显示档位 + 副图缩放 + 三个面板开关)+ 休眠草稿 banner,banner 挂在开关那行下方。
+         扫描的 active pattern 下拉与参数 chip 在页头扫描块(TopBar.vue)。 -->
+    <!-- annotate 不显示 app 相关的控件;compare 的副图就是 app 看法、扫描块那张,档位按钮、拓扑面板共用同一份状态
+         (诊断侧栏只在 app 看法与扫描块:compare 右栏是标注侧栏) -->
     <div v-if="mode !== 'annotate'" class="header-row">
       <div class="level-bar" data-testid="level-control">
         <button
@@ -14,21 +13,8 @@
           :title="tipText(opt.title)"
           @click="view.setLevel(opt.value)"
         >{{ opt.label }}</button>
-        <!-- 现算的 app(顶栏切过来的,app 名写在顶栏):扫描的 pattern 选择与参数副本不适用 -->
-        <template v-if="!linkedView">
-          <select :value="view.activePatternId ?? ''"
-                  data-role="active-pattern"
-                  @change="onActivePatternChange"
-                  class="active-pattern-select"
-                  v-if="view.patternIds.length > 0">
-            <option v-for="pid in view.patternIds" :key="pid" :value="pid">
-              {{ pid }}
-            </option>
-          </select>
-          <ParamsChip :drawer-open="drawerOpen" @toggle-drawer="drawerOpen = !drawerOpen" />
-        </template>
         <span class="spacer" />
-        <!-- 副图竖直缩放(KlineChart 传送过来):放在顶栏,不盖副图里的东西 -->
+        <!-- 副图竖直缩放(KlineChart 传送过来):放在这条控件条里,不盖副图里的东西 -->
         <span id="band-zoom-slot" class="band-zoom-slot" />
         <button
           v-for="t in panelToggles"
@@ -39,29 +25,32 @@
           @click="panels.toggle(t.key)"
         >{{ t.label }}</button>
       </div>
-      <!-- 扫描的休眠草稿只在 scan 档提示 -->
+      <!-- 扫描的休眠草稿只在扫描块提示 -->
       <DormantDraftBanner v-if="scanView" />
     </div>
-    <!-- annotate:标注的提示条(指纹不符、冲突、保存被拒),占 row1 -->
-    <AnnotationNotices v-if="annotating" class="notices-row" />
-    <!-- row1: 拓扑控制(可隐藏,wrapper .topology-row 让 CSS 精准跨列) -->
+    <!-- 第 2 行:拓扑控制(可隐藏,wrapper .topology-row 让 CSS 精准跨列) -->
     <div v-if="mode !== 'annotate' && showTopology" class="topology-row">
       <TopologyControl @hover-node="onHoverNode" />
     </div>
-    <!-- row2: K线 + 右栏(annotate / compare 是标注侧栏,app / scan 是诊断侧栏)。右栏靠图一侧有栏边,拖它改宽度;
-         标注侧栏另可用栏边的小箭头或 Shift+R 收起,收起时只藏不拆(页签、正在填的内容都留着),
-         收着时选中、画框都不自动打开;诊断侧栏的显隐照旧用 Sidebar 按钮,没有小箭头 -->
-    <KlineChart />
+    <!-- 第 3 行:annotate、compare 下标注的提示条(指纹不符、冲突、保存被拒) -->
+    <AnnotationNotices v-if="annotating" class="notices-row" />
+    <!-- 第 4 行:图那一列(图头 + K 线)+ 右栏(annotate / compare 是标注侧栏,app / 扫描块是诊断侧栏)。图头只横跨图那一列,
+         右栏和它并排。右栏靠图一侧有栏边,拖它改宽度;标注侧栏另可用栏边的小箭头或 Shift+R 收起,收起时只藏不拆
+         (页签、正在填的内容都留着),收着时选中、画框都不自动打开;诊断侧栏的显隐照旧用 Sidebar 按钮,没有小箭头 -->
+    <div class="chart-col">
+      <ChartHeader />
+      <KlineChart />
+    </div>
     <ColumnEdge v-if="annotating || showSidebar" class="edge" side="right" :tid="annotating ? 'ann-edge' : 'detail-edge'"
                 :collapsible="annotating" :collapsed="annotating && annCollapsed"
                 :close-tip="ANN_CLOSE_TIP" :open-tip="ANN_OPEN_TIP"
                 @toggle="annCollapsed = !annCollapsed" @dragstart="onRightDragStart" @drag="onRightDrag" />
     <AnnotationSidebar v-if="annotating" v-show="!annCollapsed" ref="rightEl" class="sidebar" :style="annStyle" />
     <DetailSidebar v-else-if="showSidebar" ref="rightEl" :style="detailStyle" />
-    <!-- scan 档没加载扫描(no_scan):图区空着,只写 no_scan;左栏照旧是扫描面板与空列表 -->
+    <!-- 扫描块没加载扫描(no_scan):图那一列(连图头)空着,只写 no_scan;左栏照旧是扫描面板与空列表 -->
     <div v-if="noScan" class="no-scan" data-testid="no-scan"
          :title="tipText(NO_SCAN_TIP)">no_scan</div>
-    <WorkingCopyDrawer :open="drawerOpen" @close="drawerOpen = false" />
+    <WorkingCopyDrawer :open="paramsDrawer" @close="paramsDrawer = false" />
     <!-- annotate、compare:对照窗(浮在图区上,开关在 stores/atomPeek.ts) -->
     <AtomPeek v-if="annotating" />
     <!-- Task 12 · 全局一次性提示(如 scan 完成自动固化 WC) -->
@@ -75,7 +64,7 @@ import { storeToRefs } from 'pinia'
 import TopologyControl from './TopologyControl.vue'
 import KlineChart from './KlineChart.vue'
 import DetailSidebar from './DetailSidebar.vue'
-import ParamsChip from './ParamsChip.vue'
+import ChartHeader from './ChartHeader.vue'
 import WorkingCopyDrawer from './WorkingCopyDrawer.vue'
 import DormantDraftBanner from './DormantDraftBanner.vue'
 import AnnotationSidebar from './AnnotationSidebar.vue'
@@ -93,9 +82,9 @@ import { useFeedbackStore } from '../stores/feedback'
 import type { Level } from '../types'
 
 const view = useViewStore()
-const { level, annotating, linkedView, mode, scanView, noScan } = storeToRefs(view)
+const { level, annotating, mode, scanView, noScan } = storeToRefs(view)
 const panels = usePanelsStore()
-const { showTopology, showSidebar, annCollapsed, annWidth, detailWidth } = storeToRefs(panels)
+const { showTopology, showSidebar, annCollapsed, annWidth, detailWidth, paramsDrawer } = storeToRefs(panels)
 
 // 右栏的宽度(几何见 columnLayout.ts;标注侧栏、诊断侧栏各记一份,stores/panels.ts)
 const rightEl = ref<{ $el: HTMLElement } | null>(null)   // 当前显示的那个右栏
@@ -110,13 +99,11 @@ function onRightDrag(dx: number) {
   if (annotating.value) annWidth.value = rightDragged(w, ANN_SIZE, window.innerWidth)
   else detailWidth.value = rightDragged(w, DETAIL_SIZE, window.innerWidth)
 }
-// 抽屉开关 ref 由 ChartArea 持有,ParamsChip 只 emit toggle-drawer;WorkingCopyDrawer(Task 11)在此渲染
-const drawerOpen = ref(false)
+// 参数抽屉(WorkingCopyDrawer)画在这里;开没开记在 stores/panels.ts,开关是页头扫描块的 ParamsChip 与下面的 Shift+P。
+// 参数抽屉是扫描的(Working Copy):离开扫描块就关掉(未存盘的编辑留在共享 model 里,重开不丢)
+watch(scanView, (v) => { if (!v) paramsDrawer.value = false })
 
-// 参数抽屉是扫描的(Working Copy):离开 scan 档就关掉(未存盘的编辑留在共享 model 里,重开不丢)
-watch(scanView, (v) => { if (!v) drawerOpen.value = false })
-
-// Shift+P 切换参数抽屉(与 ParamsChip 的 ✎ 按钮同一 toggle),只在 scan 档起作用。
+// Shift+P 切换参数抽屉(与 ParamsChip 的 ✎ 按钮同一 toggle),只在扫描块起作用。
 // window bubble 阶段;capture 阶段 onGlobalCharKey 已对 shift 整体让出不抢序。
 // 焦点在可编辑元素时放行 → 浏览器默认输入大写 P,不误关抽屉(防误触优先)。
 function onKey(e: KeyboardEvent) {
@@ -125,7 +112,7 @@ function onKey(e: KeyboardEvent) {
   const ae = document.activeElement as HTMLElement | null
   if (ae && ae.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
   e.preventDefault()
-  drawerOpen.value = !drawerOpen.value
+  paramsDrawer.value = !paramsDrawer.value
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
@@ -173,44 +160,37 @@ const NO_SCAN_TIP = bi('no 扫描 loaded; open or run one in the left panel', '�
 const panelToggles = computed(() => (annotating.value ? PANEL_TOGGLES.filter(t => t.key === 'topology') : PANEL_TOGGLES))
 
 function onHoverNode(_nodeId: string | null) { /* 高亮交互留 KlineChart 内部增强 */ }
-
-function onActivePatternChange(e: Event) {
-  view.setActivePattern((e.target as HTMLSelectElement).value)
-}
 </script>
 
 <style scoped>
-/* 三列:图、右栏靠图一侧的边、右栏(宽度由右栏自己的 style 定,没有右栏时后两列为 0);
+/* 三列:图那一列、右栏靠图一侧的边、右栏(宽度由右栏自己的 style 定,没有右栏时后两列为 0);
    图那一列最窄可到 0,右栏变宽时图跟着变窄(echarts 的画布有定宽,不设 0 下限会撑住这一列)。
-   row1 用 .topology-row 精准跨列(避开脆弱 nth-child) */
+   四行:深色副图控件条、拓扑、标注提示条(各自整宽,不在时那一行高 0),图那一列与右栏。 */
 .chart-area {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  grid-template-rows: auto auto 1fr;
+  grid-template-rows: auto auto auto 1fr;
   gap: 0;
   flex: 1;
   min-height: 0;
   min-width: 0;
 }
-.chart-area.annotating { grid-template-rows: auto auto auto 1fr; }
 .header-row, .level-bar, .chart-area > .topology-row, .chart-area > .notices-row { grid-column: 1 / -1; }
-.chart-area > .notices-row { grid-row: 2; }
-.chart-area > .kline-wrap-v2, .chart-area > .edge, .chart-area > .sidebar { grid-row: 3; }
+.chart-area > .header-row { grid-row: 1; }
+.chart-area > .topology-row { grid-row: 2; }
+.chart-area > .notices-row { grid-row: 3; }
+.chart-area > .chart-col, .chart-area > .edge, .chart-area > .sidebar { grid-row: 4; }
+.chart-area > .chart-col { grid-column: 1; }
 .chart-area > .edge { grid-column: 2; }
 .chart-area > .sidebar { grid-column: 3; }
-/* scan 档没加载扫描:盖住图区(图本身也是空的,压在图上的框选按钮等 z-index 10 的也盖住),只写 no_scan。K 线显式放第一列,和它叠在同一格,
-   否则显式放置的 no_scan 先占了第一列,K 线被自动放到新开的第二列 */
-.chart-area > .kline-wrap-v2 { grid-column: 1; }
+/* 图那一列:图头一行(高度不随看法变)+ K 线占其余 */
+.chart-col { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.chart-col > .kline-wrap-v2 { flex: 1 1 0; height: auto; min-height: 0; }
+/* 扫描块没加载扫描:盖住图那一列(连图头;图本身也是空的),只写 no_scan */
 .chart-area > .no-scan {
-  grid-row: 3; grid-column: 1; z-index: 20; display: flex; align-items: center; justify-content: center;
+  grid-row: 4; grid-column: 1; z-index: 20; display: flex; align-items: center; justify-content: center;
   background: #fff; font-family: var(--mono); font-size: 13px; color: var(--ink-empty);
 }
-/* annotate / compare:顶栏行(compare 才有)、拓扑(compare 才有)、标注提示条、K 线各占一行 */
-.chart-area.annotating > .header-row { grid-row: 1; }
-.chart-area.annotating > .topology-row { grid-row: 2; }
-.chart-area.annotating > .notices-row { grid-row: 3; }
-.chart-area.annotating > .kline-wrap-v2, .chart-area.annotating > .edge,
-.chart-area.annotating > .sidebar { grid-row: 4; }
 
 .level-bar {
   display: flex;
@@ -236,8 +216,6 @@ function onActivePatternChange(e: Event) {
 .level-btn:not(.panel-toggle) { font-family: var(--mono); }   /* 三档的固定文字是档位值本身 */
 .level-btn:hover { background: #2a2a4a; color: #ddd; }
 .level-btn.active { background: #4a4aaa; color: #fff; border-color: #6a6acc; }
-
-.active-pattern-select { margin-left: 8px; font-size: 12px; padding: 2px 4px; }
 
 /* Task 12 · 全局 toast:fixed 底部居中,浮在所有面板/弹窗之上 */
 .toast {

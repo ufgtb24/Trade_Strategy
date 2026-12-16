@@ -252,7 +252,7 @@ test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
     await page.getByTestId('mode-scan').click()
     await expect(page.getByTestId('finder-list')).toBeHidden()
     await expect(page.getByRole('button', { name: /打开历史/ })).toBeVisible()
-    await page.getByTestId('mode-annotate').click()
+    await page.getByTestId('block-annotation').click()
     await expect(page.getByTestId('finder-list')).toBeVisible()
     await expect(page.getByTestId('finder-tab-rally')).toHaveAttribute('aria-selected', 'true')
     expect(await scrollTop()).toBe(y)
@@ -260,7 +260,7 @@ test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
     // 换到 charts 页再进出 scan:还在 charts 页;切回 rally 页,滚动位置仍不变
     await page.getByTestId('finder-tab-charts').click()
     await page.getByTestId('mode-scan').click()
-    await page.getByTestId('mode-annotate').click()
+    await page.getByTestId('block-annotation').click()
     await expect(page.getByTestId('finder-tab-charts')).toHaveAttribute('aria-selected', 'true')
     await expect(page.getByTestId('finder-page-charts')).toBeVisible()
     await page.getByTestId('finder-tab-rally').click()
@@ -275,7 +275,7 @@ test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
     const y = await wrap.evaluate(el => el.scrollTop)
     expect(y).toBeGreaterThan(0)
 
-    await page.getByTestId('mode-annotate').click()
+    await page.getByTestId('block-annotation').click()
     await expect(page.getByTestId('finder-list')).toBeVisible()
     await expect(wrap).toBeHidden()
     await page.getByTestId('mode-scan').click()

@@ -1,0 +1,42 @@
+{
+  "1640x850": {
+    "topBar": {
+      "top": 0,
+      "height": 31,
+      "bottom": 31
+    },
+    "chartHeader": {
+      "top": 31,
+      "height": 27,
+      "bottom": 58
+    },
+    "mainChart": {
+      "top": 58,
+      "height": 668
+    },
+    "gridTop": 8,
+    "gridHeight": 467.2,
+    "klineAreaPageTop": 66,
+    "mode": "annotate"
+  },
+  "2560x1440": {
+    "topBar": {
+      "top": 0,
+      "height": 31,
+      "bottom": 31
+    },
+    "chartHeader": {
+      "top": 31,
+      "height": 27,
+      "bottom": 58
+    },
+    "mainChart": {
+      "top": 58,
+      "height": 1258
+    },
+    "gridTop": 8,
+    "gridHeight": 939.2,
+    "klineAreaPageTop": 66,
+    "mode": "annotate"
+  }
+}

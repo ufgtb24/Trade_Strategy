@@ -11,7 +11,7 @@ import { enterScanTier } from './scanTier'
  *    `股票 pattern range 起→止`,剪贴板里也是它);之后选中的路径、当前日、标注上的选中、视窗的起止都和之前一样。
  *    Shift+拖在成交量带上、从右往左拖。
  * 2. 工具亮着照样复制:annotate 的 box 工具亮着时 Shift+拖不画框、point 工具亮着时 Shift+点不放样本,工具都仍亮;
- *    compare 的 feedback 工具亮着时不弹反馈面板、工具仍亮,作答面板开着时不关它;app、scan 的「框选」亮着时
+ *    compare 的 feedback 工具亮着时不弹反馈面板、工具仍亮,作答面板开着时不关它;app、scan 的 brush(图头)亮着时
  *    不发框选查询(不按 Shift 拖照常发,作对照)。
  * 3. app 档 Shift+点主图上的 event 记号:照旧是跨图配对查询,两击后发出 scope=pair 查询,复制出的行没变。
  *    从顶栏切进的 app 档(现算)行里的 pattern 是顶栏的当前 pattern,Shift+C 复制选中的东西也是。
@@ -268,7 +268,7 @@ test.describe('主图上按住 Shift 复制一天、一段(四档)', () => {
     expect(await lastText(page)).toBe(before)
   })
 
-  test('app、scan:Shift+点 / 拖复制,选中与视窗不变;「框选」亮着不发查询;Shift+点记号照旧配对查询', async ({ page }) => {
+  test('app、scan:Shift+点 / 拖复制,选中与视窗不变;brush 亮着不发查询;Shift+点记号照旧配对查询', async ({ page }) => {
     await routeTo(page, backend!)
     await page.goto('/#sample=s-pc-11')
     await waitChart(page, 'AAPL')
@@ -294,11 +294,11 @@ test.describe('主图上按住 Shift 复制一天、一段(四档)', () => {
     await page.keyboard.press('Shift+C')
     await expect.poll(() => lastText(page)).toMatch(/^AAPL W底 event /)
 
-    // 「框选」亮着:Shift+拖照样复制,不发框选(scope=time)查询
+    // brush 亮着:Shift+拖照样复制,不发框选(scope=time)查询
     let timeQueries = 0
     page.on('request', r => { if (r.url().includes('scope=time')) timeQueries += 1 })
-    await page.getByRole('button', { name: '框选' }).click()
-    await expect(page.getByRole('button', { name: '框选' })).toHaveClass(/active/)
+    await page.getByTestId('tool-brush').click()
+    await expect(page.getByTestId('tool-brush')).toHaveClass(/\bon\b/)
     const ds = await datesOf(page), n = ds.length
     await shiftDrag(page, await xOf(page, n - 50), await klineY(page), await xOf(page, n - 35), await klineY(page))
     await expect.poll(() => lastText(page)).toBe(`AAPL W底 range ${ds[n - 50]}→${ds[n - 35]}`)
@@ -307,8 +307,8 @@ test.describe('主图上按住 Shift 复制一天、一段(四档)', () => {
     // 对照:不按 Shift 拖,框选照常发查询(证明上面的计数接得到)
     await drag(page, await xOf(page, n - 50), await klineY(page), await xOf(page, n - 35), await klineY(page))
     await expect.poll(() => timeQueries).toBeGreaterThan(0)
-    await page.getByRole('button', { name: '框选' }).click()
-    await expect(page.getByRole('button', { name: '框选' })).not.toHaveClass(/active/)
+    await page.getByTestId('tool-brush').click()
+    await expect(page.getByTestId('tool-brush')).not.toHaveClass(/\bon\b/)
 
     // Shift+点主图上的 event 记号:照旧是配对查询——两击后发出 scope=pair 查询;复制出的行没变
     await page.keyboard.press('Escape')
@@ -355,10 +355,10 @@ test.describe('主图上按住 Shift 复制一天、一段(四档)', () => {
     await zoomLast200(page)
     expect(await view(page, 'appId')).toBe('bo_only')
     await checkCopy(page, 'AAPL bo_only')
-    // scan 档的「框选」亮着:Shift+拖照样复制,不发框选查询
+    // 扫描块的 brush 亮着:Shift+拖照样复制,不发框选查询
     const tq = timeQueries
-    await page.getByRole('button', { name: '框选' }).click()
-    await expect(page.getByRole('button', { name: '框选' })).toHaveClass(/active/)
+    await page.getByTestId('tool-brush').click()
+    await expect(page.getByTestId('tool-brush')).toHaveClass(/\bon\b/)
     const ds2 = await datesOf(page), n2 = ds2.length
     await shiftDrag(page, await xOf(page, n2 - 50), await klineY(page), await xOf(page, n2 - 35), await klineY(page))
     await expect.poll(() => lastText(page)).toBe(`AAPL bo_only range ${ds2[n2 - 50]}→${ds2[n2 - 35]}`)
