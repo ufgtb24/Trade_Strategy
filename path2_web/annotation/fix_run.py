@@ -261,6 +261,14 @@ def running_since(rounds_dir: Path, machine: str) -> Optional[dt.datetime]:
     return _parse_time(h.get("started")) if h else None
 
 
+def brief_inputs(rounds_dir: Path, machine: str) -> dict:
+    """开头说明(tool_fixes.brief)与 GET /progress 的两个数(tool_fixes.standing)要的、修的运行这一侧的两样:
+    {tainted: 批次清单变了的那几次, running_since: 本机正在跑的那次起的时刻}。只读;没跑完的那次要不要先补比(settle)
+    由调用方定(开轮的命令先补比,/progress 不补)。"""
+    return {"tainted": [as_tainted(r) for r in tainted_runs(rounds_dir)],
+            "running_since": running_since(rounds_dir, machine)}
+
+
 def tainted_runs(rounds_dir: Path) -> list[dict]:
     """批次清单变了的那几次运行的记录(两台机器的都算,按编号排)。"""
     return [r for r in _records(Path(rounds_dir)) if r.get("tainted")]
