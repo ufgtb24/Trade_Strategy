@@ -20,7 +20,7 @@ import type { FeedbackStatusOf } from '../annotate/feedback'
 import type { FeedbackDays } from '../types'
 import { endIndex, startIndex } from '../annotate/boxGeometry'
 import { packLanes } from './geometry'
-import { VERMILION } from './annotateLanes'
+import { CHIP_BG, VERMILION } from './annotateLanes'
 import { MONO } from './fonts'
 import { bi, biJoin, type Bi, type TipLang } from '../i18n/tipText'
 
@@ -183,7 +183,7 @@ export function feedbackTip(fb: AnnFeedback, st: FeedbackStatusOf | null | undef
   if (places >= 2) head.push(`shared: ${places} places`)
   if (fb.nodes?.length) head.push(`nodes: ${fb.nodes.map(esc).join(', ')}`)
   if (fb.note) {
-    head.push(`note: <span style='font-family:sans-serif;background:#f4f4f5;padding:0 4px;border-radius:3px'>`
+    head.push(`note: <span style='font-family:sans-serif;background:${CHIP_BG};padding:0 4px;border-radius:3px'>`
               + `${esc(fb.note)}</span>`)
   }
   head.push(`status: ${esc(st?.status ?? 'null')}`)

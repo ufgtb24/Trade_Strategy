@@ -392,7 +392,7 @@ const refs = computed<string[]>(() => {
 .q { border-bottom: 1px solid var(--line-soft); }
 .q.current { outline: 2px solid var(--ink); outline-offset: -2px; }
 .head { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; }
-.head:hover { background: var(--line-soft); }
+.head:hover { background: var(--hover-bg); }   /* 比行里股票代码、pattern 名的浅灰底深一档 */
 .card { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px 8px; }
 .row { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .kv { display: flex; align-items: baseline; gap: 6px; }

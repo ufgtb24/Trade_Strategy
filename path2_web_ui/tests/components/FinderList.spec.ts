@@ -1,16 +1,17 @@
 // 标注三档的左栏:找图清单 rally / random / charts(components/FinderList.vue、LeftPanel.vue):
 // - 打开时落在 rally 页;rally 每行写这张图窗里标过的 pattern 名和框数,悬停 pattern 名列出样本;
-// - random 页按抽的先后列出这次用顶栏 random 抽过的图,只在页面内存里(刷新即新的 store,为空;不写浏览器存储);
+// - random 页按抽的先后列出这次用左栏顶行 random 抽过的图,只在页面内存里(刷新即新的 store,为空;不写浏览器存储);
 // - charts 页列出全部标过的股票;
 // - 点一行、PageUp / PageDown 换图不换档(annotate、compare、现算的 app 各一条);
 // - 焦点在单行、多行输入框、下拉框里时翻页键不切,自绘下拉(顶栏 pattern)菜单开着时也不切;scan 档里这里的翻页键不接;
-// - compare 下左栏没有 app 的任何结果(扫描列表的命中、收益列都不出现);切到 scan 档、再切回来,页签还在。
+// - compare 下左栏没有 app 的任何结果(扫描列表的命中、收益列都不出现);切到 scan 档、再切回来,页签还在;
+//   左栏顶行 symbol、random 只在标注块。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises, type VueWrapper } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import FinderList from '../../src/components/FinderList.vue'
 import LeftPanel from '../../src/components/LeftPanel.vue'
-import TopBar from '../../src/components/TopBar.vue'
+import SymbolRandomRow from '../../src/components/SymbolRandomRow.vue'
 import PatternPicker from '../../src/components/PatternPicker.vue'
 import { useViewStore } from '../../src/stores/view'
 import { useAnnotationStore } from '../../src/stores/annotation'
@@ -154,11 +155,11 @@ describe('FinderList · 三页的内容', () => {
     expect(cells(w, 'charts', 'row-boxes')).toEqual(['1', '1'])
   })
 
-  it('random:按抽的先后列出顶栏 random 抽过的图;刷新(新的页面状态)后为空;不写浏览器存储', async () => {
+  it('random:按抽的先后列出左栏顶行 random 抽过的图;刷新(新的页面状态)后为空;不写浏览器存储', async () => {
     const lsBefore = JSON.stringify(Object.entries(localStorage).sort())
     const ssBefore = JSON.stringify(Object.entries(sessionStorage).sort())
     const { w, view } = await mountFinder()
-    const top = keep(mount(TopBar))
+    const top = keep(mount(SymbolRandomRow))
     await flushPromises()
     for (const d of DRAWS) {
       vi.mocked(api.getRandom).mockImplementationOnce(() => Promise.resolve(d))
@@ -283,7 +284,7 @@ describe('FinderList · 按法', () => {
 })
 
 describe('LeftPanel · 随档换内容', () => {
-  it('compare 下左栏只有找图清单,没有 app 的任何结果;scan 档是扫描列表;切回来页签还在', async () => {
+  it('compare 下左栏只有顶行和找图清单,没有 app 的任何结果;scan 档是扫描列表、没有 symbol、random;切回来页签还在', async () => {
     useAnnotationStore().server = readOf(STATE)
     const w = keep(mount(LeftPanel, { attachTo: document.body }))
     const view = useViewStore()
@@ -291,6 +292,7 @@ describe('LeftPanel · 随档换内容', () => {
     await flushPromises()
     expect(w.get('[data-testid="scan-side"]').isVisible()).toBe(true)
     expect(w.get('[data-testid="finder-list"]').isVisible()).toBe(false)
+    expect(w.get('[data-testid="left-top-row"]').isVisible()).toBe(false)
 
     await w.get('[data-testid="finder-tab-charts"]').trigger('click')
     view.enterLinked('compare')
@@ -298,6 +300,7 @@ describe('LeftPanel · 随档换内容', () => {
     expect(view.comparing).toBe(true)
     expect(w.get('[data-testid="finder-list"]').isVisible()).toBe(true)
     expect(w.get('[data-testid="scan-side"]').isVisible()).toBe(false)
+    expect(w.get('[data-testid="left-top-row"]').isVisible()).toBe(true)
     // 看得见的部分里没有扫描列表的命中、收益列,也没有它的行
     const shown = w.findAll('*').filter(e => e.isVisible())
     expect(shown.some(e => e.classes('has-hit') || e.classes('col-fr') || e.classes('col-num'))).toBe(false)
@@ -308,6 +311,7 @@ describe('LeftPanel · 随档换内容', () => {
     view.enterScan()
     await flushPromises()
     expect(w.get('[data-testid="finder-list"]').isVisible()).toBe(false)
+    expect(w.get('[data-testid="left-top-row"]').isVisible()).toBe(false)
     view.enterAnnotate()
     await flushPromises()
     expect(w.get('[data-testid="finder-tab-charts"]').attributes('aria-selected')).toBe('true')

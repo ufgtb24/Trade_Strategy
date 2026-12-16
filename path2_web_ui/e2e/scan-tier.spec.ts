@@ -181,7 +181,9 @@ test.describe('块页签 annotation / scan 与图头', () => {
     await expect(page.getByTestId('wc-drawer')).toHaveCount(0)
 
     // annotate:敲字母不进搜索框,PageUp / PageDown 不切扫描股、不离开 annotate,Shift+P 不开抽屉。
-    // 前三档的翻页键归左栏找图清单:切到这次还空着的 random 页,清单没有行可翻,扫描列表也不接,图不换
+    // 前三档的翻页键归左栏找图清单:切到这次还空着的 random 页,清单没有行可翻,扫描列表也不接,图不换。
+    // 扫描块的左栏没有代码输入:先回标注块,再在左栏顶行输代码
+    await page.getByTestId('block-annotation').click()
     await openSymbol(page, OUTSIDE)
     await pickPattern(page, 'W底')
     await page.getByTestId('finder-tab-random').click()

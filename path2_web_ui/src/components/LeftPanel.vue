@@ -4,7 +4,9 @@
          内容不重排、不出横向滚动条。收起时 clip 藏起来(只藏不拆:页签、滚动位置、列表位置都留着) -->
     <div v-show="!panels.leftCollapsed" ref="clipEl" class="clip" data-testid="left-clip" :style="clipStyle">
       <div ref="contentEl" class="content" data-testid="left-content" :style="{ minWidth: `${LEFT_FLOOR}px` }">
-        <!-- 标注块:找图清单;扫描块:扫描面板与扫描结果列表。两份切块时只藏不拆,滚动位置与列表位置都留着 -->
+        <!-- 标注块:顶行 symbol、random,下面是找图清单;扫描块:扫描面板与扫描结果列表。两份切块时只藏不拆,
+             滚动位置、列表位置、输入框里打了一半的字都留着 -->
+        <SymbolRandomRow v-show="!scanView" />
         <FinderList v-show="!scanView" />
         <div v-show="scanView" class="scan-side" data-testid="scan-side">
           <SidebarPatternPanel />
@@ -23,19 +25,21 @@
 <script setup lang="ts">
 /**
  * 主视图的左栏,随页头的块页签换内容:
- * - 标注块(annotate / compare / app 三种看法):找图清单(FinderList),只列用户自己存下的东西和这次 random 抽到的图,
- *   不出现 app 的任何结果(扫描的命中、收益都不在这里);
- * - 扫描块:扫描的 Patterns 面板、扫描面板(扫描 ⚙、打开历史)和扫描结果列表,按法不变。
+ * - 标注块(annotate / compare / app 三种看法):顶上一行找图的入口 symbol、random(SymbolRandomRow,四个页签共用),
+ *   下面是找图清单(FinderList),只列用户自己存下的东西和这次 random 抽到的图,不出现 app 的任何结果(扫描的命中、
+ *   收益都不在这里);
+ * - 扫描块:扫描的 Patterns 面板、扫描面板(扫描 ⚙、打开历史)和扫描结果列表,按法不变;没有 symbol、random。
  *
  * 收起与拖宽(几何见 columnLayout.ts,状态在 stores/panels.ts,四档、三页共用一份):
  * - 靠图一侧的栏边(ColumnEdge)上有小箭头,点它或按 Shift+L(columnKeys.ts)收起;收起后左栏只剩那条栏边。
- *   收着时 PageUp / PageDown 照样换图(清单还挂着,只是看不见)。
+ *   收着时 PageUp / PageDown 照样换图(清单还挂着,只是看不见);symbol、random 随左栏收起,要先展开才能用。
  * - 拖栏边改露出多少,像抽屉:没拖过时全开;拖出的宽度超过当前内容的全宽时按全宽露出,
  *   换到内容更宽的页或档就恢复拖出的宽度。
  */
 import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import FinderList from './FinderList.vue'
+import SymbolRandomRow from './SymbolRandomRow.vue'
 import SidebarPatternPanel from './SidebarPatternPanel.vue'
 import SidebarScanPanel from './SidebarScanPanel.vue'
 import SidebarResultList from './SidebarResultList.vue'

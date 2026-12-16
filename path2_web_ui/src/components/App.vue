@@ -75,7 +75,10 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', keepFocusOnDisab
    --ink-off    没选上的状态(如未选中的页签),和点不了的按钮(见下 button:disabled)
    --ink-empty  空着的状态(如空页、占位)
    --line       面板分隔线;--line-strong 输入框边;--line-soft 页签栏下沿;--bar-bg 找图清单表头的底色(页头、图头是白底)
-   --chip-bg    不在输入框里的业务内容(如清单里的股票代码)的浅灰底 */
+   --chip-bg    不在输入框里的业务内容(用户起的名字、清单里的股票代码)的浅灰底:白底上要看得出,和 --line-soft 同值;
+                画布里画的、悬停框里的同一种底用 render/annotateLanes.ts 的 CHIP_BG(同值,测试核对)
+   --hover-bg   清单行悬停的底:比 --chip-bg 深一档,行里名字的浅灰底照样看得出
+   --edge-bg    左右栏栏边开着时的底(一大条浅灰面,不是名字的底,比 --chip-bg 浅一档,见 ColumnEdge.vue) */
 :root {
   --mono: ui-monospace, "JetBrains Mono", "DejaVu Sans Mono", Consolas, monospace;
   --ink: #111;
@@ -85,7 +88,9 @@ onBeforeUnmount(() => window.removeEventListener('pointerdown', keepFocusOnDisab
   --line-strong: #9ca3af;
   --line-soft: #e4e4e7;
   --bar-bg: #fafafa;
-  --chip-bg: #f4f4f5;
+  --chip-bg: #e4e4e7;
+  --hover-bg: #d1d5db;
+  --edge-bg: #f4f4f5;
 }
 /* 点不了的按钮,全界面一种样子:字(连同按钮里的字)--ink-off、边框 --line(比能点的按钮的边浅)、白底、
    指针不是手形;悬停照旧说原因。各组件的按钮样式是 scoped 的(带属性选择器,优先级更高),这里用 !important

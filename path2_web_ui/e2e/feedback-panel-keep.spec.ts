@@ -15,7 +15,8 @@ import { closeDisplay, openDisplay } from './displayPopover'
  * 3. Esc 关面板、不存;Shift+L / Shift+R 改左右栏的宽:焦点在 body 时照常收起、面板还开着、整块在视口里、跟着竖带
  *    重新落位(不压竖带)、草稿原样;
  *    焦点在 note 里打出字母,在 node 按钮上什么都不做。
- * 4. 点页头的 tip 切语言不关面板、草稿原样(正是要看面板的悬停);点图头的 mode、页头的块页签 scan 是换上下文,面板关。
+ * 4. 点页头的 tip 切语言不关面板、草稿原样(正是要看面板的悬停);点图头的 mode、页头的块页签 scan、左栏顶行的 symbol、
+ *    random 是换上下文,面板关。
  * 截图(元素级)挂在测试结果里:平移后的面板与竖带(panel-after-pan.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  *
  * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
@@ -468,7 +469,7 @@ test.describe('反馈面板开着时草稿不丢', () => {
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}LR` })
   })
 
-  test('点页头 tip 不关面板、草稿原样;点图头 mode、页头块页签 scan 关面板', async ({ page }) => {
+  test('点页头 tip 不关面板、草稿原样;点图头 mode、页头块页签 scan、左栏顶行 symbol、random 关面板', async ({ page }) => {
     await enterCompare(page, backend!)
     await openNearBuy(page)
     await writeDraft(page)
@@ -484,20 +485,35 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await expect.poll(() => fbPanel(page)).toBeNull()
     await expect.poll(() => viewOf(page, 'mode')).toBe('annotate')
     // 页头块页签 scan:同样关
+    /** 回到 compare 下的 AAPL:等现算的 app 跑完,图窗缩到最后 200 根 */
+    const readyCompare = async () => {
+      await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
+      await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null),
+                        { timeout: 60_000 }).toBe(SYMBOL)
+      await page.evaluate(() => {
+        const main = (window as any).__e2e.chartMain()
+        const n = main.getOption().xAxis[0].data.length
+        main.dispatchAction({ type: 'dataZoom', start: ((n - 200) / n) * 100, end: 100 })
+      })
+      await page.waitForTimeout(300)
+    }
     await page.getByTestId('mode-compare').click()
-    await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
-    await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null),
-                      { timeout: 60_000 }).toBe(SYMBOL)
-    await page.evaluate(() => {
-      const main = (window as any).__e2e.chartMain()
-      const n = main.getOption().xAxis[0].data.length
-      main.dispatchAction({ type: 'dataZoom', start: ((n - 200) / n) * 100, end: 100 })
-    })
-    await page.waitForTimeout(300)
+    await readyCompare()
     await openNearBuy(page)
     await writeDraft(page)
     await page.getByTestId('mode-scan').click()
     await expect.poll(() => fbPanel(page)).toBeNull()
     await expect.poll(() => viewOf(page, 'scanView')).toBe(true)
+    // 左栏顶行的 symbol、random(回标注块,落回 compare、还是这只):换上下文,同样关
+    await page.getByTestId('block-annotation').click()
+    await readyCompare()
+    await openNearBuy(page)
+    await writeDraft(page)
+    await page.getByTestId('symbol-input').click()
+    await expect.poll(() => fbPanel(page)).toBeNull()
+    await openNearBuy(page)
+    await writeDraft(page)
+    await page.getByTestId('random-button').click()
+    await expect.poll(() => fbPanel(page)).toBeNull()
   })
 })

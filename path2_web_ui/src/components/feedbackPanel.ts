@@ -3,7 +3,7 @@
  * 面板组件见 FeedbackPanel.vue,接线见 KlineChart.vue:
  * - panelKeyAction:面板开着时这一下按键归不归面板——Enter 保存(焦点在面板的按钮上也是保存,浏览器默认的
  *   「Enter 点按钮」被截下;按住不放的自动重复截下但不存)、Esc 退一层(annotate/escLayers.ts);Shift+Enter 不截(note 是多行文本区,它在里面是换行);输入法组字中(isComposing,或 keyCode 229)一律不截:中文理由组字时
- *   Enter 是上屏、Esc 是取消组字。焦点在面板外的输入框里(顶栏代码框、侧栏的 note 等)时也不截,按键归那个框。
+ *   Enter 是上屏、Esc 是取消组字。焦点在面板外的输入框里(左栏顶行的代码框、侧栏的 note 等)时也不截,按键归那个框。
  *   ←/→ 不截,照旧在族里走(面板不抢焦点就是为了它);
  * - keepsKeyInPanel / typesText:焦点在面板里时的守卫——按键只作用于面板里的东西,不走到页面的全局快捷键
  *   (Delete 删框或整条反馈、PageUp / PageDown 换股、Shift+F / Shift+B 点亮工具、←/→ ↑/↓ 走动……);

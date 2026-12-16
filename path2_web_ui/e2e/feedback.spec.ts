@@ -896,6 +896,8 @@ test.describe('反馈(new_step + 手写 mapping,CRNC)', () => {
     const halfK = ((await xOf(page, G.buys[0] + 1)) - (await xOf(page, G.buys[0]))) / 2
     const edgeX = (await xOf(page, G.buys[0])) - halfK + 1                   // 竖带左边往里 1 像素
     const cursorAt = async (x: number) => {
+      // 先挪开再挪回:鼠标已停在这一点时再挪到同一点,浏览器不一定再发 mousemove,图上的光标就停在旧的样子
+      await page.mouse.move(x, yk + 20)
       await page.mouse.move(x, yk)
       return page.evaluate(() => (window as any).__e2e.chartMain().getZr().painter.getViewportRoot().style.cursor as string)
     }

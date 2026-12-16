@@ -11,6 +11,7 @@ import { derivePeakStates, peakIdIndex } from './peakState'
 import { NO_HIGHLIGHT, dimOpacity, eventMarkDim, familyLineDim, hitMarkDim, hitMarkGrows, isRelatedMark, markScaleY, relatedEdgeRect,
          type Highlight } from './selHighlight'
 import { MONO } from './fonts'
+import { CHIP_BG } from './annotateLanes'
 import { tipText, type Bi } from '../i18n/tipText'
 import {
   FEEDBACK_MARK_PAD, FEEDBACK_SELECTED_OUTSET, FEEDBACK_SERIES, FEEDBACK_TEXT_PAD,
@@ -840,7 +841,7 @@ export function buildSubDecorGraphics(
       style: rich
         ? { text: rich, ...bg, rich: {
             n: { fill: '#000000', fontSize: 13, fontWeight: weight },
-            biz: { fill: '#000000', fontSize: 12, backgroundColor: '#f4f4f5', padding: [1, 4], borderRadius: 3 },
+            biz: { fill: '#000000', fontSize: 12, backgroundColor: CHIP_BG, padding: [1, 4], borderRadius: 3 },
             tag: { fill: '#000000', fontSize: 11, fontFamily: MONO },
             // 选中的 event 画不出来时的替身:粗框框住它(全图唯一的粗框仍指着选中的那一个)
             hid: { fill: '#000000', fontSize: 11, fontFamily: MONO, borderColor: FRAME_EDGE, borderWidth: FRAME_W,

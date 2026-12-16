@@ -297,7 +297,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onDocKey, true))
 /* 能点的(盲看标记上的):手形,悬停时描一圈黑虚线 */
 .is-click { cursor: pointer; }
 .is-click:hover { outline: 1px dashed var(--ink); outline-offset: 0; }
-/* 原话是用户写的、不在输入框里:正常字体加浅灰底(同侧栏的 ann-biz);主动引用是更深的灰底,仍分得开 */
+/* 原话是用户写的、不在输入框里:正常字体加浅灰底(同侧栏的 ann-biz);主动引用是更深的灰底,靠深色细框和左边竖条分开 */
 .peek-body {
   font: 13px/1.45 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: var(--chip-bg); padding: 0 4px; border-radius: 3px; min-width: 0; max-width: 100%; box-sizing: border-box;
