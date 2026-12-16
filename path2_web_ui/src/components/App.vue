@@ -20,8 +20,12 @@ import { useFeedbackStore } from '../stores/feedback'
 import { useLastViewStore } from '../stores/lastView'
 import { parseLink } from '../annotate/directLinks'
 import { onColumnKey } from './columnKeys'
+import { onPeaksKey } from './peaksKey'
+import { installPopoverGuards } from '../stores/popovers'
 import { keepFocusOnDisabled } from './disabledPress'
 
+// 弹层(显示设置等)的 Esc 与点外面:在任何面板之前挂到 window 的捕获阶段,Esc 才排得在作答面板前面(stores/popovers.ts)
+installPopoverGuards()
 // 启动即加载 config,使 loadScanFile 能读到持久化的 last_selected_pattern
 onMounted(() => { void useConfigStore().load() })
 // 标注:启动即读一遍(全部批次重放出的状态);之后每次保存都换上后端回来的结果
@@ -55,6 +59,9 @@ onBeforeUnmount(() => window.removeEventListener('beforeunload', _guard))
 // 左右栏的收起快捷键 Shift+L / Shift+R(columnKeys.ts)
 onMounted(() => window.addEventListener('keydown', onColumnKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onColumnKey))
+// Shift+K 开关 peaks(peaksKey.ts)
+onMounted(() => window.addEventListener('keydown', onPeaksKey))
+onBeforeUnmount(() => window.removeEventListener('keydown', onPeaksKey))
 
 // 点在点不了的按钮上不夺走原话、输入框的焦点(./disabledPress.ts)
 onMounted(() => window.addEventListener('pointerdown', keepFocusOnDisabled, true))

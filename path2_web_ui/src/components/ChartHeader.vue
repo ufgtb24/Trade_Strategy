@@ -48,16 +48,7 @@
       <span v-if="appLink.runStatus" class="status" data-testid="app-status"
             :title="tipText(RUN_HINT[appLink.runStatus])">{{ appLink.runStatus }}</span>
     </div>
-    <div class="grp" data-testid="ref-group">
-      <span class="key" :title="tipText(REF_KEY_TIP)">ref</span>
-      <label :class="['chk', { off: !refs.available }]"
-             :title="tipText(refs.available ? PEAKS_TIP : PEAKS_OFF_TIP)">
-        <input type="checkbox" data-testid="ref-peaks" :checked="refs.peaks" :disabled="!refs.available"
-               @change="refs.setPeaks(($event.target as HTMLInputElement).checked)" />peaks
-      </label>
-      <span v-if="refs.status" class="status" data-testid="ref-status"
-            :title="tipText(PEAKS_HINT[refs.status])">{{ refs.status }}</span>
-    </div>
+    <DisplaySettings />
   </div>
 </template>
 
@@ -75,17 +66,18 @@
  *   Shift+F 点亮 / 熄灭 feedback。brush = 点亮后在主图上拖过一段,列出这段里在闸上失败的 attempt;它点亮后一直亮着,
  *   直到再点、Shift+, 或换股票才熄(stores/brush.ts);
  * - compare、app 下:当前 pattern 的 app 名与它的运行状态(loading / load_failed);
- * - ref:参照层,目前只有 peaks(stores/refLayers.ts)。只在 annotate / compare 下可用,别的看法下变灰;默认关,换股票自动关。
- * 点 mode、tool 的按钮不算作答面板的「面板里」,面板关(换上下文)。
+ * - display:按钮上常显显示设置的摘要,点开是显示设置弹层(peaks、显示档位、node 显隐、副图缩放、拓扑面板与滑块的
+ *   开关,见 DisplaySettings.vue)。
+ * 点 mode、tool 的按钮不算作答面板的「面板里」,面板关(换上下文);点 display 和弹层里的开关不关。
  */
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
-import { useRefLayerStore, type PeaksStatus } from '../stores/refLayers'
 import { useAppLinkStore, type RunStatus } from '../stores/appLink'
 import { useBrushStore } from '../stores/brush'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
+import DisplaySettings from './DisplaySettings.vue'
 
 const MODE_KEY_TIP = bi('pressed = your choice; grayed = unavailable now', '按下 = 你选的；变灰 = 现在用不了')
 const ANNOTATE_TIP = bi('your annotation only', '只有你的标注')
@@ -100,25 +92,14 @@ const TOOL_FEEDBACK_TIP = bi("on: drag across the chart to give feedback on the 
                              '点亮后：在图上拖过一段，对这段里 app 的 buy point 给 feedback，或拖选中那条 feedback 的竖带的边来改它的范围；用一次就熄灭。Shift+F 点亮 / 熄灭，Esc 熄灭')
 const TOOL_BRUSH_TIP = bi('on: drag across the 主图 to list the attempts that failed at a 闸 in that period. Unlike box, point and feedback, which turn off after one use, it stays on: click again or press Shift+, to turn it off (changing the symbol and Esc also turn it off)',
                           '点亮后：在主图上拖过一段，列出这段里在闸上失败的 attempt。它和 box、point、feedback 不同（那几个用一次就熄灭），会一直亮着：再点或按 Shift+, 熄灭（换股票、Esc 也会熄）')
-const REF_KEY_TIP = bi('reference layers computed by the system; off by default, off again when the symbol changes',
-                       '系统算出的参照层；默认关，换股票后自动关上')
-const PEAKS_TIP = bi('pk found by bo detection, as horizontal lines up to the bar that first breaks them',
-                     'bo 检测找到的 pk，画成横线，一直画到第一次突破它的那根 K 线')
-const PEAKS_OFF_TIP = bi('only in annotate / compare, with a symbol open', '只在 annotate / compare 下、打开了股票时可用')
 const RUN_HINT: Record<RunStatus, Bi> = {
   loading: bi('running the app of the current pattern on this symbol', '正在这只股票上跑当前 pattern 的 app'),
   load_failed: bi('could not run the app of the current pattern on this symbol', '没能在这只股票上跑当前 pattern 的 app'),
-}
-const PEAKS_HINT: Record<PeaksStatus, Bi> = {
-  loading: bi('loading the pk of this symbol', '正在取这只股票的 pk'),
-  load_failed: bi('could not load the pk', '没取到 pk'),
-  empty: bi('bo detection found no pk in the 训练段 of this symbol', 'bo 检测在这只股票的训练段里没找到 pk'),
 }
 
 const view = useViewStore()
 const { symbol, annotating, mode, linkedView, scanView } = storeToRefs(view)
 const ann = useAnnotationStore()
-const refs = useRefLayerStore()
 const appLink = useAppLinkStore()
 const brush = useBrushStore()
 
@@ -176,7 +157,4 @@ function modeTitle(m: 'compare' | 'app'): Bi {
 }
 .copy-symbol-btn:focus:not(:focus-visible), .entry:focus:not(:focus-visible) { outline: none; }
 .app-id { padding: 0 4px; }
-.chk { display: flex; align-items: center; gap: 3px; font-family: var(--mono); font-size: 12px; color: var(--ink); cursor: pointer; }
-.chk input { margin: 0; accent-color: var(--ink); }   /* 勾上是黑的:浏览器默认的蓝会被读成会话蓝 */
-.chk.off { color: var(--ink-off); cursor: default; }   /* 勾选框点不了:标签字同点不了的按钮一样灰 */
 </style>

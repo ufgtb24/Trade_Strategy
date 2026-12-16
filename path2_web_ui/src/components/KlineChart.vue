@@ -6,9 +6,9 @@
     <ResizableDivider @drag="onDrag" @dragend="onDragEnd" @dblclick="onDblclick" />
     <WalkStatusBar v-if="mode !== 'annotate'" ref="walkBarRef" :feedback="walkFeedback" @feedback="toggleFeedbackPanel" />
     <div class="sub-outer" :style="{ height: effectiveSubH + 'px' }" ref="subOuterEl">
-      <!-- 副图竖直缩放挪到顶栏(ChartArea 的 #band-zoom-slot):浮在副图右上角会盖住最右边的 ▲ 与 ✓ / ✗、hit 的 ▼
-           (训练段末日附近的样本正落在那里);顶栏和这个控件同在 annotate 以外的模式出现 -->
-      <Teleport v-if="mode !== 'annotate' && zoomSlot" :to="zoomSlot">
+      <!-- 副图竖直缩放控件画在显示设置弹层 size 一节(落点见 bandZoomSlot.ts,弹层开着时才有):浮在副图右上角会盖住
+           最右边的 ▲ 与 ✓ / ✗、hit 的 ▼(训练段末日附近的样本正落在那里)。annotate 下副图不缩放,不画 -->
+      <Teleport v-if="mode !== 'annotate' && bandZoomSlot" :to="bandZoomSlot">
       <!-- data-feedback-keep:按这几个按钮缩放副图不算「点面板外」,开着的反馈面板不关(FeedbackPanel.vue) -->
       <div class="band-zoom-controls" data-testid="band-zoom-controls" data-feedback-keep @wheel.stop>
         <button type="button" class="band-zoom-btn" data-testid="band-zoom-minus"
@@ -148,6 +148,7 @@ import {
 } from '../render/cutBars'
 import type { BandGeom } from '../render/subGeometry'
 import { keepPress } from './pressKeep'
+import { bandZoomSlot } from './bandZoomSlot'
 import CutPanel from './CutPanel.vue'
 
 const view = useViewStore()
@@ -1471,15 +1472,9 @@ const shiftCopy = createShiftCopyGesture({
 // 换股票、换模式时熄灭工具:亮着的工具只对眼前这张图用一次;停着的记号也作废(图换了,鼠标没动也不再算停在它上面)
 watch([symbol, mode], () => { ann.tool = null; hoverMarker = null })
 
-// 副图竖直缩放控件的落点:顶栏里的 #band-zoom-slot(ChartArea,annotate 以外的模式才有)。
-// 每次换模式等 DOM 更新完再找;找不到(单独挂载本组件时)就不画控件。
-const zoomSlot = shallowRef<HTMLElement | null>(null)
-const findZoomSlot = () => { zoomSlot.value = document.getElementById('band-zoom-slot') }
-watch(mode, findZoomSlot, { flush: 'post' })
 
 // ── 挂钩 chart 生命周期 ─────────────────────────────────────────────
 onMounted(() => {
-  findZoomSlot()
   window.addEventListener('keydown', onKeyDown)
   document.addEventListener('click', handleDocumentClick)
 
@@ -1877,35 +1872,32 @@ watch(activeDetailCard, (v, prev) => {
   /* height 由 :style 动态设 */
   min-width: 0;
 }
+/* 副图缩放控件(画在显示设置弹层里):固定文字与符号黑色、等宽;按钮白底、--line-strong 边,悬停加一层浅灰底 */
 .band-zoom-controls {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding: 2px 4px;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  margin-right: 8px;
   user-select: none;
 }
 .band-zoom-btn {
   width: 20px;
   height: 20px;
   padding: 0;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--line-strong);
   border-radius: 2px;
-  background: #f8fafc;
-  color: #334155;
+  background: #fff;
+  color: var(--ink);
   font-size: 13px;
   line-height: 1;
   cursor: pointer;
 }
-.band-zoom-btn:hover:not(:disabled) { background: #e2e8f0; }   /* 点不了(灰)的样子见 App.vue 的 button:disabled */
+.band-zoom-btn:hover:not(:disabled) { background: var(--line-soft); }   /* 点不了(灰)的样子见 App.vue 的 button:disabled */
 .band-zoom-readout {
   min-width: 36px;
   text-align: center;
-  font-size: 11px;
-  color: #334155;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 .driver-menu {
