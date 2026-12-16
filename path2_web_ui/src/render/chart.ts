@@ -527,7 +527,16 @@ export function emptyEventBundle(bars: Bar[]): EventBundle {
 // ── 主图布局:上面 K 线区(grid0),下面成交量带(grid1),共用 x 轴缩放 ──
 /** 成交量带高度 / K 线区高度:默认「约主图的四分之一」,待验证。 */
 export const VOLUME_HEIGHT_RATIO = 0.25
-export const MAIN_GRID_TOP = 40        // 顶部留给代码标题条
+/** K 线区上沿离主图容器顶几像素。compare、app、扫描块是 40:bo、pk 的记号和编号画在最高那根 K 线上方,最高要伸出
+ *  K 线区上沿约 20px(PEAK_ID_STACK_PT、BO_STACK_PT 与 PRICE_PAD_RATIO 合起来),缩了就切掉主图内容。
+ *  annotate 下主图里最高那根 K 线上方什么都不画(样本记号画在 K 线下方),只留够价格轴最上面那个刻度字(起点值,待实测)。
+ *  股票代码不画在这里,在图头(ChartHeader.vue)。 */
+export const MAIN_GRID_TOP = 40
+export const MAIN_GRID_TOP_ANNOTATE = 8
+/** 按模式取 K 线区上沿:annotate 用 MAIN_GRID_TOP_ANNOTATE,其余(compare、app、扫描块)用 MAIN_GRID_TOP。 */
+export function mainGridTop(mode: 'annotate' | 'compare' | 'app'): number {
+  return mode === 'annotate' ? MAIN_GRID_TOP_ANNOTATE : MAIN_GRID_TOP
+}
 export const MAIN_GRID_GAP = 16        // K 线区与成交量带之间(两条 y 轴的端点刻度不相撞)
 export const MAIN_GRID_LEFT = 56
 export const MAIN_GRID_RIGHT = 16
@@ -536,7 +545,7 @@ export const MAIN_BOTTOM_WITH_SLIDER = 60   // 成交量带下沿到容器底:�
 export const MAIN_BOTTOM_NO_SLIDER = 20     // 只剩日期刻度
 
 /** 主图两个 grid 的像素布局:成交量带高 = K 线区高 × VOLUME_HEIGHT_RATIO,滑块留在最下方。top 是 K 线区上沿离
- *  容器顶几像素(主图留给代码标题条;对照窗的小图 render/peekChart.ts 另给)。 */
+ *  容器顶几像素(主图按模式取 mainGridTop;对照窗的小图 render/peekChart.ts 另给)。 */
 export function mainGridLayout(height: number, sliderShow: boolean, top: number = MAIN_GRID_TOP) {
   const bottom = sliderShow ? MAIN_BOTTOM_WITH_SLIDER : MAIN_BOTTOM_NO_SLIDER
   const usable = Math.max(0, height - top - MAIN_GRID_GAP - bottom)
@@ -585,7 +594,7 @@ function formatVolumeTick(v: number): string {
 
 export function buildMainOption(
   bars: Bar[], bundle: EventBundle, input: MainOptionInput,
-  opts?: { getChartEl?: () => HTMLElement | null; height?: number },
+  opts?: { getChartEl?: () => HTMLElement | null; height?: number; top?: number },
 ): unknown {
   const { strictWindow, sliderShow, zoomOverride,
           tooltipResolver, hitLabel } = input
@@ -640,7 +649,7 @@ export function buildMainOption(
     animation: false,
     tooltip,
     // axisPointer.link 删除:双实例 echarts.connect 接管
-    grid: mainGridLayout(opts?.height ?? MAIN_DEFAULT_HEIGHT, sliderShow ?? true),
+    grid: mainGridLayout(opts?.height ?? MAIN_DEFAULT_HEIGHT, sliderShow ?? true, opts?.top),
     xAxis: [{
       type: 'category', data: dates, gridIndex: 0, boundaryGap: true,
       axisLine: { onZero: false }, splitLine: { show: false },

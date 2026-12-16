@@ -1,8 +1,7 @@
 <!-- 参数模式 chip(两态):灰=浏览(snapshot)/绿=探索(Working Copy 现算)+ 白点(WC≠snapshot)
-     + 内嵌圆形抽屉 toggle 按钮(任何态可点,P3;开/关随抽屉状态填充蓝/白,与模式解耦)+ yaml 漂移 ⚠。
-     spec: docs/research/params-editor-followup-decisions.md D1/D2/D3/P3
+     + 内嵌圆形抽屉 toggle 按钮(任何态可点;开/关随抽屉状态填充蓝/白,与模式解耦)+ yaml 漂移 ⚠。
      chip 文本点击=A/B 开关(视图轴唯一入口):有 WC 双向 toggle,无 WC 无反应(先在抽屉 Write Copy 立副本,再点 chip 切换)。
-     无 snapshot 的 scan(legacy)已淘汰(D3):chip 整体不渲染。-->
+     无 snapshot 的 scan(legacy)已淘汰:chip 整体不渲染。-->
 <template>
   <div v-if="scanFile && activePatternId && hasSnapshot" class="params-chip-wrap">
     <div class="chip" data-testid="params-chip" :class="modeClass">
@@ -96,13 +95,13 @@ watch([scanFile, activePatternId], async () => {
 <style scoped>
 .params-chip-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent;
-        border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 12px; }
+        border-radius: 12px; padding: 0 3px 0 10px; font-size: 12px; }   /* 在页头一行里:不比页头的输入框高,页头不因它变高 */
 .chip-label { cursor: default; user-select: none; border-radius: 8px; padding: 0 4px; margin: 0 -4px; }
 .chip-label.actionable { cursor: pointer; }
 .chip-label.actionable:hover { background: rgba(0,0,0,.08); }   /* 模式无关暗化:灰/绿底上均可辨 */
 .mode-browse  { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
 .mode-explore { background: #10b981; color: #ffffff; border-color: #047857; font-weight: 600; }
-.drawer-btn { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18);
+.drawer-btn { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18);
               background: #ffffff; color: #475569; cursor: pointer; font-size: 12px; line-height: 1;
               display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .drawer-btn:hover { background: #e2e8f0; }
@@ -110,7 +109,6 @@ watch([scanFile, activePatternId], async () => {
 .drawer-btn.open:hover { background: #1d4ed8; }
 .dirty { margin-left: 4px; color: #dc2626; }
 .mode-explore .dirty { color: #ffffff; }  /* 红点在饱和绿上=红绿配,色弱不可见,改白点靠亮度差 */
-.warn { color: #fcd34d; font-size: 16px; font-weight: 700; cursor: help; line-height: 1;
-        text-shadow: 0 0 2px rgba(0,0,0,0.6); }  /* yaml 漂移:亮琥珀 ⚠,与 dirty 白点语义/视觉分离 */
-.anchor-missing { color: #94a3b8; font-size: 13px; font-weight: 700; cursor: help; line-height: 1; }  /* 锚文件已删除:灰"?",与 mismatch 琥珀⚠分离 */
+.warn { color: var(--ink); font-size: 16px; font-weight: 700; cursor: help; line-height: 1; }  /* yaml 漂移:⚠(在白底页头上,黑字) */
+.anchor-missing { color: var(--ink); font-size: 13px; font-weight: 700; cursor: help; line-height: 1; }  /* 锚文件已删除:「?」,和 ⚠ 靠字形分开 */
 </style>

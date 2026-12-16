@@ -28,26 +28,7 @@
       </Teleport>
       <div ref="subInnerEl" class="sub-inner" :style="{ height: subCanvasH + 'px' }" @contextmenu="handleContextMenu" />
     </div>
-    <!-- 主图顶部居中标题:HTML 代码 + 一键复制按钮(取代原 canvas title)。
-         code 用 HTML,可直接选中复制;按钮紧跟代码右侧。容器 pointer-events:none,
-         仅文字/按钮可交互,不挡标题区 K 线拖拽。 -->
-    <div v-if="symbol" class="symbol-title-bar">
-      <span class="symbol-text" :data-symbol="symbol">{{ symbol }}</span>
-      <button type="button" class="copy-symbol-btn"
-              :title="tipText(copySymbolTip)"
-              aria-label="复制股票代码"
-              @click.stop="copySymbol">
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-          <rect x="5.2" y="5.2" width="8.6" height="8.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
-          <rect x="2.2" y="2.2" width="8.6" height="8.6" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4"/>
-        </svg>
-      </button>
-    </div>
-    <div v-if="!annotating" class="brush-toggle-wrap">
-      <button type="button" class="brush-toggle-btn" :class="{ active: brushActive }"
-              :title="tipText(BRUSH_TIP)"
-              @click="toggleBrush">框选</button>
-    </div>
+    <!-- 股票代码与复制按钮、brush 按钮在图头(ChartHeader.vue);brush 亮没亮记在 stores/brush.ts,主图光标态在这里照它切 -->
     <CrosshairOverlay :x="overlayX" />
     <!-- annotate:改起止停在样本日时,鼠标旁写它是哪个样本的成员框 -->
     <div v-if="resizeStop" class="resize-stop" data-testid="resize-stop"
@@ -104,13 +85,14 @@ import { createBrushRequestHandler } from './klineBrushHandler'
 import { computeRightAnchoredZoom } from './klineCtrlZoom'
 import { storeToRefs } from 'pinia'
 import { useViewStore } from '../stores/view'
+import { useBrushStore } from '../stores/brush'
 import { dispatchDebugMenu, type MenuDispatch } from './KlineChart.debug-menu'
 import { usePanelsStore } from '../stores/panels'
 import { getAllOhlc, getOhlc } from '../api'
 import { zoomForWindow } from '../annotate/viewWindow'
 import {
   computeEventData, buildMainOption, buildSubOption, zoomedAxesPatch,
-  emptyEventBundle, mainGridLayout, MAIN_GRID_LEFT, MAIN_GRID_RIGHT, type BandLabelExtra, type EventBundle,
+  emptyEventBundle, mainGridLayout, mainGridTop, MAIN_GRID_LEFT, MAIN_GRID_RIGHT, type BandLabelExtra, type EventBundle,
 } from '../render/chart'
 import {
   computeSubGeometry, composeEffectiveSubH, SUB_CANVAS_MIN_H, MIN_SUB_H,
@@ -624,7 +606,7 @@ const overlayX = ref<number | null>(null)
 const mainCanvasOffsetX = ref<number>(0)
 
 // ── 入口 A(Task 18):主图 brush 框选时段 → scope=time 查询 ───────────────────
-// brush 组件配置只需最简实现(spec 明确要求),不做 toolbox UI,靠下方按钮
+// brush 组件配置只需最简实现(spec 明确要求),不做 toolbox UI,靠图头的 brush 按钮(ChartHeader.vue)
 // takeGlobalCursor 切换刷选态;outOfBrush.colorAlpha=1 关掉默认淘选变暗视觉副作用
 // (candlestick/自定义 marker 系列不需要被 brush 的可视化管线改色)。
 // removeOnClick:false + transformable:false:框选完的 area 保持为"仅装饰"覆盖层,
@@ -641,28 +623,23 @@ const BRUSH_OPTION = {
   removeOnClick: false,
   transformable: false,
 }
-const brushActive = ref(false)
-function toggleBrush() {
-  brushActive.value = !brushActive.value
+// brush 亮没亮记在 stores/brush.ts(图头按钮、Shift+, 都切它);主图的光标态跟着它切:亮着拖动是框选,熄了是平移。
+// 熄灭的各条路(再点、Shift+, 、换股票、换 active pattern、关掉时段卡片、Esc、换到 annotate / compare)都只改它
+const brush = useBrushStore()
+watch(() => brush.on, (on) => {
   chartMain?.dispatchAction({
     type: 'takeGlobalCursor',
     key: 'brush',
-    brushOption: { brushType: brushActive.value ? 'lineX' : false, brushMode: 'single' },
+    brushOption: { brushType: on ? 'lineX' : false, brushMode: 'single' },
   })
-}
-/** 清主图已落 brush area + 同步 brushActive=false(退出光标态)。切股/切 pattern/
- * 离开 time 卡片时联动,防跨股残影与视觉噪音。副作用:也把 Esc/按钮/联动三条路径
- * 收敛到同一状态,后续 watcher 依赖 brushActive 不会 desync。 */
+})
+// annotate、compare 下没有 brush 按钮:换过去时熄掉,免得拖动悄悄还是框选
+watch(annotating, (v) => { if (v) brush.off() })
+/** 清主图已落 brush area 并熄掉 brush。切股/切 pattern/离开 time 卡片时联动,防跨股残影与视觉噪音。 */
 function clearBrushAreas() {
   if (!chartMain) return
   chartMain.dispatchAction({ type: 'brush', areas: [] })
-  if (brushActive.value) {
-    brushActive.value = false
-    chartMain.dispatchAction({
-      type: 'takeGlobalCursor', key: 'brush',
-      brushOption: { brushType: false, brushMode: 'single' },
-    })
-  }
+  brush.off()
 }
 
 // ── 入口 D(Task 18):marker shift+click 跨图累积 → scope=pair 查询 ───────────
@@ -786,13 +763,6 @@ function copyInstanceId() {
   void navigator.clipboard.writeText(iid)
     .then(() => view.showToast(`已复制 instance_id: ${iid}`))
   contextMenuVisible.value = false
-}
-
-// 一键复制当前股票代码到剪贴板 · 主图左上角图标按钮;复用 clipboard + toast 模式
-function copySymbol() {
-  if (!symbol.value) return
-  void navigator.clipboard.writeText(symbol.value)
-    .then(() => view.showToast(`已复制:${symbol.value}`))
 }
 
 // v2 event-debug(2026-07-15) · debug 菜单点击 → 触发 triggerEventDebug
@@ -977,9 +947,6 @@ const zoomMinTip = computed<Bi>(() => bi(`already at the smallest, ${formatFacto
                                          `已经最小（${formatFactor(BAND_ZOOM_MIN)}）`))
 const zoomCapTip = computed<Bi>(() => bi(`already at the largest this window has room for, ${formatFactor(factorCap.value)}`,
                                          `已经到这个窗口放得下的最大（${formatFactor(factorCap.value)}）`))
-const copySymbolTip = computed<Bi>(() => bi(`copy the symbol ${symbol.value ?? ''}`, `复制代码 ${symbol.value ?? ''}`))
-const BRUSH_TIP = bi('brush a period on the 主图 → list the attempts that failed at a 闸 inside that window (漏检入口 A · shortcut Shift+,)',
-                     '框选主图时段 → 查询该窗口内在闸上失败的 attempt（漏检入口 A · 快捷键 Shift+,）')
 
 function onBandZoomMinus() {
   setBandZoom(bandZoomFactor.value - BAND_ZOOM_STEP_BUTTON)
@@ -1106,7 +1073,7 @@ function renderBarsOnly(forceResetZoom: boolean) {
   // compare:K 线区和 app 模式画的一样(画在价格区的 node 的记号、它们的高亮、当前日竖线);annotate 只有 K 线
   const mainBundle = cmpOn ? cmpBundle! : emptyEventBundle(bars.value)
   const mainOpt = buildMainOption(bars.value, mainBundle, input,
-                                  { getChartEl: () => mainEl.value, height: chartMain.getHeight() }) as any
+                                  { getChartEl: () => mainEl.value, height: chartMain.getHeight(), top: mainGridTop(mode.value) }) as any
   mainOpt.dataZoom[0].moveOnMouseMove = false
   // 主图上的标注层(选中的框、样本日之后暗一档)是一段:只要有一端在图窗里、或横跨整个图窗就照画。
   // 默认的 filter 要两端都在图窗里,图窗没拉到最后一根时「暗一档」整条消失;K 线、成交量只有一个 x,两种筛法一样
@@ -1226,7 +1193,7 @@ function sampleAtMain(x: number, y: number): string | null {
 // 主图容器高度变了:按新高度重排 K 线区与成交量带(成交量带高 = K 线区的 VOLUME_HEIGHT_RATIO)
 function relayoutMainGrid() {
   if (!chartMain || !bars.value.length || !(chartMain.getOption() as any)?.grid) return
-  chartMain.setOption({ grid: mainGridLayout(chartMain.getHeight(), annotating.value || showSlider.value) })
+  chartMain.setOption({ grid: mainGridLayout(chartMain.getHeight(), annotating.value || showSlider.value, mainGridTop(mode.value)) })
 }
 
 function render(forceResetZoom = false) {
@@ -1256,7 +1223,7 @@ function render(forceResetZoom = false) {
   subCanvasH.value = subGeom.subCanvasH
 
   const mainOpt = buildMainOption(bars.value, bundle, params,
-                                  { getChartEl: () => mainEl.value, height: chartMain.getHeight() })
+                                  { getChartEl: () => mainEl.value, height: chartMain.getHeight(), top: mainGridTop(mode.value) })
   const subOpt  = buildSubOption(
     bars.value, bundle, subGeom,
     { ...params, zoomFactor: bandZoomFactor.value },
@@ -1277,7 +1244,7 @@ function onKeyDown(e: KeyboardEvent) {
   const t = e.target as HTMLElement | null
   // 输入框内不响应任何全局快捷键(承 Esc/Shift+, 共用同一守卫)。
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
-  // Shift+,:切换框选光标态(与按钮 toggleBrush 同一路径 · 双向 toggle)。
+  // Shift+,:点亮 / 熄灭 brush(与图头的 brush 按钮同一个开关,stores/brush.ts)。
   // Shift+,(key '<')不进搜索框:onGlobalCharKey 已整体屏蔽 shift(无需逐键让位)。
   // Shift+B(annotate、compare 下):点亮 / 熄灭 box 工具。单个字母会被左侧列表的「敲字母搜股票」抢走,所以带 Shift
   if (annotating.value && e.code === 'KeyB' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing) {
@@ -1315,7 +1282,7 @@ function onKeyDown(e: KeyboardEvent) {
   }
   if (isBrushToggleKey(e)) {
     if (annotating.value) return
-    toggleBrush()
+    brush.toggle()
     e.preventDefault()
     return
   }
@@ -1358,10 +1325,10 @@ function onKeyDown(e: KeyboardEvent) {
   if (annotating.value) { annGestures.cancel(); ann.clearSelection() }
   fb.select(null)                                     // 选中的反馈(粗边与竖带)也一并取消
   view.clearFocus()
-  // Esc 也退出 brush 光标态(sync Vue state 与 ECharts 内部,防"点两下按钮才能重开")。
+  // Esc 也熄掉 brush(主图光标态跟着切回平移)。
   // blur:Esc 本身是键盘事件 · 浏览器会把当前 focus 元素的 :focus-visible 判为 true,
   // CSS `:not(:focus-visible)` 拦不住 → 手动 blur 让 focus outline 消失(开头已挡输入框)。
-  if (brushActive.value) brushActive.value = false
+  brush.off()
   ;(document.activeElement as HTMLElement | null)?.blur()
 }
 
@@ -1941,65 +1908,6 @@ watch(activeDetailCard, (v, prev) => {
   color: #334155;
   font-variant-numeric: tabular-nums;
 }
-/* 主图顶部居中标题:HTML code + 复制按钮(取代原 canvas title)· 相对 kline-wrap-v2,
-   left:50%+translateX 居中(= main-chart 中心),top:6 与原 canvas title 同高。
-   容器 pointer-events:none 穿透,仅文字/按钮可交互,不挡标题区 K 线拖拽。 */
-.symbol-title-bar {
-  position: absolute;
-  top: 6px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  z-index: 10;
-  pointer-events: none;
-}
-.symbol-text {
-  font-size: 14px;
-  font-weight: bold;
-  color: #333;
-  user-select: text;
-  -webkit-user-select: text;
-  pointer-events: auto;
-}
-.copy-symbol-btn {
-  pointer-events: auto;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  background: rgba(248, 250, 252, 0.9);
-  color: #334155;
-  cursor: pointer;
-}
-.copy-symbol-btn:hover { background: #e2e8f0; }
-.copy-symbol-btn:focus:not(:focus-visible) { outline: none; }
-.brush-toggle-wrap {
-  position: absolute;
-  top: 4px;
-  left: 60px;
-  z-index: 10;
-}
-.brush-toggle-btn {
-  height: 22px;
-  padding: 0 10px;
-  border: 1px solid #cbd5e1;
-  border-radius: 4px;
-  background: rgba(248, 250, 252, 0.9);
-  color: #334155;
-  font-size: 11px;
-  cursor: pointer;
-}
-.brush-toggle-btn:hover { background: #e2e8f0; }
-.brush-toggle-btn.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
-/* 鼠标点击后不显 focus outline(Esc 关闭 brush 时按钮变白露出黑框的观感修复);
-   键盘 Tab 导航仍显 outline · 保留可访问性。 */
-.brush-toggle-btn:focus:not(:focus-visible) { outline: none; }
 .driver-menu {
   position: fixed;
   background: white;

@@ -1,15 +1,17 @@
 /**
- * 当前 pattern 的 app(spec 5.8):顶栏 mode 的 compare / app 两档靠它。
+ * 当前 pattern 的 app(spec 5.8):图头 mode 的 compare / app 两种看法靠它。
  *
  * - 哪个 app、哪个 node 认哪个特征:读后端 /mappings(path2_apps/<app>/mapping.yaml,由会话为 V-S1 手工写,
- *   格式见 path2_web/mapping.py)。顶栏当前 pattern 恰好有一个没有问题的 mapping,就算「有 app」(mapping)。
+ *   格式见 path2_web/mapping.py)。页头当前 pattern 恰好有一个没有问题的 mapping,就算「有 app」(mapping)。
  *   页面启动时读一次,之后每次窗口重新拿到焦点再读一次(会话写完 mapping、用户切回浏览器就生效);正在读时
  *   再要读就等这一次读完。loaded():等 mapping 读到(页面刚打开时还是 null;直达链接要落在 compare 时先等它);
- * - compare / app 两档只在有 app、且切过去时落的那只股票不为空时可用(available;scan 档里按回前三档时落的那只,
- *   view.frontTierSymbol);切到这两档走 view.enterLinked;
- * - 跑 app:在 compare 或从顶栏切到的 app 下,对当前股票走 /preview,区间是这只股票截到训练段末日的全部 K 线
+ * - compare / app 两种看法只在有 app、且切过去时落的那只股票不为空时可用(available;扫描块里按回标注块时落的那只,
+ *   view.frontTierSymbol);切过去走 view.enterLinked;
+ * - 页头块页签 annotation(enterAnnotationBlock):从扫描块回到进扫描前的那种看法(view.preScanMode),那种看法这时
+ *   用不了(没有 app、回去落的那只为空)就落在 annotate,免得停在扫描块里;
+ * - 跑 app:在 compare 或 app 看法下,对当前股票走 /preview,区间是这只股票截到训练段末日的全部 K 线
  *   (起点 WHOLE_HISTORY_START 早于任何行情、终点 TRAIN_END;后端读行情截到训练段末日,数据墙见 spec 4.1)。
- *   每次切进这两档、换股票、换 app 都重跑(参数文件改了,切一下就看到新结果);compare 与 app 之间互切不重跑。
+ *   每次切进这两种看法、换股票、换 app 都重跑(参数文件改了,切一下就看到新结果);compare 与 app 之间互切不重跑。
  *   结果交给 view.setLinkedRun,图与诊断照它画;
  * - 正在 compare / 现算的 app 下,当前 pattern 变得没有 app(换了 pattern、mapping 被删或出了问题):回到 annotate。
  * runStatus:loading 正在跑;load_failed 没跑成。
@@ -83,10 +85,19 @@ export const useAppLinkStore = defineStore('appLink', () => {
   // 读到的 mapping 登记给提示列表:排「这个 pattern 用到没有」时 mapping 写了的特征也算用到
   useHintPoolStore().setMappingSource(() => mappings.value)
 
-  /** 顶栏 mode:annotate 随时可切;compare / app 要 available。 */
+  /** 图头 mode:annotate 随时可切;compare / app 要 available。 */
   function setMode(m: ViewMode): void {
     if (m === 'annotate') { view.enterAnnotate(); return }
     if (available.value) view.enterLinked(m)
+  }
+
+  /** 页头块页签 annotation:从扫描块回到进扫描前的那种看法;用不了就落在 annotate。股票照 view.leaveScan 换回。
+   *  已在标注块就什么都不做。 */
+  function enterAnnotationBlock(): void {
+    if (!view.scanView) return
+    const m = view.preScanMode
+    if (m !== 'annotate' && available.value) view.enterLinked(m)
+    else view.enterAnnotate()
   }
 
   let request = 0                                   // 只认最后一次跑的结果
@@ -117,5 +128,5 @@ export const useAppLinkStore = defineStore('appLink', () => {
   function onFocus() { void load() }
   window.addEventListener('focus', onFocus)
 
-  return { mappings, entries, mapping, problem, available, runStatus, load, loaded, setMode }
+  return { mappings, entries, mapping, problem, available, runStatus, load, loaded, setMode, enterAnnotationBlock }
 })

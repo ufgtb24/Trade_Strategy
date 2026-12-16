@@ -165,7 +165,7 @@ test('入口 A · 主图 brush 框选时段 → FailedAttemptsCard 出 gate 失�
   await setupFixtureChart(page)
   await page.waitForFunction(() => (window as any).__e2e.view.symbol === 'DGNX')
 
-  await page.locator('.brush-toggle-btn').click()
+  await page.getByTestId('tool-brush').click()
 
   const mainRect = await page.evaluate(() => {
     const r = document.querySelector('.main-chart canvas')!.getBoundingClientRect()

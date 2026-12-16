@@ -1,6 +1,6 @@
 # 流程面板：四步怎么走、这一轮的数、修工具的两个数
 
-Status: needs-info
+Status: ready-for-agent
 Progress: not-started
 Blocked by: 01, 08
 
@@ -21,7 +21,7 @@ Blocked by: 01, 08
 
 - **导航末尾加 `▾`，点导航的其余地方（pattern 下拉与 `questions N` 之外）打开流程面板**；面板从导航往下展开，非模态，点外面或 `Esc` 关；接入票 05 的弹层共用规矩（一个时刻一个、`Esc` 先关它）。打开部分与面板都不关作答面板（只是看说明）。
 - **`steps` 节**：四步各一行（步名、该谁、做什么、做完怎么告诉会话），文字来自现在悬停里的 `STEP_TIP`、`WAITING_TIP`；answer 那行同样有 `questions` 跳转按钮；末尾是 `OTHER_WAYS`。**导航上每步的悬停只留一句，完整说明从悬停挪进面板，要点一下**（用户已认可）。
-- **`numbers` 节**：说的是 `numbers_round` 那一轮，写明是第几轮（`numbers_ordinal`）；摆了几道 = `stores/questions.ts` 的 `all` 里 `round` 等于 `numbers_round` 的题；答了几道 = 其中已作答的，判法同 `openQuestions`；还剩几道 = 两者之差；改了几处 = `changed`，为 null 时写 `null`、悬停说明为什么没有（旧流程的轮没存，或这一轮还没交还）。**两轮之间摆的题不带 `round`，不算进哪一轮，另起一行写摆了几道、还剩几道**，免得面板里的数和 `questions N` 对不上。`numbers_round` 为 null（一轮都没走过）时只有两轮之间那一行。
+- **`numbers` 节**：说的是 `numbers_round` 那一轮，写明是第几轮（`numbers_ordinal`）；摆了几道 = `stores/questions.ts` 的 `all` 里 `round` 等于 `numbers_round` 的题；答了几道 = 其中已作答的，判法同 `openQuestions`；还剩几道 = 两者之差；改了几处 = `changed`，为 null 时写 `null`、悬停说明为什么没有，照 spec「面板里的题数（前端算）」那句按开着的这一轮、已经交还的上一轮分开写。**两轮之间摆的题不带 `round`，不算进哪一轮，另起一行写摆了几道、还剩几道**，免得面板里的数和 `questions N` 对不上。`numbers_round` 为 null（一轮都没走过）时只有两轮之间那一行。
 - **`fixes` 节**：`fixing N`、`to_merge N` 两个数，悬停写这两个词的意思。
 - 界面文字、配色、悬停两版照 spec「约束」；新起的名字（`steps`、`numbers`、`fixes`、`asked`、`answered`、`open`、`changed`、`between`）照 `GLOSSARY-MAP.md`「命名规则」、不进词表（D8）。
 
@@ -37,7 +37,7 @@ Blocked by: 01, 08
 
 ## Acceptance criteria
 
-- [ ] 前端单测，面板的数：用一份照 2026-12-16 真数据造的夹具（new_step 共 58 道题，45 道带同一个 `round`，13 道不带；停在 look），面板显示那一轮的 45 道与两轮之间那一行的 13 道；另有已答（含在对话里答的）、`changed` 为 null、`numbers_round` 为 null 几例；中英两版各断言一次。
+- [ ] 前端单测，面板的数：用一份照 2026-12-16 真数据造的夹具（new_step 共 58 道题，45 道带同一个 `round`，13 道不带；停在 look），面板显示那一轮的 45 道与两轮之间那一行的 13 道；另有已答（含在对话里答的）、`changed` 为 null（开着的这一轮、已经交还的上一轮各一例，悬停原因不同）、`numbers_round` 为 null 几例；中英两版各断言一次。
 - [ ] 页面测试：开着作答面板时点导航打开流程面板，作答面板不关；流程面板开着时按一下 `Esc` 只关流程面板；打开流程面板会关掉开着的显示设置弹层或通知下拉。
 - [ ] 页面测试：面板 answer 那行的 `questions` 按钮和导航上的一样跳到左栏 questions 页。
 - [ ] 导航上每步的悬停只剩一句，原来的完整说明在面板 `steps` 节里能找到（单测比对文字来源）。
@@ -50,3 +50,4 @@ Blocked by: 01, 08
 
 - 2026-12-16 写票：人审来源——本票没有只有用户能判断、又有 build-on point 的部分（数由夹具判明，样子照示意稿与 spec 文字），不设人审闸。
 - 待决 2026-12-16（parallel-tickets，ticket-01）：见 [Q02](../questions/Q02-null-changed-tip-reasons.md)
+- 放行 2026-12-16（parallel-tickets）：Q02

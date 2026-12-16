@@ -1,10 +1,12 @@
 // 顶栏 symbol:回车打开(落在 annotate);列表里没有 → not_found,不动当前的图。
 // random:随机给一段图,落在 annotate,抽到的记进左栏 random 页;顶栏没有 rally 按钮(大涨段清单在左栏)
-// ref:参照层 peaks 的复选框,默认关,只在 annotate / compare 下可用,换股票自动关
+// ref:参照层 peaks 的复选框(在图头 ChartHeader 最右),默认关,只在 annotate / compare 下可用,换股票自动关。
+// 页头与图头一起挂上,和页面上一样
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import TopBar from '../../src/components/TopBar.vue'
+import ChartHeader from '../../src/components/ChartHeader.vue'
 import { useViewStore } from '../../src/stores/view'
 import { useFinderStore } from '../../src/stores/finder'
 import * as api from '../../src/api'
@@ -23,8 +25,10 @@ vi.mock('../../src/api', () => ({
   getPeaks: vi.fn(() => Promise.resolve([{ date: '2025-01-03', price: 12, end: '2025-01-07' }])),
 }))
 
+const Heads = { components: { TopBar, ChartHeader }, template: '<div><TopBar /><ChartHeader /></div>' }
+
 async function mountIt() {
-  const w = mount(TopBar)
+  const w = mount(Heads)
   await flushPromises()
   return { w, view: useViewStore(), input: w.get('[data-testid="symbol-input"]') }
 }
@@ -99,7 +103,7 @@ describe('TopBar · random', () => {
   })
 })
 
-describe('TopBar · ref', () => {
+describe('图头 · ref', () => {
   beforeEach(() => { setActivePinia(createPinia()); vi.clearAllMocks() })
 
   const box = (w: any) => w.get('[data-testid="ref-peaks"]').element as HTMLInputElement

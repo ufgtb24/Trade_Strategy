@@ -14,6 +14,7 @@ import { REPO, annState, boxesOf, drag, routeTo, settled, startBackend, stopBack
  * 3. Esc 关面板、不存;Shift+L / Shift+R 改左右栏的宽:焦点在 body 时照常收起、面板还开着、整块在视口里、跟着竖带
  *    重新落位(不压竖带)、草稿原样;
  *    焦点在 note 里打出字母,在 node 按钮上什么都不做。
+ * 4. 点页头的 tip 切语言不关面板、草稿原样(正是要看面板的悬停);点图头的 mode、页头的块页签 scan 是换上下文,面板关。
  * 截图(元素级)挂在测试结果里:平移后的面板与竖带(panel-after-pan.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  *
  * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
@@ -459,5 +460,38 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await expect(page.getByTestId('left-clip')).toBeVisible()
     await expect(page.getByTestId('annotation-sidebar')).toBeVisible()
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}LR` })
+  })
+
+  test('点页头 tip 不关面板、草稿原样;点图头 mode、页头块页签 scan 关面板', async ({ page }) => {
+    await enterCompare(page, backend!)
+    await openNearBuy(page)
+    await writeDraft(page)
+    // tip:切语言正是为了看面板的悬停,面板不关
+    for (const lang of ['zh', 'en']) {
+      await page.getByTestId(`tip-${lang}`).click()
+      await expect(page.getByTestId(`tip-${lang}`)).toHaveClass(/\bon\b/)
+      await page.waitForTimeout(200)
+      expect(await fbPanel(page)).toMatchObject({ note: DRAFT })
+    }
+    // 图头 mode:换上下文,面板关
+    await page.getByTestId('mode-annotate').click()
+    await expect.poll(() => fbPanel(page)).toBeNull()
+    await expect.poll(() => viewOf(page, 'mode')).toBe('annotate')
+    // 页头块页签 scan:同样关
+    await page.getByTestId('mode-compare').click()
+    await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
+    await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null),
+                      { timeout: 60_000 }).toBe(SYMBOL)
+    await page.evaluate(() => {
+      const main = (window as any).__e2e.chartMain()
+      const n = main.getOption().xAxis[0].data.length
+      main.dispatchAction({ type: 'dataZoom', start: ((n - 200) / n) * 100, end: 100 })
+    })
+    await page.waitForTimeout(300)
+    await openNearBuy(page)
+    await writeDraft(page)
+    await page.getByTestId('mode-scan').click()
+    await expect.poll(() => fbPanel(page)).toBeNull()
+    await expect.poll(() => viewOf(page, 'scanView')).toBe(true)
   })
 })
