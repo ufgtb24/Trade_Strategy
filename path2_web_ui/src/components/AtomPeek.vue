@@ -176,10 +176,7 @@ const rangeText = computed(() => {
   return !p ? '' : p.start === p.end ? p.start : `${p.start} – ${p.end}`
 })
 /** 状态只写当前 pattern 里他的反馈(同侧栏那一处):他自己挑的,与答 no 的作答;答 yes 的作答不在侧栏、没有状态 */
-const showStatus = computed(() => {
-  const p = place.value
-  return !!p && (p.kind === 'feedback' || (p.kind === 'asked' && p.answer === 'neg')) && p.pattern === ann.currentPattern
-})
+const showStatus = computed(() => !!place.value?.own && place.value.pattern === ann.currentPattern)
 const statusOf = computed(() => (place.value && showStatus.value ? fb.statusById[place.value.id] : undefined))
 const status = computed(() => statusOf.value?.status ?? null)
 const statusTip = computed<Bi>(() => feedbackStatusTip(statusOf.value))

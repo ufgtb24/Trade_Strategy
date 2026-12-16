@@ -134,49 +134,59 @@ describe('打开与页头', () => {
   })
 })
 
-describe('题带出的作答', () => {
+describe('种类:题带出的作答写 asked', () => {
   afterEach(() => { tipLang.value = 'en' })
 
-  it('种类写 asked、悬停写它来自答题(按答案分 yes / no,中英两版);答 no 的照写状态,答 yes 的不写;自己挑的照旧', async () => {
+  it('asked 悬停写来自答题(按答案分 yes / no,中英两版);答 no 的照写状态,答 yes 的不写;自己挑的、盲看标记、样本照旧', async () => {
     const { peek, fb } = await setup(r => {
-      const base = { app_id: 'app1', app_ver: 'v1', target: 'point', source: 'asked', question: 'q-1' }
+      const base = { app_id: 'app1', app_ver: 'v1', target: 'point', pattern: 'p' }
       r.state.features = [{ id: 'w-1', name: X }]                         // 自动匹配要有这个特征
       ;(r.state.charts as any[]).push({ symbol: 'CCC', boxes: [], samples: [], feedback: [
-        { ...base, id: 'f-pc-4', pattern: 'p', start: '2025-01-21', end: '2025-01-21', answer: 'neg', note: X,
-          lines: [{ body: [{ atom: X }] }] },
-        { ...base, id: 'f-pc-5', pattern: 'p', start: '2025-01-22', end: '2025-01-22', answer: 'pos', note: `还在${X}` },
+        { ...base, id: 'f-pc-4', start: '2025-01-21', end: '2025-01-21', source: 'asked', answer: 'neg', question: 'q-1',
+          note: X, lines: [{ body: [{ atom: X }] }] },
+        { ...base, id: 'f-pc-5', start: '2025-01-22', end: '2025-01-22', source: 'asked', answer: 'pos', question: 'q-2',
+          note: `还在${X}` },                                               // 答「是」附的一句,自动匹配
+        { ...base, id: 'f-pc-6', start: '2025-01-23', end: '2025-01-23', source: 'random', answer: 'neg', note: X,
+          lines: [{ body: [{ atom: X }] }] },                              // 盲看标记
       ] })
     })
     fb.statusById = { 'f-pc-1': { status: 'matched' }, 'f-pc-4': { status: 'unmatched' } } as any
     peek.open(X)
     await flushPromises()
-    expect(peek.ids).toEqual(['f-pc-1', 's-pc-1', 'f-pc-3', 'f-pc-4', 'f-pc-5', 'f-pc-2'])
-    // 自己挑的照旧
-    expect(get('peek-meta').attributes()).toMatchObject({ 'data-kind': 'feedback', 'data-answer': '', 'data-status': 'matched' })
-    expect(get('peek-meta').attributes('title')).toContain('feedback: picked by you')
-    for (let k = 0; k < 3; k++) peek.step(1)
-    await flushPromises()
-    expect(get('peek').attributes('data-id')).toBe('f-pc-4')
-    const meta = () => get('peek-meta')
-    expect(meta().attributes()).toMatchObject({ 'data-kind': 'asked', 'data-answer': 'neg', 'data-status': 'unmatched' })
-    expect(meta().attributes('title')).toContain('asked: this one came from a question you answered no to in the questions page')
-    expect(meta().attributes('title')).not.toContain('picked by you')
-    expect(meta().attributes('title')).toContain('status unmatched')
-    tipLang.value = 'zh'
-    await nextTick()
-    expect(meta().attributes('title')).toContain('asked：来自答题——你在 questions 页答了 no 的那道题')
-    expect(meta().attributes('title')).not.toContain('你自己挑的')
-    tipLang.value = 'en'
-    peek.step(1)
-    await flushPromises()
-    expect(get('peek').attributes('data-id')).toBe('f-pc-5')
-    expect(meta().attributes()).toMatchObject({ 'data-kind': 'asked', 'data-answer': 'pos', 'data-status': '' })
-    expect(meta().attributes('title')).toContain('asked: this one came from a question you answered yes to in the questions page')
-    expect(meta().attributes('title')).not.toContain('status ')
-    expect(texts('peek-body-auto_matched')).toEqual([X])                  // 附的一句里自动匹配到这个特征
-    tipLang.value = 'zh'
-    await nextTick()
-    expect(meta().attributes('title')).toContain('asked：来自答题——你在 questions 页答了 yes 的那道题')
+    expect(peek.ids).toEqual(['f-pc-1', 's-pc-1', 'f-pc-3', 'f-pc-4', 'f-pc-5', 'f-pc-6', 'f-pc-2'])
+    // 每一处:种类、答案、状态;悬停的种类那一句(en、zh)
+    const want: Record<string, [string, string, string, string, string]> = {
+      'f-pc-1': ['feedback', '', 'matched', 'feedback: picked by you', 'feedback：你自己挑的'],
+      's-pc-1': ['sample', '', '', 'sample: one of your samples', 'sample：你放的 sample'],
+      'f-pc-4': ['asked', 'neg', 'unmatched', 'asked: this one came from a question you answered no to in the questions page',
+                 'asked：来自答题——你在 questions 页答了 no 的那道题'],
+      'f-pc-5': ['asked', 'pos', '', 'asked: this one came from a question you answered yes to in the questions page',
+                 'asked：来自答题——你在 questions 页答了 yes 的那道题'],
+      'f-pc-6': ['blind', '', '', 'blind: a blind mark (it cannot be changed once made)', 'blind：盲看标记（创建后不能改）'],
+    }
+    const others = ['picked by you', '你自己挑的', 'answered', '来自答题', 'one of your samples', '你放的 sample', 'a blind mark',
+                    '盲看标记（']
+    for (const id of peek.ids) {
+      if (!(id in want)) { peek.step(1); await flushPromises(); continue }
+      expect(get('peek').attributes('data-id')).toBe(id)
+      const [kind, answer, status, en, zh] = want[id]
+      const meta = get('peek-meta')
+      expect(meta.attributes(), id).toMatchObject({ 'data-kind': kind, 'data-answer': answer, 'data-status': status })
+      expect(meta.attributes('title'), id).toContain(en)
+      if (status) expect(meta.attributes('title'), id).toContain(`status ${status}`)
+      else expect(meta.attributes('title'), id).not.toContain('status ')
+      for (const o of others.filter(o => !en.includes(o) && !zh.includes(o))) expect(meta.attributes('title'), id).not.toContain(o)
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(get('peek-meta').attributes('title'), id).toContain(zh)
+      for (const o of others.filter(o => !en.includes(o) && !zh.includes(o))) {
+        expect(get('peek-meta').attributes('title'), id).not.toContain(o)
+      }
+      tipLang.value = 'en'
+      if (id === 'f-pc-5') expect(texts('peek-body-auto_matched')).toEqual([X])
+      peek.step(1)
+      await flushPromises()
+    }
   })
 })
 

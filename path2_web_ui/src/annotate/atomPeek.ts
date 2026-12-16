@@ -8,7 +8,7 @@
  * 特征的主动引用按它自己的字。哪一处引用了谁只用认引用的规则(annotate/mentions.ts,连同名字历史和退出:行里的
  * {exit} 与记录上的 note_exits,annotate/exits.ts 的 recordMentionLines)。
  *
- * 翻哪几处(peekPlaces):全部反馈(用户写的 feedback、盲看标记)和全部样本(正、负)里,原话引用了这个特征的每一条
+ * 翻哪几处(peekPlaces):全部反馈(他自己挑的、题带出的作答、盲看标记)和全部样本(正、负)里,原话引用了这个特征的每一条
  * 记录算一处(同一条里引用了几次算一处),跨股票、跨 pattern;主动引用和自动匹配都算,退出的不算。peekCounts 数的就是
  * 这些处,和提示列表里这个特征的处数(annotate/hints.ts 的 buildHintPool)是同一批。另外,盲看标记里这个特征的引用全退了
  * 的也列进来、不算处数:盲看标记的原话在页面上只在这里看得到,它上面的退出也只能在这里恢复(规格第 4 节「退掉的在页面
@@ -16,9 +16,10 @@
  * 定义、框的 note 都不翻(D3)。次序:当前 pattern 的在前,再按股票、日期(起点;样本是样本日),最后按编号。
  *
  * 一处(PeekPlace)是一条记录的只读视图:种类(feedback 用户自己挑的反馈、asked 题带出的作答、blind 盲看标记、sample
- * 样本)、编号、股票、pattern、日期范围(样本是样本日那一天)、样本的正负、作答的答案、各行原话(直接引用状态里的,不复制;没带 lines 的旧写法按 note
- * 的换行拆成只有字的几行,同 recordMentionLines)、盲看标记与旧写法记录上的 note_exits。placeOf 按编号重新从状态里取
- * (窗里翻到的那条已删时为 null)。
+ * 样本)、是不是他的反馈(annotate/model.ts 的 isOwnFeedback)、编号、股票、pattern、日期范围(样本是样本日那一天)、
+ * 样本的正负、作答的答案、各行原话(直接引用状态里的,不复制;没带 lines 的旧写法按 note 的换行拆成只有字的几行,
+ * 同 recordMentionLines)、盲看标记与旧写法记录上的 note_exits。placeOf 按编号重新从状态里取(窗里翻到的那条已删时
+ * 为 null)。
  *
  * 窗里只讲这个特征:原话只取引用了它的那几行(peekLineNos;盲看标记另加它的引用退在那里的行),图上只标这几行指的
  * 范围(peekMarks),这条记录别的行、别的行首都不出现。
@@ -43,7 +44,7 @@ import { toDayEnd } from './draftLines'
 import { mentions, utf16Offsets, type Mention, type MentionKind } from './mentions'
 import { exitsToggled, recordMentionLines } from './exits'
 import { mentionName, type GroupRefs } from './feedback'
-import { isBlindMark, lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
+import { isBlindMark, isOwnFeedback, lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 
 /** 一处的种类:feedback 用户自己挑的反馈(来源 picked)、asked 题带出的作答(他在答题那一块答「是 / 不是」,来源 asked)、
  *  blind 盲看标记(反馈那种记录、来源不是 picked、asked)、sample 样本。 */
@@ -52,6 +53,8 @@ export type PeekKind = 'feedback' | 'asked' | 'blind' | 'sample'
 /** 一处:见模块说明。 */
 export interface PeekPlace {
   kind: PeekKind
+  /** 是不是他的反馈(isOwnFeedback:他自己挑的,与答「不是」的作答;侧栏列它、有状态);盲看标记、答「是」的作答、样本不是 */
+  own: boolean
   id: string
   symbol: string
   pattern: string | null
@@ -88,14 +91,14 @@ function allPlaces(state: AnnState): PeekPlace[] {
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
       const kind: PeekKind = isBlindMark(f) ? 'blind' : f.source === 'asked' ? 'asked' : 'feedback'
-      const p: PeekPlace = { kind, id: f.id, symbol: c.symbol, pattern: f.pattern, start: f.start, end: f.end,
-                             lines: f.lines ?? noteLines(f.note) }
+      const p: PeekPlace = { kind, own: isOwnFeedback(f), id: f.id, symbol: c.symbol, pattern: f.pattern, start: f.start,
+                             end: f.end, lines: f.lines ?? noteLines(f.note) }
       if (kind === 'asked') p.answer = f.answer === 'pos' ? 'pos' : 'neg'
       if (f.note_exits) p.note_exits = f.note_exits
       out.push(p)
     }
     for (const s of c.samples) {
-      const p: PeekPlace = { kind: 'sample', id: s.id, symbol: c.symbol, pattern: s.pattern, start: s.date, end: s.date,
+      const p: PeekPlace = { kind: 'sample', own: false, id: s.id, symbol: c.symbol, pattern: s.pattern, start: s.date, end: s.date,
                              judgment: s.judgment, lines: s.lines ?? noteLines(s.note) }
       if (s.note_exits) p.note_exits = s.note_exits
       out.push(p)

@@ -79,7 +79,7 @@ describe('翻哪几处、怎么排', () => {
     expect(ps.map(p => p.id)).not.toContain('f-pc-7')                     // 退掉了的反馈不在(在原话编辑器里恢复)
   })
 
-  it('题带出的作答归成 asked、带上答案(答「是」「不是」都算一处);用户自己挑的、盲看标记、样本的种类不变', () => {
+  it('题带出的作答归成 asked、带上答案(答「是」「不是」都算一处);是不是他的反馈照 isOwnFeedback;别的几处种类不变', () => {
     const s = state()
     s.charts.push({ symbol: 'DDD', boxes: [], samples: [], feedback: [
       fb('f-pc-10', 'W底', '2025-07-01', [{ body: [{ atom: X }] }], { source: 'asked', answer: 'neg', question: 'q-1' }),
@@ -88,7 +88,10 @@ describe('翻哪几处、怎么排', () => {
     ] })
     const r = refs()
     const ps = peekPlaces(s, r, X, 'W底')
-    expect(ps.filter(p => p.kind === 'asked').map(p => [p.id, p.answer])).toEqual([['f-pc-10', 'neg'], ['f-pc-11', 'pos']])
+    expect(ps.filter(p => p.kind === 'asked').map(p => [p.id, p.answer, p.own]))
+      .toEqual([['f-pc-10', 'neg', true], ['f-pc-11', 'pos', false]])        // 答「不是」的是他的反馈,答「是」的不是
+    expect(new Set(ps.filter(p => p.kind !== 'asked').map(p => `${p.kind}:${p.own}`)))
+      .toEqual(new Set(['feedback:true', 'blind:false', 'sample:false']))
     const before = peekPlaces(state(), r, X, 'W底')
     expect(ps.filter(p => p.kind !== 'asked')).toEqual(before)               // 别的几处种类、内容都不变
     expect(before.some(p => 'answer' in p)).toBe(false)                     // 答案只有作答带
