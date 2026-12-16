@@ -51,8 +51,9 @@
   绝不覆盖。两台机器同时各写一条,编号带机器名,不会撞。
 - 改一条:先写临时文件再原子改名替换,读的人看不到写了一半的文件。两台机器同时改同一条,Syncthing 会留一份
   冲突副本,读的时候报出来。
-- 读:写坏的文件(写了一半、不是 JSON、字段不对、格式版本比这份代码新)和冲突副本逐个报进 problems,不妨碍读
-  其余条目;目录里别的文件(隐藏的临时文件、锁文件)不管。
+- 读:写坏的文件(写了一半、不是 JSON、字段不对、格式版本比这份代码新)和冲突副本逐个报进 unreadable(文件名、原因
+  成对;problems 是拼成一句的;GET /progress 的悬停两版 fixes_problems_bi 用成对的),不妨碍读其余条目;目录里别的
+  文件(隐藏的临时文件、锁文件)不管。
 """
 from __future__ import annotations
 
@@ -105,9 +106,15 @@ class NotInRepo(Exception):
 
 @dataclass
 class Reading:
-    """读一遍毛病记录:entries 按编号排;problems 是读不出的文件,每条「文件名：原因」。"""
+    """读一遍毛病记录:entries 按编号排;unreadable 是读不出的文件 [(文件名, 原因)](原因只有中文)。"""
     entries: list[dict] = field(default_factory=list)
-    problems: list[str] = field(default_factory=list)
+    unreadable: list[tuple[str, str]] = field(default_factory=list)
+
+    # check: none — 列出读不出的毛病记录文件,不是规矩
+    @property
+    def problems(self) -> list[str]:
+        """读不出的文件,每条「文件名：原因」。"""
+        return [f"{where}：{why}" for where, why in self.unreadable]
 
 
 # ---------------------------------------------------------------- 位置
@@ -254,12 +261,12 @@ def read(rounds_dir: Path) -> Reading:
         stem = f.name[:-len(SUFFIX)]
         if not _ID_RE.fullmatch(stem):
             what = "Syncthing 冲突副本(两台机器同时改了同一条)" if ".sync-conflict-" in stem else "文件名不是编号"
-            out.problems.append(f"{f.name}：{what}")
+            out.unreadable.append((f.name, what))
             continue
         try:
             out.entries.append(_load(f))
         except Refused as e:
-            out.problems.append(f"{f.name}：{e}")
+            out.unreadable.append((f.name, str(e)))
     return out
 
 

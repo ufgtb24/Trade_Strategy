@@ -62,8 +62,7 @@ def run(a, tf, rounds: Path, repo: Path, machine: str, cfg: dict) -> int:
         problem = None if a.no_fetch else tf.fetch(repo)
         notes = fix_run.settle(rounds, machine)              # 上一次没跑完的修的运行先补比批次清单
         runs = fix_run.tainted_runs(rounds)
-        b = tf.brief(repo, rounds, a.pattern, machine=machine, tainted=[fix_run.as_tainted(r) for r in runs],
-                     running_since=fix_run.running_since(rounds, machine))
+        b = tf.brief(repo, rounds, a.pattern, machine=machine, **fix_run.brief_inputs(rounds, machine))
         print("——给他——")
         print(b.text.rstrip("\n") or "(两轮之间没有要说的工具修改)")
         print("——给你——")
