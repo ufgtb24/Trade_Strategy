@@ -1,7 +1,8 @@
 # 开轮后等他对工具修改回「好」时，页头和会话开头说该他
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-16 parallel-tickets ticket-29 @ worktree impl/29-header-wait-for-tool-fix-ok
 Blocked by: none
 
 ## Purpose
