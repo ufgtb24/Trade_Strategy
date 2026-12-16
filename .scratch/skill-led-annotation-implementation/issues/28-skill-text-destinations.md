@@ -1,7 +1,8 @@
 # skill 文字跟上交还前检查：反馈的第五种去处、只做一件事的一轮不查去处、索引里的票号残句
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-16 parallel-tickets ticket-28 @ worktree impl/28-skill-text-destinations
 Blocked by: none
 
 ## Purpose
