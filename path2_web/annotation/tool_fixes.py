@@ -170,6 +170,31 @@ class _Listed(NamedTuple):
     section: str
 
 
+@dataclass
+class Standing:
+    """这一次开头说明会怎样认每一条(standing 的结果;模块说明「认法只写一处」)。listed 是会列进说明的(查到内部词的
+    已拿掉),unclean 是查到内部词、没列进的 [(毛病编号, 查到的内部词那句)],commits 是待合的那几条各自要合的提交
+    {毛病编号: [提交号]},tainted 是这次新说到的批次清单变了的那几批,still 是「上次记的 N 条还在修」的 N,notes 是
+    给会话看的「注意」几行,unreadable 是读不出的毛病记录 [(文件名, 原因)](不计数)。"""
+    listed: list[_Listed]
+    unclean: list[tuple[str, str]]
+    commits: dict[str, list[str]]
+    tainted: list[Tainted]
+    still: int
+    notes: list[str]
+    unreadable: list[tuple[str, str]]
+
+    @property
+    def to_merge(self) -> int:
+        """修好、会列进说明、等他回「好」才合的条数(内部问题那一句里的也算)。"""
+        return sum(1 for x in self.listed if x.kind == tool_bugs.FIXED)
+
+    @property
+    def fixing(self) -> int:
+        """还在修的条数:就是说明里「上次记的 N 条还在修」的 N。"""
+        return self.still
+
+
 # ---------------------------------------------------------------- 开着的轮
 
 def open_rounds(rounds_dir: Path) -> list[str]:
@@ -234,10 +259,50 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
     tainted 是起修的运行报的批次清单变了的那几批;running_since 是正在跑的修的运行起的时刻(没有在跑的为 None):
     这之后才改成 fixed 的还没比过批次清单,算还在修、这次不合;allowed 是内部词检查额外放过的词(缺省 pattern 名与
     node 名)。有东西要他回话时存一份说明记录(Brief.record),并记下在等他回话(round_step.mark_waiting:开轮之后、
-    定格之前页头第 2 步该他;没记开轮时不记)。他在页面上的作答先经 settle_answers 记下再调它。"""
+    定格之前页头第 2 步该他;没记开轮时不记)。他在页面上的作答先经 settle_answers 记下再调它。
+    列不列、算不算还在修照 standing 认(GET /progress 页头的两个数用同一个);这里只做写的那几件。"""
+    ok_words = tuple(internal_words.allowed(pattern) if allowed is None else allowed)
+    s = standing(repo, rounds_dir, tainted=tainted, running_since=running_since, allowed=ok_words)
+    lines = list(s.notes)
+    if s.unclean:
+        lines += [f"没进说明:{b} 给他看的那句{why}" for b, why in s.unclean]
+        for b, why in s.unclean:
+            tool_bugs.record_counted(rounds_dir, rnd=f"{pattern}/开轮前", step="开头说明", place=f"开头说明里的一句 {b}",
+                                     text=f"修的模块写给他看的那句{why}", machine=machine, now=now)
+        lines.append("这是修的模块写错了:已从这一次说明里拿掉、记成一条毛病,其余照常发;它留到修好那句之后的说明再说")
+    text, numbered = _compose(s.listed, s.tainted, s.still)
+    hits = internal_words.find(text, ok_words)
+    if hits:          # 拼出来的固定说法本身不该有内部词;有就是本模块的毛病
+        raise RuntimeError(f"开头说明里{internal_words.describe(hits)}")
+    record = None
+    items = [{"bug": x.entry["id"], "kind": x.kind, "n": numbered.get(x.entry["id"]), "state": _state(x.entry),
+              **({"commits": s.commits[x.entry["id"]]} if x.kind == tool_bugs.FIXED else {})} for x in s.listed]
+    if items or s.tainted:
+        record = _write_brief(rounds_dir, machine, now, pattern=pattern,
+                              branch=tool_bugs.checked_out_branch(repo), items=items,
+                              tainted=[{"batches": list(t.batches), "commits": list(t.commits)} for t in s.tainted],
+                              text=text)
+        lines.insert(0, f"说明记录 {record['id']}:他回话后(不要的先 decline,对话里答了的题先 answer)跑 "
+                        f"apply {record['id']}")
+        round_step.mark_waiting(rounds_dir, pattern, record["id"], machine=machine, now=now)   # 页头:第 2 步该他
+    for x in s.listed:
+        n = numbered.get(x.entry["id"])
+        where = f"第 {n} 条" if n else ("内部问题" if x.section == _INNER else "带过")
+        extra = f",提交 {'、'.join(c[:10] for c in s.commits[x.entry['id']])}" if x.kind == tool_bugs.FIXED else ""
+        lines.append(f"{where} → {x.entry['id']}({x.kind}{extra})")
+    return Brief(text=text, lines=lines, unclean=s.unclean, record=record)
+
+
+# check: none — 照毛病记录、说明记录与 git 认每一条这次列不列、算不算还在修,不写任何东西,不是规矩
+def standing(repo: Path, rounds_dir: Path, *, tainted: Iterable[Tainted] = (),
+             running_since: Optional[dt.datetime] = None, allowed: Iterable[str] = ()) -> Standing:
+    """这一次开头说明会怎样认每一条毛病(模块说明「认法只写一处」):列不列进说明、待合的要合哪些提交、算不算还在修。
+    只读毛病记录、说明记录、运行记录交来的 tainted 与本机 git(修的分支只看 source_refs 里本地已有的引用,不取远端),
+    不写任何东西。tainted、running_since 同 brief;allowed 是查内部词时额外放过的词(给他看的那句查到内部词的不列)。"""
     recs, problems = read_briefs(rounds_dir)
     lines = [f"注意:说明记录读不出,当它不在:{p}" for p in problems]
-    entries = {e["id"]: e for e in tool_bugs.read(rounds_dir).entries}
+    bugs = tool_bugs.read(rounds_dir)
+    entries = {e["id"]: e for e in bugs.entries}
     effective = tool_bugs.effective_ids(repo, "HEAD")
     tainted = list(tainted)
     bad = {sha for t in tainted for sha in t.commits} | {sha for r in recs for t in r["tainted"] for sha in t["commits"]}
@@ -291,41 +356,17 @@ def brief(repo: Path, rounds_dir: Path, pattern: str, *, machine: str, tainted: 
                 listed.append(_Listed(status, e, words, _EACH))
         elif status == tool_bugs.DECLINED and bug in effective:
             lines.append(f"注意:{bug} 他说不对、还生效着:先跑 revert 撤掉,撤完告诉他")
-    ok_words = tuple(internal_words.allowed(pattern) if allowed is None else allowed)
+    ok_words = tuple(allowed)
     unclean = [(x.entry["id"], internal_words.describe(hits)) for x in listed
                if x.words and (hits := internal_words.find(f"{x.words} {_later(x.entry)}", ok_words))]
     if unclean:
         out_ids = {b for b, _ in unclean}
         listed = [x for x in listed if x.entry["id"] not in out_ids]
-        lines += [f"没进说明:{b} 给他看的那句{why}" for b, why in unclean]
-        for b, why in unclean:
-            tool_bugs.record_counted(rounds_dir, rnd=f"{pattern}/开轮前", step="开头说明", place=f"开头说明里的一句 {b}",
-                                     text=f"修的模块写给他看的那句{why}", machine=machine, now=now)
-        lines.append("这是修的模块写错了:已从这一次说明里拿掉、记成一条毛病,其余照常发;它留到修好那句之后的说明再说")
     new_tainted = [t for t in tainted if not set(t.batches) <= told_batches]
     mentioned = {x.entry["id"] for x in listed if x.kind == tool_bugs.UNFIXABLE}
     still = fixing + len([e for e in tool_bugs.open_entries(entries.values()) if e["id"] not in mentioned])
-    text, numbered = _compose(listed, new_tainted, still)
-    hits = internal_words.find(text, ok_words)
-    if hits:          # 拼出来的固定说法本身不该有内部词;有就是本模块的毛病
-        raise RuntimeError(f"开头说明里{internal_words.describe(hits)}")
-    record = None
-    items = [{"bug": x.entry["id"], "kind": x.kind, "n": numbered.get(x.entry["id"]), "state": _state(x.entry),
-              **({"commits": commits[x.entry["id"]]} if x.kind == tool_bugs.FIXED else {})} for x in listed]
-    if items or new_tainted:
-        record = _write_brief(rounds_dir, machine, now, pattern=pattern,
-                              branch=tool_bugs.checked_out_branch(repo), items=items,
-                              tainted=[{"batches": list(t.batches), "commits": list(t.commits)} for t in new_tainted],
-                              text=text)
-        lines.insert(0, f"说明记录 {record['id']}:他回话后(不要的先 decline,对话里答了的题先 answer)跑 "
-                        f"apply {record['id']}")
-        round_step.mark_waiting(rounds_dir, pattern, record["id"], machine=machine, now=now)   # 页头:第 2 步该他
-    for x in listed:
-        n = numbered.get(x.entry["id"])
-        where = f"第 {n} 条" if n else ("内部问题" if x.section == _INNER else "带过")
-        extra = f",提交 {'、'.join(c[:10] for c in commits[x.entry['id']])}" if x.kind == tool_bugs.FIXED else ""
-        lines.append(f"{where} → {x.entry['id']}({x.kind}{extra})")
-    return Brief(text=text, lines=lines, unclean=unclean, record=record)
+    return Standing(listed=listed, unclean=unclean, commits=commits, tainted=new_tainted, still=still, notes=lines,
+                    unreadable=bugs.unreadable)
 
 
 def _compose(listed: list[_Listed], tainted: list[Tainted], still: int) -> tuple[str, dict]:

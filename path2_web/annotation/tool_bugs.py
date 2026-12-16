@@ -105,9 +105,15 @@ class NotInRepo(Exception):
 
 @dataclass
 class Reading:
-    """读一遍毛病记录:entries 按编号排;problems 是读不出的文件,每条「文件名：原因」。"""
+    """读一遍毛病记录:entries 按编号排;unreadable 是读不出的文件 [(文件名, 原因)](原因只有中文)。"""
     entries: list[dict] = field(default_factory=list)
-    problems: list[str] = field(default_factory=list)
+    unreadable: list[tuple[str, str]] = field(default_factory=list)
+
+    # check: none — 列出读不出的毛病记录文件,不是规矩
+    @property
+    def problems(self) -> list[str]:
+        """读不出的文件,每条「文件名：原因」。"""
+        return [f"{where}：{why}" for where, why in self.unreadable]
 
 
 # ---------------------------------------------------------------- 位置
@@ -254,12 +260,12 @@ def read(rounds_dir: Path) -> Reading:
         stem = f.name[:-len(SUFFIX)]
         if not _ID_RE.fullmatch(stem):
             what = "Syncthing 冲突副本(两台机器同时改了同一条)" if ".sync-conflict-" in stem else "文件名不是编号"
-            out.problems.append(f"{f.name}：{what}")
+            out.unreadable.append((f.name, what))
             continue
         try:
             out.entries.append(_load(f))
         except Refused as e:
-            out.problems.append(f"{f.name}：{e}")
+            out.unreadable.append((f.name, str(e)))
     return out
 
 
