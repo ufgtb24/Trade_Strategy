@@ -78,12 +78,12 @@
 
 FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（K 线主图 + 事件副图 + 拓扑面板 + 诊断侧栏）。
 
-- 边界红线：后端是**纯投影层**，只把 path2 的只读数据结构转成 JSON，不含走势语义、不做二次判定（标注读写只做存储与因果校验；反馈状态只做 app 买点日与日期范围的比对，以及基准 node 的 event 与反馈存下的起止（并上用户对基准 node 的切法记录）有没有共用 K 线（基准 node 由 app 的 `mapping.yaml` 声明，后端不认它是哪种走势），再减去会话账本里记下的逐天判断，以及用户自己的正样本日；切法记录的每版核对只比日期、K 线根数和 node 名，只报事实、不判对上没有；找图的股票池、大涨段清单、random 只决定给用户看哪些图、不进任何成绩，同样不含走势语义）；前端是**类型无关渲染器**，按 node 分轨、按 where 分列，不为任何具体事件类型写分支。
+- 边界红线：后端是**纯投影层**，只把 path2 的只读数据结构转成 JSON，不含走势语义、不做二次判定（标注读写只做存储与因果校验；反馈状态只做 app 买点日与日期范围的比对，以及基准 node 的 event 与反馈存下的起止（并上用户对基准 node 的切法记录）有没有共用 K 线（基准 node 由 app 的 `mapping.yaml` 声明，后端不认它是哪种走势），再减去用户的逐天判断（会话账本只存每处现在的值，和他在页面上点的改判取时间晚的），以及用户的正样本日（含他在对话里说、会话记成样本的）；会话判的逐天单列，不改状态；切法记录的每版核对只比日期、K 线根数和 node 名，只报事实、不判对上没有；找图的股票池、大涨段清单、random 只决定给用户看哪些图、不进任何成绩，同样不含走势语义）；前端是**类型无关渲染器**，按 node 分轨、按 where 分列，不为任何具体事件类型写分支。
 
 ### 共享基础设施
 - `configs/` — YAML 配置（`params/`、`scan_config.yaml`、`path2_web.yaml` 等）
 - `datasets/pkls/` — 美股历史数据（Pickle）。所有 worktree 共用主目录这一份：worktree 里的 `datasets` 是准备时建的、指向主目录的软链（见「在 git worktree 里开发」），不要在 worktree 里另建。
-- `annotations/` — 用户的看图标注文件（配置键 `annotation_dir`）。git 忽略，pc 与 upc 用 Syncthing 同步；worktree 里同样是指向主目录的软链。不要改、删里面已有的文件；会话只读不写（两个例外，都在 annotation-round 两轮之间、用户逐次同意后：经该 skill 的 `write_definition.py` 写 pattern 定义；经 `write_feature_definition.py` 写特征定义，或新建一个用户说过名字的特征），读只经 `path2_web/annotation/store.py` 的 `read_annotations`（把各批次文件重放出当前状态；要看某一批写之前、之后的值用同一模块的 `batch_changes`），不自己解析文件。
+- `annotations/` — 用户的看图标注文件（配置键 `annotation_dir`）。git 忽略，pc 与 upc 用 Syncthing 同步；worktree 里同样是指向主目录的软链，唯一例外是修标注工具的运行（`annotation-fix`）起的 worktree：那里是起运行时拷的副本。不要改、删里面已有的文件；会话只读不写（例外只有写定义：他在页面上对起草题点了「好」之后，经 annotation-round 的 `write_definition.py` 写 pattern 定义、经 `write_feature_definition.py` 写特征定义或新建一个他说过名字的特征，开着的轮里也可以写，这一批带会话代写的标记），读只经 `path2_web/annotation/store.py` 的 `read_annotations`（把各批次文件重放出当前状态；要看某一批写之前、之后的值用同一模块的 `batch_changes`），不自己解析文件。
 - `scripts/path2/` — path2 核心入口脚本（`run_path2_web.py` 前后端启动、`path2_eval_scan.py` 评估、`scan-top-miss.py` 漏检扫描；无 argparse。诊断环境探测脚本 `path2_diag_env.py` 随 diagnose-event skill 走、不在本目录）
 
 ## 开发环境
@@ -101,6 +101,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 - **共用数据**：`datasets/` 所有 worktree 读写同一份。`scripts/data/data_download.py` 更新行情会原地改写 pkl（`clear=True` 时整目录删掉重下），`scripts/data/preprocess.py` 会写 `datasets/process_pkls/`；跑这两个时，别在任何 worktree 同时跑扫描、评估或调参。要在固定数据上做的实验，先把数据复制一份快照再跑。`outputs/` 不共用，各 worktree 的扫描结果留在自己目录里。
 - **运行环境**：各 worktree 在自己根目录运行 `uv sync` 建 `.venv`。不要借用主目录的 `.venv`：本项目在里面是指向主目录的可编辑安装，worktree 里跑子目录下的脚本会悄悄导入主目录的代码。前端 `node_modules` 由 `scripts/path2/run_path2_web.py` 首次启动时自动 `npm ci`。
+- **修工具的 worktree**：`annotation-fix` 起的修的运行自己建 worktree，`annotations/` 拷一份副本（不软链，见它的 skill），行情照旧软链；不要手动删它和它推的分支。
 - **删除 worktree**：`git worktree remove --force <目录>`，或先 `rm datasets annotations` 只删链接；对软链不要用带末尾斜杠的 `rm -rf`。
 
 ## 编码规范
@@ -127,7 +128,9 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 **后台 agent 交付约定**：**前提——仅当后台 agent 为本任务创建了独立 worktree 时才按此交付**；未创建 worktree（如纯研究/只读任务、或直接在当前 worktree 内工作）则不走此流程。适用时，完成任务后统一如此交付——① 在该 worktree 分支 `commit`；② `push` 该分支到 `origin`；③ 停下并只报告分支名，任务到此为止。**禁止开 PR**：不得用任何方式（`gh` / GitHub API / `curl` 等）创建 PR，合并一律由我手动完成。派后台 agent 时把本约定原样写进其 prompt（后台 agent 在隔离上下文运行、未必读得到本文件）。
 
-**实施票走自己的合并规则**：执行 `.scratch/<effort>-implementation/issues/` 下的实施票时（`/parallel-tickets` 派出的执行者、手动执行的会话都算），交付照 `docs/agents/implementation-tickets.md`「Execution in linked worktrees」和 parallel-tickets 的 `references/ticket-agent.md`：审查通过后由执行者用 `--no-ff` 把票分支合回调度分支（主目录当前检出的工作分支，如 `annotation-path2`）并写完成记录，这一步取代上一段的「推送分支、报分支名、等我合并」。调度分支合进 `master` 仍由我手动完成；禁止开 PR 同样适用。
+**修标注工具的运行例外**：`annotation-fix` 起的修的运行把修的分支推到 `origin`、不开 PR，之后不由我手动合：下一轮开头 annotation-round 把改动说给我，我回「好」后由会话合进工作分支（单条可以不要、生效后能单条撤回）。禁止开 PR 照旧。
+
+**实施票走自己的合并规则**：执行 `.scratch/<effort>-implementation/issues/` 下的实施票时（`/parallel-tickets` 派出的执行者、手动执行的会话都算），交付照 `docs/agents/implementation-tickets.md`「Execution in linked worktrees」和 parallel-tickets 的 `references/ticket-agent.md`：审查通过后由执行者用 `--no-ff` 把票分支合回调度分支（主目录当前检出的工作分支，如 `annotation-path2`）并写完成记录，这一步取代「后台 agent 交付约定」的「推送分支、报分支名、等我合并」。调度分支合进 `master` 仍由我手动完成；禁止开 PR 同样适用。
 
 
 ## 创作 skill
