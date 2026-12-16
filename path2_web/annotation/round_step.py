@@ -14,10 +14,12 @@ GET /progress(页头那一格)都读这里。
 ------------------
     1 看图    他     没有开着的轮,也没记开轮
     2 出题中  skill  记了开轮、还没定格(开轮记号);或开着的轮里还没记过别的
+              他     其中记了开轮、还没定格,会话把待合的工具修改说给了他、在等他回话(等回话记号)
     3 答题    他     开着的轮里最后记的是 asked(出题完:题摆好、开轮那条消息发出)
     4 改版中  skill  最后记的是 answered(答题完:他说「答完了」或「先改吧」)或 revised(改版完:差交还前的检查与交还)
 交还就是存下交还那几句(<R>.handback.md,交还前的检查全过时存,提前结束的一轮也存):之后回到第 1 步。
-四步的先后、谁做什么、每一步做完怎么告诉对方,写在 SKILL.md「一轮四步」。
+四步的先后、谁做什么、每一步做完怎么告诉对方,写在 SKILL.md「一轮四步」。等他回话那一段仍算第 2 步(步数按他的感受算,
+开轮之后、定格之前都是出题中),只是该他:页头写该他、会话那条消息开头也写该他回话(Status.waiting、words_of)。
 
 开着的轮:这个 pattern 的轮次目录里有 round 文件(名字 `<YYYY-MM-DD>-<n>.json`,定格写的),同名的交还记录
 (.handback.md)与旧流程的改版报告(.report.md,只看在不在、不读内容:旧流程走完的一轮只有它)都没有。
@@ -34,6 +36,13 @@ GET /progress(页头那一格)都读这里。
   (revision.start_round 调 clear_opened);定格没做成、这一轮提前结束时去掉(move_out.end_early);他改主意不开了,会话
   照他的话去掉(命令 cancel)。兜底:记号早于这个 pattern 最后一轮的交还时不作数(pending_opened),出口漏了一处也不会
   在交还之后又显示第 2 步。
+- 等回话记号:`<轮次目录>/<pattern>/waiting.yaml`,{schema, pattern, brief, at, machine};brief 是那份说明记录的编号
+  (path2_web/annotation/tool_fixes.py「说明记录」)。开轮后会话跑 tool_fixes 的 brief、存下说明记录(有东西要他回话)
+  时由 brief 记(mark_waiting;开轮记号不作数、有开着的轮时不记);没东西要他回话时 brief 不存说明记录,也就不记。
+  出口:他回话后会话跑 apply(合了,或他说的不要都已记下)时由 apply 去掉;他没表态、不跑 apply 时会话照他的话去掉
+  (命令 replied);clear_opened 连它一起去掉。作数只在开轮记号还作数、没有开着的轮、记号不早于开轮记号时
+  (pending_waiting):定格之后照开着的轮算,上一次开轮留下的不作数——旧代码那台机器的出口不认得它,漏去掉了也不会
+  在下一次开轮时显示该他。旧代码不读这个文件,照旧显示第 2 步、该 skill。
 - 一轮的记号:放在 round 文件旁 `<轮次目录>/<pattern>/<R 去掉 .json>.steps.yaml`,
   {schema, pattern, round, marks: [{mark, at, machine}, …]};marks 按记的先后,只往后加,mark 是 asked / answered /
   revised。重放只随前几轮的文件一起拷它。
@@ -47,8 +56,9 @@ at 是记的时刻(UTC,到秒),machine 是记的机器。
 - status(rounds_dir, pattern):这个 pattern 现在第几步(Status);status_of(round_path):开着的某一轮第几步;
   statuses(rounds_dir):轮次目录里每个 pattern 的;
 - marks_of(round_path):一轮记过的记号;opened(rounds_dir, pattern):开轮记号(没有为 None);pending_opened:还作数的开轮
-  记号;
-- mark_opened / clear_opened / record:记开轮、去掉开轮记号、记一轮的记号(只给会话侧命令与定格、提前结束用)。
+  记号;waiting / pending_waiting:等回话记号、还作数的等回话记号;words_of(status):给会话看的步名与该谁;
+- mark_opened / clear_opened / record:记开轮、去掉开轮记号、记一轮的记号(只给会话侧命令与定格、提前结束用);
+  mark_waiting / clear_waiting:记、去掉等回话记号(只给 tool_fixes 的 brief / apply 与会话侧命令用)。
 """
 from __future__ import annotations
 
@@ -67,6 +77,7 @@ from path2_web.tip_text import bi
 SCHEMA = 1
 SUFFIX = ".steps.yaml"
 OPENED_FILE = "opened.yaml"
+WAITING_FILE = "waiting.yaml"       # 等回话记号:开轮后在等他对待合的工具修改回话
 HANDBACK_SUFFIX = ".handback.md"    # 交还那几句(交还前的检查全过时存,path2_web/annotation/backlog.py;提前结束也存)
 REPORT_SUFFIX = ".report.md"        # 旧流程走完的改版报告(只看在不在)
 ASKED, ANSWERED, REVISED = "asked", "answered", "revised"
@@ -74,6 +85,7 @@ MARKS = (ASKED, ANSWERED, REVISED)  # 一轮里记的先后
 STEP_OF = {None: 2, ASKED: 3, ANSWERED: 4, REVISED: 4}   # 开着的轮里最后记的那一个 → 四步里的第几步
 TOTAL = 4
 STEP_WORDS = {1: ("看图", "他"), 2: ("出题中", "你"), 3: ("答题", "他"), 4: ("改版中", "你")}   # 给会话看的步名与该谁
+WAITING_WHO = "他回话(工具修改:回「好」或说哪条不要)"                          # 等回话时第 2 步该谁
 ROUND_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
 _HEAD = "# 只经 annotation-round 的 round_step.py 写(path2_web/annotation/round_step.py)\n"
 
@@ -90,11 +102,13 @@ class Refused(Exception):
 class Status:
     """一个 pattern 现在第几步。step:1~4;round:开着的那一轮(round 文件名去掉 .json),记了开轮还没定格、第 1 步为
     None;last:那一轮最后记的记号(asked / answered / revised),没记过为 None;opened_at:开轮记号的时刻(只在记了开轮、
-    还没定格时有);unreadable:读不出的那份记录 (文件名, 原因);several:不止一轮开着时各轮的名字(按最后一轮算)。"""
+    还没定格时有);waiting:在等他对哪份说明回话(说明记录的编号;只在记了开轮、还没定格、等回话记号作数时有,这时
+    第 2 步该他);unreadable:读不出的那份记录 (文件名, 原因);several:不止一轮开着时各轮的名字(按最后一轮算)。"""
     step: int
     round: Optional[str] = None
     last: Optional[str] = None
     opened_at: Optional[str] = None
+    waiting: Optional[str] = None
     unreadable: Optional[tuple[str, str]] = None
     several: tuple = ()
 
@@ -236,6 +250,33 @@ def pending_opened(rounds_dir: Path, pattern: str) -> Optional[dict]:
     return mark
 
 
+def waiting(rounds_dir: Path, pattern: str) -> Optional[dict]:
+    """等回话记号 {schema, pattern, brief, at, machine};没有为 None。读不出、形状不对 → ValueError(一句原因)。"""
+    def shape(doc) -> Optional[str]:
+        if doc["pattern"] != pattern:
+            return "里面写的 pattern 与所在位置对不上"
+        if not all(isinstance(doc[k], str) for k in ("brief", "at", "machine")):
+            return "brief、at、machine 不是字符串"
+        return None
+
+    return _load(Path(rounds_dir) / pattern / WAITING_FILE, {"schema", "pattern", "brief", "at", "machine"}, shape)
+
+
+def pending_waiting(rounds_dir: Path, pattern: str, opened_mark: Optional[dict]) -> Optional[dict]:
+    """还作数的等回话记号:opened_mark 是还作数的开轮记号(pending_opened 的结果),有它、这个 pattern 没有开着的轮、
+    等回话记号不早于它时才作数(模块说明「等回话记号」);否则为 None。读不出 → ValueError(同 waiting)。"""
+    if opened_mark is None or open_rounds(rounds_dir, pattern):
+        return None
+    mark = waiting(rounds_dir, pattern)
+    return mark if mark is not None and mark["at"] >= opened_mark["at"] else None
+
+
+def words_of(st: Status) -> tuple[str, str]:
+    """给会话看的步名与该谁(STEP_WORDS;等他回话时第 2 步该他回话)。"""
+    name, who = STEP_WORDS[st.step]
+    return (name, WAITING_WHO) if st.waiting else (name, who)
+
+
 def status_of(round_path, several: tuple = ()) -> Status:
     """开着的某一轮现在第几步(没记过是第 2 步,记号读不出也按没记过算、带上原因)。不看它交还了没有。"""
     R = Path(round_path)
@@ -249,7 +290,8 @@ def status_of(round_path, several: tuple = ()) -> Status:
 
 def status(rounds_dir: Path, pattern: Optional[str]) -> Status:
     """这个 pattern 现在第几步(模块说明「四步与磁盘上的记录」)。pattern 为 None(没选 pattern)、轮次目录不在:第 1 步。
-    开着的轮优先于开轮记号(定格之后那份记号已经没用,去掉之前也照开着的轮算)。"""
+    开着的轮优先于开轮记号(定格之后那份记号已经没用,去掉之前也照开着的轮算)。记了开轮、还在等他回话时第 2 步带上
+    waiting;等回话记号读不出时按没在等算、带上原因。"""
     if pattern is None:
         return Status(step=1)
     rounds = open_rounds(rounds_dir, pattern)
@@ -259,7 +301,13 @@ def status(rounds_dir: Path, pattern: Optional[str]) -> Status:
         mark = pending_opened(rounds_dir, pattern)
     except ValueError as e:
         return Status(step=1, unreadable=(OPENED_FILE, str(e)))
-    return Status(step=2, opened_at=mark["at"]) if mark else Status(step=1)
+    if mark is None:
+        return Status(step=1)
+    try:
+        wait = pending_waiting(rounds_dir, pattern, mark)
+    except ValueError as e:
+        return Status(step=2, opened_at=mark["at"], unreadable=(WAITING_FILE, str(e)))
+    return Status(step=2, opened_at=mark["at"], waiting=wait["brief"] if wait else None)
 
 
 def statuses(rounds_dir: Path) -> dict[str, Status]:
@@ -308,8 +356,36 @@ def mark_opened(rounds_dir: Path, pattern: str, *, machine: str, now: Optional[d
 
 def clear_opened(pattern_dir: Path) -> bool:
     """去掉 pattern_dir(<轮次目录>/<pattern>)里的开轮记号:定格写下 round 文件时、这一轮提前结束时、他改主意不开时调。
-    返回去掉了没有(本来就没有为 False)。"""
+    等回话记号跟着开轮记号走,一起去掉。返回开轮记号去掉了没有(本来就没有为 False)。"""
+    clear_waiting(pattern_dir)
     p = Path(pattern_dir) / OPENED_FILE
+    if not p.exists():
+        return False
+    p.unlink()
+    return True
+
+
+def mark_waiting(rounds_dir: Path, pattern: str, brief: str, *, machine: str,
+                 now: Optional[dt.datetime] = None) -> Optional[dict]:
+    """记等回话记号(tool_fixes.brief 存下说明记录 brief 之后调):返回写下的记号。开轮记号不作数(没记开轮、已交还、
+    读不出)、这个 pattern 有开着的轮时什么也不做、返回 None:只有开轮之后、定格之前等他回话才算第 2 步该他。
+    同一 pattern 再记一次(重跑了 brief)换成新的那份说明。机器名不合格 → ValueError。"""
+    _check_machine(machine)
+    try:
+        mark = pending_opened(rounds_dir, pattern)
+    except ValueError:
+        return None
+    if mark is None or open_rounds(rounds_dir, pattern):
+        return None
+    doc = {"schema": SCHEMA, "pattern": pattern, "brief": brief, "at": _now(now), "machine": machine}
+    _write(Path(rounds_dir) / pattern / WAITING_FILE, doc)
+    return doc
+
+
+def clear_waiting(pattern_dir: Path) -> bool:
+    """去掉 pattern_dir(<轮次目录>/<pattern>)里的等回话记号:他回话后 apply 时、他没表态会话照他的话去掉时、
+    clear_opened 时调。返回去掉了没有(本来就没有为 False)。"""
+    p = Path(pattern_dir) / WAITING_FILE
     if not p.exists():
         return False
     p.unlink()

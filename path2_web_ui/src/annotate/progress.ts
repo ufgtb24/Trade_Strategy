@@ -6,6 +6,8 @@
  *   1 look 看图(you)→ 2 ask 出题中(skill)→ 3 answer 答题(you)→ 4 revise 改版中(skill)→ 回到 1。
  * 第几步由后端 GET /progress 只读投影(后端 path2_web/annotation/round_step.py:会话记了开轮就进第 2 步,记了「出题完」
  * 进第 3 步、记了「答题完」进第 4 步,交还回到第 1 步);没有轮次目录、这个 pattern 没跑过、没选 pattern,都是第 1 步。
+ * 第 2 步开头会话把两轮之间待合的工具修改说给他、等他回「好」:这段时间后端带 waiting(会话记下的、在等他回话的那份
+ * 说明),仍是第 2 步 ask,该谁换成 you,悬停换成该他在会话里回话(WAITING_TIP);他回了话、会话往下走,回到该 skill。
  * 显示哪个 pattern 的(stores/progress.ts 的 shownPattern):当前 pattern 有轮在走就是它;它在第 1 步(或没选 pattern)
  * 而别的 pattern 有轮在走,显示那个,并在格里写出它的名字,免得他停在别的 pattern 上时以为没事可做。
  * 没答的题数照答题那一块(questions 页)同一个判法(annotate/questions.ts 的 openQuestions),只数显示的那个 pattern 的。
@@ -23,6 +25,8 @@ export interface PatternProgress {
   step: StepNo
   round: string | null
   last: 'asked' | 'answered' | 'revised' | null
+  /** 在等他回话的那份工具修改说明(第 2 步里该他);不在等为 null。旧后端没有这个字段,按不在等算。 */
+  waiting?: string | null
   problems: string[]
   problems_bi: Bi[]
 }
@@ -58,6 +62,13 @@ const STEP_TIP: Record<StepNo, Bi> = {
         '第 4 步，共 4 步，该 skill：annotation-round 在改版——照你答了的题和你自己标的改动改 app，然后在会话里用几句话交还。'
         + '做完：回到第 1 步，刷新页面看新一版。这时你照常看图；没答的题照样能答，下一轮拿去改'),
 }
+
+/** 第 2 步里等他对待合的工具修改回话时(该他)。 */
+const WAITING_TIP = bi("step 2 of 4, yours: annotation-round has told you in the session what the tool fixes change and "
+                       + 'is waiting for your reply before it goes on asking. When done: reply "ok" in the session, or '
+                       + 'say which ones you do not want. Meanwhile you can look at the charts as usual',
+                       '第 2 步，共 4 步，该你：annotation-round 在会话里说了工具修改会改什么，等你回话再接着出题。'
+                       + '做完：在会话里回「好」，或说哪条不要。这时你照常看图')
 
 /** 每一步都写的几种别的做法与适合的情况(spec §1.4)。 */
 const OTHER_WAYS = bi(
@@ -96,12 +107,15 @@ export function shownPattern(current: string | null, all: Record<string, Pattern
 }
 
 /** 那一格:progress 是后端给显示的那个 pattern 的一项(没有就是第 1 步),open 是它还没答的题数,other 是它不是当前
- *  pattern 时它的名字。后端报了读不出的记录、不止一轮开着时,原因接在悬停末尾。 */
+ *  pattern 时它的名字。第 2 步在等他回话(waiting)时该 you、悬停换成 WAITING_TIP。后端报了读不出的记录、不止一轮
+ *  开着时,原因接在悬停末尾。 */
 export function nextCell(progress: PatternProgress | null | undefined, open: number,
                          other: string | null = null): NextCell {
   const step: StepNo = progress?.step ?? 1
+  const waiting = step === 2 && !!progress?.waiting
   const notes = (progress?.problems_bi ?? []).map(p => biJoin([NOTE, p]))
   const head = other === null ? [] : [OTHER_TIP(other)]
-  return { step, ...STEPS[step], open, other, tip: biJoin([...head, STEP_TIP[step], OTHER_WAYS, ...notes], '\n'),
-           countTip: COUNT_TIP, otherTip: OTHER_NAME_TIP }
+  const body = waiting ? WAITING_TIP : STEP_TIP[step]
+  return { step, name: STEPS[step].name, who: waiting ? 'you' : STEPS[step].who, open, other,
+           tip: biJoin([...head, body, OTHER_WAYS, ...notes], '\n'), countTip: COUNT_TIP, otherTip: OTHER_NAME_TIP }
 }
