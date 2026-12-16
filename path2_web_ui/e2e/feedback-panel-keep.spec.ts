@@ -482,6 +482,12 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await expect.poll(() => viewOf(page, 'mode')).toBe('compare')
     await expect.poll(() => page.evaluate(() => (window as any).__e2e.view.linkedRun?.symbol ?? null),
                       { timeout: 60_000 }).toBe(SYMBOL)
+    await page.evaluate(() => {
+      const main = (window as any).__e2e.chartMain()
+      const n = main.getOption().xAxis[0].data.length
+      main.dispatchAction({ type: 'dataZoom', start: ((n - 200) / n) * 100, end: 100 })
+    })
+    await page.waitForTimeout(300)
     await openNearBuy(page)
     await writeDraft(page)
     await page.getByTestId('mode-scan').click()

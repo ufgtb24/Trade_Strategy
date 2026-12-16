@@ -150,9 +150,9 @@ function modeTitle(m: 'compare' | 'app'): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线;一行,高度不随看法变 */
+/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线;一行的高度定死(各看法放的按钮不一样,换看法时 K 线不跳) */
 .chart-header {
-  display: flex; align-items: center; gap: 4px 14px; flex: none; min-width: 0;
+  display: flex; align-items: center; gap: 4px 14px; flex: none; min-width: 0; min-height: 27px;
   padding: 3px 8px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);
 }
 .grp { display: flex; align-items: center; gap: 6px; }

@@ -95,13 +95,13 @@ watch([scanFile, activePatternId], async () => {
 <style scoped>
 .params-chip-wrap { display: inline-flex; align-items: center; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid transparent;
-        border-radius: 12px; padding: 2px 4px 2px 10px; font-size: 12px; }
+        border-radius: 12px; padding: 0 3px 0 10px; font-size: 12px; }   /* 在页头一行里:不比页头的输入框高,页头不因它变高 */
 .chip-label { cursor: default; user-select: none; border-radius: 8px; padding: 0 4px; margin: 0 -4px; }
 .chip-label.actionable { cursor: pointer; }
 .chip-label.actionable:hover { background: rgba(0,0,0,.08); }   /* 模式无关暗化:灰/绿底上均可辨 */
 .mode-browse  { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
 .mode-explore { background: #10b981; color: #ffffff; border-color: #047857; font-weight: 600; }
-.drawer-btn { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18);
+.drawer-btn { width: 18px; height: 18px; border-radius: 50%; border: 1px solid rgba(0,0,0,.18);
               background: #ffffff; color: #475569; cursor: pointer; font-size: 12px; line-height: 1;
               display: inline-flex; align-items: center; justify-content: center; padding: 0; }
 .drawer-btn:hover { background: #e2e8f0; }

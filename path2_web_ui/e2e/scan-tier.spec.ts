@@ -230,9 +230,12 @@ test.describe('块页签 annotation / scan 与图头', () => {
     await expect(page.getByTestId('tool-group').locator('button')).toHaveCount(1)
     await expect(page.getByTestId('tool-brush')).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('block-scan.png'), fullPage: true })
+    const heights = async () => [(await page.getByTestId('top-bar').boundingBox())!.height, (await chartHeaderBox(page)).height]
+    const scanHeights = await heights()
     // 回标注块:进扫描前没开着图,落在 annotate,带着扫描里看的那只;页头是 pattern,不见 active
     await page.getByTestId('block-annotation').click()
     await expectTier(page, 'annotate', first)
+    expect(await heights()).toEqual(scanHeights)            // 换块,页头、图头不变高变矮(K 线不跳)
     await expect(page.getByTestId('block-annotation')).toHaveClass(/\bon\b/)
     await expect(page.getByTestId('pattern-group')).toBeVisible()
     await expect(page.locator('select[data-role="active-pattern"]')).toHaveCount(0)

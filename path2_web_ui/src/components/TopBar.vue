@@ -194,9 +194,9 @@ async function onRandom() {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线 */
+/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。一行的高度定死(两块里放的东西不一样高,换块时 K 线不跳) */
 .top-bar {
-  display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-height: 31px;
   padding: 4px 10px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);
 }
 .grp { display: flex; align-items: center; gap: 6px; }
