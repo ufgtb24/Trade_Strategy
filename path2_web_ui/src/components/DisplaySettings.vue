@@ -37,7 +37,7 @@
             <input type="checkbox" data-testid="display-node" :data-node="n" :checked="nodeVisible[n] !== false"
                    @change="view.toggleNode(n)" />{{ n }}
           </label>
-          <span v-if="drawsApp && !nodeIds.length" class="none" :title="tipText(NO_NODES_TIP)">none</span>
+          <span v-if="!nodeIds.length" class="none" :title="tipText(appTip(NO_NODES_TIP))">none</span>
         </span>
       </div>
       <div class="sec" :title="tipText(SIZE_TIP)">size</div>
@@ -83,7 +83,8 @@
  * - panels 摆哪些面板:topology(拓扑面板)、slider(K 线下方的缩放滑块);显隐记在 stores/panels.ts。
  * 各看法下弹层同一个样子,用不上的行变灰、悬停写原因:annotate 下只有 peaks 能点(不画 app 的输出,档位、node、
  * 副图缩放、拓扑面板都用不上);peaks 只在 annotate、compare 下能点;slider 在 annotate、compare 下常显,勾着、点不了。
- * 灰着的只有点不了的勾选、按钮(键名照旧黑字,悬停写原因);没有 node 时 nodes 一行写 none。
+ * 灰着的只有点不了的勾选、按钮(键名照旧黑字,悬停写原因);没有 node 可勾时(annotate 下、还没有 app 的输出时)
+ * nodes 一行写空态的 none。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -164,18 +165,22 @@ onBeforeUnmount(() => unregister())
 
 <style scoped>
 /* 字体与色值见 App.vue 的 :root 变量。固定文字等宽、黑色;灰只给点不了的(勾选、按钮、键名一起变灰,悬停写原因)。 */
-.display-settings { position: relative; display: flex; align-items: center; flex: 0 1 auto; min-width: 0; }
+.display-settings { position: relative; display: flex; align-items: center; flex: 0 1 auto; }
 .entry, .key, .status, .kbd, .chk, .sec, .none { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .entry {
   padding: 1px 8px; border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; cursor: pointer;
 }
 .entry.on { border-color: var(--ink); box-shadow: inset 0 -2px 0 currentColor; }   /* 点不了的样子见 App.vue 的 button:disabled */
 .entry:focus:not(:focus-visible) { outline: none; }
-/* 图头宽度不够时按钮先缩:peaks 一段不缩,档位、nodes 一段截成省略号 */
-.display-btn { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.display-btn .lbl, .display-btn .peaks-part { flex: none; }
-.display-btn .peaks-part { font-weight: 700; }
-.display-btn .rest-part { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 图头宽度不够时按钮先缩:档位、nodes 一段截成省略号,截光为止;display ▾ 与 peaks 一段不缩。三段各占一列:第三列
+   最窄可到 0,按钮的下限(min-content)就只算前两列,再窄的图头由图头自己的压法、折行接手,不会裁到 peaks */
+.display-btn {
+  display: grid; grid-template-columns: max-content max-content minmax(0, auto); align-items: center;
+  min-width: min-content; white-space: nowrap;
+}
+.display-btn .lbl { grid-column: 1; }
+.display-btn .peaks-part { grid-column: 2; margin-left: 5px; font-weight: 700; }
+.display-btn .rest-part { grid-column: 3; margin-left: 5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; }
 
 /* 弹层:从按钮往下展开、右沿对齐按钮;压过图上的悬停提示(9999999)与作答面板、cut 面板(10000000),

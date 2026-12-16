@@ -2,7 +2,7 @@
 
 审查员报告原文：
 
-主体照规格做到了：深色条已去掉，弹层按三节排好，peaks 收进弹层，Shift+K 能开关 peaks，Shift+R 和栏边小箭头在 app、scan 下也能开关诊断侧栏，节点勾选两处同步，弹层开着时 Esc 只关弹层。审查员跑了 5 个相关前端单测文件（含 tip-text.coverage.spec.ts）全过；改动文件里 grep docs/research 为空；页面测试没跑。
+主体照规格做到了：深色条已去掉，弹层按三节排好，peaks 收进弹层，Shift+K 能开关 peaks，Shift+R 和栏边小箭头在 app、scan 下也能开关诊断侧栏，节点勾选两处同步，弹层开着时 Esc 只关弹层。审查员跑了 5 个相关前端单测文件（含 tip-text.coverage.spec.ts）全过；改动文件里 grep 研究目录的路径为空；页面测试没跑。
 
 **(c) 看着做了、实现有问题**
 

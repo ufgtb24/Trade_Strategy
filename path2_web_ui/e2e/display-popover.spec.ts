@@ -13,7 +13,8 @@ import { closeDisplay, openDisplay } from './displayPopover'
  * 4. 诊断侧栏用右栏栏边的小箭头和 Shift+R 开关(app、扫描块各一例);
  * 5. 开着作答面板时点 display、在弹层里切各开关(含副图缩放),面板不关、草稿原样;弹层开着时按一下 Esc 只关弹层,
  *    作答面板、亮着的工具、选中都还在;
- * 6. 图那一列窄到摘要放不下时,peaks 一段完整,档位、nodes 一段截成省略号,完整的在悬停。
+ * 6. 图那一列窄到摘要放不下时,peaks 一段完整,档位、nodes 一段截成省略号,完整的在悬停;再窄到那一段截光,
+ *    按钮停在 display ▾ 加 peaks 的宽度,peaks 仍完整。
  *
  * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
  * 的例子批次,mapping 手写:pattern W底 → bo_only,基准 node bo)。截图挂在测试结果里(display-*.png)。
@@ -150,7 +151,18 @@ test.describe('图头 display 弹层(显示设置)', () => {
     for (const row of ['level', 'nodes', 'band-zoom', 'topology']) {
       await expect(page.getByTestId(`display-row-${row}`).locator('.key')).toHaveAttribute('title', APP_ONLY)
     }
+    // nodes 一行没有可勾的:空态的 none(灰),悬停写原因
+    const none = page.getByTestId('display-row-nodes').locator('.none')
+    await expect(none).toHaveText('none')
+    await expect(none).toHaveAttribute('title', APP_ONLY)
+    expect(await none.evaluate(el => getComputedStyle(el).color)).toBe('rgb(156, 163, 175)')   // --ink-empty
     await page.screenshot({ path: testInfo.outputPath('display-annotate-open.png'), scale: 'device' })
+    // 点过弹层里的勾选,焦点不落在勾选框上:接着按 Shift+K 照样开关 peaks(不先挪开焦点)
+    await page.getByTestId('ref-peaks').check()
+    await expect(head(page)).toHaveText(/^peaks/)
+    await page.keyboard.press('Shift+K')
+    await expect(head(page)).toHaveCount(0)
+    await expect(page.getByTestId('ref-peaks')).not.toBeChecked()
     await closeDisplay(page)
 
     // Shift+K:焦点不在输入框里时开关 peaks,按钮上写 peaks
@@ -316,6 +328,21 @@ test.describe('图头 display 弹层(显示设置)', () => {
     expect(after).toMatchObject({ pkInside: true, pkWhole: true, tailCut: true, ellipsis: 'ellipsis' })
     expect(after.title).toContain(`display: ${full}.`)
     await page.getByTestId('chart-header').screenshot({ path: testInfo.outputPath('display-narrow-header.png'), scale: 'device' })
+    // 再窄到 tail 截光之后还窄一截:按钮停在 display ▾ 加 peaks 的宽度,peaks 一段仍完整(图头溢出交给图头的压法、折行)
+    await page.setViewportSize({ width: Math.round(m.vw - m.spacerW - m.tailW - 40), height: 900 })
+    await page.waitForTimeout(300)
+    const narrower = await page.evaluate(() => {
+      const btn = document.querySelector('[data-testid="display-button"]') as HTMLElement
+      const lbl = btn.querySelector('.lbl') as HTMLElement
+      const pk = document.querySelector('[data-testid="display-summary-head"]') as HTMLElement
+      const t = document.querySelector('[data-testid="display-summary-tail"]') as HTMLElement
+      const b = btn.getBoundingClientRect()
+      return { lblInside: lbl.getBoundingClientRect().right <= b.right + 0.5,
+               pkInside: pk.getBoundingClientRect().right <= b.right + 0.5,
+               pkWhole: pk.scrollWidth <= pk.clientWidth, tailW: t.getBoundingClientRect().width }
+    })
+    expect(narrower).toMatchObject({ lblInside: true, pkInside: true, pkWhole: true })
+    expect(narrower.tailW).toBeLessThan(2)
     // 收尾:node、peaks 还原
     await page.setViewportSize({ width: 1640, height: 900 })
     await openDisplay(page)
