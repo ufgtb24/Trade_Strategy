@@ -1,6 +1,6 @@
 # 流程面板里「改了几处」写 null 时，悬停说的原因要不要写全
 
-Status: open
+Status: applying
 Blocks: 09
 Raised: 2026-12-16 ticket-01
 Recommended: 悬停原因写全
