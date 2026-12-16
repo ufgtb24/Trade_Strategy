@@ -88,6 +88,8 @@ STEP_WORDS = {1: ("看图", "他"), 2: ("出题中", "你"), 3: ("答题", "他"
 WAITING_WHO = "他回话(工具修改:回「好」或说哪条不要)"                          # 等回话时第 2 步该谁
 ROUND_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
 _HEAD = "# 只经 annotation-round 的 round_step.py 写(path2_web/annotation/round_step.py)\n"
+_WAITING_HEAD = ("# 只经 annotation-round 的 tool_fixes.py brief 写,apply 与 round_step.py replied 去掉"
+                 "(path2_web/annotation/round_step.py)\n")
 
 
 class Refused(Exception):
@@ -327,10 +329,10 @@ def _check_machine(machine: str) -> None:
         raise ValueError(f"机器名不合格:{machine!r}")
 
 
-def _write(p: Path, doc: Mapping) -> None:
+def _write(p: Path, doc: Mapping, head: str = _HEAD) -> None:
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(f".{p.name}.{os.getpid()}.tmp")
-    tmp.write_text(_HEAD + yaml.safe_dump(dict(doc), allow_unicode=True, sort_keys=False), encoding="utf-8")
+    tmp.write_text(head + yaml.safe_dump(dict(doc), allow_unicode=True, sort_keys=False), encoding="utf-8")
     os.replace(tmp, p)
 
 
@@ -378,7 +380,7 @@ def mark_waiting(rounds_dir: Path, pattern: str, brief: str, *, machine: str,
     if mark is None or open_rounds(rounds_dir, pattern):
         return None
     doc = {"schema": SCHEMA, "pattern": pattern, "brief": brief, "at": _now(now), "machine": machine}
-    _write(Path(rounds_dir) / pattern / WAITING_FILE, doc)
+    _write(Path(rounds_dir) / pattern / WAITING_FILE, doc, _WAITING_HEAD)
     return doc
 
 
