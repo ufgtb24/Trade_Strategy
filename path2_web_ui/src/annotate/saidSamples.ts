@@ -10,6 +10,7 @@
  */
 import { bi, biJoin, type Bi } from '../i18n/tipText'
 import { esc } from '../render/feedbackStrip'
+import { CHIP_BG } from '../render/annotateLanes'
 import type { SaidSample } from '../types'
 
 /** 对话样本旁边写的标签(程序固定文字,等宽;界面上看得出它来自对话)。 */
@@ -31,7 +32,7 @@ export function coveredIds(said: readonly SaidSample[]): Set<string> {
  *  盖掉了同一天页面上的样本时写明是哪几张(画淡的那张和它落在同一处,悬停够不着它)。 */
 export function saidTip(s: SaidSample): Bi {
   const quote = s.quote
-    ? `<span style='font-family:sans-serif;background:#f4f4f5;padding:0 4px;border-radius:3px'>${esc(s.quote)}</span>`
+    ? `<span style='font-family:sans-serif;background:${CHIP_BG};padding:0 4px;border-radius:3px'>${esc(s.quote)}</span>`
     : ''
   const at = s.at ?? ''
   const covers = s.covers.length

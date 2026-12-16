@@ -301,7 +301,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onPageKey))
 <style scoped>
 /* 字体与色值见 App.vue 的 :root 变量。页签、表头、状态是程序固定文字(等宽);行里是数据(正常字体),
    股票代码与用户起的 pattern 名加浅灰底;unsorted 是程序的词,等宽、不加底。
-   悬停底色取比浅灰底深一档的 --line-soft,白底上看得出;当前打开的那行加黑框 */
+   悬停底色取比浅灰底深一档的 --hover-bg,白底上看得出、行里的浅灰底也还分得开;当前打开的那行加黑框 */
 .finder-list { display: flex; flex-direction: column; flex: 1; min-height: 0; background: #fff; color: var(--ink); }
 .tabs {
   display: flex; gap: 12px; padding: 6px 8px 0; flex: none;
@@ -328,7 +328,7 @@ th.sortable { cursor: pointer; user-select: none; }
 td { padding: 2px 6px; white-space: nowrap; }
 td.num { font-variant-numeric: tabular-nums; }
 tbody tr { cursor: pointer; }
-tbody tr:hover { background: var(--line-soft); }
+tbody tr:hover { background: var(--hover-bg); }
 tbody tr.current { outline: 2px solid var(--ink); outline-offset: -2px; }
 .chip { padding: 0 4px; border-radius: 2px; background: var(--chip-bg); }
 .key { font-family: var(--mono); font-size: 12px; }

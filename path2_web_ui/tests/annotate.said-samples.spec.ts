@@ -3,7 +3,7 @@
 import { describe, it, expect, afterEach } from 'vitest'
 import { COVERED_TIP, SAID_LABEL, coveredIds, saidOn, saidTip } from '../src/annotate/saidSamples'
 import {
-  SAID_DASH, annotateLayer, bracketGeometry, laneGeometry, mainSamplesSeries, packBrackets, type BracketItem,
+  CHIP_BG, SAID_DASH, annotateLayer, bracketGeometry, laneGeometry, mainSamplesSeries, packBrackets, type BracketItem,
 } from '../src/render/annotateLanes'
 import { tipLang, tipText } from '../src/i18n/tipText'
 import type { SaidSample } from '../src/types'
@@ -30,7 +30,7 @@ describe('对话样本', () => {
     const tip = saidTip(said())
     expect(tip.en).toMatch(/^said: you said this in the conversation/)
     expect(tip.en).toContain('2026-12-15T10:00:00Z')
-    expect(tip.en).toContain("<span style='font-family:sans-serif;background:#f4f4f5;padding:0 4px;border-radius:3px'>"
+    expect(tip.en).toContain(`<span style='font-family:sans-serif;background:${CHIP_BG};padding:0 4px;border-radius:3px'>`
                              + '这天就该买 &lt;b&gt;</span>')
     tipLang.value = 'zh'
     expect(tipText(tip)).toMatch(/^said：你在对话里说的，annotation-round 记成了 sample/)
