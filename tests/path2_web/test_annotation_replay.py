@@ -265,7 +265,7 @@ def test_rounds_closed_by_a_handback_run_their_closing_steps(tmp_path):
 
 
 def test_changed_count_travels_with_its_round(tmp_path):
-    """交还时存的改了几处(.changed.yaml,页头流程面板读)随那一轮拷:前几轮的进副本;这一轮的同交还记录一样等交还前的
+    """交还时存的改了几处(.changed.yaml,GET /progress 读)随那一轮拷:前几轮的进副本;这一轮的同交还记录一样等交还前的
     检查跑完才放进去。"""
     src, root = tmp_path / "src", tmp_path / "co"
     (src / "annotations").mkdir(parents=True)

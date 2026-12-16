@@ -51,21 +51,21 @@ GET /progress(页头那一格)都读这里。
 - 改了几处:放在 round 文件旁 `<轮次目录>/<pattern>/<R 去掉 .json>.changed.yaml`,
   {schema, pattern, round, changed, at, machine};changed 是这一轮交还那几句里的「改了几处」(version_diff.py ①:
   他的反馈这一版状态变了的几条),交还前的检查全过、存交还那几句之前由它存(path2_web/annotation/backlog.py 的
-  check),页头的流程面板读(numbers)。页面不另算这个数:另算一个就可能和交还时说给他的对不上。比不出上一版的
+  check),页面后端 GET /progress 经 numbers 读。后端不另算这个数:另算一个就可能和交还时说给他的对不上。比不出上一版的
   (定格时还没有 app)、提前结束的、这份代码之前交还的、旧流程的轮都没有它,读成 None。重放拷一轮时随交还记录一起拷
   (scripts/replay.py)。
 at 是记的时刻(UTC,到秒),machine 是记的机器。
 
-第几轮(numbers,页头流程导航的 round N 与流程面板的数):round 文件照 round_paths 认、从 1 数,旧流程走完的也算。
-有开着的轮是它排第几、面板说的也是它;没有开着的轮(第 1 步,或第 2 步还没定格)是 round 文件个数 + 1,面板说
-最后一个 round 文件那一轮;一个 round 文件都没有时面板没有可说的。
+第几轮(numbers,GET /progress 的 ordinal 与 numbers_* 几个字段):round 文件照 round_paths 认、从 1 数,旧流程走完的
+也算。有开着的轮是它排第几,一轮的数(题数、改了几处)也按它算;没有开着的轮(第 1 步,或第 2 步还没定格)是 round
+文件个数 + 1,一轮的数按最后一个 round 文件那一轮算;一个 round 文件都没有时没有可算的那一轮。
 
 给读的人的取法
 - open_rounds(rounds_dir, pattern=None):开着的轮的 round 文件,按 pattern、先后排;
 - closing(round_path):这一轮交还了没有(交还记录或旧流程的报告的路径,没有为 None);
 - status(rounds_dir, pattern):这个 pattern 现在第几步(Status);status_of(round_path):开着的某一轮第几步;
   statuses(rounds_dir):轮次目录里每个 pattern 的;
-- numbers(rounds_dir, pattern):第几轮、面板里的数说的是哪一轮、那一轮改了几处(Numbers);changed_of(round_path):
+- numbers(rounds_dir, pattern):第几轮、一轮的数按哪一轮算、那一轮改了几处(Numbers);changed_of(round_path):
   一轮交还时存下的改了几处(没有为 None);
 - marks_of(round_path):一轮记过的记号;opened(rounds_dir, pattern):开轮记号(没有为 None);pending_opened:还作数的开轮
   记号;waiting / pending_waiting:等回话记号、还作数的等回话记号;words_of(status):给会话看的步名与该谁;
@@ -154,8 +154,8 @@ def _unreadable_bi(f: str, why: str) -> dict:
 
 @dataclass(frozen=True)
 class Numbers:
-    """一个 pattern 是第几轮、页头流程面板里的数说的是哪一轮(模块说明「第几轮」)。ordinal:导航上的第几轮(从 1 数);
-    round:面板里的数说的那一轮(round 文件名去掉 .json;有开着的轮就是它,没有就是最后一个 round 文件,一个都没有为
+    """一个 pattern 是第几轮、一轮的数按哪一轮算(模块说明「第几轮」)。ordinal:第几轮(从 1 数);
+    round:一轮的数按它算的那一轮(round 文件名去掉 .json;有开着的轮就是它,没有就是最后一个 round 文件,一个都没有为
     None);round_ordinal:它是第几轮(round 为 None 时为 None);changed:它交还时存下的改了几处(还开着、旧流程的轮、
     没存的为 None;0 是存了、一处也没改);unreadable:读不出的改了几处记录 (文件名, 原因),这时 changed 为 None。"""
     ordinal: int
@@ -365,7 +365,8 @@ def changed_path(round_path) -> Path:
     return R.with_name(R.stem + CHANGED_SUFFIX)
 
 
-def _count(v) -> bool:
+def _is_count(v) -> bool:
+    """是不是一个处数:不小于 0 的整数(True / False 不算)。"""
     return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
 
@@ -376,7 +377,7 @@ def changed_of(round_path) -> Optional[int]:
     def shape(doc) -> Optional[str]:
         if doc["pattern"] != R.parent.name or doc["round"] != R.stem:
             return "里面写的 pattern 或 round 与所在位置对不上"
-        if not _count(doc["changed"]):
+        if not _is_count(doc["changed"]):
             return f"changed 不是不小于 0 的整数：{doc['changed']!r}"
         if not isinstance(doc["at"], str) or not isinstance(doc["machine"], str):
             return "at、machine 不是字符串"
@@ -387,7 +388,7 @@ def changed_of(round_path) -> Optional[int]:
 
 
 def numbers(rounds_dir: Path, pattern: str) -> Numbers:
-    """这个 pattern 是第几轮、面板里的数说的是哪一轮、那一轮改了几处(模块说明「第几轮」「改了几处」)。开着的轮照
+    """这个 pattern 是第几轮、一轮的数按哪一轮算、那一轮改了几处(模块说明「第几轮」「改了几处」)。开着的轮照
     open_rounds 认(同 status:不止一轮开着时按最后一轮)。改了几处只在那一轮由交还记录走完时读:还开着的轮没有;
     旧流程的轮(走完的是改版报告)没有;记录读不出时为 None、带上原因。"""
     files = round_paths(rounds_dir, pattern)
@@ -482,7 +483,7 @@ def save_changed(round_path, changed: int, *, machine: str, now: Optional[dt.dat
     记录。已有的换成这一份(上一次存了它、交还那几句却没存下时,重跑照新算的存)。changed 不是不小于 0 的整数、
     机器名不合格 → ValueError。"""
     _check_machine(machine)
-    if not _count(changed):
+    if not _is_count(changed):
         raise ValueError(f"改了几处不是不小于 0 的整数:{changed!r}")
     R = Path(round_path)
     doc = {"schema": SCHEMA, "pattern": R.parent.name, "round": R.stem, "changed": changed, "at": _now(now),

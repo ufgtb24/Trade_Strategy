@@ -915,9 +915,9 @@ def build_router(*, registry, config_path, get_config, set_config,
         不在等为 null;problems 是读不出的
         记录、不止一轮开着,problems_bi 是同一条的悬停两版(文字在 round_step 一处)。只列轮次目录里有目录的 pattern,
         不在里面的是第 1 步。轮次目录取配置的 rounds_dir,不存在就一个也没有。
-        每个 pattern 另有页头流程导航与流程面板的几个数(round_step.numbers,认法见它的模块说明「第几轮」):ordinal
-        是导航上的第几轮(从 1 数,旧流程走完的轮也算;有开着的轮是它排第几,没有是 round 文件个数 + 1);numbers_round
-        是面板里的数说的那一轮(有开着的轮就是它,没有是最后一个 round 文件,一个都没有为 null),numbers_ordinal 是它
+        每个 pattern 另有第几轮与改了几处(round_step.numbers,认法见它的模块说明「第几轮」):ordinal
+        是第几轮(从 1 数,旧流程走完的轮也算;有开着的轮是它排第几,没有是 round 文件个数 + 1);numbers_round
+        是一轮的数按它算的那一轮(有开着的轮就是它,没有是最后一个 round 文件,一个都没有为 null),numbers_ordinal 是它
         第几轮;changed 是那一轮交还时存下的改了几处(交还那几句里说的那个数,会话侧存、这里只读;还没交还、旧流程的轮、
         没存的为 null)。改了几处的记录读不出时同样进 problems。"""
         rd = rounds_dir(get_config())

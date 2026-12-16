@@ -8,9 +8,9 @@
 - 开轮之后等他对工具修改回话:记了等回话记号仍是第 2 步、带上在等哪份说明(该他);他回了话(去掉记号)、定格、
   他改主意不开、提前结束都回到该 skill;没记开轮、上一次开轮留下的记号不作数;读不出按没在等算、带上原因;
   旧代码不读这个文件。记、去掉由 tool_fixes 的 brief / apply 做,见 test_annotation_tool_fixes.py。
-- 第几轮与改了几处(页头流程导航、流程面板):round 文件从 1 数、旧流程的也算;有开着的轮是它排第几,没有是 round 文件
-  个数 + 1;面板说开着的那一轮或最后一轮;改了几处只在那一轮由交还记录走完时读(0 和没存分开),读不出带原因;记录
-  不碰认 round 文件、开着的轮的读法(还没更新代码的那台机器的实跑核对在票 01 的证据里)。交还时存它见
+- 第几轮与改了几处:round 文件从 1 数、旧流程的也算;有开着的轮是它排第几,没有是 round 文件
+  个数 + 1;一轮的数按开着的那一轮或最后一轮算;改了几处只在那一轮由交还记录走完时读(0 和没存分开),读不出带原因;记录
+  不碰认 round 文件、开着的轮的读法(还没更新代码的那台机器也只按这几样认)。交还时存它见
   test_annotation_backlog.py。
 - GET /progress 只读投影每个 pattern 的步、第几轮与改了几处。
 """
@@ -343,8 +343,8 @@ def test_cli_replied_clears_the_waiting_mark(rounds, monkeypatch, capsys):
 # ───────────────────────── 第几轮与改了几处 ─────────────────────────
 
 def test_numbers_count_rounds_and_name_the_round_the_panel_shows(rounds):
-    """一个 round 文件都没有:第 1 轮,面板没有可说的;记了开轮、第 2 步还没定格与第 1 步一样是 round 文件个数 + 1,
-    面板说最后一轮;旧流程走完的轮也算、没有改了几处;定格之后是它排第几,面板说它;不止一轮开着按最后一轮。"""
+    """一个 round 文件都没有:第 1 轮,没有可算数的那一轮;记了开轮、第 2 步还没定格与第 1 步一样是 round 文件个数 + 1,
+    数按最后一轮算;旧流程走完的轮也算、没有改了几处;定格之后是它排第几,数按它算;不止一轮开着按最后一轮。"""
     assert S.numbers(rounds, P) == S.Numbers(ordinal=1)
     S.mark_opened(rounds, P, machine="pc", now=T0)
     assert S.numbers(rounds, P) == S.Numbers(ordinal=1)
@@ -455,7 +455,7 @@ def _listing(*roots: Path) -> dict:
 
 
 def test_progress_route_gives_round_numbers_and_changed(tmp_path, rounds):
-    """GET /progress 的第几轮与改了几处:旧流程的两轮、交还了存了改了几处的一轮(第 1 步:第 4 轮、面板说第 3 轮的数)、
+    """GET /progress 的第几轮与改了几处:旧流程的两轮、交还了存了改了几处的一轮(第 1 步:第 4 轮、数按第 3 轮算)、
     别的 pattern 开着的一轮;记录读不出进 problems。跑一遍前后轮次目录与标注目录的文件清单、修改时刻不变。"""
     adir = tmp_path / "annotations"
     adir.mkdir()

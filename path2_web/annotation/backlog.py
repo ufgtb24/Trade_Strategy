@@ -94,7 +94,7 @@ annotation-round 的会话侧命令 check.py handback(交还前的检查)、ques
 不读定义里的句子:skill 自己定的数,spec §4.7);这一轮挪出去几处;skill 判的逐天分方向的天数与哪几天(path2_web/
 annotation/skill_days.py 的 count:这一版还在买、他没亲口改过的,分还带 / 不带,这一轮判的、他改过判的另标)。检查全过、给了交还那几句时,存成
 <R 去掉 .json>.handback.md(已存过的不覆盖:交还之后发现说错了,在下一条消息里更正);存它之前先存下这一轮的改了几处
-(version_diff ① 的条数,round_step.save_changed;比不出上一版的不存),页头的流程面板读它。
+(version_diff ① 的条数,round_step.save_changed;比不出上一版的不存),页面后端 GET /progress 读它。
 
 开轮的积压数(opening;spec §4.5、§4.6、D9、D10)
 -----------------------------------------------
@@ -611,9 +611,9 @@ def check(pattern: str, round_path, *, cfg: Optional[dict] = None, registry=None
 
 def _save_changed(f: Facts, registry) -> Optional[int]:
     """随交还那几句存下这一轮的改了几处(path2_web/annotation/round_step.py「改了几处」):version_diff ① 的条数
-    (feedback_changes),和会话照 version_diff.py 说进交还那几句的是同一个数,页头的流程面板读它、不另算。先于交还
+    (feedback_changes),和会话照 version_diff.py 说进交还那几句的是同一个数,页面后端 GET /progress 读它、不另算。先于交还
     那几句存:交还记录在,这份就已经存了(比得出时)。比不出上一版的(定格时还没有 app 等,compare 报 ValueError)
-    不存、返回 None,不拦交还。"""
+    不存、返回 None,不拦交还。按注册的 app 的 mapping 算(同 version_diff.py;试跑另给的 mapping_file 不用)。"""
     from path2_web.annotation import version_diff      # 推迟导入:同 gather 引 revision
     try:
         d = version_diff.compare(f.pattern, f.round_path, cfg=f.cfg, registry=registry)

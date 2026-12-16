@@ -376,7 +376,7 @@ def test_handback_numbers_and_saving(env):
 
 def test_handback_saves_how_many_changed_as_version_diff_counts_it(env):
     """全过、存交还那几句时一并存下改了几处:就是 version_diff ① 对这一轮算出的条数(两边各算一次比对,不是 0),
-    页头读到同一个数;没存交还那几句(拦下了、没给)时不存;已经交还过的再跑不动它。"""
+    GET /progress 的读法(round_step.numbers)读到同一个数;没存交还那几句(拦下了、没给)时不存;已经交还过的再跑不动它。"""
     _setup(env, {D[18]: [DAY, D[21]], D[30]: [D[31]]})
     _save(env, _fb("f-pc-1", "AAA", DAY), _fb("f-pc-2", "AAA", D[31]), _fb("f-pc-3", "AAA", D[50]))
     R, _ = _freeze(env, "2026-12-14-1")
@@ -393,7 +393,7 @@ def test_handback_saves_how_many_changed_as_version_diff_counts_it(env):
 
 
 def test_handback_of_a_round_without_a_previous_version_saves_no_count(env):
-    """定格时还没有 app 的一轮比不出上一版(version_diff 改出第一版、没有 ①):交还那几句照存,改了几处不存,页头读成
+    """定格时还没有 app 的一轮比不出上一版(version_diff 改出第一版、没有 ①):交还那几句照存,改了几处不存,读成
     None。(这样的一轮没有定格前的 mapping 原样,交还前的检查本来会拦;这里补上一份,只看存不存这个数。)"""
     _save(env, _sample("s-pc-1", "AAA", DAY))
     R = env.round("p/2026-12-14-1.json")
