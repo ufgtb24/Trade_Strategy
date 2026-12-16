@@ -4,7 +4,7 @@
  * - 页签:rally / random / charts / questions,打开、刷新页面时落在 rally;切到 scan 档再切回来还是原来那页(左栏只藏不拆)。
  *   questions 是答题那一块(状态在 stores/questions.ts)。
  * - 大涨段清单:页面一打开就向后端要一次(后端首次整池算一遍约半分钟,之后读缓存),拿到后留在这里。
- * - 这次抽过的图:顶栏 random 每抽一张就按先后加一行(TopBar.vue 调 addDraw),点回去、挨个翻都不改它。
+ * - 这次抽过的图:左栏顶行 random 每抽一张就按先后加一行(SymbolRandomRow.vue 调 addDraw),点回去、挨个翻都不改它。
  *
  * 全部只在页面内存里:不写文件、不写浏览器存储,刷新后回到 rally 页、random 页清空。看过什么一律不记。
  */
@@ -37,7 +37,7 @@ export const useFinderStore = defineStore('finder', () => {
     }
   }
 
-  /** 顶栏 random 抽到一张:排到最后。 */
+  /** 左栏顶行 random 抽到一张:排到最后。 */
   function addDraw(w: RandomWindow): void {
     draws.value = [...draws.value, { symbol: w.symbol, start: w.start, end: w.end }]
   }

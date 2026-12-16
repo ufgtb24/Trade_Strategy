@@ -124,12 +124,12 @@
  * 每行标过什么在 annotate/finderList.ts)。
  * - rally:训练段里的大涨段清单,按 symbol / date / rise 排(点表头切换,再点反向);每行写这张图窗里标过的
  *   pattern 名和框数,悬停 pattern 名一格列出算进来的样本;
- * - random:这次用顶栏 random 抽过的图,按抽的先后;每行同样写标过什么;
+ * - random:这次用左栏顶行 random(SymbolRandomRow.vue)抽过的图,按抽的先后;每行同样写标过什么;
  * - charts:全部标过的股票,一只一行,写 pattern 名、正负样本数、框数;
  * - questions:答题那一块(components/QuestionList.vue),页签上带还没答的道数;PageUp / PageDown 挨个开题。
  * 点一行,或在当前页签上按 PageUp / PageDown 挨个翻,换到那张图;换图不换档(view.openFromFinder)。
  * 焦点在任何输入框(单行、多行)、下拉框里时翻页键不切(守卫同 Delete 删框,另加自绘下拉的菜单开着时);
- * scan 档里左栏换成扫描列表,这里的翻页键不接。不带「敲字母搜股票」,搜股票用顶栏 symbol。
+ * scan 档里左栏换成扫描列表,这里的翻页键不接。不带「敲字母搜股票」,搜股票用左栏顶行的 symbol。
  * 只把当前打开的那一行标出来,看过哪几行不记。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -155,8 +155,8 @@ const rs = useRemarksStore()
 const TAB_HINT: Record<FinderTab, Bi> = {
   rally: bi('list of big rallies in the 训练段; click a row to open the chart just before that rise',
             '训练段里的大涨段清单，点一行打开那段涨之前的图'),
-  random: bi("charts picked with the top bar's random this time, in the order picked; cleared on refresh",
-             '这次用顶栏 random 抽过的图，按抽的先后；刷新就清空'),
+  random: bi('charts picked with random above this time, in the order picked; cleared on refresh',
+             '这次用上面的 random 抽过的图，按抽的先后；刷新就清空'),
   charts: bi('every symbol you have annotated (drew a box or placed a sample)', '全部标过的股票（画了框或放了 sample）'),
   questions: bi('questions annotation-round put here for you, the most urgent first; the number is how many wait for an answer. '
                 + 'Click one to open its chart and answer it there; unanswered ones stay here across rounds. '
@@ -185,8 +185,8 @@ const MARK_HINT = {
                '这张图窗里的 sample 归哪些 pattern（sample date 在图窗里才算）；悬停列出 sample'),
   boxes: bi('number of boxes overlapping this chart window', '和这张图窗有重叠的框数'),
 } as const
-const RANDOM_EMPTY_HINT = bi('no chart picked yet this time: press random in the top bar to pick one (kept on this page only; cleared on refresh)',
-                             '这次还没抽过图：按顶栏 random 抽一张（只记在本页，刷新就清空）')
+const RANDOM_EMPTY_HINT = bi('no chart picked yet this time: press random above to pick one (kept on this page only; cleared on refresh)',
+                             '这次还没抽过图：按上面的 random 抽一张（只记在本页，刷新就清空）')
 const START_COL_TIP = bi('first day of the picked chart window', '抽到的这段图从哪天起')
 const END_COL_TIP = bi('last day of the picked chart window', '抽到的这段图到哪天止')
 const CHARTS_EMPTY_TIP = bi('no annotated symbol yet (only a drawn box or a placed sample counts)',

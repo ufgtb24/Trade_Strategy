@@ -1,12 +1,13 @@
-// 顶栏 symbol:回车打开(落在 annotate);列表里没有 → not_found,不动当前的图。
-// random:随机给一段图,落在 annotate,抽到的记进左栏 random 页;顶栏没有 rally 按钮(大涨段清单在左栏)
+// 左栏顶行(SymbolRandomRow)的 symbol:回车打开(落在 annotate);列表里没有 → not_found,不动当前的图。
+// random:随机给一段图,落在 annotate,抽到的记进左栏 random 页;页头没有 rally 按钮(大涨段清单在左栏),也没有 symbol、random。
 // ref:参照层 peaks 的复选框(在图头 ChartHeader 最右),默认关,只在 annotate / compare 下可用,换股票自动关。
-// 页头与图头一起挂上,和页面上一样
+// 页头、左栏顶行与图头一起挂上,和页面上一样
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import TopBar from '../../src/components/TopBar.vue'
 import ChartHeader from '../../src/components/ChartHeader.vue'
+import SymbolRandomRow from '../../src/components/SymbolRandomRow.vue'
 import { useViewStore } from '../../src/stores/view'
 import { useFinderStore } from '../../src/stores/finder'
 import * as api from '../../src/api'
@@ -25,7 +26,8 @@ vi.mock('../../src/api', () => ({
   getPeaks: vi.fn(() => Promise.resolve([{ date: '2025-01-03', price: 12, end: '2025-01-07' }])),
 }))
 
-const Heads = { components: { TopBar, ChartHeader }, template: '<div><TopBar /><ChartHeader /></div>' }
+const Heads = { components: { TopBar, SymbolRandomRow, ChartHeader },
+                template: '<div><TopBar /><SymbolRandomRow /><ChartHeader /></div>' }
 
 async function mountIt() {
   const w = mount(Heads)
@@ -33,7 +35,7 @@ async function mountIt() {
   return { w, view: useViewStore(), input: w.get('[data-testid="symbol-input"]') }
 }
 
-describe('TopBar · symbol', () => {
+describe('左栏顶行 · symbol', () => {
   beforeEach(() => setActivePinia(createPinia()))
 
   it('字段名 symbol;股票列表进输入提示', async () => {
@@ -73,12 +75,16 @@ describe('TopBar · symbol', () => {
   })
 })
 
-describe('TopBar · random', () => {
+describe('左栏顶行 · random', () => {
   beforeEach(() => { setActivePinia(createPinia()); vi.clearAllMocks() })
 
-  it('顶栏没有 rally 按钮(大涨段清单在左栏 rally 页)', async () => {
+  it('页头没有 rally 按钮(大涨段清单在左栏 rally 页),也没有 symbol、random(在左栏顶行)', async () => {
     const { w } = await mountIt()
     expect(w.find('[data-testid="rally-button"]').exists()).toBe(false)
+    const top = w.get('[data-testid="top-bar"]')
+    expect(top.find('[data-testid="symbol-input"]').exists()).toBe(false)
+    expect(top.find('[data-testid="random-button"]').exists()).toBe(false)
+    expect(top.text()).not.toContain('symbol')
     expect(w.findAll('button').map(b => b.text())).not.toContain('rally')
     expect(api.getRally).not.toHaveBeenCalled()
   })
