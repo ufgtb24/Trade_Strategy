@@ -98,6 +98,8 @@ function onDown(e: Event) {
 
 function onFollow(e: Event) {
   if (!swallowing) return
+  // 键盘按出来的点击(detail 为 0:在按钮上按 Enter、空格)不是这一下按下的后续,照常
+  if (e instanceof MouseEvent && e.type === 'click' && e.detail === 0) return
   e.preventDefault()
   e.stopImmediatePropagation()
   // 松开之后这一下就结束了:点击、auxclick 在同一轮里紧跟着派发,下一轮起不再吞(拖开了没有点击时也一样)

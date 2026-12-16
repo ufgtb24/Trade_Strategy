@@ -118,7 +118,19 @@ describe('popovers: shared open / close rules', () => {
     expect(clicks).toBe(1)
   })
 
-  it('after a swallowed press, the next click (e.g. from the keyboard) goes through', async () => {
+  it('a click from the keyboard (detail 0) is never swallowed, even right after a swallowed press', () => {
+    const pop = usePopoverStore()
+    pop.open('a')
+    outside.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true }))
+    let clicks = 0
+    outside.addEventListener('click', () => clicks++)
+    outside.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 0 }))
+    expect(clicks).toBe(1)
+    outside.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+    expect(clicks).toBe(1)
+  })
+
+  it('after a swallowed press, the next click goes through', async () => {
     const pop = usePopoverStore()
     pop.open('a')
     press(outside)

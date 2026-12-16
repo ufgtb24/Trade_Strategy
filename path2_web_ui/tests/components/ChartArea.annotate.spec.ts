@@ -16,13 +16,15 @@ function mountIt() {
 describe('ChartArea · annotate', () => {
   beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
-  it('不显示档位、pattern、参数、拓扑和诊断侧栏(即使面板开关开着)', () => {
+  it('档位点不了、不画拓扑和诊断侧栏(即使面板开关开着)', async () => {
     const panels = usePanelsStore()
     panels.toggle('topology')
     panels.toggle('sidebar')
     const w = mountIt()
     expect(useViewStore().mode).toBe('annotate')
-    expect(w.find('[data-testid="level-control"]').exists()).toBe(false)
+    await w.get('[data-testid="display-button"]').trigger('click')
+    const levels = w.get('[data-testid="level-control"]').findAll('button')
+    expect(levels.every(b => b.attributes('disabled') !== undefined)).toBe(true)
     expect(w.findComponent({ name: 'TopologyControl' }).exists()).toBe(false)
     expect(w.findComponent({ name: 'DetailSidebar' }).exists()).toBe(false)
   })
@@ -37,11 +39,14 @@ describe('ChartArea · annotate', () => {
     expect(w.get('[data-testid="annotation-tab-features"]').attributes('aria-selected')).toBe('true')
   })
 
-  it('切到 app(从扫描列表进来)→ 回到原来的档位控件与诊断侧栏', async () => {
+  it('切到 app(从扫描列表进来)→ 档位能点,右栏换成诊断侧栏的栏边', async () => {
     const w = mountIt()
     useViewStore().mode = 'app'
     await w.vm.$nextTick()
-    expect(w.find('[data-testid="level-control"]').exists()).toBe(true)
+    await w.get('[data-testid="display-button"]').trigger('click')
+    const levels = w.get('[data-testid="level-control"]').findAll('button')
+    expect(levels.every(b => b.attributes('disabled') === undefined)).toBe(true)
     expect(w.find('[data-testid="annotation-sidebar"]').exists()).toBe(false)
+    expect(w.find('[data-testid="detail-edge"]').exists()).toBe(true)
   })
 })

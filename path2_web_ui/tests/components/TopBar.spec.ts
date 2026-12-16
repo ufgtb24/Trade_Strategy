@@ -1,6 +1,6 @@
 // 顶栏 symbol:回车打开(落在 annotate);列表里没有 → not_found,不动当前的图。
 // random:随机给一段图,落在 annotate,抽到的记进左栏 random 页;顶栏没有 rally 按钮(大涨段清单在左栏)
-// ref:参照层 peaks 的复选框(在图头 ChartHeader 最右),默认关,只在 annotate / compare 下可用,换股票自动关。
+// ref:参照层 peaks 的复选框(在图头 ChartHeader 最右的 display 弹层里),默认关,只在 annotate / compare 下可用,换股票自动关。
 // 页头与图头一起挂上,和页面上一样
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -103,19 +103,22 @@ describe('TopBar · random', () => {
   })
 })
 
-describe('图头 · ref', () => {
+describe('图头 · display 弹层里的 ref', () => {
   beforeEach(() => { setActivePinia(createPinia()); vi.clearAllMocks() })
 
   const box = (w: any) => w.get('[data-testid="ref-peaks"]').element as HTMLInputElement
 
-  it('字段名 ref,复选框 peaks;默认关;还没打开股票时不能勾', async () => {
+  it('点开 display 才有;字段名 ref,复选框 peaks,旁边写 Shift+K;默认关;还没打开股票时不能勾', async () => {
     const { w } = await mountIt()
-    expect(w.get('[data-testid="ref-group"]').text()).toBe('refpeaks')
+    expect(w.find('[data-testid="ref-peaks"]').exists()).toBe(false)
+    await w.get('[data-testid="display-button"]').trigger('click')
+    expect(w.get('[data-testid="ref-group"]').text().replace(/\s+/g, '')).toBe('refpeaksShift+K')
     expect([box(w).checked, box(w).disabled]).toEqual([false, true])
   })
 
-  it('annotate 下勾上 → 要峰;换股票 → 自动取消勾选', async () => {
+  it('annotate 下勾上 → 要峰,按钮上写 peaks;换股票 → 自动取消勾选', async () => {
     const { w, view } = await mountIt()
+    await w.get('[data-testid="display-button"]').trigger('click')
     view.openSymbol('AAPL')
     await flushPromises()
     expect(box(w).disabled).toBe(false)
@@ -123,13 +126,16 @@ describe('图头 · ref', () => {
     await flushPromises()
     expect(api.getPeaks).toHaveBeenCalledWith('AAPL')
     expect(box(w).checked).toBe(true)
+    expect(w.get('[data-testid="display-summary-head"]').text()).toBe('peaks')
     view.openSymbol('MSFT')
     await flushPromises()
     expect(box(w).checked).toBe(false)
+    expect(w.find('[data-testid="display-summary-head"]').exists()).toBe(false)
   })
 
   it('app 下变灰、不能勾', async () => {
     const { w, view } = await mountIt()
+    await w.get('[data-testid="display-button"]').trigger('click')
     view.openSymbol('AAPL')
     await flushPromises()
     await w.get('[data-testid="ref-peaks"]').setValue(true)
@@ -139,8 +145,9 @@ describe('图头 · ref', () => {
     expect(w.get('[data-testid="ref-group"] label').classes()).toContain('off')
   })
 
-  it('没有峰 → empty;没要到 → load_failed', async () => {
+  it('没有峰 → empty;没要到 → load_failed(按钮上的摘要跟着写)', async () => {
     const { w, view } = await mountIt()
+    await w.get('[data-testid="display-button"]').trigger('click')
     view.openSymbol('AAPL')
     await flushPromises()
     vi.mocked(api.getPeaks).mockImplementationOnce(() => Promise.resolve([]))
@@ -153,5 +160,6 @@ describe('图头 · ref', () => {
     await w.get('[data-testid="ref-peaks"]').setValue(true)
     await flushPromises()
     expect(w.get('[data-testid="ref-status"]').text()).toBe('load_failed')
+    expect(w.get('[data-testid="display-summary-head"]').text()).toBe('peaks load_failed')
   })
 })

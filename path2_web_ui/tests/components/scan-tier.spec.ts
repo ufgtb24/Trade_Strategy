@@ -331,7 +331,7 @@ describe('块页签 annotation / scan 与图头 mode', () => {
       links.setMode('compare')
       await flushPromises()
       expect(view.dormantDrafts.length).toBe(1)
-      expect(area.find('[data-testid="level-control"]').exists()).toBe(true)
+      expect(view.mode).toBe('compare')
       expect(area.find('[data-testid="dormant-banner"]').exists()).toBe(false)
     })
 
