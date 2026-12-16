@@ -2,7 +2,7 @@
 // `locate`」):
 // - 按特征翻:「这个特征」按名字认,同侧栏特征组(认出了特征的引用是它现在的名字,写着旧名的照名字历史认到它;没接上
 //   的主动引用按它的字);
-// - 翻哪几处:原话引用了这个特征的每一条记录(反馈、盲看标记、正负样本,跨股票、跨 pattern;主动引用和自动匹配都算,
+// - 翻哪几处:原话引用了这个特征的每一条记录(反馈、题带出的作答、盲看标记、正负样本,跨股票、跨 pattern;主动引用和自动匹配都算,
 //   退出的不算;没带 lines 的旧写法也算),处数和提示列表里这个特征的处数是同一批;盲看标记里它的引用全退了的也列着
 //   (在窗里恢复),不算处数;
 // - 次序:当前 pattern 的在前,再按股票、日期;
@@ -77,6 +77,25 @@ describe('翻哪几处、怎么排', () => {
     expect(ps[0]).toMatchObject({ symbol: 'AAA', start: '2025-04-01', end: '2025-04-01', judgment: 'pos', pattern: 'W底' })
     expect(ps[7]).toMatchObject({ symbol: 'CCC', pattern: null, judgment: 'neg' })
     expect(ps.map(p => p.id)).not.toContain('f-pc-7')                     // 退掉了的反馈不在(在原话编辑器里恢复)
+  })
+
+  it('题带出的作答归成 asked、带上答案(答「是」「不是」都算一处);是不是他的反馈照 isOwnFeedback;别的几处种类不变', () => {
+    const s = state()
+    s.charts.push({ symbol: 'DDD', boxes: [], samples: [], feedback: [
+      fb('f-pc-10', 'W底', '2025-07-01', [{ body: [{ atom: X }] }], { source: 'asked', answer: 'neg', question: 'q-1' }),
+      { id: 'f-pc-11', pattern: 'W底', app_id: 'new_step', app_ver: 'v1', start: '2025-07-02', end: '2025-07-02',
+        target: 'point', source: 'asked', answer: 'pos', question: 'q-2', note: '还在持续阴跌' },   // 答「是」附的一句
+    ] })
+    const r = refs()
+    const ps = peekPlaces(s, r, X, 'W底')
+    expect(ps.filter(p => p.kind === 'asked').map(p => [p.id, p.answer, p.own]))
+      .toEqual([['f-pc-10', 'neg', true], ['f-pc-11', 'pos', false]])        // 答「不是」的是他的反馈,答「是」的不是
+    expect(new Set(ps.filter(p => p.kind !== 'asked').map(p => `${p.kind}:${p.own}`)))
+      .toEqual(new Set(['feedback:true', 'blind:false', 'sample:false']))
+    const before = peekPlaces(state(), r, X, 'W底')
+    expect(ps.filter(p => p.kind !== 'asked')).toEqual(before)               // 别的几处种类、内容都不变
+    expect(before.some(p => 'answer' in p)).toBe(false)                     // 答案只有作答带
+    expect(peekCounts(s, r).get(X)).toBe(9)
   })
 
   it('盲看标记里它的引用全退了的列着(在窗里恢复),不算处数;别的都算', () => {
