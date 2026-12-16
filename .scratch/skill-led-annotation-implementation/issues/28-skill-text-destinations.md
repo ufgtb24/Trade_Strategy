@@ -1,7 +1,7 @@
 # skill 文字跟上交还前检查：反馈的第五种去处、只做一件事的一轮不查去处、索引里的票号残句
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Claimed: 2026-12-16 parallel-tickets ticket-28 @ worktree impl/28-skill-text-destinations
 Blocked by: none
 
@@ -34,15 +34,53 @@ Blocked by: none
 
 ## Acceptance criteria
 
-- [ ] 两处文字与 `backlog.py` 模块说明第 3 条的判法逐项对得上（五种去处、只做一件事的一轮不查）。
-- [ ] `grep -n "票 [0-9]" .claude/skills/annotation-round/SKILL.md` 为空。
-- [ ] 规则总量不增加：`uv run python .claude/skills/annotation-fix/scripts/rules.py compare <开工时的提交>` 报的总量不涨；涨了的每处在完成记录里说明为什么省不掉。
-- [ ] 全量测试合回前跑一次。
+- [x] 两处文字与 `backlog.py` 模块说明第 3 条的判法逐项对得上（五种去处、只做一件事的一轮不查）。
+- [x] `grep -n "票 [0-9]" .claude/skills/annotation-round/SKILL.md` 为空。
+- [x] 规则总量不增加：`uv run python .claude/skills/annotation-fix/scripts/rules.py compare <开工时的提交>` 报的总量不涨；涨了的每处在完成记录里说明为什么省不掉。
+- [x] 全量测试合回前跑一次。
 - [ ] 未安排人审：无（他不读 skill 文字；判法本身的人审是 15 的两条，不在本票）。
 
 ## Validation responsibility
 
 - 无验证契约条目。
+
+## 完成记录
+
+合回 01eef8e6（票分支尖 6f03356a）。只改 skill 文字，判法没动（`git diff 8a9db625 01eef8e6 -- path2_web/` 为空）。
+
+### 做了什么
+
+1. `.claude/skills/annotation-round/SKILL.md` 第 4 步第 7 条：去处写全五种，第五种写成「升级题他现在答的是接受或当天看不出」（读的是账本里升级题现在的答法，不是同名的原因标签）；写明只做一件事的一轮这项不查；标（B、K）。
+2. `references/questions.md` 交还前检查表那一行：同上，反着写成「什么都没有」的五样，第五种写「升级题他现在没答成接受或当天看不出」（没答过的也在内）；只做一件事的一轮这项不查；标（B、K）。
+3. 同一文件另两处随之改写（票面没点名；不改就和表打架，规则总量是减的）：`orphan` 题型「从哪来」原列四样，改成「还在买的反馈没有去处（见「交还前的检查」）」；表下只做一件事的一轮那条原写「按设计不碰的反馈不要求有去处」，比判法窄（整项不查），这半句并进表里那一行，那条只留「不算进连着两轮」。
+4. SKILL.md 说明索引：between-rounds.md 和五份照留说明两行的状态写成「现行」（16、22 都已 done，between-rounds.md 第 1～8 节都有内容）。
+
+### 验收
+
+- 逐项对照：`evidence/28/text-vs-check.md`（五种去处与「整项不查」各对到两处文字的行和 `_has_destination`、`STANDING`、交还前检查里只做一件事的一轮的守卫）。
+- 票号残句：`grep -n "票 [0-9]" .claude/skills/annotation-round/SKILL.md` 在 6f03356a 上为空。
+- 规则总量：`rules.py compare 8a9db625`（开工提交）在 6f03356a 上、合调度分支之前跑：82164 → 82160，少 4（字 -4，检查道数不变）。调度分支自认领后没动，合进来是 Already up to date，总量里没有别的票的字。
+- 全量：6f03356a 上 `run_suite.py run`，complete=true，ran 2926，ok 225 个文件，known 5 个文件（8 条，都是清单里已登记的：缺 `datasets/pkls` 三条、throwback_v4 四条、self_contained 一条），没有新失败、没有没跑的。页面测试 `select_tests.py --manifest .test-suite-e2e` 挑出 0 个（只改 skill 文字）。相关测试：选测脚本挑出 0 个，补跑读 skill 目录的三个测试文件 294 条通过。
+- 合回前没有开着的轮：主目录只读跑 `round_state.py --pattern new_step`（标注里只有 new_step 一个 pattern）：4 轮都已交还，结论「新开一轮」。
+- 未安排人审：无（同票面）。
+
+### 独立审查
+
+`evidence/28/review.md`（两份报告原样存）。改了的：豁免原先只标 B、它是为只做一件事的一轮让路，两处都改标（B、K）；表里第五种原写「答的不是」，读着像要先有一个答法，改成「没答成」。没改的坏味道：
+- 两处都写全五种（同一条规矩写两遍）：票「What to build」第 1、2 项点名要两处都写全；`orphan` 题型行已改成指向检查表，不再是第三处。
+- 表里写「升级题」、下一行写 `escalation` 题：「升级题」是 `references/ledger.md` 记这件事用的名字，第五种去处读的正是那个账本值；改成 `escalation` 题要多约 10 字，规则总量会涨。
+
+### 改了的共享机制与先前结论
+
+无（只改 skill 文字）。未开始的票里没有要改的条文。
+
+### 交给别处的
+
+- `path2_web/annotation/backlog.py` 的 `_orphan_problems` 拦下时的提示仍只列四样去处（检查代码，本票不改；拦下时五样确实都没有，提示没说错，只是少说一样）。
+- `.claude/skills/annotation-round/scripts/freeze.py` 模块说明里「交还前的检查据此不要求按设计不碰的反馈有去处」比判法窄（判法是整项不查）。
+- 只做一件事的一轮里，交还前检查还跳过「新挪出来、他没评过的日子」与「上一轮挪出去、这一轮回来的那一处」两项（`backlog.py` 模块说明第 12、9 项），`references/questions.md` 表里这两行没写；本票只管去处那一项。
+- `references/digest.md:8`、`references/between-rounds.md:90`、`:94` 还写着「票 05」「票 16」（本票不改别的说明）。
+- 判法本身（第五种去处、只做一件事的一轮整项不查）的人审仍是 15 完成记录的两条「未安排人审」，本票没替他定。
 
 ## Comments
 
