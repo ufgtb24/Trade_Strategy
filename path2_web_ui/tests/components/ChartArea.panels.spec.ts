@@ -1,6 +1,6 @@
 /**
  * 面板开关(app 看法下):拓扑面板、缩放滑块的开关在图头 display 弹层的 panels 一节,要先点开弹层;
- * 诊断侧栏的开关是右栏栏边的小箭头(同 Shift+R)。图上方不再有深色副图控件条。
+ * 诊断侧栏的开关是右栏栏边的小箭头(同 Shift+R)。图上方没有整宽的控件条。
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
@@ -36,7 +36,7 @@ describe('ChartArea — panel toggles', () => {
     document.body.innerHTML = ''
   })
 
-  it('no dark bar above the chart; the panel toggles exist only once the display popover is open', async () => {
+  it('no full-width control bar above the chart; the panel toggles exist only once the display popover is open', async () => {
     const { wrapper } = mountIt()
     expect(wrapper.find('.header-row').exists()).toBe(false)
     expect(wrapper.find('.level-bar').exists()).toBe(false)

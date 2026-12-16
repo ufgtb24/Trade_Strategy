@@ -85,7 +85,7 @@ describe('DisplaySettings', () => {
     await first.setValue(false)
     expect(view.nodeVisible[ids[0]]).toBe(false)
     expect(w!.get('[data-testid="display-summary-tail"]').text()).toBe(`in_hit · nodes ${ids.length - 1}/${ids.length}`)
-    view.toggleNode(ids[1])                       // 拓扑面板里点节点调的是它
+    view.toggleNode(ids[1])                       // 拓扑面板里点 node 调的是它
     await flushPromises()
     expect((w!.get(`[data-testid="display-node"][data-node="${ids[1]}"]`).element as HTMLInputElement).checked).toBe(false)
     expect(w!.get('[data-testid="display-summary-tail"]').text()).toBe(`in_hit · nodes ${ids.length - 2}/${ids.length}`)

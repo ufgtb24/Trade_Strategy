@@ -5,8 +5,8 @@ import { REPO, annState, boxesOf, routeTo, startBackend, stopBackend, xOf, type 
 import { closeDisplay, openDisplay } from './displayPopover'
 
 /**
- * 图头最右的 display(显示设置)取代图上方的深色副图控件条:
- * 1. 深色条不在;app 下弹层里显示档位、副图缩放、拓扑面板、滑块都能用,peaks 变灰;node 勾选与拓扑面板里点节点是
+ * 图头最右的 display(显示设置):
+ * 1. 图上方没有整宽的控件条;app 下弹层里显示档位、副图缩放、拓扑面板、滑块都能用,peaks 变灰;node 勾选与拓扑面板里点 node 是
  *    同一个开关,按钮上藏了 node 时写 nodes k/n;
  * 2. annotate 下弹层里只有 peaks 能点,其余变灰、悬停写原因;
  * 3. Shift+K 在 annotate、compare 下开关 peaks(按钮上写 peaks),焦点在输入框里打字不触发,app 下无效;
@@ -69,7 +69,7 @@ async function enterLinked(page: Page, m: 'compare' | 'app') {
 
 test.use({ viewport: { width: 1640, height: 900 } })
 
-test.describe('display 弹层取代深色副图控件条', () => {
+test.describe('图头 display 弹层(显示设置)', () => {
   test.setTimeout(300_000)
   let backend: Backend | null = null
   test.beforeAll(async () => {
@@ -79,7 +79,7 @@ test.describe('display 弹层取代深色副图控件条', () => {
   })
   test.afterAll(() => stopBackend(backend))
 
-  test('app:没有深色条;档位、副图缩放、拓扑面板、滑块在弹层里能用,peaks 变灰;node 勾选与拓扑面板同步', async ({ page }, testInfo) => {
+  test('app:图上方没有整宽的控件条;档位、副图缩放、拓扑面板、滑块在弹层里能用,peaks 变灰;node 勾选与拓扑面板同步', async ({ page }, testInfo) => {
     await openAnnotate(page, backend!)
     await enterLinked(page, 'app')
     await expect(page.locator('.header-row, .level-bar')).toHaveCount(0)
@@ -124,7 +124,7 @@ test.describe('display 弹层取代深色副图控件条', () => {
     await expect(page.locator(`.topo [data-node-id="${n0}"]`)).toHaveClass(/\boff\b/)
     await expect(page.getByTestId('display-summary-tail')).toHaveText(`detected · nodes ${nodes.length - 1}/${nodes.length}`)
     await page.screenshot({ path: testInfo.outputPath('display-app-open.png'), scale: 'device' })
-    // 拓扑面板里点节点(弹层开着时按在别处只会关弹层,先关上),弹层勾选同步
+    // 拓扑面板里点 node(弹层开着时按在别处只会关弹层,先关上),弹层勾选同步
     await closeDisplay(page)
     await page.locator(`.topo [data-node-id="${n0}"]`).click()
     await expect(page.locator(`.topo [data-node-id="${n0}"]`)).not.toHaveClass(/\boff\b/)
@@ -149,7 +149,6 @@ test.describe('display 弹层取代深色副图控件条', () => {
     await expect(page.getByTestId('panel-toggle-slider')).toBeChecked()             // annotate 下滑块常显
     for (const row of ['level', 'nodes', 'band-zoom', 'topology']) {
       await expect(page.getByTestId(`display-row-${row}`).locator('.key')).toHaveAttribute('title', APP_ONLY)
-      await expect(page.getByTestId(`display-row-${row}`).locator('.key')).toHaveClass(/\boff\b/)
     }
     await page.screenshot({ path: testInfo.outputPath('display-annotate-open.png'), scale: 'device' })
     await closeDisplay(page)

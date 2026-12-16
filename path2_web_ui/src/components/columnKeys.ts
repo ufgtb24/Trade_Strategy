@@ -16,6 +16,5 @@ export function onColumnKey(e: KeyboardEvent): void {
   e.preventDefault()
   const panels = usePanelsStore()
   if (e.code === 'KeyL') panels.leftCollapsed = !panels.leftCollapsed
-  else if (useViewStore().annotating) panels.annCollapsed = !panels.annCollapsed
-  else panels.showSidebar = !panels.showSidebar
+  else panels.toggleRight(useViewStore().annotating)
 }

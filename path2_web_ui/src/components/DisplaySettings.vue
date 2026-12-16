@@ -5,62 +5,62 @@
     <button ref="btnEl" type="button" :class="['entry', 'display-btn', { on: open }]" data-testid="display-button"
             data-feedback-keep :title="tipText(summary.tip)" @click="pop.toggle(KEY)">
       <span class="lbl">display ▾</span>
-      <span v-if="summary.head" class="pk" data-testid="display-summary-head">{{ summary.head }}</span>
-      <span v-if="summary.tail" class="dsum" data-testid="display-summary-tail">{{ summary.tail }}</span>
+      <span v-if="summary.head" class="peaks-part" data-testid="display-summary-head">{{ summary.head }}</span>
+      <span v-if="summary.tail" class="rest-part" data-testid="display-summary-tail">{{ summary.tail }}</span>
     </button>
     <!-- mousedown.prevent:点里面的勾选、按钮不夺焦点(焦点留在勾选框上,Shift+K、Shift+R 等快捷键会当成在输入框里而不接) -->
     <div v-if="open" ref="rootEl" class="pop" data-testid="display-popover" data-feedback-keep @mousedown.prevent>
       <div class="sec" :title="tipText(LAYERS_TIP)">layers</div>
       <div class="prow" data-testid="ref-group">
-        <span :class="['key', { off: !refs.available }]" :title="tipText(REF_KEY_TIP)">ref</span>
+        <span class="key" :title="tipText(REF_KEY_TIP)">ref</span>
         <label :class="['chk', { off: !refs.available }]" :title="tipText(refs.available ? PEAKS_TIP : PEAKS_OFF_TIP)">
           <input type="checkbox" data-testid="ref-peaks" :checked="refs.peaks" :disabled="!refs.available"
                  @change="refs.setPeaks(($event.target as HTMLInputElement).checked)" />peaks
         </label>
         <span v-if="refs.status" class="status" data-testid="ref-status"
               :title="tipText(PEAKS_HINT[refs.status])">{{ refs.status }}</span>
-        <span :class="['kbd', { off: !refs.available }]" :title="tipText(refs.available ? SHIFT_K_TIP : PEAKS_OFF_TIP)">Shift+K</span>
+        <span class="kbd" :title="tipText(refs.available ? SHIFT_K_TIP : PEAKS_OFF_TIP)">Shift+K</span>
       </div>
       <div class="prow" data-testid="display-row-level">
-        <span :class="['key', { off: !appRows }]" :title="tipText(appRows ? LEVEL_KEY_TIP : APP_ONLY_TIP)">level</span>
+        <span class="key" :title="tipText(appTip(LEVEL_KEY_TIP))">level</span>
         <span class="opts" data-testid="level-control">
           <button v-for="opt in LEVEL_OPTIONS" :key="opt.value" type="button"
-                  :class="['entry', { on: appRows && level === opt.value }]" :disabled="!appRows"
-                  :title="tipText(appRows ? opt.title : APP_ONLY_TIP)"
+                  :class="['entry', { on: drawsApp && level === opt.value }]" :disabled="!drawsApp"
+                  :title="tipText(appTip(opt.title))"
                   @click="view.setLevel(opt.value)">{{ opt.value }}</button>
         </span>
       </div>
       <div class="prow top" data-testid="display-row-nodes">
-        <span :class="['key', { off: !appRows }]" :title="tipText(appRows ? NODES_KEY_TIP : APP_ONLY_TIP)">nodes</span>
+        <span class="key" :title="tipText(appTip(NODES_KEY_TIP))">nodes</span>
         <span class="node-list">
           <label v-for="n in nodeIds" :key="n" class="chk" :title="tipText(NODE_TIP)">
             <input type="checkbox" data-testid="display-node" :data-node="n" :checked="nodeVisible[n] !== false"
                    @change="view.toggleNode(n)" />{{ n }}
           </label>
-          <span v-if="appRows && !nodeIds.length" class="none" :title="tipText(NO_NODES_TIP)">none</span>
+          <span v-if="drawsApp && !nodeIds.length" class="none" :title="tipText(NO_NODES_TIP)">none</span>
         </span>
       </div>
       <div class="sec" :title="tipText(SIZE_TIP)">size</div>
       <div class="prow" data-testid="display-row-band-zoom">
-        <span :class="['key', { off: !appRows }]" :title="tipText(appRows ? BAND_ZOOM_TIP : APP_ONLY_TIP)">band_zoom</span>
+        <span class="key" :title="tipText(appTip(BAND_ZOOM_TIP))">band_zoom</span>
         <!-- 能缩放时,KlineChart.vue 把 − 读数 + ↺ 传到这一格(bandZoomSlot.ts);annotate 下副图不缩放,放三个点不了的按钮 -->
         <span :ref="setZoomSlot" class="zoom-slot" />
-        <span v-if="!appRows" class="zoom-off">
+        <span v-if="!drawsApp" class="zoom-off">
           <button v-for="g in ['−', '+', '↺']" :key="g" type="button" class="zoom-btn" disabled
                   :title="tipText(APP_ONLY_TIP)">{{ g }}</button>
         </span>
-        <span :class="['kbd', { off: !appRows }]" :title="tipText(appRows ? BAND_ZOOM_TIP : APP_ONLY_TIP)">Shift+wheel</span>
+        <span class="kbd" :title="tipText(appTip(BAND_ZOOM_TIP))">Shift+wheel</span>
       </div>
       <div class="sec" :title="tipText(PANELS_TIP)">panels</div>
       <div class="prow" data-testid="display-row-topology">
-        <span :class="['key', { off: !appRows }]" :title="tipText(appRows ? TOPOLOGY_TIP : APP_ONLY_TIP)">topology</span>
-        <label :class="['chk', { off: !appRows }]" :title="tipText(appRows ? TOPOLOGY_TIP : APP_ONLY_TIP)">
-          <input type="checkbox" data-testid="panel-toggle-topology" :checked="appRows && showTopology" :disabled="!appRows"
+        <span class="key" :title="tipText(appTip(TOPOLOGY_TIP))">topology</span>
+        <label :class="['chk', { off: !drawsApp }]" :title="tipText(appTip(TOPOLOGY_TIP))">
+          <input type="checkbox" data-testid="panel-toggle-topology" :checked="drawsApp && showTopology" :disabled="!drawsApp"
                  @change="panels.toggle('topology')" />
         </label>
       </div>
       <div class="prow" data-testid="display-row-slider">
-        <span :class="['key', { off: annotating }]" :title="tipText(annotating ? SLIDER_ALWAYS_TIP : SLIDER_TIP)">slider</span>
+        <span class="key" :title="tipText(annotating ? SLIDER_ALWAYS_TIP : SLIDER_TIP)">slider</span>
         <label :class="['chk', { off: annotating }]" :title="tipText(annotating ? SLIDER_ALWAYS_TIP : SLIDER_TIP)">
           <input type="checkbox" data-testid="panel-toggle-slider" :checked="annotating || showSlider" :disabled="annotating"
                  @change="panels.toggle('slider')" />
@@ -78,12 +78,12 @@
  *
  * 弹层按维度分三节:
  * - layers 图上画什么:ref(peaks 勾选,旁边写快捷键 Shift+K,规矩见 stores/refLayers.ts)、level(显示档位三选一)、
- *   nodes(当前 pattern 的每个 node 一个勾选;拓扑面板里点节点改的是同一个开关,stores/view.ts 的 nodeVisible);
- * - size 副图每条 band 画多高:band_zoom(控件在 KlineChart.vue,经 bandZoomSlot.ts 传进来;副图上 Shift+滚轮 同);
+ *   nodes(当前 pattern 的每个 node 一个勾选;拓扑面板里点 node 改的是同一个开关,stores/view.ts 的 nodeVisible);
+ * - size 副图每条 band 画多高:band_zoom(控件在 KlineChart.vue,经 bandZoomSlot.ts 传进来;副图上 Shift+wheel 同);
  * - panels 摆哪些面板:topology(拓扑面板)、slider(K 线下方的缩放滑块);显隐记在 stores/panels.ts。
  * 各看法下弹层同一个样子,用不上的行变灰、悬停写原因:annotate 下只有 peaks 能点(不画 app 的输出,档位、node、
  * 副图缩放、拓扑面板都用不上);peaks 只在 annotate、compare 下能点;slider 在 annotate、compare 下常显,勾着、点不了。
- * 勾选、按钮旁边灰着的是点不了的状态;没有 node 时 nodes 一行写 none。
+ * 灰着的只有点不了的勾选、按钮(键名照旧黑字,悬停写原因);没有 node 时 nodes 一行写 none。
  */
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -114,18 +114,18 @@ const PEAKS_HINT: Record<PeaksStatus, Bi> = {
 }
 const APP_ONLY_TIP = bi('only in compare / app / scan: annotate draws no app output',
                         '只在 compare / app / scan 下可用：annotate 不画 app 的输出')
-const LEVEL_KEY_TIP = bi('显示档位: which 事件 of the app are drawn', '显示档位：画 app 的哪些事件')
+const LEVEL_KEY_TIP = bi('level: the 显示档位, which 事件 of the app are drawn', 'level：显示档位，画 app 的哪些事件')
 const LEVEL_OPTIONS: { value: Level; title: Bi }[] = [
   { value: 'in_hit', title: bi('show only 事件 that are in some hit', '仅显示进了某一次 hit 的事件') },
   { value: 'qualified', title: bi('show 事件 that are in a hit or take part in a diagnosis trace', '显示进了 hit 或出现在诊断留痕里的事件') },
   { value: 'detected', title: bi('show every 事件 the detector found', '显示所有被 detector 检出的事件') },
 ]
 const NODES_KEY_TIP = bi('show / hide each node of the app; clicking a node in the 拓扑面板 flips the same switch',
-                         '逐个显示 / 隐藏 app 的 node；在拓扑面板里点节点改的是同一个开关')
+                         '逐个显示 / 隐藏 app 的 node；在拓扑面板里点 node 改的是同一个开关')
 const NODE_TIP = bi('checked = drawn; uncheck to hide this node', '勾着 = 画出来；勾掉就藏起这个 node')
 const NO_NODES_TIP = bi('no app output on this chart yet', '这张图上还没有 app 的输出')
 const BAND_ZOOM_TIP = bi('height of each band in the 副图; Shift+wheel on the 副图 does the same',
-                         '副图里每条 band 的高度；在副图上 Shift+滚轮 同样能调')
+                         '副图里每条 band 的高度；在副图上 Shift+wheel 同样能调')
 const TOPOLOGY_TIP = bi('show / hide the 拓扑面板', '显示 / 隐藏拓扑面板')
 const SLIDER_TIP = bi('show / hide the zoom slider below the bars', '显示 / 隐藏 K 线下方缩放滑块')
 const SLIDER_ALWAYS_TIP = bi('the zoom slider below the bars is always shown in annotate / compare',
@@ -139,13 +139,15 @@ const refs = useRefLayerStore()
 const pop = usePopoverStore()
 const open = computed(() => pop.current === KEY)
 
-/** 档位、node、副图缩放、拓扑面板用得上:annotate 不画 app 的输出,其余看法都画 */
-const appRows = computed(() => mode.value !== 'annotate')
-const nodeIds = computed(() => (appRows.value ? effectivePattern.value?.topology.nodes.map(n => n.node_id) ?? [] : []))
+/** 这种看法画 app 的输出(annotate 不画,其余都画):档位、node、副图缩放、拓扑面板这几行只在这时用得上 */
+const drawsApp = computed(() => mode.value !== 'annotate')
+/** 只在画 app 的输出时用得上的那几行的悬停:用得上时说它是什么,用不上时说为什么 */
+const appTip = (t: Bi): Bi => (drawsApp.value ? t : APP_ONLY_TIP)
+const nodeIds = computed(() => (drawsApp.value ? effectivePattern.value?.topology.nodes.map(n => n.node_id) ?? [] : []))
 const summary = computed(() => displaySummary({
   peaks: refs.peaks,
   peaksStatus: refs.status,
-  level: appRows.value ? level.value : null,
+  level: drawsApp.value ? level.value : null,
   nodes: nodeIds.value.length
     ? { shown: nodeIds.value.filter(n => nodeVisible.value[n] !== false).length, total: nodeIds.value.length }
     : null,
@@ -171,9 +173,9 @@ onBeforeUnmount(() => unregister())
 .entry:focus:not(:focus-visible) { outline: none; }
 /* 图头宽度不够时按钮先缩:peaks 一段不缩,档位、nodes 一段截成省略号 */
 .display-btn { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; }
-.display-btn .lbl, .display-btn .pk { flex: none; }
-.display-btn .pk { font-weight: 700; }
-.display-btn .dsum { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.display-btn .lbl, .display-btn .peaks-part { flex: none; }
+.display-btn .peaks-part { font-weight: 700; }
+.display-btn .rest-part { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .status { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; }
 
 /* 弹层:从按钮往下展开、右沿对齐按钮;压过图上的悬停提示(9999999)与作答面板、cut 面板(10000000),
@@ -189,14 +191,13 @@ onBeforeUnmount(() => unregister())
 .prow.top { align-items: flex-start; }
 .prow > .key:first-child { min-width: 76px; }
 .prow.top > .key { padding-top: 1px; }
-.key.off, .chk.off, .kbd.off { color: var(--ink-off); }
+.chk.off { color: var(--ink-off); }
 .opts { display: flex; gap: 4px; }
 .node-list { display: flex; flex-wrap: wrap; gap: 4px 10px; white-space: normal; }
 .chk { display: inline-flex; align-items: center; gap: 3px; cursor: pointer; }
 .chk input { margin: 0; accent-color: var(--ink); }   /* 勾上是黑的:浏览器默认的蓝会被读成会话蓝 */
 .chk.off { cursor: default; }
 .kbd { font-size: 11px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: 3px; }
-.kbd.off { border-color: var(--line); }
 .none { color: var(--ink-empty); }
 .zoom-slot, .zoom-off { display: flex; align-items: center; gap: 2px; }
 .zoom-btn {

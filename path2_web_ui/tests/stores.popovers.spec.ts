@@ -1,6 +1,6 @@
 /**
- * 弹层共用的开关规矩(src/stores/popovers.ts):一次只开一个、Esc 只关弹层不往下走、点外面收回(默认吞掉这一下,
- * passThrough 的照常落到下面)、点弹层里面和开关不算点外面。用两个假弹层 a、b 测,不依赖哪个组件。
+ * 弹层共用的开关规矩(src/stores/popovers.ts):一次只开一个(点另一个的开关一下切过去)、Esc 只关弹层不往下走、
+ * 点外面收回(默认吞掉这一下,passThrough 的照常落到下面)、点弹层里面和开关不算点外面。用两个假弹层 a、b 测,不依赖哪个组件。
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'
@@ -103,6 +103,14 @@ describe('popovers: shared open / close rules', () => {
     press(outside)
     expect(pop.current).toBeNull()
     expect(got).toEqual(['pointerdown', 'click'])
+  })
+
+  it("with a open, clicking b's opener closes a and the click lands on b's opener (one click switches)", () => {
+    const pop = usePopoverStore()
+    openerB.addEventListener('click', () => pop.toggle('b'))
+    pop.open('a')
+    press(openerB)
+    expect(pop.current).toBe('b')
   })
 
   it('presses inside the popover or on its opener are not outside', () => {

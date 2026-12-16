@@ -101,7 +101,7 @@ describe('块页签 annotation / scan 与图头 mode', () => {
       expect(brushTip()).toContain('会一直亮着')
       tipLang.value = 'en'
       await flushPromises()
-      expect(area.find('select[data-role="active-pattern"]').exists()).toBe(false)   // 深色条里不再有
+      expect(area.find('select[data-role="active-pattern"]').exists()).toBe(false)   // 图区里没有(在页头扫描块)
       await annotationTab(top).trigger('click')
       await flushPromises()
       expect(view.mode).toBe('annotate')

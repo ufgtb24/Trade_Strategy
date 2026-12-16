@@ -105,12 +105,18 @@ export const usePanelsStore = defineStore('panels', () => {
     else showSlider.value = !showSlider.value
   }
 
+  /** 右栏收起 / 打开(栏边的小箭头、Shift+R):annotate、compare 下是标注侧栏(只藏不拆),app、扫描块是诊断侧栏(收起就是不显示) */
+  function toggleRight(annotating: boolean) {
+    if (annotating) annCollapsed.value = !annCollapsed.value
+    else showSidebar.value = !showSidebar.value
+  }
+
   function setSubHeightOffset(v: number | null) {
     subHeightOffset.value = normalizeOffset(v)
   }
 
   return {
-    showTopology, showSidebar, showSlider, subHeightOffset, toggle, setSubHeightOffset,
+    showTopology, showSidebar, showSlider, subHeightOffset, toggle, toggleRight, setSubHeightOffset,
     leftCollapsed, annCollapsed, leftWidth, annWidth, detailWidth, paramsDrawer,
   }
 })

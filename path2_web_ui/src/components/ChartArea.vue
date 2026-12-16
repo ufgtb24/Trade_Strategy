@@ -20,7 +20,7 @@
     <ColumnEdge class="edge" side="right" :tid="annotating ? 'ann-edge' : 'detail-edge'"
                 collapsible :collapsed="annotating ? annCollapsed : !showSidebar"
                 :close-tip="annotating ? ANN_CLOSE_TIP : DETAIL_CLOSE_TIP" :open-tip="annotating ? ANN_OPEN_TIP : DETAIL_OPEN_TIP"
-                @toggle="onRightToggle" @dragstart="onRightDragStart" @drag="onRightDrag" />
+                @toggle="panels.toggleRight(annotating)" @dragstart="onRightDragStart" @drag="onRightDrag" />
     <AnnotationSidebar v-if="annotating" v-show="!annCollapsed" ref="rightEl" class="sidebar" :style="annStyle" />
     <DetailSidebar v-else-if="showSidebar" ref="rightEl" :style="detailStyle" />
     <!-- 扫描块没加载扫描(no_scan):图那一列(连图头)空着,只写 no_scan;左栏照旧是扫描面板与空列表 -->
@@ -68,11 +68,6 @@ const rightEl = ref<{ $el: HTMLElement } | null>(null)   // 当前显示的那�
 const annStyle = computed(() => rightStyle(annWidth.value, ANN_SIZE))
 const detailStyle = computed(() => rightStyle(detailWidth.value, DETAIL_SIZE))
 let rightStart = 0
-/** 栏边的小箭头、收着时点栏边:标注侧栏收起 / 打开,诊断侧栏显示 / 不显示(同 Shift+R) */
-function onRightToggle() {
-  if (annotating.value) annCollapsed.value = !annCollapsed.value
-  else showSidebar.value = !showSidebar.value
-}
 function onRightDragStart() {
   rightStart = rightEl.value?.$el.getBoundingClientRect().width ?? 0
 }
