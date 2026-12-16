@@ -15,8 +15,8 @@
  * 上看得出,能恢复」)。用户写的反馈、样本里退掉的不列,它们在原话编辑器里恢复。这个特征的框、pattern 定义、特征
  * 定义、框的 note 都不翻(D3)。次序:当前 pattern 的在前,再按股票、日期(起点;样本是样本日),最后按编号。
  *
- * 一处(PeekPlace)是一条记录的只读视图:种类(feedback 用户写的反馈、blind 盲看标记、sample 样本)、编号、股票、
- * pattern、日期范围(样本是样本日那一天)、样本的正负、各行原话(直接引用状态里的,不复制;没带 lines 的旧写法按 note
+ * 一处(PeekPlace)是一条记录的只读视图:种类(feedback 用户自己挑的反馈、asked 题带出的作答、blind 盲看标记、sample
+ * 样本)、编号、股票、pattern、日期范围(样本是样本日那一天)、样本的正负、作答的答案、各行原话(直接引用状态里的,不复制;没带 lines 的旧写法按 note
  * 的换行拆成只有字的几行,同 recordMentionLines)、盲看标记与旧写法记录上的 note_exits。placeOf 按编号重新从状态里取
  * (窗里翻到的那条已删时为 null)。
  *
@@ -45,8 +45,9 @@ import { exitsToggled, recordMentionLines } from './exits'
 import { mentionName, type GroupRefs } from './feedback'
 import { isBlindMark, lineText, linesNote, type AnnFeature, type AnnLine, type AnnState, type NoteExit } from './model'
 
-/** 一处的种类:feedback 用户写的反馈、blind 盲看标记(反馈那种记录、来源不是 picked、asked)、sample 样本。 */
-export type PeekKind = 'feedback' | 'blind' | 'sample'
+/** 一处的种类:feedback 用户自己挑的反馈(来源 picked)、asked 题带出的作答(他在答题那一块答「是 / 不是」,来源 asked)、
+ *  blind 盲看标记(反馈那种记录、来源不是 picked、asked)、sample 样本。 */
+export type PeekKind = 'feedback' | 'asked' | 'blind' | 'sample'
 
 /** 一处:见模块说明。 */
 export interface PeekPlace {
@@ -58,6 +59,8 @@ export interface PeekPlace {
   end: string
   /** 样本的正负;反馈没有 */
   judgment?: 'pos' | 'neg'
+  /** 题带出的作答的答案(pos 答「是」、neg 答「不是」);只有 asked 有 */
+  answer?: 'pos' | 'neg'
   lines: readonly AnnLine[]
   /** 文字之外的退出(盲看标记的;别的几处的退出在行里) */
   note_exits?: readonly NoteExit[]
@@ -84,8 +87,10 @@ function allPlaces(state: AnnState): PeekPlace[] {
   const out: PeekPlace[] = []
   for (const c of state.charts) {
     for (const f of c.feedback ?? []) {
-      const p: PeekPlace = { kind: isBlindMark(f) ? 'blind' : 'feedback', id: f.id, symbol: c.symbol, pattern: f.pattern,
-                             start: f.start, end: f.end, lines: f.lines ?? noteLines(f.note) }
+      const kind: PeekKind = isBlindMark(f) ? 'blind' : f.source === 'asked' ? 'asked' : 'feedback'
+      const p: PeekPlace = { kind, id: f.id, symbol: c.symbol, pattern: f.pattern, start: f.start, end: f.end,
+                             lines: f.lines ?? noteLines(f.note) }
+      if (kind === 'asked') p.answer = f.answer === 'pos' ? 'pos' : 'neg'
       if (f.note_exits) p.note_exits = f.note_exits
       out.push(p)
     }
@@ -99,7 +104,7 @@ function allPlaces(state: AnnState): PeekPlace[] {
   return out
 }
 
-/** 认引用的记录种类:反馈与盲看标记是 feedback,样本是 sample。 */
+/** 认引用的记录种类:反馈、作答与盲看标记是 feedback,样本是 sample。 */
 const kindOf = (p: Pick<PeekPlace, 'kind'>): MentionKind => (p.kind === 'sample' ? 'sample' : 'feedback')
 
 /** 这一处逐行认出的引用(认引用的规则,行里的退出与 note_exits 一起算,带名字历史)。 */

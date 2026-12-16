@@ -6,7 +6,7 @@
       <span class="ann-biz peek-name" data-testid="peek-feature" :title="tipText(PEEK_TIP)">{{ peek.name }}</span>
       <span class="ann-sym" data-testid="peek-count" :title="tipText(COUNT_TIP)">{{ countText }}</span>
       <span v-if="place" class="peek-meta" data-testid="peek-meta" :data-kind="place.kind" :data-judgment="place.judgment ?? ''"
-            :data-pattern="place.pattern ?? ''" :data-status="showStatus ? status ?? 'null' : ''" :title="tipText(metaTip)">
+            :data-answer="place.answer ?? ''" :data-pattern="place.pattern ?? ''" :data-status="showStatus ? status ?? 'null' : ''" :title="tipText(metaTip)">
         <span class="ann-biz" data-testid="peek-symbol">{{ place.symbol }}</span>
         <span class="ann-sym" data-testid="peek-range">{{ rangeText }}</span>
       </span>
@@ -55,8 +55,9 @@
  *
  * 窗是拿来看走势的:文字压到最少,其余全是 K 线。
  * - 页头一行(按住拖动窗口,按钮除外):特征名(用户起的名字,浅灰底)、第几处 / 共几处、股票与日期范围(样本是样本日)、
- *   `‹` `›`(到头绕回)、`×`。种类(feedback / blind / sample,样本的 pos / neg)、不是当前 pattern 时它属于哪个 pattern、
- *   当前 pattern 的 feedback 在侧栏那一处的状态、图上的框是什么,都写在股票与日期的悬停里;
+ *   `‹` `›`(到头绕回)、`×`。种类(feedback 他自己挑的 / asked 来自答题,答了 yes 还是 no / blind / sample,样本的
+ *   pos / neg)、不是当前 pattern 时它属于哪个 pattern、当前 pattern 里他的反馈(feedback,与答 no 的 asked)在侧栏那一处的
+ *   状态、图上的框是什么,都写在股票与日期的悬停里;
  * - 原话:只列引用了这个特征的那几行(盲看标记另加它的引用退在那里的行),每行占一行(放不下截断,悬停出全文),照认引用
  *   的规则画(annotate/atomPeek.ts 的 peekLineSegs,哪个特征的都画,同原话编辑器):主动引用灰底,自动匹配上的字(特征名)
  *   字底下画线(有定义实线、没定义虚线),退出字中间一道黑横线,写着旧名的主动引用(照名字历史认到现在那个特征)框换成
@@ -82,8 +83,9 @@
  *   不再往下传(主图的 Esc 退选中不跟着走)。焦点在打字的地方(面板外的输入框、样本 note 的原话)时不接:面板外的
  *   输入框自己管 Esc,样本 note 的原话由它的逐层退来关(先收它的提示)。
  * data-testid:窗 `peek`(data-feature 是特征名、data-id 是翻到的那条记录的编号、data-at 是第几处,从 0 起)、页头
- * `peek-drag`、`peek-feature`、`peek-count`、`peek-prev`、`peek-next`、`peek-close`、`peek-meta`(data-kind、data-judgment、data-pattern
- * (unsorted 为空)、data-status(不写状态的为空))、`peek-symbol`、`peek-range`;原话 `peek-line`(data-line 是原来的行号,
+ * `peek-drag`、`peek-feature`、`peek-count`、`peek-prev`、`peek-next`、`peek-close`、`peek-meta`(data-kind 为 feedback / asked / blind /
+ * sample、data-judgment、data-answer(asked 的 pos / neg,别的为空)、data-pattern(unsorted 为空)、data-status(不写状态的
+ * 为空))、`peek-symbol`、`peek-range`;原话 `peek-line`(data-line 是原来的行号,
  * 从 0 起)、`peek-body`,里面一段一个:`peek-body-atom`(主动引用,data-atom)、`peek-body-auto_matched`、`peek-body-exit`(都带 data-text、
  * data-click:能不能点);图 `peek-chart`;写原因的 `peek-problem`(data-problem 为 loading /
  * bars_load_failed / deleted / none);右下角 `peek-resize`。
@@ -173,8 +175,11 @@ const rangeText = computed(() => {
   const p = place.value
   return !p ? '' : p.start === p.end ? p.start : `${p.start} – ${p.end}`
 })
-/** 状态只写当前 pattern 的 feedback(同侧栏那一处) */
-const showStatus = computed(() => place.value?.kind === 'feedback' && place.value.pattern === ann.currentPattern)
+/** 状态只写当前 pattern 里他的反馈(同侧栏那一处):他自己挑的,与答 no 的作答;答 yes 的作答不在侧栏、没有状态 */
+const showStatus = computed(() => {
+  const p = place.value
+  return !!p && (p.kind === 'feedback' || (p.kind === 'asked' && p.answer === 'neg')) && p.pattern === ann.currentPattern
+})
 const statusOf = computed(() => (place.value && showStatus.value ? fb.statusById[place.value.id] : undefined))
 const status = computed(() => statusOf.value?.status ?? null)
 const statusTip = computed<Bi>(() => feedbackStatusTip(statusOf.value))
@@ -198,10 +203,17 @@ const NEXT_TIP = bi('next place (→, when this window has the focus; wraps arou
 const CLOSE_TIP = bi('close (Esc)', '关掉（Esc）')
 /** ‹ › 灰着时的悬停 */
 const ONE_PLACE_TIP = bi('only one place; nothing to page through', '只有一处，没有可翻的')
-const KIND_TIP: Record<PeekKind, Bi> = {
+const KIND_TIP: Record<Exclude<PeekKind, 'asked'>, Bi> = {
   feedback: bi('feedback: picked by you', 'feedback：你自己挑的'),
   blind: bi('blind: a blind mark (it cannot be changed once made)', 'blind：盲看标记（创建后不能改）'),
   sample: bi('sample: one of your samples', 'sample：你放的 sample'),
+}
+/** 题带出的作答(kind asked)按答案的悬停;no 那句同侧栏反馈页的 asked */
+const ASKED_TIP: Record<'pos' | 'neg', Bi> = {
+  pos: bi('asked: this one came from a question you answered yes to in the questions page',
+          'asked：来自答题——你在 questions 页答了 yes 的那道题'),
+  neg: bi('asked: this one came from a question you answered no to in the questions page',
+          'asked：来自答题——你在 questions 页答了 no 的那道题'),
 }
 const JUDGMENT_TIP: Record<'pos' | 'neg', Bi> = {
   pos: bi('pos: a positive sample (solid triangle on its sample date)', 'pos：positive sample（sample date 上的实心三角）'),
@@ -226,7 +238,8 @@ const metaTip = computed<Bi>(() => {
     : biJoin([bi('pattern ', 'pattern '), p.pattern ?? 'unsorted',
               bi(': this place belongs to another pattern', '：这一处属于别的 pattern')])
   const st = showStatus.value ? biJoin(['status ', status.value ?? 'null', bi(': ', '：'), statusTip.value]) : null
-  return biJoin([KIND_TIP[p.kind], p.judgment ? JUDGMENT_TIP[p.judgment] : null, other, st, MARK_TIP], '\n')
+  const kind = p.kind === 'asked' ? ASKED_TIP[p.answer ?? 'neg'] : KIND_TIP[p.kind]
+  return biJoin([kind, p.judgment ? JUDGMENT_TIP[p.judgment] : null, other, st, MARK_TIP], '\n')
 })
 
 // ── 按键 ──
