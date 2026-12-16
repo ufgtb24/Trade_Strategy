@@ -944,16 +944,26 @@ def build_router(*, registry, config_path, get_config, set_config,
         不在等为 null;problems 是读不出的
         记录、不止一轮开着,problems_bi 是同一条的悬停两版(文字在 round_step 一处)。只列轮次目录里有目录的 pattern,
         不在里面的是第 1 步。轮次目录取配置的 rounds_dir,不存在就一个也没有。
+        每个 pattern 另有第几轮与改了几处(round_step.numbers,认法见它的模块说明「第几轮」):ordinal
+        是第几轮(从 1 数,旧流程走完的轮也算;有开着的轮是它排第几,没有是 round 文件个数 + 1);numbers_round
+        是一轮的数按它算的那一轮(有开着的轮就是它,没有是最后一个 round 文件,一个都没有为 null),numbers_ordinal 是它
+        第几轮;changed 是那一轮交还时存下的改了几处(交还那几句里说的那个数,会话侧存、这里只读;还没交还、旧流程的轮、
+        没存的为 null)。改了几处的记录读不出时同样进 problems。
 
         顶层另给修工具的两个数(毛病记录各 pattern 共用一份):fixes {fixing, to_merge},fixing 是还在修的条数、to_merge 是
         修好了等他回「好」才合的条数,同开轮说明(tool_fixes.standing)里「上次记的 N 条还在修」的 N 与列进说明的修好的
         那几条;fixes_problems 是读不出的毛病记录「文件名：原因」(不计数),fixes_problems_bi 是同一条的悬停两版(写法同
         /questions 的 problems_bi)。见 _tool_fix_counts。"""
         cfg = get_config()
-        body = {"patterns": {name: {"step": st.step, "round": st.round, "last": st.last, "waiting": st.waiting,
-                                    "problems": st.problems, "problems_bi": st.problems_bi}
-                             for name, st in annotation_round_step.statuses(rounds_dir(cfg)).items()}}
-        return {**body, **_tool_fix_counts(cfg, body["patterns"])}
+        rd = rounds_dir(cfg)
+        out = {}
+        for name, st in annotation_round_step.statuses(rd).items():
+            n = annotation_round_step.numbers(rd, name)
+            out[name] = {"step": st.step, "round": st.round, "last": st.last, "waiting": st.waiting,
+                         "ordinal": n.ordinal, "numbers_round": n.round, "numbers_ordinal": n.round_ordinal,
+                         "changed": n.changed,
+                         "problems": st.problems + n.problems, "problems_bi": st.problems_bi + n.problems_bi}
+        return {"patterns": out, **_tool_fix_counts(cfg, out)}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。

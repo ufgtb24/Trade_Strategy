@@ -46,8 +46,8 @@
 - 走完那几步要一轮走完之后的账本:取下一轮的 mapping-before.yaml(下一轮开头时的账本 = 这一轮记完账、加上两轮
   之间记的);最后一轮没有下一轮,取源仓库里这个 app 现在的 mapping.yaml,报告里写明取的是哪份。
 - 会话写的东西(处理清单 .plan.md、事实核对等这一轮的其余文件、报告)取原来那一轮存下的:重放不替会话写。这一轮的
-  交还记录 .handback.md 与记号 .steps.yaml 等到交还前的检查跑完才放进去(放早了,定格后的状态与检查都把这一轮当成
-  已交还)。
+  交还记录 .handback.md、记号 .steps.yaml 与交还时存的改了几处 .changed.yaml 等到交还前的检查跑完才放进去(放早了,
+  定格后的状态与检查都把这一轮当成已交还);前几轮的这几份随「这一轮之前各轮的全部文件」一起放。
 
 跑哪几步(每轮每边依次,一步的输出给下一步用)
 ---------------------------------------------
@@ -619,7 +619,7 @@ def _run_round(co: Checkout, case: RoundCase, with_pool: bool) -> SideRound:
 
         mine = round_files([p.name for p in src_dir.iterdir() if p.is_file()], stem)
         later = {f"{stem}.json", f"{stem}.mapping-before.yaml", f"{stem}.report.md", f"{stem}.report.draft.md",
-                 f"{stem}.after.md", f"{stem}.handback.md", f"{stem}.steps.yaml"}
+                 f"{stem}.after.md", f"{stem}.handback.md", f"{stem}.steps.yaml", f"{stem}.changed.yaml"}
         _copy_names(src_dir, rdir, [n for n in mine if n not in later])
         step("outbound", [f"{S}/check.py", "outbound", R])
         step("plan.before", [f"{S}/check.py", "plan", R, "--before-answers"])
@@ -654,7 +654,8 @@ def _run_round(co: Checkout, case: RoundCase, with_pool: bool) -> SideRound:
                 _copy_names(src_dir, rdir, [report])
                 fin.files["说明"] = "走完没把草稿存成报告;后面几步用原来封存的报告"
             step("handback", [f"{S}/check.py", "handback", R])
-            _copy_names(src_dir, rdir, [f"{stem}.after.md", f"{stem}.handback.md", f"{stem}.steps.yaml"])
+            _copy_names(src_dir, rdir, [f"{stem}.after.md", f"{stem}.handback.md", f"{stem}.steps.yaml",
+                                        f"{stem}.changed.yaml"])
             step("amend", [f"{S}/check.py", "amend", R])
             step("state.closed", [f"{S}/round_state.py", "--pattern", P])
     except Refused as e:

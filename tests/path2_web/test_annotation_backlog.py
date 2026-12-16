@@ -16,6 +16,8 @@
 - 开轮:积压数写进 round 文件;只做一件事的一轮里没改的反馈不算进「连着两轮没改好」;一个数连着两轮涨、待办过期
   两轮各记成一条毛病,同一件事没修完不重记;
 - 交还那几句里的数:没答几道、做了哪几条待办、会话定的上限;全过时存下交还那几句,已存过的不覆盖。
+- 交还时存下改了几处:和 version_diff ① 对同一轮算出的数相等,页头的流程面板读到同一个数;比不出上一版的不存、
+  不拦交还。
 """
 from __future__ import annotations
 
@@ -31,7 +33,8 @@ from path2_web.annotation import backlog as B
 from path2_web.annotation import ledger as L
 from path2_web.annotation import questions as Q
 from path2_web.annotation import remarks as RA
-from path2_web.annotation import store, tool_bugs
+from path2_web.annotation import round_step, store, tool_bugs
+from path2_web.annotation import version_diff as VD
 from tests.path2_web.factcheck_helpers import placed, written
 from tests.path2_web.test_annotation_revision import D, _buys, _fb, _sample, _save, env  # noqa: F401  env 是 fixture
 
@@ -369,6 +372,39 @@ def test_handback_numbers_and_saving(env):
     assert out.saved == R.with_name(R.stem + B.HANDBACK_SUFFIX) and out.saved.read_text(encoding="utf-8") == "改了 1 处。\n"
     assert _has(_check(env, R, handback="又一遍").problems, "已经存过")
 
+
+
+def test_handback_saves_how_many_changed_as_version_diff_counts_it(env):
+    """全过、存交还那几句时一并存下改了几处:就是 version_diff ① 对这一轮算出的条数(两边各算一次比对,不是 0),
+    GET /progress 的读法(round_step.numbers)读到同一个数;没存交还那几句(拦下了、没给)时不存;已经交还过的再跑不动它。"""
+    _setup(env, {D[18]: [DAY, D[21]], D[30]: [D[31]]})
+    _save(env, _fb("f-pc-1", "AAA", DAY), _fb("f-pc-2", "AAA", D[31]), _fb("f-pc-3", "AAA", D[50]))
+    R, _ = _freeze(env, "2026-12-14-1")
+    env.app.buys["AAA"] = _buys({D[40]: [D[40]]})          # 改 app:f-pc-1、f-pc-2 不买了,f-pc-3 一直不买
+    out = _check(env, R)
+    assert out.ok and out.saved is None and out.changed is None, out.problems
+    assert not round_step.changed_path(R).exists()
+    out = _check(env, R, handback="改了 2 处。\n")
+    expected = len(VD.feedback_changes(VD.compare(P, R, cfg=env.cfg, registry=env.registry)))
+    assert expected == 2 and out.changed == expected and round_step.changed_of(R) == expected
+    assert round_step.numbers(_rounds(env), P) == round_step.Numbers(ordinal=2, round="2026-12-14-1", round_ordinal=1,
+                                                                     changed=2)
+    assert _has(_check(env, R, handback="又一遍").problems, "已经存过") and round_step.changed_of(R) == 2
+
+
+def test_handback_of_a_round_without_a_previous_version_saves_no_count(env):
+    """定格时还没有 app 的一轮比不出上一版(version_diff 改出第一版、没有 ①):交还那几句照存,改了几处不存,读成
+    None。(这样的一轮没有定格前的 mapping 原样,交还前的检查本来会拦;这里补上一份,只看存不存这个数。)"""
+    _save(env, _sample("s-pc-1", "AAA", DAY))
+    R = env.round("p/2026-12-14-1.json")
+    R.parent.mkdir(parents=True, exist_ok=True)
+    L.freeze_round(P, R, no_app=True, cfg=env.cfg, registry=env.registry)
+    assert json.loads(R.read_text(encoding="utf-8"))["app_id"] is None
+    _setup(env)
+    L.before_path(R).write_text(_mfile().read_text(encoding="utf-8"), encoding="utf-8")
+    out = _check(env, R, handback="第一版。\n")
+    assert out.ok and out.saved is not None and out.changed is None, out.problems
+    assert not round_step.changed_path(R).exists() and round_step.numbers(_rounds(env), P).changed is None
 
 
 def test_tag_mismatch_is_listed_not_blocking(env):

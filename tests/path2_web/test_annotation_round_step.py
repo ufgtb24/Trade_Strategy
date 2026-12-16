@@ -8,7 +8,11 @@
 - 开轮之后等他对工具修改回话:记了等回话记号仍是第 2 步、带上在等哪份说明(该他);他回了话(去掉记号)、定格、
   他改主意不开、提前结束都回到该 skill;没记开轮、上一次开轮留下的记号不作数;读不出按没在等算、带上原因;
   旧代码不读这个文件。记、去掉由 tool_fixes 的 brief / apply 做,见 test_annotation_tool_fixes.py。
-- GET /progress 只读投影每个 pattern 的步。
+- 第几轮与改了几处:round 文件从 1 数、旧流程的也算;有开着的轮是它排第几,没有是 round 文件
+  个数 + 1;一轮的数按开着的那一轮或最后一轮算;改了几处只在那一轮由交还记录走完时读(0 和没存分开),读不出带原因;记录
+  不碰认 round 文件、开着的轮的读法(还没更新代码的那台机器也只按这几样认)。交还时存它见
+  test_annotation_backlog.py。
+- GET /progress 只读投影每个 pattern 的步、第几轮与改了几处。
 """
 from __future__ import annotations
 
@@ -336,6 +340,85 @@ def test_cli_replied_clears_the_waiting_mark(rounds, monkeypatch, capsys):
     assert capsys.readouterr().out.startswith(f"本来就没在等他回话：{P},第 2 步")
 
 
+# ───────────────────────── 第几轮与改了几处 ─────────────────────────
+
+def test_numbers_count_rounds_and_name_the_round_the_panel_shows(rounds):
+    """一个 round 文件都没有:第 1 轮,没有可算数的那一轮;记了开轮、第 2 步还没定格与第 1 步一样是 round 文件个数 + 1,
+    数按最后一轮算;旧流程走完的轮也算、没有改了几处;定格之后是它排第几,数按它算;不止一轮开着按最后一轮。"""
+    assert S.numbers(rounds, P) == S.Numbers(ordinal=1)
+    S.mark_opened(rounds, P, machine="pc", now=T0)
+    assert S.numbers(rounds, P) == S.Numbers(ordinal=1)
+    S.clear_opened(rounds / P)
+    for name in ("2026-11-16-1", "2026-11-16-2"):
+        _hand_back(_round(rounds, name), S.REPORT_SUFFIX)
+    old = S.Numbers(ordinal=3, round="2026-11-16-2", round_ordinal=2)
+    assert S.numbers(rounds, P) == old                                    # 第 1 步
+    S.mark_opened(rounds, P, machine="pc", now=dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=1))
+    assert S.status(rounds, P).step == 2 and S.numbers(rounds, P) == old   # 第 2 步还没定格
+    R = _round(rounds, "2026-12-14-1")
+    assert S.numbers(rounds, P) == S.Numbers(ordinal=3, round="2026-12-14-1", round_ordinal=3)
+    S.record(R, S.ANSWERED, machine="pc")
+    assert S.numbers(rounds, P).ordinal == 3
+    R2 = _round(rounds, "2026-12-14-2")
+    assert S.numbers(rounds, P) == S.Numbers(ordinal=4, round="2026-12-14-2", round_ordinal=4)
+    assert S.numbers(rounds, "q") == S.Numbers(ordinal=1)                 # 各 pattern 各数各的
+    _hand_back(R2)
+    assert S.numbers(rounds, P) == S.Numbers(ordinal=3, round="2026-12-14-1", round_ordinal=3)
+
+
+def test_changed_is_read_only_after_the_handback(rounds):
+    """改了几处:交还记录走完的一轮才读;交还前、交还了却没存(比不出上一版、提前结束、这份代码之前交还的)为 None;
+    存了 0 就是 0;已有的再存换成新的;存了、交还那几句却没存下的一轮(还开着)不读。"""
+    R = _round(rounds, "2026-12-14-1")
+    assert S.save_changed(R, 2, machine="pc", now=T0) == {"schema": 1, "pattern": P, "round": "2026-12-14-1",
+                                                          "changed": 2, "at": "2026-12-14T10:20:30Z", "machine": "pc"}
+    assert S.changed_of(R) == 2 and S.numbers(rounds, P).changed is None     # 还开着
+    S.changed_path(R).unlink()
+    _hand_back(R)
+    assert S.numbers(rounds, P) == S.Numbers(ordinal=2, round="2026-12-14-1", round_ordinal=1, changed=None)
+    S.save_changed(R, 3, machine="pc")
+    assert S.numbers(rounds, P).changed == 3
+    S.save_changed(R, 0, machine="upc")
+    assert S.numbers(rounds, P).changed == 0
+    for bad in (-1, True, 1.0, "2"):
+        with pytest.raises(ValueError, match="不小于 0 的整数"):
+            S.save_changed(R, bad, machine="pc")
+    with pytest.raises(ValueError, match="机器名"):
+        S.save_changed(R, 1, machine="a-b")
+    assert S.changed_of(R) == 0
+
+
+def test_unreadable_changed_record_is_reported_not_counted(rounds):
+    """改了几处的记录读不出、形状不对、格式版本不认识:为 None,带上原因(同读不出的记号那句,两版)。"""
+    R = _round(rounds, "2026-12-14-1")
+    _hand_back(R)
+    S.changed_path(R).write_text("changed: [", encoding="utf-8")
+    n = S.numbers(rounds, P)
+    assert (n.changed, n.unreadable[0]) == (None, "2026-12-14-1.changed.yaml")
+    assert n.problems == ["记录 2026-12-14-1.changed.yaml 读不出（YAML 解析失败：ParserError），按没记过算"]
+    assert n.problems_bi[0]["en"].startswith("the record 2026-12-14-1.changed.yaml cannot be read")
+    doc = {"schema": 1, "pattern": P, "round": "2026-12-14-1", "changed": 1, "at": "x", "machine": "pc"}
+    for broken, why in (({**doc, "schema": 2}, "格式版本 2"), ({**doc, "round": "2026-12-14-2"}, "对不上"),
+                        ({**doc, "changed": -1}, "不小于 0"), ({**doc, "extra": 1}, "不是 {")):
+        S.changed_path(R).write_text(yaml.safe_dump(broken), encoding="utf-8")
+        assert S.numbers(rounds, P).changed is None and why in S.numbers(rounds, P).problems[0], why
+
+
+def test_changed_record_leaves_round_readers_alone(rounds):
+    """改了几处的记录在 round 文件旁、以这一轮打头(重放拷前几轮时随「<这一轮>.」开头的文件一起拷),不是 .json、不在
+    日期打头的子目录:认 round 文件、开着的轮、四步的读法照旧(还没更新代码的那台机器也只认这几样)。"""
+    R = _round(rounds, "2026-12-14-1")
+    _hand_back(R)
+    R2 = _round(rounds, "2026-12-15-1")
+    seen = (S.round_paths(rounds, P), S.open_rounds(rounds), S.statuses(rounds))
+    S.save_changed(R, 1, machine="pc")
+    S.save_changed(R2, 1, machine="pc")
+    p = S.changed_path(R)
+    assert p.parent == R.parent and p.name.startswith(R.stem + ".") and not p.name.endswith(".json")
+    assert sorted(x.name for x in (rounds / P).iterdir() if x.is_dir()) == []
+    assert (S.round_paths(rounds, P), S.open_rounds(rounds), S.statuses(rounds)) == seen
+
+
 # ───────────────────────── 页面后端 ─────────────────────────
 
 def test_progress_route_projects_steps(tmp_path, rounds):
@@ -352,8 +435,10 @@ def test_progress_route_projects_steps(tmp_path, rounds):
     before = sorted(p.name for p in (rounds / P).iterdir())
     body = client.get("/progress").json()
     assert body["patterns"] == {
-        P: {"step": 3, "round": "2026-12-14-1", "last": "asked", "waiting": None, "problems": [], "problems_bi": []},
-        "q": {"step": 2, "round": None, "last": None, "waiting": None, "problems": [], "problems_bi": []}}
+        P: {"step": 3, "round": "2026-12-14-1", "last": "asked", "waiting": None, "ordinal": 1,
+            "numbers_round": "2026-12-14-1", "numbers_ordinal": 1, "changed": None, "problems": [], "problems_bi": []},
+        "q": {"step": 2, "round": None, "last": None, "waiting": None, "ordinal": 1, "numbers_round": None,
+              "numbers_ordinal": None, "changed": None, "problems": [], "problems_bi": []}}
     S.mark_waiting(rounds, "q", "pc-20261214T102031.000Z", machine="pc")
     assert client.get("/progress").json()["patterns"]["q"]["waiting"] == "pc-20261214T102031.000Z"
     S.steps_path(R).write_text("marks: [", encoding="utf-8")
@@ -361,3 +446,36 @@ def test_progress_route_projects_steps(tmp_path, rounds):
     assert got["step"] == 2 and got["problems"] == [p["zh"] for p in got["problems_bi"]]
     assert got["problems_bi"][0]["en"].startswith("the record 2026-12-14-1.steps.yaml cannot be read")
     assert sorted(p.name for p in (rounds / P).iterdir()) == before
+
+
+def _listing(*roots: Path) -> dict:
+    """几个目录下每个文件与目录(含目录本身)的修改时刻(纳秒)与大小:接口写过、建过又删过临时文件都看得出。"""
+    return {str(p): (p.stat().st_mtime_ns, p.stat().st_size if p.is_file() else None)
+            for root in roots for p in (root, *root.rglob("*"))}
+
+
+def test_progress_route_gives_round_numbers_and_changed(tmp_path, rounds):
+    """GET /progress 的第几轮与改了几处:旧流程的两轮、交还了存了改了几处的一轮(第 1 步:第 4 轮、数按第 3 轮算)、
+    别的 pattern 开着的一轮;记录读不出进 problems。跑一遍前后轮次目录与标注目录的文件清单、修改时刻不变。"""
+    adir = tmp_path / "annotations"
+    adir.mkdir()
+    (adir / "pc-20261214T102030.000Z-1.json").write_text("{}", encoding="utf-8")
+    cfg = {**data_cfg(tmp_path), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
+    client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
+    for name in ("2026-11-16-1", "2026-11-19-1"):
+        _hand_back(_round(rounds, name), S.REPORT_SUFFIX)
+    R = _round(rounds, "2026-12-14-1")
+    _hand_back(R)
+    S.save_changed(R, 2, machine="pc")
+    S.record(_round(rounds, "2026-12-15-1", pattern="q"), S.ASKED, machine="pc")
+    keys = ("step", "ordinal", "numbers_round", "numbers_ordinal", "changed")
+    before = _listing(rounds, adir)
+    body = client.get("/progress").json()["patterns"]
+    assert {p: {k: v[k] for k in keys} for p, v in body.items()} == {
+        P: {"step": 1, "ordinal": 4, "numbers_round": "2026-12-14-1", "numbers_ordinal": 3, "changed": 2},
+        "q": {"step": 3, "ordinal": 1, "numbers_round": "2026-12-15-1", "numbers_ordinal": 1, "changed": None}}
+    assert _listing(rounds, adir) == before
+    S.changed_path(R).write_text("changed: [", encoding="utf-8")
+    got = client.get("/progress").json()["patterns"][P]
+    assert got["changed"] is None and got["problems"] == [p["zh"] for p in got["problems_bi"]]
+    assert got["problems_bi"][0]["en"].startswith("the record 2026-12-14-1.changed.yaml cannot be read")

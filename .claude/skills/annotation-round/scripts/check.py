@@ -14,7 +14,8 @@ path2_web/annotation/backlog.py(交还前的检查)的模块说明,这里只是�
                       牵涉的那一处没改、上一轮挪出去回来的那一处有着落;打印要做的(题举的图变了、到期的待办、原因标签和状态对不上的)
                       和交还那几句里归它的数
                       (连同 skill 判的逐天分方向的天数,同 days.py count)。全过、给了
-                      --text 时把交还那几句存成 <R 去掉 .json>.handback.md(已存过的不覆盖)
+                      --text 时把交还那几句存成 <R 去掉 .json>.handback.md(已存过的不覆盖),之前先把这一轮的
+                      改了几处(同 version_diff.py 的 ①)存成 <R 去掉 .json>.changed.yaml,页面后端 GET /progress 读
 
 选项(写在子命令后面):--mapping(直接给 mapping 文件:同一个 app 换一份 mapping,试跑用)、--apps-pkg(app 所在的
 包,试跑用)、--annotation-dir(标注目录,试跑用)。
@@ -117,6 +118,8 @@ def _print_handback(out) -> int:
             print(f"  {line}")
     if out.saved is not None:
         print(f"交还那几句存到了 {out.saved}")
+        print(f"改了几处存下了：{out.changed}" if out.changed is not None
+              else "改了几处没存：这一轮比不出上一版（如定格时还没有 app），GET /progress 给这一轮 null")
     if not out.ok:
         print(STOP_HANDBACK)
     return 0 if out.ok else 1

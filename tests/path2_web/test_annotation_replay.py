@@ -261,7 +261,31 @@ def test_rounds_closed_by_a_handback_run_their_closing_steps(tmp_path):
     body = body.split("def _run_round", 1)[1].split("\ndef ", 1)[0]
     later = body[body.index("later = {"):body.index("}\n", body.index("later = {"))]
     assert '{stem}.handback.md' in later and '{stem}.steps.yaml' in later
-    assert body.index('step("handback"') < body.index('f"{stem}.handback.md", f"{stem}.steps.yaml"])')
+    assert body.index('step("handback"') < body.index('[f"{stem}.after.md", f"{stem}.handback.md", f"{stem}.steps.yaml",')
+
+
+def test_changed_count_travels_with_its_round(tmp_path):
+    """交还时存的改了几处(.changed.yaml,GET /progress 读)随那一轮拷:前几轮的进副本;这一轮的同交还记录一样等交还前的
+    检查跑完才放进去。"""
+    src, root = tmp_path / "src", tmp_path / "co"
+    (src / "annotations").mkdir(parents=True)
+    rd = src / "outputs/annotation_rounds/p"
+    rd.mkdir(parents=True)
+    for n in ("2026-12-20-1.json", "2026-12-20-1.handback.md", "2026-12-20-1.changed.yaml", "2026-12-21-1.json",
+              "2026-12-21-1.handback.md", "2026-12-21-1.changed.yaml"):
+        (rd / n).write_text(n)
+    root.mkdir()
+    case = replay.RoundCase("p", "2026-12-21-1", {"app_id": None, "snapshot": {"seen": {}}}, ["2026-12-20-1"], None,
+                            True)
+    replay._prepare_round(replay.Checkout(root, replay.CodeSpec("HEAD", "0" * 40), src), case)
+    assert sorted(p.name for p in (root / "outputs/annotation_rounds/p").iterdir()) == [
+        "2026-12-20-1.changed.yaml", "2026-12-20-1.handback.md", "2026-12-20-1.json"]
+    body = (ROOT / ".claude/skills/annotation-round/scripts/replay.py").read_text(encoding="utf-8")
+    body = body.split("def _run_round", 1)[1].split("\ndef ", 1)[0]
+    later = body[body.index("later = {"):body.index("}\n", body.index("later = {"))]
+    assert '{stem}.changed.yaml' in later
+    after = body[body.index('step("handback"'):]
+    assert '{stem}.changed.yaml' in after[:after.index('step("amend"')]
 
 
 def test_checkout_guard_refuses_link_into_source(tmp_path):
