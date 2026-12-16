@@ -1,8 +1,9 @@
 # 对照窗把答题带出的反馈说成「你自己挑的」：改成认得出来路
 
 Status: ready-for-agent
-Progress: not-started
+Progress: in-progress
 Blocked by: none
+Claimed: 2026-12-16 parallel-tickets ticket-27 @ worktree impl/27-peek-asked-source
 
 ## Purpose
 
