@@ -144,16 +144,14 @@ def _main_checkout() -> Path:
 def _tool_fix_counts(cfg: dict, patterns: Iterable[str]) -> dict:
     """GET /progress 顶层修工具的两个数与读不出的毛病记录(path2_web/annotation/tool_fixes.py 的 standing,与开轮说明
     同一套认法;只读,不取远端、不存说明记录、不记等回话、不补比修的运行)。查内部词放过 patterns 各自的 pattern 名与
-    node 名(页头不分 pattern,开轮说明按开轮的那个 pattern 放)。认不出主目录、git 出错或跑不起来、机器名不合格、读不了
-    文件:两个数当作 0(页头不显示),原因进 fixes_problems,不连累各 pattern 的步。"""
+    node 名(这两个数不分 pattern,开轮说明按开轮的那个 pattern 放)。认不出主目录、git 出错或跑不起来、机器名不合格、
+    读不了文件:两个数当作 0,原因进 fixes_problems,不连累各 pattern 的步。"""
     rounds = rounds_dir(cfg)
     problems = []
     try:
         allowed = [w for p in patterns for w in annotation_internal_words.allowed(p)]
-        s = annotation_tool_fixes.standing(
-            _main_checkout(), rounds,
-            tainted=[annotation_fix_run.as_tainted(r) for r in annotation_fix_run.tainted_runs(rounds)],
-            running_since=annotation_fix_run.running_since(rounds, machine_name(cfg)), allowed=allowed)
+        s = annotation_tool_fixes.standing(_main_checkout(), rounds, allowed=allowed,
+                                           **annotation_fix_run.brief_inputs(rounds, machine_name(cfg)))
     except (annotation_tool_bugs.NotInRepo, RuntimeError, ValueError, OSError) as e:
         fixes = {"fixing": 0, "to_merge": 0}
         problems.append(bi(f"fixes: cannot be counted, shown as 0: {e}", f"fixes：数不出，当作 0：{e}"))
