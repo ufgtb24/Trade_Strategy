@@ -1,5 +1,4 @@
-// 左栏顶行(SymbolRandomRow)的 symbol:回车打开(落在 annotate);列表里没有 → not_found,不动当前的图。
-// random:随机给一段图,落在 annotate,抽到的记进左栏 random 页;页头没有 rally 按钮(大涨段清单在左栏),也没有 symbol、random。
+// 页头没有 rally 按钮(大涨段清单在左栏),也没有 symbol、random(在左栏顶行,见 SymbolRandomRow.spec.ts)。
 // ref:参照层 peaks 的复选框(在图头 ChartHeader 最右),默认关,只在 annotate / compare 下可用,换股票自动关。
 // 页头、左栏顶行与图头一起挂上,和页面上一样
 import { describe, it, expect, beforeEach, vi } from 'vitest'
@@ -9,7 +8,6 @@ import TopBar from '../../src/components/TopBar.vue'
 import ChartHeader from '../../src/components/ChartHeader.vue'
 import SymbolRandomRow from '../../src/components/SymbolRandomRow.vue'
 import { useViewStore } from '../../src/stores/view'
-import { useFinderStore } from '../../src/stores/finder'
 import * as api from '../../src/api'
 
 const RALLY = [
@@ -32,50 +30,10 @@ const Heads = { components: { TopBar, SymbolRandomRow, ChartHeader },
 async function mountIt() {
   const w = mount(Heads)
   await flushPromises()
-  return { w, view: useViewStore(), input: w.get('[data-testid="symbol-input"]') }
+  return { w, view: useViewStore() }
 }
 
-describe('左栏顶行 · symbol', () => {
-  beforeEach(() => setActivePinia(createPinia()))
-
-  it('字段名 symbol;股票列表进输入提示', async () => {
-    const { w } = await mountIt()
-    expect(w.text()).toContain('symbol')
-    expect(w.findAll('datalist option').map(o => o.attributes('value'))).toEqual(['AAPL', 'MSFT'])
-  })
-
-  it('输入代码回车 → 打开它、落在 annotate', async () => {
-    const { w, view, input } = await mountIt()
-    view.mode = 'app'
-    await input.setValue(' msft ')
-    await input.trigger('keydown', { key: 'Enter' })
-    expect(view.symbol).toBe('MSFT')
-    expect(view.mode).toBe('annotate')
-    expect((input.element as HTMLInputElement).value).toBe('MSFT')
-    expect(w.find('[data-testid="symbol-status"]').exists()).toBe(false)
-  })
-
-  it('列表里没有 → not_found,当前的图不动;再改输入提示消失', async () => {
-    const { w, view, input } = await mountIt()
-    view.openSymbol('AAPL')
-    await flushPromises()
-    await input.setValue('NEW26')
-    await input.trigger('keydown', { key: 'Enter' })
-    expect(w.get('[data-testid="symbol-status"]').text()).toBe('not_found')
-    expect(view.symbol).toBe('AAPL')
-    await input.setValue('MSF')
-    expect(w.find('[data-testid="symbol-status"]').exists()).toBe(false)
-  })
-
-  it('输入框显示当前打开的股票(从扫描列表换股时跟着变)', async () => {
-    const { view, input } = await mountIt()
-    view.selectSymbol('AAPL')
-    await flushPromises()
-    expect((input.element as HTMLInputElement).value).toBe('AAPL')
-  })
-})
-
-describe('左栏顶行 · random', () => {
+describe('页头', () => {
   beforeEach(() => { setActivePinia(createPinia()); vi.clearAllMocks() })
 
   it('页头没有 rally 按钮(大涨段清单在左栏 rally 页),也没有 symbol、random(在左栏顶行)', async () => {
@@ -87,25 +45,6 @@ describe('左栏顶行 · random', () => {
     expect(top.text()).not.toContain('symbol')
     expect(w.findAll('button').map(b => b.text())).not.toContain('rally')
     expect(api.getRally).not.toHaveBeenCalled()
-  })
-
-  it('random:打开随机的那段、落在 annotate;股票池为空 → empty', async () => {
-    const { w, view, input } = await mountIt()
-    view.mode = 'app'
-    await w.get('[data-testid="random-button"]').trigger('click')
-    await flushPromises()
-    expect(view.mode).toBe('annotate')
-    expect(view.symbol).toBe('MSFT')
-    expect(view.viewWindow).toEqual({ start: '2023-01-03', end: '2023-12-28' })
-    expect((input.element as HTMLInputElement).value).toBe('MSFT')
-    expect(useFinderStore().draws).toEqual([{ symbol: 'MSFT', start: '2023-01-03', end: '2023-12-28' }])   // 记进左栏 random 页
-    vi.mocked(api.getRandom).mockImplementationOnce(() => Promise.reject({ status: 404 }))
-    await w.get('[data-testid="random-button"]').trigger('click')
-    await flushPromises()
-    expect(w.get('[data-testid="random-status"]').text()).toBe('empty')
-    expect(w.find('[data-testid="symbol-status"]').exists()).toBe(false)
-    expect(view.symbol).toBe('MSFT')
-    expect(useFinderStore().draws).toHaveLength(1)                                // 没抽到就不记
   })
 })
 

@@ -23,7 +23,7 @@ describe('名字的浅灰底 --chip-bg', () => {
   it('CSS 变量与画布、悬停框里用的 CHIP_BG 同值', () => {
     expect(cssVar('chip-bg')).toBe(CHIP_BG.toLowerCase())
   })
-  it('悬停行的底比它深(行里的名字看得出),栏边开着时的底比它浅(栏边三档不并成一档)', () => {
+  it('悬停行的底比它深(行里的名字看得出);栏边开着时的底比栏边悬停的 --line-soft 浅(栏边三档不并成一档)', () => {
     expect(lum(cssVar('hover-bg'))).toBeLessThan(lum(cssVar('chip-bg')))
     expect(lum(cssVar('edge-bg'))).toBeGreaterThan(lum(cssVar('line-soft')))
   })

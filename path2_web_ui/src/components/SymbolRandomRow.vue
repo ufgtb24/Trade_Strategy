@@ -27,7 +27,7 @@
     <div v-if="status || randomStatus" class="status-row" data-testid="left-top-status">
       <span v-if="status" class="status" data-testid="symbol-status"
             :title="tipText(NOT_FOUND_TIP)">{{ status }}</span>
-      <span v-else-if="randomStatus" class="status" data-testid="random-status"
+      <span v-if="randomStatus" class="status" data-testid="random-status"
             :title="tipText(RANDOM_HINT[randomStatus])">{{ randomStatus }}</span>
     </div>
   </div>
@@ -41,8 +41,8 @@
  *   (训练段副本里有的股票)核一遍,不在列表里就报 not_found、不动当前的图。输入框平时显示当前打开的股票。
  * - random:从股票池 × 训练段随机给一段图,落在 annotate,图停在那一段上(正在取时点不了,悬停写正在取);抽到的这张记进
  *   左栏 random 页(stores/finder.ts,只在页面内存里)。
- * 状态(symbol 的 not_found,random 的 loading / load_failed / empty)有就在顶行下面多占一行写它,同一时刻只写一个
- * (not_found 在前);改输入、下一次点 random、抽完或换了股票就消失。
+ * 状态(symbol 的 not_found,random 的 loading / load_failed / empty)有就在顶行下面多占一行写它;改输入、回车、点 random
+ * 清掉旧的,所以平时只有一个,只在 random 正在取时又输错代码才两个一起写(loading 抽完才消失);换了股票全消失。
  * 这一行不带 data-feedback-keep:开着作答面板时点它算换上下文,面板照旧关。
  */
 import { computed, onMounted, ref, watch } from 'vue'
@@ -118,7 +118,7 @@ async function onRandom() {
 .symbol-random { flex: none; background: #fff; color: var(--ink); border-bottom: 1px solid var(--line-soft); }
 .row { display: flex; align-items: center; gap: 6px; padding: 6px 8px; white-space: nowrap; }
 .grp { display: flex; align-items: center; gap: 6px; }
-.status-row { display: flex; padding: 0 8px 6px; }
+.status-row { display: flex; gap: 6px; padding: 0 8px 6px; }
 .key, .status, .entry { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .status { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; }
 .symbol-input {
