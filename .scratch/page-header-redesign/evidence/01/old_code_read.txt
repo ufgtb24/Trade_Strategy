@@ -1,0 +1,32 @@
+本票之前的提交:404a234c3f5b92c45be5bfeb2e39691b0a3fa314
+临时轮次目录里的文件:
+  p/2026-11-16-1.json
+  p/2026-11-16-1.report.md
+  p/2026-12-14-1.changed.yaml
+  p/2026-12-14-1.handback.md
+  p/2026-12-14-1.json
+  p/2026-12-14-1.steps.yaml
+  p/2026-12-15-1.changed.yaml
+  p/2026-12-15-1.json
+  p/2026-12-15-1.steps.yaml
+  q/2026-12-14-1.changed.yaml
+  q/2026-12-14-1.handback.md
+  q/2026-12-14-1.json
+  r/opened.yaml
+一致  round_paths(p)
+  旧:['2026-11-16-1.json', '2026-12-14-1.json', '2026-12-15-1.json']
+  新:['2026-11-16-1.json', '2026-12-14-1.json', '2026-12-15-1.json']
+一致  round_paths(q)
+  旧:['2026-12-14-1.json']
+  新:['2026-12-14-1.json']
+一致  round_paths(r)
+  旧:[]
+  新:[]
+一致  open_rounds()
+  旧:['p/2026-12-15-1.json']
+  新:['p/2026-12-15-1.json']
+一致  statuses()
+  旧:{'p': (4, '2026-12-15-1', 'answered', None, None, None, ()), 'q': (1, None, None, None, None, None, ()), 'r': (2, None, None, '2026-12-16T12:49:49Z', None, None, ())}
+  新:{'p': (4, '2026-12-15-1', 'answered', None, None, None, ()), 'q': (1, None, None, None, None, None, ()), 'r': (2, None, None, '2026-12-16T12:49:49Z', None, None, ())}
+新代码的 numbers:p: Numbers(ordinal=3, round='2026-12-15-1', round_ordinal=3, changed=None, unreadable=None); q: Numbers(ordinal=2, round='2026-12-14-1', round_ordinal=1, changed=0, unreadable=None); r: Numbers(ordinal=1, round=None, round_ordinal=None, changed=None, unreadable=None)
+结果:全部一致
