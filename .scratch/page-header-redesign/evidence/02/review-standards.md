@@ -2,7 +2,7 @@
 
 审查范围：`git diff 40870e8f4dc67a1e16e38ea91b63671ad2e8d806...a361cb94`（mattpocock-skills:code-review，独立子代理，原文照录）。
 
-这次改动里没有硬违规。成文规范方面有两处软问题，另有三处坏味道（都是判断题）。没发现问题的几项：没有引用 docs/research，注释和说明都是中文，`fixes_problems` 等于 `_bi` 的中文版，原因只有中文也已写进例外清单。检查标记的测试能跑过，不另报。
+这次改动里没有硬违规。成文规范方面有两处软问题，另有三处坏味道（都是判断题）。没发现问题的几项：没有引用研究目录，注释和说明都是中文，`fixes_problems` 等于 `_bi` 的中文版，原因只有中文也已写进例外清单。检查标记的测试能跑过，不另报。
 
 **成文规范**
 1. `path2_web/annotation/tool_fixes.py:308`，`standing` 标了 `# check: none`。按 rules.py「检查分两种」，none 只给「会拒但不是规矩」的函数，拿不准的要标 verdict。可 `standing` 里有决定列不列的规矩：查到内部词的不列、notice 档没写会变什么的不合、question 档的不合。标成 none，rules.py 的 touched 会把对它的改动报成不受管。它本来不会被自动找出，所以干脆不标也可以。
