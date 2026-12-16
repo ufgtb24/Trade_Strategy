@@ -26,7 +26,7 @@
       </span>
     </div>
     <div v-if="lastSaid" class="fb-line" data-testid="feedback-said">
-      <span class="ann-k" :title="tipText(SAID_TIP)">said</span>
+      <span class="ann-k" :title="tipText(SAID_TIP)">you</span>
       <span class="ann-sym">{{ lastSaid.date }}</span>
       <span class="ann-k">{{ lastSaid.value }}</span>
       <button type="button" class="ann-btn" data-testid="feedback-said-undo" :title="tipText(SAID_UNDO_TIP)"
@@ -381,7 +381,7 @@ const SAY_TIP: Record<DayReply, Bi> = {
   cleared: bi('cleared: you say this day does not have the problem (it does not count against this feedback)',
               'cleared：你说这天不带这个毛病（不算这条 feedback 的错）'),
 }
-const SAID_TIP = bi('said: what you just said about this day', 'said：你刚对这一天说的')
+const SAID_TIP = bi('you: what you just said about this day', 'you：你刚对这一天说的')
 const SAID_UNDO_TIP = bi('undo: take it back; the day goes back to what annotation-round judged', 'undo：撤回，这天回到 annotation-round 判的')
 /** 刚在这一行点的那一下(撤回要删的那条记录);换一条反馈就收起 */
 const lastSaid = ref<{ id: string; date: string; value: DayReply } | null>(null)

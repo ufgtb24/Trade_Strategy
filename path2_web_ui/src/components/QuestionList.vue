@@ -259,8 +259,8 @@ const TYPE_TIP: Record<Question['type'], Bi> = {
           'cap：annotation-round 定的数值上限（比如最多看几天）：过了这个数，这一次是不是就不再买？'),
   collision: bi('collision: a new condition or cap blocks one of your positive samples',
                 'collision：新条件或 annotation-round 定的上限挡掉了你的一个 positive sample'),
-  orphan: bi('orphan: a feedback still bought with nothing done about it this round (no change, no question, no to-do, not put off)',
-             'orphan：还在买的 feedback，这一轮什么都没做（没改、没题、没待办、没挪到下一轮）'),
+  orphan: bi('orphan: a feedback still bought with nothing done about it this round (no change, no question, no plan you set for it, not put off)',
+             'orphan：还在买的 feedback，这一轮什么都没做（没改、没题、你没定过它以后怎么办、没挪到下一轮）'),
   escalation: bi('escalation: a feedback still bought after two rounds of changes: what is still off?',
                  'escalation：改了两轮还在买的 feedback：还差在哪？'),
   deferral: bi('deferral: this place was put off to the next round twice; instead of a third time, you decide',
@@ -316,7 +316,8 @@ const CHOICE_TIP: Record<Exclude<QuestionChoice, 'option'>, Bi> = {
   reject: bi('reject: do not write it; say what is off in note and annotation-round drafts again',
                'reject：不写；在 note 里说哪里不对，annotation-round 照你的话重新起草'),
   drop: bi('drop: do not ask this any more', 'drop：不问了'),
-  later: bi('later: put it aside for now (it goes to the to-dos with your note)', 'later：先放着（连同附的话进待办）'),
+  later: bi('later: put it aside for now: the question leaves this page; annotation-round keeps it with your note and comes back to it later',
+           'later：先放着：这道题不再摆，annotation-round 连同你附的话记下，以后再看'),
 }
 const NOT_BOUGHT_TIP = bi('this version of the app does not buy on this day, or the chart is not open in compare yet: you can only drop or later it',
                           '这一版 app 不在这天买，或这张图还没在 compare 里打开：只能 drop 或 later')
