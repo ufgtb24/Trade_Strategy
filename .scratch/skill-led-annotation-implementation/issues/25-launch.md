@@ -1,7 +1,8 @@
 # 上线（人来做）：告诉他会变什么、过目新词、迁移落盘、同步改文档
 
 Status: ready-for-human
-Progress: not-started
+Progress: in-progress
+Claimed: 2026-12-15 ufgtb24 @ worktree impl/25-launch
 Blocked by: 07, 20, 22, 23, 24
 
 ## Purpose
