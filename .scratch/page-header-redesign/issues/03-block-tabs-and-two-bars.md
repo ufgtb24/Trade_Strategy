@@ -1,7 +1,7 @@
 # 块页签与两条头：页头管流程和系统，图头管这张图怎么看
 
 Status: ready-for-agent
-Progress: in-progress
+Progress: done
 Blocked by: none
 Claimed: 2026-12-16 parallel-tickets ticket-03 @ worktree impl/03-block-tabs-and-two-bars
 
@@ -46,15 +46,82 @@ Claimed: 2026-12-16 parallel-tickets ticket-03 @ worktree impl/03-block-tabs-and
 
 ## Acceptance criteria
 
-- [ ] 页面测试：两块切换——扫描块里看不到 `mode`、`pattern` 选择器、`next`；从 compare 进扫描再点 `annotation` 落回 compare（annotate、app 各一例）；扫描块 `tool` 只有 `brush`，点亮后常亮，再点、`Shift+,`、换股票熄。
-- [ ] 页面测试：图头最左显示股票代码，复制按钮能用（复制成功的 toast 照旧）；主图顶部正中不再有，annotate 下代码不压在 K 线上。
-- [ ] 开着作答面板时点 `tip` 不关面板；点块页签、`mode` 关面板（同现在）。
-- [ ] 用到 `mode-scan`、主图中文「框选」按钮、主图股票代码、深色条 active 下拉的现有页面测试与前端单测（如 `TopBar.mode.spec.ts`、`ChartArea.activePattern.spec.ts`）改到新位置后通过；`data-testid` 不变。
-- [ ] annotate 下 K 线区不比本票之前矮（同一视口下截图或量 DOM，数写进完成记录）；compare、app、scan 下主图顶上留白仍是 40px。
-- [ ] 新加的悬停中英两版，`path2_web_ui/tests/tip-text.coverage.spec.ts` 通过。
-- [ ] 完成记录列出本票新起的界面名字（D8，交票 10 汇总）。
-- [ ] 前端单测、全量照实施票规则跑；合回前跑按改动挑出的页面测试。
-- [ ] 改动文件里 grep `docs/research` 为空。
+- [x] 页面测试：两块切换——扫描块里看不到 `mode`、`pattern` 选择器、`next`；从 compare 进扫描再点 `annotation` 落回 compare（annotate、app 各一例）；扫描块 `tool` 只有 `brush`，点亮后常亮，再点、`Shift+,`、换股票熄。
+- [x] 页面测试：图头最左显示股票代码，复制按钮能用（复制成功的 toast 照旧）；主图顶部正中不再有，annotate 下代码不压在 K 线上。
+- [x] 开着作答面板时点 `tip` 不关面板；点块页签、`mode` 关面板（同现在）。
+- [x] 用到 `mode-scan`、主图中文「框选」按钮、主图股票代码、深色条 active 下拉的现有页面测试与前端单测（如 `TopBar.mode.spec.ts`、`ChartArea.activePattern.spec.ts`）改到新位置后通过；`data-testid` 不变。
+- [x] annotate 下 K 线区不比本票之前矮（同一视口下截图或量 DOM，数写进完成记录）；compare、app、scan 下主图顶上留白仍是 40px。
+- [x] 新加的悬停中英两版，`path2_web_ui/tests/tip-text.coverage.spec.ts` 通过。
+- [x] 完成记录列出本票新起的界面名字（D8，交票 10 汇总）。
+- [x] 前端单测、全量照实施票规则跑；合回前跑按改动挑出的页面测试。
+- [x] 改动文件里 grep `docs/research` 为空。
+- 未安排人审：从扫描回 `annotation` 落回进扫描前的看法是否顺手（D5）；原因：规格定由用户使用中判断，后面没有票在它上面做判断或耗费大的步骤。
+
+## 完成记录
+
+2026-12-16 ticket-03。合回提交 `8b2fde31`（`--no-ff` 合 `impl/03-block-tabs-and-two-bars`，分支尖 `d6fa5683`；最后一次改代码或测试的提交是 `3dd465d9`）。
+
+**做成的样子**
+- 页头（白底，整宽）：最左块页签 `annotation` `scan`（没选上灰字，选上黑字加下划线）；标注块是 `pattern` 选择器与 `next` 一格，扫描块是 `active` 下拉与 `ParamsChip`；`symbol`、`random` 暂留页头（两块都在，票 04 挪走），`not_found` 挂在输入框旁；`tip en zh` 在最右。
+- 图头（新组件 `path2_web_ui/src/components/ChartHeader.vue`，紧贴图上方、只横跨图那一列，右栏与它并排）：最左股票代码（数据，自然字体浅灰底）加复制按钮（复制成功照旧弹 toast）；`mode` annotate / compare / app（扫描块里没有）；`tool`（annotate：`box` `point`；compare 多 `feedback`；app 与扫描块：`brush`）；compare、app 下 app 名与运行状态；`ref peaks` 暂放最右（票 05 收进 `display`）。
+- 主图左上的中文「框选」按钮、主图顶部正中的代码都去掉了。annotate 下 K 线区上沿 8px，compare、app、扫描块 40px（`render/chart.ts` 的 `mainGridTop`，模块说明写了 40 的理由）。
+- 两块切换：点 `scan` 进扫描块（股票照 `enterScan`）；点 `annotation` 回到进扫描前的那种看法（`view.preScanMode` + `appLink.enterAnnotationBlock`），那种看法这时用不了（没有 app、回去落的那只为空）就落在 annotate；股票照 `leaveScan`。
+- brush 亮没亮上提到 `stores/brush.ts`，`KlineChart` 照它切主图光标态。规矩照旧：点亮后常亮，再点、`Shift+,`、换股票熄；另外 Esc、换 active pattern、关时段卡片、换到 annotate / compare 也熄（Esc 以前只改按钮样子，现在主图光标态也一起退出）。悬停两版写明它和 box 们不同。
+- 页头、图头一行时高度不随块、看法变（`min-height` 31 / 27）：页面测试里实测过扫描块和标注块两条头的高度相同。
+
+**D1 实测**（annotate，AAPL，无头 Chrome；量法 `evidence/03/measure-heights.spec.ts.txt`，数在 `evidence/03/heights-before.json`、`heights-after.json`）
+
+| 视口 | 改前：页头 + 留白 = K 线区上沿 | 改后：页头 + 图头 + 留白 = K 线区上沿 | K 线区高 改前 → 改后 |
+|---|---|---|---|
+| 1640×850 | 31 + 40 = 71 | 31 + 27 + 8 = 66 | 463.2 → 467.2 |
+| 2560×1440 | 31 + 40 = 71 | 31 + 27 + 8 = 66 | 935.2 → 939.2 |
+
+annotate 下 K 线区高了 4px，守住 ≤ 71。compare、app、扫描块的 K 线区上沿 40 由页面测试 `scan-tier.spec.ts`「图头」一例量 grid top。最大化浏览器里的截图实测留给票 10。
+
+**D5、D6**
+- D5 照默认实现。限制：进扫描前的看法只记在页面内存里，在扫描块里刷新后再点 `annotation` 落在 annotate（`stores/lastView.ts` 只记股票）。
+- D6：挪了位置的控件 `data-testid` 都不变：`mode-*`、`tool-*`、`linked-app`、`app-status`、`ref-*`、`pattern-group`、`next-*`、`tip-*`、`symbol-input`、`random-button`、`select[data-role="active-pattern"]`。
+  - `scan` 页签沿用 `mode-scan`，选上时类名仍是 `on`。
+  - 图头的股票代码仍带类名 `symbol-title-bar` 和 `data-symbol`：三十多个页面测试拿它当「图开了」的记号，一个都不用改。
+  - 新 testid：`block-tabs`、`block-annotation`、`active-group`、`chart-header`、`copy-symbol`、`tool-brush`。去掉了 `mode-sep`。
+
+**新起的界面名字（D8，交票 10 汇总）**
+- 块页签：`annotation`、`scan`；
+- 图头：`brush`；
+- 扫描块页头：`active`。审查提了一句 `active` 是形容词，和界面文字规则「字段名用名词」不合；它是 D8 列的名字，一并请用户过目。
+
+**改了的共享机制**（核对过未开始的票）
+- `TopBar.vue` 换了结构；新组件 `ChartHeader.vue`；`ChartArea.vue` 改成四行网格（深色条、拓扑、提示条、图那一列 `.chart-col` = 图头 + `KlineChart`），右栏与图头并排；`no_scan` 盖住图那一列（连图头）。
+- `stores/brush.ts`（新）；`stores/panels.ts` 加 `paramsDrawer`（参数抽屉开没开，不记）；`stores/view.ts` 加 `preScanMode`；`stores/appLink.ts` 加 `enterAnnotationBlock`；`render/chart.ts` 加 `MAIN_GRID_TOP_ANNOTATE`、`mainGridTop`，`buildMainOption` 收 `top`。
+- `ParamsChip.vue` 挪到白底页头：⚠ 和 ? 改黑字（浅黄 ⚠ 在白底上看不见，灰字只该给点不了的控件），chip 压矮到不比页头输入框高；其余样子与行为不动。
+- 页面测试清单 `.test-suite-e2e` 照代码重写（新文件进各单元盯着的路径）；`dev-ui-replication` 三张整页截图基线重拍（只差在页头、图头，K 线与记号不变，看过实际图）。
+- 核对未开始的票：只有票 05「现有代码」里 peaks 那句变假（「现在在 `TopBar.vue`，票 03 暂放图头最右」），同次锁内改成在 `ChartHeader.vue` 最右。04、06、07、08、09、10 的条文仍成立。
+
+**测试**
+- 前端单测：202 个文件 2890 条全过，含 `tip-text.coverage.spec.ts`；`vue-tsc` 无错。
+- 全量（`run_suite.py run`，合进调度分支后的 `9b21c3af`）：ok=225，known=5，都是清单里已登记、与本票无关的旧失败；没有新失败。
+- 按改动挑出的页面测试（同一提交，64 个单元）：62 ok；1 known（`miss-detection-walkthrough`，共用数据里没有 `datasets/pkls/`）；1 fail（`dev-ui-replication`，整页截图基线因页头、图头换样子而不同）。重拍基线（`3dd465d9`）后单独重跑，4 例全过。之后只合进了 `.scratch/` 下的改动，没有重测。
+- 新加的页面测试：
+  - `scan-tier.spec.ts`：两块切换含三种看法各一例回到原来那种、brush 规矩、图头代码与复制、K 线区上沿、换块两条头高度不变；
+  - `feedback-panel-keep.spec.ts`：作答面板开着时点 tip 不关，点 `mode`、块页签 `scan` 关。
+- 改动文件里 grep `docs/research` 为空。
+
+**审查**：两份报告在 `evidence/03/review-standards.md`、`review-spec.md`。
+
+已改的：
+- `annotation` 页签悬停照翻译规则写（冒号前 `annotation`、`sample`）；
+- brush 悬停写准熄灭方式，并加单测断言两版；
+- 注释去掉开发历史和旧叫法（顶栏、scan 档、两档）；
+- 「高度定死」的注释改成实际写法；
+- `ParamsChip` 头注释去掉研究编号。
+
+没改的坏味道及理由：
+- 页头、图头的 `.grp`、`.key`、`.entry` 样式重复：两条头在票 05、07、08、10 里还要分头改（display、通知区、流程导航、按宽度压缩），现在抽共用样式容易抽错，等票 10 定型后再看。
+- 两个单测文件各写一份三行的 `Heads` 包装：就地写更好读。
+- `TopBar.mode.spec.ts`、`TopBar.spec.ts` 文件名没改：两个文件里页头、图头都测，`describe` 名写明测的是哪条头。
+- `enterAnnotationBlock` 放在 `appLink`：它要用 `appLink.available`，而 `view` 不反过来 import `appLink`（现有分层），和 `setMode` 放在一处。
+- `ParamsChip` 浏览态的灰字和红点：属于扫描功能本身的样子，票里写不改。
+
 - 未安排人审：从扫描回 `annotation` 落回进扫描前的看法是否顺手（D5）；原因：规格定由用户使用中判断，后面没有票在它上面做判断或耗费大的步骤。
 
 ## Comments
