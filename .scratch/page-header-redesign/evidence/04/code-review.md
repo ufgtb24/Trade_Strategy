@@ -11,7 +11,7 @@
 2. `path2_web_ui/tests/annotate.symbol-input.spec.ts:1` 还写着「顶栏 symbol 输入的解析」。对应的源码 `symbolInput.ts` 开头已经改了，这个测试文件漏了。
 
 **查过没问题的**
-- 产出里没有引用 `docs/research`（排除 png 后 grep 为空）。
+- 产出里没有引用研究目录（排除 png 后 grep 为空）。
 - 悬停说明的中英两版和翻译规则都守了。
 - 字段名、按钮、状态都是等宽黑字，状态是黑框小块。
 - AtomPeek 的主动引用在加深后的底上，两种样式都还留着 `#555` 框。
