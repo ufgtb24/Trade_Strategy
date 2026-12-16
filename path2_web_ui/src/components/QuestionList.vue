@@ -317,7 +317,7 @@ const CHOICE_TIP: Record<Exclude<QuestionChoice, 'option'>, Bi> = {
                'reject：不写；在 note 里说哪里不对，annotation-round 照你的话重新起草'),
   drop: bi('drop: do not ask this any more', 'drop：不问了'),
   later: bi('later: put it aside for now: the question leaves this page; annotation-round keeps it with your note and comes back to it later',
-           'later：先放着：这道题不再摆，annotation-round 连同你附的话记下，以后再看'),
+           'later：先放着：这道题不再摆，annotation-round 连同你在 note 里附的话记下，以后再看'),
 }
 const NOT_BOUGHT_TIP = bi('this version of the app does not buy on this day, or the chart is not open in compare yet: you can only drop or later it',
                           '这一版 app 不在这天买，或这张图还没在 compare 里打开：只能 drop 或 later')

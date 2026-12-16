@@ -34,7 +34,7 @@ standardized_batches:
   table: outputs/annotation_rounds/new_step/standardize/2026-12-01.json
   date: '2026-12-01'
 # 标记出现之前会话代写定义的批次（批次文件名去掉 .json）：页面上这几批写的行标 drafted，读「上一轮以来改了什么」时单列为会话代写。
-# 用户 2026-12-15 定：派发（12-02）、大涨转下跌（12-12）两批标；new_step 的 pattern 定义那批（11-17）不标。
+# new_step 的 pattern 定义那批（11-17）不在这里：标记按整行标，那一行前半段是用户自己写的，标上会把它显示成会话起草。
 drafted_legacy:
 - pc-20261202T100841.960Z-323
 - upc-20261212T100331.947Z-23

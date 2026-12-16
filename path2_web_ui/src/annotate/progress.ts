@@ -2,7 +2,7 @@
  * 页头「下一步」一格(next)的纯函数:当前 pattern 的一轮现在第几步、该谁、还有几道题没答,以及悬停说明。
  * 不碰网络和界面;状态在 stores/progress.ts,界面在 components/TopBar.vue。
  *
- * 用户眼里一轮是四步(spec §1.2;步名照词表命名规则统一用动词,该谁由 you / skill 说;用户 2026-12-15 定):
+ * 用户眼里一轮是四步(spec §1.2;步名照词表命名规则统一用动词,该谁由 you / skill 说):
  *   1 look 看图(you)→ 2 ask 出题中(skill)→ 3 answer 答题(you)→ 4 revise 改版中(skill)→ 回到 1。
  * 第几步由后端 GET /progress 只读投影(后端 path2_web/annotation/round_step.py:会话记了开轮就进第 2 步,记了「出题完」
  * 进第 3 步、记了「答题完」进第 4 步,交还回到第 1 步);没有轮次目录、这个 pattern 没跑过、没选 pattern,都是第 1 步。

@@ -19,6 +19,32 @@
 读法 f-pc-72/1 #738854: 「我觉得应该添加正负性的判断……然后比较正负性」是用户提的一条规则，这一轮不译成条件
 读法 f-pc-74/1 #738854: 「我觉得应该添加正负性的判断……然后比较正负性」是用户提的一条规则，这一轮不译成条件
 读法 s-pc-105/1 #3d4235: 「应该是一个马尔柯夫过程」是理由，不译成条件；「稳定住了」读作这一处有稳定
+skill 判的 f-pc-112 2025-08-08: cleared
+skill 判的 f-pc-112 2025-08-19: cleared
+skill 判的 f-pc-113 2025-08-08: cleared
+skill 判的 f-pc-113 2025-08-12: cleared
+skill 判的 f-pc-113 2025-08-13: cleared
+skill 判的 f-pc-113 2025-08-15: cleared
+skill 判的 f-pc-113 2025-08-18: cleared
+skill 判的 f-pc-113 2025-08-19: cleared
+skill 判的 f-pc-113 2025-08-22: cleared
+skill 判的 f-upc-116 2023-01-13: upheld
+skill 判的 f-upc-116 2023-01-20: upheld
+skill 判的 f-upc-116 2023-01-23: upheld
+skill 判的 f-upc-116 2023-02-01: upheld
+skill 判的 f-upc-116 2023-02-02: upheld
+skill 判的 f-upc-117 2025-09-10: cleared
+skill 判的 f-upc-117 2025-09-11: cleared
+skill 判的 f-upc-117 2025-10-21: upheld
+skill 判的 f-upc-117 2025-10-22: upheld
+skill 判的 f-upc-118 2025-07-30: upheld
+skill 判的 f-upc-118 2025-08-08: upheld
+skill 判的 f-upc-118 2025-08-18: cleared
+skill 判的 f-upc-129 2023-03-02: cleared
+skill 判的 f-upc-130 2022-10-12: cleared
+skill 判的 f-upc-130 2022-11-18: upheld
+skill 判的 f-upc-130 2022-11-23: upheld
+skill 判的 f-upc-130 2022-11-30: upheld
 原因标签 f-pc-110: unhandled
 原因标签 f-pc-112: unhandled
 原因标签 f-pc-114: unhandled
@@ -31,6 +57,10 @@
 原因标签 f-upc-118: unhandled
 原因标签 f-upc-129: unhandled
 原因标签 f-upc-130: unhandled
+他说的 answer q-pc-6 = yes(对话里 2026-12-14T15:40:23Z)「A1 | 该买：阶跃冲过了前高就算数，收盘回到前高下面不要紧(推荐) | - | t=1221s」
+他说的 answer q-pc-7 = yes(对话里 2026-12-14T15:40:23Z)「A2 | 该买：这点回落还在新平台里，不算回吐比例太大 | - | t=1353s」
+他说的 answer q-pc-8 = yes(对话里 2026-12-14T15:40:23Z)「A5 | 该买 | - | t=1625s」
+他说的 answer q-pc-9 = yes(对话里 2026-12-14T15:40:23Z)「A6 | 该买 | - | t=1761s」
 他说的 cut GOVX step 2022-07-25 = 2022-07-25~2022-08-01(对话里 2026-12-12)「记成下一轮直接做」
 他说的 cut JZ step 2023-01-11 = ~2023-01-13(对话里 2026-12-14T15:40:23Z)「收在 01-13：最高价没再创新高、但收盘还在大涨的几根也算阶跃，「最高点」按收盘看」
 他说的 days f-pc-104 2025-12-10 = cleared(对话里 2026-12-14T15:40:23Z)「不带 | 还没有出现下跌，派发证据不足」
