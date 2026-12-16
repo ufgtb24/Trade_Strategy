@@ -52,7 +52,7 @@ export const LANE_PAD = 4             // 轨的上下内边距
 export const LANES_TOP = 4            // 第一条轨上方留白
 
 export const INK = '#111'             // 文字与框线一律黑
-export const CHIP_BG = '#f4f4f5'      // 用户写的内容(不在输入框里)的浅灰底,同 App.vue 的 --chip-bg
+export const CHIP_BG = '#e4e4e7'      // 用户写的内容(不在输入框里)的浅灰底,同 App.vue 的 --chip-bg(画布、悬停框里的都用它)
 export const LANE_LINE = '#e4e4e7'    // 轨之间的分隔线,同 --line-soft
 export const SELECTED_FILL = 'rgba(0,0,0,0.10)'   // 选中的框:填浅灰(填充只表示「选中」)
 export const SELECTED_SPAN_FILL = 'rgba(0,0,0,0.06)'   // 主图 K 线区上选中的框的范围:面积大,比轨里的浅一档,免得压住 K 线

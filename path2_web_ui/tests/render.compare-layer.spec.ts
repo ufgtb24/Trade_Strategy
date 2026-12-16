@@ -8,7 +8,7 @@
 // 第二段的 link tag、diff tag、chance_high 与档位小字(detected_only / qualified_only)仍一个都不许出现。
 import { describe, it, expect } from 'vitest'
 import {
-  ANNOTATION_UNDER_SERIES, COMPARE_BRACKET_ROW_H, DIM_OPACITY, INK, LANE_LINE, LANE_PAD, TITLE_BG, UNMAPPED_EDGE, VERMILION,
+  ANNOTATION_UNDER_SERIES, CHIP_BG, COMPARE_BRACKET_ROW_H, DIM_OPACITY, INK, LANE_LINE, LANE_PAD, TITLE_BG, UNMAPPED_EDGE, VERMILION,
   annotateLayer, bracketGeometry, buildAnnotateSubOption,
   bracketContentBottom, bracketPick, bracketRects, laneGeometry, packBrackets, type BracketItem, type CompareMarks,
 } from '../src/render/annotateLanes'
@@ -234,7 +234,7 @@ describe('合进的主视图副图', () => {
                                     [{ feature: '站上新平台' }, { tag: 'app_only', tagTip: bi('why app_only', '为什么 app_only') }])
     const t = g.filter(x => x.type === 'text').map(x => x.style)
     expect(t[0].text).toBe('{n|plateau}  {biz|站上新平台}')
-    expect(t[0].rich.biz.backgroundColor).toBe('#f4f4f5')
+    expect(t[0].rich.biz.backgroundColor).toBe(CHIP_BG)
     expect(t[0].rich.biz.fontFamily).toBeUndefined()
     expect(t[1].text).toBe('{n|step}  {tag|app_only}')
     expect(t[1].rich.tag.fontFamily).toMatch(/mono/i)

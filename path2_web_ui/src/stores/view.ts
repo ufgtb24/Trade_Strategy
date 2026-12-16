@@ -297,7 +297,7 @@ export const useViewStore = defineStore('view', () => {
    *  股票时留着现在这只);不在 scan 档就是现在这只。图头 compare / app 能不能点也按它判(stores/appLink.ts)。 */
   const frontTierSymbol = computed<string | null>(() =>
     !scanView.value || scanPicked.value || preScanSymbol.value === null ? symbol.value : preScanSymbol.value)
-  // 前三档打开时图停在哪段(左栏 rally / random 的行、顶栏 random 进来时给);null = 按默认缩放(整只股票)。
+  // 前三档打开时图停在哪段(左栏 rally / random 的行、左栏顶行 random 进来时给);null = 按默认缩放(整只股票)。
   // 每次换图都换一个新对象:同一只股票换一段也能触发重画
   const viewWindow = ref<ViewWindow | null>(null)
   const activePatternId = ref<string | null>(null)
@@ -771,7 +771,7 @@ export const useViewStore = defineStore('view', () => {
     preScanSymbol.value = null
     scanPicked.value = false
   }
-  /** 按代码打开(顶栏 symbol、random,pattern 页的样本卡,链接):不动扫描与 activePatternId。
+  /** 按代码打开(左栏顶行 symbol、random,pattern 页的样本卡,链接):不动扫描与 activePatternId。
    *  落点:在 compare 下换图留在 compare(决策票 01:换图不退出 compare),别的模式(含 scan 档)落在 annotate;
    *  链接跟完一律回到 annotate(stores/directLinks.ts)。
    *  win 给了就让图停在那段上,不给按默认缩放。代码是否存在由调用方先核过。 */

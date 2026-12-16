@@ -4,15 +4,18 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
+import { apiBase } from './ports'
 
 /**
- * 找图:左栏找图清单(annotate / compare / app 三档的左栏,三页 rally / random / charts)与顶栏 random。
+ * 找图:左栏找图清单(annotate / compare / app 三档的左栏,三页 rally / random / charts)与左栏顶行的 symbol、random。
  *
  * - 打开页面落在 rally 页;点 rally 的一行:图停在那段涨之前、同时看得见那段涨(图窗两端 = 清单给的
  *   view_start / view_end),最晚到 2025-12-31;换图不换档(这里是 annotate;compare 下留在 compare 由
  *   e2e/annotate-compare.spec.ts 验);PageDown 换到下一行;
- * - random:从 scan 档点顶栏 random 落在 annotate,图窗不超过默认 250 根、最晚到 2025-12-31;抽到的按先后进左栏
- *   random 页,点回去、PageUp / PageDown 挨个翻;
+ * - random:扫描块的左栏没有它;回标注块点 random 落在 annotate,图窗不超过默认 250 根、最晚到 2025-12-31;抽到的按先后
+ *   进左栏 random 页,点回去、PageUp / PageDown 挨个翻;
+ * - 左栏顶行:symbol、random 在页签上面单占一行,只在标注块、随左栏收起;状态(not_found,random 的 loading、empty)在顶行
+ *   下面再占一行,不盖任何页签:左栏拖到 questions 页签刚露全时照样点得中;改输入、抽完状态就消失;
  * - 看过什么一律不记、random 页不落盘:清单与缓存先备好,之后连点几行、翻页、几次 random,
  *   仓库的 git status --porcelain --ignored(含被忽略的文件,逐个列出)、临时后端的标注目录与输出目录、浏览器存储都不变;
  *   刷新后 random 页为空、
@@ -26,6 +29,7 @@ import { gotoScanTier } from './scanTier'
 
 const TRAIN_END = '2025-12-31'
 const RANDOM_BARS = 250
+const ABSENT = 'ZZZQ26'     // 副本里没有的代码,代表「2026 年才上市」的那一类
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 const backend = useBackend()
 
@@ -103,6 +107,42 @@ async function browserStorageSnapshot(page: Page): Promise<string> {
   }))
 }
 
+/** 左栏顶行的状态:在顶行下面、页签上面,和哪个页签都不上下交叠;每个页签中心点下面就是它自己(没被盖住)。 */
+async function expectStatusClear(page: Page, text: string) {
+  await expect(page.getByTestId('left-top-status')).toHaveText(text)
+  const r = await page.evaluate(() => {
+    const box = (el: Element) => { const b = el.getBoundingClientRect(); return { t: b.top, b: b.bottom } }
+    const tabs = [...document.querySelectorAll('[data-testid="finder-list"] [role="tab"]')]
+    return {
+      status: box(document.querySelector('[data-testid="left-top-status"] .status')!),
+      row: box(document.querySelector('[data-testid="left-top-row"] .row')!),
+      tabs: tabs.map(t => {
+        const b = t.getBoundingClientRect()
+        const hit = document.elementFromPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2)
+        return { t: b.top, own: !!hit && t.contains(hit) }
+      }),
+    }
+  })
+  expect(r.status.t).toBeGreaterThanOrEqual(r.row.b)
+  expect(r.tabs).toHaveLength(4)
+  for (const t of r.tabs) {
+    expect(r.status.b).toBeLessThanOrEqual(t.t)
+    expect(t.own).toBe(true)
+  }
+}
+
+/** 把左栏拖到露出 w(CSS 像素):按住栏边的中段横向拖。 */
+async function dragLeftTo(page: Page, w: number) {
+  const clip = (await page.getByTestId('left-clip').boundingBox())!
+  const b = (await page.getByTestId('left-edge').boundingBox())!
+  const x = b.x + b.width / 2, y = b.y + b.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + (w - clip.width) / 2, y, { steps: 5 })
+  await page.mouse.move(x + (w - clip.width), y, { steps: 5 })
+  await page.mouse.up()
+}
+
 /** 当前打开的图:股票与图窗。 */
 async function opened(page: Page): Promise<{ symbol: string | null; win: { start: string; end: string } | null }> {
   return page.evaluate(() => {
@@ -111,7 +151,7 @@ async function opened(page: Page): Promise<{ symbol: string | null; win: { start
   })
 }
 
-test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
+test.describe('找图 · 左栏 rally / random 与左栏顶行', () => {
   test.setTimeout(600_000)
   let rally: RallyItem[] = []
 
@@ -164,16 +204,22 @@ test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
     await expect(next).toHaveClass(/\bcurrent\b/)
   })
 
-  test('random:从 scan 档点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档', async ({ page, request }, testInfo) => {
+  test('random:扫描块里没有;回标注块点一下 → annotate,图窗不超过 250 根、止于 2025-12-31;抽到的按先后进左栏 random 页,点回去、翻页留在当前档', async ({ page, request }, testInfo) => {
     const pool: string[] = (await (await request.get(`${backend().base}/pool`)).json()).symbols
     await enterScanView(page)
+    await expect(page.getByTestId('random-button')).toBeHidden()
+    await expect(page.getByTestId('symbol-input')).toBeHidden()
+    await page.getByTestId('block-annotation').click()             // 回标注块:带着扫描里看的那只,已是 annotate
     await page.getByTestId('random-button').click()
+    await expect(page.getByTestId('random-row')).toHaveCount(1)       // 等抽完(抽到的这张记进 random 页)
     await expectAnnotate(page)
     const first = await opened(page)
     expect(pool).toContain(first.symbol)
     await expect(page.locator(`.symbol-title-bar [data-symbol="${first.symbol}"]`)).toBeVisible()
-    await expect.poll(async () => (await visibleRange(page)).n, { timeout: 30_000 }).toBeGreaterThan(0)
+    // 等图换成抽到的这段(回标注块时图上先是扫描里看的那只,整只股票)
+    await expect.poll(async () => (await visibleRange(page)).last, { timeout: 30_000 }).toBe(first.win!.end)
     const v = await visibleRange(page)
+    expect(v.n).toBeGreaterThan(0)
     expect(v.n).toBeLessThanOrEqual(RANDOM_BARS)
     expect(v.last <= TRAIN_END && v.lastBar <= TRAIN_END).toBe(true)
     await page.screenshot({ path: testInfo.outputPath('random-opened.png'), fullPage: true })
@@ -201,6 +247,90 @@ test.describe('找图 · 左栏 rally / random 与顶栏 random', () => {
     await page.keyboard.press('PageDown')
     await expect.poll(() => opened(page)).toEqual(second)
     await expectAnnotate(page, second.symbol!)
+  })
+
+  test('左栏顶行:输代码打开;not_found、random 的 loading、empty 单占顶行下面一行、不盖页签,左栏拖到 questions 页签刚露全时照样点得中;只在标注块、随左栏收起', async ({ page, request }, testInfo) => {
+    const symbols: string[] = await (await request.get(`${backend().base}/symbols`)).json()
+    expect(symbols).not.toContain(ABSENT)
+    const code = symbols[Math.floor(symbols.length / 3)]
+    await page.goto('/')
+    await expect(page.getByTestId('rally-row').first()).toBeVisible({ timeout: 300_000 })
+    const row = page.getByTestId('left-top-row')
+    const input = page.getByTestId('symbol-input')
+    const status = page.getByTestId('left-top-status')
+    await expect(status).toHaveCount(0)
+
+    // 顶行在页签上面,页头里没有 symbol、random
+    await expect(page.getByTestId('top-bar').getByTestId('symbol-input')).toHaveCount(0)
+    await expect(page.getByTestId('top-bar').getByTestId('random-button')).toHaveCount(0)
+    const rowBox = (await row.boundingBox())!
+    const tabsBox = (await page.getByTestId('finder-list').getByRole('tablist').boundingBox())!
+    expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(tabsBox.y)
+
+    // 输代码回车打开那只股票
+    await input.fill(code.toLowerCase())
+    await input.press('Enter')
+    await expectAnnotate(page, code)
+
+    // 输错:not_found 在顶行下面一行,不盖页签;图不动
+    await input.fill(ABSENT)
+    await input.press('Enter')
+    await expectStatusClear(page, 'not_found')
+    await expect(page.getByTestId('symbol-status')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('left-top-not-found.png'), clip: { x: 0, y: 0, width: 700, height: 220 } })
+    expect((await opened(page)).symbol).toBe(code)
+
+    // 左栏拖到 questions 页签刚露全(再窄就遮到它):状态照样不盖页签,questions 点得中
+    const q = page.getByTestId('finder-tab-questions')
+    const qBox = (await q.boundingBox())!
+    await dragLeftTo(page, Math.ceil(qBox.x + qBox.width) + 1)
+    expect((await page.getByTestId('left-clip').boundingBox())!.width).toBeLessThan(qBox.x + qBox.width + 3)
+    await expectStatusClear(page, 'not_found')
+    await q.click()
+    await expect(q).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByTestId('finder-page-questions')).toBeVisible()
+
+    // 改输入:状态消失
+    await input.fill(ABSENT.slice(0, 3))
+    await expect(status).toHaveCount(0)
+
+    // random 正在取:loading 同样在下面一行、不盖页签,按钮点不了;抽完就消失
+    let release!: () => void
+    const gate = new Promise<void>(r => { release = r })
+    const hold = (u: URL) => u.href.startsWith(`${apiBase}/random`)
+    await page.route(hold, async route => { await gate; await route.fallback() })
+    await page.getByTestId('random-button').click()
+    await expectStatusClear(page, 'loading')
+    await expect(page.getByTestId('random-button')).toBeDisabled()
+    await page.getByTestId('finder-tab-random').click()
+    await expect(page.getByTestId('finder-tab-random')).toHaveAttribute('aria-selected', 'true')
+    release()
+    await expect(status).toHaveCount(0)
+    await expect(page.getByTestId('random-button')).toBeEnabled()
+    await expect(page.getByTestId('random-row')).toHaveCount(1)
+    await page.unroute(hold)
+
+    // 股票池是空的:empty 同样在下面一行;下一次点 random(这次抽到了)消失
+    await page.route(hold, route => route.fulfill({ status: 404, body: 'empty pool' }))
+    await page.getByTestId('random-button').click()
+    await expectStatusClear(page, 'empty')
+    await page.unroute(hold)
+    await page.getByTestId('random-button').click()
+    await expect(status).toHaveCount(0)
+    await expect(page.getByTestId('random-row')).toHaveCount(2)
+
+    // 扫描块:左栏是扫描面板,没有 symbol、random;回标注块又在
+    await page.getByTestId('mode-scan').click()
+    await expect(row).toBeHidden()
+    await page.getByTestId('block-annotation').click()
+    await expect(row).toBeVisible()
+
+    // 左栏收起(Shift+L):随左栏收起;再打开又在
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Shift+L')
+    await expect(row).toBeHidden()
+    await page.keyboard.press('Shift+L')
+    await expect(row).toBeVisible()
   })
 
   test('看过什么一律不记、random 页不落盘:连点几行 rally、翻页、几次 random,文件与浏览器存储都不变;刷新后 random 页为空', async ({ page, request }) => {

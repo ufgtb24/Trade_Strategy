@@ -1,12 +1,14 @@
 // 图头 mode(ChartHeader):annotate / compare / app 三种看法,当前 pattern 没有 app(或还没打开股票)时 compare、app 变灰;
 // compare、现算的 app 下图头写 app 的名字,悬停列出 mapping 的每一行。
-// compare 下用页头的代码输入、random 换图留在 compare;从扫描块出发落在 annotate。
-// 页头(TopBar)与图头一起挂上,和页面上一样:代码输入、块页签、tip 在页头,mode、tool 在图头。
+// compare 下用左栏顶行的代码输入、random 换图留在 compare;从扫描块出发(样本卡、链接)按代码打开落在 annotate。
+// 页头(TopBar)、左栏顶行(SymbolRandomRow)与图头一起挂上,和页面上一样:块页签、tip 在页头,代码输入、random 在左栏顶行,
+// mode、tool 在图头。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import TopBar from '../../src/components/TopBar.vue'
 import ChartHeader from '../../src/components/ChartHeader.vue'
+import SymbolRandomRow from '../../src/components/SymbolRandomRow.vue'
 import { useViewStore } from '../../src/stores/view'
 import { useAnnotationStore } from '../../src/stores/annotation'
 import { useAppLinkStore } from '../../src/stores/appLink'
@@ -31,7 +33,8 @@ vi.mock('../../src/api', () => ({
   postAnnotationBatch: vi.fn(),
 }))
 
-const Heads = { components: { TopBar, ChartHeader }, template: '<div><TopBar /><ChartHeader /></div>' }
+const Heads = { components: { TopBar, SymbolRandomRow, ChartHeader },
+                template: '<div><TopBar /><SymbolRandomRow /><ChartHeader /></div>' }
 
 async function mountIt(pattern: string | null) {
   const w = mount(Heads)
@@ -86,7 +89,7 @@ describe('图头 · mode', () => {
     expect(w.find('[data-testid="linked-app"]').exists()).toBe(false)
   })
 
-  it('compare 下用代码输入、random 换图:留在 compare;扫描结果的 app 下用代码输入:落在 annotate', async () => {
+  it('compare 下用代码输入、random 换图:留在 compare;扫描结果的 app 下按代码打开(样本卡、链接):落在 annotate', async () => {
     const { w, view, links } = await mountIt('P')
     view.openSymbol('AAPL')
     links.setMode('compare')
@@ -98,10 +101,10 @@ describe('图头 · mode', () => {
     await w.get('[data-testid="random-button"]').trigger('click')
     await flushPromises()
     expect(view.mode).toBe('compare')
+    // 扫描块里左栏是扫描面板、没有代码输入;按代码打开只剩样本卡、链接这几条路
     view.selectSymbol('AAPL')
     await flushPromises()
-    await input.setValue('MSFT')
-    await input.trigger('keydown', { key: 'Enter' })
+    view.openSymbol('MSFT')
     expect([view.symbol, view.mode]).toEqual(['MSFT', 'annotate'])
   })
 

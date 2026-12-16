@@ -1,4 +1,4 @@
-// 顶栏 symbol 输入的解析:去空白、转大写、对股票列表核一遍
+// 左栏顶行 symbol 输入的解析:去空白、转大写、对股票列表核一遍
 import { describe, it, expect } from 'vitest'
 import { resolveSymbolInput } from '../src/annotate/symbolInput'
 

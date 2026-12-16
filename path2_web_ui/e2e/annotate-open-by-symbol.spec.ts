@@ -3,7 +3,7 @@ import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
 
 /**
- * 按代码打开:不经扫描,在顶栏 symbol 输入代码回车,打开训练段副本里的任一只股票,落在 annotate。
+ * 按代码打开:不经扫描,在左栏顶行 symbol 输入代码回车,打开训练段副本里的任一只股票,落在 annotate。
  *
  * - 图最晚画到 2025-12-31;
  * - 训练段副本里没有的代码(2026 年才上市的不在副本里)不在列表里,回车后报 not_found,当前的图不动;
@@ -95,7 +95,7 @@ test.describe('按代码打开 · annotate', () => {
     await expect(page.locator(`.symbol-title-bar [data-symbol="${code}"]`)).toBeVisible()
   })
 
-  test('现有扫描入口照旧能用:在 scan 档打开扫描;按代码打开切到 annotate;点 scan 回到扫描视图、从扫描列表选股', async ({ page, request }, testInfo) => {
+  test('现有扫描入口照旧能用:在 scan 档打开扫描;扫描块里没有代码输入,回标注块按代码打开在 annotate;点 scan 回到扫描视图、从扫描列表选股', async ({ page, request }, testInfo) => {
     test.setTimeout(300_000)
     await ensureScan(request)
 
@@ -113,7 +113,9 @@ test.describe('按代码打开 · annotate', () => {
     await expect(page.getByTestId('level-control')).toBeVisible()
     await expect.poll(() => subSeriesCount(page)).toBeGreaterThan(0)
 
-    // 按代码打开 → annotate:同一只股票也不画 app 的产物
+    // 扫描块的左栏是扫描面板,没有代码输入;回标注块按代码打开 → annotate:同一只股票也不画 app 的产物
+    await expect(page.getByTestId('symbol-input')).toBeHidden()
+    await page.getByTestId('block-annotation').click()
     await openSymbol(page, scanSym!)
     await expect(page.getByTestId('level-control')).toHaveCount(0)
     await expect(page.getByTestId('annotation-sidebar')).toBeVisible()

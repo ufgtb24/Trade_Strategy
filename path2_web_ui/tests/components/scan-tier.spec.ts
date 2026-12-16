@@ -198,7 +198,6 @@ describe('块页签 annotation / scan 与图头 mode', () => {
       await flushPromises()
       expect(area.get('[data-testid="no-scan"]').text()).toBe('no_scan')
       expect(view.symbol).toBeNull()
-      expect((top.get('[data-testid="symbol-input"]').element as HTMLInputElement).value).toBe('')
       await annotationTab(top).trigger('click')
       await flushPromises()
       expect([view.mode, view.symbol]).toEqual(['compare', 'TSLA'])
