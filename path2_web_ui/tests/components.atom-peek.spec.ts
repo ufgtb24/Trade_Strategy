@@ -1,7 +1,7 @@
 // 对照窗(components/AtomPeek.vue,状态 stores/atomPeek.ts;规格 `.scratch/feature-unification/spec.md` 第 8 节):
 // - 打开:给一处引用的字或特征名,认到特征(写着旧名的照名字历史认到现在那个);按次序记下各处,from 给了先翻到别处;
-//   页头一行写特征名、第几处 / 共几处、股票、日期,种类、样本正负、别的 pattern、当前 pattern 的 feedback 的状态收在
-//   股票与日期的悬停里;原话只列引用了这个特征的那几行(自动匹配的行也算),不列行首;countOf 按特征数处数;
+//   页头一行写特征名、第几处 / 共几处、股票、日期,种类(题带出的作答写 asked 与答了 yes 还是 no)、样本正负、别的
+//   pattern、当前 pattern 里他的反馈(自己挑的与答 no 的作答)的状态收在股票与日期的悬停里;原话只列引用了这个特征的那几行(自动匹配的行也算),不列行首;countOf 按特征数处数;
 // - 翻:‹ › 与窗取得焦点时的 ← / →,到头绕回;别的键挡在窗里;
 // - K 线按股票只取一次(换回同一只不再取);读不到时写 bars load_failed、悬停写原因;那条记录删了写 deleted;
 // - Esc:没有面板接时(焦点不在打字的地方)由窗接下关掉,不往下传;焦点在输入框里不接;作答面板的 Esc 逐层退里它排在
@@ -12,6 +12,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import { setActivePinia, createPinia } from 'pinia'
 import type { AnnRead } from '../src/annotate/model'
+import { tipLang } from '../src/i18n/tipText'
 
 const fake = vi.hoisted(() => ({ read: null as any, ohlcCalls: [] as string[], failing: new Set<string>() }))
 
@@ -130,6 +131,62 @@ describe('打开与页头', () => {
     expect(get('peek').attributes('data-id')).toBe('f-pc-2')            // 绕回到最后一处
     expect(get('peek-meta').attributes()).toMatchObject({ 'data-pattern': 'q', 'data-status': '' })
     expect(get('peek-meta').attributes('title')).toContain('pattern q')
+  })
+})
+
+describe('种类:题带出的作答写 asked', () => {
+  afterEach(() => { tipLang.value = 'en' })
+
+  it('asked 悬停写来自答题(按答案分 yes / no,中英两版);答 no 的照写状态,答 yes 的不写;自己挑的、盲看标记、样本照旧', async () => {
+    const { peek, fb } = await setup(r => {
+      const base = { app_id: 'app1', app_ver: 'v1', target: 'point', pattern: 'p' }
+      r.state.features = [{ id: 'w-1', name: X }]                         // 自动匹配要有这个特征
+      ;(r.state.charts as any[]).push({ symbol: 'CCC', boxes: [], samples: [], feedback: [
+        { ...base, id: 'f-pc-4', start: '2025-01-21', end: '2025-01-21', source: 'asked', answer: 'neg', question: 'q-1',
+          note: X, lines: [{ body: [{ atom: X }] }] },
+        { ...base, id: 'f-pc-5', start: '2025-01-22', end: '2025-01-22', source: 'asked', answer: 'pos', question: 'q-2',
+          note: `还在${X}` },                                               // 答「是」附的一句,自动匹配
+        { ...base, id: 'f-pc-6', start: '2025-01-23', end: '2025-01-23', source: 'random', answer: 'neg', note: X,
+          lines: [{ body: [{ atom: X }] }] },                              // 盲看标记
+      ] })
+    })
+    fb.statusById = { 'f-pc-1': { status: 'matched' }, 'f-pc-4': { status: 'unmatched' } } as any
+    peek.open(X)
+    await flushPromises()
+    expect(peek.ids).toEqual(['f-pc-1', 's-pc-1', 'f-pc-3', 'f-pc-4', 'f-pc-5', 'f-pc-6', 'f-pc-2'])
+    // 每一处:种类、答案、状态;悬停的种类那一句(en、zh)
+    const want: Record<string, [string, string, string, string, string]> = {
+      'f-pc-1': ['feedback', '', 'matched', 'feedback: picked by you', 'feedback：你自己挑的'],
+      's-pc-1': ['sample', '', '', 'sample: one of your samples', 'sample：你放的 sample'],
+      'f-pc-4': ['asked', 'neg', 'unmatched', 'asked: this one came from a question you answered no to in the questions page',
+                 'asked：来自答题——你在 questions 页答了 no 的那道题'],
+      'f-pc-5': ['asked', 'pos', '', 'asked: this one came from a question you answered yes to in the questions page',
+                 'asked：来自答题——你在 questions 页答了 yes 的那道题'],
+      'f-pc-6': ['blind', '', '', 'blind: a blind mark (it cannot be changed once made)', 'blind：盲看标记（创建后不能改）'],
+    }
+    const others = ['picked by you', '你自己挑的', 'answered', '来自答题', 'one of your samples', '你放的 sample', 'a blind mark',
+                    '盲看标记（']
+    for (const id of peek.ids) {
+      if (!(id in want)) { peek.step(1); await flushPromises(); continue }
+      expect(get('peek').attributes('data-id')).toBe(id)
+      const [kind, answer, status, en, zh] = want[id]
+      const meta = get('peek-meta')
+      expect(meta.attributes(), id).toMatchObject({ 'data-kind': kind, 'data-answer': answer, 'data-status': status })
+      expect(meta.attributes('title'), id).toContain(en)
+      if (status) expect(meta.attributes('title'), id).toContain(`status ${status}`)
+      else expect(meta.attributes('title'), id).not.toContain('status ')
+      for (const o of others.filter(o => !en.includes(o) && !zh.includes(o))) expect(meta.attributes('title'), id).not.toContain(o)
+      tipLang.value = 'zh'
+      await nextTick()
+      expect(get('peek-meta').attributes('title'), id).toContain(zh)
+      for (const o of others.filter(o => !en.includes(o) && !zh.includes(o))) {
+        expect(get('peek-meta').attributes('title'), id).not.toContain(o)
+      }
+      tipLang.value = 'en'
+      if (id === 'f-pc-5') expect(texts('peek-body-auto_matched')).toEqual([X])
+      peek.step(1)
+      await flushPromises()
+    }
   })
 })
 
