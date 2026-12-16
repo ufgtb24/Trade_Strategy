@@ -1,0 +1,6 @@
+scenario_all same except history times
+  file _tool_bugs/pc-20261214T031605.678Z.bug only history time differs
+scenario_running same
+scenario_only_open same
+scenario_empty same
+ALL SAME (history times aside)

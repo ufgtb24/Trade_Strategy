@@ -428,17 +428,17 @@ def test_progress_route_projects_steps(tmp_path, rounds):
     adir.mkdir()
     cfg = {**data_cfg(tmp_path), "annotation_dir": str(adir), "machine": "pc", "rounds_dir": str(rounds)}
     client = TestClient(create_app(config_override=cfg, outputs_root=str(tmp_path / "outputs")))
-    assert client.get("/progress").json() == {"patterns": {}}
+    assert client.get("/progress").json()["patterns"] == {}
     R = _round(rounds, "2026-12-14-1")
     S.record(R, S.ASKED, machine="pc")
     S.mark_opened(rounds, "q", machine="pc")
     before = sorted(p.name for p in (rounds / P).iterdir())
     body = client.get("/progress").json()
-    assert body == {"patterns": {
+    assert body["patterns"] == {
         P: {"step": 3, "round": "2026-12-14-1", "last": "asked", "waiting": None, "ordinal": 1,
             "numbers_round": "2026-12-14-1", "numbers_ordinal": 1, "changed": None, "problems": [], "problems_bi": []},
         "q": {"step": 2, "round": None, "last": None, "waiting": None, "ordinal": 1, "numbers_round": None,
-              "numbers_ordinal": None, "changed": None, "problems": [], "problems_bi": []}}}
+              "numbers_ordinal": None, "changed": None, "problems": [], "problems_bi": []}}
     S.mark_waiting(rounds, "q", "pc-20261214T102031.000Z", machine="pc")
     assert client.get("/progress").json()["patterns"]["q"]["waiting"] == "pc-20261214T102031.000Z"
     S.steps_path(R).write_text("marks: [", encoding="utf-8")
