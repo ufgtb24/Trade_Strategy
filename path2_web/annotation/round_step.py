@@ -25,10 +25,10 @@ GET /progress(页头那一格)都读这里。
 (.handback.md)与旧流程的改版报告(.report.md,只看在不在、不读内容:旧流程走完的一轮只有它)都没有。
 开轮记号不算开着的轮:记了开轮之后、定格之前还要合工具修改(只在没有开着的轮时合)、定格(拦还有没走完的一轮)。
 
-磁盘上的两种记录(只经会话侧命令写,后端只读投影给页面)
-------------------------------------------------------
+磁盘上的记录(只经会话侧命令写,后端只读投影给页面)
+--------------------------------------------------
 轮次目录随 Syncthing 在两台机器间同步、不进 git,两台都看得到;一轮只由跑它的那个会话写,不会两台同时写同一份。
-两种都不用 .json 结尾(那一层的 `*.json` 是 round 文件,读各轮的代码按它扫,还没更新代码的那台机器会把别的 .json 当成
+这几份都不用 .json 结尾(那一层的 `*.json` 是 round 文件,读各轮的代码按它扫,还没更新代码的那台机器会把别的 .json 当成
 读不出的 round 文件停下),也不放进日期打头的子目录(重放 scripts/replay.py 把子目录里日期不晚于那一轮的文件拷进那一轮
 自己的副本,定格之前就会看到它)。整份先写临时文件再改名,不会读到写了一半的。
 - 开轮记号:`<轮次目录>/<pattern>/opened.yaml`,{schema, pattern, at, machine}。他在会话里说开轮、开头判断给出新开之后
@@ -48,24 +48,37 @@ GET /progress(页头那一格)都读这里。
   revised。重放只随前几轮的文件一起拷它。
   只往前记:已经记到的那一个再记一次什么也不做(续跑重做这一步不出错);往回记拒;可以跳过(他没等摆完就说「先改吧」
   时直接记 answered)。
+- 改了几处:放在 round 文件旁 `<轮次目录>/<pattern>/<R 去掉 .json>.changed.yaml`,
+  {schema, pattern, round, changed, at, machine};changed 是这一轮交还那几句里的「改了几处」(version_diff.py ①:
+  他的反馈这一版状态变了的几条),交还前的检查全过、存交还那几句之前由它存(path2_web/annotation/backlog.py 的
+  check),页头的流程面板读(numbers)。页面不另算这个数:另算一个就可能和交还时说给他的对不上。比不出上一版的
+  (定格时还没有 app)、提前结束的、这份代码之前交还的、旧流程的轮都没有它,读成 None。重放拷一轮时随交还记录一起拷
+  (scripts/replay.py)。
 at 是记的时刻(UTC,到秒),machine 是记的机器。
+
+第几轮(numbers,页头流程导航的 round N 与流程面板的数):round 文件照 round_paths 认、从 1 数,旧流程走完的也算。
+有开着的轮是它排第几、面板说的也是它;没有开着的轮(第 1 步,或第 2 步还没定格)是 round 文件个数 + 1,面板说
+最后一个 round 文件那一轮;一个 round 文件都没有时面板没有可说的。
 
 给读的人的取法
 - open_rounds(rounds_dir, pattern=None):开着的轮的 round 文件,按 pattern、先后排;
 - closing(round_path):这一轮交还了没有(交还记录或旧流程的报告的路径,没有为 None);
 - status(rounds_dir, pattern):这个 pattern 现在第几步(Status);status_of(round_path):开着的某一轮第几步;
   statuses(rounds_dir):轮次目录里每个 pattern 的;
+- numbers(rounds_dir, pattern):第几轮、面板里的数说的是哪一轮、那一轮改了几处(Numbers);changed_of(round_path):
+  一轮交还时存下的改了几处(没有为 None);
 - marks_of(round_path):一轮记过的记号;opened(rounds_dir, pattern):开轮记号(没有为 None);pending_opened:还作数的开轮
   记号;waiting / pending_waiting:等回话记号、还作数的等回话记号;words_of(status):给会话看的步名与该谁;
 - mark_opened / clear_opened / record:记开轮、去掉开轮记号、记一轮的记号(只给会话侧命令与定格、提前结束用);
-  mark_waiting / clear_waiting:记、去掉等回话记号(只给 tool_fixes 的 brief / apply 与会话侧命令用)。
+  mark_waiting / clear_waiting:记、去掉等回话记号(只给 tool_fixes 的 brief / apply 与会话侧命令用);
+  save_changed:存一轮的改了几处(只给交还前的检查用)。
 """
 from __future__ import annotations
 
 import datetime as dt
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Mapping, Optional
 
@@ -80,6 +93,7 @@ OPENED_FILE = "opened.yaml"
 WAITING_FILE = "waiting.yaml"       # 等回话记号:开轮后在等他对待合的工具修改回话
 HANDBACK_SUFFIX = ".handback.md"    # 交还那几句(交还前的检查全过时存,path2_web/annotation/backlog.py;提前结束也存)
 REPORT_SUFFIX = ".report.md"        # 旧流程走完的改版报告(只看在不在)
+CHANGED_SUFFIX = ".changed.yaml"    # 交还时存下的改了几处(模块说明「改了几处」)
 ASKED, ANSWERED, REVISED = "asked", "answered", "revised"
 MARKS = (ASKED, ANSWERED, REVISED)  # 一轮里记的先后
 STEP_OF = {None: 2, ASKED: 3, ANSWERED: 4, REVISED: 4}   # 开着的轮里最后记的那一个 → 四步里的第几步
@@ -90,6 +104,7 @@ ROUND_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
 _HEAD = "# 只经 annotation-round 的 round_step.py 写(path2_web/annotation/round_step.py)\n"
 _WAITING_HEAD = ("# 只经 annotation-round 的 tool_fixes.py brief 写;apply、round_step.py replied 与去掉开轮记号时去掉"
                  "(path2_web/annotation/round_step.py)\n")
+_CHANGED_HEAD = "# 只经 annotation-round 的交还前的检查(check.py handback)写(path2_web/annotation/round_step.py)\n"
 
 
 class Refused(Exception):
@@ -123,10 +138,37 @@ class Status:
             out.append(bi(f"more than one round is open ({', '.join(self.several)}); the last one is shown",
                           f"不止一轮开着（{'、'.join(self.several)}），按最后一轮算"))
         if self.unreadable:
-            f, why = self.unreadable
-            out.append(bi(f"the record {f} cannot be read ({why}); counted as nothing recorded",
-                          f"记录 {f} 读不出（{why}），按没记过算"))
+            out.append(_unreadable_bi(*self.unreadable))
         return out
+
+    # check: verdict
+    @property
+    def problems(self) -> list[str]:
+        return [p["zh"] for p in self.problems_bi]
+
+
+def _unreadable_bi(f: str, why: str) -> dict:
+    """读不出的一份记录的那句问题(两版;Status 与 Numbers 共用一处文字)。"""
+    return bi(f"the record {f} cannot be read ({why}); counted as nothing recorded", f"记录 {f} 读不出（{why}），按没记过算")
+
+
+@dataclass(frozen=True)
+class Numbers:
+    """一个 pattern 是第几轮、页头流程面板里的数说的是哪一轮(模块说明「第几轮」)。ordinal:导航上的第几轮(从 1 数);
+    round:面板里的数说的那一轮(round 文件名去掉 .json;有开着的轮就是它,没有就是最后一个 round 文件,一个都没有为
+    None);round_ordinal:它是第几轮(round 为 None 时为 None);changed:它交还时存下的改了几处(还开着、旧流程的轮、
+    没存的为 None;0 是存了、一处也没改);unreadable:读不出的改了几处记录 (文件名, 原因),这时 changed 为 None。"""
+    ordinal: int
+    round: Optional[str] = None
+    round_ordinal: Optional[int] = None
+    changed: Optional[int] = None
+    unreadable: Optional[tuple[str, str]] = None
+
+    # check: verdict
+    @property
+    def problems_bi(self) -> list[dict]:
+        """要让人看见的问题(同 Status.problems_bi)。"""
+        return [_unreadable_bi(*self.unreadable)] if self.unreadable else []
 
     # check: verdict
     @property
@@ -317,6 +359,55 @@ def statuses(rounds_dir: Path) -> dict[str, Status]:
     return {d.name: status(rounds_dir, d.name) for d in _pattern_dirs(rounds_dir, None)}
 
 
+def changed_path(round_path) -> Path:
+    """一轮的改了几处记录(round 文件旁的 <R 去掉 .json>.changed.yaml)。"""
+    R = Path(round_path)
+    return R.with_name(R.stem + CHANGED_SUFFIX)
+
+
+def _count(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool) and v >= 0
+
+
+def changed_of(round_path) -> Optional[int]:
+    """一轮交还时存下的改了几处;没有这份记录为 None。读不出、形状不对 → ValueError(一句原因)。不看它交还了没有。"""
+    R = Path(round_path)
+
+    def shape(doc) -> Optional[str]:
+        if doc["pattern"] != R.parent.name or doc["round"] != R.stem:
+            return "里面写的 pattern 或 round 与所在位置对不上"
+        if not _count(doc["changed"]):
+            return f"changed 不是不小于 0 的整数：{doc['changed']!r}"
+        if not isinstance(doc["at"], str) or not isinstance(doc["machine"], str):
+            return "at、machine 不是字符串"
+        return None
+
+    doc = _load(changed_path(R), {"schema", "pattern", "round", "changed", "at", "machine"}, shape)
+    return None if doc is None else doc["changed"]
+
+
+def numbers(rounds_dir: Path, pattern: str) -> Numbers:
+    """这个 pattern 是第几轮、面板里的数说的是哪一轮、那一轮改了几处(模块说明「第几轮」「改了几处」)。开着的轮照
+    open_rounds 认(同 status:不止一轮开着时按最后一轮)。改了几处只在那一轮由交还记录走完时读:还开着的轮没有;
+    旧流程的轮(走完的是改版报告)没有;记录读不出时为 None、带上原因。"""
+    files = round_paths(rounds_dir, pattern)
+    stems = [f.stem for f in files]
+    still = open_rounds(rounds_dir, pattern)
+    if still:
+        k = stems.index(still[-1].stem) + 1
+        return Numbers(ordinal=k, round=still[-1].stem, round_ordinal=k)
+    if not files:
+        return Numbers(ordinal=1)
+    R = files[-1]
+    n = Numbers(ordinal=len(files) + 1, round=R.stem, round_ordinal=len(files))
+    if closing(R).name != R.stem + HANDBACK_SUFFIX:
+        return n
+    try:
+        return replace(n, changed=changed_of(R))
+    except ValueError as e:
+        return replace(n, unreadable=(changed_path(R).name, str(e)))
+
+
 # ---------------------------------------------------------------- 写
 
 def _now(now: Optional[dt.datetime]) -> str:
@@ -384,6 +475,20 @@ def clear_waiting(pattern_dir: Path) -> bool:
     """去掉 pattern_dir(<轮次目录>/<pattern>)里的等回话记号:他回话后 apply 时、不跑 apply 就往下走时(命令 replied)、
     clear_opened 时调。返回去掉了没有(本来就没有为 False)。"""
     return _remove(Path(pattern_dir) / WAITING_FILE)
+
+
+def save_changed(round_path, changed: int, *, machine: str, now: Optional[dt.datetime] = None) -> dict:
+    """存一轮的改了几处(交还前的检查全过、存交还那几句之前调,path2_web/annotation/backlog.py 的 check):返回写下的
+    记录。已有的换成这一份(上一次存了它、交还那几句却没存下时,重跑照新算的存)。changed 不是不小于 0 的整数、
+    机器名不合格 → ValueError。"""
+    _check_machine(machine)
+    if not _count(changed):
+        raise ValueError(f"改了几处不是不小于 0 的整数:{changed!r}")
+    R = Path(round_path)
+    doc = {"schema": SCHEMA, "pattern": R.parent.name, "round": R.stem, "changed": changed, "at": _now(now),
+           "machine": machine}
+    _write(changed_path(R), doc, _CHANGED_HEAD)
+    return doc
 
 
 def _remove(p: Path) -> bool:

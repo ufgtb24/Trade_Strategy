@@ -914,10 +914,21 @@ def build_router(*, registry, config_path, get_config, set_config,
         waiting 是会话记下的、在等他回话的那份工具修改说明的编号(记了开轮、还没定格时才有,页面这时第 2 步写该他),
         不在等为 null;problems 是读不出的
         记录、不止一轮开着,problems_bi 是同一条的悬停两版(文字在 round_step 一处)。只列轮次目录里有目录的 pattern,
-        不在里面的是第 1 步。轮次目录取配置的 rounds_dir,不存在就一个也没有。"""
-        return {"patterns": {name: {"step": st.step, "round": st.round, "last": st.last, "waiting": st.waiting,
-                                    "problems": st.problems, "problems_bi": st.problems_bi}
-                             for name, st in annotation_round_step.statuses(rounds_dir(get_config())).items()}}
+        不在里面的是第 1 步。轮次目录取配置的 rounds_dir,不存在就一个也没有。
+        每个 pattern 另有页头流程导航与流程面板的几个数(round_step.numbers,认法见它的模块说明「第几轮」):ordinal
+        是导航上的第几轮(从 1 数,旧流程走完的轮也算;有开着的轮是它排第几,没有是 round 文件个数 + 1);numbers_round
+        是面板里的数说的那一轮(有开着的轮就是它,没有是最后一个 round 文件,一个都没有为 null),numbers_ordinal 是它
+        第几轮;changed 是那一轮交还时存下的改了几处(交还那几句里说的那个数,会话侧存、这里只读;还没交还、旧流程的轮、
+        没存的为 null)。改了几处的记录读不出时同样进 problems。"""
+        rd = rounds_dir(get_config())
+        out = {}
+        for name, st in annotation_round_step.statuses(rd).items():
+            n = annotation_round_step.numbers(rd, name)
+            out[name] = {"step": st.step, "round": st.round, "last": st.last, "waiting": st.waiting,
+                         "ordinal": n.ordinal, "numbers_round": n.round, "numbers_ordinal": n.round_ordinal,
+                         "changed": n.changed,
+                         "problems": st.problems + n.problems, "problems_bi": st.problems_bi + n.problems_bi}
+        return {"patterns": out}
 
     # ---- 反馈状态、自上次以来的变化(spec 6.13「状态判法」、6.14 第 2 条)----
     # 两个都是只读路由:状态接口跑 app(行情只经 app_run.load_bars,截到训练段末日),变化接口不读行情。
