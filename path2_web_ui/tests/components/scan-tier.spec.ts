@@ -15,6 +15,7 @@ import { useAnnotationStore } from '../../src/stores/annotation'
 import { useAppLinkStore } from '../../src/stores/appLink'
 import type { MultiScanResultFile } from '../../src/types'
 import { scanOf } from '../fixtures'
+import { tipLang } from '../../src/i18n/tipText'
 
 vi.mock('../../src/api', () => ({
   getSymbols: vi.fn(() => Promise.resolve(['AAPL', 'MSFT', 'NVDA', 'TSLA'])),
@@ -87,10 +88,19 @@ describe('块页签 annotation / scan 与图头 mode', () => {
       expect(annotationTab(top).classes()).not.toContain('on')
       expect(top.find('[data-testid="pattern-group"]').exists()).toBe(false)
       expect(top.find('[data-testid="next-group"]').exists()).toBe(false)
-      expect(top.get('select[data-role="active-pattern"]').exists()).toBe(true)
+      expect(top.find('select[data-role="active-pattern"]').exists()).toBe(true)
       expect(area.find('[data-testid="mode-group"]').exists()).toBe(false)
       const tools = area.get('[data-testid="tool-group"]').findAll('button').map(e => e.attributes('data-testid'))
       expect(tools).toEqual(['tool-brush'])
+      // brush 的悬停写明它和 box 们不同:点亮后一直亮着,再点或 Shift+, 才熄(两版)
+      const brushTip = () => area.get('[data-testid="tool-brush"]').attributes('title')
+      expect(brushTip()).toContain('it stays on')
+      expect(brushTip()).toContain('Shift+,')
+      tipLang.value = 'zh'
+      await flushPromises()
+      expect(brushTip()).toContain('会一直亮着')
+      tipLang.value = 'en'
+      await flushPromises()
       expect(area.find('select[data-role="active-pattern"]').exists()).toBe(false)   // 深色条里不再有
       await annotationTab(top).trigger('click')
       await flushPromises()

@@ -76,7 +76,7 @@
  *   直到再点、Shift+, 或换股票才熄(stores/brush.ts);
  * - compare、app 下:当前 pattern 的 app 名与它的运行状态(loading / load_failed);
  * - ref:参照层,目前只有 peaks(stores/refLayers.ts)。只在 annotate / compare 下可用,别的看法下变灰;默认关,换股票自动关。
- * 点 mode、tool 的按钮不算作答面板的「面板里」,面板照旧关(同在页头时)。
+ * 点 mode、tool 的按钮不算作答面板的「面板里」,面板关(换上下文)。
  */
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
@@ -98,8 +98,8 @@ const TOOL_POINT_TIP = bi('on: click a bar to place a sample there (current patt
                           '点亮后：点一根 K 线在那里放一个 sample（当前 pattern，pos）；用一次就熄灭。Esc 熄灭')
 const TOOL_FEEDBACK_TIP = bi("on: drag across the chart to give feedback on the app's buy points in that range, or drag an edge of the selected feedback's band to change its range; off after one use. Shift+F toggles, Esc turns off",
                              '点亮后：在图上拖过一段，对这段里 app 的 buy point 给 feedback，或拖选中那条 feedback 的竖带的边来改它的范围；用一次就熄灭。Shift+F 点亮 / 熄灭，Esc 熄灭')
-const TOOL_BRUSH_TIP = bi('on: drag across the 主图 to list the attempts that failed at a 闸 in that period. Unlike box, point and feedback, it stays on: off only when clicked again, on Shift+, or when the symbol changes',
-                          '点亮后：在主图上拖过一段，列出这段里在闸上失败的 attempt。它和 box、point、feedback 不同，会一直亮着：再点、Shift+, 或换股票才熄')
+const TOOL_BRUSH_TIP = bi('on: drag across the 主图 to list the attempts that failed at a 闸 in that period. Unlike box, point and feedback, which turn off after one use, it stays on: click again or press Shift+, to turn it off (changing the symbol and Esc also turn it off)',
+                          '点亮后：在主图上拖过一段，列出这段里在闸上失败的 attempt。它和 box、point、feedback 不同（那几个用一次就熄灭），会一直亮着：再点或按 Shift+, 熄灭（换股票、Esc 也会熄）')
 const REF_KEY_TIP = bi('reference layers computed by the system; off by default, off again when the symbol changes',
                        '系统算出的参照层；默认关，换股票后自动关上')
 const PEAKS_TIP = bi('pk found by bo detection, as horizontal lines up to the bar that first breaks them',
@@ -150,7 +150,8 @@ function modeTitle(m: 'compare' | 'app'): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线;一行的高度定死(各看法放的按钮不一样,换看法时 K 线不跳) */
+/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。高度不随看法变:各看法放的按钮不一样,min-height 取最高的那样,
+   换看法时 K 线不跳 */
 .chart-header {
   display: flex; align-items: center; gap: 4px 14px; flex: none; min-width: 0; min-height: 27px;
   padding: 3px 8px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);

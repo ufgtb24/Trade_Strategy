@@ -1,6 +1,6 @@
 <template>
   <header class="top-bar" data-testid="top-bar">
-    <!-- 块页签:换整页(左栏、页头中段、图头、右栏一起换)。scan 页签沿用原来 mode 第四档的 testid -->
+    <!-- 块页签:换整页(左栏、页头中段、图头、右栏一起换)。scan 页签的 testid 是 mode-scan(页面测试认它) -->
     <nav class="blocks" data-testid="block-tabs">
       <button type="button" :class="['btab', { on: !scanView }]" data-testid="block-annotation"
               :aria-pressed="!scanView" :title="tipText(ANNOTATION_TAB_TIP)"
@@ -128,8 +128,8 @@ const NOT_FOUND_TIP = bi('this symbol is not in the training snapshot (stocks li
 const RANDOM_TIP = bi('a random chart window from the stock pool × 训练段', '从股票池 × 训练段随机给一段图')
 const NEXT_FAILED_TIP = bi('could not fetch which step the round is at; it is fetched again when the window gets focus',
                            '没取到这一轮走到哪一步；窗口重新拿到焦点时再取')
-const ANNOTATION_TAB_TIP = bi('annotation: your boxes and samples, compared with the app of the current pattern (mode annotate / compare / app); back from 扫描 to the mode you left',
-                              '标注：你的框和样本，和当前 pattern 的 app 对照（mode annotate / compare / app）；从扫描回来时回到离开时的那种 mode')
+const ANNOTATION_TAB_TIP = bi('annotation: your boxes and samples, compared with the app of the current pattern (mode annotate / compare / app); coming back from 扫描 returns to the mode you left',
+                              'annotation：你的框和 sample，和当前 pattern 的 app 对照（mode annotate / compare / app）；从扫描回来时回到离开时的那种 mode')
 const ACTIVE_TIP = bi('active pattern: the app whose 扫描 results the chart draws', 'active pattern：图上画哪个 app 的扫描结果')
 
 const view = useViewStore()
@@ -194,7 +194,8 @@ async function onRandom() {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。一行的高度定死(两块里放的东西不一样高,换块时 K 线不跳) */
+/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。排成一行时高度不随块变:两块里放的东西不一样高,min-height
+   取两块里最高的那样,换块时 K 线不跳(窄到折行时的压法与行数另管) */
 .top-bar {
   display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-height: 31px;
   padding: 4px 10px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);

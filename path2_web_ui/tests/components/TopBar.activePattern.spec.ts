@@ -1,4 +1,4 @@
-// 页头扫描块的 active pattern 下拉(从深色副图控件条挪来):扫描文件里每个 app 一项,改选即换 active pattern;
+// 页头扫描块的 active pattern 下拉:扫描文件里每个 app 一项,改选即换 active pattern;
 // 标注块里没有它
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { setActivePinia, createPinia } from 'pinia'

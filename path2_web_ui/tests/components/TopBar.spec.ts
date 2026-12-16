@@ -1,6 +1,6 @@
 // 顶栏 symbol:回车打开(落在 annotate);列表里没有 → not_found,不动当前的图。
 // random:随机给一段图,落在 annotate,抽到的记进左栏 random 页;顶栏没有 rally 按钮(大涨段清单在左栏)
-// ref:参照层 peaks 的复选框(暂放在图头 ChartHeader 最右),默认关,只在 annotate / compare 下可用,换股票自动关。
+// ref:参照层 peaks 的复选框(在图头 ChartHeader 最右),默认关,只在 annotate / compare 下可用,换股票自动关。
 // 页头与图头一起挂上,和页面上一样
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'

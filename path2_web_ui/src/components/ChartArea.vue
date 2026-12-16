@@ -2,8 +2,8 @@
   <div class="chart-area" :class="{ 'no-sidebar': !annotating && !showSidebar, annotating }">
     <!-- 第 1 行:深色副图控件条(显示档位 + 副图缩放 + 三个面板开关)+ 休眠草稿 banner,banner 挂在开关那行下方。
          扫描的 active pattern 下拉与参数 chip 在页头扫描块(TopBar.vue)。 -->
-    <!-- annotate 不显示 app 相关的控件;compare 的副图就是 app / scan 档那张,档位按钮、拓扑面板共用同一份状态
-         (诊断侧栏只在 app、scan 档:compare 右栏是标注侧栏) -->
+    <!-- annotate 不显示 app 相关的控件;compare 的副图就是 app 看法、扫描块那张,档位按钮、拓扑面板共用同一份状态
+         (诊断侧栏只在 app 看法与扫描块:compare 右栏是标注侧栏) -->
     <div v-if="mode !== 'annotate'" class="header-row">
       <div class="level-bar" data-testid="level-control">
         <button
@@ -14,7 +14,7 @@
           @click="view.setLevel(opt.value)"
         >{{ opt.label }}</button>
         <span class="spacer" />
-        <!-- 副图竖直缩放(KlineChart 传送过来):放在顶栏,不盖副图里的东西 -->
+        <!-- 副图竖直缩放(KlineChart 传送过来):放在这条控件条里,不盖副图里的东西 -->
         <span id="band-zoom-slot" class="band-zoom-slot" />
         <button
           v-for="t in panelToggles"
@@ -25,7 +25,7 @@
           @click="panels.toggle(t.key)"
         >{{ t.label }}</button>
       </div>
-      <!-- 扫描的休眠草稿只在 scan 档提示 -->
+      <!-- 扫描的休眠草稿只在扫描块提示 -->
       <DormantDraftBanner v-if="scanView" />
     </div>
     <!-- 第 2 行:拓扑控制(可隐藏,wrapper .topology-row 让 CSS 精准跨列) -->
@@ -103,7 +103,7 @@ function onRightDrag(dx: number) {
 // 参数抽屉是扫描的(Working Copy):离开扫描块就关掉(未存盘的编辑留在共享 model 里,重开不丢)
 watch(scanView, (v) => { if (!v) paramsDrawer.value = false })
 
-// Shift+P 切换参数抽屉(与 ParamsChip 的 ✎ 按钮同一 toggle),只在 scan 档起作用。
+// Shift+P 切换参数抽屉(与 ParamsChip 的 ✎ 按钮同一 toggle),只在扫描块起作用。
 // window bubble 阶段;capture 阶段 onGlobalCharKey 已对 shift 整体让出不抢序。
 // 焦点在可编辑元素时放行 → 浏览器默认输入大写 P,不误关抽屉(防误触优先)。
 function onKey(e: KeyboardEvent) {
