@@ -34,7 +34,7 @@
         <span :class="['key', { off: !appRows }]" :title="tipText(appRows ? NODES_KEY_TIP : APP_ONLY_TIP)">nodes</span>
         <span class="node-list">
           <label v-for="n in nodeIds" :key="n" class="chk" :title="tipText(NODE_TIP)">
-            <input type="checkbox" data-testid="display-node" :data-node-id="n" :checked="nodeVisible[n] !== false"
+            <input type="checkbox" data-testid="display-node" :data-node="n" :checked="nodeVisible[n] !== false"
                    @change="view.toggleNode(n)" />{{ n }}
           </label>
           <span v-if="appRows && !nodeIds.length" class="none" :title="tipText(NO_NODES_TIP)">none</span>

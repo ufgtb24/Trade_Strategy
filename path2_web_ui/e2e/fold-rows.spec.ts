@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { useBackend } from './annotateHelpers'
 import { openSmallScan, runSmallScan, smallScanName } from './smallScan'
+import { openDisplay } from './displayPopover'
 
 /**
  * 副图族行(真浏览器):
@@ -253,7 +254,8 @@ test('副图竖直放大:副图变高、主图变矮;族行数不变、行高按
   test.setTimeout(300_000)
   test.skip(!(await openScan(page)), '这次小扫描里没有「同起点多次 hit」的股票')
   await page.evaluate((key) => { try { localStorage.removeItem(key) } catch { /* noop */ } }, LS_KEY_BAND_ZOOM)
-  // 放大倍数会存进 localStorage:先复位到 1.0×
+  // 放大倍数会存进 localStorage:先复位到 1.0×。缩放控件在图头 display 弹层里
+  await openDisplay(page)
   const reset = page.locator('.band-zoom-controls [data-testid="band-zoom-reset"]')
   if (await reset.isEnabled()) await reset.click()
   await expect(page.locator('.band-zoom-readout')).toContainText('1.0×')

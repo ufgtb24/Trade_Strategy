@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, TRAIN_END, lanes, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { closeDisplay, openDisplay } from './displayPopover'
 
 /**
  * 顶栏 mode 的 compare / app。compare = 主视图那张图(app 的族行、bracket 的 hit 行、K 线区的记号、档位按钮)+ 标注层
@@ -94,9 +95,12 @@ const drawnEvents = (page: Page) => page.evaluate(() => {
 /** bracket 的 hit 行上的 hit。 */
 const drawnHits = async (page: Page) => ((await subRows(page, 'brackets')) ?? [])
   .filter((d: any) => d.kind === 'mark').flatMap((d: any) => d.hit_ids ?? [d.hit_id]).sort()
+/** 切显示档位:三选一在图头 display 弹层里,切完关上(弹层开着时按在别处只会关弹层) */
 async function setLevel(page: Page, l: string) {
+  await openDisplay(page)
   await page.getByTestId('level-control').getByRole('button', { name: l, exact: true }).click()
   await expect.poll(() => view(page, 'level')).toBe(l)
+  await closeDisplay(page)
 }
 
 async function enterCompare(page: Page) {
@@ -139,8 +143,7 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
     const dates: string[] = await page.evaluate(() => (window as any).__e2e.chartMain().getOption().xAxis[0].data)
     expect(dates.at(-1)).toBe(TRAIN_END)
 
-    // 档位按钮在 compare 下也有,和 app 模式同一份状态;调到 detected,每个 event 都画出来
-    await expect(page.getByTestId('level-control')).toBeVisible()
+    // 档位按钮在 compare 下也能点,和 app 模式同一份状态;调到 detected,每个 event 都画出来
     await setLevel(page, 'detected')
     await expect.poll(() => drawnEvents(page)).toEqual(out.events.map(e => e.instance_id).sort())
     await expect.poll(() => drawnHits(page)).toEqual(out.hits.map(m => m.hit_id).sort())
@@ -270,6 +273,7 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
     expect(await view(page, 'selPath')).toEqual([])
 
     // 参照层 peaks 在 compare 下可用:勾上画出峰线(同 /peaks)
+    await openDisplay(page)
     const box = page.getByTestId('ref-peaks')
     await expect(box).toBeEnabled()
     await box.check()
@@ -277,6 +281,7 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
     expect(peaks.length).toBeGreaterThan(0)
     await expect.poll(() => page.evaluate(() => ((window as any).__e2e.chartMain().getOption().series
       .find((s: any) => s.name === 'ref-peaks')?.data ?? []).length)).toBe(peaks.length)
+    await closeDisplay(page)
 
     // 图窗拉到第一个 hit 附近截图
     const h0 = Math.min(...out.hits.map(m => m.start_idx))
@@ -288,7 +293,8 @@ test.describe('compare / app 叠画(bo_only + 手写 mapping)', () => {
     await page.getByTestId('mode-app').click()
     await expect.poll(() => view(page, 'mode')).toBe('app')
     await expect(page.getByTestId('linked-app')).toHaveText('bo_only')
-    await expect(page.getByTestId('level-control')).toBeVisible()
+    await openDisplay(page)
+    await expect(page.getByTestId('level-control').getByRole('button', { name: 'detected', exact: true })).toHaveClass(/\bon\b/)
     expect(await view(page, 'level')).toBe('detected')                     // 档位和 compare 同一份状态
     await expect(box).not.toBeChecked()                                    // 参照层切到 app 自动关、不能勾
     await expect(box).toBeDisabled()

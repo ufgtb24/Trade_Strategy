@@ -38,10 +38,10 @@ async function openScan(page: Page): Promise<{ familyKey: string; day: number } 
     return best?.sym ?? null
   })
   expect(sym).not.toBeNull()
-  // 右侧诊断侧栏默认收着(开关存在 localStorage):打开它
-  const toggle = page.getByTestId('panel-toggle-sidebar')
-  if (!/\bactive\b/.test((await toggle.getAttribute('class')) ?? '')) await toggle.click()
-  await expect(toggle).toHaveClass(/\bactive\b/)
+  // 右侧诊断侧栏默认收着(开没开存在 localStorage):点右栏栏边的小箭头打开它
+  const toggle = page.getByTestId('detail-edge-toggle')
+  if ((await toggle.getAttribute('data-collapsed')) === 'true') await toggle.click()
+  await expect(toggle).toHaveAttribute('data-collapsed', 'false')
   await page.waitForFunction(() => {
     const s = (window as any).__e2e.chartSub()?.getOption()?.series?.find((x: any) => x.name === 'brackets')
     return !!s && s.data.length > 0

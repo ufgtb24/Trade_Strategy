@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { useBackend } from './annotateHelpers'
 import { baseURL, runTmp } from './ports'
 import { gotoScanTier } from './scanTier'
+import { closeDisplay, openDisplay } from './displayPopover'
 
 // path2 漏检调查工具(docs/superpowers/specs/2026-07-07-path2-miss-detection-tools-design.md)
 // 5 入口端到端走查(Task 24 · Sprint 3 收尾)。
@@ -53,16 +54,12 @@ async function setupFixtureChart(page: Page): Promise<void> {
       && e.chartMain() && e.chartSub())
   }, undefined, { timeout: 15_000 })
 
-  await page.evaluate(() => {
-    const clickByText = (sel: string, text: string) => {
-      const el = Array.from(document.querySelectorAll<HTMLElement>(sel))
-        .find((b) => b.textContent?.trim() === text)
-      el?.click()
-    }
-    clickByText('.level-btn', 'detected')
-    document.querySelector<HTMLElement>('[data-testid="panel-toggle-sidebar"]')?.click()
-    document.querySelector<HTMLElement>('[data-testid="panel-toggle-topology"]')?.click()
-  })
+  // 显示档位、拓扑面板的开关在图头 display 弹层里;诊断侧栏用右栏栏边的小箭头打开
+  await openDisplay(page)
+  await page.getByTestId('level-control').getByRole('button', { name: 'detected', exact: true }).click()
+  await page.getByTestId('panel-toggle-topology').click()
+  await closeDisplay(page)
+  await page.getByTestId('detail-edge-toggle').click()
   await expect(page.locator('.topo')).toBeVisible({ timeout: 5_000 })
   await expect(page.locator('.sidebar')).toBeVisible({ timeout: 5_000 })
 }

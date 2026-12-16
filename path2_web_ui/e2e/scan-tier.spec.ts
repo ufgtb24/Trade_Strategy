@@ -199,7 +199,7 @@ test.describe('块页签 annotation / scan 与图头', () => {
     // compare:没有休眠草稿横幅;PageDown 不切股、不离开 compare
     await page.getByTestId('mode-compare').click()
     await expect.poll(() => view(page, 'mode')).toBe('compare')
-    await expect(page.getByTestId('level-control')).toBeVisible()
+    await expect(page.getByTestId('ann-edge')).toBeVisible()
     await expect(page.getByTestId('dormant-banner')).toHaveCount(0)
     await blur(page)
     await page.keyboard.press('PageDown')

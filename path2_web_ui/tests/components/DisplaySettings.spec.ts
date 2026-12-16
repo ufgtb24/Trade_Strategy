@@ -81,13 +81,13 @@ describe('DisplaySettings', () => {
     view.loadScanFile(scanOf(['AAPL']))
     await mountOpen()
     const ids = view.effectivePattern!.topology.nodes.map(n => n.node_id)
-    const first = w!.get(`[data-testid="display-node"][data-node-id="${ids[0]}"]`)
+    const first = w!.get(`[data-testid="display-node"][data-node="${ids[0]}"]`)
     await first.setValue(false)
     expect(view.nodeVisible[ids[0]]).toBe(false)
     expect(w!.get('[data-testid="display-summary-tail"]').text()).toBe(`in_hit · nodes ${ids.length - 1}/${ids.length}`)
     view.toggleNode(ids[1])                       // 拓扑面板里点节点调的是它
     await flushPromises()
-    expect((w!.get(`[data-testid="display-node"][data-node-id="${ids[1]}"]`).element as HTMLInputElement).checked).toBe(false)
+    expect((w!.get(`[data-testid="display-node"][data-node="${ids[1]}"]`).element as HTMLInputElement).checked).toBe(false)
     expect(w!.get('[data-testid="display-summary-tail"]').text()).toBe(`in_hit · nodes ${ids.length - 2}/${ids.length}`)
   })
 

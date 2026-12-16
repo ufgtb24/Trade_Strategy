@@ -2,9 +2,10 @@ import { test, expect, type Page } from '@playwright/test'
 import {
   barCount, drawOnKline, name, openSymbol, routeTo, startBackend, stopBackend, TRAIN_END, type Backend,
 } from './annotateHelpers'
+import { closeDisplay, openDisplay } from './displayPopover'
 
 /**
- * 参照层 peaks(顶栏 ref 组的复选框):
+ * 参照层 peaks(图头 display 弹层里 ref 一行的复选框;开着时按钮上写 peaks):
  *
  * - 默认关;勾上后主图画出峰线,条数、起止和高度都和后端 /peaks 给的一样,最晚都到 2025-12-31;
  * - 换股票自动关(复选框取消勾选、峰线不画);
@@ -52,12 +53,15 @@ test.describe('参照层 peaks', () => {
     await page.goto('/')
     await openSymbol(page, a)
 
+    await openDisplay(page)   // peaks 的勾选在图头 display 弹层里
     const box = page.getByTestId('ref-peaks')
     await expect(box).not.toBeChecked()
     await expect(box).toBeEnabled()
     expect((await drawnPeaks(page)).data).toEqual([])
 
     await box.check()
+    await expect(page.getByTestId('display-summary-head')).toHaveText('peaks')
+    await closeDisplay(page)   // 弹层开着时按在图上只会关弹层,画框前先关上
     await expect.poll(async () => (await drawnPeaks(page)).data.length).toBe(linesA.length)
     const { dates, data } = await drawnPeaks(page)
     expect(data.map(([i, j, p]) => ({ date: dates[i], price: p, end: dates[j] }))).toEqual(linesA)
@@ -78,6 +82,8 @@ test.describe('参照层 peaks', () => {
     await page.locator('.main-chart').screenshot({ path: test.info().outputPath('ref-peaks-main.png'), scale: 'device' })
 
     await openSymbol(page, b)
+    await expect(page.getByTestId('display-summary-head')).toHaveCount(0)
+    await openDisplay(page)
     await expect(box).not.toBeChecked()
     await expect.poll(async () => (await drawnPeaks(page)).data).toEqual([])
   })
@@ -87,6 +93,7 @@ test.describe('参照层 peaks', () => {
     await routeTo(page, backend!)
     await page.goto('/')
     await openSymbol(page, a)
+    await openDisplay(page)
     const box = page.getByTestId('ref-peaks')
     await box.check()
     await expect(box).toBeChecked()
