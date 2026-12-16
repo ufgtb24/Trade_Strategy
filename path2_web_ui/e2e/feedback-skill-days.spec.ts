@@ -209,7 +209,7 @@ test.describe('skill 判的逐天(new_step + 手写 mapping,CRNC)', () => {
     // 点一下改判:skill 判不带的那天,他说还算 → 成了他说的,这条反馈朱红;skill 一行少了那一天
     const d = rest[0]
     await panel(page).locator(`[data-testid="feedback-skill-day"][data-date="${d}"]`).getByTestId('feedback-say-upheld').click()
-    await expect(panel(page).getByTestId('feedback-said')).toBeVisible()
+    await expect(panel(page).getByTestId('feedback-yours')).toBeVisible()
     await expect.poll(async () => (await statusItems(backend!))[S]?.days?.upheld ?? null, { timeout: 30_000 }).toEqual([d])
     const now = await statusItems(backend!)
     expect([now[S].status, now[S].red]).toEqual(['matched', true])
@@ -220,7 +220,7 @@ test.describe('skill 判的逐天(new_step + 手写 mapping,CRNC)', () => {
     await expect(row(page, S)).toHaveAttribute('data-tone', 'red')
 
     // undo:撤回,那天回到 skill 判的不带
-    await panel(page).getByTestId('feedback-said-undo').click()
+    await panel(page).getByTestId('feedback-yours-undo').click()
     await expect.poll(async () => (await statusItems(backend!))[S]?.days?.skill_cleared ?? null, { timeout: 30_000 })
       .toEqual(rest)
     await expect(days).toHaveCount(open.length)

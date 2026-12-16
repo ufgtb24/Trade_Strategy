@@ -54,7 +54,7 @@ describe('TopBar · next', () => {
   })
 
   it('各步写进去后显示对的步、步名、该谁', async () => {
-    for (const [step, name, who] of [[2, 'asking', 'skill'], [3, 'answer', 'you'], [4, 'revising', 'skill']] as const) {
+    for (const [step, name, who] of [[2, 'ask', 'skill'], [3, 'answer', 'you'], [4, 'revise', 'skill']] as const) {
       setActivePinia(createPinia())
       const w = await mountIt({ p: progress(step) })
       expect(shown(w)).toEqual([`step ${step}/4`, name, who, 'questions 2'])
@@ -104,8 +104,8 @@ describe('TopBar · next', () => {
 describe('nextCell', () => {
   it('四步的名字与该谁;每一步的悬停都写四种别的做法', () => {
     expect(Object.values(STEPS)).toEqual([
-      { name: 'look', who: 'you' }, { name: 'asking', who: 'skill' }, { name: 'answer', who: 'you' },
-      { name: 'revising', who: 'skill' }])
+      { name: 'look', who: 'you' }, { name: 'ask', who: 'skill' }, { name: 'answer', who: 'you' },
+      { name: 'revise', who: 'skill' }])
     for (const step of [1, 2, 3, 4] as const) {
       const c = nextCell(progress(step) as any, 5)
       expect(c.open).toBe(5)

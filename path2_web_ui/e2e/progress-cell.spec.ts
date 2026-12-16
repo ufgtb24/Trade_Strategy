@@ -13,8 +13,8 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  * scripts/round_step.py 写进临时轮次目录,交还手写一份交还记录(.handback.md)。每写一次,窗口重新拿到焦点后页头重取。
  * 不碰主目录的轮次目录与真标注。
  *
- * 覆盖(票 07 验收第 3 条):没开轮 → step 1/4 look you;记开轮 → 2/4 asking skill;定格、摆一道题 → 仍 2/4、questions 1;
- * 记 asked → 3/4 answer you;记 answered → 4/4 revising skill;交还 → 回到 1/4;悬停 en / zh 两版。
+ * 覆盖(票 07 验收第 3 条):没开轮 → step 1/4 look you;记开轮 → 2/4 ask skill;定格、摆一道题 → 仍 2/4、questions 1;
+ * 记 asked → 3/4 answer you;记 answered → 4/4 revise skill;交还 → 回到 1/4;悬停 en / zh 两版。
  */
 
 const PATTERN = 'W底'
@@ -74,12 +74,12 @@ test.describe('页头 next 一格', () => {
     // 开轮(定格之前)→ 第 2 步;定格(round 文件在)→ 仍是第 2 步;摆一道题 → 这个 pattern 还有 1 道没答
     expect(run('round_step.py', 'opened', PATTERN, '--rounds-dir', rounds())).toContain('记下：')
     await refocus(page)
-    await expectCell(page, 'step 2/4', 'asking', 'skill', 'questions 0')
+    await expectCell(page, 'step 2/4', 'ask', 'skill', 'questions 0')
     writeFileSync(roundFile(), JSON.stringify({ format: 'path2_web.revision_round/2', pattern: PATTERN }))
     checked('questions.py', 'place', PATTERN, '--type', 'cap', '--topic', '阶跃之后看多少天', '--text', '过了 40 天还算不算？',
         '--option', '算', '--option', '不算', '--recommendation', 'a', '--round', ROUND, '--rounds-dir', rounds())
     await refocus(page)
-    await expectCell(page, 'step 2/4', 'asking', 'skill', 'questions 1')
+    await expectCell(page, 'step 2/4', 'ask', 'skill', 'questions 1')
     await expect(cell).toHaveAttribute('title', /^step 2 of 4, the skill's: annotation-round is asking/)
 
     // 出题完 → 第 3 步;悬停两版
@@ -97,7 +97,7 @@ test.describe('页头 next 一格', () => {
     // 答题完 → 第 4 步;交还 → 回到第 1 步
     expect(run('round_step.py', 'answered', roundFile())).toContain('记下：')
     await refocus(page)
-    await expectCell(page, 'step 4/4', 'revising', 'skill', 'questions 1')
+    await expectCell(page, 'step 4/4', 'revise', 'skill', 'questions 1')
     writeFileSync(join(rounds(), PATTERN, `${ROUND}.handback.md`), '改了 1 处。\n')
     await refocus(page)
     await expectCell(page, 'step 1/4', 'look', 'you', 'questions 1')

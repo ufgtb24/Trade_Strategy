@@ -2,8 +2,8 @@
  * 页头「下一步」一格(next)的纯函数:当前 pattern 的一轮现在第几步、该谁、还有几道题没答,以及悬停说明。
  * 不碰网络和界面;状态在 stores/progress.ts,界面在 components/TopBar.vue。
  *
- * 用户眼里一轮是四步(spec §1.2,步名照 spec「agent 默认」D2 的候选):
- *   1 look 看图(you)→ 2 asking 出题中(skill)→ 3 answer 答题(you)→ 4 revising 改版中(skill)→ 回到 1。
+ * 用户眼里一轮是四步(spec §1.2;步名照词表命名规则统一用动词,该谁由 you / skill 说):
+ *   1 look 看图(you)→ 2 ask 出题中(skill)→ 3 answer 答题(you)→ 4 revise 改版中(skill)→ 回到 1。
  * 第几步由后端 GET /progress 只读投影(后端 path2_web/annotation/round_step.py:会话记了开轮就进第 2 步,记了「出题完」
  * 进第 3 步、记了「答题完」进第 4 步,交还回到第 1 步);没有轮次目录、这个 pattern 没跑过、没选 pattern,都是第 1 步。
  * 显示哪个 pattern 的(stores/progress.ts 的 shownPattern):当前 pattern 有轮在走就是它;它在第 1 步(或没选 pattern)
@@ -15,7 +15,7 @@ import { bi, biJoin, type Bi } from '../i18n/tipText'
 
 export const TOTAL_STEPS = 4
 export type StepNo = 1 | 2 | 3 | 4
-export type StepName = 'look' | 'asking' | 'answer' | 'revising'
+export type StepName = 'look' | 'ask' | 'answer' | 'revise'
 export type StepWho = 'you' | 'skill'
 
 /** 后端 GET /progress 里一个 pattern 的那一项(形状见后端 api.py 的 progress_read)。 */
@@ -30,9 +30,9 @@ export interface PatternProgress {
 /** 每一步的名字与该谁。 */
 export const STEPS: Record<StepNo, { name: StepName; who: StepWho }> = {
   1: { name: 'look', who: 'you' },
-  2: { name: 'asking', who: 'skill' },
+  2: { name: 'ask', who: 'skill' },
   3: { name: 'answer', who: 'you' },
-  4: { name: 'revising', who: 'skill' },
+  4: { name: 'revise', who: 'skill' },
 }
 
 /** 每一步做什么、做完怎么告诉会话。 */
