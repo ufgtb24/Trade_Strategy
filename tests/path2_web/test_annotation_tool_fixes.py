@@ -3,6 +3,7 @@
 全部在临时目录上跑:临时 git 仓库当主目录(工作分支 work、修的分支 annotation-tool-fixes),轮次目录、标注目录是
 tmp_path 下的临时目录;绝不在真主目录或调度分支上合、撤任何东西(autouse 守卫:进程内谁问到真主目录就当场失败)。
 找毛病代理记的条目用 test_annotation_verbatim.py 的同一份对话记录节选夹具。
+页头的两个数(GET /progress 顶层 fixes)也在这里测:页面后端找主目录的那一步换成临时仓库,与开轮说明在同一份记录上比。
 """
 from __future__ import annotations
 
