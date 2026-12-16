@@ -39,8 +39,8 @@ GET /progress(页头那一格)都读这里。
 - 等回话记号:`<轮次目录>/<pattern>/waiting.yaml`,{schema, pattern, brief, at, machine};brief 是那份说明记录的编号
   (path2_web/annotation/tool_fixes.py「说明记录」)。开轮后会话跑 tool_fixes 的 brief、存下说明记录(有东西要他回话)
   时由 brief 记(mark_waiting;开轮记号不作数、有开着的轮时不记);没东西要他回话时 brief 不存说明记录,也就不记。
-  出口:他回话后会话跑 apply(合了,或他说的不要都已记下)时由 apply 去掉;他没表态、不跑 apply 时会话照他的话去掉
-  (命令 replied);clear_opened 连它一起去掉。作数只在开轮记号还作数、没有开着的轮、记号不早于开轮记号时
+  出口:他回话后会话跑 apply(合了,或他说的不要都已记下)时由 apply 去掉;不跑 apply 就往下走时(他没表态,或没合
+  之后他说照旧开)会话去掉(命令 replied);clear_opened 连它一起去掉。作数只在开轮记号还作数、没有开着的轮、记号不早于开轮记号时
   (pending_waiting):定格之后照开着的轮算,上一次开轮留下的不作数——旧代码那台机器的出口不认得它,漏去掉了也不会
   在下一次开轮时显示该他。旧代码不读这个文件,照旧显示第 2 步、该 skill。
 - 一轮的记号:放在 round 文件旁 `<轮次目录>/<pattern>/<R 去掉 .json>.steps.yaml`,
@@ -88,7 +88,7 @@ STEP_WORDS = {1: ("看图", "他"), 2: ("出题中", "你"), 3: ("答题", "他"
 WAITING_WHO = "他回话(工具修改:回「好」或说哪条不要)"                          # 等回话时第 2 步该谁
 ROUND_NAME = re.compile(r"\d{4}-\d{2}-\d{2}-[1-9]\d*")
 _HEAD = "# 只经 annotation-round 的 round_step.py 写(path2_web/annotation/round_step.py)\n"
-_WAITING_HEAD = ("# 只经 annotation-round 的 tool_fixes.py brief 写,apply 与 round_step.py replied 去掉"
+_WAITING_HEAD = ("# 只经 annotation-round 的 tool_fixes.py brief 写;apply、round_step.py replied 与去掉开轮记号时去掉"
                  "(path2_web/annotation/round_step.py)\n")
 
 
@@ -360,11 +360,7 @@ def clear_opened(pattern_dir: Path) -> bool:
     """去掉 pattern_dir(<轮次目录>/<pattern>)里的开轮记号:定格写下 round 文件时、这一轮提前结束时、他改主意不开时调。
     等回话记号跟着开轮记号走,一起去掉。返回开轮记号去掉了没有(本来就没有为 False)。"""
     clear_waiting(pattern_dir)
-    p = Path(pattern_dir) / OPENED_FILE
-    if not p.exists():
-        return False
-    p.unlink()
-    return True
+    return _remove(Path(pattern_dir) / OPENED_FILE)
 
 
 def mark_waiting(rounds_dir: Path, pattern: str, brief: str, *, machine: str,
@@ -385,9 +381,12 @@ def mark_waiting(rounds_dir: Path, pattern: str, brief: str, *, machine: str,
 
 
 def clear_waiting(pattern_dir: Path) -> bool:
-    """去掉 pattern_dir(<轮次目录>/<pattern>)里的等回话记号:他回话后 apply 时、他没表态会话照他的话去掉时、
+    """去掉 pattern_dir(<轮次目录>/<pattern>)里的等回话记号:他回话后 apply 时、不跑 apply 就往下走时(命令 replied)、
     clear_opened 时调。返回去掉了没有(本来就没有为 False)。"""
-    p = Path(pattern_dir) / WAITING_FILE
+    return _remove(Path(pattern_dir) / WAITING_FILE)
+
+
+def _remove(p: Path) -> bool:
     if not p.exists():
         return False
     p.unlink()

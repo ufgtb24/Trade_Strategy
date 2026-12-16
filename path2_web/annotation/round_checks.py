@@ -554,7 +554,7 @@ def _opened_lines(rounds_dir: Path, pattern: str) -> list[str]:
         return out + [f"等回话记号 {round_step.WAITING_FILE} 读不出({e}):按没在等他算;先弄清是谁写坏的,不要手修"]
     if wait is not None:
         out.append(f"工具修改的说明 {wait['brief']} 已发给他、在等他回话(页头该他;每条消息开头说该他回话):他回了话"
-                   f"跑 apply {wait['brief']};他没表态就跑 round_step.py replied {pattern},照旧版往下走")
+                   f"跑 apply {wait['brief']};不跑 apply 就往下走时(他没表态,或没合之后他说照旧开)先跑 round_step.py replied {pattern}")
     return out
 
 

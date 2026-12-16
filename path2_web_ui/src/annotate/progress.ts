@@ -64,10 +64,10 @@ const STEP_TIP: Record<StepNo, Bi> = {
 }
 
 /** 第 2 步里等他对待合的工具修改回话时(该他)。 */
-const WAITING_TIP = bi("step 2 of 4, yours: annotation-round has told you in the session what the tool fixes change and "
-                       + 'is waiting for your reply before it goes on asking. When done: reply "ok" in the session, or '
+const WAITING_TIP = bi("step 2 of 4, yours: annotation-round has told you in the session where the tool fixes stand "
+                       + 'and is waiting for your reply before it goes on asking. When done: reply "ok" in the session, or '
                        + 'say which ones you do not want. Meanwhile you can look at the charts as usual',
-                       '第 2 步，共 4 步，该你：annotation-round 在会话里说了工具修改会改什么，等你回话再接着出题。'
+                       '第 2 步，共 4 步，该你：annotation-round 在会话里说了工具修改的情况，等你回话再接着出题。'
                        + '做完：在会话里回「好」，或说哪条不要。这时你照常看图')
 
 /** 每一步都写的几种别的做法与适合的情况(spec §1.4)。 */

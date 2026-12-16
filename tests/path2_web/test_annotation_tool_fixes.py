@@ -642,6 +642,18 @@ def test_declining_everything_then_apply_clears_waiting(w):
     assert rs.status(w.rounds, P).waiting is None
 
 
+def test_no_merge_but_something_to_reply_still_waits(w):
+    """说明里没有要合的、却有要他回话的(没修好的一处):照样存说明记录、等他回话;回了话(apply)不再等。"""
+    _opened(w)
+    bad = w.bug()
+    w.mark(bad, tb.UNFIXABLE, summary="还没修好的一处", note="重放对不上")
+    br = w.brief()
+    assert "还没修好的一处" in br.text and "你回「好」" not in br.text
+    assert rs.status(w.rounds, P).waiting == br.record["id"]
+    w.apply(br)
+    assert rs.status(w.rounds, P).waiting is None
+
+
 def test_nothing_to_reply_records_no_waiting(w):
     """没有待合的修改(只有还在修的):brief 不存说明记录,也不记在等他;没记开轮时 brief 存了记录也不记。"""
     _opened(w)

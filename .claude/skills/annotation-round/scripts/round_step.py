@@ -7,13 +7,13 @@ path2_web/annotation/round_step.py 的模块说明;这里只是外壳。
     uv run python $P answered <R>       # 答题完:他说「答完了」或「先改吧」 → 第 4 步 改版中
     uv run python $P revised <R>        # 改版完:app 改完、账记完,接下来是交还前的检查与交还(仍是第 4 步)
     uv run python $P cancel <pattern>   # 记了开轮、他改主意不开了(定格之前):去掉开轮记号 → 回到第 1 步
-    uv run python $P replied <pattern>  # 工具修改的说明发出后他回了话、没表态(不跑 apply):不再等他 → 第 2 步该你
+    uv run python $P replied <pattern>  # 工具修改的说明发出后不跑 apply 就往下走:不再等他 → 第 2 步该你
     uv run python $P show <pattern>     # 这个 pattern 现在第几步(只读)
 
 <R> 是本轮的 round 文件。定格时开轮记号自动去掉(round 文件在,这一轮就开着、仍是第 2 步);交还前的检查带 --text 存下
 交还那几句就是交还(回到第 1 步),不用这条命令记;定格没做成、这一轮提前结束时,挪出去的命令自己去掉开轮记号。
 开轮后在等他对工具修改回话(第 2 步该他)也不用这条命令记:tool_fixes.py brief 存下说明记录时自己记,他回话后 apply
-自己去掉;只有他没表态、不跑 apply 时用 replied 去掉。
+自己去掉;不跑 apply 就往下走时(他没表态,或没合之后他说照旧开)用 replied 去掉。
 
 记下打印「记下：…」,已经记过打印「已经记过：…」,都以 0 退出;不记(round 文件不在、已交还、往回记、有开着的轮等)
 打印「没记：」加每条原因,以 1 退出,什么也不写。opened、cancel、replied、show 另有 --rounds-dir(轮次目录,试跑用;缺省是本仓库的
@@ -32,7 +32,7 @@ def _parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="记下一轮走到哪一步")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for cmd, what in (("opened", "开轮:定格之前"), ("cancel", "记了开轮、他改主意不开了"),
-                      ("replied", "工具修改的说明发出后他回了话、没表态(不跑 apply)"), ("show", "现在第几步(只读)")):
+                      ("replied", "工具修改的说明发出后不跑 apply 就往下走"), ("show", "现在第几步(只读)")):
         p = sub.add_parser(cmd, help=what)
         p.add_argument("pattern", help="标注里的 pattern 名")
         p.add_argument("--rounds-dir", help="轮次目录(试跑用;缺省是本仓库的 outputs/annotation_rounds)")

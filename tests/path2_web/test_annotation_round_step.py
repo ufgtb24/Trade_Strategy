@@ -319,7 +319,7 @@ def test_old_code_ignores_the_waiting_mark(rounds):
 
 
 def test_cli_replied_clears_the_waiting_mark(rounds, monkeypatch, capsys):
-    """他回了话、没表态(不跑 apply):replied 去掉记号,回到该你;show 写在等哪份说明、该他回话。"""
+    """不跑 apply 就往下走(他没表态等):replied 去掉记号,回到该你;show 写在等哪份说明、该他回话。"""
     import path2_web.config as config
     cli = _script()
     monkeypatch.setattr(config, "load_config", lambda: {**config.DEFAULT_CONFIG, "machine": "pc",
