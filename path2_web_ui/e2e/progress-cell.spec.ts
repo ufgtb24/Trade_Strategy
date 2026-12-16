@@ -15,6 +15,10 @@ import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annota
  *
  * 覆盖(票 07 验收第 3 条):没开轮 → step 1/4 look you;记开轮 → 2/4 ask skill;定格、摆一道题 → 仍 2/4、questions 1;
  * 记 asked → 3/4 answer you;记 answered → 4/4 revise skill;交还 → 回到 1/4;悬停 en / zh 两版。
+ * 开轮后等他对待合的工具修改回话(票 29):记了等回话记号 → 仍 2/4 ask,该 you,悬停两版写在会话里回「好」或说哪条
+ * 不要;他回了话(会话侧命令 replied 去掉记号)→ 回到 2/4 ask skill。等回话记号平时由 tool_fixes.py brief 存下说明
+ * 记录时记(要临时 git 仓库与修的分支,在 tests/path2_web/test_annotation_tool_fixes.py 里测),这里直接调它用的同一个
+ * 函数 round_step.mark_waiting 写进临时轮次目录。
  */
 
 const PATTERN = 'W底'
@@ -29,6 +33,12 @@ const rounds = () => join(backend!.root, 'rounds')
 const roundFile = () => join(rounds(), PATTERN, `${ROUND}.json`)
 function run(script: string, ...args: string[]): string {
   return execFileSync('uv', ['run', 'python', join(SCRIPTS, script), ...args], { cwd: REPO, encoding: 'utf8' })
+}
+/** 记等回话记号(tool_fixes.py brief 存下说明记录时调的同一个函数)。 */
+function markWaiting(brief: string): void {
+  const code = 'import sys; from path2_web.annotation import round_step as S; '
+    + 'S.mark_waiting(sys.argv[1], sys.argv[2], sys.argv[3], machine="pc")'
+  execFileSync('uv', ['run', 'python', '-c', code, rounds(), PATTERN, brief], { cwd: REPO, encoding: 'utf8' })
 }
 // 摆题、贴说明要先过事实核对:带 --hold 写稿、替核对员写一份核过的结果、再摆 / 贴(e2e/factchecked.py)
 function checked(script: string, ...args: string[]): string {
@@ -73,6 +83,20 @@ test.describe('页头 next 一格', () => {
 
     // 开轮(定格之前)→ 第 2 步;定格(round 文件在)→ 仍是第 2 步;摆一道题 → 这个 pattern 还有 1 道没答
     expect(run('round_step.py', 'opened', PATTERN, '--rounds-dir', rounds())).toContain('记下：')
+    await refocus(page)
+    await expectCell(page, 'step 2/4', 'ask', 'skill', 'questions 0')
+
+    // 工具修改的说明发给他、等他回话 → 仍是第 2 步,该 you;悬停两版写回「好」或说哪条不要;他回了话 → 回到该 skill
+    markWaiting('pc-20261214T102100.000Z')
+    await refocus(page)
+    await expectCell(page, 'step 2/4', 'ask', 'you', 'questions 0')
+    await expect(cell).toHaveAttribute('title', /^step 2 of 4, yours: annotation-round has told you in the session what the tool fixes/)
+    await expect(cell).toHaveAttribute('title', /When done: reply "ok" in the session, or say which ones you do not want/)
+    await page.getByTestId('tip-zh').click()
+    await expect(cell).toHaveAttribute('title', /^第 2 步，共 4 步，该你：annotation-round 在会话里说了工具修改会改什么/)
+    await expect(cell).toHaveAttribute('title', /做完：在会话里回「好」，或说哪条不要/)
+    await page.getByTestId('tip-en').click()
+    expect(run('round_step.py', 'replied', PATTERN, '--rounds-dir', rounds())).toContain('不再等他回话：')
     await refocus(page)
     await expectCell(page, 'step 2/4', 'ask', 'skill', 'questions 0')
     writeFileSync(roundFile(), JSON.stringify({ format: 'path2_web.revision_round/2', pattern: PATTERN }))
