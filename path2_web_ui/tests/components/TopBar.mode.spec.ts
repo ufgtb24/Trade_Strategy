@@ -1,10 +1,12 @@
-// 顶栏 mode:annotate / compare / app 三档,当前 pattern 没有 app(或还没打开股票)时 compare、app 变灰;
-// compare、现算的 app 下旁边写 app 的名字,悬停列出 mapping 的每一行。
-// compare 下用代码输入、random 换图留在 compare;从扫描结果的 app 出发落在 annotate。
+// 图头 mode(ChartHeader):annotate / compare / app 三种看法,当前 pattern 没有 app(或还没打开股票)时 compare、app 变灰;
+// compare、现算的 app 下图头写 app 的名字,悬停列出 mapping 的每一行。
+// compare 下用页头的代码输入、random 换图留在 compare;从扫描块出发落在 annotate。
+// 页头(TopBar)与图头一起挂上,和页面上一样:代码输入、块页签、tip 在页头,mode、tool 在图头。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import TopBar from '../../src/components/TopBar.vue'
+import ChartHeader from '../../src/components/ChartHeader.vue'
 import { useViewStore } from '../../src/stores/view'
 import { useAnnotationStore } from '../../src/stores/annotation'
 import { useAppLinkStore } from '../../src/stores/appLink'
@@ -29,8 +31,10 @@ vi.mock('../../src/api', () => ({
   postAnnotationBatch: vi.fn(),
 }))
 
+const Heads = { components: { TopBar, ChartHeader }, template: '<div><TopBar /><ChartHeader /></div>' }
+
 async function mountIt(pattern: string | null) {
-  const w = mount(TopBar)
+  const w = mount(Heads)
   const links = useAppLinkStore()
   await links.load()
   useAnnotationStore().setCurrentPattern(pattern)
@@ -39,7 +43,7 @@ async function mountIt(pattern: string | null) {
 }
 const btn = (w: any, m: string) => w.get(`[data-testid="mode-${m}"]`)
 
-describe('TopBar · mode', () => {
+describe('图头 · mode', () => {
   beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
 
   it('annotate 下:annotate 按下;没有 app 时 compare、app 变灰,悬停说明原因', async () => {
@@ -124,19 +128,19 @@ describe('TopBar · mode', () => {
     expect(w.find('[data-testid="tool-feedback"]').exists()).toBe(false)
   })
 
-  it('扫描结果(从扫描列表选股):scan 按下、app 不按下;没有 app 时 app 灰;再点 scan 不换来源', async () => {
+  it('扫描结果(从扫描列表选股):页头 scan 页签按下,图头没有 mode;再点 scan 不换来源', async () => {
     const { w, view } = await mountIt('NONE')
     view.selectSymbol('AAPL')
     await flushPromises()
     expect(btn(w, 'scan').classes()).toContain('on')
-    expect(btn(w, 'app').classes()).not.toContain('on')
-    expect(btn(w, 'app').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="block-annotation"]').classes()).not.toContain('on')
+    expect(w.find('[data-testid="mode-group"]').exists()).toBe(false)
     await btn(w, 'scan').trigger('click')
     expect([view.mode, view.appSource]).toEqual(['app', 'scan'])
   })
 })
 
-describe('TopBar · tip', () => {
+describe('页头 · tip', () => {
   beforeEach(() => { setActivePinia(createPinia()); localStorage.clear(); tipLang.value = 'en' })
 
   it('tip: en | zh 切悬停说明的语言(按钮的字不变),记进 localStorage;只在点了才写', async () => {

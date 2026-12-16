@@ -1,5 +1,7 @@
-// 顶栏 mode 四档 annotate / compare / app │ scan,以及扫描专用的按键和控件只在 scan 档起作用:
-// - 顶栏:四个按钮、scan 前一道竖线;没有 app 时 compare、app 灰,scan 照样能点;有 app 时 app 是现算、scan 是扫描结果;
+// 页头块页签 annotation / scan 与图头 mode 三种看法 annotate / compare / app,以及扫描专用的按键和控件只在扫描块起作用:
+// - 页头:两个块页签;扫描块里没有 mode、pattern、next,tool 只有 brush,页头中段是 active 与参数 chip;
+//   没有 app 时 compare、app 灰,scan 照样能点;有 app 时 app 是现算、scan 是扫描结果;
+// - 从扫描块点 annotation:回到进扫描前的那种看法(annotate / compare / app),那种看法这时用不了就落在 annotate;
 // - no_scan:没加载扫描时点 scan,图区写 no_scan、股票不带过去;在 scan 里删掉当前扫描也落到这里;
 // - 扫描列表的敲字母搜股票、PageUp / PageDown 切股,Shift+P 参数抽屉,休眠草稿横幅:前三档不起作用,scan 档照旧。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -58,52 +60,128 @@ async function mountPage(pattern: string) {
   return { top, area, view: useViewStore(), links }
 }
 
-describe('顶栏 mode 四档与 scan 档', () => {
+const annotationTab = (top: VueWrapper) => top.get('[data-testid="block-annotation"]')
+
+describe('块页签 annotation / scan 与图头 mode', () => {
   beforeEach(() => { setActivePinia(createPinia()); localStorage.clear() })
   afterEach(() => { while (mounted.length) mounted.pop()!.unmount() })
 
-  describe('顶栏', () => {
-    it('四个按钮都在,scan 前有一道竖线', async () => {
-      const { top } = await mountPage('NONE')
-      const group = top.get('[data-testid="mode-group"]')
+  describe('页头与图头', () => {
+    it('页头最左是块页签 annotation、scan;图头 mode 是三种看法', async () => {
+      const { top, area } = await mountPage('NONE')
+      const tabs = top.get('[data-testid="block-tabs"]')
+      expect(tabs.findAll('button').map(e => e.text())).toEqual(['annotation', 'scan'])
+      expect(annotationTab(top).classes()).toContain('on')
+      expect(btn(top, 'scan').classes()).not.toContain('on')
+      const group = area.get('[data-testid="mode-group"]')
       const order = group.findAll('[data-testid^="mode-"]').map(e => e.attributes('data-testid'))
-      expect(order).toEqual(['mode-annotate', 'mode-compare', 'mode-app', 'mode-sep', 'mode-scan'])
+      expect(order).toEqual(['mode-annotate', 'mode-compare', 'mode-app'])
+      expect(top.find('[data-testid="mode-group"]').exists()).toBe(false)
+    })
+
+    it('扫描块:页头没有 pattern、next,有 active;图头没有 mode,tool 只有 brush;回标注块反过来', async () => {
+      const { top, area, view } = await mountPage('NONE')
+      view.loadScanFile(scanOf(['AAPL', 'MSFT']))
+      await flushPromises()
+      expect(btn(top, 'scan').classes()).toContain('on')
+      expect(annotationTab(top).classes()).not.toContain('on')
+      expect(top.find('[data-testid="pattern-group"]').exists()).toBe(false)
+      expect(top.find('[data-testid="next-group"]').exists()).toBe(false)
+      expect(top.get('select[data-role="active-pattern"]').exists()).toBe(true)
+      expect(area.find('[data-testid="mode-group"]').exists()).toBe(false)
+      const tools = area.get('[data-testid="tool-group"]').findAll('button').map(e => e.attributes('data-testid'))
+      expect(tools).toEqual(['tool-brush'])
+      expect(area.find('select[data-role="active-pattern"]').exists()).toBe(false)   // 深色条里不再有
+      await annotationTab(top).trigger('click')
+      await flushPromises()
+      expect(view.mode).toBe('annotate')
+      expect(top.find('[data-testid="pattern-group"]').exists()).toBe(true)
+      expect(top.find('[data-testid="active-group"]').exists()).toBe(false)
+      expect(area.find('[data-testid="mode-group"]').exists()).toBe(true)
+      expect(area.find('[data-testid="tool-brush"]').exists()).toBe(false)
     })
 
     it('没有 app:compare、app 灰,scan 可点', async () => {
-      const { top, view } = await mountPage('NONE')
+      const { top, area, view } = await mountPage('NONE')
       view.openSymbol('AAPL')
       await flushPromises()
       for (const m of ['compare', 'app']) {
-        expect(btn(top, m).attributes('disabled')).toBeDefined()
+        expect(btn(area, m).attributes('disabled')).toBeDefined()
       }
       expect(btn(top, 'scan').attributes('disabled')).toBeUndefined()
     })
 
-    it('有 app:点 app 进的是现算(顶栏写着 app 名);点 scan 进的是扫描视图', async () => {
-      const { top, view } = await mountPage('P')
+    it('有 app:点 app 进的是现算(图头写着 app 名);点 scan 进的是扫描视图', async () => {
+      const { top, area, view } = await mountPage('P')
       view.loadScanFile(scanOf(['AAPL', 'MSFT']))
       view.openSymbol('MSFT')
       await flushPromises()
-      await btn(top, 'app').trigger('click')
+      await btn(area, 'app').trigger('click')
       await flushPromises()
       expect([view.mode, view.appSource]).toEqual(['app', 'linked'])
-      expect(btn(top, 'app').classes()).toContain('on')
-      expect(top.get('[data-testid="linked-app"]').text()).toBe('bo_only')
-      expect(btn(top, 'app').attributes('title')).toContain('run now on this symbol')
+      expect(btn(area, 'app').classes()).toContain('on')
+      expect(area.get('[data-testid="linked-app"]').text()).toBe('bo_only')
+      expect(btn(area, 'app').attributes('title')).toContain('run now on this symbol')
       await btn(top, 'scan').trigger('click')
       await flushPromises()
       expect([view.mode, view.appSource, view.symbol]).toEqual(['app', 'scan', 'MSFT'])
       expect(btn(top, 'scan').classes()).toContain('on')
-      expect(btn(top, 'app').classes()).not.toContain('on')
-      expect(top.find('[data-testid="linked-app"]').exists()).toBe(false)
+      expect(area.find('[data-testid="mode-group"]').exists()).toBe(false)
+      expect(area.find('[data-testid="linked-app"]').exists()).toBe(false)
+    })
+  })
+
+  describe('从扫描块回标注块:回到进扫描前的那种看法', () => {
+    for (const m of ['annotate', 'compare', 'app'] as const) {
+      it(`从 ${m} 进扫描,点 annotation 回到 ${m}`, async () => {
+        const { top, view, links } = await mountPage('P')
+        view.loadScanFile(scanOf(['AAPL', 'MSFT']))
+        view.openSymbol('MSFT')
+        links.setMode(m)
+        await flushPromises()
+        await btn(top, 'scan').trigger('click')
+        await flushPromises()
+        expect(view.scanView).toBe(true)
+        await annotationTab(top).trigger('click')
+        await flushPromises()
+        expect([view.mode, view.scanView, view.symbol]).toEqual([m, false, 'MSFT'])
+        if (m !== 'annotate') expect(view.appSource).toBe('linked')
+      })
+    }
+
+    it('进扫描前在 compare,回来时当前 pattern 已没有 app:落在 annotate', async () => {
+      const { top, view, links } = await mountPage('P')
+      view.openSymbol('MSFT')
+      links.setMode('compare')
+      await flushPromises()
+      await btn(top, 'scan').trigger('click')
+      await flushPromises()
+      useAnnotationStore().setCurrentPattern('NONE')
+      await flushPromises()
+      await annotationTab(top).trigger('click')
+      await flushPromises()
+      expect([view.mode, view.scanView, view.symbol]).toEqual(['annotate', false, 'MSFT'])
+    })
+
+    it('扫描列表点过行再回:带着那只,看法照旧回到进扫描前的', async () => {
+      const { top, view, links } = await mountPage('P')
+      view.loadScanFile(scanOf(['AAPL', 'MSFT']))
+      view.openSymbol('MSFT')
+      links.setMode('compare')
+      await flushPromises()
+      view.selectSymbol('AAPL')                 // 在扫描列表点一行:进到扫描块
+      await flushPromises()
+      await annotationTab(top).trigger('click')
+      await flushPromises()
+      expect([view.mode, view.symbol]).toEqual(['compare', 'AAPL'])
     })
   })
 
   describe('no_scan', () => {
-    it('没加载扫描时点 scan:图区写 no_scan,股票不带过去;有 app 时 compare、app 仍可点,回去是原来那只', async () => {
-      const { top, area, view } = await mountPage('P')
+    it('没加载扫描时点 scan:图区写 no_scan,股票不带过去;从 compare 进的,点 annotation 回 compare,回去是原来那只', async () => {
+      const { top, area, view, links } = await mountPage('P')
       view.openSymbol('TSLA')
+      links.setMode('compare')
       await flushPromises()
       expect(area.find('[data-testid="no-scan"]').exists()).toBe(false)
       await btn(top, 'scan').trigger('click')
@@ -111,8 +189,7 @@ describe('顶栏 mode 四档与 scan 档', () => {
       expect(area.get('[data-testid="no-scan"]').text()).toBe('no_scan')
       expect(view.symbol).toBeNull()
       expect((top.get('[data-testid="symbol-input"]').element as HTMLInputElement).value).toBe('')
-      expect(btn(top, 'compare').attributes('disabled')).toBeUndefined()
-      await btn(top, 'compare').trigger('click')
+      await annotationTab(top).trigger('click')
       await flushPromises()
       expect([view.mode, view.symbol]).toEqual(['compare', 'TSLA'])
       expect(area.find('[data-testid="no-scan"]').exists()).toBe(false)

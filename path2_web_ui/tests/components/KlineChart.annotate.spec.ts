@@ -7,6 +7,7 @@ import { useViewStore } from '../../src/stores/view'
 import { useRefLayerStore } from '../../src/stores/refLayers'
 import * as api from '../../src/api'
 import { SCAN_FILE } from '../fixtures'
+import { MAIN_GRID_TOP, MAIN_GRID_TOP_ANNOTATE, mainGridTop } from '../../src/render/chart'
 
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
 
@@ -53,9 +54,23 @@ describe('KlineChart · annotate', () => {
     for (const n of ['price-points', 'selection-price', 'shift-veil-price']) expect(byName[n].data).toEqual([])
     expect(opt.grid).toHaveLength(2)
     expect(sub.clear).toHaveBeenCalled()
-    // app 的交互入口不出现
-    expect(w.find('.brush-toggle-wrap').exists()).toBe(false)
-    expect(w.find('[data-symbol="AAPL"]').exists()).toBe(true)
+    // 股票代码、brush 按钮在图头(ChartHeader.vue),主图上不画
+    expect(w.find('[data-symbol="AAPL"]').exists()).toBe(false)
+    expect(w.text()).not.toContain('框选')
+  })
+
+  it('K 线区上沿:annotate 下缩到只够价格轴刻度字;compare、app、扫描块下 40(页面上各看法的实测见页面测试 block-tabs)', async () => {
+    expect(MAIN_GRID_TOP).toBe(40)
+    expect(MAIN_GRID_TOP_ANNOTATE).toBeLessThan(MAIN_GRID_TOP)
+    expect(['annotate', 'compare', 'app'].map(m => mainGridTop(m as any)))
+      .toEqual([MAIN_GRID_TOP_ANNOTATE, MAIN_GRID_TOP, MAIN_GRID_TOP])
+    const view = useViewStore()
+    mount(KlineChart)
+    await flushPromises()
+    view.openSymbol('AAPL')
+    await flushPromises()
+    const opt = charts[0].setOption.mock.calls.filter((c: any[]) => c[1] === true).at(-1)[0]
+    expect(opt.grid[0].top).toBe(MAIN_GRID_TOP_ANNOTATE)
   })
 
   it('参照层 peaks:默认不画;勾上画出峰线;换股票后不画', async () => {
