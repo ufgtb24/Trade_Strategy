@@ -1,10 +1,11 @@
 // 界面布局的显隐与尺寸,localStorage 持久化(只是界面布局,不算标注或反馈):
-// - 三个 UI 面板(Topology/Sidebar/Slider)的显隐 + 副图高度相对 offset。
+// - 三个 UI 面板的显隐 + 副图高度相对 offset:拓扑面板、缩放滑块(开关在图头 display 弹层的 panels 一节)、
+//   诊断侧栏(开关是右栏栏边的小箭头与 Shift+R)。
 //   默认全隐(首次访问 / key 缺失 / JSON 解析失败均回落 false);subHeightOffset 默认 null(fit)。
 //   spec: docs/superpowers/specs/2026-07-03-subchart-boundary-model-design.md §1
 // - 左右栏的收起与拖宽(几何见 components/columnLayout.ts):左栏、标注侧栏的收起;左栏、标注侧栏、诊断侧栏
 //   各一份拖出的宽度(null = 没拖过:左栏按内容全开,右栏用各自的默认宽度)。换股、切档都保持,刷新后记得。
-//   诊断侧栏的显隐仍是上面的 sidebar(图上方的 Sidebar 按钮),不另加收起。
+//   诊断侧栏收起就是不显示,用上面的 sidebar,不另记收起。
 // - 扫描的参数抽屉(Working Copy)开没开(paramsDrawer):开关在页头扫描块的 ParamsChip 与 Shift+P,抽屉画在图区
 //   (ChartArea.vue);不记,刷新后关着。
 import { defineStore } from 'pinia'
@@ -104,12 +105,18 @@ export const usePanelsStore = defineStore('panels', () => {
     else showSlider.value = !showSlider.value
   }
 
+  /** 右栏收起 / 打开(栏边的小箭头、Shift+R):annotate、compare 下是标注侧栏(只藏不拆),app、扫描块是诊断侧栏(收起就是不显示) */
+  function toggleRight(annotating: boolean) {
+    if (annotating) annCollapsed.value = !annCollapsed.value
+    else showSidebar.value = !showSidebar.value
+  }
+
   function setSubHeightOffset(v: number | null) {
     subHeightOffset.value = normalizeOffset(v)
   }
 
   return {
-    showTopology, showSidebar, showSlider, subHeightOffset, toggle, setSubHeightOffset,
+    showTopology, showSidebar, showSlider, subHeightOffset, toggle, toggleRight, setSubHeightOffset,
     leftCollapsed, annCollapsed, leftWidth, annWidth, detailWidth, paramsDrawer,
   }
 })

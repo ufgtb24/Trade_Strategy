@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
+import { closeDisplay, openDisplay } from './displayPopover'
 
 // 副图滚动容器与分界线拖动(压缩、上限、双击回 fit、zoom 后装饰仍在、显示栏不随滚动)。
 // 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
@@ -204,12 +205,15 @@ test('fit 态无滚动条:常态与选中后(显示栏写出选中的是什么)s
 })
 
 test('drag 后 shift+wheel:分界线随 zoom 移动、隐藏量守恒;dblclick 回 fit 且 zoom 不变', async ({ page }) => {
-  // 起点归零:factor 若非 1.0 先点 ↺(disabled 即已是 1.0)
+  // 起点归零:factor 若非 1.0 先点 ↺(disabled 即已是 1.0)。缩放控件在图头 display 弹层里;弹层开着时按在图上
+  // 只会关弹层、不起拖动,所以拖分界线、双击之前先关上
+  await openDisplay(page)
   const resetBtn = page.locator('.band-zoom-reset')
   if (await resetBtn.isEnabled()) {
     await resetBtn.click()
     await page.waitForTimeout(200)
   }
+  await closeDisplay(page)
 
   // 下压 40px → offset=-40(隐藏量 40)
   const divider = page.locator('.resizable-divider')
@@ -250,12 +254,15 @@ test('drag 后 shift+wheel:分界线随 zoom 移动、隐藏量守恒;dblclick �
   expect(Math.abs((after.scroll - after.client) - hiddenBefore)).toBeLessThanOrEqual(1)
 
   // dblclick 回 fit:容器 == 内容;zoom readout 不变(spec 验收 #5)
+  await openDisplay(page)
   const readoutBefore = await page.locator('.band-zoom-readout').textContent()
+  await closeDisplay(page)
   await divider.dblclick()
   await page.waitForTimeout(200)
   const fit = await probe()
   // ±1 容差同上(非整 zoom 下取整误差);z=1 整数场景的严格无滚动条断言由上一个 test 覆盖
   expect(Math.abs(fit.scroll - fit.client)).toBeLessThanOrEqual(1)
+  await openDisplay(page)
   const readoutAfter = await page.locator('.band-zoom-readout').textContent()
   expect(readoutAfter).toBe(readoutBefore)
 })

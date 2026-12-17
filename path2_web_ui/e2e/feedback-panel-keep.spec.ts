@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { REPO, annState, boxesOf, drag, routeTo, settled, startBackend, stopBackend, xOf, type Backend } from './annotateHelpers'
+import { closeDisplay, openDisplay } from './displayPopover'
 
 /**
  * 反馈面板开着时草稿不丢(spec 6.13「作答面板」里面板不关与焦点按键的条款;实施票 07):
@@ -218,7 +219,10 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await expect.poll(() => zoomOf(page)).not.toEqual(zoom)
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
 
-    // ── 副图 band 的缩放:顶栏的 + / − 按钮(点按钮后焦点还回 note)、Shift+滚轮(往按钮那一下的反方向) ──
+    // ── 副图 band 的缩放:图头 display 弹层里的 + / − 按钮(点 display、点按钮后焦点还回 note)、Shift+滚轮(往按钮那一下的
+    //    反方向);弹层开着时按在图上只会关弹层,拖分界线之前再点一下 display 关上(也不关面板) ──
+    await openDisplay(page)
+    await expect.poll(() => noteFocused(page)).toBe(true)
     const readout = page.locator('.band-zoom-readout')
     const btns = page.locator('.band-zoom-controls .band-zoom-btn')
     const up = await btns.nth(1).isEnabled()                 // 放得大就点 +,否则点 −
@@ -233,6 +237,8 @@ test.describe('反馈面板开着时草稿不丢', () => {
     await page.mouse.wheel(0, up ? 100 : -100)
     await page.keyboard.up('Shift')
     await expect(readout).not.toHaveText(factor!)
+    expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
+    await closeDisplay(page)
     expect(await fbPanel(page)).toMatchObject({ note: `${DRAFT}接着写` })
 
     // ── 副图滚动:先把主副图分界线往下拖(副图外框变矮、滚得动了;拖分界线也不关面板),再改滚动位置、

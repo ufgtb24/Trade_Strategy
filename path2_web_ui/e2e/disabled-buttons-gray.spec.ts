@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { HERE, REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
+import { openDisplay } from './displayPopover'
 import type { HitShape } from '../src/annotate/lineHeads'
 
 /**
@@ -281,6 +282,7 @@ test.describe('点不了的按钮变灰(new_step + 手写 mapping,CRNC)', () => 
   test('3. 别处的灰:显示栏 feedback(没选中东西时)、副图缩放的 ↺(已在复位值上)、框面板的 + attr(输入框空着时);禁用的按钮都是统一的样子、带悬停', async ({ page }) => {
     await openCompare(page, plan.dates[plan.days[0]])
     await expect(page.getByTestId('sel-feedback')).toBeDisabled()
+    await openDisplay(page)                                                               // 副图缩放在图头 display 弹层里
     await expect(page.getByTestId('band-zoom-reset')).toBeDisabled()                     // 副图缩放在复位值上:↺ 灰、悬停说已经是
     await expect(page.getByTestId('band-zoom-reset')).toHaveAttribute('title', /^already at /)
     expect(await expectUniform(page, '3a compare 没选中东西')).toContain('sel-feedback')

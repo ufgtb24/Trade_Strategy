@@ -230,13 +230,14 @@ test.describe('左右栏的收起与拖宽', () => {
     const tabsRight = await page.getByTestId('annotation-tab-feedback').evaluate(el => el.getBoundingClientRect().right)
     expect(tabsRight).toBeLessThanOrEqual((await rect(page, 'annotation-sidebar')).right)
 
-    // 诊断侧栏(app 档,Sidebar 按钮打开):同样拖窄停在最窄,块跟着变窄,node 名完整可见
+    // 诊断侧栏(app 档,栏边的小箭头打开):同样拖窄停在最窄,块跟着变窄,node 名完整可见
     await page.getByTestId('mode-app').click()
     await expect.poll(() => view(page, 'mode')).toBe('app')
-    await page.getByTestId('panel-toggle-sidebar').click()
+    await expect(page.getByTestId('detail-edge-toggle')).toHaveAttribute('data-collapsed', 'true')
+    await page.getByTestId('detail-edge-toggle').click()
     const detail = page.locator('.chart-area > .sidebar')
     await expect(detail.locator('.node-label').first()).toBeVisible({ timeout: 60_000 })
-    await expect(page.getByTestId('detail-edge-toggle')).toHaveCount(0)
+    await expect(page.getByTestId('detail-edge-toggle')).toHaveAttribute('data-collapsed', 'false')
     await dragEdge(page, 'detail-edge', -300)
     const dWide = (await detail.boundingBox())!.width
     const nameWide = (await detail.locator('.panel-name').boundingBox())!.width
@@ -348,7 +349,7 @@ test.describe('左右栏的收起与拖宽', () => {
     await page.locator('[data-testid="top-pattern-option"][data-name="W底"]').click()
     await page.getByTestId('mode-app').click()
     await expect.poll(() => view(page, 'mode')).toBe('app')
-    await page.getByTestId('panel-toggle-sidebar').click()
+    await page.getByTestId('detail-edge-toggle').click()
     await dragEdge(page, 'detail-edge', -50)                                   // 280 → 330
     const check = async (where: string) => {
       expect((await rect(page, 'left-clip')).width, where).toBeCloseTo(250, 0)

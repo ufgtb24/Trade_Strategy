@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
+import { openDisplay } from './displayPopover'
 
 // Ctrl+wheel 右锚定 x 缩放 e2e:
 // 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
@@ -86,5 +87,6 @@ test('E4: 真实 Ctrl+wheel → 缩放生效、页面未被浏览器缩放、ban
   expect(after.main.end).toBeCloseTo(before.main.end, 6) // 右锚定:end 不变
   const dprAfter = await page.evaluate(() => window.devicePixelRatio)
   expect(dprAfter).toBe(dprBefore) // preventDefault 挡住浏览器页面缩放
+  await openDisplay(page)   // 副图缩放的读数在图头 display 弹层里
   await expect(page.locator('.band-zoom-readout')).toContainText('1.0×') // 未误入 Shift 分支
 })

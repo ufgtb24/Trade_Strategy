@@ -1,6 +1,7 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { useBackend } from './annotateHelpers'
 import { gotoScanTier } from './scanTier'
+import { closeDisplay, openDisplay } from './displayPopover'
 
 /**
  * 按代码打开:不经扫描,在左栏顶行 symbol 输入代码回车,打开训练段副本里的任一只股票,落在 annotate。
@@ -84,8 +85,11 @@ test.describe('按代码打开 · annotate', () => {
     expect(byName.volume.xAxisIndex).toBe(1)
     expect(opt.grid[1].top).toBeGreaterThan(opt.grid[0].top + opt.grid[0].height)
 
-    // 外壳:没有档位控件、诊断侧栏、brush;右侧是四页(feedback 页 annotate 下也有)
-    await expect(page.getByTestId('level-control')).toHaveCount(0)
+    // 外壳:没有诊断侧栏、brush,显示设置里档位点不了;右侧是四页(feedback 页 annotate 下也有)
+    await expect(page.getByTestId('detail-edge')).toHaveCount(0)
+    await openDisplay(page)
+    await expect(page.getByTestId('level-control').getByRole('button', { name: 'in_hit' })).toBeDisabled()
+    await closeDisplay(page)
     await expect(page.getByTestId('tool-brush')).toHaveCount(0)
     await expect(page.getByTestId('annotation-sidebar').getByRole('tab')).toHaveText(['selection', 'features', 'pattern', 'feedback'])
 
@@ -109,15 +113,15 @@ test.describe('按代码打开 · annotate', () => {
     await expect(firstRow).toBeVisible({ timeout: 30_000 })
     const scanSym = await firstRow.getAttribute('data-symbol')
 
-    // scan 档:档位控件在,副图画出扫描的产物
-    await expect(page.getByTestId('level-control')).toBeVisible()
+    // scan 档:右栏是诊断侧栏(栏边在),副图画出扫描的产物
+    await expect(page.getByTestId('detail-edge')).toBeVisible()
     await expect.poll(() => subSeriesCount(page)).toBeGreaterThan(0)
 
     // 扫描块的左栏是扫描面板,没有代码输入;回标注块按代码打开 → annotate:同一只股票也不画 app 的产物
     await expect(page.getByTestId('symbol-input')).toBeHidden()
     await page.getByTestId('block-annotation').click()
     await openSymbol(page, scanSym!)
-    await expect(page.getByTestId('level-control')).toHaveCount(0)
+    await expect(page.getByTestId('detail-edge')).toHaveCount(0)
     await expect(page.getByTestId('annotation-sidebar')).toBeVisible()
     await expect.poll(() => subSeriesCount(page)).toBe(0)
     await expect.poll(async () => {
@@ -130,13 +134,13 @@ test.describe('按代码打开 · annotate', () => {
     await expect(firstRow).toBeHidden()
     await expect(page.getByTestId('finder-list')).toBeVisible()
     await page.getByTestId('mode-scan').click()
-    await expect(page.getByTestId('level-control')).toBeVisible()
+    await expect(page.getByTestId('detail-edge')).toBeVisible()
     await expect(page.locator(`.symbol-title-bar [data-symbol="${scanSym}"]`)).toBeVisible()
     await expect.poll(() => subSeriesCount(page)).toBeGreaterThan(0)
     // 从扫描列表选股:留在扫描视图
     await firstRow.click()
     await expect(page.getByTestId('mode-scan')).toHaveClass(/\bon\b/)
-    await expect(page.getByTestId('level-control')).toBeVisible()
+    await expect(page.getByTestId('detail-edge')).toBeVisible()
   })
 
   test('后端:非法代码 400,不存在 404', async ({ request }) => {

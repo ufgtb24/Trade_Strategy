@@ -56,7 +56,7 @@ async function enterScanView(page: Page) {
   await page.locator('.file-list tbody tr').first().click()
   await page.getByRole('button', { name: /^Open$/ }).click()
   await expect(page.locator('td.sym[data-symbol]').first()).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByTestId('level-control')).toBeVisible()
+  await expect(page.getByTestId('detail-edge')).toBeVisible()   // 扫描视图的右栏是诊断侧栏
 }
 
 /** 主图当前看得见的那段:第一根与最后一根的日期,和图上全部 K 线的最后日期。 */
@@ -75,7 +75,7 @@ async function visibleRange(page: Page): Promise<{ first: string; last: string; 
 
 async function expectAnnotate(page: Page, symbol?: string) {
   await expect(page.getByTestId('annotation-sidebar')).toBeVisible()
-  await expect(page.getByTestId('level-control')).toHaveCount(0)
+  await expect(page.getByTestId('detail-edge')).toHaveCount(0)
   if (symbol) await expect(page.locator(`.symbol-title-bar [data-symbol="${symbol}"]`)).toBeVisible()
 }
 

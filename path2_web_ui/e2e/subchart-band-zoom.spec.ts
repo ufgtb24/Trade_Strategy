@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { BOTTOM_BURST_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
+import { openDisplay } from './displayPopover'
 
 // 副图 band 竖直 zoom 交互 e2e (spec 2026-07-03-subchart-band-zoom):
 // 种子:在自己的临时后端上现扫 bottom_burst 的几只股票(./smallScan.ts 的 BOTTOM_BURST_SEED,为什么只扫几只、
@@ -22,6 +23,7 @@ async function setupChart(page: import('@playwright/test').Page) {
     try { localStorage.removeItem(key) } catch { /* noop */ }
   }, LS_KEY_BAND_ZOOM)
   await openSeedChart(page, seed)
+  await openDisplay(page)   // 缩放控件在图头 display 弹层的 size 一节;弹层开着不挡副图
 }
 
 test.beforeEach(async ({ page }) => {
@@ -119,5 +121,6 @@ test('C5: 持久化 → factor=1.4 set → reload → 保留', async ({ page }) 
   })
   await page.waitForTimeout(500)
 
+  await openDisplay(page)
   await expect(page.locator('.band-zoom-readout')).toContainText('1.4×')
 })

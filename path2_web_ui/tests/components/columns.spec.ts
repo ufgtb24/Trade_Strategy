@@ -1,7 +1,7 @@
 // 左右栏的收起与拖宽(components/ColumnEdge.vue、LeftPanel.vue、ChartArea.vue、columnKeys.ts;几何在 columnLayout.ts):
-// - 左栏在四档里都能用箭头收起、点窄边打开;标注侧栏在 annotate、compare 里同样;app、scan 的诊断侧栏没有小箭头,
-//   显隐照旧归 Sidebar 按钮;
-// - Shift+L、Shift+R:焦点在单行、多行输入框、下拉框里不响应,不在时响应;Shift+R 在 app、scan 不起作用;
+// - 左栏在四档里都能用箭头收起、点窄边打开;标注侧栏在 annotate、compare 里同样;app、scan 的诊断侧栏也用栏边的
+//   小箭头收起、打开(收起就是不显示);
+// - Shift+L、Shift+R:焦点在单行、多行输入框、下拉框里不响应,不在时响应;Shift+R 在 app、scan 收起、打开诊断侧栏;
 // - 右栏收着时选中不自动打开,打开时停在 selection 页、显示的是那个框;
 // - 拖边:左栏按「拖出的宽度 ≤ 内容全宽」截露出宽度,拖到最窄停在固定宽度、不收起,拖过全宽记成全开;
 //   右栏拖窄停在各自的最窄;三份宽度互不影响;收起、变窄只藏不拆。
@@ -258,17 +258,16 @@ describe('右栏 · 收起与拖宽', () => {
   })
 
   for (const t of ['app', 'scan'] as Tier[]) {
-    it(`${t}:诊断侧栏有拖边、没有小箭头;显隐照旧归 Sidebar 按钮`, async () => {
+    it(`${t}:诊断侧栏的栏边常在,小箭头收起 / 打开它`, async () => {
       setTier(t)
       const w = mountChart()
       expect(w.find('[data-testid="detail-sidebar"]').exists()).toBe(false)
-      expect(w.find('[data-testid="detail-edge"]').exists()).toBe(false)
-      await w.get('[data-testid="panel-toggle-sidebar"]').trigger('click')
+      expect(w.get('[data-testid="detail-edge"]').classes()).toContain('collapsed')
+      await w.get('[data-testid="detail-edge-toggle"]').trigger('click')
       expect(w.find('[data-testid="detail-sidebar"]').exists()).toBe(true)
-      expect(w.find('[data-testid="detail-edge"]').exists()).toBe(true)
-      expect(w.find('[data-testid="detail-edge-toggle"]').exists()).toBe(false)
+      expect(w.get('[data-testid="detail-edge"]').classes()).not.toContain('collapsed')
       expect(w.find('[data-testid="ann-edge"]').exists()).toBe(false)
-      await w.get('[data-testid="panel-toggle-sidebar"]').trigger('click')
+      await w.get('[data-testid="detail-edge-toggle"]').trigger('click')
       expect(w.find('[data-testid="detail-sidebar"]').exists()).toBe(false)
     })
   }
@@ -378,12 +377,15 @@ describe('Shift+L / Shift+R', () => {
   })
 
   for (const t of ['app', 'scan'] as Tier[]) {
-    it(`${t}:Shift+R 不起作用,Shift+L 照常`, () => {
+    it(`${t}:Shift+R 收起 / 打开诊断侧栏(不碰标注侧栏),Shift+L 照常`, () => {
       setTier(t)
       expect(tierOf()).toBe(t)
       const panels = usePanelsStore()
-      expect(key('KeyR', document.body).defaultPrevented).toBe(false)
+      expect(key('KeyR', document.body).defaultPrevented).toBe(true)
+      expect(panels.showSidebar).toBe(true)
       expect(panels.annCollapsed).toBe(false)
+      key('KeyR', document.body)
+      expect(panels.showSidebar).toBe(false)
       key('KeyL', document.body)
       expect(panels.leftCollapsed).toBe(true)
     })
