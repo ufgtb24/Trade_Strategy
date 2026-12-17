@@ -12,8 +12,7 @@ import { openNotice } from './noticeArea'
  * 2. save rejected 自己展开、不抢焦点:作答面板的 note 里打字不断;点外面收回成小块,这一下照常落到下面(点到 tip zh);
  *    用户自己点开的,点外面那一下照别的下拉吞掉;点 ok 小块就没了,作答面板一直开着;合并着时来了被拒,合成的那块自己展开;
  * 3. 开着作答面板时点通知小块、开下拉、点下拉里的 ok,面板不关;下拉开着时一下 Esc 只关下拉;开下拉会关掉开着的显示设置;
- * 4. 鼠标键按着(平移图窗、用 box 拖框)时来了被拒不弹,松手才展开(拖框松手就存了新框,按现有规矩那次保存会清掉
- *    之前的被拒,小块随之没了);
+ * 4. 鼠标键按着(平移图窗、用 box 拖框)时来了被拒不弹,松手才展开;拖框松手存下了新框,被拒照样留着,点 ok 才没;
  * 5. app 下也看得到标注的通知;扫描块只显示扫描的通知,切回标注块没点掉的还在。
  * 通知用 __e2e.ann() 直接放进标注 store(被拒、冲突、同名、最近一次删除),量的是排版与开关,不是各自的产生条件。
  * 截图挂在测试结果里(notices-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
@@ -291,7 +290,7 @@ test.describe('页头的通知区', () => {
     await page.getByTestId('notice-save-ok').click()
     await expect(page.getByTestId('notice-save')).toHaveCount(0)
 
-    // 用 box 拖框中来了被拒:按着时同样不弹;松手存下新框,那次保存清掉之前的被拒,小块随之没了
+    // 用 box 拖框中来了被拒:按着时同样不弹;松手存下新框(这次保存不清掉被拒),下拉展开,点 ok 才没
     await page.getByTestId('tool-box').click()
     const q = await klinePoint(page, 0.3)
     await page.mouse.move(q.x, q.y)
@@ -301,7 +300,15 @@ test.describe('页头的通知区', () => {
     await expect(page.getByTestId('notice-save-chip')).toBeVisible()
     await page.waitForTimeout(300)
     await expect(page.getByTestId('notice-save-list')).toHaveCount(0)
+    const boxesBefore = await page.evaluate(() => (window as any).__e2e.ann().state.charts
+      .find((c: any) => c.symbol === 'AAPL').boxes.length)
     await page.mouse.up()
+    await expect(page.getByTestId('notice-save-list')).toBeVisible()
+    await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().state.charts
+      .find((c: any) => c.symbol === 'AAPL').boxes.length)).toBe(boxesBefore + 1)
+    await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().saving)).toBe(false)
+    await expect(page.getByTestId('notice-save-list')).toBeVisible()
+    await page.getByTestId('notice-save-ok').click()
     await expect(page.getByTestId('notice-save')).toHaveCount(0)
   })
 

@@ -8,8 +8,8 @@
  *   所以连着点几下,base 也都是最新的,不会自己和自己记成冲突。
  * - 新对象的编号在动作发生时就取定(显示与保存用同一个编号):机器名取 state.machine,序号从当前显示的
  *   next_seq 往上取。
- * - 保存没通过(后端校验拒绝、标注目录不在等):这一个意图丢掉,原因放进 saveError(界面上一直显示到点 ok),
- *   并重读一次标注:被拒多半是另一台机器同步来的修改改变了前提,重读后显示的就是后端眼下的状态。
+ * - 保存没通过(后端校验拒绝、标注目录不在等):这一个意图丢掉,原因放进 saveError(界面上一直显示到点 ok;之后的
+ *   保存不清掉它,再被拒就整份换成新的原因),并重读一次标注:被拒多半是另一台机器同步来的修改改变了前提,重读后显示的就是后端眼下的状态。
  *
  * 样本与成员框(成员框的规则见 annotate/membership.ts):
  * - point 工具点一根 K 线放样本,归当前 pattern、默认 pos,成员框按推断;同一 pattern 同一天已有样本就是选中它;
@@ -656,7 +656,6 @@ export const useAnnotationStore = defineStore('annotation', () => {
   function commit(it: Intent): void {
     const r = view.value
     if (!server.value || !r) return
-    saveError.value = null
     const ops = it(r)
     const n = backfillNames(r, ops).length
     if (n) {
