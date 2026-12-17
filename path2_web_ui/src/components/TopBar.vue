@@ -70,7 +70,7 @@ import { useProgressStore } from '../stores/progress'
 import FlowNav from './FlowNav.vue'
 import ParamsChip from './ParamsChip.vue'
 import NoticeArea from './NoticeArea.vue'
-import { pageHeaderRows, useWidthLevel } from './headerFit'
+import { pageHeaderRows, useElementWidth } from './headerFit'
 import { bi, setTipLang, tipLang, tipText, type Bi } from '../i18n/tipText'
 /** tip 一组的悬停(它自己也随语言切换) */
 const TIP_GROUP_TIP = bi('language of the hover explanations (this one included); buttons, field names and terms stay as they are',
@@ -82,7 +82,8 @@ const ACTIVE_TIP = bi('active pattern: the app whose 扫描 results the chart dr
 const view = useViewStore()
 const { scanView } = storeToRefs(view)
 const barEl = ref<HTMLElement | null>(null)
-const rows = useWidthLevel(barEl, pageHeaderRows, 1)
+const barWidth = useElementWidth(barEl)
+const rows = computed(() => pageHeaderRows(barWidth.value))
 const appLink = useAppLinkStore()
 // 流程导航与通知区 other 一块读的进度:页头一挂上就取(在扫描块打开页面也取,切回标注块就有)
 const prog = useProgressStore()

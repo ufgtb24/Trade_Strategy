@@ -4,18 +4,20 @@ import { join } from 'node:path'
 import { REPO, routeTo, startBackend, stopBackend, type Backend } from './annotateHelpers'
 import { apiBase } from './ports'
 import { NEW_STEP_SEED, openSeedChart, smallScanName, useSeedScan } from './smallScan'
-import { CHART_LEVEL_MIN, PAGE_ONE_ROW_MIN } from '../src/components/headerFit'
+import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, type ChartFold } from '../src/components/headerFit'
 
 /**
  * 页头、图头的高度只看宽度(src/components/headerFit.ts):
- * 1. 用户的宽度(1640×850)下两条头都是一行,annotate 下 K 线区上沿 ≤ 71(页头 + 图头 + 留白,改版前是 71);annotate、
- *    compare、app 来回切,来了 same_name、conflict、save rejected、撤销那一行,开关 peaks,开关拓扑浮窗:每种看法里 K 线区
- *    (主图的 grid)的上沿与高度每次都一样;三种看法之间两条头的高度、K 线那一块(.kline-wrap-v2)的上沿与高度都一样
- *    (主图顶上的留白 annotate 8、compare / app 40,是看法本身定的,不比);
+ * 1. 用户的宽度(1640×850,左栏定在 220 宽,右栏照默认)下两条头都是一行,annotate 下 K 线区上沿 ≤ 71(页头 + 图头 +
+ *    留白,纵向的底线);annotate、compare、app 来回切,来了 same_name、conflict、save rejected、撤销那一行,开关 peaks,
+ *    开关拓扑浮窗:每种看法里 K 线区(主图的 grid)的上沿与高度每次都一样;三种看法之间两条头的行数与高度、K 线那一块
+ *    (.kline-wrap-v2)的上沿与高度都一样(主图顶上的留白 annotate 8、compare / app 40,是看法本身定的,不比;compare 有
+ *    标注侧栏、app 默认没有右栏,图那一列不一样宽,收起多少可以不同)。左栏拖宽到 compare 那一列只剩 965 宽(左栏的大涨段
+ *    清单到了以后的样子)时三种看法照样都是一行、一样高;
  * 2. 扫描块同样量一遍:开关拓扑浮窗、来了休眠草稿、点亮 brush、开显示设置,K 线区不动;两条头和 K 线那一块与标注块一样高;
  * 3. 收窄:页头到 PAGE_ONE_ROW_MIN 以下整条两行、第二行是通知区和 tip;图那一列(左右栏收起,宽度就是图头的宽度)跨过
- *    各档界线时依次收起 app 名、mode / tool 键名、改两行;同一宽度下三种看法(连扫描块以外的)图头同一档、同一高度;
- *    两条头一起按宽度变,K 线那一块的上沿随之移动;
+ *    各条界线时依次收起 app 名、mode / tool 键名、改两行;同一宽度下三种看法收起的一样多、图头一样高;两条头一起按宽度
+ *    变,K 线那一块的上沿随之移动;
  * 4. 最长的内容(很长的 pattern 名、round 两位数、questions 三位数、fixing / to_merge 两位数、四种通知;最宽的五个字母的
  *    股票代码、12 个字符的 app 名、运行状态和 peaks 都是 load_failed)在界线上刚好排成一行,不叠、不出界,undo、ok 露着。
  * 通知用 __e2e.ann() 直接放进标注 store,长内容用接口转发改写 /progress、/questions、/mappings,让 /preview、/peaks 失败。
@@ -46,7 +48,7 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
   if (dir) { mkdirSync(dir, { recursive: true }); copyFileSync(path, join(dir, name)) }
 }
 
-/** 两条头的行数、档位与高度,K 线那一块(.kline-wrap-v2)与主图 K 线区(grid)的上沿(页面坐标)和高度 */
+/** 两条头的行数、图头收起多少与两条头的高度,K 线那一块(.kline-wrap-v2)与主图 K 线区(grid)的上沿(页面坐标)和高度 */
 const layout = (page: Page) => page.evaluate(() => {
   const bar = document.querySelector('[data-testid="top-bar"]') as HTMLElement
   const head = document.querySelector('[data-testid="chart-header"]') as HTMLElement
@@ -55,13 +57,13 @@ const layout = (page: Page) => page.evaluate(() => {
   const g = (window as any).__e2e.chartMain().getOption().grid[0]
   return {
     rows: bar.dataset.rows, bar: bar.getBoundingClientRect().height,
-    level: head.dataset.level, head: head.getBoundingClientRect().height,
+    fold: head.dataset.fold, headRows: head.dataset.rows, head: head.getBoundingClientRect().height,
     wrapTop: wrap.top, wrapHeight: wrap.height, klineTop: main.top + g.top, klineHeight: g.height as number,
   }
 })
 type Layout = Awaited<ReturnType<typeof layout>>
-/** 只比两条头和 K 线那一块(看法之间比这些) */
-const frame = (l: Layout) => ({ rows: l.rows, bar: l.bar, level: l.level, head: l.head, wrapTop: l.wrapTop, wrapHeight: l.wrapHeight })
+/** 只比两条头的行数、高度和 K 线那一块(看法之间比这些) */
+const frame = (l: Layout) => ({ rows: l.rows, bar: l.bar, headRows: l.headRows, head: l.head, wrapTop: l.wrapTop, wrapHeight: l.wrapHeight })
 /** 等页面画好(通知区按宽度重试、图表重排)再量,量到和 want 一样为止 */
 const expectLayout = (page: Page, want: Layout) => expect.poll(() => layout(page)).toEqual(want)
 
@@ -163,10 +165,12 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
   test.afterAll(() => stopBackend(backend))
 
   test('用户的宽度:换看法、来通知、开关 peaks、开关拓扑浮窗,K 线区的上沿与高度不变', async ({ page }, testInfo) => {
+    // 左栏定在 220 宽(露出宽度 = min(记下的宽度, 内容全宽),内容全宽不小于 220):清单什么时候到都不改图那一列
+    await page.addInitScript(([k]) => { localStorage.setItem(k, JSON.stringify({ leftWidth: 220 })) }, [PANELS_KEY])
     await openAnnotate(page, backend!)
     const ann = await layout(page)
-    expect([ann.rows, ann.level]).toEqual(['1', '0'])
-    expect(ann.klineTop).toBeLessThanOrEqual(71)                 // 页头 + 图头 + annotate 留白,不比改版前的 71 多
+    expect([ann.rows, ann.headRows]).toEqual(['1', '1'])
+    expect(ann.klineTop).toBeLessThanOrEqual(71)                 // 页头 + 图头 + annotate 留白,纵向的底线
     await noticesKeep(page, ann)
     await peaksKeep(page, ann)
 
@@ -194,9 +198,24 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await enterView(page, 'annotate')
     await expectLayout(page, ann)
     await shot(page, testInfo, 'heights-annotate-notices-1640.png')
+    await clearNotices(page)
+
+    // compare 那一列只剩 965 宽(左栏更宽时):三种看法都还是一行、一样高,annotate 下 K 线区上沿 ≤ 71
+    await enterView(page, 'compare')
+    const cmpWidth = (await page.getByTestId('chart-header').boundingBox())!.width
+    await page.setViewportSize({ width: 1640 - (cmpWidth - 965), height: 850 })
+    await expect.poll(async () => (await page.getByTestId('chart-header').boundingBox())!.width).toBe(965)
+    const seen: Layout[] = []
+    for (const m of ['compare', 'app', 'annotate'] as const) {
+      await enterView(page, m)
+      seen.push(await layout(page))
+    }
+    expect(seen.map(l => [l.rows, l.headRows])).toEqual([['1', '1'], ['1', '1'], ['1', '1']])
+    expect(seen.map(frame)).toEqual([frame(seen[0]), frame(seen[0]), frame(seen[0])])
+    expect(seen[2].klineTop).toBeLessThanOrEqual(71)
   })
 
-  test('收窄:页头整条两行;图那一列跨过各档界线依次收起 app 名、键名、改两行,三种看法同一档', async ({ page }, testInfo) => {
+  test('收窄:页头整条两行;图那一列跨过各条界线依次收起 app 名、键名、改两行,三种看法收起的一样多', async ({ page }, testInfo) => {
     // 左右栏都收起:图那一列 = 视口宽度减两条栏边,三种看法一样宽
     await page.addInitScript(([k]) => {
       localStorage.setItem(k, JSON.stringify({ leftCollapsed: true, annCollapsed: true, sidebar: false }))
@@ -231,25 +250,26 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
       await page.setViewportSize({ width: w + offset, height: 850 })
       await expect.poll(async () => (await page.getByTestId('chart-header').boundingBox())!.width).toBe(w)
     }
-    const cases: [number, string][] = [
-      [CHART_LEVEL_MIN[0], '0'], [CHART_LEVEL_MIN[0] - 1, '1'], [CHART_LEVEL_MIN[1], '1'],
-      [CHART_LEVEL_MIN[1] - 1, '2'], [CHART_LEVEL_MIN[2], '2'], [CHART_LEVEL_MIN[2] - 1, '3'],
+    const { none, app, keys } = CHART_ONE_ROW_MIN
+    const cases: [number, ChartFold, string][] = [
+      [none, 'none', '1'], [none - 1, 'app', '1'], [app, 'app', '1'], [app - 1, 'keys', '1'], [keys, 'keys', '1'], [keys - 1, 'keys', '2'],
     ]
     let prevHead = 0
-    for (const [w, lv] of cases) {
+    for (const [w, fold, rows] of cases) {
       await atColumn(w)
       const seen: Layout[] = []
       for (const m of ['compare', 'app', 'annotate'] as const) {
         await enterView(page, m)
-        await expect.poll(async () => (await layout(page)).level, `图那一列 ${w}、${m}`).toBe(lv)
+        await expect.poll(async () => { const l = await layout(page); return [l.fold, l.headRows] }, `图那一列 ${w}、${m}`)
+          .toEqual([fold, rows])
         const l = await layout(page)
         seen.push(l)
         const linked = m !== 'annotate'
-        await expect(page.getByTestId('linked-app')).toBeVisible({ visible: linked && lv === '0' })
-        await expect(page.locator('[data-testid="mode-group"] .key')).toBeVisible({ visible: lv < '2' })
-        await expect(page.locator('[data-testid="tool-group"] .key')).toBeVisible({ visible: lv < '2' })
+        const keyLine = fold === 'keys'
+        await expect(page.getByTestId('linked-app')).toBeVisible({ visible: linked && fold === 'none' })
+        await expect(page.locator('[data-testid="mode-group"] .key')).toBeVisible({ visible: !keyLine })
+        await expect(page.locator('[data-testid="tool-group"] .key')).toBeVisible({ visible: !keyLine })
         // 键名收起时,按钮的悬停先写键名那一句
-        const keyLine = lv >= '2'
         expect(await page.getByTestId('mode-annotate').getAttribute('title')).toMatch(keyLine ? /^mode: / : /^(?!mode: )/)
         expect(await page.locator('[data-testid="tool-group"] button').first().getAttribute('title'))
           .toMatch(keyLine ? /^tool: / : /^(?!tool: )/)
@@ -258,8 +278,9 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
         const disp = (await page.getByTestId('display-group').boundingBox())!
         expect(disp.x + disp.width).toBeLessThanOrEqual(head.x + head.width)
       }
-      expect(seen.map(frame)).toEqual([frame(seen[0]), frame(seen[0]), frame(seen[0])])   // 三种看法同一档、同一高度
-      if (lv === '3') {
+      expect(seen.map(l => l.fold)).toEqual([fold, fold, fold])                           // 三种看法收起的一样多
+      expect(seen.map(frame)).toEqual([frame(seen[0]), frame(seen[0]), frame(seen[0])])   // 一样高
+      if (rows === '2') {
         expect(seen[0].head - prevHead).toBe(24)                  // 27 → 51
         const tool = (await page.getByTestId('tool-group').boundingBox())!
         const disp = (await page.getByTestId('display-group').boundingBox())!
@@ -320,7 +341,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await shot(page, testInfo, 'heights-longest-header.png')
     await clearNotices(page)
 
-    // 图头(compare):最宽的代码、12 个字符的 app 名、运行状态 load_failed、peaks load_failed,图那一列在各档界线上
+    // 图头(compare):最宽的代码、12 个字符的 app 名、运行状态 load_failed、peaks load_failed,图那一列在每条界线上
     await page.getByTestId('top-pattern-button').click()
     await page.locator('[data-testid="top-pattern-option"][data-name="W底"]').click()
     await page.getByTestId('mode-compare').click()
@@ -330,13 +351,13 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     await page.keyboard.press('Shift+K')
     await expect(page.getByTestId('display-summary-head')).toHaveText('peaks load_failed')
     const offset = PAGE_ONE_ROW_MIN - (await page.getByTestId('chart-header').boundingBox())!.width
-    for (const [k, w] of CHART_LEVEL_MIN.entries()) {
+    for (const [fold, w] of Object.entries(CHART_ONE_ROW_MIN) as [ChartFold, number][]) {
       await page.setViewportSize({ width: w + offset, height: 850 })
       await expect.poll(async () => (await page.getByTestId('chart-header').boundingBox())!.width).toBe(w)
-      await expect.poll(async () => (await layout(page)).level).toBe(String(k))
+      await expect.poll(async () => { const l = await layout(page); return [l.fold, l.headRows] }).toEqual([fold, '1'])
       const head = await boxOf('[data-testid="chart-header"]')
       const parts = ['.symbol-title-bar', '[data-testid="mode-group"]', '[data-testid="tool-group"]',
-                     ...(k === 0 ? ['[data-testid="linked-app"]'] : []), '[data-testid="app-status"]', '[data-testid="display-group"]']
+                     ...(fold === 'none' ? ['[data-testid="linked-app"]'] : []), '[data-testid="app-status"]', '[data-testid="display-group"]']
       let right = head.x
       for (const sel of parts) {
         const b = await boxOf(`[data-testid="chart-header"] ${sel}`)
@@ -345,7 +366,7 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
       }
       expect(right).toBeLessThanOrEqual(head.x + head.width)
       await expect(page.getByTestId('display-summary-head')).toHaveText('peaks load_failed')
-      if (k === 0) await shot(page, testInfo, 'heights-longest-chart-header.png')
+      if (fold === 'none') await shot(page, testInfo, 'heights-longest-chart-header.png')
     }
   })
 })
@@ -358,7 +379,7 @@ test.describe('两条头的高度只看宽度(扫描块)', () => {
     await routeTo(page, scan.backend())
     await openSeedChart(page, scan)
     const s = await layout(page)
-    expect([s.rows, s.level]).toEqual(['1', '0'])
+    expect([s.rows, s.headRows]).toEqual(['1', '1'])
     await topologyKeep(page, s)
     await page.evaluate(() => { (window as any).__e2e.view.dormantDrafts = [{ pid: 'new_step', savedAt: 1 }] })
     await expect(page.getByTestId('dormant-banner')).toBeVisible()

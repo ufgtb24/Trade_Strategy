@@ -1,6 +1,6 @@
 <template>
-  <!-- data-level:压到第几档,只看图头(图那一列)的宽度(headerFit.ts);收起的东西由样式按它藏 -->
-  <div ref="headEl" class="chart-header" data-testid="chart-header" :data-level="level">
+  <!-- data-fold、data-rows:收起了哪几样、几行,只看图头(图那一列)的宽度(headerFit.ts);收起的东西由样式按它藏 -->
+  <div ref="headEl" class="chart-header" data-testid="chart-header" :data-fold="fit.fold" :data-rows="fit.rows">
     <!-- 股票代码可以直接选中复制,旁边的按钮一键复制。类名 symbol-title-bar 与 data-symbol 是页面测试认「图开了」的记号 -->
     <div v-if="symbol" class="grp symbol-title-bar">
       <span class="symbol-text" :data-symbol="symbol">{{ symbol }}</span>
@@ -72,8 +72,8 @@
  * - display:按钮上常显显示设置的摘要,点开是显示设置弹层(peaks、显示档位、node 显隐、副图缩放、拓扑面板与滑块的
  *   开关,见 DisplaySettings.vue)。
  * 点 mode、tool 的按钮不算作答面板的「面板里」,面板关(换上下文);点 display 和弹层里的开关不关。
- * 宽度不够时按固定的次序压,压到哪一档只看图头有多宽(按 compare 算,三种看法与扫描块在同一宽度下同一档,换看法
- * 图头不变高变矮,界线与档位见 headerFit.ts):app 名收进 compare / app 按钮的悬停(运行状态留着)→ mode、tool 两个
+ * 宽度不够时按固定的次序收起,收起多少只看图头有多宽(界线按 compare 的最长内容定,三种看法与扫描块在同一宽度下
+ * 收起的一样多,图头一样高,见 headerFit.ts):app 名收进 compare / app 按钮的悬停(运行状态留着)→ mode、tool 两个
  * 键名收进各按钮的悬停(悬停先写键名那一句)→ 改两行。app 名本身有最长宽度,超出截成省略号,完整的在悬停。
  */
 import { computed, ref } from 'vue'
@@ -84,13 +84,13 @@ import { useAppLinkStore, type RunStatus } from '../stores/appLink'
 import { useBrushStore } from '../stores/brush'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import DisplaySettings from './DisplaySettings.vue'
-import { chartHeaderLevel, useWidthLevel } from './headerFit'
+import { chartHeaderFit, useElementWidth } from './headerFit'
 
 const MODE_KEY_TIP = bi('pressed = your choice; grayed = unavailable now', '按下 = 你选的；变灰 = 现在用不了')
 const ANNOTATE_TIP = bi('your annotation only', '只有你的标注')
 /** app 名的悬停(名字长了截短,这里写全) */
 const linkedAppTip = (app: string): Bi => bi(`the app of the current pattern: ${app}`, `当前 pattern 的 app：${app}`)
-/** 键名收起时(第 2 档起)接在各按钮悬停前面的那一句 */
+/** 键名收起时接在各按钮悬停前面的那一句 */
 const MODE_KEY_LINE = biJoin([bi('mode: ', 'mode：'), MODE_KEY_TIP])
 const TOOL_KEY_TIP = bi('what dragging on the chart does; none on: drag pans, click selects',
                         '在图上拖动做什么；都不亮时：拖动是平移，点击是选中')
@@ -115,9 +115,10 @@ const appLink = useAppLinkStore()
 const brush = useBrushStore()
 
 const headEl = ref<HTMLElement | null>(null)
-const level = useWidthLevel(headEl, chartHeaderLevel, 0)
-/** 第 2 档起键名收起:按钮的悬停先写键名那一句 */
-const keysHidden = computed(() => level.value >= 2)
+const headWidth = useElementWidth(headEl)
+const fit = computed(() => chartHeaderFit(headWidth.value))
+/** 键名收起时,按钮的悬停先写键名那一句 */
+const keysHidden = computed(() => fit.value.fold === 'keys')
 const modeTip = (t: Bi): Bi => keysHidden.value ? biJoin([MODE_KEY_LINE, t], '\n') : t
 const toolTip = (t: Bi): Bi => keysHidden.value ? biJoin([TOOL_KEY_LINE, t], '\n') : t
 
@@ -157,11 +158,11 @@ function modeTitle(m: 'compare' | 'app'): Bi {
   padding: 3px 8px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);
 }
 .row-break { display: none; }
-.chart-header[data-level="3"] { flex-wrap: wrap; align-content: space-between; height: 51px; }
-.chart-header[data-level="3"] > .row-break { display: block; flex-basis: 100%; height: 0; }
-/* 第 1 档起 app 名收起(名字在 compare / app 按钮的悬停里),第 2 档起 mode、tool 两个键名收起 */
-.chart-header:not([data-level="0"]) .app-id { display: none; }
-.chart-header[data-level="2"] .key, .chart-header[data-level="3"] .key { display: none; }
+.chart-header[data-rows="2"] { flex-wrap: wrap; align-content: space-between; height: 51px; }
+.chart-header[data-rows="2"] > .row-break { display: block; flex-basis: 100%; height: 0; }
+/* 收起 app 名(名字在 compare / app 按钮的悬停里);再收起 mode、tool 两个键名 */
+.chart-header:not([data-fold="none"]) .app-id { display: none; }
+.chart-header[data-fold="keys"] .key { display: none; }
 .grp { display: flex; align-items: center; gap: 6px; }
 .spacer { flex: 1 1 0; }
 .key, .status, .entry, .app-id { font-family: var(--mono); font-size: 12px; color: var(--ink); }

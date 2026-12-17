@@ -1,6 +1,6 @@
-// 页头、图头的行数与压到哪一档只看宽度(components/headerFit.ts):界线两侧的档位;挂上时按元素的宽度定档,量不到宽度
-// (宽度 0)按最宽的一档;图头第 2 档起 mode、tool 两个键名收进按钮的悬停(中英两版),app 名的悬停写全名;档位与通知、
-// 看法无关。收起的样子(藏 app 名、键名,折两行)在样式里,由页面测试 e2e/header-heights.spec.ts 量。
+// 页头、图头的行数与图头收起多少只看宽度(components/headerFit.ts):界线两侧收起多少、几行;挂上时按元素的宽度定,
+// 量不到宽度(宽度 0)按最宽(一行、不收);图头收起键名时 mode、tool 各按钮的悬停先写键名那一句(中英两版),app 名的
+// 悬停写全名;收起多少与通知、看法无关。收起的样子(藏 app 名、键名,折两行)在样式里,由页面测试 e2e/header-heights.spec.ts 量。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
@@ -10,7 +10,7 @@ import { useViewStore } from '../../src/stores/view'
 import { useAnnotationStore } from '../../src/stores/annotation'
 import { useAppLinkStore } from '../../src/stores/appLink'
 import { tipLang } from '../../src/i18n/tipText'
-import { CHART_LEVEL_MIN, PAGE_ONE_ROW_MIN, chartHeaderLevel, pageHeaderRows } from '../../src/components/headerFit'
+import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, pageHeaderRows } from '../../src/components/headerFit'
 
 vi.mock('../../src/api', () => ({
   getSymbols: vi.fn(() => Promise.resolve(['AAPL'])),
@@ -43,50 +43,52 @@ async function mountHeads() {
 const head = (w: any) => w.get('[data-testid="chart-header"]')
 const bar = (w: any) => w.get('[data-testid="top-bar"]')
 
-describe('两条头的档位只看宽度', () => {
+describe('两条头的行数、图头收起多少只看宽度', () => {
   beforeEach(() => { setActivePinia(createPinia()); localStorage.clear(); tipLang.value = 'en' })
   afterEach(() => { vi.restoreAllMocks(); tipLang.value = 'en' })
 
-  it('页头:界线及以上一行,窄 1px 两行', () => {
+  it('页头:界线及以上一行,窄 1px 两行;量不到宽度(0)一行', () => {
     expect(pageHeaderRows(PAGE_ONE_ROW_MIN)).toBe(1)
     expect(pageHeaderRows(PAGE_ONE_ROW_MIN + 500)).toBe(1)
     expect(pageHeaderRows(PAGE_ONE_ROW_MIN - 1)).toBe(2)
+    expect(pageHeaderRows(0)).toBe(1)
   })
 
-  it('图头:各档界线及以上停在这一档,窄 1px 进下一档,最后两行', () => {
-    expect(chartHeaderLevel(CHART_LEVEL_MIN[0] + 300)).toBe(0)
-    expect(chartHeaderLevel(CHART_LEVEL_MIN[0])).toBe(0)
-    expect(chartHeaderLevel(CHART_LEVEL_MIN[0] - 1)).toBe(1)
-    expect(chartHeaderLevel(CHART_LEVEL_MIN[1])).toBe(1)
-    expect(chartHeaderLevel(CHART_LEVEL_MIN[1] - 1)).toBe(2)
-    expect(chartHeaderLevel(CHART_LEVEL_MIN[2])).toBe(2)
-    expect(chartHeaderLevel(CHART_LEVEL_MIN[2] - 1)).toBe(3)
-    expect(chartHeaderLevel(200)).toBe(3)
+  it('图头:每条界线及以上停在这一步,窄 1px 多收一样,keys 也放不下改两行;量不到宽度(0)全露', () => {
+    const { none, app, keys } = CHART_ONE_ROW_MIN
+    expect(chartHeaderFit(none + 300)).toEqual({ fold: 'none', rows: 1 })
+    expect(chartHeaderFit(none)).toEqual({ fold: 'none', rows: 1 })
+    expect(chartHeaderFit(none - 1)).toEqual({ fold: 'app', rows: 1 })
+    expect(chartHeaderFit(app)).toEqual({ fold: 'app', rows: 1 })
+    expect(chartHeaderFit(app - 1)).toEqual({ fold: 'keys', rows: 1 })
+    expect(chartHeaderFit(keys)).toEqual({ fold: 'keys', rows: 1 })
+    expect(chartHeaderFit(keys - 1)).toEqual({ fold: 'keys', rows: 2 })
+    expect(chartHeaderFit(200)).toEqual({ fold: 'keys', rows: 2 })
+    expect(chartHeaderFit(0)).toEqual({ fold: 'none', rows: 1 })
   })
 
-  it('量不到宽度(0)时按最宽的一档:一行、不压', async () => {
+  it('量不到宽度(0)时按最宽:一行、不收', async () => {
     const { w } = await mountHeads()
     expect(bar(w).attributes('data-rows')).toBe('1')
-    expect(head(w).attributes('data-level')).toBe('0')
+    expect([head(w).attributes('data-fold'), head(w).attributes('data-rows')]).toEqual(['none', '1'])
   })
 
-  it('挂上时按宽度定档;窄了页头两行、图头第 3 档,换看法、来通知档位不变', async () => {
-    widthIs(CHART_LEVEL_MIN[2] - 1)
+  it('挂上时按宽度定;窄了页头两行、图头收起键名并两行,换看法、来通知都不变', async () => {
+    widthIs(CHART_ONE_ROW_MIN.keys - 1)
     const { w, view } = await mountHeads()
-    expect(bar(w).attributes('data-rows')).toBe('2')
-    expect(head(w).attributes('data-level')).toBe('3')
+    const fitOf = () => [bar(w).attributes('data-rows'), head(w).attributes('data-fold'), head(w).attributes('data-rows')]
+    expect(fitOf()).toEqual(['2', 'keys', '2'])
     useAppLinkStore().setMode('compare')
     useAnnotationStore().saveError = [{ code: 'x', message: 'e2e' }] as never
     await flushPromises()
     expect(view.mode).toBe('compare')
-    expect(bar(w).attributes('data-rows')).toBe('2')
-    expect(head(w).attributes('data-level')).toBe('3')
+    expect(fitOf()).toEqual(['2', 'keys', '2'])
   })
 
-  it('第 2 档起键名收起:mode、tool 各按钮的悬停先写键名那一句(中英两版);第 1 档还没收', async () => {
-    widthIs(CHART_LEVEL_MIN[1] - 1)
+  it('收起键名时 mode、tool 各按钮的悬停先写键名那一句(中英两版);只收起 app 名时不写', async () => {
+    widthIs(CHART_ONE_ROW_MIN.app - 1)
     const { w } = await mountHeads()
-    expect(head(w).attributes('data-level')).toBe('2')
+    expect(head(w).attributes('data-fold')).toBe('keys')
     expect(w.get('[data-testid="mode-annotate"]').attributes('title'))
       .toBe('mode: pressed = your choice; grayed = unavailable now\nyour annotation only')
     expect(w.get('[data-testid="tool-box"]').attributes('title')).toMatch(/^tool: what dragging on the chart does; none on: drag pans, click selects\non: drag/)
@@ -98,9 +100,9 @@ describe('两条头的档位只看宽度', () => {
     vi.restoreAllMocks()
 
     setActivePinia(createPinia())
-    widthIs(CHART_LEVEL_MIN[0] - 1)
+    widthIs(CHART_ONE_ROW_MIN.none - 1)
     const one = (await mountHeads()).w
-    expect(head(one).attributes('data-level')).toBe('1')
+    expect(head(one).attributes('data-fold')).toBe('app')
     expect(one.get('[data-testid="mode-annotate"]').attributes('title')).toBe('只有你的标注')
   })
 
