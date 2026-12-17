@@ -88,8 +88,8 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 ## 开发环境
 - 包管理：`uv`（`uv add` / `uv run` / `uv sync`）
-- 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest（`path2_web_ui/`）。
-  - **全量**：照清单 `.test-suite` 跑。装了 test-suite skill 时运行 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟），否则照清单里的 `serial-command` 跑。
+- 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest（`path2_web_ui/`），前端类型检查用 vue-tsc（`path2_web_ui/` 的 `tsconfig.json`，不含 `e2e/`）。
+  - **全量**：照清单 `.test-suite` 跑，类型检查也在里面。装了 test-suite skill 时运行 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟），否则照清单里的 `serial-command` 跑。只跑类型检查：`run_suite.py run --only cmd:vue-tsc`（约 7 秒）。
   - **单个文件**：在仓库根目录 `uv run pytest <文件>`；别不带路径直接跑 `pytest`，那会多收 `BreakoutStrategy/` 下的测试。前端在 `path2_web_ui/` 里 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run <文件>`：请求打到空端口，碰不到本机开着的后端（它有写标注、删扫描的接口）。
   - **页面测试**（`path2_web_ui/e2e/` 下的 Playwright spec，每个文件一个单元）：单开在清单 `.test-suite-e2e`，不进全量（全跑约 5 分钟）。写或跑页面测试之前读 `~/.claude/skills/test-suite/references/页面测试.md`（页面测试怎么写、慢清单的规矩）。开发中、审阅修完只跑自己正在写或改的那几个（单个文件的跑法见本条末尾）；按改动挑出的那一批只在合回前跑一次（先把目标分支合进来，与全量同一步）：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --run`（它报退出码 3 或 4 是常态，跑挑中的就行）。改接口层 `path2_web/`、网页配置 `configs/path2_web.yaml`、app 的 `mapping.yaml`，或前端入口、公共配置、共用的 e2e 辅助文件时会挑中全部，一遍约 5 分钟，所以每张票只跑这一次；只改引擎、app 的其余文件、其余配置或 Python 依赖不挑页面测试，交给全量。开工前不留底：旧失败已登记在清单里，报 `known:` 的不是这次改动的。全跑是手动的：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run`。没装 test-suite skill 时照该清单的 `serial-command` 跑。单个测试文件：`sh path2_web_ui/e2e/runSpec.sh <文件名>`，或 `run_suite.py --manifest .test-suite-e2e run --only cmd:e2e-<文件名去掉 .spec.ts>`。
     - 每次运行的结果目录 `path2_web_ui/test-results/<运行编号>/`：全部通过就自动删掉，有失败的留着排查，留着的 3 天后下次运行时删。要把截图存成验收证据时，跑之前加 `PATH2_E2E_KEEP=1`，通过也不删。
