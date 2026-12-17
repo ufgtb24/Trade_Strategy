@@ -20,7 +20,7 @@
 
 - **当我说「白话解释 / 通俗解释」**：默认不打比方，用语言化方式把机制本身讲清楚。**一个词该不该解释、能不能用，判据是「它从哪来」，不是「我懂不懂」**——后者只能猜，前者当场查得到。三类词三种待遇：
   - **`GLOSSARY.md` 定过的词 → 照用，并带上 `path2/GLOSSARY.md:行号`。** 这类词**不在回避之列，反而要优先用**——「复合事件」「事件流」「企稳段」这些词条本身就是白话，比自造的替代说法更准；换成自造词（「对象引用」「容器」「贴身份」）是在**制造**术语而不是消除术语，实测会直接让解释读不懂。**但出处不是可选项**：词表是 `/grill-with-docs` 当场谈定就写进去的，敲定那一刻我懂、几周不用就忘，之后天天用它的是你不是我。grep 词表时顺手把行号带回来，终端里我点一下就能跳。
-  - **某个 skill 的内部词 → 留在 skill 里。** 开发完的 skill 是黑箱，运行时自己翻成业务话（见「创作 skill」节「运行时只对用户暴露业务层」）；在 skill 之外讲它的结果时，沿用它输出里的说法。
+  - **某个 skill 的内部词 → 留在 skill 里。** 开发完的 skill 是黑箱，运行时自己翻成业务话（见 `~/.claude/skills/CONVENTIONS.md`「运行时只对用户暴露业务层」）；在 skill 之外讲它的结果时，沿用它输出里的说法。
   - **项目外引进来的概念（统计方法、文献术语）→ 不出现它的名字，只讲它在这件事里起什么作用**；统计概念的具体说法照用户级 `write-user-doc` skill 的「统计概念的说法」表。这一类我是零基础、又没有出处可链，**只有这一类允许打比方**。
   - 没定义过的行话、函数名 / 行号 / 内部字段名一律不出现；回避它们的办法是换成上面三类里对应的说法，**不是换成自己临时造的词**。
   - **我说「完全不懂 / 我是小白」时**，放宽的是上一类的比喻尺度，不是把 `GLOSSARY.md` 的词也换成自造说法——我缺的是词条的即时回忆，不是理解力；按「小白」稀释密度，只会让我更难从文档里做决定。
@@ -91,9 +91,10 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 - 测试：Python 用 pytest（`tests/`），前端单元测试用 vitest（`path2_web_ui/`）。
   - **全量**：照清单 `.test-suite` 跑。装了 test-suite skill 时运行 `python3 ~/.claude/skills/test-suite/scripts/run_suite.py run`（约 1 分钟），否则照清单里的 `serial-command` 跑。
   - **单个文件**：在仓库根目录 `uv run pytest <文件>`；别不带路径直接跑 `pytest`，那会多收 `BreakoutStrategy/` 下的测试。前端在 `path2_web_ui/` 里 `VITE_API_BASE=http://127.0.0.1:9 npx vitest run <文件>`：请求打到空端口，碰不到本机开着的后端（它有写标注、删扫描的接口）。
-  - **页面测试**（`path2_web_ui/e2e/` 下的 Playwright spec，每个文件一个单元）：单开在清单 `.test-suite-e2e`，不进全量（全跑约 5 分钟）。开发中、审阅修完只跑自己正在写或改的那几个（单个文件的跑法见本条末尾）；按改动挑出的那一批只在合回前跑一次（先把目标分支合进来，与全量同一步）：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --run`（它报退出码 3 或 4 是常态，跑挑中的就行，见 test-suite「慢清单」）。改接口层 `path2_web/`、网页配置 `configs/path2_web.yaml`、app 的 `mapping.yaml`，或前端入口、公共配置、共用的 e2e 辅助文件时会挑中全部，一遍约 5 分钟，所以每张票只跑这一次；只改引擎、app 的其余文件、其余配置或 Python 依赖不挑页面测试，交给全量；合回时代码又变了，照全量的规矩重跑挑出的。开工前不留底：旧失败已登记在清单里，报 `known:` 的不是这次改动的。全跑是手动的：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run`。没装 test-suite skill 时照该清单的 `serial-command` 跑。单个测试文件：`sh path2_web_ui/e2e/runSpec.sh <文件名>`，或 `run_suite.py --manifest .test-suite-e2e run --only cmd:e2e-<文件名去掉 .spec.ts>`。
+  - **页面测试**（`path2_web_ui/e2e/` 下的 Playwright spec，每个文件一个单元）：单开在清单 `.test-suite-e2e`，不进全量（全跑约 5 分钟）。写或跑页面测试之前读 `~/.claude/skills/test-suite/references/页面测试.md`（页面测试怎么写、慢清单的规矩）。开发中、审阅修完只跑自己正在写或改的那几个（单个文件的跑法见本条末尾）；按改动挑出的那一批只在合回前跑一次（先把目标分支合进来，与全量同一步）：`python3 ~/.claude/skills/test-suite/scripts/select_tests.py --manifest .test-suite-e2e --run`（它报退出码 3 或 4 是常态，跑挑中的就行）。改接口层 `path2_web/`、网页配置 `configs/path2_web.yaml`、app 的 `mapping.yaml`，或前端入口、公共配置、共用的 e2e 辅助文件时会挑中全部，一遍约 5 分钟，所以每张票只跑这一次；只改引擎、app 的其余文件、其余配置或 Python 依赖不挑页面测试，交给全量。开工前不留底：旧失败已登记在清单里，报 `known:` 的不是这次改动的。全跑是手动的：`python3 ~/.claude/skills/test-suite/scripts/run_suite.py --manifest .test-suite-e2e run`。没装 test-suite skill 时照该清单的 `serial-command` 跑。单个测试文件：`sh path2_web_ui/e2e/runSpec.sh <文件名>`，或 `run_suite.py --manifest .test-suite-e2e run --only cmd:e2e-<文件名去掉 .spec.ts>`。
     - 每次运行的结果目录 `path2_web_ui/test-results/<运行编号>/`：全部通过就自动删掉，有失败的留着排查，留着的 3 天后下次运行时删。要把截图存成验收证据时，跑之前加 `PATH2_E2E_KEEP=1`，通过也不删。
     - 清单的单元与盯着的路径由 `scripts/e2e_suite_manifest.py` 从代码推出；全量里的同步检查报清单不同步时，运行它重写清单再提交；合并分支时清单的生成部分冲突，不手解，任取一边后重跑它。
+- **看页面**（截图工具，不是测试，不进任何清单）：`sh path2_web_ui/e2e/look/look.sh [步骤...]` 在本 worktree 起一套隔离的前后端（不碰用户开着的标注工具和真标注），照步骤打开页面、拍整页图并打印图的路径，再读图看。步骤写法见 `look.sh` 开头，如 `symbol:AAPL`、`seed:bottom_burst`（现扫几只种子股票、打开有命中的一只）、`click:<选择器>`、`shot:<路径>`；一次约 5～10 秒。开发中想看页面时用它，不为看一眼手写临时测试文件。改了页面的票，收尾前（合回前）整页看一次；看到测试目标以外的问题，影响后续票的按实施票规则写问题，不影响的写进完成记录。图默认存在 `path2_web_ui/test-results/look/`，不提交；要当验收证据的另存进 `evidence/<NN>/`。
 
 ## 在 git worktree 里开发
 
@@ -135,24 +136,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 
 ## 创作 skill
 
-### description 的触发词
-
-**触发词只取我在提需求时会自然说出口的词**——产品名、功能名、领域概念（如 Clash、isp、链式代理；稳健区域、同时调好几个参数）。**绝不**把系统内部术语、内部文件名、实现细节当匹配词（反例：`iggfeed`、`multivar_scan`、F 维——我对这些"没什么印象"，需求里根本不会出现）。
-
-**Why**：我表述需求时只会用自己脑子里有的概念。指望我在需求里报出内部细节是反人性的，这种触发词等于没有——`description` 是唯一决定"我说什么会触发它"的地方，正文写得再全，触发不了就等于没做。
-
-**How to apply**：
-- 改 `description` 前先问「我会怎么开口说这件事」，取那批词；实现细节一律留 `SKILL.md` 正文（`description` 只负责让你判断要不要点开）。
-- 压缩 `description` 时不要为"保住某个内部词的命中率"而加字——那不是真触发路径。
-- **skill 功能扩展后必须回头改 `description`**：它不进 diff、不进复审视野，是最容易漏掉的地方（实例：tune-gates 加了多维稳健区整套能力，描述却还停在旧词汇，新那条路谁也触发不了）。
-
-### 运行时只对用户暴露业务层
-
-**skill 的职责是代理我完成复杂任务、减少我的心智负担**，因此 skill 运行期间**内部机制细节尽量不要让我知道**——阶段编号、内部数据结构与字段名、脚本名、中间产物格式，都是 skill 自己该消化的东西，不往外抛。只和我探讨业务层面的内容。
-
-**遇到需要我拍板的中间结果，先翻译成人话再问**：说清这个选择**在业务上意味着什么**、各选项的业务代价是什么，而不是报出内部状态让我自己解码。
-
-**Why**：我的心智预算应该花在业务判断上。把内部状态原样抛给我，等于把 skill 没做完的翻译工作外包回给我，skill 的价值就打了折。
+写或改 skill（含本仓库 `.claude/skills/` 下的项目 skill）之前，先读 `~/.claude/skills/CONVENTIONS.md`「写 skill 的通用规矩」：description 的触发词只取我会自然说出口的词、功能扩展后回头改 description；运行时只对我暴露业务层。
 
 ## 修改 CLAUDE.md 时的动态化建议
 
