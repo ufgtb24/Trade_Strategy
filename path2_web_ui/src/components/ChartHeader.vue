@@ -75,7 +75,8 @@
  * 点 mode、tool 的按钮不算作答面板的「面板里」,面板关(换上下文);点 display 和弹层里的开关不关。
  * 宽度不够时按固定的次序收起:app 名收进 compare / app 按钮的悬停(运行状态留着)→ mode、tool 两个键名收进各按钮的
  * 悬停(悬停先写键名那一句)→ 改两行。收起多少只看一个宽度(界线按 compare 的最长内容定,见 headerFit.ts):标注块里
- * 是 fitWidth,三种看法的图那一列里最窄的那个(ChartArea.vue 算),三种看法收起的一样多、图头一样高,换看法 K 线不跳;
+ * 是 fitWidth,三种看法的图那一列里最窄的那个(ChartArea.vue 算;当前 pattern 没有 app 时不算 app 那一列),三种看法
+ * 收起的一样多、图头一样高,换看法 K 线不跳;
  * 扫描块不给 fitWidth,按图头自己的宽度。app 名本身有最长宽度,超出截成省略号,完整的在悬停。
  */
 import { computed, ref } from 'vue'

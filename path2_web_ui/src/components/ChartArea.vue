@@ -7,7 +7,8 @@
          右栏和它并排。右栏靠图一侧有栏边,开着时拖它改宽度;两种右栏都用栏边的小箭头或 Shift+R 收起、打开(columnKeys.ts)。
          标注侧栏收起时只藏不拆(页签、正在填的内容都留着),收着时选中、画框都不自动打开;诊断侧栏收起就是不显示(开没开
          记在 stores/panels.ts 的 showSidebar)。
-         图头收起多少:标注块按三种看法的图那一列里最窄的宽度(headerFitWidth),扫描块按图头自己的宽度(headerFit.ts) -->
+         图头收起多少:标注块按三种看法的图那一列里最窄的宽度(headerFitWidth;当前 pattern 没有 app、compare 和 app 都
+         点不了时不算 app 那一列),扫描块按图头自己的宽度(headerFit.ts) -->
     <div class="chart-col">
       <ChartHeader :fit-width="headerFitWidth" />
       <KlineChart />
@@ -53,9 +54,11 @@ import { useViewStore } from '../stores/view'
 import { usePanelsStore } from '../stores/panels'
 import { useAnnotationStore } from '../stores/annotation'
 import { useFeedbackStore } from '../stores/feedback'
+import { useAppLinkStore } from '../stores/appLink'
 
 const view = useViewStore()
 const { annotating, mode, scanView, noScan } = storeToRefs(view)
+const appLink = useAppLinkStore()
 const panels = usePanelsStore()
 const { showTopology, showSidebar, annCollapsed, annWidth, detailWidth, paramsDrawer } = storeToRefs(panels)
 
@@ -65,7 +68,9 @@ const annStyle = computed(() => rightStyle(annWidth.value, ANN_SIZE))
 const detailStyle = computed(() => rightStyle(detailWidth.value, DETAIL_SIZE))
 
 // 标注块里图头按三种看法的图那一列里最窄的宽度收起(换看法时图头一样高、K 线不跳,理由见 headerFit.ts):整块图区的宽度
-// 三种看法一样,减去栏边和两种右栏里开着时较宽的那个(不在显示的那个按记下的宽度算);扫描块不给,图头量自己的宽度
+// 三种看法一样,减去栏边和两种右栏里开着时较宽的那个(不在显示的那个按记下的宽度算)。compare、app 都点不了
+// (appLink.available 为假:当前 pattern 没有 app,或还没打开股票)时只剩 annotate 一种看法,诊断侧栏不算——它的开合、
+// 宽度和扫描块共用,在扫描块拖宽它不该让 annotate 的图头跟着多收。扫描块不给,图头量自己的宽度
 const areaEl = ref<HTMLElement | null>(null)
 const areaWidth = useElementWidth(areaEl)
 const viewportW = useViewportWidth()
@@ -74,7 +79,7 @@ const headerFitWidth = computed<number | null>(() => {
   const vw = viewportW.value
   return narrowestChartWidth(areaWidth.value, [
     annCollapsed.value ? 0 : rightWidth(annWidth.value, ANN_SIZE, vw),     // annotate、compare 的标注侧栏
-    showSidebar.value ? rightWidth(detailWidth.value, DETAIL_SIZE, vw) : 0, // app 的诊断侧栏
+    showSidebar.value && appLink.available ? rightWidth(detailWidth.value, DETAIL_SIZE, vw) : 0, // app 的诊断侧栏
   ])
 })
 let rightStart = 0

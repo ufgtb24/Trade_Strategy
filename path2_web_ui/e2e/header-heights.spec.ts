@@ -24,7 +24,8 @@ import { CHART_ONE_ROW_MIN, PAGE_ONE_ROW_MIN, chartHeaderFit, type ChartFold } f
  * 5. 三种看法的图那一列不一样宽(标注侧栏开着、诊断侧栏收着):compare 那一列跨过界线时 app 那一列还宽,三种看法仍收起
  *    一样多、一样高,都按最窄的 compare 那一列算;
  * 6. 诊断侧栏开着且比标注侧栏宽:app 那一列最窄,三种看法都按它收起(只按 compare 那一列算会把 app 判成一行全露、
- *    放不下),app 下图头各组不叠、不出界。
+ *    放不下),app 下图头各组不叠、不出界;换到没有 app 的 pattern(compare、app 都点不了),诊断侧栏不算,annotate
+ *    按标注侧栏那一列收起,换回有 app 的又按最窄的那一列。
  * 通知用 __e2e.ann() 直接放进标注 store,长内容用接口转发改写 /progress、/questions、/mappings,让 /preview、/peaks 失败。
  * 截图挂在测试结果里(heights-*.png);PATH2_E2E_SHOTS 给了目录时另复制一份。
  *
@@ -377,6 +378,25 @@ test.describe('两条头的高度只看宽度(标注块)', () => {
     }
     expect(widths).toEqual([1100, 780, 1100])
     expect(seen.map(frame)).toEqual([frame(seen[0]), frame(seen[0]), frame(seen[0])])
+
+    // 换到没有 app 的 pattern(旗形,本文件的 mapping 里没有它):compare、app 都点不了,诊断侧栏不算,annotate 按
+    // compare 那一列 1100 收起(全露、一行);换回 W底 又按最窄的 app 那一列
+    const pick = async (name: string) => {
+      await page.getByTestId('top-pattern-button').click()
+      await page.locator(`[data-testid="top-pattern-option"][data-name="${name}"]`).click()
+      await expect.poll(() => page.evaluate(() => (window as any).__e2e.ann().currentPattern)).toBe(name)
+    }
+    await pick('旗形')
+    await expect(page.getByTestId('mode-compare')).toBeDisabled()
+    await expect(page.getByTestId('mode-app')).toBeDisabled()
+    const noApp = chartHeaderFit(1100)
+    await expect.poll(async () => { const l = await layout(page); return [l.fold, l.headRows] }, '没有 app')
+      .toEqual([noApp.fold, String(noApp.rows)])
+    expect(noApp).toEqual({ fold: 'none', rows: 1 })
+    await pick('W底')
+    await expect(page.getByTestId('mode-app')).toBeEnabled()
+    await expect.poll(async () => { const l = await layout(page); return [l.fold, l.headRows] }, '有 app')
+      .toEqual([want.fold, String(want.rows)])
   })
 
   test('最长的内容在界线上排成一行:不叠、不出界,undo、ok 露着', async ({ page }, testInfo) => {
