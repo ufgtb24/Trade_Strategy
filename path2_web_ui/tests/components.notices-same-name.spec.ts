@@ -1,6 +1,7 @@
-// 提示条 AnnotationNotices 的 same_name(升级时的同名,规格 `.scratch/feature-unification/spec.md` 第 5 节、D34):
-// - 这个浏览器第一次读到标注时,旧版里标的原子和已有特征(有框、属性或定义的)同名的,列出特征名(浅灰底)和处数;不拦;
-// - 点 ok 收起,刷新(换一个 store 重新读)后不再出现;
+// 页头通知区(NoticeArea)的 same_name(升级时的同名):
+// - 这个浏览器第一次读到标注时,旧版里标的原子和已有特征(有框、属性或定义的)同名的,小块写 same_name 1 ▾,
+//   点开下拉列出特征名(浅灰底)和处数;不拦;
+// - 下拉里点 ok 收起,刷新(换一个 store 重新读)后不再出现;
 // - 悬停两版。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -18,7 +19,7 @@ vi.mock('../src/api', async (orig) => {
   return { ...out, getAnnotations: async () => structuredClone(fake.read) }
 })
 
-import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import NoticeArea from '../src/components/NoticeArea.vue'
 import { tipLang } from '../src/i18n/tipText'
 import { useAnnotationStore } from '../src/stores/annotation'
 
@@ -45,7 +46,7 @@ async function mounted() {
   const ann = useAnnotationStore()
   await ann.load()
   await flushPromises()
-  return { ann, w: mount(AnnotationNotices) }
+  return { ann, w: mount(NoticeArea) }
 }
 
 beforeEach(() => {
@@ -57,17 +58,20 @@ afterEach(() => { tipLang.value = 'en' })
 describe('same_name', () => {
   it('第一次读到:列出特征名和处数,只算有框、属性或定义的;ok 后收起,刷新后不再出现', async () => {
     const { w } = await mounted()
-    const box = w.get('[data-testid="notice-same-name"]')
-    expect(box.text()).toContain('same_name')
-    expect(box.findAll('[data-testid="notice-same-name-row"]').map(r => [
+    const chip = w.get('[data-testid="notice-same-name-chip"]')
+    expect(chip.text()).toBe('same_name 1 ▾')
+    expect(w.find('[data-testid="notice-same-name-list"]').exists()).toBe(false)   // 不自己展开
+    await chip.trigger('click')
+    const list = w.get('[data-testid="notice-same-name-list"]')
+    expect(list.findAll('[data-testid="notice-same-name-row"]').map(r => [
       r.get('[data-testid="notice-same-name-feature"]').text(), r.get('[data-testid="notice-same-name-places"]').text()]))
       .toEqual([['放量', 'places 2']])
-    expect(box.attributes('title')).toContain('so they count as that 特征')
+    expect(chip.attributes('title')).toContain('so they count as that 特征')
     tipLang.value = 'zh'
     await nextTick()
-    expect(box.attributes('title')).toBe('same_name：这几处你亲手标的字（主动引用）和你已有的一个特征同名，所以算到了那个特征上'
+    expect(chip.attributes('title')).toBe('same_name：这几处你亲手标的字（主动引用）和你已有的一个特征同名，所以算到了那个特征上'
       + '（同名就是同一个特征）。什么都没改；不是同一样东西的话，用 to text 把这几处退掉')
-    await box.get('[data-testid="notice-same-name-ok"]').trigger('click')
+    await list.get('[data-testid="notice-same-name-ok"]').trigger('click')
     expect(w.find('[data-testid="notice-same-name"]').exists()).toBe(false)
     w.unmount()
     setActivePinia(createPinia())

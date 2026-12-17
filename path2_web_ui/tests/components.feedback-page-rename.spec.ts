@@ -1,5 +1,5 @@
 // 侧栏 feedback 页特征组组头的 rename 与从反馈面板定位过来(components/FeedbackPage.vue、components/FeatureRename.vue、
-// stores/atomLocate.ts、components/AnnotationNotices.vue;原子反馈 spec 第 7 节、第 1 节「定位到侧栏」,
+// stores/atomLocate.ts、components/UndoRow.vue;原子反馈 spec 第 7 节、第 1 节「定位到侧栏」,
 // `.scratch/feature-unification/spec.md` 第 6 节「上一份 spec 侧栏组头的 `rename` 并进特征改名」):
 // - rename 就是特征改名:点了在组头下开改名的确认,和特征页的 rename 是同一块(同样的数、同一批);确认后特征名与各处主动
 //   引用的字一起换,定位到新名字的那一组,图上方 rename … undo,撤销后逐字恢复;改成别的特征现在的名字换成合并的预览
@@ -40,7 +40,7 @@ vi.mock('../src/api', async (orig) => {
 import FeedbackPage from '../src/components/FeedbackPage.vue'
 import FeaturesPanel from '../src/components/FeaturesPanel.vue'
 import FeatureRename from '../src/components/FeatureRename.vue'
-import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import UndoRow from '../src/components/UndoRow.vue'
 import { useAnnotationStore } from '../src/stores/annotation'
 import { useAtomLocateStore } from '../src/stores/atomLocate'
 import { useAtomPeekStore } from '../src/stores/atomPeek'
@@ -94,7 +94,7 @@ async function setup() {
   await ann.load()
   ann.setCurrentPattern('p')
   const page = mount(FeedbackPage, { attachTo: document.body })
-  const notices = mount(AnnotationNotices)
+  const notices = mount(UndoRow)
   ws = [page, notices]
   await settle()
   return { ann, page, notices }

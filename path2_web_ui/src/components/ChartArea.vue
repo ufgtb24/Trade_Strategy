@@ -1,14 +1,12 @@
 <template>
   <div class="chart-area" :class="{ 'no-sidebar': !annotating && !showSidebar, annotating }">
-    <!-- 第 1 行:扫描块的休眠草稿条(只在有休眠草稿时出现)。显示设置(显示档位、node 显隐、副图缩放、拓扑面板与滑块的
-         开关)在图头最右的 display 弹层(DisplaySettings.vue);扫描的 active pattern 下拉与参数 chip 在页头扫描块(TopBar.vue) -->
-    <DormantDraftBanner v-if="scanView" class="dormant-row" />
+    <!-- 第 1 行:空着(提示、休眠草稿在页头的通知区,NoticeArea.vue)。显示设置(显示档位、node 显隐、副图缩放、拓扑面板与
+         滑块的开关)在图头最右的 display 弹层(DisplaySettings.vue);扫描的 active pattern 下拉与参数 chip 在页头扫描块(TopBar.vue) -->
     <!-- 第 2 行:拓扑面板(开关在显示设置 panels · topology;annotate 下没有。wrapper .topology-row 让 CSS 精准跨列) -->
     <div v-if="mode !== 'annotate' && showTopology" class="topology-row">
       <TopologyControl @hover-node="onHoverNode" />
     </div>
-    <!-- 第 3 行:annotate、compare 下标注的提示条(指纹不符、冲突、保存被拒) -->
-    <AnnotationNotices v-if="annotating" class="notices-row" />
+    <!-- 第 3 行:空着(标注的提示在页头的通知区) -->
     <!-- 第 4 行:图那一列(图头 + K 线)+ 右栏(annotate / compare 是标注侧栏,app / 扫描块是诊断侧栏)。图头只横跨图那一列,
          右栏和它并排。右栏靠图一侧有栏边,开着时拖它改宽度;两种右栏都用栏边的小箭头或 Shift+R 收起、打开(columnKeys.ts)。
          标注侧栏收起时只藏不拆(页签、正在填的内容都留着),收着时选中、画框都不自动打开;诊断侧栏收起就是不显示(开没开
@@ -42,9 +40,7 @@ import KlineChart from './KlineChart.vue'
 import DetailSidebar from './DetailSidebar.vue'
 import ChartHeader from './ChartHeader.vue'
 import WorkingCopyDrawer from './WorkingCopyDrawer.vue'
-import DormantDraftBanner from './DormantDraftBanner.vue'
 import AnnotationSidebar from './AnnotationSidebar.vue'
-import AnnotationNotices from './AnnotationNotices.vue'
 import AtomPeek from './AtomPeek.vue'
 import ColumnEdge from './ColumnEdge.vue'
 import { bi, tipText } from '../i18n/tipText'
@@ -127,7 +123,7 @@ function onHoverNode(_nodeId: string | null) { /* 高亮交互留 KlineChart 内
 <style scoped>
 /* 三列:图那一列、右栏靠图一侧的边、右栏(宽度由右栏自己的 style 定,没有右栏时后两列为 0);
    图那一列最窄可到 0,右栏变宽时图跟着变窄(echarts 的画布有定宽,不设 0 下限会撑住这一列)。
-   四行:扫描块的休眠草稿条、拓扑、标注提示条(各自整宽,不在时那一行高 0),图那一列与右栏。 */
+   四行:第 1、3 行空着(高 0)、拓扑(整宽,不在时高 0)、图那一列与右栏。 */
 .chart-area {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -137,10 +133,8 @@ function onHoverNode(_nodeId: string | null) { /* 高亮交互留 KlineChart 内
   min-height: 0;
   min-width: 0;
 }
-.chart-area > .dormant-row, .chart-area > .topology-row, .chart-area > .notices-row { grid-column: 1 / -1; }
-.chart-area > .dormant-row { grid-row: 1; }
+.chart-area > .topology-row { grid-column: 1 / -1; }
 .chart-area > .topology-row { grid-row: 2; }
-.chart-area > .notices-row { grid-row: 3; }
 .chart-area > .chart-col, .chart-area > .edge, .chart-area > .sidebar { grid-row: 4; }
 .chart-area > .chart-col { grid-column: 1; }
 .chart-area > .edge { grid-column: 2; }

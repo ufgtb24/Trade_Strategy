@@ -2,7 +2,7 @@
 // - 特征定义格写之前就提示定义的锁(灰字占位与悬停:释义意思不改、条目可加减、单条不改字);
 // - pattern 定义框悬停「定级照这句定」;样本的 judgment 与 delete 悬停写分流口诀;
 // - 删样本:有只服务它的框才展开一行问(yes 一起删 / no 只删样本 / cancel 不删),没有就直接删;
-// - 提示条 deleted … undo:删框、删样本、删反馈后出现,点 undo 放回并消失。
+// - 撤销那一行 deleted … undo:删框、删样本、删反馈后出现,点 undo 放回并消失。
 // 后端换成内存里的假实现;别的读请求一律挂起。
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
@@ -31,7 +31,7 @@ vi.mock('../src/api', async (orig) => {
   }
 })
 
-import AnnotationNotices from '../src/components/AnnotationNotices.vue'
+import UndoRow from '../src/components/UndoRow.vue'
 import BoxPanel from '../src/components/BoxPanel.vue'
 import DefinitionField from '../src/components/DefinitionField.vue'
 import FeaturesPanel from '../src/components/FeaturesPanel.vue'
@@ -232,10 +232,10 @@ describe('删样本的提示一行', () => {
   })
 })
 
-describe('提示条 deleted … undo', () => {
+describe('撤销那一行 deleted … undo', () => {
   it('删样本(连同 2 个框)后出现一行,点 undo 放回、这一行消失', async () => {
     const ann = await setup()
-    const w = mount(AnnotationNotices)
+    const w = mount(UndoRow)
     expect(w.find('[data-testid="notice-undo"]').exists()).toBe(false)
     ann.deleteSample('s-pc-5', ['b-pc-1', 'b-pc-2'])
     await flushPromises()
@@ -255,7 +255,7 @@ describe('提示条 deleted … undo', () => {
 
   it('ok:这一行消失,放弃撤销(之后什么都撤不回)', async () => {
     const ann = await setup()
-    const w = mount(AnnotationNotices)
+    const w = mount(UndoRow)
     ann.deleteBox('b-pc-3')
     await flushPromises()
     const ok = w.get('[data-testid="notice-undo-ok"]')
@@ -273,7 +273,7 @@ describe('提示条 deleted … undo', () => {
 
   it('删框写特征名与日期,删反馈写股票与日期;再删一次换成新的', async () => {
     const ann = await setup()
-    const w = mount(AnnotationNotices)
+    const w = mount(UndoRow)
     ann.deleteBox('b-pc-1')
     await flushPromises()
     let row = w.get('[data-testid="notice-undo"]')

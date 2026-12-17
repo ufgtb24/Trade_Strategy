@@ -479,7 +479,7 @@ describe('按 Delete 删选中的反馈(ChartArea 的 Delete 键;与面板、侧
 
   async function mountArea() {
     w = mount(ChartArea, { attachTo: document.body, global: { stubs: {
-      KlineChart: true, DetailSidebar: true, TopologyControl: true, AnnotationSidebar: true, AnnotationNotices: true,
+      KlineChart: true, DetailSidebar: true, TopologyControl: true, AnnotationSidebar: true,
     } } })
     await nextTick()
   }
