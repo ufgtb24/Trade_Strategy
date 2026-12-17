@@ -7,8 +7,9 @@ import { openNotice } from './noticeArea'
 
 /**
  * 页头的通知区:
- * 1. 来了 same_name、conflict、save rejected、撤销那一行,K 线区上沿与高度、页头高度都不变(量 DOM);撤销那一行在通知区
- *    最右、tip 左边;页头窄了:小块合成 notices N,撤销那一行截短,undo、ok 还在,页头高度仍不随通知变;
+ * 1. 来了 same_name、conflict、save rejected、撤销那一行,K 线区上沿与高度、页头高度都不变(量 DOM;1920、用户的 1640、
+ *    1100 三种宽度下各比一次);页头够宽(1920)时各自一块,撤销那一行在通知区最右、tip 左边;页头窄了(1100):小块合成
+ *    notices N,撤销那一行截短,undo、ok 还在,页头高度仍不随通知变;
  * 2. save rejected 自己展开、不抢焦点:作答面板的 note 里打字不断;点外面收回成小块,这一下照常落到下面(点到 tip zh);
  *    用户自己点开的,点外面那一下照别的下拉吞掉;点 ok 小块就没了,作答面板一直开着;合并着时来了被拒,合成的那块自己展开;
  * 3. 开着作答面板时点通知小块、开下拉、点下拉里的 ok,面板不关;下拉开着时一下 Esc 只关下拉;开下拉会关掉开着的显示设置;
@@ -157,6 +158,10 @@ test.describe('页头的通知区', () => {
     await page.setViewportSize({ width: 1640, height: 850 })
     await page.waitForTimeout(300)
     expect(await layout(page)).toEqual(before)
+    // 页头够宽时四种通知各自一块(1640 下页头左边有流程导航,四种一起来时已先合小块)
+    await page.setViewportSize({ width: 1920, height: 850 })
+    await page.waitForTimeout(300)
+    const wideBefore = await layout(page)
 
     await putSameName(page)
     await putConflict(page)
@@ -168,7 +173,7 @@ test.describe('页头的通知区', () => {
     await expect(page.getByTestId('notice-save-chip')).toHaveText('save rejected 1 ▾')
     await expect(page.getByTestId('notice-save-list')).toBeVisible()          // 被拒自己展开
     await page.waitForTimeout(300)
-    expect(await layout(page)).toEqual(before)
+    expect(await layout(page)).toEqual(wideBefore)
     // 撤销那一行在通知区最右、tip 左边
     const undo = (await page.getByTestId('notice-undo').boundingBox())!
     const tip = (await page.getByTestId('tip-group').boundingBox())!
@@ -176,11 +181,17 @@ test.describe('页头的通知区', () => {
     for (const id of ['notice-save-chip', 'notice-conflict-chip', 'notice-same-name-chip']) {
       expect((await page.getByTestId(id).boundingBox())!.x).toBeLessThan(undo.x)
     }
+    await shot(page, testInfo, 'notices-header-1920.png')
+
+    // 用户的宽度:页头高度、K 线区上沿与高度和没有通知时一样
+    await page.keyboard.press('Escape')                                       // 收起被拒的下拉
+    await expect(page.getByTestId('notice-save-list')).toHaveCount(0)
+    await page.setViewportSize({ width: 1640, height: 850 })
+    await page.waitForTimeout(300)
+    expect(await layout(page)).toEqual(before)
     await shot(page, testInfo, 'notices-header-1640.png')
 
     // 窄了:小块合成 notices 3,撤销那一行截短,undo、ok 还在;页头高度与没有通知时一样
-    await page.keyboard.press('Escape')                                       // 收起被拒的下拉
-    await expect(page.getByTestId('notice-save-list')).toHaveCount(0)
     await page.setViewportSize({ width: 1100, height: 850 })
     await expect(page.getByTestId('notice-merged-chip')).toBeVisible()
     await expect(page.getByTestId('notice-merged-chip')).toHaveText('notices 3 ▾')

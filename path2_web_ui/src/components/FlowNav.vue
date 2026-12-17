@@ -87,11 +87,11 @@ const pickerTip = computed<Bi>(() =>
 <style scoped>
 /* 字体与色值见 App.vue 的 :root 变量。程序固定文字等宽黑字;当前一步靠黑框和底部粗线认出,别的步留同样宽的透明框,
    换步时宽高不跳 */
-.flow-nav { display: flex; align-items: center; gap: 6px 12px; flex: none; }
+.flow-nav { display: flex; align-items: center; gap: 6px 8px; flex: none; }
 .grp { display: flex; align-items: center; gap: 6px; }
 .key, .val, .status, .arr { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .status { padding: 0 6px; border: 1px solid var(--ink); border-radius: 3px; }
-.steps { display: flex; align-items: center; gap: 4px; }
+.steps { display: flex; align-items: center; gap: 3px; }
 .step {
   display: inline-flex; align-items: center; font-family: var(--mono); font-size: 12px; line-height: 18px; color: var(--ink);
   padding: 1px 5px; border: 1.5px solid transparent; border-radius: 3px; cursor: help;
