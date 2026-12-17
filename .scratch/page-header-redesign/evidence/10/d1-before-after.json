@@ -1,0 +1,52 @@
+{
+    "before 1640x850": {
+        "mode": "annotate",
+        "topBar": {
+            "top": 0,
+            "height": 31
+        },
+        "chartHeader": null,
+        "gridTop": 40,
+        "klineAreaPageTop": 71,
+        "klineAreaHeight": 452.8
+    },
+    "before 2136x1058": {
+        "mode": "annotate",
+        "topBar": {
+            "top": 0,
+            "height": 31
+        },
+        "chartHeader": null,
+        "gridTop": 40,
+        "klineAreaPageTop": 71,
+        "klineAreaHeight": 619.2
+    },
+    "after 1640x850": {
+        "mode": "annotate",
+        "topBar": {
+            "top": 0,
+            "height": 32
+        },
+        "chartHeader": {
+            "top": 32,
+            "height": 27
+        },
+        "gridTop": 8,
+        "klineAreaPageTop": 67,
+        "klineAreaHeight": 456
+    },
+    "after 2136x1058": {
+        "mode": "annotate",
+        "topBar": {
+            "top": 0,
+            "height": 32
+        },
+        "chartHeader": {
+            "top": 32,
+            "height": 27
+        },
+        "gridTop": 8,
+        "klineAreaPageTop": 67,
+        "klineAreaHeight": 622.4
+    }
+}

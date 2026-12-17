@@ -7,7 +7,7 @@
  * - 这次抽过的图:左栏顶行 random 每抽一张就按先后加一行(SymbolRandomRow.vue 调 addDraw),点回去、挨个翻都不改它。
  * - 跳到答题(jumpToQuestions,页头流程导航的 questions N 按钮):左栏收着时先展开,切到 questions 页(页签跟着亮起),
  *   再让那一页滚到当前 pattern 第一道没答的题(滚动由 FinderList.vue 照 questionsJump 做;每跳一次加一,已在 questions
- *   页时再点也滚)。不自动切页签:只在点按钮时切。
+ *   页时再点也滚)。不自动切页签:只在点按钮时切(流程走到 answer 那步就自动翻页,会打断正在 rally 里翻图的人)。
  *
  * 全部只在页面内存里:不写文件、不写浏览器存储,刷新后回到 rally 页、random 页清空。看过什么一律不记。
  */

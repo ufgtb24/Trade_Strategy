@@ -1,0 +1,27 @@
+// 临时：票 10 D1 前后对比（headless 系统 Chrome），不入库
+const { chromium } = require('/home/yu/PycharmProjects/Trade_Strategy-10-width-only-heights-and-closure/path2_web_ui/node_modules/playwright')
+;(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const out = {}
+  for (const [name, url] of [['before', 'http://localhost:18933'], ['after', 'http://localhost:18932']]) {
+    for (const vp of [{ width: 1640, height: 850 }, { width: 2136, height: 1058 }]) {
+      const page = await browser.newPage({ viewport: vp })
+      await page.goto(url + '/#sample=s-pc-11')
+      await page.waitForFunction(() => {
+        const e = window.__e2e
+        return e && e.view.symbol === 'AAPL' && (e.chartMain()?.getOption()?.xAxis?.[0]?.data?.length ?? 0) > 100
+      }, null, { timeout: 60000 })
+      await page.waitForTimeout(1500)
+      out[`${name} ${vp.width}x${vp.height}`] = await page.evaluate(() => {
+        const r = s => { const e = document.querySelector(s); if (!e) return null; const b = e.getBoundingClientRect(); return { top: b.top, height: b.height } }
+        const g = window.__e2e.chartMain().getOption().grid[0]
+        const mr = document.querySelector('.main-chart').getBoundingClientRect()
+        return { mode: window.__e2e.view.mode, topBar: r('[data-testid="top-bar"]'), chartHeader: r('[data-testid="chart-header"]'),
+                 gridTop: g.top, klineAreaPageTop: mr.top + g.top, klineAreaHeight: g.height }
+      })
+      await page.close()
+    }
+  }
+  await browser.close()
+  console.log(JSON.stringify(out, null, 1))
+})()

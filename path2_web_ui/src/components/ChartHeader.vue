@@ -1,5 +1,6 @@
 <template>
-  <div class="chart-header" data-testid="chart-header">
+  <!-- data-fold、data-rows:收起了哪几样、几行,只看图头(图那一列)的宽度(headerFit.ts);收起的东西由样式按它藏 -->
+  <div ref="headEl" class="chart-header" data-testid="chart-header" :data-fold="fit.fold" :data-rows="fit.rows">
     <!-- 股票代码可以直接选中复制,旁边的按钮一键复制。类名 symbol-title-bar 与 data-symbol 是页面测试认「图开了」的记号 -->
     <div v-if="symbol" class="grp symbol-title-bar">
       <span class="symbol-text" :data-symbol="symbol">{{ symbol }}</span>
@@ -15,36 +16,38 @@
     <div v-if="!scanView" class="grp" data-testid="mode-group">
       <span class="key" :title="tipText(MODE_KEY_TIP)">mode</span>
       <button type="button" :class="['entry', { on: mode === 'annotate' }]" data-testid="mode-annotate"
-              :title="tipText(ANNOTATE_TIP)" @click="appLink.setMode('annotate')">annotate</button>
+              :title="tipText(modeTip(ANNOTATE_TIP))" @click="appLink.setMode('annotate')">annotate</button>
       <button type="button" :class="['entry', { on: mode === 'compare' }]"
-              data-testid="mode-compare" :disabled="!appLink.available" :title="tipText(modeTitle('compare'))"
+              data-testid="mode-compare" :disabled="!appLink.available" :title="tipText(modeTip(modeTitle('compare')))"
               @click="appLink.setMode('compare')">compare</button>
       <button type="button" :class="['entry', { on: mode === 'app' }]"
-              data-testid="mode-app" :disabled="!appLink.available" :title="tipText(modeTitle('app'))"
+              data-testid="mode-app" :disabled="!appLink.available" :title="tipText(modeTip(modeTitle('app')))"
               @click="appLink.setMode('app')">app</button>
     </div>
     <div class="grp" data-testid="tool-group">
       <span class="key" :title="tipText(TOOL_KEY_TIP)">tool</span>
       <template v-if="annotating">
         <button type="button" :class="['entry', { on: ann.tool === 'box' }]" data-testid="tool-box"
-                :title="tipText(TOOL_BOX_TIP)"
+                :title="tipText(toolTip(TOOL_BOX_TIP))"
                 @click="ann.toggleTool('box')">box</button>
         <button type="button" :class="['entry', { on: ann.tool === 'point' }]" data-testid="tool-point"
-                :title="tipText(TOOL_POINT_TIP)"
+                :title="tipText(toolTip(TOOL_POINT_TIP))"
                 @click="ann.toggleTool('point')">point</button>
         <button v-if="mode === 'compare'" type="button" :class="['entry', { on: ann.tool === 'feedback' }]"
                 data-testid="tool-feedback"
-                :title="tipText(TOOL_FEEDBACK_TIP)"
+                :title="tipText(toolTip(TOOL_FEEDBACK_TIP))"
                 @click="ann.toggleTool('feedback')">feedback</button>
       </template>
       <button v-else type="button" :class="['entry', { on: brush.on }]" data-testid="tool-brush"
-              :aria-pressed="brush.on" :title="tipText(TOOL_BRUSH_TIP)"
+              :aria-pressed="brush.on" :title="tipText(toolTip(TOOL_BRUSH_TIP))"
               @click="brush.toggle()">brush</button>
     </div>
+    <!-- 两行时从这里换行:第二行是 app 名一组与 display,靠右;一行时不占地方 -->
+    <span class="row-break" />
     <span class="spacer" />
     <div v-if="linkedView && (appLink.mapping || appLink.runStatus)" class="grp">
       <span v-if="appLink.mapping" class="app-id" data-testid="linked-app"
-            :title="tipText(LINKED_APP_TIP)">{{ appLink.mapping.app }}</span>
+            :title="tipText(linkedAppTip(appLink.mapping.app))">{{ appLink.mapping.app }}</span>
       <span v-if="appLink.runStatus" class="status" data-testid="app-status"
             :title="tipText(RUN_HINT[appLink.runStatus])">{{ appLink.runStatus }}</span>
     </div>
@@ -69,8 +72,11 @@
  * - display:按钮上常显显示设置的摘要,点开是显示设置弹层(peaks、显示档位、node 显隐、副图缩放、拓扑面板与滑块的
  *   开关,见 DisplaySettings.vue)。
  * 点 mode、tool 的按钮不算作答面板的「面板里」,面板关(换上下文);点 display 和弹层里的开关不关。
+ * 宽度不够时按固定的次序收起,收起多少只看图头有多宽(界线按 compare 的最长内容定,三种看法与扫描块在同一宽度下
+ * 收起的一样多,图头一样高,见 headerFit.ts):app 名收进 compare / app 按钮的悬停(运行状态留着)→ mode、tool 两个
+ * 键名收进各按钮的悬停(悬停先写键名那一句)→ 改两行。app 名本身有最长宽度,超出截成省略号,完整的在悬停。
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useViewStore } from '../stores/view'
 import { useAnnotationStore } from '../stores/annotation'
@@ -78,12 +84,17 @@ import { useAppLinkStore, type RunStatus } from '../stores/appLink'
 import { useBrushStore } from '../stores/brush'
 import { bi, biJoin, tipText, type Bi } from '../i18n/tipText'
 import DisplaySettings from './DisplaySettings.vue'
+import { chartHeaderFit, useElementWidth } from './headerFit'
 
 const MODE_KEY_TIP = bi('pressed = your choice; grayed = unavailable now', '按下 = 你选的；变灰 = 现在用不了')
 const ANNOTATE_TIP = bi('your annotation only', '只有你的标注')
-const LINKED_APP_TIP = bi('the app of the current pattern', '当前 pattern 的 app')
+/** app 名的悬停(名字长了截短,这里写全) */
+const linkedAppTip = (app: string): Bi => bi(`the app of the current pattern: ${app}`, `当前 pattern 的 app：${app}`)
+/** 键名收起时接在各按钮悬停前面的那一句 */
+const MODE_KEY_LINE = biJoin([bi('mode: ', 'mode：'), MODE_KEY_TIP])
 const TOOL_KEY_TIP = bi('what dragging on the chart does; none on: drag pans, click selects',
                         '在图上拖动做什么；都不亮时：拖动是平移，点击是选中')
+const TOOL_KEY_LINE = biJoin([bi('tool: ', 'tool：'), TOOL_KEY_TIP])
 const TOOL_BOX_TIP = bi('on: drag on the chart to draw a box, or drag a box edge on its lane to change it; off after one use. Shift+B toggles, Esc turns off',
                         '点亮后：在图上拖出一个框，或在框所在的 lane 上拖它的边来改；用一次就熄灭。Shift+B 点亮 / 熄灭，Esc 熄灭')
 const TOOL_POINT_TIP = bi('on: click a bar to place a sample there (current pattern, pos); off after one use. Esc turns off',
@@ -102,6 +113,14 @@ const { symbol, annotating, mode, linkedView, scanView } = storeToRefs(view)
 const ann = useAnnotationStore()
 const appLink = useAppLinkStore()
 const brush = useBrushStore()
+
+const headEl = ref<HTMLElement | null>(null)
+const headWidth = useElementWidth(headEl)
+const fit = computed(() => chartHeaderFit(headWidth.value))
+/** 键名收起时,按钮的悬停先写键名那一句 */
+const keysHidden = computed(() => fit.value.fold === 'keys')
+const modeTip = (t: Bi): Bi => keysHidden.value ? biJoin([MODE_KEY_LINE, t], '\n') : t
+const toolTip = (t: Bi): Bi => keysHidden.value ? biJoin([TOOL_KEY_LINE, t], '\n') : t
 
 const copySymbolTip = computed<Bi>(() => bi(`copy the symbol ${symbol.value ?? ''}`, `复制代码 ${symbol.value ?? ''}`))
 function copySymbol() {
@@ -131,12 +150,19 @@ function modeTitle(m: 'compare' | 'app'): Bi {
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。高度不随看法变:各看法放的按钮不一样,min-height 取最高的那样,
-   换看法时 K 线不跳 */
+/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。高度写死(一行 27、两行 51,见 headerFit.ts):各看法放的按钮
+   不一样、开没开 peaks、app 在不在跑,都不改它,换看法时 K 线不跳;一行时不许自己折行。两行时在 row-break 处换行,
+   中间那条空行高 0,两行贴着上下沿 */
 .chart-header {
-  display: flex; align-items: center; gap: 4px 14px; flex: none; min-width: 0; min-height: 27px;
+  display: flex; align-items: center; gap: 0 14px; flex: none; flex-wrap: nowrap; min-width: 0; height: 27px;
   padding: 3px 8px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);
 }
+.row-break { display: none; }
+.chart-header[data-rows="2"] { flex-wrap: wrap; align-content: space-between; height: 51px; }
+.chart-header[data-rows="2"] > .row-break { display: block; flex-basis: 100%; height: 0; }
+/* 收起 app 名(名字在 compare / app 按钮的悬停里);再收起 mode、tool 两个键名 */
+.chart-header:not([data-fold="none"]) .app-id { display: none; }
+.chart-header[data-fold="keys"] .key { display: none; }
 .grp { display: flex; align-items: center; gap: 6px; }
 .spacer { flex: 1 1 0; }
 .key, .status, .entry, .app-id { font-family: var(--mono); font-size: 12px; color: var(--ink); }
@@ -156,5 +182,6 @@ function modeTitle(m: 'compare' | 'app'): Bi {
   border: 1px solid var(--line-strong); border-radius: 3px; background: #fff; color: var(--ink); cursor: pointer;
 }
 .copy-symbol-btn:focus:not(:focus-visible), .entry:focus:not(:focus-visible) { outline: none; }
-.app-id { padding: 0 4px; }
+/* app 名有最长宽度(约 12 个等宽字符),超出截成省略号,完整的在悬停 */
+.app-id { padding: 0 4px; max-width: calc(12ch + 8px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

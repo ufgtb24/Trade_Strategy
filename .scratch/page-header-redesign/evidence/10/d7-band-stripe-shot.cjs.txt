@@ -1,0 +1,35 @@
+// 临时：票 10 补拍 band 表头隔行灰条上的特征名（D7，扫描块），不入库
+const { chromium } = require('/home/yu/PycharmProjects/Trade_Strategy-10-width-only-heights-and-closure/path2_web_ui/node_modules/playwright')
+const OUT = process.argv[2]
+;(async () => {
+  const browser = await chromium.launch({ channel: 'chrome', headless: true })
+  const page = await browser.newPage({ viewport: { width: 1640, height: 850 }, deviceScaleFactor: 2 })
+  await page.goto('http://localhost:18932/')
+  await page.waitForFunction(() => !!window.__e2e)
+  await page.evaluate(() => window.__e2e.ann().setCurrentPattern('旗形'))
+  await page.click('[data-testid="mode-scan"]')
+  await page.getByRole('button', { name: /打开历史/ }).click()
+  await page.getByRole('row', { name: /^d7_stripe3 / }).click()
+  await page.getByRole('button', { name: /^Open$/ }).click()
+  await page.waitForFunction(() => !!window.__e2e?.view?.scanFile)
+  await page.evaluate(() => window.__e2e.view.setActivePattern('new_step'))
+  await page.waitForTimeout(1000)
+  console.log('rows', await page.evaluate(() => JSON.stringify((window.__e2e.view.filteredSortedRows ?? []).map(r => r.symbol)) + ' pids ' + JSON.stringify(window.__e2e.view.patternIds) + ' sym ' + window.__e2e.view.symbol))
+  await page.evaluate(() => window.__e2e.view.selectSymbol(window.__e2e.view.filteredSortedRows[0].symbol))
+  await page.waitForFunction(() => { const e = window.__e2e; return !!e.view.effectiveAnalysis && (e.chartMain()?.getOption()?.xAxis?.[0]?.data?.length ?? 0) > 0 }, null, { timeout: 60000 })
+  for (const lv of ['in_hit', 'detected']) {
+    await page.evaluate(l => window.__e2e.view.setLevel(l), lv)
+    await page.waitForTimeout(1500)
+    const info = await page.evaluate(() => {
+      const o = window.__e2e.chartSub().getOption()
+      const texts = (o.graphic ?? []).flatMap(g => g.elements ?? [g]).filter(g => g.type === 'text').map(g => [g.style?.text, g.style?.backgroundColor])
+      const r = document.querySelector('.sub-outer').getBoundingClientRect()
+      return { texts: texts.slice(0, 20), sub: { x: r.x, y: r.y, w: r.width, h: r.height } }
+    })
+    console.log(lv, JSON.stringify(info))
+    await page.screenshot({ path: `${OUT}/scan-${lv}-full.png` })
+    const s = info.sub
+    await page.screenshot({ path: `${OUT}/scan-${lv}-sub.png`, clip: { x: s.x, y: s.y, width: Math.min(520, s.w), height: s.h } })
+  }
+  await browser.close()
+})()

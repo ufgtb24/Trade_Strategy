@@ -1,0 +1,14 @@
+# d7-band-stripe-shot.cjs.txt 用的临时后端 mapping 目录(e2e/annotationBackend.py 第 4 个参数)
+## bo_only.yaml
+pattern: W底
+reference: bo
+features:
+  w-pc-3: bo
+  w-pc-1: pk
+## new_step.yaml
+pattern: 旗形
+reference: step
+features:
+  w-pc-4: step
+  w-pc-5: new_plat
+  w-pc-6: old_plat

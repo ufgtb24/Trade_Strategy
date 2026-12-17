@@ -3,7 +3,8 @@
 // - round N:后端的 ordinal;后端没列的 pattern、没选 pattern 按 1;列了却不带 ordinal(旧后端)不显示;
 // - 四步横排,每步写该谁;当前一步 data-current、aria-current;第 2 步在等他对工具修改回话时 ask 写 you;每步的悬停只一句
 //   (完整说明在流程面板,见 FlowPanel.spec.ts);
-// - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;
+// - questions N 在 answer 那步里,只数当前 pattern 还没答的题;点它展开左栏、切到 questions 页、要求滚一次;走到 answer
+//   那步不自动切页签;
 // - fixing N、to_merge N 取 /progress 顶层 fixes,为 0 不显示,旧后端没带也不显示;
 // - 别的 pattern 有轮在走(不在第 1 步)时通知区出 other 一块:名字浅灰底、写步名,点开列出来并写那句话,不切 pattern;
 //   别的 pattern 在第 1 步时不出;
@@ -166,6 +167,17 @@ describe('页头 · 流程导航', () => {
     expect(finder.questionsJump).toBe(before + 1)
     await w.get('[data-testid="next-open"]').trigger('click')
     expect(finder.questionsJump).toBe(before + 2)
+  })
+
+  it('走到 answer 那步不自动切页签:左栏停在原来那页(正在 rally 里翻图的人不被打断),只在点 questions N 时切', async () => {
+    const w = await mountIt({ p: progress(1) })
+    const finder = useFinderStore()
+    finder.setTab('rally')
+    vi.mocked(api.getProgress).mockResolvedValue({ patterns: { p: progress(3) } } as any)
+    window.dispatchEvent(new Event('focus'))
+    await flushPromises()
+    expect(current(w)).toEqual(['answer'])
+    expect(finder.tab).toBe('rally')
   })
 
   it('还没取到进度:只有 pattern 下拉和 questions N(题数不靠进度)', async () => {

@@ -1,5 +1,6 @@
 <template>
-  <header class="top-bar" data-testid="top-bar">
+  <!-- data-rows:一行还是两行,只看页头的宽度(headerFit.ts) -->
+  <header ref="barEl" class="top-bar" data-testid="top-bar" :data-rows="rows">
     <!-- 块页签:换整页(左栏、页头中段、图头、右栏一起换)。scan 页签的 testid 是 mode-scan(页面测试认它) -->
     <nav class="blocks" data-testid="block-tabs">
       <button type="button" :class="['btab', { on: !scanView }]" data-testid="block-annotation"
@@ -21,6 +22,8 @@
       </template>
       <ParamsChip :drawer-open="paramsDrawer" @toggle-drawer="paramsDrawer = !paramsDrawer" />
     </div>
+    <!-- 两行时从这里换行:第二行是通知区和 tip;一行时不占地方 -->
+    <span class="row-break" />
     <!-- 通知区:占中段与 tip 之间余下的宽度,内容靠右;撤销那一行在它最右(NoticeArea.vue) -->
     <NoticeArea />
     <!-- data-feedback-keep:开着 feedback / cut 面板时切语言不算「点面板外」,面板不关(正是要看它的悬停的时候) -->
@@ -55,8 +58,10 @@
  * - tip(最右):悬停说明的语言 en / zh(i18n/tipText.ts),管整页;只切悬停说明,按钮、字段名、术语不变。
  *   开着作答面板时切它不关面板(正是要看面板的悬停的时候)。
  * 看过什么一律不记。tip 是设置、不是浏览记录,记在 localStorage(刷新不丢)。
+ * 一行还是两行只看页头有多宽(两块、来不来通知、导航走到哪都一样),窄了整条改两行、第二行放通知区和 tip;高度写死,
+ * 换块、来通知 K 线都不跳(界线怎么来的见 headerFit.ts)。
  */
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useViewStore } from '../stores/view'
 import { useAppLinkStore } from '../stores/appLink'
@@ -65,6 +70,7 @@ import { useProgressStore } from '../stores/progress'
 import FlowNav from './FlowNav.vue'
 import ParamsChip from './ParamsChip.vue'
 import NoticeArea from './NoticeArea.vue'
+import { pageHeaderRows, useElementWidth } from './headerFit'
 import { bi, setTipLang, tipLang, tipText, type Bi } from '../i18n/tipText'
 /** tip 一组的悬停(它自己也随语言切换) */
 const TIP_GROUP_TIP = bi('language of the hover explanations (this one included); buttons, field names and terms stay as they are',
@@ -75,6 +81,9 @@ const ACTIVE_TIP = bi('active pattern: the app whose 扫描 results the chart dr
 
 const view = useViewStore()
 const { scanView } = storeToRefs(view)
+const barEl = ref<HTMLElement | null>(null)
+const barWidth = useElementWidth(barEl)
+const rows = computed(() => pageHeaderRows(barWidth.value))
 const appLink = useAppLinkStore()
 // 流程导航与通知区 other 一块读的进度:页头一挂上就取(在扫描块打开页面也取,切回标注块就有)
 const prog = useProgressStore()
@@ -94,12 +103,16 @@ onMounted(() => { void prog.refresh() })
 </script>
 
 <style scoped>
-/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。排成一行时高度不随块变:两块里放的东西不一样高,min-height
-   取两块里最高的那样,换块时 K 线不跳(窄到折行时的压法与行数另管) */
+/* 字体与色值见 App.vue 的 :root 变量。白底,下沿一条线。高度写死(一行 32、两行 61,见 headerFit.ts):两块里放的东西
+   不一样高、来了通知,都不改它;一行时不许自己折行,宽度不够由通知区按内容压。两行时在 row-break 处换行,中间那条
+   空行高 0,两行贴着上下沿 */
 .top-bar {
-  display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; min-height: 31px;
+  display: flex; align-items: center; gap: 0 16px; flex-wrap: nowrap; height: 32px;
   padding: 4px 10px; background: #fff; border-bottom: 1px solid var(--line); color: var(--ink);
 }
+.row-break { display: none; }
+.top-bar[data-rows="2"] { flex-wrap: wrap; align-content: space-between; height: 61px; }
+.top-bar[data-rows="2"] > .row-break { display: block; flex-basis: 100%; height: 0; }
 .grp { display: flex; align-items: center; gap: 6px; }
 .key, .entry { font-family: var(--mono); font-size: 12px; color: var(--ink); }
 .entry {
