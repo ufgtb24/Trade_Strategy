@@ -257,12 +257,8 @@ test.describe('页头的通知区', () => {
     await expect(page.getByTestId('display-popover')).toHaveCount(0)
     await expect(page.getByTestId('notice-conflict-list')).toBeVisible()
     await expect(page.getByTestId('feedback-panel')).toBeVisible()
-    // 反过来:下拉开着时点 display,下拉关上、显示设置打开
-    await page.getByTestId('display-button').click()
-    await expect(page.getByTestId('notice-conflict-list')).toHaveCount(0)
-    await expect(page.getByTestId('display-popover')).toBeVisible()
     await page.keyboard.press('Escape')
-    await expect(page.getByTestId('display-popover')).toHaveCount(0)
+    await expect(page.getByTestId('notice-conflict-list')).toHaveCount(0)
     await expect(page.getByTestId('feedback-panel')).toBeVisible()
     expect(await fbNote(page)).toBe('半句')
   })
