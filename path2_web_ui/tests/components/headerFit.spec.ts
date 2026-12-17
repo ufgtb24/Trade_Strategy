@@ -1,7 +1,8 @@
 // 页头、图头的行数与图头收起多少只看宽度(components/headerFit.ts):界线两侧收起多少、几行;挂上时按元素的宽度定,
 // 量不到宽度(宽度 0)按最宽(一行、不收);图头收起键名时 mode、tool 各按钮的悬停先写键名那一句(中英两版),app 名的
 // 悬停写全名;收起多少与通知、看法无关。标注块里图头按三种看法的图那一列里最窄的宽度收起(ChartArea 算好传给图头:
-// 整块图区减栏边,再减标注侧栏、诊断侧栏里开着时较宽的那个),扫描块按图头自己的宽度。
+// 整块图区减栏边,再减标注侧栏、诊断侧栏里开着时较宽的那个;compare 和 app 都点不了(当前 pattern 没有 app,或还没打开
+// 股票)时诊断侧栏不算),扫描块按图头自己的宽度。
 // 收起的样子(藏 app 名、键名,折两行)在样式里,由页面测试 e2e/header-heights.spec.ts 量。
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
@@ -181,4 +182,50 @@ describe('标注块:三种看法按图那一列里最窄的宽度收起', () => 
     expect([view.mode, view.scanView]).toEqual(['app', true])
     expect(fitOf()).toEqual(['none', '1'])
   })
+
+  it('当前 pattern 没有 app(compare、app 都点不了):诊断侧栏再宽也不算,annotate 按标注侧栏那一列收起;换到有 app 的照旧取最窄', async () => {
+    window.innerWidth = 2000
+    widthIs(1300)
+    const panels = usePanelsStore()
+    panels.showSidebar = true
+    panels.detailWidth = 500                                     // app 那一列 790(收起键名、两行),compare 那一列 970
+    const w = mount(ChartArea, { global: { stubs: { KlineChart: true, DetailSidebar: true, TopologyControl: true } } })
+    const links = useAppLinkStore()
+    await links.load()
+    const view = useViewStore()
+    view.openSymbol('AAPL')
+    useAnnotationStore().setCurrentPattern('Q')                  // mapping 里没有 Q:compare、app 都点不了
+    await flushPromises()
+    expect([view.mode, links.available]).toEqual(['annotate', false])
+    expect(w.get('[data-testid="mode-compare"]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid="mode-app"]').attributes('disabled')).toBeDefined()
+    const fitOf = () => [head(w).attributes('data-fold'), head(w).attributes('data-rows')]
+    expect(fitOf()).toEqual(['app', '1'])                        // 按 970 收:只收 app 名
+    useAnnotationStore().setCurrentPattern('P')                  // P 有 app(bo_only)
+    await flushPromises()
+    expect(links.available).toBe(true)
+    expect(w.get('[data-testid="mode-app"]').attributes('disabled')).toBeUndefined()
+    expect(fitOf()).toEqual(['keys', '2'])                       // 按最窄的 app 那一列 790 收
+  })
+
+  it('还没打开股票(compare、app 也点不了):同样不算诊断侧栏;打开股票后取最窄', async () => {
+    window.innerWidth = 2000
+    widthIs(1300)
+    const panels = usePanelsStore()
+    panels.showSidebar = true
+    panels.detailWidth = 500
+    const w = mount(ChartArea, { global: { stubs: { KlineChart: true, DetailSidebar: true, TopologyControl: true } } })
+    const links = useAppLinkStore()
+    await links.load()
+    useAnnotationStore().setCurrentPattern('P')
+    await flushPromises()
+    expect(links.available).toBe(false)
+    const fitOf = () => [head(w).attributes('data-fold'), head(w).attributes('data-rows')]
+    expect(fitOf()).toEqual(['app', '1'])
+    useViewStore().openSymbol('AAPL')
+    await flushPromises()
+    expect(links.available).toBe(true)
+    expect(fitOf()).toEqual(['keys', '2'])
+  })
 })
+
