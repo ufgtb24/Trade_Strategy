@@ -1,6 +1,5 @@
 """confirm_idx 协议测试 — 因果闸的地基。
 
-依据 docs/research/2026-07-25_path2-app-optimization-workflow/11_path2_causal_gate_guide.md。
 confirm_idx = 事件被确认成立的 bar；买点锚点 bar 必须 ≥ confirm_idx。
 """
 from dataclasses import dataclass

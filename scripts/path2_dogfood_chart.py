@@ -1,10 +1,10 @@
-"""生成 dogfood 验证报告内嵌图:AAPL 收盘价 + 成交量,叠加 VolSpike / VolCluster。
+"""画 dogfood 检测器的验证图:AAPL 收盘价 + 成交量,叠加 VolSpike / VolCluster。
 
-一次性脚本(报告可复现),复用 tests/path2 的 dogfood 检测器与已提交 fixture。
+一次性脚本,复用 tests/path2 的 dogfood 检测器与已提交 fixture。
 
     uv run python scripts/path2_dogfood_chart.py
 
-输出:docs/research/path2_dogfood_chart.png
+输出:outputs/path2_dogfood_chart.png(outputs/ 不进 git)
 """
 import sys
 from pathlib import Path
@@ -24,7 +24,7 @@ from path2 import run
 from tests.path2.dogfood_detectors import VolClusterDetector, VolSpikeDetector
 
 FIXTURE = REPO / "tests" / "path2" / "fixtures" / "aapl_vol_slice.csv"
-OUT = REPO / "docs" / "research" / "path2_dogfood_chart.png"
+OUT = REPO / "outputs" / "path2_dogfood_chart.png"
 
 
 def main() -> None:

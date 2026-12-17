@@ -360,7 +360,7 @@ export interface ParamsDiffResp { has_snapshot: boolean; match: boolean; diffs: 
                                   anchor_file?: string   // 该次扫描实际所用参数文件(缺省 params.yaml)
                                   anchor_missing?: boolean }   // 锚参数文件被删:/params_diff 返回 200 标记,前端显灰"?"dot
 
-// ─── Task 9:Working Copy 探索态状态机(per-pid)。spec = docs/research/2026-07-20_params-profiles-dev-modes ───
+// ─── Task 9:Working Copy 探索态状态机(per-pid) ───
 export interface WorkingCopySlot {
   enabled: boolean                       // true=探索态(视图源=WC) false=浏览态(dict 保留)
   baseline: Record<string, any>          // fork 时的 snapshot(diff 基准/重置目标)

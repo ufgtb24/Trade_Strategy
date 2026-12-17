@@ -1,5 +1,4 @@
 // Task 9 · workingCopy store 核心(探索态状态机)
-// spec = docs/research/2026-07-20_params-profiles-dev-modes
 //
 // 契约(Task 10-13 强依赖):
 // - 浏览态(WC 未 fork/未 enable):effectiveParamsOverride = scan file 内嵌 params_snapshot

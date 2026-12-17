@@ -155,7 +155,7 @@ FastAPI 后端（pattern 发现 / 扫描 / 序列化 / 诊断）+ Vue3 前端（
 **研究成果：plan 可以用，实施产出不能沾。** `docs/research/` 是临时目录：实施完成前一直保留，实施完成后随时可能被删。所以两边待遇不同：
 
 - **plan 里可以直接引用研究成果**，按「文件名 + 章节标题」指向即可——这就算上面第二条说的「能 grep 的定位」，不必把内容抄进正文。
-- **实施产出只承载结论本身，与研究目录彻底脱钩**：按 plan 写出的代码、测试、注释 / docstring、skill 与文档，一律不 import、执行、读取或引用 `docs/research/`，也不写研究内部的实验编号和出处标注。算法照 plan 写明的公式从头实现，golden 数字直接写进测试，需要对照研究数据的一次性核对脚本放 scratchpad、不入库。收尾自查：在改动文件里 grep `docs/research`，结果必须为空。
+- **实施产出只承载结论本身，与研究目录彻底脱钩**：按 plan 写出的代码、测试、注释 / docstring、skill 与文档，一律不 import、执行、读取或引用 `docs/research/`，也不写研究内部的实验编号和出处标注。算法照 plan 写明的公式从头实现，golden 数字直接写进测试，需要对照研究数据的一次性核对脚本放 scratchpad、不入库。收尾自查：全量里的 `tests/test_no_research_refs.py` 扫代码、测试、脚本、配置与 `.claude/`，出现研究目录的路径就失败；`docs/` 下新写的文档不在它范围里，仍在改动文件里 grep `docs/research`，结果必须为空。
 
 ## Agent skills
 

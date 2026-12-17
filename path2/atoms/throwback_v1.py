@@ -42,8 +42,7 @@ def _revert_max_day_drop(df: pd.DataFrame, bo_idx: int, confirm_idx: int) -> flo
 
     revert_idx = bo 后第一根「阴线(c<o)或收跌(c<c_prev)」bar(找不到则 bo+1);
     段内遍历收跌日,返回 max (c[i-1]-c[i])/c[i-1](无收跌日 → 0.0)。
-    只用 ≤confirm_idx 的数据(无前瞻)。口径拍板(2026-08-18 研究,
-    docs/research/2026-08-18_tb-v1-revert-quality/):绝对跌幅优于 TR 中位数归一。
+    只用 ≤confirm_idx 的数据(无前瞻)。口径取绝对跌幅:比按 TR 中位数归一的相对跌幅更好。
     """
     c = df['close']
     o = df['open']
