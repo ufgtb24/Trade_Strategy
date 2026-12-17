@@ -12,12 +12,14 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount, flushPromises } from '@vue/test-utils'
 import { setActivePinia, createPinia } from 'pinia'
 import TopBar from '../../src/components/TopBar.vue'
+import NoticeDetail from '../../src/components/NoticeDetail.vue'
 import { useAnnotationStore } from '../../src/stores/annotation'
 import { useQuestionsStore } from '../../src/stores/questions'
 import { useFinderStore } from '../../src/stores/finder'
 import { usePanelsStore } from '../../src/stores/panels'
 import { setTipLang } from '../../src/i18n/tipText'
 import { flowNav, otherRounds, STEPS } from '../../src/annotate/progress'
+import { useProgressStore } from '../../src/stores/progress'
 import type { BuyQuestion } from '../../src/annotate/questions'
 import * as api from '../../src/api'
 
@@ -221,6 +223,16 @@ describe('页头 · 通知区 other', () => {
     expect(w.get('[data-testid="notice-other-say"]').text()).toBe('切到它才看得到它的全貌')
     expect(useAnnotationStore().currentPattern).toBe('p')
     expect(current(w)).toEqual(['ask'])
+  })
+
+  it('合成的 notices N 下拉里那一节:头一行同小块上的字,名字照样浅灰底', async () => {
+    await mountIt({ p: progress(1), other: progress(4) })
+    expect(useProgressStore().others.map(o => o.pattern)).toEqual(['other'])
+    const d = mount(NoticeDetail, { props: { kind: 'other', tid: 'notice-other',
+                                             head: { kind: 'other', count: null, name: 'other', value: 'revise' } } })
+    expect(d.get('.dline .key').text()).toBe('other other revise')
+    expect(d.get('.dline .key .biz').text()).toBe('other')
+    expect(d.findAll('[data-testid="notice-other-row"]').map(r => r.text())).toEqual(['otherreviseskill'])
   })
 
   it('扫描块不出', async () => {
