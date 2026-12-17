@@ -11,9 +11,10 @@ import { closeDisplay, openDisplay } from './displayPopover'
  *    8px;窗开着、没有弹层时按 Esc 不关它;× 关窗后弹层里的勾选同步变关;
  * 2. 拖窗头挪开,关掉重开、刷新后重开,位置照旧(记在浏览器里);
  * 3. 浏览器存储读写抛错(窗的位置与面板开关这两个键):页面照常显示,窗照常开关、拖动,关掉重开位置照旧(只在本页记住);
- * 4. 开着作答面板(compare,写着半句草稿)时拖窗头、点节点切显隐、点 ×,面板都不关、草稿原样。
- * 双击节点拉诊断、点边标签的行为照旧,由 tests/components/TopologyControl.spec.ts 与 e2e/miss-detection-walkthrough.spec.ts
- * 管。
+ * 4. 开着作答面板(compare,写着半句草稿)时拖窗头、点节点切显隐、点 ×,面板都不关、草稿原样;双击节点照旧拉诊断、
+ *    关掉面板(同点面板外,不存)。
+ * 点边标签的行为照旧(点它算点面板外),由 tests/components/TopologyControl.spec.ts、TopologyWindow.spec.ts 与
+ * e2e/miss-detection-walkthrough.spec.ts 管。
  *
  * 后端是 e2e/annotationBackend.py 起的测试后端(标注在临时目录,用 tests/path2_web/fixtures/annotation_grouping_v1
  * 的例子批次,mapping 手写:pattern W底 → bo_only,基准 node bo)。截图挂在测试结果里(topology-*.png)。
@@ -196,7 +197,7 @@ test.describe('拓扑浮窗', () => {
     expect(errors).toEqual([])
   })
 
-  test('开着作答面板时拖窗头、点节点切显隐、点 ×,面板都不关、草稿原样', async ({ page }, testInfo) => {
+  test('开着作答面板时拖窗头、点节点切显隐、点 ×,面板都不关、草稿原样;双击节点照旧关面板', async ({ page }, testInfo) => {
     await openAnnotate(page, backend!)
     await page.evaluate(k => localStorage.removeItem(k), RECT_KEY)
     await enterLinked(page, 'compare')
@@ -234,7 +235,11 @@ test.describe('拓扑浮窗', () => {
     await page.waitForTimeout(200)
     await expect(panel).toBeVisible()
     expect(await fbNote(page)).toBe(DRAFT)
-    await page.keyboard.press('Escape')                     // 收尾:关面板(不存)
+    // 双击节点:拉诊断(展开这个 node),面板照点面板外关掉、不存
+    await setTopology(page, true)
+    await win(page).locator(`[data-node-id="${n0}"]`).dblclick()
+    await expect.poll(() => page.evaluate(n => (window as any).__e2e.view.expandedNodeIds.has(n), n0)).toBe(true)
     await expect.poll(() => fbNote(page)).toBeNull()
+    await expect(win(page).locator(`[data-node-id="${n0}"]`)).not.toHaveClass(/\boff\b/)
   })
 })

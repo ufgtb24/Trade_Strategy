@@ -123,7 +123,7 @@ const NO_SCAN_TIP = bi('no 扫描 loaded; open or run one in the left panel', '�
 <style scoped>
 /* 三列:图那一列、右栏靠图一侧的边、右栏(宽度由右栏自己的 style 定,没有右栏时后两列为 0);
    图那一列最窄可到 0,右栏变宽时图跟着变窄(echarts 的画布有定宽,不设 0 下限会撑住这一列)。
-   四行:扫描块的休眠草稿条、(第 2 行空着,高 0:拓扑面板已改成浮窗 TopologyWindow,不占行)、标注提示条(各自整宽,
+   四行:扫描块的休眠草稿条、(第 2 行空着,高 0;拓扑面板是浮窗 TopologyWindow,不占行)、标注提示条(各自整宽,
    不在时那一行高 0),图那一列与右栏。 */
 .chart-area {
   display: grid;

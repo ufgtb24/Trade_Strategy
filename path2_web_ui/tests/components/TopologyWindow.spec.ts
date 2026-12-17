@@ -3,7 +3,8 @@
  * - 窗头写 topology,× 关的是 panels 里同一个开关(showTopology);
  * - 没记过位置时摆在主图左上角往里 8px(jsdom 里量不到主图,贴视口左上角);记过的照记下的摆;
  * - 按住窗头拖动,松手记在浏览器里;存不进浏览器时不报错,本页再开照旧;
- * - 作答面板「点面板外」不算的地方:窗头和节点带 data-feedback-keep,边标签与窗根不带(点边标签照旧关面板);
+ * - 作答面板「点面板外」不算的地方:窗头、×、右下角把手和节点带 data-feedback-keep,边标签与窗根不带(点边标签照旧关面板);
+ *   双击节点照旧关作答面板、cut 面板;
  * - 不接按键:窗开着时按 Esc 不关它(不进 Esc 一层层往外退的那条链,它是特意开着参照的)。
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
@@ -12,6 +13,8 @@ import { setActivePinia, createPinia } from 'pinia'
 import TopologyWindow from '../../src/components/TopologyWindow.vue'
 import { usePanelsStore } from '../../src/stores/panels'
 import { useViewStore } from '../../src/stores/view'
+import { useFeedbackStore } from '../../src/stores/feedback'
+import { useBandCutStore } from '../../src/stores/bandCut'
 import { SCAN_FILE } from '../fixtures'
 
 // jsdom 未实现 PointerEvent 构造函数(仅 MouseEvent),补最小 polyfill(同 components.floating-panel 测试)
@@ -117,12 +120,13 @@ describe('TopologyWindow', () => {
     b.wrapper.unmount()
   })
 
-  it('窗头、× 与节点带 data-feedback-keep;边标签、窗根不带', async () => {
+  it('窗头、×、右下角把手与节点带 data-feedback-keep;边标签、窗根不带', async () => {
     const { wrapper } = await mountIt()
     const win = wrapper.get('[data-testid="topology-window"]').element
     expect(win.hasAttribute('data-feedback-keep')).toBe(false)
     expect(win.closest('[data-feedback-aside]')).toBeNull()
     expect(wrapper.get('[data-testid="topology-close"]').element.closest('[data-feedback-keep]')).not.toBeNull()
+    expect(wrapper.get('[data-testid="topology-resize"]').attributes()).toHaveProperty('data-feedback-keep')
     for (const n of wrapper.findAll('[data-node-id]')) expect(n.attributes()).toHaveProperty('data-feedback-keep')
     const labels = wrapper.findAll('.elabel')
     expect(labels.length).toBeGreaterThan(0)
@@ -130,9 +134,23 @@ describe('TopologyWindow', () => {
     wrapper.unmount()
   })
 
+  it('双击节点:照旧拉诊断,并关掉作答面板、cut 面板(同点面板外);双击窗头不关', async () => {
+    const { wrapper, v } = await mountIt()
+    const fbClose = vi.spyOn(useFeedbackStore(), 'close')
+    const cutClose = vi.spyOn(useBandCutStore(), 'close')
+    await wrapper.get('[data-testid="topology-drag"]').trigger('dblclick')
+    expect(fbClose).not.toHaveBeenCalled()
+    await wrapper.get('[data-node-id="bo"]').trigger('dblclick')
+    expect(v.expandedNodeIds.has('bo')).toBe(true)
+    expect(fbClose).toHaveBeenCalledTimes(1)
+    expect(cutClose).toHaveBeenCalledTimes(1)
+    wrapper.unmount()
+  })
+
   it('按 Esc 不关它', async () => {
     const { wrapper, panels } = await mountIt()
-    wrapper.get('[data-node-id="bo"]').element.focus()
+    const node = wrapper.get('[data-node-id="bo"]').element as HTMLElement
+    node.focus()
     document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
     await flushPromises()

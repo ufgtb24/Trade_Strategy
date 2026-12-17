@@ -1,5 +1,5 @@
 <template>
-  <div ref="root" class="topo-win" data-testid="topology-window" :style="style">
+  <div ref="root" class="topo-win" data-testid="topology-window" :style="style" @dblclick="onDblClick">
     <!-- 窗头:按住拖动(× 除外);窗头和 × 带 data-feedback-keep,开着作答面板时拖它、点 × 面板不关 -->
     <div class="topo-win-hdr" data-testid="topology-drag" data-feedback-keep :title="tipText(TITLE_TIP)"
          @pointerdown="onDrag">
@@ -11,7 +11,8 @@
     <div class="topo-win-body">
       <TopologyControl />
     </div>
-    <div class="topo-win-resize" data-testid="topology-resize" :title="tipText(RESIZE_TIP)" @pointerdown="onResize" />
+    <div class="topo-win-resize" data-testid="topology-resize" data-feedback-keep :title="tipText(RESIZE_TIP)"
+         @pointerdown="onResize" />
   </div>
 </template>
 
@@ -29,9 +30,10 @@
  * - 大小:跟着图走——窗按当前 pattern 的图加窗头撑开(放不下视口时在窗里滚),点边标签弹出的明细卡片也在窗里、
  *   窗跟着长。拖右下角能临时改大小(在窗里滚着看);只在这一次打开、这一个 pattern 里有效,关掉重开、换 pattern 后
  *   又跟着图走:各 pattern 的图大小差很多(两百来宽、两百五高到五百来宽、一百九高),记下一个大小换个 pattern 就不合身。
- * - 不打断作答面板(作答面板、cut 面板点外面就关):窗头(拖动)、`×`、节点(点节点切显隐)带 data-feedback-keep,
- *   开着面板时按它们不算「点面板外」,面板不关、松手后焦点还回面板;边标签和窗里空白处不带,点它们照旧算点面板外。
- *   双击节点是在节点上点两下,同样不关面板。
+ * - 不打断作答面板(作答面板、cut 面板点外面就关):窗头(拖动)、`×`、右下角把手、节点(点节点切显隐)带
+ *   data-feedback-keep,开着面板时按它们不算「点面板外」,面板不关、松手后焦点还回面板。拉诊断的两样照拓扑面板在图上方
+ *   时的规矩:边标签和窗里空白处不带,点它们照旧算点面板外、关面板;双击节点(节点带着 keep,两下按下都不关)由这里在
+ *   dblclick 时关掉面板(不存),和点面板外一样。
  * - 不进 Esc 一层层往外退的那条链,也不归弹层的开关规矩(stores/popovers.ts)管:它是特意开着参照的,只用 `×` 或
  *   display 弹层里的勾选关。所以这里不接任何按键,根上也不挡按键,窗开着时页面的全局快捷键照常走。
  * - 层级(z-index 90):压过图上的东西(主图、副图、跟着鼠标的读数 70),低于图上的右键菜单、扫描的对话框(1000)、
@@ -45,15 +47,17 @@ import { storeToRefs } from 'pinia'
 import TopologyControl from './TopologyControl.vue'
 import { useFloatingPanel, type PanelRect } from './useFloatingPanel'
 import { usePanelsStore } from '../stores/panels'
+import { useFeedbackStore } from '../stores/feedback'
+import { useBandCutStore } from '../stores/bandCut'
 import { useViewStore } from '../stores/view'
 import { bi, tipText } from '../i18n/tipText'
 
 const panels = usePanelsStore()
 const { effectivePattern } = storeToRefs(useViewStore())
 
-const TITLE_TIP = bi('拓扑面板: click a node = show / hide it · double-click a node = its diagnosis · click an edge label = '
+const TITLE_TIP = bi('拓扑面板: click a node = show / hide it · double-click a node = its node 诊断 · click a 边 label = '
   + 'miss_reasons details · hover a node = its class-level thresholds. Drag here to move the window',
-  '拓扑面板：点节点切显隐 · 双击节点拉诊断 · 点边标签看 miss_reasons 明细 · 悬停节点看类级阈值。按住这里拖动窗口')
+  '拓扑面板：点 node 切显隐 · 双击 node 拉 node 诊断 · 点边标签看 miss_reasons 明细 · 悬停 node 看类级阈值。按住这里拖动窗口')
 const CLOSE_TIP = bi('close (same switch as display · panels · topology)', '关掉（和 display · panels · topology 是同一个开关）')
 const RESIZE_TIP = bi('drag to resize', '拖动调大小')
 
@@ -107,6 +111,15 @@ function onResize(e: PointerEvent) {
 }
 
 function close() { panels.showTopology = false }
+
+// 双击节点拉诊断:作答面板、cut 面板照点面板外关掉(不存),同拓扑面板在图上方时
+const fb = useFeedbackStore()
+const cut = useBandCutStore()
+function onDblClick(e: MouseEvent) {
+  if (!(e.target instanceof Element) || !e.target.closest('[data-node-id]')) return
+  fb.close()
+  cut.close()
+}
 </script>
 
 <style scoped>
