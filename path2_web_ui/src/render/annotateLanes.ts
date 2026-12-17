@@ -56,8 +56,8 @@ export const INK = '#111'             // 文字与框线一律黑
 export const CHIP_BG = '#e4e4e7'      // 用户写的内容(不在输入框里)的浅灰底,同 App.vue 的 --chip-bg(画布、悬停框里的都用它)
 /** 副图 band 表头隔行灰条(subGeometry.ts 的 BAND_STRIPE_OPAQUE ≈ #ebebeb)上的名字底:CHIP_BG 和灰条几乎一样深,
  *  名字在灰条上看不出有底,这里深一档。比灰条深的量不少于 CHIP_BG 比白底深的量(两处对比约 1.29 与 1.27,明度差都约 9),
- *  白行、灰条行上的名字底看着一样明显;黑字对它仍约 13.7 : 1。整条轨名垫着这一行的底色(伸进图里也是),名字底只挨着
- *  灰条、不直接挨着格。用户靠深浅分色(测试核对这几条;取值是会话默认,待用户看图确认) */
+ *  白行、灰条行上的名字底看着一样明显;黑字对它仍约 13.7 : 1。用户靠深浅分色(测试核对这几条;取值是会话默认,
+ *  待用户看图确认) */
 export const CHIP_BG_ON_STRIPE = '#d0d0d4'
 export const LANE_LINE = '#e4e4e7'    // 轨之间的分隔线,同 --line-soft
 export const SELECTED_FILL = 'rgba(0,0,0,0.10)'   // 选中的框:填浅灰(填充只表示「选中」)
